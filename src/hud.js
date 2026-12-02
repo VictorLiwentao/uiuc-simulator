@@ -23,13 +23,14 @@ const CSS = `
 #prompt { position: absolute; left: 50%; bottom: calc(18vh + var(--sab)); transform: translateX(-50%); padding: 10px 18px; font-size: 17px; opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
 #prompt.on { opacity: 1; }
 #prompt kbd { font-family: var(--font); border: 1px solid rgba(244,234,216,0.6); border-radius: 3px; padding: 0 7px; margin-right: 8px; }
+.modal kbd { font-family: var(--font); font-size: 14px; border: 1px solid rgba(244,234,216,0.5); border-radius: 3px; padding: 1px 8px; }
 #toasts { position: absolute; right: calc(16px + var(--sar)); top: calc(52px + var(--sat)); display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
 .toast { padding: 10px 16px; font-size: 15px; max-width: 320px; animation: tin 0.4s ease; }
 .toast .tt { font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; opacity: 0.62; margin-bottom: 3px; }
 @keyframes tin { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
 #status { position: absolute; left: 50%; top: calc(84px + var(--sat)); transform: translateX(-50%); font-size: 15px; text-align: center; text-shadow: 0 1px 10px rgba(0,0,0,0.7); }
 #status .big { font-size: 34px; letter-spacing: 0.04em; }
-#hint { position: absolute; right: calc(16px + var(--sar)); bottom: calc(30px + var(--sab)); font-size: 12px; opacity: 0.62; text-align: right; line-height: 1.6; text-shadow: 0 1px 8px rgba(0,0,0,0.7); }
+#hint { position: absolute; right: calc(16px + var(--sar)); bottom: calc(30px + var(--sab)); max-width: 46vw; font-size: 12px; opacity: 0.62; transition: opacity 1.5s; text-align: right; line-height: 1.6; text-shadow: 0 1px 8px rgba(0,0,0,0.7); }
 .modal { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 50; pointer-events: auto; background: rgba(8,14,28,0.35); }
 .modal .panel { padding: 26px 30px; width: min(520px, 92vw); max-height: 86vh; overflow: auto; }
 .modal .panel.wide { width: min(860px, 94vw); }
@@ -79,9 +80,11 @@ input[type=range] { accent-color: #c9a35c; width: 180px; }
   #toasts { top: auto; bottom: calc(260px + var(--sab)); right: 10px; left: 10px; align-items: stretch; }
   .toast { max-width: none; font-size: 14px; }
   #journal { right: 10px; left: 10px; width: auto; top: calc(160px + var(--sat)); transform: none; max-height: 50vh; overflow: auto; }
-  #banner { top: calc(170px + var(--sat)); } #banner .bt { font-size: 30px; }
+  #banner { top: calc(205px + var(--sat)); } #banner .bt { font-size: 26px; } #banner .bs { font-size: 11px; letter-spacing: 0.25em; } #banner .br { width: 140px; margin-top: 8px; }
+  #hint { display: none; }
+  #lockhint { top: 36%; width: 80vw; text-align: center; font-size: 13px; }
 }
-#lockhint { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); font-size: 14px; letter-spacing: 0.04em; opacity: 0; transition: opacity 0.5s; text-shadow: 0 1px 10px rgba(0,0,0,0.9); pointer-events: none; }
+#lockhint { position: absolute; left: 50%; top: 36%; transform: translateX(-50%); font-size: 14px; letter-spacing: 0.04em; opacity: 0; transition: opacity 0.5s; text-shadow: 0 1px 10px rgba(0,0,0,0.9); pointer-events: none; }
 #menubtn { position: absolute; right: calc(16px + var(--sar)); top: calc(16px + var(--sat)); pointer-events: auto; font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.7; padding: 6px 10px; text-shadow: 0 1px 8px rgba(0,0,0,0.7); }
 `;
 
@@ -172,11 +175,21 @@ export class HUD {
       <div class="row"><button class="chip on" id="p-resume">Resume walking</button></div>
       <div class="row"><button class="chip" id="p-custom">Dress for class</button></div>
       <div class="row"><button class="chip" id="p-settings">Settings</button></div>
+      <div class="row"><button class="chip" id="p-keys">Controls</button></div>
       <div class="row"><button class="chip" id="p-spawn">Travel somewhere else</button></div>`, () => { if (this.g.state === 'paused') this.g.state = prev === 'paused' ? 'play' : prev; });
     m.querySelector('#p-resume').onclick = () => m.querySelector('.close').click();
     m.querySelector('#p-custom').onclick = () => { m.querySelector('.close').click(); this.openCustomize(); };
     m.querySelector('#p-settings').onclick = () => { m.querySelector('.close').click(); this.openSettings(); };
+    m.querySelector('#p-keys').onclick = () => { m.querySelector('.close').click(); this.openControls(); };
     m.querySelector('#p-spawn').onclick = () => { m.querySelector('.close').click(); this.g.spawns.openPicker('Travel to', (s) => this.g.spawns.travel(s)); };
+  }
+  openControls() {
+    const g = this.g, prevState = g.state; if (g.state === 'play') g.state = 'paused';
+    const K = isTouch
+      ? [['Left thumb', 'Walk (push past the rim to run)'], ['Drag right side', 'Look around'], ['Pinch', 'Zoom the camera'], ['E', 'Interact'], ['Jump', 'Jump (bell on the bike)'], ['Bike', 'Get on or off the bike'], ['Throw', 'Throw the frisbee'], ['Wave', 'Wave to other players'], ['Map', 'Campus map (tap a place to travel)']]
+      : [['W A S D', 'Walk'], ['Shift', 'Run (faster on the bike)'], ['Mouse', 'Look (click to capture, or drag)'], ['Wheel', 'Zoom the camera'], ['Space', 'Jump · bell on the bike'], ['E', 'Interact'], ['B', 'Get on or off the bike'], ['F', 'Throw the frisbee'], ['H', 'Wave'], ['T', 'Next goal on the compass'], ['M', 'Campus map (click a place to travel)'], ['J', 'Journal'], ['Esc', 'Menu']];
+    this.modal(`<h2>Controls</h2><div class="rule"></div>${K.map(([k, v]) => `<div class="row" style="margin:8px 0"><kbd style="min-width:96px;text-align:center">${k}</kbd><span style="flex:1;text-align:right;opacity:0.85">${v}</span></div>`).join('')}`,
+      () => { if (g.state === 'paused') g.state = prevState === 'paused' ? 'play' : prevState; });
   }
   openSettings() {
     const g = this.g, env = g.env, q = localStorage.getItem('uiuc.quality') || 'auto';
@@ -429,6 +442,7 @@ export class HUD {
       const wx = g.weather ? g.weather.label() : '';
       this.$('#mini .clock').textContent = g.env.timeLabel() + (g.env.hold && !wx && Math.abs(g.env.hour - 17.92) < 0.05 ? ' · golden hour' : g.env.real ? ' · Champaign' : '') + (wx ? ' · ' + wx : '');
     }
+    this.playT = (this.playT || 0) + dt; if (this.playT > 60 && !this.hintDim) { this.hintDim = true; this.$('#hint').style.opacity = 0.28; }
     if (!isTouch) { const free = !document.pointerLockElement && !g.input.dragging && !this.modalOpen; this.lockT = free ? (this.lockT || 0) + dt : 0; this.$('#lockhint').style.opacity = this.lockT > 2.5 && this.lockT < 14 ? 0.75 : 0; }
     if (this.bannerTimer > 0) { this.bannerTimer -= dt; if (this.bannerTimer <= 0) this.$('#banner').style.opacity = 0; }
     this.drawMinimap();
