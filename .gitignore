@@ -5,3 +5,5 @@ data/world.json
 .DS_Store
 *.log
 docs/campus-simulator-guide/
+promo/
+.wrangler/

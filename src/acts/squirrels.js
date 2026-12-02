@@ -142,7 +142,7 @@ export class Squirrels {
     const dP = Math.hypot(s.x - P.x, s.z - P.z);
     if (dP > 140) return false;
     s.t -= dt;
-    if (s.state !== 'flee' && s.state !== 'eat' && s.climb === 0 && dP < (s.pinto ? 6 : 3.2) && (pSpeed > 3.2 || this.g.player.riding)) this.flee(s, P.x, P.z);
+    if (s.state !== 'flee' && s.state !== 'eat' && s.climb === 0 && dP < (s.pinto ? 6 : 3.2) && (pSpeed > 3.2 || this.g.player.riding) && this.g.player.pos.y < 4) this.flee(s, P.x, P.z);
     if (s.state === 'eat') { s.eat -= dt; if (s.eat <= 0) { s.state = 'idle'; s.t = 1 + Math.random() * 2; } }
     else if (s.state === 'flee') {
       const dx = s.tx - s.x, dz = s.tz - s.z, d = Math.hypot(dx, dz);

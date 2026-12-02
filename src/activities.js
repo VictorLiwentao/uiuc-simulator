@@ -336,7 +336,7 @@ export class Activities {
     if (g.state !== 'play') { this.hud.setPrompt(''); return; }
     // Morrow Plots: stepping into the corn
     if (this.corn) {
-      const inside = Collision.pip(P.pos.x, P.pos.z, this.corn.poly);
+      const inside = P.pos.y < 1.5 && Collision.pip(P.pos.x, P.pos.z, this.corn.poly); // flying over is fine
       if (inside && !this.inMorrow) {
         this.state.morrowSteps = (this.state.morrowSteps || 0) + 1; this.save();
         this.hud.toast('Off the plots!', this.state.morrowSteps > 2 ? `That's ${this.state.morrowSteps} times in the Morrow Plots. The agronomists have your description.` : "You're trampling 150 years of soil science! Back onto the path.", 4000);
@@ -350,11 +350,25 @@ export class Activities {
     }
     // inputs
     this.stillT = P.speed < 0.3 ? (this.stillT || 0) + dt : 0;
-    const it = this.candidates(P.pos);
+    const it = P.boarding && P.pos.y > 1.6 ? null : this.candidates(P.pos); // nothing to interact with up in the air
     this.prompt = it;
     this.hud.setPrompt(it ? it.label : '');
-    if (g.input.wasPressed('KeyE') && it) this.interact(it);
-    if (g.input.wasPressed('KeyB')) { P.setBike(!P.riding); this.hud.toast(P.riding ? 'Bike' : 'On foot', P.riding ? 'Riding. Shift for speed, B to hop off.' : 'Bike parked (in your pocket).', 2000); }
-    if (g.input.wasPressed('KeyF') && this.frisbee.state === 'held' && !P.riding) { this.frisbee.throw(P.pos, g.rig.yaw, g.rig.pitch); }
+    if (g.input.wasPressed('KeyE') && it) { if (P.boarding) P.setBoard(false, true); this.interact(it); } // step off the board first
+    if (g.input.wasPressed('KeyV') && this.pp && !P.boarding) this.hud.toast('No hoverboards', 'Not during the passing period: run or take your bike!', 2600);
+    else if (g.input.wasPressed('KeyV')) {
+      const r = P.setBoard(!P.boarding);
+      const T = { on: ['Hoverboard', isTouch ? 'Hold Up to climb, Down to drop, push the stick to the rim to boost, Land to step off.' : 'Space to climb, C to drop, Shift to boost, V to step off.'], off: ['On foot', isTouch ? 'Board stowed. Tap Board to fly again.' : 'Board stowed. V to fly again.'],
+        landing: ['Coming down', 'Bringing the board down so you can step off.'], roof: ['Rooftop', "You can't step off up here. Fly down to the ground first."] }[r];
+      if (T) this.hud.toast(T[0], T[1], r === 'on' ? 3600 : 2200);
+    }
+    if (g.input.wasPressed('KeyB')) {
+      if (P.boarding) {
+        if (P.setBike(true)) this.hud.toast('Bike', 'Riding. Shift for speed, B to hop off.', 2000);
+        else if (P.landTo === 'bike') this.hud.toast('Coming down', 'Landing first, then onto the bike.', 2200);
+        else this.hud.toast('Rooftop', "You can't get on the bike up here. Fly down to the ground first.", 2200);
+      } else { P.setBike(!P.riding); this.hud.toast(P.riding ? 'Bike' : 'On foot', P.riding ? 'Riding. Shift for speed, B to hop off.' : 'Bike parked (in your pocket).', 2000); }
+    }
+    if (P.notice) { this.hud.toast(P.notice[0], P.notice[1], 2200); P.notice = null; }
+    if (g.input.wasPressed('KeyF') && this.frisbee.state === 'held' && !P.riding && !P.boarding) { this.frisbee.throw(P.pos, g.rig.yaw, g.rig.pitch); }
   }
 }

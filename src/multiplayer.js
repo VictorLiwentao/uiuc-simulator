@@ -2,13 +2,14 @@
 // introduce browsers to each other. No server, no accounts. Positions go straight between players, so players can see
 // each other's IP addresses: the setting explains this and turns it off.
 import * as THREE from 'three';
-import { Character, buildBike, LOOKS, loadLook, waveArm, Leaner } from './player.js';
+import { U } from './env.js';
+import { Character, buildBike, buildBoard, poseBoard, resetBoardPose, animateBoard, makeGlowDisc, LOOKS, loadLook, waveArm, Leaner } from './player.js';
 
 const APP_ID = 'uiuc-simulator.victorliwentao.github.io';
 // bump when the message format changes; local copies (development, tests) use their own room
 const ROOM = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || location.hostname.endsWith('.localhost') ? 'campus-dev' : 'campus-v1';
 // Public Nostr relays that introduce players (from Trystero's vetted list; all reachable when chosen, Dec 2026)
-const RELAYS = ['wss://relay.primal.net', 'wss://relay.snort.social', 'wss://relay.nostr.net', 'wss://relay.ditto.pub', 'wss://nostr.azzamo.net', 'wss://bucket.coracle.social'];
+const RELAYS = ['wss://relay.primal.net', 'wss://fanfares.nostr1.com', 'wss://relay.nostr.net', 'wss://relay.ditto.pub', 'wss://nostr.sathoarder.com', 'wss://bucket.coracle.social'];
 const SHARD_SIZE = 24;        // full mesh: keep rooms small; overflow goes to campus-v1-2, -3...
 const ADJ = ['Sleepy', 'Orange', 'Quiet', 'Brave', 'Lucky', 'Late', 'Curious', 'Swift', 'Cozy', 'Bold', 'Chilly', 'Sunny', 'Busy', 'Wandering'];
 const NOUN = ['Squirrel', 'Owl', 'Scholar', 'Engineer', 'Freshman', 'Bean', 'Cardinal', 'Senior', 'Walker', 'Biker', 'Reader', 'Maple', 'Chime', 'Illini'];
@@ -45,6 +46,9 @@ class Remote {
     this.leanG = new THREE.Group(); this.obj.add(this.leanG); this.leaner = new Leaner();
     this.char = new Character(loadLook()); this.leanG.add(this.char.root);
     this.bike = buildBike(); this.bike.visible = false; this.leanG.add(this.bike);
+    this.board = buildBoard(); this.board.visible = false; this.leanG.add(this.board);
+    this.glow = makeGlowDisc(); this.glow.visible = false; this.obj.add(this.glow);
+    this.boarding = false; this.wasBoarding = false; this.pitch = 0;
     this.pos = new THREE.Vector3(); this.target = new THREE.Vector3(); this.vel = new THREE.Vector3();
     this.facing = 0; this.tFacing = 0; this.speed = 0; this.phase = 0; this.ride = 0; this.t = 0;
     this.riding = false; this.sitting = false; this.playing = false; this.wave = 0; this.seen = 0; this.has = false;
@@ -60,12 +64,12 @@ class Remote {
   }
   setState(a, now) {
     if (!Array.isArray(a) || a.length < 6 || !a.every(Number.isFinite)) return;
-    const x = a[0] / 10, z = a[1] / 10, y = Math.max(0, Math.min(30, a[2] / 100));
+    const x = a[0] / 10, z = a[1] / 10, y = Math.max(0, Math.min(160, a[2] / 100)); // up to the hoverboard ceiling
     if (Math.abs(x) > 30000 || Math.abs(z) > 30000) return;
     const dtm = this.seen ? Math.max(0.03, (now - this.seen) / 1000) : 0;
-    if (this.has && dtm) this.vel.set((x - this.target.x) / dtm, 0, (z - this.target.z) / dtm).clampLength(0, 20);
+    if (this.has && dtm) this.vel.set((x - this.target.x) / dtm, (y - this.target.y) / dtm, (z - this.target.z) / dtm).clampLength(0, 32);
     this.target.set(x, y, z); this.tFacing = a[3] / 1000; this.speed = a[4] / 10;
-    this.riding = !!(a[5] & 1); this.sitting = !!(a[5] & 2); this.playing = !!(a[5] & 4);
+    this.riding = !!(a[5] & 1); this.sitting = !!(a[5] & 2); this.playing = !!(a[5] & 4); this.boarding = !!(a[5] & 8);
     if (!this.has || this.pos.distanceTo(this.target) > 25) { this.pos.copy(this.target); this.facing = this.tFacing; this.vel.set(0, 0, 0); }
     this.has = true; this.seen = now;
   }
@@ -81,10 +85,25 @@ class Remote {
     let d = this.tFacing - this.facing; d = Math.atan2(Math.sin(d), Math.cos(d)); this.facing += d * Math.min(1, dt * 10);
     const moved = Math.hypot(this.pos.x - px, this.pos.z - pz);
     this.obj.position.copy(this.pos); this.obj.rotation.y = Math.PI - this.facing;
-    this.bike.visible = this.riding;
-    this.leaner.update(dt, this.facing, moved / Math.max(dt, 1e-3), this.riding, this.leanG, this.riding ? this.bike.userData.wheels[1] : null);
+    const board = this.boarding;
+    this.bike.visible = this.riding && !board; this.board.visible = board;
+    this.leaner.update(dt, this.facing, moved / Math.max(dt, 1e-3), this.riding || board, this.leanG, this.riding && !board ? this.bike.userData.wheels[1] : null);
     const C = this.char;
-    if (this.riding) {
+    if (this.wasBoarding && !board) { resetBoardPose(C); this.leanG.rotation.x = 0; }
+    this.wasBoarding = board;
+    this.glow.visible = false;
+    if (board) {
+      // nose up when climbing, down when diving
+      this.pitch += (Math.max(-0.15, Math.min(0.15, -this.vel.y * 0.02)) - this.pitch) * Math.min(1, dt * 4);
+      this.leanG.rotation.x = this.pitch;
+      const sp01 = Math.min(1, this.speed / 28), boost = Math.max(0, Math.min(1, (this.speed - 17) / 10));
+      poseBoard(C, { t: this.t, crouch: 0.3 + 0.4 * boost + Math.min(0.3, Math.abs(this.leaner.a) * 0.6), lean: this.leaner.a, boost });
+      if (this.wave > 0) { this.wave -= dt; waveArm(C, Math.max(0, this.wave)); }
+      animateBoard(this.board, this.t, { speed01: sp01, alt: this.pos.y });
+      // glow on the ground when low (their roof height isn't sent, so only over open ground)
+      const k = Math.max(0, 1 - (this.pos.y - 0.4) / 5);
+      if (k > 0.01) { this.glow.visible = true; this.glow.position.set(0, -this.pos.y + 0.05, 0); this.glow.scale.setScalar(1.5 + this.pos.y * 0.5); this.glow.material.opacity = k * (0.26 + 0.45 * (U.uNight.value || 0)); }
+    } else if (this.riding) {
       this.ride += moved / 0.34;
       for (const w of this.bike.userData.wheels) w.rotation.x = this.ride;
       C.root.position.set(0, -0.12, -0.12);
@@ -103,7 +122,10 @@ class Remote {
   }
   dispose() {
     this.scene.remove(this.obj);
-    this.obj.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+    this.obj.traverse(o => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.material) { for (const k of ['map', 'roughnessMap', 'metalnessMap', 'bumpMap']) { const t = o.material[k]; if (t && !t.userData.shared) t.dispose(); } o.material.dispose(); }
+    });
   }
 }
 
@@ -189,7 +211,7 @@ export class Multiplayer {
     this.sendT = 0.1;
     const playing = g.state === 'play' || g.state === 'paused' || g.state === 'photo';
     const a = [Math.round(P.pos.x * 10), Math.round(P.pos.z * 10), Math.round(P.pos.y * 100), Math.round(P.facing * 1000), Math.round(P.speed * 10),
-      (P.riding ? 1 : 0) | (P.sitting ? 2 : 0) | (playing ? 4 : 0)];
+      (P.riding ? 1 : 0) | (P.sitting ? 2 : 0) | (playing ? 4 : 0) | (P.boarding ? 8 : 0)];
     const same = this.lastSent && a.every((v, i) => v === this.lastSent[i]);
     this.idleT -= 0.1;
     if (same && this.idleT > 0) return;

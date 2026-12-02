@@ -10,7 +10,7 @@ const CSS = `
 #chatter.off { display: none; }
 .chat-b { position: absolute; left: 0; top: 0; transform-origin: 0 0; width: max-content; max-width: 260px;
   padding: 7px 12px 8px; background: #15233d; color: #f4ead8; border: 1px solid rgba(201,163,92,0.62); border-radius: 12px;
-  font-family: var(--font); font-size: 15px; line-height: 1.32; letter-spacing: 0.01em; text-wrap: pretty;
+  font-family: var(--ui); font-size: calc(15.5px * var(--s, 1)); line-height: 1.34; letter-spacing: 0.01em; text-wrap: pretty;
   box-shadow: 0 6px 18px rgba(0,0,0,0.3); opacity: 0; visibility: hidden; will-change: transform, opacity; }
 .chat-b .who { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin: 0 7px 1px 0; vertical-align: middle;
   box-shadow: 0 0 0 1px rgba(244,234,216,0.55); }

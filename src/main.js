@@ -23,6 +23,7 @@ import { Spawns } from './spawns.js';
 import { Surface } from './surface.js';
 import { PostFX } from './postfx.js';
 import { Collectibles } from './collectibles.js';
+import { Stats } from './stats.js';
 import { Tracker } from './tracker.js';
 import { buildLandmarks, preload as preloadLandmarks } from './landmarks/index.js';
 
@@ -51,7 +52,7 @@ async function boot() {
   const env = new Environment(renderer, scene);
   env.sun.shadow.mapSize.set(quality.shadow, quality.shadow);
   if (params.has('t')) env.setHour(+params.get('t'));
-  else if (localStorage.getItem('uiuc.clock')) env.setClock(localStorage.getItem('uiuc.clock'));
+  else env.setClock(localStorage.getItem('uiuc.clock') || 'real'); // Champaign's real time unless the player chose otherwise
 
   setLoad(0.7, 'Laying the lawns and sidewalks…'); await yieldFrame();
   const ground = buildGround(world, scene, quality);
@@ -92,6 +93,7 @@ async function boot() {
   game.surface = new Surface(game);
   collision.passable = (x, z) => game.surface.road(x, z) >= 0; // bridges
   const collect = game.collect = new Collectibles(game);
+  const stats = game.stats = new Stats(game);
   const tracker = game.tracker = new Tracker(game);
   let lastStep = 0, wasGround = true;
 
@@ -118,11 +120,13 @@ async function boot() {
     const focus = (game.state === 'play' || game.state === 'custom' || game.state === 'paused') ? player.pos : camera.position;
     if (game.state === 'play') {
       const force = acts.windForce ? acts.windForce(dt) : null;
-      player.update(dt, input, rig.yaw, force);
+      const vNow = player.update(dt, input, rig.yaw, force);
+      player.vNow = (player.vNow || 0) + (vNow - (player.vNow || 0)) * Math.min(1, dt * 6);
       const ph = Math.floor(player.phase / Math.PI);
-      if (ph !== lastStep) { lastStep = ph; if (player.onGround && !player.riding && player.speed > 0.6) acts.audio.step(game.surface.kind(player.pos.x, player.pos.z), player.speed > 5 ? 1.3 : 0.9); }
-      if (!wasGround && player.onGround) acts.audio.land();
+      if (ph !== lastStep) { lastStep = ph; if (player.onGround && !player.riding && !player.boarding && player.speed > 0.6) acts.audio.step(game.surface.kind(player.pos.x, player.pos.z), player.speed > 5 ? 1.3 : 0.9); }
+      if (!wasGround && player.onGround && !player.boarding) acts.audio.land();
       wasGround = player.onGround;
+      acts.audio.hover(!!player.boarding, Math.min(1, player.speed / 28), player.boarding && input.isSprint() && player.speed > 8, player.vy); // hoverboard hum
       rig.update(dt, input, player, input.isSprint() && player.speed > 3);
     } else if (game.state === 'title') flyover(dt);
     else if (game.state === 'custom') hud.customCamera(dt);
@@ -138,6 +142,7 @@ async function boot() {
     spawns.update(dt);
     tracker.update(dt);
     collect.update(dt);
+    stats.update(dt);
     music.update(dt);
     hud.update(dt);
     input.endFrame();

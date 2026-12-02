@@ -5,11 +5,11 @@ import { isTouch } from './config.js';
 
 const CSS = `
 #compass { position: absolute; left: 50%; top: calc(12px + var(--sat)); transform: translateX(-50%); width: 460px; max-width: 70vw; text-align: center; pointer-events: none; transition: opacity 0.4s; }
-#compass canvas { width: 100%; height: 34px; display: block; }
-#compass .obj { margin-top: 3px; font-size: 14px; letter-spacing: 0.02em; text-shadow: 0 1px 8px rgba(0,0,0,0.85); color: #f4ead8; }
+#compass canvas { width: 100%; height: 40px; display: block; }
+#compass .obj { margin-top: 4px; font-family: var(--ui); font-weight: 500; font-size: calc(16px * var(--s)); letter-spacing: 0.01em; text-shadow: 0 1px 8px rgba(0,0,0,0.85); color: #f4ead8; }
 #compass .obj b { color: #ffb27a; font-weight: 400; }
-#compass .obj .k { opacity: 0.55; font-size: 12px; margin-left: 8px; }
-@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) { #compass { left: auto; right: calc(10px + var(--sar)); transform: none; width: 52vw; top: calc(44px + var(--sat)); } #compass .obj { font-size: 12px; } }
+#compass .obj .k { opacity: 0.7; font-size: calc(12.5px * var(--s)); margin-left: 8px; font-weight: 600; }
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) { #compass { left: auto; right: calc(10px + var(--sar)); transform: none; width: 52vw; top: calc(44px + var(--sat)); } #compass .obj { font-size: calc(13px * var(--s)); } }
 `;
 
 export class Tracker {
@@ -17,9 +17,13 @@ export class Tracker {
     this.g = game; const A = game.activities;
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     this.el = document.createElement('div'); this.el.id = 'compass';
-    this.el.innerHTML = `<canvas width="920" height="68"></canvas><div class="obj"></div>`;
+    this.el.innerHTML = `<canvas width="920" height="80"></canvas>`;
     game.hud.root.appendChild(this.el);
-    this.cv = this.el.querySelector('canvas'); this.ctx = this.cv.getContext('2d'); this.obj = this.el.querySelector('.obj');
+    this.cv = this.el.querySelector('canvas'); this.ctx = this.cv.getContext('2d');
+    this.goalEl = game.hud.$('#goal');
+    // first completion of a journal goal shows the big "Goal complete" splash instead of a corner toast
+    const done = A.done.bind(A);
+    A.done = (id, title, text) => { if (!A.isDone(id)) game.hud._celebrate = true; done(id, title, text); game.hud._celebrate = false; };
     this.sel = localStorage.getItem('uiuc.track') || null;
     this.beacon = marker(game, 0, 0, '#c9a35c'); this.beacon.visible = false; this.beacon.scale.setScalar(0.8);
     const fx = (id) => A.fixed.find(f => f.id === id);
@@ -61,7 +65,7 @@ export class Tracker {
   }
   update(dt) {
     const g = this.g, show = g.state === 'play';
-    this.el.style.opacity = show ? 1 : 0;
+    this.el.style.opacity = show ? 1 : 0; this.goalEl.style.opacity = show ? 1 : 0;
     if (!show) { this.beacon.visible = false; return; }
     if (g.input.wasPressed('KeyT')) this.cycle();
     this.t -= dt;
@@ -71,14 +75,15 @@ export class Tracker {
       let c = gs.find(x => x.id === this.sel);
       if (!c) { c = gs.sort((a, b) => a.d - b.d)[0] || null; if (this.cur && c && this.cur.id !== c.id && this.g.activities.isDone(this.cur.id)) this.g.hud.toast('Next goal', `${c.label} · ${fmt(c.d)}`, 3200); }
       this.cur = c;
-      this.obj.innerHTML = c ? `<b>◆</b> ${c.label} · ${fmt(c.d)}${isTouch ? '' : '<span class="k">T next</span>'}` : 'Every goal done. Enjoy campus!';
+      this.goalEl.querySelector('.gt').textContent = c ? c.label : 'Every goal done. Enjoy campus!';
+      this.goalEl.querySelector('.gd').innerHTML = c ? `${fmt(c.d)} away${isTouch ? '' : ' · <kbd>T</kbd> next'}` : '';
       this.beacon.visible = !!c && c.d > 12;
       if (c) this.beacon.position.set(c.x, 0.05, c.z);
     }
     this.draw();
   }
   draw() {
-    const g = this.g, c = this.ctx, W = 920, H = 68, mid = W / 2, span = Math.PI * 0.62; // half field of the strip
+    const g = this.g, c = this.ctx, W = 920, H = 80, mid = W / 2, span = Math.PI * 0.62; // half field of the strip
     const yaw = g.rig.yaw, P = g.player.pos;
     const X = (heading) => { let r = heading - yaw; r = Math.atan2(Math.sin(r), Math.cos(r)); return Math.abs(r) > span ? null : mid + r / span * mid; };
     c.clearRect(0, 0, W, H);
@@ -90,17 +95,23 @@ export class Tracker {
     for (let i = 0; i < 24; i++) {
       const h = i * Math.PI / 12, x = X(h); if (x === null) continue;
       const fade = 1 - Math.abs(x - mid) / mid;
-      if (i % 6 === 0) { c.fillStyle = `rgba(244,234,216,${0.35 + 0.65 * fade})`; c.font = '600 26px Georgia, serif'; c.fillText('NESW'[i / 6], x, 30); }
+      if (i % 6 === 0) { c.fillStyle = `rgba(244,234,216,${0.35 + 0.65 * fade})`; c.font = '700 30px -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; c.fillText('NESW'[i / 6], x, 30); }
       else { c.strokeStyle = `rgba(244,234,216,${0.15 + 0.4 * fade})`; c.lineWidth = 2; c.beginPath(); c.moveTo(x, i % 3 === 0 ? 20 : 24); c.lineTo(x, i % 3 === 0 ? 40 : 36); c.stroke(); }
     }
     // nearby landmarks
-    c.font = 'italic 17px Georgia, serif';
+    c.font = '600 22px -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
     const near = this.landmarks.map(p => ({ p, d: Math.hypot(p.x - P.x, p.z - P.z) })).filter(o => o.d < 700 && o.d > 30).sort((a, b) => a.d - b.d).slice(0, 4);
+    const taken = []; // label extents already drawn (nearest first), so labels never overlap
     for (const { p } of near) {
       const x = X(Math.atan2(p.x - P.x, -(p.z - P.z))); if (x === null) continue;
       const fade = 1 - Math.abs(x - mid) / mid;
-      c.fillStyle = `rgba(201,163,92,${0.4 + 0.6 * fade})`; c.beginPath(); c.arc(x, 46, 4, 0, 6.3); c.fill();
-      if (fade > 0.35) { c.fillStyle = `rgba(244,234,216,${fade * 0.8})`; c.fillText(shortLabel(p.name), x, 60); }
+      c.fillStyle = `rgba(201,163,92,${0.4 + 0.6 * fade})`; c.beginPath(); c.arc(x, 48, 4.5, 0, 6.3); c.fill();
+      if (fade > 0.35) {
+        const t = shortLabel(p.name), hw = c.measureText(t).width / 2 + 10;
+        if (taken.some(([a, b]) => x + hw > a && x - hw < b)) continue;
+        taken.push([x - hw, x + hw]);
+        c.fillStyle = `rgba(244,234,216,${fade * 0.85})`; c.fillText(t, x, 66);
+      }
     }
     // other players
     if (g.mp) for (const r of g.mp.peers.values()) if (r.obj.visible) { const x = X(Math.atan2(r.pos.x - P.x, -(r.pos.z - P.z))); if (x !== null) { c.fillStyle = '#ffb27a'; c.beginPath(); c.arc(x, 14, 4, 0, 6.3); c.fill(); } }

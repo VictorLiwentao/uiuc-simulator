@@ -165,7 +165,7 @@ export class Traffic {
     }
   }
   update(dt) {
-    const P = this.g.player.pos;
+    const P = this.g.player.pos, low = !(this.g.player.boarding && P.y > 1.5); // traffic ignores you flying overhead
     for (const [kind, K] of Object.entries(this.kinds)) {
       const want = Math.min(K.cap, K.n + (kind === 'bike' ? this.boost * 20 : kind === 'bus' ? this.boost * 2 : 0));
       // recycle far agents
@@ -177,10 +177,10 @@ export class Traffic {
         // vehicles brake for the player
         const dpx = P.x - a.x, dpz = P.z - a.z, dp = Math.hypot(dpx, dpz);
         const ahead = (dpx * Math.sin(a.yaw) + dpz * Math.cos(a.yaw));
-        a.stop = (kind === 'car' || kind === 'bus') && dp < 9 && ahead > 0 && ahead < 9 ? 0.5 : Math.max(0, a.stop - dt);
+        a.stop = low && (kind === 'car' || kind === 'bus') && dp < 9 && ahead > 0 && ahead < 9 ? 0.5 : Math.max(0, a.stop - dt);
         this.advance(a, dt); this.posOn(a);
         a.phase += a.v * dt * (kind === 'ped' ? 4.2 : 0) * (a.stop > 0 ? 0 : 1);
-        if (dp < (kind === 'ped' ? 0.6 : kind === 'bike' ? 1.0 : kind === 'car' ? 2.2 : 3.2) && a.stop <= 0 && kind !== 'ped') this.acts.hitBy(kind, a);
+        if (low && dp < (kind === 'ped' ? 0.6 : kind === 'bike' ? 1.0 : kind === 'car' ? 2.2 : 3.2) && a.stop <= 0 && kind !== 'ped') this.acts.hitBy(kind, a);
         this.o.position.set(a.x, 0, a.z); this.o.rotation.set(0, a.yaw, 0); this.o.updateMatrix();
         K.m.setMatrixAt(i, this.o.matrix); K.m.setColorAt(i, a.col); K.ph.setX(i, a.phase);
         i++;

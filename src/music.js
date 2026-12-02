@@ -229,7 +229,7 @@ class Song extends Track {
       if (type === this.lastType) type = wpick(st.sec);
       if (type === 'breath' && (this.lastType === 'breath' || this.secN === 0)) type = 'soft';
       const P = this.m.g && this.m.g.player;
-      if (this.mood === 'day' && P && P.riding && type === 'soft') type = 'arp'; // on a bike: keep moving
+      if (this.mood === 'day' && P && (P.riding || P.boarding) && type === 'soft') type = 'arp'; // on a bike: keep moving
     }
     const L = SEC[type]; this.lastType = type; this.secN++;
     let chords;

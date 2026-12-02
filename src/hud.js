@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { MODES as WX_MODES } from './weather.js';
 import { escapeHTML } from './multiplayer.js';
+import { GameMenu } from './menu.js';
 import { isTouch } from './config.js';
 import { LOOKS, saveLook } from './player.js';
 import { ring } from './data.js';
@@ -85,39 +86,152 @@ input[type=range] { accent-color: #c9a35c; width: 180px; }
   #lockhint { top: 36%; width: 80vw; text-align: center; font-size: 13px; }
 }
 #lockhint { position: absolute; left: 50%; top: 36%; transform: translateX(-50%); font-size: 14px; letter-spacing: 0.04em; opacity: 0; transition: opacity 0.5s; text-shadow: 0 1px 10px rgba(0,0,0,0.9); pointer-events: none; }
+#speedo { position: absolute; left: calc(206px + var(--sal)); bottom: calc(30px + var(--sab)); font-family: var(--ui); text-shadow: 0 1px 8px rgba(0,0,0,0.7); transition: opacity 0.4s; }
+#speedo b { font-size: calc(30px * var(--s)); font-weight: 700; font-variant-numeric: tabular-nums; }
+#speedo span { font-size: calc(13px * var(--s)); font-weight: 600; opacity: 0.85; margin-left: 5px; letter-spacing: 0.06em; }
 #menubtn { position: absolute; right: calc(16px + var(--sar)); top: calc(16px + var(--sat)); pointer-events: auto; font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.7; padding: 6px 10px; text-shadow: 0 1px 8px rgba(0,0,0,0.7); }
+/* ---------------- UI v2: legible sans for UI text, bigger sizes (x --s, the Text size setting), softer panels */
+#hud, .modal { font-family: var(--ui); }
+.panel { background: rgba(12,22,40,0.84); border: 1px solid rgba(244,234,216,0.14); border-radius: 12px; box-shadow: 0 12px 40px rgba(0,0,0,0.35); backdrop-filter: blur(10px) saturate(1.15); -webkit-backdrop-filter: blur(10px) saturate(1.15); }
+#banner .bt { font-family: var(--font); }
+#banner .bs { font-size: calc(13px * var(--s)); letter-spacing: 0.3em; font-weight: 600; opacity: 0.88; }
+#mini .loc { margin-top: 10px; font-size: calc(16px * var(--s)); font-weight: 600; }
+#mini .clock { font-size: calc(13.5px * var(--s)); opacity: 0.88; }
+#mini .peers { font-size: calc(13.5px * var(--s)); font-weight: 600; }
+#prompt { font-size: calc(18px * var(--s)); font-weight: 500; padding: 9px 20px 9px 10px; border-radius: 999px; }
+#prompt kbd { font-family: var(--ui); font-weight: 700; font-size: calc(15px * var(--s)); background: var(--gold); color: #0d1a30; border: 0; border-radius: 999px; padding: 3px 11px; margin-right: 10px; }
+.modal kbd { font-family: var(--ui); font-weight: 700; font-size: calc(14px * var(--s)); background: rgba(244,234,216,0.1); border: 1px solid rgba(244,234,216,0.25); border-radius: 8px; padding: 3px 10px; }
+#toasts { top: calc(62px + var(--sat)); gap: 10px; }
+.toast { font-size: calc(15.5px * var(--s)); line-height: 1.4; max-width: calc(360px * var(--s)); padding: 12px 18px; border-left: 3px solid var(--orange); }
+.toast .tt { font-size: calc(12px * var(--s)); letter-spacing: 0.14em; font-weight: 700; color: #ffb27a; opacity: 1; margin-bottom: 4px; }
+#status { font-size: calc(16px * var(--s)); font-weight: 500; }
+#status .big { font-weight: 700; font-size: calc(38px * var(--s)); font-variant-numeric: tabular-nums; }
+#hint { font-size: calc(13.5px * var(--s)); line-height: 1.7; opacity: 0.88; }
+.modal { background: rgba(8,14,28,0.5); }
+.modal .panel { padding: 28px 32px; width: min(calc(560px * var(--s)), 94vw); }
+.modal .panel.wide { width: min(calc(900px * var(--s)), 95vw); }
+.modal h2 { font-family: var(--font); font-size: calc(32px * var(--s)); }
+.row { font-size: calc(16.5px * var(--s)); margin: 14px 0; }
+.dim { opacity: 0.78 !important; }
+.chip { font-size: calc(14.5px * var(--s)); font-weight: 500; padding: 6px 14px; border-radius: 999px; border-color: rgba(244,234,216,0.25); background: rgba(244,234,216,0.05); color: rgba(244,234,216,0.85); opacity: 1; transition: background 0.15s, border-color 0.15s; }
+.chip:hover { border-color: rgba(201,163,92,0.85); }
+.chip.on { background: var(--gold); border-color: var(--gold); color: #0d1a30; font-weight: 700; }
+.sw { width: calc(28px * var(--s)); height: calc(28px * var(--s)); }
+.spot { border-radius: 10px; padding: 12px 14px; }
+.spot b { font-family: var(--font); font-size: calc(19px * var(--s)); }
+.spot span { font-size: calc(14px * var(--s)); opacity: 0.8; }
+.close { font-family: var(--ui); font-weight: 700; font-size: calc(15px * var(--s)); letter-spacing: 0.08em; text-transform: uppercase; background: var(--gold); color: #0d1a30; border-radius: 999px; padding: 9px 24px; opacity: 1; }
+.close:hover { filter: brightness(1.08); }
+input[type=range] { width: calc(200px * var(--s)); }
+#journal { left: calc(16px + var(--sal)); right: auto; top: calc(70px + var(--sat)); transform: none; width: calc(330px * var(--s)); max-height: calc(100vh - 340px); overflow: auto; padding: 18px 20px; font-size: calc(15px * var(--s)); }
+#journal h3 { font-family: var(--font); font-size: calc(22px * var(--s)); }
+#journal li { margin: 8px 0; line-height: 1.35; opacity: 0.8; } #journal li.done { opacity: 1; }
+#fullmap .cap { font-size: calc(14px * var(--s)); letter-spacing: 0.16em; font-weight: 600; opacity: 0.92; }
+#lockhint { font-size: calc(15px * var(--s)); background: rgba(12,22,40,0.62); padding: 8px 18px; border-radius: 999px; }
+#menubtn { font-size: calc(14px * var(--s)); font-weight: 700; letter-spacing: 0.14em; opacity: 0.95; background: rgba(12,22,40,0.55); border: 1px solid rgba(244,234,216,0.18); border-radius: 999px; padding: 8px 16px; }
+#flylabel { font-family: var(--ui); font-weight: 600; font-size: calc(14px * var(--s)); }
+#chimes button { font-family: var(--ui); font-weight: 700; font-size: calc(14px * var(--s)); }
+#tbtns .tb { font-family: var(--ui); font-weight: 700; font-size: 14px; width: 64px; height: 64px; background: rgba(12,22,40,0.6); }
+#tbtns { grid-template-columns: repeat(3, 64px); }
+#tbtns .tb.big { font-size: 22px; }
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  #mini { width: 168px; left: calc(4px + var(--sal)); } #mini canvas { margin: 0 auto; }
+  #speedo { left: auto; right: calc(14px + var(--sar)); bottom: auto; top: calc(78px + var(--sat)); } #speedo b { font-size: calc(22px * var(--s)); }
+  #mini .loc { font-size: calc(13.5px * var(--s)); margin-top: 6px; } #mini .clock, #mini .peers { font-size: calc(12px * var(--s)); }
+  #prompt { font-size: calc(16px * var(--s)); }
+  #toasts { top: auto; bottom: calc(260px + var(--sab)); }
+  .toast { font-size: calc(14.5px * var(--s)); max-width: none; }
+  #journal { left: 10px; right: 10px; width: auto; top: calc(222px + var(--sat)); max-height: calc(100vh - 490px); min-height: 160px; }
+  #banner .bs { font-size: calc(11px * var(--s)); letter-spacing: 0.2em; }
+  .modal .panel { padding: 22px 20px; }
+}
+
+/* ---------------- UI v3: game-style HUD (framed square minimap, keycaps, discovery banner, goal splash) */
+#hud kbd, .keycap { font-family: var(--ui); font-weight: 700; font-size: 0.82em; display: inline-block; min-width: 1.5em; text-align: center; background: rgba(244,234,216,0.14); border: 1px solid rgba(244,234,216,0.32); border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; line-height: 1.35; }
+#mini { width: 204px; }
+#mini .mapbox { position: relative; width: 204px; height: 204px; }
+#mini canvas { width: 204px; height: 204px; border-radius: 22px; border: 2px solid rgba(244,234,216,0.55); outline: 1px solid rgba(201,163,92,0.55); outline-offset: 3px; box-shadow: 0 10px 34px rgba(0,0,0,0.45); background: #c9c2a8; }
+#mini .loc { text-align: left; margin-top: 12px; font-size: calc(17px * var(--s)); font-weight: 700; letter-spacing: 0.01em; }
+#mini .clock { text-align: left; font-size: calc(13.5px * var(--s)); opacity: 0.9; margin-top: 2px; }
+#mini .peers { text-align: left; font-size: calc(13.5px * var(--s)); margin-top: 2px; }
+#hud #prompt kbd { background: var(--gold); color: #0d1a30; border: 0; border-radius: 999px; padding: 3px 11px; margin-right: 10px; font-size: calc(15px * var(--s)); }
+#mini #speedo { position: absolute; right: auto; left: calc(100% + 12px); bottom: 2px; top: auto; background: rgba(12,22,40,0.86); border: 1px solid rgba(244,234,216,0.22); border-radius: 999px; padding: 3px 12px 4px; box-shadow: 0 6px 18px rgba(0,0,0,0.35); }
+#mini #speedo b { font-size: calc(20px * var(--s)); }
+#mini #speedo span { font-size: calc(11.5px * var(--s)); }
+#toasts { left: calc(18px + var(--sal)); right: auto; top: calc(18px + var(--sat)); align-items: flex-start; }
+.toast { border-left: 0; border-top: 3px solid var(--orange); animation: tinl 0.45s cubic-bezier(.2,.8,.2,1); }
+@keyframes tinl { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+#hint { line-height: 2.1; max-width: 52vw; }
+#hint .hk { white-space: nowrap; margin-left: 12px; }
+#menubtn { display: flex; align-items: center; gap: 8px; }
+#menubtn .ic { font-size: 1.15em; line-height: 1; }
+#banner { top: calc(15vh + var(--sat)); }
+#banner .bk { font-family: var(--ui); font-size: calc(12.5px * var(--s)); font-weight: 700; letter-spacing: 0.42em; text-transform: uppercase; color: #ffb27a; text-shadow: 0 1px 10px rgba(0,0,0,0.7); min-height: 1.2em; margin-bottom: 8px; }
+#banner .bt { font-size: clamp(34px, 5vw, 64px); }
+#banner .br { width: 300px; height: 1px; margin: 14px auto 0; background: linear-gradient(90deg, transparent, rgba(201,163,92,0.95) 30%, rgba(244,234,216,0.95) 50%, rgba(201,163,92,0.95) 70%, transparent); position: relative; }
+#banner .br::after { content: ''; position: absolute; left: 50%; top: -4px; width: 8px; height: 8px; background: var(--gold); transform: translateX(-50%) rotate(45deg); box-shadow: 0 0 10px rgba(201,163,92,0.9); }
+#banner.show .bt { animation: bannerIn 1.2s ease both; }
+@keyframes bannerIn { from { letter-spacing: 0.18em; opacity: 0; filter: blur(4px); } to { letter-spacing: 0.03em; opacity: 1; filter: none; } }
+#celebrate { position: absolute; left: 0; right: 0; top: 40%; text-align: center; pointer-events: none; opacity: 0; }
+#celebrate .band { display: inline-block; padding: 18px 70px 20px; background: linear-gradient(90deg, transparent, rgba(8,14,28,0.82) 18%, rgba(8,14,28,0.82) 82%, transparent); }
+#celebrate .ck { font-size: calc(15px * var(--s)); font-weight: 800; letter-spacing: 0.5em; text-transform: uppercase; color: var(--gold); text-shadow: 0 0 18px rgba(201,163,92,0.6); }
+#celebrate .ct { font-family: var(--font); font-size: clamp(30px, 4.2vw, 54px); margin-top: 6px; text-shadow: 0 2px 20px rgba(0,0,0,0.6); }
+#celebrate .ct span { font-family: var(--ui); font-size: 0.4em; opacity: 0.8; letter-spacing: 0.04em; vertical-align: middle; }
+#celebrate .cs { font-size: calc(16px * var(--s)); opacity: 0.92; margin-top: 6px; max-width: 640px; margin-left: auto; margin-right: auto; }
+#celebrate.on { animation: celeb 4.4s ease both; }
+@keyframes celeb { 0% { opacity: 0; transform: scale(1.08); } 8% { opacity: 1; transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
+#goal { position: absolute; right: calc(18px + var(--sar)); top: calc(70px + var(--sat)); max-width: calc(320px * var(--s)); text-align: right; text-shadow: 0 1px 10px rgba(0,0,0,0.75); transition: opacity 0.4s; }
+#goal .gk { font-size: calc(11.5px * var(--s)); font-weight: 800; letter-spacing: 0.28em; text-transform: uppercase; color: #ffb27a; }
+#goal .gt { font-size: calc(17px * var(--s)); font-weight: 600; margin-top: 4px; line-height: 1.3; }
+#goal .gt::before { content: '◆ '; color: var(--orange); }
+#goal .gd { font-size: calc(13.5px * var(--s)); opacity: 0.88; margin-top: 3px; }
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  #mini { width: 150px; left: calc(10px + var(--sal)); }
+  #mini .mapbox, #mini canvas { width: 118px; height: 118px; } #mini canvas { border-radius: 16px; }
+  #mini .loc { font-size: calc(13.5px * var(--s)); margin-top: 8px; }
+  #mini #speedo { right: auto; left: calc(118px + 8px); bottom: 0; padding: 2px 9px; } #mini #speedo b { font-size: calc(15px * var(--s)); }
+  #banner { top: 31vh; } #banner .bt { font-size: 30px; }
+  #toasts { left: 10px; right: 10px; top: auto; bottom: calc(260px + var(--sab)); align-items: stretch; }
+  #goal { top: calc(96px + var(--sat)); right: calc(10px + var(--sar)); max-width: 54vw; }
+  #goal .gt { font-size: calc(14px * var(--s)); } #goal .gk { font-size: calc(10px * var(--s)); }
+  #celebrate .band { padding: 14px 24px; } #celebrate { top: 26%; }
+}
+
 `;
 
 export class HUD {
   constructor(game) {
     this.g = game;
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    document.documentElement.style.setProperty('--s', localStorage.getItem('uiuc.text') || '1');
     const root = this.root = document.createElement('div'); root.id = 'hud'; root.className = 'hidden';
     root.innerHTML = `
-      <div id="banner"><div class="bt"></div><div class="rule br"></div><div class="bs"></div></div>
+      <div id="banner"><div class="bk"></div><div class="bt"></div><div class="br"></div><div class="bs"></div></div>
+      <div id="celebrate"><div class="band"><div class="ck">Goal complete</div><div class="ct"></div><div class="cs"></div></div></div>
       <div id="status"></div>
-      <div id="mini"><canvas width="352" height="352"></canvas><div class="loc"></div><div class="clock"></div><div class="peers"></div></div>
+      <div id="goal"><div class="gk">Current goal</div><div class="gt"></div><div class="gd"></div></div>
+      <div id="mini"><div class="mapbox"><canvas width="408" height="408"></canvas><div id="speedo"><b>0</b><span>mph</span></div></div><div class="loc"></div><div class="clock"></div><div class="peers"></div></div>
       <div id="prompt" class="panel"></div>
       <div id="toasts"></div>
-      <div id="hint">${isTouch ? '' : 'WASD walk · Shift run · Space jump (bell on bike) · E interact · B bike<br>F frisbee · H wave · T next goal · M map · J journal · Esc menu'}</div>
+      <div id="hint">${isTouch ? '' : [['W A S D', 'Move'], ['Shift', 'Run'], ['E', 'Interact'], ['B', 'Bike'], ['V', 'Board'], ['M', 'Map'], ['J', 'Journal'], ['Esc', 'Menu']].map(([k, v]) => `<span class="hk">${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')} ${v}</span>`).join('')}</div>
       <div id="lockhint">Click to look around with the mouse · Esc to free it</div>
-      <button id="menubtn">Menu</button>`;
+      <button id="menubtn"><span class="ic">☰</span>Menu${isTouch ? '' : ' <kbd>Esc</kbd>'}</button>`;
     document.body.appendChild(root);
     this.flyLabel = document.createElement('div'); this.flyLabel.id = 'flylabel'; document.body.appendChild(this.flyLabel);
     this.flash = document.createElement('div'); this.flash.id = 'photo-flash'; document.body.appendChild(this.flash);
     this.$ = (s) => root.querySelector(s);
-    this.$('#menubtn').addEventListener('click', () => this.openPause());
+    this.$('#menubtn').addEventListener('click', () => this.menu.open('map'));
     this.buildPlaces();
     this.buildMinimap();
     this.placeTimer = 0; this.curPlace = null; this.bannerTimer = 0; this.seen = new Set();
     this.promptText = '';
     document.getElementById('btn-play').addEventListener('click', () => this.startPlay());
-    document.getElementById('btn-where').addEventListener('click', () => this.g.spawns.openPicker('Where to start', (s) => this.startPlay(s)));
+    document.getElementById('btn-where').addEventListener('click', () => this.menu.open('travel'));
     document.getElementById('btn-continue').addEventListener('click', () => { const l = this.g.spawns.last(); this.startPlay(l); });
     document.getElementById('btn-custom').addEventListener('click', () => this.openCustomize());
-    document.getElementById('btn-settings').addEventListener('click', () => this.openSettings());
+    document.getElementById('btn-settings').addEventListener('click', () => this.menu.open('settings'));
     addEventListener('keydown', (e) => {
-      if (e.code === 'Escape' && this.g.state === 'play') { if (this.full) this.toggleMap(); else this.openPause(); }
+      if (e.code === 'Escape' && this.g.state === 'play' && !this.modalOpen) this.menu.open('map');
     });
     document.addEventListener('pointerlockchange', () => {
       if (!document.pointerLockElement && this.g.state === 'play' && !this.modalOpen && !isTouch) { /* stays in play; click to re-lock */ }
@@ -127,15 +241,36 @@ export class HUD {
     document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('button')) game.activities && game.activities.audio.tick(); }, true);
   }
 
+  get menu() { return this._menu || (this._menu = new GameMenu(this.g)); }
   // ---------------------------------------------------------------- menus
+  // "Champaign now · 6:42 pm · Light snow, 28°F · 12 playing now" under the title
+  nowLine() {
+    const g = this.g, e = document.getElementById('nowline'); if (!e) return;
+    const parts = [g.env.real ? `Champaign now · ${g.env.timeLabel()}` : g.env.timeLabel()];
+    const wx = g.weather && g.weather.label(); if (wx) parts.push(wx.replace(/^./, c => c.toUpperCase()));
+    const st = g.stats && g.stats.data; if (st && st.online) parts.push(`● ${st.online} playing now`); if (st && st.total) parts.push(`${st.total.toLocaleString()} players so far`);
+    e.textContent = parts.join(' · ');
+  }
   showMenu() {
+    this.nowLine(); clearInterval(this.nowT); this.nowT = setInterval(() => this.nowLine(), 1000);
     const last = this.g.spawns && this.g.spawns.last(), bc = document.getElementById('btn-continue');
     if (last) { bc.textContent = last.name ? `Continue near ${last.name}` : 'Continue where you left off'; bc.classList.remove('hidden'); }
     document.getElementById('loadwrap').classList.add('hidden');
     document.getElementById('menu').classList.remove('hidden');
     document.getElementById('curtain').classList.add('live');
+    // arrow keys move between menu items, Enter picks one
+    if (!this.menuKeys) {
+      this.menuKeys = true;
+      addEventListener('keydown', (e) => {
+        if (this.g.state !== 'title' || this.modalOpen || (this._menu && this._menu.isOpen)) return;
+        const items = [...document.querySelectorAll('#menu button:not(.hidden)')]; if (!items.length) return;
+        const i = items.indexOf(document.activeElement);
+        if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { e.preventDefault(); items[(i + (e.code === 'ArrowDown' ? 1 : items.length - 1) + (i < 0 ? 1 : 0)) % items.length].focus(); }
+      });
+    }
   }
   startPlay(spawn) {
+    clearInterval(this.nowT);
     if (spawn) this.g.sim.tp(spawn.x, spawn.z, spawn.yaw);
     const c = document.getElementById('curtain'); c.classList.add('gone');
     this.flyLabel.style.opacity = 0;
@@ -169,7 +304,8 @@ export class HUD {
     setTimeout(() => addEventListener('keydown', esc), 50);
     return m;
   }
-  openPause() {
+  openPause() { this.menu.open('map'); }
+  _oldPause() {
     const prev = this.g.state; this.g.state = 'paused';
     const m = this.modal(`<h2>Paused</h2><div class="rule"></div>
       <div class="row"><button class="chip on" id="p-resume">Resume walking</button></div>
@@ -183,7 +319,8 @@ export class HUD {
     m.querySelector('#p-keys').onclick = () => { m.querySelector('.close').click(); this.openControls(); };
     m.querySelector('#p-spawn').onclick = () => { m.querySelector('.close').click(); this.g.spawns.openPicker('Travel to', (s) => this.g.spawns.travel(s)); };
   }
-  openControls() {
+  openControls() { this.menu.open('controls'); }
+  _oldControls() {
     const g = this.g, prevState = g.state; if (g.state === 'play') g.state = 'paused';
     const K = isTouch
       ? [['Left thumb', 'Walk (push past the rim to run)'], ['Drag right side', 'Look around'], ['Pinch', 'Zoom the camera'], ['E', 'Interact'], ['Jump', 'Jump (bell on the bike)'], ['Bike', 'Get on or off the bike'], ['Throw', 'Throw the frisbee'], ['Wave', 'Wave to other players'], ['Map', 'Campus map (tap a place to travel)']]
@@ -191,11 +328,13 @@ export class HUD {
     this.modal(`<h2>Controls</h2><div class="rule"></div>${K.map(([k, v]) => `<div class="row" style="margin:8px 0"><kbd style="min-width:96px;text-align:center">${k}</kbd><span style="flex:1;text-align:right;opacity:0.85">${v}</span></div>`).join('')}`,
       () => { if (g.state === 'paused') g.state = prevState === 'paused' ? 'play' : prevState; });
   }
-  openSettings() {
+  openSettings() { this.menu.open('settings'); }
+  _oldSettings() {
     const g = this.g, env = g.env, q = localStorage.getItem('uiuc.quality') || 'auto';
     const prevState = g.state; if (g.state === 'play') g.state = 'paused';
     const chips = (id, opts, cur) => `<div class="opts" id="${id}">${opts.map(([v, l]) => `<button class="chip ${String(v) === String(cur) ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div>`;
     const m = this.modal(`<h2>Settings</h2><div class="rule"></div>
+      <div class="row"><span>Text size</span>${chips('s-text', [['1', 'Normal'], ['1.15', 'Large'], ['1.3', 'Extra large']], localStorage.getItem('uiuc.text') || '1')}</div>
       <div class="row">Quality ${chips('s-q', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], q)}</div>
       <div class="row">Time of day <input type="range" id="s-time" min="5" max="22" step="0.05" value="${env.hour}"></div>
       ${g.post && g.post.available ? `<div class="row"><span>Bloom and colour grading</span>${chips('s-fx', [[1, 'On'], [0, 'Off']], g.post.enabled ? 1 : 0)}</div>` : ''}
@@ -203,15 +342,17 @@ export class HUD {
       <div class="row"><span>Weather</span>${chips('s-wx', WX_MODES, g.weather.mode)}</div>
       <div class="row"><span>Winter wind</span>${chips('s-wind', [[1, 'On'], [0, 'Off']], g.activities.windOn ? 1 : 0)}</div>
       <div class="row"><span>See other players</span>${chips('s-mp', [[1, 'On'], [0, 'Off']], g.mp.enabled ? 1 : 0)}</div>
-      <div class="row dim" style="font-size:13px">Players connect directly to each other (peer-to-peer), so other players can see your IP address. Turn this off to walk alone.</div>
+      <div class="row dim" style="font-size:13px">Players connect directly to each other (peer-to-peer), so other players can see your IP address. Turn this off to walk alone. The "playing now" count uses an anonymous random ID, nothing personal.</div>
       <div class="row">Look sensitivity <input type="range" id="s-sens" min="0.3" max="2.5" step="0.05" value="${g.input.sens}"></div>
       <div class="row"><span>Invert look</span>${chips('s-inv', [[0, 'Off'], [1, 'On']], g.input.invert ? 1 : 0)}</div>
       <div class="row">Music <input type="range" id="s-music" min="0" max="1" step="0.05" value="${g.music.volume}"></div>
       <div class="row">Sound effects <input type="range" id="s-vol" min="0" max="1" step="0.05" value="${g.activities.audio.volume}"></div>
+      <div class="row"><span>Speed units</span>${chips('s-units', [['mph', 'mph'], ['kmh', 'km/h']], localStorage.getItem('uiuc.units') || 'mph')}</div>
       <div class="row"><span>Camera follows you</span>${chips('s-follow', [[1, 'On'], [0, 'Off']], g.rig.follow ? 1 : 0)}</div>
       <div class="row dim" style="font-size:13px">Map data © OpenStreetMap contributors (ODbL). Live weather by Open-Meteo.com (CC BY 4.0). Unofficial fan project; not affiliated with the University of Illinois.</div>`,
       () => { if (g.state === 'paused') g.state = prevState === 'paused' ? 'play' : prevState; });
     const bindChips = (id, fn) => m.querySelectorAll(`#${id} .chip`).forEach(b => b.onclick = () => { m.querySelectorAll(`#${id} .chip`).forEach(x => x.classList.remove('on')); b.classList.add('on'); fn(b.dataset.v); });
+    bindChips('s-text', (v) => { localStorage.setItem('uiuc.text', v); document.documentElement.style.setProperty('--s', v); });
     bindChips('s-q', (v) => { localStorage.setItem('uiuc.quality', v); this.toast('Quality', 'Reload the page to apply.'); });
     const setChip = (id, v) => m.querySelectorAll(`#${id} .chip`).forEach(x => x.classList.toggle('on', x.dataset.v === v));
     bindChips('s-clock', (v) => { env.setClock(v); localStorage.setItem('uiuc.clock', v); m.querySelector('#s-time').value = env.hour; });
@@ -231,6 +372,7 @@ export class HUD {
     m.querySelector('#s-vol').oninput = (e) => { g.activities.audio.setVolume(+e.target.value); };
     m.querySelector('#s-music').oninput = (e) => { g.music.setVolume(+e.target.value); };
     if (g.post && g.post.available) bindChips('s-fx', (v) => g.post.setEnabled(v === '1'));
+    bindChips('s-units', (v) => localStorage.setItem('uiuc.units', v));
     bindChips('s-follow', (v) => { g.rig.follow = v === '1'; localStorage.setItem('uiuc.follow', v); });
   }
   openCustomize() {
@@ -307,11 +449,18 @@ export class HUD {
     }
     return best;
   }
-  showBanner(title, sub) {
-    const b = this.$('#banner'); b.querySelector('.bt').textContent = title; b.querySelector('.bs').textContent = sub || '';
+  showBanner(title, sub, kicker = '') {
+    const b = this.$('#banner'); b.querySelector('.bt').textContent = title; b.querySelector('.bs').textContent = sub || ''; b.querySelector('.bk').textContent = kicker;
+    b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
     b.style.opacity = 1; this.bannerTimer = 4.2;
   }
+  // a GTA-style "goal complete" splash in the middle of the screen
+  celebrate(title, text) {
+    const c = this.$('#celebrate'); c.querySelector('.ct').innerHTML = title; c.querySelector('.cs').textContent = text || '';
+    c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
+  }
   toast(title, text, ms = 4800) {
+    if (this._celebrate) { this._celebrate = false; this.celebrate(title, text); return; }
     const t = document.createElement('div'); t.className = 'toast panel';
     t.innerHTML = `<div class="tt">${title}</div><div>${text}</div>`;
     this.$('#toasts').appendChild(t);
@@ -349,10 +498,10 @@ export class HUD {
   }
   drawMinimap() {
     const c = this.miniCtx, p = this.g.player.pos, M = this.map;
-    const R = 176, scale = 2.2; // canvas px per map px
-    c.save(); c.clearRect(0, 0, 352, 352);
-    c.beginPath(); c.arc(176, 176, 176, 0, Math.PI * 2); c.clip();
-    c.translate(176, 176); c.rotate(-this.g.rig.yaw); c.scale(scale, scale);
+    const H = 204, scale = 2.4; // canvas half-size; canvas px per map px
+    c.save(); c.clearRect(0, 0, 2 * H, 2 * H);
+    c.beginPath(); c.roundRect(0, 0, 2 * H, 2 * H, 40); c.clip();
+    c.translate(H, H); c.rotate(-this.g.rig.yaw); c.scale(scale, scale);
     c.drawImage(M.cv, -(p.x - M.x0) * M.sx, -(p.z - M.z0) * M.sz);
     const mp = this.g.mp;
     if (mp && mp.peers.size) {
@@ -361,14 +510,18 @@ export class HUD {
     }
     c.restore();
     // player arrow (camera-up)
-    c.save(); c.translate(176, 176); c.rotate(this.g.player.facing - this.g.rig.yaw);
+    c.save(); c.translate(H, H); c.rotate(this.g.player.facing - this.g.rig.yaw);
     c.fillStyle = '#ff5f05'; c.strokeStyle = '#f4ead8'; c.lineWidth = 3;
     c.beginPath(); c.moveTo(0, -16); c.lineTo(11, 12); c.lineTo(0, 6); c.lineTo(-11, 12); c.closePath(); c.fill(); c.stroke();
     c.restore();
     // north tick
-    c.save(); c.translate(176, 176); c.rotate(-this.g.rig.yaw); c.fillStyle = '#13294b'; c.font = 'bold 26px Georgia'; c.textAlign = 'center'; c.fillText('N', 0, -142); c.restore();
+    // north marker on the frame's edge
+    { const a = -this.g.rig.yaw, r = H - 26, x = H + Math.sin(a) * r * 1.0, y = H - Math.cos(a) * r * 1.0;
+      const k = Math.min(1, (H - 22) / Math.max(Math.abs(x - H), Math.abs(y - H))); const nx = H + (x - H) * k, ny = H + (y - H) * k;
+      c.fillStyle = '#13294b'; c.beginPath(); c.arc(nx, ny, 17, 0, 6.3); c.fill(); c.fillStyle = '#f4ead8'; c.font = '700 20px -apple-system, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', nx, ny + 1); c.textBaseline = 'alphabetic'; }
   }
-  toggleMap() {
+  toggleMap() { this.menu.open('map'); }
+  _oldMap() {
     if (this.full) { this.full.remove(); this.full = null; return; }
     const M = this.map; const f = document.createElement('div'); f.id = 'fullmap';
     const cv = document.createElement('canvas'); cv.width = cv.height = 1400;
@@ -403,20 +556,21 @@ export class HUD {
     });
     document.body.appendChild(f); this.full = f;
   }
-  toggleJournal() {
+  toggleJournal() { this.menu.open('journal'); }
+  _oldJournal() {
     const j = this.$('#journal');
     if (j) { j.remove(); return; }
     const d = document.createElement('div'); d.id = 'journal'; d.className = 'panel';
     d.innerHTML = this.g.activities.journalHTML(); this.root.appendChild(d);
   }
-  refreshJournal() { const j = this.$('#journal'); if (j) j.innerHTML = this.g.activities.journalHTML(); }
+  refreshJournal() { if (this._menu && this._menu.isOpen && this._menu.tab === 'journal') this._menu.show('journal'); }
 
   // ---------------------------------------------------------------- per frame
   update(dt) {
     const g = this.g;
     if (g.state !== 'play') return;
-    if (g.input.wasPressed('KeyM')) this.toggleMap();
-    if (g.input.wasPressed('KeyJ') || g.input.wasPressed('Tab')) this.toggleJournal();
+    if (g.input.wasPressed('KeyM')) { this.menu.open('map'); return; }
+    if (g.input.wasPressed('KeyJ') || g.input.wasPressed('Tab')) { this.menu.open('journal'); return; }
     this.placeTimer -= dt;
     if (this.placeTimer <= 0) {
       this.placeTimer = 0.25;
@@ -425,7 +579,7 @@ export class HUD {
         this.curPlace = p;
         if (p && (p.rank <= 60 || !this.seen.has(p.name))) {
           if (!this.seen.has(p.name) && p.rank <= 60) g.music && g.music.stinger('discover');
-          if (!this.seen.has(p.name) || p.rank <= 12) this.showBanner(p.name, p.rank <= 12 ? 'University of Illinois' : 'Urbana-Champaign');
+          if (!this.seen.has(p.name) || p.rank <= 12) this.showBanner(p.name, p.rank <= 12 ? 'University of Illinois' : 'Urbana-Champaign', this.seen.has(p.name) ? '' : 'Discovered');
           this.seen.add(p.name);
           g.activities.onPlace && g.activities.onPlace(p);
         }
@@ -437,14 +591,20 @@ export class HUD {
         loc = bn ? 'Near ' + bn : 'Urbana-Champaign';
       }
       this.$('#mini .loc').textContent = loc;
-      const n = g.mp ? g.mp.count() : 0;
-      this.$('#mini .peers').textContent = n ? (n === 1 ? '1 other player on campus' : `${n} other players on campus`) : '';
-      const wx = g.weather ? g.weather.label() : '';
-      this.$('#mini .clock').textContent = g.env.timeLabel() + (g.env.hold && !wx && Math.abs(g.env.hour - 17.92) < 0.05 ? ' · golden hour' : g.env.real ? ' · Champaign' : '') + (wx ? ' · ' + wx : '');
+      // everyone playing right now (you included), from the stats counter; the multiplayer room as a fallback
+      const n = g.mp ? g.mp.count() : 0, on = g.stats && g.stats.data ? g.stats.data.online || 0 : 0, total = Math.max(on, n + 1);
+      this.$('#mini .peers').textContent = total > 1 || (g.stats && g.stats.data) ? `● ${total} playing now` : '';
+      const wx = g.weather ? g.weather.label() : '', cur = g.weather && g.weather.cur;
+      const glyph = !cur ? '' : cur.snow > 0.2 ? '❄ ' : cur.rain > 0.2 ? '☂ ' : cur.fog > 6 ? '≋ ' : cur.cover > 0.7 ? '☁ ' : g.env.state.el < -4 ? '☾ ' : '☀ ';
+      this.$('#mini .clock').textContent = glyph + g.env.timeLabel() + (g.env.hold && !wx && Math.abs(g.env.hour - 17.92) < 0.05 ? ' · golden hour' : '') + (wx ? ' · ' + wx : '');
     }
     this.playT = (this.playT || 0) + dt; if (this.playT > 60 && !this.hintDim) { this.hintDim = true; this.$('#hint').style.opacity = 0.28; }
     if (!isTouch) { const free = !document.pointerLockElement && !g.input.dragging && !this.modalOpen; this.lockT = free ? (this.lockT || 0) + dt : 0; this.$('#lockhint').style.opacity = this.lockT > 2.5 && this.lockT < 14 ? 0.75 : 0; }
     if (this.bannerTimer > 0) { this.bannerTimer -= dt; if (this.bannerTimer <= 0) this.$('#banner').style.opacity = 0; }
     this.drawMinimap();
+    // speedometer
+    const kmh = localStorage.getItem('uiuc.units') === 'kmh', v = (g.player.vNow || 0) * (kmh ? 3.6 : 2.23694);
+    const sp = this.$('#speedo'); sp.firstChild.textContent = v < 0.5 ? '0' : v < 10 ? v.toFixed(1) : Math.round(v); sp.lastChild.textContent = kmh ? 'km/h' : 'mph';
+    sp.style.opacity = v < 0.5 ? 0.45 : 1;
   }
 }

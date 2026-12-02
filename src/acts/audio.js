@@ -94,6 +94,55 @@ export class Audio {
       }
     }
   }
+  // Hoverboard: a smooth electric hum (two detuned oscillators through a lowpass, with a slow shimmer) plus an air
+  // rush, both rising with speed. Call every frame while playing; it powers up/down on its own and goes quiet a few
+  // tenths of a second after the calls stop (pause, menus). A whoosh plays when boost kicks in.
+  hover(on, sp = 0, boost = false, climb = 0) {
+    const c = this.ctx; if (!c || (!on && !this.hvOn)) return;
+    if (c.state !== 'running') return;
+    const t = c.currentTime;
+    if (!this.hvG) {
+      this.hvG = c.createGain(); this.hvG.gain.value = 0; this.hvG.connect(this.master);
+      this.hvF = c.createBiquadFilter(); this.hvF.type = 'lowpass'; this.hvF.frequency.value = 400; this.hvF.Q.value = 2.5; this.hvF.connect(this.hvG);
+      this.hvO = [['sawtooth', 1, 0.5], ['triangle', 2.005, 0.6], ['sine', 3.98, 0.18]].map(([type, r, a]) => {
+        const o = c.createOscillator(); o.type = type; o.frequency.value = 30 * r; const g = c.createGain(); g.gain.value = a;
+        o.connect(g); g.connect(this.hvF); o.start(); return { o, r };
+      });
+      // shimmer: a slow wobble on the filter
+      const lfo = c.createOscillator(); lfo.frequency.value = 5.3; const lg = c.createGain(); lg.gain.value = 60; lfo.connect(lg); lg.connect(this.hvF.frequency); lfo.start();
+      const n = c.sampleRate * 2, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      const ns = c.createBufferSource(); ns.buffer = b; ns.loop = true;
+      this.hvNF = c.createBiquadFilter(); this.hvNF.type = 'bandpass'; this.hvNF.frequency.value = 600; this.hvNF.Q.value = 0.7;
+      this.hvNG = c.createGain(); this.hvNG.gain.value = 0;
+      ns.connect(this.hvNF); this.hvNF.connect(this.hvNG); this.hvNG.connect(this.hvG); ns.start();
+    }
+    if (on && !this.hvOn) for (const { o, r } of this.hvO) { o.frequency.cancelScheduledValues(t); o.frequency.setValueAtTime(22 * r, t); } // power-up sweep
+    const f = on ? 48 + sp * 62 + Math.max(-1, Math.min(1, climb / 6)) * 7 : 18;
+    for (const { o, r } of this.hvO) o.frequency.setTargetAtTime(f * r, t, on && !this.hvOn ? 0.35 : 0.12);
+    this.hvF.frequency.setTargetAtTime(on ? 320 + sp * 1500 : 200, t, 0.15);
+    this.hvNF.frequency.setTargetAtTime(500 + sp * 2600, t, 0.2);
+    this.hvNG.gain.setTargetAtTime(on ? 0.15 + sp * 1.1 : 0, t, 0.2);
+    const g = this.hvG.gain;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(on ? 0.06 + sp * 0.06 : 0, t, on ? 0.12 : 0.3);
+    if (on) g.setTargetAtTime(0, t + 0.3, 0.2); // watchdog: fades out unless the next frame refreshes it
+    if (on && boost && !this.hvBoost && sp > 0.25) this.whoosh();
+    this.hvBoost = on && boost; this.hvOn = on;
+  }
+  // a rushing whoosh: swept band of noise and a low push
+  whoosh() {
+    const c = this.ctx; if (!c || c.state !== 'running') return; const t = c.currentTime;
+    const n = Math.floor(c.sampleRate * 0.9), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1);
+    const s = c.createBufferSource(); s.buffer = b;
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.3; f.frequency.setValueAtTime(350, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.45); f.frequency.exponentialRampToValueAtTime(900, t + 0.85);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.88);
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t); s.stop(t + 0.9);
+    const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.5);
+    const og = c.createGain(); og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.12, t + 0.05); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+    o.connect(og); og.connect(this.master); o.start(t); o.stop(t + 0.6);
+  }
   // continuous rain hiss; set level 0..1
   rain(level) {
     const c = this.ctx; if (!c) return;

@@ -125,7 +125,7 @@ export class Weather {
     this.live = null; this.liveT = 0; this.liveText = '';
     this.flash = 0; this.bolt = 6; this.audioT = 0;
     const url = new URLSearchParams(location.search).get('wx');
-    this.set(url || localStorage.getItem('uiuc.weather') || 'fair', true, !url);
+    this.set(url || localStorage.getItem('uiuc.weather') || 'live', true, !url);
   }
 
   set(mode, instant = false, persist = true) {

@@ -1,14 +1,16 @@
 # UIUC Simulator
 
+Play it at **https://illinoissimulator.com**.
+
 An unofficial, walkable, 1:1 recreation of the University of Illinois Urbana-Champaign campus in the browser,
-held at golden hour, or in Champaign's live weather and time. Other visitors walk the campus with you. Built with three.js from OpenStreetMap data. Not affiliated with or endorsed by the
+in Champaign's live time and weather (or held at golden hour). Other visitors walk the campus with you. Built with three.js from OpenStreetMap data. Not affiliated with or endorsed by the
 University of Illinois.
 
 ## Play
 
-- Desktop: WASD to walk, Shift to run, Space to jump (rings the bell on the bike), mouse to look (click to capture
-  the mouse, or drag), E to interact, B for the bike, F to throw a frisbee, H to wave, T for the next goal,
-  M for the map (click a place to travel there), J for the journal, Esc for the menu.
+- Desktop: WASD to walk, Shift to run, Space to jump (bell on the bike), mouse to look (click to capture, or drag),
+  E to interact, B for the bike, V for the hoverboard (Space climbs, C descends, Shift boosts), F to throw a frisbee,
+  H to wave, T for the next goal, M for the map, J for the journal, Esc for the menu (Q/E switch its tabs).
 - Phone: left thumb to walk (push past the rim to run), drag on the right to look, buttons for the rest.
 
 Start anywhere: "Choose where to start" on the title screen (Siebel CS, Grainger, the Union, the stadium and more),
@@ -17,6 +19,9 @@ points to your next goal from the journal.
 
 Settings: music and sound-effect volume, bloom and colour grading (High quality), camera follow, weather (Live, Fair, Clear, Cloudy, Rain, Storm, Snow, Fog), clock (held golden hour, let it pass,
 or Champaign's real time), and other players on or off. Live weather is fetched from Open-Meteo every 10 minutes.
+
+Player counts ("N playing now", all-time totals) come from a small Cloudflare Worker in `workers/stats/`
+(stats page: https://stats.illinoissimulator.com). It stores only a random per-browser ID and counters.
 
 Multiplayer is peer-to-peer (WebRTC via [Trystero](https://github.com/dmotz/trystero)); public Nostr relays only
 introduce browsers to each other, and there is no server. Players share position, look, name and waves, nothing

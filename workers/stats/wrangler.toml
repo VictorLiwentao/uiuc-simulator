@@ -1,0 +1,15 @@
+# UIUC Simulator stats: players online now and all-time counts. Deploy with: npx wrangler deploy (from this folder)
+name = "uiuc-sim-stats"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+
+routes = [{ pattern = "stats.illinoissimulator.com", custom_domain = true }]
+
+[[durable_objects.bindings]]
+name = "STATS"
+class_name = "Stats"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Stats"]

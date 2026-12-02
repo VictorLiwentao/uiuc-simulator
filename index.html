@@ -6,11 +6,13 @@
 <meta name="theme-color" content="#0d1a30">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 fill=%22%2313294b%22/%3E%3Cpath d=%22M9 7h14v4h-4v10h4v4H9v-4h4V11H9z%22 fill=%22%23ff5f05%22/%3E%3C/svg%3E">
 <title>UIUC Simulator: an unofficial walk through Urbana-Champaign</title>
-<meta name="description" content="Walk the University of Illinois Urbana-Champaign campus at 1:1 scale in your browser, at golden hour. Unofficial, built from OpenStreetMap.">
+<meta name="description" content="Walk the University of Illinois Urbana-Champaign campus at 1:1 scale in your browser, in Champaign's live time and weather. Unofficial, built from OpenStreetMap.">
 <style>
   :root {
     --ink: #f4ead8; --navy: #0d1a30; --navy2: rgba(13, 26, 48, 0.78); --gold: #c9a35c; --orange: #ff5f05;
     --font: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --ui: -apple-system, BlinkMacSystemFont, "Segoe UI Variable", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --s: 1;
     --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
     --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px);
   }
@@ -34,6 +36,7 @@
   h1.title { margin: 0; font-weight: 400; font-size: clamp(44px, 8.5vw, 104px); letter-spacing: 0.02em; line-height: 0.95; text-align: center;
     text-shadow: 0 2px 30px rgba(0,0,0,0.45); }
   h1.title em { font-style: italic; font-weight: 400; opacity: 0.9; }
+  #nowline { margin-top: 10px; min-height: 1.3em; font-family: var(--ui); font-size: clamp(13px, 1.3vw, 15px); letter-spacing: 0.04em; color: #ffb27a; text-align: center; padding: 0 20px; }
   .tagline { margin-top: 16px; font-size: clamp(14px, 1.6vw, 18px); font-style: italic; opacity: 0.62; text-align: center; padding: 0 20px; }
   #loadwrap { margin-top: 44px; width: min(360px, 70vw); text-align: center; }
   #loadbar { height: 2px; background: rgba(244,234,216,0.16); overflow: hidden; }
@@ -44,6 +47,30 @@
   #menu button { font-size: 22px; letter-spacing: 0.06em; padding: 8px 28px; opacity: 0.78; transition: opacity 0.2s, letter-spacing 0.3s; }
   #menu button:hover, #menu button:focus-visible { opacity: 1; letter-spacing: 0.12em; outline: none; }
   #menu button.primary { font-size: 30px; opacity: 1; }
+  #menu button, .tagline, .crest, h1.title, #nowline { text-shadow: 0 2px 16px rgba(8,14,28,0.85), 0 0 3px rgba(8,14,28,0.6); }
+  #menu button { opacity: 0.92; }
+
+  /* ---------- title screen v3: left-aligned main menu over the flyover ---------- */
+  #curtain.live { align-items: flex-start; padding-left: clamp(24px, 7vw, 130px);
+    background: linear-gradient(90deg, rgba(8,14,28,0.9) 0%, rgba(8,14,28,0.66) 30%, rgba(8,14,28,0.18) 55%, rgba(8,14,28,0) 70%), linear-gradient(0deg, rgba(8,14,28,0.55), rgba(8,14,28,0) 30%); }
+  #curtain.live .crest, #curtain.live h1.title, #curtain.live .tagline, #curtain.live #nowline { text-align: left; padding: 0; }
+  #curtain.live .crest { margin-bottom: 14px; opacity: 0.8; }
+  #curtain.live h1.title { font-size: clamp(46px, 7.2vw, 104px); }
+  #curtain.live .tagline { opacity: 0.85; margin-top: 12px; }
+  #curtain.live #nowline { margin-top: 14px; display: inline-flex; gap: 8px; align-items: center; background: rgba(8,14,28,0.55); border: 1px solid rgba(244,234,216,0.14); border-radius: 999px; padding: 6px 14px; color: #ffcf9e; min-height: 0; }
+  #curtain.live #nowline:empty { display: none; }
+  #curtain.live #menu { align-items: flex-start; margin-top: 34px; gap: 2px; }
+  #curtain.live #menu button { font-family: var(--ui); font-size: calc(16px * var(--s)); font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase;
+    padding: 12px 22px 12px 18px; border-left: 3px solid transparent; border-radius: 0 10px 10px 0; opacity: 0.78; text-align: left; transition: opacity 0.15s, transform 0.18s, background 0.18s, border-color 0.18s; }
+  #curtain.live #menu button:hover, #curtain.live #menu button:focus-visible { opacity: 1; letter-spacing: 0.22em; transform: translateX(8px); border-left-color: var(--gold);
+    background: linear-gradient(90deg, rgba(201,163,92,0.28), rgba(201,163,92,0)); outline: none; }
+  #curtain.live #menu button.primary { font-size: calc(22px * var(--s)); opacity: 1; color: #fff; border-left-color: var(--orange); background: linear-gradient(90deg, rgba(255,95,5,0.3), rgba(255,95,5,0)); }
+  #curtain.live #menu button.primary:hover, #curtain.live #menu button.primary:focus-visible { border-left-color: var(--orange); background: linear-gradient(90deg, rgba(255,95,5,0.45), rgba(255,95,5,0)); }
+  @media (max-width: 700px) {
+    #curtain.live { padding-left: 22px; padding-right: 22px; background: linear-gradient(90deg, rgba(8,14,28,0.88), rgba(8,14,28,0.55)); }
+    #curtain.live #menu button { font-size: calc(14px * var(--s)); padding: 11px 16px 11px 14px; }
+    #curtain.live #menu button.primary { font-size: calc(18px * var(--s)); }
+  }
   #credit { position: fixed; right: calc(10px + var(--sar)); bottom: calc(8px + var(--sab)); font-size: 11px; opacity: 0.62; z-index: 45; }
   #credit a { color: inherit; }
   body.playing #unofficial { display: none; }
@@ -60,7 +87,8 @@
 <div id="curtain">
   <div class="crest">Urbana &nbsp;·&nbsp; Champaign &nbsp;·&nbsp; Est. 1867</div>
   <h1 class="title">UIUC <em>Simulator</em></h1>
-  <div class="tagline">An unofficial walk through the campus, at golden hour</div>
+  <div class="tagline">An unofficial walk through the campus</div>
+  <div id="nowline"></div>
   <div id="loadwrap">
     <div id="loadbar"><div id="loadfill"></div></div>
     <div id="loadmsg">Opening the gates…</div>

@@ -6,13 +6,15 @@ export class Input {
     this.canvas = canvas;
     this.keys = new Set(); this.pressed = new Set();
     this.look = { dx: 0, dy: 0 }; this.zoom = 0;
-    this.move = { x: 0, y: 0 }; this.sprint = false; this.enabled = false; this.lastLook = 0;
+    this.move = { x: 0, y: 0 }; this.sprint = false; this.enabled = false; this.lastLook = 0; this.boardMode = false;
     this.sens = +(localStorage.getItem('uiuc.sens') || 1); this.invert = localStorage.getItem('uiuc.invert') === '1';
     addEventListener('keydown', (e) => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
       if (!this.keys.has(e.code)) this.pressed.add(e.code);
       this.keys.add(e.code);
       if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code) && this.enabled) e.preventDefault();
+      // Ctrl drops the hoverboard: keep Ctrl+S / D / A from opening browser dialogs while flying (Ctrl+W can't be stopped)
+      if (this.enabled && this.boardMode && e.ctrlKey && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyC', 'KeyV', 'KeyE'].includes(e.code)) e.preventDefault();
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
@@ -32,10 +34,11 @@ export class Input {
       <div id="stick" class="hidden"><div id="stick-knob"></div></div>
       <div id="tbtns">
         <button data-k="KeyE" class="tb big">E</button>
-        <button data-k="Space" class="tb">Jump</button>
+        <button data-k="Space" class="tb" data-role="jump">Jump</button>
         <button data-k="KeyB" class="tb">Bike</button>
-        <button data-k="KeyF" class="tb">Throw</button>
         <button data-k="KeyM" class="tb">Map</button>
+        <button data-k="KeyF" class="tb" data-role="throw">Throw</button>
+        <button data-k="KeyV" class="tb" data-role="board">Board</button>
         <button data-k="KeyH" class="tb">Wave</button>
       </div>`;
     document.body.appendChild(root);
@@ -73,10 +76,22 @@ export class Input {
     const lend = (e) => pts.delete(e.pointerId);
     lz.addEventListener('pointerup', lend); lz.addEventListener('pointercancel', lend);
     root.querySelectorAll('.tb').forEach(b => {
-      b.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.pressed.add(b.dataset.k); this.keys.add(b.dataset.k); });
-      b.addEventListener('pointerup', () => this.keys.delete(b.dataset.k));
-      b.addEventListener('pointercancel', () => this.keys.delete(b.dataset.k));
+      // remember which key this press holds: on the board some buttons change key (Jump -> Up, Throw -> Down)
+      b.addEventListener('pointerdown', (e) => { e.stopPropagation(); b._k = b.dataset.k; this.pressed.add(b._k); this.keys.add(b._k); });
+      const rel = () => { if (b._k) this.keys.delete(b._k); b._k = null; };
+      b.addEventListener('pointerup', rel); b.addEventListener('pointercancel', rel); b.addEventListener('lostpointercapture', rel);
     });
+  }
+  // Called by the player every frame; relabels the touch buttons while on the hoverboard (hold Up / Down to climb / drop).
+  setBoarding(on) {
+    if (this.boardMode === on) return;
+    this.boardMode = on;
+    if (!this.touchRoot) return;
+    const q = (r) => this.touchRoot.querySelector(`[data-role="${r}"]`);
+    const j = q('jump'), f = q('throw'), b = q('board');
+    if (j) j.textContent = on ? 'Up' : 'Jump';
+    if (f) { f.dataset.k = on ? 'KeyC' : 'KeyF'; f.textContent = on ? 'Down' : 'Throw'; }
+    if (b) { b.textContent = on ? 'Land' : 'Board'; b.style.borderColor = on ? 'rgba(120,220,255,0.9)' : ''; b.style.boxShadow = on ? '0 0 12px rgba(110,215,255,0.55)' : ''; }
   }
   showTouch(on) { if (this.touchRoot) this.touchRoot.style.display = on ? '' : 'none'; }
   axis() {
