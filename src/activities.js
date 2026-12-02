@@ -213,7 +213,7 @@ export class Activities {
     const c = it.cam || [it.x, 1.7, it.z + 6], l = it.look || [it.x, 2, it.z - 3];
     cam.position.set(...c); cam.lookAt(...l);
     P.facing = Math.atan2(c[0] - it.x, -(c[2] - it.z));
-    P.obj.rotation.y = -P.facing; P.obj.position.copy(P.pos);
+    P.obj.rotation.y = Math.PI - P.facing; P.obj.position.copy(P.pos);
     this.hud.root.classList.add('hidden');
     const bar = document.createElement('div'); bar.className = 'panel'; bar.style.cssText = 'position:fixed;left:50%;bottom:calc(24px + var(--sab));transform:translateX(-50%);padding:10px 16px;z-index:30;display:flex;gap:14px;font-size:15px;pointer-events:auto';
     bar.innerHTML = `<button id="ph-toss">Toss caps</button><button id="ph-save">Save photo</button><button id="ph-done">Done</button>`;

@@ -185,11 +185,11 @@ export class Player {
     const stride = this.speed > 3.5 ? 2.3 : 1.45;
     this.phase += moved / stride * Math.PI * 2 * (this.riding ? 0 : 1);
     this.obj.position.copy(this.pos);
-    this.obj.rotation.y = -this.facing;
+    this.obj.rotation.y = Math.PI - this.facing; // model is built facing +z; facing 0 means travelling -z
     const s01 = this.riding ? 0 : Math.min(2, this.speed / walk > 1 ? 1 + (this.speed - walk) / (run - walk) : this.speed / walk);
     if (this.riding) {
       this.ridePhase = (this.ridePhase || 0) + moved / 0.34;
-      for (const w of this.bike.userData.wheels) w.rotation.x = -this.ridePhase;
+      for (const w of this.bike.userData.wheels) w.rotation.x = this.ridePhase;
       this.char.root.position.set(0, -0.12, -0.12);
       this.char.pose(this.ridePhase * 0.5, 0, this.t, 0, 0.62);
       // pedal: legs rotate

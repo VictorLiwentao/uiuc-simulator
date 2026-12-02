@@ -207,7 +207,7 @@ export class HUD {
     cam.position.set(p.pos.x + Math.sin(f) * d - Math.cos(f) * 0.9, 1.45, p.pos.z - Math.cos(f) * d - Math.sin(f) * 0.9);
     cam.lookAt(p.pos.x - Math.cos(f) * 0.75, 1.05, p.pos.z - Math.sin(f) * 0.75);
     p.char.pose(0, 0, this.custT);
-    p.obj.position.copy(p.pos); p.obj.rotation.y = -f;
+    p.obj.position.copy(p.pos); p.obj.rotation.y = Math.PI - f;
   }
   contextLost() {
     const m = this.modal(`<h2>The graphics card took a break</h2><p class="dim">Your browser lost the 3D context (this happens on busy phones). Reload to continue, on Low quality.</p>`, () => { localStorage.setItem('uiuc.quality', 'low'); location.reload(); });
