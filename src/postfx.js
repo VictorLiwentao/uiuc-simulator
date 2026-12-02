@@ -6,6 +6,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { U } from './env.js';
 
 const FinalShader = {
   uniforms: { tDiffuse: { value: null }, uExposure: { value: 0.95 }, uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 }, uVignette: { value: 0.18 } },
@@ -60,6 +61,7 @@ export class PostFX {
     this.final.uniforms.uRes.value.set(w, h);
   }
   render(dt = 0) {
+    U.uSkyAlpha.value = this.enabled ? 0 : 1;
     if (!this.enabled) { this.r.render(this.scene, this.camera); return; }
     this.final.uniforms.uExposure.value = this.r.toneMappingExposure;
     this.final.uniforms.uTime.value += dt;

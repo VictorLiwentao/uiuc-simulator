@@ -35,6 +35,7 @@ export const U = {
   uCover: { value: 0.35 }, // cloud cover for the sky, 0..1 (0.35 = the fair golden-hour sky)
   uFlash: { value: 0 },  // lightning
   uSkyFog: { value: 0 }, // fog swallowing the sky, 0..1
+  uSkyAlpha: { value: 1 }, // 0 only while post-processing runs (marks sky pixels); 1 on the direct path
 };
 
 // ---------------------------------------------------------------- global fog chunks (direction-aware)
@@ -151,7 +152,7 @@ function sampleKeys(el) {
 const SKY_VS = `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }`;
 const SKY_FS = `
 uniform vec3 uSkyTop, uSkyMid, uHorizon, uHorizonSun, uSunDir, uSunCol, uCloudCol;
-uniform float uNight, uTime; uniform sampler2D uNoise; uniform float uCover, uFlash, uSkyFog;
+uniform float uNight, uTime; uniform sampler2D uNoise; uniform float uCover, uFlash, uSkyFog, uSkyAlpha;
 varying vec3 vDir;
 float n2(vec2 p){ return texture2D(uNoise, p).r; }
 float fbm(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<5;i++){ s += a*texture2D(uNoise, p).r; p = p*2.03 + vec2(0.17,0.31); a*=0.5; } return s / 0.97; }
@@ -194,7 +195,7 @@ void main(){
   col += uSunCol * disc * 3.0 * day;
   col = mix(col, hor * 1.05, uSkyFog * (1.0 - 0.35 * smoothstep(0.0, 1.0, h)));
   col += vec3(0.75, 0.8, 1.0) * uFlash * (0.5 + 0.5 * smoothstep(-0.1, 0.4, h));
-  gl_FragColor = vec4(col, 0.0); // alpha 0 marks sky for the post pass (never tone mapped)
+  gl_FragColor = vec4(col, uSkyAlpha); // alpha 0 marks sky for the post pass (never tone mapped)
   #include <colorspace_fragment>
 }`;
 
