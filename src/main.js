@@ -1,0 +1,162 @@
+// Boot: renderer, world, player, loop, debug handles.
+import * as THREE from 'three';
+import { Environment, U } from './env.js';
+import { loadWorld } from './data.js';
+import { buildBuildings } from './buildings.js';
+import { buildGround } from './ground.js';
+import { Trees } from './trees.js';
+import { Collision } from './collision.js';
+import { Input } from './input.js';
+import { Player } from './player.js';
+import { CameraRig } from './camera.js';
+import { initialQuality, AutoScaler, PRESETS } from './quality.js';
+import { SPAWN, isTouch, params, proj, unproj } from './config.js';
+import { buildProps } from './props.js';
+import { HUD } from './hud.js';
+import { Activities } from './activities.js';
+import { buildLandmarks, preload as preloadLandmarks } from './landmarks/index.js';
+
+const setLoad = (f, m) => window.__setLoad && window.__setLoad(f, m);
+const yieldFrame = () => new Promise(r => requestAnimationFrame(() => r()));
+
+async function boot() {
+  const canvas = document.getElementById('gl');
+  const quality = initialQuality();
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.aa, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('snap') });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scaler = new AutoScaler(renderer, quality);
+  const resize = () => { renderer.setPixelRatio(scaler.pixelRatioFor(innerWidth, innerHeight)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.25, 12000);
+  resize(); addEventListener('resize', resize);
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); hud && hud.contextLost(); });
+
+  setLoad(0.03, 'Fetching the campus map…');
+  const world = await loadWorld((f) => setLoad(0.03 + f * 0.62, `Fetching the campus map… ${Math.round(f * 100)}%`));
+  setLoad(0.66, 'Lighting the golden hour…'); await yieldFrame();
+  const env = new Environment(renderer, scene);
+  env.sun.shadow.mapSize.set(quality.shadow, quality.shadow);
+  if (params.has('t')) env.setHour(+params.get('t'));
+
+  setLoad(0.7, 'Laying the lawns and sidewalks…'); await yieldFrame();
+  const ground = buildGround(world, scene, quality);
+  setLoad(0.78, 'Raising ten thousand buildings…'); await yieldFrame();
+  const hiddenIds = await preloadLandmarks();
+  const buildings = buildBuildings(world, scene, new Set(hiddenIds));
+  const collision = new Collision(buildings.records);
+  // ponds and lakes block walking (rings in decimetres)
+  for (const [cls, f] of world.areas) if (cls === 'water') { const r = []; for (let i = 0; i < f.length; i += 2) r.push([f[i] / 10, f[i + 1] / 10]); if (r.length >= 3) collision.addPoly(r, 0.4); }
+  setLoad(0.86, 'Planting the elms and oaks…'); await yieldFrame();
+  const trees = new Trees(world, scene, quality);
+  setLoad(0.9, 'Setting out benches and lamps…'); await yieldFrame();
+  const props = buildProps(world, scene, quality, collision);
+  setLoad(0.92, 'Carving the landmarks…'); await yieldFrame();
+  const landmarks = await buildLandmarks({ THREE, scene, world, buildings, collision, U });
+
+  const input = new Input(canvas);
+  const player = new Player(scene, collision);
+  const rig = new CameraRig(camera, collision);
+  player.pos.set(SPAWN.x, 0, SPAWN.z); player.facing = SPAWN.yaw; rig.yaw = SPAWN.yaw;
+  trees.update(player.pos, true);
+
+  const game = { THREE, renderer, scene, camera, env, world, ground, buildings, collision, trees, props, landmarks, input, player, rig, quality, scaler, state: 'title', t: 0 };
+  if (typeof __DEV__ === 'undefined' || __DEV__ || params.has('debug')) window.game = game;
+  const hud = game.hud = new HUD(game);
+  const acts = game.activities = new Activities(game);
+
+  // ------------------------------------------------------------------ title flyover
+  const fly = landmarks.flyover && landmarks.flyover.length ? landmarks.flyover : defaultFlyover(world);
+  let flyT = 0;
+  function flyover(dt) {
+    flyT += dt;
+    const seg = 10, i = Math.floor(flyT / seg) % fly.length, u = (flyT % seg) / seg;
+    const f = fly[i];
+    const a = (f.a0 ?? 0) + u * 0.9;
+    const r = f.r, h = f.h;
+    camera.position.set(f.x + Math.sin(a) * r, h, f.z + Math.cos(a) * r);
+    camera.lookAt(f.x, f.y ?? 8, f.z);
+    if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
+    hud.setFlyLabel(f.name, u);
+  }
+
+  // ------------------------------------------------------------------ loop
+  const clock = new THREE.Clock();
+  let frame = 0, fpsAcc = 0, fpsN = 0;
+  function step(dt) {
+    game.t += dt; frame++;
+    const focus = (game.state === 'play' || game.state === 'custom' || game.state === 'paused') ? player.pos : camera.position;
+    if (game.state === 'play') {
+      const force = acts.windForce ? acts.windForce(dt) : null;
+      player.update(dt, input, rig.yaw, force);
+      rig.update(dt, input, player, input.isSprint() && player.speed > 3);
+    } else if (game.state === 'title') flyover(dt);
+    else if (game.state === 'custom') hud.customCamera(dt);
+    env.update(dt, focus, camera.position);
+    trees.update(focus);
+    props.update && props.update(dt, focus);
+    landmarks.update && landmarks.update(dt, game);
+    acts.update(dt);
+    hud.update(dt);
+    input.endFrame();
+    const every = quality.shadowEvery || 1;
+    renderer.shadowMap.autoUpdate = false;
+    if (frame % every === 0) renderer.shadowMap.needsUpdate = true;
+    renderer.render(scene, camera);
+  }
+  function loop() {
+    const dt = Math.min(clock.getDelta(), 0.1);
+    step(dt);
+    if (scaler.sample(dt * 1000)) resize();
+    requestAnimationFrame(loop);
+  }
+
+  // ------------------------------------------------------------------ debug handles (console)
+  const DEV = typeof __DEV__ === 'undefined' || __DEV__ || params.has('debug');
+  const sim = {
+    tp(x, z, yaw) { player.pos.set(x, 0, z); if (yaw !== undefined) { rig.yaw = yaw; player.facing = yaw; } trees.update(player.pos, true); },
+    goLatLon(lat, lon) { const [x, z] = proj(lat, lon); sim.tp(x, z); },
+    where() { return { x: +player.pos.x.toFixed(1), z: +player.pos.z.toFixed(1), yaw: +rig.yaw.toFixed(3), latlon: unproj(player.pos.x, player.pos.z) }; },
+    look(yaw, pitch = 0.12, dist) { rig.yaw = yaw; rig.pitch = pitch; if (dist) { rig.targetDist = dist; rig.cur = dist; } },
+    cam(x, y, z, tx, ty, tz) { game.state = 'free'; camera.position.set(x, y, z); camera.lookAt(tx, ty, tz); trees.update(camera.position, true); },
+    time(h) { env.setHour(h); },
+    play() { hud.startPlay(); },
+    step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) step(dt); },
+    snap() { step(1 / 60); return renderer.domElement.toDataURL('image/png'); },
+    bench(n = 120) {
+      const gl = renderer.getContext(); const px = new Uint8Array(4);
+      step(1 / 60); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const t0 = performance.now();
+      for (let i = 0; i < n; i++) { renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); }
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const ms = (performance.now() - t0) / n;
+      return { ms: +ms.toFixed(2), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, glError: gl.getError(), px: [renderer.domElement.width, renderer.domElement.height] };
+    },
+    toggle(name, on) { scene.traverse(o => { if (o.name && o.name.startsWith(name)) o.visible = on ?? !o.visible; }); },
+    quality(k) { localStorage.setItem('uiuc.quality', k); location.reload(); },
+    game,
+  };
+  game.sim = sim;
+  if (DEV) window.sim = sim;
+
+  setLoad(1, 'Ready');
+  step(1 / 60);
+  window.__ready = true;
+  hud.showMenu();
+  if (params.has('play')) hud.startPlay();
+  if (params.has('pos')) { const [x, z, yaw] = params.get('pos').split(',').map(Number); sim.tp(x, z, yaw || 0); }
+  if (!params.has('snap')) loop();
+}
+
+function defaultFlyover(world) {
+  const want = ['Alma Mater', 'Altgeld Hall', 'Foellinger Auditorium', 'Illini Union', 'Main Library', 'Memorial Stadium', 'State Farm Center'];
+  const out = [];
+  for (const n of want) {
+    const p = world.places.find(q => q.n === n); if (!p) continue;
+    out.push({ name: n, x: p.c[0] / 10, z: p.c[1] / 10, r: n.includes('Stadium') || n.includes('State') ? 190 : 75, h: n.includes('Stadium') || n.includes('State') ? 70 : 28, y: 8 });
+  }
+  return out;
+}
+
+boot().catch((e) => { console.error(e); window.__fail && window.__fail(e.message || String(e)); });

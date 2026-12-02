@@ -1,0 +1,85 @@
+// 2D collision against building footprints (plus extra blockers from landmarks), on a uniform grid.
+export class Collision {
+  constructor(records, cell = 20) {
+    this.cell = cell; this.grid = new Map(); this.polys = [];
+    for (const r of records) if (r.mh < 2.2) this.addPoly(r.outer, r.h, r.holes, r);
+  }
+  addPoly(outer, h, holes = [], rec = null) {
+    const id = this.polys.length;
+    const p = { outer, holes, h, rec, minx: 1e9, minz: 1e9, maxx: -1e9, maxz: -1e9 };
+    for (const [x, z] of outer) { p.minx = Math.min(p.minx, x); p.maxx = Math.max(p.maxx, x); p.minz = Math.min(p.minz, z); p.maxz = Math.max(p.maxz, z); }
+    this.polys.push(p);
+    const c = this.cell;
+    for (let gx = Math.floor(p.minx / c); gx <= Math.floor(p.maxx / c); gx++)
+      for (let gz = Math.floor(p.minz / c); gz <= Math.floor(p.maxz / c); gz++) {
+        const k = gx * 100003 + gz; let a = this.grid.get(k); if (!a) this.grid.set(k, a = []); a.push(id);
+      }
+    return id;
+  }
+  // extra circular blockers (statues, trunks of big landmarks): stored as polygons
+  addCircle(x, z, r, h = 3, sides = 10) {
+    const ring = []; for (let i = 0; i < sides; i++) { const a = i / sides * Math.PI * 2; ring.push([x + Math.cos(a) * r, z + Math.sin(a) * r]); }
+    return this.addPoly(ring, h);
+  }
+  addBox(cx, cz, w, d, ang = 0, h = 3) {
+    const c = Math.cos(ang), s = Math.sin(ang), pts = [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]];
+    return this.addPoly(pts.map(([u, v]) => [cx + u * c - v * s, cz + u * s + v * c]), h);
+  }
+  near(x, z, fn) {
+    const c = this.cell, gx = Math.floor(x / c), gz = Math.floor(z / c);
+    const seen = this._seen || (this._seen = new Set()); seen.clear();
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const a = this.grid.get((gx + i) * 100003 + gz + j); if (!a) continue;
+      for (const id of a) { if (seen.has(id)) continue; seen.add(id); fn(this.polys[id], id); }
+    }
+  }
+  static pip(x, z, ring) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, zi] = ring[i], [xj, zj] = ring[j];
+      if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
+    }
+    return inside;
+  }
+  inside(x, z, y = 0) {
+    let hit = null;
+    this.near(x, z, (p) => {
+      if (hit || y > p.h || x < p.minx || x > p.maxx || z < p.minz || z > p.maxz) return;
+      if (Collision.pip(x, z, p.outer) && !p.holes.some(h => Collision.pip(x, z, h))) hit = p;
+    });
+    return hit;
+  }
+  // Push a circle (x,z,r) out of all nearby polygon edges. Returns corrected [x,z] and whether it hit.
+  resolve(x, z, r, y = 0) {
+    let hit = false;
+    for (let iter = 0; iter < 3; iter++) {
+      let moved = false;
+      this.near(x, z, (p) => {
+        if (y > p.h - 0.2 || x < p.minx - r || x > p.maxx + r || z < p.minz - r || z > p.maxz + r) return;
+        const rings = [p.outer, ...p.holes];
+        const ins = Collision.pip(x, z, p.outer) && !p.holes.some(h => Collision.pip(x, z, h));
+        let best = 1e9, bx = 0, bz = 0;
+        for (const ring of rings) {
+          for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+            const [ax, az] = ring[j], [cx, cz] = ring[i];
+            const dx = cx - ax, dz = cz - az; const L2 = dx * dx + dz * dz || 1e-9;
+            let t = ((x - ax) * dx + (z - az) * dz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+            const px = ax + t * dx, pz = az + t * dz;
+            const d = Math.hypot(x - px, z - pz);
+            if (d < best) { best = d; bx = px; bz = pz; }
+          }
+        }
+        if (ins) {
+          // inside: push out through the nearest edge
+          const dx = bx - x, dz = bz - z, d = Math.hypot(dx, dz) || 1e-6;
+          x = bx + dx / d * r; z = bz + dz / d * r; moved = hit = true;
+        } else if (best < r) {
+          const dx = x - bx, dz = z - bz, d = best || 1e-6;
+          x = bx + dx / d * r; z = bz + dz / d * r; moved = hit = true;
+        }
+      });
+      if (!moved) break;
+    }
+    return [x, z, hit];
+  }
+}

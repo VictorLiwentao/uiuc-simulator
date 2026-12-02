@@ -1,0 +1,356 @@
+// Altgeld Hall (1897, Nathan Ricker & James White; Richardsonian Romanesque) with its bell tower, home of the
+// 15-bell Altgeld Chimes. Rough-faced, weathered brown sandstone with lighter tan voussoirs and belt courses,
+// red clay-tile roofs, a slate-capped polygonal corner turret, and the 40 m tower at the north-east corner of the
+// north entrance pavilion ("LAW BUILDING" over the arch). The later south wings are lighter tan stone.
+// Massing follows OSM way 220347991; heights and details from ground-level photos (see report).
+const ID = 'w220347991';
+
+export const meta = {
+  name: 'Altgeld Hall',
+  osm: [ID],
+  flyover: { r: 72, h: 24, y: 15, a0: -2.95, center: [-100, -230] },
+};
+
+export function build(kit) {
+  const { THREE } = kit;
+  const M = {
+    stone: kit.material({ color: '#7a6858', top: '#564a42', y0: 2, y1: 24, kind: 1 }),
+    tan: kit.material({ color: '#a38a70', top: '#97806a', y0: 0, y1: 18, kind: 1 }),
+    tile: kit.material({ color: '#c45f3f', kind: 6, rough: 0.7 }),
+    glass: kit.material({ color: '#27323a', kind: 4 }),
+  };
+  const G = { stone: [], tan: [], tile: [], glass: [] };
+  const UP = new THREE.Vector3(0, 1, 0);
+
+  // ------------------------------------------------------------ helpers
+  // A wall skin along a straight footprint edge. n = outward normal ([nx, nz]); the outer face sits on the line,
+  // the skin is T thick inward, openings are real holes with dark glass set `gd` behind the face.
+  // ops: { c (world x for N/S walls, z for E/W walls), w, y, h, type: 'rect'|'arch'|'circle', glass?: bool }
+  // ExtrudeGeometry puts the back lid first in group 0; drop it where it is hidden against the building
+  function dropBack(g) {
+    const gr = g.groups[0], cut = gr.count / 2, out = new THREE.BufferGeometry();
+    for (const k of ['position', 'normal', 'uv']) {
+      const a = g.attributes[k], s = a.itemSize, arr = a.array;
+      out.setAttribute(k, new THREE.BufferAttribute(new Float32Array([...arr.subarray(0, gr.start * s), ...arr.subarray((gr.start + cut) * s)]), s));
+    }
+    return out;
+  }
+  function facade(p0, p1, n, y0, y1, ops = [], o = {}) {
+    const mat = o.mat || 'stone', T = o.T ?? 0.45, gd = o.gd ?? 0.28;
+    const nv = new THREE.Vector3(n[0], 0, n[1]);
+    const dir = new THREE.Vector3().crossVectors(UP, nv);           // so that dir x up = n (right-handed)
+    let A = new THREE.Vector3(p0[0], 0, p0[1]), B = new THREE.Vector3(p1[0], 0, p1[1]);
+    if (B.clone().sub(A).dot(dir) < 0) [A, B] = [B, A];
+    const L = B.clone().sub(A).dot(dir);
+    const ax = Math.abs(n[0]) > 0.5 ? 'z' : 'x';
+    const U = (c) => (c - A[ax]) * Math.sign(dir[ax]);
+    const m4 = new THREE.Matrix4().makeBasis(dir, UP, nv).setPosition(A);
+    const put = (g, list = mat) => { g.applyMatrix4(m4); G[list].push(g); return g; };
+    const shape = new THREE.Shape();
+    shape.moveTo(0, y0); shape.lineTo(L, y0); shape.lineTo(L, y1);
+    if (o.gable) shape.lineTo(L / 2, o.gable);
+    shape.lineTo(0, y1); shape.lineTo(0, y0);
+    const rows = new Map();
+    for (const op of ops) {
+      const u = U(op.c), w = op.w, hw = w / 2, p = new THREE.Path();
+      if (op.type === 'circle') { p.absarc(u, op.y, hw, 0, Math.PI * 2, false); }
+      else if (op.type === 'arch') {
+        const ys = op.y + op.h - hw;
+        p.moveTo(u - hw, op.y); p.lineTo(u + hw, op.y); p.lineTo(u + hw, ys); p.absarc(u, ys, hw, 0, Math.PI, false); p.lineTo(u - hw, op.y);
+      } else { p.moveTo(u - hw, op.y); p.lineTo(u + hw, op.y); p.lineTo(u + hw, op.y + op.h); p.lineTo(u - hw, op.y + op.h); p.lineTo(u - hw, op.y); }
+      shape.holes.push(p);
+      const yb = op.type === 'circle' ? op.y - hw : op.y, yt = op.type === 'circle' ? op.y + hw : op.y + op.h;
+      if (op.glass !== false) { const k = yb.toFixed(2); const r = rows.get(k) || { a: 1e9, b: -1e9, y0: yb, y1: yt }; r.a = Math.min(r.a, u - hw); r.b = Math.max(r.b, u + hw); r.y1 = Math.max(r.y1, yt); rows.set(k, r); }
+      // voussoir ring around arches (lighter stone), sill under windows
+      if (op.ring && op.type === 'arch') {
+        const ys = op.y + op.h - hw, R0 = hw, R1 = hw + op.ring, rs = new THREE.Shape();
+        rs.absarc(u, ys, R1, 0, Math.PI, false); rs.lineTo(u - R0, ys); rs.absarc(u, ys, R0, Math.PI, 0, true); rs.lineTo(u + R1, ys);
+        put(dropBack(new THREE.ExtrudeGeometry(rs, { depth: 0.1, bevelEnabled: false, curveSegments: o.seg ?? 6 })), 'tan');
+      }
+      if (op.ring && op.type === 'circle') {
+        const rs = new THREE.Shape(); rs.absarc(u, op.y, hw + op.ring, 0, Math.PI * 2, false);
+        const hp = new THREE.Path(); hp.absarc(u, op.y, hw, 0, Math.PI * 2, true); rs.holes.push(hp);
+        put(dropBack(new THREE.ExtrudeGeometry(rs, { depth: 0.08, bevelEnabled: false, curveSegments: 10 })), 'tan');
+      }
+      if (op.sill) put(new THREE.BoxGeometry(w + 0.3, 0.16, 0.14).translate(u, op.y - 0.08, 0.07), 'tan');
+      if (op.mullion) {   // paired lights: a colonette up to the springing line
+        const ys = op.y + op.h - hw;
+        put(new THREE.BoxGeometry(0.22, ys - op.y + 0.2, 0.22).translate(u, op.y + (ys - op.y + 0.2) / 2, -gd + 0.1), 'tan');
+      }
+    }
+    let g = new THREE.ExtrudeGeometry(shape, { depth: T, bevelEnabled: false, curveSegments: o.seg ?? 6 });
+    if (!o.keepBack) g = dropBack(g);
+    g.translate(0, 0, -T); put(g);
+    for (const r of rows.values()) put(new THREE.PlaneGeometry(r.b - r.a + 0.2, r.y1 - r.y0 + 0.1).translate((r.a + r.b) / 2, (r.y0 + r.y1) / 2, -gd), 'glass');
+    // horizontal bands: [y, h, depth, mat]
+    for (const b of o.bands || []) put(new THREE.BoxGeometry(L + 2 * b[2], b[1], b[2]).translate(L / 2, b[0] + b[1] / 2, b[2] / 2), b[3] || 'tan');
+    return { put, L, U };
+  }
+  // evenly spaced bay centres between a and b
+  const bays = (a, b, n) => Array.from({ length: n }, (_, i) => a + (b - a) * (i + 0.5) / n);
+  // standard storeys for a run of bays
+  function storeys(cs, rows) { const out = []; for (const c of cs) for (const r of rows) out.push({ c, ...r }); return out; }
+
+  // thin roof slab from a planar polygon of [x,y,z] points (counter-clockwise seen from above/outside)
+  function slab(pts, th = 0.16, list = 'tile') {
+    const P = pts.map(p => new THREE.Vector3(...p));
+    const nrm = new THREE.Vector3().crossVectors(P[1].clone().sub(P[0]), P[2].clone().sub(P[0])).normalize();
+    if (nrm.y < 0) { P.reverse(); nrm.negate(); }
+    const Q = P.map(p => p.clone().addScaledVector(nrm, -th));
+    const pos = [];
+    const tri = (a, b, c) => pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+    for (let i = 1; i < P.length - 1; i++) { tri(P[0], P[i], P[i + 1]); tri(Q[0], Q[i + 1], Q[i]); }
+    for (let i = 0; i < P.length; i++) { const j = (i + 1) % P.length; tri(P[i], Q[i], Q[j]); tri(P[i], Q[j], P[j]); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+    G[list].push(g);
+  }
+  // hipped roof over an axis-aligned rectangle; eave e at the wall line, overhang o, pitch p (deg), optional max rise
+  function hip(x0, x1, z0, z1, e, p = 40, o = 0.7, maxRise = 99, list = 'tile') {
+    const t = Math.tan(p * Math.PI / 180), ye = e - o * t;
+    x0 -= o; x1 += o; z0 -= o; z1 += o;
+    const W = x1 - x0, D = z1 - z0, hm = Math.min(W, D) / 2;
+    const d = Math.min(hm, maxRise / t + o), yr = ye + d * t;
+    const a = [x0 + d, z0 + d], b = [x1 - d, z0 + d], c = [x1 - d, z1 - d], f = [x0 + d, z1 - d];
+    if (W >= D && d >= hm - 1e-3) { a[1] = b[1] = c[1] = f[1] = (z0 + z1) / 2; }
+    if (D > W && d >= hm - 1e-3) { a[0] = b[0] = c[0] = f[0] = (x0 + x1) / 2; }
+    const P = (q) => [q[0], yr, q[1]];
+    slab([[x0, ye, z0], [x1, ye, z0], P(b), P(a)], 0.16, list);
+    slab([[x1, ye, z1], [x0, ye, z1], P(f), P(c)], 0.16, list);
+    slab([[x0, ye, z1], [x0, ye, z0], P(a), P(f)], 0.16, list);
+    slab([[x1, ye, z0], [x1, ye, z1], P(c), P(b)], 0.16, list);
+    if (d < hm - 1e-3) G[list].push(kit.box(b[0] - a[0], 0.1, f[1] - a[1], (a[0] + b[0]) / 2, yr - 0.1, (a[1] + f[1]) / 2));
+  }
+
+  // ------------------------------------------------------------ massing (from the OSM outline, metres)
+  const fp = kit.footprint(ID);
+  void fp; // the outline below is that footprint split into its wings
+  const EA = 13.6;       // eave of the 1897 ranges
+  const ED = 15.2;       // eave of the later south wing
+  const EE = 12.2;       // eave of the small south-west wing
+  const N = [0, -1], S = [0, 1], E = [1, 0], W = [-1, 0];
+
+  // rows for the original ranges: basement, three storeys (top one arched), heavy water table + sill bands
+  const rowsA = [
+    { y: 0.35, h: 0.75, w: 0.9, type: 'rect' },
+    { y: 1.9, h: 2.5, w: 1.1, type: 'rect', sill: 1 },
+    { y: 5.6, h: 2.4, w: 1.1, type: 'rect', sill: 1 },
+    { y: 9.2, h: 2.9, w: 1.15, type: 'arch', ring: 0.32 },
+  ];
+  const bandsA = [[1.35, 0.32, 0.14], [8.75, 0.22, 0.1], [12.95, 0.65, 0.42, 'stone'], [12.75, 0.22, 0.2]];
+  const rowsD = [
+    { y: 0.3, h: 0.7, w: 0.9, type: 'rect' },
+    { y: 1.8, h: 2.7, w: 1.15, type: 'arch' },
+    { y: 5.4, h: 2.3, w: 1.1, type: 'rect', sill: 1 },
+    { y: 8.6, h: 2.3, w: 1.1, type: 'rect', sill: 1 },
+    { y: 11.7, h: 2.1, w: 1.1, type: 'rect', sill: 1 },
+  ];
+  const bandsD = [[1.25, 0.3, 0.12], [4.95, 0.2, 0.1], [14.5, 0.7, 0.45]];
+
+  // A: west range of the 1897 block (Wright St side)
+  facade([-126.6, -240.25], [-113.2, -240.25], N, 0, EA, storeys(bays(-126.6, -113.6, 4), rowsA), { bands: bandsA });
+  facade([-126.6, -240.25], [-126.6, -225.1], W, 0, EA, storeys(bays(-240.25, -225.1, 5), rowsA), { bands: bandsA });
+  facade([-126.6, -225.1], [-114.4, -225.1], S, 0, EA, storeys(bays(-126.6, -114.6, 4), rowsA), { bands: bandsA });
+  // C: north-east block east of the tower
+  facade([-86.35, -238.7], [-76.05, -238.7], N, 0, EA, storeys(bays(-86.0, -76.05, 3), rowsA), { bands: bandsA });
+  facade([-76.05, -238.7], [-76.05, -225.4], E, 0, EA, storeys(bays(-238.7, -225.4, 4), rowsA), { bands: bandsA });
+  facade([-81.55, -225.4], [-76.05, -225.4], S, 0, EA, storeys(bays(-81.55, -76.05, 1), rowsA), { bands: bandsA });
+  // D: the big south wing (later additions, lighter tan stone, four storeys)
+  const tanO = { mat: 'tan', bands: bandsD.map(b => [...b, 'tan']) };
+  facade([-81.55, -225.4], [-81.55, -188.3], E, 0, ED, storeys(bays(-225.4, -188.3, 11), rowsD), tanO);
+  facade([-110.4, -188.3], [-81.55, -188.3], S, 0, ED, storeys(bays(-110.4, -81.55, 9), rowsD), tanO);
+  const secretZ = -206.0;
+  const dWest = storeys(bays(-222.0, -199.55, 7), rowsD).filter(op => !(Math.abs(op.c - secretZ) < 1.8 && op.y < 1));
+  dWest.push({ c: secretZ, y: 0, h: 2.05, w: 1.0, type: 'rect' });           // the basement door
+  facade([-110.4, -225.2], [-110.4, -199.55], W, 0, ED, dWest, tanO);
+  facade([-110.4, -225.2], [-81.55, -225.2], N, EA - 1.5, ED, [], { mat: 'tan', bands: [[14.5, 0.7, 0.45, 'tan']] });
+  // E: small south-west wing
+  facade([-118.75, -188.1], [-110.4, -188.1], S, 0, EE, storeys(bays(-118.75, -110.4, 3), rowsA.slice(0, 3).concat([{ y: 8.9, h: 2.4, w: 1.1, type: 'arch', ring: 0.28 }])), { mat: 'tan', bands: [[1.3, 0.3, 0.12, 'tan'], [11.6, 0.6, 0.4, 'tan']] });
+  facade([-118.75, -199.55], [-118.75, -188.1], W, 0, EE, storeys(bays(-199.55, -188.1, 4), rowsA.slice(0, 3)), { mat: 'tan', bands: [[1.3, 0.3, 0.12, 'tan'], [11.6, 0.6, 0.4, 'tan']] });
+  facade([-118.75, -199.55], [-110.4, -199.55], N, 0, EE, storeys(bays(-118.75, -110.4, 3), rowsA.slice(0, 3)), { mat: 'tan', bands: [[1.3, 0.3, 0.12, 'tan'], [11.6, 0.6, 0.4, 'tan']] });
+  // solid cores behind the skins (close the volumes; mostly hidden)
+  G.stone.push(kit.box(16.4 - 0.6, EA, 15.15 - 0.6, -118.4, 0, -232.675));
+  G.stone.push(kit.box(23.85, EA, 15.0, -98.28, 0, -232.7));
+  G.stone.push(kit.box(10.3 - 0.6, EA, 13.3 - 0.6, -81.2, 0, -232.05));
+  G.tan.push(kit.box(28.85 - 0.6, ED - 0.05, 36.9 - 0.6, -95.975, 0, -206.75));
+  G.tan.push(kit.box(8.35 - 0.6, EE, 11.45 - 0.6, -114.575, 0, -193.825));
+
+  // ------------------------------------------------------------ north entrance pavilion (gable, "LAW BUILDING")
+  const gx0 = -107.6, gx1 = -95.0, gcx = (gx0 + gx1) / 2, GAP = 20.0;
+  const gOps = [
+    { c: -100.9, y: 0, h: 5.6, w: 2.7, type: 'arch', ring: 0.95 },             // entrance
+    { c: -104.95, y: 2.0, h: 2.6, w: 1.2, type: 'arch', ring: 0.55 },
+    { c: -97.4, y: 1.9, h: 2.2, w: 1.0, type: 'rect' },
+    { c: -97.45, y: 8.3, h: 3.9, w: 2.35, type: 'arch', ring: 0.5, mullion: 1 },
+    { c: gcx, y: 8.3, h: 3.9, w: 2.35, type: 'arch', ring: 0.5, mullion: 1 },
+    { c: -105.15, y: 8.3, h: 3.9, w: 2.35, type: 'arch', ring: 0.5, mullion: 1 },
+    { c: gcx - 1.35, y: 14.3, h: 2.1, w: 0.36, type: 'rect' }, { c: gcx - 0.45, y: 14.3, h: 2.1, w: 0.36, type: 'rect' },
+    { c: gcx + 0.45, y: 14.3, h: 2.1, w: 0.36, type: 'rect' }, { c: gcx + 1.35, y: 14.3, h: 2.1, w: 0.36, type: 'rect' },
+    { c: gcx, y: 17.7, w: 0.75, type: 'circle', ring: 0.18 },
+  ];
+  const gf = facade([gx0, -245.2], [gx1, -245.2], N, 0, EA, gOps, {
+    gable: GAP, T: 0.7, gd: 0.45, seg: 8,
+    bands: [[1.35, 0.32, 0.14], [6.9, 0.85, 0.08], [7.75, 0.2, 0.14], [12.95, 0.5, 0.25, 'stone']],
+  });
+  // gable coping + apex finial (local coords of that facade: u along wall, outward +z)
+  {
+    const L = gf.L, hl = Math.hypot(L / 2, GAP - EA), ang = Math.atan2(GAP - EA, L / 2);
+    gf.put(new THREE.BoxGeometry(hl + 0.5, 0.35, 0.95).rotateZ(ang).translate(L / 4, (EA + GAP) / 2 + 0.2, -0.3), 'tan');
+    gf.put(new THREE.BoxGeometry(hl + 0.5, 0.35, 0.95).rotateZ(-ang).translate(3 * L / 4, (EA + GAP) / 2 + 0.2, -0.3), 'tan');
+    gf.put(new THREE.CylinderGeometry(0.0, 0.42, 1.1, 8).translate(L / 2, GAP + 0.75, -0.3), 'tan');
+    gf.put(new THREE.BoxGeometry(1.2, 0.5, 0.9).translate(L / 2, EA - 0.0, -0.2), 'tan');
+  }
+  // inner faces of the pavilion and its gable roof (ridge runs back to the main ridge)
+  G.stone.push(kit.box(gx1 - gx0 - 0.4, EA, 5.4, gcx, 0, -241.7));
+  const tg = (GAP - EA) / ((gx1 - gx0) / 2);
+  const oG = 0.55, yeG = EA - oG * tg, zf = -245.2 - 0.35, zb = -232.7;
+  slab([[gx0 - oG, yeG, zb], [gx0 - oG, yeG, zf], [gcx, GAP, zf], [gcx, GAP, zb]]);
+  slab([[gcx, GAP, zb], [gcx, GAP, zf], [gx1 + oG, yeG, zf], [gx1 + oG, yeG, zb]]);
+  // entrance steps and doors
+  for (let i = 0; i < 5; i++) G.tan.push(kit.box(4.4, 0.17 * (5 - i), 0.36, -100.9, 0, -245.2 - 0.18 - 0.36 * i));
+  G.tan.push(kit.box(0.5, 1.05, 2.1, -103.35, 0, -246.2), kit.box(0.5, 1.05, 2.1, -98.45, 0, -246.2));
+  kit.collideBox(-100.9, -246.2, 5.4, 2.0, 0, 1.2);
+  G.stone.push(kit.box(2.6, 3.4, 0.12, -100.9, 0, -245.2 + 0.4));                // dark wood double door (in shade)
+
+  // ------------------------------------------------------------ north-west polygonal turret (slate cap)
+  {
+    const cx = -110.2, cz = -243.45, r = 3.25, top = EA + 0.4;
+    G.stone.push(new THREE.CylinderGeometry(r, r, top, 8).rotateY(Math.PI / 8).translate(cx, top / 2, cz));
+    G.tan.push(new THREE.CylinderGeometry(r + 0.14, r + 0.14, 0.32, 8).rotateY(Math.PI / 8).translate(cx, 1.5, cz));
+    G.tan.push(new THREE.CylinderGeometry(r + 0.1, r + 0.1, 0.22, 8).rotateY(Math.PI / 8).translate(cx, 8.85, cz));
+    G.stone.push(new THREE.CylinderGeometry(r + 0.45, r + 0.25, 0.6, 8).rotateY(Math.PI / 8).translate(cx, top - 0.1, cz));
+    G.stone.push(new THREE.CylinderGeometry(0.05, r + 0.55, 6.4, 8).rotateY(Math.PI / 8).translate(cx, top + 0.2 + 3.2, cz));
+    G.tan.push(new THREE.CylinderGeometry(0.0, 0.18, 0.9, 6).translate(cx, top + 6.6 + 0.45, cz));
+    // windows on the five outward faces
+    const apo = r * Math.cos(Math.PI / 8);
+    for (let k = 0; k < 8; k++) {
+      const a = k * Math.PI / 4;
+      const dx = Math.sin(a), dz = Math.cos(a);
+      if (dx > 0.5 && dz > -0.2) continue;                   // faces buried in the building
+      if (dz > 0.5) continue;
+      const fw = 2 * r * Math.sin(Math.PI / 8);
+      for (const [y, h] of [[2.0, 2.3], [5.7, 2.3], [9.3, 2.6]]) {
+        G.glass.push(new THREE.PlaneGeometry(fw * 0.42, h).rotateY(a).translate(cx + dx * (apo + 0.02), y + h / 2, cz + dz * (apo + 0.02)));
+        G.tan.push(new THREE.BoxGeometry(fw * 0.42 + 0.3, 0.16, 0.2).rotateY(a).translate(cx + dx * (apo + 0.05), y - 0.08, cz + dz * (apo + 0.05)));
+        G.tan.push(new THREE.BoxGeometry(fw * 0.42 + 0.3, 0.3, 0.16).rotateY(a).translate(cx + dx * (apo + 0.05), y + h + 0.15, cz + dz * (apo + 0.05)));
+      }
+    }
+  }
+
+  // ------------------------------------------------------------ south-west stair turret (red tile cap) at the courtyard corner
+  {
+    const cx = -112.35, cz = -223.0, r = 2.3, top = EA + 1.4;
+    G.stone.push(new THREE.CylinderGeometry(r, r, top, 8).rotateY(Math.PI / 8).translate(cx, top / 2, cz));
+    G.stone.push(new THREE.CylinderGeometry(r + 0.3, r + 0.15, 0.5, 8).rotateY(Math.PI / 8).translate(cx, top - 0.1, cz));
+    G.stone.push(new THREE.CylinderGeometry(r + 0.12, r + 0.12, 0.3, 8).rotateY(Math.PI / 8).translate(cx, 10.4, cz));
+    G.tile.push(new THREE.CylinderGeometry(0.04, r + 0.45, 5.0, 8).rotateY(Math.PI / 8).translate(cx, top + 0.15 + 2.5, cz));
+    const apo = r * Math.cos(Math.PI / 8);
+    for (const [a, y, h] of [[-Math.PI * 0.75, 3.2, 1.6], [-Math.PI * 0.5, 6.8, 1.6], [-Math.PI * 0.25, 11.2, 1.4], [-Math.PI * 0.75, 11.2, 1.4], [Math.PI, 6.8, 1.6]]) {
+      G.glass.push(new THREE.PlaneGeometry(0.55, h).rotateY(a).translate(cx + Math.sin(a) * (apo + 0.02), y + h / 2, cz + Math.cos(a) * (apo + 0.02)));
+    }
+    kit.collideCircle(cx, cz, r, top);
+  }
+
+  // ------------------------------------------------------------ the bell tower (132 ft, Altgeld Chimes)
+  const tx0 = -95.0, tx1 = -86.35, tz0 = -245.2, tz1 = -236.6;
+  const tcx = (tx0 + tx1) / 2, tcz = (tz0 + tz1) / 2, TW = tx1 - tx0;
+  const yB0 = 14.4, yB1 = 26.8, yA1 = 29.4, yC = 30.4, yApex = 40.0;
+  // lower shaft: skins with real window holes on the north and east faces, solid core behind
+  G.stone.push(kit.box(TW - 0.5, yB0, (tz1 - tz0) - 0.5, tcx - 0.25, 0, tcz + 0.25));
+  facade([tx0, tz0], [tx1, tz0], N, 0, yB0, [
+    { c: tcx, y: 1.8, h: 2.3, w: 1.1, type: 'rect', sill: 1 },
+    { c: tcx, y: 8.4, h: 4.0, w: 2.0, type: 'arch', ring: 0.5, mullion: 1 },
+  ], { bands: [[7.0, 0.45, 0.3], [yB0 - 0.5, 0.5, 0.25]], T: 0.55 });
+  facade([tx1, tz0], [tx1, tz1], E, 0, yB0, [
+    { c: -241.7, y: 0, h: 3.4, w: 1.7, type: 'arch', ring: 0.55 },            // tower door (the chime-climb)
+    { c: -241.2, y: 8.4, h: 4.0, w: 2.0, type: 'arch', ring: 0.5, mullion: 1 },
+  ], { bands: [[7.0, 0.45, 0.3], [yB0 - 0.5, 0.5, 0.25]], T: 0.55 });
+  G.stone.push(kit.box(0.1, 3.0, 1.5, tx1 - 0.24, 0, -241.7));                       // door leaf
+  for (const [w, d, x, z] of [[TW + 0.6, 0.3, tcx, tz1 + 0.15], [0.3, tz1 - tz0 + 0.6, tx0 - 0.15, tcz]])
+    G.tan.push(kit.box(w, 0.5, d, x, yB0 - 0.5, z));
+  // belfry: four pierced walls, three tall arched openings each, with iron grilles; floor + ceiling inside
+  const bW = 1.45, bOff = [-2.0, 0, 2.0];
+  const faces = [[[tx0, tz0], [tx1, tz0], N, tcx], [[tx1, tz0], [tx1, tz1], E, tcz], [[tx0, tz1], [tx1, tz1], S, tcx], [[tx0, tz0], [tx0, tz1], W, tcz]];
+  for (const [p0, p1, n, c] of faces) {
+    const f = facade(p0, p1, n, yB0, yB1, bOff.map(d => ({ c: c + d, y: yB0 + 0.4, h: 11.4, w: bW, type: 'arch', ring: 0.32, glass: false })), { T: 0.6, seg: 8, keepBack: true, bands: [[yB1 - 0.3, 0.3, 0.18]] });
+    for (const d of bOff) {
+      const u = f.U(c + d);
+      for (const du of [-0.36, 0.36]) f.put(new THREE.BoxGeometry(0.08, 10.7, 0.08).translate(u + du, yB0 + 0.4 + 5.35, -0.3), 'stone');
+      for (let k = 1; k <= 6; k++) f.put(new THREE.BoxGeometry(bW, 0.07, 0.07).translate(u, yB0 + 0.4 + k * 1.55, -0.3), 'stone');
+    }
+    // arcade stage: six small arches
+    const af = facade(p0, p1, n, yB1, yA1, [-2.25, -1.35, -0.45, 0.45, 1.35, 2.25].map(d => ({ c: c + d, y: yB1 + 0.3, h: 1.85, w: 0.58, type: 'arch', glass: false })), { T: 0.35, seg: 5 });
+    void af;
+  }
+  G.stone.push(kit.box(TW - 1.0, 0.3, (tz1 - tz0) - 1.0, tcx, yB0, tcz));
+  G.stone.push(kit.box(TW - 0.6, 0.4, (tz1 - tz0) - 0.6, tcx, yB1 - 0.4, tcz));
+  G.stone.push(kit.box(TW - 1.2, yA1 - yB1, (tz1 - tz0) - 1.2, tcx, yB1, tcz));    // dark core behind the arcade
+  // corbelled cornice
+  G.stone.push(kit.box(TW + 0.5, 0.45, (tz1 - tz0) + 0.5, tcx, yA1, tcz));
+  G.tan.push(kit.box(TW + 0.9, 0.55, (tz1 - tz0) + 0.9, tcx, yA1 + 0.45, tcz));
+  // pyramid roof, steep red tile, with a cross finial
+  {
+    const half = TW / 2 + 0.55, yb = yC - 0.05;
+    const c = (x, z) => [tcx + x, yb, tcz + z];
+    const ap = [tcx, yApex, tcz];
+    slab([c(-half, -half), c(half, -half), ap], 0.2); slab([c(half, -half), c(half, half), ap], 0.2);
+    slab([c(half, half), c(-half, half), ap], 0.2); slab([c(-half, half), c(-half, -half), ap], 0.2);
+    G.tan.push(kit.box(0.14, 1.0, 0.14, tcx, yApex - 0.1, tcz), kit.box(0.6, 0.12, 0.12, tcx, yApex + 0.55, tcz), kit.box(0.12, 0.12, 0.6, tcx, yApex + 0.55, tcz));
+  }
+  // round corner shafts with conical stone caps
+  for (const [sx, sz] of [[tx0, tz0], [tx1, tz0], [tx1, tz1], [tx0, tz1]]) {
+    const x = sx + (sx < tcx ? 0.35 : -0.35), z = sz + (sz < tcz ? 0.35 : -0.35);
+    const y0 = sz > tcz && sx < tcx ? EA + 2 : 7.45;
+    G.stone.push(kit.cyl(1.08, 1.08, yC + 0.3 - y0, x, y0, z, 12, true));
+    G.tan.push(kit.cyl(1.24, 1.24, 0.4, x, yC + 0.3, z, 12));
+    G.stone.push(kit.cyl(0.0, 1.12, 3.8, x, yC + 0.7, z, 12, true));
+    G.tan.push(kit.cyl(0.04, 0.13, 0.7, x, yC + 4.5, z, 6));
+    G.tan.push(kit.cyl(1.15, 1.15, 0.3, x, yB0 - 0.4, z, 12, true));
+  }
+  // bells: 15 in a frame (only glimpsed through the openings)
+  {
+    const prof = [[0.02, 0.95], [0.25, 0.9], [0.34, 0.45], [0.5, 0.0], [0.42, 0.0]].map(([r, y]) => new THREE.Vector2(r, y));
+    const s = [1.4, 1.25, 1.12, 1.0, 0.95, 0.88, 0.82, 0.78, 0.74, 0.7, 0.66, 0.63, 0.6, 0.57, 0.55];
+    for (let i = 0; i < 15; i++) {
+      const ring = i < 6 ? 0 : 1, k = ring ? i - 6 : i, cnt = ring ? 9 : 6;
+      const a = k / cnt * Math.PI * 2 + ring * 0.3, rr = ring ? 2.6 : 1.3;
+      const y = ring ? 21.8 : 17.4;
+      G.stone.push(new THREE.LatheGeometry(prof, 6).scale(s[i], s[i], s[i]).translate(tcx + Math.cos(a) * rr, y, tcz + Math.sin(a) * rr));
+    }
+    G.stone.push(kit.box(TW - 1.6, 0.25, 0.3, tcx, 20.9, tcz), kit.box(0.3, 0.25, (tz1 - tz0) - 1.6, tcx, 20.9, tcz));
+  }
+
+  // ------------------------------------------------------------ roofs (red clay tile)
+  hip(-126.6, -86.35, -240.25, -225.1, EA, 40, 0.7);             // north range (1897)
+  hip(-86.35, -76.05, -238.7, -225.4, EA, 40, 0.7);              // north-east block
+  hip(-110.4, -81.55, -225.2, -188.3, ED, 34, 0.7, 4.6);          // south wing, flat-topped hip
+  hip(-118.75, -110.4, -199.55, -188.1, EE, 40, 0.6);            // small south-west wing
+
+  // ------------------------------------------------------------ the "mysterious basement door" (west side of the south wing, in the courtyard)
+  {
+    const x = -110.4, z = secretZ;
+    // little gabled stone porch over steps that drop to the basement
+    G.tan.push(kit.box(1.8, 2.7, 0.4, x - 0.9, 0, z - 1.0), kit.box(1.8, 2.7, 0.4, x - 0.9, 0, z + 1.0));
+    G.tan.push(kit.box(2.1, 0.35, 2.7, x - 1.0, 2.7, z));
+    const gpts = (s) => [[x + 0.2, 3.05, z + s * 1.45], [x - 2.1, 3.05, z + s * 1.45], [x - 2.1, 4.05, z], [x + 0.2, 4.05, z]];
+    slab(gpts(1), 0.18, 'tan'); slab(gpts(-1), 0.18, 'tan');
+    G.tan.push(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x - 1.85, 3.05, z - 1.2), new THREE.Vector3(x - 1.85, 3.05, z + 1.2), new THREE.Vector3(x - 1.85, 3.95, z)]));
+    G.tan[G.tan.length - 1].computeVertexNormals();
+    // dark stairwell: steps going down (sunk into the ground), a low iron rail, and the door
+    G.stone.push(kit.box(1.65, 0.04, 1.55, x - 0.9, 0.0, z));            // dark landing patch read from above
+    G.glass.push(kit.box(0.06, 1.95, 0.95, x + 0.25, 0, z));                // the door itself (recessed)
+    G.tan.push(kit.box(0.25, 0.2, 1.35, x + 0.02, 2.05, z));               // lintel
+    kit.collideBox(x - 0.9, z - 1.0, 1.8, 0.4, 0, 2.7); kit.collideBox(x - 0.9, z + 1.0, 1.8, 0.4, 0, 2.7);
+  }
+
+  // ------------------------------------------------------------ merge
+  const group = new THREE.Group();
+  for (const k of ['stone', 'tan', 'tile', 'glass']) if (G[k].length) group.add(kit.merge(G[k], M[k], { shadow: k !== 'glass' }));
+
+  return {
+    object: group,
+    interact: [
+      { id: 'altgeld-chimes', x: -84.1, z: -241.7, r: 4, label: 'Climb to the Altgeld chimes', bell: [tcx, 20.5, tcz] },
+      { id: 'altgeld-secret', x: -112.2, z: secretZ, r: 2.5, label: 'A mysterious basement door' },
+    ],
+  };
+}

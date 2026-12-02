@@ -1,0 +1,54 @@
+// Landmark registry. Each module in this folder exports:
+//   export const meta = { name, osm: ['w123', ...] (procedural footprints it replaces), flyover?: {r, h, y, a0} }
+//   export function build(kit) -> { object: THREE.Object3D, interact?: [{x, z, r, label, id}], update?(dt, game) }
+// Budget per landmark: <= ~20k triangles, <= 3 draw calls (merge parts with kit.merge, share kit.material()).
+import { makeKit } from './kit.js';
+
+const MODULES = [
+  () => import('./illini-union.js'),
+  () => import('./alma-mater.js'),
+  () => import('./foellinger.js'),
+  () => import('./altgeld.js'),
+  () => import('./memorial-stadium.js'),
+  () => import('./state-farm-center.js'),
+  () => import('./main-library.js'),
+  () => import('./grainger.js'),
+  () => import('./krannert-center.js'),
+  () => import('./japan-house.js'),
+  () => import('./lincoln-hall.js'),
+  () => import('./english-building.js'),
+  () => import('./siebel-cs.js'),
+  () => import('./eceb.js'),
+  () => import('./beckman.js'),
+];
+
+export let LANDMARK_IDS = [];
+let loaded = [];
+export async function preload() {
+  loaded = (await Promise.all(MODULES.map(f => f().catch(e => { console.error('landmark failed to load', e); return null; })))).filter(Boolean);
+  LANDMARK_IDS = loaded.flatMap(m => m.meta.osm || []);
+  return LANDMARK_IDS;
+}
+
+export async function buildLandmarks(ctx) {
+  const kit = makeKit(ctx);
+  const out = { list: [], interact: [], flyover: [], updaters: [] };
+  for (const m of loaded) {
+    try {
+      const t0 = performance.now();
+      const res = m.build(kit);
+      res.object.name = 'landmark:' + m.meta.name;
+      ctx.scene.add(res.object);
+      out.list.push({ meta: m.meta, ...res, ms: performance.now() - t0 });
+      if (res.interact) out.interact.push(...res.interact);
+      if (res.update) out.updaters.push(res.update);
+      if (m.meta.flyover) {
+        const fp = m.meta.osm && m.meta.osm[0] ? kit.footprint(m.meta.osm[0]) : null;
+        const c = m.meta.flyover.center || (fp ? [fp.cx, fp.cz] : null);
+        if (c) out.flyover.push({ name: m.meta.name, x: c[0], z: c[1], ...m.meta.flyover });
+      }
+    } catch (e) { console.error('landmark failed', m.meta && m.meta.name, e); }
+  }
+  out.update = (dt, game) => { for (const u of out.updaters) u(dt, game); };
+  return out;
+}

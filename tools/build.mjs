@@ -1,0 +1,40 @@
+// Production build: bundle + minify src/ with esbuild, content-hash file names, copy the data pack,
+// write cache headers, and fail if local-only code (labs/, tools/) leaks into dist/.
+import * as esbuild from 'esbuild';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+const out = 'dist';
+fs.rmSync(out, { recursive: true, force: true });
+fs.mkdirSync(`${out}/assets`, { recursive: true });
+
+const res = await esbuild.build({
+  entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'esm', splitting: true,
+  outdir: `${out}/assets`, entryNames: '[name]-[hash]', chunkNames: 'chunk-[hash]', target: 'es2020',
+  define: { __DEV__: 'false' }, metafile: true, legalComments: 'none', sourcemap: false,
+});
+const inputs = Object.keys(res.metafile.inputs);
+const leaked = inputs.filter(f => f.startsWith('labs/') || f.startsWith('tools/'));
+if (leaked.length) { console.error('Local-only code leaked into the build:', leaked); process.exit(1); }
+const entry = Object.entries(res.metafile.outputs).find(([, o]) => o.entryPoint === 'src/main.js')[0];
+
+// data pack, content-hashed directory
+const man = JSON.parse(fs.readFileSync('data/pack/manifest.json', 'utf8'));
+const h = crypto.createHash('sha256');
+for (const f of man.files) h.update(fs.readFileSync(`data/pack/${f.name}`));
+const packDir = `data/pack-${h.digest('hex').slice(0, 10)}`;
+fs.mkdirSync(`${out}/${packDir}`, { recursive: true });
+for (const f of [...man.files.map(f => f.name), 'manifest.json']) fs.copyFileSync(`data/pack/${f}`, `${out}/${packDir}/${f}`);
+
+let html = fs.readFileSync('index.html', 'utf8');
+html = html.replace(/<script type="importmap">[\s\S]*?<\/script>\n?/, '');
+html = html.replace('<script type="module" src="./src/main.js"></script>', `<script>window.__PACK = './${packDir}/';</script>\n<script type="module" src="./${path.relative(out, entry)}"></script>`);
+fs.writeFileSync(`${out}/index.html`, html);
+fs.writeFileSync(`${out}/.nojekyll`, '');
+// Cache headers for hosts that read _headers (Netlify, Cloudflare Pages). GitHub Pages ignores this file.
+fs.writeFileSync(`${out}/_headers`, `/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n/data/*\n  Cache-Control: public, max-age=31536000, immutable\n/index.html\n  Cache-Control: no-cache\n`);
+for (const f of ['LICENSE', 'README.md']) if (fs.existsSync(f)) fs.copyFileSync(f, `${out}/${f}`);
+
+let total = 0; const walk = (d) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); const s = fs.statSync(p); if (s.isDirectory()) walk(p); else total += s.size; } }; walk(out);
+console.log(`built ${out}/ (${(total / 1e6).toFixed(2)} MB): ${path.relative(out, entry)}, ${packDir}`);

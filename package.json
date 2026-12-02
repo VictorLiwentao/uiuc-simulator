@@ -1,0 +1,20 @@
+{
+  "name": "uiuc-simulated",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "An unofficial walkable 1:1 recreation of the UIUC campus in the browser.",
+  "scripts": {
+    "dev": "node tools/serve.mjs",
+    "bake": "python3 tools/build_world.py && node tools/pack.mjs",
+    "build": "node tools/build.mjs",
+    "check": "node tools/check.mjs"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.0",
+    "puppeteer-core": "23.9.0"
+  }
+}

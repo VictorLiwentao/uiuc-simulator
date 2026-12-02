@@ -1,0 +1,7 @@
+node_modules/
+dist/
+data/osm.json
+data/world.json
+.DS_Store
+*.log
+docs/campus-simulator-guide/

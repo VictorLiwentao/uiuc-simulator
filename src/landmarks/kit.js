@@ -1,0 +1,59 @@
+// Toolkit handed to every landmark builder. Keeps landmarks consistent and within budget.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { landmarkMaterial, PALETTE } from '../materials.js';
+import { ring } from '../data.js';
+
+export function makeKit(ctx) {
+  const { world, buildings, collision } = ctx;
+  const byId = new Map(buildings.records.map(r => [r.id, r]));
+  const allById = new Map(); for (const r of buildings.records) { let a = allById.get(r.id); if (!a) allById.set(r.id, a = []); a.push(r); }
+  const kit = {
+    THREE, PALETTE,
+    // material(opts): see materials.js landmarkMaterial. kind: 0 brick, 1 stone, 2 smooth, 3 siding, 4 glass, 5 metal, 6 roof tiles
+    material: landmarkMaterial,
+    // OSM footprint in local metres ([[x,z],...], CCW), plus height and centroid
+    footprint(id) { const r = byId.get(id); return r ? { outer: r.outer, holes: r.holes, h: r.h, cx: r.cx, cz: r.cz, name: r.name, parts: (allById.get(id) || []).map(q => ({ outer: q.outer, holes: q.holes, cx: q.cx, cz: q.cz })) } : null; },
+    place(name) { const p = world.places.find(q => q.n === name); return p ? { x: p.c[0] / 10, z: p.c[1] / 10, poly: p.poly ? ring(p.poly) : null } : null; },
+    // tint a geometry with a per-vertex colour (for materials made with vertexColors: true)
+    tint(g, hex) { const c = new THREE.Color(hex); const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; },
+    // merge an array of geometries (all non-indexed or all indexed) into one mesh with one material
+    merge(geos, material, { shadow = true } = {}) {
+      const gs = geos.map(g => g.index ? g.toNonIndexed() : g);
+      // keep per-vertex colour when the material uses it (geometries without one get white)
+      const keepColor = !!material.vertexColors;
+      if (keepColor) gs.forEach(g => { if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); else if (g.attributes.color.itemSize !== 3) { const a = g.attributes.color, b = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) b.set([a.getX(i), a.getY(i), a.getZ(i)], i * 3); g.setAttribute('color', new THREE.BufferAttribute(b, 3)); } });
+      gs.forEach(g => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].concat(keepColor ? ['color'] : []).includes(k)) g.deleteAttribute(k); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); });
+      const m = new THREE.Mesh(mergeGeometries(gs), material);
+      m.castShadow = shadow; m.receiveShadow = true; return m;
+    },
+    // a box from (x,z) centre, size, rotation about y; returns a geometry
+    box(w, h, d, x = 0, y = 0, z = 0, ry = 0) { const g = new THREE.BoxGeometry(w, h, d); if (ry) g.rotateY(ry); return g.translate(x, y + h / 2, z); },
+    cyl(rTop, rBot, h, x = 0, y = 0, z = 0, seg = 12, open = false) { return new THREE.CylinderGeometry(rTop, rBot, h, seg, 1, open).translate(x, y + h / 2, z); },
+    // extrude a 2D ring ([[x,z]]) from y0 to y1 (walls + top cap)
+    extrude(r, y0, y1, holes = []) {
+      const shape = new THREE.Shape(r.map(([x, z]) => new THREE.Vector2(x, -z)));
+      for (const h of holes) shape.holes.push(new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, -z))));
+      const g = new THREE.ExtrudeGeometry(shape, { depth: y1 - y0, bevelEnabled: false });
+      g.rotateX(-Math.PI / 2); g.translate(0, y0, 0); return g;
+    },
+    // inset/offset a ring by d metres (positive = outward), simple miter
+    offset(r, d) {
+      const n = r.length, out = [];
+      let A = 0; for (let i = 0; i < n; i++) { const a = r[i], b = r[(i + 1) % n]; A += a[0] * b[1] - b[0] * a[1]; }
+      const s = A > 0 ? 1 : -1;
+      for (let i = 0; i < n; i++) {
+        const p = r[(i - 1 + n) % n], c = r[i], q = r[(i + 1) % n];
+        const n1 = norm([(c[1] - p[1]) * s, -(c[0] - p[0]) * s]), n2 = norm([(q[1] - c[1]) * s, -(q[0] - c[0]) * s]);
+        const m = norm([n1[0] + n2[0], n1[1] + n2[1]]); const k = d / Math.max(0.3, m[0] * n2[0] + m[1] * n2[1]);
+        out.push([c[0] + m[0] * k, c[1] + m[1] * k]);
+      }
+      return out;
+    },
+    collideCircle: (x, z, r, h) => collision.addCircle(x, z, r, h),
+    collideBox: (cx, cz, w, d, ang, h) => collision.addBox(cx, cz, w, d, ang, h),
+    collidePoly: (r, h) => collision.addPoly(r, h),
+  };
+  return kit;
+}
+const norm = ([x, z]) => { const l = Math.hypot(x, z) || 1; return [x / l, z / l]; };

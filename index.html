@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0d1a30">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 fill=%22%2313294b%22/%3E%3Cpath d=%22M9 7h14v4h-4v10h4v4H9v-4h4V11H9z%22 fill=%22%23ff5f05%22/%3E%3C/svg%3E">
+<title>UIUC Simulated: an unofficial walk through Urbana-Champaign</title>
+<meta name="description" content="Walk the University of Illinois Urbana-Champaign campus at 1:1 scale in your browser, at golden hour. Unofficial, built from OpenStreetMap.">
+<style>
+  :root {
+    --ink: #f4ead8; --navy: #0d1a30; --navy2: rgba(13, 26, 48, 0.78); --gold: #c9a35c; --orange: #ff5f05;
+    --font: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
+    --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--navy); color: var(--ink); font-family: var(--font);
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; overscroll-behavior: none; }
+  canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .panel { background: var(--navy2); border: 1px solid rgba(201, 163, 92, 0.55); border-radius: 3px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.35); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .rule { height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent); opacity: 0.8; margin: 14px 0; }
+  .dim { opacity: 0.62; } .dimmer { opacity: 0.42; }
+  .hidden { display: none !important; }
+  button { font: inherit; color: var(--ink); background: transparent; border: 0; cursor: pointer; }
+
+  /* ---------- curtain / title ---------- */
+  #curtain { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at 50% 35%, #2b2a3c 0%, #121b2f 55%, #0b1324 100%); transition: opacity 1.4s ease; }
+  #curtain.live { background: linear-gradient(180deg, rgba(10,18,34,0.55) 0%, rgba(10,18,34,0) 38%, rgba(10,18,34,0) 60%, rgba(10,18,34,0.7) 100%); }
+  #curtain.gone { opacity: 0; pointer-events: none; }
+  .crest { font-size: 13px; letter-spacing: 0.42em; text-transform: uppercase; opacity: 0.62; margin-bottom: 18px; }
+  h1.title { margin: 0; font-weight: 400; font-size: clamp(44px, 8.5vw, 104px); letter-spacing: 0.02em; line-height: 0.95; text-align: center;
+    text-shadow: 0 2px 30px rgba(0,0,0,0.45); }
+  h1.title em { font-style: italic; font-weight: 400; opacity: 0.9; }
+  .tagline { margin-top: 16px; font-size: clamp(14px, 1.6vw, 18px); font-style: italic; opacity: 0.62; text-align: center; padding: 0 20px; }
+  #loadwrap { margin-top: 44px; width: min(360px, 70vw); text-align: center; }
+  #loadbar { height: 2px; background: rgba(244,234,216,0.16); overflow: hidden; }
+  #loadfill { height: 100%; width: 0%; background: var(--gold); transition: width 0.25s ease; }
+  #loadmsg { margin-top: 12px; font-size: 13px; letter-spacing: 0.08em; opacity: 0.62; min-height: 1.2em; }
+  #loaderr { margin-top: 12px; font-size: 14px; max-width: 420px; line-height: 1.45; }
+  #menu { margin-top: 40px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  #menu button { font-size: 22px; letter-spacing: 0.06em; padding: 8px 28px; opacity: 0.78; transition: opacity 0.2s, letter-spacing 0.3s; }
+  #menu button:hover, #menu button:focus-visible { opacity: 1; letter-spacing: 0.12em; outline: none; }
+  #menu button.primary { font-size: 30px; opacity: 1; }
+  #credit { position: fixed; right: calc(10px + var(--sar)); bottom: calc(8px + var(--sab)); font-size: 11px; opacity: 0.62; z-index: 45; }
+  #credit a { color: inherit; }
+  body.playing #unofficial { display: none; }
+  @media (max-width: 600px) {
+    .crest { font-size: 11px; letter-spacing: 0.22em; }
+    #unofficial { bottom: calc(24px + var(--sab)) !important; }
+  }
+  #unofficial { position: fixed; left: calc(10px + var(--sal)); bottom: calc(8px + var(--sab)); font-size: 11px; opacity: 0.42; z-index: 45; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="curtain">
+  <div class="crest">Urbana &nbsp;·&nbsp; Champaign &nbsp;·&nbsp; Est. 1867</div>
+  <h1 class="title">UIUC <em>Simulated</em></h1>
+  <div class="tagline">An unofficial walk through the campus, at golden hour</div>
+  <div id="loadwrap">
+    <div id="loadbar"><div id="loadfill"></div></div>
+    <div id="loadmsg">Opening the gates…</div>
+    <div id="loaderr" class="hidden"></div>
+  </div>
+  <div id="menu" class="hidden">
+    <button class="primary" id="btn-play">Walk the Quad</button>
+    <button id="btn-custom">Dress for class</button>
+    <button id="btn-settings">Settings</button>
+  </div>
+</div>
+<div id="credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div>
+<div id="unofficial">Unofficial fan project · not affiliated with the University of Illinois</div>
+
+<div id="ui-root"></div>
+
+<script>
+  // Paints before any module loads; errors land on the curtain instead of a stuck bar.
+  window.__boot = { t0: performance.now() };
+  window.__setLoad = function (frac, msg) {
+    var f = document.getElementById('loadfill'); if (f) f.style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%';
+    if (msg) { var m = document.getElementById('loadmsg'); if (m) m.textContent = msg; }
+  };
+  window.__fail = function (msg) {
+    var e = document.getElementById('loaderr'); if (!e) return;
+    e.classList.remove('hidden'); e.textContent = msg;
+    var m = document.getElementById('loadmsg'); if (m) m.textContent = 'Something went wrong';
+  };
+  window.addEventListener('error', function (ev) { if (!window.__ready) window.__fail('Error: ' + (ev.message || ev)); });
+  window.addEventListener('unhandledrejection', function (ev) { if (!window.__ready) window.__fail('Error: ' + (ev.reason && ev.reason.message || ev.reason)); });
+  setTimeout(function () { if (!window.__ready && !document.querySelector('#loaderr:not(.hidden)')) window.__setLoad(0.96, 'Still building the campus… (slower devices take a little longer)'); }, 12000);
+  (function () {
+    var c = document.createElement('canvas');
+    if (!c.getContext('webgl2')) window.__fail('This browser does not support WebGL 2, which the campus needs. Try a recent Chrome, Safari, Edge or Firefox.');
+  })();
+</script>
+<script type="importmap">
+{ "imports": {
+  "three": "./node_modules/three/build/three.module.js",
+  "three/addons/": "./node_modules/three/examples/jsm/"
+} }
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

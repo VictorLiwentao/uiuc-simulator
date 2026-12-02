@@ -1,0 +1,124 @@
+  1 Main Quad: ok at (7, -8) 
+  2 Illini Union: ok at (-15, -246) bldg w137475374
+  3 Alma Mater: ok at (-108, -291) 
+  4 Foellinger Auditorium: ok at (-2, 145) bldg w49898803
+  5 Altgeld Hall: ok at (-102, -219) 
+  6 Memorial Stadium: ok at (-752, 900) 
+  7 State Farm Center: ok at (-751, 1222) bldg w899034633
+  8 Main Library: ok at (-142, 287) bldg r1860882
+  9 Grainger Engineering Library: ok at (29, -562) bldg w137624140
+ 10 Krannert Center for the Performing Arts: ok at (363, -76) bldg w138183445
+ 11 Morrow Plots: ok at (91, 300) 
+ 12 Japan House: ok at (788, 1609) bldg w138260130
+ 13 University of Illinois Arboretum: ok at (967, 1673) 
+ 14 Siebel Center for Computer Science: ok at (209, -737) bldg w138519998
+ 15 Electrical and Computer Engineering Building: ok at (-92, -839) bldg r8840902
+ 16 Beckman Institute: ok at (-25, -912) bldg w138520025
+ 17 Engineering Hall: ok at (18, -395) bldg w137624122
+ 18 Bardeen Quadrangle: ok at (18, -516) 
+ 19 Campus Instructional Facility: ok at (-92, -561) bldg w886109954
+ 20 Business Instructional Facility: ok at (-327, 427) bldg w1112153050
+ 21 Wymer Hall: ok at (-389, 434) bldg w1264844582
+ 22 Lincoln Hall: ok at (-99, 82) bldg r11741953
+ 23 Noyes Laboratory: ok at (94, -120) bldg w137490830
+ 24 Gregory Hall: ok at (-77, 184) bldg w49898797
+ 25 English Building: ok at (-86, -18) bldg w137490832
+ 26 Henry Administration Building: ok at (-89, -122) bldg w220347990
+ 27 Siebel Center for Design: ok at (-460, 515) bldg w900185291
+ 28 Krannert Art Museum: ok at (-314, 569) 
+ 29 Spurlock Museum: ok at (545, -29) 
+ 30 Activities and Recreation Center: ok at (-745, 718) 
+ 31 Campus Recreation Center East: ok at (441, 297) 
+ 32 Ikenberry Commons: ok at (-679, 522) 
+ 33 South Quad: ok at (-7, 503) 
+ 34 Observatory: ok at (96, 235) bldg w137475356
+ 35 Round Barns: ok at (242, 1523) bldg w402079643
+ 36 Hallene Gateway: ok at (637, -155) 
+ 37 Alice Campbell Alumni Center: ok at (620, -73) bldg w175637445
+ 38 Armory: ok at (-405, 289) bldg w138183432
+ 39 Huff Hall: ok at (-473, 429) bldg w137367434
+ 40 Ice Arena: ok at (-450, 166) 
+ 41 Kenney Gym: ok at (-95, -631) bldg w138520002
+ 42 Atkins Tennis Center: ok at (-24, 1217) 
+ 43 Illinois Field: ok at (-203, 1131) 
+ 44 Loomis Laboratory: ok at (346, -420) bldg w142439017
+ 45 Digital Computer Laboratory: ok at (65, -628) bldg w138520011
+ 46 Coordinated Science Laboratory: ok at (36, -851) bldg w138519996
+ 47 Talbot Laboratory: ok at (-90, -497) bldg w137624127
+ 48 Sidney Lu Mechanical Engineering Building: ok at (205, -394) bldg w137918154
+ 49 Mechanical Engineering Laboratory: ok at (77, -481) bldg w52158204
+ 50 Newmark Civil Engineering Lab: ok at (66, -743) bldg w138520010
+ 51 Everitt Laboratory: ok at (-90, -404) bldg w52158249
+ 52 NCSA: ok at (176, -824) bldg w138520016
+ 53 Carl R. Woese Institute for Genomic Biology: ok at (200, 289) bldg w137918171
+ 54 Holonyak Micro and Nanotechnology Lab: ok at (-79, -733) bldg r8840903
+ 55 Materials Science and Engineering Building: ok at (92, -395) bldg w137624124
+ 56 Seitz Materials Research Laboratory: ok at (351, -477) bldg w142439016
+ 57 Transportation Building: ok at (171, -482) bldg w137918183
+ 58 Ceramics Building: ok at (251, -481) bldg w137918172
+ 59 Chemical and Life Sciences Laboratory: ok at (254, -14) bldg w137759341
+ 60 Roger Adams Laboratory: ok at (210, -19) bldg w137759337
+ 61 Chemistry Annex: ok at (96, -51) bldg w220347992
+ 62 Davenport Hall: ok at (80, 14) bldg w137490808
+ 63 Natural History Building: ok at (89, -254) bldg w137475347
+ 64 Harker Hall: ok at (45, -203) bldg w60921443
+ 65 Literatures, Cultures & Linguistics Building: ok at (87, 118) bldg w49898804
+ 66 Wohlers Hall: ok at (-223, 414) bldg w60961625
+ 67 David Kinley Hall: ok at (-99, 413) bldg w137367409
+ 68 Architecture Building: ok at (-159, 440) bldg w137475379
+ 69 Temple Hoyne Buell Hall: ok at (-75, 579) bldg w137367444
+ 70 Art and Design Building: ok at (-364, 583) bldg w104433868
+ 71 Smith Memorial Hall: ok at (92, 181) bldg w137490801
+ 72 Music Building: ok at (337, 101) bldg w1370732651
+ 73 Harding Band Building: ok at (-303, 285) bldg w138183446
+ 74 Law Building: ok at (-368, 699) bldg w104338289
+ 75 Education Building: ok at (-208, 583) bldg w83023683
+ 76 Psychology Building: ok at (-245, -14) bldg w138484204
+ 77 Mumford Hall: ok at (104, 411) bldg w137475372
+ 78 Turner Hall: ok at (262, 488) bldg w137480094
+ 79 Bevier Hall: ok at (240, 277) bldg w137918159
+ 80 Funk ACES Library: ok at (176, 499) bldg w83023679
+ 81 Agricultural Engineering Sciences Building: ok at (72, 625) bldg w137475373
+ 82 Plant Sciences Laboratory: ok at (377, 579) bldg w137480091
+ 83 Veterinary Medicine Basic Sciences Building: ok at (535, 1598) bldg w138260157
+ 84 Medical Sciences Building: ok at (167, -120) bldg w137759336
+ 85 Burrill Hall: ok at (199, -215) bldg w137759344
+ 86 Morrill Hall: ok at (214, -157) bldg w137759342
+ 87 Freer Hall: ok at (374, 257) bldg w137918148
+ 88 Swanlund Administration Building: ok at (-242, -158) bldg w138183424
+ 89 Coble Hall: ok at (-178, -153) bldg w138183408
+ 90 Turner Student Services Building: ok at (-228, -226) bldg w52158246
+ 91 McKinley Health Center: ok at (625, 511) bldg w126563307
+ 92 Levis Faculty Center: ok at (517, -147) bldg w175637443
+ 93 Bruce D. Nesbitt African American Cultural Center: ok at (176, 135) bldg w175621718
+ 94 La Casa Cultural Latina: ok at (242, 182) bldg w175621693
+ 95 Asian American Cultural Center: ok at (206, 115) bldg w175621683
+ 96 Research Park: ok at (-1303, 1642) 
+ 97 Illinois Street Residence Halls: ok at (508, -288) 
+ 98 Pennsylvania Avenue Residence Halls: ok at (635, 837) 
+ 99 Florida Avenue Residence Halls: ok at (551, 951) 
+100 Allen Hall: ok at (543, 356) bldg w142439012
+101 Busey-Evans Residence Halls: ok at (359, 192) 
+102 Lincoln Avenue Residence Halls: ok at (618, 311) bldg r19565297
+103 Nugent Hall: ok at (-824, 399) bldg w265726376
+104 Wassaja Hall: ok at (-930, 427) bldg w526844623
+105 Bousfield Hall: ok at (-922, 604) bldg w265723529
+106 Sherman Hall: ok at (-452, 19) bldg w275865030
+107 Daniels Hall: ok at (466, -402) bldg w142439010
+108 Orchard Downs: ok at (1204, 1623) 
+109 Green Street: ok at (-417, -326) 
+110 Illini Union Bookstore: ok at (-179, -107) bldg w138183450
+111 Boneyard Creek: ok at (111, -658) 
+112 Scott Park: ok at (-777, -516) 
+113 Canopy Club: ok at (322, 75) bldg w175621724
+114 Illinois Terminal: ok at (-1187, -935) bldg w139208786
+115 Virginia Theatre: ok at (-1568, -1069) bldg w275860063
+116 Downtown Champaign: ok at (-1311, -1001) 
+117 Downtown Urbana: ok at (1635, -448) 
+118 Urbana Free Library: ok at (1518, -435) bldg w236498127
+119 Champaign Public Library: ok at (-1583, -423) bldg w139208788
+120 Meadowbrook Park: OUTSIDE bounds
+121 Crystal Lake Park: ok at (1403, -1465) 
+122 Carle Foundation Hospital: ok at (951, -1095) 
+123 Willard Airport: OUTSIDE bounds
+124 Eternal Flame: ok at (-46, 31) 

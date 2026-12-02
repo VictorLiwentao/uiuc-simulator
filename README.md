@@ -1,0 +1,63 @@
+# UIUC Simulated
+
+An unofficial, walkable, 1:1 recreation of the University of Illinois Urbana-Champaign campus in the browser,
+held at golden hour. Built with three.js from OpenStreetMap data. Not affiliated with or endorsed by the
+University of Illinois.
+
+## Play
+
+- Desktop: WASD to walk, Shift to run, Space to jump, mouse to look (click to capture the mouse), E to interact,
+  B for the bike, F to throw a frisbee, M for the map, J for the journal, Esc for the menu.
+- Phone: left thumb to walk (push past the rim to run), drag on the right to look, buttons for the rest.
+
+Things to do: find Pinto Bean, befriend the Main Quad squirrels, rub Lincoln's nose, play the Altgeld chimes,
+pose with the Alma Mater, walk the Quad, stay out of the Morrow Plots, make the passing period from the
+Engineering Quad to the South Quad, feed the koi at Japan House, the Eternal Flame, and a rumour about
+Altgeld's basement.
+
+## Develop
+
+```
+npm install
+npm run dev          # http://localhost:8123 (no-cache static server)
+```
+
+Debug handles in the console (dev, or `?debug` on a build): `sim.tp(x, z)`, `sim.goLatLon(lat, lon)`,
+`sim.time(17.9)`, `sim.bench()`, `sim.toggle('trees-near')`, `sim.where()`.
+URL params: `?play`, `?pos=x,z,yaw`, `?t=hour`, `?q=low|medium|high`.
+
+Headless snapshot: `PORT=8123 node tools/snap.mjs "cam=x,y,z,tx,ty,tz&t=17.9" out.png 1280 720`.
+
+## Data pipeline
+
+```
+python3 tools/fetch_osm.py     # one Overpass request, cached to data/osm.json (not committed)
+npm run bake                   # tools/build_world.py -> data/world.json -> data/pack/*.gz
+```
+
+Coordinates are local metres (+x east, +z south) around the Main Quad (40.10735, -88.22720); see
+`tools/config.py` and `src/config.js`. Building styles live in `tools/styles.py`; the user's list of places in
+`data/places_wanted.json` (match report in `data/places_report.txt`).
+
+Hand-modelled landmarks are in `src/landmarks/` (brief: `docs/landmarks.md`).
+
+## Build and deploy
+
+```
+npm run build        # dist/ (bundled, minified, content-hashed, data pack copied)
+npm run check        # headless boot check against dist/, fails on console errors
+```
+
+`.github/workflows/pages.yml` deploys `dist/` to GitHub Pages on every push to `main`.
+
+## Credits and licences
+
+- Map data © OpenStreetMap contributors, available under the Open Database Licence (ODbL):
+  https://www.openstreetmap.org/copyright. The baked `data/world.json` / `data/pack/` is a derivative database
+  and is also under the ODbL.
+- three.js (MIT).
+- Terrain is flat in this version (Champaign-Urbana relief is a few metres); no elevation data is used yet.
+- No photos, map tiles, fonts or third-party 3D models are shipped. Landmarks were modelled by hand from
+  freely viewable reference photos, which are not included.
+- Techniques follow the campus-simulator guide in `docs/campus-simulator-guide/` (distilled from Stanford
+  Simulator); no code, assets or design were copied from it.

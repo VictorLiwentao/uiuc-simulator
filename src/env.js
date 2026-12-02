@@ -1,0 +1,282 @@
+// Sky, sun, time of day, fog and image-based light. One shared uniform set (U) drives every material.
+import * as THREE from 'three';
+import { LAT0, LON0 } from './config.js';
+
+const lin = (hex) => new THREE.Color(hex); // THREE.Color(hex) converts sRGB hex -> linear working space
+
+// Keyframes keyed by sun elevation (degrees). Colours are display colours (what the eye should see).
+const KEYS = [
+  { el: -18, top: '#04091a', mid: '#0a1531', hor: '#17254a', horSun: '#1b2a50', sun: '#9fb2e6', si: 0.0, env: 0.45, fog: 0.00055, night: 1.0, cloud: '#1a2440' },
+  { el: -9, top: '#0b1a3b', mid: '#1f3463', hor: '#475b88', horSun: '#6b6890', sun: '#ffb184', si: 0.0, env: 0.55, fog: 0.0005, night: 0.9, cloud: '#3a4468' },
+  { el: -3, top: '#1b3263', mid: '#41609a', hor: '#c48c7c', horSun: '#f5965a', sun: '#ff8d55', si: 0.5, env: 0.65, fog: 0.0005, night: 0.55, cloud: '#d0826e' },
+  { el: 2, top: '#2b4f8a', mid: '#7590bb', hor: '#f2b27e', horSun: '#ffa552', sun: '#ffaa60', si: 3.6, env: 0.85, fog: 0.00052, night: 0.15, cloud: '#ffb070' },
+  { el: 9, top: '#35619f', mid: '#8ea6c6', hor: '#f3c690', horSun: '#ffc078', sun: '#ffc283', si: 5.2, env: 0.95, fog: 0.00048, night: 0.0, cloud: '#ffd7a8' },
+  { el: 20, top: '#3a6db2', mid: '#8fb1d6', hor: '#e3dccb', horSun: '#f6dfb8', sun: '#ffe2b8', si: 5.0, env: 1.05, fog: 0.00034, night: 0.0, cloud: '#fff4e4' },
+  { el: 50, top: '#2f6ac0', mid: '#7fafe2', hor: '#c9dbe8', horSun: '#e7edef', sun: '#fff8ee', si: 4.8, env: 1.1, fog: 0.00028, night: 0.0, cloud: '#ffffff' },
+];
+
+// Shared uniforms (plain objects so cloneUniforms keeps references).
+export const U = {
+  uSunDir: { value: new THREE.Vector3(0, 1, 0) },
+  uSunCol: { value: new THREE.Color() },
+  uSkyTop: { value: new THREE.Color() },
+  uSkyMid: { value: new THREE.Color() },
+  uHorizon: { value: new THREE.Color() },
+  uHorizonSun: { value: new THREE.Color() },
+  uCloudCol: { value: new THREE.Color() },
+  uFogP: { value: new THREE.Vector4(0.0004, 0.00012, 1 / 40, 0.9) }, // dist density, height density, falloff, max
+  uNight: { value: 0 },
+  uTime: { value: 0 },
+  uNoise: { value: null },
+  uCamPos: { value: new THREE.Vector3() },
+  uWind: { value: new THREE.Vector2(1, 0.3) },
+};
+
+// ---------------------------------------------------------------- global fog chunks (direction-aware)
+THREE.ShaderChunk.fog_pars_vertex = `#ifdef USE_FOG
+  varying float vFogDepth; varying vec3 vFogWorld;
+#endif`;
+THREE.ShaderChunk.fog_vertex = `#ifdef USE_FOG
+  vFogDepth = - mvPosition.z;
+  vec4 fogWP = vec4( transformed, 1.0 );
+  #ifdef USE_INSTANCING
+    fogWP = instanceMatrix * fogWP;
+  #endif
+  fogWP = modelMatrix * fogWP;
+  vFogWorld = fogWP.xyz;
+#endif`;
+THREE.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG
+  uniform vec3 fogColor; varying float vFogDepth; varying vec3 vFogWorld;
+  uniform vec3 uHorizonSun; uniform vec3 uSunDir; uniform vec4 uFogP; uniform vec3 uCamPos;
+  #ifdef FOG_EXP2
+    uniform float fogDensity;
+  #else
+    uniform float fogNear; uniform float fogFar;
+  #endif
+  vec3 fogHorizon(vec3 dir) {
+    vec2 a = normalize(dir.xz + 1e-5); vec2 b = normalize(uSunDir.xz + 1e-5);
+    float t = pow(max(dot(a, b), 0.0), 4.0);
+    return mix(fogColor, uHorizonSun, t);
+  }
+#endif`;
+THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
+  {
+    vec3 fv = vFogWorld - uCamPos; float fd = length(fv);
+    float dens = uFogP.x > 0.0 ? uFogP.x : 0.0004;
+    float f1 = 1.0 - exp(-dens * fd);
+    float k = max(uFogP.z, 1e-4); float dy = fv.y;
+    float hInt = abs(dy) > 0.05 ? (exp(-k * max(uCamPos.y, 0.0)) - exp(-k * max(vFogWorld.y, 0.0))) / (k * dy) * fd : exp(-k * max(uCamPos.y, 0.0)) * fd;
+    float f2 = 1.0 - exp(-uFogP.y * hInt);
+    float fogCap = mix(uFogP.w > 0.0 ? uFogP.w : 0.9, 1.0, smoothstep(2500.0, 9000.0, fd));
+    float fogFactor = min(1.0 - (1.0 - f1) * (1.0 - f2), fogCap);
+    vec3 fc = uFogP.x > 0.0 ? fogHorizon(fv / max(fd, 1e-3)) : fogColor;
+    vec3 g = vec3(dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114)));
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, g, 0.18 * fogFactor);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, fc, fogFactor);
+  }
+#endif`;
+
+// Hook a material so the fog uniforms are shared references. Chains any existing onBeforeCompile.
+let fogKeyN = 0;
+export function fogify(mat, extra) {
+  const prev = mat.onBeforeCompile;
+  // Every patched material needs its own program cache key, or three.js would share one compiled program
+  // between materials whose onBeforeCompile wrappers have identical source text.
+  const key = 'fog:' + (extra ? hashStr(extra.toString()) : 'plain') + ':' + (prev && prev.toString ? hashStr(prev.toString()) : '');
+  mat.customProgramCacheKey = () => key;
+  mat.onBeforeCompile = (shader, renderer) => {
+    shader.uniforms.uHorizonSun = U.uHorizonSun;
+    shader.uniforms.uSunDir = U.uSunDir;
+    shader.uniforms.uFogP = U.uFogP;
+    shader.uniforms.uCamPos = U.uCamPos;
+    if (prev) prev.call(mat, shader, renderer);
+    if (extra) extra(shader);
+  };
+  return mat;
+}
+
+function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+
+// ---------------------------------------------------------------- noise texture (value lattice, read with texelFetch)
+export function makeNoiseTexture(size = 256) {
+  const data = new Uint8Array(size * size * 4);
+  let s = 1234567;
+  const rnd = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  for (let i = 0; i < data.length; i++) data[i] = Math.floor(rnd() * 256);
+  // smooth a copy into the G/B/A channels at larger scales for cheap fbm
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true; tex.needsUpdate = true;
+  return tex;
+}
+
+// ---------------------------------------------------------------- sun position (simple solar formula)
+export function sunPosition(hour, dayOfYear = 268) {
+  const rad = Math.PI / 180;
+  const decl = 23.44 * Math.sin(2 * Math.PI * (284 + dayOfYear) / 365) * rad;
+  const B = 2 * Math.PI * (dayOfYear - 81) / 364;
+  const eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B); // minutes
+  const tzMeridian = -75; // CDT, UTC-5
+  const solar = hour + (4 * (LON0 - tzMeridian) + eot) / 60;
+  const H = 15 * (solar - 12) * rad;
+  const phi = LAT0 * rad;
+  const sinEl = Math.sin(phi) * Math.sin(decl) + Math.cos(phi) * Math.cos(decl) * Math.cos(H);
+  const el = Math.asin(sinEl);
+  let cosAz = (Math.sin(decl) - sinEl * Math.sin(phi)) / (Math.cos(el) * Math.cos(phi));
+  let az = Math.acos(Math.max(-1, Math.min(1, cosAz)));
+  if (H > 0) az = 2 * Math.PI - az;
+  // +x east, +z south
+  return { el: el / rad, az: az / rad, dir: new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)) };
+}
+
+function sampleKeys(el) {
+  let a = KEYS[0], b = KEYS[KEYS.length - 1];
+  if (el <= a.el) b = a; else if (el >= b.el) a = b;
+  else for (let i = 0; i < KEYS.length - 1; i++) if (el >= KEYS[i].el && el <= KEYS[i + 1].el) { a = KEYS[i]; b = KEYS[i + 1]; break; }
+  const t = a === b ? 0 : (el - a.el) / (b.el - a.el);
+  const c = (k) => lin(a[k]).lerp(lin(b[k]), t);
+  const n = (k) => a[k] + (b[k] - a[k]) * t;
+  return { top: c('top'), mid: c('mid'), hor: c('hor'), horSun: c('horSun'), sun: c('sun'), cloud: c('cloud'),
+    si: n('si'), env: n('env'), fog: n('fog'), night: n('night') };
+}
+
+// ---------------------------------------------------------------- sky dome
+const SKY_VS = `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }`;
+const SKY_FS = `
+uniform vec3 uSkyTop, uSkyMid, uHorizon, uHorizonSun, uSunDir, uSunCol, uCloudCol;
+uniform float uNight, uTime; uniform sampler2D uNoise; uniform float uClouds;
+varying vec3 vDir;
+float n2(vec2 p){ return texture2D(uNoise, p).r; }
+float fbm(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<5;i++){ s += a*texture2D(uNoise, p).r; p = p*2.03 + vec2(0.17,0.31); a*=0.5; } return s / 0.97; }
+float hash3(vec3 p){ p = fract(p*0.3183099 + 0.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+void main(){
+  vec3 d = normalize(vDir);
+  float h = d.y;
+  vec2 a = normalize(d.xz + 1e-5); vec2 b = normalize(uSunDir.xz + 1e-5);
+  float toSun = pow(max(dot(a,b),0.0), 4.0);
+  vec3 hor = mix(uHorizon, uHorizonSun, toSun);
+  vec3 col;
+  if (h < 0.0) col = hor * mix(1.0, 0.82, smoothstep(0.0, -0.3, h));
+  else if (h < 0.2) col = mix(hor, uSkyMid, smoothstep(0.0, 0.2, h));
+  else col = mix(uSkyMid, uSkyTop, smoothstep(0.2, 0.9, h));
+  float away = 0.5 - 0.5*dot(a,b);
+  col *= 1.0 - 0.08*away*smoothstep(0.0,0.5,h);
+  float c = max(dot(d, uSunDir), 0.0);
+  float day = 1.0 - uNight;
+  col += uSunCol * (0.22*pow(c, 6.0) + 0.4*pow(c, 60.0)) * day;
+  float disc = smoothstep(0.99955, 0.99975, c) * step(-0.02, uSunDir.y);
+  // clouds on a plane above
+  if (h > 0.0) {
+    vec2 uv = d.xz / (h + 0.1) * 0.016 + vec2(uTime*0.00025, uTime*0.0001);
+    float cl = fbm(uv);
+    cl = smoothstep(0.5 - uClouds*0.1, 0.78, cl) * smoothstep(0.0, 0.12, h);
+    float lit = 0.55 + 0.45*pow(c, 2.0) + 0.25*(1.0-h);
+    vec3 ccol = mix(uSkyMid*1.05, uCloudCol, lit) ;
+    ccol = mix(ccol, uSkyTop*0.6 + uCloudCol*0.15, uNight*0.8);
+    col = mix(col, ccol, cl*0.85);
+    disc *= 1.0 - cl;
+    // stars
+    if (uNight > 0.3) {
+      vec3 sp = floor(d*420.0);
+      float st = step(0.9975, hash3(sp)) * smoothstep(0.05, 0.4, h) * (1.0 - cl);
+      col += vec3(st) * (uNight - 0.3) * 1.2;
+    }
+  }
+  col += uSunCol * disc * 3.0 * day;
+  gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
+}`;
+
+export class Environment {
+  constructor(renderer, scene) {
+    this.renderer = renderer; this.scene = scene;
+    this.hour = 17.92; this.hold = true; this.clockSpeed = 1 / 60; // game hours per real second when not held (1 min/s)
+    U.uNoise.value = makeNoiseTexture(256);
+    this.skyMat = new THREE.ShaderMaterial({
+      uniforms: { ...U, uClouds: { value: 0.55 } }, vertexShader: SKY_VS, fragmentShader: SKY_FS,
+      side: THREE.BackSide, depthWrite: false, depthTest: true, toneMapped: false, fog: false,
+    });
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), this.skyMat);
+    this.sky.scale.setScalar(9000); this.sky.renderOrder = -10; this.sky.frustumCulled = false;
+    scene.add(this.sky);
+
+    this.sun = new THREE.DirectionalLight(0xffffff, 3);
+    this.sun.castShadow = true;
+    const sc = this.sun.shadow.camera;
+    this.shadowRange = 110;
+    sc.left = -this.shadowRange; sc.right = this.shadowRange; sc.top = this.shadowRange; sc.bottom = -this.shadowRange;
+    sc.near = 1; sc.far = 900;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.00025; this.sun.shadow.normalBias = 0.5;
+    scene.add(this.sun); scene.add(this.sun.target);
+
+    this.moon = new THREE.DirectionalLight(0x9fb2e6, 0);
+    this.moon.position.set(-0.4, 0.8, 0.45).multiplyScalar(100);
+    scene.add(this.moon);
+
+    scene.fog = new THREE.FogExp2(0xcccccc, 0.0004);
+    this.pmrem = new THREE.PMREMGenerator(renderer);
+    this.envScene = new THREE.Scene();
+    const envSky = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), this.skyMat);
+    envSky.scale.setScalar(100);
+    this.envScene.add(envSky);
+    // ground bounce: a warm disc below the horizon so IBL from below isn't sky-blue
+    this.groundMat = new THREE.MeshBasicMaterial({ color: 0x6a6450, side: THREE.DoubleSide, toneMapped: false });
+    const gd = new THREE.Mesh(new THREE.CircleGeometry(95, 32), this.groundMat);
+    gd.rotation.x = -Math.PI / 2; gd.position.y = -3; this.envScene.add(gd);
+    this.lastEnvEl = 999; this.envRT = null;
+    this.state = null;
+    this.update(0, new THREE.Vector3());
+  }
+
+  setHour(h) { this.hour = ((h % 24) + 24) % 24; this.lastEnvEl = 999; }
+
+  update(dt, focus, camPos) {
+    if (!this.hold) this.hour = (this.hour + dt * this.clockSpeed) % 24;
+    U.uTime.value += dt;
+    const s = sunPosition(this.hour);
+    const k = sampleKeys(s.el);
+    this.state = { ...k, el: s.el, az: s.az };
+    U.uSunDir.value.copy(s.dir);
+    U.uSunCol.value.copy(k.sun);
+    U.uSkyTop.value.copy(k.top); U.uSkyMid.value.copy(k.mid);
+    U.uHorizon.value.copy(k.hor); U.uHorizonSun.value.copy(k.horSun);
+    U.uCloudCol.value.copy(k.cloud);
+    U.uNight.value = k.night;
+    U.uFogP.value.set(k.fog, k.fog * 0.35, 1 / 45, 0.92);
+    this.scene.fog.color.copy(k.hor);
+    if (camPos) U.uCamPos.value.copy(camPos);
+    this.sky.position.copy(camPos || focus);
+
+    // Sun light: below the horizon fade out; keep a minimum elevation for shadow direction.
+    const dir = s.dir.clone(); if (dir.y < 0.06) { dir.y = 0.06; dir.normalize(); }
+    const sunUp = THREE.MathUtils.smoothstep(s.el, -4, 1.5);
+    this.sun.intensity = k.si * sunUp;
+    this.sun.color.copy(k.sun);
+    this.sun.visible = this.sun.intensity > 0.01;
+    this.moon.intensity = 0.55 * k.night;
+    // Shadow camera follows the focus, snapped to texels to stop shimmer.
+    const tex = (this.shadowRange * 2) / this.sun.shadow.mapSize.x;
+    const fx = Math.round(focus.x / tex) * tex, fz = Math.round(focus.z / tex) * tex;
+    this.sun.target.position.set(fx, 0, fz);
+    this.sun.position.set(fx + dir.x * 400, dir.y * 400, fz + dir.z * 400);
+    this.sun.target.updateMatrixWorld();
+
+    this.groundMat.color.copy(k.hor).multiplyScalar(0.35).lerp(new THREE.Color(0x4d5a35), 0.5);
+    if (Math.abs(s.el - this.lastEnvEl) > 0.6) {
+      this.lastEnvEl = s.el;
+      const prev = this.envRT;
+      this.envRT = this.pmrem.fromScene(this.envScene, 0.02, 0.1, 500);
+      this.scene.environment = this.envRT.texture;
+      if (prev) prev.dispose();
+    }
+    this.scene.environmentIntensity = k.env;
+  }
+
+  timeLabel() {
+    const h = Math.floor(this.hour), m = Math.floor((this.hour - h) * 60);
+    const ap = h >= 12 ? 'pm' : 'am'; const hh = ((h + 11) % 12) + 1;
+    return `${hh}:${String(m).padStart(2, '0')} ${ap}`;
+  }
+}
