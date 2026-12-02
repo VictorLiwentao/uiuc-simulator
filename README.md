@@ -1,4 +1,4 @@
-# UIUC Simulated
+# UIUC Simulator
 
 An unofficial, walkable, 1:1 recreation of the University of Illinois Urbana-Champaign campus in the browser,
 held at golden hour. Built with three.js from OpenStreetMap data. Not affiliated with or endorsed by the

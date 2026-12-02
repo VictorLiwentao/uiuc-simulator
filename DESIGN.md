@@ -1,4 +1,4 @@
-# UIUC Simulated: design
+# UIUC Simulator: design
 
 An unofficial, walkable, 1:1 recreation of the University of Illinois Urbana-Champaign in the browser.
 Not affiliated with or endorsed by the University of Illinois. No official seal or logos.

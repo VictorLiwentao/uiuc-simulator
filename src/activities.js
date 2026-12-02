@@ -224,7 +224,7 @@ export class Activities {
     bar.querySelector('#ph-save').onclick = () => {
       g.renderer.render(g.scene, g.camera);
       const url = g.renderer.domElement.toDataURL('image/png');
-      const a = document.createElement('a'); a.href = url; a.download = 'uiuc-simulated-alma-mater.png'; a.click(); flash();
+      const a = document.createElement('a'); a.href = url; a.download = 'uiuc-simulator-alma-mater.png'; a.click(); flash();
     };
     bar.querySelector('#ph-done').onclick = () => close();
     const close = () => { bar.remove(); this.hud.root.classList.remove('hidden'); g.state = prev === 'photo' ? 'play' : prev; removeEventListener('keydown', onKey); };
