@@ -83,6 +83,10 @@ async function boot() {
   player.onBell = () => { acts.audio.bikeBell(); mp.bell(); };
   const music = game.music = new Music(game);
   const chatter = game.chatter = new Chatter(game);
+  chatter.onHeard = () => {
+    acts.state.heard = (acts.state.heard || 0) + 1; acts.save(); hud.refreshJournal();
+    if (acts.state.heard >= 20 && !acts.isDone('overheard')) acts.done('overheard', 'Campus eavesdropper', 'Twenty overheard conversations: you now know more about CS 225 than some people taking it.');
+  };
   const grass = game.grass = new Grass(game);
   const spawns = game.spawns = new Spawns(game);
   game.surface = new Surface(game);

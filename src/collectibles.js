@@ -60,7 +60,6 @@ export class Collectibles {
   collect(it) {
     const g = this.g; this.got.add(it.id); localStorage.setItem('uiuc.blocki', JSON.stringify([...this.got]));
     const n = this.count(), A = g.activities;
-    const a = A.audio; [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => a.blip(f, 0.14, 'triangle', 0.07), i * 55));
     if (n === this.total) A.done('blocki', 'Every Block I!', `All ${this.total} found. You know this campus by heart.`);
     else { g.hud.toast(`Block I · ${n} of ${this.total}`, `Found by ${it.id}.`, 2600); g.music && g.music.stinger('discover'); }
   }

@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { Character, buildBike, LOOKS, loadLook, waveArm, Leaner } from './player.js';
 
 const APP_ID = 'uiuc-simulator.victorliwentao.github.io';
-const ROOM = 'campus-v1';     // bump when the message format changes
+// bump when the message format changes; local copies (development, tests) use their own room
+const ROOM = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || location.hostname.endsWith('.localhost') ? 'campus-dev' : 'campus-v1';
 // Public Nostr relays that introduce players (from Trystero's vetted list; all reachable when chosen, Dec 2026)
 const RELAYS = ['wss://relay.primal.net', 'wss://relay.snort.social', 'wss://relay.nostr.net', 'wss://relay.ditto.pub', 'wss://nostr.azzamo.net', 'wss://bucket.coracle.social'];
 const SHARD_SIZE = 24;        // full mesh: keep rooms small; overflow goes to campus-v1-2, -3...

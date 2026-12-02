@@ -21,6 +21,7 @@ const JOURNAL = [
   ['flame', 'Kiss under the Eternal Flame'],
   ['gameday', 'Visit Memorial Stadium and State Farm Center'],
   ['blocki', 'Collect the 16 Block I tokens around campus'],
+  ['overheard', 'Overhear 20 conversations on your walks'],
   ['wind', 'Brave a wind tunnel (Settings → Winter wind)'],
   ['secret', '???'],
 ];
@@ -110,7 +111,7 @@ export class Activities {
     this.state.done[id] = true; this.save();
     const n = JOURNAL.filter(([j]) => this.isDone(j)).length;
     this.hud.toast(first ? `${title} <span class="dim" style="font-size:12px;letter-spacing:0">· ${n} of ${JOURNAL.length}</span>` : title, text, 6000);
-    if (first) { this.audio.success(); this.g.music && this.g.music.stinger('achieve'); }
+    if (first) { if (this.g.music) this.g.music.stinger(id === 'pinto' ? 'rare' : 'achieve'); else this.audio.success(); }
     this.hud.refreshJournal();
   }
   isDone(id) { return !!(this.state.done && this.state.done[id]); }
@@ -118,7 +119,7 @@ export class Activities {
     const n = JOURNAL.filter(([id]) => this.isDone(id)).length;
     const fed = (this.state.fed || []).filter(k => k !== 'pinto').length;
     return `<h3>Things to do</h3><div class="dim" style="font-size:12px;margin-bottom:8px">${n} of ${JOURNAL.length} · press J to close</div><ul>${JOURNAL.map(([id, t]) =>
-      `<li class="${this.isDone(id) ? 'done' : ''}">${id === 'secret' && this.isDone(id) ? 'Found the secret of Altgeld' : t}${id === 'feed5' && !this.isDone(id) ? ` (${fed}/5)` : ''}${id === 'blocki' && !this.isDone(id) && this.g.collect ? ` (${this.g.collect.count()}/${this.g.collect.total})` : ''}</li>`).join('')}</ul>
+      `<li class="${this.isDone(id) ? 'done' : ''}">${id === 'secret' && this.isDone(id) ? 'Found the secret of Altgeld' : t}${id === 'feed5' && !this.isDone(id) ? ` (${fed}/5)` : ''}${id === 'blocki' && !this.isDone(id) && this.g.collect ? ` (${this.g.collect.count()}/${this.g.collect.total})` : ''}${id === 'overheard' && !this.isDone(id) ? ` (${Math.min(20, this.state.heard || 0)}/20)` : ''}</li>`).join('')}</ul>
       ${this.state.ppBest ? `<div class="dim" style="font-size:12px;margin-top:8px">Best passing period: ${this.state.ppBest.toFixed(0)} s to spare</div>` : ''}`;
   }
 
