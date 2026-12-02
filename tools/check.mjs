@@ -7,11 +7,13 @@ const port = 8199;
 const srv = spawn(process.execPath, ['tools/serve.mjs', String(port), dir], { stdio: 'ignore' });
 await new Promise(r => setTimeout(r, 600));
 const browser = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--use-angle=metal', '--ignore-gpu-blocklist'] });
-const errors = [];
+const errors = [], warnings = [];
 try {
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 720 });
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  // Public multiplayer relays come and go; a relay refusing a WebSocket is the network, not the build.
+  const relayNoise = (t) => /^WebSocket connection to 'wss:\/\/[^']+' failed/.test(t);
+  page.on('console', m => { if (m.type() !== 'error') return; if (relayNoise(m.text())) warnings.push(m.text()); else errors.push(m.text()); });
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${port}/?debug`, { waitUntil: 'load' });
   await page.waitForFunction('window.__ready === true || !!document.querySelector("#loaderr:not(.hidden)")', { timeout: 120000 });
@@ -26,4 +28,5 @@ try {
 } catch (e) { errors.push(String(e)); }
 await browser.close(); srv.kill();
 if (errors.length) { console.error('BOOT CHECK FAILED'); for (const e of errors) console.error(' -', e); process.exit(1); }
+for (const w of warnings) console.warn(' (relay warning)', w);
 console.log('boot check passed');

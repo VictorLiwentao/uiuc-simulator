@@ -1,5 +1,7 @@
 // All on-screen UI: title menu, settings, character editor, place banners, minimap, full map, prompts, toasts, journal.
 import * as THREE from 'three';
+import { MODES as WX_MODES } from './weather.js';
+import { escapeHTML } from './multiplayer.js';
 import { isTouch } from './config.js';
 import { LOOKS, saveLook } from './player.js';
 import { ring } from './data.js';
@@ -15,11 +17,13 @@ const CSS = `
 #mini { position: absolute; left: calc(16px + var(--sal)); bottom: calc(16px + var(--sab)); width: 176px; text-align: center; }
 #mini canvas { width: 176px; height: 176px; border-radius: 50%; border: 1px solid rgba(201,163,92,0.7); box-shadow: 0 6px 30px rgba(0,0,0,0.4); display: block; }
 #mini .loc { margin-top: 8px; font-size: 14px; text-shadow: 0 1px 8px rgba(0,0,0,0.7); }
+#mini .peers { font-size: 12px; color: #ffb27a; text-shadow: 0 1px 8px rgba(0,0,0,0.8); }
+#c-name { font: inherit; font-size: 15px; color: #f4ead8; background: rgba(244,234,216,0.08); border: 1px solid rgba(201,163,92,0.6); border-radius: 6px; padding: 5px 9px; width: 190px; }
 #mini .clock { font-size: 12px; opacity: 0.62; text-shadow: 0 1px 8px rgba(0,0,0,0.7); }
 #prompt { position: absolute; left: 50%; bottom: calc(18vh + var(--sab)); transform: translateX(-50%); padding: 10px 18px; font-size: 17px; opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
 #prompt.on { opacity: 1; }
 #prompt kbd { font-family: var(--font); border: 1px solid rgba(244,234,216,0.6); border-radius: 3px; padding: 0 7px; margin-right: 8px; }
-#toasts { position: absolute; right: calc(16px + var(--sar)); top: calc(16px + var(--sat)); display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+#toasts { position: absolute; right: calc(16px + var(--sar)); top: calc(52px + var(--sat)); display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
 .toast { padding: 10px 16px; font-size: 15px; max-width: 320px; animation: tin 0.4s ease; }
 .toast .tt { font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; opacity: 0.62; margin-bottom: 3px; }
 @keyframes tin { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
@@ -80,10 +84,10 @@ export class HUD {
     root.innerHTML = `
       <div id="banner"><div class="bt"></div><div class="rule br"></div><div class="bs"></div></div>
       <div id="status"></div>
-      <div id="mini"><canvas width="352" height="352"></canvas><div class="loc"></div><div class="clock"></div></div>
+      <div id="mini"><canvas width="352" height="352"></canvas><div class="loc"></div><div class="clock"></div><div class="peers"></div></div>
       <div id="prompt" class="panel"></div>
       <div id="toasts"></div>
-      <div id="hint">${isTouch ? '' : 'WASD walk · Shift run · Space jump · E interact · B bike<br>F throw frisbee · M map · J journal · Esc menu'}</div>
+      <div id="hint">${isTouch ? '' : 'WASD walk · Shift run · Space jump · E interact · B bike<br>F throw frisbee · H wave · M map · J journal · Esc menu'}</div>
       <button id="menubtn">Menu</button>`;
     document.body.appendChild(root);
     this.flyLabel = document.createElement('div'); this.flyLabel.id = 'flylabel'; document.body.appendChild(this.flyLabel);
@@ -124,6 +128,7 @@ export class HUD {
     r.yaw = p.facing; r.cur = r.targetDist;
     this.g.trees.update(p.pos, true);
     this.placeTimer = 0;
+    this.g.mp && this.g.mp.join();
     if (!this.welcomed) { this.welcomed = true; setTimeout(() => this.toast('Welcome to campus', 'The squirrels are watching. Press J for things to do.'), 1500); }
   }
   setFlyLabel(name, u) {
@@ -162,19 +167,32 @@ export class HUD {
     const m = this.modal(`<h2>Settings</h2><div class="rule"></div>
       <div class="row">Quality ${chips('s-q', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], q)}</div>
       <div class="row">Time of day <input type="range" id="s-time" min="5" max="22" step="0.05" value="${env.hour}"></div>
-      <div class="row"><span>Hold the golden hour</span>${chips('s-hold', [[1, 'Held'], [0, 'Let it pass']], env.hold ? 1 : 0)}</div>
+      <div class="row"><span>Clock</span>${chips('s-clock', [['golden', 'Golden hour'], ['pass', 'Let it pass'], ['real', 'Champaign now']], env.clockMode())}</div>
+      <div class="row"><span>Weather</span>${chips('s-wx', WX_MODES, g.weather.mode)}</div>
       <div class="row"><span>Winter wind</span>${chips('s-wind', [[1, 'On'], [0, 'Off']], g.activities.windOn ? 1 : 0)}</div>
+      <div class="row"><span>See other players</span>${chips('s-mp', [[1, 'On'], [0, 'Off']], g.mp.enabled ? 1 : 0)}</div>
+      <div class="row dim" style="font-size:13px">Players connect directly to each other (peer-to-peer), so other players can see your IP address. Turn this off to walk alone.</div>
       <div class="row">Look sensitivity <input type="range" id="s-sens" min="0.3" max="2.5" step="0.05" value="${g.input.sens}"></div>
       <div class="row"><span>Invert look</span>${chips('s-inv', [[0, 'Off'], [1, 'On']], g.input.invert ? 1 : 0)}</div>
       <div class="row">Volume <input type="range" id="s-vol" min="0" max="1" step="0.05" value="${g.activities.audio.volume}"></div>
-      <div class="row dim" style="font-size:13px">Map data © OpenStreetMap contributors (ODbL). Unofficial fan project; not affiliated with the University of Illinois.</div>`,
+      <div class="row dim" style="font-size:13px">Map data © OpenStreetMap contributors (ODbL). Live weather by Open-Meteo.com (CC BY 4.0). Unofficial fan project; not affiliated with the University of Illinois.</div>`,
       () => { if (g.state === 'paused') g.state = prevState === 'paused' ? 'play' : prevState; });
     const bindChips = (id, fn) => m.querySelectorAll(`#${id} .chip`).forEach(b => b.onclick = () => { m.querySelectorAll(`#${id} .chip`).forEach(x => x.classList.remove('on')); b.classList.add('on'); fn(b.dataset.v); });
     bindChips('s-q', (v) => { localStorage.setItem('uiuc.quality', v); this.toast('Quality', 'Reload the page to apply.'); });
-    bindChips('s-hold', (v) => { env.hold = v === '1'; });
+    const setChip = (id, v) => m.querySelectorAll(`#${id} .chip`).forEach(x => x.classList.toggle('on', x.dataset.v === v));
+    bindChips('s-clock', (v) => { env.setClock(v); localStorage.setItem('uiuc.clock', v); m.querySelector('#s-time').value = env.hour; });
+    bindChips('s-wx', (v) => {
+      g.weather.set(v);
+      // live weather looks wrong at a made-up hour: show Champaign's real time with it
+      if (v === 'live' && !env.real) { env.setClock('real'); localStorage.setItem('uiuc.clock', 'real'); setChip('s-clock', 'real'); m.querySelector('#s-time').value = env.hour; }
+    });
     bindChips('s-wind', (v) => { g.activities.windOn = v === '1'; });
+    bindChips('s-mp', (v) => g.mp.setEnabled(v === '1'));
     bindChips('s-inv', (v) => { g.input.invert = v === '1'; localStorage.setItem('uiuc.invert', v); });
-    m.querySelector('#s-time').oninput = (e) => { env.setHour(+e.target.value); };
+    m.querySelector('#s-time').oninput = (e) => {
+      if (env.real) { env.setClock('pass'); localStorage.setItem('uiuc.clock', 'pass'); setChip('s-clock', 'pass'); }
+      env.setHour(+e.target.value);
+    };
     m.querySelector('#s-sens').oninput = (e) => { g.input.sens = +e.target.value; localStorage.setItem('uiuc.sens', e.target.value); };
     m.querySelector('#s-vol').oninput = (e) => { g.activities.audio.setVolume(+e.target.value); };
   }
@@ -187,6 +205,7 @@ export class HUD {
     const sw = (key) => `<div class="opts" data-key="${key}">${LOOKS[key].map((c, i) => `<button class="sw ${L[key] === i ? 'on' : ''}" style="background:${c}" data-i="${i}"></button>`).join('')}</div>`;
     const ch2 = (key, names) => `<div class="opts" data-key="${key}">${names.map((n, i) => `<button class="chip ${L[key] === i ? 'on' : ''}" data-i="${i}">${n}</button>`).join('')}</div>`;
     const m = this.modal(`<h2>Dress for class</h2><div class="rule"></div>
+      <div class="row">Name <input id="c-name" maxlength="18" autocomplete="off" spellcheck="false" value="${escapeHTML(g.mp.name)}"></div>
       <div class="row">Skin ${sw('skin')}</div>
       <div class="row">Hair ${sw('hair')}</div>
       <div class="row">Hair style ${ch2('hairStyle', ['Short', 'Long', 'Bun', 'Cap'])}</div>
@@ -194,7 +213,7 @@ export class HUD {
       <div class="row">Colour ${sw('top')}</div>
       <div class="row">Trousers ${sw('bottom')}</div>
       <div class="row">Backpack <div class="opts" data-key="backpack"><button class="chip ${L.backpack ? 'on' : ''}" data-i="1">On</button><button class="chip ${!L.backpack ? 'on' : ''}" data-i="0">Off</button></div></div>`,
-      () => { g.state = prevState === 'custom' ? 'title' : prevState; if (wasTitle) curtain.style.opacity = ''; saveLook(ch.look); });
+      () => { g.state = prevState === 'custom' ? 'title' : prevState; if (wasTitle) curtain.style.opacity = ''; saveLook(ch.look); g.mp.setName(m.querySelector('#c-name').value); g.mp.profileChanged(); });
     m.style.justifyContent = 'flex-end'; m.style.background = 'transparent'; m.querySelector('.panel').style.marginRight = '4vw';
     m.querySelectorAll('.opts').forEach(o => o.querySelectorAll('button').forEach(b => b.onclick = () => {
       o.querySelectorAll('button').forEach(x => x.classList.remove('on')); b.classList.add('on');
@@ -298,6 +317,11 @@ export class HUD {
     c.beginPath(); c.arc(176, 176, 176, 0, Math.PI * 2); c.clip();
     c.translate(176, 176); c.rotate(-this.g.rig.yaw); c.scale(scale, scale);
     c.drawImage(M.cv, -(p.x - M.x0) * M.sx, -(p.z - M.z0) * M.sz);
+    const mp = this.g.mp;
+    if (mp && mp.peers.size) {
+      c.fillStyle = '#13294b'; c.strokeStyle = '#ffb27a'; c.lineWidth = 2.5 / scale;
+      for (const r of mp.peers.values()) if (r.obj.visible) { c.beginPath(); c.arc((r.pos.x - p.x) * M.sx, (r.pos.z - p.z) * M.sz, 7 / scale, 0, 6.3); c.fill(); c.stroke(); }
+    }
     c.restore();
     // player arrow (camera-up)
     c.save(); c.translate(176, 176); c.rotate(this.g.player.facing - this.g.rig.yaw);
@@ -320,6 +344,12 @@ export class HUD {
       g.fillStyle = 'rgba(19,41,75,0.9)'; g.beginPath(); g.arc(X, Y, 3, 0, 6.3); g.fill();
       g.fillStyle = '#13294b'; g.strokeStyle = 'rgba(246,241,228,0.9)'; g.lineWidth = 4;
       g.strokeText(p.name, X, Y - 7); g.fillText(p.name, X, Y - 7);
+    }
+    if (this.g.mp) for (const r of this.g.mp.peers.values()) if (r.obj.visible) {
+      const X = (r.pos.x - M.x0) * M.sx * k, Y = (r.pos.z - M.z0) * M.sz * k;
+      g.fillStyle = '#13294b'; g.beginPath(); g.arc(X, Y, 6, 0, 6.3); g.fill(); g.strokeStyle = '#ffb27a'; g.lineWidth = 2; g.stroke();
+      g.fillStyle = '#13294b'; g.strokeStyle = 'rgba(246,241,228,0.9)'; g.lineWidth = 4; g.font = 'italic 14px Georgia'; g.textAlign = 'center';
+      g.strokeText(r.name, X, Y + 20); g.fillText(r.name, X, Y + 20);
     }
     const P = this.g.player.pos; const X = (P.x - M.x0) * M.sx * k, Y = (P.z - M.z0) * M.sz * k;
     g.fillStyle = '#ff5f05'; g.beginPath(); g.arc(X, Y, 8, 0, 6.3); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke();
@@ -361,7 +391,10 @@ export class HUD {
         loc = bn ? 'Near ' + bn : 'Urbana-Champaign';
       }
       this.$('#mini .loc').textContent = loc;
-      this.$('#mini .clock').textContent = g.env.timeLabel() + (g.env.hold ? ' · golden hour' : '');
+      const n = g.mp ? g.mp.count() : 0;
+      this.$('#mini .peers').textContent = n ? (n === 1 ? '1 other player on campus' : `${n} other players on campus`) : '';
+      const wx = g.weather ? g.weather.label() : '';
+      this.$('#mini .clock').textContent = g.env.timeLabel() + (g.env.hold && !wx && Math.abs(g.env.hour - 17.92) < 0.05 ? ' · golden hour' : g.env.real ? ' · Champaign' : '') + (wx ? ' · ' + wx : '');
     }
     if (this.bannerTimer > 0) { this.bannerTimer -= dt; if (this.bannerTimer <= 0) this.$('#banner').style.opacity = 0; }
     this.drawMinimap();

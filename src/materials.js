@@ -10,6 +10,23 @@ float nzs(vec2 p){ return texture2D(uNoise, p / 256.0).r; }
 float fbm3(vec2 p){ return 0.5*nzs(p) + 0.3*nzs(p*2.13+17.0) + 0.2*nzs(p*4.37+41.0); }
 `;
 
+// Weather on surfaces: wet darkens and glosses, snow settles on up-facing surfaces. Needs GLSL_NOISE (nzs) first.
+// up: world-normal y (1 = flat ground); cover: how much snow this surface keeps (plowed streets less).
+export const GLSL_WEATHER = `
+uniform float uSnow; uniform float uWet;
+vec3 weatherSurface(vec3 c, inout float r, vec2 xz, float up, float cover) {
+  float wet = uWet * mix(0.3, 1.0, clamp(up, 0.0, 1.0));
+  c *= 1.0 - 0.42 * wet;
+  r = min(r, mix(r, 0.2, wet * clamp(up, 0.0, 1.0) * 0.9));
+  if (uSnow > 0.001) {
+    float n = 0.6 * nzs(xz * 0.45) + 0.4 * nzs(xz * 3.1);
+    float s = clamp((uSnow * cover * 1.35 - (1.0 - n) * 0.55) * 2.2, 0.0, 1.0) * smoothstep(0.45, 0.85, up);
+    c = mix(c, vec3(0.80, 0.83, 0.88), s);
+    r = mix(r, 0.8, s);
+  }
+  return c;
+}`;
+
 // Surface pattern in a 2D facade coordinate (u along the wall, y up), metres.
 // kind: 0 brick, 1 ashlar stone, 2 smooth (concrete/stucco/metal), 3 lap siding
 export const GLSL_SURFACE = `
@@ -90,7 +107,8 @@ export function landmarkMaterial(opts = {}) {
         uniform sampler2D uNoise; uniform float uNight; uniform vec3 uTop; uniform vec2 uGY; uniform float uKind;
         varying vec3 vLW; varying vec3 vLN;
         ${GLSL_NOISE}
-        ${GLSL_SURFACE}`)
+        ${GLSL_SURFACE}
+        ${GLSL_WEATHER}`)
       .replace('#include <map_fragment>', `
         vec3 an = abs(normalize(vLN));
         vec2 fuv = an.x > an.z ? vec2(vLW.z, vLW.y) : vec2(vLW.x, vLW.y);
@@ -101,7 +119,10 @@ export function landmarkMaterial(opts = {}) {
         if (uKind < 3.5) baseC = surfacePattern(baseC, fuv, uKind, 0.0, pr);
         else if (uKind > 5.5) { float r = fract(vLW.y * 5.0 + nz(fuv * vec2(4.0, 1.0)) * 0.3); baseC *= 0.86 + 0.14 * smoothstep(0.0, 0.3, r); baseC *= 0.92 + 0.12 * nz(fuv * 6.0); }
         else if (uKind > 4.5) baseC *= 0.9 + 0.15 * fbm3(fuv * 0.8);
-        diffuseColor.rgb = baseC;`);
+        float wR = roughness;
+        baseC = weatherSurface(baseC, wR, vLW.xz, normalize(vLN).y, uKind > 3.5 && uKind < 4.5 ? 0.5 : 1.0);
+        diffuseColor.rgb = baseC;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = wR;');
   });
   m.userData.kind = kind;
   cache.set(key, m);

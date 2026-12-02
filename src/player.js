@@ -110,6 +110,13 @@ export class Character {
   }
 }
 
+// Raise the right arm and wave (t counts down from 2 s)
+export function waveArm(char, t) {
+  const a = char.arms.find(x => x.s > 0); if (!a) return;
+  const up = Math.min(1, t * 4, (2 - t) * 6);
+  a.sh.rotation.x = -2.7 * up; a.sh.rotation.z = (0.35 + Math.sin(t * 14) * 0.35) * up; a.el.rotation.x = -0.4 * up;
+}
+
 export function buildBike() {
   const g = new THREE.Group(); g.name = 'bike';
   const frameM = mat('#ff5f05', 0.4, 0.5), dark = mat('#1e1f22', 0.6, 0.2), tire = mat('#141414', 0.9), steel = mat('#b8bcc0', 0.3, 0.9);
@@ -200,6 +207,7 @@ export class Player {
     } else {
       this.char.root.position.set(0, 0, 0);
       this.char.pose(this.phase, s01, this.t, this.onGround ? 0 : 1, this.sitting ? 1 : 0);
+      if (this.waveT > 0) { this.waveT -= dt; waveArm(this.char, Math.max(0, this.waveT)); }
     }
     return moved / Math.max(dt, 1e-4);
   }

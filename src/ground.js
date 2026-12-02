@@ -2,7 +2,7 @@
 // and ribbon meshes for every road and path.
 import * as THREE from 'three';
 import { U, fogify } from './env.js';
-import { GLSL_NOISE } from './materials.js';
+import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
 import { ring } from './data.js';
 
 const AREA_COL = {
@@ -70,7 +70,8 @@ export function buildGround(world, scene, quality) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D uNoise; uniform sampler2D uLand; uniform vec4 uBounds; varying vec3 vGW;
-        ${GLSL_NOISE}`)
+        ${GLSL_NOISE}
+        ${GLSL_WEATHER}`)
       .replace('#include <map_fragment>', `
         vec2 luv = (vGW.xz - uBounds.xy) / uBounds.zw;
         vec3 land = texture2D(uLand, luv).rgb;
@@ -90,7 +91,10 @@ export function buildGround(world, scene, quality) {
         c *= mix(0.95 + 0.1 * g3, 0.86 + 0.28 * g3, green);
         // golden-hour lawn: slight warmth in the tips
         c = mix(c, c * vec3(1.08, 1.02, 0.86), green * 0.5 * g3);
-        diffuseColor.rgb = c;`);
+        float gR = 0.96;
+        c = weatherSurface(c, gR, vGW.xz, 1.0, 1.0);
+        diffuseColor.rgb = c;`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;');
   });
   const ground = new THREE.Mesh(geo, mat);
   ground.receiveShadow = true; ground.name = 'ground';
@@ -133,7 +137,7 @@ function buildAreaMeshes(world, scene) {
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCls; varying float vCls; varying vec3 vAW;')
         .replace('#include <fog_vertex>', '#include <fog_vertex>\n vCls = aCls; vAW = (modelMatrix * vec4(transformed,1.0)).xyz;');
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-        uniform sampler2D uNoise; varying float vCls; varying vec3 vAW; ${GLSL_NOISE}`)
+        uniform sampler2D uNoise; varying float vCls; varying vec3 vAW; ${GLSL_NOISE} ${GLSL_WEATHER}`)
         .replace('#include <map_fragment>', `
           vec3 c; float rr = 0.9;
           int k = int(vCls + 0.5);
@@ -146,7 +150,9 @@ function buildAreaMeshes(world, scene) {
           else { c = vec3(0.12, 0.25, 0.06); float s = step(0.5, fract(vAW.x / 9.0)); c *= 0.9 + 0.12 * s; }
           c *= 0.85 + 0.25 * fbm3(vAW.xz * 0.15);
           c *= 0.92 + 0.12 * nzs(vAW.xz * 3.0);
-          diffuseColor.rgb = c;`);
+          c = weatherSurface(c, rr, vAW.xz, 1.0, k == 0 ? 0.55 : k == 1 ? 0.6 : 1.0);
+          diffuseColor.rgb = c;`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rr;');
     });
     const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.name = 'areas'; scene.add(m); out.paved = m;
   }
@@ -270,7 +276,7 @@ function roadMaterial() {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aRoad; varying vec4 vRoad; varying vec3 vRW;')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\n vRoad = aRoad; vRW = (modelMatrix * vec4(transformed,1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D uNoise; varying vec4 vRoad; varying vec3 vRW; ${GLSL_NOISE}`)
+      uniform sampler2D uNoise; varying vec4 vRoad; varying vec3 vRW; ${GLSL_NOISE} ${GLSL_WEATHER}`)
       .replace('#include <map_fragment>', `
         float along = vRoad.x, across = vRoad.y, w = vRoad.w; int k = int(vRoad.z + 0.5);
         float ax = abs(across) * w * 0.5;      // metres from centre line
@@ -319,6 +325,9 @@ function roadMaterial() {
           if (ax < 1.3) c = mix(c, vec3(0.2, 0.15, 0.1), tie * 0.8 * aa);
           if (abs(ax - 0.72) < 0.05) { c = vec3(0.35, 0.33, 0.32); rr = 0.4; }
         }
+        // plowed streets keep snow at the curbs; sidewalks are shovelled down the middle
+        float cover = k <= 2 ? 0.25 + 0.7 * (1.0 - smoothstep(0.0, 1.4, edge)) : (k == 4 || k == 6) ? 0.35 + 0.5 * (1.0 - smoothstep(0.0, 0.5, edge)) : k == 8 ? 0.3 : 0.9;
+        c = weatherSurface(c, rr, vRW.xz, 1.0, cover);
         diffuseColor.rgb = c;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rr;');
   });

@@ -64,7 +64,33 @@ export class Audio {
       this.windG = c.createGain(); this.windG.gain.value = 0;
       this.windSrc.connect(this.windF); this.windF.connect(this.windG); this.windG.connect(this.master); this.windSrc.start();
     }
+    level = Math.max(level, this.windBase || 0); // weather sets a floor under the gusts
     this.windG.gain.setTargetAtTime(level * 0.5, c.currentTime, 0.3);
     this.windF.frequency.setTargetAtTime(300 + level * 900, c.currentTime, 0.3);
+  }
+  // continuous rain hiss; set level 0..1
+  rain(level) {
+    const c = this.ctx; if (!c) return;
+    if (!this.rainSrc) {
+      const n = c.sampleRate * 3, b = c.createBuffer(2, n, c.sampleRate);
+      for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < 0.002 ? 3 : 0.5); }
+      this.rainSrc = c.createBufferSource(); this.rainSrc.buffer = b; this.rainSrc.loop = true;
+      const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 700;
+      this.rainF = c.createBiquadFilter(); this.rainF.type = 'lowpass'; this.rainF.frequency.value = 5000;
+      this.rainG = c.createGain(); this.rainG.gain.value = 0;
+      this.rainSrc.connect(hp); hp.connect(this.rainF); this.rainF.connect(this.rainG); this.rainG.connect(this.master); this.rainSrc.start();
+    }
+    this.rainG.gain.setTargetAtTime(level * 0.22, c.currentTime, 0.8);
+    this.rainF.frequency.setTargetAtTime(2500 + level * 4000, c.currentTime, 0.8);
+  }
+  // a roll of thunder: low filtered noise with a sharp start and a long tail
+  thunder(near = 0.5) {
+    const c = this.ctx; if (!c) return; const t = c.currentTime;
+    const dur = 3 + 3 * (1 - near), n = Math.floor(c.sampleRate * dur), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+    let last = 0; for (let i = 0; i < n; i++) { last = last * 0.96 + (Math.random() * 2 - 1) * 0.04; const u = i / n; d[i] = last * 9 * Math.pow(1 - u, 1.6) * (0.6 + 0.4 * Math.sin(u * 23 + Math.random() * 0.3)); }
+    const s = c.createBufferSource(); s.buffer = b;
+    const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 120 + near * 260;
+    const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5 + 0.5 * near, t + 0.05 + 0.3 * (1 - near));
+    s.connect(f); f.connect(g); g.connect(this.master); g.connect(this.verb); s.start(t);
   }
 }

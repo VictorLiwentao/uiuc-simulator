@@ -30,6 +30,11 @@ export const U = {
   uNoise: { value: null },
   uCamPos: { value: new THREE.Vector3() },
   uWind: { value: new THREE.Vector2(1, 0.3) },
+  uSnow: { value: 0 },   // snow lying on up-facing surfaces, 0..1
+  uWet: { value: 0 },    // rain-wet surfaces, 0..1
+  uCover: { value: 0.35 }, // cloud cover for the sky, 0..1 (0.35 = the fair golden-hour sky)
+  uFlash: { value: 0 },  // lightning
+  uSkyFog: { value: 0 }, // fog swallowing the sky, 0..1
 };
 
 // ---------------------------------------------------------------- global fog chunks (direction-aware)
@@ -89,6 +94,7 @@ export function fogify(mat, extra) {
     shader.uniforms.uSunDir = U.uSunDir;
     shader.uniforms.uFogP = U.uFogP;
     shader.uniforms.uCamPos = U.uCamPos;
+    shader.uniforms.uSnow = U.uSnow; shader.uniforms.uWet = U.uWet;
     if (prev) prev.call(mat, shader, renderer);
     if (extra) extra(shader);
   };
@@ -112,12 +118,12 @@ export function makeNoiseTexture(size = 256) {
 }
 
 // ---------------------------------------------------------------- sun position (simple solar formula)
-export function sunPosition(hour, dayOfYear = 268) {
+export function sunPosition(hour, dayOfYear = 268, utcOffset = -5) {
   const rad = Math.PI / 180;
   const decl = 23.44 * Math.sin(2 * Math.PI * (284 + dayOfYear) / 365) * rad;
   const B = 2 * Math.PI * (dayOfYear - 81) / 364;
   const eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B); // minutes
-  const tzMeridian = -75; // CDT, UTC-5
+  const tzMeridian = 15 * utcOffset; // default CDT, UTC-5
   const solar = hour + (4 * (LON0 - tzMeridian) + eot) / 60;
   const H = 15 * (solar - 12) * rad;
   const phi = LAT0 * rad;
@@ -145,7 +151,7 @@ function sampleKeys(el) {
 const SKY_VS = `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }`;
 const SKY_FS = `
 uniform vec3 uSkyTop, uSkyMid, uHorizon, uHorizonSun, uSunDir, uSunCol, uCloudCol;
-uniform float uNight, uTime; uniform sampler2D uNoise; uniform float uClouds;
+uniform float uNight, uTime; uniform sampler2D uNoise; uniform float uCover, uFlash, uSkyFog;
 varying vec3 vDir;
 float n2(vec2 p){ return texture2D(uNoise, p).r; }
 float fbm(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<5;i++){ s += a*texture2D(uNoise, p).r; p = p*2.03 + vec2(0.17,0.31); a*=0.5; } return s / 0.97; }
@@ -170,8 +176,10 @@ void main(){
   if (h > 0.0) {
     vec2 uv = d.xz / (h + 0.1) * 0.016 + vec2(uTime*0.00025, uTime*0.0001);
     float cl = fbm(uv);
-    cl = smoothstep(0.5 - uClouds*0.1, 0.78, cl) * smoothstep(0.0, 0.12, h);
-    float lit = 0.55 + 0.45*pow(c, 2.0) + 0.25*(1.0-h);
+    float ov = smoothstep(0.55, 1.0, uCover);
+    cl = smoothstep(0.445 - (uCover - 0.35) * 0.6, 0.78 - max(uCover - 0.35, 0.0) * 0.5, cl) * smoothstep(0.0, 0.12, h);
+    cl = max(cl, ov * 0.85 * smoothstep(0.0, 0.08, h));
+    float lit = mix(0.55 + 0.45*pow(c, 2.0) + 0.25*(1.0-h), 0.75 + 0.2*(1.0-h), ov);
     vec3 ccol = mix(uSkyMid*1.05, uCloudCol, lit) ;
     ccol = mix(ccol, uSkyTop*0.6 + uCloudCol*0.15, uNight*0.8);
     col = mix(col, ccol, cl*0.85);
@@ -184,6 +192,8 @@ void main(){
     }
   }
   col += uSunCol * disc * 3.0 * day;
+  col = mix(col, hor * 1.05, uSkyFog * (1.0 - 0.35 * smoothstep(0.0, 1.0, h)));
+  col += vec3(0.75, 0.8, 1.0) * uFlash * (0.5 + 0.5 * smoothstep(-0.1, 0.4, h));
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }`;
@@ -192,9 +202,12 @@ export class Environment {
   constructor(renderer, scene) {
     this.renderer = renderer; this.scene = scene;
     this.hour = 17.92; this.hold = true; this.clockSpeed = 1 / 60; // game hours per real second when not held (1 min/s)
+    this.real = false; this.doy = 268; this.utcOff = -5; this.realT = 0; // real Champaign clock
+    this.wx = { cover: 0.35, fog: 1, snow: 0, flash: 0 }; // set by Weather each frame
+    this.lastEnvCover = 0.35; this.lastEnvSnow = 0; this.envCool = 0;
     U.uNoise.value = makeNoiseTexture(256);
     this.skyMat = new THREE.ShaderMaterial({
-      uniforms: { ...U, uClouds: { value: 0.55 } }, vertexShader: SKY_VS, fragmentShader: SKY_FS,
+      uniforms: { ...U }, vertexShader: SKY_VS, fragmentShader: SKY_FS,
       side: THREE.BackSide, depthWrite: false, depthTest: true, toneMapped: false, fog: false,
     });
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), this.skyMat);
@@ -231,12 +244,40 @@ export class Environment {
   }
 
   setHour(h) { this.hour = ((h % 24) + 24) % 24; this.lastEnvEl = 999; }
+  // clock: 'golden' (held), 'pass' (runs at a minute a second), 'real' (Champaign time now)
+  setClock(mode) {
+    this.real = mode === 'real'; this.hold = mode === 'golden';
+    if (mode === 'golden') { this.setHour(17.92); this.doy = 268; this.utcOff = -5; }
+    if (mode === 'pass') { this.doy = 268; this.utcOff = -5; }
+    if (this.real) this.syncReal();
+    this.lastEnvEl = 999;
+  }
+  clockMode() { return this.real ? 'real' : this.hold ? 'golden' : 'pass'; }
+  syncReal() {
+    const now = new Date();
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' })
+      .formatToParts(now).filter(x => x.type !== 'literal').map(x => [x.type, +x.value]));
+    const hr = p.hour % 24;
+    this.hour = hr + p.minute / 60 + p.second / 3600;
+    this.doy = Math.round((Date.UTC(p.year, p.month - 1, p.day) - Date.UTC(p.year, 0, 0)) / 864e5);
+    this.utcOff = Math.round((Date.UTC(p.year, p.month - 1, p.day, hr, p.minute, p.second) - now.getTime()) / 9e5) / 4;
+  }
 
   update(dt, focus, camPos) {
-    if (!this.hold) this.hour = (this.hour + dt * this.clockSpeed) % 24;
+    if (this.real) { this.realT -= dt; if (this.realT <= 0) { this.realT = 1; this.syncReal(); } }
+    else if (!this.hold) this.hour = (this.hour + dt * this.clockSpeed) % 24;
     U.uTime.value += dt;
-    const s = sunPosition(this.hour);
+    const s = sunPosition(this.hour, this.doy, this.utcOff);
     const k = sampleKeys(s.el);
+    // weather: overcast greys and darkens the sky and takes the sun away; fog thickens
+    const wx = this.wx, ov = THREE.MathUtils.smoothstep(wx.cover, 0.55, 1.0);
+    if (ov > 0) {
+      const grey = (c, dark) => { const l = c.r * 0.3 + c.g * 0.55 + c.b * 0.15; c.lerp(new THREE.Color(l * 0.95, l * 0.98, l * 1.06), ov * 0.85).multiplyScalar(1 - dark * ov); };
+      grey(k.top, 0.45); grey(k.mid, 0.35); grey(k.hor, 0.3); grey(k.horSun, 0.3); grey(k.cloud, 0.45);
+      k.si *= 1 - 0.93 * ov; k.env *= 1 + 0.12 * ov;
+    }
+    k.fog *= wx.fog;
+    U.uCover.value = wx.cover; U.uFlash.value = wx.flash; U.uSkyFog.value = THREE.MathUtils.smoothstep(wx.fog, 3, 18);
     this.state = { ...k, el: s.el, az: s.az };
     U.uSunDir.value.copy(s.dir);
     U.uSunCol.value.copy(k.sun);
@@ -244,7 +285,7 @@ export class Environment {
     U.uHorizon.value.copy(k.hor); U.uHorizonSun.value.copy(k.horSun);
     U.uCloudCol.value.copy(k.cloud);
     U.uNight.value = k.night;
-    U.uFogP.value.set(k.fog, k.fog * 0.35, 1 / 45, 0.92);
+    U.uFogP.value.set(k.fog, k.fog * 0.35, 1 / 45, Math.min(1, 0.92 + 0.01 * (wx.fog - 1)));
     this.scene.fog.color.copy(k.hor);
     if (camPos) U.uCamPos.value.copy(camPos);
     this.sky.position.copy(camPos || focus);
@@ -263,15 +304,17 @@ export class Environment {
     this.sun.position.set(fx + dir.x * 400, dir.y * 400, fz + dir.z * 400);
     this.sun.target.updateMatrixWorld();
 
-    this.groundMat.color.copy(k.hor).multiplyScalar(0.35).lerp(new THREE.Color(0x4d5a35), 0.5);
-    if (Math.abs(s.el - this.lastEnvEl) > 0.6) {
-      this.lastEnvEl = s.el;
+    this.groundMat.color.copy(k.hor).multiplyScalar(0.35).lerp(new THREE.Color(0x4d5a35), 0.5).lerp(new THREE.Color(0xc8ccd2).multiplyScalar(0.5 + 0.5 * (1 - ov)), wx.snow * 0.7);
+    this.envCool -= dt;
+    const wxMoved = Math.abs(wx.cover - this.lastEnvCover) > 0.04 || Math.abs(wx.snow - this.lastEnvSnow) > 0.08;
+    if (Math.abs(s.el - this.lastEnvEl) > 0.6 || (wxMoved && this.envCool <= 0)) {
+      this.lastEnvEl = s.el; this.lastEnvCover = wx.cover; this.lastEnvSnow = wx.snow; this.envCool = 0.5;
       const prev = this.envRT;
       this.envRT = this.pmrem.fromScene(this.envScene, 0.02, 0.1, 500);
       this.scene.environment = this.envRT.texture;
       if (prev) prev.dispose();
     }
-    this.scene.environmentIntensity = k.env;
+    this.scene.environmentIntensity = k.env * (1 + wx.flash * 2.5);
   }
 
   timeLabel() {

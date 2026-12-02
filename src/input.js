@@ -37,6 +37,7 @@ export class Input {
         <button data-k="KeyB" class="tb">Bike</button>
         <button data-k="KeyF" class="tb">Throw</button>
         <button data-k="KeyM" class="tb">Map</button>
+        <button data-k="KeyH" class="tb">Wave</button>
       </div>`;
     document.body.appendChild(root);
     this.touchRoot = root;

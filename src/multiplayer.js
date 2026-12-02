@@ -1,0 +1,190 @@
+// Multiplayer: see other people walking the campus. Peer-to-peer over WebRTC (Trystero); public Nostr relays only
+// introduce browsers to each other. No server, no accounts. Positions go straight between players, so players can see
+// each other's IP addresses: the setting explains this and turns it off.
+import * as THREE from 'three';
+import { Character, buildBike, LOOKS, loadLook, waveArm } from './player.js';
+
+const APP_ID = 'uiuc-simulator.victorliwentao.github.io';
+const ROOM = 'campus-v1';     // bump when the message format changes
+// Public Nostr relays that introduce players (from Trystero's vetted list; all reachable when chosen, Dec 2026)
+const RELAYS = ['wss://relay.primal.net', 'wss://relay.snort.social', 'wss://relay.nostr.net', 'wss://relay.ditto.pub', 'wss://nostr.azzamo.net', 'wss://bucket.coracle.social'];
+const SHARD_SIZE = 24;        // full mesh: keep rooms small; overflow goes to campus-v1-2, -3...
+const ADJ = ['Sleepy', 'Orange', 'Quiet', 'Brave', 'Lucky', 'Late', 'Curious', 'Swift', 'Cozy', 'Bold', 'Chilly', 'Sunny', 'Busy', 'Wandering'];
+const NOUN = ['Squirrel', 'Owl', 'Scholar', 'Engineer', 'Freshman', 'Bean', 'Cardinal', 'Senior', 'Walker', 'Biker', 'Reader', 'Maple', 'Chime', 'Illini'];
+
+export function randomName() { return ADJ[Math.random() * ADJ.length | 0] + ' ' + NOUN[Math.random() * NOUN.length | 0]; }
+export function cleanName(s) { return String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 18); }
+export const escapeHTML = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+function cleanLook(l) {
+  const out = loadLook();
+  if (!l || typeof l !== 'object') return out;
+  for (const k of ['skin', 'hair', 'top', 'bottom', 'style', 'hairStyle']) { const v = l[k]; if (Number.isInteger(v) && v >= 0 && v < LOOKS[k].length) out[k] = v; }
+  out.backpack = !!l.backpack;
+  return out;
+}
+
+function nameTag(text) {
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96;
+  const g = cv.getContext('2d');
+  g.font = '600 44px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const w = Math.min(500, g.measureText(text).width + 44);
+  g.fillStyle = 'rgba(13,26,48,0.62)'; g.beginPath(); g.roundRect((512 - w) / 2, 14, w, 68, 34); g.fill();
+  g.fillStyle = '#f4ead8'; g.fillText(text, 256, 50);
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
+  s.scale.set(1.9, 0.36, 1); s.position.y = 2.25; s.renderOrder = 6;
+  return s;
+}
+
+class Remote {
+  constructor(scene, peerId) {
+    this.peerId = peerId; this.name = ''; this.scene = scene;
+    this.obj = new THREE.Group(); this.obj.name = 'remote'; this.obj.visible = false; scene.add(this.obj);
+    this.char = new Character(loadLook()); this.obj.add(this.char.root);
+    this.bike = buildBike(); this.bike.visible = false; this.obj.add(this.bike);
+    this.pos = new THREE.Vector3(); this.target = new THREE.Vector3(); this.vel = new THREE.Vector3();
+    this.facing = 0; this.tFacing = 0; this.speed = 0; this.phase = 0; this.ride = 0; this.t = 0;
+    this.riding = false; this.sitting = false; this.playing = false; this.wave = 0; this.seen = 0; this.has = false;
+  }
+  setProfile(p) {
+    const n = cleanName(p && p.n) || 'A visitor';
+    if (n !== this.name) {
+      this.name = n;
+      if (this.tag) { this.obj.remove(this.tag); this.tag.material.map.dispose(); this.tag.material.dispose(); }
+      this.tag = nameTag(n); this.obj.add(this.tag);
+    }
+    this.char.setLook(cleanLook(p && p.l));
+  }
+  setState(a, now) {
+    if (!Array.isArray(a) || a.length < 6 || !a.every(Number.isFinite)) return;
+    const x = a[0] / 10, z = a[1] / 10, y = Math.max(0, Math.min(30, a[2] / 100));
+    if (Math.abs(x) > 30000 || Math.abs(z) > 30000) return;
+    const dtm = this.seen ? Math.max(0.03, (now - this.seen) / 1000) : 0;
+    if (this.has && dtm) this.vel.set((x - this.target.x) / dtm, 0, (z - this.target.z) / dtm).clampLength(0, 20);
+    this.target.set(x, y, z); this.tFacing = a[3] / 1000; this.speed = a[4] / 10;
+    this.riding = !!(a[5] & 1); this.sitting = !!(a[5] & 2); this.playing = !!(a[5] & 4);
+    if (!this.has || this.pos.distanceTo(this.target) > 25) { this.pos.copy(this.target); this.facing = this.tFacing; this.vel.set(0, 0, 0); }
+    this.has = true; this.seen = now;
+  }
+  update(dt, now) {
+    this.obj.visible = this.has && this.playing && now - this.seen < 30000;
+    if (!this.obj.visible) return;
+    this.t += dt;
+    // smooth toward the last report, nudged along its velocity so movement doesn't stutter between packets
+    const lead = Math.min(0.15, (now - this.seen) / 1000);
+    const gx = this.target.x + this.vel.x * lead, gz = this.target.z + this.vel.z * lead;
+    const k = 1 - Math.exp(-dt * 12), px = this.pos.x, pz = this.pos.z;
+    this.pos.x += (gx - px) * k; this.pos.z += (gz - pz) * k; this.pos.y += (this.target.y - this.pos.y) * k;
+    let d = this.tFacing - this.facing; d = Math.atan2(Math.sin(d), Math.cos(d)); this.facing += d * Math.min(1, dt * 10);
+    const moved = Math.hypot(this.pos.x - px, this.pos.z - pz);
+    this.obj.position.copy(this.pos); this.obj.rotation.y = Math.PI - this.facing;
+    this.bike.visible = this.riding;
+    const C = this.char;
+    if (this.riding) {
+      this.ride += moved / 0.34;
+      for (const w of this.bike.userData.wheels) w.rotation.x = this.ride;
+      C.root.position.set(0, -0.12, -0.12);
+      C.pose(this.ride * 0.5, 0, this.t, 0, 0.62);
+      C.legs.forEach((g, i) => { const p = this.ride * 0.5 + i * Math.PI; g.hip.rotation.x = -1.1 + Math.sin(p) * 0.45; g.knee.rotation.x = 1.3 + Math.cos(p) * 0.4; });
+      C.arms.forEach(a => { a.sh.rotation.x = -1.0; a.el.rotation.x = -0.3; });
+      C.chest.rotation.x = 0.3;
+    } else {
+      C.root.position.set(0, 0, 0);
+      this.phase += moved / (this.speed > 3.5 ? 2.3 : 1.45) * Math.PI * 2;
+      const walk = 2.4, run = 6.2, s = this.speed;
+      const s01 = Math.min(2, s / walk > 1 ? 1 + (s - walk) / (run - walk) : s / walk);
+      C.pose(this.phase, s01, this.t, this.pos.y > 0.05 ? 1 : 0, this.sitting ? 1 : 0);
+      if (this.wave > 0) { this.wave -= dt; waveArm(C, Math.max(0, this.wave)); }
+    }
+  }
+  dispose() {
+    this.scene.remove(this.obj);
+    this.obj.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+  }
+}
+
+export class Multiplayer {
+  constructor(game) {
+    this.g = game;
+    this.enabled = localStorage.getItem('uiuc.mp') !== '0';
+    this.name = cleanName(localStorage.getItem('uiuc.name')) || randomName();
+    localStorage.setItem('uiuc.name', this.name);
+    this.peers = new Map(); this.room = null; this.status = 'off'; this.shard = 1;
+    this.sendT = 0; this.lastSent = null; this.idleT = 0;
+    addEventListener('pagehide', () => this.leave());
+  }
+  count() { let n = 0; for (const r of this.peers.values()) if (r.obj.visible) n++; return n; }
+
+  async join() {
+    if (!this.enabled || this.room || this.joining) return;
+    this.joining = true; this.status = 'connecting';
+    try {
+      const { joinRoom } = await import('trystero');
+      if (!this.enabled) { this.joining = false; this.status = 'off'; return; }
+      const id = this.shard === 1 ? ROOM : `${ROOM}-${this.shard}`;
+      const room = this.room = joinRoom({ appId: APP_ID, identity: 'none', maxUsers: SHARD_SIZE, relayConfig: { urls: RELAYS } }, id);
+      const st = room.makeAction('st'), pf = room.makeAction('pf'), em = room.makeAction('em');
+      this.sendState = (a) => st.send(a).catch(() => {});
+      this.sendProfileRaw = (p, target) => pf.send(p, target ? { target } : undefined).catch(() => {});
+      this.sendEmote = (k) => em.send({ k }).catch(() => {});
+      room.onPeerJoin(({ peerId }) => { this.get(peerId); this.sendProfileRaw(this.profile(), peerId); this.lastSent = null; });
+      room.onPeerLeave(({ peerId }) => {
+        const r = this.peers.get(peerId); if (!r) return;
+        if (r.name && r.playing) this.g.hud.toast(escapeHTML(r.name), 'left campus.', 3000);
+        r.dispose(); this.peers.delete(peerId);
+      });
+      st.onMessage((a, { peerId }) => this.get(peerId).setState(a, performance.now()));
+      pf.onMessage((p, { peerId }) => {
+        const r = this.get(peerId), first = !r.name; r.setProfile(p);
+        if (first) this.g.hud.toast(escapeHTML(r.name), 'is on campus too. Press H to wave.', 3600);
+      });
+      em.onMessage((m, { peerId }) => { const r = this.peers.get(peerId); if (r && m && m.k === 'wave') r.wave = 2; });
+      room.onError((e) => {
+        if (e && e.code === 'room-full' && this.shard < 8) { this.shard++; this.leave(true); this.join(); }
+      });
+      this.status = 'on';
+    } catch (e) {
+      console.warn('multiplayer unavailable', e); this.status = 'error'; this.room = null;
+    }
+    this.joining = false;
+  }
+  leave(keepEnabled) {
+    if (this.room) { try { this.room.leave(); } catch {} }
+    this.room = null; this.status = keepEnabled ? 'connecting' : 'off';
+    for (const r of this.peers.values()) r.dispose(); this.peers.clear();
+  }
+  setEnabled(on) {
+    this.enabled = on; localStorage.setItem('uiuc.mp', on ? '1' : '0');
+    if (!on) this.leave(); else if (this.g.state !== 'title') this.join();
+  }
+  get(peerId) {
+    let r = this.peers.get(peerId);
+    if (!r) { r = new Remote(this.g.scene, peerId); this.peers.set(peerId, r); }
+    return r;
+  }
+  profile() { return { n: this.name, l: this.g.player.char.look }; }
+  setName(n) {
+    n = cleanName(n) || this.name; if (n === this.name) return;
+    this.name = n; localStorage.setItem('uiuc.name', n); this.profileChanged();
+  }
+  profileChanged() { if (this.room) this.sendProfileRaw(this.profile()); }
+
+  update(dt) {
+    const g = this.g, P = g.player, now = performance.now();
+    if (g.state === 'play' && g.input.wasPressed('KeyH')) { P.waveT = 2; if (this.room) this.sendEmote('wave'); }
+    for (const r of this.peers.values()) r.update(dt, now);
+    if (!this.room) return;
+    // send ~10 times a second while moving, once a second while still
+    this.sendT -= dt;
+    if (this.sendT > 0) return;
+    this.sendT = 0.1;
+    const playing = g.state === 'play' || g.state === 'paused' || g.state === 'photo';
+    const a = [Math.round(P.pos.x * 10), Math.round(P.pos.z * 10), Math.round(P.pos.y * 100), Math.round(P.facing * 1000), Math.round(P.speed * 10),
+      (P.riding ? 1 : 0) | (P.sitting ? 2 : 0) | (playing ? 4 : 0)];
+    const same = this.lastSent && a.every((v, i) => v === this.lastSent[i]);
+    this.idleT -= 0.1;
+    if (same && this.idleT > 0) return;
+    this.idleT = 1; this.lastSent = a; this.sendState(a);
+  }
+}

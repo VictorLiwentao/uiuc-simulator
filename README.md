@@ -1,14 +1,22 @@
 # UIUC Simulator
 
 An unofficial, walkable, 1:1 recreation of the University of Illinois Urbana-Champaign campus in the browser,
-held at golden hour. Built with three.js from OpenStreetMap data. Not affiliated with or endorsed by the
+held at golden hour, or in Champaign's live weather and time. Other visitors walk the campus with you. Built with three.js from OpenStreetMap data. Not affiliated with or endorsed by the
 University of Illinois.
 
 ## Play
 
 - Desktop: WASD to walk, Shift to run, Space to jump, mouse to look (click to capture the mouse), E to interact,
-  B for the bike, F to throw a frisbee, M for the map, J for the journal, Esc for the menu.
+  B for the bike, F to throw a frisbee, H to wave, M for the map, J for the journal, Esc for the menu.
 - Phone: left thumb to walk (push past the rim to run), drag on the right to look, buttons for the rest.
+
+Settings: weather (Live, Fair, Clear, Cloudy, Rain, Storm, Snow, Fog), clock (held golden hour, let it pass,
+or Champaign's real time), and other players on or off. Live weather is fetched from Open-Meteo every 10 minutes.
+
+Multiplayer is peer-to-peer (WebRTC via [Trystero](https://github.com/dmotz/trystero)); public Nostr relays only
+introduce browsers to each other, and there is no server. Players share position, look, name and waves, nothing
+else (no chat). Because connections are direct, other players can see your IP address; turning "See other
+players" off disconnects. Rooms hold 24 players; more spill into further rooms.
 
 Things to do: find Pinto Bean, befriend the Main Quad squirrels, rub Lincoln's nose, play the Altgeld chimes,
 pose with the Alma Mater, walk the Quad, stay out of the Morrow Plots, make the passing period from the
@@ -23,8 +31,8 @@ npm run dev          # http://localhost:8123 (no-cache static server)
 ```
 
 Debug handles in the console (dev, or `?debug` on a build): `sim.tp(x, z)`, `sim.goLatLon(lat, lon)`,
-`sim.time(17.9)`, `sim.bench()`, `sim.toggle('trees-near')`, `sim.where()`.
-URL params: `?play`, `?pos=x,z,yaw`, `?t=hour`, `?q=low|medium|high`.
+`sim.time(17.9)`, `sim.weather('snow')`, `sim.clock('real')`, `sim.bench()`, `sim.toggle('trees-near')`, `sim.where()`.
+URL params: `?play`, `?pos=x,z,yaw`, `?t=hour`, `?q=low|medium|high`, `?wx=rain|snow|storm|fog|clear|cloudy|live`.
 
 Headless snapshot: `PORT=8123 node tools/snap.mjs "cam=x,y,z,tx,ty,tz&t=17.9" out.png 1280 720`.
 
@@ -55,7 +63,8 @@ npm run check        # headless boot check against dist/, fails on console error
 - Map data © OpenStreetMap contributors, available under the Open Database Licence (ODbL):
   https://www.openstreetmap.org/copyright. The baked `data/world.json` / `data/pack/` is a derivative database
   and is also under the ODbL.
-- three.js (MIT).
+- three.js (MIT). Trystero (MIT) for peer-to-peer multiplayer.
+- Live weather data by Open-Meteo.com, under CC BY 4.0: https://open-meteo.com/.
 - Terrain is flat in this version (Champaign-Urbana relief is a few metres); no elevation data is used yet.
 - No photos, map tiles, fonts or third-party 3D models are shipped. Landmarks were modelled by hand from
   freely viewable reference photos, which are not included.

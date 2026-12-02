@@ -14,6 +14,8 @@ import { SPAWN, isTouch, params, proj, unproj } from './config.js';
 import { buildProps } from './props.js';
 import { HUD } from './hud.js';
 import { Activities } from './activities.js';
+import { Weather } from './weather.js';
+import { Multiplayer } from './multiplayer.js';
 import { buildLandmarks, preload as preloadLandmarks } from './landmarks/index.js';
 
 const setLoad = (f, m) => window.__setLoad && window.__setLoad(f, m);
@@ -39,6 +41,7 @@ async function boot() {
   const env = new Environment(renderer, scene);
   env.sun.shadow.mapSize.set(quality.shadow, quality.shadow);
   if (params.has('t')) env.setHour(+params.get('t'));
+  else if (localStorage.getItem('uiuc.clock')) env.setClock(localStorage.getItem('uiuc.clock'));
 
   setLoad(0.7, 'Laying the lawns and sidewalks…'); await yieldFrame();
   const ground = buildGround(world, scene, quality);
@@ -65,6 +68,8 @@ async function boot() {
   if (typeof __DEV__ === 'undefined' || __DEV__ || params.has('debug')) window.game = game;
   const hud = game.hud = new HUD(game);
   const acts = game.activities = new Activities(game);
+  const weather = game.weather = new Weather(game);
+  const mp = game.mp = new Multiplayer(game);
 
   // ------------------------------------------------------------------ title flyover
   const fly = landmarks.flyover && landmarks.flyover.length ? landmarks.flyover : defaultFlyover(world);
@@ -93,11 +98,13 @@ async function boot() {
       rig.update(dt, input, player, input.isSprint() && player.speed > 3);
     } else if (game.state === 'title') flyover(dt);
     else if (game.state === 'custom') hud.customCamera(dt);
+    weather.update(dt);
     env.update(dt, focus, camera.position);
     trees.update(focus);
     props.update && props.update(dt, focus);
     landmarks.update && landmarks.update(dt, game);
     acts.update(dt);
+    mp.update(dt);
     hud.update(dt);
     input.endFrame();
     const every = quality.shadowEvery || 1;
@@ -121,6 +128,9 @@ async function boot() {
     look(yaw, pitch = 0.12, dist) { rig.yaw = yaw; rig.pitch = pitch; if (dist) { rig.targetDist = dist; rig.cur = dist; } },
     cam(x, y, z, tx, ty, tz) { game.state = 'free'; camera.position.set(x, y, z); camera.lookAt(tx, ty, tz); trees.update(camera.position, true); },
     time(h) { env.setHour(h); },
+    weather(m) { weather.set(m, true, false); },
+    clock(m) { env.setClock(m); },
+    mp,
     play() { hud.startPlay(); },
     step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) step(dt); },
     snap() { step(1 / 60); return renderer.domElement.toDataURL('image/png'); },

@@ -1,7 +1,7 @@
 // Procedural buildings: every OSM footprint extruded, batched into 250 m chunks, one facade shader for all.
 import * as THREE from 'three';
 import { U, fogify } from './env.js';
-import { GLSL_NOISE, GLSL_SURFACE } from './materials.js';
+import { GLSL_NOISE, GLSL_SURFACE, GLSL_WEATHER } from './materials.js';
 import { ring } from './data.js';
 
 const CHUNK = 250;
@@ -267,6 +267,7 @@ export function makeFacadeMaterial() {
         varying vec3 vWall; varying vec3 vTrim; varying vec3 vRoof; varying vec4 vWin; varying vec4 vInfo; varying vec2 vFac; varying vec3 vBN; varying vec3 vBW;
         ${GLSL_NOISE}
         ${GLSL_SURFACE}
+        ${GLSL_WEATHER}
         void facade(out vec3 alb, out float rough, out float metal, out vec3 emis) {
           emis = vec3(0.0); metal = 0.0; rough = 0.9;
           vec3 n = normalize(vBN);
@@ -364,6 +365,7 @@ export function makeFacadeMaterial() {
       .replace('#include <map_fragment>', `
         vec3 fAlb; float fRough; float fMetal; vec3 fEmis;
         facade(fAlb, fRough, fMetal, fEmis);
+        fAlb = weatherSurface(fAlb, fRough, vBW.xz, normalize(vBN).y, 1.0);
         diffuseColor.rgb = fAlb;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = fRough;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = fMetal;')
