@@ -3,9 +3,9 @@
 import { SPAWN } from './config.js';
 
 export const STARTS = [
-  ['Main Quad', 'The heart of campus, by Foellinger', 'default'],
+  ['Alma Mater', 'By the Illini Union, where every visit starts', 'default'],
   ['Illini Union', 'North end of the Quad, on Green Street'],
-  ['Alma Mater', 'Her arms open at Wright and Green'],
+  ['Main Quad', 'The middle of the Quad, by Foellinger'],
   ['Altgeld Hall', 'The chime tower and the math library'],
   ['Siebel Center for Computer Science', 'Computer science, on the Engineering Quad'],
   ['Grainger Engineering Library', 'The engineers\' all-nighter library'],
@@ -37,7 +37,8 @@ export class Spawns {
   find(name) {
     if (this.cache.has(name)) return this.cache.get(name);
     const g = this.g, P = this.place(name);
-    if (!P || name === 'Main Quad') { const s = { x: SPAWN.x, z: SPAWN.z, yaw: SPAWN.yaw, name: 'Main Quad' }; this.cache.set(name, s); return s; }
+    if (!P || name === 'Alma Mater') { const s = { x: SPAWN.x, z: SPAWN.z, yaw: SPAWN.yaw, name: 'Alma Mater' }; this.cache.set(name, s); return s; }
+    if (name === 'Main Quad') { const s = { x: -4, z: 120, yaw: 0, name: 'Main Quad' }; this.cache.set(name, s); return s; }
     const col = g.collision, cx = P.x, cz = P.z;
     const free = (x, z) => { if (col.inside(x, z, 0.1)) return false; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (col.inside(x + Math.cos(a) * 0.9, z + Math.sin(a) * 0.9, 0.1)) return false; } return true; };
     // nearby road/path segments (bounding-box prefilter)

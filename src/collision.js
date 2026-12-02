@@ -41,10 +41,12 @@ export class Collision {
     }
     return inside;
   }
+  // water is crossable wherever a road or path runs over it (a bridge); set by main once the surface index exists
+  blocks(p, x, z) { return !(p.water && this.passable && this.passable(x, z)); }
   inside(x, z, y = 0) {
     let hit = null;
     this.near(x, z, (p) => {
-      if (hit || y > p.h || x < p.minx || x > p.maxx || z < p.minz || z > p.maxz) return;
+      if (hit || y > p.h || !this.blocks(p, x, z) || x < p.minx || x > p.maxx || z < p.minz || z > p.maxz) return;
       if (Collision.pip(x, z, p.outer) && !p.holes.some(h => Collision.pip(x, z, h))) hit = p;
     });
     return hit;
@@ -55,7 +57,7 @@ export class Collision {
     for (let iter = 0; iter < 3; iter++) {
       let moved = false;
       this.near(x, z, (p) => {
-        if (y > p.h - 0.2 || x < p.minx - r || x > p.maxx + r || z < p.minz - r || z > p.maxz + r) return;
+        if (y > p.h - 0.2 || !this.blocks(p, x, z) || x < p.minx - r || x > p.maxx + r || z < p.minz - r || z > p.maxz + r) return;
         const rings = [p.outer, ...p.holes];
         const ins = Collision.pip(x, z, p.outer) && !p.holes.some(h => Collision.pip(x, z, h));
         let best = 1e9, bx = 0, bz = 0;

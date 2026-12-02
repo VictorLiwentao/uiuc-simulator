@@ -9,4 +9,4 @@ export const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart'
 export const params = new URLSearchParams(location.search);
 
 // Spawn: south end of the Main Quad lawn looking north toward the Illini Union.
-export const SPAWN = { x: -4, z: 120, yaw: 0 };
+export const SPAWN = { x: -117.2, z: -293.4, yaw: 2.12 }; // at the Alma Mater, looking past her to the Illini Union

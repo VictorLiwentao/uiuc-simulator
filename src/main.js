@@ -60,7 +60,7 @@ async function boot() {
   const buildings = buildBuildings(world, scene, new Set(hiddenIds));
   const collision = new Collision(buildings.records);
   // ponds and lakes block walking (rings in decimetres)
-  for (const [cls, f] of world.areas) if (cls === 'water') { const r = []; for (let i = 0; i < f.length; i += 2) r.push([f[i] / 10, f[i + 1] / 10]); if (r.length >= 3) collision.addPoly(r, 0.4); }
+  for (const [cls, f] of world.areas) if (cls === 'water') { const r = []; for (let i = 0; i < f.length; i += 2) r.push([f[i] / 10, f[i + 1] / 10]); if (r.length >= 3) collision.polys[collision.addPoly(r, 0.4)].water = true; }
   setLoad(0.86, 'Planting the elms and oaks…'); await yieldFrame();
   const trees = new Trees(world, scene, quality);
   setLoad(0.9, 'Setting out benches and lamps…'); await yieldFrame();
@@ -90,6 +90,7 @@ async function boot() {
   const grass = game.grass = new Grass(game);
   const spawns = game.spawns = new Spawns(game);
   game.surface = new Surface(game);
+  collision.passable = (x, z) => game.surface.road(x, z) >= 0; // bridges
   const collect = game.collect = new Collectibles(game);
   const tracker = game.tracker = new Tracker(game);
   let lastStep = 0, wasGround = true;
