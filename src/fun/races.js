@@ -1,0 +1,284 @@
+// Hoverboard ring races, Mario Kart time-trial style: glowing rings threaded around and over landmarks, a start
+// pad with a 3-2-1 countdown (hold boost right at GO for a rocket start), ring-by-ring splits against your best,
+// a ghost of your best run, gold / silver / bronze medals, all saved.
+import * as THREE from 'three';
+import { fmtTime, ACORN } from './ui.js';
+import { isTouch } from '../config.js';
+
+// rings: [x, y, z, radius?]; pad: [x, z]; medals: [gold, silver, bronze] seconds
+export const COURSES = [
+  { id: 'quad', name: 'Quad Loop', blurb: 'Down the Main Quad, over Foellinger\'s dome, back up the west side and round the Altgeld tower.', diff: 1, pad: [-62, -300],
+    rings: [[-62, 7, -262], [-60, 9, -198], [-40, 8, -150], [0, 7, -87], [0, 6, -20], [0, 14, 60], [-2, 35, 150, 6], [-62, 29, 85], [-80, 27, 15], [-84, 30, -105], [-70, 30, -238], [-95, 24, -268], [-40, 10, -300, 6]],
+    medals: [44, 54, 70] },
+  { id: 'cork', name: 'Altgeld Corkscrew', blurb: 'Spiral up round the chime tower, thread the crown ring over its roof, then glide down to the Alma Mater.', diff: 2, pad: [-131, -263],
+    rings: null, medals: [28, 35, 45] },
+  { id: 'eng', name: 'Engineering Sprint', blurb: 'Grainger, Beckman, Siebel and a low skim down the Boneyard Creek.', diff: 2, pad: [20, -468],
+    rings: [[20, 6, -500], [-40, 8, -552], [-5, 20, -606], [-5, 12, -650], [-12, 9, -710], [-8, 20, -800], [-8, 39, -930, 6], [100, 14, -905], [180, 31, -830], [180, 31, -745], [150, 22, -684], [40, 9, -685], [-100, 9, -685], [-150, 9, -682], [-150, 9, -600], [-148, 8, -520], [-120, 6, -432, 4.5], [-50, 5.5, -429, 4.5], [30, 5.5, -449, 4.5], [22, 6, -474, 5]],
+    medals: [68, 83, 108] },
+  { id: 'stad', name: 'Stadium Run', blurb: 'The long one: over the Main Library, through Memorial Stadium, onto the State Farm Center dome.', diff: 3, pad: [12, 222],
+    rings: [[-30, 10, 240], [-142, 36, 287], [-340, 34, 430], [-460, 32, 515], [-600, 16, 600], [-745, 30, 725], [-745, 26, 805], [-745, 9, 880, 6], [-745, 31, 995], [-751, 42, 1100], [-751, 48, 1222, 7]],
+    medals: [55, 68, 88] },
+];
+{ // the corkscrew: eight rings spiralling up round the tower, a crown ring over its roof, a long glide down
+  const cx = -90.7, cz = -240.9, R = 24, c = COURSES[1], r = [];
+  for (let i = 0; i < 8; i++) { const a = (-60 + i * 60) * Math.PI / 180; r.push([cx + R * Math.sin(a), 5.5 + i * 5.3, cz - R * Math.cos(a)]); }
+  r.push([cx, 48, cz, 6], [-60, 38, -300], [-120, 26, -350], [-140, 15, -300], [-104, 8, -298, 6]);
+  c.rings = r;
+}
+const MEDAL = ['gold', 'silver', 'bronze'];
+const MEDAL_COL = { gold: 'linear-gradient(180deg,#ffe58a,#e0a92b)', silver: 'linear-gradient(180deg,#f2f4f7,#a9b2bd)', bronze: 'linear-gradient(180deg,#f0b48a,#b06a36)' };
+const MEDAL_PTS = { gold: 350, silver: 200, bronze: 100 };
+
+const CSS = `
+#fun-race { position: absolute; left: 50%; top: calc(66px + var(--sat)); transform: translateX(-50%); text-align: center; font-family: var(--ui); text-shadow: 0 1px 10px rgba(0,0,0,.75); pointer-events: none; display: none; }
+#fun-race .t { font-size: calc(40px * var(--s)); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+#fun-race .r { font-size: calc(15px * var(--s)); font-weight: 600; opacity: .95; }
+#fun-race .sp { font-weight: 800; margin-left: 6px; }
+#fun-race .m { font-size: calc(12.5px * var(--s)); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .8; margin-top: 2px; }
+#fun-race .b { margin-top: 8px; display: inline-flex; gap: 8px; pointer-events: auto; }
+#fun-race .b button { font-family: var(--ui); font-weight: 800; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; padding: 7px 13px; border-radius: 999px; border: 1px solid rgba(244,234,216,.3); background: rgba(12,22,40,.62); color: #f4ead8; min-height: 34px; }
+@media (max-width: 700px) { #fun-race { top: calc(206px + var(--sat)); } #fun-race .t { font-size: calc(30px * var(--s)); } }
+`;
+
+export class Races {
+  constructor(fun) {
+    this.fun = fun; const g = this.g = fun.g;
+    const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    this.hud = document.createElement('div'); this.hud.id = 'fun-race';
+    this.hud.innerHTML = `<div class="t">0:00.00</div><div class="r"></div><div class="m"></div><div class="b"><button data-a="retry">Retry${isTouch ? '' : ' <kbd>R</kbd>'}</button><button data-a="quit">Quit${isTouch ? '' : ' <kbd>Backspace</kbd>'}</button></div>`;
+    g.hud.root.appendChild(this.hud);
+    this.hud.addEventListener('pointerdown', (e) => { const a = e.target.closest('[data-a]'); if (!a) return; e.stopPropagation(); if (a.dataset.a === 'retry') this.restart(); else this.quit(); });
+    this.$ = (s) => this.hud.querySelector(s);
+    // rings: one instanced draw call for the active course, plus a soft "portal" in the next ring
+    const MAXR = 24;
+    this.rings = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.075, 10, 56), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }), MAXR);
+    this.rings.count = 0; this.rings.frustumCulled = false; this.rings.name = 'fun-rings'; this.rings.setColorAt(0, new THREE.Color()); this.rings.renderOrder = 3;
+    g.scene.add(this.rings);
+    this.portal = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb347').multiplyScalar(0.25), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }));
+    this.portal.visible = false; this.portal.renderOrder = 3; g.scene.add(this.portal);
+    this.arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffcf5a').multiplyScalar(1.6), toneMapped: false, fog: false }));
+    this.arrow.visible = false; g.scene.add(this.arrow);
+    this.ghost = this.buildGhost(); this.ghost.visible = false; g.scene.add(this.ghost);
+    // start pads with a cyan beacon and a floating name
+    this.pads = COURSES.map(c => this.buildPad(c));
+    for (const c of COURSES) this.orient(c);
+    this.run = null; this.o = new THREE.Object3D(); this.col = new THREE.Color(); this.tmp = new THREE.Vector3(); this.tmp2 = new THREE.Vector3();
+    addEventListener('keydown', (e) => { if (!this.run || g.state !== 'play') return; if (e.code === 'KeyR' && !e.repeat) this.restart(); else if (e.code === 'Backspace') { e.preventDefault(); this.quit(); } });
+  }
+  rec(id) { return this.fun.s.races[id] || (this.fun.s.races[id] = {}); }
+  // each ring faces along the line from the previous ring to the next one
+  orient(c) {
+    const pts = [[c.pad[0], 1, c.pad[1]], ...c.rings];
+    // each ring faces mostly the way you arrive, a little toward where you go next (so hairpins stay threadable)
+    c.n = c.rings.map((r, i) => {
+      const a = pts[i], b = c.rings[i + 1];
+      const vin = new THREE.Vector3(r[0] - a[0], (r[1] - a[1]) * 0.6, r[2] - a[2]).normalize();
+      if (!b) return vin;
+      const vout = new THREE.Vector3(b[0] - r[0], (b[1] - r[1]) * 0.6, b[2] - r[2]).normalize();
+      return vin.multiplyScalar(2).add(vout).normalize();
+    });
+    c.len = 0; for (let i = 1; i < pts.length; i++) c.len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]);
+  }
+  buildPad(c) {
+    const g = this.g, grp = new THREE.Group(); grp.position.set(c.pad[0], 0, c.pad[1]); grp.name = 'fun-pad';
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.9, 0.12, 6), new THREE.MeshStandardMaterial({ color: '#1c2738', roughness: 0.35, metalness: 0.7 }));
+    top.position.y = 0.06; top.receiveShadow = true; grp.add(top);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.55, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color('#5fe0ff').multiplyScalar(2), toneMapped: false }));
+    ring.position.y = 0.125; grp.add(ring); grp.userData.ring = ring;
+    const beamG = new THREE.CylinderGeometry(0.5, 0.9, 18, 16, 1, true), cols = new Float32Array(beamG.attributes.position.count * 4);
+    for (let i = 0; i < beamG.attributes.position.count; i++) { const t = (beamG.attributes.position.getY(i) + 9) / 18; cols.set([0.37, 0.88, 1, 0.42 * (1 - t)], i * 4); }
+    beamG.setAttribute('color', new THREE.BufferAttribute(cols, 4));
+    const beam = new THREE.Mesh(beamG, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending }));
+    beam.position.y = 9; grp.add(beam);
+    // name label
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const x = cv.getContext('2d');
+    x.fillStyle = 'rgba(13,26,48,0.78)'; x.beginPath(); x.roundRect(16, 18, 480, 92, 46); x.fill(); x.strokeStyle = '#5fe0ff'; x.lineWidth = 4; x.stroke();
+    x.fillStyle = '#f4ead8'; x.font = '800 44px -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(c.name.toUpperCase(), 256, 66);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
+    sp.scale.set(3.2, 0.8, 1); sp.position.y = 3.1; sp.renderOrder = 6; grp.add(sp); grp.userData.label = sp;
+    grp.visible = false; // until play starts (keeps the title flyover clean)
+    g.scene.add(grp);
+    return grp;
+  }
+  buildGhost() {
+    const m = new THREE.MeshBasicMaterial({ color: new THREE.Color('#7fe6ff').multiplyScalar(0.55), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const g = new THREE.Group(); g.name = 'fun-ghost';
+    const deck = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 1.1, 4, 10).rotateX(Math.PI / 2), m); deck.scale.y = 0.25; g.add(deck);
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.7, 4, 10), m); body.position.y = 0.85; g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), m); head.position.y = 1.5; g.add(head);
+    return g;
+  }
+  goal() {
+    const r = this.run; if (!r) return null;
+    const ring = r.c.rings[Math.min(r.next, r.c.rings.length - 1)];
+    return { label: `${r.c.name}: ring ${Math.min(r.next + 1, r.c.rings.length)} of ${r.c.rings.length}`, x: ring[0], z: ring[2] };
+  }
+  prompt(P) {
+    if (this.run) return null;
+    for (const c of COURSES) {
+      const d = Math.hypot(P.x - c.pad[0], P.z - c.pad[1]);
+      if (d < 2.4) {
+        const R = this.rec(c.id);
+        return { d: d - 0.4, label: `Race the ${c.name}${R.best ? ` · best ${fmtTime(R.best)}${R.medal ? ' ' + R.medal : ''}` : ''}`, onInteract: () => this.start(c) };
+      }
+    }
+    return null;
+  }
+  start(c) {
+    const fun = this.fun, g = this.g, P = g.player;
+    if (g.activities.pp) { g.hud.toast('Not now', 'Finish your passing period first!', 3000); return; }
+    if (fun.golf.round) fun.golf.end(true);
+    if (fun.quests.timed()) { g.hud.toast('Busy', 'Finish your timed quest first!', 3000); return; }
+    P.setBoard(true);
+    const f = c.rings[0], yaw = Math.atan2(f[0] - c.pad[0], -(f[2] - c.pad[1]));
+    P.pos.set(c.pad[0], 0.75, c.pad[1]); P.facing = yaw; g.rig.yaw = yaw; g.rig.pitch = 0.1; P.speed = 0; P.vy = 0; P.bvel.set(0, 0, 0);
+    if (P._last) P._last.copy(P.pos);
+    const R = this.rec(c.id);
+    let ghost = null; try { const gd = JSON.parse(localStorage.getItem('uiuc.fun.ghost.' + c.id) || 'null'); if (gd && gd.length) ghost = gd; } catch { /* none */ }
+    this.run = { c, t: -3.4, next: 0, splits: [], rec: [], recT: 0, prev: P.pos.clone(), ghost, best: R.best, bestSplits: R.splits || null, rocket: null, last: null, passT: [], cd: 4 };
+    this.rings.count = c.rings.length;
+    this.hud.style.display = 'block';
+    this.$('.m').innerHTML = R.best ? `Best ${fmtTime(R.best)} · Gold ${fmtTime(c.medals[0])}` : `Gold ${fmtTime(c.medals[0])} · Silver ${fmtTime(c.medals[1])} · Bronze ${fmtTime(c.medals[2])}`;
+    this.$('.r').textContent = `${c.rings.length} rings`;
+    fun.ui.showSplash('Ring race', c.name, isTouch ? 'Push the stick to the rim right at GO for a rocket start' : 'Hold Shift right at GO for a rocket start');
+    fun.track();
+  }
+  restart() { const c = this.run && this.run.c; if (!c) return; this.stop(); this.start(c); }
+  quit() { if (!this.run) return; this.stop(); this.g.hud.toast('Race', 'Race abandoned. The pad is always there.', 2600); }
+  stop() {
+    this.run = null; this.rings.count = 0; this.portal.visible = false; this.arrow.visible = false; this.ghost.visible = false;
+    this.hud.style.display = 'none';
+  }
+  update(dt) {
+    const g = this.g, fun = this.fun, P = g.player, t = fun.t;
+    // pads shimmer; labels only when near
+    for (let i = 0; i < this.pads.length; i++) {
+      const p = this.pads[i], d = Math.hypot(P.pos.x - p.position.x, P.pos.z - p.position.z);
+      p.visible = d < 700 && (!this.run || this.run.c === COURSES[i]);
+      p.userData.ring.rotation.y = t * 0.6; p.userData.label.visible = d < 70;
+    }
+    const r = this.run; if (!r) return;
+    if (g.state !== 'play') return;
+    const c = r.c, I = g.input;
+    // ----- countdown (board held on the pad)
+    if (r.t < 0) {
+      const before = r.t; r.t += dt;
+      P.pos.x = c.pad[0]; P.pos.z = c.pad[1]; P.stun = 0.12; P.speed = 0; P.bvel.set(0, 0, 0);
+      const n = Math.ceil(-r.t), nb = Math.ceil(-before);
+      if (n !== nb && n >= 1 && n <= 3) { fun.ui.countdown(String(n)); fun.sfx.beep(); }
+      if (!I.isSprint()) r.rocket = null;                                    // not holding boost
+      else if (r.t <= -0.5) r.rocket = false;                                 // held too early: no rocket
+      else if (r.rocket === null) r.rocket = true;                            // pressed inside the window
+      if (r.t >= 0) {
+        fun.ui.countdown('GO!', true); fun.sfx.beep(true); P.stun = 0;
+        if (r.rocket === true) {
+          const v = 36; P.speed = v; P.bvel.set(Math.sin(P.facing) * v, 0, -Math.cos(P.facing) * v); fun.sfx.whoosh(); fun.ui.callout('Rocket start!', '#ffd28a');
+          fun.fx.burst('spark', P.pos.x, P.pos.y, P.pos.z, 30, { speed: 4 });
+        }
+        r.t = 0; r.prev.copy(P.pos);
+      }
+      this.drawRings(dt); this.$('.t').textContent = fmtTime(0);
+      return;
+    }
+    // ----- racing
+    if (!P.boarding) { this.stop(); g.hud.toast('Race over', 'You stepped off the board. Back to the pad to try again.', 3500); fun.sfx.fail(); return; }
+    r.t += dt;
+    // ghost recording (10 Hz) and playback
+    r.recT -= dt; if (r.recT <= 0) { r.recT += 0.1; r.rec.push(Math.round(P.pos.x * 10), Math.round(P.pos.y * 10), Math.round(P.pos.z * 10), Math.round(P.facing * 100)); }
+    if (r.ghost) {
+      const k = r.t / 0.1, i = Math.floor(k), f = k - i, G = r.ghost, n = G.length / 4;
+      if (i < n - 1) {
+        const a = i * 4, b = a + 4;
+        this.ghost.visible = true;
+        this.ghost.position.set((G[a] + (G[b] - G[a]) * f) / 10, (G[a + 1] + (G[b + 1] - G[a + 1]) * f) / 10, (G[a + 2] + (G[b + 2] - G[a + 2]) * f) / 10);
+        this.ghost.rotation.y = Math.PI - G[a + 3] / 100;
+      } else this.ghost.visible = false;
+    }
+    // ring pass: crossing the ring's plane inside it, or flying right through its middle
+    const ring = c.rings[r.next], n = c.n[r.next], R = ring[3] || 5;
+    const C = this.tmp.set(ring[0], ring[1], ring[2]);
+    const d0 = this.tmp2.copy(r.prev).sub(C).dot(n), d1 = this.tmp2.copy(P.pos).sub(C).dot(n);
+    let passed = false;
+    if ((d0 < 0 && d1 >= 0) || (d0 > 0 && d1 <= 0)) {
+      const u = d0 / (d0 - d1), ix = r.prev.x + (P.pos.x - r.prev.x) * u, iy = r.prev.y + (P.pos.y - r.prev.y) * u, iz = r.prev.z + (P.pos.z - r.prev.z) * u;
+      if (Math.hypot(ix - C.x, iy - C.y, iz - C.z) < R * 1.3) passed = true;
+    }
+    if (!passed && P.pos.distanceTo(C) < R * 0.95) passed = true;
+    r.prev.copy(P.pos);
+    if (passed) this.pass(r);
+    if (!this.run) return;
+    // HUD
+    this.$('.t').textContent = fmtTime(r.t);
+    const last = r.last && r.t - r.last.at < 2.5 ? r.last : null;
+    this.$('.r').innerHTML = `Ring ${Math.min(r.next + 1, c.rings.length)} / ${c.rings.length}${last && last.delta != null ? `<span class="sp" style="color:${last.delta <= 0 ? '#7dffa8' : '#ff8a7a'}">${last.delta <= 0 ? '−' : '+'}${Math.abs(last.delta).toFixed(2)}</span>` : ''}`;
+    // pointer to the next ring
+    const nr = c.rings[Math.min(r.next, c.rings.length - 1)];
+    const A = this.arrow; A.visible = true;
+    const dir = this.tmp.set(nr[0] - P.pos.x, nr[1] - P.pos.y - 1, nr[2] - P.pos.z).normalize();
+    A.position.set(P.pos.x + dir.x * 2.2, P.pos.y + 1.9 + dir.y * 0.6, P.pos.z + dir.z * 2.2);
+    A.lookAt(A.position.x + dir.x, A.position.y + dir.y, A.position.z + dir.z);
+    this.drawRings(dt);
+    if (r.t > 300) { this.stop(); g.hud.toast('Race over', 'Time ran out. Five minutes is a lot of minutes.', 3500); }
+  }
+  pass(r) {
+    const fun = this.fun, c = r.c, i = r.next, ring = c.rings[i];
+    r.splits.push(+r.t.toFixed(2)); r.passT[i] = r.t;
+    const delta = r.bestSplits && r.bestSplits[i] != null ? r.t - r.bestSplits[i] : null;
+    r.last = { at: r.t, delta };
+    fun.sfx.ring(i);
+    fun.fx.burst('spark', ring[0], ring[1], ring[2], 28, { speed: 7, up: 0, spread: 3, size: 0.2 });
+    fun.bump('rings');
+    r.next++;
+    if (r.next >= c.rings.length) this.finish(r);
+  }
+  finish(r) {
+    const fun = this.fun, g = this.g, c = r.c, R = this.rec(c.id), t = +r.t.toFixed(2);
+    const medal = t <= c.medals[0] ? 'gold' : t <= c.medals[1] ? 'silver' : t <= c.medals[2] ? 'bronze' : null;
+    const isBest = !R.best || t < R.best, firstFinish = !R.runs;
+    const oldMedal = R.medal || null;
+    R.runs = (R.runs || 0) + 1;
+    if (isBest) {
+      R.best = t; R.splits = r.splits.slice();
+      try { localStorage.setItem('uiuc.fun.ghost.' + c.id, JSON.stringify(r.rec)); } catch { /* full */ }
+    }
+    const rankOf = (m) => m ? MEDAL.length - MEDAL.indexOf(m) : 0;
+    let pts = firstFinish ? 50 : 10;
+    if (rankOf(medal) > rankOf(oldMedal)) { pts += MEDAL_PTS[medal] - (oldMedal ? MEDAL_PTS[oldMedal] : 0); R.medal = medal; }
+    fun.save();
+    this.stop();
+    const P = g.player.pos;
+    if (medal === 'gold') fun.fx.confetti(P.x, P.y + 2, P.z, 160); else if (medal) fun.fx.burst('confetti', P.x, P.y + 2, P.z, 60, { speed: 5, up: 1 });
+    fun.sfx.fanfare(medal || 'none');
+    fun.emit('race-finish', { id: c.id, t, medal });
+    if (Object.values(fun.s.races).filter(x => x.medal === 'gold').length >= COURSES.length) fun.shop.unlock('aurora');
+    // results card (the world pauses behind it)
+    const prev = g.state; g.state = 'paused';
+    const html = `<div class="k">${c.name}</div><h2>${medal ? medal[0].toUpperCase() + medal.slice(1) + ' medal' : 'Finished'}</h2>
+      ${medal ? `<div class="medal" style="background:${MEDAL_COL[medal]}">${medal === 'gold' ? '1' : medal === 'silver' ? '2' : '3'}</div>` : ''}
+      <div class="big">${fmtTime(t)}</div>${isBest && !firstFinish ? '<div class="nb">New record</div>' : ''}
+      <div class="rows"><div><span>Best</span><b>${fmtTime(R.best)}</b></div><div><span>Gold · Silver · Bronze</span><b>${c.medals.map(fmtTime).join(' · ')}</b></div></div>
+      <div class="rew">${ACORN}+${pts}</div>`;
+    fun.ui.card(html, [{ label: 'Race again', key: 'R', code: 'KeyR', gold: true, fn: () => this.start(c) }, { label: 'Done', key: 'Esc', code: 'Escape' }], () => { if (g.state === 'paused') g.state = prev === 'paused' ? 'play' : prev; });
+    setTimeout(() => fun.award(pts, medal ? medal[0].toUpperCase() + medal.slice(1) + ' medal' : 'Race finished'), 600);
+  }
+  drawRings(dt) {
+    const r = this.run, c = r.c, o = this.o, col = this.col, t = this.fun.t;
+    for (let i = 0; i < c.rings.length; i++) {
+      const [x, y, z, R0] = c.rings[i], R = R0 || 5;
+      o.position.set(x, y, z); o.quaternion.setFromUnitVectors(Z, c.n[i]);
+      let s = R, k;
+      if (i < r.next) { const a = r.t - (r.passT[i] || 0); s = R * (1 + a * 1.2); k = Math.max(0, 1 - a * 2.2); col.setRGB(1, 0.85, 0.5).multiplyScalar(k * 1.5); }
+      else if (i === r.next) { s = R * (1 + Math.sin(t * 6) * 0.04); col.setRGB(1, 0.62, 0.15).multiplyScalar(2.2); }
+      else if (i === r.next + 1) col.setRGB(0.35, 0.85, 1).multiplyScalar(0.9);
+      else col.setRGB(0.3, 0.75, 1).multiplyScalar(0.35);
+      o.scale.setScalar(s); o.updateMatrix();
+      this.rings.setMatrixAt(i, o.matrix); this.rings.setColorAt(i, col);
+    }
+    this.rings.instanceMatrix.needsUpdate = true; this.rings.instanceColor.needsUpdate = true;
+    const nr = c.rings[r.next];
+    if (nr) { this.portal.visible = true; this.portal.position.set(nr[0], nr[1], nr[2]); this.portal.quaternion.setFromUnitVectors(Z, c.n[r.next]); this.portal.scale.setScalar((nr[3] || 5) * 0.97); this.portal.material.opacity = 0.5 + 0.2 * Math.sin(t * 5); }
+    else this.portal.visible = false;
+  }
+}
+const Z = new THREE.Vector3(0, 0, 1);

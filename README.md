@@ -3,14 +3,18 @@
 Play it at **https://illinoissimulator.com**.
 
 An unofficial, walkable, 1:1 recreation of the University of Illinois Urbana-Champaign campus in the browser,
-in Champaign's live time and weather (or held at golden hour). Other visitors walk the campus with you. Built with three.js from OpenStreetMap data. Not affiliated with or endorsed by the
+in Champaign's live time and weather (or held at golden hour), on the real lie of the land (USGS lidar elevation).
+Other visitors walk the campus with you, and you can race, tag and snowball-fight them. Built with three.js from OpenStreetMap data. Not affiliated with or endorsed by the
 University of Illinois.
 
 ## Play
 
 - Desktop: WASD to walk, Shift to run, Space to jump (bell on the bike), mouse to look (click to capture, or drag),
-  E to interact, B for the bike, V for the hoverboard (Space climbs, C descends, Shift boosts), F to throw a frisbee,
-  H to wave, T for the next goal, M for the map, J for the journal, Esc for the menu (Q/E switch its tabs).
+  E to interact, B for the bike, V for the hoverboard (Space climbs, C descends, Shift boosts), F to throw a frisbee
+  (and to throw in disc golf), H to wave, T for the next goal, M for the map, J for the journal, N for who's online,
+  Esc for the menu (Q/E switch its tabs).
+- With other players: G throws a snowball (when it snows, or during a Snowball Showdown) or the team frisbee,
+  X opens quick chat and emotes, Z pings a spot, Enter accepts an invite.
 - Phone: left thumb to walk (push past the rim to run), drag on the right to look, buttons for the rest.
 
 Start anywhere: "Choose where to start" on the title screen (Siebel CS, Grainger, the Union, the stadium and more),
@@ -24,14 +28,21 @@ Player counts ("N playing now", all-time totals) come from a small Cloudflare Wo
 (stats page: https://stats.illinoissimulator.com). It stores only a random per-browser ID and counters.
 
 Multiplayer is peer-to-peer (WebRTC via [Trystero](https://github.com/dmotz/trystero)); public Nostr relays only
-introduce browsers to each other, and there is no server. Players share position, look, name and waves, nothing
-else (no chat). Because connections are direct, other players can see your IP address; turning "See other
-players" off disconnects. Rooms hold 24 players; more spill into further rooms.
+introduce browsers to each other, and there is no server. Players share position, look, name, waves, emotes,
+preset quick-chat phrases (no free text) and game moves. Because connections are direct, other players can see your
+IP address; turning "See other players" off disconnects. Rooms hold 24 players; more spill into further rooms.
+"Play with friends" in the Online tab makes a private room with a 5-letter code and a link (`?room=CODE`).
 
-Things to do: find Pinto Bean, befriend the Main Quad squirrels, rub Lincoln's nose, play the Altgeld chimes,
-pose with the Alma Mater, walk the Quad, stay out of the Morrow Plots, make the passing period from the
-Engineering Quad to the South Quad, feed the koi at Japan House, the Eternal Flame, and a rumour about
-Altgeld's basement.
+Playing together: hoverboard, bike and foot races with lobbies and invites, tag, a team frisbee catch, snowball
+fights, and a campus event every 15 minutes (Snowball Showdown on the Quad at :00, Hoverboard Rally at :15, Quad Tag
+at :30, Flash Mob at the Alma Mater at :45), all from the clock, so everyone online gets the same schedule.
+
+Things to do: find Pinto Bean, befriend the Main Quad squirrels (and offer them pecans), rub Lincoln's nose, play
+the Altgeld chimes, pose with the Alma Mater, walk the Quad, stay out of the Morrow Plots, make the passing period
+from the Engineering Quad to the South Quad, feed the koi at Japan House, the Eternal Flame, and a rumour about
+Altgeld's basement. Plus 12 side quests from students around campus, 4 hoverboard ring races with ghosts and medals,
+Chime Hero (songs on the real Altgeld bells), 9 holes of disc golf on the Quad, 8 secrets, and a shop of boards,
+glows, trails, bike paint and hats bought with acorns.
 
 ## Develop
 
@@ -49,8 +60,10 @@ Headless snapshot: `PORT=8123 node tools/snap.mjs "cam=x,y,z,tx,ty,tz&t=17.9" ou
 ## Data pipeline
 
 ```
-python3 tools/fetch_osm.py     # one Overpass request, cached to data/osm.json (not committed)
-npm run bake                   # tools/build_world.py -> data/world.json -> data/pack/*.gz
+python3 tools/fetch_osm.py      # one Overpass request, cached to data/osm.json (not committed)
+python3 tools/fetch_osm.py pois # shops and amenities for the storefronts, cached to data/pois.json
+python3 tools/fetch_dem.py      # USGS 3DEP 2 m elevation for the map box, data/dem/ (~25 MB, not committed)
+npm run bake                    # build_world.py -> world.json, bake_terrain.py -> terrain.bin, -> data/pack/*.gz
 ```
 
 Coordinates are local metres (+x east, +z south) around the Main Quad (40.10735, -88.22720); see
@@ -75,7 +88,9 @@ npm run check        # headless boot check against dist/, fails on console error
   and is also under the ODbL.
 - three.js (MIT). Trystero (MIT) for peer-to-peer multiplayer.
 - Live weather data by Open-Meteo.com, under CC BY 4.0: https://open-meteo.com/.
-- Terrain is flat in this version (Champaign-Urbana relief is a few metres); no elevation data is used yet.
+- Elevation: USGS 3D Elevation Program (3DEP) bare-earth DEM from The National Map (public domain), smoothed to
+  6 m, with level pads under buildings and bridges carried over water. Gameplay runs on the flat map; the land is
+  applied when drawing (`src/terrain.js`), so `?flat` shows the old flat world.
 - No photos, map tiles, fonts or third-party 3D models are shipped. Landmarks were modelled by hand from
   freely viewable reference photos, which are not included.
 - Techniques follow the campus-simulator guide in `docs/campus-simulator-guide/` (distilled from Stanford

@@ -1,13 +1,31 @@
 // Multiplayer: see other people walking the campus. Peer-to-peer over WebRTC (Trystero); public Nostr relays only
 // introduce browsers to each other. No server, no accounts. Positions go straight between players, so players can see
 // each other's IP addresses: the setting explains this and turns it off.
+// Besides positions ('st'), profiles ('pf') and emotes ('em'), one generic channel ('so') carries social play
+// (src/social): compact arrays [type, ...args], validated, rate-limited per peer, unknown types ignored. Private rooms
+// (?room=CODE) put friends in their own room, encrypted with the code.
 import * as THREE from 'three';
 import { U } from './env.js';
-import { Character, buildBike, buildBoard, poseBoard, resetBoardPose, animateBoard, makeGlowDisc, LOOKS, loadLook, waveArm, Leaner } from './player.js';
+import { params } from './config.js';
+import { BY as SHOP, buildHat } from './fun/shop.js';
+import { Character, buildBike, buildBoard, poseBoard, resetBoardPose, animateBoard, makeGlowDisc, LOOKS, loadLook, waveArm, Leaner, poseRider } from './player.js';
 
 const APP_ID = 'uiuc-simulator.victorliwentao.github.io';
 // bump when the message format changes; local copies (development, tests) use their own room
 const ROOM = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || location.hostname.endsWith('.localhost') ? 'campus-dev' : 'campus-v1';
+const PRIVATE_SIZE = 16;      // private rooms (friends): one room, no sharding
+// private room codes: 5 letters, no look-alikes (0/O, 1/I/L)
+const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export function cleanCode(s) { const c = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return c.length >= 4 && c.length <= 6 && [...c].every(ch => CODE_ABC.includes(ch)) ? c : null; }
+export function newCode() { return Array.from(crypto.getRandomValues(new Uint8Array(5)), b => CODE_ABC[b % CODE_ABC.length]).join(''); }
+// social messages: [type, ...args]; each arg a finite number, a short string, a boolean, null, or a short list of those
+const okArg = (v) => v === null || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 64);
+function okMsg(a) {
+  if (!Array.isArray(a) || a.length < 1 || a.length > 24 || typeof a[0] !== 'string' || a[0].length > 8) return false;
+  for (let i = 1; i < a.length; i++) { const v = a[i]; if (Array.isArray(v)) { if (v.length > 32 || !v.every(okArg)) return false; } else if (!okArg(v)) return false; }
+  return true;
+}
+const RATE = 24, BURST = 48; // social messages per second per peer (token bucket); more are dropped
 // Public Nostr relays that introduce players (from Trystero's vetted list; all reachable when chosen, Dec 2026)
 const RELAYS = ['wss://relay.primal.net', 'wss://fanfares.nostr1.com', 'wss://relay.nostr.net', 'wss://relay.ditto.pub', 'wss://nostr.sathoarder.com', 'wss://bucket.coracle.social'];
 const SHARD_SIZE = 24;        // full mesh: keep rooms small; overflow goes to campus-v1-2, -3...
@@ -106,11 +124,7 @@ class Remote {
     } else if (this.riding) {
       this.ride += moved / 0.34;
       for (const w of this.bike.userData.wheels) w.rotation.x = this.ride;
-      C.root.position.set(0, -0.12, -0.12);
-      C.pose(this.ride * 0.5, 0, this.t, 0, 0.62);
-      C.legs.forEach((g, i) => { const p = this.ride * 0.5 + i * Math.PI; g.hip.rotation.x = -1.1 + Math.sin(p) * 0.45; g.knee.rotation.x = 1.3 + Math.cos(p) * 0.4; });
-      C.arms.forEach(a => { a.sh.rotation.x = -1.0; a.el.rotation.x = -0.3; });
-      C.chest.rotation.x = 0.3;
+      poseRider(C, this.ride, this.t);
     } else {
       C.root.position.set(0, 0, 0);
       this.phase += moved / (this.speed > 3.5 ? 2.3 : 1.45) * Math.PI * 2;
@@ -137,7 +151,43 @@ export class Multiplayer {
     localStorage.setItem('uiuc.name', this.name);
     this.peers = new Map(); this.room = null; this.status = 'off'; this.shard = 1;
     this.sendT = 0; this.lastSent = null; this.idleT = 0;
+    // social channel: handlers by message type, per-peer rate buckets, join/leave listeners, our own peer id
+    this.handlers = new Map(); this.buckets = new Map(); this.joinFns = []; this.leaveFns = []; this.roomFns = []; this.selfId = null;
+    this.sendSocial = null;
+    // a private room from an invite link (?room=CODE)
+    this.code = cleanCode(params.get('room'));
     addEventListener('pagehide', () => this.leave());
+  }
+  // ---------------------------------------------------------------- social channel
+  // on('sb', (args, peerId, remote) => ...): args are the message without its type, already shape-checked
+  on(type, fn) { this.handlers.set(type, fn); }
+  onPeerJoin(fn) { this.joinFns.push(fn); }
+  onPeerLeave(fn) { this.leaveFns.push(fn); }
+  onRoomChange(fn) { this.roomFns.push(fn); }
+  send(type, ...args) { if (this.sendSocial) this.sendSocial([type, ...args]); }
+  sendTo(peerId, type, ...args) { if (this.sendSocial && peerId) this.sendSocial([type, ...args], peerId); }
+  dispatch(a, peerId) {
+    if (!okMsg(a)) return;
+    const fn = this.handlers.get(a[0]); if (!fn) return; // unknown (newer or older client): ignore
+    const now = performance.now(); let b = this.buckets.get(peerId);
+    if (!b) this.buckets.set(peerId, b = { n: BURST, t: now });
+    b.n = Math.min(BURST, b.n + (now - b.t) / 1000 * RATE); b.t = now;
+    if (b.n < 1) return; b.n--;
+    try { fn(a.slice(1), peerId, this.peers.get(peerId) || null); } catch (e) { console.warn('social message', a[0], e); }
+  }
+  peer(id) { return this.peers.get(id) || null; }
+  // ---------------------------------------------------------------- private rooms
+  roomId() { return this.code ? `${ROOM}-p-${this.code}` : this.shard === 1 ? ROOM : `${ROOM}-${this.shard}`; }
+  roomLabel() { return this.code ? `Private room ${this.code}` : this.shard === 1 ? 'Public campus' : `Public campus ${this.shard}`; }
+  inviteLink(code = this.code) { return code ? `${location.origin}${location.pathname}?room=${code}` : `${location.origin}${location.pathname}`; }
+  // switch rooms: a code joins (or creates) that private room, null goes back to the public campus
+  setRoom(code) {
+    code = code ? cleanCode(code) : null;
+    if (code === this.code) return;
+    this.code = code; this.shard = 1;
+    try { const u = new URL(location.href); if (code) u.searchParams.set('room', code); else u.searchParams.delete('room'); history.replaceState(history.state, '', u); } catch {}
+    if (this.room) { this.leave(true); this.join(); }
+    for (const fn of this.roomFns) fn(code);
   }
   count() { let n = 0; for (const r of this.peers.values()) if (r.obj.visible) n++; return n; }
 
@@ -147,21 +197,31 @@ export class Multiplayer {
     try {
       const { joinRoom } = await import('trystero');
       if (!this.enabled) { this.joining = false; this.status = 'off'; return; }
-      const id = this.shard === 1 ? ROOM : `${ROOM}-${this.shard}`;
-      const room = this.room = joinRoom({ appId: APP_ID, identity: 'none', maxUsers: SHARD_SIZE, relayConfig: { urls: RELAYS } }, id);
-      const st = room.makeAction('st'), pf = room.makeAction('pf'), em = room.makeAction('em');
+      const id = this.roomId();
+      const cfg = { appId: APP_ID, identity: 'none', maxUsers: this.code ? PRIVATE_SIZE : SHARD_SIZE, relayConfig: { urls: RELAYS } };
+      if (this.code) cfg.password = 'uiuc-room-' + this.code; // only people with the code can read the handshake
+      const room = this.room = joinRoom(cfg, id);
+      this.selfId = null; room.getSelf().then(s => { if (this.room === room && s) this.selfId = s.peerId; }).catch(() => {});
+      const st = room.makeAction('st'), pf = room.makeAction('pf'), em = room.makeAction('em'), so = room.makeAction('so');
+      this.sendSocial = (a, target) => so.send(a, target ? { target } : undefined).catch(() => {});
+      so.onMessage((a, { peerId }) => this.dispatch(a, peerId));
       this.sendState = (a) => st.send(a).catch(() => {});
       this.sendProfileRaw = (p, target) => pf.send(p, target ? { target } : undefined).catch(() => {});
       this.sendEmote = (k) => em.send({ k }).catch(() => {});
-      room.onPeerJoin(({ peerId }) => { this.get(peerId); this.sendProfileRaw(this.profile(), peerId); this.lastSent = null; });
+      room.onPeerJoin(({ peerId }) => {
+        this.get(peerId); this.sendProfileRaw(this.profile(), peerId); this.lastSent = null;
+        for (const fn of this.joinFns) { try { fn(peerId); } catch (e) { console.warn(e); } }
+      });
       room.onPeerLeave(({ peerId }) => {
+        this.buckets.delete(peerId);
         const r = this.peers.get(peerId); if (!r) return;
+        for (const fn of this.leaveFns) { try { fn(peerId, r); } catch (e) { console.warn(e); } }
         if (r.name && r.playing) this.g.hud.toast(escapeHTML(r.name), 'left campus.', 3000);
         r.dispose(); this.peers.delete(peerId);
       });
       st.onMessage((a, { peerId }) => this.get(peerId).setState(a, performance.now()));
       pf.onMessage((p, { peerId }) => {
-        const r = this.get(peerId), first = !r.name; r.setProfile(p);
+        const r = this.get(peerId), first = !r.name; r.setProfile(p); r.ver = p && Number.isInteger(p.v) ? Math.min(99, p.v) : 1; this.cosmetics(r, p && p.c);
         if (first) this.g.hud.toast(escapeHTML(r.name), 'is on campus too. Press H to wave.', 3600);
       });
       em.onMessage((m, { peerId }) => {
@@ -170,7 +230,8 @@ export class Multiplayer {
         if (m.k === 'bell') { const d = r.pos.distanceTo(this.g.player.pos); if (d < 45) this.g.activities.audio.bikeBell(Math.max(0.15, 1 - d / 45)); }
       });
       room.onError((e) => {
-        if (e && e.code === 'room-full' && this.shard < 8) { this.shard++; this.leave(true); this.join(); }
+        if (e && e.code === 'room-full' && this.code) this.g.hud.toast('Room full', `Private room ${this.code} already has ${PRIVATE_SIZE} players.`, 5000);
+        else if (e && e.code === 'room-full' && this.shard < 8) { this.shard++; this.leave(true); this.join(); }
       });
       this.status = 'on';
     } catch (e) {
@@ -180,12 +241,13 @@ export class Multiplayer {
   }
   leave(keepEnabled) {
     if (this.room) { try { this.room.leave(); } catch {} }
-    this.room = null; this.status = keepEnabled ? 'connecting' : 'off';
-    for (const r of this.peers.values()) r.dispose(); this.peers.clear();
+    this.room = null; this.status = keepEnabled ? 'connecting' : 'off'; this.sendSocial = null; this.selfId = null;
+    for (const [id, r] of this.peers) { for (const fn of this.leaveFns) { try { fn(id, r); } catch {} } r.dispose(); }
+    this.peers.clear(); this.buckets.clear();
   }
   setEnabled(on) {
     this.enabled = on; localStorage.setItem('uiuc.mp', on ? '1' : '0');
-    if (!on) this.leave(); else if (this.g.state !== 'title') this.join();
+    if (!on) { this.leave(); for (const fn of this.roomFns) fn(this.code); } else if (this.g.state !== 'title') this.join();
   }
   get(peerId) {
     let r = this.peers.get(peerId);
@@ -193,7 +255,28 @@ export class Multiplayer {
     return r;
   }
   bell() { if (this.room) this.sendEmote('bell'); }
-  profile() { return { n: this.name, l: this.g.player.char.look }; }
+  wave() { this.g.player.waveT = 2; if (this.room) this.sendEmote('wave'); }
+  // v: social protocol version (older clients ignore it, and ignore the 'so' channel)
+  profile() {
+    const eq = this.g.fun && this.g.fun.shop && this.g.fun.shop.s.eq;
+    return { n: this.name, l: this.g.player.char.look, v: 2, c: eq ? { h: eq.hat, d: eq.deck } : undefined };
+  }
+  // shop cosmetics on another player: their hat and board deck (ids checked against the shop's list)
+  cosmetics(r, c) {
+    const shop = this.g.fun && this.g.fun.shop; if (!shop) return;
+    const ok = (id, cat) => typeof id === 'string' && Object.hasOwn(SHOP, id) && SHOP[id].cat === cat;
+    const hat = c && ok(c.h, 'hat') ? c.h : 'nohat', deck = c && ok(c.d, 'deck') ? c.d : 'classic';
+    if (r.hatId !== hat || r.hatFor !== r.char.body) {
+      if (r.hat && r.hat.parent) r.hat.parent.remove(r.hat);
+      r.hat = hat !== 'nohat' ? buildHat(hat) : null; r.hatId = hat; r.hatFor = r.char.body;
+      if (r.hat) { if (r.char.look.hairStyle === 3) r.hat.position.y += 0.035; r.char.head.add(r.hat); }
+    }
+    const dm = r.board.userData.deck && r.board.userData.deck.material;
+    if (dm && r.deckId !== deck) {
+      if (r.origMap === undefined) r.origMap = dm.map;
+      dm.map = deck === 'classic' ? r.origMap : shop.deckTex(deck); dm.needsUpdate = true; r.deckId = deck;
+    }
+  }
   setName(n) {
     n = cleanName(n) || this.name; if (n === this.name) return;
     this.name = n; localStorage.setItem('uiuc.name', n); this.profileChanged();
@@ -202,7 +285,7 @@ export class Multiplayer {
 
   update(dt) {
     const g = this.g, P = g.player, now = performance.now();
-    if (g.state === 'play' && g.input.wasPressed('KeyH')) { P.waveT = 2; if (this.room) this.sendEmote('wave'); }
+    if (g.state === 'play' && g.input.wasPressed('KeyH')) this.wave();
     for (const r of this.peers.values()) r.update(dt, now);
     if (!this.room) return;
     // send ~10 times a second while moving, once a second while still

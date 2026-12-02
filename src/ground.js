@@ -12,7 +12,8 @@ const AREA_COL = {
 };
 const LAWN = '#7b9d47';
 
-export function buildGround(world, scene, quality) {
+export function buildGround(world, scene, quality, terrain = null) {
+  const TR = terrain && terrain.on && terrain.k ? terrain : null;
   const [bx0, bz0, bx1, bz1] = world.bounds.map(v => v / 10);
   const W = bx1 - bx0, H = bz1 - bz0;
   const size = quality.groundTex;           // 4096 desktop, 2048 phone
@@ -58,21 +59,26 @@ export function buildGround(world, scene, quality) {
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = quality.aniso;
   tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
 
-  // Ground mesh: large plane; land cover from the canvas inside the bounds, farmland outside.
-  const geo = new THREE.PlaneGeometry(40000, 40000, 160, 160); geo.rotateX(-Math.PI / 2);  // subdivided: huge triangles lose shadow/varying precision
+  // Ground mesh: land cover from the canvas inside the bounds, farmland outside.
+  const groundMat = (hole = null) => {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, metalness: 0 });
+  if (TR) mat.defines = { TERRAIN_NORMAL: '' };
   fogify(mat, (shader) => {
     shader.uniforms.uNoise = U.uNoise; shader.uniforms.uLand = { value: tex };
     shader.uniforms.uBounds = { value: new THREE.Vector4(bx0, bz0, W, H) };
+    shader.uniforms.uHole = hole || { value: new THREE.Vector4(0, 0, -1, 0) };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vGW;')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\n vGW = (modelMatrix * vec4(transformed,1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D uNoise; uniform sampler2D uLand; uniform vec4 uBounds; varying vec3 vGW;
+        uniform sampler2D uNoise; uniform sampler2D uLand; uniform vec4 uBounds; uniform vec4 uHole; varying vec3 vGW;
         ${GLSL_NOISE}
         ${GLSL_WEATHER}`)
       .replace('#include <map_fragment>', `
+        // terrain grids: a finer grid covers this square (z > 0), or (z < -1.5) this mesh is only for outside the map box
+        if (uHole.z > 0.0 && all(lessThan(abs(vGW.xz - uHole.xy), vec2(uHole.z)))) discard;
+        if (uHole.z < -1.5 && all(greaterThan(vGW.xz, uBounds.xy + 30.0)) && all(lessThan(vGW.xz, uBounds.xy + uBounds.zw - 30.0))) discard;
         vec2 luv = (vGW.xz - uBounds.xy) / uBounds.zw;
         vec3 land = texture2D(uLand, luv).rgb;
         // outside the box: Champaign County farmland in late September (soy gold, corn tan, some green)
@@ -96,17 +102,48 @@ export function buildGround(world, scene, quality) {
         diffuseColor.rgb = c;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;');
   });
-  const ground = new THREE.Mesh(geo, mat);
+  return mat;
+  };
+  let ground, grids = null;
+  if (!TR) {
+    const geo = new THREE.PlaneGeometry(40000, 40000, 160, 160); geo.rotateX(-Math.PI / 2);  // subdivided: huge triangles lose shadow/varying precision
+    ground = new THREE.Mesh(geo, groundMat());
+  } else {
+    // real relief: a fine grid at the elevation spacing that follows the camera, a coarser one over the whole map,
+    // and the old plane for the farmland outside the box. Grid points sit on elevation samples, so the ground is
+    // exactly the land the GPU warps everything else onto.
+    const D = TR.dx, N0 = quality.groundTex >= 4096 ? 240 : 160, S0 = N0 * D;       // 1440 m or 960 m across
+    const hole = { value: new THREE.Vector4(0, 0, -1, 0) };
+    const g0 = new THREE.PlaneGeometry(S0, S0, N0, N0); g0.rotateX(-Math.PI / 2);
+    ground = new THREE.Mesh(g0, groundMat()); ground.frustumCulled = false;
+    const D1 = D * 4, n1x = Math.ceil(W / D1) + 2, n1z = Math.ceil(H / D1) + 2;
+    const g1 = new THREE.PlaneGeometry(n1x * D1, n1z * D1, n1x, n1z); g1.rotateX(-Math.PI / 2);
+    const mid = new THREE.Mesh(g1, groundMat(hole)); mid.receiveShadow = true; mid.name = 'ground-mid'; mid.frustumCulled = false;
+    mid.position.set(TR.x0 + D / 2 + Math.round((W / 2) / D1) * D1, -0.08, TR.z0 + D / 2 + Math.round((H / 2) / D1) * D1);
+    mid.material.polygonOffset = true; mid.material.polygonOffsetFactor = 1; mid.material.polygonOffsetUnits = 2;
+    const g2 = new THREE.PlaneGeometry(40000, 40000, 160, 160); g2.rotateX(-Math.PI / 2);
+    const far = new THREE.Mesh(g2, groundMat({ value: new THREE.Vector4(0, 0, -2, 0) })); far.receiveShadow = true; far.name = 'ground-far'; far.position.y = -0.6;
+    scene.add(mid, far);
+    let cx = NaN, cz = NaN;
+    grids = {
+      update(x, z) {
+        // snap to elevation samples (texel centres), in steps of 4 samples so the grid rarely moves
+        const sx = TR.x0 + D / 2 + Math.round((x - TR.x0 - D / 2) / (D * 4)) * D * 4, sz = TR.z0 + D / 2 + Math.round((z - TR.z0 - D / 2) / (D * 4)) * D * 4;
+        if (sx === cx && sz === cz) return;
+        cx = sx; cz = sz; ground.position.set(sx, 0, sz); hole.value.set(sx, sz, S0 / 2 - D * 3, 0);
+      },
+    };
+  }
   ground.receiveShadow = true; ground.name = 'ground';
   scene.add(ground);
 
-  const areas = buildAreaMeshes(world, scene);
-  const roads = buildRoads(world, scene);
-  return { ground, canvas: cv, texture: tex, areas, roads };
+  const areas = buildAreaMeshes(world, scene, TR);
+  const roads = buildRoads(world, scene, TR);
+  return { ground, canvas: cv, texture: tex, areas, roads, update: grids ? grids.update : () => {} };
 }
 
 // ---------------------------------------------------------------- polygon areas (paved / water / courts)
-function buildAreaMeshes(world, scene) {
+function buildAreaMeshes(world, scene, TR) {
   const MESH = { parking: 0, plaza: 1, court: 2, track: 3, water: 4, playground: 5, sand: 6, pitch: 7 };
   const pos = [], aCls = [], wpos = [];
   for (const [cls, oFlat, holes] of world.areas) {
@@ -118,9 +155,10 @@ function buildAreaMeshes(world, scene) {
     const all = outer.concat(...hs);
     const target = cls === 'water' ? wpos : pos;
     const y = cls === 'water' ? 0.025 : 0.02;
-    for (const t of tris) for (let k = 2; k >= 0; k--) {   // reversed: face up
-      const p = all[t[k]]; target.push(p.x, y, p.y);
-      if (target === pos) aCls.push(MESH[cls]);
+    for (const t of tris) {
+      const a = all[t[2]], b = all[t[1]], c = all[t[0]];   // reversed: face up
+      const emit = (ax, az, bx, bz, cx, cz) => { target.push(ax, y, az, bx, y, bz, cx, y, cz); if (target === pos) aCls.push(MESH[cls], MESH[cls], MESH[cls]); };
+      if (TR && cls !== 'water') drape(TR, a.x, a.y, b.x, b.y, c.x, c.y, emit); else emit(a.x, a.y, b.x, b.y, c.x, c.y);   // ponds are level in the data
     }
   }
   const out = {};
@@ -165,6 +203,40 @@ function buildAreaMeshes(world, scene) {
   return out;
 }
 
+// Split a flat triangle until it follows the land to within 5 cm (it is drawn raised by the same warp as the ground).
+function drape(TR, ax, az, bx, bz, cx, cz, emit, depth = 0) {
+  const h = (x, z) => TR.height(x, z);
+  const ha = h(ax, az), hb = h(bx, bz), hc = h(cx, cz);
+  const L = Math.max(Math.hypot(bx - ax, bz - az), Math.hypot(cx - bx, cz - bz), Math.hypot(ax - cx, az - cz));
+  const dev = (x, z, e) => Math.abs(h(x, z) - e);
+  const flatEnough = L < TR.dx * 0.75 || depth > 7 || (L < 64 &&
+    dev((ax + bx) / 2, (az + bz) / 2, (ha + hb) / 2) < 0.05 && dev((bx + cx) / 2, (bz + cz) / 2, (hb + hc) / 2) < 0.05 &&
+    dev((cx + ax) / 2, (cz + az) / 2, (hc + ha) / 2) < 0.05 && dev((ax + bx + cx) / 3, (az + bz + cz) / 3, (ha + hb + hc) / 3) < 0.05);
+  if (flatEnough) { emit(ax, az, bx, bz, cx, cz); return; }
+  const abx = (ax + bx) / 2, abz = (az + bz) / 2, bcx = (bx + cx) / 2, bcz = (bz + cz) / 2, cax = (cx + ax) / 2, caz = (cz + az) / 2;
+  drape(TR, ax, az, abx, abz, cax, caz, emit, depth + 1); drape(TR, abx, abz, bx, bz, bcx, bcz, emit, depth + 1);
+  drape(TR, cax, caz, bcx, bcz, cx, cz, emit, depth + 1); drape(TR, abx, abz, bcx, bcz, cax, caz, emit, depth + 1);
+}
+// Extra points along a line wherever the land between two points is not straight (so ribbons don't cut into it):
+// halve a segment while its midpoint or quarter points are more than 6 cm off the straight line.
+function densify(TR, pts) {
+  if (!TR) return pts;
+  const H = (x, z) => TR.height(x, z), out = [pts[0]];
+  const split = (ax, az, bx, bz, ha, hb, d) => {
+    if (d > 6 || Math.hypot(bx - ax, bz - az) < 6) return;
+    const mx = (ax + bx) / 2, mz = (az + bz) / 2, hm = H(mx, mz);
+    if (Math.abs(hm - (ha + hb) / 2) < 0.06 && Math.abs(H(ax + (bx - ax) * 0.25, az + (bz - az) * 0.25) - (ha * 0.75 + hb * 0.25)) < 0.06 &&
+        Math.abs(H(ax + (bx - ax) * 0.75, az + (bz - az) * 0.75) - (ha * 0.25 + hb * 0.75)) < 0.06) return;
+    split(ax, az, mx, mz, ha, hm, d + 1); out.push([mx, mz]); split(mx, mz, bx, bz, hm, hb, d + 1);
+  };
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
+    split(ax, az, bx, bz, H(ax, az), H(bx, bz), 0);
+    out.push(pts[i]);
+  }
+  return out;
+}
+
 function fixWinding(geo) {
   // ensure every triangle faces +y
   const p = geo.attributes.position.array;
@@ -202,13 +274,13 @@ export function waterMaterial() {
 
 // ---------------------------------------------------------------- road and path ribbons
 // cls: 0 major, 1 residential, 2 service, 3 pedestrian, 4 footway, 5 cycleway, 6 steps, 7 gravel track, 8 crossing
-function buildRoads(world, scene) {
+function buildRoads(world, scene, TR) {
   const CH = 500;
   const chunks = new Map();
   const add = (key) => { let c = chunks.get(key); if (!c) { c = { pos: [], road: [], idx: [] }; chunks.set(key, c); } return c; };
   const LIFT = [0.03, 0.03, 0.035, 0.05, 0.06, 0.055, 0.06, 0.05, 0.07];
   for (const [cls, wdm, flat] of world.roads) {
-    const pts = ring(flat);
+    const pts = densify(TR, ring(flat));
     if (pts.length < 2) continue;
     const hw = wdm / 20;
     const mx = pts[0][0], mz = pts[0][1];
@@ -216,11 +288,11 @@ function buildRoads(world, scene) {
     ribbon(c, pts, hw, cls, LIFT[cls]);
   }
   for (const [wdm, flat] of world.water) {
-    const pts = ring(flat); if (pts.length < 2) continue;
+    const pts = densify(TR, ring(flat)); if (pts.length < 2) continue;
     const c = add('water'); ribbon(c, pts, Math.max(1.5, wdm / 20), 9, 0.026);
   }
   for (const flat of world.rail) {
-    const pts = ring(flat); if (pts.length < 2) continue;
+    const pts = densify(TR, ring(flat)); if (pts.length < 2) continue;
     const c = add(`${Math.floor(pts[0][0] / CH)},${Math.floor(pts[0][1] / CH)}`); ribbon(c, pts, 1.6, 10, 0.04);
   }
   const mat = roadMaterial();

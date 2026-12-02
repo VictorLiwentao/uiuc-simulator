@@ -15,7 +15,9 @@ const CSS = `
 .gm-top { display: flex; align-items: center; gap: 24px; padding: calc(18px + var(--sat)) 4vw 0; }
 .gm-brand { font-family: var(--font); font-size: calc(26px * var(--s)); white-space: nowrap; letter-spacing: 0.01em; }
 .gm-brand em { font-style: italic; opacity: 0.9; }
-.gm-tabs { display: flex; gap: 4px; flex: 1; justify-content: center; overflow-x: auto; scrollbar-width: none; }
+.gm-tabs { display: flex; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.gm-tabs::-webkit-scrollbar { display: none; }
+.gm-tab:first-child { margin-left: auto; } .gm-tab:last-child { margin-right: auto; }   /* centred when they fit, scrollable from the start when not */
 .gm-tab { font-size: calc(14px * var(--s)); font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; padding: 12px 16px 15px; opacity: 0.55; position: relative; white-space: nowrap; transition: opacity 0.15s; }
 .gm-tab:hover { opacity: 0.9; } .gm-tab.on { opacity: 1; }
 .gm-tab.on::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 5px; height: 3px; border-radius: 3px; background: var(--gold); box-shadow: 0 0 14px rgba(201,163,92,0.75); }
@@ -65,6 +67,13 @@ const CSS = `
 .gm-keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 4px 28px; }
 .gm-key { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 0; border-bottom: 1px solid rgba(244,234,216,0.08); font-size: calc(15.5px * var(--s)); }
 .gm-key kbd { min-width: 30px; text-align: center; }
+@media (max-width: 1500px) {
+  .gm-top { gap: 16px; }
+  .gm-tab { letter-spacing: 0.12em; padding: 12px 10px 15px; }
+  .gm-tab.on::after { left: 9px; right: 9px; }
+  .gm-qe { display: none; }
+}
+@media (max-width: 1180px) { .gm-brand { display: none; } }
 @media (max-width: 760px) {
   .gm-brand, .gm-qe { display: none; }
   .gm-top { gap: 6px 10px; padding-left: 10px; padding-right: 10px; flex-wrap: wrap; justify-content: flex-end; }
@@ -96,6 +105,13 @@ export class GameMenu {
       else if (e.code === 'KeyM' || e.code === 'KeyJ' || e.code === 'Tab') { stop(); const want = e.code === 'KeyM' ? 'map' : 'journal'; if (this.tab === want) this.close(); else if (this.tabs().includes(want)) this.show(want); }
     }, true);
   }
+  // other modules add tabs: addTab('quests', 'Quests', (root) => { ... }, { after: 'journal' })
+  addTab(id, label, render, opts = {}) {
+    if (TABS.some(t => t[0] === id)) return;
+    const i = opts.after ? TABS.findIndex(t => t[0] === opts.after) + 1 : TABS.length;
+    TABS.splice(i || TABS.length, 0, [id, label]); this['tab_' + id] = render;
+    if (opts.title) TITLE_TABS.add(id);
+  }
   tabs() { return TABS.map(t => t[0]).filter(t => !this.title || TITLE_TABS.has(t)); }
   open(tab) {
     const g = this.g;
@@ -118,6 +134,7 @@ export class GameMenu {
     this.tab = tab;
     this.$('.gm-tabs').innerHTML = TABS.filter(([t]) => this.tabs().includes(t)).map(([t, l]) => `<button class="gm-tab ${t === tab ? 'on' : ''}" data-t="${t}">${l}</button>`).join('');
     this.$('.gm-tabs').querySelectorAll('.gm-tab').forEach(b => b.onclick = () => this.show(b.dataset.t));
+    { const on = this.$('.gm-tab.on'), bar = this.$('.gm-tabs'); if (on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2; }
     const inner = this.$('.gm-inner'); inner.innerHTML = '';
     this['tab_' + tab](inner);
     this.$('.gm-body').scrollTop = 0;
@@ -277,8 +294,8 @@ export class GameMenu {
   // ------------------------------------------------------------------ Controls
   tab_controls(root) {
     const K = isTouch
-      ? [['Left thumb', 'Walk (push past the rim to run)'], ['Drag right side', 'Look around'], ['Pinch', 'Zoom the camera'], ['E', 'Interact'], ['Jump', 'Jump · bell on the bike'], ['Up / Down', 'Climb / drop on the board (Jump and Throw become Up and Down)'], ['Bike', 'Get on or off the bike'], ['Board', 'Hoverboard on or off (shows Land while flying)'], ['Throw', 'Throw the frisbee'], ['Wave', 'Wave to other players'], ['Map', 'Map and menu']]
-      : [['W A S D', 'Move'], ['Shift', 'Run · boost'], ['Mouse', 'Look (click to capture, or drag)'], ['Wheel', 'Zoom the camera'], ['Space', 'Jump · bike bell · climb on the board'], ['C', 'Descend on the board'], ['E', 'Interact'], ['B', 'Bike on or off'], ['V', 'Hoverboard on or off'], ['F', 'Throw the frisbee'], ['H', 'Wave'], ['T', 'Next goal'], ['M', 'Map'], ['J', 'Journal'], ['Q / E', 'Switch menu tabs'], ['Esc', 'Menu']];
+      ? [['Left thumb', 'Walk (push past the rim to run)'], ['Drag right side', 'Look around'], ['Pinch', 'Zoom the camera'], ['E', 'Interact'], ['Jump', 'Jump · bell on the bike'], ['Up / Down', 'Climb / drop on the board (Jump and Throw become Up and Down)'], ['Bike', 'Get on or off the bike'], ['Board', 'Hoverboard on or off (shows Land while flying)'], ['Throw', 'Throw the frisbee'], ['Wave', 'Wave to other players'], ['Snow / Throw', 'Snowball or frisbee (when available)'], ['Chat', 'Quick chat and emotes'], ['Ping', 'Mark a spot for everyone'], ['Map', 'Map and menu']]
+      : [['W A S D', 'Move'], ['Shift', 'Run · boost'], ['Mouse', 'Look (click to capture, or drag)'], ['Wheel', 'Zoom the camera'], ['Space', 'Jump · bike bell · climb on the board'], ['C', 'Descend on the board'], ['E', 'Interact'], ['B', 'Bike on or off'], ['V', 'Hoverboard on or off'], ['F', 'Throw the frisbee'], ['H', 'Wave'], ['G', 'Throw a snowball · the frisbee'], ['X', 'Quick chat and emotes'], ['Z', 'Ping a spot'], ['N', 'Online: players, games, events'], ['Enter', 'Accept an invite'], ['T', 'Next goal'], ['M', 'Map'], ['J', 'Journal'], ['Q / E', 'Switch menu tabs'], ['Esc', 'Menu']];
     root.innerHTML = `<h2 class="gm-h">Controls</h2><div class="gm-sub">${isTouch ? 'Touch controls' : 'Keyboard and mouse'}</div>
       <div class="gm-card"><div class="gm-keys">${K.map(([k, v]) => `<div class="gm-key"><span>${v}</span><span>${k.split(' / ').map(x => `<kbd>${x}</kbd>`).join(' ')}</span></div>`).join('')}</div></div>`;
   }

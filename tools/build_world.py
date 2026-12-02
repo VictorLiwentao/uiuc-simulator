@@ -245,6 +245,7 @@ ROAD = {  # class code, default width
     "track": (7, 3), "bridleway": (7, 2),
 }
 roads = []
+road_src = []   # per road: (osm way id, simplified points, cls, width, tags) for the street-life bake
 road_segs = collections.defaultdict(list)
 for wid, w in ways.items():
     t = w["tags"]; hw = t.get("highway")
@@ -264,6 +265,7 @@ for wid, w in ways.items():
     p = dp(p, 0.4)
     ri = len(roads)
     roads.append([cls, dm(wdt), flat(p), nid(t.get("name")) if cls <= 1 else -1])
+    road_src.append((wid, p, cls, wdt, t))
     for k in range(len(p) - 1):
         a, b = p[k], p[k + 1]
         for gx in range(int(min(a[0], b[0]) // CELL), int(max(a[0], b[0]) // CELL) + 1):
@@ -461,6 +463,649 @@ for rank, (disp, spec) in enumerate(WANT, 1):
     report.append(f"{rank:3d} {disp}: ok at ({c[0]:.0f}, {c[1]:.0f}) {'bldg ' + rec.get('bid', '') if 'bid' in rec else ''}")
 
 # other named things for minor banners: every named building
+# ---------------------------------------------------------------- street life (storefronts, signals, curbs...)
+# Everything src/streetlife.js needs, under one new key "street". Positions in decimetres, angles in milliradians.
+#   names   : strings for signs (business names, category labels, abbreviated street names)
+#   shops   : [ax, az, bx, bz, cat, name, flags, h, front, bi]  storefront frontage on a wall (a->b in ring order, so the
+#             outward normal is (dz, -dx)); cat 0 cafe 1 restaurant 2 fast food 3 bar 4 retail 5 grocery/pharmacy
+#             6 service 7 venue; flags 1 outdoor seating 2 unnamed (category sign) 4 corner; h building height;
+#             front = clear distance from the wall to the street edge; bi = index into "b"
+#   signals : [x, z, phase, [[ang, hw, cls, name], ...legs]]  signalised intersections
+#   stops   : flat [x, z, yaw, all] stop signs (yaw = direction the sign face looks)
+#   blades  : flat [x, z, angA, nameA, angB, nameB] street-name sign posts at unsignalised corners
+#   bus     : flat [x, z, yaw, flags, name] MTD stops (yaw faces the street; flags 1 shelter 2 bench)
+#   hydrants, cans, boxes, meters : flat [x, z, yaw]
+#   curbs   : flat [road, side, s0, s1, park] runs along a road edge (side +1 left of travel / -1 right; s along the
+#             simplified polyline; park 0 = curb at the road edge, 1..9 = parking lane outside the edge, occupancy)
+#   power   : [[kind, x0, z0, x1, z1, ...]] pole lines (kind 0 wooden distribution, 1 steel transmission)
+SPD = json.load(open(os.path.join(ROOT, "data", "pois.json"))) if os.path.exists(os.path.join(ROOT, "data", "pois.json")) else {"elements": []}
+rnd = random.Random(1234)
+snames, sname_idx = [], {}
+def sid(n):
+    if not n: return -1
+    if n not in sname_idx: sname_idx[n] = len(snames); snames.append(n)
+    return sname_idx[n]
+ABBR = {"Street": "St", "Avenue": "Ave", "Drive": "Dr", "Road": "Rd", "Boulevard": "Blvd", "Court": "Ct", "Place": "Pl",
+        "Lane": "Ln", "Circle": "Cir", "Parkway": "Pkwy", "Terrace": "Ter", "Highway": "Hwy", "Square": "Sq", "Way": "Way"}
+DIRS = {"North": "N", "South": "S", "East": "E", "West": "W"}
+def short_street(n):
+    if not n: return None
+    w = n.split()
+    if len(w) > 1 and w[0] in DIRS: w[0] = DIRS[w[0]]
+    if len(w) > 1 and w[-1] in ABBR: w[-1] = ABBR[w[-1]]
+    return " ".join(w)
+def ang(dx, dz): return int(round(math.atan2(dz, dx) * 1000))
+def unit(dx, dz):
+    L = math.hypot(dx, dz) or 1e-9
+    return dx / L, dz / L
+def right_of(tx, tz): return (-tz, tx)          # right-hand side of travel direction (+x east, +z south)
+
+# road segment grid with class / road index / name for street queries
+SC = 20.0
+sgrid = collections.defaultdict(list)
+for ri, (wid, p, cls, wdt, t) in enumerate(road_src):
+    for k in range(len(p) - 1):
+        a, b2 = p[k], p[k + 1]
+        hw = wdt / 2
+        for gx in range(int((min(a[0], b2[0]) - hw) // SC), int((max(a[0], b2[0]) + hw) // SC) + 1):
+            for gz in range(int((min(a[1], b2[1]) - hw) // SC), int((max(a[1], b2[1]) + hw) // SC) + 1):
+                sgrid[(gx, gz)].append((a, b2, hw, cls, ri))
+def segs_near(x, z, r=0):
+    seen = set()
+    for gx in range(int((x - r) // SC), int((x + r) // SC) + 1):
+        for gz in range(int((z - r) // SC), int((z + r) // SC) + 1):
+            for s in sgrid.get((gx, gz), ()):
+                k = id(s)
+                if k in seen: continue
+                seen.add(k); yield s
+def foot(p, a, b):
+    dx, dz = b[0] - a[0], b[1] - a[1]; L2 = dx * dx + dz * dz
+    t = 0 if L2 == 0 else max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L2))
+    return (a[0] + dx * t, a[1] + dz * t), t
+def on_road(x, z, pad=0.0, classes=(0, 1, 2, 8), skip=-1):
+    for a, b2, hw, cls, ri in segs_near(x, z):
+        if ri == skip or cls not in classes: continue
+        if seg_dist((x, z), a, b2) < hw + pad: return True
+    return False
+def nearest_road(x, z, maxd, classes=(0, 1, 2)):
+    best = None
+    for a, b2, hw, cls, ri in segs_near(x, z, maxd):
+        if cls not in classes: continue
+        if road_src[ri][4].get("service") in ("driveway", "parking_aisle", "drive-through"): continue
+        f, _ = foot((x, z), a, b2)
+        d = math.hypot(x - f[0], z - f[1])
+        if d < maxd and (best is None or d < best[0]): best = (d, f, a, b2, hw, cls, ri)
+    return best
+tgrid_pts = tree_grid
+def tree_near(x, z, r):
+    gk = (int(x // 10), int(z // 10))
+    for gx in (gk[0] - 1, gk[0], gk[0] + 1):
+        for gz in (gk[1] - 1, gk[1], gk[1] + 1):
+            for (tx, tz) in tgrid_pts.get((gx, gz), ()):
+                if (tx - x) ** 2 + (tz - z) ** 2 < r * r: return True
+    return False
+
+# ---- vehicular graph: OSM node -> roads through it
+MINOR_SVC = ("driveway", "parking_aisle", "drive-through", "alley", "emergency_access")
+def veh(ri):
+    _, _, cls, _, t = road_src[ri]
+    return cls in (0, 1, 2) and not (cls == 2 and t.get("service") in MINOR_SVC)
+node_roads = collections.defaultdict(list)
+for ri, (wid, p, cls, wdt, t) in enumerate(road_src):
+    if cls not in (0, 1, 2): continue
+    ns = [n for n in ways[wid]["nodes"] if n in nodes]
+    for k, n in enumerate(ns): node_roads[n].append((ri, k, ns))
+def legs_at(nid_):
+    """Legs leaving a junction node: [(ux, uz, hw, cls, ri, name)] with nearly parallel duplicates merged."""
+    c = nodes[nid_]; cx, cz = c["x"], c["z"]
+    legs = []
+    for ri, k, ns in node_roads.get(nid_, ()):
+        if not veh(ri): continue
+        for step in (-1, 1):
+            j = k + step; acc = None
+            while 0 <= j < len(ns):
+                q = nodes[ns[j]]
+                if math.hypot(q["x"] - cx, q["z"] - cz) >= 10 or j in (0, len(ns) - 1): acc = q; break
+                j += step
+            if acc is None: continue
+            ux, uz = unit(acc["x"] - cx, acc["z"] - cz)
+            if any(ux * l[0] + uz * l[1] > 0.96 for l in legs): continue
+            legs.append((ux, uz, road_src[ri][3] / 2, road_src[ri][2], ri, road_src[ri][4].get("name")))
+    legs.sort(key=lambda l: math.atan2(l[1], l[0]))
+    return legs
+_legs_cache = {}
+_legs_raw = legs_at
+def legs_at(n):
+    r = _legs_cache.get(n)
+    if r is None: r = _legs_cache[n] = _legs_raw(n)
+    return r
+junctions = [n for n, lst in node_roads.items() if len({ri for ri, _, _ in lst if veh(ri)}) >= 2 and len(legs_at(n)) >= 3]
+JC = 30.0
+jgrid = collections.defaultdict(list)
+for n in junctions: jgrid[(int(nodes[n]["x"] // JC), int(nodes[n]["z"] // JC))].append(n)
+def junctions_near(x, z, r):
+    out = []
+    for gx in range(int((x - r) // JC), int((x + r) // JC) + 1):
+        for gz in range(int((z - r) // JC), int((z + r) // JC) + 1):
+            for n in jgrid.get((gx, gz), ()):
+                d = math.hypot(nodes[n]["x"] - x, nodes[n]["z"] - z)
+                if d < r: out.append((d, n))
+    out.sort(); return out
+def cross_hw(legs, i):
+    """Half width of the roads crossing leg i (how far the far side is)."""
+    ux, uz = legs[i][0], legs[i][1]
+    hs = [l[2] for j, l in enumerate(legs) if j != i and abs(ux * l[1] - uz * l[0]) > 0.5]
+    return max(hs) if hs else 3.5
+def free_spot(x, z, pad=0.35):
+    return in_box((x, z)) and not in_building(x, z, pad) and not on_road(x, z, pad)
+
+pe = SPD["elements"]
+def ll(e):
+    if "lat" in e: return proj(e["lat"], e["lon"])
+    if "center" in e: return proj(e["center"]["lat"], e["center"]["lon"])
+    return None
+
+# ---- traffic signals: cluster approach nodes onto their junction
+sig_j = collections.OrderedDict()
+for e in pe:
+    t = e.get("tags", {})
+    if e["type"] != "node" or t.get("traffic_signals") == "emergency": continue
+    ped = t.get("crossing") == "traffic_signals" or t.get("crossing:signals") == "yes"
+    if t.get("highway") != "traffic_signals" and not ped: continue
+    n = e["id"]
+    if n in nodes and n in node_roads and len(legs_at(n)) >= 3: sig_j.setdefault(n, 0); continue
+    x, z = proj(e["lat"], e["lon"])
+    for d, j in junctions_near(x, z, 22 if ped else 40):
+        lg = legs_at(j)
+        if len(lg) >= 3 and any(l[3] <= 1 for l in lg): sig_j.setdefault(j, 0); break
+# merge junction nodes of one intersection (divided roads): keep the one with most legs
+sig_list = []
+for j in sorted(sig_j, key=lambda n: -len(legs_at(n))):
+    x, z = nodes[j]["x"], nodes[j]["z"]
+    if any(math.hypot(x - s[0], z - s[1]) < 22 for s in sig_list): continue
+    sig_list.append((x, z, j))
+signals = []
+for x, z, j in sig_list:
+    lg = legs_at(j)
+    signals.append([dm(x), dm(z), rnd.randint(0, 999), [[ang(l[0], l[1]), dm(l[2]), l[3], sid(short_street(l[5]))] for l in lg]])
+sig_pts = [(s[0] / 10, s[1] / 10) for s in signals]
+def near_signal(x, z, r): return any(math.hypot(x - a, z - b) < r for a, b in sig_pts)
+
+# ---- stop signs (OSM approach nodes with direction tags; junction nodes; plus minor-onto-major junctions)
+stops = []
+stop_pts = []
+def add_stop(x, z, tx, tz, hw, allway):
+    rx, rz = right_of(tx, tz)
+    for extra in (0.9, 1.6, 2.4):
+        px, pz = x + rx * (hw + extra), z + rz * (hw + extra)
+        if free_spot(px, pz, 0.3): break
+    else: return False
+    if any(math.hypot(px - a, pz - b) < 3 for a, b in stop_pts): return False
+    stop_pts.append((px, pz))
+    stops.extend([dm(px), dm(pz), ang(-tx, -tz), 1 if allway else 0])
+    return True
+covered = set()
+for e in pe:
+    t = e.get("tags", {})
+    if e["type"] != "node" or t.get("highway") != "stop": continue
+    n = e["id"]
+    if n not in nodes: continue
+    x, z = nodes[n]["x"], nodes[n]["z"]
+    if near_signal(x, z, 18): continue
+    allway = t.get("stop") == "all"
+    for d, j in junctions_near(x, z, 35)[:1]: covered.add(j)
+    lst = [(ri, k, ns) for ri, k, ns in node_roads.get(n, ()) if veh(ri)]
+    if not lst: continue
+    lg = legs_at(n)
+    if len(lg) >= 3:
+        pr = lambda l: {0: 2, 1: 1}.get(l[3], 0)
+        top = max(pr(l) for l in lg)
+        for i, l in enumerate(lg):
+            if allway or pr(l) < top or all(pr(q) == top for q in lg):
+                tx, tz = -l[0], -l[1]
+                d0 = cross_hw(lg, i) + 1.8
+                add_stop(x + l[0] * d0, z + l[1] * d0, tx, tz, l[2], allway)
+        covered.add(n); continue
+    ri, k, ns = lst[0]
+    if k + 1 < len(ns): fx, fz = nodes[ns[k + 1]]["x"] - x, nodes[ns[k + 1]]["z"] - z
+    else: fx, fz = x - nodes[ns[k - 1]]["x"], z - nodes[ns[k - 1]]["z"]
+    tx, tz = unit(fx, fz)
+    dirt = t.get("direction")
+    if dirt == "backward": tx, tz = -tx, -tz
+    elif dirt not in ("forward",):
+        jn = junctions_near(x, z, 40)
+        if jn:
+            jx, jz = nodes[jn[0][1]]["x"], nodes[jn[0][1]]["z"]
+            if (jx - x) * tx + (jz - z) * tz < 0: tx, tz = -tx, -tz
+    add_stop(x, z, tx, tz, road_src[ri][3] / 2, allway)
+# minor streets meeting a major road with nothing mapped: two-way stop on the minor approaches
+for j in junctions:
+    if j in covered: continue
+    x, z = nodes[j]["x"], nodes[j]["z"]
+    if not in_box((x, z)) or near_signal(x, z, 30): continue
+    lg = legs_at(j)
+    if len(lg) < 3 or not any(l[3] == 0 for l in lg): continue
+    if any(math.hypot(x - a, z - b) < 25 for a, b in stop_pts): continue
+    for i, l in enumerate(lg):
+        if l[3] == 0 or not l[5]: continue
+        d0 = cross_hw(lg, i) + 1.8
+        add_stop(x + l[0] * d0, z + l[1] * d0, -l[0], -l[1], l[2], False)
+
+# ---- street-name blades at named junctions (signalised ones carry them on the mast arms in JS)
+blades = []
+blade_pts = []
+for j in junctions:
+    x, z = nodes[j]["x"], nodes[j]["z"]
+    if not in_box((x, z)) or near_signal(x, z, 25): continue
+    lg = [l for l in legs_at(j) if l[5] and l[3] <= 1]
+    if len({l[5] for l in lg}) < 2: continue
+    key = tuple(sorted({l[5] for l in lg}))
+    if any(k2 == key and math.hypot(x - a, z - b) < 40 for a, b, k2 in blade_pts): continue
+    placed = False
+    for i in range(len(lg)):
+        a, b2 = lg[i], lg[(i + 1) % len(lg)]
+        if a[5] == b2[5]: continue
+        s = a[0] * b2[1] - a[1] * b2[0]
+        if abs(s) < 0.35: continue
+        # point at hw_b + 1.1 from leg a's line and hw_a + 1.1 from leg b's line, between them
+        px = x + a[0] * (b2[2] + 1.1) / abs(s) + b2[0] * (a[2] + 1.1) / abs(s)
+        pz = z + a[1] * (b2[2] + 1.1) / abs(s) + b2[1] * (a[2] + 1.1) / abs(s)
+        if math.hypot(px - x, pz - z) > 25 or not free_spot(px, pz, 0.3): continue
+        blades.extend([dm(px), dm(pz), ang(a[0], a[1]), sid(short_street(a[5])), ang(b2[0], b2[1]), sid(short_street(b2[5]))])
+        blade_pts.append((x, z, key)); placed = True; break
+
+# ---- bus stops (moved to the kerb side of the nearest street, facing it)
+bus = []
+bus_pts = []
+for e in pe:
+    t = e.get("tags", {})
+    if e["type"] != "node": continue
+    if not (t.get("highway") == "bus_stop" or (t.get("public_transport") == "platform" and t.get("bus") == "yes")): continue
+    x, z = proj(e["lat"], e["lon"])
+    if not in_box((x, z)) or any(math.hypot(x - a, z - b) < 12 for a, b in bus_pts): continue
+    nr = nearest_road(x, z, 25, (0, 1)) or nearest_road(x, z, 30)
+    if not nr: continue
+    d, f, a, b2, hw, cls, ri = nr
+    vx, vz = x - f[0], z - f[1]
+    if math.hypot(vx, vz) < 0.3:
+        tx, tz = unit(b2[0] - a[0], b2[1] - a[1]); vx, vz = right_of(tx, tz)
+    ux, uz = unit(vx, vz)
+    for off in (hw + 1.6, hw + 2.4, hw + 3.2, d):
+        px, pz = f[0] + ux * off, f[1] + uz * off
+        if free_spot(px, pz, 0.4): break
+    else: continue
+    bus_pts.append((px, pz))
+    fl = (1 if t.get("shelter") == "yes" else 0) | (2 if t.get("bench") == "yes" else 0)
+    bus.extend([dm(px), dm(pz), ang(-ux, -uz), fl, sid(t.get("name"))])
+
+# ---- campus polygon (zone flag) and storefront density (commercial zones)
+campus = []
+for rid, r in rels.items():
+    if r["tags"].get("amenity") == "university":
+        for o, hs in polys_of("relation", rid): campus.append(o)
+for wid, w in ways.items():
+    if w["tags"].get("amenity") == "university":
+        for o, hs in polys_of("way", wid): campus.append(o)
+def in_campus(x, z): return any(point_in((x, z), o) for o in campus)
+
+# ---- storefronts
+FOOD_CAT = {"cafe": 0, "ice_cream": 0, "restaurant": 1, "food_court": 1, "fast_food": 2, "bar": 3, "pub": 3, "biergarten": 3,
+            "nightclub": 3, "bank": 6, "pharmacy": 5, "post_office": 6, "dentist": 6, "doctors": 6, "clinic": 6,
+            "veterinary": 6, "bureau_de_change": 6, "money_transfer": 6, "car_rental": 6, "bicycle_rental": 4,
+            "cinema": 7, "theatre": 7, "arts_centre": 7, "events_venue": 7, "coworking_space": 6, "driving_school": 6,
+            "language_school": 6, "music_school": 6, "library": 7}
+SHOP_CAT5 = {"supermarket", "convenience", "chemist", "alcohol", "greengrocer", "deli", "health_food", "variety_store", "department_store", "general"}
+SHOP_CAT0 = {"bakery", "coffee", "tea", "confectionery", "pastry", "chocolate", "ice_cream", "bubble_tea"}
+SHOP_CAT6 = {"hairdresser", "beauty", "laundry", "dry_cleaning", "copyshop", "mobile_phone", "tattoo", "massage", "optician",
+             "travel_agency", "locksmith", "nails", "tailor", "funeral_directors", "estate_agent", "insurance", "car_repair", "pawnbroker", "money_lender"}
+LABEL = {"cafe": "Coffee", "ice_cream": "Ice Cream", "restaurant": "Restaurant", "fast_food": "Fast Food", "bar": "Bar", "pub": "Pub",
+         "nightclub": "Club", "bank": "Bank", "pharmacy": "Pharmacy", "post_office": "Post Office", "dentist": "Dental",
+         "doctors": "Clinic", "clinic": "Clinic", "cinema": "Cinema", "theatre": "Theatre",
+         "supermarket": "Grocery", "convenience": "Market", "chemist": "Pharmacy", "alcohol": "Liquors", "books": "Books",
+         "clothes": "Apparel", "shoes": "Shoes", "bakery": "Bakery", "hairdresser": "Salon", "beauty": "Beauty",
+         "laundry": "Laundry", "dry_cleaning": "Cleaners", "copyshop": "Print & Copy", "mobile_phone": "Phones",
+         "tattoo": "Tattoo", "bicycle": "Bikes", "gift": "Gifts", "jewelry": "Jewelry", "florist": "Flowers",
+         "music": "Records", "video_games": "Games", "games": "Games", "hardware": "Hardware", "electronics": "Electronics",
+         "optician": "Optical", "massage": "Massage", "tea": "Tea", "coffee": "Coffee", "deli": "Deli", "variety_store": "Variety"}
+CUISINE = {"pizza": "Pizza", "burger": "Burgers", "sandwich": "Sandwiches", "chinese": "Chinese", "mexican": "Tacos",
+           "thai": "Thai", "japanese": "Sushi", "sushi": "Sushi", "korean": "Korean BBQ", "indian": "Indian", "ramen": "Ramen",
+           "coffee_shop": "Coffee", "donut": "Donuts", "chicken": "Chicken", "bubble_tea": "Bubble Tea", "italian": "Italian"}
+WANT_W = [6.5, 9.0, 8.0, 9.0, 7.0, 12.0, 6.5, 12.0]
+shop_src = []
+for e in pe:
+    t = e.get("tags", {})
+    if t.get("level") and (num(t.get("level")) or 0) >= 1: continue
+    if t.get("location") in ("underground", "indoor") or t.get("indoor") == "yes": continue
+    am, sh = t.get("amenity"), t.get("shop")
+    if am in FOOD_CAT: cat = FOOD_CAT[am]; kind = am
+    elif sh and sh not in ("vacant", "no", "storage_rental", "car", "car_parts", "tyres", "fuel", "kiosk"):
+        kind = sh
+        cat = 5 if sh in SHOP_CAT5 else 0 if sh in SHOP_CAT0 else 6 if sh in SHOP_CAT6 else 4
+    elif t.get("craft") or t.get("office"): cat = 6; kind = t.get("craft") or t.get("office")
+    elif t.get("tourism") in ("hotel", "motel", "guest_house", "hostel"): cat = 7; kind = "hotel"
+    elif t.get("leisure"): cat = 7; kind = t.get("leisure")
+    else: continue
+    if (t.get("office") or t.get("craft")) and not t.get("name"): continue
+    p = ll(e)
+    if not p or not in_box(p): continue
+    name = t.get("name") or t.get("brand")
+    label = name
+    flags = 0
+    if not label:
+        cu = (t.get("cuisine") or "").split(";")[0]
+        label = CUISINE.get(cu) or LABEL.get(kind)
+        if not label: continue
+        flags |= 2
+    if t.get("outdoor_seating") == "yes": flags |= 1
+    own = None
+    if e["type"] == "way" and ("w" + str(e["id"])) in b_by_id: own = b_by_id["w" + str(e["id"])]
+    shop_src.append((p, cat, label, flags, own, t.get("addr:street"), kind))
+
+def bld_at(x, z, maxd=22):
+    best = None
+    cx0, cz0 = int(x // CELL), int(z // CELL)
+    for gx in range(cx0 - 1, cx0 + 2):
+        for gz in range(cz0 - 1, cz0 + 2):
+            for i in bgrid.get((gx, gz), ()):
+                o = buildings[i]["o"]
+                if point_in((x, z), o): return i, 0.0
+                d = min(seg_dist((x, z), o[k], o[(k + 1) % len(o)]) for k in range(len(o)))
+                if d < maxd and (best is None or d < best[1]): best = (i, d)
+    return best if best else (None, None)
+
+def street_in_front(mx, mz, nx, nz, maxd=45):
+    """Nearest street (or pedestrian mall) in front of a wall point: (distance to its edge, name, cls) or None."""
+    best = None
+    for a, b2, hw, cls, ri in segs_near(mx + nx * maxd * 0.5, mz + nz * maxd * 0.5, maxd * 0.6):
+        if cls not in (0, 1, 2, 3): continue
+        if cls == 2 and road_src[ri][4].get("service") in ("parking_aisle", "drive-through"): continue
+        f, _ = foot((mx, mz), a, b2)
+        vx, vz = f[0] - mx, f[1] - mz; d = math.hypot(vx, vz)
+        if d > maxd or d < 0.5 or (vx * nx + vz * nz) < 0.55 * d: continue
+        score = d + (6 if cls == 2 else 0)
+        if best is None or score < best[0]: best = (score, max(0.0, d - hw), road_src[ri][4].get("name"), cls)
+    return best
+edge_groups = collections.defaultdict(list)
+for (px, pz), cat, label, flags, own, astreet, kind in shop_src:
+    bi, dd = (own, 0.0) if own is not None else bld_at(px, pz)
+    if bi is None: continue
+    B = buildings[bi]
+    if B["a"] > 25000 or B["h"] < 2.8: continue
+    if in_campus(px, pz) and B["a"] > 1800 and not own: continue   # cafes inside big university halls: no street front
+    o = B["o"]; best = None
+    for k in range(len(o)):
+        a, b2 = o[k], o[(k + 1) % len(o)]
+        L = math.hypot(b2[0] - a[0], b2[1] - a[1])
+        if L < 2.8: continue
+        nx, nz = (b2[1] - a[1]) / L, -(b2[0] - a[0]) / L
+        mx, mz = (a[0] + b2[0]) / 2, (a[1] + b2[1]) / 2
+        if in_building(mx + nx * 0.8, mz + nz * 0.8): continue
+        st = street_in_front(mx, mz, nx, nz)
+        dp_ = seg_dist((px, pz), a, b2)
+        score = dp_ + (st[1] * 0.5 if st else 70) - (14 if st and astreet and st[2] == astreet else 0) - min(L, 20) * 0.15
+        if best is None or score < best[0]: best = (score, k, L, nx, nz, st)
+    if best is None: continue
+    _, k, L, nx, nz, st = best
+    a, b2 = o[k], o[(k + 1) % len(o)]
+    tx, tz = (b2[0] - a[0]) / L, (b2[1] - a[1]) / L
+    c = (px - a[0]) * tx + (pz - a[1]) * tz
+    if own is not None: c = L / 2
+    edge_groups[(bi, k)].append([max(0.3, min(L - 0.3, c)), cat, label, flags, kind, st[1] if st else 0.0])
+shops = []
+shop_pts = []
+for (bi, k), lst in edge_groups.items():
+    B = buildings[bi]; o = B["o"]
+    a, b2 = o[k], o[(k + 1) % len(o)]
+    L = math.hypot(b2[0] - a[0], b2[1] - a[1]); tx, tz = (b2[0] - a[0]) / L, (b2[1] - a[1]) / L
+    lst.sort(key=lambda r: r[0])
+    # one sign per name per facade
+    uniq = []
+    for r in lst:
+        if any(u[2] == r[2] for u in uniq): continue
+        uniq.append(r)
+    n = len(uniq)
+    if n * 2.6 > L - 0.4:   # too many for this wall: keep the named ones, spread evenly
+        uniq = sorted(uniq, key=lambda r: r[3] & 2)[:max(1, int((L - 0.4) // 2.6))]
+        uniq.sort(key=lambda r: r[0]); n = len(uniq)
+        for i, r in enumerate(uniq): r[0] = 0.2 + (L - 0.4) * (i + 0.5) / n
+    cuts = [0.2] + [(uniq[i][0] + uniq[i + 1][0]) / 2 for i in range(n - 1)] + [L - 0.2]
+    for i, r in enumerate(uniq):
+        c, cat, label, flags, kind, front = r
+        w = min(WANT_W[cat] if L > 9 else L - 0.4, cuts[i + 1] - cuts[i] - 0.3)
+        lo, hi = max(cuts[i] + 0.15, c - w / 2), min(cuts[i + 1] - 0.15, c + w / 2)
+        if hi - lo < w: # slide inside the cell
+            if lo == cuts[i] + 0.15: hi = min(cuts[i + 1] - 0.15, lo + w)
+            else: lo = max(cuts[i] + 0.15, hi - w)
+        if hi - lo < 2.4: continue
+        if lo < 1.0 or hi > L - 1.0: flags |= 4
+        if cat in (0, 1, 3) and front > 4.5 and not flags & 1 and rnd.random() < 0.35: flags |= 1
+        ax, az = a[0] + tx * lo, a[1] + tz * lo
+        bx, bz = a[0] + tx * hi, a[1] + tz * hi
+        shops.append([dm(ax), dm(az), dm(bx), dm(bz), cat, sid(label), flags, dm(B["h"]), dm(min(front, 30)), bi])
+        shop_pts.append(((ax + bx) / 2, (az + bz) / 2))
+SG = 50.0
+shop_grid = collections.defaultdict(int)
+for x, z in shop_pts: shop_grid[(int(x // SG), int(z // SG))] += 1
+def shop_density(x, z):
+    gx, gz = int(x // SG), int(z // SG)
+    return sum(shop_grid.get((gx + i, gz + j), 0) for i in (-1, 0, 1) for j in (-1, 0, 1))
+
+# ---- curbs and parking lanes along streets
+jpos_by_road = collections.defaultdict(list)   # road -> along-distances of its junctions with other streets
+for j in junctions:
+    for ri, k, ns in node_roads[j]:
+        if veh(ri): jpos_by_road[ri].append((nodes[j]["x"], nodes[j]["z"]))
+curbs = []
+park_runs = []
+STEP = 1.5
+for ri, (wid, p, cls, wdt, t) in enumerate(road_src):
+    if cls not in (0, 1) or t.get("bridge") == "yes" or t.get("tunnel") == "yes": continue
+    if not any(in_box(q) for q in p): continue
+    hw = wdt / 2
+    # along-distances of junctions on this road
+    cum = [0.0]
+    for k in range(1, len(p)): cum.append(cum[-1] + math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]))
+    total = cum[-1]
+    if total < 4: continue
+    js = []
+    for (jx, jz) in jpos_by_road.get(ri, ()):
+        bestd, bests = 1e9, 0
+        for k in range(len(p) - 1):
+            f, tt = foot((jx, jz), p[k], p[k + 1]); d = math.hypot(jx - f[0], jz - f[1])
+            if d < bestd: bestd, bests = d, cum[k] + tt * (cum[k + 1] - cum[k])
+        if bestd < 3: js.append(bests)
+    can_park = (cls == 1 and t.get("highway") != "service") or (cls == 0 and hw <= 6.0 and t.get("highway") in ("tertiary", "secondary"))
+    if t.get("parking:both") == "no" or t.get("parking:lane:both") == "no_parking": can_park = False
+    nsamp = max(2, int(total // STEP) + 1)
+    for side in (1, -1):
+        states = []
+        for si in range(nsamp):
+            s = min(total, si * STEP + STEP * 0.5)
+            k = 0
+            while k < len(p) - 2 and cum[k + 1] < s: k += 1
+            seg = cum[k + 1] - cum[k] or 1e-6
+            tt = (s - cum[k]) / seg
+            cx, cz = p[k][0] + (p[k + 1][0] - p[k][0]) * tt, p[k][1] + (p[k + 1][1] - p[k][1]) * tt
+            tx, tz = unit(p[k + 1][0] - p[k][0], p[k + 1][1] - p[k][1])
+            lx, lz = -tz * side, tx * side          # side +1: left of the polyline direction
+            ex, ez = cx + lx * hw, cz + lz * hw
+            st = 0
+            if in_box((ex, ez)) and not in_building(ex, ez, 0.2):
+                blocked = False
+                for a, b2, hw2, cls2, ri2 in segs_near(ex, ez):
+                    if ri2 == ri: continue
+                    d = seg_dist((ex, ez), a, b2)
+                    if cls2 in (0, 1, 2, 7, 8) and d < hw2 + 0.5: blocked = True; break
+                    if cls2 in (3, 4, 5, 6) and d < hw2 + 0.2:
+                        ux, uz = unit(b2[0] - a[0], b2[1] - a[1])
+                        if abs(ux * tx + uz * tz) < 0.6: blocked = True; break
+                if not blocked: st = 1
+            if st == 1 and can_park and not any(abs(s - sj) < 9 for sj in js) and s > 6 and s < total - 6:
+                ok = True
+                for off in (0.7, 1.5, 2.3, 2.7):
+                    qx, qz = cx + lx * (hw + off), cz + lz * (hw + off)
+                    if not in_box((qx, qz)) or in_building(qx, qz, 0.4) or on_road(qx, qz, 0.25, (0, 1, 2, 3, 4, 5, 6, 7, 8), ri):
+                        ok = False; break
+                if ok and tree_near(cx + lx * (hw + 1.4), cz + lz * (hw + 1.4), 1.7): ok = False
+                if ok: st = 2
+            states.append(st)
+        # runs
+        i = 0
+        runs = []
+        while i < nsamp:
+            j = i
+            while j + 1 < nsamp and states[j + 1] == states[i]: j += 1
+            runs.append([states[i], i * STEP, min(total, (j + 1) * STEP)])
+            i = j + 1
+        for r in runs:   # short parking runs become plain curb
+            if r[0] == 2 and r[2] - r[1] < 9: r[0] = 1
+        merged = []
+        for r in runs:
+            if merged and merged[-1][0] == r[0]: merged[-1][2] = r[2]
+            else: merged.append(r)
+        for stt, s0, s1 in merged:
+            if stt == 0 or s1 - s0 < 1.2: continue
+            park = 0
+            if stt == 2:
+                mx, mz = p[0]
+                k = 0
+                sm = (s0 + s1) / 2
+                while k < len(p) - 2 and cum[k + 1] < sm: k += 1
+                tt = (sm - cum[k]) / ((cum[k + 1] - cum[k]) or 1e-6)
+                mx, mz = p[k][0] + (p[k + 1][0] - p[k][0]) * tt, p[k][1] + (p[k + 1][1] - p[k][1]) * tt
+                dens = shop_density(mx, mz)
+                occ = 0.8 if dens >= 4 else 0.3 if in_campus(mx, mz) else 0.5
+                park = max(1, min(9, int(round(occ * 9 + rnd.uniform(-1.5, 1.5)))))
+                park_runs.append((ri, side, s0, s1, dens))
+            curbs.extend([ri, side, dm(s0), dm(s1), park])
+
+# ---- small street furniture
+hydrants, cans, boxes, meters = [], [], [], []
+furn_pts = collections.defaultdict(list)
+def furn_free(x, z, r=1.0):
+    gk = (int(x // 10), int(z // 10))
+    for gx in (gk[0] - 1, gk[0], gk[0] + 1):
+        for gz in (gk[1] - 1, gk[1], gk[1] + 1):
+            for (fx, fz) in furn_pts.get((gx, gz), ()):
+                if (fx - x) ** 2 + (fz - z) ** 2 < r * r: return False
+    return True
+def furn_add(lst, x, z, yaw):
+    furn_pts[(int(x // 10), int(z // 10))].append((x, z))
+    lst.extend([dm(x), dm(z), int(round(yaw * 1000))])
+for x, z in stop_pts + bus_pts: furn_pts[(int(x // 10), int(z // 10))].append((x, z))
+def road_point(ri, s, side, off):
+    p = road_src[ri][1]
+    acc = 0.0
+    for k in range(len(p) - 1):
+        L = math.hypot(p[k + 1][0] - p[k][0], p[k + 1][1] - p[k][1])
+        if acc + L >= s or k == len(p) - 2:
+            tt = max(0, min(1, (s - acc) / (L or 1e-6)))
+            tx, tz = unit(p[k + 1][0] - p[k][0], p[k + 1][1] - p[k][1])
+            lx, lz = -tz * side, tx * side
+            cx, cz = p[k][0] + (p[k + 1][0] - p[k][0]) * tt, p[k][1] + (p[k + 1][1] - p[k][1]) * tt
+            return cx + lx * off, cz + lz * off, math.atan2(lz, lx)
+        acc += L
+    return None
+# OSM hydrants and bins first
+osm_bins = set()
+for e in pe:
+    t = e.get("tags", {})
+    if e["type"] != "node": continue
+    x, z = proj(e["lat"], e["lon"])
+    if not in_box((x, z)): continue
+    if t.get("emergency") == "fire_hydrant" and furn_free(x, z, 0.8): furn_add(hydrants, x, z, rnd.uniform(0, 6.28))
+    elif t.get("amenity") in ("waste_basket", "recycling") and t.get("recycling_type") != "centre" and furn_free(x, z, 0.8):
+        osm_bins.add(e["id"]); furn_add(cans, x, z, rnd.uniform(0, 6.28))
+for nd_id, n in nodes.items():
+    if n["tags"].get("amenity") == "waste_basket" and nd_id not in osm_bins and in_box((n["x"], n["z"])) and furn_free(n["x"], n["z"], 0.8):
+        furn_add(cans, n["x"], n["z"], rnd.uniform(0, 6.28))
+# hydrants every ~100 m along street kerbs, meters along commercial parking lanes, bins and news boxes near shops
+curb_by_road = collections.defaultdict(list)
+for i in range(0, len(curbs), 5): curb_by_road[curbs[i]].append(curbs[i:i + 5])
+for ri, lst in curb_by_road.items():
+    hw = road_src[ri][3] / 2
+    for _, side, s0, s1, park in lst:
+        s0, s1 = s0 / 10, s1 / 10
+        off = hw + (2.4 if park else 0) + 0.65
+        s = s0 + rnd.uniform(8, 60)
+        while s < s1 - 3:
+            q = road_point(ri, s, side, off)
+            if q and free_spot(q[0], q[1], 0.35) and not tree_near(q[0], q[1], 1.0) and furn_free(q[0], q[1], 6):
+                furn_add(hydrants, q[0], q[1], q[2])
+                s += rnd.uniform(90, 140)
+            else: s += 7
+        if park:
+            q = road_point(ri, (s0 + s1) / 2, side, hw + 1.2)
+            if q and shop_density(q[0], q[1]) >= 4:
+                s = s0 + 4.5
+                while s < s1 - 2:
+                    q = road_point(ri, s, side, hw + 2.4 + 0.45)
+                    if q and free_spot(q[0], q[1], 0.25) and not tree_near(q[0], q[1], 0.7) and furn_free(q[0], q[1], 0.9):
+                        furn_add(meters, q[0], q[1], q[2])
+                    s += 6.4
+for i, (sx, sz) in enumerate(shop_pts):
+    if i % 3: continue
+    nr = nearest_road(sx, sz, 30, (0, 1))
+    if not nr: continue
+    d, f, a, b2, hw, cls, ri = nr
+    ux, uz = unit(sx - f[0], sz - f[1])
+    for off in (hw + 3.2, hw + 1.0, hw + 4.2):
+        x, z = f[0] + ux * off, f[1] + uz * off
+        tx, tz = unit(b2[0] - a[0], b2[1] - a[1])
+        x += tx * rnd.uniform(-2, 2); z += tz * rnd.uniform(-2, 2)
+        if free_spot(x, z, 0.35) and not on_road(x, z, 0.2, (4, 5, 6)) and furn_free(x, z, 3) and not tree_near(x, z, 0.8):
+            furn_add(cans, x, z, math.atan2(-uz, -ux)); break
+for x, z, j in [(nodes[n]["x"], nodes[n]["z"], n) for n in junctions]:
+    if not in_box((x, z)) or shop_density(x, z) < 5 or rnd.random() > 0.45: continue
+    lg = legs_at(j)
+    if len(lg) < 3: continue
+    i = rnd.randrange(len(lg)); a, b2 = lg[i], lg[(i + 1) % len(lg)]
+    s = a[0] * b2[1] - a[1] * b2[0]
+    if abs(s) < 0.35: continue
+    px = x + a[0] * (b2[2] + 2.0) / abs(s) + b2[0] * (a[2] + 2.0) / abs(s)
+    pz = z + a[1] * (b2[2] + 2.0) / abs(s) + b2[1] * (a[2] + 2.0) / abs(s)
+    face = math.atan2(-a[1], -a[0])
+    for m in range(rnd.randint(2, 4)):
+        qx, qz = px + a[0] * (1.2 + m * 0.62), pz + a[1] * (1.2 + m * 0.62)
+        if free_spot(qx, qz, 0.3) and furn_free(qx, qz, 0.5): furn_add(boxes, qx, qz, math.atan2(b2[1], b2[0]))
+
+# ---- utility poles: mapped power lines, plus overhead distribution along some residential streets
+power = []
+for e in pe:
+    t = e.get("tags", {})
+    if e["type"] != "way" or t.get("power") not in ("line", "minor_line") or not e.get("geometry"): continue
+    pts = [proj(g["lat"], g["lon"]) for g in e["geometry"]]
+    kind = 1 if t.get("power") == "line" and (num(t.get("voltage")) or 0) >= 100000 else 0
+    run = []
+    for q in pts:
+        if in_box(q, 50): run.append(q)
+        elif len(run) >= 2: power.append([kind] + flat(run)); run = []
+        else: run = []
+    if len(run) >= 2: power.append([kind] + flat(run))
+for ri, (wid, p, cls, wdt, t) in enumerate(road_src):
+    if cls != 1 or not t.get("name") or t.get("highway") == "service": continue
+    h = (sum(ord(ch) * (i + 1) for i, ch in enumerate(t["name"])) * 7919 % 1000) / 1000.0
+    if h > 0.42: continue
+    if in_campus(p[0][0], p[0][1]) or shop_density(p[0][0], p[0][1]) >= 4: continue
+    hw = wdt / 2; side = 1 if h < 0.21 else -1
+    cum = 0.0; total = sum(math.hypot(p[k + 1][0] - p[k][0], p[k + 1][1] - p[k][1]) for k in range(len(p) - 1))
+    if total < 70: continue
+    s = rnd.uniform(4, 20); run = []
+    while s < total - 4:
+        q = road_point(ri, s, side, hw + 3.4)
+        ok = q and in_box((q[0], q[1])) and not in_building(q[0], q[1], 1.0) and not on_road(q[0], q[1], 0.6, (0, 1, 2, 3, 4, 5, 6, 7, 8)) and not tree_near(q[0], q[1], 1.6)
+        if ok: run.append((q[0], q[1])); s += rnd.uniform(34, 42)
+        else:
+            if len(run) >= 2: power.append([0] + flat(run))
+            run = []; s += 6
+    if len(run) >= 2: power.append([0] + flat(run))
+
+street = {"names": snames, "shops": shops, "signals": signals, "stops": stops, "blades": blades, "bus": bus,
+          "hydrants": hydrants, "cans": cans, "boxes": boxes, "meters": meters, "curbs": curbs, "power": power}
+print(f"street: shops {len(shops)} signals {len(signals)} stops {len(stops)//4} blades {len(blades)//6} bus {len(bus)//5} "
+      f"hydrants {len(hydrants)//3} cans {len(cans)//3} boxes {len(boxes)//3} meters {len(meters)//3} curb runs {len(curbs)//5} "
+      f"park runs {len(park_runs)} power lines {len(power)}")
+
 # ---------------------------------------------------------------- emit
 arch_names = list(ARCHETYPES.keys())
 out_b = []
@@ -492,6 +1137,7 @@ world = {
     "trees": [c for t in trees for c in t],
     "props": props,
     "places": places,
+    "street": street,
 }
 os.makedirs(os.path.join(ROOT, "data"), exist_ok=True)
 s = json.dumps(world, separators=(",", ":"))

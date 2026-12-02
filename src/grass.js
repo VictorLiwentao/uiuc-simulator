@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { U, fogify } from './env.js';
 import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
+import { parkingStrips } from './streetlife.js';
 
 const PRESETS = {
   high: {
@@ -270,7 +271,7 @@ function grassMaterial(far, shared, own) {
 }
 
 // ------------------------------------------------------------------ spatial index of everything that blocks or shapes lawn
-const T_AREA = 0, T_ROAD = 1, T_BLDG = 2, T_WATER = 3, T_RAIL = 4, T_TRI = 5;
+const T_AREA = 0, T_ROAD = 1, T_BLDG = 2, T_WATER = 3, T_RAIL = 4, T_TRI = 5, T_PARK = 6;
 class FeatureIndex {
   constructor(world, tris) {
     this.w = world; this.G = 100; this.cells = new Map();
@@ -291,6 +292,7 @@ class FeatureIndex {
     (world.water || []).forEach((w, i) => add(T_WATER, i, w[1], Math.max(1.5, w[0] / 20) + 1));
     (world.rail || []).forEach((f, i) => add(T_RAIL, i, f, 3));
     tris.forEach((f, i) => add(T_TRI, i, f, 0));
+    this.park = parkingStrips(world); this.park.forEach(([f, hw], i) => add(T_PARK, i, f, hw + 1)); // no grass in parking lanes
   }
   query(x0, z0, x1, z1) {
     const G = this.G, set = new Set();
@@ -503,6 +505,7 @@ export class Grass {
       else if (type === T_WATER) { const r = w.water[i]; R.polyline(r[1], Math.max(1.5, r[0] / 20) + 0.1, 0); }
       else if (type === T_RAIL) R.polyline(w.rail[i], 1.7, 0);
       else if (type === T_TRI) R.poly([this.tris[i]], 0);
+      else if (type === T_PARK) { const [f, hw] = this.index.park[i]; R.polyline(f, hw, 0); }
       if ((job.k & 15) === 0 && performance.now() - t0 > budget) break;
     }
     job.ms += performance.now() - t0;

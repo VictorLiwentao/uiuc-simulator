@@ -89,6 +89,8 @@ export class Activities {
     this.gust = { t: 5, on: 0, str: 0, dir: new THREE.Vector2(0.75, 0.66) };
     this.inMorrow = false;
     this.cooldown = 0;
+    // other modules (quests, mini-games) add interaction prompts here: (pos) => null | { d, label, onInteract() }
+    this.extra = [];
   }
   nearestOnOutline(outer, x, z) {
     let best = outer[0], bd = 1e9;
@@ -128,7 +130,7 @@ export class Activities {
     const out = [];
     for (const it of this.fixed) { const d = Math.hypot(it.x - P.x, it.z - P.z); if (d < it.r) out.push({ ...it, d }); }
     const sq = this.squirrels.nearestFeedable(P.x, P.z);
-    if (sq) out.push({ id: 'squirrel', sq, d: Math.hypot(sq.x - P.x, sq.z - P.z) - 0.5, label: `Offer a peanut to ${sq.pinto ? 'Pinto Bean' : sq.name}` });
+    if (sq) out.push({ id: 'squirrel', sq, d: Math.hypot(sq.x - P.x, sq.z - P.z) - 0.5, label: `Offer a pecan to ${sq.pinto ? 'Pinto Bean' : sq.name}` });
     if (this.frisbee.state === 'ground' && Math.hypot(this.frisbee.pos.x - P.x, this.frisbee.pos.z - P.z) < 1.6) out.push({ id: 'frisbee', d: 0, label: 'Pick up the frisbee' });
     if (this.koi && Math.hypot(this.koiC[0] - P.x, this.koiC[1] - P.z) < 30) {
       // near the pond edge
@@ -137,12 +139,14 @@ export class Activities {
     }
     const bk = this.bgrid.get(Math.floor(P.x / 20) + ',' + Math.floor(P.z / 20));
     if (bk) for (const [x, z] of bk) { const d = Math.hypot(x - P.x, z - P.z); if (d < 1.4) { out.push({ id: 'bench', x, z, d: d + 0.3, label: 'Sit on the bench' }); break; } }
-    if (!out.length && this.mainQuad && !this.g.player.sitting && this.stillT > 1.2 && Collision.pip(P.x, P.z, this.mainQuad) && this.g.surface && this.g.surface.kind(P.x, P.z) === 'grass') out.push({ id: 'lawn', d: 9, label: 'Sit on the lawn and read for a while' });
+    for (const f of this.extra) { const c = f(P); if (c) out.push(c); }
+    if (!out.length && this.mainQuad && !this.g.player.sitting && !this.g.player.riding && !this.g.player.boarding && this.stillT > 1.2 && Collision.pip(P.x, P.z, this.mainQuad) && this.g.surface && this.g.surface.kind(P.x, P.z) === 'grass') out.push({ id: 'lawn', d: 9, label: 'Sit on the lawn and read for a while' });
     out.sort((a, b) => a.d - b.d);
     return out[0] || null;
   }
   interact(it) {
     const g = this.g, P = g.player;
+    if (it.onInteract) { it.onInteract(it); return; }
     switch (it.id) {
       case 'squirrel': this.squirrels.feed(it.sq); break;
       case 'lincoln':

@@ -178,6 +178,15 @@ export class Traffic {
         const dpx = P.x - a.x, dpz = P.z - a.z, dp = Math.hypot(dpx, dpz);
         const ahead = (dpx * Math.sin(a.yaw) + dpz * Math.cos(a.yaw));
         a.stop = low && (kind === 'car' || kind === 'bus') && dp < 9 && ahead > 0 && ahead < 9 ? 0.5 : Math.max(0, a.stop - dt);
+        if (kind === 'car' || kind === 'bus') {
+          const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw);
+          if (this.g.street && this.g.street.redAt && this.g.street.redAt(a.x, a.z, fx, fz)) a.stop = Math.max(a.stop, 0.1); // red light
+          // keep a gap behind the vehicle ahead in the same lane
+          for (const K2 of [this.kinds.car, this.kinds.bus]) for (const b of K2.agents) {
+            if (b === a) continue; const dx = b.x - a.x, dz = b.z - a.z, fwd = dx * fx + dz * fz;
+            if (fwd > 0 && fwd < (kind === 'bus' || b.kind === 'bus' ? 13 : 7.5) && Math.abs(dx * fz - dz * fx) < 1.6 && (fx * Math.sin(b.yaw) + fz * Math.cos(b.yaw)) > 0.7) { a.stop = Math.max(a.stop, 0.1); break; }
+          }
+        }
         this.advance(a, dt); this.posOn(a);
         a.phase += a.v * dt * (kind === 'ped' ? 4.2 : 0) * (a.stop > 0 ? 0 : 1);
         if (low && dp < (kind === 'ped' ? 0.6 : kind === 'bike' ? 1.0 : kind === 'car' ? 2.2 : 3.2) && a.stop <= 0 && kind !== 'ped') this.acts.hitBy(kind, a);

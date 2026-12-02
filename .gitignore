@@ -7,3 +7,8 @@ data/world.json
 docs/campus-simulator-guide/
 promo/
 .wrangler/
+data/pois.json
+data/dem/
+data/terrain.bin
+data/terrain.json
+__pycache__/

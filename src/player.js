@@ -141,6 +141,17 @@ export class Leaner {
   }
 }
 
+// Sit the character on the bike: hips on the saddle (y 0.86, z -0.22), feet circling the crank (0, 0.36, -0.05),
+// hands on the bars (y 0.98, z 0.34). Shared by the player and other players.
+export function poseRider(char, ridePhase, t, standing = false) {
+  char.root.position.set(0, 0.24, -0.1);
+  char.root.rotation.x = standing ? 0.12 : 0;
+  char.pose(ridePhase * 0.5, 0, t, 0, 0.62);
+  char.legs.forEach((g, i) => { const p = ridePhase * 0.5 + i * Math.PI; g.hip.rotation.x = -0.85 + Math.sin(p) * 0.42; g.knee.rotation.x = 1.4 + Math.cos(p) * 0.38; });
+  char.arms.forEach(a => { a.sh.rotation.x = -1.2; a.sh.rotation.z = a.s * 0.12; a.el.rotation.x = -0.25; });
+  char.chest.rotation.x = 0.42;
+}
+
 export function buildBike() {
   const g = new THREE.Group(); g.name = 'bike';
   const frameM = mat('#ff5f05', 0.4, 0.5), dark = mat('#1e1f22', 0.6, 0.2), tire = mat('#141414', 0.9), steel = mat('#b8bcc0', 0.3, 0.9);
@@ -680,14 +691,7 @@ export class Player {
     if (this.riding) {
       this.ridePhase = (this.ridePhase || 0) + moved / 0.34;
       for (const w of this.bike.userData.wheels) w.rotation.x = this.ridePhase;
-      // stand on the pedals when sprinting
-      this.char.root.rotation.x = this.speed > 11.5 ? 0.12 : 0;
-      this.char.root.position.set(0, -0.12, -0.12);
-      this.char.pose(this.ridePhase * 0.5, 0, this.t, 0, 0.62);
-      // pedal: legs rotate
-      this.char.legs.forEach((g, i) => { const p = this.ridePhase * 0.5 + i * Math.PI; g.hip.rotation.x = -1.1 + Math.sin(p) * 0.45; g.knee.rotation.x = 1.3 + Math.cos(p) * 0.4; });
-      this.char.arms.forEach(a => { a.sh.rotation.x = -1.0; a.el.rotation.x = -0.3; });
-      this.char.chest.rotation.x = 0.3;
+      poseRider(this.char, this.ridePhase, this.t, this.speed > 11.5); // lean in, standing on the pedals when sprinting
       this.obj.rotation.z = 0;
     } else {
       this.char.root.position.set(0, 0, 0); this.char.root.rotation.x = 0;

@@ -191,7 +191,8 @@ input[type=range] { width: calc(200px * var(--s)); }
   #mini .loc { font-size: calc(13.5px * var(--s)); margin-top: 8px; }
   #mini #speedo { right: auto; left: calc(118px + 8px); bottom: 0; padding: 2px 9px; } #mini #speedo b { font-size: calc(15px * var(--s)); }
   #banner { top: 31vh; } #banner .bt { font-size: 30px; }
-  #toasts { left: 10px; right: 10px; top: auto; bottom: calc(260px + var(--sab)); align-items: stretch; }
+  #toasts { left: 10px; right: 10px; top: auto; bottom: calc(318px + var(--sab)); align-items: stretch; }
+  #prompt { bottom: calc(252px + var(--sab)); max-width: calc(100vw - 170px); }   /* above the touch buttons, clear of the social ones on the right */
   #goal { top: calc(96px + var(--sat)); right: calc(10px + var(--sar)); max-width: 54vw; }
   #goal .gt { font-size: calc(14px * var(--s)); } #goal .gk { font-size: calc(10px * var(--s)); }
   #celebrate .band { padding: 14px 24px; } #celebrate { top: 26%; }
@@ -213,7 +214,7 @@ export class HUD {
       <div id="mini"><div class="mapbox"><canvas width="408" height="408"></canvas><div id="speedo"><b>0</b><span>mph</span></div></div><div class="loc"></div><div class="clock"></div><div class="peers"></div></div>
       <div id="prompt" class="panel"></div>
       <div id="toasts"></div>
-      <div id="hint">${isTouch ? '' : [['W A S D', 'Move'], ['Shift', 'Run'], ['E', 'Interact'], ['B', 'Bike'], ['V', 'Board'], ['M', 'Map'], ['J', 'Journal'], ['Esc', 'Menu']].map(([k, v]) => `<span class="hk">${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')} ${v}</span>`).join('')}</div>
+      <div id="hint">${isTouch ? '' : [['W A S D', 'Move'], ['Shift', 'Run'], ['E', 'Interact'], ['B', 'Bike'], ['V', 'Board'], ['M', 'Map'], ['J', 'Journal'], ['N', 'Online'], ['Esc', 'Menu']].map(([k, v]) => `<span class="hk">${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')} ${v}</span>`).join('')}</div>
       <div id="lockhint">Click to look around with the mouse · Esc to free it</div>
       <button id="menubtn"><span class="ic">☰</span>Menu${isTouch ? '' : ' <kbd>Esc</kbd>'}</button>`;
     document.body.appendChild(root);

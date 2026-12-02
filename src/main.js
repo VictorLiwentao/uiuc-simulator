@@ -24,8 +24,16 @@ import { Surface } from './surface.js';
 import { PostFX } from './postfx.js';
 import { Collectibles } from './collectibles.js';
 import { Stats } from './stats.js';
+import { StreetLife } from './streetlife.js';
+import { Fun } from './fun/index.js';
+import { Social } from './social/index.js';
 import { Tracker } from './tracker.js';
+import { installTerrainShaders, Terrain } from './terrain.js';
 import { buildLandmarks, preload as preloadLandmarks } from './landmarks/index.js';
+
+// real ground relief (?flat turns it off); the shader patch must be in place before anything compiles
+const TERRAIN = !params.has('flat');
+if (TERRAIN) installTerrainShaders();
 
 const setLoad = (f, m) => window.__setLoad && window.__setLoad(f, m);
 const yieldFrame = () => new Promise(r => requestAnimationFrame(() => r()));
@@ -55,7 +63,8 @@ async function boot() {
   else env.setClock(localStorage.getItem('uiuc.clock') || 'real'); // Champaign's real time unless the player chose otherwise
 
   setLoad(0.7, 'Laying the lawns and sidewalks…'); await yieldFrame();
-  const ground = buildGround(world, scene, quality);
+  const terrain = new Terrain(TERRAIN ? world.terrain : null); terrain.setEnabled(TERRAIN);
+  const ground = buildGround(world, scene, quality, terrain);
   setLoad(0.78, 'Raising ten thousand buildings…'); await yieldFrame();
   const hiddenIds = await preloadLandmarks();
   const buildings = buildBuildings(world, scene, new Set(hiddenIds));
@@ -75,7 +84,7 @@ async function boot() {
   player.pos.set(SPAWN.x, 0, SPAWN.z); player.facing = SPAWN.yaw; rig.yaw = SPAWN.yaw;
   trees.update(player.pos, true);
 
-  const game = { THREE, renderer, post, scene, camera, env, world, ground, buildings, collision, trees, props, landmarks, input, player, rig, quality, scaler, state: 'title', t: 0 };
+  const game = { THREE, renderer, post, scene, camera, env, world, terrain, ground, buildings, collision, trees, props, landmarks, input, player, rig, quality, scaler, state: 'title', t: 0 };
   if (typeof __DEV__ === 'undefined' || __DEV__ || params.has('debug')) window.game = game;
   const hud = game.hud = new HUD(game);
   const acts = game.activities = new Activities(game);
@@ -94,6 +103,9 @@ async function boot() {
   collision.passable = (x, z) => game.surface.road(x, z) >= 0; // bridges
   const collect = game.collect = new Collectibles(game);
   const stats = game.stats = new Stats(game);
+  const street = game.street = new StreetLife(game);
+  const fun = game.fun = new Fun(game);
+  const social = game.social = new Social(game);
   const tracker = game.tracker = new Tracker(game);
   let lastStep = 0, wasGround = true;
 
@@ -143,12 +155,18 @@ async function boot() {
     tracker.update(dt);
     collect.update(dt);
     stats.update(dt);
+    street.update(dt, focus);
+    fun.update(dt);
+    social.update(dt);
     music.update(dt);
     hud.update(dt);
     input.endFrame();
     const every = quality.shadowEvery || 1;
     renderer.shadowMap.autoUpdate = false;
     if (frame % every === 0) renderer.shadowMap.needsUpdate = true;
+    // the land is drawn relative to the player (or the title camera); keep the camera above the ground it sees
+    terrain.update(focus.x, focus.z); ground.update(focus.x, focus.z);
+    if (terrain.k) { const w = terrain.warp(camera.position.x, camera.position.z) + 0.45; if (camera.position.y < w) camera.position.y = w; }
     post.render(dt);
   }
   function loop() {

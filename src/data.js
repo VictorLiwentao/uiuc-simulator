@@ -16,9 +16,11 @@ export async function loadWorld(onProgress) {
       onProgress(Math.min(got / total, 1));
     }
     const blob = new Blob(chunks);
-    const text = await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text();
-    out[f.name.replace('.json.gz', '')] = JSON.parse(text);
+    const body = new Response(blob.stream().pipeThrough(new DecompressionStream('gzip')));
+    if (f.name.endsWith('.bin.gz')) out[f.name.replace('.bin.gz', '')] = { grid: f.grid, buf: await body.arrayBuffer() };
+    else out[f.name.replace('.json.gz', '')] = JSON.parse(await body.text());
   }
+  if (out.terrain) out.world.terrain = out.terrain;
   return out.world;
 }
 
