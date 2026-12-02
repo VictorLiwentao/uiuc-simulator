@@ -51,7 +51,7 @@ export class Audio {
     const s = c.createBufferSource(); s.buffer = b; const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 1800; const g = c.createGain(); g.gain.value = 0.25;
     s.connect(f); f.connect(g); g.connect(this.master); s.start(t);
   }
-  success() { [659, 784, 988, 1319].forEach((f, i) => setTimeout(() => this.blip(f, 0.18, 'sine', 0.1), i * 90)); }
+  success() { [659, 784, 988, 1319].forEach((f, i) => setTimeout(() => this.blip(f, 0.18, 'sine', 0.08), i * 90)); setTimeout(() => this.bell(1318.5, 0.12), 300); }
   thud() { this.blip(110, 0.25, 'sine', 0.3); }
   // continuous wind noise; set level 0..1
   wind(level) {
@@ -67,6 +67,32 @@ export class Audio {
     level = Math.max(level, this.windBase || 0); // weather sets a floor under the gusts
     this.windG.gain.setTargetAtTime(level * 0.5, c.currentTime, 0.3);
     this.windF.frequency.setTargetAtTime(300 + level * 900, c.currentTime, 0.3);
+  }
+  // a footstep: a short filtered noise tap shaped by the surface
+  step(kind = 'paved', gain = 1) {
+    const c = this.ctx; if (!c || c.state !== 'running') return; const t = c.currentTime;
+    if (!this.stepBuf) { const n = Math.floor(c.sampleRate * 0.12); this.stepBuf = c.createBuffer(1, n, c.sampleRate); const d = this.stepBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); }
+    const S = { grass: [700, 0.9, 0.05, 'lowpass'], paved: [1500, 1.2, 0.07, 'bandpass'], path: [1300, 1.1, 0.07, 'bandpass'], street: [1100, 1.0, 0.06, 'bandpass'], snow: [2600, 0.7, 0.09, 'highpass'] }[kind] || [1200, 1, 0.06, 'bandpass'];
+    const s = c.createBufferSource(); s.buffer = this.stepBuf; s.playbackRate.value = 0.85 + Math.random() * 0.3 * (kind === 'snow' ? 0.5 : 1);
+    const f = c.createBiquadFilter(); f.type = S[3]; f.frequency.value = S[0] * (0.9 + Math.random() * 0.2); f.Q.value = S[1];
+    const g = c.createGain(); g.gain.value = S[2] * gain;
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t);
+    if (kind === 'snow') { const s2 = c.createBufferSource(); s2.buffer = this.stepBuf; s2.playbackRate.value = 0.5; const g2 = c.createGain(); g2.gain.value = 0.04 * gain; s2.connect(g2); g2.connect(this.master); s2.start(t + 0.03); }
+  }
+  land() { this.step('paved', 2.2); this.blip(90, 0.12, 'sine', 0.12); }
+  // a soft UI tick for buttons
+  tick() { const c = this.ctx; if (!c || c.state !== 'running') return; this.blip(1500, 0.035, 'sine', 0.04); }
+  // a bicycle bell: two quick dings, bright inharmonic partials
+  bikeBell(gain = 1) {
+    const c = this.ensure(); if (!c) return;
+    for (const [when, f0] of [[0, 2680], [0.14, 2680]]) {
+      const t = c.currentTime + when, out = c.createGain(); out.gain.value = 0.11 * gain; out.connect(this.master);
+      for (const [r, a, d] of [[1, 1, 0.9], [1.51, 0.45, 0.6], [2.43, 0.3, 0.4], [0.5, 0.25, 0.7]]) {
+        const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = f0 * r;
+        const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + 0.003); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        o.connect(g); g.connect(out); o.start(t); o.stop(t + d + 0.05);
+      }
+    }
   }
   // continuous rain hiss; set level 0..1
   rain(level) {

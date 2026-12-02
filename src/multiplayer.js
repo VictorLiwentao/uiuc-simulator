@@ -2,7 +2,7 @@
 // introduce browsers to each other. No server, no accounts. Positions go straight between players, so players can see
 // each other's IP addresses: the setting explains this and turns it off.
 import * as THREE from 'three';
-import { Character, buildBike, LOOKS, loadLook, waveArm } from './player.js';
+import { Character, buildBike, LOOKS, loadLook, waveArm, Leaner } from './player.js';
 
 const APP_ID = 'uiuc-simulator.victorliwentao.github.io';
 const ROOM = 'campus-v1';     // bump when the message format changes
@@ -41,8 +41,9 @@ class Remote {
   constructor(scene, peerId) {
     this.peerId = peerId; this.name = ''; this.scene = scene;
     this.obj = new THREE.Group(); this.obj.name = 'remote'; this.obj.visible = false; scene.add(this.obj);
-    this.char = new Character(loadLook()); this.obj.add(this.char.root);
-    this.bike = buildBike(); this.bike.visible = false; this.obj.add(this.bike);
+    this.leanG = new THREE.Group(); this.obj.add(this.leanG); this.leaner = new Leaner();
+    this.char = new Character(loadLook()); this.leanG.add(this.char.root);
+    this.bike = buildBike(); this.bike.visible = false; this.leanG.add(this.bike);
     this.pos = new THREE.Vector3(); this.target = new THREE.Vector3(); this.vel = new THREE.Vector3();
     this.facing = 0; this.tFacing = 0; this.speed = 0; this.phase = 0; this.ride = 0; this.t = 0;
     this.riding = false; this.sitting = false; this.playing = false; this.wave = 0; this.seen = 0; this.has = false;
@@ -80,6 +81,7 @@ class Remote {
     const moved = Math.hypot(this.pos.x - px, this.pos.z - pz);
     this.obj.position.copy(this.pos); this.obj.rotation.y = Math.PI - this.facing;
     this.bike.visible = this.riding;
+    this.leaner.update(dt, this.facing, moved / Math.max(dt, 1e-3), this.riding, this.leanG, this.riding ? this.bike.userData.wheels[1] : null);
     const C = this.char;
     if (this.riding) {
       this.ride += moved / 0.34;
@@ -92,7 +94,7 @@ class Remote {
     } else {
       C.root.position.set(0, 0, 0);
       this.phase += moved / (this.speed > 3.5 ? 2.3 : 1.45) * Math.PI * 2;
-      const walk = 2.4, run = 6.2, s = this.speed;
+      const walk = 3.0, run = 7.0, s = this.speed;
       const s01 = Math.min(2, s / walk > 1 ? 1 + (s - walk) / (run - walk) : s / walk);
       C.pose(this.phase, s01, this.t, this.pos.y > 0.05 ? 1 : 0, this.sitting ? 1 : 0);
       if (this.wave > 0) { this.wave -= dt; waveArm(C, Math.max(0, this.wave)); }
@@ -139,7 +141,11 @@ export class Multiplayer {
         const r = this.get(peerId), first = !r.name; r.setProfile(p);
         if (first) this.g.hud.toast(escapeHTML(r.name), 'is on campus too. Press H to wave.', 3600);
       });
-      em.onMessage((m, { peerId }) => { const r = this.peers.get(peerId); if (r && m && m.k === 'wave') r.wave = 2; });
+      em.onMessage((m, { peerId }) => {
+        const r = this.peers.get(peerId); if (!r || !m) return;
+        if (m.k === 'wave') r.wave = 2;
+        if (m.k === 'bell') { const d = r.pos.distanceTo(this.g.player.pos); if (d < 45) this.g.activities.audio.bikeBell(Math.max(0.15, 1 - d / 45)); }
+      });
       room.onError((e) => {
         if (e && e.code === 'room-full' && this.shard < 8) { this.shard++; this.leave(true); this.join(); }
       });
@@ -163,6 +169,7 @@ export class Multiplayer {
     if (!r) { r = new Remote(this.g.scene, peerId); this.peers.set(peerId, r); }
     return r;
   }
+  bell() { if (this.room) this.sendEmote('bell'); }
   profile() { return { n: this.name, l: this.g.player.char.look }; }
   setName(n) {
     n = cleanName(n) || this.name; if (n === this.name) return;

@@ -119,6 +119,7 @@ export function landmarkMaterial(opts = {}) {
         if (uKind < 3.5) baseC = surfacePattern(baseC, fuv, uKind, 0.0, pr);
         else if (uKind > 5.5) { float r = fract(vLW.y * 5.0 + nz(fuv * vec2(4.0, 1.0)) * 0.3); baseC *= 0.86 + 0.14 * smoothstep(0.0, 0.3, r); baseC *= 0.92 + 0.12 * nz(fuv * 6.0); }
         else if (uKind > 4.5) baseC *= 0.9 + 0.15 * fbm3(fuv * 0.8);
+        if (an.y < 0.8) baseC *= mix(0.74, 1.0, smoothstep(0.0, 1.6, vLW.y)); // contact shading at the wall base
         float wR = roughness;
         baseC = weatherSurface(baseC, wR, vLW.xz, normalize(vLN).y, uKind > 3.5 && uKind < 4.5 ? 0.5 : 1.0);
         diffuseColor.rgb = baseC;`)

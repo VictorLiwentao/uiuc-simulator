@@ -6,7 +6,8 @@ export class CameraRig {
     this.cam = camera; this.collision = collision;
     this.yaw = 0; this.pitch = 0.12; this.dist = 4.6; this.targetDist = 4.6; this.cur = 4.6;
     this.fovBase = 55; this.fovKick = 0; this.mode = 'follow';
-    this.tmp = new THREE.Vector3(); this.look = new THREE.Vector3();
+    this.tmp = new THREE.Vector3(); this.look = new THREE.Vector3(); this.headS = new THREE.Vector3(); this.hasHead = false;
+    this.follow = localStorage.getItem('uiuc.follow') !== '0';
   }
   update(dt, input, player, sprinting) {
     const s = 0.0024 * input.sens;
@@ -15,7 +16,15 @@ export class CameraRig {
     this.pitch = Math.max(-0.5, Math.min(1.25, this.pitch));
     this.targetDist = Math.max(1.6, Math.min(player.riding ? 12 : 10, this.targetDist + input.zoom * 0.6));
     const want = player.riding ? Math.max(this.targetDist, 5.8) : this.targetDist;
-    const head = this.tmp.set(player.pos.x, player.pos.y + (player.riding ? 1.75 : 1.6), player.pos.z);
+    // swing gently behind a moving player when the mouse/touch hasn't been used for a moment
+    if (this.follow && performance.now() - input.lastLook > 1500 && player.speed > 1.2 && !player.sitting) {
+      let d = player.facing - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
+      if (Math.abs(d) < 2.3) this.yaw += d * Math.min(1, dt * (player.riding ? 1.5 : 0.9) * Math.min(1, player.speed / 4));
+    }
+    const raw = this.tmp.set(player.pos.x, player.pos.y + (player.riding ? 1.75 : 1.6), player.pos.z);
+    if (!this.hasHead || this.headS.distanceTo(raw) > 6) { this.headS.copy(raw); this.hasHead = true; }
+    else this.headS.lerp(raw, 1 - Math.exp(-dt * 16));
+    const head = this.headS;
     // shoulder offset to the right
     const rx = Math.cos(this.yaw), rz = Math.sin(this.yaw);
     const sh = 0.45;

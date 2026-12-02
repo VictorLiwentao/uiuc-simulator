@@ -27,11 +27,19 @@ const CSS = `
 .toast { padding: 10px 16px; font-size: 15px; max-width: 320px; animation: tin 0.4s ease; }
 .toast .tt { font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; opacity: 0.62; margin-bottom: 3px; }
 @keyframes tin { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
-#status { position: absolute; left: 50%; top: calc(14px + var(--sat)); transform: translateX(-50%); font-size: 15px; text-align: center; text-shadow: 0 1px 10px rgba(0,0,0,0.7); }
+#status { position: absolute; left: 50%; top: calc(84px + var(--sat)); transform: translateX(-50%); font-size: 15px; text-align: center; text-shadow: 0 1px 10px rgba(0,0,0,0.7); }
 #status .big { font-size: 34px; letter-spacing: 0.04em; }
 #hint { position: absolute; right: calc(16px + var(--sar)); bottom: calc(30px + var(--sab)); font-size: 12px; opacity: 0.62; text-align: right; line-height: 1.6; text-shadow: 0 1px 8px rgba(0,0,0,0.7); }
 .modal { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 50; pointer-events: auto; background: rgba(8,14,28,0.35); }
 .modal .panel { padding: 26px 30px; width: min(520px, 92vw); max-height: 86vh; overflow: auto; }
+.modal .panel.wide { width: min(860px, 94vw); }
+.spots { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-top: 14px; }
+.spot { text-align: left; padding: 10px 12px; border: 1px solid rgba(244,234,216,0.18); border-radius: 4px; background: rgba(244,234,216,0.04); transition: background 0.15s, border-color 0.15s; }
+.spot:hover, .spot:focus-visible { background: rgba(201,163,92,0.16); border-color: rgba(201,163,92,0.7); outline: none; }
+.spot b { display: block; font-weight: 400; font-size: 17px; color: #f4ead8; }
+.spot span { display: block; font-size: 13px; opacity: 0.62; margin-top: 2px; }
+.spot.hi { border-color: rgba(255,95,5,0.6); }
+#fullmap canvas { cursor: pointer; }
 .modal h2 { margin: 0; font-weight: 400; font-size: 28px; letter-spacing: 0.03em; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 12px 0; font-size: 16px; }
 .row .opts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
@@ -73,6 +81,7 @@ input[type=range] { accent-color: #c9a35c; width: 180px; }
   #journal { right: 10px; left: 10px; width: auto; top: calc(160px + var(--sat)); transform: none; max-height: 50vh; overflow: auto; }
   #banner { top: calc(170px + var(--sat)); } #banner .bt { font-size: 30px; }
 }
+#lockhint { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); font-size: 14px; letter-spacing: 0.04em; opacity: 0; transition: opacity 0.5s; text-shadow: 0 1px 10px rgba(0,0,0,0.9); pointer-events: none; }
 #menubtn { position: absolute; right: calc(16px + var(--sar)); top: calc(16px + var(--sat)); pointer-events: auto; font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.7; padding: 6px 10px; text-shadow: 0 1px 8px rgba(0,0,0,0.7); }
 `;
 
@@ -87,7 +96,8 @@ export class HUD {
       <div id="mini"><canvas width="352" height="352"></canvas><div class="loc"></div><div class="clock"></div><div class="peers"></div></div>
       <div id="prompt" class="panel"></div>
       <div id="toasts"></div>
-      <div id="hint">${isTouch ? '' : 'WASD walk · Shift run · Space jump · E interact · B bike<br>F throw frisbee · H wave · M map · J journal · Esc menu'}</div>
+      <div id="hint">${isTouch ? '' : 'WASD walk · Shift run · Space jump (bell on bike) · E interact · B bike<br>F frisbee · H wave · T next goal · M map · J journal · Esc menu'}</div>
+      <div id="lockhint">Click to look around with the mouse · Esc to free it</div>
       <button id="menubtn">Menu</button>`;
     document.body.appendChild(root);
     this.flyLabel = document.createElement('div'); this.flyLabel.id = 'flylabel'; document.body.appendChild(this.flyLabel);
@@ -99,6 +109,8 @@ export class HUD {
     this.placeTimer = 0; this.curPlace = null; this.bannerTimer = 0; this.seen = new Set();
     this.promptText = '';
     document.getElementById('btn-play').addEventListener('click', () => this.startPlay());
+    document.getElementById('btn-where').addEventListener('click', () => this.g.spawns.openPicker('Where to start', (s) => this.startPlay(s)));
+    document.getElementById('btn-continue').addEventListener('click', () => { const l = this.g.spawns.last(); this.startPlay(l); });
     document.getElementById('btn-custom').addEventListener('click', () => this.openCustomize());
     document.getElementById('btn-settings').addEventListener('click', () => this.openSettings());
     addEventListener('keydown', (e) => {
@@ -108,15 +120,20 @@ export class HUD {
       if (!document.pointerLockElement && this.g.state === 'play' && !this.modalOpen && !isTouch) { /* stays in play; click to re-lock */ }
     });
     if (game.input.touchRoot) game.input.showTouch(false);
+    // a soft tick on every button
+    document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('button')) game.activities && game.activities.audio.tick(); }, true);
   }
 
   // ---------------------------------------------------------------- menus
   showMenu() {
+    const last = this.g.spawns && this.g.spawns.last(), bc = document.getElementById('btn-continue');
+    if (last) { bc.textContent = last.name ? `Continue near ${last.name}` : 'Continue where you left off'; bc.classList.remove('hidden'); }
     document.getElementById('loadwrap').classList.add('hidden');
     document.getElementById('menu').classList.remove('hidden');
     document.getElementById('curtain').classList.add('live');
   }
-  startPlay() {
+  startPlay(spawn) {
+    if (spawn) this.g.sim.tp(spawn.x, spawn.z, spawn.yaw);
     const c = document.getElementById('curtain'); c.classList.add('gone');
     this.flyLabel.style.opacity = 0;
     this.root.classList.remove('hidden'); document.body.classList.add('playing');
@@ -129,6 +146,7 @@ export class HUD {
     this.g.trees.update(p.pos, true);
     this.placeTimer = 0;
     this.g.mp && this.g.mp.join();
+    this.g.music && this.g.music.stinger('start');
     if (!this.welcomed) { this.welcomed = true; setTimeout(() => this.toast('Welcome to campus', 'The squirrels are watching. Press J for things to do.'), 1500); }
   }
   setFlyLabel(name, u) {
@@ -154,11 +172,11 @@ export class HUD {
       <div class="row"><button class="chip on" id="p-resume">Resume walking</button></div>
       <div class="row"><button class="chip" id="p-custom">Dress for class</button></div>
       <div class="row"><button class="chip" id="p-settings">Settings</button></div>
-      <div class="row"><button class="chip" id="p-spawn">Return to the Main Quad</button></div>`, () => { if (this.g.state === 'paused') this.g.state = prev === 'paused' ? 'play' : prev; });
+      <div class="row"><button class="chip" id="p-spawn">Travel somewhere else</button></div>`, () => { if (this.g.state === 'paused') this.g.state = prev === 'paused' ? 'play' : prev; });
     m.querySelector('#p-resume').onclick = () => m.querySelector('.close').click();
     m.querySelector('#p-custom').onclick = () => { m.querySelector('.close').click(); this.openCustomize(); };
     m.querySelector('#p-settings').onclick = () => { m.querySelector('.close').click(); this.openSettings(); };
-    m.querySelector('#p-spawn').onclick = () => { this.g.sim.tp(-4, 120, 0); m.querySelector('.close').click(); };
+    m.querySelector('#p-spawn').onclick = () => { m.querySelector('.close').click(); this.g.spawns.openPicker('Travel to', (s) => this.g.spawns.travel(s)); };
   }
   openSettings() {
     const g = this.g, env = g.env, q = localStorage.getItem('uiuc.quality') || 'auto';
@@ -167,6 +185,7 @@ export class HUD {
     const m = this.modal(`<h2>Settings</h2><div class="rule"></div>
       <div class="row">Quality ${chips('s-q', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], q)}</div>
       <div class="row">Time of day <input type="range" id="s-time" min="5" max="22" step="0.05" value="${env.hour}"></div>
+      ${g.post && g.post.available ? `<div class="row"><span>Bloom and colour grading</span>${chips('s-fx', [[1, 'On'], [0, 'Off']], g.post.enabled ? 1 : 0)}</div>` : ''}
       <div class="row"><span>Clock</span>${chips('s-clock', [['golden', 'Golden hour'], ['pass', 'Let it pass'], ['real', 'Champaign now']], env.clockMode())}</div>
       <div class="row"><span>Weather</span>${chips('s-wx', WX_MODES, g.weather.mode)}</div>
       <div class="row"><span>Winter wind</span>${chips('s-wind', [[1, 'On'], [0, 'Off']], g.activities.windOn ? 1 : 0)}</div>
@@ -174,7 +193,9 @@ export class HUD {
       <div class="row dim" style="font-size:13px">Players connect directly to each other (peer-to-peer), so other players can see your IP address. Turn this off to walk alone.</div>
       <div class="row">Look sensitivity <input type="range" id="s-sens" min="0.3" max="2.5" step="0.05" value="${g.input.sens}"></div>
       <div class="row"><span>Invert look</span>${chips('s-inv', [[0, 'Off'], [1, 'On']], g.input.invert ? 1 : 0)}</div>
-      <div class="row">Volume <input type="range" id="s-vol" min="0" max="1" step="0.05" value="${g.activities.audio.volume}"></div>
+      <div class="row">Music <input type="range" id="s-music" min="0" max="1" step="0.05" value="${g.music.volume}"></div>
+      <div class="row">Sound effects <input type="range" id="s-vol" min="0" max="1" step="0.05" value="${g.activities.audio.volume}"></div>
+      <div class="row"><span>Camera follows you</span>${chips('s-follow', [[1, 'On'], [0, 'Off']], g.rig.follow ? 1 : 0)}</div>
       <div class="row dim" style="font-size:13px">Map data © OpenStreetMap contributors (ODbL). Live weather by Open-Meteo.com (CC BY 4.0). Unofficial fan project; not affiliated with the University of Illinois.</div>`,
       () => { if (g.state === 'paused') g.state = prevState === 'paused' ? 'play' : prevState; });
     const bindChips = (id, fn) => m.querySelectorAll(`#${id} .chip`).forEach(b => b.onclick = () => { m.querySelectorAll(`#${id} .chip`).forEach(x => x.classList.remove('on')); b.classList.add('on'); fn(b.dataset.v); });
@@ -195,6 +216,9 @@ export class HUD {
     };
     m.querySelector('#s-sens').oninput = (e) => { g.input.sens = +e.target.value; localStorage.setItem('uiuc.sens', e.target.value); };
     m.querySelector('#s-vol').oninput = (e) => { g.activities.audio.setVolume(+e.target.value); };
+    m.querySelector('#s-music').oninput = (e) => { g.music.setVolume(+e.target.value); };
+    if (g.post && g.post.available) bindChips('s-fx', (v) => g.post.setEnabled(v === '1'));
+    bindChips('s-follow', (v) => { g.rig.follow = v === '1'; localStorage.setItem('uiuc.follow', v); });
   }
   openCustomize() {
     const g = this.g, ch = g.player.char, L = { ...ch.look };
@@ -354,8 +378,16 @@ export class HUD {
     const P = this.g.player.pos; const X = (P.x - M.x0) * M.sx * k, Y = (P.z - M.z0) * M.sz * k;
     g.fillStyle = '#ff5f05'; g.beginPath(); g.arc(X, Y, 8, 0, 6.3); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke();
     g.fillStyle = '#13294b'; g.font = '13px Georgia'; g.textAlign = 'right'; g.fillText('© OpenStreetMap contributors', 1390, 1390);
-    f.innerHTML = `<div class="cap">Urbana-Champaign · press M to close</div>`; f.appendChild(cv);
-    f.addEventListener('pointerdown', () => this.toggleMap());
+    f.innerHTML = `<div class="cap">Urbana-Champaign · click a place to travel there · M to close</div>`; f.appendChild(cv);
+    f.addEventListener('pointerdown', (e) => {
+      if (e.target === cv) {
+        const r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) / r.width * 1400, my = (e.clientY - r.top) / r.height * 1400;
+        let best = null, bd = 28;
+        for (const p of this.places) { if (p.rank > 45) continue; const X = (p.x - M.x0) * M.sx * k, Y = (p.z - M.z0) * M.sz * k; const d = Math.hypot(X - mx, Y - my); if (d < bd) { bd = d; best = p; } }
+        if (best) { this.toggleMap(); this.g.spawns.travel(this.g.spawns.find(best.name)); return; }
+      }
+      this.toggleMap();
+    });
     document.body.appendChild(f); this.full = f;
   }
   toggleJournal() {
@@ -379,6 +411,7 @@ export class HUD {
       if (p !== this.curPlace) {
         this.curPlace = p;
         if (p && (p.rank <= 60 || !this.seen.has(p.name))) {
+          if (!this.seen.has(p.name) && p.rank <= 60) g.music && g.music.stinger('discover');
           if (!this.seen.has(p.name) || p.rank <= 12) this.showBanner(p.name, p.rank <= 12 ? 'University of Illinois' : 'Urbana-Champaign');
           this.seen.add(p.name);
           g.activities.onPlace && g.activities.onPlace(p);
@@ -396,6 +429,7 @@ export class HUD {
       const wx = g.weather ? g.weather.label() : '';
       this.$('#mini .clock').textContent = g.env.timeLabel() + (g.env.hold && !wx && Math.abs(g.env.hour - 17.92) < 0.05 ? ' · golden hour' : g.env.real ? ' · Champaign' : '') + (wx ? ' · ' + wx : '');
     }
+    if (!isTouch) { const free = !document.pointerLockElement && !g.input.dragging && !this.modalOpen; this.lockT = free ? (this.lockT || 0) + dt : 0; this.$('#lockhint').style.opacity = this.lockT > 2.5 && this.lockT < 14 ? 0.75 : 0; }
     if (this.bannerTimer > 0) { this.bannerTimer -= dt; if (this.bannerTimer <= 0) this.$('#banner').style.opacity = 0; }
     this.drawMinimap();
   }

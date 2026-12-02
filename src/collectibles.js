@@ -1,0 +1,67 @@
+// Block I tokens: 16 spinning orange "I"s hidden near landmarks. Walk through one to collect it (saved), with a chime,
+// a counter, a journal goal and a compass target.
+import * as THREE from 'three';
+import { fogify } from './env.js';
+
+const SPOTS = ['Illini Union', 'Alma Mater', 'Altgeld Hall', 'Foellinger Auditorium', 'Lincoln Hall', 'Main Library', 'Morrow Plots',
+  'Grainger Engineering Library', 'Siebel Center for Computer Science', 'Electrical and Computer Engineering Building', 'Beckman Institute',
+  'Krannert Center for the Performing Arts', 'Japan House', 'Memorial Stadium', 'State Farm Center', 'Activities and Recreation Center'];
+
+function blockI() {
+  const s = new THREE.Shape(); const w = 0.7, h = 1.0, t = 0.22, st = 0.24; // Block I outline in metres
+  s.moveTo(-w / 2, -h / 2); s.lineTo(w / 2, -h / 2); s.lineTo(w / 2, -h / 2 + t); s.lineTo(st / 2, -h / 2 + t); s.lineTo(st / 2, h / 2 - t);
+  s.lineTo(w / 2, h / 2 - t); s.lineTo(w / 2, h / 2); s.lineTo(-w / 2, h / 2); s.lineTo(-w / 2, h / 2 - t); s.lineTo(-st / 2, h / 2 - t);
+  s.lineTo(-st / 2, -h / 2 + t); s.lineTo(-w / 2, -h / 2 + t); s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2 });
+  g.translate(0, 0, -0.07); return g;
+}
+
+export class Collectibles {
+  constructor(game) {
+    this.g = game;
+    this.got = new Set(JSON.parse(localStorage.getItem('uiuc.blocki') || '[]'));
+    this.items = [];
+    for (const n of SPOTS) {
+      const s = game.spawns.find(n); if (!s) continue;
+      // a step to the side of the start spot, still clear of walls
+      const side = s.yaw + Math.PI / 2; let x = s.x + Math.sin(side) * 3, z = s.z - Math.cos(side) * 3;
+      if (game.collision.inside(x, z, 0.1)) { x = s.x; z = s.z; }
+      this.items.push({ id: n, x, z });
+    }
+    this.total = this.items.length;
+    const mat = fogify(new THREE.MeshStandardMaterial({ color: '#ff5f05', emissive: '#ff5f05', emissiveIntensity: 0.35, roughness: 0.35, metalness: 0.2 }));
+    this.mesh = new THREE.InstancedMesh(blockI(), mat, this.total); this.mesh.castShadow = true; this.mesh.name = 'blocki'; this.mesh.frustumCulled = false;
+    const ringM = new THREE.MeshBasicMaterial({ color: '#ffb27a', transparent: true, opacity: 0.45, depthWrite: false, toneMapped: false });
+    this.rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.55, 0.7, 32).rotateX(-Math.PI / 2), ringM, this.total); this.rings.frustumCulled = false;
+    game.scene.add(this.mesh, this.rings);
+    this.o = new THREE.Object3D(); this.t = 0; this.burst = null;
+  }
+  count() { return this.items.filter(i => this.got.has(i.id)).length; }
+  nearest() {
+    const P = this.g.player.pos; let best = null, bd = 1e9;
+    for (const i of this.items) { if (this.got.has(i.id)) continue; const d = Math.hypot(i.x - P.x, i.z - P.z); if (d < bd) { bd = d; best = i; } }
+    return best;
+  }
+  update(dt) {
+    const g = this.g; this.t += dt;
+    const P = g.player.pos; let k = 0;
+    for (const it of this.items) {
+      const have = this.got.has(it.id);
+      if (!have && g.state === 'play' && Math.hypot(it.x - P.x, it.z - P.z) < 1.3 && P.y < 2) this.collect(it);
+      const s = have ? 0.0001 : 1;
+      this.o.position.set(it.x, 1.25 + Math.sin(this.t * 2 + k) * 0.12, it.z); this.o.rotation.set(0, this.t * 1.6 + k, 0); this.o.scale.setScalar(s); this.o.updateMatrix();
+      this.mesh.setMatrixAt(k, this.o.matrix);
+      this.o.position.y = 0.04; this.o.rotation.set(0, 0, 0); this.o.scale.setScalar(s * (1 + 0.08 * Math.sin(this.t * 3 + k))); this.o.updateMatrix();
+      this.rings.setMatrixAt(k, this.o.matrix);
+      k++;
+    }
+    this.mesh.instanceMatrix.needsUpdate = true; this.rings.instanceMatrix.needsUpdate = true;
+  }
+  collect(it) {
+    const g = this.g; this.got.add(it.id); localStorage.setItem('uiuc.blocki', JSON.stringify([...this.got]));
+    const n = this.count(), A = g.activities;
+    const a = A.audio; [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => a.blip(f, 0.14, 'triangle', 0.07), i * 55));
+    if (n === this.total) A.done('blocki', 'Every Block I!', `All ${this.total} found. You know this campus by heart.`);
+    else { g.hud.toast(`Block I · ${n} of ${this.total}`, `Found by ${it.id}.`, 2600); g.music && g.music.stinger('discover'); }
+  }
+}

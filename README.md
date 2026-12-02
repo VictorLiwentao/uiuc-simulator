@@ -6,11 +6,16 @@ University of Illinois.
 
 ## Play
 
-- Desktop: WASD to walk, Shift to run, Space to jump, mouse to look (click to capture the mouse), E to interact,
-  B for the bike, F to throw a frisbee, H to wave, M for the map, J for the journal, Esc for the menu.
+- Desktop: WASD to walk, Shift to run, Space to jump (rings the bell on the bike), mouse to look (click to capture
+  the mouse, or drag), E to interact, B for the bike, F to throw a frisbee, H to wave, T for the next goal,
+  M for the map (click a place to travel there), J for the journal, Esc for the menu.
 - Phone: left thumb to walk (push past the rim to run), drag on the right to look, buttons for the rest.
 
-Settings: weather (Live, Fair, Clear, Cloudy, Rain, Storm, Snow, Fog), clock (held golden hour, let it pass,
+Start anywhere: "Choose where to start" on the title screen (Siebel CS, Grainger, the Union, the stadium and more),
+"Continue" picks up where you left off, and the pause menu or the map lets you travel. A compass at the top
+points to your next goal from the journal.
+
+Settings: music and sound-effect volume, bloom and colour grading (High quality), camera follow, weather (Live, Fair, Clear, Cloudy, Rain, Storm, Snow, Fog), clock (held golden hour, let it pass,
 or Champaign's real time), and other players on or off. Live weather is fetched from Open-Meteo every 10 minutes.
 
 Multiplayer is peer-to-peer (WebRTC via [Trystero](https://github.com/dmotz/trystero)); public Nostr relays only

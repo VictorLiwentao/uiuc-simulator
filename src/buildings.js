@@ -365,6 +365,7 @@ export function makeFacadeMaterial() {
       .replace('#include <map_fragment>', `
         vec3 fAlb; float fRough; float fMetal; vec3 fEmis;
         facade(fAlb, fRough, fMetal, fEmis);
+        if (abs(normalize(vBN).y) < 0.5) fAlb *= mix(0.7, 1.0, smoothstep(0.0, 1.8, vBW.y)); // contact shading at the wall base
         fAlb = weatherSurface(fAlb, fRough, vBW.xz, normalize(vBN).y, 1.0);
         diffuseColor.rgb = fAlb;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = fRough;')

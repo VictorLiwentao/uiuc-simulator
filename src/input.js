@@ -6,7 +6,7 @@ export class Input {
     this.canvas = canvas;
     this.keys = new Set(); this.pressed = new Set();
     this.look = { dx: 0, dy: 0 }; this.zoom = 0;
-    this.move = { x: 0, y: 0 }; this.sprint = false; this.enabled = false;
+    this.move = { x: 0, y: 0 }; this.sprint = false; this.enabled = false; this.lastLook = 0;
     this.sens = +(localStorage.getItem('uiuc.sens') || 1); this.invert = localStorage.getItem('uiuc.invert') === '1';
     addEventListener('keydown', (e) => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
@@ -18,10 +18,9 @@ export class Input {
     addEventListener('blur', () => this.keys.clear());
     canvas.addEventListener('click', () => { if (this.enabled && !isTouch && document.pointerLockElement !== canvas) { const r = canvas.requestPointerLock?.(); if (r && r.catch) r.catch(() => {}); } });
     addEventListener('mousemove', (e) => {
-      if (document.pointerLockElement === canvas) { this.look.dx += e.movementX; this.look.dy += e.movementY; }
-      else if (this.dragging) { this.look.dx += e.movementX; this.look.dy += e.movementY; }
+      if (document.pointerLockElement === canvas || this.dragging) { this.look.dx += e.movementX; this.look.dy += e.movementY; if (e.movementX || e.movementY) this.lastLook = performance.now(); }
     });
-    canvas.addEventListener('mousedown', (e) => { if (e.button === 2) this.dragging = true; });
+    canvas.addEventListener('mousedown', (e) => { if (e.button === 2 || e.button === 0) this.dragging = true; });
     addEventListener('mouseup', () => { this.dragging = false; });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('wheel', (e) => { this.zoom += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
@@ -62,7 +61,7 @@ export class Input {
     lz.addEventListener('pointerdown', (e) => { lz.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); });
     lz.addEventListener('pointermove', (e) => {
       const p = pts.get(e.pointerId); if (!p) return;
-      if (pts.size === 1) { this.look.dx += (e.clientX - p[0]) * 1.6; this.look.dy += (e.clientY - p[1]) * 1.6; }
+      if (pts.size === 1) { this.look.dx += (e.clientX - p[0]) * 1.6; this.look.dy += (e.clientY - p[1]) * 1.6; this.lastLook = performance.now(); }
       else if (pts.size === 2) {
         const [a, b] = [...pts.values()]; const d0 = Math.hypot(a[0] - b[0], a[1] - b[1]);
         p[0] = e.clientX; p[1] = e.clientY;

@@ -194,7 +194,7 @@ void main(){
   col += uSunCol * disc * 3.0 * day;
   col = mix(col, hor * 1.05, uSkyFog * (1.0 - 0.35 * smoothstep(0.0, 1.0, h)));
   col += vec3(0.75, 0.8, 1.0) * uFlash * (0.5 + 0.5 * smoothstep(-0.1, 0.4, h));
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(col, 0.0); // alpha 0 marks sky for the post pass (never tone mapped)
   #include <colorspace_fragment>
 }`;
 

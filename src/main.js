@@ -16,6 +16,14 @@ import { HUD } from './hud.js';
 import { Activities } from './activities.js';
 import { Weather } from './weather.js';
 import { Multiplayer } from './multiplayer.js';
+import { Music } from './music.js';
+import { Chatter } from './chatter.js';
+import { Grass } from './grass.js';
+import { Spawns } from './spawns.js';
+import { Surface } from './surface.js';
+import { PostFX } from './postfx.js';
+import { Collectibles } from './collectibles.js';
+import { Tracker } from './tracker.js';
 import { buildLandmarks, preload as preloadLandmarks } from './landmarks/index.js';
 
 const setLoad = (f, m) => window.__setLoad && window.__setLoad(f, m);
@@ -29,9 +37,11 @@ async function boot() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scaler = new AutoScaler(renderer, quality);
-  const resize = () => { renderer.setPixelRatio(scaler.pixelRatioFor(innerWidth, innerHeight)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
+  let post = null;
+  const resize = () => { renderer.setPixelRatio(scaler.pixelRatioFor(innerWidth, innerHeight)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); if (post) post.setSize(innerWidth, innerHeight); };
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.25, 12000);
+  post = new PostFX(renderer, scene, camera, quality);
   resize(); addEventListener('resize', resize);
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); hud && hud.contextLost(); });
 
@@ -64,12 +74,21 @@ async function boot() {
   player.pos.set(SPAWN.x, 0, SPAWN.z); player.facing = SPAWN.yaw; rig.yaw = SPAWN.yaw;
   trees.update(player.pos, true);
 
-  const game = { THREE, renderer, scene, camera, env, world, ground, buildings, collision, trees, props, landmarks, input, player, rig, quality, scaler, state: 'title', t: 0 };
+  const game = { THREE, renderer, post, scene, camera, env, world, ground, buildings, collision, trees, props, landmarks, input, player, rig, quality, scaler, state: 'title', t: 0 };
   if (typeof __DEV__ === 'undefined' || __DEV__ || params.has('debug')) window.game = game;
   const hud = game.hud = new HUD(game);
   const acts = game.activities = new Activities(game);
   const weather = game.weather = new Weather(game);
   const mp = game.mp = new Multiplayer(game);
+  player.onBell = () => { acts.audio.bikeBell(); mp.bell(); };
+  const music = game.music = new Music(game);
+  const chatter = game.chatter = new Chatter(game);
+  const grass = game.grass = new Grass(game);
+  const spawns = game.spawns = new Spawns(game);
+  game.surface = new Surface(game);
+  const collect = game.collect = new Collectibles(game);
+  const tracker = game.tracker = new Tracker(game);
+  let lastStep = 0, wasGround = true;
 
   // ------------------------------------------------------------------ title flyover
   const fly = landmarks.flyover && landmarks.flyover.length ? landmarks.flyover : defaultFlyover(world);
@@ -95,22 +114,32 @@ async function boot() {
     if (game.state === 'play') {
       const force = acts.windForce ? acts.windForce(dt) : null;
       player.update(dt, input, rig.yaw, force);
+      const ph = Math.floor(player.phase / Math.PI);
+      if (ph !== lastStep) { lastStep = ph; if (player.onGround && !player.riding && player.speed > 0.6) acts.audio.step(game.surface.kind(player.pos.x, player.pos.z), player.speed > 5 ? 1.3 : 0.9); }
+      if (!wasGround && player.onGround) acts.audio.land();
+      wasGround = player.onGround;
       rig.update(dt, input, player, input.isSprint() && player.speed > 3);
     } else if (game.state === 'title') flyover(dt);
     else if (game.state === 'custom') hud.customCamera(dt);
     weather.update(dt);
     env.update(dt, focus, camera.position);
     trees.update(focus);
+    grass.update(dt, focus);
     props.update && props.update(dt, focus);
     landmarks.update && landmarks.update(dt, game);
     acts.update(dt);
     mp.update(dt);
+    chatter.update(dt);
+    spawns.update(dt);
+    tracker.update(dt);
+    collect.update(dt);
+    music.update(dt);
     hud.update(dt);
     input.endFrame();
     const every = quality.shadowEvery || 1;
     renderer.shadowMap.autoUpdate = false;
     if (frame % every === 0) renderer.shadowMap.needsUpdate = true;
-    renderer.render(scene, camera);
+    post.render(dt);
   }
   function loop() {
     const dt = Math.min(clock.getDelta(), 0.1);
@@ -138,8 +167,10 @@ async function boot() {
       const gl = renderer.getContext(); const px = new Uint8Array(4);
       step(1 / 60); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
       const t0 = performance.now();
-      for (let i = 0; i < n; i++) { renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); }
+      renderer.info.autoReset = false;
+      for (let i = 0; i < n; i++) { renderer.info.reset(); renderer.shadowMap.needsUpdate = true; post.render(1 / 60); }
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      renderer.info.autoReset = true;
       const ms = (performance.now() - t0) / n;
       return { ms: +ms.toFixed(2), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, glError: gl.getError(), px: [renderer.domElement.width, renderer.domElement.height] };
     },

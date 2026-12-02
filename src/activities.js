@@ -20,6 +20,7 @@ const JOURNAL = [
   ['koi', 'Feed the koi at Japan House'],
   ['flame', 'Kiss under the Eternal Flame'],
   ['gameday', 'Visit Memorial Stadium and State Farm Center'],
+  ['blocki', 'Collect the 16 Block I tokens around campus'],
   ['wind', 'Brave a wind tunnel (Settings → Winter wind)'],
   ['secret', '???'],
 ];
@@ -107,8 +108,9 @@ export class Activities {
     this.state.done = this.state.done || {};
     const first = !this.state.done[id];
     this.state.done[id] = true; this.save();
-    this.hud.toast(first ? title : title, text, 6000);
-    if (first) this.audio.success();
+    const n = JOURNAL.filter(([j]) => this.isDone(j)).length;
+    this.hud.toast(first ? `${title} <span class="dim" style="font-size:12px;letter-spacing:0">· ${n} of ${JOURNAL.length}</span>` : title, text, 6000);
+    if (first) { this.audio.success(); this.g.music && this.g.music.stinger('achieve'); }
     this.hud.refreshJournal();
   }
   isDone(id) { return !!(this.state.done && this.state.done[id]); }
@@ -116,7 +118,7 @@ export class Activities {
     const n = JOURNAL.filter(([id]) => this.isDone(id)).length;
     const fed = (this.state.fed || []).filter(k => k !== 'pinto').length;
     return `<h3>Things to do</h3><div class="dim" style="font-size:12px;margin-bottom:8px">${n} of ${JOURNAL.length} · press J to close</div><ul>${JOURNAL.map(([id, t]) =>
-      `<li class="${this.isDone(id) ? 'done' : ''}">${id === 'secret' && this.isDone(id) ? 'Found the secret of Altgeld' : t}${id === 'feed5' && !this.isDone(id) ? ` (${fed}/5)` : ''}</li>`).join('')}</ul>
+      `<li class="${this.isDone(id) ? 'done' : ''}">${id === 'secret' && this.isDone(id) ? 'Found the secret of Altgeld' : t}${id === 'feed5' && !this.isDone(id) ? ` (${fed}/5)` : ''}${id === 'blocki' && !this.isDone(id) && this.g.collect ? ` (${this.g.collect.count()}/${this.g.collect.total})` : ''}</li>`).join('')}</ul>
       ${this.state.ppBest ? `<div class="dim" style="font-size:12px;margin-top:8px">Best passing period: ${this.state.ppBest.toFixed(0)} s to spare</div>` : ''}`;
   }
 
@@ -134,7 +136,7 @@ export class Activities {
     }
     const bk = this.bgrid.get(Math.floor(P.x / 20) + ',' + Math.floor(P.z / 20));
     if (bk) for (const [x, z] of bk) { const d = Math.hypot(x - P.x, z - P.z); if (d < 1.4) { out.push({ id: 'bench', x, z, d: d + 0.3, label: 'Sit on the bench' }); break; } }
-    if (!out.length && this.mainQuad && !this.g.player.sitting && Collision.pip(P.x, P.z, this.mainQuad) && this.g.player.speed < 0.5) out.push({ id: 'lawn', d: 9, label: 'Sit on the lawn and read for a while' });
+    if (!out.length && this.mainQuad && !this.g.player.sitting && this.stillT > 1.2 && Collision.pip(P.x, P.z, this.mainQuad) && this.g.surface && this.g.surface.kind(P.x, P.z) === 'grass') out.push({ id: 'lawn', d: 9, label: 'Sit on the lawn and read for a while' });
     out.sort((a, b) => a.d - b.d);
     return out[0] || null;
   }
@@ -257,6 +259,7 @@ export class Activities {
       this.endPassing();
     } else if (this.pp.t <= 0) {
       this.hud.toast('Late again', 'The doors closed. Try again from the Engineering Quad, or take your bike.', 6000);
+      this.g.music && this.g.music.stinger('fail');
       this.endPassing();
     }
   }
@@ -345,6 +348,7 @@ export class Activities {
       this.inMorrow = inside;
     }
     // inputs
+    this.stillT = P.speed < 0.3 ? (this.stillT || 0) + dt : 0;
     const it = this.candidates(P.pos);
     this.prompt = it;
     this.hud.setPrompt(it ? it.label : '');

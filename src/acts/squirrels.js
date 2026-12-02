@@ -96,6 +96,7 @@ export class Squirrels {
     const p = this.randomIn(this.mainQuad.poly); if (!p) return;
     Object.assign(this.pinto, { active: true, x: p[0], z: p[1], tx: p[0], tz: p[1], state: 'idle', t: 2, zone: this.mainQuad });
     this.pinto.mesh.visible = true;
+    this.g.music && this.g.music.stinger('rare');
     this.acts.hud.toast('A rustle in the leaves', 'Something white and spotted just darted across the Main Quad…');
   }
   nearestFeedable(px, pz) {

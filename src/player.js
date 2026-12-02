@@ -117,6 +117,27 @@ export function waveArm(char, t) {
   a.sh.rotation.x = -2.7 * up; a.sh.rotation.z = (0.35 + Math.sin(t * 14) * 0.35) * up; a.el.rotation.x = -0.4 * up;
 }
 
+// Lean into turns like a real rider (tan(lean) = v * yawRate / g) and steer the front wheel. Also used for remote players.
+export class Leaner {
+  constructor() { this.a = 0; this.steer = 0; this.prev = null; this.rate = 0; }
+  update(dt, facing, speed, riding, group, frontWheel) {
+    if (this.prev === null) this.prev = facing;
+    let d = facing - this.prev; d = Math.atan2(Math.sin(d), Math.cos(d)); this.prev = facing;
+    const w = d / Math.max(dt, 1e-3);
+    this.rate += (w - this.rate) * Math.min(1, dt * 10);
+    const v = Math.max(0, speed);
+    let target = Math.atan(v * this.rate / 9.81);
+    target = riding ? Math.max(-0.6, Math.min(0.6, target)) : Math.max(-0.16, Math.min(0.16, target * 0.4));
+    this.a += (target - this.a) * Math.min(1, dt * (riding ? 6 : 8));
+    group.rotation.z = this.a;
+    if (frontWheel) {
+      const st = Math.max(-0.45, Math.min(0.45, Math.atan(1.04 * this.rate / Math.max(v, 1.5))));
+      this.steer += (st - this.steer) * Math.min(1, dt * 8);
+      frontWheel.rotation.y = -this.steer;
+    }
+  }
+}
+
 export function buildBike() {
   const g = new THREE.Group(); g.name = 'bike';
   const frameM = mat('#ff5f05', 0.4, 0.5), dark = mat('#1e1f22', 0.6, 0.2), tire = mat('#141414', 0.9), steel = mat('#b8bcc0', 0.3, 0.9);
@@ -138,6 +159,7 @@ export function buildBike() {
   tube(V(-0.25, 0.98, 0.34), V(0.25, 0.98, 0.34), 0.014, dark); tube(head, V(0, 0.98, 0.34), 0.016, steel);
   const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.24), dark); saddle.position.set(0, 0.86, -0.22); g.add(saddle);
   const basket = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.24), mat('#2a2a2c', 0.7, 0.3)); basket.position.set(0, 0.95, 0.56); g.add(basket);
+  wheels[1].rotation.order = 'YXZ';  // front wheel: steer (y) then roll (x)
   g.userData.wheels = wheels;
   return g;
 }
@@ -145,8 +167,10 @@ export function buildBike() {
 export class Player {
   constructor(scene, collision) {
     this.char = new Character();
-    this.obj = new THREE.Group(); this.obj.add(this.char.root); scene.add(this.obj);
-    this.bike = buildBike(); this.bike.visible = false; this.obj.add(this.bike);
+    this.obj = new THREE.Group(); scene.add(this.obj);
+    this.leanG = new THREE.Group(); this.obj.add(this.leanG); this.leanG.add(this.char.root);
+    this.bike = buildBike(); this.bike.visible = false; this.leanG.add(this.bike);
+    this.leaner = new Leaner(); this.onBell = null;
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.yaw = 0; this.facing = 0;
     this.phase = 0; this.vy = 0; this.onGround = true; this.collision = collision;
     this.riding = false; this.speed = 0; this.t = 0; this.stun = 0; this.sitting = false;
@@ -159,8 +183,8 @@ export class Player {
     this.t += dt;
     const [ax, ay] = this.stun > 0 ? [0, 0] : input.axis();
     const sprint = input.isSprint();
-    const walk = 2.4 * this.boost, run = 6.2 * this.boost, ride = 9.5 * this.boost;
-    let target = this.riding ? ride * (sprint ? 1.3 : 1) : sprint ? run : walk;
+    const walk = 3.0 * this.boost, run = 7.0 * this.boost, ride = 11 * this.boost;
+    let target = this.riding ? ride * (sprint ? 1.35 : 1) : sprint ? run : walk;
     const mag = Math.hypot(ax, ay);
     if (mag > 0.02) this.sitting = false;
     // camera-relative direction
@@ -182,6 +206,7 @@ export class Player {
     let nz = this.pos.z + (mvz + (extForce ? extForce.z : 0)) * dt;
     // jump / gravity
     if (input.wasPressed('Space') && this.onGround && !this.riding) { this.vy = 4.6; this.onGround = false; }
+    if (input.wasPressed('Space') && this.riding && this.onBell) this.onBell();
     this.vy -= 12 * dt; this.pos.y += this.vy * dt;
     if (this.pos.y <= 0) { this.pos.y = 0; this.vy = 0; this.onGround = true; }
     const [cx, cz] = this.collision.resolve(nx, nz, this.riding ? 0.5 : this.radius, this.pos.y);
@@ -193,10 +218,13 @@ export class Player {
     this.phase += moved / stride * Math.PI * 2 * (this.riding ? 0 : 1);
     this.obj.position.copy(this.pos);
     this.obj.rotation.y = Math.PI - this.facing; // model is built facing +z; facing 0 means travelling -z
+    this.leaner.update(dt, this.facing, this.speed, this.riding, this.leanG, this.riding ? this.bike.userData.wheels[1] : null);
     const s01 = this.riding ? 0 : Math.min(2, this.speed / walk > 1 ? 1 + (this.speed - walk) / (run - walk) : this.speed / walk);
     if (this.riding) {
       this.ridePhase = (this.ridePhase || 0) + moved / 0.34;
       for (const w of this.bike.userData.wheels) w.rotation.x = this.ridePhase;
+      // stand on the pedals when sprinting
+      this.char.root.rotation.x = this.speed > 11.5 ? 0.12 : 0;
       this.char.root.position.set(0, -0.12, -0.12);
       this.char.pose(this.ridePhase * 0.5, 0, this.t, 0, 0.62);
       // pedal: legs rotate
@@ -205,7 +233,7 @@ export class Player {
       this.char.chest.rotation.x = 0.3;
       this.obj.rotation.z = 0;
     } else {
-      this.char.root.position.set(0, 0, 0);
+      this.char.root.position.set(0, 0, 0); this.char.root.rotation.x = 0;
       this.char.pose(this.phase, s01, this.t, this.onGround ? 0 : 1, this.sitting ? 1 : 0);
       if (this.waveT > 0) { this.waveT -= dt; waveArm(this.char, Math.max(0, this.waveT)); }
     }
