@@ -29,6 +29,7 @@ const TIP = {
   land: ['Press <kbd>V</kbd> to land and step off', 'Tap <b>Walk</b> to land and step off', 'land', 'walk'],
   bike: ['<kbd>Shift</kbd> to sprint · <kbd>Space</kbd> rings the bell · <kbd>B</kbd> to hop off', '<b>Jump</b> rings the bell · tap <b>Walk</b> to hop off', 'boost', null],
   travel: ['Going far? <kbd>B</kbd> for your bike, <kbd>V</kbd> for the hoverboard', 'Going far? Tap <b>Bike</b> or <b>Board</b> to ride', null, 'travel'],
+  light: ['It\'s dark out, so your light came on. <kbd>L</kbd> turns it off and on', 'It\'s dark out, so your light came on. Tap <b>Light</b> to turn it off and on', 'light', 'light'],
   boardIntro: ['You\'re flying! Hold <kbd>Space</kbd> to climb, <kbd>C</kbd> to descend', 'You\'re flying! Hold <b>▲ Up</b> to climb, <b>▼ Down</b> to descend', 'climb', 'jump'],
 };
 
@@ -52,6 +53,7 @@ export const TRAVEL_CSS = `
 #travel .ctx { display: flex; gap: 16px; align-items: center; font-size: calc(13.5px * var(--s)); font-weight: 600; text-shadow: 0 1px 6px rgba(0,0,0,.9); opacity: .55; transition: opacity .6s, transform .4s; white-space: nowrap; }
 #travel .ctx.hot { opacity: 1; transform: scale(1.06); }
 #travel .ctx .k { display: inline-flex; gap: 6px; align-items: center; }
+#travel .ctx .k.lit kbd { background: #ffe4b0 !important; color: #0d1a30; border-color: #ffe4b0 !important; box-shadow: 0 0 10px rgba(255,214,140,.55); }
 #travel .ctx kbd.pulse, #travel .coach kbd { background: var(--gold) !important; color: #0d1a30; border-color: var(--gold) !important; }
 #travel .ctx kbd.pulse { animation: trKey 1s ease-in-out infinite; }
 @keyframes trKey { 50% { transform: scale(1.18); box-shadow: 0 0 14px rgba(255,210,138,.9); } }
@@ -146,10 +148,12 @@ export class Travel {
     if (!isTouch && ctl === null && this.tip === 'travel') this.el.querySelectorAll('.md[data-m="bike"], .md[data-m="board"]').forEach(e => e.classList.add('call'));
   }
   renderCtx(force) {
-    const m = this.cur || 'foot', key = m + '|' + this.pulseCtl + '|' + (this.g.player.landTo ? 1 : 0);
+    const NL = this.g.nightLight, lk = NL && NL.showKey() ? (NL.on ? 2 : 1) : 0;   // after dark: the light's key and state
+    const m = this.cur || 'foot', key = m + '|' + this.pulseCtl + '|' + (this.g.player.landTo ? 1 : 0) + '|' + lk;
     if (!force && key === this.ctxKey) return; this.ctxKey = key;
-    const rows = this.g.player.landTo ? [['', 'Landing…', 'x'], ['Space', 'Stay up', 'climb']] : CTX[m];
-    this.ctxEl.innerHTML = rows.map(([k, v, id]) => `<span class="k">${k ? k.split(' ').map(x => `<kbd class="${id === this.pulseCtl ? 'pulse' : ''}">${x}</kbd>`).join('') : ''} ${v}</span>`).join('');
+    let rows = this.g.player.landTo ? [['', 'Landing…', 'x'], ['Space', 'Stay up', 'climb']] : CTX[m];
+    if (lk) rows = [...rows, ['L', lk === 2 ? 'Light on' : 'Light off', 'light']];
+    this.ctxEl.innerHTML = rows.map(([k, v, id]) => `<span class="k${id === 'light' && lk === 2 ? ' lit' : ''}">${k ? k.split(' ').map(x => `<kbd class="${id === this.pulseCtl ? 'pulse' : ''}">${x}</kbd>`).join('') : ''} ${v}</span>`).join('');
   }
   // ------------------------------------------------------------------ per frame
   update(dt) {

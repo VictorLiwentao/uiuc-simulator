@@ -29,8 +29,10 @@ import { Fun } from './fun/index.js';
 import { Social } from './social/index.js';
 import { Travel } from './travel.js';
 import { Tracker } from './tracker.js';
+import { NightLight } from './nightlight.js';
 import { installTerrainShaders, Terrain } from './terrain.js';
 import { buildLandmarks, preload as preloadLandmarks } from './landmarks/index.js';
+import { tagWindows } from './materials.js';
 
 // real ground relief (?flat turns it off); the shader patch must be in place before anything compiles
 const TERRAIN = !params.has('flat');
@@ -78,6 +80,7 @@ async function boot() {
   const props = buildProps(world, scene, quality, collision);
   setLoad(0.92, 'Carving the landmarks…'); await yieldFrame();
   const landmarks = await buildLandmarks({ THREE, scene, world, buildings, collision, U });
+  for (const l of landmarks.list) tagWindows(l.object);   // which glass is a window, so it can light up at night
 
   const input = new Input(canvas);
   const player = new Player(scene, collision);
@@ -109,6 +112,7 @@ async function boot() {
   const social = game.social = new Social(game);
   const tracker = game.tracker = new Tracker(game);
   const travel = game.travel = new Travel(game);
+  const nightLight = game.nightLight = new NightLight(game);
   let lastStep = 0, wasGround = true;
 
   // ------------------------------------------------------------------ title flyover
@@ -146,6 +150,7 @@ async function boot() {
     else if (game.state === 'custom') hud.customCamera(dt);
     weather.update(dt);
     env.update(dt, focus, camera.position);
+    nightLight.update(dt);
     trees.update(focus);
     grass.update(dt, focus);
     props.update && props.update(dt, focus);
@@ -189,6 +194,7 @@ async function boot() {
     cam(x, y, z, tx, ty, tz) { game.state = 'free'; camera.position.set(x, y, z); camera.lookAt(tx, ty, tz); trees.update(camera.position, true); },
     time(h) { env.setHour(h); },
     weather(m) { weather.set(m, true, false); },
+    light(on) { nightLight.set(on ?? !nightLight.on); },
     clock(m) { env.setClock(m); },
     mp,
     play() { hud.startPlay(); },

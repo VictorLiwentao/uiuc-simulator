@@ -17,6 +17,22 @@ const DEFAULT_LOOK = { skin: 1, hair: 1, top: 0, bottom: 0, style: 0, hairStyle:
 
 function mat(hex, rough = 0.8, metal = 0) { return fogify(new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: rough, metalness: metal })); }
 
+// A lamp's lens: an HDR-bright disc facing +z, so bloom gives it a glow. The local player drives it (userData.lamp 0..1,
+// see nightlight.js); on other players' bikes and boards it is left at -1 and simply lights up after dark.
+const LENS_COL = new THREE.Color('#fff2df');
+export function lampLens(r) {
+  const m = new THREE.MeshBasicMaterial({ color: LENS_COL.clone(), fog: false });
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(r, 14), m);
+  lens.name = 'lamp-lens'; lens.userData.lamp = -1;
+  lens.onBeforeRender = () => {
+    const n = U.uNight.value, k = lens.userData.lamp >= 0 ? lens.userData.lamp : Math.min(1, Math.max(0, (n - 0.45) * 4));
+    m.color.copy(LENS_COL).multiplyScalar(0.18 + 9 * k);
+  };
+  return lens;
+}
+// the small black housing behind a lens: a short cylinder along z
+function lampHousing(r, len, m) { const g = new THREE.CylinderGeometry(r, r * 1.08, len, 12); g.rotateX(Math.PI / 2); return new THREE.Mesh(g, m); }
+
 export function loadLook() {
   try { return { ...DEFAULT_LOOK, ...JSON.parse(localStorage.getItem('uiuc.look') || '{}') }; } catch { return { ...DEFAULT_LOOK }; }
 }
@@ -86,6 +102,7 @@ export class Character {
       bp.position.set(0, 0.28, -0.19); bp.castShadow = true; this.chest.add(bp);
     }
     this.root.add(B);
+    if (this.onBuild) this.onBuild(this);
   }
   setLook(l) { this.look = l; this.build(); }
   // phase: step phase in radians (advanced by distance); speed01: 0 idle .. 1 walk .. 2 sprint
@@ -173,8 +190,11 @@ export function buildBike() {
   tube(V(-0.25, 0.98, 0.34), V(0.25, 0.98, 0.34), 0.014, dark); tube(head, V(0, 0.98, 0.34), 0.016, steel);
   const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.24), dark); saddle.position.set(0, 0.86, -0.22); g.add(saddle);
   const basket = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.24), mat('#2a2a2c', 0.7, 0.3)); basket.position.set(0, 0.95, 0.56); g.add(basket);
+  // headlight on the front of the basket
+  const hl = lampHousing(0.042, 0.07, dark); hl.position.set(0, 0.9, 0.715); g.add(hl);
+  const lens = lampLens(0.036); lens.position.set(0, 0.9, 0.751); g.add(lens);
   wheels[1].rotation.order = 'YXZ';  // front wheel: steer (y) then roll (x)
-  g.userData.wheels = wheels;
+  g.userData.wheels = wheels; g.userData.lens = lens;
   return g;
 }
 
@@ -293,7 +313,10 @@ export function buildBoard() {
   }
   const beamM = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
   const beams = new THREE.Mesh(mergeGeometries(bparts), beamM); beams.position.y = -0.134; beams.renderOrder = 3; g.add(beams);
-  g.userData = { deck, emis, emisM, beams, beamM, halfW, lift };
+  // headlight pod under the nose
+  const pod = lampHousing(0.03, 0.06, hwM); pod.position.set(0, -0.022, 0.7); g.add(pod);
+  const lens = lampLens(0.025); lens.position.set(0, -0.022, 0.731); g.add(lens);
+  g.userData = { deck, emis, emisM, beams, beamM, halfW, lift, lens };
   return g;
 }
 
@@ -446,6 +469,7 @@ export function resetBoardPose(char) {
 export class Player {
   constructor(scene, collision) {
     this.char = new Character();
+    this.char.onBuild = (c) => this.fitChestLamp(c); this.fitChestLamp(this.char);
     this.obj = new THREE.Group(); scene.add(this.obj);
     this.leanG = new THREE.Group(); this.obj.add(this.leanG); this.leanG.add(this.char.root);
     this.bike = buildBike(); this.bike.visible = false; this.leanG.add(this.bike);
@@ -465,6 +489,13 @@ export class Player {
     this._rays = new Map(); this._rayT = null; this._rc = new THREE.Raycaster(); this._rayBudget = 0;
     this._emit = [new THREE.Vector3(), new THREE.Vector3()];
     try { scene.updateMatrixWorld(); this.rayTargets(); } catch (e) { this._rayT = null; }
+  }
+  // a small clip-on light on the chest (the night light's lens on foot)
+  fitChestLamp(c) {
+    if (!this._lampM) this._lampM = mat('#1b1c1f', 0.45, 0.5);
+    const h = lampHousing(0.026, 0.036, this._lampM); h.position.set(0.075, 0.37, 0.13); c.chest.add(h);
+    const l = lampLens(0.021); l.position.set(0.075, 0.37, 0.1485); c.chest.add(l);
+    this.chestLens = l;
   }
   // Returns false when the switch has to wait (still on the board up in the air: it lands first, then swaps).
   setBike(on) {

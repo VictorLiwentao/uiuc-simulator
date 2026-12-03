@@ -36,6 +36,7 @@ export const U = {
   uFlash: { value: 0 },  // lightning
   uSkyFog: { value: 0 }, // fog swallowing the sky, 0..1
   uSkyAlpha: { value: 1 }, // 0 only while post-processing runs (marks sky pixels); 1 on the direct path
+  uNightG: { value: 0 },   // night vision: dim surfaces lose colour and shift blue (0 by day)
 };
 
 // ---------------------------------------------------------------- global fog chunks (direction-aware)
@@ -53,7 +54,7 @@ THREE.ShaderChunk.fog_vertex = `#ifdef USE_FOG
 #endif`;
 THREE.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG
   uniform vec3 fogColor; varying float vFogDepth; varying vec3 vFogWorld;
-  uniform vec3 uHorizonSun; uniform vec3 uSunDir; uniform vec4 uFogP; uniform vec3 uCamPos;
+  uniform vec3 uHorizonSun; uniform vec3 uSunDir; uniform vec4 uFogP; uniform vec3 uCamPos; uniform float uNightG;
   #ifdef FOG_EXP2
     uniform float fogDensity;
   #else
@@ -66,6 +67,17 @@ THREE.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG
   }
 #endif`;
 THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
+  if (uNightG > 0.0) {
+    // night vision (the Purkinje shift): in the dark the eye sees in blue-grey; what a lamp or a flashlight lights keeps
+    // its colour. This runs after tone mapping on the direct path and before it under post-processing, hence two ranges.
+    float nl = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+    #ifdef TONE_MAPPING
+      float sc = 1.0 - smoothstep(0.1, 0.5, nl);
+    #else
+      float sc = 1.0 - smoothstep(0.012, 0.22, nl);
+    #endif
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, nl * vec3(0.86, 1.0, 1.28), uNightG * sc);
+  }
   {
     vec3 fv = vFogWorld - uCamPos; float fd = length(fv);
     float dens = uFogP.x > 0.0 ? uFogP.x : 0.0004;
@@ -95,7 +107,7 @@ export function fogify(mat, extra) {
     shader.uniforms.uSunDir = U.uSunDir;
     shader.uniforms.uFogP = U.uFogP;
     shader.uniforms.uCamPos = U.uCamPos;
-    shader.uniforms.uSnow = U.uSnow; shader.uniforms.uWet = U.uWet;
+    shader.uniforms.uSnow = U.uSnow; shader.uniforms.uWet = U.uWet; shader.uniforms.uNightG = U.uNightG;
     if (prev) prev.call(mat, shader, renderer);
     if (extra) extra(shader);
   };
@@ -136,6 +148,16 @@ export function sunPosition(hour, dayOfYear = 268, utcOffset = -5) {
   // +x east, +z south
   return { el: el / rad, az: az / rad, dir: new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)) };
 }
+
+// Night visibility (Settings): after dark the eye adapts, so the scene gets more moonlight, more sky light and a little
+// more exposure. The sky is never tone mapped, so it stays dark and the night still reads as night; only the ground,
+// walls, people and props come up out of the black. Values are the extra at full night (scaled by uNight).
+//   moon: moonlight intensity · env: added sky-light (IBL) intensity · exp: exposure gain · fill: the player's soft light
+export const NIGHT_VIS = {
+  natural: { label: 'Natural', moon: 0.55, env: 0.35, exp: 0.12, fill: 0.6 },
+  balanced: { label: 'Balanced', moon: 0.85, env: 0.8, exp: 0.26, fill: 1 },
+  bright: { label: 'Bright', moon: 1.3, env: 1.7, exp: 0.55, fill: 1.35 },
+};
 
 function sampleKeys(el) {
   let a = KEYS[0], b = KEYS[KEYS.length - 1];
@@ -206,6 +228,7 @@ export class Environment {
     this.real = false; this.doy = 268; this.utcOff = -5; this.realT = 0; // real Champaign clock
     this.wx = { cover: 0.35, fog: 1, snow: 0, flash: 0 }; // set by Weather each frame
     this.lastEnvCover = 0.35; this.lastEnvSnow = 0; this.envCool = 0;
+    this.setNightVis(localStorage.getItem('uiuc.nightvis') || 'balanced', false);
     U.uNoise.value = makeNoiseTexture(256);
     this.skyMat = new THREE.ShaderMaterial({
       uniforms: { ...U }, vertexShader: SKY_VS, fragmentShader: SKY_FS,
@@ -245,6 +268,11 @@ export class Environment {
   }
 
   setHour(h) { this.hour = ((h % 24) + 24) % 24; this.lastEnvEl = 999; }
+  setNightVis(k, persist = true) {
+    if (!NIGHT_VIS[k]) k = 'balanced';
+    this.nightVis = k; this.nv = NIGHT_VIS[k];
+    if (persist) localStorage.setItem('uiuc.nightvis', k);
+  }
   // clock: 'golden' (held), 'pass' (runs at a minute a second), 'real' (Champaign time now)
   setClock(mode) {
     this.real = mode === 'real'; this.hold = mode === 'golden';
@@ -286,6 +314,7 @@ export class Environment {
     U.uHorizon.value.copy(k.hor); U.uHorizonSun.value.copy(k.horSun);
     U.uCloudCol.value.copy(k.cloud);
     U.uNight.value = k.night;
+    U.uNightG.value = 0.62 * THREE.MathUtils.smoothstep(k.night, 0.3, 0.95);
     U.uFogP.value.set(k.fog, k.fog * 0.35, 1 / 45, Math.min(1, 0.92 + 0.01 * (wx.fog - 1)));
     this.scene.fog.color.copy(k.hor);
     if (camPos) U.uCamPos.value.copy(camPos);
@@ -297,7 +326,11 @@ export class Environment {
     this.sun.intensity = k.si * sunUp;
     this.sun.color.copy(k.sun);
     this.sun.visible = this.sun.intensity > 0.01;
-    this.moon.intensity = 0.55 * k.night;
+    // moonlight, dimmed by cloud; under cloud the town's glow on the cloud base lights the ground instead (sky light)
+    const nv = this.nv, n = k.night;
+    this.moon.intensity = n * nv.moon * (1 - 0.65 * ov);
+    this.nightLift = n * nv.env * (1 + 0.35 * ov);
+    if (this.renderer) this.renderer.toneMappingExposure = 0.95 * (1 + n * nv.exp);
     // Shadow camera follows the focus, snapped to texels to stop shimmer.
     const tex = (this.shadowRange * 2) / this.sun.shadow.mapSize.x;
     const fx = Math.round(focus.x / tex) * tex, fz = Math.round(focus.z / tex) * tex;
@@ -315,7 +348,7 @@ export class Environment {
       this.scene.environment = this.envRT.texture;
       if (prev) prev.dispose();
     }
-    this.scene.environmentIntensity = k.env * (1 + wx.flash * 2.5);
+    this.scene.environmentIntensity = (k.env + this.nightLift) * (1 + wx.flash * 2.5);
   }
 
   timeLabel() {

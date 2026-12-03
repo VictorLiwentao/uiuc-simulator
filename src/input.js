@@ -36,7 +36,7 @@ export class Input {
         <button data-k="KeyM" class="tb">Map</button>
         <button data-k="KeyH" class="tb">Wave</button>
         <button data-k="Space" class="tb" data-role="jump">Jump</button>
-        <span></span>
+        <button data-k="KeyL" class="tb" data-role="light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v5l-1.5 2.5V20a1.5 1.5 0 0 1-3 0v-9.5L9 8z"/><path d="M12 13.2v1.6"/></svg><span>Light</span></button>
         <button data-k="KeyE" class="tb big">E</button>
         <button data-k="KeyF" class="tb" data-role="throw">Throw</button>
       </div>`;

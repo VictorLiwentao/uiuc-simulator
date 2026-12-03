@@ -3,6 +3,7 @@
 import { MODES as WX_MODES } from './weather.js';
 import { STARTS, shortName } from './spawns.js';
 import { isTouch } from './config.js';
+import { NIGHT_VIS } from './env.js';
 
 const TABS = [['map', 'Map'], ['journal', 'Journal'], ['travel', 'Travel'], ['settings', 'Settings'], ['controls', 'Controls']];
 const TITLE_TABS = new Set(['travel', 'settings', 'controls']);
@@ -251,9 +252,13 @@ export class GameMenu {
         <div class="row"><span>Speed units</span>${chips('s-units', [['mph', 'mph'], ['kmh', 'km/h']], localStorage.getItem('uiuc.units') || 'mph')}</div></div>
       <div class="gm-card"><h3>Time and weather</h3>
         <div class="row"><span>Clock</span>${chips('s-clock', [['real', 'Champaign now'], ['golden', 'Golden hour'], ['pass', 'Let it pass']], env.clockMode())}</div>
-        <div class="row"><span>Time of day</span><input type="range" id="s-time" min="5" max="22" step="0.05" value="${env.hour}"></div>
+        <div class="row"><span>Time of day</span><input type="range" id="s-time" min="0" max="23.95" step="0.05" value="${env.hour}"></div>
         <div class="row" style="align-items:flex-start"><span>Weather</span>${chips('s-wx', WX_MODES, g.weather.mode)}</div>
         <div class="row"><span>Winter wind</span>${chips('s-wind', [[1, 'On'], [0, 'Off']], g.activities.windOn ? 1 : 0)}</div></div>
+      <div class="gm-card"><h3>After dark</h3>
+        <div class="row"><span>Night visibility</span>${chips('s-nv', Object.entries(NIGHT_VIS).map(([k, v]) => [k, v.label]), env.nightVis)}</div>
+        <div class="row"><span>Your light</span>${chips('s-light', [[1, 'On at dusk'], [0, isTouch ? 'Only when I tap Light' : 'Only when I press L']], g.nightLight && g.nightLight.auto ? 1 : 0)}</div>
+        <div class="gm-note">Natural keeps nights dark and moody; Bright lifts the shadows so you can always see where you're going. Your light is a clip-on lamp on foot and a headlight on the bike and the hoverboard${isTouch ? '' : ' (<kbd>L</kbd> turns it on and off)'}.</div></div>
       <div class="gm-card"><h3>Controls and camera</h3>
         <div class="row"><span>Look sensitivity</span><input type="range" id="s-sens" min="0.3" max="2.5" step="0.05" value="${g.input.sens}"></div>
         <div class="row"><span>Invert look</span>${chips('s-inv', [[0, 'Off'], [1, 'On']], g.input.invert ? 1 : 0)}</div>
@@ -282,6 +287,8 @@ export class GameMenu {
       if (v === 'live' && !env.real) { env.setClock('real'); localStorage.setItem('uiuc.clock', 'real'); setChip('s-clock', 'real'); m.querySelector('#s-time').value = env.hour; }
     });
     bindChips('s-wind', (v) => { g.activities.windOn = v === '1'; });
+    bindChips('s-nv', (v) => env.setNightVis(v));
+    bindChips('s-light', (v) => g.nightLight && g.nightLight.setAuto(v === '1'));
     bindChips('s-mp', (v) => g.mp.setEnabled(v === '1'));
     if (g.social && g.social.text) {
       bindChips('s-chat', (v) => g.social.text.setMode(v));
@@ -301,8 +308,8 @@ export class GameMenu {
   // ------------------------------------------------------------------ Controls
   tab_controls(root) {
     const K = isTouch
-      ? [['Left thumb', 'Walk (push past the rim to run)'], ['Drag right side', 'Look around'], ['Pinch', 'Zoom the camera'], ['E', 'Interact'], ['Jump', 'Jump · bell on the bike'], ['Up / Down', 'Climb / drop on the board (Jump and Throw become Up and Down)'], ['Walk / Bike / Board', 'Switch how you travel (the switch above the buttons; Walk becomes Land while flying)'], ['Throw', 'Throw the frisbee'], ['Wave', 'Wave to other players'], ['Snow / Throw', 'Snowball or frisbee (when available)'], ['Chat', 'Quick chat, emotes and typing a message'], ['Ping', 'Mark a spot for everyone'], ['Map', 'Map and menu']]
-      : [['W A S D', 'Move'], ['Shift', 'Run · boost'], ['Mouse', 'Look (click to capture, or drag)'], ['Wheel', 'Zoom the camera'], ['Space', 'Jump · bike bell · climb on the board'], ['C', 'Descend on the board'], ['E', 'Interact'], ['B', 'Bike on or off'], ['V', 'Hoverboard on or off'], ['F', 'Throw the frisbee'], ['H', 'Wave'], ['G', 'Throw a snowball · the frisbee'], ['Enter', 'Type a message · accept an invite'], ['X', 'Quick chat and emotes'], ['Z', 'Ping a spot'], ['N', 'Online: players, games, events'], ['T', 'Next goal'], ['M', 'Map'], ['J', 'Journal'], ['Q / E', 'Switch menu tabs'], ['Esc', 'Menu']];
+      ? [['Left thumb', 'Walk (push past the rim to run)'], ['Drag right side', 'Look around'], ['Pinch', 'Zoom the camera'], ['E', 'Interact'], ['Jump', 'Jump · bell on the bike'], ['Up / Down', 'Climb / drop on the board (Jump and Throw become Up and Down)'], ['Walk / Bike / Board', 'Switch how you travel (the switch above the buttons; Walk becomes Land while flying)'], ['Throw', 'Throw the frisbee'], ['Wave', 'Wave to other players'], ['Snow / Throw', 'Snowball or frisbee (when available)'], ['Chat', 'Quick chat, emotes and typing a message'], ['Ping', 'Mark a spot for everyone'], ['Light', 'Your light on or off (it comes on by itself after dark)'], ['Map', 'Map and menu']]
+      : [['W A S D', 'Move'], ['Shift', 'Run · boost'], ['Mouse', 'Look (click to capture, or drag)'], ['Wheel', 'Zoom the camera'], ['Space', 'Jump · bike bell · climb on the board'], ['C', 'Descend on the board'], ['E', 'Interact'], ['B', 'Bike on or off'], ['V', 'Hoverboard on or off'], ['L', 'Light on or off (comes on by itself after dark)'], ['F', 'Throw the frisbee'], ['H', 'Wave'], ['G', 'Throw a snowball · the frisbee'], ['Enter', 'Type a message · accept an invite'], ['X', 'Quick chat and emotes'], ['Z', 'Ping a spot'], ['N', 'Online: players, games, events'], ['T', 'Next goal'], ['M', 'Map'], ['J', 'Journal'], ['Q / E', 'Switch menu tabs'], ['Esc', 'Menu']];
     root.innerHTML = `<h2 class="gm-h">Controls</h2><div class="gm-sub">${isTouch ? 'Touch controls' : 'Keyboard and mouse'}</div>
       <div class="gm-card"><div class="gm-keys">${K.map(([k, v]) => `<div class="gm-key"><span>${v}</span><span>${k.split(' / ').map(x => `<kbd>${x}</kbd>`).join(' ')}</span></div>`).join('')}</div></div>`;
   }

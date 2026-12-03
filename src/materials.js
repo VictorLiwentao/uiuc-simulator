@@ -76,7 +76,7 @@ const cache = new Map();
 
 // A world-space procedural material for hand-built landmark parts.
 // opts: { color, kind (0 brick,1 stone,2 smooth,3 siding,4 glass,5 metal,6 roof tiles/slate), top (gradient top colour),
-//         y0, y1 (gradient range), rough, metal, emissiveNight (window glow) }
+//         y0, y1 (gradient range), rough, metal }. Glass (kind 4) lights its windows after dark by itself: see tagWindows below.
 // Landmark kind 7: rock-faced (rusticated) ashlar, as on Richardsonian sandstone and rough limestone bases.
 // Alternating tall and short courses, blocks of varying length, strong block-to-block colour variation between
 // greyer and warmer stones, a lighter pitched crown on each block darkening toward deep joints.
@@ -120,17 +120,19 @@ export function landmarkMaterial(opts = {}) {
     shader.uniforms.uGY = { value: new THREE.Vector2(opts.y0 ?? 0, opts.y1 ?? 20) };
     shader.uniforms.uKind = { value: kind };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vLW; varying vec3 vLN;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLW; varying vec3 vLN; attribute vec2 aWin; varying vec2 vWin;')
       .replace('#include <fog_vertex>', `#include <fog_vertex>
         vec4 lwp = vec4(transformed, 1.0);
+        vWin = aWin;
         #ifdef USE_INSTANCING
           lwp = instanceMatrix * lwp;
+          if (aWin.x > 0.0) vWin.x = 0.001 + 0.998 * fract(aWin.x + dot(instanceMatrix[3].xz, vec2(0.0137, 0.0291)));
         #endif
         vLW = (modelMatrix * lwp).xyz; vLN = normalize(mat3(modelMatrix) * objectNormal);`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D uNoise; uniform float uNight; uniform vec3 uTop; uniform vec2 uGY; uniform float uKind;
-        varying vec3 vLW; varying vec3 vLN;
+        varying vec3 vLW; varying vec3 vLN; varying vec2 vWin;
         ${GLSL_NOISE}
         ${GLSL_SURFACE}
         ${GLSL_ROCK}
@@ -149,12 +151,113 @@ export function landmarkMaterial(opts = {}) {
         if (an.y < 0.8) baseC *= mix(0.74, 1.0, smoothstep(0.0, 1.6, vLW.y)); // contact shading at the wall base
         float wR = roughness;
         baseC = weatherSurface(baseC, wR, vLW.xz, normalize(vLN).y, uKind > 3.5 && uKind < 4.5 ? 0.5 : 1.0);
-        diffuseColor.rgb = baseC;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = wR;');
+        diffuseColor.rgb = baseC;
+        vec3 wGlow = vec3(0.0);
+        if (uKind > 3.5 && uKind < 4.5 && uNight > 0.02 && vWin.x > -0.5 && an.y < 0.6) {   // windows lit after dark
+          float wid = vWin.x, wy = vWin.y;
+          if (wid < 0.0005) {          // a big glass wall: lit room by room, one bay and floor at a time
+            vec2 nh = normalize(vLN.xz + 1e-5);
+            wid = 0.001 + 0.998 * hash12(vec2(floor(fuv.x / 3.2), floor(vLW.y / 3.9)) + floor(dot(vLW.xz, nh)) * vec2(7.13, 3.71));
+            wy = fract(vLW.y / 3.9);
+          }
+          float h1 = hash12(vec2(wid * 91.7, 3.1)), h2 = hash12(vec2(wid * 37.1, 8.2)), h3 = hash12(vec2(wid * 13.7, 1.9)), h4 = hash12(vec2(wid * 7.3, 5.5));
+          float t0 = 0.1 + 0.55 * h2;   // lights come on one by one through dusk
+          float on = step(h1, 0.45) * smoothstep(t0, t0 + 0.12, uNight);
+          if (on > 0.0) {
+            vec3 lc = h3 < 0.55 ? vec3(1.0, 0.64, 0.34) : h3 < 0.85 ? vec3(1.0, 0.78, 0.52) : vec3(0.7, 0.78, 0.9);
+            float b = (0.5 + 0.5 * h4) * (0.55 + 0.55 * wy);                 // as bright as the city's windows, more so toward the ceiling
+            if (fract(h3 * 5.3) < 0.35 && wy > 0.88 - 0.55 * fract(h4 * 7.7)) { b *= 0.42; lc *= vec3(1.0, 0.86, 0.7); } // a blind drawn part way
+            wGlow = lc * b * on * (0.82 + 0.36 * nzs(fuv * 2.3 + wid * 97.0)) * 0.85;
+          }
+        }`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = wR;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += wGlow * (0.96 - 0.96 * pow(1.0 - saturate(abs(dot(normal, normalize(vViewPosition)))), 5.0));`);
   });
+  m.defaultAttributeValues = { aWin: [-1, 0] };   // geometry without window tags never glows
+  if (kind === 4) m.onBeforeRender = (r, s, c, geo) => { if (!geo.attributes.aWin) tagWindowGeometry(geo); };
   m.userData.kind = kind;
   cache.set(key, m);
   return m;
+}
+
+// Landmark windows at night. Glass meshes are merged triangles with no notion of "a window", so once per geometry
+// group them: triangles that share corners make a pane, and panes that nearly touch on the same plane make a window,
+// which then lights as a whole. aWin.x is the window's id in (0,1]; 0 marks a big glass wall (the shader lights it
+// bay by bay and floor by floor); -1 marks bars, frames, railings and roof glass, which never glow.
+// aWin.y runs from 0 at the sill to 1 at the head.
+export function tagWindows(root) {
+  root.traverse(o => { if (o.isMesh && o.material && o.material.userData && o.material.userData.kind === 4) tagWindowGeometry(o.geometry); });
+}
+
+function tagWindowGeometry(geo) {
+  if (geo.attributes.aWin) return;
+  const P = geo.attributes.position, nv = P.count, ix = geo.index;
+  const nt = Math.floor((ix ? ix.count : nv) / 3), V = (i) => ix ? ix.getX(i) : i;
+  const par = new Int32Array(nv).map((_, i) => i);
+  const find = (a) => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+  const join = (a, b) => { a = find(a); b = find(b); if (a !== b) par[b] = a; };
+  const weld = new Map();
+  for (let i = 0; i < nv; i++) {
+    const k = Math.round(P.getX(i) * 100) + ',' + Math.round(P.getY(i) * 100) + ',' + Math.round(P.getZ(i) * 100);
+    const o = weld.get(k); if (o === undefined) weld.set(k, i); else join(o, i);
+  }
+  for (let t = 0; t < nt; t++) { join(V(3 * t), V(3 * t + 1)); join(V(3 * t), V(3 * t + 2)); }
+  // panes: area, bounds and main plane of each connected piece
+  const isl = new Map(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+  let y0 = Infinity;
+  for (let i = 0; i < nv; i++) y0 = Math.min(y0, P.getY(i));
+  const tris = [];
+  for (let t = 0; t < nt; t++) {
+    a.fromBufferAttribute(P, V(3 * t)); b.fromBufferAttribute(P, V(3 * t + 1)); c.fromBufferAttribute(P, V(3 * t + 2));
+    n.subVectors(b, a).cross(c.clone().sub(a)); const A = n.length() / 2; if (A < 1e-7) continue; n.divideScalar(2 * A);
+    const r = find(V(3 * t));
+    let I = isl.get(r);
+    if (!I) isl.set(r, I = { A: 0, best: 0, n: new THREE.Vector3(), box: new THREE.Box3(), flat: 0, id: -1, y0: 0, y1: 1 });
+    I.A += A; I.box.expandByPoint(a); I.box.expandByPoint(b); I.box.expandByPoint(c);
+    if (A > I.best) { I.best = A; I.n.copy(n); }
+    tris.push(r, A, n.x, n.y, n.z);
+  }
+  for (let j = 0; j < tris.length; j += 5) { const I = isl.get(tris[j]); if (Math.abs(I.n.x * tris[j + 2] + I.n.y * tris[j + 3] + I.n.z * tris[j + 4]) > 0.95) I.flat += tris[j + 1]; }
+  // a pane is flat (most of its area on one plane), upright and more than a bar's width across; a big piece that is
+  // not (a faceted or folded glass wall, a glass bay) lights bay by bay; anything else is a bar, frame or roof glass
+  const sz = new THREE.Vector3();
+  for (const I of isl.values()) {
+    const s = I.box.getSize(sz), diag = s.length(), wide = Math.abs(I.n.z) * s.x + Math.abs(I.n.x) * s.z;
+    I.kind = I.flat > 0.6 * I.A && Math.abs(I.n.y) < 0.5 && Math.min(wide, s.y) >= 0.2 ? 'pane'
+      : diag > 6.5 && I.A > diag && I.box.max.y > y0 + 1.7 ? 'wall' : 'bar';
+    if (I.kind === 'wall') I.id = 0;
+  }
+  const panes = [...isl.values()].filter(I => I.kind === 'pane');
+  const up = panes.map((_, i) => i), f2 = (i) => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i]; } return i; };
+  const grid = new Map(), C = 2, ctr = new THREE.Vector3();
+  panes.forEach((I, i) => { I.box.getCenter(ctr); const k = Math.floor(ctr.x / C) + ',' + Math.floor(ctr.y / C) + ',' + Math.floor(ctr.z / C); (grid.get(k) || grid.set(k, []).get(k)).push(i); I.c = ctr.clone(); });
+  panes.forEach((I, i) => {
+    const gx = Math.floor(I.c.x / C), gy = Math.floor(I.c.y / C), gz = Math.floor(I.c.z / C);
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+      for (const j of grid.get((gx + dx) + ',' + (gy + dy) + ',' + (gz + dz)) || []) {
+        if (j <= i) continue; const J = panes[j];
+        if (Math.abs(I.n.dot(J.n)) < 0.95 || Math.abs(I.n.dot(b.subVectors(J.c, I.c))) > 0.15) continue;
+        const gap = Math.max(I.box.min.x - J.box.max.x, J.box.min.x - I.box.max.x, I.box.min.y - J.box.max.y, J.box.min.y - I.box.max.y, I.box.min.z - J.box.max.z, J.box.min.z - I.box.max.z);
+        if (gap < 0.3) { const ri = f2(i), rj = f2(j); if (ri !== rj) up[rj] = ri; }
+      }
+    }
+  });
+  const win = new Map();
+  panes.forEach((I, i) => { const r = f2(i); const w = win.get(r); if (w) w.box.union(I.box); else win.set(r, { box: I.box.clone() }); });
+  for (const w of win.values()) {
+    const s = w.box.getSize(b), m = w.box.getCenter(c);
+    if (w.box.max.y < y0 + 1.7) w.id = -1;                                   // railings and low screens
+    else if (Math.hypot(s.x, s.z) > 6.5 || s.y > 9) w.id = 0;                // curtain wall
+    else { const h = Math.sin(m.x * 12.9898 + m.y * 78.233 + m.z * 37.719) * 43758.5453; w.id = 0.001 + 0.998 * (h - Math.floor(h)); }
+  }
+  panes.forEach((I, i) => { const w = win.get(f2(i)); I.id = w.id; I.y0 = w.box.min.y; I.y1 = w.box.max.y; });
+  const out = new Float32Array(nv * 2).fill(-1);
+  for (let i = 0; i < nv; i++) {
+    const I = isl.get(find(i)); if (!I || I.id < 0) { out[2 * i + 1] = 0; continue; }
+    out[2 * i] = I.id; out[2 * i + 1] = I.id > 0 ? Math.min(1, Math.max(0, (P.getY(i) - I.y0) / Math.max(0.05, I.y1 - I.y0))) : 0;
+  }
+  geo.setAttribute('aWin', new THREE.BufferAttribute(out, 2));
 }
 
 // Common palette for landmarks (sRGB hex). Landmark authors may pass their own.

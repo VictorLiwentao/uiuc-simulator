@@ -10,12 +10,13 @@ University of Illinois.
 ## Play
 
 - Desktop: WASD to walk, Shift to run, Space to jump (bell on the bike), mouse to look (click to capture, or drag),
-  E to interact, B for the bike, V for the hoverboard (Space climbs, C descends, Shift boosts), F to throw a frisbee
-  (and to throw in disc golf), H to wave, T for the next goal, M for the map, J for the journal, N for who's online,
-  Esc for the menu (Q/E switch its tabs).
+  E to interact, B for the bike, V for the hoverboard (Space climbs, C descends, Shift boosts), L for your light
+  (it comes on by itself after dark), F to throw a frisbee (and to throw in disc golf), H to wave, T for the next goal,
+  M for the map, J for the journal, N for who's online, Esc for the menu (Q/E switch its tabs).
 - With other players: G throws a snowball (when it snows, or during a Snowball Showdown) or the team frisbee,
   Enter (or /) types a message, X opens quick chat and emotes, Z pings a spot, Enter also accepts an invite.
-- Phone: left thumb to walk (push past the rim to run), drag on the right to look, buttons for the rest.
+- Phone: left thumb to walk (push past the rim to run), drag on the right to look, buttons for the rest (the Light
+  button appears once it gets dark).
 
 The travel dock at the bottom (a Walk / Bike / Board switch on phones) shows how you're getting around, with the
 controls for that mode just above it. Short tips appear only when someone hasn't found a control yet (high up on the
@@ -27,6 +28,11 @@ points to your next goal from the journal.
 
 Settings: music and sound-effect volume, bloom and colour grading (High quality), camera follow, weather (Live, Fair, Clear, Cloudy, Rain, Storm, Snow, Fog), clock (held golden hour, let it pass,
 or Champaign's real time), and other players on or off. Live weather is fetched from Open-Meteo every 10 minutes.
+
+After dark: your light comes on at dusk (a clip-on lamp on foot, a headlight on the bike and the hoverboard; L or the
+Light button turns it off and on), a soft light keeps you visible, and the campus lamps nearest you light the paths
+around them (Medium and High). Settings › After dark › Night visibility: Natural (darkest, moodiest), Balanced or
+Bright; "Your light" can wait for L instead of coming on by itself.
 
 Player counts ("N playing now", all-time totals) come from a small Cloudflare Worker in `workers/stats/`
 (stats page: https://stats.illinoissimulator.com). It stores only a random per-browser ID and counters.
