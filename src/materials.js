@@ -77,6 +77,31 @@ const cache = new Map();
 // A world-space procedural material for hand-built landmark parts.
 // opts: { color, kind (0 brick,1 stone,2 smooth,3 siding,4 glass,5 metal,6 roof tiles/slate), top (gradient top colour),
 //         y0, y1 (gradient range), rough, metal, emissiveNight (window glow) }
+// Landmark kind 7: rock-faced (rusticated) ashlar, as on Richardsonian sandstone and rough limestone bases.
+// Alternating tall and short courses, blocks of varying length, strong block-to-block colour variation between
+// greyer and warmer stones, a lighter pitched crown on each block darkening toward deep joints.
+const GLSL_ROCK = `
+vec3 rockFaced(vec3 base, vec2 uv) {
+  float fw = max(fwidth(uv.y), fwidth(uv.x));
+  float k = floor(uv.y / 0.78), fyc = uv.y - k * 0.78;
+  float tall = step(fyc, 0.48);
+  float row = k * 2.0 + 1.0 - tall;
+  float ch = mix(0.30, 0.48, tall);
+  float fy = tall > 0.5 ? fyc / 0.48 : (fyc - 0.48) / 0.30;
+  float bl = mix(0.65, 1.2, hash12(vec2(row, 3.7)));
+  float off = hash12(vec2(row, 9.1)) * bl;
+  float bx = floor((uv.x + off) / bl), fx = fract((uv.x + off) / bl);
+  float v1 = hash12(vec2(bx, row) + 0.37), v2 = hash12(vec2(bx * 1.7, row * 2.3) + 5.1);
+  float fade = 1.0 - smoothstep(0.03, 0.1, fw);
+  vec3 c = base * mix(1.0, 0.8 + 0.38 * v1, 0.4 + 0.6 * fade);
+  c = mix(c, c * vec3(1.08, 0.99, 0.86), v2 * 0.8);
+  float e = min(min(fx, 1.0 - fx) * bl, min(fy, 1.0 - fy) * ch);
+  c *= mix(1.0, 0.8 + 0.2 * smoothstep(0.0, 0.11, e), fade);
+  c *= mix(1.0, 0.84 + 0.26 * nzs(uv * 11.0 + v1 * 57.0), fade);
+  c = mix(c, base * 0.5, (1.0 - smoothstep(0.012, 0.032, e)) * fade);
+  return c * (0.92 + 0.16 * fbm3(uv * 0.33));
+}`;
+
 export function landmarkMaterial(opts = {}) {
   const key = JSON.stringify(opts);
   if (cache.has(key)) return cache.get(key);
@@ -108,6 +133,7 @@ export function landmarkMaterial(opts = {}) {
         varying vec3 vLW; varying vec3 vLN;
         ${GLSL_NOISE}
         ${GLSL_SURFACE}
+        ${GLSL_ROCK}
         ${GLSL_WEATHER}`)
       .replace('#include <map_fragment>', `
         vec3 an = abs(normalize(vLN));
@@ -117,6 +143,7 @@ export function landmarkMaterial(opts = {}) {
         vec3 baseC = mix(diffuseColor.rgb, uTop, gt);
         float pr = 0.9;
         if (uKind < 3.5) baseC = surfacePattern(baseC, fuv, uKind, 0.0, pr);
+        else if (uKind > 6.5) baseC = rockFaced(baseC, fuv);
         else if (uKind > 5.5) { float r = fract(vLW.y * 5.0 + nz(fuv * vec2(4.0, 1.0)) * 0.3); baseC *= 0.86 + 0.14 * smoothstep(0.0, 0.3, r); baseC *= 0.92 + 0.12 * nz(fuv * 6.0); }
         else if (uKind > 4.5) baseC *= 0.9 + 0.15 * fbm3(fuv * 0.8);
         if (an.y < 0.8) baseC *= mix(0.74, 1.0, smoothstep(0.0, 1.6, vLW.y)); // contact shading at the wall base

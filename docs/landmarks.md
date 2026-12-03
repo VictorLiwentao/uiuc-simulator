@@ -34,7 +34,8 @@ export function build(kit) {
 ## Materials and look
 
 - Use `kit.material({ color, kind, top, y0, y1, rough, metal })`. kind: 0 brick (running bond), 1 ashlar stone,
-  2 smooth (concrete, stucco, painted), 3 lap siding, 4 glass, 5 metal, 6 roof tiles / slate. The same options return
+  2 smooth (concrete, stucco, painted), 3 lap siding, 4 glass, 5 metal, 6 roof tiles / slate, 7 rock-faced ashlar
+  (rusticated sandstone or rough limestone, as on Altgeld Hall). The same options return
   the same cached material, so share them. Patterns are procedural in world space: no textures, no photos.
 - Vertex colours: `kit.material({ ..., vertexColors: true })` multiplies the base colour by per-vertex colour;
   tint parts with `kit.tint(geometry, '#hex')` before `kit.merge` (use a white base colour). This folds several

@@ -20,6 +20,14 @@ const MODULES = [
   () => import('./siebel-cs.js'),
   () => import('./eceb.js'),
   () => import('./beckman.js'),
+  // Main Quad, modelled from reference photos
+  () => import('./henry-admin.js'),
+  () => import('./noyes-lab.js'),
+  () => import('./davenport-hall.js'),
+  () => import('./harker-hall.js'),
+  () => import('./natural-history.js'),
+  () => import('./smith-hall.js'),
+  () => import('./gregory-hall.js'),
 ];
 
 export let LANDMARK_IDS = [];

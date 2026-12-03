@@ -10,7 +10,7 @@ export function makeKit(ctx) {
   const allById = new Map(); for (const r of buildings.records) { let a = allById.get(r.id); if (!a) allById.set(r.id, a = []); a.push(r); }
   const kit = {
     THREE, PALETTE,
-    // material(opts): see materials.js landmarkMaterial. kind: 0 brick, 1 stone, 2 smooth, 3 siding, 4 glass, 5 metal, 6 roof tiles
+    // material(opts): see materials.js landmarkMaterial. kind: 0 brick, 1 stone, 2 smooth, 3 siding, 4 glass, 5 metal, 6 roof tiles, 7 rock-faced stone
     material: landmarkMaterial,
     // OSM footprint in local metres ([[x,z],...], CCW), plus height and centroid
     footprint(id) { const r = byId.get(id); return r ? { outer: r.outer, holes: r.holes, h: r.h, cx: r.cx, cz: r.cz, name: r.name, parts: (allById.get(id) || []).map(q => ({ outer: q.outer, holes: q.holes, cx: q.cx, cz: q.cz })) } : null; },

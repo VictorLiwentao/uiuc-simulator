@@ -14,12 +14,13 @@ export const meta = {
 export function build(kit) {
   const { THREE } = kit;
   const M = {
-    stone: kit.material({ color: '#7a6858', top: '#564a42', y0: 2, y1: 24, kind: 1 }),
-    tan: kit.material({ color: '#a38a70', top: '#97806a', y0: 0, y1: 18, kind: 1 }),
+    stone: kit.material({ color: '#7f7366', top: '#5f564d', y0: 2, y1: 24, kind: 7 }),
+    tan: kit.material({ color: '#a8947a', top: '#988670', y0: 0, y1: 18, kind: 7 }),
     tile: kit.material({ color: '#c45f3f', kind: 6, rough: 0.7 }),
     glass: kit.material({ color: '#27323a', kind: 4 }),
+    sash: kit.material({ color: '#e6e1d6', kind: 2 }),   // white-painted window frames (see the photos)
   };
-  const G = { stone: [], tan: [], tile: [], glass: [] };
+  const G = { stone: [], tan: [], tile: [], glass: [], sash: [] };
   const UP = new THREE.Vector3(0, 1, 0);
 
   // ------------------------------------------------------------ helpers
@@ -73,6 +74,16 @@ export function build(kit) {
         put(dropBack(new THREE.ExtrudeGeometry(rs, { depth: 0.08, bevelEnabled: false, curveSegments: 10 })), 'tan');
       }
       if (op.sill) put(new THREE.BoxGeometry(w + 0.3, 0.16, 0.14).translate(u, op.y - 0.08, 0.07), 'tan');
+      // white sash frame just in front of the glass: jambs, sill rail, a transom (at the springing line of arches)
+      // and a centre bar on wide lights
+      if (op.glass !== false && op.type !== 'circle' && w > 0.45) {
+        const zf = -gd + 0.03, t = Math.min(0.09, w * 0.08), top = op.type === 'arch' ? op.y + op.h - hw : op.y + op.h;
+        const bar = (cu, cy, bw, bh) => put(new THREE.PlaneGeometry(bw, bh).translate(cu, cy, zf), 'sash');
+        bar(u - hw + t / 2, (op.y + top) / 2, t, top - op.y); bar(u + hw - t / 2, (op.y + top) / 2, t, top - op.y);
+        bar(u, op.y + t / 2, w, t);
+        if (op.type === 'arch') bar(u, top, w, t * 1.2); else { bar(u, top - t / 2, w, t); bar(u, op.y + op.h * 0.62, w, t * 0.8); }
+        if (!op.mullion && w > 1.0) bar(u, (op.y + top) / 2, t * 0.7, top - op.y);
+      }
       if (op.mullion) {   // paired lights: a colonette up to the springing line
         const ys = op.y + op.h - hw;
         put(new THREE.BoxGeometry(0.22, ys - op.y + 0.2, 0.22).translate(u, op.y + (ys - op.y + 0.2) / 2, -gd + 0.1), 'tan');
@@ -344,7 +355,7 @@ export function build(kit) {
 
   // ------------------------------------------------------------ merge
   const group = new THREE.Group();
-  for (const k of ['stone', 'tan', 'tile', 'glass']) if (G[k].length) group.add(kit.merge(G[k], M[k], { shadow: k !== 'glass' }));
+  for (const k of ['stone', 'tan', 'tile', 'glass', 'sash']) if (G[k].length) group.add(kit.merge(G[k], M[k], { shadow: k !== 'glass' && k !== 'sash' }));
 
   return {
     object: group,
