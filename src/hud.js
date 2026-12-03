@@ -161,7 +161,7 @@ input[type=range] { width: calc(200px * var(--s)); }
 #toasts { left: calc(18px + var(--sal)); right: auto; top: calc(18px + var(--sat)); align-items: flex-start; }
 .toast { border-left: 0; border-top: 3px solid var(--orange); animation: tinl 0.45s cubic-bezier(.2,.8,.2,1); }
 @keyframes tinl { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
-#hint { line-height: 2.1; max-width: 52vw; }
+#hint { line-height: 2.1; max-width: calc(50vw - 270px); }   /* wraps before it reaches the travel dock in the middle */
 #hint .hk { white-space: nowrap; margin-left: 12px; }
 #menubtn { display: flex; align-items: center; gap: 8px; }
 #menubtn .ic { font-size: 1.15em; line-height: 1; }
@@ -180,6 +180,7 @@ input[type=range] { width: calc(200px * var(--s)); }
 #celebrate .cs { font-size: calc(16px * var(--s)); opacity: 0.92; margin-top: 6px; max-width: 640px; margin-left: auto; margin-right: auto; }
 #celebrate.on { animation: celeb 4.4s ease both; }
 @keyframes celeb { 0% { opacity: 0; transform: scale(1.08); } 8% { opacity: 1; transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
+#hud #prompt { bottom: calc(max(18vh, 156px) + var(--sab)); }   /* clear of the travel dock */
 #goal { position: absolute; right: calc(18px + var(--sar)); top: calc(70px + var(--sat)); max-width: calc(320px * var(--s)); text-align: right; text-shadow: 0 1px 10px rgba(0,0,0,0.75); transition: opacity 0.4s; }
 #goal .gk { font-size: calc(11.5px * var(--s)); font-weight: 800; letter-spacing: 0.28em; text-transform: uppercase; color: #ffb27a; }
 #goal .gt { font-size: calc(17px * var(--s)); font-weight: 600; margin-top: 4px; line-height: 1.3; }
@@ -214,7 +215,7 @@ export class HUD {
       <div id="mini"><div class="mapbox"><canvas width="408" height="408"></canvas><div id="speedo"><b>0</b><span>mph</span></div></div><div class="loc"></div><div class="clock"></div><div class="peers"></div></div>
       <div id="prompt" class="panel"></div>
       <div id="toasts"></div>
-      <div id="hint">${isTouch ? '' : [['W A S D', 'Move'], ['Shift', 'Run'], ['E', 'Interact'], ['B', 'Bike'], ['V', 'Board'], ['M', 'Map'], ['J', 'Journal'], ['N', 'Online'], ['Esc', 'Menu']].map(([k, v]) => `<span class="hk">${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')} ${v}</span>`).join('')}</div>
+      <div id="hint">${isTouch ? '' : [['E', 'Interact'], ['M', 'Map'], ['J', 'Journal'], ['N', 'Online'], ['Enter', 'Chat'], ['Esc', 'Menu']].map(([k, v]) => `<span class="hk">${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')} ${v}</span>`).join('')}</div>
       <div id="lockhint">Click to look around with the mouse · Esc to free it</div>
       <button id="menubtn"><span class="ic">☰</span>Menu${isTouch ? '' : ' <kbd>Esc</kbd>'}</button>`;
     document.body.appendChild(root);

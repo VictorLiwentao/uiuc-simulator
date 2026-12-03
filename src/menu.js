@@ -263,6 +263,9 @@ export class GameMenu {
         <div class="row"><span>Sound effects</span><input type="range" id="s-vol" min="0" max="1" step="0.05" value="${g.activities.audio.volume}"></div></div>
       <div class="gm-card"><h3>Online</h3>
         <div class="row"><span>See other players</span>${chips('s-mp', [[1, 'On'], [0, 'Off']], g.mp.enabled ? 1 : 0)}</div>
+        ${g.social && g.social.text ? `<div class="row" style="align-items:flex-start"><span>Text chat</span>${chips('s-chat', [['near', 'Nearby players'], ['private', 'Private rooms only'], ['off', 'Off']], g.social.text.mode)}</div>
+        <div class="row"><span>Muted players</span><span id="s-muted" style="display:flex;gap:10px;align-items:center">${g.social.text.mutedCount() ? `${g.social.text.mutedCount()} <button class="chip" id="s-unmute">Unmute all</button>` : 'None'}</span></div>
+        <div class="gm-note">Typed messages are filtered (no rude words, links, handles, phone numbers or addresses). On the public campus only players within 100 m see them. ${isTouch ? 'Tap' : 'Click'} a name in the chat to mute someone.</div>` : ''}
         <div class="gm-note">Players connect directly to each other (peer-to-peer), so other players can see your IP address. Turn this off to walk alone. The "playing now" count uses an anonymous random ID, nothing personal.</div></div>
       <div class="gm-card"><h3>About</h3><div class="gm-note" style="margin:0">Map data © OpenStreetMap contributors (ODbL). Live weather by Open-Meteo.com (CC BY 4.0). Unofficial fan project; not affiliated with the University of Illinois.</div></div>
     </div>`;
@@ -280,6 +283,10 @@ export class GameMenu {
     });
     bindChips('s-wind', (v) => { g.activities.windOn = v === '1'; });
     bindChips('s-mp', (v) => g.mp.setEnabled(v === '1'));
+    if (g.social && g.social.text) {
+      bindChips('s-chat', (v) => g.social.text.setMode(v));
+      const um = m.querySelector('#s-unmute'); if (um) um.onclick = () => { g.social.text.unmuteAll(); m.querySelector('#s-muted').textContent = 'None'; };
+    }
     bindChips('s-inv', (v) => { g.input.invert = v === '1'; localStorage.setItem('uiuc.invert', v); });
     bindChips('s-follow', (v) => { g.rig.follow = v === '1'; localStorage.setItem('uiuc.follow', v); });
     m.querySelector('#s-time').oninput = (e) => {
@@ -294,8 +301,8 @@ export class GameMenu {
   // ------------------------------------------------------------------ Controls
   tab_controls(root) {
     const K = isTouch
-      ? [['Left thumb', 'Walk (push past the rim to run)'], ['Drag right side', 'Look around'], ['Pinch', 'Zoom the camera'], ['E', 'Interact'], ['Jump', 'Jump · bell on the bike'], ['Up / Down', 'Climb / drop on the board (Jump and Throw become Up and Down)'], ['Bike', 'Get on or off the bike'], ['Board', 'Hoverboard on or off (shows Land while flying)'], ['Throw', 'Throw the frisbee'], ['Wave', 'Wave to other players'], ['Snow / Throw', 'Snowball or frisbee (when available)'], ['Chat', 'Quick chat and emotes'], ['Ping', 'Mark a spot for everyone'], ['Map', 'Map and menu']]
-      : [['W A S D', 'Move'], ['Shift', 'Run · boost'], ['Mouse', 'Look (click to capture, or drag)'], ['Wheel', 'Zoom the camera'], ['Space', 'Jump · bike bell · climb on the board'], ['C', 'Descend on the board'], ['E', 'Interact'], ['B', 'Bike on or off'], ['V', 'Hoverboard on or off'], ['F', 'Throw the frisbee'], ['H', 'Wave'], ['G', 'Throw a snowball · the frisbee'], ['X', 'Quick chat and emotes'], ['Z', 'Ping a spot'], ['N', 'Online: players, games, events'], ['Enter', 'Accept an invite'], ['T', 'Next goal'], ['M', 'Map'], ['J', 'Journal'], ['Q / E', 'Switch menu tabs'], ['Esc', 'Menu']];
+      ? [['Left thumb', 'Walk (push past the rim to run)'], ['Drag right side', 'Look around'], ['Pinch', 'Zoom the camera'], ['E', 'Interact'], ['Jump', 'Jump · bell on the bike'], ['Up / Down', 'Climb / drop on the board (Jump and Throw become Up and Down)'], ['Walk / Bike / Board', 'Switch how you travel (the switch above the buttons; Walk becomes Land while flying)'], ['Throw', 'Throw the frisbee'], ['Wave', 'Wave to other players'], ['Snow / Throw', 'Snowball or frisbee (when available)'], ['Chat', 'Quick chat, emotes and typing a message'], ['Ping', 'Mark a spot for everyone'], ['Map', 'Map and menu']]
+      : [['W A S D', 'Move'], ['Shift', 'Run · boost'], ['Mouse', 'Look (click to capture, or drag)'], ['Wheel', 'Zoom the camera'], ['Space', 'Jump · bike bell · climb on the board'], ['C', 'Descend on the board'], ['E', 'Interact'], ['B', 'Bike on or off'], ['V', 'Hoverboard on or off'], ['F', 'Throw the frisbee'], ['H', 'Wave'], ['G', 'Throw a snowball · the frisbee'], ['Enter', 'Type a message · accept an invite'], ['X', 'Quick chat and emotes'], ['Z', 'Ping a spot'], ['N', 'Online: players, games, events'], ['T', 'Next goal'], ['M', 'Map'], ['J', 'Journal'], ['Q / E', 'Switch menu tabs'], ['Esc', 'Menu']];
     root.innerHTML = `<h2 class="gm-h">Controls</h2><div class="gm-sub">${isTouch ? 'Touch controls' : 'Keyboard and mouse'}</div>
       <div class="gm-card"><div class="gm-keys">${K.map(([k, v]) => `<div class="gm-key"><span>${v}</span><span>${k.split(' / ').map(x => `<kbd>${x}</kbd>`).join(' ')}</span></div>`).join('')}</div></div>`;
   }

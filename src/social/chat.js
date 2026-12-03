@@ -1,9 +1,10 @@
-// Quick chat and emotes: X opens a wheel of ten preset phrases and emotes (no free text, nothing to moderate).
-// Phrases float above your head as speech bubbles for everyone; emotes animate your student for everyone.
+// Quick chat and emotes: X opens a wheel of ten preset phrases and emotes, plus a button for typed chat (text.js).
+// Phrases (and typed messages) float above your head as speech bubbles for everyone; emotes animate your student.
 // Also the pose layer for every avatar: throws, flinches when splatted, cheers, dances, points, spins.
 // Messages: ['qc', index] (<= 2/s) · ['emo', kind] (<= 3/s).
 import { isTouch } from '../config.js';
-import { textSprite, drawSprite, disposeObj } from './fx.js';
+import { bubbleSprite, drawBubble, disposeObj } from './fx.js';
+import * as THREE from 'three';
 import { esc } from './util.js';
 
 export const QC = [
@@ -28,15 +29,17 @@ export class Chat {
     this.poses = new Map(); this.bubbles = new Map(); this.wheelOpen = false; this.hot = -1;
     const w = this.wheel = document.createElement('div'); w.id = 'soc-wheel';
     w.innerHTML = `<div class="ring">${QC.map((q, i) => `<button class="it" data-i="${i}" style="animation-delay:${i * 18}ms">${isTouch ? '' : `<kbd>${(i + 1) % 10}</kbd>`}<span class="ic">${q.ic}</span>${q.label}</button>`).join('')}</div>
-      <div class="mid"><b>Quick chat</b><span>${isTouch ? 'Tap one · tap outside to close' : 'Click or press 1–0 · X to close'}</span></div>`;
+      <div class="mid"><b>Quick chat</b><span>${isTouch ? 'Tap one · tap outside to close' : 'Click or press 1–0 · X to close'}</span><button class="soc-btn ty" type="button">💬 Type a message${isTouch ? '' : ' <kbd>Enter</kbd>'}</button></div>`;
     document.body.appendChild(w);
     w.querySelectorAll('.it').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); this.choose(+b.dataset.i, true); }));
     w.addEventListener('pointerdown', (e) => { if (e.target === w) this.closeWheel(true); });
+    w.querySelector('.ty').addEventListener('click', (e) => { e.stopPropagation(); this.closeWheel(false); this.S.text.open(); });
     S.mp.on('qc', (a, id, r) => {
       const i = a[0]; if (!Number.isInteger(i) || i < 0 || i >= QC.length || !QC[i].say || !r || !this.S.snow.allow(id, 'q', 2)) return;
-      this.say(id, QC[i].say);
+      if (this.S.text.isMuted(id)) return;
+      if (r.obj.visible) this.say(id, QC[i].say);
       const d = r.pos.distanceTo(this.g.player.pos);
-      if (d > 35 || !r.obj.visible) this.S.feed(`<b>${esc(r.name)}</b>: “${QC[i].say}”${r.obj.visible ? ` <span style="opacity:.7">· ${Math.round(d)} m</span>` : ''}`, 6000);
+      this.S.text.line(id, QC[i].say, d);
       if (QC[i].k === 'race' && !this.S.jobs.game && d < 120) this.S.feed(`<b>${esc(r.name)}</b> wants to race · open a lobby from the Online menu${isTouch ? '' : ' <kbd>N</kbd>'}`, 5000);
     });
     S.mp.on('emo', (a, id, r) => {
@@ -78,19 +81,20 @@ export class Chat {
     if (q.k === 'wave') mp.wave();
     else if (q.k === 'sit') { if (!P.riding && !P.boarding) { P.sitting = true; P.speed = 0; } else g.hud.toast('Sit', 'Hop off first (B or V), then sit.', 2200); }
     else if (q.emote) { this.pose('me', q.k); mp.send('emo', q.k); }
-    else { this.say('me', q.say); mp.send('qc', i); if (q.k === 'here') this.S.pings.placeAt(P.pos.x, P.pos.z, 0, true); }
+    else { this.say('me', q.say); this.S.text.line('me', q.say); mp.send('qc', i); if (q.k === 'here') this.S.pings.placeAt(P.pos.x, P.pos.z, 0, true); }
     this.S.snd.pop();
   }
   // ------------------------------------------------------------------ bubbles
   say(id, text) {
     const obj = this.S.avatar(id); if (!obj) return;
     const d = this.S.decorFor(id);
-    if (!d.bubble) { d.bubble = textSprite(text, { bubble: true, scale: 0.0046, size: 64 }); obj.add(d.bubble); }
-    else { drawSprite(d.bubble, text, { bubble: true, scale: 0.0046, size: 64 }); if (d.bubble.parent !== obj) obj.add(d.bubble); }
+    if (!d.bubble) { d.bubble = bubbleSprite(text); obj.add(d.bubble); }
+    else { drawBubble(d.bubble, text); if (d.bubble.parent !== obj) obj.add(d.bubble); }
     d.bubble.position.y = this.S.isMe(id) ? 2.2 : 2.48; d.bubble.visible = true; d.bubble.material.opacity = 1;
-    this.bubbles.set(id, { t: 4.5 });
+    this.bubbles.set(id, { t: Math.min(9, 3.5 + [...text].length * 0.08) });   // longer messages stay up longer
     this.S.snd.pop();
   }
+  hideBubble(id) { const d = this.S.decor.get(id); if (d && d.bubble) d.bubble.visible = false; this.bubbles.delete(id); }
   // ------------------------------------------------------------------ poses
   pose(id, k, dur) {
     if (k === 'wave') { if (this.S.isMe(id)) this.g.player.waveT = 2; else { const r = this.S.mp.peer(id); if (r) r.wave = 2; } return; }
@@ -158,6 +162,9 @@ export class Chat {
       b.t -= dt; const d = this.S.decor.get(id), sp = d && d.bubble;
       if (!sp) { this.bubbles.delete(id); continue; }
       sp.material.opacity = Math.min(1, b.t / 0.5); sp.position.y += dt * 0.02;
+      // far-away bubbles grow (up to 3x) so they stay readable
+      const v = this._bv || (this._bv = new THREE.Vector3()); sp.getWorldPosition(v);
+      const k = Math.min(3, Math.max(1, g.camera.position.distanceTo(v) / 9)); sp.scale.set(sp.userData.w * k, sp.userData.h * k, 1);
       if (b.t <= 0) { sp.visible = false; this.bubbles.delete(id); }
     }
   }

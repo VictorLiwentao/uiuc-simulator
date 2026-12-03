@@ -468,7 +468,7 @@ export class Jobs {
   }
   quit() { if (this.game) { if (this.game.ending) this.game.ending(); this.finish(true); this.g.hud.toast('Left the game', 'You left the game.', 2000); } else this.leave(); }
   // Enter: the host starts the lobby
-  enter() { if (this.lobby && !this.game && this.S.isMe(this.lobby.host)) this.start(); }
+  enter() { if (this.lobby && !this.game && this.S.isMe(this.lobby.host)) { this.start(); return true; } return false; }
   // a game's start pad is something to walk up to
   prompt(P) {
     if (this.game || this.lobby) return null;

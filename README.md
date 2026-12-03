@@ -14,8 +14,12 @@ University of Illinois.
   (and to throw in disc golf), H to wave, T for the next goal, M for the map, J for the journal, N for who's online,
   Esc for the menu (Q/E switch its tabs).
 - With other players: G throws a snowball (when it snows, or during a Snowball Showdown) or the team frisbee,
-  X opens quick chat and emotes, Z pings a spot, Enter accepts an invite.
+  Enter (or /) types a message, X opens quick chat and emotes, Z pings a spot, Enter also accepts an invite.
 - Phone: left thumb to walk (push past the rim to run), drag on the right to look, buttons for the rest.
+
+The travel dock at the bottom (a Walk / Bike / Board switch on phones) shows how you're getting around, with the
+controls for that mode just above it. Short tips appear only when someone hasn't found a control yet (high up on the
+hoverboard without ever pressing C: "Hold C to fly down") and stop once it's been used.
 
 Start anywhere: "Choose where to start" on the title screen (Siebel CS, Grainger, the Union, the stadium and more),
 "Continue" picks up where you left off, and the pause menu or the map lets you travel. A compass at the top
@@ -29,9 +33,17 @@ Player counts ("N playing now", all-time totals) come from a small Cloudflare Wo
 
 Multiplayer is peer-to-peer (WebRTC via [Trystero](https://github.com/dmotz/trystero)); public Nostr relays only
 introduce browsers to each other, and there is no server. Players share position, look, name, waves, emotes,
-preset quick-chat phrases (no free text) and game moves. Because connections are direct, other players can see your
+quick-chat phrases, typed messages and game moves. Because connections are direct, other players can see your
 IP address; turning "See other players" off disconnects. Rooms hold 24 players; more spill into further rooms.
 "Play with friends" in the Online tab makes a private room with a 5-letter code and a link (`?room=CODE`).
+
+Typed chat (up to 80 characters) shows as speech bubbles and in a chat log. On the public campus only players within
+100 m get a message; in a private room everyone does. With no server to moderate, every message goes through a filter
+(`src/social/filter.js`) on the way out and again on arrival: rude words are masked, slurs and threats are dropped,
+and links, handles, emails, phone numbers, street addresses and requests for personal info are refused. Player names
+use the same filter. Anyone can be muted (click their name in the chat, or in the Online tab); a player whose messages
+keep failing the filter on arrival is muted automatically. Settings › Online › Text chat: Nearby players, Private rooms
+only, or Off.
 
 Playing together: hoverboard, bike and foot races with lobbies and invites, tag, a team frisbee catch, snowball
 fights, and a campus event every 15 minutes (Snowball Showdown on the Quad at :00, Hoverboard Rally at :15, Quad Tag

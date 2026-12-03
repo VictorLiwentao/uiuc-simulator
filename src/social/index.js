@@ -1,6 +1,6 @@
 // Social play: snowball fights, player-vs-player jobs (races, tag, frisbee) with lobbies and invites, campus events
 // on a shared wall-clock schedule, a quick-chat / emote wheel, pings, and an Online tab with friends' private rooms.
-// Keys: G throw · X quick chat · Z ping · N online menu · Enter accept / start. All networking goes through
+// Keys: G throw · X quick chat · Enter type a message (or accept / start) · Z ping · N online menu. All networking goes through
 // game.mp (src/multiplayer.js): compact arrays on one channel, validated and rate-limited there and here.
 import * as THREE from 'three';
 import { isTouch, params } from '../config.js';
@@ -8,6 +8,7 @@ import { CSS, Snd, esc, clamp, fmtD, peerColor } from './util.js';
 import { FX, disposeObj } from './fx.js';
 import { Snowballs } from './snowball.js';
 import { Chat } from './chat.js';
+import { TextChat, CHAT_CSS } from './text.js';
 import { Pings } from './pings.js';
 import { Events } from './events.js';
 import { Jobs } from './jobs.js';
@@ -16,7 +17,7 @@ import { Online } from './online.js';
 export class Social {
   constructor(game) {
     this.g = game; this.mp = game.mp; this.t = 0;
-    const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    const st = document.createElement('style'); st.textContent = CSS + CHAT_CSS; document.head.appendChild(st);
     this.snd = new Snd(game.activities.audio);
     this.fx = new FX(game);
     this.data = new Map();      // peerId -> { act, job, jk, ev, es, esSlot, ... } what each player told us
@@ -25,6 +26,7 @@ export class Social {
     this.buildUI();
     this.snow = new Snowballs(this);
     this.chat = new Chat(this);
+    this.text = new TextChat(this);
     this.pings = new Pings(this);
     this.events = new Events(this);
     this.jobs = new Jobs(this);
@@ -328,13 +330,16 @@ export class Social {
       if (I.wasPressed('KeyX')) this.chat.toggleWheel();
       if (I.wasPressed('KeyZ')) this.pings.ping();
       if (I.wasPressed('KeyN')) g.hud.menu.open('online');
-      if (I.wasPressed('Enter') || I.wasPressed('NumpadEnter')) { if (!this.acceptCard()) this.jobs.enter(); }
+      // Enter: accept the invite on screen, else start your lobby, else type a message ( / also opens the box)
+      if (I.wasPressed('Enter') || I.wasPressed('NumpadEnter')) { if (!this.acceptCard() && !this.jobs.enter()) this.text.open(); }
+      if (I.wasPressed('Slash')) this.text.open();
     }
     this.fx.update(dt);
     this.snow.update(dt);
     this.events.update(dt);
     this.jobs.update(dt);
     this.chat.update(dt);
+    this.text.tick(dt);
     this.pings.update(dt);
     this.drawMarks();
     this.touchButtons();

@@ -27,6 +27,7 @@ import { Stats } from './stats.js';
 import { StreetLife } from './streetlife.js';
 import { Fun } from './fun/index.js';
 import { Social } from './social/index.js';
+import { Travel } from './travel.js';
 import { Tracker } from './tracker.js';
 import { installTerrainShaders, Terrain } from './terrain.js';
 import { buildLandmarks, preload as preloadLandmarks } from './landmarks/index.js';
@@ -107,6 +108,7 @@ async function boot() {
   const fun = game.fun = new Fun(game);
   const social = game.social = new Social(game);
   const tracker = game.tracker = new Tracker(game);
+  const travel = game.travel = new Travel(game);
   let lastStep = 0, wasGround = true;
 
   // ------------------------------------------------------------------ title flyover
@@ -158,6 +160,7 @@ async function boot() {
     street.update(dt, focus);
     fun.update(dt);
     social.update(dt);
+    travel.update(dt);
     music.update(dt);
     hud.update(dt);
     input.endFrame();

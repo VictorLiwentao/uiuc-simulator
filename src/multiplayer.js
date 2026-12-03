@@ -1,6 +1,7 @@
 // Multiplayer: see other people walking the campus. Peer-to-peer over WebRTC (Trystero); public Nostr relays only
 // introduce browsers to each other. No server, no accounts. Positions go straight between players, so players can see
 // each other's IP addresses: the setting explains this and turns it off.
+// Names go through the chat filter on both ends (a rude or contact-info name shows as "A visitor").
 // Besides positions ('st'), profiles ('pf') and emotes ('em'), one generic channel ('so') carries social play
 // (src/social): compact arrays [type, ...args], validated, rate-limited per peer, unknown types ignored. Private rooms
 // (?room=CODE) put friends in their own room, encrypted with the code.
@@ -8,6 +9,7 @@ import * as THREE from 'three';
 import { U } from './env.js';
 import { params } from './config.js';
 import { BY as SHOP, buildHat } from './fun/shop.js';
+import { okName } from './social/filter.js';
 import { Character, buildBike, buildBoard, poseBoard, resetBoardPose, animateBoard, makeGlowDisc, LOOKS, loadLook, waveArm, Leaner, poseRider } from './player.js';
 
 const APP_ID = 'uiuc-simulator.victorliwentao.github.io';
@@ -72,7 +74,7 @@ class Remote {
     this.riding = false; this.sitting = false; this.playing = false; this.wave = 0; this.seen = 0; this.has = false;
   }
   setProfile(p) {
-    const n = cleanName(p && p.n) || 'A visitor';
+    const c = cleanName(p && p.n), n = c && okName(c) ? c : 'A visitor';
     if (n !== this.name) {
       this.name = n;
       if (this.tag) { this.obj.remove(this.tag); this.tag.material.map.dispose(); this.tag.material.dispose(); }
@@ -147,7 +149,8 @@ export class Multiplayer {
   constructor(game) {
     this.g = game;
     this.enabled = localStorage.getItem('uiuc.mp') !== '0';
-    this.name = cleanName(localStorage.getItem('uiuc.name')) || randomName();
+    const saved = cleanName(localStorage.getItem('uiuc.name'));
+    this.name = saved && okName(saved) ? saved : randomName();
     localStorage.setItem('uiuc.name', this.name);
     this.peers = new Map(); this.room = null; this.status = 'off'; this.shard = 1;
     this.sendT = 0; this.lastSent = null; this.idleT = 0;
@@ -256,10 +259,10 @@ export class Multiplayer {
   }
   bell() { if (this.room) this.sendEmote('bell'); }
   wave() { this.g.player.waveT = 2; if (this.room) this.sendEmote('wave'); }
-  // v: social protocol version (older clients ignore it, and ignore the 'so' channel)
+  // v: social protocol version (older clients ignore it, and ignore the 'so' channel; 3 = typed chat)
   profile() {
     const eq = this.g.fun && this.g.fun.shop && this.g.fun.shop.s.eq;
-    return { n: this.name, l: this.g.player.char.look, v: 2, c: eq ? { h: eq.hat, d: eq.deck } : undefined };
+    return { n: this.name, l: this.g.player.char.look, v: 3, c: eq ? { h: eq.hat, d: eq.deck } : undefined };
   }
   // shop cosmetics on another player: their hat and board deck (ids checked against the shop's list)
   cosmetics(r, c) {
@@ -279,6 +282,7 @@ export class Multiplayer {
   }
   setName(n) {
     n = cleanName(n) || this.name; if (n === this.name) return;
+    if (!okName(n)) { this.g.hud.toast('Name not saved', "Pick another name: no rude words, handles, links or numbers.", 4000); return; }
     this.name = n; localStorage.setItem('uiuc.name', n); this.profileChanged();
   }
   profileChanged() { if (this.room) this.sendProfileRaw(this.profile()); }

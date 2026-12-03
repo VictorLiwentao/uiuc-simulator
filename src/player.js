@@ -610,8 +610,7 @@ export class Player {
       if (floor > B.roof) { this.landTo = null; this.notice = ['Rooftop', "You can't step off up here. Fly down to the ground first."]; }
       else {
         const to = this.landTo; this.dismount();
-        if (to === 'bike') { this.setBike(true); this.notice = ['Bike', 'Riding. Shift for speed, B to hop off.']; }
-        else this.notice = ['On foot', 'Board stowed.'];
+        if (to === 'bike') this.setBike(true);
         this.obj.position.copy(this.pos);
         return moved / Math.max(dt, 1e-4);
       }

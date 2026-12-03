@@ -20,8 +20,8 @@ export class Online {
         <div class="gm-card soc-card"><h3>Campus events</h3><div id="soc-on-ev"></div></div>
         <div class="gm-card soc-card"><h3>Play with friends</h3><div id="soc-on-room"></div></div>
         <div class="gm-card soc-card"><h3>Social controls</h3><div class="gm-keys" style="grid-template-columns:1fr">${(isTouch
-          ? [['Snow / Throw', 'Throw a snowball (when it snows) or the frisbee'], ['Chat', 'Quick chat and emotes'], ['Ping', 'Mark a spot for everyone'], ['Wave', 'Wave']]
-          : [['G', 'Throw a snowball (when it snows) or the frisbee'], ['X', 'Quick chat and emotes'], ['Z', 'Ping where you look'], ['N', 'This menu'], ['Enter', 'Accept an invite · start your lobby'], ['H', 'Wave']]).map(([k, v]) => `<div class="gm-key"><span>${v}</span><span><kbd>${k}</kbd></span></div>`).join('')}</div></div>
+          ? [['Snow / Throw', 'Throw a snowball (when it snows) or the frisbee'], ['Chat', 'Quick chat, emotes and typing'], ['Ping', 'Mark a spot for everyone'], ['Wave', 'Wave']]
+          : [['Enter', 'Type a message · accept an invite · start your lobby'], ['X', 'Quick chat and emotes'], ['G', 'Throw a snowball (when it snows) or the frisbee'], ['Z', 'Ping where you look'], ['N', 'This menu'], ['H', 'Wave']]).map(([k, v]) => `<div class="gm-key"><span>${v}</span><span><kbd>${k}</kbd></span></div>`).join('')}</div></div>
       </div>`;
     this.keys = {};
     this.refresh(root, true);
@@ -45,11 +45,12 @@ export class Online {
     if (!rows.length) return `<div class="soc-empty">${S.mp.enabled ? "Nobody's here yet. Invite a friend: make a private room and send them the link." : 'Turn on "See other players" in Settings to meet people on campus.'}</div>
       ${S.mp.enabled ? `<div class="soc-opts"><button class="soc-btn gold" data-mk="1">Invite a friend</button></div>` : '<div class="soc-opts"><button class="soc-btn gold" data-mpon="1">Turn on multiplayer</button></div>'}`;
     return rows.map(({ id, r, d }) => `<div class="soc-pl"><div class="av" style="background:${peerColor(id)}">${esc((r.name || '?')[0].toUpperCase())}</div>
-      <div class="nm"><b>${esc(r.name || 'A visitor')}</b><span>${esc(S.activity(id, r))} · ${fmtD(d)}${r.ver >= 2 ? '' : ' · older version'}</span></div>
-      <button class="soc-btn" data-go="${esc(id)}">Go to</button></div>`).join('');
+      <div class="nm"><b>${esc(r.name || 'A visitor')}</b><span>${S.text.isMuted(id) ? 'Muted · ' : ''}${esc(S.activity(id, r))} · ${fmtD(d)}${r.ver >= 3 ? '' : r.ver >= 2 ? ' · older version (no typed chat)' : ' · older version'}</span></div>
+      <button class="soc-btn soc-mute" data-mute="${esc(id)}" title="${S.text.isMuted(id) ? 'Unmute' : 'Mute their chat'}">${S.text.isMuted(id) ? 'Unmute' : 'Mute'}</button><button class="soc-btn" data-go="${esc(id)}">Go to</button></div>`).join('');
   }
   bindPlayers(root) {
     root.querySelectorAll('[data-go]').forEach(b => b.onclick = () => this.goTo(b.dataset.go));
+    root.querySelectorAll('[data-mute]').forEach(b => b.onclick = () => { this.S.text.toggleMute(b.dataset.mute); this.keys.pl = null; this.refresh(root); });
     const mk = root.querySelector('#soc-on-pl [data-mk]'); if (mk) mk.onclick = () => this.makeRoom();
     const on = root.querySelector('[data-mpon]'); if (on) on.onclick = () => { this.S.mp.setEnabled(true); this.keys = {}; this.refresh(root, true); };
   }
@@ -57,7 +58,7 @@ export class Online {
     const S = this.S, r = S.mp.peer(id); if (!r) return;
     this.g.hud.menu.close();
     const f = r.facing, x = r.pos.x - Math.sin(f) * 2.5 + Math.cos(f) * 1.2, z = r.pos.z + Math.cos(f) * 2.5 + Math.sin(f) * 1.2;
-    S.travel(x, z, f, () => this.g.hud.toast(esc(r.name), r.boarding && r.pos.y > 3 ? "They're up on a hoverboard: press V to follow them up." : 'Say hi! X for quick chat, H to wave.', 3500));
+    S.travel(x, z, f, () => this.g.hud.toast(esc(r.name), r.boarding && r.pos.y > 3 ? "They're up on a hoverboard: press V to follow them up." : isTouch ? 'Say hi! Chat to type or for quick chat, Wave to wave.' : 'Say hi! Enter to type, X for quick chat, H to wave.', 3500));
   }
   // ------------------------------------------------------------------ games
   gamesHTML() {

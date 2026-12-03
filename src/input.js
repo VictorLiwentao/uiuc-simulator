@@ -33,13 +33,12 @@ export class Input {
     root.innerHTML = `<div id="stick-zone"></div><div id="look-zone"></div>
       <div id="stick" class="hidden"><div id="stick-knob"></div></div>
       <div id="tbtns">
-        <button data-k="KeyE" class="tb big">E</button>
-        <button data-k="Space" class="tb" data-role="jump">Jump</button>
-        <button data-k="KeyB" class="tb">Bike</button>
         <button data-k="KeyM" class="tb">Map</button>
-        <button data-k="KeyF" class="tb" data-role="throw">Throw</button>
-        <button data-k="KeyV" class="tb" data-role="board">Board</button>
         <button data-k="KeyH" class="tb">Wave</button>
+        <button data-k="Space" class="tb" data-role="jump">Jump</button>
+        <span></span>
+        <button data-k="KeyE" class="tb big">E</button>
+        <button data-k="KeyF" class="tb" data-role="throw">Throw</button>
       </div>`;
     document.body.appendChild(root);
     this.touchRoot = root;
@@ -89,8 +88,8 @@ export class Input {
     if (!this.touchRoot) return;
     const q = (r) => this.touchRoot.querySelector(`[data-role="${r}"]`);
     const j = q('jump'), f = q('throw'), b = q('board');
-    if (j) j.textContent = on ? 'Up' : 'Jump';
-    if (f) { f.dataset.k = on ? 'KeyC' : 'KeyF'; f.textContent = on ? 'Down' : 'Throw'; }
+    if (j) j.textContent = on ? '▲ Up' : 'Jump';
+    if (f) { f.dataset.k = on ? 'KeyC' : 'KeyF'; f.textContent = on ? '▼ Down' : 'Throw'; }
     if (b) { b.textContent = on ? 'Land' : 'Board'; b.style.borderColor = on ? 'rgba(120,220,255,0.9)' : ''; b.style.boxShadow = on ? '0 0 12px rgba(110,215,255,0.55)' : ''; }
   }
   showTouch(on) { if (this.touchRoot) this.touchRoot.style.display = on ? '' : 'none'; }

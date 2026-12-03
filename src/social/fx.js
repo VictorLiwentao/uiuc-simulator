@@ -105,6 +105,37 @@ export function drawSprite(sp, text, o = {}) {
   const sc = o.scale || 0.0042; sp.scale.set(cv.width * sc, cv.height * sc, 1);
   sp.center.set(0.5, 0);
 }
+// Speech bubbles for chat: up to three wrapped lines on a fixed-size canvas (the texture never changes size), the
+// tail at the bottom edge so the sprite sits on the speaker's head. userData.w / h is the base scale; the chat code
+// enlarges far-away bubbles so they stay readable.
+const BW = 640, BH = 256;
+export function bubbleSprite(text) {
+  const cv = document.createElement('canvas'); cv.width = BW; cv.height = BH;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, toneMapped: false, fog: false }));
+  sp.material.map.colorSpace = THREE.SRGBColorSpace;
+  sp.userData.cv = cv; sp.userData.wrap = true; sp.renderOrder = 7; sp.center.set(0.5, 0);
+  sp.userData.w = BW * 0.0052; sp.userData.h = BH * 0.0052; sp.scale.set(sp.userData.w, sp.userData.h, 1);
+  drawBubble(sp, text);
+  return sp;
+}
+export function drawBubble(sp, text) {
+  const g = sp.userData.cv.getContext('2d'), F = 46, LH = 52, maxW = BW - 90;
+  g.clearRect(0, 0, BW, BH);
+  g.font = `700 ${F}px -apple-system, "Segoe UI", Roboto, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  // wrap on spaces (long words break by character); at most three lines, the last one ellipsised
+  const lines = []; let cur = '';
+  const push = (w) => { const t = cur ? cur + ' ' + w : w; if (g.measureText(t).width <= maxW) { cur = t; return; } if (cur) lines.push(cur); cur = ''; for (const ch of w) { if (g.measureText(cur + ch).width > maxW) { lines.push(cur); cur = ''; } cur += ch; } };
+  for (const w of String(text).split(' ')) push(w);
+  if (cur) lines.push(cur);
+  if (lines.length > 3) { lines.length = 3; let l = lines[2]; while (l && g.measureText(l + '…').width > maxW) l = l.slice(0, -1); lines[2] = l + '…'; }
+  const w = Math.max(120, Math.min(BW - 16, Math.max(...lines.map(l => g.measureText(l).width)) + 60)), h = lines.length * LH + 30;
+  const x = (BW - w) / 2, y = BH - 40 - h;
+  g.fillStyle = 'rgba(244,234,216,0.97)'; g.beginPath(); g.roundRect(x, y, w, h, Math.min(40, h / 2)); g.fill();
+  g.beginPath(); g.moveTo(BW / 2 - 20, y + h - 2); g.lineTo(BW / 2, BH - 4); g.lineTo(BW / 2 + 20, y + h - 2); g.closePath(); g.fill();
+  g.fillStyle = '#13294b';
+  lines.forEach((l, i) => g.fillText(l, BW / 2, y + 15 + LH / 2 + i * LH + 2));
+  sp.material.map.needsUpdate = true;
+}
 export function disposeObj(o) {
   if (!o) return;
   if (o.parent) o.parent.remove(o);

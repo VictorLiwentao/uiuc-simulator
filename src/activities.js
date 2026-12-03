@@ -361,16 +361,16 @@ export class Activities {
     if (g.input.wasPressed('KeyV') && this.pp && !P.boarding) this.hud.toast('No hoverboards', 'Not during the passing period: run or take your bike!', 2600);
     else if (g.input.wasPressed('KeyV')) {
       const r = P.setBoard(!P.boarding);
-      const T = { on: ['Hoverboard', isTouch ? 'Hold Up to climb, Down to drop, push the stick to the rim to boost, Land to step off.' : 'Space to climb, C to drop, Shift to boost, V to step off.'], off: ['On foot', isTouch ? 'Board stowed. Tap Board to fly again.' : 'Board stowed. V to fly again.'],
-        landing: ['Coming down', 'Bringing the board down so you can step off.'], roof: ['Rooftop', "You can't step off up here. Fly down to the ground first."] }[r];
+      // switching itself shows on the travel dock (src/travel.js), which also teaches the board's controls
+      const T = { landing: ['Coming down', 'Bringing the board down so you can step off.'], roof: ['Rooftop', "You can't step off up here. Fly down to the ground first."] }[r];
       if (T) this.hud.toast(T[0], T[1], r === 'on' ? 3600 : 2200);
     }
     if (g.input.wasPressed('KeyB')) {
       if (P.boarding) {
-        if (P.setBike(true)) this.hud.toast('Bike', 'Riding. Shift for speed, B to hop off.', 2000);
+        if (P.setBike(true)) { /* shown on the travel dock */ }
         else if (P.landTo === 'bike') this.hud.toast('Coming down', 'Landing first, then onto the bike.', 2200);
         else this.hud.toast('Rooftop', "You can't get on the bike up here. Fly down to the ground first.", 2200);
-      } else { P.setBike(!P.riding); this.hud.toast(P.riding ? 'Bike' : 'On foot', P.riding ? 'Riding. Shift for speed, B to hop off.' : 'Bike parked (in your pocket).', 2000); }
+      } else P.setBike(!P.riding);
     }
     if (P.notice) { this.hud.toast(P.notice[0], P.notice[1], 2200); P.notice = null; }
     if (g.input.wasPressed('KeyF') && this.frisbee.state === 'held' && !P.riding && !P.boarding) { this.frisbee.throw(P.pos, g.rig.yaw, g.rig.pitch); }
