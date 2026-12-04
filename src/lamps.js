@@ -1,0 +1,276 @@
+// Lamp posts along campus paths and streets, and the light every lamp throws after dark.
+//
+// OSM maps only 168 lamps, none of them along the Main Quad's paths, so the rest are placed here: acorn-globe posts
+// every ~26 m beside footpaths, pedestrian streets and cycleways, and cobra-head street lights along major and
+// residential streets, wherever there are buildings within ~150 m (trails through parks and farmland stay dark).
+// A spot is skipped if it is on a road or path, inside a building, in water, or too close to another lamp.
+//
+// Drawing: instanced posts in 320 m cells, a detailed model near the player and a plain one further out (each lamp
+// picks its model by its own distance, in the vertex shader, so it is drawn exactly once), plus a soft glow dot for
+// every lamp at night, all the way to the horizon, in one draw.
+//
+// Light: the lamps around the player are drawn on the GPU into a light map, 768 m across, centred on the player
+// (half-float RGBA: ground illuminance, × head height, × the direction to the lamps). env.js adds it to every lit
+// material after dark, so each lamp lights its pool on the path and the lawn, nearby walls and passers-by, for one
+// texture read per pixel instead of a real light per lamp.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { U, fogify } from './env.js';
+
+const ACORN = 0, COBRA = 1, OSM = 2;
+// candela at the head, head height (m), reach (m), glow size (m)
+const LIGHT = { [ACORN]: [50, 3.86, 15, 1.2], [COBRA]: [190, 7.75, 26, 1.8], [OSM]: [55, 4.1, 15, 1.2] };
+const CELL = 320, WIN = 768, WIN_N = 512, SNAP = 24;
+const RANGE = { low: [140, 450], medium: [200, 700], high: [260, 1000] };   // detailed model within, any model within (m)
+const ss = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const hash = (n) => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
+
+// ---------------------------------------------------------------- where the lamps go
+function placeLamps(game) {
+  const { world, collision, surface, buildings } = game;
+  // where people live and work: 50 m cells with a building corner in them
+  const BC = 50, B = new Set();
+  for (const r of buildings.records) for (const [x, z] of r.outer) B.add(Math.floor(x / BC) * 8192 + Math.floor(z / BC));
+  const nearB = (x, z) => {
+    const gx = Math.floor(x / BC), gz = Math.floor(z / BC);
+    for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) if (B.has((gx + i) * 8192 + gz + j)) return true;
+    return false;
+  };
+  // lamps placed so far, in a 12 m grid
+  const LC = 12, G = new Map(), lamps = [];
+  const free = (x, z, d) => {
+    const r = Math.ceil(d / LC), gx = Math.floor(x / LC), gz = Math.floor(z / LC);
+    for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
+      const a = G.get((gx + i) * 8192 + gz + j); if (!a) continue;
+      for (const L of a) if ((L.x - x) ** 2 + (L.z - z) ** 2 < d * d) return false;
+    }
+    return true;
+  };
+  const add = (L) => { lamps.push(L); const k = Math.floor(L.x / LC) * 8192 + Math.floor(L.z / LC); const a = G.get(k); if (a) a.push(L); else G.set(k, [L]); };
+  const ok = (x, z) => surface.road(x, z) < 0 && !collision.inside(x, z);
+  // every `spacing` metres along a polyline, starting `phase` in
+  const walk = (f, spacing, phase, fn) => {
+    let s = phase;
+    for (let i = 0; i + 3 < f.length; i += 2) {
+      const ax = f[i] / 10, az = f[i + 1] / 10, bx = f[i + 2] / 10, bz = f[i + 3] / 10, len = Math.hypot(bx - ax, bz - az);
+      if (len < 1e-3) continue;
+      const dx = (bx - ax) / len, dz = (bz - az) / len;
+      let t = s; for (; t <= len; t += spacing) fn(ax + dx * t, az + dz * t, dx, dz);
+      s = t - len;
+    }
+  };
+  const lengthOf = (f) => { let l = 0; for (let i = 0; i + 3 < f.length; i += 2) l += Math.hypot(f[i + 2] - f[i], f[i + 3] - f[i + 1]) / 10; return l; };
+
+  for (const p of world.props.lamp) add({ x: p[0] / 10, z: p[1] / 10, type: OSM, yaw: 0, lx: p[0] / 10, lz: p[1] / 10 });
+  // street lights: one side of the street, the arm reaching over the road
+  world.roads.forEach(([cls, wdm, f], ri) => {
+    if (cls > 1) return;
+    const spacing = cls === 0 ? 36 : 48, hw = wdm / 20, total = lengthOf(f), side = hash(ri) < 0.5 ? 1 : -1;
+    walk(f, spacing, total < spacing ? total / 2 : spacing * (0.3 + 0.4 * hash(ri + 0.5)), (x, z, dx, dz) => {
+      if (!nearB(x, z)) return;
+      for (const sd of [side, -side]) for (const off of [hw + 0.9, hw + 2.4]) {
+        const nx = -dz * sd, nz = dx * sd, px = x + nx * off, pz = z + nz * off;
+        if (!free(px, pz, 20)) return;
+        if (!ok(px, pz)) continue;
+        add({ x: px, z: pz, type: COBRA, yaw: Math.atan2(nz, -nx), lx: px - nx * 2.05, lz: pz - nz * 2.05 });   // light under the head
+        return;
+      }
+    });
+  });
+  // path lamps: acorn globes beside footpaths (not sidewalks), pedestrian streets and cycleways
+  world.roads.forEach(([cls, wdm, f], ri) => {
+    if (!(cls === 3 || cls === 5 || (cls === 4 && wdm >= 20))) return;
+    const spacing = 26, hw = wdm / 20, total = lengthOf(f), side = hash(ri * 1.7) < 0.5 ? 1 : -1;
+    walk(f, spacing, total < spacing ? total / 2 : spacing * (0.3 + 0.4 * hash(ri + 0.25)), (x, z, dx, dz) => {
+      if (!nearB(x, z) || !free(x, z, 15)) return;
+      for (const sd of [side, -side]) for (const off of [hw + 0.6, hw + 1.4]) {
+        const px = x - dz * sd * off, pz = z + dx * sd * off;
+        if (!free(px, pz, 15)) return;
+        if (!ok(px, pz)) continue;
+        add({ x: px, z: pz, type: ACORN, yaw: 0, lx: px, lz: pz });
+        return;
+      }
+    });
+  });
+  for (const L of lamps) if (L.type !== OSM) collision.addCircle(L.x, L.z, L.type === COBRA ? 0.17 : 0.15, L.type === COBRA ? 8 : 4.5, 6);
+  return lamps;
+}
+
+// ---------------------------------------------------------------- models
+function colored(geo, hex) {
+  const g = geo.index ? geo.toNonIndexed() : geo, c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
+}
+const cyl = (r0, r1, h, x, y, z, hex, s = 8) => colored(new THREE.CylinderGeometry(r0, r1, h, s).translate(x, y, z), hex);
+const box = (w, h, d, x, y, z, hex) => colored(new THREE.BoxGeometry(w, h, d).translate(x, y, z), hex);
+const POST = '#1b1d20', GLOBE = '#fff4dc', POLE = '#7b8085', HEAD = '#8c9196';   // GLOBE marks what glows at night
+function acornGeo(far) {
+  if (far) return mergeGeometries([cyl(0.07, 0.1, 3.62, 0, 1.81, 0, POST, 4), colored(new THREE.OctahedronGeometry(0.25).scale(1, 1.25, 1).translate(0, 3.86, 0), GLOBE)]);
+  return mergeGeometries([
+    cyl(0.13, 0.17, 0.45, 0, 0.225, 0, POST, 8), cyl(0.055, 0.075, 3.0, 0, 1.95, 0, POST, 7), cyl(0.11, 0.07, 0.14, 0, 3.52, 0, POST, 8),
+    colored(new THREE.SphereGeometry(0.23, 10, 8).scale(1, 1.25, 1).translate(0, 3.86, 0), GLOBE), cyl(0.035, 0.11, 0.13, 0, 4.21, 0, POST, 7),
+  ]);
+}
+// a cobra-head street light; the arm points along +x
+function cobraGeo(far) {
+  if (far) return mergeGeometries([cyl(0.09, 0.14, 8.0, 0, 4.0, 0, POLE, 4), box(2.0, 0.1, 0.1, 1.0, 7.92, 0, POLE), box(0.62, 0.16, 0.3, 2.05, 7.88, 0, HEAD), box(0.5, 0.03, 0.22, 2.05, 7.79, 0, GLOBE)]);
+  return mergeGeometries([
+    cyl(0.2, 0.24, 0.45, 0, 0.225, 0, POLE, 8), cyl(0.085, 0.13, 7.6, 0, 4.2, 0, POLE, 8),
+    box(1.9, 0.09, 0.09, 0.95, 7.92, 0, POLE), colored(new THREE.BoxGeometry(0.94, 0.05, 0.05).rotateZ(0.56).translate(0.5, 7.62, 0), POLE),
+    box(0.66, 0.16, 0.32, 2.05, 7.9, 0, HEAD), box(0.52, 0.03, 0.24, 2.05, 7.81, 0, GLOBE),
+  ]);
+}
+
+// the posts' material: each instance hides itself when it belongs to the other model (by its distance to the player)
+const LOD = { value: new THREE.Vector4(0, 0, 200, 700) };
+function lampMaterial(side) {
+  const uSide = { value: side };
+  return fogify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.25 }), (shader) => {
+    shader.uniforms.uNight = U.uNight; shader.uniforms.uLod = LOD; shader.uniforms.uLodSide = uSide;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vGlow; uniform vec4 uLod; uniform float uLodSide;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vGlow = step(0.95, color.r) * step(0.9, color.g);
+        { float ld = distance(instanceMatrix[3].xz, uLod.xy);
+          if (uLodSide > 0.0 ? ld > uLod.z : (ld <= uLod.z || ld > uLod.w)) transformed = vec3(0.0); }`);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight; varying float vGlow;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(1.0, 0.78, 0.5) * vGlow * (0.15 + uNight * 3.5);');
+  });
+}
+
+// add colour, keep the destination alpha (it marks the sky for the post-processing pass)
+const ADD = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
+
+export class Lamps {
+  constructor(game) {
+    this.g = game;
+    const t0 = performance.now();
+    const lamps = this.lamps = placeLamps(game);
+    this.placeMs = performance.now() - t0;
+    const q = game.quality.key; this.range = RANGE[q] || RANGE.high;
+    const group = this.group = new THREE.Group(); group.name = 'lamps';
+
+    // ---- posts, in cells
+    const cells = new Map();
+    for (const L of lamps) {
+      if (L.type === OSM) continue;   // props.js draws the OSM lamps
+      const k = Math.floor(L.x / CELL) * 8192 + Math.floor(L.z / CELL);
+      let c = cells.get(k); if (!c) cells.set(k, c = { x: (Math.floor(L.x / CELL) + 0.5) * CELL, z: (Math.floor(L.z / CELL) + 0.5) * CELL, l: [[], []] });
+      c.l[L.type].push(L);
+    }
+    const geo = [[acornGeo(false), acornGeo(true)], [cobraGeo(false), cobraGeo(true)]];
+    const matNear = lampMaterial(1), matFar = lampMaterial(-1), o = new THREE.Object3D();
+    this.cells = [];
+    for (const c of cells.values()) {
+      for (const type of [ACORN, COBRA]) {
+        const ls = c.l[type]; if (!ls.length) continue;
+        const near = new THREE.InstancedMesh(geo[type][0], matNear, ls.length), far = new THREE.InstancedMesh(geo[type][1], matFar, ls.length);
+        ls.forEach((L, i) => { o.position.set(L.x, 0, L.z); o.rotation.y = L.yaw; o.updateMatrix(); near.setMatrixAt(i, o.matrix); });
+        far.instanceMatrix = near.instanceMatrix;   // one buffer for both models
+        for (const m of [near, far]) { m.computeBoundingSphere(); m.boundingSphere.radius += 12; m.receiveShadow = true; m.visible = false; group.add(m); }
+        near.castShadow = true; far.castShadow = false;
+        this.cells.push({ x: c.x, z: c.z, near, far });
+      }
+    }
+
+    // ---- a glow dot for every lamp at night
+    const n = lamps.length, pos = new Float32Array(n * 3), size = new Float32Array(n);
+    lamps.forEach((L, i) => { const [, h, , s] = LIGHT[L.type]; pos.set([L.lx, h, L.lz], i * 3); size[i] = s; });
+    const pg = new THREE.BufferGeometry();
+    pg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); pg.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+    this.glowU = { uK: { value: 0 }, uScale: { value: 400 }, uFogP: U.uFogP, uCamPos: U.uCamPos };
+    this.glow = new THREE.Points(pg, new THREE.ShaderMaterial({
+      uniforms: this.glowU, transparent: true, depthWrite: false, ...ADD,
+      vertexShader: /* glsl */`
+        #include <common>
+        attribute float aSize; uniform float uScale; uniform vec4 uFogP; uniform vec3 uCamPos; varying float vA;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vec4 mv = viewMatrix * ${THREE.ShaderChunk.common.includes('terrainLift') ? 'terrainLift(wp)' : 'wp'};
+          gl_Position = projectionMatrix * mv;
+          float px = uScale * aSize / max(-mv.z, 0.1), d = length(wp.xyz - uCamPos);
+          gl_PointSize = clamp(px, 2.5, 40.0);
+          // tiny dots fade rather than shrink below a few pixels; fog swallows far ones; near ones leave it to the globe
+          vA = clamp(px / 2.5, 0.35, 1.0) * exp(-max(uFogP.x, 0.0004) * d * 1.4) * mix(0.55, 1.0, smoothstep(30.0, 120.0, d));
+        }`,
+      fragmentShader: /* glsl */`
+        uniform float uK; varying float vA;
+        void main() {
+          vec2 p = gl_PointCoord * 2.0 - 1.0; float r = dot(p, p); if (r > 1.0) discard;
+          gl_FragColor = vec4(vec3(1.0, 0.8, 0.56) * exp(-r * 4.0) * uK * vA * 1.4, 1.0);
+        }`,
+    }));
+    this.glow.frustumCulled = false; this.glow.visible = false; this.glow.renderOrder = 2;
+    group.add(this.glow);
+
+    // ---- the light map: one quad per lamp, splatted additively into a half-float target around the player
+    this.rt = new THREE.WebGLRenderTarget(WIN_N, WIN_N, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false });
+    const sg = new THREE.InstancedBufferGeometry();
+    sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
+    sg.setIndex([0, 1, 2, 0, 2, 3]);
+    const aL = new Float32Array(n * 4), aR = new Float32Array(n);
+    lamps.forEach((L, i) => { const [I, h, R] = LIGHT[L.type]; aL.set([L.lx, L.lz, I, h], i * 4); aR[i] = R; });
+    sg.setAttribute('aL', new THREE.InstancedBufferAttribute(aL, 4)); sg.setAttribute('aR', new THREE.InstancedBufferAttribute(aR, 1));
+    sg.instanceCount = n;
+    this.splatU = { uWin: { value: new THREE.Vector3() } };
+    const splat = new THREE.Mesh(sg, new THREE.ShaderMaterial({
+      uniforms: this.splatU, depthTest: false, depthWrite: false,
+      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
+      vertexShader: /* glsl */`
+        attribute vec4 aL; attribute float aR; uniform vec3 uWin; varying vec2 vD; varying vec3 vL;
+        void main() {
+          vD = position.xy * aR; vL = vec3(aL.z, aL.w, aR);
+          gl_Position = vec4((aL.xy + vD - uWin.xy) * uWin.z * 2.0, 0.0, 1.0);
+        }`,
+      fragmentShader: /* glsl */`
+        varying vec2 vD; varying vec3 vL;
+        void main() {
+          float d2 = dot(vD, vD), h = vL.y, d = sqrt(d2);
+          float E = vL.x * h / pow(h * h + d2, 1.5) * (1.0 - smoothstep(0.5, 1.0, d / vL.z));
+          vec2 dir = d > 0.05 ? -vD / d : vec2(0.0);
+          gl_FragColor = vec4(E, E * h, E * dir);
+        }`,
+    }));
+    splat.frustumCulled = false;
+    this.splatScene = new THREE.Scene(); this.splatScene.add(splat);
+    this.splatCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    this.win = null; this._c = new THREE.Color();
+    U.uLampMap.value = this.rt.texture;
+    // drawing into a half-float target needs one of these; without them the lamps still glow but throw no light
+    const ext = game.renderer.extensions;
+    this.mapOK = ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float');
+
+    game.scene.add(group);
+  }
+
+  update(dt, focus) {
+    const g = this.g, [nearR, farR] = this.range;
+    LOD.value.set(focus.x, focus.z, nearR, farR);
+    for (const c of this.cells) {
+      const d = Math.max(0, Math.hypot(c.x - focus.x, c.z - focus.z) - CELL * 0.7072);   // to the cell's nearest corner (about)
+      c.near.visible = d < nearR; c.far.visible = d < farR && Math.hypot(c.x - focus.x, c.z - focus.z) + CELL * 0.7072 > nearR;
+    }
+    const k = ss(U.uNight.value, 0.3, 0.7);
+    U.uLampK.value = this.mapOK ? k : 0;
+    this.glowU.uK.value = k; this.glow.visible = k > 0.01;
+    if (this.glow.visible) {
+      const r = g.renderer, P = g.camera.projectionMatrix.elements;
+      this.glowU.uScale.value = r.domElement.height * P[5] * 0.5;
+    }
+    if (k <= 0 || !this.mapOK) return;
+    // the light map follows the player in 24 m steps (whole texels, so nothing shimmers)
+    const cx = Math.round(focus.x / SNAP) * SNAP, cz = Math.round(focus.z / SNAP) * SNAP;
+    if (this.win && this.win[0] === cx && this.win[1] === cz) return;
+    this.win = [cx, cz];
+    this.splatU.uWin.value.set(cx, cz, 1 / WIN);
+    U.uLampWin.value.set(cx, cz, 1 / WIN);
+    const r = g.renderer, sm = r.shadowMap, prevRT = r.getRenderTarget(), prevA = r.getClearAlpha(), au = sm.autoUpdate, nu = sm.needsUpdate;
+    r.getClearColor(this._c);
+    sm.autoUpdate = false; sm.needsUpdate = false;   // (no shadows here, and the scene's own update must not be used up)
+    r.setRenderTarget(this.rt); r.setClearColor(0x000000, 0); r.clear(true, false, false);
+    r.render(this.splatScene, this.splatCam);
+    r.setRenderTarget(prevRT); r.setClearColor(this._c, prevA);
+    sm.autoUpdate = au; sm.needsUpdate = nu;
+  }
+}

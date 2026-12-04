@@ -37,6 +37,9 @@ export const U = {
   uSkyFog: { value: 0 }, // fog swallowing the sky, 0..1
   uSkyAlpha: { value: 1 }, // 0 only while post-processing runs (marks sky pixels); 1 on the direct path
   uNightG: { value: 0 },   // night vision: dim surfaces lose colour and shift blue (0 by day)
+  // light from the lamps around the player (lamps.js): a map over the window uLampWin (centre x, z, 1 / size in metres)
+  uLampMap: { value: null }, uLampWin: { value: new THREE.Vector3(0, 0, 1 / 768) }, uLampK: { value: 0 },
+  uLampCol: { value: new THREE.Color('#ffcf98') },
 };
 
 // ---------------------------------------------------------------- global fog chunks (direction-aware)
@@ -55,6 +58,7 @@ THREE.ShaderChunk.fog_vertex = `#ifdef USE_FOG
 THREE.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG
   uniform vec3 fogColor; varying float vFogDepth; varying vec3 vFogWorld;
   uniform vec3 uHorizonSun; uniform vec3 uSunDir; uniform vec4 uFogP; uniform vec3 uCamPos; uniform float uNightG;
+  uniform sampler2D uLampMap; uniform vec3 uLampWin; uniform float uLampK; uniform vec3 uLampCol;
   #ifdef FOG_EXP2
     uniform float fogDensity;
   #else
@@ -94,6 +98,31 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
   }
 #endif`;
 
+// Lamp light (lamps.js): every lamp near the player is drawn into uLampMap (ground illuminance, × head height,
+// × direction to the lamp). Lit materials add it as diffuse light: full on the ground, on walls and people facing a
+// lamp, nothing above the lamp heads (vFogWorld.y is height above the local ground: the terrain lift is not in it).
+THREE.ShaderChunk.lights_fragment_end += `
+#if defined( USE_FOG ) && ( defined( STANDARD ) || defined( LAMBERT ) || defined( PHONG ) )
+  if (uLampK > 0.0) {
+    vec2 luv = (vFogWorld.xz - uLampWin.xy) * uLampWin.z + 0.5;
+    vec2 le = min(luv, 1.0 - luv);
+    float lw = smoothstep(0.0, 0.08, min(le.x, le.y));
+    if (lw > 0.0) {
+      vec4 lm = texture2D(uLampMap, luv);
+      if (lm.r > 0.002) {
+        float lhy = lm.g / lm.r;
+        float lhk = 1.0 - smoothstep(lhy - 0.4, lhy + 1.4, vFogWorld.y);
+        vec3 lnW = transpose(mat3(viewMatrix)) * normal;
+        // up-facing surfaces near the head's height (tree canopies, awnings) meet its light at a grazing angle
+        float lup = 1.0 - 0.8 * smoothstep(0.2 * lhy, 0.9 * lhy, vFogWorld.y);
+        float lf = max(lnW.y, 0.0) * lup + 0.8 * max(dot(lnW.xz, lm.ba / lm.r), 0.0) + 0.08;
+        reflectedLight.directDiffuse += uLampCol * (lm.r * uLampK * lw * lhk * min(lf, 1.2)) * BRDF_Lambert(material.diffuseColor);
+      }
+    }
+  }
+#endif
+`;
+
 // Hook a material so the fog uniforms are shared references. Chains any existing onBeforeCompile.
 let fogKeyN = 0;
 export function fogify(mat, extra) {
@@ -108,6 +137,7 @@ export function fogify(mat, extra) {
     shader.uniforms.uFogP = U.uFogP;
     shader.uniforms.uCamPos = U.uCamPos;
     shader.uniforms.uSnow = U.uSnow; shader.uniforms.uWet = U.uWet; shader.uniforms.uNightG = U.uNightG;
+    shader.uniforms.uLampMap = U.uLampMap; shader.uniforms.uLampWin = U.uLampWin; shader.uniforms.uLampK = U.uLampK; shader.uniforms.uLampCol = U.uLampCol;
     if (prev) prev.call(mat, shader, renderer);
     if (extra) extra(shader);
   };

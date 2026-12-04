@@ -1,11 +1,10 @@
-// After dark: the player's light (a clip-on light on foot, a headlight on the bike and on the hoverboard), a soft light
-// around the player so they stay readable from the camera, and the campus lamps nearest the player lighting the
-// ground around them.
+// After dark: the player's light (a clip-on light on foot, a headlight on the bike and on the hoverboard) and a soft
+// light around the player so they stay readable from the camera. (The campus lamps light their surroundings through
+// a light map instead of real lights: see lamps.js.)
 //
-// Real three.js lights, all created at load and only ever dimmed: adding or removing a light (or turning its shadow
+// Real three.js lights, both created at load and only ever dimmed: adding or removing a light (or turning its shadow
 // on or off) recompiles every material, so the count never changes. Per tier:
 //   · every tier: the light's beam (a spotlight) and the soft light (a small point light), about +5% frame time;
-//   · Medium and High: the 3 / 4 lamps nearest the player also light the ground, walls and people around them;
 //   · High on a computer: the beam casts shadows, but only renders them while it is on.
 // L (or the Light button on phones) turns it on and off; "Auto" also turns it on at dusk and off at dawn.
 import * as THREE from 'three';
@@ -13,7 +12,6 @@ import { U } from './env.js';
 import { isTouch } from './config.js';
 
 const BEAM = new THREE.Color('#fff1dc');   // a warm-white LED
-const LAMP = new THREE.Color('#ffc485');   // the acorn globes' warm light
 const FILL = new THREE.Color('#dfe6ff');   // a cool, soft fill
 // the phone button (it sits in the touch-button grid, see input.js): shown once it gets dark, lit while the light is on
 const CSS = `
@@ -84,12 +82,6 @@ export class NightLight {
     this.beam = beamMesh(); scene.add(this.beam);
     // the soft light around the player
     this.fill = new THREE.PointLight(FILL, 0, 12, 2); this.fill.name = 'player-fill'; scene.add(this.fill);
-    // lamps that light their surroundings (nearest few to the player)
-    this.lampN = q === 'low' ? 0 : q === 'medium' ? (isTouch ? 2 : 3) : 4;
-    this.lamps = [];
-    for (let i = 0; i < this.lampN; i++) { const l = new THREE.PointLight(LAMP, 0, 22, 2); l.name = 'lamp-light'; scene.add(l); this.lamps.push({ l, id: -1 }); }
-    this.lampPts = game.world.props.lamp.map(p => [p[0] / 10, p[1] / 10]);
-    this.lampT = 0; this.near = [];
     this._o = new THREE.Vector3(); this._d = new THREE.Vector3();
     // the player's chest light (foot); the bike and board carry their own lens
     const P = game.player;
@@ -166,38 +158,5 @@ export class NightLight {
     let bx = cam.x - P.pos.x, bz = cam.z - P.pos.z; const bl = Math.hypot(bx, bz) || 1; bx /= bl; bz /= bl;
     this.fill.position.set(P.pos.x + bx * 0.9, P.pos.y + 3.2, P.pos.z + bz * 0.9);
     this.fill.intensity = g.state === 'title' ? 0 : ss(night, 0.25, 0.85) * (2.2 + 2.4 * k) * nv.fill;
-
-    // ---- lamps: the nearest few light up; each fades as it nears the cut-off set by the next-nearest, so a lamp
-    // trading places with another is dark at that moment and nothing pops
-    if (this.lampN) this.updateLamps(dt, night);
-  }
-
-  updateLamps(dt, night) {
-    const g = this.g, f = g.state === 'title' || g.state === 'free' ? g.camera.position : g.player.pos;
-    this.lampT -= dt;
-    if (this.lampT <= 0) {
-      this.lampT = 0.2;
-      const R = 70, near = [];
-      for (let i = 0; i < this.lampPts.length; i++) {
-        const p = this.lampPts[i], dx = p[0] - f.x, dz = p[1] - f.z, d2 = dx * dx + dz * dz;
-        if (d2 < R * R) near.push([d2, i]);
-      }
-      near.sort((a, b) => a[0] - b[0]);
-      this.near = near.slice(0, this.lampN + 1).map(([d2, i]) => [Math.sqrt(d2), i]);
-      // keep a lamp in the slot it already has, so its light doesn't jump
-      const want = this.near.slice(0, this.lampN).map(n => n[1]);
-      const free = this.lamps.filter(L => !want.includes(L.id));
-      for (const id of want) if (!this.lamps.some(L => L.id === id)) { const L = free.shift(); if (L) L.id = id; }
-      for (const L of free) L.id = -1;
-    }
-    const on = ss(night, 0.35, 0.7), cut = this.near.length > this.lampN ? this.near[this.lampN][0] : 70;
-    const T = g.terrain;
-    for (const L of this.lamps) {
-      if (L.id < 0 || on <= 0) { L.l.intensity = 0; continue; }
-      const p = this.lampPts[L.id], d = Math.hypot(p[0] - f.x, p[1] - f.z);
-      const w = ss(cut - d, 0, 8) * ss(70 - d, 0, 20);
-      L.l.position.set(p[0], 4.1 + (T ? T.warp(p[0], p[1]) : 0), p[1]);
-      L.l.intensity = 60 * on * w;
-    }
   }
 }

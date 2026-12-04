@@ -30,6 +30,7 @@ import { Social } from './social/index.js';
 import { Travel } from './travel.js';
 import { Tracker } from './tracker.js';
 import { NightLight } from './nightlight.js';
+import { Lamps } from './lamps.js';
 import { installTerrainShaders, Terrain } from './terrain.js';
 import { buildLandmarks, preload as preloadLandmarks } from './landmarks/index.js';
 import { tagWindows } from './materials.js';
@@ -113,6 +114,7 @@ async function boot() {
   const tracker = game.tracker = new Tracker(game);
   const travel = game.travel = new Travel(game);
   const nightLight = game.nightLight = new NightLight(game);
+  const lamps = game.lamps = new Lamps(game);
   let lastStep = 0, wasGround = true;
 
   // ------------------------------------------------------------------ title flyover
@@ -151,6 +153,7 @@ async function boot() {
     weather.update(dt);
     env.update(dt, focus, camera.position);
     nightLight.update(dt);
+    lamps.update(dt, focus);
     trees.update(focus);
     grass.update(dt, focus);
     props.update && props.update(dt, focus);
