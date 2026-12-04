@@ -518,13 +518,127 @@ function entrance(D, d, yb, opt) {
   D.far.up(c[0], yb + 3.18, c[1], ax, az, cwid, 0.28, cd, opt.canopy, opt.canopyK);
   // steps up to the door: a landing plus one deeper slab per riser
   const n = Math.round(yb / 0.15);
-  if (n < 1) return;
+  const sw = dw + 1.3;
+  if (n < 1) { leadWalk(D, d, u, 0.05, opt.resid ? 1.6 : 2.2, opt); return; }
   const rise = yb / n;
   for (let i = 0; i < n; i++) {
     const dep = 1.1 + i * 0.34;
     c = at(dep / 2);
-    D.near.up(c[0], 0, c[1], ax, az, dw + 1.3, yb - i * rise, dep, opt.step, opt.stepK);
+    D.near.up(c[0], 0, c[1], ax, az, sw, yb - i * rise, dep, opt.step, opt.stepK);
   }
+  const foot = 1.1 + (n - 1) * 0.34;
+  apron(d, u, sw + 0.8, foot + 0.2, opt);
+  // an accessible ramp beside the steps on the larger entrances, where the wall has room
+  let rampSide = 0;
+  if (!opt.resid && yb >= 0.24) {
+    const rl = Math.min(7.2, yb * 12) + 0.4, need = sw / 2 + 0.25 + rl + 0.6;
+    if (u + need < d.L) rampSide = 1; else if (u - need > 0) rampSide = -1;
+    if (rampSide) ramp(D, d, rampSide, sw / 2 + 0.25, rl, yb, opt);
+  }
+  stairSides(D, d, u, sw, yb, n, rise, foot, opt.stepK === K_STONE ? opt.step : null, rampSide);
+  leadWalk(D, d, u, foot, Math.min(sw, opt.resid ? 1.6 : 2.4), opt);
+}
+
+// Cheek blocks (on masonry steps) and black steel handrails down both sides of a flight: a level run over the landing,
+// the slope over the nosings, a short level extension at the foot, posts at the turns. `skip` (+1/-1) leaves that side
+// open (a ramp joins there).
+function stairSides(D, d, u, sw, yb, n, rise, foot, cheek, skip = 0) {
+  const { a, ax, az, nx, nz } = d;
+  const P = (uu, o) => [a[0] + ax * uu + nx * o, a[1] + az * uu + nz * o];
+  const top = 1.1, H = 0.9, slope = n > 1;
+  for (const sd of [-1, 1]) {
+    if (sd === skip) continue;
+    let ro = sw / 2 - 0.16;
+    if (cheek && n >= 2) {
+      const c = P(u + sd * (sw / 2 + 0.17), foot / 2);
+      D.near.up(c[0], 0, c[1], ax, az, 0.34, yb + 0.14, foot, cheek, K_STONE);
+      const k = P(u + sd * (sw / 2 + 0.17), foot / 2);
+      D.near.up(k[0], yb + 0.14, k[1], ax, az, 0.42, 0.06, foot + 0.08, cheek, K_STONE);
+      ro = sw / 2 - 0.12;
+    }
+    const uu = u + sd * ro;
+    // level over the landing, from the wall to the top nosing
+    rail(D, P(uu, 0.25), yb + H, P(uu, top), yb + H);
+    post(D, P(uu, 0.3), yb, H); post(D, P(uu, top), yb, H);
+    if (slope) {
+      const yf = rise;                                     // tread of the lowest step
+      rail(D, P(uu, top), yb + H, P(uu, foot), yf + H);
+      rail(D, P(uu, foot), yf + H, P(uu, foot + 0.3), yf + H);
+      post(D, P(uu, foot + 0.25), 0, yf + H);
+      if (foot - top > 1.2) { const m = (top + foot) / 2; post(D, P(uu, m), yb - (m - top) / (foot - top) * (yb - yf), H); }
+    } else {
+      rail(D, P(uu, top), yb + H, P(uu, top + 0.3), yb + H);
+    }
+  }
+}
+const C_RAIL = [34, 36, 38];
+// a handrail bar between two ground points at heights y0 and y1
+function rail(D, p0, y0, p1, y1, t = 0.05) {
+  const dx = p1[0] - p0[0], dz = p1[1] - p0[1], dy = y1 - y0, L = Math.hypot(dx, dy, dz); if (L < 0.05) return;
+  const h = Math.hypot(dx, dz) || 1e-6;
+  const Y = [-dx / h * dy / L * t, h / L * t, -dz / h * dy / L * t];
+  D.near.add((p0[0] + p1[0]) / 2, (y0 + y1) / 2, (p0[1] + p1[1]) / 2, [dx, dy, dz], Y, t, C_RAIL, K_DARK);
+}
+function post(D, p, y0, h) { D.near.add(p[0], y0 + h / 2, p[1], [0.045, 0, 0], [0, h, 0], 0.045, C_RAIL, K_DARK); }
+
+// A concrete ramp along the wall beside the steps (1:12), with a curb and handrails on its open side and a level
+// landing at the foot.
+function ramp(D, d, sd, u0, rl, yb, opt) {
+  const { a, ax, az, nx, nz, u } = d;
+  const P = (uu, o) => [a[0] + ax * uu + nx * o, a[1] + az * uu + nz * o];
+  const w = 1.5, o = 0.15 + w / 2, run = rl - 0.4, col = opt.stepK === K_STONE ? opt.step : C_CONC, k = opt.stepK;
+  const s0 = u + sd * u0, s1 = u + sd * (u0 + run), c = P((s0 + s1) / 2, o);
+  apron(d, (s0 + s1) / 2, run + 0.6, 0.15 + w + 0.3, opt);
+  if (opt.ramps) opt.ramps.push([+c[0].toFixed(1), +c[1].toFixed(1), d.nx, d.nz]);
+  leadWalk(D, d, s1 + sd * 0.75, 0.15, w, opt);
+  // the sloped slab: its top runs from the landing height down to the ground
+  const X = [ax * sd * run, -yb, az * sd * run], Lx = Math.hypot(run, yb), th = 0.24;
+  const Y = [ax * sd * yb / Lx * th, run / Lx * th, az * sd * yb / Lx * th];
+  D.near.add(c[0] - Y[0] / 2, yb / 2 - th / 2 + 0.01, c[1] - Y[2] / 2, X, Y, w, col, k);
+  // fill under it, so the high end does not float
+  const f = P(u + sd * (u0 + run * 0.25), o);
+  D.near.up(f[0], 0, f[1], ax, az, run * 0.5, yb * 0.72, w, col, k);
+  // curb + rails on the open side
+  const oo = 0.15 + w + 0.08;
+  rail(D, P(s0, oo), yb + 0.08, P(s1, oo), 0.08, 0.12);
+  rail(D, P(s0, oo), yb + 0.9, P(s1, oo), 0.9);
+  rail(D, P(s1, oo), 0.9, P(s1 + sd * 0.3, oo), 0.9);
+  rail(D, P(s0, oo), yb + 0.9, P(s0 - sd * 0.25, oo), yb + 0.9);
+  const np = Math.max(2, Math.ceil(run / 1.8));
+  for (let i = 0; i <= np; i++) { const t = i / np; post(D, P(s0 + sd * run * t, oo), 0, yb * (1 - t) + 0.9); }
+  // and a rail on the wall side
+  rail(D, P(s0, 0.2), yb + 0.9, P(s1, 0.2), 0.9);
+}
+
+// A concrete walk from the foot of an entrance straight out to the nearest road or path ahead (when there is one
+// within reach and the gap is real). Grass is kept off it (the footprints go to opt.walks).
+const C_WALK = [178, 174, 166];
+function apron(d, u, w, dep, opt) {
+  if (!opt.walks) return;
+  const { a, ax, az, nx, nz } = d, P = (uu, o) => [a[0] + ax * uu + nx * o, a[1] + az * uu + nz * o];
+  opt.walks.push([P(u - w / 2, 0), P(u + w / 2, 0), P(u + w / 2, dep), P(u - w / 2, dep)].flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]));
+}
+function leadWalk(D, d, uu, off, width, opt) {
+  const RI = opt.RI; if (!RI || !opt.walks) return;
+  const { a, ax, az, nx, nz } = d;
+  const x0 = a[0] + ax * uu + nx * off, z0 = a[1] + az * uu + nz * off;
+  const G = RI.G, S = RI.segs;
+  let best = Infinity;
+  for (let t = 0.5; t <= 28 && best === Infinity; t += 0.5) {
+    const x = x0 + nx * t, z = z0 + nz * t;
+    const cell = RI.cells.get(RI.key(Math.floor(x / G), Math.floor(z / G))); if (!cell) continue;
+    for (const si of cell) {
+      const o = si * 6, x1 = S[o], z1 = S[o + 1], sx = S[o + 2] - x1, sz = S[o + 3] - z1, l2 = sx * sx + sz * sz || 1e-9;
+      let q = ((x - x1) * sx + (z - z1) * sz) / l2; q = q < 0 ? 0 : q > 1 ? 1 : q;
+      if (Math.hypot(x1 + sx * q - x, z1 + sz * q - z) < S[o + 5]) { best = t; break; }
+    }
+  }
+  if (!(best < 28) || best < 1.2) return;
+  const len = best + 0.3, cx = x0 + nx * len / 2, cz = z0 + nz * len / 2;
+  D.near.up(cx, 0, cz, nx, nz, len, 0.04, width, C_WALK, K_CONC);
+  const hx = nx * len / 2, hz = nz * len / 2, wx = ax * width / 2, wz = az * width / 2;
+  const q = [[cx - hx - wx, cz - hz - wz], [cx + hx - wx, cz + hz - wz], [cx + hx + wx, cz + hz + wz], [cx - hx + wx, cz - hz + wz]];
+  opt.walks.push(q.flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]));
 }
 
 // Classical entrance for traditional campus buildings, in dressed stone: pilasters, an entablature and a pediment
@@ -572,7 +686,7 @@ function frontispiece(D, d, yb, o) {
     }
   }
   // platform and steps: a portico stands on a stone deck, a frontispiece on a short flight
-  if (yb < 0.1) return true;
+  if (yb < 0.1) { leadWalk(D, d, u, portico ? off + pd / 2 + 0.3 : 0.3, 3.0, o); return true; }
   const n = Math.max(1, Math.round(yb / 0.15)), rise = yb / n;
   const deck = portico ? off + pd / 2 + 0.6 : 1.1, sw = portico ? W + 0.5 : 2 * half + pw - 0.3;
   for (let i = 0; i < n; i++) {
@@ -580,6 +694,16 @@ function frontispiece(D, d, yb, o) {
     c = at(u, dd / 2);
     D.near.up(c[0], 0, c[1], ax, az, sw, yb - i * rise, dd, o.step, K_STONE);
   }
+  const foot = deck + (n - 1) * 0.36;
+  apron(d, u, sw + 0.8, foot + 0.2, o);
+  let rampSide = 0;
+  if (yb >= 0.24) {
+    const rl = Math.min(7.2, yb * 12) + 0.4, need = sw / 2 + 0.25 + rl + 0.6;
+    if (u + need < L) rampSide = 1; else if (u - need > 0) rampSide = -1;
+    if (rampSide) ramp(D, d, rampSide, sw / 2 + 0.25, rl, yb, { step: o.step, stepK: K_STONE, walks: o.walks, ramps: o.ramps, RI: o.RI });
+  }
+  if (!portico) stairSides(D, d, u, sw, yb, n, rise, foot, o.step, rampSide);
+  leadWalk(D, d, u, foot, Math.min(sw, 3.0), o);
   return true;
 }
 
@@ -588,6 +712,7 @@ export function buildBuildings(world, scene, hiddenIds = new Set()) {
   const chunks = new Map(), details = new Map();
   const records = [];
   const RI = roadIndex(world);
+  const walks = [], ramps = [];   // entrance walks and aprons (decimetre rings), kept free of grass; ramp centres
   for (const b of world.b) {
     const [oFlat, hFlat, hdm, mhdm, roofCode, archIdx, nameIdx, id, obb, ov] = b;
     const outer = ring(oFlat);
@@ -632,6 +757,8 @@ export function buildBuildings(world, scene, hiddenIds = new Set()) {
         doorEdge = door.i; doorAttr = [Math.round(door.u * 10) + 1, dk];
         rec.door = [+door.x.toFixed(2), +door.z.toFixed(2), +door.nx.toFixed(3), +door.nz.toFixed(3)];
         const yb = Math.min(base, 0.6);
+        const wopt = { RI, walks };
+        if (dk === 1 || dk === 3) leadWalk(D, door, door.u, dk === 1 ? 0.6 : 0.05, dk === 1 ? 1.1 : 1.8, wopt);
         if (dk === 1 && isHouse && h < 13 && door.L >= 4 && rnd() < 0.72) porch(D, door, rnd, roofRgb, eave);
         else if (dk === 2 && door.L >= 4.5) {
           const masonry = matCode < 1.5, modern = A.win[2] >= 2;
@@ -641,12 +768,12 @@ export function buildBuildings(world, scene, hiddenIds = new Set()) {
             const fb = mh + base, avail = eave - 0.95 - fb, nfl = Math.max(1, Math.floor(avail / floor + 0.35)), fhs = avail / nfl;
             const top = nfl >= 2 ? fb + fhs + Math.max(0.85, fhs * 0.22) : eave - 1.0;
             classical = frontispiece(D, door, yb, { top, portico: door.L >= 22 && nfl >= 2 && rnd() < 0.35,
-              stone: A.name === 'limestone' ? jitter(trim, 0.6, 0.06) : trim, step: jitter(trim, 0.4, 0.1), roof: roofRgb });
+              stone: A.name === 'limestone' ? jitter(trim, 0.6, 0.06) : trim, step: jitter(trim, 0.4, 0.1), roof: roofRgb, RI, walks, ramps });
             if (classical) doorAttr = [doorAttr[0], 6];
           }
           if (!classical) entrance(D, door, yb, { resid: A.name === 'apartments' || A.name === 'dorm_brick',
             canopy: masonry && !modern ? trim : C_DARKM, canopyK: masonry && !modern ? K_STONE : K_DARK,
-            step: masonry ? jitter(trim, 0.4, 0.1) : C_CONC, stepK: masonry ? K_STONE : K_CONC });
+            step: masonry ? jitter(trim, 0.4, 0.1) : C_CONC, stepK: masonry ? K_STONE : K_CONC, RI, walks, ramps });
         }
       }
     }
@@ -737,7 +864,7 @@ export function buildBuildings(world, scene, hiddenIds = new Set()) {
     group.add(lod);
   }
   scene.add(group);
-  return { group, records, material: mat };
+  return { group, records, material: mat, walks, ramps };
 }
 
 // ---------------------------------------------------------------- facade shader

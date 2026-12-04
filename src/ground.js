@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { U, fogify } from './env.js';
 import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
 import { ring } from './data.js';
+import { creekChannel, creekMask } from './creek.js';
 
 const AREA_COL = {
   urban: '#9d988c', rail: '#7d7468', farm: '#5e4e34', grass: '#789a45', wood: '#5a7834', sand: '#b8a27a',
@@ -60,6 +61,7 @@ export function buildGround(world, scene, quality, terrain = null) {
   tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
 
   // Ground mesh: land cover from the canvas inside the bounds, farmland outside.
+  const cut = creekMask(world, THREE);
   const groundMat = (hole = null) => {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, metalness: 0 });
   if (TR) mat.defines = { TERRAIN_NORMAL: '' };
@@ -67,17 +69,22 @@ export function buildGround(world, scene, quality, terrain = null) {
     shader.uniforms.uNoise = U.uNoise; shader.uniforms.uLand = { value: tex };
     shader.uniforms.uBounds = { value: new THREE.Vector4(bx0, bz0, W, H) };
     shader.uniforms.uHole = hole || { value: new THREE.Vector4(0, 0, -1, 0) };
+    shader.uniforms.uCut = { value: cut ? cut.texture : null }; shader.uniforms.uCutBox = { value: cut ? cut.box : new THREE.Vector4(0, 0, 0, 0) };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vGW;')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\n vGW = (modelMatrix * vec4(transformed,1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D uNoise; uniform sampler2D uLand; uniform vec4 uBounds; uniform vec4 uHole; varying vec3 vGW;
+        uniform sampler2D uCut; uniform vec4 uCutBox;
         ${GLSL_NOISE}
         ${GLSL_WEATHER}`)
       .replace('#include <map_fragment>', `
         // terrain grids: a finer grid covers this square (z > 0), or (z < -1.5) this mesh is only for outside the map box
         if (uHole.z > 0.0 && all(lessThan(abs(vGW.xz - uHole.xy), vec2(uHole.z)))) discard;
+        // Boneyard Creek's sunken channel (the creek landmark fills it)
+        vec2 cuv = (vGW.xz - uCutBox.xy) / max(uCutBox.zw, vec2(1e-3));
+        if (uCutBox.z > 0.0 && all(greaterThan(cuv, vec2(0.0))) && all(lessThan(cuv, vec2(1.0))) && texture2D(uCut, cuv).r > 0.5) discard;
         if (uHole.z < -1.5 && all(greaterThan(vGW.xz, uBounds.xy + 30.0)) && all(lessThan(vGW.xz, uBounds.xy + uBounds.zw - 30.0))) discard;
         vec2 luv = (vGW.xz - uBounds.xy) / uBounds.zw;
         vec3 land = texture2D(uLand, luv).rgb;
@@ -146,8 +153,9 @@ export function buildGround(world, scene, quality, terrain = null) {
 function buildAreaMeshes(world, scene, TR) {
   const MESH = { parking: 0, plaza: 1, court: 2, track: 3, water: 4, playground: 5, sand: 6, pitch: 7 };
   const pos = [], aCls = [], wpos = [];
-  for (const [cls, oFlat, holes] of world.areas) {
-    if (!(cls in MESH)) continue;
+  const creek = creekChannel(world);
+  for (const [ai, [cls, oFlat, holes]] of world.areas.entries()) {
+    if (!(cls in MESH) || (creek && ai === creek.waterArea)) continue;
     const outer = ring(oFlat).map(p => new THREE.Vector2(p[0], p[1]));
     const hs = holes.map(h => ring(h).map(p => new THREE.Vector2(p[0], p[1])));
     if (THREE.ShapeUtils.isClockWise(outer)) outer.reverse();
@@ -287,7 +295,9 @@ function buildRoads(world, scene, TR) {
     const c = add(`${Math.floor(mx / CH)},${Math.floor(mz / CH)}`);
     ribbon(c, pts, hw, cls, LIFT[cls]);
   }
-  for (const [wdm, flat] of world.water) {
+  const creek = creekChannel(world);
+  for (const [wi, [wdm, flat]] of world.water.entries()) {
+    if (creek && wi === creek.waterLine) continue;   // drawn sunken in its channel by the creek landmark
     const pts = densify(TR, ring(flat)); if (pts.length < 2) continue;
     const c = add('water'); ribbon(c, pts, Math.max(1.5, wdm / 20), 9, 0.026);
   }

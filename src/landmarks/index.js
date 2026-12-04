@@ -53,6 +53,8 @@ const MODULES = [
   () => import('./mntl.js'),
   () => import('./ncsa.js'),
   () => import('./eng-quad-art.js'),
+  // Boneyard Creek's terraced channel and bridges (the ground is cut away along ../creek.js)
+  () => import('./boneyard-creek.js'),
 ];
 
 export let LANDMARK_IDS = [];

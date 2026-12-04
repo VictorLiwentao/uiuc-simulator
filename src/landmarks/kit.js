@@ -51,7 +51,7 @@ export function makeKit(ctx) {
   const byId = new Map(buildings.records.map(r => [r.id, r]));
   const allById = new Map(); for (const r of buildings.records) { let a = allById.get(r.id); if (!a) allById.set(r.id, a = []); a.push(r); }
   const kit = {
-    THREE, PALETTE,
+    THREE, PALETTE, world,
     // material(opts): see materials.js landmarkMaterial. kind: 0 brick, 1 stone, 2 smooth, 3 siding, 4 glass, 5 metal, 6 roof tiles, 7 rock-faced stone
     material: landmarkMaterial,
     // OSM footprint in local metres ([[x,z],...], CCW), plus height and centroid
@@ -95,6 +95,8 @@ export function makeKit(ctx) {
     collideCircle: (x, z, r, h) => collision.addCircle(x, z, r, h),
     collideBox: (cx, cz, w, d, ang, h) => collision.addBox(cx, cz, w, d, ang, h),
     collidePoly: (r, h) => collision.addPoly(r, h),
+    // water: blocks walking except where a road or path runs over it (a bridge)
+    collideWater: (r) => { const id = collision.addPoly(r, 0.4); collision.polys[id].water = true; return id; },
   };
   return kit;
 }

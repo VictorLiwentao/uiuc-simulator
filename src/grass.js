@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { U, fogify } from './env.js';
 import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
 import { parkingStrips } from './streetlife.js';
+import { creekChannel } from './creek.js';
 
 const PRESETS = {
   high: {
@@ -390,6 +391,8 @@ class MaskRaster {
 // Returned as decimetre flats [x0, z0, x1, z1, x2, z2], gathered once at load.
 function landmarkFootprints(game) {
   const out = [], L = game.landmarks && game.landmarks.list;
+  const creek = creekChannel(game.world); if (creek) out.push(creek.flat);   // the sunken creek channel
+  if (game.buildings && game.buildings.walks) out.push(...game.buildings.walks);   // entrance steps, ramps and walks
   if (!L) return out;
   for (const lm of L) {
     if (!lm.object) continue;
