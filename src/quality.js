@@ -7,31 +7,123 @@ export const PRESETS = {
   high:   { name: 'High',   dpr: 2, maxPx: 3.7e6, shadow: isTouch ? 2048 : 4096, shadowEvery: 1, treeNear: 220, treeFar: 2400, treeNearCap: 3200, groundTex: isTouch ? 2048 : 4096, aniso: 8, props: 1.0, aa: true },
 };
 
-export function initialQuality() {
-  const q = params.get('q') || localStorage.getItem('uiuc.quality') || 'auto';
-  const auto = q === 'auto';
-  const key = auto ? (isTouch ? 'medium' : 'high') : (PRESETS[q] ? q : 'high');
-  return { key, auto, ...PRESETS[key] };
+// What GPU is this? A rough tier from the renderer string, so Auto starts close to where it will settle.
+// 'low': software rendering and older phone GPUs; 'mid': integrated laptop graphics; 'high': everything else.
+export function gpuInfo() {
+  let name = '';
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (gl) {
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
+      const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+    }
+  } catch (e) { /* no WebGL2: main.js reports it */ }
+  let tier = 'high';
+  if (/swiftshader|llvmpipe|software|basic render/i.test(name)) tier = 'low';
+  else if (/mali-(4|t|g[0-5]\d\b)|adreno[^\d]*([2-5]\d\d|6[0-1]\d)\b|powervr|videocore/i.test(name)) tier = 'low';
+  else if (/intel.*(hd|uhd) graphics|intel\(r\) (hd|uhd)|mali|adreno|intel.*iris(?!.*xe)/i.test(name)) tier = 'mid';
+  return { name, tier };
 }
 
+export function initialQuality() {
+  const q = params.get('q') || localStorage.getItem('uiuc.quality') || 'auto';
+  const auto = q === 'auto' && !params.has('snap');
+  const gpu = gpuInfo();
+  let key = PRESETS[q] ? q : 'high';
+  if (q === 'auto') key = gpu.tier === 'low' ? 'low' : (isTouch || gpu.tier === 'mid') ? 'medium' : 'high';
+  return { key, auto, gpu, ...PRESETS[key] };
+}
+
+// Auto graphics. Watches frame times and walks a ladder of settings: each step down saves GPU time for the least loss
+// of picture (ambient occlusion, a little render scale, shadow refresh, far grass, bloom, shadow resolution, tree
+// distance, more scale...). It steps down when frames run under ~55 fps, and steps back up when frames sit at the
+// display's refresh rate, waiting longer each time a step up had to be undone, so it settles instead of flickering.
+// The level it settles on is remembered per GPU, so the next visit starts there.
 export class AutoScaler {
-  constructor(renderer, quality) { this.r = renderer; this.q = quality; this.scale = 1; this.acc = 0; this.n = 0; this.cool = 2; }
+  constructor(renderer, quality) {
+    this.r = renderer; this.q = quality; this.scale = 1;
+    this.win = []; this.cool = 2.5; this.slowN = 0; this.fastN = 0; this.backoff = 1; this.lastUp = -1e9; this.t = 0;
+    this.vsync = 16.7; this.capMs = 0; this.level = 0; this.steps = []; this.med = 0;
+    this.key = 'uiuc.autoLevel:' + quality.key + ':' + (quality.gpu ? quality.gpu.name : '');
+    addEventListener('visibilitychange', () => { this.win.length = 0; this.cool = Math.max(this.cool, 1.5); });
+  }
   pixelRatioFor(w, h) {
     const dpr = Math.min(devicePixelRatio || 1, this.q.dpr);
     const px = w * h * dpr * dpr;
     const cap = px > this.q.maxPx ? Math.sqrt(this.q.maxPx / px) : 1;
     return dpr * cap * this.scale;
   }
+  // build the ladder once the game exists
+  attach(game) {
+    this.g = game;
+    const g = game, q = this.q, post = g.post, sun = g.env.sun;
+    const S = [];
+    const scale = (v) => S.push({ name: `render scale ${Math.round(v * 100)}%`, scale: v });
+    let shadowNow = q.shadow;
+    const shadowSize = (n) => { if (shadowNow > n) { const prev = shadowNow; shadowNow = n; S.push({ name: `shadow map ${n}`, on: () => setShadow(n), off: () => setShadow(prev) }); } };
+    const setShadow = (n) => { sun.shadow.mapSize.set(n, n); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } };
+    if (post && post.available && post.aoOn) S.push({ name: 'ambient occlusion off', on: () => post.setAO(false, false), off: () => post.setAO(true, false) });
+    scale(0.9);
+    if ((q.shadowEvery || 1) < 2) S.push({ name: 'shadows every 2nd frame', on: () => { q.shadowEvery = 2; }, off: () => { q.shadowEvery = 1; } });
+    if (g.grass && g.grass.on) S.push({ name: 'far grass off', on: () => g.grass.setFar(false), off: () => g.grass.setFar(true) });
+    scale(0.8);
+    if (post && post.enabled) S.push({ name: 'bloom off', on: () => { post.enabled = false; }, off: () => { post.enabled = true; } });
+    shadowSize(2048);
+    S.push({ name: 'shorter tree distance', on: () => this.trees(0.7), off: () => this.trees(1 / 0.7) });
+    scale(0.7);
+    if ((q.shadowEvery || 1) < 3) S.push({ name: 'shadows every 3rd frame', on: () => { this.se = q.shadowEvery; q.shadowEvery = 3; }, off: () => { q.shadowEvery = this.se; } });
+    scale(0.62);
+    shadowSize(1024);
+    scale(0.55);
+    // scale steps remember the scale they replace
+    let cur = 1;
+    for (const st of S) if (st.scale) { const prev = cur; const v = st.scale; st.on = () => { this.scale = v; return true; }; st.off = () => { this.scale = prev; return true; }; cur = v; }
+    this.steps = S;
+    // start where this GPU settled last time, one step up so it can check whether there is now room
+    const saved = this.q.auto ? +(localStorage.getItem(this.key) || 0) : 0;
+    let resize = false;
+    for (let i = 0; i < Math.min(S.length, Math.max(0, saved - 1)); i++) resize = this.down() || resize;
+    return resize;
+  }
+  trees(f) {
+    const q = this.q; q.treeNear *= f; q.treeFar *= f; q.treeNearCap = Math.round(q.treeNearCap * f);
+    if (this.g.trees) this.g.trees.update(this.g.camera.position, true);
+  }
+  down() { const st = this.steps[this.level]; if (!st) return false; this.level++; return !!st.on(); }
+  up() { if (this.level <= 0) return false; this.level--; const st = this.steps[this.level]; return !!st.off(); }
+  status() { return { level: this.level, of: this.steps.length, active: this.steps.slice(0, this.level).map(s => s.name), frameMs: +this.med.toFixed(1), vsyncMs: +this.vsync.toFixed(1), scale: this.scale }; }
+  // feed one frame interval; returns true when the canvas must be resized
   sample(dtMs) {
-    if (!this.q.auto) return false;
-    this.acc += dtMs; this.n++;
-    this.cool -= dtMs / 1000;
-    if (this.n < 45 || this.cool > 0) return false;
-    const avg = this.acc / this.n; this.acc = 0; this.n = 0;
+    if (!this.q.auto || !this.steps.length) return false;
+    this.t += dtMs / 1000; this.cool -= dtMs / 1000;
+    this.win.push(dtMs);
+    if (this.win.length < 50) return false;
+    const w = this.win.sort((a, b) => a - b); this.win = [];
+    const med = w[w.length >> 1];
+    this.med = med;
+    // the display's frame period: the best median seen (a fast GPU sits right at it); a browser that caps the rate
+    // (battery saver at 30 fps) shows up as stepping down without getting faster, handled below
+    this.vsync = Math.min(this.vsync, Math.max(6.5, med));
+    if (this.cool > 0) return false;
     let changed = false;
-    if (avg > 19 && this.scale > 0.55) { this.scale = Math.max(0.55, this.scale - 0.1); changed = true; }
-    else if (avg < 13 && this.scale < 1) { this.scale = Math.min(1, this.scale + 0.05); changed = true; }
-    if (changed) this.cool = 1.5;
+    const slow = med > Math.max(18.2, this.capMs * 1.1);
+    if (slow) { this.fastN = 0; this.slowN++; } else if (med < Math.min(this.vsync * 1.1, 17.6) || (this.capMs && med < this.capMs * 1.1)) { this.slowN = 0; this.fastN++; } else { this.slowN = 0; this.fastN = 0; }
+    if (this.slowN >= 2 || (med > 30 && !this.capMs)) {
+      if (this.t - this.lastUp < 8) this.backoff = Math.min(16, this.backoff * 2);   // the last step up did not hold
+      // three steps down without any gain: the frame rate is capped by the browser, not by our drawing; undo them
+      if (this.downMed && med > this.downMed * 0.93) this.noGain = (this.noGain || 0) + 1; else { this.noGain = 0; this.downMed = med; }
+      if (this.noGain >= 3) { for (let i = 0; i < 3; i++) changed = this.up() || changed; this.capMs = med; this.noGain = 0; this.downMed = 0; }
+      else {
+        changed = this.down() || changed;
+        if (med > 30) changed = this.down() || changed;
+      }
+      this.slowN = 0; this.cool = 1.2;
+      localStorage.setItem(this.key, String(this.level));
+    } else if (this.fastN >= 3 * this.backoff && this.level > 0) {
+      changed = this.up(); this.fastN = 0; this.lastUp = this.t; this.cool = 1.2;
+      localStorage.setItem(this.key, String(this.level));
+    }
     return changed;
   }
 }

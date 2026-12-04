@@ -87,6 +87,13 @@ const CSS = `
 }
 `;
 
+// what Auto graphics is doing right now, in words
+function autoNote(g) {
+  const st = g.scaler.status(), name = { low: 'Low', medium: 'Medium', high: 'High' }[g.quality.key];
+  if (!st.level) return `Auto: ${name} quality at full detail.`;
+  return `Auto: ${name} quality, eased for a smooth frame rate (${st.active.slice(-2).join(', ')}).`;
+}
+
 export class GameMenu {
   constructor(game) {
     this.g = game; this.tab = 'map'; this.isOpen = false; this.title = false;
@@ -248,7 +255,9 @@ export class GameMenu {
       <div class="gm-card"><h3>Display</h3>
         <div class="row"><span>Text size</span>${chips('s-text', [['1', 'Normal'], ['1.15', 'Large'], ['1.3', 'Extra large']], localStorage.getItem('uiuc.text') || '1')}</div>
         <div class="row"><span>Quality</span>${chips('s-q', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], q)}</div>
-        ${g.post && g.post.available ? `<div class="row"><span>Bloom and colour</span>${chips('s-fx', [[1, 'On'], [0, 'Off']], g.post.enabled ? 1 : 0)}</div>` : ''}
+        ${g.quality && g.quality.auto && g.scaler ? `<div class="gm-note" id="s-auto">${autoNote(g)}</div>` : ''}
+        ${g.post && g.post.available ? `<div class="row"><span>Bloom and colour</span>${chips('s-fx', [[1, 'On'], [0, 'Off']], g.post.enabled ? 1 : 0)}</div>
+        <div class="row"><span>Ambient shadows</span>${chips('s-ao', [[1, 'On'], [0, 'Off']], g.post.aoOn ? 1 : 0)}</div>` : ''}
         <div class="row"><span>Speed units</span>${chips('s-units', [['mph', 'mph'], ['kmh', 'km/h']], localStorage.getItem('uiuc.units') || 'mph')}</div></div>
       <div class="gm-card"><h3>Time and weather</h3>
         <div class="row"><span>Clock</span>${chips('s-clock', [['real', 'Champaign now'], ['golden', 'Golden hour'], ['pass', 'Let it pass']], env.clockMode())}</div>
@@ -279,7 +288,7 @@ export class GameMenu {
     const setChip = (id, v) => m.querySelectorAll(`#${id} .chip`).forEach(x => x.classList.toggle('on', x.dataset.v === v));
     bindChips('s-text', (v) => { localStorage.setItem('uiuc.text', v); document.documentElement.style.setProperty('--s', v); });
     bindChips('s-q', (v) => { localStorage.setItem('uiuc.quality', v); g.hud.toast('Quality', 'Reload the page to apply.'); });
-    if (g.post && g.post.available) bindChips('s-fx', (v) => g.post.setEnabled(v === '1'));
+    if (g.post && g.post.available) { bindChips('s-fx', (v) => g.post.setEnabled(v === '1')); bindChips('s-ao', (v) => g.post.setAO(v === '1')); }
     bindChips('s-units', (v) => localStorage.setItem('uiuc.units', v));
     bindChips('s-clock', (v) => { env.setClock(v); localStorage.setItem('uiuc.clock', v); m.querySelector('#s-time').value = env.hour; });
     bindChips('s-wx', (v) => {

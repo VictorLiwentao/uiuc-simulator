@@ -1,0 +1,105 @@
+{
+ "size": 512,
+ "layers": [
+  {
+   "key": "brick",
+   "asset": "Bricks059",
+   "metres": 1.05,
+   "mean": [
+    149,
+    107,
+    84
+   ]
+  },
+  {
+   "key": "brick2",
+   "asset": "Bricks085",
+   "metres": 1.6,
+   "mean": [
+    141,
+    110,
+    93
+   ]
+  },
+  {
+   "key": "ashlar",
+   "asset": "Bricks066",
+   "metres": 3.6,
+   "mean": [
+    127,
+    127,
+    126
+   ]
+  },
+  {
+   "key": "tanbrick",
+   "asset": "Bricks103",
+   "metres": 1.05,
+   "mean": [
+    172,
+    138,
+    102
+   ]
+  },
+  {
+   "key": "concrete",
+   "asset": "Concrete034",
+   "metres": 2.5,
+   "mean": [
+    184,
+    184,
+    184
+   ]
+  },
+  {
+   "key": "asphalt",
+   "asset": "Asphalt031",
+   "metres": 3.0,
+   "mean": [
+    116,
+    116,
+    115
+   ]
+  },
+  {
+   "key": "grass",
+   "asset": "Grass004",
+   "metres": 1.6,
+   "mean": [
+    87,
+    98,
+    43
+   ]
+  },
+  {
+   "key": "ground",
+   "asset": "Ground037",
+   "metres": 2.5,
+   "mean": [
+    151,
+    145,
+    86
+   ]
+  },
+  {
+   "key": "bark",
+   "asset": "Bark014",
+   "metres": 0.9,
+   "mean": [
+    114,
+    97,
+    76
+   ]
+  },
+  {
+   "key": "slate",
+   "asset": "RoofingTiles013A",
+   "metres": 2.0,
+   "mean": [
+    45,
+    44,
+    48
+   ]
+  }
+ ]
+}

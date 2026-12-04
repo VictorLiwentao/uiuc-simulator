@@ -27,9 +27,17 @@ const packDir = `data/pack-${h.digest('hex').slice(0, 10)}`;
 fs.mkdirSync(`${out}/${packDir}`, { recursive: true });
 for (const f of [...man.files.map(f => f.name), 'manifest.json']) fs.copyFileSync(`data/pack/${f}`, `${out}/${packDir}/${f}`);
 
+// photo material textures (data/tex, from tools/pack_textures.py), content-hashed the same way
+const texFiles = fs.readdirSync('data/tex').filter(f => /\.(jpg|json|txt)$/.test(f)).sort();
+const ht = crypto.createHash('sha256');
+for (const f of texFiles) ht.update(fs.readFileSync(`data/tex/${f}`));
+const texDir = `data/tex-${ht.digest('hex').slice(0, 10)}`;
+fs.mkdirSync(`${out}/${texDir}`, { recursive: true });
+for (const f of texFiles) fs.copyFileSync(`data/tex/${f}`, `${out}/${texDir}/${f}`);
+
 let html = fs.readFileSync('index.html', 'utf8');
 html = html.replace(/<script type="importmap">[\s\S]*?<\/script>\n?/, '');
-html = html.replace('<script type="module" src="./src/main.js"></script>', `<script>window.__PACK = './${packDir}/';</script>\n<script type="module" src="./${path.relative(out, entry)}"></script>`);
+html = html.replace('<script type="module" src="./src/main.js"></script>', `<script>window.__PACK = './${packDir}/'; window.__TEX = './${texDir}/';</script>\n<script type="module" src="./${path.relative(out, entry)}"></script>`);
 fs.writeFileSync(`${out}/index.html`, html);
 fs.writeFileSync(`${out}/.nojekyll`, '');
 // Cache headers for hosts that read _headers (Netlify, Cloudflare Pages). GitHub Pages ignores this file.

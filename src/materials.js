@@ -2,6 +2,7 @@
 // physically based sun + sky light, shadows and the shared horizon fog. No photo textures.
 import * as THREE from 'three';
 import { U, fogify } from './env.js';
+import { GLSL_TEX, texUniforms } from './textures.js';
 
 export const GLSL_NOISE = `
 float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -29,7 +30,27 @@ vec3 weatherSurface(vec3 c, inout float r, vec2 xz, float up, float cover) {
 
 // Surface pattern in a 2D facade coordinate (u along the wall, y up), metres.
 // kind: 0 brick, 1 ashlar stone, 2 smooth (concrete/stucco/metal), 3 lap siding
-export const GLSL_SURFACE = `
+export const GLSL_SURFACE = GLSL_TEX + `
+// photo texture for a wall: the photo's grain and relief over the caller's own colour; the mortar keeps the photo's
+// own grey. Sets gTexN (tangent-space normal: x along the wall, y up) for the caller to tilt its normal with.
+vec3 gTexN = vec3(0.0, 0.0, 1.0);
+vec3 photoWall(vec3 c, vec3 base, vec2 uv, float kind, float seed, inout float rough) {
+  gTexN = vec3(0.0, 0.0, 1.0);
+  if (uTexOn < 0.001 || kind > 2.5) return c;
+  int L = kind < 0.5 ? (base.g > base.r * 0.45 ? 3 : (fract(seed * 3.71) < 0.35 ? 1 : 0)) : kind < 1.5 ? 2 : 4;
+  vec3 a = texAlb(uv, L), d = a / uTexMean[L];
+  vec3 photo = base * d;
+  if (L < 2 || L == 3) {
+    float mx = max(a.r, max(a.g, a.b)), mn = min(a.r, min(a.g, a.b));
+    float mort = 1.0 - smoothstep(0.18, 0.4, (mx - mn) / (mx + 1e-3));
+    photo = mix(photo, vec3(dot(a, vec3(0.3, 0.55, 0.15))) * vec3(1.02, 1.0, 0.96) * 1.05, mort);
+  }
+  float k = uTexOn * (kind > 1.5 ? 0.7 : 1.0);
+  vec4 nr = texNR(uv, L);
+  rough = mix(rough, 0.5 + 0.5 * nr.w, k);
+  gTexN = normalize(vec3(nr.xy * k * (kind > 1.5 ? 0.6 : 1.0), 1.0));
+  return mix(c, photo, k);
+}
 vec3 surfacePattern(vec3 base, vec2 uv, float kind, float seed, out float rough) {
   rough = 0.9;
   float fw = max(fwidth(uv.y), fwidth(uv.x));
@@ -68,7 +89,7 @@ vec3 surfacePattern(vec3 base, vec2 uv, float kind, float seed, out float rough)
     c *= mix(1.0, 0.82 + 0.18 * smoothstep(0.0, 0.25, fy), fade);
     rough = 0.7;
   }
-  return c;
+  return photoWall(c, base * (0.93 + 0.14 * large), uv, kind, seed, rough);
 }
 `;
 
@@ -118,7 +139,7 @@ export function landmarkMaterial(opts = {}) {
     shader.uniforms.uNoise = U.uNoise; shader.uniforms.uNight = U.uNight;
     shader.uniforms.uTop = { value: top };
     shader.uniforms.uGY = { value: new THREE.Vector2(opts.y0 ?? 0, opts.y1 ?? 20) };
-    shader.uniforms.uKind = { value: kind };
+    shader.uniforms.uKind = { value: kind }; texUniforms(shader);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vLW; varying vec3 vLN; attribute vec2 aWin; varying vec2 vWin;')
       .replace('#include <fog_vertex>', `#include <fog_vertex>
@@ -171,6 +192,14 @@ export function landmarkMaterial(opts = {}) {
           }
         }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = wR;')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        if (gTexN.z < 0.9999) {     // photo relief: tangent along the facade coordinate, bitangent up (or z on flat tops)
+          vec3 N0 = normalize(vLN);
+          vec3 T = an.y > 0.8 ? vec3(1.0, 0.0, 0.0) : an.x > an.z ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
+          vec3 B = an.y > 0.8 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+          T = normalize(T - N0 * dot(N0, T)); B = normalize(B - N0 * dot(N0, B) - T * dot(T, B));
+          normal = normalize(normal + mat3(viewMatrix) * (T * gTexN.x + B * gTexN.y));
+        }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += wGlow * (0.96 - 0.96 * pow(1.0 - saturate(abs(dot(normal, normalize(vViewPosition)))), 5.0));`);
   });

@@ -1,0 +1,2 @@
+Material textures from ambientCG.com, licensed under the Creative Commons CC0 1.0 Universal License.
+Assets: Bricks059, Bricks085, Bricks066, Bricks103, Concrete034, Asphalt031, Grass004, Ground037, Bark014, RoofingTiles013A

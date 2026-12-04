@@ -22,6 +22,7 @@ import { Grass } from './grass.js';
 import { Spawns } from './spawns.js';
 import { Surface } from './surface.js';
 import { PostFX } from './postfx.js';
+import { loadTextures } from './textures.js';
 import { Collectibles } from './collectibles.js';
 import { Stats } from './stats.js';
 import { StreetLife } from './streetlife.js';
@@ -81,6 +82,7 @@ async function boot() {
   const props = buildProps(world, scene, quality, collision);
   setLoad(0.92, 'Carving the landmarks…'); await yieldFrame();
   const landmarks = await buildLandmarks({ THREE, scene, world, buildings, collision, U });
+  if (world._lmTrees) trees.addExtra(world._lmTrees);
   for (const l of landmarks.list) tagWindows(l.object);   // which glass is a window, so it can light up at night
 
   const input = new Input(canvas);
@@ -103,6 +105,7 @@ async function boot() {
     if (acts.state.heard >= 20 && !acts.isDone('overheard')) acts.done('overheard', 'Campus eavesdropper', 'Twenty overheard conversations: you now know more about CS 225 than some people taking it.');
   };
   const grass = game.grass = new Grass(game);
+  if (scaler.attach(game)) resize();
   const spawns = game.spawns = new Spawns(game);
   game.surface = new Surface(game);
   collision.passable = (x, z) => game.surface.road(x, z) >= 0; // bridges
@@ -200,6 +203,7 @@ async function boot() {
     light(on) { nightLight.set(on ?? !nightLight.on); },
     clock(m) { env.setClock(m); },
     mp,
+    gfx() { return { preset: quality.key, auto: quality.auto, gpu: quality.gpu, ...scaler.status() }; },
     play() { hud.startPlay(); },
     step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) step(dt); },
     snap() { step(1 / 60); return renderer.domElement.toDataURL('image/png'); },
@@ -222,6 +226,8 @@ async function boot() {
   if (DEV) window.sim = sim;
 
   setLoad(1, 'Ready');
+  // photo textures: streamed after the start (tests and snapshots wait for them)
+  if (params.has('snap')) await loadTextures(renderer, true); else loadTextures(renderer);
   step(1 / 60);
   window.__ready = true;
   hud.showMenu();

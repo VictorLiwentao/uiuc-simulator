@@ -93,6 +93,9 @@ export function makeKit(ctx) {
       return out;
     },
     collideCircle: (x, z, r, h) => collision.addCircle(x, z, r, h),
+    // a real tree (trees.js prototypes and leaves) standing at (x, y, z), h metres tall; kind 'orn' (small ornamental),
+    // 'maple', 'oak', 'locust', 'elm' or 'conifer'
+    tree: (x, y, z, h, kind = 'orn') => { (world._lmTrees || (world._lmTrees = [])).push({ x, y, z, h, kind }); collision.addCircle(x, z, 0.2, y + 3); },
     collideBox: (cx, cz, w, d, ang, h) => collision.addBox(cx, cz, w, d, ang, h),
     collidePoly: (r, h) => collision.addPoly(r, h),
     // water: blocks walking except where a road or path runs over it (a bridge)

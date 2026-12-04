@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { U, fogify } from './env.js';
 import { GLSL_NOISE, GLSL_SURFACE, GLSL_WEATHER } from './materials.js';
+import { texUniforms } from './textures.js';
 import { ring } from './data.js';
 import { initialQuality } from './quality.js';
 
@@ -945,7 +946,14 @@ void roofSurface(vec3 n, float code, float fw, out vec3 alb, out float rough) {
     alb *= mix(1.0, 0.66 + 0.34 * smoothstep(0.0, 0.22, fy), fade);
     alb *= 0.88 + 0.22 * fbm3(vec2(vFac.x * 0.35, vFac.y * 1.2) + vInfo.y);
     alb = mix(alb, alb * vec3(0.82, 0.95, 0.78), smoothstep(0.62, 0.9, nzs(vFac.xy * 0.7 + 9.0)) * 0.6);
-    rough = 0.8; return;
+    rough = 0.8;
+    // slate and shingle roofs: photographed slates (their own courses, chips and weathering) over the roof's colour
+    if (tile < 0.5 && uTexOn > 0.001) {
+      vec3 ph = vRoof * texDetail(vFac.xy, 9) * (0.9 + 0.2 * hv.x) * (0.88 + 0.22 * fbm3(vec2(vFac.x * 0.35, vFac.y * 1.2) + vInfo.y));
+      alb = mix(alb, ph, uTexOn * 0.85);
+      rough = mix(rough, 0.55 + 0.4 * texNR(vFac.xy, 9).w, uTexOn);
+    }
+    return;
   }
   // flat: membrane or ballast with seams and ponding stains
   vec2 w = vBW.xz;
@@ -1052,9 +1060,10 @@ void facadeCore(float fw, float fwY, float fwr, out vec3 alb, out float rough, o
   vec3 Tn = vec3(-n.z, 0.0, n.x);
   vec3 trimC = vTrim * (0.93 + 0.12 * nzs(vec2(u * 1.3, y * 2.1) + seed * 7.0));     // cheap; dressed stone only where it shows
   float pr; vec3 wall; vec2 wuv = vec2(u + seed * 3.7, y);
-  if (matk < 0.5) wall = brickWall(vWall, wuv, seed, fw, pr);
-  else if (matk > 2.5) { float by; wall = sidingWall(vWall, wuv, seed, fw, pr, by); fBump.y = by; }
+  if (matk < 0.5) { wall = brickWall(vWall, wuv, seed, fw, pr); if (fract(seed * 5.3) < 0.75) wall = photoWall(wall, vWall, wuv, 0.0, seed, pr); else gTexN = vec3(0.0, 0.0, 1.0); }
+  else if (matk > 2.5) { float by; wall = sidingWall(vWall, wuv, seed, fw, pr, by); fBump.y = by; gTexN = vec3(0.0, 0.0, 1.0); }
   else wall = surfacePattern(vWall, wuv, matk, seed, pr);
+  fBump += (Tn * gTexN.x + vec3(0.0, gTexN.y, 0.0)) * 0.8;
   wall *= 0.92 + 0.14 * fbm3(wuv * 0.3 + seed * 13.0);                                 // weathering patches / brick batches
   wall *= mix(0.9, 1.03, smoothstep(0.0, max(eave, 4.0), y));
   if (eave - y < 3.0) wall *= 1.0 - 0.16 * smoothstep(3.0, 0.0, eave - y) * smoothstep(0.42, 0.72, nzs(vec2(u * 3.4 + seed * 5.0, y * 0.25)));  // run-off below the roofline
@@ -1328,7 +1337,7 @@ export function makeFacadeMaterial() {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 });
   fogify(mat, (shader) => {
     shader.uniforms.uNoise = U.uNoise; shader.uniforms.uNight = U.uNight;
-    shader.uniforms.uBSun = U.uSunDir;
+    shader.uniforms.uBSun = U.uSunDir; texUniforms(shader);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec3 aWall; attribute vec3 aTrim; attribute vec3 aRoof; attribute vec4 aWin; attribute vec4 aInfo; attribute vec2 aDoor;
@@ -1365,7 +1374,7 @@ export function makeFacadeMaterial() {
 export function makeDetailMaterial() {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0 });
   fogify(mat, (shader) => {
-    shader.uniforms.uNoise = U.uNoise;
+    shader.uniforms.uNoise = U.uNoise; texUniforms(shader);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec4 aDet; varying vec4 vDet; varying vec3 vDW; varying vec3 vDN;`)

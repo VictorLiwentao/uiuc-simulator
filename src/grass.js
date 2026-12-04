@@ -164,6 +164,7 @@ vec3 gPos; vec3 objectNormal;
     base *= 0.86 + 0.22 * g1;
     base *= mix(1.0, 0.88 + 0.24 * g2, green);
     base *= mix(0.95 + 0.1 * g3, 0.86 + 0.28 * g3, green);
+    base *= mix(vec3(1.0), vec3(0.86, 0.94, 0.9), green);   // same cooler turf green as the ground under it
     base = mix(base, base * vec3(1.08, 1.02, 0.86), green * 0.5 * g3);
     gR = 0.96;
   }
@@ -262,7 +263,7 @@ function grassMaterial(far, shared, own) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vGT.y;')
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
       .replace('#include <lights_fragment_begin>', lightsChunk())
-      .replace('#include <lights_fragment_maps>', ibl ? 'iblIrradiance += vGIrr; radiance += vGRad;' : '#include <lights_fragment_maps>');
+      .replace('#include <lights_fragment_maps>', ibl ? 'iblIrradiance += vGIrr; radiance += vGRad * 0.4;' : '#include <lights_fragment_maps>');
     // blade tips are thinner than a pixel: with MSAA the fragment runs at the pixel centre, outside the triangle, and
     // extrapolated varyings (normal, shadow coordinates, colour) give bright sparkles. Centroid sampling fixes that.
     shader.vertexShader = centroid(shader.vertexShader);
@@ -578,12 +579,16 @@ export class Grass {
     for (const s of this.sets) s.own.uGB.value.z = minW;
     const moved = cp.distanceToSquared(this.lastCam) > 1e-6 || Math.abs(cam.quaternion.dot(this.lastQ)) < 0.999999 ||
       this.lastVer !== this.maskVer || this.lastFov !== cam.fov || this.lastAspect !== cam.aspect;
-    if (!moved) { for (const s of this.sets) s.mesh.visible = s.count > 0; return; }
+    if (!moved) { for (const s of this.sets) s.mesh.visible = s.count > 0 && !(s.far && this.farOff); return; }
     this.lastCam.copy(cp); this.lastQ.copy(cam.quaternion); this.lastVer = this.maskVer; this.lastFov = cam.fov; this.lastAspect = cam.aspect;
     this.m4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.m4);
     for (const s of this.sets) this.fill(s, cp, this.frustum.planes);
+    if (this.farOff) this.sets[1].mesh.visible = false;
   }
+
+  // Auto graphics: the far ring (blades from ~10 m out to ~40 m) can go; the painted lawn carries the distance
+  setFar(on) { this.farOff = !on; if (this.on && !on) this.sets[1].mesh.visible = false; this.lastVer = -1; }
 
   stats() {
     if (!this.on) return { on: false };

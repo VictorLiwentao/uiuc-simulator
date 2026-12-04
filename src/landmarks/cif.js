@@ -303,20 +303,8 @@ export function build(kit) {
   planter(TX1, ST, pz0, ZN, 0.55);
   // a planting bed on the plaza facing Grainger (the east end, as in the night photo)
   planter(-46.6, -43.6, -571.5, -562.5, 0.45);
-  // small ornamental trees on the planters and at grade, as in the photo
-  // a small ornamental tree: thin dark trunk forking into four branches, a crown of five overlapping clumps
-  function tree(x, y0, z, h, r) {
-    const cy = y0 + h - r * 0.75, fork = y0 + (cy - y0) * 0.55, a0 = rnd() * 6.28;
-    Cn.col = C.trunk; add(Cn, kit.cyl(0.045, 0.085, cy - y0 - 0.3, x, y0, z, 5));
-    const cl = [[x, cy + r * 0.25, z, r * 0.62, C.leaf2]];
-    for (let i = 0; i < 4; i++) {
-      const a = a0 + i * 1.57 + (rnd() - 0.5) * 0.7, d = r * (0.5 + 0.2 * rnd());
-      cl.push([x + Math.cos(a) * d, cy - r * (0.05 + 0.3 * rnd()), z + Math.sin(a) * d, r * (0.46 + 0.14 * rnd()), [C.leaf, C.leaf3, C.leaf2, C.leaf][i]]);
-    }
-    for (const [bx0, by0, bz0] of cl.slice(1)) beam(Cn, [x, fork, z], [x + (bx0 - x) * 0.7, by0 - 0.1, z + (bz0 - z) * 0.7], 0.05, 0.05, [1, 0, 0]);
-    for (const [bx0, by0, bz0, rr, col] of cl) { Cn.col = col; blob(rr, bx0, by0, bz0, 0.78); }
-    kit.collideCircle(x, z, 0.2, y0 + 3);
-  }
+  // small ornamental trees on the planters and at grade, as in the photo (drawn by trees.js like every other tree)
+  const tree = (x, y0, z, h) => kit.tree(x, y0, z, h * 1.05, 'orn');
   tree(-104.2, 0, ZN - 1.1, 5.8, 1.6);
   tree(-107.9, tiers[0], ZN - 0.8, 5.3, 1.45);
   tree(-111.9, tiers[1], ZN - 0.8, 5.2, 1.4);

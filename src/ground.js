@@ -5,6 +5,7 @@ import { U, fogify } from './env.js';
 import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
 import { ring } from './data.js';
 import { creekChannel, creekMask } from './creek.js';
+import { GLSL_TEX, texUniforms } from './textures.js';
 
 const AREA_COL = {
   urban: '#9d988c', rail: '#7d7468', farm: '#5e4e34', grass: '#789a45', wood: '#5a7834', sand: '#b8a27a',
@@ -57,6 +58,8 @@ export function buildGround(world, scene, quality, terrain = null) {
   for (const b of world.b) pathPoly(b[0]), g.fill();
 
   const tex = new THREE.CanvasTexture(cv);
+  // canvas row 0 is the north edge (z0) and the shaders sample v = (z - z0) / H, so no flip (flipY would mirror the map)
+  tex.flipY = false;
   tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = quality.aniso;
   tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
 
@@ -66,7 +69,7 @@ export function buildGround(world, scene, quality, terrain = null) {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, metalness: 0 });
   if (TR) mat.defines = { TERRAIN_NORMAL: '' };
   fogify(mat, (shader) => {
-    shader.uniforms.uNoise = U.uNoise; shader.uniforms.uLand = { value: tex };
+    shader.uniforms.uNoise = U.uNoise; shader.uniforms.uLand = { value: tex }; texUniforms(shader);
     shader.uniforms.uBounds = { value: new THREE.Vector4(bx0, bz0, W, H) };
     shader.uniforms.uHole = hole || { value: new THREE.Vector4(0, 0, -1, 0) };
     shader.uniforms.uCut = { value: cut ? cut.texture : null }; shader.uniforms.uCutBox = { value: cut ? cut.box : new THREE.Vector4(0, 0, 0, 0) };
@@ -77,6 +80,7 @@ export function buildGround(world, scene, quality, terrain = null) {
       .replace('#include <common>', `#include <common>
         uniform sampler2D uNoise; uniform sampler2D uLand; uniform vec4 uBounds; uniform vec4 uHole; varying vec3 vGW;
         uniform sampler2D uCut; uniform vec4 uCutBox;
+        ${GLSL_TEX}
         ${GLSL_NOISE}
         ${GLSL_WEATHER}`)
       .replace('#include <map_fragment>', `
@@ -102,12 +106,26 @@ export function buildGround(world, scene, quality, terrain = null) {
         c *= 0.86 + 0.22 * g1;
         c *= mix(1.0, 0.88 + 0.24 * g2, green);
         c *= mix(0.95 + 0.1 * g3, 0.86 + 0.28 * g3, green);
+        // real turf is a deeper, cooler green than the painted map: pull lawns off lime
+        c *= mix(vec3(1.0), vec3(0.86, 0.94, 0.9), green);
         // golden-hour lawn: slight warmth in the tips
         c = mix(c, c * vec3(1.08, 1.02, 0.86), green * 0.5 * g3);
         float gR = 0.96;
+        // photo lawn up close: mown grass with patches of thinner turf and soil, fading out with distance
+        vec3 gN = vec3(0.0);
+        float camD = length(vGW.xz - cameraPosition.xz);
+        float near = uTexOn * green * (1.0 - smoothstep(60.0, 160.0, camD));
+        if (near > 0.001) {
+          float patchy = smoothstep(0.55, 0.8, fbm3(vGW.xz * 0.08 + 31.0));
+          vec3 gd = mix(texDetail(vGW.xz, 6), texDetail(vGW.xz * 0.8, 7), patchy * 0.7);
+          c *= mix(vec3(1.0), gd, near);
+          vec4 nr = texNR(vGW.xz, 6);
+          gN = vec3(nr.x, 0.0, -nr.y) * near * 0.6;
+        }
         c = weatherSurface(c, gR, vGW.xz, 1.0, 1.0);
         diffuseColor.rgb = c;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;');
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(normal + mat3(viewMatrix) * gN);');
   });
   return mat;
   };
@@ -354,11 +372,11 @@ function ribbon(c, pts, hw, cls, lift) {
 function roadMaterial() {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   fogify(mat, (shader) => {
-    shader.uniforms.uNoise = U.uNoise;
+    shader.uniforms.uNoise = U.uNoise; texUniforms(shader);
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aRoad; varying vec4 vRoad; varying vec3 vRW;')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\n vRoad = aRoad; vRW = (modelMatrix * vec4(transformed,1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D uNoise; varying vec4 vRoad; varying vec3 vRW; ${GLSL_NOISE} ${GLSL_WEATHER}`)
+      uniform sampler2D uNoise; varying vec4 vRoad; varying vec3 vRW; ${GLSL_NOISE} ${GLSL_WEATHER} ${GLSL_TEX}`)
       .replace('#include <map_fragment>', `
         float along = vRoad.x, across = vRoad.y, w = vRoad.w; int k = int(vRoad.z + 0.5);
         float ax = abs(across) * w * 0.5;      // metres from centre line
@@ -407,11 +425,25 @@ function roadMaterial() {
           if (ax < 1.3) c = mix(c, vec3(0.2, 0.15, 0.1), tie * 0.8 * aa);
           if (abs(ax - 0.72) < 0.05) { c = vec3(0.35, 0.33, 0.32); rr = 0.4; }
         }
+        // photo grain and relief: asphalt on streets and drives, cast concrete on walks
+        vec3 rN = vec3(0.0);
+        if (uTexOn > 0.001 && (k <= 2 || k == 5 || k == 4 || k == 6)) {
+          bool asph = k <= 2 || k == 5;
+          int L = asph ? 5 : 4;
+          float tk = uTexOn * (asph ? 1.0 : 0.75);
+          vec3 d = texDetail(vRW.xz, L);
+          vec4 nr = texNR(vRW.xz, L);
+          bool paint = asph && dot(c, vec3(0.33)) > 0.2;      // lane paint and curbs keep their colour, gain the grain
+          c *= mix(vec3(1.0), paint ? mix(vec3(1.0), d, 0.4) : d, tk);
+          rr = mix(rr, 0.6 + 0.4 * nr.w, tk);
+          rN = vec3(nr.x, 0.0, -nr.y) * tk * (asph ? 0.9 : 0.6);
+        }
         // plowed streets keep snow at the curbs; sidewalks are shovelled down the middle
         float cover = k <= 2 ? 0.25 + 0.7 * (1.0 - smoothstep(0.0, 1.4, edge)) : (k == 4 || k == 6) ? 0.35 + 0.5 * (1.0 - smoothstep(0.0, 0.5, edge)) : k == 8 ? 0.3 : 0.9;
         c = weatherSurface(c, rr, vRW.xz, 1.0, cover);
         diffuseColor.rgb = c;`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rr;');
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rr;')
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(normal + mat3(viewMatrix) * rN);');
   });
   return mat;
 }
