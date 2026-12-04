@@ -109,8 +109,11 @@ const SPEC = {
   elm: { k: 1, cc: V(0, 0.76, 0), rx: 0.47, ry: 0.22, form: 2, clumps: 70, per: 3, clumpR: 0.06, card: [0.1, 0.13], cells: [CELL.elm, CELL.elm2], sec: 15, lump: 0.1, chaos: 0.8, droop: 0.45, hang: 0.55 },
   conifer: { k: 2, cc: V(0, 0.56, 0), rx: 0.3, ry: 0.44, form: 1, cells: [CELL.spruce, CELL.pine] },
   orn: { k: 3, cc: V(0, 0.63, 0), rx: 0.43, ry: 0.3, form: 0, clumps: 32, per: 3, clumpR: 0.075, card: [0.14, 0.17], cells: [CELL.orn, CELL.broad], sec: 10, lump: 0.12, chaos: 0.75, droop: 0.12 },
+  // a garden shrub (planters, foundation beds): leafy right down to the mulch, no trunk to speak of
+  shrub: { k: 3, cc: V(0, 0.47, 0), rx: 0.5, ry: 0.56, form: 0, clumps: 30, per: 3, clumpR: 0.12, card: [0.24, 0.31], cells: [CELL.orn, CELL.broad2, CELL.elm2], sec: 6, lump: 0.18, chaos: 0.95, droop: 0.04 },
 };
-const VARIANTS = ['maple', 'oak', 'locust', 'elm', 'conifer', 'orn'];
+const VARIANTS = ['maple', 'oak', 'locust', 'elm', 'conifer', 'orn', 'shrub'];
+const SHRUB = 6, SHRUB_FAR = 90;    // shrubs are not drawn beyond SHRUB_FAR metres (less on lower presets)
 
 // a point on the crown's shell and its outward normal
 function shellPoint(S, r) {
@@ -308,6 +311,23 @@ function ornamental() {
   const limbs = [];
   for (let i = 0; i < 4; i++) { const a = i * 1.57 + r(); const tip = V(Math.cos(a) * 0.25, 0.55, Math.sin(a) * 0.25); P.limb(V(0, 0.32, 0), tip, 0.02, 0.008, 5); limbs.push({ a: V(0, 0.32, 0), b: tip }); }
   grow(P, S, rng(41), limbs);
+  return P.geometry();
+}
+function shrub() {
+  const S = SPEC.shrub;
+  const P = new Proto(), r = rng(6);
+  // a few stems fanning out of the ground
+  const limbs = [];
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * 6.28 + r() * 0.7, tip = V(Math.cos(a) * 0.3, 0.55 + r() * 0.25, Math.sin(a) * 0.3);
+    P.limb(V(Math.cos(a) * 0.03, 0, Math.sin(a) * 0.03), tip, 0.012, 0.005, 4, 0.85); limbs.push({ a: V(0, 0.02, 0), b: tip });
+  }
+  grow(P, S, rng(61), limbs);
+  // the skirt: sprays low around the base so the bush meets the mulch
+  for (let i = 0; i < 10; i++) {
+    const a = i / 10 * 6.28 + r() * 0.3, rr = S.rx * (0.75 + r() * 0.2), p = V(Math.cos(a) * rr, 0.1 + r() * 0.12, Math.sin(a) * rr);
+    clumpCards(P, S, r, p, V(Math.cos(a), -0.1, Math.sin(a)).normalize(), S.cells, 0.9, 2);
+  }
   return P.geometry();
 }
 // Far tier: a short trunk and 10 cards whose centres (aSph, a point in the unit ball) the vertex shader places in
@@ -577,6 +597,9 @@ const inQuad = (x, z) => Math.abs(x) < 72 && z > -215 && z < 125;
 // far-tier crown shapes per variant: centre y, radius xz, radius y, form (0 round, 1 cone, 2 vase)
 const FAR_SHAPE = VARIANTS.map((n) => { const S = SPEC[n]; return [S.cc.y, S.rx, S.ry, S.form]; });
 
+// trees planted by landmark modules (kit.tree), across all of them
+const EXTRA_MAX = 4096;
+
 export class Trees {
   constructor(world, scene, quality) {
     this.scene = scene; this.quality = quality;
@@ -623,7 +646,7 @@ export class Trees {
     this.mat = treeMaterial(atlas, false, a2c);
     this.farMat = treeMaterial(atlas, true, a2c);
     this.depthMat = depthMaterial(atlas);
-    const protos = [broadleaf('maple'), broadleaf('oak'), broadleaf('locust'), elm(), conifer(), ornamental()];
+    const protos = [broadleaf('maple'), broadleaf('oak'), broadleaf('locust'), elm(), conifer(), ornamental(), shrub()];
     const cap = quality.treeNearCap;
     this.near = protos.map((g, s) => {
       g.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage));
@@ -637,10 +660,10 @@ export class Trees {
       scene.add(m); return m;
     });
     const fg = farProto();
-    fg.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array((n + 256) * 4), 4).setUsage(THREE.DynamicDrawUsage));
-    fg.setAttribute('aShape', new THREE.InstancedBufferAttribute(new Float32Array((n + 256) * 4), 4).setUsage(THREE.DynamicDrawUsage));
+    fg.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array((n + EXTRA_MAX) * 4), 4).setUsage(THREE.DynamicDrawUsage));
+    fg.setAttribute('aShape', new THREE.InstancedBufferAttribute(new Float32Array((n + EXTRA_MAX) * 4), 4).setUsage(THREE.DynamicDrawUsage));
     this.extra = [];
-    this.far = new THREE.InstancedMesh(fg, this.farMat, n + 256);
+    this.far = new THREE.InstancedMesh(fg, this.farMat, n + EXTRA_MAX);
     this.far.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.far.count = 0; this.far.renderOrder = 1; this.far.frustumCulled = false; this.far.receiveShadow = false; this.far.castShadow = false; this.far.name = 'trees-far';
     scene.add(this.far);
@@ -677,15 +700,16 @@ export class Trees {
       }
     }
     // trees a landmark planted (on planters and terraces, so with their own base height)
+    const shR = Math.min(SHRUB_FAR, nearR * 0.55), shrub2 = shR * shR;
     for (const e of this.extra) {
       const dx = e.x - focus.x, dz = e.z - focus.z; const d2 = dx * dx + dz * dz;
-      if (d2 > fr2) continue;
+      if (d2 > fr2 || (e.v === SHRUB && d2 > shrub2)) continue;
       this.q.setFromAxisAngle(this.up, e.rot); this.s.set(e.h * e.sx, e.h, e.h * e.sx); this.p.set(e.x, e.y, e.z);
       this.m4.compose(this.p, this.q, this.s);
       if (d2 < nr2 && counts[e.v] < cap) {
         const j = counts[e.v]++; this.near[e.v].setMatrixAt(j, this.m4);
         for (let c = 0; c < 4; c++) nt[e.v][j * 4 + c] = e.col[c];
-      } else if (fc < n + 256) {
+      } else if (fc < n + EXTRA_MAX) {
         this.far.setMatrixAt(fc, this.m4);
         for (let c = 0; c < 4; c++) { ft.array[fc * 4 + c] = e.col[c]; fs.array[fc * 4 + c] = FAR_SHAPE[e.v][c]; }
         fc++;
@@ -695,12 +719,12 @@ export class Trees {
     this.far.count = fc; this.far.instanceMatrix.needsUpdate = true; ft.needsUpdate = true; fs.needsUpdate = true;
   }
   // Landmarks plant their own trees through kit.tree(): { x, y, z, h, kind } with kind one of VARIANTS (default 'orn').
-  // Up to 256; drawn with the same prototypes, leaves and LOD as the map's trees.
+  // Up to EXTRA_MAX; drawn with the same prototypes, leaves and LOD as the map's trees.
   addExtra(list) {
     const r = rng(1234);
-    for (const t of list.slice(0, 256 - this.extra.length)) {
-      const v = Math.max(0, VARIANTS.indexOf(t.kind || 'orn')), b = 0.92 + r() * 0.16;
-      this.extra.push({ x: t.x, y: t.y || 0, z: t.z, h: t.h, v, rot: r() * 6.283, sx: t.sx || 0.9 + r() * 0.25, col: [b, b, b * 0.95, 0] });
+    for (const t of list.slice(0, EXTRA_MAX - this.extra.length)) {
+      const v = Math.max(0, VARIANTS.indexOf(t.kind || 'orn')), b = 0.92 + r() * 0.16, k = t.tint || [1, 1, 1];
+      this.extra.push({ x: t.x, y: t.y || 0, z: t.z, h: t.h, v, rot: r() * 6.283, sx: t.sx || 0.9 + r() * 0.25, col: [b * k[0], b * k[1], b * 0.95 * k[2], 0] });
     }
     this.last.set(1e9, 1e9);
   }

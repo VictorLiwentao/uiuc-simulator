@@ -567,7 +567,29 @@ function glassMaterial(atlas, regions) {
         // interior seen through the glass at local point p (u along the front, y up), looking along d (z into the room)
         const vec3 WALLS[8] = vec3[8](vec3(0.78, 0.74, 0.66), vec3(0.55, 0.27, 0.2), vec3(0.24, 0.36, 0.33), vec3(0.82, 0.8, 0.77),
           vec3(0.36, 0.25, 0.17), vec3(0.62, 0.66, 0.58), vec3(0.18, 0.19, 0.21), vec3(0.75, 0.6, 0.42));
-        vec3 goods(vec2 cell, float seed) { return 0.25 + 0.65 * vec3(hash12(cell + seed * 7.0), hash12(cell * 1.7 + seed), hash12(cell * 2.3 + seed * 3.0)); }
+        vec3 h3(vec2 c, float seed) { return vec3(hash12(c + seed * 7.0), hash12(c * 1.7 + seed), hash12(c * 2.3 + seed * 3.0)); }
+        // store shelving face on: rows of goods in brand blocks (runs of the same pack), a shadow above each row, a shelf
+        // lip with its price strip; sv: how colourful the packaging is
+        vec3 goods(vec2 q, float seed, float sv) {
+          float row = floor(q.y / 0.4), ly = fract(q.y / 0.4) * 0.4;
+          if (ly < 0.035) return ly > 0.022 ? vec3(0.82, 0.82, 0.78) : vec3(0.5, 0.51, 0.52);
+          float sx = q.x + row * 0.37, bw = 0.3 + 0.5 * hash12(vec2(row, seed * 9.0));
+          vec3 bc = h3(vec2(floor(sx / bw), row), seed);
+          float iw = 0.06 + 0.09 * bc.z, fx = fract(sx / iw), ih = 0.035 + 0.17 + 0.14 * bc.x;
+          if (ly > ih) return vec3(0.035, 0.032, 0.03) * (1.0 + 2.0 * step(0.36, ly));
+          vec3 col = mix(vec3(0.72, 0.7, 0.64), bc * bc * 1.3, sv) * (0.6 + 0.4 * bc.y);
+          if (fx < 0.07 || fx > 0.93) col *= 0.5;
+          if (abs(ly - 0.035 - (ih - 0.035) * 0.5) < 0.025) col = mix(col, vec3(0.9, 0.88, 0.82), 0.45);
+          return col;
+        }
+        // a rail of hanging clothes: garments in runs of a colour, some long, a little sheen between them
+        vec3 garments(float x, float y, float y0, float y1, float seed, vec3 bg) {
+          float gx = x / 0.065; vec3 gc = h3(vec2(floor(x / 0.6), 4.0), seed), gi = h3(vec2(floor(gx), 5.0), seed);
+          float bot = y0 + (y1 - y0) * 0.45 * step(0.55, gi.x);
+          if (abs(y - y1 - 0.02) < 0.012) return vec3(0.6);
+          if (y < bot || y > y1 || fract(gx) < 0.1) return bg;
+          return mix(vec3(0.14), gc * 0.8 + 0.1, 0.25 + 0.5 * gc.z) * (0.72 + 0.28 * fract(gx)) * (0.9 + 0.2 * gi.y);
+        }
         // interior seen through the glass at local point p (u along the front, y up), looking along d (z into the room)
         vec3 room(vec2 p, vec3 d, float W, float cat, float seed, out float lightK) {
           float D = 3.4 + 3.2 * fract(seed * 7.31), RH = 3.15;
@@ -578,7 +600,7 @@ function glassMaterial(atlas, regions) {
           vec3 h = vec3(p, 0.0) + d * t;
           bool food = cat < 3.5, shop = cat > 3.5 && cat < 5.5, bright = cat > 4.5 && cat < 5.5;
           int wi = int(fract(seed * 11.3) * 8.0);
-          vec3 wallC = bright ? vec3(0.86, 0.87, 0.86) : WALLS[wi];
+          vec3 wallC = bright ? vec3(0.74, 0.75, 0.74) : WALLS[wi];
           if (cat > 2.5 && cat < 3.5) wallC = mix(WALLS[wi], vec3(0.2, 0.13, 0.09), 0.6);
           vec3 accent = WALLS[(wi + 3) % 8];
           vec3 c; lightK = 0.0;
@@ -586,12 +608,10 @@ function glassMaterial(atlas, regions) {
             c = wallC;
             if (shop) {                                // wall shelving with goods (or hanging clothes)
               if (fract(seed * 5.1) < 0.5 || bright) {
-                float sh = fract(h.y / 0.42); vec2 cell = floor(vec2(h.x / 0.3, h.y / 0.42));
-                c = h.y < 2.2 ? mix(goods(cell, seed), vec3(0.2), step(0.82, sh)) : c;
+                if (h.y > 0.1 && h.y < 2.1) c = goods(vec2(h.x, h.y - 0.1), seed, bright ? 0.75 : 0.4);
+                else if (h.y <= 0.1) c = vec3(0.08);
               } else {
-                vec2 cell = floor(vec2(h.x / 0.12, 0.0));
-                if (h.y > 0.7 && h.y < 1.75 && fract(h.x / 2.0) < 0.85) c = goods(cell, seed) * (0.8 + 0.2 * step(0.5, fract(h.x / 0.12)));
-                if (abs(h.y - 1.78) < 0.02) c = vec3(0.6);
+                if (fract(h.x / 2.0) < 0.85) c = garments(h.x, h.y, 0.75, 1.78, seed, c);
               }
             } else if (food) {                         // menu boards, a counter, an accent wall
               c = fract(h.x / 4.0 + seed) < 0.5 ? accent : wallC;
@@ -624,7 +644,10 @@ function glassMaterial(atlas, regions) {
             vec2 q = p + d.xy * tm;
             if (shop) {
               float u = fract(q.x / 2.3);
-              if (u > 0.15 && u < 0.85 && q.y < 1.5) { vec2 cell = floor(vec2(q.x / 0.25, q.y / 0.37)); c = goods(cell, seed + 3.0); if (fract(q.y / 0.37) > 0.85) c = vec3(0.16); t = tm; }
+              if (u > 0.15 && u < 0.85 && q.y < 1.5) {
+                if (bright || fract(seed * 5.1) < 0.5) { c = q.y < 0.1 ? vec3(0.08) : q.y > 1.45 ? vec3(0.6) : goods(vec2(q.x, q.y - 0.1), seed + 3.0, bright ? 0.75 : 0.4); t = tm; }
+                else { vec3 g = garments(q.x, q.y, 0.55, 1.38, seed + 3.0, vec3(-1.0)); if (g.x >= 0.0) { c = g; t = tm; } }
+              }
             } else if (food) {
               float u = fract(q.x / 1.7);
               bool top = abs(q.y - 0.75) < 0.035 && u > 0.2 && u < 0.8;
@@ -671,7 +694,7 @@ function glassMaterial(atlas, regions) {
           float lk; vec3 ic = room(vec2(u, y), d, W, cat, seed, lk);
           bool closed = (cat > 3.5 && cat < 4.5 || cat > 5.5 && cat < 6.5) && fract(seed * 13.7) > 0.55;
           vec3 tint = cat < 3.5 ? vec3(1.0, 0.8, 0.58) : cat > 4.5 && cat < 5.5 ? vec3(0.92, 0.98, 1.05) : vec3(1.0, 0.9, 0.78);
-          float lvl = mix(0.24, closed ? 0.1 : 1.45, uNight);
+          float lvl = mix(0.24, closed ? 0.1 : 1.05, uNight);
           float cosT = clamp(dot(-V, N), 0.0, 1.0);
           float F = 0.04 + 0.96 * pow(1.0 - cosT, 5.0);
           gE = ic * tint * lvl * (1.0 - F);

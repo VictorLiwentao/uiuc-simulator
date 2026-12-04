@@ -104,6 +104,10 @@ export class Traffic {
       const g = Math.floor(l.p[0][0] / C) + ',' + Math.floor(l.p[0][1] / C); let a = this.grid.get(g); if (!a) this.grid.set(g, a = []); a.push(i);
     });
     this.key3 = key3; this.C = C;
+    // every vertex, so a path that ends on the middle of another (OSM ways share nodes mid-line) joins it there
+    this.nodes = new Map();
+    this.lines.forEach((l, i) => l.p.forEach((q, vi) => { const k = key3(q); let a = this.nodes.get(k); if (!a) this.nodes.set(k, a = []); a.push(i, vi); }));
+    this.markIndoor(W);
     this.mat = agentMaterial();
     const make = (geo, cap, shadow) => {
       const ph = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1); geo.setAttribute('aPhase', ph);
@@ -118,7 +122,56 @@ export class Traffic {
       bus: { ...make(busGeo(), 10, true), cls: [0], speed: [7, 9], n: Math.max(2, Math.round(6 * q)), radius: 600, offset: 1.0 },
     };
     this.o = new THREE.Object3D(); this.c = new THREE.Color();
+    this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.sph = new THREE.Sphere(new THREE.Vector3(), 1.5);
     this.boost = 0;
+  }
+  // Paths that run through a building (OSM corridors, arcades, a footway drawn into a shop) are not walked or ridden:
+  // agents would pass through walls. A line is indoor when any point more than 1.5 m from its ends lies inside a
+  // building footprint.
+  markIndoor(W) {
+    const t0 = performance.now(), G = 24, bg = new Map(), polys = [];
+    W.b.forEach((b, bi) => {
+      const f = b[0]; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; const r = [];
+      for (let i = 0; i < f.length; i += 2) { const x = f[i] / 10, z = f[i + 1] / 10; r.push(x, z); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      polys.push(r);
+      for (let gx = Math.floor(x0 / G); gx <= Math.floor(x1 / G); gx++) for (let gz = Math.floor(z0 / G); gz <= Math.floor(z1 / G); gz++) {
+        const k = gx + ',' + gz; let a = bg.get(k); if (!a) bg.set(k, a = []); a.push(bi);
+      }
+    });
+    const inside = (x, z) => {
+      const ids = bg.get(Math.floor(x / G) + ',' + Math.floor(z / G)); if (!ids) return false;
+      for (const bi of ids) {
+        const r = polys[bi]; let c = false;
+        for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if ((r[i + 1] > z) !== (r[j + 1] > z) && x < (r[j] - r[i]) * (z - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) c = !c;
+        if (c) return true;
+      }
+      return false;
+    };
+    let n = 0;
+    for (const L of this.lines) {
+      L.indoor = false;
+      if (L.cls === 0 || L.cls === 1 || L.len < 3) continue;          // streets never run indoors
+      for (let s = 1.5; s <= L.len - 1.5 && !L.indoor; s += 2) {
+        let i = 1; while (i < L.L.length - 1 && L.L[i] < s) i++;
+        const t = (s - L.L[i - 1]) / Math.max(1e-6, L.L[i] - L.L[i - 1]), p0 = L.p[i - 1], p1 = L.p[i];
+        if (inside(p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t)) L.indoor = true;
+      }
+      if (L.indoor) n++;
+    }
+    this.indoorN = n; this.indoorMs = performance.now() - t0; this.insideB = inside;
+  }
+  // ways out of point p for a kind, other than line `not`: [line, vertex] pairs (vertex 0 or last = its end)
+  exitsAt(kind, p, not) {
+    const K = this.kinds[kind], a = this.nodes.get(this.key3(p)) || [], out = [];
+    for (let j = 0; j < a.length; j += 2) { const i = a[j], L = this.lines[i]; if (i !== not && !L.indoor && K.cls.includes(L.cls)) out.push([i, a[j + 1]]); }
+    return out;
+  }
+  linesAt(kind, p, not) { return this.exitsAt(kind, p, not).map(e => e[0]); }
+  // does entering line i at vertex vi lead anywhere beyond it? (a mid-line join always does: two directions)
+  leadsOn(kind, i, vi) {
+    const N = this.lines[i], last = N.p.length - 1;
+    if (vi > 0 && vi < last) return true;
+    return this.linesAt(kind, vi === 0 ? N.p[last] : N.p[0], i).length > 0;
   }
   pickLine(kind, near, minD = 40) {
     const K = this.kinds[kind]; const C = this.C;
@@ -126,7 +179,8 @@ export class Traffic {
       const a = Math.random() * 6.28, r = minD + Math.random() * (K.radius - minD);
       const x = near.x + Math.cos(a) * r, z = near.z + Math.sin(a) * r;
       const ids = this.grid.get(Math.floor(x / C) + ',' + Math.floor(z / C)); if (!ids) continue;
-      const cand = ids.filter(i => K.cls.includes(this.lines[i].cls) && this.lines[i].len > 15);
+      // start on lines that go somewhere: outdoors, and joined to the network at both ends (no dead-end stubs)
+      const cand = ids.filter(i => { const l = this.lines[i]; return K.cls.includes(l.cls) && l.len > 15 && !l.indoor && this.linesAt(kind, l.p[0], i).length && this.linesAt(kind, l.p[l.p.length - 1], i).length; });
       if (!cand.length) continue;
       return cand[Math.floor(Math.random() * cand.length)];
     }
@@ -153,23 +207,46 @@ export class Traffic {
   }
   advance(a, dt) {
     const L = this.lines[a.li];
+    if (a.parked) return;
     a.s += a.v * dt * a.dir * (a.stop > 0 ? 0 : 1);
     if (a.s < 0 || a.s > L.len) {
       const endP = a.s < 0 ? L.p[0] : L.p[L.p.length - 1];
-      const cands = (this.ends.get(this.key3(endP)) || []).filter(i => i !== a.li && this.kinds[a.kind].cls.includes(this.lines[i].cls));
+      let cands = this.exitsAt(a.kind, endP, a.li);
+      // avoid turning into a dead-end stub (a path to one door) when the network goes on elsewhere
+      const onward = cands.filter(([i, vi]) => this.leadsOn(a.kind, i, vi) || this.lines[i].len > 60);
+      if (onward.length) cands = onward;
       if (cands.length) {
-        const ni = cands[Math.floor(Math.random() * cands.length)], N = this.lines[ni];
-        const d0 = Math.hypot(N.p[0][0] - endP[0], N.p[0][1] - endP[1]);
-        a.li = ni; if (d0 < 4) { a.dir = 1; a.s = 0; } else { a.dir = -1; a.s = N.len; }
-      } else { a.dir *= -1; a.s = Math.max(0, Math.min(L.len, a.s)); }
+        const [ni, vi] = cands[Math.floor(Math.random() * cands.length)], N = this.lines[ni], last = N.p.length - 1;
+        a.li = ni; a.s = N.L[vi];
+        // at its start go forward, at its end go back, mid-line either way (but not straight into a dead-end stub)
+        if (vi === 0) a.dir = 1; else if (vi === last) a.dir = -1;
+        else {
+          const fw = this.linesAt(a.kind, N.p[last], ni).length > 0 || N.len - N.L[vi] > 60, bk = this.linesAt(a.kind, N.p[0], ni).length > 0 || N.L[vi] > 60;
+          a.dir = fw && !bk ? 1 : bk && !fw ? -1 : Math.random() < 0.5 ? 1 : -1;
+        }
+      } else {
+        // a dead end (a door, the end of a drive): turn back once; at the next one this agent is done and leaves
+        // (recycled out of sight) instead of pacing back and forth
+        a.ends = (a.ends || 0) + 1;
+        a.s = Math.max(0, Math.min(L.len, a.s));
+        if (a.ends >= 2) { a.done = true; a.parked = true; }   // waits there (no pacing) until it can leave unseen
+        else a.dir *= -1;
+        // a walker whose path ends at a building has arrived: in through the door
+        if (a.kind === 'ped' && [[2, 0], [-2, 0], [0, 2], [0, -2]].some(([ox, oz]) => this.insideB(endP[0] + ox, endP[1] + oz))) { a.done = true; a.atDoor = true; a.dir *= -1; a.s = a.s < 1 ? 0 : L.len; }
+      }
     }
   }
   update(dt) {
     const P = this.g.player.pos, low = !(this.g.player.boarding && P.y > 1.5); // traffic ignores you flying overhead
+    const cam = this.g.camera;
+    this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.pm);
     for (const [kind, K] of Object.entries(this.kinds)) {
       const want = Math.min(K.cap, K.n + (kind === 'bike' ? this.boost * 20 : kind === 'bus' ? this.boost * 2 : 0));
-      // recycle far agents
-      K.agents = K.agents.filter(a => Math.hypot(a.x - P.x, a.z - P.z) < K.radius * 1.25);
+      // recycle far agents, and finished ones (stuck between dead ends) where nobody sees it; a walker at a door just goes in
+      K.agents = K.agents.filter(a => {
+        const d = Math.hypot(a.x - P.x, a.z - P.z); if (d >= K.radius * 1.25) return false;
+        return !(a.done && (d > 60 || !this.fr.intersectsSphere((this.sph.center.set(a.x, 1, a.z), this.sph)) || (kind === 'ped' && a.atDoor)));
+      });
       let guard = 0;
       while (K.agents.length < want && guard++ < 6) { const a = this.spawn(kind, P, K.agents.length < 3 ? 15 : 60); if (a) { this.posOn(a); K.agents.push(a); } }
       let i = 0;
@@ -188,7 +265,7 @@ export class Traffic {
           }
         }
         this.advance(a, dt); this.posOn(a);
-        a.phase += a.v * dt * (kind === 'ped' ? 4.2 : 0) * (a.stop > 0 ? 0 : 1);
+        a.phase += a.v * dt * (kind === 'ped' ? 4.2 : 0) * (a.stop > 0 || a.parked ? 0 : 1);
         if (low && dp < (kind === 'ped' ? 0.6 : kind === 'bike' ? 1.0 : kind === 'car' ? 2.2 : 3.2) && a.stop <= 0 && kind !== 'ped') this.acts.hitBy(kind, a);
         this.o.position.set(a.x, 0, a.z); this.o.rotation.set(0, a.yaw, 0); this.o.updateMatrix();
         K.m.setMatrixAt(i, this.o.matrix); K.m.setColorAt(i, a.col); K.ph.setX(i, a.phase);

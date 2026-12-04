@@ -15,7 +15,7 @@ export const meta = {
 
 export function build(kit) {
   const { THREE } = kit;
-  const R = [], W = [], P = [], G = []; // roof shingles + rocks, dark timber, pale (stucco/gravel/stone), clipped greenery
+  const R = [], W = [], P = []; // roof shingles + rocks, dark timber, pale (stucco/gravel/stone)
 
   // ---------------------------------------------------------------- deterministic random
   let seed = 1998;
@@ -190,14 +190,13 @@ export function build(kit) {
     g.scale(sx, sy, sz).rotateY(rnd() * 6.28).translate(x, sy * (1 - sink), z);
     R.push(g);
   };
+  // a clipped shrub (yew, azalea, bayberry): a dense leafy bush (kit.shrub, real leaf cards like the trees), dark
+  // yew-green or a lighter bayberry; keeps a solid footprint
   const mound = (x, z, r, h, coll = true) => {
-    const g = new THREE.IcosahedronGeometry(1, 2);
-    const p = g.attributes.position, o = rnd() * 100;
-    for (let i = 0; i < p.count; i++) { const k = 0.93 + 0.12 * jit(p.getX(i), p.getY(i), p.getZ(i), o); p.setXYZ(i, p.getX(i) * k, Math.max(-0.35, p.getY(i)) * k, p.getZ(i) * k); }
-    const nm = g.attributes.normal;                      // soft, clipped-hedge shading: radial normals
-    for (let i = 0; i < p.count; i++) { const l = Math.hypot(p.getX(i), p.getY(i), p.getZ(i)) || 1; nm.setXYZ(i, p.getX(i) / l, p.getY(i) / l, p.getZ(i) / l); }
-    g.scale(r, h / 1.3, r * (0.85 + 0.2 * rnd())).rotateY(rnd() * 6.28).translate(x, h * 0.27, z);
-    G.push(g);
+    const t = rnd() < 0.35 ? [0.95, 1.02, 0.88] : [0.8, 0.9, 0.8], a0 = rnd() * 6.28;
+    kit.shrub(x, 0.02, z, h, r * 1.7, t);
+    // clipped dense: a ring of smaller bushes packed round the core fills the mound out to a smooth dome
+    for (let k = 0; k < 3; k++) { const a = a0 + k * 2.094; kit.shrub(x + Math.cos(a) * r * 0.42, 0.02, z + Math.sin(a) * r * 0.42, h * 0.78, r * 1.15, t); }
     if (coll) kit.collideCircle(x, z, r * 0.8, h);
   };
   const ringRake = (x, z, r) => P.push(new THREE.TorusGeometry(r, 0.035, 3, Math.max(16, Math.round(r * 14))).rotateX(Math.PI / 2).scale(1, 0.6, 1).translate(x, 0.075, z));
@@ -371,8 +370,7 @@ export function build(kit) {
   const roofM = kit.material({ color: '#66615b', kind: 6, rough: 0.92 });
   const woodM = kit.material({ color: '#33261d', kind: 2, rough: 0.7 });
   const paleM = kit.material({ color: '#e4dfd4', kind: 2, rough: 0.9 });
-  const greenM = kit.material({ color: '#37541f', top: '#50702e', kind: 2, y0: 0, y1: 1.8, rough: 0.95 });
   const group = new THREE.Group();
-  group.add(kit.merge(R, roofM), kit.merge(W, woodM), kit.merge(P, paleM), kit.merge(G, greenM));
+  group.add(kit.merge(R, roofM), kit.merge(W, woodM), kit.merge(P, paleM));
   return { object: group };
 }

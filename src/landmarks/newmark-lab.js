@@ -27,7 +27,7 @@ export function build(kit) {
 
   // ---------------------------------------------------------------- colours (vertex coloured buckets)
   const BR = { nm: '#6d4237', ye: '#7f4a3b' };                                   // Newmark brick, newer Yeh brick
-  const C = { hedge: '#2f4527', white: '#d9d5ca', band: '#dcd8cd', joint: '#aaa69c', soffit: '#c9c4b9', pave: '#b3aea4', membrane: '#7a7c7d', panel: '#ccc8bd', cope: '#c8c3b8' };
+  const C = { mulch: '#4a3526', white: '#d9d5ca', band: '#dcd8cd', joint: '#aaa69c', soffit: '#c9c4b9', pave: '#b3aea4', membrane: '#7a7c7d', panel: '#ccc8bd', cope: '#c8c3b8' };
   const G = { dark: '#1d262b', yeh: '#4f6c80' };                               // glass: Newmark, the Yeh curtain wall (lighter, bluer)
   const K = { bronze: '#2c2824', alu: '#b2b8bc', span: '#d0d6d9', door: '#8e9193', groove: '#6f7274', hvac: '#9b9e9f', fan: '#3b3d3f', yellow: '#cfa61d', roof: '#80868a', curb: '#86898b' };
 
@@ -185,7 +185,13 @@ export function build(kit) {
     ['B', 2.5], ['g', 3.8], ['b', 5.0], ['g', 3.8], ['b', 4.6], ['g', 3.1], ['x', 1.7]]);
   // clipped hedges along the west front, either side of the entrance
   for (const [z0, z1] of [[ZN + 1.0, ZC - 6.4], [ZC + 6.4, ZS - 1.0]]) {
-    Tr.col = C.hedge; bx(Tr, XW - 1.45, XW - 0.35, 0, 0.75, z0, z1); bx(Tr, XW - 1.35, XW - 0.45, 0.75, 0.95, z0 + 0.1, z1 - 0.1);
+    // a mulch strip planted with a row of overlapping dark leafy bushes (kit.shrub, world coordinates)
+    Tr.col = C.mulch; bx(Tr, XW - 1.6, XW - 0.1, 0, 0.05, z0 - 0.15, z1 + 0.15);
+    const n = Math.max(2, Math.round((z1 - z0) / 0.68));
+    for (let i = 0; i <= n; i++) {
+      const [wx, wz] = W(XW - 0.9 + Math.sin(i * 2.7) * 0.05, z0 + 0.3 + (z1 - z0 - 0.6) * i / n);
+      kit.shrub(wx, 0.04, wz, 0.9 + Math.sin(i * 1.9) * 0.05, 1.05, [0.88, 0.96, 0.86]);
+    }
     colBox(XW - 1.45, XW - 0.35, z0, z1, 1.0);
   }
   // south front (faces DCL): eleven glass bays between brick panels, two of them with doors

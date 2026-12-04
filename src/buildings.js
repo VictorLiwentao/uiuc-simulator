@@ -964,9 +964,25 @@ void roofSurface(vec3 n, float code, float fw, out vec3 alb, out float rough) {
   rough = 0.85;
 }
 
+// Store shelving seen face on: rows of goods in brand blocks (runs of the same pack), shadow above each row, a shelf
+// lip with its price strip. q in metres on the shelf face; sv: how colourful the packaging is.
+vec3 goods(vec2 q, float rid, float sv) {
+  float row = floor(q.y / 0.4), ly = fract(q.y / 0.4) * 0.4;
+  if (ly < 0.035) return ly > 0.022 ? vec3(0.82, 0.82, 0.78) : vec3(0.5, 0.51, 0.52);
+  float sx = q.x + row * 0.37, bw = 0.3 + 0.5 * hash12(vec2(row, rid + 9.0));
+  vec3 bc = hash32(vec2(floor(sx / bw), row + rid * 3.0));
+  float iw = 0.06 + 0.09 * bc.z, fx = fract(sx / iw), ih = 0.035 + 0.17 + 0.14 * bc.x;
+  if (ly > ih) return vec3(0.035, 0.032, 0.03) * (1.0 + 2.0 * step(0.36, ly));
+  vec3 col = mix(vec3(0.72, 0.7, 0.64), bc * bc * 1.3, sv) * (0.6 + 0.4 * bc.y);
+  if (fx < 0.07 || fx > 0.93) col *= 0.5;
+  if (abs(ly - 0.035 - (ih - 0.035) * 0.5) < 0.025) col = mix(col, vec3(0.9, 0.88, 0.82), 0.45);
+  return col;
+}
+
 // A room behind a window. o: entry point (x across the room from its centre, y above its floor, z = 0 at the glass),
-// d: view ray in the same frame (z into the room). Returns radiance.
-vec3 roomColor(vec3 o, vec3 d, float hw, float H, float D, float rid, float kind, float lit, vec3 lamp, float dayL) {
+// d: view ray in the same frame (z into the room). Returns radiance. sc: shop category for kind 2 (0 cafe 1 restaurant
+// 2 fast food 3 bar 4 retail 5 grocery/pharmacy 6 service 7 venue), so each storefront is furnished for its trade.
+vec3 roomColor(vec3 o, vec3 d, float hw, float H, float D, float rid, float kind, float lit, vec3 lamp, float dayL, float sc) {
   if (o.y > H || o.y < 0.0) return vec3(0.006) + lamp * lit * 0.05;     // slab / plenum zone
   d.x = abs(d.x) < 1e-3 ? 1e-3 : d.x; d.y = abs(d.y) < 1e-3 ? 1e-3 : d.y;
   vec3 inv = 1.0 / d;
@@ -976,35 +992,116 @@ vec3 roomColor(vec3 o, vec3 d, float hw, float H, float D, float rid, float kind
   float t = min(tz, min(tx, ty));
   vec3 p = o + d * t;
   vec3 h = hash32(vec2(rid * 13.1, rid * 7.7 + 1.0));
-  vec3 wallC, floorC, ceilC = vec3(0.62, 0.62, 0.6);
+  bool sk = kind > 1.5 && kind < 2.5;
+  bool dine = sk && (sc < 1.5 || (sc > 2.5 && sc < 3.5)), fast = sk && sc > 1.5 && sc < 2.5, bar = sk && sc > 2.5 && sc < 3.5;
+  vec3 wallC, floorC, ceilC = vec3(0.62, 0.62, 0.6), glow = vec3(0.0);
   if (kind < 0.5) { wallC = mix(vec3(0.42, 0.42, 0.38), vec3(0.5, 0.52, 0.46), h.x); floorC = mix(vec3(0.09, 0.1, 0.11), vec3(0.2, 0.18, 0.15), h.y); }
   else if (kind < 1.5) { wallC = mix(mix(vec3(0.55, 0.47, 0.36), vec3(0.38, 0.44, 0.48), h.x), vec3(0.6, 0.57, 0.52), h.z); floorC = h.y < 0.6 ? vec3(0.19, 0.1, 0.045) : vec3(0.3, 0.27, 0.22); }
-  else if (kind < 2.5) { wallC = mix(vec3(0.42, 0.4, 0.37), vec3(0.3, 0.15, 0.1), step(0.75, h.x)); floorC = vec3(0.3, 0.29, 0.27); ceilC = vec3(0.36); }
+  else if (sk) {
+    if (sc < 0.5)      { wallC = mix(vec3(0.5, 0.36, 0.24), vec3(0.6, 0.58, 0.54), h.x); floorC = vec3(0.3, 0.19, 0.1); ceilC = vec3(0.16, 0.15, 0.14); }   // cafe: wood, exposed dark ceiling
+    else if (sc < 1.5) { wallC = mix(vec3(0.34, 0.18, 0.12), vec3(0.5, 0.44, 0.36), h.x); floorC = vec3(0.2, 0.12, 0.07); ceilC = vec3(0.14, 0.12, 0.11); }
+    else if (sc < 2.5) { wallC = mix(vec3(0.72, 0.7, 0.66), vec3(0.6, 0.14, 0.1), step(0.55, h.x)); floorC = vec3(0.46, 0.43, 0.39); ceilC = vec3(0.72); }
+    else if (sc < 3.5) { wallC = vec3(0.15, 0.1, 0.07); floorC = vec3(0.08, 0.06, 0.05); ceilC = vec3(0.04); }
+    else if (sc < 4.5) { wallC = mix(vec3(0.8, 0.78, 0.74), vec3(0.36, 0.38, 0.4), step(0.72, h.x)); floorC = mix(vec3(0.5, 0.47, 0.42), vec3(0.28, 0.2, 0.13), h.y); ceilC = vec3(0.75); }
+    else if (sc < 5.5) { wallC = vec3(0.76, 0.76, 0.74); floorC = vec3(0.56, 0.56, 0.54); ceilC = vec3(0.8); }
+    else if (sc < 6.5) { wallC = mix(vec3(0.8, 0.79, 0.76), vec3(0.5, 0.58, 0.62), step(0.65, h.x)); floorC = vec3(0.34, 0.33, 0.32); ceilC = vec3(0.78); }
+    else               { wallC = vec3(0.28, 0.22, 0.18); floorC = vec3(0.11, 0.09, 0.08); ceilC = vec3(0.18); }
+  }
   else { wallC = vec3(0.45, 0.46, 0.45); floorC = vec3(0.11, 0.12, 0.14); }
   float face = t == ty ? (d.y > 0.0 ? 3.0 : 2.0) : t == tx ? 1.0 : 0.0;
   vec3 c = face > 2.5 ? ceilC : face > 1.5 ? floorC : wallC * (face > 0.5 ? 0.82 : 1.0);
+  if (face > 1.5 && face < 2.5 && sk && (sc > 1.5 && sc < 2.5 || sc > 4.5 && sc < 5.5)) c *= 0.9 + 0.1 * step(0.04, min(fract(p.x / 0.6), fract(p.z / 0.6)));  // floor tiles
   // lamp: a ceiling light somewhere in the room, or (homes) a low table lamp to one side
   float side = h.x < 0.5 ? 1.0 : -1.0;
   vec3 lp = vec3(-side * hw * 0.35, H - 0.12, D * (0.35 + 0.3 * h.y));
   if (kind > 0.5 && kind < 1.5 && h.z > 0.55) lp = vec3(-side * (hw - 0.4), 1.1, D * 0.75);
+  if (dine) lp.y = H - 0.9;
 #if FQ >= 2
-  if (face < 0.5 && kind > 1.5 && kind < 2.5 && p.y < 2.1) {   // shop: wall shelving
-    vec3 pc = hash32(floor(vec2(p.x / 0.16, p.y / 0.3)) + rid + 5.0);
-    c = mix(vec3(0.12, 0.11, 0.1), mix(vec3(0.34, 0.3, 0.26), pc, 0.45) * (0.5 + 0.5 * pc.z), step(0.12, fract(p.y / 0.3)));
+  if (face < 0.5 && sk) {          // the back wall of a shop, by trade
+    if (dine || fast) {
+      if (p.y < 1.05) {            // service counter / bar along the back
+        c = fast ? mix(vec3(0.55, 0.56, 0.57), vec3(0.7, 0.12, 0.08), step(0.5, h.z)) : mix(vec3(0.14, 0.08, 0.05), vec3(0.3, 0.2, 0.12), h.y);
+        if (p.y > 0.98) c = fast ? vec3(0.75) : vec3(0.1, 0.08, 0.07);
+      } else if (bar && p.y > 1.2 && p.y < 2.5) {    // back bar: lit shelves of bottles
+        float sy = fract((p.y - 1.2) / 0.43), bx = fract(p.x / 0.11);
+        vec3 bc = hash32(floor(vec2(p.x / 0.11, (p.y - 1.2) / 0.43)) + rid);
+        bool bottle = sy > 0.06 && sy < 0.06 + (0.55 + 0.3 * bc.x) * (bx > 0.3 && bx < 0.7 ? 1.0 : 0.55) && bc.z > 0.15;
+        c = sy < 0.06 ? vec3(0.3, 0.22, 0.12) : vec3(0.05, 0.04, 0.03);
+        if (bottle) { c = mix(vec3(0.35, 0.2, 0.05), vec3(0.08, 0.25, 0.1), step(0.6, bc.y)); glow += c * 0.4; }
+        glow += vec3(1.0, 0.6, 0.25) * 0.08 * (1.0 - sy);
+      } else if (!bar && p.y > 1.85 && p.y < 2.6 && abs(p.x) < hw - 0.4) {   // menu boards above the counter
+        float mx = fract(p.x / 1.2);
+        if (mx > 0.05 && mx < 0.95) {
+          bool line = fract((p.y - 1.85) / 0.09) < 0.35 && abs(fract(p.x / 1.2) - 0.5) < 0.38 && hash12(floor(vec2(p.x / 0.3, p.y / 0.09)) + rid) > 0.25;
+          if (fast) { c = line ? vec3(0.95, 0.9, 0.8) : mix(vec3(0.6, 0.1, 0.06), vec3(0.15, 0.12, 0.1), step(0.5, h.y)); glow += c * 0.9; }
+          else c = line ? vec3(0.7, 0.68, 0.62) : vec3(0.06, 0.06, 0.055);
+        }
+      } else if (!fast && p.y > 1.4 && p.y < 2.1) {     // framed pictures on the dining room wall
+        vec2 q = vec2(fract(p.x / 1.7) - 0.5, p.y - 1.75);
+        if (abs(q.x) < 0.22 && abs(q.y) < 0.3) c = abs(q.x) > 0.19 || abs(q.y) > 0.27 ? vec3(0.06) : mix(vec3(0.5, 0.4, 0.3), vec3(0.3, 0.38, 0.4), hash12(vec2(floor(p.x / 1.7), rid)));
+      }
+    } else if (sc > 4.5 && sc < 5.5 || sc > 3.5 && sc < 4.5 && h.z < 0.5) {   // shelving with goods (grocery: brighter packs)
+      if (p.y > 0.1 && p.y < 2.1) c = goods(vec2(p.x, p.y - 0.1), rid + 5.0, sc > 4.5 ? 0.75 : 0.4);
+      else if (p.y <= 0.1) c = vec3(0.08);
+    } else if (sc > 3.5 && sc < 4.5) {        // apparel: wall rails of hanging clothes above shelves of folded stock
+      if (p.y > 1.0 && p.y < 2.0) {
+        float gx = p.x / 0.07; vec3 gc = hash32(vec2(floor(gx), rid + floor(p.x / 1.4)));
+        bool g = fract(gx) > 0.12 && p.y > 1.15 + 0.35 * gc.y * step(0.6, gc.z) && p.y < 1.92;
+        c = g ? mix(vec3(0.15), gc * 0.8 + 0.1, 0.35 + 0.4 * step(0.5, h.y)) * (0.8 + 0.2 * fract(gx)) : p.y > 1.92 && p.y < 1.95 ? vec3(0.6) : wallC;
+      } else if (p.y < 0.9) { vec3 gc = hash32(floor(vec2(p.x / 0.3, p.y / 0.18)) + rid); c = fract(p.y / 0.3) < 0.08 ? vec3(0.4, 0.3, 0.2) : mix(wallC * 0.6, gc * 0.7, 0.4); }
+    } else if (sc > 5.5 && sc < 6.5) {        // service: a logo panel and a counter
+      if (abs(p.x) < 0.9 && abs(p.y - 1.9) < 0.3) { c = mix(vec3(0.1, 0.2, 0.35), vec3(0.4, 0.1, 0.12), h.y); glow += c * 0.15; }
+      else if (p.y < 1.0 && abs(p.x) < hw * 0.6) c = p.y > 0.95 ? vec3(0.8) : vec3(0.55, 0.45, 0.35);
+    } else if (abs(p.x - side * hw * 0.3) < 0.5 && abs(p.y - 1.6) < 0.7) {   // venue: posters
+      c = hash32(vec2(rid, 3.0)) * 0.6; glow += c * 0.2;
+    }
   } else if (face < 0.5) {   // back wall: a doorway into the corridor, or a picture / whiteboard
     if (h.y > 0.6 && abs(p.x - side * hw * 0.45) < 0.45 && p.y < 2.05) c = vec3(0.03);
     else { vec2 q = p.xy - vec2(-side * hw * 0.3, 1.5); if (abs(q.x) < 0.4 + 0.35 * h.x && abs(q.y) < 0.3) c = kind < 0.5 ? vec3(0.72) : mix(vec3(0.12, 0.09, 0.07), vec3(0.32, 0.22, 0.15), h.y); }
   }
-  // furniture standing in the room: a tall piece against one side (shelves, wardrobe, cabinets) and a low one
-  float zf = D * (0.45 + 0.3 * h.z);
+  // furniture standing in the room: a plane parallel to the glass part way in
+  float zf = D * (sk ? 0.3 + 0.2 * h.z : 0.45 + 0.3 * h.z);
   float tf = (zf - o.z) * inv.z;
   if (tf > 0.0 && tf < t) {
     vec2 q = (o + d * tf).xy;
     bool hit = false; vec3 fc = vec3(0.07, 0.065, 0.06);
-    if (kind > 1.5 && kind < 2.5) {               // shop shelving with goods
-      hit = abs(q.x) < hw - 0.5 && q.y < 1.75;
-      vec3 pc = hash32(floor(vec2(q.x / 0.16, q.y / 0.3)) + rid);
-      fc = mix(vec3(0.12, 0.11, 0.1), mix(vec3(0.34, 0.3, 0.26), pc, 0.45) * (0.5 + 0.5 * pc.z), step(0.12, fract(q.y / 0.3)));
+    if (sk && (dine || fast)) {
+      if (bar && h.y < 0.6) {                 // bar counter with stools
+        hit = q.y < 1.08 && abs(q.x) < hw - 0.3;
+        fc = q.y > 1.02 ? vec3(0.08, 0.05, 0.03) : vec3(0.18, 0.11, 0.06) * (0.8 + 0.2 * step(0.5, fract(q.x / 0.12)));
+      } else {                                // tables (pedestal) with a chair either side
+        float per = fast ? 1.6 : 1.9, cx = (fract(q.x / per + h.x) - 0.5) * per;
+        float top = fast ? 0.76 : 0.74;
+        bool tbl = abs(cx) < 0.36 && abs(q.y - top) < 0.025 || abs(cx) < 0.03 && q.y < top || abs(cx) < 0.22 && q.y < 0.03;
+        float ax = abs(cx) - 0.55;
+        bool chair = abs(ax) < 0.2 && abs(q.y - 0.46) < 0.025 || abs(ax - 0.17) < 0.02 && q.y < 0.92 || abs(ax + 0.17) < 0.02 && q.y < 0.46;
+        if (fast) chair = abs(ax) < 0.22 && q.y < 0.47 && q.y > 0.4 || abs(ax - 0.2) < 0.05 && q.y < 1.0;
+        hit = (tbl || chair) && abs(q.x) < hw - 0.3;
+        fc = tbl ? (fast ? vec3(0.7, 0.68, 0.64) : mix(vec3(0.22, 0.13, 0.07), vec3(0.08, 0.07, 0.06), h.z)) : fast ? vec3(0.65, 0.12, 0.08) * (0.6 + 0.6 * step(0.5, h.z)) : vec3(0.06, 0.05, 0.045);
+      }
+      // pendant lamps over the tables (cafes, restaurants, bars)
+      if (!fast && !hit) {
+        float px = (fract(q.x / 1.9 + h.x) - 0.5) * 1.9, py = q.y - (H - 0.9);
+        if (abs(px) < 0.008 && py > 0.0) { hit = true; fc = vec3(0.02); }
+        else if (py < 0.0 && py > -0.2 && abs(px) < 0.18 * (1.0 + py * 2.5) + 0.04) { hit = true; fc = vec3(0.04, 0.035, 0.03); if (py < -0.15) { fc = vec3(1.0, 0.75, 0.45); glow += fc * lit * 2.0; } }
+      }
+    } else if (sk && sc > 3.5 && sc < 4.5) {  // apparel: a free-standing rail and a display table
+      float rx = q.x + side * hw * 0.25;
+      if (abs(rx) < hw * 0.32) {
+        float gx = rx / 0.06; vec3 gc = hash32(vec2(floor(gx), rid * 3.0));
+        if (abs(q.y - 1.42) < 0.015) { hit = true; fc = vec3(0.55); }
+        else if (q.y < 1.4 && q.y > 0.6 + 0.35 * gc.x * step(0.55, gc.z) && fract(gx) > 0.1) { hit = true; fc = mix(vec3(0.12), gc * 0.75 + 0.08, 0.3 + 0.4 * step(0.5, h.y)) * (0.75 + 0.25 * fract(gx)); }
+        else if (abs(abs(rx) - hw * 0.32) < 0.02 && q.y < 1.42) { hit = true; fc = vec3(0.5); }
+      } else if (abs(q.x - side * hw * 0.55) < 0.6 && q.y < 0.8) { hit = true; fc = q.y > 0.74 ? vec3(0.75, 0.73, 0.7) : vec3(0.3, 0.22, 0.15); if (q.y > 0.8 - 0.06 && q.y < 0.8) fc = hash32(vec2(floor(q.x / 0.25), rid)) * 0.6; }
+    } else if (sk && sc > 5.5 && sc < 6.5) {  // service: a front desk and a waiting chair
+      if (q.y < 1.05 && abs(q.x + side * hw * 0.2) < hw * 0.35) { hit = true; fc = q.y > 1.0 ? vec3(0.82) : vec3(0.5, 0.42, 0.33); }
+      else if (abs(q.x - side * hw * 0.6) < 0.25 && (q.y < 0.45 && q.y > 0.4 || q.y < 0.85 && abs(q.x - side * hw * 0.6 - 0.22) < 0.03)) { hit = true; fc = vec3(0.1); }
+    } else if (sk && sc > 6.5) {
+      hit = false;
+    } else if (sk) {                          // grocery / general retail: gondola shelving with goods
+      hit = abs(q.x) < hw - 0.5 && q.y < 1.55;
+      fc = q.y < 0.1 ? vec3(0.08) : goods(vec2(q.x, q.y - 0.1), rid, sc > 4.5 && sc < 5.5 ? 0.75 : 0.4);
+      if (q.y > 1.5) fc = vec3(0.6);
     } else {
       float tw = 0.6 + 0.5 * h.y, tc = (fract(rid * 7.3) - 0.5) * 1.6 * max(hw - tw * 0.5, 0.0);  // tall piece somewhere in view
       float th = kind < 0.5 ? 1.35 + 0.5 * h.z : 1.75 + 0.3 * h.z;
@@ -1026,18 +1123,19 @@ vec3 roomColor(vec3 o, vec3 d, float hw, float H, float D, float rid, float kind
     if (hit) { c = fc; p = o + d * tf; face = 4.0; }
   }
 #endif
-  vec3 col = c * dayL * mix(1.2, 0.25, sat(p.z / D)) * (face > 2.5 ? 0.5 : 1.0);
+  vec3 col = c * dayL * mix(1.2, 0.25, sat(p.z / D)) * (face > 2.5 && face < 3.5 ? 0.5 : 1.0);
   if (lit > 0.5) {
     vec3 dv = p - lp;
     col += c * lamp * (0.05 + 1.5 / (1.0 + 1.1 * dot(dv, dv)));
-    if (face > 2.5 && face < 3.5) {   // the fittings themselves
+    if (sk && !dine) col += c * lamp * 0.35;   // shops are evenly lit
+    if (face > 2.5 && face < 3.5 && !dine) {   // the fittings themselves
       vec2 q = vec2(p.x - lp.x, p.z - lp.z);
       float fit = kind > 1.5 ? step(abs(fract(p.z / 2.2) - 0.5), 0.09) * step(abs(p.x), hw * 0.7)
                 : kind < 0.5 ? step(abs(q.x), 0.3) * step(abs(q.y), 0.6) : step(length(q), 0.2) * step(1.5, lp.y);
       col += lamp * fit * 2.5;
     }
   }
-  return col;
+  return col + glow * (0.25 + 0.75 * lit) * mix(0.35, 1.0, uNight);
 }
 
 void facadeCore(float fw, float fwY, float fwr, out vec3 alb, out float rough, out float metal, out vec3 emis) {
@@ -1187,13 +1285,16 @@ void facadeCore(float fw, float fwY, float fwr, out vec3 alb, out float rough, o
   float hw = ww * 0.5;
   float sill = max(0.85, fh * 0.22), hh = fh * 0.84;
   if (house) hh = min(hh, sill + 1.55);
-  vec4 op; float ar = 0.0, px, roomI, rcx, rw, rd, rH = fh - 0.3, ry0 = 0.0, recess, kind;
+  vec4 op; float ar = 0.0, px, roomI, rcx, rw, rd, rH = fh - 0.3, ry0 = 0.0, recess, kind, scat = -1.0;
   gWall = wall;
   if (shop) {
     ly = fy; px = u; op = vec4(0.4, segL - 0.4, 0.45, 3.2);
     if (ly > 3.2 && ly < 3.7 && u > 0.2 && u < segL - 0.2) { alb = mix(vec3(0.05, 0.055, 0.06), trimC, 0.15); fBump = vec3(0.0); return; }
     float cw = (segL - 0.8) / max(1.0, floor((segL - 0.8) / 7.0 + 0.5));
     roomI = floor((u - 0.4) / cw); rcx = 0.4 + (roomI + 0.5) * cw; rw = cw * 0.5; rd = 8.0; rH = 3.6; recess = 0.1; kind = 2.0;
+    // shop floors with no mapped business behind them (mapped ones get streetlife's display windows): a mix of trades
+    float r = hash12(vec2(roomI * 3.1 + seed, segL));
+    scat = r < 0.18 ? 0.0 : r < 0.36 ? 1.0 : r < 0.46 ? 2.0 : r < 0.54 ? 3.0 : r < 0.78 ? 4.0 : r < 0.86 ? 5.0 : 6.0;
   } else if (clad) {                    // curtain wall: flush glass, an opaque spandrel at each slab
     gFrac = (fh - 0.6) / fh;
     if (ly < 0.6) { alb = vec3(0.045, 0.05, 0.055); metal = 0.8; rough = 0.12; fBump = vec3(0.0); if (ly < 0.05) alb = vec3(0.12, 0.13, 0.14); return; }
@@ -1282,7 +1383,10 @@ void facadeCore(float fw, float fwY, float fwr, out vec3 alb, out float rough, o
   float litP = sk ? (h3.z < 0.12 ? 0.0 : 0.95) : rk ? mix(0.05, 0.6, uNight) : mix(0.55, 0.35, uNight);
   float lit = step(1.0 - litP, hash12(vec2(rid * 91.7, fl + 3.3)));
   // lights on by day are faint next to daylight; at night they carry the window
-  vec3 lamp = (rk ? mix(vec3(1.0, 0.58, 0.28), vec3(1.0, 0.76, 0.5), h3.y) : sk ? vec3(1.0, 0.78, 0.5) * 1.15 : mix(vec3(0.82, 0.9, 1.0), vec3(1.0, 0.9, 0.76), h3.y))
+  // shop light by trade: warm and low in cafes, restaurants and bars, bright neutral white in stores
+  bool warmShop = scat < 1.5 || scat > 2.5 && scat < 3.5 || scat > 6.5;
+  vec3 shopLamp = warmShop ? vec3(1.0, 0.7, 0.4) * (scat > 2.5 && scat < 3.5 ? 0.8 : 1.1) : vec3(1.0, 0.95, 0.88) * 1.25;
+  vec3 lamp = (rk ? mix(vec3(1.0, 0.58, 0.28), vec3(1.0, 0.76, 0.5), h3.y) : sk ? shopLamp : mix(vec3(0.82, 0.9, 1.0), vec3(1.0, 0.9, 0.76), h3.y))
             * mix(sk ? 0.4 : 0.14, 1.6, uNight) * (0.8 + 0.4 * h3.z);
   // seen from afar: the room's average, varied per window (some brighter, some darker, curtains tinting it)
   vec3 inside = (rk ? mix(vec3(0.42), vec3(0.6, 0.5, 0.36), h3.x) : vec3(0.38)) * dayL * (0.3 + 0.7 * h3.z) + lamp * lit * (sk ? 0.32 : 0.45);
@@ -1301,7 +1405,7 @@ void facadeCore(float fw, float fwY, float fwr, out vec3 alb, out float rough, o
       float bl = op.w - (op.w - op.z) * sat(h3.x * 1.6 - 0.7);
       if (g.y > bl) { ins = vec3(0.5, 0.48, 0.44) * mix(1.0, 0.72 + 0.28 * step(0.3, fract(g.y / 0.045)), 1.0 - smoothstep(0.003, 0.01, fw)) * (dayL * 0.9 + lamp * lit * 0.3 + 0.003); cover = true; }
     }
-    if (!cover) ins = roomColor(vec3(g.x - rcx, g.y - ry0, 0.0), dl, rw, rH, rd, rid, kind, lit, lamp, dayL);
+    if (!cover) ins = roomColor(vec3(g.x - rcx, g.y - ry0, 0.0), dl, rw, rH, rd, rid, kind, lit, lamp, dayL, scat);
     inside = mix(inside, ins, nearK);
   }
 #endif

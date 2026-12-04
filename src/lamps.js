@@ -16,10 +16,11 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fogify } from './env.js';
+import { storefrontAprons } from './ground.js';
 
-const ACORN = 0, COBRA = 1, OSM = 2;
+const ACORN = 0, COBRA = 1, OSM = 2, DECO = 3;
 // candela at the head, head height (m), reach (m), glow size (m)
-const LIGHT = { [ACORN]: [50, 3.86, 15, 1.2], [COBRA]: [190, 7.75, 26, 1.8], [OSM]: [55, 4.1, 15, 1.2] };
+const LIGHT = { [ACORN]: [50, 3.86, 15, 1.2], [COBRA]: [190, 7.75, 26, 1.8], [OSM]: [55, 4.1, 15, 1.2], [DECO]: [110, 5.0, 19, 1.4] };
 const CELL = 320, WIN = 768, WIN_N = 512, SNAP = 24;
 const RANGE = { low: [140, 450], medium: [200, 700], high: [260, 1000] };   // detailed model within, any model within (m)
 const ss = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -62,16 +63,39 @@ function placeLamps(game) {
   const lengthOf = (f) => { let l = 0; for (let i = 0; i + 3 < f.length; i += 2) l += Math.hypot(f[i + 2] - f[i], f[i + 3] - f[i + 1]) / 10; return l; };
 
   for (const p of world.props.lamp) add({ x: p[0] / 10, z: p[1] / 10, type: OSM, yaw: 0, lx: p[0] / 10, lz: p[1] / 10 });
-  // street lights: one side of the street, the arm reaching over the road
+  // shopping streets (paved out to the kerb, see ground.js) get ornamental black posts with banners, on both sides
+  const AG = 24, AP = new Map();
+  for (const ap of storefrontAprons(world)) {
+    const xs = ap.flat.filter((_, i) => i % 2 === 0), zs = ap.flat.filter((_, i) => i % 2 === 1);
+    for (let gx = Math.floor(Math.min(...xs) / 10 / AG); gx <= Math.floor(Math.max(...xs) / 10 / AG); gx++)
+      for (let gz = Math.floor(Math.min(...zs) / 10 / AG); gz <= Math.floor(Math.max(...zs) / 10 / AG); gz++) { const k = gx * 8192 + gz; (AP.get(k) || AP.set(k, []).get(k)).push(ap); }
+  }
+  const onApron = (x, z) => {
+    const l = AP.get(Math.floor(x / AG) * 8192 + Math.floor(z / AG)); if (!l) return false;
+    for (const ap of l) {
+      const ux = ap.b[0] - ap.a[0], uz = ap.b[1] - ap.a[1], L = Math.hypot(ux, uz), u = ((x - ap.a[0]) * ux + (z - ap.a[1]) * uz) / L, v = (x - ap.a[0]) * ap.nx + (z - ap.a[1]) * ap.nz;
+      if (u > 0 && u < L && v > 0 && v < ap.d) return true;
+    }
+    return false;
+  };
+  // street lights: one side of the street, the arm reaching over the road (both sides on shopping streets)
   world.roads.forEach(([cls, wdm, f], ri) => {
     if (cls > 1) return;
     const spacing = cls === 0 ? 36 : 48, hw = wdm / 20, total = lengthOf(f), side = hash(ri) < 0.5 ? 1 : -1;
+    walk(f, 24, total < 24 ? total / 2 : 24 * (0.3 + 0.4 * hash(ri + 0.5)), (x, z, dx, dz) => {
+      if (!nearB(x, z)) return;
+      for (const sd of [side, -side]) {
+        const nx = -dz * sd, nz = dx * sd, px = x + nx * (hw + 0.55), pz = z + nz * (hw + 0.55);
+        if (!onApron(px, pz) || !free(px, pz, 16) || !ok(px, pz)) continue;
+        add({ x: px, z: pz, type: DECO, yaw: Math.atan2(nz, -nx), lx: px - nx * 0.75, lz: pz - nz * 0.75 });
+      }
+    });
     walk(f, spacing, total < spacing ? total / 2 : spacing * (0.3 + 0.4 * hash(ri + 0.5)), (x, z, dx, dz) => {
       if (!nearB(x, z)) return;
       for (const sd of [side, -side]) for (const off of [hw + 0.9, hw + 2.4]) {
         const nx = -dz * sd, nz = dx * sd, px = x + nx * off, pz = z + nz * off;
         if (!free(px, pz, 20)) return;
-        if (!ok(px, pz)) continue;
+        if (!ok(px, pz) || onApron(px, pz)) continue;
         add({ x: px, z: pz, type: COBRA, yaw: Math.atan2(nz, -nx), lx: px - nx * 2.05, lz: pz - nz * 2.05 });   // light under the head
         return;
       }
@@ -92,7 +116,7 @@ function placeLamps(game) {
       }
     });
   });
-  for (const L of lamps) if (L.type !== OSM) collision.addCircle(L.x, L.z, L.type === COBRA ? 0.17 : 0.15, L.type === COBRA ? 8 : 4.5, 6);
+  for (const L of lamps) if (L.type !== OSM) collision.addCircle(L.x, L.z, L.type === COBRA ? 0.17 : 0.15, L.type === COBRA ? 8 : L.type === DECO ? 5.5 : 4.5, 6);
   return lamps;
 }
 
@@ -120,6 +144,27 @@ function cobraGeo(far) {
     box(1.9, 0.09, 0.09, 0.95, 7.92, 0, POLE), colored(new THREE.BoxGeometry(0.94, 0.05, 0.05).rotateZ(0.56).translate(0.5, 7.62, 0), POLE),
     box(0.66, 0.16, 0.32, 2.05, 7.9, 0, HEAD), box(0.52, 0.03, 0.24, 2.05, 7.81, 0, GLOBE),
   ]);
+}
+
+// a shopping-street lamp: black fluted post, a scrolled arm with a hanging lantern over the kerb (+x), and a pair of
+// banners (orange and navy) on brackets facing along the street
+const BAN_O = '#e0562c', BAN_N = '#1c2c4c', BAN_W = '#e9e4d8';
+function decoGeo(far) {
+  if (far) return mergeGeometries([cyl(0.07, 0.11, 5.2, 0, 2.6, 0, POST, 4), box(0.75, 0.06, 0.06, 0.38, 5.15, 0, POST), colored(new THREE.OctahedronGeometry(0.2).scale(1, 1.3, 1).translate(0.75, 4.92, 0), GLOBE),
+    box(0.55, 1.2, 0.02, -0.33, 3.5, 0, BAN_O)]);
+  const parts = [
+    cyl(0.17, 0.2, 0.55, 0, 0.275, 0, POST, 10), cyl(0.12, 0.15, 0.16, 0, 0.62, 0, POST, 10), cyl(0.065, 0.085, 4.5, 0, 2.95, 0, POST, 10),
+    cyl(0.1, 0.075, 0.1, 0, 5.2, 0, POST, 8), colored(new THREE.SphereGeometry(0.07, 8, 6).translate(0, 5.3, 0), POST),
+    // arm with a scroll brace, the lantern hanging from its tip
+    box(0.82, 0.05, 0.05, 0.41, 5.18, 0, POST), colored(new THREE.TorusGeometry(0.16, 0.018, 4, 10, Math.PI * 1.5).translate(0.22, 4.98, 0), POST),
+    cyl(0.012, 0.012, 0.12, 0.78, 5.1, 0, POST, 4), colored(new THREE.ConeGeometry(0.24, 0.2, 10).translate(0.78, 4.98, 0), POST),
+    cyl(0.17, 0.11, 0.3, 0.78, 4.73, 0, GLOBE, 10), cyl(0.06, 0.03, 0.08, 0.78, 4.54, 0, POST, 8),
+    // banner brackets and the two banners (one each side of the post, in the plane across the street)
+    box(0.62, 0.035, 0.035, -0.31, 4.3, 0, POST), box(0.62, 0.035, 0.035, -0.31, 2.82, 0, POST),
+    box(0.56, 1.42, 0.018, -0.34, 3.56, 0.0, BAN_O), box(0.56, 0.12, 0.02, -0.34, 4.15, 0.0, BAN_N), box(0.56, 0.12, 0.02, -0.34, 2.97, 0.0, BAN_N),
+    box(0.22, 0.5, 0.022, -0.34, 3.56, 0.0, BAN_W),
+  ];
+  return mergeGeometries(parts);
 }
 
 // the posts' material: each instance hides itself when it belongs to the other model (by its distance to the player)
@@ -156,14 +201,14 @@ export class Lamps {
     for (const L of lamps) {
       if (L.type === OSM) continue;   // props.js draws the OSM lamps
       const k = Math.floor(L.x / CELL) * 8192 + Math.floor(L.z / CELL);
-      let c = cells.get(k); if (!c) cells.set(k, c = { x: (Math.floor(L.x / CELL) + 0.5) * CELL, z: (Math.floor(L.z / CELL) + 0.5) * CELL, l: [[], []] });
+      let c = cells.get(k); if (!c) cells.set(k, c = { x: (Math.floor(L.x / CELL) + 0.5) * CELL, z: (Math.floor(L.z / CELL) + 0.5) * CELL, l: [[], [], [], []] });
       c.l[L.type].push(L);
     }
-    const geo = [[acornGeo(false), acornGeo(true)], [cobraGeo(false), cobraGeo(true)]];
+    const geo = [[acornGeo(false), acornGeo(true)], [cobraGeo(false), cobraGeo(true)], null, [decoGeo(false), decoGeo(true)]];
     const matNear = lampMaterial(1), matFar = lampMaterial(-1), o = new THREE.Object3D();
     this.cells = [];
     for (const c of cells.values()) {
-      for (const type of [ACORN, COBRA]) {
+      for (const type of [ACORN, COBRA, DECO]) {
         const ls = c.l[type]; if (!ls.length) continue;
         const near = new THREE.InstancedMesh(geo[type][0], matNear, ls.length), far = new THREE.InstancedMesh(geo[type][1], matFar, ls.length);
         ls.forEach((L, i) => { o.position.set(L.x, 0, L.z); o.rotation.y = L.yaw; o.updateMatrix(); near.setMatrixAt(i, o.matrix); });

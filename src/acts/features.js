@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { U, fogify } from '../env.js';
 import { Collision } from '../collision.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { landmarkMaterial } from '../materials.js';
 
 const ringOf = (flat) => { const r = []; for (let i = 0; i < flat.length; i += 2) r.push([flat[i] / 10, flat[i + 1] / 10]); return r; };
 function bbox(poly) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return { x0, x1, z0, z1 }; }
@@ -118,21 +119,127 @@ export function buildKoi(game) {
 }
 
 // ------------------------------------------------------------------------------------------- eternal flame
+// The Eternal Flame, gift of the Class of 1912, at the north end of the Main Quad by Lincoln Hall: a limestone
+// exedra (a half-round bench with a high solid back, scroll-topped arm blocks and console brackets under the seat)
+// open to the east on two shallow steps, and in the middle of its open side a fluted column on a square base, its
+// top block cut CLASS 1912, carrying a green-patinated ribbed globe lamp (the gas flame is now an electric light).
+// Returns { x, z, group, flame }: activities glow `flame` (the globe) through its emissiveIntensity.
 export function buildFlame(game) {
   const p = game.world.places.find(q => q.n === 'Eternal Flame'); if (!p) return null;
-  const x = p.c[0] / 10, z = p.c[1] / 10;
+  // the place point sits on the lawn in front: the column (the centre of the exedra's half circle) is 1.5 m west
+  const x = p.c[0] / 10 - 1.5, z = p.c[1] / 10;
   const g = new THREE.Group(); g.position.set(x, 0, z); g.name = 'eternal-flame';
-  const stone = fogify(new THREE.MeshStandardMaterial({ color: '#cfc4ab', roughness: 0.85 }));
-  const bronze = fogify(new THREE.MeshStandardMaterial({ color: '#7a5a34', roughness: 0.35, metalness: 0.85, emissive: new THREE.Color('#ff8a2a'), emissiveIntensity: 0.15 }));
-  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 0.5, 16), stone); base.position.y = 0.25;
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, 1.3, 12), stone); shaft.position.y = 1.15;
-  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.35, 0.3, 14), stone); bowl.position.y = 1.95;
-  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.1, 10, 4), bronze); flame.position.y = 2.6;
-  const pos = flame.geometry.attributes.position; for (let i = 0; i < pos.count; i++) { const y = pos.getY(i); const a = y * 4; pos.setX(i, pos.getX(i) + Math.sin(a) * 0.08 * (0.55 - y)); }
-  flame.geometry.computeVertexNormals();
-  for (const m of [base, shaft, bowl, flame]) { m.castShadow = true; m.receiveShadow = true; g.add(m); }
+  const V = (a, b, c) => new THREE.Vector3(a, b, c);
+  const tint = (geo, hex) => { const c = new THREE.Color(hex), n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); return geo; };
+  const box = (w, h, d, bx, by, bz, ry = 0) => { const q = new THREE.BoxGeometry(w, h, d); if (ry) q.rotateY(ry); return q.translate(bx, by + h / 2, bz); };
+  const beam = (a, b, w, d, up = V(0, 1, 0)) => {
+    const dir = new THREE.Vector3().subVectors(b, a), len = dir.length(); dir.normalize();
+    const side = new THREE.Vector3().crossVectors(up, dir).normalize(), u2 = new THREE.Vector3().crossVectors(dir, side).normalize();
+    return new THREE.BoxGeometry(len, d, w).applyMatrix4(new THREE.Matrix4().makeBasis(dir, u2, side).setPosition((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2));
+  };
+  // a plan shape (x east, z south) extruded from y0 to y1
+  const slab = (pts, y0, y1) => { const sh = new THREE.Shape(pts.map(([px, pz]) => new THREE.Vector2(px, -pz))); return new THREE.ExtrudeGeometry(sh, { depth: y1 - y0, bevelEnabled: false, curveSegments: 1 }).rotateX(-Math.PI / 2).translate(0, y0, 0); };
+  const arc = (r, a0, a1, n) => { const o = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; o.push([Math.cos(a) * r, Math.sin(a) * r]); } return o; };
+  const H0 = Math.PI / 2, H1 = Math.PI * 1.5;                       // the west half circle
+  const band = (r0, r1, y0, y1, n = 20) => slab([...arc(r1, H0, H1, n), ...arc(r0, H1, H0, n)], y0, y1);
+  const dee = (r, xe, y0, y1, n = 20) => slab([[xe, r], ...arc(r, H0, H1, n), [xe, -r]], y0, y1);
+  const S = [], LS = '#d8cfba', LS2 = '#cdc3ab', LS3 = '#c2b89f', MUL = '#5b4331';
+  // ground: a mulched bed round the back and sides, the pale apron in front, two steps up to the floor
+  S.push(tint(dee(3.7, 1.0, 0, 0.035, 24), MUL));
+  S.push(tint(dee(2.55, 0.95, 0, 0.05, 24), '#b9b3a6'));
+  S.push(tint(box(0.42, 0.12, 3.9, 0.63, 0, 0), LS2));
+  S.push(tint(dee(1.98, 0.42, 0, 0.24, 24), LS2));
+  for (let i = 0; i < 6; i++) S.push(tint(beam(V(-1.9 + i * 0.38, 0.242, -1.9), V(-1.9 + i * 0.38, 0.242, 1.9), 0.012, 0.004), '#a9a18d'));
+  // the high back: a half-round wall with a slightly projecting coping, straight returns to the end piers
+  S.push(tint(band(1.98, 2.25, 0, 1.2, 24), LS));
+  S.push(tint(band(1.94, 2.3, 1.2, 1.27, 24), LS2));
+  for (const s of [-1, 1]) S.push(tint(box(0.42, 1.27, 0.3, 0.21, 0, s * 2.1), LS));
+  // the curved seat: a thick slab on a recessed front, with console brackets under it
+  S.push(tint(band(1.5, 1.99, 0.24, 0.6, 22), LS3));
+  S.push(tint(band(1.4, 1.99, 0.6, 0.7, 22), LS));
+  for (let k = 0; k < 7; k++) {
+    if (k === 3) continue;
+    const a = H0 + (H1 - H0) * (k + 0.5) / 7, cx = Math.cos(a), cz = Math.sin(a);
+    const q = new THREE.Shape(); q.moveTo(0, 0); q.lineTo(0.14, 0); q.quadraticCurveTo(0.12, 0.14, 0.02, 0.2); q.lineTo(0.0, 0.36); q.lineTo(-0.02, 0.36); q.lineTo(-0.02, 0);
+    const br = new THREE.ExtrudeGeometry(q, { depth: 0.09, bevelEnabled: false, curveSegments: 4 }).translate(0, 0, -0.045);
+    br.rotateY(Math.atan2(cz, -cx) + Math.PI); br.translate(cx * 1.48, 0.24, cz * 1.48);
+    S.push(tint(br, LS2));
+  }
+  // arm blocks at the ends of the seat, each topped with a carved scroll, and the tall end piers
+  for (const s of [-1, 1]) {
+    S.push(tint(box(0.5, 0.58, 0.42, 0.1, 0.24, s * 1.74), LS));
+    const sc = new THREE.CylinderGeometry(0.11, 0.11, 0.4, 10, 1).rotateZ(Math.PI / 2).translate(0.1, 0.86, s * 1.74);
+    S.push(tint(sc, LS2), tint(box(0.5, 0.06, 0.44, 0.1, 0.82, s * 1.74), LS));
+    S.push(tint(new THREE.TorusGeometry(0.07, 0.025, 5, 10, Math.PI * 1.5).rotateY(Math.PI / 2).translate(0.32, 0.88, s * 1.74), '#a8a08b'));
+    S.push(tint(box(0.46, 0.06, 0.36, 0.21, 1.27, s * 2.1), LS2));
+  }
+  // the column: square two-step base with a torus, a fluted shaft with a little entasis, a moulded neck, the
+  // top block lettered CLASS 1912, then the lamp's small round base
+  S.push(tint(box(0.74, 0.08, 0.74, 0, 0.24, 0), LS2), tint(box(0.64, 0.12, 0.64, 0, 0.32, 0), LS));
+  S.push(tint(new THREE.TorusGeometry(0.285, 0.04, 6, 20).rotateX(Math.PI / 2).translate(0, 0.48, 0), LS));
+  {
+    const n = 16, segs = 5, y0 = 0.46, y1 = 3.36, pos = [], idx = [];
+    for (let j = 0; j <= segs; j++) {
+      const t = j / segs, y = y0 + (y1 - y0) * t, r = 0.27 - 0.035 * t * t;
+      for (let i = 0; i <= n * 4; i++) {
+        const a = i / (n * 4) * Math.PI * 2, f = i % 4, dr = (f === 1 || f === 3) ? -0.018 : (f === 2 ? -0.026 : 0);
+        pos.push(Math.cos(a) * (r + dr), y, Math.sin(a) * (r + dr));
+      }
+    }
+    const w = n * 4 + 1;
+    for (let j = 0; j < segs; j++) for (let i = 0; i < n * 4; i++) { const a = j * w + i, b = a + 1, c = a + w, d = c + 1; idx.push(a, c, b, b, c, d); }
+    const sh = new THREE.BufferGeometry(); sh.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sh.setIndex(idx); sh.computeVertexNormals();
+    S.push(tint(sh.toNonIndexed(), LS));
+  }
+  S.push(tint(new THREE.CylinderGeometry(0.27, 0.25, 0.08, 20).translate(0, 3.4, 0), LS2), tint(box(0.58, 0.05, 0.58, 0, 3.44, 0), LS));
+  S.push(tint(box(0.64, 0.22, 0.64, 0, 3.49, 0), LS), tint(box(0.7, 0.06, 0.7, 0, 3.71, 0), LS2));
+  {
+    // CLASS 1912, cut shallow into the top block's faces (strokes of a plain capital, 7 cm high)
+    const F = {
+      C: [[[0.5, 0.85], [0.3, 1], [0.1, 0.85], [0, 0.5], [0.1, 0.15], [0.3, 0], [0.5, 0.15]]], L: [[[0, 1], [0, 0], [0.45, 0]]],
+      A: [[[0, 0], [0.28, 1], [0.56, 0]], [[0.1, 0.36], [0.46, 0.36]]],
+      S: [[[0.5, 0.85], [0.3, 1], [0.08, 0.9], [0.05, 0.65], [0.45, 0.4], [0.52, 0.15], [0.3, 0], [0.05, 0.12]]],
+      1: [[[0.02, 0.8], [0.2, 1], [0.2, 0]]], 9: [[[0.5, 0.6], [0.25, 0.45], [0.02, 0.65], [0.15, 1], [0.45, 0.95], [0.5, 0.6], [0.4, 0.1], [0.08, 0.05]]],
+      2: [[[0.02, 0.8], [0.25, 1], [0.48, 0.82], [0.45, 0.55], [0, 0], [0.5, 0]]], ' ': [],
+    };
+    const wd = { C: 0.5, L: 0.45, A: 0.56, S: 0.52, 1: 0.22, 9: 0.5, 2: 0.5, ' ': 0.4 };
+    const h = 0.07, gap = 0.025, str = 'CLASS 1912';
+    const total = [...str].reduce((t, ch) => t + wd[ch] * h + gap, -gap);
+    for (const [nx, nz] of [[1, 0], [-1, 0]]) {
+      const n = V(nx, 0, nz), r = V(-nz, 0, nx), o = n.clone().multiplyScalar(0.322).setY(3.56);
+      let u = -total / 2;
+      for (const ch of str) {
+        for (const st of F[ch]) for (let i = 0; i < st.length - 1; i++) {
+          const a = o.clone().addScaledVector(r, u + st[i][0] * h).setY(3.56 + st[i][1] * h), b = o.clone().addScaledVector(r, u + st[i + 1][0] * h).setY(3.56 + st[i + 1][1] * h);
+          S.push(tint(beam(a, b, 0.011, 0.006, n), '#8f8670'));
+        }
+        u += wd[ch] * h + gap;
+      }
+    }
+  }
+  const stone = landmarkMaterial({ color: '#ffffff', kind: 2, rough: 0.86, vertexColors: true });
+  const gs = S.map(q => { const q2 = q.index ? q.toNonIndexed() : q; for (const k of Object.keys(q2.attributes)) if (!['position', 'normal', 'color'].includes(k)) q2.deleteAttribute(k); return q2; });
+  for (const q of gs) q.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q.attributes.position.count * 2), 2));
+  const body = new THREE.Mesh(mergeGeometries(gs), stone);
+  // the lamp: a bronze cup and a ribbed, acorn-shaped globe of green patina, a little knop on top
+  const bronze = landmarkMaterial({ color: '#56705f', kind: 5, rough: 0.5, metal: 0.55 });
+  const lb = [new THREE.LatheGeometry([[0.001, 3.77], [0.15, 3.77], [0.16, 3.8], [0.1, 3.84], [0.08, 3.9], [0.13, 3.93], [0.14, 3.95]].map(([r, y]) => new THREE.Vector2(r, y)), 16)];
+  lb.push(new THREE.SphereGeometry(0.035, 8, 5).translate(0, 4.42, 0), new THREE.CylinderGeometry(0.02, 0.03, 0.05, 8).translate(0, 4.38, 0));
+  const cup = new THREE.Mesh(mergeGeometries(lb.map(q => q.index ? q.toNonIndexed() : q)), bronze);
+  const globe = new THREE.LatheGeometry([[0.001, 3.93], [0.13, 3.95], [0.19, 4.02], [0.2, 4.1], [0.18, 4.2], [0.13, 4.29], [0.06, 4.35], [0.001, 4.37]].map(([r, y]) => new THREE.Vector2(r, y)), 24);
+  { const q = globe.attributes.position; for (let i = 0; i < q.count; i++) { const a = Math.atan2(q.getZ(i), q.getX(i)), k = 1 + 0.06 * Math.abs(Math.cos(a * 6)); q.setX(i, q.getX(i) * k); q.setZ(i, q.getZ(i) * k); } globe.computeVertexNormals(); }
+  const lampM = fogify(new THREE.MeshStandardMaterial({ color: '#6f9080', roughness: 0.35, metalness: 0.25, emissive: new THREE.Color('#9a6a30'), emissiveIntensity: 0.25 }));
+  const flame = new THREE.Mesh(globe, lampM);
+  for (const m of [body, cup, flame]) { m.castShadow = true; m.receiveShadow = true; g.add(m); }
   game.scene.add(g);
-  game.collision.addCircle(x, z, 1.1, 2.5);
+  // the back wall and seat in short straight pieces, the end piers and arm blocks, the column
+  for (let k = 0; k < 8; k++) {
+    const a = H0 + (H1 - H0) * (k + 0.5) / 8, ch = 2 * Math.sin((H1 - H0) / 16), tang = Math.atan2(Math.cos(a), -Math.sin(a));
+    game.collision.addBox(x + Math.cos(a) * 2.12, z + Math.sin(a) * 2.12, ch * 2.25, 0.3, tang, 1.3);
+    game.collision.addBox(x + Math.cos(a) * 1.72, z + Math.sin(a) * 1.72, ch * 1.75, 0.5, tang, 0.7);
+  }
+  for (const s of [-1, 1]) { game.collision.addBox(x + 0.21, z + s * 2.1, 0.42, 0.3, 0, 1.3); game.collision.addBox(x + 0.1, z + s * 1.74, 0.5, 0.42, 0, 0.9); }
+  game.collision.addCircle(x, z, 0.36, 4.4);
   return { x, z, group: g, flame };
 }
 

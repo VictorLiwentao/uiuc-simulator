@@ -467,20 +467,23 @@ export function build(kit) {
   }
 
   // ---------------------------------------------------------------- clipped yews either side of the steps, low hedges along the wings
-  paint(St, '#2c4526', () => {
+  // (leafy bushes: kit.shrub, real leaf cards like the trees, in mulch beds; the yews keep a solid footprint)
+  paint(St, '#4a3526', () => {
     for (const s of [-1, 1]) {
+      bx(St, 60.55, 63.7, 0, 0.05, Math.min(PZC + s * 3.3, PZC + s * 8.75), Math.max(PZC + s * 3.3, PZC + s * 8.75));
       for (const [x, dz, rx, ry, rz] of [[61.9, 5.6, 1.4, 1.15, 1.75], [62.4, 7.5, 1.05, 0.95, 1.15], [62.5, 4.25, 0.85, 0.8, 0.8]]) {
-        // lumpy, faceted: push each vertex in or out by a hash of its position (shared corners move together)
-        const g = new THREE.IcosahedronGeometry(1, 1), a = g.attributes.position;
-        for (let i = 0; i < a.count; i++) {
-          const k = Math.sin(Math.round(a.getX(i) * 97) * 12.9898 + Math.round(a.getY(i) * 89) * 78.233 + Math.round(a.getZ(i) * 83) * 37.719 + dz) * 43758.5453;
-          const f = 0.86 + 0.28 * (k - Math.floor(k)); a.setXYZ(i, a.getX(i) * f, a.getY(i) * f, a.getZ(i) * f);
-        }
-        g.deleteAttribute('normal'); g.scale(rx, ry, rz).translate(x, ry * 0.85, PZC + s * dz); put(St, g);
+        const h = ry * 1.75, w = Math.min(rx, rz) * 2.1, e = Math.max(0, rz - rx) * 0.6;
+        for (const o of e > 0.05 ? [-e, e] : [0]) kit.shrub(x, 0.04, PZC + s * dz + o, h * (o > 0 ? 0.94 : 1), w, [0.78, 0.88, 0.8]);
+        for (let k = 0; k < 3; k++) { const a = dz + k * 2.094, rr = Math.min(rx, rz) * 0.45; kit.shrub(x + Math.cos(a) * rr, 0.04, PZC + s * dz + Math.sin(a) * rr * rz / rx, h * 0.72, w * 0.7, [0.78, 0.88, 0.8]); }   // packed dense
         kit.collideCircle(x, PZC + s * dz, Math.min(rx, rz), 1.8);
       }
     }
-    for (const [z0, z1] of [[-154.8, -133.2], [-108.0, -85.2]]) { bx(St, 60.5, 61.4, 0, 0.85, z0, z1); kit.collideBox(60.95, (z0 + z1) / 2, 0.9, z1 - z0, 0, 0.85); }
+    for (const [z0, z1] of [[-154.8, -133.2], [-108.0, -85.2]]) {
+      bx(St, 60.3, 61.65, 0, 0.05, z0 - 0.1, z1 + 0.1);
+      const n = Math.round((z1 - z0) / 0.66);
+      for (let i = 0; i <= n; i++) kit.shrub(60.95 + Math.sin(i * 2.7) * 0.04, 0.04, z0 + 0.3 + (z1 - z0 - 0.6) * i / n, 0.85 + Math.sin(i * 1.9) * 0.05, 1.0, [0.88, 0.96, 0.86]);
+      kit.collideBox(60.95, (z0 + z1) / 2, 0.9, z1 - z0, 0, 0.85);
+    }
   });
 
   // ---------------------------------------------------------------- collision, materials and meshes

@@ -25,7 +25,7 @@ export function build(kit) {
   const rb = (hex) => { let b = RF.get(hex); if (!b) RF.set(hex, b = mk()); return b; };
   const Bk = kb('#83503f'), Pv = kb('#a39589');      // facing brick; brick-pattern pavers in the plaza
   const Cr = tb('#d6cba8'), Wh = tb('#e4ddcb'), Ls = tb('#bdb298'), Jt = tb('#857b68'), St = tb('#b9b1a3');
-  const Wd = tb('#7f4728'), WdL = tb('#9a5c35'), Zn = tb('#868d90'), Brs = tb('#9b8549'), Gn = tb('#4d6a2f');
+  const Wd = tb('#7f4728'), WdL = tb('#9a5c35'), Zn = tb('#868d90'), Brs = tb('#9b8549');
   const Sl = rb('#545e6c'), Dl = rb('#9fa4a6'), Dr = rb('#8a4a40');
   const RK = { p: [], c: [] };                        // rock-faced basement blocks (own per-vertex colours)
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -136,6 +136,7 @@ export function build(kit) {
     [39.9, -224.4], [39.9, -221.5], [32.9, -221.5], [32.9, -212.5], [34.75, -212.5], [34.75, -196.15], [33.6, -196.15]];
   const N = RING.length;
   const XC = 45.55, ZP = -184.7;                      // pavilion centre line, pavilion face
+  const STAIR_LAND = 3.0, STAIR_FOOT = ZP + 0.7 + 0.45 * 12 + STAIR_LAND;   // mid-flight landing; front of the bottom step
   const WT = 2.48, FL1 = 2.6;                         // top of the water table, first floor (door sill)
   const W1 = { y0: 3.0, ys: 5.35, w: 1.2 }, W2 = { y0: 7.75, ys: 10.1, w: 1.1 }, PAIR = 2.0;
   const CB0 = 11.88, FR0 = 12.05, EAVE = 13.6, CURB = 15.8, TOPY = CURB + 0.2, RUN = 0.8;
@@ -395,17 +396,21 @@ export function build(kit) {
     wb(Brs, fr, u + 1.9, u + 2.25, 4.0, 4.3, 0, 0.02, 'f');
   }
   {
-    // stair: a landing at the door and 12 risers down to the walk, between stone cheek walls with posts
-    const xa = XC - 1.45, xb = XC + 1.45, zL = ZP + 0.7, RZ = 0.31, RY = 0.2;
-    for (let k = 0; k <= 12; k++) bx(St, xa, xb, 0, FL1 - RY * k, ZP - 0.05, zL + RZ * k);
-    const zF = zL + RZ * 12;                            // front of the bottom step
-    const prof = [[ZP - 0.05, 0], [zF, 0], [zF, 1.0], [zL + 0.2, FL1 + 0.85], [ZP - 0.05, FL1 + 0.85]];
+    // stair: a landing at the door, then two flights of 6 risers with a landing between, out to the walk at the foot
+    // (OSM steps w561273810 and the aerial: the stair runs some 9 m from the door)
+    const xa = XC - 1.45, xb = XC + 1.45, zL = ZP + 0.7, RZ = 0.45, RY = 0.2;
+    const zk = (k) => zL + RZ * k + (k >= 6 ? STAIR_LAND : 0);
+    for (let k = 0; k <= 12; k++) bx(St, xa, xb, 0, FL1 - RY * k, ZP - 0.05, zk(k));
+    const zF = zk(12);                                  // front of the bottom step
+    const yM = FL1 - RY * 6 + 0.85, zM0 = zL + RZ * 6, zM1 = zk(6);   // cheek top along the landing
+    const prof = [[ZP - 0.05, 0], [zF, 0], [zF, 1.0], [zM1, yM], [zM0, yM], [zL + 0.2, FL1 + 0.85], [ZP - 0.05, FL1 + 0.85]];
     for (const s of [-1, 1]) {
       const x0 = s < 0 ? XC - 1.8 : XC + 1.45;
       const g = new THREE.ExtrudeGeometry(new THREE.Shape(prof.map(([z, y]) => new THREE.Vector2(-z, y))), { depth: 0.35, bevelEnabled: false });
       g.applyMatrix4(new THREE.Matrix4().makeBasis(new V3(0, 0, -1), new V3(0, 1, 0), new V3(1, 0, 0)).setPosition(x0, 0, 0)); St.g.push(g);
       const xm = x0 + 0.175;
-      beam(Ls, [xm, 1.06, zF - 0.02], [xm, FL1 + 0.91, zL + 0.17], 0.44, 0.12);
+      beam(Ls, [xm, 1.06, zF - 0.02], [xm, yM + 0.06, zM1], 0.44, 0.12); beam(Ls, [xm, yM + 0.06, zM1], [xm, yM + 0.06, zM0], 0.44, 0.12);
+      beam(Ls, [xm, yM + 0.06, zM0], [xm, FL1 + 0.91, zL + 0.17], 0.44, 0.12);
       bx(Ls, xm - 0.22, xm + 0.22, FL1 + 0.85, FL1 + 0.97, ZP - 0.05, zL + 0.25);
       bx(St, xm - 0.26, xm + 0.26, 0, 1.3, zF - 0.5, zF + 0.04);                      // bottom post
       bx(Ls, xm - 0.31, xm + 0.31, 1.3, 1.42, zF - 0.55, zF + 0.09);
@@ -413,14 +418,15 @@ export function build(kit) {
       bx(Ls, xm - 0.31, xm + 0.31, FL1 + 1.25, FL1 + 1.37, ZP - 0.08, ZP + 0.5);
     }
     // iron handrail down the middle
-    beam(Gl, [XC, FL1 + 0.92, zL + 0.1], [XC, RY + 0.92, zF - 0.1], 0.05, 0.05);
-    for (const t of [0.15, 0.85]) { const z = zL + 0.1 + (zF - zL - 0.2) * t, y = FL1 - (FL1 - RY) * t; bx(Gl, XC - 0.02, XC + 0.02, y - 0.12, y + 0.92, z - 0.02, z + 0.02); }
+    { const yL = FL1 - RY * 6, pts = [[zL + 0.1, FL1], [zM0, yL], [zM1, yL], [zF - 0.1, RY]];
+      for (let i = 1; i < pts.length; i++) beam(Gl, [XC, pts[i - 1][1] + 0.92, pts[i - 1][0]], [XC, pts[i][1] + 0.92, pts[i][0]], 0.05, 0.05);
+      for (const [z, y] of pts) bx(Gl, XC - 0.02, XC + 0.02, y - 0.12, y + 0.92, z - 0.02, z + 0.02); }
     kit.collideBox(XC, (ZP + zF) / 2, 3.65, zF - ZP, 0, FL1 + 0.8);
   }
 
   // ---------------------------------------------------------------- the little front plaza
   {
-    const zP = -178.9, pw = 0.5, walls = {};           // pier line; pier half-width
+    const zP = STAIR_FOOT + 2.0, pw = 0.5, walls = {};  // pier line (south of the walk at the stair foot); pier half-width
     for (const s of [-1, 1]) {
       const x = XC + s * 3.05;
       bx(Bk, x - pw, x + pw, 0, 0.78, zP - pw, zP + pw);
@@ -433,7 +439,7 @@ export function build(kit) {
       bx(Brs, x - 0.3, x + 0.3, 1.15, 1.72, zP + pw - 0.03, zP + pw + 0.0);
       kit.collideBox(x, zP, 1.2, 1.2, 0, 2.6);
       // low curved wall sweeping out and forward, brick with a limestone coping
-      const n = 9, ax = 5.4, az = 4.2, pts = [];
+      const n = 9, ax = 5.4, az = 3.2, pts = [];
       for (let k = 0; k <= n; k++) { const t = k / n * Math.PI / 2; pts.push([x + s * (pw + ax * Math.sin(t)), zP + 0.18 + az * (1 - Math.cos(t))]); }
       for (let k = 0; k < n; k++) {
         const [px, pz] = pts[k], [qx, qz] = pts[k + 1], L = Math.hypot(qx - px, qz - pz), ox = -(qz - pz) / L, oz = (qx - px) / L;
@@ -453,7 +459,7 @@ export function build(kit) {
     }
     // brick-paved plaza: from the stair foot between the piers and out between the curved walls
     { const W = walls[-1], E = walls[1], zS = Math.max(W[W.length - 1][1], E[E.length - 1][1]);
-      const zF = ZP + 0.7 + 0.31 * 12;
+      const zF = STAIR_FOOT;
       const pv = [...W.slice().reverse(), [XC - 2.55, W[0][1]], [XC - 2.55, zP - 0.5], [XC - 1.8, zP - 0.5], [XC - 1.8, zF - 0.3],
         [XC + 1.8, zF - 0.3], [XC + 1.8, zP - 0.5], [XC + 2.55, zP - 0.5], [XC + 2.55, E[0][1]], ...E, [E[E.length - 1][0], zS], [W[W.length - 1][0], zS]];
       const g = new THREE.ShapeGeometry(new THREE.Shape(pv.map(([x, z]) => new THREE.Vector2(x, -z)))); g.rotateX(-Math.PI / 2); g.translate(0, 0.1, 0); Pv.g.push(g);
@@ -461,12 +467,18 @@ export function build(kit) {
       const edge = (a, b, h) => quad(Pv, [a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], 0.1, b[1]], [a[0], 0.1, a[1]], h);
       edge([E[E.length - 1][0], zS], [W[W.length - 1][0], zS], [0, 0, 1]);
       edge([XC - 2.55, zP - 0.5], [XC - 1.8, zP - 0.5], [0, 0, -1]); edge([XC + 1.8, zP - 0.5], [XC + 2.55, zP - 0.5], [0, 0, -1]); }
-    // raised planting bed with a stone curb
-    bx(Ls, XC - 3.7, XC + 3.7, 0, 0.36, -175.75, -174.25);
-    bx(Gn, XC - 3.5, XC + 3.5, 0.3, 0.62, -175.55, -174.45);
-    kit.collideBox(XC, -175.0, 7.4, 1.5, 0, 0.6);
+    // raised planting beds with a stone curb either side of the walk that runs on south from the stair
+    for (const s of [-1, 1]) {
+      const x0 = XC + s * 1.3, x1 = XC + s * 3.9, z0 = zP + 1.1, z1 = zP + 2.4;
+      bx(Ls, Math.min(x0, x1), Math.max(x0, x1), 0, 0.36, z0, z1);
+      // mulch, and a row of clipped yews with a lower shrub at each end
+      bx(tb('#4a3526'), Math.min(x0, x1) + 0.12, Math.max(x0, x1) - 0.12, 0.3, 0.385, z0 + 0.12, z1 - 0.12);
+      for (let k = 0; k < 3; k++) kit.shrub(XC + s * (1.85 + k * 0.78), 0.38, (z0 + z1) / 2 + (k === 1 ? 0.08 : -0.05), k === 1 ? 0.8 : 0.62, k === 1 ? 0.95 : 0.8, k === 1 ? [0.82, 0.9, 0.85] : null);
+      kit.collideBox((x0 + x1) / 2, (z0 + z1) / 2, 2.6, 1.3, 0, 0.6);
+    }
     // black iron fence along the front lawns, from the piers out and back to the building line
-    const zf = zP - 0.32, runs = [[[XC - 3.6, zf], [31.2, zf]], [[31.2, zf], [31.2, -187.4]], [[XC + 3.6, zf], [59.4, zf]], [[59.4, zf], [59.4, -187.4]]];
+    // (the east run passes outside the garden fountain and its ring walk, w1519150145 / w561072781)
+    const zf = zP - 0.32, runs = [[[XC - 3.6, zf], [31.2, zf]], [[31.2, zf], [31.2, -187.4]], [[XC + 3.6, zf], [64.2, zf]], [[64.2, zf], [64.2, -187.4]]];
     for (const [[px, pz], [qx, qz]] of runs) {
       const L = Math.hypot(qx - px, qz - pz), dx = (qx - px) / L, dz = (qz - pz) / L;
       beam(Gl, [px, 1.2, pz], [qx, 1.2, qz], 0.05, 0.05); beam(Gl, [px, 0.18, pz], [qx, 0.18, qz], 0.05, 0.05);

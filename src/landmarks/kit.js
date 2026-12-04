@@ -96,6 +96,9 @@ export function makeKit(ctx) {
     // a real tree (trees.js prototypes and leaves) standing at (x, y, z), h metres tall; kind 'orn' (small ornamental),
     // 'maple', 'oak', 'locust', 'elm' or 'conifer'
     tree: (x, y, z, h, kind = 'orn') => { (world._lmTrees || (world._lmTrees = [])).push({ x, y, z, h, kind }); collision.addCircle(x, z, 0.2, y + 3); },
+    // a leafy garden shrub (real leaf cards, same lighting and wind as the trees): h tall, w across, tint an optional
+    // [r, g, b] multiplier (e.g. [0.8, 0.9, 0.85] for a dark yew, [1.1, 1.08, 0.85] for a golden one). Not solid.
+    shrub: (x, y, z, h, w = h * 1.2, tint = null) => { (world._lmTrees || (world._lmTrees = [])).push({ x, y, z, h, kind: 'shrub', sx: w / h, tint }); },
     collideBox: (cx, cz, w, d, ang, h) => collision.addBox(cx, cz, w, d, ang, h),
     collidePoly: (r, h) => collision.addPoly(r, h),
     // water: blocks walking except where a road or path runs over it (a bridge)

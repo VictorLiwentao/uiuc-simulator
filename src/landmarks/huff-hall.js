@@ -28,7 +28,7 @@ export function build(kit) {
   const mk = () => ({ g: [], t: [], c: [], col: rgb('#ffffff') });
   const Bk = mk(), Tr = mk(), Gl = mk(), Rf = mk();   // brick, limestone + white paint, glass + iron, slate
   const tint = (M, hex) => { M.col = rgb(hex); };
-  const LIME = '#d9d1bf', PAINT = '#f2f0ea', STEP = '#aca697', DOOR = '#33302c', WHITE = '#ffffff', HEDGE = '#2e4426';
+  const LIME = '#d9d1bf', PAINT = '#f2f0ea', STEP = '#aca697', DOOR = '#33302c', WHITE = '#ffffff', MULCH = '#4a3526';
   const SL_C = '#a4ab9f', SL_W = '#5b6166', SL_G = '#5b5f61';   // pale front-range slate, darker wing slate, gym roof
 
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -299,13 +299,17 @@ export function build(kit) {
       pr(Gl, fr, u - 0.18, u + 0.18, BAND[0] - 0.4, BAND[0] - 0.02, 0.3, -0.02, 'ftblr');
     }
     // clipped hedges along the foot of the front, either side of the entrance steps
-    tint(Tr, HEDGE);
     for (const [u0, u1] of [[0.9, uc - 7.6], [uc + 7.6, L - 0.9]]) hedge(fr, u0, u1);
   }
+  // a clipped hedge: a mulch strip planted with a row of overlapping dark leafy bushes (kit.shrub, world coordinates)
   function hedge(fr, u0, u1) {
-    tint(Tr, HEDGE);
-    pr(Tr, fr, u0, u1, 0, 0.78, 1.45, -0.32, 'ftlr');
-    pr(Tr, fr, u0 + 0.1, u1 - 0.1, 0.78, 0.95, 1.36, -0.4, 'ftlr');
+    tint(Tr, MULCH);
+    pr(Tr, fr, u0 - 0.15, u1 + 0.15, 0, 0.05, 1.6, -0.1, 'ft');
+    const n = Math.max(2, Math.round((u1 - u0) / 0.68));
+    for (let i = 0; i <= n; i++) {
+      const p = fr.P(u0 + 0.3 + (u1 - u0 - 0.6) * i / n, 0, -0.88 + Math.sin(i * 2.7) * 0.05), [wx, wz] = W(p[0], p[2]);
+      kit.shrub(wx, 0.04, wz, 0.9 + Math.sin(i * 1.9) * 0.05, 1.05, [0.88, 0.96, 0.86]);
+    }
     const a = fr.P(u0, 0, -1.45), b = fr.P(u1, 0, -0.32);
     colBox(Math.min(a[0], b[0]), Math.max(a[0], b[0]), Math.min(a[2], b[2]), Math.max(a[2], b[2]), 1.0);
   }

@@ -26,7 +26,7 @@ export function build(kit) {
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
   // ---------------------------------------------------------------- palette and material buckets
-  const LIME = '#d8cab3', SHADE = '#a39888', WHITE = '#ebe8e0', DOOR = '#2c2622', IRON = '#1b1c1e', GLASS = '#1d262b', HEDGE = '#2b4226';
+  const LIME = '#d8cab3', SHADE = '#a39888', WHITE = '#ebe8e0', DOOR = '#2c2622', IRON = '#1b1c1e', GLASS = '#1d262b', MULCH = '#4a3526';
   const TAR = '#5c5e60', METAL = '#7e8388', STEP = '#c3bcae', BRICKCAP = '#8a7f72';
   const mk = (hex) => ({ g: [], t: [], c: [], cur: lin(hex), gt: null, def: lin(hex) });
   const Bk = mk('#ffffff'), St = mk(LIME), Gl = mk(GLASS), Rf = mk(TAR);   // brick, limestone+paint, glass+iron, roof
@@ -262,11 +262,15 @@ export function build(kit) {
     }
     pavilion(fr, holes, uc);
     wall(fr, [0, L, 0.1, WTOP], holes, 0.22);
-    // clipped hedges along the foot of the front
-    paint(St, HEDGE, () => {
+    // clipped hedges along the foot of the front: a mulch strip planted with a row of overlapping dark leafy bushes
+    paint(St, MULCH, () => {
       for (const [u0, u1] of [[0.9, uc - 2.6], [uc + 16.4, L - 0.9]]) {
-        pb(St, fr, u0, u1, 0, 0.92, 0.35, 1.55, 'ftlrk');
-        pb(St, fr, u0 + 0.12, u1 - 0.12, 0.92, 1.12, 0.47, 1.43, 'ftlrk');
+        pb(St, fr, u0 - 0.15, u1 + 0.15, 0, 0.05, 0.2, 1.7, 'ft');
+        const n = Math.max(2, Math.round((u1 - u0) / 0.7));
+        for (let i = 0; i <= n; i++) {
+          const p = fr.P(u0 + 0.35 + (u1 - u0 - 0.7) * i / n, 0, -(0.95 + Math.sin(i * 2.7) * 0.05));
+          kit.shrub(p[0], 0.04, p[2], 1.05 + Math.sin(i * 1.9) * 0.05, 1.15, [0.88, 0.96, 0.86]);
+        }
         colW(fr, u0, u1, 0.35, 1.55, 1.1);
       }
     });

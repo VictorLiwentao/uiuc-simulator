@@ -30,7 +30,7 @@ export function build(kit) {
 
   // ---------------------------------------------------------------- colours
   const R = { out: '#aa786a', side: '#a07061', deep: '#916457' };                 // brick: faces, slot side walls, slot backs
-  const C = { cope: '#bcb5a9', base: '#b0a99d', roof: '#7a7771', pave: '#b7b2a8', white: '#f4f2ec', dock: '#a39e94', hedge: '#2f4527' };
+  const C = { cope: '#bcb5a9', base: '#b0a99d', roof: '#7a7771', pave: '#b7b2a8', white: '#f4f2ec', dock: '#a39e94', mulch: '#4a3526' };
   const K = { frame: '#2c302e', panel: '#b2bfcd', joint: '#6f7b88', navy: '#34466a', silver: '#c5ccd4', grille: '#2a2c2d',
     unit: '#bfc2c0', unitDk: '#6a6f6e', pent: '#a6aaa8', sign: '#383d43', band: '#22305a', roll: '#c3c5c2', canopy: '#33373a', plaque: '#2b2a26' };
   const G = { win: '#2a3843', blue: '#4a6fa8' };
@@ -404,9 +404,16 @@ export function build(kit) {
     colBox(sx - 0.35, sx + 0.35, sz0 - 0.15, sz1 + 0.15, 1.7);
   }
   // clipped hedges: along the Mathews front either side of the entrance notch, and behind the sign on Springfield
+  // (a mulch strip planted with a row of overlapping dark leafy bushes: kit.shrub, placed in world coordinates)
   function hedge(x0, x1, z0, z1, h = 0.95) {
-    Tr.col = C.hedge;
-    bx(Tr, x0, x1, -0.3, h - 0.12, z0, z1); bx(Tr, x0 + 0.08, x1 - 0.08, h - 0.12, h, z0 + 0.08, z1 - 0.08);
+    Tr.col = C.mulch;
+    bx(Tr, x0 - 0.2, x1 + 0.2, -0.3, 0.05, z0 - 0.2, z1 + 0.2);
+    const alongZ = z1 - z0 > x1 - x0, L = alongZ ? z1 - z0 : x1 - x0, n = Math.max(2, Math.round(L / 0.68));
+    for (let i = 0; i <= n; i++) {
+      const t = 0.3 + (L - 0.6) * i / n, j = Math.sin(i * 2.7) * 0.05;
+      const [wx, wz] = alongZ ? W((x0 + x1) / 2 + j, z0 + t) : W(x0 + t, (z0 + z1) / 2 + j);
+      kit.shrub(wx, 0.04, wz, h - 0.05 + Math.sin(i * 1.9) * 0.05, 1.05, [0.88, 0.96, 0.86]);
+    }
     colBox(x0, x1, z0, z1, h);
   }
   hedge(XE + 1.4, XE + 2.4, -14.5, 5.6);

@@ -336,13 +336,7 @@ export function build(kit) {
     for (let k = 0; k < 4; k++) lbox(f, geo.stone, SW - k * 0.3, 0.19 * (k + 1), 4.4 - k * 0.6, c, 0, (4.4 - k * 0.6) / 2);
     for (const s of [-1, 1]) lbox(f, geo.stone, 0.5, 1.15, 4.4, c + s * (SW / 2 + 0.25), 0, 2.2);   // cheek walls
     kit.collidePoly([f.w2(c - SW / 2 - 0.5, 0), f.w2(c + SW / 2 + 0.5, 0), f.w2(c + SW / 2 + 0.5, 4.4), f.w2(c - SW / 2 - 0.5, 4.4)], 0.8);
-    // two crouching limestone figures (Lorado Taft) on blocks between the arches
-    for (const s of [-0.5, 0.5]) {
-      const u = c + s * EB;
-      lbox(f, geo.stone, 1.1, 0.9, 1.1, u, 0.76, 1.4);
-      put(new THREE.SphereGeometry(0.5, 8, 6).scale(0.95, 1.35, 0.85).translate(u, 2.3, 1.4), f, geo.stone);   // hunched figure
-      put(new THREE.SphereGeometry(0.24, 8, 5).translate(u, 2.95, 1.62), f, geo.stone);
-    }
+    // (Taft's two Daughters of Pyrrha on their blocks here are modelled in south-art.js)
     // dormers over bays 2..12, four chimneys between them
     for (let i = -5; i <= 5; i++) dormer(f, c + i * EB, 2.3);
     for (const s of [-4.5, -1.5, 1.5, 4.5]) chimney(f, c + s * EB);

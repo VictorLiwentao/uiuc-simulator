@@ -55,6 +55,16 @@ const MODULES = [
   () => import('./eng-quad-art.js'),
   // Boneyard Creek's terraced channel and bridges (the ground is cut away along ../creek.js)
   () => import('./boneyard-creek.js'),
+  // Public art, memorials and small historic structures, modelled from reference photos
+  () => import('./mammoth.js'),
+  () => import('./quad-details.js'),
+  () => import('./north-east-art.js'),
+  () => import('./south-art.js'),
+  // Campustown and Siebel Center for Design, modelled from reference photos
+  () => import('./siebel-design.js'),
+  () => import('./campustown.js'),
+  () => import('./campustown-more.js'),
+  () => import('./green-east.js'),
 ];
 
 export let LANDMARK_IDS = [];

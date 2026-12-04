@@ -268,34 +268,17 @@ export function build(kit) {
   for (let i = 0; i <= 6; i++) { const x = SB - 0.4 - i * (SB - ST - 0.6) / 6, y = (SB - x) / tr * rh; bx(St, x - 0.03, x + 0.03, y, y + 0.95, sz0 + 0.09, sz0 + 0.15); }
   // stepped planters climbing beside the stair, a low one in front of the terrace
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  // A clump of foliage: a slightly flattened ball with low-frequency lumps (deformed along each vertex's direction, so
-  // shared corners stay welded), a flatter underside, and soft ellipsoid normals so it shades like the game's trees.
-  function blob(r, x, y, z, sy = 0.8) {
-    const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, nrm = new Float32Array(p.count * 3);
-    const a1 = rnd() * 6.28, a2 = rnd() * 6.28, a3 = rnd() * 6.28, lo = -0.45;
-    for (let i = 0; i < p.count; i++) {
-      const vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i);
-      const f = 1 + 0.17 * Math.sin(3.1 * vx + a1) * Math.cos(2.7 * vz + a2) + 0.11 * Math.sin(3.7 * vy + 2.3 * vx + a3);
-      let py = vy * f; if (py < lo) py = lo + (py - lo) * 0.35;
-      p.setXYZ(i, x + vx * f * r, y + py * r * sy, z + vz * f * r);
-      // soft ellipsoid normal, jittered per corner so the clump shades in leafy patches
-      const hs = (k) => { const t = Math.sin(vx * 41.3 + vy * 17.9 + vz * 29.7 + k * 7.1 + a1) * 43758.5453; return t - Math.floor(t) - 0.5; };
-      const ex = vx + 0.85 * hs(1), ey = vy / sy + 0.85 * hs(2), ez = vz + 0.85 * hs(3), nl = Math.hypot(ex, ey, ez);
-      nrm[3 * i] = ex / nl; nrm[3 * i + 1] = ey / nl; nrm[3 * i + 2] = ez / nl;
-    }
-    g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3)); add(Cn, g);
-  }
   const pz0 = ZN - 1.6, pz1 = ZN + 0.35, tiers = [0.45, 0.9, 1.9, 2.9], TL = (SB - ST) / 4;
   // a concrete planter x0..x1, z0..z1; the soil and shrubs stop at sz1 (the stair overlaps the planter's back edge)
   const planter = (x0, x1, z0, z1, top, sz1 = z1) => {
     Cn.col = C.conc; bx(Cn, x0, x1, 0, top, z0, z1);
     Cn.col = C.soil; bx(Cn, x0 + 0.15, x1 - 0.15, top - 0.1, top + 0.035, z0 + 0.15, sz1 - 0.12);
-    Cn.col = C.shrub;
-    const L = Math.max(x1 - x0, z1 - z0), alongX = x1 - x0 >= z1 - z0, n = Math.max(2, Math.round(L / 1.3));
+    // leafy shrubs (kit.shrub: real leaf cards, lit and swayed like the trees) in a row along the planter
+    const L = Math.max(x1 - x0, z1 - z0), alongX = x1 - x0 >= z1 - z0, n = Math.max(2, Math.round(L / 1.1));
     for (let i = 0; i < n; i++) {
-      const t = (i + 0.5) / n, j = (rnd() - 0.5) * 0.4;
-      Cn.col = i % 2 ? C.shrub : C.leaf3;
-      blob(0.55 + 0.2 * rnd(), alongX ? x0 + t * (x1 - x0) : (x0 + x1) / 2 + j, top + 0.18, alongX ? (z0 + sz1) / 2 + j : z0 + t * (z1 - z0), 0.62);
+      const t = (i + 0.5) / n, j = (rnd() - 0.5) * 0.3;
+      kit.shrub(alongX ? x0 + t * (x1 - x0) : (x0 + x1) / 2 + j, top + 0.03, alongX ? (z0 + sz1) / 2 + j : z0 + t * (z1 - z0),
+        0.7 + 0.2 * rnd(), 1.15 + 0.2 * rnd(), i % 2 ? [1.0, 1.06, 0.88] : [0.9, 0.98, 0.88]);
     }
     kit.collideBox((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, 0, top);
   };

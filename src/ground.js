@@ -53,6 +53,9 @@ export function buildGround(world, scene, quality, terrain = null) {
     g.strokeStyle = RC[cls]; g.lineWidth = Math.max(1, (wdm / 10) * sx * 0.7);
     g.beginPath(); for (let i = 0; i < flat.length; i += 2) { const x = tx(flat[i] / 10), y = tz(flat[i + 1] / 10); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
   }
+  // storefront aprons: paved out to the kerb
+  g.fillStyle = '#b4ad9f';
+  for (const ap of storefrontAprons(world)) { pathPoly(ap.flat); g.fill(); }
   // building footprints darker (ground at the wall base)
   g.fillStyle = 'rgba(40,36,30,0.55)';
   for (const b of world.b) pathPoly(b[0]), g.fill();
@@ -298,6 +301,114 @@ export function waterMaterial() {
   return m;
 }
 
+// ---------------------------------------------------------------- storefront aprons
+// Commercial streets are paved from the building fronts out to the kerb (Green Street, downtown Champaign and Urbana),
+// not grass verges. Commercial ground is where the map has storefronts (street.shops: [ax, az, bx, bz, cat, name,
+// flags, h, front, bi], decimetres): every wall of a shop, and every wall of a non-residential building with four or
+// more storefronts within 60 m, that faces a through street within 12 m is paved out to the kerb. Houses, sheds and
+// halls keep their yards. Cached on the world: the grass keeps off them too.
+const NO_APRON = new Set(['house', 'farm', 'garage', 'industrial', 'sports', 'church', 'greenhouse']);
+export function storefrontAprons(world) {
+  if (world._aprons) return world._aprons;
+  const out = []; world._aprons = out;
+  const S = world.street; if (!S || !S.shops) return out;
+  // through streets (cls 0-1; alleys and parking aisles do not count), hashed for the kerb search
+  const G = 16, cells = new Map(), segs = [];
+  for (const [cls, wdm, flat] of world.roads) {
+    if (cls > 1) continue;
+    for (let i = 2; i < flat.length; i += 2) {
+      const x1 = flat[i - 2] / 10, z1 = flat[i - 1] / 10, x2 = flat[i] / 10, z2 = flat[i + 1] / 10, si = segs.length;
+      segs.push([x1, z1, x2, z2, wdm / 20]);
+      for (let gx = Math.floor((Math.min(x1, x2) - 8) / G); gx <= Math.floor((Math.max(x1, x2) + 8) / G); gx++)
+        for (let gz = Math.floor((Math.min(z1, z2) - 8) / G); gz <= Math.floor((Math.max(z1, z2) + 8) / G); gz++) {
+          const k = gx * 65536 + gz; (cells.get(k) || cells.set(k, []).get(k)).push(si);
+        }
+    }
+  }
+  const onStreet = (x, z) => {
+    const l = cells.get(Math.floor(x / G) * 65536 + Math.floor(z / G)); if (!l) return false;
+    for (const si of l) {
+      const [x1, z1, x2, z2, hw] = segs[si], sx = x2 - x1, sz = z2 - z1, l2 = sx * sx + sz * sz || 1e-9;
+      let t = ((x - x1) * sx + (z - z1) * sz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      if (Math.hypot(x1 + sx * t - x, z1 + sz * t - z) < hw) return true;
+    }
+    return false;
+  };
+  const kerb = (x, z, nx, nz, max) => { for (let t = 0.5; t <= max; t += 0.25) if (onStreet(x + nx * t, z + nz * t)) return t; return Infinity; };
+  const inside = (o, x, z) => { let c = false; for (let i = 0, j = o.length - 1; i < o.length; j = i++) { const a = o[i], b = o[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+  // storefronts per building, and a coarse grid of them for the commercial test
+  const shopsOf = new Map(), SG = 30, sgrid = new Map();
+  for (const s of S.shops) {
+    (shopsOf.get(s[9]) || shopsOf.set(s[9], []).get(s[9])).push(s);
+    const k = Math.floor(s[0] / 10 / SG) * 65536 + Math.floor(s[1] / 10 / SG); sgrid.set(k, (sgrid.get(k) || 0) + 1);
+  }
+  const shopsNear = (x, z) => { let n = 0; const gx = Math.floor(x / SG), gz = Math.floor(z / SG); for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) n += sgrid.get((gx + i) * 65536 + gz + j) || 0; return n; };
+  for (let bi = 0; bi < world.b.length; bi++) {
+    const b = world.b[bi]; if (typeof b[0][0] !== 'number') continue;
+    const A = world.arch[b[5]]; if (!A || NO_APRON.has(A.name)) continue;
+    const own = shopsOf.get(bi), o = ring(b[0]);
+    let cx = 0, cz = 0; for (const p of o) { cx += p[0]; cz += p[1]; } cx /= o.length; cz /= o.length;
+    if (!own && shopsNear(cx, cz) < 4) continue;
+    for (let i = 0; i < o.length; i++) {
+      const a = o[i], c = o[(i + 1) % o.length], dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz); if (L < 3) continue;
+      let nx = dz / L, nz = -dx / L;
+      if (inside(o, a[0] + dx * 0.5 + nx * 0.3, a[1] + dz * 0.5 + nz * 0.3)) { nx = -nx; nz = -nz; }
+      // the shops on this wall, if any: their clear distance is the fallback depth
+      let front = Infinity;
+      if (own) for (const s of own) {
+        const mx = (s[0] + s[2]) / 20 - a[0], mz = (s[1] + s[3]) / 20 - a[1], u = (mx * dx + mz * dz) / L;
+        if (u > -0.3 && u < L + 0.3 && Math.abs((mx * dz - mz * dx) / L) < 0.8) front = Math.min(front, s[8] / 10);
+      }
+      const ks = [0.1, 0.5, 0.9].map(f => kerb(a[0] + dx * f, a[1] + dz * f, nx, nz, 12)).sort((p, q) => p - q), k = ks[1];
+      let d;
+      if (k < 12 && k >= 1.0) d = k + 0.05;
+      else if (front >= 1.2 && front <= 9.5) d = front;
+      else continue;
+      const q = [a, c, [c[0] + nx * d, c[1] + nz * d], [a[0] + nx * d, a[1] + nz * d]];
+      out.push({ a, b: c, nx, nz, d, flat: q.flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]) });
+    }
+  }
+  // Pave the gaps between neighbouring storefronts on the same side of the street (passages, setbacks, the
+  // slivers between party walls): the sidewalk runs on unbroken, lawn only where there is no shopfront at all.
+  const n0 = out.length, AG = 24, agrid = new Map();
+  const ends = out.map(A => {
+    const tx = -A.nz, tz = A.nx, pa = A.a[0] * tx + A.a[1] * tz, pb = A.b[0] * tx + A.b[1] * tz;
+    return pa < pb ? [A.a, A.b] : [A.b, A.a];
+  });
+  for (let i = 0; i < n0; i++) for (const p of ends[i]) {
+    const k = Math.floor(p[0] / AG) * 65536 + Math.floor(p[1] / AG); (agrid.get(k) || agrid.set(k, []).get(k)).push(i);
+  }
+  for (let i = 0; i < n0; i++) {
+    const A = out[i], tx = -A.nz, tz = A.nx, p1 = ends[i][1];
+    let best = -1, bestAlong = 14;
+    const gx0 = Math.floor(p1[0] / AG), gz0 = Math.floor(p1[1] / AG);
+    for (let gi = -1; gi <= 1; gi++) for (let gj = -1; gj <= 1; gj++) for (const j of agrid.get((gx0 + gi) * 65536 + gz0 + gj) || []) {
+      if (j === i) continue;
+      const B = out[j]; if (A.nx * B.nx + A.nz * B.nz < 0.97) continue;
+      const p0 = ends[j][0], gx = p0[0] - p1[0], gz = p0[1] - p1[1];
+      const along = gx * tx + gz * tz, off = gx * A.nx + gz * A.nz;
+      if (along < 0.15 || along >= bestAlong || Math.abs(off) > 1.5) continue;
+      // both reach the same kerb line
+      if (Math.abs(off + B.d - A.d) > 1.2) continue;
+      best = j; bestAlong = along;
+    }
+    if (best < 0) continue;
+    const p0 = ends[best][0], mx = (p1[0] + p0[0]) / 2, mz = (p1[1] + p0[1]) / 2;
+    // never across a through street
+    let cross = false;
+    for (const f of [0.15, 0.5, 0.85]) {
+      const sx = p1[0] + (p0[0] - p1[0]) * f, sz = p1[1] + (p0[1] - p1[1]) * f;
+      if (onStreet(sx + A.nx * 0.5, sz + A.nz * 0.5)) cross = true;
+    }
+    if (cross) continue;
+    const k = kerb(mx, mz, A.nx, A.nz, 12), want = (A.d + out[best].d) / 2;
+    const d = k < 12 && Math.abs(k + 0.05 - want) < 1.5 ? k + 0.05 : Math.min(A.d, out[best].d);
+    const q = [p1, p0, [p0[0] + A.nx * d, p0[1] + A.nz * d], [p1[0] + A.nx * d, p1[1] + A.nz * d]];
+    out.push({ a: p1, b: p0, nx: A.nx, nz: A.nz, d, gap: true, flat: q.flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]) });
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------- road and path ribbons
 // cls: 0 major, 1 residential, 2 service, 3 pedestrian, 4 footway, 5 cycleway, 6 steps, 7 gravel track, 8 crossing
 function buildRoads(world, scene, TR) {
@@ -311,7 +422,12 @@ function buildRoads(world, scene, TR) {
     const hw = wdm / 20;
     const mx = pts[0][0], mz = pts[0][1];
     const c = add(`${Math.floor(mx / CH)},${Math.floor(mz / CH)}`);
-    ribbon(c, pts, hw, cls, LIFT[cls]);
+    ribbon(c, pts, hw, cls, LIFT[cls], TR);
+  }
+  // storefront aprons: one wide ribbon down the middle of each, its +1 side at the kerb
+  for (const ap of storefrontAprons(world)) {
+    const h = ap.d / 2, pts = densify(TR, [[ap.a[0] + ap.nx * h, ap.a[1] + ap.nz * h], [ap.b[0] + ap.nx * h, ap.b[1] + ap.nz * h]]);
+    const c = add(`${Math.floor(pts[0][0] / CH)},${Math.floor(pts[0][1] / CH)}`); ribbon(c, pts, h, 11, 0.045, TR);
   }
   const creek = creekChannel(world);
   for (const [wi, [wdm, flat]] of world.water.entries()) {
@@ -342,9 +458,53 @@ function buildRoads(world, scene, TR) {
   return group;
 }
 
-function ribbon(c, pts, hw, cls, lift) {
+// The fine ground grid's own surface at (x, z): vertices on elevation texel centres, each cell split along the diagonal
+// from (x0, z1) to (x1, z0) as PlaneGeometry does. Inside a cell it can sit above the bilinear height that a ribbon
+// vertex gets, by up to a quarter of the cell's twist (several cm on a crowned street).
+function gridH(TR, x, z) {
+  const D = TR.dx, fx = (x - TR.x0) / D - 0.5, fz = (z - TR.z0) / D - 0.5, ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz;
+  const c = (i, j) => TR.height(TR.x0 + (i + 0.5) * D, TR.z0 + (j + 0.5) * D);
+  const h00 = c(ix, iz), h10 = c(ix + 1, iz), h01 = c(ix, iz + 1), h11 = c(ix + 1, iz + 1);
+  return u + v <= 1 ? h00 + (h10 - h00) * u + (h01 - h00) * v : h11 + (h01 - h11) * (1 - u) + (h10 - h11) * (1 - v);
+}
+
+// A ribbon along pts, hw either side. On real terrain wide ribbons are split into columns (~2.5 m) so they follow the
+// land across, and every vertex is raised by however far the ground grid sits above the bilinear height there, so the
+// ground never shows through near the kerbs.
+function ribbon(c, pts, hw, cls, lift, TR = null) {
+  const cols = TR && hw > 1.6 ? Math.ceil(hw * 2 / 2.5) : 1, S = cols + 1;
+  // wide ribbons on terrain also get a row every half grid cell along their length: the ground grid folds between
+  // its samples, and a long straight span would otherwise dip under a fold mid-way and show lawn through the asphalt
+  if (cols > 1) {
+    // how far the grid rises above a straight span between two rows (sampled along each column line every ~1.5 m)
+    const over = (ax, az, bx, bz, nx, nz) => {
+      let worst = 0;
+      const L = Math.hypot(bx - ax, bz - az), m = Math.max(2, Math.ceil(L / 1.5));
+      for (let j = 0; j <= cols; j++) {
+        const ac = -1 + 2 * j / cols, ox = -nx * hw * ac, oz = -nz * hw * ac;
+        const x0 = ax + ox, z0 = az + oz, x1 = bx + ox, z1 = bz + oz;
+        const h0 = Math.max(gridH(TR, x0, z0), TR.height(x0, z0)), h1 = Math.max(gridH(TR, x1, z1), TR.height(x1, z1));
+        for (let s = 1; s < m; s++) {
+          const f = s / m, x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f;
+          worst = Math.max(worst, gridH(TR, x, z) - (h0 + (h1 - h0) * f));
+        }
+      }
+      return worst * (TR.k || 1);
+    };
+    const fine = [pts[0]];
+    const split = (ax, az, bx, bz, d) => {
+      const L = Math.hypot(bx - ax, bz - az); if (d > 5 || L < 1.5) return;
+      const nx = -(bz - az) / L, nz = (bx - ax) / L;
+      if (over(ax, az, bx, bz, nx, nz) < lift * 0.8) return;
+      const mx = (ax + bx) / 2, mz = (az + bz) / 2;
+      split(ax, az, mx, mz, d + 1); fine.push([mx, mz]); split(mx, mz, bx, bz, d + 1);
+    };
+    for (let i = 1; i < pts.length; i++) { split(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], 0); fine.push(pts[i]); }
+    pts = fine;
+  }
   const n = pts.length;
   const base = c.pos.length / 3;
+  const k = TR ? TR.k || 1 : 0;
   let along = 0;
   for (let i = 0; i < n; i++) {
     const p = pts[i];
@@ -358,15 +518,18 @@ function ribbon(c, pts, hw, cls, lift) {
     const cosHalf = Math.max(0.35, nx * -d1z + nz * d1x);
     const m = hw / cosHalf;
     if (i > 0) along += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
-    c.pos.push(p[0] + nx * m, lift, p[1] + nz * m, p[0] - nx * m, lift, p[1] - nz * m);
-    c.road.push(along, -1, cls, hw * 2, along, 1, cls, hw * 2);
+    for (let j = 0; j < S; j++) {
+      const ac = -1 + 2 * j / cols, x = p[0] - nx * m * ac, z = p[1] - nz * m * ac;
+      const up = TR ? Math.max(0, gridH(TR, x, z) - TR.height(x, z)) * k : 0;
+      c.pos.push(x, lift + up, z);
+      c.road.push(along, ac, cls, hw * 2);
+    }
     if (i > 0) {
-      const v = base + i * 2;
-      // winding so faces point up (+y)
-      c.idx.push(v - 2, v, v - 1, v - 1, v, v + 1);
+      const v0 = base + (i - 1) * S, v1 = base + i * S;
+      for (let j = 0; j < cols; j++) c.idx.push(v0 + j, v1 + j, v0 + j + 1, v0 + j + 1, v1 + j, v1 + j + 1);
     }
   }
-  // winding is up-facing by construction (left = tangent rotated +90 deg); the material is double-sided anyway
+  // the material is double-sided, so winding does not matter
 }
 
 function roadMaterial() {
@@ -409,6 +572,17 @@ function roadMaterial() {
           c *= 0.9 + 0.15 * fbm3(vRW.xz * 1.5);
           if (edge < 0.08) c *= 0.85;
           if (k == 6) { float st = fract(along / 0.33); c *= 0.8 + 0.25 * smoothstep(0.0, 0.2, st); }
+        } else if (k == 11) {
+          // storefront apron: scored concrete squares, a band of brick pavers along the kerb with the street trees in it
+          c = vec3(0.5, 0.47, 0.42);
+          float js = 1.0 - smoothstep(0.0, 0.03, max(abs(fract(along / 1.5) - 0.5), abs(fract((ax + 0.75) / 1.5) - 0.5)) - 0.48);
+          c *= (1.0 - 0.25 * js * aa) * (0.9 + 0.15 * fbm3(vRW.xz * 1.5));
+          float ke = edge;                       // from the kerb
+          if (across > 0.0 && ke < 1.1 && w > 3.2) {
+            vec2 pv = fract(vec2(along / 0.2, ke / 0.1)); float j = max(1.0 - smoothstep(0.0, 0.08, pv.x), 1.0 - smoothstep(0.0, 0.12, pv.y));
+            c = vec3(0.34, 0.17, 0.12) * (0.85 + 0.3 * hash12(floor(vec2(along / 0.2, ke / 0.1)))) * (1.0 - 0.3 * j * aa);
+            if (ke > 1.0 || ke < 0.15) c = vec3(0.45, 0.43, 0.4);
+          }
         } else if (k == 5) {
           c = vec3(0.075, 0.075, 0.078) * (0.9 + 0.2 * fbm3(vRW.xz * 0.5));
           float mid = step(abs(ax), 0.06) * step(0.5, fract(along / 4.0)); c = mix(c, vec3(0.7, 0.6, 0.1), mid * aa);
@@ -427,7 +601,7 @@ function roadMaterial() {
         }
         // photo grain and relief: asphalt on streets and drives, cast concrete on walks
         vec3 rN = vec3(0.0);
-        if (uTexOn > 0.001 && (k <= 2 || k == 5 || k == 4 || k == 6)) {
+        if (uTexOn > 0.001 && (k <= 2 || k == 5 || k == 4 || k == 6 || k == 11)) {
           bool asph = k <= 2 || k == 5;
           int L = asph ? 5 : 4;
           float tk = uTexOn * (asph ? 1.0 : 0.75);
@@ -439,7 +613,7 @@ function roadMaterial() {
           rN = vec3(nr.x, 0.0, -nr.y) * tk * (asph ? 0.9 : 0.6);
         }
         // plowed streets keep snow at the curbs; sidewalks are shovelled down the middle
-        float cover = k <= 2 ? 0.25 + 0.7 * (1.0 - smoothstep(0.0, 1.4, edge)) : (k == 4 || k == 6) ? 0.35 + 0.5 * (1.0 - smoothstep(0.0, 0.5, edge)) : k == 8 ? 0.3 : 0.9;
+        float cover = k <= 2 ? 0.25 + 0.7 * (1.0 - smoothstep(0.0, 1.4, edge)) : (k == 4 || k == 6 || k == 11) ? 0.35 + 0.5 * (1.0 - smoothstep(0.0, 0.5, edge)) : k == 8 ? 0.3 : 0.9;
         c = weatherSurface(c, rr, vRW.xz, 1.0, cover);
         diffuseColor.rgb = c;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rr;')

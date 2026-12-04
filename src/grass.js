@@ -13,6 +13,7 @@ import { U, fogify } from './env.js';
 import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
 import { parkingStrips } from './streetlife.js';
 import { creekChannel } from './creek.js';
+import { storefrontAprons } from './ground.js';
 
 const PRESETS = {
   high: {
@@ -394,6 +395,7 @@ function landmarkFootprints(game) {
   const out = [], L = game.landmarks && game.landmarks.list;
   const creek = creekChannel(game.world); if (creek) out.push(creek.flat);   // the sunken creek channel
   if (game.buildings && game.buildings.walks) out.push(...game.buildings.walks);   // entrance steps, ramps and walks
+  for (const ap of storefrontAprons(game.world)) out.push(ap.flat);                // paved shop fronts out to the kerb
   if (!L) return out;
   for (const lm of L) {
     if (!lm.object) continue;
