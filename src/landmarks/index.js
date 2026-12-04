@@ -46,6 +46,13 @@ const MODULES = [
   () => import('./huff-hall.js'),
   () => import('./observatory.js'),
   () => import('./carillon.js'),
+  // Engineering Quad, modelled from reference photos
+  () => import('./cif.js'),
+  () => import('./digital-computer-lab.js'),
+  () => import('./newmark-lab.js'),
+  () => import('./mntl.js'),
+  () => import('./ncsa.js'),
+  () => import('./eng-quad-art.js'),
 ];
 
 export let LANDMARK_IDS = [];
