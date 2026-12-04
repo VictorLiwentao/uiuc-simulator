@@ -29,6 +29,8 @@ const ARCH_MAT = { campus_brick: 0, campus_brick_arched: 0, tan_brick: 0, limest
 // door kind per archetype: 1 house door, 2 institutional double door (canopy + steps), 3 shop door, 4 garage door
 const DOOR = { house: 1, farm: 1, garage: 4, industrial: 4, commercial: 3, apartments: 2, dorm_brick: 2, church: 2, sports: 2,
   campus_brick: 2, campus_brick_arched: 2, tan_brick: 2, limestone: 2, modern_glass: 2, modern_brick: 2, concrete: 2 };
+// traditional campus styles: classical entrances, dormers and chimneys on their hipped roofs
+const TRAD = { campus_brick: 1, campus_brick_arched: 1, tan_brick: 1, limestone: 1 };
 const HOUSE_BRICK = ['#8e4a37', '#9b5b45', '#7f4a3b', '#a56b52', '#86503f', '#b07a5a'];
 // detail colours (sRGB bytes) and codes for the detail shader
 const C_UNIT = [170, 172, 170], C_UNIT2 = [138, 144, 148], C_VENT = [70, 72, 74], C_CONC = [172, 167, 158], C_CAP = [104, 102, 98],
@@ -234,8 +236,54 @@ function insetRing(r, d) {
   }
   return out;
 }
+// Dormers along the slopes of a traditional hipped roof (painted cheeks and front, a dark sash with a cross bar, a small
+// gabled cap) and brick chimneys standing on the roof's flat top near the ends of its longest run.
+// d: the roof's horizontal run (inset of the flat top), slope 0.62; X: { dormers, sp, chimneys, cheek, glass, roof, brick, cap, rnd }
+function roofDormers(D, outer, inner, eave, d, X) {
+  const k = 0.62, t0 = Math.max(0.55, d * 0.2), hd = Math.min(1.65, (d - t0 - 0.35) * k);
+  if (X.dormers && hd > 1.0) {
+    const wd = 1.45, t1 = t0 + hd / k + 0.15, sp = X.sp, m = t1 + wd / 2 + 0.5;
+    const yf = eave + t0 * k, y1 = yf + hd, hx = wd / 2 + 0.16, rv = 0.6, lx = Math.hypot(hx, rv);
+    for (let i = 0; i < outer.length; i++) {
+      const a = outer[i], b = outer[(i + 1) % outer.length];
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (L < 2 * m + 0.5) continue;
+      const ax = (b[0] - a[0]) / L, az = (b[1] - a[1]) / L;
+      const P = (uu, t) => [a[0] + ax * uu - az * t, a[1] + az * uu + ax * t];   // t: inward from the wall line
+      const nD = Math.floor((L - 2 * m) / sp) + 1, u0 = (L - (nD - 1) * sp) / 2;
+      for (let j = 0; j < nD; j++) {
+        const uu = u0 + j * sp;
+        let c = P(uu, (t0 + t1) / 2);
+        D.far.up(c[0], yf - 0.3, c[1], ax, az, wd, hd + 0.3, t1 - t0, X.cheek, K_PAINT);
+        D.near.up(c[0], y1, c[1], ax, az, wd * 0.5, 0.27, t1 - t0, X.cheek, K_PAINT);
+        c = P(uu, t0 - 0.03);
+        D.near.up(c[0], yf + 0.22, c[1], ax, az, wd - 0.46, hd - 0.42, 0.06, X.glass, K_DARK);
+        c = P(uu, t0 - 0.05);
+        D.near.up(c[0], yf + 0.22, c[1], ax, az, 0.06, hd - 0.42, 0.05, X.cheek, K_PAINT);
+        D.near.up(c[0], yf + 0.22 + (hd - 0.42) * 0.55, c[1], ax, az, wd - 0.46, 0.05, 0.05, X.cheek, K_PAINT);
+        for (const sg of [-1, 1]) {
+          const Xv = [ax * sg * hx, -rv, az * sg * hx], Yn = [ax * sg * rv / lx, hx / lx, az * sg * rv / lx];
+          c = P(uu + sg * hx / 2, (t0 - 0.18 + t1) / 2);
+          D.far.add(c[0] + Yn[0] * 0.06, y1 - 0.04 + rv / 2 + Yn[1] * 0.06, c[1] + Yn[2] * 0.06, Xv, Yn.map(v => v * 0.12), t1 - t0 + 0.18, X.roof, K_ROOF);
+        }
+      }
+    }
+  }
+  if (!X.chimneys) return;
+  let bi = 0, bl = 0;
+  for (let i = 0; i < inner.length; i++) { const p = inner[i], q = inner[(i + 1) % inner.length]; const l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > bl) { bl = l; bi = i; } }
+  if (bl < 6) return;
+  const p = inner[bi], q = inner[(bi + 1) % inner.length], ax = (q[0] - p[0]) / bl, az = (q[1] - p[1]) / bl;
+  const yt = eave + d * k, top = yt + 1.5 + X.rnd() * 0.6;
+  for (const t of bl > 45 ? [0.1, 0.36, 0.64, 0.9] : [0.12, 0.88]) {
+    const x = p[0] + ax * bl * t - az * 1.1, z = p[1] + az * bl * t + ax * 1.1;
+    D.far.up(x, yt - 0.6, z, ax, az, 2.1, top - yt + 0.6, 0.85, X.brick, K_BRICK);
+    D.near.up(x, top, z, ax, az, 2.3, 0.16, 1.05, X.cap, K_STONE);
+  }
+}
+
 // Hipped roof that follows any footprint: slopes from the eave up to an inset ring, flat on top.
-function hipRingRoof(B, outer, eave, s, D, fascia) {
+function hipRingRoof(B, outer, eave, s, D, fascia, X = null) {
   const A0 = Math.abs(ringArea(outer));
   let d = Math.min(6, Math.sqrt(A0) * 0.16), inner = null;
   for (let tries = 0; tries < 4 && d > 1.2; tries++, d *= 0.7) {
@@ -267,6 +315,7 @@ function hipRingRoof(B, outer, eave, s, D, fascia) {
     if (D && L > 0.5) D.far.up((a[0] + b[0]) / 2, yo - 0.22, (a[2] + b[2]) / 2, ux / L, uz / L, L + 0.1, 0.22, 0.16, fascia, K_PAINT);
   }
   flatRoof(B, inner, [], yt, s, -1);
+  if (X && D && d >= 3.4) roofDormers(D, outer, inner, eave, d, X);
   // soffit
   const sof = { wall: s.wall, trim: s.trim, roof: s.roof, win: s.win, info: [0, yo, 0, -1], door: NODOOR };
   for (let i = 0; i < outer.length; i++) {
@@ -478,6 +527,62 @@ function entrance(D, d, yb, opt) {
   }
 }
 
+// Classical entrance for traditional campus buildings, in dressed stone: pilasters, an entablature and a pediment
+// framing the door, or (on long fronts) a pedimented portico on four columns with a stone platform and steps. It is kept
+// under the second-floor sills (top); the facade shader leaves the bays beside the door blank (door kind 6).
+function frontispiece(D, d, yb, o) {
+  const { a, ax, az, nx, nz, u, L } = d;
+  const at = (uu, off) => [a[0] + ax * uu + nx * off, a[1] + az * uu + nz * off];
+  const portico = o.portico, half = portico ? 3.5 : 2.05, pw = portico ? 0.62 : 0.45, pd = portico ? 0.62 : 0.24;
+  if (u - half - 1.2 < 0 || u + half + 1.2 > L) return false;
+  const yE = Math.min(o.top - 1.55, yb + (portico ? 4.4 : 3.95));      // underside of the entablature
+  if (yE < yb + 3.3) return false;
+  const S = o.stone, S2 = jitter(o.stone, 0.62, 0.1), off = portico ? 2.6 : pd / 2;
+  for (const cu of portico ? [-half, -half / 3, half / 3, half] : [-half, half]) {
+    const c = at(u + cu, off);
+    D.far.up(c[0], yb, c[1], ax, az, pw, yE - yb, pd, S, K_STONE);                     // shaft
+    D.near.up(c[0], yb, c[1], ax, az, pw + 0.18, 0.34, pd + 0.18, S2, K_STONE);         // plinth
+    D.near.up(c[0], yE - 0.26, c[1], ax, az, pw + 0.2, 0.26, pd + 0.2, S2, K_STONE);    // capital
+  }
+  const W = 2 * half + pw + 0.5, dep = portico ? off + pd / 2 + 0.25 : 0.5;
+  let c = at(u, dep / 2);
+  D.far.up(c[0], yE, c[1], ax, az, W, 0.62, dep, S, K_STONE);                          // architrave + frieze
+  c = at(u, (dep + 0.16) / 2);
+  D.far.up(c[0], yE + 0.62, c[1], ax, az, W + 0.3, 0.17, dep + 0.16, S2, K_STONE);     // cornice
+  // pediment: a stepped tympanum (reads as a triangle) under two raking cornices
+  const yP = yE + 0.79, Hp = Math.min(W * 0.21, o.top - yP - 0.12);
+  if (Hp > 0.55) {
+    const k = 7, td = portico ? 0.3 : 0.26, tOff = portico ? dep - td / 2 - 0.05 : td / 2;
+    for (let i = 0; i < k; i++) {
+      c = at(u, tOff);
+      D.far.up(c[0], yP + i * Hp / k, c[1], ax, az, (W - 0.2) * (1 - (i + 0.6) / k), Hp / k + 0.01, td, S, K_STONE);
+    }
+    const hx = W / 2 + 0.15, lx = Math.hypot(hx, Hp + 0.05);
+    for (const sg of [-1, 1]) {
+      const X = [ax * sg * hx, -(Hp + 0.05), az * sg * hx];                             // ridge to eave
+      const Y = [ax * sg * (Hp + 0.05) / lx, hx / lx, az * sg * (Hp + 0.05) / lx];      // up, normal to the slope
+      const ru = u + sg * hx / 2, ry = yP + (Hp + 0.05) / 2;
+      const rd = portico ? dep + 0.16 : 0.42;
+      c = at(ru, rd / 2);
+      D.far.add(c[0] + Y[0] * 0.1, ry + Y[1] * 0.1, c[1] + Y[2] * 0.1, X, Y.map(v => v * 0.2), rd, S2, K_STONE);
+      if (portico) {   // roof over the portico, behind the raking cornice
+        c = at(ru, (dep + 0.1) / 2);
+        D.far.add(c[0] + Y[0] * 0.24, ry + Y[1] * 0.24, c[1] + Y[2] * 0.24, X, Y.map(v => v * 0.12), dep + 0.1, o.roof, K_ROOF);
+      }
+    }
+  }
+  // platform and steps: a portico stands on a stone deck, a frontispiece on a short flight
+  if (yb < 0.1) return true;
+  const n = Math.max(1, Math.round(yb / 0.15)), rise = yb / n;
+  const deck = portico ? off + pd / 2 + 0.6 : 1.1, sw = portico ? W + 0.5 : 2 * half + pw - 0.3;
+  for (let i = 0; i < n; i++) {
+    const dd = deck + i * 0.36;
+    c = at(u, dd / 2);
+    D.near.up(c[0], 0, c[1], ax, az, sw, yb - i * rise, dd, o.step, K_STONE);
+  }
+  return true;
+}
+
 export function buildBuildings(world, scene, hiddenIds = new Set()) {
   const arch = world.arch;
   const chunks = new Map(), details = new Map();
@@ -530,7 +635,16 @@ export function buildBuildings(world, scene, hiddenIds = new Set()) {
         if (dk === 1 && isHouse && h < 13 && door.L >= 4 && rnd() < 0.72) porch(D, door, rnd, roofRgb, eave);
         else if (dk === 2 && door.L >= 4.5) {
           const masonry = matCode < 1.5, modern = A.win[2] >= 2;
-          entrance(D, door, yb, { resid: A.name === 'apartments' || A.name === 'dorm_brick',
+          // traditional campus buildings: a stone frontispiece or portico, kept under the second-floor sills
+          let classical = false;
+          if (TRAD[A.name] && masonry && win[2] < 2 && h >= 9 && door.L >= 10 && rnd() < 0.85) {
+            const fb = mh + base, avail = eave - 0.95 - fb, nfl = Math.max(1, Math.floor(avail / floor + 0.35)), fhs = avail / nfl;
+            const top = nfl >= 2 ? fb + fhs + Math.max(0.85, fhs * 0.22) : eave - 1.0;
+            classical = frontispiece(D, door, yb, { top, portico: door.L >= 22 && nfl >= 2 && rnd() < 0.35,
+              stone: A.name === 'limestone' ? jitter(trim, 0.6, 0.06) : trim, step: jitter(trim, 0.4, 0.1), roof: roofRgb });
+            if (classical) doorAttr = [doorAttr[0], 6];
+          }
+          if (!classical) entrance(D, door, yb, { resid: A.name === 'apartments' || A.name === 'dorm_brick',
             canopy: masonry && !modern ? trim : C_DARKM, canopyK: masonry && !modern ? K_STONE : K_DARK,
             step: masonry ? jitter(trim, 0.4, 0.1) : C_CONC, stepK: masonry ? K_STONE : K_CONC });
         }
@@ -549,7 +663,10 @@ export function buildBuildings(world, scene, hiddenIds = new Set()) {
       flatRoof(B, outer, holes, eave - 0.05, s);   // ceiling so gaps between footprint and roof never show sky
     } else if (roofCode === 4 && holes.length === 0 && outer.length <= 80) {
       // h is the eave here; the hipped roof sits on top
-      if (!hipRingRoof(B, outer, h, s, D, fascia)) flat = true;
+      const X = TRAD[A.name] && matCode < 1.5 && win[2] < 2 && h >= 8 ? {
+        dormers: hash(id + 'dm') < 0.6, sp: Math.max(3.2, (hash(id + 'sp') < 0.5 ? 1 : 2) * win[1]), chimneys: hash(id + 'ch') < 0.7,
+        cheek: hash(id + 'ck') < 0.75 ? C_WHITE : trim, glass: [26, 30, 33], roof: roofRgb, brick: wall, cap: trim, rnd } : null;
+      if (!hipRingRoof(B, outer, h, s, D, fascia, X)) flat = true;
     } else if (roofCode === 3) {
       domeRoof(B, outer, h, s, A.name === 'concrete' ? 0.2 : 0.45);
     } else flat = true;
@@ -798,6 +915,8 @@ void facadeCore(float fw, float fwY, float fwr, out vec3 alb, out float rough, o
   float matk = floor(vWin.w / 10.0 + 0.001), type = vWin.w - matk * 10.0;
   float base = vInfo.x, eave = vInfo.y, segL = vInfo.z, seed = vInfo.w;
   float dk = vFac.w, du = vFac.z;
+  bool fronti = dk > 5.5 && dk < 6.5;     // institutional door inside a stone frontispiece or portico (instanced)
+  if (fronti) dk = 2.0;
   bool gable = eave > 500.0;
   if (gable) eave -= 1000.0;
   bool masonry = matk < 1.5;
@@ -925,7 +1044,7 @@ void facadeCore(float fw, float fwY, float fwr, out vec3 alb, out float rough, o
   float fl = floor(fy / fh), ly = fy - fl * fh;
   bool shop = type > 5.5 && fl < 0.5 && base < 2.0;
   if (campus && nfl > 1.5 && fract(seed * 5.1) < 0.6 && abs(fy - fh - 0.06) < 0.1) { alb = trimC; fBump = vec3(0.0); return; }  // belt course
-  if (campus && segL > 6.0 && fract(seed * 2.3) < 0.4) {                                                             // quoins
+  if (campus && segL > 6.0 && fract(seed * 2.3) < 0.65) {                                                            // quoins
     float qr = floor(fy / 0.45);
     if (min(u, segL - u) < (mod(qr, 2.0) < 0.5 ? 0.6 : 0.38)) { alb = trimC * (fract(fy / 0.45) < 0.05 ? 0.75 : 0.98); fBump = vec3(0.0); return; }
   }
@@ -952,10 +1071,14 @@ void facadeCore(float fw, float fwY, float fwr, out vec3 alb, out float rough, o
     float off = (segL - nb * sp) * 0.5, bu = u - off, bi = floor(bu / sp);
     gFrac = ww * (hh - sill) / (sp * fh);
     if (bi < 0.0 || bi >= nb) return;
-    if (dk > 0.5 && fl < 0.5 && abs(off + (bi + 0.5) * sp - du) < hw + dw * 0.5 + sw + 0.25) return;
+    if (dk > 0.5 && fl < 0.5 && abs(off + (bi + 0.5) * sp - du) < hw + dw * 0.5 + sw + 0.25 + (fronti ? 1.25 : 0.0)) return;
     px = bu - bi * sp - sp * 0.5; op = vec4(-hw, hw, sill, hh); roomI = bi; rcx = 0.0; rw = sp * 0.5;
     rd = resid ? 4.0 : 6.0; recess = masonry ? 0.2 : 0.1; kind = resid ? 1.0 : 0.0;
     if (type > 0.5 && type < 1.5) ar = hw;
+    else if (campus) {                  // per building: round-arched ground-floor windows, or an arched top storey
+      float av = fract(seed * 6.7);
+      if ((av < 0.28 && fl < 0.5) || (av > 0.28 && av < 0.46 && nfl > 2.5 && fl > nfl - 1.5)) ar = hw;
+    }
   }
   vec2 p = vec2(px, ly);
   if (!inOpen(p, op, ar)) {

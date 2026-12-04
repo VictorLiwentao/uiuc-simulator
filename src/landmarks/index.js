@@ -28,6 +28,24 @@ const MODULES = [
   () => import('./natural-history.js'),
   () => import('./smith-hall.js'),
   () => import('./gregory-hall.js'),
+  // Rest of campus, modelled from reference photos
+  () => import('./armory.js'),
+  () => import('./engineering-hall.js'),
+  () => import('./kenney-gym.js'),
+  () => import('./talbot-lab.js'),
+  () => import('./mumford-hall.js'),
+  () => import('./kinley-hall.js'),
+  () => import('./psychology-building.js'),
+  () => import('./lclb.js'),
+  () => import('./everitt-lab.js'),
+  () => import('./mech-eng-lab.js'),
+  () => import('./mseb.js'),
+  () => import('./loomis-lab.js'),
+  () => import('./roger-adams-lab.js'),
+  () => import('./architecture-building.js'),
+  () => import('./huff-hall.js'),
+  () => import('./observatory.js'),
+  () => import('./carillon.js'),
 ];
 
 export let LANDMARK_IDS = [];

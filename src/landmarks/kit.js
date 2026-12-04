@@ -4,6 +4,48 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { landmarkMaterial, PALETTE } from '../materials.js';
 import { ring } from '../data.js';
 
+// Earcut (ShapeUtils.triangulateShape) can leave a vertex lying on another triangle's edge (a T-junction), e.g. where a
+// row of windows shares one sill line or a grid of openings lines up on a diagonal. Float error along such an edge then
+// opens hairline cracks that sparkle against the sky. Landmark walls are full of them, so shapes with holes have every
+// such triangle split at the vertex (index space only: positions are untouched, winding is kept).
+function splitTJunctions(P, faces) {
+  const n = P.length, ord = Array.from({ length: n }, (_, i) => i).sort((i, j) => P[i].x - P[j].x), xs = ord.map(i => P[i].x);
+  const lower = (v) => { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (xs[m] < v) lo = m + 1; else hi = m; } return lo; };
+  const onEdge = (ia, ib) => {
+    const a = P[ia], b = P[ib], dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
+    if (L2 < 1e-12) return -1;
+    const L = Math.sqrt(L2), eps = 1e-5, y0 = Math.min(a.y, b.y) - eps, y1 = Math.max(a.y, b.y) + eps, x1 = Math.max(a.x, b.x) + eps;
+    for (let s = lower(Math.min(a.x, b.x) - eps); s < n && xs[s] <= x1; s++) {
+      const k = ord[s]; if (k === ia || k === ib) continue;
+      const q = P[k]; if (q.y < y0 || q.y > y1) continue;
+      const t = ((q.x - a.x) * dx + (q.y - a.y) * dy) / L2;
+      if (t * L > eps && (1 - t) * L > eps && Math.abs((q.x - a.x) * dy - (q.y - a.y) * dx) < eps * L) return k;
+    }
+    return -1;
+  };
+  const out = [], stack = faces.slice();
+  let budget = faces.length * 6 + 64;
+  while (stack.length) {
+    const f = stack.pop();
+    let done = false;
+    for (let e = 0; e < 3 && !done && budget > 0; e++) {
+      const k = onEdge(f[e], f[(e + 1) % 3]);
+      if (k >= 0) { stack.push([f[e], k, f[(e + 2) % 3]], [k, f[(e + 1) % 3], f[(e + 2) % 3]]); budget--; done = true; }
+    }
+    if (!done) out.push(f);
+  }
+  return out;
+}
+const triangulate0 = THREE.ShapeUtils.triangulateShape;
+if (!triangulate0.splitsTJ) {
+  const triangulate = function (contour, holes) {
+    const faces = triangulate0.call(this, contour, holes);
+    return holes.length ? splitTJunctions(contour.concat(...holes), faces) : faces;
+  };
+  triangulate.splitsTJ = true;
+  THREE.ShapeUtils.triangulateShape = triangulate;
+}
+
 export function makeKit(ctx) {
   const { world, buildings, collision } = ctx;
   const byId = new Map(buildings.records.map(r => [r.id, r]));

@@ -139,6 +139,8 @@ srcs += [("relation", i, r["tags"]) for i, r in rels.items() if "building" in r[
 for kind, oid, tags in srcs:
     btype = tags.get("building")
     if btype in SKIP_B or tags.get("location") == "underground": continue
+    # bus shelters are drawn with the MTD stops; picnic shelters and gazebos are open roofs, not boxes
+    if tags.get("amenity") == "shelter": continue
     if kind == "way" and "building:part" in tags and btype is None: continue
     for outer, holes in polys_of(kind, oid):
         o = simplify_ring(outer, 0.5)
@@ -171,6 +173,9 @@ for kind, oid, tags in srcs:
             elif btype in ("house", "detached", "semidetached_house", "residential", "terrace"): h = 7.0
             elif btype in ("garage", "garages", "shed", "kiosk", "hut", "carport"): h = 3.4
             elif btype in ("warehouse", "industrial", "farm_auxiliary", "barn"): h = 8.5
+            # untyped (building=yes) footprints sized like a shed or a house get that height, not an office block's
+            elif arch_name == "garage": h = 3.4
+            elif arch_name == "house": h = 7.0 if a < 200 else 8.5
             elif btype == "apartments": h = min(10 + math.sqrt(a) / 8, 16)
             else: h = min(9 + math.sqrt(a) / 6, 19)
         roof = tags.get("roof:shape") or st.get("roof") or arch.get("roof", "flat")
