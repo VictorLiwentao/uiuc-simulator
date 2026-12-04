@@ -11,8 +11,8 @@
 //    forward, right arm raised high with a gold panel engraved with a ripple / fingerprint pattern, a tablet in her
 //    left hand; on stacked, rotated black granite blocks (PIONEERING / INNOVATIVE / CONFIDENT) on a small paved
 //    plaza beside the east wall of the Holonyak Micro and Nanotechnology Lab, facing the walk to Newmark Lab.
-//  - The three bronze posts on the Siebel Center courtyard lawn: warm brown spindles with a pale band, capped with
-//    flat rounded slabs like tees, in front of the brick plinth with the outdoor stair.
+//  - "House of Imagination" (Howard Ben Tré): three bronze posts in the round plaza on the Siebel Center courtyard
+//    lawn: warm brown spindles with a pale band, capped with flat rounded slabs like tees.
 // Four meshes: painted bronze + polished black granite (vertex colours), bronze and brass (vertex colours),
 // weathering steel, and stone / paving (vertex colours).
 export const meta = { name: 'Engineering Quad sculptures', osm: [] };
@@ -452,7 +452,7 @@ export function build(kit) {
   }
 
   // =====================================================================================================
-  // 4. Bronze posts on the Siebel Center courtyard lawn, in front of the brick plinth with the outdoor stair
+  // 4. House of Imagination: bronze posts in the round plaza on the Siebel Center courtyard lawn
   // =====================================================================================================
   {
     let ax = 214.5, az = -745.8, tx = 0.88, tz = -0.476, nx = -0.476, nz = -0.88;
@@ -465,8 +465,9 @@ export function build(kit) {
       const p = r[bi], q = r[(bi + 1) % n], len = Math.hypot(q[0] - p[0], q[1] - p[1]);
       if (bd < 3 && len > 15) { ax = p[0]; az = p[1]; tx = (q[0] - p[0]) / len; tz = (q[1] - p[1]) / len; nx = tz * s; nz = -tx * s; }
     }
-    // out on the lawn in front of the plinth, clear of the stair foot and south-west of the pergola
-    const GX = ax + tx * 7.2 + nx * 9.8, GZ = az + tz * 7.2 + nz * 9.8;
+    // Howard Ben Tré's "House of Imagination": in the round granite plaza on the courtyard lawn (OSM n2699377857,
+    // matching the plaza in aerial imagery); the plaza and its benches are built by more-art.js
+    const GX = 230.1, GZ = -773.1;
     const MG = TR(GX, 0, GZ, Math.atan2(nx, nz));           // local +z out toward the lawn, x along the plinth
     const BRN = '#7a4728', PALE = '#e0d1a2';
     const G = [];

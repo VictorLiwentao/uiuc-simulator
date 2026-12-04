@@ -65,6 +65,15 @@ const MODULES = [
   () => import('./campustown.js'),
   () => import('./campustown-more.js'),
   () => import('./green-east.js'),
+  // Rest of campus, round 3 (photo-modelled)
+  () => import('./isr.js'),
+  () => import('./green-goodwin.js'),
+  () => import('./burrill-morrill.js'),
+  () => import('./clsl.js'),
+  () => import('./eng-east.js'),
+  () => import('./mrl-esb.js'),
+  () => import('./north-eng.js'),
+  () => import('./more-art.js'),
 ];
 
 export let LANDMARK_IDS = [];

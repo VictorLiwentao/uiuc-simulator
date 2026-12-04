@@ -953,7 +953,7 @@ export function build(kit) {
   // ---------------------------------------------------------------- materials and meshes
   const brick = kit.material({ color: '#ffffff', kind: 0, vertexColors: true });
   const smooth = kit.material({ color: '#ffffff', kind: 2, rough: 0.82, vertexColors: true });
-  const glass = kit.material({ color: '#ffffff', kind: 4, vertexColors: true });
+  const glass = kit.material({ color: '#ffffff', kind: 4, vertexColors: true, shops: true });
   const metal = kit.material({ color: '#ffffff', kind: 5, rough: 0.5, metal: 0.35, vertexColors: true });
   const fin = (M) => {
     for (const [col, T] of M.t) {

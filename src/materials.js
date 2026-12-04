@@ -3,6 +3,11 @@
 import * as THREE from 'three';
 import { U, fogify } from './env.js';
 import { GLSL_TEX, texUniforms } from './textures.js';
+import { GLSL_ROOMS } from './rooms-glsl.js';
+import { initialQuality } from './quality.js';
+
+// window interiors behind landmark glass: 2 furnished rooms and shops, 1 rooms, 0 none (Low)
+let FQ = 2; try { const k = initialQuality().key; FQ = k === 'high' ? 2 : k === 'medium' ? 1 : 0; } catch (e) { /* keep high */ }
 
 export const GLSL_NOISE = `
 float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -97,7 +102,7 @@ const cache = new Map();
 
 // A world-space procedural material for hand-built landmark parts.
 // opts: { color, kind (0 brick,1 stone,2 smooth,3 siding,4 glass,5 metal,6 roof tiles/slate), top (gradient top colour),
-//         y0, y1 (gradient range), rough, metal }. Glass (kind 4) lights its windows after dark by itself: see tagWindows below.
+//         y0, y1 (gradient range), rough, metal, shops (glass: ground-floor windows are shops, furnished by trade) }. Glass (kind 4) lights its windows after dark by itself: see tagWindows below.
 // Landmark kind 7: rock-faced (rusticated) ashlar, as on Richardsonian sandstone and rough limestone bases.
 // Alternating tall and short courses, blocks of varying length, strong block-to-block colour variation between
 // greyer and warmer stones, a lighter pitched crown on each block darkening toward deep joints.
@@ -139,22 +144,28 @@ export function landmarkMaterial(opts = {}) {
     shader.uniforms.uNoise = U.uNoise; shader.uniforms.uNight = U.uNight;
     shader.uniforms.uTop = { value: top };
     shader.uniforms.uGY = { value: new THREE.Vector2(opts.y0 ?? 0, opts.y1 ?? 20) };
-    shader.uniforms.uKind = { value: kind }; texUniforms(shader);
+    shader.uniforms.uKind = { value: kind }; shader.uniforms.uBSun = U.uSunDir; texUniforms(shader);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vLW; varying vec3 vLN; attribute vec2 aWin; varying vec2 vWin;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLW; varying vec3 vLN; attribute vec3 aWin; attribute vec4 aRoom; varying vec3 vWin; varying vec4 vRoom;')
       .replace('#include <fog_vertex>', `#include <fog_vertex>
         vec4 lwp = vec4(transformed, 1.0);
         vWin = aWin;
+        vec4 rc = vec4(aRoom.x, aRoom.z, aRoom.y, 1.0);   // the window's foot centre (x, y0, z) in object space
         #ifdef USE_INSTANCING
-          lwp = instanceMatrix * lwp;
+          lwp = instanceMatrix * lwp; rc = instanceMatrix * rc;
           if (aWin.x > 0.0) vWin.x = 0.001 + 0.998 * fract(aWin.x + dot(instanceMatrix[3].xz, vec2(0.0137, 0.0291)));
         #endif
+        rc = modelMatrix * rc;
+        vRoom = vec4(rc.xyz, rc.y + aRoom.w - aRoom.z);    // world foot centre, world head height
         vLW = (modelMatrix * lwp).xyz; vLN = normalize(mat3(modelMatrix) * objectNormal);`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D uNoise; uniform float uNight; uniform vec3 uTop; uniform vec2 uGY; uniform float uKind;
-        varying vec3 vLW; varying vec3 vLN; varying vec2 vWin;
+        #define FQ ${FQ}
+        #define SHOPS ${opts.shops ? 1 : 0}
+        uniform sampler2D uNoise; uniform float uNight; uniform vec3 uTop; uniform vec2 uGY; uniform float uKind; uniform vec3 uBSun;
+        varying vec3 vLW; varying vec3 vLN; varying vec3 vWin; varying vec4 vRoom;
         ${GLSL_NOISE}
+        ${GLSL_ROOMS}
         ${GLSL_SURFACE}
         ${GLSL_ROCK}
         ${GLSL_WEATHER}`)
@@ -190,7 +201,47 @@ export function landmarkMaterial(opts = {}) {
             if (fract(h3 * 5.3) < 0.35 && wy > 0.88 - 0.55 * fract(h4 * 7.7)) { b *= 0.42; lc *= vec3(1.0, 0.86, 0.7); } // a blind drawn part way
             wGlow = lc * b * on * (0.82 + 0.36 * nzs(fuv * 2.3 + wid * 97.0)) * 0.85;
           }
-        }`)
+        }
+        #if FQ >= 1
+        // close up, a room (or shop) behind the glass by day and night: the same interior mapping as the city's facades
+        float glR = diffuseColor.r;      // the glass colour (vertex colours are applied after this chunk): blinds and panels are light
+        #ifdef USE_COLOR
+          glR *= vColor.r;
+        #endif
+        if (uKind > 3.5 && uKind < 4.5 && vWin.x > -0.5 && an.y < 0.6 && glR < 0.1) {
+          float nearK = 1.0 - smoothstep(50.0, 85.0, length(vViewPosition));
+          vec3 N = normalize(vec3(vLN.x, 0.0, vLN.z) + 1e-5), T = vec3(-N.z, 0.0, N.x);
+          vec3 dw = normalize((-vViewPosition) * mat3(viewMatrix));
+          vec3 dl = vec3(dot(dw, T), dw.y, -dot(dw, N));
+          if (nearK > 0.0 && dl.z > 0.01) {
+            float ox, oy, hw, H, rid; bool shop;
+            if (vWin.x > 0.0005) {                 // one window: a room behind it, its floor a sill's height below
+              float wb = vRoom.y, wt = vRoom.w;
+              shop = SHOPS > 0 && wb < 0.75 && wt - wb > 2.2;   // storefronts only where the module says so (lobbies elsewhere)
+              float fl = shop ? min(wb, 0.1) : wb - 0.85;
+              hw = max(vWin.z + 0.45, 1.5); ox = dot(vLW - vRoom.xyz, T); oy = vLW.y - fl;
+              H = shop || wb < 0.75 ? max(3.3, wt - fl + 0.35) : max(2.85, wt - fl + 0.2);
+              rid = floor(vWin.x * 9973.0);
+            } else {                               // a glass wall: bays and floors on a grid
+              float s = dot(vLW.xz, T.xz), f = floor(vLW.y / 3.9);
+              shop = SHOPS > 0 && f < 0.5; hw = 1.8; ox = (fract(s / 3.6) - 0.5) * 3.6; oy = vLW.y - f * 3.9; H = shop ? 3.4 : 3.1;
+              rid = floor(hash12(vec2(floor(s / 3.6), f) + floor(dot(vLW.xz, N.xz)) * 0.37) * 9973.0);
+            }
+            vec3 h3 = hash32(vec2(rid * 0.731, 7.0));
+            float rk = shop ? 2.0 : (h3.x < 0.78 ? 0.0 : 1.0), sc = floor(hash12(vec2(rid, 2.0)) * 7.99);
+            float D = shop ? 7.0 + 3.0 * h3.y : 4.5 + 2.0 * h3.y;
+            float dayL = (1.0 - uNight) * 0.17 * (0.45 + 0.55 * sat(uBSun.y * 4.0));
+            float litP = shop ? (h3.z < 0.12 ? 0.0 : 0.95) : rk > 0.5 ? mix(0.05, 0.6, uNight) : mix(0.55, 0.35, uNight);
+            float lit = step(1.0 - litP, hash12(vec2(rid * 91.7, 3.3)));
+            bool warmShop = sc < 1.5 || sc > 2.5 && sc < 3.5 || sc > 6.5;
+            vec3 shopLamp = warmShop ? vec3(1.0, 0.7, 0.4) * (sc > 2.5 && sc < 3.5 ? 0.8 : 1.1) : vec3(1.0, 0.95, 0.88) * 1.25;
+            vec3 lamp = (rk > 0.5 && rk < 1.5 ? mix(vec3(1.0, 0.58, 0.28), vec3(1.0, 0.76, 0.5), h3.y) : shop ? shopLamp : mix(vec3(0.82, 0.9, 1.0), vec3(1.0, 0.9, 0.76), h3.y))
+                      * mix(shop ? 0.4 : 0.14, 1.6, uNight) * (0.8 + 0.4 * h3.z);
+            vec3 ins = roomColor(vec3(ox, oy, 0.0), dl, hw, H, D, rid, rk, lit, lamp, dayL, sc);
+            wGlow = mix(wGlow, ins * (vWin.x > 0.0005 ? 1.0 : 0.7) * mix(0.5, 0.36, uNight), nearK);   // by day the street outshines any room; at night keep shops from blowing out
+          }
+        }
+        #endif`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = wR;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         if (gTexN.z < 0.9999) {     // photo relief: tangent along the facade coordinate, bitangent up (or z on flat tops)
@@ -203,7 +254,8 @@ export function landmarkMaterial(opts = {}) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += wGlow * (0.96 - 0.96 * pow(1.0 - saturate(abs(dot(normal, normalize(vViewPosition)))), 5.0));`);
   });
-  m.defaultAttributeValues = { aWin: [-1, 0] };   // geometry without window tags never glows
+  m.defaultAttributeValues = { aWin: [-1, 0, 0], aRoom: [0, 0, 0, 0] };
+  if (opts.shops) { const k0 = m.customProgramCacheKey(); m.customProgramCacheKey = () => k0 + ':shops'; }   // SHOPS is compiled in   // geometry without window tags never glows
   if (kind === 4) m.onBeforeRender = (r, s, c, geo) => { if (!geo.attributes.aWin) tagWindowGeometry(geo); };
   m.userData.kind = kind;
   cache.set(key, m);
@@ -280,13 +332,21 @@ function tagWindowGeometry(geo) {
     else if (Math.hypot(s.x, s.z) > 6.5 || s.y > 9) w.id = 0;                // curtain wall
     else { const h = Math.sin(m.x * 12.9898 + m.y * 78.233 + m.z * 37.719) * 43758.5453; w.id = 0.001 + 0.998 * (h - Math.floor(h)); }
   }
-  panes.forEach((I, i) => { const w = win.get(f2(i)); I.id = w.id; I.y0 = w.box.min.y; I.y1 = w.box.max.y; });
-  const out = new Float32Array(nv * 2).fill(-1);
+  panes.forEach((I, i) => {
+    const w = win.get(f2(i)); I.id = w.id; I.y0 = w.box.min.y; I.y1 = w.box.max.y;
+    const s = w.box.getSize(b), m = w.box.getCenter(c);
+    I.room = [m.x, m.z, w.box.min.y, w.box.max.y]; I.hw = 0.5 * (Math.abs(I.n.z) * s.x + Math.abs(I.n.x) * s.z);
+  });
+  // aWin = (window id, height up the window 0..1, half width); aRoom = the window's foot centre x, z, its bottom and top y
+  const out = new Float32Array(nv * 3).fill(-1), room = new Float32Array(nv * 4);
   for (let i = 0; i < nv; i++) {
-    const I = isl.get(find(i)); if (!I || I.id < 0) { out[2 * i + 1] = 0; continue; }
-    out[2 * i] = I.id; out[2 * i + 1] = I.id > 0 ? Math.min(1, Math.max(0, (P.getY(i) - I.y0) / Math.max(0.05, I.y1 - I.y0))) : 0;
+    const I = isl.get(find(i)); if (!I || I.id < 0) { out[3 * i + 1] = 0; out[3 * i + 2] = 0; continue; }
+    out[3 * i] = I.id; out[3 * i + 1] = I.id > 0 ? Math.min(1, Math.max(0, (P.getY(i) - I.y0) / Math.max(0.05, I.y1 - I.y0))) : 0;
+    out[3 * i + 2] = I.id > 0 ? I.hw : 0;
+    if (I.id > 0) room.set(I.room, 4 * i);
   }
-  geo.setAttribute('aWin', new THREE.BufferAttribute(out, 2));
+  geo.setAttribute('aWin', new THREE.BufferAttribute(out, 3));
+  geo.setAttribute('aRoom', new THREE.BufferAttribute(room, 4));
 }
 
 // Common palette for landmarks (sRGB hex). Landmark authors may pass their own.
