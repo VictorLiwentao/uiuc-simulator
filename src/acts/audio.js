@@ -3,16 +3,18 @@ export class Audio {
   constructor() {
     this.volume = +(localStorage.getItem('uiuc.vol') ?? 0.7);
     this.ctx = null;
+    this.muted = localStorage.getItem('uiuc.mute') === '1';   // Settings > Audio > Sound: Off
     // Phones only let a page start sound inside a tap, and iOS counts the END of a tap (touchend/click), not
     // pointerdown. So every gesture tries until the context is really running (also after the phone suspends or
     // interrupts it when the page goes to the background).
     const unlock = () => this.unlock();
     for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, unlock, { capture: true, passive: true });
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
-      if (this.keepAlive) { if (document.hidden) this.keepAlive.pause(); else this.keepAlive.play().catch(() => {}); }
+      if (this.keepAlive) { if (document.hidden || this.muted) this.keepAlive.pause(); else this.keepAlive.play().catch(() => {}); }
     });
   }
   unlock() {
+    if (this.muted) return;
     const c = this.ensure(); if (!c) return;
     if (c.state !== 'running') { const p = c.resume(); if (p && p.catch) p.catch(() => {}); }
     if (!this.primed || c.state !== 'running') {        // a silent buffer started inside the gesture: the reliable iOS unlock
@@ -28,15 +30,24 @@ export class Audio {
     if (this.keepAlive && this.keepAlive.paused && !document.hidden) this.keepAlive.play().catch(() => {});
   }
   ensure() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); } return this.ctx; }
+    if (this.ctx) { if (this.ctx.state === 'suspended' && !this.muted) { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); } return this.ctx; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older iOS */ }
+    try { if (navigator.audioSession) navigator.audioSession.type = this.muted ? 'ambient' : 'playback'; } catch { /* older iOS */ }
     this.ctx = new AC();
+    if (this.muted && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
     this.master = this.ctx.createGain(); this.master.gain.value = this.volume; this.master.connect(this.ctx.destination);
     // a shared reverb-ish delay for the bells (open campus air)
     this.verb = this.ctx.createConvolver(); this.verb.buffer = this.impulse(2.8); const vg = this.ctx.createGain(); vg.gain.value = 0.35;
     this.verb.connect(vg); vg.connect(this.master);
     return this.ctx;
+  }
+  // Sound off: the whole audio engine (effects, music, ambience) is suspended, which also saves battery and, on
+  // phones, hands the speaker back to other apps. Remembered on this device.
+  setMuted(m) {
+    this.muted = !!m; localStorage.setItem('uiuc.mute', m ? '1' : '0');
+    try { if (navigator.audioSession) navigator.audioSession.type = m ? 'ambient' : 'playback'; } catch { /* older iOS */ }
+    if (m) { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); if (this.keepAlive) this.keepAlive.pause(); }
+    else this.unlock();                                  // called from a tap, so it may start sound
   }
   setVolume(v) { this.volume = v; localStorage.setItem('uiuc.vol', v); if (this.master) this.master.gain.value = v; }
   impulse(sec) {

@@ -514,6 +514,8 @@ export class Music {
     let v = opts.volume;
     if (v == null) { try { v = localStorage.getItem('uiuc.music'); } catch { v = null; } v = v == null || v === '' ? 0.5 : +v; }
     this.volume = clamp(Number.isFinite(+v) ? +v : 0.5, 0, 1);
+    this.off = false; // Settings > Audio > Music: Off silences the score only (ambience and effects keep playing)
+    if (!opts.ctx && opts.volume == null) try { this.off = localStorage.getItem('uiuc.musicOff') === '1'; } catch { /* private mode */ }
     this.offline = !!opts.ctx; this.ctx = null; this.ready = false;
     this.useMusic = opts.music !== false; this.useAmb = opts.ambience !== false;
     this.tracks = []; this.track = null; this.mood = null; this.want = null; this.wantT = 0; this.moodT = 0; this.moodAge = 99; this.forced = null;
@@ -527,7 +529,13 @@ export class Music {
   setVolume(v) {
     v = clamp(+v || 0, 0, 1); this.volume = v;
     try { localStorage.setItem('uiuc.music', v); } catch { /* private mode */ }
-    if (this.out) this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
+    if (this.out) this.out.gain.setTargetAtTime(this.off ? 0 : v, this.ctx.currentTime, 0.05);
+  }
+
+  setOff(off) {
+    this.off = !!off;
+    try { localStorage.setItem('uiuc.musicOff', off ? '1' : '0'); } catch { /* private mode */ }
+    if (this.out) this.out.gain.setTargetAtTime(off ? 0 : this.volume, this.ctx.currentTime, off ? 0.25 : 0.4);
   }
 
   update(dt) {
@@ -539,7 +547,7 @@ export class Music {
     const now = c.currentTime, g = this.g;
     this.moodAge += dt;
     if ((this.moodT -= dt) <= 0) { this.moodT = 0.25; this.think(now); }
-    if (this.volume > 0) for (const tr of this.tracks) tr.tick(now, now + LOOK);
+    if (this.volume > 0 && !this.off) for (const tr of this.tracks) tr.tick(now, now + LOOK);
     for (let i = this.tracks.length - 1; i >= 0; i--) if (this.tracks[i].dead) this.tracks.splice(i, 1);
     if (this.amb) this.amb.update(now, this.ambK);
   }
@@ -666,7 +674,7 @@ export class Music {
     const G = (v = 1) => { const g = c.createGain(); g.gain.value = v; return g; };
     const F = (type, f, q = 0.7) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
     this.lim = c.createWaveShaper(); this.lim.curve = softClip(); this.lim.connect(c.destination);
-    this.out = G(this.volume); this.out.connect(this.lim);
+    this.out = G(this.off ? 0 : this.volume); this.out.connect(this.lim);
     this.hide = G(this.hidden() ? 0 : 1); this.hide.connect(this.out);
     this.sduck = G(1); this.sduck.connect(this.hide);
     this.duck = G(1); this.duck.connect(this.sduck);

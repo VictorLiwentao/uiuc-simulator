@@ -42,6 +42,11 @@ const CSS = `
 .gm-card .row { margin: 12px 0; }
 .gm-card .row:has(.opts) { flex-direction: column; align-items: flex-start; gap: 8px; }
 .gm-card .row:has(.opts) .opts { justify-content: flex-start; }
+.gm-vol { display: flex; align-items: center; gap: 12px; }
+.gm-mute { flex: none; width: calc(38px * var(--s)); height: calc(38px * var(--s)); border-radius: 50%; display: grid; place-items: center; background: var(--gold); border: 1px solid var(--gold); color: #0d1a30; transition: background 0.2s, color 0.2s; }
+.gm-mute svg { width: 60%; height: 60%; } .gm-mute .sl { display: none; }
+.gm-mute.off { background: rgba(244,234,216,0.05); border-color: rgba(244,234,216,0.3); color: rgba(244,234,216,0.85); } .gm-mute.off .sl { display: inline; }
+.gm-mute.off + input { opacity: 0.4; }
 .gm-note { font-size: calc(13px * var(--s)); opacity: 0.72; line-height: 1.45; margin-top: 6px; }
 /* map */
 .gm-map { display: flex; gap: 22px; align-items: flex-start; justify-content: center; }
@@ -273,7 +278,8 @@ export class GameMenu {
         <div class="row"><span>Invert look</span>${chips('s-inv', [[0, 'Off'], [1, 'On']], g.input.invert ? 1 : 0)}</div>
         <div class="row"><span>Camera follows you</span>${chips('s-follow', [[1, 'On'], [0, 'Off']], g.rig.follow ? 1 : 0)}</div></div>
       <div class="gm-card"><h3>Audio</h3>
-        <div class="row"><span>Music</span><input type="range" id="s-music" min="0" max="1" step="0.05" value="${g.music.volume}"></div>
+        <div class="row"><span>Sound</span>${chips('s-sound', [[1, 'On'], [0, 'Off']], g.activities.audio.muted ? 0 : 1)}</div>
+        <div class="row"><span>Music</span><span class="gm-vol"><button id="s-musicon" class="gm-mute${g.music.off ? ' off' : ''}" aria-label="Music" aria-pressed="${!g.music.off}" title="Music on / off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/><path class="sl" d="M3 3l18 18"/></svg></button><input type="range" id="s-music" min="0" max="1" step="0.05" value="${g.music.volume}"></span></div>
         <div class="row"><span>Sound effects</span><input type="range" id="s-vol" min="0" max="1" step="0.05" value="${g.activities.audio.volume}"></div></div>
       <div class="gm-card"><h3>Online</h3>
         <div class="row"><span>See other players</span>${chips('s-mp', [[1, 'On'], [0, 'Off']], g.mp.enabled ? 1 : 0)}</div>
@@ -305,13 +311,23 @@ export class GameMenu {
     }
     bindChips('s-inv', (v) => { g.input.invert = v === '1'; localStorage.setItem('uiuc.invert', v); });
     bindChips('s-follow', (v) => { g.rig.follow = v === '1'; localStorage.setItem('uiuc.follow', v); });
+    bindChips('s-sound', (v) => { g.activities.audio.setMuted(v === '0'); });
     m.querySelector('#s-time').oninput = (e) => {
       if (env.real) { env.setClock('pass'); localStorage.setItem('uiuc.clock', 'pass'); setChip('s-clock', 'pass'); }
       env.setHour(+e.target.value);
     };
     m.querySelector('#s-sens').oninput = (e) => { g.input.sens = +e.target.value; localStorage.setItem('uiuc.sens', e.target.value); };
     m.querySelector('#s-vol').oninput = (e) => { g.activities.audio.setVolume(+e.target.value); };
-    m.querySelector('#s-music').oninput = (e) => { g.music.setVolume(+e.target.value); };
+    const mb = m.querySelector('#s-musicon'), showMusic = () => { mb.classList.toggle('off', g.music.off); mb.setAttribute('aria-pressed', String(!g.music.off)); };
+    mb.onclick = () => { // one tap: background music off / on (sound effects keep playing)
+      g.music.setOff(!g.music.off);
+      if (!g.music.off && g.music.volume < 0.05) { g.music.setVolume(0.5); m.querySelector('#s-music').value = 0.5; }
+      showMusic();
+    };
+    m.querySelector('#s-music').oninput = (e) => { // dragging the volume brings the music back on
+      g.music.setVolume(+e.target.value);
+      if (g.music.off && +e.target.value > 0) { g.music.setOff(false); showMusic(); }
+    };
   }
 
   // ------------------------------------------------------------------ Controls
