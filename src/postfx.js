@@ -29,16 +29,17 @@ const AO_FS = `
     if (ssR < 1.5) { gl_FragColor = vec4(1.0); return; }
     ssR = min(ssR, 90.0);
     float rnd = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
-    float r2 = uRadius * uRadius, sum = 0.0, bias = 0.012 + 0.0015 * -P.z;
+    float r2 = uRadius * uRadius, sum = 0.0, bias = 0.035 + 0.0015 * -P.z;   // ignore steps of a few cm (door panels, trims)
     const int NS = 12;
     for (int i = 0; i < NS; i++) {
       float a = (float(i) + 0.5) / float(NS);
       float ang = a * 43.98 + rnd;                           // 7 turns of a spiral
-      vec2 o = vec2(cos(ang), sin(ang)) * a * ssR * px;
-      vec3 v = vpos(vUv + o) - P;
+      vec2 o = vec2(cos(ang), sin(ang)) * a * ssR * px, q = vUv + o;
+      if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) continue;   // off screen: no data, not a wall
+      vec3 v = vpos(q) - P;
       float vv = dot(v, v), vn = dot(v, N);
       float f = max(r2 - vv, 0.0);
-      sum += f * f * f * max((vn - bias) / (0.01 + vv), 0.0);
+      sum += f * f * f * max((vn - bias) / (0.04 + vv), 0.0);
     }
     float ao = max(0.0, 1.0 - sum * uIntensity * 5.0 / (r2 * r2 * r2 * float(NS)));
     // fade out with distance so far terrain does not grey out
@@ -146,6 +147,9 @@ export class PostFX {
     this.composer.addPass(this.final);
   }
   setEnabled(on) { this.enabled = this.available && on; localStorage.setItem('uiuc.fx', on ? '1' : '0'); }
+  // AO reach in metres: 1.4 suits buildings and trees outside; rooms and corridors need a short one, or walls a metre
+  // apart darken each other (interiors/index.js sets it on the way in and back out)
+  setAORadius(r) { if (this.aoPass) this.aoPass.ao.uniforms.uRadius.value = r; }
   // ambient occlusion on or off (the auto graphics ladder drops it first on slow GPUs)
   setAO(on, save = true) {
     if (!this.available) return;

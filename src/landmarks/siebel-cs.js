@@ -1,22 +1,47 @@
-// Thomas M. Siebel Center for Computer Science (Bohlin Cywinski Jackson, design architect; opened 2004), at Goodwin
-// Avenue on the engineering campus. An L/U-plan building with two faces:
-//  - Street faces (Springfield Ave to the south, Goodwin Ave to the east, the west side and the north ends): a light
-//    precast ground storey with big three-light windows, a water table and a projecting belt course; two storeys
-//    of red-brown brick with punched windows set in deep reveals (stone sills and flat stone lintels, light
-//    aluminium frames, mullion and transom), paired between projecting brick pilasters; a stone cornice band; a
-//    recessed top-floor glass ribbon; and a low hipped standing-seam metal roof with a deep eave, a dark fascia and
-//    steel outrigger brackets. Entrances get stone portals, steel canopies and a limestone-framed window column
-//    above; the Goodwin entrance is a projecting limestone bay; the Springfield/Goodwin corner is a glazed chamfer.
-//  - The inner courtyard (open to the north, toward NCSA), modelled from photos: crystalline glass curtain walls
-//    with light grey deep mullions, spandrel bands and horizontal sunshade shelves over a ground-floor colonnade;
-//    a tall cylindrical drum, set back so that it rises out of the courtyard face from the third-floor line, clad in
-//    weathered verdigris teal panels (darker and brownish streaks) with horizontal bands and a few slot windows,
-//    standing well above the roof;
+// Thomas M. Siebel Center for Computer Science (Bohlin Cywinski Jackson, design architect; opened 2004), 201 N Goodwin
+// Avenue. An L/U-plan block between N Mathews Ave (west), W Stoughton St (south) and N Goodwin Ave (east), its inner
+// courtyard open to the north toward NCSA. Four floors and a lower level.
+//  - Street faces (Google Street View panoramas, May 2026: "234 N Mathews Ave", "299 N Mathews Ave", "1207 W
+//    Stoughton Street", "192 N Goodwin Ave", "201 N Goodwin Ave", "265 N Goodwin Ave"):
+//    * the south range on Stoughton: a tall smooth precast ground storey with a row of windows high up and small
+//      lower-level windows at grade; two storeys of red-brown brick with plain punched windows (light frames, two
+//      lights and a transom, stone sills); a light cornice band; the top floor a recessed glass ribbon under a
+//      louvred sunshade and a deep hipped standing-seam roof. In the middle a walk-out balcony with a steel railing
+//      in front of three wide windows on the second floor, one wide window above it, and a notch where the roof
+//      splits in two over a fourth-floor terrace.
+//    * the Mathews and Goodwin wings and the north ends: the same precast ground storey and three brick storeys
+//      right up to the eave (no glass ribbon), black downspouts.
+//    * Main entrance, on Mathews Ave (the user's photo): a three-storey glass curtain-wall bay over the south-west
+//      corner, cantilevered over a recessed porch, wrapping round onto the short south face; light spandrel bands
+//      and sunshade shelves at each floor, the red steel columns of the atrium showing through. Under it two round
+//      columns banded in light stone with dark recessed rings, a thin flat steel canopy on tapered arms, two
+//      steps across the porch with steel handrails, two pairs of glass doors at the north end of a limestone back
+//      wall (a small window and a steel bench), a limestone block with a window north of the doors, and the
+//      building's name, THOMAS M. SIEBEL CENTER FOR COMPUTER SCIENCE, cut in serif capitals along the back wall and
+//      on through a freestanding white wall past the corner. A University of Illinois building sign (navy panel,
+//      orange Block I, "Siebel Center for Computer Science") stands in the bed north of the doors. Red brick
+//      pavers, round concrete planters, bike racks along the south side.
+//    * Goodwin entrance: a pair of glass doors up four steps at the foot of a full-height glazed slot, in the recess
+//      between the brick wing and a projecting limestone stair tower (small windows, a tall slot, a hat roof); a
+//      low precast planter wall with ivy along the wing.
+//    * The Goodwin/Stoughton corner is the loading dock: a service yard behind precast block screen walls with a
+//      steel pergola, entered from Stoughton beside the chamfered corner.
+//  - The inner courtyard (open to the north, toward NCSA), modelled from photos (UIHistories virtual tour, Grainger
+//    self-guided tour, Commons "Thomas M. Siebel Center for Computer Science.jpg", a 2018 courtyard photosphere):
+//    crystalline glass curtain walls with light grey deep mullions, spandrel bands and horizontal sunshade shelves
+//    over a ground-floor colonnade; a tall cylindrical drum, set back so that it rises out of the courtyard face
+//    from the third-floor line, clad in weathered verdigris teal panels (darker and brownish streaks) with
+//    horizontal bands and a few slot windows, standing well above the roof;
 //    faceted (sawtooth) glass bays framed by limestone returns, set back on the terrace of a red-brick plinth, with
 //    an outdoor stair (brick stringer wall, stone coping, steel railing) climbing along the plinth and a taller
 //    brick block at the stair head; a galvanised-steel I-beam pergola leading to the courtyard entrance;
 //    and two limestone towers with glass lanterns and flared "hat" roofs.
-// Street faces were not photographed: they continue the language described above. Only the courtyard is photo-based.
+// Doors (shared with the interior, src/interiors/siebel-cs.js): Mathews main (148.2, -718.2), Goodwin (251.05,
+// -728.45), courtyard pergola (230.4, -754.4), courtyard colonnade (182.3, -726.85), north ends (246.6, -746.9) and
+// (167.2, -767.4), loading dock (249.6, -707.7). Mission hooks: the carved name and the campus sign are where
+// players meet ("by the Siebel sign"); the porch bench; the Goodwin steps.
+import { fogify } from '../env.js';
+
 export const meta = {
   name: 'Siebel Center for Computer Science',
   osm: ['w138519998'],
@@ -42,6 +67,8 @@ export function build(kit) {
     glass: '#1d262b', cw: '#688091', teal: '#7cad9f', tealB: '#5b8279', tealD: '#4e7a72', tealR: '#76674b', tealC: '#577c74', slot: '#172024',
     roof: '#596067', seam: '#6c737a', fascia: '#4a5056', soffit: '#7d8388',
     alu: '#c2c7ca', doorf: '#7a6a52', span: '#b4babd', galv: '#a3aaae', bronze: '#3c3a35', rail: '#c8cccd',
+    spout: '#2a2c2e', redst: '#5a3a33', joint: '#bcb4a4', white: '#e6e3dc', canopy: '#c7cbce', soff2: '#d6d3cc', colcore: '#57534c',
+    ivy: '#3e5a2d', mulch: '#3b3027', paver: '#8a5446', conc: '#c3bdb0', dock: '#8a9095', block: '#d2cdc2', cwB: '#485b68', colband: '#5c5750', porchc: '#9f9c95', limeS: '#c9c1b0', pjoint: '#aaa294',
   };
   const rgbC = new Map();
   const rgb = (h) => { let v = rgbC.get(h); if (!v) { const c = new THREE.Color(h); v = [c.r, c.g, c.b]; rgbC.set(h, v); } return v; };
@@ -135,103 +162,29 @@ export function build(kit) {
     }
     fq(M, e, prev, u1, y0, y1, 0, col);
   }
-  // light aluminium window frame on the glass: border, mullions (lights) and an optional transom
+  // light aluminium window frame: one aluminium panel with the glass lights laid over it, so the border, mullions
+  // and transom are the gaps between the lights (5 quads for two lights and a transom, not 6 bars over the core)
   function frame(e, a, b, y0, y1, lights, tr) {
-    const o = -REV + 0.03, f = 0.065;
-    fq(Mt, e, a, a + f, y0, y1, o, C.alu); fq(Mt, e, b - f, b, y0, y1, o, C.alu);
-    fq(Mt, e, a + f, b - f, y0, y0 + f, o, C.alu); fq(Mt, e, a + f, b - f, y1 - f, y1, o, C.alu);
-    for (let k = 1; k < lights; k++) { const u = a + (b - a) * k / lights; fq(Mt, e, u - 0.03, u + 0.03, y0 + f, y1 - f, o + 0.004, C.alu); }
-    if (tr) fq(Mt, e, a + f, b - f, tr - 0.03, tr + 0.03, o + 0.008, C.alu);
-  }
-
-  // ---------------------------------------------------------------- street facade
-  const BAY = 3.8;
-  const outriggers = [];
-  function plain(e, u0 = 0, u1 = e.L, opt = {}) {
-    eb(St, e, u0 - 0.07, u1 + 0.07, 0, 0.6, -0.02, 0.07, C.preD, 'ftlr');
-    fq(St, e, u0, u1, 0.55, BELT0, 0, C.pre);
-    eb(St, e, u0 - 0.15, u1 + 0.15, BELT0, BELT1, -0.05, 0.15, C.pre, 'ftdlr');
-    fq(Bk, e, u0, u1, BELT1, COR0, 0, opt.brick || C.brick);
-    eb(St, e, u0 - 0.2, u1 + 0.2, COR0, COR1, -REV, 0.2, C.pre, 'ftdlr');
-    if (u1 - u0 > 1.2) for (const u of [u0, u1]) eb(Mt, e, Math.max(u0, u - 0.12), Math.min(u1, u + 0.12), COR1, EAVE, -REV, -REV + 0.12, C.alu, 'flr');
-  }
-  function street(e, { u0 = 0, u1 = e.L, doors = [], pil = true, brick = C.brick } = {}) {
-    const L = u1 - u0;
-    if (L < 3.2) return plain(e, u0, u1, { brick });
-    const n = Math.max(1, Math.round(L / BAY)), cw = L / n;
-    const cols = Array.from({ length: n }, (_, k) => u0 + (k + 0.5) * cw);
-    const isDoor = cols.map((u, k) => doors.some(d => Math.min(n - 1, Math.max(0, Math.floor((d - u0) / cw))) === k));
-    // ground storey: precast, big three-light windows or an entrance
-    const GW = Math.min(2.2, cw - 1.1);
-    const gh = cols.map((u, k) => isDoor[k] ? { a: u - 1.3, b: u + 1.3, ys: [[0, 3.25]], door: true } : { a: u - GW / 2, b: u + GW / 2, ys: [[0.85, 3.55]] });
-    openings(St, C.pre, e, u0, u1, 0, BELT0, gh);
-    let w0 = u0 - 0.07;
-    for (const h of gh) {
-      if (h.door) { eb(St, e, w0, h.a - 0.5, 0, 0.6, -0.02, 0.07, C.preD, 'ftlr'); w0 = h.b + 0.5; entrance(e, h); continue; }
-      const [a0, a1] = h.ys[0];
-      eb(St, e, h.a - 0.1, h.b + 0.1, a0 - 0.14, a0, -REV, 0.1, C.preD, 'ftd');
-      frame(e, h.a, h.b, a0, a1, 3, a1 - 0.7);
+    const o = -REV + 0.03, f = 0.065, m = 0.03, gc = (e.i >= 0 && coreCol[e.i]) || C.glass;
+    fq(Mt, e, a, b, y0, y1, o, C.alu);
+    const ys = tr ? [[y0 + f, tr - m], [tr + m, y1 - f]] : [[y0 + f, y1 - f]];
+    for (let k = 0; k < lights; k++) {
+      const ua = k ? a + (b - a) * k / lights + m : a + f, ub = k < lights - 1 ? a + (b - a) * (k + 1) / lights - m : b - f;
+      for (const [p0, p1] of ys) fq(Gl, e, ua, ub, p0, p1, o + 0.03, gc);
     }
-    eb(St, e, w0, u1 + 0.07, 0, 0.6, -0.02, 0.07, C.preD, 'ftlr');
-    eb(St, e, u0 - 0.15, u1 + 0.15, BELT0, BELT1, -0.05, 0.15, C.pre, 'ftdlr');
-    // two brick storeys: punched windows with stone sills and lintels
-    const ww = 1.45, W2 = [5.4, 7.85], W3 = [9.35, 11.8];
-    const bh = cols.map(u => ({ a: u - ww / 2, b: u + ww / 2, ys: [W2, W3] }));
-    openings(Bk, brick, e, u0, u1, BELT1, COR0, bh);
-    for (const h of bh) for (const [a0, a1] of h.ys) {
-      eb(St, e, h.a - 0.12, h.b + 0.12, a0 - 0.13, a0, -REV, 0.1, C.pre, 'ftd');
-      eb(St, e, h.a - 0.1, h.b + 0.1, a1, a1 + 0.3, 0, 0.04, C.lime, 'fdlr');
-      frame(e, h.a, h.b, a0, a1, 2, a1 - 0.62);
-    }
-    // over an entrance, the window column is framed by limestone strips up to the cornice (a frontispiece)
-    cols.forEach((u, k) => { if (!isDoor[k]) return;
-      for (const s of [-1, 1]) eb(St, e, u + s * (ww / 2 + 0.25) - 0.25, u + s * (ww / 2 + 0.25) + 0.25, BELT1, COR0, 0, 0.12, C.lime, 'flr');
-    });
-    // projecting brick pilasters between pairs of windows (and at the ends)
-    if (pil) {
-      const ks = [...Array(n + 1).keys()].filter(k => n <= 3 || k % 2 === 0 || k === n);
-      for (const k of ks) {
-        const u = u0 + k * cw, a = k === 0 ? u0 - 0.16 : u - 0.36, b = k === n ? u1 + 0.16 : u + 0.36;
-        eb(Bk, e, a, b, BELT1, COR0, 0, 0.16, brick, 'flr');
-        outriggers.push([e, Math.min(Math.max(u, u0 + 0.3), u1 - 0.3)]);
-      }
-    }
-    eb(St, e, u0 - 0.06, u1 + 0.06, F3 - 0.05, F3 + 0.17, 0, 0.06, C.pre, 'ftdlr');     // string course
-    eb(St, e, u0 - 0.2, u1 + 0.2, COR0, COR1, -REV, 0.2, C.pre, 'ftdlr');
-    // recessed top-floor glass ribbon
-    const nm = 2 * n;
-    for (let k = 0; k <= nm; k++) {
-      const u = u0 + k * L / nm, end = k === 0 || k === nm, w = end ? 0.14 : (k % 2 ? 0.04 : 0.07);
-      eb(Mt, e, Math.max(u0, u - w), Math.min(u1, u + w), COR1, EAVE, -REV, -REV + (k % 2 ? 0.07 : 0.15), C.alu, 'flr');
-    }
-    eb(Mt, e, u0, u1, 14.6, 14.67, -REV, -REV + 0.06, C.alu, 'ftd');
-  }
-  // entrance in a street face: stone portal, bronze doors on the glass, steel canopy on tie rods
-  function entrance(e, h) {
-    const [, a1] = h.ys[0], u = (h.a + h.b) / 2, o = -REV + 0.03;
-    eb(St, e, h.a - 0.5, h.a, 0, a1 + 0.6, 0, 0.32, C.lime, 'flrt');
-    eb(St, e, h.b, h.b + 0.5, 0, a1 + 0.6, 0, 0.32, C.lime, 'flrt');
-    eb(St, e, h.a, h.b, a1, a1 + 0.6, 0, 0.32, C.lime, 'fd');
-    for (const d of [0, 0.25, 0.5, 0.75, 1]) { const x = h.a + 0.05 + d * (h.b - h.a - 0.1); fq(Mt, e, x - 0.05, x + 0.05, 0, a1, o, C.doorf); }
-    fq(Mt, e, h.a, h.b, 2.45, 2.57, o + 0.005, C.doorf);
-    fq(Mt, e, h.a, h.b, 0, 0.12, o + 0.005, C.doorf);
-    for (const x of [h.a + 0.5, h.b - 0.5]) fq(Mt, e, x - 0.12, x + 0.12, 1.0, 1.12, o + 0.01, C.alu);   // push bars
-    eb(Mt, e, u - 2.3, u + 2.3, a1 + 0.65, a1 + 0.85, 0.32, 2.5, C.fascia, 'ftdlr');
-    for (const s of [-1, 1]) rod(Mt, P(e, u + s * 2.1, a1 + 0.85, 2.4), P(e, u + s * 2.1, a1 + 2.4, 0.05), 0.035, C.galv, 4);
-    kit.collideBox(...at(e, u, 0.2), h.b - h.a + 1.1, 0.4, e.ry, 4);
   }
 
   // ---------------------------------------------------------------- courtyard curtain wall
-  function curtain(e, { u0 = 0, u1 = e.L, y0 = 0, y1 = EAVE, fins = true, colonnade = false, mod = 1.55, glass = false } = {}) {
+  function curtain(e, { u0 = 0, u1 = e.L, y0 = 0, y1 = EAVE, fins = true, colonnade = false, mod = 1.55, glass = false, gcol = C.cw, tr = [] } = {}) {
     if (e.i >= 0) coreCol[e.i] = C.cw;
-    if (glass) fq(Gl, e, u0, u1, y0, y1, -REV, C.cw);
+    if (glass) fq(Gl, e, u0, u1, y0, y1, -REV, gcol);
     const L = u1 - u0, nm = Math.max(1, Math.round(L / mod));
     for (let k = 0; k <= nm; k++) {
       const u = u0 + k * L / nm, end = k === 0 || k === nm, w = end ? 0.12 : 0.045;
       eb(Mt, e, Math.max(u0, u - w), Math.min(u1, u + w), y0, y1, -REV, end ? -REV + 0.12 : 0.06, C.alu, 'flr');
     }
     for (const F of [BASE1, F3, F4]) if (F > y0 + 0.5 && F < y1 - 0.5) eb(Mt, e, u0, u1, F - 0.62, F + 0.28, -REV, -REV + 0.1, C.span, 'ftd');
-    for (const F of [0, BASE1, F3, F4]) { const y = F + 2.35; if (y > y0 + 0.3 && y < y1 - 0.3) eb(Mt, e, u0, u1, y - 0.03, y + 0.03, -REV, -REV + 0.07, C.alu, 'ftd'); }
+    for (const F of [0, BASE1, F3, F4]) for (const t of [2.35, ...tr]) { const y = F + t; if (y > y0 + 0.3 && y < y1 - 0.3) eb(Mt, e, u0, u1, y - 0.03, y + 0.03, -REV, -REV + 0.07, C.alu, 'ftd'); }
     eb(Mt, e, u0, u1, y1 - 0.45, y1, -REV, -REV + 0.12, C.span, 'fd');
     if (y0 < 0.1) eb(Mt, e, u0, u1, 0, 0.32, -REV, -REV + 0.08, C.bronze, 'ft');
     if (fins) for (const F of [BASE1, F3, F4]) {
@@ -252,35 +205,271 @@ export function build(kit) {
     }
   }
 
-  // ---------------------------------------------------------------- assign the street faces
-  const STREET = [[241.4, -702.3], [182.8, -700.6], [161.8, -701.3], [161.6, -706.0], [147.9, -770.4],
-    [166.3, -770.7], [166.4, -767.4], [174.9, -773.5], [177.7, -751.1], [244.0, -746.9], [249.6, -746.9], [249.6, -751.7],
-    [253.0, -751.8], [251.1, -730.2], [251.0, -726.7], [253.4, -726.7], [253.7, -707.8], [245.1, -707.6]];
-  for (const [x, z] of STREET) street(E(x, z));
-  street(E(148.3, -705.6), { doors: [10.4, 45.0] });                     // west face
-  street(E(205.5, -700.9), { doors: [5.7] });                            // main Springfield entrance, mid-facade
-  for (const [x, z] of [[187.6, -726.9], [200.7, -732.2], [179.4, -750.7]]) plain(E(x, z));
-
-  // ---------------------------------------------------------------- Goodwin entrance bay: limestone frame, tall glazed slot, door
-  {
-    const e = E(256.7, -736.0), u = e.L / 2;
-    for (const [x, z] of [[253.1, -735.2], [257.8, -731.8]]) { const s = E(x, z); eb(St, s, 0, s.L, 0, EAVE + 1.0, -REV, 0, C.lime, 'f'); }
-    openings(St, C.lime, e, 0, e.L, 0, EAVE + 1.0, [{ a: u - 1.25, b: u + 1.25, ys: [[0, 3.3], [4.0, EAVE - 0.6]] }]);
-    coreCol[e.i] = C.cw;
-    for (let k = 1; k < 3; k++) { const x = u - 1.25 + k * 2.5 / 3; eb(Mt, e, x - 0.04, x + 0.04, 4.0, EAVE - 0.6, -REV, -0.05, C.alu, 'flr'); }
-    for (const y of [F3, F4]) eb(Mt, e, u - 1.25, u + 1.25, y - 0.5, y + 0.3, -REV, -REV + 0.1, C.span, 'ftd');
-    for (const d of [-1.2, -0.6, 0, 0.6, 1.2]) fq(Mt, e, u + d - 0.05, u + d + 0.05, 0, 3.3, -REV + 0.03, C.doorf);
-    fq(Mt, e, u - 1.25, u + 1.25, 2.5, 2.6, -REV + 0.035, C.doorf);
-    eb(Mt, e, -0.6, e.L + 0.6, 3.65, 3.85, 0.05, 2.6, C.fascia, 'ftdlr');
-    const ring = [at(e, -0.4, -3.9), at(e, e.L + 0.4, -3.9), at(e, e.L + 0.4, 0.45), at(e, -0.4, 0.45)];
-    geo(Mt, kit.extrude(ring, EAVE + 1.0, EAVE + 1.45), C.fascia);
+  // ---------------------------------------------------------------- street faces (Street View, May 2026)
+  // style 'range' (the south range on Stoughton St): precast ground storey, two brick storeys, a cornice band and a
+  // recessed glass ribbon for the top floor. style 'wing' (Mathews and Goodwin wings, north ends): three brick
+  // storeys up to the eave. The brick is laid in one band per row of windows, so rows can differ (the balcony bay).
+  const ROWS = { range: [[5.5, 7.7], [9.4, 11.6]], wing: [[5.5, 7.6], [9.4, 11.5], [13.3, 15.3]] };
+  const BANDS = { range: [8.55, COR0], wing: [8.55, 12.45, EAVE] };
+  const outriggers = [];
+  const coreCut = new Map();                 // edge index -> [u0, u1, y]: no glass core above y between u0 and u1
+  const downspout = (e, u) => rod(Mt, P(e, u, 0.25, 0.1), P(e, u, EAVE - 0.12, 0.1), 0.055, C.spout, 4);
+  // a punched window: light aluminium frame (two lights and a transom) on a stone sill
+  function win(e, a, b, y0, y1, lights = 2) {
+    eb(St, e, a - 0.1, b + 0.1, y0 - 0.12, y0, -REV, 0.08, C.pre, 'ft');
+    frame(e, a, b, y0, y1, lights, y1 - 0.5);
   }
-  // ---------------------------------------------------------------- glazed corner entrance at Springfield & Goodwin
+  // the recessed top-floor glass ribbon of the south range, with its louvred sunshade (not across a notch)
+  function ribbon(e, u0, u1, notch) {
+    const parts = notch ? [[u0, Math.max(u0, notch[0])], [Math.min(u1, notch[1]), u1]] : [[u0, u1]];
+    for (const [a, b] of parts) {
+      const L = b - a; if (L < 0.3) continue;
+      const nm = Math.max(1, Math.round(L / 1.55));
+      for (let k = 0; k <= nm; k++) {
+        const u = a + k * L / nm, end = k === 0 || k === nm, w = end ? 0.1 : 0.04;
+        eb(Mt, e, Math.max(a, u - w), Math.min(b, u + w), COR1, EAVE, -REV, -REV + (end ? 0.12 : 0.08), C.alu, end ? 'flr' : 'f');
+      }
+      eb(Mt, e, a, b, 14.6, 14.66, -REV, -REV + 0.06, C.alu, 'ftd');
+      for (const s of [0.18, 0.44, 0.7]) eb(Mt, e, a, b, 15.56, 15.62, s - 0.09, s + 0.09, C.alu, 'ftd');
+      for (let k = 0; k <= nm; k += 3) { const u = Math.min(b - 0.03, Math.max(a + 0.03, a + k * L / nm)); eb(Mt, e, u - 0.03, u + 0.03, 15.42, 15.62, -REV, 0.8, C.alu, 'lrd'); }
+    }
+  }
+  // o: style, u0/u1, bay (window spacing), baseTop, bw/bys (ground-storey windows), basement (lower-level windows at
+  // grade), noBase, skip [[ua, ub, row]] (no regular window there; row 'g', 0, 1, 2 or all), extra {row: [[ua, ub,
+  // sill?]]} (wide windows), notch [ua, ub] (no ribbon), ds (a downspout every ds bays), dsU [u...]
+  function street(e, o = {}) {
+    const u0 = o.u0 ?? 0, u1 = o.u1 ?? e.L, L = u1 - u0, style = o.style || 'wing', brick = o.brick || C.brick;
+    const bt = o.baseTop ?? BELT0;
+    if (L < 0.05) return;
+    const n = Math.max(1, Math.round(L / (o.bay || 3.2))), cw = L / n;
+    const cols = L < 2.2 ? [] : Array.from({ length: n }, (_, k) => u0 + (k + 0.5) * cw);
+    const skip = (u, r) => (o.skip || []).some(([a, b, rr]) => u > a && u < b && (rr === undefined || rr === r));
+    // precast ground storey
+    const bw = o.bw ?? 1.2, bys = o.bys || [[1.7, 3.55]];
+    const gh = o.noBase ? [] : cols.filter(u => !skip(u, 'g')).map(u => ({ a: u - bw / 2, b: u + bw / 2, ys: o.basement ? [[0.14, 0.6], ...bys] : bys }));
+    openings(St, C.pre, e, u0, u1, 0, bt, gh);
+    for (const h of gh) for (const [a0, a1] of h.ys) { if (a0 < 1) frame(e, h.a, h.b, a0, a1, 2); else win(e, h.a, h.b, a0, a1, 2); }
+    if (!o.basement) eb(St, e, u0 - 0.06, u1 + 0.06, 0, 0.42, -0.02, 0.05, C.preD, 'ftlr');
+    // smooth precast panels: a thin joint midway between windows, and one across each clear band of the storey
+    if (!o.noBase && L > 2) {
+      const lo = o.basement ? 0 : 0.42;
+      for (let k = 1; k < n; k++) fq(St, e, u0 + k * cw - 0.008, u0 + k * cw + 0.008, lo, bt, 0.004, C.pjoint);
+      const ys = [...(o.basement ? [[0.14, 0.6]] : []), ...bys].sort((p, q) => p[0] - q[0]);
+      let y = lo;
+      for (const [a0, a1] of [...ys, [bt, bt]]) { if (a0 - y > 0.6) fq(St, e, u0, u1, (y + a0) / 2 - 0.008, (y + a0) / 2 + 0.008, 0.005, C.pjoint); y = Math.max(y, a1); }
+    }
+    eb(St, e, u0 - 0.1, u1 + 0.1, bt, bt + 0.28, -0.03, 0.09, C.pre, 'ftdlr');
+    // brick, one band per row of windows
+    const rows = ROWS[style], bands = BANDS[style];
+    let yb = bt + 0.28;
+    rows.forEach(([a0, a1], r) => {
+      const holes = cols.filter(u => !skip(u, r)).map(u => ({ a: u - 0.56, b: u + 0.56, y0: a0, l: 2 }));
+      for (const x of (o.extra && o.extra[r]) || []) holes.push({ a: x[0], b: x[1], y0: x[2] ?? a0, l: Math.max(2, Math.round((x[1] - x[0]) / 1.1)) });
+      holes.sort((p, q) => p.a - q.a);
+      openings(Bk, brick, e, u0, u1, yb, bands[r], holes.map(h => ({ a: h.a, b: h.b, ys: [[h.y0, a1]] })));
+      for (const h of holes) win(e, h.a, h.b, h.y0, a1, h.l);
+      yb = bands[r];
+    });
+    if (style === 'range') { eb(St, e, u0 - 0.2, u1 + 0.2, COR0, COR1, -REV, 0.2, C.pre, 'ftdlr'); ribbon(e, u0, u1, o.notch); }
+    for (const u of o.dsU || []) downspout(e, u);
+    if (o.ds) for (let k = o.ds; k < n; k += o.ds) downspout(e, u0 + k * cw);
+    if (L > 2) for (let k = 0; k <= n; k += 2) outriggers.push([e, Math.min(Math.max(u0 + k * cw, u0 + 0.3), u1 - 0.3)]);
+  }
+
+  // ---------------------------------------------------------------- the Mathews Ave main entrance (the user's photo)
+  // A three-storey glass bay over the south-west corner, cantilevered BO m over a recessed porch; banded columns, a
+  // flat canopy on tapered arms, two steps, two pairs of glass doors, the carved name on the back wall.
+  const eW = E(148.3, -705.6);                                   // the west face, u = 0 at the south-west corner
+  const BAY1 = 17.2, BO = 3.4, PT = 0.22, PO = 3.75, COLS = [2.0, 10.2], DA = 10.8, DB = 14.4, LB0 = 14.6, CY = 4.05;
+  const TX = { pos: [], uv: [] };                                // textured quads over the lettering atlas
   {
-    const e = E(244.8, -705.7);
-    curtain(e, { fins: false });
-    eb(Mt, e, -0.8, e.L + 0.8, 3.7, 3.92, 0, 2.6, C.fascia, 'ftdlr');
-    for (const d of [1.2, 2.4, 3.6]) fq(Mt, e, d - 0.05, d + 0.05, 0, 3.0, -REV + 0.03, C.doorf);
+    const e = eW;
+    // the bay: front face, two side returns, a spandrel band along its foot, the porch ceiling, a flat cap
+    const sB = seg(at(e, 0, BO), at(e, BAY1, BO)), sRS = seg(at(e, 0, 0), at(e, 0, BO)), sRN = seg(at(e, BAY1, BO), at(e, BAY1, 0));
+    const BG = { y0: 4.35, glass: true, gcol: C.cwB, tr: [1.05] };          // dark reflective blue-grey: rooms show through
+    curtain(sB, { ...BG, mod: 0.98 });
+    curtain(sRS, { ...BG, mod: 1.0 });
+    curtain(sRN, { ...BG, mod: 1.0 });
+    for (const s of [sB, sRS, sRN]) eb(Mt, s, 0, s.L, 4.35, 5.35, -REV, 0.1, C.span, 'ftd');
+    for (const u of [5.2, 12.4]) fq(Gl, sB, u - 0.11, u + 0.11, 5.35, EAVE - 0.5, -REV + 0.006, C.redst);   // atrium steel behind the glass
+    eb(St, e, -0.05, BAY1, 4.3, 4.35, 0, BO, C.porchc, 'd');                  // the porch ceiling, toned for the shade under the bay
+    eb(Mt, e, -0.35, BAY1 + 0.35, EAVE, SLAB, 0.4, BO + 0.55, C.fascia, 'fdlr');
+    quad(Mt, P(e, -0.35, SLAB, 0.4), P(e, BAY1 + 0.35, SLAB, 0.4), P(e, BAY1 + 0.35, SLAB, BO + 0.55), P(e, -0.35, SLAB, BO + 0.55), [0, 1, 0], C.roof);
+    // porch floor and two steps across it (low: the walk is at grade)
+    eb(St, e, -4.4, LB0, 0, PT, 0, PO, C.cope, 'ftl');
+    eb(St, e, -4.4, LB0, 0, PT / 2, PO, PO + 0.36, C.cope, 'ftlr');
+    // back wall: limestone ashlar with a small window, the carved name
+    fq(St, e, 0, DA, PT, 4.3, 0, C.limeS);
+    for (let k = 1; k <= 6; k++) {
+      const y = PT + k * 0.62; fq(St, e, 0, DA, y - 0.008, y + 0.008, 0.004, C.pjoint);
+      for (let u = (k % 2) * 0.62 + 0.62; u < DA - 0.1; u += 1.24) fq(St, e, u - 0.008, u + 0.008, y - 0.62, y, 0.004, C.pjoint);
+    }
+    fq(Gl, e, 6.95, 7.4, 1.25, 2.55, 0.01, C.glass);
+    for (const [a, b, y0, y1] of [[6.9, 6.95, 1.2, 2.6], [7.4, 7.45, 1.2, 2.6], [6.9, 7.45, 1.2, 1.25], [6.9, 7.45, 2.55, 2.6]]) fq(Mt, e, a, b, y0, y1, 0.014, C.bronze);
+    // steel bench against the back wall
+    { const [x, z] = at(e, 4.6, 0.42); geo(Mt, kit.box(1.7, 0.05, 0.42, x, 0.62, z, e.ry), C.alu); for (const s of [-0.7, 0.7]) { const [lx, lz] = at(e, 4.6 + s, 0.42); geo(Mt, kit.box(0.05, 0.62 - PT, 0.36, lx, PT, lz, e.ry), C.alu); } }
+    // two pairs of glass doors with a glass transom, a limestone band over them
+    fq(St, e, DA, LB0, 3.55, 4.3, 0, C.lime);
+    fq(Gl, e, DA, LB0, PT, 3.55, -0.05, C.glass);
+    for (const u of [DA, DA + 0.9, DA + 1.8, DA + 2.7, DB, LB0]) fq(Mt, e, u - 0.05, u + 0.05, PT, 3.55, 0.004, C.bronze);
+    for (const y of [PT + 0.06, 2.62, 3.5]) fq(Mt, e, DA, LB0, y - 0.06, y + 0.06, 0.006, C.bronze);
+    for (let k = 0; k < 4; k++) { const u = DA + 0.45 + k * 0.9 + (k % 2 ? -0.3 : 0.3); fq(Mt, e, u - 0.02, u + 0.02, 0.95, 1.95, 0.02, C.rail); }
+    // limestone block north of the doors, a window in its face
+    eb(St, e, LB0, BAY1, 0, 4.3, -0.1, BO + 0.1, C.lime, 'flr');
+    for (const y of [1.0, 1.62, 2.24, 2.86, 3.48]) fq(St, e, LB0, BAY1, y - 0.006, y + 0.006, BO + 0.104, C.joint);
+    fq(Gl, e, 15.3, 16.5, 1.2, 2.7, BO + 0.11, C.glass);
+    for (const [a, b, y0, y1] of [[15.25, 15.3, 1.15, 2.75], [16.5, 16.55, 1.15, 2.75], [15.25, 16.55, 1.15, 1.2], [15.25, 16.55, 2.7, 2.75]]) fq(Mt, e, a, b, y0, y1, BO + 0.115, C.bronze);
+    kit.collideBox(...at(e, (LB0 + BAY1) / 2, BO / 2), BAY1 - LB0, BO + 0.2, e.ry, 4.3);
+    // banded columns, ~1.1 m across: nine light stone drums with eight dark recessed bands of the same height between
+    // them (Street View, the user's photo), standing well forward of the doors at the front of the porch
+    for (const u of COLS) {
+      const [x, z] = at(e, u, BO - 0.3);
+      geo(Mt, kit.cyl(0.47, 0.47, CY - PT, x, PT, z, 14, true), C.colband);
+      const nb = 9, bh = (CY - PT) / (2 * nb - 1);
+      for (let k = 0; k < nb; k++) geo(St, kit.cyl(0.55, 0.55, bh, x, PT + 2 * k * bh, z, 16, true), C.lime);
+      kit.collideCircle(x, z, 0.57, 4.5);
+      for (const s2 of [-1, 1]) rod(Mt, P(e, u, CY - 0.05, BO - 0.3), P(e, u + s2 * 0.85, CY + 0.06, BO), 0.045, C.canopy, 4);   // Y struts
+    }
+    // the canopy: a thin flat plate on tapered steel arms hung from the bay's spandrel
+    eb(Mt, e, -5.6, 16.3, CY + 0.06, CY + 0.18, BO - 1.3, BO + 2.4, C.canopy, 'ftlr');
+    eb(St, e, -5.6, 16.3, CY + 0.06, CY + 0.07, BO - 1.3, BO + 2.4, C.soff2, 'd');
+    for (let u = -5.2; u < 16.2; u += 0.75) quad(St, P(e, u, CY + 0.055, BO - 1.25), P(e, u + 0.05, CY + 0.055, BO - 1.25), P(e, u + 0.05, CY + 0.055, BO + 2.35), P(e, u, CY + 0.055, BO + 2.35), [0, -1, 0], C.canopy);
+    for (const u of [-4.9, -1.3, 2.0, 6.1, 10.2, 13.8]) beam(Mt, P(e, u, 5.25, BO + 0.12), P(e, u, CY + 0.2, BO + 2.25), 0.1, 0.2, C.canopy);
+    // stainless handrails down the steps
+    for (const u of [0.7, 5.6, 9.3, 12.7]) {
+      rod(Mt, P(e, u, PT + 0.92, PO - 0.25), P(e, u, 0.92, PO + 0.75), 0.022, C.rail, 5);
+      rod(Mt, P(e, u, PT, PO - 0.25), P(e, u, PT + 0.92, PO - 0.25), 0.02, C.rail, 4);
+      rod(Mt, P(e, u, 0, PO + 0.75), P(e, u, 0.92, PO + 0.75), 0.02, C.rail, 4);
+    }
+    // the freestanding white wall past the corner that carries the end of the carved name
+    eb(St, e, -4.5, 0, 0, 3.9, -0.45, 0, C.white, 'fktl');
+    kit.collideBox(...at(e, -2.25, -0.22), 4.5, 0.45, e.ry, 3.9);
+    // red brick pavers out to the Mathews walk, a light concrete band at the step foot and at the walk
+    eb(Bk, e, -7.0, LB0, -0.3, 0.035, PO + 0.36, 9.6, C.paver, 't');
+    for (const [o0, o1] of [[PO + 0.36, PO + 0.7], [9.3, 9.6]]) eb(St, e, -7.0, LB0, -0.3, 0.04, o0, o1, C.conc, 't');
+    // round concrete planters on the plaza
+    for (const [u, o] of [[3.4, 7.3], [-3.2, 7.0]]) {
+      const [x, z] = at(e, u, o);
+      geo(St, kit.cyl(0.82, 0.86, 0.48, x, 0, z, 16), C.conc);
+      geo(Bk, kit.cyl(0.7, 0.7, 0.02, x, 0.47, z, 12), C.mulch);
+      kit.shrub(x, 0.45, z, 0.75, 1.2); kit.collideCircle(x, z, 0.86, 0.5);
+    }
+    // mulch bed and a tree north of the bay, with the campus building sign
+    eb(Bk, e, LB0, 27.0, -0.3, 0.045, BO + 0.1, 5.4, C.mulch, 't');
+    eb(Bk, e, BAY1, 27.0, -0.3, 0.045, 0, BO + 0.1, C.mulch, 't');
+    { const [x, z] = at(e, 23.5, 2.4); kit.tree(x, 0, z, 7.5, 'orn'); }
+    // bike racks along the south side of the corner
+    for (let k = 0; k < 6; k++) {
+      const x = 151.0 + k * 1.35, z = -702.6;
+      rod(Mt, [x, 0, z - 0.34], [x, 0.82, z - 0.34], 0.025, C.galv, 4); rod(Mt, [x, 0, z + 0.34], [x, 0.82, z + 0.34], 0.025, C.galv, 4);
+      rod(Mt, [x, 0.82, z - 0.34], [x, 0.82, z + 0.34], 0.025, C.galv, 4);
+    }
+  }
+  // the south face of the corner (under the bay's wrap-round glass): precast ground storey with a door to the bike yard
+  {
+    const e = E(161.6, -706.0);
+    openings(St, C.pre, e, 0, e.L, 0, 4.35, [{ a: 2.6, b: 4.4, ys: [[0, 2.6]] }, { a: 7.4, b: 8.7, ys: [[1.6, 3.55]] }]);
+    for (const u of [2.6, 3.5, 4.4]) fq(Mt, e, u - 0.05, u + 0.05, 0, 2.6, -REV + 0.04, C.bronze);
+    fq(Mt, e, 2.6, 4.4, 2.5, 2.6, -REV + 0.045, C.bronze);
+    win(e, 7.4, 8.7, 1.6, 3.55);
+    eb(St, e, -0.05, e.L + 0.05, 4.3, 4.6, -0.03, 0.09, C.pre, 'ftd');
+    curtain(e, { y0: 4.6, mod: 1.5 });
+  }
+
+  // ---------------------------------------------------------------- the rest of the street faces
+  const RANGE = { style: 'range', basement: true, bay: 3.0 };
+  const WEST = { style: 'wing', bay: 3.4, bw: 1.3, bys: [[1.5, 3.55]], ds: 4 };
+  const GOOD = { style: 'wing', bay: 3.6, baseTop: 3.3, bw: 0.85, bys: [[1.0, 2.0]], ds: 3 };
+  const WING = { style: 'wing', bay: 3.4, ds: 4 };
+  street(eW, { ...WEST, u0: BAY1 });
+  // the south range, with its centre bay (x ~193..213): walk-out balcony, wide windows, a roof notch over a terrace
+  const FX = 203, eS0 = E(241.4, -702.3), eS1 = E(205.5, -700.9), NOTCH = [200.2, 205.5];
+  const uR = (e, x0, x1) => { const a = (x0 - e.a[0]) / e.t[0], b = (x1 - e.a[0]) / e.t[0]; return [Math.min(a, b), Math.max(a, b)]; };
+  const inE = (e, r) => r[0] > -0.01 && r[1] < e.L + 0.01;
+  for (const e of [eS0, eS1]) {
+    const skip = [[...uR(e, FX - 8.6, FX + 8.6), 0], [...uR(e, FX - 2.6, FX + 2.9), 1]];
+    const extra = { 0: [], 1: [] };
+    for (const [x0, x1] of [[FX - 7.1, FX - 3.9], [FX - 2.1, FX + 2.3], [FX + 4.0, FX + 7.3]]) { const r = uR(e, x0, x1); if (inE(e, r)) extra[0].push([r[0], r[1], 4.95]); }
+    { const r = uR(e, FX - 2.1, FX + 2.4); if (inE(e, r)) extra[1].push(r); }
+    const dsU = [FX - 8.9, FX - 2.9, FX + 2.9, FX + 8.9, FX - 21, FX + 21, FX - 33, FX + 33].map(x => uR(e, x, x)[0]).filter(u => u > 0.3 && u < e.L - 0.3);
+    street(e, { ...RANGE, skip, extra, dsU, notch: e === eS1 ? uR(e, ...NOTCH) : null });
+    // the balcony: a slab with a light fascia and a steel railing
+    const r = uR(e, FX - 9.8, FX + 9.8), a = Math.max(0, r[0]), b = Math.min(e.L, r[1]);
+    if (b > a) {
+      const fl = a > 0.01 ? 'l' : '', fr = b < e.L - 0.01 ? 'r' : '';
+      eb(St, e, a, b, 4.62, 4.9, 0, 1.7, C.cope, 'ftd' + fl + fr);
+      eb(St, e, a, b, 4.48, 4.62, 1.45, 1.75, C.pre, 'fd' + fl + fr);
+      for (const y of [5.42, 5.94]) rod(Mt, P(e, a, y, 1.62), P(e, b, y, 1.62), y > 5.5 ? 0.03 : 0.018, C.rail, 5);
+      for (let u = a + (fl ? 0.05 : 0.8); u <= b - 0.04; u += 1.6) rod(Mt, P(e, u, 4.9, 1.62), P(e, u, 5.96, 1.62), 0.022, C.rail, 4);
+      for (const [u, f] of [[a, fl], [b, fr]]) if (f) rod(Mt, P(e, u, 5.94, 0.05), P(e, u, 5.94, 1.62), 0.03, C.rail, 5);
+    }
+  }
+  { // the notch: a fourth-floor terrace, its glass wall set back under the split roof
+    const e = eS1, [a, b] = uR(e, ...NOTCH), D = 2.5;
+    fq(Gl, e, a, b, COR1, EAVE, -D, C.cw);
+    for (let k = 0; k <= 4; k++) { const u = a + (b - a) * k / 4; eb(Mt, e, Math.max(a, u - 0.05), Math.min(b, u + 0.05), COR1, EAVE, -D, -D + 0.1, C.alu, 'flr'); }
+    quad(Gl, P(e, a, COR1, -D), P(e, a, COR1, -REV), P(e, a, EAVE, -REV), P(e, a, EAVE, -D), T3(e), C.cw);
+    quad(Gl, P(e, b, COR1, -D), P(e, b, COR1, -REV), P(e, b, EAVE, -REV), P(e, b, EAVE, -D), [-e.t[0], 0, -e.t[1]], C.cw);
+    quad(St, P(e, a, COR1 + 0.01, -D), P(e, b, COR1 + 0.01, -D), P(e, b, COR1 + 0.01, -REV), P(e, a, COR1 + 0.01, -REV), [0, 1, 0], C.cope);
+    for (const y of [COR1 + 0.5, COR1 + 1.05]) rod(Mt, P(e, a, y, 0.05), P(e, b, y, 0.05), 0.025, C.rail, 5);
+    for (let u = a + 0.1; u <= b; u += 1.3) rod(Mt, P(e, u, COR1, 0.05), P(e, u, COR1 + 1.05, 0.05), 0.02, C.rail, 4);
+    coreCut.set(e.i, [a, b, COR1]);
+  }
+  for (const [x, z] of [[182.8, -700.6], [161.8, -701.3], [245.1, -707.6], [244.8, -705.7]]) street(E(x, z), RANGE);
+  for (const [x, z] of [[187.6, -726.9], [200.7, -732.2], [179.4, -750.7]]) street(E(x, z), { style: 'range' });
+  // the wings' north ends and courtyard returns
+  for (const [x, z] of [[147.9, -770.4], [166.3, -770.7], [166.4, -767.4], [174.9, -773.5], [177.7, -751.1], [244.0, -746.9], [249.6, -746.9], [249.6, -751.7]]) street(E(x, z), WING);
+  // Goodwin Ave: the east wing either side of the stair tower (the grade is lower here: a short precast storey)
+  street(E(253.0, -751.8), GOOD);
+  street(E(253.4, -726.7), GOOD);
+  street(E(251.0, -726.7), GOOD);
+
+  // ---------------------------------------------------------------- Goodwin entrance: glass doors up four steps at the foot of a
+  // full-height glazed slot, in the recess between the brick wing and the limestone stair tower
+  {
+    const e = E(251.1, -730.2), DL = 0.72, m = e.L / 2;
+    curtain(e, { fins: false, mod: 1.17 });
+    for (const u of [m - 0.95, m, m + 0.95]) fq(Mt, e, u - 0.05, u + 0.05, DL, DL + 2.4, -REV + 0.04, C.bronze);
+    fq(Mt, e, m - 0.95, m + 0.95, DL + 2.32, DL + 2.44, -REV + 0.045, C.bronze);
+    for (const u of [m - 0.5, m + 0.5]) fq(Mt, e, u - 0.02, u + 0.02, DL + 0.8, DL + 1.8, -REV + 0.05, C.rail);
+    eb(St, e, 0, e.L, 0, DL, -REV, 0.45, C.cope, 'ft');
+    for (let k = 0; k < 3; k++) eb(St, e, 0, e.L, 0, DL - (k + 1) * 0.18, 0.45 + k * 0.33, 0.45 + (k + 1) * 0.33, C.cope, 'ft');
+    kit.collideBox(...at(e, m, 0.72), e.L, 1.44, e.ry, 1.0);
+    for (const u of [0.22, m, e.L - 0.22]) {
+      rod(Mt, P(e, u, DL + 0.92, 0.25), P(e, u, 0.92, 1.75), 0.022, C.rail, 5);
+      rod(Mt, P(e, u, DL, 0.25), P(e, u, DL + 0.92, 0.25), 0.02, C.rail, 4);
+      rod(Mt, P(e, u, 0, 1.75), P(e, u, 0.92, 1.75), 0.02, C.rail, 4);
+    }
+    // a precast cheek block against the tower
+    eb(St, e, -0.9, 0.05, 0, 1.25, 2.4, 4.6, C.pre, 'ftlr');
+    kit.collideBox(...at(e, -0.42, 3.5), 0.95, 2.2, e.ry, 1.25);
+    // low precast planter wall with ivy along the wing
+    const w = E(253.4, -726.7);
+    eb(St, w, 0.3, 17.6, 0, 0.85, 1.55, 1.85, C.pre, 'ftlr');
+    quad(St, P(w, 0.3, 0.62, 0), P(w, 17.6, 0.62, 0), P(w, 17.6, 0.62, 1.55), P(w, 0.3, 0.62, 1.55), [0, 1, 0], C.ivy);
+    kit.collideBox(...at(w, 8.95, 0.93), 17.3, 1.86, w.ry, 0.9);
+  }
+
+  // ---------------------------------------------------------------- the loading dock in the Goodwin/Stoughton corner: a service
+  // yard behind precast block screen walls under a white steel pergola, entered from Stoughton by the chamfer
+  {
+    const e = E(253.7, -707.8);
+    street(e, { ...GOOD, noBase: true });
+    fq(Mt, e, 3.0, 6.2, 0, 3.0, 0.03, C.dock);
+    for (let y = 0.5; y < 3; y += 0.5) fq(Mt, e, 3.0, 6.2, y - 0.02, y + 0.02, 0.035, C.fascia);
+    fq(Mt, e, 1.0, 2.0, 0, 2.2, 0.03, C.fascia);
+    for (const u of [3.2, 6.0]) { const [x, z] = at(e, u, 0.15); geo(Mt, kit.box(0.25, 0.5, 0.3, x, 0.7, z, e.ry), C.slot); }
+    const wall = (a, b, h) => {
+      const s = seg(a, b);
+      eb(St, s, 0, s.L, 0, h, -0.17, 0.17, C.block, 'fktlr');
+      for (let y = 0.4; y < h - 0.1; y += 0.4) { fq(St, s, 0, s.L, y - 0.01, y + 0.01, 0.174, C.joint); fq(St, { ...s, n: [-s.n[0], -s.n[1]] }, 0, s.L, y - 0.01, y + 0.01, 0.174, C.joint); }
+      kit.collideBox(...at(s, s.L / 2, 0), s.L, 0.36, s.ry, h);
+    };
+    wall([246.6, -700.8], [254.0, -700.8], 3.4);
+    wall([254.0, -700.8], [254.0, -707.8], 3.0);
+    for (let x = 245.6; x < 256.5; x += 1.5) beam(Mt, [x, 3.62, -707.5], [x, 3.62, -699.9], 0.1, 0.22, C.white);
+    for (const z of [-700.3, -703.6]) beam(Mt, [244.6, 3.83, z], [256.8, 3.83, z], 0.12, 0.2, C.white);
+    { const P0 = [244.9, -700.2]; geo(Mt, kit.box(0.2, 3.9, 0.2, P0[0], 0, P0[1]), C.white); kit.collideCircle(P0[0], P0[1], 0.15, 3.9); }
   }
 
   // ---------------------------------------------------------------- courtyard: west-wing glass bay, inner faces of the south range
@@ -405,7 +594,7 @@ export function build(kit) {
     ibeam(Mt, P(e, PU1 + 0.6, PH + 0.9, 2.6), P(e, PU0 - 0.6, PH + 0.9, PO1), 0.4, 0.2, C.galv);
   }
   // the rest of the wedge tip's north-east face is street brick
-  street(E(238.0, -758.5), { u0: TW - 1.4 });
+  street(E(238.0, -758.5), { ...WING, u0: TW - 1.4 });
 
   // ---------------------------------------------------------------- limestone towers with glass lanterns and hat roofs
   function tower(cx, cz, w, d, ry, h, slots) {
@@ -413,6 +602,7 @@ export function build(kit) {
     const Pl = (lx, lz) => [cx + lx * c + lz * s, cz - lx * s + lz * c];
     geo(St, kit.box(w, h, d, cx, 0, cz, ry), C.lime);
     for (const y of [BELT0, COR0]) geo(St, kit.box(w + 0.24, 0.42, d + 0.24, cx, y, cz, ry), C.cope);
+    for (let y = 1.25; y < h - 0.8; y += 1.25) if (Math.abs(y - BELT0 - 0.2) > 0.5 && Math.abs(y - COR0 - 0.2) > 0.5) geo(St, kit.box(w + 0.01, 0.025, d + 0.01, cx, y, cz, ry), C.pjoint);   // panel joints
     geo(St, kit.box(w + 0.3, 0.4, d + 0.3, cx, h - 0.4, cz, ry), C.cope);
     geo(Gl, kit.box(w - 0.6, 2.6, d - 0.6, cx, h, cz, ry), C.cw);
     for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const [x, z] = Pl(sx * (w / 2 - 0.28), sz * (d / 2 - 0.28)); geo(St, kit.box(0.56, 2.6, 0.56, x, h, z, ry), C.lime); }
@@ -443,14 +633,25 @@ export function build(kit) {
     tower(171.9, -772.6, 6.7, 9.4, e10.ry, 21.0, [[0.8, -4.71, 0, -1], [-1.0, -4.71, 0, -1], [-3.36, -1.6, -1, 0], [-3.36, 0.6, -1, 0]]);
   }
 
-  // ---------------------------------------------------------------- glass core
+  { // Goodwin stair tower: limestone, small stair windows on its south face, a tall slot facing the street, a hat roof
+    const cx = 254.33, cz = -733.23, ry = 0.225, w = 6.0, d = 4.4, c = Math.cos(ry), s = Math.sin(ry);
+    tower(cx, cz, w, d, ry, 17.6, [[w / 2 + 0.01, 0.7, 1, 0]]);
+    for (const y of [2.4, 6.6, 10.7, 14.8]) { const lx = 1.6, lz = d / 2 + 0.03; geo(Gl, kit.box(0.55, 1.05, 0.08, cx + lx * c + lz * s, y, cz - lx * s + lz * c, ry), C.glass); }
+  }
+
+  // ---------------------------------------------------------------- glass core (cut where a terrace is set back)
   for (let i = 0; i < N; i++) {
-    const a = IN[i], b = IN[(i + 1) % N], e = edge(i);
-    quad(Gl, [a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], EAVE, b[1]], [a[0], EAVE, a[1]], N3(e), coreCol[i]);
+    const a = IN[i], b = IN[(i + 1) % N], e = edge(i), cut = coreCut.get(i);
+    const pt = (f, y) => [a[0] + (b[0] - a[0]) * f, y, a[1] + (b[1] - a[1]) * f];
+    const pane = (f0, f1, y1) => { if (f1 - f0 > 1e-4) quad(Gl, pt(f0, 0), pt(f1, 0), pt(f1, y1), pt(f0, y1), N3(e), coreCol[i]); };
+    if (!cut) { pane(0, 1, EAVE); continue; }
+    const f0 = Math.max(0, cut[0] / e.L), f1 = Math.min(1, cut[1] / e.L);
+    pane(0, f0, EAVE); pane(f0, f1, cut[2]); pane(f1, 1, EAVE);
   }
 
   // ---------------------------------------------------------------- roof: fascia/soffit slab, low hipped standing-seam roofs
-  const roofRing = [[241.4, -702.3], [205.5, -700.9], [182.8, -700.6], [161.8, -701.3], [161.6, -706.0], [148.3, -705.6],
+  // (the south range's roof splits in two over the terrace notch)
+  const roofRing = [[241.4, -702.3], [205.5, -700.9], [205.5, -704.8], [200.2, -704.8], [200.2, -700.8], [182.8, -700.6], [161.8, -701.3], [161.6, -706.0], [148.3, -705.6],
     [147.9, -770.4], [182.3, -771.6], [179.4, -750.7], [177.9, -726.8], [187.6, -726.9], [200.7, -732.2], [201.6, -729.2],
     [218.9, -734.4], [214.5, -745.8], [238.0, -758.5], [244.0, -747.0], [253.0, -747.5], [253.4, -726.7], [253.7, -707.8],
     [245.1, -707.6]];
@@ -493,7 +694,8 @@ export function build(kit) {
     const L = along === 'x' ? x1 - x0 : z1 - z0, W = along === 'x' ? z1 - z0 : x1 - x0;
     hip((x0 + x1) / 2, (z0 + z1) / 2, L, W, along === 'x' ? 0 : Math.PI / 2, SLAB, Math.min(cap, W / 2 * 0.28));
   };
-  hipR(148.3 - OV, 253.7 + OV, -727.6 - OV, -700.6 + OV, 'x');             // south range (Springfield)
+  hipR(148.3 - OV, NOTCH[0] + OV, -727.6 - OV, -700.6 + OV, 'x');         // south range (Stoughton), west of the notch
+  hipR(NOTCH[1] - OV, 253.7 + OV, -727.6 - OV, -700.6 + OV, 'x');         // and east of it
   hipR(147.9 - OV, 177.9 + OV, -770.5 - OV, -714.0, 'z');                  // west wing
   hipR(244.0 - OV, 253.4 + OV, -747.2 - OV, -714.0, 'z');                  // Goodwin range
   { // the wedge, aligned with its courtyard face
@@ -505,7 +707,75 @@ export function build(kit) {
   // ---------------------------------------------------------------- collision
   kit.collidePoly(R, EAVE + 1);
 
-  // ---------------------------------------------------------------- materials and meshes (4 draw calls)
+  // ---------------------------------------------------------------- lettering: one canvas atlas, one mesh
+  // (1) THOMAS M. SIEBEL CENTER FOR COMPUTER SCIENCE, incised serif capitals along the porch's back wall and on through
+  //     the white wall past the corner (Street View: the inscription runs behind the south column onto that wall);
+  // (2) the University of Illinois building sign north of the doors: a navy panel in a bronze frame on two posts,
+  //     an orange Block I and "University of Illinois" in the header, "Siebel Center / for Computer Science".
+  const AW = 2048, AH = 1024;
+  const cv = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+  let letterMat = null;
+  if (cv) {
+    cv.width = AW; cv.height = AH;
+    const g2 = cv.getContext('2d');
+    const tquad = (p0, p1, p2, p3, [x, y, w, h]) => {
+      const u0 = x / AW, u1 = (x + w) / AW, v0 = 1 - (y + h) / AH, v1 = 1 - y / AH;
+      TX.pos.push(...p0, ...p1, ...p2, ...p0, ...p2, ...p3);
+      TX.uv.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
+    };
+    // (1) the inscription: laid out once along a 2 x AW px line, drawn into two atlas strips
+    const LINE = 'THOMAS M. SIEBEL CENTER FOR COMPUTER SCIENCE', SH = 160, IU0 = 6.4, IU1 = -4.1, IY0 = 2.76, IY1 = 3.16;
+    const serif = (s) => `500 ${s}px "Trajan Pro", "Trajan Pro 3", Optima, "Hoefler Text", Georgia, "Times New Roman", serif`;
+    const fs = 92; g2.font = serif(fs);
+    const ws = [...LINE].map(ch => g2.measureText(ch).width), tw = ws.reduce((p, q) => p + q, 0);
+    const sp = (2 * AW - 40 - tw) / (LINE.length - 1);
+    for (let k = 0; k < 2; k++) {
+      g2.save(); g2.beginPath(); g2.rect(0, k * SH, AW, SH); g2.clip();
+      g2.font = serif(fs); g2.textBaseline = 'middle';
+      let x = 20 - k * AW;
+      [...LINE].forEach((ch, i) => {
+        g2.fillStyle = 'rgba(232,226,212,0.95)'; g2.fillText(ch, x + 2, k * SH + SH / 2 + 3);      // the lit lower lip of the cut
+        g2.fillStyle = 'rgba(92,86,76,0.98)'; g2.fillText(ch, x, k * SH + SH / 2);                  // the shadowed cut
+        x += ws[i] + sp;
+      });
+      g2.restore();
+    }
+    const uM = (IU0 + IU1) / 2, o = 0.012;
+    tquad(P(eW, IU0, IY0, o), P(eW, uM, IY0, o), P(eW, uM, IY1, o), P(eW, IU0, IY1, o), [0, 0, AW, SH]);
+    tquad(P(eW, uM, IY0, o), P(eW, IU1, IY0, o), P(eW, IU1, IY1, o), P(eW, uM, IY1, o), [0, SH, AW, SH]);
+    // (2) the campus sign face
+    const SR = [1280, 352, 512, 640];
+    {
+      const [x, y, w, h] = SR, hh = h * 0.17;
+      g2.fillStyle = '#13294b'; g2.fillRect(x, y, w, h);
+      g2.fillStyle = '#c8ccd2'; g2.fillRect(x + w * 0.05, y + hh, w * 0.9, 4);
+      // Block I
+      const bx = x + w * 0.12, by = y + hh * 0.5, s = hh * 0.62;
+      const I = [[-0.5, -0.5], [0.5, -0.5], [0.5, -0.27], [0.2, -0.27], [0.2, 0.27], [0.5, 0.27], [0.5, 0.5], [-0.5, 0.5], [-0.5, 0.27], [-0.2, 0.27], [-0.2, -0.27], [-0.5, -0.27]];
+      g2.beginPath(); I.forEach(([px, py], i) => { const X = bx + px * s * 0.8, Y = by + py * s; if (i) g2.lineTo(X, Y); else g2.moveTo(X, Y); }); g2.closePath();
+      g2.fillStyle = '#e84a27'; g2.fill(); g2.lineWidth = 2; g2.strokeStyle = '#ffffff'; g2.stroke();
+      g2.fillStyle = '#ffffff'; g2.textBaseline = 'middle'; g2.textAlign = 'left';
+      g2.font = `600 ${Math.round(hh * 0.34)}px "Helvetica Neue", Arial, sans-serif`; g2.fillText('University of Illinois', x + w * 0.24, by + 2);
+      const fit = (t, px, yy) => { let f = px; g2.font = `500 ${f}px "Helvetica Neue", Arial, sans-serif`; while (g2.measureText(t).width > w * 0.84 && f > 10) { f--; g2.font = `500 ${f}px "Helvetica Neue", Arial, sans-serif`; } g2.fillText(t, x + w * 0.08, yy); };
+      fit('Siebel Center', 52, y + h * 0.38); fit('for Computer Science', 52, y + h * 0.47);
+    }
+    // the sign itself: bronze posts and frame, the face on its front
+    {
+      const [sx, sz] = at(eW, 16.2, 4.4), ry = -1.05, c = Math.cos(ry), s = Math.sin(ry);
+      const L = (lx, y, lz) => [sx + lx * c + lz * s, y, sz - lx * s + lz * c];
+      const W = 1.1, H = 1.375, Y0 = 0.85;
+      geo(Mt, kit.box(W + 0.12, H + 0.12, 0.1, sx, Y0 - 0.06, sz, ry), C.bronze);
+      for (const lx of [-W / 2 - 0.1, W / 2 + 0.1]) { const p = L(lx, 0, 0); geo(Mt, kit.box(0.1, Y0 + H + 0.12, 0.1, p[0], 0, p[2], ry), C.bronze); }
+      geo(St, kit.box(W + 0.7, 0.08, 0.6, sx, 0, sz, ry), C.conc);
+      tquad(L(-W / 2, Y0, 0.052), L(W / 2, Y0, 0.052), L(W / 2, Y0 + H, 0.052), L(-W / 2, Y0 + H, 0.052), SR);
+      kit.collideBox(sx, sz, W + 0.4, 0.3, ry, 2.4);
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
+    letterMat = fogify(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75, metalness: 0.0, alphaTest: 0.4 }));
+  }
+
+  // ---------------------------------------------------------------- materials and meshes (4 draw calls + the lettering)
   const fin = (M) => {
     if (M.t.length) {
       const g = new THREE.BufferGeometry();
@@ -517,9 +787,16 @@ export function build(kit) {
     return M.g;
   };
   const brick = kit.material({ color: '#ffffff', kind: 0, top: '#f3ebe6', y0: 2, y1: 14, vertexColors: true });
-  const stone = kit.material({ color: '#ffffff', kind: 1, vertexColors: true });
+  const stone = kit.material({ color: '#ffffff', kind: 2, vertexColors: true });   // smooth precast and limestone panels
   const glass = kit.material({ color: '#ffffff', kind: 4, vertexColors: true });
   const metal = kit.material({ color: '#ffffff', kind: 5, rough: 0.64, metal: 0.32, vertexColors: true });
   group.add(kit.merge(fin(Bk), brick), kit.merge(fin(St), stone), kit.merge(fin(Gl), glass), kit.merge(fin(Mt), metal));
+  if (letterMat && TX.pos.length) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(TX.pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(TX.uv, 2));
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, letterMat); m.castShadow = false; m.receiveShadow = true; group.add(m);
+  }
   return { object: group };
 }

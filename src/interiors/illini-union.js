@@ -1,18 +1,40 @@
 // Illini Union (1941), hero interior: walk in from the Main Quad.
 //
-// What it models (laid out on the Union's own floor maps, "Main Level" and "The Underground", scaled onto the OSM
-// footprint; local frame as in kit.js, so +x is WEST and +z runs NORTH into the building from the Quad door):
+// What it models (laid out on the Union's own floor maps, "Main Level", "The Underground", "2nd Floor South" and
+// "2nd Floor North", scaled onto the OSM footprint; local frame as in kit.js, so +x is WEST and +z runs NORTH into the
+// building from the Quad door):
 //  MAIN LEVEL (y 0)
 //   - the Quad door (centre of the south front, under the balcony) into the South Lounge: Georgian lounge with powder
 //     blue walls, white cornice, pilasters and columns, plank oak floor, oriental rugs, wing chairs and leather club
 //     chairs, a fireplace, and the two big bay windows and arched French windows of the Quad front
-//   - the SW and SE foyers either side, each with the stair down to the lower level (dog-leg, as on the map)
+//   - the SW and SE foyers either side, each with its stair shaft: dog-leg flights down to the lower level and up to
+//     the second floor (stacked, a spine wall between the inner and outer flights, a rising balustrade on the foyer
+//     side), and on up to a closed third-floor landing
 //   - the cross hall behind the lounge: the Illini Union Board office door, Just BEE Acai, ATMs, a digital sign
 //   - the west and east halls past Illini Rooms A, B, C to the Courtyard Café: wood floor, square green-inlay tables
 //     with bentwood chairs, white columns, the proscenium stage with its lighting bars, the raised terrace with a
 //     white balustrade along the old brick courtyard wall (arched windows, sconces), the big luminous ceiling coffers,
 //     and Starbucks in the NE corner
-//   - the North Lounge beyond it, the Information desk, and the stair up to the second floor (seen, not climbable)
+//   - the North Lounge beyond it, the Information desk, and the east stair up to the second floor (a straight run:
+//     flight, half landing, flight through to the second-floor corridor)
+//  SECOND FLOOR (y 5.3)
+//   - south: 260 Student Organization Complex (open office over the South Lounge: carpet, the fifteen Quad-front
+//     windows, columns, RSO desk pods, mailbox wall, front desk, flyer boards, the Student Government Complex at the
+//     east end), the two stair lobbies, room 253 (closed), the west hall to the SW wing with the restrooms, elevators
+//     and the glass fronts of Student Engagement and the Illinois Leadership Center (offices closed, seen through glass)
+//   - north: the stair hall (balustrade round the stair, windows over the café roof), the long corridor (pilasters,
+//     terrazzo with a red border, a directory), the doors of rooms 211-219, the west stair and the Illini Union Board /
+//     Director's Office / Human Resources suite (closed); 210 General Lounge (sage walls, white trim, brass chandeliers,
+//     sofas and wing chairs; doors on the corridor, no windows, as on its room plan); 209 meeting room (U of tables, a
+//     projection screen, two north windows); the Ballroom (room 200, the NE wing, 112 x 52 ft: honey oak herringbone
+//     floor with a dark border, warm cream walls with pilasters and warm uplights at their feet, crimson drapes and
+//     pelmets on the windows and French doors, a clerestory row from the floor above, beamed ceiling, four crystal
+//     chandeliers, set in banquet rounds of eight (white cloths, navy banquet chairs with rounded backs) with a coffee
+//     station and a low stage at the north end; the cloths are their own mesh, see the note at the tables)
+//  THIRD FLOOR (y 9.1): only the landing at the top of each foyer stair, with a locked door to the Illini Union Hotel's
+//     guest rooms (3rd and 4th floors of the south block; the hotel is open, so the floors are not public). The offices
+//     on the north side (Facility Operations, SA Tech, Student Legal Services; 4th: accounting, marketing) are not
+//     modelled.
 //  LOWER LEVEL (y -4.5), "The Underground"
 //   - the food court with its five current restaurants (union.illinois.edu/food, checked Dec 2026): Brien's Bistro,
 //     Mia Za's Express, Thai Fusion, Maize Mexican Grill, Moo of I (ice cream and treats); counters with the black and
@@ -22,22 +44,33 @@
 //     monitors, dark navy ceiling with strip lights, white columns) and the billiards room (12 tables under rows of
 //     orange and blue glass pendants, as in the photos), air hockey and arcade cabinets, the Rec Room desk
 //   - the east service corridor (block walls, pipes) with the locked steam-tunnel door
+//  Upstairs geometry casts no shadow (the overhead key light still reaches the main level through its ceilings), and
+//  only the first 8 point lights are used: upstairs the second-floor lights are swapped in front (see the end of build).
 //
-// Photo sources (downloaded for reference only, nothing ships):
-//   union.illinois.edu "building information" (BuildingMap_1stFloor.png, BuildingMap_LowerLevel_0.png), "food",
-//   "recroom" (RecRoomBowling.jpg, recroomreservations.jpg), "Lower Level Furniture Color Options" (KI renders of the
-//   Underground seating, 2025); Wikimedia Commons "File:UIUC courtyard cafe.JPG" (Aries Liang, 2005); UIAA "The Big
-//   Picture: Illini Union Rec Room" (Talia Rogers); UIHistories virtual tour, Illini Union gallery (billiards room
-//   34106, Georgian lounge 34550, Pine Lounge 6008); CU-CitizenAccess "Illini Union recovering from losing most of its
-//   restaurants" (2024, basement counters and Mia Za's grilles); Daily Illini "Illini Union Board establishes pop-up
-//   Dairy Queen at Altgeld Hall" (2024-04-22).
+// Sources (downloaded for reference only, nothing ships):
+//   union.illinois.edu "building information" (BuildingMap_1stFloor.png, BuildingMap_LowerLevel_0.png,
+//   BuildingMap_2ndFloorNorth.png, BuildingMap_2ndFloorSouth.png, 3rd and 4th floor maps), "Capacities" (room sizes:
+//   Ballroom 112 x 52 ft, 5,827 sq ft, wood floor, 430 theatre / 216 rounds; 209, 210, 211, 213, 215, 217), "Reserve a
+//   space" (room photos, "Building and Room Layouts"), the Social Tables room plans linked from it (second floor plan,
+//   Ballroom, room 210), "food", "recroom" (RecRoomBowling.jpg, recroomreservations.jpg), "Lower Level Furniture Color
+//   Options" (KI renders of the Underground seating, 2025), "LateNighter" (2026 floor list: IU Board office, Ballroom,
+//   room 210; Illini Room A photos); illiniunionhotel.illinois.edu (hotel open, booking); Wikimedia Commons "File:UIUC
+//   courtyard cafe.JPG" (Aries Liang, 2005); UIAA "The Big Picture: Illini Union Rec Room" (Talia Rogers); UIHistories
+//   virtual tour, Illini Union gallery (billiards room 34106, Georgian lounge 34550, Pine Lounge 6008; the 1941
+//   ballroom's colonial windows, crimson draperies, chandeliers and polished floor); CU-CitizenAccess "Illini Union
+//   recovering from losing most of its restaurants" (2024, basement counters and Mia Za's grilles); Daily Illini
+//   "Illini Union Board establishes pop-up Dairy Queen at Altgeld Hall" (2024-04-22).
 //
 // Mission hooks (spots; see index.js):
-//   union-info   Information desk, North Lounge (visible): flavour toast
-//   union-iub    Illini Union Board office door, cross hall (visible): the 2024 Altgeld Dairy Queen pop-up
-//   union-tunnel locked service door at the south end of the lower-level service corridor (hidden until the flag
-//                'spot:union-tunnel' is set; with it set, warm steam light leaks under the door)
+//   union-info     Information desk, North Lounge (visible): flavour toast
+//   union-iub      Illini Union Board office door, cross hall (visible): the 2024 Altgeld Dairy Queen pop-up
+//   union-tunnel   locked service door at the south end of the lower-level service corridor (hidden until the flag
+//                  'spot:union-tunnel' is set; with it set, warm steam light leaks under the door)
+//   union-ballroom inside the Ballroom's main doors, second floor (visible, y 5.3): flavour toast
+//   union-orgs     RSO mailboxes in 260 Student Organization Complex, second floor (visible, y 5.3): flavour toast
+//   union-hotel    the locked hotel door on each foyer stair's third-floor landing (visible, y 9.1; two spots, one id)
 import * as THREE from 'three';
+import { mergeGeometries } from './kit.js';
 
 export const meta = { id: 'illini-union', name: 'Illini Union', osm: 'w137475374', doors: [{ at: [-0.9, -181.3] }] };
 
@@ -46,6 +79,11 @@ const YBC = -1.1;         // lower level ceiling
 const H0 = 4.4;           // main level ceiling
 const HC = 5.4;           // Courtyard Café ceiling
 const XW = 25.8, XE = -25.9;  // inner faces of the stem's west and east walls
+const Y2 = 5.3;           // second floor
+const H2 = 8.6;           // second floor ceiling
+const Y3 = 9.1;           // third floor (hotel landings only)
+const ST = 12.3;          // top of the foyer stair shafts
+const BH = 11.6;          // Ballroom ceiling (it rises through the third floor)
 
 export function build(ik, ctx) {
   const flags = (ctx && ctx.flags) || {};
@@ -101,6 +139,65 @@ export function build(ik, ctx) {
     ik.boxC(m, x, y + 0.43, z, 0.44, 0.05, 0.42, { ry, color: c });
     const [bx, bz] = L(0, -0.2); ik.boxC(m, bx, y + 0.5, bz, 0.42, 0.4, 0.04, { ry, color: c, skip: 'b' });
     for (const [lx, lz] of [[-0.19, -0.18], [0.19, -0.18], [0.19, 0.18], [-0.19, 0.18]]) { const [px, pz] = L(lx, lz); ik.boxC(o.leg || 'metal', px, y, pz, 0.025, 0.43, 0.025, { ry, color: o.legColor, skip: 'tb' }); }
+  };
+
+  // ---- helpers for the floors above
+  // Geometry above the main level casts no shadow: the overhead key light has to keep reaching the rooms below (their
+  // ceilings let it through, as before). Metals share one bucket up there to keep the draw calls down.
+  const mat0 = ik.material;
+  const shadowless = (on) => {
+    if (!on) { delete ik.material; return; }
+    ik.material = (s) => {
+      const r = ik._spec(s);
+      if (r.glow || r.clear !== undefined) return mat0.call(ik, s);
+      const q = { ...r, noShadow: true }; if (q.metal) { q.rough = 0.35; q.metal = 0.9; }
+      return mat0.call(ik, q);
+    };
+  };
+  // an upward-facing strip (x0 < x1, z0 < z1)
+  const upQuad = (m, x0, z0, x1, z1, y, c) => ik.quad(m, [x0, y, z0], [x0, y, z1], [x1, y, z1], [x1, y, z0], c);
+  // a sloped side panel in the plane x, from (zA, yA0..yA1) to (zB, yB0..yB1); face +1 looks to +x, -1 to -x
+  const sidePanel = (m, x, zA, zB, yA0, yA1, yB0, yB1, face, c) => {
+    const a = [x, yA0, zA], b = [x, yB0, zB], cc = [x, yB1, zB], d = [x, yA1, zA];
+    if ((zB > zA ? -1 : 1) === face) ik.quad(m, a, b, cc, d, c); else ik.quad(m, a, d, cc, b, c);
+  };
+  // stepped collision along a sloped edge (a stair's open side): from (zA, yA) to (zB, yB), band x0..x1
+  const guard = (x0, x1, zA, zB, yA, yB, step = 0.5) => {
+    const k = Math.max(1, Math.ceil(Math.abs(zB - zA) / step));
+    for (let j = 0; j < k; j++) {
+      const za = zA + (zB - zA) * j / k, zb = zA + (zB - zA) * (j + 1) / k, ya = yA + (yB - yA) * j / k, yb = yA + (yB - yA) * (j + 1) / k;
+      ik.solidBox(Math.min(x0, x1), Math.min(za, zb), Math.max(x0, x1), Math.max(za, zb), Math.min(ya, yb) - 0.3, Math.max(ya, yb) + 1.0);
+    }
+  };
+  // A thin stone flight with a sloped soffit, climbing from (zA, yA) to (zB, yB) between x0 and x1 (walkable ramp).
+  // o.sides: stringer faces to draw, e.g. [[x, face]]
+  const flight = (x0, x1, zA, zB, yA, yB, o = {}) => {
+    if (x0 > x1) [x0, x1] = [x1, x0];
+    const n = Math.max(2, Math.round((yB - yA) / 0.17)), dz = (zB - zA) / n, rise = (yB - yA) / n, m = o.mat || 'terrazzo', c = o.color || '#9d8f7c';
+    for (let i = 0; i < n; i++) {
+      const top = yA + rise * (i + 1), za = zA + dz * i, zb = za + dz;
+      ik.box(m, x0, top - rise - 0.1, za, x1, top, zb, { color: c, skip: 'b' });
+      const e = za, f = za + Math.sign(dz) * 0.06;
+      upQuad('matte', x0, Math.min(e, f), x1, Math.max(e, f), top + 0.003, '#3b342c');
+    }
+    // soffit (through the back corners of the steps, so their undersides stay hidden) and stringers
+    const yA0 = yA - 0.1 - rise, yB0 = yB - 0.1 - rise;
+    const [p, q] = zB > zA ? [x0, x1] : [x1, x0];
+    ik.quad('paint', [p, yA0, zA], [q, yA0, zA], [q, yB0, zB], [p, yB0, zB], o.soffit || '#ece6da');
+    for (const [x, face] of (o.sides || [])) sidePanel('paint', x, zA, zB, yA0 - 0.04, yA + 0.12, yB0 - 0.04, yB + 0.12, face, o.soffit || '#ece6da');
+    ik.ramps.push({ x0, z0: Math.min(zA, zB), x1, z1: Math.max(zA, zB), axis: 'z', neg: zB < zA, y0: yA, y1: yB });
+  };
+  // a balustrade along x from (zA, yA) to (zB, yB) floor heights: wood rail, white balusters (from o.base where the
+  // floor is lower), stepped collision
+  const riseRail = (x, zA, zB, yA, yB, o = {}) => {
+    const base = o.base ?? -Infinity;
+    ik.tube('wood', [x, Math.max(yA + 1.0, base + 0.06), zA], [x, Math.max(yB + 1.0, base + 0.06), zB], 0.035, 6);
+    const n = Math.max(2, Math.round(Math.abs(zB - zA) / 0.3));
+    for (let i = 0; i <= n; i++) {
+      const f = i / n, y = yA + (yB - yA) * f, y0 = Math.max(y, base), z = zA + (zB - zA) * f;
+      if (y + 1.0 - y0 > 0.1) ik.tube('paint', [x, y0, z], [x, y + 1.0, z], 0.016, 5);
+    }
+    if (o.solid !== false) guard(x - 0.12, x + 0.12, zA, zB, yA, yB);
   };
 
   // ===================================================================================================== MAIN LEVEL
@@ -170,8 +267,11 @@ export function build(ik, ctx) {
   // border strip on the hall floor
   ik.box('terrazzo', XE, 0, 9.85, XW, 0.004, 10.1, { color: '#8a3b2c' });
   ik.ceiling('paint', -12.4, 0, 12.4, 9.8, H0, { color: '#f6f3ec' });
-  ik.ceiling('paint', 12.4, 0, XW, 9.8, H0, { color: '#f6f3ec' });
-  ik.ceiling('paint', XE, 0, -12.4, 9.8, H0, { color: '#f6f3ec' });
+  // (the foyer ceilings stop at the stair shafts, x 21.3..XW and XE..-21.3, z 0..6.3, which rise to the floors above)
+  ik.ceiling('paint', 12.4, 0, 21.3, 6.3, H0, { color: '#f6f3ec' });
+  ik.ceiling('paint', 12.4, 6.3, XW, 9.8, H0, { color: '#f6f3ec' });
+  ik.ceiling('paint', -21.3, 0, -12.4, 6.3, H0, { color: '#f6f3ec' });
+  ik.ceiling('paint', XE, 6.3, -12.4, 9.8, H0, { color: '#f6f3ec' });
   ik.ceiling('paint', XE, 9.8, XW, 15.6, H0, { color: '#f6f3ec' });
 
   // ---- South Lounge: partitions to the foyers (cased openings), north wall with the wide opening to the hall
@@ -244,8 +344,10 @@ export function build(ik, ctx) {
   for (const c of [5.3, -5.3]) { roundTable(c + 3.3 * Math.sign(c), 0.7, 0.3, { h: 0.6, top: 'wood', topColor: WOOD }); lamp(c + 3.3 * Math.sign(c), 0.7, 0.6); }
     ik.light(0, 3.6, 5.0, { color: '#ffe8c8', k: 7, dist: 18 });
 
-  // ---- foyers: stairs down (dog-leg), balustrades, the foyer windows already in the south wall
-  // flights 2.1 wide; landing at z 0..2.6 (y -2.25); upper flight on the outer side, lower on the inner side
+  // ---- foyers: the stair shafts (dog-leg flights on the 1941 plan, stacked): down to the lower level, up to the
+  // second floor and on to a closed hotel landing on the third. Flights 2.0 wide; down: A (outer) and B (inner) with a
+  // landing at z 0..2.6; up: C (inner) to a landing at z 0..2.0, D (outer) to the second floor, E (inner) and F (outer)
+  // to the third. A spine wall runs between the inner and outer flights.
   const stairwell = (sd) => {
     const xo = sd > 0 ? XW : XE, xi = 21.3 * sd;               // outer wall face, inner shaft wall line
     const A = [xo - sd * 2.1, xo], B = [xi + sd * 0.2, xi + sd * 2.15], mid = xi + sd * 2.25;
@@ -266,26 +368,64 @@ export function build(ik, ctx) {
     ik.box('terrazzo', lx0, YB, 0, lx1, -2.25, 2.6, { color: '#cfc6b8', collide: [YB, -2.35] });
     ik.floorZone([[lx0, 0], [lx1, 0], [lx1, 2.6], [lx0, 2.6]], -2.25);
     ik.box('paint', ax0, YB, 2.6, ax1, -2.3, 6.3, { color: '#e8e2d6', collide: [YB, -2.4] });
-    // divider between the flights (full height, a parapet above the upper flight's top)
-    const [dx0, dx1] = lo(mid - sd * 0.1, mid + sd * 0.1);
-    ik.box('paint', dx0, YB, 2.6, dx1, 1.0, 6.3, { color: '#efe9dc', collide: true });
-    ik.box('wood', dx0 - 0.03, 1.0, 2.6, dx1 + 0.03, 1.06, 6.3, { color: '#4a2e1c' });
-    // shaft wall on the inner side (full height), a balustrade above the floor
+    // shaft wall on the inner side below the floor, a balustrade above it
     wx(xi + sd * 0.1, 0, 6.3, YB, 0, [], { c: '#ece6da', t: 0.2 });
-    ik.box('paint', Math.min(xi, xi + sd * 0.2), 0, 0, Math.max(xi, xi + sd * 0.2), 1.0, 6.3, { color: TRIM, collide: [-0.3, 1.0] });
-    ik.box('wood', Math.min(xi, xi + sd * 0.2) - 0.03, 1.0, 0, Math.max(xi, xi + sd * 0.2) + 0.03, 1.06, 6.4, { color: '#4a2e1c' });
-    // the head of the lower flight (a 4.5 m drop) gets a balustrade on the main floor
-    const hb = lo(xi, mid);
-    ik.box('paint', hb[0], 0, 6.2, hb[1], 1.0, 6.4, { color: TRIM, collide: [-0.3, 1.0] });
-    ik.box('wood', hb[0], 1.0, 6.17, hb[1], 1.06, 6.43, { color: '#4a2e1c' });
+    const [px0, px1] = lo(xi, xi + sd * 0.2), rx = xi + sd * 0.1;
+    ik.box('paint', px0, 0, 0, px1, 1.0, 6.3, { color: TRIM, collide: [-0.3, 1.0] });
+    ik.box('wood', px0 - 0.03, 1.0, 0, px1 + 0.03, 1.06, 6.4, { color: '#4a2e1c' });
     // handrails on the outer wall
     ik.tube('steel', [xo - sd * 0.06, 0.9, 6.3], [xo - sd * 0.06, -2.25 + 0.9, 2.6], 0.025);
     ik.tube('steel', [xi + sd * 0.25, -4.5 + 0.9, 6.3], [xi + sd * 0.25, -2.25 + 0.9, 2.6], 0.025);
-    // a hanging sign over the head of the stair, a pendant over the landing
+    // a sign on the shaft's fascia, facing the foyer (up on the inner side, down on the outer)
     const sx = (ax0 + bx1) / 2;
-    for (const d of [-0.9, 0.9]) ik.tube('metal', [sx + d, 2.9, 6.5], [sx + d, H0, 6.5], 0.008, 4);
-    ik.text('Lower Level · The Underground · Rec Room', sx, 2.75, 6.5, { w: 2.4, h: 0.34, ry: 0, bg: '#13294b', fg: '#ffffff', size: 0.5 });
-    lite(sx, H0, 1.4, 2.2, '#f2eee4');
+    ik.text('', (sd > 0 ? px0 : px1) - sd * 0.012, H0 - 0.42, 4.2, { w: 2.6, h: 0.5, ry: -sd * Math.PI / 2, bg: '#13294b', fg: '#ffffff', lines: ['Up · Second Floor · Student Organizations', 'Down · The Underground · Rec Room'], size: 0.34 });
+
+    // ---------------- above the main floor (no shadows)
+    shadowless(true);
+    const LU = 2.65, LE = Y2 + 1.9, z1 = 2.0, sides = (x0, x1) => [[x0, -1], [x1, 1]];
+    flight(bx0, bx1, 6.3, z1, 0, LU, { sides: sides(bx0, bx1) });                   // C
+    flight(ax0, ax1, z1, 6.3, LU, Y2, { sides: sides(ax0, ax1) });                  // D
+    flight(bx0, bx1, 6.3, 2.6, Y2, LE, { sides: sides(bx0, bx1) });                 // E
+    flight(ax0, ax1, 2.6, 6.3, LE, Y3, { sides: sides(ax0, ax1) });                 // F
+    // landings: up-landing (z 0..2.0), the second-to-third half landing (z 0..2.6), the third floor landing
+    for (const [za, zb, y] of [[0, z1, LU], [0, 2.6, LE], [6.3, 9.25, Y3]]) {
+      ik.box('terrazzo', lx0, y - 0.3, za, lx1, y, zb, { color: '#cfc6b8' });
+      ik.floorZone([[lx0, za], [lx1, za], [lx1, zb], [lx0, zb]], y);
+      ik.ceilZone([[lx0, za], [lx1, za], [lx1, zb], [lx0, zb]], y - 0.3);
+    }
+    // the spine wall between the inner and outer flights
+    const [dx0, dx1] = lo(mid - sd * 0.1, mid + sd * 0.1);
+    ik.box('paint', dx0, YB, 2.6, dx1, Y3 + 1.0, 6.3, { color: '#efe9dc', collide: true });
+    ik.box('paint', dx0, 0, z1, dx1, LE - 0.3, 2.6, { color: '#efe9dc', collide: true });
+    ik.box('wood', dx0 - 0.03, Y3 + 1.0, 2.6, dx1 + 0.03, Y3 + 1.06, 6.3, { color: '#4a2e1c' });
+    // the open side of C and its landing, toward the foyer: a rising balustrade on the parapet
+    riseRail(rx, 6.3, z1, 0, LU, { base: 1.06 });
+    riseRail(rx, z1, 0.05, LU, LU);
+    // the third floor landing's edge over E, and the inner shaft wall from the main ceiling to the top
+    const [hx0, hx1] = lo(xi, mid);
+    ik.box('paint', hx0, Y3, 6.22, hx1, Y3 + 1.0, 6.38, { color: TRIM, collide: [Y3 - 0.3, Y3 + 1.0] });
+    ik.box('wood', hx0, Y3 + 1.0, 6.18, hx1, Y3 + 1.06, 6.42, { color: '#4a2e1c' });
+    ik.box('paint', px0, H0 - 0.8, 0, px1, H0, 6.3, { color: '#f6f3ec' });            // the fascia at the edge of the foyer ceiling
+    wx(rx, 0, 6.3, H0, ST, [], { c: '#ece6da' });
+    wx(rx, 6.3, 9.25, H2, ST, [], { c: '#ece6da' });
+    // the outer wall and the south wall of the shaft (a third floor window), the shaft top
+    wx(xo + sd * 0.2, -0.4, 9.45, H0, ST, [], { t: 0.4, c: '#ece6da' });
+    wz(-0.2, lx0 - 0.4 * (sd < 0), lx1 + 0.4 * (sd > 0), H2, ST, [{ x0: 24.43 * sd - 0.61, x1: 24.43 * sd + 0.61, y0: 9.45, y1: 11.55 }], { t: 0.4, c: '#ece6da' });
+    ik.ceiling('paint', lx0, 0, lx1, 9.25, ST, { color: '#f4f1ea' });
+    lite(sx, ST, 1.3, 1.6, '#f2eee4');
+    ik.lightPanel((lx0 + lx1) / 2, ST, 7.8, 1.2, 0.6, { k: 2.8 });
+    // the hotel landing: a closed door with a card reader
+    const hx = (lx0 + lx1) / 2;
+    wz(9.35, lx0, lx1, Y3, ST, [], { c: '#e9e3d6' });
+    doorLeaf(hx - 0.5, Y3, 9.25, Math.PI, 1.0, 2.25, { color: '#4d3424', hand: -1 });
+    doorLeaf(hx + 0.5, Y3, 9.25, Math.PI, 1.0, 2.25, { color: '#4d3424' });
+    ik.box('plastic', hx + 1.25, Y3 + 1.1, 9.18, hx + 1.37, Y3 + 1.3, 9.25, { color: '#1c1d20' });
+    ik.box('glow', hx + 1.27, Y3 + 1.24, 9.17, hx + 1.35, Y3 + 1.27, 9.18, { color: C('#ff3b2f', 2.2) });
+    ik.text('', hx, Y3 + 2.75, 9.22, { w: 2.2, h: 0.5, ry: Math.PI, bg: '#13294b', fg: '#ffffff', lines: ['Illini Union Hotel · Guest Rooms', 'Hotel guests only beyond this door'], size: 0.36 });
+    ik.spot('union-hotel', hx, 8.5, 'Try the hotel door', (g) => {
+      g.hud.toast('Illini Union Hotel', 'Locked: a card reader blinks red. The third and fourth floors of this wing are the Illini Union Hotel\'s guest rooms. Guests check in downstairs; this door is for room keys only.', 6000);
+    }, { y: Y3, r: 1.5 });
+    shadowless(false);
   };
   stairwell(1); stairwell(-1);
 
@@ -450,6 +590,7 @@ export function build(ik, ctx) {
   doorLeaf(CX0 + 0.08, 0, 53.8, Math.PI / 2, 1.1, 2.5, { mat: 'glass', color: '#dfe8ee', frame: '#2b2d30' });
   doorLeaf(CX0 + 0.08, 0, 55.0, Math.PI / 2, 1.1, 2.5, { mat: 'glass', color: '#dfe8ee', frame: '#2b2d30', hand: -1 });
   ik.box('window', CX0 - 0.12, 0, 53.2, CX0 - 0.1, 2.6, 55.6, {});
+  ik.solidBox(CX0 - 0.3, 53.2, CX0, 55.6, 0, 2.6);                                    // (closed: no walking out into the lawn)
   // café furniture: square green-inlay tables with bentwood chairs
   const cafeTable = (x, z, keep) => {
     ik.boxC('wood', x, 0.705, z, 0.92, 0.035, 0.92, { color: '#a0602c' });
@@ -532,21 +673,35 @@ export function build(ik, ctx) {
   rug(-11, 66.8, 5.2, 70.0, '#7c2d2a', '#22304a');
   for (const x of [-10, -3, 4]) can(x, H0, 69.5, 3);
   ik.light(-3, 3.6, 69.5, { color: '#ffe8c8', k: 5, dist: 13 });
-  // east stair up to the second floor (seen through, roped off at the foot)
+  // east stair up to the second floor: a straight run in a tall slot (x -21.6..-17.8), flight, half landing, flight on
+  // up to the second-floor corridor (the Social Tables plan's east stair). The foot area beside it has a low ceiling,
+  // the underside of the second-floor stair hall.
   ik.floor('terrazzo', -21.6, CZ1, -14.5, NZ1, 0, { color: '#d9d0c2' });
-  ik.ceiling('paint', -21.6, CZ1, -14.5, NZ1, H0 + 0.6, { color: '#f6f3ec' });
-  wx(-14.5, CZ1, NZ1, 0, H0, [{ z0: 66.6, z1: 68.6, y0: 0, y1: 2.8 }], { c: BLUE });
-  wz(NZ1, -21.6, -14.5, 0, H0 + 0.6, [], { c: CREAM });
-  wx(-21.6, CZ1, NZ1, 0, H0 + 0.6, [], { c: CREAM });
+  ik.ceiling('paint', -17.8, CZ1, -14.5, NZ1, Y2 - 0.3, { color: '#f6f3ec' });
+  wx(-14.5, CZ1, NZ1, 0, Y2 - 0.3, [{ z0: 66.6, z1: 68.6, y0: 0, y1: 2.8 }], { c: BLUE });
+  wz(NZ1, -17.8, -14.5, 0, Y2 - 0.3, [], { c: CREAM });
+  wx(-21.6, CZ1, 76.9, 0, H2, [], { c: CREAM });
   for (let i = 0; i < 16; i++) ik.box('terrazzo', -21.5, 0, 66.6 + i * 0.28, -18.0, (i + 1) * 0.17, 66.6 + (i + 1) * 0.28, { color: '#cfc6b8' });
-  ik.box('terrazzo', -21.5, 0, 71.08, -18.0, 2.72, 72.7, { color: '#cfc6b8' });
+  ik.ramps.push({ x0: -21.5, z0: 66.6, x1: -18.0, z1: 71.08, axis: 'z', neg: false, y0: 0, y1: 2.72 });
+  ik.box('terrazzo', -21.5, 0, 71.08, -18.0, 2.72, 72.8, { color: '#cfc6b8' });
+  ik.floorZone([[-21.5, 71.0], [-18.0, 71.0], [-18.0, 72.8], [-21.5, 72.8]], 2.72);
+  ik.box('paint', -18.0, 0, 66.6, -17.8, 0.12, 72.8, { color: '#3b3330' });
+  // the open side: wood rail and spindles up the flight and along the landing; stepped collision from the third step
   ik.tube('wood', [-17.95, 1.0, 66.6], [-17.95, 3.72, 71.1], 0.035);
   for (let i = 0; i <= 8; i++) { const f = i / 8; ik.tube('paint', [-17.95, 0.17 * 16 * f, 66.6 + 4.5 * f], [-17.95, 0.17 * 16 * f + 0.95, 66.6 + 4.5 * f], 0.012, 5); }
-  ik.solidBox(-21.6, 66.3, -17.8, NZ1, 0, 3);
-  for (const z of [66.7, 68.5]) { ik.cyl('chrome', -17.6, 0, z, 0.03, 0.03, 0.95, { color: '#c9c9c9' }); ik.cyl('chrome', -17.6, 0, z, 0.16, 0.18, 0.04, { color: '#c9c9c9' }); }
-  ik.tube('fabric', [-17.6, 0.9, 66.7], [-17.6, 0.85, 68.5], 0.03);
-  ik.solidBox(-17.7, 66.5, -17.5, 68.7, 0, 1.0);
-  ik.text('2nd floor · Student Engagement · Illinois Leadership Center', -14.38, 3.25, 67.6, { w: 2.6, h: 0.34, ry: Math.PI / 2, bg: '#13294b', fg: '#ffffff', size: 0.42 });
+  ik.tube('wood', [-17.95, 3.72, 71.1], [-17.95, 3.72, 72.8], 0.035);
+  for (let z = 71.4; z < 72.8; z += 0.35) ik.tube('paint', [-17.95, 2.72, z], [-17.95, 3.67, z], 0.012, 5);
+  for (let z = 67.3; z < 71.08; z += 0.4) ik.solidBox(-18.1, z, -17.8, Math.min(71.08, z + 0.4), 0, 0.17 * 16 * (Math.min(71.08, z + 0.4) - 66.6) / 4.48 + 1.0);
+  ik.solidBox(-18.1, 71.0, -17.8, 72.8, 0, 3.72);
+  ik.tube('wood', [-21.48, 0.9, 66.6], [-21.48, 3.62, 71.1], 0.03);
+  ik.box('plaster', -21.5, 0, 66.5, -14.5, HC, 66.52, { color: CREAM });          // the stair side of the Starbucks wall
+  ik.text('', -14.38, 3.25, 67.6, { w: 2.6, h: 0.5, ry: Math.PI / 2, bg: '#13294b', fg: '#ffffff', lines: ['Second Floor', 'Ballroom · General Lounge · Rooms 209-219'], size: 0.36 });
+  // flight 2 and the slot's other wall north of the main level (seen only from the stair)
+  shadowless(true);
+  ik.stairs(-21.5, 72.7, -18.0, 77.2, 2.72, Y2, '+z', { mat: 'terrazzo', color: '#cfc6b8', rail: false });
+  wx(-17.8, 72.8, 77.0, 2.4, Y2, [], { c: CREAM });
+  ik.tube('wood', [-21.48, 3.62, 72.8], [-21.48, Y2 + 0.9, 77.2], 0.03);
+  shadowless(false);
 
   // ===================================================================================================== LOWER LEVEL
   // shell: exterior foundation walls, the south wall under the Quad terrace
@@ -839,4 +994,433 @@ export function build(ik, ctx) {
   ik.npc(4.0, 61.6 + 0.66, { ry: Math.PI, pose: 'read', seed: 4401 });
   ik.npc(-6.7, 4.6, { ry: -Math.PI / 2, pose: 'read', seed: 1111 });
   ik.npc(-0.6, 2, { ry: 0, pose: 'walk', path: [[-0.6, 1.5], [-0.6, 12.4], [23.6, 13.0], [23.6, 51.0], [10.0, 51.0], [23.6, 51.0], [23.6, 13.0], [-0.6, 12.4]], speed: 1.25, seed: 333 });
+
+  // ===================================================================================================== SECOND FLOOR (y 5.3)
+  // Laid out on the Union's "2nd Floor South" and "2nd Floor North" maps and the Social Tables room plans, scaled onto
+  // the footprint. Everything over the main level is shadowless (see shadowless); the Ballroom, over rooms that are not
+  // modelled, keeps its shadows.
+  shadowless(true);
+  const S2 = '#efe7d6', T2 = { thick: 0.3, skip: 'b' };
+  const sk2 = (x0, z0, x1, z1) => skirt(x0, z0, x1, z1, Y2, '#4a3a30', 0.14);
+  // a room plate beside a door (facing ry)
+  const plateAt = (str, x, z, ry) => ik.text(str, x, Y2 + 1.6, z, { w: 0.42, h: 0.2, ry, bg: '#13294b', fg: '#ffffff', size: 0.62 });
+  // ---- SOUTH: 260 Student Organization Complex over the South Lounge and foyers, the stair lobbies, the west hall
+  ik.floor('carpet', -21.3, 0, 21.3, 6.3, Y2, { ...T2, color: '#5b6474' });
+  ik.floor('carpet', -21.3, 6.2, 21.3, 9.3, Y2, { ...T2, color: '#5b6474' });
+  ik.floor('carpet', -19.3, 9.2, 14.4, 21.0, Y2, { ...T2, color: '#5b6474' });
+  ik.floor('terrazzo', 21.3, 6.2, XW, 9.35, Y2, { ...T2, color: '#d9d0c2' });
+  ik.floor('terrazzo', XE, 6.2, -21.3, 9.35, Y2, { ...T2, color: '#d9d0c2' });
+  ik.ceiling('ceiling', -21.3, 0, 21.3, 9.25, H2, { color: '#f1efe9' });
+  ik.ceiling('ceiling', -19.2, 9.25, 14.3, 21.0, H2, { color: '#f1efe9' });
+  ik.ceiling('paint', 21.3, 6.3, XW, 9.25, H2, { color: '#f4f1ea' });
+  ik.ceiling('paint', XE, 6.3, -21.3, 9.25, H2, { color: '#f4f1ea' });
+  // the Quad front: fifteen windows on the exterior's bays (the pair by the shafts nudged clear of the shaft walls)
+  const QX = []; for (let k = -7; k <= 7; k++) QX.push(Math.abs(k) === 6 ? Math.sign(k) * 20.45 : k * 3.49);
+  wz(-0.2, XE - 0.4, XW + 0.4, H0, H2, QX.map(c => ({ x0: c - 0.65, x1: c + 0.65, y0: 5.65, y1: 8.35 })), { t: 0.4, c: S2 });
+  for (const c of QX) {
+    ik.box('paint', c - 0.78, 5.58, 0.0, c + 0.78, 5.65, 0.14, { color: TRIM });
+    for (const s of [-1, 1]) ik.box('paint', c + s * 0.65, 5.65, 0.0, c + s * 0.73, 8.35, 0.05, { color: TRIM });
+    ik.box('paint', c - 0.02, 5.65, -0.21, c + 0.02, 8.35, -0.19, { color: TRIM });
+    ik.box('paint', c - 0.65, 6.98, -0.21, c + 0.65, 7.02, -0.19, { color: TRIM });
+  }
+  sk2(-21.2, 0.0, 21.2, 0.06);
+  // north side of the lobby band: room 253 (closed) to the east, the west hall to the west
+  wz(9.35, XE - 0.4, -19.2, Y2, H2, [], { c: S2 });
+  doorLeaf(-22.2, Y2, 9.25, Math.PI, 1.0, 2.25, { color: WOOD, lite: true });
+  plateAt('253', -21.3, 9.23, Math.PI);
+  wz(9.35, 14.3, 33.1, Y2, H2, [{ x0: 22.0, x1: 24.6, y0: Y2, y1: Y2 + 2.5 }, { x0: 26.5, x1: 32.7, y0: Y2 + 0.4, y1: Y2 + 2.7, glass: 'glass' }], { c: S2 });
+  wx(-19.3, 9.25, 21.1, Y2, H2, [], { c: S2 });
+  wx(14.4, 9.25, 21.1, Y2, H2, [{ z0: 11.0, z1: 12.9, y0: Y2, y1: Y2 + 2.4 }], { c: S2 });
+  wz(21.1, -19.3, 14.4, Y2, H2, [-15, -9, -3, 3, 9].map(c => ({ x0: c - 0.65, x1: c + 0.65, y0: Y2 + 0.9, y1: Y2 + 2.9 })), { c: S2 });
+  sk2(-19.2, 20.94, 14.3, 21.0); sk2(-19.2, 9.25, -19.14, 21.0); sk2(14.24, 9.25, 14.3, 21.0);
+  // columns (over the lounge's)
+  for (const [x, z] of [[4.6, 5.2], [-4.6, 5.2], [4.6, 14.6], [-4.6, 14.6]]) { ik.boxC('plaster', x, Y2, z, 0.5, H2 - Y2, 0.5, { color: '#e9e3d6' }); ik.solidBox(x - 0.25, z - 0.25, x + 0.25, z + 0.25, Y2, H2); }
+  for (let x = -18; x <= 18; x += 4.5) for (const z of [2.6, 7.4]) ik.lightPanel(x, H2, z, 0.6, 1.2, { k: 2.7 });
+  for (let x = -16.5; x <= 12; x += 4.5) for (const z of [12.4, 17.6]) ik.lightPanel(x, H2, z, 0.6, 1.2, { k: 2.7 });
+  // the front desk by the west stair, the sign over the way in
+  ik.counter(12.4, 7.75, 2.6, -Math.PI / 2, { y: Y2, body: 'wood', bodyColor: '#6a4a33', top: 'wood', topColor: '#d8c7a6', h: 1.05 });
+  for (const d of [-0.9, 0.9]) ik.tube('metal', [19.6, Y2 + 2.75, 7.75 + d], [19.6, H2, 7.75 + d], 0.008, 4);
+  ik.text('', 19.6, Y2 + 2.55, 7.75, { w: 3.0, h: 0.5, ry: Math.PI / 2, bg: '#13294b', fg: '#ffffff', lines: ['Student Organization Complex', 'Room 260'], size: 0.38 });
+  // RSO mailboxes on the west wall
+  ik.box('wood', 14.0, Y2, 14.2, 14.3, Y2 + 2.0, 19.8, { color: '#7a5a3c' });
+  ik.text('', 13.99, Y2 + 1.15, 17.0, { w: 5.4, h: 1.7, px: 384, ry: -Math.PI / 2, bg: '#8a6a48', draw: (g, W, H) => {
+    const nx = 24, ny = 8, cw = W / nx, ch = H / ny;
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+      g.fillStyle = '#b89a6a'; g.fillRect(i * cw + 3, j * ch + 3, cw - 6, ch - 6);
+      g.fillStyle = '#5b4026'; g.fillRect(i * cw + cw * 0.3, j * ch + ch * 0.62, cw * 0.4, 3);
+      if ((i * 7 + j * 3) % 5 === 0) { g.fillStyle = '#f2efe6'; g.fillRect(i * cw + cw * 0.25, j * ch + ch * 0.12, cw * 0.5, ch * 0.3); }
+    }
+  } });
+  ik.spot('union-orgs', 13.0, 17.0, 'Check the RSO mailboxes', (g) => {
+    g.hud.toast('Student Organization Complex', 'Room 260: desks, mailboxes and meeting tables for registered student organizations, with the Student Government Complex at the east end. Flyers three deep on the board: dance troupes, robotics, a cappella auditions.', 7000);
+  }, { y: Y2, r: 1.7 });
+  // cubicle pods (desks for student organizations): fabric partitions, desks, dark monitors with lit screens
+  const pod = (px, pz) => {
+    ik.boxC('fabric', px, Y2, pz, 3.2, 1.25, 0.06, { color: '#9aa6b6' }); ik.boxC('fabric', px, Y2, pz, 0.06, 1.25, 3.2, { color: '#9aa6b6' });
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const dx = px + sx * 0.8, dz = pz + sz * 0.42;
+      ik.boxC('wood', dx, Y2 + 0.72, dz, 1.4, 0.03, 0.7, { color: '#c9b79a' });
+      for (const e of [-0.66, 0.66]) ik.boxC('metal', dx + e, Y2, dz, 0.04, 0.72, 0.6, { color: '#3a3c40' });
+      ik.boxC('plastic', dx, Y2 + 0.75, pz + sz * 0.16, 0.5, 0.32, 0.03, { color: '#17181b' });
+      ik.box('glow', dx - 0.23, Y2 + 0.78, pz + sz * 0.16 + sz * 0.016, dx + 0.23, Y2 + 1.05, pz + sz * 0.16 + sz * 0.018, { color: C(['#9fc3e8', '#cfe0ef', '#f2e8d0'][(sx + sz + 4) % 3], 1.1) });
+      chair(dx, pz + sz * 1.05, sz > 0 ? Math.PI : 0, { y: Y2, mat: 'fabric', color: '#2b3442', legColor: '#2b2d30' });
+    }
+    ik.solidBox(px - 1.6, pz - 1.4, px + 1.6, pz + 1.4, Y2, Y2 + 1.25);
+  };
+  pod(-12.0, 15.6); pod(-0.2, 15.6); pod(8.6, 15.6);
+  // round tables in the bright south band, Student Government Complex at the east end
+  for (const x of [-13.0, -8.5, 8.5, 15.5]) {
+    roundTable(x, 3.4, 0.55, { y: Y2, top: 'wood', topColor: '#e2d7c4', leg: 'metal', legColor: '#2b2d30' });
+    for (const a of [0, 1.6, 3.2, 4.8]) chair(x + Math.cos(a) * 0.95, 3.4 + Math.sin(a) * 0.95, Math.atan2(-Math.cos(a), -Math.sin(a)), { y: Y2, mat: 'plastic', color: '#13294b', legColor: '#bbbbbb' });
+  }
+  for (const d of [-1.0, 1.0]) ik.tube('metal', [-17.6, Y2 + 2.75, 4.6 + d], [-17.6, H2, 4.6 + d], 0.008, 4);
+  ik.text('Student Government Complex', -17.6, Y2 + 2.6, 4.6, { w: 2.8, h: 0.34, ry: -Math.PI / 2, bg: '#e84a27', fg: '#ffffff', size: 0.5 });
+  for (const x of [-20.2, -18.2, -16.2]) { ik.table(x, 1.2, 1.4, 0.7, { y: Y2, top: 'wood', topColor: '#c9b79a', leg: 'metal', legColor: '#2b2d30' }); chair(x, 1.95, Math.PI, { y: Y2, mat: 'fabric', color: '#2b3442' }); }
+  // cork boards with flyers between the north windows
+  for (const c of [-12, -6, 0, 6]) {
+    ik.box('wood', c - 1.1, Y2 + 1.1, 20.94, c + 1.1, Y2 + 2.4, 21.0, { color: '#b08a5a' });
+    for (let i = 0; i < 9; i++) { const fx = c - 0.95 + (i % 3) * 0.66 + R() * 0.1, fy = Y2 + 1.2 + Math.floor(i / 3) * 0.4 + R() * 0.05; ik.box('paint', fx, fy, 20.93, fx + 0.36, fy + 0.3, 20.94, { color: ['#ffffff', '#ffd23f', '#e84a27', '#9cc4e4', '#f2c6d6'][i % 5] }); }
+  }
+  // the west hall: restrooms and elevators, the glass fronts of Student Engagement and the Illinois Leadership Center
+  ik.floor('terrazzo', 14.2, 9.25, 33.0, 14.2, Y2, { ...T2, color: '#d9d0c2' });
+  ik.ceiling('ceiling', 14.3, 9.25, 33.0, 14.2, H2 - 0.3, { color: '#f1efe9' });
+  wz(14.3, 14.3, 33.1, Y2, H2 - 0.3, [{ x0: 28.4, x1: 32.7, y0: Y2 + 0.4, y1: Y2 + 2.7, glass: 'glass' }], { c: S2 });
+  wx(33.1, 9.25, 14.3, Y2, H2 - 0.3, [], { c: S2 });
+  doorLeaf(33.0, Y2, 11.75, -Math.PI / 2, 1.0, 2.25, { color: WOOD });
+  for (const [x, c] of [[16.4, '#3b5a8a'], [19.9, '#3b5a8a']]) { doorLeaf(x, Y2, 14.2, Math.PI, 0.95, 2.2, { color: '#8a7a68', frame: '#d8d0c0' }); ik.boxC('paint', x, Y2 + 1.55, 14.17, 0.22, 0.22, 0.02, { color: c }); }
+  for (const x of [23.0, 25.6]) { ik.box('metal', x, Y2, 14.15, x + 1.1, Y2 + 2.2, 14.19, { color: '#b9bec4' }); ik.box('paint', x - 0.12, Y2, 14.18, x + 1.22, Y2 + 2.35, 14.2, { color: '#3a3a3c' }); ik.box('glow', x + 1.3, Y2 + 1.1, 14.17, x + 1.36, Y2 + 1.22, 14.19, { color: C('#ffffff', 1.4) }); }
+  // offices seen through the glass
+  for (const [x0, x1, za, zb, back] of [[26.5, 32.7, 7.2, 9.25, 7.25], [28.4, 32.7, 14.3, 16.6, 16.55]]) {
+    upQuad('carpet', x0, za, x1, zb, Y2 + 0.01, '#4c5462');
+    ik.box('glow', x0, Y2, back - 0.02, x1, H2 - 0.4, back + 0.02, { color: C('#f6f1e6', 1.05) });
+    ik.box('wood', x0 + 0.6, Y2, (za + zb) / 2 - 0.35, x0 + 2.2, Y2 + 0.74, (za + zb) / 2 + 0.35, { color: '#b49a74' });
+    ik.box('wood', x1 - 2.2, Y2, (za + zb) / 2 - 0.35, x1 - 0.6, Y2 + 0.74, (za + zb) / 2 + 0.35, { color: '#b49a74' });
+  }
+  ik.text('Student Engagement', 29.6, Y2 + 2.95, 9.47, { w: 2.8, h: 0.32, ry: 0, bg: '#13294b', fg: '#ffffff', size: 0.55 });
+  ik.text('Illinois Leadership Center', 30.55, Y2 + 2.95, 14.18, { w: 3.2, h: 0.32, ry: Math.PI, bg: '#13294b', fg: '#ffffff', size: 0.5 });
+  for (const x of [17, 21, 25, 29]) ik.lightPanel(x, H2 - 0.3, 11.7, 0.6, 0.6, { k: 2.6 });
+  // people: the front desk, a student at a pod
+  ik.npc(11.55, 7.75, { y: Y2, ry: Math.PI / 2, pose: 'serve', seed: 260, name: 'Front desk', look: { top: 4 }, say: ['Welcome to the Student Organization Complex. Mailboxes are along the wall, meeting tables in the back.', 'Starting a new RSO? Registration forms are online; the desks here are for groups that already have one.', 'The Ballroom and the General Lounge are on the north side of this floor, up the North Lounge stair.'] });
+  ik.npc(-0.2 - 0.8, 15.6 - 1.05 + 0.1, { y: Y2, ry: 0, pose: 'type', seed: 3260 });
+
+  // ---- NORTH: the stair hall, the corridor and its rooms, 210 General Lounge, 209, the Ballroom
+  const NC0 = 76.8, NC1 = 81.0, NXE = -26.6, NXW = 25.6;     // corridor
+  ik.floor('terrazzo', -17.8, 66.45, -11.5, 76.9, Y2, { ...T2, color: '#d9d0c2' });
+  ik.floor('terrazzo', NXE - 0.2, NC0, -21.6, NC1, Y2, { ...T2, color: '#d9d0c2' });
+  ik.floor('terrazzo', -21.6, 77.2, -17.8, NC1, Y2, { ...T2, color: '#d9d0c2' });
+  ik.floor('terrazzo', -17.8, NC0, NXW, NC1, Y2, { ...T2, color: '#d9d0c2' });
+  for (const z of [NC0 + 0.35, NC1 - 0.5]) ik.box('terrazzo', -17.6, Y2, z, NXW - 0.2, Y2 + 0.004, z + 0.15, { color: '#8a3b2c' });
+  ik.ceiling('paint', -21.6, 66.3, -11.5, 77.2, H2, { color: '#f6f3ec' });
+  ik.ceiling('ceiling', NXE, NC0, NXW, NC1, H2, { color: '#f1efe9' });
+  // stair hall: windows over the café roof, the balustrade round the stair, a bench
+  wz(66.4, -21.6, -11.5, Y2, H2, [{ x0: -20.35, x1: -19.05, y0: 5.65, y1: 8.35 }, { x0: -15.3, x1: -14.0, y0: 5.65, y1: 8.35 }], { c: S2 });
+  wx(-11.5, 66.3, NC0 + 0.1, Y2, H2, [], { c: S2 });
+  balustrade(-17.8, 66.6, -17.8, 77.15, Y2);
+  ik.sofa(-12.2, 71.5, 1.8, -Math.PI / 2, { y: Y2, mat: 'fabric', color: '#2c3e57', d: 0.7 });
+  ik.plant(-12.2, 67.3, { y: Y2 });
+  sk2(-17.7, 66.5, -11.6, 66.56); sk2(-11.66, 66.5, -11.6, 76.7);
+  ik.cyl('paint', -16.0, H2 - 0.04, 71.7, 0.5, 0.5, 0.04, { color: '#ffffff', seg: 18 });
+  lite(-16.0, H2, 71.7, 1.4, '#f2eee4'); lite(-19.7, H2, 69.0, 1.8, '#f2eee4'); lite(-19.7, H2, 74.5, 1.4, '#f2eee4');
+  // corridor walls
+  wz(NC0, NXE - 0.1, -21.6, Y2, H2, [], { c: S2 });
+  doorLeaf(-24.0, Y2, NC0 + 0.1, 0, 1.0, 2.25, { color: WOOD });
+  wz(NC0, -11.5, 6.7, Y2, H2, [{ x0: -5.55, x1: -3.75, y0: Y2, y1: Y2 + 2.5 }, { x0: -1.05, x1: 0.75, y0: Y2, y1: Y2 + 2.5 }], { c: S2 });
+  wz(NC0, 6.7, NXW + 0.1, Y2, H2, [], { c: S2 });
+  wz(NC1, NXE - 0.1, NXW + 0.1, Y2, H2, [{ x0: -3.95, x1: -2.55, y0: Y2, y1: Y2 + 2.3 }], { c: S2 });
+  wx(NXW, NC0, NC1, Y2, H2, [], { c: S2 });
+  // doors: 210's other two pairs, the elevators, a restroom, the west stair; the meeting rooms on the north side
+  for (const x of [-9.15, 4.35]) { doorLeaf(x - 0.45, Y2, NC0 + 0.1, 0, 0.9, 2.4, { color: WOOD, hand: -1 }); doorLeaf(x + 0.45, Y2, NC0 + 0.1, 0, 0.9, 2.4, { color: WOOD }); }
+  for (const x of [13.6, 16.0]) { ik.box('metal', x, Y2, NC0 + 0.1, x + 1.1, Y2 + 2.2, NC0 + 0.14, { color: '#b9bec4' }); ik.box('paint', x - 0.12, Y2, NC0 + 0.1, x + 1.22, Y2 + 2.35, NC0 + 0.12, { color: '#3a3a3c' }); }
+  ik.box('glow', 15.3, Y2 + 1.1, NC0 + 0.11, 15.38, Y2 + 1.22, NC0 + 0.14, { color: C('#ffffff', 1.4) });
+  doorLeaf(11.4, Y2, NC0 + 0.1, 0, 0.95, 2.2, { color: '#8a7a68', frame: '#d8d0c0' }); ik.boxC('paint', 11.4, Y2 + 1.55, NC0 + 0.13, 0.22, 0.22, 0.02, { color: '#3b5a8a' });
+  doorLeaf(20.9, Y2, NC0 + 0.1, 0, 1.0, 2.25, { color: '#5a6066', frame: '#d8d0c0', lite: true, hand: -1 }); doorLeaf(21.9, Y2, NC0 + 0.1, 0, 1.0, 2.25, { color: '#5a6066', frame: '#d8d0c0', lite: true });
+  for (const [n, x] of [['211', 1.6], ['213', 6.6], ['215', 11.6], ['217', 16.4], ['219', 21.4], ['', -15.0], ['', -22.6]]) {
+    doorLeaf(x, Y2, NC1 - 0.1, Math.PI, 1.0, 2.25, { color: WOOD, hand: -1 });
+    if (n && n !== '219') plateAt(n, x - 0.85, NC1 - 0.12, Math.PI);
+  }
+  plateAt('209', -4.6, NC1 - 0.12, Math.PI);
+  doorLeaf(NXW - 0.1, Y2, 78.45, -Math.PI / 2, 1.0, 2.4, { color: WOOD, hand: -1, lite: true }); doorLeaf(NXW - 0.1, Y2, 79.45, -Math.PI / 2, 1.0, 2.4, { color: WOOD, lite: true });
+  ik.text('', NXW - 0.12, Y2 + 2.85, 78.9, { w: 2.6, h: 0.5, ry: -Math.PI / 2, bg: '#13294b', fg: '#ffffff', lines: ['Illini Union Board', "Director's Office · Human Resources"], size: 0.36 });
+  // pilasters, crown and skirting, downlights; a directory at the head of the stair, benches
+  for (let x = -24.5; x < NXW - 1; x += 3.5) for (const [z0, z1] of [[NC0 + 0.1, NC0 + 0.18], [NC1 - 0.18, NC1 - 0.1]]) {
+    if (z0 < 78 && x > -22 && x < -11) continue;
+    ik.box('plaster', x - 0.2, Y2, z0, x + 0.2, H2 - 0.3, z1, { color: '#e6dcc8' });
+  }
+  ik.box('paint', NXE, H2 - 0.25, NC1 - 0.22, NXW, H2, NC1 - 0.1, { color: TRIM });
+  ik.box('paint', -11.5, H2 - 0.25, NC0 + 0.1, NXW, H2, NC0 + 0.22, { color: TRIM });
+  sk2(NXE, NC1 - 0.16, NXW, NC1 - 0.1); sk2(-11.5, NC0 + 0.1, NXW, NC0 + 0.16); sk2(NXE, NC0 + 0.1, -21.6, NC0 + 0.16);
+  for (let x = -23; x < NXW; x += 3.5) ik.lightPanel(x + 1.75, H2, (NC0 + NC1) / 2, 0.6, 0.6, { k: 2.8 });
+  ik.text('', -19.7, Y2 + 1.75, NC1 - 0.12, { w: 1.5, h: 1.3, px: 384, ry: Math.PI, bg: '#13294b', lines: [''], draw: (g, W, H) => {
+    g.fillStyle = '#ffffff'; g.textAlign = 'left'; g.font = `800 ${H * 0.11}px system-ui, sans-serif`; g.fillText('Second Floor', W * 0.07, H * 0.13);
+    g.fillStyle = '#ff5f05'; g.fillRect(W * 0.07, H * 0.21, W * 0.86, 4);
+    g.font = `600 ${H * 0.072}px system-ui, sans-serif`;
+    [['Ballroom 200', '→'], ['General Lounge 210', '←'], ['Rooms 209-219', '←'], ['Illini Union Board', '←'], ['Student Organizations 260', '↓'], ['Elevators', '←']].forEach(([a, b], i) => {
+      g.fillStyle = '#ffffff'; g.textAlign = 'left'; g.fillText(a, W * 0.07, H * (0.33 + i * 0.11)); g.fillStyle = '#ffb347'; g.textAlign = 'right'; g.fillText(b, W * 0.93, H * (0.33 + i * 0.11));
+    });
+  } });
+  for (const x of [-10.5, 8.5]) ik.sofa(x, NC1 - 0.55, 1.8, Math.PI, { y: Y2, mat: 'fabric', color: '#2c3e57', d: 0.65 });
+  ik.npc(-17.0, 78.9, { y: Y2, ry: 0, pose: 'walk', path: [[-17.0, 78.6], [-29.5, 78.6], [-30.5, 80.0], [-27.5, 80.0], [-17.0, 79.4], [20.0, 79.4], [20.0, 78.4], [-17.0, 78.6]], speed: 1.1, seed: 4120 });
+
+  // ---- 210 General Lounge (one of the 1941 lounges): sage walls, white trim, chandeliers, sofas and wing chairs
+  const GX0 = -11.5, GX1 = 6.6, GZ0 = 69.4, GWL = '#cbd3bd';
+  ik.floor('carpet', GX0, GZ0, GX1, NC0 + 0.1, Y2, { ...T2, color: '#6d3a35' });
+  ik.ceiling('paint', GX0, GZ0, GX1, NC0, H2, { color: '#f7f4ec' });
+  wz(GZ0 - 0.1, GX0, GX1 + 0.1, Y2, H2, [], { c: GWL });
+  wx(GX1 + 0.1, GZ0 - 0.1, NC0, Y2, H2, [], { c: GWL });
+  ik.box('plaster', GX0 + 0.1, Y2, GZ0, GX0 + 0.12, H2, NC0 - 0.1, { color: GWL });
+  ik.box('plaster', GX0, Y2, NC0 - 0.12, GX1, H2, NC0 - 0.1, { color: GWL });
+  for (const [x0, z0, x1, z1] of [[GX0 + 0.12, GZ0, GX1, GZ0 + 0.22], [GX0 + 0.12, NC0 - 0.34, GX1, NC0 - 0.12], [GX1 - 0.22, GZ0, GX1, NC0 - 0.12], [GX0 + 0.12, GZ0, GX0 + 0.34, NC0 - 0.12]]) {
+    ik.box('paint', x0, H2 - 0.28, z0, x1, H2, z1, { color: TRIM });
+    ik.box('paint', x0, Y2 + 0.86, z0, x1, Y2 + 0.92, z1, { color: TRIM, skip: 'tb' });
+    ik.box('paint', x0, Y2, z0, x1, Y2 + 0.18, z1, { color: '#f2eee4', skip: 't' });
+  }
+  for (const x of [-8.2, -4.6, -0.6, 3.2]) ik.box('paint', x - 0.22, Y2, GZ0, x + 0.22, H2 - 0.28, GZ0 + 0.1, { color: TRIM });
+  // a landscape over a console on the south wall
+  ik.text('', -2.5, Y2 + 2.05, GZ0 + 0.12, { w: 2.0, h: 1.3, ry: 0, bg: '#3e4f3a', draw: (g, W, H) => {
+    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#a9c0d0'); gr.addColorStop(0.5, '#e2d3a8'); gr.addColorStop(0.52, '#6f8a4a'); gr.addColorStop(1, '#3c5228');
+    g.fillStyle = gr; g.fillRect(12, 12, W - 24, H - 24);
+    g.fillStyle = '#2f4a2a'; for (let i = 0; i < 7; i++) { g.beginPath(); g.ellipse(W * (0.1 + i * 0.13), H * 0.5, W * 0.05, H * 0.12, 0, 0, Math.PI * 2); g.fill(); }
+    g.strokeStyle = '#b48a3c'; g.lineWidth = 14; g.strokeRect(7, 7, W - 14, H - 14);
+  } });
+  ik.box('wood', -3.6, Y2, GZ0 + 0.1, -1.4, Y2 + 0.85, GZ0 + 0.55, { color: WOOD, collide: true });
+  // rugs, sofas, wing chairs, side tables with lamps
+  for (const [x0, x1] of [[-10.6, -4.4], [-1.6, 5.8]]) { ik.box('carpet', x0, Y2, 70.4, x1, Y2 + 0.012, 75.8, { color: '#22304a' }); ik.box('carpet', x0 + 0.25, Y2, 70.65, x1 - 0.25, Y2 + 0.016, 75.55, { color: '#8a3a2c' }); }
+  const wing = (x, z, ry, c) => {
+    const cs = Math.cos(ry), sn = Math.sin(ry);
+    ik.boxC('fabric', x, Y2 + 0.12, z, 0.85, 0.32, 0.8, { ry, color: c });
+    ik.boxC('fabric', x - sn * 0.33, Y2 + 0.44, z - cs * 0.33, 0.85, 0.66, 0.16, { ry, color: c });
+    for (const s of [-1, 1]) ik.boxC('fabric', x + cs * s * 0.36, Y2 + 0.44, z - sn * s * 0.36, 0.14, 0.26, 0.8, { ry, color: c });
+    ik.boxC('wood', x, Y2, z, 0.75, 0.12, 0.7, { ry, color: '#2a1d16' });
+    ik.solidCircle(x, z, 0.42, Y2, Y2 + 0.9);
+  };
+  for (const cx of [-7.5, 2.1]) {
+    ik.sofa(cx, 71.4, 2.2, 0, { y: Y2, mat: 'fabric', color: '#4f5e45' });
+    ik.sofa(cx, 74.9, 2.2, Math.PI, { y: Y2, mat: 'fabric', color: '#4f5e45' });
+    wing(cx - 2.1, 73.15, Math.PI / 2, '#7a2c33'); wing(cx + 2.1, 73.15, -Math.PI / 2, '#2f4a5f');
+    ik.table(cx, 73.15, 1.3, 0.65, { y: Y2, h: 0.45, top: 'wood', topColor: WOOD, leg: 'wood', legColor: '#3a2a1e' });
+  }
+  for (const [x, z] of [[-10.7, 70.2], [5.8, 70.2]]) { roundTable(x, z, 0.3, { y: Y2, h: 0.6, top: 'wood', topColor: WOOD, leg: 'wood', legColor: '#3a2a1e' }); ik.cyl('wood', x, Y2 + 0.6, z, 0.05, 0.08, 0.5, { color: '#3a2a1e', seg: 8 }); ik.cyl('glow', x, Y2 + 1.1, z, 0.15, 0.2, 0.28, { color: C('#ffe6bb', 1.6), seg: 12, open: true }); }
+  // two brass chandeliers and wall sconces
+  const chand = (x, y, z, r, n, k = 1) => {
+    ik.tube('metal', [x, H2, z], [x, y + 0.25, z], 0.012, 5);
+    ik.cyl('metal', x, y - 0.1, z, 0.05, 0.07, 0.4, { color: '#b8913f', seg: 8 });
+    ik.geo('metal', new THREE.TorusGeometry(r, 0.018, 4, 20), x, y, z, { rx: Math.PI / 2, color: '#b8913f' });
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      ik.cyl('plastic', px, y, pz, 0.018, 0.018, 0.11, { color: '#f4efe4', seg: 5, open: true });
+      ik.geo('glow', new THREE.SphereGeometry(0.035 * k + 0.01, 6, 4), px, y + 0.15, pz, { color: C('#ffd9a0', 4) });
+    }
+  };
+  chand(-7.5, 7.3, 73.15, 0.45, 8); chand(2.1, 7.3, 73.15, 0.45, 8);
+  for (const x of [-10.0, -5.0, 0.0, 5.0]) { ik.box('metal', x - 0.05, Y2 + 2.2, GZ0 + 0.1, x + 0.05, Y2 + 2.45, GZ0 + 0.18, { color: '#b8913f' }); ik.geo('glow', new THREE.SphereGeometry(0.06, 6, 4), x, Y2 + 2.55, GZ0 + 0.24, { color: C('#ffd9a0', 3.2) }); }
+  ik.text('General Lounge 210', -1.5, Y2 + 2.85, NC0 + 0.12, { w: 2.6, h: 0.3, ry: 0, bg: '#13294b', fg: '#ffffff', size: 0.55 });
+  ik.npc(-7.5 + 0.5, 74.9, { y: Y2, ry: Math.PI, pose: 'read', seed: 2101 });
+
+  // ---- 209: a meeting room, U of tables facing a projection screen
+  ik.floor('carpet', -8.2, NC1 - 0.1, -2.2, 89.6, Y2, { ...T2, color: '#4c5462' });
+  ik.ceiling('ceiling', -8.2, NC1, -2.2, 89.6, H2, { color: '#f1efe9' });
+  wx(-8.3, NC1, 89.7, Y2, H2, [], { c: S2 });
+  wx(-2.1, NC1, 89.7, Y2, H2, [], { c: S2 });
+  wz(89.7, -8.4, -2.0, Y2, H2, [{ x0: -6.85, x1: -5.55, y0: 5.65, y1: 8.35 }, { x0: -4.85, x1: -3.55, y0: 5.65, y1: 8.35 }], { c: S2 });
+  ik.screen('slides', -6.0, Y2 + 1.75, NC1 + 0.12, 2.2, 1.25, { title: 'Room 209' });
+  ik.box('paint', -7.2, Y2 + 2.4, NC1 + 0.1, -4.8, Y2 + 2.48, NC1 + 0.18, { color: '#e8e8e8' });
+  ik.box('plastic', -6.2, H2 - 0.35, 85.0, -5.8, H2 - 0.2, 85.4, { color: '#e2e2e2' }); ik.tube('metal', [-6.0, H2, 85.2], [-6.0, H2 - 0.2, 85.2], 0.02, 5);
+  for (const [x, z, w, d] of [[-7.4, 85.6, 0.7, 4.4], [-3.0, 85.6, 0.7, 4.4], [-5.2, 88.2, 5.1, 0.7]]) ik.table(x, z, w, d, { y: Y2, top: 'wood', topColor: '#c4a882', leg: 'metal', legColor: '#2b2d30' });
+  for (const z of [84.2, 85.4, 86.6]) { chair(-7.95, z, Math.PI / 2, { y: Y2, mat: 'fabric', color: '#7a1f2b' }); chair(-2.45, z, -Math.PI / 2, { y: Y2, mat: 'fabric', color: '#7a1f2b' }); }
+  for (const x of [-6.4, -5.2, -4.0]) chair(x, 88.75, Math.PI, { y: Y2, mat: 'fabric', color: '#7a1f2b' });
+  ik.lightPanel(-5.2, H2, 84.0, 0.6, 1.2, { k: 2.7 }); ik.lightPanel(-5.2, H2, 87.4, 0.6, 1.2, { k: 2.7 });
+  sk2(-8.2, 89.54, -2.2, 89.6);
+
+  // ---- the Ballroom (room 200, the NE wing): 112 x 52 ft of wood floor, cream walls with pilasters, crimson drapes,
+  // crystal chandeliers, the clerestory of the floor above; set for a banquet
+  shadowless(false);
+  const BX0 = -42.6, BX1 = NXE, BZ0 = 61.5, BZ1 = 96.5, BC = -34.6, BW = '#f1dcb8', BWO = { c: '#f1dcb8', m: 'paint' };
+  ik.floor('oak', BX0, BZ0, BX1, BZ1, Y2, { ...T2, color: '#a87844' });
+  {
+    // herringbone: chains of blocks L x W at +-45 degrees (u, v frame), chains repeated every (L, -L); the oak below
+    // shows in the joints
+    const Wb = 0.22, Lb = 0.66, g2 = 0.012, q = Math.SQRT1_2, fx0 = BX0 + 0.9, fx1 = BX1 - 0.9, fz0 = BZ0 + 0.9, fz1 = BZ1 - 0.9;
+    const cx = (fx0 + fx1) / 2, cz = (fz0 + fz1) / 2, HC2 = ['#ffdca2', '#f8d096', '#ffe3b0', '#f3c78a', '#fcd79e'];
+    const toW = (u, v) => [cx + (u - v) * q, Y2 + 0.003, cz + (u + v) * q];
+    const span = Math.hypot(fx1 - fx0, fz1 - fz0) / 2 + 1, nk = Math.ceil(span / Wb) + 4, nm = Math.ceil(span / Lb) + 4;
+    let hs = 1941;
+    const blk = (u0, v0, du, dv, along) => {
+      const P = [toW(u0 + g2, v0 + g2), toW(u0 + du - g2, v0 + g2), toW(u0 + du - g2, v0 + dv - g2), toW(u0 + g2, v0 + dv - g2)];
+      for (const p of P) if (p[0] < fx0 || p[0] > fx1 || p[2] < fz0 || p[2] > fz1) return;
+      hs = (hs * 16807) % 2147483647;
+      const uv = along ? (p) => [((p[0] - cx) + (p[2] - cz)) * q, ((p[2] - cz) - (p[0] - cx)) * q] : (p) => [((p[2] - cz) - (p[0] - cx)) * q, ((p[0] - cx) + (p[2] - cz)) * q];
+      ik.quad('wood', P[0], P[3], P[2], P[1], HC2[hs % HC2.length], uv);
+    };
+    for (let m = -nm; m <= nm; m++) for (let k = -nk; k <= nk; k++) {
+      const bu = k * Wb + m * Lb, bv = k * Wb - m * Lb;
+      if (Math.abs(bu) > span + Lb || Math.abs(bv) > span + Lb) continue;
+      blk(bu, bv, Lb, Wb, true); blk(bu, bv + Wb, Wb, Lb, false);
+    }
+  }
+  for (const [x0, z0, x1, z1] of [[BX0 + 0.5, BZ0 + 0.5, BX1 - 0.5, BZ0 + 0.9], [BX0 + 0.5, BZ1 - 0.9, BX1 - 0.5, BZ1 - 0.5], [BX0 + 0.5, BZ0 + 0.5, BX0 + 0.9, BZ1 - 0.5], [BX1 - 0.9, BZ0 + 0.5, BX1 - 0.5, BZ1 - 0.5]]) ik.box('oak', x0, Y2, z0, x1, Y2 + 0.004, z1, { color: '#6e4428' });
+  ik.ceiling('paint', BX0, BZ0, BX1, BZ1, BH, { color: '#f8efdf' });
+  // bays: windows (lower and clerestory) and French doors on the east wall, three windows at each end
+  const EB = [69.75, 74.35, 79.05, 83.7, 88.65], FD = [74.35, 83.7], EX = [-29.8, -34.6, -39.1];
+  const eOps = [];
+  for (const z of EB) { eOps.push({ z0: z - 0.9, z1: z + 0.9, y0: FD.includes(z) ? Y2 + 0.35 : 5.65, y1: 8.35 }); eOps.push({ z0: z - 0.8, z1: z + 0.8, y0: 9.45, y1: 11.0 }); }
+  wx(BX0 - 0.1, BZ0 - 0.2, BZ1 + 0.2, Y2, BH, eOps, BWO);
+  const endOps = EX.flatMap(c => [{ x0: c - 0.9, x1: c + 0.9, y0: 5.65, y1: 8.35 }, { x0: c - 0.8, x1: c + 0.8, y0: 9.45, y1: 11.0 }]).sort((a, b) => a.x0 - b.x0);
+  wz(BZ0 - 0.1, BX0 - 0.2, BX1 + 0.2, Y2, BH, endOps, BWO);
+  wz(BZ1 + 0.1, BX0 - 0.2, BX1 + 0.2, Y2, BH, endOps, BWO);
+  wx(BX1 + 0.1, BZ0 - 0.2, BZ1 + 0.2, Y2, BH, [{ z0: 64.6, z1: 66.7, y0: 5.65, y1: 8.35 }, { z0: 77.4, z1: 80.4, y0: Y2, y1: Y2 + 2.9 }], BWO);
+  // white casings, glazing bars, kick panels on the French doors
+  const casing = (horiz, c, w, y0, y1, face) => {
+    // horiz: along x at z = face; else along z at x = face
+    const B = (a0, b0, a1, b1, d0, d1) => horiz ? ik.box('paint', a0, b0, face + d0, a1, b1, face + d1, { color: TRIM }) : ik.box('paint', face + d0, b0, a0, face + d1, b1, a1, { color: TRIM });
+    const s = Math.sign(face > -34 ? (horiz ? (face > 79 ? -1 : 1) : -1) : (horiz ? (face > 79 ? -1 : 1) : 1));
+    const d0 = 0, d1 = 0.08 * s;
+    B(c - w / 2 - 0.12, y0, c - w / 2, y1 + 0.12, d0, d1); B(c + w / 2, y0, c + w / 2 + 0.12, y1 + 0.12, d0, d1);
+    B(c - w / 2 - 0.12, y1, c + w / 2 + 0.12, y1 + 0.14, d0, d1);
+    B(c - 0.025, y0, c + 0.025, y1, -0.03 * s, -0.01 * s);
+    for (let y = y0 + 0.55; y < y1 - 0.2; y += 0.55) B(c - w / 2, y - 0.02, c + w / 2, y + 0.02, -0.03 * s, -0.01 * s);
+  };
+  for (const z of EB) { const fd = FD.includes(z); casing(false, z, 1.8, fd ? Y2 + 0.35 : 5.65, 8.35, BX0); casing(false, z, 1.6, 9.45, 11.0, BX0); if (fd) ik.box('paint', BX0, Y2, z - 0.9, BX0 + 0.06, Y2 + 0.35, z + 0.9, { color: TRIM }); }
+  for (const c of EX) for (const zf of [BZ0, BZ1]) { casing(true, c, 1.8, 5.65, 8.35, zf); casing(true, c, 1.6, 9.45, 11.0, zf); }
+  casing(false, 65.65, 2.1, 5.65, 8.35, BX1);
+  // crimson drapes and pelmets on the lower windows
+  const drape = (horiz, c, w, face, s) => {
+    const D = (a0, a1, y0, y1, d0, d1, col, m = 'fabric') => horiz ? ik.box(m, a0, y0, face + d0 * s, a1, y1, face + d1 * s, { color: col }) : ik.box(m, face + d0 * s, y0, a0, face + d1 * s, y1, a1, { color: col });
+    for (const e of [-1, 1]) D(c + e * (w / 2 + 0.05) - 0.3, c + e * (w / 2 + 0.05) + 0.3, Y2 + 0.03, 8.75, 0.1, 0.24, '#a3202e');
+    D(c - w / 2 - 0.45, c + w / 2 + 0.45, 8.55, 9.05, 0.06, 0.3, '#8a1a26');
+    D(c - w / 2 - 0.45, c + w / 2 + 0.45, 8.55, 8.6, 0.06, 0.31, '#b8913f', 'metal');
+  };
+  for (const z of EB) drape(false, z, 1.8, BX0, 1);
+  for (const c of EX) { drape(true, c, 1.8, BZ0, 1); drape(true, c, 1.8, BZ1, -1); }
+  drape(false, 65.65, 2.1, BX1, -1);
+  // pilasters between the bays, chair rail, skirting, cornice; beams across the ceiling
+  const PZ2 = [65.0, 72.05, 76.7, 81.4, 86.2, 92.5];
+  for (const z of PZ2) for (const [x, s] of [[BX0, 1], [BX1, -1]]) {
+    if (s < 0 && z > 76 && z < 82) continue;
+    ik.box('paint', x, Y2, z - 0.32, x + s * 0.16, BH - 0.7, z + 0.32, { color: '#f8eedb' });
+    ik.box('paint', x, BH - 0.7, z - 0.42, x + s * 0.24, BH - 0.45, z + 0.42, { color: TRIM });
+    ik.box('paint', x, Y2, z - 0.4, x + s * 0.22, Y2 + 0.35, z + 0.4, { color: TRIM });
+  }
+  for (const x of [-32.2, -36.85]) for (const [z, s] of [[BZ0, 1], [BZ1, -1]]) { ik.box('paint', x - 0.32, Y2, z, x + 0.32, BH - 0.7, z + s * 0.16, { color: '#f8eedb' }); ik.box('paint', x - 0.42, BH - 0.7, z, x + 0.42, BH - 0.45, z + s * 0.24, { color: TRIM }); }
+  for (const [x0, z0, x1, z1] of [[BX0, BZ0, BX1, BZ0 + 0.06], [BX0, BZ1 - 0.06, BX1, BZ1], [BX0, BZ0, BX0 + 0.06, BZ1], [BX1 - 0.06, BZ0, BX1, BZ1]]) {
+    ik.box('wood', x0, Y2 + 0.9, z0, x1, Y2 + 0.98, z1, { color: '#6b4a30', skip: 'tb' });
+    ik.box('paint', x0, Y2, z0, x1, Y2 + 0.22, z1, { color: '#6b4a30', skip: 't' });
+  }
+  for (const [x0, z0, x1, z1] of [[BX0, BZ0, BX1, BZ0 + 0.45], [BX0, BZ1 - 0.45, BX1, BZ1], [BX0, BZ0, BX0 + 0.45, BZ1], [BX1 - 0.45, BZ0, BX1, BZ1]]) ik.box('paint', x0, BH - 0.4, z0, x1, BH, z1, { color: TRIM, skip: 't' });
+  for (const z of PZ2) ik.box('paint', BX0, BH - 0.45, z - 0.3, BX1, BH, z + 0.3, { color: '#f1ebdc', skip: 't' });
+  for (const x of [-31.0, -38.2]) ik.box('paint', x - 0.25, BH - 0.35, BZ0, x + 0.25, BH, BZ1, { color: '#f1ebdc', skip: 't' });
+  // the main doors, open; the other doors closed
+  for (const [z, s] of [[77.4, 1], [80.4, -1]]) ik.box('wood', BX1 - 0.95, Y2, z + s * 0.02, BX1 - 0.05, Y2 + 2.85, z + s * 0.07, { color: WOOD });
+  ik.box('paint', BX1 - 0.12, Y2 + 2.9, 77.25, BX1, Y2 + 3.2, 80.55, { color: TRIM });
+  for (const [z, w] of [[92.03, 0.85], [92.87, 0.85], [87.7, 1.0], [70.33, 0.85], [71.17, 0.85]]) doorLeaf(BX1, Y2, z, -Math.PI / 2, w, 2.6, { color: WOOD, hand: z > 92.5 || z > 71 && z < 72 ? 1 : -1 });
+  ik.text('Ballroom', BX1 + 0.22, Y2 + 3.05, 78.9, { w: 2.0, h: 0.34, ry: Math.PI / 2, bg: '#13294b', fg: '#ffffff', size: 0.6 });
+  // four crystal chandeliers
+  const crystal = (x, z) => {
+    const y = 9.2;
+    ik.tube('metal', [x, BH, z], [x, y + 0.75, z], 0.015, 5);
+    ik.cyl('metal', x, y - 0.25, z, 0.05, 0.08, 1.0, { color: '#c9a95a', seg: 8 });
+    ik.geo('glow', new THREE.SphereGeometry(0.14, 10, 6), x, y - 0.3, z, { color: C('#fff1d8', 3.0) });
+    for (const [r, yy, n] of [[0.85, y, 14], [0.55, y + 0.45, 10]]) {
+      ik.geo('metal', new THREE.TorusGeometry(r, 0.02, 4, 24), x, yy, z, { rx: Math.PI / 2, color: '#c9a95a' });
+      for (let i = 0; i < n; i++) {
+        const a = (i + 0.5) / n * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+        ik.cyl('plastic', px, yy, pz, 0.02, 0.02, 0.12, { color: '#f6f1e6', seg: 5, open: true });
+        ik.geo('glow', new THREE.SphereGeometry(0.04, 6, 4), px, yy + 0.17, pz, { color: C('#ffd9a0', 4.2) });
+        for (let j = 0; j < 3; j++) ik.geo('glow', new THREE.OctahedronGeometry(0.035), x + Math.cos(a + 0.2) * r * (0.97 - j * 0.03), yy - 0.1 - j * 0.12, z + Math.sin(a + 0.2) * r * (0.97 - j * 0.03), { color: C('#fdf6ee', 2.0), scale: [1, 1.6, 1] });
+      }
+    }
+  };
+  for (const z of [66.2, 74.4, 83.6, 91.8]) crystal(BC, z);
+  // banquet rounds (eight at a table, white cloths, navy chairs), a coffee station, a low stage at the north end
+  // Banquet chair: slim wood frame (front legs, rear legs rising into the back posts), padded navy seat, and a padded
+  // back with a rounded top; the sitter faces ry. One extruded back shape is cloned for every chair.
+  const backSh = new THREE.Shape(); backSh.moveTo(-0.19, 0); backSh.lineTo(0.19, 0); backSh.lineTo(0.19, 0.24); backSh.absarc(0, 0.24, 0.19, 0, Math.PI, false); backSh.lineTo(-0.19, 0);
+  const backG = new THREE.ExtrudeGeometry(backSh, { depth: 0.05, bevelEnabled: false, curveSegments: 5 }); backG.translate(0, 0, -0.025);
+  const NAVY = '#2a3f7e', FR = '#5a3a22';
+  const banquetChair = (x, z, ry) => {
+    const cs = Math.cos(ry), sn = Math.sin(ry), L = (lx, lz) => [x + lx * cs + lz * sn, z - lx * sn + lz * cs];
+    ik.boxC('plastic', x, Y2 + 0.42, z, 0.44, 0.07, 0.43, { ry, color: NAVY, skip: 'b' });
+    ik.boxC('wood', x, Y2 + 0.39, z, 0.45, 0.03, 0.44, { ry, color: FR, skip: 't' });
+    for (const lx of [-0.2, 0.2]) {
+      const [fx, fz] = L(lx, 0.19); ik.boxC('wood', fx, Y2, fz, 0.028, 0.39, 0.028, { ry, color: FR, skip: 'tb' });
+      const [bx, bz] = L(lx, -0.2); ik.boxC('wood', bx, Y2, bz, 0.028, 0.93, 0.028, { ry, color: FR, skip: 'b' });
+    }
+    const [kx, kz] = L(0, -0.205);
+    ik.geo('plastic', backG.clone(), kx, Y2 + 0.5, kz, { ry, color: NAVY });
+  };
+  const clothGs = [];
+  for (const x of [-30.2, -34.6, -39.0]) for (const z of [65.6, 69.8, 74.0, 84.0, 88.0, 92.0]) {
+    const side = new THREE.CylinderGeometry(0.78, 0.84, 0.76, 24, 1, true); side.translate(x, Y2 + 0.38, z);
+    const top = new THREE.CircleGeometry(0.78, 24); top.rotateX(-Math.PI / 2); top.translate(x, Y2 + 0.76, z);
+    clothGs.push(side, top);
+    ik.cyl('plastic', x, Y2 + 0.76, z, 0.06, 0.045, 0.24, { color: '#f4f1ea', seg: 8, open: true });
+    ik.geo('fabric', new THREE.SphereGeometry(0.11, 7, 5), x, Y2 + 1.04, z, { color: '#c0475a' });
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + 0.2; banquetChair(x + Math.cos(a) * 1.4, z + Math.sin(a) * 1.4, Math.atan2(-Math.cos(a), -Math.sin(a))); }
+    ik.solidCircle(x, z, 1.65, Y2, Y2 + 0.95);
+  }
+  backG.dispose();
+  // The cloths are one mesh with their own material. The post pass's screen-space AO (postfx.js: 1.4 m radius, no depth
+  // range check) turned the lower half of every cloth black: the ring of chairs and the floor sit well inside its
+  // radius. That pass weights the AO and its tone map by the scene alpha (alpha 0 marks the sky), so the cloth writes
+  // alpha 0.3, which keeps a soft contact shade, and applies the same ACES curve itself so it still matches the room.
+  // (Low quality has no post pass; the canvas has no alpha, so there it renders as ordinary ACES-mapped cloth.)
+  const clothM = new THREE.MeshStandardMaterial({ color: '#fbf9f4', roughness: 0.92, toneMapped: false, opacity: 0.3,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.ZeroFactor });
+  clothM.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>
+    {
+      const mat3 I = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
+      const mat3 O = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602));
+      vec3 v = I * (gl_FragColor.rgb * (0.95 / 0.6));
+      v = (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081);
+      gl_FragColor.rgb = clamp(O * v, 0.0, 1.0);
+    }`);
+  };
+  const cloth = new THREE.Mesh(mergeGeometries(clothGs), clothM);
+  for (const g of clothGs) g.dispose();
+  cloth.name = 'interior:cloth'; cloth.castShadow = true; cloth.receiveShadow = true; ik.root.add(cloth);
+  // warm uplight washes at the pilaster bases (as on the event photo): a brass can and a fading glow up the face
+  for (const z of PZ2) for (const [x, s] of [[BX0, 1], [BX1, -1]]) {
+    if (s < 0 && z > 76 && z < 82) continue;
+    ik.box('metal', x + s * 0.24, Y2, z - 0.09, x + s * 0.38, Y2 + 0.1, z + 0.09, { color: '#b8913f' });
+    for (const [ya, yb, k] of [[Y2 + 0.35, Y2 + 1.1, 0.34], [Y2 + 1.1, Y2 + 2.0, 0.22], [Y2 + 2.0, Y2 + 3.0, 0.12]]) {
+      const fx = x + s * 0.165;
+      if (s > 0) ik.quad('glow', [fx, ya, z + 0.3], [fx, ya, z - 0.3], [fx, yb, z - 0.3], [fx, yb, z + 0.3], C('#ffc890', k));
+      else ik.quad('glow', [fx, ya, z - 0.3], [fx, ya, z + 0.3], [fx, yb, z + 0.3], [fx, yb, z - 0.3], C('#ffc890', k));
+    }
+  }
+  ik.box('paint', BC - 1.6, Y2, 62.6, BC + 1.6, Y2 + 0.76, 63.35, { color: '#f7f5f0', collide: true });
+  for (const dx of [-1.0, 0, 1.0]) { ik.cyl('chrome', BC + dx, Y2 + 0.76, 63.0, 0.14, 0.16, 0.45, { color: '#cfd3d6', seg: 12 }); ik.cyl('chrome', BC + dx, Y2 + 1.21, 63.0, 0.06, 0.1, 0.06, { color: '#cfd3d6', seg: 10 }); }
+  for (let i = 0; i < 8; i++) ik.cyl('plastic', BC - 1.4 + (i % 4) * 0.12, Y2 + 0.76 + Math.floor(i / 4) * 0.09, 62.8, 0.04, 0.035, 0.09, { color: '#f4f1ea', seg: 8 });
+  ik.box('oak', -37.6, Y2, 94.4, -31.6, Y2 + 0.4, BZ1, { color: '#8a5a34' });
+  ik.floorZone([[-37.6, 94.4], [-31.6, 94.4], [-31.6, BZ1], [-37.6, BZ1]], Y2 + 0.4);
+  ik.box('wood', -35.0, Y2 + 0.4, 95.4, -34.2, Y2 + 1.55, 95.9, { color: WOOD, collide: [Y2 + 0.4, Y2 + 1.55] });
+  ik.light(BC, 8.8, 70.3, { color: '#ffe6c4', k: 16, dist: 26 });
+  ik.light(BC, 8.8, 87.7, { color: '#ffe6c4', k: 16, dist: 26 });
+  ik.spot('union-ballroom', BX1 - 1.6, 78.9, 'Take in the Ballroom', (g) => {
+    g.hud.toast('Illini Union Ballroom', 'Room 200: 112 by 52 feet of polished wood floor, about 5,800 square feet, under crystal chandeliers and crimson drapes. Set in rounds it seats 216 for dinner, 430 in rows; on LateNighter nights it turns into laser tag and neon putt-putt.', 7500);
+  }, { y: Y2, r: 1.8 });
+  ik.npc(-32.5, 64.0, { y: Y2, ry: 0, pose: 'walk', path: [[-32.4, 64.2], [-32.4, 93.4], [-36.8, 93.4], [-36.8, 64.2]], speed: 0.9, seed: 2000 });
+  ik.npc(BC, 62.15, { y: Y2, ry: 0, pose: 'serve', seed: 5200, name: 'Event staff', look: { top: 1 }, say: ['Setting up for a banquet tonight. Rounds of eight; set like this the room takes 216.', 'The floor under all this is wood. LateNighter turns this room into laser tag and neon putt-putt.', 'Dusting those chandeliers takes a lift and most of a morning.'] });
+
+  // second-floor lights (the manager uses the first 8; see the swap below)
+  shadowless(true);
+  ik.light(0, 7.9, 10.5, { color: '#fff4e6', k: 6, dist: 22 });
+  ik.light(-2.5, 7.9, 75.5, { color: '#ffeccc', k: 5.5, dist: 20 });
+  shadowless(false);
+  // Only the first 8 point lights are used. Upstairs, swap the second-floor lights in front of the lower-level ones
+  // (always 8, so no shader rebuild); downstairs the order is exactly the old one.
+  {
+    const LM = ik.lights.slice(0, 8), LX = ik.lights.slice(8), vP = new THREE.Vector3(), vC = new THREE.Vector3();
+    const mgr = ctx && ctx.interiors;
+    let lvl = 0;
+    ik.onUpdate((dt, t, g, it) => {
+      if (!g || !it || !it.root) return;
+      vP.copy(g.player.pos); it.root.worldToLocal(vP); g.camera.getWorldPosition(vC); it.root.worldToLocal(vC);
+      const up = vP.y > 3.0 || vC.y > 5.6 ? 1 : 0;
+      if (up === lvl) return; lvl = up;
+      const L = up ? [LX[2], LX[3], LX[0], LX[1], ...LM] : [...LM, ...LX];
+      ik.lights.length = 0; ik.lights.push(...L);
+      if (mgr && mgr.lightUp) mgr.lightUp(it);
+    });
+  }
 }
