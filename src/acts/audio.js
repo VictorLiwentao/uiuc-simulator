@@ -3,12 +3,34 @@ export class Audio {
   constructor() {
     this.volume = +(localStorage.getItem('uiuc.vol') ?? 0.7);
     this.ctx = null;
-    const unlock = () => { this.ensure(); removeEventListener('pointerdown', unlock); removeEventListener('keydown', unlock); };
-    addEventListener('pointerdown', unlock); addEventListener('keydown', unlock);
+    // Phones only let a page start sound inside a tap, and iOS counts the END of a tap (touchend/click), not
+    // pointerdown. So every gesture tries until the context is really running (also after the phone suspends or
+    // interrupts it when the page goes to the background).
+    const unlock = () => this.unlock();
+    for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, unlock, { capture: true, passive: true });
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => {
+      if (this.keepAlive) { if (document.hidden) this.keepAlive.pause(); else this.keepAlive.play().catch(() => {}); }
+    });
+  }
+  unlock() {
+    const c = this.ensure(); if (!c) return;
+    if (c.state !== 'running') { const p = c.resume(); if (p && p.catch) p.catch(() => {}); }
+    if (!this.primed || c.state !== 'running') {        // a silent buffer started inside the gesture: the reliable iOS unlock
+      this.primed = true;
+      const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, c.sampleRate); s.connect(c.destination); s.start(0);
+    }
+    // iOS mutes Web Audio with the ringer switch unless the page plays as media. iOS 17+: audioSession. Older iOS:
+    // a silent looping <audio> element switches the page to playback.
+    if (!navigator.audioSession && /iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document && !this.keepAlive) {
+      const a = this.keepAlive = document.createElement('audio');
+      a.src = silentWav(); a.loop = true; a.setAttribute('playsinline', ''); a.setAttribute('x-webkit-airplay', 'deny'); a.preload = 'auto';
+    }
+    if (this.keepAlive && this.keepAlive.paused && !document.hidden) this.keepAlive.play().catch(() => {});
   }
   ensure() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return this.ctx; }
+    if (this.ctx) { if (this.ctx.state === 'suspended') { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); } return this.ctx; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older iOS */ }
     this.ctx = new AC();
     this.master = this.ctx.createGain(); this.master.gain.value = this.volume; this.master.connect(this.ctx.destination);
     // a shared reverb-ish delay for the bells (open campus air)
@@ -168,4 +190,15 @@ export class Audio {
     const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.5 + 0.5 * near, t + 0.05 + 0.3 * (1 - near));
     s.connect(f); f.connect(g); g.connect(this.master); g.connect(this.verb); s.start(t);
   }
+}
+
+// half a second of silence as a WAV (8 kHz, 8-bit mono), for the iOS keep-alive element
+let silentURL = null;
+function silentWav() {
+  if (silentURL) return silentURL;
+  const n = 4000, b = new DataView(new ArrayBuffer(44 + n)), str = (o, t) => { for (let i = 0; i < t.length; i++) b.setUint8(o + i, t.charCodeAt(i)); };
+  str(0, 'RIFF'); b.setUint32(4, 36 + n, true); str(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true);
+  b.setUint32(24, 8000, true); b.setUint32(28, 8000, true); b.setUint16(32, 1, true); b.setUint16(34, 8, true); str(36, 'data'); b.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) b.setUint8(44 + i, 128);
+  return (silentURL = URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' })));
 }
