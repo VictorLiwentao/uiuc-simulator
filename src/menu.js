@@ -1,5 +1,6 @@
 // Full-screen game menu in the style of big open-world games: tabs across the top (Map, Journal, Travel, Settings,
 // Controls), Q/E or clicks to switch, Esc to resume. The title screen opens it with Travel, Settings and Controls only.
+// Travel hands over to the place picker (title.js, the same one the title uses); Esc there comes back to the tab you were on.
 import { MODES as WX_MODES } from './weather.js';
 import { STARTS, shortName } from './spawns.js';
 import { isTouch } from './config.js';
@@ -132,7 +133,7 @@ export class GameMenu {
     if (!this.isOpen) {
       if (document.pointerLockElement) document.exitPointerLock();
       this.prev = g.state; if (g.state === 'play') g.state = 'paused';
-      this.isOpen = true; g.hud.modalOpen = true; this.el.classList.add('open');
+      this.isOpen = true; g.hud.modalOpen = true; this.el.classList.add('open'); this.fresh = true;
       clearInterval(this.footT); this.footT = setInterval(() => this.foot(), 1000);
     }
     this.$('.gm-resume').innerHTML = this.title ? 'Back <kbd>Esc</kbd>' : 'Resume <kbd>Esc</kbd>';
@@ -144,6 +145,7 @@ export class GameMenu {
     if (this.g.state === 'paused') this.g.state = 'play';
   }
   show(tab) {
+    this.from = this.fresh ? null : this.tab; this.fresh = false;   // the tab you came from (Travel returns to it)
     this.tab = tab;
     this.$('.gm-tabs').innerHTML = TABS.filter(([t]) => this.tabs().includes(t)).map(([t, l]) => `<button class="gm-tab ${t === tab ? 'on' : ''}" data-t="${t}">${l}</button>`).join('');
     this.$('.gm-tabs').querySelectorAll('.gm-tab').forEach(b => b.onclick = () => this.show(b.dataset.t));
@@ -242,6 +244,12 @@ export class GameMenu {
   // ------------------------------------------------------------------ Travel
   tab_travel(root) {
     const g = this.g, S = g.spawns, last = S.last();
+    if (g.title) {   // the picker: list, live camera fly-to, start inside
+      const from = this.from && this.from !== 'travel' ? this.from : null;
+      root.innerHTML = ''; this.close();
+      g.title.openPicker({ back: from ? () => this.open(from) : null });
+      return;
+    }
     root.innerHTML = `<h2 class="gm-h">${this.title ? 'Where to start' : 'Travel'}</h2><div class="gm-sub">Pick a spot on campus${this.title ? ' to begin' : ''}.</div>
       <div class="gm-spots">${last ? `<button class="spot hi" data-last="1"><b>Where you left off</b><span>${last.name ? 'Near ' + String(last.name).replace(/[<>&]/g, '') : 'Your last spot'}</span></button>` : ''}
       ${STARTS.map(([n, d]) => `<button class="spot" data-n="${n}"><b>${shortName(n)}</b><span>${d}</span></button>`).join('')}

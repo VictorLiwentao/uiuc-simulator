@@ -74,6 +74,8 @@ const MODULES = [
   () => import('./mrl-esb.js'),
   () => import('./north-eng.js'),
   () => import('./more-art.js'),
+  // Bike racks and parked bikes by the buildings and along Campustown's kerbs (OSM bicycle_parking + inferred)
+  () => import('./bike-racks.js'),
 ];
 
 export let LANDMARK_IDS = [];

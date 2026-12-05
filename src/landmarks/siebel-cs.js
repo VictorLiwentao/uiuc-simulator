@@ -14,7 +14,7 @@
 //    * Main entrance, on Mathews Ave (the user's photo): a three-storey glass curtain-wall bay over the south-west
 //      corner, cantilevered over a recessed porch, wrapping round onto the short south face; light spandrel bands
 //      and sunshade shelves at each floor, the red steel columns of the atrium showing through. Under it two round
-//      columns banded in light stone with dark recessed rings, a thin flat steel canopy on tapered arms, two
+//      plain columns in light stone (photo stripes are moving canopy shadows), a thin flat steel canopy on tapered arms, two
 //      steps across the porch with steel handrails, two pairs of glass doors at the north end of a limestone back
 //      wall (a small window and a steel bench), a limestone block with a window north of the doors, and the
 //      building's name, THOMAS M. SIEBEL CENTER FOR COMPUTER SCIENCE, cut in serif capitals along the back wall and
@@ -68,7 +68,7 @@ export function build(kit) {
     roof: '#596067', seam: '#6c737a', fascia: '#4a5056', soffit: '#7d8388',
     alu: '#c2c7ca', doorf: '#7a6a52', span: '#b4babd', galv: '#a3aaae', bronze: '#3c3a35', rail: '#c8cccd',
     spout: '#2a2c2e', redst: '#5a3a33', joint: '#bcb4a4', white: '#e6e3dc', canopy: '#c7cbce', soff2: '#d6d3cc', colcore: '#57534c',
-    ivy: '#3e5a2d', mulch: '#3b3027', paver: '#8a5446', conc: '#c3bdb0', dock: '#8a9095', block: '#d2cdc2', cwB: '#485b68', colband: '#5c5750', porchc: '#9f9c95', limeS: '#c9c1b0', pjoint: '#aaa294',
+    ivy: '#3e5a2d', mulch: '#3b3027', paver: '#8a5446', conc: '#c3bdb0', dock: '#8a9095', block: '#d2cdc2', cwB: '#485b68', porchc: '#9f9c95', limeS: '#c9c1b0', pjoint: '#aaa294',
   };
   const rgbC = new Map();
   const rgb = (h) => { let v = rgbC.get(h); if (!v) { const c = new THREE.Color(h); v = [c.r, c.g, c.b]; rgbC.set(h, v); } return v; };
@@ -277,7 +277,7 @@ export function build(kit) {
   }
 
   // ---------------------------------------------------------------- the Mathews Ave main entrance (the user's photo)
-  // A three-storey glass bay over the south-west corner, cantilevered BO m over a recessed porch; banded columns, a
+  // A three-storey glass bay over the south-west corner, cantilevered BO m over a recessed porch; plain round columns, a
   // flat canopy on tapered arms, two steps, two pairs of glass doors, the carved name on the back wall.
   const eW = E(148.3, -705.6);                                   // the west face, u = 0 at the south-west corner
   const BAY1 = 17.2, BO = 3.4, PT = 0.22, PO = 3.75, COLS = [2.0, 10.2], DA = 10.8, DB = 14.4, LB0 = 14.6, CY = 4.05;
@@ -320,13 +320,12 @@ export function build(kit) {
     fq(Gl, e, 15.3, 16.5, 1.2, 2.7, BO + 0.11, C.glass);
     for (const [a, b, y0, y1] of [[15.25, 15.3, 1.15, 2.75], [16.5, 16.55, 1.15, 2.75], [15.25, 16.55, 1.15, 1.2], [15.25, 16.55, 2.7, 2.75]]) fq(Mt, e, a, b, y0, y1, BO + 0.115, C.bronze);
     kit.collideBox(...at(e, (LB0 + BAY1) / 2, BO / 2), BAY1 - LB0, BO + 0.2, e.ry, 4.3);
-    // banded columns, ~1.1 m across: nine light stone drums with eight dark recessed bands of the same height between
-    // them (Street View, the user's photo), standing well forward of the doors at the front of the porch
+    // two plain round columns, ~1.1 m across, in the light stone (the stripes seen on them in photos are shadows of
+    // the canopy that move with the sun, not paint and not grooves: the user's correction; the game's own sun casts
+    // whatever shadow falls on them), standing well forward of the doors at the front of the porch
     for (const u of COLS) {
       const [x, z] = at(e, u, BO - 0.3);
-      geo(Mt, kit.cyl(0.47, 0.47, CY - PT, x, PT, z, 14, true), C.colband);
-      const nb = 9, bh = (CY - PT) / (2 * nb - 1);
-      for (let k = 0; k < nb; k++) geo(St, kit.cyl(0.55, 0.55, bh, x, PT + 2 * k * bh, z, 16, true), C.lime);
+      geo(St, kit.cyl(0.55, 0.55, CY - PT, x, PT, z, 18, true), C.lime);
       kit.collideCircle(x, z, 0.57, 4.5);
       for (const s2 of [-1, 1]) rod(Mt, P(e, u, CY - 0.05, BO - 0.3), P(e, u + s2 * 0.85, CY + 0.06, BO), 0.045, C.canopy, 4);   // Y struts
     }

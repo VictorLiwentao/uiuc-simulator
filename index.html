@@ -43,15 +43,12 @@
   #loadfill { height: 100%; width: 0%; background: var(--gold); transition: width 0.25s ease; }
   #loadmsg { margin-top: 12px; font-size: 13px; letter-spacing: 0.08em; opacity: 0.62; min-height: 1.2em; }
   #loaderr { margin-top: 12px; font-size: 14px; max-width: 420px; line-height: 1.45; }
-  #menu { margin-top: 40px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-  #menu button { font-size: 22px; letter-spacing: 0.06em; padding: 8px 28px; opacity: 0.78; transition: opacity 0.2s, letter-spacing 0.3s; }
-  #menu button:hover, #menu button:focus-visible { opacity: 1; letter-spacing: 0.12em; outline: none; }
-  #menu button.primary { font-size: 30px; opacity: 1; }
-  #menu button, .tagline, .crest, h1.title, #nowline { text-shadow: 0 2px 16px rgba(8,14,28,0.85), 0 0 3px rgba(8,14,28,0.6); }
-  #menu button { opacity: 0.92; }
+  /* the old five-button menu stays in the DOM (hud.js binds it) but the title menu below (built by src/title.js) replaces it */
+  #menu { display: none !important; }
+  .crest, h1.title, .tagline, #nowline { text-shadow: 0 2px 16px rgba(8,14,28,0.85), 0 0 3px rgba(8,14,28,0.6); }
 
-  /* ---------- title screen v3: left-aligned main menu over the flyover ---------- */
-  #curtain.live { align-items: flex-start; padding-left: clamp(24px, 7vw, 130px);
+  /* ---------- title screen v4: left column over the flyover, one obvious primary action ---------- */
+  #curtain.live { align-items: flex-start; padding: var(--sat) var(--sar) var(--sab) calc(clamp(24px, 7vw, 130px) + var(--sal));
     background: linear-gradient(90deg, rgba(8,14,28,0.9) 0%, rgba(8,14,28,0.66) 30%, rgba(8,14,28,0.18) 55%, rgba(8,14,28,0) 70%), linear-gradient(0deg, rgba(8,14,28,0.55), rgba(8,14,28,0) 30%); }
   #curtain.live .crest, #curtain.live h1.title, #curtain.live .tagline, #curtain.live #nowline { text-align: left; padding: 0; }
   #curtain.live .crest { margin-bottom: 14px; opacity: 0.8; }
@@ -59,17 +56,44 @@
   #curtain.live .tagline { opacity: 0.85; margin-top: 12px; }
   #curtain.live #nowline { margin-top: 14px; display: inline-flex; gap: 8px; align-items: center; background: rgba(8,14,28,0.55); border: 1px solid rgba(244,234,216,0.14); border-radius: 999px; padding: 6px 14px; color: #ffcf9e; min-height: 0; }
   #curtain.live #nowline:empty { display: none; }
-  #curtain.live #menu { align-items: flex-start; margin-top: 34px; gap: 2px; }
-  #curtain.live #menu button { font-family: var(--ui); font-size: calc(16px * var(--s)); font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase;
-    padding: 12px 22px 12px 18px; border-left: 3px solid transparent; border-radius: 0 10px 10px 0; opacity: 0.78; text-align: left; transition: opacity 0.15s, transform 0.18s, background 0.18s, border-color 0.18s; }
-  #curtain.live #menu button:hover, #curtain.live #menu button:focus-visible { opacity: 1; letter-spacing: 0.22em; transform: translateX(8px); border-left-color: var(--gold);
-    background: linear-gradient(90deg, rgba(201,163,92,0.28), rgba(201,163,92,0)); outline: none; }
-  #curtain.live #menu button.primary { font-size: calc(22px * var(--s)); opacity: 1; color: #fff; border-left-color: var(--orange); background: linear-gradient(90deg, rgba(255,95,5,0.3), rgba(255,95,5,0)); }
-  #curtain.live #menu button.primary:hover, #curtain.live #menu button.primary:focus-visible { border-left-color: var(--orange); background: linear-gradient(90deg, rgba(255,95,5,0.45), rgba(255,95,5,0)); }
+  #tmenu { margin-top: 30px; width: min(460px, 100%); display: flex; flex-direction: column; gap: 10px; font-family: var(--ui); animation: tmIn 0.7s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes tmIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+  #tmenu button { text-align: left; display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 14px; }
+  #tmenu .tm-k { font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; }
+  #tmenu .tm-s { grid-column: 1; font-weight: 500; letter-spacing: 0.01em; margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #tmenu .tm-go { grid-row: 1 / span 2; grid-column: 2; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; opacity: 0.9; }
+  #tmenu .tm-go svg { width: 22px; height: 22px; }
+  #tmenu kbd { font: 700 13px var(--ui); padding: 2px 8px; border-radius: 6px; border: 1px solid currentColor; border-bottom-width: 2px; opacity: 0.8; }
+  #tmenu .tm-primary { padding: 17px 20px 17px 22px; border-radius: 16px; color: #fff; background: linear-gradient(100deg, #ff6a12 0%, #e85a0c 55%, #c9480a 100%);
+    box-shadow: 0 12px 34px rgba(255,95,5,0.3), inset 0 1px 0 rgba(255,255,255,0.28); transition: transform 0.16s, box-shadow 0.16s, filter 0.16s; }
+  #tmenu .tm-primary .tm-k { font-size: calc(22px * var(--s)); text-shadow: 0 1px 6px rgba(120,30,0,0.35); }
+  #tmenu .tm-primary .tm-s { font-size: calc(15px * var(--s)); opacity: 0.95; }
+  #tmenu .tm-primary:hover, #tmenu .tm-primary:focus-visible { transform: translateY(-2px); filter: brightness(1.07); box-shadow: 0 16px 40px rgba(255,95,5,0.42), 0 0 0 3px rgba(255,214,170,0.55), inset 0 1px 0 rgba(255,255,255,0.3); outline: none; }
+  #tmenu .tm-second { padding: 14px 20px 14px 22px; border-radius: 16px; background: rgba(10,18,34,0.62); border: 1px solid rgba(244,234,216,0.24); transition: background 0.16s, border-color 0.16s, transform 0.16s;
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  #tmenu .tm-second .tm-k { font-size: calc(16px * var(--s)); }
+  #tmenu .tm-second .tm-s { font-size: calc(14px * var(--s)); opacity: 0.8; }
+  #tmenu .tm-second:hover, #tmenu .tm-second:focus-visible { background: rgba(201,163,92,0.2); border-color: rgba(201,163,92,0.9); transform: translateY(-2px); outline: none; }
+  #tmenu .tm-row { display: flex; gap: 6px; margin-top: 2px; }
+  #tmenu .tm-small { padding: 10px 14px; border-radius: 10px; font-size: calc(14px * var(--s)); font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.85; display: block; transition: opacity 0.15s, background 0.15s; }
+  #tmenu .tm-small:hover, #tmenu .tm-small:focus-visible { opacity: 1; background: rgba(244,234,216,0.1); outline: none; box-shadow: inset 0 -2px 0 var(--gold); }
+  #tmenu .tm-keys { font-size: 13px; opacity: 0.6; margin-top: 4px; padding-left: 4px; letter-spacing: 0.02em; }
+  #tmenu .tm-keys kbd { font-size: 12px; padding: 0 6px; margin: 0 2px; }
+  #tmenu .tm-k, #tmenu .tm-s, #tmenu .tm-small, #tmenu .tm-keys { text-shadow: 0 1px 10px rgba(8,14,28,0.7); }
+  body.picking #curtain { opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+  body.picking #flylabel { opacity: 0 !important; }
   @media (max-width: 700px) {
-    #curtain.live { padding-left: 22px; padding-right: 22px; background: linear-gradient(90deg, rgba(8,14,28,0.88), rgba(8,14,28,0.55)); }
-    #curtain.live #menu button { font-size: calc(14px * var(--s)); padding: 11px 16px 11px 14px; }
-    #curtain.live #menu button.primary { font-size: calc(18px * var(--s)); }
+    #curtain.live { padding-left: calc(20px + var(--sal)); padding-right: calc(20px + var(--sar)); background: linear-gradient(90deg, rgba(8,14,28,0.88), rgba(8,14,28,0.5)), linear-gradient(0deg, rgba(8,14,28,0.6), rgba(8,14,28,0) 40%); }
+    #tmenu { width: 100%; margin-top: 26px; }
+    #tmenu .tm-primary { padding: 16px 16px 16px 18px; }
+    #tmenu .tm-primary .tm-k { font-size: calc(19px * var(--s)); }
+    #tmenu .tm-keys { display: none; }
+    #tmenu .tm-s { white-space: normal; }
+  }
+  @media (max-height: 520px) and (orientation: landscape) {
+    #curtain.live { justify-content: center; } .crest { display: none; } #curtain.live h1.title { font-size: 40px; } .tagline { display: none; }
+    #flylabel { display: none; }   /* it would sit on the menu */
+    #tmenu { margin-top: 14px; gap: 6px; } #tmenu .tm-primary { padding: 11px 18px; } #tmenu .tm-second { padding: 9px 18px; } #tmenu .tm-keys { display: none; }
   }
   #credit { position: fixed; right: calc(10px + var(--sar)); bottom: calc(8px + var(--sab)); font-size: 11px; opacity: 0.62; z-index: 45; }
   #credit a { color: inherit; }

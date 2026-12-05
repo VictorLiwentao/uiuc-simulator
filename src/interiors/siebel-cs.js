@@ -12,10 +12,13 @@
 // Computer-Based Testing Facility, the second- and fourth-floor lounges.
 //
 // What it models:
-//  - Basement: the stair down along the courtyard glass (STAIR4), the 0200H study and seating area, the corridors to
-//    the classrooms 0216-0224 (closed), and the CBTF: corridor C0403 with its doors and signs (Siebel 0403), the
-//    testing lab 0403A behind them (rows of light-maple tables with back-to-back monitors, mesh chairs, booths,
-//    teal floor).
+//  - Basement: the stair down along the courtyard glass (STAIR4), the 0200H study and seating area (matte grey vinyl
+//    floor, study tables, a snack machine and a drinks machine, no brands), corridor C0401 ending in the glass exit doors
+//    to the courtyard, classroom 0216 (open: projection screen and two whiteboards at the front, seven rows of tables
+//    facing it, high windows on the south side; layout from the furniture lines of the facility plan), the other
+//    classrooms 0218-0224 (closed), and the CBTF: corridor C0403 with its doors and signs (Siebel 0403), the testing
+//    lab 0403A behind them (two double rows of light-maple tables with back-to-back monitors and dark mesh chairs, the
+//    walkable aisle between them past two pillars, partitioned booths at the far end, teal floor).
 //  - First floor: the Mathews Ave lobby (matte grey-green slate laid in random-width rows, warm round downlights, red mat, glass doors, a brick wall with steel-framed display
 //    cases, the etched Thomas M. Siebel plaque), the east-west concourse (slate, red built-up steel columns, maple,
 //    museum cases for ILLIAC I / ILLIAC II / PLATO / HAL 9000), the café (Espresso Royale) and the window seating along
@@ -27,11 +30,15 @@
 //    skylight; the verdigris standing-seam copper wall along its north side from the second floor up; balconies with
 //    railings and a red steel edge band on floors 2-4.
 //  - Floors 2-4: office corridors with gold room-number plaques (blank slide-in name inserts: no names), honey-maple
-//    doors in light maple frames, cork tack boards with flyers between some doors, restrooms (men / women; all-gender x317 / x319), elevator doors, whiteboards; the
+//    doors in light maple frames, cork tack boards with flyers between some doors, restrooms (men / women; all-gender x317 / x319; the west pair x204 / x208 on every
+//    floor has its two doors in the alcove), brushed-steel elevator doors, whiteboards; the
 //    double-height second-floor lounge 2400D between the copper wall and the courtyard glass (black lounge chairs,
 //    glass tables, tall pendants, patterned carpet); the fourth-floor lounge 4400.
-//  - The two enclosed stair wells (STAIR1 west, STAIR2 east) run from the basement to the fourth floor; the lifts are
-//    shown (doors and call buttons on every floor) but you take the stairs.
+//  - The two enclosed stair wells (STAIR1 west, STAIR2 east) run from the basement to the fourth floor, roofed over the
+//    top landing; the lifts are shown (doors and call buttons on every floor) but you take the stairs.
+//  - Plan walls marked "outside" that lie deep inside the OSM footprint (w138519998) are built as plaster, not as
+//    daylight windows; floors get a slightly grown underlay so no seam shows the void. The slate and vinyl floors are
+//    honed / matte (rough far above 1, because kit textures multiply rough by the photo's roughness channel).
 //
 // Entrances (meta.doors, in this order; door k has an exit {door: k} where its real door is):
 //  0 Mathews Ave (main, west), 1 Goodwin Ave (east), 2 central north (courtyard colonnade), 3 north-east, 4 north-west.
@@ -44,7 +51,8 @@
 // Sources (by page title):
 //  - Plans: University of Illinois Facilities & Services, "Facility Access Maps" (Thomas M. Siebel Center for Computer
 //    Science, building 0563, floors 00-05): rooms, corridors, doors, stairs, restroom and lift numbers, entrance
-//    descriptions, classroom and lactation room lists. Engineering IT classroom pages (0216-0224, 1214, 2405-2407).
+//    descriptions, classroom and lactation room lists. Engineering IT classroom pages (0216-0224, 1214, 2405-2407); Engineering IT AV room directory
+//    (Siebel 0216 / 0218).
 //  - "Siebel Center: UIHistories Project Virtual Tour" (University Archives): concourse, atrium stair, café.
 //  - "Thomas M. Siebel Center for Computer Science" (Grainger College of Engineering self-guided tour): drum and
 //    skylight, the museum cases, the Tom Siebel etching inside the Mathews entrance.
@@ -61,7 +69,9 @@
 //
 // Mission hooks (ik.spot ids, all visible): 'siebel-1404' (lectern of 1404), 'siebel-lab' (inside the CBTF lab),
 // 'siebel-cafe' (café counter), 'siebel-basement' (0200H study area), 'siebel-plaque' (the Siebel plaque in the
-// lobby), 'siebel-2nd-lounge' (2400D), 'siebel-4th-lounge' (4400). Missions listen for 'spot:<id>'.
+// lobby), 'siebel-2nd-lounge' (2400D), 'siebel-4th-lounge' (4400), 'siebel-0216' (basement classroom 0216). Missions listen
+// for 'spot:<id>'. Named NPCs: Barista (café), Professor (1404), Kevin and the Proctor (CBTF), Jordan (2nd floor),
+// Ana (4th floor); 14 NPCs in all.
 import * as THREE from 'three';
 
 export const meta = {
@@ -102,10 +112,13 @@ export function build(ik, ctx) {
   const FY = { '00': -4.3, '01': 0, '02': 4.4, '03': 8.5, '04': 12.6 };
   const NEXT = { '00': 0, '01': 4.4, '02': 8.5, '03': 12.6, '04': 16.3 };
   const C = {
-    red: '#a8372c', redD: '#7c271f', maple: hc('#ffcf98', 1.7), mapleL: hc('#ffd9a8', 1.85), slate: '#6c756e', white: '#eeeeea',
+    red: '#a8372c', redD: '#7c271f', maple: hc('#ffcf98', 1.7), mapleL: hc('#ffd9a8', 1.85), slate: '#58615b', white: '#eeeeea',
     beige: '#e6dcc6', cmu: '#4c5055', dark: '#202226', ceilW: '#f2f2ef', frame: '#d9a76a', leaf: '#e3ad62', steelC: '#b9bec2',
   };
-  const SLATE = { preset: 'tile', tile: 2.4, rough: 0.85 }, VINYL = { preset: 'tile', tile: 2.4, rough: 0.85, ns: 0.3 },
+  // rough is a multiplier on the tile photo's roughness channel (kit: roughnessFactor *= texel.b): above 1 it turns the
+  // photo's glazed-tile gloss (the environment map's glare burned the CBTF aisle and the concourse white) into honed
+  // slate / matte vinyl
+  const SLATE = { preset: 'tile', tile: 2.4, rough: 10, ns: 0.45 }, VINYL = { preset: 'tile', tile: 2.4, rough: 10, ns: 0.25 },
     MAPLE = { tex: 'plaster', tile: 1.4, rough: 0.55, ns: 0.12 },   // honey maple doors: light, low-contrast grain
     REDP = { preset: 'paint', color: C.red };
   const CONC = new Set(['C1200B', 'C1300A', 'C1300F', 'C1300G', '1300', '1301', 'C1200F', 'STAIR4', 'STAIR5', 'C1400A', 'C1400B', 'C1404A']);
@@ -125,6 +138,16 @@ export function build(ik, ctx) {
   // the Mathews lobby is built by hand (its south side is the STAIR1 well)
   OPEN['01'].C1200A = [[148.1, -725.1], [158.2, -725.1], [158.2, -720.5], [148.1, -720.5]];
   WALLS['01'] = WALLS['01'].filter(w => w.owner !== 'C1200A');
+  // the west restrooms (x204 women, x208 men, the x206 closet between) on every floor: the plan trace lost their doors.
+  // As drawn on the facility plans, both doors sit side by side in the back wall of the little alcove off the corridor,
+  // women's on the left (west), men's on the right (east).
+  for (const f of FL) {
+    const d = f[1], back = WALLS[f].filter(w => ['204', '206', '208'].some(n => w.other === d + n) && Math.abs(w.z1 - w.z0) < 0.05 && w.z0 > -717.4 && w.z0 < -716.5 && w.x0 > 171 && w.x0 < 175.5);
+    if (!back.length) continue;
+    const xs = back.flatMap(w => [w.x0, w.x1]), xa = Math.min(...xs), xb = Math.max(...xs) + 0.4, z = back[0].z0, owner = back[0].owner, xm = (xa + xb) / 2;
+    WALLS[f] = WALLS[f].filter(w => !back.includes(w));
+    for (const [a, b, num] of [[xm, xa - 0.1, d + '204'], [xm, xb + 0.1, d + '208']]) WALLS[f].push({ x0: a, z0: z, x1: b, z1: z, k: 0, other: num, owner, doors: [{ s: Math.abs(b - a) / 2 - 0.12, w: 0.9 }] });
+  }
   const chOf = (f, id) => f === '00' ? 2.8 : f === '01' ? (CONC.has(id) ? 3.4 : 3.0) : id === '2400D' ? 7.0 : id === '4400' ? 3.3 : 2.9;
   const MEN = new Set(['0208', '1208', '1403', '2208', '3208', '4208']), WOMEN = new Set(['0204', '1204', '1405', '2204', '3204', '4204']);
   const ALLG = new Set(['2317', '2319', '3317', '3319', '4317', '4319']);
@@ -366,10 +389,31 @@ export function build(ik, ctx) {
   }));
   A.dir403 = cell(120, 200, (g, w, h) => { g.fillStyle = '#d8d0bd'; g.fillRect(0, 0, w, h); g.strokeStyle = '#a89f8a'; g.lineWidth = 2; g.strokeRect(2, 2, w - 4, h - 4); T(g, '0403A', w / 2, 14, 11, '#333', 700, 'center'); for (let i = 0; i < 11; i++) { g.fillStyle = '#c6bea9'; g.fillRect(6, 26 + i * 15, w - 12, 1.5); } });
   A.warn = cell(120, 170, (g, w, h) => { g.fillStyle = '#e8572c'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.fillRect(10, 10, w - 20, 56); g.fillStyle = '#e8572c'; for (let i = 0; i < 3; i++) g.fillRect(20 + i * 30, 22, 20, 32); g.fillStyle = '#ffd9c9'; for (let i = 0; i < 6; i++) g.fillRect(14, 82 + i * 13, w - 28 - (i % 2) * 20, 5); });
-  A.vend = cell(160, 320, (g, w, h) => {
-    g.fillStyle = '#1d2a44'; g.fillRect(0, 0, w, h); g.fillStyle = '#0d1220'; g.fillRect(10, 14, 104, 250);
-    for (let r = 0; r < 6; r++) for (let k = 0; k < 5; k++) { g.fillStyle = ['#d33', '#f5b51b', '#2a8', '#36c', '#e7e7e7'][(r + k) % 5]; g.fillRect(16 + k * 19, 22 + r * 40, 14, 26); }
-    g.fillStyle = '#9aa3ad'; g.fillRect(122, 60, 30, 40); g.fillStyle = '#222'; g.fillRect(10, 276, 104, 30);
+  A.vend = cell(160, 320, (g, w, h) => {   // a snack machine: lit glass case with spiral rows, keypad, pick-up flap (no brand)
+    g.fillStyle = '#20232a'; g.fillRect(0, 0, w, h);
+    const gx = 8, gy = 10, gw = 106, gh = 236;
+    g.fillStyle = '#dfe3e6'; g.fillRect(gx, gy, gw, gh);
+    let s2 = 5; const r2 = () => ((s2 = (s2 * 16807) % 2147483647) / 2147483647);
+    const PK = ['#d8342c', '#f2b318', '#2f8f4e', '#2b5fb8', '#e66f1d', '#7b3fa0', '#c9a36b', '#1d1d1f', '#e8e2d4'];
+    for (let r = 0; r < 6; r++) {
+      const sy = gy + 8 + r * 38;
+      for (let k = 0; k < 5; k++) {
+        const c = PK[Math.floor(r2() * PK.length)], ph = 18 + Math.floor(r2() * 9), px = gx + 5 + k * 20.5;
+        g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(px + 2, sy + 28 - ph, 15, ph);   // the packet behind, then the front one
+        g.fillStyle = c; g.fillRect(px, sy + 26 - ph, 15, ph); g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(px + 2, sy + 28 - ph, 4, ph - 6);
+        g.strokeStyle = '#9aa1a8'; g.lineWidth = 1; for (let q = 0; q < 4; q++) { g.beginPath(); g.arc(px + 7.5, sy + 30, 6, q * 0.9, q * 0.9 + 2.2); g.stroke(); }
+        g.fillStyle = '#fff'; g.fillRect(px + 2, sy + 33, 11, 3);
+      }
+      g.fillStyle = '#8d949b'; g.fillRect(gx, sy + 31, gw, 2);
+    }
+    const gr = g.createLinearGradient(gx, gy, gx + gw, gy + gh); gr.addColorStop(0, 'rgba(255,255,255,0.28)'); gr.addColorStop(0.35, 'rgba(255,255,255,0)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.12)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(gx, gy, gw, gh);
+    g.fillStyle = '#3a3e45'; g.fillRect(120, 10, 34, 236);
+    g.fillStyle = '#101418'; g.fillRect(124, 22, 26, 14); g.fillStyle = '#58e07a'; g.fillRect(127, 26, 14, 5);
+    for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) { g.fillStyle = '#c9ccd0'; g.fillRect(124 + k * 9, 48 + r * 10, 7, 7); }
+    g.fillStyle = '#15181c'; g.fillRect(126, 100, 22, 30); g.fillStyle = '#9aa0a6'; g.fillRect(128, 104, 18, 3); g.fillRect(132, 140, 10, 16);
+    g.fillStyle = '#111316'; g.fillRect(gx, 258, gw, 40); g.fillStyle = '#2a2e34'; g.fillRect(gx + 4, 262, gw - 8, 32);
+    g.fillStyle = '#15181c'; g.fillRect(124, 266, 26, 22);
   });
   A.illiac1 = cell(420, 110, (g, w, h) => { g.fillStyle = '#f2efe6'; g.fillRect(0, 0, w, h); T(g, 'ILLIAC I · 1952', 16, 34, 34, '#13294b', 800, 'left', F, w - 30); T(g, 'Built and owned by the University of Illinois', 16, 80, 20, '#44474c', 500, 'left', F, w - 30); });
   A.illiac2 = cell(420, 110, (g, w, h) => { g.fillStyle = '#f2efe6'; g.fillRect(0, 0, w, h); T(g, 'ILLIAC II · 1962', 16, 34, 34, '#13294b', 800, 'left', F, w - 30); T(g, 'Transistorised successor to ILLIAC I', 16, 80, 20, '#44474c', 500, 'left', F, w - 30); });
@@ -435,8 +479,8 @@ export function build(ik, ctx) {
     const { ux, uz } = wallFrame(w), ry = ryU(ux, uz), at = (a, off) => [w.x0 + ux * a + n[0] * off, w.z0 + uz * a + n[1] * off];
     const fy = y + 2.18, face = th, ws = (n[0] * -uz + n[1] * ux) > 0 ? 's' : 'n';   // the box face against the wall
     if (o.lift) {   // brushed steel lift doors in a stainless frame, call buttons on the side
-      let [cx, cz] = at(s, face + 0.02); obox('chrome', cx, cz, wd + 0.16, 0.04, y, fy + 0.08, ry, '#c3c7cb', 'b' + ws);
-      [cx, cz] = at(s, face + 0.045); obox('chrome', cx, cz, wd, 0.01, y, fy, ry, '#a9aeb3', 'tbew' + ws);
+      let [cx, cz] = at(s, face + 0.02); obox('steel', cx, cz, wd + 0.16, 0.04, y, fy + 0.08, ry, '#cfd3d7', 'b' + ws);   // brushed, not mirror chrome (that went black)
+      [cx, cz] = at(s, face + 0.045); obox('steel', cx, cz, wd, 0.01, y, fy, ry, '#bfc4c9', 'tbew' + ws);
       [cx, cz] = at(s, face + 0.052); obox('matte', cx, cz, 0.012, 0.004, y, fy, ry, '#4f5358', 'tbew' + ws);
       const [bx, bz] = at(s + wd / 2 + 0.3, face + 0.006); panel(SIGN, A.lift, bx, y + 1.1, bz, 0.09, 0.16, Math.atan2(n[0], n[1]));
       return;
@@ -455,15 +499,25 @@ export function build(ik, ctx) {
   // ------------------------------------------------------------------ a floor from the plan
   const LENS = [[203.19, -725.78], [205.0, -726.86], [207.0, -727.84], [210.06, -728.95], [213.29, -729.49], [216.7, -729.4], [216.47, -724.22], [213.07, -722.96], [209.34, -722.46], [206.0, -722.53]];
   const ENTR = [];   // [door index, x, z, nx, nz (out), width]
+  // the building's outline (OSM w138519998): a plan wall marked "outside" that is nowhere near it is really an interior
+  // wall (the plan's room next to it was not traced), so it gets plain plaster, not daylight glass
+  const FPR = [241.4, -702.3, 205.5, -700.9, 182.8, -700.6, 161.8, -701.3, 161.6, -706.0, 148.3, -705.6, 147.9, -770.4, 166.3, -770.7, 166.4, -767.4, 168.3, -767.4, 169.2, -776.8, 175.2, -776.2, 174.9, -773.5, 182.3, -772.7, 179.4, -750.7, 177.7, -751.1, 177.9, -726.8, 187.6, -726.9, 187.5, -728.1, 200.7, -732.2, 201.6, -729.2, 218.9, -734.4, 217.9, -740.3, 216.3, -740.1, 214.5, -745.8, 238.0, -758.5, 244.0, -746.9, 249.6, -746.9, 249.6, -751.7, 253.0, -751.8, 253.1, -735.2, 256.7, -736.0, 257.8, -731.8, 251.1, -730.2, 251.0, -726.7, 253.4, -726.7, 253.7, -707.8, 245.1, -707.6, 244.8, -705.7];
+  const FP = []; for (let i = 0; i < FPR.length; i += 2) FP.push([FPR[i], FPR[i + 1]]);
+  const interiorWall = (w) => Math.min(...[0.1, 0.5, 0.9].map(t => ringD(w.x0 + (w.x1 - w.x0) * t, w.z0 + (w.z1 - w.z0) * t, FP))) > 1.0;
   const lightsAt = [];
   let corkN = 0, corkI = 0;
   function buildFloor(f) {
     const y = FY[f], O = OPEN[f];
     for (const [id, R] of Object.entries(O)) {
       const ch = chOf(f, id), noFloor = (id === 'STAIR5' && f !== '01') || id === 'STAIR4';
-      const [fm, fc] = f === '00' ? ['matte', '#525c65'] : f === '01' ? (CONC.has(id) || id === 'C1200A' ? [SLATE, C.slate] : ['carpet', '#6f7680']) : (id === '2400D' || id === '4400' ? ['carpet', '#5f5b4e'] : ['carpet', '#737b85']);
+      const [fm, fc] = f === '00' ? [VINYL, '#6d737a'] : f === '01' ? (CONC.has(id) || id === 'C1200A' ? [SLATE, C.slate] : ['carpet', '#6f7680']) : (id === '2400D' || id === '4400' ? ['carpet', '#5f5b4e'] : ['carpet', '#737b85']);
       if (id === 'C1200A') { ashlar(R, y); ik.floorZone(grow(R, 0.25), y); }
-      else if (!noFloor) { polyFill(fm, R, y, fc); ik.floorZone(grow(R, 0.25), y); }
+      else if (!noFloor) {
+        polyFill(fm, R, y, fc); ik.floorZone(grow(R, 0.25), y);
+        // the plan's open areas do not quite meet: a grown copy 2 cm lower fills the seams that showed the black void
+        // (upper floors grow less so nothing pokes past a balcony's red edge band)
+        polyFill(fm, grow(R, f === '00' || f === '01' ? 0.3 : 0.1), y - 0.02, fc);
+      }
       if (id === 'STAIR5' || (id === 'STAIR4' && f === '00')) continue;
       polyFill({ preset: 'ceiling', noShadow: true }, R, y + ch, id === 'C1200A' ? '#d9d3c8' : '#f1f1ee', true);
       ik.ceilZone(R, y + ch);
@@ -513,8 +567,12 @@ export function build(ik, ctx) {
         const opens = [], th = 0.07;
         // (y0 may be below the floor for 1404's walls: a doorway then opens from y0 so the walker can pass)
         for (const d of w.doors) {
-          const open = (w.other === '1404' && w.owner === 'C1404A') || w.other === '0403A';
-          if (open) { opens.push({ at: d.s - d.w / 2, w: d.w, y0: y0, y1: y + 2.3 }); doorLeaf(w, d.s, d.w, y, n, th, { open: true }); doorLeaf(w, d.s, d.w, y, [-n[0], -n[1]], th, { open: true }); continue; }
+          const open = (w.other === '1404' && w.owner === 'C1404A') || w.other === '0403A' || w.other === '0216';
+          if (open) {
+            opens.push({ at: d.s - d.w / 2, w: d.w, y0: y0, y1: y + 2.3 }); doorLeaf(w, d.s, d.w, y, n, th, { open: true }); doorLeaf(w, d.s, d.w, y, [-n[0], -n[1]], th, { open: true });
+            if (w.other === '0216') { const q = d.s + d.w / 2 + 0.24; panel(SIGN, PLQ.get('0216'), w.x0 + ux * q + n[0] * (th + 0.004), y + 1.5, w.z0 + uz * q + n[1] * (th + 0.004), 0.3, 0.1, Math.atan2(n[0], n[1])); }
+            continue;
+          }
           const num = w.other, sign = MEN.has(num) ? A.rM : WOMEN.has(num) ? A.rW : ALLG.has(num) ? A.rA : /^STAIR/.test(num) ? A.stair : PLQ.get(num);
           const rs = sign === A.rM || sign === A.rW || sign === A.rA;
           doorLeaf(w, d.s, d.w, y, n, th, { sign, sw: rs ? 0.16 : sign === A.stair ? 0.15 : 0.3, sh: rs ? 0.2 : sign === A.stair ? 0.15 : 0.1, reader: f !== '01' && f !== '00' && !rs });
@@ -545,6 +603,8 @@ export function build(ik, ctx) {
           const m = (p + q) / 2, bw = Math.min(1.2, q - p - 0.3), c = [w.x0 + ux * m + n[0] * 0.08, w.z0 + uz * m + n[1] * 0.08];
           panel(SIGN, A.cork[corkN % 2], c[0], y + 1.45, c[1], bw, 0.9, Math.atan2(n[0], n[1])); corkN++;
         }
+      } else if (w.k === 1 && f !== '00' && interiorWall(w) && !w.doors.some(d => d.e)) {   // "outside" in the plan, really inside
+        wallS('plaster', w.x0, w.z0, w.x1, w.z1, y, y + ch + 0.05, { thick: 0.14, color: f === '01' && CONC.has(w.owner) ? '#efe9df' : wallC });
       } else if (w.k === 1) {                                                // the outside
         const y1 = y + ch + 0.05, ents = w.doors.filter(d => d.e), ops = ents.map(d => ({ at: d.s - d.w / 2, w: d.w, y0: y, y1: y + 2.45 }));
         for (const d of ents) {
@@ -705,10 +765,19 @@ export function build(ik, ctx) {
       }
       if (L2 !== undefined) lamp((ml[0] + ml[1]) / 2, (L + L2) / 2 + 2.6, (z0 + z1) / 2, 0.8, 0.3, 2.6);
     }
+    // the roof of the well over the fourth-floor landing (it was open to the void), with its light
+    const TOP = LEV[LEV.length - 1] + 3.0, roof = [[x0 - 0.2, z0 - 0.2], [x1 + 0.2, z0 - 0.2], [x1 + 0.2, z1 + 0.2], [x0 - 0.2, z1 + 0.2]];
+    polyFill({ preset: 'ceiling', noShadow: true }, roof, TOP - 0.01, '#ecebe6', true); ik.ceilZone(roof, TOP - 0.01);
+    lamp((fl[0] + fl[1]) / 2, TOP - 0.02, (z0 + z1) / 2, 0.3, 0.8, 2.6);
     ik.wall('paint', fx[0], divz, fx[1], divz, -4.3, 15.6, { thick: 0.1, color: '#cfcac0' });
   };
   stairWell({ x0: 154.7, z0: -720.3, x1: 163.4, z1: -716.4, fl: [161.5, 163.4], ml: [154.7, 156.6], fx: [156.6, 161.5], up1z: [-718.25, -716.5], up2z: [-720.2, -718.45], up1dir: '-x', up2dir: '+x', divz: -718.35,
     door: (i) => i ? ['e', 0.0, 1.0] : ['n', 7.0, 1.0] });
+  // the plan leaves the 0.9 m between this well's east wall and the corridor wall (x 163.6-164.5) as no room at all:
+  // in the basement and on floor 1 it showed as a black slot to the void beside the lift lobby; fill it solid
+  for (const [z0, y0, y1, color] of [[-719.8, FY['00'], FY['01'] - 0.02, '#dccfb2'], [-719.2, FY['01'], FY['02'] - 0.02, C.beige]]) {
+    ik.box('plaster', 163.55, y0, z0, 164.55, y1, -716.2, { color }); ik.solidBox(163.55, z0, 164.55, -716.2, y0, y1);
+  }
   stairWell({ x0: 247.8, z0: -733.6, x1: 255.8, z1: -730.0, fl: [247.8, 249.7], ml: [253.9, 255.8], fx: [249.7, 253.9], up1z: [-733.5, -731.85], up2z: [-731.75, -730.1], up1dir: '+x', up2dir: '-x', divz: -731.8,
     door: (i) => i ? ['s', 0.65, 1.0] : ['w', 2.55, 0.9] });
 
@@ -798,7 +867,7 @@ export function build(ik, ctx) {
     beam('plaster', 187.9, glass(187.9), 187.9, zs(187.9), YB, 0.02, 0.14, '#e3dccb');
     ik.solid([[XA + 0.6, zs(XA + 0.6) + 0.02], [194.6, zs(194.6) + 0.02], [194.6, zs(194.6) + 0.16], [XA + 0.6, zs(XA + 0.6) + 0.16]], YB, 0);
     for (let k = 0; k < 4; k++) { const xa = XA + 0.6 + k * 2.0, xb = xa + 2.0; ik.solid([[xa, glass(xa) + 0.05], [xb, glass(xb) + 0.05], [xb, zs(xb)], [xa, zs(xa)]], YB, yAt(xb) - 0.35); }
-    const BR = OPEN['00'].STAIR4; polyFill('matte', BR, YB, '#525c65'); ik.floorZone(grow(BR, 0.2), YB);
+    const BR = OPEN['00'].STAIR4; polyFill(VINYL, BR, YB, '#6d737a'); ik.floorZone(grow(BR, 0.2), YB);
     ik.wall('plaster', 188.0, -725.8, 200.27, -725.8, 0, 3.45, { thick: 0.12, color: '#efe9df' });   // the café's back wall
   }
 
@@ -934,7 +1003,7 @@ export function build(ik, ctx) {
   // ------------------------------------------------------------------ basement: the 0200H study area, the CBTF
   {
     const y = -4.3;
-    for (const [x, z] of [[203.2, -727.6], [207.0, -728.6], [210.8, -729.7], [214.6, -730.8], [206.0, -726.0], [212.4, -727.3]]) {
+    for (const [x, z] of [[203.2, -727.6], [207.0, -728.6], [210.8, -729.7], [214.6, -730.8], [212.4, -727.3]]) {
       if (!clearAt('00', x, z, 0.9)) continue;
       ik.table(x, z, 1.6, 0.8, { y, top: 'wood', topColor: C.mapleL, leg: 'metal', legColor: '#2b2d30' });
       for (const [dx, dz, r] of [[-0.4, -0.65, 0], [0.4, -0.65, 0], [-0.4, 0.65, PI], [0.4, 0.65, PI]]) ik.chair(x + dx, z + dz, r, { y, color: '#3a5f8a' });
@@ -945,6 +1014,57 @@ export function build(ik, ctx) {
     mobileBoard(216.5, -731.4, PI / 2 - 0.28, y, A.wb[0]);
     mobileBoard(209.2, -726.4, 0.2, y, A.wb[2]);
     ik.spot('siebel-basement', 210.6, -728.4, 'Basement study area', (game) => game.hud.toast('Siebel basement', 'Tables, whiteboards and vending machines under the courtyard: where problem sets go to get finished at 2 am.', 4600), { y, r: 1.8 });
+    // C0401 ends at the glass doors out to the courtyard stair (drawn, not a working entrance), EXIT sign above
+    {
+      const pa = [215.7, -740.5], pb = [217.4, -740.7], L = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]), ux = (pb[0] - pa[0]) / L, uz = (pb[1] - pa[1]) / L;
+      const n = [-uz, ux], ry = ryU(ux, uz), at = (t, o) => [pa[0] + ux * t + n[0] * o, pa[1] + uz * t + n[1] * o];
+      let [cx, cz] = at(L / 2, 0.16); obox('window', cx, cz, 1.5, 0.01, y + 0.05, y + 2.3, ry);
+      for (const t of [L / 2 - 0.78, L / 2, L / 2 + 0.78]) { [cx, cz] = at(t, 0.19); obox('metal', cx, cz, 0.07, 0.06, y, y + 2.36, ry, '#5d6166'); }
+      [cx, cz] = at(L / 2, 0.19); obox('metal', cx, cz, 1.64, 0.06, y + 2.3, y + 2.4, ry, '#5d6166');
+      for (const t of [L / 2 - 0.4, L / 2 + 0.4]) { [cx, cz] = at(t, 0.24); obox('chrome', cx, cz, 0.6, 0.04, y + 0.98, y + 1.03, ry, '#c9ccd0'); }
+      [cx, cz] = at(L / 2, 0.2); panel(GLOW, A.exit, cx, y + 2.6, cz, 0.36, 0.14, Math.atan2(n[0], n[1]), glowK(1.4));
+    }
+    // classroom 0216, the big lower-level classroom (CS). The facility plan draws it as rows of tables with the chairs on
+    // their south side, a lectern at the north-west corner, glazing along the south (light-well) wall; doors from C0200B
+    // (north-west corner) and C0200F (east). Furnished from those plan lines (no interior photo found).
+    {
+      const CH = 2.8, R0 = [[177.6, -718.8], [180.0, -718.8], [180.0, -717.6], [190.3, -717.6], [190.3, -702.7], [177.6, -702.7]];
+      polyFill('carpet', R0, y, '#596069'); polyFill('carpet', grow(R0, 0.25), y - 0.02, '#596069'); ik.floorZone(grow(R0, 0.25), y);
+      polyFill({ preset: 'ceiling', noShadow: true }, R0, y + CH, '#f1f1ee', true); ik.ceilZone(R0, y + CH);
+      const WCc = '#e6dfcc', wo = { thick: 0.12, color: WCc };
+      wallS('plaster', 177.54, -718.8, 177.54, -702.7, y, y + CH + 0.05, wo);                                   // west
+      wallS('plaster', 177.6, -702.64, 190.3, -702.64, y, y + CH + 0.05, { ...wo, openings: [{ at: 0.5, w: 11.7, y0: y + 1.75, y1: y + 2.5 }] });
+      ik.box('window', 178.1, y + 1.75, -702.62, 189.8, y + 2.5, -702.6, { color: '#8796a0' });   // looking into the light well
+      for (let x = 178.1 + 1.46; x < 189.9; x += 1.46) ik.box('metal', x - 0.03, y + 1.75, -702.7, x + 0.03, y + 2.5, -702.6, { color: '#c4c8cb' });
+      wallS('plaster', 190.36, -702.7, 190.36, -715.05, y, y + CH + 0.05, wo);                                 // east (doorway further north)
+      wallS('plaster', 180.0, -717.54, 190.4, -717.54, y, y + CH + 0.05, wo);                                  // north
+      wallS('plaster', 180.06, -718.85, 180.06, -717.6, y, y + CH + 0.05, wo);
+      // the front: projector screen between two whiteboards, the instructor's table and lectern
+      const zf = -717.47;
+      ik.box('matte', 183.4, y + 0.9, zf, 187.2, y + 2.55, zf + 0.02, { color: '#ecece8' });
+      panel(GLOW, A.slide, 185.3, y + 1.72, zf + 0.025, 3.6, 2.02, 0, glowK(0.9));
+      for (const [x, k] of [[181.6, 1], [189.0, 3]]) { ik.box('metal', x - 1.25, y + 0.85, zf, x + 1.25, y + 2.1, zf + 0.025, { color: '#b9bec2' }); panel(SIGN, A.wb[k], x, y + 1.47, zf + 0.03, 2.4, 1.13, 0); }
+      ik.table(182.2, -716.3, 1.6, 0.7, { y, top: 'wood', topColor: C.mapleL, leg: 'metal', legColor: '#2b2d30' });
+      ik.boxC('wood', 180.9, y, -716.4, 0.6, 1.05, 0.5, { color: C.maple }); ik.box('plastic', 180.62, y + 1.05, -716.66, 181.18, y + 1.08, -716.14, { color: '#8f9399' });
+      ik.box('matte', 185.05, y + 2.62, -712.2, 185.55, y + 2.78, -711.8, { color: '#e3e3e0' });            // ceiling projector
+      // seven rows of tables in two blocks, chairs behind them facing the front
+      for (let r = 0; r < 7; r++) {
+        const zr = -714.6 + r * 1.6;
+        for (const [xa, xb] of [[178.3, 183.5], [184.5, 189.7]]) {
+          ik.box('plastic', xa, y + 0.72, zr - 0.25, xb, y + 0.75, zr + 0.25, { color: '#d9d2c2' });
+          ik.box('matte', xa, y + 0.3, zr - 0.25, xb, y + 0.72, zr - 0.23, { color: '#4a4c50', skip: 'tb' });   // modesty panel
+          for (const x of [xa + 0.04, xb - 0.07]) ik.box('metal', x, y, zr - 0.22, x + 0.03, y + 0.72, zr + 0.22, { color: '#3a3c40', skip: 't' });
+          ik.solidBox(xa, zr - 0.25, xb, zr + 0.25, y, y + 0.75);
+          for (let x = xa + 0.4; x < xb - 0.3; x += 0.74) {
+            ik.box('fabric', x - 0.22, y + 0.44, zr + 0.42, x + 0.22, y + 0.5, zr + 0.86, { color: '#2c2f35', skip: 'b' });
+            ik.box('fabric', x - 0.21, y + 0.55, zr + 0.86, x + 0.21, y + 0.98, zr + 0.92, { color: '#30333a', skip: 'b' });
+            ik.box('metal', x - 0.025, y, zr + 0.62, x + 0.025, y + 0.44, zr + 0.67, { color: '#2b2c2e', skip: 'tb' });
+          }
+        }
+      }
+      for (let gx = 179.3; gx < 190; gx += 2.6) for (let gz = -716.2; gz < -703; gz += 2.6) lamp(gx, y + CH - 0.005, gz, 1.2, 0.6, 3.0);
+      ik.spot('siebel-0216', 182.6, -715.6, 'Classroom 0216', (game) => game.hud.toast('Siebel 0216', 'The big classroom on the lower level: discussion sections and labs all day, the projector humming over seven rows of tables.', 4600), { y, r: 1.6 });
+    }
     // the CBTF doors at the end of corridor C0403: held open, signs beside them
     const zD = -737.4;
     panel(SIGN, A.dir403, 234.2, y + 1.3, zD + 0.08, 0.36, 0.6, 0);
@@ -969,9 +1089,12 @@ export function build(ik, ctx) {
       wallS('plaster', a[0] + nx * 0.08 * sg, a[1] + nz * 0.08 * sg, b[0] + nx * 0.08 * sg, b[1] + nz * 0.08 * sg, y, LC + 0.05, { thick: 0.14, color: '#ece5d2' });
     }
     for (let z = -739.2; z > -752; z -= 2.6) for (const x of [234.2, 236.6, 239.0]) if (pip(x, z, P)) lamp(x, LC - 0.01, z, 1.2, 0.6, 3.2);
+    // two double rows of tables (monitors back to back, chairs on both sides), the pillars in the aisle between them,
+    // the partitioned booths at the wide south end (they used to stand inside the second row along the east wall)
     let sc = 0;
-    for (const rx of [235.0, 237.9]) {
-      const za = -739.4, zb2 = -748.6;
+    const PIL = [[236.0, -742.0], [236.0, -746.5]];
+    for (const rx of [234.2, 237.8]) {
+      const za = -740.0, zb2 = -748.6;
       ik.box('wood', rx - 0.75, y + 0.72, zb2, rx + 0.75, y + 0.75, za, { color: C.mapleL });
       for (const lx of [rx - 0.7, rx + 0.66]) for (const lz of [za - 0.05, zb2 + 0.05, (za + zb2) / 2]) ik.box('metal', lx, y, lz - 0.02, lx + 0.04, y + 0.72, lz + 0.02, { color: '#2b2d30' });
       ik.solidBox(rx - 0.75, zb2, rx + 0.75, za, y, y + 0.75);
@@ -981,16 +1104,22 @@ export function build(ik, ctx) {
         panel(GLOW, A.scr[sc++ % 3], mx + sd * 0.021, y + 0.94, z, 0.5, 0.3, sd > 0 ? -PI / 2 : PI / 2, glowK(1.05));
         ik.box('plastic', rx + sd * 0.42 - 0.07, y + 0.75, z - 0.2, rx + sd * 0.42 + 0.07, y + 0.77, z + 0.2, { color: '#25262a' });
         ik.box('plastic', rx + sd * 0.2 - 0.09, y + 0.75, z + 0.18, rx + sd * 0.2 + 0.09, y + 1.05, z + 0.36, { color: '#1b1c1f' });
-        ik.officeChair(rx + sd * 1.15, z, sd > 0 ? -PI / 2 : PI / 2, { y, color: '#c9cdd2' });
+        const cx = rx + sd * 0.95;   // chairs pulled in, so the aisle between the rows stays walkable
+        if (PIL.some(([px, pz]) => Math.abs(px - cx) < 0.7 && Math.abs(pz - z) < 0.75)) continue;   // no chair inside a pillar
+        if (ringD(cx, z, P) < 0.5 || (sd < 0 && rx < 236 && Math.abs(z + 742.9) < 0.9)) continue;   // nor against the wall or in front of the side door
+        ik.officeChair(cx, z, sd > 0 ? -PI / 2 : PI / 2, { y, color: '#3d4045' });
       }
     }
-    for (const z of [-740.5, -743.0, -745.5]) {   // booths with grey partitions along the east side
-      ik.box('fabric', 238.95, y, z - 1.2, 239.0, y + 1.6, z + 0.05, { color: '#c7c9cc' });
-      ik.box('wood', 238.45, y + 0.72, z - 1.1, 239.45, y + 0.75, z - 0.1, { color: C.mapleL });
-      ik.box('plastic', 239.3, y + 0.75, z - 0.85, 239.34, y + 1.08, z - 0.35, { color: '#121315' });
-      panel(GLOW, A.scr[(sc++) % 3], 239.29, y + 0.92, z - 0.6, 0.46, 0.28, -PI / 2, glowK(1.05));
+    for (let k = 0; k < 4; k++) {   // booths: desk, monitor, grey fabric partitions
+      const bx = 233.9 + k * 1.05, bz = -751.0;
+      ik.box('wood', bx - 0.48, y + 0.72, bz - 0.35, bx + 0.48, y + 0.75, bz + 0.3, { color: C.mapleL, collide: true });
+      ik.box('plastic', bx - 0.25, y + 0.75, bz + 0.12, bx + 0.25, y + 1.08, bz + 0.16, { color: '#121315' });
+      panel(GLOW, A.scr[(sc++) % 3], bx, y + 0.92, bz + 0.115, 0.46, 0.28, PI, glowK(1.05));
+      ik.officeChair(bx, bz - 0.75, 0, { y, color: '#3d4045' });
     }
-    for (const [x, z] of [[236.45, -742.0], [236.45, -746.5]]) { ik.box('plaster', x - 0.3, y, z - 0.3, x + 0.3, LC, z + 0.3, { color: '#ece5d2', collide: true }); panel(SIGN, A.warn, x, y + 1.7, z + 0.305, 0.3, 0.42, 0); }
+    ik.box('fabric', 233.38, y, -750.65, 237.62, y + 1.45, -750.6, { color: '#c7c9cc' });   // booth back panel
+    for (let k = 0; k <= 4; k++) { const x = 233.4 + k * 1.05; ik.box('fabric', x - 0.025, y, -751.3, x + 0.025, y + 1.45, -750.6, { color: '#c7c9cc', collide: true }); }
+    for (const [x, z] of PIL) { ik.box('plaster', x - 0.3, y, z - 0.3, x + 0.3, LC, z + 0.3, { color: '#ece5d2', collide: true }); panel(SIGN, A.warn, x, y + 1.7, z + 0.305, 0.3, 0.42, 0); }
     ik.box('wood', 232.42, y, -743.4, 232.47, y + 2.15, -742.4, { color: '#d9682a', ry: 0.22 });
     ik.spot('siebel-lab', 236.3, -738.4, 'CBTF testing lab', (game) => game.hud.toast('CBTF · Siebel 0403', 'Computer-Based Testing Facility: bring your i-card, store your phone, and keep your voice to a whisper. Exams run on PrairieLearn.', 4600), { y, r: 1.8 });
   }
@@ -1026,7 +1155,7 @@ export function build(ik, ctx) {
   ik.light(210.5, 7.0, -725.6, { color: '#f3f6ff', k: 6, dist: 18 });
   ik.light(229.0, 3.6, -739.5, { k: 5, dist: 16 });
   ik.light(210.5, -2.0, -729.0, { k: 4, dist: 14 });
-  ik.light(236.4, -2.0, -744.0, { k: 4, dist: 12 });
+  ik.light(236.4, -1.75, -744.0, { k: 1.5, dist: 12 });
   ik.light(209.0, 9.0, -731.0, { color: '#fff1dc', k: 5, dist: 14 });
   ik.light(209.0, 15.0, -730.5, { k: 4, dist: 12 });
 
@@ -1035,17 +1164,15 @@ export function build(ik, ctx) {
   ik.npc(192.6, -723.35, { pose: 'stand', ry: PI });
   ik.npc(158.0, -722.6, { pose: 'walk', path: [[158.0, -722.6], [186.0, -722.6], [186.0, -721.6], [158.0, -721.6]], speed: 1.15 });
   ik.npc(222.0, -723.8, { pose: 'walk', path: [[222.0, -723.8], [246.0, -726.4], [246.0, -727.4], [222.0, -724.8]], speed: 1.0 });
-  ik.npc(205.2, -727.2, { pose: 'sit', ry: 2.0 });
   ik.npc(220.6, -737.6, { pose: 'stand', ry: PI / 2, y: -2.4, name: 'Professor', say: ['Before we start: the MP deadline has not moved. It will never move.', 'Questions? No? Then the rotation is left-right. Everybody see why?'] });
   ik.npc(222.6 + 3 * 1.11 + 0.86, -735.0, { pose: 'sit', ry: -PI / 2, y: -2.4 + (2.4 / 14) * 4 });
-  ik.npc(235.0 + 1.15, -740.0, { pose: 'type', ry: PI / 2 + PI, y: -4.3, name: 'Kevin', say: ['Third retake of this quiz. The CBTF knows my seat by now.', 'The proctor said "eyes on your own screen". My screen is the only thing I have ever looked at.'] });
-  ik.npc(237.9 - 1.15, -742.3, { pose: 'type', ry: PI / 2, y: -4.3 });
+  ik.npc(185.6, -714.6 + 2 * 1.6 + 0.62, { pose: 'sit', ry: PI, y: -4.3 });
+  ik.npc(234.2 + 0.95, -740.6, { pose: 'type', ry: PI / 2 + PI, y: -4.3, name: 'Kevin', say: ['Third retake of this quiz. The CBTF knows my seat by now.', 'The proctor said "eyes on your own screen". My screen is the only thing I have ever looked at.'] });
+  ik.npc(237.8 - 0.95, -742.9, { pose: 'type', ry: PI / 2, y: -4.3 });
   ik.npc(236.4, -738.3, { pose: 'stand', ry: PI, y: -4.3, name: 'Proctor', say: ['Phones in the lockers, please. Your i-card stays on the desk.', 'Whisper voices in here. The testing room is right behind me.'] });
   ik.npc(207.0 - 0.4, -728.6 - 0.65, { pose: 'sit', ry: 0, y: -4.3 });
   ik.npc(209.5, -729.8, { pose: 'read', ry: PI + 0.25, y: 4.4, name: 'Jordan', say: ['The office hours queue says I am #38. I have been #38 for forty minutes.', 'I said "quick question" at office hours. That was in September.'] });
-  ik.npc(214.2, -731.9, { pose: 'stand', ry: -0.6, y: 4.4 });
   ik.npc(214.0, -732.0, { pose: 'stand', ry: PI / 2, y: 12.6, name: 'Ana', say: ['CS 225 ruined trees for me. I see a maple and wonder if it is balanced.', 'Draw the rotation on the board. It only makes sense on a whiteboard.'] });
-  ik.npc(209.0, -729.7, { pose: 'sit', ry: PI + 0.28, y: 12.6 });
   ik.npc(215.0, -720.2, { pose: 'walk', path: [[215.0, -720.2], [200.0, -720.2], [200.0, -720.9], [215.0, -720.9]], speed: 1.0, y: 8.5 });
 
   // ------------------------------------------------------------------ the other doors: exits where the real doors are, where you appear

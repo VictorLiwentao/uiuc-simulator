@@ -19,7 +19,8 @@ try {
   await page.waitForFunction('window.__ready === true || !!document.querySelector("#loaderr:not(.hidden)")', { timeout: 120000 });
   const loadErr = await page.evaluate(() => { const e = document.querySelector('#loaderr:not(.hidden)'); return e && e.textContent; });
   if (loadErr) errors.push('loading screen error: ' + loadErr);
-  await page.click('#btn-play').catch(() => errors.push('no Play button'));
+  // the title menu's primary button (Walk the Quad / Continue); the old #menu stays in the DOM, hidden
+  await page.click('#tmenu .tm-primary').catch(() => page.click('#btn-play')).catch(() => errors.push('no Play button'));
   await new Promise(r => setTimeout(r, 4000));
   const gl = await page.evaluate(() => window.game && window.game.renderer.getContext().getError());
   if (gl !== 0) errors.push('GL error ' + gl);

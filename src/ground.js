@@ -418,9 +418,13 @@ function buildRoads(world, scene, TR) {
   const chunks = new Map();
   const add = (key) => { let c = chunks.get(key); if (!c) { c = { pos: [], road: [], idx: [] }; chunks.set(key, c); } return c; };
   const LIFT = ROAD_LIFT;
+  // OSM crossing ribbons that sit on a forecourt walk, not on a street (no zebra there in real life):
+  // the Illini Union's Green Street forecourt
+  const NO_ZEBRA = [[-14, -290, 10, -275]];
   for (const [cls, wdm, flat] of world.roads) {
     const pts = densify(TR, ring(flat));
     if (pts.length < 2) continue;
+    if (cls === 8 && NO_ZEBRA.some(([x0, z0, x1, z1]) => pts.every(([x, z]) => x > x0 && x < x1 && z > z0 && z < z1))) continue;
     const hw = wdm / 20;
     const mx = pts[0][0], mz = pts[0][1];
     const c = add(`${Math.floor(mx / CH)},${Math.floor(mz / CH)}`);

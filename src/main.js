@@ -37,6 +37,7 @@ import { buildLandmarks, preload as preloadLandmarks } from './landmarks/index.j
 import { tagWindows } from './materials.js';
 import { weldLandmarks, weldGeometry } from './weld.js';
 import { Interiors } from './interiors/index.js';
+import { Title } from './title.js';
 
 // real ground relief (?flat turns it off); the shader patch must be in place before anything compiles
 const TERRAIN = !params.has('flat');
@@ -127,6 +128,7 @@ async function boot() {
   const nightLight = game.nightLight = new NightLight(game);
   const lamps = game.lamps = new Lamps(game);
   const interiors = game.interiors = new Interiors(game);   // enterable buildings and shops
+  const title = game.title = new Title(game);               // the title menu and the start / travel picker
   let lastStep = 0, wasGround = true;
 
   // ------------------------------------------------------------------ title flyover
@@ -160,7 +162,8 @@ async function boot() {
       wasGround = player.onGround;
       acts.audio.hover(!!player.boarding, Math.min(1, player.speed / 28), player.boarding && input.isSprint() && player.speed > 8, player.vy); // hoverboard hum
       rig.update(dt, input, player, input.isSprint() && player.speed > 3);
-    } else if (game.state === 'title') flyover(dt);
+    } else if (game.state === 'title') { if (!title.camera(dt)) flyover(dt); }   // the picker flies the camera to the place you pick
+    else if (game.state === 'pick') title.camera(dt);
     else if (game.state === 'custom') hud.customCamera(dt);
     weather.update(dt);
     env.update(dt, focus, camera.position);
@@ -240,7 +243,7 @@ async function boot() {
   if (params.has('snap')) await loadTextures(renderer, true); else loadTextures(renderer);
   step(1 / 60);
   window.__ready = true;
-  hud.showMenu();
+  hud.showMenu(); title.show();
   if (params.has('play')) hud.startPlay();
   if (params.has('pos')) { const [x, z, yaw] = params.get('pos').split(',').map(Number); sim.tp(x, z, yaw || 0); }
   if (!params.has('snap')) loop();

@@ -653,7 +653,8 @@ export class InteriorCollision extends Collision {
       const h = r.y0 + (r.y1 - r.y0) * t;
       if (h <= y + 0.45 && h > best) best = h;
     }
-    return best === -Infinity ? 0 : best;
+    // no floor zone here (a seam between zones): stay at your own level below ground instead of popping up to 0
+    return best === -Infinity ? Math.min(y, 0) : best;
   }
   ceilAt(x, z, y) {
     let best = Infinity;

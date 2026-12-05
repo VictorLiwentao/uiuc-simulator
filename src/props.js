@@ -30,11 +30,6 @@ function lampGeo() {
 function fountainGeo() {
   return mergeGeometries([cyl(1.6, 1.7, 0.5, 0, 0.25, 0, '#c9bfa8', 20), cyl(0.25, 0.35, 1.2, 0, 0.6, 0, '#c9bfa8', 10), cyl(0.7, 0.4, 0.2, 0, 1.25, 0, '#c9bfa8', 14)]);
 }
-function rackGeo() {
-  const parts = [];
-  for (let i = 0; i < 5; i++) parts.push(colored(new THREE.TorusGeometry(0.38, 0.025, 6, 12, Math.PI).translate(-1 + i * 0.5, 0.0, 0), '#8a8e92'));
-  return mergeGeometries(parts);
-}
 
 export function buildProps(world, scene, quality, collision) {
   const mat = fogify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.1 }), (shader) => {
@@ -56,7 +51,6 @@ export function buildProps(world, scene, quality, collision) {
   place(benchGeo(), world.props.bench, (p) => roadDir(p[0] / 10, p[1] / 10));
   place(lampGeo(), world.props.lamp, null);
   place(fountainGeo(), world.props.fountain, null);
-  place(rackGeo(), world.props.bike, (p) => roadDir(p[0] / 10, p[1] / 10));
   for (const p of world.props.lamp) collision.addCircle(p[0] / 10, p[1] / 10, 0.15, 4.5, 6);
   for (const p of world.props.fountain) collision.addCircle(p[0] / 10, p[1] / 10, 1.6, 0.4, 12);
   scene.add(group);
