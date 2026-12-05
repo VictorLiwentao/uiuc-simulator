@@ -4,6 +4,14 @@
 // reading-room windows over a rectangular ground storey, modillion cornice, steep green-grey slate roof with
 // dormers and four tall chimneys. The Gregory Drive (north) front is three storeys with a pedimented pavilion;
 // the west side holds the flat-roofed bookstacks. Two light courts (figure-8 plan) plus a small third court.
+// Entrances (the interior's doors land at each): the three east arches with glazed screens and fanlights up a
+// terrace of three steps with ramps at both ends; the Gregory Drive door in the north pavilion; the south door with
+// its arched fanlight (Street View); the lower-level door at the north-west corner. The three carved panels over the
+// east arches read (photo, Commons "University Library - UIUC - DSC09137"): THE WHOLE WORLD HERE UNLOCKS... (south),
+// THE UNIVERSITY LIBRARY / ERECTED BY / THE STATE OF ILLINOIS (centre), THE HOPE OF DEMOCRACY... (north).
+import { fogify } from '../env.js';
+import { raisedStrip } from '../surface.js';
+
 export const meta = {
   name: 'Main Library',
   osm: ['r1860882'],
@@ -23,6 +31,55 @@ export function build(kit) {
   if (!fp) return { object: group };
 
   const geo = { brick: [], stone: [], slate: [], glass: [] };
+  // textured pieces (carved lettering, black iron, lantern glass) share one canvas atlas and one mesh
+  const TX = { pos: [], uv: [] };
+  const AW = 1024, AH = 512;
+  const RG = { iron: [540, 220, 40, 40], lamp: [600, 220, 40, 40], panel: [[0, 0, 500, 172], [0, 190, 500, 172], [520, 0, 500, 172]] };
+  const uvc = ([x, y, w, h]) => [(x + w / 2) / AW, 1 - (y + h / 2) / AH];
+  // a geometry (in a facade frame) painted with one flat atlas colour
+  function tgeo(g, f, r) {
+    g = g.index ? g.toNonIndexed() : g; if (f) g.applyMatrix4(f.m);
+    const P = g.attributes.position, [u, v] = uvc(r);
+    for (let i = 0; i < P.count; i++) { TX.pos.push(P.getX(i), P.getY(i), P.getZ(i)); TX.uv.push(u, v); }
+  }
+  const tbox = (f, w, h, d, u, v, wc, r = RG.iron) => tgeo(kit.box(w, h, d, u, v, wc), f, r);
+  // an iron bar between two (u, v, w) points of a facade frame
+  function bar(f, a, b, s = 0.045) {
+    const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(); if (L < 1e-3) return;
+    const g = new THREE.BoxGeometry(s, L, s);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
+    g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); tgeo(g, f, RG.iron);
+  }
+  // a railing from a to b (points on the walking surface): posts every ~1.4 m, a top rail 0.95 m up
+  function rail(f, a, b, h = 0.95) {
+    const L = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(1, Math.round(L / 1.4));
+    for (let i = 0; i <= n; i++) { const t = i / n, p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; bar(f, p, [p[0], p[1] + h, p[2]], 0.05); }
+    bar(f, [a[0], a[1] + h, a[2]], [b[0], b[1] + h, b[2]], 0.055);
+  }
+  // a black bracket lantern on a wall (u, v = bottom of the lamp)
+  function lantern(f, u, v) {
+    tbox(f, 0.05, 0.05, 0.42, u, v + 0.62, 0.21); tbox(f, 0.06, 0.5, 0.05, u, v + 0.15, 0.025);
+    tbox(f, 0.2, 0.08, 0.2, u, v, 0.42); tbox(f, 0.26, 0.46, 0.26, u, v + 0.08, 0.42, RG.lamp);
+    tbox(f, 0.36, 0.07, 0.36, u, v + 0.54, 0.42); tbox(f, 0.2, 0.1, 0.2, u, v + 0.61, 0.42); tbox(f, 0.05, 0.12, 0.05, u, v + 0.71, 0.42);
+  }
+  // walkable height over a facade-frame rectangle (u0..u1 along the wall, w0..w1 out from it): rows of raised strips
+  // (the walking surface, not colliders: outdoors anything solid over ~0.2 m is a wall)
+  function strips(f, u0, u1, w0, w1, h) {
+    const along = u1 - u0 >= w1 - w0, A0 = along ? w0 : u0, A1 = along ? w1 : u1, B0 = along ? u0 : w0, B1 = along ? u1 : w1;
+    const n = Math.max(1, Math.ceil((A1 - A0) / 0.6)), hw = (A1 - A0) / (2 * n), e = Math.min(hw, (B1 - B0) / 2 - 0.01);
+    for (let i = 0; i < n; i++) {   // overlapping capsules (radius 1.42 x half spacing) leave no gaps between rows
+      const c = A0 + hw * (2 * i + 1), a = along ? f.w2(B0 + e, c) : f.w2(c, B0 + e), b = along ? f.w2(B1 - e, c) : f.w2(c, B1 - e);
+      raisedStrip(a[0], a[1], b[0], b[1], hw * 1.42, h);
+    }
+  }
+  // stepped stoop in front of a door: rises of rh, the top landing td deep, each lower step sd deeper; walked on
+  function stoop(f, uc, wdt, n, rh, td, sd, ext = 0) {
+    for (let k = 0; k < n; k++) {
+      const h = rh * (n - k), d = td + k * sd, w = wdt + 2 * ext * k;
+      lbox(f, geo.stone, w, h, d, uc, 0, d / 2);
+      strips(f, uc - w / 2, uc + w / 2, k ? d - sd : -0.2, d, h);
+    }
+  }
   const V2 = (x, y) => new THREE.Vector2(x, y);
   const up = new THREE.Vector3(0, 1, 0);
 
@@ -46,6 +103,29 @@ export function build(kit) {
       },
       get empty() { return p.length === 0; },
     };
+  }
+
+  // glazed double doors set back dep in an opening (u centre uc, sill v0, width ww, head vh): bronze-dark frames
+  function doorLeaves(f, uc, v0, ww, vh, dep, screen) {
+    const w = -dep + 0.06, lw = ww / 2;
+    for (const s of [-1, 1]) {
+      const a = uc + s * 0.02, b = uc + s * lw;
+      for (const u of [a + s * 0.04, b - s * 0.05]) tbox(f, 0.08, vh - v0, 0.06, u, v0, w);
+      tbox(f, lw, 0.22, 0.06, (a + b) / 2, v0, w); tbox(f, lw, 0.1, 0.06, (a + b) / 2, vh - 0.1, w);
+    }
+    if (screen) tbox(f, ww + 0.1, 0.12, 0.08, uc, vh, w);
+  }
+  // the fanlight over a door: radial bars and a small hub, in the arch above the transom (radius r, centre at vs)
+  function fan(f, uc, vs, r, w, n = 7) {
+    const R = raw(), t = 0.025, ww = w + 0.03;
+    for (let i = 1; i < n; i++) {
+      const a = i / n * Math.PI, ca = Math.cos(a), sa = Math.sin(a), px = -sa * t, py = ca * t, r0 = r * 0.27;
+      R.quad([uc + ca * r0 + px, vs + sa * r0 + py, ww], [uc + ca * r0 - px, vs + sa * r0 - py, ww], [uc + ca * r - px, vs + sa * r - py, ww], [uc + ca * r + px, vs + sa * r + py, ww], [0, 0, 1]);
+    }
+    const S = 12, ringQ = (r0, r1) => { for (let i = 0; i < S; i++) { const a0 = i / S * Math.PI, a1 = (i + 1) / S * Math.PI; R.quad([uc + Math.cos(a0) * r0, vs + Math.sin(a0) * r0, ww], [uc + Math.cos(a0) * r1, vs + Math.sin(a0) * r1, ww], [uc + Math.cos(a1) * r1, vs + Math.sin(a1) * r1, ww], [uc + Math.cos(a1) * r0, vs + Math.sin(a1) * r0, ww], [0, 0, 1]); } };
+    ringQ(r * 0.22, r * 0.3); ringQ(r - 0.06, r + 0.02);
+    R.quad([uc - r - 0.02, vs - 0.06, ww], [uc + r + 0.02, vs - 0.06, ww], [uc + r + 0.02, vs + 0.02, ww], [uc - r - 0.02, vs + 0.02, ww], [0, 0, 1]);
+    put(R.geo(), f, geo.stone);
   }
 
   // ---------------------------------------------------------------- ring helpers
@@ -181,7 +261,7 @@ export function build(kit) {
     const ops = [], c = L / 2;
     for (let i = -6; i <= 6; i++) {
       const uc = c + i * EB;
-      if (Math.abs(i) <= 1) ops.push({ u0: uc - 1.5, u1: uc + 1.5, v0: 0.75, v1: 5.0, arch: true, fw: 0.75, proud: 0.2, depth: 1.5, noSillGrow: true, key: true, mull: true });
+      if (Math.abs(i) <= 1) ops.push({ u0: uc - 1.5, u1: uc + 1.5, v0: 0.51, v1: 5.0, arch: true, fw: 0.75, proud: 0.2, depth: 1.5, noSillGrow: true, key: true, seg: 12 });
       else ops.push({ u0: uc - 1.3, u1: uc + 1.3, v0: 1.3, v1: 4.8, fw: 0.22, sill: true, mull: true });
       ops.push({ u0: uc - 1.45, u1: uc + 1.45, v0: 7.7, v1: 12.9, arch: true, fw: 0.2, sill: true, mull: true, key: true });
     }
@@ -251,7 +331,8 @@ export function build(kit) {
 
   // ---------------------------------------------------------------- walls
   const isStackEdge = i => hasStack && ((i - iS0 + outer.length) % outer.length) < 3;
-  let eastF = null, pavF = null;
+  let eastF = null, pavF = null, southF = null, nwF = null;
+  const SDU = 2.9, NWU = 10.5;   // the south door 2.9 m from the pavilion's west corner (x -135.1); the NW door at z 255.9
   for (let i = 0; i < outer.length; i++) {
     const a = outer[i], b = outer[(i + 1) % outer.length], nO = edgeOut(outer, i);
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -263,7 +344,7 @@ export function build(kit) {
     if (facesN && Math.abs(mx + 135.6) < 1 && L < 12) {                   // pedimented pavilion
       pavF = wall(a, b, nO, 0, H, Lp => {
         const c = Lp / 2, ops = [
-          { u0: c - 0.95, u1: c + 0.95, v0: 0.95, v1: 4.0, fw: 0.45, proud: 0.14, depth: 0.5, noSillGrow: true },
+          { u0: c - 0.95, u1: c + 0.95, v0: 0.54, v1: 3.75, fw: 0.45, proud: 0.14, depth: 0.5, noSillGrow: true },
           { u0: c - 0.85, u1: c + 0.85, v0: 6.9, v1: 10.3, arch: true, fw: 0.3, proud: 0.08, sill: true },
           { u0: c - 0.75, u1: c + 0.75, v0: 11.5, v1: 13.6 }];
         for (const s of [-1, 1]) {
@@ -277,8 +358,26 @@ export function build(kit) {
       continue;
     }
     if (facesN && mx > -108) { wall(a, b, nO, 0, H, archedOps(5.0, 2.2, 2.6)); continue; }   // NE corner of reading room
+    if (facesW && Math.abs(a[0] + 176.85) < 0.3 && a[1] < 280 && L > 20) {  // north-west corner: the lower-level door
+      nwF = wall(a, b, nO, 0, H, Lw => {
+        const ops = threeOps()(Lw).filter(o => !(o.v0 < 5 && o.u1 > NWU - 0.85 && o.u0 < NWU + 0.85));
+        ops.push({ u0: NWU - 0.62, u1: NWU + 0.62, v0: 0.0, v1: 2.45, fw: 0.16, proud: 0.05, depth: 0.3, noSillGrow: true });
+        return ops;
+      });
+      continue;
+    }
     if (facesN || (facesW && a[1] < 280)) { wall(a, b, nO, 0, H, threeOps()); continue; }
-    if (facesS && L > 40) { wall(a, b, nO, 0, H, archedOps(4.0, 1.8, 2.2, true)); continue; }
+    if (facesS && L > 40) { wall(a, b, nO, 0, H, archedOps(4.0, 1.8, 2.2)); continue; }
+    if (facesS && Math.abs(mx + 131.9) < 1 && L < 14) {                   // south pavilion: three storeys, the south door
+      southF = wall(a, b, nO, 0, H, () => {
+        const ops = [{ u0: SDU - 0.85, u1: SDU + 0.85, v0: 0.36, v1: 3.75, arch: true, fw: 0.42, proud: 0.12, depth: 0.42, noSillGrow: true, key: true, seg: 12 }];
+        ops.push({ u0: SDU - 0.8, u1: SDU + 0.8, v0: 6.9, v1: 10.0, fw: 0.09, sill: true, hood: true }, { u0: SDU - 0.75, u1: SDU + 0.75, v0: 11.5, v1: 13.6, fw: 0.09 });
+        for (const uc of [6.4, 9.6]) ops.push({ u0: uc - 0.8, u1: uc + 0.8, v0: 1.3, v1: 4.6, fw: 0.09, sill: true, key: true },
+          { u0: uc - 0.8, u1: uc + 0.8, v0: 6.9, v1: 10.0, fw: 0.09, sill: true, hood: true }, { u0: uc - 0.75, u1: uc + 0.75, v0: 11.5, v1: 13.6, fw: 0.09 });
+        return ops;
+      });
+      continue;
+    }
     wall(a, b, nO, 0, H, archedOps(4.0, 1.8, 2.2));
   }
   // stack block's east face above the main roof
@@ -328,18 +427,69 @@ export function build(kit) {
         lbox(f, geo.stone, wq, 0.5, 0.12, uc + s * (2.25 - wq / 2 + 0.05), v, 0.26);
       }
       lbox(f, geo.stone, 4.1, 1.35, 0.16, uc, 6.2, 0.08);          // carved panel under the window
-      lbox(f, geo.stone, 3.2, 0.3, 0.26, uc, 6.25, 0.13);          // garland
+      for (const s of [-1, 1]) lbox(f, geo.stone, 0.32, 1.5, 0.3, uc + s * 2.12, 6.1, 0.15);   // its scroll consoles
+      lbox(f, geo.stone, 4.3, 0.12, 0.24, uc, 7.5, 0.12);           // and cornice
+      lbox(f, geo.stone, 2.6, 0.34, 0.28, uc, 5.78, 0.14);          // garland under it
+      // the carved lines (atlas panel i+1), just proud of the panel face
+      const r = RG.panel[i + 1], [x, y, w, h] = r, U0 = uc + 1.62, U1 = uc - 1.62, V0 = 6.32, V1 = 7.43, o = 0.163;
+      const A = (u, v) => { const p = f.w2(u, o); return [p[0], v, p[1]]; };
+      const t0 = x / AW, t1 = (x + w) / AW, s0 = 1 - (y + h) / AH, s1 = 1 - y / AH;
+      TX.pos.push(...A(U1, V0), ...A(U0, V0), ...A(U0, V1), ...A(U1, V0), ...A(U0, V1), ...A(U1, V1));
+      TX.uv.push(t0, s0, t1, s0, t1, s1, t0, s0, t1, s1, t0, s1);
+      // the doorway: stone floor in the reveal, the glazed screen with its fanlight, open-looking glass doors
+      lbox(f, geo.stone, 3.0, 0.51, 1.5, uc, 0, -0.75);
+      const sw = -1.42;
+      for (const su of [-1, 1]) { lbox(f, geo.stone, 0.12, 3.0, 0.1, uc + su * 1.44, 0.51, sw); lbox(f, geo.stone, 0.1, 2.5, 0.08, uc + su * 0.92, 0.51, sw); }
+      lbox(f, geo.stone, 3.0, 0.14, 0.12, uc, 3.43, sw);
+      lbox(f, geo.stone, 3.0, 0.08, 0.08, uc, 3.0, sw);
+      fan(f, uc, 3.5, 1.5, sw);
+      doorLeaves(f, uc, 0.51, 1.8, 3.0, 1.48, false);
     }
+    // lanterns on the piers between and beside the arches
+    for (const k of [-1.5, -0.5, 0.5, 1.5]) lantern(f, c + k * EB, 2.75);
     for (const s of [-0.5, 0.5]) lbox(f, geo.stone, 1.0, 1.7, 0.14, c + s * EB, 8.9, 0.07);   // cartouches
-    // entrance terrace and steps
-    const SW = 22.5;
-    for (let k = 0; k < 4; k++) lbox(f, geo.stone, SW - k * 0.3, 0.19 * (k + 1), 4.4 - k * 0.6, c, 0, (4.4 - k * 0.6) / 2);
-    for (const s of [-1, 1]) lbox(f, geo.stone, 0.5, 1.15, 4.4, c + s * (SW / 2 + 0.25), 0, 2.2);   // cheek walls
-    kit.collidePoly([f.w2(c - SW / 2 - 0.5, 0), f.w2(c + SW / 2 + 0.5, 0), f.w2(c + SW / 2 + 0.5, 4.4), f.w2(c - SW / 2 - 0.5, 4.4)], 0.8);
+    // entrance terrace: a landing 0.51 m up across the three arches, three steps in front, a ramp at each end along the
+    // wall with black railings; handrails down the steps by the piers (Commons photos)
+    const SW = 22.5, RL = 6.2, RW = 1.8;
+    stoop(f, c, SW, 3, 0.17, 2.6, 0.4);
+    for (const s of [-1, 1]) {
+      const ue = c + s * SW / 2, uf = ue + s * RL, R = raw(), RS = raw();
+      R.quad([ue, 0.51, 0], [uf, 0.0, 0], [uf, 0.0, RW], [ue, 0.51, RW], [0, 1, 0]);
+      R.tri([ue, 0, RW], [uf, 0, RW], [ue, 0.51, RW], [0, 0, 1]);
+      put(R.geo(), f, geo.stone);
+      for (let k = 0; k < 10; k++) {                       // the ramp: ten strips falling from 0.51 to ground
+        const ua = ue + s * k * RL / 10, ub = ue + s * (k + 1) * RL / 10;
+        strips(f, Math.min(ua, ub), Math.max(ua, ub), 0, RW, 0.51 * (1 - (k + 0.5) / 10));
+      }
+      rail(f, [uf, 0.0, RW - 0.08], [ue, 0.51, RW - 0.08]);
+      rail(f, [ue, 0.51, RW - 0.08], [ue, 0.51, 2.55]);
+      rail(f, [uf, 0.0, 0.12], [ue, 0.51, 0.12]);
+      rail(f, [c + s * 0.5 * EB, 0.17, 3.3], [c + s * 0.5 * EB, 0.51, 2.5]);
+    }
     // (Taft's two Daughters of Pyrrha on their blocks here are modelled in south-art.js)
     // dormers over bays 2..12, four chimneys between them
     for (let i = -5; i <= 5; i++) dormer(f, c + i * EB, 2.3);
     for (const s of [-4.5, -1.5, 1.5, 4.5]) chimney(f, c + s * EB);
+  }
+
+  // ---------------------------------------------------------------- the south door: stone surround, fanlight, lanterns, two steps
+  if (southF) {
+    const f = southF, u = SDU, vs = 3.75 - 0.85;
+    lbox(f, geo.stone, 2.9, 0.4, 0.3, u, 4.25, 0.15);                // the flat head over the surround
+    lbox(f, geo.stone, 1.7, 0.12, 0.1, u, vs - 0.06, -0.36);          // transom
+    fan(f, u, vs, 0.85, -0.36, 6);
+    doorLeaves(f, u, 0.36, 1.7, vs - 0.06, 0.42, false);
+    for (const s of [-1, 1]) lantern(f, u + s * 1.75, 2.2);
+    stoop(f, u, 2.8, 2, 0.18, 1.3, 0.4, 0.2);
+    for (const s of [-1, 1]) rail(f, [u + s * 1.25, 0.18, 1.7], [u + s * 1.25, 0.36, 1.3]);
+  }
+  // ---------------------------------------------------------------- the north-west lower-level door: at grade, railings either side
+  if (nwF) {
+    const f = nwF, u = NWU;
+    doorLeaves(f, u, 0.0, 1.24, 2.45, 0.3, false);
+    lbox(f, geo.stone, 2.6, 0.06, 1.8, u, 0, 0.9);
+    lbox(f, geo.stone, 1.6, 0.14, 0.4, u, 2.6, 0.2);
+    for (const s of [-1, 1]) rail(f, [u + s * 1.25, 0.06, 0.1], [u + s * 1.25, 0.06, 1.75]);
   }
 
   // ---------------------------------------------------------------- Gregory Drive pavilion: pediment + gable
@@ -365,9 +515,10 @@ export function build(kit) {
       const ring = new THREE.RingGeometry(0.42, 0.62, 12); ring.translate(c + s * 2.1, H + 1.25, 0.04); put(ring, f, geo.stone);
       const gl = new THREE.CircleGeometry(0.42, 12); gl.translate(c + s * 2.1, H + 1.25, 0.01); put(gl, f, geo.glass);
     }
-    lbox(f, geo.stone, 2.9, 0.45, 0.35, c, 4.45, 0.18);   // door entablature
-    for (let k = 0; k < 5; k++) lbox(f, geo.stone, 3.4, 0.18 * (k + 1), 2.2 - k * 0.4, c, 0, (2.2 - k * 0.4) / 2);   // stoop
-    kit.collidePoly([f.w2(c - 1.8, 0), f.w2(c + 1.8, 0), f.w2(c + 1.8, 2.2), f.w2(c - 1.8, 2.2)], 0.9);
+    lbox(f, geo.stone, 2.9, 0.45, 0.35, c, 4.2, 0.18);    // door entablature
+    doorLeaves(f, c, 0.54, 1.9, 3.75, 0.5, false);
+    stoop(f, c, 3.4, 3, 0.18, 1.45, 0.4);                  // three steps up to the door
+    for (const s of [-1, 1]) rail(f, [c + s * 1.55, 0.18, 2.25], [c + s * 1.55, 0.54, 1.45]);
   }
 
   // ---------------------------------------------------------------- dormers and chimneys on the other ranges
@@ -405,5 +556,44 @@ export function build(kit) {
     glass: kit.material({ color: P.glass, kind: 4 }),
   };
   for (const k of Object.keys(geo)) if (geo[k].length) group.add(kit.merge(geo[k], mats[k]));
+  // the atlas: three carved inscriptions (incised capitals: a shadowed cut with a lit lower lip), iron, lamp glass
+  const cv = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+  if (cv && TX.pos.length) {
+    cv.width = AW; cv.height = AH;
+    const tex = new THREE.CanvasTexture(cv);
+    // drawn just after the build (keeps the text layout out of the load-time budget)
+    const draw = () => {
+      const g2 = cv.getContext('2d');
+      const fill = ([x, y, w, h], c) => { g2.fillStyle = c; g2.fillRect(x, y, w, h); };
+      fill(RG.iron, '#17181a'); fill(RG.lamp, '#efe2bf');
+      const serif = (px) => `500 ${px}px "Trajan Pro", Optima, Georgia, "Times New Roman", serif`;
+      const TXT = [
+        ['THE WHOLE WORLD', 'HERE UNLOCKS', 'THE EXPERIENCE OF THE PAST', 'TO THE BUILDERS OF THE FUTURE'],
+        ['THE UNIVERSITY LIBRARY', 'ERECTED BY', 'THE STATE OF ILLINOIS'],
+        ['THE HOPE OF DEMOCRACY', 'DEPENDS UPON', 'THE DIFFUSION OF', 'KNOWLEDGE AND WISDOM'],
+      ];
+      g2.textAlign = 'center'; g2.textBaseline = 'middle';
+      TXT.forEach((lines, k) => {
+        const [x, y, w, h] = RG.panel[k], n = lines.length, lh = h / (n + 0.6), px = Math.round(lh * 0.62);
+        lines.forEach((t, j) => {
+          g2.font = serif(px); const tw = g2.measureText(t).width * 1.12, f = Math.max(10, Math.floor(px * Math.min(1, (w * 0.9) / tw)));
+          if (f !== px) g2.font = serif(f);
+          if ('letterSpacing' in g2) g2.letterSpacing = Math.round(f * 0.12) + 'px';
+          const yy = y + lh * (j + 0.8);
+          g2.fillStyle = 'rgba(236,230,214,0.95)'; g2.fillText(t, x + w / 2 + 2, yy + 3);
+          g2.fillStyle = 'rgba(84,78,68,0.98)'; g2.fillText(t, x + w / 2, yy);
+        });
+      });
+      tex.needsUpdate = true;
+    };
+    if (typeof setTimeout === 'function') setTimeout(draw, 0); else draw();
+    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
+    const mat = fogify(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7, metalness: 0.0, alphaTest: 0.4 }));
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(TX.pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(TX.uv, 2));
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; group.add(m);
+  }
   return { object: group };
 }

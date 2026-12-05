@@ -321,6 +321,14 @@ export class Activities {
   update(dt) {
     const g = this.g; if (g.state === 'title') { this.traffic.update(dt); return; }
     this.cooldown = Math.max(0, this.cooldown - dt);
+    // a switch left off on this device is easy to forget (it is remembered): say so once, a few seconds in
+    if (!this.soundNote && g.state === 'play') {
+      this.soundNote = true;
+      const a = this.audio, m = g.music, vol0 = m && m.volume <= 0;
+      const msg = a.muted ? 'Sound is switched off on this device. Turn it back on in Menu > Settings > Sound.'
+        : m && (m.off || vol0) ? 'Music is switched off on this device (the effects still play). Turn it back on in Menu > Settings > Music.' : null;
+      if (msg) setTimeout(() => this.hud.toast(a.muted ? 'Sound off' : 'Music off', msg, 6000), 4000);
+    }
     const P = g.player;
     this.squirrels.update(dt);
     this.traffic.update(dt);

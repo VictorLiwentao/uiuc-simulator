@@ -19,8 +19,8 @@ const CSS = `
 .fun-spark { position: fixed; z-index: 26; width: 7px; height: 7px; border-radius: 50%; background: #ffd28a; box-shadow: 0 0 8px #ffb347; pointer-events: none; }
 
 #fun-dlg { position: absolute; left: 50%; bottom: calc(26px + var(--sab)); transform: translateX(-50%); width: min(calc(720px * var(--s)), 94vw); padding: 22px 26px 18px;
-  pointer-events: auto; font-family: var(--ui); opacity: 0; transition: opacity .2s, transform .25s; transform: translate(-50%, 12px); z-index: 30; }
-#fun-dlg.on { opacity: 1; transform: translate(-50%, 0); }
+  pointer-events: none; visibility: hidden; font-family: var(--ui); opacity: 0; transition: opacity .2s, transform .25s, visibility 0s .25s; transform: translate(-50%, 12px); z-index: 30; }
+#fun-dlg.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; visibility: visible; transition: opacity .2s, transform .25s; }   /* hidden, it must not catch taps (it sits over the touch E button) */
 #fun-dlg .nm { position: absolute; top: -17px; left: 22px; background: linear-gradient(180deg, #e0bd72, #c9a35c); color: #0d1a30; font-weight: 800; letter-spacing: .06em;
   font-size: calc(15px * var(--s)); padding: 6px 16px; border-radius: 999px; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
 #fun-dlg .nm small { font-weight: 600; opacity: .7; margin-left: 8px; letter-spacing: .02em; }

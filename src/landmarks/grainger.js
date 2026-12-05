@@ -1,3 +1,5 @@
+import { fogify } from '../env.js';
+
 // Grainger Engineering Library Information Center (opened 1994), closing the north side of the John Bardeen
 // Engineering Quad. Post-modern Georgian in salmon-red brick with limestone trim, modelled from photos:
 // - a concave (crescent) centre range facing the quad, concentric with the lawn, with tall paired windows, small
@@ -9,7 +11,13 @@
 //   headers over the upper walls, a deep three-arch loggia at the foot of each quad front (open at both ends),
 //   glazed segmental arches on the other sides and a round oculus on the short return toward the crescent;
 // - limestone base course and string course, and a white frieze and cornice under the eaves all round.
-// The Springfield Avenue (north) side and the outer ends are inferred in the same language.
+// - the North Entrance (Street View, May 2026): a wide, low segmental arch in the middle bay of the west pavilion's
+//   Springfield Avenue face, open to a round cream recess with the oak doors on its east side, and beside it, east of
+//   the pavilion, the University of Illinois sign (navy, Block I, "Grainger Engineering / Library Information Center",
+//   "1301 Springfield Ave, Urbana"); on the Springfield faces of the pavilion roofs, glazed triangular gable dormers
+//   with dark frames in place of the quad side's lunettes;
+// - the quad porch (Street View): tan limestone Tuscan columns and entablature, a white oval-loop balustrade, oak doors.
+// The outer ends and the crescent's Springfield face (windows only: no door there) are inferred in the same language.
 
 export const meta = {
   name: 'Grainger Engineering Library',
@@ -276,6 +284,31 @@ export function build(kit) {
     fb(TR, path, uc - LO - 0.2, uc + LO + 0.2, L.eave - 0.02, LB, -0.4, LF + 0.1);
   }
 
+  // the Springfield-side dormer: a glazed triangle in a dark frame under a little gable roof running back into the hip
+  const GW = 3.6, GA = 3.35;                                  // half-width and rise of the frame
+  function gable(path, uc) {
+    const gw = GW - 0.45, ga = GA * gw / GW, f = path(uc);
+    const inner = [[uc - gw, LB], [uc + gw, LB], [uc, LB + ga]];
+    flat(GL, path, inner, LF - 0.16);
+    flat(RF, path, [[uc - GW, LB - 0.04], [uc + GW, LB - 0.04], [uc, LB + GA]], LF, K.bronze, [inner.slice().reverse()]);
+    for (const sg of [-1, 1]) {      // the two roof planes and their dark verge
+      const a = [uc + sg * GW, LB - 0.04], t = [uc, LB + GA + 0.05];
+      quad(RF, Q(path, a[0], a[1], LF), Q(path, t[0], t[1], LF), Q(path, t[0], t[1], -6.4), Q(path, a[0], a[1], -6.4), ONE, [f.dx * sg * GA, GW, f.dz * sg * GA]);
+      rib(Q(path, (a[0] + t[0]) / 2, (a[1] + t[1]) / 2 + 0.02, LF - 0.05), Q(path, (a[0] + t[0]) / 2, (a[1] + t[1]) / 2 + 0.02, -4.0), unit([f.dx * sg * GA, GW, f.dz * sg * GA]), [f.nx, 0, f.nz], 0.04, 0.04);
+    }
+    beam(RF, Q(path, uc, LB + GA + 0.08, LF), Q(path, uc, LB + GA + 0.08, -5.0), 0.16, 0.1);
+    const bd = LF - 0.12;
+    for (const du of [-2.1, -1.05, 0, 1.05, 2.1]) {
+      const top = LB + ga * (1 - Math.abs(du) / gw);
+      quad(RF, Q(path, uc + du - 0.035, LB, bd), Q(path, uc + du + 0.035, LB, bd), Q(path, uc + du + 0.035, top, bd), Q(path, uc + du - 0.035, top, bd), K.bronze, nrm(f));
+    }
+    for (const dy of [0.95, 1.9]) {
+      const hw = gw * (1 - dy / ga);
+      quad(RF, Q(path, uc - hw, LB + dy - 0.035, bd), Q(path, uc + hw, LB + dy - 0.035, bd), Q(path, uc + hw, LB + dy + 0.035, bd), Q(path, uc - hw, LB + dy + 0.035, bd), K.bronze, nrm(f));
+    }
+    fb(TR, path, uc - GW - 0.2, uc + GW + 0.2, L.eave - 0.02, LB, -0.4, LF + 0.1);
+  }
+
   function hipRoof(x0, x1, z0, z1) {
     const X0 = x0 - OV, X1 = x1 + OV, Z0 = z0 - OV, Z1 = z1 + OV, hw = (X1 - X0) / 2, cx = (X0 + X1) / 2, cz = (Z0 + Z1) / 2;
     const ye = L.eave, yt = hR(hw);
@@ -298,10 +331,10 @@ export function build(kit) {
       if (t1 - t0 < 0.08) return;
       if (t0 < TB && t1 > TB) { rib(Pt(t0), Pt(TB), n1, s); rib(Pt(TB), Pt(t1), n2, s); } else rib(Pt(t0), Pt(t1), t1 <= TB ? n1 : n2, s);
     };
-    const hood = u => LB + Math.sqrt(Math.max(0, (LO + 0.05) ** 2 - u * u));
-    for (const [zE, sg, i] of [[Z1, -1, 0], [Z0, 1, 2]]) {
+    const hoodS = u => LB + Math.sqrt(Math.max(0, (LO + 0.05) ** 2 - u * u)), hoodN = u => LB + GA * (1 - Math.abs(u) / GW) + 0.05;
+    for (const [zE, sg, i, hood, hw2] of [[Z1, -1, 0, hoodS, LO + 0.05], [Z0, 1, 2, hoodN, GW]]) {
       for (let x = X0 + SEAM; x < X1 - SEAM * 0.5; x += SEAM) {
-        const tH = Math.min(x - X0, X1 - x) - 0.03, t0 = Math.abs(x - cx) < LO + 0.05 ? tR(hood(x - cx)) + 0.02 : 0.02;
+        const tH = Math.min(x - X0, X1 - x) - 0.03, t0 = Math.abs(x - cx) < hw2 ? tR(hood(x - cx)) + 0.02 : 0.02;
         seam(t => [x, hR(t), zE + sg * t], t0, tH, lo[i], up[i], [1, 0, 0]);
       }
     }
@@ -312,6 +345,34 @@ export function build(kit) {
       }
     }
     return { cx, cz, yt };
+  }
+
+  // the North Entrance recess on a straight face: a half-round cream wall (radius ER) behind the arch, the doors in
+  // its east side (seen from outside, the left: smaller u), a flat soffit, a concrete floor, a lamp
+  const ER = 2.6, ESP = 2.3, ERI = 0.9, EH = ESP + ERI;
+  const CREAM = [0.97, 0.86, 0.62], OAK = [0.66, 0.44, 0.25], CONC = [0.74, 0.71, 0.66];
+  function northEntrance(path, uc) {
+    const f = path(uc), D = [-90, -72, -50, -28, -8, 12, 32, 52, 72, 90], door = q => q >= -72 && q < -28;
+    const at = (q, y, r = ER) => Q(path, uc + r * Math.sin(q * Math.PI / 180), y, -r * Math.cos(q * Math.PI / 180));
+    const inw = q => { const a = q * Math.PI / 180; return [-Math.sin(a) * f.dx + Math.cos(a) * f.nx, 0, -Math.sin(a) * f.dz + Math.cos(a) * f.nz]; };
+    for (let k = 0; k < D.length - 1; k++) {
+      const a = D[k], b = D[k + 1], h = inw((a + b) / 2);
+      if (!door(a)) { quad(TR, at(a, 0), at(b, 0), at(b, EH), at(a, EH), CREAM, h); continue; }
+      quad(TR, at(a, 2.42), at(b, 2.42), at(b, EH), at(a, EH), CREAM, h);
+      // a pair of oak doors with tall glass lights in a bronze frame
+      quad(GL, at(a, 0.02, ER + 0.12), at(b, 0.02, ER + 0.12), at(b, 2.38, ER + 0.12), at(a, 2.38, ER + 0.12), ONE, h);
+      const A = at(a, 0, ER + 0.08), B = at(b, 0, ER + 0.08), lerp = (t, y) => [A[0] + (B[0] - A[0]) * t, y, A[2] + (B[2] - A[2]) * t];
+      const strip = (t0, t1, y0, y1, M, col) => quad(M, lerp(t0, y0), lerp(t1, y0), lerp(t1, y1), lerp(t0, y1), col, h);
+      strip(0, 1, 2.34, 2.44, RF, K.bronze); strip(0, 0.04, 0, 2.44, RF, K.bronze); strip(0.96, 1, 0, 2.44, RF, K.bronze);
+      for (const [t0, t1] of [[0.04, 0.5], [0.5, 0.96]]) { strip(t0, t0 + 0.09, 0, 2.34, TR, OAK); strip(t1 - 0.09, t1, 0, 2.34, TR, OAK); strip(t0, t1, 0, 0.42, TR, OAK); strip(t0, t1, 2.2, 2.34, TR, OAK); }
+    }
+    // soffit and floor: half discs
+    for (let k = 0; k < 12; k++) {
+      const a = -90 + 15 * k, b = a + 15;
+      tri(TR, Q(path, uc, EH, 0.02), at(a, EH), at(b, EH), CREAM, [0, -1, 0]);
+      tri(TR, Q(path, uc, 0.03, 0.02), at(a, 0.03), at(b, 0.03), CONC, [0, 1, 0]);
+    }
+    box(RF, 0.34, 0.08, 0.34, at(0, 0, 1.2)[0], EH - 0.09, at(0, 0, 1.2)[2], K.bronze);
   }
 
   function pavilion(x0, x1, z0, z1, side) {
@@ -336,6 +397,7 @@ export function build(kit) {
     // --- quad front: three-arch loggia, two storeys of windows over a diaper lattice
     const LD = 5.2, LT = 0.6, endP = 2.2, inP = 2.0, aw = (W - 2 * endP - 2 * inP) / 3, SPR = 1.95, LC = 3.4;
     const arches = [0, 1, 2].map(i => ({ a: endP + i * (aw + inP), b: endP + i * (aw + inP) + aw, spring: SPR, rise: 0.85 }));
+    const ent = side < 0 ? (arches[1].a + arches[1].b) / 2 : null;      // the North Entrance (west pavilion)
     thick(BR, S, comb(0, W, L.wall0, arches), LT);
     arches.forEach(a => archRing(S, a.a, a.b, a.spring, a.rise, 0.36));
     const piers = [[0, endP], [arches[0].b, arches[1].a], [arches[1].b, arches[2].a], [W - endP, W]];
@@ -352,7 +414,14 @@ export function build(kit) {
     shop.forEach(s => dress(back, s.u0, s.u1, s.y0, s.y1, 0.12, 3, 0, false, RF, K.bronze, [2.15]));
     quad(TR, [x0 + LT, LC, zb], [x1 - LT, LC, zb], [x1 - LT, LC, z1 - LT], [x0 + LT, LC, z1 - LT], K.shade, [0, -1, 0]);
     box(TR, W - 0.1, 0.03, LD - 0.05, x0 + uc, 0, z1 - LD / 2, K.shade);
-    kit.collideBox(x0 + uc, (z0 + zb) / 2, W, zb - z0, 0, 14);
+    if (ent === null) kit.collideBox(x0 + uc, (z0 + zb) / 2, W, zb - z0, 0, 14);
+    else {
+      const xa = x1 - ent - ER, xb = x1 - ent + ER, xm = x1 - ent;      // N runs west from x1
+      kit.collideBox((x0 + xa) / 2, (z0 + zb) / 2, xa - x0, zb - z0, 0, 14);
+      kit.collideBox((xb + x1) / 2, (z0 + zb) / 2, x1 - xb, zb - z0, 0, 14);
+      kit.collideBox(xm, (z0 + ER + zb) / 2, 2 * ER, zb - z0 - ER, 0, 14);
+      for (const sg of [-1, 1]) kit.collideBox(xm + sg * (ER - 0.35), z0 + ER - 0.45, 0.7, 0.9, 0, 4);
+    }
 
     // --- outer side: open arch into the loggia, three glazed arches, windows and lattice above
     const EA = [1.4, 4.6], ERISE = 0.75;
@@ -373,11 +442,14 @@ export function build(kit) {
     }
 
     // --- Springfield (north) side: glazed arches under the same window pattern
+    // (on the west pavilion the middle one is the North Entrance: a wider, lower arch open to a round recess)
     {
-      const cs = arches.map(a => (a.a + a.b) / 2);
-      face(N, 0, W, 0, L.wall0, cs.map(u => ({ pts: archPts(u - 1.8, u + 1.8, 0.55, SPR, 0.8), depth: 0.3 })));
+      const cs = arches.map(a => (a.a + a.b) / 2).filter(u => u !== ent);
+      const holes = cs.map(u => ({ pts: archPts(u - 1.8, u + 1.8, 0.55, SPR, 0.8), depth: 0.3 }));
+      if (ent !== null) holes.push({ pts: archPts(ent - ER, ent + ER, 0, ESP, ERI), depth: 0.3, glass: false });
+      face(N, 0, W, 0, L.wall0, holes);
       cs.forEach(u => { archRing(N, u - 1.8, u + 1.8, SPR, 0.8, 0.32); archDress(N, u - 1.8, u + 1.8, 0.55, SPR, 0.8, 0.3); });
-      base(N, 0, W);
+      if (ent !== null) { archRing(N, ent - ER, ent + ER, ESP, ERI, 0.36); northEntrance(N, ent); base(N, 0, ent - ER); base(N, ent + ER, W); } else base(N, 0, W);
       upper(N, 0, W, frontWins(uc), sxW);
     }
 
@@ -416,7 +488,7 @@ export function build(kit) {
 
     // --- roof, lunettes (quad and Springfield faces), chimney on the ridge
     const hr = hipRoof(x0, x1, z0, z1);
-    lunette(S, uc); lunette(N, uc);
+    lunette(S, uc); gable(N, uc);
     const cx = hr.cx, cz = hr.cz;
     box(BR, 3.1, 28.0 - 19.5, 2.0, cx, 19.5, cz, K.chim);
     box(BR, 3.34, 0.26, 2.24, cx, 26.9, cz, K.chim);
@@ -443,17 +515,19 @@ export function build(kit) {
     for (const sc of SMALL) o.push(win(sc, 1.0, 5.0, 6.4, { v: 1, h: 1 }));
     return o;
   }
-  // quad (south) front, with the porch door at the middle; Springfield (north) front with a plainer door
+  // quad (south) front, with the porch door at the middle; the Springfield (north) front has windows only (the North
+  // Entrance is in the west pavilion)
   gridWall(S, sA, sB, 0, L.eave, [...crescentWins(), win(0, 2.6, 0, 3.3, { depth: 0.42, dress: false }), win(4.7, 1.15, 0.6, 3.1, { v: 1, h: 2 })], 2.0);
-  gridWall(N, nA, nB, 0, L.eave, [...crescentWins(), win(0, 2.4, 0, 3.0, { depth: 0.38, dress: false })], 2.0);
-  // bronze door frames: two pairs of doors under a transom
-  for (const [p, hw, yt, dp] of [[S, 1.3, 3.3, 0.42], [N, 1.2, 3.0, 0.38]]) {
-    dress(p, -hw, hw, 0, yt, dp, 3, 0, false, RF, K.bronze, [yt - 0.75]);
-    for (const u of [-hw / 2, hw / 2]) fb(RF, p, u - 0.02, u + 0.02, 0.95, 1.05, -dp + 0.05, -dp + 0.12, K.bronze);
+  gridWall(N, nA, nB, 0, L.eave, [...crescentWins(), win(-1.22, 2.0, 0.95, 2.8, { v: 1, h: 1 }), win(1.22, 2.0, 0.95, 2.8, { v: 1, h: 1 })], 2.0);
+  // the porch doors: a bronze frame with a transom, and two pairs of oak doors with tall glass lights
+  {
+    const hw = 1.3, yt = 3.3, dp = 0.42, yd = yt - 0.75, OAK = [0.66, 0.44, 0.25];
+    dress(S, -hw, hw, 0, yt, dp, 3, 0, false, RF, K.bronze, [yd]);
+    const lw = 2 * hw / 4, d = -dp + 0.07, hn = nrm(S(0));
+    const q = (u0, u1, y0, y1) => quad(TR, Q(S, u0, y0, d), Q(S, u1, y0, d), Q(S, u1, y1, d), Q(S, u0, y1, d), OAK, hn);
+    for (let k = 0; k < 4; k++) { const u0 = -hw + k * lw + 0.03, u1 = u0 + lw - 0.06; q(u0, u0 + 0.11, 0, yd - 0.04); q(u1 - 0.11, u1, 0, yd - 0.04); q(u0 + 0.11, u1 - 0.11, 0, 0.36); q(u0 + 0.11, u1 - 0.11, yd - 0.16, yd - 0.04); }
+    for (const u of [-hw / 2 - 0.1, -hw / 2 + 0.1, hw / 2 - 0.1, hw / 2 + 0.1]) fb(RF, S, u - 0.015, u + 0.015, 0.9, 1.25, d, d + 0.06, K.bronze);
   }
-  // north door: limestone surround with a flat hood
-  fb(TR, N, -1.62, -1.2, 0, 3.0, -0.02, 0.12, K.lime); fb(TR, N, 1.2, 1.62, 0, 3.0, -0.02, 0.12, K.lime);
-  fb(TR, N, -1.75, 1.75, 3.0, 3.42, -0.02, 0.16, K.lime); fb(TR, N, -1.9, 1.9, 3.42, 3.56, -0.02, 0.3, K.lime);
   for (const [p, a, b] of [[S, sA, sB], [N, nA, nB]]) {
     arcBand(TR, p, a, b, L.sc0, L.sc1, -0.3, 0.08, K.lime);
     arcBand(TR, p, a, b, L.fr0, L.fr0 + 0.12, -0.3, 0.11);
@@ -462,7 +536,7 @@ export function build(kit) {
     arcBand(TR, p, a, b, L.co1, L.eave, -0.3, OV);
   }
   arcBand(TR, S, sA, -1.32, 0, L.base, -0.2, 0.06, K.lime); arcBand(TR, S, 1.32, sB, 0, L.base, -0.2, 0.06, K.lime);
-  arcBand(TR, N, nA, -1.65, 0, L.base, -0.2, 0.06, K.lime); arcBand(TR, N, 1.65, nB, 0, L.base, -0.2, 0.06, K.lime);
+  arcBand(TR, N, nA, nB, 0, L.base, -0.2, 0.06, K.lime);
 
   // roof: two bell-cast conical slopes meeting at a curved ridge; the ends run into the pavilion hip roofs
   const CRB = 3.0, YR = 21.0, rs = RS - OV, rn = RN + OV;
@@ -522,9 +596,9 @@ export function build(kit) {
     }
   }
 
-  // semicircular entrance porch: white Tuscan columns, plain entablature, ornamental railing on top
+  // semicircular entrance porch: tan limestone Tuscan columns and entablature, a white oval-loop balustrade on top
   {
-    const f = S(0), R0 = 3.0, ox = f.x - f.nx * 0.1, oz = f.z - f.nz * 0.1;
+    const f = S(0), R0 = 3.0, ox = f.x - f.nx * 0.1, oz = f.z - f.nz * 0.1, TAN = [0.8, 0.71, 0.57], TAN2 = [0.74, 0.65, 0.52];
     const at = (r, a) => [ox + r * (Math.cos(a) * f.nx + Math.sin(a) * f.dx), oz + r * (Math.cos(a) * f.nz + Math.sin(a) * f.dz)];
     const halfRing = (r0, r1, n = 18) => {
       const o = []; for (let k = 0; k <= n; k++) o.push(at(r1, -Math.PI / 2 + Math.PI * k / n));
@@ -536,24 +610,66 @@ export function build(kit) {
     const prof = [[0.31, 0.32], [0.31, 0.44], [0.25, 0.55], [0.23, 0.64], [0.2, 3.24], [0.235, 3.3], [0.3, 3.44], [0.001, 3.46]].map(([r, y]) => new T.Vector2(r, y));
     for (let i = 0; i < 6; i++) {
       const a = (-78 + i * 31.2) * Math.PI / 180, [x, z] = at(R0 - 0.36, a);
-      add(TR, new T.LatheGeometry(prof, 12).translate(x, 0, z));
-      box(TR, 0.66, 0.14, 0.66, x, 3.46, z);
+      add(TR, new T.LatheGeometry(prof, 12).translate(x, 0, z), TAN);
+      box(TR, 0.66, 0.14, 0.66, x, 3.46, z, TAN);
       kit.collideCircle(x, z, 0.32, 4);
     }
-    add(TR, kit.extrude(halfRing(0, R0), 3.6, 4.42));
-    add(TR, kit.extrude(halfRing(0, R0 + 0.18), 4.42, 4.56), K.lime);
-    add(TR, kit.extrude(halfRing(0, R0 + 0.08), 4.56, 4.62));
-    // railing: posts, rails and X panels
-    const rr = R0 - 0.1, np = 14, y0 = 4.62, y1 = 5.5;
-    add(TR, kit.extrude(halfRing(rr - 0.05, rr + 0.05), y1 - 0.07, y1));
-    add(TR, kit.extrude(halfRing(rr - 0.03, rr + 0.03), y0 + 0.08, y0 + 0.13));
-    const ang = k => -Math.PI / 2 + 0.03 + (Math.PI - 0.06) * k / np;
-    for (let k = 0; k <= np; k++) { const [x, z] = at(rr, ang(k)); box(TR, 0.07, y1 - y0, 0.07, x, y0, z); }
-    for (let k = 0; k < np; k++) {
-      const [xa, za] = at(rr, ang(k) + 0.025), [xb, zb] = at(rr, ang(k + 1) - 0.025);
-      beam(TR, [xa, y0 + 0.13, za], [xb, y1 - 0.07, zb], 0.03, 0.04);
-      beam(TR, [xa, y1 - 0.07, za], [xb, y0 + 0.13, zb], 0.03, 0.04);
+    add(TR, kit.extrude(halfRing(0, R0), 3.6, 4.42), TAN);
+    add(TR, kit.extrude(halfRing(0, R0 + 0.18), 4.42, 4.56), TAN2);
+    add(TR, kit.extrude(halfRing(0, R0 + 0.08), 4.56, 4.62), TAN);
+    // balustrade: end posts, top and bottom rails, and a row of tall oval loops between them (flat strap, outward)
+    const rr = R0 - 0.1, y0 = 4.62, y1 = 5.5, ya = y0 + 0.13, yb = y1 - 0.07;
+    add(TR, kit.extrude(halfRing(rr - 0.05, rr + 0.05), yb, y1));
+    add(TR, kit.extrude(halfRing(rr - 0.03, rr + 0.03), y0 + 0.08, ya));
+    for (const a of [-Math.PI / 2 + 0.03, Math.PI / 2 - 0.03]) { const [x, z] = at(rr, a); box(TR, 0.09, y1 - y0, 0.09, x, y0, z); }
+    const NL = 44, lw = 0.085, st = 0.024, lr = rr + 0.035;
+    const loop = []; for (let k = 0; k <= 4; k++) { const t = Math.PI + Math.PI * k / 4; loop.push([lw * Math.cos(t), ya + lw + lw * Math.sin(t)]); }
+    for (let k = 0; k <= 4; k++) { const t = Math.PI * k / 4; loop.push([lw * Math.cos(t), yb - lw + lw * Math.sin(t)]); }
+    for (let i = 0; i < NL; i++) {
+      const ac = -Math.PI / 2 + 0.07 + (Math.PI - 0.14) * (i + 0.5) / NL, [cx, cz] = at(lr, ac);
+      const tx = -Math.sin(ac) * f.nx + Math.cos(ac) * f.dx, tz = -Math.sin(ac) * f.nz + Math.cos(ac) * f.dz;   // tangent
+      const nx = Math.cos(ac) * f.nx + Math.sin(ac) * f.dx, nz = Math.cos(ac) * f.nz + Math.sin(ac) * f.dz;    // outward
+      const W3 = (s, y) => [cx + tx * s, y, cz + tz * s];
+      for (let k = 0; k < loop.length; k++) {
+        const [s0, y0_] = loop[k], [s1, y1_] = loop[(k + 1) % loop.length], el = Math.hypot(s1 - s0, y1_ - y0_) || 1;
+        const os = -(y1_ - y0_) / el * st, oy = (s1 - s0) / el * st;      // toward the loop centre
+        quad(TR, W3(s0, y0_), W3(s1, y1_), W3(s1 + os, y1_ + oy), W3(s0 + os, y0_ + oy), ONE, [nx, 0, nz]);
+      }
     }
+  }
+
+  // the University of Illinois building sign by the North Entrance, east of the west pavilion (Street View, May 2026):
+  // a navy panel in a dark bronze frame on two posts, the orange Block I and "University of Illinois" in the header,
+  // "Grainger Engineering / Library Information Center" and the street address. One canvas, one extra mesh.
+  const TX = { pos: [], uv: [] };
+  let letterMat = null;
+  if (typeof document !== 'undefined') {
+    const AW = 512, AH = 512, cv = document.createElement('canvas'); cv.width = AW; cv.height = AH;
+    const g2 = cv.getContext('2d'), x = 0, y = 0, w = AW, h = AH, hh = h * 0.2;
+    g2.fillStyle = '#13294b'; g2.fillRect(x, y, w, h);
+    g2.fillStyle = '#c8ccd2'; g2.fillRect(x + w * 0.05, y + hh, w * 0.9, 3);
+    const bx = x + w * 0.1, by = y + hh * 0.52, sI = hh * 0.6;
+    const I = [[-0.5, -0.5], [0.5, -0.5], [0.5, -0.27], [0.2, -0.27], [0.2, 0.27], [0.5, 0.27], [0.5, 0.5], [-0.5, 0.5], [-0.5, 0.27], [-0.2, 0.27], [-0.2, -0.27], [-0.5, -0.27]];
+    g2.beginPath(); I.forEach(([px, py], i) => { const X = bx + px * sI * 0.8, Y = by + py * sI; if (i) g2.lineTo(X, Y); else g2.moveTo(X, Y); }); g2.closePath();
+    g2.fillStyle = '#e84a27'; g2.fill(); g2.lineWidth = 2; g2.strokeStyle = '#ffffff'; g2.stroke();
+    g2.fillStyle = '#c8ccd2'; g2.fillRect(x + w * 0.19, by - hh * 0.3, 2, hh * 0.6);
+    g2.fillStyle = '#ffffff'; g2.textBaseline = 'middle'; g2.textAlign = 'left';
+    const fnt = (wt, px) => `${wt} ${px}px "Helvetica Neue", Arial, sans-serif`;
+    const fit = (t, px, yy, wt = 500, maxW = w * 0.86) => { let f = px; g2.font = fnt(wt, f); while (g2.measureText(t).width > maxW && f > 10) g2.font = fnt(wt, --f); g2.fillText(t, x + w * 0.07, yy); };
+    g2.font = fnt(600, Math.round(hh * 0.3)); g2.fillText('University of Illinois', x + w * 0.23, by + 1);
+    fit('Grainger Engineering', 50, y + h * 0.42); fit('Library Information Center', 50, y + h * 0.55);
+    g2.fillStyle = '#d9dde3'; fit('1301 Springfield Ave, Urbana', 26, y + h * 0.75, 400, w * 0.7);
+    const tex = new T.CanvasTexture(cv);
+    tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8; tex.generateMipmaps = true; tex.minFilter = T.LinearMipmapLinearFilter;
+    letterMat = fogify(new T.MeshStandardMaterial({ map: tex, roughness: 0.75, metalness: 0.0 }));
+    const sx = 4.6, sz = -579.0, ry = -2.46, c = Math.cos(ry), sn = Math.sin(ry);
+    const Lp = (lx, yy, lz) => [sx + lx * c + lz * sn, yy, sz - lx * sn + lz * c];
+    const W = 1.3, H = 1.3, Y0 = 0.62;
+    add(RF, kit.box(W + 0.12, H + 0.12, 0.1, sx, Y0 - 0.06, sz, ry), K.bronze);
+    for (const lx of [-W / 2 - 0.1, W / 2 + 0.1]) { const q = Lp(lx, 0, 0); add(RF, kit.box(0.1, Y0 + H + 0.12, 0.1, q[0], 0, q[2], ry), K.bronze); }
+    TX.pos.push(...Lp(-W / 2, Y0, 0.052), ...Lp(W / 2, Y0, 0.052), ...Lp(W / 2, Y0 + H, 0.052), ...Lp(-W / 2, Y0, 0.052), ...Lp(W / 2, Y0 + H, 0.052), ...Lp(-W / 2, Y0 + H, 0.052));
+    TX.uv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
+    kit.collideBox(sx, sz, W + 0.4, 0.3, ry, 2.4);
   }
 
   // collision for the crescent range
@@ -577,5 +693,10 @@ export function build(kit) {
   };
   const group = new T.Group();
   group.add(kit.merge(fin(BR), MAT.brick), kit.merge(fin(TR), MAT.trim), kit.merge(fin(GL), MAT.glass), kit.merge(fin(RF), MAT.roof));
+  if (letterMat) {
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(TX.pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(TX.uv, 2)); g.computeVertexNormals();
+    const m = new T.Mesh(g, letterMat); m.castShadow = false; m.receiveShadow = true; group.add(m);
+  }
   return { object: group };
 }

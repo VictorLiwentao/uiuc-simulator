@@ -5,9 +5,16 @@
 // and a 3-storey low block (east and south) wrapped in a screen of horizontal terracotta louvers on grey frames.
 // The main (east) entrance is a tall grey-framed glass portal (the small OSM ring). A three-storey steel "solar
 // canopy" of angled louvers stands in front of / over the glazed south-west wing, and the low roof and the office
-// roof carry raised, south-tilted photovoltaic arrays. The west (Wright St) side and the north face were not
-// photographed and are inferred in the same language (terracotta baguettes on the west glazing).
+// roof carry raised, south-tilted photovoltaic arrays. The north face is inferred in the same language.
+// Entrances (each one a door of the interior in src/interiors/eceb.js, placed from the facility access plans): the
+// east portal is walk-in (open door pairs at both ends, two glass vestibules, the building's name in white on the
+// glass beside the doors, the two sculptures with coloured glass ovals in front: Street View, Nov 2021, and a Grainger
+// Engineering photo from inside); the south-west doors under a white flat canopy (Street View, Wright St, May 2026);
+// the north-west door at the foot of the glass slot between the lab and office bars (same); the north door (plans
+// only, not photographed).
 // Everything is built in a local frame aligned to the building (rotated 0.75 deg), origin at the plan centre.
+
+import { fogify } from '../env.js';
 
 const C = [-88.0, -838.5], ROT = 0.0130;   // local (x east, z south) -> world: rotate by ROT about y, then translate
 
@@ -24,12 +31,17 @@ export function build(kit) {
     red: kit.material({ color: '#b4532f', kind: 1, rough: 0.78 }),     // deeper red-orange terracotta (lab bar, louvers)
     glass: kit.material({ color: '#24364a', kind: 4 }),                // windows and PV modules
     grey: kit.material({ color: '#a2a7aa', kind: 5, rough: 0.5, metal: 0.5 }), // aluminium frames, canopy, roofs
+    stone: kit.material({ color: '#c6c6c0', kind: 1, rough: 0.85 }),  // pale concrete: entrance floors, canopy, landing
+    art: kit.material({ color: '#ffffff', kind: 5, rough: 0.3, metal: 0.55, vertexColors: true }), // the sculptures
   };
-  const G = { terra: [], red: [], glass: [], grey: [] };
-  const RAW = { terra: [], red: [], glass: [], grey: [] };
+  const G = { terra: [], red: [], glass: [], grey: [], stone: [] };
+  const RAW = { terra: [], red: [], glass: [], grey: [], stone: [] };
+  const LQ = [], ART = [];   // lettering quads on the portal glass; sculpture pieces [geometry, colour]
   const tri = (m, a, b, c) => RAW[m].push(...a, ...b, ...c);
   const quad = (m, a, b, c, d) => { tri(m, a, b, c); tri(m, a, c, d); };
   const toWorld = (x, z) => [C[0] + x * Math.cos(ROT) + z * Math.sin(ROT), C[1] - x * Math.sin(ROT) + z * Math.cos(ROT)];
+  // collision box from local corners
+  const cbox = (x0, z0, x1, z1, h) => { const [wx, wz] = toWorld((x0 + x1) / 2, (z0 + z1) / 2); kit.collideBox(wx, wz, x1 - x0, z1 - z0, -ROT, h); };
 
   // ---------------------------------------------------------------- facade helpers (from grainger.js)
   // line(ax, az, nx, nz): u runs along the face, to the right as seen from outside; n is the outward normal
@@ -82,6 +94,7 @@ export function build(kit) {
       quad(rm, P(fb, h.y0, 0), P(fb, h.y1, 0), P(fb, h.y1, -dp), P(fb, h.y0, -dp));
       if (h.y0 > yA + 0.01) quad(rm, P(fa, h.y0, 0), P(fb, h.y0, 0), P(fb, h.y0, -dp), P(fa, h.y0, -dp));
       quad(rm, P(fa, h.y1, 0), P(fa, h.y1, -dp), P(fb, h.y1, -dp), P(fb, h.y1, 0));
+      if (h.glass === false) continue;   // the caller draws its own glazing (door openings)
       quad('glass', P(fa, h.y0, -dp), P(fb, h.y0, -dp), P(fb, h.y1, -dp), P(fa, h.y1, -dp));
       // mullions (front quads) and transoms
       const ms = h.ms ?? 1.5, n = Math.max(0, Math.round((h.u1 - h.u0) / ms) - 1), step = (h.u1 - h.u0) / (n + 1);
@@ -104,11 +117,6 @@ export function build(kit) {
     const n = Math.max(1, Math.round(L / post));
     for (let k = 0; k <= n; k++) { const u = u0 + L * k / n; fbox('grey', f, u - 0.035, u + 0.035, y0, y1 + 0.1, d - bw / 2 - 0.05, d + bw / 2 - 0.05); }
     fbox('grey', f, u0 - 0.05, u1 + 0.05, y1, y1 + 0.16, 0.0, d + bw / 2 + 0.05);
-  }
-  // vertical terracotta baguettes in front of glazing
-  function baguettes(m, path, u0, u1, y0, y1, d, sp = 0.46) {
-    const f = path(0);
-    for (let u = u0 + sp / 2; u < u1; u += sp) fbox(m, f, u - 0.07, u + 0.07, y0, y1, d, d + 0.3);
   }
   // tilted box: rotate X then Z then Y, centred at (x, y, z)
   function tbox(m, w, h, d, x, y, z, rx = 0, rz = 0, ry = 0) {
@@ -135,7 +143,16 @@ export function build(kit) {
   {
     // north face: inferred lab ribbons, plain mechanical top
     const p = N(LE, LN), L = LE - LW;
-    gridWall('red', p, 0, L, 0, HB, ribbons(1.6, L - 1.6, [[0.5, 3.9], ...[1, 2, 3, 4].map(offRib)], { ms: 3.0 }));
+    // the north door (plans: automatic door into the lab bar's north vestibule at x 20.65): a glass pair under a
+    // small flat canopy, the ground-floor ribbon split around it
+    const ND0 = LE - 21.55, ND1 = LE - 19.75;
+    gridWall('red', p, 0, L, 0, HB, [
+      ...ribbons(1.6, ND0 - 0.45, [[0.5, 3.9]], { ms: 3.0 }), ...ribbons(ND1 + 0.45, L - 1.6, [[0.5, 3.9]], { ms: 3.0 }),
+      ...ribbons(1.6, L - 1.6, [1, 2, 3, 4].map(offRib), { ms: 3.0 }),
+      { u0: ND0, u1: ND1, y0: 0, y1: 3.1, depth: 0.3, ms: 0.9, tr: [2.45], rm: 'grey' },
+    ]);
+    fbox('grey', p(0), ND0 - 0.5, ND1 + 0.5, 3.1, 3.32, -0.05, 1.5);
+    for (const u of [ND0 + 0.75, ND1 - 0.75]) flat('grey', p, u - 0.02, u + 0.02, 0.9, 1.5, -0.24);   // pull handles
     // south face: exposed beside the office slots, and above the office roof
     gridWall('red', S(LW, LS), 0, SLW - LW, 0, HB, []);
     gridWall('red', S(SLE, LS), 0, LE - SLE, 0, HB, []);
@@ -149,13 +166,13 @@ export function build(kit) {
     louvers('red', pe, 1.55, D - 1.55, 4.65, HB - 1.55, -0.32, { pitch: 0.33, post: 2.5, frame: false });
     for (const y of [9.2, 13.8, 18.4, 23.0]) fbox('grey', pe(0), 1.5, D - 1.5, y - 0.06, y + 0.06, -0.7, -0.08);
     for (const u of [D / 3, 2 * D / 3]) fbox('grey', pe(0), u - 0.05, u + 0.05, 4.6, HB - 1.5, -0.7, -0.1);
-    // west end (Wright St, inferred): same frame, glazing behind vertical terracotta baguettes
+    // west end (Wright St, Street View 2026): same frame, glazing behind horizontal terracotta louvers like the east
     const pw = W(LW, LN);
     gridWall('red', pw, 0, D, 0, HB, [
       { u0: 1.5, u1: D - 1.5, y0: 0, y1: 4.0, depth: 0.35, ms: 1.7, rm: 'grey' },
       { u0: 1.5, u1: D - 1.5, y0: 4.6, y1: HB - 1.5, depth: 0.6, ms: 1.7, tr: [9.2, 13.8, 18.4, 23.0], rm: 'red' },
     ]);
-    baguettes('red', pw, 1.5, D - 1.5, 4.6, HB - 1.5, -0.45);
+    louvers('red', pw, 1.55, D - 1.55, 4.65, HB - 1.55, -0.32, { pitch: 0.33, post: 2.5, frame: false });
     roofCap([[LW, LN], [LE, LN], [LE, LS], [LW, LS]], HB);
   }
 
@@ -186,13 +203,23 @@ export function build(kit) {
       fbox('grey', f, u0, u0 + 0.22, y0, y1, 0, 1.4); fbox('grey', f, u1 - 0.22, u1, y0, y1, 0, 1.4);
       flat('glass', pe, u0 + 0.2, u1 - 0.2, y0, y1, 1.25);
       for (let u = u0 + 1.3; u < u1 - 0.5; u += 1.3) flat('grey', pe, u - 0.04, u + 0.04, y0, y1, 1.3); }
-    // west end (Wright St): glazing behind terracotta baguettes, per the "east/west baguettes" description
+    // west end (Wright St, Street View 2026): terracotta with ribbon windows on the upper two floors, over a grey stone
+    // base on the ground floor
     const pw = W(OW, -18.1), Dw = OS - (-18.1);
-    gridWall('terra', pw, 0, Dw, 0, HO, [{ u0: 0.9, u1: Dw - 0.9, y0: 0.3, y1: HO - 0.8, depth: 0.5, ms: 1.6, tr: FO.slice(1), rm: 'terra' }]);
-    baguettes('terra', pw, 0.9, Dw - 0.9, 4.6, HO - 0.8, -0.4);
+    gridWall('terra', pw, 0, Dw, 3.9, HO, ribbons(4.2, Dw - 0.9, [offRib(3), offRib(4)]));
+    gridWall('grey', pw, 0, Dw, 0, 3.9, []);
+    band('grey', pw, 0, Dw, 3.75, 3.95, 0, 0.08);
     // glass slots between the office bar and the lab bar (OSM notches), with their side returns
-    for (const [path, len] of [[E(SLE, -18.1), 1.95], [W(SLW, LS), 1.95]])
-      gridWall('grey', path, 0, len, 0, HO, [{ u0: 0.08, u1: len - 0.08, y0: 0.1, y1: HO - 0.3, depth: 0.08, ms: 9, tr: FO.slice(1) }]);
+    gridWall('grey', E(SLE, -18.1), 0, 1.95, 0, HO, [{ u0: 0.08, u1: 1.87, y0: 0.1, y1: HO - 0.3, depth: 0.08, ms: 9, tr: FO.slice(1) }]);
+    // the west slot is the north-west entrance (Street View, Wright St): a glass door pair at the foot of the glass
+    // strip, in a grey frame between the two grey stone bases
+    { const pw = W(SLW, LS);
+      gridWall('grey', pw, 0, 1.95, 0, HO, [
+        { u0: 0.08, u1: 1.87, y0: 3.0, y1: HO - 0.3, depth: 0.08, ms: 9, tr: FO.slice(2) },
+        { u0: 0.12, u1: 1.83, y0: 0, y1: 2.75, depth: 0.25, ms: 0.86, tr: [2.3] },
+      ]);
+      for (const u of [0.75, 1.2]) flat('grey', pw, u - 0.02, u + 0.02, 0.9, 1.5, -0.19);
+      fbox('grey', pw(0), -0.3, 2.25, 2.75, 3.0, -0.05, 0.9); }
     gridWall('terra', N(OE, -18.1), 0, OE - SLE, 0, HO, []);
     gridWall('terra', N(SLW, -18.1), 0, SLW - OW, 0, HO, []);
     roofCap([[SLW, LS], [SLE, LS], [SLE, -18.1], [OE, -18.1], [OE, OS], [OW, OS], [OW, -18.1], [SLW, -18.1]], HO);
@@ -236,10 +263,24 @@ export function build(kit) {
     // west end of the south wing (Wright St side) with a glazed entrance bay (the OSM bump)
     const pw = W(SW, CZ), Dw = XS - CZ;
     gridWall('terra', pw, 0, Dw, 0, HL, [
-      { u0: 0.8, u1: 2.6, y0: 0.6, y1: 3.8, band: true }, { u0: 12.9, u1: Dw - 0.6, y0: 0.6, y1: 3.8, band: true },
+      { u0: 0.8, u1: 2.6, y0: 0.6, y1: 3.8, band: true },
+      { u0: 12.95, u1: 14.55, y0: 0, y1: 3.3, depth: 0.2, ms: 0.8, tr: [2.55], rm: 'grey' },
       ...ribbons(0.8, Dw - 0.6, [lowRib(2)]),
       { u0: 2.95, u1: 12.75, y0: 0, y1: 8.9, depth: 0.1, ms: 9, rm: 'grey' },
     ]);
+    // the south-west entrance (Street View, Wright St): glass doors facing the street under a deep white flat canopy
+    // on one slender post, a low landing with a stone cheek wall and steel handrails on its south side
+    { const f = pw(0);
+      for (const u of [13.55, 13.95]) flat('grey', pw, u - 0.02, u + 0.02, 0.9, 1.5, -0.14);
+      fbox('stone', f, 12.0, 16.3, 3.3, 3.75, -0.05, 3.4);                       // canopy slab
+      fbox('grey', f, 12.0, 16.3, 3.3, 3.34, 0, 3.42);
+      const [px, pz] = [SW - 3.1, CZ + 16.0]; G.grey.push(kit.cyl(0.09, 0.09, 3.3, px, 0, pz, 8));
+      const [wx, wz] = toWorld(px, pz); kit.collideCircle(wx, wz, 0.2, 3.3);
+      fbox('stone', f, 12.3, 16.0, 0, 0.06, 0, 3.4);                              // landing
+      fbox('stone', f, 16.0, 16.35, 0, 0.75, 0, 5.2);                             // cheek wall
+      cbox(SW - 5.2, CZ + 16.0, SW, CZ + 16.35, 1.0);
+      for (const d of [1.4, 3.2, 5.0]) fbox('grey', f, 16.12, 16.22, 0.75, 1.65, d - 0.03, d + 0.03);
+      fbox('grey', f, 16.12, 16.22, 1.62, 1.68, 0.6, 5.1); }
     { const pb = W(-39.2, 21.3), Db = 9.8, f = pb(0);
       gridWall('grey', pb, 0, Db, 0, 9.0, [{ u0: 0.6, u1: Db - 0.6, y0: 0, y1: 8.2, depth: 0.25, ms: 1.4, tr: [3.1, 5.6] }]);
       fbox('grey', f, -0.05, Db + 0.05, 9.0, 9.2, -1.3, 0.05);
@@ -248,16 +289,95 @@ export function build(kit) {
     roofCap([[CX, OS], [PX0, OS], [PX0, PZ1], [XE, PZ1], [XE, XS], [SW, XS], [SW, CZ], [CX, CZ]], HL);
   }
 
-  // ---------------------------------------------------------------- east entrance portal (grey frame, glass)
+  // ---------------------------------------------------------------- east entrance portal (grey frame, glass; walk-in)
+  // Street View (east lawn) and the Grainger Engineering photo from inside: a tall grey frame with a gridded glass
+  // wall, one glass door pair near each end (the plans: two vestibules), the building's name in white on the glass
+  // beside the doors, and the two sculptures standing in front. The doors are open: the portal's floor runs back to
+  // the lobby glass, where the interior is entered.
   {
-    const D = PZ1 - PZ0, pf = E(PX1, PZ1);
-    gridWall('grey', pf, 0, D, 0, HP, [{ u0: 0.9, u1: D - 0.9, y0: 0, y1: HP - 1.1, depth: 0.45, ms: 1.33, tr: [3.3, 6.2] }]);
-    for (let k = 1; k < 10; k++) { const u = 0.9 + (D - 1.8) * k / 10; fbox('grey', pf(0), u - 0.06, u + 0.06, 0, HP - 1.1, -0.45, -0.25); }
+    const D = PZ1 - PZ0, pf = E(PX1, PZ1), GD = 0.45, gx = PX1 - GD, f = pf(0);
+    const DB = [[1.5, 3.9], [11.5, 13.9]], DH = 2.55, TOP = HP - 1.1;   // door bays (u = PZ1 - z), door head, glass top
+    gridWall('grey', pf, 0, D, 0, HP, [{ u0: 0.9, u1: D - 0.9, y0: 0, y1: TOP, depth: GD, glass: false }]);
+    // glazing with the door openings left open
+    const cuts = [0.9, DB[0][0], DB[0][1], DB[1][0], DB[1][1], D - 0.9];
+    for (let i = 0; i < cuts.length - 1; i++) flat('glass', pf, cuts[i], cuts[i + 1], i % 2 ? DH : 0, TOP, -GD);
+    const ms = [DB[0][0], DB[0][1], 5.42, 6.94, 8.46, 9.98, DB[1][0], DB[1][1]];
+    for (const u of ms) fbox('grey', f, u - 0.06, u + 0.06, 0, TOP, -GD - 0.08, -GD + 0.12);
+    for (const y of [DH, 6.2]) fbox('grey', f, 0.9, D - 0.9, y - 0.06, y + 0.06, -GD - 0.06, -GD + 0.08);
+    // the door pairs: aluminium leaves standing open outward, push bars
+    for (const [u0, u1] of DB) for (const [ua, s] of [[u0 + 0.06, 1], [u1 - 0.06, -1]]) {
+      // leaf built along x from its hinge, turned into the glass plane (toward the bay's middle), then swung out
+      const L = 1.12, pa = pf(ua), th = -Math.PI / 2 - s * 1.2;
+      const h = new T.BoxGeometry(L, DH - 0.1, 0.05); h.translate(-L / 2 * s, (DH - 0.1) / 2, 0);
+      h.rotateY(th); h.translate(pa.x - pa.nx * GD, 0.02, pa.z); G.glass.push(h);
+      const bar = new T.BoxGeometry(L - 0.25, 0.05, 0.1); bar.translate(-L / 2 * s, 1.0, 0);
+      bar.rotateY(th); bar.translate(pa.x - pa.nx * GD, 0, pa.z); G.grey.push(bar);
+    }
+    // inside the portal: floor, soffit, the side walls' inner faces, the lobby's glass wall at the back, and the two
+    // glass vestibules behind the doors (inner doors open, as in the interior)
+    quad('stone', [PX0, 0.03, PZ0], [PX0, 0.03, PZ1], [gx, 0.03, PZ1], [gx, 0.03, PZ0]);
+    quad('grey', [PX0, TOP, PZ0], [gx, TOP, PZ0], [gx, TOP, PZ1], [PX0, TOP, PZ1]);
+    quad('grey', [PX0, 0, PZ0 + 0.3], [gx, 0, PZ0 + 0.3], [gx, TOP, PZ0 + 0.3], [PX0, TOP, PZ0 + 0.3]);
+    quad('grey', [gx, 0, PZ1 - 0.3], [PX0, 0, PZ1 - 0.3], [PX0, TOP, PZ1 - 0.3], [gx, TOP, PZ1 - 0.3]);
+    quad('glass', [PX0, 0, PZ1], [PX0, 0, PZ0], [PX0, TOP, PZ0], [PX0, TOP, PZ1]);
+    for (const z of [PZ0 + 1.9, PZ0 + 5.3, PZ0 + 8.7, PZ0 + 12.1]) G.grey.push(kit.box(0.1, TOP, 0.12, PX0 + 0.05, 0, z));
+    G.grey.push(kit.box(0.12, 0.12, D - 0.6, PX0 + 0.06, 3.3, (PZ0 + PZ1) / 2));
+    const VX = 36.6;
+    for (const [u0, u1] of DB) {
+      const z0 = PZ1 - u1, z1 = PZ1 - u0;
+      for (const z of [z0, z1]) {   // side glass, both faces
+        quad('glass', [VX, 0, z], [gx, 0, z], [gx, DH + 0.2, z], [VX, DH + 0.2, z]);
+        quad('glass', [gx, 0, z], [VX, 0, z], [VX, DH + 0.2, z], [gx, DH + 0.2, z]);
+        G.grey.push(kit.box(gx - VX, 0.08, 0.08, (VX + gx) / 2, DH + 0.2, z));
+        G.grey.push(kit.box(0.08, DH + 0.2, 0.08, VX, 0, z));
+        cbox(VX, z - 0.05, gx, z + 0.05, 3.0);
+      }
+      G.grey.push(kit.box(gx - VX + 0.1, 0.12, z1 - z0 + 0.1, (VX + gx) / 2, DH + 0.28, (z0 + z1) / 2));   // vestibule roof
+      G.grey.push(kit.box(0.1, 0.1, z1 - z0, VX, DH, (z0 + z1) / 2));                                     // inner door head
+      quad('stone', [VX, 0.035, z0], [VX, 0.035, z1], [gx, 0.035, z1], [gx, 0.035, z0]);
+      cbox(VX - 0.05, z0, VX + 0.05, z0 + 0.25, 3.0); cbox(VX - 0.05, z1 - 0.25, VX + 0.05, z1, 3.0);
+    }
+    // the portal's own footprint (a small separate OSM ring) is made a U, so its floor is walkable; the glass and the
+    // vestibules collide as thin boxes
+    const fp = kit.footprint('r8840902');
+    const part = fp && fp.parts.find(q => q.outer.length <= 8 && q.outer.every(([x]) => x > C[0] + PX0 - 0.6));
+    if (part) {
+      const U = [[PX0 - 0.2, PZ0], [PX1, PZ0], [PX1, PZ0 + 0.3], [PX0, PZ0 + 0.3], [PX0, PZ1 - 0.3], [PX1, PZ1 - 0.3], [PX1, PZ1], [PX0 - 0.2, PZ1]];
+      part.outer.splice(0, part.outer.length, ...U.map(([x, z]) => toWorld(x, z)));
+    } else { cbox(PX0, PZ0, PX1, PZ0 + 0.3, HP); cbox(PX0, PZ1 - 0.3, PX1, PZ1, HP); }
+    let zc = PZ0 + 0.3;
+    for (const [u0, u1] of [...DB].reverse()) { cbox(gx - 0.05, zc, PX1, PZ1 - u1, HP); zc = PZ1 - u0; }
+    cbox(gx - 0.05, zc, PX1, PZ1 - 0.3, HP);
     gridWall('grey', S(PX0, PZ1), 0, PX1 - PX0, 0, HP, []);
     gridWall('grey', N(PX1, PZ0), 0, PX1 - PX0, 0, HP, []);
     G.grey.push(kit.extrude([[PX0, PZ0], [PX1, PZ0], [PX1, PZ1], [PX0, PZ1]], HP, HP + 0.12));
-    // "Amplifiers" sculpture pair in front of the doors (two tall coloured columns), kept simple
-    for (const dz of [-1.6, 1.6]) { const [x, z] = [PX1 + 2.4, (PZ0 + PZ1) / 2 + dz]; G.grey.push(kit.cyl(0.35, 0.45, 4.2, x, 0, z, 8)); const [wx, wz] = toWorld(x, z); kit.collideCircle(wx, wz, 0.5, 4.2); }
+    // "Electrical and / Computer / Engineering / Building" in white on the glass beside each door pair (the
+    // Grainger Engineering photo shows it, mirrored, from inside); double-sided like the real film
+    for (const [ua, ub] of [[DB[0][1] + 0.12, 5.42], [9.98 + 0.12, DB[1][0]]]) {
+      const pa = pf(ua), pb = pf(ub), d = -GD + 0.015, y0 = 1.0, y1 = 1.0 + (ub - ua) * 0.5;
+      LQ.push([[pa.x + pa.nx * d, y0, pa.z], [pb.x + pb.nx * d, y0, pb.z], [pb.x + pb.nx * d, y1, pb.z], [pa.x + pa.nx * d, y1, pa.z]]);
+    }
+    // the two sculptures in front: tall stainless slabs with wavy edges on black plinths, coloured glass ovals set
+    // through them (orange from the lawn, blue and teal from inside: the photos)
+    const zm = (PZ0 + PZ1) / 2, ax = PX1 + 2.0;
+    quad('stone', [PX1, 0.04, PZ0 - 0.6], [PX1, 0.04, PZ1 + 0.6], [PX1 + 6.5, 0.04, PZ1 + 0.6], [PX1 + 6.5, 0.04, PZ0 - 0.6]);   // paved apron
+    [[-0.95, 0.0, 5.0], [0.95, 1.7, 5.4]].forEach(([dz, ph, H], k) => {
+      const sh = new T.Shape(), n = 24, side = [];
+      const hw = t => 0.36 + 0.17 * Math.cos(2 * Math.PI * (t * 2.15 + ph * 0.1)) + (t > 0.86 ? (t - 0.86) * 2.2 : 0);
+      const cl = t => 0.1 * Math.sin(2 * Math.PI * (t * 1.3 + ph));
+      for (let i = 0; i <= n; i++) { const t = i / n; side.push([cl(t) + hw(t), t * H]); }
+      sh.moveTo(cl(0) - hw(0), 0); side.forEach(([x, y]) => sh.lineTo(x, y));
+      for (let i = n; i >= 0; i--) { const t = i / n; sh.lineTo(cl(t) - hw(t), t * H - (i === n ? 0.18 : 0)); }
+      const g = new T.ExtrudeGeometry(sh, { depth: 0.32, bevelEnabled: false, curveSegments: 1 });
+      g.translate(0, 0, -0.16); g.rotateY(Math.PI / 2); g.translate(ax, 0.85, zm + dz); ART.push([g, '#cfd3d5']);
+      ART.push([new T.CylinderGeometry(0.6, 0.9, 0.85, 4, 1).rotateY(Math.PI / 4).scale(0.62, 1, 1).translate(ax, 0.425, zm + dz), '#18191b']);
+      for (const [t, w, hh] of [[0.78, 0.36, 0.55], [0.5, 0.28, 0.6], [k ? 0.16 : 0.22, k ? 0.13 : 0.22, k ? 0.3 : 0.48]])
+        for (const [sx, col] of [[1, k ? '#e8672c' : '#ea7a34'], [-1, t > 0.6 ? '#2f86e0' : '#1fb5a3']]) {
+          const e = new T.CircleGeometry(0.5, 12); e.scale(w * 2, hh * 2, 1); e.rotateY(sx * Math.PI / 2);
+          e.translate(ax + sx * 0.165, 0.85 + t * H, zm + dz - cl(t)); ART.push([e, col]);
+        }
+      const [wx, wz] = toWorld(ax, zm + dz); kit.collideCircle(wx, wz, 0.8, 6.0);
+    });
   }
 
   // ---------------------------------------------------------------- the south solar canopy (steel + angled louvers)
@@ -284,10 +404,8 @@ export function build(kit) {
     const n = Math.max(1, Math.round((xb - xa) / mw)), w = (xb - xa) / n;
     for (let k = 0; k < n; k++) {
       const a = xa + k * w + 0.03, b = xa + (k + 1) * w - 0.03;
-      for (const [t0, t1] of [[0.02, 0.49], [0.51, 0.98]]) {
-        const za = zs - run * t0, zb2 = zs - run * t1, ya = ys + rise * t0, yb2 = ys + rise * t1;
-        quad('glass', [a, ya, za], [b, ya, za], [b, yb2, zb2], [a, yb2, zb2]);
-      }
+      const za = zs - run * 0.02, zb2 = zs - run * 0.98, ya = ys + rise * 0.02, yb2 = ys + rise * 0.98;
+      quad('glass', [a, ya, za], [b, ya, za], [b, yb2, zb2], [a, yb2, zb2]);
     }
     for (let x = xa + 0.4; x < xb; x += 6.5) {
       tbox('grey', 0.1, ys - (yLow - 1.6) , 0.1, x, (ys + yLow - 1.6) / 2 - 0.05, zs - 0.2);
@@ -313,6 +431,25 @@ export function build(kit) {
   }
   const group = new T.Group();
   for (const m of Object.keys(G)) if (G[m].length) group.add(kit.merge(G[m], MAT[m]));
+  if (ART.length) group.add(kit.merge(ART.map(([g, c]) => kit.tint(g, c)), MAT.art));
+  // the name on the portal glass: one canvas, white letters cut out with alphaTest, seen mirrored from inside
+  const cv = typeof document !== 'undefined' && LQ.length ? document.createElement('canvas') : null;
+  if (cv) {
+    cv.width = 1024; cv.height = 512;
+    const g2 = cv.getContext('2d');
+    g2.fillStyle = '#ffffff'; g2.textBaseline = 'top'; g2.textAlign = 'left';
+    g2.font = '500 100px "Helvetica Neue", Helvetica, Arial, sans-serif';
+    ['Electrical and', 'Computer', 'Engineering', 'Building'].forEach((t, i) => g2.fillText(t, 24, 14 + i * 122));
+    const tex = new T.CanvasTexture(cv);
+    tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+    const mat = fogify(new T.MeshStandardMaterial({ map: tex, roughness: 0.6, metalness: 0, alphaTest: 0.4, side: T.DoubleSide }));
+    const pos = [], uv = [];
+    for (const [a, b, c, d] of LQ) { pos.push(...a, ...b, ...c, ...a, ...c, ...d); uv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+    g.computeVertexNormals();
+    const m = new T.Mesh(g, mat); m.castShadow = false; m.receiveShadow = true; group.add(m);
+  }
   group.rotation.y = ROT;
   group.position.set(C[0], 0, C[1]);
   return { object: group };

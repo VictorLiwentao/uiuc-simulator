@@ -8,6 +8,13 @@
 // courtyard (now a skylit atrium). Wright Street (west) front: the 1905 central pavilion with a broad pediment and
 // a white cupola. South side, facing Lincoln Hall and the Eternal Flame: the 1905 two-storey portico with a
 // Chinese-fretwork balustrade on the upper porch.
+// Entrances (matching src/interiors/english.js, from the facility floor plans): the arched door of each Quad tower
+// up a straight flight of steps, the south porch through its small vestibule, and two Wright Street doors either side
+// of the 1905 pavilion (the north one accessible: automatic glass doors and a switchback ramp). The towers sit
+// symmetric about the building's centre line, as the plans and the aerial photograph show. No photograph shows name
+// lettering on the building, so none is drawn.
+import { raisedStrip } from '../surface.js';
+
 export const meta = {
   name: 'English Building',
   osm: ['w137490832'],
@@ -21,6 +28,14 @@ export function build(kit) {
   const PHI = 0.0185, OX = -80, OZ = -25, cP = Math.cos(PHI), sP = Math.sin(PHI);
   const W = (x, z) => [OX + x * cP + z * sP, OZ - x * sP + z * cP];
   const colBox = (x0, x1, z0, z1, h) => { const [cx, cz] = W((x0 + x1) / 2, (z0 + z1) / 2); kit.collideBox(cx, cz, x1 - x0, z1 - z0, -PHI, h); };
+  // a walked-on rectangle at height h (steps, landings, ramp slices): outdoors the walking plane stays flat and the
+  // drawn ground lifts the player, so these are raised strips, not colliders
+  const step = (x0, x1, z0, z1, h) => {
+    const lx = x1 - x0 >= z1 - z0, hw = (lx ? z1 - z0 : x1 - x0) / 2, xm = (x0 + x1) / 2, zm = (z0 + z1) / 2;
+    const a = lx ? [Math.min(xm, x0 + hw), zm] : [xm, Math.min(zm, z0 + hw)], b = lx ? [Math.max(xm, x1 - hw), zm] : [xm, Math.max(zm, z1 - hw)];
+    raisedStrip(...W(...a), ...W(...b), hw, h);
+  };
+  const slope = (x0, x1, za, zb, ya, yb) => { const n = Math.max(1, Math.round(Math.abs(zb - za) / 0.5)); for (let i = 0; i < n; i++) { const z0 = za + (zb - za) * i / n, z1 = za + (zb - za) * (i + 1) / n; step(x0, x1, Math.min(z0, z1), Math.max(z0, z1), ya + (yb - ya) * (i + 0.5) / n); } };
 
   // material buckets: geometries + raw triangles
   const mk = () => ({ g: [], t: [] });
@@ -153,11 +168,11 @@ export function build(kit) {
   const ROWS = [[2.6, 4.9], [6.3, 8.6], [10.0, 12.2]];
   const CT = 10.9, CTOP = 13.6;                        // colonnade: capital top, cornice top
   const PIT = Math.tan(30 * Math.PI / 180), OV = 0.65; // roof pitch, eave overhang
-  const TZ = [[-25.9, -19.2], [9.4, 16.1]];             // the two east towers (z ranges)
+  const TZ = [[-19.95, -13.25], [12.85, 19.55]];        // the two east towers (z ranges; plan towers C0180 / C0170)
   const TX0 = 17.5, TX1 = 24.5, TTOP = 18.3;            // tower back, tower front, top of tower brick
-  const CZ0 = -19.2, CZ1 = 9.4, CXF = 27.75;            // colonnade z range, entablature front
+  const CZ0 = -13.25, CZ1 = 12.85, CXF = 27.75;         // colonnade z range, entablature front
   const colZ = []; for (let k = 0; k < 8; k++) colZ.push(CZ0 + 1.2 + k * (CZ1 - CZ0 - 2.4) / 7);
-  const PX0 = -24.05, PX1 = -10.65, PZ1 = 34.0;         // south portico
+  const PX0 = -21.67, PX1 = -8.27, PZ1 = 34.0;          // south portico (centred on the porch door, X -14.97)
   const WPX = -30.8, WPZ0 = -14.8, WPZ1 = 14.3;         // west (Wright Street) pavilion
 
   // ---------------------------------------------------------------- walls
@@ -169,7 +184,7 @@ export function build(kit) {
   // east: north stub, behind the colonnade, south wing
   KEYS = true;
   { const fr = frame(XE, TZ[0][0], 1, 0), holes = [];
-    for (const [y0, y1] of ROWS) win(fr, holes, 2.15, y0, y1, 1.15);
+    for (const u of [2.45, 5.45, 8.35]) for (const [y0, y1] of ROWS) win(fr, holes, u, y0, y1, 1.15);
     wall(fr, 0, TZ[0][0] - ZN, BT, FR0, holes); }
   { const fr = frame(XE, CZ1, 1, 0), holes = [];
     for (let k = 0; k < 7; k++) {
@@ -184,7 +199,7 @@ export function build(kit) {
     }
     wall(fr, 0, CZ1 - CZ0, BT, CT + 0.2, holes); }
   { const fr = frame(XE, ZS, 1, 0), holes = [];
-    for (let k = 0; k < 4; k++) for (const [y0, y1] of ROWS) win(fr, holes, 2.0 + k * 3.33, y0, y1);
+    for (const u of [2.6, 5.5, 8.4]) for (const [y0, y1] of ROWS) win(fr, holes, u, y0, y1, 1.15);
     wall(fr, 0, ZS - TZ[1][1], BT, FR0, holes); }
   // south front (with the 1905 portico)
   { const fr = frame(XW, ZS, 0, 1), holes = [];
@@ -192,20 +207,22 @@ export function build(kit) {
     for (const du of [-4.4, 4.4]) { win(fr, holes, pu + du, ROWS[0][0], ROWS[0][1]); win(fr, holes, pu + du, ROWS[1][0], ROWS[1][1]); }
     for (let k = 0; k < 3; k++) win(fr, holes, pu + (k - 1) * 4.4, ROWS[2][0], ROWS[2][1]);
     // ground and porch doors
-    for (const [y0, y1, w] of [[BT, 4.6, 2.0], [6.05, 8.8, 1.5]]) {
+    for (const [y0, y1, w] of [[BT, 4.6, 1.5], [6.05, 8.8, 1.5]]) {
       const h = { u: pu, w, y0, y1 }; holes.push(h); sash(fr, h, 0.24, 3);
       quad(Tr, fr.P(pu - w / 2, y0, 0.2), fr.P(pu + w / 2, y0, 0.2), fr.P(pu + w / 2, y0 + 1.1, 0.2), fr.P(pu - w / 2, y0 + 1.1, 0.2), fr.n);
       fbox(Tr, fr, pu, y1, w + 0.5, 0.35, 0.08);
     }
-    for (let k = 0; k < 9; k++) for (const [y0, y1] of ROWS) win(fr, holes, 19.6 + k * 3.6, y0, y1);
+    for (let k = 0; k < 9; k++) for (const [y0, y1] of ROWS) win(fr, holes, 20.4 + k * 3.5, y0, y1);
     wall(fr, 0, XE - XW, BT - 0.15, FR0, holes); }
   // west (Wright Street) front: north part, pavilion, south part, pavilion returns
   KEYS = false;
   { const fr = frame(XW, ZN, -1, 0), holes = [];
-    for (let k = 0; k < 4; k++) for (const [y0, y1] of ROWS) win(fr, holes, 2.4 + k * 3.5, y0, y1);
+    for (let k = 0; k < 4; k++) for (const [y0, y1] of ROWS) if (k < 3 || y0 > 3) win(fr, holes, 2.4 + k * 3.5, y0, y1);
+    westDoor(fr, holes, 13.45, true);
     wall(fr, 0, WPZ0 - ZN, BT, FR0, holes); }
   { const fr = frame(XW, WPZ1, -1, 0), holes = [];
-    for (let k = 0; k < 4; k++) for (const [y0, y1] of ROWS) win(fr, holes, 2.9 + k * 3.5, y0, y1);
+    for (let k = 0; k < 4; k++) for (const [y0, y1] of ROWS) if (k > 0 || y0 > 3) win(fr, holes, 2.9 + k * 3.5, y0, y1);
+    westDoor(fr, holes, 2.2, false);
     wall(fr, 0, ZS - WPZ1, BT, FR0, holes); }
   { const fr = frame(WPX, WPZ0, -1, 0), holes = [], L = WPZ1 - WPZ0;
     for (let k = 0; k < 7; k++) {
@@ -237,6 +254,67 @@ export function build(kit) {
   // west entrance steps
   for (let i = 0; i < 6; i++) bx(Tr, WPX - 2.4 + i * 0.4, WPX, 0, (i + 1) * 0.2, -2.2, 1.7);
   colBox(WPX - 2.5, WPX, -2.3, 1.8, 1.2);
+
+  // ---------------------------------------------------------------- Wright Street side doors (plan entrances 0174, C0177)
+  // a door in a west wall frame at u: automatic glass doors in a dark frame (auto) or panelled double doors with a transom
+  function westDoor(fr, holes, u, auto) {
+    const w = 1.7, top = auto ? BT + 2.5 : BT + 3.15;
+    holes.push({ u, w, y0: BT, y1: top });
+    const q = (M, u0, u1, y0, y1, dep) => quad(M, fr.P(u0, y0, dep), fr.P(u1, y0, dep), fr.P(u1, y1, dep), fr.P(u0, y1, dep), fr.n);
+    fbox(Tr, fr, u, top, w + 0.5, 0.32, 0.08); for (const sd of [-1, 1]) fbox(Tr, fr, u + sd * (w / 2 + 0.12), BT, 0.24, top - BT, 0.06);
+    if (auto) {
+      for (const [u0, u1] of [[u - w / 2, u - w / 2 + 0.07], [u + w / 2 - 0.07, u + w / 2], [u - 0.035, u + 0.035]]) q(Gl, u0, u1, BT, top, 0.12);
+      q(Gl, u - w / 2, u + w / 2, top - 0.1, top, 0.12); q(Gl, u - w / 2, u + w / 2, BT + 1.0, BT + 1.06, 0.12);
+      q(Tr, u + w / 2 + 0.3, u + w / 2 + 0.5, BT + 0.9, BT + 1.1, -0.06);                     // the push-plate post
+      q(Tr, u - w / 2, u + w / 2, BT, BT + 0.02, 0.12);
+    } else {
+      for (const sd of [-1, 1]) {
+        const a = sd < 0 ? u - w / 2 : u + 0.01, b = sd < 0 ? u - 0.01 : u + w / 2;
+        q(Tr, a, b, BT, BT + 1.05, 0.16); q(Tr, a, a + 0.1, BT + 1.05, BT + 2.5, 0.16); q(Tr, b - 0.1, b, BT + 1.05, BT + 2.5, 0.16); q(Tr, a, b, BT + 2.4, BT + 2.5, 0.16);
+      }
+      q(Tr, u - w / 2, u + w / 2, BT + 2.5, BT + 2.62, 0.16); q(Tr, u - 0.03, u + 0.03, BT + 2.62, top, 0.2);
+      fbox(Tr, fr, u, top - 0.04, 0.34, 0.42, 0.09);                                           // keystone
+    }
+  }
+  // a sloped slab (ramp lane or stair cheek) from (xa..xb) x (za -> zb), top ya -> yb, down to the ground
+  function slab(M, xa, xb, za, zb, ya, yb) {
+    const s = Math.sign(zb - za);
+    quad(M, [xa, ya, za], [xb, ya, za], [xb, yb, zb], [xa, yb, zb], [0, 1, 0]);
+    for (const [x, n] of [[xa, -1], [xb, 1]]) quad(M, [x, 0, za], [x, 0, zb], [x, yb, zb], [x, ya, za], [n, 0, 0]);
+    quad(M, [xa, 0, za], [xb, 0, za], [xb, ya, za], [xa, ya, za], [0, 0, -s]);
+  }
+  const post = (x, z, y) => Gl.g.push(kit.box(0.05, 0.9, 0.05, x, y, z));
+  // the accessible door's switchback ramp: up along the wall to the north, round, and back (1:18)
+  {
+    bx(Tr, -29.0, XW, 0, BT, -18.6, -15.0);
+    slab(Tr, -29.0, -27.4, -18.6, -29.6, BT, 0.6);
+    bx(Tr, -30.9, -27.4, 0, 0.6, -31.4, -29.6);
+    slab(Tr, -30.9, -29.3, -29.6, -18.6, 0.6, 0.02);
+    for (const x of [-30.88, -29.15]) beam(Gl, [x, 0.6 + 0.9, -31.35], [x, 0.9, -18.7], 0.05, 0.05);
+    beam(Gl, [-29.02, BT + 0.9, -15.0], [-29.02, BT + 0.9, -18.6], 0.05, 0.05);
+    beam(Gl, [-29.15, BT + 0.9, -18.6], [-29.15, 0.6 + 0.9, -29.6], 0.05, 0.05);
+    beam(Gl, [-30.88, 1.5, -31.38], [-27.45, 1.5, -31.38], 0.05, 0.05);
+    for (let z = -30.6; z < -18.5; z += 2.4) { post(-30.88, z, 0.6 * (z + 18.6) / -11.0); post(-29.15, z, Math.max(0.6 * (z + 18.6) / -11.0, BT + (0.6 - BT) * (z + 18.6) / -11.0)); }
+    bx(Tr, -29.3, -29.0, 0, 0.12, -29.6, -18.6);
+    colBox(-31.0, -30.8, -31.5, -18.6, 1.5); colBox(-30.9, -27.4, -31.5, -31.3, 1.5); colBox(-29.25, -29.05, -29.6, -18.6, 1.5);
+    colBox(-29.1, -28.95, -18.6, -15.0, 1.5);                                            // the top landing's rail
+    step(-29.0, XW, -18.6, -15.0, BT); slope(-29.0, -27.4, -18.6, -29.6, BT, 0.6); step(-30.9, -27.4, -31.4, -29.6, 0.6); slope(-30.9, -29.3, -29.6, -18.6, 0.6, 0.02);
+  }
+  // the south Wright Street door's steps, west, between cheek walls
+  {
+    bx(Tr, -28.3, XW, 0, BT, 15.2, 17.8);
+    for (let i = 1; i <= 5; i++) bx(Tr, -28.3 - i * 0.4, -28.3, 0, BT - i * 0.2, 15.2, 17.8);
+    step(-28.3, XW, 15.2, 17.8, BT); for (let i = 1; i <= 5; i++) step(-28.3 - i * 0.4, -27.9 - i * 0.4, 15.2, 17.8, BT - i * 0.2);
+    for (const z of [15.05, 17.95]) {
+      bx(Tr, -28.3, XW, 0, BT + 0.3, z - 0.15, z + 0.15);
+      quad(Tr, [-28.3, BT + 0.3, z - 0.15], [-28.3, BT + 0.3, z + 0.15], [-30.4, 0.45, z + 0.15], [-30.4, 0.45, z - 0.15], [0, 1, 0]);
+      for (const sd of [-1, 1]) quad(Tr, [-28.3, 0, z + sd * 0.15], [-30.4, 0, z + sd * 0.15], [-30.4, 0.45, z + sd * 0.15], [-28.3, BT + 0.3, z + sd * 0.15], [0, 0, sd]);
+      quad(Tr, [-30.4, 0, z - 0.15], [-30.4, 0, z + 0.15], [-30.4, 0.45, z + 0.15], [-30.4, 0.45, z - 0.15], [-1, 0, 0]);
+      beam(Gl, [XW, BT + 1.2, z], [-28.3, BT + 1.2, z], 0.05, 0.05); beam(Gl, [-28.3, BT + 1.2, z], [-30.3, 1.35, z], 0.05, 0.05);
+      post(-28.3, z, BT + 0.3); post(-30.3, z, 0.45);
+      colBox(-30.45, XW, z - 0.15, z + 0.15, 1.6);
+    }
+  }
 
   // ---------------------------------------------------------------- main hipped slate roof (a ring round the atrium)
   {
@@ -362,12 +440,23 @@ export function build(kit) {
   // ---------------------------------------------------------------- the two towers
   KEYS = true;
   for (const [z0, z1] of TZ) {
-    const zc = (z0 + z1) / 2, wz = z1 - z0, outward = z0 < 0 ? -1 : 1;   // stairs run away from the colonnade
+    const zc = (z0 + z1) / 2, wz = z1 - z0;
     // front
     { const fr = frame(TX1, z1, 1, 0), holes = [], u = wz / 2;
-      const door = { u, w: 1.8, y0: BT, y1: 4.55, arch: true }; holes.push(door); sash(fr, door, 0.24, 3);
-      quad(Tr, fr.P(u - 0.9, BT, 0.2), fr.P(u + 0.9, BT, 0.2), fr.P(u + 0.9, 4.35, 0.2), fr.P(u - 0.9, 4.35, 0.2), fr.n);
+      const door = { u, w: 1.8, y0: BT, y1: 4.55, arch: true }; holes.push(door);
+      // white double doors with glass, a band, a transom and the fanlight in the arch (as inside)
+      const q = (u0, u1, y0, y1, dep, M = Tr) => quad(M, fr.P(u0, y0, dep), fr.P(u1, y0, dep), fr.P(u1, y1, dep), fr.P(u0, y1, dep), fr.n);
+      for (const sd of [-1, 1]) {
+        const a = sd < 0 ? u - 0.9 : u + 0.01, b = sd < 0 ? u - 0.01 : u + 0.9;
+        q(a, b, BT, BT + 1.05, 0.18); q(a, a + 0.12, BT + 1.05, BT + 2.5, 0.18); q(b - 0.12, b, BT + 1.05, BT + 2.5, 0.18); q(a, b, BT + 2.36, BT + 2.5, 0.18);
+        q(a + 0.12, b - 0.12, BT + 1.62, BT + 1.67, 0.17);
+      }
+      q(u - 0.9, u + 0.9, BT + 2.5, BT + 2.64, 0.17); q(u - 0.9, u + 0.9, 4.4, 4.55, 0.17);
+      for (const du of [-0.45, 0, 0.45]) q(u + du - 0.03, u + du + 0.03, BT + 2.64, 4.4, 0.2);
+      for (let i = 1; i < 6; i++) { const t = i / 6 * Math.PI; beam(Tr, fr.P(u, 4.55, 0.2), fr.P(u + Math.cos(t) * 0.88, 4.55 + Math.sin(t) * 0.88, 0.2), 0.05, 0.05, fr.n); }
       archRing(fr, u, 4.55, 0.9, 1.25, 0.08);
+      // a lantern either side
+      for (const sd of [-1, 1]) { const p = fr.P(u + sd * 1.62, 0, -0.22); Gl.g.push(kit.box(0.24, 0.42, 0.24, p[0], 3.55, p[2])); Tr.g.push(kit.box(0.32, 0.07, 0.32, p[0], 3.97, p[2]), kit.box(0.12, 0.06, 0.12, p[0], 3.49, p[2])); fbox(Gl, fr, u + sd * 1.62, 3.85, 0.05, 0.05, 0.22); }
       for (const s of [-1, 1]) fbox(Tr, fr, u + s * 1.12, BT, 0.3, 3.35, 0.09);
       fbox(Tr, fr, u, 4.45, 2.7, 0.22, 0.12);
       const tall = { u, w: 2.3, y0: 8.5, y1: 13.0 }; holes.push(tall); sash(fr, tall, 0.24, 3);
@@ -387,15 +476,20 @@ export function build(kit) {
       // small fretwork balcony at the top-storey arched window
       fbox(Tr, fr, u, 14.45, 2.1, 0.16, 0.6);
       fret(Tr, [TX1 + 0.55, zc - 1.0], [TX1 + 0.55, zc + 1.0], 14.61, 0.8, 1.0);
-      // side stair down to the quad, with an iron handrail
-      const zl0 = zc - 1.75, zl1 = zc + 1.75, xs1 = TX1 + 1.6;
-      bx(Tr, TX1, xs1, 0, BT, zl0, zl1);
-      const zs = outward < 0 ? zl0 : zl1;
-      for (let i = 1; i <= 5; i++) { const b = zs + outward * i * 0.42; bx(Tr, TX1 + 0.1, xs1, 0, BT - i * 0.2, Math.min(zs, b), Math.max(zs, b)); }
-      const zEnd = zs + outward * 2.1;
-      beam(Gl, [xs1 - 0.05, BT + 0.9, zs], [xs1 - 0.05, 0.9, zEnd], 0.05, 0.05);
-      beam(Gl, [xs1 - 0.05, BT + 0.9, outward < 0 ? zl1 : zl0], [xs1 - 0.05, BT + 0.9, zs], 0.05, 0.05);
-      colBox(XE - 0.1, xs1, Math.min(zl0, zEnd), Math.max(zl1, zEnd), 1.3);
+      // a straight flight east down to the Quad (as the plans draw it), between cheek walls with iron rails
+      const xs = TX1 + 0.8, xe = xs + 2.0;
+      bx(Tr, TX1, xs, 0, BT, zc - 1.7, zc + 1.7);
+      for (let i = 1; i <= 5; i++) bx(Tr, xs, xs + i * 0.4, 0, BT - i * 0.2, zc - 1.7, zc + 1.7);
+      step(TX1, xs, zc - 1.7, zc + 1.7, BT); for (let i = 1; i <= 5; i++) step(xs + (i - 1) * 0.4, xs + i * 0.4, zc - 1.7, zc + 1.7, BT - i * 0.2);
+      for (const z of [zc - 1.85, zc + 1.85]) {
+        bx(Tr, TX1, xs, 0, BT + 0.3, z - 0.15, z + 0.15);
+        quad(Tr, [xs, BT + 0.3, z - 0.15], [xs, BT + 0.3, z + 0.15], [xe + 0.1, 0.45, z + 0.15], [xe + 0.1, 0.45, z - 0.15], [0, 1, 0]);
+        for (const sd of [-1, 1]) quad(Tr, [xs, 0, z + sd * 0.15], [xe + 0.1, 0, z + sd * 0.15], [xe + 0.1, 0.45, z + sd * 0.15], [xs, BT + 0.3, z + sd * 0.15], [0, 0, sd]);
+        quad(Tr, [xe + 0.1, 0, z - 0.15], [xe + 0.1, 0, z + 0.15], [xe + 0.1, 0.45, z + 0.15], [xe + 0.1, 0.45, z - 0.15], [1, 0, 0]);
+        beam(Gl, [TX1, BT + 1.2, z], [xs, BT + 1.2, z], 0.05, 0.05); beam(Gl, [xs, BT + 1.2, z], [xe, 1.35, z], 0.05, 0.05);
+        Gl.g.push(kit.box(0.05, 0.9, 0.05, xs, BT + 0.3, z), kit.box(0.05, 0.9, 0.05, xe, 0.45, z));
+        colBox(TX1, xe + 0.1, z - 0.15, z + 0.15, 1.6);
+      }
       colBox(XE - 0.2, TX1 + 0.1, z0, z1, 18);
     }
     // sides (an oculus near the top) and back
@@ -436,7 +530,7 @@ export function build(kit) {
   {
     bx(Tr, PX0, PX1, 0, BT, ZS, PZ1);
     bx(Tr, PX0 - 0.08, PX1 + 0.08, BT - 0.1, BT + 0.05, ZS, PZ1 + 0.08);
-    const cols = [[PX0 + 0.7, PZ1 - 0.6], [-19.35, PZ1 - 0.6], [-15.35, PZ1 - 0.6], [PX1 - 0.7, PZ1 - 0.6], [PX0 + 0.7, ZS + 0.7], [PX1 - 0.7, ZS + 0.7]];
+    const cols = [[PX0 + 0.7, PZ1 - 0.6], [-16.97, PZ1 - 0.6], [-12.97, PZ1 - 0.6], [PX1 - 0.7, PZ1 - 0.6], [PX0 + 0.7, ZS + 0.7], [PX1 - 0.7, ZS + 0.7]];
     for (const [x, z] of cols) {
       box(Tr, 0.82, 0.2, 0.82, x, BT, z);
       Tr.g.push(kit.cyl(0.42, 0.44, 0.18, x, BT + 0.2, z, 12));
@@ -452,14 +546,34 @@ export function build(kit) {
     fret(Tr, [fx0, fz], [fx1, fz], 6.05, 0.95, 1.1);
     fret(Tr, [fx0, ZS + 0.05], [fx0, fz], 6.05, 0.95, 1.1);
     fret(Tr, [fx1, ZS + 0.05], [fx1, fz], 6.05, 0.95, 1.1);
-    const sx0 = -20.6, sx1 = -14.1;                                      // main stair
+    const sx0 = -18.22, sx1 = -11.72;                                    // main stair
     fret(Tr, [fx0, fz], [sx0, fz], BT, 0.8, 1.1);
     fret(Tr, [sx1, fz], [fx1, fz], BT, 0.8, 1.1);
     fret(Tr, [fx0, ZS + 0.05], [fx0, fz], BT, 0.8, 1.1);
     fret(Tr, [fx1, ZS + 0.05], [fx1, fz], BT, 0.8, 1.1);
     for (let i = 1; i <= 5; i++) bx(Tr, sx0, sx1, 0, BT - i * 0.2, PZ1 - 0.05, PZ1 + 0.4 * i);
-    for (const x of [-18.6, -16.1]) beam(Gl, [x, BT + 0.9, PZ1], [x, 0.9, PZ1 + 2.0], 0.05, 0.05);
-    colBox(sx0, sx1, PZ1 - 0.1, PZ1 + 2.05, 1.0);
+    step(PX0, PX1, ZS, PZ1, BT); for (let i = 1; i <= 5; i++) step(sx0, sx1, PZ1 + 0.4 * (i - 1), PZ1 + 0.4 * i, BT - i * 0.2);
+    for (const [x, z] of cols) colBox(x - 0.4, x + 0.4, z - 0.4, z + 0.4, 2.5);
+    for (const x of [-16.22, -13.72]) beam(Gl, [x, BT + 0.9, PZ1], [x, 0.9, PZ1 + 2.0], 0.05, 0.05);
+    colBox(fx0 - 0.1, fx0 + 0.1, ZS, fz, 2.1); colBox(fx1 - 0.1, fx1 + 0.1, ZS, fz, 2.1);
+    colBox(fx0, sx0, fz - 0.1, fz + 0.1, 2.1); colBox(sx1, fx1, fz - 0.1, fz + 0.1, 2.1);
+    // the porch vestibule (plan C0173): a white box with glazed double doors facing the steps
+    { const vx0 = -15.9, vx1 = -14.04, vz = 32.07, vt = BT + 3.2;
+      bx(Tr, vx0, vx1, BT, vt, ZS, vz - 0.12); bx(Tr, vx0 - 0.06, vx1 + 0.06, vt, vt + 0.18, ZS, vz + 0.06);
+      const fr = frame(vx0, vz, 0, 1), u = (vx1 - vx0) / 2, q = (u0, u1, y0, y1, dep, M = Tr) => quad(M, fr.P(u0, y0, dep), fr.P(u1, y0, dep), fr.P(u1, y1, dep), fr.P(u0, y1, dep), fr.n);
+      q(0, 0.12, BT, vt, 0.12); q(vx1 - vx0 - 0.12, vx1 - vx0, BT, vt, 0.12); q(0, vx1 - vx0, BT + 2.4, vt, 0.12);
+      for (const sd of [-1, 1]) { const a = sd < 0 ? 0.13 : u + 0.01, b = sd < 0 ? u - 0.01 : vx1 - vx0 - 0.13; q(a, b, BT, BT + 0.95, 0.06); q(a, a + 0.1, BT + 0.95, BT + 2.4, 0.06); q(b - 0.1, b, BT + 0.95, BT + 2.4, 0.06); q(a + 0.1, b - 0.1, BT + 0.95, BT + 2.4, 0.08, Gl); }
+      q(0.12, vx1 - vx0 - 0.12, BT + 2.5, BT + 3.05, 0.1, Gl);
+      colBox(vx0, vx1, ZS, vz - 0.1, 4.5); }
+  }
+
+  // ---------------------------------------------------------------- collision
+  // The map outline puts the Quad bump where the towers used to be drawn, so it is swapped for the real masses: the
+  // block round the atrium, the Wright Street pavilion, the colonnade podium (the towers, stairs and porch have theirs).
+  if (kit.uncollideFootprint) {
+    kit.uncollideFootprint('w137490832');
+    for (const r of [main, pav]) kit.collidePoly(r.map(([x, z]) => W(x, z)), EAVE);
+    colBox(XE, 28.2, CZ0, CZ1, 1.3);
   }
 
   // ---------------------------------------------------------------- materials and meshes

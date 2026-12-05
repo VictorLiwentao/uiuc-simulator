@@ -6,7 +6,8 @@
 //  - hero interiors, one module each in this folder (registered in HEROES below):
 //      export const meta = { id, name, osm: 'w123' (the building), doors: [{ at: [x, z] (world, near the real
 //        entrance; snapped onto the footprint), label?, n?: [nx, nz] (outward normal, default the wall's),
-//        local?: [x, z, ry] (where you appear inside, default [0, 1.2, 0]) }] }
+//        local?: [x, z, ry] (where you appear inside, default [0, 1.2, 0]), pin?: true (use `at` exactly instead of
+//        snapping it onto the footprint, for doors set back under an overhang; then give `n` too) }] }
 //      The interior is always placed by doors[0]; other doors give `local` in that frame, and ik.exit(x, z, { door })
 //      says which door each exit leads out of.
 //      export function build(ik, ctx) { ... }   ik: InteriorKit (kit.js); ctx: { game, flags, door, meta }
@@ -30,6 +31,11 @@ const HEROES = [
   () => import('./altgeld.js'),
   () => import('./english.js'),
   () => import('./grainger.js'),
+  () => import('./eceb.js'),
+  () => import('./cif.js'),
+  () => import('./main-library.js'),
+  () => import('./foellinger.js'),
+  () => import('./lincoln-hall.js'),
 ];
 
 const FLAG_KEY = 'uiuc.interiors';
@@ -81,6 +87,7 @@ export class Interiors {
       const R = ring(bi);
       (M.doors || []).forEach((d, di) => {
         const s = snapToRing(R, d.at[0], d.at[1]); if (!s) return;
+        if (d.pin) { s.x = d.at[0]; s.z = d.at[1]; }                                                  // exact spot (e.g. doors under a cantilever)
         if (d.n) { const L = Math.hypot(d.n[0], d.n[1]) || 1; s.nx = d.n[0] / L; s.nz = d.n[1] / L; }   // outward normal override
         this.addDoor({ ...s, half: d.half ?? 1.3, label: d.label || `Enter ${M.name}`, name: M.name, kind: 'hero', key: M.id, ref: m, door: di, local: d.local });
       });

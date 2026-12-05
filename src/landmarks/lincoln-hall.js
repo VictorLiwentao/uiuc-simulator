@@ -5,8 +5,18 @@
 // medallions on the north and south sides). Plain brick frieze with bronze plaques at the corners, a verdigris
 // copper frieze and a deep bracketed copper eave under a low hipped roof. East (quad) front: a projecting
 // entrance between brick piers, a terracotta portal with a big leaded fanlight, a balustraded balcony above, bronze
-// lamp standards on the step cheeks. The doors stand open on the marble foyer and MacNeil's bronze Lincoln bust.
-// West (Wright Street) side: a brick carriage porch with three arches. Two light courts (OSM holes).
+// lamp standards on the step cheeks, six granite steps. "LINCOLN · HALL" is cut in the frieze under the balcony, and
+// the eagle cartouches either side read "A.D. 1809" and "A.D. 1865" (photos). The doors: copper frames, four glazed
+// leaves (single, double, single) under a copper lattice transom with an oval medallion. West (Wright Street) side:
+// a brick carriage porch with three arches over the west door. Two light courts (OSM holes). Four corner entrances
+// (north and south ends of the east and west wings): terracotta-lined porches with consoles, copper frames with
+// sidelights and transom, wood double doors, a globe lamp, two steps up. Every door here is a door into the interior
+// (src/interiors/lincoln-hall.js, meta.doors in the same places).
+import { fogify } from '../env.js';
+import { raisedStrip } from '../surface.js';
+
+// the doors (world x, z; as in the interior's meta.doors): 0 east (Quad), 1 west (Wright St), 2-5 the corners
+const DOORS = [[-51.65, 80.95], [-114.3, 81.7], [-63.6, 44.96], [-62.76, 117.3], [-115.55, 53.85], [-114.8, 109.6]];
 export const meta = {
   name: 'Lincoln Hall',
   osm: ['r11741953'],
@@ -87,48 +97,43 @@ export function build(kit) {
   const ROOF = [NE, SE, SW, NW];
   const RC = [(NE[0] + SE[0] + SW[0] + NW[0]) / 4, (NE[1] + SE[1] + SW[1] + NW[1]) / 4];
 
-  // ---------------------------------------------------------------- core mass, with a foyer notch behind the east doors
+  // ---------------------------------------------------------------- core mass
   const east = frameOf(NE, SE);
-  const ENT_U = east.L / 2;              // entrance on the middle of the east front (the quad walk meets it here)
-  const NOTCH_W = 4.8, NOTCH_D = 5.6;
+  const ENT_U = Math.max(6, Math.min(east.L - 6, east.U(DOORS[0][0], DOORS[0][1])));   // the east door (door 0)
   const core = kit.offset(outer, -SK);
-  {
-    const iNE = outer.indexOf(NE), iSE = outer.indexOf(SE);
-    const pts = [east.P(ENT_U - NOTCH_W / 2, -SK), east.P(ENT_U - NOTCH_W / 2, -SK - NOTCH_D), east.P(ENT_U + NOTCH_W / 2, -SK - NOTCH_D), east.P(ENT_U + NOTCH_W / 2, -SK)];
-    // insert between the two east corners in ring order
-    const n = outer.length, d2 = (p) => (p[0] - NE[0]) ** 2 + (p[1] - NE[1]) ** 2;
-    if (d2(pts[0]) > d2(pts[3])) pts.reverse();                 // order from the NE corner towards SE
-    if ((iNE + 1) % n === iSE) core.splice(iNE + 1, 0, ...pts);
-    else if ((iSE + 1) % n === iNE) core.splice(iSE + 1, 0, ...pts.reverse());
-  }
   B.push(kit.extrude(core, 0, ETOP, holes));
-  // foyer ceiling block (fills the notch above the doors) and its interior lining
-  {
-    const add = L_(east, B), addS = L_(east, S), addG = L_(east, G);
-    add(kit.box(NOTCH_W + 0.2, ETOP - 4.2, NOTCH_D, ENT_U, 4.2, -SK - NOTCH_D / 2));
-    const zc = -SK - NOTCH_D / 2;
-    addS(kit.box(NOTCH_W, 0.03, NOTCH_D, ENT_U, 4.17, zc));                                  // ceiling
-    for (const s of [-1, 1]) addS(kit.box(0.06, 4.2 - FL, NOTCH_D, ENT_U + s * (NOTCH_W / 2 - 0.03), FL, zc)); // marble walls
-    addS(kit.box(NOTCH_W, 4.2 - FL, 0.06, ENT_U, FL, -SK - NOTCH_D + 0.03));                 // back wall
-    for (const s of [-1, 1]) for (const d of [1.3, 3.5]) {                                    // marble columns
-      addS(kit.cyl(0.2, 0.2, 2.9, 0, FL, 0, 10, true).translate(ENT_U + s * 1.85, 0, -SK - d));
-      addS(kit.box(0.5, 0.15, 0.5, ENT_U + s * 1.85, FL + 2.88, -SK - d));
+
+  // ---------------------------------------------------------------- textured parts: lettering, lattice, copper and oak
+  // (one canvas atlas, one extra mesh): every quad or box pushed here gets its uv from an atlas cell
+  const TX = { pos: [], uv: [] }, AW = 1024, AH = 512;
+  const CELL = { name: [0, 0, 1024, 96], ad1: [0, 96, 128, 128], ad2: [128, 96, 128, 128], lattice: [256, 96, 256, 96], key: [512, 96, 256, 32], copper: [776, 100, 24, 24], oak: [808, 100, 24, 24], oakD: [840, 100, 24, 24], medal: [872, 96, 64, 80], fan: [0, 256, 512, 256], carve: [512, 256, 96, 256], egg: [640, 256, 256, 48], console: [640, 320, 64, 160], white: [912, 260, 24, 24], bronzeG: [944, 260, 24, 24] };
+  const cuv = ([x, y, w, h], fu, fv) => [(x + w * fu) / AW, 1 - (y + h * (1 - fv)) / AH];
+  // a quad in frame F (u, y, w): u0..u1, y0..y1 at depth w, the whole cell on it
+  const tq = (F, u0, u1, y0, y1, w, cell) => {
+    const P = [[u0, y0], [u1, y0], [u1, y1], [u0, y1]].map(([u, y]) => new V3(u, y, w).applyMatrix4(F.m).toArray());
+    const UV = [cuv(cell, 0, 0), cuv(cell, 1, 0), cuv(cell, 1, 1), cuv(cell, 0, 1)];
+    for (const k of [0, 1, 2, 0, 2, 3]) { TX.pos.push(...P[k]); TX.uv.push(...UV[k]); }
+  };
+  // a step you walk up (the drawn ground under your shoes rises; nothing blocks you): u0..u1, w0..w1 at height h
+  const stepUp = (F, u0, u1, w0, w1, h) => { const wc = (w0 + w1) / 2, [ax, az] = F.P(u0 + (w1 - w0) / 2, wc), [bx, bz] = F.P(u1 - (w1 - w0) / 2, wc); raisedStrip(ax, az, bx, bz, (w1 - w0) / 2, h); };
+  // any quad given by four frame-local points (u, y, w), counter-clockwise from the front, the whole cell on it
+  const tqP = (F, pts, cell) => {
+    const P = pts.map(([u, y, w]) => new V3(u, y, w).applyMatrix4(F.m).toArray()), UV = [cuv(cell, 0, 0), cuv(cell, 1, 0), cuv(cell, 1, 1), cuv(cell, 0, 1)];
+    for (const k of [0, 1, 2, 0, 2, 3]) { TX.pos.push(...P[k]); TX.uv.push(...UV[k]); }
+  };
+  // a half-disc window (centre uc, springing y0, radius r, at depth w) with a cell mapped over it (the leaded fanlight)
+  const tfan = (F, uc, y0, r, w, cell, n = 16) => {
+    const pt = (u, y) => new V3(u, y, w).applyMatrix4(F.m).toArray(), uvp = (u, y) => cuv(cell, (u - uc + r) / (2 * r), (y - y0) / r);
+    for (let i = 0; i < n; i++) {
+      const a0 = Math.PI * i / n, a1 = Math.PI * (i + 1) / n, q = [[uc, y0], [uc + Math.cos(a0) * r, y0 + Math.sin(a0) * r], [uc + Math.cos(a1) * r, y0 + Math.sin(a1) * r]];
+      for (const [u, y] of q) { TX.pos.push(...pt(u, y)); TX.uv.push(...uvp(u, y)); }
     }
-    // steps up to the bust, pedestal, bust (bronze) in a niche
-    for (let i = 0; i < 3; i++) addS(kit.box(2.2 - i * 0.3, 0.16 * (i + 1), 1.2 - i * 0.3, ENT_U, FL, -SK - NOTCH_D + 0.6 - i * 0.15 + 0.15));
-    const by = FL + 0.48, bz = -SK - NOTCH_D + 0.55;
-    addS(kit.box(0.55, 0.95, 0.5, ENT_U, by, bz));
-    addS(kit.box(0.7, 0.1, 0.6, ENT_U, by + 0.95, bz));
-    addG(kit.box(1.3, 2.0, 0.04, ENT_U, by + 0.6, -SK - NOTCH_D + 0.07));                     // dark niche back
-    // bronze bust, a little over life size
-    const hy = by + 1.05, bust = [];
-    bust.push(new THREE.SphereGeometry(0.34, 10, 6).scale(1.25, 0.6, 0.75).translate(0, 0.2, 0));   // shoulders
-    bust.push(kit.cyl(0.09, 0.11, 0.25, 0, 0.3, 0, 8));                                             // neck
-    bust.push(new THREE.SphereGeometry(0.15, 10, 8).scale(0.9, 1.15, 1).translate(0, 0.68, 0.02));  // head
-    bust.push(new THREE.SphereGeometry(0.11, 8, 6).scale(1, 1.1, 0.9).translate(0, 0.53, 0.07));    // beard
-    bust.push(kit.box(0.04, 0.07, 0.06, 0, 0.66, 0.17));                                            // the nose
-    for (const g of bust) addG(g.scale(1.3, 1.3, 1.3).translate(ENT_U, hy, bz));
-  }
+  };
+  // a solid-colour piece (box or any geometry, in frame F) in a colour cell
+  const tg = (F, geo, cell) => {
+    const g = (geo.index ? geo.toNonIndexed() : geo).applyMatrix4(F.m), P = g.attributes.position, [u, v] = cuv(cell, 0.5, 0.5);
+    for (let i = 0; i < P.count; i++) { TX.pos.push(P.getX(i), P.getY(i), P.getZ(i)); TX.uv.push(u, v); }
+  };
 
   // ---------------------------------------------------------------- limestone base, copper frieze
   S.push(kit.extrude(kit.offset(outer, 0.08), 0, FL, holes.map(h => kit.offset(h, -0.08))));
@@ -190,9 +195,11 @@ export function build(kit) {
     const L = F.L, us = bayCentres(L, cfg.n), holeList = [], gfSpans = [];
     const entIdx = cfg.entrance ? Math.floor(us.length / 2) : -1;
     if (cfg.entrance) us[entIdx] = cfg.entrance;
+    const dlist = cfg.doors || [];
+    for (const du of dlist) { cornerDoor(F, du); gfSpans.push([du - 1.9, du + 1.9]); }
     us.forEach((u, i) => {
       if (i === entIdx) return;
-      const porchHit = cfg.porch && u + 1.6 > cfg.porch[0] && u - 1.6 < cfg.porch[1];
+      const porchHit = (cfg.porch && u + 1.6 > cfg.porch[0] && u - 1.6 < cfg.porch[1]) || dlist.some(du => Math.abs(du - u) < 3.4);
       if (!porchHit) { holeList.push({ u, w: 3.0, y0: 1.85, y1: 4.5 }); groundBay(F, u); gfSpans.push([u - 1.65, u + 1.65]); }
       holeList.push({ u, w: WW, y0: W2[0], y1: W2[1] }, { u, w: WW, y0: W3[0], y1: W3[1] });
       upperBay(F, u);
@@ -227,11 +234,21 @@ export function build(kit) {
       const ul = uc + k * 3.35, wl = PJ + 1.55;
       s(fbox(0.95, 1.25, 1.9, ul, 0, PJ + 0.95));
       s(fbox(1.1, 0.12, 2.05, ul, 1.25, PJ + 0.97));
-      g(fbox(0.5, 0.35, 0.5, ul, 1.37, wl));
-      g(kit.cyl(0.07, 0.12, 2.1, ul, 1.72, wl, 8));
-      g(kit.cyl(0.18, 0.1, 0.25, ul, 3.75, wl, 8));
-      s(new THREE.SphereGeometry(0.22, 10, 6).scale(1, 1.3, 1).translate(ul, 4.25, wl));
-      g(kit.cyl(0.05, 0.12, 0.18, ul, 4.5, wl, 8));
+      // (photos: ornate dark-green bronze candelabra, a big globe on top and four small globes on curled arms)
+      const bz = (geo) => tg(F, geo, CELL.bronzeG), wh = (geo) => tg(F, geo, CELL.white);
+      bz(fbox(0.46, 0.28, 0.46, ul, 1.37, wl));
+      bz(kit.cyl(0.13, 0.21, 0.36, ul, 1.65, wl, 8));
+      bz(kit.cyl(0.055, 0.08, 1.5, ul, 2.0, wl, 8));
+      for (const yy of [2.55, 3.28]) bz(kit.cyl(0.1, 0.1, 0.07, ul, yy, wl, 8));
+      for (let j = 0; j < 4; j++) {
+        const a = Math.PI / 4 + j * Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a);
+        bz(new THREE.BoxGeometry(0.4, 0.035, 0.035).rotateY(-a).translate(ul + ca * 0.22, 3.18, wl + sa * 0.22));
+        bz(kit.cyl(0.02, 0.05, 0.16, ul + ca * 0.42, 3.18, wl + sa * 0.42, 6));
+        wh(new THREE.SphereGeometry(0.095, 7, 5).translate(ul + ca * 0.42, 3.43, wl + sa * 0.42));
+      }
+      bz(kit.cyl(0.13, 0.05, 0.2, ul, 3.55, wl, 8));
+      wh(new THREE.SphereGeometry(0.2, 10, 7).scale(1, 1.15, 1).translate(ul, 3.96, wl));
+      bz(kit.cyl(0.02, 0.06, 0.14, ul, 4.18, wl, 6));
     }
     upperBay(F, uc, true);
     const ex = (sh, w0, d) => { const geo = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false, curveSegments: 12 }); geo.translate(0, 0, w0); return geo; };
@@ -263,35 +280,107 @@ export function build(kit) {
     // fanlight + transom glass, leading bars
     {
       const R = AR, zg = -SK + 0.04;
-      g(fbox(2 * R, AS - 4.7, 0.04, uc, 4.7, zg));
-      g(new THREE.CircleGeometry(R, 12, 0, Math.PI).translate(uc, AS, zg + 0.02));
-      for (const k of [-0.5, 0.5]) s(fbox(0.08, R * 0.8 + AS - 4.7, 0.06, uc + k * R * 0.6, 4.7, zg + 0.05));
-      for (const a of [Math.PI / 6, Math.PI / 3, Math.PI / 2, 2 * Math.PI / 3, 5 * Math.PI / 6]) {
-        const bar = new THREE.BoxGeometry(0.06, R, 0.05); bar.translate(0, R / 2, 0); bar.rotateZ(a - Math.PI / 2); bar.translate(uc, AS, zg + 0.06); s(bar);
-      }
+      tfan(F, uc, AS, R, zg + 0.02, CELL.fan);                                                // leaded diamond panes
+      for (const k of [-0.5, 0.5]) s(fbox(0.08, R * 0.8, 0.06, uc + k * R * 0.6, AS, zg + 0.05));
       s(fbox(2 * R, 0.08, 0.06, uc, AS - 0.04, zg + 0.05));
-      for (const k of [-1, 0, 1]) s(fbox(0.07, AS - 4.7, 0.06, uc + k * 1.47, 4.7, zg + 0.05));
-      // three door pairs: outer pairs closed, centre pair standing open into the foyer
-      const DT = 4.2;
-      for (const k of [-1, 1]) {
-        b(fbox(0.16, DT - FL, 0.2, uc + k * 0.68, FL, -SK + 0.1));
-        b(fbox(0.16, DT - FL, 0.2, uc + k * 2.12, FL, -SK + 0.1));
-        g(fbox(1.28, 2.1, 0.04, uc + k * 1.4, FL + 0.75, -SK + 0.15));
-        b(fbox(1.32, 0.75, 0.08, uc + k * 1.4, FL, -SK + 0.13));
-        b(fbox(1.32, 0.2, 0.08, uc + k * 1.4, DT - 0.35, -SK + 0.13));
-        // open leaf: hinged at the centre-door jamb, swung ~75 deg inward
-        const leaf = new THREE.BoxGeometry(0.6, DT - FL - 0.2, 0.06); leaf.translate(-k * 0.3, (DT - FL - 0.2) / 2, 0);
-        leaf.rotateY(-k * 1.3); leaf.translate(uc + k * 0.6, FL, -SK - 0.05); g(leaf);
+      // the doors (photos): a copper frame, four glazed leaves (single, double, single) and above them a copper lattice
+      // transom in three panels with an oval medallion; the frieze over the lintel has a Greek key
+      const DT = 4.2, DH = 3.55, wd = -SK + 0.12;
+      for (const [u0, u1] of [[uc - 2.2, uc - 1.12], [uc - 1.0, uc + 1.0], [uc + 1.12, uc + 2.2]]) {
+        const dbl = u1 - u0 > 1.5, leaves = dbl ? [[u0, (u0 + u1) / 2], [(u0 + u1) / 2, u1]] : [[u0, u1]];
+        for (const [a2, b2] of leaves) {
+          g(fbox(b2 - a2 - 0.2, DH - FL - 0.75, 0.03, (a2 + b2) / 2, FL + 0.55, wd - 0.02));
+          tg(F, fbox(0.1, DH - FL, 0.07, a2 + 0.05, FL, wd), CELL.copper); tg(F, fbox(0.1, DH - FL, 0.07, b2 - 0.05, FL, wd), CELL.copper);
+          tg(F, fbox(b2 - a2 - 0.2, 0.42, 0.07, (a2 + b2) / 2, FL, wd), CELL.copper);
+          tg(F, fbox(b2 - a2 - 0.2, 0.22, 0.07, (a2 + b2) / 2, DH - 0.22, wd), CELL.copper);
+          tg(F, fbox(0.03, 0.42, 0.05, b2 - (b2 > uc ? b2 - a2 - 0.16 : 0.16), FL + 0.95, wd + 0.06), CELL.oakD);    // pull
+        }
       }
-      b(fbox(2 * R, 0.15, 0.2, uc, DT - 0.05, -SK + 0.1));                                     // transom bar
+      for (const u of [uc - 2.18, uc - 1.06, uc + 1.06, uc + 2.18]) tg(F, fbox(0.12, DT - FL, 0.1, u, FL, wd - 0.01), CELL.copper);
+      tg(F, fbox(2 * R, 0.12, 0.1, uc, DH, wd - 0.01), CELL.copper);
+      tg(F, fbox(2 * R, 0.12, 0.1, uc, DT - 0.12, wd - 0.01), CELL.copper);
+      for (const [u0, u1] of [[uc - 2.12, uc - 1.12], [uc - 1.0, uc + 1.0], [uc + 1.12, uc + 2.12]]) tq(F, u0, u1, DH + 0.12, DT - 0.12, wd + 0.035, CELL.lattice);
+      tq(F, uc - 0.26, uc + 0.26, DH - 0.18, DH + 0.46, wd + 0.075, CELL.medal);
+      // the lintel's face and the Greek-key frieze between it and the fanlight
+      s(fbox(2 * R, AS - 4.7, 0.22, uc, 4.7, -SK + 0.11));
+      tq(F, uc - R, uc + R, 4.95, 5.35, -SK + 0.225, CELL.key);
+      tq(F, uc - R, uc + R, 4.3, 4.6, 0.154, CELL.key);
     }
-    // steps (landing + four treads) between the cheek pedestals
-    const NST = 5, RISE = FL / NST, RUN = 0.38;
-    for (let k = 0; k < NST; k++) s(kit.box(5.6, FL - k * RISE, PJ + k * RUN + 0.3, uc, 0, (PJ + k * RUN - 0.3) / 2));
-    // colliders: piers, pedestals/steps block
-    const [px, pz] = F.P(uc, PJ / 2 + 0.6);
-    kit.collideBox(px, pz, PW + 0.4, PJ + 1.4 + 2.0, F.ang, 1.2);
-    for (const k of [-1, 1]) { const [qx, qz] = F.P(uc + k * 3.35, PJ + 1.55); kit.collideCircle(qx, qz, 0.6, 5); }
+    // steps: the top landing and six granite risers of 0.19 between the cheek pedestals, walked up to the doors (the
+    // drawn ground rises step by step: raised strips, no colliders)
+    const NST = 6, RISE = FL / NST, RUN = 0.35, W0 = 0.6;
+    for (let k = 0; k < NST; k++) {
+      const h = FL - k * RISE, wf = W0 + k * RUN;
+      s(kit.box(5.6, h, wf + 0.3, uc, 0, (wf - 0.3) / 2));
+      stepUp(F, uc - 2.8, uc + 2.8, k ? wf - RUN : -0.3, wf, h);
+    }
+    // the incised name in the frieze, the cartouche dates (as photographed)
+    tq(F, uc - 2.3, uc + 2.3, 8.6, 9.0, PJ + 0.345, CELL.name);
+    for (const [k, cell] of [[-1, CELL.ad1], [1, CELL.ad2]]) tq(F, uc + k * (PW / 2 - PRW / 2) - 0.3, uc + k * (PW / 2 - PRW / 2) + 0.3, 7.3, 7.9, PJ + 0.245, cell);
+    // colliders: brick piers, cheek pedestals with the lamp standards
+    for (const k of [-1, 1]) {
+      const [qx, qz] = F.P(uc + k * (PW / 2 - PRW / 2), PJ / 2); kit.collideBox(qx, qz, PRW, PJ + 0.4, F.ang, 6);
+      const [lx, lz] = F.P(uc + k * 3.35, PJ + 0.95); kit.collideBox(lx, lz, 0.95, 1.9, F.ang, 5);
+    }
+  }
+
+  // ---------------------------------------------------------------- the four corner entrances (photo: a zaruka 2012 view)
+  function cornerDoor(F, u, porch = true) {
+    const s = L_(F, S), b = L_(F, B), g = L_(F, G), c = (geo, cell) => tg(F, geo, cell);
+    const OW = 2.7, OH = 3.45, TH = porch ? 0.36 : 0.15, D = 1.15, wf = 0.16;
+    if (porch) {
+    // a deep terracotta-lined porch: carved jambs (front and reveals), a carved head with a coffered soffit; above it
+    // the brick flat arch, then carved scroll consoles carrying a projecting terracotta lintel under the belt course
+    const LY = BELT0 - 0.3;
+    for (const k of [-1, 1]) {
+      const uj = u + k * (OW / 2 + 0.18);
+      s(fbox(0.36, OH, D, uj, 0, D / 2));
+      tq(F, uj - 0.15, uj + 0.15, 0.25, OH - 0.05, D + 0.004, CELL.carve);
+      const ur = u + k * (OW / 2 + 0.002), w0 = wf + 0.12, w1 = D - 0.05;
+      tqP(F, k > 0 ? [[ur, 0.3, w0], [ur, 0.3, w1], [ur, OH - 0.08, w1], [ur, OH - 0.08, w0]] : [[ur, 0.3, w1], [ur, 0.3, w0], [ur, OH - 0.08, w0], [ur, OH - 0.08, w1]], CELL.carve);
+    }
+    s(fbox(OW + 0.72, 0.4, D, u, OH, D / 2));
+    tq(F, u - OW / 2 - 0.3, u + OW / 2 + 0.3, OH + 0.12, OH + 0.34, D + 0.004, CELL.egg);
+    tqP(F, [[u - OW / 2, OH - 0.004, wf + 0.1], [u + OW / 2, OH - 0.004, wf + 0.1], [u + OW / 2, OH - 0.004, D], [u - OW / 2, OH - 0.004, D]], CELL.egg);
+    b(fbox(OW + 0.72, LY - OH - 0.4, 0.08, u, OH + 0.4, 0.04));
+    s(fbox(OW + 2.1, 0.26, 0.62, u, LY, 0.31));
+    tq(F, u - OW / 2 - 1.0, u + OW / 2 + 1.0, LY + 0.04, LY + 0.22, 0.624, CELL.egg);
+    for (const k of [-1, 1]) {
+      const uc2 = u + k * (OW / 2 + 0.72);
+      s(fbox(0.44, 0.16, 0.56, uc2, LY - 0.16, 0.28));
+      s(fbox(0.34, 0.95, 0.42, uc2, LY - 1.11, 0.21));
+      s(fbox(0.24, 0.22, 0.26, uc2, LY - 1.33, 0.13));
+      tq(F, uc2 - 0.15, uc2 + 0.15, LY - 1.3, LY - 0.18, 0.424, CELL.console);
+    }
+    // the landing and one step
+    s(kit.box(OW + 1.3, TH, D + 0.55, u, 0, (D + 0.55) / 2));
+    s(kit.box(OW + 1.3, TH / 2, D + 0.9, u, 0, (D + 0.9) / 2));
+    } else { s(kit.box(OW + 0.4, TH, 1.0, u, 0, 0.5)); stepUp(F, u - OW / 2, u + OW / 2, 0, 1.0, TH); }
+    // the copper frame with sidelights and transom, the oak double doors, the medallion, the globe lamp
+    const yT0 = 2.72, yT1 = 2.96, yH = OH - 0.02;
+    for (const x of [-1.33, -0.88, 0.88, 1.33]) c(fbox(0.1, yH - TH, 0.09, u + x, TH, wf), CELL.copper);
+    for (const x of [-0.88, 0.88]) c(fbox(0.08, yH - yT1, 0.09, u + x * 0.0 + x, yT1, wf), CELL.copper);
+    c(fbox(2.76, yT1 - yT0, 0.1, u, yT0, wf + 0.005), CELL.copper);
+    c(fbox(2.76, 0.1, 0.1, u, yH - 0.1, wf), CELL.copper);
+    tq(F, u - 1.3, u + 1.3, yT0 + 0.05, yT1 - 0.05, wf + 0.056, CELL.key);
+    tq(F, u - 0.17, u + 0.17, yT0 - 0.08, yT1 + 0.12, wf + 0.07, CELL.medal);
+    for (const k of [-1, 1]) {
+      c(fbox(0.36, 0.5, 0.06, u + k * 1.105, TH, wf), CELL.copper);
+      g(fbox(0.36, yT0 - TH - 0.55, 0.03, u + k * 1.105, TH + 0.52, wf - 0.01));
+      g(fbox(0.86, yH - yT1 - 0.1, 0.03, u + k * 0.44 * 0 + k * 0.44, yT1, wf - 0.01));
+      c(fbox(0.82, yT0 - TH, 0.06, u + k * 0.43, TH, wf - 0.005), k < 0 ? CELL.oak : CELL.oakD);
+      g(fbox(0.56, 1.45, 0.02, u + k * 0.43, TH + 0.85, wf + 0.03));
+    }
+    g(fbox(0.36 * 2 + 0.0, yH - yT1 - 0.1, 0.03, u, yT1, wf - 0.012));
+    for (const k of [-1, 1]) g(fbox(0.36, yH - yT1 - 0.1, 0.03, u + k * 1.105, yT1, wf - 0.01));
+    if (!porch) { c(fbox(OW + 0.1, 0.14, 0.12, u, OH - 0.04, wf), CELL.copper); for (const k of [-1, 1]) c(fbox(0.14, OH - TH, 0.12, u + k * (OW / 2), TH, wf), CELL.copper); return; }
+    tg(F, new THREE.SphereGeometry(0.16, 9, 6).translate(u, OH - 0.42, D * 0.5), CELL.white);         // the white globe pendant
+    tg(F, kit.cyl(0.05, 0.03, 0.06, u, OH - 0.27, D * 0.5, 6), CELL.bronzeG);
+    tg(F, kit.cyl(0.012, 0.012, 0.22, u, OH - 0.22, D * 0.5, 4), CELL.bronzeG);
+    // colliders: the jambs (the landing and the step are walked up)
+    for (const k of [-1, 1]) { const [x, z] = F.P(u + k * (OW / 2 + 0.18), D / 2); kit.collideBox(x, z, 0.36, D, F.ang, 3.6); }
+    stepUp(F, u - OW / 2 - 0.65, u + OW / 2 + 0.65, D + 0.55, D + 0.9, TH / 2);
+    stepUp(F, u - OW / 2 - 0.65, u + OW / 2 + 0.65, 0, D + 0.55, TH);
   }
 
   // ---------------------------------------------------------------- west carriage porch (Wright Street)
@@ -321,6 +410,8 @@ export function build(kit) {
 
   // ---------------------------------------------------------------- lay out every outer edge
   const n = outer.length, corners = new Set([NE, SE, SW, NW]);
+  // the corner doors (2-5): on the outer edge they sit on, by their distance along it
+  const cornerAt = (F) => DOORS.slice(2).map(([x, z]) => { const u = F.U(x, z), [px, pz] = F.P(u, 0); return Math.hypot(px - x, pz - z) < 1.5 && u > 1.6 && u < F.L - 1.6 ? u : null; }).filter(u => u !== null);
   for (let i = 0; i < n; i++) {
     const a = outer[i], b = outer[(i + 1) % n];
     const F = frameOf(a, b);
@@ -329,15 +420,16 @@ export function build(kit) {
     const isCorner = (pt) => [...corners].some(c => Math.hypot(c[0] - pt[0], c[1] - pt[1]) < 0.05);
     const cfgCorners = [isCorner(F.P(0, 0)), isCorner(F.P(F.L, 0))];
     if (isEast) {
-      facade(F, { n: 11, entrance: ENT_U, corners: cfgCorners });
+      facade(F, { n: 11, entrance: ENT_U, corners: cfgCorners, doors: cornerAt(F) });
       entrance(F, ENT_U);
     } else if (F.L > 30 && Math.abs(a[0] - b[0]) < 3) {
       // west middle segment: carriage porch on the drive at its centre
-      const pu = F.L / 2;
-      facade(F, { porch: [pu - 4.7, pu + 4.7], corners: cfgCorners });
+      const pu = Math.max(5, Math.min(F.L - 5, F.U(DOORS[1][0], DOORS[1][1])));   // over the west door (door 1)
+      facade(F, { porch: [pu - 4.7, pu + 4.7], corners: cfgCorners, doors: cornerAt(F) });
       porch(F, pu);
+      cornerDoor(F, pu, false);                                                               // the west doors
     } else {
-      facade(F, { n: F.L > 50 ? 10 : undefined, corners: cfgCorners });
+      facade(F, { n: F.L > 50 ? 10 : undefined, corners: cfgCorners, doors: cornerAt(F) });
     }
   }
 
@@ -382,7 +474,52 @@ export function build(kit) {
   // verdigris copper (frieze, plaques, brackets, eave) below ~16.2 m, weathered grey-green roof above
   const copper = kit.material({ color: '#5b9482', top: '#5d6865', kind: 5, y0: 16.1, y1: 16.5, rough: 0.62, metal: 0.3 });
   group.add(kit.merge(B, brick), kit.merge(S, terra), kit.merge(G, glass), kit.merge(M, copper));
+  // the atlas: lettering cut in cream terracotta (a shadowed cut with a lit lower lip), the copper lattice, colours
+  const cv = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+  if (cv && TX.pos.length) {
+    cv.width = AW; cv.height = AH; const g2 = cv.getContext('2d');
+    const serif = (px) => `500 ${px}px "Trajan Pro", Optima, "Hoefler Text", Georgia, "Times New Roman", serif`;
+    const cut = (txt, x, y, w, px, spacing) => {
+      g2.font = serif(px); g2.textBaseline = 'middle';
+      const ws = [...txt].map(ch => g2.measureText(ch).width), tw = ws.reduce((p, q) => p + q, 0), sp = spacing ?? (w - tw) / Math.max(1, txt.length - 1);
+      let xx = x + (w - tw - sp * (txt.length - 1)) / 2;
+      [...txt].forEach((ch, i) => { g2.fillStyle = 'rgba(246,240,226,0.95)'; g2.fillText(ch, xx + 1.5, y + 2.5); g2.fillStyle = 'rgba(112,104,90,0.97)'; g2.fillText(ch, xx, y); xx += ws[i] + sp; });
+    };
+    { const [x, y, w, h] = CELL.name; cut('LINCOLN · HALL', x + 24, y + h / 2, w - 48, 68); }
+    for (const [cell, yr] of [[CELL.ad1, '1809'], [CELL.ad2, '1865']]) { const [x, y, w, h] = cell; cut('AD', x + 30, y + h * 0.33, w - 60, 34); cut(yr, x + 14, y + h * 0.66, w - 28, 36); }
+    { const [x, y, w, h] = CELL.lattice; g2.save(); g2.beginPath(); g2.rect(x, y, w, h); g2.clip(); g2.fillStyle = '#15191b'; g2.fillRect(x, y, w, h); g2.strokeStyle = '#c4927c'; g2.lineWidth = 3; for (let k = -h; k < w; k += 16) { g2.beginPath(); g2.moveTo(x + k, y); g2.lineTo(x + k + h, y + h); g2.moveTo(x + k + h, y); g2.lineTo(x + k, y + h); g2.stroke(); } g2.lineWidth = 6; g2.strokeRect(x + 3, y + 3, w - 6, h - 6); g2.restore(); }
+    { const [x, y, w, h] = CELL.key; g2.fillStyle = '#ded6c3'; g2.fillRect(x, y, w, h); g2.strokeStyle = '#8f8676'; g2.lineWidth = 3; for (let k = 0; k < w; k += 24) { g2.beginPath(); g2.moveTo(x + k, y + h - 6); g2.lineTo(x + k, y + 6); g2.lineTo(x + k + 16, y + 6); g2.lineTo(x + k + 16, y + h - 12); g2.lineTo(x + k + 8, y + h - 12); g2.lineTo(x + k + 8, y + 13); g2.stroke(); } }
+    for (const [cell, col] of [[CELL.copper, '#c4927c'], [CELL.oak, '#9a6a3c'], [CELL.oakD, '#5e3c24']]) { g2.fillStyle = col; g2.fillRect(...cell); }
+    { const [x, y, w, h] = CELL.medal; g2.fillStyle = '#c4927c'; g2.beginPath(); g2.ellipse(x + w / 2, y + h / 2, w / 2 - 2, h / 2 - 2, 0, 0, Math.PI * 2); g2.fill(); g2.fillStyle = '#9c6a57'; g2.beginPath(); g2.ellipse(x + w / 2, y + h / 2, w / 2 - 10, h / 2 - 12, 0, 0, Math.PI * 2); g2.fill(); g2.fillStyle = '#d8ab96'; g2.beginPath(); g2.ellipse(x + w / 2 - 3, y + h / 2 - 4, w / 4, h / 4, 0, 0, Math.PI * 2); g2.fill(); }
+    { // the fanlight: dark panes in a diamond lattice of light leading
+      const [x, y, w, h] = CELL.fan; const gr = g2.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#2a3539'); gr.addColorStop(1, '#161d21'); g2.fillStyle = gr; g2.fillRect(x, y, w, h);
+      g2.save(); g2.beginPath(); g2.rect(x, y, w, h); g2.clip(); g2.strokeStyle = '#a9b1b3'; g2.lineWidth = 2.5;
+      for (let k = -2 * h; k < w + 2 * h; k += 44) { g2.beginPath(); g2.moveTo(x + k, y + h); g2.lineTo(x + k + h * 0.62, y); g2.moveTo(x + k, y + h); g2.lineTo(x + k - h * 0.62, y); g2.stroke(); }
+      g2.restore();
+    }
+    { // carved terracotta: a leaf scroll running up a strip, fillets either side
+      const [x, y, w, h] = CELL.carve; g2.fillStyle = '#e4dcc8'; g2.fillRect(x, y, w, h); g2.fillStyle = '#c9bea4'; g2.fillRect(x + 6, y, 4, h); g2.fillRect(x + w - 10, y, 4, h);
+      g2.strokeStyle = '#a99c80'; g2.lineWidth = 4; for (let k = 0; k < h; k += 48) { g2.beginPath(); g2.moveTo(x + w / 2, y + k); g2.bezierCurveTo(x + w - 18, y + k + 12, x + w - 18, y + k + 36, x + w / 2, y + k + 48); g2.stroke(); g2.beginPath(); g2.arc(x + 28, y + k + 24, 9, 0, Math.PI * 2); g2.stroke(); }
+      g2.strokeStyle = '#f6f0e2'; g2.lineWidth = 2; for (let k = 0; k < h; k += 48) { g2.beginPath(); g2.arc(x + 27, y + k + 22, 9, Math.PI, Math.PI * 1.6); g2.stroke(); }
+    }
+    { // egg and dart
+      const [x, y, w, h] = CELL.egg; g2.fillStyle = '#ddd4bf'; g2.fillRect(x, y, w, h); g2.fillStyle = '#b4a888'; g2.fillRect(x, y, w, 5); g2.fillRect(x, y + h - 5, w, 5);
+      for (let k = 0; k < w; k += 24) { g2.fillStyle = '#a99c80'; g2.beginPath(); g2.ellipse(x + k + 12, y + h / 2, 8, 14, 0, 0, Math.PI * 2); g2.fill(); g2.fillStyle = '#efe8d8'; g2.beginPath(); g2.ellipse(x + k + 12, y + h / 2 - 1, 6, 11, 0, 0, Math.PI * 2); g2.fill(); g2.fillStyle = '#9a8d72'; g2.fillRect(x + k, y + 10, 2, h - 20); }
+    }
+    { // the console's face: a volute at the top, acanthus down the front, a small scroll at the foot
+      const [x, y, w, h] = CELL.console; g2.fillStyle = '#e2d9c4'; g2.fillRect(x, y, w, h); g2.strokeStyle = '#a3967a'; g2.lineWidth = 4;
+      for (const [cy, r] of [[y + 22, 16], [y + h - 18, 10]]) { g2.beginPath(); for (let t = 0; t < 12; t += 0.2) { const rr = r * (1 - t / 13); g2.lineTo(x + w / 2 + Math.cos(t) * rr, cy + Math.sin(t) * rr); } g2.stroke(); }
+      g2.fillStyle = '#c3b799'; for (let k = 0; k < 4; k++) { g2.beginPath(); g2.ellipse(x + w / 2, y + 56 + k * 20, 16 - k * 2, 9, 0, 0, Math.PI); g2.fill(); }
+    }
+    for (const [cell, col] of [[CELL.white, '#fbf8f1'], [CELL.bronzeG, '#2e4a3d']]) { g2.fillStyle = col; g2.fillRect(...cell); }
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(TX.pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(TX.uv, 2)); geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, fogify(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, metalness: 0.15, alphaTest: 0.4 })));
+    mesh.castShadow = false; mesh.receiveShadow = true; group.add(mesh);
+  }
 
-  const [ix, iz] = east.P(ENT_U, 4.8);
-  return { object: group, interact: [{ id: 'lincoln', x: ix, z: iz, r: 4, label: "Step inside and rub Lincoln's nose" }] };
+  // the journal's "rub Lincoln's nose" target sits at the east door (the nose itself is inside: walk in through a door)
+  const [ix, iz] = east.P(ENT_U, 0.4);
+  return { object: group, interact: [{ id: 'lincoln', x: ix, z: iz, r: 0, label: "Enter Lincoln Hall and rub Lincoln's nose" }] };
 }

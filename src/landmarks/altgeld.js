@@ -3,6 +3,13 @@
 // red clay-tile roofs, a slate-capped polygonal corner turret, and the 40 m tower at the north-east corner of the
 // north entrance pavilion ("LAW BUILDING" over the arch). The later south wings are lighter tan stone.
 // Massing follows OSM way 220347991; heights and details from ground-level photos (see report).
+// Lettering, all as photographed (Wikimedia Commons DSC09097/DSC09098, UIHistories): "LAW BUILDING" carved in the belt
+// course over the north arch, the gilt "MATHEMATICS" on the dark fanlight with the hanging lantern, the address "1409"
+// on the jamb, and the bronze memorial plaque to John Peter Altgeld beside the arch. Doors that work inside: the north
+// arch (Green St), the accessible entrance in the stair turret on the north-west courtyard corner, and the east doors
+// up a flight of steps on the south wing (the Quad side), from the facility floor plans.
+import { fogify } from '../env.js';
+import { raisedStrip } from '../surface.js';
 const ID = 'w220347991';
 
 export const meta = {
@@ -19,8 +26,9 @@ export function build(kit) {
     tile: kit.material({ color: '#c45f3f', kind: 6, rough: 0.7 }),
     glass: kit.material({ color: '#27323a', kind: 4 }),
     sash: kit.material({ color: '#e6e1d6', kind: 2 }),   // white-painted window frames (see the photos)
+    oak: kit.material({ color: '#6a4528', kind: 2, rough: 0.6 }),   // the varnished oak doors
   };
-  const G = { stone: [], tan: [], tile: [], glass: [], sash: [] };
+  const G = { stone: [], tan: [], tile: [], glass: [], sash: [], oak: [] };
   const UP = new THREE.Vector3(0, 1, 0);
 
   // ------------------------------------------------------------ helpers
@@ -160,14 +168,17 @@ export function build(kit) {
   // A: west range of the 1897 block (Wright St side)
   facade([-126.6, -240.25], [-113.2, -240.25], N, 0, EA, storeys(bays(-126.6, -113.6, 4), rowsA), { bands: bandsA });
   facade([-126.6, -240.25], [-126.6, -225.1], W, 0, EA, storeys(bays(-240.25, -225.1, 5), rowsA), { bands: bandsA });
-  facade([-126.6, -225.1], [-114.4, -225.1], S, 0, EA, storeys(bays(-126.6, -114.6, 4), rowsA), { bands: bandsA });
+  facade([-126.6, -225.1], [-110.6, -225.1], S, 0, EA, storeys(bays(-126.6, -114.6, 4), rowsA), { bands: bandsA });
   // C: north-east block east of the tower
   facade([-86.35, -238.7], [-76.05, -238.7], N, 0, EA, storeys(bays(-86.0, -76.05, 3), rowsA), { bands: bandsA });
   facade([-76.05, -238.7], [-76.05, -225.4], E, 0, EA, storeys(bays(-238.7, -225.4, 4), rowsA), { bands: bandsA });
   facade([-81.55, -225.4], [-76.05, -225.4], S, 0, EA, storeys(bays(-81.55, -76.05, 1), rowsA), { bands: bandsA });
   // D: the big south wing (later additions, lighter tan stone, four storeys)
   const tanO = { mat: 'tan', bands: bandsD.map(b => [...b, 'tan']) };
-  facade([-81.55, -225.4], [-81.55, -188.3], E, 0, ED, storeys(bays(-225.4, -188.3, 11), rowsD), tanO);
+  const eastZ = -200.9;
+  const dEast = storeys(bays(-225.4, -188.3, 11), rowsD).filter(op => !(Math.abs(op.c - eastZ) < 1.2 && op.y < 5));
+  dEast.push({ c: eastZ, y: 1.4, h: 3.1, w: 1.7, type: 'arch', ring: 0.3, glass: false });
+  facade([-81.55, -225.4], [-81.55, -188.3], E, 0, ED, dEast, tanO);
   facade([-110.4, -188.3], [-81.55, -188.3], S, 0, ED, storeys(bays(-110.4, -81.55, 9), rowsD), tanO);
   const secretZ = -206.0;
   const dWest = storeys(bays(-222.0, -199.55, 7), rowsD).filter(op => !(Math.abs(op.c - secretZ) < 1.8 && op.y < 1));
@@ -188,8 +199,8 @@ export function build(kit) {
   // ------------------------------------------------------------ north entrance pavilion (gable, "LAW BUILDING")
   const gx0 = -107.6, gx1 = -95.0, gcx = (gx0 + gx1) / 2, GAP = 20.0;
   const gOps = [
-    { c: -100.9, y: 0, h: 5.6, w: 2.7, type: 'arch', ring: 0.95 },             // entrance
-    { c: -104.95, y: 2.0, h: 2.6, w: 1.2, type: 'arch', ring: 0.55 },
+    { c: -100.9, y: 0, h: 5.6, w: 2.7, type: 'arch', ring: 0.95, glass: false },   // entrance (doors and fanlight below)
+    { c: -104.95, y: 2.9, h: 2.2, w: 1.1, type: 'arch', ring: 0.5 },          // the small arched window, the plaque under it
     { c: -97.4, y: 1.9, h: 2.2, w: 1.0, type: 'rect' },
     { c: -97.45, y: 8.3, h: 3.9, w: 2.35, type: 'arch', ring: 0.5, mullion: 1 },
     { c: gcx, y: 8.3, h: 3.9, w: 2.35, type: 'arch', ring: 0.5, mullion: 1 },
@@ -219,8 +230,30 @@ export function build(kit) {
   // entrance steps and doors
   for (let i = 0; i < 5; i++) G.tan.push(kit.box(4.4, 0.17 * (5 - i), 0.36, -100.9, 0, -245.2 - 0.18 - 0.36 * i));
   G.tan.push(kit.box(0.5, 1.05, 2.1, -103.35, 0, -246.2), kit.box(0.5, 1.05, 2.1, -98.45, 0, -246.2));
-  kit.collideBox(-100.9, -246.2, 5.4, 2.0, 0, 1.2);
-  G.stone.push(kit.box(2.6, 3.4, 0.12, -100.9, 0, -245.2 + 0.4));                // dark wood double door (in shade)
+  // the steps are walked on (raised strips: the walking plane stays flat outdoors); only the cheek blocks stop you
+  for (let i = 0; i < 5; i++) raisedStrip(-102.92, -245.38 - 0.36 * i, -98.88, -245.38 - 0.36 * i, 0.18, 0.17 * (5 - i));
+  for (const x of [-103.35, -98.45]) kit.collideBox(x, -246.2, 0.5, 2.1, 0, 1.05);
+  {
+    // the arch's doors (set back in the reveal): two glazed oak leaves, narrow sidelights, an oak transom, the fanlight
+    const zd = -245.2 + 0.47, x0 = -102.2, x1 = -99.6, cx = -100.9;
+    G.oak.push(kit.box(x1 - x0, 0.14, 0.16, cx, 3.0, zd), kit.box(x1 - x0, 0.12, 0.16, cx, 4.13, zd));
+    for (const xb of [x0 + 0.05, cx - 0.45, cx + 0.45, x1 - 0.05]) G.oak.push(kit.box(0.1, 1.0, 0.14, xb, 3.14, zd));
+    G.glass.push(new THREE.PlaneGeometry(x1 - x0, 1.0).rotateY(Math.PI).translate(cx, 3.64, zd + 0.02));
+    G.stone.push(kit.box(x1 - x0 + 0.1, 5.7, 0.1, cx, 0, zd + 0.3));               // the dark vestibule behind
+    for (const [a, b] of [[x0, x0 + 0.32], [x1 - 0.32, x1], [cx - 0.98, cx - 0.02], [cx + 0.02, cx + 0.98]]) {
+      const w = b - a, c = (a + b) / 2;
+      G.oak.push(kit.box(0.08, 3.0, 0.14, a + 0.04, 0, zd), kit.box(0.08, 3.0, 0.14, b - 0.04, 0, zd));
+      G.oak.push(kit.box(w, 0.1, 0.14, c, 0, zd), kit.box(w, 0.12, 0.14, c, 2.88, zd));
+      if (w > 0.5) { G.oak.push(kit.box(w, 0.7, 0.1, c, 0.1, zd)); G.oak.push(kit.box(w, 0.08, 0.12, c, 0.8, zd)); }
+      G.glass.push(new THREE.PlaneGeometry(w - 0.12, w > 0.5 ? 2.0 : 2.75).rotateY(Math.PI).translate(c, w > 0.5 ? 1.86 : 1.5, zd - 0.08));
+    }
+    G.stone.push(kit.box(0.04, 0.2, 0.04, cx - 0.12, 1.3, zd - 0.1), kit.box(0.04, 0.2, 0.04, cx + 0.12, 1.3, zd - 0.1));   // pulls
+    // the hanging lantern (the class of 1905's) on its chain under the arch
+    G.stone.push(kit.box(0.03, 0.75, 0.03, cx, 5.0, -245.2 + 0.1));
+    G.stone.push(kit.box(0.36, 0.06, 0.36, cx, 4.98, -245.2 + 0.1), kit.box(0.3, 0.05, 0.3, cx, 4.45, -245.2 + 0.1));
+    G.glass.push(kit.box(0.26, 0.48, 0.26, cx, 4.5, -245.2 + 0.1));
+    G.stone.push(new THREE.CylinderGeometry(0.0, 0.24, 0.2, 4).rotateY(Math.PI / 4).translate(cx, 5.14, -245.2 + 0.1));
+  }
 
   // ------------------------------------------------------------ north-west polygonal turret (slate cap)
   {
@@ -247,9 +280,10 @@ export function build(kit) {
     }
   }
 
-  // ------------------------------------------------------------ south-west stair turret (red tile cap) at the courtyard corner
+  // ------------------------------------------------------------ the stair turret (red tile cap) at the courtyard corner, with the
+  // accessible entrance (automatic doors) in its west face, where the floor plan puts it
   {
-    const cx = -112.35, cz = -223.0, r = 2.3, top = EA + 1.4;
+    const cx = -109.0, cz = -223.6, r = 2.3, top = EA + 1.4;
     G.stone.push(new THREE.CylinderGeometry(r, r, top, 8).rotateY(Math.PI / 8).translate(cx, top / 2, cz));
     G.stone.push(new THREE.CylinderGeometry(r + 0.3, r + 0.15, 0.5, 8).rotateY(Math.PI / 8).translate(cx, top - 0.1, cz));
     G.stone.push(new THREE.CylinderGeometry(r + 0.12, r + 0.12, 0.3, 8).rotateY(Math.PI / 8).translate(cx, 10.4, cz));
@@ -258,7 +292,35 @@ export function build(kit) {
     for (const [a, y, h] of [[-Math.PI * 0.75, 3.2, 1.6], [-Math.PI * 0.5, 6.8, 1.6], [-Math.PI * 0.25, 11.2, 1.4], [-Math.PI * 0.75, 11.2, 1.4], [Math.PI, 6.8, 1.6]]) {
       G.glass.push(new THREE.PlaneGeometry(0.55, h).rotateY(a).translate(cx + Math.sin(a) * (apo + 0.02), y + h / 2, cz + Math.cos(a) * (apo + 0.02)));
     }
-    kit.collideCircle(cx, cz, r, top);
+    // the doorway: a stone surround, a dark recess, the aluminium frame of the sliding glass doors
+    const xf = cx - apo - 0.02, dw = 1.4, dh = 2.45;
+    G.tan.push(kit.box(0.2, 0.3, dw + 0.5, xf - 0.05, dh, cz), kit.box(0.2, dh, 0.22, xf - 0.05, 0, cz - dw / 2 - 0.11), kit.box(0.2, dh, 0.22, xf - 0.05, 0, cz + dw / 2 + 0.11));
+    G.stone.push(kit.box(0.04, dh, dw, xf + 0.02, 0, cz));
+    G.sash.push(kit.box(0.06, 0.1, dw, xf - 0.02, dh - 0.1, cz), kit.box(0.06, dh, 0.06, xf - 0.02, 0, cz), kit.box(0.06, dh, 0.06, xf - 0.02, 0, cz - dw / 2 + 0.03), kit.box(0.06, dh, 0.06, xf - 0.02, 0, cz + dw / 2 - 0.03));
+    G.glass.push(new THREE.PlaneGeometry(dw - 0.1, dh - 0.15).rotateY(-Math.PI / 2).translate(xf - 0.03, (dh - 0.15) / 2, cz));
+    G.stone.push(kit.box(1.4, 0.04, 2.0, xf - 0.7, 0, cz));
+    kit.collideBox(cx, cz - 1.55, 4.6, 1.5, 0, top); kit.collideBox(cx, cz + 1.55, 4.6, 1.5, 0, top);
+    kit.collideBox(cx + 0.9, cz, 2.8, 1.7, 0, top);
+  }
+
+  // ------------------------------------------------------------ the east doors on the south wing, up a flight of steps
+  {
+    const x = -81.55, z = eastZ, YD = 1.4;
+    G.tan.push(kit.box(1.0, YD, 2.5, x + 0.5, 0, z));
+    for (let i = 1; i <= 8; i++) G.tan.push(kit.box(0.3, YD - 0.175 * i, 2.5, x + 1.0 + 0.3 * (i - 1) + 0.15, 0, z));
+    raisedStrip(x + 0.5, z - 0.75, x + 0.5, z + 0.75, 0.5, YD);
+    for (let i = 1; i <= 8; i++) raisedStrip(x + 1.15 + 0.3 * (i - 1), z - 1.1, x + 1.15 + 0.3 * (i - 1), z + 1.1, 0.15, YD - 0.175 * i);
+    for (const sd of [-1, 1]) {
+      G.tan.push(kit.box(3.5, YD + 0.35, 0.32, x + 1.75, 0, z + sd * 1.41), kit.box(3.6, 0.12, 0.42, x + 1.8, YD + 0.35, z + sd * 1.41));
+      kit.collideBox(x + 1.75, z + sd * 1.41, 3.5, 0.32, 0, YD + 0.5);
+      G.stone.push(kit.box(0.05, 0.9, 0.05, x + 3.2, YD + 0.47, z + sd * 1.41));
+    }
+    // oak double doors with glass, an arched fanlight over them, recessed in the reveal
+    const xd = x - 0.36;
+    G.oak.push(kit.box(0.12, 2.5, 1.66, xd, YD, z));
+    G.glass.push(new THREE.PlaneGeometry(0.5, 1.5).rotateY(Math.PI / 2).translate(xd + 0.07, YD + 1.35, z - 0.38), new THREE.PlaneGeometry(0.5, 1.5).rotateY(Math.PI / 2).translate(xd + 0.07, YD + 1.35, z + 0.38));
+    G.oak.push(kit.box(0.14, 0.12, 1.7, xd + 0.02, YD + 2.5, z));
+    G.glass.push(new THREE.CircleGeometry(0.85, 12, 0, Math.PI).rotateY(Math.PI / 2).translate(xd + 0.05, YD + 2.25, z));
   }
 
   // ------------------------------------------------------------ the bell tower (132 ft, Altgeld Chimes)
@@ -353,9 +415,69 @@ export function build(kit) {
     kit.collideBox(x - 0.9, z - 1.0, 1.8, 0.4, 0, 2.7); kit.collideBox(x - 0.9, z + 1.0, 1.8, 0.4, 0, 2.7);
   }
 
-  // ------------------------------------------------------------ merge
+  // ------------------------------------------------------------ lettering (one canvas, one mesh)
   const group = new THREE.Group();
-  for (const k of ['stone', 'tan', 'tile', 'glass', 'sash']) if (G[k].length) group.add(kit.merge(G[k], M[k], { shadow: k !== 'glass' && k !== 'sash' }));
+  {
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const g = cv.getContext('2d');
+    const TX = { pos: [], uv: [] };
+    const cellUV = (x, y, w, h) => ({ u0: x / 1024, u1: (x + w) / 1024, v0: 1 - (y + h) / 512, v1: 1 - y / 512 });
+    // quad centred c = [x, y, z], w x h metres, facing outward normal n = [nx, nz]
+    const tq = (c, w, h, n, uv) => {
+      const rx = n[1], rz = -n[0], P = (a, b) => [c[0] + rx * a * w / 2, c[1] + b * h / 2, c[2] + rz * a * w / 2];
+      const q = [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)], t = [[uv.u0, uv.v0], [uv.u1, uv.v0], [uv.u1, uv.v1], [uv.u0, uv.v1]];
+      for (const i of [0, 1, 2, 0, 2, 3]) { TX.pos.push(...q[i]); TX.uv.push(...t[i]); }
+    };
+    const serif = 'Georgia, "Times New Roman", serif';
+    // LAW BUILDING, carved: a recessed panel, the letters cut (dark) with a lit lower lip
+    g.fillStyle = '#9a8870'; g.fillRect(0, 0, 640, 100); g.fillStyle = '#8a7862'; g.fillRect(8, 8, 624, 84);
+    g.font = `700 62px ${serif}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#cdbb9c'; g.fillText('LAW  BUILDING', 322, 55); g.fillStyle = '#3e3328'; g.fillText('LAW  BUILDING', 320, 52);
+    const uLaw = cellUV(0, 0, 640, 100);
+    // the fanlight: dark glazing behind a semicircle of bars, the gilt MATHEMATICS round the arc
+    {
+      const ox = 0, oy = 110, W = 512, H = 256, cx = ox + W / 2, cy = oy + H, R = 252;
+      g.save(); g.beginPath(); g.arc(cx, cy, R, Math.PI, 2 * Math.PI); g.closePath(); g.clip();
+      g.fillStyle = '#16130f'; g.fillRect(ox, oy, W, H);
+      g.strokeStyle = '#3a2a1a'; g.lineWidth = 7; g.beginPath(); g.arc(cx, cy, R - 4, Math.PI, 2 * Math.PI); g.stroke();
+      g.beginPath(); g.arc(cx, cy, 70, Math.PI, 2 * Math.PI); g.stroke();
+      for (let i = 1; i < 6; i++) { const a = Math.PI + Math.PI * i / 6; g.beginPath(); g.moveTo(cx + Math.cos(a) * 70, cy + Math.sin(a) * 70); g.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); g.stroke(); }
+      const word = 'MATHEMATICS', rr = 168; g.font = `700 40px ${serif}`; g.fillStyle = '#d9b553';
+      const span = Math.PI * 0.74; for (let i = 0; i < word.length; i++) {
+        const a = Math.PI + (Math.PI - span) / 2 + span * (i + 0.5) / word.length;
+        g.save(); g.translate(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); g.rotate(a + Math.PI / 2); g.fillText(word[i], 0, 0); g.restore();
+      }
+      g.restore();
+    }
+    const uFan = cellUV(0, 110, 512, 256);
+    // 1409 on the jamb
+    g.fillStyle = '#e9e4d6'; g.fillRect(660, 0, 120, 60); g.strokeStyle = '#2a2a2a'; g.lineWidth = 3; g.strokeRect(663, 3, 114, 54);
+    g.font = '700 38px Helvetica, Arial, sans-serif'; g.fillStyle = '#1b1b1b'; g.fillText('1409', 720, 32);
+    const u1409 = cellUV(660, 0, 120, 60);
+    // the bronze memorial plaque
+    {
+      const ox = 560, oy = 110, W = 240, H = 300;
+      g.fillStyle = '#3b453f'; g.fillRect(ox, oy, W, H); g.fillStyle = '#56645b'; g.fillRect(ox + 5, oy + 5, W - 10, H - 10);
+      g.fillStyle = '#2e3631'; for (const [px, py] of [[14, 14], [W - 14, 14], [14, H - 14], [W - 14, H - 14]]) { g.beginPath(); g.arc(ox + px, oy + py, 4, 0, 7); g.fill(); }
+      const L = (t, y, px, w8 = 700) => { g.font = `${w8} ${px}px ${serif}`; g.fillStyle = '#c8d0c2'; g.fillText(t, ox + W / 2, oy + y, W - 34); };
+      L('ALTGELD HALL', 40, 24); L('IN MEMORY OF', 74, 14, 600); L('JOHN PETER ALTGELD', 98, 16); L('1848 – 1902', 120, 14, 600);
+      L('GOVERNOR OF ILLINOIS', 148, 13, 600); L('AND A TRUSTEE OF THE', 166, 13, 600); L('UNIVERSITY OF ILLINOIS', 184, 13, 600); L('1892 – 1896', 202, 13, 600);
+      g.fillStyle = 'rgba(200,208,194,0.5)'; for (let i = 0; i < 4; i++) g.fillRect(ox + 40 + (i % 2) * 10, oy + 226 + i * 15, W - 80 - (i % 2) * 20, 4);
+    }
+    const uPlq = cellUV(560, 110, 240, 300);
+    const zf = -245.2;
+    tq([-100.9, 7.32, zf - 0.09], 3.4, 0.53, [0, -1], uLaw);                     // on the belt course over the arch
+    tq([-100.9, 4.25 + 0.675, zf + 0.44], 2.7, 1.35, [0, -1], uFan);               // the fanlight, in the arch
+    tq([-102.62, 2.35, zf - 0.012], 0.3, 0.15, [0, -1], u1409);                   // the right-hand jamb (as you face the doors)
+    tq([-104.95, 2.2, zf - 0.012], 0.62, 0.78, [0, -1], uPlq);                   // beside the arch, under the small window
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const mat = fogify(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75, metalness: 0.0, alphaTest: 0.4 }));
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(TX.pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(TX.uv, 2)); geo.computeVertexNormals();
+    const me = new THREE.Mesh(geo, mat); me.castShadow = false; me.receiveShadow = true; me.name = 'altgeld-lettering'; group.add(me);
+  }
+
+  // ------------------------------------------------------------ merge
+  for (const k of ['stone', 'tan', 'tile', 'glass', 'sash', 'oak']) if (G[k].length) group.add(kit.merge(G[k], M[k], { shadow: k !== 'glass' && k !== 'sash' }));
 
   return {
     object: group,

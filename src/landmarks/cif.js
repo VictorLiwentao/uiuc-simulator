@@ -14,8 +14,17 @@
 //    slot near its outer corner, rising above the canopy;
 //  - the south side (a service drive facing Talbot Lab) repeats the pier-and-strip rhythm over three storeys above a
 //    recessed glass ground floor.
+// Entrances, from the university's facility plans and photos (Simpson Gumpertz & Heger, SOM): the main doors face
+// Wright Street: two pairs of glass doors in a recess right beside the west stair tower, up five steps with three
+// handrails, under a dark canopy band; north of them the auditorium's blank wall is board-formed concrete with a grid
+// of tie holes and "UNIVERSITY OF ILLINOIS" in metal letters on a dark recessed band, a low planter wall in front.
+// At the east end two pairs face the Bardeen Quad from a glass vestibule beside the east stair tower, and two more
+// pairs open straight into the north-east lounge, set back under the cantilever. There are no public doors on the
+// Springfield front (only the second-floor terrace doors). The stair towers fill the ends of the south half.
 // The photos show the north front and the ends; the south front, the stair towers' south faces and the roof are
 // inferred. The outline is square to the axes, so everything is built in world coordinates.
+import { raisedStrip } from '../surface.js';
+
 export const meta = { name: 'Campus Instructional Facility', osm: ['w886109954'] };
 
 export function build(kit) {
@@ -25,7 +34,7 @@ export function build(kit) {
   // ---------------------------------------------------------------- plan and levels
   const XW = -129.7, XE = -53.65, ZN = -582.95, ZM = -557.15;   // the long classroom box (north block)
   const XW2 = -125.9, XE2 = -57.9, ZS = -547.7;                 // the south half, between the stair towers
-  const TWX = -119.6, TEX = -63.75, TZ = ZS - 5.2;              // inner faces of the stair towers, their north face
+  const TWX = -119.6, TEX = -63.75, TZ = ZM;                    // inner faces of the stair towers, their north face
   const ZG = ZN + 4.0;                                          // recessed ground-floor glass on the north front
   const S2b = 3.6, S2t = 4.1;                                   // second-floor slab edge
   const B3b = 7.5, B3t = 8.2;                                   // third-floor band (bottom of the brick box)
@@ -37,9 +46,9 @@ export function build(kit) {
   const SB = -105.8, ST = -119.6, TX1 = -125.35;                // stair foot, stair head, west end of the terrace
 
   const R = { pier: '#9e6350', tower: '#975e4c' };
-  const K = { steel: '#272a2d', mull: '#1f2225', canopy: '#2a2d31', rail: '#71838b', cope: '#33373a', span: '#2b333a', lite: '#b9bec2' };
+  const K = { steel: '#272a2d', mull: '#1f2225', canopy: '#2a2d31', rail: '#71838b', cope: '#33373a', span: '#2b333a', lite: '#b9bec2', band: '#1b1d20', letter: '#d3d7da' };
   const G = { main: '#26353f', end: '#4b6779' };                 // glass: long faces, and the lighter end curtain walls
-  const C = { conc: '#aaa69d', soffit: '#c8c7c2', pave: '#a9a59c', roof: '#8a8d8e', mech: '#a2a4a3', trunk: '#3a2f27',
+  const C = { form: '#b5b2aa', tie: '#7c7a75', conc: '#aaa69d', soffit: '#c8c7c2', pave: '#a9a59c', roof: '#8a8d8e', mech: '#a2a4a3', trunk: '#3a2f27',
     leaf: '#5a9630', leaf2: '#6daa38', leaf3: '#4b8329', shrub: '#4c7f2c', soil: '#4f4436' };
 
   // ---------------------------------------------------------------- buckets and low-level helpers
@@ -75,6 +84,29 @@ export function build(kit) {
     g.translate((u0 + u1) / 2, (y0 + y1) / 2, -(d0 + d1) / 2); g.applyMatrix4(fr.m); return add(M, g);
   }
   const fquad = (M, fr, u0, u1, y0, y1, dep) => quad(M, fr.P(u0, y0, dep), fr.P(u1, y0, dep), fr.P(u1, y1, dep), fr.P(u0, y1, dep), fr.n);
+  // stroke lettering (block capitals as single strokes) on a facade plane
+  const FONT = {
+    E: [[0, 0, 0, 1], [0, 1, 1, 1], [0, 0.5, 0.75, 0.5], [0, 0, 1, 0]], F: [[0, 0, 0, 1], [0, 1, 1, 1], [0, 0.5, 0.75, 0.5]],
+    I: [[0.5, 0, 0.5, 1]], L: [[0, 0, 0, 1], [0, 0, 1, 0]], N: [[0, 0, 0, 1], [1, 0, 1, 1], [0, 1, 1, 0]],
+    O: [[0, 0, 0, 1], [1, 0, 1, 1], [0, 1, 1, 1], [0, 0, 1, 0]], R: [[0, 0, 0, 1], [0, 1, 1, 1], [1, 1, 1, 0.5], [0, 0.5, 1, 0.5], [0.35, 0.5, 1, 0]],
+    S: [[0, 1, 1, 1], [0, 1, 0, 0.5], [0, 0.5, 1, 0.5], [1, 0.5, 1, 0], [0, 0, 1, 0]], T: [[0, 1, 1, 1], [0.5, 0, 0.5, 1]],
+    U: [[0, 0, 0, 1], [1, 0, 1, 1], [0, 0, 1, 0]], V: [[0, 1, 0.5, 0], [0.5, 0, 1, 1]], Y: [[0, 1, 0.5, 0.5], [1, 1, 0.5, 0.5], [0.5, 0.5, 0.5, 0]],
+  };
+  function stroke(M, fr, ua, ya, ub, yb, t, dep) {
+    let du = ub - ua, dy = yb - ya; const L = Math.hypot(du, dy) || 1; du /= L; dy /= L;
+    ua -= du * t / 2; ya -= dy * t / 2; ub += du * t / 2; yb += dy * t / 2;
+    const pu = -dy * t / 2, py = du * t / 2;
+    quad(M, fr.P(ua + pu, ya + py, dep), fr.P(ua - pu, ya - py, dep), fr.P(ub - pu, yb - py, dep), fr.P(ub + pu, yb + py, dep), fr.n);
+  }
+  function letters(M, fr, text, u0, u1, yb, hgt, dep, maxPitch) {
+    const n = text.length, pitch = Math.min((u1 - u0) / n, maxPitch), lw = Math.min(pitch * 0.72, hgt * 0.7), t = hgt * 0.18;
+    let u = (u0 + u1) / 2 - pitch * n / 2;
+    for (const ch of text) {
+      const s = FONT[ch], o = u + (pitch - lw) / 2;
+      if (s) for (const [x0, y0, x1, y1] of s) stroke(M, fr, o + x0 * lw, yb + y0 * hgt, o + x1 * lw, yb + y1 * hgt, t, dep);
+      u += pitch;
+    }
+  }
 
   // ---------------------------------------------------------------- facade systems
   // Brick piers (depth 0..PD) between recessed glass strips (width GW, glass at depth GD) centred at 'strips', for each
@@ -148,8 +180,7 @@ export function build(kit) {
   curtain(NG, uN(BXr + 0.3), uN(XW2 + 0.15), [[0, B3b]], 0, 1.3, [2.9]);
   St.col = K.steel; fbx(St, NG, uN(BXr + 0.3), uN(XW2 + 0.15), S2b, S2t, -0.05, 0.15);
   curtain(NG, uN(XE2 - 0.15), uN(BXr + 0.3), [[0, S2b]], 0, 1.3, [2.9]);
-  doors(NG, uN(-102.6), 2.6, 0); doors(NG, uN(-86.0), 2.6, 0);
-  doors(NG, uN(-121.5), 2.6, 0, S2t);                            // terrace doors, on the second floor
+  doors(NG, uN(-117.0), 2.6, 0, S2t);                            // terrace doors, on the second floor
   // the west side of the enclosed second floor, facing into the porch
   { const Rt = frame(BXr, ZN, -1, 0); curtain(Rt, 0.6, 4.0, [[S2t, B3b]], 0.3, 1.2); }
 
@@ -170,16 +201,52 @@ export function build(kit) {
   piers(frame(XE2, ZM, 0, 1), 0, XE - XE2, [(XE - XE2) / 2], [[S2t, B3b], [B3t, PT]]);
 
   // ---------------------------------------------------------------- the south half's ends (behind the cantilevers)
+  // east (Bardeen Quad): a glass vestibule beside the stair tower with two pairs of doors, then the north-east lounge
+  // glazed 3.3 m further back with two more pairs
+  const ZV = ZM - 7.4, XR = XE2 - 3.3;
   { const E2 = frame(XE2, TZ, 1, 0);                             // u runs north from the stair tower
-    curtain(E2, 0, TZ - ZG, [[0, S2b]], 0.15, 1.3, [2.9], true);
-    curtain(E2, 0, TZ - ZM + 0.6, [[S2t, B3b], [B3t, PT]], 0.15, 1.4, TRE, true);
-    doors(E2, 12.0, 2.6, 0.15);
-    St.col = K.steel; bx(St, XE2 - 0.3, XE2 + 0.1, S2b, S2t, ZM, TZ); }
+    curtain(E2, 0, TZ - ZV, [[0, S2b]], 0.15, 1.3, [2.75], true);
+    doors(E2, TZ + 559.65, 1.93, 0.15); doors(E2, TZ + 562.7, 1.93, 0.15);
+    curtain(frame(XE2, ZV, 0, -1), 0.15, XE2 - XR, [[0, S2b]], 0.15, 1.1, [2.75], true);
+    const E3 = frame(XR, ZV, 1, 0);
+    curtain(E3, 0, ZV - ZG, [[0, S2b]], 0.15, 1.3, [2.75], true);
+    doors(E3, ZV + 573.03, 1.93, 0.15); doors(E3, ZV + 569.98, 1.93, 0.15);
+    Cn.col = C.soffit; hquad(Cn, XR, XE2, ZG, ZV, S2b - 0.03, -1); }
+  // west (Wright Street): the lettered concrete wall, then the main entrance recess beside the tower
+  const UC = -563.9 - ZG, UE = ZM - ZG, LY = 0.75, TRD = 0.33;
   { const W2 = frame(XW2, ZG, -1, 0);                            // u runs south from the porch glass
-    curtain(W2, 0, TZ - ZG, [[0, B3b]], 0.15, 1.3, [2.9], true);
-    St.col = K.steel; fbx(St, W2, 0, TZ - ZG, S2b, S2t, 0, 0.3);
-    curtain(W2, ZM - 0.6 - ZG, TZ - ZG, [[B3t, PT]], 0.15, 1.4, TRE, true);
-    doors(W2, 12.0, 2.6, 0.15); }
+    curtain(W2, 0, UE, [[S2t, B3b]], 0.15, 1.3, [], true);
+    St.col = K.steel; fbx(St, W2, 0, UE, S2b, S2t, 0, 0.3);
+    Cn.col = C.form; fbx(Cn, W2, 0, UC, 0, S2b, -0.05, 1.0);
+    Cn.col = C.tie;
+    for (let u = 0.6; u < UC - 0.3; u += 0.8) for (let y = 0.45; y < S2b - 0.2; y += 0.6) fquad(Cn, W2, u - 0.025, u + 0.025, y - 0.025, y + 0.025, -0.056);
+    for (let y = 1.2; y < S2b - 0.2; y += 1.2) fquad(Cn, W2, 0, UC, y - 0.008, y + 0.008, -0.054);
+    for (let u = 2.4; u < UC - 0.2; u += 2.4) fquad(Cn, W2, u - 0.008, u + 0.008, 0, S2b, -0.054);
+    St.col = K.band; fquad(St, W2, 2.1, 13.7, 2.26, 2.91, -0.058);
+    St.col = K.letter; letters(St, W2, 'UNIVERSITY OF ILLINOIS', 2.3, 13.5, 2.34, 0.48, -0.07, 0.52);
+    curtain(W2, UC, UE, [[0, S2b]], 0.9, 1.0, [2.75]);
+    doors(W2, 578.95 - 562.72, 1.93, 0.9); doors(W2, 578.95 - 559.64, 1.93, 0.9);
+    St.col = K.steel; fbx(St, W2, UC, UE, 2.85, 3.3, -0.5, 0.9);
+    // landing, five steps and three handrails down to the Wright Street walk; the low planter wall to the north
+    Cn.col = C.conc;
+    // the landing and treads are walked on (raised strips); only the cheek wall at the south end and the planter block
+    const SZ0 = ZG + UC - 1.0, SZ1 = ZM + 1.5;
+    bx(Cn, XW2 - 1.5, XW2 + 0.9, 0, LY, ZG + UC, ZM); bx(Cn, XW2 - 1.5, XW2, 0, LY, SZ0, ZG + UC); bx(Cn, XW2 - 1.5, XW2, 0, LY, ZM, SZ1);
+    raisedStrip(XW2 - 0.75, SZ0 + 0.75, XW2 - 0.75, SZ1 - 0.75, 0.75, LY);
+    raisedStrip(XW2 + 0.45, ZG + UC + 0.45, XW2 + 0.45, ZM - 0.45, 0.45, LY);
+    for (let k = 1; k <= 4; k++) {
+      const x1 = XW2 - 1.5 - (k - 1) * TRD, x0 = x1 - TRD, y = LY - k * 0.15, xc = (x0 + x1) / 2;
+      bx(Cn, x0, x1, 0, y, SZ0, SZ1); raisedStrip(xc, SZ0 + TRD / 2, xc, SZ1 - TRD / 2, TRD / 2, y);
+    }
+    bx(Cn, XW2 - 1.5 - 4 * TRD, XW2, 0, LY + 0.15, SZ1, SZ1 + 0.3); kit.collideBox(XW2 - 0.75 - 2 * TRD, SZ1 + 0.15, 1.5 + 4 * TRD, 0.3, 0, LY + 0.15);
+    St.col = K.rail;
+    for (const z of [ZG + UC - 0.6, ZG + (UC + UE) / 2, ZM + 1.2]) {
+      beam(St, [XW2 - 1.3, LY + 0.9, z], [XW2 - 1.5 - 4 * TRD - 0.25, 0.9, z], 0.05, 0.05);
+      for (const [x, y] of [[XW2 - 1.3, LY], [XW2 - 1.5 - 4 * TRD, 0.15]]) bx(St, x - 0.025, x + 0.025, y, y + 0.9, z - 0.025, z + 0.025);
+    }
+    Cn.col = C.conc; bx(Cn, XW2 - 2.9, XW2 - 2.6, 0, 0.85, ZG + 0.5, ZG + UC - 1.0);
+    Cn.col = C.soil; hquad(Cn, XW2 - 2.6, XW2 - 0.05, ZG + 0.5, ZG + UC - 1.0, 0.62, 1);
+    kit.collideBox(XW2 - 1.5, ZG + (UC - 0.5) / 2, 2.9, UC - 1.5, 0, 0.85); }
 
   // ---------------------------------------------------------------- south front (service drive, Talbot Lab)
   { const S = frame(XW2, ZS, 0, 1), uS = (x) => x - XW2;
@@ -192,13 +259,13 @@ export function build(kit) {
     doors(SG, uS(-91.8), 2.6, 0); }
 
   // ---------------------------------------------------------------- bands, roof band and the thin canopy
-  const BANDP = [[XW, ZN], [XE, ZN], [XE, ZM], [XE2, ZM], [XE2, TZ], [TEX, TZ], [TEX, ZS], [TWX, ZS], [TWX, TZ], [XW2, TZ], [XW2, ZM], [XW, ZM]];
+  const BANDP = [[XW, ZN], [XE, ZN], [XE, ZM], [TEX, ZM], [TEX, ZS], [TWX, ZS], [TWX, ZM], [XW, ZM]];
   St.col = K.steel; slab(St, kit.offset(BANDP, 0.1), B3b, B3t);
-  const TOPP = [[XW + 0.05, ZN + 0.05], [XE - 0.05, ZN + 0.05], [XE - 0.05, ZM - 0.05], [XE2 - 0.05, ZM - 0.05], [XE2 - 0.05, TZ + 0.1],
-    [TEX + 0.1, TZ + 0.1], [TEX + 0.1, ZS - 0.05], [TWX - 0.1, ZS - 0.05], [TWX - 0.1, TZ + 0.1], [XW2 + 0.05, TZ + 0.1], [XW2 + 0.05, ZM - 0.05], [XW + 0.05, ZM - 0.05]];
+  const TOPP = [[XW + 0.05, ZN + 0.05], [XE - 0.05, ZN + 0.05], [XE - 0.05, ZM - 0.05], [TEX + 0.1, ZM - 0.05],
+    [TEX + 0.1, ZS - 0.05], [TWX - 0.1, ZS - 0.05], [TWX - 0.1, ZM - 0.05], [XW + 0.05, ZM - 0.05]];
   slab(St, TOPP, PT, CU);
-  const CANO = [[XW - 2.6, ZN - 3.0], [XE + 2.6, ZN - 3.0], [XE + 2.6, ZM + 1.0], [XE2 + 1.0, ZM + 1.0], [XE2 + 1.0, TZ + 0.05], [TEX + 0.05, TZ + 0.05],
-    [TEX + 0.05, ZS + 1.6], [TWX - 0.05, ZS + 1.6], [TWX - 0.05, TZ + 0.05], [XW2 - 1.0, TZ + 0.05], [XW2 - 1.0, ZM + 1.0], [XW - 2.6, ZM + 1.0]];
+  const CANO = [[XW - 2.6, ZN - 3.0], [XE + 2.6, ZN - 3.0], [XE + 2.6, ZM + 1.0], [TEX + 0.05, ZM + 1.0],
+    [TEX + 0.05, ZS + 1.6], [TWX - 0.05, ZS + 1.6], [TWX - 0.05, ZM + 1.0], [XW - 2.6, ZM + 1.0]];
   St.col = K.canopy; slab(St, CANO, CU, CT);
   // roof membrane and a few low mechanical units set well back from the edges
   Cn.col = C.roof; slab(Cn, kit.offset(TOPP, -0.4), CT - 0.1, CT + 0.04);
@@ -302,7 +369,11 @@ export function build(kit) {
   slab(Cn, [[XW - 0.5, ZN - 2.0], [XE + 0.6, ZN - 2.0], [XE + 0.6, ZM], [XE2, ZM], [XE2, ZS], [XW2, ZS], [XW2, ZM], [XW - 0.5, ZM]], -0.3, 0.04);
 
   // ---------------------------------------------------------------- collision: the glazed ground floor and towers
-  kit.collidePoly([[XE2, ZG], [XE2, ZS], [TEX, ZS], [TEX, ZS - 2], [TWX, ZS - 2], [TWX, ZS], [XW2, ZS], [XW2, ZG]], CT);
+  // The map footprint is the roof canopy, which would wall off the cantilevers: drop it and collide with the real
+  // ground floor instead (glass line, the west entrance recess, the east vestibule and the set-back lounge glass).
+  kit.uncollideFootprint('w886109954');
+  kit.collidePoly([[XR, ZG], [XR, ZV], [XE2, ZV], [XE2, ZS], [TEX, ZS], [TEX, ZS - 2], [TWX, ZS - 2], [TWX, ZS], [XW2, ZS], [XW2, ZM],
+    [XW2 + 0.85, ZM], [XW2 + 0.85, ZG + UC], [XW2, ZG + UC], [XW2, ZG]], CT);
 
   // ---------------------------------------------------------------- materials and meshes
   const brick = kit.material({ color: '#ffffff', kind: 0, vertexColors: true });

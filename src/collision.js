@@ -16,6 +16,14 @@ export class Collision {
       }
     return id;
   }
+  // take a blocker out (e.g. a footprint whose outline is really a roof overhang; the landmark adds its own walls)
+  remove(id) {
+    const p = this.polys[id]; if (!p || p.removed) return; p.removed = true; const c = this.cell;
+    for (let gx = Math.floor(p.minx / c); gx <= Math.floor(p.maxx / c); gx++)
+      for (let gz = Math.floor(p.minz / c); gz <= Math.floor(p.maxz / c); gz++) {
+        const a = this.grid.get(gx * 100003 + gz); if (!a) continue; const i = a.indexOf(id); if (i >= 0) a.splice(i, 1);
+      }
+  }
   // extra circular blockers (statues, trunks of big landmarks): stored as polygons
   addCircle(x, z, r, h = 3, sides = 10) {
     const ring = []; for (let i = 0; i < sides; i++) { const a = i / sides * Math.PI * 2; ring.push([x + Math.cos(a) * r, z + Math.sin(a) * r]); }

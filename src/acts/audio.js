@@ -21,16 +21,18 @@ export class Audio {
       this.primed = true;
       const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, c.sampleRate); s.connect(c.destination); s.start(0);
     }
-    // iOS mutes Web Audio with the ringer switch unless the page plays as media. iOS 17+: audioSession. Older iOS:
-    // a silent looping <audio> element switches the page to playback.
-    if (!navigator.audioSession && /iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document && !this.keepAlive) {
+    // iOS mutes Web Audio with the ringer switch unless the page plays as media. iOS 17+: audioSession (set in
+    // ensure). Belt and braces on every iOS version: a silent looping <audio> element, started inside the tap, also
+    // switches the page to media playback (audioSession alone did not always take on some phones).
+    if (/iP(hone|ad|od)|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document && !this.keepAlive) {
       const a = this.keepAlive = document.createElement('audio');
       a.src = silentWav(); a.loop = true; a.setAttribute('playsinline', ''); a.setAttribute('x-webkit-airplay', 'deny'); a.preload = 'auto';
     }
     if (this.keepAlive && this.keepAlive.paused && !document.hidden) this.keepAlive.play().catch(() => {});
   }
   ensure() {
-    if (this.ctx) { if (this.ctx.state === 'suspended' && !this.muted) { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); } return this.ctx; }
+    if (this.ctx) { if (this.ctx.state !== 'running' && this.ctx.state !== 'closed' && !this.muted) {   // 'suspended', or Safari's 'interrupted'
+      const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); } return this.ctx; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
     try { if (navigator.audioSession) navigator.audioSession.type = this.muted ? 'ambient' : 'playback'; } catch { /* older iOS */ }
     this.ctx = new AC();

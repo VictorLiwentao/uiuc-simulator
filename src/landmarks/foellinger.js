@@ -4,6 +4,13 @@
 // lyre cresting. Behind it the round auditorium drum (120 ft across) carries a low ribbed metal dome with an
 // openwork crown ring and a pineapple finial. Lower wings with bowed ends flank the front; a 1980s stage block sits
 // at the back. Wide steps lead down to a forecourt closed by a limestone balustrade.
+// Entrances (from the university facility plans, see src/interiors/foellinger.js): the three arched doors at the back
+// of the loggia (the loggia is shallow: the doors stand ~1.6 m behind the columns), a pedimented door in each bowed
+// wing end, a door in each side of the drum down at the hall's side aisles (about half a storey up from grade), and
+// two doors into the 1980s stage block at its north end (west: a recessed door up two steps; east: automatic doors
+// on a landing with a ramp along the wall). The steps are walkable (raised strips), not a wall.
+import { raisedStrip } from '../surface.js';
+
 export const meta = {
   name: 'Foellinger Auditorium',
   osm: ['w49898803'],
@@ -15,7 +22,7 @@ export function build(kit) {
   const AX = -0.5;          // building axis (x); OSM pieces disagree by ~2.5 m, so one shared axis is used
   const X = (u) => AX + u;
   const DZ = 153, DR = 18.3; // drum centre z and radius
-  const B = [], S = [], G = [], M = []; // brick, limestone, glass/dark, metal (verdigris below ~17 m, dome grey above)
+  const B = [], S = [], G = [], M = [], W = [], L = []; // brick, limestone, glass/dark, metal (verdigris below ~17 m, dome grey above), door oak, lit door glass
 
   const box = (w, h, d, u, y, z, ry = 0) => kit.box(w, h, d, X(u), y, z, ry);
   const rectRing = (u0, u1, z0, z1) => [[X(u0), z0], [X(u1), z0], [X(u1), z1], [X(u0), z1]];
@@ -63,7 +70,7 @@ export function build(kit) {
   const ARCH0 = 10.6, FRIEZE0 = 11.2, CORN0 = 12.5, CORN1 = 13.4; // entablature
   const ATT1 = 15.6, COP1 = 16.4;       // attic top, copper cornice top
   const ZF = 128.6;                     // front face of the central pavilion
-  const ZL = 132.0;                     // loggia back wall
+  const ZL = 130.25;                    // loggia back wall (doors at 130.25-130.9 in the plans)
   const ZW = 130.6;                     // front face of the wings
   const ZB = 140.4;                     // back of the front range
   const SKIN = 0.28;                    // window reveal depth
@@ -88,17 +95,40 @@ export function build(kit) {
   S.push(box(19.0, 0.3, 0.12, 0, 7.0, ZL - 0.06));             // belt course across the loggia
   for (const u of doors) {
     const zg = ZL + SKIN - 0.03;
-    G.push(box(DW, DS + DR2 - FLOOR, 0.05, u, FLOOR, zg));
-    // door frames (painted bronze-tan, close to the limestone tone): mullions, transom, fanlight bars
-    for (const k of [-1.5, -0.5, 0.5, 1.5]) S.push(box(0.16, DS - FLOOR, 0.08, u + k * DW / 3 * (Math.abs(k) > 1 ? 0.97 : 1), FLOOR, zg - 0.05));
-    for (const k of [-1, 0, 1]) S.push(box(0.09, DS - FLOOR, 0.07, u + k * DW / 3, FLOOR, zg - 0.04));
-    S.push(box(DW, 0.14, 0.08, u, 3.9, zg - 0.05));
-    S.push(box(DW, 0.5, 0.07, u, FLOOR, zg - 0.04));          // kick rail
-    S.push(box(DW, 0.1, 0.07, u, 2.45, zg - 0.04));
-    S.push(box(DW, 0.16, 0.08, u, DS - 0.08, zg - 0.05));
-    for (const a of [Math.PI / 4, Math.PI / 2, 3 * Math.PI / 4]) {
-      const g = new THREE.BoxGeometry(0.07, DR2, 0.06); g.translate(0, DR2 / 2, 0); g.rotateZ(a - Math.PI / 2);
-      g.translate(X(u), DS, zg - 0.05); S.push(g);
+    L.push(box(DW, DS + DR2 - FLOOR, 0.05, u, FLOOR, zg));                       // glass with the lobby's warm light behind
+    // Each arch (photo IMG 1141): a fanlight with two radial muntins over a broad transom bar, and below it three
+    // tall glazed doors in light copper-oak frames, each with a small upper light; dark grey-blue glass behind a thin
+    // dark iron grille of stacked rings and bars.
+    {
+      const cx = X(u), zc = zg - 0.032, zf = zg - 0.05, YT = DS - 0.3, dw = DW / 3;
+      const bar = (x0, y0, x1, y1, w = 0.022) => { const L2 = Math.hypot(x1 - x0, y1 - y0); if (L2 < 0.02) return; const g = new THREE.PlaneGeometry(L2, w); g.rotateY(Math.PI); g.rotateZ(Math.atan2(y1 - y0, x1 - x0)); g.translate((x0 + x1) / 2, (y0 + y1) / 2, zc); G.push(g); };
+      const ring = (x, y, r, n = 10) => { for (let i = 0; i < n; i++) { const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2; bar(x + Math.cos(a0) * r, y + Math.sin(a0) * r, x + Math.cos(a1) * r, y + Math.sin(a1) * r, 0.02); } };
+      const rect = (x0, y0, x1, y1) => { bar(x0, y0, x1, y0); bar(x1, y0, x1, y1); bar(x1, y1, x0, y1); bar(x0, y1, x0, y0); };
+      // frame: jambs, the two posts between the doors, the transom bar, the arch's inner frame at the springing
+      for (const sd of [-1, 1]) W.push(box(0.16, YT - FLOOR, 0.1, u + sd * (DW / 2 - 0.08), FLOOR, zf));
+      for (const sd of [-1, 1]) W.push(box(0.12, YT - FLOOR, 0.1, u + sd * dw / 2, FLOOR, zf));
+      W.push(box(DW, 0.3, 0.12, u, YT, zf));
+      for (let j = -1; j <= 1; j++) {
+        const xc = cx + j * dw, x0 = xc - dw / 2 + 0.1, x1 = xc + dw / 2 - 0.1, yR = YT - 0.78;
+        W.push(box(dw - 0.12, 0.42, 0.08, u + j * dw, FLOOR, zf));               // bottom rail / kick panel
+        W.push(box(dw - 0.12, 0.12, 0.08, u + j * dw, yR, zf));                  // rail under the upper light
+        W.push(box(dw - 0.12, 0.1, 0.08, u + j * dw, YT - 0.1, zf));              // top rail
+        for (const sd of [-1, 1]) W.push(box(0.08, YT - FLOOR, 0.08, u + j * dw + sd * (dw / 2 - 0.1), FLOOR, zf));   // stiles
+        M.push(box(0.03, 0.4, 0.04, u + j * dw + (j === 1 ? -0.22 : 0.22), FLOOR + 1.0, zf - 0.06));                  // pull
+        // lower light: a framed iron grille, a centre bar and five stacked rings
+        const ya = FLOOR + 0.5, yb = yR - 0.06, gx0 = x0 + 0.05, gx1 = x1 - 0.05;
+        rect(gx0, ya, gx1, yb); bar(xc, ya, xc, yb);
+        const nR = 5, st = (yb - ya) / nR;
+        for (let k = 0; k < nR; k++) { ring(xc, ya + st * (k + 0.5), Math.min(0.13, st * 0.32)); if (k) bar(gx0, ya + st * k, gx1, ya + st * k); }
+        // upper light: framed, one ring
+        rect(x0 + 0.05, yR + 0.18, x1 - 0.05, YT - 0.16); ring(xc, (yR + YT) / 2 + 0.01, 0.12);
+      }
+      // fanlight: two radial muntins (wood) and an iron fan of thin spokes and two arcs
+      for (const a of [Math.PI / 3, 2 * Math.PI / 3]) {
+        const g = new THREE.BoxGeometry(0.08, DR2, 0.07); g.translate(0, DR2 / 2, 0); g.rotateZ(a - Math.PI / 2); g.translate(cx, DS, zf); W.push(g);
+      }
+      for (let i = 1; i < 12; i++) { if (i === 4 || i === 8) continue; const a = i / 12 * Math.PI; bar(cx + Math.cos(a) * 0.35, DS + Math.sin(a) * 0.35, cx + Math.cos(a) * (DR2 - 0.08), DS + Math.sin(a) * (DR2 - 0.08), 0.018); }
+      for (const r of [0.35, 0.95]) for (let i = 0; i < 10; i++) { const a0 = i / 10 * Math.PI, a1 = (i + 1) / 10 * Math.PI; bar(cx + Math.cos(a0) * r, DS + Math.sin(a0) * r, cx + Math.cos(a1) * r, DS + Math.sin(a1) * r, 0.02); }
     }
     // stone archivolt and keystone bracket
     const sh = new THREE.Shape(), ro = DR2 + 0.32;
@@ -114,7 +144,7 @@ export function build(kit) {
   // loggia floor
   S.push(kit.extrude(rectRing(-9.5, 9.5, ZF - 0.02, ZL + 0.01), 0, FLOOR));
   // columns: 1-2-2-1 giant Ionic order
-  const ZC = 129.45;
+  const ZC = 129.3;
   for (const u of [-8.6, -3.9, -2.3, 2.3, 3.9, 8.6]) {
     S.push(box(1.5, 0.22, 1.5, u, FLOOR, ZC));
     S.push(kit.cyl(0.74, 0.76, 0.32, X(u), FLOOR + 0.22, ZC, 14));
@@ -198,7 +228,19 @@ export function build(kit) {
       S.push(kit.box(2.2, 3.4, 0.25, px + s * 0.08, FLOOR - 0.1, cz, ry));
       G.push(kit.box(1.3, 2.6, 0.1, px + s * 0.22, FLOOR, cz, ry));
       const pd = new THREE.CylinderGeometry(0.01, 1.5, 0.7, 3, 1).scale(1, 1, 0.12); // low pediment
-      pd.rotateY(ry); pd.translate(px + s * 0.25, FLOOR + 3.55, cz); S.push(pd); }
+      pd.rotateY(ry); pd.translate(px + s * 0.25, FLOOR + 3.55, cz); S.push(pd);
+      // the door's stoop: a landing at floor level and seven steps down, outward
+      S.push(kit.box(0.95 + 0.3, FLOOR, 2.7, px + s * (0.8 - 0.3) / 2, 0, cz));
+      for (let j = 1; j < 7; j++) S.push(kit.box(0.3, FLOOR - j * FLOOR / 7, 2.7, px + s * (0.8 + (j - 0.5) * 0.3), 0, cz));
+      for (let j = 1; j < 7; j++) raisedStrip(px + s * (0.8 + (j - 0.5) * 0.3), cz - 1.2, px + s * (0.8 + (j - 0.5) * 0.3), cz + 1.2, 0.15, FLOOR - j * FLOOR / 7);
+      for (const dz of [-1.3, 1.3]) {   // iron handrails
+        const g = new THREE.BoxGeometry(Math.hypot(1.8, FLOOR), 0.05, 0.05); g.rotateZ(-s * Math.atan2(FLOOR, 1.8));
+        g.translate(px + s * 1.7, FLOOR / 2 + 0.9, cz + dz); M.push(g);
+        M.push(kit.cyl(0.025, 0.025, 0.9, px + s * 2.55, 0.05, cz + dz, 5, true));
+      }
+      // west: the landing blocks (the door's prompt is in front of it); east: walk right up onto it
+      if (s < 0) kit.collideBox(px - 0.35, cz, 1.1, 2.7, 0, 1.6);
+      else raisedStrip(px + 0.3, cz - 1.2, px + 0.3, cz + 1.2, 0.5, FLOOR); }
     // limestone entablature band and cornice continue round the wing; low roof
     S.push(kit.extrude(kit.offset(wr, 0.06), ARCH0, CORN0));
     S.push(kit.extrude(kit.offset(wr, 0.28), CORN0, CORN0 + 0.4));
@@ -217,7 +259,7 @@ export function build(kit) {
   kit.collidePoly(rectRing(-15.1, 15.1, ZF - 0.1, ZB), 16);
 
   // ---------------------------------------------------------------- steps, cheek pedestals, lamps
-  const NST = 8, RISE = FLOOR / NST, RUN = 0.375, ZS = ZF - NST * RUN;
+  const NST = 12, RISE = FLOOR / NST, RUN = 0.34, ZS = ZF - NST * RUN;   // about 12 risers (photo IMG 1141)
   for (let i = 0; i < NST; i++) S.push(box(19.0, RISE * (i + 1), ZF - (ZS + i * RUN), 0, 0, (ZS + i * RUN + ZF) / 2));
   for (const s of [-1, 1]) {
     S.push(box(2.1, 1.55, ZF - ZS + 0.2, s * 10.55, 0, (ZS - 0.2 + ZF) / 2));
@@ -235,7 +277,10 @@ export function build(kit) {
     g.translate(X(u), FLOOR / 2 + 0.9, (ZS + ZF) / 2); M.push(g);
     for (const z of [ZS + 0.2, ZF - 0.3]) M.push(kit.cyl(0.03, 0.03, 0.9, X(u), (z - ZS) / (ZF - ZS) * FLOOR, z, 6, true));
   }
-  kit.collideBox(X(0), (ZS - 0.4 + ZF) / 2, 23.4, ZF - ZS + 0.4, 0, 1.6);
+  // the steps are walked on (raised strips), only the cheek pedestals block
+  for (let i = 0; i < NST; i++) raisedStrip(X(-9.3), ZS + (i + 0.5) * RUN, X(9.3), ZS + (i + 0.5) * RUN, RUN / 2, RISE * (i + 1));
+  raisedStrip(X(-9.3), ZF + 0.3, X(9.3), ZF + 0.3, 0.45, FLOOR);
+  for (const s of [-1, 1]) kit.collideBox(X(s * 10.55), (ZS - 0.2 + ZF) / 2, 2.2, ZF - ZS + 0.2, 0, 1.6);
 
   // ---------------------------------------------------------------- forecourt and balustrade
   const ZBAL = 121.0, UB = 27;
@@ -289,6 +334,26 @@ export function build(kit) {
       S.push(kit.box(1.9, 0.3, 0.1, px + nx * 0.03, 7.0, pz + nz * 0.03, Math.atan2(nx, nz)));
     }
   }
+  // a door in each side of the drum, out of the hall's side aisle (sill ~0.75 m up): stone surround and hood, a
+  // landing and three steps. West: walk up them; east: the stoop blocks (the door's prompt is in front of it).
+  for (const a of [Math.PI - 0.093, 0.093]) {
+    const nx = Math.cos(a), nz = Math.sin(a), tx = -nz, tz = nx, ry = Math.atan2(nx, nz), YD = 0.75;
+    const P = (d) => [dX + nx * d, DZ + nz * d];
+    let [px, pz] = P(DR + 0.04);
+    S.push(kit.box(1.85, 3.0 - YD + 0.25, 0.22, px, YD - 0.05, pz, ry));            // surround
+    [px, pz] = P(DR + 0.16); G.push(kit.box(1.35, 2.3, 0.08, px, YD, pz, ry));    // the doors (dark)
+    S.push(kit.box(0.05, 2.3, 0.04, px + nx * 0.05, YD, pz + nz * 0.05, ry));      // meeting stile
+    [px, pz] = P(DR + 0.28); S.push(kit.box(2.3, 0.28, 0.5, px, 3.1, pz, ry));    // hood
+    [px, pz] = P(DR + 0.2); S.push(kit.box(2.0, 0.12, 0.36, px, 2.98, pz, ry));
+    [px, pz] = P(DR + 0.35); S.push(kit.box(2.8, YD, 1.3, px, 0, pz, ry));        // landing
+    for (let j = 1; j < 4; j++) {
+      const d = DR + 1.0 + (j - 0.5) * 0.3; [px, pz] = P(d);
+      S.push(kit.box(2.8, YD - j * YD / 4, 0.3, px, 0, pz, ry));
+      if (nx < 0) raisedStrip(px - tx * 1.25, pz - tz * 1.25, px + tx * 1.25, pz + tz * 1.25, 0.15, YD - j * YD / 4);
+    }
+    if (nx < 0) { [px, pz] = P(DR + 0.6); raisedStrip(px - tx * 1.25, pz - tz * 1.25, px + tx * 1.25, pz + tz * 1.25, 0.45, YD); }
+    else kit.collidePoly([[-1.4, DR - 0.5], [1.4, DR - 0.5], [1.4, DR + 1.9], [-1.4, DR + 1.9]].map(([u, d]) => [dX + nx * d + tx * u, DZ + nz * d + tz * u]), 1.6);
+  }
   for (let i = 0; i < 40; i++) {
     const a = i / 40 * Math.PI * 2, nx = Math.cos(a), nz = Math.sin(a);
     if (nz < -0.75) continue;                          // hidden behind the front attic
@@ -341,12 +406,42 @@ export function build(kit) {
   M.push(kit.cyl(0.02, 0.12, 0.45, dX, 30.0, DZ, 6));
 
   // ---------------------------------------------------------------- rear stage block (1980s addition)
-  const rear = rectRing(-14.75, 14.75, 166, 180.8);
-  S.push(kit.extrude(kit.offset(rear, 0.1), 0, FLOOR));
-  B.push(kit.extrude(rear, FLOOR, 13.2));
+  // its north-west door is recessed 1 m into the wall, up two steps; the brick closes over it at 3.3 m
+  const rear = rectRing(-14.75, 14.75, 166, 180.8), RZ0 = 166.5, RZ1 = 168.3, RU = -13.75;
+  const rearN = [[X(-14.75), 166], [X(14.75), 166], [X(14.75), 180.8], [X(-14.75), 180.8], [X(-14.75), RZ1], [X(RU), RZ1], [X(RU), RZ0], [X(-14.75), RZ0]];
+  S.push(kit.extrude(kit.offset(rearN, 0.1), 0, FLOOR));
+  B.push(kit.extrude(rearN, FLOOR, 3.3));
+  B.push(kit.extrude(rear, 3.3, 13.2));
   S.push(kit.extrude(kit.offset(rear, 0.08), 7.0, 7.3));
   S.push(kit.extrude(kit.offset(rear, 0.25), 13.2, 14.0));
-  kit.collidePoly(kit.offset(rear, 0.1), 14);
+  kit.collidePoly(kit.offset(rearN, 0.1), 14);
+  {
+    const zc = (RZ0 + RZ1) / 2;
+    S.push(box(1.2, 0.35, RZ1 - RZ0 + 0.5, -14.7, 3.0, zc));                      // stone lintel
+    S.push(box(0.6, 0.4, RZ1 - RZ0, RU - 0.3, 0, zc)); S.push(box(0.75, 0.2, RZ1 - RZ0, -14.6 - 0.1, 0, zc));   // two steps
+    raisedStrip(X(RU - 0.3), RZ0 + 0.35, X(RU - 0.3), RZ1 - 0.35, 0.3, 0.4); raisedStrip(X(-14.65), RZ0 + 0.35, X(-14.65), RZ1 - 0.35, 0.3, 0.2);
+    G.push(box(0.08, 2.4, 1.5, RU - 0.04, 0.4, zc));                                // glazed doors
+    for (const dz of [-0.77, 0, 0.77]) S.push(box(0.1, 2.5, 0.07, RU - 0.08, 0.4, zc + dz));
+    S.push(box(0.1, 0.1, 1.6, RU - 0.08, 2.75, zc));
+    M.push(box(0.04, 0.04, 0.6, RU - 0.14, 1.05, zc - 0.4));                        // pull bar
+  }
+  // north-east: automatic doors on a landing, a ramp south along the wall, railings (the landing blocks)
+  {
+    const zc = 167.4, ue = 14.75;
+    G.push(box(0.08, 2.4, 1.8, ue + 0.04, 0.4, zc));
+    for (const dz of [-0.92, 0, 0.92]) S.push(box(0.1, 2.5, 0.08, ue + 0.08, 0.4, zc + dz));
+    S.push(box(0.12, 0.35, 2.0, ue + 0.08, 2.8, zc));                               // operator housing
+    S.push(box(1.6, 0.18, 2.6, ue + 0.8, 3.3, zc));                                 // canopy
+    S.push(box(1.8, 0.4, 2.4, ue + 0.9, 0, zc));                                    // landing
+    const RL = 4.8, z0 = zc + 1.2;
+    const rg = new THREE.BoxGeometry(1.5, 0.12, Math.hypot(RL, 0.4)); rg.rotateX(Math.atan2(0.4, RL)); rg.translate(X(ue + 0.75), 0.17, z0 + RL / 2); S.push(rg);
+    S.push(box(0.2, 0.12, RL, ue + 1.5, 0, z0 + RL / 2));                           // ramp kerb
+    for (const [u, za, zb, ya, yb] of [[ue + 1.55, z0, z0 + RL, 0.4, 0], [ue + 1.75, zc - 1.2, z0, 0.4, 0.4]]) {
+      const L = Math.hypot(zb - za, yb - ya), g = new THREE.BoxGeometry(0.05, 0.05, L); g.rotateX(Math.atan2(ya - yb, zb - za)); g.translate(X(u), (ya + yb) / 2 + 0.9, (za + zb) / 2); M.push(g);
+      for (let k = 0; k <= 3; k++) { const f = k / 3; M.push(kit.cyl(0.025, 0.025, 0.9, X(u), ya + (yb - ya) * f, za + (zb - za) * f, 5, true)); }
+    }
+    kit.collidePoly(rectRing(ue - 0.1, ue + 1.9, zc - 1.25, z0 + RL + 0.1), 1.4);
+  }
   for (const s of [-1, 1]) for (const z of [170.5, 176.5]) for (const [y0, y1] of [[2.4, 4.8], [8.0, 10.4]]) framedWindow(X(s * 14.75), z, s, 0, 1.5, y0, y1);
   for (const u of [-9, -3, 3, 9]) framedWindow(X(u), 180.8, 0, 1, 1.5, 8.0, 10.4);
   G.push(box(3.2, 3.2, 0.1, 0, 0, 180.85)); S.push(box(3.8, 0.4, 0.2, 0, 3.2, 180.9));
@@ -357,7 +452,10 @@ export function build(kit) {
   const glass = kit.material({ color: '#1f2a30', kind: 4 });
   // verdigris copper (cornices, cresting, lamp posts) below ~17 m, weathered blue-grey dome metal above
   const metal = kit.material({ color: '#5f9886', top: '#718282', kind: 5, y0: 17.0, y1: 17.8, rough: 0.6, metal: 0.35 });
+  const wood = kit.material({ color: '#c09a76', kind: 2, rough: 0.55 });
+  // the front doors' glass: a little reflective, with the lobby's warm light showing through
+  const lit = new THREE.MeshStandardMaterial({ color: '#151a20', roughness: 0.14, metalness: 0.1, envMapIntensity: 0.45, emissive: new THREE.Color('#ffa858'), emissiveIntensity: 0.035 });
   const group = new THREE.Group();
-  group.add(kit.merge(B, brick), kit.merge(S, stone), kit.merge(G, glass), kit.merge(M, metal));
+  group.add(kit.merge(B, brick), kit.merge(S, stone), kit.merge(G, glass), kit.merge(M, metal), kit.merge(W, wood), kit.merge(L, lit, { shadow: false }));
   return { object: group };
 }

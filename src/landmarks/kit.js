@@ -101,6 +101,9 @@ export function makeKit(ctx) {
     shrub: (x, y, z, h, w = h * 1.2, tint = null) => { (world._lmTrees || (world._lmTrees = [])).push({ x, y, z, h, kind: 'shrub', sx: w / h, tint }); },
     collideBox: (cx, cz, w, d, ang, h) => collision.addBox(cx, cz, w, d, ang, h),
     collidePoly: (r, h) => collision.addPoly(r, h),
+    // drop the map footprint's own collision for an OSM id (when its outline is a roof/canopy that people walk under);
+    // then add the real walls with collidePoly/collideBox. Returns how many footprint blockers were removed.
+    uncollideFootprint: (osm) => { let n = 0; collision.polys.forEach((p, id) => { if (p.rec && p.rec.id === osm && !p.removed) { collision.remove(id); n++; } }); return n; },
     // water: blocks walking except where a road or path runs over it (a bridge)
     collideWater: (r) => { const id = collision.addPoly(r, 0.4); collision.polys[id].water = true; return id; },
   };
