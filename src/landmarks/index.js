@@ -11,6 +11,7 @@ const MODULES = [
   () => import('./altgeld.js'),
   () => import('./memorial-stadium.js'),
   () => import('./state-farm-center.js'),
+  () => import('./crce.js'),
   () => import('./main-library.js'),
   () => import('./grainger.js'),
   () => import('./krannert-center.js'),
@@ -73,9 +74,22 @@ const MODULES = [
   () => import('./eng-east.js'),
   () => import('./mrl-esb.js'),
   () => import('./north-eng.js'),
+  () => import('./gregory-sixth.js'),
+  () => import('./ag-gregory.js'),
+  () => import('./pennsylvania-ave.js'),
+  () => import('./armory-wright.js'),
+  () => import('./lincoln-ave.js'),
   () => import('./more-art.js'),
+  () => import('./arc.js'),
   // Bike racks and parked bikes by the buildings and along Campustown's kerbs (OSM bicycle_parking + inferred)
   () => import('./bike-racks.js'),
+  // Residence halls and athletics, round 8 (photo-modelled)
+  () => import('./six-pack.js'),
+  () => import('./ikenberry.js'),
+  () => import('./lar-allen.js'),
+  () => import('./far-par.js'),
+  () => import('./athletics.js'),
+  () => import('./campus-south.js'),
 ];
 
 export let LANDMARK_IDS = [];

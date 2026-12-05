@@ -7,6 +7,104 @@ import { ring } from './data.js';
 import { creekChannel, creekMask } from './creek.js';
 import { GLSL_TEX, texUniforms } from './textures.js';
 
+// Lane paint from the baked OSM lane code (see lanePieces and tools/build_world.py): double yellow or a centre turn lane
+// between the directions, dashed white between lanes of one direction (solid for the last 15 m before a stop bar),
+// bike lanes with their line and a stencilled bike and arrow, parking edge lines, stop bars. Lines are box-filtered so
+// they stay crisp up close and fade to an even tint far away instead of shimmering.
+const GLSL_LANES = `
+  float lcov(float d, float hw) { float fw = max(fwidth(d), 1e-4), h = 0.5 * fw; return (clamp(d + hw, -h, h) - clamp(d - hw, -h, h)) / fw; }
+  float dashCov(float a, float period, float on) {
+    float fw = max(fwidth(a), 1e-4);
+    float sharp = step(fract(a / period), on / period);
+    return mix(sharp, on / period, smoothstep(period * 0.15, period * 0.6, fw));
+  }
+  float segD(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
+  // a stencilled bike symbol and arrow, in lane-local metres (u along travel, v across), 0..1 coverage
+  float bikeGlyph(vec2 q) {
+    float d = 1e3;
+    d = min(d, abs(length(q - vec2(-0.55, 0.0)) - 0.34));
+    d = min(d, abs(length(q - vec2(0.55, 0.0)) - 0.34));
+    d = min(d, segD(q, vec2(-0.55, 0.0), vec2(0.0, 0.0)));
+    d = min(d, segD(q, vec2(0.0, 0.0), vec2(0.4, 0.42)));
+    d = min(d, segD(q, vec2(-0.55, 0.0), vec2(-0.2, 0.42)));
+    d = min(d, segD(q, vec2(-0.2, 0.42), vec2(0.4, 0.42)));
+    d = min(d, segD(q, vec2(0.4, 0.42), vec2(0.55, 0.0)));
+    d = min(d, segD(q, vec2(0.4, 0.42), vec2(0.35, 0.62)));
+    d = min(d, segD(q, vec2(-0.2, 0.42), vec2(-0.3, 0.55)));
+    d = min(d, length(q - vec2(-0.05, 0.98)) - 0.13);
+    d = min(d, segD(q, vec2(-0.05, 0.85), vec2(-0.15, 0.55)));
+    float fw = max(fwidth(q.x), 1e-4);
+    return 1.0 - smoothstep(0.045 - fw, 0.045 + fw, d);
+  }
+  float arrowGlyph(vec2 q) {   // straight-ahead arrow, pointing +u
+    float d = segD(q, vec2(-1.1, 0.0), vec2(0.6, 0.0)) - 0.07;
+    float head = max(0.55 - q.x, (abs(q.y) - 0.36 * (1.15 - q.x) / 0.6) * 0.86);
+    d = min(d, head);
+    float fw = max(fwidth(q.x), 1e-4);
+    return 1.0 - smoothstep(-fw, fw, d);
+  }
+  vec3 paintLanes(vec3 c, float along, float across, float w, vec3 ln, vec2 wp) {
+    int code = int(ln.x + 0.5); float L = ln.y; int fl = int(ln.z + 0.5);
+    int ow = code & 3, lf = (code >> 2) & 7, lb = (code >> 5) & 7;
+    bool ctr = ((code >> 8) & 1) == 1, bR = ((code >> 9) & 1) == 1, bL = ((code >> 10) & 1) == 1;
+    bool pR = ((code >> 11) & 1) == 1, pL = ((code >> 12) & 1) == 1;
+    bool sS = (fl & 1) != 0, sE = (fl & 2) != 0;
+    float dr = across * w * 0.5 + w * 0.5;   // metres from the right kerb (of travel along the points)
+    float al = along;
+    if (ow == 2) { dr = w - dr; al = L - along; bool t = sS; sS = sE; sE = t; }
+    if (ow != 0) lb = 0;
+    float n = float(max(1, lf + lb));
+    float wp_R = pR ? 2.4 : 0.0, wp_L = pL ? 2.4 : 0.0, wb_R = bR ? 1.6 : 0.0, wb_L = bL ? 1.6 : 0.0, wc = ctr ? 3.3 : 0.0;
+    float lw = (w - wp_R - wp_L - wb_R - wb_L - wc) / n;
+    if (lw < 2.8) { wp_R = 0.0; wp_L = 0.0; lw = (w - wb_R - wb_L - wc) / n; }
+    if (lw < 2.6) { wb_R = 0.0; wb_L = 0.0; lw = (w - wc) / n; }
+    float x1 = wp_R + wb_R;                    // right edge of the forward lanes
+    float xc = x1 + float(lf) * lw;            // centre (start of the turn lane)
+    float xb = xc + wc;                        // left edge of the backward lanes (their right, travelling back)
+    float xe = w - wp_L - wb_L;
+    vec3 Y = vec3(0.66, 0.46, 0.07), Wt = vec3(0.74, 0.74, 0.72);
+    float wear = 0.82 + 0.18 * nz(wp * 3.1);
+    float paintY = 0.0, paintW = 0.0;
+    float toEnd = L - al, toStart = al;
+    // centre
+    if (ow == 0) {
+      if (ctr) {
+        paintY += lcov(dr - (xc + 0.12), 0.055) + lcov(dr - (xc + 0.38), 0.055) * dashCov(al, 4.0, 1.5);
+        paintY += lcov(dr - (xb - 0.12), 0.055) + lcov(dr - (xb - 0.38), 0.055) * dashCov(al + 2.0, 4.0, 1.5);
+      } else {
+        paintY += lcov(dr - (xc - 0.13), 0.055) + lcov(dr - (xc + 0.13), 0.055);
+      }
+    }
+    // lane lines: dashed, solid for the last 15 m before a stop bar
+    for (int i = 1; i < 7; i++) {
+      if (i < lf) { float solid = sE && toEnd < 15.0 ? 1.0 : dashCov(al, 12.0, 3.0); paintW += lcov(dr - (x1 + float(i) * lw), 0.06) * solid; }
+      if (i < lb) { float solid = sS && toStart < 15.0 ? 1.0 : dashCov(-al, 12.0, 3.0); paintW += lcov(dr - (xb + float(i) * lw), 0.06) * solid; }
+    }
+    // bike lanes and parking lines
+    if (wb_R > 0.0) paintW += lcov(dr - x1, 0.08);
+    if (wb_L > 0.0) paintW += lcov(dr - xe, 0.08);
+    if (wp_R > 0.0) paintW += lcov(dr - wp_R, 0.05) * 0.8;
+    if (wp_L > 0.0) paintW += lcov(dr - (w - wp_L), 0.05) * 0.8;
+    // stencils in the bike lanes, every 55 m (and soon after each intersection)
+    if (wb_R > 0.0 && dr > wp_R && dr < x1) {
+      float u = mod(al - 9.0, 55.0) - 2.0; vec2 q = vec2(u, (dr - wp_R - wb_R * 0.5));
+      if (u > -1.5 && u < 6.0 && al > 6.0 && toEnd > 8.0) paintW += max(bikeGlyph(vec2(q.x, -q.y) * 1.25), arrowGlyph(vec2(q.x - 3.6, q.y) * 1.3));
+    }
+    if (wb_L > 0.0 && dr > xe && dr < w - wp_L) {
+      float u = mod(toEnd - 9.0, 55.0) - 2.0; vec2 q = vec2(u, (w - wp_L - wb_L * 0.5) - dr);
+      if (u > -1.5 && u < 6.0 && toStart > 8.0 && toEnd > 6.0) paintW += max(bikeGlyph(vec2(q.x, -q.y) * 1.25), arrowGlyph(vec2(q.x - 3.6, q.y) * 1.3));
+    }
+    // stop bars across the approach lanes
+    float bar = 0.0;
+    if (sE) bar += lcov(toEnd - 0.75, 0.3) * step(wp_R, dr) * step(dr, ow == 0 ? xc : xe);
+    if (sS && ow == 0) bar += lcov(toStart - 0.75, 0.3) * step(xb, dr) * step(dr, w - wp_L);
+    paintW += bar;
+    c = mix(c, Y * wear, clamp(paintY, 0.0, 1.0) * 0.92);
+    c = mix(c, Wt * wear, clamp(paintW, 0.0, 1.0) * 0.9);
+    return c;
+  }
+`;
+
 const AREA_COL = {
   urban: '#9d988c', rail: '#7d7468', farm: '#5e4e34', grass: '#789a45', wood: '#5a7834', sand: '#b8a27a',
   parking: '#55565a', plaza: '#bdb5a5', playground: '#a88f6a', pitch: '#6ea544', court: '#3f6e5a', track: '#9a4b38',
@@ -409,6 +507,34 @@ export function storefrontAprons(world) {
   return out;
 }
 
+// ---------------------------------------------------------------- lane pieces
+// A painted street's polyline cut at its baked zones (intersections with their crosswalks, mid-block crosswalks):
+// [{ pts, lane: [code, length, flags] }]. Pieces between zones carry the lane code; flags: 1 a stop bar at the piece's
+// start (for traffic travelling against the points), 2 at its end (travelling with them). Pieces inside zones get
+// code 0 (bare asphalt).
+const NO_LANE = [-1, 0, 0];
+function lanePieces(P, code, zones) {
+  const acc = [0]; for (let i = 1; i < P.length; i++) acc.push(acc[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+  const total = acc[acc.length - 1];
+  const at = (a) => {
+    a = Math.max(0, Math.min(total, a));
+    let k = 0; while (k < acc.length - 2 && acc[k + 1] < a) k++;
+    const L = acc[k + 1] - acc[k] || 1, u = (a - acc[k]) / L;
+    return [P[k][0] + (P[k + 1][0] - P[k][0]) * u, P[k][1] + (P[k + 1][1] - P[k][1]) * u];
+  };
+  const cut = (a0, a1) => { const out = [at(a0)]; for (let i = 0; i < P.length; i++) if (acc[i] > a0 + 0.05 && acc[i] < a1 - 0.05) out.push(P[i]); out.push(at(a1)); return out; };
+  const Z = zones.map(([a, h, f]) => [(a - h) / 10, (a + h) / 10, f]).filter(z => z[1] > 0 && z[0] < total).sort((x, y) => x[0] - y[0]);
+  const out = []; let a = 0, prevF = 0;
+  for (const [z0, z1, f] of Z) {
+    if (z0 > a + 0.8) out.push({ pts: cut(a, z0), lane: [code, z0 - a, (prevF & 2 ? 1 : 0) | (f & 1 ? 2 : 0)] });
+    if (z1 > Math.max(a, z0) + 0.05) out.push({ pts: cut(Math.max(a, z0), Math.min(total, z1)), lane: [0, 0, 0] });
+    a = Math.max(a, z1); prevF = f;
+    if (a >= total) break;
+  }
+  if (total > a + 0.8) out.push({ pts: cut(a, total), lane: [code, total - a, prevF & 2 ? 1 : 0] });
+  return out.filter(p => p.pts.length >= 2 && Math.hypot(p.pts[p.pts.length - 1][0] - p.pts[0][0], p.pts[p.pts.length - 1][1] - p.pts[0][1]) > 0.3);
+}
+
 // ---------------------------------------------------------------- road and path ribbons
 // how far each class floats over the ground (surface.js reads it so wheels ride on top)
 export const ROAD_LIFT = [0.03, 0.03, 0.035, 0.05, 0.06, 0.055, 0.06, 0.05, 0.07];
@@ -416,19 +542,30 @@ export const ROAD_LIFT = [0.03, 0.03, 0.035, 0.05, 0.06, 0.055, 0.06, 0.05, 0.07
 function buildRoads(world, scene, TR) {
   const CH = 500;
   const chunks = new Map();
-  const add = (key) => { let c = chunks.get(key); if (!c) { c = { pos: [], road: [], idx: [] }; chunks.set(key, c); } return c; };
+  const add = (key) => { let c = chunks.get(key); if (!c) { c = { pos: [], road: [], lane: [], idx: [] }; chunks.set(key, c); } return c; };
   const LIFT = ROAD_LIFT;
   // OSM crossing ribbons that sit on a forecourt walk, not on a street (no zebra there in real life):
   // the Illini Union's Green Street forecourt
   const NO_ZEBRA = [[-14, -290, 10, -275]];
-  for (const [cls, wdm, flat] of world.roads) {
-    const pts = densify(TR, ring(flat));
-    if (pts.length < 2) continue;
-    if (cls === 8 && NO_ZEBRA.some(([x0, z0, x1, z1]) => pts.every(([x, z]) => x > x0 && x < x1 && z > z0 && z < z1))) continue;
+  for (const [cls, wdm, flat, , code, zones] of world.roads) {
+    const raw = ring(flat);
+    if (raw.length < 2) continue;
+    if (cls === 8 && NO_ZEBRA.some(([x0, z0, x1, z1]) => raw.every(([x, z]) => x > x0 && x < x1 && z > z0 && z < z1))) continue;
     const hw = wdm / 20;
-    const mx = pts[0][0], mz = pts[0][1];
-    const c = add(`${Math.floor(mx / CH)},${Math.floor(mz / CH)}`);
-    ribbon(c, pts, hw, cls, LIFT[cls], TR);
+    const c = add(`${Math.floor(raw[0][0] / CH)},${Math.floor(raw[0][1] / CH)}`);
+    // painted streets: cut at every intersection and crosswalk, so the lines stop there and each approach can end in a
+    // stop bar; the stretches inside are bare asphalt
+    if (code !== undefined && cls <= 1) {
+      for (const pc of lanePieces(raw, code, zones || [])) {
+        const pts = densify(TR, pc.pts); if (pts.length < 2) continue;
+        ribbon(c, pts, hw, cls, LIFT[cls], TR, pc.lane);
+      }
+      continue;
+    }
+    if (cls === 8 && zones === 0) continue;   // an unmarked crossing: nothing painted
+    const pts = densify(TR, raw);
+    if (pts.length < 2) continue;
+    ribbon(c, pts, hw, cls, LIFT[cls], TR, cls === 8 ? [-1, 0, zones || 1] : NO_LANE);
   }
   // storefront aprons: one wide ribbon down the middle of each, its +1 side at the kerb
   for (const ap of storefrontAprons(world)) {
@@ -452,6 +589,7 @@ function buildRoads(world, scene, TR) {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(c.pos, 3));
     geo.setAttribute('aRoad', new THREE.Float32BufferAttribute(c.road, 4));
+    geo.setAttribute('aLane', new THREE.Float32BufferAttribute(c.lane, 3));
     const nrm = new Float32Array(c.pos.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
     geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
     geo.setIndex(c.idx);
@@ -477,7 +615,7 @@ export function gridH(TR, x, z) {
 // A ribbon along pts, hw either side. On real terrain wide ribbons are split into columns (~2.5 m) so they follow the
 // land across, and every vertex is raised by however far the ground grid sits above the bilinear height there, so the
 // ground never shows through near the kerbs.
-function ribbon(c, pts, hw, cls, lift, TR = null) {
+function ribbon(c, pts, hw, cls, lift, TR = null, lane = NO_LANE) {
   const cols = TR && hw > 1.6 ? Math.ceil(hw * 2 / 2.5) : 1, S = cols + 1;
   // wide ribbons on terrain also get a row every half grid cell along their length: the ground grid folds between
   // its samples, and a long straight span would otherwise dip under a fold mid-way and show lawn through the asphalt
@@ -528,7 +666,7 @@ function ribbon(c, pts, hw, cls, lift, TR = null) {
       const ac = -1 + 2 * j / cols, x = p[0] - nx * m * ac, z = p[1] - nz * m * ac;
       const up = TR ? Math.max(0, gridH(TR, x, z) - TR.height(x, z)) * k : 0;
       c.pos.push(x, lift + up, z);
-      c.road.push(along, ac, cls, hw * 2);
+      c.road.push(along, ac, cls, hw * 2); c.lane.push(lane[0], lane[1], lane[2]);
     }
     if (i > 0) {
       const v0 = base + (i - 1) * S, v1 = base + i * S;
@@ -542,10 +680,11 @@ function roadMaterial() {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   fogify(mat, (shader) => {
     shader.uniforms.uNoise = U.uNoise; texUniforms(shader);
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aRoad; varying vec4 vRoad; varying vec3 vRW;')
-      .replace('#include <fog_vertex>', '#include <fog_vertex>\n vRoad = aRoad; vRW = (modelMatrix * vec4(transformed,1.0)).xyz;');
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aRoad; attribute vec3 aLane; varying vec4 vRoad; varying vec3 vLane; varying vec3 vRW;')
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\n vRoad = aRoad; vLane = aLane; vRW = (modelMatrix * vec4(transformed,1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D uNoise; varying vec4 vRoad; varying vec3 vRW; ${GLSL_NOISE} ${GLSL_WEATHER} ${GLSL_TEX}`)
+      uniform sampler2D uNoise; varying vec4 vRoad; varying vec3 vLane; varying vec3 vRW; ${GLSL_NOISE} ${GLSL_WEATHER} ${GLSL_TEX}
+      ${GLSL_LANES}`)
       .replace('#include <map_fragment>', `
         float along = vRoad.x, across = vRoad.y, w = vRoad.w; int k = int(vRoad.z + 0.5);
         float ax = abs(across) * w * 0.5;      // metres from centre line
@@ -559,12 +698,7 @@ function roadMaterial() {
           c *= 0.9 + 0.15 * nz(vRW.xz * 9.0);
           // patched cracks / tar seams
           float seam = smoothstep(0.92, 0.97, nzs(vRW.xz * 0.9)); c *= 1.0 - 0.25 * seam;
-          if (k == 0 && w > 7.0) {
-            float dbl = step(abs(ax - 0.12), 0.06);
-            c = mix(c, vec3(0.62, 0.45, 0.08), dbl * aa * 0.9);
-            float lane = step(abs(ax - w * 0.25), 0.07) * step(0.55, fract(along / 9.0));
-            if (w > 11.0) c = mix(c, vec3(0.7), lane * aa * 0.8);
-          }
+          if (vLane.x > 0.5) c = paintLanes(c, along, across, w, vLane, vRW.xz);
           if (k <= 1 && edge < 0.18) { c = vec3(0.42, 0.40, 0.36); }   // curb
           rr = 0.92;
         } else if (k == 3) {
@@ -595,9 +729,14 @@ function roadMaterial() {
         } else if (k == 7) {
           c = vec3(0.36, 0.31, 0.24) * (0.85 + 0.3 * nz(vRW.xz * 7.0));
         } else if (k == 8) {
-          c = vec3(0.065);
-          float bar = step(0.5, fract(ax / 0.6 + 0.25));
-          c = mix(c, vec3(0.75), bar * aa * 0.9 * step(0.4, edge));
+          // crosswalk: ladder bars (parallel to traffic), or two transverse lines along its edges; no ribbon colour of
+          // its own, so it lies on whatever asphalt is under it
+          c = vec3(0.07) * (0.85 + 0.3 * fbm3(vRW.xz * 0.4));
+          float wear = 0.82 + 0.18 * nz(vRW.xz * 3.1);
+          float paint = vLane.z > 1.5 ? lcov(edge - 0.22, 0.15)
+                                      : lcov((fract(ax / 0.9) - 0.5) * 0.9, 0.22) * step(0.3, edge);
+          if (vLane.z > 1.5 && paint < 0.01) discard;   // two-line style: the asphalt between shows through
+          c = mix(c, vec3(0.74, 0.74, 0.72) * wear, paint * 0.9);
         } else {
           // rail bed: ballast with two steel rails
           c = vec3(0.24, 0.22, 0.2) * (0.8 + 0.4 * nz(vRW.xz * 12.0));

@@ -1111,6 +1111,154 @@ print(f"street: shops {len(shops)} signals {len(signals)} stops {len(stops)//4} 
       f"hydrants {len(hydrants)//3} cans {len(cans)//3} boxes {len(boxes)//3} meters {len(meters)//3} curb runs {len(curbs)//5} "
       f"park runs {len(park_runs)} power lines {len(power)}")
 
+# ---------------------------------------------------------------- lane markings
+# Per marked street (major roads, and minor ones that OSM gives lanes): a lane code from the OSM lane tags, and the
+# stretches where paint stops (intersections and their crosswalks, mid-block crosswalks) with which approaches get a
+# stop bar. Appended to each road record as r[4] (code, 0 = unmarked) and r[5] ([[along dm, half dm, flags], ...]).
+#   code bits: 0-1 oneway (0 two-way, 1 along the points, 2 against them); 2-4 lanes forward; 5-7 lanes backward;
+#              8 centre two-way turn lane; 9 bike lane right; 10 bike lane left; 11 parking right; 12 parking left
+#   flags: 1 stop bar for traffic arriving from lower along, 2 from higher along
+def lane_code(cls, wdt, t):
+    ow = t.get("oneway")
+    one = 1 if ow in ("yes", "true", "1") else 2 if ow == "-1" else 0
+    if t.get("junction") == "roundabout": one = one or 1
+    n = num(t.get("lanes")) if t.get("lanes") else 0
+    n = int(n) if n else 0
+    if cls == 1 and not n and not one: return 0          # US residential streets: unpainted
+    if cls > 1: return 0
+    both = 1 if (num(t.get("lanes:both_ways") or "0") or 0) >= 1 else 0
+    lf = int(num(t.get("lanes:forward") or "0") or 0); lb = int(num(t.get("lanes:backward") or "0") or 0)
+    if one:
+        lf = n or max(1, min(4, int((wdt - 1) / 3.3))); lb = 0; both = 0
+    elif not (lf and lb):
+        m = max(0, n - both) if n else (2 if wdt < 13 else 4)
+        lf = max(1, (m + 1) // 2); lb = max(1, m // 2)
+    if one == 2: pass                                       # lane counts are along the travel direction already
+    def side(k):
+        v = t.get(f"cycleway:{k}") or t.get("cycleway:both") or t.get("cycleway")
+        return v in ("lane", "opposite_lane")
+    def park(k):
+        for key in (f"parking:{k}", "parking:both", f"parking:lane:{k}", "parking:lane:both"):
+            v = t.get(key)
+            if v: return v not in ("no", "no_parking", "no_stopping", "separate", "fire_lane")
+        return False
+    bl_r, bl_l = side("right"), side("left")
+    if t.get("cycleway:lanes:forward", "").endswith("lane") or t.get("cycleway:lanes", "").endswith("lane"): bl_r = True
+    if t.get("cycleway:lanes:backward", "").endswith("lane"): bl_l = True
+    if one and t.get("cycleway") == "lane" and not t.get("cycleway:left"): bl_l = False   # one-way: one bike lane, on the right
+    pr, pl = park("right"), park("left")
+    if one == 2:   # tags are relative to the point order; flip to the travel direction
+        bl_r, bl_l, pr, pl = bl_l, bl_r, pl, pr
+    lf, lb = min(lf, 7), min(lb, 7)
+    return (one | lf << 2 | lb << 5 | both << 8 | (1 if bl_r else 0) << 9 | (1 if bl_l else 0) << 10
+            | (1 if pr else 0) << 11 | (1 if pl else 0) << 12)
+
+def poly_along(P):
+    acc = [0.0]
+    for k in range(1, len(P)): acc.append(acc[-1] + math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]))
+    return acc
+def project_along(P, acc, x, z):
+    """(along, distance) of the closest point of the polyline to (x, z)."""
+    best = (1e18, 0.0)
+    for k in range(len(P) - 1):
+        ax, az = P[k]; bx, bz = P[k + 1]
+        dx, dz = bx - ax, bz - az; L2 = dx * dx + dz * dz or 1e-9
+        u = max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / L2))
+        qx, qz = ax + dx * u, az + dz * u
+        d = math.hypot(x - qx, z - qz)
+        if d < best[0]: best = (d, acc[k] + u * math.sqrt(L2))
+    return best[1], best[0]
+def seg_cross(a, b, c, d):
+    """Parameter along a-b where it crosses c-d, or None."""
+    r = (b[0] - a[0], b[1] - a[1]); q = (d[0] - c[0], d[1] - c[1])
+    den = r[0] * q[1] - r[1] * q[0]
+    if abs(den) < 1e-9: return None
+    t_ = ((c[0] - a[0]) * q[1] - (c[1] - a[1]) * q[0]) / den
+    u_ = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den
+    return t_ if 0 <= t_ <= 1 and 0 <= u_ <= 1 else None
+
+# stop-controlled junctions: all-way stops from OSM stop nodes
+allway_j = set()
+for e in pe:
+    t_ = e.get("tags", {})
+    if e["type"] == "node" and t_.get("highway") == "stop" and t_.get("stop") == "all" and e["id"] in nodes:
+        for d_, j in junctions_near(nodes[e["id"]]["x"], nodes[e["id"]]["z"], 35)[:1]: allway_j.add(j)
+sig_nodes = [(x_, z_) for x_, z_, _ in sig_list]
+crossings = [(p_, w_) for (wid_, p_, c_, w_, t_) in road_src if c_ == 8]
+cgrid = collections.defaultdict(list)
+for ci, (cp, cw) in enumerate(crossings):
+    for k in range(len(cp) - 1):
+        for gx in range(int(min(cp[k][0], cp[k + 1][0]) // 20), int(max(cp[k][0], cp[k + 1][0]) // 20) + 1):
+            for gz in range(int(min(cp[k][1], cp[k + 1][1]) // 20), int(max(cp[k][1], cp[k + 1][1]) // 20) + 1):
+                cgrid[(gx, gz)].append((ci, k))
+marked = 0
+for ri, (wid, P, cls, wdt, t) in enumerate(road_src):
+    r = roads[ri]
+    code = lane_code(cls, wdt, t) if cls in (0, 1) else 0
+    if cls == 8:   # crosswalk paint: 1 ladder/zebra bars, 2 two transverse lines, 0 unmarked
+        mk = t.get("crossing:markings") or ""
+        cr = t.get("crossing") or ""
+        style = 0 if mk == "no" or cr in ("unmarked", "no") else 2 if mk in ("lines", "dashes", "dots", "lines:paired") else 1
+        r.extend([0, style]); continue
+    if not code: r.extend([0, 0]); continue
+    marked += 1
+    acc = poly_along(P); total = acc[-1]
+    zones = []   # [along, half, flags]
+    nm = t.get("name")
+    pr_ = lambda l: {0: 2, 1: 1}.get(l[3], 0)
+    for n in ways[wid]["nodes"]:
+        if n not in nodes or n not in node_roads: continue
+        lg = legs_at(n)
+        if len(lg) < 3: continue
+        others = [l for l in lg if l[4] != ri]
+        # a real intersection: another street (not a driveway or the other half of a divided road)
+        if not any(l[3] <= 1 and (l[5] != nm or not nm) for l in others): continue
+        x, z = nodes[n]["x"], nodes[n]["z"]
+        a, d = project_along(P, acc, x, z)
+        if d > 3: continue
+        my = [i for i, l in enumerate(lg) if l[4] == ri]
+        half = max([cross_hw(lg, i) for i in my] or [4.0]) + 1.0
+        sig = any(math.hypot(x - sx, z - sz) < 26 for sx, sz in sig_nodes)
+        top = max(pr_(l) for l in lg)
+        mine = max([pr_(lg[i]) for i in my] or [pr_((0, 0, 0, cls))])
+        stop = sig or n in allway_j or mine < top
+        zones.append([a, half, 3 if stop else 0])
+    # crosswalks: widen the junction zone over them, or a zone of their own mid-block
+    seen = set()
+    for k in range(len(P) - 1):
+        for gx in range(int(min(P[k][0], P[k + 1][0]) // 20), int(max(P[k][0], P[k + 1][0]) // 20) + 1):
+            for gz in range(int(min(P[k][1], P[k + 1][1]) // 20), int(max(P[k][1], P[k + 1][1]) // 20) + 1):
+                for ci, ck in cgrid.get((gx, gz), ()):
+                    if (ci, ck, k) in seen: continue
+                    seen.add((ci, ck, k))
+                    cp, cw = crossings[ci]
+                    tt = seg_cross(P[k], P[k + 1], cp[ck], cp[ck + 1])
+                    if tt is None: continue
+                    a = acc[k] + tt * (acc[k + 1] - acc[k])
+                    # the crossing's own half width along this street (wider when it crosses at an angle)
+                    ux, uz = unit(P[k + 1][0] - P[k][0], P[k + 1][1] - P[k][1])
+                    vx, vz = unit(cp[ck + 1][0] - cp[ck][0], cp[ck + 1][1] - cp[ck][1])
+                    sn = abs(ux * vz - uz * vx)
+                    ch = (cw / 2) / max(0.35, sn) + 0.15
+                    hit = None
+                    for zz in zones:
+                        if abs(zz[0] - a) < zz[1] + 14: hit = zz; break
+                    if hit:
+                        lo, hi = min(hit[0] - hit[1], a - ch - 1.2), max(hit[0] + hit[1], a + ch + 1.2)
+                        hit[0], hit[1] = (lo + hi) / 2, (hi - lo) / 2
+                    else:
+                        zones.append([a, ch + 1.0, 0])
+    # merge overlaps
+    zones.sort()
+    mz = []
+    for zz in zones:
+        if mz and zz[0] - zz[1] <= mz[-1][0] + mz[-1][1] + 2.0:
+            lo, hi = min(mz[-1][0] - mz[-1][1], zz[0] - zz[1]), max(mz[-1][0] + mz[-1][1], zz[0] + zz[1])
+            mz[-1] = [(lo + hi) / 2, (hi - lo) / 2, mz[-1][2] | zz[2]]
+        else: mz.append(list(zz))
+    r.extend([code, [[dm(a), dm(h), f] for a, h, f in mz if -h < a < total + h]])
+print(f"lane markings: {marked} marked streets")
+
 # ---------------------------------------------------------------- emit
 arch_names = list(ARCHETYPES.keys())
 out_b = []

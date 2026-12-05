@@ -35,7 +35,9 @@ const HEROES = [
   () => import('./cif.js'),
   () => import('./main-library.js'),
   () => import('./foellinger.js'),
+  () => import('./crce.js'),
   () => import('./lincoln-hall.js'),
+  () => import('./arc.js'),
 ];
 
 const FLAG_KEY = 'uiuc.interiors';
@@ -92,6 +94,8 @@ export class Interiors {
         this.addDoor({ ...s, half: d.half ?? 1.3, label: d.label || `Enter ${M.name}`, name: M.name, kind: 'hero', key: M.id, ref: m, door: di, local: d.local });
       });
     }
+    // no lamp post planted on a hero building's front steps
+    this.g.lamps?.clearAround(this.doors.map(d => [d.x + d.nx * 2.5, d.z + d.nz * 2.5]), 4.5);
     // storefronts
     const S = W.street; if (!S) return;
     S.shops.forEach((s, i) => {

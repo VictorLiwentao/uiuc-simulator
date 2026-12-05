@@ -211,7 +211,7 @@ export class Lamps {
       for (const type of [ACORN, COBRA, DECO]) {
         const ls = c.l[type]; if (!ls.length) continue;
         const near = new THREE.InstancedMesh(geo[type][0], matNear, ls.length), far = new THREE.InstancedMesh(geo[type][1], matFar, ls.length);
-        ls.forEach((L, i) => { o.position.set(L.x, 0, L.z); o.rotation.y = L.yaw; o.updateMatrix(); near.setMatrixAt(i, o.matrix); });
+        ls.forEach((L, i) => { o.position.set(L.x, 0, L.z); o.rotation.y = L.yaw; o.updateMatrix(); near.setMatrixAt(i, o.matrix); L.mesh = near; L.inst = i; });
         far.instanceMatrix = near.instanceMatrix;   // one buffer for both models
         for (const m of [near, far]) { m.computeBoundingSphere(); m.boundingSphere.radius += 12; m.receiveShadow = true; m.visible = false; group.add(m); }
         near.castShadow = true; far.castShadow = false;
@@ -222,7 +222,7 @@ export class Lamps {
     // ---- a glow dot for every lamp at night
     const n = lamps.length, pos = new Float32Array(n * 3), size = new Float32Array(n);
     lamps.forEach((L, i) => { const [, h, , s] = LIGHT[L.type]; pos.set([L.lx, h, L.lz], i * 3); size[i] = s; });
-    const pg = new THREE.BufferGeometry();
+    const pg = this.glowGeo = new THREE.BufferGeometry();
     pg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); pg.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
     this.glowU = { uK: { value: 0 }, uScale: { value: 400 }, uFogP: U.uFogP, uCamPos: U.uCamPos };
     this.glow = new THREE.Points(pg, new THREE.ShaderMaterial({
@@ -251,7 +251,7 @@ export class Lamps {
 
     // ---- the light map: one quad per lamp, splatted additively into a half-float target around the player
     this.rt = new THREE.WebGLRenderTarget(WIN_N, WIN_N, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false });
-    const sg = new THREE.InstancedBufferGeometry();
+    const sg = this.splatGeo = new THREE.InstancedBufferGeometry();
     sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
     sg.setIndex([0, 1, 2, 0, 2, 3]);
     const aL = new Float32Array(n * 4), aR = new Float32Array(n);
@@ -287,6 +287,18 @@ export class Lamps {
     this.mapOK = ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float');
 
     game.scene.add(group);
+  }
+
+  // take out the posts (and their glow and light) standing within r m of these spots, e.g. right in front of a
+  // building's entrance; OSM lamps are props.js's and stay
+  clearAround(pts, r = 6) {
+    const hit = [];
+    this.lamps.forEach((L, i) => { if (L.mesh && pts.some(([x, z]) => (L.x - x) ** 2 + (L.z - z) ** 2 < r * r)) hit.push([L, i]); });
+    if (!hit.length) return 0;
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0), size = this.glowGeo.getAttribute('aSize'), aL = this.splatGeo.getAttribute('aL');
+    for (const [L, i] of hit) { L.mesh.setMatrixAt(L.inst, zero); L.mesh.instanceMatrix.needsUpdate = true; L.mesh = null; size.setX(i, 0); aL.setZ(i, 0); }
+    size.needsUpdate = true; aL.needsUpdate = true;
+    return hit.length;
   }
 
   update(dt, focus) {

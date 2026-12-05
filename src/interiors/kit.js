@@ -314,11 +314,11 @@ export class InteriorKit {
     }
   }
   // a cylinder between two points (rails, legs, pipes)
-  tube(m, a, b, r = 0.02, seg = 8) {
+  tube(m, a, b, r = 0.02, seg = 8, o = {}) {
     const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(); if (L < 1e-4) return;
     const g = new THREE.CylinderGeometry(r, r, L, seg, 1, true);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
-    this.geo(m, g, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+    this.geo(m, g, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, o);
   }
   // A railing (balcony edge, stair well) from a to b at floor height y: posts, top rail, glass or bar infill; solid.
   railing(x0, z0, x1, z1, y = 0, o = {}) {

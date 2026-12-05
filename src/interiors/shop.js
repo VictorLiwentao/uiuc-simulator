@@ -3,6 +3,7 @@
 // 6 service 7 venue. Names refine it (pizza, sushi, boba, books, bikes, salon, tattoo, phones, bank...).
 // Local frame as in kit.js: the door is at x = 0 on the street wall (z = 0), the shop runs back along +z.
 import * as THREE from 'three';
+import { signature } from './signature.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function rng(seed) { let s = (seed >>> 0) || 1; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 >>> 0) / 4294967296); }
@@ -48,48 +49,74 @@ const MENUS = {
 export function build(ik, ctx) {
   const S = ctx.shop, r = rng(S.seed);
   const fl = flavour(S.cat, S.name) || KIND[S.cat] || 'retail';
-  const W = clamp(S.width, 4.2, 14), D = clamp(S.depth, 7, 16), H = fl === 'grocery' || fl === 'venue' ? 4.2 : 3.5;
+  const sg = signature(S.name);          // the famous ones have their own look
+  const W = clamp(S.width, 4.2, 14), D = clamp(S.depth, 7, 16), H = sg?.H ?? (fl === 'grocery' || fl === 'venue' ? 4.2 : 3.5);
   const x0 = -W / 2, x1 = W / 2, z0 = 0, z1 = D;
   const pick = (a) => a[Math.floor(r() * a.length)];
   // ---- palette per trade
   const warm = ['cafe', 'coffee', 'sweets', 'restaurant', 'bar', 'pizza', 'asian', 'sushi', 'mexican', 'books'].includes(fl);
-  const floorM = { coffee: pick(['oak', 'terrazzo2', 'concrete']), cafe: pick(['oak', 'terrazzo2']), boba: pick(['terrazzo2', 'tile']), sweets: pick(['checker', 'terrazzo2']),
+  let floorM = { coffee: pick(['oak', 'terrazzo2', 'concrete']), cafe: pick(['oak', 'terrazzo2']), boba: pick(['terrazzo2', 'tile']), sweets: pick(['checker', 'terrazzo2']),
     pizza: pick(['checker', 'tile']), sushi: 'oak', asian: pick(['tile', 'oak', 'terrazzo']), mexican: pick(['tile', 'terrazzo']), fastfood: pick(['tile', 'terrazzo']),
     restaurant: pick(['oak', 'checker']), bar: 'oak', retail: pick(['concrete', 'oak']), apparel: pick(['oak', 'concrete']), books: 'oak', bikes: 'concrete',
     grocery: 'tile', pharmacy: 'tile', salon: pick(['checker', 'terrazzo2']), tattoo: 'concrete', bank: 'marble', clinic: 'tile', tech: 'concrete', service: pick(['carpet', 'oak']), venue: 'concrete' }[fl] || 'oak';
-  const wallC = warm ? pick(['#efe4d2', '#e9dccb', '#d9c3a3', '#c9d3c2', '#e6d2bd', '#f0e8dc']) : pick(['#eef0f1', '#e9ecee', '#f3f1ec', '#dfe6ea']);
-  const accent = pick(['#13294b', '#2f5d3a', '#7a1f2b', '#ff5f05', '#1f6f78', '#5b3a7a', '#b5562a', '#2b2d30']);
+  if (sg?.floor) floorM = sg.floor;
+  const wallC = sg?.wallC ?? (warm ? pick(['#efe4d2', '#e9dccb', '#d9c3a3', '#c9d3c2', '#e6d2bd', '#f0e8dc']) : pick(['#eef0f1', '#e9ecee', '#f3f1ec', '#dfe6ea']));
+  const accent = sg?.accent ?? pick(['#13294b', '#2f5d3a', '#7a1f2b', '#ff5f05', '#1f6f78', '#5b3a7a', '#b5562a', '#2b2d30']);
   const dark = fl === 'bar' || fl === 'tattoo';
-  ik.ambient = dark ? { sky: '#ffcf9a', ground: '#3a2a1e', k: 0.35, env: 0.35 } : warm ? { sky: '#fff1dc', ground: '#6b5d4c', k: 0.55, env: 0.5 } : { sky: '#f4f8ff', ground: '#7a7f86', k: 0.65, env: 0.6 };
-  ik.keyK = dark ? 0.25 : 0.55;
+  ik.ambient = dark ? { sky: '#ffcf9a', ground: '#3a2a1e', k: 0.3, env: 0.3 } : warm ? { sky: '#ffeccf', ground: '#5e4f40', k: 0.45, env: 0.42 } : { sky: '#f4f8ff', ground: '#7a7f86', k: 0.55, env: 0.5 };
+  ik.keyK = dark ? 0.15 : warm ? 0.3 : 0.45;
+  if (sg) { if (sg.ambient) ik.ambient = sg.ambient; if (sg.keyK != null) ik.keyK = sg.keyK; if (sg.exposure) ik.exposure = sg.exposure; }
 
   // ---- shell: street wall with the door and display windows, side walls, back wall (feature finish), ceiling
   const dw = 1.2, lenS = W + 0.4, at = (lenS - dw) / 2;
   const wins = [];
   if (at > 1.0) wins.push({ at: 0.35, w: at - 0.65, y0: 0.45, y1: H - 0.7 }, { at: at + dw + 0.3, w: at - 0.65, y0: 0.45, y1: H - 0.7 });
-  ik.room(x0, z0, x1, z1, { h: H, floor: floorM, walls: 'plaster', wallColor: wallC, ceil: dark || fl === 'coffee' || fl === 'restaurant' ? 'paint' : 'ceiling', ceilColor: dark ? '#26221f' : fl === 'coffee' || fl === 'restaurant' ? '#3b3733' : '#ffffff',
+  // food and drink places mostly have the open industrial ceiling (painted dark, ducts and track lights showing);
+  // shops, offices and clinics a drop ceiling
+  let openCeil = dark || ['coffee', 'restaurant', 'pizza', 'asian', 'sushi', 'mexican', 'boba', 'sweets', 'tattoo', 'bikes'].includes(fl) || (fl === 'fastfood' && r() < 0.5) || (fl === 'apparel' && r() < 0.5);
+  let ceilC = dark ? '#211d1b' : pick(['#2b2a29', '#34302c', '#3a3d40', '#f1efe9']);
+  if (sg) { openCeil = sg.ceil === 'open' || sg.ceil === 'flat'; if (sg.ceilC) ceilC = sg.ceilC; }
+  ik.room(x0, z0, x1, z1, { h: H, floor: floorM, floorColor: sg?.floorColor, walls: 'plaster', wallColor: wallC, ceil: openCeil ? 'paint' : 'ceiling', ceilColor: openCeil ? ceilC : '#ffffff',
     doors: { s: [{ at, w: dw, h: 2.4 }] }, windows: { s: wins } });
+  if (openCeil && (!sg || sg.ceil === 'open')) exposedCeiling(ik, x0, x1, z1, H, ceilC, r);
   ik.entrance({ w: dw, h: 2.4, frameColor: '#202225' });
   // feature back wall
-  const feat = warm ? pick(['brick', 'wood', 'plaster']) : 'plaster';
-  ik.box(feat, x0, 0, z1 - 0.06, x1, H, z1, { color: feat === 'brick' ? '#8f4f3a' : feat === 'wood' ? '#b48a5a' : accent });
-  // skirting and a dado stripe in the accent colour
+  const feat = sg?.feat ?? (warm ? pick(['brick', 'wood', 'plaster']) : 'plaster');
+  ik.box(feat, x0, 0, z1 - 0.06, x1, H, z1, { color: sg?.featC ?? (feat === 'brick' ? '#8f4f3a' : feat === 'wood' ? '#b48a5a' : accent) });
+  // skirting; in food places a wainscot (wood boards or white subway tile) with a cap rail
   for (const [ax, az, bx, bz] of [[x0, z0, x0, z1], [x1, z0, x1, z1]]) ik.box('paint', Math.min(ax, bx) - 0.01, 0, az, Math.max(ax, bx) + 0.01, 0.1, bz, { color: '#3a3937' });
+  const wsc = sg ? sg.wainscot : (warm || fl === 'boba' || fl === 'fastfood') ? { m: pick(['wood', 'tile', 'wood']), h: 1.05 } : null;
+  if (wsc) {
+    const wm = wsc.m, wc = wsc.c ?? (wm === 'tile' ? '#f3f1ec' : pick(['#6b4a2f', '#8a6a48', '#3b3f46', accent])), wh = wsc.h ?? 1.05;
+    for (const sd of [-1, 1]) {
+      const xw = sd < 0 ? x0 : x1, xi = xw - sd * 0.03;
+      ik.box(wm, Math.min(xw, xi), 0.1, 0.25, Math.max(xw, xi), wh, z1 - 0.1, { color: wc });
+      ik.box('wood', Math.min(xw, xi - sd * 0.03), wh, 0.25, Math.max(xw, xi - sd * 0.03), wh + 0.04, z1 - 0.1, { color: '#3a2a1c' });
+    }
+  }
+  // framed prints down the side walls: campus scenes in flat colour (the Alma Mater, the Quad, Altgeld, a game day)
+  if (sg ? sg.prints : !['grocery', 'pharmacy', 'tech', 'bikes', 'books'].includes(fl)) {
+    const side = r() < 0.5 ? -1 : 1, xw = side < 0 ? x0 + 0.03 : x1 - 0.03, nArt = Math.max(1, Math.min(4, Math.floor((D - 4) / 2.4)));
+    for (let i = 0; i < nArt; i++) campusPrint(ik, xw, 1.75, 2.6 + i * 2.4, side < 0 ? Math.PI / 2 : -Math.PI / 2, Math.floor(r() * 6), accent);
+  }
   // the shop's name on the back wall
-  const signY = H - 0.55;
-  ik.text(S.name, 0, signY, z1 - 0.08, { w: Math.min(W - 0.8, 4.6), h: 0.55, ry: Math.PI, bg: dark ? '#1a1514' : accent, fg: dark ? '#ffb347' : '#ffffff', glow: dark ? 1.8 : false });
+  const signY = H - 0.55, sgn = sg ? sg.sign : { bg: dark ? '#1a1514' : accent, fg: dark ? '#ffb347' : '#ffffff', glow: dark ? 1.8 : false };
+  if (sgn) ik.text(S.name, 0, signY, z1 - 0.08, { w: Math.min(W - 0.8, 4.6), h: 0.55, ry: Math.PI, bg: sgn.bg, fg: sgn.fg, glow: sgn.glow || false });
   // lights
   const lightsN = Math.max(2, Math.round(D / 4));
   for (let i = 0; i < lightsN; i++) {
     const z = (i + 0.5) * D / lightsN;
-    if (dark || fl === 'coffee' || fl === 'restaurant' || fl === 'bar' || fl === 'sushi') {
-      for (const x of W > 6 ? [-W / 4, W / 4] : [0]) ik.pendant(x, H, z, { drop: dark ? 1.1 : 0.9, shade: dark ? '#1b1b1b' : accent, k: dark ? 5 : 3.5, bulb: '#ffcf8a' });
-    } else for (const x of W > 6 ? [-W / 4, W / 4] : [0]) ik.lightPanel(x, H, z, 1.2, 0.6, { k: 2.6 });
-    ik.light(0, H - 1.0, z, { color: dark || warm ? '#ffd6a0' : '#f3f6ff', k: dark ? 2.5 : 3.5, dist: 9 });
+    const pend = sg ? sg.lights === 'pendant' : dark || fl === 'coffee' || fl === 'restaurant' || fl === 'bar' || fl === 'sushi';
+    if (sg?.lights === 'none') {}
+    else if (pend) {
+      for (const x of W > 6 ? [-W / 4, W / 4] : [0]) ik.pendant(x, H, z, { drop: dark ? 1.1 : 0.9, shade: sg?.shade ?? (dark ? '#1b1b1b' : accent), k: sg?.lightK ? sg.lightK * 1.4 : dark ? 5 : 3.5, bulb: sg?.bulb ?? '#ffcf8a' });
+    } else for (const x of W > 6 ? [-W / 4, W / 4] : [0]) ik.lightPanel(x, H, z, 1.2, 0.6, { k: sg?.lightK ?? 2.6 });
+    ik.light(0, H - 1.0, z, { color: (sg ? pend : dark || warm) ? '#ffd6a0' : '#f3f6ff', k: sg?.lightK ?? (dark ? 2.5 : 3.5), dist: 9 });
   }
 
   // ---- the trade
   const T = { x0, x1, z0, z1, W, D, H, r, pick, accent, fl, name: S.name };
+  if (sg) return sg.trade(ik, T);
   ({ coffee: cafe, cafe, boba: cafe, sweets: cafe, pizza: quick, mexican: quick, fastfood: quick, asian: diner, sushi: diner, restaurant: diner,
     bar, retail: store, apparel: store, books: store, bikes: store, tech: store, grocery: grocer, pharmacy: grocer,
     salon, tattoo: salon, bank: office, clinic: office, service: office, venue }[fl] || store)(ik, T);
@@ -123,6 +150,7 @@ function cafe(ik, T) {
     if (Math.abs(x) < 0.9 && z < 2.6) continue;              // keep the door path clear
     ik.roundTable(x, z, 0.38, { top: 'wood', topColor: '#d8c2a0' });
     ik.chair(x, z - 0.6, 0, { color: T.accent, mat: 'plastic' }); ik.chair(x, z + 0.6, Math.PI, { color: T.accent, mat: 'plastic' });
+    if (r() < 0.6) tableTop(ik, x, 0.75, z, T.fl === 'boba' ? 'boba' : T.fl === 'sweets' ? 'sweets' : 'coffee', r);
     if (r() < 0.55 && n < 4) { seat(ik, x, z - 0.6, 0, r() < 0.5 ? 'read' : 'type'); n++; if (r() < 0.4) { const lx = x - 0.05, lz = z - 0.2; ik.boxC('metal', lx, 0.74, lz, 0.34, 0.015, 0.24, { color: '#9aa0a6' }); ik.screen('code', lx, 0.86, lz + 0.11, 0.32, 0.2, { ry: Math.PI + 0.2 }); } }
   }
   ik.plant(x1 - 0.45, 0.6); if (W > 6) ik.plant(x0 + 0.45, 0.6);
@@ -150,7 +178,7 @@ function quick(ik, T) {
       ik.table(bx, z, 0.7, 1.0, { top: 'plastic', topColor: '#e8e3d8', leg: 'metal' });
       ik.booth(bx, z - 0.75, 1.0, 0, { color: T.accent, frame: 'plastic', frameColor: '#2b2d30' });
       ik.booth(bx, z + 0.75, 1.0, Math.PI, { color: T.accent, frame: 'plastic', frameColor: '#2b2d30' });
-      if (r() < 0.5) ik.npc(bx, z - 0.72, { ry: 0, pose: 'sit' });
+      if (r() < 0.5) { ik.npc(bx, z - 0.72, { ry: 0, pose: 'sit' }); tableTop(ik, bx, 0.72, z, T.fl, r); }
     }
   }
   ik.bin(x0 + 0.4, 1.0, { color: '#2b2d30' });
@@ -174,6 +202,7 @@ function diner(ik, T) {
     ik.table(bx, z, 0.75, 0.9, { top: 'wood', topColor: '#8a5a36', leg: 'metal' });
     ik.booth(bx, z - 0.72, 1.0, 0, { color: '#7a1f2b' }); ik.booth(bx, z + 0.72, 1.0, Math.PI, { color: '#7a1f2b' });
     if (r() < 0.6) ik.npc(bx, z - 0.7, { ry: 0, pose: 'sit' }); if (r() < 0.4) ik.npc(bx, z + 0.7, { ry: Math.PI, pose: 'sit' });
+    if (r() < 0.7) tableTop(ik, bx, 0.75, z, T.fl, r);
   }
   const xa = booths ? x0 + 2.0 : x0 + 1.0;
   for (let z = 2.6; z < kz - 1.0; z += 2.0) for (let x = xa; x < x1 - 0.8; x += 2.1) {
@@ -181,8 +210,8 @@ function diner(ik, T) {
     ik.table(x, z, 0.8, 0.8, { top: T.fl === 'sushi' ? 'wood' : 'wood', topColor: T.fl === 'sushi' ? '#c9a36d' : '#6b4a2f', leg: 'metal', legColor: '#2b2d30' });
     ik.chair(x, z - 0.58, 0, { mat: 'wood', color: '#5b3a24', leg: 'wood', legColor: '#5b3a24' }); ik.chair(x, z + 0.58, Math.PI, { mat: 'wood', color: '#5b3a24', leg: 'wood', legColor: '#5b3a24' });
     // place settings
-    for (const dz of [-0.22, 0.22]) ik.cyl('matte', x, 0.74, z + dz, 0.12, 0.12, 0.012, { color: '#f4f1ea', seg: 18 });
-    if (r() < 0.45) ik.npc(x, z - 0.58, { ry: 0, pose: 'sit' });
+    if (r() < 0.45) { ik.npc(x, z - 0.58, { ry: 0, pose: 'sit' }); tableTop(ik, x, 0.75, z - 0.18, T.fl, r); }
+    else for (const dz of [-0.22, 0.22]) ik.cyl('matte', x, 0.75, z + dz, 0.12, 0.12, 0.012, { color: '#f4f1ea', seg: 18 });
   }
   ik.npc(0, kz - 1.0, { pose: 'walk', path: [[x0 + 1.4, kz - 0.9], [x1 - 1.2, kz - 0.9], [x1 - 1.2, 2.2], [x0 + 1.4, 2.2]], speed: 0.9, name: 'Server', say: ['I\'ll be right with you!', 'Can I get you started with something to drink?'] });
   ik.plant(x0 + 0.45, 0.6);
@@ -293,4 +322,64 @@ function venue(ik, T) {
   for (let z = 1.8; z < z1 - 4; z += 1.0) for (let x = x0 + 0.8; x < x1 - 0.6; x += 0.6) { if (Math.abs(x) < 0.7) continue; ik.chair(x, z, 0, { color: '#7a1f2b', mat: 'fabric' }); if (r() < 0.25) ik.npc(x, z, { pose: 'sit' }); }
   ik.light(0, H - 0.3, z1 - 1.5, { color: '#ffd9a0', k: 10, dist: 8 });
   ik.text(T.name, 0, H - 0.6, z1 - 0.12, { w: Math.min(W - 1, 5), h: 0.6, ry: Math.PI, bg: '#1c1c1f', fg: '#ffcf8a', glow: 1.6 });
+}
+
+// ---------------------------------------------------------------------------------------------- shared details
+// the open ceiling: a big round supply duct down the room with branches and diffusers, a cable tray, track lights
+function exposedCeiling(ik, x0, x1, z1, H, ceilC, r) {
+  const W = x1 - x0, dx = (r() < 0.5 ? -1 : 1) * W * 0.22, dc = r() < 0.5 ? '#6f747a' : ceilC;
+  ik.geo('paint', new THREE.CylinderGeometry(0.22, 0.22, z1 - 0.6, 18, 1, true).rotateX(Math.PI / 2), dx, H - 0.42, z1 / 2, { color: dc });
+  for (let z = 1.2; z < z1 - 1; z += 3.2) {
+    ik.tube('paint', [dx, H - 0.42, z], [dx * -0.9, H - 0.42, z], 0.1, 10, { color: dc });
+    ik.cyl('paint', dx * -0.9, H - 0.72, z, 0.16, 0.16, 0.22, { color: dc, seg: 14 });
+  }
+  for (let k = 0; k < Math.ceil(z1 / 1.5); k++) ik.boxC('metal', dx, H - 0.2, 0.4 + k * 1.5, 0.03, 0.22, 0.03, { color: '#5a5e63' });   // hangers
+  // a black track down the other side with spots aimed at the tables
+  const tx = -dx * 0.6;
+  ik.boxC('matte', tx, H - 0.06, z1 / 2, 0.05, 0.04, z1 - 1, { color: '#151515' });
+  for (let z = 1.4; z < z1 - 0.8; z += 1.6) { ik.cyl('matte', tx, H - 0.26, z, 0.06, 0.05, 0.18, { color: '#151515', seg: 10 }); ik.cyl('glow', tx, H - 0.27, z, 0.04, 0.04, 0.01, { color: new THREE.Color('#ffe2b0').multiplyScalar(5), seg: 10 }); }
+}
+// a framed flat-colour print of a campus scene (drawn on a canvas)
+function campusPrint(ik, x, y, z, ry, kind, accent) {
+  const w = 0.75, h = 0.95, pal = [['#13294b', '#ff5f05', '#f4ead8'], ['#f4ead8', '#13294b', '#ff5f05'], ['#2f5d3a', '#f4ead8', '#c9a35c'], ['#7a1f2b', '#f4ead8', '#ff9a52']][kind % 4];
+  const titles = ['ALMA MATER', 'THE QUAD', 'ALTGELD', 'GAME DAY', 'GREEN ST', 'ILLINI'];
+  ik.box('wood', x - (Math.abs(Math.sin(ry)) > 0.5 ? 0.015 : w / 2 + 0.04), y - h / 2 - 0.04, z - (Math.abs(Math.sin(ry)) > 0.5 ? w / 2 + 0.04 : 0.015), x + (Math.abs(Math.sin(ry)) > 0.5 ? 0.015 : w / 2 + 0.04), y + h / 2 + 0.04, z + (Math.abs(Math.sin(ry)) > 0.5 ? w / 2 + 0.04 : 0.015), { color: '#1c1a18' });
+  ik.text('', x + Math.sin(ry) * 0.02, y, z + Math.cos(ry) * 0.02, { w, h, ry, bg: pal[0], lines: [''], draw: (g, W, H) => {
+    g.fillStyle = pal[1];
+    const k = kind % 6;
+    if (k === 0) {   // a seated figure with arms out on a plinth
+      g.fillRect(W * 0.3, H * 0.62, W * 0.4, H * 0.08); g.beginPath(); g.arc(W * 0.5, H * 0.3, W * 0.06, 0, 7); g.fill();
+      g.fillRect(W * 0.44, H * 0.36, W * 0.12, H * 0.26); g.fillRect(W * 0.2, H * 0.38, W * 0.6, H * 0.035);
+    } else if (k === 1) {   // a dome over a long lawn with trees
+      g.beginPath(); g.arc(W * 0.5, H * 0.42, W * 0.16, Math.PI, 0); g.fill(); g.fillRect(W * 0.3, H * 0.42, W * 0.4, H * 0.12);
+      g.fillStyle = pal[2]; g.beginPath(); g.moveTo(W * 0.1, H * 0.85); g.lineTo(W * 0.42, H * 0.56); g.lineTo(W * 0.58, H * 0.56); g.lineTo(W * 0.9, H * 0.85); g.fill();
+    } else if (k === 2) {   // a tower with a steep roof
+      g.fillRect(W * 0.42, H * 0.3, W * 0.16, H * 0.5); g.beginPath(); g.moveTo(W * 0.4, H * 0.3); g.lineTo(W * 0.5, H * 0.12); g.lineTo(W * 0.6, H * 0.3); g.fill(); g.fillRect(W * 0.15, H * 0.55, W * 0.7, H * 0.25);
+    } else if (k === 3) {   // stadium arches
+      for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(W * (0.18 + i * 0.16), H * 0.55, W * 0.06, Math.PI, 0); g.fill(); g.fillRect(W * (0.12 + i * 0.16), H * 0.55, W * 0.12, H * 0.2); }
+    } else if (k === 4) {   // a street of storefronts
+      for (let i = 0; i < 4; i++) g.fillRect(W * (0.1 + i * 0.21), H * (0.3 + (i % 2) * 0.12), W * 0.17, H * (0.48 - (i % 2) * 0.12));
+    } else { g.font = `900 ${H * 0.38}px Georgia, serif`; g.textAlign = 'center'; g.fillText('I', W * 0.5, H * 0.58); }
+    g.fillStyle = pal[2]; g.font = `800 ${H * 0.065}px system-ui, sans-serif`; g.textAlign = 'center'; g.fillText(titles[k], W / 2, H * 0.9);
+  } });
+}
+// what's on a table where people eat: plates with food, cups, a napkin holder
+export function tableTop(ik, x, y, z, kind, r) {
+  const food = { coffee: ['#c58a4a', '#e8c48a'], sweets: ['#8a4b26', '#c58a4a'], pizza: ['#e8b04a', '#c0392b'], sushi: ['#f4f1ea', '#e9765a'], asian: ['#f2d16b', '#b5562a'], mexican: ['#c9a36d', '#3c8d3a'], fastfood: ['#d9a441', '#c0392b'], restaurant: ['#8a5a36', '#3c8d3a'] }[kind] || ['#c9a36d', '#7a1f2b'];
+  const n = 1 + Math.floor(r() * 2);
+  for (let i = 0; i < n; i++) {
+    const px = x + (i - (n - 1) / 2) * 0.32, pz = z + (r() - 0.5) * 0.15;
+    if (kind === 'coffee' || kind === 'boba' || r() < 0.3) {
+      const boba = kind === 'boba';
+      ik.cyl(boba ? 'glass' : 'matte', px, y, pz, boba ? 0.045 : 0.04, boba ? 0.04 : 0.035, boba ? 0.16 : 0.11, { color: boba ? '#e8d3b0' : '#f4f1ea', seg: 12 });
+      if (boba) { ik.cyl('matte', px, y + 0.005, pz, 0.038, 0.034, 0.05, { color: '#2a1a10', seg: 10 }); ik.tube('plastic', [px + 0.01, y + 0.1, pz], [px + 0.02, y + 0.24, pz], 0.006, 5); }
+      else ik.cyl('matte', px, y + 0.11, pz, 0.042, 0.042, 0.012, { color: kind === 'coffee' ? '#3b2416' : '#f4f1ea', seg: 12 });
+    } else {
+      ik.cyl('matte', px, y, pz, 0.13, 0.12, 0.015, { color: '#f4f1ea', seg: 18 });
+      const g = new THREE.SphereGeometry(0.07, 10, 6); g.scale(1.2, 0.45, 1);
+      ik.geo('matte', g, px, y + 0.03, pz, { color: food[0] });
+      ik.geo('matte', new THREE.SphereGeometry(0.035, 8, 5), px + 0.05, y + 0.035, pz + 0.03, { color: food[1] });
+    }
+  }
+  if (r() < 0.5) ik.boxC('chrome', x + 0.25, y, z - 0.18, 0.1, 0.1, 0.05, { color: '#c8ccd0' });
 }

@@ -1,0 +1,137 @@
+// Four more buildings round the campus, modelled from the satellite view, one architect's photo (Presby Hall) and
+// descriptions; where no photo was found the walls are inferred and say so:
+//  - Presby Hall (private residence hall by McKinley Presbyterian, Collegiate Gothic revival): four storeys of warm
+//    red-orange brick over a limestone base, limestone window heads, sills and belt course, steep grey slate gable
+//    roofs with stone-coped parapet gables (twin gables on the north end of the west wing, as in the photo), a tall
+//    stone-framed glass stair bay, a gabled entrance on Fourth Street.
+//  - Hub Champaign Daniel (2021, Antunovich): a five-storey podium (parking behind louvred screens, ground-floor
+//    lobbies on Sixth Street and Daniel Street) under an eight-storey U-shaped tower of dark grey metal panels and
+//    glass with white panel accents; the rooftop pool terrace in the tower's court (podium roof). Cladding inferred.
+//  - Animal Sciences Laboratory: four storeys of red brick between limestone piers, paired windows, a ribbed metal
+//    mechanical penthouse and ducts on the roof (the satellite shows a lab roof crowded with duct runs). Inferred.
+//  - Art and Design Building (1959): a three-storey mid-century block of light brown brick with near-continuous window
+//    bands between concrete floor bands; the studio block's roof carries north-light sawtooth skylights. Inferred.
+export const meta = { name: 'Presby Hall, Hub Champaign Daniel, Animal Sciences Laboratory, Art and Design', osm: ['w275079819', 'w900185290', 'w137475359', 'w104433868'] };
+import { makeHall } from './hall-kit.js';
+
+export function build(kit) {
+  const H = makeHall(kit);
+  const { BR, TR, GL, MT, RF } = H;
+  const fp = (id) => { const f = kit.footprint(id); return f ? f.outer : null; };
+  const C = { lime: '#d7ccb3', slate: '#5f6569', white: '#eceae4', conc: '#c3bdb2', glass: '#1d262b', glassT: '#24343f', dark: '#3b3f43', darkP: '#4a4f54' };
+
+  // ================================================================ PRESBY HALL
+  {
+    const ring = fp('w275079819');
+    if (ring) {
+      const top = 13.2, PB = '#99512f';
+      H.hall(ring, { floors: [0, 3.7, 6.85, 10.0], top, base: 1.0, gSill: 1.0, brick: PB, heads: true, ww: 1.3, bay: 3.0, sill: 0.8, head: 0.45, noRoof: true, noCope: true,
+        C: { stone: C.lime, frame: '#e9e6dc' }, glass: [[-488, -478, -177, -170, 1.0, 15.5]], doors: [[-426.8, -93], [-475, -84.6]], seed: 61 });
+      for (const e of H.ringFrames(ring)) { H.slab(TR, C.lime, e.F, 0, e.L, 3.35, 3.65, -0.06, 0); H.slab(TR, C.lime, e.F, -0.05, e.L + 0.05, top - 0.3, top, -0.12, 0); }
+      // steep slate gables: the west wing's twin ridges, the middle wing, the south bar
+      H.gable(-485.9, -474.9, -174.7, -113.5, top, 1.0, false, C.slate, PB, C.lime);
+      H.gable(-474.9, -463.9, -174.7, -108.0, top, 1.0, false, C.slate, PB, C.lime);
+      H.gable(-463.9, -448.4, -137.5, -106.2, top, 0.9, false, C.slate, PB, C.lime);
+      H.gable(-481.5, -426.8, -101.4, -84.4, top, 0.9, true, C.slate, PB, C.lime);
+      // fill under the gables where the outline steps (flat roofs between the gable blocks)
+      H.ext(RF, '#6a6e70', kit.offset(ring, -0.2), top - 0.4, top + 0.05);
+      // cross gables on the long west front and the courtyard side
+      for (const z of [-160, -138, -122]) H.gable(-485.9, -479.5, z - 3.5, z + 3.5, top, 1.0, true, C.slate, PB, C.lime);
+    }
+  }
+
+  // ================================================================ HUB CHAMPAIGN DANIEL
+  {
+    const ring = fp('w900185290');
+    if (ring) {
+      const PT = 17.2;     // podium top
+      // podium: masonry, a glazed lobby floor, louvred parking screens above
+      for (const e of H.ringFrames(ring)) {
+        const { F, L } = e; if (L < 1) continue;
+        const n = Math.max(1, Math.round(L / 7.5)), st = L / n, holes = [];
+        for (let k = 0; k < n; k++) holes.push({ u0: k * st + 0.5, u1: (k + 1) * st - 0.5, y0: 0.3, y1: 4.6, D: 0.25, rc: '#9c9488', g: C.glassT });
+        for (let f = 0; f < 4; f++) for (let k = 0; k < n; k++) holes.push({ u0: k * st + 0.6, u1: (k + 1) * st - 0.6, y0: 5.9 + f * 2.85, y1: 7.9 + f * 2.85, D: 0.3, rc: '#9c9488', g: '#2b2f33' });
+        H.wall(BR, '#a2968a', F, 0, L, 0, PT, 0, holes);
+        for (const h of holes) {
+          if (h.y0 < 1) { H.sash(MT, '#2f3336', F, h, h.D - 0.03, 0.08, [(h.u0 + h.u1) / 2], [3.4], 0.06); continue; }
+          for (let y = h.y0 + 0.2; y < h.y1; y += 0.25) H.fbx(MT, '#6a6f73', F, h.u0, h.u1, y - 0.04, y, 0.02, 0.12);   // louvres
+        }
+        H.slab(TR, '#c9c2b6', F, -0.05, L + 0.05, 4.9, 5.3, -0.1, 0);
+        H.slab(TR, '#c9c2b6', F, -0.08, L + 0.08, PT - 0.1, PT + 0.35, -0.15, 0.3);
+      }
+      H.ext(RF, '#8c8f90', kit.offset(ring, -0.2), PT - 0.3, PT + 0.05);
+      // the tower: a U open to the north, the pool terrace in its court
+      const TT = 44.6, bars = [[-247.6, -231.0, -129.5, -83.2], [-206.5, -193.6, -129.5, -83.4], [-231.0, -206.5, -97.5, -83.3]];
+      const gridFace = (F, L, y0, y1) => {
+        const nf = Math.round((y1 - y0) / 3.05), fh = (y1 - y0) / nf, nb = Math.max(1, Math.round(L / 2.9)), bw = L / nb, holes = [];
+        for (let f = 0; f < nf; f++) for (let b = 0; b < nb; b++) holes.push({ u0: b * bw + 0.45, u1: (b + 1) * bw - 0.45, y0: y0 + f * fh + 0.75, y1: y0 + f * fh + 2.75, D: 0.15, rc: '#2f3236', g: C.glass });
+        H.wall(MT, C.dark, F, 0, L, y0, y1, 0, holes);
+        for (const h of holes) H.sash(MT, '#8d9296', F, h, h.D - 0.02, 0.05, [h.u0 + (h.u1 - h.u0) * 0.4], [], 0.04);
+        for (let b = 0; b <= nb; b += 3) { const u = Math.min(L, b * bw); H.fbx(MT, C.white, F, Math.max(0, u - 0.35), Math.min(L, u + 0.35), y0, y1, -0.25, 0); }
+        for (let f = 0; f <= nf; f += 1) H.fbx(MT, C.darkP, F, 0, L, y0 + f * fh - 0.05, y0 + f * fh + 0.08, -0.08, 0);
+        H.slab(MT, C.white, F, -0.1, L + 0.1, y1, y1 + 0.6, -0.3, 0.4);
+      };
+      for (const [x0, x1, z0, z1] of bars) {
+        const R = H.rectFrames(x0, x1, z0, z1);
+        for (const k of ['N', 'S', 'E', 'W']) gridFace(R[k][0], R[k][1], PT, TT);
+        H.ext(RF, '#7d8082', H.rr(x0 + 0.2, x1 - 0.2, z0 + 0.2, z1 - 0.2), TT - 0.3, TT + 0.1);
+      }
+      H.bx(MT, '#a3a7a8', -244, -235, TT + 0.1, TT + 3.2, -120, -100); H.bx(MT, '#a3a7a8', -204, -196, TT + 0.1, TT + 3.2, -120, -104);
+      // the pool terrace: deck, pool, loungers, planters
+      H.bx(TR, '#cdc6b8', -231, -206.5, PT + 0.05, PT + 0.2, -129.5, -97.5);
+      H.bx(GL, '#3fa3b5', -226, -212, PT + 0.2, PT + 0.24, -122, -110);
+      H.bx(TR, '#e9e7e1', -226.4, -211.6, PT + 0.2, PT + 0.45, -122.4, -121.9); H.bx(TR, '#e9e7e1', -226.4, -211.6, PT + 0.2, PT + 0.45, -110.1, -109.6);
+      H.bx(TR, '#e9e7e1', -226.4, -225.9, PT + 0.2, PT + 0.45, -122.4, -109.6); H.bx(TR, '#e9e7e1', -212.1, -211.6, PT + 0.2, PT + 0.45, -122.4, -109.6);
+      for (let z = -121; z < -110; z += 2.2) { H.bx(MT, C.white, -229.5, -227.5, PT + 0.2, PT + 0.55, z, z + 0.7); H.bx(MT, C.white, -210.5, -208.5, PT + 0.2, PT + 0.55, z, z + 0.7); }
+      for (const [x, z] of [[-229, -127], [-209, -127], [-229, -101], [-209, -101]]) { H.bx(TR, '#8c857a', x - 1, x + 1, PT + 0.2, PT + 0.9, z - 1, z + 1); kit.shrub(x, PT + 0.9, z, 1.4, 1.6); }
+      // name over the Sixth Street lobby
+      const F = H.frame(-247.6, -129.5, -1, 0);
+      H.letters(MT, C.white, F, 'HUB', 23, 19.2, 2.2, -0.3, 0.12);
+    }
+  }
+
+  // ================================================================ ANIMAL SCIENCES LABORATORY
+  {
+    const ring = fp('w137475359');
+    if (ring) {
+      const top = 16.6;
+      H.hall(ring, { floors: [0, 4.2, 8.3, 12.4], top, base: 0.9, gSill: 0.9, brick: '#7e3d2c', ww: 2.3, bay: 3.6, head: 0.6, pairEvery: 0, C: { stone: C.lime, frame: '#d8d6cf' }, cope: C.lime, roofCol: '#77797b',
+        doors: [[175.7, 409.85], [135.45, 378]], seed: 67 });
+      for (const e of H.ringFrames(ring)) {
+        const { F, L } = e; if (L < 8) continue;
+        const n = Math.floor((L - 1.2) / 3.6), st = (L - 0.4) / n;
+        for (let k = 0; k <= n; k++) { const u = 0.2 + st * k; H.slab(TR, C.lime, F, Math.max(0, u - 0.3), Math.min(L, u + 0.3), 0.9, top, -0.12, 0); }
+        for (const y of [4.2, 8.3, 12.4]) H.slab(TR, C.lime, F, 0, L, y + 0.55, y + 0.75, -0.06, 0);
+      }
+      // the mechanical penthouse, duct runs and exhaust stacks
+      const px0 = 150, px1 = 200, pz0 = 376, pz1 = 392;
+      H.bx(MT, '#9ea2a4', px0, px1, top, top + 4.2, pz0, pz1); H.bx(MT, '#878b8d', px0 - 0.2, px1 + 0.2, top + 4.2, top + 4.45, pz0 - 0.2, pz1 + 0.2);
+      for (let x = px0 + 0.6; x < px1; x += 1.2) { H.fq(MT, '#8c9092', H.frame(x - 0.05, pz1, 0, 1), 0, 0.1, top, top + 4.2, -0.03); H.fq(MT, '#8c9092', H.frame(x + 0.05, pz0, 0, -1), 0, 0.1, top, top + 4.2, -0.03); }
+      for (const z of [372.5, 395.5]) H.beam(MT, '#b8bcbe', [140, top + 1.2, z], [208, top + 1.2, z], 1.0, 1.0);
+      for (const x of [145, 160, 190, 205]) H.beam(MT, '#b8bcbe', [x, top + 1.2, 372.5], [x, top + 1.2, 376], 0.8, 0.8);
+      for (const [x, z] of [[142, 380], [142, 388], [208, 380], [208, 388], [175, 398]]) { H.cyl(MT, '#c4c7c8', 0.45, 0.45, 5.5, x, top, z, 10); H.cyl(MT, '#55595b', 0.38, 0.38, 0.05, x, top + 5.5, z, 10); }
+    }
+  }
+
+  // ================================================================ ART AND DESIGN BUILDING
+  {
+    const ring = fp('w104433868');
+    if (ring) {
+      const top = 13.6;
+      H.hall(ring, { floors: [0, 4.6, 9.0], top, base: 0.5, gSill: 0.7, brick: '#a0694f', bands: false, ww: 2.6, gw: 1.0, bay: 3.05, head: 0.35, sill: 0.75, pairEvery: 0,
+        C: { stone: '#cfc9bd', frame: '#b9bdbe', sill: '#cfc9bd' }, cope: '#cfc9bd', roofCol: '#6f7173',
+        doors: [[-454, 619], [-345, 613.05], [-454, 598.1]], seed: 71 });
+      for (const e of H.ringFrames(ring)) for (const y of [4.6, 9.0]) H.slab(TR, '#cfc9bd', e.F, 0, e.L, y - 0.05, y + 0.6, -0.08, 0);
+      // north-light sawtooth skylights over the studio block
+      for (let z = 579; z < 610; z += 4.6) {
+        const x0 = -377.5, x1 = -330;
+        H.quad(RF, '#7b7e80', [x0, top + 0.1, z + 4.4], [x1, top + 0.1, z + 4.4], [x1, top + 2.0, z + 0.2], [x0, top + 2.0, z + 0.2], [0, 1, 0.5]);
+        H.quad(GL, '#3a4a55', [x0, top + 0.1, z + 0.2], [x1, top + 0.1, z + 0.2], [x1, top + 2.0, z + 0.2], [x0, top + 2.0, z + 0.2], [0, 0, -1]);
+        for (const x of [x0, x1]) H.tri(MT, '#9a9da0', [x, top + 0.1, z + 0.2], [x, top + 0.1, z + 4.4], [x, top + 2.0, z + 0.2], [x < -350 ? -1 : 1, 0, 0]);
+      }
+      for (const [x, z] of [[-470, 606], [-440, 612], [-400, 604]]) H.rtu(x, z, 3, 2.4, top + 0.12, 1.4);
+    }
+  }
+
+  return { object: H.finish({ roofKind: 6 }) };
+}
