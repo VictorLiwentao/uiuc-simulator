@@ -126,4 +126,4 @@ export class Tracker {
   }
 }
 function fmt(d) { return d > 950 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 5) * 5 + ' m'; }
-function shortLabel(n) { return ({ 'Siebel Center for Computer Science': 'Siebel CS', 'Electrical and Computer Engineering Building': 'ECEB', 'Krannert Center for the Performing Arts': 'Krannert', 'Grainger Engineering Library': 'Grainger', 'Foellinger Auditorium': 'Foellinger', 'University of Illinois Arboretum': 'Arboretum', 'Memorial Stadium': 'Stadium' })[n] || n; }
+function shortLabel(n) { return ({ 'Electrical and Computer Engineering Building': 'ECEB', 'Krannert Center for the Performing Arts': 'Krannert', 'Grainger Engineering Library': 'Grainger', 'Foellinger Auditorium': 'Foellinger', 'University of Illinois Arboretum': 'Arboretum', 'Memorial Stadium': 'Stadium' })[n] || n; }

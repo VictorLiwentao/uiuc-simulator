@@ -78,10 +78,10 @@ export const meta = {
   id: 'siebel-cs', name: 'Siebel Center for Computer Science', osm: 'w138519998',
   doors: [
     { at: [148.3, -719.0], half: 2.0, n: [-1, 0] },                      // Mathews Ave (main); the frame is turned exactly a quarter
-    { at: [251.3, -727.9], half: 1.3, label: 'Enter Siebel Center (Goodwin Ave)' },
-    { at: [180.65, -726.9], half: 1.2, label: 'Enter Siebel Center (courtyard)' },
-    { at: [246.3, -746.9], half: 1.2, label: 'Enter Siebel Center (north-east)' },
-    { at: [165.9, -770.8], half: 1.2, label: 'Enter Siebel Center (north-west)' },
+    { at: [251.3, -727.9], half: 1.3, label: 'Enter Siebel Center for Computer Science (Goodwin Ave)' },
+    { at: [180.65, -726.9], half: 1.2, label: 'Enter Siebel Center for Computer Science (courtyard)' },
+    { at: [246.3, -746.9], half: 1.2, label: 'Enter Siebel Center for Computer Science (north-east)' },
+    { at: [165.9, -770.8], half: 1.2, label: 'Enter Siebel Center for Computer Science (north-west)' },
   ],
 };
 
@@ -358,7 +358,7 @@ export function build(ik, ctx) {
     g.fillStyle = '#18264a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#2d4a86'; g.lineWidth = 1; for (let i = 0; i < 12; i++) { g.beginPath(); g.moveTo(0, 14 + i * 9); g.lineTo(w, 14 + i * 9 + (i % 3) * 4); g.stroke(); }
     g.fillStyle = '#f07a2a'; g.fillRect(70, 40, 160, 70); g.fillStyle = '#18264a'; g.fillRect(78, 48, 144, 54); T(g, 'CBTF', w / 2, 76, 44, '#ffffff', 900, 'center');
     T(g, 'COMPUTER-BASED', w / 2, 132, 15, '#e8ecf4', 700, 'center'); T(g, 'TESTING FACILITY', w / 2, 150, 15, '#e8ecf4', 700, 'center');
-    T(g, 'Siebel 0403', w / 2, 196, 34, '#ffffff', 800, 'center');
+    T(g, 'Room 0403', w / 2, 196, 34, '#ffffff', 800, 'center');
     T(g, 'Mon-Fri', 40, 246, 16, '#e8ecf4', 700); T(g, '10am - 10pm', w - 40, 246, 16, '#e8ecf4', 700, 'right');
     T(g, 'Sat-Sun', 40, 272, 16, '#e8ecf4', 700); T(g, '12pm - 10pm', w - 40, 272, 16, '#e8ecf4', 700, 'right');
     g.fillStyle = '#ffffff'; g.fillRect(132, 296, 34, 34); g.fillStyle = '#18264a'; for (let i = 0; i < 16; i++) if ((i * 7) % 3) g.fillRect(135 + (i % 4) * 7, 299 + Math.floor(i / 4) * 7, 6, 6);
@@ -712,7 +712,7 @@ export function build(ik, ctx) {
     ik.box('chrome', 154.25, 0.88, zN + 0.06, 155.55, 2.72, zN + 0.1, { color: '#c3c7cb' });
     panel(SIGN, A.siebel, 154.9, 1.8, zN + 0.103, 1.2, 1.69, 0);
     ik.lightPanel(154.9, H - 0.01, zN + 0.8, 0.2, 0.2, { k: 4.2, color: '#fff2dc' });
-    ik.spot('siebel-plaque', 154.9, zN + 1.0, 'Read the plaque', (game) => game.hud.toast('Thomas M. Siebel Center', 'Etched in stone by the Mathews doors: the building was a gift from Thomas M. Siebel, BA 1975, MBA 1983, MS Computer Science 1985. It opened in 2004.', 5200), { r: 1.4 });
+    ik.spot('siebel-plaque', 154.9, zN + 1.0, 'Read the plaque', (game) => game.hud.toast('Thomas M. Siebel Center for Computer Science', 'Etched in stone by the Mathews doors: the building was a gift from Thomas M. Siebel, BA 1975, MBA 1983, MS Computer Science 1985. It opened in 2004.', 5200), { r: 1.4 });
     // south wall: running-bond brick with five steel-framed display cases
     ik.wall('plaster', xW - 0.3, zS + 0.07, 154.6, zS + 0.07, 0, H + 0.05, { thick: 0.14, color: '#e9e3d6' });
     panel(SIGN, A.brick, 154.6, H / 2, zS - 0.006, 7.2, H, PI);
@@ -944,7 +944,7 @@ export function build(ik, ctx) {
       ik.solidCircle(lx - 0.9, lz, 0.75, YS, YS + 1.0);
       ik.box('plastic', lx - 1.05, YS + 1.0, lz - 0.32, lx - 1.0, YS + 1.35, lz + 0.32, { color: '#141518', ry: 0.2 });
       panel(GLOW, A.scr[3], lx - 0.99, YS + 1.18, lz, 0.58, 0.32, -PI / 2 + 0.2, glowK(1.0));
-      ik.spot('siebel-1404', lx + 0.4, lz, 'Lecture hall 1404', (game) => game.hud.toast('Siebel 1404', 'The big one: three screens and row after row of seats rising to the back. The lecture is recorded, so the back rows are mostly laptops.', 4600), { y: YS, r: 1.8 });
+      ik.spot('siebel-1404', lx + 0.4, lz, 'Lecture hall 1404', (game) => game.hud.toast('1404 Siebel Center for Computer Science', 'The big one: three screens and row after row of seats rising to the back. The lecture is recorded, so the back rows are mostly laptops.', 4600), { y: YS, r: 1.8 });
     }
     ik.box('matte', 226.0, 3.85, SZ - 0.35, 226.6, 4.15, SZ + 0.35, { color: '#1b1c1f' });
     panel(GLOW, A.exit, 243.2, 2.6, -733.5, 0.36, 0.14, -PI / 2, glowK(1.4));
@@ -1013,7 +1013,7 @@ export function build(ik, ctx) {
     for (let i = 0; i < 3; i++) { const x = 205.0 + i * 0.95, z = -725.62; ik.box('plastic', x - 0.45, y, z - 0.75, x + 0.45, y + 1.85, z, { color: '#1d2a44', collide: true }); panel(GLOW, A.vend, x, y + 0.98, z - 0.755, 0.86, 1.72, PI, glowK(1.0)); }
     mobileBoard(216.5, -731.4, PI / 2 - 0.28, y, A.wb[0]);
     mobileBoard(209.2, -726.4, 0.2, y, A.wb[2]);
-    ik.spot('siebel-basement', 210.6, -728.4, 'Basement study area', (game) => game.hud.toast('Siebel basement', 'Tables, whiteboards and vending machines under the courtyard: where problem sets go to get finished at 2 am.', 4600), { y, r: 1.8 });
+    ik.spot('siebel-basement', 210.6, -728.4, 'Basement study area', (game) => game.hud.toast('Siebel Center for Computer Science: basement', 'Tables, whiteboards and vending machines under the courtyard: where problem sets go to get finished at 2 am.', 4600), { y, r: 1.8 });
     // C0401 ends at the glass doors out to the courtyard stair (drawn, not a working entrance), EXIT sign above
     {
       const pa = [215.7, -740.5], pb = [217.4, -740.7], L = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]), ux = (pb[0] - pa[0]) / L, uz = (pb[1] - pa[1]) / L;
@@ -1063,7 +1063,7 @@ export function build(ik, ctx) {
         }
       }
       for (let gx = 179.3; gx < 190; gx += 2.6) for (let gz = -716.2; gz < -703; gz += 2.6) lamp(gx, y + CH - 0.005, gz, 1.2, 0.6, 3.0);
-      ik.spot('siebel-0216', 182.6, -715.6, 'Classroom 0216', (game) => game.hud.toast('Siebel 0216', 'The big classroom on the lower level: discussion sections and labs all day, the projector humming over seven rows of tables.', 4600), { y, r: 1.6 });
+      ik.spot('siebel-0216', 182.6, -715.6, 'Classroom 0216', (game) => game.hud.toast('0216 Siebel Center for Computer Science', 'The big classroom on the lower level: discussion sections and labs all day, the projector humming over seven rows of tables.', 4600), { y, r: 1.6 });
     }
     // the CBTF doors at the end of corridor C0403: held open, signs beside them
     const zD = -737.4;
@@ -1121,7 +1121,7 @@ export function build(ik, ctx) {
     for (let k = 0; k <= 4; k++) { const x = 233.4 + k * 1.05; ik.box('fabric', x - 0.025, y, -751.3, x + 0.025, y + 1.45, -750.6, { color: '#c7c9cc', collide: true }); }
     for (const [x, z] of PIL) { ik.box('plaster', x - 0.3, y, z - 0.3, x + 0.3, LC, z + 0.3, { color: '#ece5d2', collide: true }); panel(SIGN, A.warn, x, y + 1.7, z + 0.305, 0.3, 0.42, 0); }
     ik.box('wood', 232.42, y, -743.4, 232.47, y + 2.15, -742.4, { color: '#d9682a', ry: 0.22 });
-    ik.spot('siebel-lab', 236.3, -738.4, 'CBTF testing lab', (game) => game.hud.toast('CBTF · Siebel 0403', 'Computer-Based Testing Facility: bring your i-card, store your phone, and keep your voice to a whisper. Exams run on PrairieLearn.', 4600), { y, r: 1.8 });
+    ik.spot('siebel-lab', 236.3, -738.4, 'CBTF testing lab', (game) => game.hud.toast('CBTF · 0403 Siebel Center for Computer Science', 'Computer-Based Testing Facility: bring your i-card, store your phone, and keep your voice to a whisper. Exams run on PrairieLearn.', 4600), { y, r: 1.8 });
   }
 
   // ------------------------------------------------------------------ upper floors: the 2400D lounge, the 4400 lounge, study spots
@@ -1134,14 +1134,14 @@ export function build(ik, ctx) {
     redColumn(213.6, -732.9, y2, 11.4);
     for (const [x, z] of [[201.3, -729.2], [218.0, -733.6]]) if (clearAt('02', x, z, 0.5)) squareSet(x, z, 0.28, y2);
     ik.plant(216.2, -733.2, { y: y2, s: 1.3 });
-    ik.spot('siebel-2nd-lounge', 210.0, -730.6, 'Second-floor lounge', (game) => game.hud.toast('Siebel second floor', 'Leather chairs along the copper drum, the courtyard through two storeys of glass. Quiet enough to actually read the paper.', 4600), { y: y2, r: 1.8 });
+    ik.spot('siebel-2nd-lounge', 210.0, -730.6, 'Second-floor lounge', (game) => game.hud.toast('Siebel Center for Computer Science: second floor', 'Leather chairs along the copper drum, the courtyard through two storeys of glass. Quiet enough to actually read the paper.', 4600), { y: y2, r: 1.8 });
     // the fourth-floor lounge: couches, tables, a whiteboard wall
     for (const [x, z, r] of [[205.0, -728.6, PI + 0.28], [209.0, -729.9, PI + 0.28], [213.0, -731.0, PI + 0.28]]) if (clearAt('04', x, z, 0.8)) ik.sofa(x, z, 1.9, r, { y: y4, color: '#4e5a68' });
     for (const [x, z] of [[205.4, -730.0], [209.4, -731.2]]) if (clearAt('04', x, z, 0.8)) { ik.table(x, z, 1.4, 0.8, { y: y4, top: 'wood', topColor: C.mapleL, leg: 'metal', legColor: '#2b2d30' }); ik.chair(x - 0.35, z - 0.65, 0, { y: y4, color: '#33373d' }); ik.chair(x + 0.35, z + 0.65, PI, { y: y4, color: '#33373d' }); }
     mobileBoard(214.5, -732.6, 0.28, y4, A.wb[1]);
     mobileBoard(201.2, -728.6, 0.28 + PI, y4, A.wb[3]);
     ik.plant(217.0, -733.8, { y: y4, s: 1.2 });
-    ik.spot('siebel-4th-lounge', 209.0, -731.0, 'Fourth-floor lounge', (game) => game.hud.toast('Siebel fourth floor', 'Up under the skylight: couches, whiteboards and a view down the copper drum to the café four floors below.', 4600), { y: y4, r: 1.8 });
+    ik.spot('siebel-4th-lounge', 209.0, -731.0, 'Fourth-floor lounge', (game) => game.hud.toast('Siebel Center for Computer Science: fourth floor', 'Up under the skylight: couches, whiteboards and a view down the copper drum to the café four floors below.', 4600), { y: y4, r: 1.8 });
     // study tables on the balconies around the atrium, floors 2-4
     for (const [f, x, z] of [['02', 209.5, -720.9], ['03', 208.5, -720.8], ['03', 213.5, -721.6], ['04', 210.0, -721.0]]) if (clearAt(f, x, z, 0.9)) {
       const yy = FY[f]; ik.table(x, z, 1.6, 0.8, { y: yy, top: 'wood', topColor: C.mapleL, leg: 'metal', legColor: '#2b2d30' });

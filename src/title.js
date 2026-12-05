@@ -70,7 +70,7 @@ const CSS = `
 .pk-row.on .ic { background: var(--gold); color: #0d1a30; }
 .pk-row.last .ic { background: var(--orange); color: #fff; }
 .pk-row .tx { min-width: 0; }
-.pk-row b { display: block; font: 400 calc(19px * var(--s)) var(--font); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pk-row b { font: 400 calc(19px * var(--s)) var(--font); line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; text-wrap: balance; }
 .pk-row .d { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: calc(13.5px * var(--s)); line-height: 1.3; opacity: 0.72; margin-top: 2px; }
 .pk-row .in { font-size: 13px; font-weight: 700; color: #ffd28a; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .pk-row .in svg { width: 16px; height: 16px; }
@@ -185,7 +185,7 @@ export class Title {
       ? `<button class="tm-primary" data-a="continue"><span class="tm-k">Continue</span>${go}<span class="tm-s">${where}${when}</span></button>
          <button class="tm-second" data-a="where"><span class="tm-k">Start somewhere else</span><span class="tm-s">${n} places · or walk into ${nIn} buildings</span></button>`
       : `<button class="tm-primary" data-a="play"><span class="tm-k">Walk the Quad</span>${go}<span class="tm-s">Start at the Alma Mater, by the Illini Union</span></button>
-         <button class="tm-second" data-a="where"><span class="tm-k">Choose where to start</span><span class="tm-s">Your dorm, Siebel, Grainger… ${n} places</span></button>`)
+         <button class="tm-second" data-a="where"><span class="tm-k">Choose where to start</span><span class="tm-s">Your dorm, Grainger, the Main Library… ${n} places</span></button>`)
       + `<div class="tm-row"><button class="tm-small" data-a="custom">Dress for class</button><button class="tm-small" data-a="settings">Settings</button></div>
          ${isTouch ? '' : '<div class="tm-keys"><kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> go</div>'}`;
     m.querySelectorAll('button').forEach(b => b.onclick = () => this.menuAction(b.dataset.a));

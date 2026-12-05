@@ -12,7 +12,7 @@ export const COURSES = [
     medals: [44, 54, 70] },
   { id: 'cork', name: 'Altgeld Corkscrew', blurb: 'Spiral up round the chime tower, thread the crown ring over its roof, then glide down to the Alma Mater.', diff: 2, pad: [-131, -263],
     rings: null, medals: [28, 35, 45] },
-  { id: 'eng', name: 'Engineering Sprint', blurb: 'Grainger, Beckman, Siebel and a low skim down the Boneyard Creek.', diff: 2, pad: [20, -468],
+  { id: 'eng', name: 'Engineering Sprint', blurb: 'Grainger, Beckman, the Siebel Center for Computer Science and a low skim down the Boneyard Creek.', diff: 2, pad: [20, -468],
     rings: [[20, 6, -500], [-40, 8, -552], [-5, 20, -606], [-5, 12, -650], [-12, 9, -710], [-8, 20, -800], [-8, 39, -930, 6], [100, 14, -905], [180, 31, -830], [180, 31, -745], [150, 22, -684], [40, 9, -685], [-100, 9, -685], [-150, 9, -682], [-150, 9, -600], [-148, 8, -520], [-120, 6, -432, 4.5], [-50, 5.5, -429, 4.5], [30, 5.5, -449, 4.5], [22, 6, -474, 5]],
     medals: [68, 83, 108] },
   { id: 'stad', name: 'Stadium Run', blurb: 'The long one: over the Main Library, through Memorial Stadium, onto the State Farm Center dome.', diff: 3, pad: [12, 222],
