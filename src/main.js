@@ -130,7 +130,7 @@ async function boot() {
   const lamps = game.lamps = new Lamps(game);
   const interiors = game.interiors = new Interiors(game);   // enterable buildings and shops
   const title = game.title = new Title(game);               // the title menu and the start / travel picker
-  const gadgets = game.gadgets = new Gadgets(game);         // the web suit and the human cannon
+  const gadgets = game.gadgets = new Gadgets(game);         // the Illini Suit and the human cannon
   let lastStep = 0, wasGround = true;
 
   // ------------------------------------------------------------------ title flyover

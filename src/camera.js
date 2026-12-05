@@ -1,7 +1,7 @@
 // Third-person camera: over the shoulder, pulls in when a building blocks it, widens slightly when sprinting.
 // On the hoverboard it hangs further back (more with speed and height), tips down a little when high, and kicks
 // the field of view on boost.
-// Gadgets (the web suit, the cannon) steer its feel through ext: extra distance and field of view with speed, a pitch
+// Gadgets (the Illini Suit, the cannon) steer its feel through ext: extra distance and field of view with speed, a pitch
 // bias, how eagerly it swings behind you, a shake, or a full override (the cannon's cinematic shots).
 import * as THREE from 'three';
 

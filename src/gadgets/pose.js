@@ -123,6 +123,20 @@ export class Poser {
     for (const a of C.arms) { const w = Math.sin(t * 14 + a.s * 1.3) * panic; this.set(a.sh, -0.5 + 0.7 * w, 0, a.s * (1.9 + 0.35 * Math.cos(t * 11 + a.s))); this.set(a.el, -0.3 - 0.3 * Math.abs(w)); }
     for (const l of C.legs) { const w = Math.sin(t * 12 + l.s * 2.1) * panic; this.set(l.hip, 0.45 * w, 0, l.s * (0.5 + 0.2 * Math.cos(t * 10 + l.s))); this.set(l.knee, 0.35 + 0.45 * Math.abs(w)); this.set(l.foot, 0.2); }
   }
+  // the suit's glide (the body is laid prone by the caller): arms out wide to stretch the wing panels, legs together
+  glide(t, bank = 0) {
+    const C = this.char; this.base();
+    this.set(C.chest, -0.08, 0, bank * 0.25); this.set(C.head, -0.8, 0, 0);
+    for (const a of C.arms) { const w = 0.04 * Math.sin(t * 7 + a.s); this.set(a.sh, 0.12 + w, 0, a.s * (1.42 + bank * a.s * 0.18)); this.set(a.el, -0.06); }
+    for (const l of C.legs) { this.set(l.hip, 0.12, 0, l.s * 0.14); this.set(l.knee, 0.12 + 0.06 * Math.sin(t * 5 + l.s)); this.set(l.foot, 0.55); }
+  }
+  // hanging under the paraglider: hands up on the brake toggles (pull = lean into a turn), legs out in the harness
+  para(t, turn = 0) {
+    const C = this.char; this.base(); this.hyT = -0.08;
+    this.set(C.chest, -0.12, 0, -turn * 0.12); this.set(C.head, -0.12, turn * 0.25, 0);
+    for (const a of C.arms) { const pull = Math.max(0, a.s * turn); this.set(a.sh, -2.75 + pull * 0.7, 0, a.s * (0.42 - pull * 0.12)); this.set(a.el, -0.55 - pull * 0.35); }
+    for (const l of C.legs) { const k = Math.sin(t * 1.7 + l.s * 0.8); this.set(l.hip, -1.05 + 0.12 * k, 0, l.s * 0.1); this.set(l.knee, 0.95 - 0.15 * k); this.set(l.foot, 0.25); }
+  }
   // flat on your face (the body is laid down by the caller), limbs splayed and twitching
   splayed(t) {
     const C = this.char; this.base();

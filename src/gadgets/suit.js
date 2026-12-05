@@ -1,4 +1,4 @@
-// The web suit's look, dressed over whatever character model the player has (it only uses the shared handles: hips,
+// The Illini Suit's look, dressed over whatever character model the player has (it only uses the shared handles: hips,
 // chest, head, arms [{sh, el, s}], legs [{hip, knee, foot, s}]). Our own design: a navy weave body, Illini orange
 // gloves, boots, belt and side stripes, a full mask with white eye lenses and an orange crest, an acorn on the chest
 // (the campus currency), and a web shooter on each wrist with a cyan glow. Taking it off puts every original material
@@ -31,11 +31,32 @@ function textures() {
   e.strokeStyle = '#13294b'; e.lineWidth = 2; for (let x = 42; x <= 86; x += 7) { e.beginPath(); e.moveTo(x, 40); e.lineTo(x + 4, 55); e.stroke(); }
   e.fillStyle = '#ff6a10'; e.fillRect(61, 26, 6, 12);                                                        // stem
   const emb = new THREE.CanvasTexture(E); emb.colorSpace = THREE.SRGBColorSpace;
-  return (_tex = { map, bump, emb });
+  // Boosted: a deeper navy weave with glowing orange circuit lines (pinstripe pairs with ticks), as colour and glow maps
+  const BC = document.createElement('canvas'), BL = document.createElement('canvas'); BC.width = BC.height = BL.width = BL.height = N;
+  const bc = BC.getContext('2d'), bl = BL.getContext('2d');
+  bc.drawImage(col, 0, 0); bc.fillStyle = 'rgba(4,8,22,0.38)'; bc.fillRect(0, 0, N, N);
+  bl.fillStyle = '#000'; bl.fillRect(0, 0, N, N);
+  for (const ctx of [bc, bl]) {
+    ctx.strokeStyle = ctx === bl ? '#ffffff' : '#ff8a3a'; ctx.lineWidth = 1.6;
+    for (let x = 14; x < N; x += 64) for (const dx of [0, 6]) { ctx.beginPath(); ctx.moveTo(x + dx, 0); ctx.lineTo(x + dx, N); ctx.stroke(); }
+    for (let y = 10; y < N; y += 32) { ctx.beginPath(); ctx.moveTo(14, y); ctx.lineTo(28, y); ctx.moveTo(78, y + 16); ctx.lineTo(92, y + 16); ctx.stroke(); }
+  }
+  const mapB = new THREE.CanvasTexture(BC); mapB.colorSpace = THREE.SRGBColorSpace; mapB.wrapS = mapB.wrapT = THREE.RepeatWrapping; mapB.repeat.set(3, 3);
+  const glowB = new THREE.CanvasTexture(BL); glowB.wrapS = glowB.wrapT = THREE.RepeatWrapping; glowB.repeat.set(3, 3);
+  return (_tex = { map, bump, emb, mapB, glowB });
 }
 
-function mats() {
+function mats(boost) {
   const T = textures();
+  if (boost) return {
+    navy: fogify(new THREE.MeshStandardMaterial({ color: '#ffffff', map: T.mapB, bumpMap: T.bump, bumpScale: 0.35, emissive: '#ff6a10', emissiveMap: T.glowB, emissiveIntensity: 1.1, roughness: 0.45, metalness: 0.2 })),
+    orange: fogify(new THREE.MeshStandardMaterial({ color: '#ff7414', emissive: '#ff5200', emissiveIntensity: 0.55, roughness: 0.32, metalness: 0.2 })),
+    dark: fogify(new THREE.MeshStandardMaterial({ color: '#0b1022', roughness: 0.5, metalness: 0.3 })),
+    lens: fogify(new THREE.MeshStandardMaterial({ color: '#ffe2b0', emissive: '#ffa53a', emissiveIntensity: 1.3, roughness: 0.15, metalness: 0.1 })),
+    steel: fogify(new THREE.MeshStandardMaterial({ color: '#e0b764', roughness: 0.25, metalness: 0.9 })),
+    glow: new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff8a2a').multiplyScalar(2.4), toneMapped: false }),
+    emb: fogify(new THREE.MeshStandardMaterial({ map: T.emb, transparent: true, emissive: '#ff6a10', emissiveMap: T.emb, emissiveIntensity: 0.35, roughness: 0.4, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2 })),
+  };
   return {
     navy: fogify(new THREE.MeshStandardMaterial({ color: '#ffffff', map: T.map, bumpMap: T.bump, bumpScale: 0.35, roughness: 0.55, metalness: 0.12 })),
     orange: fogify(new THREE.MeshStandardMaterial({ color: '#ff6a10', roughness: 0.38, metalness: 0.15 })),
@@ -65,9 +86,10 @@ function ext(bone, y, axis, sign, def) {
 export class Suit {
   constructor() { this.on = false; this.saved = []; this.added = []; this.M = null; this.char = null; }
   under(o, root) { for (let p = o; p; p = p.parent) if (p === root) return true; return false; }
-  dress(char, lamp) {
+  dress(char, lamp, boosted = this.boosted) {
     if (this.char) this.undress();
-    const M = this.M || (this.M = mats());
+    this.boosted = !!boosted;
+    const M = boosted ? (this.MB || (this.MB = mats(true))) : (this.M || (this.M = mats(false)));
     this.char = char;
     // a body built for the suit: a plain tee and leggings, no bag, so no hood or backpack shows through. The saved look
     // (what the game stores and shares) stays as it is; taking the suit off builds it again.
@@ -115,6 +137,11 @@ export class Suit {
       const sh = add(a.el, new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.05, 0.065, 14), M.steel)); sh.position.y = -0.19;
       const gl = add(a.el, new THREE.Mesh(new THREE.TorusGeometry(0.053, 0.007, 5, 18), M.glow)); gl.rotation.x = Math.PI / 2; gl.position.y = -0.165; gl.castShadow = false;
       a.shooter = sh;
+    }
+    if (boosted) {   // Boosted extras: a glowing ring round the emblem, side crests, shoulder caps
+      const ring = add(char.chest, new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.006, 6, 32), M.glow)); ring.position.set(-0.015, 0.3, chestZ + 0.006); ring.rotation.x = -0.12; ring.castShadow = false;
+      for (const sd of [-1, 1]) { const c2 = add(H, new THREE.Mesh(new THREE.TorusGeometry(0.122, 0.006, 5, 20, Math.PI * 0.8), M.orange)); c2.rotation.set(0, Math.PI / 2 + sd * 0.42, 0.3 * sd); c2.scale.set(1, 1.08, 1.03); }
+      for (const a of char.arms) { const cap = add(a.sh, new THREE.Mesh(new THREE.SphereGeometry(0.062, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.orange)); cap.position.set(a.s * 0.012, 0.01, 0); cap.scale.set(1.05, 0.7, 1.05); }
     }
     for (const l of char.legs) { const lx = Math.abs(ext(l.hip, -0.2, 'x', l.s, l.s * 0.07)); const st = add(l.hip, new THREE.Mesh(new THREE.CapsuleGeometry(0.013, 0.3, 3, 6), M.orange)); st.position.set(l.s * (lx + 0.001), -0.21, 0); }
     this.on = true;

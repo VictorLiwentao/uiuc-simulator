@@ -1,4 +1,4 @@
-// Sounds for the web suit and the cannon, synthesized on the game's WebAudio context (game.activities.audio), so the
+// Sounds for the Illini Suit and the cannon, synthesized on the game's WebAudio context (game.activities.audio), so the
 // Sound switch and volume in Settings apply. Nothing is loaded from files.
 //   web: the thwip of a line shooting out, a soft tick when it sticks, a rushing wind that rises with speed, the
 //        whoosh of a release, a flip, a zip pull, footfalls and landings (a heavy one shakes the ground).
@@ -27,7 +27,7 @@ export class GadgetAudio {
     const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     o.connect(g); g.connect(this.out); o.start(t); o.stop(t + dur + 0.05);
   }
-  // ------------------------------------------------------------------ web suit
+  // ------------------------------------------------------------------ Illini Suit
   thwip(k = 1) {
     const p = 0.9 + Math.random() * 0.2;
     this.noise(0, 0.16, 5200 * p, 1400 * p, 0.2 * k, 'bandpass', 1.6);
@@ -53,6 +53,18 @@ export class GadgetAudio {
   suitOn() {
     this.noise(0, 0.5, 400, 4200, 0.12, 'bandpass', 1.4);
     [72, 79, 84, 91].forEach((m, i) => this.tone(0.06 + i * 0.06, 0.35, 440 * Math.pow(2, (m - 69) / 12), 440 * Math.pow(2, (m - 69) / 12), 0.04, 'triangle'));
+  }
+  // a canopy or wing panels snapping open (k: 1 the big paraglider, less for the suit's panels), and folding away
+  open(k = 1) {
+    this.noise(0, 0.22 + 0.2 * k, 180, 900, 0.22 * k + 0.05, 'bandpass', 0.9);
+    this.tone(0, 0.25 + 0.15 * k, 95, 55, 0.12 * k + 0.03);
+    this.noise(0.03, 0.5, 1800, 600, 0.05 * k, 'bandpass', 1.4);
+  }
+  fold() { this.noise(0, 0.35, 900, 260, 0.08, 'bandpass', 1.1); }
+  boost() {   // the suit going Boosted: a rising charge and a bright chord
+    this.noise(0, 0.6, 300, 6000, 0.12, 'bandpass', 1.6);
+    [76, 83, 88, 95].forEach((m, i) => this.tone(0.1 + i * 0.05, 0.4, 440 * Math.pow(2, (m - 69) / 12), 440 * Math.pow(2, (m - 69) / 12), 0.04, 'sawtooth'));
+    this.tone(0, 0.5, 60, 120, 0.12);
   }
   suitOff() { this.noise(0, 0.35, 3000, 500, 0.08, 'bandpass', 1.4); this.tone(0, 0.25, 900, 400, 0.03, 'triangle'); }
   // rushing air: a looped low noise whose level and brightness follow speed (0..1)

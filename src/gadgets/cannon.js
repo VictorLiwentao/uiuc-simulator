@@ -4,7 +4,7 @@
 //     you'll come down: on a lawn, a roof, or splat against a wall. Space or Fire lights the fuse.
 //   · Fast travel: picking a place on the map or in Travel brings up a cannon right where you stand. You hop in, it
 //     swings round to face the place, the fuse burns, and BOOM: you fly there across the sky and land on your face
-//     (or in a three-point landing in the web suit). Space skips the ride; the web suit can break out of the arc and
+//     (or in a three-point landing in the Illini Suit). Space skips the ride; the Illini Suit can break out of the arc and
 //     swing (hold Shift or the right mouse button).
 // The cannon is our own design: an Illini orange barrel with navy bands and a "CAMPUS EXPRESS" band, a gold muzzle,
 // a wooden carriage on spoked wheels, on a navy turntable.
@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { fogify } from '../env.js';
 import { isTouch } from '../config.js';
 import { COM, BALL_G } from './air.js';
+import { treesNear } from './web.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const ease = (u) => u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
@@ -424,12 +425,27 @@ export class Cannons {
     }
     // where the arc goes: apex high enough to clear the campus on the way
     if (!s.plan) {
+      // the arc ends short of the spot, high enough to glide the rest of the way in on the paraglider
       const E = new THREE.Vector3(s.spawn.x, COM, s.spawn.z), d = s.d;
-      let apex = clamp(22 + d * 0.2, 28, 300); const T = clamp(2.5 + d / 480, 2.7, 6.4);
       const m = this.muzzle(c, new THREE.Vector3());
+      const ux = (E.x - m.x) / d, uz = (E.z - m.z) / d;
+      // spots sit beside buildings, so if the straight-in approach is blocked, come in from a more open side (or a
+      // shorter, higher glide)
+      let Lg = d < 70 ? 0 : clamp(d * 0.35, 30, 120), O = null;
+      if (Lg) {
+        const a0 = Math.atan2(ux, uz);
+        search: for (const lf of [1, 0.7, 0.45, 0.3]) for (const off of [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4, 2, -2, Math.PI]) for (let k = 0; k < 5; k++) {
+          const L = Lg * lf, a = a0 + off, P = new THREE.Vector3(E.x - Math.sin(a) * L, E.y + Math.max(10, L * 0.24) + k * 8, E.z - Math.cos(a) * L);
+          if (!this.glideHits(P, E)) { O = P; Lg = L; break search; }
+        }
+        if (!O) Lg = 0;
+      }
+      const A = O || E, da = Math.hypot(A.x - m.x, A.z - m.z);
+      let apex = clamp(22 + da * 0.2, 28, 300); const T = clamp(2.5 + da / 480, 2.7, 6.4);
+      for (let k = 0; k < 6; k++) { if (!this.arcHits(m, A, apex)) break; apex *= 1.3; }
+      const Tg = Lg ? Math.max(3, Lg / 17, (O.y - E.y) / 7) : 0;   // (a high, short glide spirals down slower)
       // aim the barrel along the start of the arc
-      for (let k = 0; k < 6; k++) { if (!this.arcHits(m, E, apex)) break; apex *= 1.3; }
-      s.plan = { E, apex, T, elev: Math.atan2(4 * apex + (E.y - m.y), d) };
+      s.plan = { E, A, apex, T, Tg, glide: Lg ? { E, T: Tg } : null, elev: Math.atan2(4 * apex + (A.y - m.y), da) };
     }
     if (s.phase === 'turn') {
       const u = clamp(s.t / 0.75, 0, 1), e = ease(u);
@@ -446,28 +462,52 @@ export class Cannons {
         U.recoil.position.x = 0;
         this.boom(c, (m) => {
           s.S = m.clone(); s.phase = 'fly'; s.t = 0;
-          H.air.launchGuided(s.S, s.plan.E, s.plan.apex, s.plan.T, (broke) => {
+          H.air.launchGuided(s.S, s.plan.A, s.plan.apex, s.plan.T, (broke) => {
             if (broke) { this.arrive(s); return; }
             this.arrive(s); g.rig.yaw = g.player.facing; g.rig.pitch = 0.15;
             H.audio.cheer();
-          });
+          }, s.plan.glide);
         });
       }
       return;
     }
     if (s.phase === 'fly') {
-      if (H.air.mode !== 'guided') return;   // landed (the land callback ends this)
-      const u = clamp(H.air.mt / s.plan.T, 0, 1); prog.style.width = Math.round(u * 100) + '%';
-      const com = H.air.com, v = _c.copy(H.air.vel).normalize(), E = s.plan.E;
+      const mode = H.air.mode, gl = mode === 'paraG';
+      if (mode !== 'guided' && !gl) return;   // landed (the land callback ends this)
+      const Tt = s.plan.T + s.plan.Tg, tt = gl ? s.plan.T + H.air.mt : H.air.mt;
+      const u = clamp(tt / Tt, 0, 1); prog.style.width = Math.round(u * 100) + '%';
+      const com = H.air.com, v = _c.copy(H.air.vel); v.y *= gl ? 0.3 : 1; v.normalize(); const E = s.plan.E;
       const hx = Math.sin(s.hd), hz = Math.cos(s.hd);
-      // chase behind and above, then swing round to watch the landing
-      const chase = _a.copy(com).addScaledVector(v, -9.5); chase.y += 3.2; chase.x += Math.cos(s.hd) * 1.6; chase.z -= Math.sin(s.hd) * 1.6;
-      const lookA = _b.copy(com).addScaledVector(v, 6);
-      const w = clamp((u - 0.8) / 0.17, 0, 1), we = ease(w);
+      // chase behind and above; under the canopy, closer and lower so the wing fills the top of the frame; then swing
+      // round to watch the landing
+      const chase = _a.copy(com).addScaledVector(v, gl ? -8 : -9.5); chase.y += gl ? 1.6 : 3.2; chase.x += Math.cos(s.hd) * (gl ? 2.6 : 1.6); chase.z -= Math.sin(s.hd) * (gl ? 2.6 : 1.6);
+      const lookA = _b.copy(com).addScaledVector(v, 6); if (gl) lookA.y += 2.2;
+      const w = clamp((u - (gl ? 0.86 : 0.8)) / (gl ? 0.12 : 0.17), 0, 1), we = ease(w);
       const landPos = new THREE.Vector3(E.x - hx * 11 + hz * 4, 4.5, E.z - hz * 11 - hx * 4), landLook = new THREE.Vector3().copy(com).lerp(E, 0.5);
       chase.lerp(landPos, we); lookA.lerp(landLook, we);
-      this.ease(dt, chase, lookA, 64 + 8 * Math.sin(Math.PI * u) - 6 * we, 7);
+      this.ease(dt, chase, lookA, (gl ? 60 : 64 + 8 * Math.sin(Math.PI * u)) - 6 * we, gl ? 4 : 7);
     }
+  }
+  // the straight glide from O down to E (the flare at the end hugs the ground, so check above the line)
+  // (the same path the air controller flies, S-turn either way; the pilot, and the wing's full span above, clear of
+  // buildings and big trees)
+  glideHits(O, E) {
+    const sky = this.H.sky, trees = this.g.trees, dx = E.x - O.x, dz = E.z - O.z, L = Math.hypot(dx, dz) || 1, amp = Math.min(6, L * 0.07), rx = -dz / L, rz = dx / L;
+    const near = treesNear(trees, (O.x + E.x) / 2, (O.z + E.z) / 2, L / 2 + 8, []);
+    for (let i = 1; i < 50; i++) {
+      const u = i / 50;
+      const y = E.y + (O.y - E.y) * Math.pow(1 - u, 1.55), lat = Math.sin(Math.PI * u) * amp * Math.sin(Math.PI * u * 2 + 0.3);
+      for (const sd of [1, -1]) {
+        const x = O.x + dx * u + rx * lat * sd, z = O.z + dz * u + rz * lat * sd;
+        if (u < 0.94 && sky.blockAt(x, z, y - COM - 0.6)) return true;
+        for (const w of [-3.6, 0, 3.6]) if (sky.blockAt(x + rx * w, z + rz * w, y + 3.6)) return true;
+        if (u < 0.86) for (const t of near) {   // (the flare at the end can drop in among trees)
+          const h = trees.h[t]; if (y + 4.6 < h * 0.3 || y - COM > h + 0.5) continue;
+          if ((trees.x[t] - x) ** 2 + (trees.z[t] - z) ** 2 < (2.4 + h * 0.17) ** 2) return true;
+        }
+      }
+    }
+    return false;
   }
   arcHits(S, E, apex) {
     const sky = this.H.sky;

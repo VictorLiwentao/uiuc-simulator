@@ -5,7 +5,9 @@
 //   findAnchor: picks the swing point the way a good swinging game does: ahead of you (further at speed), above, a
 //     little to one side (sides alternate for a rhythm), on a real wall or roof edge of the campus, or high in a big
 //     tree where there are no buildings (the Quad's elms). Scored so the arc is long and the bottom clears the ground.
-//     Failing all that, anywhere on campus, a sky anchor (the skyline here is low; a swing chain shouldn't just stop).
+//     Above the rooftops (Champaign is low: half the buildings are under 13 m) it catches what's AHEAD even when it's
+//     lower than you: a roof corner or a treetop. The line stays slack as you fall, then goes taut and swings you
+//     round that real point. Only the Boosted suit gets sky anchors (high and ahead, when nothing real is in reach).
 //   findTarget: what the crosshair is on, for a point launch: the top edge of the wall you aim at, or the roof.
 import * as THREE from 'three';
 
@@ -68,7 +70,7 @@ export class WebLine {
 }
 
 // trees tall enough to swing from, near a point
-function treesNear(trees, x, z, r, out) {
+export function treesNear(trees, x, z, r, out) {
   out.length = 0; if (!trees || !trees.grid) return out;
   const c = trees.cell;
   for (let gx = Math.floor((x - r) / c); gx <= Math.floor((x + r) / c); gx++)
@@ -81,7 +83,7 @@ function treesNear(trees, x, z, r, out) {
 const _trees = [];
 
 // com: body centre; vel: velocity; fwd: camera forward (used when slow); side: preferred side (+1 right, -1 left)
-export function findAnchor(sky, trees, com, vel, fwd, side, ground = 0) {
+export function findAnchor(sky, trees, com, vel, fwd, side, ground = 0, boost = false) {
   const sp = Math.hypot(vel.x, vel.z);
   const h = sp > 4 ? _d.set(vel.x, 0, vel.z).normalize() : _d.set(fwd.x, 0, fwd.z).normalize();
   if (h.lengthSq() < 0.5) h.set(0, 0, -1);
@@ -128,8 +130,34 @@ export function findAnchor(sky, trees, com, vel, fwd, side, ground = 0) {
       consider(p, DOWN, 'tree', true);
     }
   }
+  // high over low roofs, or nothing good above: catch a real roof corner or treetop ahead, even below you
+  if (best.s > 6) {
+    const cx = com.x + h.x * f0 * 1.3, cz = com.z + h.z * f0 * 1.3, f1 = f0 * 1.3;
+    const catchAt = (p, kind) => {
+      _a.subVectors(p, com); const L = _a.length();
+      if (L < 8 || L > 62 || p.y < ground + 6 || p.y < com.y - 24) return;
+      const f = _a.x * h.x + _a.z * h.z, lat = _a.x * right.x + _a.z * right.z;
+      if (f < 6 || f > 55 || Math.abs(lat) > 32) return;
+      let s = 6 + Math.abs(f - f1) * 0.5 + Math.max(0, com.y - p.y) * 0.35 + Math.abs(lat - side * 6) * 0.25 + (kind === 'tree' ? 2 : 0);
+      if (s >= best.s) return;
+      _b.copy(_a).divideScalar(L);
+      if (sky.ray(com, _b, L - 0.6, hit)) return;                 // something in the way
+      best.s = s; best.p.copy(p); best.n.copy(kind === 'tree' ? DOWN : UP); best.kind = kind; best.L = L; best.side = lat >= 0 ? 1 : -1;
+    };
+    const blocks = sky.near(cx, cz, 30).slice();
+    for (const b of blocks) {
+      if (b.h < ground + 6) continue;
+      const mx = (b.x0 + b.x1) / 2, mz = (b.z0 + b.z1) / 2, o = b.outer, st = Math.max(1, Math.floor(o.length / 24));
+      for (let i = 0; i < o.length; i += st) {
+        const [x, z] = o[i], dx = x - mx, dz = z - mz, dl = Math.hypot(dx, dz) || 1;
+        catchAt(_c.set(x + dx / dl * 0.3, b.h + 0.1, z + dz / dl * 0.3), 'edge');   // just outside the corner, at the roofline
+      }
+    }
+    for (const i of treesNear(trees, cx, cz, 34, _trees)) catchAt(_c.set(trees.x[i], trees.h[i] * 0.85, trees.z[i]), 'tree');
+  }
   if (best.s < 1e8) return best;
-  // nothing in reach, but you're among buildings or trees (high over low rooftops, crossing a lawn): a sky anchor
+  if (!boost) return null;
+  // Boosted: nothing in reach, but you're among buildings or trees (high over low rooftops, crossing a lawn): a sky anchor
   // ahead and above, so a chain of swings never just stops. Out in empty country there is none.
   const top = Math.min(ground + 44, Math.max(ground + 20, com.y + 13));   // a ceiling: ~40 m up you fall back into range
   if (top - com.y > 6 && (sky.near(com.x, com.z, 45).length || treesNear(trees, com.x, com.z, 55, _trees).length)) {

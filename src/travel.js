@@ -15,14 +15,14 @@ const ICON = {
   suit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 2.5 12.2 11"/><circle cx="10" cy="13.6" r="2.2"/><path d="M10 15.8v3.4M10 17.2l-2.6 3.2M10 17.2l2.6 3.2M7.4 14.6 5 12.4M12.6 14.6l2.2-2.4"/></svg>',
 };
 const MODES = ['foot', 'bike', 'board', 'suit'];
-const LABEL = { foot: 'On foot', bike: 'Bike', board: 'Hoverboard', suit: 'Web suit' };
+const LABEL = { foot: 'On foot', bike: 'Bike', board: 'Hoverboard', suit: 'Illini Suit' };
 const KEY = { foot: '', bike: 'B', board: 'V', suit: 'R' };
 // the control line for each mode (desktop)
 const CTX = {
   foot: [['W A S D', 'Move', 'move'], ['Shift', 'Run', 'run'], ['Space', 'Jump', 'jump']],
   bike: [['W', 'Pedal', 'move'], ['Shift', 'Sprint', 'boost'], ['Space', 'Bell', 'bell'], ['B', 'Get off', 'off']],
   board: [['Space', 'Climb ▲', 'climb'], ['C', 'Descend ▼', 'descend'], ['Shift', 'Boost', 'boost'], ['V', 'Land', 'land']],
-  suit: [['Shift', 'Swing', 'swing'], ['Space', 'Jump · zip', 'jump'], ['Click', 'Launch', 'launch'], ['C', 'Dive', 'dive'], ['R', 'Suit off', 'off']],
+  suit: [['Shift', 'Swing', 'swing'], ['Space', 'Jump · zip', 'jump'], ['Click', 'Launch', 'launch'], ['C', 'Dive', 'dive'], ['R', 'Boosted', 'off']],
 };
 // tips: id -> [desktop text, phone text, control to pulse, phone button to pulse]
 const TIP = {
@@ -70,6 +70,7 @@ export const TRAVEL_CSS = `
 #ttravel button { width: 60px; height: 50px; border-radius: 999px; border: 0; background: none; color: #f4ead8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font: 700 11px var(--ui); letter-spacing: .03em; padding: 0; }
 #ttravel button svg { width: 22px; height: 22px; }
 #ttravel button.on { background: var(--gold); color: #0d1a30; }
+#ttravel button.on.boosted, #travel .md.on.boosted { background: linear-gradient(180deg, #ffb45a, #ff6a10); color: #1a0d00; box-shadow: 0 0 14px rgba(255,120,30,.65); }
 #ttravel.call, #tbtns .tb.call { animation: trCallT 1s ease-in-out infinite; }
 @keyframes trCallT { 50% { box-shadow: 0 0 0 5px rgba(255,210,138,.6), 0 0 18px rgba(255,210,138,.8); } }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
@@ -107,7 +108,7 @@ export class Travel {
   // switch by pressing the key the rest of the game already understands
   go(m) {
     const cur = this.mode(), I = this.g.input;
-    if (m === cur) { if (m === 'board' && !isTouch) this.coach('land', true); return; }
+    if (m === cur) { if (m === 'suit') I.pressed.add('KeyR'); else if (m === 'board' && !isTouch) this.coach('land', true); return; }   // (the suit's button again: Boosted, then off)
     const G = this.g.gadgets, suited = G && G.suit.on;
     if (m === 'suit') { if (suited) I.pressed.add(cur === 'board' ? 'KeyV' : 'KeyB'); else I.pressed.add('KeyR'); }   // putting it on steps off the bike or board
     else if (m === 'foot') { if (cur === 'suit') I.pressed.add('KeyR'); else { I.pressed.add(cur === 'board' ? 'KeyV' : 'KeyB'); if (cur === 'board') this.learn('land'); if (suited) I.pressed.add('KeyR'); } }
@@ -154,9 +155,11 @@ export class Travel {
   }
   renderCtx(force) {
     const NL = this.g.nightLight, lk = NL && NL.showKey() ? (NL.on ? 2 : 1) : 0;   // after dark: the light's key and state
-    const m = this.cur || 'foot', key = m + '|' + this.pulseCtl + '|' + (this.g.player.landTo ? 1 : 0) + '|' + lk;
+    const G = this.g.gadgets, B = !!(G && G.suit.on && G.suit.boosted);
+    const m = this.cur || 'foot', key = m + '|' + B + '|' + this.pulseCtl + '|' + (this.g.player.landTo ? 1 : 0) + '|' + lk;
     if (!force && key === this.ctxKey) return; this.ctxKey = key;
     let rows = this.g.player.landTo ? [['', 'Landing…', 'x'], ['Space', 'Stay up', 'climb']] : CTX[m];
+    if (m === 'suit' && B) rows = rows.map(r => r[2] === 'off' ? ['R', 'Suit off', 'off'] : r);   // R: Illini Suit -> Boosted -> off
     if (lk) rows = [...rows, ['L', lk === 2 ? 'Light on' : 'Light off', 'light']];
     this.ctxEl.innerHTML = rows.map(([k, v, id]) => `<span class="k${id === 'light' && lk === 2 ? ' lit' : ''}">${k ? k.split(' ').map(x => `<kbd class="${id === this.pulseCtl ? 'pulse' : ''}">${x}</kbd>`).join('') : ''} ${v}</span>`).join('');
   }
@@ -180,6 +183,15 @@ export class Travel {
       this.renderCtx(true);
     }
     this.modeT += dt;
+    // the suit's button names the mode you're in
+    const G = g.gadgets, bz = !!(G && G.suit.on && G.suit.boosted);
+    if (bz !== this.boostShown) {
+      this.boostShown = bz;
+      const lb = this.el.querySelector('.md[data-m="suit"] .lb'); if (lb) lb.textContent = bz ? 'Boosted' : LABEL.suit;
+      const sb = this.el.querySelector('.md[data-m="suit"]'); if (sb) sb.classList.toggle('boosted', bz);
+      if (this.tEl) { const t = this.tEl.querySelector('[data-m="suit"]'); if (t) { t.querySelector('span').textContent = bz ? 'Boost' : 'Suit'; t.classList.toggle('boosted', bz); } }
+      this.renderCtx(true);
+    }
     // walk label reads "Land" while flying (phones)
     if (this.tEl) {
       const fly = m === 'board', w = this.tEl.querySelector('[data-m="foot"] span');

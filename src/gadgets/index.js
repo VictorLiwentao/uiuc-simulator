@@ -1,10 +1,10 @@
-// Gadgets: the web suit and the human cannon (see air.js, cannon.js). Hooked into the game at runtime:
+// Gadgets: the Illini Suit and the human cannon (see air.js, cannon.js). Hooked into the game at runtime:
 //   · the player's update: while a flying mode runs it owns the player; on foot in the suit, Space is a super jump,
 //     the right mouse button (or Swing on phones) swings straight off the ground, left click point-launches, and
 //     sprinting into a building runs up its wall
 //   · fast travel (spawns.travel): rides the cannon unless that's off, too short a hop, or something else is going on
 //   · the interaction prompt: climb into a campus cannon
-// R (or Suit on the travel dock) puts the suit on and takes it off.
+// R (or Suit on the travel dock) cycles: off, the Illini Suit, Boosted (sky webs, more power, a glowing look), off.
 import * as THREE from 'three';
 import { isTouch } from '../config.js';
 import { Skyline } from './skyline.js';
@@ -43,7 +43,11 @@ export class Gadgets {
     P.update = (dt, input, camYaw, ext) => this.playerUpdate(orig, dt, input, camYaw, ext);
     // a dressed-up rebuild (new clothes) keeps the suit
     const ob = P.char.onBuild;
-    P.char.onBuild = (c) => { ob && ob(c); if (this.suit.on && !this.suit.rebuilding) { this.suit.saved = []; this.suit.added = []; this.suit.char = null; this.suit.dress(c, () => P.chestLens); } };
+    P.char.onBuild = (c) => {
+      ob && ob(c);
+      if (this.suit.on && !this.suit.rebuilding) { this.suit.saved = []; this.suit.added = []; this.suit.char = null; this.suit.dress(c, () => P.chestLens); }
+      if (this.air.mode) { this.air.poser.bind(c); this.air.poser.sync(); }   // new bones mid-flight
+    };
     // ---- fast travel by cannon
     const S = game.spawns, travel = S.travel.bind(S);
     S.travel = (s, then) => { if (!this.cannon.travel(s, then)) travel(s, then); };
@@ -55,13 +59,31 @@ export class Gadgets {
     const g = this.g;
     return g.state === 'play' && !(g.interiors && g.interiors.inside) && !g.indoors && !this.cannon.busy && !g.player.sitting && !g.activities.chimeUI && !g.hud.modalOpen && !(g.fun && g.fun.chime && g.fun.chime.on);
   }
-  setSuit(on) {
+  cycleSuit() {
+    if (!this.suit.on) this.setSuit(true);
+    else if (!this.suit.boosted) this.setBoosted(true);
+    else this.setSuit(false);
+  }
+  setBoosted(b) {
+    const P = this.g.player;
+    if (!this.suit.on || !!this.suit.boosted === b) return;
+    this.suit.dress(P.char, () => P.chestLens, b); this.air.wings.boosted = b;
+    if (this.air.mode) { this.air.poser.bind(P.char); this.air.poser.sync(); }
+    const p = this.air.mode ? this.air.com : P.pos, y0 = this.air.mode ? p.y - COM : p.y;
+    if (b) {
+      this.audio.boost(); this.ui.perfect('Boosted!');
+      for (let i = 0; i < 34; i++) this.fx.puff('spark', p.x, y0 + 0.2 + Math.random() * 1.7, p.z, { speed: 4.5, up: 0.6, color: i % 3 ? '#ff8a2a' : '#ffd28a' });
+      this.fx.ring(p.x, y0 + 0.05, p.z, 4.5, 0.45, '#ff9a40');
+      if (!this.air.mode) this.spinT = 0.45;
+    } else this.audio.suitOn();
+  }
+  setSuit(on, boosted = false) {
     const P = this.g.player;
     if (on === this.suit.on) return;
     if (on) {
       if (P.boarding) { const r = P.setBoard(false, true); if (r !== 'off') return; }
       if (P.riding) P.setBike(false);
-      this.suit.dress(P.char, () => P.chestLens);
+      this.suit.dress(P.char, () => P.chestLens, boosted); this.air.wings.boosted = boosted;
       this.audio.suitOn();
       const p = P.pos; for (let i = 0; i < 26; i++) this.fx.puff('spark', p.x, p.y + 0.3 + Math.random() * 1.6, p.z, { speed: 3, up: 0.4, color: i % 2 ? '#ffb070' : '#9fe8ff' });
       this.fx.ring(p.x, p.y + 0.05, p.z, 3, 0.4, '#ffd8a0');
@@ -69,7 +91,7 @@ export class Gadgets {
       this.ui.showCard();
     } else {
       if (this.air.active && this.air.mode !== 'roof') return;   // not mid-swing
-      this.suit.undress(); this.audio.suitOff();
+      this.suit.undress(); this.suit.boosted = false; this.air.wings.boosted = false; this.audio.suitOff();
     }
   }
   ctl(input, camYaw) {
@@ -106,11 +128,11 @@ export class Gadgets {
       }
     }
     if (can && !P.boarding && !P.riding) {
-      if (C.jump && P.onGround) { input.pressed.delete('Space'); air.jump(10.5); const r = air.update(dt, C); this.last.copy(P.pos); return r; }
+      if (C.jump && P.onGround) { input.pressed.delete('Space'); air.jump(this.suit.boosted ? 15 : 10.5); const r = air.update(dt, C); this.last.copy(P.pos); return r; }
       if (C.swingPress) { air.swingFromGround(C); const r = air.update(dt, C); this.last.copy(P.pos); return r; }
       if (C.launch && this.target) { air.take(); air.pointLaunch(this.target); const r = air.update(dt, C); this.last.copy(P.pos); return r; }
     }
-    const b = P.boost; if (can && !P.boarding && !P.riding) P.boost = b * 1.55;
+    const b = P.boost; if (can && !P.boarding && !P.riding) P.boost = b * (this.suit.boosted ? 1.9 : 1.55);
     const r = orig(dt, input, camYaw, ext);
     P.boost = b;
     // sprinting into a building in the suit: run up the wall
@@ -138,7 +160,7 @@ export class Gadgets {
   update(dt) {
     const g = this.g, I = g.input, air = this.air;
     if (g.state === 'play') {
-      if (I.wasPressed('KeyR') && !(g.fun && g.fun.busy && g.fun.busy()) && !this.cannon.busy && !g.activities.chimeUI && !(g.interiors && g.interiors.inside)) this.setSuit(!this.suit.on);
+      if (I.wasPressed('KeyR') && !(g.fun && g.fun.busy && g.fun.busy()) && !this.cannon.busy && !g.activities.chimeUI && !(g.interiors && g.interiors.inside)) this.cycleSuit();
       // what a point launch would reach
       this.tgT -= dt;
       if (this.suit.on && this.canAct() && !g.player.boarding && !g.player.riding && (!air.mode || air.mode === 'air' || air.mode === 'roof' || air.mode === 'swing')) {
@@ -151,6 +173,16 @@ export class Gadgets {
       } else this.target = null;
       this.cannon.update(dt);
       air.lateUpdate(dt);
+    }
+    // Boosted: an ember trail off the hands and feet at speed
+    if (this.suit.on && this.suit.boosted && air.active && air.speedG > 15 && g.player.char) {
+      this.emberT = (this.emberT || 0) - dt;
+      if (this.emberT <= 0) {
+        this.emberT = 0.03; const C = g.player.char, v = new THREE.Vector3();
+        const pts = [...C.arms.map(a => a.el), ...C.legs.map(l => l.foot)];
+        const o = pts[(Math.random() * pts.length) | 0]; o.getWorldPosition(v);
+        this.fx.puff('spark', v.x, v.y, v.z, { speed: 0.4, up: 0.1, life: 0.45, size: 0.22, rise: -1, color: Math.random() < 0.7 ? '#ff8a2a' : '#ffd28a' });
+      }
     }
     const sp = air.active && air.mode !== 'hidden' && air.mode !== 'puppet' ? air.speedG : 0;
     this.fx.update(dt, air.mode === 'guided' ? 0.9 : smooth(22, 46, sp));

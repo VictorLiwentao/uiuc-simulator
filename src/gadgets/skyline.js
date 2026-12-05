@@ -1,5 +1,5 @@
 // The campus as solid blocks for things that fly: every building footprint (OSM outline + height, including the ones a
-// hand-built landmark draws over) as a vertical prism from its base height to its roof. Used by the web suit (where a
+// hand-built landmark draws over) as a vertical prism from its base height to its roof. Used by the Illini Suit (where a
 // web line can stick, walls to crawl on, roofs to land on) and the cannon (where a shot lands). Walking keeps using
 // collision.js; this only answers questions above the ground.
 //

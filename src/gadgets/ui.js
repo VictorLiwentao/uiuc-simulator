@@ -1,12 +1,12 @@
-// The web suit on screen: a small crosshair, a marker on the roof edge a point launch would take you to, the "Perfect!"
+// The Illini Suit on screen: a small crosshair, a marker on the roof edge a point launch would take you to, the "Perfect!"
 // pop on a well-timed release, a controls card the first times you put the suit on, short hints when something
 // isn't working (nothing to swing from), and on phones a big Swing button (hold) with Launch and Dive beside it.
 import * as THREE from 'three';
 import { isTouch } from '../config.js';
 
 const CARD = isTouch
-  ? [['Swing', 'Hold to swing, let go at the top of the arc for a boost'], ['Jump', 'Jump · in the air: web zip forward'], ['Launch', 'Zip to the marked roof edge · tap Jump as you arrive to fly'], ['▼ Dive', 'Dive head first'], ['Walls', 'Run into a wall to run up it']]
-  : [['Shift / Right mouse', 'Hold to swing · let go at the top of the arc for a boost'], ['Space', 'Super jump · in the air: web zip'], ['Left click', 'Point launch to the marked edge · Space as you arrive to fly'], ['C', 'Dive'], ['Run into a wall', 'Run up it · Space jumps off'], ['R', 'Suit off']];
+  ? [['Swing', 'Hold to swing, let go at the top of the arc for a boost · nothing in reach: glide'], ['Jump', 'Jump · in the air: web zip forward'], ['Launch', 'Zip to the marked roof edge · tap Jump as you arrive to fly'], ['▼ Dive', 'Dive head first'], ['Walls', 'Run into a wall to run up it']]
+  : [['Shift / Right mouse', 'Hold to swing · let go at the top of the arc for a boost · nothing in reach: glide'], ['Space', 'Super jump · in the air: web zip'], ['Left click', 'Point launch to the marked edge · Space as you arrive to fly'], ['C', 'Dive'], ['Run into a wall', 'Run up it · Space jumps off'], ['R', 'Boosted mode · again: suit off']];
 
 export class GadgetUI {
   constructor(H) {
@@ -16,10 +16,10 @@ export class GadgetUI {
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     const el = this.el = document.createElement('div'); el.id = 'web-ui';
     el.innerHTML = `<div class="wu-ret"><i></i></div><div class="wu-tg"><div class="wu-dia"></div><div class="wu-lbl">${isTouch ? 'Launch' : 'Launch <kbd>Click</kbd>'}</div></div>
-      <div class="wu-pop"></div><div class="wu-hint"></div>
-      <div class="wu-card"><div class="wu-kick">Web suit</div><div class="wu-h">You're suited up</div><ul>${CARD.map(([k, v]) => `<li><b>${k}</b><span>${v}</span></li>`).join('')}</ul></div>`;
+      <div class="wu-pop"></div><div class="wu-hint"></div><div class="wu-cue"></div>
+      <div class="wu-card"><div class="wu-kick">Illini Suit</div><div class="wu-h">You're suited up</div><ul>${CARD.map(([k, v]) => `<li><b>${k}</b><span>${v}</span></li>`).join('')}</ul></div>`;
     document.body.appendChild(el);
-    this.ret = el.querySelector('.wu-ret'); this.tg = el.querySelector('.wu-tg'); this.pop = el.querySelector('.wu-pop'); this.hintEl = el.querySelector('.wu-hint'); this.card = el.querySelector('.wu-card');
+    this.ret = el.querySelector('.wu-ret'); this.tg = el.querySelector('.wu-tg'); this.pop = el.querySelector('.wu-pop'); this.hintEl = el.querySelector('.wu-hint'); this.cue = el.querySelector('.wu-cue'); this.cueTxt = ''; this.card = el.querySelector('.wu-card');
     this.v = new THREE.Vector3();
     // phones: Swing (hold), Launch, and Dive
     const tr = this.g.input.touchRoot;
@@ -79,6 +79,13 @@ export class GadgetUI {
     } else this.tg.classList.remove('on');
     this.ret.classList.toggle('hot', !!tgt);
     if (this.laBtn) this.laBtn.disabled = !tgt;
+    // out of a cannon: what Space (Jump) does right now
+    const A = H.air, m = g.state === 'play' && !H.cannon.busy ? A.mode : null, K = isTouch ? '<b>Jump</b>' : '<kbd>Space</kbd>';
+    let cue = '';
+    if (m === 'ball' && A.mt > 0.3) cue = `${K} open the glider`;
+    else if (m === 'air' && A.chute && !H.suit.on && A.vel.y < 4) cue = `${K} open the glider`;
+    else if (m === 'para') cue = isTouch ? `Steer with the stick · ${K} let go` : `<kbd>WASD</kbd> steer · <kbd>C</kbd> speed bar · ${K} let go`;
+    if (cue !== this.cueTxt) { this.cueTxt = cue; if (cue) this.cue.innerHTML = cue; this.cue.classList.toggle('on', !!cue); }
     if (this.hintT > 0) { this.hintT -= dt; if (this.hintT <= 0) this.hintEl.classList.remove('on'); }
     if (this.cardT > 0) { this.cardT -= dt; if (this.cardT <= 0 || !H.suit.on) { this.cardT = 0; this.card.classList.remove('on'); } }
   }
@@ -102,6 +109,10 @@ const CSS = `
 @keyframes wuPop { 0% { opacity: 0; transform: translate(-50%, 10px) scale(.6); } 20% { opacity: 1; transform: translate(-50%, 0) scale(1.08); } 70% { opacity: 1; transform: translate(-50%, -6px) scale(1); } 100% { opacity: 0; transform: translate(-50%, -18px) scale(.96); } }
 #web-ui .wu-hint { position: absolute; left: 50%; top: calc(96px + var(--sat)); transform: translate(-50%, -8px); max-width: 88vw; padding: 9px 16px; border-radius: 12px; background: rgba(12,22,40,.88); border: 1px solid rgba(201,163,92,.7); font-size: calc(14.5px * var(--s)); font-weight: 600; opacity: 0; transition: opacity .3s, transform .3s; text-align: center; }
 #web-ui .wu-hint.on { opacity: 1; transform: translate(-50%, 0); }
+#web-ui .wu-cue { position: absolute; left: 50%; bottom: calc(132px + var(--sab)); transform: translate(-50%, 8px); padding: 8px 16px; border-radius: 999px; background: rgba(12,22,40,.8); border: 1px solid rgba(201,163,92,.6); font: 700 calc(14px * var(--s)) var(--ui); white-space: nowrap; opacity: 0; transition: opacity .25s, transform .25s; }
+#web-ui .wu-cue.on { opacity: 1; transform: translate(-50%, 0); }
+#web-ui .wu-cue b { color: #ffd28a; }
+#web-ui .wu-cue kbd { font-size: .85em !important; }
 #web-ui .wu-card { position: absolute; left: calc(18px + var(--sal, 0px)); top: 50%; transform: translate(-16px, -50%); width: min(340px, 86vw); padding: 14px 18px 12px; border-radius: 16px; background: rgba(12,22,40,.88); border: 1px solid rgba(201,163,92,.7); box-shadow: 0 14px 40px rgba(0,0,0,.45); opacity: 0; transition: opacity .35s, transform .35s; }
 #web-ui .wu-card.on { opacity: 1; transform: translate(0, -50%); }
 #web-ui .wu-kick { font: 800 calc(11px * var(--s)) var(--ui); letter-spacing: .3em; text-transform: uppercase; color: #ff9a52; }
@@ -110,7 +121,7 @@ const CSS = `
 #web-ui .wu-card li { display: grid; grid-template-columns: minmax(84px, auto) 1fr; gap: 10px; font-size: calc(13px * var(--s)); line-height: 1.3; }
 #web-ui .wu-card li b { color: #ffd28a; font-weight: 800; }
 #web-ui .wu-card li span { opacity: .85; }
-@media (max-width: 700px), (pointer: coarse) { #web-ui .wu-hint { top: calc(208px + var(--sat)); } }   /* below the minimap and goal, above the toasts */
+@media (max-width: 700px), (pointer: coarse) { #web-ui .wu-hint { top: calc(208px + var(--sat)); } #web-ui .wu-cue { bottom: auto; top: calc(206px + var(--sat)); font-size: 13px; padding: 6px 14px; } }   /* below the minimap and goal, above the toasts */
 @media (max-width: 700px) { #web-ui .wu-card { top: calc(80px + var(--sat)); left: auto; right: 50%; transform: translate(50%, -10px); } #web-ui .wu-card.on { transform: translate(50%, 0); } }
 #tweb { position: fixed; right: calc(92px + var(--sar)); bottom: calc(236px + var(--sab));   /* (one column in: the edge column holds Join / Chat / Snow) */ display: none; align-items: flex-end; gap: 10px; z-index: 17; }
 #tweb.on { display: flex; }

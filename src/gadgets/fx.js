@@ -1,4 +1,4 @@
-// Effects for the web suit and the cannon:
+// Effects for the Illini Suit and the cannon:
 //   · puffs: soft billboard smoke and dust in one instanced draw (cannon smoke, the muzzle flash, landing dust, the
 //     trail behind a cannon flight), each growing, drifting and fading
 //   · rings: flat shockwave rings that race out over the ground on a heavy landing or a cannon shot
