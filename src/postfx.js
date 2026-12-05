@@ -157,6 +157,8 @@ export class PostFX {
     this.composer.setPixelRatio(this.r.getPixelRatio()); this.composer.setSize(w, h);
     this.final.uniforms.uRes.value.set(w, h);
   }
+  // draw another scene (an interior) instead of the campus
+  setScene(s) { this.scene = s; if (this.composer) for (const p of this.composer.passes) if (p.scene !== undefined && p.camera === this.camera) p.scene = s; }
   render(dt = 0) {
     U.uSkyAlpha.value = this.enabled ? 0 : 1;
     if (!this.enabled) { this.r.render(this.scene, this.camera); return; }

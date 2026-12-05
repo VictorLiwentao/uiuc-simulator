@@ -410,12 +410,14 @@ export function storefrontAprons(world) {
 }
 
 // ---------------------------------------------------------------- road and path ribbons
+// how far each class floats over the ground (surface.js reads it so wheels ride on top)
+export const ROAD_LIFT = [0.03, 0.03, 0.035, 0.05, 0.06, 0.055, 0.06, 0.05, 0.07];
 // cls: 0 major, 1 residential, 2 service, 3 pedestrian, 4 footway, 5 cycleway, 6 steps, 7 gravel track, 8 crossing
 function buildRoads(world, scene, TR) {
   const CH = 500;
   const chunks = new Map();
   const add = (key) => { let c = chunks.get(key); if (!c) { c = { pos: [], road: [], idx: [] }; chunks.set(key, c); } return c; };
-  const LIFT = [0.03, 0.03, 0.035, 0.05, 0.06, 0.055, 0.06, 0.05, 0.07];
+  const LIFT = ROAD_LIFT;
   for (const [cls, wdm, flat] of world.roads) {
     const pts = densify(TR, ring(flat));
     if (pts.length < 2) continue;
@@ -461,7 +463,7 @@ function buildRoads(world, scene, TR) {
 // The fine ground grid's own surface at (x, z): vertices on elevation texel centres, each cell split along the diagonal
 // from (x0, z1) to (x1, z0) as PlaneGeometry does. Inside a cell it can sit above the bilinear height that a ribbon
 // vertex gets, by up to a quarter of the cell's twist (several cm on a crowned street).
-function gridH(TR, x, z) {
+export function gridH(TR, x, z) {
   const D = TR.dx, fx = (x - TR.x0) / D - 0.5, fz = (z - TR.z0) / D - 0.5, ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz;
   const c = (i, j) => TR.height(TR.x0 + (i + 0.5) * D, TR.z0 + (j + 0.5) * D);
   const h00 = c(ix, iz), h10 = c(ix + 1, iz), h01 = c(ix, iz + 1), h11 = c(ix + 1, iz + 1);

@@ -128,6 +128,10 @@ export class Activities {
   // ------------------------------------------------------------------ interaction
   candidates(P) {
     const out = [];
+    if (this.g.indoors) {   // inside a building: only what's in here (doors, spots and people come from the interiors)
+      for (const f of this.extra) { const c = f(P); if (c && c.indoor) out.push(c); }
+      out.sort((a, b) => a.d - b.d); return out[0] || null;
+    }
     for (const it of this.fixed) { const d = Math.hypot(it.x - P.x, it.z - P.z); if (d < it.r) out.push({ ...it, d }); }
     const sq = this.squirrels.nearestFeedable(P.x, P.z);
     if (sq) out.push({ id: 'squirrel', sq, d: Math.hypot(sq.x - P.x, sq.z - P.z) - 0.5, label: `Offer a pecan to ${sq.pinto ? 'Pinto Bean' : sq.name}` });

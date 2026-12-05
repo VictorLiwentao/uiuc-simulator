@@ -1,0 +1,125 @@
+{
+ "size": 512,
+ "layers": [
+  {
+   "key": "woodfloor",
+   "asset": "WoodFloor051",
+   "metres": 1.6,
+   "mean": [
+    154,
+    122,
+    93
+   ]
+  },
+  {
+   "key": "carpet",
+   "asset": "Carpet016",
+   "metres": 1.2,
+   "mean": [
+    183,
+    172,
+    144
+   ]
+  },
+  {
+   "key": "terrazzo",
+   "asset": "Terrazzo005",
+   "metres": 1.5,
+   "mean": [
+    193,
+    188,
+    184
+   ]
+  },
+  {
+   "key": "terrazzo2",
+   "asset": "Terrazzo013",
+   "metres": 1.2,
+   "mean": [
+    209,
+    204,
+    199
+   ]
+  },
+  {
+   "key": "checker",
+   "asset": "Tiles074",
+   "metres": 1.2,
+   "mean": [
+    85,
+    75,
+    67
+   ]
+  },
+  {
+   "key": "tile",
+   "asset": "Tiles107",
+   "metres": 1.2,
+   "mean": [
+    247,
+    247,
+    247
+   ]
+  },
+  {
+   "key": "marble",
+   "asset": "Marble012",
+   "metres": 2.0,
+   "mean": [
+    172,
+    173,
+    182
+   ]
+  },
+  {
+   "key": "ceiling",
+   "asset": "OfficeCeiling001",
+   "metres": 2.4,
+   "mean": [
+    235,
+    235,
+    235
+   ]
+  },
+  {
+   "key": "plaster",
+   "asset": "PaintedPlaster017",
+   "metres": 2.5,
+   "mean": [
+    190,
+    191,
+    187
+   ]
+  },
+  {
+   "key": "fabric",
+   "asset": "Fabric030",
+   "metres": 0.6,
+   "mean": [
+    89,
+    89,
+    89
+   ]
+  },
+  {
+   "key": "wood",
+   "asset": "Wood049",
+   "metres": 1.0,
+   "mean": [
+    123,
+    99,
+    78
+   ]
+  },
+  {
+   "key": "leather",
+   "asset": "Leather026",
+   "metres": 0.5,
+   "mean": [
+    26,
+    25,
+    24
+   ]
+  }
+ ]
+}

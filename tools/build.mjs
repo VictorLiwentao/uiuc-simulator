@@ -34,10 +34,17 @@ for (const f of texFiles) ht.update(fs.readFileSync(`data/tex/${f}`));
 const texDir = `data/tex-${ht.digest('hex').slice(0, 10)}`;
 fs.mkdirSync(`${out}/${texDir}`, { recursive: true });
 for (const f of texFiles) fs.copyFileSync(`data/tex/${f}`, `${out}/${texDir}/${f}`);
+// interior textures (data/itex, pack_textures.py ... interior): loaded the first time the player goes indoors
+const itexFiles = fs.readdirSync('data/itex').filter(f => /\.(jpg|json|txt)$/.test(f)).sort();
+const hi = crypto.createHash('sha256');
+for (const f of itexFiles) hi.update(fs.readFileSync(`data/itex/${f}`));
+const itexDir = `data/itex-${hi.digest('hex').slice(0, 10)}`;
+fs.mkdirSync(`${out}/${itexDir}`, { recursive: true });
+for (const f of itexFiles) fs.copyFileSync(`data/itex/${f}`, `${out}/${itexDir}/${f}`);
 
 let html = fs.readFileSync('index.html', 'utf8');
 html = html.replace(/<script type="importmap">[\s\S]*?<\/script>\n?/, '');
-html = html.replace('<script type="module" src="./src/main.js"></script>', `<script>window.__PACK = './${packDir}/'; window.__TEX = './${texDir}/';</script>\n<script type="module" src="./${path.relative(out, entry)}"></script>`);
+html = html.replace('<script type="module" src="./src/main.js"></script>', `<script>window.__PACK = './${packDir}/'; window.__TEX = './${texDir}/'; window.__ITEX = './${itexDir}/';</script>\n<script type="module" src="./${path.relative(out, entry)}"></script>`);
 fs.writeFileSync(`${out}/index.html`, html);
 fs.writeFileSync(`${out}/.nojekyll`, '');
 // Cache headers for hosts that read _headers (Netlify, Cloudflare Pages). GitHub Pages ignores this file.

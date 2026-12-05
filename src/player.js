@@ -158,15 +158,39 @@ export class Leaner {
   }
 }
 
-// Sit the character on the bike: hips on the saddle (y 0.86, z -0.22), feet circling the crank (0, 0.36, -0.05),
-// hands on the bars (y 0.98, z 0.34). Shared by the player and other players.
+// Sit the character on the bike: hips on the saddle (y 0.86, z -0.22), hands on the bars (y 0.98, z 0.34), each foot on
+// its pedal by two-bone IK. The cranks turn once for every two turns of the wheels, forwards: a pedal goes over the top
+// towards the front wheel and back along the bottom. ridePhase is the wheels' roll angle. Shared by the player and other
+// players; the bike is found beside the character (both sit in the same lean group).
+const CRANK = { r: 0.165, y: 0.3, z: -0.05, x: 0.115 };
 export function poseRider(char, ridePhase, t, standing = false) {
-  char.root.position.set(0, 0.24, -0.1);
-  char.root.rotation.x = standing ? 0.12 : 0;
+  const R = char.root;
+  R.position.set(0, standing ? 0.36 : 0.24, standing ? -0.18 : -0.1);
+  R.rotation.set(standing ? 0.22 : 0, 0, 0);
   char.pose(ridePhase * 0.5, 0, t, 0, 0.62);
-  char.legs.forEach((g, i) => { const p = ridePhase * 0.5 + i * Math.PI; g.hip.rotation.x = -0.85 + Math.sin(p) * 0.42; g.knee.rotation.x = 1.4 + Math.cos(p) * 0.38; });
   char.arms.forEach(a => { a.sh.rotation.x = -1.2; a.sh.rotation.z = a.s * 0.12; a.el.rotation.x = -0.25; });
   char.chest.rotation.x = 0.42;
+  const c = ridePhase * 0.5;
+  if (char._bike === undefined && R.parent) char._bike = R.parent.children.find(o => o.name === 'bike') || null;
+  const bk = char._bike && char._bike.userData;
+  if (bk && bk.crank) { bk.crank.rotation.x = c; for (const p of bk.pedals) p.rotation.x = -c; }
+  const { drop, fwd } = footDims(char);
+  const H = char.hips, cr = Math.cos(R.rotation.x), sr = Math.sin(R.rotation.x);
+  for (const g of char.legs) {
+    const a = c + (g.s < 0 ? 0 : Math.PI);                       // -x pedal leads (its crank points up at c = 0)
+    const pitch = 0.1 - 0.12 * Math.cos(a);                       // ankling: level over the top, toes down at the bottom
+    // the ankle above the pedal, the ball of the foot over the spindle; into the root's (tilted) space
+    const by = CRANK.y + Math.cos(a) * CRANK.r + 0.011 + drop - R.position.y;
+    const bz = CRANK.z + Math.sin(a) * CRANK.r - fwd - 0.03 - R.position.z;
+    const ty = by * cr + bz * sr, tz = -by * sr + bz * cr;
+    const dy = ty - (H.position.y + g.hip.position.y), dz = tz - (H.position.z + g.hip.position.z);
+    const L1 = g.knee.position.length(), L2 = g.foot.position.length();
+    const d = clamp(Math.hypot(dy, dz), Math.abs(L1 - L2) + 1e-3, L1 + L2 - 1e-3);
+    const alpha = Math.atan2(dz, -dy);
+    const beta = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
+    const phi = alpha + beta, kappa = Math.PI - Math.acos(clamp((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2), -1, 1));
+    g.hip.rotation.x = -phi; g.knee.rotation.x = kappa; g.foot.rotation.x = phi - kappa + pitch;
+  }
 }
 
 export function buildBike() {
@@ -174,7 +198,7 @@ export function buildBike() {
   const frameM = mat('#ff5f05', 0.4, 0.5), dark = mat('#1e1f22', 0.6, 0.2), tire = mat('#141414', 0.9), steel = mat('#b8bcc0', 0.3, 0.9);
   const wheels = [];
   for (const z of [-0.52, 0.52]) {
-    const w = new THREE.Group(); w.position.set(0, 0.34, z); g.add(w);
+    const w = new THREE.Group(); w.position.set(0, 0.345, z); g.add(w);
     const t = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 8, 24), tire); t.rotation.y = Math.PI / 2; t.castShadow = true; w.add(t);
     for (let i = 0; i < 6; i++) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.62), steel); sp.rotation.x = i / 6 * Math.PI; w.add(sp); }
     wheels.push(w);
@@ -184,7 +208,7 @@ export function buildBike() {
     me.position.copy(a).addScaledVector(d, 0.5); me.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); me.castShadow = true; g.add(me); return me;
   };
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const bb = V(0, 0.36, -0.05), seat = V(0, 0.82, -0.2), head = V(0, 0.86, 0.38);
+  const bb = V(0, CRANK.y, CRANK.z), seat = V(0, 0.82, -0.2), head = V(0, 0.86, 0.38);
   tube(bb, seat); tube(bb, head); tube(seat, head); tube(bb, V(0, 0.34, -0.52)); tube(seat, V(0, 0.34, -0.52));
   tube(head, V(0, 0.34, 0.52), 0.016, steel);
   tube(V(-0.25, 0.98, 0.34), V(0.25, 0.98, 0.34), 0.014, dark); tube(head, V(0, 0.98, 0.34), 0.016, steel);
@@ -193,8 +217,24 @@ export function buildBike() {
   // headlight on the front of the basket
   const hl = lampHousing(0.042, 0.07, dark); hl.position.set(0, 0.9, 0.715); g.add(hl);
   const lens = lampLens(0.036); lens.position.set(0, 0.9, 0.751); g.add(lens);
+  // drivetrain on the right (-x): chainring, chain to the rear sprocket, and cranks whose pedals stay level as they
+  // turn (poseRider turns them with the rider's feet)
+  const cx = -0.055, rr = 0.085, sr = 0.04;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.007, 6, 28), steel); ring.rotation.y = Math.PI / 2; ring.position.set(cx, bb.y, bb.z); g.add(ring);
+  const spr = new THREE.Mesh(new THREE.CylinderGeometry(sr, sr, 0.008, 14), steel); spr.rotation.z = Math.PI / 2; spr.position.set(cx, 0.345, -0.52); g.add(spr);
+  tube(V(cx, bb.y + rr, bb.z), V(cx, 0.345 + sr, -0.52), 0.005, dark); tube(V(cx, bb.y - rr, bb.z), V(cx, 0.345 - sr, -0.52), 0.005, dark);
+  const crank = new THREE.Group(); crank.position.copy(bb); g.add(crank);
+  const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.16, 8), steel); axle.rotation.z = Math.PI / 2; crank.add(axle);
+  const pedals = [];
+  for (const s of [-1, 1]) {
+    const up = s < 0 ? 1 : -1;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.02, CRANK.r + 0.03, 0.014), steel); arm.position.set(s * 0.08, up * CRANK.r / 2, 0); arm.castShadow = true; crank.add(arm);
+    const pedal = new THREE.Group(); pedal.position.set(s * CRANK.x, up * CRANK.r, 0); crank.add(pedal);
+    const pm = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.02, 0.06), dark); pm.castShadow = true; pedal.add(pm);
+    pedals.push(pedal);
+  }
   wheels[1].rotation.order = 'YXZ';  // front wheel: steer (y) then roll (x)
-  g.userData.wheels = wheels; g.userData.lens = lens;
+  g.userData.wheels = wheels; g.userData.lens = lens; g.userData.crank = crank; g.userData.pedals = pedals;
   return g;
 }
 
@@ -706,7 +746,10 @@ export class Player {
     if (input.wasPressed('Space') && this.onGround && !this.riding) { this.vy = 4.6; this.onGround = false; }
     if (input.wasPressed('Space') && this.riding && this.onBell) this.onBell();
     this.vy -= 12 * dt; this.pos.y += this.vy * dt;
-    if (this.pos.y <= 0) { this.pos.y = 0; this.vy = 0; this.onGround = true; }
+    // indoors the floor has real heights (stairs, a mezzanine): stand on it, and stay on it walking down steps
+    const solid = this.surface && this.surface.solid, fl = solid ? this.surface.height(this.pos.x, this.pos.z) : 0;
+    if (this.pos.y <= fl || (solid && this.onGround && this.vy <= 0 && this.pos.y - fl < 0.4)) { this.pos.y = fl; this.vy = 0; this.onGround = true; }
+    else if (solid) this.onGround = false;
     const [cx, cz] = this.collision.resolve(nx, nz, this.riding ? 0.5 : this.radius, this.pos.y);
     const moved = Math.hypot(cx - this.pos.x, cz - this.pos.z);
     this.pos.x = cx; this.pos.z = cz;
@@ -716,6 +759,19 @@ export class Player {
     this.phase += moved / stride * Math.PI * 2 * (this.riding ? 0 : 1);
     this.obj.position.copy(this.pos);
     this.obj.rotation.y = Math.PI - this.facing; // model is built facing +z; facing 0 means travelling -z
+    // stand on the drawn ground (paths float a few cm, kerbs 15 cm, the terrain mesh folds a little); on the bike each
+    // wheel finds its own height and the bike pitches as one climbs a kerb before the other
+    if (this.surface && !this.surface.solid) {
+      let h = 0, pitch = 0;
+      if (this.riding) {
+        const fx = Math.sin(this.facing) * 0.52, fz = -Math.cos(this.facing) * 0.52;
+        const hf = this.surface.height(this.pos.x + fx, this.pos.z + fz), hr = this.surface.height(this.pos.x - fx, this.pos.z - fz);
+        h = (hf + hr) / 2; pitch = -Math.atan2(hf - hr, 1.04);
+      } else h = this.surface.height(this.pos.x, this.pos.z);
+      this.gy = this.gy === undefined ? h : this.gy + (h - this.gy) * Math.min(1, dt * (h > this.gy ? 24 : 12));
+      this.gp = (this.gp || 0) + (pitch - (this.gp || 0)) * Math.min(1, dt * 16);
+      this.obj.position.y += this.gy; this.leanG.rotation.x = this.gp;
+    }
     this.leaner.update(dt, this.facing, this.speed, this.riding, this.leanG, this.riding ? this.bike.userData.wheels[1] : null);
     const s01 = this.riding ? 0 : Math.min(2, this.speed / walk > 1 ? 1 + (this.speed - walk) / (run - walk) : this.speed / walk);
     if (this.riding) {

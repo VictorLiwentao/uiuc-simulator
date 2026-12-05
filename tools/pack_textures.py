@@ -1,6 +1,9 @@
 """Pack ambientCG CC0 material sets (1K-JPG zips, extracted one folder per asset) into the game's texture layers.
 
-    python3 -I tools/pack_textures.py <extracted-dir> [size]
+    python3 -I tools/pack_textures.py <extracted-dir> [size] [interior]
+
+With "interior" it packs INTERIOR into data/itex instead (floors, ceilings and furniture for src/interiors, loaded the
+first time the player goes indoors).
 
 For each layer in LAYERS writes data/tex/<key>_c.jpg (colour, sRGB, with a little of the ambient occlusion baked in)
 and data/tex/<key>_n.jpg (R, G = OpenGL normal x, y; B = roughness), all square at `size` (default 512). Sets that
@@ -28,6 +31,22 @@ LAYERS = [
     ('slate',     'RoofingTiles013A', 2.0,  0.5),    # slate roof
 ]
 
+# indoors: floors, ceilings, walls and upholstery (key, asset, metres per tile, AO strength)
+INTERIOR = [
+    ('woodfloor', 'WoodFloor051',      1.6,  0.5),    # oak strip flooring
+    ('carpet',    'Carpet016',         1.2,  0.3),    # office loop carpet (tinted by the material colour)
+    ('terrazzo',  'Terrazzo005',       1.5,  0.3),    # fine grey institutional terrazzo
+    ('terrazzo2', 'Terrazzo013',       1.2,  0.3),    # big-chip cafe terrazzo
+    ('checker',   'Tiles074',          1.2,  0.4),    # black and tan checkerboard
+    ('tile',      'Tiles107',          1.2,  0.4),    # white square tiles, grey grout
+    ('marble',    'Marble012',         2.0,  0.2),    # grey veined marble
+    ('ceiling',   'OfficeCeiling001',  2.4,  0.5),    # acoustic ceiling tiles in a grid
+    ('plaster',   'PaintedPlaster017', 2.5,  0.2),    # painted plaster wall
+    ('fabric',    'Fabric030',         0.6,  0.3),    # upholstery
+    ('wood',      'Wood049',           1.0,  0.3),    # furniture wood
+    ('leather',   'Leather026',        0.5,  0.3),    # leather
+]
+
 
 def find(d, suffix):
     for f in os.listdir(d):
@@ -50,11 +69,13 @@ def square(im):
 def main():
     src = sys.argv[1]
     size = int(sys.argv[2]) if len(sys.argv) > 2 else 512
+    indoor = len(sys.argv) > 3 and sys.argv[3] == 'interior'
+    layers = INTERIOR if indoor else LAYERS
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    out = os.path.join(root, 'data', 'tex')
+    out = os.path.join(root, 'data', 'itex' if indoor else 'tex')
     os.makedirs(out, exist_ok=True)
     man = {'size': size, 'layers': []}
-    for key, asset, metres, ao_k in LAYERS:
+    for key, asset, metres, ao_k in layers:
         d = os.path.join(src, asset)
         col = square(Image.open(find(d, '_Color.jpg')).convert('RGB'))
         aop = find(d, '_AmbientOcclusion.jpg')
@@ -76,7 +97,7 @@ def main():
         json.dump(man, f, indent=1)
     with open(os.path.join(out, 'CREDITS.txt'), 'w') as f:
         f.write('Material textures from ambientCG.com, licensed under the Creative Commons CC0 1.0 Universal License.\n')
-        f.write('Assets: ' + ', '.join(a for _, a, _, _ in LAYERS) + '\n')
+        f.write('Assets: ' + ', '.join(a for _, a, _, _ in layers) + '\n')
 
 
 if __name__ == '__main__':

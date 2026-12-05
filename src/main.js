@@ -35,6 +35,8 @@ import { Lamps } from './lamps.js';
 import { installTerrainShaders, Terrain } from './terrain.js';
 import { buildLandmarks, preload as preloadLandmarks } from './landmarks/index.js';
 import { tagWindows } from './materials.js';
+import { weldLandmarks, weldGeometry } from './weld.js';
+import { Interiors } from './interiors/index.js';
 
 // real ground relief (?flat turns it off); the shader patch must be in place before anything compiles
 const TERRAIN = !params.has('flat');
@@ -84,6 +86,11 @@ async function boot() {
   const landmarks = await buildLandmarks({ THREE, scene, world, buildings, collision, U });
   if (world._lmTrees) trees.addExtra(world._lmTrees);
   for (const l of landmarks.list) tagWindows(l.object);   // which glass is a window, so it can light up at night
+  if (!params.has('noweld')) {   // index shared corners: same look, less vertex work (see weld.js)
+    landmarks.weld = weldLandmarks(landmarks.list);
+    for (const m of buildings.group.children) if (m.isMesh && !m.isInstancedMesh) landmarks.weld.saved += weldGeometry(m.geometry);
+    if (ground.paved) landmarks.weld.saved += weldGeometry(ground.paved.geometry);
+  }
 
   const input = new Input(canvas);
   const player = new Player(scene, collision);
@@ -108,6 +115,7 @@ async function boot() {
   if (scaler.attach(game)) resize();
   const spawns = game.spawns = new Spawns(game);
   game.surface = new Surface(game);
+  player.surface = game.surface;   // rest on the drawn ground height
   collision.passable = (x, z) => game.surface.road(x, z) >= 0; // bridges
   const collect = game.collect = new Collectibles(game);
   const stats = game.stats = new Stats(game);
@@ -118,6 +126,7 @@ async function boot() {
   const travel = game.travel = new Travel(game);
   const nightLight = game.nightLight = new NightLight(game);
   const lamps = game.lamps = new Lamps(game);
+  const interiors = game.interiors = new Interiors(game);   // enterable buildings and shops
   let lastStep = 0, wasGround = true;
 
   // ------------------------------------------------------------------ title flyover
@@ -155,6 +164,7 @@ async function boot() {
     else if (game.state === 'custom') hud.customCamera(dt);
     weather.update(dt);
     env.update(dt, focus, camera.position);
+    interiors.update(dt);
     nightLight.update(dt);
     lamps.update(dt, focus);
     trees.update(focus);

@@ -19,7 +19,7 @@ export class CameraRig {
     this.yaw += input.look.dx * s;
     this.pitch += input.look.dy * s * (input.invert ? -1 : 1);
     this.pitch = Math.max(-0.5, Math.min(1.25, this.pitch));
-    this.targetDist = Math.max(1.6, Math.min(board ? 16 : player.riding ? 12 : 10, this.targetDist + input.zoom * 0.6));
+    this.targetDist = Math.max(1.6, Math.min(this.maxDist || (board ? 16 : player.riding ? 12 : 10), this.targetDist + input.zoom * 0.6));
     // board: further back with speed and height, and look down a little when high up
     const height = board ? Math.max(0, player.pos.y - (player.floorY || 0)) : 0;
     const sp01 = board ? Math.min(1, player.speed / 28) : 0;
@@ -27,7 +27,8 @@ export class CameraRig {
     this.extra += (extraT - this.extra) * Math.min(1, dt * 2);
     this.pitchBias += ((board ? smooth(3, 60, height) * 0.3 : 0) - this.pitchBias) * Math.min(1, dt * 1.5);
     const pitch = Math.min(1.35, this.pitch + this.pitchBias);
-    const want = player.riding ? Math.max(this.targetDist, 5.8) : board ? Math.max(this.targetDist, 3) + this.extra : this.targetDist;
+    let want = player.riding ? Math.max(this.targetDist, 5.8) : board ? Math.max(this.targetDist, 3) + this.extra : this.targetDist;
+    if (this.maxDist) want = Math.min(want, this.maxDist);   // indoors: stay close
     // swing gently behind a moving player when the mouse/touch hasn't been used for a moment
     if (this.follow && performance.now() - input.lastLook > 1500 && player.speed > 1.2 && !player.sitting) {
       let d = player.facing - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -44,7 +45,7 @@ export class CameraRig {
     const fx = Math.sin(this.yaw) * Math.cos(pitch), fy = -Math.sin(pitch), fz = -Math.cos(this.yaw) * Math.cos(pitch);
     // occlusion: march toward the desired position
     let d = want;
-    for (let t = 0.6; t <= want; t += 0.3) {
+    for (let t = 0.6; t <= want; t += this.marchStep || 0.3) {   // finer steps indoors (thin walls)
       const x = head.x + rx * sh - fx * t, y = head.y - fy * t, z = head.z + rz * sh - fz * t;
       if (this.collision.inside(x, z, y)) { d = Math.max(0.8, t - 0.4); break; }
       if (y < 0.25) { d = Math.max(0.8, t - 0.1); break; }

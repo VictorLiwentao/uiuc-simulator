@@ -1,5 +1,24 @@
-// What is underfoot: street, footpath, paved area, lawn or snow. Used for footstep sounds and the "sit on the lawn" prompt.
+// What is underfoot: street, footpath, paved area, lawn or snow. Used for footstep sounds and the "sit on the lawn" prompt,
+// and how high the drawn ground is there, so wheels and shoes rest on it instead of sinking in.
 import { U } from './env.js';
+import { ROAD_LIFT, gridH } from './ground.js';
+
+// Raised strips drawn over the flat map that are not road ribbons (kerbs, bridge decks), registered as they are built.
+const RAISED = new Map(), RC = 8;
+export function raisedStrip(ax, az, bx, bz, hw, h) {
+  const s = [ax, az, bx, bz, hw, h];
+  const x0 = Math.floor((Math.min(ax, bx) - hw) / RC), x1 = Math.floor((Math.max(ax, bx) + hw) / RC);
+  const z0 = Math.floor((Math.min(az, bz) - hw) / RC), z1 = Math.floor((Math.max(az, bz) + hw) / RC);
+  if ((x1 - x0 + 1) * (z1 - z0 + 1) > 400) return;
+  for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
+    const k = i * 65536 + j; let c = RAISED.get(k); if (!c) RAISED.set(k, c = []); c.push(s);
+  }
+}
+const segD2 = (x, z, ax, az, bx, bz) => {
+  const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
+  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
+  const ex = x - ax - dx * t, ez = z - az - dz * t; return ex * ex + ez * ez;
+};
 
 export class Surface {
   constructor(game) {
@@ -21,15 +40,29 @@ export class Surface {
     cv.getContext('2d').drawImage(src, 0, 0, N, N);
     this.land = cv.getContext('2d').getImageData(0, 0, N, N).data; this.N = N;
     const [x0, z0, x1, z1] = W.bounds.map(v => v / 10); this.b = [x0, z0, x1 - x0, z1 - z0];
+    this.T = game.terrain || null;
   }
-  // class of the road/path under (x, z), or -1
-  road(x, z) {
+  // How far the drawn ground sits above the flat gameplay plane at (x, z). Gameplay is flat, but road and path
+  // ribbons float a few cm up (ground.js ROAD_LIFT), kerbs and bridge decks more, and on real terrain the ground grid's
+  // triangles fold between their samples, so the lawn sits a few cm above or below the bilinear height that props
+  // (and the player) are warped by.
+  height(x, z) {
+    const T = this.T, g = T && T.k ? (gridH(T, x, z) - T.height(x, z)) * T.k : 0;
+    let h = g;
+    const r = this.road(x, z, 0.2);
+    if (r >= 0 && r < ROAD_LIFT.length) h = Math.max(h, ROAD_LIFT[r] + Math.max(0, g));
+    const c = RAISED.get(Math.floor(x / RC) * 65536 + Math.floor(z / RC));
+    if (c) for (const s of c) if (s[5] > h && segD2(x, z, s[0], s[1], s[2], s[3]) <= s[4] * s[4]) h = s[5];
+    return h;
+  }
+  // class of the road/path under (x, z), or -1 (inset: metres in from the generous 0.2 m margin)
+  road(x, z, inset = 0) {
     const segs = this.grid.get(Math.floor(x / this.C) + ',' + Math.floor(z / this.C)); if (!segs) return -1;
     let best = -1, bd = 1e9;
     for (const [ax, az, bx, bz, hw, cls] of segs) {
       const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
-      const d = Math.hypot(x - ax - dx * t, z - az - dz * t) - hw;
+      const d = Math.hypot(x - ax - dx * t, z - az - dz * t) - hw + inset;
       if (d < 0 && d < bd) { bd = d; best = cls; }
     }
     return best;

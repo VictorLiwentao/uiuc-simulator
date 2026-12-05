@@ -1,0 +1,842 @@
+// Illini Union (1941), hero interior: walk in from the Main Quad.
+//
+// What it models (laid out on the Union's own floor maps, "Main Level" and "The Underground", scaled onto the OSM
+// footprint; local frame as in kit.js, so +x is WEST and +z runs NORTH into the building from the Quad door):
+//  MAIN LEVEL (y 0)
+//   - the Quad door (centre of the south front, under the balcony) into the South Lounge: Georgian lounge with powder
+//     blue walls, white cornice, pilasters and columns, plank oak floor, oriental rugs, wing chairs and leather club
+//     chairs, a fireplace, and the two big bay windows and arched French windows of the Quad front
+//   - the SW and SE foyers either side, each with the stair down to the lower level (dog-leg, as on the map)
+//   - the cross hall behind the lounge: the Illini Union Board office door, Just BEE Acai, ATMs, a digital sign
+//   - the west and east halls past Illini Rooms A, B, C to the Courtyard Café: wood floor, square green-inlay tables
+//     with bentwood chairs, white columns, the proscenium stage with its lighting bars, the raised terrace with a
+//     white balustrade along the old brick courtyard wall (arched windows, sconces), the big luminous ceiling coffers,
+//     and Starbucks in the NE corner
+//   - the North Lounge beyond it, the Information desk, and the stair up to the second floor (seen, not climbable)
+//  LOWER LEVEL (y -4.5), "The Underground"
+//   - the food court with its five current restaurants (union.illinois.edu/food, checked Dec 2026): Brien's Bistro,
+//     Mia Za's Express, Thai Fusion, Maize Mexican Grill, Moo of I (ice cream and treats); counters with the black and
+//     orange slat fascias and beige tile walls of the photos, polished amber floor, the 2025 KI seating (serpentine
+//     banquettes, round tables, high-tops, booths along the Rec Room glass), the event stage on the west wall
+//   - the Rec Room: 14 bowling lanes (maple lanes, white ball returns, raised settee with bucket chairs, scoring
+//     monitors, dark navy ceiling with strip lights, white columns) and the billiards room (12 tables under rows of
+//     orange and blue glass pendants, as in the photos), air hockey and arcade cabinets, the Rec Room desk
+//   - the east service corridor (block walls, pipes) with the locked steam-tunnel door
+//
+// Photo sources (downloaded for reference only, nothing ships):
+//   union.illinois.edu "building information" (BuildingMap_1stFloor.png, BuildingMap_LowerLevel_0.png), "food",
+//   "recroom" (RecRoomBowling.jpg, recroomreservations.jpg), "Lower Level Furniture Color Options" (KI renders of the
+//   Underground seating, 2025); Wikimedia Commons "File:UIUC courtyard cafe.JPG" (Aries Liang, 2005); UIAA "The Big
+//   Picture: Illini Union Rec Room" (Talia Rogers); UIHistories virtual tour, Illini Union gallery (billiards room
+//   34106, Georgian lounge 34550, Pine Lounge 6008); CU-CitizenAccess "Illini Union recovering from losing most of its
+//   restaurants" (2024, basement counters and Mia Za's grilles); Daily Illini "Illini Union Board establishes pop-up
+//   Dairy Queen at Altgeld Hall" (2024-04-22).
+//
+// Mission hooks (spots; see index.js):
+//   union-info   Information desk, North Lounge (visible): flavour toast
+//   union-iub    Illini Union Board office door, cross hall (visible): the 2024 Altgeld Dairy Queen pop-up
+//   union-tunnel locked service door at the south end of the lower-level service corridor (hidden until the flag
+//                'spot:union-tunnel' is set; with it set, warm steam light leaks under the door)
+import * as THREE from 'three';
+
+export const meta = { id: 'illini-union', name: 'Illini Union', osm: 'w137475374', doors: [{ at: [-0.9, -181.3] }] };
+
+const YB = -4.5;          // lower level floor
+const YBC = -1.1;         // lower level ceiling
+const H0 = 4.4;           // main level ceiling
+const HC = 5.4;           // Courtyard Café ceiling
+const XW = 25.8, XE = -25.9;  // inner faces of the stem's west and east walls
+
+export function build(ik, ctx) {
+  const flags = (ctx && ctx.flags) || {};
+  ik.ambient = { sky: '#fff3e2', ground: '#6e5f4e', k: 0.68, env: 0.5 };
+  ik.keyK = 0.35;
+  ik.exposure = 1.0;
+
+  const C = (c, k = 1) => new THREE.Color(c).multiplyScalar(k);
+  const BLUE = '#8ea8c6', TRIM = '#f2eee4', CREAM = '#efe7d6', WOOD = '#6e4428';
+
+  // ------------------------------------------------------------------ helpers (absolute coordinates)
+  // wall along x at z (xa < xb); openings [{ x0, x1, y0, y1, glass }] in absolute x and y
+  const wz = (z, xa, xb, y0, y1, ops = [], o = {}) => ik.wall(o.m || 'plaster', xa, z, xb, z, y0, y1, {
+    thick: o.t ?? 0.2, color: o.c, window: o.win || 'window', collide: o.collide,
+    openings: ops.map(p => ({ at: p.x0 - xa, w: p.x1 - p.x0, y0: p.y0 ?? y0, y1: p.y1 ?? y0 + 2.3, glass: p.glass })) });
+  // wall along z at x (za < zb)
+  const wx = (x, za, zb, y0, y1, ops = [], o = {}) => ik.wall(o.m || 'plaster', x, za, x, zb, y0, y1, {
+    thick: o.t ?? 0.2, color: o.c, window: o.win || 'window', collide: o.collide,
+    openings: ops.map(p => ({ at: p.z0 - za, w: p.z1 - p.z0, y0: p.y0 ?? y0, y1: p.y1 ?? y0 + 2.3, glass: p.glass })) });
+  // a door drawn on a wall face (closed): leaf, frame, handle. ry: the way the door faces
+  const doorLeaf = (x, y, z, ry, w = 1.0, h = 2.2, o = {}) => {
+    const c = Math.cos(ry), s = Math.sin(ry), off = (d) => [x + s * d, z + c * d];
+    const [fx, fz] = off(0.02), [lx, lz] = off(0.05), [hx, hz] = off(0.09);
+    ik.boxC('paint', fx, y, fz, w + 0.16, h + 0.08, 0.04, { ry, color: o.frame || TRIM });
+    ik.boxC(o.mat || 'wood', lx, y, lz, w, h, 0.04, { ry, color: o.color || WOOD });
+    if (o.lite) { const [gx, gz] = off(0.075); ik.boxC('glass', gx, y + h * 0.45, gz, w * 0.6, h * 0.42, 0.01, { ry }); }
+    const hs = (w / 2 - 0.12) * (o.hand || 1);
+    ik.boxC('chrome', hx + c * hs, y + 1.0, hz - s * hs, 0.03, 0.03, 0.12, { ry: ry + Math.PI / 2, color: '#c9c9c9' });
+  };
+  // skirting along a wall face
+  const skirt = (x0, z0, x1, z1, y, c = '#3b3330', h = 0.14) => ik.box('paint', x0, y, z0, x1, y + h, z1, { color: c });
+  // recessed downlight (unlit glow disc)
+  const can = (x, y, z, k = 3) => ik.geo('glow', new THREE.CircleGeometry(0.09, 10), x, y - 0.005, z, { rx: Math.PI / 2, color: C('#fff1d8', k) });
+  const rng = (seed) => { let s = seed >>> 0 || 1; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 >>> 0) / 4294967296); };
+  const R = rng(1941);
+  // a cheap pendant: cord, cone shade, glowing underside
+  const lite = (x, y, z, drop, shade) => {
+    ik.tube('metal', [x, y, z], [x, y - drop, z], 0.006, 4);
+    ik.geo('metal', new THREE.CylinderGeometry(0.05, 0.2, 0.2, 9, 1, true), x, y - drop - 0.1, z, { color: shade });
+    ik.geo('glow', new THREE.CircleGeometry(0.19, 9), x, y - drop - 0.19, z, { rx: Math.PI / 2, color: C('#ffe2b0', 3.5) });
+  };
+  // a cheap round pedestal table
+  const roundTable = (x, z, r = 0.45, o = {}) => {
+    const y = o.y || 0, h = o.h ?? 0.74;
+    ik.cyl(o.top || 'wood', x, y + h - 0.035, z, r, r, 0.035, { color: o.topColor, seg: 14 });
+    ik.cyl(o.leg || 'metal', x, y, z, 0.035, 0.035, h - 0.035, { color: o.legColor, seg: 6, open: true });
+    ik.cyl(o.leg || 'metal', x, y, z, 0.2, 0.23, 0.025, { color: o.legColor, seg: 8 });
+    ik.solidCircle(x, z, r, y, y + h);
+  };
+  // a chair (sitter faces ry, like ik.chair) with open-ended legs: cheaper than the kit's
+  const chair = (x, z, ry = 0, o = {}) => {
+    const y = o.y || 0, m = o.mat || 'plastic', c = o.color || '#3a3f47', cs = Math.cos(ry), sn = Math.sin(ry), L = (lx, lz) => [x + lx * cs + lz * sn, z - lx * sn + lz * cs];
+    ik.boxC(m, x, y + 0.43, z, 0.44, 0.05, 0.42, { ry, color: c });
+    const [bx, bz] = L(0, -0.2); ik.boxC(m, bx, y + 0.5, bz, 0.42, 0.4, 0.04, { ry, color: c, skip: 'b' });
+    for (const [lx, lz] of [[-0.19, -0.18], [0.19, -0.18], [0.19, 0.18], [-0.19, 0.18]]) { const [px, pz] = L(lx, lz); ik.boxC(o.leg || 'metal', px, y, pz, 0.025, 0.43, 0.025, { ry, color: o.legColor, skip: 'tb' }); }
+  };
+
+  // ===================================================================================================== MAIN LEVEL
+  // ---- exterior shell of the stem (south front, east and west walls), 0.4 thick, outside the inner faces
+  // South (Quad) front: door at x 0; bay windows at x +-5.3 (hw 2.9); arched French windows at +-10.5, 14, 17.5, 21, 24.5
+  const FW = [10.5, 14, 17.5, 21, 24.5].flatMap(v => [v, -v]).filter(v => v < XW - 0.9 && v > XE + 0.9);
+  const southOps = [{ x0: -1.0, x1: 1.0, y0: 0, y1: 2.9 }];
+  for (const c of [5.3, -5.3]) southOps.push({ x0: c - 2.9, x1: c + 2.9, y0: 0, y1: 3.75 });
+  for (const c of FW) southOps.push({ x0: c - 0.85, x1: c + 0.85, y0: 0.35, y1: 4.15, glass: 'window' });
+  southOps.sort((a, b) => a.x0 - b.x0);
+  // the south wall is split at the foyer partitions so each room gets its own colour
+  const splitOps = (ops, a, b) => ops.filter(p => p.x0 >= a && p.x1 <= b);
+  wz(-0.2, -12.4, 12.4, 0, H0, splitOps(southOps, -12.4, 12.4), { t: 0.4, c: BLUE });
+  wz(-0.2, 12.4, XW + 0.4, 0, H0, splitOps(southOps, 12.4, XW), { t: 0.4, c: CREAM });
+  wz(-0.2, XE - 0.4, -12.4, 0, H0, splitOps(southOps, XE, -12.4), { t: 0.4, c: CREAM });
+  ik.entrance({ w: 2.0, h: 2.9, thick: 0.4, frameColor: '#f3f0e8', mat: '#3a3330' });
+  // fanlight over the door and white casing
+  ik.box('paint', -1.15, 2.9, 0.0, 1.15, 3.05, 0.06, { color: TRIM });
+  for (const s of [-1, 1]) ik.box('paint', s * 1.0, 0, 0.0, s * 1.15, 3.0, 0.06, { color: TRIM });
+  // arched French windows: white casing, glazing bars, spandrels closing the arch
+  for (const c of FW) {
+    const r = 0.83, wc = Math.abs(c) < 12.4 ? BLUE : CREAM;
+    const sh = new THREE.Shape(); sh.moveTo(r + 0.02, 0); sh.lineTo(r + 0.02, r + 0.04); sh.lineTo(-r - 0.02, r + 0.04); sh.lineTo(-r - 0.02, 0);
+    sh.absarc(0, 0, r, Math.PI, 0, true);
+    ik.geo('plaster', new THREE.ShapeGeometry(sh, 10), c, 3.3, 0.005, { color: wc });
+    ik.geo('paint', new THREE.TorusGeometry(r, 0.035, 3, 10, Math.PI), c, 3.3, 0.02, { color: TRIM });
+    for (const s of [-1, 1]) ik.box('paint', c + s * 0.85, 0.3, 0.0, c + s * 0.95, 3.32, 0.07, { color: TRIM });
+    ik.box('paint', c - 0.95, 0.3, 0.0, c + 0.95, 0.4, 0.12, { color: TRIM });                 // sill
+    ik.box('paint', c - 0.03, 0.4, -0.2, c + 0.03, 4.1, -0.17, { color: TRIM });                // centre mullion
+    for (const y of [1.3, 2.3, 3.3]) ik.box('paint', c - 0.85, y - 0.025, -0.2, c + 0.85, y + 0.025, -0.17, { color: TRIM });
+  }
+  // bay windows: three glazed faces projecting 1.2 m onto the terrace, a cushioned window seat
+  for (const c of [5.3, -5.3]) {
+    const hw = 2.9, hf = 1.94, pr = 1.2;
+    const P = [[c - hw, 0], [c - hf, -pr], [c + hf, -pr], [c + hw, 0]];
+    ik.floor('oak', c - hw, -pr, c + hw, 0, 0, { color: '#9a6a40' });
+    ik.ceiling('paint', c - hw, -pr, c + hw, 0, 3.75, { color: '#f4f1ea' });
+    for (let k = 0; k < 3; k++) {
+      const [ax, az] = P[k], [bx, bz] = P[k + 1];
+      ik.quad('window', [ax, 0.8, az - 0.05], [bx, 0.8, bz - 0.05], [bx, 3.7, bz - 0.05], [ax, 3.7, az - 0.05]);
+      const L = Math.hypot(bx - ax, bz - az), ry = Math.atan2(-(bz - az), bx - ax), mx = (ax + bx) / 2, mz = (az + bz) / 2;
+      ik.boxC('paint', mx, 0, mz + 0.05, L, 0.8, 0.12, { ry, color: TRIM });                 // panelled base
+      ik.boxC('paint', mx, 3.7, mz, L, 0.08, 0.14, { ry, color: TRIM });
+      const n = Math.max(2, Math.round(L / 0.8));
+      for (let j = 0; j <= n; j++) { const f = j / n; ik.boxC('paint', ax + (bx - ax) * f, 0.8, az + (bz - az) * f, 0.05, 2.9, 0.05, { ry, color: TRIM }); }
+      ik.boxC('paint', mx, 2.98, mz, L, 0.04, 0.05, { ry, color: TRIM });
+      ik.boxC('fabric', mx + Math.sin(ry) * 0.0, 0.42, mz + 0.28 * Math.cos(ry), L - 0.1, 0.12, 0.5, { ry, color: '#7b2c33' });
+      ik.solid([[ax, az], [bx, bz], [bx + 0.01, bz - 0.25], [ax - 0.01, az - 0.25]].map(([x, z]) => [x, z]), 0, 3.8);
+    }
+    ik.solidBox(c - hw, -pr - 0.3, c + hw, -pr + 0.45, 0, 3.8);          // the seat run
+  }
+  // east and west walls of the south zone (stem): east has windows, west adjoins the SW wing (doors to the Quad Shop)
+  wx(XE - 0.2, -0.4, 16, 0, H0, [{ z0: 11.4, z1: 12.7, y0: 1.15, y1: 3.95 }], { t: 0.4, c: CREAM });
+  wx(XW + 0.2, -0.4, 16, 0, H0, [{ z0: 11.0, z1: 13.6, y0: 0, y1: 2.6 }], { t: 0.4, c: CREAM });
+  ik.box('glass', XW + 0.05, 0, 11.0, XW + 0.12, 2.6, 13.6, {});
+  ik.box('glow', XW + 0.35, 0, 11.0, XW + 0.4, 2.6, 13.6, { color: C('#fff4e2', 1.2) });     // the bright shop beyond
+  ik.solidBox(XW, 11.0, XW + 0.4, 13.6, 0, 3);
+  ik.text('Quad Shop', XW - 0.02, 2.95, 12.3, { w: 2.2, h: 0.34, ry: -Math.PI / 2, bg: '#13294b', fg: '#ffffff' });
+
+  // ---- floors of the south zone (stair holes in the foyers: x 21.3..XW and XE..-21.3, z 0..6.3)
+  ik.floor('oak', -12.4, 0, 12.4, 9.8, 0, { color: '#a06a3c' });
+  ik.floor('terrazzo', 12.4, 0, 21.3, 9.8, 0, { color: '#d9d0c2' });
+  ik.floor('terrazzo', -21.3, 0, -12.4, 9.8, 0, { color: '#d9d0c2' });
+  ik.floor('terrazzo', 21.3, 6.3, XW, 9.8, 0, { color: '#d9d0c2' });
+  ik.floor('terrazzo', XE, 6.3, -21.3, 9.8, 0, { color: '#d9d0c2' });
+  ik.floor('terrazzo', XE, 9.8, XW, 15.6, 0, { color: '#d9d0c2' });
+  // border strip on the hall floor
+  ik.box('terrazzo', XE, 0, 9.85, XW, 0.004, 10.1, { color: '#8a3b2c' });
+  ik.ceiling('paint', -12.4, 0, 12.4, 9.8, H0, { color: '#f6f3ec' });
+  ik.ceiling('paint', 12.4, 0, XW, 9.8, H0, { color: '#f6f3ec' });
+  ik.ceiling('paint', XE, 0, -12.4, 9.8, H0, { color: '#f6f3ec' });
+  ik.ceiling('paint', XE, 9.8, XW, 15.6, H0, { color: '#f6f3ec' });
+
+  // ---- South Lounge: partitions to the foyers (cased openings), north wall with the wide opening to the hall
+  wx(12.4, 0, 9.8, 0, H0, [{ z0: 3.2, z1: 6.6, y1: 3.0 }], { c: BLUE });
+  wx(-12.4, 0, 9.8, 0, H0, [{ z0: 3.2, z1: 6.6, y1: 3.0 }], { c: BLUE });
+  wz(9.8, -12.4, 12.4, 0, H0, [{ x0: -12.0, x1: -10.6, y1: 2.6 }, { x0: -3.2, x1: 3.2, y1: 3.4 }, { x0: 10.6, x1: 12.0, y1: 2.6 }], { c: BLUE });
+  // white casings on the openings
+  for (const s of [-1, 1]) {
+    ik.box('paint', s * 12.25, 3.0, 3.05, s * 12.55, 3.2, 6.75, { color: TRIM });
+    ik.box('paint', -3.35, 3.4, 9.65, 3.35, 3.6, 9.95, { color: TRIM });
+    ik.box('paint', s * 3.2, 0, 9.65, s * 3.45, 3.4, 9.95, { color: TRIM });
+  }
+  // cornice, dado and skirting round the lounge
+  ik.box('paint', -12.3, H0 - 0.2, 0.0, 12.3, H0, 0.22, { color: TRIM });
+  ik.box('paint', -12.3, H0 - 0.2, 9.48, 12.3, H0, 9.7, { color: TRIM });
+  ik.box('paint', 12.08, H0 - 0.2, 0, 12.3, H0, 9.7, { color: TRIM });
+  ik.box('paint', -12.3, H0 - 0.2, 0, -12.08, H0, 9.7, { color: TRIM });
+  skirt(-12.3, 0.0, 12.3, 0.06, 0, '#efe9dc', 0.2); skirt(-12.3, 9.64, 12.3, 9.7, 0, '#efe9dc', 0.2);
+  skirt(12.24, 0, 12.3, 9.7, 0, '#efe9dc', 0.2); skirt(-12.3, 0, -12.24, 9.7, 0, '#efe9dc', 0.2);
+  // two white columns with capitals, and pilasters on the long walls
+  for (const x of [-4.6, 4.6]) {
+    ik.boxC('paint', x, 0, 5.2, 0.62, 0.25, 0.62, { color: TRIM, collide: [0, 3] });
+    ik.boxC('plaster', x, 0.25, 5.2, 0.5, H0 - 0.75, 0.5, { color: '#a9bdd4' });
+    ik.boxC('paint', x, H0 - 0.5, 5.2, 0.72, 0.5, 0.72, { color: TRIM });
+    ik.solidBox(x - 0.31, 4.89, x + 0.31, 5.51, 0, H0);
+  }
+  for (const [x, z] of [[-9.0, 0.06], [9.0, 0.06], [-7.5, 9.62], [7.5, 9.62]]) ik.boxC('paint', x, 0, z, 0.5, H0 - 0.2, 0.12, { color: TRIM });
+  // ceiling medallions and downlights
+  for (const x of [-8.5, 0, 8.5]) { ik.cyl('paint', x, H0 - 0.04, 5.0, 0.55, 0.55, 0.04, { color: '#ffffff', seg: 20 }); ik.cyl('paint', x, H0 - 0.08, 5.0, 0.3, 0.38, 0.04, { color: '#f7f4ec', seg: 16 }); }
+  for (const x of [-10.5, -6.5, -2.5, 2.5, 6.5, 10.5]) for (const z of [2.4, 7.6]) can(x, H0, z, 3.2);
+  // fireplace on the west partition (lounge side)
+  ik.box('marble', 12.0, 0, 7.2, 12.3, 1.35, 9.2, { color: '#e9e4da' });
+  ik.box('paint', 11.95, 1.3, 7.05, 12.3, 1.42, 9.35, { color: TRIM });
+  ik.box('matte', 12.05, 0.05, 7.65, 12.31, 0.95, 8.75, { color: '#1a1714' });
+  ik.box('marble', 11.4, 0, 7.0, 12.3, 0.03, 9.4, { color: '#d8d0c4' });
+  ik.solidBox(11.4, 7.0, 12.3, 9.4, 0, 1.4);
+  ik.text('', 12.27, 2.35, 8.2, { w: 1.4, h: 1.0, ry: -Math.PI / 2, bg: '#3e4f3a', draw: (g, W, H) => {
+    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#8fb0c9'); gr.addColorStop(0.55, '#d8c79a'); gr.addColorStop(0.56, '#4f6b3a'); gr.addColorStop(1, '#2f4426');
+    g.fillStyle = gr; g.fillRect(10, 10, W - 20, H - 20);
+    g.fillStyle = '#7a1f1f'; g.fillRect(W * 0.42, H * 0.28, W * 0.18, H * 0.28); g.fillStyle = '#3a2a1e'; g.beginPath(); g.moveTo(W * 0.4, H * 0.3); g.lineTo(W * 0.51, H * 0.16); g.lineTo(W * 0.62, H * 0.3); g.fill();
+    g.strokeStyle = '#b48a3c'; g.lineWidth = 12; g.strokeRect(6, 6, W - 12, H - 12);
+  } });
+  // rugs and furniture: Georgian lounge groups, a study table, armchairs in the bays
+  const rug = (x0, z0, x1, z1, c = '#7c2d2a', b = '#22304a') => { ik.box('carpet', x0, 0, z0, x1, 0.012, z1, { color: b }); ik.box('carpet', x0 + 0.25, 0, z0 + 0.25, x1 - 0.25, 0.016, z1 - 0.25, { color: c }); };
+  rug(-11.2, 1.5, -5.8, 8.6); rug(-3.0, 1.6, 3.0, 8.4, '#8a3a2c', '#2b3a4d'); rug(5.8, 1.5, 11.2, 6.6, '#6e2a33');
+  const club = (x, z, ry, c = '#5a2e1e') => {
+    const cs = Math.cos(ry), sn = Math.sin(ry);
+    ik.boxC('leather', x, 0.12, z, 0.85, 0.32, 0.8, { ry, color: c });
+    ik.boxC('leather', x - sn * 0.33, 0.44, z - cs * 0.33, 0.85, 0.48, 0.16, { ry, color: c });
+    for (const s of [-1, 1]) ik.boxC('leather', x + cs * s * 0.36, 0.44, z - sn * s * 0.36, 0.14, 0.24, 0.8, { ry, color: c });
+    ik.boxC('matte', x, 0, z, 0.75, 0.12, 0.7, { ry, color: '#2a1d16' });
+    ik.solidCircle(x, z, 0.42, 0, 0.9);
+  };
+  const lamp = (x, z, y = 0) => { ik.cyl('wood', x, y, z, 0.05, 0.08, 0.62, { color: '#3a2a1e', seg: 8 }); ik.cyl('glow', x, y + 0.62, z, 0.16, 0.22, 0.32, { color: C('#ffe6bb', 1.6), seg: 12, open: true }); };
+  // group west: sofa + two club chairs around a coffee table
+  ik.sofa(-8.5, 7.6, 2.2, Math.PI, { mat: 'fabric', color: '#5b6b4f' });
+  club(-10.3, 4.6, Math.PI / 2); club(-6.7, 4.6, -Math.PI / 2, '#6b3524');
+  ik.table(-8.5, 4.8, 1.2, 0.6, { h: 0.45, top: 'wood', topColor: WOOD, leg: 'wood', legColor: '#3a2a1e' });
+  ik.box('wood', -11.9, 0, 2.0, -11.45, 0.6, 2.6, { color: '#4a3020' }); lamp(-11.68, 2.3, 0.6);
+  // centre: a library table with Windsor chairs (students study here)
+  ik.table(2.6, 5.0, 2.8, 1.1, { ry: Math.PI / 2, top: 'wood', topColor: '#5d3a22', leg: 'wood', legColor: '#4a2e1c' });
+  for (const z of [4.3, 5.7]) { chair(1.7, z, Math.PI / 2, { mat: 'wood', color: '#5a3820', legColor: '#3a2416', leg: 'wood' }); chair(3.5, z, -Math.PI / 2, { mat: 'wood', color: '#5a3820', legColor: '#3a2416', leg: 'wood' }); }
+  ik.boxC('metal', 2.55, 0.74, 4.3, 0.24, 0.015, 0.34, { color: '#a6abb1' });
+  ik.screen('code', 2.66, 0.86, 4.3, 0.32, 0.2, { ry: -Math.PI / 2 + 0.1, seed: 3 });
+  lamp(2.6, 6.2, 0.74);
+  // group east: wing chairs facing each other
+  for (const [x, z, ry] of [[7.2, 2.6, 0], [9.8, 2.6, 0], [7.2, 5.4, Math.PI], [9.8, 5.4, Math.PI]]) club(x, z, ry, ry ? '#7a5132' : '#2f4a5f');
+  roundTable(8.5, 4.0, 0.42, { h: 0.5, top: 'wood', topColor: WOOD, leg: 'wood', legColor: '#3a2a1e' });
+  // window seats in the bays already have cushions; side tables + lamps by the bays
+  for (const c of [5.3, -5.3]) { roundTable(c + 3.3 * Math.sign(c), 0.7, 0.3, { h: 0.6, top: 'wood', topColor: WOOD }); lamp(c + 3.3 * Math.sign(c), 0.7, 0.6); }
+    ik.light(0, 3.6, 5.0, { color: '#ffe8c8', k: 7, dist: 18 });
+
+  // ---- foyers: stairs down (dog-leg), balustrades, the foyer windows already in the south wall
+  // flights 2.1 wide; landing at z 0..2.6 (y -2.25); upper flight on the outer side, lower on the inner side
+  const stairwell = (sd) => {
+    const xo = sd > 0 ? XW : XE, xi = 21.3 * sd;               // outer wall face, inner shaft wall line
+    const A = [xo - sd * 2.1, xo], B = [xi + sd * 0.2, xi + sd * 2.15], mid = xi + sd * 2.25;
+    const lo = (a, b) => [Math.min(a, b), Math.max(a, b)];
+    const [ax0, ax1] = lo(...A), [bx0, bx1] = lo(...B);
+    ik.stairs(ax0, 2.6, ax1, 6.3, -2.25, 0, '+z', { mat: 'terrazzo', color: '#9d8f7c', rail: false });
+    ik.stairs(bx0, 2.6, bx1, 6.3, YB, -2.25, '-z', { mat: 'terrazzo', color: '#9d8f7c', rail: false });
+    // dark nosing strips so the treads read
+    for (const [x0, x1, y0, y1, neg] of [[ax0, ax1, -2.25, 0, false], [bx0, bx1, YB, -2.25, true]]) {
+      const n = Math.max(2, Math.round((y1 - y0) / 0.17)), len = 3.7;
+      for (let i = 0; i < n; i++) {
+        const y = y0 + (y1 - y0) * (i + 1) / n + 0.003, e = neg ? 6.3 - len * i / n - 0.06 : 2.6 + len * i / n;
+        ik.quad('matte', [x0, y, e], [x0, y, e + 0.06], [x1, y, e + 0.06], [x1, y, e], '#3b342c');
+      }
+    }
+    // landing slab and its solid underside, the mass under the upper flight
+    const [lx0, lx1] = lo(xi, xo);
+    ik.box('terrazzo', lx0, YB, 0, lx1, -2.25, 2.6, { color: '#cfc6b8', collide: [YB, -2.35] });
+    ik.floorZone([[lx0, 0], [lx1, 0], [lx1, 2.6], [lx0, 2.6]], -2.25);
+    ik.box('paint', ax0, YB, 2.6, ax1, -2.3, 6.3, { color: '#e8e2d6', collide: [YB, -2.4] });
+    // divider between the flights (full height, a parapet above the upper flight's top)
+    const [dx0, dx1] = lo(mid - sd * 0.1, mid + sd * 0.1);
+    ik.box('paint', dx0, YB, 2.6, dx1, 1.0, 6.3, { color: '#efe9dc', collide: true });
+    ik.box('wood', dx0 - 0.03, 1.0, 2.6, dx1 + 0.03, 1.06, 6.3, { color: '#4a2e1c' });
+    // shaft wall on the inner side (full height), a balustrade above the floor
+    wx(xi + sd * 0.1, 0, 6.3, YB, 0, [], { c: '#ece6da', t: 0.2 });
+    ik.box('paint', Math.min(xi, xi + sd * 0.2), 0, 0, Math.max(xi, xi + sd * 0.2), 1.0, 6.3, { color: TRIM, collide: [-0.3, 1.0] });
+    ik.box('wood', Math.min(xi, xi + sd * 0.2) - 0.03, 1.0, 0, Math.max(xi, xi + sd * 0.2) + 0.03, 1.06, 6.4, { color: '#4a2e1c' });
+    // the head of the lower flight (a 4.5 m drop) gets a balustrade on the main floor
+    const hb = lo(xi, mid);
+    ik.box('paint', hb[0], 0, 6.2, hb[1], 1.0, 6.4, { color: TRIM, collide: [-0.3, 1.0] });
+    ik.box('wood', hb[0], 1.0, 6.17, hb[1], 1.06, 6.43, { color: '#4a2e1c' });
+    // handrails on the outer wall
+    ik.tube('steel', [xo - sd * 0.06, 0.9, 6.3], [xo - sd * 0.06, -2.25 + 0.9, 2.6], 0.025);
+    ik.tube('steel', [xi + sd * 0.25, -4.5 + 0.9, 6.3], [xi + sd * 0.25, -2.25 + 0.9, 2.6], 0.025);
+    // a hanging sign over the head of the stair, a pendant over the landing
+    const sx = (ax0 + bx1) / 2;
+    for (const d of [-0.9, 0.9]) ik.tube('metal', [sx + d, 2.9, 6.5], [sx + d, H0, 6.5], 0.008, 4);
+    ik.text('Lower Level · The Underground · Rec Room', sx, 2.75, 6.5, { w: 2.4, h: 0.34, ry: 0, bg: '#13294b', fg: '#ffffff', size: 0.5 });
+    lite(sx, H0, 1.4, 2.2, '#f2eee4');
+  };
+  stairwell(1); stairwell(-1);
+
+  // ---- cross hall: the Union Board office, Just BEE Acai, ATMs, a digital sign; corridor mouths
+  // north wall of the hall (front of the Illini Rooms block) from the east corridor to the west corridor
+  wz(15.7, -12.4, 21.4, 0, H0, [{ x0: 13.2, x1: 20.2, y0: 0, y1: 2.7 }], { c: CREAM });
+  wz(15.7, XE, -16.8, 0, H0, [], { c: CREAM });
+  // Illini Union Board office door (with a flyer board)
+  doorLeaf(6.4, 0, 15.6, Math.PI, 1.0, 2.25, { color: '#5c3a22', lite: true });
+  ik.text('Illini Union Board', 6.4, 2.62, 15.55, { w: 1.6, h: 0.3, ry: Math.PI, bg: '#13294b', fg: '#ffffff', size: 0.55 });
+  ik.text('', 4.7, 1.55, 15.5, { w: 0.9, h: 1.25, px: 512, ry: Math.PI, bg: '#e8412c', draw: (g, W, H) => {
+    g.fillStyle = '#ffffff'; g.textAlign = 'center';
+    g.font = `800 ${W * 0.1}px system-ui, sans-serif`; g.fillText('IUB PRESENTS', W / 2, H * 0.11);
+    g.font = `900 ${W * 0.13}px system-ui, sans-serif`; g.fillText('THE ALTGELD', W / 2, H * 0.26); g.fillText('DAIRY QUEEN', W / 2, H * 0.38);
+    g.fillStyle = '#ffd23f'; g.font = `700 ${W * 0.068}px system-ui, sans-serif`; g.fillText('pop-up, Altgeld Hall', W / 2, H * 0.5);
+    g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(W / 2, H * 0.72, W * 0.2, H * 0.1, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#5a3420'; g.beginPath(); g.ellipse(W / 2, H * 0.69, W * 0.2, H * 0.075, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#c9a46a'; g.fillRect(W / 2 - 6, H * 0.8, 12, H * 0.1);
+    g.fillStyle = '#ffffff'; g.font = `600 ${W * 0.062}px system-ui, sans-serif`; g.fillText('free Dilly Bars', W / 2, H * 0.95);
+  } });
+  ik.box('wood', 4.2, 0.85, 15.52, 5.2, 2.25, 15.6, { color: '#8a6a45' });       // the cork board behind the flyer
+  ik.spot('union-iub', 6.4, 14.6, 'Read the Illini Union Board door', (g) => {
+    g.hud.toast('Illini Union Board', 'A flyer on the IUB door: "The Altgeld Dairy Queen, back by popular demand." In April 2024 the Board ran it as a one-day pop-up on Altgeld\'s second floor, about 800 Dilly Bars. Everyone knows the real one is in the basement. Nobody has found it.', 7000);
+  }, { r: 1.6 });
+  // Just BEE Acai: a bright little counter in room 171
+  ik.floor('tile', 13.2, 15.7, 20.2, 19.4, 0, { color: '#f2efe8', walk: false });
+  ik.box('plaster', 13.1, 0, 19.4, 20.3, H0, 19.6, { color: '#f6d34a' });
+  ik.counter(16.7, 17.3, 5.6, 0, { body: 'plastic', bodyColor: '#f2c230', top: 'marble', topColor: '#f6f4ef', h: 1.05 });
+  ik.solidBox(13.2, 15.7, 20.2, 17.0, 0, 1.0);
+  ik.text('Just BEE Acai', 16.7, 2.95, 15.58, { w: 3.0, h: 0.5, ry: Math.PI, bg: '#2b2216', fg: '#f6c932' });
+  for (let i = 0; i < 4; i++) ik.cyl('plastic', 14.3 + i * 0.4, 1.05, 17.4, 0.07, 0.06, 0.16, { color: ['#5a2a6e', '#7b3b8f', '#f1d16a', '#5a2a6e'][i], seg: 10 });
+  ik.lightPanel(16.7, H0, 17.6, 3.0, 0.6, { k: 3, color: '#fff3d6' });
+  // digital sign and a bench on the block front
+  ik.box('plastic', -6.0, 1.3, 15.5, -4.0, 2.5, 15.6, { color: '#151517' });
+  ik.text('', -5.0, 1.9, 15.48, { w: 1.9, h: 1.1, ry: Math.PI, bg: '#0d1b2a', glow: 1.25, draw: (g, W, H) => {
+    g.fillStyle = '#13294b'; g.fillRect(0, 0, W, H * 0.22); g.fillStyle = '#ff5f05'; g.fillRect(0, H * 0.22, W, H * 0.03);
+    g.fillStyle = '#ffffff'; g.textAlign = 'left'; g.font = `800 ${H * 0.13}px system-ui, sans-serif`; g.fillText('ILLINI UNION', W * 0.05, H * 0.15);
+    g.font = `700 ${H * 0.085}px system-ui, sans-serif`;
+    [['Courtyard Café', 'Noontime Performers 12-1'], ['Courtyard Café', 'Courtyard Karaoke Wed 7pm'], ['Underground', 'Food court · Rec Room'], ['Illini Rooms A·B·C', 'Events today']].forEach(([a, b], i) => {
+      g.fillStyle = '#ffb347'; g.fillText(a, W * 0.05, H * (0.38 + i * 0.16)); g.fillStyle = '#e8ecf2'; g.fillText(b, W * 0.47, H * (0.38 + i * 0.16));
+    });
+  } });
+  ik.sofa(-1.2, 14.9, 2.0, Math.PI, { mat: 'leather', color: '#2c3e57', d: 0.7 });
+  // ATMs on the east block front
+  for (const [i, x] of [-18.2, -19.6, -21.0].entries()) {
+    ik.boxC('metal', x, 0, 15.25, 0.9, 1.75, 0.5, { color: ['#1a4f8c', '#e8e8e8', '#13294b'][i], collide: true });
+    ik.boxC('glow', x, 1.2, 15.0, 0.4, 0.3, 0.02, { color: C('#7fc6ff', 1.3) });
+  }
+  ik.text('ATM', -19.6, 2.25, 15.38, { w: 1.2, h: 0.3, ry: Math.PI, bg: '#2b2d30', fg: '#ffffff' });
+  for (const x of [-8, 0, 8, 16, -16, -22]) ik.lightPanel(x, H0, 12.7, 1.2, 0.6, { k: 2.8 });
+
+  // ---- west and east halls to the Courtyard Café (z 15.7..50)
+  // west hall x 21.4..XW: the closed block on its east side (restrooms, Illini Room services), the exterior wall west
+  ik.floor('terrazzo', 21.4, 15.6, XW, 66.3, 0, { color: '#d9d0c2' });
+  ik.ceiling('ceiling', 21.4, 15.6, XW, 66.3, 3.6, { color: '#f4f2ec' });
+  wx(21.4, 15.6, 50, 0, 3.6, [], { c: CREAM });
+  wx(XW + 0.2, 16, 66.3, 0, H0, [{ z0: 20.5, z1: 26.5, y0: 0, y1: 2.8 }], { t: 0.4, c: CREAM });
+  wz(66.4, 21.4, XW + 0.4, 0, H0, [], { c: CREAM });
+  doorLeaf(22.9, 0, 66.3, Math.PI, 1.0, 2.4, { color: '#5c3a22', hand: -1 }); doorLeaf(24.0, 0, 66.3, Math.PI, 1.0, 2.4, { color: '#5c3a22' });
+  // Tropical Smoothie Cafe (SW wing) seen through its open front
+  ik.box('glow', XW + 0.4, 0, 20.5, XW + 0.45, 2.8, 26.5, { color: C('#fff1d6', 1.25) });
+  ik.box('plastic', XW + 0.1, 0, 20.6, XW + 0.38, 1.05, 26.4, { color: '#2f9f6b', collide: true });
+  ik.text('Tropical Smoothie Cafe', XW - 0.02, 3.15, 23.5, { w: 3.4, h: 0.44, ry: -Math.PI / 2, bg: '#1f7a50', fg: '#ffffff' });
+  doorLeaf(21.5, 0, 44.0, Math.PI / 2, 0.95, 2.2, { color: '#7a6450', frame: '#d8d0c0' });
+  doorLeaf(21.5, 0, 46.6, Math.PI / 2, 0.95, 2.2, { color: '#7a6450', frame: '#d8d0c0' });
+  for (let z = 19; z < 66; z += 5) ik.lightPanel(23.6, 3.6, z, 0.6, 1.2, { k: 2.6 });
+  for (const z of [30, 36]) { ik.sofa(XW - 0.5, z, 1.8, -Math.PI / 2, { mat: 'fabric', color: '#3d5270', d: 0.75 }); }
+  ik.bin(22.0, 33.0, { color: '#2f5d3a' });
+  // east hall x -16.8..-12.4 past the Illini Rooms' doors; closed block to the east (U of I Credit Union, room 165)
+  ik.floor('terrazzo', -16.8, 15.6, -12.4, 50, 0, { color: '#d9d0c2' });
+  ik.ceiling('ceiling', -16.8, 15.6, -12.4, 50, 3.6, { color: '#f4f2ec' });
+  wx(-12.4, 15.6, 50, 0, 3.6, [], { c: CREAM });
+  wx(-16.8, 15.6, 50, 0, 3.6, [], { c: CREAM });
+  for (const [z, n] of [[20.5, 'C'], [31.5, 'B'], [42.5, 'A']]) {
+    doorLeaf(-12.5, 0, z - 0.55, -Math.PI / 2, 1.05, 2.35, { color: '#5c3a22', hand: -1 });
+    doorLeaf(-12.5, 0, z + 0.55, -Math.PI / 2, 1.05, 2.35, { color: '#5c3a22' });
+    ik.text('Illini Room ' + n, -12.53, 2.75, z, { w: 1.5, h: 0.28, ry: -Math.PI / 2, bg: '#13294b', fg: '#ffffff', size: 0.6 });
+  }
+  doorLeaf(-16.7, 0, 27.0, Math.PI / 2, 0.95, 2.2, { color: '#7a6450', frame: '#d8d0c0', lite: true });
+  for (let z = 19; z < 50; z += 5) ik.lightPanel(-14.6, 3.6, z, 0.6, 1.2, { k: 2.6 });
+  ik.box('paint', 21.4, 3.6, 15.6, XW, H0, 15.8, { color: CREAM });
+  ik.box('paint', -16.8, 3.6, 15.6, -12.4, H0, 15.8, { color: CREAM });
+
+  // ---- Courtyard Café (x -21.6..21.4, z 50..66.3)
+  const CZ0 = 50, CZ1 = 66.3, CX0 = -21.6, CX1 = 21.4;
+  ik.floor('oak', CX0, CZ0, CX1, CZ1, 0, { color: '#b56c32' });
+  ik.ceiling('paint', CX0, CZ0, CX1, CZ1, HC, { color: '#f7f3ea' });
+  // south wall: corridor mouths at both ends, the proscenium in the middle
+  wz(CZ0, -12.4, 21.4, 0, HC, [{ x0: -5.0, x1: 7.0, y0: 0, y1: 4.0 }], { c: '#c6c2bb' });
+  wz(CZ0, CX0, -16.8, 0, HC, [], { c: '#c6c2bb' });
+  ik.box('paint', -16.8, 3.6, CZ0 - 0.1, -12.4, HC, CZ0 + 0.1, { color: '#c6c2bb' });
+  ik.box('paint', 21.4, 3.6, CZ0 - 0.1, XW, HC, CZ0 + 0.1, { color: '#c6c2bb' });
+  // stage: recess behind the proscenium, raised floor, curved apron
+  ik.box('wood', -5.0, 0, 46.0, 7.0, 0.62, CZ0, { color: '#3b2a20', collide: true });
+  ik.geo('wood', new THREE.CylinderGeometry(3.6, 3.6, 0.62, 24, 1, false, -Math.PI / 2, Math.PI), 1.0, 0.31, CZ0, { color: '#3b2a20', scale: [1, 1, 0.75] });
+  ik.solid(Array.from({ length: 9 }, (_, i) => { const a = -Math.PI / 2 + Math.PI * i / 8; return [1.0 + 3.6 * Math.sin(a), CZ0 + 0.75 * 3.6 * Math.cos(a)]; }), 0, 0.62);
+  ik.box('plaster', -5.0, 0, 45.8, 7.0, HC, 46.0, { color: '#7d7a76' });
+  ik.box('plaster', -5.2, 0, 46.0, -5.0, 4.0, CZ0, { color: '#8c8984' }); ik.box('plaster', 7.0, 0, 46.0, 7.2, 4.0, CZ0, { color: '#8c8984' });
+  ik.ceiling('paint', -5.0, 46.0, 7.0, CZ0, 4.0, { color: '#2b2b2e' });
+  // proscenium: white pilasters, an arched head
+  for (const x of [-5.6, -5.15, 7.15, 7.6]) { ik.boxC('paint', x, 0, CZ0 + 0.12, 0.38, 4.3, 0.24, { color: TRIM }); ik.boxC('paint', x, 4.3, CZ0 + 0.12, 0.5, 0.25, 0.3, { color: TRIM }); }
+  ik.box('paint', -5.8, 4.0, CZ0 + 0.02, 7.8, 4.6, CZ0 + 0.24, { color: TRIM });
+  ik.text('Courtyard Café', 1.0, 4.3, CZ0 + 0.25, { w: 4.4, h: 0.5, bg: null, fg: '#24344f', weight: 600, font: 'Georgia, "Times New Roman", serif' });
+  // speakers, lighting bars with black cans
+  for (const x of [-4.3, 6.3]) ik.box('plastic', x - 0.35, 3.0, CZ0 + 0.3, x + 0.35, 3.8, CZ0 + 0.75, { color: '#1b1b1d' });
+  for (const [z, x0, x1] of [[CZ0 + 2.0, -4, 6], [CZ0 + 7.5, -6, 8]]) {
+    ik.tube('metal', [x0, HC - 0.6, z], [x1, HC - 0.6, z], 0.03);
+    for (let x = x0 + 0.5; x < x1; x += 1.25) { ik.cyl('matte', x, HC - 0.95, z, 0.11, 0.13, 0.32, { color: '#141416', seg: 6 }); ik.tube('metal', [x, HC - 0.62, z], [x, HC - 0.65 - 0.0, z], 0.01); }
+  }
+  // stage props: mic stand, stool, a keyboard
+  ik.tube('chrome', [1.0, 0.62, 48.6], [1.0, 2.05, 48.6], 0.015); ik.stool(1.8, 48.2, { h: 0.75, color: '#1a1a1c' }); void 0;
+  ik.box('plastic', -2.6, 0.62, 47.4, -1.2, 1.5, 47.8, { color: '#151517' });
+  // west: raised terrace with a white balustrade along the old brick courtyard wall
+  const TX0 = 16.2, TY = 0.4, TZ0 = 53.4;
+  ik.box('oak', TX0, 0, TZ0, CX1, TY, CZ1, { color: '#b56c32' });
+  ik.floorZone([[TX0, TZ0], [CX1, TZ0], [CX1, CZ1], [TX0, CZ1]], TY);
+  ik.stairs(TX0, 51.4, CX1 - 1.0, TZ0, 0, TY, '+z', { mat: 'oak', color: '#a86330', rail: false });
+  const balustrade = (x0, z0, x1, z1, y) => {
+    const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / 0.28), ry = Math.atan2(-(z1 - z0), x1 - x0);
+    ik.boxC('paint', (x0 + x1) / 2, y, (z0 + z1) / 2, L, 0.12, 0.24, { ry, color: TRIM });
+    ik.boxC('paint', (x0 + x1) / 2, y + 0.86, (z0 + z1) / 2, L, 0.08, 0.26, { ry, color: TRIM });
+    const prof = [[0.05, 0], [0.04, 0.12], [0.075, 0.32], [0.035, 0.62], [0.055, 0.74]].map(([r, h]) => new THREE.Vector2(r, h));
+    for (let i = 0; i <= n; i++) { const f = (i + 0.5) / (n + 1); ik.geo('paint', new THREE.LatheGeometry(prof, 5), x0 + (x1 - x0) * f, y + 0.12, z0 + (z1 - z0) * f, { color: TRIM }); }
+    for (const f of [0, 1]) ik.boxC('paint', x0 + (x1 - x0) * f, y, z0 + (z1 - z0) * f, 0.3, 1.0, 0.3, { color: TRIM });
+    const nx = -(z1 - z0) / L * 0.14, nz = (x1 - x0) / L * 0.14;
+    ik.solid([[x0 + nx, z0 + nz], [x1 + nx, z1 + nz], [x1 - nx, z1 - nz], [x0 - nx, z0 - nz]], y - 0.5, y + 0.95);
+  };
+  balustrade(TX0, TZ0, TX0, CZ1 - 0.2, TY);
+  // the terrace's front edge faces the café (a riser), the steps lead up at its south end
+  ik.box('paint', TX0 - 0.02, 0, TZ0, TX0, TY, CZ1, { color: '#efe9dc' });
+  // brick courtyard wall with arched windows and sconces, white pilasters between
+  wx(CX1 + 0.15, CZ0, CZ1, 0, HC, [{ z0: 50.6, z1: 52.8, y0: 0, y1: 2.6 }], { m: 'brick', c: '#9a5a43', t: 0.3 });
+  for (const z of [55.5, 59.2, 62.9]) {
+    ik.box('paint', CX1 - 0.04, 1.2, z - 0.75, CX1, 3.1, z + 0.75, { color: TRIM });
+    ik.box('window', CX1 - 0.06, 1.3, z - 0.62, CX1 - 0.04, 3.0, z + 0.62, {});
+    for (const zz of [z - 0.21, z + 0.21]) ik.box('paint', CX1 - 0.09, 1.3, zz - 0.02, CX1 - 0.05, 3.0, zz + 0.02, { color: TRIM });
+    for (const yy of [1.85, 2.45]) ik.box('paint', CX1 - 0.09, yy - 0.02, z - 0.62, CX1 - 0.05, yy + 0.02, z + 0.62, { color: TRIM });
+    // brick arch over each window
+    const sh = new THREE.Shape(); sh.absarc(0, 0, 1.25, 0, Math.PI, false); sh.lineTo(-0.95, 0); sh.absarc(0, 0, 0.95, Math.PI, 0, true); sh.lineTo(1.25, 0);
+    ik.geo('brick', new THREE.ShapeGeometry(sh, 12), CX1 - 0.03, 3.1, z, { ry: -Math.PI / 2, color: '#7f4333' });
+    ik.geo('paint', new THREE.CircleGeometry(0.93, 14, 0, Math.PI), CX1 - 0.025, 3.1, z, { ry: -Math.PI / 2, color: '#e9e2d3' });
+  }
+  for (const z of [53.6, 57.3, 61.0, 64.8]) {
+    ik.box('metal', CX1 - 0.12, 2.6, z - 0.06, CX1 - 0.02, 2.75, z + 0.06, { color: '#3a3026' });
+    ik.geo('glow', new THREE.SphereGeometry(0.09, 8, 6), CX1 - 0.18, 2.85, z, { color: C('#ffcf8a', 3.5) });
+  }
+  // columns of the café (white, square), the terrace edge colonnade
+  for (const z of [55.2, 60.2, 65.2]) { ik.boxC('paint', TX0 + 0.05, TY, z, 0.5, HC - TY, 0.5, { color: TRIM }); ik.solidBox(TX0 - 0.2, z - 0.25, TX0 + 0.3, z + 0.25, 0, HC); }
+  for (const x of [-10.6, 9.0]) for (const z of [58.2]) { ik.boxC('paint', x, 0, z, 0.55, HC - 0.4, 0.55, { color: TRIM }); ik.boxC('paint', x, HC - 0.45, z, 0.75, 0.45, 0.75, { color: TRIM }); ik.solidBox(x - 0.28, z - 0.28, x + 0.28, z + 0.28, 0, HC); }
+  // the ceiling: deep white coffers with luminous panels (the photo's skylight boxes)
+  for (const x of [-15.6, -5.6, 4.4, 13.0]) for (const z of [54.6, 61.8]) {
+    const w = x === 13.0 ? 6.0 : 7.2, d = 4.6;
+    ik.box('glow', x - w / 2 + 0.5, HC - 0.02, z - d / 2 + 0.5, x + w / 2 - 0.5, HC - 0.01, z + d / 2 - 0.5, { color: C('#fff6e4', 2.4), skip: 't' });
+    for (const s of [-1, 1]) {
+      ik.box('paint', x - w / 2, HC - 0.55, z + s * d / 2 - 0.25, x + w / 2, HC, z + s * d / 2 + 0.25, { color: '#f4f0e6', skip: 't' });
+      ik.box('paint', x + s * w / 2 - 0.25, HC - 0.55, z - d / 2, x + s * w / 2 + 0.25, HC, z + d / 2, { color: '#f4f0e6', skip: 't' });
+    }
+  }
+  for (let x = -19; x <= 19; x += 4.6) for (const z of [51.4, 58.2, 65.4]) can(x, HC - 0.55, z, 2.6);
+  // east wall (exterior door to the east lawn) and the north side open to the North Lounge
+  wx(CX0, CZ0, CZ1, 0, HC, [{ z0: 53.2, z1: 55.6, y0: 0, y1: 2.6 }], { c: '#c6c2bb' });
+  doorLeaf(CX0 + 0.08, 0, 53.8, Math.PI / 2, 1.1, 2.5, { mat: 'glass', color: '#dfe8ee', frame: '#2b2d30' });
+  doorLeaf(CX0 + 0.08, 0, 55.0, Math.PI / 2, 1.1, 2.5, { mat: 'glass', color: '#dfe8ee', frame: '#2b2d30', hand: -1 });
+  ik.box('window', CX0 - 0.12, 0, 53.2, CX0 - 0.1, 2.6, 55.6, {});
+  // café furniture: square green-inlay tables with bentwood chairs
+  const cafeTable = (x, z, keep) => {
+    ik.boxC('wood', x, 0.705, z, 0.92, 0.035, 0.92, { color: '#a0602c' });
+    ik.cyl('metal', x, 0, z, 0.04, 0.04, 0.7, { color: '#1d1d1f', seg: 6, open: true });
+    ik.boxC('metal', x, 0, z, 0.62, 0.04, 0.06, { color: '#1d1d1f' }); ik.boxC('metal', x, 0, z, 0.06, 0.04, 0.62, { color: '#1d1d1f' });
+    ik.solidBox(x - 0.46, z - 0.46, x + 0.46, z + 0.46, 0, 0.74);
+    ik.box('matte', x - 0.36, 0.742, z - 0.36, x + 0.36, 0.746, z + 0.36, { color: '#73887d' });
+    for (const [dx, dz, ry] of [[0, -0.66, 0], [0, 0.66, Math.PI], [-0.66, 0, Math.PI / 2], [0.66, 0, -Math.PI / 2]]) {
+      if (!keep && R() < 0.3) continue;
+      chair(x + dx, z + dz, ry + (R() - 0.5) * 0.35, { mat: 'wood', color: '#b06a35', legColor: '#1c1c1e' });
+    }
+  };
+  for (const x of [-18.6, -14.6, -7.4, -3.6, 0.2, 4.0, 12.6]) for (const z of [55.0, 58.4, 61.6, 64.6]) {
+    if (x < -10 && z > 60) continue;                    // Starbucks
+    if (x === -18.6 && z < 56) continue;                // the east door
+    if (x > 12 && z < 56) continue;                     // the terrace steps
+    if (x > -4 && x < 5 && z < 54) continue;            // the stage apron
+    cafeTable(x, z, (x === 0.2 && z === 58.4) || (x === 4.0 && z === 61.6));
+  }
+  // on the terrace: a long study counter with stools under the windows
+  for (const z of [55.0, 58.6, 62.2]) {
+    ik.table(19.6, z, 0.9, 2.6, { y: TY, top: 'wood', topColor: '#a0602c', leg: 'metal', legColor: '#1d1d1f' });
+    for (const dz of [-0.75, 0.75]) chair(18.75, z + dz, -Math.PI / 2 + Math.PI, { y: TY, mat: 'wood', color: '#b06a35', legColor: '#1c1c1e' });
+  }
+  // Starbucks in the NE corner (room 140B)
+  ik.floor('tile', CX0, 62.15, -10.6, CZ1, 0.002, { color: '#3b3a36', walk: false });
+  ik.counter(-16.2, 62.7, 7.0, 0, { body: 'wood', bodyColor: '#4a3426', top: 'marble', topColor: '#e8e4dc', h: 1.0, d: 0.7 });
+  ik.box('glass', -19.4, 1.0, 62.4, -17.8, 1.4, 63.0, {});
+  ik.box('glow', -19.35, 1.01, 62.45, -17.85, 1.02, 62.95, { color: C('#ffe4b8', 1.4) });
+  for (let i = 0; i < 6; i++) ik.cyl('matte', -19.2 + i * 0.25, 1.03, 62.7, 0.07, 0.08, 0.05, { color: ['#c58a4a', '#8a4b26', '#e8c48a'][i % 3], seg: 10 });
+  ik.boxC('chrome', -13.4, 1.0, 63.0, 0.8, 0.5, 0.5, { color: '#cfd3d6' }); ik.boxC('chrome', -12.4, 1.0, 63.0, 0.8, 0.5, 0.5, { color: '#cfd3d6' });
+  ik.box('wood', CX0, 0, 65.6, -10.6, 1.0, CZ1, { color: '#3c2a1f' });
+  ik.box('marble', CX0, 1.0, 65.4, -10.6, 1.04, CZ1, { color: '#e6e1d8' });
+  ik.text('STARBUCKS', -15.6, 4.45, 61.97, { w: 3.2, h: 0.5, ry: Math.PI, bg: '#00704a', fg: '#ffffff', size: 0.62 });
+  wz(66.4, CX0, -10.6, 0, HC, [], { c: '#3c3a35' });
+  ik.menuBoard(-15.6, 2.75, 66.2, 4.2, 1.1, 'Coffee · Espresso · Refreshers', [['Pike Place roast', ''], ['Caffè latte', ''], ['Cold brew', ''], ['Frappuccino', ''], ['Chai tea latte', ''], ['Pastries', '']], Math.PI, { accent: '#d4e9e2', bg: '#1e3932' });
+  ik.lightPanel(-15.6, 3.8, 64.6, 6.0, 0.4, { k: 2.4, color: '#fff0d8' });
+  for (const x of [-19.2, -17.2, -15.2, -13.2]) lite(x, 3.8, 62.7, 1.2, '#1e3932');
+  ik.box('wood', CX0 + 0.1, 1.5, 66.0, -10.8, 1.53, 66.3, { color: '#5a3f2c' }); ik.box('wood', CX0 + 0.1, 1.95, 66.0, -10.8, 1.98, 66.3, { color: '#5a3f2c' });
+  for (let i = 0; i < 12; i++) ik.cyl('plastic', CX0 + 0.5 + i * 0.85, 1.53, 66.15, 0.06, 0.05, 0.16, { color: ['#f2f0e8', '#00704a', '#6b4a2f', '#f2f0e8'][i % 4], seg: 6 });
+  ik.box('steel', -12.3, 0, 62.4, -11.4, 1.0, 63.05, { color: '#c3c8ce' });
+  ik.box('paint', CX0, 3.8, 62.0, -10.6, HC, 62.2, { color: '#2b2622' });
+  ik.box('paint', CX0, 3.8, 62.15, -10.6, 3.84, CZ1, { color: '#f2eee6' });
+  ik.ceilZone([[CX0, 62.15], [-10.6, 62.15], [-10.6, CZ1], [CX0, CZ1]], 3.8);
+  ik.light(-4, 4.4, 56.5, { color: '#fff1dc', k: 6, dist: 18 });
+  ik.light(6, 4.4, 62.5, { color: '#fff1dc', k: 5, dist: 16 });
+
+  // ---- North Lounge and the Information desk (z 66.3..72.8)
+  const NZ1 = 72.8;
+  ik.floor('oak', -14.5, CZ1, 6.9, NZ1, 0, { color: '#a06a3c' });
+  ik.ceiling('paint', -14.5, CZ1, 6.9, NZ1, H0, { color: '#f6f3ec' });
+  ik.box('paint', CX0, H0, CZ1 - 0.15, CX1, HC, CZ1 + 0.15, { color: '#f2eee6' });
+  // west block (elevators E1/E2, stair), east stair block, north wall to the hotel lobby
+  wx(6.9, CZ1, NZ1, 0, H0, [], { c: BLUE });
+  ik.box('plaster', 6.9, 0, CZ1 - 0.1, CX1, HC, CZ1 + 0.1, { color: '#c6c2bb', collide: true });
+  for (const x of [8.0, 10.2]) { ik.box('steel', x - 0.0, 0, CZ1 - 0.14, x + 1.1, 2.2, CZ1 - 0.11, { color: '#b9bec4' }); ik.box('paint', x - 0.12, 0, CZ1 - 0.13, x + 1.22, 2.35, CZ1 - 0.1, { color: '#3a3a3c' }); }
+  ik.box('steel', 8.0, 0, CZ1 - 0.16, 9.1, 2.2, CZ1 - 0.14, { color: '#c3c8ce' }); ik.box('steel', 10.2, 0, CZ1 - 0.16, 11.3, 2.2, CZ1 - 0.14, { color: '#c3c8ce' });
+  wz(NZ1, -14.5, 6.9, 0, H0, [{ x0: -2.0, x1: 2.0, y0: 0, y1: 2.8 }], { c: BLUE });
+  ik.box('glow', -2.0, 0, NZ1 + 0.3, 2.0, 2.8, NZ1 + 0.35, { color: C('#f3e7d2', 0.9) });
+  ik.solidBox(-2.0, NZ1, 2.0, NZ1 + 0.4, 0, 3);
+  ik.text('Illini Union Hotel · Green St entrance', 0, 3.15, NZ1 - 0.12, { w: 3.6, h: 0.3, ry: Math.PI, bg: '#13294b', fg: '#ffffff', size: 0.55 });
+  // the Information desk: panelled walnut with a marble top, against the north wall east of the lobby doors
+  ik.counter(-6.2, 71.2, 4.0, 0, { body: 'wood', bodyColor: '#5a3822', top: 'marble', topColor: '#ece7dd', h: 1.08, d: 0.75 });
+  ik.box('wood', -8.3, 0, 70.75, -8.1, 1.1, 72.6, { color: '#5a3822', collide: true });
+  ik.box('wood', -4.3, 0, 70.75, -4.1, 1.1, 72.6, { color: '#5a3822', collide: true });
+  for (let i = 0; i < 5; i++) ik.box('paint', -8.0 + i * 0.8, 0.2, 70.8, -7.5 + i * 0.8, 0.9, 70.82, { color: '#6b4630' });
+  ik.box('paint', -7.5, 2.3, NZ1 - 0.14, -4.9, 3.1, NZ1 - 0.1, { color: '#ff5f05' });
+  ik.text('Information', -6.2, 2.7, NZ1 - 0.15, { w: 2.2, h: 0.42, ry: Math.PI, bg: '#13294b', fg: '#ffffff' });
+  ik.npc(-6.4, 72.0, { ry: Math.PI, pose: 'serve', seed: 77, name: 'Info desk', look: { top: 1, style: 2 }, say: ['Welcome to the Union! Courtyard Café is right behind you, the Underground is downstairs.', 'Bowling? Down either foyer stair, then through the food court.', 'The Altgeld Dairy Queen? Ha. You are the third person today.'] });
+  ik.spot('union-info', -6.2, 70.3, 'Ask at the Information desk', (g) => {
+    const L = ['Lost and found, campus maps, event tickets: the Information desk has been the Union\'s front porch since 1941.',
+      'A laminated map under the glass: food court, Rec Room and its 14 bowling lanes are in the Underground; Illini Rooms A, B, C on this floor.',
+      'A sticky note on the monitor, in someone\'s handwriting: "If one more freshman asks about the secret Dairy Queen..."'];
+    ik._infoN = ((ik._infoN ?? -1) + 1) % L.length; g.hud.toast('Information desk', L[ik._infoN], 6000);
+  }, { r: 1.7 });
+  // lounge furniture
+  ik.sofa(-9.5, 68.6, 2.2, Math.PI / 2, { mat: 'fabric', color: '#2f4a5f' });
+  ik.sofa(3.8, 68.6, 2.2, -Math.PI / 2, { mat: 'fabric', color: '#2f4a5f' });
+  club(-1.6, 67.8, Math.PI, '#5a2e1e'); club(0.8, 67.8, Math.PI, '#6b3524');
+  rug(-11, 66.8, 5.2, 70.0, '#7c2d2a', '#22304a');
+  for (const x of [-10, -3, 4]) can(x, H0, 69.5, 3);
+  ik.light(-3, 3.6, 69.5, { color: '#ffe8c8', k: 5, dist: 13 });
+  // east stair up to the second floor (seen through, roped off at the foot)
+  ik.floor('terrazzo', -21.6, CZ1, -14.5, NZ1, 0, { color: '#d9d0c2' });
+  ik.ceiling('paint', -21.6, CZ1, -14.5, NZ1, H0 + 0.6, { color: '#f6f3ec' });
+  wx(-14.5, CZ1, NZ1, 0, H0, [{ z0: 66.6, z1: 68.6, y0: 0, y1: 2.8 }], { c: BLUE });
+  wz(NZ1, -21.6, -14.5, 0, H0 + 0.6, [], { c: CREAM });
+  wx(-21.6, CZ1, NZ1, 0, H0 + 0.6, [], { c: CREAM });
+  for (let i = 0; i < 16; i++) ik.box('terrazzo', -21.5, 0, 66.6 + i * 0.28, -18.0, (i + 1) * 0.17, 66.6 + (i + 1) * 0.28, { color: '#cfc6b8' });
+  ik.box('terrazzo', -21.5, 0, 71.08, -18.0, 2.72, 72.7, { color: '#cfc6b8' });
+  ik.tube('wood', [-17.95, 1.0, 66.6], [-17.95, 3.72, 71.1], 0.035);
+  for (let i = 0; i <= 8; i++) { const f = i / 8; ik.tube('paint', [-17.95, 0.17 * 16 * f, 66.6 + 4.5 * f], [-17.95, 0.17 * 16 * f + 0.95, 66.6 + 4.5 * f], 0.012, 5); }
+  ik.solidBox(-21.6, 66.3, -17.8, NZ1, 0, 3);
+  for (const z of [66.7, 68.5]) { ik.cyl('chrome', -17.6, 0, z, 0.03, 0.03, 0.95, { color: '#c9c9c9' }); ik.cyl('chrome', -17.6, 0, z, 0.16, 0.18, 0.04, { color: '#c9c9c9' }); }
+  ik.tube('fabric', [-17.6, 0.9, 66.7], [-17.6, 0.85, 68.5], 0.03);
+  ik.solidBox(-17.7, 66.5, -17.5, 68.7, 0, 1.0);
+  ik.text('2nd floor · Student Engagement · Illinois Leadership Center', -14.38, 3.25, 67.6, { w: 2.6, h: 0.34, ry: Math.PI / 2, bg: '#13294b', fg: '#ffffff', size: 0.42 });
+
+  // ===================================================================================================== LOWER LEVEL
+  // shell: exterior foundation walls, the south wall under the Quad terrace
+  wz(-0.2, XE - 0.4, XW + 0.4, YB, 0, [], { t: 0.4, c: '#e6e1d6' });
+  wx(XW + 0.2, -0.4, 60, YB, 0, [], { t: 0.4, c: '#e6e1d6' });
+  wx(XE - 0.2, -0.4, 60, YB, 0, [], { t: 0.4, c: '#d9d4c7' });
+  wz(60.2, XE, XW, YB, 0, [], { t: 0.4, c: '#d9d4c7' });
+
+  // ---- Rec Room: bowling (x -19..10), billiards (x 10..XW), z 0..30
+  const RZ = 30;
+  ik.floor('carpet', -19, 0, 10, RZ, YB, { color: '#2a3150' });
+  ik.floor('carpet', 10, 6.3, XW, RZ, YB, { color: '#262a3a' });
+  ik.floor('carpet', 10, 0, 21.3, 6.3, YB, { color: '#262a3a' });
+  ik.ceiling('paint', -19, 0, 10, RZ, YBC, { color: '#1d2a48' });
+  ik.ceiling('paint', 10, 0, XW, RZ, YBC, { color: '#17181f' });
+  // partition bowling / billiards: low wall with big interior windows, open at the north end
+  wx(10, 0, 26.0, YB, YBC, [{ z0: 3, z1: 9, y0: YB + 1.0, y1: YB + 2.5, glass: 'glass' }, { z0: 11, z1: 17, y0: YB + 1.0, y1: YB + 2.5, glass: 'glass' }, { z0: 19, z1: 25, y0: YB + 1.0, y1: YB + 2.5, glass: 'glass' }], { c: '#ece8e0' });
+  ik.box('paint', 9.9, YBC - 0.5, 26.0, 10.1, YBC, RZ, { color: '#ece8e0' });
+  // north wall: rec room entrance, windows above the Underground booths
+  wz(RZ, -19, XW, YB, YBC, [{ x0: -14.5, x1: -9.0, y0: YB + 1.35, y1: YB + 2.6, glass: 'glass' }, { x0: -7.5, x1: -2.0, y0: YB + 1.35, y1: YB + 2.6, glass: 'glass' }, { x0: 4.0, x1: 8.0, y0: YB, y1: YB + 2.5 }], { c: '#ece8e0' });
+  // east wall of bowling = service corridor wall
+  wx(-19, 0, RZ, YB, YBC, [], { c: '#e2ddd2' });
+  // lanes: 7 pairs, each [gutter lane gutter] [ball return] [gutter lane gutter] [divider]
+  const LW = 1.066, GW = 0.24, RW = 0.45, DW = 0.15, PW = 2 * (LW + 2 * GW) + RW + DW;
+  const PZ = 1.7, FZ = PZ + 0.85 + 18.3, AZ = FZ + 4.6;          // pin deck, foul line, end of approach
+  const laneX = [], PIN = [[0.035, 0], [0.06, 0.13], [0.028, 0.29], [0, 0.385]].map(([a, b]) => new THREE.Vector2(a, b));
+  for (let p = 0; p < 7; p++) {
+    const x0 = -18.2 + p * PW + DW;
+    const lanes = [x0 + GW + LW / 2, x0 + 2 * GW + LW + RW + GW + LW / 2];
+    for (const lx of lanes) {
+      laneX.push(lx);
+      ik.box('oak', lx - LW / 2, YB, PZ, lx + LW / 2, YB + 0.03, AZ, { color: '#f0d6a8', skip: 'b' });
+      for (const s of [-1, 1]) ik.box('matte', lx + s * LW / 2, YB, PZ, lx + s * (LW / 2 + GW), YB + 0.012, FZ, { color: '#30323a' });
+      ik.box('paint', lx - LW / 2, YB + 0.031, FZ - 0.02, lx + LW / 2, YB + 0.033, FZ + 0.02, { color: '#1b1b1d' });
+      for (let k = -2; k <= 2; k++) ik.box('paint', lx + k * 0.2 - 0.02, YB + 0.031, FZ - 4.6 - Math.abs(k) * 0.3, lx + k * 0.2 + 0.02, YB + 0.032, FZ - 4.45 - Math.abs(k) * 0.3, { color: '#7a3b22' });
+      // pins: ten in a triangle on the pin deck
+      for (let r = 0; r < 4; r++) for (let k = 0; k <= r; k++) {
+        const px = lx + (k - r / 2) * 0.305, pz = PZ + 0.8 - r * 0.264;
+        ik.geo('plastic', new THREE.LatheGeometry(PIN, 5), px, YB + 0.03, pz, { color: '#f4f1ea' });
+      }
+    }
+    // ball return between the pair: a channel down the lane and the white hood on the approach
+    const rx = x0 + 2 * GW + LW + RW / 2;
+    ik.box('matte', rx - RW / 2, YB, PZ, rx + RW / 2, YB + 0.2, FZ, { color: '#262833' });
+    ik.boxC('plastic', rx, YB, FZ + 1.6, 0.62, 0.85, 1.3, { color: '#eeeeea', collide: true });
+    ik.boxC('plastic', rx, YB + 0.85, FZ + 1.6, 0.5, 0.06, 1.1, { color: '#d9dbd8' });
+    for (let b = 0; b < 3; b++) ik.geo('plastic', new THREE.SphereGeometry(0.11, 7, 5), rx + (b - 1) * 0.18, YB + 0.97, FZ + 1.9, { color: ['#1f7a3a', '#2c5bd1', '#b2242a', '#6a2a8f', '#e0a020'][(p + b) % 5] });
+    ik.box('paint', x0 - DW, YB, PZ, x0, YB + 0.12, FZ, { color: '#2a2c35' });
+  }
+  // pinsetter masking unit across all lanes, the dark pit behind, lit pin decks
+  ik.box('paint', -18.6, YB + 0.95, 0, 8.4, YBC, PZ - 0.1, { color: '#13294b', collide: true });
+  ik.box('matte', -18.6, YB, 0, 8.4, YB + 0.95, 0.6, { color: '#0d0e12', collide: true });
+  ik.box('glow', -18.6, YB + 0.95, PZ - 0.1, 8.4, YB + 1.0, PZ - 0.08, { color: C('#fff4e0', 2.2) });
+  ik.text('', -5.1, YB + 1.35, PZ - 0.09, { w: 27.0, h: 0.62, px: 48, bg: null, draw: (g, W, H) => {
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    laneX.forEach((lx, i) => { const u = (lx - (-5.1 - 13.5)) / 27.0; g.fillStyle = '#ff5f05'; g.fillRect(u * W - 18, H * 0.1, 36, H * 0.8); g.fillStyle = '#ffffff'; g.font = `800 ${H * 0.62}px system-ui, sans-serif`; g.fillText(String(i + 1), u * W, H * 0.55); });
+  } });
+  ik.solidBox(-18.6, 0, 8.4, PZ + 0.6, YB, YB + 1.2);
+  // approach: a step up to the settee area with bucket chairs and score tables
+  const SZ = AZ + 0.25;
+  ik.box('carpet', -18.6, YB, SZ, 8.4, YB + 0.22, 28.0, { color: '#3a2433' });
+  ik.box('wood', -18.6, YB + 0.2, SZ - 0.05, 8.4, YB + 0.24, SZ + 0.1, { color: '#c08a3c' });
+  ik.floorZone([[-18.6, SZ], [8.4, SZ], [8.4, 28.0], [-18.6, 28.0]], YB + 0.22);
+  ik.box('oak', -18.6, YB, AZ, 8.4, YB + 0.03, SZ, { color: '#f0d6a8', skip: 'b' });
+  for (let p = 0; p < 7; p++) {
+    const cx = -18.2 + p * PW + DW + PW / 2 - DW / 2;
+    ik.box('wood', cx - 0.6, YB + 0.22, SZ + 0.5, cx + 0.6, YB + 0.95, SZ + 1.1, { color: '#c46a1c', collide: [YB, YB + 0.95] });
+    for (const dx of [-1.25, 0, 1.25]) {
+      const x = cx + dx, z = SZ + 2.0;
+      ik.cyl('plastic', x, YB + 0.22, z, 0.06, 0.2, 0.42, { color: '#e9e3d4', seg: 7, open: true });
+      ik.geo('plastic', new THREE.CylinderGeometry(0.28, 0.25, 0.42, 8, 1, true, Math.PI * 0.5, Math.PI), x, YB + 0.86, z, { color: '#efe8d8', ry: Math.PI });
+      ik.cyl('plastic', x, YB + 0.62, z, 0.26, 0.26, 0.06, { color: '#e9e3d4', seg: 9 });
+    }
+    // scoring monitors over the approach
+    ik.box('plastic', cx - 0.7, YBC - 0.95, AZ - 0.3, cx + 0.7, YBC - 0.15, AZ - 0.22, { color: '#121214' });
+    ik.tube('metal', [cx, YBC - 0.15, AZ - 0.26], [cx, YBC, AZ - 0.26], 0.03);
+  }
+  for (const half of [0, 1]) {
+    const xa = -18.2 + half * 4 * PW, n = half ? 3 : 4, w = n * PW;
+    ik.text('', xa + w / 2, YBC - 0.55, AZ - 0.205, { w, h: 0.72, px: Math.round(2040 * 0.72 / w), bg: null, glow: 1.2, draw: (g, W, H) => {
+      for (let i = 0; i < n; i++) {
+        const u0 = (i + 0.5) / n * W - (1.3 / w) * W / 2, uw = (1.3 / w) * W;
+        g.fillStyle = '#0b1f4a'; g.fillRect(u0, H * 0.06, uw, H * 0.88);
+        g.fillStyle = '#ff5f05'; g.fillRect(u0, H * 0.06, uw, H * 0.14);
+        g.fillStyle = '#ffffff'; g.font = `700 ${H * 0.1}px system-ui, sans-serif`; g.textAlign = 'left';
+        const ln = (half * 4 + i) * 2 + 1;
+        g.fillText(`LANE ${ln} · ${ln + 1}`, u0 + 6, H * 0.15);
+        const names = ['ALMA', 'CHIEF', 'GRAINGER', 'ALTGELD', 'FOELLINGER', 'LINCOLN', 'ILLINI', 'BOB', 'QUAD', 'SIEBEL', 'BECKMAN', 'KRANNERT', 'GREEN', 'WRIGHT'];
+        for (let r = 0; r < 4; r++) {
+          const y = H * (0.3 + r * 0.17);
+          g.fillStyle = r % 2 ? '#13306a' : '#18397c'; g.fillRect(u0 + 3, y - H * 0.07, uw - 6, H * 0.15);
+          g.fillStyle = '#ffffff'; g.font = `600 ${H * 0.095}px system-ui, sans-serif`;
+          g.fillText(names[(ln * 3 + r) % names.length], u0 + 8, y + 2);
+          for (let f = 0; f < 6; f++) { g.fillStyle = '#f1d16a'; g.fillText(['X', '9/', '7 2', 'X', '8/', '6 3'][(f + r + i) % 6], u0 + uw * (0.42 + f * 0.09), y + 2); }
+        }
+      }
+    } });
+  }
+  // ceiling strips and white columns
+  for (let x = -16; x <= 6; x += 5.5) for (const z of [6, 12, 18, 24]) ik.lightPanel(x, YBC, z, 0.35, 2.4, { k: 3.0, color: '#f4f8ff' });
+  for (const x of [-18.75, 9.75]) for (const z of [8, 18]) { ik.boxC('paint', x, YB, z, 0.5, YBC - YB, 0.5, { color: '#f1ede4', collide: true }); ik.boxC('wood', x, YB, z, 0.54, 0.6, 0.54, { color: '#c08a3c' }); }
+  // ball racks and the Rec Room desk (north end, by the billiards opening)
+  for (const [x0, z0] of [[-17.5, 29.2], [-9.0, 29.2]]) {
+    ik.box('metal', x0, YB, z0, x0 + 3.0, YB + 1.0, z0 + 0.5, { color: '#3a3d44', collide: true });
+    for (let r = 0; r < 2; r++) for (let k = 0; k < 5; k++) ik.geo('plastic', new THREE.SphereGeometry(0.11, 6, 4), x0 + 0.45 + k * 0.52, YB + 0.55 + r * 0.42, z0 + 0.25, { color: ['#1f7a3a', '#2c5bd1', '#b2242a', '#6a2a8f', '#e0a020', '#e8e8e8', '#141414', '#ff5f05'][(k * 3 + r * 5) % 8] });
+  }
+  ik.counter(12.4, 28.1, 3.6, 0, { y: YB, body: 'wood', bodyColor: '#c46a1c', top: 'marble', topColor: '#2b2d30', h: 1.05 });
+  ik.counter(14.4, 26.8, 2.0, -Math.PI / 2, { y: YB, body: 'wood', bodyColor: '#c46a1c', top: 'marble', topColor: '#2b2d30', h: 1.05, register: false });
+  ik.box('wood', 10.8, YB, 29.4, 14.0, YB + 1.6, 29.85, { color: '#8a5a2c' }); for (let i = 0; i < 10; i++) ik.box('fabric', 11.0 + i * 0.3, YB + 0.9, 29.42, 11.25 + i * 0.3, YB + 1.05, 29.8, { color: ['#c0392b', '#1f3fa8', '#2b2d30'][i % 3] });
+  ik.npc(12.4, 28.9, { y: YB, ry: Math.PI, pose: 'serve', seed: 212, name: 'Rec Room desk', look: { top: 0 }, say: ['Lanes are open! Shoes are at the end of the counter.', 'Cosmic bowling Friday nights, black lights and everything.', 'Pool tables by the hour. Air hockey is first come, first served.'] });
+  ik.text('REC ROOM', 12.4, YB + 2.55, 29.88, { w: 2.6, h: 0.5, ry: Math.PI, bg: '#13294b', fg: '#ff5f05', glow: 1.3 });
+  ik.text('Rec Room · Bowling · Billiards · Games', 6.0, YB + 2.75, RZ + 0.12, { w: 4.2, h: 0.4, bg: '#ff5f05', fg: '#13294b', size: 0.55 });
+  ik.light(-5, YBC - 0.4, 22, { color: '#eef2ff', k: 6, dist: 22 });
+  // billiards: 12 tables under rows of orange and blue glass pendants
+  for (const x of [13.4, 17.5]) for (const z of [9.8, 14.4, 19.0, 23.6]) poolTable(x, z, Math.round(x * 3 + z));
+  for (const z of [12.2, 16.8, 21.4, 26.0]) poolTable(21.6, z, Math.round(z * 7));
+  function poolTable(x, z, seed) {
+    const w = 1.55, d = 2.75;
+    ik.boxC('wood', x, YB + 0.55, z, w, 0.22, d, { color: '#4a2a18' });
+    ik.boxC('matte', x, YB + 0.77, z, w - 0.22, 0.01, d - 0.22, { color: '#1f6e3e' });
+    for (const s of [-1, 1]) { ik.boxC('matte', x + s * (w / 2 - 0.08), YB + 0.77, z, 0.08, 0.05, d - 0.2, { color: '#1a5c34' }); ik.boxC('matte', x, YB + 0.77, z + s * (d / 2 - 0.08), w - 0.2, 0.05, 0.08, { color: '#1a5c34' }); }
+    for (const [dx, dz] of [[-0.45, -1.0], [0.45, -1.0], [-0.45, 1.0], [0.45, 1.0]]) ik.boxC('wood', x + dx, YB, z + dz, 0.16, 0.55, 0.16, { color: '#3a2214' });
+    const r2 = rng(seed);
+    for (let b = 0; b < 3; b++) ik.geo('plastic', new THREE.SphereGeometry(0.028, 5, 3), x + (r2() - 0.5) * 1.0, YB + 0.808, z + (r2() - 0.5) * 2.2, { color: ['#f4f1ea', '#f1c40f', '#1f3fa8', '#c0392b', '#141414', '#ff7a1a'][b % 6] });
+    ik.solidBox(x - w / 2, z - d / 2, x + w / 2, z + d / 2, YB, YB + 0.85);
+    const shade = (x + z) % 2 < 1 ? '#ff8a1a' : '#2f6bff';
+    for (const dz of [-0.85, 0, 0.85]) {
+      ik.tube('metal', [x, YBC, z + dz], [x, YB + 2.12, z + dz], 0.005, 4);
+      ik.geo('glow', new THREE.CylinderGeometry(0.05, 0.19, 0.17, 10, 1, true), x, YB + 2.03, z + dz, { color: C(shade, 0.9) });
+      ik.geo('glow', new THREE.CircleGeometry(0.18, 8), x, YB + 1.946, z + dz, { rx: Math.PI / 2, color: C('#fff2d6', 3.0) });
+    }
+  }
+  ik.light(17.5, YB + 2.0, 16.5, { color: '#ffd59a', k: 4, dist: 14 });
+  // billiards south end: air hockey and arcade cabinets
+  ik.boxC('plastic', 14.4, YB, 3.6, 1.2, 0.8, 2.2, { color: '#1a1a1c', collide: true });
+  ik.boxC('glow', 14.4, YB + 0.8, 3.6, 1.0, 0.01, 2.0, { color: C('#2a7bff', 1.3) });
+  for (const s of [-1, 1]) ik.tube('plastic', [13.85, YB + 0.8, 3.6 + s * 1.05], [14.95, YB + 0.8, 3.6 + s * 1.05], 0.04);
+  for (const [i, x] of [11.2, 12.2, 17.0, 18.0, 19.0].entries()) {
+    ik.boxC('plastic', x, YB, 0.55, 0.8, 1.85, 0.75, { color: ['#3b2a7a', '#b2242a', '#1f6f78', '#e0a020', '#2b2d30'][i], collide: true });
+    ik.boxC('glow', x, YB + 1.2, 0.95, 0.6, 0.45, 0.02, { color: C(['#ff4fd8', '#3fd0ff', '#ffd23f', '#7cff6b', '#ff7a1a'][i], 1.4) });
+    ik.boxC('glow', x, YB + 1.75, 0.92, 0.7, 0.12, 0.02, { color: C('#fff4e0', 1.5) });
+  }
+  ik.npc(laneX[9], FZ + 0.9, { y: YB, ry: Math.PI, pose: 'stand', seed: 2024, look: { top: 0, style: 1 } });
+  ik.geo('plastic', new THREE.SphereGeometry(0.11, 10, 8), laneX[9] + 0.3, YB + 0.75, FZ + 0.75, { color: '#2c5bd1' });
+
+  // ---- east service corridor (x XE..-19), z 0..30: SE stair foot, the tunnel door, pipes
+  ik.floor('concrete', XE, 6.3, -19, RZ, YB, { color: '#9e9a92' });
+  ik.floor('concrete', -21.3, 0, -19, 6.3, YB, { color: '#9e9a92' });
+  ik.ceiling('ceiling', XE, 6.3, -19, RZ, YBC, { color: '#d9d6cf' });
+  ik.ceiling('ceiling', -21.3, 0, -19, 6.3, YBC, { color: '#d9d6cf' });
+  for (let z = 1; z < RZ; z += 1.5) ik.box('paint', XE + 0.02, YB + 0.0, z, XE + 0.06, YBC, z + 0.02, { color: '#c9c4b8' });  // block coursing
+  for (const [y, r, c] of [[YBC - 0.25, 0.09, '#8f9499'], [YBC - 0.5, 0.06, '#b0563a'], [YBC - 0.22, 0.05, '#c9c4b8']]) ik.tube('steel', [XE + 0.4 + r, y, 0.4], [XE + 0.4 + r, y, RZ], r, 10), void c;
+  ik.tube('steel', [-19.5, YBC - 0.3, 0.3], [-19.5, YBC - 0.3, RZ], 0.07, 10);
+  for (let z = 4; z < RZ; z += 6) ik.lightPanel(-22.5, YBC, z + 0.5, 0.3, 1.2, { k: 2.4, color: '#eef3ff' });
+  // the tunnel door: steel, in the foundation wall at the end of the nook under the SE stair
+  const TDX = -20.15;
+  ik.box('metal', TDX - 0.62, YB, 0.0, TDX + 0.62, YB + 2.3, 0.08, { color: '#2e3134' });
+  ik.box('metal', TDX - 0.5, YB, 0.08, TDX + 0.5, YB + 2.15, 0.12, { color: '#5c6a5e' });
+  ik.box('chrome', TDX + 0.3, YB + 1.0, 0.12, TDX + 0.42, YB + 1.05, 0.2, { color: '#b9b9b9' });
+  ik.box('metal', TDX - 0.35, YB + 1.5, 0.12, TDX + 0.35, YB + 1.62, 0.16, { color: '#9a8a3c' });
+  ik.text('', TDX, YB + 1.75, 0.135, { w: 0.62, h: 0.42, bg: '#f2f0e8', draw: (g, W, H) => {
+    g.fillStyle = '#c0392b'; g.fillRect(0, 0, W, H * 0.3); g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.font = `800 ${H * 0.2}px system-ui, sans-serif`; g.fillText('DANGER', W / 2, H * 0.16);
+    g.fillStyle = '#141414'; g.font = `700 ${H * 0.12}px system-ui, sans-serif`; g.fillText('AUTHORIZED', W / 2, H * 0.47); g.fillText('PERSONNEL ONLY', W / 2, H * 0.62); g.font = `600 ${H * 0.095}px system-ui, sans-serif`; g.fillText('F&S · Utility Tunnel', W / 2, H * 0.84);
+  } });
+  if (flags['spot:union-tunnel']) ik.box('glow', TDX - 0.48, YB + 0.001, 0.12, TDX + 0.48, YB + 0.004, 0.5, { color: C('#ffb86b', 1.6) });
+  ik.spot('union-tunnel', TDX, 1.1, 'Try the service door', (g) => {
+    g.hud.toast('Service door', 'Locked tight. Warm air pushes out around the frame and somewhere far below the Quad a steam pipe knocks, twice. The tunnels run under the whole campus.', 6000);
+  }, { y: YB, r: 1.3, hidden: true });
+  ik.box('plastic', -20.0, YB, 4.6, -19.2, YB + 0.95, 5.6, { color: '#e0a020', collide: true });          // a mop cart
+  ik.cyl('plastic', -20.9, YB, 4.0, 0.28, 0.25, 0.8, { color: '#2b5fae', seg: 12, collide: true });
+  doorLeaf(XE + 0.02, YB, 24.5, Math.PI / 2, 0.95, 2.2, { color: '#7a6450', frame: '#8f8a80' });
+  doorLeaf(XE + 0.02, YB, 15.5, Math.PI / 2, 1.0, 2.2, { mat: 'metal', color: '#5c6066', frame: '#8f8a80' });
+
+  // ---- The Underground (z 30..60): food court along the east side, stage on the west wall, seating between
+  const UZ0 = RZ, UZ1 = 60;
+  ik.floor('oak', -17, UZ0, XW, UZ1, YB, { color: '#b8642c' });
+  ik.floor('oak', XE, RZ, -17, 34, YB, { color: '#b8642c' });
+  ik.floor('terrazzo', -17, 34, -14.6, 55, YB + 0.002, { color: '#25211e', walk: false });   // dark polished strip at the counters
+  ik.ceiling('ceiling', XE, UZ0, XW, UZ1, YBC, { color: '#e9e6df' });
+  for (let x = -14; x < 24; x += 4.2) for (let z = 33; z < 59; z += 4.2) can(x, YBC, z, 2.8);
+  // the KI seating renders: terracotta carpet islands, a grey curving path
+  ik.box('carpet', -11.5, YB, 36.0, 3.0, YB + 0.012, 52.0, { color: '#b5532e' });
+  ik.box('carpet', 6.0, YB, 34.0, 20.5, YB + 0.012, 50.0, { color: '#b5532e' });
+  ik.box('carpet', 3.0, YB, 34.0, 6.0, YB + 0.013, 58.0, { color: '#8e9296' });
+  // counters: wall at x -17 with openings, black and orange slat fascia above, beige tile below
+  const COUNT = [[34.6, 39.4, "Brien's Bistro", '#7a1f2b'], [40.0, 44.4, "Mia Za's Express", '#c0392b'], [45.0, 49.8, 'Thai Fusion', '#d68a1a']];
+  wx(-17, 34, 55, YB, YBC, COUNT.map(([a, b]) => ({ z0: a, z1: b, y0: YB, y1: YB + 2.5 })), { m: 'tile', c: '#c9b28e' });
+  wz(34, XE, -17, YB, YBC, [], { m: 'tile', c: '#c9b28e' });
+  for (const [a, b] of [[39.4, 40.0], [44.4, 45.0], [49.8, 55]]) wz((a + b) / 2, XE, -17, YB, YBC, [], { c: '#cfcac0', t: b - a });
+  ik.box('paint', -17.15, YB + 2.5, 34.0, -16.85, YBC, 55.0, { color: '#141416' });
+  for (let z = 34.3; z < 55; z += 0.5) ik.box('paint', -16.84, YB + 2.55, z, -16.78, YBC - 0.05, z + 0.12, { color: '#ff5f05' });
+  for (const [a, b, name, col] of COUNT) {
+    const zc = (a + b) / 2, w = b - a;
+    ik.counter(-17.5, zc, w - 0.2, -Math.PI / 2, { y: YB, body: 'steel', bodyColor: '#b9bdc2', top: 'steel', topColor: '#d5d8dc', h: 1.05 });
+    ik.box('steel', -25.6, YB, a + 0.2, -24.2, YB + 0.95, b - 0.2, { color: '#a7acb1', collide: true });
+    ik.box('glow', -25.5, YB + 1.55, a + 0.4, -25.2, YB + 1.58, b - 0.4, { color: C('#ff9a4a', 1.4) });
+    ik.floor('tile', -25.9, a, -17.2, b, YB + 0.003, { color: '#8d8a84', walk: false });
+    ik.text(name, -16.7, YB + 2.95, zc, { w: Math.min(w - 0.4, 4.0), h: 0.5, ry: Math.PI / 2, bg: col, fg: '#ffffff', glow: 1.25 });
+    ik.lightPanel(-19.5, YBC, zc, 0.6, w - 1.0, { k: 2.8 });
+  }
+  ik.menuBoard(-25.8, YB + 2.1, 37.0, 3.2, 0.9, "Brien's Bistro", [['Grill & sandwiches', ''], ['Salads', ''], ['Soup of the day', ''], ['Breakfast', '']], Math.PI / 2, { accent: '#ffcf6b' });
+  ik.menuBoard(-25.8, YB + 2.1, 42.2, 3.0, 0.9, "Mia Za's Express", [['Build your own Za', ''], ['Pizza by the slice', ''], ['Pasta', ''], ['Garlic bread', '']], Math.PI / 2, { accent: '#ff7a5a' });
+  ik.menuBoard(-25.8, YB + 2.1, 47.4, 3.2, 0.9, 'Thai Fusion', [['Pad thai', ''], ['Drunken noodles', ''], ['Curry', ''], ['Fried rice', '']], Math.PI / 2, { accent: '#ffd23f' });
+  // staff behind the counters, a queue
+  // Maize Mexican Grill, NE corner, under a light stone wall
+  wz(55, XE, -4.5, YB, YBC, [{ x0: -15.6, x1: -6.2, y0: YB, y1: YB + 2.5 }], { m: 'tile', c: '#d8c9ac' });
+  wx(-4.5, 55, UZ1, YB, YBC, [], { m: 'tile', c: '#d8c9ac' });
+  ik.counter(-10.9, 55.5, 9.2, 0, { y: YB, body: 'wood', bodyColor: '#3b2a20', top: 'steel', topColor: '#d5d8dc', h: 1.05 });
+  ik.box('glass', -14.8, YB + 1.05, 55.2, -7.0, YB + 1.45, 55.3, {});
+  ik.box('steel', -15.4, YB, 58.5, -6.4, YB + 0.95, 59.6, { color: '#a7acb1', collide: true });
+  ik.box('glow', -15.2, YB + 1.6, 59.4, -6.6, YB + 1.62, 59.6, { color: C('#ff9a4a', 1.3) });
+  ik.floor('tile', -17, 55, -4.5, UZ1, YB + 0.003, { color: '#8d8a84', walk: false });
+  ik.box('paint', -17, YB + 2.5, 54.85, -4.5, YBC, 55.15, { color: '#141416' });
+  for (let x = -16.8; x < -4.6; x += 0.5) ik.box('paint', x, YB + 2.55, 54.79, x + 0.12, YBC - 0.05, 54.85, { color: '#ff5f05' });
+  ik.text('Maize Mexican Grill', -10.9, YB + 2.95, 54.75, { w: 4.4, h: 0.5, ry: Math.PI, bg: '#1f5e3a', fg: '#f6d34a', glow: 1.25 });
+  ik.menuBoard(-10.9, YB + 2.1, 59.75, 4.4, 0.9, 'Maize', [['Tacos', ''], ['Burritos', ''], ['Tortas', ''], ['Quesadillas', ''], ['Chips & salsa', ''], ['Horchata', '']], Math.PI, { accent: '#f6d34a' });
+  ik.npc(-10.6, 56.3, { y: YB, ry: Math.PI, pose: 'serve', seed: 59, name: 'Maize', look: { top: 11 }, say: ['Tacos, burrito or a torta?', 'Al pastor is the one, trust me.'] });
+  ik.npc(-10.4, 54.2, { y: YB, ry: 0, pose: 'stand', seed: 90 });
+  ik.lightPanel(-10.9, YBC, 56.8, 8.0, 0.5, { k: 2.8 });
+  // Moo of I: ice cream and treats, a kiosk under the elevators
+  ik.box('paint', 2.0, YB, 56.0, 8.5, YBC, UZ1, { color: '#cfcac0', collide: true });
+  ik.counter(5.25, 55.4, 5.6, 0, { y: YB, body: 'plastic', bodyColor: '#f4ead8', top: 'marble', topColor: '#f8f6f1', h: 1.0 });
+  ik.box('glass', 3.0, YB + 1.0, 55.1, 6.2, YB + 1.35, 55.7, {});
+  for (let i = 0; i < 8; i++) ik.box('plastic', 3.1 + i * 0.38, YB + 0.98, 55.2, 3.4 + i * 0.38, YB + 1.02, 55.6, { color: ['#f7e7c6', '#6b3a22', '#f2a7c3', '#9fd3a8', '#f6d34a', '#ffffff', '#b8743b', '#ff7a5a'][i] });
+  ik.text('Moo of I', 5.25, YB + 2.45, 55.98, { w: 2.6, h: 0.8, ry: Math.PI, bg: '#13294b', fg: '#ffffff', glow: 1.25, lines: [''], draw: (g, W, H) => {
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; g.font = `800 ${H * 0.42}px system-ui, sans-serif`; g.fillText('Moo of I', W / 2, H * 0.36);
+    g.fillStyle = '#ff5f05'; g.fillRect(0, H * 0.68, W, H * 0.32); g.fillStyle = '#ffffff'; g.font = `700 ${H * 0.2}px system-ui, sans-serif`; g.fillText('Ice Cream & Treats', W / 2, H * 0.84);
+  } });
+  // event stage on the west wall
+  ik.box('wood', 22.8, YB, 39.0, XW, YB + 0.5, 47.0, { color: '#2a2a2c', collide: true });
+  ik.geo('wood', new THREE.CylinderGeometry(4.0, 4.0, 0.5, 24, 1, false, Math.PI, Math.PI), 22.8, YB + 0.25, 43.0, { color: '#2a2a2c', scale: [0.45, 1, 1] });
+  ik.solid(Array.from({ length: 9 }, (_, i) => { const a = Math.PI * i / 8; return [22.8 - 1.8 * Math.sin(a), 43.0 - 4.0 * Math.cos(a)]; }), YB, YB + 0.5);
+  ik.box('paint', XW - 0.05, YB, 38.6, XW, YBC, 47.4, { color: '#13294b' });
+  ik.text('THE UNDERGROUND', XW - 0.08, YB + 2.2, 43.0, { w: 5.0, h: 1.0, ry: -Math.PI / 2, bg: null, glow: 1.4, lines: [''], draw: (g, W, H) => {
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ff5f05'; g.font = `900 ${H * 0.5}px system-ui, sans-serif`; g.fillText('THE UNDERGROUND', W / 2, H * 0.32);
+    g.fillStyle = '#ffffff'; g.font = `600 ${H * 0.24}px system-ui, sans-serif`; g.fillText('Food · Fun · Events', W / 2, H * 0.78);
+  } });
+  for (const z of [40.5, 45.5]) ik.box('plastic', XW - 0.6, YB + 0.5, z - 0.3, XW - 0.1, YB + 1.5, z + 0.3, { color: '#151517' });
+  ik.tube('metal', [21.0, YBC - 0.3, 39.0], [21.0, YBC - 0.3, 47.0], 0.03);
+  for (let z = 39.5; z < 47; z += 1.5) ik.cyl('matte', 21.0, YBC - 0.62, z, 0.1, 0.12, 0.3, { color: '#141416', seg: 6 });
+  // seating: serpentine banquettes with round tables (Area A), high-tops (Area B), booths along the Rec Room glass (E)
+  // a curved seat: half annulus r0..r1 on the +x (s = 1) or -x side, extruded up h
+  const arcSeat = (m, x, y, z, r0, r1, h, s, color) => {
+    const sh = new THREE.Shape(); sh.absarc(0, 0, r1, -Math.PI / 2, Math.PI / 2, false); sh.absarc(0, 0, r0, Math.PI / 2, -Math.PI / 2, true);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 9 }); g.rotateX(-Math.PI / 2); if (s < 0) g.rotateY(Math.PI);
+    ik.geo(m, g, x, y, z, { color });
+  };
+  const serp = (x0, z0, n) => {
+    for (let i = 0; i < n; i++) {
+      const cz = z0 + i * 2.6, s = i % 2 ? -1 : 1;
+      arcSeat('fabric', x0, YB, cz, 0.75, 1.3, 0.44, s, '#3b5c9c');
+      arcSeat('fabric', x0, YB + 0.44, cz, 1.12, 1.3, 0.42, s, '#4f75bd');
+      for (const a of [-0.9, 0, 0.9]) ik.solidCircle(x0 + s * Math.cos(a) * 1.05, cz + Math.sin(a) * 1.05, 0.3, YB, YB + 0.9);
+      roundTable(x0 + s * 0.05, cz, 0.4, { y: YB, top: 'wood', topColor: '#e2d7c4', leg: 'metal', legColor: '#d8d8d8' });
+      chair(x0 - s * 0.95, cz, s * Math.PI / 2, { y: YB, mat: 'plastic', color: '#1f3fa8', legColor: '#cfcfcf' });
+    }
+  };
+  serp(-6.5, 38.0, 5);
+  for (const x of [9.0, 13.0, 17.0]) for (const z of [36.5, 40.5, 44.5, 48.5]) {
+    if (x === 17.0 && z > 38 && z < 48) continue;
+    ik.table(x, z, 1.6, 0.75, { y: YB, h: 1.0, top: 'wood', topColor: '#5d4a3a', leg: 'metal', legColor: '#2b2d30' });
+    for (const dz of [-0.62, 0.62]) for (const dx of [-0.45, 0.45]) {
+      ik.cyl('plastic', x + dx, YB + 0.66, z + dz, 0.19, 0.17, 0.06, { color: dz < 0 ? '#ff5f05' : '#13294b', seg: 8 });
+      ik.cyl('metal', x + dx, YB, z + dz, 0.022, 0.022, 0.66, { color: '#555', seg: 5, open: true });
+      ik.cyl('metal', x + dx, YB, z + dz, 0.18, 0.2, 0.02, { color: '#444', seg: 8 });
+    }
+  }
+  for (const x of [-13.4, -11.0, -8.6, -6.2, -3.8]) {
+    ik.booth(x, UZ0 + 0.55, 1.3, 0, { y: YB, mat: 'fabric', color: '#2b8a96', frame: 'plastic', frameColor: '#8e9296' });
+    ik.table(x, UZ0 + 1.25, 1.1, 0.7, { y: YB, top: 'wood', topColor: '#e2d7c4', leg: 'metal', legColor: '#d8d8d8' });
+    ik.booth(x, UZ0 + 1.95, 1.3, Math.PI, { y: YB, mat: 'fabric', color: '#2b8a96', frame: 'plastic', frameColor: '#8e9296' });
+  }
+  // people eating and studying
+  ik.npc(-8.6, UZ0 + 0.6, { y: YB + 0.0, ry: 0, pose: 'type', seed: 1867, look: { extra: 1 } });
+  ik.boxC('metal', -8.6, YB + 0.74, UZ0 + 1.25, 0.34, 0.015, 0.24, { color: '#a6abb1' });
+  ik.screen('code', -8.6, YB + 0.86, UZ0 + 1.36, 0.32, 0.2, { ry: Math.PI, seed: 5 });
+  ik.npc(-6.5 + 1.0, 38.0, { y: YB, ry: -Math.PI / 2, pose: 'sit', seed: 3031 });
+  ik.cyl('plastic', -6.75, YB + 0.74, 38.15, 0.12, 0.1, 0.05, { color: '#f2f0e8', seg: 12 }); ik.cyl('plastic', -6.4, YB + 0.74, 37.8, 0.04, 0.035, 0.15, { color: '#c0392b', seg: 8 });
+
+  ik.light(4.0, YBC - 0.3, 40.0, { color: '#fff1dc', k: 6, dist: 18 });
+  ik.light(-8.0, YBC - 0.3, 52.0, { color: '#fff1dc', k: 5, dist: 15 });
+  ik.plant(23.8, 52.0, { y: YB, s: 1.1 });
+  for (const [x, z] of [[1.5, 33.5], [20.0, 55.5]]) ik.bin(x, z, { y: YB, color: '#2b2d30' });
+
+  // ===================================================================================================== PEOPLE (main level)
+  ik.npc(-15.8, 64.9, { ry: Math.PI, pose: 'serve', seed: 1901, name: 'Barista', look: { top: 3 }, say: ['Grande latte for... Alma?', 'The noon performer today is really good, stick around.'] });
+  ik.npc(0.2, 58.4 - 0.66, { ry: 0, pose: 'type', seed: 232 });
+  ik.boxC('metal', 0.2, 0.75, 58.4 - 0.1, 0.34, 0.015, 0.24, { color: '#a6abb1' });
+  ik.screen('code', 0.2, 0.87, 58.4 + 0.01, 0.32, 0.2, { ry: Math.PI, seed: 1 });
+  ik.npc(4.0, 61.6 + 0.66, { ry: Math.PI, pose: 'read', seed: 4401 });
+  ik.npc(-6.7, 4.6, { ry: -Math.PI / 2, pose: 'read', seed: 1111 });
+  ik.npc(-0.6, 2, { ry: 0, pose: 'walk', path: [[-0.6, 1.5], [-0.6, 12.4], [23.6, 13.0], [23.6, 51.0], [10.0, 51.0], [23.6, 51.0], [23.6, 13.0], [-0.6, 12.4]], speed: 1.25, seed: 333 });
+}

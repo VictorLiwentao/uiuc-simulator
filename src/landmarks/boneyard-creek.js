@@ -8,6 +8,7 @@
 // Three meshes: stone + lawn + concrete (vertex colours), black steel, water.
 import { creekChannel } from '../creek.js';
 import { waterMaterial } from '../ground.js';
+import { raisedStrip } from '../surface.js';
 import { U, fogify } from '../env.js';
 import { GLSL_NOISE } from '../materials.js';
 
@@ -224,6 +225,7 @@ export function build(kit) {
     const tc = (t0 + t1) / 2, len = t1 - t0, cx = b.x + b.ax * tc, cz = b.z + b.az * tc, W = b.w;
     const ex = -b.az, ez = b.ax;
     box(ST, cx, cz, b.ax, b.az, len, W, -0.42, 0.09, CONC);                                         // deck
+    raisedStrip(cx - b.ax * len / 2, cz - b.az * len / 2, cx + b.ax * len / 2, cz + b.az * len / 2, W / 2 - 0.2, 0.09);   // ride on it
     for (const se of [-1, 1]) {
       const kx = cx + ex * se * (W / 2 - 0.07), kz = cz + ez * se * (W / 2 - 0.07);
       box(ST, kx, kz, b.ax, b.az, len - 0.1, 0.3, -0.14, 0.17, mul(CONC, 0.94), 'b');                  // curb + fascia

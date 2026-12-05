@@ -4,6 +4,7 @@
 // Data: the baked "street" key (tools/build_world.py). Everything near the focus is rebuilt as it moves (time-sliced),
 // in five meshes: one BatchedMesh of props, one merged dressing mesh, display windows, flat curb strips and wires.
 import * as THREE from 'three';
+import { raisedStrip } from './surface.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fogify } from './env.js';
 import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
@@ -1183,6 +1184,7 @@ export class StreetLife {
       D.quad([a0[0], 0.0, a0[1]], [b0[0], 0.0, b0[1]], [b0[0], 0.15, b0[1]], [a0[0], 0.15, a0[1]], [-nx, 0, -nz], cC, 23, 0, uvs);
       D.quad([a0[0], 0.15, a0[1]], [b0[0], 0.15, b0[1]], [b1[0], 0.15, b1[1]], [a1[0], 0.15, a1[1]], [0, 1, 0], cC, 23, 0, uvs);
       D.quad([a1[0], 0.15, a1[1]], [b1[0], 0.15, b1[1]], [b1[0], 0.0, b1[1]], [a1[0], 0.0, a1[1]], [nx, 0, nz], cC, 23, 0, uvs);
+      raisedStrip((a0[0] + a1[0]) / 2, (a0[1] + a1[1]) / 2, (b0[0] + b1[0]) / 2, (b0[1] + b1[1]) / 2, 0.1, 0.15);   // wheels ride up onto it
       // gutter pan and parking lane
       const g0a = A(o - 0.4), g0b = Bp(o - 0.4);
       ST.quad([g0a[0], 0.036, g0a[1]], [g0b[0], 0.036, g0b[1]], [b0[0], 0.036, b0[1]], [a0[0], 0.036, a0[1]], [0, 1, 0], cC, 25, 0, [a.s, 0, b.s, 0, b.s, 0.4, a.s, 0.4]);
