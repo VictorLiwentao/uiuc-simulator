@@ -6,13 +6,17 @@
 //     swings round to face the place, the fuse burns, and BOOM: you fly there across the sky and land on your face
 //     (or in a three-point landing in the Illini Suit). Space skips the ride; the Illini Suit can break out of the arc and
 //     swing (hold Shift or the right mouse button).
-// The cannon is our own design: an Illini orange barrel with navy bands and a "CAMPUS EXPRESS" band, a gold muzzle,
+//   · The pocket cannon (K, or Cannon on the travel dock): toss its capsule ahead of you, watch it unfold (launcher.js),
+//     climb in and aim it like a campus cannon. It packs itself away after the shot, or when you climb out (the capsule
+//     flies back to your hand). Fast travel uses the same pocket cannon.
+// The campus cannons are our own design: an Illini orange barrel with navy bands and a "CAMPUS EXPRESS" band, a gold muzzle,
 // a wooden carriage on spoked wheels, on a navy turntable.
 import * as THREE from 'three';
 import { fogify } from '../env.js';
 import { isTouch } from '../config.js';
 import { COM, BALL_G } from './air.js';
 import { treesNear } from './web.js';
+import { buildLauncher } from './launcher.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const ease = (u) => u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
@@ -121,6 +125,94 @@ export class Cannons {
     try { this.skipAlways = localStorage.getItem('uiuc.cannonTravel') === '0'; } catch { this.skipAlways = false; }
   }
   get busy() { return !!this.st; }
+  // ---------------------------------------------------------------- the pocket cannon
+  makePort() {
+    if (this.port) return this.port;
+    const o = buildLauncher(mats().band); o.visible = false; this.g.scene.add(o); this.g.scene.add(o.userData.puck);
+    return (this.port = { o, x: 0, z: 0, port: true });
+  }
+  // open ground about d m ahead of you (or round to the side) for the 2.5 m deck, or null
+  spot(d = 3.3) {
+    const g = this.g, P = g.player;
+    for (const off of [0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.3, -2.3, Math.PI]) {
+      const a = P.facing + off, x = P.pos.x + Math.sin(a) * d, z = P.pos.z - Math.cos(a) * d;
+      if (g.collision.inside(x, z, 1.6) || this.H.sky.blockAt(x, z, 1.7)) continue;
+      return [x, z];
+    }
+    return null;
+  }
+  // set the pocket cannon down at (x, z), barrel along yaw, folded shut, and send its capsule from your hand
+  placePort(x, z, yaw) {
+    const P = this.g.player, port = this.makePort(), U = port.o.userData;
+    if (this.packing) { this.packing = null; U.puck.visible = false; }
+    port.x = x; port.z = z; port.o.position.set(x, 0, z); port.o.visible = false;
+    U.turn.rotation.y = yaw; U.pitch.rotation.x = 0; U.recoil.position.set(0, 0, 0); U.deploy(0); U.charge(0);
+    const fa = P.facing, hand = new THREE.Vector3(P.pos.x + Math.sin(fa) * 0.35 + Math.cos(fa) * 0.28, P.pos.y + 1.3, P.pos.z - Math.cos(fa) * 0.35 + Math.sin(fa) * 0.28);
+    P.obj.rotation.set(0, Math.PI - Math.atan2(x - P.pos.x, -(z - P.pos.z)), 0);
+    return { port, hand };
+  }
+  // the capsule's flight and the unfolding (s.t from 0); true when it's ready
+  stepDeploy(s, dt) {
+    const c = s.c, U = c.o.userData, H = this.H, P = this.g.player, TF = 0.42, TD = 1.5;
+    const arm = P.char && P.char.arms ? P.char.arms[P.char.arms.length - 1] : null;
+    if (s.t < TF) {   // the throw: wind up, toss, the capsule spins out in an arc
+      const u = s.t / TF, pk = U.puck; pk.visible = u > 0.25;
+      if (arm) { const w = u < 0.3 ? u / 0.3 : 1 - (u - 0.3) / 0.7; arm.sh.rotation.x = u < 0.3 ? 0.9 * w : -2.2 * (1 - w) * (u < 0.6 ? 1 : (1 - u) / 0.4); arm.el.rotation.x = -0.6 * w; }
+      const v = clamp((u - 0.25) / 0.75, 0, 1);
+      pk.position.lerpVectors(s.hand, _a.set(c.x, 0.11, c.z), v); pk.position.y += Math.sin(Math.PI * v) * 1.2;
+      pk.rotation.set(v * 11, v * 6, 0); pk.scale.setScalar(1);
+      if (!s.thrown && u > 0.25) { s.thrown = true; H.audio.toss(); }
+      return false;
+    }
+    if (!s.landed) {
+      s.landed = true; U.puck.visible = false; c.o.visible = true;
+      if (arm) { arm.sh.rotation.x = 0; arm.el.rotation.x = 0; }
+      H.audio.transform(TD);
+      H.fx.ring(c.x, 0.06, c.z, 2.6, 0.45, '#ffb070');
+      H.fx.burst('spark', c.x, 0.25, c.z, 22, { speed: 3.8, up: 0.7, color: '#ff8a2a' });
+    }
+    const u = clamp((s.t - TF) / TD, 0, 1);
+    U.deploy(u);
+    if (u > 0.86 && !s.lit) { s.lit = true; H.fx.ring(c.x, 0.12, c.z, 3.4, 0.5, '#ff9a40'); for (let i = 0; i < 16; i++) H.fx.puff('spark', c.x + (Math.random() - 0.5) * 2, 0.15, c.z + (Math.random() - 0.5) * 2, { speed: 1.2, up: 1.4, life: 0.6, color: i % 2 ? '#ffd28a' : '#ff8a2a' }); }
+    return u >= 1;
+  }
+  // fold the pocket cannon back up (after delay s); back: the capsule flies home to your hand
+  pack(c, back = false, delay = 0) { if (c && c.port) this.packing = { c, back, delay, t: 0 }; }
+  stepPack(dt) {
+    const k = this.packing, c = k.c, U = c.o.userData, H = this.H, P = this.g.player; k.t += dt;
+    const t = k.t - k.delay; if (t < 0) return;
+    if (!k.folded) {
+      if (!k.snd) { k.snd = true; H.audio.packUp(); }
+      const u = 1 - clamp(t / 0.9, 0, 1); U.deploy(u);
+      if (u > 0) return;
+      k.folded = true; k.ft = 0; c.o.visible = false;
+      H.fx.burst('spark', c.x, 0.3, c.z, 14, { speed: 2.4, up: 0.8, color: '#ffb070' });
+      if (!k.back || P.pos.distanceTo(_a.set(c.x, 0, c.z)) > 12) { H.fx.ring(c.x, 0.08, c.z, 1.6, 0.35, '#ffd8a0'); this.packing = null; return; }
+      U.puck.visible = true; k.from = new THREE.Vector3(c.x, 0.11, c.z);
+    }
+    k.ft += dt; const v = clamp(k.ft / 0.38, 0, 1), pk = U.puck;
+    const fa = P.facing, to = _b.set(P.pos.x + Math.sin(fa) * 0.3 + Math.cos(fa) * 0.28, P.pos.y + 1.15, P.pos.z - Math.cos(fa) * 0.3 + Math.sin(fa) * 0.28);
+    pk.position.lerpVectors(k.from, to, ease(v)); pk.position.y += Math.sin(Math.PI * v) * 0.9; pk.rotation.set(v * 9, v * 4, 0); pk.scale.setScalar(1 - 0.5 * v);
+    if (v >= 1) { pk.visible = false; pk.scale.setScalar(1); H.audio.plunk(); this.packing = null; }
+  }
+  // pull the pocket cannon out here (K); false (with a word why) when it can't
+  pullOut() {
+    const g = this.g, H = this.H, P = g.player, hud = g.hud;
+    if (this.st || g.state !== 'play' || g.activities.chimeUI || g.hud.modalOpen) return false;
+    if ((g.interiors && g.interiors.inside) || g.indoors) { hud.toast('Pocket cannon', 'Take it outside first.', 2600); return false; }
+    if (g.fun && g.fun.busy && g.fun.busy()) return false;
+    if ((H.air.active && H.air.mode !== 'roof') || (P.boarding && P.pos.y > 1.2)) { hud.toast('Pocket cannon', 'Land on the ground first.', 2600); return false; }
+    if (P.pos.y > 0.6 || (H.air.active && H.air.mode === 'roof')) { hud.toast('Pocket cannon', 'Find open ground: it needs a level spot.', 2600); return false; }
+    const sp = this.spot(); if (!sp) { hud.toast('Pocket cannon', 'No room here. Find a bit of open ground.', 2600); return false; }
+    if (P.boarding) P.dismount(true); if (P.riding) P.setBike(false);
+    const yaw = Math.atan2(sp[0] - P.pos.x, sp[1] - P.pos.z);
+    const { port, hand } = this.placePort(sp[0], sp[1], yaw);
+    this.aimYaw = yaw; this.aimElev = clamp(this.aimElev || 0.75, 0.35, 1.1);
+    H.air.take(); H.air.setMode('puppet');
+    this.st = { kind: 'aim', c: port, phase: 'deploy', t: 0, from: P.pos.clone(), hand };
+    g.input.showTouch(false); this.show('deploy');
+    return true;
+  }
   // ---------------------------------------------------------------- the dotted arc and landing marker
   buildPreview() {
     const g = this.g, N = this.NDOT = 90;
@@ -222,8 +314,11 @@ export class Cannons {
     const U = c.o.userData;
     this.aimYaw = U.turn.rotation.y; this.aimElev = clamp(c.elev, 0.25, 1.3);
     this.st = { kind: 'aim', c, phase: 'hop', t: 0, from: P.pos.clone() };
-    H.audio.hop();
     this.g.input.showTouch(false);
+    this.startAim();
+  }
+  startAim() {
+    this.H.audio.hop();
     this.show('aim');
     this.ui.querySelector('.cu-range').value = Math.round(this.power * 100);
     if (document.pointerLockElement == null && !isTouch) { const r = this.g.renderer.domElement.requestPointerLock?.(); if (r && r.catch) r.catch(() => {}); }
@@ -231,10 +326,12 @@ export class Cannons {
   climbOut() {
     const s = this.st; if (!s || s.kind !== 'aim') return;
     const H = this.H, c = s.c;
-    H.air.com.set(c.x + Math.sin(this.aimYaw + Math.PI) * 2.2, COM, c.z - Math.cos(this.aimYaw + Math.PI) * 2.2);
+    if (c.port) H.air.com.set(c.x - Math.sin(this.aimYaw) * 2.7, COM, c.z - Math.cos(this.aimYaw) * 2.7);   // behind the deck, facing it
+    else H.air.com.set(c.x + Math.sin(this.aimYaw + Math.PI) * 2.2, COM, c.z - Math.cos(this.aimYaw + Math.PI) * 2.2);
     H.air.vel.set(0, 0, 0); H.air.facing = this.aimYaw; this.g.player.obj.visible = true;
     H.air.toGround(); H.audio.hop();
     this.end();
+    if (c.port) { const P = this.g.player; P.facing = Math.PI - this.aimYaw; P.obj.rotation.set(0, Math.PI - P.facing, 0); this.g.rig.yaw = P.facing; this.pack(c, true, 0.35); }
   }
   end() {
     this.st = null; this.hidePreview(); this.show(''); this.H.air.cam.override = null;
@@ -244,9 +341,11 @@ export class Cannons {
   dir(out) { const ce = Math.cos(this.aimElev); return out.set(Math.sin(this.aimYaw) * ce, Math.sin(this.aimElev), Math.cos(this.aimYaw) * ce); }
   fire() {
     const s = this.st; if (!s || s.phase !== 'aim') return;
-    s.phase = 'fuse'; s.t = 0; this.H.audio.fuse(0.55); this.hidePreview();
+    s.phase = 'fuse'; s.t = 0; this.fuseSnd(s.c, 0.55); this.hidePreview();
   }
+  fuseSnd(c, sec) { if (c.o.userData.launcher) this.H.audio.charge(sec); else this.H.audio.fuse(sec); }
   boom(c, launch) {
+    if (c.o.userData.charge) c.o.userData.charge(0);
     const H = this.H, U = c.o.userData, m = this.muzzle(c, new THREE.Vector3()), d = this.dir(new THREE.Vector3());
     H.audio.boom(1);
     for (let i = 0; i < 26; i++) H.fx.puff('smoke', m.x + d.x * 0.6, m.y + d.y * 0.6, m.z + d.z * 0.6, { vx: d.x * (6 + Math.random() * 12), vy: d.y * (6 + Math.random() * 12) + 1, vz: d.z * (6 + Math.random() * 12), speed: 2.5, size: 1.4 + Math.random(), life: 2.6 });
@@ -270,15 +369,13 @@ export class Cannons {
     if (P.boarding) P.dismount(true); if (P.riding) P.setBike(false);
     // the cannon comes up just ahead of you, already facing about the right way
     const hd = Math.atan2(dx, dz);
-    const port = this.port || (this.port = (() => { const o = buildCannon(); o.visible = false; g.scene.add(o); return { o, x: 0, z: 0, port: true }; })());
-    let cx = P.pos.x + Math.sin(P.facing) * 2.1, cz = P.pos.z - Math.cos(P.facing) * 2.1;
-    if (g.collision.inside(cx, cz, 0.5) || H.sky.blockAt(cx, cz, 1)) { cx = P.pos.x; cz = P.pos.z; }
-    port.x = cx; port.z = cz; port.o.position.set(cx, 0, cz); port.o.visible = true; port.o.scale.set(1, 0.01, 1);
-    const U = port.o.userData; U.turn.rotation.y = Math.atan2(P.pos.x - cx, P.pos.z - cz) + Math.PI; U.pitch.rotation.x = -0.15;
+    // the pocket cannon unfolds just ahead of you (or round to the side), already facing about the right way
+    const sp = this.spot() || [P.pos.x + Math.sin(P.facing) * 3.3, P.pos.z - Math.cos(P.facing) * 3.3], cx = sp[0], cz = sp[1];
+    const { port, hand } = this.placePort(cx, cz, Math.atan2(cx - P.pos.x, cz - P.pos.z));
+    const U = port.o.userData;
     this.aimYaw = U.turn.rotation.y; this.aimElev = 0.15;
     H.air.take(); H.air.setMode('puppet');
-    this.st = { kind: 'travel', c: port, phase: 'rise', t: 0, spawn, then, hd, d, from: P.pos.clone(), name: spawn.name || this.placeName(spawn.x, spawn.z) || 'somewhere on campus' };
-    H.audio.pop(); H.fx.dust(cx, 0, cz, 0.7);
+    this.st = { kind: 'travel', c: port, phase: 'deploy', t: 0, spawn, then, hd, d, hand, from: P.pos.clone(), name: spawn.name || this.placeName(spawn.x, spawn.z) || 'somewhere on campus' };
     g.input.showTouch(false);
     this.ui.querySelector('.cu-dest').textContent = `${this.st.name} · ${d > 950 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 10) * 10 + ' m'}`;
     this.ui.querySelector('.cu-tip').innerHTML = H.suit.on ? (isTouch ? 'Hold <b>Swing</b> to break out and swing' : 'Hold <kbd>Shift</kbd> or the right mouse button to break out and swing') : '';
@@ -298,7 +395,7 @@ export class Cannons {
       H.air.onLand = null; H.air.guide = null;
       H.air.com.set(sp.x, COM, sp.z); H.air.vel.set(0, 0, 0); H.air.facing = sp.yaw ?? s.hd; this.g.player.obj.visible = true;
       H.air.toGround(); this.g.rig.yaw = this.g.player.facing;
-      if (s.c.port) s.c.o.visible = false;
+      if (s.c.port) { s.c.o.visible = false; s.c.o.userData.puck.visible = false; s.c.noPack = true; }
       this.arrive(s);
       setTimeout(() => { f.style.opacity = 0; }, 120);
     }, 360);
@@ -306,7 +403,7 @@ export class Cannons {
   arrive(s) {
     const g = this.g; g.hud.curPlace = null; g.hud.placeTimer = 0;
     this.end();
-    if (s.c.port) { s.sinkT = 0; this.sinking = s.c; this.sinkT = 0; }
+    if (s.c.port) { if (s.c.noPack) s.c.noPack = false; else this.pack(s.c, false, 0.8); }
     s.then && s.then();
   }
   // ---------------------------------------------------------------- per frame
@@ -318,18 +415,23 @@ export class Cannons {
       if (U.recoilT !== undefined) { U.recoilT += dt; const u = U.recoilT; U.recoil.position.z = -0.45 * Math.exp(-u * 6) * Math.cos(u * 4) * (u < 1.5 ? 1 : 0); if (u > 1.5) { delete U.recoilT; U.recoil.position.z = 0; } }
       if (!s || s.c !== c) { if (!c.port) { U.turn.rotation.y += wrap(c.rest + Math.sin(t * 0.21 + c.x) * 0.25 - U.turn.rotation.y) * Math.min(1, dt * 0.8); U.pitch.rotation.x += (-0.6 - Math.sin(t * 0.33 + c.z) * 0.08 - U.pitch.rotation.x) * Math.min(1, dt); } }
     }
-    if (this.sinking) {   // the fast-travel cannon goes back underground
-      this.sinkT += dt; const c = this.sinking;
-      if (this.sinkT > 1.6) { const u = clamp((this.sinkT - 1.6) / 0.6, 0, 1); c.o.scale.y = Math.max(0.01, 1 - ease(u)); if (u >= 1) { c.o.visible = false; this.sinking = null; } }
-    }
+    if (this.packing) this.stepPack(dt);   // the pocket cannon folding itself away
     if (!s) return;
     if (s.kind === 'aim') this.updAim(dt, s, I);
     else this.updTravel(dt, s, I);
   }
+  // a three-quarter view of you and the pocket cannon unfolding
+  deployCam(dt, c) {
+    const P = this.g.player, yaw = Math.atan2(c.x - P.pos.x, c.z - P.pos.z), side = yaw + Math.PI / 2;
+    const mx = P.pos.x + (c.x - P.pos.x) * 0.62, mz = P.pos.z + (c.z - P.pos.z) * 0.62;
+    const pos = _a.set(mx - Math.sin(yaw) * 1.6 + Math.sin(side) * 4.6, 2.0, mz - Math.cos(yaw) * 1.6 + Math.cos(side) * 4.6);
+    const look = _b.set(mx + Math.sin(yaw) * 0.3, 0.85, mz + Math.cos(yaw) * 0.3);
+    this.ease(dt, pos, look, 52, 4);
+  }
   // the camera behind the cannon, looking along the barrel at the landing spot
   aimCam(dt, c, hit) {
-    const yaw = this.aimYaw, bx = -Math.sin(yaw), bz = -Math.cos(yaw);
-    const pos = _a.set(c.x + bx * 7.6 + Math.cos(yaw) * 1.4, 4.6 + this.aimElev * 2.2, c.z + bz * 7.6 - Math.sin(yaw) * 1.4);
+    const yaw = this.aimYaw, bx = -Math.sin(yaw), bz = -Math.cos(yaw), pk = c.port ? 0.62 : 1;   // (closer to the pocket cannon, so it stays in shot)
+    const pos = _a.set(c.x + bx * 7.6 * pk + Math.cos(yaw) * 1.4 * pk, c.port ? 2.3 + this.aimElev * 1.1 : 4.6 + this.aimElev * 2.2, c.z + bz * 7.6 * pk - Math.sin(yaw) * 1.4 * pk);
     const look = _b.copy(hit ? hit.p : _c.set(c.x - bx * 40, 8, c.z - bz * 40));
     const near = _c.set(c.x - bx * 14, 3 + this.aimElev * 8, c.z - bz * 14);
     look.lerp(near, 0.6);
@@ -344,6 +446,13 @@ export class Cannons {
   }
   updAim(dt, s, I) {
     const H = this.H, c = s.c, U = c.o.userData, P = this.g.player; s.t += dt;
+    if (s.phase === 'deploy') {   // the pocket cannon unfolding in front of you
+      const done = this.stepDeploy(s, dt), u = clamp((s.t - 0.42) / 1.5, 0, 1);
+      U.pitch.rotation.x = -this.aimElev * ease(clamp((u - 0.72) / 0.28, 0, 1));
+      this.deployCam(dt, c);
+      if (done) { s.phase = 'hop'; s.t = 0; s.from = P.pos.clone(); this.startAim(); }
+      return;
+    }
     if (s.phase === 'hop') {   // a little hop up into the muzzle
       const u = clamp(s.t / 0.7, 0, 1), m = this.muzzle(c, _a);
       const p = _b.copy(s.from).lerp(m, ease(u)); p.y += Math.sin(Math.PI * u) * 2.2 - COM * u * 0.3;
@@ -377,7 +486,7 @@ export class Cannons {
       return;
     }
     if (s.phase === 'fuse') {
-      this.fuseFx(c, dt);
+      this.fuseFx(c, dt, clamp(s.t / 0.55, 0, 1));
       U.recoil.position.x = (Math.random() - 0.5) * 0.03 * s.t;
       this.aimCam(dt, c, null);
       if (s.t >= 0.55) {
@@ -386,11 +495,13 @@ export class Cannons {
         c.elev = this.aimElev; c.rest = this.aimYaw;
         this.g.rig.yaw = this.aimYaw + Math.PI; this.g.rig.pitch = 0.12;
         this.end();
+        this.pack(c, false, 1.1);
       }
     }
   }
-  fuseFx(c, dt) {
+  fuseFx(c, dt, k = 0) {
     const U = c.o.userData; c.o.updateMatrixWorld(true);
+    if (U.charge) U.charge(k, this.H.air.t);
     const p = _c.copy(U.fuseTip).applyMatrix4(U.recoil.matrixWorld);
     if (Math.random() < dt * 60) this.H.fx.puff('spark', p.x, p.y, p.z, { speed: 2.5, up: 0.8, life: 0.35 });
     if (Math.random() < dt * 14) this.H.fx.puff('smoke', p.x, p.y, p.z, { speed: 0.3, size: 0.35, life: 1, alpha: 0.4 });
@@ -407,11 +518,11 @@ export class Cannons {
       const look = _b.set(c.x + Math.sin(s.hd) * 1.5, 1.6, c.z + Math.cos(s.hd) * 1.5);
       this.ease(dt, pos, look, 55, k);
     };
-    if (s.phase === 'rise') {
-      const u = clamp(s.t / 0.45, 0, 1); c.o.scale.y = Math.max(0.01, back(u));
-      P.obj.rotation.set(0, Math.PI - Math.atan2(c.x - P.pos.x, -(c.z - P.pos.z)), 0);
-      view(4);
-      if (u >= 1) { c.o.scale.y = 1; s.phase = 'hop'; s.t = 0; H.audio.clank(); H.audio.hop(); }
+    if (s.phase === 'deploy') {
+      const done = this.stepDeploy(s, dt);
+      U.pitch.rotation.x = -0.15 * ease(clamp((s.t - 0.42) / 1.5, 0, 1));
+      this.deployCam(dt, c);
+      if (done) { s.phase = 'hop'; s.t = 0; s.from = P.pos.clone(); H.audio.hop(); }
       return;
     }
     if (s.phase === 'hop') {
@@ -453,11 +564,11 @@ export class Cannons {
       if (Math.floor(e * 9) !== s.tick) { s.tick = Math.floor(e * 9); H.audio.click(); }
       U.turn.rotation.y = yaw; U.pitch.rotation.x = -el; this.aimYaw = yaw; this.aimElev = el;
       view(5); prog.style.width = '0%';
-      if (u >= 1) { s.phase = 'fuse'; s.t = 0; H.audio.fuse(0.5); }
+      if (u >= 1) { s.phase = 'fuse'; s.t = 0; this.fuseSnd(c, 0.5); }
       return;
     }
     if (s.phase === 'fuse') {
-      this.fuseFx(c, dt); U.recoil.position.x = (Math.random() - 0.5) * 0.04 * s.t; view(6);
+      this.fuseFx(c, dt, clamp(s.t / 0.5, 0, 1)); U.recoil.position.x = (Math.random() - 0.5) * 0.04 * s.t; view(6);
       if (s.t >= 0.5) {
         U.recoil.position.x = 0;
         this.boom(c, (m) => {

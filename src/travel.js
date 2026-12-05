@@ -1,5 +1,5 @@
 // How you get around, as its own piece of the HUD:
-//   · the travel dock (bottom centre on desktop, a Walk / Bike / Board / Suit switch above the buttons on phones): which mode
+//   · the travel dock (bottom centre on desktop, a Walk / Bike / Board / Suit / Cannon switch above the buttons on phones): which mode
 //     you're in, the key for each, click or tap to switch. Altitude shows while you fly.
 //   · the control line above the dock: the keys for the mode you're in (Space climb, C descend, Shift boost, V land on
 //     the board; pedal, sprint, bell on the bike). It lights up when you switch, then settles.
@@ -13,16 +13,18 @@ const ICON = {
   bike: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16" r="3.6"/><circle cx="18.5" cy="16" r="3.6"/><path d="M5.5 16 9.6 9h6.2M12 16 9.6 9M12 16l3.8-7 2.7 7M8 7h3.4M14.6 6.4h2.6"/></svg>',
   board: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 10.6c0-1 .9-1.6 2-1.6h13.6c1.1 0 2 .6 2 1.6s-.9 1.6-2 1.6H5.2c-1.1 0-2-.6-2-1.6z"/><path d="M7 15.4h10M9.4 18.8h5.2" opacity=".55"/></svg>',
   suit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 2.5 12.2 11"/><circle cx="10" cy="13.6" r="2.2"/><path d="M10 15.8v3.4M10 17.2l-2.6 3.2M10 17.2l2.6 3.2M7.4 14.6 5 12.4M12.6 14.6l2.2-2.4"/></svg>',
+  cannon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.4 15.6 15.9 7a1.7 1.7 0 0 1 2.4.1l1.1 1.2a1.7 1.7 0 0 1-.2 2.4L9 18.4"/><circle cx="7.9" cy="17.3" r="2.3"/><path d="M3 21.2h10.4M20.4 3.6l1.3-1.3M21.6 6.6l1.6-.1M17.4 2.4l.1-1.6"/></svg>',
 };
-const MODES = ['foot', 'bike', 'board', 'suit'];
-const LABEL = { foot: 'On foot', bike: 'Bike', board: 'Hoverboard', suit: 'Illini Suit' };
-const KEY = { foot: '', bike: 'B', board: 'V', suit: 'R' };
+const MODES = ['foot', 'bike', 'board', 'suit', 'cannon'];
+const LABEL = { foot: 'On foot', bike: 'Bike', board: 'Hoverboard', suit: 'Illini Suit', cannon: 'Cannon' };
+const KEY = { foot: '', bike: 'B', board: 'V', suit: 'R', cannon: 'K' };
 // the control line for each mode (desktop)
 const CTX = {
   foot: [['W A S D', 'Move', 'move'], ['Shift', 'Run', 'run'], ['Space', 'Jump', 'jump']],
   bike: [['W', 'Pedal', 'move'], ['Shift', 'Sprint', 'boost'], ['Space', 'Bell', 'bell'], ['B', 'Get off', 'off']],
   board: [['Space', 'Climb ▲', 'climb'], ['C', 'Descend ▼', 'descend'], ['Shift', 'Boost', 'boost'], ['V', 'Land', 'land']],
   suit: [['Shift', 'Swing', 'swing'], ['Space', 'Jump · zip', 'jump'], ['Click', 'Launch', 'launch'], ['C', 'Dive', 'dive'], ['R', 'Boosted', 'off']],
+  cannon: [['Mouse', 'Aim', 'aim'], ['W S', 'Power', 'power'], ['Space', 'Fire', 'fire'], ['K', 'Pack up', 'off']],
 };
 // tips: id -> [desktop text, phone text, control to pulse, phone button to pulse]
 const TIP = {
@@ -67,7 +69,7 @@ export const TRAVEL_CSS = `
 #travel .coach b { color: #ffd28a; }
 /* phones: a Walk / Bike / Board switch above the action buttons */
 #ttravel { position: fixed; right: calc(14px + var(--sar)); bottom: calc(168px + var(--sab)); display: flex; padding: 4px; gap: 2px; border-radius: 999px; background: rgba(12,22,40,.72); border: 1px solid rgba(201,163,92,.6); z-index: 17; pointer-events: auto; }
-#ttravel button { width: 60px; height: 50px; border-radius: 999px; border: 0; background: none; color: #f4ead8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font: 700 11px var(--ui); letter-spacing: .03em; padding: 0; }
+#ttravel button { width: 54px; height: 50px; border-radius: 999px; border: 0; background: none; color: #f4ead8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font: 700 11px var(--ui); letter-spacing: .03em; padding: 0; }
 #ttravel button svg { width: 22px; height: 22px; }
 #ttravel button.on { background: var(--gold); color: #0d1a30; }
 #ttravel button.on.boosted, #travel .md.on.boosted { background: linear-gradient(180deg, #ffb45a, #ff6a10); color: #1a0d00; box-shadow: 0 0 14px rgba(255,120,30,.65); }
@@ -99,15 +101,16 @@ export class Travel {
     const tr = game.input.touchRoot;
     if (tr) {
       const t = this.tEl = document.createElement('div'); t.id = 'ttravel';
-      t.innerHTML = `${MODES.map(m => `<button data-m="${m}">${ICON[m]}<span>${m === 'foot' ? 'Walk' : m === 'bike' ? 'Bike' : m === 'board' ? 'Board' : 'Suit'}</span></button>`).join('')}`;
+      t.innerHTML = `${MODES.map(m => `<button data-m="${m}">${ICON[m]}<span>${({ foot: 'Walk', bike: 'Bike', board: 'Board', suit: 'Suit', cannon: 'Cannon' })[m]}</span></button>`).join('')}`;
       tr.appendChild(t);
       t.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.go(b.dataset.m); }));
     }
   }
-  mode() { const P = this.g.player, G = this.g.gadgets; return P.boarding ? 'board' : P.riding ? 'bike' : G && G.suit.on ? 'suit' : 'foot'; }
+  mode() { const P = this.g.player, G = this.g.gadgets, cs = G && G.cannon.st; return cs && cs.kind === 'aim' && cs.c.port ? 'cannon' : P.boarding ? 'board' : P.riding ? 'bike' : G && G.suit.on ? 'suit' : 'foot'; }
   // switch by pressing the key the rest of the game already understands
   go(m) {
     const cur = this.mode(), I = this.g.input;
+    if (m === 'cannon' || cur === 'cannon') { I.pressed.add('KeyK'); return; }   // the pocket cannon: out, or (in it) pack it up
     if (m === cur) { if (m === 'suit') I.pressed.add('KeyR'); else if (m === 'board' && !isTouch) this.coach('land', true); return; }   // (the suit's button again: Boosted, then off)
     const G = this.g.gadgets, suited = G && G.suit.on;
     if (m === 'suit') { if (suited) I.pressed.add(cur === 'board' ? 'KeyV' : 'KeyB'); else I.pressed.add('KeyR'); }   // putting it on steps off the bike or board

@@ -28,7 +28,10 @@ export class Tracker {
     this.beacon = marker(game, 0, 0, '#c9a35c'); this.beacon.visible = false; this.beacon.scale.setScalar(0.8);
     const fx = (id) => A.fixed.find(f => f.id === id);
     const at = (n) => A.placeC(n);
-    this.landmarks = game.hud.places.filter(p => p.rank <= 16 && p.name !== 'Main Quad');
+    // compass landmarks: big, well-known places spread over the whole campus (most wanted first); the strip shows the
+    // best few in view (see draw)
+    const byName = new Map(game.hud.places.map(p => [p.name, p]));
+    this.landmarks = COMPASS.map((n, i) => byName.get(n) && { ...byName.get(n), pri: i }).filter(Boolean);
     // [id, label, target()]
     this.defs = [
       ['lincoln', "Rub Lincoln's nose", () => fx('lincoln')],
@@ -99,15 +102,30 @@ export class Tracker {
       else { c.strokeStyle = `rgba(244,234,216,${0.15 + 0.4 * fade})`; c.lineWidth = 2; c.beginPath(); c.moveTo(x, i % 3 === 0 ? 20 : 24); c.lineTo(x, i % 3 === 0 ? 40 : 36); c.stroke(); }
     }
     // nearby landmarks
-    c.font = '600 22px -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
-    const near = this.landmarks.map(p => ({ p, d: Math.hypot(p.x - P.x, p.z - P.z) })).filter(o => o.d < 700 && o.d > 30).sort((a, b) => a.d - b.d).slice(0, 4);
-    const taken = []; // label extents already drawn (nearest first), so labels never overlap
-    for (const { p } of near) {
-      const x = X(Math.atan2(p.x - P.x, -(p.z - P.z))); if (x === null) continue;
+    // in view, near first (better-known places count as a little nearer); skip one within 170 m of a place already
+    // picked or lined up almost behind it, so the strip names places in different directions
+    const cand = [];
+    for (const p of this.landmarks) {
+      const d = Math.hypot(p.x - P.x, p.z - P.z); if (d < 35 || d > 1600) continue;
+      const h = Math.atan2(p.x - P.x, -(p.z - P.z)), x = X(h); if (x === null) continue;
+      cand.push({ p, d, h, x, e: d * (1 + p.pri * 0.035) });
+    }
+    cand.sort((a, b) => a.e - b.e);
+    const near = [];
+    for (const o of cand) {
+      if (near.length >= 5) break;
+      if (near.some(q => Math.hypot(q.p.x - o.p.x, q.p.z - o.p.z) < 170 || Math.abs(Math.atan2(Math.sin(q.h - o.h), Math.cos(q.h - o.h))) < 0.17)) continue;
+      near.push(o);
+    }
+    this.shown = near.map(o => o.p.name);   // (for tests)
+    const taken = []; // label extents already drawn (best first), so labels never overlap
+    for (const { p, x } of near) {
       const fade = 1 - Math.abs(x - mid) / mid;
       c.fillStyle = `rgba(201,163,92,${0.4 + 0.6 * fade})`; c.beginPath(); c.arc(x, 48, 4.5, 0, 6.3); c.fill();
       if (fade > 0.35) {
-        const t = shortLabel(p.name), hw = c.measureText(t).width / 2 + 10;
+        const t = shortLabel(p.name);
+        c.font = `600 ${t.length > 24 ? 18 : 22}px -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
+        const hw = c.measureText(t).width / 2 + 10;
         if (taken.some(([a, b]) => x + hw > a && x - hw < b)) continue;
         taken.push([x - hw, x + hw]);
         c.fillStyle = `rgba(244,234,216,${fade * 0.85})`; c.fillText(t, x, 66);
@@ -125,5 +143,13 @@ export class Tracker {
     }
   }
 }
+// compass landmarks, most wanted first
+const COMPASS = ['Illini Union', 'Main Library', 'Foellinger Auditorium', 'Activities and Recreation Center', 'Memorial Stadium', 'State Farm Center',
+  'Campus Recreation Center East', 'Grainger Engineering Library', 'Siebel Center for Computer Science', 'Krannert Center for the Performing Arts',
+  'Green Street', 'Ikenberry Commons', 'Electrical and Computer Engineering Building', 'Alma Mater', 'Altgeld Hall', 'Beckman Institute',
+  'Business Instructional Facility', 'Siebel Center for Design', 'Krannert Art Museum', 'Morrow Plots', 'Spurlock Museum', 'Armory', 'South Quad',
+  'Lincoln Avenue Residence Halls', 'Pennsylvania Avenue Residence Halls', 'Florida Avenue Residence Halls', 'Illinois Street Residence Halls',
+  'Campus Instructional Facility', 'Ice Arena', 'Japan House', 'University of Illinois Arboretum', 'Research Park', 'Orchard Downs',
+  'Downtown Champaign', 'Downtown Urbana', 'Illinois Terminal', 'Carle Foundation Hospital', 'Crystal Lake Park'];
 function fmt(d) { return d > 950 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 5) * 5 + ' m'; }
-function shortLabel(n) { return ({ 'Electrical and Computer Engineering Building': 'ECEB', 'Krannert Center for the Performing Arts': 'Krannert', 'Grainger Engineering Library': 'Grainger', 'Foellinger Auditorium': 'Foellinger', 'University of Illinois Arboretum': 'Arboretum', 'Memorial Stadium': 'Stadium' })[n] || n; }
+function shortLabel(n) { return ({ 'Electrical and Computer Engineering Building': 'ECEB', 'Krannert Center for the Performing Arts': 'Krannert Center', 'Activities and Recreation Center': 'ARC', 'Campus Recreation Center East': 'CRCE', 'Business Instructional Facility': 'BIF', 'Campus Instructional Facility': 'CIF', 'Lincoln Avenue Residence Halls': 'Lincoln Ave Halls', 'Pennsylvania Avenue Residence Halls': 'PAR', 'Florida Avenue Residence Halls': 'FAR', 'Illinois Street Residence Halls': 'ISR', 'Grainger Engineering Library': 'Grainger', 'Foellinger Auditorium': 'Foellinger', 'University of Illinois Arboretum': 'Arboretum', 'Memorial Stadium': 'Stadium' })[n] || n; }

@@ -5,6 +5,7 @@
 //   · fast travel (spawns.travel): rides the cannon unless that's off, too short a hop, or something else is going on
 //   · the interaction prompt: climb into a campus cannon
 // R (or Suit on the travel dock) cycles: off, the Illini Suit, Boosted (sky webs, more power, a glowing look), off.
+// K (or Cannon on the dock) pulls out the pocket cannon.
 import * as THREE from 'three';
 import { isTouch } from '../config.js';
 import { Skyline } from './skyline.js';
@@ -160,6 +161,11 @@ export class Gadgets {
   update(dt) {
     const g = this.g, I = g.input, air = this.air;
     if (g.state === 'play') {
+      // K (or Cannon on the travel dock): the pocket cannon out, or (in it, aiming) climb out and pack it up
+      if (I.wasPressed('KeyK') && !g.activities.chimeUI && !(g.fun && g.fun.chime && g.fun.chime.on)) {
+        const st = this.cannon.st;
+        if (st && st.kind === 'aim' && st.phase === 'aim') this.cannon.climbOut(); else if (!st) this.cannon.pullOut();
+      }
       if (I.wasPressed('KeyR') && !(g.fun && g.fun.busy && g.fun.busy()) && !this.cannon.busy && !g.activities.chimeUI && !(g.interiors && g.interiors.inside)) this.cycleSuit();
       // what a point launch would reach
       this.tgT -= dt;

@@ -93,6 +93,24 @@ export class GadgetAudio {
     this.noise(0, sec, 7000, 5000, 0.06, 'highpass', 0.6);
     const n = Math.round(sec * 22); for (let i = 0; i < n; i++) this.noise(Math.random() * sec, 0.02, 3000 + Math.random() * 3000, 2000, 0.05 + Math.random() * 0.06, 'bandpass', 3);
   }
+  // the pocket cannon: the capsule leaving your hand, its unfolding (servos, latches, sleeves snapping out, a power-up
+  // chord as the lights come on, timed to launcher.js over dur s), the charge before it fires, and folding away
+  toss() { this.noise(0, 0.18, 900, 2600, 0.06, 'bandpass', 1.5); this.tone(0, 0.12, 700, 1100, 0.025, 'triangle'); }
+  transform(dur = 1.5) {
+    const at = (u) => u * dur;
+    this.tone(0, 0.12, 160, 90, 0.14); this.noise(0, 0.1, 2400, 1200, 0.07, 'bandpass', 2);                   // lands
+    this.noise(at(0.12), at(0.3), 500, 1800, 0.1, 'bandpass', 2.2);                                             // petals open
+    this.tone(at(0.12), at(0.3), 220, 330, 0.03, 'sawtooth', 0.03);
+    for (let i = 0; i < 6; i++) this.noise(at(0.2 + i * 0.022), 0.03, 3800, 2600, 0.05, 'bandpass', 4);       // petal latches
+    this.tone(at(0.32), at(0.25), 140, 260, 0.05, 'square', 0.03);                                             // hub rises
+    this.noise(at(0.42), at(0.24), 700, 2200, 0.06, 'bandpass', 2);                                             // arms swing up
+    this.tone(at(0.64), 0.16, 420, 320, 0.08, 'triangle'); this.noise(at(0.64), 0.05, 3500, 2500, 0.07);        // arms lock
+    for (const u of [0.8, 0.88]) { this.noise(at(u), 0.1, 1200, 4800, 0.08, 'bandpass', 1.4); this.tone(at(u), 0.08, 900, 1300, 0.04, 'triangle'); }   // sleeves
+    [76, 81, 86, 93].forEach((m, i) => this.tone(at(0.86) + i * 0.05, 0.5, 440 * Math.pow(2, (m - 69) / 12), 440 * Math.pow(2, (m - 69) / 12), 0.03, 'triangle'));
+    this.tone(at(0.86), 0.6, 80, 160, 0.08);
+  }
+  charge(sec = 0.55) { this.tone(0, sec + 0.05, 180, 1400, 0.05, 'sawtooth', 0.05); this.tone(0, sec + 0.05, 360, 2800, 0.02, 'sine', 0.05); this.noise(0, sec, 800, 5200, 0.05, 'bandpass', 2); }
+  packUp() { this.noise(0, 0.7, 2400, 500, 0.08, 'bandpass', 1.6); this.tone(0, 0.7, 520, 160, 0.03, 'sawtooth', 0.03); for (let i = 0; i < 4; i++) this.noise(0.15 + i * 0.12, 0.03, 3600, 2600, 0.05, 'bandpass', 4); }
   boom(k = 1) {
     this.tone(0, 1.3, 75, 28, 0.6 * k, 'sine', 0.002);
     this.tone(0, 0.5, 140, 50, 0.3 * k, 'triangle', 0.002);
