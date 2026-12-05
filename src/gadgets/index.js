@@ -1,0 +1,161 @@
+// Gadgets: the web suit and the human cannon (see air.js, cannon.js). Hooked into the game at runtime:
+//   · the player's update: while a flying mode runs it owns the player; on foot in the suit, Space is a super jump,
+//     the right mouse button (or Swing on phones) swings straight off the ground, left click point-launches, and
+//     sprinting into a building runs up its wall
+//   · fast travel (spawns.travel): rides the cannon unless that's off, too short a hop, or something else is going on
+//   · the interaction prompt: climb into a campus cannon
+// R (or Suit on the travel dock) puts the suit on and takes it off.
+import * as THREE from 'three';
+import { isTouch } from '../config.js';
+import { Skyline } from './skyline.js';
+import { GadgetAudio } from './audio.js';
+import { GadgetFX } from './fx.js';
+import { Suit } from './suit.js';
+import { Air, COM } from './air.js';
+import { Cannons } from './cannon.js';
+import { GadgetUI } from './ui.js';
+import { findTarget, findAnchor } from './web.js';
+
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+export class Gadgets {
+  constructor(game) {
+    this.g = game; const P = game.player;
+    this.sky = new Skyline(game.buildings.records);
+    this.audio = new GadgetAudio(game);
+    this.fx = new GadgetFX(game);
+    this.suit = new Suit();
+    this.air = new Air(this);
+    this.ui = new GadgetUI(this);
+    this.cannon = new Cannons(this);
+    this.target = null; this.tgT = 0; this.findAnchor = findAnchor;   // (handle for tests)
+    this.mouse = { r: false, l: false, lPress: false };
+    this.prevSwing = false; this.wish = new THREE.Vector3(); this.camFwd = new THREE.Vector3(); this.last = new THREE.Vector3();
+    this.ctlObj = { wish: this.wish, camFwd: this.camFwd, ax: 0, ay: 0, camYaw: 0, sprint: false, jump: false, jumpHeld: false, swingHeld: false, swingPress: false, launch: false, dive: false };
+    game.rig.ext = this.air.cam;
+    // ---- mouse buttons (the canvas; pointer lock or not)
+    const cv = game.renderer.domElement;
+    cv.addEventListener('mousedown', (e) => { if (e.button === 2) this.mouse.r = true; if (e.button === 0) { this.mouse.l = true; if (document.pointerLockElement === cv) this.mouse.lPress = true; } });
+    addEventListener('mouseup', (e) => { if (e.button === 2) this.mouse.r = false; if (e.button === 0) this.mouse.l = false; });
+    addEventListener('blur', () => { this.mouse.r = this.mouse.l = false; });
+    // ---- the player
+    const orig = P.update.bind(P);
+    P.update = (dt, input, camYaw, ext) => this.playerUpdate(orig, dt, input, camYaw, ext);
+    // a dressed-up rebuild (new clothes) keeps the suit
+    const ob = P.char.onBuild;
+    P.char.onBuild = (c) => { ob && ob(c); if (this.suit.on && !this.suit.rebuilding) { this.suit.saved = []; this.suit.added = []; this.suit.char = null; this.suit.dress(c, () => P.chestLens); } };
+    // ---- fast travel by cannon
+    const S = game.spawns, travel = S.travel.bind(S);
+    S.travel = (s, then) => { if (!this.cannon.travel(s, then)) travel(s, then); };
+    // ---- prompts
+    game.activities.extra.push((p) => this.cannon.prompt(p));
+  }
+  // can the suit do things right now?
+  canAct() {
+    const g = this.g;
+    return g.state === 'play' && !(g.interiors && g.interiors.inside) && !g.indoors && !this.cannon.busy && !g.player.sitting && !g.activities.chimeUI && !g.hud.modalOpen && !(g.fun && g.fun.chime && g.fun.chime.on);
+  }
+  setSuit(on) {
+    const P = this.g.player;
+    if (on === this.suit.on) return;
+    if (on) {
+      if (P.boarding) { const r = P.setBoard(false, true); if (r !== 'off') return; }
+      if (P.riding) P.setBike(false);
+      this.suit.dress(P.char, () => P.chestLens);
+      this.audio.suitOn();
+      const p = P.pos; for (let i = 0; i < 26; i++) this.fx.puff('spark', p.x, p.y + 0.3 + Math.random() * 1.6, p.z, { speed: 3, up: 0.4, color: i % 2 ? '#ffb070' : '#9fe8ff' });
+      this.fx.ring(p.x, p.y + 0.05, p.z, 3, 0.4, '#ffd8a0');
+      P.waveT = 0; this.spinT = 0.45;
+      this.ui.showCard();
+    } else {
+      if (this.air.active && this.air.mode !== 'roof') return;   // not mid-swing
+      this.suit.undress(); this.audio.suitOff();
+    }
+  }
+  ctl(input, camYaw) {
+    const C = this.ctlObj, I = input, air = this.air;
+    const [ax, ay] = I.axis();
+    const fx = Math.sin(camYaw), fz = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = Math.sin(camYaw);
+    this.wish.set(fx * ay + rx * ax, 0, fz * ay + rz * ax);
+    this.g.camera.getWorldDirection(this.camFwd);
+    const shift = I.keys.has('ShiftLeft') || I.keys.has('ShiftRight');
+    const airborne = air.mode && air.mode !== 'roof' && air.mode !== 'land' && air.mode !== 'wall';   // (Shift is sprint on walls)
+    const held = this.mouse.r || this.ui.touch.swing || (shift && !!airborne);
+    C.ax = ax; C.ay = ay; C.camYaw = camYaw; C.sprint = I.isSprint();
+    C.jump = I.wasPressed('Space'); C.jumpHeld = I.keys.has('Space');
+    C.swingHeld = held; C.swingPress = held && !this.prevSwing; this.prevSwing = held;
+    C.launch = this.mouse.lPress || this.ui.touch.launch;
+    C.dive = I.keys.has('KeyC') || I.keys.has('ControlLeft') || I.keys.has('ControlRight');
+    return C;
+  }
+  playerUpdate(orig, dt, input, camYaw, ext) {
+    const P = this.g.player, air = this.air;
+    const can = this.suit.on && this.canAct();
+    const C = this.ctl(input, camYaw);
+    if (!can) { C.swingPress = C.launch = false; if (!this.cannon.busy) C.swingHeld = false; }
+    if (air.mode) {
+      // someone moved the player (a teleport, a quest, a door), or the hoverboard came out: hand back
+      if (air.mode !== 'hidden' && air.mode !== 'puppet' && P.pos.distanceToSquared(this.last) > 4) { air.com.set(P.pos.x, COM, P.pos.z); air.vel.set(0, 0, 0); air.toGround(); }
+      else if (P.boarding) { this.toBoard(); }
+      else if (this.g.interiors && this.g.interiors.inside) { air.com.y = COM; air.toGround(); }
+      else {
+        if (P.riding) P.setBike(false);
+        const r = air.update(dt, C);
+        this.last.copy(P.pos);
+        return r;
+      }
+    }
+    if (can && !P.boarding && !P.riding) {
+      if (C.jump && P.onGround) { input.pressed.delete('Space'); air.jump(10.5); const r = air.update(dt, C); this.last.copy(P.pos); return r; }
+      if (C.swingPress) { air.swingFromGround(C); const r = air.update(dt, C); this.last.copy(P.pos); return r; }
+      if (C.launch && this.target) { air.take(); air.pointLaunch(this.target); const r = air.update(dt, C); this.last.copy(P.pos); return r; }
+    }
+    const b = P.boost; if (can && !P.boarding && !P.riding) P.boost = b * 1.55;
+    const r = orig(dt, input, camYaw, ext);
+    P.boost = b;
+    // sprinting into a building in the suit: run up the wall
+    if (can && !P.boarding && !P.riding && C.sprint && P.speed > 5 && Math.hypot(this.wish.x, this.wish.z) > 0.5) {
+      const d = new THREE.Vector3(Math.sin(P.facing), 0, -Math.cos(P.facing)), o = new THREE.Vector3(P.pos.x, 1.0, P.pos.z);
+      const hit = this.sky.ray(o, d, 0.85);
+      if (hit && Math.abs(hit.n.y) < 0.3 && hit.b.h > 3.5 && -(hit.n.x * d.x + hit.n.z * d.z) > 0.6) air.wallRun([hit.n.x, hit.n.z], hit.b.h, P.speed + 4);
+    }
+    if (this.spinT > 0) {   // a quick spin as the suit goes on
+      this.spinT -= dt; this.spinA = (this.spinA || 0) + dt * 28 * Math.max(0, this.spinT / 0.45);
+      P.obj.rotation.y += this.spinA; if (this.spinT <= 0) this.spinA = 0;
+    }
+    this.last.copy(P.pos);
+    return r;
+  }
+  // the hoverboard came out in mid-air: it takes over where you are
+  toBoard() {
+    const P = this.g.player, air = this.air;
+    for (const l of air.lines) l.release();
+    P.pos.set(air.com.x, air.com.y - COM, air.com.z); P.vy = air.vel.y; P.bvel.set(air.vel.x, 0, air.vel.z); P.speed = Math.hypot(air.vel.x, air.vel.z);
+    P.facing = air.facing; P.obj.rotation.set(0, Math.PI - P.facing, 0); P.leanG.quaternion.identity(); P.leanG.position.set(0, 0, 0);
+    air.mode = null; air.flip = null; air.landing = null; air.cam.dist = air.cam.fov = air.cam.pitch = 0; air.cam.follow = 1;
+  }
+  // after the player and camera moved
+  update(dt) {
+    const g = this.g, I = g.input, air = this.air;
+    if (g.state === 'play') {
+      if (I.wasPressed('KeyR') && !(g.fun && g.fun.busy && g.fun.busy()) && !this.cannon.busy && !g.activities.chimeUI && !(g.interiors && g.interiors.inside)) this.setSuit(!this.suit.on);
+      // what a point launch would reach
+      this.tgT -= dt;
+      if (this.suit.on && this.canAct() && !g.player.boarding && !g.player.riding && (!air.mode || air.mode === 'air' || air.mode === 'roof' || air.mode === 'swing')) {
+        if (this.tgT <= 0) {
+          this.tgT = 0.08;
+          const com = air.mode ? air.com : new THREE.Vector3(g.player.pos.x, g.player.pos.y + COM, g.player.pos.z);
+          const t = findTarget(this.sky, g.camera, com);
+          this.target = t && t.p.distanceTo(com) > 5 && t.p.y > com.y - COM + 1.5 ? t : null;
+        }
+      } else this.target = null;
+      this.cannon.update(dt);
+      air.lateUpdate(dt);
+    }
+    const sp = air.active && air.mode !== 'hidden' && air.mode !== 'puppet' ? air.speedG : 0;
+    this.fx.update(dt, air.mode === 'guided' ? 0.9 : smooth(22, 46, sp));
+    this.audio.wind(air.mode === 'guided' ? 0.85 : smooth(5, 50, sp));
+    this.ui.update(dt);
+    this.mouse.lPress = false; this.ui.touch.launch = false;
+  }
+}

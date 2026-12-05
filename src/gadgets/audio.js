@@ -1,0 +1,109 @@
+// Sounds for the web suit and the cannon, synthesized on the game's WebAudio context (game.activities.audio), so the
+// Sound switch and volume in Settings apply. Nothing is loaded from files.
+//   web: the thwip of a line shooting out, a soft tick when it sticks, a rushing wind that rises with speed, the
+//        whoosh of a release, a flip, a zip pull, footfalls and landings (a heavy one shakes the ground).
+//   cannon: crank clicks as the barrel swings, the fuse hiss and crackle, the boom with its long tail, a comic "wheee"
+//        in flight, the splat of a wall and the squeak of sliding down it, a cartoon bounce.
+export class GadgetAudio {
+  constructor(game) { this.g = game; this.a = game.activities.audio; this.windLvl = 0; }
+  get c() { const c = this.a.ensure && this.a.ensure(); return c && c.state === 'running' && !this.a.muted ? c : null; }
+  get out() { return this.a.master; }
+  buf(c) {
+    if (!this._nb) { const n = c.sampleRate * 3, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; this._nb = b; }
+    return this._nb;
+  }
+  // a band of noise swept from f0 to f1
+  noise(t0, dur, f0, f1, gain, type = 'bandpass', q = 1, verb = 0) {
+    const c = this.c; if (!c) return;
+    const t = c.currentTime + t0, s = c.createBufferSource(); s.buffer = this.buf(c);
+    const f = c.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); if (f1 !== f0) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + Math.min(0.02, dur * 0.2)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f); f.connect(g); g.connect(this.out); if (verb && this.a.verb) { const v = c.createGain(); v.gain.value = verb; g.connect(v); v.connect(this.a.verb); }
+    s.start(t, Math.random() * 2); s.stop(t + dur + 0.05);
+  }
+  tone(t0, dur, f0, f1, gain, type = 'sine', attack = 0.004) {
+    const c = this.c; if (!c) return;
+    const t = c.currentTime + t0, o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.out); o.start(t); o.stop(t + dur + 0.05);
+  }
+  // ------------------------------------------------------------------ web suit
+  thwip(k = 1) {
+    const p = 0.9 + Math.random() * 0.2;
+    this.noise(0, 0.16, 5200 * p, 1400 * p, 0.2 * k, 'bandpass', 1.6);
+    this.tone(0, 0.09, 2300 * p, 700 * p, 0.05 * k, 'triangle');
+    this.noise(0.01, 0.07, 9000, 6000, 0.05 * k, 'highpass', 0.7);
+  }
+  stick() { this.tone(0, 0.05, 420, 260, 0.06, 'sine'); this.noise(0, 0.05, 1800, 900, 0.05, 'bandpass', 2); }
+  miss() { this.noise(0, 0.3, 2400, 500, 0.08, 'bandpass', 1.2); this.tone(0.02, 0.25, 600, 180, 0.03, 'triangle'); }
+  release(perfect) {
+    this.noise(0, perfect ? 0.6 : 0.4, 500, perfect ? 3200 : 2200, perfect ? 0.22 : 0.14, 'bandpass', 1.2);
+    if (perfect) { this.tone(0.02, 0.35, 660, 1320, 0.035, 'triangle'); this.tone(0.1, 0.4, 990, 1980, 0.02, 'sine'); }
+  }
+  flip() { this.noise(0, 0.32, 900, 2600, 0.1, 'bandpass', 2); }
+  zip() { this.thwip(1.1); this.noise(0.05, 0.5, 300, 2400, 0.16, 'bandpass', 0.9); }
+  launch() { this.noise(0, 0.7, 250, 2800, 0.24, 'bandpass', 0.8); this.tone(0, 0.4, 90, 45, 0.14); }
+  step(k = 1) { this.noise(0, 0.07, 1400, 700, 0.06 * k, 'bandpass', 1.2); }
+  land(heavy = 0) {
+    this.tone(0, 0.18 + heavy * 0.3, 120, 45, 0.12 + heavy * 0.25);
+    this.noise(0, 0.14 + heavy * 0.5, 900, 180, 0.1 + heavy * 0.25, 'lowpass', 0.8, heavy * 0.4);
+    if (heavy > 0.5) this.noise(0.04, 0.9, 2600, 600, 0.06, 'bandpass', 0.6);   // grit settling
+  }
+  roll() { this.noise(0, 0.38, 700, 350, 0.08, 'lowpass', 0.7); }
+  suitOn() {
+    this.noise(0, 0.5, 400, 4200, 0.12, 'bandpass', 1.4);
+    [72, 79, 84, 91].forEach((m, i) => this.tone(0.06 + i * 0.06, 0.35, 440 * Math.pow(2, (m - 69) / 12), 440 * Math.pow(2, (m - 69) / 12), 0.04, 'triangle'));
+  }
+  suitOff() { this.noise(0, 0.35, 3000, 500, 0.08, 'bandpass', 1.4); this.tone(0, 0.25, 900, 400, 0.03, 'triangle'); }
+  // rushing air: a looped low noise whose level and brightness follow speed (0..1)
+  wind(level) {
+    const c = this.c; if (!c) { this.windLvl = 0; return; }
+    if (!this.wSrc) {
+      const n = c.sampleRate * 2, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
+      let a = 0; for (let i = 0; i < n; i++) { a = a * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = a * 5; }
+      this.wSrc = c.createBufferSource(); this.wSrc.buffer = b; this.wSrc.loop = true;
+      this.wF = c.createBiquadFilter(); this.wF.type = 'lowpass'; this.wF.frequency.value = 300; this.wF.Q.value = 0.9;
+      this.wG = c.createGain(); this.wG.gain.value = 0;
+      this.wSrc.connect(this.wF); this.wF.connect(this.wG); this.wG.connect(this.out); this.wSrc.start();
+    }
+    if (Math.abs(level - this.windLvl) < 0.01) return;
+    this.windLvl = level;
+    this.wG.gain.setTargetAtTime(level * level * 0.55, c.currentTime, 0.12);
+    this.wF.frequency.setTargetAtTime(260 + level * 2600, c.currentTime, 0.15);
+  }
+  // ------------------------------------------------------------------ cannon
+  pop() { this.tone(0, 0.12, 180, 90, 0.16); this.noise(0, 0.25, 700, 200, 0.1, 'lowpass'); this.tone(0.05, 0.15, 520, 760, 0.04, 'triangle'); }
+  clank() { this.tone(0, 0.18, 380, 300, 0.07, 'triangle'); this.tone(0, 0.12, 1250, 1100, 0.03, 'sine'); this.noise(0, 0.05, 3000, 2000, 0.05); }
+  click() { this.tone(0, 0.03, 1900, 1500, 0.035, 'square'); this.noise(0, 0.02, 4000, 3000, 0.04, 'highpass'); }
+  hop() { this.tone(0, 0.22, 300, 720, 0.05, 'triangle'); }
+  plunk() { this.tone(0, 0.2, 240, 110, 0.12); this.noise(0, 0.12, 600, 300, 0.06, 'lowpass'); }
+  fuse(sec = 0.7) {
+    this.noise(0, sec, 7000, 5000, 0.06, 'highpass', 0.6);
+    const n = Math.round(sec * 22); for (let i = 0; i < n; i++) this.noise(Math.random() * sec, 0.02, 3000 + Math.random() * 3000, 2000, 0.05 + Math.random() * 0.06, 'bandpass', 3);
+  }
+  boom(k = 1) {
+    this.tone(0, 1.3, 75, 28, 0.6 * k, 'sine', 0.002);
+    this.tone(0, 0.5, 140, 50, 0.3 * k, 'triangle', 0.002);
+    this.noise(0, 1.6, 1600, 90, 0.55 * k, 'lowpass', 0.7, 0.6);
+    this.noise(0, 0.15, 6000, 2500, 0.25 * k, 'bandpass', 0.7);
+    this.noise(0.12, 2.4, 500, 120, 0.12 * k, 'lowpass', 0.5, 0.8);   // rolling tail
+  }
+  // a cartoon "wheee": a voice-like rise and fall with vibrato
+  whee(dur = 1.4) {
+    const c = this.c; if (!c) return;
+    const t = c.currentTime, o = c.createOscillator(), o2 = c.createOscillator(), lfo = c.createOscillator(), lg = c.createGain();
+    o.type = 'sawtooth'; o2.type = 'sine'; lfo.frequency.value = 6.5; lg.gain.value = 18; lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
+    const f0 = 520 + Math.random() * 80;
+    for (const x of [o, o2]) { x.frequency.setValueAtTime(f0, t); x.frequency.exponentialRampToValueAtTime(f0 * 1.9, t + dur * 0.3); x.frequency.exponentialRampToValueAtTime(f0 * 1.25, t + dur); }
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 1.6;   // a vowel-ish formant
+    const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.06, t + 0.08); g.gain.setValueAtTime(0.06, t + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    const g2 = c.createGain(); g2.gain.value = 0.5;
+    o.connect(f); f.connect(g); o2.connect(g2); g2.connect(g); g.connect(this.out);
+    for (const x of [o, o2, lfo]) { x.start(t); x.stop(t + dur + 0.05); }
+  }
+  splat() { this.noise(0, 0.25, 1200, 300, 0.25, 'lowpass', 1); this.tone(0, 0.2, 200, 70, 0.18); this.noise(0, 0.08, 4000, 2500, 0.08, 'bandpass', 1); }
+  squeak(dur = 0.8) { this.tone(0, dur, 1900, 1100, 0.025, 'square', 0.03); this.tone(0, dur, 1950, 1150, 0.02, 'sine', 0.03); }
+  boing() { this.tone(0, 0.45, 160, 520, 0.12, 'sine'); this.tone(0.02, 0.4, 320, 900, 0.03, 'triangle'); }
+  cheer() { this.noise(0, 1.6, 900, 1300, 0.08, 'bandpass', 0.6); for (let i = 0; i < 4; i++) this.tone(0.1 + Math.random() * 0.6, 0.35, 1000 + Math.random() * 600, 1500 + Math.random() * 500, 0.012, 'triangle', 0.04); }
+  stars() { for (let i = 0; i < 6; i++) this.tone(i * 0.07, 0.18, 1800 + (i % 3) * 400, 1800 + (i % 3) * 400, 0.025, 'sine'); }
+}

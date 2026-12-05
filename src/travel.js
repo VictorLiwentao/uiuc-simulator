@@ -1,5 +1,5 @@
 // How you get around, as its own piece of the HUD:
-//   · the travel dock (bottom centre on desktop, a Walk / Bike / Board switch above the buttons on phones): which mode
+//   · the travel dock (bottom centre on desktop, a Walk / Bike / Board / Suit switch above the buttons on phones): which mode
 //     you're in, the key for each, click or tap to switch. Altitude shows while you fly.
 //   · the control line above the dock: the keys for the mode you're in (Space climb, C descend, Shift boost, V land on
 //     the board; pedal, sprint, bell on the bike). It lights up when you switch, then settles.
@@ -12,14 +12,17 @@ const ICON = {
   foot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.2" cy="4.2" r="2.1"/><path d="M12.6 7.4 11 13.4M11 13.4 8.6 21M11 13.4l3 3.2.9 4.4M12.3 8.8 8.6 11.6M12.3 8.8l3.8 2.6"/></svg>',
   bike: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="16" r="3.6"/><circle cx="18.5" cy="16" r="3.6"/><path d="M5.5 16 9.6 9h6.2M12 16 9.6 9M12 16l3.8-7 2.7 7M8 7h3.4M14.6 6.4h2.6"/></svg>',
   board: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.2 10.6c0-1 .9-1.6 2-1.6h13.6c1.1 0 2 .6 2 1.6s-.9 1.6-2 1.6H5.2c-1.1 0-2-.6-2-1.6z"/><path d="M7 15.4h10M9.4 18.8h5.2" opacity=".55"/></svg>',
+  suit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 2.5 12.2 11"/><circle cx="10" cy="13.6" r="2.2"/><path d="M10 15.8v3.4M10 17.2l-2.6 3.2M10 17.2l2.6 3.2M7.4 14.6 5 12.4M12.6 14.6l2.2-2.4"/></svg>',
 };
-const LABEL = { foot: 'On foot', bike: 'Bike', board: 'Hoverboard' };
-const KEY = { foot: '', bike: 'B', board: 'V' };
+const MODES = ['foot', 'bike', 'board', 'suit'];
+const LABEL = { foot: 'On foot', bike: 'Bike', board: 'Hoverboard', suit: 'Web suit' };
+const KEY = { foot: '', bike: 'B', board: 'V', suit: 'R' };
 // the control line for each mode (desktop)
 const CTX = {
   foot: [['W A S D', 'Move', 'move'], ['Shift', 'Run', 'run'], ['Space', 'Jump', 'jump']],
   bike: [['W', 'Pedal', 'move'], ['Shift', 'Sprint', 'boost'], ['Space', 'Bell', 'bell'], ['B', 'Get off', 'off']],
   board: [['Space', 'Climb ▲', 'climb'], ['C', 'Descend ▼', 'descend'], ['Shift', 'Boost', 'boost'], ['V', 'Land', 'land']],
+  suit: [['Shift', 'Swing', 'swing'], ['Space', 'Jump · zip', 'jump'], ['Click', 'Launch', 'launch'], ['C', 'Dive', 'dive'], ['R', 'Suit off', 'off']],
 };
 // tips: id -> [desktop text, phone text, control to pulse, phone button to pulse]
 const TIP = {
@@ -64,7 +67,7 @@ export const TRAVEL_CSS = `
 #travel .coach b { color: #ffd28a; }
 /* phones: a Walk / Bike / Board switch above the action buttons */
 #ttravel { position: fixed; right: calc(14px + var(--sar)); bottom: calc(168px + var(--sab)); display: flex; padding: 4px; gap: 2px; border-radius: 999px; background: rgba(12,22,40,.72); border: 1px solid rgba(201,163,92,.6); z-index: 17; pointer-events: auto; }
-#ttravel button { width: 66px; height: 50px; border-radius: 999px; border: 0; background: none; color: #f4ead8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font: 700 11px var(--ui); letter-spacing: .03em; padding: 0; }
+#ttravel button { width: 60px; height: 50px; border-radius: 999px; border: 0; background: none; color: #f4ead8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font: 700 11px var(--ui); letter-spacing: .03em; padding: 0; }
 #ttravel button svg { width: 22px; height: 22px; }
 #ttravel button.on { background: var(--gold); color: #0d1a30; }
 #ttravel.call, #tbtns .tb.call { animation: trCallT 1s ease-in-out infinite; }
@@ -87,7 +90,7 @@ export class Travel {
     const st = document.createElement('style'); st.textContent = TRAVEL_CSS; document.head.appendChild(st);
     const el = this.el = document.createElement('div'); el.id = 'travel';
     el.innerHTML = `<div class="coach"><span class="ic">!</span><span class="tx"></span></div><div class="ctx"></div>
-      <div class="dock">${['foot', 'bike', 'board'].map(m => `<button class="md" data-m="${m}" title="${LABEL[m]}">${ICON[m]}<span class="lb">${LABEL[m]}</span>${KEY[m] ? `<kbd>${KEY[m]}</kbd>` : ''}</button>`).join('')}</div>`;
+      <div class="dock">${MODES.map(m => `<button class="md" data-m="${m}" title="${LABEL[m]}">${ICON[m]}<span class="lb">${LABEL[m]}</span>${KEY[m] ? `<kbd>${KEY[m]}</kbd>` : ''}</button>`).join('')}</div>`;
     game.hud.root.appendChild(el);
     this.coachEl = el.querySelector('.coach'); this.ctxEl = el.querySelector('.ctx');
     el.querySelectorAll('.md').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); this.go(b.dataset.m); }));
@@ -95,17 +98,19 @@ export class Travel {
     const tr = game.input.touchRoot;
     if (tr) {
       const t = this.tEl = document.createElement('div'); t.id = 'ttravel';
-      t.innerHTML = `${['foot', 'bike', 'board'].map(m => `<button data-m="${m}">${ICON[m]}<span>${m === 'foot' ? 'Walk' : m === 'bike' ? 'Bike' : 'Board'}</span></button>`).join('')}`;
+      t.innerHTML = `${MODES.map(m => `<button data-m="${m}">${ICON[m]}<span>${m === 'foot' ? 'Walk' : m === 'bike' ? 'Bike' : m === 'board' ? 'Board' : 'Suit'}</span></button>`).join('')}`;
       tr.appendChild(t);
       t.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.go(b.dataset.m); }));
     }
   }
-  mode() { const P = this.g.player; return P.boarding ? 'board' : P.riding ? 'bike' : 'foot'; }
+  mode() { const P = this.g.player, G = this.g.gadgets; return P.boarding ? 'board' : P.riding ? 'bike' : G && G.suit.on ? 'suit' : 'foot'; }
   // switch by pressing the key the rest of the game already understands
   go(m) {
     const cur = this.mode(), I = this.g.input;
     if (m === cur) { if (m === 'board' && !isTouch) this.coach('land', true); return; }
-    if (m === 'foot') { I.pressed.add(cur === 'board' ? 'KeyV' : 'KeyB'); if (cur === 'board') this.learn('land'); }
+    const G = this.g.gadgets, suited = G && G.suit.on;
+    if (m === 'suit') { if (suited) I.pressed.add(cur === 'board' ? 'KeyV' : 'KeyB'); else I.pressed.add('KeyR'); }   // putting it on steps off the bike or board
+    else if (m === 'foot') { if (cur === 'suit') I.pressed.add('KeyR'); else { I.pressed.add(cur === 'board' ? 'KeyV' : 'KeyB'); if (cur === 'board') this.learn('land'); if (suited) I.pressed.add('KeyR'); } }
     else I.pressed.add(m === 'bike' ? 'KeyB' : 'KeyV');
     if (!isTouch && this.g.state === 'play' && !document.pointerLockElement) { const r = this.g.renderer.domElement.requestPointerLock?.(); if (r && r.catch) r.catch(() => {}); }
   }

@@ -1,6 +1,8 @@
 // Third-person camera: over the shoulder, pulls in when a building blocks it, widens slightly when sprinting.
 // On the hoverboard it hangs further back (more with speed and height), tips down a little when high, and kicks
 // the field of view on boost.
+// Gadgets (the web suit, the cannon) steer its feel through ext: extra distance and field of view with speed, a pitch
+// bias, how eagerly it swings behind you, a shake, or a full override (the cannon's cinematic shots).
 import * as THREE from 'three';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -14,6 +16,14 @@ export class CameraRig {
     this.follow = localStorage.getItem('uiuc.follow') !== '0';
   }
   update(dt, input, player, sprinting) {
+    const X = this.ext;
+    if (X && X.override) {   // a scripted shot: the gadget has already eased it
+      const o = X.override; this.cam.position.copy(o.pos); this.cam.lookAt(o.look);
+      if (X.shake > 0) this.cam.position.add(this.tmp.set((Math.random() - 0.5) * X.shake, (Math.random() - 0.5) * X.shake, (Math.random() - 0.5) * X.shake));
+      if (Math.abs(this.cam.fov - o.fov) > 0.01) { this.cam.fov = o.fov; this.cam.updateProjectionMatrix(); }
+      this.hasHead = false; this.cur = this.targetDist;
+      return;
+    }
     const board = !!player.boarding;
     const s = 0.0024 * input.sens;
     this.yaw += input.look.dx * s;
@@ -26,17 +36,18 @@ export class CameraRig {
     const extraT = board ? 1.4 + sp01 * 2.4 + Math.min(4, height * 0.05) : 0;
     this.extra += (extraT - this.extra) * Math.min(1, dt * 2);
     this.pitchBias += ((board ? smooth(3, 60, height) * 0.3 : 0) - this.pitchBias) * Math.min(1, dt * 1.5);
-    const pitch = Math.min(1.35, this.pitch + this.pitchBias);
+    const pitch = Math.min(1.35, this.pitch + this.pitchBias + (X ? X.pitch || 0 : 0));
     let want = player.riding ? Math.max(this.targetDist, 5.8) : board ? Math.max(this.targetDist, 3) + this.extra : this.targetDist;
+    if (X && X.dist) want += X.dist;
     if (this.maxDist) want = Math.min(want, this.maxDist);   // indoors: stay close
     // swing gently behind a moving player when the mouse/touch hasn't been used for a moment
     if (this.follow && performance.now() - input.lastLook > 1500 && player.speed > 1.2 && !player.sitting) {
       let d = player.facing - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
-      if (Math.abs(d) < 2.3) this.yaw += d * Math.min(1, dt * (player.riding || board ? 1.5 : 0.9) * Math.min(1, player.speed / 4));
+      if (Math.abs(d) < 2.3) this.yaw += d * Math.min(1, dt * (player.riding || board ? 1.5 : 0.9) * (X && X.follow || 1) * Math.min(1, player.speed / 4));
     }
     this.headUp += ((board ? 1.45 : player.riding ? 1.75 : 1.6) - this.headUp) * Math.min(1, dt * 6);
     const raw = this.tmp.set(player.pos.x, player.pos.y + this.headUp, player.pos.z);
-    if (!this.hasHead || this.headS.distanceTo(raw) > (board ? 12 : 6)) { this.headS.copy(raw); this.hasHead = true; }
+    if (!this.hasHead || this.headS.distanceTo(raw) > (board || (X && X.dist) ? 12 : 6)) { this.headS.copy(raw); this.hasHead = true; }
     else this.headS.lerp(raw, 1 - Math.exp(-dt * 16));
     const head = this.headS;
     // shoulder offset to the right
@@ -55,9 +66,10 @@ export class CameraRig {
     this.cam.position.set(head.x + rx * sh - fx * c, Math.max(0.3, head.y - fy * c), head.z + rz * sh - fz * c);
     this.look.set(head.x + rx * sh + fx * 10, head.y + fy * 10 * 0.0 + -Math.sin(pitch) * 10, head.z + rz * sh + fz * 10);
     this.cam.lookAt(this.look);
+    if (X && X.shake > 0) { const k = X.shake * 0.35; this.cam.position.add(this.tmp.set((Math.random() - 0.5) * k, (Math.random() - 0.5) * k, (Math.random() - 0.5) * k)); this.cam.rotation.z += (Math.random() - 0.5) * X.shake * 0.04; }
     const portrait = innerHeight > innerWidth;
     const base = portrait ? 75 : this.fovBase;
-    const kick = board ? smooth(17, 28, player.speed) * 11 : sprinting ? 6 : 0;
+    const kick = Math.max(board ? smooth(17, 28, player.speed) * 11 : sprinting ? 6 : 0, X ? X.fov || 0 : 0);
     this.fovKick += (kick - this.fovKick) * Math.min(1, dt * 3);
     const fov = base + this.fovKick;
     if (Math.abs(this.cam.fov - fov) > 0.01) { this.cam.fov = fov; this.cam.updateProjectionMatrix(); }

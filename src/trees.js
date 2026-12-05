@@ -440,6 +440,15 @@ const ALPHA = /* glsl */`
       if (fl > 0.1) diffuseColor.a *= smoothstep(0.02, 0.2, abs(dot(vFace / fl, normalize(vViewPosition)))) * 1.06;
       #endif
     } else diffuseColor.a = 1.0;
+    #if !defined(TREE_DEPTH) && !defined(TREE_FAR)
+    // a camera that ends up inside a crown (swinging under it, a tight corner) sees through it: a dithered fade
+    // over the last few metres, bark and leaves alike
+    float cd = length(vViewPosition);
+    if (cd < 4.5) {
+      float dz = fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25)) + fract(gl_FragCoord.y * 0.5) * 0.5);
+      if (smoothstep(4.5, 1.8, cd) > dz + 0.01) discard;
+    }
+    #endif
   }
 `;
 

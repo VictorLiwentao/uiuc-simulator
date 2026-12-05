@@ -38,6 +38,7 @@ import { tagWindows } from './materials.js';
 import { weldLandmarks, weldGeometry } from './weld.js';
 import { Interiors } from './interiors/index.js';
 import { Title } from './title.js';
+import { Gadgets } from './gadgets/index.js';
 
 // real ground relief (?flat turns it off); the shader patch must be in place before anything compiles
 const TERRAIN = !params.has('flat');
@@ -129,6 +130,7 @@ async function boot() {
   const lamps = game.lamps = new Lamps(game);
   const interiors = game.interiors = new Interiors(game);   // enterable buildings and shops
   const title = game.title = new Title(game);               // the title menu and the start / travel picker
+  const gadgets = game.gadgets = new Gadgets(game);         // the web suit and the human cannon
   let lastStep = 0, wasGround = true;
 
   // ------------------------------------------------------------------ title flyover
@@ -165,6 +167,7 @@ async function boot() {
     } else if (game.state === 'title') { if (!title.camera(dt)) flyover(dt); }   // the picker flies the camera to the place you pick
     else if (game.state === 'pick') title.camera(dt);
     else if (game.state === 'custom') hud.customCamera(dt);
+    gadgets.update(dt);   // after the player and camera moved
     weather.update(dt);
     env.update(dt, focus, camera.position);
     interiors.update(dt);
