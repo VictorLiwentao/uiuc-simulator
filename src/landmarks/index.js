@@ -98,6 +98,13 @@ const MODULES = [
   () => import('./campus-fill-south.js'),
   () => import('./campus-fill-east.js'),
   () => import('./parking-decks.js'),
+  // Round 10: Campustown towers, the Greek row, Urbana's edge, and the side streets and south campus grounds
+  () => import('./campustown-towers-north.js'),
+  () => import('./campustown-towers-mid.js'),
+  () => import('./west-greek.js'),
+  () => import('./urbana-east.js'),
+  () => import('./streets-campustown.js'),
+  () => import('./streets-south-campus.js'),
 ];
 
 export let LANDMARK_IDS = [];
@@ -170,7 +177,9 @@ function splitObject(THREE, root, cull, detail) {
   // leave alone anything a module drives at runtime: hidden meshes it may show later, instanced meshes it repacks
   const dynamic = (o) => !o.visible || (o.isInstancedMesh && (o.count === 0 || o.instanceMatrix.usage === THREE.DynamicDrawUsage));
   root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !o.userData.noSplit && !dynamic(o)) todo.push(o); });
+  const detail0 = detail;
   for (const o of todo) {
+    detail = detail0 || /^parked-cars/.test(o.name);   // parked cars are street furniture wherever they stand
     const parts = o.isInstancedMesh ? splitInstanced(THREE, o) : splitMesh(THREE, o);
     if (!parts) { if (detail) cull.push({ m: o, detail, hidden: false }); continue; }
     const parent = o.parent, i = parent.children.indexOf(o);

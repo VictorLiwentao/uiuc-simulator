@@ -920,20 +920,30 @@ export class StreetLife {
       }
     }
     yield;
+    let nb = 0;
     for (const i of this.gBus.query(fx, fz, R)) {
-      const Bs = S.bus; const x = Bs[i] / 10, z = Bs[i + 1] / 10; if (!near(x, z)) continue;
+      const Bs = S.bus; let x = Bs[i] / 10, z = Bs[i + 1] / 10; if (!near(x, z)) continue;
+      if (++nb % 3 === 0) yield;   // fitting a stop the first time takes a moment
       const a = Bs[i + 2] / 1000, ux = Math.cos(a), uz = Math.sin(a), flags = Bs[i + 3];
       // sign at the kerb side, shelter behind it facing the street
       const ax = -uz, az = ux;   // along the street
-      put('busSign', x + ax * 2.2 + ux * 0.4, 0, z + az * 2.2 + uz * 0.4, yawTo(ax, az));
-      coll('bs' + i, () => col.addCircle(x + ax * 2.2 + ux * 0.4, z + az * 2.2 + uz * 0.4, 0.07, 3, 6));
-      const shelter = flags & 1 || (flags === 0 && h2(i, 5) < 0.25);
+      let shelter = flags & 1 || (flags === 0 && h2(i, 5) < 0.25);
+      // the whole stop slides across the sidewalk until it is clear of the street, its kerb and parking lane, any cycle
+      // track and crosswalk, and buildings (or, with no room for a shelter, keeps just the sign and a bench)
+      let fit = this.stopFit(i, x, z, ux, uz, shelter);
+      if (fit === null && shelter) { shelter = false; fit = this.stopFit(i, x, z, ux, uz, false); }
+      if (fit !== null) { x += ux * fit[0] + ax * fit[1]; z += uz * fit[0] + az * fit[1]; }
+      const sg = this.stopFit(i, x + ax * 2.2 + ux * 0.4, z + az * 2.2 + uz * 0.4, ux, uz, -1) || [0, 0];   // the sign post, by the rest
+      const gx = x + ax * (2.2 + sg[1]) + ux * (0.4 + sg[0]), gz = z + az * (2.2 + sg[1]) + uz * (0.4 + sg[0]);
+      put('busSign', gx, 0, gz, yawTo(ax, az));
+      coll('bs' + i, () => col.addCircle(gx, gz, 0.07, 3, 6));
       if (shelter) {
         const sx = x - ux * 0.7, sz = z - uz * 0.7, th = yawTo(ux, uz);
         put('shelter', sx, 0, sz, th, this.tmpC.setRGB(0, 0, h2(i, 6) < 0.5 ? 1 : 0).clone());
         coll('sh' + i, () => col.addBox(sx - ux * 0.1, sz - uz * 0.1, 3.8, 1.6, -th, 2.5));
       } else if (flags & 2 || h2(i, 7) < 0.4) put('bench', x - ux * 0.5, 0, z - uz * 0.5, yawTo(ux, uz));
-      if (h2(i, 8) < 0.7) put('can', x - ax * 1.6 - ux * 0.3, 0, z - az * 1.6 - uz * 0.3, h2(i, 9) * 6);
+      const ca = shelter ? 2.5 : 1.6;   // the bin stands beside the shelter, not inside it
+      if (h2(i, 8) < 0.7) put('can', x - ax * ca - ux * 0.3, 0, z - az * ca - uz * 0.3, h2(i, 9) * 6);
     }
     const pts = (gr, arr, k, fn) => { for (const i of gr.query(fx, fz, R)) { const x = arr[i] / 10, z = arr[i + 1] / 10; if (near(x, z, k)) fn(x, z, arr[i + 2] / 1000, i); } };
     pts(this.gHyd, S.hydrants, R * 0.8, (x, z, a) => put('hydrant', x, 0, z, a));
@@ -1167,6 +1177,65 @@ export class StreetLife {
   }
   collidersOnce(key, fn) { if (!this.colliders.has(key)) { this.colliders.add(key); fn(); } }
 
+  // ---------------------------------------------------------------- bus stop placement
+  // How far (metres along u, the unit vector from the stop towards the street; negative = back from it) the stop at
+  // (x, z) has to move so that its shelter (or bench) and bin, and separately its sign, stand clear of: the carriageway, the kerb and parking
+  // lane StreetLife draws, cycle tracks (class 5) and crosswalks (class 8), and building walls. The nearest clear
+  // spot wins (ties go back from the street), from 1.5 m towards the street (an island between a cycle track and the
+  // kerb) to 5 m back; null if there is none. Cached per stop: it never changes.
+  // shelter: true (the shelter and a bin), false (a bench and a bin), -1 (the sign post at (x, z) alone, once the rest
+  // has moved). Returns [across, along] (along: -uz, ux) or null.
+  stopFit(i, x, z, ux, uz, shelter) {
+    const key = i * 4 + (shelter === -1 ? 2 : shelter ? 1 : 0);
+    const memo = this.fits || (this.fits = new Map());
+    if (memo.has(key)) return memo.get(key);
+    const ax = -uz, az = ux, pts = [];
+    if (shelter === -1) pts.push([0, 0], [0, 0.12], [0, -0.12]);
+    else if (shelter) {
+      // the outline is enough: every obstacle is longer than the shelter is deep, so it crosses the outline
+      for (let lx = -1.95; lx <= 1.951; lx += 0.39) pts.push([lx, 0.13], [lx, -1.63]);
+      for (let lz = -1.278; lz < 0; lz += 0.352) pts.push([-1.95, lz], [1.95, lz]);
+      pts.push([-2.5, -0.3]);
+    }
+    else { for (let lx = -0.95; lx <= 0.951; lx += 0.38) for (const lz of [-0.85, -0.55, -0.25]) pts.push([lx, lz]); pts.push([-1.6, -0.3]); }
+    const free = (sh, al) => {
+      for (const [lx, lz] of pts) if (this.stopBlocked(x + ax * (lx + al) + ux * (lz + sh), z + az * (lx + al) + uz * (lz + sh))) return false;
+      return true;
+    };
+    let fit = null;
+    for (const c of STOP_MOVES) if (free(c[0], c[1])) { fit = c; break; }
+    memo.set(key, fit);
+    return fit;
+  }
+  stopBlocked(x, z) {
+    const sf = this.g.surface;
+    const segs = sf && sf.grid.get(Math.floor(x / sf.C) + ',' + Math.floor(z / sf.C));
+    if (segs) for (const [ax, az, bx, bz, hw, cls] of segs) {
+      if (cls > 2 && cls !== 5 && cls !== 8) continue;
+      const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
+      const t = clamp(((x - ax) * dx + (z - az) * dz) / L2, 0, 1);
+      if (Math.hypot(x - ax - dx * t, z - az - dz * t) < hw) return true;   // hw carries the surface index's 0.2 m margin
+    }
+    const S = this.S;
+    for (const ci of this.gCurb.query(x, z, 0)) {
+      const L = this.line(S.curbs[ci]), side = S.curbs[ci + 1], s0 = S.curbs[ci + 2] / 10, s1 = S.curbs[ci + 3] / 10;
+      const top = L.hw + (S.curbs[ci + 4] ? 2.57 : 0.17) + 0.1;
+      for (let k = 0; k + 1 < L.p.length; k++) {
+        const [px, pz] = L.p[k], [qx, qz] = L.p[k + 1], dx = qx - px, dz = qz - pz, l = Math.hypot(dx, dz) || 1e-6;
+        const t = ((x - px) * dx + (z - pz) * dz) / (l * l); if (t < -0.02 || t > 1.02) continue;
+        const s = L.cum[k] + t * l; if (s < s0 || s > s1) continue;
+        const off = ((x - px) * -dz + (z - pz) * dx) / l * side;
+        if (off > 0 && off < top) return true;
+      }
+    }
+    let wall = false;
+    this.g.collision.near(x, z, (p) => {
+      if (wall || !p.rec || p.removed || p.water || x < p.minx || x > p.maxx || z < p.minz || z > p.maxz) return;
+      if (pipRing(x, z, p.outer)) wall = true;
+    });
+    return wall;
+  }
+
   // ---------------------------------------------------------------- one curb run (+ parking lane and cars)
   curb(i, D, ST, put) {
     const S = this.S, ri = S.curbs[i], side = S.curbs[i + 1], s0 = S.curbs[i + 2] / 10, s1 = S.curbs[i + 3] / 10, park = S.curbs[i + 4];
@@ -1298,6 +1367,25 @@ export function parkingStrips(world) {
     out.push([f, 1.4]);
   }
   return out;
+}
+
+// Candidate moves for a bus stop, [across, along] in metres, cheapest first: across from 1.5 m towards the street to
+// 5.5 m back (back wins a tie), along the kerb up to 3 m either way (costing a little more than across, so a stop
+// first steps back off a cycle track, then sideways off a crosswalk).
+const STOP_MOVES = (() => {
+  const out = [];
+  for (let k = -12; k <= 44; k++) for (let j = -4; j <= 4; j++) out.push([-k * 0.125, j * 0.75]);
+  const cost = ([d, a]) => Math.abs(d) + 1.2 * Math.abs(a) + (d > 0 ? 0.01 : 0);
+  return out.sort((p, q) => cost(p) - cost(q));
+})();
+
+function pipRing(x, z, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, zi] = ring[i], [xj, zj] = ring[j];
+    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
 }
 
 const WHITE = new THREE.Color(1, 1, 1);

@@ -261,10 +261,87 @@ export function build(kit) {
     const sc = 0.96 + rnd() * 0.07;
     push(lists.bike, x, 0, z, yaw, sc, sc, sc, paint(), lean, rnd() < 0.62 ? CHROME : DARKP);
   };
+  // Kerb staples were laid out 1 m off the road ribbon's edge, but StreetLife builds the kerb out past a 2.4 m parking
+  // lane wherever the street has kerbside parking (world.street.curbs: road, side, s0, s1, parking), so on Green, Sixth
+  // and Wright those staples stood in the parking bays. Push each kerb row out until it is 0.85 m behind the back of
+  // the kerb StreetLife draws (road half width + 2.57 m with parking, + 0.17 m without): on the furniture strip, in
+  // line just behind the parking meters.
+  const kerbOut = (() => {
+    const St = kit.world && kit.world.street; if (!St || !St.curbs) return () => null;
+    const lines = new Map();
+    const lineOf = (ri) => {
+      let L = lines.get(ri); if (L) return L;
+      const r = kit.world.roads[ri], f = r[2];
+      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      for (let k = 0; k < f.length; k += 2) { const x = f[k], z = f[k + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+      L = { f, p: null, hw: r[1] / 20, bb: [x0 / 10 - 12, z0 / 10 - 12, x1 / 10 + 12, z1 / 10 + 12] }; lines.set(ri, L); return L;
+    };
+    let byRoad = null;   // road -> its curb runs, built on first use
+    return (x, z) => {
+      if (!byRoad) { byRoad = new Map(); for (let i = 0; i < St.curbs.length; i += 5) { const ri = St.curbs[i]; let a = byRoad.get(ri); if (!a) byRoad.set(ri, a = []); a.push(i); } }
+      let best = null;
+      for (const [ri, runs] of byRoad) {
+        const L = lineOf(ri), bb = L.bb;
+        if (x < bb[0] || x > bb[2] || z < bb[1] || z > bb[3]) continue;
+        if (!L.p) { L.p = []; for (let k = 0; k < L.f.length; k += 2) L.p.push([L.f[k] / 10, L.f[k + 1] / 10]); }
+        for (const i of runs) {
+          const side = St.curbs[i + 1], s0 = St.curbs[i + 2] / 10, s1 = St.curbs[i + 3] / 10, park = St.curbs[i + 4];
+          let cum = 0;
+          for (let k = 0; k + 1 < L.p.length; k++) {
+            const [ax, az] = L.p[k], [bx, bz] = L.p[k + 1], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1e-6;
+            const t = ((x - ax) * dx + (z - az) * dz) / (l * l), s = cum + t * l; cum += l;
+            if (t < 0 || t > 1 || s < s0 - 1.5 || s > s1 + 1.5) continue;
+            const nx = -dz / l * side, nz = dx / l * side, off = (x - ax) * nx + (z - az) * nz;
+            if (off <= 0 || off > L.hw + 8) continue;
+            const need = L.hw + (park ? 2.57 : 0.17) + 0.85 - off;
+            if (!best || need > best[0]) best = [need, nx, nz];
+          }
+        }
+      }
+      return best && best[0] > 0 ? [best[1] * best[0], best[2] * best[0]] : null;
+    };
+  })();
+  // hydrants (0.9 m clear) and parking meters (0.5 m) near a point: [x, z, clearance]
+  let furnGrid = null;
+  const kerbFurniture = (x, z, r) => {
+    const St = kit.world && kit.world.street, out = [];
+    if (!St) return out;
+    if (!furnGrid) {
+      furnGrid = new Map();
+      for (const [arr, cl] of [[St.hydrants, 0.9], [St.meters, 0.5]]) {
+        if (arr) for (let i = 0; i < arr.length; i += 3) {
+          const hx = arr[i] / 10, hz = arr[i + 1] / 10, k = Math.floor(hx / 20) * 65536 + Math.floor(hz / 20);
+          let a = furnGrid.get(k); if (!a) furnGrid.set(k, a = []); a.push([hx, hz, cl]);
+        }
+      }
+    }
+    for (let gx = Math.floor((x - r) / 20); gx <= Math.floor((x + r) / 20); gx++)
+      for (let gz = Math.floor((z - r) / 20); gz <= Math.floor((z + r) / 20); gz++)
+        for (const f of furnGrid.get(gx * 65536 + gz) || []) if (Math.abs(f[0] - x) < r && Math.abs(f[1] - z) < r) out.push(f);
+    return out;
+  };
   let nRows = 0;
   for (let i = 0; i < ROWS.length; i += 5) {
-    const x0 = ROWS[i] / 10, z0 = ROWS[i + 1] / 10, a = ROWS[i + 2] / 1000, n = ROWS[i + 3], code = ROWS[i + 4];
+    let x0 = ROWS[i] / 10, z0 = ROWS[i + 1] / 10;
+    const a = ROWS[i + 2] / 1000, n = ROWS[i + 3], code = ROWS[i + 4];
     const st = code & 3, turn = (code >> 2) & 1, src = (code >> 3) & 3, side = (code >> 5) & 3;
+    if (src === 2) {
+      const d = kerbOut(x0, z0);
+      if (d) {
+        x0 += d[0]; z0 += d[1];
+        // on the furniture strip now: slide along the kerb, if need be, clear of hydrants and meter posts
+        const c = Math.cos(a), s = Math.sin(a), half = (n - 1) * 1.15 + 0.95;
+        const clear = (ox, oz) => {
+          for (const [x, z, r] of kerbFurniture(ox, oz, half + 1.5)) {
+            const u = (x - ox) * c + (z - oz) * s, v = -(x - ox) * s + (z - oz) * c;
+            const du = Math.max(0, Math.abs(u) - half);
+            if (Math.hypot(du, v) < r) return false;
+          }
+          return true;
+        };
+        for (const k of [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8, 2.4, -2.4, 3, -3]) if (clear(x0 + c * k, z0 + s * k)) { x0 += c * k; z0 += s * k; break; }
+      }
+    }
     const c = Math.cos(a), s = Math.sin(a);
     const at = (u, v) => [x0 + u * c - v * s, z0 + u * s + v * c];
     const sp = turn ? 2.3 : SPACING[st];

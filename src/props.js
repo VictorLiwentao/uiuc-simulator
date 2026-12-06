@@ -47,8 +47,8 @@ export function buildProps(world, scene, quality, collision) {
     pts.forEach((p, i) => { o.position.set(p[0] / 10, 0, p[1] / 10); o.rotation.y = rotFn ? rotFn(p, i) : 0; o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
     m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); group.add(m); return m;
   };
-  const roadDir = nearestRoadAngles(world);
-  place(benchGeo(), world.props.bench, (p) => roadDir(p[0] / 10, p[1] / 10));
+  const benchYaw = benchYaws(world);
+  place(benchGeo(), world.props.bench, (p, i) => benchYaw[i]);
   place(lampGeo(), world.props.lamp, null);
   place(fountainGeo(), world.props.fountain, null);
   for (const p of world.props.lamp) collision.addCircle(p[0] / 10, p[1] / 10, 0.15, 4.5, 6);
@@ -57,29 +57,90 @@ export function buildProps(world, scene, quality, collision) {
   return { group };
 }
 
-// Benches and racks face along the nearest path.
-function nearestRoadAngles(world) {
-  const cell = 30, grid = new Map();
-  for (const [cls, , flat] of world.roads) {
-    if (cls < 3) continue;
-    for (let i = 0; i + 3 < flat.length; i += 2) {
-      const ax = flat[i] / 10, az = flat[i + 1] / 10, bx = flat[i + 2] / 10, bz = flat[i + 3] / 10;
-      const k = Math.floor((ax + bx) / 2 / cell) + ',' + Math.floor((az + bz) / 2 / cell);
-      let a = grid.get(k); if (!a) grid.set(k, a = []); a.push([ax, az, bx, bz]);
-    }
-  }
-  return (x, z) => {
-    let best = 1e9, ang = 0;
-    const gx = Math.floor(x / cell), gz = Math.floor(z / cell);
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-      const a = grid.get((gx + i) + ',' + (gz + j)); if (!a) continue;
-      for (const [ax, az, bx, bz] of a) {
-        const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
-        let t = ((x - ax) * dx + (z - az) * dz) / L2; t = Math.max(0, Math.min(1, t));
-        const px = ax + dx * t, pz = az + dz * t, d = Math.hypot(x - px, z - pz);
-        if (d < best) { best = d; ang = Math.atan2(px - x, pz - z); }
-      }
-    }
-    return ang + Math.PI;
+// Which way each OSM bench faces (rotation.y; the seat's front is local +z). A bench in a row (another bench within
+// 8 m) lines up with the row; it faces the walk the row runs along, or else away from the nearest building (the back
+// to the wall, looking out over the lawn or plaza, as along the curved walk in front of Grainger). A bench on its own
+// sits beside the nearest walk with its front to it (the back to the lawn); far from any walk, it backs onto the
+// nearest wall. Walks: every path class and street except steps and crossings. Segments are hashed into every cell
+// they cross, so a long straight walk is found from anywhere along it.
+function benchYaws(world) {
+  const pts = world.props.bench.map(p => [p[0] / 10, p[1] / 10]);
+  const C = 24;
+  const hash = () => {
+    const grid = new Map();
+    return {
+      add(s, pad) {
+        const [ax, az, bx, bz] = s;
+        for (let gx = Math.floor((Math.min(ax, bx) - pad) / C); gx <= Math.floor((Math.max(ax, bx) + pad) / C); gx++)
+          for (let gz = Math.floor((Math.min(az, bz) - pad) / C); gz <= Math.floor((Math.max(az, bz) + pad) / C); gz++) {
+            const k = gx * 65536 + gz; let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(s);
+          }
+      },
+      // nearest segment point: [edge distance (d - hw), px, pz, tx, tz] or null
+      near(x, z) {
+        let best = null, bd = 1e9;
+        const gx = Math.floor(x / C), gz = Math.floor(z / C);
+        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+          const a = grid.get((gx + i) * 65536 + gz + j); if (!a) continue;
+          for (const [ax, az, bx, bz, hw] of a) {
+            const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1e-6;
+            const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (L * L)));
+            const px = ax + dx * t, pz = az + dz * t, e = Math.hypot(x - px, z - pz) - hw;
+            if (e < bd) { bd = e; best = [e, px, pz, dx / L, dz / L]; }
+          }
+        }
+        return best;
+      },
+    };
   };
+  const walks = hash(), walls = hash();
+  for (const [cls, wdm, flat] of world.roads) {
+    if (cls === 6 || cls === 8) continue;
+    for (let i = 0; i + 3 < flat.length; i += 2) walks.add([flat[i] / 10, flat[i + 1] / 10, flat[i + 2] / 10, flat[i + 3] / 10, wdm / 20], 0);
+  }
+  // walls of the buildings near any bench (a 60 m cell of a bench or its neighbours)
+  const cells = new Set();
+  for (const [x, z] of pts) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) cells.add((Math.floor(x / 60) + i) * 65536 + Math.floor(z / 60) + j);
+  for (const b of world.b) {
+    const f = b[0]; if (typeof f[0] !== 'number') continue;
+    const n = f.length >> 1;
+    if (!cells.has(Math.floor(f[0] / 600) * 65536 + Math.floor(f[1] / 600))) continue;
+    for (let k = 0; k < n; k++) { const k2 = (k + 1) % n; walls.add([f[2 * k] / 10, f[2 * k + 1] / 10, f[2 * k2] / 10, f[2 * k2 + 1] / 10, 0], 0); }
+  }
+  const yaw = (fx, fz) => Math.atan2(fx, fz);
+  return pts.map(([x, z], i) => {
+    const walk = walks.near(x, z), wall = walls.near(x, z);
+    const toWalk = walk && Math.hypot(walk[1] - x, walk[2] - z) > 0.25 ? [walk[1] - x, walk[2] - z] : null;
+    const fromWall = wall && wall[0] < 30 && wall[0] > 0.05 ? [x - wall[1], z - wall[2]] : null;
+    // the row through this bench, if any
+    let n = 0, mx = 0, mz = 0;
+    const nb = [];
+    for (const [qx, qz] of pts) if (Math.abs(qx - x) < 8 && Math.abs(qz - z) < 8 && Math.hypot(qx - x, qz - z) < 8) { nb.push([qx, qz]); mx += qx; mz += qz; n++; }
+    if (n >= 2) {
+      mx /= n; mz /= n;
+      let sxx = 0, szz = 0, sxz = 0;
+      for (const [qx, qz] of nb) { sxx += (qx - mx) ** 2; szz += (qz - mz) ** 2; sxz += (qx - mx) * (qz - mz); }
+      const a = 0.5 * Math.atan2(2 * sxz, sxx - szz), rx = Math.cos(a), rz = Math.sin(a);
+      let nx = -rz, nz = rx;
+      // the row runs along a walk close by: face it; otherwise turn the backs to the nearest building
+      const along = walk && walk[0] < 3 && Math.abs(rx * walk[3] + rz * walk[4]) > 0.8;
+      const ref = along && toWalk ? toWalk : fromWall ? fromWall : toWalk;
+      if (ref && nx * ref[0] + nz * ref[1] < 0) { nx = -nx; nz = -nz; }
+      return yaw(nx, nz);
+    }
+    if (walk && walk[0] < 4) {
+      // beside a walk: long side along it, front to it (on the walk's centre line: back to the nearest wall)
+      let nx = -walk[4], nz = walk[3];
+      const ref = toWalk || fromWall;
+      if (ref && nx * ref[0] + nz * ref[1] < 0) { nx = -nx; nz = -nz; }
+      return yaw(nx, nz);
+    }
+    if (fromWall && wall[0] < 25) {
+      let nx = -wall[4], nz = wall[3];
+      if (nx * fromWall[0] + nz * fromWall[1] < 0) { nx = -nx; nz = -nz; }
+      return yaw(nx, nz);
+    }
+    if (toWalk) { let nx = -walk[4], nz = walk[3]; if (nx * toWalk[0] + nz * toWalk[1] < 0) { nx = -nx; nz = -nz; } return yaw(nx, nz); }
+    return 0;
+  });
 }

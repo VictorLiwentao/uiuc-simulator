@@ -511,7 +511,7 @@ export function build(kit) {
     for (const g of parts) L.paint.push(place(g, x, z, yaw));
     // the planting: a dark leafy mound, blossoms studded over its top and sides, a few trailing strands
     const cx0 = 0, cy0 = 4.52, cz0 = sd * L2;
-    const leafy = ball.clone().toNonIndexed(), lp = leafy.attributes.position;
+    const leafy = ball.index ? ball.clone().toNonIndexed() : ball.clone(), lp = leafy.attributes.position;
     for (let k = 0; k < lp.count; k++) { const f = 0.85 + rnd() * 0.3, y = lp.getY(k); lp.setXYZ(k, lp.getX(k) * f, y * f * (y < 0 ? 1.25 : 0.75), lp.getZ(k) * f); }
     leafy.computeVertexNormals(); L.paint.push(place(col(leafy.translate(cx0, cy0, cz0), '#2f5222'), x, z, yaw));
     const BLOOM = [['#e0287a', '#f4f2ee'], ['#c41e3a', '#f39ac0'], ['#7b3fa8', '#f4f2ee'], ['#ff5f8a', '#c41e3a']][p % 4];

@@ -443,8 +443,9 @@ export function storefrontAprons(world) {
   const shopsNear = (x, z) => { let n = 0; const gx = Math.floor(x / SG), gz = Math.floor(z / SG); for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) n += sgrid.get((gx + i) * 65536 + gz + j) || 0; return n; };
   for (let bi = 0; bi < world.b.length; bi++) {
     const b = world.b[bi]; if (typeof b[0][0] !== 'number') continue;
-    const A = world.arch[b[5]]; if (!A || NO_APRON.has(A.name)) continue;
-    const own = shopsOf.get(bi), o = ring(b[0]);
+    // a wall with a shopfront is a storefront whatever the building is filed as (Potbelly on Green is in a 'house')
+    const A = world.arch[b[5]], own = shopsOf.get(bi); if (!A || (!own && NO_APRON.has(A.name))) continue;
+    const o = ring(b[0]), mine = [];
     let cx = 0, cz = 0; for (const p of o) { cx += p[0]; cz += p[1]; } cx /= o.length; cz /= o.length;
     if (!own && shopsNear(cx, cz) < 4) continue;
     for (let i = 0; i < o.length; i++) {
@@ -463,7 +464,35 @@ export function storefrontAprons(world) {
       else if (front >= 1.2 && front <= 9.5) d = front;
       else continue;
       const q = [a, c, [c[0] + nx * d, c[1] + nz * d], [a[0] + nx * d, a[1] + nz * d]];
-      out.push({ a, b: c, nx, nz, d, flat: q.flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]) });
+      const ap = { a, b: c, nx, nz, d, flat: q.flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]) };
+      out.push(ap); mine.push([i, ap]);
+    }
+    // Pave round the building's outside corners: where two paved walls meet (or nearly, past a short chamfer wall), the
+    // square out to where their two kerbs meet was left as lawn, a green wedge on every street corner. Split along the
+    // diagonal from the building corner to the kerb corner, so each half carries its own wall's paving and kerb band.
+    for (let m = 0; m < mine.length && mine.length > 1; m++) {
+      const [ia, A1] = mine[m], [ib, B1] = mine[(m + 1) % mine.length];
+      let gap = 0, k = (ia + 1) % o.length;
+      const mid = [];
+      while (k !== ib) { const k2 = (k + 1) % o.length; gap += Math.hypot(o[k2][0] - o[k][0], o[k2][1] - o[k][1]); mid.push(o[k2]); k = k2; if (gap > 4) break; }
+      if (gap > 4) continue;
+      const tax = (A1.b[0] - A1.a[0]), taz = (A1.b[1] - A1.a[1]), la = Math.hypot(tax, taz), tbx = (B1.b[0] - B1.a[0]), tbz = (B1.b[1] - B1.a[1]), lb = Math.hypot(tbx, tbz);
+      const ux = tax / la, uz = taz / la, vx = tbx / lb, vz = tbz / lb, cr = ux * vz - uz * vx;
+      if (Math.abs(cr) < 0.35) continue;                                        // nearly straight on: the gap fill's business
+      const pA = [A1.b[0] + A1.nx * A1.d, A1.b[1] + A1.nz * A1.d], pB = [B1.a[0] + B1.nx * B1.d, B1.a[1] + B1.nz * B1.d];
+      // K = pA + s u = pB + t v
+      const rx = pB[0] - pA[0], rz = pB[1] - pA[1], sA = (rx * vz - rz * vx) / cr, tB = (rx * uz - rz * ux) / cr;
+      if (sA < -0.05 || tB > 0.05 || sA > 9 || tB < -9) continue;               // an inside corner, or a very sharp one
+      const K = [pA[0] + ux * sA, pA[1] + uz * sA];
+      const C0 = A1.b, chain = [C0, ...mid];             // the building's corner, round any chamfer to the next wall
+      if (inside(o, K[0], K[1]) || onStreet((C0[0] + K[0]) / 2, (C0[1] + K[1]) / 2) || onStreet(K[0] - (A1.nx + B1.nx) * 0.4, K[1] - (A1.nz + B1.nz) * 0.4)) continue;
+      const poly = [...chain, pB, K, pA];
+      out.push({
+        a: C0, b: C0, nx: A1.nx, nz: A1.nz, d: 0, corner: true,
+        // two halves: [ring, its wall's origin, along unit, outward normal, depth]
+        parts: [[[C0, K, pA], A1.a, [ux, uz], [A1.nx, A1.nz], A1.d], [[...chain, pB, K], B1.a, [vx, vz], [B1.nx, B1.nz], B1.d]],
+        flat: poly.flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]),
+      });
     }
   }
   // Pave the gaps between neighbouring storefronts on the same side of the street (passages, setbacks, the
@@ -473,11 +502,12 @@ export function storefrontAprons(world) {
     const tx = -A.nz, tz = A.nx, pa = A.a[0] * tx + A.a[1] * tz, pb = A.b[0] * tx + A.b[1] * tz;
     return pa < pb ? [A.a, A.b] : [A.b, A.a];
   });
-  for (let i = 0; i < n0; i++) for (const p of ends[i]) {
+  for (let i = 0; i < n0; i++) if (!out[i].corner) for (const p of ends[i]) {
     const k = Math.floor(p[0] / AG) * 65536 + Math.floor(p[1] / AG); (agrid.get(k) || agrid.set(k, []).get(k)).push(i);
   }
   for (let i = 0; i < n0; i++) {
     const A = out[i], tx = -A.nz, tz = A.nx, p1 = ends[i][1];
+    if (A.corner) continue;
     let best = -1, bestAlong = 14;
     const gx0 = Math.floor(p1[0] / AG), gz0 = Math.floor(p1[1] / AG);
     for (let gi = -1; gi <= 1; gi++) for (let gj = -1; gj <= 1; gj++) for (const j of agrid.get((gx0 + gi) * 65536 + gz0 + gj) || []) {
@@ -504,7 +534,139 @@ export function storefrontAprons(world) {
     const q = [p1, p0, [p0[0] + A.nx * d, p0[1] + A.nz * d], [p1[0] + A.nx * d, p1[1] + A.nz * d]];
     out.push({ a: p1, b: p0, nx: A.nx, nz: A.nz, d, gap: true, flat: q.flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]) });
   }
+  pavedVerges(world, out, inside);
   return out;
+}
+
+// Verges on shopping streets: where a block has no storefront of its own (a parking garage, a blank side wall, a
+// house among shops, a sidewalk set back from the kerb), the strip between StreetLife's kerb (road half width + 2.57 m
+// past a parking lane, + 0.17 m without) and the sidewalk, wall or apron behind it was still lawn: green stripes and
+// patches through Campustown's sidewalks. Wherever five or more storefronts lie within 40 m, and two within 50 m on
+// the same side of the street, pave that strip (up to 4 m wide) in pieces along each kerb run; quieter streets, and the
+// campus side of Wright Street, keep their grass verges.
+function pavedVerges(world, out, inside) {
+  const S = world.street; if (!S || !S.curbs || !S.shops) return;
+  const G = 20, hashAdd = (m, x0, z0, x1, z1, v) => {
+    for (let gx = Math.floor(x0 / G); gx <= Math.floor(x1 / G); gx++) for (let gz = Math.floor(z0 / G); gz <= Math.floor(z1 / G); gz++) {
+      const k = gx * 65536 + gz; let a = m.get(k); if (!a) m.set(k, a = []); a.push(v);
+    }
+  };
+  const cell = (m, x, z) => m.get(Math.floor(x / G) * 65536 + Math.floor(z / G));
+  // the kerb pieces on busy streets: [mx, mz, nx, nz, kb, pa (start on the kerb line), pb, run id]
+  const cand = [], lines = new Map(), want = new Set();
+  // only streets that pass within reach of a storefront are walked
+  const near = new Set();
+  for (const sh of S.shops) {
+    const gx = Math.floor((sh[0] + sh[2]) / 20 / G), gz = Math.floor((sh[1] + sh[3]) / 20 / G);
+    for (let u = -3; u <= 3; u++) for (let v = -3; v <= 3; v++) near.add((gx + u) * 65536 + gz + v);
+  }
+  const reach = (f) => {
+    for (let k = 0; k + 3 < f.length; k += 2) {
+      const ax = f[k] / 10, az = f[k + 1] / 10, bx = f[k + 2] / 10, bz = f[k + 3] / 10, n = Math.ceil(Math.hypot(bx - ax, bz - az) / G);
+      for (let j = 0; j <= n; j++) if (near.has(Math.floor((ax + (bx - ax) * j / n) / G) * 65536 + Math.floor((az + (bz - az) * j / n) / G))) return true;
+    }
+    return false;
+  };
+  // storefronts within 40 m of each 8 m cell's centre, splatted once
+  const dens = new Map();
+  for (const sh of S.shops) {
+    const x = (sh[0] + sh[2]) / 20, z = (sh[1] + sh[3]) / 20, gx = Math.floor(x / 8), gz = Math.floor(z / 8);
+    for (let u = -6; u <= 6; u++) for (let v = -6; v <= 6; v++) {
+      const cx = gx + u, cz = gz + v; if ((cx * 8 + 4 - x) ** 2 + (cz * 8 + 4 - z) ** 2 >= 1600) continue;
+      const k = cx * 65536 + cz; dens.set(k, (dens.get(k) || 0) + 1);
+    }
+  }
+  const busyAt = (x, z) => (dens.get(Math.floor(x / 8) * 65536 + Math.floor(z / 8)) || 0) >= 5;
+  // and at least two within 50 m on this side of the street (the far side of Wright is campus lawn, not Campustown)
+  const shopAt = new Map();
+  for (const sh of S.shops) { const x = (sh[0] + sh[2]) / 20, z = (sh[1] + sh[3]) / 20; hashAdd(shopAt, x, z, x, z, [x, z]); }
+  const ownSide = (x, z, nx, nz) => {
+    let n = 0;
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (const [sx, sz] of shopAt.get((Math.floor(x / G) + i) * 65536 + Math.floor(z / G) + j) || [])
+      if ((sx - x) ** 2 + (sz - z) ** 2 < 2500 && (sx - x) * nx + (sz - z) * nz > 1 && ++n >= 2) return true;
+    return false;
+  };
+  for (let i = 0; i < S.curbs.length; i += 5) {
+    const ri = S.curbs[i], side = S.curbs[i + 1], s0 = S.curbs[i + 2] / 10, s1 = S.curbs[i + 3] / 10, park = S.curbs[i + 4];
+    let L = lines.get(ri);
+    if (L === undefined) { const r = world.roads[ri]; L = reach(r[2]) ? { p: ring(r[2]), hw: r[1] / 20 } : null; lines.set(ri, L); }
+    if (!L) continue;
+    const kb = L.hw + (park ? 2.57 : 0.17);
+    let cum = 0;
+    for (let k = 0; k + 1 < L.p.length; k++) {
+      const [ax, az] = L.p[k], [bx, bz] = L.p[k + 1], l = Math.hypot(bx - ax, bz - az);
+      const a0 = Math.max(s0, cum), a1 = Math.min(s1, cum + l);
+      if (l > 1e-3 && a1 - a0 >= 0.5) {
+        const tx = (bx - ax) / l, tz = (bz - az) / l, nx = -tz * side, nz = tx * side, n = Math.ceil((a1 - a0) / 3);
+        for (let j = 0; j < n; j++) {
+          const sa = a0 + (a1 - a0) * j / n, sb = a0 + (a1 - a0) * (j + 1) / n, sm = (sa + sb) / 2;
+          const mx = ax + tx * (sm - cum), mz = az + tz * (sm - cum);
+          if (!busyAt(mx, mz) || !ownSide(mx, mz, nx, nz)) continue;
+          cand.push([mx, mz, nx, nz, kb, [ax + tx * (sa - cum), az + tz * (sa - cum)], [ax + tx * (sb - cum), az + tz * (sb - cum)], i * 4096 + k, j]);
+          const gx = Math.floor(mx / G), gz = Math.floor(mz / G);
+          for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) want.add((gx + u) * 65536 + gz + v);
+        }
+      }
+      cum += l;
+    }
+  }
+  if (!cand.length) return;
+  const wanted = (x0, z0, x1, z1) => {
+    for (let gx = Math.floor(x0 / G); gx <= Math.floor(x1 / G); gx++) for (let gz = Math.floor(z0 / G); gz <= Math.floor(z1 / G); gz++) if (want.has(gx * 65536 + gz)) return true;
+    return false;
+  };
+  // what the strip runs back to: a footway, a building wall, or a storefront apron (only near those pieces)
+  const walks = new Map(), blds = new Map(), aps = new Map();
+  for (const [cls, wdm, f] of world.roads) {
+    if (cls !== 3 && cls !== 4) continue;
+    for (let i = 2; i < f.length; i += 2) {
+      const sg = [f[i - 2] / 10, f[i - 1] / 10, f[i] / 10, f[i + 1] / 10, wdm / 20];
+      const x0 = Math.min(sg[0], sg[2]) - sg[4], z0 = Math.min(sg[1], sg[3]) - sg[4], x1 = Math.max(sg[0], sg[2]) + sg[4], z1 = Math.max(sg[1], sg[3]) + sg[4];
+      if (wanted(x0, z0, x1, z1)) hashAdd(walks, x0, z0, x1, z1, sg);
+    }
+  }
+  for (const b of world.b) {
+    const f = b[0]; if (typeof f[0] !== 'number') continue;
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (let k = 0; k < f.length; k += 2) { const x = f[k] / 10, z = f[k + 1] / 10; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    if (x1 - x0 < 400 && z1 - z0 < 400 && wanted(x0, z0, x1, z1)) hashAdd(blds, x0, z0, x1, z1, ring(f));
+  }
+  for (const A of out) {
+    if (A.corner) continue;
+    const xs = [A.a[0], A.b[0], A.a[0] + A.nx * A.d, A.b[0] + A.nx * A.d], zs = [A.a[1], A.b[1], A.a[1] + A.nz * A.d, A.b[1] + A.nz * A.d];
+    const x0 = Math.min(...xs), z0 = Math.min(...zs), x1 = Math.max(...xs), z1 = Math.max(...zs);
+    if (wanted(x0, z0, x1, z1)) hashAdd(aps, x0, z0, x1, z1, A);
+  }
+  const backstop = (x, z) => {
+    for (const [ax, az, bx, bz, hw] of cell(walks, x, z) || []) {
+      const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1e-9, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
+      if (Math.hypot(x - ax - dx * t, z - az - dz * t) < hw) return true;
+    }
+    for (const o of cell(blds, x, z) || []) if (inside(o, x, z)) return true;
+    for (const A of cell(aps, x, z) || []) {
+      const ux = A.b[0] - A.a[0], uz = A.b[1] - A.a[1], L = Math.hypot(ux, uz) || 1e-9, u = ((x - A.a[0]) * ux + (z - A.a[1]) * uz) / L, v = (x - A.a[0]) * A.nx + (z - A.a[1]) * A.nz;
+      if (u > 0 && u < L && v > -0.05 && v < A.d + 0.05) return true;
+    }
+    return false;
+  };
+  const push = (a, b, nx, nz, d) => {
+    const q = [a, b, [b[0] + nx * d, b[1] + nz * d], [a[0] + nx * d, a[1] + nz * d]];
+    out.push({ a, b, nx, nz, d, verge: true, flat: q.flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]) });
+  };
+  // pieces in order along each kerb; neighbours of about the same width join into one strip
+  let run = null, last = -1;
+  const flush = () => { if (run) push(run.a, run.b, run.nx, run.nz, run.d); run = null; };
+  for (const [mx, mz, nx, nz, kb, sa, sb, id, j] of cand) {
+    if (id !== last || !run || j !== run.j + 1) flush();
+    last = id;
+    let w = 0;
+    for (let t = 0.15; t <= 4; t += 0.25) if (backstop(mx + nx * (kb + t), mz + nz * (kb + t))) { w = t + 0.1; break; }
+    if (w < 0.4) { flush(); continue; }
+    const o = kb + w, pa = [sa[0] + nx * o, sa[1] + nz * o], pb = [sb[0] + nx * o, sb[1] + nz * o];
+    if (run && Math.abs(run.d - w) < 0.3) { run.b = [pb[0] - nx * (w - run.d), pb[1] - nz * (w - run.d)]; run.j = j; continue; }
+    flush(); run = { a: pa, b: pb, nx: -nx, nz: -nz, d: w, j };
+  }
+  flush();
 }
 
 // ---------------------------------------------------------------- lane pieces
@@ -547,6 +709,37 @@ function buildRoads(world, scene, TR) {
   // OSM crossing ribbons that sit on a forecourt walk, not on a street (no zebra there in real life):
   // the Illini Union's Green Street forecourt
   const NO_ZEBRA = [[-14, -290, 10, -275]];
+  // streets (cls 0-1) hashed in 32 m cells, for telling a street's cycle track from a path across campus
+  const SC = 32, sgrid = new Map();
+  for (const [cls, wdm, flat] of world.roads) {
+    if (cls > 1) continue;
+    for (let i = 0; i + 3 < flat.length; i += 2) {
+      const sg = [flat[i] / 10, flat[i + 1] / 10, flat[i + 2] / 10, flat[i + 3] / 10, wdm / 20];
+      for (let gx = Math.floor((Math.min(sg[0], sg[2]) - 10) / SC); gx <= Math.floor((Math.max(sg[0], sg[2]) + 10) / SC); gx++)
+        for (let gz = Math.floor((Math.min(sg[1], sg[3]) - 10) / SC); gz <= Math.floor((Math.max(sg[1], sg[3]) + 10) / SC); gz++) {
+          const key = gx * 65536 + gz; let a = sgrid.get(key); if (!a) sgrid.set(key, a = []); a.push(sg);
+        }
+    }
+  }
+  // most of the way runs alongside a street (within 7 m of its edge, and parallel to it)
+  const streetSide = (P) => {
+    let along = 0, total = 0;
+    for (let i = 1; i < P.length; i++) {
+      const [ax, az] = P[i - 1], [bx, bz] = P[i], L = Math.hypot(bx - ax, bz - az); if (L < 0.01) continue;
+      const tx = (bx - ax) / L, tz = (bz - az) / L, n = Math.max(1, Math.ceil(L / 4));
+      for (let j = 0; j < n; j++) {
+        const x = ax + (bx - ax) * (j + 0.5) / n, z = az + (bz - az) * (j + 0.5) / n;
+        total++;
+        for (const [sx, sz, ex, ez, shw] of sgrid.get(Math.floor(x / SC) * 65536 + Math.floor(z / SC)) || []) {
+          const dx = ex - sx, dz = ez - sz, l = Math.hypot(dx, dz) || 1e-6;
+          if (Math.abs(tx * dx + tz * dz) / l < 0.85) continue;
+          const t = Math.max(0, Math.min(1, ((x - sx) * dx + (z - sz) * dz) / (l * l)));
+          if (Math.hypot(x - sx - dx * t, z - sz - dz * t) < shw + 7) { along++; break; }
+        }
+      }
+    }
+    return total > 0 && along >= total * 0.6;
+  };
   for (const [cls, wdm, flat, , code, zones] of world.roads) {
     const raw = ring(flat);
     if (raw.length < 2) continue;
@@ -565,10 +758,14 @@ function buildRoads(world, scene, TR) {
     if (cls === 8 && zones === 0) continue;   // an unmarked crossing: nothing painted
     const pts = densify(TR, raw);
     if (pts.length < 2) continue;
-    ribbon(c, pts, hw, cls, LIFT[cls], TR, cls === 8 ? [-1, 0, zones || 1] : NO_LANE);
+    // cycleways: a track beside a street keeps its bike-lane paint (class 5); one out across lawns and quads is drawn
+    // as a plain campus path (class 12)
+    const k = cls === 5 && !streetSide(raw) ? 12 : cls;
+    ribbon(c, pts, hw, k, LIFT[cls], TR, cls === 8 ? [-1, 0, zones || 1] : NO_LANE);
   }
   // storefront aprons: one wide ribbon down the middle of each, its +1 side at the kerb
   for (const ap of storefrontAprons(world)) {
+    if (ap.corner) { cornerApron(add(`${Math.floor(ap.a[0] / CH)},${Math.floor(ap.a[1] / CH)}`), ap, 0.045, TR); continue; }
     const h = ap.d / 2, pts = densify(TR, [[ap.a[0] + ap.nx * h, ap.a[1] + ap.nz * h], [ap.b[0] + ap.nx * h, ap.b[1] + ap.nz * h]]);
     const c = add(`${Math.floor(pts[0][0] / CH)},${Math.floor(pts[0][1] / CH)}`); ribbon(c, pts, h, 11, 0.045, TR);
   }
@@ -676,6 +873,25 @@ function ribbon(c, pts, hw, cls, lift, TR = null, lane = NO_LANE) {
   // the material is double-sided, so winding does not matter
 }
 
+// A storefront apron's corner piece, in the apron ribbons' own terms (cls 11: along the wall, across from the wall's
+// centre line to +1 at the kerb), so its joints and kerb band run on from each wall's apron.
+function cornerApron(c, ap, lift, TR) {
+  const k = TR ? TR.k || 1 : 0;
+  for (const [poly, o, [ux, uz], [nx, nz], d] of ap.parts) {
+    const pts = poly.map(([x, z]) => new THREE.Vector2(x, z));
+    if (THREE.ShapeUtils.isClockWise(pts)) pts.reverse();
+    let tris; try { tris = THREE.ShapeUtils.triangulateShape(pts, []); } catch (e) { continue; }
+    const base = c.pos.length / 3;
+    for (const p of pts) {
+      const rx = p.x - o[0], rz = p.y - o[1], t = rx * nx + rz * nz;
+      const up = TR ? Math.max(0, gridH(TR, p.x, p.y) - TR.height(p.x, p.y)) * k : 0;
+      c.pos.push(p.x, lift + up, p.y);
+      c.road.push(rx * ux + rz * uz, (t - d / 2) / (d / 2), 11, d); c.lane.push(-1, 0, 0);
+    }
+    for (const t of tris) c.idx.push(base + t[0], base + t[1], base + t[2]);
+  }
+}
+
 function roadMaterial() {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   fogify(mat, (shader) => {
@@ -724,8 +940,26 @@ function roadMaterial() {
             if (ke > 1.0 || ke < 0.15) c = vec3(0.45, 0.43, 0.4);
           }
         } else if (k == 5) {
+          // a street's cycle track: asphalt, white edge lines and a stencilled bike and arrow every 40 m (each way on a
+          // two-way track, with its dashed yellow centre line)
           c = vec3(0.075, 0.075, 0.078) * (0.9 + 0.2 * fbm3(vRW.xz * 0.5));
-          float mid = step(abs(ax), 0.06) * step(0.5, fract(along / 4.0)); c = mix(c, vec3(0.7, 0.6, 0.1), mid * aa);
+          float wear = 0.82 + 0.18 * nz(vRW.xz * 3.1);
+          bool two = w > 1.9;
+          float pW = lcov(edge - 0.12, 0.05);
+          float pY = two ? lcov(ax, 0.05) * dashCov(along, 4.0, 2.0) : 0.0;
+          float lw = two ? w * 0.5 : w, sc = clamp(lw / 1.5, 0.55, 1.0);
+          float v = two ? (across > 0.0 ? ax - lw * 0.5 : lw * 0.5 - ax) : across * w * 0.5;
+          float u = mod(along - (two && across > 0.0 ? 20.0 : 0.0), 40.0) - 4.0;
+          float dir = two && across > 0.0 ? -1.0 : 1.0;
+          if (abs(u) < 4.0) pW += max(bikeGlyph(vec2(u * dir + 1.0, -v * dir) / (0.8 * sc) + vec2(0.0, -0.38)), arrowGlyph(vec2(u * dir - 1.8, v * dir) / (0.8 * sc)));
+          c = mix(c, vec3(0.66, 0.46, 0.07) * wear, clamp(pY, 0.0, 1.0) * 0.9 * aa);
+          c = mix(c, vec3(0.74, 0.74, 0.72) * wear, clamp(pW, 0.0, 1.0) * 0.88 * aa);
+        } else if (k == 12) {
+          // a bike path across campus: weathered, lighter asphalt with soft worn edges, no road paint
+          c = vec3(0.17, 0.168, 0.162) * (0.88 + 0.22 * fbm3(vRW.xz * 0.35));
+          c *= 0.94 + 0.1 * nz(vRW.xz * 6.0);
+          c *= 0.82 + 0.18 * smoothstep(0.0, 0.35, edge);
+          float seam = smoothstep(0.93, 0.98, nzs(vRW.xz * 0.7)); c *= 1.0 - 0.18 * seam;
         } else if (k == 7) {
           c = vec3(0.36, 0.31, 0.24) * (0.85 + 0.3 * nz(vRW.xz * 7.0));
         } else if (k == 8) {
@@ -746,8 +980,8 @@ function roadMaterial() {
         }
         // photo grain and relief: asphalt on streets and drives, cast concrete on walks
         vec3 rN = vec3(0.0);
-        if (uTexOn > 0.001 && (k <= 2 || k == 5 || k == 4 || k == 6 || k == 11)) {
-          bool asph = k <= 2 || k == 5;
+        if (uTexOn > 0.001 && (k <= 2 || k == 5 || k == 12 || k == 4 || k == 6 || k == 11)) {
+          bool asph = k <= 2 || k == 5 || k == 12;
           int L = asph ? 5 : 4;
           float tk = uTexOn * (asph ? 1.0 : 0.75);
           vec3 d = texDetail(vRW.xz, L);
@@ -758,7 +992,7 @@ function roadMaterial() {
           rN = vec3(nr.x, 0.0, -nr.y) * tk * (asph ? 0.9 : 0.6);
         }
         // plowed streets keep snow at the curbs; sidewalks are shovelled down the middle
-        float cover = k <= 2 ? 0.25 + 0.7 * (1.0 - smoothstep(0.0, 1.4, edge)) : (k == 4 || k == 6 || k == 11) ? 0.35 + 0.5 * (1.0 - smoothstep(0.0, 0.5, edge)) : k == 8 ? 0.3 : 0.9;
+        float cover = k <= 2 ? 0.25 + 0.7 * (1.0 - smoothstep(0.0, 1.4, edge)) : (k == 4 || k == 6 || k == 11 || k == 12) ? 0.35 + 0.5 * (1.0 - smoothstep(0.0, 0.5, edge)) : k == 8 ? 0.3 : 0.9;
         c = weatherSurface(c, rr, vRW.xz, 1.0, cover);
         diffuseColor.rgb = c;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rr;')
