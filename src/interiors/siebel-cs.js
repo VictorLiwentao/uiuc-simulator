@@ -153,7 +153,7 @@ export function build(ik, ctx) {
   const ALLG = new Set(['2317', '2319', '3317', '3319', '4317', '4319']);
 
   // ------------------------------------------------------------------ 2-D helpers
-  const pip = (x, z, R) => { let ins = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const [xi, zi] = R[i], [xj, zj] = R[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) ins = !ins; } return ins; };
+  const pip = (x, z, R) => { let ins = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const A = R[i], B = R[j], xi = A[0], zi = A[1], xj = B[0], zj = B[1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) ins = !ins; } return ins; };
   const area = (R) => { let a = 0; for (let i = 0; i < R.length; i++) { const p = R[i], q = R[(i + 1) % R.length]; a += p[0] * q[1] - q[0] * p[1]; } return a / 2; };
   const segD = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1e-9; const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2)); return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz); };
   const ringD = (x, z, R) => { let d = 1e9; for (let i = 0; i < R.length; i++) d = Math.min(d, segD(x, z, R[i], R[(i + 1) % R.length])); return d; };

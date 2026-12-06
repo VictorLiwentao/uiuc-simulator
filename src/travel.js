@@ -114,7 +114,8 @@ export class Travel {
     if (m === cur) { if (m === 'suit') I.pressed.add('KeyR'); else if (m === 'board' && !isTouch) this.coach('land', true); return; }   // (the suit's button again: Boosted, then off)
     const G = this.g.gadgets, suited = G && G.suit.on;
     if (m === 'suit') { if (suited) I.pressed.add(cur === 'board' ? 'KeyV' : 'KeyB'); else I.pressed.add('KeyR'); }   // putting it on steps off the bike or board
-    else if (m === 'foot') { if (cur === 'suit') I.pressed.add('KeyR'); else { I.pressed.add(cur === 'board' ? 'KeyV' : 'KeyB'); if (cur === 'board') this.learn('land'); if (suited) I.pressed.add('KeyR'); } }
+    // Walk takes the suit straight off (its key cycles suit, Boosted, off, so pressing it would only boost)
+    else if (m === 'foot') { if (cur === 'suit') G.setSuit(false); else { I.pressed.add(cur === 'board' ? 'KeyV' : 'KeyB'); if (cur === 'board') this.learn('land'); if (suited) G.setSuit(false); } }
     else I.pressed.add(m === 'bike' ? 'KeyB' : 'KeyV');
     if (!isTouch && this.g.state === 'play' && !document.pointerLockElement) { const r = this.g.renderer.domElement.requestPointerLock?.(); if (r && r.catch) r.catch(() => {}); }
   }

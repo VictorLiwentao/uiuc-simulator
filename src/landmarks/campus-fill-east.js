@@ -984,8 +984,8 @@ function goodwin(F, G, C, kit) {
         const ub = 4.3; F.fq(RED, fr, ub - 0.75, ub + 0.75, 3.9, 6.3, -0.01); F.fq(F.GL, fr, ub - 0.65, ub - 0.04, 4.0, 6.2, -0.02); F.fq(F.GL, fr, ub + 0.04, ub + 0.65, 4.0, 6.2, -0.02);
         F.fbox(C.dark, fr, ub - 0.95, ub + 0.95, 3.85, 3.95, -0.45, 0.0); F.fbox(C.dark, fr, ub - 0.95, ub + 0.95, 4.85, 4.92, -0.45, -0.38);
         for (let u = ub - 0.9; u <= ub + 0.91; u += 0.15) F.fq(C.dark, fr, u - 0.015, u + 0.015, 3.95, 4.85, -0.42);
-        // the cafe patio: tables and chairs on the sidewalk side
-        for (let k = 0; k < 3; k++) for (const dd of [-2.6]) {
+        // the cafe patio: tables and chairs under the awning, clear of the Goodwin Ave walk
+        for (let k = 0; k < 3; k++) for (const dd of [-1.2]) {
           const q = fr.P(1.6 + k * 2.4, 0, dd); F.cyl(C.dark, 0.38, 0.38, 0.04, q[0], 0.72, q[2], 10); F.cyl(C.dark, 0.04, 0.04, 0.72, q[0], 0, q[2], 6);
           for (const s of [-1, 1]) { const c = fr.P(1.6 + k * 2.4 + s * 0.65, 0, dd); F.boxr(C.dark, c[0], c[2], 0.42, 0.42, 0.42, 0.46, 0); F.boxr(C.dark, c[0], c[2], 0.05, 0.05, 0, 0.42, 0); }
           G.col(q[0], q[2], fr.d[0], fr.d[2], 1.9, 0.9, 0.8);

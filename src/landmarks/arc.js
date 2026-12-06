@@ -505,7 +505,7 @@ export function build(kit) {
     kit.collideWater(POOL);
     // the water: the game's rippling water, tinted pool-blue and see-through to the tiled floor
     const wm = waterMaterial();
-    wm.color.set('#3fb5c8'); wm.transparent = true; wm.opacity = 0.62; wm.depthWrite = false; wm.metalness = 0.15; wm.roughness = 0.1;
+    wm.color.set('#3fb5c8'); wm.transparent = true; wm.opacity = 0.62; wm.depthWrite = false; wm.metalness = 0.15; wm.roughness = 0.1; wm.forceSinglePass = true;   // flat water: one pass, not back-then-front
     const wg = new T.ShapeGeometry(new T.Shape(POOL.map(([x, z]) => new T.Vector2(x, -z))));
     wg.rotateX(-Math.PI / 2); wg.translate(0, DY - 0.1, 0);
     water = new T.Mesh(wg, wm); water.receiveShadow = true; water.renderOrder = 2; water.name = 'arc-pool';

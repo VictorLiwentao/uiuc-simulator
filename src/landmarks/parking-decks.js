@@ -83,8 +83,36 @@ export function build(kit) {
     // stair and lift towers at both ends of the longest edge, glazed on the outer face; the sign on the first
     const a = ring[li], b = ring[(li + 1) % n], len = longest, dx = (b[0] - a[0]) / len, dz = (b[1] - a[1]) / len, [nx, nz] = inward(a, dx, dz, len);
     const ry = -Math.atan2(dz, dx);
+    // a tower stands proud of the deck by default, but steps back into it where that would put it on a mapped
+    // street, path or sidewalk
+    const near = [];   // street, path and sidewalk segments around the two ends of this edge
+    for (const [cls, wdm, f] of kit.world.roads) {
+      if (cls > 5) continue;
+      for (let k = 0; k + 3 < f.length; k += 2) {
+        const ax = f[k] / 10, az = f[k + 1] / 10, bx = f[k + 2] / 10, bz = f[k + 3] / 10;
+        if (Math.max(ax, bx) < Math.min(a[0], b[0]) - 20 || Math.min(ax, bx) > Math.max(a[0], b[0]) + 20 || Math.max(az, bz) < Math.min(a[1], b[1]) - 20 || Math.min(az, bz) > Math.max(a[1], b[1]) + 20) continue;
+        near.push([ax, az, bx, bz, wdm / 20 + 0.5]);
+      }
+    }
+    const onWalk = (cx, cz) => {
+      for (const [ax, az, bx, bz, hw] of near) {
+        if (Math.max(ax, bx) < cx - 9 || Math.min(ax, bx) > cx + 9 || Math.max(az, bz) < cz - 9 || Math.min(az, bz) > cz + 9) continue;
+        const L = Math.hypot(bx - ax, bz - az), m = Math.max(1, Math.ceil(L / 0.5));
+        for (let i = 0; i <= m; i++) {
+          const qx = ax + (bx - ax) * i / m - cx, qz = az + (bz - az) * i / m - cz;
+          if (Math.abs(qx * dx + qz * dz) < 2.8 + hw && Math.abs(qx * nx + qz * nz) < 2.4 + hw) return true;
+        }
+      }
+      return false;
+    };
     for (const t of [0.06, 0.94]) {
-      const px = a[0] + dx * len * t - nx * 2.2, pz = a[1] + dz * len * t - nz * 2.2;
+      let out = 2.2;
+      for (const o of [2.2, 0, -2.5]) { out = o; if (!onWalk(a[0] + dx * len * t - nx * o, a[1] + dz * len * t - nz * o)) break; }
+      const px = a[0] + dx * len * t - nx * out, pz = a[1] + dz * len * t - nz * out;
+      if (out < 2.2) for (let k = spots.length - 1; k >= 0; k--) {   // no parked car inside a tower that stepped back into the deck
+        const qx = spots[k].x - px, qz = spots[k].z - pz;
+        if (Math.abs(qx * dx + qz * dz) < 4.2 && Math.abs(qx * nx + qz * nz) < 3.6) spots.splice(k, 1);
+      }
       G.conc.push(tint(kit.box(5.6, top + 3.4, 4.8, px, 0, pz, ry), '#cfcbc1'));
       G.glass.push(kit.box(3.6, top + 2.2, 0.2, px - nx * 2.45, 0.6, pz - nz * 2.45, ry));
       kit.collideBox(px, pz, 5.6, 4.8, Math.atan2(dz, dx), top + 3.4);

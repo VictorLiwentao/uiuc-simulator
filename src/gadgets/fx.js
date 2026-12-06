@@ -84,7 +84,7 @@ export class GadgetFX {
   }
   // ---------------------------------------------------------------- rings
   ring(x, y, z, r1 = 8, life = 0.5, color = '#ffffff') {
-    const m = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6, depthWrite: false, fog: false, side: THREE.DoubleSide }));
+    const m = new THREE.Mesh(this.ringGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true }));
     m.position.set(x, y, z); m.scale.setScalar(0.3); m.renderOrder = 5; this.g.scene.add(m);
     this.rings.push({ m, t: 0, life, r1 });
   }

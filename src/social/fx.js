@@ -148,13 +148,13 @@ export function checkpointRing(radius, color = '#ff7a2a') {
   const g = new THREE.Group(); g.name = 'social-cp';
   const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.95, toneMapped: false, fog: false, depthWrite: false }));
   m.scale.set(radius, radius, radius * 2.2); g.add(m);
-  const inner = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.97, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.12, side: THREE.DoubleSide, toneMapped: false, depthWrite: false }));
+  const inner = new THREE.Mesh(new THREE.CircleGeometry(radius * 0.97, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.12, side: THREE.DoubleSide, toneMapped: false, depthWrite: false, forceSinglePass: true }));
   g.add(inner); g.userData.ring = m; g.userData.disc = inner;
   return g;
 }
 // a flat ground ring marking an arena (tag) or a start pad
 export function groundRing(radius, color = '#ff7a2a', width = 0.5) {
-  const m = new THREE.Mesh(new THREE.RingGeometry(radius - width, radius, Math.max(48, radius * 2 | 0)), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+  const m = new THREE.Mesh(new THREE.RingGeometry(radius - width, radius, Math.max(48, radius * 2 | 0)), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true }));
   m.rotation.x = -Math.PI / 2; m.position.y = 0.06; m.renderOrder = 2; m.name = 'social-arena';
   return m;
 }
@@ -164,10 +164,10 @@ export function beam(color = '#ff7a2a', h = 30, r = 0.45) {
   const cols = new Float32Array(geo.attributes.position.count * 4), c = new THREE.Color(color);
   for (let i = 0; i < geo.attributes.position.count; i++) { const t = (geo.attributes.position.getY(i) + h / 2) / h; cols.set([c.r, c.g, c.b, 0.6 * (1 - t)], i * 4); }
   geo.setAttribute('color', new THREE.BufferAttribute(cols, 4));
-  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }));
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, forceSinglePass: true }));   // one colour: a single draw looks the same
   m.position.y = h / 2; m.name = 'social-beam';
   const g = new THREE.Group(); g.add(m);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.4, 36), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.4, 36), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.07; g.add(ring); g.userData.ring = ring;
   return g;
 }

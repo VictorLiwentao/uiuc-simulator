@@ -35,16 +35,17 @@ export class Collision {
   }
   near(x, z, fn) {
     const c = this.cell, gx = Math.floor(x / c), gz = Math.floor(z / c);
-    const seen = this._seen || (this._seen = new Set()); seen.clear();
+    // de-duplicate with a per-query stamp on each poly (a Set's clear() reallocates its table on every call)
+    const q = this._q = (this._q || 0) + 1;
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
       const a = this.grid.get((gx + i) * 100003 + gz + j); if (!a) continue;
-      for (const id of a) { if (seen.has(id)) continue; seen.add(id); fn(this.polys[id], id); }
+      for (let k = 0; k < a.length; k++) { const id = a[k], p = this.polys[id]; if (p._q === q) continue; p._q = q; fn(p, id); }
     }
   }
   static pip(x, z, ring) {
     let inside = false;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const [xi, zi] = ring[i], [xj, zj] = ring[j];
+      const a = ring[i], b = ring[j], xi = a[0], zi = a[1], xj = b[0], zj = b[1];   // (indexing: destructuring allocated iterators here)
       if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
     }
     return inside;
@@ -66,16 +67,16 @@ export class Collision {
       let moved = false;
       this.near(x, z, (p) => {
         if (y > p.h - 0.2 || !this.blocks(p, x, z) || x < p.minx - r || x > p.maxx + r || z < p.minz - r || z > p.maxz + r) return;
-        const rings = [p.outer, ...p.holes];
         const ins = Collision.pip(x, z, p.outer) && !p.holes.some(h => Collision.pip(x, z, h));
         let best = 1e9, bx = 0, bz = 0;
-        for (const ring of rings) {
+        for (let ri = -1; ri < p.holes.length; ri++) {
+          const ring = ri < 0 ? p.outer : p.holes[ri];
           for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-            const [ax, az] = ring[j], [cx, cz] = ring[i];
+            const A = ring[j], C = ring[i], ax = A[0], az = A[1], cx = C[0], cz = C[1];
             const dx = cx - ax, dz = cz - az; const L2 = dx * dx + dz * dz || 1e-9;
             let t = ((x - ax) * dx + (z - az) * dz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
             const px = ax + t * dx, pz = az + t * dz;
-            const d = Math.hypot(x - px, z - pz);
+            const ex = x - px, ez = z - pz, d = Math.sqrt(ex * ex + ez * ez);
             if (d < best) { best = d; bx = px; bz = pz; }
           }
         }

@@ -85,6 +85,8 @@ function ext(bone, y, axis, sign, def) {
 
 export class Suit {
   constructor() { this.on = false; this.saved = []; this.added = []; this.M = null; this.char = null; }
+  // both looks' materials, made ahead (the game compiles their shaders while it loads; see Gadgets.warm)
+  warm() { this.M = this.M || mats(false); this.MB = this.MB || mats(true); return [...Object.values(this.M), ...Object.values(this.MB)]; }
   under(o, root) { for (let p = o; p; p = p.parent) if (p === root) return true; return false; }
   dress(char, lamp, boosted = this.boosted) {
     if (this.char) this.undress();

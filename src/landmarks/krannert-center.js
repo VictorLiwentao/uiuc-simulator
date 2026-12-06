@@ -93,7 +93,8 @@ export function build(kit) {
   }
   // stairs: three flights of eight risers with two landings, between concrete cheek walls
   function stair(z0, z1, rails) {
-    const RISE = PL / 24, RUN = 0.38, LAND = 1.8, XT = 306;
+    // tread and landings sized so the foot of the stair (x ~296) stops at the back of the Goodwin Ave sidewalk
+    const RISE = PL / 24, RUN = 0.30, LAND = 1.35, XT = 306;
     let x = XT, y = PL;
     for (let f = 0; f < 3; f++) {
       for (let s = 0; s < 8; s++) {
@@ -219,17 +220,18 @@ export function build(kit) {
   for (const x of [318.5, 321.5]) { C.push(kit.cyl(0.05, 0.09, 13.5, x, PL, -48.2, 8, true)); C.push(kit.cyl(0.11, 0.11, 0.18, x, PL + 13.5, -48.2, 8)); }
 
   // ---------------------------------------------------------------- east roof deck over the garage, with planters
-  const east = [[380.5, -155.5], [455, -155.5], [455, 7], [387.8, 7], [387.8, -16], [386.5, -136.5], [380.5, -136.5]];
+  const EX = 453.4;   // east edge: the deck stops at the walk along its east side
+  const east = [[380.5, -155.5], [EX, -155.5], [EX, 7], [387.8, 7], [387.8, -16], [386.5, -136.5], [380.5, -136.5]];
   C.push(kit.extrude(east, 0, ED));
   kit.collidePoly(east, ED + 1);
-  railRing([[380.5, -155.5], [455, -155.5], [455, 7], [387.8, 7]], ED, false);
+  railRing([[380.5, -155.5], [EX, -155.5], [EX, 7], [387.8, 7]], ED, false);
   for (const [x0, x1, z0, z1] of [[436.5, 452, -114, -101], [436.5, 452, -133.5, -120.5], [436.5, 452, -154, -141], [436.5, 452, -48, -35],
     [436.5, 452, -28, -15], [436.5, 452, -7.5, 5.5], [390.5, 413.5, -125, -111], [390.5, 413.5, -37, -23], [389.5, 405, -154, -147.5],
     [409.5, 425.5, -154, -147.5], [390, 407, -0.5, 5.8], [412.5, 427, -0.5, 5.6]]) {
     bx(x0, x1, ED - 0.02, ED + 0.5, z0, z1, C);
     bx(x0 + 0.25, x1 - 0.25, ED + 0.5, ED + 0.62, z0 + 0.25, z1 - 0.25, V);
   }
-  for (const z of [-95, -40]) for (let s = 0; s < 7; s++) C.push(kit.box(0.32 * (7 - s), ED * (s + 1) / 7, 3, 455 + 0.16 * (7 - s), 0, z));
+  for (const z of [-95, -40]) for (let s = 0; s < 7; s++) C.push(kit.box(0.32 * (7 - s), ED * (s + 1) / 7, 3, EX + 0.16 * (7 - s), 0, z));
 
   // ---------------------------------------------------------------- materials and meshes
   // one brick material: warm brown-red brick pavers at plaza level, fading to the dark red-brown wall brick 0.5 m up

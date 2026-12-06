@@ -47,6 +47,21 @@ if (TERRAIN) installTerrainShaders();
 const setLoad = (f, m) => window.__setLoad && window.__setLoad(f, m);
 const yieldFrame = () => new Promise(r => requestAnimationFrame(() => r()));
 
+function dropArray() { this.array = new this.array.constructor(0); }
+function releaseLandmarkArrays(list, T) {
+  for (const l of list) {
+    if (!l.object) continue;
+    l.object.traverse(o => {
+      if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || !o.geometry) return;
+      if (o.userData && Object.keys(o.userData).length) return;            // animated or module-driven: leave alone
+      for (const [k, a] of Object.entries(o.geometry.attributes)) {
+        if (k === 'position' || a.isInterleavedBufferAttribute || a.usage === T.DynamicDrawUsage) continue;
+        if (a.onUploadCallback === T.BufferAttribute.prototype.onUploadCallback) a.onUpload(dropArray);
+      }
+    });
+  }
+}
+
 async function boot() {
   const canvas = document.getElementById('gl');
   const quality = initialQuality();
@@ -85,11 +100,17 @@ async function boot() {
   setLoad(0.9, 'Setting out benches and lamps…'); await yieldFrame();
   const props = buildProps(world, scene, quality, collision);
   setLoad(0.92, 'Carving the landmarks…'); await yieldFrame();
-  const landmarks = await buildLandmarks({ THREE, scene, world, buildings, collision, U });
+  const landmarks = await buildLandmarks({ THREE, scene, world, buildings, collision, U, onProgress: (f) => setLoad(0.92 + f * 0.05, `Carving the landmarks… ${Math.round(f * 100)}%`) });
   if (world._lmTrees) trees.addExtra(world._lmTrees);
-  for (const l of landmarks.list) tagWindows(l.object);   // which glass is a window, so it can light up at night
-  if (!params.has('noweld')) {   // index shared corners: same look, less vertex work (see weld.js)
-    landmarks.weld = weldLandmarks(landmarks.list);
+  setLoad(0.97, 'Lighting the windows…'); await yieldFrame();
+  // which glass is a window, so it can light up at night; then index shared corners: same look, less vertex work (see
+  // weld.js). Both in slices, so the page stays responsive.
+  let tSlice = performance.now();
+  const breathe = async () => { if (performance.now() - tSlice > 80) { await yieldFrame(); tSlice = performance.now(); } };
+  for (const l of landmarks.list) { tagWindows(l.object); await breathe(); }
+  if (!params.has('noweld')) {
+    landmarks.weld = { meshes: 0, verts: 0, saved: 0, ms: 0 };
+    for (const l of landmarks.list) { const w = weldLandmarks([l]); for (const k in w) landmarks.weld[k] += w[k]; await breathe(); }
     for (const m of buildings.group.children) if (m.isMesh && !m.isInstancedMesh) landmarks.weld.saved += weldGeometry(m.geometry);
     if (ground.paved) landmarks.weld.saved += weldGeometry(ground.paved.geometry);
   }
@@ -114,6 +135,10 @@ async function boot() {
     if (acts.state.heard >= 20 && !acts.isDone('overheard')) acts.done('overheard', 'Campus eavesdropper', 'Twenty overheard conversations: you now know more about CS 225 than some people taking it.');
   };
   const grass = game.grass = new Grass(game);
+  // The grass mask (just above) was the last reader of the landmarks' colours and normals: once each static mesh is on
+  // the GPU, drop its CPU copy of everything but positions and the index (still used by the roof-height rays). ~250 MB
+  // less JS memory, which phones need. (A lost GL context reloads the page, so nothing has to be re-uploaded.)
+  if (!params.has('keepcpu')) releaseLandmarkArrays(landmarks.list, THREE);
   if (scaler.attach(game)) resize();
   const spawns = game.spawns = new Spawns(game);
   game.surface = new Surface(game);
@@ -241,6 +266,10 @@ async function boot() {
   game.sim = sim;
   if (DEV) window.sim = sim;
 
+  // compile every material's shader before the first frame (in parallel where the browser can): otherwise the first
+  // frame does it all at once and the page freezes for a second or more just as the title appears
+  setLoad(0.99, 'Warming up…'); await yieldFrame();
+  try { if (renderer.compileAsync) await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 5000))]); } catch (e) { /* the first frame will compile what is left */ }
   setLoad(1, 'Ready');
   // photo textures: streamed after the start (tests and snapshots wait for them)
   if (params.has('snap')) await loadTextures(renderer, true); else loadTextures(renderer);

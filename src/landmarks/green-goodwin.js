@@ -485,13 +485,13 @@ export function build(kit) {
       paint(MT, '#8c8f90'); cyl(MT, 0.04, 0.06, 3.0, 17.5, BH + 2.6, -3, 6); }
     hvac(26, -6, 3, 2.4, 1.4, BH - 0.12); hvac(4, 0, 2.4, 2, 1.1, BH - 0.12);
     solid(rr(gx0, gx1, gz0, gz1), BH);
-    // one-storey service annex on the Lincoln side (2021 photo)
-    { const a = faces(BX1, BX1 + 4.8, -1.0, 5.8); paint(BR, '#d3c6ae');
+    // one-storey service annex on the Lincoln side (2021 photo); 2.6 m deep so it stops at the back of the sidewalk
+    { const AD = 2.6, a = faces(BX1, BX1 + AD, -1.0, 5.8); paint(BR, '#d3c6ae');
       const holes = [{ u: 2.4, w: 1.0, y0: 0, y1: 2.2, D: 0.12 }];
       wall(a.E.fr, 0, a.E.L, 0, 3.4, holes); wall(a.S.fr, 0, a.S.L, 0, 3.4, []); wall(a.N.fr, 0, a.N.L, 0, 3.4, []);
-      roof(rr(BX1, BX1 + 4.8, -1.0, 5.8), 3.4, '#cfcbc2');
+      roof(rr(BX1, BX1 + AD, -1.0, 5.8), 3.4, '#cfcbc2');
       paint(MT, '#7f8282'); dbox(MT, a.E.fr, 5.2, 1.2, 1.4, 1.1, -0.5, 0.0);
-      solid(rr(BX1, BX1 + 4.8, -1.0, 5.8), 3.4); }
+      solid(rr(BX1, BX1 + AD, -1.0, 5.8), 3.4); }
 
     // ---- grounds: monument sign, low brick walls, hedges, trees
     { const sx = 8.5, sz = 18.5, fr = frame(sx - 1.4, sz, 0, 1);

@@ -5,6 +5,7 @@
 // in five meshes: one BatchedMesh of props, one merged dressing mesh, display windows, flat curb strips and wires.
 import * as THREE from 'three';
 import { raisedStrip } from './surface.js';
+import { fixKerbParking } from './ground.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fogify } from './env.js';
 import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
@@ -756,6 +757,7 @@ export class StreetLife {
     this.g = game;
     const S = game.world.street;
     if (!S) { this.off = true; return; }
+    fixKerbParking(game.world);
     this.S = S;
     const q = game.quality.key;
     this.R = q === 'high' ? 230 : q === 'medium' ? 180 : 130;
@@ -816,7 +818,14 @@ export class StreetLife {
       this.gCurb.addBox(x0, z0, x1, z1, i);
     }
     this.gPow = new Grid(96);
-    S.power.forEach((ln, i) => { for (let k = 1; k < ln.length; k += 2) this.gPow.add(ln[k] / 10, ln[k + 1] / 10, i); });
+    S.power.forEach((ln, i) => {
+      for (let k = 1; k < ln.length; k += 2) {
+        const x = ln[k] / 10, z = ln[k + 1] / 10; this.gPow.add(x, z, i);
+        if (k + 3 >= ln.length) continue;   // and along long spans, which get poles in between (powerLine)
+        const bx = ln[k + 2] / 10, bz = ln[k + 3] / 10, n = Math.floor(Math.hypot(bx - x, bz - z) / 48);
+        for (let j = 1; j <= n; j++) this.gPow.add(x + (bx - x) * j / (n + 1), z + (bz - z) * j / (n + 1), i);
+      }
+    });
     // building rings for snapping shop frontages exactly onto the wall
     this.hidden = new Set(LANDMARK_IDS);
     this.W = W;
@@ -933,10 +942,12 @@ export class StreetLife {
       let fit = this.stopFit(i, x, z, ux, uz, shelter);
       if (fit === null && shelter) { shelter = false; fit = this.stopFit(i, x, z, ux, uz, false); }
       if (fit !== null) { x += ux * fit[0] + ax * fit[1]; z += uz * fit[0] + az * fit[1]; }
+      const furniture = fit !== null;   // no clear spot for a shelter or a bench: the stop is just its sign
       const sg = this.stopFit(i, x + ax * 2.2 + ux * 0.4, z + az * 2.2 + uz * 0.4, ux, uz, -1) || [0, 0];   // the sign post, by the rest
       const gx = x + ax * (2.2 + sg[1]) + ux * (0.4 + sg[0]), gz = z + az * (2.2 + sg[1]) + uz * (0.4 + sg[0]);
       put('busSign', gx, 0, gz, yawTo(ax, az));
       coll('bs' + i, () => col.addCircle(gx, gz, 0.07, 3, 6));
+      if (!furniture) continue;
       if (shelter) {
         const sx = x - ux * 0.7, sz = z - uz * 0.7, th = yawTo(ux, uz);
         put('shelter', sx, 0, sz, th, this.tmpC.setRGB(0, 0, h2(i, 6) < 0.5 ? 1 : 0).clone());
@@ -959,7 +970,11 @@ export class StreetLife {
     }
     yield;
     // ---- utility poles and wires
-    for (const li of this.gPow.query(fx, fz, R)) this.power(li, put, wires, near);
+    for (const li of this.gPow.query(fx, fz, R)) {
+      const fresh = !(this.powC && this.powC.has(li));
+      this.power(li, put, wires, near);
+      if (fresh) yield;   // a line's first clean-up (powerLine) can take a few ms
+    }
     yield;
 
     // ---- commit
@@ -1163,11 +1178,14 @@ export class StreetLife {
         const heads = hwF >= 5 ? [len - 0.5, len * 0.45 + 0.6] : [len - 0.5];
         for (const dA of heads) put('sigHead', px + ax * dA, 6.27, pz + az * dA, face, sig(l.g));
         put('sigHead', px - tx * 0.25, 4.3, pz - tz * 0.25, face, sig(l.g));
-        if (cross) this.blade(D, keep, this.S.names[cross.nm], px + ax * 1.3, pz + az * 1.3, ax, az, 6.0, 1.7, 0.3, 0.85);
+        // the name sign hangs from the arm (its top against the arm's underside, 6.35 m less its radius)
+        if (cross) this.blade(D, keep, this.S.names[cross.nm], px + ax * 1.3, pz + az * 1.3, ax, az, 6.11, 1.7, 0.3, 0.85);
       } else {
         put('sigPed', px, 0, pz, 0, poleC);
         put('sigHead', px, 4.6, pz, face, sig(l.g));
-        if (cross) this.blade(D, keep, this.S.names[cross.nm], px, pz, -rx, -rz, 3.8, 0.95, 0.17, 0.0);
+        // the name blade sticks out from the post below the head (3.48-4.6 m) and above the walk heads (to 3.05 m): it
+        // was centred on the post at 3.8 m, through the signal head and floating over the 3.5 m post's top
+        if (cross) this.blade(D, keep, this.S.names[cross.nm], px, pz, -rx, -rz, 3.27, 0.95, 0.17, 0.95 / 2 + 0.07);
       }
       // pedestrian heads on the pole: one for crossing this leg's road (walk with the cross street phase)
       put('pedHead', px - rx * 0.18, 3.05, pz - rz * 0.18, yawTo(rx, rz) + Math.PI, sig(1 - l.g));
@@ -1199,7 +1217,7 @@ export class StreetLife {
     }
     else { for (let lx = -0.95; lx <= 0.951; lx += 0.38) for (const lz of [-0.85, -0.55, -0.25]) pts.push([lx, lz]); pts.push([-1.6, -0.3]); }
     const free = (sh, al) => {
-      for (const [lx, lz] of pts) if (this.stopBlocked(x + ax * (lx + al) + ux * (lz + sh), z + az * (lx + al) + uz * (lz + sh))) return false;
+      for (const [lx, lz] of pts) if (this.stopBlocked(x + ax * (lx + al) + ux * (lz + sh), z + az * (lx + al) + uz * (lz + sh), true)) return false;
       return true;
     };
     let fit = null;
@@ -1207,11 +1225,13 @@ export class StreetLife {
     memo.set(key, fit);
     return fit;
   }
-  stopBlocked(x, z) {
+  // foot: also keep off mapped sidewalks and paths (footways, steps, gravel paths: classes 4, 6, 7). A shelter on the
+  // sidewalk left walkers no way past (one was wedged against a wall, 1.3 m from it), and a sign post mid-walk stopped them.
+  stopBlocked(x, z, foot = false) {
     const sf = this.g.surface;
     const segs = sf && sf.grid.get(Math.floor(x / sf.C) + ',' + Math.floor(z / sf.C));
     if (segs) for (const [ax, az, bx, bz, hw, cls] of segs) {
-      if (cls > 2 && cls !== 5 && cls !== 8) continue;
+      if (cls > 2 && cls !== 5 && cls !== 8 && !(foot && (cls === 4 || cls === 6 || cls === 7))) continue;
       const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
       const t = clamp(((x - ax) * dx + (z - az) * dz) / L2, 0, 1);
       if (Math.hypot(x - ax - dx * t, z - az - dz * t) < hw) return true;   // hw carries the surface index's 0.2 m margin
@@ -1289,9 +1309,59 @@ export class StreetLife {
   }
 
   // ---------------------------------------------------------------- utility poles and wires
+  // A pole line as drawn, worked out once: the map's distribution lines often skip poles (spans of 80 to 360 m that
+  // sagged into rooftops and ran diagonally across blocks), so those spans get wood poles about every 42 m where the
+  // ground is clear; a pole inside a building is dropped, and a span that would pass through a building (or is still
+  // over 90 m) is not strung. Returns { P: [[x, z, keep]], ok: [strung span k -> k+1] }.
+  powerLine(li) {
+    const C = this.powC || (this.powC = new Map());
+    let L = C.get(li); if (L) return L;
+    const ln = this.S.power[li], kind = ln[0], col = this.g.collision, sf = this.g.surface, trees = this.g.trees;
+    const inBld = (x, z, minH) => {
+      let hit = false;
+      col.near(x, z, (p) => {
+        if (hit || p.removed || p.water || !(p.rec || p.src) || p.h < minH || x < p.minx || x > p.maxx || z < p.minz || z > p.maxz) return;
+        if (pipRing(x, z, p.outer) && !(p.holes && p.holes.some(h => pipRing(x, z, h)))) hit = true;
+      });
+      return hit;
+    };
+    const clear = (x, z) => {
+      if (inBld(x, z, 0) || inBld(x + 0.6, z, 0) || inBld(x - 0.6, z, 0) || inBld(x, z + 0.6, 0) || inBld(x, z - 0.6, 0)) return false;
+      if (sf && sf.road(x, z, -0.6) >= 0) return false;   // off streets, paths and their verges' edges
+      let tree = false; if (trees) trees.forEachNear(x, z, 2, (tx, tz) => { if (Math.hypot(tx - x, tz - z) < 1.8) tree = true; });
+      return !tree;
+    };
+    const raw = []; for (let k = 1; k < ln.length; k += 2) raw.push([ln[k] / 10, ln[k + 1] / 10]);
+    const P = [];
+    for (let k = 0; k < raw.length; k++) {
+      P.push(raw[k]);
+      if (kind || k + 1 >= raw.length) continue;
+      const [ax, az] = raw[k], [bx, bz] = raw[k + 1], len = Math.hypot(bx - ax, bz - az);
+      if (len <= 80) continue;
+      const n = Math.ceil(len / 42);
+      for (let j = 1; j < n; j++) for (const d of [0, 4, -4, 8, -8]) {
+        const t = j / n + d / len, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+        if (clear(x, z)) { P.push([x, z]); break; }
+      }
+    }
+    const keep = P.map(([x, z]) => !inBld(x, z, 0));
+    const offs = kind ? [-2.3, 0, 2.3] : [-1.05, 0, 1.05], minH = kind ? 12 : 2.5;
+    const ok = [];
+    for (let k = 0; k + 1 < P.length; k++) {
+      const [ax, az] = P[k], [bx, bz] = P[k + 1], len = Math.hypot(bx - ax, bz - az) || 1e-6;
+      let good = keep[k] && keep[k + 1] && len <= (kind ? 400 : 90);
+      const px = (bz - az) / len, pz = -(bx - ax) / len, n = Math.ceil(len / 0.8);
+      for (let j = 1; good && j < n; j++) {
+        const t = j / n; if (t * len < 0.6 || (1 - t) * len < 0.6) continue;
+        for (const o of offs) if (inBld(ax + (bx - ax) * t + px * o, az + (bz - az) * t + pz * o, minH)) { good = false; break; }
+      }
+      ok.push(good);
+    }
+    L = { P: P.map((p, k) => [p[0], p[1], keep[k]]), ok };
+    C.set(li, L); return L;
+  }
   power(li, put, wires, near) {
-    const ln = this.S.power[li], kind = ln[0];
-    const P = []; for (let k = 1; k < ln.length; k += 2) P.push([ln[k] / 10, ln[k + 1] / 10]);
+    const kind = this.S.power[li][0], line = this.powerLine(li), P = line.P;
     const cond = kind ? [[-2.3, 19.55], [2.3, 17.05], [-2.3, 14.55], [0, 22]] : [[-1.05, 10.45], [0, 10.45], [1.05, 10.45], [0.0, 8.6]];
     const frames = P.map((p, k) => {
       const a = P[Math.max(0, k - 1)], b = P[Math.min(P.length - 1, k + 1)];
@@ -1300,11 +1370,11 @@ export class StreetLife {
     });
     frames.forEach((f, k) => {
       if (!near(f.x, f.z, this.R + 40)) return;
-      if (near(f.x, f.z)) {
+      if (near(f.x, f.z) && P[k][2]) {
         put(kind ? 'tower' : (h2(li, k) < 0.22 ? 'utilTx' : 'util'), f.x, 0, f.z, yawTo(f.dx, f.dz));
         this.collidersOnce('p' + li + ':' + k, () => this.g.collision.addCircle(f.x, f.z, kind ? 0.45 : 0.18, 11, 8));
       }
-      const g = frames[k + 1]; if (!g) return;
+      const g = frames[k + 1]; if (!g || !line.ok[k]) return;
       const span = Math.hypot(g.x - f.x, g.z - f.z); if (span > 400) return;
       const sag = 0.25 + span * (kind ? 0.02 : 0.012);
       for (const [ox, oy] of cond) {
@@ -1360,6 +1430,7 @@ function roadRun(L, s0, s1) {
 export function parkingStrips(world) {
   const S = world.street, out = [], cache = new Map();
   if (!S) return out;
+  fixKerbParking(world);
   for (let i = 0; i < S.curbs.length; i += 5) {
     if (!S.curbs[i + 4]) continue;
     const L = roadLine(world, cache, S.curbs[i]), side = S.curbs[i + 1], off = L.hw + 1.15, f = [];

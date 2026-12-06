@@ -1041,7 +1041,7 @@ const BUILD = {
         } },
       } });
     void m;
-    for (const x of [533.3, 536.0, 538.7]) H.car(cars, x, -1015.6, Math.PI / 2);
+    for (const x of [533.3, 536.0, 538.7]) H.car(cars, x, -1017.2, Math.PI / 2);   // noses short of the University Ave sidewalk
   },
 
   // ---------------------------------------------------------------- Carle Facilities Administration (401 W University)

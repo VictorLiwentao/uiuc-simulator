@@ -68,7 +68,7 @@ export class Tracker {
   }
   update(dt) {
     const g = this.g, show = g.state === 'play';
-    this.el.style.opacity = show ? 1 : 0; this.goalEl.style.opacity = show ? 1 : 0;
+    if (this._show !== show) { this._show = show; this.el.style.opacity = show ? 1 : 0; this.goalEl.style.opacity = show ? 1 : 0; }
     if (!show) { this.beacon.visible = false; return; }
     if (g.input.wasPressed('KeyT')) this.cycle();
     this.t -= dt;
@@ -78,8 +78,9 @@ export class Tracker {
       let c = gs.find(x => x.id === this.sel);
       if (!c) { c = gs.sort((a, b) => a.d - b.d)[0] || null; if (this.cur && c && this.cur.id !== c.id && this.g.activities.isDone(this.cur.id)) this.g.hud.toast('Next goal', `${c.label} · ${fmt(c.d)}`, 3200); }
       this.cur = c;
-      this.goalEl.querySelector('.gt').textContent = c ? c.label : 'Every goal done. Enjoy campus!';
-      this.goalEl.querySelector('.gd').innerHTML = c ? `${fmt(c.d)} away${isTouch ? '' : ' · <kbd>T</kbd> next'}` : '';
+      const gt = c ? c.label : 'Every goal done. Enjoy campus!', gd = c ? `${fmt(c.d)} away${isTouch ? '' : ' · <kbd>T</kbd> next'}` : '';
+      if (gt !== this._gt) { this._gt = gt; this.goalEl.querySelector('.gt').textContent = gt; }   // (DOM writes only on change)
+      if (gd !== this._gd) { this._gd = gd; this.goalEl.querySelector('.gd').innerHTML = gd; }
       this.beacon.visible = !!c && c.d > 12;
       if (c) this.beacon.position.set(c.x, 0.05, c.z);
     }
@@ -88,18 +89,23 @@ export class Tracker {
   draw() {
     const g = this.g, c = this.ctx, W = 920, H = 80, mid = W / 2, span = Math.PI * 0.62; // half field of the strip
     const yaw = g.rig.yaw, P = g.player.pos;
+    // redraw only when something on the strip can have moved (a turn of 0.0015 rad is a third of a pixel; other players always redraw)
+    const cur = this.cur, peers = g.mp && g.mp.peers.size;
+    if (!peers && this._dy !== undefined && Math.abs(yaw - this._dy) < 0.0015 && Math.abs(P.x - this._dx) < 0.4 && Math.abs(P.z - this._dz) < 0.4
+      && (cur ? cur.id : null) === this._did && (!cur || (cur.x === this._dgx && cur.z === this._dgz))) return;
+    this._dy = yaw; this._dx = P.x; this._dz = P.z; this._did = cur ? cur.id : null; this._dgx = cur && cur.x; this._dgz = cur && cur.z;
     const X = (heading) => { let r = heading - yaw; r = Math.atan2(Math.sin(r), Math.cos(r)); return Math.abs(r) > span ? null : mid + r / span * mid; };
     c.clearRect(0, 0, W, H);
-    const grad = c.createLinearGradient(0, 0, W, 0);
-    grad.addColorStop(0, 'rgba(13,26,48,0)'); grad.addColorStop(0.15, 'rgba(13,26,48,0.42)'); grad.addColorStop(0.85, 'rgba(13,26,48,0.42)'); grad.addColorStop(1, 'rgba(13,26,48,0)');
+    let grad = this._grad;
+    if (!grad) { grad = this._grad = c.createLinearGradient(0, 0, W, 0); grad.addColorStop(0, 'rgba(13,26,48,0)'); grad.addColorStop(0.15, 'rgba(13,26,48,0.42)'); grad.addColorStop(0.85, 'rgba(13,26,48,0.42)'); grad.addColorStop(1, 'rgba(13,26,48,0)'); }
     c.fillStyle = grad; c.fillRect(0, 8, W, 44);
     // ticks every 15 degrees, letters at the cardinals
     c.textAlign = 'center'; c.textBaseline = 'middle';
     for (let i = 0; i < 24; i++) {
       const h = i * Math.PI / 12, x = X(h); if (x === null) continue;
       const fade = 1 - Math.abs(x - mid) / mid;
-      if (i % 6 === 0) { c.fillStyle = `rgba(244,234,216,${0.35 + 0.65 * fade})`; c.font = '700 30px -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; c.fillText('NESW'[i / 6], x, 30); }
-      else { c.strokeStyle = `rgba(244,234,216,${0.15 + 0.4 * fade})`; c.lineWidth = 2; c.beginPath(); c.moveTo(x, i % 3 === 0 ? 20 : 24); c.lineTo(x, i % 3 === 0 ? 40 : 36); c.stroke(); }
+      if (i % 6 === 0) { c.fillStyle = CREAM[Math.round((0.35 + 0.65 * fade) * 100)]; c.font = '700 30px -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; c.fillText('NESW'[i / 6], x, 30); }
+      else { c.strokeStyle = CREAM[Math.round((0.15 + 0.4 * fade) * 100)]; c.lineWidth = 2; c.beginPath(); c.moveTo(x, i % 3 === 0 ? 20 : 24); c.lineTo(x, i % 3 === 0 ? 40 : 36); c.stroke(); }
     }
     // nearby landmarks
     // in view, near first (better-known places count as a little nearer); skip one within 170 m of a place already
@@ -121,14 +127,14 @@ export class Tracker {
     const taken = []; // label extents already drawn (best first), so labels never overlap
     for (const { p, x } of near) {
       const fade = 1 - Math.abs(x - mid) / mid;
-      c.fillStyle = `rgba(201,163,92,${0.4 + 0.6 * fade})`; c.beginPath(); c.arc(x, 48, 4.5, 0, 6.3); c.fill();
+      c.fillStyle = GOLD[Math.round((0.4 + 0.6 * fade) * 100)]; c.beginPath(); c.arc(x, 48, 4.5, 0, 6.3); c.fill();
       if (fade > 0.35) {
         const t = shortLabel(p.name);
         c.font = `600 ${t.length > 24 ? 18 : 22}px -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
         const hw = c.measureText(t).width / 2 + 10;
         if (taken.some(([a, b]) => x + hw > a && x - hw < b)) continue;
         taken.push([x - hw, x + hw]);
-        c.fillStyle = `rgba(244,234,216,${fade * 0.85})`; c.fillText(t, x, 66);
+        c.fillStyle = CREAM[Math.round(fade * 0.85 * 100)]; c.fillText(t, x, 66);
       }
     }
     // other players
@@ -151,5 +157,7 @@ const COMPASS = ['Illini Union', 'Main Library', 'Foellinger Auditorium', 'Activ
   'Lincoln Avenue Residence Halls', 'Pennsylvania Avenue Residence Halls', 'Florida Avenue Residence Halls', 'Illinois Street Residence Halls',
   'Campus Instructional Facility', 'Ice Arena', 'Japan House', 'University of Illinois Arboretum', 'Research Park', 'Orchard Downs',
   'Downtown Champaign', 'Downtown Urbana', 'Illinois Terminal', 'Carle Foundation Hospital', 'Crystal Lake Park'];
+// the strip's fading colours, in 1% alpha steps (built once, not a new string per tick per frame)
+const ramp = (rgb) => Array.from({ length: 101 }, (_, q) => `rgba(${rgb},${q / 100})`), CREAM = ramp('244,234,216'), GOLD = ramp('201,163,92');
 function fmt(d) { return d > 950 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 5) * 5 + ' m'; }
 function shortLabel(n) { return ({ 'Electrical and Computer Engineering Building': 'ECEB', 'Krannert Center for the Performing Arts': 'Krannert Center', 'Activities and Recreation Center': 'ARC', 'Campus Recreation Center East': 'CRCE', 'Business Instructional Facility': 'BIF', 'Campus Instructional Facility': 'CIF', 'Lincoln Avenue Residence Halls': 'Lincoln Ave Halls', 'Pennsylvania Avenue Residence Halls': 'PAR', 'Florida Avenue Residence Halls': 'FAR', 'Illinois Street Residence Halls': 'ISR', 'Grainger Engineering Library': 'Grainger', 'Foellinger Auditorium': 'Foellinger', 'University of Illinois Arboretum': 'Arboretum', 'Memorial Stadium': 'Stadium' })[n] || n; }

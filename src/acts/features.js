@@ -253,7 +253,7 @@ export function marker(game, x, z, color = '#ff5f05', label) {
   const cols = new Float32Array(beamGeo.attributes.position.count * 4); const c = new THREE.Color(color);
   for (let i = 0; i < beamGeo.attributes.position.count; i++) { const t = (beamGeo.attributes.position.getY(i) + 12) / 24; cols.set([c.r, c.g, c.b, 0.55 * (1 - t)], i * 4); }
   beamGeo.setAttribute('color', new THREE.BufferAttribute(cols, 4));
-  const beamM = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+  const beamM = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, forceSinglePass: true });   // one colour: back/front order can't show, so one draw (three otherwise draws it twice and relinks its program twice a frame)
   const beam = new THREE.Mesh(beamGeo, beamM); beam.position.y = 12; g.add(beam);
   game.scene.add(g);
   return g;

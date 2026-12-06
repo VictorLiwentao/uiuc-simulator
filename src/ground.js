@@ -112,7 +112,55 @@ const AREA_COL = {
 };
 const LAWN = '#7b9d47';
 
+// Kerbside parking the bake laid along streets that have none: a painted bike lane against the kerb (the road's lane
+// code, bits 9/10, with no parking tag on that side, bits 11/12), and Campustown's Armory Avenue and White Street,
+// whose bike lanes OSM leaves untagged on most blocks. Those curb runs become plain kerbs at the road edge (park 0)
+// and their parking meters go. Runs once per world, before anything reads world.street.curbs (the ground's verges,
+// the grass mask, bike racks, StreetLife).
+const NO_PARK_NAMES = new Set(['East Armory Avenue', 'East White Street']);
+export function fixKerbParking(world) {
+  const S = world.street; if (!S || !S.curbs || S._parkFixed) return; S._parkFixed = true;
+  const dropped = [];
+  for (let i = 0; i < S.curbs.length; i += 5) {
+    if (!S.curbs[i + 4]) continue;
+    const r = world.roads[S.curbs[i]], code = r[4] || 0, side = S.curbs[i + 1];
+    let right = side === -1; if ((code & 3) === 2) right = !right;   // side +1 is left of the points; bits follow travel
+    const bike = (code >> (right ? 9 : 10)) & 1, park = (code >> (right ? 11 : 12)) & 1;
+    // Campustown is the strip between First Street (x -980) and Wright Street (x -142); Armory runs on past the Armory
+    const named = NO_PARK_NAMES.has(world.names[r[3]]) && r[2][0] > -9900 && r[2][r[2].length - 2] > -9900;
+    if ((bike && !park) || named) { S.curbs[i + 4] = 0; dropped.push(i); }
+  }
+  // and those two get the bike lanes OSM leaves off (painted from the lane code; marked two-way blocks only)
+  for (const r of world.roads) {
+    if (NO_PARK_NAMES.has(world.names[r[3]]) && r[2][0] > -9900 && r[2][r[2].length - 2] > -9900 && r[4] && (r[4] & 3) === 0) r[4] |= 1536;
+  }
+  if (!dropped.length || !S.meters) return;
+  // meters stood 2.85 m out from the road edge along those parking lanes: drop the ones by a run that lost its lane
+  const runs = dropped.map(i => {
+    const r = world.roads[S.curbs[i]], p = ring(r[2]);
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const [x, z] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    return { p, hw: r[1] / 20, side: S.curbs[i + 1], s0: S.curbs[i + 2] / 10, s1: S.curbs[i + 3] / 10, bb: [x0 - 8, z0 - 8, x1 + 8, z1 + 8] };
+  });
+  const byRun = (x, z) => runs.some(R => {
+    if (x < R.bb[0] || x > R.bb[2] || z < R.bb[1] || z > R.bb[3]) return false;
+    let cum = 0;
+    for (let k = 0; k + 1 < R.p.length; k++) {
+      const [ax, az] = R.p[k], [bx, bz] = R.p[k + 1], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1e-6;
+      const t = ((x - ax) * dx + (z - az) * dz) / (l * l), s = cum + t * l; cum += l;
+      if (t < -0.02 || t > 1.02 || s < R.s0 - 1 || s > R.s1 + 1) continue;
+      const off = ((x - ax) * -dz + (z - az) * dx) / l * R.side;
+      if (off > R.hw + 1.5 && off < R.hw + 4) return true;
+    }
+    return false;
+  });
+  const M = S.meters, keep = [];
+  for (let i = 0; i < M.length; i += 3) if (!byRun(M[i] / 10, M[i + 1] / 10)) keep.push(M[i], M[i + 1], M[i + 2]);
+  S.meters = keep;
+}
+
 export function buildGround(world, scene, quality, terrain = null) {
+  fixKerbParking(world);
   const TR = terrain && terrain.on && terrain.k ? terrain : null;
   const [bx0, bz0, bx1, bz1] = world.bounds.map(v => v / 10);
   const W = bx1 - bx0, H = bz1 - bz0;

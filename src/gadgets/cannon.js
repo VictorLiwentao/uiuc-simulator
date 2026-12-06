@@ -221,7 +221,7 @@ export class Cannons {
     this.dots.count = 0; this.dots.frustumCulled = false; this.dots.renderOrder = 6; this.dots.visible = false; g.scene.add(this.dots);
     for (let i = 0; i < N; i++) this.dots.setColorAt(i, new THREE.Color('#ffffff'));
     const mk = this.marker = new THREE.Group(); mk.visible = false; g.scene.add(mk);
-    const ringM = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff7a2a').multiplyScalar(1.6), toneMapped: false, transparent: true, opacity: 0.9, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false });
+    const ringM = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff7a2a').multiplyScalar(1.6), toneMapped: false, transparent: true, opacity: 0.9, depthWrite: false, depthTest: false, side: THREE.DoubleSide, fog: false, forceSinglePass: true });
     this.ringA = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.55, 40), ringM); this.ringB = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.5, 28), ringM.clone());
     for (const r of [this.ringA, this.ringB]) { r.renderOrder = 6; mk.add(r); }
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.25, 7, 10, 1, true), new THREE.MeshBasicMaterial({ color: '#ffb070', transparent: true, opacity: 0.35, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false }));

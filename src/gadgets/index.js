@@ -15,7 +15,7 @@ import { Suit } from './suit.js';
 import { Air, COM } from './air.js';
 import { Cannons } from './cannon.js';
 import { GadgetUI } from './ui.js';
-import { Transforms } from './transform.js';
+import { Transforms, patchReveal } from './transform.js';
 import { findTarget, findAnchor } from './web.js';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -31,6 +31,7 @@ export class Gadgets {
     this.ui = new GadgetUI(this);
     this.cannon = new Cannons(this);
     this.tf = new Transforms(this);   // the board and the suit materialising (and going away)
+    this.warm();
     this.target = null; this.tgT = 0; this.findAnchor = findAnchor;   // (handle for tests)
     this.mouse = { r: false, l: false, lPress: false };
     this.prevSwing = false; this.wish = new THREE.Vector3(); this.camFwd = new THREE.Vector3(); this.last = new THREE.Vector3();
@@ -56,6 +57,18 @@ export class Gadgets {
     S.travel = (s, then) => { if (!this.cannon.travel(s, then)) travel(s, then); };
     // ---- prompts
     game.activities.extra.push((p) => this.cannon.prompt(p));
+  }
+  // the first suit-up used to compile four shader programs mid-game (a 0.1-0.2 s hitch, longer on phones): make the suit's
+  // materials now, patched exactly as the transform will patch them, and compile them in the background while loading
+  warm() {
+    const g = this.g, R = g.renderer;
+    try {
+      const ms = this.suit.warm(); for (const m of ms) patchReveal(m, this.tf.SU, false);
+      const grp = new THREE.Group(), geo = new THREE.SphereGeometry(0.1, 8, 6);
+      for (const m of ms) { const o = new THREE.Mesh(geo, m); o.castShadow = true; o.receiveShadow = true; grp.add(o); for (const t of [m.map, m.bumpMap, m.emissiveMap]) if (t) R.initTexture(t); }
+      const done = () => geo.dispose();
+      if (R.compileAsync) R.compileAsync(grp, g.camera, g.scene).then(done, done); else { R.compile(grp, g.camera, g.scene); done(); }
+    } catch (e) { console.warn('suit warm-up skipped', e); }
   }
   // can the suit do things right now?
   canAct() {

@@ -54,7 +54,7 @@ export class Races {
     this.rings = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.075, 10, 56), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }), MAXR);
     this.rings.count = 0; this.rings.frustumCulled = false; this.rings.name = 'fun-rings'; this.rings.setColorAt(0, new THREE.Color()); this.rings.renderOrder = 3;
     g.scene.add(this.rings);
-    this.portal = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb347').multiplyScalar(0.25), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false }));
+    this.portal = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb347').multiplyScalar(0.25), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false, forceSinglePass: true }));
     this.portal.visible = false; this.portal.renderOrder = 3; g.scene.add(this.portal);
     this.arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffcf5a').multiplyScalar(1.6), toneMapped: false, fog: false }));
     this.arrow.visible = false; g.scene.add(this.arrow);
@@ -88,7 +88,7 @@ export class Races {
     const beamG = new THREE.CylinderGeometry(0.5, 0.9, 18, 16, 1, true), cols = new Float32Array(beamG.attributes.position.count * 4);
     for (let i = 0; i < beamG.attributes.position.count; i++) { const t = (beamG.attributes.position.getY(i) + 9) / 18; cols.set([0.37, 0.88, 1, 0.42 * (1 - t)], i * 4); }
     beamG.setAttribute('color', new THREE.BufferAttribute(cols, 4));
-    const beam = new THREE.Mesh(beamG, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending }));
+    const beam = new THREE.Mesh(beamG, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending, forceSinglePass: true }));   // additive: one draw looks the same
     beam.position.y = 9; grp.add(beam);
     // name label
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const x = cv.getContext('2d');

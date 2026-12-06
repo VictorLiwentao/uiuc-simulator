@@ -355,7 +355,7 @@ attribute vec3 aFace; attribute vec3 aBark; attribute vec4 aTint;
 varying vec3 vFace; varying vec4 vTint;   // vTint.x < 0 marks bark
 float vLeaf;
 #ifndef TREE_FAR
-varying vec3 vBark;
+varying vec3 vBark; varying float vInFront;
 #endif
 #ifdef TREE_FAR
 attribute vec3 aSph; attribute vec4 aShape;
@@ -401,6 +401,8 @@ const BEGIN = /* glsl */`
   vTint = vLeaf > 0.5 ? aTint : vec4(-1.0);
   #ifndef TREE_FAR
   vBark = vec3(aBark.x, aBark.y * length(instanceMatrix[1].xyz), aBark.z * length(instanceMatrix[0].xyz));
+  // 1 when this tree's trunk stands across the view axis (between the camera and the player), 0 when off to one side
+  vInFront = 1.0 - smoothstep(0.9, 1.1, abs((modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).x));
   #endif
   vFace = (modelViewMatrix * instanceMatrix * vec4(aFace, 0.0)).xyz;
   {
@@ -442,11 +444,15 @@ const ALPHA = /* glsl */`
     } else diffuseColor.a = 1.0;
     #if !defined(TREE_DEPTH) && !defined(TREE_FAR)
     // a camera that ends up inside a crown (swinging under it, a tight corner) sees through it: a dithered fade
-    // over the last few metres, bark and leaves alike
+    // over the last few metres. Bark fades that far out only on a tree standing between the camera and the player, and
+    // is gone by 3.2 m; a trunk the camera passes beside stays solid to its last metre or so. (Dithered down to a
+    // sliver, a trunk 2-3 m off read as a dark see-through patch on the road.)
     float cd = length(vViewPosition);
     if (cd < 4.5) {
       float dz = fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25)) + fract(gl_FragCoord.y * 0.5) * 0.5);
-      if (smoothstep(4.5, 1.8, cd) > dz + 0.01) discard;
+      float fade = smoothstep(4.5, 1.8, cd);
+      if (vLeaf < 0.5) fade = max(smoothstep(1.9, 1.1, cd), smoothstep(4.5, 3.2, cd) * vInFront);
+      if (fade > dz + 0.01) discard;
     }
     #endif
   }
@@ -457,7 +463,7 @@ uniform float uSnow; uniform float uWet;
 varying vec3 vFace; varying vec4 vTint;
 #define vLeaf (vTint.x < 0.0 ? 0.0 : 1.0)
 #ifndef TREE_FAR
-varying vec3 vBark;
+varying vec3 vBark; varying float vInFront;
 #endif
 ${GLSL_TEX}
 `;

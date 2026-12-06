@@ -569,16 +569,19 @@ export function build(kit) {
       let face0 = null, fd = 1e9;
       for (const R of ROADS) { if (R.cls > 1 || !near(R, x, z, 12)) continue; const d = roadD(x, z, R); if (d < fd) { fd = d; face0 = R; } }
       const own = new Set(ROADS.filter(R => R.cls <= 1 && face0 && (R === face0 || (R.nm >= 0 && R.nm === face0.nm)) && near(R, x, z, 12)));
-      for (let back = 0.7; back <= 6.1; back += 0.3) {
-        const sx = x - ux * back, sz = z - uz * back;
-        const corners = [[-2.05, -0.95], [2.05, -0.95], [-2.05, 0.95], [2.05, 0.95], [0, 0]].map(([u, v]) => [sx + Math.cos(ry) * u + Math.sin(ry) * v, sz - Math.sin(ry) * u + Math.cos(ry) * v]);
-        if (corners.every(([cx, cz]) => clearOfRoads(cx, cz, 0.3, null, 2) && clearOfRoads(cx, cz, 3.5, own, 1) && !nearBuilding(cx, cz, 0.8)) && clearOfRoads(sx, sz, 0.2, null, 4)) { ok = [sx, sz]; break; }
+      // (if the sidewalk or a path is in the way it goes further back, or slides a little along the street)
+      let vx = x, vz = z;
+      for (let back = 0.7; back <= 9.1 && !ok; back += 0.3) for (const side of [0, 1.5, -1.5, 3, -3]) {
+        const sx = x - ux * back - uz * side, sz = z - uz * back + ux * side;
+        const corners = [[-2.05, -0.95], [2.05, -0.95], [-2.05, 0.95], [2.05, 0.95], [0, 0], [-1, -0.95], [1, -0.95], [-1, 0.95], [1, 0.95]].map(([u, v]) => [sx + Math.cos(ry) * u + Math.sin(ry) * v, sz - Math.sin(ry) * u + Math.cos(ry) * v]);
+        // and off every path and sidewalk (the walk out to the kerb is paving, not a wall)
+        if (corners.every(([cx, cz]) => clearOfRoads(cx, cz, 0.3, null, 2) && clearOfRoads(cx, cz, 3.5, own, 1) && clearOfRoads(cx, cz, 0.2, null, 5) && !nearBuilding(cx, cz, 0.8))) { ok = [sx, sz]; vx = x - uz * side; vz = z + ux * side; break; }
       }
       if (!ok) { log.push('shelter ' + nm + ' ' + x + ',' + z); continue; }
       const [sx, sz] = ok;
       pad(sx, sz + 0, 4.6, 2.4, ry, C.concLt, 0.032);
       // a concrete walk from the shelter out to the stop at the kerb
-      { const L = Math.hypot(x - sx, z - sz); if (L > 1.3) flat('pave', (x + sx) / 2 + ux * 0.6, (z + sz) / 2 + uz * 0.6, L - 0.2, 2.2, Math.atan2(uz, ux), 0.031, C.concLt); }
+      { const L = Math.hypot(vx - sx, vz - sz); if (L > 1.3) flat('pave', (vx + sx) / 2 + ux * 0.6, (vz + sz) / 2 + uz * 0.6, L - 0.2, 2.2, Math.atan2(uz, ux), 0.031, C.concLt); }
       place('shelter', sx, sz, ry);
       // route panel on the open end, posters on the back
       const ex = Math.cos(ry), ez = -Math.sin(ry);   // local +x in world

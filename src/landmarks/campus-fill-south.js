@@ -599,13 +599,13 @@ export function build(kit) {
     }
     // the sign wall and brick paving toward Armory Avenue
     {
-      const F = H.frame(-510.5, 197.0, 0, 1), L = 13;
+      const F = H.frame(-510.5, 197.0, 0, 1), L = 12;   // ends 0.9 m short of the north-south walk at x -497.6
       H.fbx(TR, '#d1ccbf', F, 0, L, 0, 1.25, 0, 0.55); H.fbx(TR, '#c3bdaf', F, -0.1, L + 0.1, 1.25, 1.38, -0.06, 0.61);
       H.fbx(TR, '#e2ded3', F, 1.0, L - 1.0, 0.25, 1.05, -0.02, 0);
       Q.text(MT, '#5b6066', F, 'IRWIN ACADEMIC SERVICES', L / 2, 0.5, 0.36, -0.02, 0.03);
-      kit.collideBox(-504, 197.28, 13.2, 0.6, 0, 1.3);
+      kit.collideBox(-510.5 + L / 2, 197.28, L + 0.2, 0.6, 0, 1.3);
       H.hpave(TR, '#9c5d4b', -512, -495.5, 197.6, 201.5, 0.04);
-      for (let x = -511.5; x < -495.5; x += 1.5) kit.shrub(x + 0.7, 0, 196.1, 0.8, 1.0, [0.8, 0.95, 0.8]);
+      for (let x = -511.5; x < -499; x += 1.5) kit.shrub(x + 0.7, 0, 196.1, 0.8, 1.0, [0.8, 0.95, 0.8]);
     }
     Q.walkAB([-502.7, 186.0], [-502.7, 196.5], 2.6);
     kit.tree(-486, 0, 194, 7, 'orn');

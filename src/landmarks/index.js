@@ -142,7 +142,7 @@ function splitMesh(THREE, o) {
   const g = g0.index ? g0.toNonIndexed() : g0, P = g.attributes.position, nt = P.count / 3;
   const cells = cellsOf(nt, t => {
     const x = (P.getX(t * 3) + P.getX(t * 3 + 1) + P.getX(t * 3 + 2)) / 3, z = (P.getZ(t * 3) + P.getZ(t * 3 + 1) + P.getZ(t * 3 + 2)) / 3;
-    return Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
+    return (Math.floor(x / CELL) + 512) * 1024 + Math.floor(z / CELL) + 512;   // numeric cell key (no strings per triangle)
   });
   if (cells.size < 2) return null;
   const out = [];
@@ -164,7 +164,7 @@ function splitInstanced(THREE, o) {
   o.computeBoundingSphere && o.computeBoundingSphere();
   if (!o.boundingSphere || o.boundingSphere.radius < SPLIT_R) return null;
   const M = new THREE.Matrix4(), C = new THREE.Color(), V = new THREE.Vector3();
-  const cells = cellsOf(o.count, i => { o.getMatrixAt(i, M); V.setFromMatrixPosition(M); return Math.floor(V.x / CELL) + ',' + Math.floor(V.z / CELL); });
+  const cells = cellsOf(o.count, i => { o.getMatrixAt(i, M); V.setFromMatrixPosition(M); return (Math.floor(V.x / CELL) + 512) * 1024 + Math.floor(V.z / CELL) + 512; });
   if (cells.size < 2) return null;
   const out = [];
   for (const ids of cells.values()) {
@@ -197,7 +197,15 @@ export async function buildLandmarks(ctx) {
   const kit = makeKit(ctx);
   const out = { list: [], interact: [], flyover: [], updaters: [] };
   const cull = []; out.cull = cull;
+  // build in slices: hand the page back every ~80 ms so the loading bar keeps moving (one long task froze it for seconds)
+  let tSlice = performance.now(), mi = 0;
   for (const m of loaded) {
+    if (performance.now() - tSlice > 80) {
+      if (ctx.onProgress) ctx.onProgress(mi / loaded.length);
+      await new Promise(r => requestAnimationFrame(() => r()));
+      tSlice = performance.now();
+    }
+    mi++;
     try {
       const t0 = performance.now();
       if (ctx.collision) ctx.collision.tag = m.meta.name;

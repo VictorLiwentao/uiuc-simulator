@@ -332,7 +332,8 @@ export class Activities {
     const P = g.player;
     this.squirrels.update(dt);
     this.traffic.update(dt);
-    if (this.koi) this.koi.update(dt, g.t);
+    // the koi swim only while someone could see them (each fish tests the pond outline twice a frame)
+    if (this.koi && (!this.koiC || Math.abs(g.camera.position.x - this.koiC[0]) + Math.abs(g.camera.position.z - this.koiC[1]) < 300)) this.koi.update(dt, g.t);
     this.caps.update(dt);
     if (this.flame) this.flame.flame.material.emissiveIntensity = 0.25 + 0.15 * Math.sin(g.t * 3) + g.env.state.night * 1.5;
     if (this.luck > 0) { this.luck -= dt; if (this.luck <= 0) { P.boost = 1; this.hud.toast('Luck', "Lincoln's luck has worn off."); } }

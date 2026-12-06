@@ -64,7 +64,7 @@ export function build(ik, ctx) {
   const WOOD = { preset: 'wood', rough: 0.45 };
 
   // ------------------------------------------------------------------ helpers
-  const pip = (x, z, R) => { let ins = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const [xi, zi] = R[i], [xj, zj] = R[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) ins = !ins; } return ins; };
+  const pip = (x, z, R) => { let ins = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const A = R[i], B = R[j], xi = A[0], zi = A[1], xj = B[0], zj = B[1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) ins = !ins; } return ins; };
   const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
   const box = (m, x0, y0, z0, x1, y1, z1, color, skip) => ik.box(m, x0, y0, z0, x1, y1, z1, { color, skip });
   const obox = (m, cx, cz, len, dep, y0, y1, ry, color, skip) => ik.box(m, cx - len / 2, y0, cz - dep / 2, cx + len / 2, y1, cz + dep / 2, { ry, color, skip });
@@ -1073,11 +1073,11 @@ export function build(ik, ctx) {
   { const R = POOL.filter(([x]) => x < BX0 + 0.5); void R; const cm = flatMesh(POOL.map(([x, z]) => [Math.min(x, BX0 + 1.0), z]), PD + 0.012, causMat, 0.35); cm.renderOrder = 1; }
   // waterfall curtain and floor jets: additive scrolling streaks
   const streak = streakTexture(), FOAM = [];
-  const fallMat = new THREE.MeshBasicMaterial({ map: streak, color: new THREE.Color('#dff6ff').multiplyScalar(1.25), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const fallMat = new THREE.MeshBasicMaterial({ map: streak, color: new THREE.Color('#dff6ff').multiplyScalar(1.25), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   { const g = new THREE.PlaneGeometry(3.6, 2.0, 1, 4); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const v = (p.getY(i) + 1.0) / 2.0; p.setZ(i, (1 - v) * (1 - v) * 0.45); } g.computeVertexNormals(); const me = new THREE.Mesh(g, fallMat); me.position.set(424.0, 0.9, 301.65); me.renderOrder = 5; W.add(me);
     const foam = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.1).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: dotTexture(), color: new THREE.Color(0.8, 0.85, 0.88), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); foam.position.set(424.0, -0.07, 302.1); foam.renderOrder = 6; W.add(foam); FOAM.push(foam); }
   const jets = [];
-  const jetMat = new THREE.MeshBasicMaterial({ map: streak, color: new THREE.Color('#e6fbff').multiplyScalar(0.8), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const jetMat = new THREE.MeshBasicMaterial({ map: streak, color: new THREE.Color('#e6fbff').multiplyScalar(0.8), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   for (const [x, z, ph] of [[433.4, 306.2, 0], [434.6, 309.0, 1.3], [433.4, 311.8, 2.6]]) {
     const me = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.11, 1, 10, 1, true), jetMat); me.position.set(x, beachY(x), z); me.renderOrder = 5; W.add(me); jets.push({ me, x, z, ph, y0: beachY(x) });
     ik.geo('glow', new THREE.CircleGeometry(0.1, 10).rotateX(-PI / 2), x, beachY(x) + 0.006, z, { color: hc('#bff4ff', 2.0) });

@@ -47,7 +47,7 @@ export class Collectibles {
     const P = g.player.pos; let k = 0;
     for (const it of this.items) {
       const have = this.got.has(it.id);
-      if (!have && g.state === 'play' && Math.hypot(it.x - P.x, it.z - P.z) < 1.3 && P.y < 2) this.collect(it);
+      if (!have && g.state === 'play' && (it.x - P.x) ** 2 + (it.z - P.z) ** 2 < 1.69 && P.y < 2) this.collect(it);   // (squared: Math.hypot allocates)
       const s = have ? 0.0001 : 1;
       this.o.position.set(it.x, 1.25 + Math.sin(this.t * 2 + k) * 0.12, it.z); this.o.rotation.set(0, this.t * 1.6 + k, 0); this.o.scale.setScalar(s); this.o.updateMatrix();
       this.mesh.setMatrixAt(k, this.o.matrix);

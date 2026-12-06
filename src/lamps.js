@@ -213,7 +213,7 @@ export class Lamps {
         const near = new THREE.InstancedMesh(geo[type][0], matNear, ls.length), far = new THREE.InstancedMesh(geo[type][1], matFar, ls.length);
         ls.forEach((L, i) => { o.position.set(L.x, 0, L.z); o.rotation.y = L.yaw; o.updateMatrix(); near.setMatrixAt(i, o.matrix); L.mesh = near; L.inst = i; });
         far.instanceMatrix = near.instanceMatrix;   // one buffer for both models
-        for (const m of [near, far]) { m.computeBoundingSphere(); m.boundingSphere.radius += 12; m.receiveShadow = true; m.visible = false; group.add(m); }
+        for (const m of [near, far]) { m.computeBoundingSphere(); m.boundingSphere.radius += 12; m.receiveShadow = true; m.visible = false; m.matrixAutoUpdate = false; m.matrixWorldAutoUpdate = false; group.add(m); }   // static, at the origin: skip the per-frame matrix work (a thousand of them)
         near.castShadow = true; far.castShadow = false;
         this.cells.push({ x: c.x, z: c.z, near, far });
       }
@@ -305,8 +305,9 @@ export class Lamps {
     const g = this.g, [nearR, farR] = this.range;
     LOD.value.set(focus.x, focus.z, nearR, farR);
     for (const c of this.cells) {
-      const d = Math.max(0, Math.hypot(c.x - focus.x, c.z - focus.z) - CELL * 0.7072);   // to the cell's nearest corner (about)
-      c.near.visible = d < nearR; c.far.visible = d < farR && Math.hypot(c.x - focus.x, c.z - focus.z) + CELL * 0.7072 > nearR;
+      const dx = c.x - focus.x, dz = c.z - focus.z, dc = Math.sqrt(dx * dx + dz * dz);   // (not Math.hypot: it allocates)
+      const d = Math.max(0, dc - CELL * 0.7072);   // to the cell's nearest corner (about)
+      c.near.visible = d < nearR; c.far.visible = d < farR && dc + CELL * 0.7072 > nearR;
     }
     const k = ss(U.uNight.value, 0.3, 0.7);
     U.uLampK.value = this.mapOK ? k : 0;

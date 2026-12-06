@@ -19,7 +19,7 @@ export class WebLine {
     this.n = n; this.P = new Float32Array(n * 2 * 3);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.P, 3).setUsage(THREE.DynamicDrawUsage));
     const idx = []; for (let i = 0; i < n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(idx);
-    this.mat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#f2f7ff'), transparent: true, opacity: 1, side: THREE.DoubleSide, depthWrite: false, fog: false });
+    this.mat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#f2f7ff'), transparent: true, opacity: 1, side: THREE.DoubleSide, depthWrite: false, fog: false, forceSinglePass: true });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 4; this.mesh.name = 'web-line';
     scene.add(this.mesh);
     this.S = new THREE.Vector3(); this.E = new THREE.Vector3(); this.state = 'off'; this.t = 0; this.p = 0; this.wave = 0; this.fade = 1; this.dur = 0.1;

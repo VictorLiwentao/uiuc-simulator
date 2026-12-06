@@ -355,7 +355,10 @@ export class Environment {
     const sunUp = THREE.MathUtils.smoothstep(s.el, -4, 1.5);
     this.sun.intensity = k.si * sunUp;
     this.sun.color.copy(k.sun);
-    this.sun.visible = this.sun.intensity > 0.01;
+    // never hide the sun: a light coming or going changes every lit material's shader (dusk froze the game for seconds
+    // while some 40 programs recompiled). Below the horizon it is dark by intensity, and its shadow map is not redrawn.
+    this.sun.visible = true;
+    this.sun.shadow.autoUpdate = this.sun.intensity > 0.01;
     // moonlight, dimmed by cloud; under cloud the town's glow on the cloud base lights the ground instead (sky light)
     const nv = this.nv, n = k.night;
     this.moon.intensity = n * nv.moon * (1 - 0.65 * ov);

@@ -645,9 +645,10 @@ export class InteriorCollision extends Collision {
   // the walkable floor under (x, z) for someone whose feet are at y: the highest floor at most 0.45 m above them
   floorAt(x, z, y = this.cur) {
     let best = -Infinity;
-    for (const f of this.floorsW) if (f.y <= y + 0.45 && f.y > best && Collision.pip(x, z, f.ring)) best = f.y;
-    for (const r of this.rampsW) {
-      if (!Collision.pip(x, z, r.ring)) continue;
+    const F = this.floorsW, Rs = this.rampsW;   // (index loops: this runs dozens of times a frame for the camera)
+    for (let i = 0; i < F.length; i++) { const f = F[i]; if (f.y <= y + 0.45 && f.y > best && Collision.pip(x, z, f.ring)) best = f.y; }
+    for (let i = 0; i < Rs.length; i++) {
+      const r = Rs[i]; if (!Collision.pip(x, z, r.ring)) continue;
       const dx = r.b[0] - r.a[0], dz = r.b[1] - r.a[1], L2 = dx * dx + dz * dz || 1;
       const t = Math.max(0, Math.min(1, ((x - r.a[0]) * dx + (z - r.a[1]) * dz) / L2));
       const h = r.y0 + (r.y1 - r.y0) * t;
@@ -658,7 +659,8 @@ export class InteriorCollision extends Collision {
   }
   ceilAt(x, z, y) {
     let best = Infinity;
-    for (const c of this.ceilsW) if (c.y > y && c.y < best && Collision.pip(x, z, c.ring)) best = c.y;
+    const C = this.ceilsW;
+    for (let i = 0; i < C.length; i++) { const c = C[i]; if (c.y > y && c.y < best && Collision.pip(x, z, c.ring)) best = c.y; }
     return best;
   }
   inside(x, z, y = 0) {

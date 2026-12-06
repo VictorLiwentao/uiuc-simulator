@@ -689,7 +689,7 @@ export function build(kit) {
       return new THREE.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: false, curveSegments: 1 }).translate(0, 0, -0.02);
     };
     const B = [];
-    for (const [cx, cz, n] of [[529.7, 448.0, 5], [525.6, 450.6, 4], [533.4, 444.6, 3]]) {
+    for (const [cx, cz, n] of [[529.7, 448.0, 5], [522.6, 451.4, 4], [533.4, 444.6, 3]]) {   // the middle bed beside the north-south walk, not on it
       for (let k = 0; k < n; k++) {
         const h = 0.9 + rnd() * 0.8, g = flame(h, 0.24 + rnd() * 0.12, (rnd() - 0.5) * 0.4);
         g.rotateZ((rnd() - 0.5) * 0.35).rotateY(rnd() * TAU).translate(cx + (rnd() - 0.5) * 1.1, -0.05, cz + (rnd() - 0.5) * 1.1);

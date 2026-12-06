@@ -278,10 +278,24 @@ function tagWindowGeometry(geo) {
   const par = new Int32Array(nv).map((_, i) => i);
   const find = (a) => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
   const join = (a, b) => { a = find(a); b = find(b); if (a !== b) par[b] = a; };
-  const weld = new Map();
-  for (let i = 0; i < nv; i++) {
-    const k = Math.round(P.getX(i) * 100) + ',' + Math.round(P.getY(i) * 100) + ',' + Math.round(P.getZ(i) * 100);
-    const o = weld.get(k); if (o === undefined) weld.set(k, i); else join(o, i);
+  // corners that coincide (to the centimetre) join: an open-addressing table on the rounded coordinates (string keys
+  // per vertex cost ~0.5 s across the landmarks at load)
+  {
+    let size = 1; while (size < nv * 2) size <<= 1;
+    const table = new Int32Array(size).fill(-1), mask = size - 1, R = new Int32Array(nv * 3);
+    const pa = !P.isInterleavedBufferAttribute && P.itemSize === 3 ? P.array : null;
+    for (let i = 0; i < nv; i++) {
+      const x = Math.round((pa ? pa[i * 3] : P.getX(i)) * 100), y = Math.round((pa ? pa[i * 3 + 1] : P.getY(i)) * 100), z = Math.round((pa ? pa[i * 3 + 2] : P.getZ(i)) * 100);
+      R[i * 3] = x; R[i * 3 + 1] = y; R[i * 3 + 2] = z;
+      let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791); h ^= h >>> 13;
+      let slot = h & mask;
+      for (;;) {
+        const t = table[slot];
+        if (t < 0) { table[slot] = i; break; }
+        if (R[t * 3] === x && R[t * 3 + 1] === y && R[t * 3 + 2] === z) { join(t, i); break; }
+        slot = (slot + 1) & mask;
+      }
+    }
   }
   for (let t = 0; t < nt; t++) { join(V(3 * t), V(3 * t + 1)); join(V(3 * t), V(3 * t + 2)); }
   // panes: area, bounds and main plane of each connected piece

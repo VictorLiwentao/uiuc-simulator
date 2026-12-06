@@ -24,6 +24,7 @@ import { InteriorKit, InteriorCollision, loadInteriorTextures } from './kit.js';
 import { Character, LOOKS } from '../player.js';
 import { Collision } from '../collision.js';
 import { U } from '../env.js';
+const _SKYW = new THREE.Color('#dfeaf5'), _NIGHTW = new THREE.Color('#0b1322');   // window tints (see update)
 
 const HEROES = [
   () => import('./siebel-cs.js'),
@@ -308,8 +309,8 @@ export class Interiors {
     // light and exposure: steady indoors whatever the hour outside; windows show the sky's colour
     g.renderer.toneMappingExposure = it.ik.exposure ?? 1.0;
     const n = U.uNight.value, hz = U.uHorizon.value;
-    const day = new THREE.Color(hz.r, hz.g, hz.b).lerp(new THREE.Color('#dfeaf5'), 0.5).multiplyScalar(2.1 * (1 - n) + 0.05);
-    const night = new THREE.Color('#0b1322').multiplyScalar(n);
+    const day = (this._day || (this._day = new THREE.Color())).setRGB(hz.r, hz.g, hz.b).lerp(_SKYW, 0.5).multiplyScalar(2.1 * (1 - n) + 0.05);
+    const night = (this._night || (this._night = new THREE.Color())).copy(_NIGHTW).multiplyScalar(n);   // (reused: no garbage each frame)
     for (const ch of it.root.children) if (ch.material && ch.material.userData && ch.material.userData.window) ch.material.color.copy(day).add(night);
     // people
     for (const p of it.npcs) this.animate(p, dt, it.t);
