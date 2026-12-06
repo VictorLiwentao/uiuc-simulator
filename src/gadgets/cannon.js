@@ -201,8 +201,9 @@ export class Cannons {
     if (this.st || g.state !== 'play' || g.activities.chimeUI || g.hud.modalOpen) return false;
     if ((g.interiors && g.interiors.inside) || g.indoors) { hud.toast('Pocket cannon', 'Take it outside first.', 2600); return false; }
     if (g.fun && g.fun.busy && g.fun.busy()) return false;
-    if ((H.air.active && H.air.mode !== 'roof') || (P.boarding && P.pos.y > 1.2)) { hud.toast('Pocket cannon', 'Land on the ground first.', 2600); return false; }
-    if (P.pos.y > 0.6 || (H.air.active && H.air.mode === 'roof')) { hud.toast('Pocket cannon', 'Find open ground: it needs a level spot.', 2600); return false; }
+    const floor = P.boarding ? (P.floorY || 0) : P.pos.y;   // (the board hovers: what's under it counts)
+    if ((H.air.active && H.air.mode !== 'roof') || (P.boarding && P.pos.y - floor > 2.5)) { hud.toast('Pocket cannon', 'Land on the ground first.', 2600); return false; }
+    if (floor > 0.6 || (H.air.active && H.air.mode === 'roof')) { hud.toast('Pocket cannon', 'Find open ground: it needs a level spot.', 2600); return false; }
     const sp = this.spot(); if (!sp) { hud.toast('Pocket cannon', 'No room here. Find a bit of open ground.', 2600); return false; }
     if (P.boarding) P.dismount(true); if (P.riding) P.setBike(false);
     const yaw = Math.atan2(sp[0] - P.pos.x, sp[1] - P.pos.z);

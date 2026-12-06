@@ -15,6 +15,7 @@ import { Suit } from './suit.js';
 import { Air, COM } from './air.js';
 import { Cannons } from './cannon.js';
 import { GadgetUI } from './ui.js';
+import { Transforms } from './transform.js';
 import { findTarget, findAnchor } from './web.js';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -29,6 +30,7 @@ export class Gadgets {
     this.air = new Air(this);
     this.ui = new GadgetUI(this);
     this.cannon = new Cannons(this);
+    this.tf = new Transforms(this);   // the board and the suit materialising (and going away)
     this.target = null; this.tgT = 0; this.findAnchor = findAnchor;   // (handle for tests)
     this.mouse = { r: false, l: false, lPress: false };
     this.prevSwing = false; this.wish = new THREE.Vector3(); this.camFwd = new THREE.Vector3(); this.last = new THREE.Vector3();
@@ -61,6 +63,7 @@ export class Gadgets {
     return g.state === 'play' && !(g.interiors && g.interiors.inside) && !g.indoors && !this.cannon.busy && !g.player.sitting && !g.activities.chimeUI && !g.hud.modalOpen && !(g.fun && g.fun.chime && g.fun.chime.on);
   }
   cycleSuit() {
+    if (this.tf.busy) return;   // (still coming off)
     if (!this.suit.on) this.setSuit(true);
     else if (!this.suit.boosted) this.setBoosted(true);
     else this.setSuit(false);
@@ -69,6 +72,7 @@ export class Gadgets {
     const P = this.g.player;
     if (!this.suit.on || !!this.suit.boosted === b) return;
     this.suit.dress(P.char, () => P.chestLens, b); this.air.wings.boosted = b;
+    this.tf.suitIn(b, 'boost');
     if (this.air.mode) { this.air.poser.bind(P.char); this.air.poser.sync(); }
     const p = this.air.mode ? this.air.com : P.pos, y0 = this.air.mode ? p.y - COM : p.y;
     if (b) {
@@ -85,6 +89,7 @@ export class Gadgets {
       if (P.boarding) { const r = P.setBoard(false, true); if (r !== 'off') return; }
       if (P.riding) P.setBike(false);
       this.suit.dress(P.char, () => P.chestLens, boosted); this.air.wings.boosted = boosted;
+      this.tf.suitIn(boosted);
       this.audio.suitOn();
       const p = P.pos; for (let i = 0; i < 26; i++) this.fx.puff('spark', p.x, p.y + 0.3 + Math.random() * 1.6, p.z, { speed: 3, up: 0.4, color: i % 2 ? '#ffb070' : '#9fe8ff' });
       this.fx.ring(p.x, p.y + 0.05, p.z, 3, 0.4, '#ffd8a0');
@@ -92,7 +97,9 @@ export class Gadgets {
       this.ui.showCard();
     } else {
       if (this.air.active && this.air.mode !== 'roof') return;   // not mid-swing
-      this.suit.undress(); this.suit.boosted = false; this.air.wings.boosted = false; this.audio.suitOff();
+      if (this.tf.busy) return;
+      this.audio.suitOff();
+      this.tf.suitOff(() => { if (!this.suit.on) return; this.suit.undress(); this.suit.boosted = false; this.air.wings.boosted = false; });
     }
   }
   ctl(input, camYaw) {
@@ -190,6 +197,7 @@ export class Gadgets {
         this.fx.puff('spark', v.x, v.y, v.z, { speed: 0.4, up: 0.1, life: 0.45, size: 0.22, rise: -1, color: Math.random() < 0.7 ? '#ff8a2a' : '#ffd28a' });
       }
     }
+    this.tf.update(dt);
     const sp = air.active && air.mode !== 'hidden' && air.mode !== 'puppet' ? air.speedG : 0;
     this.fx.update(dt, air.mode === 'guided' ? 0.9 : smooth(22, 46, sp));
     this.audio.wind(air.mode === 'guided' ? 0.85 : smooth(5, 50, sp));
