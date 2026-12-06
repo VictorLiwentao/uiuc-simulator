@@ -6,7 +6,7 @@ export class Collision {
   }
   addPoly(outer, h, holes = [], rec = null) {
     const id = this.polys.length;
-    const p = { outer, holes, h, rec, minx: 1e9, minz: 1e9, maxx: -1e9, maxz: -1e9 };
+    const p = { outer, holes, h, rec, src: this.tag, minx: 1e9, minz: 1e9, maxx: -1e9, maxz: -1e9 };   // tag: who added it (debugging)
     for (const [x, z] of outer) { p.minx = Math.min(p.minx, x); p.maxx = Math.max(p.maxx, x); p.minz = Math.min(p.minz, z); p.maxz = Math.max(p.maxz, z); }
     this.polys.push(p);
     const c = this.cell;

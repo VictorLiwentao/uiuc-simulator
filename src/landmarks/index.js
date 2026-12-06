@@ -90,6 +90,14 @@ const MODULES = [
   () => import('./far-par.js'),
   () => import('./athletics.js'),
   () => import('./campus-south.js'),
+  // Round 9: the streets and grounds of the busiest places, and the rest of the campus buildings
+  () => import('./streets-union-quad.js'),
+  () => import('./streets-green-wright.js'),
+  () => import('./streets-eng-quad.js'),
+  () => import('./streets-north-eng.js'),
+  () => import('./campus-fill-south.js'),
+  () => import('./campus-fill-east.js'),
+  () => import('./parking-decks.js'),
 ];
 
 export let LANDMARK_IDS = [];
@@ -100,15 +108,92 @@ export async function preload() {
   return LANDMARK_IDS;
 }
 
+// Modules that dress a whole street or district merge everything into a few meshes that span hundreds of metres, so
+// they are drawn (and shadow-cast) from anywhere. Split those into CELL-sized pieces so frustum culling drops what is
+// behind the camera, and hide pieces past the draw distance: street furniture (meta.detail) sooner than buildings.
+const CELL = 240, SPLIT_R = 170;
+function cellsOf(n, keyOf) {
+  const m = new Map();
+  for (let i = 0; i < n; i++) { const k = keyOf(i); let a = m.get(k); if (!a) m.set(k, a = []); a.push(i); }
+  return m;
+}
+function copyMeshProps(src, dst) {
+  dst.name = src.name; dst.castShadow = src.castShadow; dst.receiveShadow = src.receiveShadow; dst.renderOrder = src.renderOrder;
+  dst.frustumCulled = src.frustumCulled; dst.layers.mask = src.layers.mask; dst.visible = src.visible;
+  dst.position.copy(src.position); dst.quaternion.copy(src.quaternion); dst.scale.copy(src.scale);
+  dst.userData = src.userData; dst.onBeforeRender = src.onBeforeRender; dst.onAfterRender = src.onAfterRender;
+  dst.customDepthMaterial = src.customDepthMaterial; dst.customDistanceMaterial = src.customDistanceMaterial;
+}
+function splitMesh(THREE, o) {
+  const g0 = o.geometry;
+  if (Array.isArray(o.material) || g0.groups.length > 1 || g0.morphAttributes.position) return null;
+  if (!g0.boundingSphere) g0.computeBoundingSphere();
+  if (g0.boundingSphere.radius < SPLIT_R) return null;
+  const g = g0.index ? g0.toNonIndexed() : g0, P = g.attributes.position, nt = P.count / 3;
+  const cells = cellsOf(nt, t => {
+    const x = (P.getX(t * 3) + P.getX(t * 3 + 1) + P.getX(t * 3 + 2)) / 3, z = (P.getZ(t * 3) + P.getZ(t * 3 + 1) + P.getZ(t * 3 + 2)) / 3;
+    return Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
+  });
+  if (cells.size < 2) return null;
+  const out = [];
+  for (const tris of cells.values()) {
+    const ng = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(g.attributes)) {
+      const w = a.itemSize, src = a.array, dst = new src.constructor(tris.length * 3 * w);
+      let k = 0;
+      for (const t of tris) { const b = t * 3 * w; for (let j = 0; j < 3 * w; j++) dst[k++] = src[b + j]; }
+      ng.setAttribute(name, new THREE.BufferAttribute(dst, w, a.normalized));
+    }
+    ng.computeBoundingSphere();
+    const m = new THREE.Mesh(ng, o.material); copyMeshProps(o, m); out.push(m);
+  }
+  return out;
+}
+function splitInstanced(THREE, o) {
+  if (o.count < 12 || Object.values(o.geometry.attributes).some(a => a.isInstancedBufferAttribute)) return null;
+  o.computeBoundingSphere && o.computeBoundingSphere();
+  if (!o.boundingSphere || o.boundingSphere.radius < SPLIT_R) return null;
+  const M = new THREE.Matrix4(), C = new THREE.Color(), V = new THREE.Vector3();
+  const cells = cellsOf(o.count, i => { o.getMatrixAt(i, M); V.setFromMatrixPosition(M); return Math.floor(V.x / CELL) + ',' + Math.floor(V.z / CELL); });
+  if (cells.size < 2) return null;
+  const out = [];
+  for (const ids of cells.values()) {
+    const m = new THREE.InstancedMesh(o.geometry, o.material, ids.length);
+    ids.forEach((i, k) => { o.getMatrixAt(i, M); m.setMatrixAt(k, M); if (o.instanceColor) { o.getColorAt(i, C); m.setColorAt(k, C); } });
+    m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    copyMeshProps(o, m); m.computeBoundingSphere(); out.push(m);
+  }
+  return out;
+}
+function splitObject(THREE, root, cull, detail) {
+  const todo = [];
+  // leave alone anything a module drives at runtime: hidden meshes it may show later, instanced meshes it repacks
+  const dynamic = (o) => !o.visible || (o.isInstancedMesh && (o.count === 0 || o.instanceMatrix.usage === THREE.DynamicDrawUsage));
+  root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !o.userData.noSplit && !dynamic(o)) todo.push(o); });
+  for (const o of todo) {
+    const parts = o.isInstancedMesh ? splitInstanced(THREE, o) : splitMesh(THREE, o);
+    if (!parts) { if (detail) cull.push({ m: o, detail, hidden: false }); continue; }
+    const parent = o.parent, i = parent.children.indexOf(o);
+    parent.remove(o);
+    for (const m of parts) { parent.add(m); cull.push({ m, detail, hidden: false }); }
+    if (i >= 0) parent.children.splice(i, 0, ...parent.children.splice(parent.children.length - parts.length, parts.length));
+    if (!o.isInstancedMesh) o.geometry.dispose();
+  }
+}
+
 export async function buildLandmarks(ctx) {
   const kit = makeKit(ctx);
   const out = { list: [], interact: [], flyover: [], updaters: [] };
+  const cull = []; out.cull = cull;
   for (const m of loaded) {
     try {
       const t0 = performance.now();
+      if (ctx.collision) ctx.collision.tag = m.meta.name;
       const res = m.build(kit);
       res.object.name = 'landmark:' + m.meta.name;
       ctx.scene.add(res.object);
+      res.object.updateMatrixWorld(true);
+      splitObject(ctx.THREE, res.object, cull, !!m.meta.detail);
       out.list.push({ meta: m.meta, ...res, ms: performance.now() - t0 });
       if (res.interact) out.interact.push(...res.interact);
       if (res.update) out.updaters.push(res.update);
@@ -119,6 +204,24 @@ export async function buildLandmarks(ctx) {
       }
     } catch (e) { console.error('landmark failed', m.meta && m.meta.name, e); }
   }
-  out.update = (dt, game) => { for (const u of out.updaters) u(dt, game); };
+  // distance culling, a slice of the list per frame
+  const S = new ctx.THREE.Sphere();
+  let ci = 0;
+  if (ctx.collision) ctx.collision.tag = undefined;
+  out.update = (dt, game) => {
+    for (const u of out.updaters) u(dt, game);
+    if (!cull.length || !game.camera) return;
+    const far = (game.quality && (game.quality.q || game.quality).treeFar) || 1400, cam = game.camera.position;
+    const n = Math.min(cull.length, 48);
+    for (let k = 0; k < n; k++, ci++) {
+      const c = cull[ci % cull.length], m = c.m;
+      const bs = m.isInstancedMesh ? m.boundingSphere : m.geometry.boundingSphere;
+      if (!bs) continue;
+      S.copy(bs).applyMatrix4(m.matrixWorld);
+      const lim = c.detail ? Math.max(600, far * 0.75) : Math.max(900, far * 1.3);
+      const vis = cam.distanceTo(S.center) - S.radius < lim;
+      if (c.hidden === vis) { m.visible = vis; c.hidden = !vis; }
+    }
+  };
   return out;
 }

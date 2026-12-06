@@ -607,7 +607,7 @@ const inQuad = (x, z) => Math.abs(x) < 72 && z > -215 && z < 125;
 const FAR_SHAPE = VARIANTS.map((n) => { const S = SPEC[n]; return [S.cc.y, S.rx, S.ry, S.form]; });
 
 // trees planted by landmark modules (kit.tree), across all of them
-const EXTRA_MAX = 4096;
+const EXTRA_MAX = 8192;
 
 export class Trees {
   constructor(world, scene, quality) {
@@ -730,6 +730,7 @@ export class Trees {
   // Landmarks plant their own trees through kit.tree(): { x, y, z, h, kind } with kind one of VARIANTS (default 'orn').
   // Up to EXTRA_MAX; drawn with the same prototypes, leaves and LOD as the map's trees.
   addExtra(list) {
+    if (this.extra.length + list.length > EXTRA_MAX) console.warn('trees: landmark tree cap reached', this.extra.length + list.length, '>', EXTRA_MAX);
     const r = rng(1234);
     for (const t of list.slice(0, EXTRA_MAX - this.extra.length)) {
       const v = Math.max(0, VARIANTS.indexOf(t.kind || 'orn')), b = 0.92 + r() * 0.16, k = t.tint || [1, 1, 1];

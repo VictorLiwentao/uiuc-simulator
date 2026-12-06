@@ -655,7 +655,7 @@ export function build(kit) {
     [218.9, -734.4], [214.5, -745.8], [238.0, -758.5], [244.0, -747.0], [253.0, -747.5], [253.4, -726.7], [253.7, -707.8],
     [245.1, -707.6]];
   {
-    const g = kit.extrude(kit.offset(roofRing, OV), EAVE, SLAB).toNonIndexed(); g.computeVertexNormals();
+    let g = kit.extrude(kit.offset(roofRing, OV), EAVE, SLAB); if (g.index) g = g.toNonIndexed(); g.computeVertexNormals();
     const nA = g.attributes.normal, cA = new Float32Array(nA.count * 3);
     for (let i = 0; i < nA.count; i++) cA.set(rgb(nA.getY(i) > 0.5 ? C.roof : nA.getY(i) < -0.5 ? C.soffit : C.fascia), i * 3);
     g.setAttribute('color', new THREE.BufferAttribute(cA, 3)); Mt.g.push(g);
