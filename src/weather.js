@@ -46,6 +46,7 @@ export function mapLive(c) {
     params: { label: w[0], cover, rain, snow, fog, wind, storm, wet, ground },
     dir: [-Math.sin(from), Math.cos(from)],
     text: `${w[0]} · ${Math.round(c.temperature_2m)}°F`,
+    temp: c.temperature_2m, // °F (crowds and squirrels read it)
   };
 }
 

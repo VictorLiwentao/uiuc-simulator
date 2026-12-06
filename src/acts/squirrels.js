@@ -11,11 +11,13 @@
 // the real trunk (radius, polygon faces, fork height and limbs come from the trees.js prototypes), perching, peeking
 // around the bark and coming back down head first. Feeding: the player kneels and holds out a pecan; the squirrel
 // comes closer in stop-and-go hops, takes it in its mouth, then eats it sitting up with the nut in both paws or runs
-// off to bury it. Fewer squirrels are out in heavy rain, snow or at night (they sit it out up in the trees).
+// off to bury it. How many are out follows the campus rhythm (rhythm.js): none at night, almost none in rain, snow or
+// hard cold (they sit it out in their dreys up in the trees), and the most on mild, dry mornings and afternoons.
 import * as THREE from 'three';
 import { U, fogify } from '../env.js';
 import { Collision } from '../collision.js';
 import { GLSL_TERRAIN, TU } from '../terrain.js';
+import { rhythm } from '../rhythm.js';
 
 const TAU = Math.PI * 2;
 const rand = Math.random;
@@ -554,6 +556,7 @@ export class Squirrels {
   // ------------------------------------------------------------------ public API
   spawnPinto() {
     const s = this.pinto; if (s.active || !this.mainQuad) return;
+    if (!this.wantsOut(s)) return;   // she is in her nest like the rest (dark, wet or bitter cold): the Quad hint says why
     const P = this.g.player.pos, mq = this.mainQuad;
     const nearQuad = Collision.pip(P.x, P.z, mq.poly) || Math.hypot(P.x - mq.cx, P.z - mq.cz) < 160;
     const cx = nearQuad ? P.x : mq.cx, cz = nearQuad ? P.z : mq.cz;
@@ -576,6 +579,23 @@ export class Squirrels {
     }
     this.g.music && this.g.music.stinger('rare');
     this.acts.hud.toast('A rustle in the leaves', 'Something white and spotted is coming down a tree on the Main Quad…');
+  }
+  // On a squirrel lawn with (nearly) every squirrel in its nest, say why (once until they come back out), so an empty Quad never
+  // reads as a broken quest
+  quietHint(dt) {
+    if (this.out > 0.25) { this.hinted = false; return; }
+    if (this.hinted || this.out > 0.1 || this.ctx.high || (this.hintT = (this.hintT || 0) - dt) > 0) return;
+    this.hintT = 0.5;
+    const p = this.g.player.pos, z = this.zones.find(z => Math.abs(p.x - z.cx) < 300 && Math.abs(p.z - z.cz) < 300 && Collision.pip(p.x, p.z, z.poly));
+    if (!z) return;
+    this.hinted = true;
+    const R = rhythm(this.g), hour = this.g.env ? this.g.env.hour : 12, dark = (U.uNight.value || 0) > 0.3 || hour < 6.5 || hour > 19.5;
+    const why = R.snow > 0.08 ? "They're sitting out the snow in their nests up in the trees. Come back when it stops."
+      : R.rain > 0.06 ? "They're sitting out the rain in their nests up in the trees. Come back when it's dry."
+      : dark ? (hour > 3 && hour < 12 ? "They're still asleep in their nests up in the trees. Come back later this morning." : "They're asleep in their nests up in the trees. Come back in the morning.")
+      : R.temp < 30 ? "It's too cold for them today: they're curled up in their nests. Try a milder day."
+      : "They're tucked up in their nests right now. Come back on a dry morning.";
+    this.acts.hud.toast(this.out > 0.01 ? 'Hardly any squirrels out' : 'No squirrels out', why, 5200);
   }
   nearestFeedable(px, pz) {
     if (this.offer) return null;
@@ -632,11 +652,7 @@ export class Squirrels {
   }
 
   // ------------------------------------------------------------------ world conditions
-  outFrac() {
-    const W = this.g.weather && this.g.weather.cur, night = U.uNight.value || 0;
-    const wet = W ? Math.max(W.rain || 0, (W.snow || 0) * 0.85, W.storm || 0) : 0;
-    return (1 - 0.8 * sstep(0.25, 1, wet)) * (1 - 0.92 * sstep(0.35, 0.8, night));
-  }
+  outFrac() { return rhythm(this.g).squirrel; }
   wantsOut(s) { return s.pinto ? this.out > 0.12 : s.bold < this.out; }
   threat(s) {
     const c = this.ctx; if (c.high) return 0;
@@ -1225,7 +1241,7 @@ export class Squirrels {
     const want = Math.round((zone === this.mainQuad ? 13 : 6) * this.out);
     let near = 0; for (const s of this.list) if (s.zone === zone && !s.hidden && s.dP < 38) near++;
     if (near >= want) return;
-    const cand = this.list.find(s => s.zone === zone && s.dP > 75 && s.dC > 60 && !s.lead && !s.follow && s.mode !== 'approach' && s.mode !== 'take');
+    const cand = this.list.find(s => s.zone === zone && this.wantsOut(s) && s.dP > 75 && s.dC > 60 && !s.lead && !s.follow && s.mode !== 'approach' && s.mode !== 'take');
     if (!cand) return;
     let tree = null;
     if (rand() < 0.55) { const opts = []; this.g.trees.forEachNear(P.x, P.z, 34, (x, z, h, i) => { const d = Math.hypot(x - P.x, z - P.z); if (d > 9 && d < 34 && !(this.tinfo.has(i) && this.occupants(this.tinfo.get(i)))) opts.push(i); }); if (opts.length) tree = this.treeInfo(opts[(rand() * opts.length) | 0]); }
@@ -1257,7 +1273,10 @@ export class Squirrels {
     for (const s of this.all) {
       if (!s.active) continue;
       s.dP = Math.hypot(s.wp.x - P.pos.x, s.wp.z - P.pos.z); s.dC = Math.hypot(s.wp.x - cam.x, s.wp.z - cam.z);
-      if (Math.min(s.dP, s.dC) > 170) continue;
+      if (Math.min(s.dP, s.dC) > 170) { // not simulated this far out: if it should be indoors, it already is
+        if (!s.hidden && !s.pinto && !this.wantsOut(s)) Object.assign(s, { mode: 'away', hidden: true, surf: 'ground', tree: null, follow: null, lead: false, nut: 0, t: rr(10, 30) });
+        continue;
+      }
       active++;
       this.step(s, dt);
       if (s.mode !== 'follow' && !s.hidden) this.place(s, dt);
@@ -1265,6 +1284,7 @@ export class Squirrels {
     }
     const pb = this.pinto;
     if (pb.active && !pb.hidden && pb.dP < 14 && !this.acts.state.spotted) { this.acts.state.spotted = true; this.acts.hud.toast('Spotted!', "That's Pinto Bean, the piebald squirrel! Walk up slowly, stand still and press E to offer a pecan."); this.acts.save(); }
+    this.quietHint(dt);
     this.render(dt);
     // hearts float up from the squirrel
     const camO = g.camera, v = this._v2;
