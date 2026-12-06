@@ -105,6 +105,9 @@ const MODULES = [
   () => import('./urbana-east.js'),
   () => import('./streets-campustown.js'),
   () => import('./streets-south-campus.js'),
+  // Round 11: the west edge of Campustown (The Rive, The Suites at Third, Legacy202, Greek houses) and Urbana's edge
+  () => import('./green-street-edge.js'),
+  () => import('./urbana-edge.js'),
 ];
 
 export let LANDMARK_IDS = [];

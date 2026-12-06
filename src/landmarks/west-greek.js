@@ -36,65 +36,106 @@ import { parkedCars } from './car-kit.js';
 // ---------------------------------------------------------------- the buildings
 // street keys say which street the front faces (from the address); letters go on the portico or over the door
 const MANSIONS = [
-  // id, letters, style, street, extra
-  ['w899342489', 'ΖΒΤ', 'georgian', 'fourth', { portico: 'tall', cols: 4 }],
-  ['w899342487', 'ΦΚΨ', 'tudor', 'fourth', {}],
-  ['w618400574', 'ΑΔΦ', 'french', 'daniel', { brick: '#bfa883' }],
-  ['w229696052', 'ΦΚΣ', 'georgian', 'chalmers', { brick: '#6b3428', portico: 'balcony' }],
-  ['w899342485', 'ΦΔΘ', 'colonial', 'chalmers', { cols: 6 }],
-  ['w562939991', 'ΔΔΔ', 'georgian', 'chalmers', { portico: 'tall', cols: 4, roofType: 'hip' }],
-  ['w138484242', 'ΚΑΘ', 'tudor', 'daniel', { brick: '#8a4b36' }],
-  ['w562917803', 'ΣΧ', 'georgian', 'john', { portico: 'tall', cols: 6, roofType: 'hip' }],
-  ['w562604465', 'ΔΤΔ', 'tudor', 'john', { brick: '#6e3a2a' }],
-  ['w138484256', 'ΧΩ', 'colonial', 'wright', { cols: 4, brick: '#9a5640' }],
-  ['w276040836', 'ΑΕΦ', 'georgian', 'third', { brick: '#c2a57c', portico: 'balcony', roofType: 'hip' }],
-  ['w562940013', 'ΠΒΦ', 'georgian', 'wright', { portico: 'tall', cols: 4 }],
-  ['w562607690', 'ΑΦ', 'french', 'armory', { brick: '#d2c3a6' }],
-  ['w562541855', 'ΘΧ', 'georgian', 'john', { brick: '#7a4030', portico: 'balcony' }],
-  ['w275079814', 'ΨΥ', 'tudor', 'armory', {}],
-  ['w276151620', 'ΦΚΤ', 'georgian', 'gregory', { portico: 'balcony', roofType: 'hip' }],
-  ['w899342481', 'ΣΦΕ', 'georgian', 'fourth', { portico: 'tall', cols: 4, brick: '#8e4a35' }],
-  ['w275264651', 'ΣΚ', 'colonial', 'john', { cols: 4, floors: 3 }],
-  ['w513646863', 'ΣΑΜ', 'tudor', 'armory', { floors: 2 }],
-  ['w274712213', 'ΠΚΦ', 'georgian', 'gregory', { floors: 2, portico: 'balcony' }],
-  ['w562372326', 'ΔΚΕ', 'georgian', 'armory', { floors: 2, portico: 'tall', cols: 4, brick: '#6e3529' }],
-  ['w533301382', 'ΦΚΘ', 'tudor', 'third', { floors: 2 }],
-  ['w899342483', 'ACACIA', 'georgian', 'armory', { floors: 2, portico: 'tall', cols: 2 }],
-  ['w275264649', 'EVANS SCHOLARS', 'georgian', 'third', { portico: 'tall', cols: 4, brick: '#7b4434', lw: 1 }],
-  ['w899342491', '', 'georgian', 'daniel', { portico: 'balcony', brick: '#844634' }],
-  ['w899342492', '', 'colonial', 'daniel', { cols: 4, brick: '#a0644a' }],
-  ['r12334906', '', 'georgian', 'chalmers', { portico: 'tall', cols: 4, roofType: 'hip', brick: '#7c3b2d' }],
-  ['w618395459', '', 'georgian', 'sixth', { floors: 2, portico: 'none', roofType: 'hip', brick: '#83442f', dormers: false }],
+  // id, letters, style, street, spec (from the photos named in scratchpad r11/wg2/refs/NOTES.md)
+  // Zeta Beta Tau, 907 S Fourth (Street View): two storeys of red brick with round-headed upper windows, a white
+  // clapboard top storey under a low hip, a white cupola; a one-storey white porch over the door
+  ['w899342489', 'ΖΒΤ', 'georgian', 'fourth', { brick: '#9b4934', floors: 3, attic: '#f1efe8', roofType: 'hip', pitch: 0.35, cupola: true, portico: 'balcony', dormers: false, lc: '#1f2a44' }],
+  // Phi Kappa Psi, 911 S Fourth (Street View): a long Tudor manor, brick ground floor, cream stucco and dark timber
+  // above, five front gables, a brick entrance bay with an arched stone doorway
+  ['w899342487', 'ΦΚΨ', 'tudor', 'fourth', { upper: 'timber', brick: '#874532', stucco: '#ece3cc', timberC: '#33261e', roof: '#4b4440', gables: [[0.1, 5.6, 't'], [0.3, 5.0, 't'], [0.5, 4.6, 'b', 1.25], [0.7, 5.0, 't'], [0.9, 5.6, 't']], entry: 'arch', lAt: 'none', dormers: false, pair: 0 }],
+  // Kappa Alpha Theta, 611 E Daniel (Street View): red brick Georgian, a central pavilion under a white pediment,
+  // a white balcony porch over the door, white cornice and trim, a slate hip
+  ['w138484242', 'ΚΑΘ', 'georgian', 'daniel', { brick: '#8f3d2c', roofType: 'hip', pitch: 0.5, gables: [[0.5, 7.0, 'p', 0.42]], portico: 'balcony', lc: '#c9a54a', trim: '#e8e2d4' }],
+  // Sigma Chi, 410 E John (Street View): a Tudor house, brick ground floor, tan stucco and brown timber above, steep
+  // timbered gables, a deep brick-piered porch, a tall chimney; a sand volleyball court out front
+  ['w562917803', 'ΣΧ', 'tudor', 'john', { upper: 'timber', brick: '#7b4331', stucco: '#d9c7a4', timberC: '#4a3426', roof: '#5a524b', gables: [[0.28, 6.0, 't', 1.2], [0.74, 6.0, 't', 1.2]], entry: 'porch', lAt: 'wall', endChim: 1, dormers: false, court: true }],
+  // Alpha Delta Phi, 401 E Daniel (Street View): Tudor, brick ground floor, cream stucco and brown timber above,
+  // steep gables, a big brick chimney, the letters in the gable of a little entry porch with a brick arch
+  ['w618400574', 'ΑΔΦ', 'tudor', 'fourth', { upper: 'timber', brick: '#8a4a34', stucco: '#eadab7', timberC: '#4a3426', roof: '#55504b', gables: [[0.22, 6.4, 't', 1.15], [0.78, 7.0, 't', 1.15]], entry: 'porch', lAt: 'porch', endChim: 1, dormers: 'shed', dStep: 6 }],
+  // Phi Kappa Sigma, 313 E Chalmers (Street View): dark brown brick cottage Tudor, a tall chimney, a round-arched
+  // entry porch with a small gable, a brick gable to the street
+  ['w229696052', 'ΦΚΣ', 'tudor', 'chalmers', { brick: '#6b3a2a', roof: '#4a4542', floors: 3, fh: 3.1, gables: [[0.32, 6.2, 'b', 1.2]], entry: 'porch', porchC: '#cdbf9f', lAt: 'none', endChim: 1, dormers: 'gable', archC: '#cdbf9f' }],
+  // Phi Delta Theta, 309 E Chalmers (Commons + Street View): grey limestone Collegiate Tudor, two storeys under a pale
+  // slate roof with shed dormers, a central stone gable over an arcaded porch, a stone terrace wall and steps
+  ['w899342485', 'ΦΔΘ', 'tudor', 'chalmers', { brick: '#b1aa99', wallM: 'stone', trim: '#d2ccbd', roof: '#6f7479', floors: 2, fh: 3.6, gables: [[0.323, 5.4, 'b', 1.05], [0.564, 4.2, 'b', 1.05], [0.804, 5.4, 'b', 1.05]], lg: 1, cope: '#d2ccbd', entry: 'arch', du: 0.564, archC: '#d6d0c2', dormers: 'shed', dAt: [0.444, 0.684], dW: 2.4, front: 'terrace', terraceC: '#b9b2a2', lc: '#5c5648', pair: 0, ww: 1.6 }],
+  // Delta Delta Delta, 508 E Chalmers (Street View): tan brick Tudor, a central white stucco entrance tower with a
+  // steep gable, a stone doorway and a balcony, a tan shingle hip with small dormers
+  ['w562939991', 'ΔΔΔ', 'tudor', 'chalmers', { brick: '#b77b52', roof: '#8a7c6c', roofType: 'hip', pitch: 0.75, gables: [[0.7, 5.0, 't', 1.5]], du: 0.7, stucco: '#f1ede4', entry: 'arch', archC: '#d8cfba', lc: '#2e2a26', dormers: 'gable', dStep: 4.2 }],
+  // Delta Tau Delta, 401 E John (Street View): a big red brick Georgian facing Fourth, a tall end chimney, a white
+  // two-storey portico with a railed deck at its north end, white letters, an iron fence between brick piers
+  ['w562604465', 'ΔΤΔ', 'georgian', 'fourth', { brick: '#8d3f2f', roofType: 'hip', pitch: 0.55, portico: 'tall', cols: 4, pw: 5.6, du: 0.24, bal: true, lAt: 'wall', lc: '#f1efe8', endChim: 1, front: 'iron' }],
+  // Chi Omega, 907 S Wright (Commons + Street View): buff rubble stone Colonial, a full-width two-storey portico of six
+  // white columns, maroon shutters, five dormers, the letters by the balcony, a stone retaining wall and steps
+  ['w138484256', 'ΧΩ', 'colonial', 'wright', { brick: '#a08a6c', wallM: 'stone', trim: '#ece6d6', shutters: '#6e1f2c', portico: 'colossal', cols: 6, roofType: 'hip', pitch: 0.68, rects: [[-178.7, -159.9, -4.5, 16.0], [-191.9, -178.7, 1.9, 16.0]], dAt: [0.2, 0.35, 0.5, 0.65, 0.8], front: 'terrace', terraceC: '#b49568', lAt: 'wall', lc: '#3a2a22', ww: 1.15 }],
+  // Alpha Epsilon Phi, 904 S Third (Street View): red brick Tudor, a tall central brick gable with the letters over an
+  // arched limestone doorway, half-timbered end gables, shed dormers in a grey slate roof
+  ['w276040836', 'ΑΕΦ', 'tudor', 'third', { brick: '#93432f', roof: '#5b5e61', floors: 2, fh: 3.5, pitch: 1.2, rise: 8.6, gables: [[0.5, 8.0, 'b', 1.2], [0.08, 5.6, 't', 1.2], [0.86, 4.4, 't', 1.25]], lg: 0, entry: 'arch', archC: '#d6cdb6', dormers: 'gable', dAt: [0.243, 0.319, 0.712], dW: 1.6, front: 'iron', pierC: '#93432f' }],
+  // Pi Beta Phi, 1005 S Wright (Commons + Street View): red brick Tudor, a steep brick gable carrying the letters, a
+  // half-timbered gable and porch, a raised brick terrace with steps and urns
+  ['w562940013', 'ΠΒΦ', 'tudor', 'wright', { brick: '#8c3e2c', roof: '#58595b', pitch: 1.15, rise: 8.8, rects: [[-180.8, -166.6, 112.5, 131.15], [-185.25, -180.8, 116.2, 131.15], [-195.2, -185.25, 114.0, 127.65]], gables: [[0.66, 9.0, 'b', 1.35], [0.3, 6.2, 't', 1.4]], lg: 0, lc: '#e8d9a8', entry: 'porch', du: 0.42, front: 'terrace', terraceC: '#8a4434', dormers: false }],
+  // Alpha Phi, 508 E Armory (Commons): red brick Georgian, green shutters, three gabled dormers, a white arched door
+  // with the letters by it, a big end chimney
+  ['w562607690', 'ΑΦ', 'georgian', 'armory', { brick: '#9a4532', shutters: '#2f4a3a', floors: 2, fh: 3.4, entry: 'lamps', lc: '#f1efe8', endChim: 1, dStep: 4.0, front: 'iron' }],
+  // Theta Chi, 303 E John (Street View): a long red brick Georgian, two storeys and a row of dormers, a small white
+  // entrance porch, a hedge and a central walk
+  ['w562541855', 'ΘΧ', 'georgian', 'john', { brick: '#8d4633', floors: 2, fh: 3.4, portico: 'balcony', dStep: 3.0 }],
+  // Psi Upsilon, 313 E Armory (Street View): a plain red brick block with gabled ends, ivy, a stone terrace wall
+  ['w275079814', 'ΨΥ', 'georgian', 'armory', { brick: '#94503a', entry: 'lamps', roofType: 'gable', pitch: 0.55, dormers: false, front: 'terrace', terraceC: '#bdb19a' }],
+  // Phi Kappa Tau, 310 E Gregory (Street View): brown rubble-stone Collegiate Tudor, steep stone gables and dormers
+  ['w276151620', 'ΦΚΤ', 'tudor', 'gregory', { brick: '#9a7a5c', wallM: 'stone', trim: '#cbbfa6', roof: '#5a524c', gables: [[0.25, 4.4, 'b', 1.4], [0.75, 4.4, 'b', 1.4]], cope: '#cbbfa6', entry: 'arch', archC: '#cbbfa6', dormers: 'gable', lc: '#3a2e24' }],
+  // Sigma Phi Epsilon, 1105 S Fourth (Street View): red brick Jacobean, two front gables with stone coping, a central
+  // doorway with a stone surround and a red door, a raised terrace with steps
+  ['w899342481', 'ΣΦΕ', 'tudor', 'fourth', { brick: '#8e4a35', roof: '#5a5450', gables: [[0.22, 6.0, 'b', 1.1], [0.78, 6.0, 'b', 1.1]], cope: '#d5c9b0', entry: 'arch', archC: '#d5c9b0', doorC: '#a3262a', quoins: '#d5c9b0', front: 'terrace', terraceC: '#bdb19a', dormers: false, pair: 0 }],
+  // Sigma Kappa, 305 E John (Street View): a red brick Prairie house, a two-storey porch on brick piers, a low hip
+  ['w275264651', 'ΣΚ', 'colonial', 'john', { brick: '#8e4a36', floors: 3, fh: 3.1, portico: 'balcony', roofType: 'hip', pitch: 0.38, shutters: null, dStep: 5 }],
+  // Sigma Alpha Mu, 213 E Armory (Street View): red brick Tudor, a white stucco centre bay with stacked oriels
+  ['w513646863', 'ΣΑΜ', 'tudor', 'armory', { brick: '#8c4734', floors: 3, fh: 3.1, gables: [[0.5, 4.6, 't', 1.3]], stucco: '#f0ece2', entry: 'arch', archC: '#e0d8c6', dormers: false }],
+  // Pi Kappa Phi, 306 E Gregory (Street View): four storeys of red brick, two white half-timbered front gables
+  ['w274712213', 'ΠΚΦ', 'tudor', 'gregory', { brick: '#954a35', floors: 4, fh: 3.05, gables: [[0.2, 5.4, 't', 1.2], [0.8, 5.4, 't', 1.2]], stucco: '#f2efe6', timberC: '#4a3426', entry: 'lamps', lc: '#e9e5da', dormers: false }],
+  // Delta Kappa Epsilon, 311 E Armory (Street View): long brown brick Tudor, an ivy-covered central gable, dormers
+  ['w562372326', 'ΔΚΕ', 'tudor', 'armory', { brick: '#7a4535', roof: '#55504b', floors: 3, fh: 3.1, gables: [[0.5, 6.0, 'b', 1.2]], entry: 'arch', archC: '#cfc3a8', dormers: 'gable', dStep: 3.6 }],
+  // Phi Kappa Theta, 1106 S Third (Street View): grey limestone Collegiate Gothic, a tall steep stone gable with the
+  // letters, a stucco-and-timber wing with arched windows, stone steps
+  ['w533301382', 'ΦΚΘ', 'tudor', 'third', { brick: '#b9b3a3', wallM: 'stone', trim: '#d4cebf', roof: '#5a5653', floors: 3, fh: 3.1, gables: [[0.7, 6.0, 'b', 1.5], [0.25, 5.0, 't', 1.1]], lg: 0, cope: '#d4cebf', entry: 'arch', archC: '#d4cebf', lc: '#3a3630', dormers: false }],
+  // Acacia, 302 E Armory (Street View): a white-painted cottage Tudor with a timbered gable
+  ['w899342483', 'ACACIA', 'tudor', 'armory', { brick: '#ebe6dc', floors: 2, fh: 3.2, roof: '#4e4a47', gables: [[0.6, 5.0, 't', 1.2]], entry: 'porch', porchC: '#e6e0d4', lAt: 'none', dormers: false, lw: 1 }],
+  // St. John Bosco Convent, 1007 S Sixth (Street View): two storeys of rough buff limestone, a round-arched door
+  ['w618395459', '', 'tudor', 'sixth', { brick: '#cdbf9e', wallM: 'stone', trim: '#ddd3bd', floors: 2, fh: 3.4, roofType: 'hip', pitch: 0.3, roof: '#6a6560', entry: 'arch', archC: '#ddd3bd', dormers: false, front: 'iron', pierC: '#cdbf9e' }],
+  // 307 E John (Street View): a white clapboard Queen Anne house, a front gable, a full-width porch
+  ['w562917812', '', 'georgian', 'john', { brick: '#eceae2', wallM: 'siding', trim: '#f6f5f0', floors: 2, fh: 3.3, roofType: 'gable', pitch: 0.9, roof: '#5e6063', gables: [[0.5, 7.5, 'w', 0.85]], stucco: '#eceae2', portico: 'balcony', dormers: false, endChim: 0 }],
 ];
 const WALKUPS = [
-  // id, street, floors, extra
-  ['w275865023', 'chalmers', 3, { brick: '#7e3d2e' }],                    // Illini Manor
-  ['w245487810', 'sixth', 3, { brick: '#874530', georgian: true }],         // The Georgian
-  ['w245375015', 'chalmers', 3, { brick: '#93533b' }],
-  ['w245375019', 'armory', 3, { brick: '#7a3a2b' }],
-  ['w245375020', 'armory', 3, { brick: '#8a5a3e' }],
-  ['w245375045', 'third', 3, { brick: '#6e3628' }],
-  ['w245487811', 'third', 3, { brick: '#9a6044' }],
-  ['w562917812', 'john', 3, { brick: '#7d4434' }],
-  ['w899342493', 'daniel', 3, { brick: '#8b4a35' }],
-  ['w899342494', 'daniel', 3, { brick: '#6f3a2c' }],
-  ['w574276959', 'armory', 3, { brick: '#82402f' }],
-  ['w556585152', 'green', 3, { brick: '#7a4532' }],
-  ['w245375017', 'green', 4, { brick: '#8c4a33', shopDoors: true }],
+  // id, street, floors, extra (photos: refs/NOTES.md)
+  ['w245487810', 'sixth', 4, { brick: '#8e4632', stack: true, front: 'iron' }],           // The Georgian: four storeys, stacked porches, limestone trim
+  ['w245375015', 'chalmers', 3, { brick: '#cdb88f', trimC: '#e3dccb' }],                   // 301 E Chalmers: cream brick
+  ['w574276959', 'armory', 3, { brick: '#c7a46c', trimC: '#ddd2bb', stair: true }],        // 307 E Armory: buff brick, a glazed stair strip
+  ['w275264649', 'third', 4, { brick: '#8f3f2e', baseH: 3.7, baseC: '#ddd5c2', sign: 'EVANS SCHOLARS', parapet: 'flat' }],  // Evans Scholars House
+  ['w556585152', 'green', 3, { brick: '#6f4e38', wallM: 'siding', trimC: '#5a3f2c', woodBalc: true, parapet: 'flat' }],     // 305 E Green: brown wood siding, wood balconies
 ];
 const MODERNS = [
-  // id, street, floors, extra
-  ['w1152308962', 'john', 7, { base: 2, brick: '#3d3533', panel: '#8e9296', panel2: '#e8e8e4', accent: '#d8642c', lobby: true }],   // VUE
-  ['w634046409', 'fourth', 5, { base: 1, brick: '#7a4636', panel: '#c9c2b4', panel2: '#5f6468', accent: '#2f3a44' }],              // 1008 S 4th
-  ['w1521954309', 'chalmers', 6, { base: 1, brick: '#5a5d61', panel: '#9a9ea2', panel2: '#e4e4e0', accent: '#3b4044' }],
-  ['w562917814', 'john', 5, { base: 1, brick: '#7e4a38', panel: '#d5cdbd', panel2: '#8a8f93', accent: '#9c3f2a' }],
-  ['w899342486', 'chalmers', 7, { base: 2, brick: '#6c3c2f', panel: '#cfc8ba', panel2: '#4f5559', accent: '#b5562e' }],
-  ['w1256182244', 'john', 6, { base: 1, brick: '#4b4140', panel: '#a8adb0', panel2: '#e6e5e0', accent: '#c46a2f' }],
-  ['w245375018', 'daniel', 7, { base: 7, brick: '#86503a', sixties: true }],
-  ['w245375007', 'euclid', 5, { base: 1, brick: '#8a5040', panel: '#cfc6b4', panel2: '#6a6f73', accent: '#2f3a44' }],
-  ['r12329227', 'euclid', 4, { base: 4, brick: '#7c4635', sixties: true }],
-  ['r12329228', 'fourth', 6, { base: 6, brick: '#9a6a4c', sixties: true }],                  // Gregory Towers
-  ['w908468514', 'fourth', 4, { base: 1, brick: '#6f4032', panel: '#d9d2c3', panel2: '#7d8286', accent: '#7d2f24' }],
+  // id, street, floors, extra (photos: refs/NOTES.md)
+  ['w1152308962', 'fourth', 7, { base: 2, brick: '#3d3533', panel: '#8e9296', panel2: '#e8e8e4', accent: '#d8642c', lobby: 'VUE', lobbyC: '#e8752c', balc: 'grid' }],   // VUE
+  ['w634046409', 'fourth', 5, { base: 1, brick: '#c49a6c', panel: '#b9c7d1', panel2: '#f0f0ec', accent: '#3a3d40', balc: 'grid', railC: '#f0f0ec' }],   // 1008 S 4th
+  ['w1521954309', 'chalmers', 6, { base: 2, brick: '#3b3a3c', panel: '#e6e6e2', panel2: '#c9cbcc', accent: '#2c2e30' }],          // 608 E Chalmers (2025)
+  ['w562917814', 'john', 5, { base: 0, pil: true, brick: '#9aa0a4', panel: '#c8ccce', panel2: '#eef0ee', accent: '#2b2e31', balc: 'frame', balP: '#c8402c' }],   // 309 E John
+  ['w899342486', 'chalmers', 7, { base: 1, brick: '#3a3b3d', panel: '#5f6468', panel2: '#eeeeea', accent: '#bfc3c5' }],           // 303 E Chalmers
+  ['w1256182244', 'john', 7, { base: 1, brick: '#3d3634', panel: '#b9bdbf', panel2: '#e8e8e4', accent: '#2c2f31', corner: '#b8643a' }],   // 315 E John
+  ['w245375018', 'daniel', 7, { base: 7, sixties: true, pil: true, brick: '#8a4632', balc: 'stack', balP: '#8d959b' }],            // 304 E Daniel
+  ['w245375007', 'euclid', 5, { base: 5, sixties: true, brick: '#93503a', balc: 'stack', balP: '#d8d2c4', railC: '#e8e6e0' }],      // 1103 Euclid Apartments
+  ['r12329227', 'euclid', 5, { base: 1, pil: true, brick: '#8e4a36', panel: '#4c5156', panel2: '#8e4a36', accent: '#2c2f31', balc: 'grid', balP: '#d06a32' }],   // 1106 Euclid
+  ['r12329228', 'fourth', 6, { base: 0, brick: '#6a6f73', panel: '#6f7478', panel2: '#868b8f', accent: '#5a5f63', corner: '#b23a2a', cornerFull: true, frameC: '#e8e8e4', ww: 1.5, wh: 1.65, front: 'iron', pierC: '#6a6f73' }],   // Gregory Towers
+  ['w908468514', 'fourth', 4, { base: 4, sixties: true, brick: '#8a4a36', bandC: '#c8682c' }],                                       // 805 S Fourth
+  ['w275865023', 'chalmers', 7, { base: 7, sixties: true, brick: '#4b3229', ww: 1.3, wh: 1.25, bay: 2.4, frame: '#9a8f84', capC: '#5a4a40', bandC: '#4b3229', pergola: true }],   // Illini Manor
+  ['w899342491', 'daniel', 6, { base: 6, sixties: true, brick: '#9a4532', stoneBase: '#d9d0bd', balc: 'stack', front: 'iron' }],  // 305 E Daniel
+  ['w899342492', 'daniel', 4, { base: 4, sixties: true, pil: true, brick: '#8e4632' }],                                             // 307 E Daniel
+  ['w899342493', 'daniel', 4, { base: 4, sixties: true, pil: true, brick: '#8f4a35' }],                                             // 309 E Daniel (twin)
+  ['w899342494', 'daniel', 4, { base: 4, sixties: true, pil: true, brick: '#8f4a35' }],                                             // 311 E Daniel (twin)
+  ['r12334906', 'chalmers', 5, { base: 1, brick: '#4a4b4d', panel: '#d9dcdc', panel2: '#7e8488', accent: '#2f3236' }],             // 310 E Chalmers (new 2026)
+  ['w245375019', 'armory', 5, { base: 5, sixties: true, pil: true, brick: '#93513a' }],                                             // 306 E Armory
+  ['w245375020', 'armory', 4, { base: 4, sixties: true, pil: true, brick: '#9a5a40', balc: 'stack', railC: '#eeeeea', vault: true }],   // 308 E Armory
+  ['w245375045', 'third', 3, { base: 0, pil: true, brick: '#2e3134', panel: '#2e3134', panel2: '#3a3e42', accent: '#1f2124', mural: true }],   // 806 S Third
+  ['w245487811', 'third', 4, { base: 4, sixties: true, brick: '#3c3f43', frame: '#55595c', capC: '#2a2c2e', bandC: '#3c3f43' }],    // 1006 S Third
+  ['w908468498', 'fourth', 7, { base: 7, sixties: true, brick: '#a0573c', balc: 'grid', pub: true, blade: 'MIDWAY' }],             // 901 S Fourth with the Illini Inn
 ];
 const STREETS = {
   green: { z: -325 }, john: { z: -189 }, daniel: { z: -67 }, chalmers: { zf: (x) => (x < -536 ? 88 : 58) }, armory: { z: 213 }, gregory: { z: 355 },
@@ -103,7 +144,7 @@ const STREETS = {
 const ALL = [...MANSIONS.map(m => m[0]), ...WALKUPS.map(m => m[0]), ...MODERNS.map(m => m[0]),
   'w275865024', 'w275865030', 'w207762823', 'w138484217', 'w562917800',
   'w910533657', 'w138484220', 'w562404765', 'w138484236', 'w138484201', 'w260125650', 'w207769698',
-  'w430893790', 'w899342480', 'w899247177', 'w556871041', 'w562938719', 'w908468498'];
+  'w430893790', 'w899342480', 'w899247177', 'w556871041', 'w562938719', 'w245375017'];
 
 export const meta = { name: 'West Campustown houses, Greek row and churches (round 10)', osm: ALL };
 
@@ -111,12 +152,48 @@ export function build(kit) {
   const { THREE } = kit;
   const H = makeHall(kit);
   const { BR, TR, GL, MT, RF } = H;
+  // boxes straight into the colour's triangle list: thousands of small BoxGeometries made the final merge the slowest
+  // step of the build (same shape, flat normals; bottoms on the ground are left out)
+  {
+    const q = H.quad;
+    H.fbx = (M, c, F, u0, u1, y0, y1, d0, d1) => {
+      c = c || M.col || '#ffffff';
+      const a = Math.min(d0, d1), b = Math.max(d0, d1), n = F.n, d = F.d, P = F.P;
+      q(M, c, P(u0, y0, a), P(u1, y0, a), P(u1, y1, a), P(u0, y1, a), n);
+      q(M, c, P(u1, y0, b), P(u0, y0, b), P(u0, y1, b), P(u1, y1, b), [-n[0], 0, -n[2]]);
+      q(M, c, P(u0, y1, a), P(u1, y1, a), P(u1, y1, b), P(u0, y1, b), [0, 1, 0]);
+      if (y0 > 0.02) q(M, c, P(u0, y0, a), P(u0, y0, b), P(u1, y0, b), P(u1, y0, a), [0, -1, 0]);
+      q(M, c, P(u0, y0, b), P(u0, y0, a), P(u0, y1, a), P(u0, y1, b), [-d[0], 0, -d[2]]);
+      q(M, c, P(u1, y0, a), P(u1, y0, b), P(u1, y1, b), P(u1, y1, a), d);
+    };
+    // hall-kit's letters build a BoxGeometry per stroke: copy their triangles into the colour's list instead
+    const letters0 = H.letters;
+    H.letters = (M, c, ...rest) => {
+      c = c || M.col || '#ffffff';
+      const tmp = { g: [], t: {}, col: c }; letters0(tmp, c, ...rest);
+      const T = M.t[c] || (M.t[c] = []);
+      for (const g of tmp.g) { const p = g.attributes.position.array, ix = g.index ? g.index.array : null, n = ix ? ix.length : p.length / 3; for (let i = 0; i < n; i++) { const j = (ix ? ix[i] : i) * 3; T.push(p[j], p[j + 1], p[j + 2]); } }
+    };
+    H.bx = (M, c, x0, x1, y0, y1, z0, z1) => {
+      c = c || M.col || '#ffffff';
+      q(M, c, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1]);
+      q(M, c, [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1]);
+      q(M, c, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0]);
+      q(M, c, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]);
+      q(M, c, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], [0, 1, 0]);
+      if (y0 > 0.02) q(M, c, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0]);
+    };
+  }
   const P = makeParts(kit, H);
   const { C, GW } = P;
   const fpOf = (id) => { const f = kit.footprint(id); return f && f.outer && f.outer.length > 2 ? f.outer : null; };
   const stats = {};
-  const triCount = () => { let n = 0; for (const M of [H.BR, H.TR, H.GL, H.MT, H.RF, P.GW]) { for (const g of M.g) n += (g.index ? g.index.count : g.attributes.position.count) / 3; for (const k in M.t) n += M.t[k].length / 9; } return n; };
+  const triCount = () => { let n = 0; for (const M of [H.BR, H.TR, H.GL, H.MT, H.RF, P.GW, P.ST, P.SD]) { for (const g of M.g) n += (g.index ? g.index.count : g.attributes.position.count) / 3; for (const k in M.t) n += M.t[k].length / 9; } return n; };
   const safe = (name, fn) => { const t0 = triCount(); try { fn(); } catch (e) { console.warn('west-greek: ' + name, e); } stats[name] = Math.round(triCount() - t0); };
+  // the brick shader lifts saturation: pull the photo-picked brick colours a little darker and greyer
+  // frames are rebuilt by every ringFrames call: compare them by place and direction
+  const sameF = (a, b) => !!a && !!b && Math.abs(a.px - b.px) + Math.abs(a.pz - b.pz) < 0.01 && Math.abs(a.n[0] - b.n[0]) + Math.abs(a.n[2] - b.n[2]) < 0.01;
+  const tone = (hex, k = 0.86) => { const c = new THREE.Color(hex), l = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b; c.r = (c.r * 0.82 + l * 0.18) * k; c.g = (c.g * 0.82 + l * 0.18) * k; c.b = (c.b * 0.82 + l * 0.18) * k; return '#' + c.getHexString(); };
   const hashOf = (s) => { let h = 7; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; };
   const carSpots = [];
 
@@ -173,109 +250,212 @@ export function build(kit) {
         if (clearAt(tx, tz, 3.0)) { treeW(tx, tz, 8 + P.rnd() * 4, ['maple', 'oak', 'elm', 'orn'][Math.floor(P.rnd() * 4)]); break; }
       }
     }
+    return L;
+  }
+
+  // a dumpster enclosure (board fence on three sides, a green bin) a little off the back wall, where it is clear
+  function dumpster(fr, ring, fe) {
+    if (!fe) return;
+    const back = H.ringFrames(ring).filter(e => e.F.n[0] * fe.F.n[0] + e.F.n[2] * fe.F.n[2] < -0.9 && e.L > 6).sort((a, b) => b.L - a.L)[0]; if (!back) return;
+    const F = back.F, u = back.L * 0.75, c = F.P(u, 0, -2.6), [wx, wz] = fr.toW(c[0], c[2]);
+    if (!clearAt(wx, wz, 2.2)) return;
+    P.inFrame(fr, () => {
+      for (const [a, b, d0, d1] of [[u - 1.8, u - 1.7, -4.4, -1.0], [u + 1.7, u + 1.8, -4.4, -1.0], [u - 1.8, u + 1.8, -1.1, -1.0]]) H.fbx(TR, '#7a5a3e', F, a, b, 0, 1.8, d0, d1);
+      H.fbx(MT, '#2f5a3a', F, u - 1.0, u + 1.0, 0.15, 1.3, -2.9, -1.4); H.fbx(MT, '#24452d', F, u - 1.05, u + 1.05, 1.3, 1.42, -3.0, -1.35);
+      H.fbx(TR, '#a9a59c', F, u - 1.9, u + 1.9, 0.0, 0.08, -4.5, -0.9);
+      const q = F.P(u, 0, -2.7); P.cBox(q[0], q[2], Math.abs(F.d[0]) > 0.5 ? 3.6 : 3.4, Math.abs(F.d[0]) > 0.5 ? 3.4 : 3.6, 1.8);
+    });
   }
 
   // ================================================================ Greek houses
+  // Each house is described by its spec (MANSIONS) from its photos; the style only gives defaults.
+  //  o.floors / o.fh, o.brick (wall), o.upper: 'timber' (stucco and half-timber above the ground floor), o.attic (a
+  //  clapboard top storey of that colour), o.roofType / o.roof / o.pitch, o.gables: [[f, w, kind, gp]] front gables
+  //  crossing the eaves at fraction f of the front (kind t: stucco + timber, b: brick with stone coping, w: stucco,
+  //  p: white pediment), o.lg: index of the gable that carries the letters, o.entry: 'portico' | 'arch' | 'porch' |
+  //  'lamps', o.portico: 'tall' | 'balcony' | 'colossal', o.cols, o.pw, o.du (door fraction), o.dormers: false |
+  //  'gable' | 'shed' | 'round', o.dStep, o.shutters, o.cupola, o.endChim: 1 (one end) | 2 (both), o.front: 'iron' |
+  //  'terrace' | 'hedge', o.trim, o.quoins.
   const STY = {
     georgian: { brick: C.brickR, trim: C.lime, roof: C.slate, pitch: 0.62, roofType: 'gable' },
     colonial: { brick: C.brick, trim: C.lime, roof: C.slateD, pitch: 0.55, roofType: 'hip' },
-    tudor: { brick: '#7a4532', trim: C.stucco, roof: C.shingle, pitch: 1.0, roofType: 'gable' },
+    tudor: { brick: '#7a4532', trim: C.lime, roof: C.shingle, pitch: 1.0, roofType: 'gable' },
     french: { brick: C.buff, trim: C.lime, roof: C.slateD, pitch: 1.1, roofType: 'hip' },
   };
   function mansion([id, letters, style, street, o]) {
     const ringW = fpOf(id); if (!ringW) return;
     const st = STY[style], fr = P.frameOf(ringW), ring = fr.ring, seed = hashOf(id) % 1000;
-    const nF = o.floors ?? 3, fh = 3.35, top = nF * fh + 0.25, floors = []; for (let i = 0; i < nF; i++) floors.push(i * fh);
-    const [fnx, fnz] = frontDir(fr, street), fe = P.frontEdge(ring, fnx, fnz, 5);
-    const du = fe ? fe.L / 2 : 0, door = fe ? fe.F.P(du, 0, 0) : null;
-    const brick = o.brick || st.brick, roofC = o.roof || st.roof, pitch = o.pitch ?? st.pitch, roofType = o.roofType || st.roofType;
-    const R = rectsOf(ring);
-    const tudor = style === 'tudor', french = style === 'french';
+    const nF = o.floors ?? 3, fh = o.fh ?? 3.35, top = nF * fh + 0.25, floors = []; for (let i = 0; i < nF; i++) floors.push(i * fh);
+    const [fnx, fnz] = frontDir(fr, street);
+    // the street front may be broken into wings and recesses: fractions along it (door, gables) are taken over the
+    // whole front, left to right as seen from the street, and land on the wall that is there
+    const fronts = H.ringFrames(ring).filter(e => e.F.n[0] * fnx + e.F.n[2] * fnz > 0.9 && e.L >= 2);
+    const tOf = (e) => e.F.px * e.F.d[0] + e.F.pz * e.F.d[2], dep = (e) => e.F.px * fnx + e.F.pz * fnz;
+    const T0 = fronts.length ? Math.min(...fronts.map(tOf)) : 0, T1 = fronts.length ? Math.max(...fronts.map(e => tOf(e) + e.L)) : 0;
+    const atFront = (f, w = 0) => {
+      const t = T0 + (T1 - T0) * f, hit = fronts.filter(e => t >= tOf(e) + 0.3 && t <= tOf(e) + e.L - 0.3).sort((a, b) => dep(b) - dep(a))[0];
+      if (!hit) return null;
+      const u = t - tOf(hit), lo = Math.min(hit.L / 2, w / 2 + 0.2);
+      return { e: hit, u: Math.max(lo, Math.min(hit.L - lo, u)) };
+    };
+    const fd = fronts.length ? atFront(o.du ?? 0.5, 3) : null;
+    const fe = fd ? fd.e : P.frontEdge(ring, fnx, fnz, 5);
+    const du = fd ? fd.u : fe ? fe.L / 2 : 0, door = fe ? fe.F.P(du, 0, 0) : null;
+    const brick = (o.wallM ? (x => x) : tone)(o.brick || st.brick), roofC = o.roof || st.roof, pitch = o.pitch ?? st.pitch, roofType = o.roofType || st.roofType;
+    // o.rects: the roof blocks in map coordinates, where the outline's own split gives the wrong main block
+    const R = o.rects ? o.rects.map(([ax, bx, az, bz]) => { const p = fr.toL(ax, az), q = fr.toL(bx, bz); return [Math.min(p[0], q[0]), Math.max(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[1], q[1])]; }) : rectsOf(ring);
+    const trim = o.trim || st.trim;
+    const timber = o.upper === 'timber', french = style === 'french', tudorish = style === 'tudor';
+    const stucco = o.stucco || C.stucco, wood = o.timberC || C.timber, WM = o.wallM === 'stone' ? P.ST : o.wallM === 'siding' ? P.SD : BR;
     // a deep block keeps a believable roof: cap the rise rather than build a 10 m gable
-    const pf = hw => Math.min(pitch, (tudor ? 6.2 : french ? 5.8 : 5.0) / Math.max(hw, 1));
-    const pType = o.portico || (style === 'colonial' ? 'tall' : style === 'georgian' ? 'balcony' : 'none');
+    const pf = hw => Math.min(pitch, (o.rise ?? (tudorish ? 6.2 : french ? 5.8 : 5.0)) / Math.max(hw, 1));
+    const entry = o.entry || (style === 'colonial' || style === 'georgian' ? 'portico' : tudorish ? 'arch' : 'lamps');
+    const pType = o.portico || (style === 'colonial' ? 'tall' : 'balcony');
+    const classicDoor = entry === 'portico' || entry === 'lamps';
+    const yAttic = o.attic ? (nF - 1) * fh : undefined;
     let pw = 0;
     P.inFrame(fr, () => {
+      const eZone = door && !classicDoor ? [[door[0] - 2.2, door[0] + 2.2, door[2] - 2.2, door[2] + 2.2]] : [];
       P.lean(ring, {
-        floors, top, base: tudor ? 0.01 : 0.75, gSill: 0.95, brick, heads: !tudor, muntins: !tudor, stoneTop: tudor ? fh : undefined,
-        ww: tudor ? 1.5 : 1.1, gw: 1.0, bay: o.bay ?? (tudor ? 3.0 : 3.2), sill: 0.85, head: 0.6, pairEvery: tudor ? 2 : 0,
-        trim: st.trim, frame: tudor ? '#e9e2d0' : C.white, sillC: tudor ? '#cfc4ad' : C.lime, doorC: tudor ? '#4a2f22' : (seed % 3 === 0 ? C.black : C.green),
-        shutters: style === 'colonial' || (style === 'georgian' && seed % 3 === 1) ? (seed % 2 ? '#1f2a24' : '#22252a') : null,
-        doors: door ? [[door[0], door[2]]] : [], detail: (F, e) => (fe && F === fe.F) || P.streetFacing(F, e),
+        floors, top, base: timber ? 0.3 : 0.75, gSill: 0.95, brick, wallM: WM, heads: !timber && !o.attic, muntins: true,
+        stoneTop: timber ? fh : yAttic, topC: timber ? stucco : o.attic, topM: TR, baseC: o.baseC,
+        ww: o.ww ?? (tudorish ? 1.5 : 1.1), gw: o.gw ?? 1.0, bay: o.bay ?? (tudorish ? 3.0 : 3.2), sill: 0.85, head: 0.6, pairEvery: o.pair ?? (tudorish ? 2 : 0),
+        trim, frame: o.frame || (timber ? '#e9e2d0' : C.white), sillC: o.sillC || (timber ? '#cfc4ad' : trim), doorC: o.doorC || (tudorish ? '#4a2f22' : (seed % 3 === 0 ? C.black : C.green)),
+        shutters: o.shutters !== undefined ? o.shutters : (style === 'colonial' ? '#1f2a24' : null), skipZones: eZone,
+        doors: door && classicDoor ? [[door[0], door[2]]] : [], detail: (F, e) => (fe && sameF(F, fe.F)) || P.streetFacing(F, e),
       });
-      if (!tudor) P.band(TR, C.lime, ring, fh - 0.14, fh + 0.1, 0.05);
-      // cornice: a white frieze and a projecting crown under the eaves
-      P.band(TR, tudor ? '#d8ceb8' : C.white, ring, top - 0.5, top - 0.1, 0.08);
-      P.band(TR, tudor ? '#d8ceb8' : C.white, ring, top - 0.1, top + 0.06, 0.3);
+      if (!timber && !o.attic) P.band(TR, trim, ring, fh - 0.14, fh + 0.1, 0.05);
+      if (o.attic) P.band(TR, '#f4f2ec', ring, yAttic - 0.2, yAttic + 0.12, 0.08);
+      // stone quoins at the corners (Collegiate and Georgian houses)
+      if (o.quoins) for (const e of H.ringFrames(ring)) if (e.L > 4) for (let y = 0.8; y < top - 0.8; y += 0.62) { const w = ((y / 0.62) | 0) % 2 ? 0.55 : 0.9; H.slab(TR, o.quoins, e.F, 0, w, y, y + 0.28, -0.04, 0); }
+      // cornice: a frieze and a projecting crown under the eaves
+      const corn = timber ? '#d8ceb8' : (o.cornice || C.white);
+      P.band(TR, corn, ring, top - 0.5, top - 0.1, 0.08);
+      P.band(TR, corn, ring, top - 0.1, top + 0.06, 0.3);
       H.ext(RF, '#55595c', kit.offset(ring, -0.2), top - 0.5, top + 0.02);
-      // Tudor: timber posts at the bay joints of the stucco upper floors, rails at the floor line and under the eaves
-      if (tudor) for (const e of H.ringFrames(ring)) {
+      // half-timbering: posts at the bay joints of the stucco floors, rails at the floor line and under the eaves
+      if (timber) for (const e of H.ringFrames(ring)) {
         const { F, L } = e, n = Math.floor((L - 1.2) / 3.0); if (n < 1) continue;
         const s = (L - 0.4) / n;
-        for (let k = 0; k <= n; k++) { const u = 0.2 + s * k; if (door && Math.abs(F.P(u, 0, 0)[0] - door[0]) + Math.abs(F.P(u, 0, 0)[2] - door[2]) < 1.0) continue; P.strip(MT, C.timber, F.P(u, fh, -0.02), F.P(u, top - 0.5, -0.02), 0.2, F.n, 0.01); }
-        P.strip(MT, C.timber, F.P(0, fh + 0.05, -0.02), F.P(L, fh + 0.05, -0.02), 0.26, F.n, 0.01);
-        P.strip(MT, C.timber, F.P(0, top - 0.6, -0.02), F.P(L, top - 0.6, -0.02), 0.2, F.n, 0.01);
+        for (let k = 0; k <= n; k++) { const u = 0.2 + s * k; P.strip(MT, wood, F.P(u, fh, -0.02), F.P(u, top - 0.5, -0.02), 0.2, F.n, 0.01); }
+        for (let f = 1; f < nF; f++) P.strip(MT, wood, F.P(0, f * fh + 0.05, -0.02), F.P(L, f * fh + 0.05, -0.02), 0.26, F.n, 0.01);
+        P.strip(MT, wood, F.P(0, top - 0.6, -0.02), F.P(L, top - 0.6, -0.02), 0.2, F.n, 0.01);
       }
       // roofs, one per rectangle of the outline
       for (let i = 0; i < R.length; i++) {
         const [x0, x1, z0, z1] = R[i], w = x1 - x0, d = z1 - z0, alongX = w >= d, hw = Math.min(w, d) / 2, pr = pf(hw);
-        if (roofType === 'hip' || Math.min(w, d) < 3.5) H.hip(RF, roofC, x0, x1, z0, z1, top, (hw + 0.45) * pr, 0.45, tudor ? '#d8ceb8' : C.white, C.whiteS);
+        if (roofType === 'hip' || Math.min(w, d) < 3.5) H.hip(RF, roofC, x0, x1, z0, z1, top, (hw + 0.45) * pr, 0.45, corn, C.whiteS);
         else {
-          const yt = P.gableRoof(x0, x1, z0, z1, top, pr, alongX, { roof: roofC, endM: tudor ? TR : BR, endC: tudor ? C.stucco : brick, fasc: tudor ? '#d8ceb8' : C.white, noEnds: true });
+          const yt = P.gableRoof(x0, x1, z0, z1, top, pr, alongX, { roof: roofC, endM: timber ? TR : WM, endC: timber ? stucco : brick, fasc: corn, noEnds: true });
           // the gable ends that stand clear of the rest of the house
           const ends = alongX ? [[x0, -1], [x1, 1]] : [[z0, -1], [z1, 1]];
           for (const [p, s] of ends) {
             const mx = alongX ? p + s * 0.6 : (x0 + x1) / 2, mz = alongX ? (z0 + z1) / 2 : p + s * 0.6;
             if (pip(mx, mz, ring)) continue;
             const Fr = H.rectFrames(x0, x1, z0, z1)[alongX ? (s < 0 ? 'W' : 'E') : (s < 0 ? 'N' : 'S')], F = Fr[0], L = Fr[1];
-            H.tri(tudor ? TR : BR, tudor ? C.stucco : brick, F.P(0, top, 0), F.P(L, top, 0), F.P(L / 2, yt, 0), F.n);
-            if (tudor) P.timberGable(F, 0, L, top, yt, -0.03);
-            else if (L > 6) { P.disc(TR, C.white, F, L / 2, top + (yt - top) * 0.42, 0.55, -0.02, 10); P.disc(GL, C.glass, F, L / 2, top + (yt - top) * 0.42, 0.42, -0.03, 10); }
-            if (i === 0 && !tudor) P.chimney(F.P(L / 2, 0, 0.7)[0], F.P(L / 2, 0, 0.7)[2], top - 0.4, yt + 1.0, 1.6, 0.9, brick);
+            H.tri(timber ? TR : WM, timber ? stucco : brick, F.P(0, top, 0), F.P(L, top, 0), F.P(L / 2, yt, 0), F.n);
+            if (timber) P.timberGable(F, 0, L, top, yt, -0.03);
+            else if (L > 6) { const ww = 1.0, y0 = top + 0.5, y1 = Math.min(top + (yt - top) * 0.55, y0 + 1.5); H.fq(TR, o.attic || trim, F, L / 2 - ww - 0.15, L / 2 + ww + 0.15, y0 - 0.15, y1 + 0.15, -0.03); H.fq(GL, C.glass, F, L / 2 - ww, L / 2 + ww, y0, y1, -0.045); H.sash(MT, C.white, F, { u0: L / 2 - ww, u1: L / 2 + ww, y0, y1 }, -0.05, 0.06, [L / 2], [(y0 + y1) / 2], 0.05); }
+            if (i === 0 && !timber && o.endChim !== 0) P.chimney(F.P(L / 2, 0, 0.7)[0], F.P(L / 2, 0, 0.7)[2], top - 0.4, yt + 1.0, 1.6, 0.9, brick);
           }
         }
       }
       // dormers and chimneys on the main block
       const [x0, x1, z0, z1] = R[0] || [0, 0, 0, 0], w0 = x1 - x0, d0 = z1 - z0, al0 = w0 >= d0, hw0 = Math.min(w0, d0) / 2, p0 = pf(hw0);
       const isHip = roofType === 'hip' || Math.min(w0, d0) < 3.5, eaveY = isHip ? top + 0.45 * p0 : top;
+      const gAt = (o.gables || []).map(([f, w]) => atFront(f, w));
+      const gU = gAt.map((g, i) => g ? [g.e.F.P(g.u, 0, 0), o.gables[i][1]] : null).filter(Boolean);
       if (o.dormers !== false && R[0] && hw0 > 4) {
-        P.dormers(x0, x1, z0, z1, eaveY, p0, al0, { margin: isHip ? hw0 + 1.0 : 2.4, step: 3.2, round: french, w: 1.4, h: 1.4, slate: roofC, white: tudor ? '#e9e2d0' : C.white });
+        const dk = o.dormers || (french ? 'round' : 'gable');
+        // o.dAt: dormers on the street slope at these fractions of the front (between the gables)
+        const atU = o.dAt && fe ? (F) => Math.abs(F.n[0] - fe.F.n[0]) + Math.abs(F.n[2] - fe.F.n[2]) < 0.1 ? o.dAt.map(f => { const g = atFront(f, 0); if (!g) return null; const p = g.e.F.P(g.u, 0, 0); return (p[0] - F.px) * F.d[0] + (p[2] - F.pz) * F.d[2]; }).filter(u => u !== null) : null : null;
+        P.dormers(x0, x1, z0, z1, eaveY, p0, al0, { at: atU, margin: o.dMargin ?? (isHip ? hw0 + 1.0 : 2.4), step: o.dStep ?? (dk === 'shed' ? 5.0 : 3.2), round: dk === 'round', shed: dk === 'shed', w: o.dW ?? (dk === 'shed' ? 3.0 : 1.4), h: 1.4, slate: roofC, white: timber ? '#e9e2d0' : (o.attic || C.white), cheek: dk === 'shed' && !o.attic ? (timber ? stucco : roofC) : undefined, frame: C.white,
+          skip: (k, u, F) => fe && Math.abs(F.n[0] - fe.F.n[0]) + Math.abs(F.n[2] - fe.F.n[2]) < 0.1 && gU.some(([pb, gw]) => { const pa = F.P(u, 0, 0); return Math.abs((pa[0] - pb[0]) * F.d[0] + (pa[2] - pb[2]) * F.d[2]) < gw / 2 + 1.4; }) });
       }
-      if (isHip && R[0]) {
+      if (isHip && R[0] && o.endChim !== 0) {
         const yt = top + (hw0 + 0.45) * p0;
         if (al0) { for (const x of [x0 + hw0 * 0.9, x1 - hw0 * 0.9]) P.chimney(x, (z0 + z1) / 2 + (seed % 2 ? 1.2 : -1.2), top - 0.4, yt + 0.9, 1.4, 0.9, brick); }
         else { for (const z of [z0 + hw0 * 0.9, z1 - hw0 * 0.9]) P.chimney((x0 + x1) / 2 + (seed % 2 ? 1.2 : -1.2), z, top - 0.4, yt + 0.9, 1.4, 0.9, brick); }
       }
-      if (tudor && R[0]) { const yt = top + hw0 * p0; P.chimney(al0 ? x0 + 2.2 : (x0 + x1) / 2 + hw0 * 0.5, al0 ? (z0 + z1) / 2 + hw0 * 0.5 : z0 + 2.2, top - 0.4, yt + 1.2, 1.2, 1.0, '#6a3a2a'); }
+      if (timber && R[0]) { const yt = top + hw0 * p0; P.chimney(al0 ? x0 + 2.2 : (x0 + x1) / 2 + hw0 * 0.5, al0 ? (z0 + z1) / 2 + hw0 * 0.5 : z0 + 2.2, top - 0.4, yt + 1.2, 1.2, 1.0, o.chimC || '#6a3a2a'); }
+      // a tall outside chimney stack up an end wall (Tudor and Georgian houses)
+      if (o.endChim && R[0] && fe) {
+        const ends = H.ringFrames(ring).filter(e => Math.abs(e.F.n[0] * fe.F.d[0] + e.F.n[2] * fe.F.d[2]) > 0.9 && e.L > 4).sort((a, b) => b.L - a.L).slice(0, o.endChim);
+        for (const e of ends) { const F = e.F, u = e.L * 0.5, ytop = top + hw0 * p0 + 1.4; H.fbx(BR, o.chimC || brick, F, u - 0.8, u + 0.8, 0, ytop, -0.7, 0.1); H.fbx(TR, trim, F, u - 0.9, u + 0.9, ytop, ytop + 0.25, -0.8, 0.2); for (const s of [-1, 1]) H.cyl(TR, '#8a6a55', 0.14, 0.14, 0.5, F.P(u + s * 0.35, 0, -0.3)[0], ytop + 0.25, F.P(u + s * 0.35, 0, -0.3)[2], 6); H.fbx(TR, trim, F, u - 0.95, u + 0.95, top - 0.3, top, -0.85, 0); const c = F.P(u, 0, -0.3); P.cBox(c[0], c[2], Math.abs(F.d[0]) > 0.5 ? 1.6 : 0.8, Math.abs(F.d[0]) > 0.5 ? 0.8 : 1.6, ytop); }
+      }
+      if (o.cupola && R[0]) { const yt = top + (isHip ? (hw0 + 0.45) * p0 : hw0 * p0); P.cupola((x0 + x1) / 2, (z0 + z1) / 2, yt - 0.2, 1.5, C.white, roofC); }
+      // front gables crossing the eaves
+      if (fe) (o.gables || []).forEach(([f, w0, kind, gp], gi) => {
+        const ga = gAt[gi]; if (!ga) return;
+        const F = ga.e.F, u = ga.u, w = Math.min(w0, ga.e.L - 0.3), k = kind || 't', g = gp ?? 1.1;
+        const yR = P.pediment(F, u, w, top + 0.02, isHip ? p0 : p0, g, { tym: k === 'b' ? brick : k === 'p' ? C.white : stucco, tymM: k === 'b' ? WM : TR, roof: roofC, timber: k === 't', cope: k === 'b' ? (o.cope || trim) : C.white, win: k !== 'p', winC: k === 'b' ? trim : C.white, oculus: k === 'p' });
+        if (k === 'b') H.fbx(TR, o.cope || trim, F, u - 0.3, u + 0.3, yR - 0.1, yR + 0.5, -0.32, 0);
+        if (letters && o.lg === gi) P.text(MT, o.lc || (k === 'b' ? '#ece6d6' : k === 't' ? wood : C.navy), F, letters, u, top + 0.55 + (k === 'b' ? (yR - top) * 0.45 : 0), Math.min(0.9, w * 0.13), -0.06, 0.06);
+      });
       // the entrance
       if (fe) {
         const F = fe.F;
-        if (pType === 'tall' || pType === 'balcony') {
-          const cols = o.cols ?? 4, tall = pType === 'tall';
-          pw = Math.min(fe.L < 9 ? fe.L - 1.0 : fe.L - 3, tall ? (cols >= 6 ? 9.5 : cols === 2 ? 3.6 : 6.4) : 4.6);
-          P.portico(F, du, { w: pw, d: tall ? 2.8 : 2.4, yb: tall ? top - 1.05 : 3.7, cols: tall ? cols : 4, letters, balcony: !tall, ent: tall ? 0.95 : 0.8, pp: 0.34, roof: roofC, lc: o.lc || (seed % 2 ? C.navy : C.gold) });
-          if (!tall && letters) P.text(MT, o.lc || C.gold, F, letters, du, top - 1.25, 0.62, -0.04, 0.05);
-        } else if (tudor) {
-          pw = 3.4;
-          entryPorch(F, du, { w: 3.4, d: 2.2, eave: 3.0, stone: '#c9bb9c', roof: roofC });
-          if (letters) P.text(MT, C.timber, F, letters, du, fh + 0.85, 0.7, -0.04, 0.05);
-          if (R[0]) P.pediment(F, du, Math.min(6.4, fe.L - 2), top + 0.02, pitch, 1.0, { tym: C.stucco, tymM: TR, roof: roofC, timber: true });
+        if (entry === 'portico') {
+          const cols = o.cols ?? 4, tall = pType === 'tall' || pType === 'colossal';
+          pw = o.pw ?? Math.min(fe.L < 9 ? fe.L - 1.0 : fe.L - 3, pType === 'colossal' ? fe.L - 1.6 : tall ? (cols >= 6 ? 9.5 : cols === 2 ? 3.6 : 6.4) : 4.6);
+          P.portico(F, du, { w: pw, d: pType === 'colossal' ? 3.4 : tall ? 2.8 : 2.4, yb: tall ? (pType === 'colossal' ? top - 0.75 : top - 1.05) : 3.7, cols: tall ? cols : 4, letters: o.lAt === 'wall' ? '' : letters, balcony: !tall || o.bal, flat: pType === 'colossal', ent: tall ? 0.95 : 0.8, pp: 0.34, roof: roofC, lc: o.lc || (seed % 2 ? C.navy : C.gold) });
+          if (!tall && letters && o.lAt !== 'none' && !o.attic) P.text(MT, o.lc || C.gold, F, letters, du, top - 1.25, 0.62, -0.04, 0.05);
+          if (o.lAt === 'wall' && letters) P.text(MT, o.lc || C.white, F, letters, du, fh * 1.25, 0.7, -0.04, 0.05);
+        } else if (entry === 'porch') {
+          pw = 3.6;
+          entryPorch(F, du, { w: 3.6, d: 2.2, eave: 3.0, stone: o.porchC || brick, M: o.porchC ? TR : BR, roof: roofC, timber: true, tym: stucco, arch: 'round', letters: o.lAt === 'porch' ? letters : '' });
+          if (letters && o.lAt === 'wall') P.text(MT, o.lc || wood, F, letters, du, fh + 0.85, 0.7, -0.04, 0.05);
+        } else if (entry === 'arch') {
+          // a limestone surround with a Tudor arch around a plank door, a lantern, letters over it unless a gable has them
+          pw = 3.0;
+          const sc = o.archC || '#cfc3a8';
+          P.pwall(TR, sc, F, du - 1.45, du + 1.45, 0, 3.55, [{ pts: P.archPts(du, 1.7, 0.02, 2.0, 'pointed', 1.1, 6), D: 0.3, g: null, rc: sc, rM: TR }], -0.3);
+          H.fq(TR, sc, F, du - 1.45, du + 1.45, 3.55, 3.75, -0.32);
+          H.fq(MT, o.doorC || '#4a2f22', F, du - 0.9, du + 0.9, 0.02, 3.0, -0.02);
+          for (const s of [-1, 1]) { const uu = du + s * 1.9; H.fbx(MT, C.black, F, uu - 0.12, uu + 0.12, 2.3, 2.8, -0.24, 0); H.fbx(GW, '#ffe2a8', F, uu - 0.09, uu + 0.09, 2.35, 2.71, -0.25, -0.02); }
+          H.slab(TR, C.conc, F, du - 2.0, du + 2.0, 0, 0.17, -1.4, 0);
+          if (letters && (o.lg === undefined || !o.gables) && o.lAt !== 'none') P.text(MT, o.lc || (timber ? wood : '#ece6d6'), F, letters, du, 4.1, 0.62, -0.04, 0.05);
         } else {
           pw = 3.6;
-          if (letters) P.text(MT, o.lc || C.navy, F, letters, du, fh + 0.75, o.lw ? 0.5 : 0.72, -0.04, 0.05);
+          if (letters && o.lAt !== 'none') P.text(MT, o.lc || C.navy, F, letters, du, fh + 0.75, o.lw ? 0.5 : 0.72, -0.04, 0.05);
           for (const s of [-1, 1]) { const uu = du + s * 1.25; H.fbx(MT, C.black, F, uu - 0.12, uu + 0.12, 2.3, 2.8, -0.24, 0); H.fbx(GW, '#ffe2a8', F, uu - 0.09, uu + 0.09, 2.35, 2.71, -0.25, -0.02); }
-          if (french && R[0]) P.pediment(F, du, Math.min(5.0, fe.L - 2), top + 0.02, pitch, 1.15, { tym: brick, roof: roofC });
         }
       }
     });
-    if (fe) yard(fr, fe, du, pw / 2 + (pType === 'none' && !tudor ? 1.6 : 0.4), { start: pType === 'tall' ? 3.9 : pType === 'balcony' ? 3.4 : tudor ? 2.4 : 1.6 });
+    if (fe) {
+      const L = yard(fr, fe, du, pw / 2 + (classicDoor && entry !== 'portico' ? 1.6 : 0.4), { start: entry === 'portico' ? (pType === 'colossal' ? 4.4 : pType === 'tall' ? 3.9 : 3.4) : entry === 'porch' ? 2.4 : 1.6 });
+      if (o.front) frontLine(fr, fe, du, L, o.front, o);
+      // a sand volleyball court in the front yard, beside the walk (Sigma Chi)
+      if (o.court && L > 12) {
+        const F = fe.F, cu = du + (fe.L * 0.5 > du ? 9.5 : -9.5), cv = -(L * 0.5 + 0.6);
+        P.inFrame(fr, () => {
+          H.quad(TR, '#d9c79c', F.P(cu - 4.6, 0.045, cv - 4.0), F.P(cu + 4.6, 0.045, cv - 4.0), F.P(cu + 4.6, 0.045, cv + 4.0), F.P(cu - 4.6, 0.045, cv + 4.0), [0, 1, 0]);
+          for (const s of [-1, 1]) { const q = F.P(cu, 0, cv + s * 3.6); H.cyl(MT, '#d6d6d2', 0.05, 0.05, 2.45, q[0], 0, q[2], 6); P.cCirc(q[0], q[2], 0.1, 2.4); }
+          H.fbx(MT, '#f2f2ee', F, cu - 0.03, cu + 0.03, 2.3, 2.4, cv - 3.6, cv + 3.6); H.fbx(MT, '#2a2c2e', F, cu - 0.015, cu + 0.015, 1.5, 2.3, cv - 3.55, cv + 3.55);
+        });
+      }
+    }
   }
-  // a stone entry porch with a pointed arch, gabled (Tudor houses)
+  // a fence, a low retaining wall or a hedge line along the front at the sidewalk, with a gap for the walk
+  function frontLine(fr, fe, du, L, kind, o) {
+    if (!Number.isFinite(L) || L < 3) return;
+    const F = fe.F, off = -(L + (kind === 'terrace' ? 0.6 : 0.9) - 0.6), gap = kind === 'terrace' ? 2.2 : 1.4;
+    for (const [ua, ub] of [[-2.5, du - gap], [du + gap, fe.L + 2.5]]) {
+      if (ub - ua < 1) continue;
+      const a = F.P(ua, 0, off), b = F.P(ub, 0, off), A = fr.toW(a[0], a[2]), B = fr.toW(b[0], b[2]);
+      if (P.onWay((A[0] + B[0]) / 2, (A[1] + B[1]) / 2) >= 0) continue;
+      if (kind === 'iron') P.ironFence(A, B, { pier: o.pierC || o.brick || C.brick, h: 1.6, step: 5.5 });
+      else if (kind === 'terrace') { const dx = B[0] - A[0], dz = B[1] - A[1], LL = Math.hypot(dx, dz), Fw = H.frame(A[0], A[1], dz / LL, -dx / LL); H.fbx(TR, o.terraceC || '#cbb98f', Fw, 0, LL, 0, 0.75, -0.25, 0.25); H.fbx(TR, '#d9cdb2', Fw, -0.05, LL + 0.05, 0.75, 0.85, -0.3, 0.3); kit.collideBox((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, LL, 0.5, Math.atan2(dz, dx), 0.85); }
+    }
+  }
+  // a gabled entry porch (Tudor houses): a pointed (stone) or round arch, the gable in stone, brick or timbered stucco
   function entryPorch(F, u, o) {
-    const w = o.w, d = o.d, e = o.eave, st = o.stone, pitch = 1.0, yt = e + w / 2 * pitch;
-    P.pwall(TR, st, F, u - w / 2, u + w / 2, 0, e, [{ pts: P.archPts(u, w - 1.3, 0.02, e - 1.4, 'pointed', 0.9, 6), D: 0.4, g: null }], -d);
-    H.tri(TR, st, F.P(u - w / 2, e, -d), F.P(u + w / 2, e, -d), F.P(u, yt, -d), F.n);
-    for (const s of [-1, 1]) H.fbx(TR, st, F, s < 0 ? u - w / 2 : u + w / 2 - 0.4, s < 0 ? u - w / 2 + 0.4 : u + w / 2, 0, e, -d, 0);
+    const w = o.w, d = o.d, e = o.eave, st = o.stone, pitch = 1.0, yt = e + w / 2 * pitch, M = o.M || TR;
+    P.pwall(M, st, F, u - w / 2, u + w / 2, 0, e, [{ pts: P.archPts(u, w - 1.3, 0.02, e - 1.4, o.arch || 'pointed', 0.9, 6), D: 0.4, g: null, rc: '#cfc3a8', rM: TR }], -d);
+    if (o.timber) { H.tri(TR, o.tym || C.stucco, F.P(u - w / 2, e, -d - 0.01), F.P(u + w / 2, e, -d - 0.01), F.P(u, yt, -d - 0.01), F.n); P.timberGable(F, u - w / 2, u + w / 2, e, yt, -d - 0.04); }
+    else H.tri(M, st, F.P(u - w / 2, e, -d), F.P(u + w / 2, e, -d), F.P(u, yt, -d), F.n);
+    if (o.letters) P.text(MT, '#2a211b', F, o.letters, u, e + 0.25, Math.min(0.55, w * 0.13), -d - 0.07, 0.04);
+    for (const s of [-1, 1]) H.fbx(M, st, F, s < 0 ? u - w / 2 : u + w / 2 - 0.4, s < 0 ? u - w / 2 + 0.4 : u + w / 2, 0, e, -d, 0);
     const a = F.P(u - w / 2 - 0.25, e - 0.2, -d - 0.2), b = F.P(u, yt + 0.1, -d - 0.2), c = F.P(u + w / 2 + 0.25, e - 0.2, -d - 0.2);
     const a2 = F.P(u - w / 2 - 0.25, e - 0.2, 0.2), b2 = F.P(u, yt + 0.1, 0.2), c2 = F.P(u + w / 2 + 0.25, e - 0.2, 0.2);
     H.quad(RF, o.roof, a, b, b2, a2, [-F.d[0], 1, -F.d[2]]); H.quad(RF, o.roof, b, c, c2, b2, [F.d[0], 1, F.d[2]]);
@@ -293,78 +473,174 @@ export function build(kit) {
     const doors = door ? [[door[0], door[2]]] : [];
     const glass = [];
     if (o.shopDoors) for (const sd of shopDoorsIn(ringW)) { const [lx, lz] = fr.toL(sd.x, sd.z); glass.push([lx - 2.6, lx + 2.6, lz - 2.6, lz + 2.6, 0.15, 3.3]); }
+    if (o.stack && door) glass.push([door[0] - 2.4, door[0] + 2.4, door[2] - 2.4, door[2] + 2.4]);
+    const tc = o.trimC || C.lime, WM = o.wallM === 'siding' ? P.SD : BR; o = { ...o, brick: o.wallM ? o.brick : tone(o.brick) };
     P.inFrame(fr, () => {
       P.lean(ring, {
-        floors, top, base: 1.2, gSill: 0.9, brick: o.brick, heads: true, skipZones: glass, ww: 1.2, gw: 1.0, bay: 2.9, pairEvery: 3,
-        sill: 0.85, head: 0.55, trim: C.lime, frame: C.white, doorC: seed % 2 ? '#3b2a20' : C.green, doors, detail: (F, e) => (fe && F === fe.F) || P.streetFacing(F, e, 24),
+        floors, top, base: o.baseH ?? 1.2, baseC: o.baseC, gSill: 0.9, brick: o.brick, wallM: WM, heads: !o.woodBalc, skipZones: glass, ww: 1.2, gw: 1.0, bay: 2.9, pairEvery: 3,
+        sill: 0.85, head: 0.55, trim: tc, frame: o.woodBalc ? '#e8e2d4' : C.white, doorC: seed % 2 ? '#3b2a20' : C.green, doors: o.stack ? [] : doors, detail: (F, e) => (fe && sameF(F, fe.F)) || P.streetFacing(F, e, 24),
       });
-      P.band(TR, C.lime, ring, top - 1.0, top - 0.45, 0.05);
-      P.band(TR, C.lime, ring, top, top + 0.38, 0.14);
+      if (o.baseH) P.band(TR, tc, ring, o.baseH - 0.1, o.baseH + 0.12, 0.08);
+      P.band(TR, tc, ring, top - 1.0, top - 0.45, 0.05);
+      P.band(TR, tc, ring, top, top + 0.38, 0.14);
       H.ext(RF, '#6c6c6a', kit.offset(ring, -0.15), top - 0.5, top + 0.12);
       if (fe) {
         const F = fe.F;
-        // the parapet steps up over the entrance bay, with a limestone panel and cap
-        H.slab(BR, o.brick, F, du - 2.6, du + 2.6, top + 0.38, top + 1.3, 0, 0.35);
-        H.slab(TR, C.lime, F, du - 2.75, du + 2.75, top + 1.3, top + 1.5, -0.12, 0.45);
-        H.slab(TR, C.lime, F, du - 1.3, du + 1.3, top - 0.1, top + 1.0, -0.05, 0);
-        // a limestone surround up the entrance bay
-        H.slab(TR, C.lime, F, du - 2.15, du - 1.75, 0, top - 1.0, -0.06, 0); H.slab(TR, C.lime, F, du + 1.75, du + 2.15, 0, top - 1.0, -0.06, 0);
-        if (o.georgian) P.portico(F, du, { w: 3.6, d: 2.0, yb: 3.5, cols: 2, balcony: false, ent: 0.5, pp: 0.4 });
-        else for (const s of [-1, 1]) { const uu = du + s * 1.0; H.fbx(GW, '#ffe2a8', F, uu - 0.09, uu + 0.09, 2.35, 2.7, -0.18, -0.02); H.fbx(MT, C.black, F, uu - 0.12, uu + 0.12, 2.3, 2.78, -0.17, 0); }
-        // address numerals over the door
-        P.text(MT, C.black, F, String(100 + seed % 900), du, 3.45 + (o.georgian ? 0.6 : 0), 0.3, -0.07, 0.03);
+        if (o.parapet !== 'flat') {
+          // the parapet steps up over the entrance bay, with a limestone panel and cap
+          H.slab(WM, o.brick, F, du - 2.6, du + 2.6, top + 0.38, top + 1.3, 0, 0.35);
+          H.slab(TR, tc, F, du - 2.75, du + 2.75, top + 1.3, top + 1.5, -0.12, 0.45);
+          H.slab(TR, tc, F, du - 1.3, du + 1.3, top - 0.1, top + 1.0, -0.05, 0);
+        }
+        // a limestone surround up the entrance bay (or the stacked porches of The Georgian)
+        if (o.stack) {
+          for (let f = 0; f < nF; f++) {
+            const y = floors[f];
+            if (f > 0) { H.slab(TR, tc, F, du - 2.3, du + 2.3, y - 0.25, y, -1.6, 0); H.fq(MT, '#1f2224', F, du - 2.3, du + 2.3, y + 0.95, y + 1.02, -1.58); for (let u = du - 2.2; u < du + 2.3; u += 0.3) H.fq(MT, '#1f2224', F, u - 0.02, u + 0.02, y, y + 1.0, -1.57); }
+            H.fq(MT, '#3b2a20', F, du - 0.55, du + 0.55, y + 0.02, y + 2.3, -0.02); H.fq(GL, C.glass, F, du - 1.9, du - 0.9, y + 0.6, y + 2.3, -0.02); H.fq(GL, C.glass, F, du + 0.9, du + 1.9, y + 0.6, y + 2.3, -0.02);
+          }
+          for (const s2 of [-1, 1]) H.slab(TR, tc, F, du + s2 * 2.45 - 0.2, du + s2 * 2.45 + 0.2, 0, top - 0.9, -1.7, 0);
+          H.slab(TR, C.conc, F, du - 2.8, du + 2.8, 0, 0.5, -2.4, 0);
+        } else {
+          H.slab(TR, tc, F, du - 2.15, du - 1.75, 0, top - 1.0, -0.06, 0); H.slab(TR, tc, F, du + 1.75, du + 2.15, 0, top - 1.0, -0.06, 0);
+          for (const s2 of [-1, 1]) { const uu = du + s2 * 1.0; H.fbx(GW, '#ffe2a8', F, uu - 0.09, uu + 0.09, 2.35, 2.7, -0.18, -0.02); H.fbx(MT, C.black, F, uu - 0.12, uu + 0.12, 2.3, 2.78, -0.17, 0); }
+        }
+        // the house sign or address numerals over the door
+        if (o.sign) P.text(MT, '#3a2a20', F, o.sign, du, (o.baseH || 3.0) + 0.5, 0.36, -0.07, 0.03);
+        else if (!o.stack) P.text(MT, C.black, F, String(o.addr || 100 + seed % 900), du, 3.45, 0.3, -0.07, 0.03);
+        // a strip of stair glazing up the entrance bay (307 E Armory)
+        if (o.stair) { H.fq(GL, C.glassT, F, du - 0.7, du + 0.7, 3.4, top - 1.3, -0.07); for (let f = 1; f < nF; f++) H.fq(MT, '#3a3c3e', F, du - 0.7, du + 0.7, floors[f] - 0.06, floors[f] + 0.06, -0.08); }
+        // wooden balconies across the front on every upper floor (305 E Green)
+        if (o.woodBalc) for (let f = 1; f < nF; f++) { const y = floors[f]; H.slab(MT, '#5a3f2c', F, 0.6, fe.L - 0.6, y - 0.2, y, -1.5, 0); H.fq(MT, '#6b4a33', F, 0.6, fe.L - 0.6, y + 0.1, y + 1.0, -1.48); H.fq(MT, '#4a3424', F, 0.6, fe.L - 0.6, y + 0.98, y + 1.08, -1.49); for (let u = 0.8; u < fe.L - 0.6; u += 2.6) H.fbx(MT, '#5a3f2c', F, u - 0.08, u + 0.08, 0, y, -1.45, -1.3); }
       }
       // rooftop: a chimney flue and a hatch
-      const r0 = rectsOf(ring)[0]; if (r0) { H.bx(BR, o.brick, r0[1] - 2.5, r0[1] - 1.5, top, top + 1.6, r0[2] + 1.2, r0[2] + 2.0); H.bx(MT, '#9a9c9a', (r0[0] + r0[1]) / 2 - 0.6, (r0[0] + r0[1]) / 2 + 0.6, top, top + 0.9, (r0[2] + r0[3]) / 2 - 0.6, (r0[2] + r0[3]) / 2 + 0.6); }
+      const r0 = rectsOf(ring)[0]; if (r0) { H.bx(WM, o.brick, r0[1] - 2.5, r0[1] - 1.5, top, top + 1.6, r0[2] + 1.2, r0[2] + 2.0); H.bx(MT, '#9a9c9a', (r0[0] + r0[1]) / 2 - 0.6, (r0[0] + r0[1]) / 2 + 0.6, top, top + 0.9, (r0[2] + r0[3]) / 2 - 0.6, (r0[2] + r0[3]) / 2 + 0.6); }
       if (o.shopDoors) shopFronts(ringW, fr, { band: '#2d3a32' });
     });
-    if (fe) yard(fr, fe, du, o.georgian ? 2.4 : 1.6, { start: o.georgian ? 3.0 : 1.3, sh: 0.9 });
+    if (fe) { const L = yard(fr, fe, du, o.stack ? 3.0 : 1.6, { start: o.stack ? 2.6 : o.woodBalc ? 1.7 : 1.3, sh: 0.9 }); if (o.front) frontLine(fr, fe, du, L, o.front, o); dumpster(fr, ring, fe); }
   }
 
   // ================================================================ mid-rise and modern apartments
+  // o: base (floors of brick before the panels; >= nF all brick, 0 all panel), brick, panel, panel2, accent, sixties
+  // (punched windows and stone floor bands), pil (open parking under the first floor on columns), balc: 'stack' (a
+  // stack of balconies at the entrance bay) | 'grid' (every other bay of the street walls) | 'frame' (a projecting
+  // frame of balconies with coloured back panels), balP / railC, vault (a white barrel roof over the stack), corner
+  // (a coloured full-height strip at the front's left end), mural, blade (a vertical sign), pub (Illini Inn front),
+  // stoneBase (a limestone ground floor), pergola, front ('iron'), lobby (a name over the canopy), ww / wh.
   function modern([id, street, nF, o]) {
     const ringW = fpOf(id); if (!ringW) return;
     const fr = P.frameOf(ringW), ring = fr.ring, holes = (kit.footprint(id).holes || []).map(h => h.map(([x, z]) => fr.toL(x, z)));
-    const g0 = 4.2, fh = 3.05, top = g0 + (nF - 1) * fh + 0.9, yB = o.base >= nF ? top : g0 + (o.base - 1) * fh;
-    const [fnx, fnz] = frontDir(fr, street), fe = P.frontEdge(ring, fnx, fnz, 6), du = fe ? fe.L / 2 : 0;
+    const g0 = o.pil ? 3.0 : 4.2, fh = 3.05, top = g0 + (nF - 1) * fh + 0.9;
+    const yB = o.base >= nF ? top : o.base <= 0 ? g0 : g0 + (o.base - 1) * fh;
+    const [fnx, fnz] = frontDir(fr, street), fe = P.frontEdge(ring, fnx, fnz, 6), du = fe ? fe.L * (o.du ?? 0.5) : 0;
+    const frm = o.frameC || (o.sixties ? (o.frame || '#d2cbbd') : '#2a2e31');
+    o = { ...o, brick: tone(o.brick, 0.9) };
     P.inFrame(fr, () => {
-      H.ext(BR, o.brick, ring, 0, yB + 0.02, holes);
+      const y0w = o.pil ? g0 : 0;
+      if (o.pil) {
+        // the open ground floor: a shadowed core set back, a concrete slab edge, square columns along every wall
+        H.ext(TR, '#3d3f41', kit.offset(ring, -3.2), 0, g0, holes);
+        H.ext(TR, '#bdb8ae', ring, g0 - 0.45, g0, holes);
+        H.ext(MT, '#56585a', kit.offset(ring, -0.3), g0 - 0.47, g0 - 0.45);
+        for (const e of H.ringFrames(ring)) { const { F, L } = e, n = Math.max(1, Math.round(L / 6.5)); for (let k = 0; k <= n; k++) { const u = Math.min(L - 0.3, Math.max(0.3, L * k / n)); H.fbx(TR, '#b3aea4', F, u - 0.25, u + 0.25, 0, g0 - 0.45, 0, 0.5); const c = F.P(u, 0, 0.25); P.cCirc(c[0], c[2], 0.35, g0); } }
+        H.ext(TR, '#8f8c86', kit.offset(ring, -0.2), 0.01, 0.03);
+        for (let k = 0; k < 3; k++) for (const e of H.ringFrames(ring)) if (fe && sameF(e.F, fe.F)) { const u = 4 + k * 5.5; if (u < e.L - 3) H.fbx(GW, '#fff3dc', e.F, u - 0.5, u + 0.5, g0 - 0.5, g0 - 0.47, 1.5, 2.5); }
+      }
+      if (yB > y0w) H.ext(BR, o.brick, ring, y0w, yB + 0.02, holes);
       if (yB < top) H.ext(TR, o.panel, kit.offset(ring, 0.04), yB, top, holes.map(h => kit.offset(h, -0.04)));
+      if (o.stoneBase && !o.pil) H.ext(TR, o.stoneBase, kit.offset(ring, 0.06), 0, g0 - 0.2, holes.map(h => kit.offset(h, -0.06)));
       // white panel piers at every few bays and an accent band at the base of the panels (modern), stone bands (sixties)
-      if (!o.sixties) {
+      if (!o.sixties && yB < top) {
         for (const e of H.ringFrames(ring)) {
           const { F, L } = e, nb = Math.floor((L - 0.6) / 3.0); if (nb < 2) continue;
           const s = L / nb;
-          for (let k = (e.i % 3); k < nb; k += 3) H.fq(TR, o.panel2, F, Math.max(0, s * k), Math.min(L, s * (k + 1)), yB, top - 0.9, -0.008);
+          for (let k = (e.i % 3); k < nb; k += 3) H.fq(TR, o.panel2, F, Math.max(0, s * k), Math.min(L, s * (k + 1)), yB, top - 0.9, -0.048);
           for (let k = 1; k < nb; k += 4) H.slab(TR, o.panel2, F, s * k - 0.18, s * k + 0.18, yB, top - 0.6, -0.14, 0);
           H.slab(MT, o.accent, F, 0, L, yB - 0.1, yB + 0.25, -0.16, 0);
           H.slab(MT, o.accent, F, 0, L, top - 0.9, top - 0.6, -0.16, 0);
+          if (o.bands) for (let f = 1; f < nF - (o.base || 0); f++) H.fq(MT, o.bands, F, 0, L, yB + f * fh - 0.08, yB + f * fh + 0.08, -0.06);
         }
-      } else {
-        for (let f = 1; f < nF; f++) P.band(TR, '#d8d0c0', ring, g0 + (f - 1) * fh + 2.95, g0 + (f - 1) * fh + 3.15, 0.06);
+      } else if (o.sixties) {
+        for (let f = 1; f < nF; f++) P.band(TR, o.bandC || '#d8d0c0', ring, g0 + (f - 1) * fh + 2.95, g0 + (f - 1) * fh + 3.15, 0.06);
       }
-      P.band(TR, o.sixties ? C.lime : '#d9d9d6', ring, top - 0.05, top + 0.35, 0.12);
+      P.band(TR, o.sixties ? (o.capC || C.lime) : '#d9d9d6', ring, top - 0.05, top + 0.35, 0.12);
       H.ext(RF, '#6a6b6c', kit.offset(ring, -0.2), top - 0.4, top + 0.15, holes);
-      // windows: tall shopfront-height glass at the ground floor, punched grid above
-      const doorAt = (u, F) => fe && F === fe.F && Math.abs(u - du) < 3.5;
-      P.gridWindows(ring, { y0: g0, fh, n: nF - 1, bay: 3.0, ww: o.sixties ? 1.7 : 2.0, wh: o.sixties ? 1.5 : 1.95, sill: o.sixties ? 0.9 : 0.6, frame: o.sixties ? '#d2cbbd' : '#2a2e31' });
-      P.gridWindows(ring, { y0: 0, fh: g0, n: 1, bay: 3.0, ww: 2.3, wh: 2.6, sill: 0.5, frame: '#2a2e31', skip: doorAt });
-      // the entrance: a glass lobby with a canopy
-      if (fe) {
-        const F = fe.F;
-        H.fq(GL, C.glassT, F, du - 2.6, du + 2.6, 0.05, 3.5, -0.04);
-        for (const u of [du - 2.6, du - 1.3, du, du + 1.3, du + 2.6]) H.fbx(MT, '#2a2e31', F, u - 0.05, u + 0.05, 0.05, 3.5, -0.1, -0.02);
-        H.fbx(MT, '#2a2e31', F, du - 2.6, du + 2.6, 2.4, 2.5, -0.1, -0.02);
-        H.slab(MT, o.sixties ? '#e8e6df' : (o.accent || '#30363a'), F, du - 3.4, du + 3.4, 3.6, 3.9, -2.4, 0);
-        H.fbx(GW, '#fff2d8', F, du - 2.2, du + 2.2, 3.55, 3.6, -2.2, -0.3);
-        H.hq(TR, C.conc, F, du - 3.6, du + 3.6, 0.04, -3.0, 0, 1);
-        if (o.lobby) P.text(MT, '#f2f2ee', F, 'VUE', du, 3.95, 0.7, -2.3, 0.06);
+      // windows: punched grid on every wall above, tall glass at the ground floor (or nothing over open parking)
+      const doorAt = (u, F) => fe && sameF(F, fe.F) && Math.abs(u - du) < 3.5;
+      const stackAt = (u, F) => o.balc === 'stack' && fe && sameF(F, fe.F) && Math.abs(u - du) < 2.6;
+      P.gridWindows(ring, { out: yB < top ? 0.06 : 0, y0: g0, fh, n: nF - 1, bay: o.bay ?? 3.0, ww: o.ww ?? (o.sixties ? 1.7 : 2.0), wh: o.wh ?? (o.sixties ? 1.5 : 1.95), sill: o.sixties ? 0.9 : 0.6, frame: frm, skip: stackAt });
+      if (!o.pil && !o.pub) P.gridWindows(ring, { out: o.stoneBase ? 0.08 : 0, y0: 0, fh: g0, n: 1, bay: 3.0, ww: 2.3, wh: 2.6, sill: 0.5, frame: '#2a2e31', skip: doorAt });
+      if (o.corner && fe) {
+        H.slab(TR, o.corner, fe.F, 0.0, 3.6, o.cornerFull ? 0 : yB, top + 0.4, -0.2, 0); for (let f = 0; f < nF - 1; f++) { const y = g0 + f * fh + 0.6; H.fq(GL, C.glassT, fe.F, 1.0, 2.6, y, y + 1.9, -0.21); }
+        // the band turns the corner (Gregory Towers' red stair tower)
+        if (o.cornerFull) { const c0 = fe.F.P(0, 0, 0), side = H.ringFrames(ring).find(e => Math.abs(e.F.n[0] * fe.F.d[0] + e.F.n[2] * fe.F.d[2]) > 0.9 && e.F.n[0] * fe.F.d[0] + e.F.n[2] * fe.F.d[2] < 0 && Math.hypot(e.F.P(e.L, 0, 0)[0] - c0[0], e.F.P(e.L, 0, 0)[2] - c0[2]) < 1.0); if (side) H.slab(TR, o.corner, side.F, side.L - 3.4, side.L + 0.2, 0, top + 0.4, -0.2, 0); }
       }
+      // balconies
+      const balcony = (F, u, y, w, panel) => {
+        H.slab(TR, '#c9c5bc', F, u - w / 2, u + w / 2, y - 0.2, y, -1.5, 0);
+        H.fq(MT, o.railC || '#1f2224', F, u - w / 2, u + w / 2, y + 0.98, y + 1.06, -1.48);
+        H.fq(MT, o.railC || '#1f2224', F, u - w / 2, u + w / 2, y + 0.05, y + 0.12, -1.48);
+        for (let uu = u - w / 2 + 0.1; uu < u + w / 2; uu += 0.32) H.fq(MT, o.railC || '#1f2224', F, uu - 0.02, uu + 0.02, y, y + 1.0, -1.47);
+        if (panel) H.fq(MT, panel, F, u - w / 2 + 0.1, u + w / 2 - 0.1, y, y + 2.6, -0.07);
+      };
+      if (o.balc && fe) {
+        if (o.balc === 'stack' || o.balc === 'frame') {
+          const F = fe.F, w = o.balc === 'frame' ? Math.min(fe.L - 2, 9) : 4.4;
+          for (let f = 1; f < nF; f++) balcony(F, du, g0 + (f - 1) * fh, w, o.balP);
+          if (o.balc === 'frame') for (const s of [-1, 1]) H.fbx(TR, '#e6e6e2', F, du + s * w / 2 - 0.15, du + s * w / 2 + 0.15, g0 - 0.2, top - 0.5, -1.65, -1.35);
+          if (o.vault) { // a white barrel roof over the stack
+            const r = w / 2 + 1.2, yv = top + 0.3, n = 8;
+            for (let i = 0; i < n; i++) { const a0 = Math.PI * i / n, a1 = Math.PI * (i + 1) / n; H.quad(TR, '#efefea', F.P(du - Math.cos(a0) * r, yv + Math.sin(a0) * r * 0.7, -1.8), F.P(du - Math.cos(a1) * r, yv + Math.sin(a1) * r * 0.7, -1.8), F.P(du - Math.cos(a1) * r, yv + Math.sin(a1) * r * 0.7, 6), F.P(du - Math.cos(a0) * r, yv + Math.sin(a0) * r * 0.7, 6), [F.n[0] * 0 - Math.cos((a0 + a1) / 2) * F.d[0], Math.sin((a0 + a1) / 2), -Math.cos((a0 + a1) / 2) * F.d[2]]); }
+            const sh = []; for (let i = 0; i <= n; i++) { const a = Math.PI * i / n; sh.push([du - Math.cos(a) * r, yv + Math.sin(a) * r * 0.7]); }
+            P.swall(TR, '#d9d9d4', F, sh, [], -1.79);
+          }
+        } else {
+          for (const e of H.ringFrames(ring)) {
+            if (e.L < 12 || !(sameF(e.F, fe.F) || P.streetFacing(e.F, e, 25))) continue;
+            const nb = Math.floor((e.L - 0.6) / 3.0); if (nb < 2) continue;
+            const s = e.L / nb;
+            for (let k = 1; k < nb; k += 2) { const u = s * (k + 0.5); if (doorAt(u, e.F)) continue; for (let f = (o.base || 1); f < nF; f++) balcony(e.F, u, g0 + (f - 1) * fh, s - 0.3, o.balP); }
+          }
+        }
+      }
+      // a mural across the street wall: tall bands and discs of saturated colour (806 S Third)
+      if (o.mural && fe) {
+        const F = fe.F, u0 = 0.6, u1 = Math.min(fe.L - 0.6, 11), cols = ['#d6332f', '#f2a81d', '#2a8fd6', '#7b3fa8', '#25a36b', '#f06aa8'];
+        for (let k = 0; k < 6; k++) { const a = u0 + (u1 - u0) * k / 6, b = u0 + (u1 - u0) * (k + 1) / 6; H.fq(TR, cols[k], F, a, b, g0, top - 1.2, -0.08); }
+        P.disc(TR, '#f6e7c4', F, (u0 + u1) / 2, g0 + (top - g0) * 0.62, Math.min(2.2, (u1 - u0) * 0.22), -0.1, 12);
+        P.disc(TR, '#1d2a44', F, (u0 + u1) / 2 - 2.2, g0 + (top - g0) * 0.35, 1.2, -0.1, 10);
+        P.disc(TR, '#f2d64a', F, (u0 + u1) / 2 + 2.4, g0 + (top - g0) * 0.3, 1.0, -0.1, 10);
+      }
+      // the rooftop pergola (Illini Manor)
+      if (o.pergola) { const r0 = rectsOf(ring)[0]; if (r0) { const x0 = r0[1] - 9, x1 = r0[1] - 1.5, z0 = r0[2] + 1.5, z1 = r0[2] + 7; for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) H.bx(MT, '#2a2c2e', x - 0.1, x + 0.1, top + 0.15, top + 2.8, z - 0.1, z + 0.1); for (let x = x0; x <= x1; x += 0.7) H.bx(MT, '#2a2c2e', x - 0.04, x + 0.04, top + 2.7, top + 2.85, z0 - 0.3, z1 + 0.3); H.bx(MT, '#2a2c2e', x0 - 0.3, x1 + 0.3, top + 0.15, top + 1.2, z0 - 0.05, z0 + 0.05); } }
+      // the entrance: a glass lobby with a canopy (or the Illini Inn's pub front)
+      if (fe && o.pub) {
+        const F = fe.F, L = fe.L, w = Math.min(L - 1, 13), u0 = (L - w) / 2;
+        // brick arches with dark-stained wood and glass, a black sign band with the name, lanterns
+        const n = 3, s = w / n, holesA = [];
+        for (let k = 0; k < n; k++) { const u = u0 + s * (k + 0.5); holesA.push({ pts: P.archPts(u, s - 1.0, 0.02, 2.5, 'round', 0, 8), D: 0.4, g: '#2c3438', rc: '#8a4a34', rM: BR }); }
+        P.pwall(BR, tone('#9c5238'), F, u0 - 0.6, u0 + w + 0.6, 0, g0 - 0.2, holesA, -0.65);
+        for (let k = 0; k < n; k++) { const u = u0 + s * (k + 0.5); H.fq(MT, '#4a2f1f', F, u - (s - 1.0) / 2, u + (s - 1.0) / 2, 0.02, 1.1, -0.27); for (const m of [-1, 0, 1]) H.fq(MT, '#4a2f1f', F, u + m * (s - 1.0) / 3 - 0.04, u + m * (s - 1.0) / 3 + 0.04, 1.1, 2.5, -0.27); H.fbx(GW, '#ffd9a0', F, u - 0.5, u + 0.5, 2.2, 2.3, -0.2, -0.1); }
+        H.fbx(MT, '#7c1d1a', F, L / 2 - 3.2, L / 2 + 3.2, g0 - 1.0, g0 - 0.25, -0.5, -0.25);
+        P.text(MT, '#f0e2b8', F, 'ILLINI INN', L / 2, g0 - 0.85, 0.45, -0.52, 0.03);
+        for (const s2 of [-1, 1]) { const uu = L / 2 + s2 * 4.2; H.fbx(MT, C.black, F, uu - 0.14, uu + 0.14, 2.6, 3.2, -0.5, -0.25); H.fbx(GW, '#ffd9a0', F, uu - 0.1, uu + 0.1, 2.65, 3.1, -0.52, -0.27); }
+        H.hq(TR, C.conc, F, u0 - 1, u0 + w + 1, 0.04, -2.5, 0, 1);
+      } else if (fe) {
+        const F = fe.F;
+        H.fq(GL, C.glassT, F, du - 2.6, du + 2.6, 0.05, Math.min(3.5, g0 - 0.5), -0.1);
+        for (const u of [du - 2.6, du - 1.3, du, du + 1.3, du + 2.6]) H.fbx(MT, '#2a2e31', F, u - 0.05, u + 0.05, 0.05, Math.min(3.5, g0 - 0.5), -0.16, -0.08);
+        const yc = Math.min(3.6, g0 - 0.4);
+        H.slab(MT, o.sixties ? '#e8e6df' : (o.accent || '#30363a'), F, du - 3.4, du + 3.4, yc, yc + 0.3, -2.4, 0);
+        H.fbx(GW, '#fff2d8', F, du - 2.2, du + 2.2, yc - 0.05, yc, -2.2, -0.3);
+        H.hq(TR, C.conc, F, du - 3.6, du + 3.6, 0.04, -3.0, 0, 1);
+        if (o.lobby) P.text(MT, o.lobbyC || '#f2f2ee', F, o.lobby, du, yc + 0.35, 0.7, -2.3, 0.06);
+      }
+      if (o.blade && fe) { const F = fe.F, u = fe.L - 0.4, chars = [...o.blade]; H.fbx(MT, '#2a2c2e', F, u - 0.12, u + 0.12, top - 3 - chars.length * 0.9, top - 1.2, -1.3, 0); for (let i = 0; i < chars.length; i++) { const y = top - 2.2 - i * 0.9; for (const s2 of [-1, 1]) P.text(MT, '#e8752c', H.frame(...(() => { const p = F.P(u + s2 * 0.13, 0, -0.65); return [p[0], p[2]]; })(), s2 * F.d[0], s2 * F.d[2]), chars[i], 0, y, 0.62, 0, 0.03); } }
       // rooftop units
       const r0 = rectsOf(ring)[0];
-      if (r0) { const cx = (r0[0] + r0[1]) / 2, cz = (r0[2] + r0[3]) / 2; H.rtu(cx - 3, cz, 3.2, 2.2, top + 0.15, 1.6); H.rtu(cx + 3.5, cz + 1, 2.4, 2.0, top + 0.15, 1.3); H.bx(TR, o.panel || o.brick, cx - 2, cx + 2, top, top + 2.8, cz - 3, cz - 0.4); }
+      if (r0) { const cx = (r0[0] + r0[1]) / 2, cz = (r0[2] + r0[3]) / 2; H.rtu(cx - 3, cz, 3.2, 2.2, top + 0.15, 1.6); H.rtu(cx + 3.5, cz + 1, 2.4, 2.0, top + 0.15, 1.3); if (!o.vault) H.bx(TR, o.panel || o.brick, cx - 2, cx + 2, top, top + 2.8, cz - 3, cz - 0.4); }
     });
-    if (fe) yard(fr, fe, du, 3.6, { start: 0.2, walkW: 2.4, sh: 0.8 });
+    if (fe) { const L = yard(fr, fe, du, 3.6, { start: o.balc === 'stack' || o.balc === 'frame' ? 1.8 : 0.2, walkW: 2.4, sh: 0.8 }); if (o.front) frontLine(fr, fe, du, L, o.front, { brick: o.brick, pierC: o.pierC || o.brick }); dumpster(fr, ring, fe); }
   }
 
   // ================================================================ shop doors: storefronts where the game puts them
@@ -373,7 +649,7 @@ export function build(kit) {
     { x: -382.7, z: -201.2, nx: 0, nz: 1, name: 'LYCHI STUDIOS' }, { x: -311.3, z: -211.1, nx: 0, nz: 1, name: 'KUNG FU BBQ' },
     { x: -285.6, z: -200.9, nx: 0, nz: 1, name: 'J6 KIMBAP' }, { x: -296.9, z: -200.7, nx: 0, nz: 1, name: "APRIL'S FLORIST" },
     { x: -370.3, z: -168.0, nx: 0, nz: -1, name: 'CAFE SABABA' }, { x: -648.6, z: -295.5, nx: 1, nz: 0, name: 'PROPERTY MANAGEMENT' },
-    { x: -511.4, z: -311.6, nx: 0, nz: -1, name: 'MATCHA HOUSE' }, { x: -522.6, z: -304.5, nx: -0.7, nz: -0.72, name: 'MALATANG' },
+    { x: -511.4, z: -311.6, nx: 0, nz: -1, name: 'YUMMY FUTURE' }, { x: -522.6, z: -304.5, nx: -0.7, nz: -0.72, name: 'MOVOC MALATANG' },
     { x: -503.3, z: -311.8, nx: 0, nz: -1, name: 'SAKAYANA' },
     { x: -549.6, z: -38.1, nx: 1, nz: 0, name: 'ILLINI INN' }, { x: -720.3, z: -299.8, nx: 0, nz: -1, name: 'THE RED LION' },
   ];
@@ -408,6 +684,120 @@ export function build(kit) {
       H.ext(RF, '#5e5f60', kit.offset(ring, -0.15), top - 0.5, top + 0.12);
       shopFronts(ringW, fr, { band: o.band, awning: o.awning, w: o.shopW });
       const r0 = rectsOf(ring)[0]; if (r0) H.rtu((r0[0] + r0[1]) / 2, (r0[2] + r0[3]) / 2, 2.6, 2.0, top + 0.12, 1.4);
+    });
+  }
+
+  // ================================================================ the west end of Green Street
+  // The Red Lion, 211 E Green (Street View): a one-storey pub. A beer garden across the Green Street front behind a low
+  // white wall, dark-stained timber posts and a dark canopy; the hall behind it painted white under dark shingle hips
+  // with two small front gables; a round red brick turret with a conical spire at the east corner; the name on a
+  // board over the gate and a hanging pub sign.
+  function redLion() {
+    const id = 'w562938719', ringW = fpOf(id); if (!ringW) return;
+    const fr = P.frameOf(ringW), ring = fr.ring, R = rectsOf(ring), [x0, x1, z0, z1] = R[0];
+    const wht = '#ece8de', wood = '#3b2c22', shg = '#4a4440';
+    // which side is Green Street (north on the map)
+    const [, fnz] = frontDir(fr, 'green'), fN = fnz < 0, zf = fN ? z0 : z1, zb = fN ? z1 : z0, sg = fN ? 1 : -1;
+    const zp = zf + sg * 6.5;                    // the hall starts 6.5 m back; the garden is in front
+    const door = DOORS.find(d => d.name === 'THE RED LION'); const dl = door ? fr.toL(door.x, door.z) : [(x0 + x1) / 2, zf];
+    P.inFrame(fr, () => {
+      const hz0 = Math.min(zp, zb), hz1 = Math.max(zp, zb), eave = 4.0;
+      // the hall: white-painted brick, dark-framed windows, a dark shingle hip
+      const hr = [[x0, hz0], [x1, hz0], [x1, hz1], [x0, hz1]];
+      P.lean(hr, { floors: [0], top: eave, base: 0.5, gSill: 1.0, brick: wht, heads: false, ww: 1.5, gw: 1.0, bay: 3.4, sill: 1.0, head: 0.6, trim: '#cfcac0', frame: wood, sillC: '#cfcac0', detail: () => true });
+      H.hip(RF, shg, x0, x1, hz0, hz1, eave, 3.0, 0.5, wood, '#3a3530');
+      // two small gables over the garden side, timbered
+      const Ff = fN ? H.rectFrames(x0, x1, hz0, hz1).N : H.rectFrames(x0, x1, hz0, hz1).S;
+      for (const f of [0.3, 0.62]) P.pediment(Ff[0], Ff[1] * f, 4.6, eave, 0.6, 0.95, { tym: wht, tymM: TR, roof: shg, timber: true });
+      // the beer garden: low white wall, timber posts, a dark lean-to canopy, shadowed interior
+      const gz0 = Math.min(zf, zp), gz1 = Math.max(zf, zp), Fg = fN ? H.rectFrames(x0, x1, gz0, gz1).N : H.rectFrames(x0, x1, gz0, gz1).S, [F, L] = Fg;
+      const gu = Math.max(1.5, Math.min(L - 1.5, fN ? (x1 - dl[0]) : (dl[0] - x0)));
+      H.ext(TR, '#3a3632', [[x0 + 0.3, gz0 + 0.3], [x1 - 0.3, gz0 + 0.3], [x1 - 0.3, gz1], [x0 + 0.3, gz1]], 0, 0.05);
+      for (const [ua, ub] of [[0, gu - 1.0], [gu + 1.0, L]]) { H.fbx(TR, wht, F, ua, ub, 0, 1.05, 0, 0.35); H.fbx(TR, '#d6d1c6', F, ua - 0.03, ub + 0.03, 1.05, 1.15, -0.04, 0.39); }
+      for (let u = 0.2; u <= L - 0.1; u += (L - 0.4) / Math.round((L - 0.4) / 2.6)) { H.fbx(MT, wood, F, u - 0.12, u + 0.12, 0, 3.0, 0.05, 0.3); for (let yy = 1.3; yy < 2.9; yy += 0.4) if (u + 2.4 < L) H.fq(MT, '#1e1a17', F, u + 0.15, u + 2.4, yy, yy + 0.04, 0.18); }
+      H.fbx(MT, wood, F, 0, L, 2.9, 3.25, 0, 0.35);
+      H.quad(RF, shg, F.P(-0.2, 3.2, -0.3), F.P(L + 0.2, 3.2, -0.3), F.P(L + 0.2, 3.9, 6.6), F.P(-0.2, 3.9, 6.6), [F.n[0], 6, F.n[2]]);
+      for (let u = 3; u < L - 1; u += 4) H.fbx(GW, '#ffd9a0', F, u - 0.1, u + 0.1, 2.8, 2.9, 1.5, 1.7);
+      // the gate at the door, the name board over it, a hanging pub sign
+      H.fbx(MT, wood, F, gu - 1.6, gu + 1.6, 3.25, 3.95, -0.1, 0.1);
+      P.text(MT, '#e8d39a', F, 'THE RED LION', gu, 3.38, 0.42, -0.12, 0.03);
+      { const uu = gu + 2.6; H.fbx(MT, '#1e1a17', F, uu - 0.04, uu + 0.04, 2.0, 3.2, -0.9, -0.82); H.fbx(MT, '#1e1a17', F, uu - 0.04, uu + 0.04, 3.1, 3.18, -0.9, 0); H.fbx(MT, '#8c1c1c', F, uu - 0.04, uu + 0.04, 2.1, 3.0, -0.9, -0.1); H.fbx(MT, '#e0b84a', F, uu - 0.06, uu + 0.06, 2.4, 2.7, -0.65, -0.35); }
+      // the turret at the east corner: red brick drum, conical spire, a finial
+      const tx = fN ? x1 - 1.2 : x0 + 1.2, tz = zp + sg * 0.6;
+      H.cyl(BR, '#8e4a36', 1.9, 1.9, 5.4, tx, 0, tz, 10);
+      H.cyl(TR, '#d8cfc0', 2.0, 2.0, 0.25, tx, 5.4, tz, 10);
+      H.cyl(RF, shg, 0.05, 2.3, 4.2, tx, 5.65, tz, 10);
+      H.bx(MT, '#2a2622', tx - 0.04, tx + 0.04, 9.8, 10.7, tz - 0.04, tz + 0.04);
+      for (let k = 0; k < 3; k++) { const a = (fN ? -Math.PI / 2 : Math.PI / 2) + (k - 1) * 0.7, px = tx + Math.cos(a) * 1.92, pz = tz + Math.sin(a) * 1.92, Fw = H.frame(px, pz, Math.cos(a), Math.sin(a)); H.fq(GL, '#2c2a2e', Fw, -0.35, 0.35, 2.4, 3.8, -0.01); H.fq(TR, '#d8cfc0', Fw, -0.45, 0.45, 2.3, 2.4, -0.02); }
+    });
+  }
+  // 303 E Green (Street View): four storeys of tan split-face block with dark grey bands at the floors, a stepped
+  // parapet over the centre, recessed balconies, glass-block panels, an open parking bay under the front, the
+  // management office on the east side
+  function green303() {
+    const id = 'w245375017', ringW = fpOf(id); if (!ringW) return;
+    const fr = P.frameOf(ringW), ring = fr.ring, fh = 3.0, nF = 4, top = nF * fh + 0.6, floors = [0, 3.0, 6.0, 9.0];
+    const [fnx, fnz] = frontDir(fr, 'green'), fe = P.frontEdge(ring, fnx, fnz, 5), du = fe ? fe.L / 2 : 0;
+    const blk = '#bfae8e', band = '#45484b';
+    const zones = shopDoorsIn(ringW).map(sd => { const [lx, lz] = fr.toL(sd.x, sd.z); return [lx - 2.8, lx + 2.8, lz - 2.8, lz + 2.8]; });
+    if (fe) { const p = fe.F.P(du, 0, 0); zones.push([p[0] - 4.2, p[0] + 4.2, p[2] - 4.2, p[2] + 4.2]); }
+    P.inFrame(fr, () => {
+      P.lean(ring, { floors, top, base: 0.4, gSill: 1.0, brick: blk, wallM: P.ST, heads: false, ww: 1.4, gw: 1.0, bay: 3.4, sill: 0.9, head: 0.5, trim: '#d7ccb6', frame: '#e9e7e1', skipZones: zones, detail: (F, e) => (fe && sameF(F, fe.F)) || P.streetFacing(F, e, 20) });
+      for (const y of [3.0, 6.0, 9.0]) P.band(TR, band, ring, y - 0.35, y + 0.05, 0.05);
+      P.band(TR, band, ring, top - 0.3, top + 0.15, 0.1);
+      H.ext(RF, '#666766', kit.offset(ring, -0.15), top - 0.5, top + 0.1);
+      if (fe) {
+        const F = fe.F;
+        // the parking bay under the front: a dark opening between block piers
+        H.fq(TR, '#2a2b2c', F, du - 3.8, du + 3.8, 0, 2.6, 2.5);
+        for (const s of [-1, 1]) { H.quad(TR, '#8f8573', F.P(du + s * 3.8, 0, 0), F.P(du + s * 3.8, 0, 2.5), F.P(du + s * 3.8, 2.6, 2.5), F.P(du + s * 3.8, 2.6, 0), [-s * F.d[0], 0, -s * F.d[2]]); H.fbx(TR, blk, F, du + s * 1.2 - 0.3, du + s * 1.2 + 0.3, 0, 2.6, 0.1, 0.7); }
+        H.hq(TR, '#77736c', F, du - 3.8, du + 3.8, 2.6, 0, 2.5, -1);
+        // glass-block panels either side
+        for (const s of [-1, 1]) { const uu = du + s * 6.0; if (uu > 1 && uu < fe.L - 1) { H.fq(TR, '#cfe0e3', F, uu - 1.1, uu + 1.1, 0.5, 2.5, -0.02); for (let k = 1; k < 6; k++) H.fq(TR, '#b0c2c6', F, uu - 1.1, uu + 1.1, 0.5 + k * 0.33, 0.52 + k * 0.33, -0.025); } }
+        // the sign band over the ground floor
+        H.slab(MT, '#f4f2ee', F, du - 6.5, du + 6.5, 2.75, 3.3, -0.25, 0);
+        P.text(MT, '#d6336f', F, 'SMILE', du - 3.6, 2.85, 0.38, -0.27, 0.03);
+        P.text(MT, '#333436', F, 'FAIRLAWN STUDENT LIVING', du + 1.6, 2.88, 0.28, -0.27, 0.03);
+        // recessed balconies in the centre on the upper floors, the parapet stepping up over them
+        for (const y of [3.0, 6.0, 9.0]) { H.fq(TR, '#8a7e68', F, du - 2.6, du + 2.6, y + 0.05, y + 2.6, 1.4); for (const s of [-1, 1]) H.quad(TR, '#a89a80', F.P(du + s * 2.6, y, 0), F.P(du + s * 2.6, y, 1.4), F.P(du + s * 2.6, y + 2.6, 1.4), F.P(du + s * 2.6, y + 2.6, 0), [-s * F.d[0], 0, -s * F.d[2]]); H.fq(GL, C.glassT, F, du - 1.6, du + 1.6, y + 0.3, y + 2.4, 1.38); H.fq(MT, '#2c2e30', F, du - 2.6, du + 2.6, y + 0.95, y + 1.05, -0.02); for (let u = du - 2.5; u < du + 2.6; u += 0.25) H.fq(MT, '#2c2e30', F, u - 0.015, u + 0.015, y, y + 1.0, -0.02); H.hq(TR, '#9a8e78', F, du - 2.6, du + 2.6, y + 2.6, 0, 1.4, -1); }
+        H.slab(P.ST, blk, F, du - 4.0, du + 4.0, top + 0.15, top + 1.6, 0, 0.4); H.slab(TR, band, F, du - 4.1, du + 4.1, top + 1.6, top + 1.85, -0.1, 0.5);
+      }
+      shopFronts(ringW, fr, { band: '#2b4a6b', w: 4.4 });
+      const r0 = rectsOf(ring)[0]; if (r0) { H.rtu((r0[0] + r0[1]) / 2 - 3, (r0[2] + r0[3]) / 2, 2.6, 2.0, top + 0.1, 1.4); H.rtu((r0[0] + r0[1]) / 2 + 3, (r0[2] + r0[3]) / 2 + 6, 2.2, 1.8, top + 0.1, 1.2); }
+    });
+  }
+  // 401 E Green (Street View): a one-storey shop strip at Fourth. Each shop its own front: Sakayana in brown brick,
+  // Yummy Future behind grey and blue geometric panels with a dark awning, MOVOC on the diagonal corner under a
+  // bright painted mural, a fenced patio on the corner plaza
+  function green401() {
+    const id = 'w556871041', ringW = fpOf(id); if (!ringW) return;
+    const fr = P.frameOf(ringW), ring = fr.ring, top = 5.0;
+    P.inFrame(fr, () => {
+      P.lean(ring, { floors: [0], top, base: 0.4, gSill: 1.0, brick: '#7a4a36', heads: false, ww: 1.6, gw: 1.0, bay: 3.6, sill: 1.0, head: 0.8, trim: '#cfc6b4', frame: '#2c2e30', skipZones: shopDoorsIn(ringW).map(sd => { const [lx, lz] = fr.toL(sd.x, sd.z); return [lx - 3.4, lx + 3.4, lz - 3.4, lz + 3.4]; }), detail: () => true });
+      P.band(TR, '#d4cbb8', ring, top, top + 0.3, 0.12);
+      H.ext(RF, '#5e5f60', kit.offset(ring, -0.15), top - 0.4, top + 0.1);
+      for (const sd of shopDoorsIn(ringW)) {
+        const [lx, lz] = fr.toL(sd.x, sd.z), e = P.edgeAt(ring, lx, lz); if (!e) continue;
+        const F = e.F, L = e.L;
+        if (/MALATANG/.test(sd.name)) {
+          // the corner: a mural of bright geometric bands over the whole diagonal wall, glass below
+          const cols = ['#e2432d', '#f5b51f', '#3b82c4', '#2fb08a', '#e86aa6', '#f5e6c8', '#283a66'];
+          for (let k = 0; k < 7; k++) { const a = L * k / 7, b = L * (k + 1) / 7; H.quad(TR, cols[k], F.P(a, 3.2, -0.04), F.P(b, 3.2, -0.04), F.P(b + (k % 2 ? 0.8 : -0.8), top, -0.04), F.P(a + (k % 2 ? -0.6 : 0.6), top, -0.04), F.n); }
+          H.fq(MT, '#1f2224', F, 0.4, L - 0.4, 0, 3.2, -0.05); H.fq(GL, C.glassT, F, 0.6, L - 0.6, 0.4, 3.0, -0.07);
+          H.slab(MT, '#c8262d', F, L / 2 - 2.0, L / 2 + 2.0, 3.25, 3.85, -0.3, 0); P.text(MT, '#ffffff', F, 'MOVOC', L / 2, 3.36, 0.38, -0.32, 0.03);
+          for (const uu of [0.6, L / 2 - 0.55, L / 2 + 0.55, L - 0.6]) H.fbx(MT, '#1f2224', F, uu - 0.04, uu + 0.04, 0.4, 3.0, -0.12, -0.05);
+        } else {
+          // Yummy Future and the rest: geometric grey and blue panels over the glass, a dark awning, the name
+          const u = Math.max(2.4, Math.min(L - 2.4, e.u)), u0 = Math.max(0.3, u - 3.6), u1 = Math.min(L - 0.3, u + 3.6);
+          const cols = ['#2f4a6e', '#9aa3ab', '#d9dde0', '#3b6ea8', '#6f7880'];
+          for (let k = 0; k < 5; k++) { const a = u0 + (u1 - u0) * k / 5, b = u0 + (u1 - u0) * (k + 1) / 5; H.fq(TR, cols[k], F, a, b, 3.0, top - 0.1, -0.05); H.tri(TR, cols[(k + 2) % 5], F.P(a, 3.0, -0.06), F.P(b, 3.0, -0.06), F.P(k % 2 ? a : b, top - 0.1, -0.06), F.n); }
+          H.fq(MT, '#2b2f31', F, u0, u1, 0, 3.0, -0.05); H.fq(GL, C.glassT, F, u0 + 0.15, u1 - 0.15, 0.45, 2.85, -0.07);
+          for (const uu of [u0 + 0.15, u - 0.6, u + 0.6, u1 - 0.15]) H.fbx(MT, '#2b2f31', F, uu - 0.04, uu + 0.04, 0.4, 2.85, -0.14, -0.06);
+          const a = F.P(u0, 2.95, -1.3), b = F.P(u1, 2.95, -1.3), c2 = F.P(u1, 3.45, -0.06), d = F.P(u0, 3.45, -0.06); H.quad(MT, '#2a2d33', a, b, c2, d, [F.n[0], 1, F.n[2]]);
+          H.slab(MT, '#f2f2ee', F, u - 2.4, u + 2.4, 3.55, 4.2, -0.2, 0); P.text(MT, '#2f4a6e', F, sd.name.replace(/^YUMMY FUTURE.*/, 'YUMMY FUTURE'), u, 3.68, 0.36, -0.22, 0.03);
+          H.fbx(GW, '#fff0d4', F, u0 + 0.2, u1 - 0.2, 2.9, 2.95, -1.2, -0.1);
+        }
+      }
     });
   }
 
@@ -931,14 +1321,12 @@ export function build(kit) {
   safe('johnstowne', johnstowne);
   safe('kung fu', () => commercial('w899342480', { brick: '#6b3a2c', band: '#7a1f1c', awning: '#8a2222' }));
   safe('john shops', () => commercial('w899247177', { brick: '#8b5a40', band: '#2d3a32' }));
-  safe('green shops', () => commercial('w556871041', { brick: '#5b4a42', floors: 3, band: '#2b2f33', shopW: 4.4 }));
-  safe('red lion', () => commercial('w562938719', { brick: '#5e2d24', band: '#1d2b22', awning: '#7c1d1d', trim: '#c8b99a' }));
-  safe('illini inn', () => commercial('w908468498', { brick: '#7a4a36', band: '#13294b', awning: '#13294b' }));
+  safe('green 401', green401); safe('red lion', redLion); safe('green 303', green303);
 
   const object = H.finish();
   object.name = 'west-greek';
   const gw = P.finishGW(object);
-  let tris = object.userData.tris + (gw ? gw.tris : 0);
+  let tris = object.userData.tris + (gw ? gw.tris : 0) + P.finishExtra(object);
   const spots = carSpots.filter(s => s.w).map(s => s.w);
   const cars = spots.length ? parkedCars(kit, spots, { seed: 41 }) : null;
   if (cars) { object.add(cars.mesh); tris += cars.n * 300; }

@@ -144,7 +144,7 @@ export function makeParts(kit, H) {
       H.quad(TR, c, [xa, y0, za], [xa, y0, zb], [xa, y1, zb], [xa, y1, za], [-1, 0, 0]); H.quad(TR, c, [xb, y0, za], [xb, y0, zb], [xb, y1, zb], [xb, y1, za], [1, 0, 0]);
     };
     for (const [v0, v1] of (o.noPlants ? [] : [[0.35, vm - 0.45], [vm + 0.45, W - 0.35]])) {
-      const ns = Math.max(1, Math.round((L - 0.8) / 3.0)), bw = v1 - v0;
+      const ns = Math.max(1, Math.round((L - 0.8) / 3.8)), bw = v1 - v0;
       { const a = P(0.4, v0, knee), b = P(L - 0.4, v1, knee); H.quad(TR, '#8e938f', [Math.min(a[0], b[0]), knee + 0.02, Math.min(a[2], b[2])], [Math.max(a[0], b[0]), knee + 0.02, Math.min(a[2], b[2])], [Math.max(a[0], b[0]), knee + 0.02, Math.max(a[2], b[2])], [Math.min(a[0], b[0]), knee + 0.02, Math.max(a[2], b[2])], [0, 1, 0]); }
       for (let k = 0; k < ns; k++) {
         const s0 = 0.4 + (L - 0.8) * k / ns + 0.15, s1 = 0.4 + (L - 0.8) * (k + 1) / ns - 0.15, isTall = rnd() < tall;
@@ -241,17 +241,182 @@ export function makeParts(kit, H) {
     6: ['01110', '10000', '11110', '10001', '10001', '10001', '01110'], 7: ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
     8: ['01110', '10001', '10001', '01110', '10001', '10001', '01110'], 9: ['01110', '10001', '10001', '01111', '00001', '00001', '01110'],
   };
-  const COLS = { I: 3, '-': 3, ' ': 2, '.': 1, "'": 1 };
+  // Greek capitals for the chapter letters (A, B, E, Z, H, I, K, M, N, O, P, T, X, Y look like Latin ones)
+  Object.assign(DIG, {
+    'Δ': ['00100', '00100', '01010', '01010', '10001', '10001', '11111'], 'Σ': ['11111', '10000', '01000', '00100', '01000', '10000', '11111'],
+    'Ω': ['01110', '10001', '10001', '10001', '01010', '01010', '11011'], 'Φ': ['00100', '01110', '10101', '10101', '01110', '00100', '00100'],
+    'Γ': ['11111', '10000', '10000', '10000', '10000', '10000', '10000'], 'Λ': ['00100', '01010', '01010', '10001', '10001', '10001', '10001'],
+    'Π': ['11111', '10001', '10001', '10001', '10001', '10001', '10001'], 'Θ': ['01110', '10001', '10001', '11111', '10001', '10001', '01110'],
+    'Ψ': ['10101', '10101', '10101', '01110', '00100', '00100', '00100'],
+  });
+  // Latin capitals (the same 5 x 7 face as hall-kit's letters) so signs can be drawn as flat merged quads
+  Object.assign(DIG, {
+    A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'], B: ['11110', '10001', '11110', '10001', '10001', '10001', '11110'],
+    C: ['01111', '10000', '10000', '10000', '10000', '10000', '01111'], D: ['11110', '10001', '10001', '10001', '10001', '10001', '11110'],
+    E: ['11111', '10000', '11110', '10000', '10000', '10000', '11111'], F: ['11111', '10000', '11110', '10000', '10000', '10000', '10000'],
+    G: ['01111', '10000', '10000', '10011', '10001', '10001', '01111'], H: ['10001', '10001', '11111', '10001', '10001', '10001', '10001'],
+    I: ['111', '010', '010', '010', '010', '010', '111'], J: ['00111', '00010', '00010', '00010', '10010', '10010', '01100'],
+    K: ['10001', '10010', '11100', '10010', '10001', '10001', '10001'], L: ['10000', '10000', '10000', '10000', '10000', '10000', '11111'],
+    M: ['10001', '11011', '10101', '10001', '10001', '10001', '10001'], N: ['10001', '11001', '10101', '10011', '10001', '10001', '10001'],
+    O: ['01110', '10001', '10001', '10001', '10001', '10001', '01110'], P: ['11110', '10001', '10001', '11110', '10000', '10000', '10000'],
+    Q: ['01110', '10001', '10001', '10001', '10101', '10010', '01101'], R: ['11110', '10001', '10001', '11110', '10010', '10001', '10001'],
+    S: ['01111', '10000', '10000', '01110', '00001', '00001', '11110'], T: ['11111', '00100', '00100', '00100', '00100', '00100', '00100'],
+    U: ['10001', '10001', '10001', '10001', '10001', '10001', '01110'], V: ['10001', '10001', '10001', '10001', '01010', '01010', '00100'],
+    W: ['10001', '10001', '10001', '10101', '10101', '11011', '10001'], X: ['10001', '01010', '00100', '00100', '01010', '10001', '10001'],
+    Y: ['10001', '01010', '00100', '00100', '00100', '00100', '00100'], Z: ['11111', '00010', '00100', '01000', '10000', '10000', '11111'],
+    '&': ['01100', '10010', '01100', '10101', '10010', '10010', '01101'], '-': ['000', '000', '000', '111', '000', '000', '000'], ' ': ['00', '00', '00', '00', '00', '00', '00'],
+    '.': ['0', '0', '0', '0', '0', '0', '1'], "'": ['1', '1', '0', '0', '0', '0', '0'],
+  });
+  // lettering on facade F centred at u, baseline y, cap height ch, a flat face 'th' proud of depth dep: each glyph's
+  // pixel runs are merged down the rows into rectangles, two triangles apiece
   function text(M, c, F, str, u, y, ch, dep = 0, th = 0.04) {
-    const s = ch / 7, gap = s * 1.1, chars = [...str.toUpperCase()], wOf = (k) => (DIG[k] ? 5 : (COLS[k] ?? 5)) * s;
+    const s = ch / 7, gap = s * 1.1, chars = [...str.toUpperCase()], gOf = (k) => DIG[k] || DIG[' '], wOf = (k) => gOf(k)[0].length * s;
     let x = u - (chars.reduce((w, k) => w + wOf(k) + gap, -gap)) / 2;
     for (const k of chars) {
-      const w = wOf(k);
-      if (DIG[k]) {
-        DIG[k].forEach((row, r) => { let i = 0; while (i < 5) { if (row[i] === '1') { let e = i; while (e + 1 < 5 && row[e + 1] === '1') e++; H.fbx(M, c, F, x + i * s, x + (e + 1) * s, y + (6 - r) * s, y + (7 - r) * s, dep - th, dep); i = e + 1; } else i++; } });
-      } else if (k !== ' ') H.letters(M, c, F, k, x + w / 2, y, ch, dep, th);
-      x += w + gap;
+      const g = gOf(k), act = new Map();
+      const emit = (key, r0, r1) => { const [i, e] = key.split(',').map(Number); H.fq(M, c, F, x + i * s, x + (e + 1) * s, y + (6 - r1) * s, y + (7 - r0) * s, dep - th); };
+      for (let r = 0; r <= 7; r++) {
+        const runs = new Set(), row = g[r] || '';
+        for (let i = 0; i < row.length;) { if (row[i] === '1') { let e = i; while (e + 1 < row.length && row[e + 1] === '1') e++; runs.add(i + ',' + e); i = e + 1; } else i++; }
+        for (const [key, r0] of act) if (!runs.has(key)) { emit(key, r0, r - 1); act.delete(key); }
+        for (const key of runs) if (!act.has(key)) act.set(key, r);
+      }
+      x += wOf(k) + gap;
     }
+  }
+
+  // ---------------------------------------------------------------- round 11: houses, Tudor work, stands
+  // a window drawn on the face (no hole cut, so it stays cheap): glass a hair proud, a frame, sash bars, a sill;
+  // o: { frame, glass, mull (vertical bars), tr (transom fractions), sill (colour | false), head (colour), shut (colour),
+  //      arch (round head), t (frame width), dep }
+  function win(F, u, y0, w, h, o = {}) {
+    const fc = o.frame || C.white, d = o.dep ?? 0, a = u - w / 2, b = u + w / 2, y1 = y0 + h, t = o.t ?? 0.08;
+    const q = (u0, u1, v0, v1) => H.fq(MT, fc, F, u0, u1, v0, v1, d - 0.045);
+    H.fq(GL, o.glass || C.glass, F, a, b, y0, y1, d - 0.02);
+    q(a - t, a, y0 - t, y1 + (o.arch ? 0 : t)); q(b, b + t, y0 - t, y1 + (o.arch ? 0 : t)); q(a, b, y0 - t, y0);
+    if (!o.arch) q(a, b, y1, y1 + t);
+    const nm = o.mull ?? 1; for (let k = 1; k <= nm; k++) { const um = a + w * k / (nm + 1); q(um - 0.025, um + 0.025, y0, y1); }
+    for (const f of o.tr ?? [0.5]) { const yt = y0 + h * f; q(a, b, yt - 0.025, yt + 0.025); }
+    if (o.sill !== false) H.slab(TR, o.sill || C.lime, F, a - t - 0.06, b + t + 0.06, y0 - t - 0.1, y0 - t, -0.12, 0);
+    if (o.head) H.slab(TR, o.head, F, a - t - 0.1, b + t + 0.1, y1 + t, y1 + t + 0.22, -0.06, 0);
+    if (o.shut) for (const s of [-1, 1]) H.fq(MT, o.shut, F, s < 0 ? a - t - w * 0.48 : b + t, s < 0 ? a - t : b + t + w * 0.48, y0, y1, d - 0.035);
+    if (o.arch) {
+      const r = w / 2, n = 6, pts = []; for (let i = 0; i <= n; i++) { const t2 = i / n * Math.PI; pts.push([u + Math.cos(t2) * r, y1 + Math.sin(t2) * r]); }
+      for (let i = 0; i < n; i++) {
+        H.tri(GL, o.glass || C.glass, F.P(u, y1, d - 0.02), F.P(pts[i][0], pts[i][1], d - 0.02), F.P(pts[i + 1][0], pts[i + 1][1], d - 0.02), F.n);
+        strip(MT, fc, F.P(pts[i][0], pts[i][1], d - 0.04), F.P(pts[i + 1][0], pts[i + 1][1], d - 0.04), t * 1.6, F.n, 0.01);
+      }
+      if (o.head) for (let i = 0; i < n; i++) strip(TR, o.head, F.P(pts[i][0] * 1.0 + (pts[i][0] - u) * 0.18, pts[i][1] + (pts[i][1] - y1) * 0.18, -0.03), F.P(pts[i + 1][0] + (pts[i + 1][0] - u) * 0.18, pts[i + 1][1] + (pts[i + 1][1] - y1) * 0.18, -0.03), 0.24, F.n, 0.01);
+    }
+  }
+  // lap-siding lines across a face (drawn behind the window glass)
+  function laps(F, u0, u1, y0, y1, c, step = 0.38) { for (let y = y0 + step; y < y1 - 0.05; y += step) H.fq(TR, c, F, u0, u1, y - 0.016, y + 0.016, -0.008); }
+  // the walls of a ring as plain quads (material M, colour c) between y0 and y1
+  function walls(M, c, ring, y0, y1) { for (const e of H.ringFrames(ring)) H.fq(M, c, e.F, 0, e.L, y0, y1, 0); }
+  // a gable roof with real eaves: overhang ov at eaves and rakes, fascia boards, soffits and wall-material gable ends
+  function hgable(x0, x1, z0, z1, y, pitch, alongX, o = {}) {
+    const rc = o.roof || '#5f5b57', ec = o.end || C.white, EM = o.endM || TR, fc = o.trim || C.white, ov = o.ov ?? 0.45, so = o.soffit || '#d9d5cb';
+    const hw = (alongX ? z1 - z0 : x1 - x0) / 2, yt = y + pitch * hw, ye = y - ov * pitch;
+    const P = alongX ? (s, v, yy) => [s, yy, v] : (s, v, yy) => [v, yy, s];         // s along the ridge, v across
+    const s0 = (alongX ? x0 : z0) - (o.ovEnd ?? ov), s1 = (alongX ? x1 : z1) + (o.ovEnd ?? ov), v0 = (alongX ? z0 : x0), v1 = (alongX ? z1 : x1), vm = (v0 + v1) / 2;
+    const nA = alongX ? [0, 1, -1 / pitch] : [-1 / pitch, 1, 0], nB = alongX ? [0, 1, 1 / pitch] : [1 / pitch, 1, 0];
+    H.quad(RF, rc, P(s0, v0 - ov, ye), P(s1, v0 - ov, ye), P(s1, vm, yt), P(s0, vm, yt), nA);
+    H.quad(RF, rc, P(s0, v1 + ov, ye), P(s1, v1 + ov, ye), P(s1, vm, yt), P(s0, vm, yt), nB);
+    H.quad(TR, so, P(s0, v0 - ov, ye - 0.12), P(s1, v0 - ov, ye - 0.12), P(s1, vm, yt - 0.12), P(s0, vm, yt - 0.12), nA.map(v => -v));
+    H.quad(TR, so, P(s0, v1 + ov, ye - 0.12), P(s1, v1 + ov, ye - 0.12), P(s1, vm, yt - 0.12), P(s0, vm, yt - 0.12), nB.map(v => -v));
+    const sA = alongX ? x0 : z0, sB = alongX ? x1 : z1;
+    for (const [s, sg] of [[sA, -1], [sB, 1]]) {
+      if (o.noEnd !== sg) H.tri(EM, ec, P(s, v0, y), P(s, v1, y), P(s, vm, yt), alongX ? [sg, 0, 0] : [0, 0, sg]);
+      const se = sg < 0 ? s0 : s1;
+      H.beam(TR, fc, P(se, v0 - ov, ye - 0.06), P(se, vm, yt - 0.06), 0.09, 0.26); H.beam(TR, fc, P(se, v1 + ov, ye - 0.06), P(se, vm, yt - 0.06), 0.09, 0.26);
+    }
+    H.beam(TR, fc, P(s0, v0 - ov, ye - 0.1), P(s1, v0 - ov, ye - 0.1), 0.08, 0.24); H.beam(TR, fc, P(s0, v1 + ov, ye - 0.1), P(s1, v1 + ov, ye - 0.1), 0.08, 0.24);
+    return yt;
+  }
+  // a porch along frame F from u0 to u1, d deep: deck, posts, a shed roof (or a flat roof with a balustrade), railing
+  // o: { deck, h, post, posts, round, roof, pitch, flat, rail, step (u of the steps), deckC, beamC }
+  function porch(F, u0, u1, d, o = {}) {
+    const yd = o.deck ?? 0.55, yr = o.h ?? 2.9, pc = o.post || C.white, n = o.posts ?? Math.max(2, Math.round((u1 - u0) / 2.6) + 1);
+    H.fbx(TR, o.deckC || '#bdb6a8', F, u0, u1, 0, yd, -d, 0);
+    { const p = F.P((u0 + u1) / 2, 0, -d / 2); const ax = Math.abs(F.d[0]) > 0.5; kit.collideBox(p[0], p[2], ax ? u1 - u0 : d, ax ? d : u1 - u0, 0, yd); }
+    const us = []; for (let i = 0; i < n; i++) us.push(u0 + 0.2 + (u1 - u0 - 0.4) * i / (n - 1));
+    for (const u of us) {
+      if (o.round) H.fcyl(TR, pc, F, u, -d + 0.25, o.round, yd, yr, 8); else H.fbx(TR, pc, F, u - 0.1, u + 0.1, yd, yr, -d + 0.12, -d + 0.34);
+      if (o.brackets) for (const s of [-1, 1]) strip(TR, pc, F.P(u, yr - 0.5, -d + 0.2), F.P(u + s * 0.5, yr, -d + 0.2), 0.08, F.n, 0.0);
+      const p = F.P(u, 0, -d + 0.23); kit.collideCircle(p[0], p[2], 0.18, yr);
+    }
+    H.fbx(TR, o.beamC || pc, F, u0 - 0.1, u1 + 0.1, yr, yr + 0.32, -d - 0.05, 0);
+    H.hq(TR, '#ece9e1', F, u0, u1, yr, -d, 0, -1);
+    if (o.flat) {
+      H.fbx(TR, o.beamC || pc, F, u0 - 0.15, u1 + 0.15, yr + 0.32, yr + 0.45, -d - 0.1, 0);
+      const yb = yr + 0.45, yt = yb + 0.85;
+      H.fbx(TR, pc, F, u0 - 0.05, u1 + 0.05, yt, yt + 0.09, -d, -d + 0.14);
+      for (let u = u0 + 0.1; u <= u1 - 0.05; u += 0.22) H.fq(TR, pc, F, u - 0.04, u + 0.04, yb, yt, -d + 0.02);
+      for (const uu of [u0, u1]) for (let dd = -d + 0.3; dd < -0.2; dd += 0.22) H.sq(TR, pc, F, uu, yb, yt, dd - 0.04, dd + 0.04, uu === u0 ? -1 : 1);
+    } else {
+      const yw = yr + 0.32 + d * (o.pitch ?? 0.28);
+      H.quad(RF, o.roof || '#5f5b57', F.P(u0 - 0.25, yr + 0.3, -d - 0.3), F.P(u1 + 0.25, yr + 0.3, -d - 0.3), F.P(u1 + 0.25, yw, 0), F.P(u0 - 0.25, yw, 0), [F.n[0], 3, F.n[2]]);
+    }
+    if (o.rail !== false) {
+      const yt = yd + 0.85, st = o.step, gap = (u) => st !== undefined && Math.abs(u - st) < 0.75;
+      for (let i = 0; i < us.length - 1; i++) {
+        const a = us[i] + 0.12, b = us[i + 1] - 0.12;
+        const segs = st !== undefined && st > a && st < b ? [[a, st - 0.75], [st + 0.75, b]] : [[a, b]];
+        for (const [sa, sb] of segs) { if (sb - sa < 0.2) continue; const rc = o.railC || pc; H.fbx(TR, rc, F, sa, sb, yt, yt + 0.07, -d + 0.15, -d + 0.3); H.fbx(TR, rc, F, sa, sb, yd + 0.08, yd + 0.14, -d + 0.17, -d + 0.28);
+          for (let u = sa + 0.08; u < sb; u += 0.15) if (!gap(u)) H.fq(TR, rc, F, u - 0.025, u + 0.025, yd + 0.14, yt, -d + 0.2); }
+      }
+      if (st !== undefined) { H.slab(TR, C.conc, F, st - 0.75, st + 0.75, 0, yd * 0.5, -d - 0.6, -d); H.slab(TR, C.conc, F, st - 0.75, st + 0.75, yd * 0.5, yd, -d - 0.3, -d); }
+    }
+  }
+  // half-timbering: a stucco panel with dark posts, rails and (optionally) corner braces; skip: u spans left open (windows)
+  function timber(F, u0, u1, y0, y1, dep, o = {}) {
+    const stu = o.stu || '#ebe4d2', tim = o.tim || '#3d3430', sp = o.sp ?? 0.62, skip = o.skip || [];
+    H.fq(TR, stu, F, u0, u1, y0, y1, dep);
+    for (const y of [y0, y1 - 0.14, ...(o.rails || [])]) H.fbx(TR, tim, F, u0, u1, y, y + 0.14, dep - 0.05, dep);
+    for (let u = u0 + 0.07; u < u1; u += sp) if (skip.every(([a, b]) => u < a - 0.05 || u > b + 0.05)) H.fbx(TR, tim, F, u - 0.07, u + 0.07, y0, y1, dep - 0.05, dep);
+    for (const u of [u0 + 0.07, u1 - 0.07]) H.fbx(TR, tim, F, u - 0.08, u + 0.08, y0, y1, dep - 0.06, dep);
+    if (o.braces) for (const [ua, ub] of [[u0 + 0.1, u0 + Math.min(1.4, (u1 - u0) / 3)], [u1 - 0.1, u1 - Math.min(1.4, (u1 - u0) / 3)]]) H.beam(TR, tim, F.P(ua, y0 + 0.1, dep - 0.04), F.P(ub, y1 - 0.15, dep - 0.04), 0.12, 0.05, F.n);
+  }
+  // half-timbering in a gable triangle (from u0 to u1 at yb up to the apex at yt), studs cut to the rakes
+  function timberGable(F, u0, u1, yb, yt, dep, o = {}) {
+    const stu = o.stu || '#ebe4d2', tim = o.tim || '#3d3430', m = (u0 + u1) / 2, hw = (u1 - u0) / 2;
+    H.tri(TR, stu, F.P(u0, yb, dep), F.P(u1, yb, dep), F.P(m, yt, dep), F.n);
+    const top = (u) => yb + (yt - yb) * (1 - Math.abs(u - m) / hw);
+    for (let u = u0 + 0.5; u < u1 - 0.3; u += o.sp ?? 0.55) if ((o.skip || []).every(([a, b]) => u < a || u > b)) H.fbx(TR, tim, F, u - 0.06, u + 0.06, yb, top(u) - 0.12, dep - 0.04, dep);
+    H.fbx(TR, tim, F, u0, u1, yb, yb + 0.15, dep - 0.05, dep);
+    if (o.collar) { const yc = yb + (yt - yb) * 0.55, du = hw * 0.45; H.fbx(TR, tim, F, m - du, m + du, yc, yc + 0.13, dep - 0.05, dep); }
+  }
+  // stepped stands along frame F (rows going inward from d0), concrete risers and aluminium bench planks
+  function stand(F, u0, u1, rows, o = {}) {
+    const tr = o.tread ?? 0.8, ri = o.rise ?? 0.42, y0 = o.y0 ?? 0.5, d0 = o.d0 ?? 0;
+    for (let i = 0; i < rows; i++) {
+      const da = d0 + i * tr, h = y0 + i * ri;
+      H.fbx(TR, o.conc || '#bdb8ae', F, u0, u1, 0, h, da, da + tr);
+      H.fbx(MT, o.alu || '#c9cdd0', F, u0 + 0.05, u1 - 0.05, h, h + 0.07, da + 0.06, da + 0.44);
+    }
+    return { y: y0 + (rows - 1) * ri, d: d0 + rows * tr };
+  }
+  // a curved (quarter-round) roof edge rising from a ring: returns the top ring and height
+  function curvedEave(M, c, ring, y, R, seg = 4) {
+    let prev = ring, py = y;
+    const fr = H.ringFrames(ring);
+    for (let i = 1; i <= seg; i++) {
+      const t = i / seg * Math.PI / 2, yy = y + R * Math.sin(t), cur = kit.offset(ring, -R * (1 - Math.cos(t)));
+      for (const e of fr) { const k = e.i, j = (k + 1) % ring.length; H.quad(M, c, [prev[k][0], py, prev[k][1]], [prev[j][0], py, prev[j][1]], [cur[j][0], yy, cur[j][1]], [cur[k][0], yy, cur[k][1]], [e.F.n[0], Math.tan(t) + 0.2, e.F.n[2]]); }
+      prev = cur; py = yy;
+    }
+    return { ring: prev, y: py };
+  }
+  // is (x, z) inside ring?
+  function inside(ring, x, z) { let c = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+  // a university-style sign: a navy panel on two dark posts with white lettering (lines), facing along F.n
+  function uniSign(F, u, dep, lines, o = {}) {
+    const w = o.w ?? 2.6, ch = o.ch ?? 0.16, h = 0.3 + lines.length * ch * 1.7, y0 = o.y0 ?? 0.45;
+    for (const s of [-1, 1]) H.fbx(MT, '#24272a', F, u + s * (w / 2 - 0.15) - 0.05, u + s * (w / 2 - 0.15) + 0.05, 0, y0 + h, dep - 0.05, dep + 0.05);
+    H.fbx(MT, o.col || '#13294b', F, u - w / 2, u + w / 2, y0, y0 + h, dep - 0.06, dep + 0.06);
+    H.fbx(MT, o.band || '#e84a27', F, u - w / 2, u + w / 2, y0 + h - 0.12, y0 + h, dep - 0.07, dep + 0.07);
+    lines.forEach((t, i) => text(MT, '#f2f2ee', F, t, u, y0 + h - 0.32 - (i + 1) * ch * 1.55 + ch * 0.5, ch, dep - 0.06, 0.02));
+    const p = F.P(u, 0, dep); kit.collideBox(p[0], p[2], Math.abs(F.d[0]) > 0.5 ? w : 0.3, Math.abs(F.d[0]) > 0.5 ? 0.3 : w, 0, y0 + h);
   }
 
   // ---------------------------------------------------------------- finishing: the greenhouse glass mesh
@@ -267,5 +432,6 @@ export function makeParts(kit, H) {
     group.add(m); return m.geometry.attributes.position.count / 3;
   }
 
-  return { C, GH, rr, band, strip, disc, pwall, archPts, walk, walkAB, edgeAt, shrubRow, ghRange, dormer, dormers, chimney, portico, pediment, finishGH, rnd, text };
+  return { C, GH, rr, band, strip, disc, pwall, archPts, walk, walkAB, edgeAt, shrubRow, ghRange, dormer, dormers, chimney, portico, pediment, finishGH, rnd, text,
+    win, laps, walls, hgable, porch, timber, timberGable, stand, curvedEave, inside, uniSign };
 }

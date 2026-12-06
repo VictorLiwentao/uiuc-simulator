@@ -69,6 +69,9 @@ export function makeParts(kit, H) {
   const V2 = THREE.Vector2;
   const { BR, TR, GL, MT, RF } = H;
   const GW = { g: [], t: {}, col: '#fff0d0' };
+  // two more vertex-tinted buckets (round 11): ST rock-faced stone (Chi Omega, Phi Delta Theta, Phi Kappa Tau and the
+  // other stone houses) and SD clapboard siding (white attics and frame houses)
+  const ST = { g: [], t: {}, col: '#c9b48a' }, SD = { g: [], t: {}, col: '#efede6' };
   const rnd = H.mkRnd(331);
   const C = {
     brick: '#7d3a2c', brickR: '#8a4532', brickD: '#663125', brickB: '#5d3a2c', buff: '#c6ae86', tan: '#b49572', lime: '#d8ccb2',
@@ -100,7 +103,7 @@ export function makeParts(kit, H) {
   const Wd = (u, v) => (cur ? cur.dirW(u, v) : [u, v]);
   // run fn() in frame fr: everything it adds to the buckets is turned onto the map afterwards
   function inFrame(fr, fn) {
-    const Ms = [BR, TR, GL, MT, RF, GW];
+    const Ms = [BR, TR, GL, MT, RF, GW, ST, SD];
     const g0 = Ms.map(M => M.g.length), t0 = Ms.map(M => { const o = {}; for (const k in M.t) o[k] = M.t[k].length; return o; });
     const prev = cur; cur = fr;
     try { fn(); } finally { cur = prev; }
@@ -320,13 +323,43 @@ export function makeParts(kit, H) {
     strip(MT, wc, F.P(u, yc - r * 0.8, sb - 0.04), F.P(u, yc + r * 0.8, sb - 0.04), 0.05, F.n, 0.005);
     void face;
   }
+  // a shed dormer: a wide box with a ribbon of sashes under a low lean-to roof (Tudor and Collegiate houses)
+  function shedDormer(F, u, eaveY, pitch, o = {}) {
+    const w = o.w ?? 3.2, fh = o.h ?? 1.35, sb = o.sb ?? 1.0, yb = eaveY + sb * pitch, yTop = yb + fh, back = (yTop + 0.25 - eaveY) / pitch;
+    const wc = o.white || C.white, sl = o.slate || C.slate, cheek = o.cheek || wc;
+    H.fbx(o.cheekM || TR, cheek, F, u - w / 2, u + w / 2, eaveY, yTop, sb, back);
+    const n = Math.max(2, Math.round(w / 0.85)), h = { u0: u - w / 2 + 0.18, u1: u + w / 2 - 0.18, y0: yb + 0.14, y1: yTop - 0.12 };
+    H.fq(GL, C.glass, F, h.u0, h.u1, h.y0, h.y1, sb - 0.004);
+    const ms = []; for (let k = 1; k < n; k++) ms.push(h.u0 + (h.u1 - h.u0) * k / n);
+    H.sash(MT, o.frame || wc, F, h, sb - 0.012, 0.06, ms, [], 0.07);
+    H.quad(RF, sl, F.P(u - w / 2 - 0.15, yTop + 0.02, sb - 0.25), F.P(u + w / 2 + 0.15, yTop + 0.02, sb - 0.25), F.P(u + w / 2 + 0.15, yTop + 0.25 + 0.15, back), F.P(u - w / 2 - 0.15, yTop + 0.25 + 0.15, back), [F.n[0], 3, F.n[2]]);
+  }
+  // a small square cupola with louvres and a lead cap (Georgian ridges)
+  function cupola(x, z, y, s = 1.4, c = C.white, roof = C.slate) {
+    H.bx(TR, c, x - s / 2, x + s / 2, y - 0.6, y + 1.3, z - s / 2, z + s / 2);
+    for (const [F, L] of Object.values(H.rectFrames(x - s / 2, x + s / 2, z - s / 2, z + s / 2))) { H.fq(TR, '#3a3d40', F, 0.2, L - 0.2, y + 0.25, y + 1.05, -0.01); for (let yy = y + 0.32; yy < y + 1.0; yy += 0.16) H.fq(TR, c, F, 0.2, L - 0.2, yy, yy + 0.05, -0.03); }
+    H.bx(TR, c, x - s / 2 - 0.12, x + s / 2 + 0.12, y + 1.3, y + 1.45, z - s / 2 - 0.12, z + s / 2 + 0.12);
+    H.cyl(RF, roof, 0.03, s * 0.78, 1.0, x, y + 1.45, z, 4);
+    H.bx(MT, '#3a3a38', x - 0.03, x + 0.03, y + 2.4, y + 3.0, z - 0.03, z + 0.03);
+  }
+  // a black iron picket fence between brick piers along map points a -> b (DTD, Gregory Towers)
+  function ironFence(a, b, o = {}) {
+    const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < 1) return;
+    const F = H.frame(a[0], a[1], dz / L, -dx / L), h = o.h ?? 1.5, pier = o.pier, step = o.step ?? 6;
+    H.fbx(MT, '#1e2022', F, 0, L, h - 0.12, h - 0.06, -0.03, 0.03); H.fbx(MT, '#1e2022', F, 0, L, 0.12, 0.18, -0.03, 0.03);
+    for (let u = 0.12; u < L; u += 0.14) H.fq(MT, '#1e2022', F, u - 0.018, u + 0.018, 0.1, h, 0);
+    if (pier) { const n = Math.max(1, Math.round(L / step)); for (let k = 0; k <= n; k++) { const u = L * k / n; H.fbx(BR, pier, F, u - 0.3, u + 0.3, 0, h + 0.35, -0.3, 0.3); H.fbx(TR, C.lime, F, u - 0.36, u + 0.36, h + 0.35, h + 0.47, -0.36, 0.36); } }
+    const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; kit.collideBox(m[0], m[1], L, 0.3, Math.atan2(dz, dx), h);
+  }
   function dormers(x0, x1, z0, z1, eaveY, pitch, alongX, o = {}) {
     const R = H.rectFrames(x0, x1, z0, z1), keys = alongX ? ['N', 'S'] : ['E', 'W'], step = o.step ?? 3.3, m = o.margin ?? 3.0;
     for (const k of keys) {
       if (o.only && o.only !== k) continue;
-      const [F, L] = R[k], n = Math.floor((L - 2 * m) / step) + 1; if (n < 1 || L - 2 * m < 0) continue;
+      const [F, L] = R[k], fixed = o.at ? o.at(F) : null;
+      if (fixed) { for (const u of fixed) if (u > 1 && u < L - 1) (o.shed ? shedDormer : o.round ? roundDormer : dormer)(F, u, eaveY, pitch, o); continue; }
+      const n = Math.floor((L - 2 * m) / step) + 1; if (n < 1 || L - 2 * m < 0) continue;
       const off = (L - (n - 1) * step) / 2;
-      for (let i = 0; i < n; i++) { const u = off + i * step; if (o.skip && o.skip(k, u, F)) continue; (o.round ? roundDormer : dormer)(F, u, eaveY, pitch, o); }
+      for (let i = 0; i < n; i++) { const u = off + i * step; if (o.skip && o.skip(k, u, F)) continue; (o.shed ? shedDormer : o.round ? roundDormer : dormer)(F, u, eaveY, pitch, o); }
     }
   }
   function chimney(x, z, y0, y1, w = 1.2, d = 0.8, brick = C.brick) {
@@ -373,6 +406,10 @@ export function makeParts(kit, H) {
       H.fbx(MT, wc, F, u - w / 2 - 0.4, u + w / 2 + 0.4, yr, yr + 0.12, -d, -d + 0.12);
       for (const s of [-1, 1]) { const uu = u + s * (w / 2 + 0.34); H.fbx(MT, wc, F, uu - 0.06, uu + 0.06, y1 - 0.1, y1, -d, 0); H.fbx(MT, wc, F, uu - 0.06, uu + 0.06, yr, y1, -d, -d + 0.12); }
       for (let uu = u - w / 2 - 0.25; uu <= u + w / 2 + 0.26; uu += 0.34) H.fbx(MT, wc, F, uu - 0.035, uu + 0.035, yr + 0.12, y1 - 0.1, -d + 0.03, -d + 0.09);
+    } else if (o.flat) {
+      // a flat-roofed portico: a deep cornice over the entablature, the roof behind it
+      H.fbx(TR, wc, F, u - w / 2 - 0.6, u + w / 2 + 0.6, yTop, yTop + 0.3, -d - 0.25, 0);
+      H.fbx(TR, C.whiteS, F, u - w / 2 - 0.45, u + w / 2 + 0.45, yTop + 0.3, yTop + 0.75, -d - 0.05, 0);
     } else {
       const e = w / 2 + 0.6, pr = e * (o.pp ?? 0.36);
       const a = F.P(u - e, yTop, -d - 0.15), b = F.P(u, yTop + pr, -d - 0.15), c = F.P(u + e, yTop, -d - 0.15);
@@ -400,9 +437,17 @@ export function makeParts(kit, H) {
     H.tri(o.tymM || BR, o.tym || C.brick, F.P(u - w / 2, eaveY, 0), F.P(u + w / 2, eaveY, 0), F.P(u, yR, 0), F.n);
     if (o.timber) timberGable(F, u - w / 2, u + w / 2, eaveY, yR, -0.03);
     else {
-      H.beam(TR, C.white, F.P(u - w / 2 - 0.2, eaveY - 0.05, -0.18), F.P(u, yR + 0.05, -0.18), 0.32, 0.3, F.n);
-      H.beam(TR, C.white, F.P(u + w / 2 + 0.2, eaveY - 0.05, -0.18), F.P(u, yR + 0.05, -0.18), 0.32, 0.3, F.n);
-      if (o.oculus !== false && rise > 1.2) { disc(TR, C.white, F, u, eaveY + rise * 0.42, 0.62, -0.02, 12); disc(GL, C.glass, F, u, eaveY + rise * 0.42, 0.48, -0.03, 12); }
+      const cc = o.cope || C.white;
+      H.beam(TR, cc, F.P(u - w / 2 - 0.2, eaveY - 0.05, -0.18), F.P(u, yR + 0.05, -0.18), 0.32, 0.3, F.n);
+      H.beam(TR, cc, F.P(u + w / 2 + 0.2, eaveY - 0.05, -0.18), F.P(u, yR + 0.05, -0.18), 0.32, 0.3, F.n);
+      if (!o.win && o.oculus !== false && rise > 1.2) { disc(TR, C.white, F, u, eaveY + rise * 0.42, 0.62, -0.02, 12); disc(GL, C.glass, F, u, eaveY + rise * 0.42, 0.48, -0.03, 12); }
+    }
+    // a window in the gable (attic room): a pair of sashes in a stone or white surround
+    if (o.win && rise > 1.6) {
+      const ww = Math.min(1.8, w * 0.3), y0 = eaveY + 0.35, y1 = Math.min(eaveY + rise * 0.55, y0 + 1.6), h = { u0: u - ww / 2, u1: u + ww / 2, y0, y1 };
+      H.fq(TR, o.winC || C.white, F, h.u0 - 0.14, h.u1 + 0.14, y0 - 0.14, y1 + 0.14, -0.035);
+      H.fq(GL, C.glass, F, h.u0, h.u1, y0, y1, -0.045);
+      H.sash(MT, o.frame || C.white, F, h, -0.05, 0.06, [u], [(y0 + y1) / 2], 0.05);
     }
     return yR;
   }
@@ -412,7 +457,7 @@ export function makeParts(kit, H) {
   // ring: local outline; o: { y0 (first floor), fh (floor height), n (floors), bay, ww (window width), wh (height),
   //   sill (above floor), frame, skip(u, F, e) }
   function gridWindows(ring, o) {
-    const fh = o.fh ?? 3.1, n = o.n, bay = o.bay ?? 3.0, ww = o.ww ?? 1.6, wh = o.wh ?? 1.7, sill = o.sill ?? 0.8, y0 = o.y0 ?? 0, fc = o.frame || '#30363a';
+    const fh = o.fh ?? 3.1, n = o.n, bay = o.bay ?? 3.0, ww = o.ww ?? 1.6, wh = o.wh ?? 1.7, sill = o.sill ?? 0.8, y0 = o.y0 ?? 0, fc = o.frame || '#30363a', out = o.out ?? 0;
     for (const e of H.ringFrames(ring)) {
       const { F, L } = e; const nb = Math.floor((L - 0.6) / bay); if (nb < 1) continue;
       const st = L / nb;
@@ -420,8 +465,8 @@ export function makeParts(kit, H) {
         const u = st * (k + 0.5); if (o.skip && o.skip(u, F, e)) continue;
         for (let f = 0; f < n; f++) {
           const y = y0 + f * fh + sill; if (o.skipF && o.skipF(f, u, F, e)) continue;
-          H.fq(MT, fc, F, u - ww / 2 - 0.07, u + ww / 2 + 0.07, y - 0.07, y + wh + 0.07, -0.015);
-          H.fq(GL, o.glass || C.glassT, F, u - ww / 2, u + ww / 2, y, y + wh, -0.03);
+          H.fq(MT, fc, F, u - ww / 2 - 0.07, u + ww / 2 + 0.07, y - 0.07, y + wh + 0.07, -0.015 - out);
+          H.fq(GL, o.glass || C.glassT, F, u - ww / 2, u + ww / 2, y, y + wh, -0.03 - out);
         }
       }
     }
@@ -436,15 +481,41 @@ export function makeParts(kit, H) {
     return false;
   }
   // ---------------------------------------------------------------- brick walls with windows, two levels of detail
-  // Like hall-kit's hall() (same window rhythm, zones and classic door), but only the walls that face a street get
-  // real recessed openings with sashes, sills and heads; side and back walls get flush panes in a frame and a sill.
+  // Like hall-kit's hall() (same window rhythm, zones and classic door). Every wall gets real recessed openings with a
+  // sash, a sill and a head (round 11: alleys, side yards and lots are seen too); the walls detail() picks (the street
+  // fronts) add muntin grids. detail() returning 'flat' keeps the old flush panes (hidden courts only).
   // o: { floors, top, base, stoneTop, brick, trim, frame, ww, gw (ground width factor), bay, sill, gSill, head, heads,
   //      muntins, pairEvery, doors: [[x, z]], skipZones: [[x0, x1, z0, z1]], detail(F, e) -> bool, doorC, glass }
+  // hall-kit's wall() without the triangulator: the face is cut into vertical strips at every opening edge and each
+  // strip is filled between its openings with quads (rectangular openings only). Same reveals and glass.
+  function gridWall(M, c, F, u0, u1, y0, y1, dep, holes) {
+    if (u1 - u0 < 0.01 || y1 - y0 < 0.01) return;
+    if (!holes.length) { H.fq(M, c, F, u0, u1, y0, y1, dep); return; }
+    const us = [u0, u1]; for (const h of holes) us.push(Math.max(u0, Math.min(u1, h.u0)), Math.max(u0, Math.min(u1, h.u1)));
+    us.sort((a, b) => a - b);
+    for (let i = 0; i + 1 < us.length; i++) {
+      const a = us[i], b = us[i + 1]; if (b - a < 1e-4) continue;
+      const m = (a + b) / 2, hs = holes.filter(h => h.u0 < m && h.u1 > m).map(h => [Math.max(y0, h.y0), Math.min(y1, h.y1)]).sort((p, q) => p[0] - q[0]);
+      let y = y0;
+      for (const [ha, hb] of hs) { if (ha - y > 1e-4) H.fq(M, c, F, a, b, y, ha, dep); y = Math.max(y, hb); }
+      if (y1 - y > 1e-4) H.fq(M, c, F, a, b, y, y1, dep);
+    }
+    for (const h of holes) {
+      const D = h.D ?? 0.22, rc = h.rc || c, RM = h.rM || M;
+      const p = [[h.u0, h.y0], [h.u1, h.y0], [h.u1, h.y1], [h.u0, h.y1]], cu = (h.u0 + h.u1) / 2, cy = (h.y0 + h.y1) / 2;
+      for (let i = 0; i < 4; i++) {
+        if (h.skip && h.skip.includes(i)) continue;
+        const a = p[i], b = p[(i + 1) % 4], mu = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+        H.quad(RM, rc, F.P(a[0], a[1], dep), F.P(b[0], b[1], dep), F.P(b[0], b[1], dep + D), F.P(a[0], a[1], dep + D), [F.d[0] * (cu - mu), cy - my, F.d[2] * (cu - mu)]);
+      }
+      if (h.g !== null) H.fq(GL, h.g || '#1d262b', F, h.u0, h.u1, h.y0, h.y1, dep + D);
+    }
+  }
   function lean(ring, o) {
     const fl = o.floors, top = o.top, nF = fl.length, trim = o.trim || C.lime, frm = o.frame || C.white, brick = o.brick;
     const wTop = (f) => (f + 1 < nF ? fl[f + 1] : top - 0.9);
     for (const e of H.ringFrames(ring)) {
-      const { F, L } = e, det = o.detail ? o.detail(F, e) : true;
+      const { F, L } = e, dv = o.detail ? o.detail(F, e) : true, det = dv !== 'flat', full = dv === true;
       const doors = [];
       for (const [x, z] of o.doors || []) {
         const P0 = F.P(0, 0), u = (x - P0[0]) * F.d[0] + (z - P0[2]) * F.d[2], off = Math.abs((x - P0[0]) * F.n[0] + (z - P0[2]) * F.n[2]);
@@ -474,18 +545,18 @@ export function makeParts(kit, H) {
         for (const w of wins) { const ww = isG ? w.wg : w.w; holes.push({ u0: w.u - ww / 2, u1: w.u + ww / 2, y0, y1 }); }
       }
       const yb = o.base ?? 0.7, yst = o.stoneTop ?? top;
-      const zones = [[0, yb, trim, TR], [yb, yst, brick, BR], [yst, top, trim, TR]].filter(z => z[1] - z[0] > 0.01);
+      const zones = [[0, yb, o.baseC || trim, TR], [yb, yst, brick, o.wallM || BR], [yst, top, o.topC || trim, o.topM || TR]].filter(z => z[1] - z[0] > 0.01);
       for (const [y0, y1, c, M] of zones) {
         const hs = [];
         if (det) {
           for (const h of holes) if (h.y0 >= y0 - 1e-6 && h.y1 <= y1 + 1e-6) hs.push({ ...h, D: 0.2, rc: trim, rM: TR, g: o.glass || C.glass });
           for (const d of doors) { if (y0 < 3.0 && y1 > 0) hs.push({ u0: d - 1.6, u1: d + 1.6, y0: Math.max(0, y0), y1: Math.min(3.0, y1), D: 0.35, rc: trim, rM: TR, g: null, skip: [y0 > 0 ? 0 : -1, y1 < 3.0 ? 2 : -1] }); }
         }
-        H.wall(M, c, F, 0, L, y0, y1, 0, hs);
+        gridWall(M, c, F, 0, L, y0, y1, 0, hs);
       }
       for (const h of holes) {
         if (det) {
-          if (o.muntins) {
+          if (o.muntins && full) {
             const w = h.u1 - h.u0, ht = h.y1 - h.y0, ms = [], ts = [];
             for (let k = 1; k < 3; k++) ms.push(h.u0 + w * k / 3);
             for (const t of [0.25, 0.5, 0.75]) ts.push(h.y0 + ht * t);
@@ -518,6 +589,19 @@ export function makeParts(kit, H) {
     }
   }
 
+  // ---------------------------------------------------------------- finishing: the stone and siding meshes
+  function finishExtra(group) {
+    let tris = 0;
+    for (const [M, kind, name] of [[ST, 7, 'west-greek-stone'], [SD, 3, 'west-greek-siding']]) {
+      for (const [c, T] of Object.entries(M.t)) { if (!T.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals(); kit.tint(g, c); M.g.push(g); }
+      M.t = {};
+      if (!M.g.length) continue;
+      for (const g of M.g) if (!g.attributes.normal) g.computeVertexNormals();
+      const m = kit.merge(M.g, kit.material({ color: '#ffffff', kind, rough: 0.9, vertexColors: true }), { shadow: true }); m.name = name; group.add(m);
+      tris += m.geometry.attributes.position.count / 3;
+    }
+    return tris;
+  }
   // ---------------------------------------------------------------- finishing: the glow mesh
   function finishGW(group) {
     for (const [c, T] of Object.entries(GW.t)) {
@@ -532,5 +616,5 @@ export function makeParts(kit, H) {
     return { mat, tris: m.geometry.attributes.position.count / 3, update: () => { const nt = U.uNight ? U.uNight.value : 0; mat.emissiveIntensity = 0.05 + 1.8 * nt; } };
   }
 
-  return { C, GW, rnd, frameOf, inFrame, W, cBox, cCirc, shrub, tree, vegCount: () => nVeg, onWay, probe, nearestStreet, band, strip, disc, pwall, gwall, swall, archPts, walkAB, edgeAt, frontEdge, gableRoof, timberGable, dormer, roundDormer, dormers, chimney, text, portico, pediment, gridWindows, lean, streetFacing, finishGW };
+  return { C, GW, ST, SD, finishExtra, gridWall, rnd, frameOf, inFrame, W, cBox, cCirc, shrub, tree, vegCount: () => nVeg, onWay, probe, nearestStreet, band, strip, disc, pwall, gwall, swall, archPts, walkAB, edgeAt, frontEdge, gableRoof, timberGable, dormer, roundDormer, shedDormer, cupola, ironFence, dormers, chimney, text, portico, pediment, gridWindows, lean, streetFacing, finishGW };
 }

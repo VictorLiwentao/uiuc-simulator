@@ -521,7 +521,7 @@ export function build(kit) {
         }
       }
       // the beer garden south of the bar: brick piers and black iron railing along 5th, a red metal canopy
-      const gx0 = -409.0, gx1 = -381.0, gz0 = -256.2, gz1 = -246.0;
+      const gx0 = -400.5, gx1 = -381.0, gz0 = -256.2, gz1 = -246.0;   // west rail kept east of the Fifth St sidewalk
       const segs = [[frame(gx0, gz0, -1, 0), gz1 - gz0], [frame(gx0, gz1, 0, 1), gx1 - gx0]];
       for (const [f, L] of segs) {
         for (let u = 0; u <= L + 0.01; u += L / Math.round(L / 3.2)) fb(Bk, '#8f4d38', f, u - 0.28, u + 0.28, 0, 2.1, -0.28, 0.28, 'ftlrk');

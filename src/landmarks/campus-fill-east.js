@@ -25,6 +25,27 @@
 //    campus modern in brick with precast bands, ribbon or punched windows, canopied entrances and rooftop plant.
 // Every hall gets its entrance steps, an entry walk out to the nearest path, foundation planting and a few trees
 // (all placed only where the map has no street, path, wall or tree). The map footprints keep their collision.
+// Round 11 (photo pass, from Street View captures listed in the r11 refs notes):
+//  - Nevada Street, the cultural centres and ethnic studies houses: the Asian American Studies foursquare (shingled
+//    upper storey over white, hipped roof and dormer) and the Asian American Cultural Center behind it in the same
+//    dress; the Bruce D. Nesbitt African American Cultural Center (2019: a striped multi-tone brick upper storey
+//    cantilevered over a glass ground floor, slot windows); Native American House (a brick front-gabled bungalow);
+//    American Indian Studies (brick, hipped, a two-storey glazed sun porch); Gender and Women's Studies (grey siding,
+//    the timber access ramp); La Casa Cultural Latina (cream siding, twin front gables, columned porch); African
+//    American Studies (white stucco Tudor, steep gables, end chimneys); the Nevada Building computer lab. Navy
+//    university post signs with each centre's name and address.
+//  - Oregon Street: Channing-Murray Foundation (Tudor, brick under half-timbering, the Red Herring's door), the
+//    Campus Honors Program house (pale yellow siding, front gable, side porch, picnic tables), Latina/Latino Studies.
+//  - Goodwin Avenue: Espresso Royale (white Mission stucco, red frames, the awning, the arched carriage door, patio)
+//    and 710 Mart; Krannert View 2 and 3 apartments; the Chemistry Annex on Mathews; the Dance Administration house;
+//    St. John's Rectory (limestone Tudor Gothic, brick-pier fence).
+//  - The post-war halls redone from photos: Speech and Hearing (cantilevered ribbon-window storeys over brick piers),
+//    Harding Band (Georgian), LER (brick and white precast, glass stair tower), Chez Veterans Center (brick under a
+//    metal-panel top floor and deep eaves), Optical Physics (cream painted block), Nuclear Radiation Lab (windowless
+//    brick box and office wing), Child Development, Admissions and Records (dark brick mass), Irwin (Georgian with
+//    quoins), the unnamed 1970s lab on Springfield (brick towers), the cream-sided house on Gregory Street and the
+//    small cafe pavilion by the library. Sigma Delta Tau, Alpha Omicron Pi and Alpha Delta Pi are the Tudor houses
+//    they are, Delta Gamma the white colonial.
 import { makeFacadeKit } from './facade-kit.js';
 import { makeParts } from './campus-fill-east-parts.js';
 
@@ -35,22 +56,30 @@ export const meta = {
     'w1370732651', 'w175637438', 'w1374253572', 'w138484186', 'w175628220', 'w175628223', 'w562607689', 'w623506584',
     'w137918177', 'w175637443', 'w899247176', 'w138183408', 'w52158246', 'w622465048', 'w207772316', 'w138183424',
     'w562609204', 'w628934113', 'w175621681', 'w137475332', 'w175621685', 'w137475336',
+    // round 11
+    'w175621704', 'w175621683', 'w175621718', 'w175621693', 'w175621701', 'w175621699', 'w175621702', 'w175621691',
+    'w175621722', 'w175621705', 'w175621710', 'w622152788', 'w220347992', 'w175621697', 'w157803092', 'w358729401',
+    'w643166263', 'w175628236', 'w618395460',
   ],
 };
 
 export function build(kit) {
+  const t00 = performance.now();
   const F = makeFacadeKit(kit);
   const G = makeParts(F, kit);
+  const tSetup = Math.round(performance.now() - t00);
   const C = G.C;
-  const jobs = [ymca, spurlock, buseyEvans, campusCenter, music, swanlund, georgians, greeks, moderns];
+  const jobs = [ymca, spurlock, buseyEvans, campusCenter, music, swanlund, georgians, greeks, moderns, nevada, oregonRow, goodwin, misc];
   const cnt = () => { let n = 0; for (const B of Object.values(F.BK)) { for (const T of B.t.values()) n += T.length / 9; for (const g of B.g) n += (g.index ? g.index.count : g.attributes.position.count) / 3; } return n; };
   const dbg = {}; let last = 0;
   for (const j of jobs) {
+    const t0 = performance.now();
     try { j(F, G, C, kit); } catch (e) { console.error('campus-fill-east:', j.name, e); }
-    const n = cnt(); dbg[j.name] = Math.round(n - last); last = n;
+    const n = cnt(); dbg[j.name] = [Math.round(n - last), Math.round(performance.now() - t0)]; last = n;
   }
+  const t1 = performance.now(); dbg.setup = tSetup; const obj = G.finish(); dbg.finish = Math.round(performance.now() - t1);
   if (typeof window !== 'undefined' && /[?&]debug/.test(window.location.search)) window.__feStats = dbg;
-  return { object: F.finish() };
+  return { object: obj };
 }
 
 // ------------------------------------------------------------------ shared row builders
@@ -418,7 +447,7 @@ function georgians(F, G, C, kit) {
       id, E, yb, wall: o.wall || C.brick, rows, bay: o.bay ?? 3.3, margin: 1.0,
       base: { h: yb + 0.1, p: C.ls }, bands: [{ y0: yb + fh - 0.2, y1: yb + fh, p: C.ls, out: 0.04 }],
       cornice: { y0: E - 0.42, y1: E, p: C.white, out: o.roof === 'flat' ? 0.3 : 0.25 },
-      doors: [{ at: o.front, w: 1.9, h: 2.8, style: 'georgian' }, ...(o.doors || [])],
+      doors: [{ at: o.front, atW: o.atW, w: 1.9, h: 2.8, style: 'georgian' }, ...(o.doors || [])],
       roof, after: (ctx) => { if (o.after) o.after(ctx); for (const t of o.trees || []) G.tree(...t); },
     });
   };
@@ -446,8 +475,16 @@ function georgians(F, G, C, kit) {
   const isb = geo('w899247176', { front: [-8.9, 0], floors: 3, yb: 0.8, E: 11.2, inset: 8, pitch: 0.6, wall: P('brick', '#95503b'),
     trees: [[-15, -12, 9, 'maple'], [-15, 14, 9, 'oak']] });
   if (isb) { dormers(isb, 28, 4.6); chimneys(isb, [[12, -11.5]]); }
-  // the former Atmospheric Sciences Building on Gregory Street: two storeys
-  geo('w207772316', { front: [15.9, 8.2], floors: 2, yb: 0.6, E: 8.0, roof: 'flat', wall: P('brick', '#87452f'), trees: [[-20, 0, 9, 'maple']] });
+  // Harding Band Building on Sixth Street (photo: three storeys of red brick over a limestone base, white sashes in
+  // stone sills and flat arches, a flat roof behind a limestone cornice; the long front faces Sixth under big trees)
+  geo('w138183446', { front: [0, 0], doors: [], floors: 3, yb: 0.7, fh: 3.7, E: 12.2, roof: 'flat', wall: P('brick', '#8f4836'), bay: 3.0, plant: [[-4, 0, 4, 3, 1.4]],
+    after: (ctx) => { const d = ctx.doors[0]; if (d) G.postSign(d.e.fr, d.u + 6, -5, ['HARDING BAND BUILDING']); },
+    trees: [[25, -16, 10, 'maple'], [25, 16, 10, 'oak'], [-22, -20, 8, 'orn']], atW: [-284.4, 285.5] });
+  // Irwin Doctoral Study Hall on Gregory Drive (photo: red brick, limestone quoins and base, a grey slate hipped roof;
+  // a one-storey wing between taller blocks)
+  const ir = geo('w137475332', { front: [0, 0], floors: 2, yb: 0.6, fh: 3.8, E: 8.6, inset: 2.6, pitch: 0.55, wall: P('brick', '#8d4433'), bay: 3.2,
+    trees: [[20, 0, 9, 'maple']], atW: [-191, 359.2] });
+  if (ir) for (const e of ir.edges) if (e.L > 4) for (const u of [0.2, e.L - 0.2]) for (let y = 0.6, k = 0; y < 8.2; y += 0.55, k++) F.fbox(C.ls, e.fr, u - (k % 2 ? 0.42 : 0.26), u + (k % 2 ? 0.42 : 0.26), y, y + 0.48, -0.05, 0.02);
 }
 
 // ================================================================================== Greek Revival sorority houses
@@ -476,54 +513,612 @@ function greeks(F, G, C, kit) {
     for (const [x, z] of o.chim || []) F.chimney(o.wall || C.brickRd, C.ls, x, z, 1.4, 0.9, E, ctx.roof.yT + 1.3);
     for (const t of o.trees || []) G.tree(...t);
   };
-  house('w622465048', [9.8, 18.8], { name: 'SIGMA DELTA TAU', inset: 5.0, chim: [[-12, -8]], trees: [[18, 26, 9, 'maple'], [-6, 14, 7, 'orn']] });
-  house('w628934113', [-6.2, 4.7], { name: 'ALPHA OMICRON PI', inset: 4.2, wall: P('brick', '#9a5340'), chim: [[8, -8]], trees: [[-14, 12, 9, 'maple'], [-22, -8, 8, 'orn']] });
-  house('w175621681', [5.2, -9.1], { name: 'DELTA GAMMA', inset: 4.0, wall: P('brick', '#c2a07a'), slate: C.slate, chim: [[14, 5]], trees: [[-8, -16, 9, 'oak'], [16, -16, 8, 'orn']] });
-  house('w175621685', [5.2, 0.9], { name: 'ALPHA DELTA PI', inset: 3.6, pw: 7.6, chim: [[-2, -15]], trees: [[12, -14, 8, 'maple'], [12, 12, 7, 'orn']] });
+  // Delta Gamma on Nevada Street (photo: a white painted colonial, a giant columned portico, dormers in a grey roof)
+  house('w175621681', [5.2, -9.1], { name: 'DELTA GAMMA', inset: 4.0, wall: P('siding', '#efeee8'), slate: C.slate, chim: [[14, 5]], trees: [[-8, -16, 9, 'oak'], [16, -16, 8, 'orn']] });
+  // (Sigma Delta Tau, Alpha Omicron Pi and Alpha Delta Pi are Tudor houses: see nevada() and misc())
 }
 
 // ================================================================================== post-war campus modern
+// Round 11: each hall from its own photo (refs notes) instead of one generic brick-and-band style.
 function moderns(F, G, C, kit) {
   const { P } = F;
-  // brick with precast spandrel bands at each floor and long windows between brick piers
-  const mod = (id, o) => {
-    const yb = o.yb ?? 0.3, n = o.floors ?? 3, fh = o.fh ?? 3.9, bay = o.bay ?? 3.4;
-    const E = o.E ?? yb + n * fh + 0.3;
-    const wo = o.win || G.W.modern(o.cols ?? 2, 1, { trim: o.band || C.conc });
-    const rows = storeys(yb, n, fh, o.wh ?? 1.9, o.ww ?? bay - 0.9, wo, o.sill ?? 1.0, o.first);
-    const bands = [];
-    if (o.bands !== false) for (let k = 1; k < n; k++) bands.push({ y0: yb + k * fh - 0.35, y1: yb + k * fh + 0.35, p: o.band || C.conc, out: 0.06 });
-    return G.hall({
-      id, E, yb, wall: o.wall || C.brickBr, rows, bay, margin: o.margin ?? 0.7,
-      base: { h: yb + 0.25, p: o.band || C.conc, out: 0.03 }, bands,
-      doors: [{ at: o.front, w: o.dw ?? 3.0, h: 2.8, style: 'canopy', dp: 2.0, name: o.name || null, canP: o.canP || C.metal }, ...(o.doors || [])],
-      glass: o.glass, glassOpt: o.glassOpt,
-      roof: { type: 'flat', par: o.par ?? 0.7, cope: o.cope || C.metal, wallP: o.wall || C.brickBr, plant: o.plant || [[0, 0, 4, 3, 1.6]] },
-      after: (ctx) => { for (const t of o.trees || []) G.tree(...t); if (o.after) o.after(ctx); },
+  const sp = (o) => ({ frameP: o.f || C.bronze, sashOpt: { cols: o.c ?? 1, rows: o.r ?? 1, t: 0.06, meet: false }, sill: false, D: o.D ?? 0.3, ...(o.x || {}) });
+  const tree = (ts) => { for (const t of ts) G.tree(...t); };
+
+  // Speech and Hearing Science on Sixth Street: three storeys of red brick; the upper two are long bands of bronze
+  // ribbon windows between brick spandrels, cantilevered over a recessed glazed ground floor on brick piers; the
+  // entrance in the middle of the Sixth Street front up a few steps between low brick planters.
+  {
+    const BR = P('brick', '#8e4b3a');
+    G.hall({
+      id: 'w229945850', E: 12.6, yb: 0.45, wall: BR, bay: 3.3, margin: 0.4, D: 0.35,
+      rows: [{ y0: 0.6, y1: 3.4, w: 2.6, o: sp({ c: 2, D: 1.1 }) }, { y0: 5.0, y1: 6.95, w: 3.05, o: sp({ c: 2 }) }, { y0: 8.9, y1: 10.85, w: 3.05, o: sp({ c: 2 }) }],
+      doors: [{ atW: [-284.2, -33], w: 3.2, h: 2.8, style: 'plain', walkW: 4.0 }],
+      post: (e, us, c) => {
+        // the cantilever: brick piers standing proud of the recessed ground floor carry a deep brick fascia
+        const gaps = c.doors.filter(d => d.e === e).map(d => [d.u - d.w / 2 - 0.2, d.u + d.w / 2 + 0.2]);
+        for (let k = 0; k + 1 < us.length; k++) { const u = (us[k] + us[k + 1]) / 2; if (gaps.some(([a, b]) => u > a && u < b)) continue; F.fbox(BR, e.fr, u - 0.32, u + 0.32, 0, 4.0, -0.75, -0.05); }
+        F.fbox(BR, e.fr, -0.75, e.L + 0.75, 4.0, 4.65, -0.75, 0.02);
+        F.fbox(BR, e.fr, -0.1, e.L + 0.1, 12.0, 12.6, -0.12, 0.02);
+      },
+      roof: { type: 'flat', par: 0.6, cope: P('stone', '#6d5a4d'), wallP: BR, plant: [[-6, 4, 6, 4, 2.0], [8, -8, 3, 3, 1.4]] },
+      after: (ctx) => {
+        const d = ctx.doors[0]; if (!d) return;
+        for (const s of [-1, 1]) { F.fbox(BR, d.e.fr, d.u + s * 4.2 - 1.6, d.u + s * 4.2 + 1.6, 0, 0.75, -3.2, -1.0); const q = d.e.fr.P(d.u + s * 4.2, 0, -2.1); kit.shrub(...(() => { const [x, z] = F.W(q[0], q[2]); return [x, 0.75, z]; })(), 0.8, 2.2, G.YEW); G.col(q[0], q[2], d.e.fr.d[0], d.e.fr.d[2], 3.2, 2.2, 0.75); }
+        G.sign(d.e.fr, d.u - 9, -6.5, ['SPEECH AND HEARING', 'SCIENCE BUILDING'], { w: 3.6, h: 1.2 });
+        tree([[24, -14, 10, 'maple'], [24, 14, 10, 'locust'], [-24, 0, 9, 'oak']]);
+      },
     });
+  }
+
+  // School of Labor and Employment Relations on Armory Avenue: two tall storeys of red brick with long ribbon windows,
+  // a deep white precast band across the top, and a glass stair and entrance tower at the east end.
+  {
+    const BR = P('brick', '#93503c'), WP = P('stone', '#e9e6dd'), MT = P('stone', '#7d8488');
+    G.hall({
+      id: 'w562607689', E: 9.4, yb: 0.3, wall: BR, bay: 3.2, margin: 0.5, D: 0.25,
+      rows: [{ y0: 0.9, y1: 3.4, w: 2.9, o: sp({ c: 2, f: MT }) }, { y0: 4.9, y1: 7.1, w: 2.9, o: sp({ c: 2, f: MT }) }],
+      bands: [{ y0: 3.9, y1: 4.3, p: WP, out: 0.04 }],
+      cornice: { y0: 7.75, y1: 9.4, p: WP, out: 0.06 },
+      glass: (e) => (G.wn(e.fr.n)[1] > 0.8 && F.W(e.mx, e.mz)[0] > -366 ? [e.L - 8.5, e.L - 1.5] : null), glassOpt: { mw: 1.4, mh: 3.1, mull: MT, dep: 0.06 },
+      doors: [{ atW: [-352.5, 201.2], w: 2.4, h: 2.7, style: 'plain', walkW: 3.0 }],
+      roof: { type: 'flat', par: 0.4, cope: WP, wallP: BR, plant: [[-8, -4, 5, 4, 1.8]] },
+      after: (ctx) => {
+        // the stair tower rising a storey above the roof over the glass bay
+        for (const e of ctx.edges) if (G.wn(e.fr.n)[1] > 0.8 && F.W(e.mx, e.mz)[0] > -366) {
+          F.fbox(F.GL, e.fr, e.L - 8.5, e.L - 1.5, 9.4, 12.2, 0.05, 6.0);
+          for (let u = e.L - 8.5; u <= e.L - 1.4; u += 1.4) F.fbox(MT, e.fr, u - 0.05, u + 0.05, 9.4, 12.2, -0.05, 0.08);
+          F.fbox(WP, e.fr, e.L - 8.8, e.L - 1.2, 12.2, 12.7, -0.3, 6.2);
+          F.fbox(WP, e.fr, e.L - 10.5, e.L - 0.2, 3.0, 3.25, -2.2, 0.02);
+          G.text(C.dark, e.fr, 'LABOR AND EMPLOYMENT RELATIONS', e.L * 0.42, 8.2, 0.42, 0.42, -0.08, 0.13);
+        }
+        tree([[18, 18, 9, 'maple'], [-14, 12, 9, 'locust'], [-20, 16, 7, 'orn']]);
+      },
+    });
+  }
+
+  // Chez Veterans Center on Nevada Street (2015): two storeys of brown-red brick with big windows in precast surrounds,
+  // a recessed top floor of grey metal panels with a band of windows, and a deep flat roof overhang.
+  {
+    const BR = P('brick', '#6a4535'), PC = P('stone', '#ddd5c3'), MP = P('stone', '#7b8388'), DK = P('stone', '#2e3134'), WF = P('stone', '#c9c6bd');
+    const ctx = G.hall({
+      id: 'w623506584', E: 7.6, yb: 0.3, wall: BR, bay: 3.1, margin: 0.8, D: 0.28,
+      rows: [{ y0: 0.75, y1: 3.7, w: 2.5, o: sp({ c: 3, r: 1, f: WF, D: 0.2, x: { trim: PC } }) }, { y0: 4.6, y1: 6.7, w: 1.85, o: sp({ c: 2, r: 1, f: WF, D: 0.2, x: { trim: PC } }) }],
+      post: (e, us) => { for (const u of us) { F.fbox(PC, e.fr, u - 1.42, u + 1.42, 0.55, 0.75, -0.1, 0.02); F.fbox(PC, e.fr, u - 1.42, u + 1.42, 3.7, 3.92, -0.1, 0.02); for (const sg of [-1, 1]) { F.fbox(PC, e.fr, u + sg * 1.25 - 0.17, u + sg * 1.25 + 0.17, 0.75, 3.7, -0.1, 0.02); F.fbox(PC, e.fr, u + sg * 0.93 - 0.15, u + sg * 0.93 + 0.15, 4.6, 6.7, -0.1, 0.02); } F.fbox(PC, e.fr, u - 1.08, u + 1.08, 4.42, 4.6, -0.1, 0.02); F.fbox(PC, e.fr, u - 1.08, u + 1.08, 6.7, 6.9, -0.1, 0.02); } },
+      doors: [{ atW: [579.5, 141.2], w: 2.4, h: 2.9, style: 'plain', walkW: 3.0 }],
+      roof: { type: 'none' },
+    });
+    if (ctx) {
+      F.ringWalls(ctx.ring, (fr) => { F.punch(MP, fr, 0, fr.L, 7.6, 10.9, { bay: 3.1, margin: 0.8, rows: [{ y0: 8.2, y1: 10.2, w: 2.0, o: sp({ c: 2, f: DK }) }], D: 0.2 }); F.fbox(PC, fr, -0.05, fr.L + 0.05, 7.45, 7.7, -0.08, 0.02); });
+      F.flatPoly(C.membDk, ctx.ring, 10.9);
+      const out = kit.offset(F.wind(ctx.ring), 2.4);
+      F.ext(P('stone', '#9da2a3'), out, 10.95, 11.3, [kit.offset(F.wind(ctx.ring), -0.02)]);
+      F.flatPoly(P('stone', '#5f6468'), out, 10.94, -1, [kit.offset(F.wind(ctx.ring), -0.02)]);
+      const d = ctx.doors[0];
+      if (d) { G.postSign(d.e.fr, d.u + 6.5, -5, ['CHEZ VETERANS CENTER']); F.fbox(PC, d.e.fr, d.u - 2.4, d.u + 2.4, 3.4, 3.6, -1.6, 0.02); }
+      tree([[-18, 30, 9, 'maple'], [14, 44, 8, 'orn'], [-16, -20, 9, 'oak']]);
+    }
+  }
+
+  // Optical Physics and Engineering Building on Healey Street: two storeys of cream-painted block with paired white
+  // windows, a centre entrance under a diamond plaque, a flat roof with a plain coping.
+  {
+    const CR = P('stone', '#e2dac8'), WF = P('stone', '#f4f2ec');
+    G.hall({
+      id: 'w562609204', E: 8.0, yb: 0.25, wall: CR, bay: 3.6, margin: 1.0, D: 0.16,
+      rows: [{ y0: 1.1, y1: 2.6, w: 2.2, o: sp({ c: 2, r: 2, f: WF, D: 0.16 }) }, { y0: 4.5, y1: 6.0, w: 2.2, o: sp({ c: 2, r: 2, f: WF, D: 0.16 }) }],
+      doors: [{ atW: [-195, -450.8], w: 1.9, h: 2.6, style: 'plain', walkW: 2.4 }],
+      roof: { type: 'flat', par: 0.35, cope: P('stone', '#cfc6b3'), wallP: CR, plant: [[2, 2, 3, 2.5, 1.3]] },
+      after: (ctx) => {
+        const d = ctx.doors[0]; if (!d) return;
+        F.fpoly(P('stone', '#5d6266'), d.e.fr, [[d.u, 4.4], [d.u + 0.75, 5.15], [d.u, 5.9], [d.u - 0.75, 5.15]], -0.04);
+        F.fbox(P('stone', '#6b3d2c'), d.e.fr, d.u - 2.9, d.u - 1.3, 1.1, 2.1, -0.06, 0.0);
+        G.text(C.white, d.e.fr, 'OPTICAL PHYSICS', d.u - 2.1, 1.75, 0.09, 0.095, -0.07, 0.15);
+        G.text(C.white, d.e.fr, 'ENGINEERING', d.u - 2.1, 1.5, 0.09, 0.095, -0.07, 0.15);
+      },
+    });
+  }
+
+  // Nuclear Radiation Laboratory on Goodwin: a tall, nearly windowless brick box (it held the accelerators) on a
+  // grey concrete base, a few windows and the door on Goodwin, a plain concrete coping.
+  {
+    const BR = P('brick', '#8a4a3a'), CO = P('stone', '#a9a6a0');
+    G.hall({
+      id: 'w137918177', E: 12.8, yb: 0.2, wall: BR, bay: 7.5, margin: 2.0, D: 0.2,
+      rows: [{ y0: 1.4, y1: 2.9, w: 1.6, o: sp({ c: 2, r: 1, f: C.alu }) }],
+      base: { h: 1.0, p: CO, out: 0.03 },
+      doors: [{ atW: [262.2, -427], w: 1.8, h: 2.5, style: 'plain', walkW: 2.2 }],
+      roof: { type: 'flat', par: 0.5, cope: CO, wallP: BR, plant: [[-10, 2, 4, 3, 2.2], [12, 0, 5, 4, 2.6]] },
+      after: (ctx) => { const d = ctx.doors[0]; if (d) G.sign(d.e.fr, d.u + 4.5, -3.5, ['NUCLEAR RADIATION', 'LABORATORY'], { w: 3.3 }); tree([[40, -10, 9, 'maple']]); },
+    });
+  }
+
+  // Child Development Laboratory on Nevada: two storeys of brown brick with long horizontal window bands and precast
+  // sills, a flat roof; its play yard fence behind.
+  G.hall({
+    id: 'w175628230', E: 8.6, yb: 0.3, wall: P('brick', '#7f4a3b'), bay: 3.0, margin: 0.6, D: 0.22,
+    rows: [{ y0: 1.1, y1: 3.0, w: 2.75, o: sp({ c: 3, f: C.alu, x: { ledge: { p: C.conc, x: 0.02, out: 0.05, h: 0.12 } } }) }, { y0: 5.0, y1: 6.8, w: 2.75, o: sp({ c: 3, f: C.alu, x: { ledge: { p: C.conc, x: 0.02, out: 0.05, h: 0.12 } } }) }],
+    bands: [{ y0: 4.1, y1: 4.5, p: C.conc, out: 0.04 }],
+    doors: [{ atW: [440, 175.8], w: 2.4, h: 2.7, style: 'canopy', dp: 2.2, name: 'CHILD DEVELOPMENT LABORATORY', canP: C.metal }],
+    roof: { type: 'flat', par: 0.5, cope: C.metal, wallP: P('brick', '#7f4a3b'), plant: [[-10, 0, 5, 3, 1.6]] },
+    after: () => tree([[-30, -22, 9, 'maple'], [6, -24, 9, 'oak'], [-36, 10, 7, 'orn']]),
+  });
+
+  // Admissions and Records on Illinois Street: a big dark brown brick mass with almost no windows on its long sides,
+  // tall slot windows in groups, a deep glazed entrance on Illinois Street.
+  {
+    const BR = P('brick', '#5c3b33');
+    G.hall({
+      id: 'w175637438', E: 14.4, yb: 0.2, wall: BR, bay: 6.5, margin: 2.2, D: 0.35,
+      rows: [{ y0: 1.0, y1: 12.6, w: 0.7, o: sp({ c: 1, r: 4, f: C.dark }) }],
+      doors: [{ atW: [555.5, -138.2], w: 4.2, h: 3.0, style: 'canopy', dp: 2.6, name: 'ADMISSIONS AND RECORDS', canP: P('stone', '#4a4440') }],
+      roof: { type: 'flat', par: 0.6, cope: P('stone', '#4a4440'), wallP: BR, plant: [[0, -6, 6, 4, 2.0], [0, 10, 4, 4, 1.4]] },
+      after: () => tree([[-20, -30, 10, 'maple'], [20, -30, 10, 'maple'], [-20, 14, 9, 'oak']]),
+    });
+  }
+
+  // the unnamed long brick service building north-east of campus (Plant Services yard; no clear photo): three storeys
+  // of brown brick with strip windows, a few brick stair towers standing proud, loading doors at the ends.
+  {
+    const BR = P('brick', '#7f4a3a');
+    G.hall({
+      id: 'w142439018', E: 12.4, yb: 0.2, wall: BR, bay: 3.4, margin: 0.8, D: 0.25,
+      rows: [{ y0: 1.2, y1: 3.0, w: 2.9, o: sp({ c: 2, f: C.alu }) }, { y0: 5.2, y1: 6.9, w: 2.9, o: sp({ c: 2, f: C.alu }) }, { y0: 9.1, y1: 10.8, w: 2.9, o: sp({ c: 2, f: C.alu }) }],
+      skipBay: (e, k, u, ri, n) => e.L > 30 && (k % 6 === 2),
+      post: (e, us) => { if (e.L < 30) return; us.forEach((u, k) => { if (k % 6 === 2) { F.fbox(BR, e.fr, u - 1.6, u + 1.6, 0, 14.2, -1.4, 0.02); F.fq(F.GL, e.fr, u - 0.3, u + 0.3, 2.0, 12.6, -1.42); F.fbox(C.concDk, e.fr, u - 1.7, u + 1.7, 14.2, 14.45, -1.5, 0.05); } }); },
+      doors: [{ atW: [440, -483.8], w: 2.0, h: 2.7, style: 'plain' }, { atW: [475.8, -496], w: 3.6, h: 3.6, style: 'plain', walk: false, hedge: false }],
+      roof: { type: 'flat', par: 0.5, cope: C.concDk, wallP: BR, plant: [[-30, -3, 5, 4, 2.0], [0, -3, 5, 4, 2.0], [22, -4, 3, 3, 1.4]] },
+      after: () => tree([[-56, -2, 10, 'maple'], [44, 14, 9, 'oak']]),
+    });
+  }
+
+  // the cream-sided house on Gregory Street (photo: two storeys of pale lap siding, a front gable with a tall window
+  // and a long two-storey wing; white trim)
+  G.house('w207772316', {
+    face: [1, 0], floors: 2, fh: 3.0, yb: 0.35, wall: P('siding', '#e6dfc4'), win: { w: 0.9, h: 1.45, bay: 2.6 },
+    roof: { type: 'rect', rects: [{ s: [0, 1], d: [0.6, 1], form: 'gable', ridge: 'along', pitch: 0.55 }, { s: [0, 0.42], d: [0, 0.6], form: 'gable', ridge: 'across', pitch: 0.55 }], p: C.shingleGr, pitch: 0.55 },
+    trees: [[0.1, -6, 10, 'maple']], walkW: 1.4,
+  });
+
+  // the small cafe pavilion by the library (its door is the Espresso Royale here): brick, a hipped roof, a glazed shop
+  // front with an awning on the south side
+  {
+    const ctx = G.hall({ id: 'w137475336', E: 4.4, yb: 0.15, wall: P('brick', '#8f4a37'), bay: 3.2, rows: [{ y0: 1.1, y1: 3.1, w: 1.6, o: G.W.sash(2, 2) }],
+      base: { h: 0.45, p: C.ls }, cornice: { y0: 4.05, y1: 4.4, p: C.white, out: 0.2 }, doors: [{ atW: [-30.7, 300.7], w: 1.8, h: 2.5, style: 'plain' }],
+      skipBay: (e) => G.wn(e.fr.n)[1] > 0.8,
+      roof: { type: 'hip', pitch: 0.5, inset: 5.3, ov: 0.5, p: C.slate, soffit: C.white } });
+    const d = ctx && ctx.doors[0];
+    if (d) {
+      const fr = d.e.fr;
+      for (const s of [-1, 1]) { F.fq(F.GL, fr, d.u + s * 1.0 + (s < 0 ? -3.0 : 0), d.u + s * 1.0 + (s > 0 ? 3.0 : 0), 0.5, 3.0, -0.01); }
+      F.fbox(P('stone', '#2b2f33'), fr, d.u - 4.2, d.u + 4.2, 3.1, 3.4, -1.6, 0.02);
+      F.quad(P('stone', '#2b2f33'), fr.P(d.u - 4.2, 3.4, -1.6), fr.P(d.u + 4.2, 3.4, -1.6), fr.P(d.u + 4.2, 3.9, 0), fr.P(d.u - 4.2, 3.9, 0), [-fr.n[0], 1, -fr.n[2]]);
+      G.text(C.white, fr, 'ESPRESSO ROYALE', d.u, 3.15, 0.17, 0.18, -1.62, 0.14);
+    }
+  }
+}
+
+// ================================================================================== Nevada Street houses
+function nevada(F, G, C, kit) {
+  const { P } = F;
+  const SID = (c) => P('siding', c);
+  const SHING = SID('#a6927a'), WHITE = SID('#efefea');
+  // a picnic table at local (x, z), turned a
+  const picnic = (x, z, a = 0) => { F.boxr(C.wood, x, z, 1.9, 0.8, 0.72, 0.78, a); for (const s of [-1, 1]) { const c = Math.cos(a), sn = Math.sin(a); F.boxr(C.wood, x + s * 0.62 * sn, z + s * 0.62 * c, 1.9, 0.26, 0.42, 0.47, a); } F.boxr(C.wood, x, z, 0.12, 1.5, 0, 0.72, a); G.col(x, z, Math.cos(a), -Math.sin(a), 1.9, 1.6, 0.8); };
+  G.picnic = picnic;
+
+  // Asian American Studies, 1208 W Nevada: an American foursquare, white below and tan cedar shingles above, a grey
+  // hipped roof with a hipped dormer, the entrance to the right under a small gable hood with steps between white
+  // cheek walls; the shared navy sign for the department and the cultural center on the walk.
+  // (second look: the upper storey reads as tan brick-coloured shingle; the lower storey is pale grey-white render)
+  const TAN = P('brick', '#ad8f6c'), RENDER = P('stone', '#dcd8cd');
+  G.house('w175621710', {
+    face: [0, 1], floors: 2, fh: 3.0, yb: 0.75, walls: [[3.75, RENDER], [9, TAN]], E: 6.75,
+    win: { w: 1.0, h: 1.45, bay: 2.2, w0: 1.15 }, doorT: 0.8, doorW: 1.0,
+    roof: { type: 'hip', pitch: 0.55, ov: 0.85, p: C.shingleGr }, corner: C.white, bandAt: 3.75,
+    steps: false, walk: false, dormers: [{ s: 0.45, w: 2.8, h: 1.25, rp: 0.55 }], chim: [[0.15, 0.7, 0.8, 0.6]],
+    sign: { lines: ['ASIAN AMERICAN STUDIES', '1208 W NEVADA ST', 'ASIAN AMERICAN', 'CULTURAL CENTER', '1210 W NEVADA ST'], s: 1.05, d: -7.5 },
+    trees: [[0.55, -6.5, 5, 'orn']],
+    after: (ctx) => {
+      // the enclosed entry porch: a white vestibule under a small front gable, its door facing the street, steps down
+      const fr = ctx.front.fr, u = ctx.du, D = -1.9, yE = 3.05, yR = 4.0, n = [-fr.n[0], 0, -fr.n[2]];
+      F.fbox(C.white, fr, u - 1.3, u + 1.3, 0, yE, D, 0.02);
+      F.fq(C.door, fr, u - 0.48, u + 0.48, 0.75, 2.95, D - 0.02); F.fq(F.GL, fr, u - 0.36, u + 0.36, 1.9, 2.8, D - 0.03);
+      for (const s of [-1, 1]) F.sq(F.GL, fr, u + s * 1.31, 1.6, 2.6, D + 0.4, D + 1.4, s);
+      F.fbox(C.navy, fr, u - 1.0, u + 1.0, 3.0, 3.3, D - 0.06, D + 0.1);
+      for (const s of [-1, 1]) {
+        const a = fr.P(u + s * 1.6, yE - 0.12, D - 0.45), b = fr.P(u, yR, D - 0.45), c = fr.P(u, yR, 0.02), d = fr.P(u + s * 1.6, yE - 0.12, 0.02);
+        F.quad(C.shingleGr, a, b, c, d, [fr.d[0] * s, 1.2, fr.d[2] * s]);
+        F.quad(C.white, [a[0], a[1] - 0.08, a[2]], [b[0], b[1] - 0.08, b[2]], [c[0], c[1] - 0.08, c[2]], [d[0], d[1] - 0.08, d[2]], [-fr.d[0] * s, -1.2, -fr.d[2] * s]);
+        F.beam(C.white, fr.P(u + s * 1.6, yE - 0.16, D - 0.47), fr.P(u, yR - 0.04, D - 0.47), 0.18, 0.06, [-fr.n[0], 0, -fr.n[2]]);
+        F.fbox(C.ls, fr, u + s * 1.3 - 0.09, u + s * 1.3 + 0.09, 0.4, yE, D - 0.05, D + 0.12);
+      }
+      F.fpoly(C.white, fr, [[u - 1.3, yE], [u + 1.3, yE], [u, yR - 0.15]], D - 0.01);
+      for (let k = 0; k < 3; k++) F.fbox(C.conc, fr, u - 0.8, u + 0.8, 0, 0.75 - 0.25 * k, D - 0.3 * (k + 1), D - 0.3 * k);
+      for (const s of [-1, 1]) F.fbox(C.white, fr, u + s * 0.95 - 0.12, u + s * 0.95 + 0.12, 0, 0.95, D - 0.95, D);
+      const q = fr.P(u, 0, D / 2); G.col(q[0], q[2], fr.d[0], fr.d[2], 2.6, -D, 3.0);
+      G.walk(fr, u, 1.5, D - 0.9, 30);
+    },
+  });
+  // Asian American Cultural Center, 1210 W Nevada (2005), behind and beside the foursquare and dressed to match it:
+  // two storeys, white below and cedar shingles above, a grey hipped roof; its entrance on the lawn court to the
+  // west, glass french doors in a white one-storey entry block with a flat roof and the centre's name.
+  G.house('w175621683', {
+    doorAt: [197.2, 122.5], floors: 2, fh: 3.0, yb: 0.35, walls: [[3.35, WHITE], [9, SHING]], E: 6.4,
+    win: { w: 1.05, h: 1.45, bay: 2.4, w0: 1.4, h0: 1.7 }, doorW: 1.6, doorH: 2.3, corner: C.white, bandAt: 3.35,
+    roof: { type: 'hip', pitch: 0.42, ov: 0.6, inset: 2.1, p: C.shingleGr }, walk: false,
+    after: (ctx) => {
+      const fr = ctx.front.fr, u = ctx.du;
+      // the white entry block: french doors with side lights under a flat canopy roof
+      F.fbox(C.stucco, fr, u - 2.6, u + 2.6, 0, 3.4, -2.4, 0.02);
+      F.fbox(C.white, fr, u - 2.75, u + 2.75, 3.4, 3.65, -2.55, 0.05);
+      F.fq(C.dark, fr, u - 1.0, u + 1.0, 0.35, 2.65, -2.42); F.fq(F.GL, fr, u - 0.9, u - 0.05, 0.45, 2.55, -2.43); F.fq(F.GL, fr, u + 0.05, u + 0.9, 0.45, 2.55, -2.43);
+      for (const s of [-1, 1]) F.fq(F.GL, fr, u + s * 1.7 - 0.45, u + s * 1.7 + 0.45, 0.9, 2.55, -2.42);
+      G.text(C.navy, fr, 'ASIAN AMERICAN CULTURAL CENTER', u, 2.85, 0.16, 0.16, -2.44, 0.14);
+      G.walk(fr, u, 2.0, -2.4, 12);
+      // the lawn court: a paved patio, tables and planters
+      const q0 = fr.P(u, 0, -6.5); G.pad(C.pave, fr, u - 4.5, u + 4.5, -2.4, -9.5, 0.045);
+      for (const [du, dd] of [[-3.0, -5.0], [3.0, -5.0], [-3.0, -7.6]]) { const q = fr.P(u + du, 0, dd); picnic(q[0], q[2], Math.atan2(fr.d[0], fr.d[2])); }
+      for (const du of [-4.2, 4.2]) { const q = fr.P(u + du, 0, -9.3); G.planter(q[0], q[2], 1.2, 0.5); }
+      void q0;
+    },
+    trees: [[0.15, -11, 8, 'maple']],
+  });
+
+  // Bruce D. Nesbitt African American Cultural Center, 1212 W Nevada (2019): two storeys; the upper storey is a box of
+  // striped brick (long runs of charcoal, brown, tan and grey) with tall slot windows, cantilevered over a ground floor
+  // glazed full height on Nevada Street; brick at the back; a flat roof with a dark metal coping; low shrubs in a gravel
+  // bed along the sidewalk and bike racks at the west entrance.
+  {
+    const id = 'w175621718', fp = kit.footprint(id);
+    if (fp) {
+      F.site(fp.cx, fp.cz, F.phiOf(id));
+      const ring = F.wind(F.fp(id)), E = 8.6, Y1 = 3.9, MT = P('stone', '#2f3336');
+      const tones = ['#5b5755', '#6e5040', '#8a6b52', '#a38668', '#4d4a49', '#7b6a5e'].map(c => P('brick', c));
+      let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      let front = null;
+      F.ringWalls(ring, (fr, i, a, b) => {
+        const L = fr.L, wn = G.wn(fr.n), street = wn[1] > 0.7 || (wn[0] < -0.7 && L > 4);
+        if (street && L > 3) {
+          if (wn[1] > 0.7 && (!front || L > front.L)) front = fr;
+          G.curtain(fr, 0, L, 0, Y1, { mw: 1.55, mh: 2.4, mull: MT, dep: 0.9 });
+          for (const s of [0, L]) F.fbox(tones[4], fr, s - 0.01, s + 0.01, 0, Y1, 0, 0.9);
+          F.hq(P('stone', '#3d3f41'), fr, 0, L, Y1, 0, 0.9, -1);
+        } else {
+          const holes = []; const n = Math.floor(L / 6);
+          for (let k = 0; k < n; k++) F.win(holes, fr, L * (k + 0.5) / n, 0.9, 2.9, 1.6, { frameP: MT, sashOpt: { cols: 2, rows: 1, t: 0.06, meet: false }, sill: false });
+          F.wall(tones[1], fr, 0, L, 0, Y1, holes, 0.2);
+        }
+        // the striped upper storey with slot windows
+        const slots = []; const ns = Math.max(0, Math.floor(L / 3.4));
+        for (let k = 0; k < ns; k++) { const u = (k + 0.3 + rnd() * 0.4) * L / ns; slots.push({ u, w: 0.55, y0: Y1 + 0.6 + (k % 3 === 1 ? 0.8 : 0), y1: E - 0.9 }); }
+        F.wall(tones[0], fr, 0, L, Y1, E, slots.map(h => ({ ...h })), 0.2);
+        for (const h of slots) F.fq(MT, fr, h.u - h.w / 2, h.u + h.w / 2, h.y0, h.y1, 0.17);
+        for (let y = Y1 + 0.1; y < E - 0.3; y += 0.3) {
+          let u = rnd() * 1.5;
+          while (u < L - 0.2) {
+            const len = 1.2 + rnd() * 3.2, c = tones[Math.floor(rnd() * tones.length)];
+            let a0 = u, a1 = Math.min(L, u + len);
+            for (const h of slots) if (h.y0 < y + 0.3 && h.y1 > y && a1 > h.u - h.w / 2 - 0.05 && a0 < h.u + h.w / 2 + 0.05) { if (h.u - h.w / 2 - 0.05 - a0 > 0.2) F.fq(c, fr, a0, h.u - h.w / 2 - 0.05, y, y + 0.22, -0.006); a0 = h.u + h.w / 2 + 0.05; }
+            if (a1 - a0 > 0.2) F.fq(c, fr, a0, a1, y, y + 0.22, -0.006);
+            u += len + 0.4 + rnd() * 2.0;
+          }
+        }
+        F.fbox(MT, fr, -0.05, L + 0.05, E, E + 0.35, -0.06, 0.25);
+      });
+      F.flatPoly(C.membDk, ring, E + 0.05);
+      G.plant(2, 0, E, 3, 2.5, 1.2);
+      if (front) {
+        const L = front.L;
+        // entrance at the west end of the front: glass doors, the walk, the bike racks and the gravel shrub bed
+        F.fq(MT, front, 1.0, 3.2, 0, 2.6, 0.88); F.fq(F.GL, front, 1.1, 2.05, 0.05, 2.5, 0.86); F.fq(F.GL, front, 2.15, 3.1, 0.05, 2.5, 0.86);
+        G.walk(front, 2.1, 2.4, 0, 14);
+        G.pad(P('stone', '#b9b3a6'), front, 4.0, L - 0.3, -0.3, -3.2, 0.035);
+        for (let u = 4.8; u < L - 0.8; u += 1.9) { const q = front.P(u, 0, -1.6 - (u % 2) * 0.5); G.shrub(q[0], q[2], 0.85, 1.3, G.BOXW); }
+        G.postSign(front, L * 0.62, -4.0, ['BRUCE D. NESBITT', 'AFRICAN AMERICAN', 'CULTURAL CENTER', '1212 W NEVADA ST']);
+        for (const du of [-1.6, -3.0]) { const q = front.P(du, 0, -2.0); F.boxr(C.alu, q[0], q[2], 0.06, 0.9, 0, 0.85, Math.atan2(front.d[0], front.d[2])); }
+        for (const [s, d, h, k] of [[0.35, -6.5, 6, 'orn'], [0.85, -6.5, 6, 'orn']]) { const q = front.P(s * L, 0, d); G.tree(q[0], q[2], h, k, { gap: 4 }); }
+      }
+    }
+  }
+
+  // Native American House, 1206 W Nevada: a red-brown brick bungalow, one and a half storeys under a steep front gable
+  // with a paired attic window, a small shed-roofed porch on brick piers.
+  G.house('w622152788', {
+    face: [0, 1], floors: 1, fh: 3.0, yb: 0.6, E: 3.75, wall: P('brick', '#8a4a39'), win: { w: 1.0, h: 1.5, bay: 2.4 }, doorT: 0.62,
+    roof: { type: 'gable', ridge: 'across', pitch: 0.95, ov: 0.45, p: C.shingleBr, gableP: P('brick', '#8a4a39') },
+    porch: { s: [0.42, 0.88], dp: 2.0, h: 2.4, n: 2, colP: P('brick', '#7e4434'), type: 'shed', rail: false, pitch: 0.3 },
+    chim: [[0.1, 0.7, 0.8, 0.6]],
+    sign: { lines: ['NATIVE AMERICAN HOUSE', '1206 W NEVADA ST'], s: 0.2, d: -6.5 },
+  });
+  // American Indian Studies, 1204 W Nevada: two storeys of red brick under a low hipped roof, the front a two-storey
+  // sun porch glazed all round with white frames.
+  G.house('w175621722', {
+    face: [0, 1], floors: 2, fh: 3.0, yb: 0.6, E: 6.85, wall: P('brick', '#8c4d3a'), win: { w: 1.0, h: 1.5, bay: 2.6 },
+    edgeWin: (e, isF) => (e.L < 6.5 && G.wn(e.fr.n)[1] > -0.3 ? { w: isF ? 1.25 : 0.95, bay: 1.45, m: 0.3, h: 1.6, sill: 0.8 } : null),
+    roof: { type: 'rect', rects: [{ s: [0, 1], d: [0.12, 1], form: 'hip', pitch: 0.35 }], p: C.shingle, ov: 0.55 },
+    stoop: { p: C.white }, chim: [[0.85, 0.6, 0.8, 0.6]],
+    sign: { lines: ['AMERICAN INDIAN STUDIES', '1204 W NEVADA ST'], s: 0.15, d: -6.5 },
+  });
+
+  // Gender and Women's Studies, 1205 W Nevada: a small two-storey house in grey lap siding with white trim under a
+  // front gable, deep in trees; a timber access ramp zig-zags up from the walk, a dark low sign by the lawn.
+  G.house('w175621705', {
+    face: [0, -1], floors: 2, fh: 2.9, yb: 0.7, E: 6.55, wall: SID('#8e9598'), win: { w: 0.9, h: 1.45, bay: 2.3 }, doorT: 0.3,
+    roof: { type: 'gable', ridge: 'across', pitch: 0.8, ov: 0.4, p: C.shingle }, corner: C.white,
+    porch: { s: [0.08, 0.55], dp: 1.8, h: 2.3, n: 2, type: 'shed', rail: true, su: 0.45 }, walk: false,
+    sign: { lines: ["GENDER & WOMEN'S STUDIES"], s: 0.85, d: -6.0, kind: 'mono', h: 0.9 },
+    after: (ctx) => {
+      // the ramp: two timber runs with posts and handrails from the walk up to the porch deck
+      const fr = ctx.front.fr, L = ctx.front.L, W = P('stone', '#9b8467');
+      const run = (u0, u1, d, y0, y1) => {
+        const n = 8;
+        for (let k = 0; k < n; k++) { const a = u0 + (u1 - u0) * k / n, b = u0 + (u1 - u0) * (k + 1) / n, ya = y0 + (y1 - y0) * k / n; F.fbox(W, fr, Math.min(a, b), Math.max(a, b), 0, ya + 0.08, d - 0.6, d + 0.6); }
+        for (const dd of [d - 0.62, d + 0.62]) { F.beam(W, fr.P(u0, y0 + 0.9, dd), fr.P(u1, y1 + 0.9, dd), 0.07, 0.09); for (let k = 0; k <= 4; k++) { const u = u0 + (u1 - u0) * k / 4, q = fr.P(u, 0, dd); F.cyl(W, 0.05, 0.05, y0 + (y1 - y0) * k / 4 + 0.9, q[0], 0, q[2], 6); } }
+        const q = fr.P((u0 + u1) / 2, 0, d); G.col(q[0], q[2], fr.d[0], fr.d[2], Math.abs(u1 - u0), 1.3, y1 + 0.9);
+      };
+      run(0.55 * L + 0.3, L + 1.5, -2.6, 0.62, 0.3); run(L + 1.5, 0.2 * L, -4.2, 0.3, 0.0);
+      G.walk(fr, 0.2 * L, 1.4, -4.9, 30);
+    },
+    trees: [[0.6, -9, 13, 'oak'], [1.2, -5, 11, 'maple']],
+  });
+
+  // La Casa Cultural Latina, 1203 W Nevada: a big house in cream lap siding, two and a half storeys, two front gables
+  // over the two halves of the front with paired attic windows, a columned one-storey porch between them, white trim.
+  G.house('w175621693', {
+    face: [0, -1], floors: 2, fh: 3.1, yb: 0.8, E: 7.25, wall: SID('#ebe5d2'), win: { w: 1.0, h: 1.55, bay: 2.4 }, corner: C.white,
+    roof: { type: 'hip', pitch: 0.55, ov: 0.5, p: C.shingle },
+    gables: [{ s: [0.02, 0.4], d: [0, 0.45], pitch: 0.95 }, { s: [0.6, 0.98], d: [0, 0.45], pitch: 0.95 }],
+    porch: { s: [0.36, 0.64], dp: 2.3, h: 2.7, n: 3, type: 'shed', round: true },
+    chim: [[0.05, 0.7, 0.8, 0.6]],
+    sign: { lines: ['LA CASA CULTURAL LATINA', '1203 W NEVADA ST'], s: 0.15, d: -7.5 },
+    trees: [[0.88, -9, 7, 'orn']],
+  });
+  // Department of African American Studies, 1201 W Nevada: a white stucco Tudor revival house, steep roofs, a tall
+  // front gable over the entrance, brick chimneys at both ends, dark multi-pane casements.
+  G.house('w175621691', {
+    face: [0, -1], floors: 2, fh: 2.9, yb: 0.6, E: 6.3, wall: C.stucco, win: { w: 1.1, h: 1.4, bay: 2.4, cols: 2, rows: 3, frame: P('stone', '#3c3a37'), trim: C.stucco, head: C.stucco },
+    doorT: 0.42, doorP: P('stone', '#4b3326'),
+    roof: { type: 'gable', ridge: 'along', pitch: 1.0, ov: 0.35, p: C.slateDk, gableP: C.stucco },
+    gables: [{ s: [0.28, 0.58], d: [0, 0.55], pitch: 1.3 }],
+    stoop: { p: C.stucco }, chim: [[0.02, 0.5, 1.0, 0.8, 12.6], [0.98, 0.5, 1.0, 0.8, 12.6]], chimP: P('brick', '#8a4535'),
+    sign: { lines: ['DEPARTMENT OF', 'AFRICAN AMERICAN STUDIES', '1201 W NEVADA ST'], s: 0.8, d: -7.0 },
+    trees: [[0.1, -8, 9, 'maple']],
+  });
+  // the Nevada Building computer lab behind La Casa (no clear photo; a glimpse of brick and glass behind La Casa):
+  // two storeys of red brick with wide aluminium windows, a glazed entrance on the parking side, a flat roof.
+  G.house('w175621699', {
+    face: [0, 1], floors: 2, fh: 3.6, yb: 0.2, E: 7.8, wall: P('brick', '#8b4b3a'), win: { w: 2.4, h: 1.6, bay: 3.2, cols: 3, rows: 1, frame: C.alu, trim: C.conc, lintel: false },
+    doorW: 1.9, doorH: 2.5, doorP: C.dark, roof: { type: 'flat', par: 0.45, p: C.membDk, cope: C.conc }, cornice: C.conc, hedge: false,
+    after: (ctx) => G.text(C.white, ctx.front.fr, 'NEVADA BUILDING', ctx.du, 3.1, 0.24, 0.25, -0.03, 0.14),
+  });
+
+  // Alpha Omicron Pi (1106? on Mathews and Nevada): a Tudor house of brown-red brick below and half-timbering above,
+  // steep slate gables and a tall chimney.
+  G.house('w628934113', {
+    face: [-1, 0], floors: 2, fh: 3.2, yb: 0.6, E: 7.0, walls: [[3.8, P('brick', '#7c4433')], [9, C.stucco]], timber: 3.8,
+    win: { w: 1.1, h: 1.5, bay: 2.5, cols: 2, rows: 3, frame: P('stone', '#efe9dc'), trim: P('stone', '#cdbfa6') },
+    roof: { type: 'rect', rects: [{ s: [0, 1], d: [0.32, 0.82], form: 'gable', ridge: 'along', pitch: 1.05 }, { s: [0, 0.31], d: [0, 0.42], form: 'gable', ridge: 'across', pitch: 1.05 }], p: C.slateDk, gableP: C.stucco },
+    chim: [[0.5, 0.8, 1.0, 0.8, 13.2]], chimP: P('brick', '#7c4433'),
+    after: (ctx) => G.text(C.dark, ctx.front.fr, 'ALPHA OMICRON PI', ctx.du, 3.15, 0.28, 0.28, -0.06, 0.13),
+    trees: [[0.2, -8, 9, 'maple']],
+  });
+  // Alpha Delta Pi on Nevada and Goodwin: brick Tudor, two storeys and attics under steep gables, a tall stone-capped
+  // chimney on the front, stone-trimmed windows.
+  G.house('w175621685', {
+    face: [0, 1], floors: 2, fh: 3.2, yb: 0.6, E: 7.1, wall: P('brick', '#8d5a43'), win: { w: 1.1, h: 1.55, bay: 2.5, cols: 2, rows: 3, frame: P('stone', '#efe9dc'), trim: C.ls },
+    roof: { type: 'rect', rects: [{ s: [0.15, 0.82], d: [0.11, 1], form: 'gable', ridge: 'across', pitch: 1.05 }, { s: [0, 1], d: [0.69, 1], form: 'gable', ridge: 'along', pitch: 1.05 }], p: C.slateDk },
+    chim: [[0.78, 0.14, 1.2, 0.8, 13.5]], chimP: P('brick', '#8d5a43'), stoop: { p: C.ls },
+    after: (ctx) => G.text(C.dark, ctx.front.fr, 'ALPHA DELTA PI', ctx.du, 3.15, 0.28, 0.28, -0.06, 0.13),
+    trees: [[0.15, -7, 8, 'orn']],
+  });
+}
+
+// ================================================================================== Oregon Street row
+function oregonRow(F, G, C, kit) {
+  const { P } = F;
+  const SID = (c) => P('siding', c);
+  // Channing-Murray Foundation, 1209 W Oregon: a Tudor house, dark brick below and cream stucco with half-timbers
+  // above, a steep side-gabled roof with a front gable, a tall brick chimney; the Red Herring's door on Oregon.
+  G.house('w175621701', {
+    doorAt: [174.5, 56.5], floors: 2, fh: 3.1, yb: 0.45, walls: [[3.55, P('brick', '#6f4234')], [9, P('stone', '#e6dcc4')]], E: 6.6, timber: 3.55,
+    win: { w: 1.15, h: 1.45, bay: 2.6, cols: 3, rows: 2, frame: P('stone', '#3a2c24'), trim: P('stone', '#b9a98c') },
+    doorP: P('stone', '#5a2a22'),
+    roof: { type: 'gable', ridge: 'along', pitch: 1.05, ov: 0.4, p: C.slateDk, gableP: P('stone', '#e6dcc4') },
+    gables: [{ s: [0.6, 0.9], d: [0, 0.5], pitch: 1.2 }],
+    chim: [[0.15, 0.45, 1.1, 0.8, 12.4]], chimP: P('brick', '#6f4234'),
+    sign: { lines: ['CHANNING-MURRAY FOUNDATION', 'THE RED HERRING'], s: 0.92, d: -5.5, kind: 'mono', h: 1.0 },
+    trees: [[0.05, -6, 10, 'oak']],
+  });
+  // Campus Honors Program, 1205 W Oregon: a two-and-a-half storey house in pale yellow siding with white trim, its
+  // front gable to Oregon, a hip-roofed porch across the east half of the front, picnic tables in the garden.
+  G.house('w175621702', {
+    face: [0, -1], floors: 2, fh: 3.0, yb: 0.7, E: 6.75, wall: SID('#e7ddb3'), win: { w: 0.95, h: 1.5, bay: 2.4 }, doorT: 0.72, corner: C.white,
+    roof: { type: 'gable', ridge: 'across', pitch: 0.9, ov: 0.4, p: C.shingle },
+    porch: { s: [0.5, 1.0], dp: 2.2, h: 2.5, n: 3, type: 'hip', rail: true },
+    sign: { lines: ['CAMPUS HONORS PROGRAM', '1205 W OREGON ST'], s: 0.1, d: -6.0 },
+    after: (ctx) => { const fr = ctx.front.fr; for (const [u, d] of [[-3.0, -4.0], [-3.2, -7.2]]) { const q = fr.P(u, 0, d); G.picnic(q[0], q[2], Math.atan2(fr.d[0], fr.d[2]) + 0.2); } G.pad(C.mulch, fr, -5.0, -0.6, -1.0, -8.6, 0.03); },
+  });
+  // Department of Latina/Latino Studies, 1207 W Oregon: three storeys of red brick with white sashes in stone sills,
+  // a white-sided gable over the centre of the Oregon front, a low hipped roof behind.
+  G.house('w175621704', {
+    face: [0, -1], floors: 3, fh: 3.1, yb: 0.6, E: 10.1, wall: P('brick', '#8d4936'), win: { w: 1.1, h: 1.6, bay: 2.8, trim: C.ls, frame: C.white },
+    roof: { type: 'hip', pitch: 0.38, ov: 0.45, p: C.shingle, soffit: C.white },
+    gables: [{ s: [0.3, 0.7], d: [0, 0.35], pitch: 0.7, gableP: SID('#f0efe9') }],
+    stoop: { p: C.white }, cornice: C.white,
+    sign: { lines: ['DEPARTMENT OF', 'LATINA/LATINO STUDIES', '1207 W OREGON ST'], s: 0.15, d: -5.5 },
+    trees: [[0.95, -6, 8, 'maple']],
+  });
+}
+
+// ================================================================================== Goodwin Avenue: Espresso Royale, 710 Mart
+function goodwin(F, G, C, kit) {
+  const { P } = F;
+  const ST = P('stone', '#efebe1'), RED = P('stone', '#8f2e24'), AW = P('stone', '#26292c');
+  // an awning on frame fr from u0 to u1: a sloped dark fabric with a valance carrying the text
+  const awning = (fr, u0, u1, y, dp, text) => {
+    F.quad(AW, fr.P(u0, y, -dp), fr.P(u1, y, -dp), fr.P(u1, y + 0.9, 0.02), fr.P(u0, y + 0.9, 0.02), [-fr.n[0], 1, -fr.n[2]]);
+    F.fbox(AW, fr, u0, u1, y - 0.42, y, -dp - 0.03, -dp + 0.03);
+    for (const [u, s] of [[u0, -1], [u1, 1]]) F.tri(AW, fr.P(u, y, -dp), fr.P(u, y + 0.9, 0.02), fr.P(u, y, 0.02), [fr.d[0] * s, 0, fr.d[2] * s]);
+    if (text) G.text(C.white, fr, text, (u0 + u1) / 2, y - 0.34, 0.26, 0.27, -dp - 0.05, 0.15);
   };
-  mod('w229945850', { name: 'SPEECH AND HEARING SCIENCE', front: [17.0, 0], floors: 3, fh: 4.4, wall: P('brick', '#8a4836'), ww: 3.1, bay: 3.4, cols: 3, wh: 1.6, sill: 1.3, plant: [[-4, -6, 5, 4, 1.8], [6, 8, 3, 3, 1.4]],
-    trees: [[24, -14, 10, 'maple'], [24, 14, 10, 'locust'], [-24, 0, 9, 'oak']] });
-  mod('w138183446', { name: 'HARDING BAND BUILDING', front: [18.6, 0.1], floors: 3, fh: 4.0, wall: P('brick', '#91503a'), first: 2.6, ww: 1.3, bay: 2.4, cols: 1, wh: 2.3, sill: 0.8, bands: false,
-    trees: [[25, -16, 10, 'maple'], [25, 16, 10, 'oak'], [-22, -20, 8, 'orn']] });
-  mod('w175628230', { name: 'CHILD DEVELOPMENT LABORATORY', front: [-16.4, -14.0], floors: 3, fh: 4.6, wall: P('brick', '#8f4c37'), ww: 3.3, bay: 3.6, cols: 3, wh: 1.7, plant: [[-10, 0, 5, 3, 1.6]],
-    trees: [[-30, -22, 9, 'maple'], [6, -24, 9, 'oak'], [-36, 10, 7, 'orn']] });
-  mod('w175637438', { name: 'ADMISSIONS AND RECORDS', front: [0, -23.8], floors: 4, fh: 3.5, wall: P('brick', '#7f4a3a'), band: P('stone', '#d3cdc0'), ww: 2.6, bay: 3.2, cope: P('stone', '#d3cdc0'),
-    plant: [[0, -6, 6, 4, 2.0], [0, 10, 4, 4, 1.4]], trees: [[-20, -30, 10, 'maple'], [20, -30, 10, 'maple'], [-20, 14, 9, 'oak']] });
-  mod('w562607689', { name: 'LABOR AND EMPLOYMENT RELATIONS', front: [11.0, 10.6], floors: 3, fh: 4.3, wall: P('brick', '#8a4635'), ww: 2.3, bay: 3.2,
-    trees: [[18, 18, 9, 'maple'], [-14, 12, 9, 'locust']] });
-  mod('w623506584', { name: 'CHEZ VETERANS CENTER', front: [-1.8, 37.1], floors: 3, fh: 4.3, wall: P('brick', '#7c3f31'), ww: 2.4, bay: 3.3,
-    glass: (e) => (e.fr.n[2] > 0.9 && e.L > 12 ? [e.L / 2 - 4.5, e.L / 2 + 4.5] : null), glassOpt: { mw: 1.5, mh: 4.3, mull: P('stone', '#33373a') },
-    trees: [[-18, 30, 9, 'maple'], [14, 44, 8, 'orn']] });
-  mod('w137918177', { name: 'NUCLEAR RADIATION LABORATORY', front: [34.6, 2.6], floors: 3, fh: 4.4, wall: P('brick', '#b08a63'), band: P('stone', '#cfc7b7'), ww: 1.8, bay: 3.0, cols: 2,
-    plant: [[-8, 2, 5, 4, 2.2], [14, 0, 3, 3, 1.6]], trees: [[40, -10, 9, 'maple']] });
-  mod('w562609204', { name: 'OPTICAL PHYSICS AND ENGINEERING', front: [0, -11.6], floors: 3, fh: 4.0, wall: P('brick', '#8d4a36'), ww: 1.6, bay: 2.8 });
-  mod('w137475332', { name: 'IRWIN DOCTORAL STUDY HALL', front: [7.0, -11.1], floors: 2, fh: 4.4, wall: P('brick', '#93513b'), ww: 2.2, bay: 3.0, trees: [[20, 0, 9, 'maple']] });
-  // the long unnamed brick lab north of Daniels Hall
-  mod('w142439018', { front: [-6.7, -12.8], floors: 4, fh: 3.75, wall: P('brick', '#8b4a38'), ww: 2.4, bay: 3.2, plant: [[-30, -3, 5, 4, 2.0], [0, -3, 5, 4, 2.0], [22, -4, 3, 3, 1.4]],
-    doors: [{ at: [35.4, -3.9], w: 2.0, h: 2.7, style: 'plain' }], trees: [[-56, -2, 10, 'maple'], [44, 14, 9, 'oak']] });
-  // a one-storey brick pavilion with a hipped roof
-  G.hall({ id: 'w137475336', E: 4.4, yb: 0.3, wall: P('brick', '#8f4a37'), bay: 3.2, rows: [{ y0: 1.2, y1: 3.1, w: 1.5, o: G.W.sash(2, 2) }],
-    base: { h: 0.45, p: C.ls }, cornice: { y0: 4.05, y1: 4.4, p: C.white, out: 0.2 }, doors: [{ at: [0, 10.9], w: 1.6, h: 2.5, style: 'plain' }],
-    roof: { type: 'hip', pitch: 0.5, inset: 5.3, ov: 0.5, p: C.slate, soffit: C.white } });
+  // Espresso Royale, 702 S Goodwin at Oregon: two storeys of white Mission stucco, red-framed windows, a dark awning
+  // with the name over the cafe windows on Goodwin, a juliet balcony with french doors, a tall arched carriage door
+  // in heavy timber; the door on Oregon under its own awning; cafe tables on the Goodwin sidewalk.
+  G.house('w358729401', {
+    doorAt: [304.3, 52.2], floors: 2, fh: 3.4, yb: 0.1, E: 7.3, wall: ST, win: { w: 1.1, h: 1.5, bay: 3.2, cols: 2, rows: 2, frame: RED, trim: null, lintel: false },
+    doorW: 1.6, doorH: 2.5, doorP: RED, roof: { type: 'flat', par: 0.7, p: C.membDk, cope: P('stone', '#d9d3c6') }, cornice: P('stone', '#e2ddd2'), base: P('stone', '#d4cfc4'),
+    winSkip: (e, k, u, f) => f === 0 && G.wn(e.fr.n)[0] < -0.8,
+    hedge: false, walk: false,
+    after: (ctx) => {
+      awning(ctx.front.fr, ctx.du - 1.6, ctx.du + 1.6, 2.9, 1.3, 'ESPRESSO ROYALE');
+      for (const e of ctx.edges) if (G.wn(e.fr.n)[0] < -0.8 && e.L > 8) {
+        const fr = e.fr, L = e.L;
+        // cafe windows in red frames under the awning (north two thirds), the arched carriage door to the south
+        for (let k = 0; k < 3; k++) { const u = 1.0 + k * 2.3; F.fq(RED, fr, u, u + 2.1, 0.45, 2.75, -0.01); F.fq(F.GL, fr, u + 0.1, u + 2.0, 0.55, 2.65, -0.02); F.fq(RED, fr, u + 1.0, u + 1.1, 0.55, 2.65, -0.025); }
+        awning(fr, 0.5, 7.6, 3.05, 1.6, 'ESPRESSO ROYALE COFFEE');
+        const ua = L - 3.2;
+        F.fpoly(P('stone', '#6a4a30'), fr, [[ua - 1.3, 0.05], [ua + 1.3, 0.05], ...Array.from({ length: 9 }, (_, i) => [ua + Math.cos(i / 8 * Math.PI) * 1.3, 3.0 + Math.sin(i / 8 * Math.PI) * 1.3])], -0.02);
+        F.fq(P('stone', '#4b3322'), fr, ua - 0.04, ua + 0.04, 0.05, 4.2, -0.03);
+        // juliet balcony and french doors over the cafe
+        const ub = 4.3; F.fq(RED, fr, ub - 0.75, ub + 0.75, 3.9, 6.3, -0.01); F.fq(F.GL, fr, ub - 0.65, ub - 0.04, 4.0, 6.2, -0.02); F.fq(F.GL, fr, ub + 0.04, ub + 0.65, 4.0, 6.2, -0.02);
+        F.fbox(C.dark, fr, ub - 0.95, ub + 0.95, 3.85, 3.95, -0.45, 0.0); F.fbox(C.dark, fr, ub - 0.95, ub + 0.95, 4.85, 4.92, -0.45, -0.38);
+        for (let u = ub - 0.9; u <= ub + 0.91; u += 0.15) F.fq(C.dark, fr, u - 0.015, u + 0.015, 3.95, 4.85, -0.42);
+        // the cafe patio: tables and chairs on the sidewalk side
+        for (let k = 0; k < 3; k++) for (const dd of [-2.6]) {
+          const q = fr.P(1.6 + k * 2.4, 0, dd); F.cyl(C.dark, 0.38, 0.38, 0.04, q[0], 0.72, q[2], 10); F.cyl(C.dark, 0.04, 0.04, 0.72, q[0], 0, q[2], 6);
+          for (const s of [-1, 1]) { const c = fr.P(1.6 + k * 2.4 + s * 0.65, 0, dd); F.boxr(C.dark, c[0], c[2], 0.42, 0.42, 0.42, 0.46, 0); F.boxr(C.dark, c[0], c[2], 0.05, 0.05, 0, 0.42, 0); }
+          G.col(q[0], q[2], fr.d[0], fr.d[2], 1.9, 0.9, 0.8);
+        }
+      }
+    },
+  });
+  // 710 Mart on Goodwin: a one-storey white stucco shop, a dark awning with the name, red door and window frames.
+  G.house('w643166263', {
+    face: [-1, 0], floors: 1, fh: 3.4, yb: 0.1, E: 4.4, wall: ST, win: { w: 1.6, h: 1.6, bay: 3.0, cols: 2, rows: 1, frame: RED, trim: null, lintel: false },
+    doorW: 1.4, doorH: 2.4, doorP: RED, roof: { type: 'flat', par: 0.6, p: C.membDk, cope: P('stone', '#d9d3c6') }, cornice: P('stone', '#e2ddd2'), base: P('stone', '#d4cfc4'),
+    hedge: false, walk: false,
+    after: (ctx) => awning(ctx.front.fr, 0.4, ctx.front.L - 0.4, 2.95, 1.3, '710 MART'),
+  });
+}
+
+// ================================================================================== Chemistry Annex, Krannert View, Dance, Rectory, SDT
+function misc(F, G, C, kit) {
+  const { P } = F;
+  // Chemistry Annex on Mathews: four storeys of dark brown-red brick over a limestone base, tall paired windows, a limestone belt
+  // over the ground floor and a cornice; the Mathews end has a modern glass stair and entrance bay on its south side.
+  {
+    const BRC = P('brick', '#6c3a2c'), MT = P('stone', '#3d4246'), LS = C.ls;
+    G.hall({
+      id: 'w220347992', E: 14.6, yb: 0.6, wall: BRC, bay: 3.3, margin: 1.2,
+      rows: [{ y0: 1.4, y1: 3.4, w: 1.5, o: G.W.sash(2, 3, { frameP: P('stone', '#efece4') }) }, { y0: 4.9, y1: 7.2, w: 1.5, o: G.W.sash(2, 3, { frameP: P('stone', '#efece4') }) }, { y0: 8.2, y1: 10.5, w: 1.5, o: G.W.sash(2, 3, { frameP: P('stone', '#efece4') }) }, { y0: 11.5, y1: 13.3, w: 1.5, o: G.W.sash(2, 3, { frameP: P('stone', '#efece4') }) }],
+      base: { h: 1.3, p: LS }, bands: [{ y0: 4.1, y1: 4.4, p: LS, out: 0.06 }], cornice: { y0: 14.0, y1: 14.6, p: LS, out: 0.3 },
+      doors: [],
+      roof: { type: 'flat', par: 0.9, cope: LS, wallP: BRC, plant: [[0, 0, 4, 3, 1.6]] },
+    });
+    // the modern entrance addition on the south side (photo from Mathews: a full-height glass curtain wall set a metre
+    // back from the old front, a brick pier at its far end, a flat white canopy over glass doors, a thin roof slab)
+    F.site(0, 0, 0);
+    const X0 = 116.2, X1 = 126.0, Z0 = -43.25, Z1 = -36.0, ZT = -37.7, YT = 15.2;
+    F.box(LS, X0, X1 + 0.25, 0, 0.4, Z0, Z1);
+    F.box(BRC, X0, X1 + 0.3, 0.4, YT + 0.4, ZT, Z1);
+    F.box(F.GL, X0 + 0.5, X1, 0.4, YT, Z0 + 0.02, ZT);
+    for (let z = Z0 + 0.05; z <= ZT + 0.01; z += (ZT - Z0) / 4) F.box(MT, X1 - 0.02, X1 + 0.1, 0.4, YT, z - 0.06, z + 0.06);
+    for (const y of [0.45, 4.2, 7.6, 11.0, YT - 0.1]) F.box(MT, X1 - 0.02, X1 + 0.1, y - 0.08, y + 0.08, Z0, ZT);
+    F.box(MT, X0 + 0.3, X1 + 0.35, YT, YT + 0.4, Z0 - 0.1, ZT + 0.1);
+    F.box(C.dark, X1 + 0.08, X1 + 0.14, 0.4, 2.9, -42.3, -39.2);
+    F.box(F.GL, X1 + 0.12, X1 + 0.16, 0.5, 2.8, -42.15, -39.35);
+    F.box(C.white, X1 - 0.5, X1 + 2.6, 3.5, 3.78, Z0 - 0.3, ZT + 0.3);
+    const fr = F.frame(X1 + 2.6, ZT + 0.3, 1, 0);
+    G.text(C.dark, fr, 'CHEMISTRY ANNEX', (ZT + 0.3 - (Z0 - 0.3)) / 2, 3.55, 0.17, 0.19, -0.02, 0.14);
+    kit.collideBox((X0 + X1) / 2, (Z0 + Z1) / 2, X1 - X0 + 0.3, Z1 - Z0, 0, YT + 0.4);
+  }
+  // Krannert View 2 on Oregon: three storeys of tan brick walk-up apartments, white windows, a red awning at the door.
+  G.house('w157803092', {
+    face: [0, -1], floors: 3, fh: 2.9, yb: 0.3, E: 9.2, wall: P('brick', '#c39a78'), win: { w: 1.4, h: 1.3, bay: 3.0, cols: 2, rows: 1, trim: C.conc },
+    roof: { type: 'flat', par: 0.4, p: C.membDk, cope: C.conc }, cornice: C.conc,
+    after: (ctx) => { const fr = ctx.front.fr, u = ctx.du; F.quad(P('stone', '#8f2a24'), fr.P(u - 1.0, 2.6, -1.3), fr.P(u + 1.0, 2.6, -1.3), fr.P(u + 1.0, 3.2, 0), fr.P(u - 1.0, 3.2, 0), [-fr.n[0], 1, -fr.n[2]]); G.text(C.dark, fr, 'KRANNERT VIEW', u, 3.42, 0.28, 0.3, -0.03, 0.13); },
+  });
+  // Krannert View 3 on Nevada: three storeys of red-brown brick, a small entrance porch with a flat canopy on posts.
+  G.house('w175621697', {
+    face: [0, 1], floors: 3, fh: 2.9, yb: 0.4, E: 9.3, wall: P('brick', '#8a4c3a'), win: { w: 1.4, h: 1.3, bay: 3.0, cols: 2, rows: 1, trim: C.conc },
+    roof: { type: 'flat', par: 0.4, p: C.membDk, cope: C.conc }, cornice: C.conc, stoop: { p: C.white },
+  });
+  // the Dance Administration Building on Nevada (photo blurred): a white-sided one-and-a-half storey house under a
+  // low hipped roof.
+  G.house('w175628236', {
+    face: [0, -1], floors: 1, fh: 3.0, yb: 0.5, E: 3.8, wall: P('siding', '#efeee8'), win: { w: 1.3, h: 1.5, bay: 2.6, cols: 2 }, corner: C.white,
+    roof: { type: 'hip', pitch: 0.45, ov: 0.6, p: C.shingle }, dormers: [{ s: 0.5, w: 1.8, h: 1.0 }],
+    porch: { s: [0.3, 0.7], dp: 1.8, h: 2.3, n: 2, type: 'gable', rail: false },
+    sign: { lines: ['DANCE ADMINISTRATION'], s: 0.15, d: -6 },
+  });
+  // St. John's Rectory on Sixth Street: three storeys of buff limestone in a Tudor Gothic dress, stone-mullioned
+  // windows, a projecting centre bay rising into a coped gable over the pointed-arch doorway, smaller gables over the
+  // end bays and battlements on the parapet, two chimneys; a brick-pier fence with iron
+  // panels and a red brick walk to the door.
+  G.house('w618395460', {
+    face: [1, 0], floors: 3, fh: 3.2, yb: 0.5, E: 10.4, wall: P('stone', '#c9b894'), steps: false, win: { w: 1.25, h: 1.7, bay: 2.6, cols: 2, rows: 2, frame: P('stone', '#3b3934'), trim: P('stone', '#b5a37e') },
+    doorW: 1.5, doorH: 2.6, doorP: P('stone', '#4a3122'), roof: { type: 'flat', par: 0.9, p: C.membDk, cope: P('stone', '#b5a37e') }, cornice: P('stone', '#b5a37e'), base: P('stone', '#b3a37f'),
+    chim: [[0.25, 0.5, 1.0, 0.8, 13.0], [0.75, 0.5, 1.0, 0.8, 13.0]], chimP: P('stone', '#c4b38f'), walk: false, hedge: false,
+    after: (ctx) => {
+      const fr = ctx.front.fr, u = ctx.du, L = ctx.front.L;
+      // the gabled Gothic front: a projecting centre bay of buff stone rising into a steep coped gable over the pointed
+      // doorway, smaller coped gables over the end bays, battlements between and round the other sides
+      const ST = P('stone', '#c9b894'), TR = P('stone', '#b5a37e'), TOP = 11.3, BW = 2.6, BP = 0.8, AP = TOP + 2.6;
+      const p0 = fr.P(0, 0, -BP), fb = F.frame(p0[0], p0[2], fr.n[0], fr.n[2]);
+      const q0 = fr.P(0, 0, 0), bk = F.frame(q0[0], q0[2], -fr.n[0], -fr.n[2]);
+      const wins = [1, 2].map(k => ({ u, w: 1.7, y0: 0.5 + k * 3.2 + 0.85, y1: 0.5 + k * 3.2 + 2.55 }));
+      F.wall(ST, fb, u - BW, u + BW, 0, AP, [{ u, w: 1.5, y0: 0.5, y1: 2.45, arch: true, noGlass: true }, ...wins, { u, w: 0.7, y0: TOP + 0.2, y1: TOP + 1.2, arch: true }], 0.22, 0,
+        [[u - BW, 0], [u + BW, 0], [u + BW, TOP], [u, AP], [u - BW, TOP]]);
+      for (const w of wins) { F.fbox(TR, fb, u - 0.07, u + 0.07, w.y0, w.y1, 0.02, 0.2); F.fbox(TR, fb, u - 1.0, u + 1.0, w.y0 - 0.14, w.y0, -0.08, 0.02); F.fbox(TR, fb, u - 1.0, u + 1.0, w.y1, w.y1 + 0.16, -0.06, 0.02); }
+      F.fq(P('stone', '#4a3122'), fb, u - 0.75, u + 0.75, 0.5, 2.45, 0.24);
+      { const pts = []; for (let i = 0; i <= 8; i++) { const t = i / 8 * Math.PI; pts.push([u + Math.cos(t) * 0.75, 2.45 + Math.sin(t) * 0.75]); } F.fpoly(P('stone', '#4a3122'), fb, pts, 0.24); }
+      F.archBand(TR, fb, u, 2.45, 0.75, 1.05, 0.06);
+      for (const sg of [-1, 1]) F.sq(ST, fr, u + sg * BW, 0, TOP, -BP, 0, sg);
+      F.fpoly(ST, bk, [[-(u + BW), TOP - 0.9], [-(u - BW), TOP - 0.9], [-u, AP]], 0);
+      // stone coping along both rakes of a gable over u a..b with apex height ap, between depths d0..d1
+      const gable = (a, b, ap, d0, d1) => {
+        const m = (a + b) / 2;
+        for (const x0 of [a - 0.12, b + 0.12]) F.beam(TR, fr.P(x0, TOP - 0.06, (d0 + d1) / 2), fr.P(m, ap + 0.1, (d0 + d1) / 2), 0.32, d1 - d0 + 0.16, fr.n);
+        F.fbox(TR, fr, m - 0.2, m + 0.2, ap, ap + 0.55, d0 - 0.04, d1 + 0.04);
+      };
+      gable(u - BW, u + BW, AP, -BP, 0);
+      for (const sg of [-1, 1]) F.fbox(TR, fr, u + sg * BW - 0.25, u + sg * BW + 0.25, TOP - 0.2, TOP + 0.75, -BP - 0.08, 0.05);
+      const ends = [[0.2, 3.2], [L - 3.2, L - 0.2]];
+      for (const [a, b] of ends) {
+        F.fpoly(ST, fr, [[a, TOP - 0.1], [b, TOP - 0.1], [(a + b) / 2, TOP + 1.5]], -0.02);
+        F.fpoly(ST, bk, [[-b, TOP - 0.9], [-a, TOP - 0.9], [-(a + b) / 2, TOP + 1.5]], -0.32);
+        gable(a, b, TOP + 1.5, -0.02, 0.32);
+      }
+      // the battlements, skipping the gables on the front
+      const skip = [[u - BW - 0.3, u + BW + 0.3], ...ends.map(([a, b]) => [a - 0.2, b + 0.2])];
+      for (const e of ctx.edges) {
+        if (e.fr.L < 3) continue;
+        const isF = e === ctx.front, n = Math.max(1, Math.round(e.fr.L / 1.5)), st = e.fr.L / n;
+        for (let k = 0; k < n; k++) { const a = k * st + st * 0.25, b = k * st + st * 0.75; if (isF && skip.some(([x, y]) => b > x && a < y)) continue; F.fbox(TR, e.fr, a, b, TOP, TOP + 0.5, -0.04, 0.34); }
+      }
+      F.steps(TR, fr, u - 1.2, u + 1.2, 0.5, 3, 0.3, -BP);
+      { const q = fr.P(u, 0, -BP / 2); G.col(q[0], q[2], fr.d[0], fr.d[2], BW * 2, BP, 11); }
+      G.pad(C.paveRd, fr, u - 0.9, u + 0.9, -BP - 0.9, -9.5, 0.045);
+      // the fence: brick piers with stone caps and dark iron panels, gate piers either side of the walk
+      const piers = [-1.4, 1.4, -5.5, 5.5, -9.6, 9.6].map(du => u + du).filter(x => x > -2 && x < L + 2);
+      for (const pu of piers) { const q = fr.P(pu, 0, -9.0); F.boxr(P('brick', '#8a3e30'), q[0], q[2], 0.55, 0.55, 0, 1.6, Math.atan2(fr.d[0], fr.d[2])); F.boxr(C.ls, q[0], q[2], 0.68, 0.68, 1.6, 1.72, Math.atan2(fr.d[0], fr.d[2])); G.col(q[0], q[2], 1, 0, 0.6, 0.6, 1.7); }
+      for (const [a, b] of [[u - 5.5, u - 1.4], [u + 1.4, u + 5.5], [u - 9.6, u - 5.5], [u + 5.5, u + 9.6]]) {
+        F.fbox(C.dark, fr, a + 0.3, b - 0.3, 1.3, 1.36, -9.03, -8.97); F.fbox(C.dark, fr, a + 0.3, b - 0.3, 0.12, 0.18, -9.03, -8.97);
+        for (let x = a + 0.4; x < b - 0.3; x += 0.16) F.fq(C.dark, fr, x - 0.012, x + 0.012, 0.18, 1.3, -9.0);
+        const q = fr.P((a + b) / 2, 0, -9.0); G.col(q[0], q[2], fr.d[0], fr.d[2], b - a, 0.15, 1.4);
+      }
+      for (const s of [-1, 1]) G.hedge(fr, u + s * 2.2, u + s * 8.5, [], { dep: -2.2, step: 1.4, h: 0.9 });
+      G.sign(fr, u + 3.8, -10.8, ["ST. JOHN'S RECTORY"], { h: 0.9 });
+    },
+  });
+  // Sigma Delta Tau on Nevada: a Tudor house of tan rough stone, a steep front gable with a tall stone chimney beside
+  // it, leaded casements in stone frames, slate roofs.
+  G.house('w622465048', {
+    doorAt: [443.5, 134], floors: 2, fh: 3.3, yb: 0.6, E: 7.3, wall: P('brick', '#9a7a5c'), win: { w: 1.2, h: 1.6, bay: 2.6, cols: 2, rows: 3, frame: P('stone', '#3d3a35'), trim: C.ls },
+    roof: { type: 'rect', rects: [{ s: [0.67, 1], d: [0, 0.87], form: 'gable', ridge: 'across', pitch: 1.2 }, { s: [0, 0.67], d: [0.47, 1], form: 'gable', ridge: 'along', pitch: 0.95 }], p: C.slateDk },
+    chim: [[0.655, 0.55, 1.2, 0.9, 13.6]], chimP: P('brick', '#8c6d50'), stoop: { p: C.ls },
+    after: (ctx) => G.text(C.dark, ctx.front.fr, 'SIGMA DELTA TAU', ctx.du, 3.25, 0.28, 0.28, -0.06, 0.13),
+    trees: [[0.1, -8, 9, 'maple'], [0.9, -7, 7, 'orn']],
+  });
 }

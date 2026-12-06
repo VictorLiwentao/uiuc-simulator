@@ -153,7 +153,7 @@ export function makeTowerParts(kit, H) {
           case 'g': { const w = Math.min(cw - 0.4, c.w ?? cw - 0.6); out.push({ u0: um - w / 2, u1: um + w / 2, y0: y0 + 0.002, y1: y0 + (c.h ?? 2.5), kind: 'garage' }); break; }
           case 'od': { const w = Math.min(cw - 0.5, c.w ?? 3.2); out.push({ u0: um - w / 2, u1: um + w / 2, y0: y0 + 0.002, y1: y0 + (c.h ?? 3.2), kind: 'odoor', col: c.col }); break; }
         }
-        for (const o of out) { if (c.fr) o.fr = c.fr; if (c.gc) o.gc = c.gc; }
+        for (const o of out) { if (c.fr) o.fr = c.fr; if (c.gc) o.gc = c.gc; if (c.gd) o.gd = c.gd; if (c.posts) o.posts = c.posts; }
         return out;
       };
       // merge identical storeys vertically, same-paint cells horizontally
@@ -284,10 +284,13 @@ export function makeTowerParts(kit, H) {
         break;
       }
       case 'garage': {
-        const D = 3.0;
+        // a garage mouth or an open carport under the building: reveals, a dark back wall gd deep, a concrete floor, a
+        // lighter soffit, and (posts) steel columns along the mouth
+        const D = h.gd ?? 3.0;
         reveals(TR, '#56595b', F, h, D, true);
         H.fq(TR, '#2a2c2e', F, h.u0, h.u1, h.y0, h.y1, D);
         H.hq(TR, '#6a6c6c', F, h.u0, h.u1, h.y0 + 0.01, 0, D, 1);
+        if (h.posts) { const np = Math.max(1, Math.round((h.u1 - h.u0) / 3.2)); for (let i = 1; i < np; i++) { const u = h.u0 + (h.u1 - h.u0) * i / np; H.fbx(MT, h.posts, F, u - 0.12, u + 0.12, h.y0, h.y1, 0.15, 0.39); } }
         break;
       }
     }
@@ -358,13 +361,13 @@ export function makeTowerParts(kit, H) {
     }
   }
   // gable roof over an oriented rectangle (o from obb, sizes hu/hv in its frame), ridge along u
-  function gable(o, y, pitch, ov, roofC, endM, endC, fasc = '#f0efea', ridgeAlongU = true) {
+  function gable(o, y, pitch, ov, roofC, endM, endC, fasc = '#f0efea', ridgeAlongU = true, RM = RF) {
     const P = (u, v, yy) => { const p = o.W(u, v); return [o.cx + p[0], yy, o.cz + p[1]]; };
     const hu = o.hu, hv = o.hv;
     if (ridgeAlongU) {
       const rise = hv * pitch, yt = y + rise, ye = y - ov * pitch;
-      H.quad(RF, roofC, P(-hu - ov, -hv - ov, ye), P(hu + ov, -hv - ov, ye), P(hu + ov, 0, yt), P(-hu - ov, 0, yt), P(0, -1, 1).map((v, i) => v - P(0, 0, 0)[i]));
-      H.quad(RF, roofC, P(hu + ov, hv + ov, ye), P(-hu - ov, hv + ov, ye), P(-hu - ov, 0, yt), P(hu + ov, 0, yt), P(0, 1, 1).map((v, i) => v - P(0, 0, 0)[i]));
+      H.quad(RM, roofC, P(-hu - ov, -hv - ov, ye), P(hu + ov, -hv - ov, ye), P(hu + ov, 0, yt), P(-hu - ov, 0, yt), P(0, -1, 1).map((v, i) => v - P(0, 0, 0)[i]));
+      H.quad(RM, roofC, P(hu + ov, hv + ov, ye), P(-hu - ov, hv + ov, ye), P(-hu - ov, 0, yt), P(hu + ov, 0, yt), P(0, 1, 1).map((v, i) => v - P(0, 0, 0)[i]));
       for (const s of [-1, 1]) { const nn = P(s, 0, 0).map((v, i) => v - P(0, 0, 0)[i]); H.tri(endM, endC, P(s * hu, -hv, y), P(s * hu, hv, y), P(s * hu, 0, yt), nn); }
       // fascia under the eaves and rake boards
       for (const s of [-1, 1]) H.quad(TR, fasc, P(-hu - ov, s * (hv + ov), ye - 0.2), P(hu + ov, s * (hv + ov), ye - 0.2), P(hu + ov, s * (hv + ov), ye), P(-hu - ov, s * (hv + ov), ye), P(0, s, 0).map((v, i) => v - P(0, 0, 0)[i]));
@@ -388,6 +391,71 @@ export function makeTowerParts(kit, H) {
     H.ext(TR, '#5a4a3e', ro.map(p => p), y - 0.18, y, [kit.offset(r, -0.05)]);
   }
 
+
+  // oriented box of a ring with its u axis along direction (dx, dz): centre, half sizes, W(u, v) like obb()
+  function obbDir(ring, dx, dz) {
+    const L = Math.hypot(dx, dz) || 1, c = dx / L, s = dz / L; let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+    for (const [x, z] of ring) { const u = x * c + z * s, v = -x * s + z * c; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+    const uc = (u0 + u1) / 2, vc = (v0 + v1) / 2;
+    return { cx: uc * c - vc * s, cz: uc * s + vc * c, ang: Math.atan2(s, c), c, s, hu: (u1 - u0) / 2, hv: (v1 - v0) / 2, W: (x, z) => [x * c - z * s, x * s + z * c] };
+  }
+  // a sub-box of an oriented box: u0..u1, v0..v1 in its frame
+  const subO = (o, u0, u1, v0, v1) => { const p = o.W((u0 + u1) / 2, (v0 + v1) / 2); return { ...o, cx: o.cx + p[0], cz: o.cz + p[1], hu: (u1 - u0) / 2, hv: (v1 - v0) / 2 }; };
+  // hipped roof over an oriented box (eaves at y, overhang ov, ridge along the longer side, rise as given), fascia and
+  // soffit in TR; returns the ridge height
+  function hipO(o, y, rise, ov, roofC, fasc = '#ecebe6', soff = '#dedbd3', RM = RF) {
+    const P = (u, v, yy) => { const p = o.W(u, v); return [o.cx + p[0], yy, o.cz + p[1]]; };
+    const U = o.hu + ov, Vv = o.hv + ov, along = U >= Vv, hw = Math.min(U, Vv), yt = y + rise;
+    const r0 = along ? P(-U + hw, 0, yt) : P(0, -Vv + hw, yt), r1 = along ? P(U - hw, 0, yt) : P(0, Vv - hw, yt);
+    const a = P(-U, -Vv, y), b = P(U, -Vv, y), c = P(U, Vv, y), d = P(-U, Vv, y), up = (u, v) => { const p = o.W(u, v); return [p[0], 1, p[1]]; };
+    if (along) { H.quad(RM, roofC, d, c, r1, r0, up(0, 1)); H.quad(RM, roofC, b, a, r0, r1, up(0, -1)); H.tri(RM, roofC, a, d, r0, up(-1, 0)); H.tri(RM, roofC, c, b, r1, up(1, 0)); }
+    else { H.quad(RM, roofC, a, d, r1, r0, up(-1, 0)); H.quad(RM, roofC, c, b, r0, r1, up(1, 0)); H.tri(RM, roofC, b, a, r0, up(0, -1)); H.tri(RM, roofC, d, c, r1, up(0, 1)); }
+    const ed = [[a, b, up(0, -1)], [b, c, up(1, 0)], [c, d, up(0, 1)], [d, a, up(-1, 0)]];
+    for (const [p, q, nn] of ed) H.quad(TR, fasc, [p[0], y - 0.24, p[2]], [q[0], y - 0.24, q[2]], [q[0], y + 0.02, q[2]], [p[0], y + 0.02, p[2]], [nn[0], 0, nn[2]]);
+    H.quad(TR, soff, [a[0], y - 0.24, a[2]], [b[0], y - 0.24, b[2]], [c[0], y - 0.24, c[2]], [d[0], y - 0.24, d[2]], [0, -1, 0]);
+    return yt;
+  }
+  // a steel exterior stair up a face: switchback flights between landings at each floor level Y[1..n-1], u0..u0+2.4
+  // along the face, standing out 'out' metres; stringers, treads (as a sloped plate), handrails, posts
+  function extStair(F, u0, Y, n, col = '#2e3133', out = 1.3, tread = '#7a7d7f') {
+    const w = 1.1, run = 2.6, d0 = -0.15, d1 = -0.15 - out;
+    for (let f = 1; f < n; f++) {
+      const y = Y[f], yp = Y[f - 1] + (f === 1 ? 0 : 0);
+      // landing at this floor
+      H.fbx(MT, col, F, u0, u0 + run + 1.2, y - 0.12, y, d1, d0);
+      for (const u of [u0 + 0.05, u0 + run + 1.15]) for (const d of [d1 + 0.05]) H.fbx(MT, col, F, u - 0.05, u + 0.05, 0, y + 1.05, d - 0.05, d + 0.05);
+      H.fq(MT, col, F, u0, u0 + run + 1.2, y + 0.98, y + 1.05, d1 - 0.02);
+      // the flight up to it, alternating direction, in the outer half
+      const goR = f % 2 === 1, a = goR ? u0 + run + 1.2 : u0, b = goR ? u0 + 1.2 : u0 + run;
+      const yy0 = f === 1 ? 0 : Y[f - 1], dm = (d0 + d1) / 2;
+      const p0 = F.P(a, yy0, dm), p1 = F.P(b, y, dm);
+      H.beam(MT, tread, [p0[0], p0[1] + 0.05, p0[2]], [p1[0], p1[1] + 0.05, p1[2]], 0.08, w, [-F.n[0], 0, -F.n[2]]);
+      for (const dd of [d1 + 0.03, d0 - 0.03]) { const q0 = F.P(a, yy0 + 0.95, dd), q1 = F.P(b, y + 0.95, dd); H.beam(MT, col, q0, q1, 0.05, 0.05); const s0 = F.P(a, yy0, dd), s1 = F.P(b, y, dd); H.beam(MT, col, s0, s1, 0.06, 0.22); }
+      if (f === 1) { const q = F.P(a, 0, dm); kit.collideCircle(q[0], q[2], 0.6, 1.2); }
+    }
+    const c = F.P(u0 + (run + 1.2) / 2, 0, (d0 + d1) / 2); kit.collideBox(c[0], c[2], run + 1.2, out, Math.atan2(F.d[2], F.d[0]), Y[1] + 1);
+  }
+  // an open access gallery along a face: a slab and railing at each upper floor, posts to the ground, a roof edge at top
+  function gallery(F, u0, u1, Y, n, out, slabC, railC, postC = railC) {
+    for (let f = 1; f < n; f++) { H.slab(TR, slabC, F, u0, u1, Y[f] - 0.25, Y[f], -out, 0); railing(F, u0, u1, Y[f], -out + 0.05, railC, 1.0, Math.round((u1 - u0) / 0.35)); }
+    H.slab(TR, slabC, F, u0, u1, Y[n] - 0.25, Y[n] + 0.05, -out - 0.1, 0);
+    const np = Math.max(1, Math.round((u1 - u0) / 3.5));
+    for (let i = 0; i <= np; i++) { const u = u0 + 0.15 + (u1 - u0 - 0.3) * i / np; H.fbx(MT, postC, F, u - 0.08, u + 0.08, 0, Y[n] - 0.25, -out + 0.02, -out + 0.18); const q = F.P(u, 0, -out + 0.1); kit.collideCircle(q[0], q[2], 0.15, 3); }
+  }
+  // a through-wall air conditioner sleeve under a window (grey box with a grille face)
+  function acUnit(F, u, y, col = '#c9cbc8') { H.fbx(MT, col, F, u - 0.35, u + 0.35, y, y + 0.42, -0.32, 0.02); H.fq(MT, '#8d9091', F, u - 0.3, u + 0.3, y + 0.05, y + 0.37, -0.325); }
+
+  // a flat painted disc on a face (murals): centre u, y, radius r
+  function disc(F, u, y, r, col, dep = -0.03, seg = 18) { const g = new THREE.CircleGeometry(r, seg); g.translate(u, y, -dep); g.applyMatrix4(F.m); H.add(TR, g, col); }
+  // a small gabled hood over a door at u (width w, eaves at y, d deep), with brackets
+  function hood(F, u, y, w = 2.0, d = 1.0, roofC = '#4d4946', trim = '#ecebe6') {
+    const r = w * 0.32, a = u - w / 2, b = u + w / 2;
+    H.quad(RF, roofC, F.P(a, y, -d), F.P(u, y + r, -d), F.P(u, y + r, 0), F.P(a, y, 0), [-F.d[0], 1, -F.d[2]]);
+    H.quad(RF, roofC, F.P(u, y + r, -d), F.P(b, y, -d), F.P(b, y, 0), F.P(u, y + r, 0), [F.d[0], 1, F.d[2]]);
+    H.tri(TR, trim, F.P(a + 0.08, y + 0.02, -d + 0.05), F.P(b - 0.08, y + 0.02, -d + 0.05), F.P(u, y + r - 0.06, -d + 0.05), F.n);
+    H.fq(TR, trim, F, a, b, y - 0.18, y, -d);
+    for (const uu of [a + 0.12, b - 0.12]) H.beam(TR, trim, F.P(uu, y - 0.75, 0), F.P(uu, y - 0.05, -d + 0.15), 0.08, 0.08);
+  }
   // ---------------------------------------------------------------- site bits
   const walkAB = (a, b, w = 1.8, c = C.paveL, y = 0.045) => {
     const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, sx = -dz / L * w / 2, sz = dx / L * w / 2;
@@ -401,5 +469,5 @@ export function makeTowerParts(kit, H) {
     for (let u = u0; u <= u1 + 0.01; u += pitch) { const a = F.P(u, 0.05, d0), b = F.P(u, 0.05, d0 + sd); walkAB([a[0], a[2]], [b[0], b[2]], 0.1, c, 0.055); }
   }
 
-  return { C, pip, area, clean, edges, obb, rotRect, holed, reveals, slab, lip, railing, glassRail, tower, sign, signBoard, rtu, overrun, roofClutter, gable, mansard, walkAB, pave, stalls };
+  return { C, pip, area, clean, edges, obb, obbDir, disc, hood, subO, hipO, extStair, gallery, acUnit, rotRect, holed, reveals, slab, lip, railing, glassRail, tower, sign, signBoard, rtu, overrun, roofClutter, gable, mansard, walkAB, pave, stalls };
 }
