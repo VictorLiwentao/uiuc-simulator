@@ -1,0 +1,125 @@
+<!doctype html><html><body><script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+// Rocketbox FBX -> raw arrays for the packer. ?av=<path>,<path>&clips=<path>,...&out=<abs dir>
+import * as THREE from 'three';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+const q = new URLSearchParams(location.search);
+const avs = (q.get('av') || '').split(',').filter(Boolean), clips = (q.get('clips') || '').split(',').filter(Boolean), OUT = q.get('out');
+const mgr = new THREE.LoadingManager(); mgr.setURLModifier(u => /\.(tga|png|jpg|dds)$/i.test(u) ? 'data:,' : u);
+const L = new FBXLoader(mgr);
+const files = {}, out = { avatars: [], clips: [], log: [] };
+const b64 = (ta) => { const u8 = new Uint8Array(ta.buffer, ta.byteOffset, ta.byteLength); let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+const S = 0.01; // cm -> m
+const FACE = /Eye|Brow|Lip|Mouth|Cheek|Caninus|Masseter|Nose|Jaw|Tongue|Eyebrow/;
+
+// ------------------------------------------------------------------ avatars
+for (const f of avs) {
+  const o = await L.loadAsync(f); o.updateMatrixWorld(true);
+  let mesh = null; o.traverse(n => { if (n.isSkinnedMesh) mesh = n; });
+  // every bone node, parents first
+  const nodes = []; o.traverse(n => { if (n.isBone) nodes.push(n); });
+  const skel = mesh.skeleton, sIdx = new Map(skel.bones.map((b, i) => [b, i]));
+  // bind world matrices: from boneInverses for skinned bones, from the node hierarchy for the rest (the root)
+  const bindW = new Map(); let maxDiff = 0;
+  for (const n of nodes) {
+    if (sIdx.has(n)) {
+      const m = skel.boneInverses[sIdx.get(n)].clone().invert(); bindW.set(n, m);
+      const a = n.matrixWorld.elements, b = m.elements; for (let k = 0; k < 16; k++) maxDiff = Math.max(maxDiff, Math.abs(a[k] - b[k]));
+    }
+  }
+  for (const n of nodes) if (!bindW.has(n)) {
+    // a node outside the skeleton: keep its offset to its first skinned child
+    const ch = n.children.find(c => bindW.has(c));
+    bindW.set(n, ch ? bindW.get(ch).clone().multiply(ch.matrix.clone().invert()) : n.matrixWorld.clone());
+  }
+  const bones = nodes.map(n => {
+    const pw = nodes.includes(n.parent) ? bindW.get(n.parent) : new THREE.Matrix4();
+    const local = pw.clone().invert().multiply(bindW.get(n));
+    const t = new THREE.Vector3(), qq = new THREE.Quaternion(), s = new THREE.Vector3(); local.decompose(t, qq, s);
+    return { n: n.name, p: nodes.indexOf(n.parent), t: t.multiplyScalar(S).toArray(), q: qq.toArray(), s: s.toArray(), face: FACE.test(n.name) };
+  });
+  // geometry in bind space, metres; sorted by material; welded
+  let g = mesh.geometry.clone();
+  g.deleteAttribute('color');
+  g.applyMatrix4(mesh.bindMatrix); g.scale(S, S, S);
+  // remap skin indices to our bone order
+  const si = g.attributes.skinIndex, remap = skel.bones.map(b => nodes.indexOf(b));
+  for (let i = 0; i < si.count; i++) for (let k = 0; k < 4; k++) si.setComponent(i, k, remap[si.getComponent(i, k)]);
+  const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).map(m => m.name);
+  const kind = mats.map(n => /opacity|hair/i.test(n) ? 'hair' : /head/i.test(n) ? 'head' : 'body');
+  // per-triangle material, then sort
+  const nt = g.attributes.position.count / 3, triMat = new Int8Array(nt);
+  for (const gr of g.groups) for (let t = gr.start / 3; t < (gr.start + gr.count) / 3; t++) triMat[t] = ['body', 'head', 'hair'].indexOf(kind[gr.materialIndex]);
+  const order = [...Array(nt).keys()].sort((a, b) => triMat[a] - triMat[b]);
+  const sorted = new THREE.BufferGeometry();
+  for (const [name, attr] of Object.entries(g.attributes)) {
+    const isz = attr.itemSize, src = attr.array, dst = new src.constructor(src.length);
+    order.forEach((t, j) => { for (let v = 0; v < 3; v++) for (let k = 0; k < isz; k++) dst[(j * 3 + v) * isz + k] = src[(t * 3 + v) * isz + k]; });
+    sorted.setAttribute(name, new THREE.BufferAttribute(dst, isz, attr.normalized));
+  }
+  const counts = [0, 0, 0]; for (const t of order) counts[triMat[t]]++;
+  // weld only within a material (merging across would join different uv spaces at the same uv)
+  const parts = []; let start = 0;
+  for (let m = 0; m < 3; m++) {
+    const n = counts[m] * 3; if (!n) { parts.push(null); continue; }
+    const sub = new THREE.BufferGeometry();
+    for (const [name, attr] of Object.entries(sorted.attributes)) sub.setAttribute(name, new THREE.BufferAttribute(attr.array.slice(start * attr.itemSize, (start + n) * attr.itemSize), attr.itemSize));
+    start += n; parts.push(mergeVertices(sub, 1e-5));
+  }
+  // concatenate: vertex ranges + index ranges per material
+  const P = [], N = [], U = [], SI = [], SW = [], I = [], groups = [];
+  let vbase = 0;
+  parts.forEach((p, m) => {
+    if (!p) return;
+    const vc = p.attributes.position.count, idx = p.index.array;
+    groups.push({ mat: ['body', 'head', 'hair'][m], start: I.length, count: idx.length, vstart: vbase, vcount: vc });
+    for (let i = 0; i < idx.length; i++) I.push(idx[i] + vbase);
+    P.push(...p.attributes.position.array); N.push(...p.attributes.normal.array); U.push(...p.attributes.uv.array);
+    SI.push(...p.attributes.skinIndex.array); SW.push(...p.attributes.skinWeight.array); vbase += vc;
+  });
+  const uvr = groups.map(gr => { let a = [1e9, 1e9, -1e9, -1e9]; for (let v = gr.vstart; v < gr.vstart + gr.vcount; v++) { a[0] = Math.min(a[0], U[v * 2]); a[1] = Math.min(a[1], U[v * 2 + 1]); a[2] = Math.max(a[2], U[v * 2]); a[3] = Math.max(a[3], U[v * 2 + 1]); } return a.map(x => +x.toFixed(3)); });
+  const id = f.split('/').pop().replace('.fbx', '');
+  const bb = new THREE.Box3().setFromArray(P);
+  const meta = { id, file: f, bones, mats, groups, uvr, verts: vbase, tris: I.length / 3, bbox: [bb.min.toArray(), bb.max.toArray()], bindMaxDiff: maxDiff };
+  files[`${OUT}/${id}.json`] = btoa(JSON.stringify(meta));
+  files[`${OUT}/${id}.pos.f32`] = b64(new Float32Array(P)); files[`${OUT}/${id}.nrm.f32`] = b64(new Float32Array(N)); files[`${OUT}/${id}.uv.f32`] = b64(new Float32Array(U));
+  files[`${OUT}/${id}.si.u8`] = b64(new Uint8Array(SI)); files[`${OUT}/${id}.sw.f32`] = b64(new Float32Array(SW)); files[`${OUT}/${id}.idx.u32`] = b64(new Uint32Array(I));
+  out.avatars.push({ id, verts: vbase, tris: I.length / 3, groups: groups.map(g => [g.mat, g.count / 3, g.vcount]), uvr, bindMaxDiff: +maxDiff.toFixed(5), nb: bones.length, h: +bb.max.y.toFixed(3) });
+  if (!out.ref) out.ref = { bones: bones.map(b => b.n) }; // the first avatar's bone order is the reference
+}
+
+// ------------------------------------------------------------------ clips
+// FK helper on a bone list: world matrices from local TRS
+for (const f of clips) {
+  const o = await L.loadAsync(f); const c = o.animations[0];
+  const nodes = []; o.traverse(n => { if (n.isBone) nodes.push(n); });
+  const names = nodes.map(n => n.name), byName = new Map(nodes.map(n => [n.name, n]));
+  const core = out.ref.bones.filter(n => byName.has(n));
+  const mixer = new THREE.AnimationMixer(o); const act = mixer.clipAction(c); act.play();
+  const fps = 30, dur = c.duration, nf = Math.round(dur * fps);
+  const Q = [], R = [], foot = [], hipsX = [];
+  const v = new THREE.Vector3(), vl = new THREE.Vector3(), vr = new THREE.Vector3(), vp = new THREE.Vector3();
+  for (let i = 0; i <= nf; i++) {
+    mixer.setTime(Math.min(dur, i / fps)); o.updateMatrixWorld(true);
+    // the root in clip space (some clips carry the travel on a helper node above Bip01)
+    const root = byName.get('Bip01'), rq = new THREE.Quaternion(), rp = new THREE.Vector3();
+    root.getWorldQuaternion(rq); root.getWorldPosition(rp);
+    for (const n of core) Q.push(...(n === 'Bip01' ? rq : byName.get(n).quaternion).toArray());
+    R.push(rp.x * S, rp.y * S, rp.z * S);
+    byName.get('Bip01_L_Foot').getWorldPosition(vl); byName.get('Bip01_R_Foot').getWorldPosition(vr); byName.get('Bip01_Pelvis').getWorldPosition(vp);
+    foot.push([vl.x * S, vl.y * S, vl.z * S, vr.x * S, vr.y * S, vr.z * S, vp.x * S, vp.y * S, vp.z * S]);
+    const lt = byName.get('Bip01_L_Thigh').getWorldPosition(new THREE.Vector3()), rt = byName.get('Bip01_R_Thigh').getWorldPosition(new THREE.Vector3());
+    hipsX.push([lt.x - rt.x, lt.z - rt.z]);
+  }
+  const id = f.split('/').pop().replace('.max.fbx', '');
+  const drift = [(R[nf * 3] - R[0]), (R[nf * 3 + 2] - R[2])];
+  // facing: average left-hip direction; forward = left-hip x up (the avatar's bind has L thigh at +x, facing +z)
+  let ax = 0, az = 0; for (const [x, z] of hipsX) { ax += x; az += z; }
+  const yaw = Math.atan2(-az, ax); // rotation about y that brings the hip axis to +x
+  files[`${OUT}/clip_${id}.json`] = btoa(JSON.stringify({ id, core, fps, nf, dur, drift, yaw, foot }));
+  files[`${OUT}/clip_${id}.q.f32`] = b64(new Float32Array(Q)); files[`${OUT}/clip_${id}.r.f32`] = b64(new Float32Array(R));
+  out.clips.push({ id, nf, dur: +dur.toFixed(3), drift: drift.map(x => +x.toFixed(3)), yawDeg: +(yaw * 180 / Math.PI).toFixed(1), core: core.length, missing: out.ref.bones.filter(n => !byName.has(n) && !FACE.test(n)) });
+}
+window.__files = files; window.__out = out; window.__done = true;
+</script></body></html>

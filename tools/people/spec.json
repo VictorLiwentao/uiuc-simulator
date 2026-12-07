@@ -1,0 +1,675 @@
+{
+ "avatars": [
+  {
+   "id": "f01",
+   "src": "Female_Adult_01",
+   "name": "Pink shirt",
+   "sex": "f",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "f03",
+   "src": "Female_Adult_03",
+   "name": "Purple top",
+   "sex": "f",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "f04",
+   "src": "Female_Adult_04",
+   "name": "Leather jacket",
+   "sex": "f",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "f05",
+   "src": "Female_Adult_05",
+   "name": "Pink blazer",
+   "sex": "f",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "f07",
+   "src": "Female_Adult_07",
+   "name": "Brown jacket",
+   "sex": "f",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "f08",
+   "src": "Female_Adult_08",
+   "name": "Grey tee",
+   "sex": "f",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "f09",
+   "src": "Female_Adult_09",
+   "name": "Long cardigan",
+   "sex": "f",
+   "tags": [
+    "staff"
+   ]
+  },
+  {
+   "id": "f11",
+   "src": "Female_Adult_11",
+   "name": "Knit dress",
+   "sex": "f",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "f12",
+   "src": "Female_Adult_12",
+   "name": "Hoodie and shorts",
+   "sex": "f",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "f13",
+   "src": "Female_Adult_13",
+   "name": "Grey vest",
+   "sex": "f",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "f14",
+   "src": "Female_Adult_14",
+   "name": "Wrap cardigan",
+   "sex": "f",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "f15",
+   "src": "Female_Adult_15",
+   "name": "Blue blouse",
+   "sex": "f",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "f17",
+   "src": "Female_Adult_17",
+   "name": "Green tee",
+   "sex": "f",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "f21",
+   "src": "Business_Female_01",
+   "name": "Black suit",
+   "sex": "f",
+   "tags": [
+    "staff"
+   ]
+  },
+  {
+   "id": "f22",
+   "src": "Sports_Female_02",
+   "name": "Tank top",
+   "sex": "f",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "m01",
+   "src": "Male_Adult_01",
+   "name": "Striped polo",
+   "sex": "m",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "m02",
+   "src": "Male_Adult_02",
+   "name": "Beige sweater",
+   "sex": "m",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "m03",
+   "src": "Male_Adult_03",
+   "name": "Tweed jacket",
+   "sex": "m",
+   "tags": [
+    "staff"
+   ]
+  },
+  {
+   "id": "m04",
+   "src": "Male_Adult_04",
+   "name": "Leather jacket",
+   "sex": "m",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "m05",
+   "src": "Male_Adult_05",
+   "name": "Field vest",
+   "sex": "m",
+   "tags": [
+    "staff"
+   ]
+  },
+  {
+   "id": "m06",
+   "src": "Male_Adult_06",
+   "name": "Red henley",
+   "sex": "m",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "m07",
+   "src": "Male_Adult_07",
+   "name": "Grey blazer",
+   "sex": "m",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "m08",
+   "src": "Male_Adult_08",
+   "name": "Blue shirt",
+   "sex": "m",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "m09",
+   "src": "Male_Adult_09",
+   "name": "Black tee",
+   "sex": "m",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "m10",
+   "src": "Male_Adult_10",
+   "name": "Track jacket",
+   "sex": "m",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "m11",
+   "src": "Male_Adult_11",
+   "name": "Dark shirt",
+   "sex": "m",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "m12",
+   "src": "Male_Adult_12",
+   "name": "Denim jacket",
+   "sex": "m",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "m13",
+   "src": "Male_Adult_13",
+   "name": "Argyle sweater",
+   "sex": "m",
+   "tags": [
+    "staff"
+   ]
+  },
+  {
+   "id": "m14",
+   "src": "Male_Adult_14",
+   "name": "Grey shirt",
+   "sex": "m",
+   "tags": [
+    "staff"
+   ]
+  },
+  {
+   "id": "m16",
+   "src": "Male_Adult_16",
+   "name": "Blue tee",
+   "sex": "m",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "m17",
+   "src": "Male_Adult_17",
+   "name": "Windbreaker",
+   "sex": "m",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "m18",
+   "src": "Male_Adult_18",
+   "name": "Grey hoodie",
+   "sex": "m",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "m20",
+   "src": "Male_Adult_20",
+   "name": "Brown hoodie",
+   "sex": "m",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "m21",
+   "src": "Business_Male_01",
+   "name": "Black suit",
+   "sex": "m",
+   "tags": [
+    "staff"
+   ]
+  },
+  {
+   "id": "m22",
+   "src": "Sports_Male_03",
+   "name": "Soccer kit",
+   "sex": "m",
+   "tags": [
+    "student"
+   ]
+  }
+ ],
+ "clips": [
+  {
+   "id": "f_idle",
+   "src": "f_idle_neutral_01",
+   "sex": "f",
+   "kind": "idle",
+   "step": 2
+  },
+  {
+   "id": "f_idle2",
+   "src": "f_idle_neutral_02",
+   "sex": "f",
+   "kind": "idle",
+   "step": 2
+  },
+  {
+   "id": "f_walk",
+   "src": "f_walk_neutral",
+   "sex": "f",
+   "kind": "loco",
+   "loco": true
+  },
+  {
+   "id": "f_walk2",
+   "src": "f_walk_neutral_02",
+   "sex": "f",
+   "kind": "loco",
+   "loco": true
+  },
+  {
+   "id": "f_walk3",
+   "src": "f_walk_neutral_01",
+   "sex": "f",
+   "kind": "loco",
+   "loco": true
+  },
+  {
+   "id": "f_stroll",
+   "src": "f_walk_stroll_01",
+   "sex": "f",
+   "kind": "loco",
+   "loco": true
+  },
+  {
+   "id": "f_fast",
+   "src": "f_walk_fast_01",
+   "sex": "f",
+   "kind": "loco",
+   "loco": true
+  },
+  {
+   "id": "f_jog",
+   "src": "f_run_slow_01",
+   "sex": "f",
+   "kind": "loco",
+   "loco": true
+  },
+  {
+   "id": "f_jog2",
+   "src": "f_run_slow_02",
+   "sex": "f",
+   "kind": "loco",
+   "loco": true
+  },
+  {
+   "id": "f_run",
+   "src": "f_run_neutral",
+   "sex": "f",
+   "kind": "loco",
+   "loco": true
+  },
+  {
+   "id": "f_run2",
+   "src": "f_run_neutral_01",
+   "sex": "f",
+   "kind": "loco",
+   "loco": true
+  },
+  {
+   "id": "f_sprint",
+   "src": "f_run_fast_01",
+   "sex": "f",
+   "kind": "loco",
+   "loco": true
+  },
+  {
+   "id": "f_wave",
+   "src": "f_wave_01",
+   "sex": "f",
+   "kind": "act",
+   "loop": false
+  },
+  {
+   "id": "f_phone",
+   "src": "f_cell_phone_textmessage",
+   "sex": "f",
+   "kind": "act",
+   "step": 2,
+   "to": 14
+  },
+  {
+   "id": "f_talk",
+   "src": "f_gestic_talk_neutral_01",
+   "sex": "f",
+   "kind": "act",
+   "step": 2,
+   "to": 14
+  },
+  {
+   "id": "f_listen",
+   "src": "f_gestic_listen_neutral_01",
+   "sex": "f",
+   "kind": "act",
+   "step": 2,
+   "to": 12
+  },
+  {
+   "id": "f_cheer",
+   "src": "f_cheer_01",
+   "sex": "f",
+   "kind": "act",
+   "step": 2,
+   "to": 8
+  },
+  {
+   "id": "f_sit",
+   "src": "f_sit_chair_idle_neutral_01",
+   "sex": "f",
+   "kind": "act",
+   "step": 2,
+   "to": 14
+  },
+  {
+   "id": "f_umbrella",
+   "src": "f_umbrella_idle_01",
+   "sex": "f",
+   "kind": "act",
+   "step": 2,
+   "to": 10
+  },
+  {
+   "id": "f_music",
+   "src": "f_headphones_idle",
+   "sex": "f",
+   "kind": "act",
+   "step": 2,
+   "to": 12
+  },
+  {
+   "id": "f_dance",
+   "src": "f_dancing_cool",
+   "sex": "f",
+   "kind": "act",
+   "to": 12
+  },
+  {
+   "id": "f_clap",
+   "src": "f_claphands_01",
+   "sex": "f",
+   "kind": "act",
+   "step": 2,
+   "to": 7
+  },
+  {
+   "id": "f_wait",
+   "src": "f_idle_waiting_01",
+   "sex": "f",
+   "kind": "idle",
+   "step": 2,
+   "to": 16
+  },
+  {
+   "id": "f_look",
+   "src": "f_idle_look_around_01",
+   "sex": "f",
+   "kind": "idle",
+   "step": 2
+  },
+  {
+   "id": "m_idle",
+   "src": "m_idle_neutral_01",
+   "sex": "m",
+   "kind": "idle",
+   "step": 2
+  },
+  {
+   "id": "m_idle2",
+   "src": "m_idle_neutral_02",
+   "sex": "m",
+   "kind": "idle",
+   "step": 2
+  },
+  {
+   "id": "m_walk",
+   "src": "m_walk_neutral",
+   "sex": "m",
+   "kind": "loco",
+   "loco": true
+  },
+  {
+   "id": "m_walk2",
+   "src": "m_walk_neutral_02",
+   "sex": "m",
+   "kind": "loco",
+   "loco": true
+  },
+  {
+   "id": "m_walk3",
+   "src": "m_walk_neutral_01",
+   "sex": "m",
+   "kind": "loco",
+   "loco": true
+  },
+  {
+   "id": "m_stroll",
+   "src": "m_walk_stroll_01",
+   "sex": "m",
+   "kind": "loco",
+   "loco": true
+  },
+  {
+   "id": "m_fast",
+   "src": "m_walk_fast_01",
+   "sex": "m",
+   "kind": "loco",
+   "loco": true
+  },
+  {
+   "id": "m_jog",
+   "src": "m_run_slow_01",
+   "sex": "m",
+   "kind": "loco",
+   "loco": true
+  },
+  {
+   "id": "m_jog2",
+   "src": "m_run_slow_02",
+   "sex": "m",
+   "kind": "loco",
+   "loco": true
+  },
+  {
+   "id": "m_run",
+   "src": "m_run_neutral",
+   "sex": "m",
+   "kind": "loco",
+   "loco": true
+  },
+  {
+   "id": "m_run2",
+   "src": "m_run_neutral_01",
+   "sex": "m",
+   "kind": "loco",
+   "loco": true
+  },
+  {
+   "id": "m_sprint",
+   "src": "m_run_fast_01",
+   "sex": "m",
+   "kind": "loco",
+   "loco": true
+  },
+  {
+   "id": "m_wave",
+   "src": "m_wave_01",
+   "sex": "m",
+   "kind": "act",
+   "loop": false
+  },
+  {
+   "id": "m_phone",
+   "src": "m_cell_phone_textmessage",
+   "sex": "m",
+   "kind": "act",
+   "step": 2,
+   "to": 14
+  },
+  {
+   "id": "m_talk",
+   "src": "m_gestic_talk_neutral_01",
+   "sex": "m",
+   "kind": "act",
+   "step": 2,
+   "to": 14
+  },
+  {
+   "id": "m_listen",
+   "src": "m_gestic_listen_neutral_01",
+   "sex": "m",
+   "kind": "act",
+   "step": 2,
+   "to": 12
+  },
+  {
+   "id": "m_cheer",
+   "src": "m_cheer_01",
+   "sex": "m",
+   "kind": "act",
+   "step": 2,
+   "to": 8
+  },
+  {
+   "id": "m_sit",
+   "src": "m_sit_chair_idle_neutral_01",
+   "sex": "m",
+   "kind": "act",
+   "step": 2,
+   "to": 14
+  },
+  {
+   "id": "m_umbrella",
+   "src": "m_umbrella_idle_01",
+   "sex": "m",
+   "kind": "act",
+   "step": 2,
+   "to": 10
+  },
+  {
+   "id": "m_music",
+   "src": "m_headphones_idle",
+   "sex": "m",
+   "kind": "act",
+   "step": 2,
+   "to": 12
+  },
+  {
+   "id": "m_dance",
+   "src": "m_dancing_cool",
+   "sex": "m",
+   "kind": "act",
+   "to": 12
+  },
+  {
+   "id": "m_clap",
+   "src": "m_claphands_01",
+   "sex": "m",
+   "kind": "act",
+   "step": 2,
+   "to": 7
+  },
+  {
+   "id": "m_wait",
+   "src": "m_idle_waiting_01",
+   "sex": "m",
+   "kind": "idle",
+   "step": 2,
+   "to": 16
+  },
+  {
+   "id": "m_look",
+   "src": "m_idle_look_around_01",
+   "sex": "m",
+   "kind": "idle",
+   "step": 2
+  }
+ ]
+}

@@ -4,7 +4,8 @@ import { MODES as WX_MODES } from './weather.js';
 import { escapeHTML } from './multiplayer.js';
 import { GameMenu } from './menu.js';
 import { isTouch } from './config.js';
-import { LOOKS, saveLook } from './player.js';
+import { LOOKS, LOOK_NAMES, saveLook, randomLook, Character } from './people.js';
+import { peopleNow, preparePerson, avatarFor } from './avatars.js';
 import { ring } from './data.js';
 import { Collision } from './collision.js';
 
@@ -49,6 +50,25 @@ const CSS = `
 .chip.on { opacity: 1; border-color: var(--gold); }
 .sw { width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgba(244,234,216,0.35); }
 .sw.on { outline: 2px solid var(--gold); outline-offset: 2px; }
+.custom .ctabs { margin: 14px 0 6px; }
+.custom .cpage { min-height: 15em; }
+.custom .cpage .row { align-items: flex-start; }
+.custom .cpage .row .opts { max-width: 78%; }
+body:has(.modal.custom) #banner, body:has(.modal.custom) #toasts, body:has(.modal.custom) #soc-card { visibility: hidden; } /* nothing over you while you dress */
+@media (max-width: 700px) and (orientation: portrait) {
+  .modal.custom { align-items: flex-end; }
+  .modal.custom .panel { margin: 0 0 calc(8px + var(--sab)) 0 !important; max-height: 52vh; padding: 16px 18px; }
+  .modal.custom h2, .modal.custom h2 + .rule { display: none; }
+  .modal.custom .cpage { min-height: 0; }
+  .modal.custom .row { margin: 9px 0; gap: 10px; }
+}
+.custom .faces { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; width: 430px; max-width: 100%; max-height: clamp(150px, calc(100vh - 450px), 345px); overflow-y: auto; padding: 3px; margin: 4px 0; scrollbar-width: thin; }
+.custom .face { aspect-ratio: 128 / 150; padding: 0; border-radius: 10px; border: 2px solid rgba(244,234,216,0.16); cursor: pointer;
+  background: var(--faces) 0 0 / calc(var(--fcols) * 100%) calc(var(--frows) * 100%) no-repeat; transition: transform .12s, border-color .12s; }
+.custom .face:hover { transform: scale(1.05); border-color: rgba(244,234,216,0.5); }
+.custom .face.on { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(201,163,92,0.35); }
+.custom .who { text-align: center; font-size: 15px; letter-spacing: 0.05em; opacity: 0.85; min-height: 1.3em; margin-top: 4px; }
+@media (max-width: 700px) and (orientation: portrait) { .modal.custom .faces { max-height: 21vh; gap: 6px; } .modal.custom .ctabs { margin: 8px 0 4px; } }
 input[type=range] { accent-color: #c9a35c; width: 180px; }
 .close { margin-top: 14px; font-size: 18px; opacity: 0.8; letter-spacing: 0.06em; }
 .close:hover { opacity: 1; }
@@ -383,29 +403,80 @@ export class HUD {
     const curtain = document.getElementById('curtain'); const wasTitle = !curtain.classList.contains('gone');
     if (wasTitle) curtain.style.opacity = 0;
     this.custT = 0;
-    const sw = (key) => `<div class="opts" data-key="${key}">${LOOKS[key].map((c, i) => `<button class="sw ${L[key] === i ? 'on' : ''}" style="background:${c}" data-i="${i}"></button>`).join('')}</div>`;
-    const ch2 = (key, names) => `<div class="opts" data-key="${key}">${names.map((n, i) => `<button class="chip ${L[key] === i ? 'on' : ''}" data-i="${i}">${n}</button>`).join('')}</div>`;
+    const ix = peopleNow();
+    if (ix && !Character.stylised) return this.customPeople(ix, ch, L, prevState, curtain, wasTitle);
+    const sw = (key) => `<div class="opts" data-key="${key}">${LOOKS[key].map((c, i) => `<button class="sw ${L[key] === i ? 'on' : ''}" style="background:${c}" data-i="${i}" aria-label="${key} ${i + 1}"></button>`).join('')}</div>`;
+    const ch2 = (key) => `<div class="opts" data-key="${key}">${LOOK_NAMES[key].map((n, i) => `<button class="chip ${L[key] === i ? 'on' : ''}" data-i="${i}">${n}</button>`).join('')}</div>`;
+    // three short pages instead of one long list, so it fits beside the character (and on a phone)
     const m = this.modal(`<h2>Dress for class</h2><div class="rule"></div>
       <div class="row">Name <input id="c-name" maxlength="18" autocomplete="off" spellcheck="false" value="${escapeHTML(g.mp.name)}"></div>
-      <div class="row">Skin ${sw('skin')}</div>
-      <div class="row">Hair ${sw('hair')}</div>
-      <div class="row">Hair style ${ch2('hairStyle', ['Short', 'Long', 'Bun', 'Cap'])}</div>
-      <div class="row">Top ${ch2('style', ['Hoodie', 'Tee', 'Blazer'])}</div>
-      <div class="row">Colour ${sw('top')}</div>
-      <div class="row">Trousers ${sw('bottom')}</div>
-      <div class="row">Backpack <div class="opts" data-key="backpack"><button class="chip ${L.backpack ? 'on' : ''}" data-i="1">On</button><button class="chip ${!L.backpack ? 'on' : ''}" data-i="0">Off</button></div></div>`,
+      <div class="row ctabs"><div class="opts tabs"><button class="chip on" data-p="look">Look</button><button class="chip" data-p="clothes">Clothes</button><button class="chip" data-p="extras">Extras</button></div><button class="chip" id="c-shuffle" title="A random outfit">Shuffle</button></div>
+      <div class="cpage" data-p="look">
+        <div class="row">Skin ${sw('skin')}</div>
+        <div class="row">Body ${ch2('body')}</div>
+        <div class="row">Face ${ch2('face')}</div>
+        <div class="row">Hair ${sw('hair')}</div>
+        <div class="row">Hair style ${ch2('hairStyle')}</div>
+      </div>
+      <div class="cpage" data-p="clothes" hidden>
+        <div class="row">Top ${ch2('style')}</div>
+        <div class="row">Colour ${sw('top')}</div>
+        <div class="row">Bottoms ${ch2('lower')}</div>
+        <div class="row">Colour ${sw('bottom')}</div>
+        <div class="row">Shoes ${sw('shoes')}</div>
+      </div>
+      <div class="cpage" data-p="extras" hidden>
+        <div class="row">Wear ${ch2('extra')}</div>
+        <div class="row">Bag ${ch2('bag')}</div>
+      </div>`,
       () => { g.state = prevState === 'custom' ? 'title' : prevState; if (wasTitle) curtain.style.opacity = ''; saveLook(ch.look); g.mp.setName(m.querySelector('#c-name').value); g.mp.profileChanged(); });
-    m.style.justifyContent = 'flex-end'; m.style.background = 'transparent'; m.querySelector('.panel').style.marginRight = '4vw';
-    m.querySelectorAll('.opts').forEach(o => o.querySelectorAll('button').forEach(b => b.onclick = () => {
-      o.querySelectorAll('button').forEach(x => x.classList.remove('on')); b.classList.add('on');
-      const k = o.dataset.key; L[k] = k === 'backpack' ? b.dataset.i === '1' : +b.dataset.i; ch.setLook({ ...L });
-    }));
+    m.classList.add('custom'); m.style.justifyContent = 'flex-end'; m.style.background = 'transparent'; m.querySelector('.panel').style.marginRight = '4vw';
+    const mark = () => m.querySelectorAll('.cpage .opts').forEach(o => o.querySelectorAll('button').forEach(b => b.classList.toggle('on', L[o.dataset.key] === +b.dataset.i)));
+    const apply = () => { ch.setLook({ ...L }); Object.assign(L, ch.look); mark(); };
+    m.querySelectorAll('.cpage .opts').forEach(o => o.querySelectorAll('button').forEach(b => b.onclick = () => { L[o.dataset.key] = +b.dataset.i; apply(); }));
+    m.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+      m.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+      m.querySelectorAll('.cpage').forEach(pg => { pg.hidden = pg.dataset.p !== b.dataset.p; });
+    });
+    m.querySelector('#c-shuffle').onclick = () => { Object.assign(L, randomLook()); apply(); };
+  }
+  // The person picker: everyone in the game (portraits rendered in the game itself), filtered to women or men, or
+  // someone at random. A new person appears once their textures are in, so they never show half-dressed.
+  customPeople(ix, ch, L, prevState, curtain, wasTitle) {
+    const g = this.g, base = window.__PEOPLE || './data/people/', cols = 9, rows = Math.ceil(ix.avatars.length / cols);
+    const face = (a, i) => `<button class="face" data-id="${a.id}" data-sex="${a.sex}" aria-label="${escapeHTML(a.name)}" title="${escapeHTML(a.name)}" style="background-position:${(i % cols) / (cols - 1) * 100}% ${Math.floor(i / cols) / Math.max(1, rows - 1) * 100}%"></button>`;
+    const m = this.modal(`<h2>Who are you today?</h2><div class="rule"></div>
+      <div class="row">Name <input id="c-name" maxlength="18" autocomplete="off" spellcheck="false" value="${escapeHTML(g.mp.name)}"></div>
+      <div class="row ctabs"><div class="opts tabs"><button class="chip on" data-f="">All</button><button class="chip" data-f="f">Women</button><button class="chip" data-f="m">Men</button></div><button class="chip" id="c-shuffle" title="Someone at random">Shuffle</button></div>
+      <div class="faces" style="--faces:url('${base}faces.webp');--fcols:${cols};--frows:${rows}">${ix.avatars.map(face).join('')}</div>
+      <div class="who" id="c-who"></div>`,
+      () => { g.state = prevState === 'custom' ? 'title' : prevState; if (wasTitle) curtain.style.opacity = ''; saveLook(ch.look); g.mp.setName(m.querySelector('#c-name').value); g.mp.profileChanged(); });
+    m.classList.add('custom'); m.style.justifyContent = 'flex-end'; m.style.background = 'transparent'; m.querySelector('.panel').style.marginRight = '4vw';
+    let want = ch.avatar || avatarFor(L, ix);
+    const faces = [...m.querySelectorAll('.face')];
+    const mark = () => { faces.forEach(b => b.classList.toggle('on', b.dataset.id === want)); const a = ix.byId.get(want); m.querySelector('#c-who').textContent = a ? a.name : ''; };
+    const choose = (id) => {
+      want = id; mark();
+      preparePerson(id, true).then(() => { if (want !== id) return; L.av = id; L.body = ix.byId.get(id).sex === 'f' ? 0 : 1; ch.setLook({ ...L }); }, (e) => console.warn('person ' + id, e));
+    };
+    faces.forEach(b => b.onclick = () => choose(b.dataset.id));
+    m.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+      m.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+      faces.forEach(x => { x.hidden = !!b.dataset.f && x.dataset.sex !== b.dataset.f; });
+    });
+    m.querySelector('#c-shuffle').onclick = () => {
+      const pool = faces.filter(x => !x.hidden && x.dataset.id !== want); if (!pool.length) return;
+      const b = pool[Math.floor(Math.random() * pool.length)]; choose(b.dataset.id); b.scrollIntoView({ block: 'nearest' });
+    };
+    mark();
+    const on = faces.find(b => b.dataset.id === want); if (on) on.scrollIntoView({ block: 'nearest' });
   }
   customCamera(dt) {
     const p = this.g.player, cam = this.g.camera; this.custT += dt;
-    const f = p.facing, d = 2.6;
-    cam.position.set(p.pos.x + Math.sin(f) * d - Math.cos(f) * 0.9, 1.45, p.pos.z - Math.cos(f) * d - Math.sin(f) * 0.9);
-    cam.lookAt(p.pos.x - Math.cos(f) * 0.75, 1.05, p.pos.z - Math.sin(f) * 0.75);
+    const f = p.facing, tall = innerWidth < 700 && innerHeight > innerWidth; // phone held upright: the panel is below, you above it
+    const d = tall ? 3.3 : 2.6, side = tall ? 0 : 0.9, aim = tall ? 0 : 0.75;
+    cam.position.set(p.pos.x + Math.sin(f) * d - Math.cos(f) * side, tall ? 1.2 : 1.45, p.pos.z - Math.cos(f) * d - Math.sin(f) * side);
+    cam.lookAt(p.pos.x - Math.cos(f) * aim, tall ? 0.45 : 1.05, p.pos.z - Math.sin(f) * aim);
     p.char.pose(0, 0, this.custT);
     p.obj.position.copy(p.pos); p.obj.rotation.y = Math.PI - f;
   }

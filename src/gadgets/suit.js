@@ -34,10 +34,10 @@ function textures() {
   // Boosted: a deeper navy weave with glowing orange circuit lines (pinstripe pairs with ticks), as colour and glow maps
   const BC = document.createElement('canvas'), BL = document.createElement('canvas'); BC.width = BC.height = BL.width = BL.height = N;
   const bc = BC.getContext('2d'), bl = BL.getContext('2d');
-  bc.drawImage(col, 0, 0); bc.fillStyle = 'rgba(4,8,22,0.38)'; bc.fillRect(0, 0, N, N);
+  bc.drawImage(col, 0, 0); bc.fillStyle = 'rgba(4,8,22,0.5)'; bc.fillRect(0, 0, N, N);
   bl.fillStyle = '#000'; bl.fillRect(0, 0, N, N);
   for (const ctx of [bc, bl]) {
-    ctx.strokeStyle = ctx === bl ? '#ffffff' : '#ff8a3a'; ctx.lineWidth = 1.6;
+    ctx.strokeStyle = ctx === bl ? '#ffffff' : '#ff8a3a'; ctx.lineWidth = 3;
     for (let x = 14; x < N; x += 64) for (const dx of [0, 6]) { ctx.beginPath(); ctx.moveTo(x + dx, 0); ctx.lineTo(x + dx, N); ctx.stroke(); }
     for (let y = 10; y < N; y += 32) { ctx.beginPath(); ctx.moveTo(14, y); ctx.lineTo(28, y); ctx.moveTo(78, y + 16); ctx.lineTo(92, y + 16); ctx.stroke(); }
   }
@@ -46,16 +46,62 @@ function textures() {
   return (_tex = { map, bump, emb, mapB, glowB });
 }
 
+// Boosted energy: one set of uniforms for every Boosted material (Gadgets.update runs the clock and fades it in once the
+// suit has swept on). uBT: time; uBK: 0..1 strength
+export const BOOST = { uBT: { value: 0 }, uBK: { value: 0 }, uBCol: { value: new THREE.Color('#ff7a1a') } };
+// the suit itself glows: a hot rim round the silhouette and rings of light running up the body, over its own glow map
+function boostGlow(m, rim, band) {
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, BOOST);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vBY;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBY = (modelMatrix * vec4(transformed, 1.0)).y;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vBY; uniform float uBT, uBK; uniform vec3 uBCol;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+float bFace = clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+float bRing = smoothstep(0.94, 1.0, sin(vBY * 6.0 - uBT * 6.5));
+totalEmissiveRadiance += uBCol * uBK * (${rim.toFixed(2)} * pow(1.0 - bFace, 3.5) + ${band.toFixed(2)} * bRing);
+totalEmissiveRadiance *= 1.0 + 0.18 * uBK * sin(uBT * 9.0);`);
+  };
+  m.customProgramCacheKey = () => '|boostGlow';
+  return m;
+}
+// the aura: a shell just outside each part of the body, brightest at the silhouette, added on top (any quality; bloom on
+// High makes it bloom further)
+let _aura = null;
+export function auraMaterial() {
+  if (_aura) return _aura;
+  return (_aura = new THREE.ShaderMaterial({
+    uniforms: BOOST, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false,
+    vertexShader: `varying vec3 vN, vV; varying float vY; uniform float uBT;
+      void main() {
+        vec3 p = position + normal * 0.016;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        vN = normalize(normalMatrix * normal); vV = -mv.xyz; vY = (modelMatrix * vec4(p, 1.0)).y;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `varying vec3 vN, vV; varying float vY; uniform float uBT, uBK; uniform vec3 uBCol;
+      void main() {
+        float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+        float ring = smoothstep(0.94, 1.0, sin(vY * 6.0 - uBT * 6.5));
+        float k = (pow(f, 3.2) * 2.3 + ring * 0.5 * pow(f, 1.5)) * uBK * (0.85 + 0.15 * sin(uBT * 11.0));
+        if (k < 0.004) discard;
+        gl_FragColor = vec4(mix(uBCol, vec3(1.0, 0.86, 0.55), pow(f, 4.0) * 0.6) * k, 1.0);
+      }`,
+  }));
+}
+
 function mats(boost) {
   const T = textures();
   if (boost) return {
-    navy: fogify(new THREE.MeshStandardMaterial({ color: '#ffffff', map: T.mapB, bumpMap: T.bump, bumpScale: 0.35, emissive: '#ff6a10', emissiveMap: T.glowB, emissiveIntensity: 1.1, roughness: 0.45, metalness: 0.2 })),
-    orange: fogify(new THREE.MeshStandardMaterial({ color: '#ff7414', emissive: '#ff5200', emissiveIntensity: 0.55, roughness: 0.32, metalness: 0.2 })),
-    dark: fogify(new THREE.MeshStandardMaterial({ color: '#0b1022', roughness: 0.5, metalness: 0.3 })),
-    lens: fogify(new THREE.MeshStandardMaterial({ color: '#ffe2b0', emissive: '#ffa53a', emissiveIntensity: 1.3, roughness: 0.15, metalness: 0.1 })),
-    steel: fogify(new THREE.MeshStandardMaterial({ color: '#e0b764', roughness: 0.25, metalness: 0.9 })),
-    glow: new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff8a2a').multiplyScalar(2.4), toneMapped: false }),
-    emb: fogify(new THREE.MeshStandardMaterial({ map: T.emb, transparent: true, emissive: '#ff6a10', emissiveMap: T.emb, emissiveIntensity: 0.35, roughness: 0.4, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2 })),
+    navy: boostGlow(fogify(new THREE.MeshStandardMaterial({ color: '#ffffff', map: T.mapB, bumpMap: T.bump, bumpScale: 0.2, emissive: '#ff6a10', emissiveMap: T.glowB, emissiveIntensity: 3.0, roughness: 0.16, metalness: 0.6 })), 1.1, 1.6),
+    orange: boostGlow(fogify(new THREE.MeshStandardMaterial({ color: '#ff8a2a', emissive: '#ff5a00', emissiveIntensity: 1.3, roughness: 0.16, metalness: 0.4 })), 0.8, 1.2),
+    dark: fogify(new THREE.MeshStandardMaterial({ color: '#0b1022', roughness: 0.25, metalness: 0.6 })),
+    lens: fogify(new THREE.MeshStandardMaterial({ color: '#fff2d6', emissive: '#ffb34a', emissiveIntensity: 3.2, roughness: 0.1, metalness: 0.1 })),
+    steel: fogify(new THREE.MeshStandardMaterial({ color: '#f0c46a', emissive: '#ff8a2a', emissiveIntensity: 0.35, roughness: 0.15, metalness: 0.95 })),
+    glow: new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff9a3a').multiplyScalar(3.4), toneMapped: false }),
+    emb: fogify(new THREE.MeshStandardMaterial({ map: T.emb, transparent: true, emissive: '#ff6a10', emissiveMap: T.emb, emissiveIntensity: 1.1, roughness: 0.3, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2 })),
   };
   return {
     navy: fogify(new THREE.MeshStandardMaterial({ color: '#ffffff', map: T.map, bumpMap: T.bump, bumpScale: 0.35, roughness: 0.55, metalness: 0.12 })),
@@ -84,7 +130,7 @@ function ext(bone, y, axis, sign, def) {
 }
 
 export class Suit {
-  constructor() { this.on = false; this.saved = []; this.added = []; this.M = null; this.char = null; }
+  constructor() { this.on = false; this.saved = []; this.added = []; this.auras = []; this.M = null; this.char = null; }
   // both looks' materials, made ahead (the game compiles their shaders while it loads; see Gadgets.warm)
   warm() { this.M = this.M || mats(false); this.MB = this.MB || mats(true); return [...Object.values(this.M), ...Object.values(this.MB)]; }
   under(o, root) { for (let p = o; p; p = p.parent) if (p === root) return true; return false; }
@@ -98,7 +144,7 @@ export class Suit {
     this.rebuilt = false;
     if (char.build && char.look) {
       const real = char.look;
-      char.look = { ...real, bag: 0, backpack: false, style: 1, lower: 4, extra: 0 };
+      char.look = { ...real, bag: 0, backpack: false, style: 1, lower: 4, extra: 0, suit: 1 };   // suit: the stylised figure
       this.rebuilding = true; try { char.build(); } finally { char.look = real; this.rebuilding = false; }
       this.rebuilt = true;
     }
@@ -146,9 +192,17 @@ export class Suit {
       for (const a of char.arms) { const cap = add(a.sh, new THREE.Mesh(new THREE.SphereGeometry(0.062, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.orange)); cap.position.set(a.s * 0.012, 0.01, 0); cap.scale.set(1.05, 0.7, 1.05); }
     }
     for (const l of char.legs) { const lx = Math.abs(ext(l.hip, -0.2, 'x', l.s, l.s * 0.07)); const st = add(l.hip, new THREE.Mesh(new THREE.CapsuleGeometry(0.013, 0.3, 3, 6), M.orange)); st.position.set(l.s * (lx + 0.001), -0.21, 0); }
+    if (boosted) {   // the aura over the whole figure: every visible body part and the mask
+      const A = auraMaterial(), body = [];
+      char.root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && o.visible && (o.material === M.navy || o.material === M.orange || o.material === M.dark) && !(lamp && this.under(o, lamp))) body.push(o); });
+      body.push(mask);
+      for (const o of body) { const a = new THREE.Mesh(o.geometry, A); a.castShadow = false; a.receiveShadow = false; a.renderOrder = 6; a.name = 'suit-aura'; o.add(a); this.auras.push(a); }
+    }
     this.on = true;
   }
   undress() {
+    for (const a of this.auras) a.parent && a.parent.remove(a);   // (they share the body's geometry: nothing to free)
+    this.auras = [];
     for (const [o, m, v] of this.saved) { o.material = m; o.visible = v; }
     for (const m of this.added) { m.parent && m.parent.remove(m); m.geometry.dispose(); }
     const ch = this.char, rebuilt = this.rebuilt;

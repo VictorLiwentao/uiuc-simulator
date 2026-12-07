@@ -10,6 +10,7 @@ import { Input } from './input.js';
 import { Player } from './player.js';
 import { CameraRig } from './camera.js';
 import { initialQuality, AutoScaler, PRESETS } from './quality.js';
+import { setPeopleQuality, peopleIndex } from './avatars.js';
 import { SPAWN, isTouch, params, proj, unproj } from './config.js';
 import { buildProps } from './props.js';
 import { HUD } from './hud.js';
@@ -65,6 +66,7 @@ function releaseLandmarkArrays(list, T) {
 async function boot() {
   const canvas = document.getElementById('gl');
   const quality = initialQuality();
+  setPeopleQuality(quality); peopleIndex().catch((e) => console.warn('people:', e)); // the people load alongside the world
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.aa, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('snap') });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;

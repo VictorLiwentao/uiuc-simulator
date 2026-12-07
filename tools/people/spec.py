@@ -1,0 +1,41 @@
+# python3 -I tools/people/spec.py [tools/people/spec.json] : who is in the game (id, Rocketbox source, outfit name) and which clips
+import json, sys
+W = [('f01','Female_Adult_01','Pink shirt','s'),('f03','Female_Adult_03','Purple top','s'),('f04','Female_Adult_04','Leather jacket','s'),('f05','Female_Adult_05','Pink blazer','s'),
+     ('f07','Female_Adult_07','Brown jacket','s'),('f08','Female_Adult_08','Grey tee','s'),('f09','Female_Adult_09','Long cardigan','t'),
+     ('f11','Female_Adult_11','Knit dress','s'),('f12','Female_Adult_12','Hoodie and shorts','s'),('f13','Female_Adult_13','Grey vest','s'),('f14','Female_Adult_14','Wrap cardigan','s'),
+     ('f15','Female_Adult_15','Blue blouse','s'),('f17','Female_Adult_17','Green tee','s'),('f21','Business_Female_01','Black suit','t'),('f22','Sports_Female_02','Tank top','s')]
+M = [('m01','Male_Adult_01','Striped polo','s'),('m02','Male_Adult_02','Beige sweater','s'),('m03','Male_Adult_03','Tweed jacket','t'),('m04','Male_Adult_04','Leather jacket','s'),
+     ('m05','Male_Adult_05','Field vest','t'),('m06','Male_Adult_06','Red henley','s'),('m07','Male_Adult_07','Grey blazer','s'),('m08','Male_Adult_08','Blue shirt','s'),
+     ('m09','Male_Adult_09','Black tee','s'),('m10','Male_Adult_10','Track jacket','s'),('m11','Male_Adult_11','Dark shirt','s'),('m12','Male_Adult_12','Denim jacket','s'),
+     ('m13','Male_Adult_13','Argyle sweater','t'),('m14','Male_Adult_14','Grey shirt','t'),('m16','Male_Adult_16','Blue tee','s'),('m17','Male_Adult_17','Windbreaker','s'),
+     ('m18','Male_Adult_18','Grey hoodie','s'),('m20','Male_Adult_20','Brown hoodie','s'),('m21','Business_Male_01','Black suit','t'),('m22','Sports_Male_03','Soccer kit','s')]
+av = [{'id': i, 'src': s, 'name': n, 'sex': i[0], 'tags': ['student' if t == 's' else 'staff']} for (i, s, n, t) in W + M]
+C = []
+for s in 'fm':
+    L = lambda id, src, kind, **k: C.append({'id': f'{s}_{id}', 'src': f'{s}_{src}', 'sex': s, 'kind': kind, **k})
+    L('idle', 'idle_neutral_01', 'idle', step=2)
+    L('idle2', 'idle_neutral_02', 'idle', step=2)
+    L('walk', 'walk_neutral', 'loco', loco=True)
+    L('walk2', 'walk_neutral_02', 'loco', loco=True)
+    L('walk3', 'walk_neutral_01', 'loco', loco=True)
+    L('stroll', 'walk_stroll_01', 'loco', loco=True)
+    L('fast', 'walk_fast_01', 'loco', loco=True)
+    L('jog', 'run_slow_01', 'loco', loco=True)
+    L('jog2', 'run_slow_02', 'loco', loco=True)
+    L('run', 'run_neutral', 'loco', loco=True)
+    L('run2', 'run_neutral_01', 'loco', loco=True)
+    L('sprint', 'run_fast_01', 'loco', loco=True)
+    L('wave', 'wave_01', 'act', loop=False)
+    L('phone', 'cell_phone_textmessage', 'act', step=2, to=14)
+    L('talk', 'gestic_talk_neutral_01', 'act', step=2, to=14)
+    L('listen', 'gestic_listen_neutral_01', 'act', step=2, to=12)
+    L('cheer', 'cheer_01', 'act', step=2, to=8)
+    L('sit', 'sit_chair_idle_neutral_01', 'act', step=2, to=14)
+    L('umbrella', 'umbrella_idle_01', 'act', step=2, to=10)
+    L('music', 'headphones_idle', 'act', step=2, to=12)
+    L('dance', 'dancing_cool', 'act', to=12)
+    L('clap', 'claphands_01', 'act', step=2, to=7)
+    L('wait', 'idle_waiting_01', 'idle', step=2, to=16)
+    L('look', 'idle_look_around_01', 'idle', step=2)
+json.dump({'avatars': av, 'clips': C}, open(sys.argv[1] if len(sys.argv) > 1 else 'tools/people/spec.json', 'w'), indent=1)
+print(len(av), 'avatars', len(C), 'clips')

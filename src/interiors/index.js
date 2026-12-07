@@ -175,7 +175,7 @@ export class Interiors {
   // forget a built interior (after a flag changes what it should contain); it is rebuilt on the next visit
   invalidate(key) { const it = this.cache.get(key); if (!it || (this.inside && this.inside.it === it)) return false; this.dispose(it); this.cache.delete(key); return true; }
   dispose(it) {
-    it.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) { if (m.map && !m.map.userData.shared) m.map.dispose(); m.dispose(); } } });
+    it.root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) { if (m.userData.shared) continue; if (m.map && !m.map.userData.shared) m.map.dispose(); m.dispose(); } } if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); });
     for (const n of it.npcs) n.ch.root.traverse(o => { if (o.geometry) o.geometry.dispose(); });
   }
 
@@ -338,7 +338,7 @@ export class Interiors {
         const want = Math.atan2(b[0] - a[0], b[1] - a[1]);
         let dr = want - p.holder.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); p.holder.rotation.y += dr * Math.min(1, dt * 6);
         p.walkPh = (p.walkPh || 0) + dt * d.speed / 1.45 * Math.PI * 2;
-        ch.pose(p.walkPh, Math.min(1, d.speed / 1.4), t);
+        ch.pose(p.walkPh, ch.isAvatar ? d.speed / 3 : Math.min(1, d.speed / 1.4), t); // (the people's speed scale: 1 = 3 m/s)
         break;
       }
       default: ch.pose(0, 0, t + p.ph); ch.head.rotation.y = Math.sin(t * 0.4 + p.ph) * 0.4;

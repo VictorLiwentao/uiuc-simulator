@@ -4,16 +4,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fogify, U } from './env.js';
 import { Collision } from './collision.js';
-
-export const LOOKS = {
-  skin: ['#f1c9a5', '#e0ac85', '#c68b62', '#9a6643', '#6e4630', '#4a2f22'],
-  hair: ['#1d1611', '#3b2618', '#6b4426', '#a8763f', '#d8b779', '#8c2f1c', '#e8e2d8'],
-  top: ['#ff5f05', '#13294b', '#f4ead8', '#2f5d3a', '#7a1f2b', '#4a4f57', '#c9a35c'],
-  bottom: ['#2c3a55', '#1c1c1f', '#6b5b45', '#4a4f57', '#a89b80'],
-  style: ['hoodie', 'tee', 'blazer'],
-  hairStyle: ['short', 'long', 'bun', 'cap'],
-};
-const DEFAULT_LOOK = { skin: 1, hair: 1, top: 0, bottom: 0, style: 0, hairStyle: 0, backpack: true };
+import { Character, loadLook } from './people.js';
+// The people themselves (looks, the Character rig, the crowd) live in people.js; re-exported for older imports.
+export { Character, LOOKS, loadLook, saveLook } from './people.js';
 
 function mat(hex, rough = 0.8, metal = 0) { return fogify(new THREE.MeshStandardMaterial({ color: new THREE.Color(hex), roughness: rough, metalness: metal })); }
 
@@ -33,108 +26,13 @@ export function lampLens(r) {
 // the small black housing behind a lens: a short cylinder along z
 function lampHousing(r, len, m) { const g = new THREE.CylinderGeometry(r, r * 1.08, len, 12); g.rotateX(Math.PI / 2); return new THREE.Mesh(g, m); }
 
-export function loadLook() {
-  try { return { ...DEFAULT_LOOK, ...JSON.parse(localStorage.getItem('uiuc.look') || '{}') }; } catch { return { ...DEFAULT_LOOK }; }
-}
-export function saveLook(l) { localStorage.setItem('uiuc.look', JSON.stringify(l)); }
-
-export class Character {
-  constructor(look = loadLook()) {
-    this.root = new THREE.Group(); this.root.name = 'player';
-    this.look = look;
-    this.build();
-  }
-  build() {
-    if (this.body) this.root.remove(this.body);
-    const L = this.look;
-    const skin = mat(LOOKS.skin[L.skin], 0.6), hair = mat(LOOKS.hair[L.hair], 0.7), top = mat(LOOKS.top[L.top], 0.85);
-    const bottom = mat(LOOKS.bottom[L.bottom], 0.9), shoe = mat('#e9e6df', 0.7), sole = mat('#2a2a2a', 0.9);
-    const B = this.body = new THREE.Group();
-    const cap = (r, h, m) => { const g = new THREE.CapsuleGeometry(r, h, 4, 10); const me = new THREE.Mesh(g, m); me.castShadow = true; return me; };
-    // hips + torso
-    this.hips = new THREE.Group(); this.hips.position.y = 0.95; B.add(this.hips);
-    const pelvis = cap(0.15, 0.08, bottom); pelvis.scale.set(1.15, 1, 0.8); this.hips.add(pelvis);
-    this.chest = new THREE.Group(); this.chest.position.y = 0.08; this.hips.add(this.chest);
-    const torso = cap(0.17, 0.36, top); torso.position.y = 0.26; torso.scale.set(1.12, 1, 0.72); this.chest.add(torso);
-    if (LOOKS.style[L.style] === 'hoodie') { const hood = cap(0.13, 0.04, top); hood.position.set(0, 0.5, -0.1); hood.scale.set(1.3, 0.8, 0.8); this.chest.add(hood); }
-    if (LOOKS.style[L.style] === 'blazer') { const lap = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.25, 0.02), mat('#f4ead8', 0.8)); lap.position.set(0, 0.36, 0.12); this.chest.add(lap); }
-    // neck + head
-    const neck = cap(0.055, 0.06, skin); neck.position.y = 0.55; this.chest.add(neck);
-    this.head = new THREE.Group(); this.head.position.y = 0.7; this.chest.add(this.head);
-    const skull = new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 14), skin); skull.scale.set(0.95, 1.08, 1.0); skull.castShadow = true; this.head.add(skull);
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.04, 6), skin); nose.rotation.x = Math.PI / 2; nose.position.set(0, -0.005, 0.115); this.head.add(nose);
-    for (const s of [-1, 1]) { const eye = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), mat('#1a1410', 0.3)); eye.position.set(0.04 * s, 0.025, 0.1); this.head.add(eye); }
-    const hs = LOOKS.hairStyle[L.hairStyle];
-    const hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.123, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hair);
-    hairCap.position.y = 0.012; hairCap.rotation.x = -0.25; hairCap.castShadow = true; this.head.add(hairCap);
-    if (hs === 'long') { const back = cap(0.1, 0.18, hair); back.position.set(0, -0.1, -0.06); back.scale.set(1.2, 1, 0.6); this.head.add(back); }
-    if (hs === 'bun') { const bun = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), hair); bun.position.set(0, 0.1, -0.09); this.head.add(bun); }
-    if (hs === 'cap') {
-      const cm = mat('#13294b', 0.8);
-      const crown = new THREE.Mesh(new THREE.SphereGeometry(0.128, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), cm); crown.position.y = 0.02; this.head.add(crown);
-      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.012, 16, 1, false, -Math.PI / 2, Math.PI), cm); brim.position.set(0, 0.03, 0.08); brim.scale.z = 1.2; this.head.add(brim);
-      const logo = new THREE.Mesh(new THREE.CircleGeometry(0.03, 12), mat('#ff5f05', 0.7)); logo.position.set(0, 0.07, 0.118); logo.rotation.x = -0.4; this.head.add(logo);
-    }
-    // arms
-    this.arms = [];
-    for (const s of [-1, 1]) {
-      const sh = new THREE.Group(); sh.position.set(0.22 * s, 0.47, 0); this.chest.add(sh);
-      const upper = cap(0.055, 0.22, top); upper.position.y = -0.14; sh.add(upper);
-      const el = new THREE.Group(); el.position.y = -0.29; sh.add(el);
-      const fore = cap(0.045, 0.2, LOOKS.style[L.style] === 'tee' ? skin : top); fore.position.y = -0.12; el.add(fore);
-      const hand = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), skin); hand.position.y = -0.27; el.add(hand);
-      this.arms.push({ sh, el, s });
-    }
-    // legs
-    this.legs = [];
-    for (const s of [-1, 1]) {
-      const hip = new THREE.Group(); hip.position.set(0.09 * s, -0.04, 0); this.hips.add(hip);
-      const thigh = cap(0.075, 0.32, bottom); thigh.position.y = -0.22; hip.add(thigh);
-      const knee = new THREE.Group(); knee.position.y = -0.45; hip.add(knee);
-      const shin = cap(0.06, 0.3, bottom); shin.position.y = -0.2; knee.add(shin);
-      const foot = new THREE.Group(); foot.position.y = -0.42; knee.add(foot);
-      const sh = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.24), shoe); sh.position.set(0, -0.01, 0.05); sh.castShadow = true; foot.add(sh);
-      const so = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.02, 0.25), sole); so.position.set(0, -0.045, 0.05); foot.add(so);
-      this.legs.push({ hip, knee, foot, s });
-    }
-    if (L.backpack) {
-      const bp = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.38, 0.16), mat(L.top === 1 ? '#ff5f05' : '#13294b', 0.85));
-      bp.position.set(0, 0.28, -0.19); bp.castShadow = true; this.chest.add(bp);
-    }
-    this.root.add(B);
-    if (this.onBuild) this.onBuild(this);
-  }
-  setLook(l) { this.look = l; this.build(); }
-  // phase: step phase in radians (advanced by distance); speed01: 0 idle .. 1 walk .. 2 sprint
-  pose(phase, speed01, t, air = 0, sit = 0) {
-    const w = Math.min(speed01, 1), run = Math.max(0, speed01 - 1);
-    const swing = (0.55 + 0.35 * run) * w;
-    for (const g of this.legs) {
-      const p = phase + (g.s > 0 ? Math.PI : 0);
-      g.hip.rotation.x = -Math.sin(p) * swing - air * 0.5 - sit * 1.5;
-      g.knee.rotation.x = Math.max(0, Math.cos(p + 0.6)) * (0.9 + 0.6 * run) * w + air * 0.9 + sit * 1.5;
-      g.foot.rotation.x = -0.2 * w * Math.sin(p) ;
-    }
-    for (const a of this.arms) {
-      const p = phase + (a.s > 0 ? 0 : Math.PI);
-      a.sh.rotation.x = -Math.sin(p) * swing * 0.8 + air * -0.6;
-      a.sh.rotation.z = a.s * (0.08 + 0.05 * run);
-      a.el.rotation.x = -(0.25 + 0.9 * run) * w - 0.1;
-    }
-    const bob = Math.abs(Math.cos(phase)) * 0.035 * w * (1 + run);
-    const breathe = Math.sin(t * 1.6) * 0.008 * (1 - w);
-    this.hips.position.y = 0.95 + bob - 0.02 * w + breathe - sit * 0.5;
-    this.chest.rotation.x = 0.08 * run + 0.03 * w;
-    this.chest.rotation.y = Math.sin(phase) * 0.1 * w;
-    this.head.rotation.x = -0.06 * run;
-  }
-}
-
 // Raise the right arm and wave (t counts down from 2 s)
+const _wq = new THREE.Quaternion(), _we = new THREE.Euler();
 export function waveArm(char, t) {
   const a = char.arms.find(x => x.s > 0); if (!a) return;
   const up = Math.min(1, t * 4, (2 - t) * 6);
-  a.sh.rotation.x = -2.7 * up; a.sh.rotation.z = (0.35 + Math.sin(t * 14) * 0.35) * up; a.el.rotation.x = -0.4 * up;
+  // (blend from whatever the arm was doing: a motion-captured arm has twist the old x/z wave never set)
+  a.sh.quaternion.slerp(_wq.setFromEuler(_we.set(-2.7, 0, 0.35 + Math.sin(t * 14) * 0.35)), up); a.el.quaternion.slerp(_wq.setFromEuler(_we.set(-0.4, 0, 0)), up);
 }
 
 // Lean into turns like a real rider (tan(lean) = v * yawRate / g) and steer the front wheel. Also used for remote players.
@@ -168,8 +66,9 @@ export function poseRider(char, ridePhase, t, standing = false) {
   R.position.set(0, standing ? 0.36 : 0.24, standing ? -0.18 : -0.1);
   R.rotation.set(standing ? 0.22 : 0, 0, 0);
   char.pose(ridePhase * 0.5, 0, t, 0, 0.62);
-  char.arms.forEach(a => { a.sh.rotation.x = -1.2; a.sh.rotation.z = a.s * 0.12; a.el.rotation.x = -0.25; });
-  char.chest.rotation.x = 0.42;
+  if (char.isAvatar) char.hips.quaternion.identity();   // the sit clip leans back as in a chair: on a saddle the hips stay level
+  char.arms.forEach(a => { a.sh.rotation.set(-1.2, 0, a.s * 0.12); a.el.rotation.set(-0.25, 0, 0); });
+  char.chest.rotation.set(0.42, 0, 0); char.head.rotation.set(-0.3, 0, 0);
   const c = ridePhase * 0.5;
   if (char._bike === undefined && R.parent) char._bike = R.parent.children.find(o => o.name === 'bike') || null;
   const bk = char._bike && char._bike.userData;
@@ -189,7 +88,7 @@ export function poseRider(char, ridePhase, t, standing = false) {
     const alpha = Math.atan2(dz, -dy);
     const beta = Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
     const phi = alpha + beta, kappa = Math.PI - Math.acos(clamp((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2), -1, 1));
-    g.hip.rotation.x = -phi; g.knee.rotation.x = kappa; g.foot.rotation.x = phi - kappa + pitch;
+    g.hip.rotation.set(-phi, 0, 0); g.knee.rotation.set(kappa, 0, 0); g.foot.rotation.set(phi - kappa + pitch, 0, 0);
   }
 }
 
@@ -441,6 +340,7 @@ class BoardTrail {
 // shoe is centred along the foot (cached per foot handle, so a rebuilt body is measured again).
 const _footDims = new WeakMap();
 function footDims(char) {
+  if (char.footDims) return char.footDims;   // a realistic person measures its own shoes
   const f = char.legs[0].foot; let d = _footDims.get(f);
   if (!d) {
     let minY = 0, z0 = Infinity, z1 = -Infinity; const bb = new THREE.Box3();
@@ -508,7 +408,7 @@ export function resetBoardPose(char) {
 
 export class Player {
   constructor(scene, collision) {
-    this.char = new Character();
+    this.char = new Character(loadLook(), { hi: true });
     this.char.onBuild = (c) => this.fitChestLamp(c); this.fitChestLamp(this.char);
     this.obj = new THREE.Group(); scene.add(this.obj);
     this.leanG = new THREE.Group(); this.obj.add(this.leanG); this.leanG.add(this.char.root);
@@ -533,8 +433,9 @@ export class Player {
   // a small clip-on light on the chest (the night light's lens on foot)
   fitChestLamp(c) {
     if (!this._lampM) this._lampM = mat('#1b1c1f', 0.45, 0.5);
-    const h = lampHousing(0.026, 0.036, this._lampM); h.position.set(0.075, 0.37, 0.13); c.chest.add(h);
-    const l = lampLens(0.021); l.position.set(0.075, 0.37, 0.1485); c.chest.add(l);
+    const p = c.lampAt || { x: 0.075, y: 0.37, z: 0.112 };   // on the chest, left of centre
+    const h = lampHousing(0.026, 0.036, this._lampM); h.position.set(p.x, p.y, p.z + 0.018); c.chest.add(h);
+    const l = lampLens(0.021); l.position.set(p.x, p.y, p.z + 0.0365); c.chest.add(l);
     this.chestLens = l;
   }
   // Returns false when the switch has to wait (still on the board up in the air: it lands first, then swaps).

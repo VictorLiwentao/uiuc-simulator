@@ -42,9 +42,17 @@ const itexDir = `data/itex-${hi.digest('hex').slice(0, 10)}`;
 fs.mkdirSync(`${out}/${itexDir}`, { recursive: true });
 for (const f of itexFiles) fs.copyFileSync(`data/itex/${f}`, `${out}/${itexDir}/${f}`);
 
+// people (data/people: Rocketbox avatars, their motion capture and textures; see src/avatars.js), hashed the same way
+const pplFiles = fs.readdirSync('data/people').filter(f => /\.(bin|webp|json|txt)$/.test(f)).sort();
+const hp = crypto.createHash('sha256');
+for (const f of pplFiles) hp.update(fs.readFileSync(`data/people/${f}`));
+const pplDir = `data/people-${hp.digest('hex').slice(0, 10)}`;
+fs.mkdirSync(`${out}/${pplDir}`, { recursive: true });
+for (const f of pplFiles) fs.copyFileSync(`data/people/${f}`, `${out}/${pplDir}/${f}`);
+
 let html = fs.readFileSync('index.html', 'utf8');
 html = html.replace(/<script type="importmap">[\s\S]*?<\/script>\n?/, '');
-html = html.replace('<script type="module" src="./src/main.js"></script>', `<script>window.__PACK = './${packDir}/'; window.__TEX = './${texDir}/'; window.__ITEX = './${itexDir}/';</script>\n<script type="module" src="./${path.relative(out, entry)}"></script>`);
+html = html.replace('<script type="module" src="./src/main.js"></script>', `<script>window.__PACK = './${packDir}/'; window.__TEX = './${texDir}/'; window.__ITEX = './${itexDir}/'; window.__PEOPLE = './${pplDir}/';</script>\n<script type="module" src="./${path.relative(out, entry)}"></script>`);
 fs.writeFileSync(`${out}/index.html`, html);
 fs.writeFileSync(`${out}/.nojekyll`, '');
 // Cache headers for hosts that read _headers (Netlify, Cloudflare Pages). GitHub Pages ignores this file.

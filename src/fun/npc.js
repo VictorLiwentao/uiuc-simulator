@@ -1,13 +1,12 @@
-// Quest-giver students: a procedural Character standing on campus with a bobbing "!" (quest available) or "?"
-// (come back to me) marker. They turn to face you, wave once a quest is done, and are hidden when far away.
+// Quest-giver students: a Character (one of the realistic people) standing on campus with a bobbing "!" (quest
+// available) or "?" (come back to me) marker. They idle in motion capture and do their own thing (a call, music, a
+// chat) until you come close; then they turn to face you, and wave once a quest is done. Hidden when far away.
 import * as THREE from 'three';
-import { Character, waveArm, LOOKS } from '../player.js';
-import { fogify } from '../env.js';
+import { Character, waveArm } from '../player.js';
 
-const NEAR = 30;    // full animated character within this distance
-const FAR = 110;    // a one-draw-call stand-in out to here (the marker carries further still)
+const NEAR = 30;    // the full mesh within this distance
+const FAR = 110;    // lighter ones out to here, the lightest past 60 m (the marker carries further still)
 const SHADOW = 20;  // cast shadows within this distance
-let _impMat = null;
 
 export class NPC {
   constructor(fun, def) {
@@ -20,20 +19,6 @@ export class NPC {
     fun.g.scene.add(this.obj);
     this.t = Math.random() * 10; this.waveT = 0; this.greeted = false; this.shadow = null; this.mark = '!';
     fun.g.collision.addCircle && fun.g.collision.addCircle(this.x, this.z, 0.32, 1.8);
-  }
-  // a cheap stand-in for distance: legs, torso, head and hair in one vertex-coloured mesh
-  buildImpostor() {
-    const L = this.def.look, parts = [], col = (geo, c) => { const C = new THREE.Color(c), a = new Float32Array(geo.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = C.r; a[i + 1] = C.g; a[i + 2] = C.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); geo.deleteAttribute('uv'); return geo.index ? geo.toNonIndexed() : geo; };
-    parts.push(col(new THREE.CylinderGeometry(0.15, 0.12, 0.92, 8).translate(0, 0.46, 0), LOOKS.bottom[L.bottom]));
-    parts.push(col(new THREE.CapsuleGeometry(0.2, 0.4, 3, 8).scale(1.05, 1, 0.7).translate(0, 1.23, 0), LOOKS.top[L.top]));
-    parts.push(col(new THREE.SphereGeometry(0.12, 10, 8).translate(0, 1.68, 0), LOOKS.skin[L.skin]));
-    parts.push(col(new THREE.SphereGeometry(0.128, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55).translate(0, 1.7, 0), L.hairStyle === 3 ? '#13294b' : LOOKS.hair[L.hair]));
-    let n = 0; for (const g of parts) n += g.attributes.position.count;
-    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), cl = new Float32Array(n * 3); let o = 0;
-    for (const g of parts) { g.computeVertexNormals(); pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); cl.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.BufferAttribute(cl, 3));
-    if (!_impMat) _impMat = fogify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
-    this.imp = new THREE.Mesh(geo, _impMat); this.imp.name = 'npc-far'; this.obj.add(this.imp);
   }
   build() {
     this.char = new Character(this.def.look);
@@ -50,25 +35,26 @@ export class NPC {
     this.marker.visible = !!this.mark && d < 260 && !this.hidden;
     this.marker.position.y = 2.45 + Math.abs(Math.sin(this.fun.t * 3.2 + this.x)) * 0.18; // a Nintendo bounce
     if (!vis) return d;
-    if (!near) {
-      if (!this.imp) this.buildImpostor();
-      this.imp.visible = true; if (this.char) this.char.root.visible = false;
-      this.obj.rotation.y = this.yaw;
-      return d;
-    }
-    if (this.imp) this.imp.visible = false;
     if (!this.char) this.build();
-    this.char.root.visible = true;
+    this.char.setLod(near ? 0 : d < 60 ? 1 : 2);
     this.t += dt;
     const sh = d < SHADOW; if (sh !== this.shadow) { this.shadow = sh; this.char.root.traverse(o => { if (o.isMesh) o.castShadow = sh; }); }
     // face the player when close, otherwise drift back to the home heading
     const want = d < 7 ? Math.atan2(P.x - this.x, P.z - this.z) : this.yaw0;
     let dy = want - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.yaw += dy * Math.min(1, dt * 4);
     this.obj.rotation.y = this.yaw;
+    // their own thing while nobody is near; full attention (and their idle) when you walk up
+    if (this.char.isAvatar) this.char.setAct(d > 8 && !this.waveT ? this.def.act : null);
     this.char.pose(0, 0, this.t + this.id.length);
-    // idle personality: a little head turn and weight shift
-    this.char.head.rotation.y = Math.sin(this.t * 0.6 + this.x) * 0.25 * (d < 7 ? 0.2 : 1);
-    this.char.hips.rotation.z = Math.sin(this.t * 0.9) * 0.02;
+    if (!this.char.isAvatar) {
+      // idle personality for the stylised figure: a little head turn and weight shift
+      this.char.head.rotation.y = Math.sin(this.t * 0.6 + this.x) * 0.25 * (d < 7 ? 0.2 : 1);
+      this.char.hips.rotation.z = Math.sin(this.t * 0.9) * 0.02;
+    } else if (d < 7) {
+      // look at you: the head turns the rest of the way (the body is already turning)
+      let hy = Math.atan2(P.x - this.x, P.z - this.z) - this.yaw; hy = Math.atan2(Math.sin(hy), Math.cos(hy));
+      this.char.head.rotateY(Math.max(-0.7, Math.min(0.7, hy)) * 0.8);
+    }
     if (this.def.idle) this.def.idle(this.char, this.t);
     if (this.waveT > 0) { this.waveT -= dt; waveArm(this.char, Math.max(0, this.waveT)); }
     // wave hello the first time you come near after their quest is done
@@ -79,5 +65,6 @@ export class NPC {
   }
 }
 
-// Looks: indices into LOOKS (skin, hair, top, bottom, style 0 hoodie / 1 tee / 2 blazer, hairStyle 0 short / 1 long / 2 bun / 3 cap)
-export const look = (skin, hair, top, bottom, style, hairStyle, backpack = false) => ({ skin, hair, top, bottom, style, hairStyle, backpack });
+// Looks: indices into LOOKS (skin, hair, top, bottom, style 0 hoodie / 1 tee / 2 blazer, hairStyle 0 short / 1 long / 2 bun / 3 cap),
+// then any of the newer keys (body, face, lower, shoes, extra, bag, or a different style / hairStyle) in `more`
+export const look = (skin, hair, top, bottom, style, hairStyle, backpack = false, more = {}) => ({ skin, hair, top, bottom, style, hairStyle, backpack, bag: backpack ? 1 : 0, ...more });

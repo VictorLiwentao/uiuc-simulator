@@ -107,6 +107,8 @@ npm run check        # headless boot check against dist/, fails on console error
   https://www.openstreetmap.org/copyright. The baked `data/world.json` / `data/pack/` is a derivative database
   and is also under the ODbL.
 - three.js (MIT). Trystero (MIT) for peer-to-peer multiplayer.
+- People: the Microsoft Rocketbox Avatar Library (MIT), avatars and motion capture:
+  https://github.com/microsoft/Microsoft-Rocketbox. Licence in `data/people/LICENSE.txt`; `tools/people/` rebuilds them.
 - Live weather data by Open-Meteo.com, under CC BY 4.0: https://open-meteo.com/.
 - Elevation: USGS 3D Elevation Program (3DEP) bare-earth DEM from The National Map (public domain), smoothed to
   6 m, with level pads under buildings and bridges carried over water. Gameplay runs on the flat map; the land is

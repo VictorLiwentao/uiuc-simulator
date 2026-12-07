@@ -3,6 +3,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fogify } from '../env.js';
+import { Crowd } from '../crowd.js';
+import { buildBike } from '../player.js';
+import { rhythm } from '../rhythm.js';
 
 function colored(g, hex, leg = 0) {
   g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv');
@@ -12,31 +15,16 @@ function colored(g, hex, leg = 0) {
   g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setAttribute('aLeg', new THREE.BufferAttribute(l, 1));
   return g;
 }
-// A pedestrian with legs tagged for vertex-shader walking. Colours come from instanceColor (shirt) + vertex colours.
-function pedGeo() {
-  const parts = [
-    colored(new THREE.CapsuleGeometry(0.16, 0.42, 3, 8).scale(1.1, 1, 0.7).translate(0, 1.22, 0), '#ffffff'), // torso (tinted)
-    colored(new THREE.SphereGeometry(0.11, 10, 8).translate(0, 1.66, 0), '#d9a982'),
-    colored(new THREE.SphereGeometry(0.115, 10, 6, 0, Math.PI * 2, 0, 1.4).translate(0, 1.69, -0.01), '#2b1f17'),
-    colored(new THREE.BoxGeometry(0.28, 0.34, 0.14).translate(0, 1.25, -0.17), '#2a3550'),
-  ];
-  for (const s of [-1, 1]) {
-    parts.push(colored(new THREE.CapsuleGeometry(0.065, 0.62, 3, 6).translate(0.09 * s, 0.5, 0), '#2e3a52', s));
-    parts.push(colored(new THREE.BoxGeometry(0.1, 0.07, 0.22).translate(0.09 * s, 0.04, 0.04), '#e8e4dc', s));
-    parts.push(colored(new THREE.CapsuleGeometry(0.05, 0.42, 3, 6).translate(0.23 * s, 1.15, 0), '#ffffff', 2 * s));
-  }
-  return mergeGeometries(parts);
-}
+// a street bike: the player's bike model in one vertex-coloured mesh (its paint white, so each bike takes its own colour);
+// the rider is one of the people (crowd.js), posed on its saddle, bars and pedals
 function bikeGeo() {
+  const g = buildBike(); g.updateMatrixWorld(true);
   const parts = [];
-  for (const z of [-0.5, 0.5]) parts.push(colored(new THREE.TorusGeometry(0.32, 0.03, 6, 16).rotateY(Math.PI / 2).translate(0, 0.33, z), '#151515'));
-  parts.push(colored(new THREE.BoxGeometry(0.05, 0.05, 1.0).rotateX(-0.25).translate(0, 0.62, 0), '#ffffff'));
-  parts.push(colored(new THREE.BoxGeometry(0.5, 0.03, 0.03).translate(0, 0.98, 0.42), '#222222'));
-  // rider
-  parts.push(colored(new THREE.CapsuleGeometry(0.16, 0.38, 3, 8).scale(1.1, 1, 0.7).rotateX(0.35).translate(0, 1.22, 0.05), '#ffffff'));
-  parts.push(colored(new THREE.SphereGeometry(0.11, 10, 8).translate(0, 1.62, 0.22), '#d9a982'));
-  parts.push(colored(new THREE.SphereGeometry(0.125, 10, 6, 0, Math.PI * 2, 0, 1.5).translate(0, 1.66, 0.21), '#ff5f05'));
-  for (const s of [-1, 1]) { parts.push(colored(new THREE.CapsuleGeometry(0.06, 0.5, 3, 6).rotateX(0.9).translate(0.1 * s, 0.75, 0.05), '#2e3a52', s)); parts.push(colored(new THREE.CapsuleGeometry(0.045, 0.45, 3, 6).rotateX(1.1).translate(0.22 * s, 1.2, 0.3), '#ffffff')); }
+  g.traverse(o => {
+    if (!o.isMesh || o.name === 'lamp-lens') return;
+    const c = o.material.color, paint = c.r > 0.9 && c.g < 0.25 && c.b < 0.05, hex = paint ? '#ffffff' : '#' + c.getHexString();
+    parts.push(colored(o.geometry.clone().applyMatrix4(o.matrixWorld), hex));
+  });
   return mergeGeometries(parts);
 }
 function carGeo() {
@@ -59,6 +47,24 @@ function busGeo() {
     ...[[-1.15, 3.8], [1.15, 3.8], [-1.15, -3.6], [1.15, -3.6]].map(([x, z]) => colored(new THREE.CylinderGeometry(0.5, 0.5, 0.3, 14).rotateZ(Math.PI / 2).translate(x, 0.5, z), '#141414')),
   ]);
 }
+
+// A walker's umbrella, built along +y with the grip at the origin; each frame it is placed in the walker's hand (from
+// their baked umbrella walk) and leant so the canopy sits over their head. Eight panels, alternate ones a shade darker
+// so the ribs read; tinted per instance.
+const ULEN = 0.86;
+function umbrellaGeo() {
+  const parts = [], len = ULEN;
+  const canopy = new THREE.ConeGeometry(0.58, 0.24, 8, 1, true).toNonIndexed();
+  const n = canopy.attributes.position.count, col = new Float32Array(n * 3), leg = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const k = Math.floor(i / 3) % 2 ? 0.8 : 1; col.set([k, k, k], i * 3); }
+  canopy.setAttribute('color', new THREE.BufferAttribute(col, 3)); canopy.setAttribute('aLeg', new THREE.BufferAttribute(leg, 1)); canopy.deleteAttribute('uv');
+  canopy.translate(0, len - 0.06, 0);
+  parts.push(canopy);
+  parts.push(colored(new THREE.CylinderGeometry(0.011, 0.011, len + 0.08, 5).translate(0, (len + 0.08) / 2 - 0.06, 0), '#1a1a1a'));
+  parts.push(colored(new THREE.TorusGeometry(0.035, 0.012, 4, 8, Math.PI).rotateY(Math.PI / 2).translate(0, -0.06, 0.035), '#2a1d14'));
+  return mergeGeometries(parts.map(p => p.index ? p.toNonIndexed() : p));
+}
+const UMBRELLAS = ['#1b1c20', '#13294b', '#ff5f05', '#2c2f36', '#7a1f2b', '#2f5d3a', '#3b5f8c', '#e8e4da', '#5a3d6b', '#c9a35c'];
 
 function agentMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.05 });
@@ -87,6 +93,9 @@ function agentMaterial() {
 }
 
 const SHIRTS = ['#ff5f05', '#13294b', '#e8e2d6', '#3f6b4b', '#8a2b33', '#5c6470', '#c9a35c', '#2f4f7a', '#f0c8a0', '#222428'];
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const PED_NEAR = 10, PED_MID = 32; // the full mesh nearer than PED_NEAR metres, the lightest past PED_MID
+const WALKS = ['walk', 'walk', 'walk2', 'fast'];   // how each walker walks (baked clips, see bakeCrowd)
 const CARS = ['#e8e8e6', '#1c1e22', '#8c949c', '#7a1a1e', '#1f3c66', '#c9c3b5', '#2e4d3a', '#b0b4b8'];
 
 export class Traffic {
@@ -115,14 +124,24 @@ export class Traffic {
       m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false; m.count = 0; game.scene.add(m); return { m, ph, cap, agents: [] };
     };
     const q = game.quality.props;
+    // walkers: realistic people (crowd.js), the full mesh near you, lighter ones past PED_NEAR and PED_MID metres
+    const pedCap = 160; this.crowd = game.crowd = new Crowd(game.scene, game.quality); this.pedNear = q < 0.6 ? 7 : PED_NEAR; this.pedMid = q < 0.6 ? 24 : PED_MID;
     this.kinds = {
-      ped: { ...make(pedGeo(), 160, true), cls: [3, 4, 6, 8], speed: [1.1, 1.6], n: Math.round(120 * q), radius: 220, offset: 0.5 },
+      ped: { crowd: true, cap: pedCap, agents: [], cls: [3, 4, 6, 8], speed: [1.1, 1.6], n: Math.round(120 * q), radius: 220, offset: 0.5 },
       bike: { ...make(bikeGeo(), 50, true), cls: [5, 4, 1, 3], speed: [4.5, 6.5], n: Math.round(26 * q), radius: 260, offset: 0.6 },
       car: { ...make(carGeo(), 60, true), cls: [0, 1], speed: [8, 12], n: Math.round(36 * q), radius: 420, offset: 1.0 },
       bus: { ...make(busGeo(), 10, true), cls: [0], speed: [7, 9], n: Math.max(2, Math.round(6 * q)), radius: 600, offset: 1.0 },
     };
-    this.o = new THREE.Object3D(); this.c = new THREE.Color();
+    // umbrellas over the walkers who have one open (only drawn in rain)
+    const uGeo = umbrellaGeo(), um = new THREE.InstancedMesh(uGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0, side: THREE.DoubleSide }), pedCap);
+    um.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(pedCap * 3), 3);
+    um.castShadow = true; um.receiveShadow = true; um.frustumCulled = false; um.count = 0; um.visible = false; um.name = 'walker-umbrellas';
+    game.scene.add(um); this.umb = um;
+    this.o = new THREE.Object3D(); this.c = new THREE.Color(); this.fwd = new THREE.Vector3();
+    this.um4 = new THREE.Matrix4(); this.uq = new THREE.Quaternion(); this.uh = new THREE.Vector3(); this.ua = new THREE.Vector3(); this.us = new THREE.Vector3(); this.UP = new THREE.Vector3(0, 1, 0);
     this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.sph = new THREE.Sphere(new THREE.Vector3(), 1.5);
+    this.sphC = new THREE.Sphere(new THREE.Vector3(), 5); // a person and their shadow, with room for a quick turn
+    this.dropT = 0;
     this.boost = 0;
   }
   // Paths that run through a building (OSM corridors, arcades, a footway drawn into a shop) are not walked or ridden:
@@ -173,11 +192,14 @@ export class Traffic {
     if (vi > 0 && vi < last) return true;
     return this.linesAt(kind, vi === 0 ? N.p[last] : N.p[0], i).length > 0;
   }
-  pickLine(kind, near, minD = 40) {
-    const K = this.kinds[kind]; const C = this.C;
+  pickLine(kind, near, minD = 40, maxD = 0) {
+    const K = this.kinds[kind]; const C = this.C, cam = this.g.camera;
+    // a close spawn has to be out of sight: behind the camera
+    if (maxD) cam.getWorldDirection(this.fwd);
     for (let tries = 0; tries < 30; tries++) {
-      const a = Math.random() * 6.28, r = minD + Math.random() * (K.radius - minD);
+      const a = Math.random() * 6.28, r = minD + Math.random() * ((maxD || K.radius) - minD);
       const x = near.x + Math.cos(a) * r, z = near.z + Math.sin(a) * r;
+      if (maxD && (x - cam.position.x) * this.fwd.x + (z - cam.position.z) * this.fwd.z > -6) continue;
       const ids = this.grid.get(Math.floor(x / C) + ',' + Math.floor(z / C)); if (!ids) continue;
       // start on lines that go somewhere: outdoors, and joined to the network at both ends (no dead-end stubs)
       const cand = ids.filter(i => { const l = this.lines[i]; return K.cls.includes(l.cls) && l.len > 15 && !l.indoor && this.linesAt(kind, l.p[0], i).length && this.linesAt(kind, l.p[l.p.length - 1], i).length; });
@@ -186,11 +208,23 @@ export class Traffic {
     }
     return -1;
   }
-  spawn(kind, near, minD) {
-    const li = this.pickLine(kind, near, minD); if (li < 0) return null;
+  spawn(kind, near, minD, maxD) {
+    const av = kind === 'ped' || kind === 'bike' ? this.crowd.pick() : null;
+    if ((kind === 'ped' || kind === 'bike') && !av) return null;   // nobody loaded yet
+    const li = this.pickLine(kind, near, minD, maxD); if (li < 0) return null;
     const K = this.kinds[kind], L = this.lines[li];
     const shirt = kind === 'car' ? CARS[Math.floor(Math.random() * CARS.length)] : kind === 'bus' ? '#f2f2ee' : SHIRTS[Math.floor(Math.random() * SHIRTS.length)];
-    return { kind, li, s: Math.random() * L.len, dir: Math.random() < 0.5 ? 1 : -1, v: K.speed[0] + Math.random() * (K.speed[1] - K.speed[0]), phase: Math.random() * 6, col: new THREE.Color(shirt), lane: (Math.random() - 0.5) * 0.8, x: 0, z: 0, yaw: 0, stop: 0 };
+    const a = { kind, li, s: Math.random() * L.len, dir: Math.random() < 0.5 ? 1 : -1, v: K.speed[0] + Math.random() * (K.speed[1] - K.speed[0]), phase: Math.random() * 6, col: new THREE.Color(shirt), lane: (Math.random() - 0.5) * 0.8, x: 0, z: 0, yaw: 0, stop: 0 };
+    if (kind === 'bike') { a.av = av; a.cr = Math.random(); }
+    if (kind === 'ped') {
+      // who they are, how they walk, where in their stride and idle they are; a touch of height either way
+      a.av = av; a.style = pick(WALKS); a.cyc = Math.random(); a.it = Math.random() * 30; a.mv = 1;
+      a.h = 0.97 + Math.random() * 0.06;
+      // rain: who carries an umbrella (ur below the share that do), how open it is, how much they hurry
+      a.ur = Math.random(); a.uo = 0; a.hk = 0.7 + Math.random() * 0.6; a.uc = new THREE.Color(pick(UMBRELLAS));
+      const R = rhythm(this.g); if (a.ur < R.umbrella) a.uo = 1;
+    }
+    return a;
   }
   posOn(a) {
     const L = this.lines[a.li]; const s = Math.max(0, Math.min(L.len, a.s));
@@ -236,19 +270,72 @@ export class Traffic {
       }
     }
   }
+  // How many of each kind should be out now: the campus rhythm (hour, season, weather) times the full-day number.
+  wantOf(kind, K, R) {
+    const f = kind === 'ped' ? R.walk : kind === 'bike' ? R.bike : R.car;
+    const base = kind === 'bus' ? Math.max(1, Math.round(K.n * Math.min(1, 0.4 + 0.6 * f))) : Math.round(K.n * f);
+    return Math.min(K.cap, base + (kind === 'bike' ? this.boost * 20 : kind === 'bus' ? this.boost * 2 : 0));
+  }
+  lodAt(d) { return d < this.pedNear ? 0 : d < this.pedMid ? 1 : 2; }
+  // people are skinned on the graphics card, every one sent to it costs as much on screen or off: send only those in view
+  seen(x, z, d) { if (d < 12) return true; this.sphC.center.set(x, 1, z); return this.fr.intersectsSphere(this.sphC); }
+  // One walker this frame: their stride (locked to how fast they go), the umbrella arm coming up in rain, an idle when
+  // they wait; then their instance, and their umbrella in their hand. Returns the umbrella count.
+  walker(a, dt, dp, wantU, nu) {
+    const B = this.crowd.bank(a.av); if (!B) return nu;
+    const C = B.bake.clips, moving = !(a.stop > 0 || a.parked);
+    a.mv = Math.max(0, Math.min(1, a.mv + (moving ? dt : -dt) * 3));
+    const loco = C[a.style], umb = C.umb;
+    a.cyc = (a.cyc + dt * a.mv * a.v / (loco.stride * a.h)) % 1; a.it += dt;
+    // umbrellas open (and fold) over half a second; the arm comes up to hold it
+    const uT = a.ur < wantU ? 1 : 0; a.uo += Math.sign(uT - a.uo) * Math.min(Math.abs(uT - a.uo), dt * 2.2);
+    const uw = a.uo * a.uo * (3 - 2 * a.uo);
+    if (!this.seen(a.x, a.z, dp)) return nu;
+    let A = loco, fa = a.cyc * loco.n, Bc = umb, fb = a.cyc * umb.n, w = uw;
+    if (a.mv < 1 && uw < 0.5) { A = C.idle; fa = a.it * C.idle.fps; Bc = loco; fb = a.cyc * loco.n; w = a.mv; }
+    this.crowd.put(B, this.lodAt(dp), this.o.matrix, A.row, A.n, fa, Bc.row, Bc.n, fb, w);
+    if (a.uo > 0.01 && nu < this.kinds.ped.cap) {
+      // the grip: where the hand is in this frame of the clip(s); the shaft leans to put the canopy over the head
+      const H = B.bake.handAt, h = this.uh, hb = this.ua;
+      const at = (c, f, v) => { const r = (c.row + (Math.floor(f) % c.n)) * 3; return v.set(H[r], H[r + 1], H[r + 2]); };
+      at(A, fa, h); at(Bc, fb, hb); h.lerp(hb, w);
+      const top = B.bake.h + 0.1, ax = this.ua.set(-h.x * 0.85, top - h.y, 0.05 - h.z * 0.6).normalize();
+      const len = Math.min(1.5, Math.max(0.7, (top - h.y) / (ULEN * Math.max(0.3, ax.y))));
+      const o = 0.12 + 0.88 * uw; // canopy spreads as it opens
+      this.um4.compose(h, this.uq.setFromUnitVectors(this.UP, ax), this.us.set(o, len, o));
+      this.um4.premultiply(this.o.matrix);
+      this.umb.setMatrixAt(nu, this.um4); this.umb.setColorAt(nu, a.uc); nu++;
+    }
+    return nu;
+  }
   update(dt) {
     const P = this.g.player.pos, low = !(this.g.player.boarding && P.y > 1.5); // traffic ignores you flying overhead
-    const cam = this.g.camera;
-    this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.pm);
-    for (const [kind, K] of Object.entries(this.kinds)) {
-      const want = Math.min(K.cap, K.n + (kind === 'bike' ? this.boost * 20 : kind === 'bus' ? this.boost * 2 : 0));
-      // recycle far agents, and finished ones (stuck between dead ends) where nobody sees it; a walker at a door just goes in
-      K.agents = K.agents.filter(a => {
-        const d = Math.hypot(a.x - P.x, a.z - P.z); if (d >= K.radius * 1.25) return false;
-        return !(a.done && (d > 60 || !this.fr.intersectsSphere((this.sph.center.set(a.x, 1, a.z), this.sph)) || (kind === 'ped' && a.atDoor)));
-      });
+    const R = rhythm(this.g), cam = this.g.camera;
+    cam.updateMatrixWorld(); this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.pm);
+    // when fewer should be out, the extras leave only where nobody sees it (out of frame, or far off), a few a second
+    this.dropT += dt; const drops = Math.floor(this.dropT / 0.15); this.dropT -= drops * 0.15;
+    let nu = 0; const um = this.umb, wantU = R.umbrella;
+    this.crowd.begin();
+    for (const kind in this.kinds) {
+      const K = this.kinds[kind];
+      const want = this.wantOf(kind, K, R);
+      // recycle far agents (in place: no per-frame arrays)
+      let n = 0, extra = K.agents.length - want - (want > 8 ? 1 : 0), dropped = 0; // a little slack so a count on the edge doesn't churn
+      for (let k = 0; k < K.agents.length; k++) {
+        const a = K.agents[k], d = Math.hypot(a.x - P.x, a.z - P.z);
+        if (d >= K.radius * 1.25) { extra--; continue; }
+        // finished agents (stuck between dead ends) leave where nobody sees it; a walker at a door just goes in
+        if (a.done && (d > 60 || !this.fr.intersectsSphere((this.sph.center.set(a.x, 1, a.z), this.sph)) || (kind === 'ped' && a.atDoor))) { extra--; continue; }
+        if (extra > 0 && dropped < drops && (d > 170 || !this.fr.intersectsSphere((this.sph.center.set(a.x, 1, a.z), this.sph)))) { extra--; dropped++; continue; }
+        K.agents[n++] = a;
+      }
+      K.agents.length = n;
       let guard = 0;
-      while (K.agents.length < want && guard++ < 6) { const a = this.spawn(kind, P, K.agents.length < 3 ? 15 : 60); if (a) { this.posOn(a); K.agents.push(a); } }
+      while (K.agents.length < want && guard++ < 6) {
+        // walkers often turn up nearby (behind you), so the paths around you feel busy
+        const close = kind === 'ped' && Math.random() < 0.45;
+        const a = this.spawn(kind, P, close ? 14 : K.agents.length < 3 ? 15 : 60, close ? 70 : 0); if (a) { this.posOn(a); K.agents.push(a); }
+      }
       let i = 0;
       for (const a of K.agents) {
         // vehicles brake for the player
@@ -264,14 +351,25 @@ export class Traffic {
             if (fwd > 0 && fwd < (kind === 'bus' || b.kind === 'bus' ? 13 : 7.5) && Math.abs(dx * fz - dz * fx) < 1.6 && (fx * Math.sin(b.yaw) + fz * Math.cos(b.yaw)) > 0.7) { a.stop = Math.max(a.stop, 0.1); break; }
           }
         }
-        this.advance(a, dt); this.posOn(a);
-        a.phase += a.v * dt * (kind === 'ped' ? 4.2 : 0) * (a.stop > 0 || a.parked ? 0 : 1);
+        const sp = kind === 'ped' ? 1 + (R.hurry - 1) * a.hk : 1; // brisk in the rain
+        this.advance(a, dt * sp); this.posOn(a);
         if (low && dp < (kind === 'ped' ? 0.6 : kind === 'bike' ? 1.0 : kind === 'car' ? 2.2 : 3.2) && a.stop <= 0 && kind !== 'ped') this.acts.hitBy(kind, a);
-        this.o.position.set(a.x, 0, a.z); this.o.rotation.set(0, a.yaw, 0); this.o.updateMatrix();
+        this.o.position.set(a.x, 0, a.z); this.o.rotation.set(0, a.yaw, 0); this.o.scale.setScalar(a.h || 1); this.o.updateMatrix();
+        if (K.crowd) { nu = this.walker(a, dt * sp, dp, wantU, nu); continue; }
         K.m.setMatrixAt(i, this.o.matrix); K.m.setColorAt(i, a.col); K.ph.setX(i, a.phase);
         i++;
+        if (kind === 'bike') {
+          // the rider: one turn of the cranks for every two of the wheels (0.32 m)
+          const B = this.crowd.bank(a.av), ride = B && B.bake.clips.ride;
+          if (ride) { a.cr = (a.cr + dt * a.v / (4 * Math.PI * 0.32)) % 1; if (this.seen(a.x, a.z, dp)) this.crowd.put(B, this.lodAt(dp), this.o.matrix, ride.row, ride.n, a.cr * ride.n, ride.row, ride.n, 0, 0); }
+        }
+      }
+      if (K.crowd) {
+        um.count = nu; um.visible = nu > 0; if (nu) { um.instanceMatrix.needsUpdate = true; um.instanceColor.needsUpdate = true; }
+        continue;
       }
       K.m.count = i; K.m.instanceMatrix.needsUpdate = true; if (K.m.instanceColor) K.m.instanceColor.needsUpdate = true; K.ph.needsUpdate = true;
     }
+    this.crowd.end();
   }
 }

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { fogify } from '../env.js';
 import { ACORN } from './ui.js';
+import { fitHat } from '../people.js';
 
 export const CATS = [['deck', 'Board decks'], ['glow', 'Board glow'], ['trail', 'Trails'], ['bike', 'Bike paint'], ['hat', 'Hats']];
 // id, cat, name, price (0 = default, -1 = earned only), colours, unlock hint
@@ -173,7 +174,7 @@ export class Shop {
     if (this.hatFor !== ch.body || (this.hat && this.hat.userData.id !== e.hat)) {
       if (this.hat && this.hat.parent) this.hat.parent.remove(this.hat);
       this.hat = e.hat !== 'nohat' ? buildHat(e.hat) : null;
-      if (this.hat) { this.hat.userData.id = e.hat; if (ch.look.hairStyle === 3) this.hat.position.y += 0.035; ch.head.add(this.hat); }
+      if (this.hat) { this.hat.userData.id = e.hat; fitHat(ch, this.hat); ch.head.add(this.hat); }
       this.hatFor = ch.body;
     }
     if (this.hat && this.hat.userData.prop) this.hat.userData.prop.rotation.y += dt * (6 + Math.min(40, P.speed * 2.5));

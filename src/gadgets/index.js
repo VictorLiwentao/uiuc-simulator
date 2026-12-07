@@ -11,7 +11,7 @@ import { isTouch } from '../config.js';
 import { Skyline } from './skyline.js';
 import { GadgetAudio } from './audio.js';
 import { GadgetFX } from './fx.js';
-import { Suit } from './suit.js';
+import { Suit, BOOST, auraMaterial } from './suit.js';
 import { Air, COM } from './air.js';
 import { Cannons } from './cannon.js';
 import { GadgetUI } from './ui.js';
@@ -66,6 +66,7 @@ export class Gadgets {
       const ms = this.suit.warm(); for (const m of ms) patchReveal(m, this.tf.SU, false);
       const grp = new THREE.Group(), geo = new THREE.SphereGeometry(0.1, 8, 6);
       for (const m of ms) { const o = new THREE.Mesh(geo, m); o.castShadow = true; o.receiveShadow = true; grp.add(o); for (const t of [m.map, m.bumpMap, m.emissiveMap]) if (t) R.initTexture(t); }
+      grp.add(new THREE.Mesh(geo, auraMaterial()));
       const done = () => geo.dispose();
       if (R.compileAsync) R.compileAsync(grp, g.camera, g.scene).then(done, done); else { R.compile(grp, g.camera, g.scene); done(); }
     } catch (e) { console.warn('suit warm-up skipped', e); }
@@ -153,7 +154,13 @@ export class Gadgets {
       if (C.swingPress) { air.swingFromGround(C); const r = air.update(dt, C); this.last.copy(P.pos); return r; }
       if (C.launch && this.target) { air.take(); air.pointLaunch(this.target); const r = air.update(dt, C); this.last.copy(P.pos); return r; }
     }
-    const b = P.boost; if (can && !P.boarding && !P.riding) P.boost = b * (this.suit.boosted ? 1.9 : 1.55);
+    const b = P.boost, BM = 2.8;   // Boosted on foot: about 20 m/s flat out (the suit alone: x1.55)
+    if (can && !P.boarding && !P.riding) {
+      P.boost = b * (this.suit.boosted ? BM : 1.55);
+      // Boosted takes off like a sprinter: extra push toward its top speed on top of the player's own acceleration
+      const m = Math.min(1, Math.hypot(C.ax, C.ay));
+      if (this.suit.boosted && m > 0.02 && P.onGround && !(P.stun > 0)) { const want = (C.sprint ? 7 : 3) * P.boost * m; if (P.speed < want) P.speed = Math.min(want, P.speed + 30 * dt); }
+    }
     const r = orig(dt, input, camYaw, ext);
     P.boost = b;
     // sprinting into a building in the suit: run up the wall
@@ -200,6 +207,22 @@ export class Gadgets {
       this.cannon.update(dt);
       air.lateUpdate(dt);
     }
+    // Boosted energy: the clock, and the glow fades in once the suit has finished sweeping on (out with it coming off)
+    BOOST.uBT.value += dt;
+    const bk = this.suit.on && this.suit.boosted && !this.tf.st ? 1 : 0;
+    BOOST.uBK.value += (bk - BOOST.uBK.value) * Math.min(1, dt * (bk ? 2.5 : 10));
+    // Boosted on foot at a run: an afterglow streak and embers off the feet
+    const Pl = g.player;
+    if (bk && !air.mode && Pl.onGround && !Pl.riding && !Pl.boarding && Pl.speed > 9 && Pl.char) {
+      this.streakT = (this.streakT || 0) - dt;
+      if (this.streakT <= 0) {
+        this.streakT = 0.012; const C = Pl.char, v = this._ev || (this._ev = new THREE.Vector3());
+        const k = Math.min(1, (Pl.speed - 9) / 9), h = 0.35 + Math.random() * 1.15;   // a ribbon of afterglow, ankle to shoulder
+        this.fx.puff('flash', Pl.pos.x, Pl.pos.y + h, Pl.pos.z, { life: 0.22, size: 0.42, grow: -1.4, alpha: 0.3 + 0.25 * k, color: Math.random() < 0.75 ? '#ff7a1a' : '#ffc27a' });
+        const f = C.legs[(Math.random() * C.legs.length) | 0].foot; f.getWorldPosition(v);
+        this.fx.puff('spark', v.x, v.y + 0.05, v.z, { speed: 1.2, up: 0.5, life: 0.4, size: 0.16, color: Math.random() < 0.6 ? '#ff8a2a' : '#ffe0a0' });
+      }
+    }
     // Boosted: an ember trail off the hands and feet at speed
     if (this.suit.on && this.suit.boosted && air.active && air.speedG > 15 && g.player.char) {
       this.emberT = (this.emberT || 0) - dt;
@@ -212,7 +235,8 @@ export class Gadgets {
     }
     this.tf.update(dt);
     const sp = air.active && air.mode !== 'hidden' && air.mode !== 'puppet' ? air.speedG : 0;
-    this.fx.update(dt, air.mode === 'guided' ? 0.9 : smooth(22, 46, sp));
+    const runK = bk && !air.mode && Pl.onGround ? smooth(12, 20, Pl.speed) * 0.7 : 0;   // (speed lines at a Boosted run too)
+    this.fx.update(dt, air.mode === 'guided' ? 0.9 : Math.max(runK, smooth(22, 46, sp)));
     this.audio.wind(air.mode === 'guided' ? 0.85 : smooth(5, 50, sp));
     this.ui.update(dt);
     this.mouse.lPress = false; this.ui.touch.launch = false;

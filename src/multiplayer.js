@@ -10,7 +10,8 @@ import { U } from './env.js';
 import { params } from './config.js';
 import { BY as SHOP, buildHat } from './fun/shop.js';
 import { okName } from './social/filter.js';
-import { Character, buildBike, buildBoard, poseBoard, resetBoardPose, animateBoard, makeGlowDisc, LOOKS, loadLook, waveArm, Leaner, poseRider } from './player.js';
+import { Character, buildBike, buildBoard, poseBoard, resetBoardPose, animateBoard, makeGlowDisc, loadLook, waveArm, Leaner, poseRider } from './player.js';
+import { cleanLook, fitHat } from './people.js';
 
 const APP_ID = 'uiuc-simulator.victorliwentao.github.io';
 // bump when the message format changes; local copies (development, tests) use their own room
@@ -37,14 +38,6 @@ const NOUN = ['Squirrel', 'Owl', 'Scholar', 'Engineer', 'Freshman', 'Bean', 'Car
 export function randomName() { return ADJ[Math.random() * ADJ.length | 0] + ' ' + NOUN[Math.random() * NOUN.length | 0]; }
 export function cleanName(s) { return String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 18); }
 export const escapeHTML = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-
-function cleanLook(l) {
-  const out = loadLook();
-  if (!l || typeof l !== 'object') return out;
-  for (const k of ['skin', 'hair', 'top', 'bottom', 'style', 'hairStyle']) { const v = l[k]; if (Number.isInteger(v) && v >= 0 && v < LOOKS[k].length) out[k] = v; }
-  out.backpack = !!l.backpack;
-  return out;
-}
 
 function nameTag(text) {
   const cv = document.createElement('canvas'); cv.width = 512; cv.height = 96;
@@ -139,8 +132,14 @@ class Remote {
   dispose() {
     this.scene.remove(this.obj);
     this.obj.traverse(o => {
-      if (o.geometry) o.geometry.dispose();
-      if (o.material) { for (const k of ['map', 'roughnessMap', 'metalnessMap', 'bumpMap']) { const t = o.material[k]; if (t && !t.userData.shared) t.dispose(); } o.material.dispose(); }
+      if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
+      if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose();
+      // a person's materials are an array, shared by everyone who looks like them: those stay
+      for (const m of [].concat(o.material || [])) {
+        if (m.userData.shared) continue;
+        for (const k of ['map', 'roughnessMap', 'metalnessMap', 'bumpMap']) { const t = m[k]; if (t && !t.userData.shared) t.dispose(); }
+        m.dispose();
+      }
     });
   }
 }
@@ -272,7 +271,7 @@ export class Multiplayer {
     if (r.hatId !== hat || r.hatFor !== r.char.body) {
       if (r.hat && r.hat.parent) r.hat.parent.remove(r.hat);
       r.hat = hat !== 'nohat' ? buildHat(hat) : null; r.hatId = hat; r.hatFor = r.char.body;
-      if (r.hat) { if (r.char.look.hairStyle === 3) r.hat.position.y += 0.035; r.char.head.add(r.hat); }
+      if (r.hat) { fitHat(r.char, r.hat); r.char.head.add(r.hat); }
     }
     const dm = r.board.userData.deck && r.board.userData.deck.material;
     if (dm && r.deckId !== deck) {

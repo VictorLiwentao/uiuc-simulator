@@ -12,18 +12,18 @@ const kb = (k) => isTouch ? '' : `<kbd>${k}</kbd>`;
 // ------------------------------------------------------------------------------------------- the cast
 // x, z: where they stand; yaw: which way they face when idle (0 = north, toward -z)
 const CAST = {
-  wren:    { name: 'Wren', role: 'First-year', place: 'the Alma Mater', x: -112.3, z: -295.7, yaw: -1.0, voice: 3, look: look(0, 5, 0, 0, 0, 1, true) },
-  theo:    { name: 'Theo', role: 'Math grad student', place: 'Altgeld Hall', x: -79.5, z: -249, yaw: -2.4, voice: 4, look: look(2, 0, 2, 1, 2, 0), prop: 'book' },
-  marty:   { name: 'Marty', role: 'Disc Golf Society', place: 'the Main Quad', x: 11, z: -150, yaw: 3.0, voice: 2, look: look(1, 2, 3, 2, 1, 3), prop: 'disc' },
-  zip:     { name: 'Zip', role: 'Hoverboard racer', place: 'the Alma Mater', x: -55, z: -306, yaw: -0.4, voice: 5, look: look(4, 0, 1, 1, 0, 3) },
-  juniper: { name: 'Juniper', role: 'Biology senior', place: 'the Main Quad', x: -16, z: -28, yaw: 1.2, voice: 1, look: look(3, 6, 3, 4, 1, 2) },
-  margo:   { name: 'Margo', role: 'Theatre major', place: 'Foellinger Auditorium', x: 27, z: 123, yaw: 0.3, voice: 3, look: look(1, 5, 4, 1, 2, 1) },
-  oona:    { name: 'Oona', role: 'Photography student', place: 'the Main Library', x: -60, z: 236, yaw: 0.6, voice: 6, look: look(5, 0, 5, 1, 0, 2), prop: 'camera' },
-  devika:  { name: 'Devika', role: 'ECE sophomore', place: 'the Engineering Quad', x: -8, z: -532, yaw: 2.6, voice: 4, look: look(3, 0, 6, 0, 0, 1, true) },
-  felix:   { name: 'Felix', role: 'Aerospace engineering', place: 'Talbot Lab', x: -58, z: -455, yaw: -1.6, voice: 2, look: look(0, 3, 1, 2, 1, 0) },
-  sal:     { name: 'Sal', role: 'Pizza courier', place: 'Green Street', x: -262, z: -333.5, yaw: 1.6, voice: 5, look: look(2, 1, 4, 1, 1, 3), prop: 'pizza' },
-  bea:     { name: 'Coach Bea', role: 'Cycling club', place: 'the ARC', x: -636, z: 800, yaw: 3.0, voice: 6, look: look(4, 6, 0, 1, 0, 3) },
-  hana:    { name: 'Hana', role: 'Japan House volunteer', place: 'Japan House', x: 808, z: 1636, yaw: -0.5, voice: 1, look: look(1, 0, 2, 4, 2, 2) },
+  wren:    { name: 'Wren', act: 'look', role: 'First-year', place: 'the Alma Mater', x: -112.3, z: -295.7, yaw: -1.0, voice: 3, look: look(0, 5, 0, 0, 0, 1, true, { av: 'f01', body: 0, face: 7 }) },
+  theo:    { name: 'Theo', role: 'Math grad student', place: 'Altgeld Hall', x: -79.5, z: -249, yaw: -2.4, voice: 4, look: look(2, 0, 2, 1, 2, 0, false, { av: 'm03', body: 1, face: 1, extra: 1 }), prop: 'book' },
+  marty:   { name: 'Marty', role: 'Disc Golf Society', place: 'the Main Quad', x: 11, z: -150, yaw: 3.0, voice: 2, look: look(1, 2, 3, 2, 1, 3, false, { av: 'm16', body: 1, face: 3, lower: 1, shoes: 3 }), prop: 'disc' },
+  zip:     { name: 'Zip', act: 'music', role: 'Hoverboard racer', place: 'the Alma Mater', x: -55, z: -306, yaw: -0.4, voice: 5, look: look(4, 0, 1, 1, 0, 3, false, { av: 'm10', body: 1, face: 6, extra: 2, shoes: 1 }) },
+  juniper: { name: 'Juniper', act: 'phone', role: 'Biology senior', place: 'the Main Quad', x: -16, z: -28, yaw: 1.2, voice: 1, look: look(3, 6, 3, 4, 1, 2, false, { av: 'f17', body: 0, face: 4, lower: 4, bag: 2 }) },
+  margo:   { name: 'Margo', act: 'talk', role: 'Theatre major', place: 'Foellinger Auditorium', x: 27, z: 123, yaw: 0.3, voice: 3, look: look(1, 5, 4, 1, 2, 1, false, { av: 'f05', body: 0, face: 2, hairStyle: 10, lower: 3, extra: 4 }) },
+  oona:    { name: 'Oona', role: 'Photography student', place: 'the Main Library', x: -60, z: 236, yaw: 0.6, voice: 6, look: look(5, 0, 5, 1, 0, 2, false, { av: 'f07', body: 0, face: 5, hairStyle: 5, style: 4, lower: 0, bag: 2 }), prop: 'camera' },
+  devika:  { name: 'Devika', act: 'phone', role: 'ECE sophomore', place: 'the Engineering Quad', x: -8, z: -532, yaw: 2.6, voice: 4, look: look(3, 0, 6, 0, 0, 1, true, { av: 'f03', body: 0, face: 0, hairStyle: 4, extra: 3 }) },
+  felix:   { name: 'Felix', act: 'wait', role: 'Aerospace engineering', place: 'Talbot Lab', x: -58, z: -455, yaw: -1.6, voice: 2, look: look(0, 3, 1, 2, 1, 0, false, { av: 'm08', body: 1, face: 3, hairStyle: 11, style: 3 }) },
+  sal:     { name: 'Sal', role: 'Pizza courier', place: 'Green Street', x: -262, z: -333.5, yaw: 1.6, voice: 5, look: look(2, 1, 4, 1, 1, 3, false, { av: 'm17', body: 1, face: 7, lower: 1, shoes: 1 }), prop: 'pizza' },
+  bea:     { name: 'Coach Bea', act: 'clap', role: 'Cycling club', place: 'the ARC', x: -636, z: 800, yaw: 3.0, voice: 6, look: look(4, 6, 0, 1, 0, 3, false, { av: 'f22', body: 0, face: 1, lower: 4 }) },
+  hana:    { name: 'Hana', act: 'wait', role: 'Japan House volunteer', place: 'Japan House', x: 808, z: 1636, yaw: -0.5, voice: 1, look: look(1, 0, 2, 4, 2, 2, false, { av: 'f11', body: 0, face: 5, style: 4, lower: 3 }) },
 };
 
 // ------------------------------------------------------------------------------------------- the quests
@@ -564,4 +564,4 @@ function addProp(ch, kind) {
   if (m) { m.castShadow = true; hand.add(m); }
 }
 // Sal holds the pizza box out in front with both hands
-function holdBox(ch) { for (const a of ch.arms) { a.sh.rotation.x = -1.05; a.sh.rotation.z = a.s * 0.18; a.el.rotation.x = -0.55; } }
+function holdBox(ch) { for (const a of ch.arms) { a.sh.rotation.set(-1.05, 0, a.s * 0.18); a.el.rotation.set(-0.55, 0, 0); } }
