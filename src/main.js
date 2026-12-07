@@ -124,6 +124,15 @@ async function boot() {
   trees.update(player.pos, true);
 
   const game = { THREE, renderer, post, scene, camera, env, world, terrain, ground, buildings, collision, trees, props, landmarks, input, player, rig, quality, scaler, state: 'title', t: 0 };
+  // Compile shaders for exactly what the frame will draw. On High the scene is drawn into the post-processing buffer
+  // (linear colour, tone mapped later), so a compile aimed at the screen builds different shader variants that are never
+  // used, and the first real frame then compiles everything again, all at once (a 1.5 s freeze on the title).
+  game.warmCompile = (obj, target = scene) => {
+    const rt = post && post.enabled && post.composer ? post.composer.readBuffer : null, prev = renderer.getRenderTarget();
+    renderer.setRenderTarget(rt);
+    try { return renderer.compileAsync ? renderer.compileAsync(obj, camera, target) : (renderer.compile(obj, camera, target), Promise.resolve()); }
+    finally { renderer.setRenderTarget(prev); }
+  };
   if (typeof __DEV__ === 'undefined' || __DEV__ || params.has('debug')) window.game = game;
   const hud = game.hud = new HUD(game);
   const acts = game.activities = new Activities(game);
@@ -271,7 +280,9 @@ async function boot() {
   // compile every material's shader before the first frame (in parallel where the browser can): otherwise the first
   // frame does it all at once and the page freezes for a second or more just as the title appears
   setLoad(0.99, 'Warming up…'); await yieldFrame();
-  try { if (renderer.compileAsync) await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 5000))]); } catch (e) { /* the first frame will compile what is left */ }
+  try { fun.prime(); } catch (e) { console.warn(e); }
+  try { await Promise.race([game.warmCompile(scene), new Promise(r => setTimeout(r, 5000))]); } catch (e) { /* the first frame will compile what is left */ }
+  try { await gadgets.rehearse(() => { renderer.shadowMap.needsUpdate = true; post.render(0); }); } catch (e) { console.warn('gadget rehearsal skipped', e); }
   setLoad(1, 'Ready');
   // photo textures: streamed after the start (tests and snapshots wait for them)
   if (params.has('snap')) await loadTextures(renderer, true); else loadTextures(renderer);

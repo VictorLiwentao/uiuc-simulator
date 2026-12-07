@@ -78,6 +78,7 @@ function ribTex() {
 // per-instance atlas cell and alpha, read in a small patch of MeshBasicMaterial (one program per blend mode)
 function spriteMat(additive) {
   const m = new THREE.MeshBasicMaterial({ map: atlas(), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, alphaTest: additive ? 0 : 0.02 });
+  m.forceSinglePass = true;   // (transparent + double-sided would draw twice and re-pick its shader both times, every frame)
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aCell; varying float vTA;')
       .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vMapUv = vec2((uv.x + mod(aCell.x, 4.0)) * 0.25, (uv.y + 3.0 - floor(aCell.x / 4.0)) * 0.25); vTA = aCell.y;');
@@ -142,7 +143,7 @@ export class TrailFX {
     rg.setAttribute('uv', new THREE.BufferAttribute(this.rU, 2).setUsage(THREE.DynamicDrawUsage));
     const idx = []; for (let i = 0; i < RIB - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } rg.setIndex(idx);
     const rt = ribTex(); rt.wrapS = THREE.RepeatWrapping;
-    this.ribM = new THREE.MeshBasicMaterial({ map: rt, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false, blending: THREE.AdditiveBlending });
+    this.ribM = new THREE.MeshBasicMaterial({ map: rt, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false, blending: THREE.AdditiveBlending }); this.ribM.forceSinglePass = true;
     this.ribM.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uRow;').replace('#include <uv_vertex>', '#include <uv_vertex>\n  vMapUv = vec2(uv.x, (uv.y + 3.0 - uRow) * 0.25);'); sh.uniforms.uRow = this.uRow; };
     this.uRow = { value: 0 }; this.ribM.customProgramCacheKey = () => 'shop-trail-ribbon';
     this.rib = new THREE.Mesh(rg, this.ribM); this.rib.frustumCulled = false; this.rib.visible = false; this.rib.renderOrder = 4; this.rib.name = 'shop-trail-ribbon'; scene.add(this.rib);

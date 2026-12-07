@@ -294,7 +294,7 @@ class FeatureIndex {
     world.b.forEach((b, i) => add(T_BLDG, i, b[0], 0));
     (world.water || []).forEach((w, i) => add(T_WATER, i, w[1], Math.max(1.5, w[0] / 20) + 1));
     (world.rail || []).forEach((f, i) => add(T_RAIL, i, f, 3));
-    tris.forEach((f, i) => add(T_TRI, i, f, 0));
+    for (let i = 0; i < tris.n; i++) add(T_TRI, i, tris.get(i), 0);
     this.park = parkingStrips(world); this.park.forEach(([f, hw], i) => add(T_PARK, i, f, hw + 1)); // no grass in parking lanes
   }
   query(x0, z0, x1, z1) {
@@ -390,13 +390,17 @@ class MaskRaster {
 // Hand-built landmarks add plazas, steps, plinths and garden features that are not in the map data. Every landmark
 // triangle with a footprint that sits off the ground plane (top above 1.2 cm, bottom below 1.5 m) blocks lawn, so no
 // blade pokes through paving or a stair tread; green-coloured parts (modelled lawn or moss) are left to grow through.
-// Returned as decimetre flats [x0, z0, x1, z1, x2, z2], gathered once at load.
+// Returned as decimetre flats [x0, z0, x1, z1, x2, z2], gathered once at load. The landmark triangles (~0.3 M of them)
+// live packed in one Float64Array: as separate little arrays they held ~40 MB more and gave every major GC 0.3 M more
+// objects to trace. { n, get(i) } hands out ring i (the triangles as 6-number views).
 function landmarkFootprints(game) {
   const out = [], L = game.landmarks && game.landmarks.list;
+  let T = new Float64Array(6 * 65536), nT = 0; const F = new Float64Array(6);
+  const pack = () => { const nE = out.length, P = T.slice(0, nT * 6); T = null; return { n: nE + nT, get: (i) => i < nE ? out[i] : P.subarray((i - nE) * 6, (i - nE) * 6 + 6) }; };
   const creek = creekChannel(game.world); if (creek) out.push(creek.flat);   // the sunken creek channel
   if (game.buildings && game.buildings.walks) out.push(...game.buildings.walks);   // entrance steps, ramps and walks
   for (const ap of storefrontAprons(game.world)) out.push(ap.flat);                // paved shop fronts out to the kerb
-  if (!L) return out;
+  if (!L) return pack();
   for (const lm of L) {
     if (!lm.object) continue;
     lm.object.updateMatrixWorld(true);
@@ -414,17 +418,17 @@ function landmarkFootprints(game) {
         let cr = mc ? mc.r : 1, cg = mc ? mc.g : 1, cb = mc ? mc.b : 1;
         if (vc) { cr *= vc.getX(i0); cg *= vc.getY(i0); cb *= vc.getZ(i0); }
         if (cg > cr * 1.1 && cg > cb * 1.1) continue;
-        const f = [];
-        for (const k of [i0, i1, i2]) {
-          const x = p.getX(k), y = p.getY(k), z = p.getZ(k);
-          f.push((e[0] * x + e[4] * y + e[8] * z + e[12]) * 10, (e[2] * x + e[6] * y + e[10] * z + e[14]) * 10);
+        for (let q = 0; q < 3; q++) {
+          const k = q === 0 ? i0 : q === 1 ? i1 : i2, x = p.getX(k), y = p.getY(k), z = p.getZ(k);
+          F[2 * q] = (e[0] * x + e[4] * y + e[8] * z + e[12]) * 10; F[2 * q + 1] = (e[2] * x + e[6] * y + e[10] * z + e[14]) * 10;
         }
-        if (Math.abs((f[2] - f[0]) * (f[5] - f[1]) - (f[4] - f[0]) * (f[3] - f[1])) < 0.1) continue;   // vertical: no footprint
-        out.push(f);
+        if (Math.abs((F[2] - F[0]) * (F[5] - F[1]) - (F[4] - F[0]) * (F[3] - F[1])) < 0.1) continue;   // vertical: no footprint
+        if ((nT + 1) * 6 > T.length) { const T2 = new Float64Array(T.length * 2); T2.set(T); T = T2; }
+        T.set(F, nT * 6); nT++;
       }
     });
   }
-  return out;
+  return pack();
 }
 
 // ------------------------------------------------------------------ the grass system
@@ -510,7 +514,7 @@ export class Grass {
       else if (type === T_BLDG) R.poly([w.b[i][0]], 0);
       else if (type === T_WATER) { const r = w.water[i]; R.polyline(r[1], Math.max(1.5, r[0] / 20) + 0.1, 0); }
       else if (type === T_RAIL) R.polyline(w.rail[i], 1.7, 0);
-      else if (type === T_TRI) R.poly([this.tris[i]], 0);
+      else if (type === T_TRI) R.poly([this.tris.get(i)], 0);
       else if (type === T_PARK) { const [f, hw] = this.index.park[i]; R.polyline(f, hw, 0); }
       if ((job.k & 15) === 0 && performance.now() - t0 > budget) break;
     }

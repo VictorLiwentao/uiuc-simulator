@@ -105,6 +105,8 @@ export function buildCannon() {
   const fc = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.42, -0.7), new THREE.Vector3(0, 0.6, -0.78), new THREE.Vector3(0.08, 0.72, -0.7), new THREE.Vector3(0.12, 0.78, -0.58)]);
   const fuse = new THREE.Mesh(new THREE.TubeGeometry(fc, 12, 0.025, 6), M.fuse); recoil.add(fuse);
   root.userData = { turn, pitch, recoil, fuseTip: new THREE.Vector3(0.12, 0.78, -0.58), muzzle: new THREE.Vector3(0, 0, 1.6) };
+  // every part receives shadows: parts that shared a material but differed here switched shader every draw (~140 a frame)
+  root.traverse(o => { if (o.isMesh && !o.material.isMeshBasicMaterial) o.receiveShadow = true; });
   return root;
 }
 

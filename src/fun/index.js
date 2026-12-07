@@ -126,9 +126,12 @@ export class Fun {
   }
   busy() { return !!(this.races.run || this.golf.round || this.chime.on || this.quests.timed()); }
 
+  // the equipped deck, bike paint and hat go on (main.js calls this before the shader warm-up, so their shader
+  // variants are compiled while loading rather than on the first ride)
+  prime() { if (!this.ready) { this.ready = true; this.hookTracker(); this.shop.apply(); } }
   update(dt) {
     const g = this.g; this.t += dt;
-    if (!this.ready) { this.ready = true; this.hookTracker(); this.shop.apply(); }
+    this.prime();
     this.dlg.update(dt);
     this.ui.update(dt);
     if (g.state === 'title') return;

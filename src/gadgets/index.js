@@ -68,8 +68,32 @@ export class Gadgets {
       for (const m of ms) { const o = new THREE.Mesh(geo, m); o.castShadow = true; o.receiveShadow = true; grp.add(o); for (const t of [m.map, m.bumpMap, m.emissiveMap]) if (t) R.initTexture(t); }
       grp.add(new THREE.Mesh(geo, auraMaterial()));
       const done = () => geo.dispose();
-      if (R.compileAsync) R.compileAsync(grp, g.camera, g.scene).then(done, done); else { R.compile(grp, g.camera, g.scene); done(); }
+      g.warmCompile(grp, g.scene).then(done, done);
     } catch (e) { console.warn('suit warm-up skipped', e); }
+  }
+  // Rehearse the board, bike and Illini Suit once behind the loading screen, drawing a real frame each time (draw()).
+  // A first draw uploads meshes and textures and finishes shaders, and the suit rebuilds the body both ways: done here,
+  // the first pull-out in play no longer stalls 70-110 ms. Everything is put back exactly as it was.
+  async rehearse(draw) {
+    const g = this.g, P = g.player, o = P.obj, cam = g.camera, S = this.suit;
+    if (!P.char || S.on || P.boarding || P.riding) return;
+    const keep = { pos: o.position.clone(), vis: o.visible, board: P.board.visible, bike: P.bike.visible, glow: P.glow && P.glow.visible, boosted: S.boosted };
+    const fwd = new THREE.Vector3(); cam.getWorldDirection(fwd);
+    o.position.copy(cam.position).addScaledVector(fwd, 4).add(new THREE.Vector3(0, -1, 0)); o.visible = true;
+    const pause = () => new Promise(r => setTimeout(r, 0));
+    try {
+      P.board.visible = true; P.bike.visible = true; if (P.glow) P.glow.visible = true;
+      draw(); await pause();
+      P.board.visible = false; P.bike.visible = false; if (P.glow) P.glow.visible = false;
+      S.dress(P.char, () => P.chestLens, false); draw(); await pause();
+      S.dress(P.char, () => P.chestLens, true); draw(); await pause();
+      S.undress(); draw();
+    } finally {
+      if (S.on) S.undress();
+      S.boosted = keep.boosted;
+      o.position.copy(keep.pos); o.visible = keep.vis;
+      P.board.visible = keep.board; P.bike.visible = keep.bike; if (P.glow) P.glow.visible = keep.glow;
+    }
   }
   // can the suit do things right now?
   canAct() {
