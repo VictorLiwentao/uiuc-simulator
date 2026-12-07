@@ -280,7 +280,9 @@ export class Activities {
     const ang = Math.atan2(P.pos.x - a.x, P.pos.z - a.z); const [x, z] = this.g.collision.resolve(P.pos.x + Math.sin(ang) * 1.2, P.pos.z + Math.cos(ang) * 1.2, 0.35);
     P.pos.x = x; P.pos.z = z;
     this.audio.thud();
-    const msg = kind === 'bike' ? 'A cyclist clips you. "On your left!" (a bit late)' : kind === 'bus' ? 'The bus driver leans on the horn. Look both ways on Green Street!' : 'A car screeches to a stop. Use the crosswalks!';
+    const msg = P.riding
+      ? (kind === 'bike' ? 'You clip another cyclist. "Sorry! On your left!"' : kind === 'bus' ? 'The bus driver leans on the horn. Give buses room!' : 'A car screeches to a stop. Eyes up on the road!')
+      : kind === 'bike' ? 'A cyclist clips you. "On your left!" (a bit late)' : kind === 'bus' ? 'The bus driver leans on the horn. Look both ways on Green Street!' : 'A car screeches to a stop. Use the crosswalks!';
     this.hud.toast('Watch out', msg, 3500);
     if (this.pp) { this.pp.t -= 10; this.pp.hits++; }
   }

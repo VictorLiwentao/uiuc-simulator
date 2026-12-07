@@ -34,7 +34,7 @@ export const ITEMS = [
   D('galaxy', 'Deep Field', 'legendary', 6000, 'A slice of the night sky, nebulas and all, drifting nose to tail.', { fx: 2, A: '#8a3cff', B: '#21a8ff', C: '#03040f', rm: [0.3, 0.2], bump: 0.15, tags: ['Animated', 'Glows at night'] }),
   D('fairway', 'Fairway', 'rare', -1, 'Freshly mowed stripes with a basket on the nose.', { rm: [0.75, 0], hint: 'Shoot under par on a full round of Quad disc golf' }),
   D('pinto', 'Pinto Bean', 'epic', -1, 'Soft piebald fur. A thank-you from a certain squirrel.', { rm: [0.9, 0], bump: 0.4, hint: 'A secret gift from a certain squirrel', prog: 'pinto' }),
-  D('aurora', 'Aurora', 'legendary', -1, 'Northern lights rippling across the deck.', { fx: 6, A: '#3dffb0', B: '#b45cff', C: '#050a1c', rm: [0.35, 0.1], bump: 0.15, tags: ['Animated', 'Glows at night'], hint: 'Win gold on every ring race' }),
+  D('aurora', 'Aurora', 'legendary', -1, 'Northern lights rippling across the deck.', { fx: 6, A: '#3dffb0', B: '#b45cff', C: '#050a1c', rm: [0.35, 0.1], bump: 0.15, tags: ['Animated', 'Glows at night'], hint: 'Win gold on every hoverboard ring race' }),
 
   G('cyan', 'Ion Cyan', 'common', 0, 'Cool ion blue. Standard issue.', { ca: '#6bdcff' }),
   G('orange', 'Illini Orange', 'common', 300, 'Pads and rails in a warm orange.', { gm: 0, ca: '#ff6a10' }),
@@ -74,6 +74,7 @@ export const ITEMS = [
   K('bchrome', 'Chrome', 'epic', 2600, 'Mirror-polished, head to tail.', { pm: 0, a: '#eef2f6', metal: 1, rough: 0.05, tags: ['Mirror'] }),
   K('bgold', 'Gold Leaf', 'epic', 3000, 'Hand-laid squares of gold leaf that glint in the sun.', { pm: 5, a: '#e3b14c', metal: 1, rough: 0.25, tags: ['Glitter'] }),
   K('bneon', 'Neon Rider', 'legendary', 5000, 'A black frame outlined in light, with a pulse running through it.', { pm: 4, col: '#17191e', a: '#38e0ff', metal: 0.5, rough: 0.3, tags: ['Glows at night', 'Animated'] }),
+  K('bcrit', 'Crit Champion', 'epic', -1, 'Illini navy melting into orange, with a podium sparkle in the flake.', { pm: 3, a: '#13294b', b: '#ff5f05', metal: 0.55, rough: 0.2, tags: ['Two-tone', 'Flake'], hint: 'Win gold on every bike race' }),
 
   H('nohat', 'No hat', 'common', 0, 'Let the hair breathe.'),
   H('cone', 'Traffic Cone', 'common', 300, 'Found on Green Street at 2 a.m. Reflective, too.'),
@@ -86,6 +87,7 @@ export const ITEMS = [
   H('visor', 'Neon Visor', 'epic', 2200, 'A wraparound visor with a light sweeping through it.', { tags: ['Animated', 'Glows at night'] }),
   H('halo', 'Halo', 'epic', 3000, 'For the angel who returns every library book on time.', { tags: ['Glows at night'] }),
   H('cloud', 'Storm Cloud', 'legendary', 5000, 'Your own tiny rain cloud, with the odd flash of lightning.', { tags: ['Animated'] }),
+  H('goggles', 'Flight Goggles', 'epic', -1, 'Brass and amber, pushed up on the brow. For people who take Green Street from above.', { hint: 'Win gold on every Illini Suit race' }),
   H('lucky', 'Lucky Disc', 'rare', -1, 'A spinning disc from the perfect throw.', { hint: 'Throw an ace in Quad disc golf' }),
   H('squirrel', 'Squirrel Buddy', 'epic', -1, 'A friend for life, riding on your head and nibbling an acorn.', { tags: ['Animated'], hint: 'Befriend five Main Quad squirrels (a journal goal)', prog: 'feed5' }),
   H('crown', 'Golden Crown', 'legendary', -1, 'Gold and jewels for the hero of campus.', { hint: 'Help every student on campus' }),

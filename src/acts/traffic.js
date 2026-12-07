@@ -384,7 +384,7 @@ export class Traffic {
     return nu;
   }
   update(dt) {
-    const P = this.g.player.pos, low = !(this.g.player.boarding && P.y > 1.5); // traffic ignores you flying overhead
+    const P = this.g.player.pos, low = P.y < 1.5; // traffic ignores you overhead (the board, the suit, a roof)
     const R = rhythm(this.g), cam = this.g.camera;
     cam.updateMatrixWorld(); this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.pm);
     // when fewer should be out, the extras leave only where nobody sees it (out of frame, or far off), a few a second

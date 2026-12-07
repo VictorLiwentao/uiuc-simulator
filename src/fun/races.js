@@ -1,9 +1,19 @@
-// Hoverboard ring races, Mario Kart time-trial style: glowing rings threaded around and over landmarks, a start
-// pad with a 3-2-1 countdown (hold boost right at GO for a rocket start), ring-by-ring splits against your best,
-// a ghost of your best run, gold / silver / bronze medals, all saved.
+// Ring races, Mario Kart time-trial style, three ways to run them: the hoverboard (rings threaded round and over the
+// landmarks), the Illini Suit (swinging down the Campustown canyons) and the bike (a street circuit through
+// Campustown traffic). A start pad with a 3-2-1 countdown (hold boost right at GO for a rocket start), ring-by-ring
+// splits against your best, a ghost of your best run, gold / silver / bronze medals, all saved.
 import * as THREE from 'three';
 import { fmtTime, ACORN } from './ui.js';
 import { isTouch } from '../config.js';
+import { buildBike } from '../player.js';
+
+// how each kind of race looks and starts. R: the default ring radius
+export const MODES = {
+  board: { name: 'Hoverboard', kick: 'Hoverboard race', col: '#5fe0ff', beam: [0.37, 0.88, 1], R: 5 },
+  suit: { name: 'Illini Suit', kick: 'Illini Suit race', col: '#ff8a3d', beam: [1, 0.55, 0.22], R: 7 },
+  bike: { name: 'Bike', kick: 'Bike race', col: '#8dff6a', beam: [0.5, 1, 0.38], R: 3.6 },
+};
+export const modeOf = (c) => c.mode || 'board';
 
 // rings: [x, y, z, radius?]; pad: [x, z]; medals: [gold, silver, bronze] seconds
 export const COURSES = [
@@ -18,6 +28,14 @@ export const COURSES = [
   { id: 'stad', name: 'Stadium Run', blurb: 'The long one: over the Main Library, through Memorial Stadium, onto the State Farm Center dome.', diff: 3, pad: [12, 222],
     rings: [[-30, 10, 240], [-142, 36, 287], [-340, 34, 430], [-460, 32, 515], [-600, 16, 600], [-745, 30, 725], [-745, 26, 805], [-745, 9, 880, 6], [-745, 31, 995], [-751, 42, 1100], [-751, 48, 1222, 7]],
     medals: [55, 68, 88] },
+  // ---- Illini Suit
+  { id: 'greenswing', mode: 'suit', name: 'Green Street Swing', blurb: 'Swing the length of Campustown, past 309 Green and Skyline Tower, and stick the landing by the Alma Mater.', diff: 2, pad: [-866, -327],
+    rings: [[-800, 11, -320], [-730, 13, -320], [-660, 15, -320], [-600, 20, -321, 8], [-530, 16, -322], [-450, 12, -323], [-370, 12, -324], [-300, 17, -325], [-240, 17, -326], [-175, 11, -326], [-124, 6, -308, 6]],
+    medals: [27, 35, 48] },
+  // ---- bike
+  { id: 'crit', mode: 'bike', name: 'Campustown Crit', blurb: 'A street circuit: John, Fourth, the length of Green Street and down Wright. Mind the buses.', diff: 1, pad: [-243, -206],
+    rings: [[-300, 2.3, -189], [-412, 2.3, -190], [-534, 2.3, -197], [-540, 2.3, -260], [-534, 2.3, -315], [-470, 2.3, -322.5], [-412, 2.3, -323.5], [-330, 2.3, -324.5], [-272, 2.3, -325], [-200, 2.3, -326], [-150, 2.3, -319], [-143, 2.3, -250], [-149, 2.3, -195], [-215, 2.3, -189, 4.2]],
+    medals: [70, 84, 105] },
 ];
 { // the corkscrew: eight rings spiralling up round the tower, a crown ring over its roof, a long glide down
   const cx = -90.7, cz = -240.9, R = 24, c = COURSES[1], r = [];
@@ -80,20 +98,27 @@ export class Races {
     c.len = 0; for (let i = 1; i < pts.length; i++) c.len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]);
   }
   buildPad(c) {
-    const g = this.g, grp = new THREE.Group(); grp.position.set(c.pad[0], 0, c.pad[1]); grp.name = 'fun-pad';
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.9, 0.12, 6), new THREE.MeshStandardMaterial({ color: '#1c2738', roughness: 0.35, metalness: 0.7 }));
-    top.position.y = 0.06; top.receiveShadow = true; grp.add(top);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.55, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color('#5fe0ff').multiplyScalar(2), toneMapped: false }));
-    ring.position.y = 0.125; grp.add(ring); grp.userData.ring = ring;
+    const g = this.g, M = MODES[modeOf(c)], board = modeOf(c) === 'board', grp = new THREE.Group(); grp.position.set(c.pad[0], 0, c.pad[1]); grp.name = 'fun-pad';
+    // the hoverboard hovers over a raised pad; on foot or on a bike it's a flat plate you can stand on
+    const th = board ? 0.12 : 0.035;
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.9, th, 6), new THREE.MeshStandardMaterial({ color: '#1c2738', roughness: 0.35, metalness: 0.7 }));
+    top.position.y = th / 2; top.receiveShadow = true; grp.add(top);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.55, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(M.col).multiplyScalar(2), toneMapped: false }));
+    ring.position.y = th + 0.005; grp.add(ring); grp.userData.ring = ring;
     const beamG = new THREE.CylinderGeometry(0.5, 0.9, 18, 16, 1, true), cols = new Float32Array(beamG.attributes.position.count * 4);
-    for (let i = 0; i < beamG.attributes.position.count; i++) { const t = (beamG.attributes.position.getY(i) + 9) / 18; cols.set([0.37, 0.88, 1, 0.42 * (1 - t)], i * 4); }
+    for (let i = 0; i < beamG.attributes.position.count; i++) { const t = (beamG.attributes.position.getY(i) + 9) / 18; cols.set([...M.beam, 0.42 * (1 - t)], i * 4); }
     beamG.setAttribute('color', new THREE.BufferAttribute(cols, 4));
     const beam = new THREE.Mesh(beamG, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.AdditiveBlending, forceSinglePass: true }));   // additive: one draw looks the same
-    beam.position.y = 9; grp.add(beam);
-    // name label
+    beam.position.y = 9; grp.add(beam); grp.userData.beam = beam;
+    // name label: what kind of race over the course name
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const x = cv.getContext('2d');
-    x.fillStyle = 'rgba(13,26,48,0.78)'; x.beginPath(); x.roundRect(16, 18, 480, 92, 46); x.fill(); x.strokeStyle = '#5fe0ff'; x.lineWidth = 4; x.stroke();
-    x.fillStyle = '#f4ead8'; x.font = '800 44px -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(c.name.toUpperCase(), 256, 66);
+    x.fillStyle = 'rgba(13,26,48,0.8)'; x.beginPath(); x.roundRect(16, 12, 480, 104, 40); x.fill(); x.strokeStyle = M.col; x.lineWidth = 4; x.stroke();
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = M.col; x.font = '800 22px -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; x.letterSpacing = '4px'; x.fillText(M.kick.toUpperCase(), 256, 39);
+    x.letterSpacing = '0px'; x.fillStyle = '#f4ead8';
+    let fs = 40; x.font = `800 ${fs}px -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
+    while (fs > 26 && x.measureText(c.name.toUpperCase()).width > 440) { fs -= 2; x.font = `800 ${fs}px -apple-system, "Segoe UI", Roboto, Arial, sans-serif`; }
+    x.fillText(c.name.toUpperCase(), 256, 80);
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, fog: false }));
     sp.scale.set(3.2, 0.8, 1); sp.position.y = 3.1; sp.renderOrder = 6; grp.add(sp); grp.userData.label = sp;
@@ -107,7 +132,18 @@ export class Races {
     const deck = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 1.1, 4, 10).rotateX(Math.PI / 2), m); deck.scale.y = 0.25; g.add(deck);
     const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.7, 4, 10), m); body.position.y = 0.85; g.add(body);
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), m); head.position.y = 1.5; g.add(head);
+    g.userData = { m, deck, body, head, bike: null };
     return g;
+  }
+  // the ghost rides what the race is run on: the board, a see-through bike (made the first time), or nothing (the suit)
+  ghostFor(mode) {
+    const u = this.ghost.userData;
+    if (mode === 'bike' && !u.bike) {
+      u.bike = buildBike({ lite: true }); u.bike.traverse(o => { if (o.isMesh) { o.material = u.m; o.castShadow = o.receiveShadow = false; } });
+      this.ghost.add(u.bike);
+    }
+    u.deck.visible = mode === 'board'; if (u.bike) u.bike.visible = mode === 'bike';
+    u.body.position.y = mode === 'bike' ? 1.12 : mode === 'suit' ? 0.95 : 0.85; u.head.position.y = u.body.position.y + 0.65;
   }
   goal() {
     const r = this.run; if (!r) return null;
@@ -120,7 +156,7 @@ export class Races {
       const d = Math.hypot(P.x - c.pad[0], P.z - c.pad[1]);
       if (d < 2.4) {
         const R = this.rec(c.id);
-        return { d: d - 0.4, label: `Race the ${c.name}${R.best ? ` · best ${fmtTime(R.best)}${R.medal ? ' ' + R.medal : ''}` : ''}`, onInteract: () => this.start(c) };
+        return { d: d - 0.4, label: `${MODES[modeOf(c)].kick}: ${c.name}${R.best ? ` · best ${fmtTime(R.best)}${R.medal ? ' ' + R.medal : ''}` : ''}`, onInteract: () => this.start(c) };
       }
     }
     return null;
@@ -130,18 +166,30 @@ export class Races {
     if (g.activities.pp) { g.hud.toast('Not now', 'Finish your passing period first!', 3000); return; }
     if (fun.golf.round) fun.golf.end(true);
     if (fun.quests.timed()) { g.hud.toast('Busy', 'Finish your timed quest first!', 3000); return; }
-    P.setBoard(true);
+    // onto the board, the bike, or into the plain Illini Suit (Boosted would make the medal times meaningless)
+    const mode = modeOf(c), G = g.gadgets;
+    if (mode !== 'board' && G && G.air.mode) G.air.toGround();
+    if (mode === 'board') P.setBoard(true);
+    else if (mode === 'bike') { if (!P.riding && !P.setBike(true)) { g.hud.toast('Not yet', 'Come down to the ground first, then get on the bike.', 2600); return; } }
+    else {
+      if (!G || G.tf.busy) return;
+      if (!G.suit.on) G.setSuit(true);
+      if (!G.suit.on) { g.hud.toast('Not yet', 'Come down to the ground first, then suit up.', 2600); return; }
+      if (G.suit.boosted) G.setBoosted(false);
+    }
     const f = c.rings[0], yaw = Math.atan2(f[0] - c.pad[0], -(f[2] - c.pad[1]));
-    P.pos.set(c.pad[0], 0.75, c.pad[1]); P.facing = yaw; g.rig.yaw = yaw; g.rig.pitch = 0.1; P.speed = 0; P.vy = 0; P.bvel.set(0, 0, 0);
+    P.pos.set(c.pad[0], mode === 'board' ? 0.75 : 0, c.pad[1]); P.facing = yaw; g.rig.yaw = yaw; g.rig.pitch = 0.1; P.speed = 0; P.vy = 0; P.bvel.set(0, 0, 0);
     if (P._last) P._last.copy(P.pos);
     const R = this.rec(c.id);
     let ghost = null; try { const gd = JSON.parse(localStorage.getItem('uiuc.fun.ghost.' + c.id) || 'null'); if (gd && gd.length) ghost = gd; } catch { /* none */ }
-    this.run = { c, t: -3.4, next: 0, splits: [], rec: [], recT: 0, prev: P.pos.clone(), ghost, best: R.best, bestSplits: R.splits || null, rocket: null, last: null, passT: [], cd: 4 };
+    this.ghostFor(mode);
+    this.run = { c, mode, t: -3.4, next: 0, splits: [], rec: [], recT: 0, prev: P.pos.clone(), ghost, best: R.best, bestSplits: R.splits || null, rocket: null, last: null, passT: [], cd: 4 };
     this.rings.count = c.rings.length;
     this.hud.style.display = 'block';
     this.$('.m').innerHTML = R.best ? `Best ${fmtTime(R.best)} · Gold ${fmtTime(c.medals[0])}` : `Gold ${fmtTime(c.medals[0])} · Silver ${fmtTime(c.medals[1])} · Bronze ${fmtTime(c.medals[2])}`;
     this.$('.r').textContent = `${c.rings.length} rings`;
-    fun.ui.showSplash('Ring race', c.name, isTouch ? 'Push the stick to the rim right at GO for a rocket start' : 'Hold Shift right at GO for a rocket start');
+    const go = mode === 'suit' ? 'to leap off the pad' : 'for a rocket start';
+    fun.ui.showSplash(mode === 'board' ? 'Ring race' : MODES[mode].kick, c.name, isTouch ? `Push the stick to the rim right at GO ${go}` : `Hold Shift right at GO ${go}`);
     fun.track();
   }
   restart() { const c = this.run && this.run.c; if (!c) return; this.stop(); this.start(c); }
@@ -156,11 +204,12 @@ export class Races {
     for (let i = 0; i < this.pads.length; i++) {
       const p = this.pads[i], d = Math.hypot(P.pos.x - p.position.x, P.pos.z - p.position.z);
       p.visible = d < 700 && (!this.run || this.run.c === COURSES[i]);
-      p.userData.ring.rotation.y = t * 0.6; p.userData.label.visible = d < 70;
+      p.userData.ring.rotation.y = t * 0.6; p.userData.label.visible = d < 70 && !this.run;
+      p.userData.beam.visible = !this.run;   // (standing in it for the countdown, it's a wall of light)
     }
     const r = this.run; if (!r) return;
     if (g.state !== 'play') return;
-    const c = r.c, I = g.input;
+    const c = r.c, I = g.input, G = g.gadgets;
     // ----- countdown (board held on the pad)
     if (r.t < 0) {
       const before = r.t; r.t += dt;
@@ -173,7 +222,11 @@ export class Races {
       if (r.t >= 0) {
         fun.ui.countdown('GO!', true); fun.sfx.beep(true); P.stun = 0;
         if (r.rocket === true) {
-          const v = 36; P.speed = v; P.bvel.set(Math.sin(P.facing) * v, 0, -Math.cos(P.facing) * v); fun.sfx.whoosh(); fun.ui.callout('Rocket start!', '#ffd28a');
+          const fx = Math.sin(P.facing), fz = -Math.cos(P.facing);
+          if (r.mode === 'board') { const v = 36; P.speed = v; P.bvel.set(fx * v, 0, fz * v); }
+          else if (r.mode === 'bike') P.speed = 20;
+          else if (G) { G.air.jump(10); G.air.vel.x = fx * 24; G.air.vel.z = fz * 24; }   // the suit: a running leap off the pad
+          fun.sfx.whoosh(); fun.ui.callout(r.mode === 'suit' ? 'Perfect leap!' : 'Rocket start!', '#ffd28a');
           fun.fx.burst('spark', P.pos.x, P.pos.y, P.pos.z, 30, { speed: 4 });
         }
         r.t = 0; r.prev.copy(P.pos);
@@ -181,30 +234,37 @@ export class Races {
       this.drawRings(dt); this.$('.t').textContent = fmtTime(0);
       return;
     }
-    // ----- racing
-    if (!P.boarding) { this.stop(); g.hud.toast('Race over', 'You stepped off the board. Back to the pad to try again.', 3500); fun.sfx.fail(); return; }
+    // ----- racing (on what the race is run on, or it's over)
+    const ok = r.mode === 'board' ? P.boarding : r.mode === 'bike' ? P.riding : G && G.suit.on && !P.boarding && !P.riding;
+    if (!ok) {
+      const why = r.mode === 'board' ? 'You stepped off the board.' : r.mode === 'bike' ? 'You got off the bike.' : P.boarding || P.riding ? 'Suit races are run in the suit alone.' : 'You took the Illini Suit off.';
+      this.stop(); g.hud.toast('Race over', `${why} Back to the pad to try again.`, 3500); fun.sfx.fail(); return;
+    }
     r.t += dt;
     // ghost recording (10 Hz) and playback
-    r.recT -= dt; if (r.recT <= 0) { r.recT += 0.1; r.rec.push(Math.round(P.pos.x * 10), Math.round(P.pos.y * 10), Math.round(P.pos.z * 10), Math.round(P.facing * 100)); }
+    const face = G && G.air.mode ? G.air.facing : P.facing;
+    r.recT -= dt; if (r.recT <= 0) { r.recT += 0.1; r.rec.push(Math.round(P.pos.x * 10), Math.round(P.pos.y * 10), Math.round(P.pos.z * 10), Math.round(face * 100)); }
     if (r.ghost) {
-      const k = r.t / 0.1, i = Math.floor(k), f = k - i, G = r.ghost, n = G.length / 4;
+      const k = r.t / 0.1, i = Math.floor(k), f = k - i, H = r.ghost, n = H.length / 4;
       if (i < n - 1) {
         const a = i * 4, b = a + 4;
         this.ghost.visible = true;
-        this.ghost.position.set((G[a] + (G[b] - G[a]) * f) / 10, (G[a + 1] + (G[b + 1] - G[a + 1]) * f) / 10, (G[a + 2] + (G[b + 2] - G[a + 2]) * f) / 10);
-        this.ghost.rotation.y = Math.PI - G[a + 3] / 100;
+        this.ghost.position.set((H[a] + (H[b] - H[a]) * f) / 10, (H[a + 1] + (H[b + 1] - H[a + 1]) * f) / 10, (H[a + 2] + (H[b + 2] - H[a + 2]) * f) / 10);
+        this.ghost.rotation.y = Math.PI - H[a + 3] / 100;
       } else this.ghost.visible = false;
     }
     // ring pass: crossing the ring's plane inside it, or flying right through its middle
-    const ring = c.rings[r.next], n = c.n[r.next], R = ring[3] || 5;
+    const ring = c.rings[r.next], n = c.n[r.next], R = ring[3] || MODES[r.mode].R;
     const C = this.tmp.set(ring[0], ring[1], ring[2]);
     const d0 = this.tmp2.copy(r.prev).sub(C).dot(n), d1 = this.tmp2.copy(P.pos).sub(C).dot(n);
+    // (bike rings are arches over the road: on the ground, only how far across counts)
+    const bike = r.mode === 'bike';
     let passed = false;
     if ((d0 < 0 && d1 >= 0) || (d0 > 0 && d1 <= 0)) {
       const u = d0 / (d0 - d1), ix = r.prev.x + (P.pos.x - r.prev.x) * u, iy = r.prev.y + (P.pos.y - r.prev.y) * u, iz = r.prev.z + (P.pos.z - r.prev.z) * u;
-      if (Math.hypot(ix - C.x, iy - C.y, iz - C.z) < R * 1.3) passed = true;
+      if (bike ? Math.hypot(ix - C.x, iz - C.z) < R * 1.2 : Math.hypot(ix - C.x, iy - C.y, iz - C.z) < R * 1.3) passed = true;
     }
-    if (!passed && P.pos.distanceTo(C) < R * 0.95) passed = true;
+    if (!passed && (bike ? Math.hypot(P.pos.x - C.x, P.pos.z - C.z) < R * 0.9 : P.pos.distanceTo(C) < R * 0.95)) passed = true;
     r.prev.copy(P.pos);
     if (passed) this.pass(r);
     if (!this.run) return;
@@ -251,7 +311,9 @@ export class Races {
     if (medal === 'gold') fun.fx.confetti(P.x, P.y + 2, P.z, 160); else if (medal) fun.fx.burst('confetti', P.x, P.y + 2, P.z, 60, { speed: 5, up: 1 });
     fun.sfx.fanfare(medal || 'none');
     fun.emit('race-finish', { id: c.id, t, medal });
-    if (Object.values(fun.s.races).filter(x => x.medal === 'gold').length >= COURSES.length) fun.shop.unlock('aurora');
+    // gold on every race of a kind: the Aurora deck (hoverboard), Crit Champion paint (bike), Flight Goggles (suit)
+    const allGold = (m) => COURSES.filter(x => modeOf(x) === m).every(x => (fun.s.races[x.id] || {}).medal === 'gold');
+    if (medal === 'gold' && allGold(r.mode)) fun.shop.unlock({ board: 'aurora', bike: 'bcrit', suit: 'goggles' }[r.mode]);
     // results card (the world pauses behind it)
     const prev = g.state; g.state = 'paused';
     const html = `<div class="k">${c.name}</div><h2>${medal ? medal[0].toUpperCase() + medal.slice(1) + ' medal' : 'Finished'}</h2>
@@ -263,9 +325,9 @@ export class Races {
     setTimeout(() => fun.award(pts, medal ? medal[0].toUpperCase() + medal.slice(1) + ' medal' : 'Race finished'), 600);
   }
   drawRings(dt) {
-    const r = this.run, c = r.c, o = this.o, col = this.col, t = this.fun.t;
+    const r = this.run, c = r.c, o = this.o, col = this.col, t = this.fun.t, R1 = MODES[r.mode].R;
     for (let i = 0; i < c.rings.length; i++) {
-      const [x, y, z, R0] = c.rings[i], R = R0 || 5;
+      const [x, y, z, R0] = c.rings[i], R = R0 || R1;
       o.position.set(x, y, z); o.quaternion.setFromUnitVectors(Z, c.n[i]);
       let s = R, k;
       if (i < r.next) { const a = r.t - (r.passT[i] || 0); s = R * (1 + a * 1.2); k = Math.max(0, 1 - a * 2.2); col.setRGB(1, 0.85, 0.5).multiplyScalar(k * 1.5); }
@@ -277,7 +339,7 @@ export class Races {
     }
     this.rings.instanceMatrix.needsUpdate = true; this.rings.instanceColor.needsUpdate = true;
     const nr = c.rings[r.next];
-    if (nr) { this.portal.visible = true; this.portal.position.set(nr[0], nr[1], nr[2]); this.portal.quaternion.setFromUnitVectors(Z, c.n[r.next]); this.portal.scale.setScalar((nr[3] || 5) * 0.97); this.portal.material.opacity = 0.5 + 0.2 * Math.sin(t * 5); }
+    if (nr) { this.portal.visible = true; this.portal.position.set(nr[0], nr[1], nr[2]); this.portal.quaternion.setFromUnitVectors(Z, c.n[r.next]); this.portal.scale.setScalar((nr[3] || R1) * 0.97); this.portal.material.opacity = 0.5 + 0.2 * Math.sin(t * 5); }
     else this.portal.visible = false;
   }
 }

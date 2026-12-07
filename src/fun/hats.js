@@ -132,6 +132,19 @@ const HATS = {
       head.rotation.y = look * 0.7; head.rotation.x = 0.1 + nib * 0.18; paws.position.y = 0.07 + nib * 0.006;
     });
   },
+  goggles(g) {    // brass flight goggles pushed up on the brow, amber lenses and a leather strap
+    const leather = M('#4a2e1c', { roughness: 0.82, side: THREE.DoubleSide }), brass = M('#c99a45', { metalness: 0.9, roughness: 0.26 });
+    const glass = fogify(new THREE.MeshStandardMaterial({ color: '#ffb446', metalness: 0.55, roughness: 0.05, emissive: '#ff7a10', emissiveIntensity: 0.22 }));
+    const strap = mesh(new THREE.CylinderGeometry(0.108, 0.112, 0.024, 44, 1, true), leather, 0, 0.066, -0.004); strap.rotation.x = 0.3; g.add(strap);
+    const rimG = new THREE.CylinderGeometry(0.031, 0.034, 0.026, 28).rotateX(Math.PI / 2), lensG = new THREE.SphereGeometry(0.027, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.32).rotateX(Math.PI / 2), bezG = new THREE.TorusGeometry(0.029, 0.0042, 8, 28);
+    for (const s of [-1, 1]) {
+      const a = s * 0.37, eye = new THREE.Group();
+      eye.rotation.order = 'YXZ'; eye.rotation.set(-0.62, a, 0); eye.position.set(Math.sin(a) * 0.104, 0.088, Math.cos(a) * 0.104);
+      eye.add(mesh(rimG, brass, 0, 0, 0.006)); eye.add(mesh(lensG, glass, 0, 0, 0.004)); eye.add(mesh(bezG, brass, 0, 0, 0.019));
+      g.add(eye);
+    }
+    const br = mesh(new THREE.BoxGeometry(0.03, 0.008, 0.008), brass, 0, 0.096, 0.102); br.rotation.x = -0.62; g.add(br);
+  },
   visor(g) {      // a wraparound visor across the eyes with a light sweeping through it
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 32; const c = cv.getContext('2d');
     const gr = c.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, '#ff2fd0'); gr.addColorStop(0.5, '#38d6ff'); gr.addColorStop(1, '#ff2fd0'); c.fillStyle = gr; c.fillRect(0, 0, 256, 32);

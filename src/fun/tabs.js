@@ -1,6 +1,6 @@
 // Menu tabs (Quests, Games, Shop) and the fun layer's icons on the minimap and the big map.
 import { ACORN, fmtTime, esc } from './ui.js';
-import { COURSES } from './races.js';
+import { COURSES, modeOf } from './races.js';
 import { SONGS } from './chimehero.js';
 import { HOLES, PAR } from './discgolf.js';
 import { SECRETS } from './secrets.js';
@@ -76,10 +76,10 @@ export class Tabs {
   games(root) {
     const fun = this.fun, S = fun.s, G = S.golf;
     const medal = (m) => m ? `<span class="fg-medal" style="background:${MC[m]}"></span>${m[0].toUpperCase() + m.slice(1)}` : '<span style="opacity:.6">No medal yet</span>';
-    root.innerHTML = `<h2 class="gm-h">Games</h2><div class="gm-sub">Ring races, the Altgeld chimes and Quad disc golf. Records save on this device.</div>
-      <div class="gm-card" style="margin-bottom:16px"><h3>Hoverboard ring races</h3><div class="fg-races">${COURSES.map(c => { const R = S.races[c.id] || {}; return `<div class="fg-race"><h4>${c.name} <span style="opacity:.6;font-size:.75em">${'●'.repeat(c.diff)}${'○'.repeat(3 - c.diff)}</span></h4><p>${c.blurb}</p>
+    root.innerHTML = `<h2 class="gm-h">Games</h2><div class="gm-sub">Ring races by board, suit and bike, the Altgeld chimes and Quad disc golf. Records save on this device.</div>
+      ${[['board', 'Hoverboard ring races'], ['suit', 'Illini Suit races'], ['bike', 'Bike races']].map(([m, h]) => `<div class="gm-card" style="margin-bottom:16px"><h3>${h}</h3><div class="fg-races">${COURSES.filter(c => modeOf(c) === m).map(c => { const R = S.races[c.id] || {}; return `<div class="fg-race"><h4>${c.name} <span style="opacity:.6;font-size:.75em">${'●'.repeat(c.diff)}${'○'.repeat(3 - c.diff)}</span></h4><p>${c.blurb}</p>
         <div class="rw"><span>Best</span><b>${R.best ? fmtTime(R.best) : '–'}</b></div><div class="rw"><span>Medal</span><span>${medal(R.medal)}</span></div><div class="rw"><span>Gold / silver / bronze</span><span>${c.medals.map(m => Math.round(m) + 's').join(' / ')}</span></div>
-        <div style="margin-top:10px"><button class="gm-btn" data-go="${c.pad[0]},${c.pad[1]}" data-n="${c.name}">Go to the start pad</button></div></div>`; }).join('')}</div></div>
+        <div style="margin-top:10px"><button class="gm-btn" data-go="${c.pad[0]},${c.pad[1]}" data-n="${c.name}">Go to the start pad</button></div></div>`; }).join('')}</div></div>`).join('')}
       <div class="gm-cols"><div class="gm-card"><h3>Chime Hero · the Altgeld Songbook</h3><div class="gm-note" style="margin-bottom:8px">Climb the Altgeld tower (or use the songbook stand by its door) and open the Songbook. ${isTouch ? 'Tap the lanes.' : 'Bells are 1–0, Q W R T Y.'}</div>
         ${SONGS.map(s => { const r = S.songs[s.id] || {}; return `<div class="fg-song"><span class="g">${r.grade || '·'}</span><span style="flex:1">${s.name}</span><span style="opacity:.7">${r.best ? r.best.toLocaleString() : ''}</span></div>`; }).join('')}
         <div style="margin-top:12px"><button class="gm-btn" data-go="-80.5,-246" data-n="Altgeld Hall">Go to Altgeld</button></div></div>

@@ -173,7 +173,7 @@ export class Gadgets {
         return r;
       }
     }
-    if (can && !P.boarding && !P.riding) {
+    if (can && !P.boarding && !P.riding && !(P.stun > 0)) {   // (not while held still: a race countdown, a knock)
       if (C.jump && P.onGround) { input.pressed.delete('Space'); air.jump(this.suit.boosted ? 15 : 10.5); const r = air.update(dt, C); this.last.copy(P.pos); return r; }
       if (C.swingPress) { air.swingFromGround(C); const r = air.update(dt, C); this.last.copy(P.pos); return r; }
       if (C.launch && this.target) { air.take(); air.pointLaunch(this.target); const r = air.update(dt, C); this.last.copy(P.pos); return r; }
@@ -188,7 +188,7 @@ export class Gadgets {
     const r = orig(dt, input, camYaw, ext);
     P.boost = b;
     // sprinting into a building in the suit: run up the wall
-    if (can && !P.boarding && !P.riding && C.sprint && P.speed > 5 && Math.hypot(this.wish.x, this.wish.z) > 0.5) {
+    if (can && !P.boarding && !P.riding && !(P.stun > 0) && C.sprint && P.speed > 5 && Math.hypot(this.wish.x, this.wish.z) > 0.5) {
       const d = new THREE.Vector3(Math.sin(P.facing), 0, -Math.cos(P.facing)), o = new THREE.Vector3(P.pos.x, 1.0, P.pos.z);
       const hit = this.sky.ray(o, d, 0.85);
       if (hit && Math.abs(hit.n.y) < 0.3 && hit.b.h > 3.5 && -(hit.n.x * d.x + hit.n.z * d.z) > 0.6) air.wallRun([hit.n.x, hit.n.z], hit.b.h, P.speed + 4);
@@ -213,7 +213,7 @@ export class Gadgets {
     const g = this.g, I = g.input, air = this.air;
     if (g.state === 'play') {
       // K (or Cannon on the travel dock): the pocket cannon out, or (in it, aiming) climb out and pack it up
-      if (I.wasPressed('KeyK') && !g.activities.chimeUI && !(g.fun && g.fun.chime && g.fun.chime.on)) {
+      if (I.wasPressed('KeyK') && !g.activities.chimeUI && !(g.fun && ((g.fun.chime && g.fun.chime.on) || (g.fun.races && g.fun.races.run)))) {
         const st = this.cannon.st;
         if (st && st.kind === 'aim' && st.phase === 'aim') this.cannon.climbOut(); else if (!st) this.cannon.pullOut();
       }
