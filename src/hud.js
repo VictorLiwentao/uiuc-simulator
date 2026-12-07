@@ -648,7 +648,11 @@ export class HUD {
     if (this.placeTimer <= 0) {
       this.placeTimer = 0.25;
       const p = this.placeAt(g.player.pos.x, g.player.pos.z);
-      if (p !== this.curPlace) {
+      // flying over a place (cannon, paraglider, Illini Suit swings) doesn't count as arriving: the banner (and any
+      // discovery) waits until you land or perch somewhere
+      const am = g.gadgets && g.gadgets.air && g.gadgets.air.mode;
+      const flying = !!am && am !== 'roof' && am !== 'land' && am !== 'wall' && am !== 'hidden' && am !== 'puppet';
+      if (p !== this.curPlace && !flying) {
         this.curPlace = p;
         if (p && (p.rank <= 60 || !this.seen.has(p.name))) {
           if (!this.seen.has(p.name) && p.rank <= 60) g.music && g.music.stinger('discover');

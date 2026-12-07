@@ -8,6 +8,8 @@
 // with limestone pilasters, roundels and urns; west side carries the glass-and-white suites/press box block with
 // the "ILLINI" frame; east side has a steep upper deck; 2008 white-framed north structure; single-deck south
 // horseshoe; video board on concrete legs south of the horseshoe; turf field with orange end zones.
+import { raisedStrip } from '../surface.js';
+
 export const meta = {
   name: 'Memorial Stadium',
   osm: ['r1952939', 'w1095269530'],
@@ -417,6 +419,18 @@ export function build(kit) {
   // ---------------------------------------------------------------- field
   {
     G.field.push(kit.extrude(inner, 0.0, 0.2));
+    // the turf is 20 cm deep: tell the ground under it, so shoes and bike wheels rest on the grass instead of in it
+    // (rows of strips across the opening, each spanning it wall to wall)
+    for (let z = 823.4; z < 973.4; z += 1.6) {
+      const xs = [];
+      for (let i = 0; i < inner.length; i++) {
+        const [ax, az] = inner[i], [bx, bz] = inner[(i + 1) % inner.length];
+        if ((az <= z) !== (bz <= z)) xs.push(ax + (z - az) / (bz - az) * (bx - ax));
+      }
+      if (xs.length < 2) continue;
+      const x0 = Math.min(...xs) + 0.8, x1 = Math.max(...xs) - 0.8;
+      if (x1 > x0) raisedStrip(x0, z, x1, z, 0.85, 0.2);
+    }
     const u = W.u, F = { ax: -745.2, az: 889.5, u, n: [u[1], -u[0]] };
     const HL = 54.86, HW = 24.38, EZ = 45.72, LY = 0.2, LT = 0.245, LZ = 0.23;
     fbox('field', F, EZ, HL, -HW, HW, LY, LZ);

@@ -84,6 +84,7 @@ const NM = {
   blink: ['Bip01_REyeBlinkTop', 'Bip01_LEyeBlinkTop', 'Bip01_REyeBlinkBottom', 'Bip01_LEyeBlinkBottom'],
 };
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4();
+const _q3 = new THREE.Quaternion(), _q4 = new THREE.Quaternion(), _ax = new THREE.Vector3();
 const DOWN = new THREE.Vector3(0, -1, 0);
 
 function buildData(ix, id, ab) {
@@ -391,8 +392,15 @@ export class AvatarRig {
     const k = this.d.ratio;
     ch.hips.position.set(R[0] * k, R[1] * k, R[2] * k);
     if (air > 0) {
-      // airborne: tuck the legs, lift the arms (on top of whatever the clip was doing)
-      for (const G of ch.legs) { G.hip.rotateX(-0.45 * air); G.knee.rotateX(0.8 * air); }
+      // airborne: tuck the legs, lift the arms (on top of whatever the clip was doing). The bends turn about the body's
+      // own side-to-side axis: a mocap thigh is a little twisted, and bending about its local axis threw the feet outward
+      for (let s = 0; s < 2; s++) {
+        const G = ch.legs[s];
+        _q3.copy(H[0]).invert(); _ax.set(1, 0, 0).applyQuaternion(_q3);                    // body x in the pelvis frame
+        G.hip.quaternion.premultiply(_q4.setFromAxisAngle(_ax, -0.45 * air));
+        _q3.copy(H[0]).multiply(G.hip.quaternion).invert(); _ax.set(1, 0, 0).applyQuaternion(_q3);   // ... in the thigh frame
+        G.knee.quaternion.premultiply(_q4.setFromAxisAngle(_ax, 0.8 * air));
+      }
       for (const A of ch.arms) A.sh.rotateX(-0.5 * air);
     }
   }
