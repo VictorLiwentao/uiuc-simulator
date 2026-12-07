@@ -63,7 +63,59 @@ function releaseLandmarkArrays(list, T) {
   }
 }
 
+// The same for the plain city (building chunks keep positions for the roof rays; roads and paved areas are never read).
+function releaseCityArrays(scene, T) {
+  const list = ['buildings', 'roads', 'areas'].map(n => ({ object: scene.getObjectByName(n) }));
+  releaseLandmarkArrays(list, T);
+}
+// Canvas-drawn textures (signs, facades, atlases) keep their full-size canvas in memory after it is on the GPU: ~100 MB on
+// a busy campus, enough to push a phone's browser over its limit (iOS then kills the page and reloads it). Upload them
+// all now, then let go of the canvas. A module that still draws on its canvas keeps it alive, and the WeakRef hands it
+// back the moment that module asks for a re-upload.
+function releaseCanvasTextures(scene, renderer, refs = []) {
+  const texs = new Set(), shared = new Set(), fixed = new Set();
+  scene.traverse(o => {
+    const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    let top = o; while (top.parent && top.parent !== scene) top = top.parent;
+    const lm = /^landmark:/.test(top.name);
+    for (const m of ms) {
+      const use = (v) => { texs.add(v); (lm ? fixed : shared).add(v); };
+      for (const v of Object.values(m)) if (v && v.isTexture) use(v);
+      if (m.uniforms) for (const u of Object.values(m.uniforms)) if (u && u.value && u.value.isTexture) use(u.value);
+    }
+  });
+  const bySrc = new Map();
+  for (const t of texs) {
+    const c = t.source && t.source.data;
+    if (t.isRenderTargetTexture || !(c instanceof HTMLCanvasElement) || c.width * c.height < 256 * 256) continue;
+    if (!bySrc.has(t.source)) bySrc.set(t.source, []); bySrc.get(t.source).push(t);
+  }
+  let bytes = 0;
+  for (const [src, list] of bySrc) {
+    try { for (const t of list) renderer.initTexture(t); } catch (e) { continue; }
+    const c = src.data, ref = new WeakRef(c), stub = document.createElement('canvas'); stub.width = stub.height = 1;
+    bytes += c.width * c.height * 4; refs.push(ref);
+    src.data = stub;
+    // landmark textures are drawn once while the campus is built; some modules keep their canvas in scope, so shrink it
+    if (list.every(t => fixed.has(t) && !shared.has(t))) { c.width = c.height = 1; }
+    Object.defineProperty(src, 'needsUpdate', { configurable: true, set(v) {
+      if (v !== true) return;
+      const back = ref.deref(); if (back) src.data = back;
+      delete src.needsUpdate; src.needsUpdate = true;
+    } });
+  }
+  return bytes;
+}
+
 async function boot() {
+  // Crash recovery. While you play, a note sits in this tab's session storage; a normal leave or reload removes it. If it
+  // is still there now, the browser killed the page (phones do this when memory runs short, or to a tab left in the
+  // background) and reloaded it: put the player back where they were, and on a phone start lighter (Low) from now on.
+  let crashed = null;
+  try { crashed = JSON.parse(sessionStorage.getItem('uiuc.live') || 'null'); sessionStorage.removeItem('uiuc.live'); } catch (e) { crashed = null; }
+  if (crashed && !(Date.now() - crashed.t < 20 * 60e3)) crashed = null;
+  if (crashed && isTouch && !localStorage.getItem('uiuc.lowmem')) { localStorage.setItem('uiuc.lowmem', '1'); crashed.lighter = true; }
+  addEventListener('pagehide', () => { try { sessionStorage.removeItem('uiuc.live'); } catch (e) { /* private mode */ } });
   const canvas = document.getElementById('gl');
   const quality = initialQuality();
   setPeopleQuality(quality); peopleIndex().catch((e) => console.warn('people:', e)); // the people load alongside the world
@@ -149,7 +201,7 @@ async function boot() {
   // The grass mask (just above) was the last reader of the landmarks' colours and normals: once each static mesh is on
   // the GPU, drop its CPU copy of everything but positions and the index (still used by the roof-height rays). ~250 MB
   // less JS memory, which phones need. (A lost GL context reloads the page, so nothing has to be re-uploaded.)
-  if (!params.has('keepcpu')) releaseLandmarkArrays(landmarks.list, THREE);
+  if (!params.has('keepcpu')) { releaseLandmarkArrays(landmarks.list, THREE); releaseCityArrays(scene, THREE); }
   if (scaler.attach(game)) resize();
   const spawns = game.spawns = new Spawns(game);
   game.surface = new Surface(game);
@@ -283,6 +335,7 @@ async function boot() {
   try { fun.prime(); } catch (e) { console.warn(e); }
   try { await Promise.race([game.warmCompile(scene), new Promise(r => setTimeout(r, 5000))]); } catch (e) { /* the first frame will compile what is left */ }
   try { await gadgets.rehearse(() => { renderer.shadowMap.needsUpdate = true; post.render(0); }); } catch (e) { console.warn('gadget rehearsal skipped', e); }
+  if (!params.has('keepcpu')) try { game.canvasFreed = releaseCanvasTextures(scene, renderer, game.canvasRefs = []); } catch (e) { console.warn('canvas release skipped', e); }
   setLoad(1, 'Ready');
   // photo textures: streamed after the start (tests and snapshots wait for them)
   if (params.has('snap')) await loadTextures(renderer, true); else loadTextures(renderer);
@@ -290,6 +343,12 @@ async function boot() {
   window.__ready = true;
   hud.showMenu(); title.show();
   if (params.has('play')) hud.startPlay();
+  else if (crashed && !params.has('pos') && !params.has('snap')) {
+    hud.welcomed = true;   // (no first-visit welcome over this)
+    title.resume(spawns.last());
+    const auto = (localStorage.getItem('uiuc.quality') || 'auto') === 'auto';
+    setTimeout(() => hud.toast('Back where you left off', 'Your browser reloaded the game, so you have been put back where you were.' + (crashed.lighter && auto ? ' Graphics now start on Low to keep things steady (Settings can change that).' : ''), 8000), 1200);
+  }
   if (params.has('pos')) { const [x, z, yaw] = params.get('pos').split(',').map(Number); sim.tp(x, z, yaw || 0); }
   if (!params.has('snap')) loop();
 }

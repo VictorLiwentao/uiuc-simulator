@@ -177,6 +177,7 @@ export class Spawns {
       rec = { x: +p.x.toFixed(1), z: +p.z.toFixed(1), yaw: +g.player.facing.toFixed(2), name: loc, t };
     }
     localStorage.setItem('uiuc.lastpos', JSON.stringify(rec));
+    try { sessionStorage.setItem('uiuc.live', JSON.stringify({ t })); } catch (e) { /* private mode */ }   // crash recovery (main.js)
   }
   last() {
     try { const l = JSON.parse(localStorage.getItem('uiuc.lastpos') || 'null'); if (l && Number.isFinite(l.x) && Number.isFinite(l.z) && Math.hypot(l.x - SPAWN.x, l.z - SPAWN.z) > 25) return l; } catch {}

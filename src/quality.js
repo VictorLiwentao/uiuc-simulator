@@ -31,7 +31,9 @@ export function initialQuality() {
   const auto = q === 'auto' && !params.has('snap');
   const gpu = gpuInfo();
   let key = PRESETS[q] ? q : 'high';
-  if (q === 'auto') key = gpu.tier === 'low' ? 'low' : (isTouch || gpu.tier === 'mid') ? 'medium' : 'high';
+  // a phone whose browser has already killed the game once for memory starts on Low (main.js sets the flag)
+  const lowmem = isTouch && !!localStorage.getItem('uiuc.lowmem');
+  if (q === 'auto') key = gpu.tier === 'low' || lowmem ? 'low' : (isTouch || gpu.tier === 'mid') ? 'medium' : 'high';
   return { key, auto, gpu, ...PRESETS[key] };
 }
 
