@@ -735,7 +735,7 @@ export class Chatter {
 
   // ------------------------------------------------------------------ per frame
   update(dt) {
-    const g = this.g, active = g.state === 'play' && this.enabled;
+    const g = this.g, active = g.state === 'play' && this.enabled && !g.indoors;   // no street talk through the walls
     if (active !== this.layerOn) { this.layerOn = active; this.layer.classList.toggle('off', !active); }
     if (!active) return;
     const T = g.activities && g.activities.traffic; if (!T) return;

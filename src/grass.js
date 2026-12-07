@@ -274,7 +274,7 @@ function grassMaterial(far, shared, own) {
 }
 
 // ------------------------------------------------------------------ spatial index of everything that blocks or shapes lawn
-const T_AREA = 0, T_ROAD = 1, T_BLDG = 2, T_WATER = 3, T_RAIL = 4, T_TRI = 5, T_PARK = 6;
+const T_AREA = 0, T_ROAD = 1, T_BLDG = 2, T_WATER = 3, T_RAIL = 4, T_TRI = 5, T_PARK = 6, T_CUT = 7;
 class FeatureIndex {
   constructor(world, tris) {
     this.w = world; this.G = 100; this.cells = new Map();
@@ -289,6 +289,7 @@ class FeatureIndex {
         const k = gx * 65536 + gz; let a = this.cells.get(k); if (!a) this.cells.set(k, a = []); a.push(ref);
       }
     };
+    this.add = add;
     world.areas.forEach((a, i) => add(T_AREA, i, a[1], 0));
     world.roads.forEach((r, i) => add(T_ROAD, i, r[2], r[1] / 20 + 1));
     world.b.forEach((b, i) => add(T_BLDG, i, b[0], 0));
@@ -516,6 +517,7 @@ export class Grass {
       else if (type === T_RAIL) R.polyline(w.rail[i], 1.7, 0);
       else if (type === T_TRI) R.poly([this.tris.get(i)], 0);
       else if (type === T_PARK) { const [f, hw] = this.index.park[i]; R.polyline(f, hw, 0); }
+      else if (type === T_CUT) R.poly([this.cuts[i]], 0);
       if ((job.k & 15) === 0 && performance.now() - t0 > budget) break;
     }
     job.ms += performance.now() - t0;
@@ -528,6 +530,14 @@ export class Grass {
     this.repaintMs = job.ms; this.job = null;
   }
   repaint(cx, cz) { this.beginRepaint(cx, cz); this.runRepaint(Infinity); }
+  // footprints added after load (decimetre rings [x0, z0, x1, z1, ...], e.g. the steam-tunnel hatches): no blades
+  // through them. The window repaints on the next frame.
+  cut(rings) {
+    if (!this.on) return;
+    this.cuts = this.cuts || [];
+    for (const f of rings) { this.index.add(T_CUT, this.cuts.length, f, 0); this.cuts.push(f); }
+    this.job = null; this.mx0 = 1e9;
+  }
 
   maskAt(x, z) {
     const i = Math.floor((x - this.mx0) / this.res), j = Math.floor((z - this.mz0) / this.res);

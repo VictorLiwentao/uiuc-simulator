@@ -79,6 +79,24 @@ export class Fun {
     }
     // overheard conversations
     if (g.chatter && g.chatter.onHeard) { const h = g.chatter.onHeard; g.chatter.onHeard = () => { h(); this.award(5, 'Overheard', { quiet: true, noFx: true }); }; }
+    // toasts and a "you got it" splash never share the screen (on a phone both sit mid-screen): a toast that lands
+    // during a splash waits for it to clear, and a splash moves any toast already showing to after it
+    const t0 = g.hud.toast.bind(g.hud), live = [];
+    g.hud.toast = (title, text, ms = 4800) => {
+      const w = (this.ui.splashUntil || 0) - performance.now();
+      if (w > 0) { setTimeout(() => g.hud.toast(title, text, ms), w + 150); return; }
+      const box = g.hud.$('#toasts'), last = box && box.lastElementChild;
+      t0(title, text, ms);
+      const el = box && box.lastElementChild;
+      for (let i = live.length - 1; i >= 0; i--) if (!live[i].el.isConnected) live.splice(i, 1);
+      if (el && el !== last) live.push({ title, text, ms, el });
+    };
+    const ss = this.ui.showSplash.bind(this.ui);
+    this.ui.showSplash = (...a) => {
+      ss(...a);
+      if (!(this.ui.splashUntil > performance.now())) return;          // held until the HUD shows again
+      for (const L of live.splice(0)) if (L.el.isConnected) { L.el.remove(); g.hud.toast(L.title, L.text, L.ms); }
+    };
     // discovering a new named place
     const sb = g.hud.showBanner.bind(g.hud);
     g.hud.showBanner = (title, sub, kicker) => {

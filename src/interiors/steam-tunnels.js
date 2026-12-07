@@ -864,6 +864,12 @@ export function outside(game, interiors) {
     const ring = new THREE.TorusGeometry(0.06, 0.012, 5, 12); ring.rotateX(Math.PI / 2); ring.translate(x + 0.36, 0.04, z); gs.push(ring);
     for (const s of [-1, 1]) { const h = new THREE.CylinderGeometry(0.025, 0.025, 0.16, 8); h.rotateZ(Math.PI / 2); h.translate(x + s * 0.3, 0.035, z - 0.52); gs.push(h); }
   }
+  // keep the grass blades off the plates and curbs
+  if (game.grass && game.grass.cut) game.grass.cut(meta.doors.map((d) => {
+    const [x, z] = d.at, hx = d.stair ? 1.0 : 0.62, hz = d.stair ? 0.85 : 0.62;
+    const ux = d.stair ? d.n[0] : 1, uz = d.stair ? d.n[1] : 0;           // a stair curb's long side runs along its normal
+    return [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => [(x + a * hx * ux - b * hz * uz) * 10, (z + a * hx * uz + b * hz * ux) * 10]);
+  }));
   const nonIdx = gs.map(x => x.index ? x.toNonIndexed() : x); gs.forEach(x => x.dispose());
   for (const x of nonIdx) { const uv = x.attributes.uv, p = x.attributes.position; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) * 2, p.getZ(i) * 2 + p.getY(i)); }
   const geo = mergeGeometries(nonIdx); nonIdx.forEach(x => x.dispose());

@@ -52,7 +52,12 @@ export class CameraRig {
     const head = this.headS;
     // shoulder offset to the right
     const rx = Math.cos(this.yaw), rz = Math.sin(this.yaw);
-    const sh = 0.45;
+    // ...pulled in when a wall is close on that side, so the camera (and its near plane) never sits in or past it
+    let shW = 0.45;
+    for (let s = 0.15; s <= 0.75; s += 0.15) if (this.collision.inside(head.x + rx * s, head.z + rz * s, head.y)) { shW = Math.max(0, s - 0.3); break; }
+    if (this.shS === undefined) this.shS = shW;
+    this.shS += (shW - this.shS) * Math.min(1, dt * (shW < this.shS ? 20 : 4));
+    const sh = this.shS;
     const fx = Math.sin(this.yaw) * Math.cos(pitch), fy = -Math.sin(pitch), fz = -Math.cos(this.yaw) * Math.cos(pitch);
     // occlusion: march toward the desired position
     let d = want;
