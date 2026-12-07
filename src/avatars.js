@@ -327,7 +327,7 @@ export class AvatarRig {
   }
   setLod(l) { if (l === this.lod || this.hi) return; this.lod = l; this.mesh.geometry = this.d.geo['a' + l] || this.d.geo.a1; }
   // ---- motion capture -> handles
-  pose(phase, speed01, t, air = 0, sit = 0) {
+  pose(phase, speed01, t, air = 0, sit = 0, land = 0, lean = 0) {
     const ix = this.ix, d = this.d, ch = this.ch, sex = d.sex;
     let dt = this.lastT === null ? 0 : t - this.lastT; this.lastT = t; if (!(dt > 0 && dt < 0.25)) dt = dt > 0 ? 0.033 : 0;
     // the game's speed scale (walk 3 m/s at 1, sprint 7 m/s at 2) in metres a second
@@ -364,11 +364,11 @@ export class AvatarRig {
       for (let c = 0; c < 3; c++) R[c] = R[c] * (1 - k) + r2[c] * k;
       R[1] -= 0.12 * k;
     }
-    this.toHandles(out, R, air);
+    this.toHandles(out, R, air, land, lean);
     this.posed = true;
   }
   // forward kinematics of the sampled pose, then each handle takes its bone's orientation (relative to its parent handle)
-  toHandles(out, R, air) {
+  toHandles(out, R, air, land = 0, lean = 0) {
     const d = this.d, ch = this.ch, core = this.core, P = d.parent, Wm = this.Wm, ex = this.extra;
     for (let c = 0; c < core.length; c++) {
       const b = core[c], j = c * 4;
@@ -402,6 +402,23 @@ export class AvatarRig {
         G.knee.quaternion.premultiply(_q4.setFromAxisAngle(_ax, 0.8 * air));
       }
       for (const A of ch.arms) A.sh.rotateX(-0.5 * air);
+    }
+    if (land > 0 || lean !== 0) {
+      // landing: thighs forward, knees bent twice as far, ankles back, so the feet stay flat while the hips sink; the
+      // chest folds forward over the knees. lean tips the chest forward when you sprint off, back when you pull up.
+      const th = 0.5 * land;
+      if (land > 0) for (let s = 0; s < 2; s++) {
+        const G = ch.legs[s];
+        _q3.copy(H[0]).invert(); _ax.set(1, 0, 0).applyQuaternion(_q3);
+        G.hip.quaternion.premultiply(_q4.setFromAxisAngle(_ax, -th));
+        _q3.copy(H[0]).multiply(G.hip.quaternion).invert(); _ax.set(1, 0, 0).applyQuaternion(_q3);
+        G.knee.quaternion.premultiply(_q4.setFromAxisAngle(_ax, 2 * th));
+        _q3.copy(H[0]).multiply(G.hip.quaternion).multiply(G.knee.quaternion).invert(); _ax.set(1, 0, 0).applyQuaternion(_q3);
+        G.foot.quaternion.premultiply(_q4.setFromAxisAngle(_ax, -th));
+      }
+      ch.hips.position.y -= 0.9 * (1 - Math.cos(th)) + 0.02 * land;
+      _q3.copy(H[0]).invert(); _ax.set(1, 0, 0).applyQuaternion(_q3);
+      ch.chest.quaternion.premultiply(_q4.setFromAxisAngle(_ax, 0.3 * land + lean));
     }
   }
   // ---- handles -> bones (every frame, just before the scene's matrices are updated)

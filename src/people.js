@@ -891,15 +891,16 @@ export class Character {
   setLook(l) { this.look = cleanLook(l); this.build(); }
   // phase: step phase in radians (advanced by distance); speed01: 0 idle .. 1 walk .. 2 sprint
   // (a realistic person uses motion capture and keeps its own stride-locked phase)
-  pose(phase, speed01, t, air = 0, sit = 0) {
-    if (this.rig) return this.rig.pose(phase, speed01, t, air, sit);
+  // land: 0..1, the knee bend that soaks up a landing; lean: forward (+) / back (-) tilt from speeding up or braking
+  pose(phase, speed01, t, air = 0, sit = 0, land = 0, lean = 0) {
+    if (this.rig) return this.rig.pose(phase, speed01, t, air, sit, land, lean);
     const w = Math.min(speed01, 1), run = Math.max(0, speed01 - 1);
     const swing = (0.55 + 0.35 * run) * w;
     for (const g of this.legs) {
       const p = phase + (g.s > 0 ? Math.PI : 0);
-      g.hip.rotation.x = -Math.sin(p) * swing - air * 0.5 - sit * 1.5;
-      g.knee.rotation.x = Math.max(0, Math.cos(p + 0.6)) * (0.9 + 0.6 * run) * w + air * 0.9 + sit * 1.5;
-      g.foot.rotation.x = -0.2 * w * Math.sin(p);
+      g.hip.rotation.x = -Math.sin(p) * swing - air * 0.5 - sit * 1.5 - land * 0.5;
+      g.knee.rotation.x = Math.max(0, Math.cos(p + 0.6)) * (0.9 + 0.6 * run) * w + air * 0.9 + sit * 1.5 + land * 1.0;
+      g.foot.rotation.x = -0.2 * w * Math.sin(p) - land * 0.5;
     }
     for (const a of this.arms) {
       const p = phase + (a.s > 0 ? 0 : Math.PI);
@@ -909,8 +910,8 @@ export class Character {
     }
     const bob = Math.abs(Math.cos(phase)) * 0.035 * w * (1 + run);
     const breathe = Math.sin(t * 1.6) * 0.008 * (1 - w);
-    this.hips.position.y = 0.95 + bob - 0.02 * w + breathe - sit * 0.5;
-    this.chest.rotation.x = 0.08 * run + 0.03 * w;
+    this.hips.position.y = 0.95 + bob - 0.02 * w + breathe - sit * 0.5 - 0.11 * land;
+    this.chest.rotation.x = 0.08 * run + 0.03 * w + 0.22 * land + lean;
     this.chest.rotation.y = Math.sin(phase) * 0.1 * w;
     this.head.rotation.x = -0.06 * run;
     this.sway(phase, w, run, t, air);

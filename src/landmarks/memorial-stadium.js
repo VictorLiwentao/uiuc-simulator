@@ -433,17 +433,25 @@ export function build(kit) {
     }
     const u = W.u, F = { ax: -745.2, az: 889.5, u, n: [u[1], -u[0]] };
     const HL = 54.86, HW = 24.38, EZ = 45.72, LY = 0.2, LT = 0.245, LZ = 0.23;
-    fbox('field', F, EZ, HL, -HW, HW, LY, LZ);
-    fbox('field', F, -HL, -EZ, -HW, HW, LY, LZ);
+    // the end zones, the midfield I and the white border stand a few cm proud of the turf: register them too (rows of
+    // strips along the field, each inside the box), so feet and wheels ride on top rather than 3-5 cm into them
+    const fstrips = (s0, s1, o0, o1, h) => {
+      const n = Math.max(1, Math.ceil((o1 - o0) / 1.6)), sp = (o1 - o0) / n, hw = sp / 2 + 0.05;
+      const a = Math.min(s0 + hw, (s0 + s1) / 2), b = Math.max(s1 - hw, (s0 + s1) / 2);
+      for (let i = 0; i < n; i++) { const o = o0 + (i + 0.5) * sp, [ax, az] = at(F, a, o), [bx, bz] = at(F, b, o); raisedStrip(ax, az, bx, bz, hw, h); }
+    };
+    const raised = (m, s0, s1, o0, o1, y1) => { fbox(m, F, s0, s1, o0, o1, LY, y1); fstrips(s0, s1, o0, o1, y1); };
+    raised('field', EZ, HL, -HW, HW, LZ);
+    raised('field', -HL, -EZ, -HW, HW, LZ);
     // midfield block "I"
-    fbox('field', F, -1.2, 1.2, -3.0, 3.0, LY, LZ);
-    fbox('field', F, -3.4, 3.4, -4.3, -3.0, LY, LZ);
-    fbox('field', F, -3.4, 3.4, 3.0, 4.3, LY, LZ);
+    raised('field', -1.2, 1.2, -3.0, 3.0, LZ);
+    raised('field', -3.4, 3.4, -4.3, -3.0, LZ);
+    raised('field', -3.4, 3.4, 3.0, 4.3, LZ);
     // white border and lines
-    fbox('conc', F, -HL - 1.83, HL + 1.83, HW, HW + 1.83, LY, LT);
-    fbox('conc', F, -HL - 1.83, HL + 1.83, -HW - 1.83, -HW, LY, LT);
-    fbox('conc', F, HL, HL + 1.83, -HW, HW, LY, LT);
-    fbox('conc', F, -HL - 1.83, -HL, -HW, HW, LY, LT);
+    raised('conc', -HL - 1.83, HL + 1.83, HW, HW + 1.83, LT);
+    raised('conc', -HL - 1.83, HL + 1.83, -HW - 1.83, -HW, LT);
+    raised('conc', HL, HL + 1.83, -HW, HW, LT);
+    raised('conc', -HL - 1.83, -HL, -HW, HW, LT);
     for (let k = 0; k <= 20; k++) {
       const s = -EZ + k * 4.572, hw = (k === 0 || k === 20) ? 0.15 : 0.1;
       if (k === 10) continue;

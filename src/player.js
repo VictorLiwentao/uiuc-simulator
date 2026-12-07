@@ -37,6 +37,7 @@ export function waveArm(char, t) {
 }
 
 // Lean into turns like a real rider (tan(lean) = v * yawRate / g) and steer the front wheel. Also used for remote players.
+const sm = (x) => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
 export class Leaner {
   constructor() { this.a = 0; this.steer = 0; this.prev = null; this.rate = 0; }
   update(dt, facing, speed, riding, group, frontWheel) {
@@ -457,6 +458,7 @@ export class Player {
     if (!this._rayT) this.rayTargets();
     const rc = this._rc; rc.ray.origin.set(ix, 400, iz); rc.ray.direction.set(0, -1, 0); rc.near = 0; rc.far = 420;
     let best = -1e9; const hits = [];
+    if (this.roof) { const r = this.roof.at(Math.round(x / 1.5), Math.round(z / 1.5)); if (r !== null) best = r; }
     for (const t of this._rayT) {
       if (ix < t.x0 || ix > t.x1 || iz < t.z0 || iz > t.z1) continue;
       hits.length = 0; t.m.raycast(rc, hits);
@@ -475,8 +477,16 @@ export class Player {
       this._rayT.push({ m, x0: bb.min.x, x1: bb.max.x, z0: bb.min.z, z1: bb.max.z });
     });
     const bg = this.scene.getObjectByName('buildings'); if (bg) add(bg);
-    for (const o of this.scene.children) if (o.name && o.name.startsWith('landmark:')) add(o);
+    if (!this.roof) for (const o of this.scene.children) if (o.name && o.name.startsWith('landmark:')) add(o);
   }
+  // the landmarks' roofs as a baked height map (roofmap.js): their meshes leave the ray list
+  landmarkRayTargets() {
+    const keep = this._rayT || []; this._rayT = null; const roof = this.roof; this.roof = null;
+    this.rayTargets(); const all = this._rayT; this._rayT = keep; this.roof = roof;
+    const bg = this.scene.getObjectByName('buildings'), inB = new Set(); if (bg) bg.traverse(o => inB.add(o));
+    return all.filter(t => !inB.has(t.m));
+  }
+  useRoofMap(map) { this.roof = map; this._rays.clear(); this.rayTargets(); }
   // floor (for physics: never below a footprint's height) and surface (what you see) at a point
   boardFloor(x, z, y) {
     const [f, poly] = this.floorAt(x, z, y);
@@ -610,11 +620,15 @@ export class Player {
     // jump / gravity
     if (input.wasPressed('Space') && this.onGround && !this.riding) { this.vy = 4.6; this.onGround = false; }
     if (input.wasPressed('Space') && this.riding && this.onBell) this.onBell();
+    const wasAir = !this.onGround;
     this.vy -= 12 * dt; this.pos.y += this.vy * dt;
     // indoors the floor has real heights (stairs, a mezzanine): stand on it, and stay on it walking down steps
     const solid = this.surface && this.surface.solid, fl = solid ? this.surface.height(this.pos.x, this.pos.z) : 0;
+    const vyHit = this.vy;
     if (this.pos.y <= fl || (solid && this.onGround && this.vy <= 0 && this.pos.y - fl < 0.4)) { this.pos.y = fl; this.vy = 0; this.onGround = true; }
     else if (solid) this.onGround = false;
+    // a landing bends the knees: a hop a little, a fall from a roof a lot
+    if (wasAir && this.onGround && !this.riding && -vyHit > 2.5) { this.landA = Math.min(1, (-vyHit - 1.5) / 7); this.landT = 0; }
     const [cx, cz] = this.collision.resolve(nx, nz, this.riding ? 0.5 : this.radius, this.pos.y);
     const moved = Math.hypot(cx - this.pos.x, cz - this.pos.z);
     this.pos.x = cx; this.pos.z = cz;
@@ -646,7 +660,18 @@ export class Player {
       this.obj.rotation.z = 0;
     } else {
       this.char.root.position.set(0, 0, 0); this.char.root.rotation.x = 0;
-      this.char.pose(this.phase, s01, this.t, this.onGround ? 0 : 1, this.sitting ? 1 : 0);
+      // landing crouch: down in 0.07 s, back up over 0.3 s
+      let land = 0;
+      if (this.landA > 0 && this.onGround) {
+        this.landT += dt; const u = this.landT;
+        land = this.landA * (u < 0.07 ? sm(u / 0.07) : 1 - sm((u - 0.07) / 0.3));
+        if (u > 0.37) this.landA = 0;
+      } else if (!this.onGround) this.landA = 0;
+      // the body tips into a sprint start and leans back pulling up from a run
+      const acc = (this.speed - (this._spd0 ?? this.speed)) / Math.max(dt, 1e-3); this._spd0 = this.speed;
+      const leanT = !this.onGround || this.sitting ? 0 : acc > 4 ? 0.09 : acc < -4 && this.speed > 1.2 ? -0.13 : 0;
+      this.leanB = (this.leanB || 0) + (leanT - (this.leanB || 0)) * Math.min(1, dt * (leanT ? 9 : 5));
+      this.char.pose(this.phase, s01, this.t, this.onGround ? 0 : 1, this.sitting ? 1 : 0, land, this.leanB);
       if (this.waveT > 0) { this.waveT -= dt; waveArm(this.char, Math.max(0, this.waveT)); }
     }
     return moved / Math.max(dt, 1e-4);

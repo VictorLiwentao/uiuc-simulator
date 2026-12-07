@@ -81,7 +81,7 @@ function carMaterial() {
         if (fx == 1) { roughnessFactor = 0.2; pM = 0.45; }
         else if (fx == 2) { roughnessFactor = 0.05; pM = 0.3; }
         else if (fx == 3) { roughnessFactor = 0.08; pM = 0.25; pE = vec3(1.0, 0.93, 0.8) * lampsOn * 3.2; }
-        else if (fx == 4) { roughnessFactor = 0.22; pE = vec3(1.0, 0.025, 0.012) * (0.04 + lampsOn * 0.55 + vBrake * (0.45 + lampsOn * 0.55)); }
+        else if (fx == 4) { roughnessFactor = 0.22; pE = vec3(1.0, 0.012, 0.006) * (0.04 + lampsOn * 0.42 + vBrake * (0.4 + lampsOn * 0.22)); }   // (brighter than ~1.1 and the tone mapping turns red brake lights orange)
         else if (fx == 5) { roughnessFactor = 0.22; pM = 0.92; }
         else if (fx == 6) { roughnessFactor = 0.9; }
         else if (fx == 7) { roughnessFactor = 0.3; pE = vec3(1.0, 0.45, 0.05) * lampsOn * 0.25; }`)

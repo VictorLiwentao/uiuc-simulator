@@ -12,6 +12,7 @@ import { CameraRig } from './camera.js';
 import { initialQuality, AutoScaler, PRESETS } from './quality.js';
 import { setPeopleQuality, peopleIndex } from './avatars.js';
 import { SPAWN, isTouch, params, proj, unproj } from './config.js';
+import { bakeRoofMap } from './roofmap.js';
 import { buildProps } from './props.js';
 import { HUD } from './hud.js';
 import { Activities } from './activities.js';
@@ -49,16 +50,21 @@ const setLoad = (f, m) => window.__setLoad && window.__setLoad(f, m);
 const yieldFrame = () => new Promise(r => requestAnimationFrame(() => r()));
 
 function dropArray() { this.array = new this.array.constructor(0); }
-function releaseLandmarkArrays(list, T) {
+// Positions and indices of landmarks wait here until the roof map (roofmap.js) has replaced the roof rays that read them.
+const held = { list: [], drop: false };
+function holdArray() { if (held.drop) dropArray.call(this); else held.list.push(this); }
+function releaseLandmarkArrays(list, T, roofs = false) {
   for (const l of list) {
     if (!l.object) continue;
     l.object.traverse(o => {
       if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || !o.geometry) return;
       if (o.userData && Object.keys(o.userData).length) return;            // animated or module-driven: leave alone
+      const plain = (a) => !a.isInterleavedBufferAttribute && a.usage !== T.DynamicDrawUsage && a.onUploadCallback === T.BufferAttribute.prototype.onUploadCallback;
       for (const [k, a] of Object.entries(o.geometry.attributes)) {
-        if (k === 'position' || a.isInterleavedBufferAttribute || a.usage === T.DynamicDrawUsage) continue;
-        if (a.onUploadCallback === T.BufferAttribute.prototype.onUploadCallback) a.onUpload(dropArray);
+        if (!plain(a)) continue;
+        if (k !== 'position') a.onUpload(dropArray); else if (roofs) a.onUpload(holdArray);
       }
+      if (roofs && o.geometry.index && plain(o.geometry.index)) o.geometry.index.onUpload(holdArray);
     });
   }
 }
@@ -201,7 +207,15 @@ async function boot() {
   // The grass mask (just above) was the last reader of the landmarks' colours and normals: once each static mesh is on
   // the GPU, drop its CPU copy of everything but positions and the index (still used by the roof-height rays). ~250 MB
   // less JS memory, which phones need. (A lost GL context reloads the page, so nothing has to be re-uploaded.)
-  if (!params.has('keepcpu')) { releaseLandmarkArrays(landmarks.list, THREE); releaseCityArrays(scene, THREE); }
+  if (!params.has('keepcpu')) { releaseLandmarkArrays(landmarks.list, THREE, true); releaseCityArrays(scene, THREE); }
+  // bake the landmarks' roof heights (this first draw also puts their meshes on the GPU), then let their triangles go
+  setLoad(0.975, 'Measuring the rooftops…'); await yieldFrame();
+  try {
+    const lm = landmarks.list.map(l => l.object).filter(Boolean);
+    const roof = params.has('roofrays') ? null : bakeRoofMap(renderer, scene, lm, player.landmarkRayTargets());
+    if (roof) { player.useRoofMap(roof); game.roof = roof; held.drop = true; for (const a of held.list) dropArray.call(a); }
+  } catch (e) { console.warn('roof map skipped', e); }
+  held.list.length = 0;
   if (scaler.attach(game)) resize();
   const spawns = game.spawns = new Spawns(game);
   game.surface = new Surface(game);
