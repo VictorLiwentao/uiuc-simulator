@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fogify, U } from './env.js';
 import { Collision } from './collision.js';
 import { Character, loadLook } from './people.js';
+import { makeBike } from './vehicles.js';
 // The people themselves (looks, the Character rig, the crowd) live in people.js; re-exported for older imports.
 export { Character, LOOKS, loadLook, saveLook } from './people.js';
 
@@ -92,49 +93,12 @@ export function poseRider(char, ridePhase, t, standing = false) {
   }
 }
 
-export function buildBike() {
-  const g = new THREE.Group(); g.name = 'bike';
-  const frameM = mat('#ff5f05', 0.4, 0.5), dark = mat('#1e1f22', 0.6, 0.2), tire = mat('#141414', 0.9), steel = mat('#b8bcc0', 0.3, 0.9);
-  const wheels = [];
-  for (const z of [-0.52, 0.52]) {
-    const w = new THREE.Group(); w.position.set(0, 0.345, z); g.add(w);
-    const t = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.025, 8, 24), tire); t.rotation.y = Math.PI / 2; t.castShadow = true; w.add(t);
-    for (let i = 0; i < 6; i++) { const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.62), steel); sp.rotation.x = i / 6 * Math.PI; w.add(sp); }
-    wheels.push(w);
-  }
-  const tube = (a, b, r = 0.02, m = frameM) => {
-    const d = new THREE.Vector3().subVectors(b, a); const me = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 6), m);
-    me.position.copy(a).addScaledVector(d, 0.5); me.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); me.castShadow = true; g.add(me); return me;
-  };
-  const V = (x, y, z) => new THREE.Vector3(x, y, z);
-  const bb = V(0, CRANK.y, CRANK.z), seat = V(0, 0.82, -0.2), head = V(0, 0.86, 0.38);
-  tube(bb, seat); tube(bb, head); tube(seat, head); tube(bb, V(0, 0.34, -0.52)); tube(seat, V(0, 0.34, -0.52));
-  tube(head, V(0, 0.34, 0.52), 0.016, steel);
-  tube(V(-0.25, 0.98, 0.34), V(0.25, 0.98, 0.34), 0.014, dark); tube(head, V(0, 0.98, 0.34), 0.016, steel);
-  const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.24), dark); saddle.position.set(0, 0.86, -0.22); g.add(saddle);
-  const basket = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.24), mat('#2a2a2c', 0.7, 0.3)); basket.position.set(0, 0.95, 0.56); g.add(basket);
-  // headlight on the front of the basket
-  const hl = lampHousing(0.042, 0.07, dark); hl.position.set(0, 0.9, 0.715); g.add(hl);
-  const lens = lampLens(0.036); lens.position.set(0, 0.9, 0.751); g.add(lens);
-  // drivetrain on the right (-x): chainring, chain to the rear sprocket, and cranks whose pedals stay level as they
-  // turn (poseRider turns them with the rider's feet)
-  const cx = -0.055, rr = 0.085, sr = 0.04;
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.007, 6, 28), steel); ring.rotation.y = Math.PI / 2; ring.position.set(cx, bb.y, bb.z); g.add(ring);
-  const spr = new THREE.Mesh(new THREE.CylinderGeometry(sr, sr, 0.008, 14), steel); spr.rotation.z = Math.PI / 2; spr.position.set(cx, 0.345, -0.52); g.add(spr);
-  tube(V(cx, bb.y + rr, bb.z), V(cx, 0.345 + sr, -0.52), 0.005, dark); tube(V(cx, bb.y - rr, bb.z), V(cx, 0.345 - sr, -0.52), 0.005, dark);
-  const crank = new THREE.Group(); crank.position.copy(bb); g.add(crank);
-  const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.16, 8), steel); axle.rotation.z = Math.PI / 2; crank.add(axle);
-  const pedals = [];
-  for (const s of [-1, 1]) {
-    const up = s < 0 ? 1 : -1;
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.02, CRANK.r + 0.03, 0.014), steel); arm.position.set(s * 0.08, up * CRANK.r / 2, 0); arm.castShadow = true; crank.add(arm);
-    const pedal = new THREE.Group(); pedal.position.set(s * CRANK.x, up * CRANK.r, 0); crank.add(pedal);
-    const pm = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.02, 0.06), dark); pm.castShadow = true; pedal.add(pm);
-    pedals.push(pedal);
-  }
-  wheels[1].rotation.order = 'YXZ';  // front wheel: steer (y) then roll (x)
-  g.userData.wheels = wheels; g.userData.lens = lens; g.userData.crank = crank; g.userData.pedals = pedals;
-  return g;
+// The bike model lives in vehicles.js (shared with the street bikes in traffic); the rider's contact points (CRANK,
+// saddle, bars) and the lamp stay here with poseRider. userData: wheels [rear, front] (roll on x, the front steers on
+// y), crank and pedals, lens (the headlamp), paintMats (the frame paint the shop recolours), steer.
+// opts.lite: fewer segments (the street bikes).
+export function buildBike(opts = {}) {
+  return makeBike({ lite: !!opts.lite, mat, lampLens, lampHousing, CRANK });
 }
 
 // ------------------------------------------------------------------------------------------- hoverboard

@@ -43,7 +43,14 @@ function textures() {
   }
   const mapB = new THREE.CanvasTexture(BC); mapB.colorSpace = THREE.SRGBColorSpace; mapB.wrapS = mapB.wrapT = THREE.RepeatWrapping; mapB.repeat.set(3, 3);
   const glowB = new THREE.CanvasTexture(BL); glowB.wrapS = glowB.wrapT = THREE.RepeatWrapping; glowB.repeat.set(3, 3);
-  return (_tex = { map, bump, emb, mapB, glowB });
+  // the back: a bold serif I (Illini orange, a white edge, a darker bevel down the stem)
+  const IC = document.createElement('canvas'); IC.width = 128; IC.height = 160; const ic = IC.getContext('2d');
+  const Ipath = (c, k) => { c.beginPath(); c.moveTo(24 - k, 14 - k); c.lineTo(104 + k, 14 - k); c.lineTo(104 + k, 42 + k); c.lineTo(80 + k, 42 + k); c.lineTo(80 + k, 118 - k); c.lineTo(104 + k, 118 - k); c.lineTo(104 + k, 146 + k); c.lineTo(24 - k, 146 + k); c.lineTo(24 - k, 118 - k); c.lineTo(48 - k, 118 - k); c.lineTo(48 - k, 42 + k); c.lineTo(24 - k, 42 + k); c.closePath(); };
+  ic.lineJoin = 'miter'; ic.fillStyle = '#f4ead8'; Ipath(ic, 6); ic.fill();
+  ic.fillStyle = '#ff6a10'; Ipath(ic, 0); ic.fill();
+  ic.fillStyle = 'rgba(150,40,0,0.35)'; ic.fillRect(66, 42, 14, 76); ic.fillRect(24, 34, 80, 8); ic.fillRect(24, 138, 80, 8);
+  const backI = new THREE.CanvasTexture(IC); backI.colorSpace = THREE.SRGBColorSpace; backI.anisotropy = 4;
+  return (_tex = { map, bump, emb, mapB, glowB, backI });
 }
 
 // Boosted energy: one set of uniforms for every Boosted material (Gadgets.update runs the clock and fades it in once the
@@ -101,6 +108,7 @@ function mats(boost) {
     lens: fogify(new THREE.MeshStandardMaterial({ color: '#fff2d6', emissive: '#ffb34a', emissiveIntensity: 3.2, roughness: 0.1, metalness: 0.1 })),
     steel: fogify(new THREE.MeshStandardMaterial({ color: '#f0c46a', emissive: '#ff8a2a', emissiveIntensity: 0.35, roughness: 0.15, metalness: 0.95 })),
     glow: new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff9a3a').multiplyScalar(3.4), toneMapped: false }),
+    backI: fogify(new THREE.MeshStandardMaterial({ map: T.backI, transparent: true, alphaTest: 0.5, emissive: '#ff7a1a', emissiveMap: T.backI, emissiveIntensity: 1.4, roughness: 0.25, metalness: 0.2, polygonOffset: true, polygonOffsetFactor: -2 })),
     emb: fogify(new THREE.MeshStandardMaterial({ map: T.emb, transparent: true, emissive: '#ff6a10', emissiveMap: T.emb, emissiveIntensity: 1.1, roughness: 0.3, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2 })),
   };
   return {
@@ -110,6 +118,7 @@ function mats(boost) {
     lens: fogify(new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#cfe9ff', emissiveIntensity: 0.35, roughness: 0.18, metalness: 0.1 })),
     steel: fogify(new THREE.MeshStandardMaterial({ color: '#c7ccd4', roughness: 0.3, metalness: 0.85 })),
     glow: new THREE.MeshBasicMaterial({ color: new THREE.Color('#58e0ff').multiplyScalar(2.2), toneMapped: false }),
+    backI: fogify(new THREE.MeshStandardMaterial({ map: T.backI, transparent: true, alphaTest: 0.5, roughness: 0.42, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2 })),
     emb: fogify(new THREE.MeshStandardMaterial({ map: T.emb, transparent: true, roughness: 0.4, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2 })),
   };
 }
@@ -175,6 +184,8 @@ export class Suit {
     // chest emblem, belt, stripes, shooters, gloves: fitted to the body's own surface
     const chestZ = ext(char.chest, 0.3, 'z', 1, 0.128);   // (left of the chest lamp)
     const emb = add(char.chest, new THREE.Mesh(new THREE.CircleGeometry(0.068, 28), M.emb)); emb.position.set(-0.015, 0.3, chestZ + 0.004); emb.rotation.x = -0.12;
+    const backZ = ext(char.chest, 0.29, 'z', -1, -0.12);   // the I across the shoulder blades
+    const bI = add(char.chest, new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.2125), M.backI)); bI.position.set(0, 0.29, backZ - 0.012); bI.rotation.set(-0.1, Math.PI, 0); bI.castShadow = false;
     const bx = ext(char.hips, 0.06, 'x', 1, 0.17), bz = Math.max(ext(char.hips, 0.06, 'z', 1, 0.12), -ext(char.hips, 0.06, 'z', -1, -0.12));
     const belt = add(char.hips, new THREE.Mesh(new THREE.TorusGeometry(1, 0.016, 6, 32), M.orange)); belt.rotation.x = Math.PI / 2; belt.position.y = 0.06; belt.scale.set(bx + 0.006, bz + 0.006, 1);
     const buckle = add(char.hips, new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.036, 0.012), M.steel)); buckle.position.set(0, 0.06, bz + 0.016);

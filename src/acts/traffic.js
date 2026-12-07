@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fogify } from '../env.js';
 import { Crowd } from '../crowd.js';
 import { buildBike } from '../player.js';
+import { carParts, CAR_KINDS, carPaint } from '../vehicles.js';
 import { rhythm } from '../rhythm.js';
 
 function colored(g, hex, leg = 0) {
@@ -18,7 +19,7 @@ function colored(g, hex, leg = 0) {
 // a street bike: the player's bike model in one vertex-coloured mesh (its paint white, so each bike takes its own colour);
 // the rider is one of the people (crowd.js), posed on its saddle, bars and pedals
 function bikeGeo() {
-  const g = buildBike(); g.updateMatrixWorld(true);
+  const g = buildBike({ lite: true }); g.updateMatrixWorld(true);
   const parts = [];
   g.traverse(o => {
     if (!o.isMesh || o.name === 'lamp-lens') return;
@@ -27,16 +28,68 @@ function bikeGeo() {
   });
   return mergeGeometries(parts);
 }
-function carGeo() {
-  return mergeGeometries([
-    colored(new THREE.BoxGeometry(1.8, 0.7, 4.4).translate(0, 0.65, 0), '#ffffff'),
-    colored(new THREE.BoxGeometry(1.6, 0.55, 2.3).translate(0, 1.27, -0.2), '#ffffff'),
-    colored(new THREE.BoxGeometry(1.62, 0.42, 2.0).translate(0, 1.27, -0.2), '#1d2329'),
-    ...[[-0.8, 1.4], [0.8, 1.4], [-0.8, -1.4], [0.8, -1.4]].map(([x, z]) => colored(new THREE.CylinderGeometry(0.33, 0.33, 0.24, 12).rotateZ(Math.PI / 2).translate(x, 0.33, z), '#141414')),
-    colored(new THREE.BoxGeometry(1.5, 0.12, 0.05).translate(0, 0.7, 2.21), '#fff3d6'),
-    colored(new THREE.BoxGeometry(1.5, 0.12, 0.05).translate(0, 0.75, -2.21), '#b01818'),
-  ]);
+// Cars (vehicles.js): five body types, near and far versions, all in one BatchedMesh (one draw call). Each vertex
+// carries its part's colour and an fx code: 1 paint (tinted per car) 2 glass 3 head lamp 4 tail lamp 5 metal 6 rubber
+// 7 amber; lamps light up after dark, the tail lamps brighter while braking.
+const CAR_FX = { paint: ['#ffffff', 1], glass: ['#0d1114', 2], head: ['#eef1f4', 3], tail: ['#8c0c0c', 4], chrome: ['#d4d8dc', 5], rim: ['#b9bec4', 5],
+  rubber: ['#161718', 6], trim: ['#17181a', 0], dark: ['#0b0c0d', 0], plate: ['#e6e3da', 0], amber: ['#c26a12', 7] };
+function carGeo(kind, low) {
+  const parts = carParts(kind, low).map(({ g, role }) => {
+    const [hex, fx] = CAR_FX[role], q = g.index ? g.toNonIndexed() : g.clone(), n = q.attributes.position.count, c = new THREE.Color(hex);
+    q.deleteAttribute('uv');
+    const col = new Float32Array(n * 3), f = new Float32Array(n);
+    for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; f[i] = fx; }
+    q.setAttribute('color', new THREE.BufferAttribute(col, 3)); q.setAttribute('aFx', new THREE.BufferAttribute(f, 1));
+    return q;
+  });
+  const g = mergeGeometries(parts), n = g.attributes.position.count, idx = new Uint32Array(n);
+  for (let i = 0; i < n; i++) idx[i] = i;
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  return g;
 }
+function carMaterial() {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.05 });
+  return fogify(m, (sh) => {
+    sh.uniforms.uNight = U.uNight;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aFx; varying float vFx; varying float vBrake;')
+      .replace('#include <color_vertex>', `
+        vColor = vec3(1.0);
+        #ifdef USE_COLOR
+          vColor *= color;
+        #endif
+        vFx = aFx; vBrake = 0.0;
+        #ifdef USE_BATCHING_COLOR
+          vec3 bc = getBatchingColor( getIndirectIndex( gl_DrawID ) );
+          if (bc.r > 1.5) { bc.r -= 2.0; vBrake = 1.0; }   // braking: flagged in the colour
+          if (abs(aFx - 1.0) < 0.5) vColor *= bc;
+        #endif`)
+      .replace('#include <fog_vertex>', `
+        #ifdef USE_FOG
+          vFogDepth = - mvPosition.z;
+          vec4 fogWP = vec4(transformed, 1.0);
+          #ifdef USE_BATCHING
+            fogWP = batchingMatrix * fogWP;
+          #endif
+          fogWP = modelMatrix * fogWP; vFogWorld = fogWP.xyz;
+        #endif`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uNight; varying float vFx; varying float vBrake;')
+      .replace('#include <roughnessmap_fragment>', `
+        int fx = int(vFx + 0.5); float roughnessFactor = roughness; float pM = metalness; vec3 pE = vec3(0.0);
+        float lampsOn = smoothstep(0.3, 0.65, uNight);
+        if (fx == 1) { roughnessFactor = 0.2; pM = 0.45; }
+        else if (fx == 2) { roughnessFactor = 0.05; pM = 0.3; }
+        else if (fx == 3) { roughnessFactor = 0.08; pM = 0.25; pE = vec3(1.0, 0.93, 0.8) * lampsOn * 3.2; }
+        else if (fx == 4) { roughnessFactor = 0.22; pE = vec3(1.0, 0.025, 0.012) * (0.04 + lampsOn * 0.55 + vBrake * (0.45 + lampsOn * 0.55)); }
+        else if (fx == 5) { roughnessFactor = 0.22; pM = 0.92; }
+        else if (fx == 6) { roughnessFactor = 0.9; }
+        else if (fx == 7) { roughnessFactor = 0.3; pE = vec3(1.0, 0.45, 0.05) * lampsOn * 0.25; }`)
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = pM;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += pE;');
+  });
+}
+const CAR_NEAR = 70;   // the full car nearer than this (metres), the light one past it
 function busGeo() {
   return mergeGeometries([
     colored(new THREE.BoxGeometry(2.55, 2.6, 12).translate(0, 1.65, 0), '#f2f2ee'),
@@ -96,7 +149,8 @@ const SHIRTS = ['#ff5f05', '#13294b', '#e8e2d6', '#3f6b4b', '#8a2b33', '#5c6470'
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const PED_NEAR = 10, PED_MID = 32; // the full mesh nearer than PED_NEAR metres, the lightest past PED_MID
 const WALKS = ['walk', 'walk', 'walk2', 'fast'];   // how each walker walks (baked clips, see bakeCrowd)
-const CARS = ['#e8e8e6', '#1c1e22', '#8c949c', '#7a1a1e', '#1f3c66', '#c9c3b5', '#2e4d3a', '#b0b4b8'];
+// which body a car in traffic has: mostly sedans and SUVs
+const carKind = () => { const r = Math.random(); return r < 0.4 ? 0 : r < 0.65 ? 1 : r < 0.8 ? 2 : r < 0.9 ? 4 : 3; };
 
 export class Traffic {
   constructor(game, acts) {
@@ -129,7 +183,7 @@ export class Traffic {
     this.kinds = {
       ped: { crowd: true, cap: pedCap, agents: [], cls: [3, 4, 6, 8], speed: [1.1, 1.6], n: Math.round(120 * q), radius: 220, offset: 0.5 },
       bike: { ...make(bikeGeo(), 50, true), cls: [5, 4, 1, 3], speed: [4.5, 6.5], n: Math.round(26 * q), radius: 260, offset: 0.6 },
-      car: { ...make(carGeo(), 60, true), cls: [0, 1], speed: [8, 12], n: Math.round(36 * q), radius: 420, offset: 1.0 },
+      car: { ...this.makeCars(60), cls: [0, 1], speed: [8, 12], n: Math.round(36 * q), radius: 420, offset: 1.0 },
       bus: { ...make(busGeo(), 10, true), cls: [0], speed: [7, 9], n: Math.max(2, Math.round(6 * q)), radius: 600, offset: 1.0 },
     };
     // umbrellas over the walkers who have one open (only drawn in rain)
@@ -144,6 +198,26 @@ export class Traffic {
     this.dropT = 0;
     this.boost = 0;
   }
+  // the cars: one BatchedMesh holding every body type near and far, an instance per car slot
+  makeCars(cap) {
+    const geos = [...CAR_KINDS.map(k => carGeo(k, false)), ...CAR_KINDS.map(k => carGeo(k, true))];
+    let nv = 0, ni = 0; for (const g of geos) { nv += g.attributes.position.count; ni += g.index.count; }
+    const bm = new THREE.BatchedMesh(cap, nv, ni, carMaterial());
+    const ids = geos.map(g => bm.addGeometry(g)), white = new THREE.Color(1, 1, 1);
+    for (let i = 0; i < cap; i++) { bm.addInstance(ids[0]); bm.setColorAt(i, white); bm.setVisibleAt(i, false); }
+    bm.castShadow = true; bm.receiveShadow = true; bm.frustumCulled = false; bm.name = 'traffic:cars';
+    this.g.scene.add(bm);
+    return { batch: { bm, near: ids.slice(0, CAR_KINDS.length), far: ids.slice(CAR_KINDS.length), shown: 0, c: new THREE.Color() }, cap, agents: [] };
+  }
+  carAt(B, i, a, d) {
+    const bm = B.bm;
+    bm.setGeometryIdAt(i, (d < CAR_NEAR ? B.near : B.far)[a.body || 0]);
+    bm.setMatrixAt(i, this.o.matrix);
+    B.c.copy(a.col); if (a.stop > 0) B.c.r += 2;   // brake lamps (see carMaterial)
+    bm.setColorAt(i, B.c);
+    if (i >= B.shown) bm.setVisibleAt(i, true);
+  }
+  carsShown(B, n) { for (let i = n; i < B.shown; i++) B.bm.setVisibleAt(i, false); B.shown = n; }
   // Paths that run through a building (OSM corridors, arcades, a footway drawn into a shop) are not walked or ridden:
   // agents would pass through walls. A line is indoor when any point more than 1.5 m from its ends lies inside a
   // building footprint.
@@ -213,9 +287,10 @@ export class Traffic {
     if ((kind === 'ped' || kind === 'bike') && !av) return null;   // nobody loaded yet
     const li = this.pickLine(kind, near, minD, maxD); if (li < 0) return null;
     const K = this.kinds[kind], L = this.lines[li];
-    const shirt = kind === 'car' ? CARS[Math.floor(Math.random() * CARS.length)] : kind === 'bus' ? '#f2f2ee' : SHIRTS[Math.floor(Math.random() * SHIRTS.length)];
+    const shirt = kind === 'car' ? carPaint(Math.random()) : kind === 'bus' ? '#f2f2ee' : SHIRTS[Math.floor(Math.random() * SHIRTS.length)];
     const a = { kind, li, s: Math.random() * L.len, dir: Math.random() < 0.5 ? 1 : -1, v: K.speed[0] + Math.random() * (K.speed[1] - K.speed[0]), phase: Math.random() * 6, col: new THREE.Color(shirt), lane: (Math.random() - 0.5) * 0.8, x: 0, z: 0, yaw: 0, stop: 0 };
     if (kind === 'bike') { a.av = av; a.cr = Math.random(); }
+    if (kind === 'car') a.body = carKind();
     if (kind === 'ped') {
       // who they are, how they walk, where in their stride and idle they are; a touch of height either way
       a.av = av; a.style = pick(WALKS); a.cyc = Math.random(); a.it = Math.random() * 30; a.mv = 1;
@@ -356,7 +431,8 @@ export class Traffic {
         if (low && dp < (kind === 'ped' ? 0.6 : kind === 'bike' ? 1.0 : kind === 'car' ? 2.2 : 3.2) && a.stop <= 0 && kind !== 'ped') this.acts.hitBy(kind, a);
         this.o.position.set(a.x, 0, a.z); this.o.rotation.set(0, a.yaw, 0); this.o.scale.setScalar(a.h || 1); this.o.updateMatrix();
         if (K.crowd) { nu = this.walker(a, dt * sp, dp, wantU, nu); continue; }
-        K.m.setMatrixAt(i, this.o.matrix); K.m.setColorAt(i, a.col); K.ph.setX(i, a.phase);
+        if (K.batch) this.carAt(K.batch, i, a, dp);
+        else { K.m.setMatrixAt(i, this.o.matrix); K.m.setColorAt(i, a.col); K.ph.setX(i, a.phase); }
         i++;
         if (kind === 'bike') {
           // the rider: one turn of the cranks for every two of the wheels (0.32 m)
@@ -368,6 +444,7 @@ export class Traffic {
         um.count = nu; um.visible = nu > 0; if (nu) { um.instanceMatrix.needsUpdate = true; um.instanceColor.needsUpdate = true; }
         continue;
       }
+      if (K.batch) { this.carsShown(K.batch, i); continue; }
       K.m.count = i; K.m.instanceMatrix.needsUpdate = true; if (K.m.instanceColor) K.m.instanceColor.needsUpdate = true; K.ph.needsUpdate = true;
     }
     this.crowd.end();

@@ -81,6 +81,9 @@ const CSS = `
   .gm-qe { display: none; }
 }
 @media (max-width: 1180px) { .gm-brand { display: none; } }
+.gm-top.tight { gap: 6px 14px; flex-wrap: wrap; justify-content: flex-end; }
+.gm-top.tight .gm-tabs { order: 3; flex-basis: 100%; }
+.gm-top.tight .gm-brand { margin-right: auto; }
 @media (max-width: 760px) {
   .gm-brand, .gm-qe { display: none; }
   .gm-top { gap: 6px 10px; padding-left: 10px; padding-right: 10px; flex-wrap: wrap; justify-content: flex-end; }
@@ -106,11 +109,13 @@ export class GameMenu {
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     const el = this.el = document.createElement('div'); el.id = 'gmenu';
     el.innerHTML = `<div class="gm-top"><div class="gm-brand">UIUC <em>Simulator</em></div><nav class="gm-tabs"></nav>
-      <span class="gm-qe">${isTouch ? '' : '<kbd>Q</kbd><kbd>E</kbd> switch'}</span><button class="gm-btn gold gm-resume"></button></div>
+      <span class="gm-qe">${isTouch ? '' : '<kbd>Q</kbd><kbd>E</kbd> switch'}</span><button class="gm-btn gm-dress">Dress for class</button><button class="gm-btn gold gm-resume"></button></div>
       <div class="gm-rule"></div><div class="gm-body"><div class="gm-inner"></div></div><div class="gm-foot"><span class="gm-left"></span><span class="gm-right"></span></div>`;
     document.body.appendChild(el);
     this.$ = (s) => el.querySelector(s);
     this.$('.gm-resume').onclick = () => this.close();
+    this.$('.gm-dress').onclick = () => this.dress();
+    addEventListener('resize', () => this.fitTabs());
     addEventListener('keydown', (e) => {
       if (!this.isOpen || (e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) return;
       const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); }; // keep the HUD from reopening on the same key
@@ -126,6 +131,12 @@ export class GameMenu {
     TABS.splice(i || TABS.length, 0, [id, label]); this['tab_' + id] = render;
     if (opts.title) TITLE_TABS.add(id);
   }
+  // tabs go to their own row when they don't fit beside the buttons (never a silently clipped first tab)
+  fitTabs() {
+    const top = this.$('.gm-top'), bar = this.$('.gm-tabs'); if (!this.isOpen) return;
+    top.classList.remove('tight');
+    if (bar.scrollWidth > bar.clientWidth + 1) top.classList.add('tight');
+  }
   tabs() { return TABS.map(t => t[0]).filter(t => !this.title || TITLE_TABS.has(t)); }
   open(tab) {
     const g = this.g;
@@ -137,7 +148,23 @@ export class GameMenu {
       clearInterval(this.footT); this.footT = setInterval(() => this.foot(), 1000);
     }
     this.$('.gm-resume').innerHTML = this.title ? 'Back <kbd>Esc</kbd>' : 'Resume <kbd>Esc</kbd>';
+    this.$('.gm-dress').style.display = this.title ? 'none' : '';   // (the title screen has its own button)
     this.show(this.tabs().includes(tab) ? tab : this.tabs()[0]);
+  }
+  // change clothes mid-game: off the bike or board and out of the Illini Suit first, so you see what you're wearing
+  dress() {
+    const g = this.g, P = g.player, G = g.gadgets;
+    if (G && G.air && G.air.active && G.air.mode && G.air.mode !== 'roof') { g.hud.toast('Dress for class', 'Land first, then change.', 2400); this.close(); return; }
+    this.close();
+    if (P.riding) P.setBike(false);
+    if (P.boarding) P.setBoard(false, true);
+    const open = () => g.hud.openCustomize();
+    if (G && G.suit && G.suit.on) {
+      g.hud.toast('Illini Suit', 'Suit off to change. Press R to suit up again.', 2600);
+      G.setSuit(false);
+      const wait = () => { if (G.suit.on || G.tf.busy) requestAnimationFrame(wait); else open(); };
+      requestAnimationFrame(wait);
+    } else open();
   }
   close() {
     if (!this.isOpen) return;
@@ -149,6 +176,7 @@ export class GameMenu {
     this.tab = tab;
     this.$('.gm-tabs').innerHTML = TABS.filter(([t]) => this.tabs().includes(t)).map(([t, l]) => `<button class="gm-tab ${t === tab ? 'on' : ''}" data-t="${t}">${l}</button>`).join('');
     this.$('.gm-tabs').querySelectorAll('.gm-tab').forEach(b => b.onclick = () => this.show(b.dataset.t));
+    this.fitTabs();
     { const on = this.$('.gm-tab.on'), bar = this.$('.gm-tabs'); if (on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2; }
     const inner = this.$('.gm-inner'); inner.innerHTML = '';
     this['tab_' + tab](inner);

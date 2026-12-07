@@ -1,260 +1,475 @@
-// The campus shop: spend acorns on hoverboard decks, board glows, trails, bike paints and hats. Some items can't be
-// bought, only earned (secrets, all gold medals, an ace, a perfect songbook, becoming a Campus Legend).
-// Equipped items are applied to the player's own board, bike and head every frame (cheap colour writes).
+// The campus shop: spend acorns on hoverboard decks, board glows, trails, bike paints and hats, in four rarities.
+// Some items can't be bought, only earned (secrets, all gold medals, an ace, a perfect songbook, Campus Legend, and a
+// few journal goals). The Shop tab has a live 3D preview (shoppreview.js) that tries the selected item on your own
+// board, bike or head. Equipped looks run every frame with no allocation: uniforms on three patched materials
+// (shopfx.js), one pooled trail system (trails.js) and self-animating hats (hats.js).
 import * as THREE from 'three';
-import { fogify } from '../env.js';
 import { ACORN } from './ui.js';
+import { U } from '../env.js';
 import { fitHat } from '../people.js';
+import { patchDeck, patchGlow, patchPaint, glowSample, deckArt } from './shopfx.js';
+import { buildHat as makeHat } from './hats.js';
+import { TrailFX } from './trails.js';
+import { ShopPreview } from './shoppreview.js';
 
-export const CATS = [['deck', 'Board decks'], ['glow', 'Board glow'], ['trail', 'Trails'], ['bike', 'Bike paint'], ['hat', 'Hats']];
-// id, cat, name, price (0 = default, -1 = earned only), colours, unlock hint
+export const CATS = [['deck', 'Decks'], ['glow', 'Glows'], ['trail', 'Trails'], ['bike', 'Bike paint'], ['hat', 'Hats']];
+export const RARITIES = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
+const I = (cat) => (id, name, r, price, d, o = {}) => ({ id, cat, name, r, price, d, ...o });
+const D = I('deck'), G = I('glow'), T = I('trail'), K = I('bike'), H = I('hat');
+// price: 0 = yours from the start, -1 = earned only (hint says how)
 export const ITEMS = [
-  { id: 'classic', cat: 'deck', name: 'Illini Classic', price: 0, c: ['#13294b', '#ff5f05', '#202328'] },
-  { id: 'midnight', cat: 'deck', name: 'Midnight', price: 400, c: ['#05070d', '#38d6ff', '#14161c'] },
-  { id: 'sunset', cat: 'deck', name: 'Golden Hour', price: 600, c: ['#ff5f05', '#ff7aa8', '#3a1f2e'], grad: true },
-  { id: 'prairie', cat: 'deck', name: 'Prairie Corn', price: 500, c: ['#2f5d3a', '#e0b84a', '#2a2a1c'] },
-  { id: 'altgeld', cat: 'deck', name: 'Altgeld Sandstone', price: 700, c: ['#8a5a3c', '#d8cdb4', '#5a3a28'] },
-  { id: 'golden', cat: 'deck', name: '24k Gold', price: 2500, c: ['#b8862b', '#ffe58a', '#7a5a1c'], metal: true },
-  { id: 'fairway', cat: 'deck', name: 'Fairway', price: -1, c: ['#3f7a3a', '#f4ead8', '#2d4a2a'], hint: 'Shoot under par on a full round of Quad disc golf' },
-  { id: 'pinto', cat: 'deck', name: 'Pinto Bean', price: -1, c: ['#f2efe8', '#8a5a36', '#e6e0d4'], spots: true, hint: 'A secret gift from a certain squirrel' },
-  { id: 'aurora', cat: 'deck', name: 'Aurora', price: -1, c: ['#3a1d6e', '#5fffc0', '#1a1030'], grad: true, hint: 'Win gold on every ring race' },
-  { id: 'cyan', cat: 'glow', name: 'Ion Cyan', price: 0, c: ['#6bdcff'] },
-  { id: 'orange', cat: 'glow', name: 'Illini Orange', price: 300, c: ['#ff6a10'] },
-  { id: 'gold', cat: 'glow', name: 'Chime Gold', price: 350, c: ['#ffc840'] },
-  { id: 'violet', cat: 'glow', name: 'Ultraviolet', price: 400, c: ['#a35cff'] },
-  { id: 'lime', cat: 'glow', name: 'Glowstick', price: 400, c: ['#9dff4a'] },
-  { id: 'rose', cat: 'glow', name: 'Rose', price: 450, c: ['#ff5c9d'] },
-  { id: 'rainbow', cat: 'glow', name: 'Rainbow', price: 1500, c: ['#ff4a4a', '#ffd24a', '#4aff8a', '#4ad2ff', '#c44aff'] },
-  { id: 'maestro', cat: 'glow', name: 'Maestro', price: -1, c: ['#fff4cc', '#ffcf5a'], hint: 'S rank on every song in the Chimes Songbook' },
-  { id: 'none', cat: 'trail', name: 'No trail', price: 0, c: ['#4a4f57'] },
-  { id: 'sparkle', cat: 'trail', name: 'Stardust', price: 500, c: ['#fff4cc', '#ffcf5a'] },
-  { id: 'leaves', cat: 'trail', name: 'Autumn Leaves', price: 600, c: ['#c8642a', '#e0b84a'] },
-  { id: 'confetti', cat: 'trail', name: 'Parade Confetti', price: 800, c: ['#ff5f05', '#13294b', '#7dd6ff', '#ffcf5a'] },
-  { id: 'notes', cat: 'trail', name: 'Chime Notes', price: 700, c: ['#ffcf5a', '#ffe7a8'] },
-  { id: 'bubbles', cat: 'trail', name: 'Bubbles', price: 450, c: ['#9fe8ff', '#d8f6ff'] },
-  { id: 'borange', cat: 'bike', name: 'Illini Orange', price: 0, c: ['#ff5f05'] },
-  { id: 'bnavy', cat: 'bike', name: 'Navy', price: 200, c: ['#13294b'] },
-  { id: 'bcream', cat: 'bike', name: 'Cream', price: 200, c: ['#f4ead8'] },
-  { id: 'bmint', cat: 'bike', name: 'Mint', price: 250, c: ['#7fd8b0'] },
-  { id: 'bmaroon', cat: 'bike', name: 'Maroon', price: 250, c: ['#7a1f2b'] },
-  { id: 'bgold', cat: 'bike', name: 'Gold Leaf', price: 500, c: ['#d8a83a'], metal: true },
-  { id: 'bchrome', cat: 'bike', name: 'Chrome', price: 600, c: ['#d8dde2'], metal: true },
-  { id: 'nohat', cat: 'hat', name: 'No hat', price: 0, c: ['#4a4f57'] },
-  { id: 'beanie', cat: 'hat', name: 'Propeller Beanie', price: 450, c: ['#ff5f05', '#13294b'] },
-  { id: 'gradcap', cat: 'hat', name: 'Graduation Cap', price: 400, c: ['#13294b', '#ffcf5a'] },
-  { id: 'ears', cat: 'hat', name: 'Squirrel Ears', price: 350, c: ['#9a643c', '#d9a46c'] },
-  { id: 'cone', cat: 'hat', name: 'Traffic Cone', price: 300, c: ['#ff6a10', '#f4ead8'] },
-  { id: 'lucky', cat: 'hat', name: 'Lucky Disc', price: -1, c: ['#ff5f05', '#ffcf5a'], hint: 'Throw an ace in Quad disc golf' },
-  { id: 'crown', cat: 'hat', name: 'Golden Crown', price: -1, c: ['#ffcf5a', '#b8862b'], hint: 'Help every student on campus' },
+  D('classic', 'Illini Classic', 'common', 0, 'The original: graphite grip, orange rails, navy belly.'),
+  D('prairie', 'Prairie Quilt', 'common', 400, 'Champaign County from thirty thousand feet: corn, beans and a lazy creek.', { rm: [0.82, 0] }),
+  D('altgeld', 'Altgeld Sandstone', 'common', 500, 'Warm sandstone carved with a row of pointed arches, like the bell tower.', { rm: [0.88, 0], bump: 0.9 }),
+  D('sunset', 'Golden Hour', 'rare', 900, 'A striped sun going down behind the towers.', { rm: [0.32, 0.15] }),
+  D('stripes', 'Victory Stripes', 'rare', 900, 'Cream, orange and navy racing livery. Fast standing still.', { rm: [0.2, 0.1], bump: 0.25 }),
+  D('midnight', 'Midnight Carbon', 'rare', 1000, 'Woven carbon fibre with ice-blue pinstripes.', { rm: [0.24, 0.55], bump: 0.2 }),
+  D('walnut', 'Walnut Inlay', 'rare', 1100, 'Hand-rubbed walnut with maple and brass marquetry.', { rm: [0.4, 0], bump: 0.3 }),
+  D('pixel', '8-Bit Dusk', 'rare', 1200, 'A dithered sunset and a row of pixel acorns. Press start.', { rm: [0.6, 0], bump: 0.3 }),
+  D('golden', '24k Gold', 'epic', 2500, 'Engraved scrollwork in solid gold that throws sparks of light as you turn.', { fx: 7, A: '#fff0b8', rm: [0.2, 1], bump: 0.12, tags: ['Glitter'] }),
+  D('grid', 'Neon Grid', 'epic', 2800, 'Retro grid lines that race by faster the faster you ride.', { fx: 4, A: '#ff3cc8', B: '#38e0ff', C: '#06041a', rm: [0.35, 0.3], bump: 0.2, tags: ['Animated', 'Glows at night'] }),
+  D('holo', 'Holo Foil', 'epic', 3000, 'Shifts through the whole rainbow as you lean, turn and climb.', { fx: 1, rm: [0.16, 0.85], bump: 0.08, tags: ['Iridescent'] }),
+  D('chrome', 'Liquid Chrome', 'epic', 3200, 'A perfect mirror with a slow ripple running through it.', { fx: 5, A: '#bfe6ff', rm: [0.035, 1], bump: 0, tags: ['Mirror', 'Animated'] }),
+  D('lava', 'Magma Flow', 'epic', 3500, 'A cooling crust drifting over rivers of molten rock.', { fx: 3, A: '#ff2a00', B: '#ffd040', C: '#2a0800', rm: [0.85, 0], bump: 0.6, tags: ['Animated', 'Glows at night'] }),
+  D('galaxy', 'Deep Field', 'legendary', 6000, 'A slice of the night sky, nebulas and all, drifting nose to tail.', { fx: 2, A: '#8a3cff', B: '#21a8ff', C: '#03040f', rm: [0.3, 0.2], bump: 0.15, tags: ['Animated', 'Glows at night'] }),
+  D('fairway', 'Fairway', 'rare', -1, 'Freshly mowed stripes with a basket on the nose.', { rm: [0.75, 0], hint: 'Shoot under par on a full round of Quad disc golf' }),
+  D('pinto', 'Pinto Bean', 'epic', -1, 'Soft piebald fur. A thank-you from a certain squirrel.', { rm: [0.9, 0], bump: 0.4, hint: 'A secret gift from a certain squirrel', prog: 'pinto' }),
+  D('aurora', 'Aurora', 'legendary', -1, 'Northern lights rippling across the deck.', { fx: 6, A: '#3dffb0', B: '#b45cff', C: '#050a1c', rm: [0.35, 0.1], bump: 0.15, tags: ['Animated', 'Glows at night'], hint: 'Win gold on every ring race' }),
+
+  G('cyan', 'Ion Cyan', 'common', 0, 'Cool ion blue. Standard issue.', { ca: '#6bdcff' }),
+  G('orange', 'Illini Orange', 'common', 300, 'Pads and rails in a warm orange.', { gm: 0, ca: '#ff6a10' }),
+  G('lime', 'Glowstick', 'common', 350, 'Snap, shake, ride.', { gm: 0, ca: '#9dff4a' }),
+  G('rose', 'Rose', 'common', 400, 'A soft pink glow.', { gm: 0, ca: '#ff5c9d' }),
+  G('gold', 'Chime Gold', 'rare', 700, 'Breathes slowly in and out, like a bell fading.', { gm: 1, ca: '#ffc840', tags: ['Pulse'] }),
+  G('violet', 'Ultraviolet', 'rare', 800, 'Thumps on a heartbeat: lub-dub, lub-dub.', { gm: 2, ca: '#a35cff', tags: ['Heartbeat'] }),
+  G('split', 'Split Decision', 'rare', 1200, 'Orange on the left, blue on the right. Never choose.', { gm: 3, ca: '#ff6a10', cb: '#2f7bff', tags: ['Two-tone'] }),
+  G('rainbow', 'Rainbow Flow', 'epic', 2000, 'Every colour at once, flowing from nose to tail.', { gm: 5, ca: '#ffffff', tags: ['Colour cycle'] }),
+  G('runway', 'Runway', 'epic', 2200, 'Landing lights chasing down the rails.', { gm: 4, ca: '#ffffff', cb: '#38d6ff', tags: ['Chase'] }),
+  G('storm', 'Thunderstruck', 'legendary', 5000, 'A storm in a bottle: crackling rails and lightning flashes.', { gm: 7, ca: '#e6eeff', cb: '#5a3cff', tags: ['Lightning'] }),
+  G('ember', 'Eternal Flame', 'epic', -1, 'Pads and rails that flicker like a live flame.', { gm: 6, ca: '#ffd040', cb: '#ff2a00', tags: ['Flicker'], hint: 'Kiss under the Eternal Flame (a journal goal)' }),
+  G('maestro', 'Maestro', 'legendary', -1, 'Pulses gold on the beat.', { gm: 8, ca: '#fff4cc', cb: '#ffb020', tags: ['On the beat'], hint: 'S rank on every song in the Chimes Songbook' }),
+
+  T('none', 'No trail', 'common', 0, 'Clean air behind you.'),
+  T('bubbles', 'Bubbles', 'common', 450, 'Shimmering bubbles that pop into sparkles.'),
+  T('sparkle', 'Stardust', 'common', 500, 'Twinkling stars in your wake.'),
+  T('leaves', 'Autumn Leaves', 'common', 600, 'Maple leaves that tumble down and settle on the path.'),
+  T('notes', 'Chime Notes', 'rare', 900, 'Golden notes that float up and sway.'),
+  T('confetti', 'Parade Confetti', 'rare', 1000, 'Confetti and curly streamers. Every ride is a parade.'),
+  T('petals', 'Petal Drift', 'rare', 1100, 'Pink petals spiralling in your slipstream.'),
+  T('pixels', 'Pixel Dust', 'rare', 1200, 'Chunky pixels that drop in steps, retro style.'),
+  T('embers', 'Embers', 'epic', 2200, 'Hot sparks and curls of smoke rising off your tail.', { tags: ['Glows at night'] }),
+  T('comet', 'Comet Tail', 'epic', 3000, 'A long blazing ribbon of light, shedding sparks.', { tags: ['Ribbon', 'Glows at night'] }),
+  T('prism', 'Rainbow Wake', 'epic', 3500, 'A rainbow ribbon that follows every turn.', { tags: ['Ribbon'] }),
+  T('lightning', 'Lightning', 'legendary', 6000, 'A crackling bolt chained to your tail.', { tags: ['Ribbon', 'Glows at night'] }),
+  T('acorns', 'Acorn Rain', 'legendary', -1, 'Golden acorns tumbling and bouncing behind you.', { hint: 'Collect all 16 Block I tokens (a journal goal)', prog: 'blocki' }),
+
+  K('borange', 'Illini Orange', 'common', 0, 'The classic orange, glossy and bright.', { a: '#ff5f05' }),
+  K('bcream', 'Vintage Cream', 'common', 250, 'Old-school cream, like a bike from the fifties.', { pm: 0, a: '#efe4cc', metal: 0.05, rough: 0.32 }),
+  K('bnavy', 'Navy Metallic', 'common', 300, 'Deep navy with a fine metallic flake.', { pm: 1, a: '#1a3466', metal: 0.6, rough: 0.3, tags: ['Flake'] }),
+  K('bmatte', 'Stealth Matte', 'common', 400, 'Flat black. No shine, no fuss.', { pm: 0, a: '#1e2024', metal: 0.05, rough: 0.94 }),
+  K('bmint', 'Mint Pearl', 'rare', 800, 'Mint with a pearl sheen that blushes at the edges.', { pm: 2, a: '#8fe0c0', b: '#f4fff9', metal: 0.2, rough: 0.24, tags: ['Pearl'] }),
+  K('bmaroon', 'Candy Maroon', 'rare', 900, 'Deep candy red over a sparkling flake.', { pm: 1, a: '#8a1024', metal: 0.55, rough: 0.2, tags: ['Flake'] }),
+  K('bfade', 'Sunset Fade', 'epic', 2000, 'Orange melting into violet down the frame.', { pm: 3, a: '#ff5f05', b: '#7a2cff', metal: 0.45, rough: 0.28, tags: ['Two-tone', 'Flake'] }),
+  K('bopal', 'Opal', 'epic', 2400, 'Milky white that flashes every colour as it turns.', { pm: 2, a: '#f2f0f6', b: '#a8e4ff', metal: 0.2, rough: 0.16, tags: ['Pearl'] }),
+  K('bchrome', 'Chrome', 'epic', 2600, 'Mirror-polished, head to tail.', { pm: 0, a: '#eef2f6', metal: 1, rough: 0.05, tags: ['Mirror'] }),
+  K('bgold', 'Gold Leaf', 'epic', 3000, 'Hand-laid squares of gold leaf that glint in the sun.', { pm: 5, a: '#e3b14c', metal: 1, rough: 0.25, tags: ['Glitter'] }),
+  K('bneon', 'Neon Rider', 'legendary', 5000, 'A black frame outlined in light, with a pulse running through it.', { pm: 4, col: '#17191e', a: '#38e0ff', metal: 0.5, rough: 0.3, tags: ['Glows at night', 'Animated'] }),
+
+  H('nohat', 'No hat', 'common', 0, 'Let the hair breathe.'),
+  H('cone', 'Traffic Cone', 'common', 300, 'Found on Green Street at 2 a.m. Reflective, too.'),
+  H('ears', 'Squirrel Ears', 'common', 350, 'Blend in with the locals.'),
+  H('gradcap', 'Graduation Cap', 'common', 400, 'Tassel on the right until you graduate.'),
+  H('beanie', 'Propeller Beanie', 'common', 450, 'Four panels and a three-blade prop. Spins all day.'),
+  H('flowers', 'Flower Crown', 'rare', 800, 'Fresh from the Quad flower beds (don\'t tell anyone).'),
+  H('boppers', 'Star Boppers', 'rare', 900, 'Two glowing stars on springs. Boing.'),
+  H('headphones', 'Studio Headphones', 'rare', 1200, 'Over-ears with rings that pulse to the beat.', { tags: ['Animated'] }),
+  H('visor', 'Neon Visor', 'epic', 2200, 'A wraparound visor with a light sweeping through it.', { tags: ['Animated', 'Glows at night'] }),
+  H('halo', 'Halo', 'epic', 3000, 'For the angel who returns every library book on time.', { tags: ['Glows at night'] }),
+  H('cloud', 'Storm Cloud', 'legendary', 5000, 'Your own tiny rain cloud, with the odd flash of lightning.', { tags: ['Animated'] }),
+  H('lucky', 'Lucky Disc', 'rare', -1, 'A spinning disc from the perfect throw.', { hint: 'Throw an ace in Quad disc golf' }),
+  H('squirrel', 'Squirrel Buddy', 'epic', -1, 'A friend for life, riding on your head and nibbling an acorn.', { tags: ['Animated'], hint: 'Befriend five Main Quad squirrels (a journal goal)', prog: 'feed5' }),
+  H('crown', 'Golden Crown', 'legendary', -1, 'Gold and jewels for the hero of campus.', { hint: 'Help every student on campus' }),
 ];
 const BY = Object.fromEntries(ITEMS.map(i => [i.id, i]));
+for (const it of ITEMS) { if (it.ca) it.ca = new THREE.Color(it.ca); if (it.cb) it.cb = new THREE.Color(it.cb); }
+// ids from before rarities: anything else counts as new for players who had the old shop
+const OLD_IDS = ['classic', 'midnight', 'sunset', 'prairie', 'altgeld', 'golden', 'fairway', 'pinto', 'aurora', 'cyan', 'orange', 'gold', 'violet', 'lime', 'rose', 'rainbow', 'maestro', 'none', 'sparkle', 'leaves', 'confetti', 'notes', 'bubbles', 'borange', 'bnavy', 'bcream', 'bmint', 'bmaroon', 'bgold', 'bchrome', 'nohat', 'beanie', 'gradcap', 'ears', 'cone', 'lucky', 'crown'];
 const DEFAULT = { deck: 'classic', glow: 'cyan', trail: 'none', bike: 'borange', hat: 'nohat' };
+const ALIAS = { chainmail: 'lucky' };                 // disc golf unlocks the ace prize under an older name
+const EARN = { feed5: 'squirrel', flame: 'ember', blocki: 'acorns' };   // journal goal -> prize
 const BOARD_GLOW = new THREE.Color(0.42, 0.86, 1.0);
+const clamp01 = (v) => v < 0 ? 0 : v > 1 ? 1 : v;
+
+const ICON = {
+  deck: '<svg viewBox="0 0 24 24"><path d="M3 12.5c0-1.6 1.2-2.5 3-2.5h12c1.8 0 3 .9 3 2.5S19.8 15 18 15H6c-1.8 0-3-.9-3-2.5z" fill="currentColor"/><circle cx="7.5" cy="17.5" r="1.6" fill="currentColor"/><circle cx="16.5" cy="17.5" r="1.6" fill="currentColor"/></svg>',
+  glow: '<svg viewBox="0 0 24 24"><path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8z" fill="currentColor"/><circle cx="19" cy="19" r="2" fill="currentColor"/></svg>',
+  trail: '<svg viewBox="0 0 24 24"><path d="M3 17c5 0 7-3 9-6s4-6 9-6" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="5" cy="9" r="1.5" fill="currentColor"/><circle cx="9" cy="5" r="1.2" fill="currentColor"/><circle cx="14" cy="19" r="1.4" fill="currentColor"/></svg>',
+  bike: '<svg viewBox="0 0 24 24"><circle cx="6" cy="16" r="4" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="18" cy="16" r="4" stroke="currentColor" stroke-width="2" fill="none"/><path d="M6 16l4-7h6l2 7M10 9l3 7h-7M15 6h3" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg>',
+  hat: '<svg viewBox="0 0 24 24"><path d="M5 16c0-5 3-9 7-9s7 4 7 9z" fill="currentColor"/><rect x="2" y="15.5" width="20" height="3" rx="1.5" fill="currentColor"/></svg>',
+};
+const LOCK = '<svg viewBox="0 0 24 24" width="1.1em" height="1.1em"><rect x="5" y="10" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10" stroke="currentColor" stroke-width="2.4" fill="none"/></svg>';
+const CHECK = '<svg viewBox="0 0 24 24" width="1.1em" height="1.1em"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 const CSS = `
-.fs-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
-.fs-wallet { display: flex; align-items: center; gap: 10px; font-size: calc(28px * var(--s)); font-weight: 800; font-variant-numeric: tabular-nums; }
-.fs-wallet .acorn { width: 1.2em; height: 1.2em; }
-.fs-wallet small { font-size: .45em; font-weight: 700; opacity: .7; letter-spacing: .08em; text-transform: uppercase; display: block; }
-.fs-cats { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
-.fs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
-.fs-item { background: rgba(244,234,216,0.05); border: 1px solid rgba(244,234,216,0.12); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
-.fs-item.eq { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset, 0 0 18px rgba(201,163,92,.25); }
-.fs-sw { height: 74px; border-radius: 10px; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; }
-.fs-sw .deck { width: 78%; height: 26px; border-radius: 13px; box-shadow: 0 6px 14px rgba(0,0,0,.45); }
-.fs-sw .orb { width: 36px; height: 36px; border-radius: 50%; }
-.fs-sw .dots i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 3px; }
-.fs-item b { font-size: calc(15.5px * var(--s)); font-weight: 700; }
-.fs-item .hint { font-size: calc(12.5px * var(--s)); opacity: .72; line-height: 1.35; min-height: 2.2em; }
-.fs-item button { font-family: var(--ui); font-weight: 800; font-size: calc(12.5px * var(--s)); letter-spacing: .1em; text-transform: uppercase; padding: 9px 12px; border-radius: 999px;
-  border: 1px solid rgba(244,234,216,.28); background: rgba(244,234,216,.07); color: #f4ead8; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; }
-.fs-item button .acorn { width: 1.3em; height: 1.3em; }
-.fs-item button.buy { background: var(--gold); border-color: var(--gold); color: #0d1a30; }
-.fs-item button[disabled] { opacity: .45; }
-.fs-item .lock { font-size: 11.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #ffb27a; }
+.sh { --rc: #9fb3c8; }
+.sh .r-common, .sh.r-common { --rc: #9fb3c8; } .sh .r-rare, .sh.r-rare { --rc: #3d9bff; } .sh .r-epic, .sh.r-epic { --rc: #b45cff; } .sh .r-legendary, .sh.r-legendary { --rc: #ffae1a; }
+.sh-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.sh-head .gm-sub { margin-bottom: 0; }
+.sh-wallet { display: flex; align-items: center; gap: 10px; padding: 8px 18px 8px 12px; border-radius: 999px; background: linear-gradient(180deg, rgba(255,207,90,.2), rgba(255,207,90,.05)); border: 1px solid rgba(255,207,90,.5); box-shadow: 0 0 26px rgba(255,190,80,.16); }
+.sh-wallet .acorn { width: calc(32px * var(--s)); height: calc(32px * var(--s)); }
+.sh-wallet b { display: block; font-size: calc(26px * var(--s)); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+.sh-wallet small { display: block; font-size: calc(11.5px * var(--s)); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; opacity: .78; margin-top: 4px; }
+.sh-cats { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 0 16px; padding: 7px 2px 2px; }
+.sh-cats::-webkit-scrollbar { display: none; }
+.sh-cat { flex: none; display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 14px; border: 1px solid rgba(244,234,216,.2); background: rgba(244,234,216,.05); color: inherit; font: 700 calc(14.5px * var(--s)) var(--ui); letter-spacing: .03em; position: relative; cursor: pointer; }
+.sh-cat svg { width: 1.35em; height: 1.35em; }
+.sh-cat:hover { border-color: rgba(201,163,92,.85); }
+.sh-cat.on { background: var(--gold); color: #0d1a30; border-color: var(--gold); box-shadow: 0 4px 18px rgba(201,163,92,.35); }
+.sh-cat em { position: absolute; top: -7px; right: -7px; min-width: 20px; height: 20px; border-radius: 10px; background: #ff4d6d; color: #fff; font: 900 11px var(--ui); font-style: normal; display: grid; place-items: center; padding: 0 5px; box-shadow: 0 0 0 2px #0d1a30, 0 0 12px rgba(255,77,109,.6); }
+.sh-main { display: grid; grid-template-columns: minmax(330px, 5fr) 7fr; gap: 18px; align-items: start; }
+.sh-stage { position: sticky; top: 0; z-index: 2; border-radius: 18px; overflow: hidden; background: #0b1426; border: 1.5px solid color-mix(in srgb, var(--rc) 60%, transparent); box-shadow: 0 0 0 1px rgba(0,0,0,.4), 0 10px 40px -10px var(--rc); transition: border-color .25s, box-shadow .25s; }
+.sh-view { position: relative; aspect-ratio: 16 / 11; background: #0b1426; }
+.sh-cv { width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; }
+.sh-cv:active { cursor: grabbing; }
+.sh-drag { position: absolute; right: 12px; bottom: 9px; font: 700 calc(11px * var(--s)) var(--ui); opacity: .5; letter-spacing: .12em; text-transform: uppercase; pointer-events: none; }
+.sh-info { padding: 14px 16px 16px; display: grid; grid-template-columns: 1fr; gap: 8px; }
+.sh-badges { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.sh-rar { font: 900 calc(11.5px * var(--s)) var(--ui); letter-spacing: .16em; text-transform: uppercase; padding: 4px 11px; border-radius: 999px; color: #0d1a30; background: var(--rc); }
+.sh-rar.legendary, .sh-card.r-legendary .sh-cbody { background-size: 300% 100%; }
+.sh-rar.legendary { background-image: linear-gradient(90deg, #ffcf5a, #ff8a1e, #fff0b0, #ffae1a, #ffcf5a); animation: shShine 3s linear infinite; }
+.sh-tag { font: 700 calc(11px * var(--s)) var(--ui); letter-spacing: .1em; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(244,234,216,.28); opacity: .88; }
+.sh-name { font-family: var(--font); font-size: calc(30px * var(--s)); line-height: 1.05; }
+.sh-desc { font-size: calc(15px * var(--s)); opacity: .82; line-height: 1.4; }
+.sh-lockline { font-size: calc(14px * var(--s)); color: #ffc08a; display: flex; gap: 8px; align-items: flex-start; line-height: 1.35; }
+.sh-lockline svg { flex: none; margin-top: .1em; }
+.sh-act { display: flex; gap: 10px; align-items: center; margin-top: 2px; }
+.sh-btn { flex: 1; min-height: calc(50px * var(--s)); border-radius: 14px; font: 800 calc(15px * var(--s)) var(--ui); letter-spacing: .1em; text-transform: uppercase; display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid rgba(244,234,216,.3); background: rgba(244,234,216,.08); color: #f4ead8; cursor: pointer; transition: transform .1s, filter .15s; padding: 0 16px; }
+.sh-btn:not([disabled]):hover { filter: brightness(1.08); } .sh-btn:not([disabled]):active { transform: scale(.97); }
+.sh-btn .acorn { width: 1.45em; height: 1.45em; }
+.sh-btn.buy { background: linear-gradient(180deg, #ffd77a, #f0a640); color: #2a1606; border-color: #ffd77a; box-shadow: 0 6px 22px rgba(240,166,64,.35); }
+.sh-btn.confirm { background: linear-gradient(180deg, #8affb8, #2fd27a); color: #05301a; border-color: #8affb8; animation: shPulse .9s ease-in-out infinite; }
+.sh-btn.equip { background: #f4ead8; color: #0d1a30; border-color: #f4ead8; }
+.sh-btn.on { background: rgba(120,230,160,.14); border-color: rgba(120,230,160,.6); color: #a8f0c0; }
+.sh-btn[disabled] { cursor: default; }
+.sh-btn.poor { opacity: .6; }
+.sh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(170px * var(--s)), 1fr)); gap: 12px; }
+.sh-card { position: relative; text-align: left; padding: 0; border-radius: 14px; overflow: hidden; background: #0f1b31; border: 1.5px solid color-mix(in srgb, var(--rc) 42%, rgba(244,234,216,.08)); color: #f4ead8; display: flex; flex-direction: column; cursor: pointer; transition: transform .15s, box-shadow .15s, border-color .15s; font-family: var(--ui); }
+.sh-card:hover { transform: translateY(-2px); border-color: var(--rc); }
+.sh-card.sel { border-color: var(--rc); box-shadow: 0 0 0 2px var(--rc), 0 0 24px -2px var(--rc); }
+.sh-card.r-legendary { box-shadow: 0 0 16px -6px var(--rc); animation: shGlow 2.4s ease-in-out infinite; }
+.sh-card.r-legendary.sel { animation: none; }
+.sh-thumb { position: relative; aspect-ratio: 16 / 10; background: radial-gradient(ellipse at 50% 75%, #22375e, #0b1426 70%); overflow: hidden; }
+.sh-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sh-thumb img:not([src]) { visibility: hidden; }
+.sh-card.r-epic .sh-thumb::after, .sh-card.r-legendary .sh-thumb::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 35%, rgba(255,255,255,.16) 48%, transparent 60%); background-size: 260% 100%; animation: shSheen 3.6s ease-in-out infinite; pointer-events: none; }
+.sh-card.locked .sh-thumb img { filter: saturate(.35) brightness(.55); }
+.sh-padlock { position: absolute; inset: 0; display: grid; place-items: center; color: #ffc08a; font-size: calc(26px * var(--s)); }
+.sh-padlock svg { filter: drop-shadow(0 2px 6px rgba(0,0,0,.6)); }
+.sh-cbody { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 3px; border-top: 3px solid var(--rc); }
+.sh-cname { font-weight: 700; font-size: calc(15px * var(--s)); line-height: 1.2; }
+.sh-cfoot { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 800; font-size: calc(13px * var(--s)); min-height: 1.5em; }
+.sh-cr { color: var(--rc); letter-spacing: .12em; text-transform: uppercase; font-size: calc(10.5px * var(--s)); font-weight: 900; }
+.sh-price { display: flex; gap: 4px; align-items: center; font-variant-numeric: tabular-nums; }
+.sh-price .acorn { width: 1.25em; height: 1.25em; }
+.sh-price.poor { opacity: .5; }
+.sh-own { color: #9fe8b0; display: flex; gap: 4px; align-items: center; }
+.sh-earn { color: #ffc08a; display: flex; gap: 4px; align-items: center; font-size: calc(11.5px * var(--s)); letter-spacing: .06em; text-transform: uppercase; }
+.sh-eqmark { position: absolute; top: 7px; left: 7px; display: flex; align-items: center; gap: 4px; background: #f4ead8; color: #0d1a30; font-weight: 900; font-size: calc(10.5px * var(--s)); letter-spacing: .1em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+.sh-new { position: absolute; top: 7px; right: 7px; background: #ff4d6d; color: #fff; font-weight: 900; font-size: calc(10.5px * var(--s)); letter-spacing: .14em; padding: 3px 8px; border-radius: 999px; box-shadow: 0 0 12px rgba(255,77,109,.65); animation: shBob 1.6s ease-in-out infinite; }
+.sh-burst { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.sh-burst i { position: absolute; left: 50%; top: 55%; width: 9px; height: 14px; border-radius: 2px; animation: shBurst 1.1s cubic-bezier(.15,.7,.3,1) forwards; }
+.sh-stamp { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); font-family: var(--font); font-size: calc(34px * var(--s)); color: #fff; text-shadow: 0 0 18px var(--rc), 0 3px 0 rgba(0,0,0,.5); white-space: nowrap; animation: shStamp 1.6s ease-out forwards; pointer-events: none; }
+@keyframes shShine { to { background-position: 300% 0; } }
+@keyframes shSheen { 0% { background-position: 130% 0; } 55%, 100% { background-position: -130% 0; } }
+@keyframes shGlow { 0%, 100% { box-shadow: 0 0 10px -6px var(--rc); } 50% { box-shadow: 0 0 22px -3px var(--rc); } }
+@keyframes shBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes shPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(47,210,122,.55); } 50% { box-shadow: 0 0 0 8px rgba(47,210,122,0); } }
+@keyframes shBurst { from { transform: translate(-50%, -50%) rotate(0); opacity: 1; } to { transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)); opacity: 0; } }
+@keyframes shStamp { 0% { transform: translate(-50%, -50%) scale(.4); opacity: 0; } 18% { transform: translate(-50%, -50%) scale(1.12); opacity: 1; } 30% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -62%) scale(1); } }
+@media (max-width: 760px) {
+  .sh-head { align-items: center; margin-bottom: 10px; flex-wrap: nowrap; }
+  .sh-head .gm-sub, .sh-wallet small { display: none; }
+  .sh-head .gm-h { font-size: calc(26px * var(--s)); white-space: nowrap; }
+  .sh-wallet { padding: 6px 14px 6px 9px; flex: none; } .sh-wallet b { font-size: calc(22px * var(--s)); } .sh-wallet .acorn { width: calc(26px * var(--s)); height: calc(26px * var(--s)); }
+  .sh-cats { margin-bottom: 10px; gap: 6px; } .sh-cat { padding: 9px 12px; font-size: calc(13.5px * var(--s)); }
+  .sh-main { grid-template-columns: 1fr; gap: 12px; }
+  .sh-stage { top: -16px; margin: 0 -12px; border-radius: 0 0 18px 18px; border-left: 0; border-right: 0; border-top: 0; }
+  .sh-view { aspect-ratio: auto; height: 23vh; min-height: 150px; max-height: 240px; }
+  .sh-info { grid-template-columns: 1fr auto; gap: 4px 12px; padding: 10px 12px 12px; align-items: center; }
+  .sh-badges { grid-column: 1 / -1; }
+  .sh-name { font-size: calc(22px * var(--s)); }
+  .sh-desc, .sh-lockline { grid-column: 1 / -1; font-size: calc(13.5px * var(--s)); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .sh-lockline { display: flex; }
+  .sh-act { grid-row: 2; grid-column: 2; margin: 0; }
+  .sh-btn { min-height: 46px; font-size: calc(14px * var(--s)); padding: 0 14px; }
+  .sh-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .sh-drag { display: none; }
+}
 `;
 
 export class Shop {
   constructor(fun) {
     this.fun = fun; const g = this.g = fun.g;
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-    this.cat = 'deck';
-    this.s = fun.s; this.s.eq = { ...DEFAULT, ...(this.s.eq || {}) }; this.s.unlocked = this.s.unlocked || [];
-    this.tex = {}; this.hatFor = null; this.hat = null;
+    this.cat = 'deck'; this.sel = {}; this.try = null; this.open = false; this.sessNew = new Set(); this.confirmId = null;
+    const s = this.s = fun.s; s.eq = { ...DEFAULT, ...(s.eq || {}) }; s.unlocked = s.unlocked || []; s.owned = s.owned || [];
+    for (const [c, d] of Object.entries(DEFAULT)) if (!BY[s.eq[c]] || BY[s.eq[c]].cat !== c) s.eq[c] = d;
+    if (!Array.isArray(s.seen)) s.seen = OLD_IDS.slice();
     const P = g.player, B = P.board.userData;
-    this.deckMat = B.deck && B.deck.material; this.origMap = this.deckMat && this.deckMat.map; this.origMetal = this.deckMat && this.deckMat.metalnessMap;
-    this.bikeMats = []; P.bike.traverse(o => { if (o.isMesh && o.material.color && o.material.color.getHexString() === new THREE.Color('#ff5f05').getHexString()) { if (!this.bikeMats.includes(o.material)) this.bikeMats.push(o.material); } });
-    this.glowC = new THREE.Color(); this.ratio = new THREE.Color(); this.trailT = 0;
+    this.deckMat = B.deck && B.deck.material; this.origMap = this.deckMat && this.deckMat.map;
+    this.deckU = this.deckMat ? patchDeck(this.deckMat) : null;
+    this.glowU = B.emisM ? patchGlow(B.emisM) : null;
+    this.hats = new Map(); this.hat = null; this.hatId = null; this.hatFor = null;
+    this.paint = []; this._bike = null; this._pmRef = undefined;
+    this.glowC = new THREE.Color().copy(BOARD_GLOW); this.ratio = new THREE.Color(); this._glowWas = null;
+    this.trails = new TrailFX(g.scene);
+    this._e = new THREE.Vector3(); this._d = new THREE.Vector3(); this._m = new THREE.Vector3(); this._lp = new THREE.Vector3(); this._mv = 0;
+    this.preview = new ShopPreview(this);
+    // earned prizes for journal goals (and for goals finished before this shop existed)
+    fun.on('journal', (id) => { if (EARN[id]) this.unlock(EARN[id]); });
+    const A = g.activities; if (A && A.isDone) for (const [j, id] of Object.entries(EARN)) if (A.isDone(j)) this.unlock(id, true);
   }
-  owned(id) { const it = BY[id]; return it && (it.price === 0 || this.s.owned.includes(id) || this.s.unlocked.includes(id)); }
-  unlock(id) {
-    if (this.s.unlocked.includes(id)) return;
-    this.s.unlocked.push(id); this.fun.save();
-    const it = BY[id]; if (!it) return;
-    setTimeout(() => { this.g.hud.toast('Unlocked in the Shop', `${it.name} (${CATS.find(c => c[0] === it.cat)[1].toLowerCase()}). Equip it from the Shop tab.`, 6000); this.fun.sfx.secret(); }, 2600);
+  item(id) { return BY[id]; }
+  owned(id) { const it = BY[id]; return !!it && (it.price === 0 || this.s.owned.includes(id) || this.s.unlocked.includes(id) || (id === 'lucky' && this.s.unlocked.includes('chainmail'))); }
+  unlock(id, quiet = false) {
+    id = ALIAS[id] || id;
+    if (this.s.unlocked.includes(id) || !BY[id]) return;
+    this.s.unlocked.push(id); this.s.seen = this.s.seen.filter(x => x !== id); this.fun.save();
+    if (quiet) return;
+    const it = BY[id];
+    setTimeout(() => { this.g.hud.toast('Unlocked in the Shop', `${RARITIES[it.r]} ${CATS.find(c => c[0] === it.cat)[1].toLowerCase().replace(/s$/, '')}: ${it.name}. Equip it from the Shop tab.`, 6000); this.fun.sfx.secret(); }, 2600);
   }
   buy(id) {
-    const it = BY[id]; if (!it || this.owned(id) || it.price < 0) return;
-    if (!this.fun.spend(it.price)) { this.fun.sfx.wrong(); return; }
-    this.s.owned.push(id); this.fun.sfx.itemGet(); this.equip(id);
+    const it = BY[id]; if (!it || this.owned(id) || it.price < 0) return false;
+    if (!this.fun.spend(it.price)) { this.fun.sfx.wrong(); return false; }
+    this.s.owned.push(id); this.fun.sfx.itemGet(); this.equip(id, true);
+    return true;
   }
-  equip(id) {
-    const it = BY[id]; if (!it || !this.owned(id)) return; this.s.eq[it.cat] = id; this.fun.save(); this.apply(); this.fun.sfx.pickup();
+  equip(id, quiet = false) {
+    const it = BY[id]; if (!it || !this.owned(id)) return; this.s.eq[it.cat] = id; this.fun.save(); this.apply(); if (!quiet) this.fun.sfx.pickup();
     if (this.g.mp && this.g.mp.profileChanged) this.g.mp.profileChanged();   // other players see the hat and deck
   }
-  // ---------------------------------------------------------------- applying to the player
-  apply() {
-    const e = this.s.eq;
-    // deck
-    if (this.deckMat) {
-      if (e.deck === 'classic') { this.deckMat.map = this.origMap; this.deckMat.color.set('#ffffff'); }
-      else { this.deckMat.map = this.deckTex(e.deck); }
-      this.deckMat.needsUpdate = true;
+  // ---------------------------------------------------------------- applying looks (equipped, or tried on in the shop)
+  look(cat) { return this.try && this.try.cat === cat ? this.try.id : this.s.eq[cat]; }
+  tryLook(cat, id) {
+    if (this.try && this.try.cat === cat && this.try.id === id) return;
+    const prev = this.try; this.try = { cat, id };
+    if (prev && prev.cat !== cat) this.applyCat(prev.cat);
+    this.applyCat(cat);
+  }
+  endTry() { if (!this.try) return; const c = this.try.cat; this.try = null; this.applyCat(c); }
+  apply() { for (const c of ['deck', 'bike', 'hat']) this.applyCat(c); }
+  applyCat(cat) {
+    if (cat === 'deck') this.applyDeck(this.look('deck'));
+    else if (cat === 'bike') this.applyPaint(this.look('bike'));
+    else if (cat === 'hat') this.mountHat(this.look('hat'));
+  }
+  applyDeck(id) {
+    const m = this.deckMat, u = this.deckU; if (!m || !u) return;
+    const it = BY[id];
+    if (!it || id === 'classic') { m.map = this.origMap; m.bumpScale = 0.6; u.uDFx.value = 0; u.uDRM.value.z = 0; return; }
+    m.map = deckArt(it.art || id) || this.origMap; m.bumpScale = it.bump ?? 0.6;
+    const rm = it.rm || [0.5, 0.2];
+    u.uDFx.value = it.fx || 8; u.uDRM.value.set(rm[0], rm[1], 1);   // (8: no effect, just the finish)
+    u.uDA.value.set(it.A || '#ffffff'); u.uDB.value.set(it.B || '#ffffff'); u.uDC.value.set(it.C || '#000000');
+  }
+  // other players' boards use the artwork alone (multiplayer.js)
+  deckTex(id) { const it = BY[id]; return (it && id !== 'classic' && deckArt(it.art || id)) || this.origMap; }
+  collectBike() {
+    const bike = this.g.player.bike, pm = bike.userData && bike.userData.paintMats;
+    if (this._bike === bike && this._pmRef === pm && (!pm || this._pmN === pm.length)) return;
+    this._bike = bike; this._pmRef = pm; this._pmN = pm && pm.length;
+    let mats = Array.isArray(pm) && pm.length ? [...new Set(pm)] : null;
+    if (!mats) { mats = []; bike.traverse(o => { const m = o.isMesh && o.material; if (m && m.color && (m.userData.shopOrig || m.color.getHexString() === 'ff5f05') && !mats.includes(m)) mats.push(m); }); }
+    this.paint = mats.map(m => {
+      if (!m.userData.shopOrig) m.userData.shopOrig = { col: m.color.clone(), metal: m.metalness, rough: m.roughness };
+      return { m, u: patchPaint(m) };
+    });
+  }
+  applyPaint(id) {
+    this.collectBike();
+    const it = BY[id] || BY.borange;
+    for (const { m, u } of this.paint) {
+      const o = m.userData.shopOrig;
+      if (id === 'borange' || it.pm === undefined) { m.color.copy(o.col); if (o.metal !== undefined) { m.metalness = o.metal; m.roughness = o.rough; } if (u) u.uPM.value = 0; continue; }
+      m.color.set(it.col || it.a); if (m.metalness !== undefined) { m.metalness = it.metal; m.roughness = it.rough; }
+      if (u) { u.uPM.value = it.pm; u.uPA.value.set(it.a); u.uPB.value.set(it.b || it.a); }
     }
-    // bike
-    const b = BY[e.bike] || BY.borange;
-    for (const m of this.bikeMats) { m.color.set(b.c[0]); m.metalness = b.metal ? 0.95 : 0.5; m.roughness = b.metal ? 0.18 : 0.4; m.needsUpdate = true; }
-    this.hatFor = null; // re-attach on the next frame
   }
-  deckTex(id) {
-    if (this.tex[id]) return this.tex[id];
-    const it = BY[id], [base, rail, grip] = it.c, W = 512, H = 256;
-    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
-    const Y = (v) => (1 - v) * H, band = (v0, v1, f) => { c.fillStyle = f; c.fillRect(0, Y(v1), W, Y(v0) - Y(v1)); };
-    if (it.grad) { const g = c.createLinearGradient(0, 0, W, 0); g.addColorStop(0, base); g.addColorStop(1, rail); c.fillStyle = g; c.fillRect(0, 0, W, H); }
-    else band(0, 1, base);
-    for (const [v0, v1] of [[0.155, 0.315], [0.685, 0.845]]) band(v0, v1, rail);
-    band(0.315, 0.685, grip);
-    let s = 11; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    for (let i = 0; i < 6000; i++) { c.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.25)'; c.fillRect(rnd() * W, Y(0.32 + rnd() * 0.36), 1.4, 1.4); }
-    if (it.spots) { c.fillStyle = rail; for (let i = 0; i < 26; i++) { c.beginPath(); c.ellipse(rnd() * W, rnd() * H, 10 + rnd() * 26, 8 + rnd() * 18, rnd() * 3, 0, 7); c.fill(); } }
-    if (it.metal) { const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, 'rgba(255,255,255,0.0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
-    // nose and tail chevrons in the rail colour
-    c.strokeStyle = rail; c.lineWidth = 5;
-    for (const [x0, dir] of [[0.86 * W, 1], [0.12 * W, -1]]) for (let k = 0; k < 2; k++) { const x = x0 + dir * k * 18; c.beginPath(); c.moveTo(x, Y(0.4)); c.lineTo(x + dir * 18, Y(0.5)); c.lineTo(x, Y(0.6)); c.stroke(); }
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    return (this.tex[id] = t);
+  // per frame while the bike is drawn: the paint shader's clock and the bike's frame of reference
+  paintTick(bike, t) {
+    if (!this.paint.length) return;
+    const e = bike.matrixWorld.elements;
+    for (const { u } of this.paint) {
+      if (!u) continue;
+      u.uPT.value = t; u.uPO.value.set(e[12], e[13], e[14]);
+      u.uPF.value.set(e[8], e[9], e[10]).normalize(); u.uPU.value.set(e[4], e[5], e[6]).normalize();
+    }
   }
-  glowColor(t) {
-    const id = this.s.eq.glow, it = BY[id] || BY.cyan;
-    if (id === 'rainbow') return this.glowC.setHSL((t * 0.25) % 1, 0.95, 0.6);
-    if (id === 'maestro') return this.glowC.set(it.c[0]).lerp(new THREE.Color(it.c[1]), 0.5 + 0.5 * Math.sin(t * 3));
-    return this.glowC.set(it.c[0]);
+  // the board's pads and rails (after animateBoard has set this frame's brightness), its beams, floor glow and streaks
+  glowOn(board, P, t) {
+    const u = board.userData, gu = this.glowU; if (!u.emisM || !gu) return;
+    const id = this.look('glow'), it = BY[id] || BY.cyan;
+    if (it.gm === undefined) {
+      gu.uGM.value = -1; this.glowC.copy(BOARD_GLOW);
+      if (this._glowWas !== id) { if (u.beamM) u.beamM.color.set('#ffffff'); if (P) { if (P.trail && P.trail.mesh) P.trail.mesh.material.color.set('#ffffff'); if (P.glow) P.glow.material.color.copy(BOARD_GLOW); } }
+    } else {
+      const k = u.emisM.color.b; u.emisM.color.setRGB(k, k, k);
+      gu.uGM.value = it.gm; gu.uGA.value.copy(it.ca); gu.uGB.value.copy(it.cb || it.ca); gu.uGT.value = t;
+      glowSample(it, t, this.glowC);
+      this.ratio.setRGB(this.glowC.r / BOARD_GLOW.r, this.glowC.g / BOARD_GLOW.g, this.glowC.b / BOARD_GLOW.b);
+      if (u.beamM) u.beamM.color.copy(this.ratio);
+      if (P) { if (P.trail && P.trail.mesh) P.trail.mesh.material.color.copy(this.ratio); if (P.glow) P.glow.material.color.copy(this.glowC); }
+    }
+    this._glowWas = P ? id : null;
+  }
+  mountHat(id) {
+    const ch = this.g.player.char;
+    if (this.hatId === id && this.hatFor === ch.body && (!this.hat || this.hat.parent === ch.head)) return;
+    if (this.hat && this.hat.parent) this.hat.parent.remove(this.hat);
+    this.hat = null; this.hatId = id; this.hatFor = ch.body;
+    if (!id || id === 'nohat' || !BY[id]) return;
+    let h = this.hats.get(id); if (!h) { h = makeHat(id); h.userData.id = id; this.hats.set(id, h); }
+    h.position.set(0, 0, 0); h.scale.setScalar(1); fitHat(ch, h);
+    if (h.userData.face && ch.hatFit) h.position.y -= ch.hatFit.y || 0;   // a visor sits at the eyes, whatever the hair
+    ch.head.add(h); this.hat = h;
   }
   update(dt) {
     const g = this.g, P = g.player, t = this.fun.t, e = this.s.eq;
-    // glow: rescale whatever animateBoard wrote this frame into our colour
-    if (P.boarding && (e.glow !== 'cyan')) {
-      const u = P.board.userData, col = this.glowColor(t);
-      if (u.emisM) { const k = u.emisM.color.b; u.emisM.color.copy(col).multiplyScalar(k); }
-      this.ratio.setRGB(col.r / BOARD_GLOW.r, col.g / BOARD_GLOW.g, col.b / BOARD_GLOW.b);
-      if (u.beamM) u.beamM.color.copy(this.ratio);
-      if (P.trail && P.trail.mesh) P.trail.mesh.material.color.copy(this.ratio);
-      if (P.glow) P.glow.material.color.copy(col);
-    } else if (this._glowWas !== e.glow) {
-      const u = P.board.userData; if (u.beamM) u.beamM.color.set('#ffffff'); if (P.trail && P.trail.mesh) P.trail.mesh.material.color.set('#ffffff'); if (P.glow) P.glow.material.color.copy(BOARD_GLOW);
+    // the Shop tab: live preview while it shows; back to what's equipped when it closes
+    const menu = g.hud.menu, showing = this.open && menu && menu.isOpen && menu.tab === 'shop' && this.root && this.root.isConnected;
+    if (this.open && !showing) {
+      this.open = false; this.endTry(); this.confirmId = null;
+      if (!menu || !menu.isOpen) { this.preview.dispose(); this.sessNew.clear(); }
     }
-    this._glowWas = e.glow;
+    if (this.preview.r && !(menu && menu.isOpen)) this.preview.dispose();
+    if (this.deckU) {
+      this.deckU.uDT.value = t; this.deckU.uDSpd.value = clamp01(P.speed / 28);
+      if (this.look('deck') === 'chrome') this.deckU.uDB.value.setScalar(showing ? 1 : 1 - 0.8 * (U.uNight.value || 0));   // the painted reflection dims after dark
+    }
+    if (P.boarding) this.glowOn(P.board, P, t);
     // trails behind the board (and the bike at speed)
-    if (e.trail !== 'none' && g.state === 'play') {
-      const sp = P.speed, on = (P.boarding && sp > 6) || (P.riding && sp > 5);
+    const tr = this.trails, kind = e.trail !== 'none' ? e.trail : null;
+    tr.setKind(kind);
+    if (kind && g.state === 'play') {
+      // real ground speed (smoothed), so a rider pinned against a hedge or wall stops trailing
+      const dx = P.pos.x - this._lp.x, dz = P.pos.z - this._lp.z, mv = dt > 0 ? Math.min(60, Math.sqrt(dx * dx + dz * dz) / dt) : 0;
+      this._mv += (mv - this._mv) * Math.min(1, dt * 10);
+      const sp = Math.min(P.speed, this._mv), on = (P.boarding && sp > 5) || (P.riding && sp > 4);
       if (on) {
-        this.trailT -= dt * Math.min(40, 6 + sp * 1.4);
-        while (this.trailT < 0) {
-          this.trailT += 1;
-          const back = P.boarding ? 0.8 : 0.9, x = P.pos.x - Math.sin(P.facing) * back + (Math.random() - 0.5) * 0.4, z = P.pos.z + Math.cos(P.facing) * back + (Math.random() - 0.5) * 0.4;
-          const y = P.pos.y + (P.boarding ? 0 : 0.5);
-          const kind = e.trail === 'sparkle' ? 'spark' : e.trail === 'leaves' ? 'leaf' : e.trail === 'notes' ? 'note' : e.trail === 'bubbles' ? 'bubble' : 'confetti';
-          this.fun.fx.emit(kind, x, y, z, { speed: 0.8, up: 0.8, life: kind === 'confetti' || kind === 'leaf' ? 1.6 : 0.9, colors: kind === 'spark' ? [BY.sparkle.c[0], BY.sparkle.c[1], '#' + this.glowColor(t).getHexString()] : undefined });
-        }
+        const back = P.boarding ? 0.72 : 0.95, f = P.facing;
+        this._d.set(Math.sin(f), 0, -Math.cos(f));
+        this._e.set(P.pos.x - this._d.x * back, P.pos.y + (P.boarding ? -0.02 : 0.32), P.pos.z - this._d.z * back);
+        tr.floor = P.boarding ? (P.surfY || 0) : P.pos.y;
+        tr.emit(dt, this._e, this._d, clamp01((sp - 4) / 18) * 0.85 + 0.15, this.glowC);
       }
     }
-    // hats: (re)attach whenever the character body is rebuilt
-    const ch = P.char;
-    if (this.hatFor !== ch.body || (this.hat && this.hat.userData.id !== e.hat)) {
-      if (this.hat && this.hat.parent) this.hat.parent.remove(this.hat);
-      this.hat = e.hat !== 'nohat' ? buildHat(e.hat) : null;
-      if (this.hat) { this.hat.userData.id = e.hat; fitHat(ch, this.hat); ch.head.add(this.hat); }
-      this.hatFor = ch.body;
-    }
-    if (this.hat && this.hat.userData.prop) this.hat.userData.prop.rotation.y += dt * (6 + Math.min(40, P.speed * 2.5));
+    this._lp.copy(P.pos);
+    if (tr.ps.length || tr.rib.visible || tr.nPts) tr.update(dt, g.camera);
+    // hats follow a rebuilt body; the bike paint keeps time while riding
+    if (this.hatFor !== P.char.body) this.mountHat(this.look('hat'));
+    if (P.riding) { this.collectBike(); this.paintTick(P.bike, t); }
+    if (showing) this.preview.frame(dt, this.cat, BY[this.selected()]);
   }
 
   // ---------------------------------------------------------------- the menu tab
+  selected(cat = this.cat) { const id = this.sel[cat]; return id && BY[id] ? id : this.s.eq[cat]; }
   render(root) {
-    const fun = this.fun, s = this.s, [, rank] = fun.rank(), nx = fun.nextRank();
-    root.innerHTML = `<div class="fs-head"><div><h2 class="gm-h">Shop</h2><div class="gm-sub" style="margin-bottom:0">Spend acorns on boards, glows, trails, bike paint and hats. Equipped items save on this device.</div></div>
-      <div class="fs-wallet">${ACORN}<div>${s.pts.toLocaleString()}<small>${rank}${nx ? ` · ${(nx[0] - s.earned).toLocaleString()} to ${nx[1]}` : ''}</small></div></div></div>
-      <div class="fs-cats">${CATS.map(([id, l]) => `<button class="chip ${id === this.cat ? 'on' : ''}" data-c="${id}">${l}</button>`).join('')}</div>
-      <div class="fs-grid">${ITEMS.filter(i => i.cat === this.cat).map(i => this.card(i)).join('')}</div>`;
-    root.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { this.cat = b.dataset.c; this.render(root); });
-    root.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => { this.buy(b.dataset.buy); this.render(root); });
-    root.querySelectorAll('[data-eq]').forEach(b => b.onclick = () => { this.equip(b.dataset.eq); this.render(root); });
+    const fun = this.fun, s = this.s, [, rank] = fun.rank(), nx = fun.nextRank(), cat = this.cat;
+    this.root = root; this.open = true;
+    const items = ITEMS.filter(i => i.cat === cat);
+    let fresh = false;
+    for (const i of items) if (!s.seen.includes(i.id)) { this.sessNew.add(i.id); s.seen.push(i.id); fresh = true; }
+    if (fresh) fun.save();
+    const unseen = (c) => ITEMS.filter(i => i.cat === c && !s.seen.includes(i.id)).length;
+    root.innerHTML = `<div class="sh"><div class="sh-head"><div><h2 class="gm-h">Campus Shop</h2><div class="gm-sub">Spend acorns on decks, glows, trails, bike paint and hats. Tap anything to try it on.</div></div>
+      <div class="sh-wallet">${ACORN}<div><b>${s.pts.toLocaleString()}</b><small>${rank}${nx ? ` · ${(nx[0] - s.earned).toLocaleString()} to ${nx[1]}` : ''}</small></div></div></div>
+      <div class="sh-cats">${CATS.map(([id, l]) => { const n = unseen(id); return `<button class="sh-cat ${id === cat ? 'on' : ''}" data-c="${id}">${ICON[id]}${l}${n ? `<em>${n}</em>` : ''}</button>`; }).join('')}</div>
+      <div class="sh-main"><div class="sh-stage"><div class="sh-view"><div class="sh-drag">Drag to spin</div></div><div class="sh-info"></div></div>
+      <div class="sh-grid">${items.map(i => this.card(i)).join('')}</div></div></div>`;
+    const view = root.querySelector('.sh-view'); view.prepend(this.preview.canvas);
+    root.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { if (this.cat === b.dataset.c) return; this.cat = b.dataset.c; this.confirmId = null; this.render(root); });
+    root.querySelectorAll('.sh-card').forEach(b => {
+      b.onclick = () => this.select(b.dataset.id);
+      b.ondblclick = () => { if (this.owned(b.dataset.id)) { this.equip(b.dataset.id); this.refresh(); } };
+    });
+    // thumbnails: the selected one first, then the rest in order
+    const q = this.preview.queue; q.length = 0;
+    const sel = this.selected();
+    for (const i of [BY[sel], ...items]) if (i && !this.preview.thumbs.has(i.id) && !q.includes(i.id)) q.push(i.id);
+    this.showInfo(sel);
   }
   card(i) {
-    const own = this.owned(i.id), eq = this.s.eq[i.cat] === i.id, afford = this.s.pts >= i.price;
-    const grad = i.c.length > 1 ? `linear-gradient(90deg, ${i.c.join(', ')})` : i.c[0];
-    let sw;
-    if (i.cat === 'deck') sw = `<div class="fs-sw" style="background:linear-gradient(160deg,#1d2c46,#0d1a30)"><div class="deck" style="background:${i.grad ? `linear-gradient(90deg,${i.c[0]},${i.c[1]})` : i.spots ? `radial-gradient(circle at 30% 40%, ${i.c[1]} 0 9px, transparent 10px), radial-gradient(circle at 70% 60%, ${i.c[1]} 0 7px, transparent 8px), ${i.c[0]}` : i.c[0]};border:3px solid ${i.c[1]}"></div></div>`;
-    else if (i.cat === 'glow') sw = `<div class="fs-sw" style="background:#0a1222"><div class="orb" style="background:${grad};box-shadow:0 0 24px 8px ${i.c[0]}88"></div></div>`;
-    else if (i.cat === 'trail') sw = `<div class="fs-sw" style="background:linear-gradient(160deg,#1d2c46,#0d1a30)"><div class="dots">${i.id === 'none' ? '<span style="opacity:.5">—</span>' : Array.from({ length: 9 }, (_, k) => `<i style="background:${i.c[k % i.c.length]};opacity:${1 - k * 0.09};${i.id === 'leaves' || i.id === 'confetti' ? 'border-radius:2px;transform:rotate(' + k * 37 + 'deg)' : ''}"></i>`).join('')}</div></div>`;
-    else if (i.cat === 'bike') sw = `<div class="fs-sw" style="background:linear-gradient(160deg,#1d2c46,#0d1a30)"><svg width="90" height="56" viewBox="0 0 90 56"><circle cx="20" cy="38" r="14" fill="none" stroke="#111" stroke-width="4"/><circle cx="70" cy="38" r="14" fill="none" stroke="#111" stroke-width="4"/><path d="M20 38 L38 16 L62 16 L70 38 M38 16 L46 38 L62 16 M46 38 L20 38" fill="none" stroke="${i.c[0]}" stroke-width="5" stroke-linejoin="round"/><path d="M58 10 h10" stroke="#222" stroke-width="4"/></svg></div>`;
-    else sw = `<div class="fs-sw" style="background:linear-gradient(160deg,#1d2c46,#0d1a30)">${hatIcon(i)}</div>`;
+    const own = this.owned(i.id), eq = this.s.eq[i.cat] === i.id, sel = this.selected(i.cat) === i.id, locked = i.price < 0 && !own;
+    const src = this.preview.thumbs.get(i.id);
+    let foot;
+    if (own) foot = `<span class="sh-own">${CHECK}Owned</span>`;
+    else if (locked) foot = `<span class="sh-earn">${LOCK}Earn it</span>`;
+    else foot = `<span class="sh-price ${this.s.pts >= i.price ? '' : 'poor'}">${ACORN}${i.price.toLocaleString()}</span>`;
+    return `<button class="sh-card r-${i.r} ${sel ? 'sel' : ''} ${locked ? 'locked' : ''}" data-id="${i.id}"><div class="sh-thumb"><img alt="" ${src ? `src="${src}"` : ''}>${locked ? `<div class="sh-padlock">${LOCK}</div>` : ''}
+      ${eq ? `<span class="sh-eqmark">${CHECK}On</span>` : ''}${this.sessNew.has(i.id) || !this.s.seen.includes(i.id) ? '<span class="sh-new">NEW</span>' : ''}</div>
+      <div class="sh-cbody"><div class="sh-cname">${i.name}</div><div class="sh-cfoot"><span class="sh-cr">${RARITIES[i.r]}</span>${foot}</div></div></button>`;
+  }
+  thumbReady(id, url) { const img = this.root && this.root.querySelector(`.sh-card[data-id="${id}"] img`); if (img) img.src = url; }
+  select(id) {
+    const it = BY[id]; if (!it) return;
+    if (this.sel[it.cat] !== id) this.confirmId = null;
+    this.sel[it.cat] = id;
+    if (this.root) this.root.querySelectorAll('.sh-card').forEach(c => c.classList.toggle('sel', c.dataset.id === id));
+    this.showInfo(id);
+    this.fun.sfx.pickup();
+  }
+  // re-draw the cards' state and the panel without rebuilding the preview
+  refresh() {
+    const root = this.root; if (!root) return;
+    const grid = root.querySelector('.sh-grid'); if (grid) grid.innerHTML = ITEMS.filter(i => i.cat === this.cat).map(i => this.card(i)).join('');
+    root.querySelectorAll('.sh-card').forEach(b => { b.onclick = () => this.select(b.dataset.id); b.ondblclick = () => { if (this.owned(b.dataset.id)) { this.equip(b.dataset.id); this.refresh(); } }; });
+    const w = root.querySelector('.sh-wallet b'); if (w) w.textContent = this.s.pts.toLocaleString();
+    this.showInfo(this.selected());
+  }
+  showInfo(id) {
+    const root = this.root, it = BY[id]; if (!root || !it) return;
+    const stage = root.querySelector('.sh-stage'), info = root.querySelector('.sh-info'); if (!info) return;
+    stage.className = `sh-stage r-${it.r}`;
+    const own = this.owned(id), eq = this.s.eq[it.cat] === id, locked = it.price < 0 && !own, afford = this.s.pts >= it.price;
     let btn;
-    if (eq) btn = `<button disabled>Equipped</button>`;
-    else if (own) btn = `<button data-eq="${i.id}">Equip</button>`;
-    else if (i.price < 0) btn = `<button disabled>Locked</button>`;
-    else btn = `<button class="buy" data-buy="${i.id}" ${afford ? '' : 'disabled'}>${ACORN}${i.price.toLocaleString()}</button>`;
-    const hint = i.price < 0 ? (own ? 'Earned. Nicely done.' : i.hint) : i.price === 0 ? 'The classic. Always yours.' : own ? 'Yours to keep.' : afford ? 'Treat yourself.' : `${(i.price - this.s.pts).toLocaleString()} more acorns`;
-    return `<div class="fs-item ${eq ? 'eq' : ''}">${sw}<div>${i.price < 0 && !own ? '<div class="lock">Earned only</div>' : ''}<b>${i.name}</b></div><div class="hint">${hint}</div>${btn}</div>`;
+    if (eq) btn = `<button class="sh-btn on" disabled>${CHECK}Equipped</button>`;
+    else if (own) btn = `<button class="sh-btn equip" data-act="equip">Equip</button>`;
+    else if (locked) btn = `<button class="sh-btn" disabled>${LOCK}Locked</button>`;
+    else if (this.confirmId === id) btn = `<button class="sh-btn confirm" data-act="buy">Confirm ${ACORN}${it.price.toLocaleString()}</button>`;
+    else if (afford) btn = `<button class="sh-btn buy" data-act="ask">Buy ${ACORN}${it.price.toLocaleString()}</button>`;
+    else btn = `<button class="sh-btn poor" disabled>${ACORN}${(it.price - this.s.pts).toLocaleString()} more</button>`;
+    const tags = (it.tags || []).map(t => `<span class="sh-tag">${t}</span>`).join('');
+    const prog = locked ? this.progress(it) : '';
+    info.innerHTML = `<div class="sh-badges"><span class="sh-rar ${it.r}">${RARITIES[it.r]}</span>${tags}</div><div class="sh-name">${it.name}</div><div class="sh-act">${btn}</div>
+      ${locked ? `<div class="sh-lockline">${LOCK}<span>${it.hint}${prog ? ` · ${prog}` : ''}</span></div>` : `<div class="sh-desc">${it.d}</div>`}`;
+    const b = info.querySelector('[data-act]');
+    if (b) b.onclick = () => {
+      const act = b.dataset.act;
+      if (act === 'equip') { this.equip(id); this.refresh(); }
+      else if (act === 'ask') { this.confirmId = id; this.showInfo(id); this.fun.sfx.pickup(); clearTimeout(this.confirmT); this.confirmT = setTimeout(() => { if (this.confirmId === id) { this.confirmId = null; this.showInfo(this.selected()); } }, 3500); }
+      else if (act === 'buy') { this.confirmId = null; if (this.buy(id)) { this.refresh(); this.celebrate(it); } else this.showInfo(id); }
+    };
+  }
+  progress(it) {
+    const g = this.g, A = g.activities;
+    if (it.prog === 'pinto') return `${Math.min(10, this.s.pinto || 0)} of 10 pecans shared`;
+    if (it.prog === 'feed5' && A && A.state) return `${Math.min(5, (A.state.fed || []).filter(k => k !== 'pinto').length)} of 5 befriended`;
+    if (it.prog === 'blocki' && g.collect) return `${g.collect.count()} of ${g.collect.total} found`;
+    return '';
+  }
+  celebrate(it) {
+    const view = this.root && this.root.querySelector('.sh-view'); if (!view) return;
+    const box = document.createElement('div'); box.className = 'sh-burst';
+    const cols = ['#ffcf5a', '#ff5f05', '#7dd6ff', '#ff7aa8', '#5fe39a', '#ffffff', getComputedStyle(view.parentNode).getPropertyValue('--rc')];
+    let h = '';
+    for (let k = 0; k < 34; k++) { const a = Math.random() * Math.PI * 2, r = 90 + Math.random() * 160; h += `<i style="background:${cols[k % cols.length]};--x:${(Math.cos(a) * r).toFixed(0)}px;--y:${(Math.sin(a) * r * 0.7 - 30).toFixed(0)}px;--r:${(Math.random() * 720 - 360).toFixed(0)}deg;animation-delay:${(Math.random() * 0.08).toFixed(2)}s"></i>`; }
+    box.innerHTML = h + `<div class="sh-stamp">${it.r === 'legendary' ? 'Legendary!' : 'Yours!'}</div>`;
+    view.appendChild(box); setTimeout(() => box.remove(), 1700);
+    if (it.r === 'legendary' || it.r === 'epic') this.fun.sfx.fanfare && this.fun.sfx.fanfare('gold');
   }
 }
 
-function hatIcon(i) {
-  const [a, b] = i.c;
-  const sh = {
-    nohat: `<circle cx="45" cy="34" r="16" fill="#e0ac85"/>`,
-    beanie: `<path d="M27 36 a18 16 0 0 1 36 0 z" fill="${a}"/><rect x="25" y="34" width="40" height="6" rx="3" fill="${b}"/><line x1="45" y1="20" x2="45" y2="12" stroke="#333" stroke-width="2"/><ellipse cx="45" cy="11" rx="14" ry="3" fill="#ffcf5a"/>`,
-    gradcap: `<path d="M20 24 L45 14 L70 24 L45 34 z" fill="${a}"/><path d="M33 29 v8 a12 5 0 0 0 24 0 v-8" fill="${a}"/><path d="M62 26 v14" stroke="${b}" stroke-width="2"/><circle cx="62" cy="41" r="3" fill="${b}"/>`,
-    ears: `<path d="M28 40 L33 12 L42 36 z" fill="${a}"/><path d="M48 36 L57 12 L62 40 z" fill="${a}"/><path d="M31 36 L34 20 L39 34 z" fill="${b}"/><path d="M51 34 L56 20 L59 36 z" fill="${b}"/><rect x="26" y="38" width="38" height="4" rx="2" fill="#333"/>`,
-    cone: `<path d="M45 6 L60 44 L30 44 z" fill="${a}"/><path d="M40 20 h10 l3 8 h-16 z" fill="${b}"/><rect x="24" y="43" width="42" height="5" rx="2" fill="${a}"/>`,
-    lucky: `<ellipse cx="45" cy="32" rx="24" ry="7" fill="${a}"/><ellipse cx="45" cy="30" rx="18" ry="4" fill="${b}" opacity=".6"/>`,
-    crown: `<path d="M24 42 L26 18 L36 30 L45 12 L54 30 L64 18 L66 42 z" fill="${a}" stroke="${b}" stroke-width="2"/><circle cx="45" cy="34" r="3" fill="#ff5f05"/>`,
-  }[i.id] || '';
-  return `<svg width="90" height="56" viewBox="0 0 90 56">${sh}</svg>`;
-}
-
-// hats sit on the head group (origin at the head centre, top of the skull at y ~0.124)
-function buildHat(id) {
-  const g = new THREE.Group(), M = (c, o = {}) => fogify(new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, ...o }));
-  if (id === 'beanie') {
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.128, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), M('#ff5f05')); cap.position.y = 0.02; g.add(cap);
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.03, 18), M('#13294b')); band.position.y = 0.025; g.add(band);
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.07, 6), M('#333')); stem.position.y = 0.17; g.add(stem);
-    const prop = new THREE.Group(); prop.position.y = 0.205; g.add(prop);
-    for (const s of [-1, 1]) { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.006, 0.035), M(s > 0 ? '#ffcf5a' : '#7dd6ff')); bl.position.x = s * 0.08; bl.rotation.x = s * 0.25; prop.add(bl); }
-    g.userData.prop = prop;
-  } else if (id === 'gradcap') {
-    const skull = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.125, 0.07, 18), M('#13294b')); skull.position.y = 0.07; g.add(skull);
-    const board = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.015, 0.32), M('#13294b')); board.position.y = 0.11; board.rotation.y = Math.PI / 4; g.add(board);
-    const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.12, 4), M('#ffcf5a')); tassel.position.set(0.15, 0.05, 0); g.add(tassel);
-    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), M('#ffcf5a')); knob.position.y = 0.12; g.add(knob);
-  } else if (id === 'ears') {
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.008, 6, 20, Math.PI), M('#333')); band.rotation.y = Math.PI / 2; band.position.y = 0.01; g.add(band);
-    for (const s of [-1, 1]) { const e = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.1, 8), M('#9a643c')); e.position.set(s * 0.08, 0.13, 0); e.rotation.z = -s * 0.25; g.add(e); const inner = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.06, 8), M('#d9a46c')); inner.position.set(s * 0.08, 0.125, 0.018); inner.rotation.z = -s * 0.25; g.add(inner); }
-  } else if (id === 'cone') {
-    const c = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.3, 16), M('#ff6a10')); c.position.y = 0.25; g.add(c);
-    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.082, 0.05, 16), M('#f4ead8')); s.position.y = 0.26; g.add(s);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.24), M('#ff6a10')); base.position.y = 0.1; g.add(base);
-  } else if (id === 'lucky') {
-    const d = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.15, 0.025, 24), M('#ff5f05', { roughness: 0.35 })); d.position.y = 0.13; d.rotation.z = 0.12; g.add(d);
-  } else if (id === 'crown') {
-    const gold = M('#ffcf5a', { metalness: 0.9, roughness: 0.25, emissive: '#3a2a00' });
-    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.115, 0.06, 18, 1, true), gold); ring.position.y = 0.11; g.add(ring);
-    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, p = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.07, 6), gold); p.position.set(Math.cos(a) * 0.115, 0.17, Math.sin(a) * 0.115); g.add(p); }
-    const gem = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), new THREE.MeshBasicMaterial({ color: '#ff5f05' })); gem.position.set(0, 0.11, 0.12); g.add(gem);
-  }
-  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  return g;
-}
+// hats for other players (multiplayer.js) come from the same builder
+function buildHat(id) { const h = makeHat(id); h.userData.id = id; return h; }
 export { BY, buildHat };

@@ -11,6 +11,7 @@ import { U, fogify } from './env.js';
 import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
 import { LANDMARK_IDS } from './landmarks/index.js';
 import { GLSL_TERRAIN, TU } from './terrain.js';
+import { carParts, CAR_KINDS, CAR_SIZE, carPaint } from './vehicles.js';
 
 // ---------------------------------------------------------------- small helpers
 function hi(n) { n = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); n ^= n >>> 13; n = Math.imul(n, 0xc2b2ae35); n ^= n >>> 16; return (n >>> 0) / 4294967296; }
@@ -39,55 +40,11 @@ const C = (r0, r1, h, x, y, z, hex, seg = 8, fx, r) => paint(new THREE.CylinderG
 const merge = (parts) => mergeGeometries(parts.filter(Boolean));
 
 const GALV = '#ffffff'; // tinted per instance (fx 16)
-function extrudeSide(pts, width, bevel, hex, fx, rough) {
-  // side profile in (length z, height y), extruded across x and centred
-  const s = new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y)));
-  const g = new THREE.ExtrudeGeometry(s, { depth: width - bevel * 2, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1, curveSegments: 2 });
-  g.translate(0, 0, -(width - bevel * 2) / 2); g.rotateY(-Math.PI / 2);
-  return paint(g, hex, fx, rough);
-}
+// cars (vehicles.js): each part role drawn with its own colour and fx; the paint is white, tinted per car
+const CAR_FX = { paint: ['#ffffff', 1], glass: ['#1b2329', 2], trim: ['#17181a', 0, 0.55], dark: ['#0b0c0d', 0, 0.9], chrome: ['#d4d8dc', 9, 0.2],
+  rim: ['#b9bec4', 9, 0.3], rubber: ['#151617', 10], head: ['#e8eef2', 15], tail: ['#8e1010', 14], amber: ['#c26a12', 0, 0.3], plate: ['#e9e6dc', 0, 0.5] };
 function carGeo(kind, low = false) {
-  const W = kind === 1 ? 1.86 : 1.78, L = kind === 2 ? 4.05 : kind === 1 ? 4.7 : 4.6, hl = L / 2;
-  const belt = kind === 1 ? 1.12 : 0.92, roof = kind === 1 ? 1.78 : kind === 2 ? 1.5 : 1.43;
-  const parts = [];
-  const body = kind === 1
-    ? [[-hl, 0.38], [hl, 0.38], [hl + 0.02, 0.62], [hl - 0.08, 0.95], [hl - 0.95, 1.08], [-hl + 0.1, belt + 0.02], [-hl, 0.98], [-hl - 0.02, 0.6]]
-    : kind === 2
-      ? [[-hl, 0.32], [hl, 0.32], [hl + 0.02, 0.55], [hl - 0.08, 0.78], [hl - 0.9, 0.9], [-hl + 0.12, belt], [-hl, 0.84], [-hl - 0.02, 0.56]]
-      : [[-hl, 0.32], [hl, 0.32], [hl + 0.02, 0.55], [hl - 0.08, 0.78], [hl - 1.05, 0.9], [-hl + 0.55, belt + 0.03], [-hl + 0.05, 0.92], [-hl - 0.02, 0.6]];
-  parts.push(extrudeSide(body, W, low ? 0 : 0.07, '#ffffff', 1));
-  // greenhouse (glass) and roof
-  const f0 = kind === 1 ? hl - 1.0 : kind === 2 ? hl - 0.95 : hl - 1.1;     // windshield base
-  const f1 = kind === 1 ? hl - 1.55 : kind === 2 ? hl - 1.75 : hl - 1.85;   // windshield top
-  const r1 = kind === 1 ? -hl + 0.2 : kind === 2 ? -hl + 0.25 : -hl + 1.2;  // rear glass top
-  const r0 = kind === 1 ? -hl + 0.12 : kind === 2 ? -hl + 0.1 : -hl + 0.6;  // rear glass base
-  parts.push(extrudeSide([[r0, belt - 0.02], [f0, belt - 0.02], [f1, roof - 0.05], [r1, roof - 0.05]], W - 0.2, low ? 0 : 0.03, '#1b2329', 2));
-  parts.push(extrudeSide([[r1 - 0.02, roof - 0.07], [f1 + 0.03, roof - 0.07], [f1 - 0.02, roof], [r1 + 0.04, roof]], W - 0.16, low ? 0 : 0.03, '#ffffff', 1));
-  if (low) {
-    for (const z of [hl - 0.82, -hl + 0.85]) parts.push(paint(new THREE.CylinderGeometry(0.34, 0.34, W - 0.12, 6).rotateZ(Math.PI / 2).translate(0, 0.34, z), '#151617', 10));
-    parts.push(B(W - 0.1, 0.12, 0.05, 0, 0.7, hl + 0.05, '#e8eef2', 15), B(W - 0.1, 0.12, 0.05, 0, kind === 1 ? 0.9 : 0.74, -hl - 0.05, '#8e1010', 14));
-    return merge(parts);
-  }
-  // pillars so the glass reads as separate windows
-  const bz = (f1 + r1) / 2 + 0.1;
-  parts.push(B(W - 0.17, roof - belt - 0.05, 0.1, 0, (roof + belt) / 2, bz, '#ffffff', 1));
-  if (kind !== 2) parts.push(B(W - 0.17, roof - belt - 0.08, 0.12, 0, (roof + belt) / 2 - 0.02, (r1 + bz) / 2 - 0.05, '#ffffff', 1));
-  // wheels with hubs, wheel-arch shadows
-  for (const z of [hl - 0.82, -hl + 0.85]) for (const x of [-1, 1]) {
-    parts.push(paint(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 10, 1, false).rotateZ(Math.PI / 2).translate(x * (W / 2 - 0.1), 0.34, z), '#151617', 10));
-    parts.push(paint(new THREE.CircleGeometry(0.2, 8).rotateY(x * Math.PI / 2).translate(x * (W / 2 + 0.025), 0.34, z), '#9aa0a6', 9));
-    parts.push(B(0.04, 0.2, 0.82, x * (W / 2 - 0.0), 0.62, z, '#0d0e0f', 0, 0.9));
-  }
-  // bumpers, grille, lights, plates, mirrors
-  parts.push(B(W - 0.04, 0.2, 0.16, 0, 0.42, hl + 0.02, '#2a2c2f', 0, 0.6), B(W - 0.04, 0.2, 0.16, 0, 0.44, -hl - 0.02, '#2a2c2f', 0, 0.6));
-  parts.push(B(0.7, 0.14, 0.04, 0, 0.64, hl + 0.06, '#121314', 9));
-  for (const x of [-1, 1]) {
-    parts.push(B(0.36, 0.11, 0.06, x * (W / 2 - 0.3), 0.7, hl + 0.03, '#e8eef2', 15));
-    parts.push(B(0.34, 0.13, 0.06, x * (W / 2 - 0.27), kind === 1 ? 0.9 : 0.74, -hl - 0.03, '#8e1010', 14));
-    parts.push(B(0.12, 0.1, 0.2, x * (W / 2 + 0.06), belt + 0.08, f0 - 0.1, '#ffffff', 1));
-  }
-  parts.push(B(0.32, 0.16, 0.02, 0, 0.5, -hl - 0.11, '#e9e6dc'), B(0.32, 0.16, 0.02, 0, 0.5, hl + 0.11, '#e9e6dc'));
-  return merge(parts);
+  return merge(carParts(CAR_KINDS[kind], low).map(({ g, role }) => { const [hex, fx, r] = CAR_FX[role]; return paint(g, hex, fx, r || 0); }));
 }
 
 function buildTemplates() {
@@ -181,8 +138,8 @@ function buildTemplates() {
   for (const [y, s] of [[20, 1], [17.5, -1], [15, 1]]) tower.push(B(2.4, 0.18, 0.18, s * 1.2, y, 0, '#8a9095', 9), C(0.06, 0.06, 0.9, s * 2.3, y - 0.45, 0, '#c7ccce', 8));
   T.tower = merge(tower);
   // cars
-  T.car0 = carGeo(0); T.car1 = carGeo(1); T.car2 = carGeo(2);
-  T.car0L = carGeo(0, true); T.car1L = carGeo(1, true); T.car2L = carGeo(2, true);
+  // car0 sedan, car1 SUV, car2 hatchback, car3 pickup, car4 minivan; L: the far version
+  CAR_KINDS.forEach((k, i) => { T['car' + i] = carGeo(i); T['car' + i + 'L'] = carGeo(i, true); });
   // cafe furniture and menu board
   const chair = (x, z, a) => {
     const g = merge([B(0.4, 0.04, 0.4, 0, 0.45, 0, '#2b2e30', 9), B(0.4, 0.4, 0.03, 0, 0.67, -0.19, '#2b2e30', 9),
@@ -228,9 +185,9 @@ const STY = [
 ];
 const AWN = ['#1f4d34', '#6b1c23', '#1c2c4a', '#202020', '#c45a1a', '#2a6d6a', '#8a7a5a', '#b3261e', '#3b5d2a', '#5a3b6b', '#13294b'];
 const FRAME = ['#1c1d1f', '#3a3a36', '#8d9196', '#e9e6de', '#244233', '#5a1f1f', '#1c1d1f', '#3a3a36'];
-const CARS = [['#e9e9e6', 25], ['#16181b', 20], ['#6e7378', 17], ['#b4b8bc', 12], ['#1f3557', 9], ['#8a1c1c', 8], ['#5c1a22', 3], ['#c9bfa7', 3], ['#2c4436', 2], ['#5f86a8', 2], ['#a86a2a', 1]];
-const CAR_SUM = CARS.reduce((a, c) => a + c[1], 0);
-const carColor = (r) => { let t = r * CAR_SUM; for (const [c, w] of CARS) { if ((t -= w) < 0) return c; } return CARS[0][0]; };
+const carColor = carPaint;   // the shared car colours (vehicles.js)
+// which body parks here: sedans most, then SUVs, hatchbacks, minivans and pickups
+const carKindAt = (r) => r < 0.42 ? 0 : r < 0.64 ? 1 : r < 0.8 ? 2 : r < 0.92 ? 4 : 3;
 
 class Atlas {
   constructor(renderer) {
@@ -407,7 +364,7 @@ const FRAG_HEAD = `
 const FRAG_FX = `
   int fx = int(vFx.x + 0.5);
   float pR = vFx.y > 0.001 ? vFx.y : 0.62, pM = 0.04; vec3 pE = vec3(0.0); float cover = 1.0;
-  if (fx == 1) { pR = 0.26; pM = 0.4; cover = 0.8; }
+  if (fx == 1) { pR = 0.2; pM = 0.4; cover = 0.8; }
   else if (fx == 2) { diffuseColor.rgb = vec3(0.012, 0.015, 0.018); pR = 0.05; pM = 0.15; }
   else if (fx == 3) { pE = vec3(1.0, 0.78, 0.5) * (0.04 + uNight * 3.2); }
   else if (fx >= 4 && fx <= 8) {
@@ -1302,9 +1259,9 @@ export class StreetLife {
       const dirx = side > 0 ? -p.tx : p.tx, dirz = side > 0 ? -p.tz : p.tz;
       const yaw = yawTo(dirx, dirz) + (h2(i, k + 50) - 0.5) * 0.04;
       const far = (x - this.bx) * (x - this.bx) + (z - this.bz) * (z - this.bz) > 95 * 95;
-      const kind = (r < 0.55 ? 'car0' : r < 0.82 ? 'car1' : 'car2') + (far ? 'L' : '');
-      put(kind, x, 0.035, z, yaw, col3(carColor(h2(i * 7 + k, 33))));
-      this.collidersOnce('c' + i + ':' + k, () => this.g.collision.addBox(x, z, 1.85, 4.5, -yaw, 1.45));
+      const ki = carKindAt(r), sz = CAR_SIZE[CAR_KINDS[ki]];
+      put('car' + ki + (far ? 'L' : ''), x, 0.035, z, yaw, col3(carColor(h2(i * 7 + k, 33))));
+      this.collidersOnce('c' + i + ':' + k, () => this.g.collision.addBox(x, z, sz[0], sz[1], -yaw, Math.min(1.6, sz[2])));
     }
   }
 
