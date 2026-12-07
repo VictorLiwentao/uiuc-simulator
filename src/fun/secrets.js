@@ -13,6 +13,8 @@ export const SECRETS = [
   { id: 'byear', name: 'Played by Ear', hint: 'Play the tower\'s own tune on the free chimes, by hand.', text: 'B, A, G, D. The Westminster Quarters, played from memory. The chimes approve.' },
   { id: 'touchdown', name: 'Touchdown!', hint: 'The full hundred yards in Memorial Stadium, on foot, in under fifteen seconds.', text: 'Goal line to goal line in Memorial Stadium. Sixty thousand imaginary fans lose their minds.' },
   { id: 'dome', name: 'Dome Sweet Dome', hint: 'The biggest roof on campus looks like a spaceship. Land on it.', text: 'You landed on the State Farm Center dome. Somewhere below, a basketball bounces in awe.' },
+  { id: 'tunnels', name: 'Under the Quad', hint: 'Steam drifts up through the trees on the west side of the Quad. Something down there is hot.', text: 'A steel hatch, a ladder and miles of hot, humming dark. Steam tunnels have heated campus since the 1930s, and they are strictly off-limits. You were never here.' },
+  { id: 'wumpus', name: 'Something in the Dark', hint: 'Something rustles in the steam tunnels. Find where it sleeps.', text: "Shredded Daily Illinis, a heap of acorn shells and claw marks on the old brick. Whatever lives down here squeezed out through a gap you can't follow. You smell a Wumpus." },
 ];
 const BOX = { tower: [-90.7, -240.9], sfc: [-751, 1222], flame: [-46, 30.9], duck: [-112, -428.5], field: [-745.5, 897.5] };
 const WEST = [9, 8, 7, 4]; // B5 A5 G5 D5 on the bells

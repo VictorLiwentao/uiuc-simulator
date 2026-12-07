@@ -261,7 +261,7 @@ async function boot() {
       const vNow = player.update(dt, input, rig.yaw, force);
       player.vNow = (player.vNow || 0) + (vNow - (player.vNow || 0)) * Math.min(1, dt * 6);
       const ph = Math.floor(player.phase / Math.PI);
-      if (ph !== lastStep) { lastStep = ph; if (player.onGround && !player.riding && !player.boarding && player.speed > 0.6) acts.audio.step(game.surface.kind(player.pos.x, player.pos.z), player.speed > 5 ? 1.3 : 0.9); }
+      if (ph !== lastStep) { lastStep = ph; if (player.onGround && !player.riding && !player.boarding && player.speed > 0.6) acts.audio.step(game.indoors ? (game.indoors.ik.stepKind || 'paved') : game.surface.kind(player.pos.x, player.pos.z), player.speed > 5 ? 1.3 : 0.9); }
       if (!wasGround && player.onGround && !player.boarding) acts.audio.land();
       wasGround = player.onGround;
       acts.audio.hover(!!player.boarding, Math.min(1, player.speed / 28), player.boarding && input.isSprint() && player.speed > 8, player.vy); // hoverboard hum

@@ -107,11 +107,16 @@ export class Audio {
   step(kind = 'paved', gain = 1) {
     const c = this.ctx; if (!c || c.state !== 'running') return; const t = c.currentTime;
     if (!this.stepBuf) { const n = Math.floor(c.sampleRate * 0.12); this.stepBuf = c.createBuffer(1, n, c.sampleRate); const d = this.stepBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); }
-    const S = { grass: [700, 0.9, 0.05, 'lowpass'], paved: [1500, 1.2, 0.07, 'bandpass'], path: [1300, 1.1, 0.07, 'bandpass'], street: [1100, 1.0, 0.06, 'bandpass'], snow: [2600, 0.7, 0.09, 'highpass'] }[kind] || [1200, 1, 0.06, 'bandpass'];
+    const S = { grass: [700, 0.9, 0.05, 'lowpass'], paved: [1500, 1.2, 0.07, 'bandpass'], tunnel: [1250, 1.3, 0.075, 'bandpass'], path: [1300, 1.1, 0.07, 'bandpass'], street: [1100, 1.0, 0.06, 'bandpass'], snow: [2600, 0.7, 0.09, 'highpass'] }[kind] || [1200, 1, 0.06, 'bandpass'];
     const s = c.createBufferSource(); s.buffer = this.stepBuf; s.playbackRate.value = 0.85 + Math.random() * 0.3 * (kind === 'snow' ? 0.5 : 1);
     const f = c.createBiquadFilter(); f.type = S[3]; f.frequency.value = S[0] * (0.9 + Math.random() * 0.2); f.Q.value = S[1];
     const g = c.createGain(); g.gain.value = S[2] * gain;
     s.connect(f); f.connect(g); g.connect(this.master); s.start(t);
+    if (kind === 'tunnel') for (const [dt, k] of [[0.085, 0.32], [0.2, 0.14]]) {   // concrete underground: the step comes back off the walls
+      const s2 = c.createBufferSource(); s2.buffer = this.stepBuf; s2.playbackRate.value = s.playbackRate.value * 0.92;
+      const f2 = c.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = f.frequency.value * 0.7; f2.Q.value = 0.9;
+      const g2 = c.createGain(); g2.gain.value = S[2] * gain * k; s2.connect(f2); f2.connect(g2); g2.connect(this.master); s2.start(t + dt);
+    }
     if (kind === 'snow') { const s2 = c.createBufferSource(); s2.buffer = this.stepBuf; s2.playbackRate.value = 0.5; const g2 = c.createGain(); g2.gain.value = 0.04 * gain; s2.connect(g2); g2.connect(this.master); s2.start(t + 0.03); }
   }
   land() { this.step('paved', 2.2); this.blip(90, 0.12, 'sine', 0.12); }

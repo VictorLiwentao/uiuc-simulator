@@ -101,7 +101,7 @@ export class Fun {
     }
     // minimap icons (quest givers, race pads, the songbook, disc golf) drawn over the HUD minimap
     const dm = g.hud.drawMinimap.bind(g.hud);
-    g.hud.drawMinimap = () => { dm(); try { this.tabs.drawMinimap(g.hud.miniCtx); } catch (e) { /* never break the HUD */ } };
+    g.hud.drawMinimap = () => { dm(); if (g.hud.miniOverride) return; try { this.tabs.drawMinimap(g.hud.miniCtx); } catch (e) { /* never break the HUD */ } };   // none underground
     // the same icons on the big map in the menu
     const menu = g.hud.menu;
     if (menu.tab_map) { const tm = menu.tab_map.bind(menu); menu.tab_map = (root) => { tm(root); try { this.tabs.drawBigMap(root, menu); } catch (e) { /* ignore */ } }; }

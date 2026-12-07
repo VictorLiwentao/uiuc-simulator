@@ -424,7 +424,8 @@ export class InteriorKit {
   // (see index.js: interiors.on('spot:<id>', fn)). y: floor height it is on.
   spot(id, x, z, label, onInteract, o = {}) { const s = { id, x, z, r: o.r ?? 1.6, y: o.y || 0, label, onInteract, hidden: !!o.hidden }; this.spots.push(s); return s; }
   // Where walking out takes you back outside (default: the entrance at the origin). door: which world door (index).
-  exit(x, z, o = {}) { this.exits.push({ x, z, r: o.r ?? 0.9, door: o.door ?? 0, y: o.y || 0 }); }
+  // o.label: the prompt (default "Leave <name>"); o.auto false: only with E (a ladder), not by walking into it
+  exit(x, z, o = {}) { this.exits.push({ x, z, r: o.r ?? 0.9, door: o.door ?? 0, y: o.y || 0, label: o.label, auto: o.auto }); }
   // Per-frame animation hook: fn(dt, t, game)
   onUpdate(fn) { this.updaters.push(fn); }
 

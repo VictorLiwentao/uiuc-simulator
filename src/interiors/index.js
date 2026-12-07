@@ -39,6 +39,7 @@ const HEROES = [
   () => import('./crce.js'),
   () => import('./lincoln-hall.js'),
   () => import('./arc.js'),
+  () => import('./steam-tunnels.js'),
 ];
 
 const FLAG_KEY = 'uiuc.interiors';
@@ -64,6 +65,7 @@ export class Interiors {
     this.pool = [];                  // point lights, reused
     this.fade = this.makeFade();
     this.heroMeta = [];
+    this.outsideUpd = [];            // per-frame hooks of things a module put in the world (hatches, steam)
     this.ready = this.init();
     // one prompt provider in the activities' E system: doors outside, spots and exits inside
     if (game.activities) game.activities.extra.push((P) => this.prompt(P));
@@ -85,6 +87,15 @@ export class Interiors {
     for (const m of mods) {
       const M = m.meta; if (!M) continue;
       this.heroMeta.push(M);
+      // no building above it (the steam tunnels): its doors are hatches in the ground, entered from any side
+      if (M.world) {
+        (M.doors || []).forEach((d, di) => {
+          const L = Math.hypot(d.n[0], d.n[1]) || 1;
+          this.addDoor({ x: d.at[0], z: d.at[1], nx: d.n[0] / L, nz: d.n[1] / L, half: 1, r: d.r || 1.5, when: d.when, label: d.label || `Enter ${M.name}`, name: M.name, kind: 'hero', key: M.id, ref: m, door: di, local: d.local, wait: d.wait, hint: d.hint });
+        });
+        try { const f = m.outside && m.outside(this.g, this); if (typeof f === 'function') this.outsideUpd.push(f); } catch (e) { console.warn('interior outside failed', M.id, e); }
+        continue;
+      }
       const bi = byId.get(M.osm); if (bi === undefined) { console.warn('interior: no building', M.osm, M.name); continue; }
       heroB.add(bi);
       const R = ring(bi);
@@ -118,6 +129,8 @@ export class Interiors {
     let best = null, bd = 1e9;
     const gx = Math.floor(x / this.C), gz = Math.floor(z / this.C);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const d of this.grid.get((gx + i) * 65536 + gz + j) || []) {
+      if (d.when && !d.when(this.flags)) continue;
+      if (d.r) { const dd = Math.hypot(x - d.x, z - d.z); if (dd <= d.r && dd < bd) { bd = dd; best = d; } continue; }   // a hatch: from any side
       const out = (x - d.x) * d.nx + (z - d.z) * d.nz, along = Math.abs((x - d.x) * -d.nz + (z - d.z) * d.nx);
       if (out < -0.2 || out > 2.2 || along > d.half + 0.3) continue;
       const dd = out + Math.max(0, along - d.half) * 2 + (d.kind === 'hero' ? -0.3 : 0);
@@ -146,7 +159,7 @@ export class Interiors {
     for (const e of it.exitsW) {
       if (Math.abs(e.y - y) > 1.2) continue;
       const d = Math.hypot(e.x - P.x, e.z - P.z); if (d > e.r + 0.5) continue;
-      if (!best || d < best.d) best = { id: 'iexit', indoor: true, d: d + 0.2, label: `Leave ${it.name}`, onInteract: () => this.exit({ door: e.door }) };
+      if (!best || d < best.d) best = { id: 'iexit', indoor: true, d: d + 0.2, label: e.label || `Leave ${it.name}`, onInteract: () => this.exit({ door: e.door }) };
     }
     return best;
   }
@@ -220,7 +233,7 @@ export class Interiors {
     if (P.boarding) { g.hud.toast('Hoverboard', 'Step off the board before going inside.', 2200); return; }
     this.busy = true;
     await this.fadeTo(1);
-    const slow = setTimeout(() => this.fadeMsg('Opening the doors…'), 400);
+    const slow = setTimeout(() => this.fadeMsg(d.wait || 'Opening the doors…'), 400);
     let it;
     try { it = await this.get(d); } catch (e) { console.error('interior failed', e); clearTimeout(slow); this.fadeMsg(''); await this.fadeTo(0); this.busy = false; g.hud.toast(d.name, "It's locked right now.", 2200); return; }
     clearTimeout(slow); this.fadeMsg('');
@@ -246,7 +259,7 @@ export class Interiors {
     // compile everything while the screen is still dark, so nothing pops in
     try { await g.renderer.compileAsync(this.scene, g.camera); } catch { /* older drivers: compile on first draw */ }
     this.emit('enter', { id: it.key, name: it.name, door: d });
-    g.hud.toast(it.name, d.kind === 'shop' ? 'Walk back out the door to leave.' : 'Walk back out the way you came to leave.', 2400);
+    g.hud.toast(it.name, d.hint || (d.kind === 'shop' ? 'Walk back out the door to leave.' : 'Walk back out the way you came to leave.'), d.hint ? 3600 : 2400);
     await this.fadeTo(0);
     this.busy = false;
   }
@@ -285,7 +298,8 @@ export class Interiors {
     const R = 0.5 * Math.hypot(sz.x, sz.z) + 2;
     this.key.position.set(wc.x + R * 0.35, b.max.y + 12, wc.z + R * 0.25); this.key.target.position.copy(wc); this.key.target.updateMatrixWorld();
     const sc = this.key.shadow.camera; sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.near = 1; sc.far = b.max.y + 40; sc.updateProjectionMatrix();
-    this.key.intensity = K.keyK ?? 0.9;
+    this.key.intensity = K.keyK ?? 0.9; this.key.visible = this.key.intensity > 0;   // (no shadow pass for an unlit key)
+    this.scene.fog = K.fog || null;
     const max = this.g.quality.key === 'low' ? 3 : 8;
     const ls = K.lights.slice(0, max);
     while (this.pool.length < ls.length) { const l = new THREE.PointLight(0xffffff, 1, 10, 2); this.pool.push(l); this.scene.add(l); }
@@ -298,11 +312,12 @@ export class Interiors {
   // ------------------------------------------------------------------ per frame
   update(dt) {
     const g = this.g, P = g.player;
+    for (const f of this.outsideUpd) f(dt, !!this.inside);
     if (!this.inside) return;
     const { it } = this.inside;
     it.t += dt;
     // walked off somewhere else entirely (fast travel, a quest teleport): just come back outside where you are
-    if (Math.hypot(P.pos.x - it.root.position.x, P.pos.z - it.root.position.z) > 200) { this.exit({ instant: true, keepPos: true }); return; }
+    if (Math.hypot(P.pos.x - it.root.position.x, P.pos.z - it.root.position.z) > (it.ik.range || 200)) { this.exit({ instant: true, keepPos: true }); return; }
     if (P.riding) { P.setBike(false); g.hud.toast('No bikes indoors', 'You wheel the bike outside for later.', 1800); }
     if (P.boarding) P.setBoard(false, true);
     it.coll.cur = P.pos.y;
@@ -317,7 +332,7 @@ export class Interiors {
     for (const f of it.ik.updaters) f(dt, it.t, g, it);
     // walking out through the doorway
     if (!this.busy && P.speed > 0.3) for (const e of it.exitsW) {
-      if (Math.abs(e.y - P.pos.y) > 0.8) continue;
+      if (e.auto === false || Math.abs(e.y - P.pos.y) > 0.8) continue;   // (ladders and stairs out: press E)
       if (Math.hypot(e.x - P.pos.x, e.z - P.pos.z) < e.r * 0.55) { this.exit({ door: e.door }); break; }
     }
   }

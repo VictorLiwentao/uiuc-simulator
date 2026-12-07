@@ -572,6 +572,7 @@ export class HUD {
   drawMinimap() {
     const c = this.miniCtx, p = this.g.player.pos, M = this.map;
     const H = 204, scale = 2.4; // canvas half-size; canvas px per map px
+    if (this.miniOverride && this.miniOverride(c, H)) return;   // something else draws it (the steam tunnels' own map)
     c.save(); c.clearRect(0, 0, 2 * H, 2 * H);
     c.beginPath(); c.roundRect(0, 0, 2 * H, 2 * H, 40); c.clip();
     c.translate(H, H); c.rotate(-this.g.rig.yaw); c.scale(scale, scale);
@@ -647,7 +648,9 @@ export class HUD {
     this.placeTimer -= dt;
     if (this.placeTimer <= 0) {
       this.placeTimer = 0.25;
-      const p = this.placeAt(g.player.pos.x, g.player.pos.z);
+      // underground (the steam tunnels): no arrivals or discoveries for the places overhead; the interior names the spot
+      const under = g.indoors && g.indoors.ik && g.indoors.ik.underground;
+      const p = under ? this.curPlace : this.placeAt(g.player.pos.x, g.player.pos.z);
       // flying over a place (cannon, paraglider, Illini Suit swings) doesn't count as arriving: the banner (and any
       // discovery) waits until you land or perch somewhere
       const am = g.gadgets && g.gadgets.air && g.gadgets.air.mode;
@@ -661,7 +664,7 @@ export class HUD {
           g.activities.onPlace && g.activities.onPlace(p);
         }
       }
-      let loc = p ? p.name : '';
+      let loc = under ? (g.indoors.ik.locLabel ? g.indoors.ik.locLabel(g.player.pos.x, g.player.pos.z) : g.indoors.name) : p ? p.name : '';
       if (!loc) {
         let bd = 30, bn = '';
         for (const r of this.named) { const d = Math.hypot(r.cx - g.player.pos.x, r.cz - g.player.pos.z); if (d < bd) { bd = d; bn = r.name; } }
