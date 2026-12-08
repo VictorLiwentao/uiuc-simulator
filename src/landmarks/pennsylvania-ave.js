@@ -71,7 +71,7 @@ function law(F, P) {
   });
   F.flatPoly(MEM, ring, YT + 0.2);
   // the library block's raised roof and rooftop units (from the aerial view)
-  F.box(BR, -52, -18, YT, YT + 3.2, -14, 18); F.flatRoof(F.rr(-52, -18, -14, 18), YT + 3.1, YT + 3.6, { roofP: P('roof', '#3d4247'), copeP: FA });
+  F.box(BR, -52, -18, YT, YT + 3.2, -14, 18); F.flatRoof(F.rr(-52, -18, -14, 18), YT + 3.25, YT + 3.6, { roofP: P('roof', '#3d4247'), copeP: FA });
   for (const [x, z] of [[-6, -8], [2, -2], [30, 0], [46, 8]]) F.box(P('stone', '#a8acad'), x, x + 4, YT + 0.2, YT + 1.6, z, z + 3);
   // Peabody Drive: walk and the dark lawn sign
   { const fr = F.frame(-30, -29.1, 0, -1); F.fbox(DK, fr, -1.4, 1.4, 0.4, 1.6, -9.5, -9.35); F.fbox(DK, fr, -1.2, -1.1, 0, 0.4, -9.5, -9.4); F.fbox(DK, fr, 1.1, 1.2, 0, 0.4, -9.5, -9.4);

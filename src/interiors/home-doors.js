@@ -108,7 +108,7 @@ export function doors(world, ctx) {
   const cand = [];   // { bi, name, arch, kn, g }
   const HOUSE_R2 = 1300 * 1300;
   for (let bi = 0; bi < B.length; bi++) {
-    if (heroB.has(bi)) continue;
+    if (heroB.has(bi) || (ctx.gone && ctx.gone.has(bi))) continue;   // (gone: a landmark removed the building)
     const b = B[bi], arch = ARCH[b[5]], nm = b[6] >= 0 ? (NAMES[b[6]] || '') : '', kn = KNOWN[b[7]] || null;
     const g = greekOf(nm);
     let take = false, house = false;

@@ -135,10 +135,11 @@ export class Interiors {
     });
     // homes and halls
     const shopB = new Set(S ? S.shops.map(s => s[9]) : []);
+    const gone = goneBuildings(W, this.g.collision, ring);
     for (const f of PROVIDERS) {
       try {
         const m = await f();
-        for (const d of m.doors(W, { heroB, shopB, byId, ring, snapToRing, doors: this.doors, game: this.g, interiors: this }) || []) this.addDoor(d);
+        for (const d of m.doors(W, { heroB, shopB, gone, byId, ring, snapToRing, doors: this.doors, game: this.g, interiors: this }) || []) this.addDoor(d);
       } catch (e) { console.warn('interior doors failed to load', e); }
     }
   }
@@ -448,6 +449,27 @@ export class Interiors {
   }
   fadeMsg(s) { this.fade.textContent = s; }
   fadeTo(v) { this.fade.style.opacity = String(v); return new Promise(r => setTimeout(r, 260)); }
+}
+
+// Buildings a landmark took away: it dropped the footprint's collider (kit.uncollideFootprint) and nothing solid stands
+// anywhere inside the footprint, so the building is gone (a house pulled down, a lawn now). The door providers skip
+// them; a landmark that rebuilds a footprint with its own walls (State Farm Center, Illinois Terminal) keeps its doors.
+function goneBuildings(W, C, ring) {
+  const out = new Set(); if (!C || !C.polys || !C.inside) return out;
+  const ids = new Set(); for (const p of C.polys) if (p.removed && p.rec && p.rec.id) ids.add(p.rec.id);
+  if (!ids.size) return out;
+  W.b.forEach((b, bi) => {
+    if (!ids.has(b[7])) return;
+    const R = ring(bi); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, n = 0;
+    for (const [x, z] of R) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    for (let i = 1; i <= 5; i++) for (let j = 1; j <= 5; j++) {
+      const x = x0 + (x1 - x0) * i / 6, z = z0 + (z1 - z0) * j / 6;
+      if (!Collision.pip(x, z, R)) continue;
+      n++; if (C.inside(x, z, 0.5)) return;                       // something solid stands here: rebuilt, not gone
+    }
+    if (n) out.add(bi);
+  });
+  return out;
 }
 
 // nearest point on a ring's edges to (x, z), with the outward normal there

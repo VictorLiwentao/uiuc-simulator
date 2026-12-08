@@ -1,6 +1,7 @@
 // Sky, sun, time of day, fog and image-based light. One shared uniform set (U) drives every material.
 import * as THREE from 'three';
 import { LAT0, LON0 } from './config.js';
+import { TU } from './terrain.js';
 
 const lin = (hex) => new THREE.Color(hex); // THREE.Color(hex) converts sRGB hex -> linear working space
 
@@ -145,6 +146,20 @@ export function fogify(mat, extra) {
 }
 
 function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
+
+// ---------------------------------------------------------------- sky light in the shade
+// On its own the sky map lights shaded ground strong blue (pale paving in a building's shadow came out about
+// (89, 117, 154)). Real shade also takes bounce off the sunlit ground and walls around it, so by day part of the
+// diffuse sky light is greyed toward a faintly warm neutral; night keeps its blue. uIblGrey rides on the terrain
+// uniforms, which every material receives.
+TU.uIblGrey = { value: 0 };
+THREE.ShaderChunk.common += '\nuniform float uIblGrey;\n';
+THREE.ShaderChunk.lights_fragment_end += `
+#if defined( RE_IndirectDiffuse )
+	{ vec3 id = reflectedLight.indirectDiffuse; float l = dot( id, vec3( 0.2126, 0.7152, 0.0722 ) );
+	  reflectedLight.indirectDiffuse = mix( id, vec3( l ) * vec3( 1.03, 1.0, 0.96 ), uIblGrey ); }
+#endif
+`;
 
 // ---------------------------------------------------------------- noise texture (value lattice, read with texelFetch)
 export function makeNoiseTexture(size = 256) {
@@ -344,6 +359,7 @@ export class Environment {
     U.uHorizon.value.copy(k.hor); U.uHorizonSun.value.copy(k.horSun);
     U.uCloudCol.value.copy(k.cloud);
     U.uNight.value = k.night;
+    TU.uIblGrey.value = 0.5 * (1 - k.night);
     U.uNightG.value = 0.62 * THREE.MathUtils.smoothstep(k.night, 0.3, 0.95);
     U.uFogP.value.set(k.fog, k.fog * 0.35, 1 / 45, Math.min(1, 0.92 + 0.01 * (wx.fog - 1)));
     this.scene.fog.color.copy(k.hor);

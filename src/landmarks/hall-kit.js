@@ -337,6 +337,7 @@ export function makeHall(kit) {
       group.add(mesh);
     }
     group.userData.tris = tris;
+    for (const M of [BR, TR, GL, MT, RF]) M.g.length = 0;
     return group;
   }
 

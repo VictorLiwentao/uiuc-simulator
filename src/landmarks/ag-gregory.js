@@ -102,7 +102,7 @@ function igb(F, P) {
     F.flatRoof(F.rr(-9.2, 28.16, -21.3, 30.6), 12.4, 12.9, { roofP: MEM, copeP: WT });
     // the main block rises behind the atrium: brick parapet storey and a skylight
     F.box(BR, -1.5, 28.16, 12.4, 16.2, -21.3, 30.6);
-    F.flatRoof(F.rr(-1.5, 28.16, -21.3, 30.6), 16.2, 16.8, { roofP: MEM, copeP: WT });
+    F.flatRoof(F.rr(-1.5, 28.16, -21.3, 30.6), 16.25, 16.8, { roofP: MEM, copeP: WT });
     F.box(PCd, 6, 14, 16.2, 17.6, -6, 6); F.box(F.GL, 6.2, 13.8, 17.6, 18.4, -5.8, 5.8);
     // east side toward Bevier: brick with window rows
     pav(F.frame(28.16, 30.6, 1, 0), 0, 51.9);
@@ -156,7 +156,7 @@ function bevier(F, P) {
   const inner = F.offset(F.wind(ring), -1.3);
   F.flatPoly(MEM, inner, Y6);
   F.box(BR, 2.2, 17.8, Y6, YP, -36, 38);
-  F.flatRoof(F.rr(2.2, 17.8, -36, 38), YP - 0.1, YP + 0.25, { roofP: MEM, copeP: ST });
+  F.flatRoof(F.rr(2.2, 17.8, -36, 38), YP + 0.05, YP + 0.25, { roofP: MEM, copeP: ST });
   for (const z of [-30, -10, 12, 30]) F.box(P('stone', '#a9acab'), 6, 9, YP, YP + 1.2, z, z + 3);
   // Goodwin Avenue entrance (east, middle): slim canopy on square posts, pierced-block grille panel above
   {

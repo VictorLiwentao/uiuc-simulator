@@ -8,6 +8,8 @@ import { initialQuality } from './quality.js';
 
 // window interiors behind landmark glass: 2 furnished rooms and shops, 1 rooms, 0 none (Low)
 let FQ = 2; try { const k = initialQuality().key; FQ = k === 'high' ? 2 : k === 'medium' ? 1 : 0; } catch (e) { /* keep high */ }
+// the window-shader quality the landmark materials were compiled for (pack.js: aRoom is only read when FQ >= 1)
+export const landmarkFQ = () => FQ;
 
 export const GLSL_NOISE = `
 float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -352,15 +354,16 @@ function tagWindowGeometry(geo) {
     I.room = [m.x, m.z, w.box.min.y, w.box.max.y]; I.hw = 0.5 * (Math.abs(I.n.z) * s.x + Math.abs(I.n.x) * s.z);
   });
   // aWin = (window id, height up the window 0..1, half width); aRoom = the window's foot centre x, z, its bottom and top y
-  const out = new Float32Array(nv * 3).fill(-1), room = new Float32Array(nv * 4);
+  // (on Low the room interiors are compiled out of the shader, so aRoom would only take memory)
+  const out = new Float32Array(nv * 3).fill(-1), room = FQ >= 1 ? new Float32Array(nv * 4) : null;
   for (let i = 0; i < nv; i++) {
     const I = isl.get(find(i)); if (!I || I.id < 0) { out[3 * i + 1] = 0; out[3 * i + 2] = 0; continue; }
     out[3 * i] = I.id; out[3 * i + 1] = I.id > 0 ? Math.min(1, Math.max(0, (P.getY(i) - I.y0) / Math.max(0.05, I.y1 - I.y0))) : 0;
     out[3 * i + 2] = I.id > 0 ? I.hw : 0;
-    if (I.id > 0) room.set(I.room, 4 * i);
+    if (I.id > 0 && room) room.set(I.room, 4 * i);
   }
   geo.setAttribute('aWin', new THREE.BufferAttribute(out, 3));
-  geo.setAttribute('aRoom', new THREE.BufferAttribute(room, 4));
+  if (room) geo.setAttribute('aRoom', new THREE.BufferAttribute(room, 4));
 }
 
 // Common palette for landmarks (sRGB hex). Landmark authors may pass their own.

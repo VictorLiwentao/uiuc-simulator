@@ -45,8 +45,9 @@ class Builder {
   constructor() { this.n = 0; this.cap = 0; this.grow(2048); }
   grow(c) {
     const mk = (T, k, old) => { const a = new T(c * k); if (old) a.set(old); return a; };
-    this.pos = mk(Float32Array, 3, this.pos); this.nor = mk(Int8Array, 3, this.nor); this.uv = mk(Float32Array, 2, this.uv);
-    this.wall = mk(Uint8Array, 3, this.wall); this.trim = mk(Uint8Array, 3, this.trim); this.roof = mk(Uint8Array, 3, this.roof);
+    this.pos = mk(Float32Array, 3, this.pos); this.nor = mk(Int8Array, 4, this.nor); this.uv = mk(Float32Array, 2, this.uv);
+    // (byte attributes padded to 4: a 3-byte stride makes Metal keep a second, padded copy of the buffer)
+    this.wall = mk(Uint8Array, 4, this.wall); this.trim = mk(Uint8Array, 4, this.trim); this.roof = mk(Uint8Array, 4, this.roof);
     this.win = mk(Uint8Array, 4, this.win); this.info = mk(Float32Array, 4, this.info); this.door = mk(Uint16Array, 2, this.door);
     this.cap = c;
   }
@@ -55,9 +56,9 @@ class Builder {
     const i = this.n++, i3 = i * 3, i2 = i * 2, i4 = i * 4;
     const P = this.pos, N = this.nor, W = this.wall, T = this.trim, R = this.roof, w = s.wall, t = s.trim, r = s.roof;
     P[i3] = p[0]; P[i3 + 1] = p[1]; P[i3 + 2] = p[2];
-    N[i3] = Math.round(n[0] * 127); N[i3 + 1] = Math.round(n[1] * 127); N[i3 + 2] = Math.round(n[2] * 127);
+    N[i4] = Math.round(n[0] * 127); N[i4 + 1] = Math.round(n[1] * 127); N[i4 + 2] = Math.round(n[2] * 127);
     this.uv[i2] = uv[0]; this.uv[i2 + 1] = uv[1];
-    W[i3] = w[0]; W[i3 + 1] = w[1]; W[i3 + 2] = w[2]; T[i3] = t[0]; T[i3 + 1] = t[1]; T[i3 + 2] = t[2]; R[i3] = r[0]; R[i3 + 1] = r[1]; R[i3 + 2] = r[2];
+    W[i4] = w[0]; W[i4 + 1] = w[1]; W[i4 + 2] = w[2]; T[i4] = t[0]; T[i4 + 1] = t[1]; T[i4 + 2] = t[2]; R[i4] = r[0]; R[i4 + 1] = r[1]; R[i4 + 2] = r[2];
     const wi = s.win, f = s.info, d = s.door, WI = this.win, F = this.info;
     WI[i4] = wi[0]; WI[i4 + 1] = wi[1]; WI[i4 + 2] = wi[2]; WI[i4 + 3] = wi[3];
     F[i4] = f[0]; F[i4 + 1] = f[1]; F[i4 + 2] = f[2]; F[i4 + 3] = f[3];
@@ -76,11 +77,11 @@ class Builder {
     const n = this.n, A = (arr, k, norm = false) => new THREE.BufferAttribute(arr.slice(0, n * k), k, norm);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', A(this.pos, 3));
-    g.setAttribute('normal', A(this.nor, 3, true));
+    g.setAttribute('normal', A(this.nor, 4, true));
     g.setAttribute('uv', A(this.uv, 2));
-    g.setAttribute('aWall', A(this.wall, 3, true));
-    g.setAttribute('aTrim', A(this.trim, 3, true));
-    g.setAttribute('aRoof', A(this.roof, 3, true));
+    g.setAttribute('aWall', A(this.wall, 4, true));
+    g.setAttribute('aTrim', A(this.trim, 4, true));
+    g.setAttribute('aRoof', A(this.roof, 4, true));
     g.setAttribute('aWin', A(this.win, 4));
     g.setAttribute('aInfo', A(this.info, 4));
     g.setAttribute('aDoor', A(this.door, 2));

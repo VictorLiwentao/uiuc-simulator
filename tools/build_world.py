@@ -480,7 +480,7 @@ for rank, (disp, spec) in enumerate(WANT, 1):
 #   blades  : flat [x, z, angA, nameA, angB, nameB] street-name sign posts at unsignalised corners
 #   bus     : flat [x, z, yaw, flags, name] MTD stops (yaw faces the street; flags 1 shelter 2 bench)
 #   hydrants, cans, boxes, meters : flat [x, z, yaw]
-#   curbs   : flat [road, side, s0, s1, park] runs along a road edge (side +1 left of travel / -1 right; s along the
+#   curbs   : flat [road, side, s0, s1, park] runs along a road edge (side +1 right of travel / -1 left, in x-east z-south; s along the
 #             simplified polyline; park 0 = curb at the road edge, 1..9 = parking lane outside the edge, occupancy)
 #   power   : [[kind, x0, z0, x1, z1, ...]] pole lines (kind 0 wooden distribution, 1 steel transmission)
 SPD = json.load(open(os.path.join(ROOT, "data", "pois.json"))) if os.path.exists(os.path.join(ROOT, "data", "pois.json")) else {"elements": []}
@@ -932,7 +932,7 @@ for ri, (wid, p, cls, wdt, t) in enumerate(road_src):
             tt = (s - cum[k]) / seg
             cx, cz = p[k][0] + (p[k + 1][0] - p[k][0]) * tt, p[k][1] + (p[k + 1][1] - p[k][1]) * tt
             tx, tz = unit(p[k + 1][0] - p[k][0], p[k + 1][1] - p[k][1])
-            lx, lz = -tz * side, tx * side          # side +1: left of the polyline direction
+            lx, lz = -tz * side, tx * side          # side +1: right of the polyline direction (x east, z south)
             ex, ez = cx + lx * hw, cz + lz * hw
             st = 0
             if in_box((ex, ez)) and not in_building(ex, ez, 0.2):

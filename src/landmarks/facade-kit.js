@@ -330,6 +330,7 @@ export function makeFacadeKit(kit) {
       for (const g of gs) if (!g.attributes.normal) g.computeVertexNormals();
       group.add(kit.merge(gs, mats[k]));
     }
+    for (const B of Object.values(BK)) { B.t.clear(); B.g.length = 0; }
     return group;
   };
   return F;

@@ -76,15 +76,18 @@ function benchYaws(world) {
             const k = gx * 65536 + gz; let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(s);
           }
       },
-      // nearest segment point: [edge distance (d - hw), px, pz, tx, tz] or null
-      near(x, z) {
+      // nearest segment point: [edge distance (d - hw), px, pz, tx, tz] or null; with (rx, rz), only segments running
+      // within ~37 degrees of that direction
+      near(x, z, rx = 0, rz = 0, inner = false) {
         let best = null, bd = 1e9;
         const gx = Math.floor(x / C), gz = Math.floor(z / C);
         for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
           const a = grid.get((gx + i) * 65536 + gz + j); if (!a) continue;
           for (const [ax, az, bx, bz, hw] of a) {
             const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1e-6;
-            const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (L * L)));
+            if ((rx || rz) && Math.abs(rx * dx + rz * dz) < 0.8 * L) continue;
+            const t0 = ((x - ax) * dx + (z - az) * dz) / (L * L), t = Math.max(0, Math.min(1, t0));
+            if (inner && (t0 < 0 || t0 > 1 || L < 3)) continue;   // only walks it lies beside (not off the end of, or a stub)
             const px = ax + dx * t, pz = az + dz * t, e = Math.hypot(x - px, z - pz) - hw;
             if (e < bd) { bd = e; best = [e, px, pz, dx / L, dz / L]; }
           }
@@ -112,26 +115,50 @@ function benchYaws(world) {
     const walk = walks.near(x, z), wall = walls.near(x, z);
     const toWalk = walk && Math.hypot(walk[1] - x, walk[2] - z) > 0.25 ? [walk[1] - x, walk[2] - z] : null;
     const fromWall = wall && wall[0] < 30 && wall[0] > 0.05 ? [x - wall[1], z - wall[2]] : null;
-    // the row through this bench, if any
-    let n = 0, mx = 0, mz = 0;
+    // the row through this bench, if any: its neighbours within 8 m. A cluster that does not line up (the three on
+    // CIF's east plaza, four in a square about a walk) is read as this bench and its nearest neighbour when a walk
+    // runs along that pair: a best-fit line through such a cluster turned benches sideways onto the walk they stand by
     const nb = [];
-    for (const [qx, qz] of pts) if (Math.abs(qx - x) < 8 && Math.abs(qz - z) < 8 && Math.hypot(qx - x, qz - z) < 8) { nb.push([qx, qz]); mx += qx; mz += qz; n++; }
-    if (n >= 2) {
-      mx /= n; mz /= n;
+    let nn = null, nd = 1e9;
+    for (const [qx, qz] of pts) {
+      const d = Math.abs(qx - x) < 8 && Math.abs(qz - z) < 8 ? Math.hypot(qx - x, qz - z) : 1e9;
+      if (d < 8) { nb.push([qx, qz]); if (d > 0.01 && d < nd) { nd = d; nn = [qx, qz]; } }
+    }
+    const axis = (list) => {
+      let mx = 0, mz = 0; for (const [qx, qz] of list) { mx += qx; mz += qz; } mx /= list.length; mz /= list.length;
       let sxx = 0, szz = 0, sxz = 0;
-      for (const [qx, qz] of nb) { sxx += (qx - mx) ** 2; szz += (qz - mz) ** 2; sxz += (qx - mx) * (qz - mz); }
-      const a = 0.5 * Math.atan2(2 * sxz, sxx - szz), rx = Math.cos(a), rz = Math.sin(a);
+      for (const [qx, qz] of list) { sxx += (qx - mx) ** 2; szz += (qz - mz) ** 2; sxz += (qx - mx) * (qz - mz); }
+      const tr = (sxx + szz) / 2, dev = Math.sqrt(((sxx - szz) / 2) ** 2 + sxz * sxz), a = 0.5 * Math.atan2(2 * sxz, sxx - szz);
+      return [Math.cos(a), Math.sin(a), tr - dev <= 0.12 * (tr + dev)];
+    };
+    let row = null;
+    if (nb.length >= 2) {
+      const A = axis(nb);
+      row = A;
+      if (!A[2] && nn) {
+        // a loose cluster: the pair with the nearest neighbour if a walk runs along that pair, else the cluster's line
+        const P = axis([[x, z], nn]), wp = walks.near(x, z, P[0], P[1]);
+        if (wp && wp[0] < 3.5) row = P;
+      }
+      // not a row across a walk this bench stands on (two benches facing each other over it): it sits on its own
+      if (row && walk && walk[0] < 1.5 && Math.abs(row[0] * walk[3] + row[1] * walk[4]) < 0.5) row = null;
+    }
+    if (row) {
+      const [rx, rz] = row;
       let nx = -rz, nz = rx;
       // the row runs along a walk close by: face it; otherwise turn the backs to the nearest building
-      const along = walk && walk[0] < 3 && Math.abs(rx * walk[3] + rz * walk[4]) > 0.8;
-      const ref = along && toWalk ? toWalk : fromWall ? fromWall : toWalk;
+      const w2 = walks.near(x, z, rx, rz), along = w2 && w2[0] < 3.5;
+      const ref = along ? [w2[1] - x, w2[2] - z] : fromWall ? fromWall : toWalk;
       if (ref && nx * ref[0] + nz * ref[1] < 0) { nx = -nx; nz = -nz; }
       return yaw(nx, nz);
     }
-    if (walk && walk[0] < 4) {
-      // beside a walk: long side along it, front to it (on the walk's centre line: back to the nearest wall)
-      let nx = -walk[4], nz = walk[3];
-      const ref = toWalk || fromWall;
+    // beside a walk: long side along it, front to it (on the walk's centre line: back to the nearest wall). By a
+    // junction, the walk it sits alongside, not the end of a path that stops short of it.
+    const wi = walks.near(x, z, 0, 0, true), ws = wi && wi[0] < 4 ? wi : walk;
+    if (ws && ws[0] < 4) {
+      let nx = -ws[4], nz = ws[3];
+      const tw = Math.hypot(ws[1] - x, ws[2] - z) > 0.25 ? [ws[1] - x, ws[2] - z] : null;
+      const ref = tw || fromWall;
       if (ref && nx * ref[0] + nz * ref[1] < 0) { nx = -nx; nz = -nz; }
       return yaw(nx, nz);
     }

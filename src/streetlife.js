@@ -1256,7 +1256,8 @@ export class StreetLife {
       const nx = -p.tz * side, nz = p.tx * side;
       const off = hw + 1.22 + (r - 0.5) * 0.12;
       const x = p.x + nx * off, z = p.z + nz * off;
-      const dirx = side > 0 ? -p.tx : p.tx, dirz = side > 0 ? -p.tz : p.tz;
+      // US parking: a car faces the flow of the lane beside it. (-tz, tx) is the right of t, so the side > 0 kerb faces +t
+      const dirx = side > 0 ? p.tx : -p.tx, dirz = side > 0 ? p.tz : -p.tz;
       const yaw = yawTo(dirx, dirz) + (h2(i, k + 50) - 0.5) * 0.04;
       const far = (x - this.bx) * (x - this.bx) + (z - this.bz) * (z - this.bz) > 95 * 95;
       const ki = carKindAt(r), sz = CAR_SIZE[CAR_KINDS[ki]];

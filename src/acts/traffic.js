@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fogify } from '../env.js';
 import { Crowd } from '../crowd.js';
 import { buildBike } from '../player.js';
-import { carParts, CAR_KINDS, carPaint } from '../vehicles.js';
+import { carParts, CAR_KINDS, CAR_SIZE, carPaint } from '../vehicles.js';
 import { rhythm } from '../rhythm.js';
 
 function colored(g, hex, leg = 0) {
@@ -308,10 +308,11 @@ export class Traffic {
     const p0 = L.p[i - 1], p1 = L.p[i];
     const dx = (p1[0] - p0[0]) * a.dir, dz = (p1[1] - p0[1]) * a.dir; const d = Math.hypot(dx, dz) || 1;
     const K = this.kinds[a.kind];
-    // keep right: offset to the right of travel direction
+    // keep right: offset to the right of travel direction. x is east and z is south, so (-dz, dx) is the right-hand
+    // normal (heading north (0, -1) gives east (1, 0)); it was subtracted, which kept everyone left.
     const side = a.kind === 'ped' ? a.lane * L.w * 0.4 : (L.w * 0.25 + 0.0) * (a.kind === 'bike' && L.cls >= 3 ? 0.5 : 1);
     const rx = -dz / d, rz = dx / d;
-    a.x = p0[0] + (p1[0] - p0[0]) * t - rx * side; a.z = p0[1] + (p1[1] - p0[1]) * t - rz * side;
+    a.x = p0[0] + (p1[0] - p0[0]) * t + rx * side; a.z = p0[1] + (p1[1] - p0[1]) * t + rz * side;
     a.yaw = Math.atan2(dx, dz);
   }
   advance(a, dt) {
@@ -383,6 +384,22 @@ export class Traffic {
     }
     return nu;
   }
+  // Push the player out of a standing vehicle's footprint (its body box grown by the player's radius), along the
+  // shallower side, unless that would put them inside a wall. Allocates nothing.
+  block(a, kind) {
+    const pl = this.g.player, P = pl.pos, r = (pl.radius || 0.35) + (pl.riding ? 0.15 : 0);
+    let hw, hl;
+    if (kind === 'bus') { hw = 1.29; hl = 6.0; } else { const sz = CAR_SIZE[CAR_KINDS[a.body || 0]]; hw = sz[0] / 2; hl = sz[1] / 2; }
+    const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw), dx = P.x - a.x, dz = P.z - a.z;
+    let u = dx * fx + dz * fz, v = dx * fz - dz * fx;
+    const eu = hl + r, ev = hw + r;
+    if (Math.abs(u) >= eu || Math.abs(v) >= ev) return;
+    if (ev - Math.abs(v) < eu - Math.abs(u)) v = v < 0 ? -ev : ev; else u = u < 0 ? -eu : eu;
+    const nx = a.x + u * fx + v * fz, nz = a.z + u * fz - v * fx;
+    if (this.g.collision.inside(nx, nz, P.y)) return;   // pinned against a wall: let it be rather than push through
+    P.x = nx; P.z = nz;
+    if (pl.speed > 1.5) pl.speed = 1.5;
+  }
   update(dt) {
     const P = this.g.player.pos, low = P.y < 1.5; // traffic ignores you overhead (the board, the suit, a roof)
     const R = rhythm(this.g), cam = this.g.camera;
@@ -428,7 +445,9 @@ export class Traffic {
         }
         const sp = kind === 'ped' ? 1 + (R.hurry - 1) * a.hk : 1; // brisk in the rain
         this.advance(a, dt * sp); this.posOn(a);
-        if (low && dp < (kind === 'ped' ? 0.6 : kind === 'bike' ? 1.0 : kind === 'car' ? 2.2 : 3.2) && a.stop <= 0 && kind !== 'ped') this.acts.hitBy(kind, a);
+        if (low && dp < (kind === 'ped' ? 0.6 : kind === 'bike' ? 1.0 : kind === 'car' ? 2.2 : 3.2) && a.stop <= 0 && !a.parked && kind !== 'ped') this.acts.hitBy(kind, a);
+        // a car or bus standing still (at a light, braking for you, or parked at the end of a drive) is solid
+        if (low && (kind === 'car' || kind === 'bus') && (a.stop > 0 || a.parked) && dp < (kind === 'bus' ? 7.5 : 3.8)) this.block(a, kind);
         this.o.position.set(a.x, 0, a.z); this.o.rotation.set(0, a.yaw, 0); this.o.scale.setScalar(a.h || 1); this.o.updateMatrix();
         if (K.crowd) { nu = this.walker(a, dt * sp, dp, wantU, nu); continue; }
         if (K.batch) this.carAt(K.batch, i, a, dp);

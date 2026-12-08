@@ -177,7 +177,7 @@ export function build(kit) {
   }
   // Each sign spec draws into a SW x SH slot (aspect a = width/height of the quad decides how much of the slot is used).
   const SIGN = {
-    target: (x, y, w, h) => { bull(x + h * 0.55, y + h / 2, h * 0.4, '#d8142a'); fitText('target', FONT.sans, x + h + (w - h) / 2, y + h / 2, w - h * 1.2, h, '#d8142a', 0.78); },
+    target: (x, y, w, h) => { fitText('target', FONT.sans, x + w / 2, y + h / 2, w * 0.95, h, '#d8142a', 0.78); },   // plain-text name only, no logo
     bullseye: (x, y, w, h) => bull(x + w / 2, y + h / 2, Math.min(w, h) * 0.46, '#d8142a', '#ffffff'),
     jj: (x, y, w, h) => board(x, y, w, h, '#151515', () => fitText("JIMMY JOHN'S", FONT.cond, x + w / 2, y + h / 2, w * 0.9, h, '#ffffff', 0.62, 2), '#d8142a'),
     gameday: (x, y, w, h) => { fitText('GAMEDAY', FONT.cond, x + w * 0.45, y + h / 2, w * 0.72, h, '#18191b', 0.86, 3); g2.fillStyle = '#d42a1e'; g2.beginPath(); g2.moveTo(x + w * 0.83, y + h * 0.3); g2.lineTo(x + w * 0.98, y + h * 0.45); g2.lineTo(x + w * 0.83, y + h * 0.62); g2.fill(); },
@@ -550,7 +550,6 @@ export function build(kit) {
           if (sixth) {
             const sp = [[10, 17, 'target'], [28, 35, 'target'], [50, 55.5, 'matcha']];
             for (const [a, b, k] of sp) if (b < L - 0.5) sign(fr, a, b, 4.6, 5.3, -0.27, k);
-            for (const u of [22.5, 40.5]) if (u < L - 2) sign(fr, u - 0.9, u + 0.9, 6.0, 7.8, 0.12, 'bullseye');
           }
           return;
         }
@@ -841,7 +840,7 @@ export function build(kit) {
       }
       slab(Sm, '#555f59', inner, RT - 0.1, RT);
       // two brick chimneys
-      for (const [x, z] of [[-200, -252], [-170, -276]]) box(Bk, BR, x - 0.6, x + 0.6, EV, RT + 1.6, z - 0.4, z + 0.4);
+      for (const [x, z] of [[-213, -260], [-170, -276]]) box(Bk, BR, x - 0.6, x + 0.6, EV, RT + 1.6, z - 0.4, z + 0.4);
     }
   }
 
@@ -888,7 +887,7 @@ export function build(kit) {
           fb(Mt, '#1b1b1b', fr, 0.2, L - 0.2, 3.5, 3.75, -3.6, 0, 'ftblr');
           for (let u = 0.5; u < L; u += (L - 1) / 3) fb(Mt, '#1b1b1b', fr, u - 0.08, u + 0.08, 0, 3.5, -3.5, -3.34, 'flrk');
         }
-        if (e.nx > 0.9) { sign(fr, 4, 9, 0.9, 3.9, -0.03, 'caneslogo'); for (let u = 13; u < L - 2; u += 3.2) win(fr, u, u + 2.4, 0.6, 3.6, { glass: '#334048', plain: true, fcol: '#151515' }); }
+        if (e.nx > 0.9) { sign(fr, 4, 9, 0.9, 3.9, -0.03, 'canes'); for (let u = 13; u < L - 2; u += 3.2) win(fr, u, u + 2.4, 0.6, 3.6, { glass: '#334048', plain: true, fcol: '#151515' }); }
         if (e.nx < -0.9) { shopfront(fr, 2, 8, 0, 3.4, -0.04, { door: 5, step: 1.5 }); sign(fr, 4, L - 4, H + 0.6, BAND - 0.6, -0.05, 'canes'); }
       }
       slab(Sm, C.roof, kit.offset(fp, -0.2), BAND - 0.7, BAND - 0.6);

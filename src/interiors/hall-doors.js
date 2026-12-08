@@ -286,7 +286,7 @@ export function doors(world, ctx) {
       const dd = Math.hypot(c.x - at[0], c.z - at[1]); if (dd < bd) { bd = dd; bi = i; R = r; s0 = c; }
     }
     if (!s0) continue;
-    if (ctx.heroB.has(bi) || ctx.shopB.has(bi) || taken.has(bi)) continue;
+    if (ctx.heroB.has(bi) || ctx.shopB.has(bi) || taken.has(bi) || (ctx.gone && ctx.gone.has(bi))) continue;
     const b = world.b[bi]; if (HERO_NAMES.has(world.names[b[6]])) continue;
     // a plain (not hand-modelled) building already draws a door with its steps or canopy: that is the entrance
     const own = recs && recs[bi] && recs[bi].door;

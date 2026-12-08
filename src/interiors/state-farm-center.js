@@ -34,8 +34,10 @@ export const meta = {
   id: 'state-farm-center', name: 'State Farm Center', osm: 'w899034633',
   doors: [
     { at: [-661.0, 1222.6], n: [1, 0], half: 3, label: 'Enter State Farm Center' },
-    { at: wp(76, 148.5), half: 3, label: 'Enter State Farm Center (west entrance)', local: [5.5, WZ + 12.4, PI] },
-    { at: wp(73, -156.5), half: 3, label: 'Enter State Farm Center (west entrance)', local: [-5.5, WZ + 12.4, PI] },
+    // the two west doors are on the glass pavilions' outer faces (r 76 and 73), which stand out past the deck's outline:
+    // pinned there, so the prompt is not inside the pavilion's collision and leaving does not put you in it
+    { at: wp(76, 148.5), n: [Math.cos(148.5 * D2R), Math.sin(148.5 * D2R)], pin: true, half: 3, label: 'Enter State Farm Center (west entrance)', local: [5.5, WZ + 12.4, PI] },
+    { at: wp(73, -156.5), n: [Math.cos(-156.5 * D2R), Math.sin(-156.5 * D2R)], pin: true, half: 3, label: 'Enter State Farm Center (west entrance)', local: [-5.5, WZ + 12.4, PI] },
   ],
 };
 

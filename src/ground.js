@@ -118,6 +118,28 @@ const LAWN = '#7b9d47';
 // and their parking meters go. Runs once per world, before anything reads world.street.curbs (the ground's verges,
 // the grass mask, bike racks, StreetLife).
 const NO_PARK_NAMES = new Set(['East Armory Avenue', 'East White Street']);
+const CT_WEST = -980;   // Campustown's west edge, First Street (m)
+// x (m) at distance s along a road's points (decimetres)
+function xAlong(f, s) {
+  let cum = 0;
+  for (let k = 0; k + 3 < f.length; k += 2) {
+    const l = Math.hypot(f[k + 2] - f[k], f[k + 3] - f[k + 1]) / 10;
+    if (cum + l >= s) return (f[k] + (f[k + 2] - f[k]) * (l > 0 ? (s - cum) / l : 0)) / 10;
+    cum += l;
+  }
+  return f[f.length - 2] / 10;
+}
+// share of a road's length east of First Street
+function eastShare(f) {
+  let all = 0, east = 0;
+  for (let k = 0; k + 3 < f.length; k += 2) {
+    const ax = f[k] / 10, bx = f[k + 2] / 10, l = Math.hypot(f[k + 2] - f[k], f[k + 3] - f[k + 1]) / 10;
+    all += l;
+    if (ax > CT_WEST && bx > CT_WEST) east += l;
+    else if (ax > CT_WEST || bx > CT_WEST) east += l * (Math.max(ax, bx) - CT_WEST) / (Math.abs(bx - ax) || 1);
+  }
+  return all > 0 ? east / all : 0;
+}
 export function fixKerbParking(world) {
   const S = world.street; if (!S || !S.curbs || S._parkFixed) return; S._parkFixed = true;
   const dropped = [];
@@ -126,13 +148,15 @@ export function fixKerbParking(world) {
     const r = world.roads[S.curbs[i]], code = r[4] || 0, side = S.curbs[i + 1];
     let right = side === -1; if ((code & 3) === 2) right = !right;   // side +1 is left of the points; bits follow travel
     const bike = (code >> (right ? 9 : 10)) & 1, park = (code >> (right ? 11 : 12)) & 1;
-    // Campustown is the strip between First Street (x -980) and Wright Street (x -142); Armory runs on past the Armory
-    const named = NO_PARK_NAMES.has(world.names[r[3]]) && r[2][0] > -9900 && r[2][r[2].length - 2] > -9900;
+    // Campustown is the strip between First Street (x -980) and Wright Street (x -142); Armory runs on past the Armory.
+    // Judged per curb run: one OSM way of Armory starts west of First and runs 450 m on into Campustown.
+    const named = NO_PARK_NAMES.has(world.names[r[3]]) && xAlong(r[2], (S.curbs[i + 2] + S.curbs[i + 3]) / 20) > CT_WEST;
     if ((bike && !park) || named) { S.curbs[i + 4] = 0; dropped.push(i); }
   }
-  // and those two get the bike lanes OSM leaves off (painted from the lane code; marked two-way blocks only)
+  // and those two get the bike lanes OSM leaves off (painted from the lane code; marked two-way blocks only; a way
+  // mostly in Campustown is painted end to end)
   for (const r of world.roads) {
-    if (NO_PARK_NAMES.has(world.names[r[3]]) && r[2][0] > -9900 && r[2][r[2].length - 2] > -9900 && r[4] && (r[4] & 3) === 0) r[4] |= 1536;
+    if (NO_PARK_NAMES.has(world.names[r[3]]) && r[4] && (r[4] & 3) === 0 && eastShare(r[2]) >= 0.5) r[4] |= 1536;
   }
   if (!dropped.length || !S.meters) return;
   // meters stood 2.85 m out from the road edge along those parking lanes: drop the ones by a run that lost its lane

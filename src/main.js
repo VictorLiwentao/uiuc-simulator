@@ -38,6 +38,7 @@ import { installTerrainShaders, Terrain } from './terrain.js';
 import { buildLandmarks, preload as preloadLandmarks } from './landmarks/index.js';
 import { tagWindows } from './materials.js';
 import { weldLandmarks, weldGeometry } from './weld.js';
+import { planPack, packObject, checkPacked } from './pack.js';
 import { Interiors } from './interiors/index.js';
 import { Title } from './title.js';
 import { Gadgets } from './gadgets/index.js';
@@ -160,8 +161,12 @@ async function boot() {
   setLoad(0.9, 'Setting out benches and lamps…'); await yieldFrame();
   const props = buildProps(world, scene, quality, collision);
   setLoad(0.92, 'Carving the landmarks…'); await yieldFrame();
-  const landmarks = await buildLandmarks({ THREE, scene, world, buildings, collision, U, onProgress: (f) => setLoad(0.92 + f * 0.05, `Carving the landmarks… ${Math.round(f * 100)}%`) });
+  // each module's vertices are repacked as soon as it is built (pack.js): unread uvs dropped, normals in 4 bytes. The
+  // same picture from far fewer GPU bytes, which phones need. ?nopack turns it off.
+  const PACK = !params.has('nopack');
+  const landmarks = await buildLandmarks({ THREE, scene, world, buildings, collision, U, pack: PACK ? (obj) => packObject(obj, planPack([{ object: obj }])) : null, onProgress: (f) => setLoad(0.92 + f * 0.05, `Carving the landmarks… ${Math.round(f * 100)}%`) });
   if (world._lmTrees) trees.addExtra(world._lmTrees);
+  if (PACK) try { checkPacked([scene]); } catch (e) { console.error('pack check failed', e); }
   setLoad(0.97, 'Lighting the windows…'); await yieldFrame();
   // which glass is a window, so it can light up at night; then index shared corners: same look, less vertex work (see
   // weld.js). Both in slices, so the page stays responsive.

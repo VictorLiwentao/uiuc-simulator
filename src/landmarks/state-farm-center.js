@@ -19,6 +19,23 @@ export function build(kit) {
   const mWhite = kit.material({ color: '#eeece6', kind: 2, rough: 0.6 });
   const mGlass = kit.material({ color: '#2a3946', kind: 4 });
   const mOrange = kit.material({ color: '#e2601c', kind: 2, rough: 0.55 });
+  // plaza paving: pale grey-buff concrete, tinted per slab by vertex colour; pulled forward in depth so the ground's
+  // own canvas (the footprint is painted dark there) never shows through
+  const mPave = kit.material({ color: '#d9d2c2', kind: 2, rough: 0.92, vertexColors: true, y0: 0, y1: 0.5 });
+  mPave.polygonOffset = true; mPave.polygonOffsetFactor = -1; mPave.polygonOffsetUnits = -2;
+  // In the dome's shadow and under the deck the only light is the sky map, which made pale concrete read strong blue.
+  // Real paving there also takes bounce from the sunlit concrete around it: by day, grey most of the sky light toward
+  // a slightly warm neutral (night keeps the shared look).
+  {
+    const base = mPave.onBeforeCompile, key = mPave.customProgramCacheKey();
+    mPave.onBeforeCompile = function (shader, renderer) {
+      base.call(this, shader, renderer);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        { vec3 id = reflectedLight.indirectDiffuse; float l = dot(id, vec3(0.2126, 0.7152, 0.0722));
+          reflectedLight.indirectDiffuse = mix(id, vec3(l) * vec3(1.04, 1.0, 0.93) * 1.12, 0.65 * (1.0 - uNight)); }`);
+    };
+    mPave.customProgramCacheKey = () => key + ':sfc-pave';
+  }
 
   const conc = [], white = [], glass = [], orange = [];
   const P = (r, a, y) => [r * Math.cos(a), y, r * Math.sin(a)];
@@ -191,10 +208,43 @@ export function build(kit) {
       s.quad(P(rOut - 0.25, a0, Y_DECK), P(rOut - 0.25, a0, Y_DECK + 1.05), P(rOut - 0.25, a1, Y_DECK + 1.05), P(rOut - 0.25, a1, Y_DECK), [-h[0], 0, -h[2]]);
       s.quad(P(rWall, a0, yB), P(rOut, a0, yB), P(rOut, a1, yB), P(rWall, a1, yB), [0, -1, 0]);                       // deck soffit
       g.quad(P(rWall, a0, 0), P(rWall, a0, yB), P(rWall, a1, yB), P(rWall, a1, 0), h);                                  // recessed ground floor
-      s.quad(P(rWall - 0.5, a0, 0.04), P(68, a0, 0.04), P(68, a1, 0.04), P(rWall - 0.5, a1, 0.04), [0, 1, 0]);          // plaza paving
     }
     for (let k = 0; k < 40; k++) { const a = (k + 0.5) / 40 * Math.PI * 2; conc.push(kit.box(0.7, yB, 0.7, 54.8 * Math.cos(a), 0, 54.8 * Math.sin(a), -a)); }
     conc.push(s.geo()); glass.push(g.geo());
+  }
+
+  // ------------------------------------------------------------------ plaza paving
+  // Pale grey-buff concrete slabs with saw-cut joints, from the glass line out to r 68. Its own mesh: cells of about
+  // 2.5 m so the GPU terrain lift (applied per vertex) follows the ground grid. One long quad sagged below the ground
+  // where the land falls away to the south-west, and the mid-grey wall concrete read blue in the dome's shadow.
+  const pave = [];
+  {
+    const R0 = 46.1, R1 = 68, NA = 144, NR = 8, JW = 0.06, Y = 0.045;
+    const pos = [], col = [];
+    // annular cell from r0 to r1 between the angles aL and aR, each edge shifted tangentially by oL / oR metres
+    const quad = (r0, r1, aL, oL, aR, oR, k) => {
+      const p = [P(r0, aL + oL / r0, Y), P(r1, aL + oL / r1, Y), P(r1, aR + oR / r1, Y), P(r0, aR + oR / r0, Y)];
+      const u = [p[1][0] - p[0][0], p[1][2] - p[0][2]], v = [p[2][0] - p[0][0], p[2][2] - p[0][2]];
+      const up = u[1] * v[0] - u[0] * v[1] > 0;      // y of u x v
+      const tris = up ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
+      for (const t of tris) { pos.push(...p[t]); col.push(k, k * 0.985, k * 0.955); }
+    };
+    const rr = (i) => R0 + (R1 - R0) * i / NR;
+    for (let j = 0; j < NA; j++) {
+      const a0 = j / NA * Math.PI * 2, a1 = (j + 1) / NA * Math.PI * 2;
+      for (let i = 0; i < NR; i++) {
+        const r0 = rr(i) + (i ? JW / 2 : 0), r1 = rr(i + 1) - (i < NR - 1 ? JW / 2 : 0);
+        const k = 0.95 + 0.07 * (((j * 73 + i * 151) % 17) / 16);                  // slab-to-slab tone
+        quad(r0, r1, a0, JW / 2, a1, -JW / 2, k);                                   // slab
+        quad(r0, r1, a1, -JW / 2, a1, JW / 2, 0.84);                                // radial joint on a1
+        if (i < NR - 1) quad(r1, r1 + JW, a0, 0, a1, 0, 0.84);                      // ring joint
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    pave.push(geo);
   }
 
   // ------------------------------------------------------------------ tangential ramps up to the concourse (four corners)
@@ -293,9 +343,51 @@ export function build(kit) {
     white.push(m.geo());
   }
 
-  // ------------------------------------------------------------------ assemble (4 draw calls)
+  // ------------------------------------------------------------------ collision at walking height
+  // The OSM outline is the whole deck, so drop it: at grade the plaza and the covered walk under the deck are open, and
+  // what is solid is the recessed ground-floor wall (r 46.6, carrying the hall and dome above), the 40 deck columns,
+  // the ramps (outer parapet wall to the ground; the low run of each ramp is solid underneath), the east lobby
+  // podium and the two west glass pavilions.
+  if (fp) {
+    kit.uncollideFootprint('w899034633');
+    const W = (r, a) => [CX + r * Math.cos(a), CZ + r * Math.sin(a)];
+    const TOP = Math.max(fp.h || 0, Y_DECK + 30);
+    { const ring = []; for (let i = 0; i < 64; i++) ring.push(W(46.6, i / 64 * Math.PI * 2)); kit.collidePoly(ring, TOP); }
+    for (let k = 0; k < 40; k++) { const a = (k + 0.5) / 40 * Math.PI * 2, [x, z] = W(54.8, a); kit.collideBox(x, z, 0.7, 0.7, a, Y_DECK); }
+    const deg = Math.PI / 180, r0 = 56.9, r1 = 60.0, SEGS = 14;
+    for (const [fa, ha] of [[-92, -127], [-88, -53], [92, 127], [88, 53]]) {
+      const a0 = fa * deg, a1 = ha * deg;
+      for (let i = 0; i < SEGS; i++) {
+        const b0 = a0 + (a1 - a0) * i / SEGS, b1 = a0 + (a1 - a0) * (i + 1) / SEGS, y1 = Y_DECK * (i + 1) / SEGS;
+        // outer parapet wall (r1 .. r1 + 0.25) down to the ground; the whole ramp width while it is too low to walk under
+        const rin = Y_DECK * i / SEGS < 2.1 ? r0 : r1;
+        kit.collidePoly([W(rin, b0), W(r1 + 0.3, b0), W(r1 + 0.3, b1), W(rin, b1)], y1 + 1.05);
+      }
+      const t = Math.sign(a1 - a0) * 0.25 / 58;   // the landing end wall at the head
+      kit.collidePoly([W(r0, a1), W(r1 + 0.3, a1), W(r1 + 0.3, a1 + t), W(r0, a1 + t)], Y_DECK + 1.05);
+    }
+    // east lobby podium: the OSM bulge closed by an arc at r 50 (same outline as the model)
+    {
+      const pts = fp.outer.map(toLocal);
+      const bulge = pts.filter(([x, z]) => { const a = Math.atan2(z, x) / deg, r = Math.hypot(x, z); return a > -44 && a < 53 && r > 60; })
+        .sort((p, q) => Math.atan2(p[1], p[0]) - Math.atan2(q[1], q[0]));
+      if (bulge.length > 3) {
+        const aS = Math.atan2(bulge[0][1], bulge[0][0]), aE = Math.atan2(bulge[bulge.length - 1][1], bulge[bulge.length - 1][0]);
+        const ring = [...bulge]; for (let i = 0; i <= 12; i++) { const a = aE + (aS - aE) * i / 12; ring.push([50 * Math.cos(a), 50 * Math.sin(a)]); }
+        kit.collidePoly(ring.map(([x, z]) => [CX + x, CZ + z]), 5.0);
+      }
+    }
+    // west glass pavilions
+    for (const [ad, rOut, half] of [[148.5, 76.0, 7.5], [-156.5, 73.0, 7.0]]) {
+      const a = ad * deg, R = (u, w) => [CX + u * Math.cos(a) - w * Math.sin(a), CZ + u * Math.sin(a) + w * Math.cos(a)];
+      kit.collidePoly([R(50.5, -half), R(rOut + 0.4, -half), R(rOut + 0.4, half), R(50.5, half)], 9.0);
+    }
+  }
+
+  // ------------------------------------------------------------------ assemble (5 draw calls)
   const group = new THREE.Group();
-  group.add(kit.merge(conc, mConc), kit.merge(white, mWhite), kit.merge(glass, mGlass), kit.merge(orange, mOrange, { shadow: false }));
+  group.add(kit.merge(conc, mConc), kit.merge(white, mWhite), kit.merge(glass, mGlass), kit.merge(orange, mOrange, { shadow: false }),
+    kit.merge(pave, mPave, { shadow: false }));
   group.position.set(CX, 0, CZ);
   return { object: group };
 }

@@ -310,17 +310,17 @@ export function build(kit) {
     fbox('conc', F, sc - hw - 0.4, sc + hw + 0.4, 56.5, 59.8, 20.3, 21.1);
     fbox('conc', F, sc - hw - 0.4, sc + hw + 0.4, 56.5, 59.6, 27.9, 28.3);
     for (let i = 0; i <= 6; i++) fbox('conc', F, sc - hw + i * 4.3 - 0.35, sc - hw + i * 4.3 + 0.35, 56.5, 59.9, 20.3, 29.4);
-    // letters (the exterior faces west; reading left-to-right from outside runs from south to north)
+    // letters (the exterior faces west; reading left-to-right from outside runs from low s to high s)
     const yl0 = 24.2, yl1 = 27.0, lo0 = 59.25, lo1 = 59.5;
     const L = (s0, s1, y0, y1) => fbox('field', F, s0, s1, lo0, lo1, y0, y1);
     'ILLINI'.split('').forEach((ch, i) => {
-      const c = sc + hw - 2.15 - i * 4.3; // bay centre, first letter at the south end
+      const c = sc - hw + 2.15 + i * 4.3; // bay centre, first letter at the low-s end
       if (ch === 'I') L(c - 0.25, c + 0.25, yl0, yl1);
-      else if (ch === 'L') { L(c + 0.45, c + 0.95, yl0, yl1); L(c - 0.95, c + 0.95, yl0, yl0 + 0.45); }
+      else if (ch === 'L') { L(c - 0.95, c - 0.45, yl0, yl1); L(c - 0.95, c + 0.95, yl0, yl0 + 0.45); }
       else {
         L(c + 0.55, c + 1.0, yl0, yl1); L(c - 1.0, c - 0.55, yl0, yl1);
         const [x, z] = at(F, c, (lo0 + lo1) / 2), g = new T.BoxGeometry(0.45, 3.2, lo1 - lo0);
-        g.rotateZ(-0.62); g.rotateY(ang(F)); g.translate(x, (yl0 + yl1) / 2, z); G.field.push(g);
+        g.rotateZ(0.62); g.rotateY(ang(F)); g.translate(x, (yl0 + yl1) / 2, z); G.field.push(g);
       }
     });
     // light towers

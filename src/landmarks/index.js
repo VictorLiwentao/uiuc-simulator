@@ -108,6 +108,13 @@ const MODULES = [
   // Round 11: the west edge of Campustown (The Rive, The Suites at Third, Legacy202, Greek houses) and Urbana's edge
   () => import('./green-street-edge.js'),
   () => import('./urbana-edge.js'),
+  // Round 12: downtown Champaign, Research Park, and the grounds of Ikenberry, the stadium and the Goodwin / Fourth corridors
+  () => import('./downtown-north.js'),
+  () => import('./downtown-south.js'),
+  () => import('./research-park.js'),
+  () => import('./streets-ikenberry.js'),
+  () => import('./streets-stadium.js'),
+  () => import('./corridors-goodwin-fourth.js'),
 ];
 
 export let LANDMARK_IDS = [];
@@ -214,6 +221,8 @@ export async function buildLandmarks(ctx) {
       ctx.scene.add(res.object);
       res.object.updateMatrixWorld(true);
       splitObject(ctx.THREE, res.object, cull, !!m.meta.detail);
+      // repack this module's vertices before the next is built (pack.js); a failure must not drop the landmark
+      if (ctx.pack) try { ctx.pack(res.object); } catch (e) { console.error('landmark pack failed', m.meta.name, e); }
       out.list.push({ meta: m.meta, ...res, ms: performance.now() - t0 });
       if (res.interact) out.interact.push(...res.interact);
       if (res.update) out.updaters.push(res.update);

@@ -13,7 +13,11 @@ import * as THREE from 'three';
 // attrs: [{ array, itemSize }] all n vertices long. Returns { index (one entry per input vertex: its new id), keep
 // (the input vertex each new id copies), count }.
 function weldIndex(attrs, n) {
-  const words = attrs.map(a => ({ w: a.array.BYTES_PER_ELEMENT === 4 ? new Uint32Array(a.array.buffer, a.array.byteOffset, a.array.length) : a.array, s: a.itemSize }));
+  // compare 4-byte words wherever a vertex's bytes allow it (packed 4-byte normals too, pack.js): one word per Int8x4
+  const words = attrs.map(a => {
+    const bpv = a.itemSize * a.array.BYTES_PER_ELEMENT;
+    return bpv % 4 === 0 && a.array.byteOffset % 4 === 0 ? { w: new Uint32Array(a.array.buffer, a.array.byteOffset, a.array.byteLength / 4), s: bpv / 4 } : { w: a.array, s: a.itemSize };
+  });
   let size = 1; while (size < n * 2) size <<= 1;
   const table = new Int32Array(size).fill(-1), mask = size - 1;
   const index = new Uint32Array(n), keep = new Int32Array(n); let m = 0;
