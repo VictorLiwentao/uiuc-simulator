@@ -76,6 +76,7 @@ export function build(ik, ctx) {
   // ---- shared sizes
   const C0 = tower ? 8.6 : 7.2, CW = tower ? 2.2 : 1.8, C1 = C0 + CW;   // corridor band on the residential floor
   const Y1 = tower ? 6 : 3.2, Y2 = 12, RH = 2.7;
+  const NW = tower ? 2 : clamp(floors, 2, 6), YW = (k) => (k - 1) * Y1;   // walk-ups: every storey, up one stairwell
   const resN = tower ? clamp(3 + Math.floor(r() * (floors - 4)), 2, floors - 1) : 2;
   const amenName = pick(['Sky Lounge', 'The Loft', 'Club Level', 'The Commons']);
   const optsT = tower ? (lux ? ['four', 'two', 'four'] : ['two', 'studio', 'four']) : (older ? ['flat', 'flat', 'studio'] : ['flat', 'studio', 'two']);
@@ -280,17 +281,23 @@ export function build(ik, ctx) {
     ik.box('wood', x0, 0, 0, x0 + 0.03, 1.0, C1, { color: PAL.wood }); ik.box('wood', x1 - 0.03, 0, 0, x1, 1.0, C1, { color: PAL.wood });      // wainscot
     ik.lightPanel(0, LH - 0.01, 2.6, 0.5, 0.5, { k: 2.0 }); ik.lightPanel(0, LH - 0.01, 6.2, 0.5, 0.5, { k: 2.0 });
     ik.text(name, 0, 2.55, C1 - 0.02, { w: Math.min(4.6, 1 + name.length * 0.22), h: 0.36, ry: PI, bg: PAL.accent, fg: '#f1e2b8' });
-    // the stairwell: up along your left, a landing, back along your right
-    const top = Y1 + RH;
+    // the stairwell: up along your left, a landing, back along your right; again on every storey up to the top floor
+    const top = YW(NW) + RH;
     wallZ(-1.6, C1 + 0.2, sz2 + 0.2, 0, top); wallZ(1.6, C1 + 0.2, sz2 + 0.2, 0, top);
-    wallX(sz2 + 0.1, -1.7, 1.7, 0, top, [[-0.8, 0.8, 2.5, 4.3]]);
+    wallX(sz2 + 0.1, -1.7, 1.7, 0, top, Array.from({ length: NW - 1 }, (_, i) => [-0.8, 0.8, YW(i + 1) + 2.5, YW(i + 1) + 4.3]));
     ik.ceiling('ceiling', -1.5, C1, 1.5, sz2, top);
     const sm = older ? 'wood' : 'terrazzo';
-    ik.stairs(0.1, sz0, 1.5, sz1, 0, 1.6, '+z', { mat: sm, color: older ? PAL.wood : undefined, rail: 'right' });
+    ik.stairs(0.1, sz0, 1.5, sz1, 0, 1.6, '+z', { mat: sm, color: older ? PAL.wood : undefined, rail: 'right', under: NW >= 3 ? 0.4 : 0 });
     ik.floor(sm, -1.5, sz1, 1.5, sz2, 1.6, { thick: 0.16, color: older ? PAL.wood : undefined });
     ik.stairs(-1.5, sz0, -0.1, sz1, 1.6, Y1, '-z', { mat: sm, color: older ? PAL.wood : undefined, rail: 'left' });
-    ik.box('plaster', -0.1, 0, sz0, 0.1, Y1 + 1.0, sz1, { color: PAL.wall, collide: true });
-    ik.box('wood', -0.13, Y1 + 1.0, sz0 - 0.03, 0.13, Y1 + 1.05, sz1 + 0.03, { color: PAL.wood });
+    for (let k = 2; k < NW; k++) {        // the flights above floor 2
+      ik.stairs(0.1, sz0, 1.5, sz1, YW(k), YW(k) + 1.6, '+z', { mat: sm, color: older ? PAL.wood : undefined, rail: 'right', under: 0.4 });
+      ik.floor(sm, -1.5, sz1, 1.5, sz2, YW(k) + 1.6, { thick: 0.16, color: older ? PAL.wood : undefined });
+      ik.stairs(-1.5, sz0, -0.1, sz1, YW(k) + 1.6, YW(k + 1), '-z', { mat: sm, color: older ? PAL.wood : undefined, rail: 'left' });
+      ik.lightPanel(0.75, YW(k) + 1.6 - 0.17, sz2 - 0.8, 0.45, 0.45, { k: 2.0 });
+    }
+    ik.box('plaster', -0.1, 0, sz0, 0.1, YW(NW) + 1.0, sz1, { color: PAL.wall, collide: true });
+    ik.box('wood', -0.13, YW(NW) + 1.0, sz0 - 0.03, 0.13, YW(NW) + 1.05, sz1 + 0.03, { color: PAL.wood });
     ik.solidBox(-1.5, sz0, -0.1, sz2, 0, 1.5);
     ik.pendant(0.8, top, sz2 - 0.9, { drop: 1.0, bulb: '#ffe2b0' });
     light(0, 3.6, sz1 + 0.6, { k: 5, dist: 9 });
@@ -353,7 +360,7 @@ export function build(ik, ctx) {
   wallZ(rx0 + 0.1, -0.2, C1 + 0.2, Y, RH); wallZ(rx1 - 0.1, -0.2, C1 + 0.2, Y, RH);
   wallZ(0, -0.2, C0, Y, RH);
   ik.box('wood', rx0 + 0.2, Y, C1 - 0.02, -1.6, Y + 0.1, C1, { color: '#e8e4dc' }); ik.box('wood', 1.6, Y, C1 - 0.02, rx1 - 0.2, Y + 0.1, C1, { color: '#e8e4dc' });
-  if (!tower) ik.railing(0.1, C1 + 0.6, 1.5, C1 + 0.6, Y, { glass: false });
+  if (!tower && NW < 3) ik.railing(0.1, C1 + 0.6, 1.5, C1 + 0.6, Y, { glass: false });   // (with more storeys the next flight starts here)
   light(0, Y + 2.3, C0 + CW / 2, { k: 5, dist: 12 });
   for (let x = rx0 + 2; x < rx1 - 1; x += 3.6) ik.lightPanel(x, Y + RH - 0.01, C0 + CW / 2, 0.9, 0.3, { k: 2.2, color: '#ffe9cf' });
   ik.text(tower ? `FLOOR ${resN}` : '2', tower ? 1.9 : 2.2, Y + 1.7, C1 - 0.02, { w: tower ? 1.1 : 0.4, h: 0.3, ry: PI, bg: PAL.accent, fg: '#fff' });
@@ -368,6 +375,64 @@ export function build(ik, ctx) {
   let dn = nA + 2;
   for (let x = rx0 + 1.6; x < rx1 - 1; x += 3.1) { if (Math.abs(x) < (tower ? 2.9 : 2.4)) continue; closedDoor(x, C1, -1, Y, `${resN}${String(dn++).padStart(2, '0')}`, Math.floor(r() * 5)); }
   ik.poster(unitA.dx + 2.2 < rx1 - 0.8 ? unitA.dx + 2.2 : unitA.dx - 1.6, Y + 1.5, C0 + 0.105, 0.6, 0.8, 0, { title: pick(['QUAD DAY', 'GO ILLINI', 'RECYCLE', 'FLOOR ' + resN]), sub: pick(['every August', 'since 1867', 'it is not hard', 'best floor']), colors: [PAL.accent, PAL.accent2, '#f4ead8'] });
+
+  // ---- walk-ups: the storeys above yours, as many as the building has. The stairs carry on to the top; each floor is
+  // a corridor of the neighbours' doors (one of them answers if you knock); the top floor has the roof hatch.
+  if (!tower && NW >= 3) {
+    const sz0 = C1 + 0.6, sz1 = C1 + 4.2;
+    const NEI = [
+      ['"Who is it?" A long pause. "...Never mind. I do not want to know."', 'Silence. Then, very quietly, the TV goes off.', '"We already gave to the canvassers!"'],
+      ['A dog barks. Then a person barks. Then a whispered argument about who started it.', 'The dog barks once, politely. It knows you now.', 'Scratching at the bottom of the door. A small paw appears. Then disappears.'],
+      ['"If this is about the noise, it was the TV." It was not the TV.', 'A guitar stops mid-chord. "Sorry! Sorry. Last song." It is not the last song.', 'Someone starts the same song again, softer. Progress.'],
+      ['The door opens. Someone hands you a slice of pizza and closes the door. No questions asked.', '"Out of pizza. Try again on Friday."', 'A note slides under the door: "pizza fridays. tell no one."'],
+      ['"Is that the plumber? It has been three weeks." You are not the plumber.', '"Tell the landlord the radiator is doing the thing again."', 'From inside, the radiator does the thing. CLANK. CLANK. Hissss.'],
+      ['Three people shout "COME IN!" at once. The door is locked. Nobody comes to open it.', '"It is open!" It is not open.', 'Laughter, then a board game crashing to the floor. Somebody flipped the table again.'],
+    ];
+    for (let k = 3; k <= NW; k++) {
+      const y = YW(k), cast = NEI[(k + seed) % NEI.length];
+      ik.floor('carpet', rx0 + 0.1, C0, rx1 - 0.1, C1, y, { thick: 0.3, skip: 'b', color: PAL.carpet });
+      ik.floor('carpet', -1.5, C1, 1.5, sz0, y, { thick: 0.2, color: PAL.carpet });
+      ik.ceiling('paint', rx0, C0 - 0.1, rx1, C1 + 0.1, y + RH, { color: '#f6f4ef' });
+      wallX(C0, rx0, rx1, y, RH); wallX(C1 + 0.1, rx0, rx1, y, RH, [[-1.5, 1.5, 0, 2.5]]);
+      wallZ(rx0 + 0.1, C0 - 0.1, C1 + 0.2, y, RH); wallZ(rx1 - 0.1, C0 - 0.1, C1 + 0.2, y, RH);
+      ik.box('wood', rx0 + 0.2, y, C1 - 0.02, -1.6, y + 0.1, C1, { color: '#e8e4dc' }); ik.box('wood', 1.6, y, C1 - 0.02, rx1 - 0.2, y + 0.1, C1, { color: '#e8e4dc' });
+      for (let x = rx0 + 2; x < rx1 - 1; x += 3.6) ik.lightPanel(x, y + RH - 0.01, C0 + CW / 2, 0.9, 0.3, { k: 2.2, color: '#ffe9cf' });
+      ik.text(String(k), 2.2, y + 1.7, C1 - 0.02, { w: 0.4, h: 0.3, ry: PI, bg: PAL.accent, fg: '#fff' });
+      ik.text('EXIT', 0, y + 2.45, C1 - 0.03, { w: 0.5, h: 0.2, ry: PI, bg: '#0d3b1e', fg: '#7dff9a', glow: 1.5 });
+      let n = 1; const front = [];
+      for (let x = rx0 + 1.4; x < rx1 - 1.0; x += 3.0) { const num = `${k}${String(n++).padStart(2, '0')}`; closedDoor(x, C0 + 0.1, 1, y, num, Math.floor(r() * 5)); front.push([x, num]); }
+      for (let x = rx0 + 1.6; x < rx1 - 1; x += 3.1) { if (Math.abs(x) < 2.4) continue; closedDoor(x, C1, -1, y, `${k}${String(n++).padStart(2, '0')}`, Math.floor(r() * 5)); }
+      if (k % 2) ik.plant(rx1 - 0.6, C1 - 0.5, { y, s: 0.9, pot: PAL.accent2 }); else ik.bin(rx0 + 0.5, C1 - 0.4, { y });
+      // one neighbour answers
+      const [kx, kn] = front[Math.floor(r() * front.length)] || [rx0 + 1.4, `${k}01`];
+      let kc = 0;
+      ik.spot('ht-knock' + k, kx, C0 + 0.75, `Knock on ${kn}`, () => {
+        const A = aud(); if (A) { A.blip(140, 0.06, 'square', 0.08); setTimeout(() => A.blip(140, 0.06, 'square', 0.08), 140); }
+        toast(`Apartment ${kn}`, cast[kc++ % cast.length], 4200);
+        if (kc === 1 && cast === NEI[3]) once('home.pizza:' + door.key, 3, 'A neighbour\'s pizza');
+        if (kc === cast.length) once('home.knock:' + door.key + ':' + k, 2, 'Met the neighbours');
+      }, { y, r: 1.0 });
+    }
+    // the top floor: a railing where the stairs end, the roof hatch, and a little something for the climb
+    const yt = YW(NW);
+    ik.railing(0.1, sz0, 1.5, sz0, yt, { glass: false });
+    ik.box('metal', -1.48, yt + RH - 0.05, C1 + 0.06, -0.62, yt + RH, sz0 - 0.04, { color: '#8a8f96' });               // the hatch, over the ladder
+    ik.boxC('metal', -0.75, yt + RH - 0.15, C1 + 0.32, 0.06, 0.1, 0.05, { color: '#c9a35c' });                           // its padlock
+    for (const lz of [C1 + 0.12, C1 + 0.5]) ik.box('metal', -1.47, yt, lz, -1.41, yt + RH, lz + 0.04, { color: '#6b6f75' });
+    for (let i = 0; i < 8; i++) ik.box('metal', -1.47, yt + 0.3 + i * 0.3, C1 + 0.16, -1.42, yt + 0.33 + i * 0.3, C1 + 0.5, { color: '#6b6f75' });
+    let hatch = 0;
+    ik.spot('ht-hatch', -0.8, C1 + 0.3, 'Try the roof hatch', () => {
+      hatch++; toast('Roof hatch', ['Padlocked. A note on the lock: "Landlord only. Yes, we know about the leak."', 'You give the padlock a tug. It has been locked since the building was new. It will outlive us all.', 'Through a crack in the hatch: a sliver of sky and one very interested pigeon.'][Math.min(2, hatch - 1)], 4200);
+      if (hatch === 3) once('home.hatch:' + door.key, 2, 'Met the roof pigeon');
+    }, { y: yt, r: 1.0 });
+    let lastK = 0;
+    ik.onUpdate((dt, t, g) => {
+      const py = g.player.pos.y; let k = 1; for (let j = 2; j <= NW; j++) if (py > YW(j) - 0.3) k = j;
+      if (k === lastK) return; const was = lastK; lastK = k; if (!was || k <= was) return;
+      if (k === NW && once('home.top:' + door.key, 4, `Top floor of ${name}`)) toast(`Floor ${NW}: the top`, `${NW} floors and not a lift in sight. Rent is cheaper up here for a reason.`, 4200);
+      else if (k >= 3) toast(`Floor ${k}`, k === NW ? 'The top floor. The roof hatch is right above you.' : 'Keep climbing, or knock and say hello.', 2200);
+    });
+  }
 
   // ---- one apartment. dir: +1 on your left of the party wall (x > 0), -1 on the right. u runs across the unit from
   // the party wall; z from the street windows (0) to the corridor (C0).

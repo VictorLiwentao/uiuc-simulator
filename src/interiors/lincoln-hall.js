@@ -456,6 +456,7 @@ export function build(ik, ctx) {
       const R = O[w.owner]; if (!R || HAND.has(w.owner)) continue;
       const { L, ux, uz } = wallFrame(w); if (L < 0.05) continue;
       let n = [-uz, ux]; const mx = (w.x0 + w.x1) / 2, mz = (w.z0 + w.z1) / 2;
+      if (f === '00' && WELLS[w.owner]) { const [a0, b0, a1, b1] = wellRect(WELLS[w.owner]); if (mx > a0 + 0.15 && mx < a1 - 0.15 && mz > b0 + 0.15 && mz < b1 - 0.15) continue; }   // the basement plan boxes in the space under the flights: the well is built whole below
       if (!pip(mx + n[0] * 0.35, mz + n[1] * 0.35, R)) n = [uz, -ux];
       const y1 = y + ch + 0.05;
       const out = w.k === 1 && (w.doors.some(d => d.e) || outdoor(mx - n[0] * 1.0, mz - n[1] * 1.0));
@@ -545,6 +546,7 @@ export function build(ik, ctx) {
     const yt = FY['04'];
     for (const [x0, x1, yy] of [[hA[0], hA[1], yt]]) ik.railing(x0, zN, x1, zN, yy, { mat: 'metal', glass: false, h: 1.0 });
     solidSeg(hB[0], zN + dz * 0.1, hB[1], zN + dz * 0.1, FY['00'], FY['00'] + 1.2);
+    ik.box('plaster', hA[0], FY['00'] + CHF['00'] - 0.02, Math.min(zN, zN - dz * 0.12), hA[1], FY['01'] - 0.02, Math.max(zN, zN - dz * 0.12), { color: C.white });   // header over the basement corridor's opening
   }
 
   // ------------------------------------------------------------------ the east foyer (C1000) and the grand stair (STAIR5)

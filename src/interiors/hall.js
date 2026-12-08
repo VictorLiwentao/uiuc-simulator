@@ -203,6 +203,8 @@ export function build(ik, ctx) {
   ik.keyK = 0.3;
   const fn = { classroom: academic, lab: academic, research: academic, library, museum, dining, admin, arts, health, gym, chapel }[H.type] || academic;
   fn(ik, H, T, C);
+  if (ik.__stack) { const G = ik.__stack; delete ik.__stack; stack(ik, H, T, C, G); }   // the rest of the storeys
+  if (ik.__bsmt) { const B = ik.__bsmt; delete ik.__bsmt; basement(ik, H, T, C, B); }   // and the floor below
 }
 
 // ============================================================================================== classroom / lab / research
@@ -212,18 +214,21 @@ export function build(ik, ctx) {
 function academic(ik, H, T, C) {
   const { r, pick, old, accent, wallC } = T, { K } = C;
   const W = clamp(H.width || 30, 28, 40), D = clamp(H.depth || 22, 21, 27), two = (H.floors || 1) > 1;
-  const x0 = -W / 2, x1 = W / 2, hF = old ? 4.0 : 3.6, y1 = hF + 0.3, hU = 3.2, topY = two ? y1 + hU : hF;
+  const N = clamp(H.floors | 0, 1, 8), hF = old ? 4.0 : 3.6, hS = N >= 3 ? (H.height ? clamp((H.height - 0.2 - hF - 0.3) / (N - 1), 3.3, 3.6) : 3.5) : 3.5;
+  const x0 = -W / 2, x1 = W / 2, y1 = hF + 0.3, hU = hS - 0.3, topY = two ? y1 + hU : hF;
+  const plan = N >= 3 ? floorPlan(H, N) : null;
   const lx0 = -6, lx1 = 6, zc0 = 8, zc1 = 11, sx0 = lx1 - 2.0, hL = two ? Math.min(5.6, topY - 0.1) : hF, gy = two ? y1 : hF;
   const disc = discipline(H), F = FIELDS[fieldOf(H)] || FIELDS.general, isLab = H.type !== 'classroom';
   const short = H.name.split(/[\s,]+/)[0], base = 100 + Math.floor(r() * 4) * 10, num = (k) => `${base + k}`;
   const lecName = H.rooms[0] || `${short} ${base + 41}`, labName = isLab ? DISC[disc].lab : 'Study Commons';
   const course = fieldOf(H) === 'general' && H.dept ? `${H.dept} 100` : F.course;
   const Wl = mkWalls(ik, T), dark = old ? '#2a1d12' : accent, lite = old ? T.gold : '#ffffff';
-  ik.floorZone([[x0, -0.05], [x1, -0.05], [x1, D], [x0, D]], 0);
+  const BH = { x0: sx0 - 1.8, x1: sx0, z0: 1.6, z1: zc0 };   // the stair down to the lower level, beside the stair up
+  for (const q of [[x0, -0.05, x1, BH.z0], [x0, BH.z0, BH.x0, zc0], [BH.x1, BH.z0, x1, zc0], [x0, zc0, x1, D]]) ik.floorZone([[q[0], q[1]], [q[2], q[1]], [q[2], q[3]], [q[0], q[3]]], 0);
 
   // ---- floors
   const nf = { walk: false };
-  ik.floor(T.floor, lx0, 0, lx1, zc0, 0, nf); ik.floor(T.floor, x0, zc0, x1, zc1, 0, nf);
+  ik.floor(T.floor, lx0, 0, lx1, BH.z0, 0, nf); ik.floor(T.floor, lx0, BH.z0, BH.x0, zc0, 0, nf); ik.floor(T.floor, BH.x1, BH.z0, lx1, zc0, 0, nf); ik.floor(T.floor, x0, zc0, x1, zc1, 0, nf);
   ik.floor(T.roomFloor, lx1, 0, x1, zc0, 0, { ...nf, color: T.roomFloorC }); ik.floor(T.roomFloor, x0, 0, lx0, zc0, 0, { ...nf, color: T.roomFloorC });
   ik.floor('carpet', 0, zc1, x1, D, 0, { ...nf, color: '#4a5260' });
   ik.floor(isLab ? (old ? 'checker' : 'tile') : T.roomFloor, x0, zc1, 0, D, 0, { ...nf, color: isLab ? (old ? '#d9d2c4' : '#b9bec4') : T.roomFloorC });
@@ -253,13 +258,17 @@ function academic(ik, H, T, C) {
   if (two) {
     const slab = (xa, za, xb, zb) => { ik.floor(old ? 'oak' : 'carpet', xa, za, xb, zb, y1, { thick: 0.3, skip: 'b', color: T.roomFloorC }); ceil(xa, za, xb, zb, y1 - 0.3, { stop: false }); };
     slab(lx0, 0, sx0, zc0); slab(x0, zc0, x1, zc1);
-    ceil(lx0, 0, lx1, zc0, topY); ceil(x0, zc0, x1, zc1, topY);
+    if (!plan) { ceil(lx0, 0, lx1, zc0, topY); ceil(x0, zc0, x1, zc1, topY); }   // (with more storeys, the next floor's slab is the ceiling)
     ik.stairs(sx0 + 0.1, 1.6, lx1 - 0.1, zc0, 0, y1, '+z', { mat: old ? 'terrazzo' : 'concrete', rail: 'left' });
     ik.solidBox(sx0 - 0.06, 2.2, sx0 + 0.1, zc0, 0, y1 + 1.05);
     ik.railing(sx0, 0.1, sx0, zc0 - 0.05, y1, { glass: !old });
-    ik.text('STUDY LOFT  ↑', lx1 - 0.115, 2.5, 0.95, { w: 1.5, h: 0.26, ry: -HP, bg: dark, fg: lite });
+    ik.text(plan ? `FLOORS 2–${N}  ↑` : 'STUDY LOFT  ↑', lx1 - 0.115, 2.5, 0.95, { w: 1.5, h: 0.26, ry: -HP, bg: dark, fg: lite });
+    if (plan) ik.__stack = { N, x0, x1, D, Y2: y1, Y3: y1 + hS, hS, ax0: sx0 - 1.7, ax1: sx0 - 0.1, bx0: sx0 + 0.1, bx1: lx1 - 0.1, cz0: 1.6, cz1: zc0,
+      ux0: lx0, ux1: lx1, uz0: 0, zcA: zc0, zcB: zc1, divY0: y1 + 1.1, sign2: true };
   } else { ceil(lx0, 0, lx1, zc0, hF); ceil(x0, zc0, x1, zc1, hF); }
   ik.entrance({ w: 1.8, h: 2.4, frameColor: old ? '#3a2a1c' : '#2b2d30' });
+  ik.text('LOWER LEVEL  ↓', lx1 - 0.115, two ? 2.12 : 2.5, 0.95, { w: 1.5, h: 0.24, ry: -HP, bg: dark, fg: lite });
+  ik.__bsmt = { x0, x1, D, two, hole: BH };
 
   // ---- lights (the first three matter most: lobby, lecture hall, lab)
   const warm = old ? '#ffe2b8' : '#f6f8ff';
@@ -284,13 +293,14 @@ function academic(ik, H, T, C) {
   // directory board
   const dirRows = [[lecName.replace(short + ' ', ''), 'Lecture Hall'], [num(3), 'Classroom'], [num(7), 'Seminar Room'], [num(12), labName],
     ...H.rooms.slice(1, 3).map(n => [String(n).replace(short + ' ', ''), 'Classroom']),
-    ...(two ? [[`${base + 100}`, 'Study Loft'], [`${base + 104}`, `${H.dept || 'Department'} Office`], [`${base + 110}-${base + 138}`, 'Faculty Offices']] : []), ['', 'Restrooms  →']];
+    ...(plan ? [['2', 'Study Loft · Offices'], ...plan.rows] : two ? [[`${base + 100}`, 'Study Loft'], [`${base + 104}`, `${H.dept || 'Department'} Office`], [`${base + 110}-${base + 138}`, 'Faculty Offices']] : []), ['B', 'Lower Level · Boiler Room'], ['', 'Restrooms  →']];
+  const rowH = Math.min(0.082, 0.72 / dirRows.length), rowF = Math.min(1, rowH / 0.082);
   sign(ik, -3.4, 1.85, zc1 - 0.137, 1.4, 1.6, Math.PI, (g, w, h) => {
     g.fillStyle = accent; g.fillRect(0, 0, w, h * 0.13); g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.font = `800 ${h * 0.06}px system-ui, sans-serif`; g.fillText('DIRECTORY', w / 2, h * 0.065);
     g.fillStyle = '#c9ced6'; g.font = `600 ${h * 0.038}px system-ui, sans-serif`; g.fillText(H.dept || H.name, w / 2, h * 0.17);
-    dirRows.forEach(([n, t], i) => { const y = h * (0.25 + i * 0.082); g.textAlign = 'left'; g.fillStyle = '#ffd08a'; g.font = `800 ${h * 0.044}px system-ui, sans-serif`; g.fillText(n, w * 0.07, y); g.fillStyle = '#f1efe9'; g.font = `500 ${h * 0.04}px system-ui, sans-serif`; g.fillText(t.length > 22 ? t.slice(0, 21) + '…' : t, w * 0.36, y); });
+    dirRows.forEach(([n, t], i) => { const y = h * (0.25 + i * rowH); g.textAlign = 'left'; g.fillStyle = '#ffd08a'; g.font = `800 ${h * 0.044 * rowF}px system-ui, sans-serif`; g.fillText(n, w * 0.07, y); g.fillStyle = '#f1efe9'; g.font = `500 ${h * 0.04 * Math.max(0.85, rowF)}px system-ui, sans-serif`; g.fillText(t.length > 24 ? t.slice(0, 23) + '…' : t, w * 0.3, y, w * 0.66); });
   }, { bg: '#1b1e24', px: 512 });
-  ik.spot('h-dir', -3.3, zc1 - 1.2, 'Check the directory', (game) => say(game, 'Directory', `${lecName}: far end of the hall on your left. ${labName}: down the hall on your right.${two ? ' Study loft and offices: up the stairs.' : ''}`, 5200), { r: 1.5 });
+  ik.spot('h-dir', -3.3, zc1 - 1.2, 'Check the directory', (game) => say(game, 'Directory', `${lecName}: far end of the hall on your left. ${labName}: down the hall on your right.${plan ? ` ${N} floors: the stairs by the door go all the way up. Up top: ${plan.label[N]}.` : two ? ' Study loft and offices: up the stairs.' : ''} Lower level: the stairs down beside them.`, 5600), { r: 1.5 });
   // donor wall
   const DON = ['Class of 1957', 'Class of 1968', 'Class of 1984', 'Class of 2003', 'The Orange & Blue Fund', `Friends of ${H.dept || short}`, 'Prairie State Foundation', 'Anonymous', 'Anonymous (again)', 'The Corn Belt Society', `Alumni of Room ${num(3)}`, 'Illini Parents Circle', 'In memory of a great TA', 'The 8 a.m. Survivors', 'Boneyard Creek Trust', 'Green Street Regulars', 'Quad Day Volunteers', 'A grateful squirrel'];
   sign(ik, 3.4, 1.85, zc1 - 0.137, 2.2, 1.45, Math.PI, (g, w, h) => {
@@ -452,6 +462,464 @@ function academic(ik, H, T, C) {
       if (first(I, K + 'm', game, 10, `${short} mascot`)) return say(game, `${short} mascot`, 'A plush squirrel in a tiny orange scarf. You pat its head. It approves of your academic journey.', 5200);
       say(game, `${short} mascot`, pick(['Still soft. Still judging nobody.', 'Someone has given it a tiny graduation cap since you were last here. No, wait, that is a bottle cap.', 'It has seen every all-nighter in this loft.']));
     }, { r: 1.2, y });
+  }
+}
+
+// ============================================================================================== the storeys above
+// Floors 3..N over a plate x0..x1, z 0..D, reached by a switchback stair core: the flight from floor j climbs +z in lane
+// B (bx0..bx1) when j is odd and -z in lane A (ax0..ax1) when j is even, between z = cz0 and cz1, so odd floors land at
+// the front of the core and even ones at the back. Each floor: an open lobby round the core (ux0..ux1, uz0..zcA), a
+// corridor across the building (zcA..zcB), rooms in what is left (two open, with something to do in them; the rest
+// closed office doors), a plush squirrel to find on every floor, and a small prize for climbing to the top.
+const SURN = ['Okafor', 'Lindqvist', 'Ramanathan', 'Delgado', 'Kowalski', 'Nakamura', 'Brennan', 'Haddad', 'Moreau', 'Osei', 'Park', 'Fitzgerald', 'Novak', 'Esposito', 'Varga', 'Abernathy', 'Quist', 'Iyer', 'Castellanos', 'Whitfield'];
+const FEAT = { office: 'Faculty Office', lounge: 'Grad Lounge', seminar: 'Seminar Room', complab: 'Computer Lab', reading: 'Reading Room', conference: 'Conference Room', copy: 'Copy & Mail Room', lab: 'Research Lab', attic: 'Storage' };
+// what is on each floor (also read by the directory in the lobby, before the floors are built)
+function floorPlan(H, N) {
+  const r = rng(((H.seed | 0) + 3) * 104729 + 17), t = H.type;
+  const pool = t === 'admin' ? ['office', 'conference', 'copy', 'lounge', 'reading'] : t === 'library' ? ['reading', 'complab', 'seminar', 'lounge', 'office']
+    : t === 'lab' || t === 'research' ? ['lab', 'office', 'lounge', 'seminar', 'complab', 'conference', 'copy'] : t === 'arts' ? ['seminar', 'lounge', 'office', 'reading', 'conference']
+    : t === 'health' || t === 'museum' ? ['office', 'lounge', 'conference', 'reading', 'copy'] : ['office', 'lounge', 'seminar', 'complab', 'reading', 'conference', 'copy'];
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const floors = {}, label = {}, prof = {}, rows = []; let i = 0;
+  for (let k = 3; k <= N; k++) {
+    floors[k] = k === N ? [pool[i++ % pool.length], 'attic'] : [pool[i++ % pool.length], pool[i++ % pool.length]];
+    prof[k] = SURN[(hash(H.name) + k * 7) % SURN.length];
+    label[k] = floors[k].map(f => f === 'office' ? `Dr. ${prof[k]}` : f === 'lounge' && t === 'admin' ? 'Staff Lounge' : FEAT[f]).join(' · ');
+    rows.push([String(k), label[k]]);
+  }
+  return { floors, label, prof, rows };
+}
+const REQ = { office: [3.2, 3.0], lounge: [3.6, 4.2], seminar: [4.4, 3.8], complab: [4.2, 3.2], reading: [4.2, 3.6], conference: [5.0, 3.8], copy: [3.4, 3.0], lab: [4.4, 3.6], attic: [3.0, 2.8] };
+
+// ============================================================================================== the lower level
+// Most campus halls have a basement. Down the stair beside the stair up (the lobby strip B.hole): a corridor of painted
+// block under the main one with pipes overhead, a boiler room with the steam-tunnel door, two more open rooms picked by
+// seed, and two closed ones. Its own lights take over while you are down there (only 8 are used at a time).
+const BROOM = { archive: 'Department Archive', darkroom: 'Old Darkroom', bikes: 'Bike Room', pingpong: 'Grad Lounge', storage: 'Furniture Storage' };
+function basement(ik, H, T, C, B) {
+  const { pick, old } = T, { K } = C, { x0, x1, D } = B, I = C.I, short = H.name.split(/[\s,]+/)[0];
+  const YB = old ? -3.9 : -3.6, hb = 2.85, yc = YB + hb, Ds = Math.min(D, 18.5);
+  const { x0: hx0, x1: hx1, z0: hz0, z1: zc0 } = B.hole, zc1 = zc0 + 3;
+  const Wl = mkWalls(ik, T), wallB = old ? '#ddd5c3' : '#d9dcd8', flo = old ? 'checker' : 'concrete', W2 = { y0: YB, y1: yc, color: wallB };
+  let s = (H.seed | 0) * 7 + 3; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const pool = Object.keys(BROOM).sort(() => rnd() - 0.5), fA = pool[0], fB = pool[1];
+  const xm = Math.round((x0 + hx0 - 0.2) / 2 * 10) / 10;
+  const dW = (x0 + xm) / 2, dE = (hx1 + x1) / 2 + 1.2, dS = x1 / 2;        // doors: west room, boiler room, south room
+
+  // ---- the stair down and its shaft (open to the lobby above: rails round it there)
+  ik.stairs(hx0 + 0.1, hz0, hx1 - 0.1, zc0, YB, 0, '-z', { mat: old ? 'terrazzo' : 'concrete', rail: 'left' });
+  ik.wall('plaster', hx0 - 0.1, 0, hx0 - 0.1, zc0 - 0.1, YB, 0, { color: wallB });
+  ik.wall('plaster', hx1 + 0.1, 0, hx1 + 0.1, zc0 - 0.1, YB, 0, { color: wallB });
+  ik.wall('plaster', hx0, hz0 - 0.1, hx1, hz0 - 0.1, YB, 0, { color: wallB });
+  ik.box('plaster', hx0 - 0.2, yc, zc0 - 0.12, hx1 + 0.2, -0.02, zc0 + 0.08, { color: wallB });       // header over the corridor
+  ik.railing(hx0, hz0, hx0, zc0 - 0.05, 0, { glass: !old }); ik.railing(hx0, zc0 - 0.05, hx1, zc0 - 0.05, 0, { glass: !old });
+  if (B.two) ik.railing(hx1, hz0, hx1, 2.25, 0, { glass: !old }); else ik.railing(hx1, hz0, hx1, zc0 - 0.05, 0, { glass: !old });
+
+  // ---- floors, ceilings, walls
+  const fl = (xa, za, xb, zb, m = flo, c) => { ik.floor(m, xa, za, xb, zb, YB, { color: c, ceilBelow: false }); ik.ceiling('ceiling', xa, za, xb, zb, yc, { color: old ? '#e8e2d4' : '#e6e8ea' }); };
+  fl(x0, zc0, x1, zc1, flo, old ? undefined : '#a9aaa6');
+  Wl.X(zc0, x0, hx0 - 0.2, [{ x: dW, w: 1.3, y1: 2.2 }], W2); Wl.X(zc0, hx1 + 0.2, x1, [{ x: dE, w: 1.3, y1: 2.2 }], W2);
+  Wl.X(zc1, x0, x1, [{ x: dS, w: 1.3, y1: 2.2 }], W2);
+  Wl.Z(x0 - 0.1, zc0 - 0.1, zc1 + 0.1, [], W2); Wl.Z(x1 + 0.1, zc0 - 0.1, zc1 + 0.1, [], W2);
+  Wl.Z(xm, 0, zc0, [], W2); Wl.Z(0, zc1, Ds, [], W2);
+  for (const [xa, za, xb, zb] of [[x0, 0, xm, zc0], [hx1 + 0.2, 0, x1, zc0], [0, zc1, x1, Ds]]) {
+    if (za === 0) Wl.X(-0.1, xa - 0.2, xb + 0.2, [], W2); if (zb === Ds) Wl.X(zb + 0.1, xa - 0.2, xb + 0.2, [], W2);   // outer walls only (the corridor walls have the doors)
+    if (xa === x0) Wl.Z(x0 - 0.1, za, zb, [], W2); if (xb === x1) Wl.Z(x1 + 0.1, za, zb, [], W2);
+  }
+  fakeDoor(ik, T, (xm + hx0) / 2, zc0, 1, 'CUSTODIAL', YB); fakeDoor(ik, T, x0 / 2, zc1, -1, old ? 'MECHANICAL' : 'ELECTRICAL', YB);
+  ik.box('plaster', x0, YB, zc0 + 0.02, x1, YB + 0.12, zc0 + 0.1, { color: '#6b6f73', skip: 'b' }); ik.box('plaster', x0, YB, zc1 - 0.1, x1, YB + 0.12, zc1 - 0.02, { color: '#6b6f73', skip: 'b' });
+  // pipes and conduit along the corridor ceiling, hangers every few metres
+  for (const [z, y, rr, c] of [[zc0 + 0.35, yc - 0.18, 0.09, '#9aa0a6'], [zc0 + 0.65, yc - 0.14, 0.06, '#b5662f'], [zc0 + 0.9, yc - 0.12, 0.035, '#5b6066']]) {
+    ik.tube('metal', [x0 + 0.1, y, z], [x1 - 0.1, y, z], rr, 10, { color: c });
+    for (let x = x0 + 1.5; x < x1 - 1; x += 3.2) ik.tube('metal', [x, y, z], [x, yc, z], 0.008, 4, { color: '#5b6066' });
+  }
+  ik.tube('metal', [x1 - 0.4, YB, zc1 - 0.4], [x1 - 0.4, yc, zc1 - 0.4], 0.1, 10, { color: '#9aa0a6' });
+  lamps(ik, T, x0 + 1, zc0, x1 - 1, zc1, yc - 0.01, Math.max(3, Math.round((x1 - x0) / 6)), 1, { panel: true, w: 1.2, d: 0.3 });
+  // the sign at the foot of the stairs
+  const rows = [['Boiler Room', '←'], [BROOM[fA], '→'], [BROOM[fB], 'across, ←'], ['Custodial', '→'], ['Restrooms', 'upstairs']];   // (facing the sign you look along +z: +x is on your left)
+  sign(ik, (hx0 + hx1) / 2, YB + 1.75, zc1 - 0.115, 1.5, 1.05, Math.PI, (g, w, h) => {
+    g.fillStyle = old ? '#2a1d12' : '#13294b'; g.fillRect(0, 0, w, h); g.fillStyle = old ? T.gold : '#ffffff'; g.textAlign = 'center'; g.font = `800 ${h * 0.13}px system-ui, sans-serif`; g.fillText('LOWER LEVEL', w / 2, h * 0.16);
+    rows.forEach(([a, b], i) => { const y = h * (0.36 + i * 0.14); g.textAlign = 'left'; g.fillStyle = '#f1efe9'; g.font = `600 ${h * 0.085}px system-ui, sans-serif`; g.fillText(a, w * 0.08, y, w * 0.62); g.textAlign = 'right'; g.fillStyle = '#ffd08a'; g.fillText(b, w * 0.92, y); });
+  }, { bg: '#13294b', px: 384 });
+  ik.npc(x0 + 3, zc0 + 1.5, { y: YB, pose: 'walk', path: [[x0 + 3, zc0 + 1.5], [x1 - 3, zc0 + 1.5], [x1 - 3, zc0 + 1.6], [x0 + 3, zc0 + 1.6]], speed: 0.9, name: 'Custodian',
+    say: ['Mind the pipes. Watch your head. The pipes have won every argument down here since 1920-something.', 'Boiler room is the far door on the stairs side. Do not touch the red wheel. Everyone touches the red wheel.', `I have keys to every door in ${short}. Except one. Nobody has the key to that one.`] });
+
+  // ---- the boiler room (always): boiler, gauges, the red valve, the steam-tunnel door
+  const bx0 = hx1 + 0.2, bz = zc0 / 2;
+  fl(bx0, 0, x1, zc0, 'concrete', '#8f8e8a');
+  const bcx = (bx0 + x1) / 2 + 0.6;
+  ik.geo('metal', new THREE.CylinderGeometry(1.05, 1.05, 3.4, 20), bcx, YB + 1.25, bz - 0.3, { rz: HP, color: old ? '#6b4a32' : '#7d8287' });
+  for (const sx of [-1.75, 1.75]) ik.geo('metal', new THREE.CylinderGeometry(1.08, 1.08, 0.12, 20), bcx + sx, YB + 1.25, bz - 0.3, { rz: HP, color: '#3a3d42' });
+  ik.box('metal', bcx - 1.6, YB, bz - 1.2, bcx + 1.6, YB + 0.22, bz + 0.6, { color: '#3a3d42' }); ik.solidBox(bcx - 1.9, bz - 1.4, bcx + 1.9, bz + 0.8, YB, YB + 2.4);
+  ik.tube('metal', [bcx, YB + 2.3, bz - 0.3], [bcx, yc, bz - 0.3], 0.2, 12, { color: '#9aa0a6' });
+  ik.tube('metal', [bcx - 1.2, YB + 2.0, bz - 0.3], [bcx - 1.2, yc - 0.3, bz - 0.3], 0.08, 10, { color: '#b5662f' }); ik.tube('metal', [bcx - 1.2, yc - 0.3, bz - 0.3], [bx0 + 0.2, yc - 0.3, bz - 0.3], 0.08, 10, { color: '#b5662f' });
+  ik.tube('metal', [bcx + 1.2, YB + 2.0, bz - 0.3], [bcx + 1.2, yc - 0.2, bz - 0.3], 0.06, 10, { color: '#9aa0a6' });
+  const gx = bcx - 0.7, gz = bz + 0.78;
+  for (const [dx, c] of [[0, '#f4f1ea'], [0.55, '#f4f1ea']]) { ik.geo('chrome', new THREE.CylinderGeometry(0.13, 0.13, 0.05, 16), gx + dx, YB + 1.55, gz, { rx: HP, color: '#c9ced4' }); ik.geo('plastic', new THREE.CylinderGeometry(0.11, 0.11, 0.01, 16), gx + dx, YB + 1.55, gz + 0.03, { rx: HP, color: c }); }
+  const needle = part(ik, new THREE.BoxGeometry(0.012, 0.09, 0.006), '#c62828', { x: gx, y: YB + 1.55, z: gz + 0.045 }); needle.geometry.translate(0, 0.04, 0);
+  ik.geo('metal', new THREE.TorusGeometry(0.22, 0.03, 6, 18), bcx + 0.9, YB + 1.3, gz + 0.02, { color: '#c62828' });
+  for (let k = 0; k < 4; k++) ik.tube('metal', [bcx + 0.9, YB + 1.3, gz + 0.02], [bcx + 0.9 + Math.cos(k * HP) * 0.21, YB + 1.3 + Math.sin(k * HP) * 0.21, gz + 0.02], 0.012, 4, { color: '#c62828' });
+  ik.text('DANGER · HIGH PRESSURE STEAM', bcx, YB + 2.15, bz + 0.83, { w: 1.9, h: 0.2, ry: 0, bg: '#f2c230', fg: '#111111' });
+  let tap = 0;
+  ik.spot('h-b-gauge', gx + 0.25, gz + 0.8, 'Tap the pressure gauge', (game) => { tap++; needle.userData.kick = 1; blip(game, 1400, 0.03, 'square', 0.04);
+    if (tap === 3 && first(I, K + 'bgauge', game, 3, 'Tapped the gauge')) return say(game, 'Pressure gauge', 'Tap. Tap. TAP. The needle jumps into the green and stays there. Somewhere upstairs a radiator stops clanking. You are a hero nobody will thank.');
+    say(game, 'Pressure gauge', pick(['The needle shivers, thinks about it, and settles back.', 'Tink. The needle wobbles. It reads "mostly fine".', 'The glass is warm. The needle is in the orange. Orange is probably fine.'])); }, { r: 1.0, y: YB });
+  let vv = 0;
+  ik.spot('h-b-valve', bcx + 0.9, gz + 0.8, 'Turn the big red valve', (game) => { vv++; blip(game, 120, 0.5, 'sawtooth', 0.05); setTimeout(() => blip(game, 3000, 0.6, 'sine', 0.02), 200);
+    if (vv === 2 && first(I, K + 'bvalve', game, 4, 'Turned the red valve')) return say(game, 'The red valve', 'A long HISS. Two floors up, every radiator in a lecture hall starts banging at once. Muffled through the ceiling: "...and THAT is why we have midterms."');
+    say(game, 'The red valve', vv === 1 ? 'It is stiff. You lean on it. It moves a quarter turn and the pipes start to sing.' : pick(['The custodian, from the corridor: "WHAT did I SAY."', 'Hiss. Clank. A puff of steam. You turn it back. Nobody saw. (Somebody saw.)'])); }, { r: 1.0, y: YB });
+  // the steam-tunnel door on the east wall
+  const tz = zc0 - 1.6;
+  ik.box('metal', x1 - 0.06, YB, tz - 0.55, x1, YB + 2.15, tz + 0.55, { color: '#4a5058' }); ik.box('metal', x1 - 0.08, YB + 1.3, tz - 0.25, x1 - 0.06, YB + 1.7, tz + 0.25, { color: '#1a1c1f' });
+  for (let k = 0; k < 5; k++) ik.box('metal', x1 - 0.09, YB + 1.32 + k * 0.08, tz - 0.24, x1 - 0.07, YB + 1.34 + k * 0.08, tz + 0.24, { color: '#7d8287' });
+  ik.text('STEAM TUNNEL · AUTHORIZED PERSONNEL ONLY', x1 - 0.1, YB + 2.35, tz, { w: 1.8, h: 0.22, ry: -HP, bg: '#c62828', fg: '#ffffff' });
+  ik.spot('h-b-tunnel', x1 - 0.9, tz, 'Try the steam-tunnel door', (game) => { blip(game, 90, 0.3, 'square', 0.05);
+    say(game, 'Steam tunnel door', first(I, K + 'btun', game, 4, 'Found a steam-tunnel door') ? 'Locked tight. Through the grille: warm air, a low hiss, and a dark tunnel running off toward the Quad. Half the old buildings on campus are joined down here.' : pick(['Locked. The grille breathes warm air at you.', 'You knock. Something far down the tunnel knocks back. Probably a pipe. Probably.']), 5600); }, { r: 1.1, y: YB });
+  ik.lightPanel(bcx - 2.6, yc - 0.01, 2.2, 1.2, 0.3, { k: 2.2 }); ik.lightPanel(bcx, yc - 0.01, zc0 - 1.0, 1.2, 0.3, { k: 2.2 });
+
+  // ---- two more rooms: one west of the stairs (z 0..zc0), one across the corridor (z zc1..Ds)
+  const rooms = [{ f: fA, xa: x0, za: 0, xb: xm, zb: zc0, dz: -1, dx: dW }, { f: fB, xa: 0, za: zc1, xb: x1, zb: Ds, dz: 1, dx: dS }];
+  for (const q of rooms) {
+    const { xa, za, xb, zb } = q, cx = (xa + xb) / 2, cz = (za + zb) / 2, far = q.dz < 0 ? za + 0.3 : zb - 0.3, near = q.dz < 0 ? zb : za, id = 'h-b-' + q.f;
+    if (q.f !== 'darkroom') ik.lightPanel(cx, yc - 0.01, cz, 1.2, 0.6, { k: 2.4 });
+    if (q.f === 'archive') {
+      fl(xa, za, xb, zb, old ? 'oak' : 'carpet', old ? undefined : '#5d6470');
+      for (let x = xa + 0.6; x < xb - 0.8; x += 0.75) { ik.box('metal', x, YB, far - 0.25 * q.dz - 0.35, x + 0.68, YB + 1.35, far - 0.25 * q.dz + 0.35, { color: old ? '#6b6f5a' : '#8a9098' }); for (let k = 0; k < 4; k++) ik.box('metal', x + 0.28, YB + 0.22 + k * 0.32, far - q.dz * 0.62, x + 0.4, YB + 0.25 + k * 0.32, far - q.dz * 0.6, { color: '#d9dcd8' }); }
+      ik.solidBox(xa + 0.6, Math.min(far, far - q.dz * 0.65), xb - 0.8, Math.max(far, far - q.dz * 0.65), YB, YB + 1.35);
+      ik.table(cx, cz, 2.4, 1.1, { y: YB, top: 'wood', topColor: '#b99a6e' }); for (let k = 0; k < 4; k++) ik.boxC('plastic', cx - 0.8 + k * 0.5, YB + 0.74, cz + (k % 2) * 0.2 - 0.1, 0.34, 0.05 + k * 0.02, 0.26, { ry: k * 0.3, color: ['#e8dcc0', '#c9b78a', '#f4f1ea', '#d9c49a'][k] });
+      const DRW = [`Blueprints of ${H.name}, every sheet stamped "SUPERSEDED". The basement on them is bigger than this one.`, 'A final exam from 1971. The answer to question 3 in the key is still wrong.', 'A photo of the department softball team, 1983. Everyone has the same moustache, including the coach\'s dog.', 'A memo: "Please stop feeding the basement squirrel." Dated 1988, 1994, 2006 and last Tuesday.'];
+      let di = 0;
+      ik.spot(id, cx, cz + q.dz * -0.9, 'Open a drawer', (game) => { const t = DRW[di % DRW.length]; di++; say(game, 'Department archive', t, 5600); if (di === DRW.length) first(I, K + 'barch', game, 4, 'Archivist'); }, { r: 1.2, y: YB });
+    } else if (q.f === 'darkroom') {
+      fl(xa, za, xb, zb, 'tile', '#3a3c40');
+      ik.box('glow', cx - 0.3, yc - 0.25, cz - 0.15, cx + 0.3, yc - 0.1, cz + 0.15, { color: new THREE.Color('#ff2a1a').multiplyScalar(1.8) });
+      ik.box('metal', xa + 0.4, YB, far - q.dz * 0.05 - 0.35, xb - 0.6, YB + 0.9, far - q.dz * 0.05 + 0.35, { color: '#2b2d30', collide: true });
+      for (let k = 0; k < 3; k++) ik.box('plastic', cx - 1.6 + k * 1.1, YB + 0.9, far - q.dz * 0.05 - 0.22, cx - 0.9 + k * 1.1, YB + 0.98, far - q.dz * 0.05 + 0.22, { color: ['#e0e6ea', '#d6dfe3', '#cdd7dc'][k] });
+      ik.tube('metal', [xa + 0.4, YB + 2.1, cz + q.dz * 0.4], [xb - 0.6, YB + 2.1, cz + q.dz * 0.4], 0.004, 4, { color: '#26221f' });
+      for (let k = 0; k < 7; k++) ik.box('plastic', xa + 1 + k * (xb - xa - 2) / 7, YB + 1.82, cz + q.dz * 0.4 - 0.005, xa + 1.25 + k * (xb - xa - 2) / 7, YB + 2.08, cz + q.dz * 0.4 + 0.005, { color: ['#d8d4cc', '#bcb6aa', '#e6e2da'][k % 3] });
+      ik.light(cx, yc - 0.5, cz, { color: '#ff3a22', k: 3.5, dist: 9 });
+      stay(ik, id, cx, far - q.dz * 1.0, 'Develop a photo', { y: YB, title: 'Darkroom', start: 'Paper into the developer. Count, rock the tray, do not breathe on it.', quit: 'You open the door. White light. The photo is now a very grey rectangle.',
+        steps: ['Shapes are coming up out of the white...', 'Into the stop bath. It smells like a pickle jar.', 'Into the fixer. Nearly there...'], secs: 9,
+        done: (game, I2) => { const got = first(I2, K + 'bdark', game, 5, 'Developed a photo'); say(game, 'Your photo', got ? 'A squirrel, mid-leap, in perfect focus, staring straight at the camera. You will never take a better photograph.' : 'Another squirrel. They pose for anyone with film.', 5200); } });
+    } else if (q.f === 'bikes') {
+      fl(xa, za, xb, zb, 'concrete', '#8f8e8a');
+      const BC = ['#c62828', '#13294b', '#2f6b4a', '#e8632a', '#f2efe8', '#2b2d30', '#7a3fa0'];
+      let n = 0;
+      for (let x = xa + 0.9; x < xb - 0.8; x += 0.7) { const z0b = far - q.dz * 0.2, z1b = far - q.dz * 1.9, c = BC[n++ % BC.length];
+        for (const zz of [z0b - q.dz * 0.15, z1b + q.dz * 0.15]) ik.geo('matte', new THREE.TorusGeometry(0.31, 0.03, 6, 18), x, YB + 0.33, zz, { ry: HP, color: '#1a1c1f' });
+        ik.tube('metal', [x, YB + 0.36, z0b - q.dz * 0.15], [x, YB + 0.72, (z0b + z1b) / 2], 0.022, 5, { color: c }); ik.tube('metal', [x, YB + 0.72, (z0b + z1b) / 2], [x, YB + 0.36, z1b + q.dz * 0.15], 0.022, 5, { color: c }); ik.tube('metal', [x, YB + 0.8, z0b - q.dz * 0.4], [x, YB + 0.8, z1b + q.dz * 0.55], 0.022, 5, { color: c });
+        ik.tube('metal', [x - 0.22, YB + 0.95, z0b - q.dz * 0.3], [x + 0.22, YB + 0.95, z0b - q.dz * 0.3], 0.014, 5, { color: '#2b2d30' }); }
+      ik.solidBox(xa + 0.5, Math.min(far, far - q.dz * 2.0), xb - 0.5, Math.max(far, far - q.dz * 2.0), YB, YB + 1.0);
+      ik.cyl('metal', xb - 0.7, YB, cz, 0.06, 0.08, 0.6, { color: '#c62828' });
+      let pumps = 0;
+      ik.spot(id, xb - 1.3, cz, 'Pump up a tyre', (game) => { pumps++; blip(game, 300 + pumps * 40, 0.12, 'sawtooth', 0.03); if (pumps === 3) { first(I, K + 'bbike', game, 3, 'Pumped a tyre'); return say(game, 'Bike room', 'Pssht. Pssht. PSSHT. Somebody\'s orange bike now has a perfect front tyre. They will never know it was you.'); }
+        say(game, 'Bike room', pick(['Pssht. The tyre is a little firmer. Keep going.', 'A note on the pump: "PLEASE RETURN TO BIKE ROOM". It is in the bike room. Success.'])); }, { r: 1.1, y: YB });
+    } else if (q.f === 'pingpong') {
+      fl(xa, za, xb, zb, old ? 'oak' : 'carpet', old ? undefined : '#4f5966');
+      ik.box('wood', cx - 1.37, YB + 0.72, cz - 0.76, cx + 1.37, YB + 0.76, cz + 0.76, { color: '#1f5e3a' }); ik.box('paint', cx - 0.005, YB + 0.76, cz - 0.76, cx + 0.005, YB + 0.92, cz + 0.76, { color: '#f2efe8' });
+      ik.box('paint', cx - 1.37, YB + 0.761, cz - 0.01, cx + 1.37, YB + 0.762, cz + 0.01, { color: '#f2efe8' });
+      for (const [lx, lz] of [[-1.2, -0.6], [1.2, -0.6], [-1.2, 0.6], [1.2, 0.6]]) ik.boxC('metal', cx + lx, YB, cz + lz, 0.06, 0.72, 0.06, { color: '#2b2d30' });
+      ik.solidBox(cx - 1.4, cz - 0.8, cx + 1.4, cz + 0.8, YB, YB + 0.8);
+      ik.sofa(xb - 0.6, cz, 2.2, -HP, { y: YB, color: '#7a4a3a' }); ik.sofa(xa + 0.6, cz, 2.0, HP, { y: YB, color: '#5b6470' });
+      ik.npc(cx + 1.9, cz, { y: YB, ry: -HP, name: 'Grad student', say: ['First to eleven. I have been down here since my qualifying exam. Which was in 2019.', 'Ping-pong is the only thing in this building that returns my serves.'] });
+      let best = 0;
+      ik.spot(id, cx - 1.9, cz, 'Play a rally of ping-pong', (game) => { const n = 1 + Math.floor(Math.random() * 14); best = Math.max(best, n); for (let k = 0; k < Math.min(n, 8); k++) setTimeout(() => blip(game, k % 2 ? 900 : 760, 0.04, 'square', 0.04), k * 220);
+        if (n >= 10 && first(I, K + 'bpp', game, 5, 'Epic ping-pong rally')) return say(game, `Rally: ${n} hits!`, 'Back and forth, back and forth. The grad student finally nets one and stares at the ceiling. "Again." That is respect.', 5200);
+        say(game, `Rally: ${n} hit${n > 1 ? 's' : ''}`, n >= 10 ? 'A monster rally. The grad student nods, very slightly.' : pick(['The grad student puts it away with zero expression. Best so far: ' + best + '.', 'Into the net. "Again?" They are already serving. Best so far: ' + best + '.', 'The ball rolls under the sofa. You both look at it. Best so far: ' + best + '.'])); }, { r: 1.1, y: YB });
+    } else {                                                                                   // storage
+      fl(xa, za, xb, zb, 'concrete', '#8f8e8a');
+      for (let k = 0; k < 3; k++) for (let j = 0; j < 5; j++) ik.boxC('plastic', xa + 1.2 + k * 0.7, YB + j * 0.1, far - q.dz * 0.6, 0.46, 0.06, 0.44, { ry: (j % 2) * 0.12, color: '#3a3f47' });
+      for (let k = 0; k < 3; k++) ik.boxC('wood', xb - 1.2 - k * 1.3, YB, far - q.dz * 0.7, 1.1, 0.74 + (k === 1 ? 0.74 : 0), 0.6, { color: T.old ? T.wood : '#b99a6e', collide: true });
+      ik.box('paint', xa + 0.1, YB + 0.8, cz - 1.0, xa + 0.13, YB + 2.0, cz + 1.0, { color: '#2f3d33' }); ik.box('wood', xa + 0.1, YB + 0.75, cz - 1.05, xa + 0.18, YB + 0.8, cz + 1.05, { color: '#8a6a3a' });
+      const throne = [cx + 1.6, cz];
+      ik.boxC('leather', throne[0], YB + 0.45, throne[1], 0.8, 0.12, 0.7, { color: '#5a2a22' }); ik.boxC('wood', throne[0], YB, throne[1], 0.8, 0.45, 0.7, { color: '#3a2a1c' }); ik.boxC('leather', throne[0], YB + 0.57, throne[1] + q.dz * 0.32, 0.8, 1.2, 0.1, { color: '#5a2a22' });
+      ik.spot(id, throne[0], throne[1] - q.dz * 0.9, 'Sit in the old dean\'s chair', (game) => { if (first(I, K + 'bthrone', game, 4, 'The dean\'s chair')) return say(game, 'The old dean\'s chair', `Cracked leather, brass tacks, a faint smell of pipe smoke. ${short} ran on decisions made from this chair for forty years. It is very comfortable. You decide nothing.`, 5600); say(game, 'The old dean\'s chair', pick(['You lean back. It creaks like it disapproves.', 'From down here, the whole building feels like yours.'])); }, { r: 1.0, y: YB });
+      ik.spot(id + 'b', xa + 1.0, cz, 'Write on the old chalkboard', (game) => say(game, 'Old chalkboard', pick(['Someone has written "DO NOT ERASE" in 1997. You do not erase.', 'Faint ghost of an equation. It ends "= obviously". It was not obvious.', 'You draw a squirrel. It is the best thing on the board.'])), { r: 1.0, y: YB });
+    }
+  }
+
+  // ---- lights: the lower level's own set swaps in while you are down there
+  const n0 = ik.lights.length;
+  ik.light(-1, yc - 0.4, (zc0 + zc1) / 2, { color: '#f4f1e8', k: 5, dist: 16 }); ik.light(x1 * 0.6, yc - 0.4, (zc0 + zc1) / 2, { color: '#f4f1e8', k: 4, dist: 14 }); ik.light(x0 * 0.6, yc - 0.4, (zc0 + zc1) / 2, { color: '#f4f1e8', k: 4, dist: 14 });
+  ik.light(bcx, yc - 0.5, bz, { color: '#ffd9a8', k: 6, dist: 12 }); ik.light((x0 + xm) / 2, yc - 0.5, zc0 / 2, { color: '#f4f1e8', k: 5, dist: 12 }); ik.light(x1 / 2, yc - 0.5, (zc1 + Ds) / 2, { color: '#f4f1e8', k: 5, dist: 13 });
+  ik.light((hx0 + hx1) / 2, -0.6, (hz0 + zc0) / 2, { color: '#f4f1e8', k: 3, dist: 8 });
+  const BL = ik.lights.splice(n0), UL = ik.lights.slice();
+  let below = false;
+  ik.onUpdate((dt, t, game, it) => {
+    if (needle.userData.kick) { needle.userData.kick = Math.max(0, needle.userData.kick - dt * 1.5); needle.rotation.z = Math.sin(t * 30) * 0.5 * needle.userData.kick - 0.6; } else needle.rotation.z = -0.6 + Math.sin(t * 1.3) * 0.04;
+    const b = game.player.pos.y < YB + 1.6 + (it.root ? it.root.position.y : 0); if (b === below) return; below = b;
+    ik.lights.length = 0; ik.lights.push(...(b ? BL : UL)); if (I && I.lightUp) I.lightUp(it);
+    if (b) { if (first(I, K + 'bsmt', game, 3, `Basement of ${short}`)) say(game, `Lower level of ${H.name}`, 'Pipes overhead, a hum in the walls, and the boiler room to your left. Every old building on campus has one of these.', 5200); else say(game, 'Lower level', 'Boiler room to the left at the bottom of the stairs.', 2200); }
+  });
+}
+
+function stack(ik, H, T, C, G) {
+  const { N, x0, x1, D, Y2, Y3, hS, ax0, ax1, bx0, bx1, cz0, cz1, ux0, ux1, uz0, zcA, zcB } = G;
+  const { old, accent, wallC } = T, { K } = C, Wl = mkWalls(ik, T), hU = hS - 0.3, plan = floorPlan(H, N), flags = (C.I && C.I.flags) || {};
+  const r = rng(((H.seed | 0) + 11) * 7919 + 5), pick = (a) => a[Math.floor(r() * a.length)];
+  const Y = (k) => (k <= 2 ? Y2 : Y3 + (k - 3) * hS), top = Y(N) + hU;
+  const laneOf = (j) => (j % 2 ? 'B' : 'A'), mid = (ax1 + bx0) / 2, cxa = ax0 - 0.1, cxb = bx1 + 0.1, LR = { A: [cxa, mid], B: [mid, cxb] };
+  const dark = old ? '#2a1d12' : accent, lite = old ? T.gold : '#ffffff', sm = old ? 'terrazzo' : 'concrete';
+  const short = H.name.split(/[\s,]+/)[0], F = FIELDS[fieldOf(H)] || FIELDS.general, disc = discipline(H), zm = (zcA + zcB) / 2;
+
+  // ---- the stair core: the flights, the stairwell wall on the lobby side, the wall between the flights
+  for (let j = 2; j < N; j++) {
+    if (laneOf(j) === 'A') ik.stairs(ax0, cz0, ax1, cz1, Y(j), Y(j + 1), '-z', { mat: sm, rail: 'left' });
+    else ik.stairs(bx0, cz0, bx1, cz1, Y(j), Y(j + 1), '+z', { mat: sm, rail: 'right' });
+  }
+  Wl.Z(cxa - 0.1, cz0, cz1, [], { y0: Y2, y1: top });
+  ik.box('plaster', mid - 0.06, G.divY0, cz0, mid + 0.06, Y(N) + 1.05, cz1, { color: wallC });
+  ik.box('wood', mid - 0.09, Y(N) + 1.05, cz0, mid + 0.09, Y(N) + 1.1, cz1, { color: old ? T.wood : '#8a8f96' });
+  ik.solidBox(mid - 0.1, cz0, mid + 0.1, cz1, G.divY0 - 0.3, Y(N) + 1.05);
+
+  // ---- the slabs (each one the ceiling of the storey under it), the stair hole's railings, the roof
+  const sMat = old ? 'terrazzo' : 'carpet', sCol = old ? undefined : '#5f6874';
+  const piece = (xa, za, xb, zb, y) => { if (xb - xa < 0.05 || zb - za < 0.05) return; ik.floor(sMat, xa, za, xb, zb, y, { thick: 0.3, skip: 'b', color: sCol }); ik.ceiling('ceiling', xa, za, xb, zb, y - 0.3, { stop: false, color: T.ceilC }); };
+  for (let k = 3; k <= N; k++) {
+    const ls = k < N ? ['A', 'B'] : [laneOf(k - 1)], hx0 = Math.min(...ls.map(l => LR[l][0])), hx1 = Math.max(...ls.map(l => LR[l][1])), y = Y(k);
+    piece(x0, 0, hx0, D, y); piece(hx1, 0, x1, D, y); piece(hx0, 0, hx1, cz0, y); piece(hx0, cz1, hx1, D, y);
+    const zr = k % 2 ? cz1 : cz0;          // odd floors: you step on and off at the front; even: at the back
+    ik.railing(hx0, zr, hx1, zr, y, { glass: !old });
+  }
+  ik.ceiling('ceiling', x0, 0, x1, D, top, { color: T.ceilC });
+
+  // ---- outer walls, storey by storey, with a window in every bay
+  const winX = [], winZ = [];
+  for (let x = x0 + 2.2; x <= x1 - 2.2; x += 3.4) winX.push(x);
+  for (let z = 2.2; z <= D - 2.2; z += 3.4) winZ.push(z);
+  for (let k = 3; k <= N; k++) {
+    const o = { y0: Y(k) - 0.3, y1: Y(k) + hU }, wo = (p) => ({ ...p, w: 1.7, y0: 1.2, y1: 2.75 });
+    Wl.X(-0.1, x0 - 0.2, x1 + 0.2, winX.map(x => wo({ x })), o); Wl.X(D + 0.1, x0 - 0.2, x1 + 0.2, winX.map(x => wo({ x })), o);
+    Wl.Z(x0 - 0.1, -0.2, D + 0.2, winZ.map(z => wo({ z })), o); Wl.Z(x1 + 0.1, -0.2, D + 0.2, winZ.map(z => wo({ z })), o);
+  }
+
+  // ---- floor numbers on the stairwell wall (lobby side)
+  for (let k = G.sign2 ? 2 : 3; k <= N; k++) {
+    const y = Y(k), zc = (cz0 + cz1) / 2;
+    sign(ik, cxa - 0.215, y + 1.75, zc, 1.1, 1.1, -HP, (g, w, h) => {
+      g.fillStyle = dark; g.fillRect(0, 0, w, h); g.fillStyle = lite; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = `800 ${h * 0.62}px system-ui, sans-serif`; g.fillText(String(k), w / 2, h * 0.44);
+      g.font = `700 ${h * 0.1}px system-ui, sans-serif`; g.fillText(k === N ? 'TOP FLOOR' : `FLOOR ${k}`, w / 2, h * 0.86);
+    }, { bg: dark, px: 256 });
+    if (k >= 3) ik.text(plan.label[k], cxa - 0.215, y + 0.98, zc, { w: 2.6, h: 0.22, ry: -HP, bg: dark, fg: lite });
+  }
+
+  // ---- the rooms of one storey
+  const bands = [];
+  if (ux0 - x0 > 2.6) bands.push({ xa: x0, xb: ux0, za: 0, zb: zcA, face: 'n', edge: ux0 });
+  if (x1 - ux1 > 2.6) bands.push({ xa: ux1, xb: x1, za: 0, zb: zcA, face: 'n', edge: ux1 });
+  if (uz0 > 2.6) bands.push({ xa: ux0, xb: ux1, za: 0, zb: uz0, face: 'n' });
+  if (D - zcB > 2.4) bands.push({ xa: x0, xb: x1, za: zcB, zb: D, face: 's' });
+  const roomsOf = () => {
+    const out = [];
+    for (const b of bands) {
+      const deep = b.zb - b.za, n = Math.max(1, Math.round((b.xb - b.xa) / (deep > 5 ? 6.5 : 3.6))), w = (b.xb - b.xa) / n;
+      for (let i = 0; i < n; i++) { const xa = b.xa + i * w, xb = xa + w; out.push({ b, i, xa, xb, za: b.za, zb: b.zb, face: b.face, dx: w < 2.6 ? (xa + xb) / 2 : xa + 1.1 }); }
+    }
+    return out;
+  };
+  let found = 0; for (let k = 3; k <= N; k++) if (flags[K + 'fsq' + k]) found++;
+  const totalSq = N - 2;
+
+  for (let k = 3; k <= N; k++) {
+    const y = Y(k), rooms = roomsOf(), feats = plan.floors[k];
+    // the open rooms: the biggest that fit each feature
+    const byArea = rooms.slice().sort((a, b) => (b.xb - b.xa) * Math.min(7, b.zb - b.za) - (a.xb - a.xa) * Math.min(7, a.zb - a.za));
+    for (const f of feats) {
+      const [mw, md] = REQ[f], R = byArea.find(q => !q.feat && q.xb - q.xa >= mw && Math.min(7.6, q.zb - q.za) >= md);
+      if (R) R.feat = f;
+    }
+    // walls: each band's corridor wall (doorways into the open rooms), its edge against the lobby, the walls between rooms
+    for (const b of bands) {
+      const ops = rooms.filter(q => q.b === b && q.feat).map(q => ({ x: q.dx, w: 1.0 }));
+      Wl.X(b.face === 'n' ? b.zb : b.za, b.xa, b.xb, ops, { y0: y, y1: y + hU, wains: 'ns' });
+      if (b.edge !== undefined) Wl.Z(b.edge, b.za, b.zb, [], { y0: y, y1: y + hU, wains: 'ew' });
+    }
+    for (const q of rooms) if (q.i > 0) Wl.Z(q.xa, q.za, q.zb, [], { y0: y, y1: y + hU });
+    let no = 0;
+    for (const q of rooms) {
+      const num = `${k}${String(++no * 2 + (q.face === 'n' ? 0 : 1)).padStart(2, '0')}`, dz = q.face === 'n' ? 1 : -1, wz = q.face === 'n' ? q.zb : q.za;
+      q.num = num;
+      if (!q.feat) { fakeDoor(ik, T, q.dx, wz, dz, num, y); continue; }
+      // an open doorway: frame, the door swung back, the room's name over it
+      const fz = wz + dz * 0.11, fc = old ? '#3a2a1c' : '#2b2d30';
+      ik.box('wood', q.dx - 0.58, y, fz - 0.03, q.dx - 0.5, y + 2.38, fz + 0.03, { color: fc }); ik.box('wood', q.dx + 0.5, y, fz - 0.03, q.dx + 0.58, y + 2.38, fz + 0.03, { color: fc });
+      ik.box('wood', q.dx - 0.58, y + 2.3, fz - 0.03, q.dx + 0.58, y + 2.38, fz + 0.03, { color: fc });
+      ik.box('wood', q.dx + 0.48, y + 0.02, wz - dz * 0.12, q.dx + 0.52, y + 2.26, wz - dz * 1.0, { color: old ? T.wood : '#b9a58a' });
+      const title = q.feat === 'office' ? `Dr. ${plan.prof[k]}` : q.feat === 'lounge' && H.type === 'admin' ? 'Staff Lounge' : FEAT[q.feat];
+      ik.text(`${num}  ${title}`, q.dx, y + 2.62, wz + dz * 0.115, { w: Math.min(2.4, 0.9 + title.length * 0.075), h: 0.26, ry: dz > 0 ? 0 : Math.PI, bg: dark, fg: lite });
+      furnish(q, y, k, title);
+    }
+    // the lobby round the stairs: a bench, a plant, a notice board
+    const lz = (Math.max(uz0, cz0 - 1.6) + zcA) / 2;
+    if (cxa - 0.2 - ux0 > 2.4) {
+      ik.sofa(ux0 + 0.55, lz + 0.4, Math.min(2.2, zcA - uz0 - 2.4), HP, { y, color: k % 2 ? accent : '#5b6470' });
+      ik.plant(cxa - 0.65, Math.max(uz0, cz0 - 1.6) + 0.55, { y });
+      ik.poster(ux0 + 0.115, y + 1.75, lz - 1.6, 0.6, 0.85, HP, { title: pick(['QUAD DAY', 'SEMINAR', 'CAREER FAIR', 'OPEN MIC', 'STUDY ABROAD']), sub: pick(['Fri 4 pm', 'Free pizza', 'Illini Union', 'All welcome']), colors: [pick([accent, '#13294b', '#2b2d30']), '#ff5f05', '#f4ead8'] });
+    }
+    lamps(ik, T, ux0 + 0.6, Math.max(uz0, cz0 - 1.6) + 0.4, cxa - 0.6, zcA - 0.4, y + hU, 1, 2, { panel: !old });
+    lamps(ik, T, x0, zcA, x1, zcB, y + hU, Math.max(2, Math.round((x1 - x0) / 5)), 1, { panel: !old, drop: 0.45 });
+    // somebody in the corridor on every other floor
+    if (k % 2 === 1 || N <= 4) ik.npc(0, zm, { y, pose: 'walk', path: [[x0 + 2.4, zm + 0.3], [x1 - 2.4, zm + 0.3], [x1 - 2.4, zm - 0.3], [x0 + 2.4, zm - 0.3]], speed: 1.15 + 0.1 * (k % 3) });
+    // a plush squirrel at one end of the corridor: one on every floor from 3 up
+    const sx = k % 2 ? x0 + 0.45 : x1 - 0.45, got = !!flags[K + 'fsq' + k];
+    const sq = new THREE.Group(); sq.position.set(sx, y, zm); sq.rotation.y = k % 2 ? HP : -HP; ik.root.add(sq); sq.visible = !got;
+    part(ik, new THREE.SphereGeometry(0.11, 12, 9).scale(1, 1.15, 1), '#9a6a3a', { y: 0.13, parent: sq, rough: 0.95 });
+    part(ik, new THREE.SphereGeometry(0.075, 12, 9), '#9a6a3a', { y: 0.3, z: 0.02, parent: sq, rough: 0.95 });
+    part(ik, new THREE.SphereGeometry(0.08, 10, 8).scale(0.6, 1.6, 0.8), '#b5804a', { y: 0.24, z: -0.12, parent: sq, rough: 0.95 });
+    part(ik, new THREE.BoxGeometry(0.17, 0.045, 0.17), k === N ? '#e6c98a' : '#ff5f05', { y: 0.235, parent: sq });
+    const sqSpot = ik.spot('h-sq' + k, sx + (k % 2 ? 0.5 : -0.5), zm, 'Pick up the plush squirrel', (game, s, I) => {
+      if (I.flags[K + 'fsq' + k]) return;
+      I.setFlag(K + 'fsq' + k, 1); sq.visible = false; s.r = 0; sqSpot.r = 0; found++;   // (gone for good, this visit and the next)
+      try { game.fun.sfx.coin(found); } catch { /* no sound */ }
+      if (found >= totalSq) {
+        give(game, 15, `Every squirrel in ${H.name}`);
+        try { game.fun.sfx.fanfare('gold'); game.fun.fx.burst('confetti', s.x, y + 1.2, s.z, 60, { speed: 5, up: 1 }); } catch { /* no effects */ }
+        say(game, `Squirrels of ${H.name}: ${found} of ${totalSq}`, `That is all of them, one on every floor from 3 to ${N}. The building's squirrels have accepted you as one of their own.`, 6000);
+      } else { give(game, 3, 'Plush squirrel'); say(game, `Plush squirrel ${found} of ${totalSq}`, `${k % 2 ? 'Tucked at the end of the corridor.' : 'Sitting by the window like it pays rent.'} There is one on every floor from 3 to ${N}.`, 4200); }
+    }, { y, r: got ? 0 : 1.0 });
+  }
+
+  // ---- arriving on a floor: its name; the top floor once: a prize
+  let lastF = 0;
+  ik.onUpdate((dt, t, game) => {
+    const py = game.player.pos.y; let fl = 1; for (let k = 2; k <= N; k++) if (py > Y(k) - 0.35) fl = k;
+    if (fl === lastF) return;
+    const was = lastF; lastF = fl; if (!was || fl < 3) return;
+    if (fl === N && first(C.I, K + 'top', game, 8, `Top floor of ${short}`)) return say(game, `Floor ${N}: the top of ${H.name}`, `You climbed every flight. ${N} floors. Your legs have filed a formal complaint.`, 5200);
+    if (fl > was) say(game, `Floor ${fl}`, plan.label[fl], 2400);
+  });
+
+  // ================================================================== the open rooms
+  function furnish(q, y, k, title) {
+    const f = q.face === 'n' ? -1 : 1, zn = q.face === 'n' ? q.zb : q.za, toDoor = q.face === 'n' ? 0 : Math.PI, toFar = toDoor + Math.PI;
+    let d = q.zb - q.za; if (d > 7.6) { d = 7; Wl.X(zn + f * 7.1, q.xa, q.xb, [], { y0: y, y1: y + hU }); }
+    const at = (t) => zn + f * t, xa = q.xa, xb = q.xb, wR = xb - xa, id = `h-u${k}-${q.feat}`, I = C.I;
+    ik.lightPanel((xa + xb) / 2 + 0.6, y + hU, at(d / 2 + 0.3), 1.2, 0.6, { k: 2.6 });
+    ik.box('fabric', xa + 0.5, y + 0.002, Math.min(at(0.6), at(d - 0.5)), xb - 0.5, y + 0.012, Math.max(at(0.6), at(d - 0.5)), { color: old ? '#7a4a3a' : pick(['#4b5563', '#3f5a6b', '#5b4a6b', '#4a5d4a']), skip: 'b' });
+    const cyc = (lines, n = { i: 0 }) => () => lines[n.i++ % lines.length];
+    if (q.feat === 'office') {
+      const dxk = Math.min(xb - 0.9, Math.max(xa + 2.3, (xa + 1.9 + xb) / 2)), dt = Math.min(d - 1.0, Math.max(2.3, d - 1.3));
+      ik.desk(dxk, at(dt), toDoor, { y });
+      ik.npc(dxk, at(dt + 0.4), { y, ry: toDoor, pose: 'type', name: title, say: ['"Come in, come in. Mind the stack of ungraded midterms."', F.lec[k % F.lec.length], '"My door is always open. Figuratively. Literally, it sticks."', `"I have been at ${H.name} for nineteen years. I still get lost on floor ${k === 3 ? N : 3}."`] });
+      if (d >= 3.6) ik.shelf(dxk, at(d - 0.25), 1.6, toDoor, { y, kind: 'books', frame: old ? T.wood : '#d8d4cc' });
+      ik.chair(dxk, at(dt - 0.9), toFar, { y, color: accent });
+      ik.plant(xb - 0.4, at(0.55), { y });
+      ik.poster(xb - 0.115, y + 1.7, at(Math.max(1.4, d / 2)), 0.5, 0.65, -HP, { title: 'Ph.D.', sub: 'with distinction', colors: ['#f4ead8', '#13294b', '#13294b'] });
+      const ext = cyc(['"No."', '"Is it a medical emergency? ...Is it, though?"', '"Fine. Friday at noon. Do not tell the others."', '"You already have an extension. Go. Write."']); let n = 0;
+      ik.spot(id, dxk, at(dt - 1.15), 'Ask for an extension', (game) => { n++; say(game, title, ext(), 4200); if (n === 3) first(I, K + 'ext' + k, game, 6, 'Got an extension'); }, { y, r: 1.1 });
+    } else if (q.feat === 'lounge') {
+      const cw = Math.min(2.4, wR - 2.3), ccx = xb - 0.2 - cw / 2, mx = ccx - cw / 2 + 0.35;
+      ik.counter(ccx, at(d - 0.35), cw, toFar, { y, register: false, top: 'marble', topColor: '#e8e4dc', bodyColor: old ? T.wood : '#c9b79a' });
+      ik.boxC('metal', mx, y + 1.05, at(d - 0.4), 0.34, 0.44, 0.32, { color: '#2b2d30' }); ik.boxC('glow', mx + 0.1, y + 1.4, at(d - 0.4) - f * 0.165, 0.04, 0.04, 0.01, { color: new THREE.Color('#ff3b2f').multiplyScalar(2) });
+      if (cw > 1.4) { ik.boxC('metal', ccx + cw / 2 - 0.35, y + 1.05, at(d - 0.42), 0.48, 0.28, 0.34, { color: '#d8d8d8' }); ik.boxC('glass', ccx + cw / 2 - 0.4, y + 1.09, at(d - 0.42) - f * 0.172, 0.3, 0.2, 0.005, { color: '#222' }); }
+      const sw = Math.min(2.2, d - 3.2), sz = at(2.1 + sw / 2);
+      ik.sofa(xa + 0.5, sz, sw, HP, { y, color: accent }); ik.roundTable(xa + 1.55, sz, 0.38, { y });
+      ik.cyl('plastic', xa + 1.55, y + 0.74, sz, 0.17, 0.17, 0.02, { color: '#f4f1ea' }); for (let i = 0; i < 3; i++) ik.geo('matte', new THREE.TorusGeometry(0.045, 0.02, 6, 12), xa + 1.5 + i * 0.05, y + 0.78, sz - 0.05 + (i % 2) * 0.08, { rx: HP, color: ['#d9a35a', '#e86f9a', '#6b3d1f'][i] });
+      ik.npc(xa + 0.55, sz, { y, ry: HP, pose: 'read', name: H.type === 'admin' ? 'Staff member' : 'Grad student', say: ['I have been "almost done" with this chapter since October.', 'The coffee machine and I have an understanding. It is mostly one-sided.', 'Label your food. I will not say this twice. (I will say it every day.)'] });
+      let cups = 0;
+      ik.spot(id, mx, at(d - 1.25), 'Brew a coffee (1 acorn)', (game) => {
+        if (!pay(game, 1)) return say(game, 'Coffee machine', 'It wants one acorn. It does not take IOUs. It has been burned before.');
+        cups++; blip(game, 180, 0.5, 'sawtooth', 0.03);
+        say(game, 'Coffee machine', ['Gurgle. Hiss. A cup of something dark and strong. Grad school in liquid form.', 'Second cup. You can now hear colours.', 'Third cup. You have answered emails from 2019.', 'Fourth cup. You are vibrating at a frequency only dogs can hear.'][Math.min(3, cups - 1)]);
+        if (cups === 4) first(I, K + 'cof' + k, game, 5, 'Fully caffeinated');
+      }, { y, r: 1.1 });
+      let don = 0;
+      ik.spot(id + 'd', xa + 1.55, sz + f * 0.9, 'Take a free donut', (game) => { don++; if (don === 1 && first(I, K + 'don' + k, game, 3, 'Free food')) return say(game, 'Free donut', 'A slightly squashed sprinkle donut. Free food in a grad lounge: the rarest thing on campus.'); say(game, 'Donut box', 'Empty. Free food in this building lasts four minutes, tops.'); }, { y, r: 1.0 });
+    } else if (q.feat === 'seminar') {
+      const tw = Math.max(1.4, Math.min(wR - 3.4, 4.2)), tx = xb - 1.4 - tw / 2, tt = Math.min(d - 1.6, Math.max(2.6, d / 2 + 0.3)), nC = Math.max(2, Math.floor(tw / 0.85));
+      ik.table(tx, at(tt), tw, 1.2, { y, top: 'wood', topColor: old ? T.wood : '#d8c2a0' });
+      for (let i = 0; i < nC; i++) { const x = tx - tw / 2 + (i + 0.5) * tw / nC; ik.chair(x, at(tt - 0.95), toFar, { y, color: '#2b2d30' }); ik.chair(x, at(tt + 0.95), toDoor, { y, color: '#2b2d30' }); if (i % 2 === 0) ik.npc(x, at(tt + 0.95), { y, ry: toDoor, pose: i ? 'read' : 'sit' }); }
+      ik.whiteboard(xb - 0.115, y + 1.7, at(tt), Math.min(2.4, d - 1.2), 1.1, -HP, { lines: F.board.slice(2, 6) });
+      ik.npc(xb - 0.7, at(tt + 0.6), { y, ry: -HP, name: 'Seminar leader', say: [F.lec[0], F.lec[1], '"There are no wrong answers. There are, however, unsupported ones."'] });
+      stay(ik, id, tx, at(tt - 1.45), 'Sit in on the seminar', { y, title: title, start: 'You slip into a seat. Nobody looks up. Perfect.', quit: 'You slip out mid-sentence. The seminar leader notices. They always notice.',
+        steps: [F.lec[0], F.lec[1], '"Any questions?" (A long silence.) "...Great. See you Thursday."'], secs: 12, done: (game, I2) => { if (!first(I2, K + 'sem' + k, game, 6, 'Sat in on a seminar')) say(game, title, 'You learned something. Probably.', 3000); } });
+    } else if (q.feat === 'complab') {
+      const xs = []; for (let x = xa + 2.2; x <= xb - 0.65; x += 1.15) xs.push(x);
+      const SC = ['#3a7bd5', '#2e9e5b', '#f2f2f2', '#22243a', '#c2185b'];
+      xs.forEach((x, i) => {
+        ik.table(x, at(d - 0.42), 1.05, 0.6, { y, top: 'wood', topColor: '#d8d4cc' });
+        ik.boxC('plastic', x, y + 0.75, at(d - 0.24), 0.54, 0.36, 0.04, { color: '#141518' });
+        ik.boxC('glow', x, y + 0.77, at(d - 0.262), 0.48, 0.3, 0.006, { color: new THREE.Color(SC[(i + k) % SC.length]).multiplyScalar(1.25) });
+        ik.boxC('plastic', x, y + 0.74, at(d - 0.6), 0.44, 0.02, 0.14, { color: '#26272b' });
+        ik.officeChair(x, at(d - 1.0), toFar, { y });
+        if (i % 2 === 0 && i < xs.length - 1) ik.npc(x, at(d - 1.0), { y, ry: toFar, pose: 'type' });
+      });
+      ik.boxC('plastic', xb - 0.45, y, at(1.25), 0.6, 0.95, 0.6, { color: '#d9d9d9', collide: true }); ik.boxC('glow', xb - 0.45, y + 0.96, at(1.25), 0.3, 0.01, 0.18, { color: new THREE.Color('#7fd0ff').multiplyScalar(1.4) });
+      ik.text('PRINT', xb - 0.76, y + 0.75, at(1.25), { w: 0.4, h: 0.12, ry: -HP, bg: '#2b2d30', fg: '#ffffff' });
+      const pr = cyc(['Out of paper. In a computer lab. At 11:58 p.m.', 'It prints: 47 pages, single-sided, in colour. You needed one page.', 'Your job is stuck behind "FINAL_final_v7_REAL.pdf" (300 copies).', 'Paper jam. The printer makes a noise like a sad goose.', 'It worked. First try. Nobody will ever believe you.']); let n = 0;
+      ik.spot(id, xb - 1.35, at(1.25), 'Print your paper', (game) => { n++; blip(game, 240, 0.3, 'square', 0.03); say(game, 'Printer', pr()); if (n % 5 === 0) first(I, K + 'prn' + k, game, 4, 'The printer worked'); }, { y, r: 1.1 });
+      const xl = xs[xs.length - 1], em = cyc(['1 new message: "Reminder: the reminder about the reminder."', 'Inbox: 214 unread. You mark them all as read. Inner peace.', '"FREE PIZZA in the lounge!" Sent three hours ago. It is gone.', 'A professor replied "ok". Just "ok". What does it MEAN?']);
+      if (xl !== undefined) ik.spot(id + 'e', xl, at(d - 1.5), 'Check your email', (game) => say(game, 'Email', em()), { y, r: 1.0 });
+    } else if (q.feat === 'reading') {
+      const bw = Math.min(wR - 2.4, 5), bx = xb - 0.3 - bw / 2;
+      bookStack(ik, bx, at(d - 0.45), bw, T, y);
+      const az = at(d - 1.6);
+      ik.sofa(xb - 0.55, az, 0.95, -HP, { y, color: old ? '#5a2a22' : accent }); ik.roundTable(xb - 1.5, az, 0.35, { y, top: 'wood', topColor: T.wood });
+      ik.cyl('metal', xb - 1.45, y + 0.74, az, 0.07, 0.08, 0.02, { color: '#3a3a3a' }); ik.cyl('metal', xb - 1.45, y + 0.76, az, 0.012, 0.012, 0.36, { color: '#3a3a3a' }); ik.geo('glow', new THREE.CylinderGeometry(0.08, 0.14, 0.14, 14, 1, true), xb - 1.45, y + 1.18, az, { color: new THREE.Color('#ffe2b0').multiplyScalar(1.5) });
+      if (xb - 2.45 - 0.5 > xa + 0.2) ik.sofa(xb - 2.45, az, 0.95, HP, { y, color: old ? '#5a2a22' : accent });
+      ik.npc(xb - 0.6, az, { y, ry: -HP, pose: 'read', name: 'Reader', say: ['(whispering) This is the quietest room in the building. Keep it that way.', '(whispering) I came up here to study. I have been reading about medieval bridges for two hours.', '(whispering) Floor ' + k + '. Nobody finds this room. That is the point.'] });
+      const BK = ['"Advanced Procrastination", 3rd edition. Someone has underlined every word.', `"${fieldOf(H) === 'general' ? 'Intro to Everything' : F.course}: Solutions Manual". Pages 1 to 200 are missing. Of course they are.`, '"Corn: A Love Story". A surprisingly gripping read.', '"Squirrels of the Midwest", heavily annotated in pencil.', '"A History of Green Street in 100 Pizzas".', '"How to Talk to Your Advisor". It is the shortest book on the shelf.'];
+      let bi = 0;
+      ik.spot(id, bx, at(d - 1.25), 'Pull a book off the shelf', (game) => { say(game, 'Reading room', BK[bi++ % BK.length], 4800); if (bi === BK.length) first(I, K + 'bk' + k, game, 4, 'Bookworm'); }, { y, r: 1.0 });
+      stay(ik, id + 's', xb - 2.45, az, 'Read for a while', { y, title: 'Reading room', start: 'You sink into the armchair and open a book. The radiator ticks.', quit: 'You put the book back. Mostly where it was.', steps: ['Page 12. The chapter is about the history of the chapter.', 'Page 30. You have read the same paragraph four times. Beautifully.', 'Page 45. Is this... a nap? No. This is research.'], secs: 13,
+        done: (game, I2) => { if (!first(I2, K + 'rd' + k, game, 5, 'Read in peace')) say(game, 'Reading room', 'Another chapter down. The armchair has your shape now.', 3000); } });
+    } else if (q.feat === 'conference') {
+      const tw = Math.max(1.6, Math.min(wR - 3.2, 5)), tx = xb - 0.9 - tw / 2, tt = Math.min(d - 1.6, Math.max(2.6, d / 2 + 0.3)), nC = Math.max(2, Math.floor(tw / 0.85));
+      ik.table(tx, at(tt), tw, 1.3, { y, top: 'wood', topColor: '#6b4a2f' });
+      for (let i = 0; i < nC; i++) { const x = tx - tw / 2 + (i + 0.5) * tw / nC; ik.officeChair(x, at(tt - 1.0), toFar, { y }); ik.officeChair(x, at(tt + 1.0), toDoor, { y }); if (i === 1) ik.npc(x, at(tt + 1.0), { y, ry: toDoor, pose: 'sit' }); }
+      const hx = tx - tw / 2 - 0.6;
+      ik.boxC('leather', hx, y + 0.42, at(tt), 0.62, 0.12, 0.6, { color: '#3a1f16' }); ik.boxC('leather', hx - 0.27, y + 0.5, at(tt), 0.1, 0.85, 0.62, { color: '#3a1f16' }); ik.cyl('chrome', hx, y, at(tt), 0.03, 0.03, 0.42, { color: '#aaa' });
+      sign(ik, tx, y + 1.65, at(d - 0.02), 1.9, 1.05, toDoor, (g, w, h) => {
+        g.fillStyle = '#10141c'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffffff'; g.textAlign = 'left'; g.font = `800 ${h * 0.11}px system-ui, sans-serif`; g.fillText('DEPARTMENT MEETING', w * 0.06, h * 0.16);
+        g.font = `500 ${h * 0.075}px system-ui, sans-serif`; ['1. Parking', '2. The coffee fund (again)', '3. Who keeps taking the good chair', '4. Parking (continued)', 'AOB: there is cake'].forEach((t, i) => g.fillText(t, w * 0.08, h * (0.34 + i * 0.13)));
+      }, { bg: '#10141c', px: 384, glow: 1.1 });
+      let gc = 0;
+      ik.spot(id, hx + 0.1, at(tt - 0.8), 'Sit in the good chair', (game) => { gc++; say(game, 'The good chair', ['Real leather. It sighs when you sit. So do you.', 'It reclines. It swivels. It has seen three department chairs come and go.', '"That is the CHAIR\'s chair," someone says from the doorway. You stand up very slowly.'][Math.min(2, gc - 1)]); if (gc === 3) first(I, K + 'gc' + k, game, 4, 'Sat in the good chair'); }, { y, r: 1.0 });
+      ik.cyl('plastic', tx + tw / 4, y + 0.74, at(tt), 0.2, 0.2, 0.02, { color: '#f4f1ea' });
+      let ck = 0;
+      ik.spot(id + 'c', tx + tw / 4, at(tt - 1.5), 'Take a leftover cookie', (game) => { ck++; if (ck === 1 && first(I, K + 'ck' + k, game, 2, 'Meeting cookie')) return say(game, 'Leftover cookie', 'Oatmeal raisin, the last survivor of the meeting. It tastes of compromise.'); say(game, 'Cookie plate', 'Only crumbs. Department meetings are a battlefield.'); }, { y, r: 1.0 });
+    } else if (q.feat === 'copy') {
+      const cx = xb - 0.75;
+      ik.boxC('plastic', cx, y, at(d - 0.45), 1.1, 1.0, 0.7, { color: '#e4e4e0', collide: true }); ik.boxC('plastic', cx, y + 1.0, at(d - 0.5), 0.9, 0.08, 0.5, { color: '#cfcfca' }); ik.boxC('glow', cx + 0.35, y + 1.02, at(d - 0.75), 0.18, 0.01, 0.1, { color: new THREE.Color('#7fff9a').multiplyScalar(1.3) });
+      const cbw = Math.min(1.8, wR - 3.4);
+      if (cbw >= 0.9) {
+        const bx = xb - 1.5 - cbw / 2;
+        ik.box('wood', bx - cbw / 2, y + 0.9, at(d - 0.02), bx + cbw / 2, y + 2.0, at(d - 0.4), { color: T.wood });
+        for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) if ((i + j + k) % 3) ik.boxC('matte', bx - cbw / 2 + (i + 0.5) * cbw / 4, y + 1.0 + j * 0.35, at(d - 0.42), cbw / 4 - 0.08, 0.05, 0.02, { color: '#f4f1ea' });
+      }
+      ik.npc(cx, at(d - 1.3), { y, ry: toFar, name: 'Department secretary', say: ['I have run this department for twenty-two years. Chairs come and go. I do not.', 'Need a form? I have it. I have every form.', 'Do not touch the copier settings. It knows.'] });
+      const cp = cyc(['It copies your page. And your hand. And a fly that was not there before.', 'PAPER JAM IN TRAY 2. There is no tray 2.', 'A perfect copy. The secretary nods once. That is high praise.', '"Did you change my settings?" You did not. You are no longer sure.']); let n = 0;
+      ik.spot(id, cx - 1.0, at(d - 1.2), 'Make a copy', (game) => { n++; blip(game, 320, 0.4, 'triangle', 0.03); say(game, 'Copier', cp()); if (n === 3) first(I, K + 'cp' + k, game, 3, 'Made a copy'); }, { y, r: 1.0 });
+      const ML = cyc(['Your mailbox holds one flyer for a club that met in 2011.', 'A memo: "Please stop microwaving fish." It is not addressed to you. It is addressed to everyone.', 'A package for "Occupant". You put it back. Respectfully.', 'A thank-you card from a squirrel. (It is a drawing of a squirrel. Still counts.)']);
+      if (cbw >= 0.9) ik.spot(id + 'm', xb - 1.5 - cbw / 2, at(d - 1.0), 'Check the mailboxes', (game) => say(game, 'Mailboxes', ML()), { y, r: 1.0 });
+    } else if (q.feat === 'lab') {
+      ik.box('metal', xa + 1.9, y, at(d - 0.05), xb - 0.2, y + 0.88, at(d - 0.75), { color: '#cfd3d6', collide: true });
+      ik.box('marble', xa + 1.85, y + 0.88, at(d - 0.02), xb - 0.15, y + 0.93, at(d - 0.78), { color: '#2b2d30' });
+      for (let i = 0, x = xa + 3.0; x < xb - 0.6; x += 1.1, i++) curio(ik, disc, x, y + 0.93, at(d - 0.4), i + k);
+      const mxs = xa + 2.3;
+      ik.cyl('metal', mxs, y + 0.93, at(d - 0.55), 0.1, 0.12, 0.03, { color: '#e8e8e8' }); ik.cyl('metal', mxs, y + 0.96, at(d - 0.6), 0.02, 0.02, 0.3, { color: '#e8e8e8' }); ik.geo('metal', new THREE.CylinderGeometry(0.025, 0.03, 0.18, 10), mxs, y + 1.24, at(d - 0.52), { rx: 0.5 * f, color: '#2b2d30' });
+      ik.npc(xb - 1.2, at(d - 1.15), { y, ry: toFar, name: 'Postdoc', say: ['Do not touch anything labelled "do not touch". Or anything unlabelled.', 'Three more replicates and I can graduate. Or cry. Possibly both.', 'Science is ninety percent waiting for the machine to finish.'] });
+      ik.poster(xb - 0.115, y + 1.6, at(Math.max(1.2, d / 2 - 0.6)), 0.6, 0.85, -HP, { title: 'SAFETY', sub: 'Goggles. Always.', colors: ['#f2b134', '#c62828', '#1b1b1b'] });
+      const scope = cyc(['Cells, dividing politely, taking turns.', 'Something with a lot of legs waves at you. Probably.', 'Your own eyelash. Science is humbling.', 'Crystals like a tiny city skyline at night.']); let n = 0;
+      ik.spot(id, mxs, at(d - 1.25), 'Look through the microscope', (game) => { n++; say(game, 'Microscope', scope()); if (n === 1) first(I, K + 'scope' + k, game, 4, 'Looked closer'); }, { y, r: 1.0 });
+    } else if (q.feat === 'attic') {
+      const rx = (xa + xb) / 2;
+      fakeDoor(ik, T, rx, zn + f * (d + 0.1), -f, 'ROOF', y);
+      ik.text('ROOF ACCESS · ALARM WILL SOUND', rx, y + 2.5, at(d - 0.02), { w: 2.2, h: 0.24, ry: toDoor, bg: '#c62828', fg: '#ffffff' });
+      const CB = ['#b48a5a', '#c9a36d', '#a07a4d'];
+      for (const sx of [xa + 0.55, xb - 0.55]) { for (let j = 0; j < 3; j++) ik.boxC('matte', sx + (j % 2) * 0.05, y + j * 0.46, at(d - 0.5), 0.62, 0.45, 0.55, { color: CB[(j + k) % 3] }); ik.solidBox(sx - 0.35, Math.min(at(d - 0.8), at(d - 0.2)), sx + 0.35, Math.max(at(d - 0.8), at(d - 0.2)), y, y + 1.4); }
+      ik.table(xb - 0.75, at(Math.max(1.6, d - 1.6)), 1.0, 0.6, { y, top: 'wood', topColor: '#8a6a48' });
+      ik.boxC('plastic', xb - 0.75, y + 0.74, at(Math.max(1.6, d - 1.6)), 0.42, 0.36, 0.4, { color: '#d8d2c0' }); ik.boxC('glow', xb - 0.75, y + 0.8, at(Math.max(1.6, d - 1.6)) - f * 0.201, 0.3, 0.22, 0.004, { color: new THREE.Color('#58e08a').multiplyScalar(0.9) });
+      let bx = 0;
+      ik.spot(id, xb - 1.3, at(d - 1.0), 'Dig through the old boxes', (game, s) => {
+        bx++;
+        if (bx === 3 && first(I, K + 'gold', game, 12, 'Found the golden acorn')) { try { game.fun.sfx.fanfare('gold'); game.fun.fx.burst('spark', s.x, y + 1, s.z, 30, { speed: 3, up: 0.8 }); } catch { /* no effects */ } return say(game, 'Golden acorn!', `At the bottom of a box marked "MISC (DO NOT OPEN)": a golden acorn. The top floor of ${H.name} keeps its secrets well.`, 6000); }
+        say(game, 'Old boxes', ['Midterms from 1994. Somebody scored 104. Nobody knows how.', 'A box of overhead projector slides, and the overhead projector, and its spare bulb, still in plastic.', 'Just dust now. And a very old, very surprised spider.', 'A framed photo of this exact room, taken in 1961. The boxes were already here.'][bx === 3 ? 2 : (bx - 1) % 4]);
+      }, { y, r: 1.1 });
+      let rf = 0;
+      ik.spot(id + 'r', rx, at(d - 0.9), 'Push the roof door', (game) => { rf++; say(game, 'Roof door', ['The sign says an alarm will sound. You believe the sign.', 'You push the bar halfway. Your heart rate doubles. You let go.', 'You decide the view is better from the window anyway. Wise.'][Math.min(2, rf - 1)]); if (rf === 3) first(I, K + 'roof', game, 3, 'Respected the alarm'); }, { y, r: 1.0 });
+    }
   }
 }
 
@@ -847,8 +1315,9 @@ function commons(ik, H, T, C, R) {
 function greatRoom(ik, H, T, o = {}) {
   const W = clamp(H.width || 26, o.minW || 20, o.maxW || 34), D = clamp(H.depth || 20, o.minD || 18, o.maxD || 28), two = (H.floors || 1) > 1 && o.gallery !== false;
   const x0 = -W / 2, x1 = W / 2, y1 = 3.6, h = two ? 7.0 : (o.h || 4.6), gz = D - 5.5, Wl = mkWalls(ik, T);
+  const N = clamp(H.floors | 0, 1, 8), up = two && N >= 3 && o.stack !== false;   // offices stacked over the hall
   ik.floor(o.floor || T.floor, x0, 0, x1, D, 0, { color: o.floorC }); ik.floorZone([[x0, -0.05], [x1, -0.05], [x1, 0.05], [x0, 0.05]], 0);
-  ik.ceiling(o.ceil || 'ceiling', x0, 0, x1, D, h, { color: o.ceilC || T.ceilC });
+  if (!up) ik.ceiling(o.ceil || 'ceiling', x0, 0, x1, D, h, { color: o.ceilC || T.ceilC });
   const wy = { y0: 0.9, y1: Math.min(h - 0.8, 3.0) }, win = o.windows !== false, glass = o.glass;
   const nWin = Math.max(1, Math.floor((W / 2 - 2.5) / 3.2));
   const sOps = [{ x: 0, w: 1.8, y1: 2.4 }]; if (win) for (let i = 0; i < nWin; i++) for (const sd of [-1, 1]) sOps.push({ x: sd * (2.9 + i * 3.2), w: 2.2, ...wy, glass });
@@ -861,8 +1330,11 @@ function greatRoom(ik, H, T, o = {}) {
     ik.floor(T.old ? 'oak' : 'carpet', x0, gz, x1, D, y1, { thick: 0.3, skip: 'b', color: T.roomFloorC }); ik.ceiling('ceiling', x0, gz, x1, D, y1 - 0.3, { stop: false, color: T.ceilC });
     ik.stairs(x1 - 1.9, gz - 6.4, x1 - 0.1, gz, 0, y1, '+z', { mat: T.old ? 'terrazzo' : 'concrete', rail: 'left' });
     ik.solidBox(x1 - 2.06, gz - 5.5, x1 - 1.9, gz, 0, y1 + 1.05);
-    ik.railing(x0, gz, x1 - 2.0, gz, y1, { glass: !T.old });
+    ik.railing(x0, gz, x1 - (up ? 3.8 : 2.0), gz, y1, { glass: !T.old });
     for (let x = x0 + 4; x < x1 - 3; x += 6) ik.box(T.old ? 'marble' : 'concrete', x - 0.2, 0, gz - 0.05, x + 0.2, y1 - 0.3, gz + 0.35, { color: T.old ? '#e9e2d2' : '#b9b6ae', collide: true });
+    // more storeys: the next flight starts at the gallery beside this one and climbs back toward the front
+    if (up) ik.__stack = { N, x0, x1, D, Y2: y1, Y3: h + 0.3, hS: 3.5, ax0: x1 - 3.7, ax1: x1 - 2.1, bx0: x1 - 1.9, bx1: x1 - 0.1, cz0: gz - 6.4, cz1: gz,
+      ux0: x1 - 8.8, ux1: x1, uz0: gz - 8, zcA: gz, zcB: gz + 2.6, divY0: y1, sign2: false };
   }
   return { W, D, x0, x1, h, two, y1, gz, Wl };
 }
@@ -1238,7 +1710,7 @@ function health(ik, H, T, C) {
 
 // ---------------------------------------------------------------------------------------------- gym
 function gym(ik, H, T, C) {
-  const S = greatRoom(ik, H, T, { floor: 'oak', floorC: '#e3c79a', h: 7.5, minW: 24, minD: 22 }), { x0, x1, D, two, gz, y1 } = S, K = C.K, zb = two ? gz : D, zm = (2.5 + zb) / 2;
+  const S = greatRoom(ik, H, T, { floor: 'oak', floorC: '#e3c79a', h: 7.5, minW: 24, minD: 22, stack: false }), { x0, x1, D, two, gz, y1 } = S, K = C.K, zb = two ? gz : D, zm = (2.5 + zb) / 2;
   nameSign(ik, H, T, S); lightRoom(ik, T, S, 7); lamps(ik, T, x0, 1, x1, zb, S.h, 3, 2, { panel: true, w: 1.8 });
   // court lines and the hoop on the right-hand wall
   const ln = (xa, za, xb, zbb) => ik.box('paint', xa, 0.003, za, xb, 0.007, zbb, { color: '#13294b' });
@@ -1289,7 +1761,7 @@ function gym(ik, H, T, C) {
 
 // ---------------------------------------------------------------------------------------------- chapel
 function chapel(ik, H, T, C) {
-  const S = greatRoom(ik, H, T, { floor: T.old ? 'oak' : 'terrazzo', windows: false, h: 8, minW: 20, maxW: 26, minD: 22, wallC: '#ece3d0' }), { x0, x1, D, two, gz, y1 } = S, K = C.K, zb = two ? gz : D, zm = (3 + zb) / 2;
+  const S = greatRoom(ik, H, T, { floor: T.old ? 'oak' : 'terrazzo', windows: false, h: 8, minW: 20, maxW: 26, minD: 22, wallC: '#ece3d0', stack: false }), { x0, x1, D, two, gz, y1 } = S, K = C.K, zb = two ? gz : D, zm = (3 + zb) / 2;
   ik.ambient = { sky: '#ffe2b8', ground: '#5a4a3a', k: 0.5, env: 0.4 }; ik.keyK = 0.12;
   ik.light(x0 + 3, 3.4, zm, { color: '#ffd9a0', k: 6, dist: 15 }); ik.light(0, 4, zm, { color: '#ffe2b8', k: 6, dist: 18 }); ik.light(x1 - 4, 3.6, 4, { color: '#ffd9a0', k: 4, dist: 14 }); if (two) ik.light(0, y1 + 2.4, D - 2.6, { color: '#ffd9a0', k: 5, dist: 12 });
   for (let z = 4; z < zb; z += 4.5) for (const x of [-3.5, 3.5]) ik.pendant(x, S.h, z, { drop: 3.2, r: 0.3, shade: '#3a2a1c', bulb: '#ffd08a', k: 4 });

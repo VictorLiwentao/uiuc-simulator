@@ -745,6 +745,7 @@ function greek(ik, ctx, H) {
   const PAL = soro ? pick([{ wall: '#f1e6e4', wall2: '#e9dfe6', accent: '#b5456a', dark: '#2a2f4a', wood: '#a57850', sofa: '#c98a9b' }, { wall: '#eef0e8', wall2: '#e3ebe4', accent: '#2f6b5a', dark: '#1f3d36', wood: '#b08458', sofa: '#7fa896' }, { wall: '#f2ecdc', wall2: '#ebe4f0', accent: '#6a4c93', dark: '#2d2545', wood: '#a57850', sofa: '#a08cc0' }])
     : pick([{ wall: '#e9e1d2', wall2: '#e2dccb', accent: '#7a1f2b', dark: '#2a1a1a', wood: '#96683f', sofa: '#a04a3e' }, { wall: '#e6e8e2', wall2: '#dde3dc', accent: '#1f4d3a', dark: '#16261f', wood: '#96683f', sofa: '#4f8068' }, { wall: '#e4e7ec', wall2: '#dbe0e8', accent: '#1f3a6b', dark: '#141f33', wood: '#a57850', sofa: '#4a69a8' }]);
   const GH = 3.3, Y1 = 3.7, CH = 2.8, YB = -3.0, year = 2019 + Math.floor(r() * 7);
+  const NG = clamp(H.floors | 0, 2, 4), FH = CH + 0.3, YG = (k) => Y1 + (k - 2) * FH;   // every storey of the house, up a stair tower
   const members = NAMES.slice().sort(() => r() - 0.5);
   const AMB = { sky: '#fff1dc', ground: '#6b5d4c', k: 0.62, env: 0.6 };
   ik.ambient = AMB;
@@ -822,7 +823,7 @@ function greek(ik, ctx, H) {
   // ================================================================== upstairs hall and a bedroom
   ik.floorZone([[-4.2, 9.95], [4.2, 9.95], [4.2, 12.75], [-4.2, 12.75]], Y1);
   const up = { y: Y1, h: CH, walls: 'plaster', wallColor: PAL.wall, ceil: 'ceiling', slab: 0.3 };
-  rm(ik, -4, 10.2, 4, 12.4, { ...up, noWalls: 's', floor: 'oak', doors: { n: [[-2.7, -1.7, 2.1]] } });
+  rm(ik, -4, 10.2, 4, 12.4, { ...up, noWalls: 's', floor: 'oak', doors: { n: [[-2.7, -1.7, 2.1]], ...(NG >= 3 ? { w: [[10.4, 12.2, 2.2]] } : {}) } });
   ik.box('fabric', -3.6, Y1, 10.7, 3.6, Y1 + 0.012, 11.9, { color: PAL.accent });
   closedDoor(ik, 2.2, 12.4, -1, Y1, { color: PAL.wood, frame: '#efe9dd', decor: { num: 'PRES', names: [members[2]], shape: 2, colors: ['#e3c36a', PAL.accent], ink: '#111', ink2: '#a01313', tilt: 0.03, note: soro ? 'big/little reveal Thursday!!' : 'house cleanup Saturday. yes, you.', note2: '' } });
   closedDoor(ik, 0.4, 12.4, -1, Y1, { color: PAL.wood, frame: '#efe9dd', decor: { num: '2B', names: [members[3], members[4]], shape: soro ? 1 : 0, colors: [PAL.accent, PAL.dark], ink: '#0d2f8f', ink2: '#111', tilt: -0.04, note: 'do not wake before noon', note2: '(or after)' } });
@@ -835,6 +836,119 @@ function greek(ik, ctx, H) {
   const fairy = stringLights(ik, [[-3.97, Y1 + 2.45, 12.7], [-3.97, Y1 + 2.45, 17.37], [0.47, Y1 + 2.45, 17.37], [0.47, Y1 + 2.45, 12.7]], { colors: soro ? ['#ffd27a', '#ffb3c7', '#fff1dc'] : ['#ffd27a', '#7ad1ff', '#ff8a5c'] });
   ik.spot('greek-paddle', -3.2, 13.6, 'Read the paddle', (g) => { toast(g, 'Big / Little paddle', `"To ${members[3]}, love your big, ${members[5]}." There is glitter on it. There is glitter on everything in this room. There will be glitter here in a hundred years.`, 5600); once(g, I, 'greek.paddle', 5, 'Found the paddle'); }, { r: 1.0, y: Y1 });
   ik.spot('greek-fairy', -1.8, 15.9, 'Flip the string lights', (g) => { fairy.set(!fairy.on); blip(g, fairy.on ? 1200 : 700, 0.05, 'square', 0.05); }, { r: 0.8, y: Y1 });
+
+  // ================================================================== the storeys above: a stair tower off the upstairs hall
+  const UPL = {}, FLN = { 3: ['Quiet floor', 'Study room on the left. The bathroom line on the right.'], 4: ['The cold dorm', 'Bunks, open windows in December, and the attic boxes.'] };
+  let upK = null;
+  if (NG >= 3) {
+    const SA = 5.2, SB = 8.2, SX1 = 9.6, ZA = 10.2, ZM = 12.0, ZB = 13.8, hm = FH / 2, topG = YG(NG) + CH;
+    const st = { mat: 'wood', color: PAL.wood, railMat: 'wood', under: 0.38 };
+    const wl = (x0, z0, x1, z1, o = {}) => ik.wall('plaster', x0, z0, x1, z1, Y1, topG, { color: PAL.wall, ...o });
+    wl(4.0, ZA - 0.1, SX1 + 0.2, ZA - 0.1); wl(4.0, ZB + 0.1, SX1 + 0.2, ZB + 0.1); wl(4.1, 12.5, 4.1, ZB + 0.1);
+    wl(SX1 + 0.1, ZA - 0.1, SX1 + 0.1, ZB + 0.1, { window: 'window', openings: Array.from({ length: NG - 2 }, (_, i) => ({ at: 1.0, w: 1.8, y0: YG(i + 2) + hm + 0.9, y1: YG(i + 2) + hm + 2.3 })) });
+    for (let k = 2; k < NG; k++) ik.box('plaster', 4.0, YG(k) + CH, ZA - 0.2, 4.2, YG(k + 1), 12.5, { color: PAL.wall });   // between the corridor walls
+    ik.ceiling('ceiling', 4.0, ZA, SX1, ZB, topG);
+    // up a half flight along the outside wall, turn on the landing, up the other half: on every storey
+    for (let k = 2; k < NG; k++) {
+      const y = YG(k);
+      ik.stairs(SA, ZA + 0.1, SB, ZM - 0.08, y, y + hm, '+x', { ...st, rail: 'left' });
+      ik.floor('oak', SB, ZA + 0.1, SX1, ZB - 0.1, y + hm, { thick: 0.16, color: PAL.wood });
+      ik.stairs(SA, ZM + 0.08, SB, ZB - 0.1, y + hm, YG(k + 1), '-x', { ...st, rail: 'right' });
+      ik.lightPanel(SB + 0.7, k + 1 < NG ? YG(k + 1) + hm - 0.17 : topG - 0.01, ZM, 0.45, 0.45, { k: 2.0 });
+    }
+    ik.box('plaster', SA, Y1, ZM - 0.08, SB, YG(NG) + 1.0, ZM + 0.08, { color: PAL.wall, collide: true });
+    ik.box('wood', SA - 0.03, YG(NG) + 1.0, ZM - 0.11, SB + 0.03, YG(NG) + 1.05, ZM + 0.11, { color: PAL.wood });
+    ik.box('plaster', SA - 0.06, Y1, ZM + 0.08, SA + 0.06, Y1 + 2.55, ZB - 0.1, { color: PAL.wall2 }); ik.solidBox(SA - 0.15, ZM, SA + 0.15, ZB, Y1, Y1 + 1.3);   // under the stairs
+    for (let k = 2; k <= NG; k++) {
+      ik.floor('oak', 3.95, ZA, SA, ZB, YG(k), { thick: k > 2 ? 0.3 : 0, color: PAL.wood });
+      sign(ik, String(k), 4.215, YG(k) + 1.7, 13.2, 0.44, 0.44, PI / 2, { bg: PAL.accent, fg: '#ffffff', font: SERIF });
+    }
+    ik.railing(SA + 0.05, ZA + 0.1, SA + 0.05, ZM - 0.08, YG(NG), { glass: false, mat: 'wood' });
+    sign(ik, `FLOORS 3${NG > 3 ? '–' + NG : ''} ↑`, 3.985, Y1 + 2.48, 11.3, 1.5, 0.26, -PI / 2, { bg: PAL.dark, fg: '#e3c36a' });
+
+    const DN = ['quiet hours start at 10. we mean it', 'borrowed your charger. sorry. not sorry', 'formal date: still looking', 'LOST: one (1) letter jacket', 'nap in progress', 'knock 3x for snacks', 'do NOT ring the dinner bell at 3 am', 'chapter at 6. bring a snack', 'who ate my leftovers. i know.', 'philanthropy pancakes sun 9am!'];
+    for (let k = 3; k <= NG; k++) {
+      const y = YG(k), U = { y, h: CH, walls: 'plaster', wallColor: PAL.wall, ceil: 'ceiling', slab: 0.3 }, cold = k === 4;
+      rm(ik, -4, 10.2, 4, 12.4, { ...U, floor: 'oak', doors: { n: [[-2.7, -1.7, 2.1], [1.6, 2.6, 2.1]], w: [[10.4, 12.2, 2.2]] }, windows: { e: [[10.7, 11.9, 0.9, 2.2]] } });
+      ik.box('fabric', -3.6, y, 10.7, 3.6, y + 0.012, 11.9, { color: k % 2 ? PAL.dark : PAL.accent });
+      for (const x of [-2, 2]) ik.lightPanel(x, y + CH - 0.01, 11.3, 0.5, 0.5, { k: 2.0 });
+      [-2.6, -0.2, 2.2].forEach((x, i) => { const m = (k * 5 + i * 2) % members.length;
+        closedDoor(ik, x, 10.2, 1, y, { color: PAL.wood, frame: '#efe9dd', decor: { num: `${k}${'ABC'[i]}`, names: [members[m], members[(m + 1) % members.length]], shape: (k + i) % 4, colors: [PAL.accent, PAL.dark], ink: '#111', ink2: '#a01313', tilt: (i - 1) * 0.04, note: DN[(k * 3 + i) % DN.length], note2: '' } }); });
+      ik.plant(3.6, 12.0, { y, s: 0.9 });
+      UPL[k] = [[0, y + 2.5, 11.3, 4, 9, '#fff1dc'], [-1.8, y + 2.4, 15, 5, 8, cold ? '#d6e6ff' : '#fff1dc'], [2.3, y + 2.4, 15, 4, 7, '#fff1dc'], [6.9, y + 2.6, 12, 4, 8, '#fff1dc'], [8.9, y + hm + 2.2, 12, 3, 6, '#fff1dc']];
+      if (!cold) {
+        ik.npc(1.0, 11.4, { y, ry: -PI / 2, name: members[9], say: ['Quiet floor. Whisper, or the study room comes for you.', 'The bathroom line moves faster if you bring a towel and look hopeful.', `Floor ${k}. The good wifi is in the study room.`] });
+        // ---- the study room
+        rm(ik, -4, 12.6, 0.5, 17.4, { ...U, noWalls: 's', floor: 'carpet', floorColor: soro ? '#9a8a9e' : '#4f5966', wallColor: PAL.wall2, windows: { n: [[-2.9, -0.9, 0.9, 2.2]] } });
+        ik.lightPanel(-1.8, y + CH - 0.01, 15, 0.7, 0.7, { k: 2.2 });
+        ik.desk(-3.1, 16.95, 0, { y, w: 1.3, d: 0.6 }); ik.desk(-0.6, 16.95, 0, { y, w: 1.3, d: 0.6 });
+        ik.table(-1.7, 14.4, 2.2, 1.0, { y, top: 'wood', topColor: '#c9b79a' });
+        for (const [cx, cz, ry] of [[-2.4, 13.75, 0], [-1.0, 13.75, 0], [-2.4, 15.05, PI], [-1.0, 15.05, PI]]) ik.chair(cx, cz, ry, { y, mat: 'wood', color: PAL.wood });
+        for (let b = 0; b < 5; b++) ik.boxC('plastic', -2.5 + b * 0.38, y + 0.74, 14.3 + (b % 2) * 0.2, 0.22, 0.04 + (b % 3) * 0.02, 0.3, { ry: b * 0.4, color: ['#7a1f2b', '#13294b', '#2f5d3a', '#c9a35c', '#e8632a'][b] });
+        ik.shelf(-3.76, 14.4, 1.8, PI / 2, { y, kind: 'books', h: 1.9 });
+        panel(ik, 0.485, y + 1.55, 15.0, 2.2, 1.1, -PI / 2, (g, W, Hh) => { g.fillStyle = '#fbfbf8'; g.fillRect(0, 0, W, Hh); g.textAlign = 'center';
+          g.fillStyle = '#c62828'; g.font = `800 ${Hh * 0.17}px ${MARK}`; g.fillText('QUIET HOURS', W / 2, Hh * 0.2);
+          g.fillStyle = '#1f3a6b'; g.font = `600 ${Hh * 0.085}px ${MARK}`; g.fillText('finals week: 24/7. yes, even you.', W / 2, Hh * 0.4);
+          g.fillStyle = '#26282c'; g.font = `600 ${Hh * 0.075}px ${MARK}`; g.fillText('∫ 1/x dx = ln|x| + C   (DO NOT FORGET THE C)', W / 2, Hh * 0.6); g.fillText(`study buddies: ${members[7]} + ${members[8]}`, W / 2, Hh * 0.76);
+          g.fillStyle = PAL.accent; g.fillText('♥ coffee ♥', W / 2, Hh * 0.9); }, { px: 360 });
+        ik.npc(-2.4, 15.05, { y, pose: 'read', ry: PI, name: members[7], say: ['Shh. Midterm tomorrow. Quiz me if you want to help.', 'I have read this page nine times. It is still a page.'] });
+        const CARDS = ['"Mitochondria?" "The powerhouse of the cell." They nod gravely, like it is news.', '"Integral of 1/x?" "ln|x| plus C." "You forgot the C last time." "I will never forget the C again."', '"Define opportunity cost." "This. Right now. Quizzing you instead of napping."', '"Which bus goes to the ARC?" That is not on the exam. You argue about it for ten minutes anyway.', `"Last card. What is the best house on campus?" "${name}." Correct. Full marks.`];
+        let fc = 0;
+        ik.spot('greek-flash', -0.4, 13.6, `Quiz ${members[7]} with flashcards`, (g) => { toast(g, `Flashcards ${fc % CARDS.length + 1}/${CARDS.length}`, CARDS[fc % CARDS.length], 5200); fc++; blip(g, 880, 0.05, 'triangle', 0.05); if (fc === CARDS.length) once(g, I, 'greek.flash', 6, 'Study buddy'); }, { r: 1.1, y });
+        let sd = 0;
+        ik.spot('greek-snack', -0.6, 16.3, 'Open the snack drawer', (g) => { sd++; if (sd === 1) { toast(g, 'Snack drawer', 'One granola bar, slightly crushed, under a note: "FOR FINALS ONLY". It is not finals. You eat it anyway.'); give(g, 1, 'Granola bar'); } else toast(g, 'Snack drawer', any(['Empty, except for crumbs and a very old fortune cookie: "You will study soon."', 'A sticky note: "WHO ATE THE GRANOLA BAR". You close the drawer quietly.', 'Three loose coffee beans. Somebody was desperate.'])); }, { r: 0.9, y });
+        // ---- the bathroom (there is always a line)
+        rm(ik, 0.7, 12.6, 4, 17.4, { ...U, noWalls: 'sew', floor: 'tile', floorColor: '#e9ecef', wallColor: '#e8eef0', windows: { n: [[1.2, 2.0, 1.6, 2.3]] } });
+        ik.wall('plaster', 4.1, ZB + 0.1, 4.1, 17.5, y, y + CH, { color: '#e8eef0' });
+        ik.lightPanel(2.3, y + CH - 0.01, 14.6, 0.6, 0.6, { k: 2.2 });
+        ik.box('tile', 0.7, y, 13.0, 4.0, y + 1.2, 13.02, { color: '#d7e3e8', skip: 'tb' });
+        ik.box('wood', 0.72, y, 13.05, 1.25, y + 0.82, 15.35, { color: PAL.wood, collide: true }); ik.box('marble', 0.7, y + 0.82, 13.0, 1.32, y + 0.88, 15.4, { color: '#f0f0ec' });
+        for (const z of [13.7, 14.7]) { ik.cyl('chrome', 1.0, y + 0.885, z, 0.17, 0.14, 0.01, { color: '#dfe3e6', seg: 16 }); ik.tube('chrome', [0.78, y + 0.88, z], [0.78, y + 1.08, z], 0.015, 6); ik.tube('chrome', [0.78, y + 1.08, z], [0.92, y + 1.08, z], 0.012, 6); }
+        ik.box('chrome', 0.7, y + 1.15, 13.05, 0.715, y + 2.1, 15.35, { color: '#e9eef3' });
+        ik.geo('plastic', new THREE.SphereGeometry(0.05, 10, 8), 1.15, y + 0.93, 15.15, { color: '#ffd23b' }); ik.geo('plastic', new THREE.SphereGeometry(0.032, 8, 6), 1.15, y + 0.99, 15.1, { color: '#ffd23b' });
+        ik.box('tile', 2.3, y, 15.7, 2.36, y + 2.1, 17.4, { color: '#dfe7ea', collide: true });
+        ik.box('fabric', 0.75, y + 0.25, 15.66, 2.3, y + 2.0, 15.7, { color: PAL.accent }); ik.box('fabric', 2.36, y + 0.25, 15.66, 3.98, y + 2.0, 15.7, { color: '#cfe3ef' });
+        ik.tube('chrome', [0.72, y + 2.02, 15.68], [3.98, y + 2.02, 15.68], 0.012, 6); ik.solidBox(0.7, 15.6, 4.0, 17.4, y, y + 2.1);
+        for (let t = 0; t < 3; t++) ik.box('fabric', 3.94, y + 1.05, 13.3 + t * 0.55, 4.0, y + 1.65, 13.7 + t * 0.55, { color: [PAL.accent, '#f4ead8', PAL.sofa][t] });
+        let sh = 0;
+        ik.spot('greek-shower', 2.6, 15.0, 'Wait for a shower', (g) => { sh++;
+          if (sh === 1) toast(g, 'Occupied', 'Somebody is singing the fight song in there. Badly. With feeling.');
+          else if (sh === 2) toast(g, 'Still occupied', 'The singing has reached the key change. There is no key change in the fight song.');
+          else if (sh === 3) { toast(g, 'Free!', 'The hot water lasts eleven glorious seconds. Worth every one.'); bell(g, 990, 0.12); once(g, I, 'greek.shower', 5, 'Got a hot shower'); }
+          else toast(g, 'Shower', any(['Cold. Of course it is cold.', 'Occupied again. The line is a way of life up here.'])); }, { r: 1.0, y });
+        ik.spot('greek-mirror', 1.6, 14.2, 'Wipe the fogged mirror', (g) => { toast(g, 'Fogged mirror', `Somebody wrote in the steam: ${any(['"YOU GOT THIS :)"', `"${LT.glyphs} > everyone"`, '"call your mom"', '"who keeps using my shampoo"'])}`); once(g, I, 'greek.mirror', 3, 'Mirror message'); }, { r: 0.9, y });
+      } else {
+        // ---- the cold dorm: bunks, windows open all winter, everyone asleep
+        rm(ik, -4, 12.6, 0.5, 17.4, { ...U, noWalls: 's', floor: 'oak', wallColor: '#e6ecf2', windows: { e: [[13.0, 14.6, 0.9, 2.3]] } });
+        ik.pendant(-1.8, y + CH, 14.2, { drop: 0.6, r: 0.16, shade: '#cfd8e0', k: 3 });
+        ik.box('plaster', -4.0, y + 0.9, 13.0, -3.8, y + 0.96, 14.6, { color: '#ffffff' });
+        [-3.3, -1.75, -0.2].forEach((x, i) => { const du = [PAL.accent, PAL.dark, PAL.sofa][i];
+          bed(ik, x, 16.35, 0.95, PI, { y, duvet: du, frame: PAL.wood }); loftBed(ik, x - 0.5, 15.3, x + 0.5, 17.35, y, { duvet: i === 1 ? PAL.accent : PAL.dark, frame: PAL.wood, open: 'x0' });
+          if (i !== 2) ik.boxC('fabric', x, y + 0.6, 16.0, 0.55, 0.22, 1.2, { color: du }); });
+        sign(ik, 'COLD DORM  ·  WHISPER', -1.75, y + 2.45, 12.62, 2.2, 0.3, 0, { bg: '#1d2a3a', fg: '#cfe3ff' });
+        ik.npc(-2.8, 13.4, { y, ry: PI / 2, name: members[10], say: ['Welcome to the cold dorm. It is cold. That is the whole name.', 'Nobody has closed that window since 1962. Please do not be the one.'] });
+        let cw = 0;
+        ik.spot('greek-coldwin', -3.4, 13.8, 'Close the window', (g) => { cw++; toast(g, 'Cold dorm', cw === 1 ? 'A voice from under a blanket: "Tradition." You leave it cracked open.' : any(['You touch the window. Three people hiss at you in their sleep.', 'Snow drifts onto the sill. Somebody sighs happily.'])); once(g, I, 'greek.coldwin', 2, 'Respected the cold dorm'); }, { r: 1.0, y });
+        ik.spot('greek-nap', -1.75, 14.8, 'Take a nap in a bunk', (g) => { toast(g, 'Power nap', any(['You sleep eleven minutes. It feels like a full night. The cold air is doing something.', 'You wake up with somebody else\'s blanket and no regrets.', 'zzz... You dream about the dinner bell. You wake up. It was the dinner bell.']), 4600); once(g, I, 'greek.nap', 5, 'Napped in the cold dorm'); }, { r: 1.1, y });
+        // ---- storage: forty years of formals in boxes
+        rm(ik, 0.7, 12.6, 4, 17.4, { ...U, noWalls: 'sew', floor: 'oak', floorColor: '#8a6a4a', wallColor: '#d9cfbf', ceilColor: '#bfb4a2' });
+        ik.wall('plaster', 4.1, ZB + 0.1, 4.1, 17.5, y, y + CH, { color: '#d9cfbf' });
+        ik.pendant(2.3, y + CH, 15.0, { drop: 0.7, r: 0.12, shade: '#3a3a3a', k: 2 });
+        ik.shelf(3.77, 15.4, 2.6, -PI / 2, { y, kind: 'boxes', h: 2.0 });
+        for (const [bx, bz, bh, ry] of [[1.2, 16.9, 0.5, 0.1], [1.25, 16.85, 0.4, -0.2], [2.0, 17.0, 0.45, 0.3], [1.1, 15.9, 0.35, 0]]) ik.boxC('plastic', bx, y + (bz === 16.85 ? 0.5 : 0), bz, 0.6, bh, 0.5, { ry, color: ['#b48a5a', '#c9a36d', '#a07a4d'][Math.floor(bx * 3) % 3] });
+        ik.solidBox(0.8, 15.6, 2.4, 17.4, y, y + 1.0);
+        ik.tube('chrome', [2.6, y + 1.6, 16.95], [3.5, y + 1.6, 16.95], 0.015, 6);
+        for (let gmt = 0; gmt < 6; gmt++) ik.box('fabric', 2.65 + gmt * 0.14, y + 0.7, 16.75, 2.75 + gmt * 0.14, y + 1.58, 17.15, { color: [PAL.accent, '#1c1c1f', '#e3c36a', PAL.sofa, '#13294b', '#f4ead8'][gmt] });
+        const old = new THREE.Mesh(new THREE.IcosahedronGeometry(0.18, 1), new THREE.MeshStandardMaterial({ color: '#9aa0a8', metalness: 0.8, roughness: 0.5, flatShading: true })); old.position.set(1.25, y + 0.68, 16.85 + 0.0); ik.root.add(old);
+        panel(ik, 0.72, y + 1.35, 14.4, 1.6, 1.0, PI / 2, (g, W, Hh) => drawComposite(g, W, Hh, { seed: (H.seed | 0) + 78, soro, glyphs: LT.glyphs, words: LT.words, year: 1978, accent: '#8a6a3a' }), { px: 300 });
+        const DIG = ['Forty plastic champagne flutes, one of them glued to a tiara.', 'A banner: "FORMAL 2009: A NIGHT IN PARIS". The Eiffel Tower is made of foil and hope.', 'At the very bottom, wrapped in a sash: the old chapter gavel, missing for years. Somebody downstairs is going to cry.'];
+        let dg = 0;
+        ik.spot('greek-boxes', 2.0, 15.0, 'Dig through the formal boxes', (g) => { const t = DIG[Math.min(dg, 2)]; dg++; toast(g, dg >= 3 ? 'The lost gavel!' : 'Formal boxes', dg > 3 ? 'Nothing but tinsel now. So much tinsel.' : t, 5200);
+          if (dg === 3) { bell(g, 1180, 0.18); once(g, I, 'greek.oldgavel', 10, 'Found the lost gavel'); } }, { r: 1.0, y });
+        ik.spot('greek-oldcomp', 1.3, 14.3, 'Study the 1978 composite', (g) => { toast(g, `${LT.words}, 1978`, soro ? 'Feathered hair as far as the eye can see. One person is clearly wearing a sleeping bag as a dress.' : 'Every single person has the same moustache. Including, somehow, the house dog.'); once(g, I, 'greek.oldcomp', 3, 'Old composite'); }, { r: 0.9, y });
+      }
+    }
+  }
 
   // ================================================================== the basement social room
   ik.floor('oak', 1.8, 10.2, 3.6, 10.95, 0);
@@ -901,11 +1015,17 @@ function greek(ik, ctx, H) {
     0: [[0, 4.6, 3, 8, 14, '#fff1dc'], [8, 2.9, 5, 6, 11, '#fff1dc'], [-8, 2.9, 5, 6, 11, '#fff1dc'], [10.5, 0.9, 3.8, 3, 5, '#ff8a3a'], [0, Y1 + 2.4, 11.3, 5, 8, '#fff1dc'], [-1.8, Y1 + 2.4, 15, 5, 8, '#fff1dc'], [2.7, 2.6, 12.5, 4, 8, '#fff1dc']],
     b: [[-2.2, YB + 2.4, 20.8, 7, 12, '#fff1dc'], [4.5, YB + 2.4, 20, 5, 10, '#fff1dc'], [2.7, YB + 2.4, 17, 4, 8, '#fff1dc'], [-5.5, YB + 2.4, 18, 4, 8, '#fff1dc']],
   };
+  for (const k in UPL) LG['u' + k] = UPL[k];
+  if (NG >= 3) LG[0].push([6.9, Y1 + 2.6, 12, 4, 8, '#fff1dc']);
+  const upOf = (py) => clamp(Math.floor((py - Y1 + 0.6) / FH) + 2, 3, NG);
   const setLights = (k, c1, c2) => { ik.lights.length = 0; LG[k].forEach(([x, y, z, kk, d, c], i) => ik.light(x, y, z, { k: c1 ? kk * 1.5 : kk, dist: d, color: c1 ? (i % 2 ? c2 : c1) : c })); };
   setLights(0);
   let zone = 0;
   ik.onUpdate((dt, t, g, it) => {
-    const P = g.player, [px, pz] = localOf(it, P), py = P.pos.y, z = py < -1.4 ? 'b' : 0;
+    const P = g.player, [px, pz] = localOf(it, P), py = P.pos.y, z = py < -1.4 ? 'b' : NG >= 3 && py > Y1 + FH - 0.6 ? 'u' + upOf(py) : 0;
+    if (NG >= 3) { const kf = py > Y1 + FH - 0.6 ? upOf(py) : py > Y1 - 0.6 ? 2 : py < -1.4 ? 0 : 1;
+      if (kf !== upK) { const was = upK; upK = kf; if (was !== null && kf >= 3 && kf > was) { const [t1, t2] = FLN[kf] || ['', ''];
+        if (kf === NG && once(g, I, `greek.top:${H.seed | 0}`, 4, `Top floor of ${name}`)) toast(g, `Floor ${kf}: the top`, `${t1}. ${t2}`, 3800); else toast(g, `Floor ${kf} · ${t1}`, t2, 2600); } } }
     flames.forEach((f, k) => { f.scale.y = 0.8 + 0.35 * Math.sin(t * (9 + k * 2.3) + k); f.position.y = 0.2 + 0.25 * f.scale.y; });
     const want = party.forced ?? isNight();
     let relight = false;

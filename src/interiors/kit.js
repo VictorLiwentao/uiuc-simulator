@@ -297,9 +297,9 @@ export class InteriorKit {
     const len = alongZ ? z1 - z0 : x1 - x0;
     for (let i = 0; i < n; i++) {
       const a = len * i / n, b = len * (i + 1) / n, top = y0 + (y1 - y0) * (i + 1) / n;
-      const lo = neg ? len - b : a, hi = neg ? len - a : b;
-      if (alongZ) this.box(m, x0, y0, z0 + lo, x1, top, z0 + hi, { color: o.color });
-      else this.box(m, x0 + lo, y0, z0, x0 + hi, top, z1, { color: o.color });
+      const lo = neg ? len - b : a, hi = neg ? len - a : b, yb = o.under ? Math.max(y0, top - o.under) : y0;   // under: a stair slab, not a solid wedge (room beneath)
+      if (alongZ) this.box(m, x0, yb, z0 + lo, x1, top, z0 + hi, { color: o.color });
+      else this.box(m, x0 + lo, yb, z0, x0 + hi, top, z1, { color: o.color });
     }
     this.ramps.push({ x0, z0, x1, z1, axis: alongZ ? 'z' : 'x', neg, y0, y1 });
     if (o.rail !== false) {
