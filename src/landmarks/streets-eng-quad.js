@@ -412,7 +412,7 @@ export function build(kit) {
   // ---------------------------------------------------------------- 8. wayfinding signs
   const DEST = {
     grainger: ['Grainger Library', 29, -560], ehall: ['Engineering Hall', 18, -395], everitt: ['Everitt Lab', -90, -404],
-    talbot: ['Talbot Lab', -90, -497], mel: ['Mechanical Engineering Lab', 77, -481], mseb: ['Materials Science & Eng.', 92, -395],
+    talbot: ['Talbot Lab', -90, -497], mel: ['Mechanical Engineering Lab', 77, -481], mseb: ['Materials Science and Engineering Building', 92, -395],
     cif: ['Campus Instructional Facility', -92, -561], trans: ['Transportation Building', 171, -482],
     siebel: ['Siebel Center for Computer Science', 209, -737], eceb: ['ECE Building', -52, -837], green: ['Green Street', 18, -330],
     spring: ['Springfield Avenue', 18, -598], union: ['Illini Union', -15, -246], quad: ['Bardeen Quad', 18, -505], dcl: ['Digital Computer Lab', 65, -628],

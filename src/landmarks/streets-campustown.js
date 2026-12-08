@@ -23,6 +23,7 @@
 // street; lot cars; wires), split per 240 m cell by the loader.
 import { fogify } from '../env.js';
 import { parkedCars } from './car-kit.js';
+import { sitePolys, insideRing } from './construction-sites.js';
 
 export const meta = { name: 'Campustown side streets', osm: [], detail: true };
 
@@ -540,7 +541,11 @@ export function build(kit) {
   const group = new THREE.Group(); group.name = 'streets-campustown';
   let seed = 9177;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-  const each = (type, fn) => { const a = DATA[type]; if (!a) return; for (let i = 0; i < a.length; i += 4) fn(a[i] / 10, a[i + 1] / 10, a[i + 2] / 1000, a[i + 3], i / 4); };
+  // construction sites (construction-sites.js): nothing of ours stands inside a site fence (the Mosaic lot on Sixth)
+  let sites = [];
+  try { sites = sitePolys(kit.world, 0.6).map(r => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return { r, bb: [x0, z0, x1, z1] }; }); } catch (e) { sites = []; }
+  const inSite = (x, z) => sites.some(S => x > S.bb[0] && x < S.bb[2] && z > S.bb[1] && z < S.bb[3] && insideRing(S.r, x, z));
+  const each = (type, fn) => { const a = DATA[type]; if (!a) return; for (let i = 0; i < a.length; i += 4) { const x = a[i] / 10, z = a[i + 1] / 10; if (!inSite(x, z)) fn(x, z, a[i + 2] / 1000, a[i + 3], i / 4); } };
 
   // ---------------------------------------------------------------- geometry helpers (vertex coloured)
   const col = (g, hex) => kit.tint(g.index ? g.toNonIndexed() : g, hex);
@@ -785,6 +790,7 @@ export function build(kit) {
       const ns = Math.max(1, Math.ceil(len / 2));
       for (let k = 0; k < ns; k++) {
         const t0 = len * k / ns, t1 = len * (k + 1) / ns, x0 = X0 + ux * t0, z0 = Z0 + uz * t0, x1 = X0 + ux * t1, z1 = Z0 + uz * t1;
+        if (inSite((x0 + x1) / 2, (z0 + z1) / 2)) continue;
         const v0 = V0 + t0 / 6, v1 = V0 + t1 / 6;   // the texture's height is four 1.5 m slabs
         const Q = [[x0 - px, z0 - pz, 0, v0], [x0 + px, z0 + pz, 1, v0], [x1 + px, z1 + pz, 1, v1], [x1 - px, z1 - pz, 0, v1]];
         const up = (Q[1][0] - Q[0][0]) * (Q[2][1] - Q[0][1]) - (Q[1][1] - Q[0][1]) * (Q[2][0] - Q[0][0]) < 0;   // keep the faces up

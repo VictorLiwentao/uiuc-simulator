@@ -98,6 +98,9 @@ const SPOTS = {
   'Krannert Center for the Performing Arts': [294.4, -54, 1.571],  // the Goodwin Avenue side, facing the building
   'Plant Sciences Laboratory': [397.8, 499.5, 3.142, 2],          // on the lawn in front, off the service drive
   'Boneyard Creek': [12, -437, 0.45, 2],                            // the lawn on the Engineering Hall bank, looking over the terraces
+  'Loomis Laboratory': [328, -362, Math.PI, 2],                     // the Green Street walk, facing the glass front entrance (not the west annex)
+  'Art and Design Building': [-412, 633, 0, 2],                     // the Peabody Drive walk up to its own entrance (its record also holds the Art Museum's door)
+  'University of Illinois Arboretum': [880, 1248, Math.PI, 2],     // on the garden walks, looking south over the beds (the middle of the lawn is under trees)
 };
 const PLACE_BY_NAME = new Map(PLACES.map(p => [p.n, p]));
 

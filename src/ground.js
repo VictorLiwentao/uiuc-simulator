@@ -966,6 +966,17 @@ function buildRoads(world, scene, TR) {
       }
       continue;
     }
+    if (k === 5) {
+      // a track beside a street: where it crosses a side street it is two dashed edge lines on that street's asphalt
+      // (its own surface and arrows would blank out the side street's crosswalk and lane paint)
+      for (const [a0, a1, on] of carriageRuns(raw)) {
+        if (a1 - a0 < 0.3) continue;
+        const pts = densify(TR, subLine(raw, a0, a1)); if (pts.length < 2) continue;
+        if (on && crossesIt(pts)) ribbon(c, pts, hw, 8, LIFT[8], TR, [-1, 0, 3]);
+        else ribbon(c, pts, hw, 5, LIFT[cls], TR, NO_LANE);
+      }
+      continue;
+    }
     const pts = densify(TR, raw);
     if (pts.length < 2) continue;
     ribbon(c, pts, hw, k, LIFT[cls], TR, NO_LANE);
