@@ -1,5 +1,6 @@
 // node tools/people/portraits.mjs <port> <outDir> : a head-and-shoulders portrait of every person (W x H each), for the
 // picker, rendered by the game itself (serve the working tree first: node tools/serve.mjs <port> .). Then faces.py.
+// The merch people (people.json "face") are left out: their faces are other people's, on the Face page already.
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
 const [port, outDir, W = '192', H = '224'] = process.argv.slice(2);
@@ -10,9 +11,9 @@ const logs = []; page.on('pageerror', e => logs.push('[pageerror] ' + e.message)
 await page.goto(`http://localhost:${port}/?snap&debug&t=10.2&pos=0,20,0`, { waitUntil: 'load' });
 await page.waitForFunction('window.__ready === true', { timeout: 180000 });
 const ids = await page.evaluate(async () => {
-  const A = await import('/src/avatars.js'); const ix = await A.peopleIndex();
-  await Promise.all(ix.avatars.map(a => A.loadAvatar(a.id)));
-  return ix.avatars.map(a => a.id);
+  const A = await import('/src/avatars.js'); const ix = await A.peopleIndex(), who = ix.avatars.filter(a => !a.face);
+  await Promise.all(who.map(a => A.loadAvatar(a.id)));
+  return who.map(a => a.id);
 });
 fs.mkdirSync(outDir, { recursive: true });
 for (const id of ids) {

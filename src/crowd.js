@@ -2,10 +2,11 @@
 // (bakeCrowd); a walker is one instance of that person's mesh that names its frames, and the vertex shader skins it
 // from the texture. Per person: three levels of detail (the full mesh near you, about a quarter of the triangles further
 // off, a tenth far away) and one material (their atlas, hair cut out by alpha test). Only the people someone is walking
-// as get drawn.
+// as get drawn. Some of the cast are a face in someone else's clothes (avatars.js loadMix), drawn the same way.
 import * as THREE from 'three';
 import { fogify } from './env.js';
-import { peopleIndex, loadAvatar, bakeCrowd, crowdIndex, crowdTexture, noSelfShadow, peopleQuality } from './avatars.js';
+import { peopleIndex, loadAvatar, loadMix, holdPerson, dropPerson, personFor, outfitOf, misfit, hooded, mixSteps, bakeCrowd, crowdIndex, crowdTexture, mixCrowdGeo, mixUniforms, MIX_GLSL, noSelfShadow, peopleQuality } from './avatars.js';
+import { isTouch } from './config.js';
 import { Character } from './people.js';
 import { poseRider } from './player.js';
 
@@ -40,11 +41,42 @@ function patch(shader, uAnim) {
     .replace('#include <skinnormal_vertex>', 'objectNormal = vec3(dot(cR0.xyz, objectNormal), dot(cR1.xyz, objectNormal), dot(cR2.xyz, objectNormal));')
     .replace('#include <skinning_vertex>', 'transformed = vec3(dot(cR0, vec4(transformed, 1.0)), dot(cR1, vec4(transformed, 1.0)), dot(cR2, vec4(transformed, 1.0)));');
 }
+// Hair is drawn from both sides by a second, turned-round copy of its triangles (crowdIndex), which keeps the first one's
+// normals: seen from behind, a lock lit from the far side glowed. Hair (the atlas's lower right) faces whoever looks.
+function hairSides(shader) {
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying float vHair;')
+    .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vHair = step(0.6667, fract(uv.x)) * step(uv.y, 0.5);');
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHair;')
+    .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  if (vHair > 0.5 && dot(normal, vViewPosition) < 0.0) { normal = -normal; nonPerturbedNormal = normal; }');
+}
+// A mix in one material: the face's parts (head, hair) have u past 1 (avatars.js mixCrowdGeo) and take the face's atlas
+// (uFace), the outfit's take its own (map). The outfit's skin moves to the face's colour and the face's neck fades in
+// above the cut, as on the player (avatars.js ownShift, neckLift): with alpha to coverage and the alpha test that fade
+// is a cut halfway up it, over the outfit's own neck (drawn up to the top of the fade), which is fine at crowd size.
+function mixPatch(shader, u) {
+  const G = MIX_GLSL; Object.assign(shader.uniforms, u);
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float neckH;\nattribute float neckL;\nvarying float vNeckH;\nvarying float vNeckL;\nvarying float vFace;')
+    .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vNeckH = neckH; vNeckL = neckL; vFace = step(1.0, uv.x); vMapUv.x -= vFace;');
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vNeckH;\nvarying float vNeckL;\nvarying float vFace;\nuniform sampler2D uFace;' + G.ownUni + G.liftUni + G.lab)
+    .replace('#include <map_fragment>', `diffuseColor *= mix(texture2D(map, vMapUv), texture2D(uFace, vMapUv), vFace);
+  if (vFace < 0.5) ${G.own} else ${G.lift}`);
+}
+// Its shadow, cut out by the same atlases (the face's hair). three.js gives a depth material the drawn material's map
+// every shadow pass, so map is the outfit's there too and the face's atlas comes as a uniform of its own.
+function mixDepth(shader, uFace) {
+  shader.uniforms.uFace = uFace;
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying float vFace;')
+    .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vFace = step(1.0, uv.x); vMapUv.x -= vFace;');
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFace;\nuniform sampler2D uFace;')
+    .replace('#include <map_fragment>', 'diffuseColor *= mix(texture2D(map, vMapUv), texture2D(uFace, vMapUv), vFace);');
+}
 
 // Riding, for the cyclists in traffic: the player's own bike pose (saddle, bars, pedals by IK) on this person, one turn
-// of the cranks in n frames, as skin matrices in the bike's space.
+// of the cranks in n frames, as skin matrices in the bike's space. (A mix: the same face on the same clothes, which
+// loadMix has ready; the bank holds it, the rider only borrows it.)
 function rideFrames(d, n = 24) {
-  const ch = new Character({ av: d.id }); if (!ch.rig) return null;
+  const ch = new Character(d.mix ? { av: d.face, ot: d.outfit } : { av: d.id });
+  if (!ch.rig || ch.rig.d !== d) { ch.release(); return null; }
   const out = new Float32Array(n * d.nb * 12), bones = ch.rig.bones, m = new THREE.Matrix4();
   for (let j = 0; j < n; j++) {
     poseRider(ch, j / n * Math.PI * 4, 1);
@@ -55,27 +87,39 @@ function rideFrames(d, n = 24) {
       for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) out[o + r * 4 + c] = e[c * 4 + r];
     }
   }
+  ch.release();
   return { n, rows: out };
 }
 
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+// whose face a person of people.json has (a baked mix: its head's; a merch person: its face's)
+const faceOf = (a) => a.head || a.face || a.id;
+// Clothes found not to take another face (avatars.js misfit), remembered from visit to visit so they are not fetched
+// again just to be turned down: with the person's file size, so one rebuilt since is looked at afresh (and the key's
+// number goes up when misfit's rule changes)
+const MISFITS = 'uiuc.misfits:1', HOODS = 'uiuc.hoods:1';   // (HOODS: faces only a face, under a hood: avatars.js hooded)
+const misfitsKnown = (ix, key = MISFITS) => { try { const m = JSON.parse(localStorage.getItem(key) || '{}'); return new Set(Object.keys(m).filter(id => ix.byId.has(id) && ix.byId.get(id).size === m[id])); } catch (e) { return new Set(); } };
+const misfitNoted = (ix, id, key = MISFITS) => { try { const m = JSON.parse(localStorage.getItem(key) || '{}'); m[id] = ix.byId.get(id).size; localStorage.setItem(key, JSON.stringify(m)); } catch (e) { /* private mode: looked at again next time */ } };
 
 class Bank {
+  // id: the person's, or face~outfit for a mix (d.mix), which is the crowd's to keep from here on (holdPerson: avatars.js
+  // frees a mix nobody holds)
   constructor(crowd, id, d) {
-    this.id = id; this.d = d; this.bake = bakeCrowd(d, rideFrames(d));
-    const uAnim = { value: this.bake.tex }, map = crowdTexture(id);
+    this.id = id; this.d = d; holdPerson(d); this.bake = bakeCrowd(d, rideFrames(d));
+    const uAnim = { value: this.bake.tex }, mix = !!d.mix, map = crowdTexture(mix ? d.outfit : id), face = mix ? crowdTexture(d.face) : map;
     const m = new THREE.MeshStandardMaterial({ map, roughness: 0.72, metalness: 0, alphaTest: 0.5 });
     m.alphaToCoverage = peopleQuality.aa;
-    fogify(m, (shader) => { patch(shader, uAnim); noSelfShadow(shader); });
+    const u = mix ? { uFace: { value: face }, ...mixUniforms(d) } : null;
+    fogify(m, mix ? (shader) => { patch(shader, uAnim); noSelfShadow(shader); hairSides(shader); mixPatch(shader, u); } : (shader) => { patch(shader, uAnim); noSelfShadow(shader); hairSides(shader); });
     const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.5 });
-    dm.onBeforeCompile = (shader) => patch(shader, uAnim);
-    dm.customProgramCacheKey = () => 'crowd-people-depth';
+    dm.onBeforeCompile = mix ? (shader) => { patch(shader, uAnim); mixDepth(shader, u.uFace); } : (shader) => patch(shader, uAnim);
+    const dk = mix ? 'crowd-mix-depth' : 'crowd-people-depth'; dm.customProgramCacheKey = () => dk;
     this.mats = [m, dm];
     this.lods = [0, 1, 2].map(l => this.mesh(crowd, d, l, m, dm));
   }
   mesh(crowd, d, l, m, dm) {
-    const src = d.geo['a' + l], cap = crowd.per, g = new THREE.BufferGeometry();
-    for (const k of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) g.setAttribute(k, src.attributes[k]);
+    const src = d.mix ? mixCrowdGeo(d, l) : d.geo['a' + l], cap = crowd.per, g = new THREE.BufferGeometry();
+    for (const k of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight', 'neckH', 'neckL']) if (src.attributes[k]) g.setAttribute(k, src.attributes[k]);
     g.setIndex(crowdIndex(d, l));
     const A = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), B = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
     A.setUsage(THREE.DynamicDrawUsage); B.setUsage(THREE.DynamicDrawUsage);
@@ -94,23 +138,104 @@ export class Crowd {
     this.scene = scene; const q = quality.props;
     // how many different people walk about (each is a texture and a draw or two)
     this.castMax = q >= 0.9 ? 24 : q >= 0.6 ? 16 : 8;
+    // ... of whom this many are a face in someone else's clothes (each one atlas more than a person as they are, so fewer
+    // on phones, none on Low)
+    this.mixMax = q >= 0.9 ? (isTouch ? 6 : 10) : q >= 0.6 ? 4 : 0;
     this.per = 24; this.farShadow = q >= 0.7;
-    this.banks = new Map(); this.cast = []; this.queue = null; this.bakeMs = 0;
+    this.banks = new Map(); this.cast = []; this.queue = null; this.spare = null; this.worn = new Set(); this.faces = new Set(); this.misfits = new Set(); this.hoods = new Set(); this.bakeMs = 0; this.bakeMax = 0; this.mixMs = 0;
     peopleIndex().then(ix => {
-      // as many women as men, in a different order each visit
-      const f = shuffle(ix.avatars.filter(a => a.sex === 'f').map(a => a.id)), m = shuffle(ix.avatars.filter(a => a.sex === 'm').map(a => a.id));
-      const qu = []; while (qu.length < this.castMax && (f.length || m.length)) { if (f.length) qu.push(f.pop()); if (m.length && qu.length < this.castMax) qu.push(m.pop()); }
-      this.queue = qu;
+      this.ix = ix; this.misfits = misfitsKnown(ix); this.hoods = misfitsKnown(ix, HOODS); this.queue = this.plan(ix);
       for (let i = 0; i < 3; i++) this.loadNext();
     }, (e) => console.warn('crowd: no people', e));
   }
+  // Who walks about: as many women as men, in a different order each visit, never one face twice (a baked mix or a
+  // merch person is someone else's face). Every so often (never first) a face in someone else's clothes (clothes()).
+  // Returns the queue (ids, face~outfit for a mix); the people left over stand in for any that can't be had.
+  plan(ix) {
+    const half = this.castMax / 2, k = Math.floor(this.mixMax / 2), A = ix.avatars, pick = (a) => a[Math.floor(Math.random() * a.length)];
+    const used = new Set(), faces = this.faces = new Set(); this.worn = new Set();
+    const take = (a) => { used.add(a.id); faces.add(faceOf(a)); this.worn.add(outfitOf(a.id, ix)); return a.id; };
+    this.spare = {};
+    const lists = ['f', 'm'].map((s) => {
+      const all = shuffle(A.filter(a => a.sex === s)), plain = [], mixes = [];
+      for (const a of all) if (plain.length < half - k && !faces.has(faceOf(a))) plain.push(take(a));
+      for (let n = 0; n < k; n++) {
+        const fc = A.filter(a => a.sex === s && !a.face && !faces.has(faceOf(a)) && !this.hoods.has(a.id));
+        for (let t = 0; t < 8 && fc.length; t++) {
+          const f = pick(fc), o = this.clothes(f, ix); if (!o) continue;
+          mixes.push(f.id + '~' + o.id); used.add(f.id); faces.add(faceOf(f)); this.worn.add(o.id); break;
+        }
+      }
+      this.spare[s] = all.filter(a => !used.has(a.id)).map(a => a.id);
+      // the mixes spread through the second and later places
+      const out = [];
+      for (let j = 0; j < half; j++) {
+        const mx = j > 0 && Math.floor(j * k / (half - 1)) > Math.floor((j - 1) * k / (half - 1));
+        const id = (mx && mixes.shift()) || plain.shift() || mixes.shift() || this.spareFor(s);
+        if (id) out.push(id);
+      }
+      return out;
+    });
+    const qu = []; for (let j = 0; j < half; j++) for (const l of lists) if (l[j]) qu.push(l[j]);
+    return qu;
+  }
+  // Clothes for face f (an entry of people.json): someone of the same sex's own (not those of a baked mix), that no one
+  // in the cast wears, not f's own (nor a merch person's with f's face, nor someone's with f's head), not baked with f
+  // already, and not known to leave a face looking wrong (avatars.js misfit). Illini merch (tags 'merch') one time in
+  // three when there is any, as campus is full of it. An entry, or null.
+  clothes(f, ix) {
+    const oc = ix.avatars.filter(o => o.sex === f.sex && !o.outfit && !this.worn.has(o.id) && !this.misfits.has(o.id) && faceOf(o) !== faceOf(f)
+      && outfitOf(f.id, ix) !== o.id && personFor({ av: f.id, ot: o.id }, ix).body === o.id);
+    const isM = (a) => a.tags && a.tags.includes('merch'), merch = oc.filter(isM), rest = oc.filter(a => !isM(a));
+    const from = merch.length && (Math.random() < 1 / 3 || !rest.length) ? merch : rest;
+    return from.length ? from[Math.floor(Math.random() * from.length)] : null;
+  }
+  // One of the people left over, of sex s, now in the cast: a face not in it yet, in clothes no one wears (else a face
+  // again, but never clothes twice). An id, or null.
+  spareFor(s) {
+    const L = this.spare[s] || [], ix = this.ix, free = (id) => !this.worn.has(outfitOf(id, ix));
+    let i = L.findIndex(id => free(id) && !this.faces.has(faceOf(ix.byId.get(id)))); if (i < 0) i = L.findIndex(free);
+    if (i < 0) return null;
+    const id = L.splice(i, 1)[0]; this.faces.add(faceOf(ix.byId.get(id))); this.worn.add(outfitOf(id, ix)); return id;
+  }
   loadNext() {
     const id = this.queue && this.queue.shift(); if (!id) return;
-    loadAvatar(id).then((d) => {
-      // a person is baked between frames, one at a time
-      const go = () => { const t0 = performance.now(); this.banks.set(id, new Bank(this, id, d)); this.bakeMs += performance.now() - t0; this.cast.push(id); this.loadNext(); };
-      if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 500 }); else setTimeout(go, 0);
-    }, (e) => { console.warn('crowd: person ' + id, e); this.loadNext(); });
+    const [face, body] = id.split('~');
+    // someone who can't be had (or a face that won't go on those clothes): one of the people left over instead
+    const instead = (e) => {
+      console.warn('crowd: person ' + id, e);
+      const p = this.ix && this.ix.byId.get(face), s = p && this.spare && this.spareFor(p.sex);
+      if (s) this.queue.unshift(s);
+      this.loadNext();
+    };
+    // a mix: first whether the face is more than a face under a hood, then whether the clothes take a face at all (each
+    // outfit is looked at once); if not, other clothes
+    const fit = body ? Promise.all([loadAvatar(face), loadAvatar(body)]).then(([F, B]) => hooded(F) ? 'face' : misfit(B).then(f => f.why)) : Promise.resolve(null);
+    fit.then((why) => {
+      if (why === 'face') {
+        // (that face walks in its own clothes instead, if no one wears them, else someone left over; the mix's are free)
+        this.hoods.add(face); misfitNoted(this.ix, face, HOODS); this.worn.delete(body);
+        const own = outfitOf(face, this.ix), s = this.worn.has(own) ? this.spareFor(this.ix.byId.get(face).sex) : (this.worn.add(own), face);
+        if (s) this.queue.unshift(s);
+        return this.loadNext();
+      }
+      if (why) {
+        this.misfits.add(body); misfitNoted(this.ix, body);
+        if (why === 'a hood up') { this.hoods.add(body); misfitNoted(this.ix, body, HOODS); }   // (as a face, too)
+        const o = this.clothes(this.ix.byId.get(face), this.ix); if (!o) throw new Error('no clothes for ' + face);
+        this.worn.add(o.id); this.queue.unshift(face + '~' + o.id); return this.loadNext();
+      }
+      return (body ? loadMix(face, body, true) : loadAvatar(id)).then((d) => {
+        // a person is baked between frames, one at a time
+        const go = () => {
+          const t0 = performance.now(); let b;
+          try { b = new Bank(this, id, d); } catch (e) { if (d.users) dropPerson(d); return instead(e); }
+          const ms = performance.now() - t0; this.bakeMs += ms; this.bakeMax = Math.max(this.bakeMax, ms); if (body) this.mixMs += ms;
+          this.banks.set(id, b); this.cast.push(id); this.loadNext();
+        };
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 500 }); else setTimeout(go, 0);
+      });
+    }).catch(instead);
   }
   pick() { return this.cast.length ? this.cast[Math.floor(Math.random() * this.cast.length)] : null; }
   bank(id) { return this.banks.get(id); }
@@ -130,6 +255,9 @@ export class Crowd {
   stats() {
     let near = 0, mid = 0, far = 0, draws = 0;
     for (const b of this.banks.values()) { near += b.lods[0].n; mid += b.lods[1].n; far += b.lods[2].n; for (const L of b.lods) draws += L.n > 0; }
-    return { cast: this.cast.length, near, mid, far, draws, bakeMs: Math.round(this.bakeMs) };
+    // (mixPrep: putting mixes together before their bake, in steps between pauses: all of it and the longest step, for
+    // every mix made so far, the menu's too)
+    const mp = mixSteps();
+    return { cast: this.cast.length, mixes: this.cast.filter(id => id.includes('~')).length, near, mid, far, draws, bakeMs: Math.round(this.bakeMs), bakeMax: Math.round(this.bakeMax), mixMs: Math.round(this.mixMs), mixPrepMs: Math.round(mp.ms), mixPrepMax: Math.round(mp.max) };
   }
 }

@@ -1,6 +1,6 @@
 # People: Microsoft Rocketbox → data/people
 
-Everyone in the game (you, the walkers and cyclists, quest characters, other players) is one of the 45 people in
+Everyone in the game (you, the walkers and cyclists, quest characters, other players) is one of the 51 people in
 `data/people/`, made from the [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatars and
 motion capture (MIT licence, `data/people/LICENSE.txt`). These scripts rebuild that folder from the original files.
 
@@ -9,6 +9,20 @@ a Rocketbox head on another Rocketbox body (same-sex avatars share one bind pose
 own did, with the body's skin matched to the new face), or one avatar with a new skin colour, darker hair and brown
 eyes. The donor head needs a top that covers the neck where its mesh ends (Business_Male_02's head goes with collared
 shirts). In `people.json` a mixed person's entry names whose clothes it wears (`outfit`) and whose head (`head`).
+
+Six are school merch, made by `merch.py` right after `mix.py` (a `merch` item in the fifth one): a Rocketbox person in
+clothes any face goes on (no hood up, no back cut away under long hair: the picker and the crowd put other faces on
+merch, and `misfit` in `src/avatars.js` turns those down) whose top is dyed Illini Orange (#FF5F05), Illini Blue
+(#13294B) or heather grey, keeping the cloth's own folds as a ratio of its brightness, with an old print taken out and a
+new one put on: a block I drawn as polygons (the shape of the game's own icon) or ILLINOIS set in
+[Graduate](https://github.com/google/fonts/tree/main/ofl/graduate), a varsity face under the SIL Open Font License (not in the repo: fetched below). Every texel of the body texture gets its place on the bind-pose
+body from the mesh's triangles drawn in uv space, so a print is projected flat from the front (or back), whole across uv
+seams, and the top is told from skin, trousers and a watch by place as well as colour (a uv island that mostly moves
+with the legs is never the top). A hoodie's drawstrings and trim hang over the print. Head, hair and normal maps stay
+that person's. In `people.json` such a person has no `outfit` (its clothes are new ones, on the Clothes page) but a
+`face`: the person whose face it is. The Face page leaves it out, and a look with that face in those clothes is it.
+Only its `_b`, `_c` and `_s` textures are new: its `.bin` (but for the id in it) and `_bn`, `_h`, `_hn` and `_r` are
+copies of its face's (as f26's and f27's mesh and normal maps are f05's and f08's): about 2.3 of the 3.2 MB the six add.
 
 The game also puts any face on any outfit of the same sex as it runs (`src/avatars.js`, "a face on other clothes"), for
 the Face and Clothes pages of the person picker: the face's head and hair on the outfit's body, joined at a cut round the
@@ -23,8 +37,8 @@ What ends up in `data/people/`:
 - `anims.bin`: every clip (core-bone rotations, root path, speed, stride); `people.json`: the index.
 - `<id>_c.webp` (crowd atlas 768×512) and `<id>_s.webp` (384×256, Low quality); `<id>_b/_h/_r.webp` body, head and hair
   at full size and `<id>_bn/_hn.webp` normal maps, for you and the people near you.
-- `faces.webp`: the portraits in the person picker, and `outfits.webp`: the outfits on its Clothes page (everyone whose
-  clothes are their own, shoulders to shoes), both rendered by the game.
+- `faces.webp`: the portraits in the person picker (everyone but the merch people), and `outfits.webp`: the outfits on
+  its Clothes page (everyone whose clothes are their own, merch included, shoulders to shoes), both rendered by the game.
 
 ## Rebuild
 
@@ -40,6 +54,9 @@ AV=$(grep "/Export/.*\.fbx$" $W/rb/list.txt | sed 's#^#/rb/#' | paste -sd, -)
 CL=$(grep "Animations/.*\.fbx$" $W/rb/list.txt | sed 's#^#/rb/#' | paste -sd, -)
 node tools/people/run.mjs "http://localhost:8130/rbtool/convert.html?av=$AV&clips=$CL&out=$W/raw" $W/raw/all.json 900
 python3 -I tools/people/mix.py tools/people/spec.json $W/raw $W/rb      # the mixed people: raw + Textures under rb/Assets/Avatars/Mixed
+curl -sL -o $W/Graduate-Regular.ttf https://github.com/google/fonts/raw/main/ofl/graduate/Graduate-Regular.ttf
+echo "971222b309851d86f2513f89b510dc52d52ef7798b5f43af2c6f58d43df568e5  $W/Graduate-Regular.ttf" | shasum -a 256 -c   # the one used
+python3 -I tools/people/merch.py tools/people/spec.json $W/raw $W/rb $W/Graduate-Regular.ttf   # the merch people's tops
 python3 -I tools/people/textures.py tools/people/spec.json $W/raw $W/rb $W/out
 npm i --no-save meshoptimizer@0.22
 node tools/people/pack.mjs $W/raw $W/out tools/people/spec.json

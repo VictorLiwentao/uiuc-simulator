@@ -5,7 +5,7 @@ import { escapeHTML } from './multiplayer.js';
 import { GameMenu } from './menu.js';
 import { isTouch } from './config.js';
 import { LOOKS, LOOK_NAMES, saveLook, randomLook, Character } from './people.js';
-import { peopleNow, prepareLook, avatarFor, personFor, outfitOf } from './avatars.js';
+import { peopleNow, prepareLook, avatarFor, personFor, outfitFor, outfitOf, faceOnly } from './avatars.js';
 import { ring } from './data.js';
 import { Collision } from './collision.js';
 
@@ -451,7 +451,8 @@ export class HUD {
   // and clothes (any outfit of the face's sex: someone else's, worn with this face), or either at random. A new look
   // appears once its textures are in, so no one shows half-dressed.
   customPeople(ix, ch, L, prevState, curtain, wasTitle) {
-    const g = this.g, base = window.__PEOPLE || './data/people/', cols = 9, rows = Math.ceil(ix.avatars.length / cols);
+    // (the merch people, whose faces are other people's, are only clothes)
+    const who = ix.avatars.filter(a => !a.face), g = this.g, base = window.__PEOPLE || './data/people/', cols = 9, rows = Math.ceil(who.length / cols);
     const outs = ix.avatars.filter(a => !a.outfit), ocols = 8, orows = Math.ceil(outs.length / ocols);   // as tools/people/faces.py
     const tile = (cls, c, r) => (a, i) => `<button class="${cls}" data-id="${a.id}" data-sex="${a.sex}" aria-label="${escapeHTML(a.name)}" title="${escapeHTML(a.name)}" style="background-position:${(i % c) / (c - 1) * 100}% ${Math.floor(i / c) / Math.max(1, r - 1) * 100}%"></button>`;
     const m = this.modal(`<h2>Who are you today?</h2><div class="rule"></div>
@@ -459,7 +460,7 @@ export class HUD {
       <div class="row ctabs"><div class="opts tabs"><button class="chip on" data-p="face">Face</button><button class="chip" data-p="clothes">Clothes</button></div><button class="chip" id="c-shuffle">Shuffle</button></div>
       <div class="cpage" data-p="face">
         <div class="sexes"><button class="chip on" data-f="">All</button><button class="chip" data-f="f">Women</button><button class="chip" data-f="m">Men</button></div>
-        <div class="faces" style="--faces:url('${base}faces.webp');--fcols:${cols};--frows:${rows}">${ix.avatars.map(tile('face', cols, rows)).join('')}</div>
+        <div class="faces" style="--faces:url('${base}faces.webp');--fcols:${cols};--frows:${rows}">${who.map(tile('face', cols, rows)).join('')}</div>
       </div>
       <div class="cpage" data-p="clothes" hidden>
         <div class="outfits" style="--ocols:${ocols};--orows:${orows}">${outs.map(tile('outfit', ocols, orows)).join('')}</div>
@@ -470,19 +471,25 @@ export class HUD {
     const faces = [...m.querySelectorAll('.face')], outfits = [...m.querySelectorAll('.outfit')], shuffle = m.querySelector('#c-shuffle');
     const worn = () => { const b = outfits.find(x => x.classList.contains('on')); return b && b.dataset.id; };
     const sexOf = (id) => ix.byId.get(id).sex;
-    // the face, and (L.ot) whose clothes it wears, if not its own
+    // the face, and (L.ot) whose clothes it wears, if not its own (in merch, the face is the merch person's face's)
     let face = ch.avatar || avatarFor(L, ix), page = 'face', seq = 0;
     if (!ix.byId.has(face)) face = avatarFor({}, ix);
+    const fm = ix.byId.get(face).face; if (fm) { L.ot = face; face = fm; }
     const mark = () => {
       const w = personFor({ ...L, av: face }, ix), wearing = w.body || outfitOf(w.id, ix);
       faces.forEach(b => b.classList.toggle('on', b.dataset.id === face));
-      outfits.forEach(b => { b.classList.toggle('on', b.dataset.id === wearing); b.hidden = b.dataset.sex !== sexOf(face); });
-      const a = ix.byId.get(w.body || w.id); m.querySelector('#c-who').textContent = a ? a.name : '';
+      // (a face under its own hood, avatars.js hooded, has only its own clothes)
+      outfits.forEach(b => { b.classList.toggle('on', b.dataset.id === wearing); b.hidden = b.dataset.sex !== sexOf(face) || (faceOnly(face) && b.dataset.id !== wearing); });
+      const a = ix.byId.get(w.body || w.id); m.querySelector('#c-who').textContent = a ? a.name + (faceOnly(face) ? ' \u2014 hood up, so no other clothes' : '') : '';
     };
     const show = () => {
       const k = ++seq, look = { ...L, av: face, body: sexOf(face) === 'f' ? 0 : 1 };
       mark();
-      prepareLook(look, true).then(() => { if (k !== seq) return; Object.assign(L, look); ch.setLook({ ...L }); }, (e) => {
+      prepareLook(look, true).then(() => {
+        if (k !== seq) return;
+        Object.assign(L, look); if (L.ot && !outfitFor(L, face, ix)) delete L.ot;   // (clothes that face can't wear: its own)
+        ch.setLook({ ...L }); mark();
+      }, (e) => {
         console.warn('look ' + face + (look.ot ? ' in ' + look.ot : ''), e);
         if (k === seq && look.ot) { delete L.ot; show(); }   // (that face and outfit won't go together: its own clothes)
       });

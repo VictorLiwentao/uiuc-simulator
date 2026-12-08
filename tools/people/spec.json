@@ -209,6 +209,147 @@
    }
   },
   {
+   "id": "f28",
+   "src": "Mix_f28",
+   "name": "Illini hoodie",
+   "sex": "f",
+   "tags": [
+    "student",
+    "merch"
+   ],
+   "mix": {
+    "body": "Female_Adult_12",
+    "merch": {
+     "cloth": "navy",
+     "dye": false,
+     "keep": [
+      [
+       -0.012,
+       0,
+       0.012,
+       0.75
+      ]
+     ],
+     "trim": [
+      100,
+      180,
+      "orange"
+     ],
+     "ehue": [
+      270,
+      350
+     ],
+     "print": [
+      {
+       "I": 0.13,
+       "ink": "orange",
+       "edge": "white",
+       "line": 0.005,
+       "at": [
+        0,
+        0.24
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "f29",
+   "src": "Mix_f29",
+   "name": "Illinois tee",
+   "sex": "f",
+   "tags": [
+    "student",
+    "merch"
+   ],
+   "mix": {
+    "body": "Female_Adult_17",
+    "merch": {
+     "cloth": "orange",
+     "erase": [
+      [
+       0.08,
+       0.45,
+       0.15,
+       0.5
+      ],
+      [
+       0.04,
+       0.11,
+       0.09,
+       0.15
+      ]
+     ],
+     "print": [
+      {
+       "text": "ILLINOIS",
+       "w": 0.21,
+       "ink": "navy",
+       "at": [
+        0,
+        0.18
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "f30",
+   "src": "Mix_f30",
+   "name": "Block I tee",
+   "sex": "f",
+   "tags": [
+    "student",
+    "merch"
+   ],
+   "mix": {
+    "body": "Female_Adult_17",
+    "merch": {
+     "cloth": "heather",
+     "erase": [
+      [
+       0.08,
+       0.45,
+       0.15,
+       0.5
+      ],
+      [
+       0.04,
+       0.11,
+       0.09,
+       0.15
+      ]
+     ],
+     "print": [
+      {
+       "I": 0.14,
+       "ink": "orange",
+       "edge": "navy",
+       "line": 0.006,
+       "at": [
+        0,
+        0.235
+       ]
+      },
+      {
+       "text": "ILLINOIS",
+       "w": 0.22,
+       "ink": "orange",
+       "edge": "navy",
+       "line": 0.0025,
+       "at": [
+        0,
+        0.12
+       ],
+       "back": 1
+      }
+     ]
+    }
+   }
+  },
+  {
    "id": "m01",
    "src": "Male_Adult_01",
    "name": "Striped polo",
@@ -439,6 +580,125 @@
    "mix": {
     "body": "Male_Adult_01",
     "head": "Business_Male_02"
+   }
+  },
+  {
+   "id": "m28",
+   "src": "Mix_m28",
+   "name": "Illini hoodie",
+   "sex": "m",
+   "tags": [
+    "student",
+    "merch"
+   ],
+   "mix": {
+    "body": "Male_Adult_20",
+    "merch": {
+     "cloth": "orange",
+     "cords": [
+      -0.08,
+      0.04,
+      0.09,
+      0.34
+     ],
+     "print": [
+      {
+       "I": 0.14,
+       "ink": "navy",
+       "edge": "white",
+       "line": 0.005,
+       "at": [
+        0,
+        0.21
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "m29",
+   "src": "Mix_m29",
+   "name": "Illinois tee",
+   "sex": "m",
+   "tags": [
+    "student",
+    "merch"
+   ],
+   "mix": {
+    "body": "Male_Adult_16",
+    "merch": {
+     "cloth": "navy",
+     "erase": [
+      [
+       -0.13,
+       0.07,
+       0.13,
+       0.47
+      ]
+     ],
+     "print": [
+      {
+       "text": "ILLINOIS",
+       "w": 0.29,
+       "ink": "orange",
+       "edge": "white",
+       "line": 0.003,
+       "at": [
+        0,
+        0.17
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "m30",
+   "src": "Mix_m30",
+   "name": "Block I tee",
+   "sex": "m",
+   "tags": [
+    "student",
+    "merch"
+   ],
+   "mix": {
+    "body": "Male_Adult_16",
+    "merch": {
+     "cloth": "heather",
+     "erase": [
+      [
+       -0.13,
+       0.07,
+       0.13,
+       0.47
+      ]
+     ],
+     "print": [
+      {
+       "I": 0.18,
+       "ink": "orange",
+       "edge": "navy",
+       "line": 0.006,
+       "at": [
+        0,
+        0.235
+       ]
+      },
+      {
+       "text": "ILLINOIS",
+       "w": 0.26,
+       "ink": "orange",
+       "edge": "navy",
+       "line": 0.003,
+       "at": [
+        0,
+        0.12
+       ],
+       "back": 1
+      }
+     ]
+    }
    }
   }
  ],
