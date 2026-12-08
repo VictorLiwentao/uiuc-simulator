@@ -255,7 +255,7 @@ void main(){
     // stars
     if (uNight > 0.3) {
       vec3 sp = floor(d*420.0);
-      float st = step(0.9975, hash3(sp)) * smoothstep(0.05, 0.4, h) * (1.0 - cl);
+      float st = step(0.9993, hash3(sp)) * smoothstep(0.05, 0.4, h) * (1.0 - cl);
       col += vec3(st) * (uNight - 0.3) * 1.2;
     }
   }

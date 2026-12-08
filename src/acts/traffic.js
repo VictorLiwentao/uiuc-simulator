@@ -156,7 +156,9 @@ export class Traffic {
   constructor(game, acts) {
     this.g = game; this.acts = acts;
     const W = game.world;
-    this.lines = W.roads.map(([cls, w, flat]) => { const p = []; for (let i = 0; i < flat.length; i += 2) p.push([flat[i] / 10, flat[i + 1] / 10]); const L = [0]; for (let i = 1; i < p.length; i++) L.push(L[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return { cls, w: w / 10, p, L, len: L[L.length - 1] }; });
+    // ow: a one-way street (lane code bits 0-1): 1 traffic runs along the points, 2 against them. Cars and buses keep to
+    // it; bikes may ride either way.
+    this.lines = W.roads.map(([cls, w, flat, , code]) => { const p = []; for (let i = 0; i < flat.length; i += 2) p.push([flat[i] / 10, flat[i + 1] / 10]); const L = [0]; for (let i = 1; i < p.length; i++) L.push(L[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return { cls, w: w / 10, p, L, len: L[L.length - 1], ow: cls <= 1 ? (code || 0) & 3 : 0 }; });
     // endpoints → lines for continuation; spatial grid of line ids by class group
     this.ends = new Map(); this.grid = new Map(); const C = 80;
     const ek = (p) => Math.round(p[0]) + ',' + Math.round(p[1]);
@@ -253,18 +255,30 @@ export class Traffic {
     }
     this.indoorN = n; this.indoorMs = performance.now() - t0; this.insideB = inside;
   }
+  // may a vehicle of this kind enter line i at vertex vi? Cars and buses never go the wrong way up a one-way street:
+  // not in at the far end of a one-way-along line (vertex last), nor at the start of a one-way-against one (vertex 0).
+  // A mid-line join takes the legal direction.
+  canEnter(kind, i, vi) {
+    if (kind !== 'car' && kind !== 'bus') return true;
+    const N = this.lines[i];
+    return !(N.ow === 1 && vi === N.p.length - 1 || N.ow === 2 && vi === 0);
+  }
   // ways out of point p for a kind, other than line `not`: [line, vertex] pairs (vertex 0 or last = its end)
   exitsAt(kind, p, not) {
     const K = this.kinds[kind], a = this.nodes.get(this.key3(p)) || [], out = [];
-    for (let j = 0; j < a.length; j += 2) { const i = a[j], L = this.lines[i]; if (i !== not && !L.indoor && K.cls.includes(L.cls)) out.push([i, a[j + 1]]); }
+    for (let j = 0; j < a.length; j += 2) { const i = a[j], L = this.lines[i]; if (i !== not && !L.indoor && K.cls.includes(L.cls) && this.canEnter(kind, i, a[j + 1])) out.push([i, a[j + 1]]); }
     return out;
   }
   linesAt(kind, p, not) { return this.exitsAt(kind, p, not).map(e => e[0]); }
-  // does entering line i at vertex vi lead anywhere beyond it? (a mid-line join always does: two directions)
+  // the direction a car or bus must take on line i (one-way streets), 0 when either is fine
+  owDir(kind, i) { const ow = kind === 'car' || kind === 'bus' ? this.lines[i].ow : 0; return ow === 1 ? 1 : ow === 2 ? -1 : 0; }
+  // does entering line i at vertex vi lead anywhere beyond it? (a mid-line join always does on a two-way line: two
+  // directions; on a one-way street only the end it runs to counts)
   leadsOn(kind, i, vi) {
-    const N = this.lines[i], last = N.p.length - 1;
-    if (vi > 0 && vi < last) return true;
-    return this.linesAt(kind, vi === 0 ? N.p[last] : N.p[0], i).length > 0;
+    const N = this.lines[i], last = N.p.length - 1, od = this.owDir(kind, i);
+    if (vi > 0 && vi < last && !od) return true;
+    const out = od ? (od > 0 ? N.p[last] : N.p[0]) : vi === 0 ? N.p[last] : N.p[0];
+    return this.linesAt(kind, out, i).length > 0;
   }
   pickLine(kind, near, minD = 40, maxD = 0) {
     const K = this.kinds[kind]; const C = this.C, cam = this.g.camera;
@@ -276,7 +290,12 @@ export class Traffic {
       if (maxD && (x - cam.position.x) * this.fwd.x + (z - cam.position.z) * this.fwd.z > -6) continue;
       const ids = this.grid.get(Math.floor(x / C) + ',' + Math.floor(z / C)); if (!ids) continue;
       // start on lines that go somewhere: outdoors, and joined to the network at both ends (no dead-end stubs)
-      const cand = ids.filter(i => { const l = this.lines[i]; return K.cls.includes(l.cls) && l.len > 15 && !l.indoor && this.linesAt(kind, l.p[0], i).length && this.linesAt(kind, l.p[l.p.length - 1], i).length; });
+      // (a one-way street needs a legal way on only at the end it runs to)
+      const cand = ids.filter(i => {
+        const l = this.lines[i]; if (!K.cls.includes(l.cls) || l.len <= 15 || l.indoor) return false;
+        const od = this.owDir(kind, i);
+        return (od > 0 || this.linesAt(kind, l.p[0], i).length) && (od < 0 || this.linesAt(kind, l.p[l.p.length - 1], i).length);
+      });
       if (!cand.length) continue;
       return cand[Math.floor(Math.random() * cand.length)];
     }
@@ -288,7 +307,7 @@ export class Traffic {
     const li = this.pickLine(kind, near, minD, maxD); if (li < 0) return null;
     const K = this.kinds[kind], L = this.lines[li];
     const shirt = kind === 'car' ? carPaint(Math.random()) : kind === 'bus' ? '#f2f2ee' : SHIRTS[Math.floor(Math.random() * SHIRTS.length)];
-    const a = { kind, li, s: Math.random() * L.len, dir: Math.random() < 0.5 ? 1 : -1, v: K.speed[0] + Math.random() * (K.speed[1] - K.speed[0]), phase: Math.random() * 6, col: new THREE.Color(shirt), lane: (Math.random() - 0.5) * 0.8, x: 0, z: 0, yaw: 0, stop: 0 };
+    const a = { kind, li, s: Math.random() * L.len, dir: this.owDir(kind, li) || (Math.random() < 0.5 ? 1 : -1), v: K.speed[0] + Math.random() * (K.speed[1] - K.speed[0]), phase: Math.random() * 6, col: new THREE.Color(shirt), lane: (Math.random() - 0.5) * 0.8, x: 0, z: 0, yaw: 0, stop: 0 };
     if (kind === 'bike') { a.av = av; a.cr = Math.random(); }
     if (kind === 'car') a.body = carKind();
     if (kind === 'ped') {
@@ -328,8 +347,11 @@ export class Traffic {
       if (cands.length) {
         const [ni, vi] = cands[Math.floor(Math.random() * cands.length)], N = this.lines[ni], last = N.p.length - 1;
         a.li = ni; a.s = N.L[vi];
-        // at its start go forward, at its end go back, mid-line either way (but not straight into a dead-end stub)
-        if (vi === 0) a.dir = 1; else if (vi === last) a.dir = -1;
+        // at its start go forward, at its end go back, mid-line either way (but not straight into a dead-end stub); a car
+        // or bus on a one-way street goes its way
+        const od = this.owDir(a.kind, ni);
+        if (od) a.dir = od;
+        else if (vi === 0) a.dir = 1; else if (vi === last) a.dir = -1;
         else {
           const fw = this.linesAt(a.kind, N.p[last], ni).length > 0 || N.len - N.L[vi] > 60, bk = this.linesAt(a.kind, N.p[0], ni).length > 0 || N.L[vi] > 60;
           a.dir = fw && !bk ? 1 : bk && !fw ? -1 : Math.random() < 0.5 ? 1 : -1;
@@ -339,6 +361,8 @@ export class Traffic {
         // (recycled out of sight) instead of pacing back and forth
         a.ends = (a.ends || 0) + 1;
         a.s = Math.max(0, Math.min(L.len, a.s));
+        // no U-turn on a one-way street: a car or bus with no legal way on is done there and leaves unseen
+        if (this.owDir(a.kind, a.li)) a.ends = 2;
         if (a.ends >= 2) { a.done = true; a.parked = true; }   // waits there (no pacing) until it can leave unseen
         else a.dir *= -1;
         // a walker whose path ends at a building has arrived: in through the door

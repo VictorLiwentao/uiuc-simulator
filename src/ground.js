@@ -111,6 +111,7 @@ const AREA_COL = {
   stadium: '#6a9a3f', water: '#2f4c52',
 };
 const LAWN = '#7b9d47';
+const SITE_COL = '#6e6255';   // packed brown-grey dirt of a construction site
 
 // Kerbside parking the bake laid along streets that have none: a painted bike lane against the kerb (the road's lane
 // code, bits 9/10, with no parking tag on that side, bits 11/12), and Campustown's Armory Avenue and White Street,
@@ -140,13 +141,36 @@ function eastShare(f) {
   }
   return all > 0 ? east / all : 0;
 }
+// Lincoln Avenue's divided blocks: each one-way carriageway was baked 12 m wide, so the two overlapped across the
+// median and their kerb cars stood on its grass. A carriageway that runs end to end against a twin (the same two end
+// points, the other way) is narrowed to its lanes (3.3 m each plus a metre of gutter) and loses its kerbside parking.
+function fixTwinCarriageways(world) {
+  const R = world.roads, S = world.street, ends = new Map(), key = (x, z) => Math.round(x / 20) + ',' + Math.round(z / 20);
+  const lin = [];
+  R.forEach((r, i) => {
+    if (r[0] !== 0 || !r[4] || !(r[4] & 3) || !/Lincoln Avenue$/.test(world.names[r[3]] || '')) return;
+    const f = r[2], n = f.length; lin.push(i); ends.set(key(f[0], f[1]) + '>' + key(f[n - 2], f[n - 1]), i);
+  });
+  const narrow = new Set();
+  for (const i of lin) {
+    const f = R[i][2], n = f.length, j = ends.get(key(f[n - 2], f[n - 1]) + '>' + key(f[0], f[1]));
+    if (j === undefined || j === i) continue;
+    const r = R[i], lanes = Math.max(1, (r[4] >> 2) & 7), w = Math.round((lanes * 3.3 + 1) * 10);
+    if (r[1] > w) { r[1] = w; r[4] &= ~(3 << 11); narrow.add(i); }
+  }
+  if (S && S.curbs) for (let i = 0; i < S.curbs.length; i += 5) if (narrow.has(S.curbs[i])) S.curbs[i + 4] = 0;
+}
+
 export function fixKerbParking(world) {
   const S = world.street; if (!S || !S.curbs || S._parkFixed) return; S._parkFixed = true;
+  fixTwinCarriageways(world);
   const dropped = [];
   for (let i = 0; i < S.curbs.length; i += 5) {
     if (!S.curbs[i + 4]) continue;
     const r = world.roads[S.curbs[i]], code = r[4] || 0, side = S.curbs[i + 1];
-    let right = side === -1; if ((code & 3) === 2) right = !right;   // side +1 is left of the points; bits follow travel
+    // side +1 is the true right of the point order ((-dz, dx) for a heading (dx, dz)); the bits follow travel, so on a
+    // one-way street running against the points they swap
+    let right = side === 1; if ((code & 3) === 2) right = !right;
     const bike = (code >> (right ? 9 : 10)) & 1, park = (code >> (right ? 11 : 12)) & 1;
     // Campustown is the strip between First Street (x -980) and Wright Street (x -142); Armory runs on past the Armory.
     // Judged per curb run: one OSM way of Armory starts west of First and runs 450 m on into Campustown.
@@ -183,7 +207,34 @@ export function fixKerbParking(world) {
   S.meters = keep;
 }
 
+// Sidewalks the map leaves out, as unnamed footways in the bake's own shape ([4, 22, flat dm, -1, 0, 0]), appended to
+// the END of world.roads once per world (curb runs and traffic lines are index-aligned with the roads, so no existing
+// index moves). Their ends sit exactly on the stubs they join, so walkers carry on along them. Runs before anything
+// else reads the roads (traffic, grass, spawns, StreetLife).
+//  - Wright Street's west side from Daniel to Chalmers (only stubs at each end), 2.2 m outside the parking-lane kerb
+//  - Armory Avenue's north side from the Fifth Street crossing to the drive by Armory House (stubs at z 203)
+const MISSING_WALKS = [
+  [[-152.3, -61.6], [-148.6, -55.6], [-147.9, -50.5], [-147.4, -22.4], [-147.1, 6.0], [-146.8, 38.0], [-147.4, 43.0], [-149.2, 46.5]],
+  [[-397.5, 203.1], [-372.0, 203.3], [-345.7, 203.6], [-331.6, 203.5], [-317.0, 203.4]],
+];
+export function addMissingWalks(world) {
+  if (world._walksAdded) return; world._walksAdded = true;
+  for (const pts of MISSING_WALKS) world.roads.push([4, 22, pts.flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]), -1, 0, 0]);
+}
+
+// Construction sites: the bake files landuse=construction as 'sand' (beach sand). Sand courts and bunkers are
+// 230-340 m2; sites are over 1400. A sand area of 600 m2 or more is drawn as a packed-dirt site, except the one named
+// for Altgeld Hall: its renovation is indoors, and the lawn around the hall stays lawn. 'site', 'lawn' or null.
+export function sandKind(world, a) {
+  if (a[0] !== 'sand') return null;
+  if (world.names && world.names[a[3]] === 'Altgeld Hall') return 'lawn';
+  const area = (f) => { let s = 0; for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) s += f[j] * f[i + 1] - f[i] * f[j + 1]; return Math.abs(s) / 200; };
+  let m = area(a[1]); for (const h of a[2] || []) m -= area(h);
+  return m >= 600 ? 'site' : null;
+}
+
 export function buildGround(world, scene, quality, terrain = null) {
+  addMissingWalks(world);
   fixKerbParking(world);
   const TR = terrain && terrain.on && terrain.k ? terrain : null;
   const [bx0, bz0, bx1, bz1] = world.bounds.map(v => v / 10);
@@ -201,8 +252,10 @@ export function buildGround(world, scene, quality, terrain = null) {
     g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill();
   }
   const pathPoly = (flat) => { g.beginPath(); for (let i = 0; i < flat.length; i += 2) { const x = tx(flat[i] / 10), y = tz(flat[i + 1] / 10); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); };
-  for (const [cls, oFlat, holes] of world.areas) {
-    g.fillStyle = AREA_COL[cls] || LAWN;
+  for (const a of world.areas) {
+    const [cls, oFlat, holes] = a, sk = sandKind(world, a);
+    if (sk === 'lawn') continue;
+    g.fillStyle = sk === 'site' ? SITE_COL : AREA_COL[cls] || LAWN;
     pathPoly(oFlat);
     for (const h of holes) { for (let i = 0; i < h.length; i += 2) { const x = tx(h[i] / 10), y = tz(h[i + 1] / 10); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); }
     g.fill('evenodd');
@@ -342,11 +395,13 @@ export function buildGround(world, scene, quality, terrain = null) {
 
 // ---------------------------------------------------------------- polygon areas (paved / water / courts)
 function buildAreaMeshes(world, scene, TR) {
-  const MESH = { parking: 0, plaza: 1, court: 2, track: 3, water: 4, playground: 5, sand: 6, pitch: 7 };
+  const MESH = { parking: 0, plaza: 1, court: 2, track: 3, water: 4, playground: 5, sand: 6, pitch: 7, site: 8 };
   const pos = [], aCls = [], wpos = [];
   const creek = creekChannel(world);
-  for (const [ai, [cls, oFlat, holes]] of world.areas.entries()) {
+  for (const [ai, ar] of world.areas.entries()) {
+    let [cls, oFlat, holes] = ar;
     if (!(cls in MESH) || (creek && ai === creek.waterArea)) continue;
+    const sk = sandKind(world, ar); if (sk === 'lawn') continue; if (sk === 'site') cls = 'site';
     const outer = ring(oFlat).map(p => new THREE.Vector2(p[0], p[1]));
     const hs = holes.map(h => ring(h).map(p => new THREE.Vector2(p[0], p[1])));
     if (THREE.ShapeUtils.isClockWise(outer)) outer.reverse();
@@ -384,6 +439,18 @@ function buildAreaMeshes(world, scene, TR) {
           else if (k == 3) { c = vec3(0.36, 0.11, 0.07); }
           else if (k == 5) { c = vec3(0.35, 0.26, 0.16); }
           else if (k == 6) { c = vec3(0.5, 0.42, 0.28); }
+          else if (k == 8) {
+            // construction site: packed brown-grey dirt, gravel speckle, faint tyre ruts in patches
+            c = vec3(0.2, 0.16, 0.12) * (0.86 + 0.24 * fbm3(vAW.xz * 0.06));
+            float fwS = fwidth(vAW.x), nearS = 1.0 - smoothstep(0.03, 0.12, fwS);
+            vec2 gc = floor(vAW.xz / 0.09); float gr = hash12(gc);
+            c *= mix(1.0, gr > 0.86 ? 1.28 : gr < 0.1 ? 0.72 : 1.0, nearS);
+            vec2 dirR = normalize(vec2(0.8, 0.6) + 0.5 * vec2(fbm3(vAW.xz * 0.01) - 0.5, 0.0));
+            float u = dot(vAW.xz, vec2(-dirR.y, dirR.x)) + 5.0 * fbm3(vAW.xz * 0.025), r = mod(u, 11.0);
+            float rut = (1.0 - smoothstep(0.12, 0.3, abs(r - 2.0))) + (1.0 - smoothstep(0.12, 0.3, abs(r - 3.8)));
+            c *= 1.0 - 0.13 * rut * smoothstep(0.45, 0.7, fbm3(vAW.xz * 0.04 + 7.0));
+            rr = 0.97;
+          }
           else { c = vec3(0.12, 0.25, 0.06); float s = step(0.5, fract(vAW.x / 9.0)); c *= 0.9 + 0.12 * s; }
           c *= 0.85 + 0.25 * fbm3(vAW.xz * 0.15);
           c *= 0.92 + 0.12 * nzs(vAW.xz * 3.0);
@@ -793,6 +860,63 @@ function buildRoads(world, scene, TR) {
         }
     }
   }
+  // carriageways (cls 0-2) hashed in 16 m cells: a crosswalk is painted only where it is on one (to the street's half
+  // width + 0.3 m, just past the kerb face), its ends on the verge drawn as plain concrete landings; a bike path across
+  // campus stops at the kerb, and crosses the asphalt as two dashed edge lines
+  const CG = 16, cgrid = new Map();
+  for (const [cls, wdm, flat] of world.roads) {
+    if (cls > 2) continue;
+    for (let i = 0; i + 3 < flat.length; i += 2) {
+      const sg = [flat[i] / 10, flat[i + 1] / 10, flat[i + 2] / 10, flat[i + 3] / 10, wdm / 20 + 0.3];
+      for (let gx = Math.floor((Math.min(sg[0], sg[2]) - sg[4]) / CG); gx <= Math.floor((Math.max(sg[0], sg[2]) + sg[4]) / CG); gx++)
+        for (let gz = Math.floor((Math.min(sg[1], sg[3]) - sg[4]) / CG); gz <= Math.floor((Math.max(sg[1], sg[3]) + sg[4]) / CG); gz++) {
+          const key = gx * 65536 + gz; let a = cgrid.get(key); if (!a) cgrid.set(key, a = []); a.push(sg);
+        }
+    }
+  }
+  // is (x, z) on a carriageway; and if so, which: its street segment
+  const onCarriage = (x, z, seg = false) => {
+    for (const sg of cgrid.get(Math.floor(x / CG) * 65536 + Math.floor(z / CG)) || []) {
+      const [sx, sz, ex, ez, r] = sg, dx = ex - sx, dz = ez - sz, l2 = dx * dx + dz * dz || 1e-9, t = Math.max(0, Math.min(1, ((x - sx) * dx + (z - sz) * dz) / l2));
+      const qx = x - sx - dx * t, qz = z - sz - dz * t; if (qx * qx + qz * qz < r * r) return seg ? sg : true;
+    }
+    return seg ? null : false;
+  };
+  // a path piece that crosses the street it is on (rather than running along it)
+  const crossesIt = (pts) => {
+    const a = pts[0], b = pts[pts.length - 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1e-9;
+    const sg = onCarriage((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, true); if (!sg) return false;
+    const ux = sg[2] - sg[0], uz = sg[3] - sg[1], ul = Math.hypot(ux, uz) || 1e-9;
+    return Math.abs(dx * ux + dz * uz) / (l * ul) < 0.6 && l < sg[4] * 2 + 6;
+  };
+  // [[a0, a1, on]] stretches of a polyline (metres along it) on and off the carriageways, sampled every 0.2 m
+  const carriageRuns = (P) => {
+    const out = []; let cum = 0, cur = null;
+    for (let i = 1; i < P.length; i++) {
+      const [ax, az] = P[i - 1], [bx, bz] = P[i], L = Math.hypot(bx - ax, bz - az); if (L < 1e-3) continue;
+      const n = Math.max(1, Math.ceil(L / 0.2));
+      for (let j = i === 1 ? 0 : 1; j <= n; j++) {
+        const f = j / n, s = cum + L * f, on = onCarriage(ax + (bx - ax) * f, az + (bz - az) * f);
+        if (!cur) cur = [s, s, on];
+        else if (cur[2] === on) cur[1] = s;
+        else { const m = (cur[1] + s) / 2; cur[1] = m; out.push(cur); cur = [m, s, on]; }
+      }
+      cum += L;
+    }
+    if (cur) out.push(cur);
+    return out;
+  };
+  const subLine = (P, a0, a1) => {
+    const out = []; let cum = 0;
+    for (let i = 1; i < P.length; i++) {
+      const [ax, az] = P[i - 1], [bx, bz] = P[i], L = Math.hypot(bx - ax, bz - az), c0 = cum, c1 = cum + L; cum = c1;
+      if (c1 < a0 || c0 > a1 || L < 1e-6) continue;
+      const at = (s) => { const f = (s - c0) / L; return [ax + (bx - ax) * f, az + (bz - az) * f]; };
+      if (!out.length) out.push(at(Math.max(a0, c0)));
+      out.push(at(Math.min(a1, c1)));
+    }
+    return out;
+  };
   // most of the way runs alongside a street (within 7 m of its edge, and parallel to it)
   const streetSide = (P) => {
     let along = 0, total = 0;
@@ -828,12 +952,23 @@ function buildRoads(world, scene, TR) {
       continue;
     }
     if (cls === 8 && zones === 0) continue;   // an unmarked crossing: nothing painted
-    const pts = densify(TR, raw);
-    if (pts.length < 2) continue;
     // cycleways: a track beside a street keeps its bike-lane paint (class 5); one out across lawns and quads is drawn
     // as a plain campus path (class 12)
     const k = cls === 5 && !streetSide(raw) ? 12 : cls;
-    ribbon(c, pts, hw, k, LIFT[cls], TR, cls === 8 ? [-1, 0, zones || 1] : NO_LANE);
+    if (k === 8 || k === 12) {
+      // zebra (or the bike crossing's dashed lines) only on the asphalt; concrete landings or the path itself off it
+      for (const [a0, a1, on] of carriageRuns(raw)) {
+        if (a1 - a0 < (on ? 0.5 : 0.3)) continue;
+        const pts = densify(TR, subLine(raw, a0, a1)); if (pts.length < 2) continue;
+        if (k === 8) { if (on) ribbon(c, pts, hw, 8, LIFT[8], TR, [-1, 0, zones || 1]); else ribbon(c, pts, Math.min(hw, 1.25), 4, 0.065, TR); }   // landings sidewalk-wide
+        else if (on) { if (crossesIt(pts)) ribbon(c, pts, hw, 8, LIFT[8], TR, [-1, 0, 3]); }   // nothing where it runs along the asphalt
+        else ribbon(c, pts, hw, 12, LIFT[5], TR);
+      }
+      continue;
+    }
+    const pts = densify(TR, raw);
+    if (pts.length < 2) continue;
+    ribbon(c, pts, hw, k, LIFT[cls], TR, NO_LANE);
   }
   // storefront aprons: one wide ribbon down the middle of each, its +1 side at the kerb
   for (const ap of storefrontAprons(world)) {
@@ -1039,7 +1174,9 @@ function roadMaterial() {
           // its own, so it lies on whatever asphalt is under it
           c = vec3(0.07) * (0.85 + 0.3 * fbm3(vRW.xz * 0.4));
           float wear = 0.82 + 0.18 * nz(vRW.xz * 3.1);
-          float paint = vLane.z > 1.5 ? lcov(edge - 0.22, 0.15)
+          // (style 3: a bike path's crossing, dashed edge lines)
+          float paint = vLane.z > 2.5 ? lcov(edge - 0.12, 0.07) * dashCov(along, 1.2, 0.6)
+                      : vLane.z > 1.5 ? lcov(edge - 0.22, 0.15)
                                       : lcov((fract(ax / 0.9) - 0.5) * 0.9, 0.22) * step(0.3, edge);
           if (vLane.z > 1.5 && paint < 0.01) discard;   // two-line style: the asphalt between shows through
           c = mix(c, vec3(0.74, 0.74, 0.72) * wear, paint * 0.9);

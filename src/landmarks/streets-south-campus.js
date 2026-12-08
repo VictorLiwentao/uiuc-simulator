@@ -419,6 +419,7 @@ export function build(kit) {
     { at: [473, 840], tree: 'maple' }, { at: [387, 848], tree: 'orn' }, { at: [341, 917], tree: 'locust' }, { at: [57, 1090], tree: 'orn' },
     { at: [481, 383], tree: 'locust' }, { at: [352, 404], tree: 'orn' }, { at: [619, 218], tree: 'maple' }, { at: [576, 486], tree: 'locust' },
     { at: [172, 550], tree: 'orn' }, { at: [238, 338], tree: 'orn' }, { at: [328, 278], tree: 'locust' }, { at: [455, 1095], tree: 'maple' }, { at: [340, 504], tree: 'locust' },
+    { at: [-297, 614], tree: 'orn' }, { at: [-140, 566], tree: 'orn' }, { at: [-404, 336], tree: 'orn' }, { at: [-301, 328], tree: 'orn' },
   ];
   const STALL_W = 2.7, STALL_D = 5.4;
   const stallSpots = [];

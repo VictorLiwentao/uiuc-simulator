@@ -634,7 +634,7 @@ export function makeParts(F, kit) {
       let ya = 0;
       for (const [yt, paint] of walls) {
         const top = Math.min(yt, E), holes = [];
-        for (const h of win) if (h.y0 >= ya - 1e-3 && h.y1 <= top + 1e-3) F.win(holes, e.fr, h.u, h.y0, h.y1, h.w, { trim, frameP, sashOpt: { cols: wo.cols ?? 1, rows: wo.rows ?? 2, t: 0.07 }, sillX: 0.1, sillD: 0.1, lintel: wo.lintel === false ? null : { p: wo.head || trim, h: 0.16, x: 0.1, d: 0.06 } });
+        for (const h of win) if (h.y0 >= ya - 1e-3 && h.y1 <= top + 1e-3) F.win(holes, e.fr, h.u, h.y0, h.y1, h.w, { D: 0.18, trim, frameP, sashOpt: { cols: wo.cols ?? 1, rows: wo.rows ?? 2, t: 0.07 }, sillX: 0.1, sillD: 0.1, lintel: wo.lintel === false ? null : { p: wo.head || trim, h: 0.16, x: 0.1, d: 0.06 } });
         if (isF && yb >= ya - 1e-3 && yb + dh <= top + 1e-3) holes.push({ u: du, w: dw, y0: yb, y1: yb + dh, noGlass: true });
         if (top > ya + 0.05) F.wall(paint, e.fr, 0, L, ya, top, holes, 0.18);
         ya = top; if (ya >= E) break;

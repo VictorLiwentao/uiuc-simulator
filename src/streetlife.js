@@ -5,7 +5,7 @@
 // in five meshes: one BatchedMesh of props, one merged dressing mesh, display windows, flat curb strips and wires.
 import * as THREE from 'three';
 import { raisedStrip } from './surface.js';
-import { fixKerbParking } from './ground.js';
+import { fixKerbParking, gridH } from './ground.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fogify } from './env.js';
 import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
@@ -1214,11 +1214,52 @@ export class StreetLife {
   }
 
   // ---------------------------------------------------------------- one curb run (+ parking lane and cars)
+  // A kerb run's samples, with extra points wherever the land between two road vertices is not straight. Each vertex is
+  // raised by the terrain on the GPU, so on a long straight block the kerb, gutter and parking strip were straight
+  // chords under a bulging lawn (grass and asphalt poking through, parked cars on the grass). A segment is halved while
+  // the ground at its midpoint or quarter points, along the kerb line or the strip's inner edge, is over 3 cm off the
+  // chord (to 6 levels, pieces of at least 1.5 m). New points take the segment's plain normal; road vertices keep their
+  // mitred ones. Cached per run.
+  curbRun(i, L, s0, s1, side, o, oIn) {
+    const C = this.curbSmp || (this.curbSmp = new Map());
+    let out = C.get(i); if (out) return out;
+    const smp = this.run(L, s0, s1), TR = this.TR;
+    if (!TR) { C.set(i, smp); return smp; }
+    const H = (x, z) => Math.max(gridH(TR, x, z), TR.height(x, z));
+    out = [smp[0]];
+    const off = [o * side, oIn * side];
+    const split = (a, b, d) => {
+      const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz);
+      if (d >= 6 || l < 3) return;
+      const nx = -dz / l, nz = dx / l;
+      let bad = false;
+      for (const w of off) {
+        const ax = a.x + nx * w, az = a.z + nz * w, bx = b.x + nx * w, bz = b.z + nz * w, ha = H(ax, az), hb = H(bx, bz);
+        for (const f of [0.25, 0.5, 0.75]) if (Math.abs(H(ax + (bx - ax) * f, az + (bz - az) * f) - (ha + (hb - ha) * f)) > 0.03) { bad = true; break; }
+        if (bad) break;
+      }
+      if (!bad) return;
+      const m = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, nx, nz, tx: dx / l, tz: dz / l, s: (a.s + b.s) / 2 };
+      split(a, m, d + 1); out.push(m); split(m, b, d + 1);
+    };
+    for (let k = 1; k < smp.length; k++) { split(smp[k - 1], smp[k], 0); out.push(smp[k]); }
+    C.set(i, out);
+    return out;
+  }
+  // raise the vertices a kerb run just added (from vertex v0 of mesh M) to the ground grid's own surface, which sits
+  // above the bilinear height the GPU lifts them by inside its cells
+  liftFrom(M, v0) {
+    const TR = this.TR; if (!TR) return;
+    const P = M.p, k = TR.k;
+    for (let j = v0 * 3; j < P.length; j += 3) P[j + 1] += Math.max(0, gridH(TR, P[j], P[j + 2]) - TR.height(P[j], P[j + 2])) * k;
+  }
   curb(i, D, ST, put) {
     const S = this.S, ri = S.curbs[i], side = S.curbs[i + 1], s0 = S.curbs[i + 2] / 10, s1 = S.curbs[i + 3] / 10, park = S.curbs[i + 4];
     const L = this.line(ri), hw = L.hw;
     const o = park ? hw + 2.4 : hw;
-    const smp = this.run(L, s0, s1);
+    const tr = this.g.terrain; this.TR = tr && tr.on && tr.k ? tr : null;
+    const smp = this.curbRun(i, L, s0, s1, side, o, park ? hw - 0.12 : o - 0.4);
+    const dv = D.nv, sv = ST.nv;
     const cC = col3('#9d978b');
     for (let k = 0; k + 1 < smp.length; k++) {
       const a = smp[k], b = smp[k + 1];
@@ -1239,16 +1280,19 @@ export class StreetLife {
         ST.quad([pa[0], 0.036, pa[1]], [pb[0], 0.036, pb[1]], [g0b[0], 0.036, g0b[1]], [g0a[0], 0.036, g0a[1]], [0, 1, 0], cC, 24, 0, [a.s, -0.12, b.s, -0.12, b.s, 2.0, a.s, 2.0]);
       }
     }
+    this.liftFrom(D, dv); this.liftFrom(ST, sv);
     if (!park) return;
     // kerb returns at both ends of the parking bay
+    const dr = D.nv;
     for (const e of [smp[0], smp[smp.length - 1]]) {
       const nx = -e.tz * side, nz = e.tx * side;
       const ctr = [e.x + nx * (hw + 1.2), e.z + nz * (hw + 1.2)];
       D.box([ctr[0] - nx * 1.2, ctr[1] - nz * 1.2], [nx, nz], [e.tx, e.tz], 0, 2.45, -0.085, 0.085, 0, 0.15, cC, 23);
     }
+    this.liftFrom(D, dr);
     // parked cars
     if (!this.cars) return;
-    const occ = park / 9;
+    const occ = park / 9, ow = (this.W.roads[ri][4] || 0) & 3;
     for (let s = s0 + 3.6, k = 0; s < s1 - 3.2; s += 6.3, k++) {
       if (h2(i * 13 + k, 31) > occ) continue;
       const r = h2(i * 13 + k, 32);
@@ -1256,8 +1300,9 @@ export class StreetLife {
       const nx = -p.tz * side, nz = p.tx * side;
       const off = hw + 1.22 + (r - 0.5) * 0.12;
       const x = p.x + nx * off, z = p.z + nz * off;
-      // US parking: a car faces the flow of the lane beside it. (-tz, tx) is the right of t, so the side > 0 kerb faces +t
-      const dirx = side > 0 ? p.tx : -p.tx, dirz = side > 0 ? p.tz : -p.tz;
+      // US parking: a car faces the flow of the lane beside it. (-tz, tx) is the right of t, so the side > 0 kerb faces +t;
+      // on a one-way street both kerbs face the way it runs (+t along the points, -t against them)
+      const f = ow === 1 ? 1 : ow === 2 ? -1 : side > 0 ? 1 : -1, dirx = p.tx * f, dirz = p.tz * f;
       const yaw = yawTo(dirx, dirz) + (h2(i, k + 50) - 0.5) * 0.04;
       const far = (x - this.bx) * (x - this.bx) + (z - this.bz) * (z - this.bz) > 95 * 95;
       const ki = carKindAt(r), sz = CAR_SIZE[CAR_KINDS[ki]];

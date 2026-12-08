@@ -41,6 +41,7 @@
 // These racks replace the plain grey ones props.js used to draw on the OSM bicycle_parking nodes.
 // Mission hooks: none yet; object.userData.bikeRacks has the row, hoop and bike counts.
 import { fogify } from '../env.js';
+import { sitePolys, insideRing } from './construction-sites.js';
 
 export const meta = { name: 'Bike racks', osm: [] };
 
@@ -320,7 +321,11 @@ export function build(kit) {
         for (const f of furnGrid.get(gx * 65536 + gz) || []) if (Math.abs(f[0] - x) < r && Math.abs(f[1] - z) < r) out.push(f);
     return out;
   };
-  let nRows = 0;
+  // construction sites (construction-sites.js): no rack inside a site fence (outlines grown 1 m to clear the fence)
+  let sites = [];
+  try { sites = sitePolys(kit.world, 1.0).map(r => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return { r, bb: [x0, z0, x1, z1] }; }); } catch (e) { sites = []; }
+  const inSite = (x, z) => sites.some(S => x > S.bb[0] && x < S.bb[2] && z > S.bb[1] && z < S.bb[3] && insideRing(S.r, x, z));
+  let nRows = 0, nSkipped = 0;
   for (let i = 0; i < ROWS.length; i += 5) {
     let x0 = ROWS[i] / 10, z0 = ROWS[i + 1] / 10;
     const a = ROWS[i + 2] / 1000, n = ROWS[i + 3], code = ROWS[i + 4];
@@ -346,6 +351,7 @@ export function build(kit) {
     const at = (u, v) => [x0 + u * c - v * s, z0 + u * s + v * c];
     const sp = turn ? 2.3 : SPACING[st];
     const L = (n - 1) * sp;
+    if (sites.length && [at(0, 0), at(-L / 2 - 0.5, 0), at(L / 2 + 0.5, 0)].some(([px, pz]) => inSite(px, pz))) { nSkipped++; continue; }
     const tone = st === 1 ? BLACK : GALV;
     const offCampus = x0 < -560 || z0 < -1000 || x0 > 1000;
     let fill = src === 2 ? 0.5 : src === 1 ? 0.42 : offCampus ? 0.3 : 0.55;
@@ -486,6 +492,6 @@ export function build(kit) {
     const cx = cam.position.x, cz = cam.position.z;
     if ((cx - lx) ** 2 + (cz - lz) ** 2 > 16) { lx = cx; lz = cz; pack(cx, cz); }
   };
-  object.userData.bikeRacks = { rows: nRows, hoops: lists.hoop.length, bikes: lists.bike.length, layers };
+  object.userData.bikeRacks = { rows: nRows, skippedInSites: nSkipped, hoops: lists.hoop.length, bikes: lists.bike.length, layers };
   return { object, update };
 }

@@ -332,7 +332,7 @@ export function makeHall(kit) {
     let tris = 0;
     for (const [k, M] of Object.entries({ BR, TR, GL, MT, RF })) {
       const gs = fin(M); if (!gs.length) continue;
-      const mesh = kit.merge(gs, mats[k], { shadow: k !== 'GL' });
+      const mesh = kit.merge(gs, mats[k], { shadow: true })   // glass casts too: mullions alone threw a fishnet on the street;
       tris += mesh.geometry.attributes.position.count / 3;
       group.add(mesh);
     }

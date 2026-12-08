@@ -271,11 +271,15 @@ export function build(kit) {
     for (const [dx, dz, dy] of [[0, 0, 5.25], [0.5, 0, 4.85], [-0.5, 0, 4.85], [0, 0.5, 4.85], [0, -0.5, 4.85]])
       S.push(new THREE.IcosahedronGeometry(0.19, 1).translate(lx + dx, dy, lz + dz));
   }
-  // handrails down the steps
+  // handrails down the steps: rising with the flight towards the doors, on posts set on the treads every 1.2 m
   for (const u of [-4.6, 4.6]) {
-    const g = new THREE.BoxGeometry(0.05, 0.05, Math.hypot(ZF - ZS, FLOOR)); g.rotateX(Math.atan2(FLOOR, ZF - ZS));
+    const g = new THREE.BoxGeometry(0.05, 0.05, Math.hypot(ZF - ZS, FLOOR)); g.rotateX(-Math.atan2(FLOOR, ZF - ZS));
     g.translate(X(u), FLOOR / 2 + 0.9, (ZS + ZF) / 2); M.push(g);
-    for (const z of [ZS + 0.2, ZF - 0.3]) M.push(kit.cyl(0.03, 0.03, 0.9, X(u), (z - ZS) / (ZF - ZS) * FLOOR, z, 6, true));
+    const np = Math.max(1, Math.round((ZF - ZS - 0.5) / 1.2));
+    for (let k = 0; k <= np; k++) {
+      const z = ZS + 0.2 + k * (ZF - ZS - 0.5) / np, tread = RISE * Math.min(NST, Math.floor((z - ZS) / RUN) + 1), rail = (z - ZS) / (ZF - ZS) * FLOOR + 0.9;
+      M.push(kit.cyl(0.025, 0.025, rail - tread, X(u), tread, z, 6, true));
+    }
   }
   // the steps are walked on (raised strips), only the cheek pedestals block
   for (let i = 0; i < NST; i++) raisedStrip(X(-9.3), ZS + (i + 0.5) * RUN, X(9.3), ZS + (i + 0.5) * RUN, RUN / 2, RISE * (i + 1));
@@ -284,7 +288,11 @@ export function build(kit) {
 
   // ---------------------------------------------------------------- forecourt and balustrade
   const ZBAL = 121.0, UB = 27;
-  S.push(kit.box(2 * UB, 0.03, ZF - ZBAL, X(0), 0, (ZBAL + ZF) / 2));
+  // the paved forecourt, 5 cm up: a grid of about 3 m cells, so its face follows the drawn ground relief (the terrain
+  // lifts each vertex; one 54 m quad sagged under the lawn between its corners). Its outline is also cut out of the
+  // grass once the grass system is up, so no blades show through the paving.
+  { const g = new THREE.PlaneGeometry(2 * UB, ZF - ZBAL, Math.ceil(2 * UB / 3), Math.ceil((ZF - ZBAL) / 3)); g.rotateX(-Math.PI / 2); g.translate(X(0), 0.05, (ZBAL + ZF) / 2); S.push(g); }
+  const forecourt = [X(-UB), ZBAL, X(UB), ZBAL, X(UB), ZF, X(-UB), ZF].map(v => Math.round(v * 10));
   function balRun(ax, az, bx, bz) {
     const L = Math.hypot(bx - ax, bz - az), ry = Math.atan2(bx - ax, bz - az) + Math.PI / 2;
     const cx = (ax + bx) / 2, cz = (az + bz) / 2, dx = (bx - ax) / L, dz = (bz - az) / L;
@@ -457,5 +465,7 @@ export function build(kit) {
   const lit = new THREE.MeshStandardMaterial({ color: '#151a20', roughness: 0.14, metalness: 0.1, envMapIntensity: 0.45, emissive: new THREE.Color('#ffa858'), emissiveIntensity: 0.035 });
   const group = new THREE.Group();
   group.add(kit.merge(B, brick), kit.merge(S, stone), kit.merge(G, glass), kit.merge(M, metal), kit.merge(W, wood), kit.merge(L, lit, { shadow: false }));
-  return { object: group };
+  let cut = false;
+  const update = (dt, game) => { if (cut || !game || !game.grass) return; cut = true; if (game.grass.cut) game.grass.cut([forecourt]); };
+  return { object: group, update };
 }

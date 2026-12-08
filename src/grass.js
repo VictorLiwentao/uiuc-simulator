@@ -13,7 +13,7 @@ import { U, fogify } from './env.js';
 import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
 import { parkingStrips } from './streetlife.js';
 import { creekChannel } from './creek.js';
-import { storefrontAprons } from './ground.js';
+import { storefrontAprons, sandKind } from './ground.js';
 
 const PRESETS = {
   high: {
@@ -510,7 +510,7 @@ export class Grass {
     const t0 = performance.now(), job = this.job, R = this.raster, w = this.g.world, refs = job.refs;
     while (job.k < refs.length) {
       const ref = refs[job.k++], type = Math.floor(ref / 16777216), i = ref % 16777216;
-      if (type === T_AREA) { const a = w.areas[i]; R.poly([a[1], ...a[2]], AREA_VAL[a[0]] || 0); }
+      if (type === T_AREA) { const a = w.areas[i]; R.poly([a[1], ...a[2]], sandKind(w, a) === 'lawn' ? LAWN : AREA_VAL[a[0]] || 0); }   // (the lawn round Altgeld Hall, filed as a site)
       else if (type === T_ROAD) { const r = w.roads[i]; R.polyline(r[2], r[1] / 20 + 0.06, 0); }
       else if (type === T_BLDG) R.poly([w.b[i][0]], 0);
       else if (type === T_WATER) { const r = w.water[i]; R.polyline(r[1], Math.max(1.5, r[0] / 20) + 0.1, 0); }

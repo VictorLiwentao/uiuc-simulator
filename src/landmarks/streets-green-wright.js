@@ -383,10 +383,39 @@ export function build(kit) {
   T.shelterGlass = mergeT(shelterGl);
   // raised planter at the Alma Mater: concrete walls, limestone cap, soil (5.6 x 1.3 x 0.55)
   T.raised = mergeT([bx(1.3, 0.5, 5.6, 0, 0, 0, '#bdb7aa'), bx(1.42, 0.07, 5.72, 0, 0.5, 0, '#ddd5c2'), bx(1.1, 0.02, 5.4, 0, 0.555, 0, '#3a2a1e'), bx(1.36, 0.04, 5.66, 0, 0, 0, '#9d978b')]);
-  // flowers: a few low blobs
+  // flowers: a dark-green leafy mound with bedding plants dotted over it, each a small card (green at the foot, the
+  // bloom colour at the top) under a little six-petal head facing up (pale eye, coloured rim); vertex colours only
   const FLOWER = ['#e23c5a', '#f2a03a', '#f4e04a', '#c04ac8', '#f4f2ee', '#e8566c', '#ff8a3d'];
-  const blob = new THREE.IcosahedronGeometry(0.075, 0);
-  const flowers = (x, y, z, rad, n, hexes) => { for (let k = 0; k < n; k++) { const a = rnd() * Math.PI * 2, rr = Math.sqrt(rnd()) * rad; L.paint.push(col(blob.clone().scale(1, 0.7, 1).translate(x + Math.cos(a) * rr, y + 0.05 + rnd() * 0.08, z + Math.sin(a) * rr), hexes[Math.floor(rnd() * hexes.length)])); } };
+  const mound = new THREE.IcosahedronGeometry(1, 1).toNonIndexed();
+  const flowers = (x, y, z, rad, n, hexes) => {
+    const P = [], N = [], C = [], c0 = new THREE.Color(), c1 = new THREE.Color(), c2 = new THREE.Color(), leaf = new THREE.Color('#1f3c17'), stem = new THREE.Color('#2f5a24'), eye = new THREE.Color('#fff1b8');
+    const v = (px, py, pz, nx, ny, nz, c) => { P.push(px, py, pz); N.push(nx, ny, nz); C.push(c.r, c.g, c.b); };
+    // the mound: a lumpy low dome of leaves (its lower half sunk in the soil), lit mostly from above
+    const MH = 0.17, R = rad + 0.08, mp = mound.attributes.position, lump = (ux, uy, uz) => 0.75 + 0.5 * Math.abs(Math.sin(ux * 13.1 + uy * 7.3 + uz * 9.7 + x * 3.1));
+    for (let i = 0; i < mp.count; i++) {
+      const ux = mp.getX(i), uy = mp.getY(i), uz = mp.getZ(i), k = lump(ux, uy, uz);   // the same lump for a shared corner: no cracks
+      c0.copy(leaf).multiplyScalar(0.7 + 0.5 * Math.max(0, uy) * (k - 0.5));
+      v(x + ux * R * (0.85 + 0.15 * k), y - 0.04 + Math.max(uy, -0.3) * MH * k, z + uz * R * (0.85 + 0.15 * k), ux * 0.6, 1, uz * 0.6, c0);
+    }
+    for (let k = 0, m = n * 2; k < m; k++) {
+      const a = rnd() * Math.PI * 2, rr = Math.sqrt(rnd()) * rad, fx = x + Math.cos(a) * rr, fz = z + Math.sin(a) * rr;
+      const base = y - 0.04 + MH * 0.8 * Math.sqrt(Math.max(0, 1 - (rr / R) ** 2)) - 0.03, top = base + 0.07 + rnd() * 0.07;
+      c1.set(hexes[Math.floor(rnd() * hexes.length)]); c2.copy(c1).lerp(eye, 0.35); c0.copy(c1).multiplyScalar(0.8);
+      // the card, both faces
+      const t = rnd() * Math.PI, cx = Math.cos(t), cz = Math.sin(t), wb = 0.012, wt = 0.03;
+      const q = [[fx - cx * wb, base, fz - cz * wb, stem], [fx + cx * wb, base, fz + cz * wb, stem], [fx + cx * wt, top, fz + cz * wt, c0], [fx - cx * wt, top, fz - cz * wt, c0]];
+      for (const [i0, i1, i2] of [[0, 1, 2], [0, 2, 3], [0, 2, 1], [0, 3, 2]]) for (const j of [i0, i1, i2]) v(q[j][0], q[j][1], q[j][2], 0, 1, 0, q[j][3]);
+      // the head: six petals round a pale eye, facing up
+      const hr = 0.05 + rnd() * 0.028, ro = rnd() * Math.PI;
+      for (let i = 0; i < 6; i++) {
+        const a0 = ro + i / 6 * Math.PI * 2, a1 = ro + (i + 1) / 6 * Math.PI * 2, r0 = i % 2 ? hr * 0.75 : hr, r1 = i % 2 ? hr : hr * 0.75;
+        v(fx, top + 0.012, fz, 0, 1, 0, c2); v(fx + Math.cos(a1) * r1, top, fz + Math.sin(a1) * r1, 0, 1, 0, c1); v(fx + Math.cos(a0) * r0, top, fz + Math.sin(a0) * r0, 0, 1, 0, c1);
+      }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    L.paint.push(g);
+  };
 
   // ---------------------------------------------------------------- instancing
   const decal = (name, x, z, yaw, w, d, y = 0.035, sub = null) => { const g = quadTex(name, x, y, z, yaw, w, d, { sub }); if (g) L.tex.push(g); };

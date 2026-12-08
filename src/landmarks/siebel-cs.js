@@ -195,6 +195,8 @@ export function build(kit) {
     }
     if (colonnade) {
       eb(St, e, u0 - 0.2, u1 + 0.2, BASE1 - 0.28, BASE1 + 0.32, -0.05, 2.7, C.lime, 'ftdlr');
+      // the concrete walk under it (no lawn up to the glass), in 3 m pieces so it follows the drawn ground relief
+      for (let a = u0 - 0.2; a < u1 + 0.19; a += 3) eb(St, e, a, Math.min(a + 3, u1 + 0.2), -0.2, 0.03, -REV, 3.2, C.conc, a === u0 - 0.2 ? 'tfl' : a + 3 >= u1 + 0.2 ? 'tfr' : 'tf');
       const nc = Math.max(1, Math.round((L - 1.2) / 4.6));
       for (let k = 0; k <= nc; k++) {
         const [x, z] = at(e, u0 + 0.6 + k * (L - 1.2) / nc, 2.2);

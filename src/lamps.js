@@ -148,7 +148,7 @@ function cobraGeo(far) {
 
 // a shopping-street lamp: black fluted post, a scrolled arm with a hanging lantern over the kerb (+x), and a pair of
 // banners (orange and navy) on brackets facing along the street
-const BAN_O = '#e0562c', BAN_N = '#1c2c4c', BAN_W = '#e9e4d8';
+const BAN_O = '#e0562c', BAN_N = '#1c2c4c';
 function decoGeo(far) {
   if (far) return mergeGeometries([cyl(0.07, 0.11, 5.2, 0, 2.6, 0, POST, 4), box(0.75, 0.06, 0.06, 0.38, 5.15, 0, POST), colored(new THREE.OctahedronGeometry(0.2).scale(1, 1.3, 1).translate(0.75, 4.92, 0), GLOBE),
     box(0.55, 1.2, 0.02, -0.33, 3.5, 0, BAN_O)]);
@@ -162,7 +162,6 @@ function decoGeo(far) {
     // banner brackets and the two banners (one each side of the post, in the plane across the street)
     box(0.62, 0.035, 0.035, -0.31, 4.3, 0, POST), box(0.62, 0.035, 0.035, -0.31, 2.82, 0, POST),
     box(0.56, 1.42, 0.018, -0.34, 3.56, 0.0, BAN_O), box(0.56, 0.12, 0.02, -0.34, 4.15, 0.0, BAN_N), box(0.56, 0.12, 0.02, -0.34, 2.97, 0.0, BAN_N),
-    box(0.22, 0.5, 0.022, -0.34, 3.56, 0.0, BAN_W),
   ];
   return mergeGeometries(parts);
 }

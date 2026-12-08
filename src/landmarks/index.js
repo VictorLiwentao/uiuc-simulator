@@ -115,6 +115,9 @@ const MODULES = [
   () => import('./streets-ikenberry.js'),
   () => import('./streets-stadium.js'),
   () => import('./corridors-goodwin-fourth.js'),
+  () => import('./construction-sites.js'),
+  () => import('./emergency-phones.js'),
+  () => import('./building-signs.js'),
 ];
 
 export let LANDMARK_IDS = [];

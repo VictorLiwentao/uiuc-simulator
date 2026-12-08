@@ -90,46 +90,253 @@ export function ago(t) {
   const d = h / 24; return d < 1.8 ? 'yesterday' : `${Math.round(d)} days ago`;
 }
 
+// Hand-placed arrivals where the search cannot know the place: [x, z, yaw, search radius for a free spot nearby]
+const SPOTS = {
+  'Illini Union': [16.9, -162, 0],                                 // the Quad walk below the south terrace, facing the portico
+  'Morrow Plots': [91, 343.5, 0],                                  // the Gregory Drive walk south of the plots, facing them
+  'Hallene Gateway': [637.7, -154.8, -2.35],                       // on the walk, facing the gateway arch
+  'Krannert Center for the Performing Arts': [294.4, -54, 1.571],  // the Goodwin Avenue side, facing the building
+  'Plant Sciences Laboratory': [397.8, 499.5, 3.142, 2],          // on the lawn in front, off the service drive
+  'Boneyard Creek': [12, -437, 0.45, 2],                            // the lawn on the Engineering Hall bank, looking over the terraces
+};
+const PLACE_BY_NAME = new Map(PLACES.map(p => [p.n, p]));
+
 export class Spawns {
   constructor(game) {
-    this.g = game; this.cache = new Map(); this.saveT = 0;
+    this.g = game; this.cache = new Map(); this.pre = new Map(); this.saveT = 0;
   }
   place(name) { return this.g.hud.places.find(p => p.name === name); }
-  // A clear spot outside the place, preferably on a footpath, close to it; facing it.
+  // Where a place's visitors arrive (map travel, the Places menu, quests, jobs, Block I tokens, picker previews), facing
+  // it: the main entrance of a hero building or a campus hall when the doors are known (those answers are kept), a
+  // hand-placed spot for a few places, otherwise the best scored clear spot on a walk 12-35 m out from the building on
+  // its street side (or, for lawns and parks, on a path near the middle). Scored answers given before the doors exist
+  // (at load) are reused until then.
   find(name) {
-    if (this.cache.has(name)) return this.cache.get(name);
+    const c = this.cache.get(name); if (c) return c;
     const g = this.g, P = this.place(name);
     if (!P || name === 'Alma Mater') { const s = { x: SPAWN.x, z: SPAWN.z, yaw: SPAWN.yaw, name: 'Alma Mater' }; this.cache.set(name, s); return s; }
     if (name === 'Main Quad') { const s = { x: -4, z: 120, yaw: 0, name: 'Main Quad' }; this.cache.set(name, s); return s; }
-    const col = g.collision, cx = P.x, cz = P.z;
-    const free = (x, z) => { if (col.inside(x, z, 0.1)) return false; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (col.inside(x + Math.cos(a) * 0.9, z + Math.sin(a) * 0.9, 0.1)) return false; } return true; };
-    // nearby road/path segments (bounding-box prefilter)
-    const lines = g.activities.traffic.lines, near = [];
-    for (const L of lines) {
-      if (!L.bb) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of L.p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); } L.bb = [x0, z0, x1, z1]; }
-      if (L.bb[0] < cx + 140 && L.bb[2] > cx - 140 && L.bb[1] < cz + 140 && L.bb[3] > cz - 140) near.push(L);
+    const keep = (s) => { this.cache.set(name, s); return s; };
+    const sp = SPOTS[name];
+    if (sp) { const q = this.settle(sp[0], sp[1], sp[3] || 4); return keep({ x: q[0], z: q[1], yaw: sp[2], name, how: 'spot' }); }
+    const I = g.interiors, doors = I && I.doors && I.doors.length ? I.doors : null;
+    if (doors) {
+      const PL = PLACE_BY_NAME.get(name);
+      const hd = PL && PL.inside && doors.find(d => d.kind === 'hero' && d.key === PL.inside && d.door === 0);
+      if (hd) return keep({ ...this.atDoor(hd, name), how: 'hero' });
+      const d = this.hallDoor(P, doors), s = d && this.doorSpot(d, name);
+      if (s) return keep(s);
     }
-    const segDist = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1]; const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
-    const pathInfo = (x, z) => { let foot = 1e9, street = 1e9, sw = 0; for (const L of near) for (let i = 1; i < L.p.length; i++) { const d = segDist(x, z, L.p[i - 1], L.p[i]); if (L.cls <= 2) { if (d < street) { street = d; sw = L.w; } } else if (L.cls !== 7 && d < foot) foot = d; } return { foot, inStreet: street < sw * 0.5 + 0.8 }; };
+    let s = this.pre.get(name);
+    if (!s) { s = this.scored(P, name); this.pre.set(name, s); }
+    if (doors) this.cache.set(name, s);
+    return s;
+  }
+  // the campus hall door of a place's building (by name, else the door of the building the place stands in)
+  hallDoor(P, doors) {
+    const recs = this.g.buildings && this.g.buildings.records;
+    let best = null;
+    for (const d of doors) {
+      if (d.kind !== 'hall') continue;
+      if (d.name === P.name || (d.hall && d.hall.name === P.name)) return d;
+      if (best || !recs || !d.hall || Math.abs(d.x - P.x) > 150 || Math.abs(d.z - P.z) > 150) continue;
+      const r = recs[d.hall.bi]; if (r && this.pip(P.x, P.z, r.outer)) best = d;
+    }
+    return best;
+  }
+  // out along the walk in front of a door, 8-21 m from it, facing the door
+  doorSpot(d, name) {
+    let best = null, bs = 1e9;
+    for (const t of [8, 10, 12, 14, 16, 18, 21]) for (const u of [0, -3, 3]) {
+      const x = d.x + d.nx * t - d.nz * u, z = d.z + d.nz * t + d.nx * u;
+      const s0 = Math.abs(t - 13) * 0.35 + Math.abs(u) * 0.5 + this.under(x, z); if (s0 >= bs) continue;
+      if (!this.ok(x, z) || this.boxed(x, z) >= 3 || !this.clearLine(x, z, d.x + d.nx * 1.6, d.z + d.nz * 1.6)) continue;
+      bs = s0; best = [x, z];
+    }
+    if (!best) return null;
+    return { x: best[0], z: best[1], yaw: Math.atan2(d.x - best[0], -(d.z - best[1])), name, how: 'door' };
+  }
+  // ---------------------------------------------------------------- the scored search
+  scored(P, name) {
+    const g = this.g, cx = P.x, cz = P.z;
+    const R = this.footprints(P);
+    if (R) {   // a building: a ring of candidates 12-35 m out from its walls, best ground and street side first
+      let ax = 0, az = 0, nA = 0; for (const r of R) for (const p of r) { ax += p[0]; az += p[1]; nA++; } ax /= nA; az /= nA;
+      const st = this.streetDir(ax, az), cand = [];
+      for (const [lo, hi, step] of [[12, 35, 3], [7, 48, 2]]) {
+        cand.length = 0;
+        for (const r of R) {
+          let A = 0; for (let i = 0; i < r.length; i++) { const p = r[i], q = r[(i + 1) % r.length]; A += p[0] * q[1] - q[0] * p[1]; }
+          const sg = A > 0 ? -1 : 1;   // outward normal side (z south, x east)
+          for (let i = 0; i < r.length; i++) {
+            const p = r[i], q = r[(i + 1) % r.length], ex = q[0] - p[0], ez = q[1] - p[1], L = Math.hypot(ex, ez); if (L < 0.5) continue;
+            const nx = -ez / L * sg, nz = ex / L * sg;
+            for (let a = step / 2; a < L; a += step) for (const o of [lo, lo + 3, lo + 6, lo + 10, lo + 15, hi]) {
+              if (o > hi) continue;
+              const x = p[0] + ex / L * a + nx * o, z = p[1] + ez / L * a + nz * o;
+              let dm = 1e9, fx = 0, fz = 0;
+              for (const rr of R) { const f = this.ringNear(x, z, rr); if (f[2] < dm) { dm = f[2]; fx = f[0]; fz = f[1]; } }
+              if (dm < lo - 0.5 || dm > hi + 0.5) continue;
+              const ux = x - ax, uz = z - az, ul = Math.hypot(ux, uz) || 1;
+              const side = st ? 4 * (1 - (ux * st[0] + uz * st[1]) / ul) : 0;
+              cand.push({ x, z, fx, fz, s: this.under(x, z) + Math.abs(dm - 16) * 0.22 + side });
+            }
+          }
+        }
+        cand.sort((a, b) => a.s - b.s);
+        let tries = 0;
+        for (const c of cand) {
+          if (c.s > 90 || ++tries > 400) break;
+          if (!this.ok(c.x, c.z) || (P.poly && this.pip(c.x, c.z, P.poly)) || this.boxed(c.x, c.z) >= 3) continue;
+          const l = Math.hypot(c.fx - c.x, c.fz - c.z) || 1;
+          if (!this.clearLine(c.x, c.z, c.fx - (c.fx - c.x) / l * 1.2, c.fz - (c.fz - c.z) / l * 1.2)) continue;
+          return { x: c.x, z: c.z, yaw: Math.atan2(c.fx - c.x, -(c.fz - c.z)), name, how: 'bldg' };
+        }
+      }
+    }
+    // a lawn, park or street (or a building with no clear spot): rings out from the middle, on a path if there is one
     let best = null, bestS = 1e9;
-    for (let r = 0; r <= 110 && !(best && r > bestS + 4); r += 1.5) {
+    for (let r = 0; r <= 110 && !(best && r * 0.35 > bestS + 2); r += 1.5) {
       const n = Math.max(8, Math.round(r * 0.9));
       for (let k = 0; k < n; k++) {
         const a = k / n * Math.PI * 2 + r * 0.37, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
-        if (!free(x, z)) continue;
-        const pi = pathInfo(x, z); if (pi.inStreet) continue;
-        const s = r + (pi.foot < 1.2 ? 0 : pi.foot < 4 ? 3 : 10 + pi.foot * 0.5);
-        if (s < bestS) { bestS = s; best = [x, z]; }
+        const s = r * 0.35 + this.under(x, z); if (s >= bestS || s > 90) continue;
+        if (!this.ok(x, z) || this.boxed(x, z) >= 3) continue;
+        bestS = s; best = [x, z];
       }
     }
-    if (!best) best = [cx, cz + 6];
-    // step back from the facade so the building is in view
-    { const ox = best[0] - cx, oz = best[1] - cz, ol = Math.hypot(ox, oz);
-      if (ol > 1) for (const t of [8, 6, 4]) { const x = best[0] + ox / ol * t, z = best[1] + oz / ol * t; if (free(x, z) && !pathInfo(x, z).inStreet) { best = [x, z]; break; } } }
+    if (!best) return this.legacy(P, name);
     const dx = cx - best[0], dz = cz - best[1];
-    const yaw = Math.hypot(dx, dz) > 1 ? Math.atan2(dx, -dz) : 0;
-    const s = { x: best[0], z: best[1], yaw, name };
-    this.cache.set(name, s); return s;
+    let yaw;
+    if (Math.hypot(dx, dz) > 3) yaw = Math.atan2(dx, -dz);
+    else { const f = this.nearestWall(best[0], best[1], 120, 15); yaw = f ? Math.atan2(f[0] - best[0], -(f[1] - best[1])) : 0; }   // a building at least 15 m off, so it fills the view
+    return { x: best[0], z: best[1], yaw, name, how: 'area' };
+  }
+  // the outer rings of a place's building(s): records with its name nearby, else the record its outline sits on
+  footprints(P) {
+    const recs = this.g.buildings && this.g.buildings.records; if (!recs) return null;
+    const own = [];
+    this.recsNear(P.x, P.z, 220, (r) => { if (r.name === P.name) own.push(r.outer); });
+    if (own.length) return own;
+    if (!P.poly || P.area > 40000) return null;
+    let hit = null; this.recsNear(P.x, P.z, 10, (r) => { if (!hit && this.pip(P.x, P.z, r.outer)) hit = r; });
+    if (hit) return [hit.outer];
+    // a group of buildings drawn as one outline (residence halls round a court): the outline, if buildings fill it
+    let inA = 0; this.recsNear(P.x, P.z, 200, (r) => { if (this.pip(r.cx, r.cz, P.poly)) { let A = 0; const o = r.outer; for (let i = 0; i < o.length; i++) { const p = o[i], q = o[(i + 1) % o.length]; A += p[0] * q[1] - q[0] * p[1]; } inA += Math.abs(A) / 2; } });
+    return inA > P.area * 0.25 ? [P.poly] : null;
+  }
+  // building records by a 50 m grid (built once)
+  recsNear(x, z, rad, fn) {
+    if (!this.rgrid) {
+      const G = this.rgrid = new Map(), C = 50;
+      (this.g.buildings.records || []).forEach((r) => {
+        let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of r.outer) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+        r._bb = [x0, z0, x1, z1];
+        for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) { const k = i * 100003 + j; let a = G.get(k); if (!a) G.set(k, a = []); a.push(r); }
+      });
+    }
+    const C = 50, q = this._rq = (this._rq || 0) + 1;
+    for (let i = Math.floor((x - rad) / C); i <= Math.floor((x + rad) / C); i++) for (let j = Math.floor((z - rad) / C); j <= Math.floor((z + rad) / C); j++) {
+      const a = this.rgrid.get(i * 100003 + j); if (!a) continue;
+      for (const r of a) { if (r._rq === q) continue; r._rq = q; const b = r._bb; if (b[0] > x + rad || b[2] < x - rad || b[1] > z + rad || b[3] < z - rad) continue; fn(r); }
+    }
+  }
+  pip(x, z, ring) {
+    let c = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; }
+    return c;
+  }
+  ringNear(x, z, ring) {
+    let bd = 1e9, bx = 0, bz = 0;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const a = ring[j], b = ring[i], dx = b[0] - a[0], dz = b[1] - a[1];
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))), px = a[0] + dx * t, pz = a[1] + dz * t, d = Math.hypot(x - px, z - pz);
+      if (d < bd) { bd = d; bx = px; bz = pz; }
+    }
+    return [bx, bz, bd];
+  }
+  ringDist(x, z, ring) { return this.ringNear(x, z, ring)[2]; }
+  nearestWall(x, z, rad, minD = 0) {
+    let best = null, bd = 1e9;
+    this.recsNear(x, z, rad, (r) => { const f = this.ringNear(x, z, r.outer); if (f[2] < bd && f[2] >= minD && this.clearLine(x, z, f[0] + (x - f[0]) * 2 / f[2], f[1] + (z - f[1]) * 2 / f[2])) { bd = f[2]; best = f; } });
+    return best;
+  }
+  // unit direction from (x, z) to the nearest named street within 150 m (the side a building's entrance usually faces)
+  streetDir(x, z) {
+    const W = this.g.world; let bd = 150, best = null;
+    for (const r of W.roads) {
+      if (r[0] > 1 || !(r[3] >= 0)) continue;
+      const f = r[2];
+      for (let i = 2; i < f.length; i += 2) {
+        const ax = f[i - 2] / 10, az = f[i - 1] / 10, bx = f[i] / 10, bz = f[i + 1] / 10;
+        if (Math.min(ax, bx) > x + bd || Math.max(ax, bx) < x - bd || Math.min(az, bz) > z + bd || Math.max(az, bz) < z - bd) continue;
+        const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+        const px = ax + dx * t, pz = az + dz * t, d = Math.hypot(px - x, pz - z);
+        if (d < bd && d > 1) { bd = d; best = [(px - x) / d, (pz - z) / d]; }
+      }
+    }
+    return best;
+  }
+  // what is underfoot, as a cost: walks best, then plazas, cycle paths, lawn, parking; streets and crossings never
+  under(x, z) {
+    const S = this.g.surface; if (!S) return 3;
+    const r = S.road(x, z);
+    if (r === 3 || r === 4) return 0;
+    if (r === 6) return 1.5;
+    if (r === 5) return 2.5;
+    if (r === 7) return 4;
+    if (r >= 0) return 99;
+    if (S.lawn(x, z)) return 5;
+    // paved: a light plaza, or dark asphalt (a parking lot)
+    const u = (x - S.b[0]) / S.b[2], v = (z - S.b[1]) / S.b[3];
+    if (u >= 0 && u < 1 && v >= 0 && v < 1) { const i = (Math.floor(v * S.N) * S.N + Math.floor(u * S.N)) * 4, L = S.land; if (L[i] + L[i + 1] + L[i + 2] < 300) return 7; }
+    return 1;
+  }
+  // free to stand: clear of every blocker by 0.9 m, off the carriageway (with a margin), not inside any building outline
+  ok(x, z) {
+    const col = this.g.collision;
+    if (col.inside(x, z, 0.1)) return false;
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (col.inside(x + Math.cos(a) * 0.9, z + Math.sin(a) * 0.9, 0.1)) return false; }
+    if (this.inStreet(x, z, 1.6)) return false;
+    let inB = false; if (this.g.buildings) this.recsNear(x, z, 0, (r) => { if (!inB && this.pip(x, z, r.outer)) inB = true; });
+    return !inB;
+  }
+  // how many of 8 directions hit a blocker within 6 m (3 or more: a corner, a court or a walled pocket)
+  boxed(x, z) {
+    const col = this.g.collision; let n = 0;
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, c = Math.cos(a), s = Math.sin(a); for (let t = 1; t <= 6; t++) if (col.inside(x + c * t, z + s * t, 0.1)) { n++; break; } }
+    return n;
+  }
+  clearLine(x0, z0, x1, z1) {
+    const col = this.g.collision, L = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(L);
+    for (let i = 1; i < n; i++) { const t = i / n; if (col.inside(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 0.6)) return false; }
+    return true;
+  }
+  // a hand-placed spot settled onto the nearest free walk within rad (or the nearest free point; or as given)
+  settle(x, z, rad) {
+    let best = null, bs = 1e9;
+    for (let r = 0; r <= rad; r += 0.75) {
+      const n = r ? Math.max(8, Math.round(r * 5)) : 1;
+      for (let k = 0; k < n; k++) {
+        const a = k / n * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, s = r * 0.6 + Math.min(this.under(px, pz), 6);
+        if (s < bs && this.ok(px, pz)) { bs = s; best = [px, pz]; }
+      }
+      if (best && r * 0.6 >= bs) break;
+    }
+    return best || [x, z];
+  }
+  // the old search, kept as the last resort
+  legacy(P, name) {
+    const g = this.g, col = g.collision, cx = P.x, cz = P.z;
+    const free = (x, z) => { if (col.inside(x, z, 0.1)) return false; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (col.inside(x + Math.cos(a) * 0.9, z + Math.sin(a) * 0.9, 0.1)) return false; } return true; };
+    let best = null;
+    for (let r = 0; r <= 110 && !best; r += 1.5) {
+      const n = Math.max(8, Math.round(r * 0.9));
+      for (let k = 0; k < n && !best; k++) { const a = k / n * Math.PI * 2 + r * 0.37, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (free(x, z) && !this.inStreet(x, z)) best = [x, z]; }
+    }
+    if (!best) best = [cx, cz + 6];
+    const dx = cx - best[0], dz = cz - best[1];
+    return { x: best[0], z: best[1], yaw: Math.hypot(dx, dz) > 1 ? Math.atan2(dx, -dz) : 0, name, how: 'legacy' };
   }
   // just outside a door, facing it (hero buildings start at their main entrance); clear of walls and off the road
   atDoor(d, name) {
@@ -138,11 +345,11 @@ export class Spawns {
     for (const t of [7, 5.5, 8.5, 4.5, 10, 3.2]) { const x = d.x + d.nx * t, z = d.z + d.nz * t; if (free(x, z) && !this.inStreet(x, z)) return { x, z, yaw, name }; }
     return { x: d.x + d.nx * 2.2, z: d.z + d.nz * 2.2, yaw, name };
   }
-  inStreet(x, z) {
+  inStreet(x, z, pad = 0.8) {
     for (const L of this.g.activities.traffic.lines) {
       if (L.cls > 2) continue;
       if (!L.bb) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const p of L.p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); } L.bb = [x0, z0, x1, z1]; }
-      const m = L.w * 0.5 + 0.8; if (x < L.bb[0] - m || x > L.bb[2] + m || z < L.bb[1] - m || z > L.bb[3] + m) continue;
+      const m = L.w * 0.5 + pad; if (x < L.bb[0] - m || x > L.bb[2] + m || z < L.bb[1] - m || z > L.bb[3] + m) continue;
       for (let i = 1; i < L.p.length; i++) { const a = L.p[i - 1], b = L.p[i], dx = b[0] - a[0], dz = b[1] - a[1]; const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < m) return true; }
     }
     return false;

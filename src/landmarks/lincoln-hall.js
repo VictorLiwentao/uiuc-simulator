@@ -389,13 +389,13 @@ export function build(kit) {
     const PW = 9.4, PD = 5.2, T = 0.6, H = 5.4;
     const u0 = uc - PW / 2, u1 = uc + PW / 2;
     // front (outward) arcade wall
-    const sh = new THREE.Shape(); sh.moveTo(u0, 0); sh.lineTo(u1, 0); sh.lineTo(u1, H); sh.lineTo(u0, H); sh.lineTo(u0, 0);
-    const p = new THREE.Path(), r = 2.1; p.moveTo(uc - r, 0); p.lineTo(uc + r, 0); p.lineTo(uc + r, 2.9); p.absarc(uc, 2.9, r, 0, Math.PI, false); p.lineTo(uc - r, 0); sh.holes.push(p);
+    // one outline open at the bottom (pier, arch, pier), its feet just below the ground: no face lies on the drive
+    const Y0 = -0.05, arched = (sh, a, b, c, r, yS) => { sh.moveTo(a, Y0); sh.lineTo(c - r, Y0); sh.lineTo(c - r, yS); sh.absarc(c, yS, r, Math.PI, 0, true); sh.lineTo(c + r, Y0); sh.lineTo(b, Y0); sh.lineTo(b, H); sh.lineTo(a, H); sh.lineTo(a, Y0); return sh; };
+    const sh = arched(new THREE.Shape(), u0, u1, uc, 2.1, 2.9);
     const fg = new THREE.ExtrudeGeometry(sh, { depth: T, bevelEnabled: false, curveSegments: 10 }); fg.translate(0, 0, PD - T); b(fg);
     // side walls with the drive-through arches
     for (const uSide of [u0 + T, u1]) {
-      const ss = new THREE.Shape(); ss.moveTo(0, 0); ss.lineTo(PD, 0); ss.lineTo(PD, H); ss.lineTo(0, H); ss.lineTo(0, 0);
-      const q = new THREE.Path(), rr = 1.65, qc = PD / 2 - 0.1; q.moveTo(qc - rr, 0); q.lineTo(qc + rr, 0); q.lineTo(qc + rr, 2.8); q.absarc(qc, 2.8, rr, 0, Math.PI, false); q.lineTo(qc - rr, 0); ss.holes.push(q);
+      const ss = arched(new THREE.Shape(), 0, PD, PD / 2 - 0.1, 1.65, 2.8);
       const sg = new THREE.ExtrudeGeometry(ss, { depth: T, bevelEnabled: false, curveSegments: 10 }); sg.rotateY(-Math.PI / 2); sg.translate(uSide, 0, 0); b(sg);
     }
     // limestone trim: base, impost band, archivolts, cornice and parapet coping; flat roof
