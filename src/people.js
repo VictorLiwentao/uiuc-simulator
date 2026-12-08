@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fogify, U } from './env.js';
-import { peopleIndex, peopleNow, loadAvatar, avatarNow, avatarFor, AvatarRig } from './avatars.js';
+import { peopleIndex, peopleNow, loadAvatar, avatarNow, AvatarRig, personFor, outfitOf, loadMix, mixNow, holdPerson, dropPerson } from './avatars.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -51,6 +51,8 @@ export function cleanLook(l) {
   if (!Number.isInteger(l.body)) out.body = [1, 4, 2, 5, 7, 8, 10].includes(out.hairStyle) ? 0 : 1; // a guess for old looks
   // the realistic person picked in the menu (avatars.js); a look without one gets a matching person
   if (typeof l.av === 'string' && /^[a-z]\d\d$/.test(l.av)) out.av = l.av;
+  // ... and the clothes of another person put on that face (avatars.js outfitFor)
+  if (typeof l.ot === 'string' && /^[a-z]\d\d$/.test(l.ot)) out.ot = l.ot;
   return out;
 }
 export function loadLook() {
@@ -807,14 +809,17 @@ export class Character {
   // While a person is still loading the handles are there but the body is empty.
   build() {
     if (this.body) { this.root.remove(this.body); this.body.traverse(o => { if (o.isMesh && o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); }); }
+    if (this.held) { dropPerson(this.held); this.held = null; }
     this.rig = null; this.isAvatar = false; this.footDims = null; this.lampAt = null;
     if (!this.look.suit && !Character.stylised) {
-      const ix = peopleNow(), id = ix && avatarFor(this.look, ix), d = id && avatarNow(id);
+      const ix = peopleNow(), w = ix && personFor(this.look, ix), d = w && (w.body ? mixNow(w.id, w.body) : avatarNow(w.id));
       if (d) return this.buildAvatar(d);
-      const want = this.wanting = ix ? id : '?';
+      const want = this.wanting = w ? w.id + '~' + w.body : '?';
       this.buildHandles(null);
       const retry = () => { if (this.wanting === want) this.build(); };
-      peopleIndex().then(ix2 => loadAvatar(avatarFor(this.look, ix2))).then(retry, (e) => { console.warn('people data unavailable, using stylised figures', e); Character.stylised = true; retry(); });
+      // someone else's clothes that can't be put together: the face's own (outfitFor won't ask for them again)
+      const load = (w2) => w2.body ? loadMix(w2.id, w2.body).catch((e) => { console.warn('outfit ' + w2.body + ' on ' + w2.id, e); return loadAvatar(w2.id); }) : loadAvatar(w2.id);
+      peopleIndex().then(ix2 => load(personFor(this.look, ix2))).then(retry, (e) => { console.warn('people data unavailable, using stylised figures', e); Character.stylised = true; retry(); });
       return;
     }
     this.wanting = null;
@@ -854,7 +859,9 @@ export class Character {
     this.buildHandles(d);
     this.rig = new AvatarRig(this, d, { hi: this.hi, seed: this.seed });
     this.body.add(this.rig.mesh);
-    this.isAvatar = true; this.avatar = d.id; this.footDims = d.foot; this.lampAt = d.lamp;
+    holdPerson(d); this.held = d;
+    // avatar: whose face (and the person picked in the menu); outfit: whose clothes
+    this.isAvatar = true; this.avatar = d.face || d.id; this.outfit = d.outfit || outfitOf(d.id); this.footDims = d.foot; this.lampAt = d.lamp;
     if (this.act) this.rig.act = this.act;
     this.pose(0, 0, 0);
     if (this.onBuild) this.onBuild(this);
@@ -889,6 +896,8 @@ export class Character {
     if (this.onBuild) this.onBuild(this);
   }
   setLook(l) { this.look = cleanLook(l); this.build(); }
+  // done with this character for good (lets a face-on-other-clothes mix be freed)
+  release() { if (this.held) { dropPerson(this.held); this.held = null; } }
   // phase: step phase in radians (advanced by distance); speed01: 0 idle .. 1 walk .. 2 sprint
   // (a realistic person uses motion capture and keeps its own stride-locked phase)
   // land: 0..1, the knee bend that soaks up a landing; lean: forward (+) / back (-) tilt from speeding up or braking

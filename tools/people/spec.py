@@ -1,15 +1,28 @@
 # python3 -I tools/people/spec.py [tools/people/spec.json] : who is in the game (id, Rocketbox source, outfit name) and which clips
+# A fifth item mixes Rocketbox people (mix.py builds them before textures.py and pack.mjs):
+#   body  the Rocketbox person giving the body, its clothes and the skeleton
+#   head  the one giving the head and hair (same-sex Rocketbox skeletons share one bind pose); the body's skin is matched to it
+#   skin  a face-skin colour to move head and body skin to (CIE Lab, as measured on the head texture); hair darkens hair
+#         and brows by that fraction; eyes 'brown' recolours the irises
 import json, sys
 W = [('f01','Female_Adult_01','Pink shirt','s'),('f03','Female_Adult_03','Purple top','s'),('f04','Female_Adult_04','Leather jacket','s'),('f05','Female_Adult_05','Pink blazer','s'),
      ('f07','Female_Adult_07','Brown jacket','s'),('f08','Female_Adult_08','Grey tee','s'),('f09','Female_Adult_09','Long cardigan','t'),
      ('f11','Female_Adult_11','Knit dress','s'),('f12','Female_Adult_12','Hoodie and shorts','s'),('f13','Female_Adult_13','Grey vest','s'),('f14','Female_Adult_14','Wrap cardigan','s'),
-     ('f15','Female_Adult_15','Blue blouse','s'),('f17','Female_Adult_17','Green tee','s'),('f21','Business_Female_01','Black suit','t'),('f22','Sports_Female_02','Tank top','s')]
+     ('f15','Female_Adult_15','Blue blouse','s'),('f17','Female_Adult_17','Green tee','s'),('f21','Business_Female_01','Black suit','t'),('f22','Sports_Female_02','Tank top','s'),
+     ('f23','Medical_Female_01','Clinic whites','t'),
+     ('f24','Mix_f24','Tee and bun','s',{'body':'Female_Adult_08','head':'Medical_Female_01'}),
+     ('f25','Mix_f25','Belted cardigan','s',{'body':'Female_Adult_14','head':'Medical_Female_01'}),
+     ('f26','Mix_f26','Check blazer','s',{'body':'Female_Adult_05','skin':[46,14,27],'hair':0.15,'eyes':'brown'}),
+     ('f27','Mix_f27','Graphic tee','s',{'body':'Female_Adult_08','skin':[46,14,27],'hair':0.35,'eyes':'brown'})]
 M = [('m01','Male_Adult_01','Striped polo','s'),('m02','Male_Adult_02','Beige sweater','s'),('m03','Male_Adult_03','Tweed jacket','t'),('m04','Male_Adult_04','Leather jacket','s'),
      ('m05','Male_Adult_05','Field vest','t'),('m06','Male_Adult_06','Red henley','s'),('m07','Male_Adult_07','Grey blazer','s'),('m08','Male_Adult_08','Blue shirt','s'),
      ('m09','Male_Adult_09','Black tee','s'),('m10','Male_Adult_10','Track jacket','s'),('m11','Male_Adult_11','Dark shirt','s'),('m12','Male_Adult_12','Denim jacket','s'),
      ('m13','Male_Adult_13','Argyle sweater','t'),('m14','Male_Adult_14','Grey shirt','t'),('m16','Male_Adult_16','Blue tee','s'),('m17','Male_Adult_17','Windbreaker','s'),
-     ('m18','Male_Adult_18','Grey hoodie','s'),('m20','Male_Adult_20','Brown hoodie','s'),('m21','Business_Male_01','Black suit','t'),('m22','Sports_Male_03','Soccer kit','s')]
-av = [{'id': i, 'src': s, 'name': n, 'sex': i[0], 'tags': ['student' if t == 's' else 'staff']} for (i, s, n, t) in W + M]
+     ('m18','Male_Adult_18','Grey hoodie','s'),('m20','Male_Adult_20','Brown hoodie','s'),('m21','Business_Male_01','Black suit','t'),('m22','Sports_Male_03','Soccer kit','s'),
+     ('m23','Business_Male_02','Navy suit','t'),('m24','Wood_Male_01','Denim shirt','s'),('m25','Male_Adult_15','White kurta','s'),
+     ('m26','Mix_m26','Oxford shirt','s',{'body':'Male_Adult_08','head':'Business_Male_02'}),
+     ('m27','Mix_m27','Polo and shorts','s',{'body':'Male_Adult_01','head':'Business_Male_02'})]
+av = [{'id': i, 'src': s, 'name': n, 'sex': i[0], 'tags': ['student' if t == 's' else 'staff'], **({'mix': x[0]} if x else {})} for (i, s, n, t, *x) in W + M]
 C = []
 for s in 'fm':
     L = lambda id, src, kind, **k: C.append({'id': f'{s}_{id}', 'src': f'{s}_{src}', 'sex': s, 'kind': kind, **k})

@@ -89,14 +89,9 @@ const DOWN = new THREE.Vector3(0, -1, 0);
 
 function buildData(ix, id, ab) {
   const { header, chunk } = readBin(ab);
-  const meta = ix.byId.get(id), nb = header.bones.length, B = (n) => ix.bi.get(n);
-  const parent = new Int16Array(nb), T = [], Q = [], WP = [], WQ = [];
-  header.bones.forEach((b, i) => {
-    parent[i] = b.p; T.push(new THREE.Vector3(...b.t)); Q.push(new THREE.Quaternion(...b.q).normalize());
-    if (b.p < 0) { WP.push(T[i].clone()); WQ.push(Q[i].clone()); }
-    else { WQ.push(WQ[b.p].clone().multiply(Q[i])); WP.push(T[i].clone().applyQuaternion(WQ[b.p]).add(WP[b.p])); }
-  });
-  const inv = WP.map((p, i) => new THREE.Matrix4().compose(p, WQ[i], new THREE.Vector3(1, 1, 1)).invert());
+  const meta = ix.byId.get(id), nb = header.bones.length;
+  const parent = new Int16Array(nb), T = [], Q = [];
+  header.bones.forEach((b, i) => { parent[i] = b.p; T.push(new THREE.Vector3(...b.t)); Q.push(new THREE.Quaternion(...b.q).normalize()); });
   // geometry
   const bb = header.bb, ext = [0, 1, 2].map(k => Math.max(1e-6, bb[1][k] - bb[0][k]));
   const lods = header.lods.map(L => {
@@ -113,11 +108,23 @@ function buildData(ix, id, ab) {
     }
     return { n, pos, nrm, uv, si, sw, idx: new Uint32Array(ib.buffer), groups: L.groups };
   });
-  const d = { id, meta, sex: meta.sex, nb, parent, T, Q, WP, WQ, inv, lods, B };
-  // four geometries: the sharp one (separate textures), atlas LOD0, LOD1, LOD2. Never disposed (shared by everyone).
   if (!lods[2]) lods[2] = lods[1];
+  const d = rigData(ix, { id, meta, sex: meta.sex, nb, parent, T, Q, lods });
+  // four geometries: the sharp one (separate textures), atlas LOD0, LOD1, LOD2. Never disposed (shared by everyone).
   d.geo = { hi: makeGeo(lods[0], false), a0: makeGeo(lods[0], true), a1: makeGeo(lods[1], true), a2: lods[2] === lods[1] ? null : makeGeo(lods[2], true) };
   d.geo.a2 = d.geo.a2 || d.geo.a1;
+  return d;
+}
+// the bind pose in world space, and what the handle rig needs from it (d: parent, T, Q, lods)
+function rigData(ix, d) {
+  const { nb, parent, T, Q } = d, B = (n) => ix.bi.get(n), WP = [], WQ = [];
+  for (let i = 0; i < nb; i++) {
+    const p = parent[i];
+    if (p < 0) { WP.push(T[i].clone()); WQ.push(Q[i].clone()); }
+    else { WQ.push(WQ[p].clone().multiply(Q[i])); WP.push(T[i].clone().applyQuaternion(WQ[p]).add(WP[p])); }
+  }
+  const inv = WP.map((p, i) => new THREE.Matrix4().compose(p, WQ[i], new THREE.Vector3(1, 1, 1)).invert());
+  Object.assign(d, { WP, WQ, inv, B });
   // handle rig measurements
   const P = (n) => WP[B(n)];
   const ix0 = { pelvis: B(NM.pelvis), spine: B(NM.spine), spine1: B(NM.spine1), spine2: B(NM.spine2), neck: B(NM.neck), head: B(NM.head), root: B(NM.root) };
@@ -143,7 +150,8 @@ function buildData(ix, id, ab) {
   measure(d);
   return d;
 }
-function makeGeo(L, atlas) {
+// split: a face on someone else's clothes (mixData), whose head has a texture of its own (atlas materials: body, hair, head)
+function makeGeo(L, atlas, split = false) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(L.pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(L.nrm, 3, true));
@@ -151,7 +159,7 @@ function makeGeo(L, atlas) {
   if (atlas) {
     // atlas 768x512: body 512 on the left; head over hair on the right (256 each); a 2 px inset keeps mips apart
     uv = new Float32Array(L.uv.length);
-    const box = { body: [0, 0, 512, 512], head: [512, 256, 256, 256], hair: [512, 0, 256, 256] };
+    const box = { body: [0, 0, 512, 512], head: [512, 256, 256, 256], hair: [512, 0, 256, 256], own: [512, 256, 256, 256] };
     for (const gr of L.groups) {
       const [x0, y0, w, h] = box[gr.mat], seen = new Set();
       for (let i = gr.start; i < gr.start + gr.count; i++) {
@@ -164,11 +172,13 @@ function makeGeo(L, atlas) {
   g.setAttribute('skinIndex', new THREE.BufferAttribute(L.si, 4));
   g.setAttribute('skinWeight', new THREE.BufferAttribute(L.sw, 4, true));
   g.setIndex(new THREE.BufferAttribute(L.idx, 1));
-  for (const gr of L.groups) g.addGroup(gr.start, gr.count, atlas ? (gr.mat === 'hair' ? 1 : 0) : ['body', 'head', 'hair'].indexOf(gr.mat));
+  if (L.nh) { g.setAttribute('neckH', new THREE.BufferAttribute(L.nh, 1)); g.setAttribute('neckL', new THREE.BufferAttribute(L.nl, 1)); }
+  // (a mix's 'own': the body's own neck, a fourth material)
+  for (const gr of L.groups) g.addGroup(gr.start, gr.count, atlas ? (gr.mat === 'hair' ? 1 : split && gr.mat === 'head' ? 2 : gr.mat === 'own' ? 3 : 0) : ['body', 'head', 'hair', 'own'].indexOf(gr.mat));
   // generous bounds for any pose (the mesh is never culled away while it is on screen)
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.3);
   g.boundingBox = new THREE.Box3(new THREE.Vector3(-1, -0.2, -1), new THREE.Vector3(1, 2.1, 1));
-  g.userData.shared = true; g.dispose = () => {}; // shared by every copy of this person: never freed by a copy
+  g.userData.shared = true; g.free = g.dispose; g.dispose = () => {}; // shared by every copy of this person: never freed by a copy
   return g;
 }
 // Where the shoes, head and chest are (for the bike/board IK, hats and the chest lamp)
@@ -224,8 +234,11 @@ export function hiMaterials(id) {
   const u = base() + id;
   const body = personMat({ map: tex(u + '_b.webp'), normalMap: tex(u + '_bn.webp', false), roughness: 0.82, metalness: 0 });
   const head = personMat({ map: tex(u + '_h.webp'), normalMap: tex(u + '_hn.webp', false), roughness: 0.58, metalness: 0 });
-  const hair = hairMat(personMat({ map: tex(u + '_r.webp'), roughness: 0.62, metalness: 0 }));
-  m = [body, head, hair]; m.forEach(x => x.userData.shared = true); MATS.set(k, m); return m;
+  m = [body, head, hiHair(id)]; m.forEach(x => x.userData.shared = true); MATS.set(k, m); return m;
+}
+function hiHair(id) {
+  const k = 'hair:' + id; let m = MATS.get(k); if (m) return m;
+  m = hairMat(personMat({ map: tex(base() + id + '_r.webp'), roughness: 0.62, metalness: 0 })); m.userData.shared = true; MATS.set(k, m); return m;
 }
 // one atlas, two materials (opaque body, alpha-tested hair)
 export function atlasMaterials(id) {
@@ -244,9 +257,445 @@ export function preparePerson(id, hi = false) {
   });
 }
 
+// ------------------------------------------------------------------------------------------------ a face on other clothes
+// Anyone's head and hair on someone else's clothes, put together here so every face goes with every outfit of the
+// same sex (people of one sex share one bind pose, so the head sits where the body's own did, and the face bones come
+// with the head). As tools/people/mix.py does for the mixed people baked into data/people, three things hide the join:
+//  - the body's skin (hands, arms, a neckline) moves to the face's colour, in CIE Lab, in the body's shader;
+//  - below a cut round the middle of the neck the body keeps its own neck and chest skin (its own head texture, moved
+//    to the face's neck colour), shaped into the face's neck where the face's fades in over it (mixLod);
+//  - an old collar's shade painted on the face's neck near the cut is lifted toward its clean skin, in the head's shader.
+const FACE_BONE = /Eye|Brow|Lip|Mouth|Cheek|Caninus|Masseter|Nose|Jaw|Tongue|Eyebrow/;
+// whose clothes a person wears (a mixed person of tools/people wears its body's)
+export const outfitOf = (id, ix = IX) => (ix && ix.byId.get(id) && ix.byId.get(id).outfit) || id;
+const MIX = new Map(), MIXREADY = new Map(), MIXBAD = new Set();
+// The clothes a look puts on its face: look.ot's, someone of the same sex whose clothes aren't the face's own (or null)
+export function outfitFor(look, face, ix = IX) {
+  const o = ix && look && typeof look.ot === 'string' && ix.byId.get(look.ot), f = ix && ix.byId.get(face);
+  if (!o || !f || o.sex !== f.sex) return null;
+  const b = outfitOf(o.id, ix);
+  return b === outfitOf(face, ix) || MIXBAD.has(face + '~' + b) ? null : b;
+}
+// Who a look shows: the person (id) and, in someone else's clothes, whose (body). A face and outfit that data/people
+// already has baked together is that person.
+export function personFor(look, ix = IX) {
+  const id = avatarFor(look, ix), body = outfitFor(look, id, ix);
+  if (!body) return { id, body: null };
+  const baked = ix.avatars.find(a => a.head === id && a.outfit === body);
+  return baked ? { id: baked.id, body: null } : { id, body };
+}
+export const mixNow = (face, body) => MIXREADY.get(face + '~' + body) || null;
+export function loadMix(face, body) {
+  const k = face + '~' + body; let p = MIX.get(k); if (p) return p;
+  p = (async () => {
+    const [F, B] = await Promise.all([loadAvatar(face), loadAvatar(body)]);
+    if (F.sex !== B.sex) throw new Error('outfit of the other sex ' + k);
+    const [rf, rb] = await Promise.all([refsOf(F), refsOf(B)]);
+    const d = mixData(F, B, rf, rb); MIXREADY.set(k, d); laterFree(d); return d;
+  })();
+  p.catch(() => { MIXBAD.add(k); MIX.delete(k); });
+  MIX.set(k, p); return p;
+}
+// A mix is freed (geometry, its own materials) a little after the last person wearing it goes, so flicking through
+// outfits in the menu doesn't keep every one
+export function holdPerson(d) { if (d && d.mix) { d.users = (d.users || 0) + 1; clearTimeout(d.tm); } }
+export function dropPerson(d) { if (d && d.mix && --d.users <= 0) laterFree(d); }
+function laterFree(d) {
+  clearTimeout(d.tm);
+  d.tm = setTimeout(() => {
+    if (d.users > 0) return;
+    for (const g of Object.values(d.built)) g.free();
+    for (const k of ['mh:', 'ma:']) { const m = MATS.get(k + d.id); if (m) { m.forEach(x => { if (x.userData.mine) x.dispose(); }); MATS.delete(k + d.id); } }
+    MIX.delete(d.id); MIXREADY.delete(d.id);
+  }, 20000);
+}
+
+// colour: sRGB bytes -> CIE Lab (D65), and Lab -> linear sRGB
+const LIN = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+const labF = (t) => t > 0.008856 ? Math.cbrt(t) : t / 0.1284185 + 4 / 29;
+function toLab(r, g, b, out, o) {
+  const R = LIN[r], G = LIN[g], B = LIN[b];
+  const fx = labF((0.4124564 * R + 0.3575761 * G + 0.1804375 * B) / 0.95047), fy = labF(0.2126729 * R + 0.7151522 * G + 0.072175 * B), fz = labF((0.0193339 * R + 0.119192 * G + 0.9503041 * B) / 1.08883);
+  out[o] = 116 * fy - 16; out[o + 1] = 500 * (fx - fy); out[o + 2] = 200 * (fy - fz);
+}
+function labToLin([L, a, b]) {
+  const fy = (L + 16) / 116, f = [fy + a / 500, fy, fy - b / 200].map(v => v > 6 / 29 ? v ** 3 : 0.1284185 * (v - 4 / 29));
+  const x = f[0] * 0.95047, y = f[1], z = f[2] * 1.08883;
+  return [3.2404542 * x - 1.5371385 * y - 0.4985314 * z, -0.969266 * x + 1.8760108 * y + 0.041556 * z, 0.0556434 * x - 0.2040259 * y + 1.0572252 * z].map(v => Math.max(0, v));
+}
+// skin hues (tools/people/mix.py skin_mask)
+function skinish(L, o) {
+  const l = L[o], ch = Math.hypot(L[o + 1], L[o + 2]), hue = Math.atan2(L[o + 2], L[o + 1]) * 180 / Math.PI;
+  return l > 25 && l < 90 && hue > 20 && hue < 75 && ch > 10 && ch < 45;
+}
+const median = (a) => { const s = Float32Array.from(a).sort(); return s[s.length >> 1]; };
+
+// one material's triangles of a level of detail, with vertex arrays of their own (from: each one's index in L)
+function partOf(L, mat) {
+  const at = new Map(), vs = [], idx = [];
+  for (const gr of L.groups) if (gr.mat === mat) for (let i = gr.start; i < gr.start + gr.count; i++) {
+    const v = L.idx[i]; let j = at.get(v);
+    if (j === undefined) { j = vs.length; at.set(v, j); vs.push(v); }
+    idx.push(j);
+  }
+  const n = vs.length, o = { n, pos: new Float32Array(n * 3), nrm: new Int8Array(n * 3), uv: new Float32Array(n * 2), si: new Uint8Array(n * 4), sw: new Uint8Array(n * 4), idx: Uint32Array.from(idx), from: Uint32Array.from(vs) };
+  vs.forEach((v, j) => {
+    o.pos.set(L.pos.subarray(v * 3, v * 3 + 3), j * 3); o.nrm.set(L.nrm.subarray(v * 3, v * 3 + 3), j * 3); o.uv.set(L.uv.subarray(v * 2, v * 2 + 2), j * 2);
+    o.si.set(L.si.subarray(v * 4, v * 4 + 4), j * 4); o.sw.set(L.sw.subarray(v * 4, v * 4 + 4), j * 4);
+  });
+  return o;
+}
+// A head's neck edge: its lowest open edge loop, welded by position (uv seams aren't edges of the surface). Gives the
+// loop's centre and top, its height all round as a function of the angle about that centre, and how far points are
+// from it (a low neckline's edge can dip down the chest, where heights by angle say little).
+function neckEdge(H, minVerts, axis = null) {
+  const key = new Map(), weld = new Int32Array(H.n), wp = [];
+  for (let v = 0; v < H.n; v++) {
+    const x = H.pos[v * 3], y = H.pos[v * 3 + 1], z = H.pos[v * 3 + 2], k = Math.round(x * 1e5) + ',' + Math.round(y * 1e5) + ',' + Math.round(z * 1e5);
+    let w = key.get(k); if (w === undefined) { w = wp.length / 3; key.set(k, w); wp.push(x, y, z); }
+    weld[v] = w;
+  }
+  const nw = wp.length / 3, edges = new Map();
+  for (let t = 0; t < H.idx.length; t += 3) for (let e = 0; e < 3; e++) {
+    const a = weld[H.idx[t + e]], b = weld[H.idx[t + (e + 1) % 3]]; if (a === b) continue;
+    const k = a < b ? a * 1048576 + b : b * 1048576 + a; edges.set(k, (edges.get(k) || 0) + 1);
+  }
+  const up = Int32Array.from({ length: nw }, (_, i) => i), find = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; };
+  const onEdge = new Uint8Array(nw);
+  for (const [k, c] of edges) if (c === 1) { const a = Math.floor(k / 1048576), b = k % 1048576; onEdge[a] = onEdge[b] = 1; up[find(a)] = find(b); }
+  const loops = new Map();
+  for (let w = 0; w < nw; w++) if (onEdge[w]) { const r = find(w); if (!loops.has(r)) loops.set(r, []); loops.get(r).push(w); }
+  let best = null, by = Infinity;
+  for (const l of loops.values()) {
+    if (l.length < minVerts) continue;
+    const y = l.reduce((s, w) => s + wp[w * 3 + 1], 0) / l.length; if (y < by) { by = y; best = l; }
+  }
+  if (!best) return null;
+  const root = find(best[0]), seg = [];
+  for (const [k, c] of edges) if (c === 1) { const a = Math.floor(k / 1048576), b = k % 1048576; if (find(a) === root) seg.push(a, b); }
+  const dist = (x, y, z) => {
+    let b2 = Infinity;
+    for (let i = 0; i < seg.length; i += 2) {
+      const a = seg[i] * 3, b = seg[i + 1] * 3, ex = wp[b] - wp[a], ey = wp[b + 1] - wp[a + 1], ez = wp[b + 2] - wp[a + 2];
+      const px = x - wp[a], py = y - wp[a + 1], pz = z - wp[a + 2], l2 = ex * ex + ey * ey + ez * ez;
+      const t = l2 > 0 ? Math.min(1, Math.max(0, (px * ex + py * ey + pz * ez) / l2)) : 0;
+      const dx = px - t * ex, dy = py - t * ey, dz = pz - t * ez; b2 = Math.min(b2, dx * dx + dy * dy + dz * dz);
+    }
+    return Math.sqrt(b2);
+  };
+  let cx = 0, cz = 0, ymax = -Infinity; for (const w of best) { cx += wp[w * 3]; cz += wp[w * 3 + 2]; ymax = Math.max(ymax, wp[w * 3 + 1]); }
+  cx /= best.length; cz /= best.length;
+  if (axis) { cx = axis[0]; cz = axis[1]; }   // the neck bone: a low neckline's edge can dip far forward
+  const pts = best.map(w => [Math.atan2(wp[w * 3 + 2] - cz, wp[w * 3] - cx), wp[w * 3 + 1]]).sort((p, q) => p[0] - q[0]);
+  const A = pts.map(p => p[0]), Y = pts.map(p => p[1]), m = A.length;
+  // the edge's height at (x, z), interpolated round the loop
+  const at = (x, z) => {
+    let t = Math.atan2(z - cz, x - cx); if (t < A[0]) t += 2 * Math.PI;
+    let lo = 0, hi = m; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (A[mid] <= t) lo = mid; else hi = mid; }
+    const a0 = A[lo], a1 = lo + 1 < m ? A[lo + 1] : A[0] + 2 * Math.PI, y0 = Y[lo], y1 = Y[(lo + 1) % m];
+    return a1 > a0 ? y0 + (y1 - y0) * (t - a0) / (a1 - a0) : y0;
+  };
+  // a smooth ring above the edge, never below floor: the edge's highest point in each 15° of the way round (empty ones
+  // from their neighbours), the most of it and its neighbours, smoothed (so never under the edge), + lift
+  const ring = (lift, floor = -Infinity) => {
+    const N = 24, hb = new Float32Array(N).fill(-Infinity);
+    for (const w of best) { const b = Math.floor(((Math.atan2(wp[w * 3 + 2] - cz, wp[w * 3] - cx) / (2 * Math.PI) + 1) % 1) * N) % N; hb[b] = Math.max(hb[b], wp[w * 3 + 1]); }
+    for (let i = 0; i < N; i++) if (hb[i] === -Infinity) { let a = 1; while (a < N && hb[(i - a + N) % N] === -Infinity && hb[(i + a) % N] === -Infinity) a++; hb[i] = Math.max(hb[(i - a + N) % N], hb[(i + a) % N]); }
+    const mx = hb.map((_, i) => Math.max(hb[(i + N - 1) % N], hb[i], hb[(i + 1) % N]));
+    const sm = mx.map((_, i) => Math.max(floor, 0.25 * mx[(i + N - 1) % N] + 0.5 * mx[i] + 0.25 * mx[(i + 1) % N] + lift));
+    return (x, z) => {
+      const f = ((Math.atan2(z - cz, x - cx) / (2 * Math.PI) + 1) % 1) * N - 0.5, i = Math.floor(f), t = f - i;
+      return sm[(i + N) % N] * (1 - t) + sm[(i + 1 + N) % N] * t;
+    };
+  };
+  return { cx, cz, ymax, at, dist, ring };
+}
+// A neck's surface as rings round its axis (P: positions in the neck's frame, x and z across it, y up it; I: triangles;
+// N: normals): where a ray from the axis, at height h, out along (ca, cz), meets it nearest to radius r0, and the normal
+// there (or null)
+function neckSurface(P, I, N) {
+  const C = 0.01, bins = new Map();
+  for (let t = 0; t < I.length; t += 3) {
+    const ys = [0, 1, 2].map(k => P[I[t + k] * 3 + 1]);
+    for (let k = Math.floor(Math.min(...ys) / C); k <= Math.floor(Math.max(...ys) / C); k++) { let l = bins.get(k); if (!l) bins.set(k, l = []); l.push(t); }
+  }
+  const nrm = [0, 0, 0];
+  return (h, ca, cz, r0) => {
+    const l = bins.get(Math.floor(h / C)); if (!l) return null;
+    let best = Infinity, out = null;
+    for (const t of l) {
+      // the triangle's crossing of the height h: a segment
+      const e = [];
+      for (let k = 0; k < 3; k++) {
+        const i = I[t + k], j = I[t + (k + 1) % 3], hi = P[i * 3 + 1], hj = P[j * 3 + 1];
+        if ((hi <= h) === (hj <= h)) continue;
+        const s = (h - hi) / (hj - hi); e.push(P[i * 3] + s * (P[j * 3] - P[i * 3]), P[i * 3 + 2] + s * (P[j * 3 + 2] - P[i * 3 + 2]), i, j, s);
+      }
+      if (e.length < 10) continue;
+      const da = e[5] - e[0], dz = e[6] - e[1], den = da * cz - dz * ca; if (Math.abs(den) < 1e-12) continue;
+      const u = (e[1] * ca - e[0] * cz) / den; if (u < 0 || u > 1) continue;
+      const r = (e[0] + u * da) * ca + (e[1] + u * dz) * cz; if (r <= 0 || Math.abs(r - r0) >= best) continue;
+      best = Math.abs(r - r0);
+      for (let k = 0; k < 3; k++) {
+        const n0 = N[e[2] * 3 + k] + e[4] * (N[e[3] * 3 + k] - N[e[2] * 3 + k]), n1 = N[e[7] * 3 + k] + e[9] * (N[e[8] * 3 + k] - N[e[7] * 3 + k]);
+        nrm[k] = n0 + u * (n1 - n0);
+      }
+      out = { r, n: nrm };
+    }
+    return out;
+  };
+}
+// What a mix needs from a person's own textures (read from their atlas): their face's skin colour, and their clean neck
+// skin (the texel closest to the neck's typical colour, up to 6 cm above its edge; lower down is the old collar's shade)
+const REFS = new Map();
+function refsOf(d) {
+  let p = REFS.get(d.id); if (p) return p;
+  p = (async () => {
+    const r = await fetch(base() + d.id + (QUALITY.low ? '_s.webp' : '_c.webp')); if (!r.ok) throw new Error(d.id + ' atlas ' + r.status);
+    const img = await createImageBitmap(await r.blob());
+    const s = img.width / 768, W = Math.max(16, Math.round(252 * s));   // the head's square of the atlas (see makeGeo)
+    const c = document.createElement('canvas'); c.width = c.height = W;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 514 * s, 2 * s, 252 * s, 252 * s, 0, 0, W, W); if (img.close) img.close();
+    const px = g.getImageData(0, 0, W, W).data, lab = new Float32Array(W * W * 3);
+    for (let i = 0; i < W * W; i++) toLab(px[i * 4], px[i * 4 + 1], px[i * 4 + 2], lab, i * 3);
+    const sk = [[], [], []];
+    for (let i = 0; i < W * W; i++) if (skinish(lab, i * 3)) for (let k = 0; k < 3; k++) sk[k].push(lab[i * 3 + k]);
+    const skin = sk[0].length > 50 ? sk.map(median) : [62, 14, 20];
+    const texel = (u, v) => (Math.min(W - 1, Math.max(0, Math.floor((1 - v) * W))) * W + Math.min(W - 1, Math.max(0, Math.floor(u * W)))) * 3;
+    const H = partOf(d.lods[0], 'head'), E = neckEdge(H, 20);
+    let neck = null;
+    if (E) {
+      const cand = [];
+      for (let v = 0; v < H.n; v++) {
+        const x = H.pos[v * 3], y = H.pos[v * 3 + 1], z = H.pos[v * 3 + 2], h = y > E.ymax + 0.07 ? 1 : E.dist(x, y, z);
+        if (h > 0.003 && h < 0.06 && Math.hypot(x - E.cx, z - E.cz) < 0.12 && skinish(lab, texel(H.uv[v * 2], H.uv[v * 2 + 1]))) cand.push(v);
+      }
+      if (cand.length >= 8) {
+        const col = cand.map(v => texel(H.uv[v * 2], H.uv[v * 2 + 1])), med = [0, 1, 2].map(k => median(col.map(o => lab[o + k])));
+        let bi = 0, bd = Infinity;
+        col.forEach((o, i) => { const dd = Math.hypot(lab[o] - med[0], lab[o + 1] - med[1], lab[o + 2] - med[2]); if (dd < bd) { bd = dd; bi = i; } });
+        const v = cand[bi], u0 = H.uv[v * 2], v0 = H.uv[v * 2 + 1], near = [[], [], []];
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const o = texel(u0 + dx / W, v0 + dy / W); for (let k = 0; k < 3; k++) near[k].push(lab[o + k]); }
+        neck = { clean: near.map(median) };
+      }
+    }
+    const rgb = new Uint8Array(W * W * 3); for (let i = 0; i < W * W; i++) { rgb[i * 3] = px[i * 4]; rgb[i * 3 + 1] = px[i * 4 + 1]; rgb[i * 3 + 2] = px[i * 4 + 2]; }
+    return { skin, neck, W, rgb };
+  })();
+  REFS.set(d.id, p); p.catch(() => REFS.delete(d.id)); return p;
+}
+// One level of detail of a mix: the body's clothes, the face's head and hair, joined at a cut round the neck 3 cm up it
+// from the neck bone (between the collarbones and the jaw), or 1.2 cm above the face's own neck edge where that is
+// higher (a high collar). Above the cut is the face's head, fading in over its first 2.2 cm (alpha to coverage,
+// mixMaterials); below it the body's own neck and chest (its own head mesh), so a low neckline shows the body's own skin,
+// as its arms do. The body's neck goes on to the top of that fade, and from 3 cm under the cut it takes the shape of the
+// face's, a little inside it (fr: the neck's frame), so where the face's fades in only the colour changes. neckH: height above the cut (the face's: its fade, and the collar shade it lifts) or depth below it
+// (the body's, which takes the face's neck colour near the cut).
+const CUT = 0.03, FADE = 0.022;
+function mixLod(LF, LB, li, fr) {
+  const body = partOf(LB, 'body'), hair = partOf(LF, 'hair'), own0 = partOf(LB, 'head'), head0 = partOf(LF, 'head');
+  const local = (Q) => {   // across the neck (x, z) and up it (y)
+    const o = new Float32Array(Q.n * 3);
+    for (let v = 0; v < Q.n; v++) {
+      const dx = Q.pos[v * 3] - fr.o[0], dy = Q.pos[v * 3 + 1] - fr.o[1], dz = Q.pos[v * 3 + 2] - fr.o[2];
+      for (let k = 0; k < 3; k++) o[v * 3 + k] = dx * fr.m[k][0] + dy * fr.m[k][1] + dz * fr.m[k][2];
+    }
+    return o;
+  };
+  const PF = local(head0), PB = local(own0);
+  const E = neckEdge({ ...head0, pos: PF }, li ? 8 : 20, [0, 0]), cut = E ? E.ring(0.012, CUT) : () => CUT, edge = E ? E.ring(0) : () => -1;
+  const hf = Float32Array.from({ length: head0.n }, (_, v) => PF[v * 3 + 1] - cut(PF[v * 3], PF[v * 3 + 2]));
+  const hb = Float32Array.from({ length: own0.n }, (_, v) => PB[v * 3 + 1] - cut(PB[v * 3], PB[v * 3 + 2]));
+  const top = [], keep = [], I = head0.idx, J = own0.idx;
+  for (let t = 0; t < I.length; t += 3) if (Math.max(hf[I[t]], hf[I[t + 1]], hf[I[t + 2]]) > -0.003) top.push(I[t], I[t + 1], I[t + 2]);
+  for (let t = 0; t < J.length; t += 3) if (Math.min(hb[J[t]], hb[J[t + 1]], hb[J[t + 2]]) < FADE + 0.005) keep.push(J[t], J[t + 1], J[t + 2]);
+  const head = partOf({ ...head0, groups: [{ mat: 'head', start: 0, count: top.length }], idx: Uint32Array.from(top) }, 'head');
+  const own = partOf({ ...own0, groups: [{ mat: 'own', start: 0, count: keep.length }], idx: Uint32Array.from(keep) }, 'own');
+  // the body's neck onto the face's, just inside it (out from the axis to the face's surface; below the cut, the
+  // surface at the cut), and never past where the face's is opaque (a point on its jaw would make a triangle across
+  // the hollow under the chin)
+  const surf = neckSurface(PF, top, head0.nrm), TOP = FADE + 0.003;
+  for (let v = 0; v < own.n; v++) {
+    const s = own.from[v], h = hb[s]; if (h < -0.03) continue;
+    const a = PB[s * 3], z = PB[s * 3 + 2], r = Math.hypot(a, z); if (r < 1e-4) continue;
+    const yc = PB[s * 3 + 1] - h, y = Math.min(PB[s * 3 + 1], yc + TOP);
+    const ca = a / r, cz = z / r, hit = surf(Math.max(y, yc), ca, cz, r); if (!hit) continue;
+    const w = sstep(-0.03, 0, h), R = r + w * (hit.r - 0.0015 - 0.1 * clamp(h, 0, TOP) - r);
+    for (let k = 0; k < 3; k++) own.pos[v * 3 + k] = fr.o[k] + fr.m[0][k] * ca * R + fr.m[1][k] * y + fr.m[2][k] * cz * R;
+    const n = [0, 1, 2].map(k => own.nrm[v * 3 + k] + w * (hit.n[k] - own.nrm[v * 3 + k])), l = Math.hypot(...n) || 1;
+    for (let k = 0; k < 3; k++) own.nrm[v * 3 + k] = Math.round(n[k] / l * 127);
+  }
+  const nhF = Float32Array.from(head.from, s => hf[s]), nhB = Float32Array.from(own.from, s => Math.max(0, -hb[s]));
+  // how much an old collar's shade is lifted: fully within 1.5 cm of the face's own neck edge, none past 4.5 cm
+  const nlF = Float32Array.from(head.from, s => clamp((0.045 - (PF[s * 3 + 1] - edge(PF[s * 3], PF[s * 3 + 2]))) / 0.03, 0, 1));
+  const n = body.n + head.n + own.n + hair.n;
+  const L = { n, pos: new Float32Array(n * 3), nrm: new Int8Array(n * 3), uv: new Float32Array(n * 2), si: new Uint8Array(n * 4), sw: new Uint8Array(n * 4), nh: new Float32Array(n).fill(1), nl: new Float32Array(n), idx: new Uint32Array(body.idx.length + head.idx.length + own.idx.length + hair.idx.length), groups: [] };
+  let vo = 0, io = 0;
+  const put = (Q, mat, h, l) => {
+    if (!Q.idx.length) return;
+    L.pos.set(Q.pos, vo * 3); L.nrm.set(Q.nrm, vo * 3); L.uv.set(Q.uv, vo * 2); L.si.set(Q.si, vo * 4); L.sw.set(Q.sw, vo * 4); if (h) L.nh.set(h, vo); if (l) L.nl.set(l, vo);
+    for (let i = 0; i < Q.idx.length; i++) L.idx[io + i] = Q.idx[i] + vo;
+    L.groups.push({ mat, start: io, count: Q.idx.length });
+    vo += Q.n; io += Q.idx.length;
+  };
+  put(body, 'body'); put(own, 'own', nhB); put(head, 'head', nhF, nlF); put(hair, 'hair');
+  // where the two necks meet (for their colours): the face's first 3 cm, the body's last 2.5 cm
+  L.seamF = []; L.seamB = [];
+  for (let v = 0; v < head.n; v++) if (nhF[v] >= 0 && nhF[v] < 0.03) L.seamF.push(head.uv[v * 2], head.uv[v * 2 + 1], nlF[v]);
+  for (let v = 0; v < own.n; v++) { const h = hb[own.from[v]]; if (h > -0.025 && h <= 0.005) L.seamB.push(own.uv[v * 2], own.uv[v * 2 + 1]); }
+  return L;
+}
+// [the body's own neck colour, the face's] at the seam (medians of the skin-hued texels there), or null
+function seamColours(L, rf, rb, clean) {
+  if (!L.seamF || L.seamF.length < 24 || L.seamB.length < 16) return null;
+  const at = (r, u, v, out, o) => { const W = r.W, i = (Math.min(W - 1, Math.max(0, Math.floor((1 - v) * W))) * W + Math.min(W - 1, Math.max(0, Math.floor(u * W)))) * 3; toLab(r.rgb[i], r.rgb[i + 1], r.rgb[i + 2], out, o); };
+  const col = (r, S, k, lift) => {
+    const c = [[], [], []], t = new Float32Array(3);
+    for (let i = 0; i < S.length; i += k) {
+      at(r, S[i], S[i + 1], t, 0); if (!skinish(t, 0)) continue;
+      if (lift && clean) { const w = S[i + 2] * Math.min(0.8, Math.max(0, (clean[0] - t[0] - 3) / 8)); for (let j = 0; j < 3; j++) t[j] += w * (clean[j] - t[j]); }
+      for (let j = 0; j < 3; j++) c[j].push(t[j]);
+    }
+    return c[0].length >= 6 ? c.map(median) : null;
+  };
+  const f = col(rf, L.seamF, 3, true), b = col(rb, L.seamB, 2, false);
+  return f && b ? [b, f] : null;
+}
+function mixData(F, B, rf, rb) {
+  const ix = IX, face = (i) => FACE_BONE.test(ix.bones[i]);
+  const T = B.T.map((t, i) => (face(i) ? F.T[i] : t).clone()), Q = B.Q.map((q, i) => (face(i) ? F.Q[i] : q).clone());
+  // the neck's frame: from the neck bone, up toward the head bone (y), across (x, z)
+  const nk = B.WP[B.ix.neck], ax = B.WP[B.ix.head].clone().sub(nk).normalize(), e1 = new THREE.Vector3(1, 0, 0).addScaledVector(ax, -ax.x).normalize();
+  const fr = { o: nk.toArray(), m: [e1.toArray(), ax.toArray(), new THREE.Vector3().crossVectors(e1, ax).toArray()] }, l1 = mixLod(F.lods[1], B.lods[1], 1, fr);
+  const lods = [mixLod(F.lods[0], B.lods[0], 0, fr), l1, F.lods[2] === F.lods[1] && B.lods[2] === B.lods[1] ? l1 : mixLod(F.lods[2], B.lods[2], 2, fr)];
+  const d = rigData(ix, { id: F.id + '~' + B.id, face: F.id, outfit: B.id, mix: true, meta: F.meta, sex: B.sex, nb: B.nb, parent: B.parent, T, Q, lods });
+  d.skinRef = rb.skin; d.skinShift = rf.skin.map((x, k) => x - rb.skin[k]); d.clean = rf.neck && rf.neck.clean;
+  // the body's own neck takes the face's neck colour where the two meet (the face's as the head shader leaves it)
+  const seam = seamColours(lods[0], rf, rb, d.clean), nr = seam || (rf.neck && rb.neck ? [rb.neck.clean, rf.neck.clean] : [rb.skin, rf.skin]);
+  d.neckRef = nr[0]; d.neckShift = nr[1].map((x, k) => x - nr[0][k]);
+  // geometry made when first worn: the player's sharp one, or the atlas levels for someone else
+  const built = d.built = {};
+  d.geo = {
+    get hi() { return built.hi || (built.hi = makeGeo(lods[0], false)); },
+    get a0() { return built.a0 || (built.a0 = makeGeo(lods[0], true, true)); },
+    get a1() { return built.a1 || (built.a1 = makeGeo(lods[1], true, true)); },
+    get a2() { return lods[2] === lods[1] ? this.a1 : built.a2 || (built.a2 = makeGeo(lods[2], true, true)); },
+  };
+  d.mats = (hi) => mixMaterials(d, hi);
+  return d;
+}
+// GLSL: CIE Lab from and to linear sRGB (D65)
+const LAB_GLSL = `
+vec3 linToLab(vec3 c) {
+  vec3 t = vec3(dot(vec3(0.4124564, 0.3575761, 0.1804375), c), dot(vec3(0.2126729, 0.7151522, 0.0721750), c), dot(vec3(0.0193339, 0.1191920, 0.9503041), c)) / vec3(0.95047, 1.0, 1.08883);
+  vec3 f = mix(t / 0.1284185 + 0.1379310, pow(max(t, vec3(1e-7)), vec3(1.0 / 3.0)), step(vec3(0.008856), t));
+  return vec3(116.0 * f.y - 16.0, 500.0 * (f.x - f.y), 200.0 * (f.y - f.z));
+}
+vec3 labToLin(vec3 L) {
+  float fy = (L.x + 16.0) / 116.0; vec3 f = vec3(fy + L.y / 500.0, fy, fy - L.z / 200.0);
+  vec3 t = mix(0.1284185 * (f - 0.1379310), f * f * f, step(vec3(0.2068966), f)) * vec3(0.95047, 1.0, 1.08883);
+  return max(vec3(dot(vec3(3.2404542, -1.5371385, -0.4985314), t), dot(vec3(-0.9692660, 1.8760108, 0.0415560), t), dot(vec3(0.0556434, -0.2040259, 1.0572252), t)), vec3(0.0));
+}
+`;
+// the body's skin to the face's colour: skin-hued texels near the body's own face colour move by the difference
+// (clothes in skin hues barely move)
+function skinShift(u) {
+  return (shader) => {
+    noSelfShadow(shader); Object.assign(shader.uniforms, u);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSkinRef;\nuniform vec3 uSkinShift;' + LAB_GLSL)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  {
+    vec3 lab = linToLab(diffuseColor.rgb);
+    float ch = length(lab.yz), hue = degrees(atan(lab.z, lab.y));
+    float m = smoothstep(22.0, 28.0, lab.x) * (1.0 - smoothstep(87.0, 93.0, lab.x)) * smoothstep(16.0, 24.0, hue) * (1.0 - smoothstep(71.0, 79.0, hue))
+      * smoothstep(8.0, 12.0, ch) * (1.0 - smoothstep(42.0, 48.0, ch));
+    float w = clamp(1.4 - length(lab - uSkinRef) / 18.0, 0.0, 1.0) * m;
+    if (w > 0.0) diffuseColor.rgb = labToLin(lab + w * uSkinShift);
+  }`);
+  };
+}
+// the body's own neck and chest: as its arms, but near the cut (fading by 5 cm below it) from its own neck colour to
+// the face's
+function ownShift(u) {
+  return (shader) => {
+    noSelfShadow(shader); Object.assign(shader.uniforms, u);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float neckH;\nvarying float vNeckH;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vNeckH = neckH;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vNeckH;\nuniform vec3 uSkinRef;\nuniform vec3 uSkinShift;\nuniform vec3 uNeckRef;\nuniform vec3 uNeckShift;' + LAB_GLSL)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  {
+    float k = smoothstep(0.0, 0.05, vNeckH);
+    vec3 ref = mix(uNeckRef, uSkinRef, k), shift = mix(uNeckShift, uSkinShift, k);
+    vec3 lab = linToLab(diffuseColor.rgb);
+    float ch = length(lab.yz), hue = degrees(atan(lab.z, lab.y));
+    float m = smoothstep(22.0, 28.0, lab.x) * (1.0 - smoothstep(87.0, 93.0, lab.x)) * smoothstep(16.0, 24.0, hue) * (1.0 - smoothstep(71.0, 79.0, hue))
+      * smoothstep(8.0, 12.0, ch) * (1.0 - smoothstep(42.0, 48.0, ch));
+    float w = clamp(1.4 - length(lab - ref) / 18.0, 0.0, 1.0) * m;
+    if (w > 0.0) diffuseColor.rgb = labToLin(lab + w * shift);
+  }`);
+  };
+}
+// an old collar's shade on the face's neck (near its own neck edge, neckL): texels well darker than the clean neck skin
+// lift toward it; and the neck fades in over its first 2.2 cm above the cut (neckH), by alpha to coverage or, without
+// antialiasing, an ordered dither (uDither) rather than one hard line
+function neckLift(u) {
+  return (shader) => {
+    noSelfShadow(shader); Object.assign(shader.uniforms, u);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float neckH;\nattribute float neckL;\nvarying float vNeckH;\nvarying float vNeckL;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vNeckH = neckH; vNeckL = neckL;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vNeckH;\nvarying float vNeckL;\nuniform vec3 uClean;\nuniform vec3 uCleanLin;\nuniform float uDither;' + LAB_GLSL)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+  {
+    if (vNeckL > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, uCleanLin, vNeckL * clamp((uClean.x - linToLab(diffuseColor.rgb).x - 3.0) / 8.0, 0.0, 0.8));
+    float a = smoothstep(0.0, ${FADE}, vNeckH);
+    if (uDither > 0.5) {
+      vec2 p = floor(gl_FragCoord.xy), q = floor(p * 0.5);
+      float t = fract(q.x * 0.5 + q.y * q.y * 0.75) * 0.25 + fract(p.x * 0.5 + p.y * p.y * 0.75) + 0.03125;
+      if (a < t) discard;
+    } else diffuseColor.a *= a;
+  }`);
+  };
+}
+function mixMaterials(d, hi) {
+  const k = (hi ? 'mh:' : 'ma:') + d.id; let m = MATS.get(k); if (m) return m;
+  const su = { uSkinRef: { value: new THREE.Vector3(...d.skinRef) }, uSkinShift: { value: new THREE.Vector3(...d.skinShift) } };
+  const ou = { ...su, uNeckRef: { value: new THREE.Vector3(...d.neckRef) }, uNeckShift: { value: new THREE.Vector3(...d.neckShift) } };
+  // (no clean neck colour found: nothing is lifted, the neck still fades in)
+  const nu = { uClean: { value: new THREE.Vector3(...(d.clean || [-100, 0, 0])) }, uCleanLin: { value: new THREE.Vector3(...(d.clean ? labToLin(d.clean) : [0, 0, 0])) }, uDither: { value: QUALITY.aa ? 0 : 1 } };
+  const skinned = (o) => fogify(new THREE.MeshStandardMaterial(o), skinShift(su));
+  const owned = (o) => fogify(new THREE.MeshStandardMaterial(o), ownShift(ou));
+  const necked = (o) => fogify(new THREE.MeshStandardMaterial(o), neckLift(nu));
+  let body, head, own;
+  if (hi) {
+    const ub = base() + d.outfit, uh = base() + d.face;
+    body = skinned({ map: tex(ub + '_b.webp'), normalMap: tex(ub + '_bn.webp', false), roughness: 0.82, metalness: 0 });
+    head = necked({ map: tex(uh + '_h.webp'), normalMap: tex(uh + '_hn.webp', false), roughness: 0.58, metalness: 0 });
+    own = owned({ map: tex(ub + '_h.webp'), normalMap: tex(ub + '_hn.webp', false), roughness: 0.58, metalness: 0 });
+    m = [body, head, hiHair(d.face), own];
+  } else {
+    body = skinned({ map: crowdTexture(d.outfit), roughness: 0.75, metalness: 0 });
+    head = necked({ map: crowdTexture(d.face), roughness: 0.75, metalness: 0 });
+    own = owned({ map: crowdTexture(d.outfit), roughness: 0.75, metalness: 0 });
+    m = [body, atlasMaterials(d.face)[1], head, own];
+  }
+  own.polygonOffset = true; own.polygonOffsetFactor = 1; own.polygonOffsetUnits = 2;
+  head.alphaToCoverage = QUALITY.aa;
+  body.userData.mine = head.userData.mine = own.userData.mine = true;
+  m.forEach(x => x.userData.shared = true); MATS.set(k, m); return m;
+}
+// a face in someone else's clothes, ready to show (as preparePerson)
+export function prepareMix(face, body, hi = false) {
+  return loadMix(face, body).then((d) => Promise.all(mixMaterials(d, hi).flatMap(x => [x.map, x.normalMap]).filter(Boolean).map(t => TEXP.get(t.userData.url))));
+}
+// whoever a look shows, ready to show
+export function prepareLook(look, hi = false) {
+  return peopleIndex().then((ix) => { const w = personFor(look, ix); return w.body ? prepareMix(w.id, w.body, hi) : preparePerson(w.id, hi); });
+}
+
 // ------------------------------------------------------------------------------------------------ picking a person
 // An avatar for any look: the chosen one (look.av), else one that matches an older look's body type and skin tone.
-const TONE = { f03: 1, f11: 1, f22: 1, m09: 1, m10: 1, m17: 1, m22: 1, f21: 2, m04: 2, m12: 2, m18: 2 };
+const TONE = { f03: 1, f11: 1, f22: 1, f23: 1, f24: 1, f25: 1, f26: 1, f27: 1, m09: 1, m10: 1, m17: 1, m22: 1, m23: 1, m24: 1, m25: 1, m26: 1, m27: 1, f21: 2, m04: 2, m12: 2, m18: 2 };
 export function avatarFor(look, ix = IX) {
   if (look && typeof look.av === 'string' && (!ix || ix.byId.has(look.av))) return look.av;
   const sex = look && look.body === 0 ? 'f' : 'm';
@@ -298,7 +747,7 @@ export class AvatarRig {
     const nb = d.nb;
     this.bones = []; for (let i = 0; i < nb; i++) { const b = new THREE.Bone(); b.position.copy(d.T[i]); b.quaternion.copy(d.Q[i]); this.bones.push(b); if (d.parent[i] >= 0) this.bones[d.parent[i]].add(b); }
     this.skel = new THREE.Skeleton(this.bones, d.inv);
-    const mats = hi ? hiMaterials(d.id) : atlasMaterials(d.id);
+    const mats = d.mats ? d.mats(hi) : hi ? hiMaterials(d.id) : atlasMaterials(d.id);
     this.mesh = new THREE.SkinnedMesh(hi ? d.geo.hi : d.geo.a0, mats);
     this.mesh.name = 'person-' + d.id; this.mesh.castShadow = true; this.mesh.receiveShadow = true;
     this.mesh.add(this.bones[0]);

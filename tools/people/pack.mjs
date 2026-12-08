@@ -105,7 +105,9 @@ for (const A of spec.avatars) {
   const bones = meta.bones.map(b => ({ p: b.p, t: b.t.map(x => +x.toFixed(6)), q: b.q.map(x => +x.toFixed(7)) }));
   const header = { id: A.id, bb, bones, lods };
   const size = writeBin(`${OUT}/${A.id}.bin`, header, chunks);
-  index.avatars.push({ id: A.id, name: A.name, sex: A.sex, h: +bb[1][1].toFixed(3), tags: A.tags || [], size });
+  // a mixed person (spec.py): whose clothes (outfit) and whose face (head) it wears, for the game's outfit picker
+  const by = (src) => src && spec.avatars.find(b => b.src === src), body = A.mix && by(A.mix.body), head = A.mix && by(A.mix.head);
+  index.avatars.push({ id: A.id, name: A.name, sex: A.sex, h: +bb[1][1].toFixed(3), tags: A.tags || [], size, ...(body ? { outfit: body.id } : {}), ...(head ? { head: head.id } : {}) });
   console.log(A.id, A.src, 'lod0', lods[0].ic / 3, 'tris', lods[0].vc, 'v; lod1', lods[1].ic / 3, 'tris', lods[1].vc, 'v; lod2', lods[2].ic / 3, 'tris', lods[2].groups.map(g => g.mat[0] + g.count / 3).join(' '), ';', (size / 1024).toFixed(0), 'KB');
 }
 index.bones = refBones;

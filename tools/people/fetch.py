@@ -12,8 +12,8 @@ if tree_file: tree = json.load(open(tree_file))
 else:
     with urllib.request.urlopen('https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/trees/master?recursive=1') as r: tree = json.load(r)
 
-av = ['Adults/Female_Adult_%02d' % i for i in [1, 3, 4, 5, 7, 8, 9, 11, 12, 13, 14, 15, 17]] + ['Professions/Business_Female_01', 'Professions/Sports_Female_02']
-av += ['Adults/Male_Adult_%02d' % i for i in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 20]] + ['Professions/Business_Male_01', 'Professions/Sports_Male_03']
+av = ['Adults/Female_Adult_%02d' % i for i in [1, 3, 4, 5, 7, 8, 9, 11, 12, 13, 14, 15, 17]] + ['Professions/Business_Female_01', 'Professions/Sports_Female_02', 'Professions/Medical_Female_01']
+av += ['Adults/Male_Adult_%02d' % i for i in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 18, 20]] + ['Professions/Business_Male_01', 'Professions/Sports_Male_03', 'Professions/Business_Male_02', 'Professions/Wood_Male_01', 'Adults/Male_Adult_15']
 clips = []
 for s in 'fm':
     clips += [s + c for c in ['_walk_neutral', '_walk_neutral_01', '_walk_neutral_02', '_walk_neutral_03', '_walk_fast_01', '_walk_fast_02', '_walk_stroll_01', '_walk_cool_01',

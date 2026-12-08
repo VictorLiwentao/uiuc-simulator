@@ -136,6 +136,79 @@
    ]
   },
   {
+   "id": "f23",
+   "src": "Medical_Female_01",
+   "name": "Clinic whites",
+   "sex": "f",
+   "tags": [
+    "staff"
+   ]
+  },
+  {
+   "id": "f24",
+   "src": "Mix_f24",
+   "name": "Tee and bun",
+   "sex": "f",
+   "tags": [
+    "student"
+   ],
+   "mix": {
+    "body": "Female_Adult_08",
+    "head": "Medical_Female_01"
+   }
+  },
+  {
+   "id": "f25",
+   "src": "Mix_f25",
+   "name": "Belted cardigan",
+   "sex": "f",
+   "tags": [
+    "student"
+   ],
+   "mix": {
+    "body": "Female_Adult_14",
+    "head": "Medical_Female_01"
+   }
+  },
+  {
+   "id": "f26",
+   "src": "Mix_f26",
+   "name": "Check blazer",
+   "sex": "f",
+   "tags": [
+    "student"
+   ],
+   "mix": {
+    "body": "Female_Adult_05",
+    "skin": [
+     46,
+     14,
+     27
+    ],
+    "hair": 0.15,
+    "eyes": "brown"
+   }
+  },
+  {
+   "id": "f27",
+   "src": "Mix_f27",
+   "name": "Graphic tee",
+   "sex": "f",
+   "tags": [
+    "student"
+   ],
+   "mix": {
+    "body": "Female_Adult_08",
+    "skin": [
+     46,
+     14,
+     27
+    ],
+    "hair": 0.35,
+    "eyes": "brown"
+   }
+  },
+  {
    "id": "m01",
    "src": "Male_Adult_01",
    "name": "Striped polo",
@@ -314,6 +387,59 @@
    "tags": [
     "student"
    ]
+  },
+  {
+   "id": "m23",
+   "src": "Business_Male_02",
+   "name": "Navy suit",
+   "sex": "m",
+   "tags": [
+    "staff"
+   ]
+  },
+  {
+   "id": "m24",
+   "src": "Wood_Male_01",
+   "name": "Denim shirt",
+   "sex": "m",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "m25",
+   "src": "Male_Adult_15",
+   "name": "White kurta",
+   "sex": "m",
+   "tags": [
+    "student"
+   ]
+  },
+  {
+   "id": "m26",
+   "src": "Mix_m26",
+   "name": "Oxford shirt",
+   "sex": "m",
+   "tags": [
+    "student"
+   ],
+   "mix": {
+    "body": "Male_Adult_08",
+    "head": "Business_Male_02"
+   }
+  },
+  {
+   "id": "m27",
+   "src": "Mix_m27",
+   "name": "Polo and shorts",
+   "sex": "m",
+   "tags": [
+    "student"
+   ],
+   "mix": {
+    "body": "Male_Adult_01",
+    "head": "Business_Male_02"
+   }
   }
  ],
  "clips": [

@@ -130,7 +130,7 @@ class Remote {
     }
   }
   dispose() {
-    this.scene.remove(this.obj);
+    this.scene.remove(this.obj); this.char.release();
     this.obj.traverse(o => {
       if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
       if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose();

@@ -5,7 +5,7 @@ import { escapeHTML } from './multiplayer.js';
 import { GameMenu } from './menu.js';
 import { isTouch } from './config.js';
 import { LOOKS, LOOK_NAMES, saveLook, randomLook, Character } from './people.js';
-import { peopleNow, preparePerson, avatarFor } from './avatars.js';
+import { peopleNow, prepareLook, avatarFor, personFor, outfitOf } from './avatars.js';
 import { ring } from './data.js';
 import { Collision } from './collision.js';
 
@@ -68,7 +68,14 @@ body:has(.modal.custom) #banner, body:has(.modal.custom) #toasts, body:has(.moda
 .custom .face:hover { transform: scale(1.05); border-color: rgba(244,234,216,0.5); }
 .custom .face.on { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(201,163,92,0.35); }
 .custom .who { text-align: center; font-size: 15px; letter-spacing: 0.05em; opacity: 0.85; min-height: 1.3em; margin-top: 4px; }
-@media (max-width: 700px) and (orientation: portrait) { .modal.custom .faces { max-height: 21vh; gap: 6px; } .modal.custom .ctabs { margin: 8px 0 4px; } }
+.custom .sexes { display: flex; gap: 6px; margin: 2px 0 6px; }
+.custom .sexes .chip { font-size: 13px; padding: 2px 9px; }
+.custom .outfits { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; width: 430px; max-width: 100%; max-height: clamp(180px, calc(100vh - 420px), 400px); overflow-y: auto; padding: 3px; margin: 4px 0; scrollbar-width: thin; }
+.custom .outfit { aspect-ratio: 100 / 176; padding: 0; border-radius: 10px; border: 2px solid rgba(244,234,216,0.16); cursor: pointer;
+  background: var(--outfits, rgba(244,234,216,0.06)) 0 0 / calc(var(--ocols) * 100%) calc(var(--orows) * 100%) no-repeat; transition: transform .12s, border-color .12s; }
+.custom .outfit:hover { transform: scale(1.04); border-color: rgba(244,234,216,0.5); }
+.custom .outfit.on { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(201,163,92,0.35); }
+@media (max-width: 700px) and (orientation: portrait) { .modal.custom .faces { max-height: 21vh; gap: 6px; } .modal.custom .outfits { max-height: 25vh; gap: 6px; grid-template-columns: repeat(7, 1fr); } .modal.custom .ctabs { margin: 8px 0 4px; } .modal.custom .sexes { margin: 0 0 4px; } }
 input[type=range] { accent-color: #c9a35c; width: 180px; }
 .close { margin-top: 14px; font-size: 18px; opacity: 0.8; letter-spacing: 0.06em; }
 .close:hover { opacity: 1; }
@@ -440,36 +447,73 @@ export class HUD {
     });
     m.querySelector('#c-shuffle').onclick = () => { Object.assign(L, randomLook()); apply(); };
   }
-  // The person picker: everyone in the game (portraits rendered in the game itself), filtered to women or men, or
-  // someone at random. A new person appears once their textures are in, so they never show half-dressed.
+  // The person picker: a face (everyone in the game, portraits rendered in the game itself, filtered to women or men)
+  // and clothes (any outfit of the face's sex: someone else's, worn with this face), or either at random. A new look
+  // appears once its textures are in, so no one shows half-dressed.
   customPeople(ix, ch, L, prevState, curtain, wasTitle) {
     const g = this.g, base = window.__PEOPLE || './data/people/', cols = 9, rows = Math.ceil(ix.avatars.length / cols);
-    const face = (a, i) => `<button class="face" data-id="${a.id}" data-sex="${a.sex}" aria-label="${escapeHTML(a.name)}" title="${escapeHTML(a.name)}" style="background-position:${(i % cols) / (cols - 1) * 100}% ${Math.floor(i / cols) / Math.max(1, rows - 1) * 100}%"></button>`;
+    const outs = ix.avatars.filter(a => !a.outfit), ocols = 8, orows = Math.ceil(outs.length / ocols);   // as tools/people/faces.py
+    const tile = (cls, c, r) => (a, i) => `<button class="${cls}" data-id="${a.id}" data-sex="${a.sex}" aria-label="${escapeHTML(a.name)}" title="${escapeHTML(a.name)}" style="background-position:${(i % c) / (c - 1) * 100}% ${Math.floor(i / c) / Math.max(1, r - 1) * 100}%"></button>`;
     const m = this.modal(`<h2>Who are you today?</h2><div class="rule"></div>
       <div class="row">Name <input id="c-name" maxlength="18" autocomplete="off" spellcheck="false" value="${escapeHTML(g.mp.name)}"></div>
-      <div class="row ctabs"><div class="opts tabs"><button class="chip on" data-f="">All</button><button class="chip" data-f="f">Women</button><button class="chip" data-f="m">Men</button></div><button class="chip" id="c-shuffle" title="Someone at random">Shuffle</button></div>
-      <div class="faces" style="--faces:url('${base}faces.webp');--fcols:${cols};--frows:${rows}">${ix.avatars.map(face).join('')}</div>
+      <div class="row ctabs"><div class="opts tabs"><button class="chip on" data-p="face">Face</button><button class="chip" data-p="clothes">Clothes</button></div><button class="chip" id="c-shuffle">Shuffle</button></div>
+      <div class="cpage" data-p="face">
+        <div class="sexes"><button class="chip on" data-f="">All</button><button class="chip" data-f="f">Women</button><button class="chip" data-f="m">Men</button></div>
+        <div class="faces" style="--faces:url('${base}faces.webp');--fcols:${cols};--frows:${rows}">${ix.avatars.map(tile('face', cols, rows)).join('')}</div>
+      </div>
+      <div class="cpage" data-p="clothes" hidden>
+        <div class="outfits" style="--ocols:${ocols};--orows:${orows}">${outs.map(tile('outfit', ocols, orows)).join('')}</div>
+      </div>
       <div class="who" id="c-who"></div>`,
       () => { g.state = prevState === 'custom' ? 'title' : prevState; if (wasTitle) curtain.style.opacity = ''; saveLook(ch.look); g.mp.setName(m.querySelector('#c-name').value); g.mp.profileChanged(); });
     m.classList.add('custom'); m.style.justifyContent = 'flex-end'; m.style.background = 'transparent'; m.querySelector('.panel').style.marginRight = '4vw';
-    let want = ch.avatar || avatarFor(L, ix);
-    const faces = [...m.querySelectorAll('.face')];
-    const mark = () => { faces.forEach(b => b.classList.toggle('on', b.dataset.id === want)); const a = ix.byId.get(want); m.querySelector('#c-who').textContent = a ? a.name : ''; };
-    const choose = (id) => {
-      want = id; mark();
-      preparePerson(id, true).then(() => { if (want !== id) return; L.av = id; L.body = ix.byId.get(id).sex === 'f' ? 0 : 1; ch.setLook({ ...L }); }, (e) => console.warn('person ' + id, e));
+    const faces = [...m.querySelectorAll('.face')], outfits = [...m.querySelectorAll('.outfit')], shuffle = m.querySelector('#c-shuffle');
+    const worn = () => { const b = outfits.find(x => x.classList.contains('on')); return b && b.dataset.id; };
+    const sexOf = (id) => ix.byId.get(id).sex;
+    // the face, and (L.ot) whose clothes it wears, if not its own
+    let face = ch.avatar || avatarFor(L, ix), page = 'face', seq = 0;
+    if (!ix.byId.has(face)) face = avatarFor({}, ix);
+    const mark = () => {
+      const w = personFor({ ...L, av: face }, ix), wearing = w.body || outfitOf(w.id, ix);
+      faces.forEach(b => b.classList.toggle('on', b.dataset.id === face));
+      outfits.forEach(b => { b.classList.toggle('on', b.dataset.id === wearing); b.hidden = b.dataset.sex !== sexOf(face); });
+      const a = ix.byId.get(w.body || w.id); m.querySelector('#c-who').textContent = a ? a.name : '';
     };
-    faces.forEach(b => b.onclick = () => choose(b.dataset.id));
-    m.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
-      m.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+    const show = () => {
+      const k = ++seq, look = { ...L, av: face, body: sexOf(face) === 'f' ? 0 : 1 };
+      mark();
+      prepareLook(look, true).then(() => { if (k !== seq) return; Object.assign(L, look); ch.setLook({ ...L }); }, (e) => {
+        console.warn('look ' + face + (look.ot ? ' in ' + look.ot : ''), e);
+        if (k === seq && look.ot) { delete L.ot; show(); }   // (that face and outfit won't go together: its own clothes)
+      });
+    };
+    const pickFace = (id) => { face = id; if (L.ot && ix.byId.has(L.ot) && sexOf(L.ot) !== sexOf(id)) delete L.ot; show(); };
+    const pickOutfit = (id) => { L.ot = id; show(); };
+    faces.forEach(b => b.onclick = () => pickFace(b.dataset.id));
+    outfits.forEach(b => b.onclick = () => pickOutfit(b.dataset.id));
+    const shown = (list, cur) => { const b = list.find(x => x.dataset.id === cur); if (b) b.scrollIntoView({ block: 'nearest' }); };
+    const tab = (p) => {
+      page = p;
+      m.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.p === p));
+      m.querySelectorAll('.cpage').forEach(pg => { pg.hidden = pg.dataset.p !== p; });
+      shuffle.title = p === 'face' ? 'Someone at random' : 'Clothes at random';
+      const box = m.querySelector('.outfits');
+      if (p === 'clothes' && !box.style.getPropertyValue('--outfits')) box.style.setProperty('--outfits', `url('${base}outfits.webp')`);   // only when first looked at
+      if (p === 'face') shown(faces, face); else shown(outfits, worn());
+    };
+    m.querySelectorAll('.tabs button').forEach(b => b.onclick = () => tab(b.dataset.p));
+    m.querySelectorAll('.sexes button').forEach(b => b.onclick = () => {
+      m.querySelectorAll('.sexes button').forEach(x => x.classList.toggle('on', x === b));
       faces.forEach(x => { x.hidden = !!b.dataset.f && x.dataset.sex !== b.dataset.f; });
     });
-    m.querySelector('#c-shuffle').onclick = () => {
-      const pool = faces.filter(x => !x.hidden && x.dataset.id !== want); if (!pool.length) return;
-      const b = pool[Math.floor(Math.random() * pool.length)]; choose(b.dataset.id); b.scrollIntoView({ block: 'nearest' });
+    shuffle.onclick = () => {
+      const on = page === 'face' ? face : worn();
+      const pool = (page === 'face' ? faces : outfits).filter(x => !x.hidden && x.dataset.id !== on); if (!pool.length) return;
+      const b = pool[Math.floor(Math.random() * pool.length)];
+      if (page === 'face') pickFace(b.dataset.id); else pickOutfit(b.dataset.id);
+      b.scrollIntoView({ block: 'nearest' });
     };
-    mark();
-    const on = faces.find(b => b.dataset.id === want); if (on) on.scrollIntoView({ block: 'nearest' });
+    mark(); tab('face');
   }
   customCamera(dt) {
     const p = this.g.player, cam = this.g.camera; this.custT += dt;
