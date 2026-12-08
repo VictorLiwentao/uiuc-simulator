@@ -55,6 +55,12 @@
 // 'eceb-auditorium' (1002 lectern), 'eceb-nanofab' (at the nanofab glass), 'eceb-ti-lab' (at the 1001 glass),
 // 'eceb-student-center' (1016), 'eceb-senior-design' (2070), 'eceb-open-lab' (2026), 'eceb-study-room' (2016),
 // 'eceb-bahl' (3002), 'eceb-stair' (top of the grand stair). Missions listen for 'spot:<id>'.
+//
+// Things to do (each an ik.spot; flags 'eceb.*' remember the one-off rewards): 'eceb-solar' (lobby: the rooftop solar
+// display, set the panel tilt), 'eceb-solder' and 'eceb-scope' (Open Projects Lab: solder five joints, find the
+// oscilloscope's timebase), 'eceb-robot' (Senior Design Lab: tune and run the line follower), 'eceb-clicker' (Grainger
+// Auditorium: a clicker poll on the centre screen); 'eceb-nanofab' now has someone in a bunny suit who answers your
+// wave, and 'eceb-cafe' takes orders.
 import * as THREE from 'three';
 
 export const meta = {
@@ -84,6 +90,8 @@ const PLAN = {
     walk: 'STAIR2:768,129,768,163,816,163,816,165,802,165,802,175,811,175,811,181,832,181,832,129;STAIR3:173,129,173,181,194,181,194,175,200,175,200,165,188,165,188,163,237,163,237,129',
     walls: '146,174,146,182,0,5038,C5020,|146,182,146,207,1,,C5020,|147,208,207,208,0,5028,C5020,|206,210,206,217,0,5028,C5020,|207,218,227,218,0,5028,C5020,10_18|228,217,228,210,0,5024,C5020,|229,208,318,208,0,5024,C5020,78_11|320,208,389,208,0,5022,C5020,12_11|390,210,390,217,0,5022,C5020,|391,218,413,218,0,5020,C5020,11_10|414,217,414,210,0,5088,C5020,|415,208,462,208,0,5088,C5020,|463,209,463,240,0,5088,C5020,15_10|464,241,486,241,0,5086,C5020,11_10|487,240,487,209,0,5084,C5020,15_10|488,208,543,208,0,5084,C5020,|544,209,544,258,0,5084,C5020,|545,259,563,259,0,5082,C5020,8_11|564,258,564,240,0,5080,C5020,10_11|564,238,564,216,0,5078A1,C5020,14_11|563,215,560,215,1,,C5020,|561,216,561,209,0,5078A1,C5020,|560,208,564,208,1,,C5020,|564,208,588,208,0,5078A1,C5020,|590,208,662,208,0,5078,C5020,|662,208,666,208,1,,C5020,|665,207,665,212,1,,C5020,|665,212,665,217,0,5078,C5020,|666,218,680,218,0,5076,C5020,7_11|681,217,681,207,1,,C5020,|680,208,684,208,0,5076,C5020,|687,208,691,208,0,5074,C5020,|690,207,690,217,1,,C5020,|691,218,705,218,0,5074,C5020,8_11|706,217,706,210,0,5072A1,C5020,|707,208,787,208,0,5072A1,C5020,|788,210,788,217,0,5072A1,C5020,|789,218,803,218,0,5072,C5020,8_11|804,217,804,207,1,,C5020,|803,208,806,208,1,,C5020,|806,208,811,208,0,5070,C5020,|810,207,810,217,1,,C5020,|811,218,826,218,0,5070,C5020,7_10|827,217,827,210,0,5070,C5020,|826,208,858,208,0,5070,C5020,|859,207,859,182,1,,C5020,|859,182,859,174,0,5068,C5020,|858,173,834,173,0,5068,C5020,15_9|833,174,833,181,0,STAIR2,C5020,|832,182,802,182,0,STAIR2,C5020,6_10|801,181,801,165,0,STAIR2,C5020,|800,164,768,164,0,STAIR2,C5020,|767,165,767,181,0,5051,C5020,|766,182,746,182,0,5051,C5020,5_8|744,182,719,182,0,5053,C5020,|718,183,718,174,1,,C5020,|692,174,692,184,1,,C5020,|693,183,667,183,1,,C5020,|667,183,653,183,0,5065,C5020,|654,181,654,177,0,5065,C5020,|653,176,641,176,0,5065,C5020,|640,177,640,184,1,,C5020,|641,183,638,183,1,,C5020,|638,184,638,173,1,,C5020,|638,172,590,172,0,5030,C5020,32_16|589,173,589,181,0,5032,C5020,|588,182,550,182,0,5032,C5020,|548,182,507,182,0,5034,C5020,|505,182,464,182,0,5036,C5020,34_11|463,183,463,180,1,,C5020,|463,180,463,177,0,5036,C5020,|462,176,446,176,0,5021,C5020,|445,177,445,180,0,5021,C5020,|445,180,445,183,1,,C5020,|446,182,438,182,0,5021,C5020,|436,182,379,182,0,5025,C5020,|378,181,378,162,0,5025,C5020,|377,160,364,160,0,5025,C5020,|360,162,360,181,0,5027,C5020,|359,182,309,182,0,5027,C5020,|309,182,292,182,1,,C5020,|293,183,293,177,1,,C5020,|292,176,263,176,0,ELEV3,C5020,12_14|262,177,262,181,0,5029,C5020,|261,182,239,182,0,5029,C5020,9_8|238,181,238,165,0,5029,C5020,|237,164,202,164,0,STAIR3,C5020,|201,165,201,181,0,STAIR3,C5020,|200,182,173,182,0,STAIR3,C5020,21_10|172,181,172,174,0,STAIR3,C5020,|171,173,147,173,0,5038,C5020,9_9|716,112,716,128,0,5068,C5040,|692,128,668,128,1,,C5040,|668,130,640,130,0,5065,C5040,6_9|639,131,639,143,0,5065,C5040,|638,144,590,144,0,5030,C5040,|589,143,589,131,0,5032,C5040,|588,130,549,130,0,5032,C5040,|547,130,507,130,0,5034,C5040,|505,128,464,128,0,5036,C5040,|462,128,436,128,0,5023,C5040,12_17|434,128,362,128,0,5025,C5040,|360,128,310,128,0,5027,C5040,|310,128,292,128,1,,C5040,|289,128,289,112,0,5038,C5040,6_9|290,111,320,111,0,5040,C5040,16_16|320,111,350,111,0,5042,C5040,15_20|350,111,380,111,0,5044,C5040,16_19|382,111,410,111,0,5046,C5040,14_19|412,111,440,111,0,5048,C5040,14_20|442,111,472,111,0,5050,C5040,15_19|472,111,503,111,0,5052,C5040,15_20|503,111,533,111,0,5054,C5040,15_20|533,111,563,111,0,5056,C5040,16_19|565,111,593,111,0,5058,C5040,14_20|595,111,623,111,0,5060,C5040,15_19|625,111,655,111,0,5062,C5040,15_19|655,111,685,111,0,5064,C5040,15_20|685,111,715,111,0,5066,C5040,14_16|692,129,692,172,1,,C5050,|718,172,718,160,0,5053,C5050,6_8|718,158,718,129,0,ELEV2,C5050,14_11' },
 };
+
+let camPatch = null, camExit = false;   // the camera fix below street level (see "the camera below street level")
 
 export function build(ik, ctx) {
   const PI = Math.PI;
@@ -1016,6 +1024,336 @@ export function build(ik, ctx) {
   };
   stairWell(26.8, 33.2, 'STAIR2');
   stairWell(-32.7, -26.3, 'STAIR3');
+
+  // ------------------------------------------------------------------ things to do
+  // Live screens are their own little meshes (a canvas each) because they are redrawn while you play; they ride along
+  // with ik.textMeshes into the local frame. Moving things (the robot, the figure in the cleanroom) are placed in the
+  // local frame directly (toLoc).
+  {
+    const toLoc = (x, z) => [z - OZ, -(x - OX)];
+    const snd = (game, f = 880, d = 0.1, type = 'triangle', gain = 0.12) => { try { const a = (game.acts || game.activities || {}).audio; if (a && a.blip) a.blip(f, d, type, gain); } catch { /* silent */ } };
+    const once = (I2, key) => { if (!I2 || I2.flags[key]) return false; I2.setFlag(key, 1); return true; };
+    const give = (game, I2, key, first, again, why) => { const f = once(I2, key), n = f ? first : again; if (n && game.fun) game.fun.award(n, why, { quiet: !f }); return f; };
+    const pay = (game, n) => !!(game.fun && game.fun.spend && game.fun.spend(n));
+    const live = (x, y, z, w, h, ry, pw, ph, glow = 1.1) => {
+      const cv2 = document.createElement('canvas'); cv2.width = pw; cv2.height = ph; const g = cv2.getContext('2d');
+      const tx = new THREE.CanvasTexture(cv2); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+      const me = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glow ? new THREE.MeshBasicMaterial({ map: tx, color: hc('#ffffff', glow) }) : new THREE.MeshStandardMaterial({ map: tx, roughness: 0.6 }));
+      me.position.set(x, y, z); me.rotation.y = ry; me.name = 'live'; ik.root.add(me); ik.textMeshes.push(me);
+      return { me, draw(fn) { fn(g, pw, ph); tx.needsUpdate = true; } };
+    };
+    // a second, bigger face for a live screen (same picture): hung overhead so you can read it past your own head
+    const mirror = (scr, x, y, z, w, h, ry) => { const me = new THREE.Mesh(new THREE.PlaneGeometry(w, h), scr.me.material); me.position.set(x, y, z); me.rotation.y = ry; me.name = 'live'; ik.root.add(me); ik.textMeshes.push(me); return me; };
+    const spotOf = (it, id) => it && it.spotsW ? it.spotsW.find(q => q.id === id) : null;
+    const near = (game, sp, r) => !!sp && Math.abs(game.player.pos.y - sp.y) < 2.5 && Math.hypot(game.player.pos.x - sp.x, game.player.pos.z - sp.z) < r;
+    const hourOf = (game) => (game.env && typeof game.env.hour === 'number' ? game.env.hour : 13);
+
+    // 1) the solar roof display in the lobby: what the array on the roof is making right now, and a tilt you set with E
+    {
+      const kx = 30.6, kz = -6.5;
+      ik.box('plastic', kx - 0.6, 0, kz - 0.22, kx + 0.6, 2.05, kz, { color: '#1b1c1f', collide: true });
+      ik.box('plastic', kx - 0.62, 2.05, kz - 0.24, kx + 0.62, 2.2, kz + 0.02, { color: C.orange });
+      const scr = live(kx, 1.42, kz + 0.006, 1.08, 0.72, 0, 512, 340, 1.1);
+      ik.box('plastic', kx - 0.82, 2.2, kz - 0.22, kx + 0.82, 3.34, kz - 0.03, { color: '#1b1c1f' });   // the same display, big, on top
+      mirror(scr, kx, 2.77, kz - 0.024, 1.5, 1.0, 0);
+      const S = { tilt: 15, a: 40, t: 0, acc: 0, tries: 0 };
+      const sun = (h) => (h > 6 && h < 18 ? Math.sin(PI * (h - 6) / 12) : 0);
+      const kw = (h, tilt) => 300 * sun(h) * Math.max(0.35, Math.cos((tilt - 40) * PI / 180) ** 3);
+      const draw = (h, sweeping) => scr.draw((g, w, hh) => {
+        const p = kw(h, S.tilt), day = sun(h) > 0;
+        g.fillStyle = '#0d1b2a'; g.fillRect(0, 0, w, hh); g.fillStyle = C.orange; g.fillRect(0, 0, w, hh * 0.14);
+        T(g, 'ECE Building  ·  rooftop solar array', w / 2, hh * 0.075, hh * 0.075, '#ffffff', 800, 'center', F, w * 0.94);
+        T(g, 'generating now', w * 0.05, hh * 0.25, hh * 0.06, '#9fb3d1', 600);
+        T(g, p.toFixed(0) + ' kW', w * 0.05, hh * 0.42, hh * 0.2, day ? '#ffd27a' : '#7f8ea8', 800);
+        T(g, day ? 'enough for ' + Math.round(p * 16) + ' soldering irons' : 'night shift: the moon is not helping', w * 0.05, hh * 0.6, hh * 0.055, '#cfd8e6', 500, 'left', F, w * 0.5);
+        // the tilt dial: ground line, the panel at its tilt, the sweeping needle, the sweet spot
+        const cx = w * 0.76, cy = hh * 0.66, R = hh * 0.3, ang = (d) => [cx - Math.cos(d * PI / 180) * R, cy - Math.sin(d * PI / 180) * R];
+        g.strokeStyle = '#33506e'; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy, R, PI, PI * 1.5); g.stroke(); g.beginPath(); g.moveTo(cx - R - 8, cy); g.lineTo(cx + 12, cy); g.stroke();
+        g.strokeStyle = '#3fd16a'; g.lineWidth = 9; g.beginPath(); g.arc(cx, cy, R, PI + 36 * PI / 180, PI + 44 * PI / 180); g.stroke();
+        let e = ang(S.tilt); g.strokeStyle = '#61afef'; g.lineWidth = 8; g.beginPath(); g.moveTo(cx, cy); g.lineTo(e[0], e[1]); g.stroke();
+        if (sweeping) { e = ang(S.a); g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, cy); g.lineTo(e[0], e[1]); g.stroke(); }
+        T(g, 'panel tilt ' + S.tilt.toFixed(0) + '°', cx - R * 0.5, hh * 0.25, hh * 0.06, '#9fb3d1', 600, 'center');
+        T(g, sweeping ? 'Press E when the needle is in the green' : 'Walk up and press E to set the tilt', w / 2, hh * 0.92, hh * 0.055, '#8fe3a1', 600, 'center', F, w * 0.94);
+      });
+      draw(13, false);
+      ik.spot('eceb-solar', kx, kz + 1.0, 'Set the solar panel tilt', (game, sp, I2) => {
+        const err = Math.abs(S.a - 40); S.tilt = S.a; S.tries++; draw(hourOf(game), true);
+        const p = kw(hourOf(game), S.tilt).toFixed(0);
+        if (err < 4) { give(game, I2, 'eceb.solar', 10, 2, 'Peak power'); snd(game, 1175, 0.2); game.hud.toast('Solar roof', 'Perfect: ' + S.tilt.toFixed(0) + '°, about the latitude of Champaign, which is exactly where you want it. ' + p + ' kW.', 5200); }
+        else if (err < 14) { snd(game, 700, 0.1); game.hud.toast('Solar roof', S.tilt.toFixed(0) + '°: close. ' + p + ' kW. The sweet spot is the green mark near 40°.', 4000); }
+        else { snd(game, 220, 0.2, 'sawtooth', 0.07); game.hud.toast('Solar roof', S.tilt.toFixed(0) + '°: the panels are now ' + (S.tilt > 40 ? 'admiring the horizon' : 'sunbathing flat on their backs') + '. ' + p + ' kW.', 4000); }
+      }, { r: 1.5 });
+      ik.onUpdate((dt, t, game, it) => {
+        const sp = spotOf(it, 'eceb-solar'), nr = near(game, sp, 7);
+        if (!nr) { if (S.was) { S.was = false; draw(hourOf(game), false); } return; }
+        S.was = true; S.t += dt; S.a = 40 + 38 * Math.sin(S.t * 1.7); S.acc += dt; if (S.acc > 0.07) { S.acc = 0; draw(hourOf(game), true); }
+      });
+    }
+
+    // 2) + 3) the Open Projects Lab (2026): a soldering station and an oscilloscope that needs its timebase found
+    {
+      const R = WALK['02']['2026'];
+      if (R) {
+        const y = FY['02'], zs = R.map(p => p[1]), Z0 = Math.min(...zs);
+        // --- soldering: E puts the iron on the pad, E again lifts it; too soon is a cold joint, too late lifts the pad
+        {
+          const bx = -29.5, bz = Z0 + 1.6 + 2.6;
+          ik.box('plastic', bx - 0.42, y + 0.9, bz - 0.34, bx - 0.1, y + 1.14, bz - 0.14, { color: '#2a4a7a' });
+          const scr = live(bx - 0.26, y + 1.02, bz - 0.136, 0.3, 0.2, 0, 384, 256, 1.15);
+          ik.box('plastic', bx - 0.64, y + 1.96, bz - 0.4, bx + 0.64, y + 2.84, bz - 0.35, { color: '#1b1c1f' });             // the overhead repeater
+          ik.box('plastic', bx - 0.64, y + 2.84, bz - 0.41, bx + 0.64, y + 2.9, bz - 0.34, { color: C.orange });
+          ik.box('metal', bx - 0.03, y + 0.9, bz - 0.4, bx + 0.03, y + 1.96, bz - 0.36, { color: '#3a3f47' });
+          mirror(scr, bx, y + 2.4, bz - 0.344, 1.2, 0.8, 0);
+          ik.box('plastic', bx + 0.0, y + 0.9, bz + 0.02, bx + 0.26, y + 0.912, bz + 0.2, { color: '#1f7a3d' });                // the board
+          ik.cyl('metal', bx + 0.36, y + 0.9, bz - 0.2, 0.05, 0.06, 0.03, { color: '#3a3f47' });                               // iron stand
+          ik.tube('metal', [bx + 0.36, y + 0.93, bz - 0.2], [bx + 0.2, y + 1.06, bz - 0.02], 0.012, 6, { color: '#c9ccd0' });
+          ik.tube('plastic', [bx + 0.2, y + 1.06, bz - 0.02], [bx + 0.12, y + 1.13, bz + 0.07], 0.02, 6, { color: '#e8a23a' });
+          const led = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), new THREE.MeshBasicMaterial({ color: '#3a1010' }));
+          { const [lx, lz] = toLoc(bx + 0.2, bz + 0.11); led.position.set(lx, y + 0.925, lz); ik.root.add(led); }
+          const J = { heat: -1, pads: [], lit: 0 };
+          const draw = () => scr.draw((g, w, h) => {
+            g.fillStyle = '#101418'; g.fillRect(0, 0, w, h); T(g, 'SOLDER STATION  350°C', w / 2, h * 0.1, h * 0.1, '#ffb37a', 800, 'center', MONO, w * 0.94);
+            for (let i = 0; i < 5; i++) { const p = J.pads[i]; g.fillStyle = p === 1 ? '#e6e9ee' : p === 0 ? '#7a7f86' : p === 2 ? '#2a1a12' : '#3a4048'; g.beginPath(); g.arc(w * (0.14 + i * 0.18), h * 0.36, h * 0.085, 0, PI * 2); g.fill(); g.strokeStyle = i === J.pads.length ? '#ffd27a' : '#59616b'; g.lineWidth = 4; g.stroke(); }
+            g.fillStyle = '#2a3038'; g.fillRect(w * 0.06, h * 0.6, w * 0.88, h * 0.16); g.fillStyle = '#1f7a3d'; g.fillRect(w * (0.06 + 0.88 * 0.55), h * 0.6, w * 0.88 * 0.25, h * 0.16);
+            if (J.heat >= 0) { g.fillStyle = J.heat > 0.8 ? '#ff5a3c' : '#ffd27a'; g.fillRect(w * 0.06, h * 0.63, w * 0.88 * Math.min(1, J.heat), h * 0.1); }
+            T(g, J.heat >= 0 ? 'E: lift the iron in the green' : 'E: touch the iron to pad ' + (J.pads.length + 1), w / 2, h * 0.89, h * 0.085, '#cfd8e6', 600, 'center', F, w * 0.94);
+          });
+          draw();
+          const finish = (game, sp, I2) => {
+            const k = J.heat, res = k < 0.55 ? 0 : k <= 0.8 ? 1 : 2; J.pads.push(res); J.heat = -1; sp.label = 'Solder the next joint';
+            snd(game, res === 1 ? 990 : 240, 0.12, res === 1 ? 'triangle' : 'sawtooth', 0.08);
+            game.hud.toast('Soldering', res === 1 ? 'A shiny little cone. Textbook.' : res === 0 ? 'Cold joint: dull, grey and lumpy. It will work until the demo.' : 'Too long: you lifted the pad clean off the board. A moment of silence.', 3000);
+            if (J.pads.length >= 5) {
+              const good = J.pads.filter(p => p === 1).length;
+              if (good >= 4) { J.lit = 6; give(game, I2, 'eceb.solder', 12, 3, 'It blinks'); game.hud.toast('Soldering', good + ' of 5 good joints. The LED blinks. It is the most beautiful thing you have ever built.', 5200); snd(game, 1319, 0.25); }
+              else game.hud.toast('Soldering', good + ' of 5 good joints. The board does nothing. Marcus hands you the solder wick without a word.', 5200);
+              J.pads = []; sp.label = 'Solder a fresh board';
+            }
+            draw();
+          };
+          ik.spot('eceb-solder', bx, bz + 0.9, 'Solder the first joint', (game, sp, I2) => { if (J.heat < 0) { J.heat = 0; sp.label = 'Lift the iron'; snd(game, 520, 0.05); draw(); } else finish(game, sp, I2); }, { y, r: 1.2 });
+          ik.onUpdate((dt, t, game, it) => {
+            if (J.lit > 0) { J.lit -= dt; led.material.color.set(J.lit > 0 && Math.sin(t * 12) > 0 ? '#ff3020' : '#3a1010'); }
+            if (J.heat < 0) return;
+            J.heat += dt / 2.6; J.acc = (J.acc || 0) + dt; if (J.acc > 0.06) { J.acc = 0; draw(); }
+            const sp = spotOf(it, 'eceb-solder');
+            if (J.heat > 1.15 || !near(game, sp, 4)) { J.heat = Math.max(J.heat, 1); if (sp) finish(game, sp, I); }
+          });
+        }
+        // --- the oscilloscope: each E turns the timebase knob one click; one setting freezes the wave
+        {
+          const bx = -31.9, bz = Z0 + 1.6 + 5.2;
+          ik.box('plastic', bx - 0.26, y + 0.9, bz - 0.36, bx + 0.26, y + 1.22, bz - 0.06, { color: '#d9dcd6' });
+          const scr = live(bx, y + 1.06, bz - 0.054, 0.48, 0.28, 0, 512, 300, 1.15);
+          ik.box('plastic', bx - 0.69, y + 1.98, bz - 0.4, bx + 0.69, y + 2.82, bz - 0.35, { color: '#1b1c1f' });             // the overhead repeater
+          ik.box('plastic', bx - 0.69, y + 2.82, bz - 0.41, bx + 0.69, y + 2.88, bz - 0.34, { color: C.blue });
+          ik.box('metal', bx - 0.03, y + 1.22, bz - 0.4, bx + 0.03, y + 1.98, bz - 0.36, { color: '#3a3f47' });
+          mirror(scr, bx, y + 2.4, bz - 0.344, 1.3, 0.76, 0);
+          const TB = ['1 ms', '2 ms', '5 ms', '10 ms', '20 ms', '50 ms'], TV = [1, 2, 5, 10, 20, 50];
+          const WAVES = [['sine', (u) => Math.sin(u)], ['square', (u) => (Math.sin(u) >= 0 ? 0.8 : -0.8)], ['triangle', (u) => 2 / PI * Math.asin(Math.sin(u))], ['a heartbeat', (u) => { const p = ((u / (PI * 2)) % 1 + 1) % 1; return p < 0.08 ? p * 6 : p < 0.14 ? 0.48 - (p - 0.08) * 22 : p < 0.2 ? -0.84 + (p - 0.14) * 14 : p > 0.45 && p < 0.6 ? Math.sin((p - 0.45) / 0.15 * PI) * 0.25 : 0; }], ['somebody whistling the fight song', (u) => Math.sin(u) * 0.6 + Math.sin(u * 3) * 0.3]];
+          const O = { i: 0, target: 2, round: 0, ph: 0, lock: 0, acc: 0, done: false };
+          const draw = () => scr.draw((g, w, h) => {
+            g.fillStyle = '#c9ccc6'; g.fillRect(0, 0, w, h); const sw = w * 0.68, x0 = w * 0.03, y0 = h * 0.06, sh = h * 0.88;
+            g.fillStyle = '#04140c'; g.fillRect(x0, y0, sw, sh); g.strokeStyle = '#1d4a33'; g.lineWidth = 1;
+            for (let k = 1; k < 10; k++) { g.beginPath(); g.moveTo(x0 + sw * k / 10, y0); g.lineTo(x0 + sw * k / 10, y0 + sh); g.stroke(); } for (let k = 1; k < 8; k++) { g.beginPath(); g.moveTo(x0, y0 + sh * k / 8); g.lineTo(x0 + sw, y0 + sh * k / 8); g.stroke(); }
+            const fn = WAVES[O.round % WAVES.length][1], cyc = Math.max(0.3, Math.min(30, 2.5 * TV[O.i] / TV[O.target]));
+            g.strokeStyle = O.done ? '#7dff9a' : '#f6e94a'; g.lineWidth = 3; g.beginPath();
+            for (let k = 0; k <= 170; k++) { const u = k / 170, v = fn(u * cyc * PI * 2 + O.ph); const px = x0 + u * sw, py = y0 + sh / 2 - v * sh * 0.36; if (k) g.lineTo(px, py); else g.moveTo(px, py); } g.stroke();
+            T(g, O.done ? "TRIG'D" : 'NO TRIGGER', x0 + 8, y0 + 14, h * 0.07, O.done ? '#7dff9a' : '#ff6b6b', 700, 'left', MONO);
+            T(g, 'TIME/DIV', w * 0.86, h * 0.14, h * 0.065, '#333', 800, 'center'); T(g, TB[O.i], w * 0.86, h * 0.27, h * 0.11, '#111', 800, 'center', MONO);
+            g.fillStyle = '#3a3f47'; g.beginPath(); g.arc(w * 0.86, h * 0.6, h * 0.17, 0, PI * 2); g.fill(); const ka = -PI * 0.75 + O.i * PI * 0.3; g.strokeStyle = '#f2f2f0'; g.lineWidth = 5; g.beginPath(); g.moveTo(w * 0.86, h * 0.6); g.lineTo(w * 0.86 + Math.cos(ka) * h * 0.15, h * 0.6 + Math.sin(ka) * h * 0.15); g.stroke();
+            T(g, 'E: turn', w * 0.86, h * 0.9, h * 0.065, '#333', 700, 'center');
+          });
+          draw();
+          ik.spot('eceb-scope', bx, bz + 0.9, 'Oscilloscope: turn the timebase knob', (game, sp, I2) => {
+            if (O.done) return;
+            O.i = (O.i + 1) % TB.length; O.lock = 0; snd(game, 500 + O.i * 90, 0.04, 'square', 0.06); draw();
+            if (O.i !== O.target) game.hud.toast('Oscilloscope', TB[O.i] + ' per division: ' + (O.i < O.target ? 'the wave smears past too slowly to see.' : 'a wall of squiggles runs across the screen.'), 2200);
+          }, { y, r: 1.2 });
+          ik.onUpdate((dt, t, game, it) => {
+            const sp = spotOf(it, 'eceb-scope'); if (!near(game, sp, 6)) return;
+            if (O.done) { O.lock += dt; if (O.lock > 4) { O.done = false; O.round++; O.target = (O.target + 2 + O.round) % TB.length; if (O.target === O.i) O.target = (O.target + 1) % TB.length; O.lock = 0; if (sp) sp.label = 'Oscilloscope: turn the timebase knob'; game.hud.toast('Oscilloscope', 'Somebody swaps the probe to a new signal. The wave runs away again.', 2600); draw(); } return; }
+            if (O.i === O.target) {
+              O.lock += dt;
+              if (O.lock > 0.5) { O.done = true; O.lock = 0; draw(); const nm = WAVES[O.round % WAVES.length][0]; give(game, I, 'eceb.scope' + (O.round % WAVES.length), 8, 2, 'Triggered'); snd(game, 1047, 0.2); if (sp) sp.label = 'Oscilloscope: locked'; game.hud.toast("TRIG'D", 'The wave snaps still: it is ' + nm + '. You nod as if you had planned that.', 4200); }
+              return;
+            }
+            O.ph += dt * (O.i - O.target) * 5; O.acc += dt; if (O.acc > 0.066) { O.acc = 0; draw(); }
+          });
+        }
+      }
+    }
+
+    // 4) the line-following robot in the Senior Design Lab (2070): three tries at the gain, then clean laps
+    {
+      const R = WALK['02']['2070'];
+      if (R) {
+        const y = FY['02'], XA = 29.2, XB = 35.6, ZC = -8.3, RR = 0.3, LS = XB - XA, LT = 2 * LS + 2 * PI * RR;
+        const at = (s) => {   // a point on the stadium-shaped loop, s metres along it, and the heading there
+          s = ((s % LT) + LT) % LT;
+          if (s < LS) return [XA + s, ZC + RR, 1, 0];
+          if (s < LS + PI * RR) { const a = (s - LS) / RR; return [XB + Math.sin(a) * RR, ZC + Math.cos(a) * RR, Math.cos(a), -Math.sin(a)]; }
+          if (s < 2 * LS + PI * RR) return [XB - (s - LS - PI * RR), ZC - RR, -1, 0];
+          const a = (s - 2 * LS - PI * RR) / RR; return [XA - Math.sin(a) * RR, ZC - Math.cos(a) * RR, -Math.cos(a), Math.sin(a)];
+        };
+        for (let s = 0; s < LT; s += 0.12) { const [px, pz, hx, hz] = at(s + 0.06); ik.boxC('matte', px, y + 0.002, pz, 0.135, 0.004, 0.035, { ry: Math.atan2(-hz, hx), color: '#111214' }); }
+        ik.boxC('matte', XA + 0.6, y + 0.003, ZC + RR, 0.04, 0.004, 0.2, { color: '#f2f2f0' });   // start line
+        const bot = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: '#23262b', roughness: 0.5 });
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.035, 0.2), new THREE.MeshStandardMaterial({ color: '#1f7a3d', roughness: 0.6 })); chassis.position.y = 0.05;
+        for (const sx of [-1, 1]) { const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.02, 12), dark); wh.rotation.z = PI / 2; wh.position.set(sx * 0.085, 0.035, -0.04); bot.add(wh); }
+        const batt = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 0.06), new THREE.MeshStandardMaterial({ color: '#2a4a7a', roughness: 0.5 })); batt.position.set(0, 0.082, -0.04);
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), new THREE.MeshBasicMaterial({ color: '#39ff7a' })); eye.position.set(0, 0.075, 0.08);
+        const flag = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.035, 0.004), new THREE.MeshBasicMaterial({ color: '#ff5f05' })); flag.position.set(0, 0.2, -0.08);
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.14, 5), dark); mast.position.set(-0.024, 0.14, -0.08);
+        bot.add(chassis, batt, eye, flag, mast); bot.scale.setScalar(1.7); ik.root.add(bot);
+        const B = { s: 0.6, run: 0, mode: 0, t: 0, tries: 0, off: 0, spin: 0, laps: 0, best: 0, last: 'waiting for a brave operator', gain: '' };
+        // the trials board on the wall beside the track
+        ik.box('plastic', 33.8, y + 1.4, -7.08, 35.6, y + 2.5, -7.0, { color: '#1b1c1f' });
+        const sb = live(34.7, y + 1.95, -7.086, 1.7, 1.0, PI, 544, 320, 1.0);
+        const board = () => sb.draw((g, w, h) => {
+          g.fillStyle = '#10151c'; g.fillRect(0, 0, w, h); g.fillStyle = C.orange; g.fillRect(0, 0, w, h * 0.16);
+          T(g, 'SENIOR DESIGN  ·  LINE FOLLOWER TRIALS', w / 2, h * 0.085, h * 0.075, '#ffffff', 800, 'center', F, w * 0.94);
+          T(g, 'Run ' + B.tries + (B.gain ? '   ' + B.gain : ''), w * 0.05, h * 0.3, h * 0.1, '#ffd27a', 800, 'left', MONO, w * 0.9);
+          T(g, B.run ? 'ON TRACK ...' : B.last, w * 0.05, h * 0.47, h * 0.085, B.run ? '#7dff9a' : '#cfd8e6', 600, 'left', F, w * 0.9);
+          T(g, 'Best lap: ' + (B.best ? B.best.toFixed(1) + ' s' : '--'), w * 0.05, h * 0.66, h * 0.1, '#7dff9a', 800, 'left', MONO, w * 0.9);
+          T(g, 'Clean laps: ' + B.laps + '     Record: 9.8 s (Team Wobble, 2019)', w * 0.05, h * 0.85, h * 0.06, '#8fa3bf', 500, 'left', F, w * 0.9);
+        });
+        board();
+        const place = () => { const [px, pz, hx, hz] = at(B.s), nx = -hz, nz = hx; const [lx, lz] = toLoc(px + nx * B.off, pz + nz * B.off); bot.position.set(lx, y, lz); bot.rotation.y = Math.atan2(hz, -hx) + B.spin; };
+        place();
+        const GAINS = [['Kp = 0.2', 0], ['Kp = 9.0', 1], ['Kp = 1.4', 2]];
+        ik.spot('eceb-robot', XB + 0.2, ZC - 0.1, 'Start the line-following robot', (game, sp, I2) => {
+          if (B.run) { game.hud.toast('Line follower', 'It is mid-lap. Nobody touch the table. Nobody breathe.', 2200); return; }
+          B.mode = B.tries < 3 ? GAINS[B.tries][1] : (B.laps % 4 === 3 ? 3 : 2); B.tries++; B.run = 1; B.t = 0; B.s = 0.6; B.off = 0; B.spin = 0; snd(game, 660, 0.1);
+          B.gain = GAINS[Math.min(2, B.tries - 1)][0]; board();
+          game.hud.toast('Line follower', B.mode === 3 ? 'Go! Wait, is that a shoelace on the track?' : 'Go! Gain ' + GAINS[Math.min(2, B.tries - 1)][0] + '.', 2400);
+        }, { y, r: 1.4 });
+        ik.onUpdate((dt, t, game, it) => {
+          if (!B.run) return;
+          const sp = spotOf(it, 'eceb-robot'); B.t += dt;
+          const fail = (msg, label) => { B.run = 0; B.last = B.mode === 0 ? 'OFF THE TRACK at the first bend' : B.mode === 1 ? 'DOUGHNUTS (gain far too high)' : 'followed a shoelace instead'; board(); if (sp) sp.label = label; game.hud.toast('Line follower', msg, 4600); snd(game, 200, 0.25, 'sawtooth', 0.07); B.s = 0.6; B.off = 0; B.spin = 0; place(); };
+          if (B.mode === 0) {   // too gentle: fine on the straight, sails off at the first bend
+            B.s += dt * 0.9; if (B.s > LS - 0.1) B.off += dt * 0.5; place();
+            if (B.off > 0.5) fail('Kp too low: it notices the bend about a metre after the bend. It is now under a bench.', 'Retune and try again (Kp too low)');
+          } else if (B.mode === 1) {   // far too eager: the wobble grows until it spins on the spot
+            B.s += dt * 0.8; B.off = Math.sin(B.t * 13) * Math.min(0.16, B.t * 0.05); B.spin = Math.sin(B.t * 13) * Math.min(1.2, B.t * 0.4); if (B.t > 3.2) B.spin += (B.t - 3.2) * 14; place();
+            if (B.t > 4.4) fail('Kp too high: it shakes its head harder and harder, then does doughnuts. Priya is filming.', 'Retune and try again (Kp too high)');
+          } else if (B.mode === 3) {
+            B.s += dt * 1.2; place(); if (B.s > 0.6 + LS * 0.6) { B.laps++; fail('It follows the shoelace instead of the line, faithfully, all the way to its owner.', 'Run another lap'); }
+          } else {
+            B.s += dt * 1.25; B.off = Math.sin(B.t * 5) * 0.012; place();
+            if (B.s >= 0.6 + LT) { B.run = 0; B.s = 0.6; B.laps++; place(); B.last = 'CLEAN LAP  ' + B.t.toFixed(1) + ' s'; if (!B.best || B.t < B.best) B.best = B.t; board(); const first = give(game, I, 'eceb.robot', 12, 2, 'Clean lap'); snd(game, 1319, 0.25); if (sp) sp.label = 'Run another lap'; game.hud.toast('Line follower', 'A clean lap in ' + B.t.toFixed(1) + ' s.' + (first ? ' Priya: "Do not change anything. Do not even look at it."' : ' Lap ' + B.laps + '. It is showing off now.'), 5000); }
+          }
+        });
+      }
+    }
+
+    // 5) the cleanroom window: someone in a bunny suit works behind the amber glass, and answers when you wave
+    {
+      const fx = 5.85, fz = -3.6, suit = new THREE.MeshStandardMaterial({ color: '#f3f1ea', roughness: 0.9 }), glove = new THREE.MeshStandardMaterial({ color: '#5a8fd0', roughness: 0.7 });
+      const fig = new THREE.Group();
+      for (const sx of [-1, 1]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.82, 10), suit); leg.position.set(sx * 0.1, 0.41, 0); fig.add(leg); }
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.17, 0.62, 12), suit); torso.position.y = 1.12; fig.add(torso);
+      const hood = new THREE.Mesh(new THREE.SphereGeometry(0.155, 14, 10), suit); hood.position.y = 1.6; fig.add(hood);
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.075, 0.06), new THREE.MeshStandardMaterial({ color: '#1c2a3a', roughness: 0.2, metalness: 0.4 })); visor.position.set(0, 1.63, 0.125); fig.add(visor);
+      const arms = [];
+      for (const sx of [-1, 1]) {
+        const sh = new THREE.Group(); sh.position.set(sx * 0.25, 1.38, 0);
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.055, 0.56, 8), suit); arm.position.y = -0.28; const hand = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 6), glove); hand.position.y = -0.58;
+        sh.add(arm, hand); fig.add(sh); arms.push(sh);
+      }
+      const wafer = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.006, 28), new THREE.MeshStandardMaterial({ color: '#9fb6ff', roughness: 0.15, metalness: 0.95 })); wafer.rotation.x = PI / 2; wafer.position.set(0, 1.5, 0.42); wafer.visible = false; fig.add(wafer);
+      { const [lx, lz] = toLoc(fx, fz); fig.position.set(lx, 0, lz); } ik.root.add(fig);
+      const W = { act: 0, t: 0, n: 0 }, FACE = PI;   // local -z is the lobby side
+      const LINES = [
+        ['Nanofabrication Lab (1003)', 'Undergraduates learn to make chips here, at a scale a thousand times smaller than the original Fab Lab. The amber light keeps the photoresist safe. Someone in a bunny suit is working by the glass: wave?'],
+        ['Cleanroom', 'The figure in the bunny suit waves back with both arms. You cannot tell who it is. Neither can their lab partner.'],
+        ['Cleanroom', 'They hold a wafer up to the glass: hundreds of tiny chips, shimmering like a soap bubble. You give a thumbs up. They nearly drop it.'],
+        ['Cleanroom', 'They point at you, then at the sign on the door: NO FOOD, NO DUST, NO EXCEPTIONS. You are, to a cleanroom, mostly dust.'],
+        ['Cleanroom', 'They do a small victory dance in full protective gear. The yield must be good today.'],
+      ];
+      const nano = ik.spots.find(s2 => s2.id === 'eceb-nanofab');
+      if (nano) { nano.onInteract = (game, sp, I2) => {
+        const k = W.n === 0 ? 0 : 1 + ((W.n - 1) % 4); W.n++; W.act = k; W.t = 0; sp.label = ['Wave at the cleanroom', 'Wave again', 'Give a thumbs up', 'Wave once more', 'Wave at the cleanroom'][k];
+        if (k === 2) give(game, I2, 'eceb.wafer', 8, 0, 'Saw a wafer'); if (k) snd(game, 700 + k * 110, 0.1);
+        game.hud.toast(LINES[k][0], LINES[k][1], 5200);
+      }; }
+      ik.onUpdate((dt, t, game, it) => {
+        const sp = spotOf(it, 'eceb-nanofab'); if (!near(game, sp, 14)) return;
+        W.t += dt; const busy = W.act > 0 && W.t < 4.5; if (!busy) W.act = 0;
+        const want = busy ? FACE : FACE + PI / 2 + Math.sin(t * 0.25) * 0.5; let dr = want - fig.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); fig.rotation.y += dr * Math.min(1, dt * 5);
+        const [lx, lz] = toLoc(fx, fz + (busy ? 0 : Math.sin(t * 0.25) * 0.9)); fig.position.x += (lx - fig.position.x) * Math.min(1, dt * 2); fig.position.z += (lz - fig.position.z) * Math.min(1, dt * 2);
+        fig.position.y = W.act === 4 && busy ? Math.abs(Math.sin(W.t * 7)) * 0.12 : 0;
+        wafer.visible = W.act === 2 && busy;
+        for (let i = 0; i < 2; i++) {
+          const a = arms[i], sx = i ? 1 : -1; let rx = Math.sin(t * 2.2 + i * 2) * 0.25 - 0.5, rz = 0;
+          if (busy && (W.act === 1 || W.act === 4)) { rx = 0; rz = sx * (2.6 + Math.sin(W.t * 9) * 0.35); }
+          else if (busy && W.act === 2) { rx = -1.75; rz = -sx * 0.42; }
+          else if (busy && W.act === 3) { rx = i ? -1.5 : -0.2; rz = 0; }
+          a.rotation.x += (rx - a.rotation.x) * Math.min(1, dt * 8); a.rotation.z += (rz - a.rotation.z) * Math.min(1, dt * 8);
+        }
+      });
+    }
+
+    // 6) the Daily Byte takes orders
+    {
+      const MENU = [['Toasted bagel', 'It takes exactly one RC time constant. You count.'], ['Large coffee', 'Black, like the inside of a project box. Your lab report writes itself for nine minutes.'], ['Turkey wrap', 'You eat it over the keyboard. The keyboard now has a favourite food.'], ['Iced coffee', 'Technically a heat sink.'], ['Blueberry muffin', 'Fifty ohms of pure comfort. The units do not check out. You do not care.']];
+      let n = 0;
+      const cafe = ik.spots.find(s2 => s2.id === 'eceb-cafe');
+      if (cafe) { cafe.label = 'Order at the Daily Byte (2 acorns)'; cafe.onInteract = (game, sp, I2) => {
+        if (!pay(game, 2)) { game.hud.toast('Daily Byte Café', 'Coffee, bagels, sandwiches and wraps, weekdays from 7:30. Come back with 2 acorns.', 3600); return; }
+        const d = MENU[n++ % MENU.length]; give(game, I2, 'eceb.cafe', 6, 0, 'Lunch at the Daily Byte'); snd(game, 620, 0.1);
+        game.hud.toast('Daily Byte Café', d[0] + '. ' + d[1], 4400);
+      }; }
+    }
+
+    // 7) the Grainger Auditorium: sit in the middle and answer the clicker poll on the centre screen
+    {
+      const XW = 15.45, scr = live(XW + 0.075, 2.2, 20.85, 5.6, 3.15, PI / 2, 768, 432, 0.9); scr.me.visible = false;
+      const POLL = [['V = I · R.  If R doubles and V stays put, I...', ['doubles', 'halves', 'files a complaint'], 1], ['An ideal op-amp draws how much input current?', ['None', 'All of it', 'Whatever the TA says'], 0], ['The LED does not light. First thing to try?', ['A bigger battery', 'Flip the LED around', 'A new major'], 1]];
+      const Q = { on: 0, q: 0, hi: 0, t: 0 };
+      const draw = (res = -1) => scr.draw((g, w, h) => {
+        const q = POLL[Q.q % POLL.length];
+        g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.fillStyle = C.blue; g.fillRect(0, 0, w, h * 0.2); g.fillStyle = C.orange; g.fillRect(0, h * 0.2, w, h * 0.02);
+        T(g, 'CLICKER POLL', w * 0.04, h * 0.06, h * 0.05, '#ffb37a', 800); T(g, q[0], w * 0.04, h * 0.135, h * 0.075, '#ffffff', 700, 'left', F, w * 0.92);
+        q[1].forEach((s, i) => { const yy = h * (0.4 + i * 0.17); if (i === Q.hi || i === res) { g.fillStyle = i === res ? '#c9f2d2' : '#ffe0b8'; g.fillRect(w * 0.03, yy - h * 0.07, w * 0.94, h * 0.14); } T(g, 'ABC'[i] + ')  ' + s, w * 0.06, yy, h * 0.075, '#222', i === Q.hi ? 800 : 500, 'left', F, w * 0.86); });
+        T(g, res >= 0 ? 'Answer: ' + 'ABC'[res] : 'Press E when your answer is highlighted', w / 2, h * 0.93, h * 0.055, '#c2410c', 700, 'center');
+      });
+      const IDLE = 'Sit in: answer the clicker poll';
+      ik.spot('eceb-clicker', 19.6 + 6 * (31.4 - 19.6) / 14 + 0.4, 15.9, IDLE, (game, sp, I2) => {
+        if (!Q.on) { Q.on = 1; Q.hi = 0; Q.t = 0; scr.me.visible = true; draw(); sp.label = 'Click A'; game.hud.toast('Clicker poll', 'The Professor puts a question on the middle screen: press E when your answer is highlighted.', 4200); snd(game, 784, 0.15); return; }
+        if (Q.on !== 1) return;
+        const k = Q.q % POLL.length, q = POLL[k], ok = Q.hi === q[2]; Q.on = 2; Q.t = 0; draw(q[2]); Q.q++; sp.label = IDLE;
+        if (ok) { give(game, I2, 'eceb.poll' + k, 8, 2, 'Clicker point'); snd(game, 988, 0.18); game.hud.toast('Clicker poll', 'Correct. 71% of the room agrees with you, which is suspicious but welcome.', 4200); }
+        else { snd(game, 196, 0.25, 'sawtooth', 0.08); game.hud.toast('Clicker poll', 'Not quite: it was ' + 'ABC'[q[2]] + '. Professor: "Participation counts. Accuracy is extra credit."', 4600); }
+      }, { y: -2.4 + 2.4 * 7 / 14, r: 2.2 });
+      ik.onUpdate((dt, t, game, it) => {
+        if (!Q.on) return; const sp = spotOf(it, 'eceb-clicker'); Q.t += dt;
+        if (Q.on === 1 && !near(game, sp, 25)) { Q.on = 0; scr.me.visible = false; if (sp) sp.label = IDLE; return; }
+        if (Q.on === 1 && Q.t > 1.0) { Q.t = 0; Q.hi = (Q.hi + 1) % 3; draw(); if (sp) sp.label = 'Click ' + 'ABC'[Q.hi]; }
+        if (Q.on === 2 && Q.t > 5) { Q.on = 0; scr.me.visible = false; }
+      });
+    }
+  }
+
+  // ------------------------------------------------------------------ the camera below street level
+  // The game's camera rig keeps the camera above y 0.3 (the ground outdoors), so on any floor below the entrance level
+  // (the bowl of the Grainger Auditorium) it used to pop up into the storey above. While you are below
+  // ground in here the rig is run with everything raised by LIFT and the camera is lowered again afterwards.
+  ik.onUpdate((dt, t, game, it) => {
+    const rig = game.rig;
+    if (camPatch || !rig || typeof rig.update !== 'function' || !it || !it.coll) return;
+    const LIFT = 20, orig = rig.update, own = Object.prototype.hasOwnProperty.call(rig, 'update');
+    const proxy = { inside: (x, z, yy) => it.coll.inside(x, z, yy - LIFT) };
+    camPatch = { rig, orig, own };
+    rig.update = function (dt2, input, player, sprinting) {
+      if (game.indoors !== it || !player || player.pos.y > -0.3 || (this.ext && this.ext.override)) return orig.call(this, dt2, input, player, sprinting);
+      const coll = this.collision; this.collision = proxy; player.pos.y += LIFT; if (this.hasHead) this.headS.y += LIFT;
+      try { return orig.call(this, dt2, input, player, sprinting); }
+      finally { player.pos.y -= LIFT; this.headS.y -= LIFT; this.cam.position.y -= LIFT; this.collision = coll; }
+    };
+    if (!camExit && I && I.on) { camExit = true; I.on('exit', () => { if (!camPatch) return; const p = camPatch; camPatch = null; if (p.own) p.rig.update = p.orig; else delete p.rig.update; }); }
+  });
 
   // ------------------------------------------------------------------ point lights (at most ten)
   ik.light(23.0, 6.5, 0.5, { color: '#fff6ea', k: 7, dist: 22 });

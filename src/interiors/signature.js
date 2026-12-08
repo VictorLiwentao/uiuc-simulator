@@ -150,8 +150,13 @@ const SPECS = [
     wainscot: { m: 'wood', c: '#3b2416', h: 1.2 }, prints: false, lights: 'pendant', shade: '#3b2416', bulb: '#ffcf8a', lightK: 3.0, sign: { bg: '#3b2416', fg: '#f2d16b' },
     ambient: { sky: '#ffe2bd', ground: '#4a3a2c', k: 0.42, env: 0.4 }, keyK: 0.22, trade: stove })],
 ];
+// more places, in packs of their own (same spec shape; a pack exports SPECS = [[regex, () => spec], ...]). They load
+// with the first shop and are tried before the list above, so a pack can also replace one of these.
+const PACKS = [];
+export const ready = Promise.all([import('./sig-a.js'), import('./sig-b.js')].map(p => p.then(m => { if (m.SPECS) PACKS.push(...m.SPECS); }).catch(e => console.warn('signature pack failed to load', e))));
 export function signature(name) {
   const n = (name || '').toLowerCase();
+  for (const [re, f] of PACKS) if (re.test(n)) return f();
   for (const [re, f] of SPECS) if (re.test(n)) return f();
   return null;
 }

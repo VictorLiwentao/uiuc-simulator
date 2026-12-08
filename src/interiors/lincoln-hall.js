@@ -355,6 +355,16 @@ export function build(ik, ctx) {
     T(g, 'Lecture 12: Reconstruction', 20, h * 0.09, 26, '#fff', 700, 'left', F, w - 40);
     ['1865-1877', 'The 13th, 14th and 15th Amendments', 'Freedmen’s Bureau', 'Discussion sections meet Friday'].forEach((s, i) => T(g, '•  ' + s, 28, h * (0.34 + i * 0.15), 19, '#222', 500, 'left', F, w - 56));
   });
+  // quotation tablets for the memorial hall and the stair landing (bronze, raised letters)
+  A.quotes = [['A house divided against itself cannot stand.', 'Springfield, 1858'], ['Let us have faith that right makes might.', 'Cooper Union, 1860'], ['The better angels of our nature.', 'First Inaugural, 1861'], ['With malice toward none, with charity for all.', 'Second Inaugural, 1865']].map(([q, src]) => cell(448, 288, (g, w, h) => {
+    g.fillStyle = '#6b5a3a'; g.fillRect(0, 0, w, h); g.fillStyle = '#3b3427'; g.fillRect(12, 12, w - 24, h - 24); g.strokeStyle = '#a08a5a'; g.lineWidth = 3; g.strokeRect(20, 20, w - 40, h - 40);
+    g.font = `700 34px ${SERIF}`; g.fillStyle = '#e2d2a4'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const lines = []; let ln = '';
+    for (const wd of q.toUpperCase().split(' ')) { if (ln && g.measureText(ln + ' ' + wd).width > w - 80) { lines.push(ln); ln = wd; } else ln = ln ? ln + ' ' + wd : wd; }
+    lines.push(ln);
+    const y0 = h * 0.42 - (lines.length - 1) * 21; lines.forEach((t2, i) => g.fillText(t2, w / 2, y0 + i * 42));
+    T(g, 'A. LINCOLN  \u00b7  ' + src.toUpperCase(), w / 2, h - 50, 19, '#b9a878', 600, 'center', SERIF, w - 70);
+  }));
   packAtlas();
 
   // ------------------------------------------------------------------ doors on a wall face
@@ -715,7 +725,7 @@ export function build(ik, ctx) {
         ik.geo(BG, new THREE.SphereGeometry(0.02, 6, 5).scale(1.8, 1.2, 1), bx + 0.125, by + 0.515, zc, { color: hc('#e6b45a', 1.1) });              // the shiny nose
         ik.box(BG, bx + 0.098, by + 0.555, zc - 0.05, bx + 0.104, by + 0.564, zc + 0.05, { color: '#1c140e' });                                       // brows
       }
-      ik.spot('lincoln-bust', XB + 1.0, zc, "Rub Lincoln's nose", (game) => { if (game.activities) game.activities.interact({ id: 'lincoln' }); }, { y: YL, r: 1.5 });
+      ik.spot('lincoln-bust', XB + 1.0, zc, "Rub Lincoln's nose", (game) => FUN.nose(game), { y: YL, r: 1.5 });
       // side flights up behind the balustrades to the rear landing
       for (const [z0, z1] of [[ZN + 0.12, cz0 - 0.15], [cz1 + 0.15, ZS - 0.12]]) {
         flight(XR, z0, XB, z1, YL, YR, '-x', MARB, '#e9e7e1');
@@ -748,7 +758,7 @@ export function build(ik, ctx) {
       ik.geo('glow', new THREE.SphereGeometry(0.16, 10, 8), 52.6, 6.2, VC, { color: hc('#ffe0b0', 3) });
       ik.tube('metal', [52.6, 7.9, VC], [52.6, 6.35, VC], 0.012, 4);
     }
-    ik.spot('lincoln-gettysburg', 60.5, ZN + 1.0, 'The Gettysburg Address', (game) => game.hud.toast('The Gettysburg tablet', 'Bronze, set in the marble: the whole Address, "Four score and seven years ago..." to "shall not perish from the earth." Gettysburg, 1863.', 5200), { r: 1.4 });
+    ik.spot('lincoln-gettysburg', 60.5, ZN + 1.0, 'The Gettysburg Address', (game) => FUN.quote(3, game), { r: 1.4 });
     ik.spot('lincoln-foyer', 62.0, VC, 'Under the vault', (game) => game.hud.toast('Lincoln Hall foyer', 'Coffered vault, gilt rosettes, marble everywhere: restored in 2012 to how it looked in 1911. Lincoln watches from his niche at the far end.', 4600), { r: 1.8 });
   }
 
@@ -932,7 +942,7 @@ export function build(ik, ctx) {
       ik.cyl({ preset: 'metal', rough: 0.4 }, x, 6.15, z, 0.42, 0.22, 0.4, { color: '#5a4126', seg: 12, open: true });
       ik.geo('glow', new THREE.CylinderGeometry(0.4, 0.4, 0.02, 12), x, 6.54, z, { color: hc('#ffe3b8', 2.4) });
     }
-    ik.spot('lincoln-theater', 19.6, 40.15, 'Take the stage', (game) => game.hud.toast('Lincoln Hall Theater', 'About 600 seats, restored with the building in 2012: lectures by day, plays, film nights and the occasional famous visitor. Speak up, the acoustics are good.', 5200), { y: YS, r: 2.0 });
+    ik.spot('lincoln-theater', 19.6, 40.15, 'Take the stage', (game) => FUN.stage(game), { y: YS, r: 2.0 });
     ik.spot('lincoln-1053', 44.4, 40.15, 'Theater 1053', (game) => game.hud.toast('1053, the Lincoln Hall Theater', 'The big lecture hall of LAS: this is where Intro to Psych meets a few hundred people at a time.', 4200), { y: YX, r: 1.6 });
 
     // STAIR8: the little vestibule from the west corridor (C1009) in at the front
@@ -1020,7 +1030,7 @@ export function build(ik, ctx) {
       ik.box('plastic', x + 0.14, 0.7, z - 0.05, x + 0.38, 0.73, z + 0.32, { color: '#26272b' });
       ik.box('metal', x - 0.02, 0, z - 0.02, x + 0.02, 0.42, z + 0.02, { color: '#5b5e63', skip: 'tb' }); ik.box('metal', x - 0.2, 0, z - 0.2, x + 0.2, 0.02, z + 0.2, { color: '#5b5e63', skip: 'b' });
     }
-    ik.spot('lincoln-1000', 62.9, 57.5, 'Room 1000', (game) => game.hud.toast('1000 Lincoln Hall', 'Discussion sections, all day long: black tablet-arm chairs, the chalkboard, and a projector that takes three tries to wake up.', 4200), { r: 1.8 });
+    ik.spot('lincoln-1000', 62.9, 57.5, 'Take the pop quiz', (game) => FUN.quiz(game), { r: 1.8 });
   }
 
   // ------------------------------------------------------------------ lights (the first eight count; most important first)
@@ -1040,17 +1050,245 @@ export function build(ik, ctx) {
   ik.npc(54.75, 41.15, { pose: 'stand', ry: Math.atan2(-0.45, -1.0), y: 0.85, name: 'Maya', say: ['Rub the nose before the midterm. Everybody does. Look how shiny it is.', 'Four score and seven years ago... I memorised it for luck. The exam is on chemistry.'] });
   ik.npc(66.0, 39.4, { pose: 'walk', path: [[66.0, 39.4], [56.6, 39.4], [56.6, 41.0], [66.0, 41.0]], speed: 1.1 });
   ik.npc(57.2, 38.2, { pose: 'stand', ry: PI / 2, y: 4.4 });
-  ik.npc(20.9, 40.6, { pose: 'stand', ry: PI / 2, y: 1.0, name: 'Professor', say: ['Can the back row hear me? Wave if you can hear me. Wave if you cannot.', 'Good afternoon, Psych 100. Phones face down, minds face up.'] });
+  ik.npc(20.5, 42.65, { pose: 'stand', ry: PI / 2, y: 1.0, name: 'Professor', say: ['Can the back row hear me? Wave if you can hear me. Wave if you cannot.', 'Good afternoon, Psych 100. Phones face down, minds face up.'] });
   ik.npc(rowX(2), 38.85, { pose: 'sit', ry: -PI / 2, y: rowY(2) });
   ik.npc(rowX(5), 40.93, { pose: 'sit', ry: -PI / 2, y: rowY(5) });
   ik.npc(rowX(3), 33.94, { pose: 'sit', ry: -PI / 2, y: rowY(3), name: 'Devin', say: ['Six hundred seats and I still got here late enough to sit in the back.', 'I come for the lecture. I stay because the seats are warm.'] });
   ik.npc(61.08, 49.65, { pose: 'sit', ry: 0 });
   ik.npc(64.7, 48.5, { pose: 'sit', ry: 0 });
-  ik.npc(62.9, 58.9, { pose: 'stand', ry: PI, name: 'TA', say: ['Discussion section is participation, so participate. Even a nod counts.', 'Read chapter four? Skimmed chapter four? Heard of chapter four?'] });
+  ik.npc(61.9, 60.1, { pose: 'stand', ry: PI, name: 'TA', say: ['Discussion section is participation, so participate. Even a nod counts.', 'Read chapter four? Skimmed chapter four? Heard of chapter four?'] });
   ik.npc(52.6, 22.5, { pose: 'walk', path: [[52.6, 22.5], [52.6, 34.6], [53.3, 34.6], [53.3, 22.5]], speed: 1.15 });
   ik.npc(18.0, 66.4, { pose: 'walk', path: [[18.0, 66.4], [48.5, 66.4], [48.5, 67.3], [18.0, 67.3]], speed: 1.05 });
   ik.npc(9.7, 22.5, { pose: 'walk', path: [[9.7, 22.5], [9.7, 58.0], [10.3, 58.0], [10.3, 22.5]], speed: 1.0, y: 4.4 });
   ik.npc(56.3, 42.0, { pose: 'walk', path: [[56.3, 42.0], [56.3, 66.0], [56.7, 66.0], [56.7, 42.0]], speed: 1.0, y: -3.5 });
+
+  ik.npc(64.9, 42.6, { pose: 'stand', ry: -PI / 2, name: 'Tour guide', say: ['Five bronze tablets: two in this hall, two up on the stair landing, and the Address itself. Read them in the order he said them.', 'The nose is behind you, at the top of the steps. One rub a day pays; the rest is superstition, which also works.', 'The theater is straight through. If the screen is on, sit down: there is a clicker question at the end.'] });
+  ik.npc(65.9, 55.2, { pose: 'stand', ry: PI * 0.1, name: 'Nervous student', say: ['Pop quiz. In a discussion section. I knew I should have rubbed the nose first.', 'You stand on the letter. A, B or C. It is the most exercise I get all week.'] });
+  // ================================================================== THINGS TO DO (the lucky nose, the quotation tablets, the
+  // lecture with its clicker question, the stage, the pop quiz in 1000). Flags: lincoln-nose-at / lincoln-nose-day /
+  // lincoln-nose-n, lincoln-quotes (bit mask) / lincoln-quotes-order, lincoln-clicker, lincoln-stage, lincoln-quiz / -ace.
+  const FUN = {};
+  const IN = ctx && ctx.interiors;
+  const addL = (me, x, yy, z, ry = 0) => { me.position.set(SC * (z - BDZ), yy, -SC * (x - BDX)); me.rotation.y = ry + PI / 2; ik.root.add(me); return me; };
+  const give = (game, n, why) => { try { if (game.fun && game.fun.award) game.fun.award(n, why); } catch { /* no points yet */ } };
+  const snd = (game) => (game.activities && game.activities.audio) || null;
+  const fl = (k) => (IN && IN.flags ? IN.flags[k] : 0) || 0, setF = (k, v) => { if (IN) IN.setFlag(k, v); };
+  const bits = (m) => { let n = 0; for (; m; m >>= 1) n += m & 1; return n; };
+  const canvasMesh = (w, h, cw, ch, k = 1.15) => {
+    const c2 = document.createElement('canvas'); c2.width = cw; c2.height = ch;
+    const tx = new THREE.CanvasTexture(c2); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+    return { me: new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tx, color: new THREE.Color(k, k, k) })), g: c2.getContext('2d'), tx, w: cw, h: ch };
+  };
+  const wrapT = (g, s, x, yy, maxW, lh) => { let ln = ''; for (const wd of String(s).split(' ')) { if (ln && g.measureText(ln + ' ' + wd).width > maxW) { g.fillText(ln, x, yy); yy += lh; ln = wd; } else ln = ln ? ln + ' ' + wd : wd; } if (ln) { g.fillText(ln, x, yy); yy += lh; } return yy; };
+  const BADGE = ['#ff5f05', '#2f6fd0', '#5d6670'];
+  // a slide: { head, title, text, opts: [a, b, c], hi (highlighted option), good (index shown green), foot }
+  const slide = (S, o) => {
+    const g = S.g, w = S.w, h = S.h, u = h / 360;
+    g.fillStyle = o.bg || '#fbfaf6'; g.fillRect(0, 0, w, h); g.fillStyle = '#13294b'; g.fillRect(0, 0, w, 58 * u); g.fillStyle = '#ff5f05'; g.fillRect(0, 58 * u, w, 5 * u);
+    g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = `700 ${26 * u}px ${F}`; g.fillText(o.head || '', 22 * u, 30 * u);
+    if (o.right) { g.textAlign = 'right'; g.font = `600 ${20 * u}px ${F}`; g.fillText(o.right, w - 22 * u, 30 * u); g.textAlign = 'left'; }
+    let y = 104 * u;
+    if (o.title) { g.fillStyle = '#13294b'; g.font = `800 ${(o.opts ? 30 : 46) * u}px ${F}`; y = wrapT(g, o.title, 26 * u, y + (o.opts ? 0 : 8 * u), w - 52 * u, (o.opts ? 36 : 52) * u) + 8 * u; }
+    if (o.text) { g.fillStyle = '#1c1c1c'; g.font = `600 ${31 * u}px ${F}`; y = wrapT(g, o.text, 26 * u, y + 8 * u, w - 52 * u, 40 * u); }
+    if (o.opts) o.opts.forEach((s, i) => {
+      const yy = y + 12 * u + i * 52 * u, on = o.hi === i, ok = o.good === i;
+      g.fillStyle = ok ? '#d6f2d6' : on ? '#ffe9d6' : '#eef0f3'; g.fillRect(22 * u, yy - 22 * u, w - 44 * u, 44 * u);
+      if (on || ok) { g.strokeStyle = ok ? '#2e8b3a' : '#ff5f05'; g.lineWidth = 4 * u; g.strokeRect(22 * u, yy - 22 * u, w - 44 * u, 44 * u); }
+      g.fillStyle = BADGE[i]; g.fillRect(22 * u, yy - 22 * u, 46 * u, 44 * u); g.fillStyle = '#fff'; g.font = `800 ${26 * u}px ${F}`; g.textAlign = 'center'; g.fillText('ABC'[i], 45 * u, yy + 1); g.textAlign = 'left';
+      g.fillStyle = '#1d1d1d'; g.font = `600 ${24 * u}px ${F}`; let p = 24 * u; while (g.measureText(s).width > w - 110 * u && p > 10) { p -= 1; g.font = `600 ${p}px ${F}`; } g.fillText(s, 82 * u, yy + 1);
+    });
+    if (o.foot) { g.fillStyle = '#6a6a6a'; g.font = `500 ${18 * u}px ${F}`; g.textAlign = 'left'; g.fillText(o.foot, 26 * u, h - 20 * u); }
+    S.tx.needsUpdate = true;
+  };
+  const _v = new THREE.Vector3();
+  const posB = (it, P) => { _v.copy(P.pos); it.root.worldToLocal(_v); return [BDX - _v.z / SC, _v.x / SC + BDZ]; };
+
+  // ---- 1. the lucky nose: the journal goal as before, a few acorns once a day, and it sparkles
+  const NOSE = [54.44, 2.245, 40.15];
+  const sparkM = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.6, 0.6), transparent: true, opacity: 0, depthWrite: false });
+  const spark = addL(new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), sparkM), ...NOSE);
+  const sring = addL(new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.008, 6, 24), sparkM), NOSE[0] + 0.02, NOSE[1], NOSE[2], PI / 2);
+  let sparkT = 9;
+  FUN.nose = (game) => {
+    if (game.activities && game.activities.interact) game.activities.interact({ id: 'lincoln' });
+    sparkT = 0;
+    const env = game.env, real = env && env.real, now = Date.now(), last = fl('lincoln-nose-at'), DAY = 24 * 60 * 1000;   // a campus day at a minute a second
+    const fresh = real ? fl('lincoln-nose-day') !== env.doy : (!last || now - last >= DAY);
+    if (fresh) {
+      const n = fl('lincoln-nose-n') + 1; setF('lincoln-nose-at', now); setF('lincoln-nose-n', n); if (real) setF('lincoln-nose-day', env.doy);
+      setTimeout(() => give(game, n % 7 === 0 ? 12 : 5, n > 1 ? `Lucky nose, day ${n}` : 'Lucky nose'), 800);
+    } else {
+      const m = Math.max(1, Math.ceil((DAY - (now - last)) / 60000));
+      setTimeout(() => game.hud.toast('Still lucky', real ? 'One rub a day pays out. The luck itself you can top up any time.' : `One rub a day pays out; the next campus day is about ${m} minute${m === 1 ? '' : 's'} off. The luck itself you can top up any time.`, 4600), 600);
+    }
+  };
+
+  // ---- 2. the quotation tablets: two in the memorial hall, two on the stair landing, the Gettysburg tablet (five in all)
+  panel(SIGN, A.quotes[0], 63.6, 1.6, ZN + 0.075, 0.95, 0.61, 0);
+  panel(SIGN, A.quotes[1], 63.6, 1.6, ZS - 0.075, 0.95, 0.61, PI);
+  panel(SIGN, A.quotes[2], 50.515, 3.8, 37.4, 0.95, 0.61, PI / 2);
+  panel(SIGN, A.quotes[3], 50.515, 3.8, 42.9, 0.95, 0.61, PI / 2);
+  const QT = [
+    ['Springfield, 1858', '"A house divided against itself cannot stand." He said it accepting a Senate nomination, and lost the race.'],
+    ['Cooper Union, 1860', '"Let us have faith that right makes might." The speech that made New York take the prairie lawyer seriously.'],
+    ['First Inaugural, 1861', '"The better angels of our nature." The last words of a speech asking a country not to come apart.'],
+    ['Gettysburg, 1863', 'Bronze, set in the marble: the whole Address, "Four score and seven years ago..." to "shall not perish from the earth."'],
+    ['Second Inaugural, 1865', '"With malice toward none, with charity for all." Six weeks before the end.'],
+  ];
+  let qNext = 0;
+  FUN.quote = (k, game) => {
+    const seen = fl('lincoln-quotes'), now = seen | (1 << k), a = snd(game), n = bits(now);
+    qNext = k === qNext ? qNext + 1 : k === 0 ? 1 : 0;
+    game.hud.toast(QT[k][0], QT[k][1] + (now !== seen && n < 5 ? ` (${n} of 5 tablets read.)` : ''), 5600);
+    if (now !== seen) { setF('lincoln-quotes', now); if (a) a.bell(660 + k * 80, 0.1); if (n === 5) setTimeout(() => { if (a) a.success(); give(game, 20, 'All five tablets of the memorial hall'); }, 1000); }
+    if (qNext === 5) { qNext = 0; if (!fl('lincoln-quotes-order')) { setF('lincoln-quotes-order', 1); setTimeout(() => { give(game, 10, 'Read in order, 1858 to 1865'); game.hud.toast('In the order he said them', '1858, 1860, 1861, 1863, 1865: you just walked through seven years in five tablets.', 5200); }, 2200); } }
+  };
+  ik.spot('lincoln-quote-0', 63.6, ZN + 1.0, 'Read the tablet', (game) => FUN.quote(0, game), { r: 1.2 });
+  ik.spot('lincoln-quote-1', 63.6, ZS - 1.0, 'Read the tablet', (game) => FUN.quote(1, game), { r: 1.2 });
+  ik.spot('lincoln-quote-2', 51.0, 37.4, 'Read the tablet', (game) => FUN.quote(2, game), { y: 2.2, r: 1.1 });
+  ik.spot('lincoln-quote-3', 51.0, 42.9, 'Read the tablet', (game) => FUN.quote(4, game), { y: 2.2, r: 1.1 });
+
+  // ---- 3. the theater: a screen over the stage; sit in on a lecture and answer the clicker question
+  const scr = canvasMesh(4.8, 2.7, 768, 432, 1.0);   // (as wide as the opening between the drawn house curtains)
+  addL(scr.me, 13.5, 3.35, 40.15, PI / 2);
+  ik.box('matte', 13.4, 1.92, 37.67, 13.47, 4.78, 42.63, { color: '#101012' });
+  const LECT = [
+    { head: 'PSYCH 100', lec: 'Lecture 12: Memory', s: [['The forgetting curve', 'Most of a lecture is gone within a day, unless you use it.'], ['Spacing beats cramming', 'Four short reviews beat one long night. Sleep counts as studying.'], ['Testing is learning', 'Pulling an answer out of your head is what makes it stay there.']],
+      q: 'What makes this lecture stick?', o: ['Re-reading the slides at 3 AM', 'Quizzing yourself tomorrow', "Rubbing Lincoln's nose"], a: 1, why: 'Retrieval practice. The nose is for luck, which is a different department.' },
+    { head: 'HIST 171', lec: 'Lecture 9: Lincoln and Douglas', s: [['Seven debates, 1858', 'Seven towns across Illinois, one Senate seat, crowds in the thousands.'], ['Three hours each', 'An hour, an hour and a half, then a half-hour reply. No microphones. Everyone stood.'], ['Who won?', 'Douglas kept the seat. Lincoln kept the argument, and two years later the country.']],
+      q: 'How many times did Lincoln and Douglas debate in 1858?', o: ['Three', 'Seven', 'Twelve'], a: 1, why: 'Seven, from Ottawa to Alton.' },
+    { head: 'ASTR 100', lec: 'Lecture 3: Scale', s: [['Eight minutes', 'Sunlight on the Quad left the Sun about eight minutes ago.'], ['Four years', 'Light from the next nearest star takes a little over four years.'], ['Mostly waiting', 'Space is big. Astronomy is the study of very old light.']],
+      q: 'The sunlight on the Quad right now left the Sun about...', o: ['8 seconds ago', '8 minutes ago', '8 hours ago'], a: 1, why: 'About eight minutes: 93 million miles at the speed of light.' },
+  ];
+  const lec = { on: false, set: 0, k: 0, t: 0, hi: 0, phase: 'idle', pick: -1 };
+  const LSPOT = [26.7, 40.15, 0];
+  const lecIdle = () => slide(scr, { head: 'LINCOLN HALL THEATER', title: 'Next lecture starts when you sit down.', text: 'Stand front and centre, below the stage. Bring your clicker.', foot: 'Room 1053' });
+  lecIdle();
+  ik.spot('lincoln-lecture', LSPOT[0], LSPOT[1], 'Sit in on the lecture', (game) => FUN.lecture(game), { y: LSPOT[2], r: 1.5 });
+  const lecShow = (game) => {
+    const L = LECT[lec.set];
+    if (lec.k < 3) { slide(scr, { head: L.head, right: L.lec, title: L.s[lec.k][0], text: L.s[lec.k][1], foot: `Slide ${lec.k + 1} of 4` }); game.hud.toast('Professor', L.s[lec.k][1], 5000); }
+    else { lec.phase = 'ask'; lec.hi = 0; slide(scr, { head: 'CLICKER QUESTION', right: L.head, title: L.q, opts: L.o, hi: 0, foot: 'Press E when your answer is lit' }); game.hud.toast('Professor', 'Clickers out. ' + L.q + ' Press E when your answer is lit.', 6000); }
+  };
+  FUN.lecture = (game) => {
+    const L = LECT[lec.set], a = snd(game);
+    if (!lec.on) { lec.on = true; lec.k = 0; lec.t = 0; lec.phase = 'talk'; if (a) a.blip(520, 0.1); lecShow(game); return; }
+    if (lec.phase !== 'ask') { game.hud.toast('Shh', 'The lecture is still going. The clicker question comes at the end.', 2600); return; }
+    lec.pick = lec.hi; lec.phase = 'result'; lec.t = 0;
+    const ok = lec.pick === L.a;
+    slide(scr, { head: ok ? 'CORRECT' : 'NOT QUITE', right: L.head, title: L.q, opts: L.o, hi: ok ? -1 : lec.pick, good: L.a, foot: L.why });
+    if (ok) { const n = fl('lincoln-clicker') + 1; setF('lincoln-clicker', n); if (a) a.success(); give(game, n === 1 ? 10 : 3, n === 1 ? 'First clicker point' : 'Clicker point'); game.hud.toast('Clicker: ' + 'ABC'[lec.pick] + ', correct', L.why + ' Participation points awarded.', 5200); }
+    else { if (a) a.thud(); game.hud.toast('Clicker: ' + 'ABC'[lec.pick], `It was ${'ABC'[L.a]}. ${L.why} Zero points, full attendance.`, 5200); }
+  };
+  const lecEnd = () => { lec.on = false; lec.phase = 'idle'; lec.set = (lec.set + 1) % LECT.length; lecIdle(); };
+
+  // ---- 4. take the stage: a follow spot, the Address line by line, and the house claps
+  const LINES = ['"Four score and seven years ago..."', '"...our fathers brought forth on this continent, a new nation..."', '"...conceived in Liberty..."', '"...and dedicated to the proposition that all men are created equal."'];
+  const coneM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.92, 0.7), transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+  const cone = addL(new THREE.Mesh(new THREE.ConeGeometry(1.25, 7.2, 28, 1, true), coneM), 19.6, 1.0 + 3.6, 40.15); cone.visible = false;
+  const pool = addL(new THREE.Mesh(new THREE.CircleGeometry(1.25, 28).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.9, 0.65), transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending })), 19.6, 1.03, 40.15); pool.visible = false;
+  const stage = { t: 99, line: 0, clap: 0, clapS: 0 };
+  FUN.stage = (game) => {
+    const a = snd(game);
+    if (lec.on) { game.hud.toast('Not now', 'There is a lecture going on. The professor gives you a look that could grade papers.', 3600); return; }
+    if (stage.t > 12) stage.line = 0;
+    stage.t = 0; cone.visible = pool.visible = true;
+    const k = stage.line++;
+    if (k < LINES.length - 1) { if (a) a.blip(392 + k * 60, 0.16, 'sine', 0.1); game.hud.toast(k ? 'Go on' : 'The spotlight finds you', LINES[k] + (k ? '' : ' Press E for the next line.'), 4200); }
+    else {
+      stage.line = 0; stage.clap = 4.5; if (a) a.success();
+      const first = !fl('lincoln-stage'); setF('lincoln-stage', fl('lincoln-stage') + 1); give(game, first ? 10 : 2, first ? 'Stage debut' : 'Encore');
+      game.hud.toast('Applause', LINES[k] + ' About six hundred seats, and every person in them is clapping. All ' + 'three of them.', 5600);
+    }
+  };
+
+  // ---- 5. the pop quiz in 1000: the question goes up on the board, stand on A, B or C and press E
+  const QUIZ = [
+    ['The University of Illinois was founded in', ['1867', '1887', '1907'], 0], ['Lincoln Hall first opened in', ['1865', '1911', '1950'], 1], ['Lincoln gave the Gettysburg Address in', ['1861', '1863', '1865'], 1],
+    ['The Illinois colors are', ['Orange and blue', 'Maize and blue', 'Scarlet and gray'], 0], ['Which web browser came out of NCSA on this campus in 1993?', ['Mosaic', 'Gopher', 'Compass'], 0],
+    ['The Alma Mater statue is the work of', ['Lorado Taft', 'Daniel Chester French', 'Auguste Rodin'], 0], ['The Morrow Plots have grown which crop since 1876?', ['Wheat', 'Corn', 'Pumpkins'], 1],
+    ['Lincoln was which president of the United States?', ['The 12th', 'The 16th', 'The 20th'], 1], ["Illinois's first state capital was", ['Springfield', 'Chicago', 'Kaskaskia'], 2],
+    ['Which part of the Lincoln bust do students rub for luck?', ['The nose', 'The beard', 'The left ear'], 0], ['About how many words long is the Gettysburg Address?', ['27', '270', '2,700'], 1],
+    ['Lincoln practiced law in which Illinois city?', ['Peoria', 'Springfield', 'Urbana'], 1],
+  ];
+  const qb = canvasMesh(2.6, 1.46, 640, 360, 1.15);
+  addL(qb.me, 64.6, 1.9, 60.94, PI); qb.me.scale.set(SC, SC, 1);
+  const MX = [65.0, 63.0, 61.0], MZ = 57.3;   // (A on the left as you face the board)
+  MX.forEach((x, i) => {
+    const m = canvasMesh(0.9, 0.9, 128, 128, 1.0); const g = m.g; g.clearRect(0, 0, 128, 128); g.fillStyle = BADGE[i]; g.beginPath(); g.arc(64, 64, 60, 0, PI * 2); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 6; g.beginPath(); g.arc(64, 64, 52, 0, PI * 2); g.stroke();
+    g.fillStyle = '#fff'; g.font = `800 76px ${F}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ABC'[i], 64, 68); m.tx.needsUpdate = true;
+    m.me.geometry.rotateX(-PI / 2); m.me.material.transparent = true; m.me.material.alphaTest = 0.5; addL(m.me, x, 0.012, MZ, PI);
+    ik.spot('lincoln-quiz-' + 'abc'[i], x, MZ, 'Answer ' + 'ABC'[i], (game) => FUN.answer(i, game), { r: -1 });
+  });
+  const quiz = { on: false, list: [], k: 0, score: 0, wait: 0, idle: 0 };
+  const quizIdle = () => slide(qb, { head: 'POP QUIZ', right: '1000 Lincoln Hall', title: 'Five questions. No notes.', text: 'Press E at the front of the room to start, then stand on A, B or C and press E to answer.', foot: 'Four right to pass' });
+  quizIdle();
+  const quizShow = () => { const q = quiz.list[quiz.k]; slide(qb, { head: `Question ${quiz.k + 1} of 5`, right: `Score ${quiz.score}`, title: q[0], opts: q[1], foot: 'Stand on your answer and press E' }); };
+  FUN.quiz = (game) => {
+    if (quiz.on) return;
+    const pool2 = QUIZ.map((q) => q), list = []; while (list.length < 5) list.push(pool2.splice(Math.floor(Math.random() * pool2.length), 1)[0]);
+    quiz.on = true; quiz.list = list; quiz.k = 0; quiz.score = 0; quiz.wait = 0;
+    const a = snd(game); if (a) a.blip(660, 0.1);
+    quizShow(); game.hud.toast('Pop quiz', 'The TA taps the board. Five questions: stand on the A, B or C on the floor and press E.', 5200);
+  };
+  FUN.answer = (i, game) => {
+    if (!quiz.on || quiz.wait > 0) return;
+    const q = quiz.list[quiz.k], ok = i === q[2], a = snd(game);
+    if (ok) { quiz.score++; if (a) a.blip(988, 0.14); } else if (a) a.thud();
+    slide(qb, { head: ok ? 'Correct' : 'Not quite', right: `Score ${quiz.score}`, title: q[0], opts: q[1], hi: ok ? -1 : i, good: q[2], foot: ok ? 'The TA nods.' : 'The TA makes a small mark in a large book.' });
+    quiz.wait = 1.7;
+  };
+  const quizEnd = (game, left) => {
+    quiz.on = false; quiz.idle = 7;
+    if (left) { quizIdle(); quiz.idle = 0; game.hud.toast('Pop quiz', 'You left mid-quiz. The TA marks you "present, briefly".', 3600); return; }
+    const s = quiz.score, pass = s >= 4, a = snd(game);
+    slide(qb, { head: 'RESULT', right: '1000 Lincoln Hall', title: `${s} of 5`, text: s === 5 ? 'A perfect paper. The TA checks it twice out of habit.' : pass ? 'A pass. Section participation: secured.' : 'Not this time. The reading was chapter four.', foot: pass ? 'Passed' : 'Press E at the front to try again' });
+    if (pass) {
+      const first = !fl('lincoln-quiz'); setF('lincoln-quiz', fl('lincoln-quiz') + 1); if (a) a.success();
+      let n = first ? 15 : 2; if (s === 5 && !fl('lincoln-quiz-ace')) { setF('lincoln-quiz-ace', 1); n += 5; }
+      give(game, n, s === 5 ? 'Perfect pop quiz' : 'Pop quiz passed');
+    }
+    game.hud.toast(`Pop quiz: ${s} of 5`, s === 5 ? 'Perfect. Somewhere a curve was just ruined.' : pass ? 'Passed. The TA slides your paper back face up.' : 'The TA slides your paper back face down. Try again any time.', 5200);
+  };
+
+  // ---- every frame
+  let spW = null, spM = null;
+  ik.onUpdate((dt, t, game, it) => {
+    const P = game.player; if (!P) return;
+    if (spW !== it.spotsW) { spW = it.spotsW; spM = new Map(); for (const s of spW) if (s.id) spM.set(s.id, s); }
+    const [bx, bz] = posB(it, P), py = P.pos.y;
+    // the nose
+    if (sparkT < 2.2) { sparkT += dt; const u = sparkT / 2.2; sparkM.opacity = Math.max(0, 1 - u) * (0.7 + 0.3 * Math.sin(t * 30)); spark.scale.setScalar(1 + 2.2 * Math.sin(Math.min(1, u * 3) * PI * 0.5)); sring.scale.setScalar(0.4 + u * 3.2); } else if (sparkM.opacity) sparkM.opacity = 0;
+    // the lecture
+    { const s = spM.get('lincoln-lecture'); if (s) s.label = !lec.on ? 'Sit in on the lecture' : lec.phase === 'ask' ? 'Click in: ' + 'ABC'[lec.hi] : 'Listen'; }
+    if (lec.on) {
+      lec.t += dt;
+      if (Math.hypot(bx - LSPOT[0], bz - LSPOT[1]) > 7) { if (lec.phase === 'result') lecEnd(); else { lecEnd(); lec.set = (lec.set + LECT.length - 1) % LECT.length; game.hud.toast('Lecture', 'You slip out by the side aisle. The professor pretends not to notice.', 3600); } }
+      else if (lec.phase === 'talk' && lec.t > 5.5) { lec.t = 0; lec.k++; lecShow(game); }
+      else if (lec.phase === 'ask') { const hi = Math.floor(lec.t / 1.1) % 3; if (hi !== lec.hi) { lec.hi = hi; const L = LECT[lec.set]; slide(scr, { head: 'CLICKER QUESTION', right: L.head, title: L.q, opts: L.o, hi, foot: 'Press E when your answer is lit' }); const a = snd(game); if (a) a.tick(); } if (lec.t > 40) { lecEnd(); game.hud.toast('Professor', 'No answer? That is also an answer. See you Thursday.', 3600); } }
+      else if (lec.phase === 'result' && lec.t > 6) lecEnd();
+    }
+    // the stage
+    if (stage.t < 14) {
+      stage.t += dt;
+      const on = stage.t < 12 && bx < 23.4 && bx > 11.5 && Math.abs(py - 1.0) < 0.5;
+      cone.visible = pool.visible = on;
+      if (on) { it.root.worldToLocal(_v.copy(P.pos)); cone.position.set(_v.x, 1.0 + 3.6, _v.z); pool.position.set(_v.x, 1.03, _v.z); coneM.opacity = 0.09 + 0.02 * Math.sin(t * 7); }
+    }
+    if (stage.clap > 0) {
+      stage.clap -= dt; stage.clapS -= dt;
+      const a = snd(game); if (a && stage.clapS <= 0) { stage.clapS = 0.07 + Math.random() * 0.08; a.blip(1500 + Math.random() * 1400, 0.03, 'square', 0.025); }
+      for (const n of it.npcs) { const d = n.def; if (d.pose !== 'sit' || !n.ch || !n.ch.arms || d.z < 20) continue; try { for (const m of n.ch.arms) { m.sh.rotation.x = -1.05; m.sh.rotation.z = m.s * (0.05 - 0.28 * Math.abs(Math.sin(t * 11 + n.ph))); m.el.rotation.x = -1.2; } } catch { /* a different rig */ } }
+    }
+    // the quiz
+    { const s = spM.get('lincoln-1000'); if (s) { s.r = quiz.on ? -1 : 1.8; s.label = 'Take the pop quiz'; } }
+    for (let i = 0; i < 3; i++) { const s = spM.get('lincoln-quiz-' + 'abc'[i]); if (s) { s.r = quiz.on && quiz.wait <= 0 ? 0.9 : -1; if (quiz.on) s.label = 'ABC'[i] + ': ' + quiz.list[quiz.k][1][i]; } }
+    if (quiz.on) {
+      if (bx < 58.6 || bz < 44.0 || bz > 61.4 || Math.abs(py) > 0.8) quizEnd(game, true);
+      else if (quiz.wait > 0) { quiz.wait -= dt; if (quiz.wait <= 0) { quiz.k++; if (quiz.k >= 5) quizEnd(game, false); else quizShow(); } }
+    } else if (quiz.idle > 0) { quiz.idle -= dt; if (quiz.idle <= 0) quizIdle(); }
+  });
+  if (IN && IN.on) IN.on('exit', (e) => { if (e && e.id !== meta.id) return; if (lec.on) { lecEnd(); lec.set = (lec.set + LECT.length - 1) % LECT.length; } if (quiz.on) { quiz.on = false; quizIdle(); } stage.t = 99; stage.clap = 0; cone.visible = pool.visible = false; });
 
   // ------------------------------------------------------------------ the other doors: exits at the real doors, where you appear
   for (const [k, x, z, nx, nz] of ENTR) ik.exit(x + nx * 0.05, z + nz * 0.05, { r: 1.6, door: k });

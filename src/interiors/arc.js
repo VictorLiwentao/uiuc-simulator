@@ -19,7 +19,9 @@
 //    3 m springboards, buff brick walls, white ceiling with a wood-slat soffit, clerestory windows, the flag over the
 //    scoreboard between tall banners, a glazed spectator gallery with bleachers at entrance level; swimmers doing laps.
 //    Reached along the corridor behind the outdoor pool's curtain wall (lockers off it).
-// Spots: 'arc-blocki', 'arc-gates', 'arc-climb', 'arc-track', 'arc-gym2', 'arc-gym3', 'arc-pool', 'arc-dive'.
+// Spots: 'arc-blocki', 'arc-gates', 'arc-pool' (look and read), and the playable ones (see "things to do" at the end):
+// 'arc-gym2' free throws, 'arc-gym3' the three-point rack, 'arc-track' a timed lap, 'arc-climb' the wall and its bell,
+// 'arc-bench' bench press, 'arc-dive' the 3 m board, 'arc-smoothie' the Recovery Bar.
 import * as THREE from 'three';
 
 export const meta = {
@@ -32,7 +34,7 @@ export const meta = {
 const PI = Math.PI;
 const ORANGE = '#ff5f05', NAVY = '#13294b';
 
-export function build(ik) {
+export function build(ik, ctx) {
   ik.ambient = { sky: '#f4f6fa', ground: '#8e8a82', k: 1.25, env: 0.14 };
   ik.keyK = 0.16;
   ik.exposure = 1.0;
@@ -259,7 +261,6 @@ export function build(ik) {
     for (const s of [-1, 1]) strip('paint', s * (W - TW), 3.6 + TW, s * (W - TW), ZS - TW, 0.08, UY + 0.014, line);
     strip('paint', -W + TW, 3.6 + TW, W - TW, 3.6 + TW, 0.08, UY + 0.014, line); strip('paint', -W + TW, ZS - TW, W - TW, ZS - TW, 0.08, UY + 0.014, line);
     ik.text('', -W + TW / 2, UY + 0.016, 60.0, { w: TW * 0.9, h: 1.6, ry: 0, bg: null, draw: (g, w, h) => { g.fillStyle = '#fff'; g.font = `800 ${h * 0.3}px system-ui`; g.textAlign = 'center'; g.fillText('9 LAPS', w / 2, h * 0.45); g.font = `600 ${h * 0.16}px system-ui`; g.fillText('= 1 MILE', w / 2, h * 0.72); } }).rotation.set(-PI / 2, 0, PI);
-    ik.spot('arc-track', -W + 1.4, 60.0, 'Run a lap of the track', (game) => game.hud.toast('ARC track', 'Three lanes round the whole upper level. Run with the arrows, walkers on the inside, and nine laps make a mile.', 4800), { y: UY, r: 1.8 });
     // the outer walls up here: glass into the gyms (WIN_G), a navy band
     for (const s of [-1, 1]) ik.box('paint', s * (W - 0.17), UY, 3.6, s * (W - 0.2), UY + 0.6, ZS, { color: NAVY });
     // west deck: treadmills facing the void; east deck: bikes and ellipticals, then the weights
@@ -363,7 +364,6 @@ export function build(ik) {
     // top anchors along the rim
     for (const a of [0.55, 0.95, 1.35, 1.75, 2.15, 2.55]) { const p = climb.surf(a, H - 0.3); ik.box('chrome', p[0] - 0.08, p[1], p[2] - 0.08, p[0] + 0.08, p[1] + 0.12, p[2] + 0.08, {}); }
     ik.text('Climbing Wall', 0, 12.6, ZS - 0.12, { w: 3.6, h: 0.55, ry: PI, bg: NAVY, fg: '#ffffff' });
-    ik.spot('arc-climb', 0, 93.0, 'Try the climbing wall', (game) => game.hud.toast('ARC climbing wall', 'Eleven metres of sculpted rock. Harness on, figure-eight follow-through, "on belay?" "belay on." Pink route is a 5.10a: good luck.', 5200), { r: 2.6 });
     // crash pads under the bouldering end
     for (const [x, z] of [[-8.6, 93.0], [8.6, 93.0]]) ik.box('fabric', x - 1.6, 0, z - 1.2, x + 1.6, 0.35, z + 1.2, { color: '#2d3f73' });
   }
@@ -453,8 +453,6 @@ export function build(ik) {
   const g3 = gym(G3.x0, G3.z0, G3.x1, G3.z1, { name: 'GYM 3', signZ: G3.z0 + 0.12, walls: {
     w: { doors: [{ at: 61.5 - G3.z0, w: 3.6 }], view: [{ at: 70.5 - G3.z0, w: 15.0, y0: 1.2, y1: 3.8 }, { at: 56.5 - G3.z0, w: 30.5, y0: 6.0, y1: 9.4 }] },
     e: {}, n: { windows: true }, s: { view: [{ at: 4.0, w: 9.0, y0: 1.0, y1: 3.2 }, { at: 15.0, w: 9.0, y0: 1.0, y1: 3.2 }, { at: 26.0, w: 9.0, y0: 1.0, y1: 3.2 }] } } });
-  ik.spot('arc-gym2', 23.0, 66.0, 'Shoot around', (game) => game.hud.toast('Gym 2', ['Swish. Nothing but net. Nobody saw it, of course.', 'Brick. The rim says no. Run it back.', 'Next game\'s got winners: you\'re playing with the guy in the knee brace.'][Math.floor(Math.random() * 3)], 4000), { r: 2.4 });
-  ik.spot('arc-gym3', -24.0, 60.0, 'Join the pickup game', (game) => game.hud.toast('Gym 3', 'You call next. Shirts versus skins is not a thing here: pinnies are in the bin by the door.', 4200), { r: 2.4 });
 
   // ================================================================== the corridor to the pool, behind the outdoor pool's curtain wall
   const CZ0 = 42.6, CZ1 = 49.3, CX0 = -67.0, CH = 3.6;
@@ -489,7 +487,7 @@ export function build(ik) {
   const WY = PD - 0.22;
   const swimmers = [];
   {
-    const buffW = '#c9925f', tileD = '#dfe3e2';
+    const buffW = '#e0b584', tileD = '#dfe3e2';
     // deck (light tile) round the two basins, the basins themselves (tiled walls, lane stripes), the water
     for (const [x0, z0, x1, z1] of rectMinus(PX0, PZ0, GX, PZ1, [[POOL.x0, POOL.z0, POOL.x1, POOL.z1], [WELL.x0, WELL.z0, WELL.x1, WELL.z1]])) ik.floor({ preset: 'tile', color: tileD }, x0, z0, x1, z1, PD, { ceilBelow: false });
     ik.floorZone([[PX0, PZ0], [GX, PZ0], [GX, PZ1], [PX0, PZ1]], PD);
@@ -536,7 +534,6 @@ export function build(ik) {
       for (const s of [-1, 1]) { ik.tube('steel', [x + s * 0.5, PD + h, WELL.z1 + 0.3], [x + s * 0.5, PD + h + 1.0, WELL.z1 + 0.3], 0.03); ik.tube('steel', [x + s * 0.5, PD + h + 1.0, WELL.z1 + 0.3], [x + s * 0.5, PD + h + 1.0, PZ1 - 0.3], 0.03); }
       if (h > 2) for (let k = 0; k < 11; k++) ik.box('steel', x - 0.45, PD + 0.27 * k, PZ1 - 0.25 - 0.0, x + 0.45, PD + 0.27 * k + 0.04, PZ1 - 0.05, { color: '#c3c8cc' });
     }
-    ik.spot('arc-dive', -89.0, WELL.z1 + 0.9, 'Climb the 3 m board', (game) => game.hud.toast('3 m springboard', 'You walk to the end, look down, and the water looks a lot further than three metres. The line behind you is growing. Maybe next time.', 5000), { y: PD, r: 2.0 });
     // the shell: buff brick walls (a darker wainscot), clerestory windows on the west, a white ceiling with a wood-slat soffit
     ik.ceiling('paint', PX0, PZ0, PX1, PZ1, PH, { color: '#f4f4f1' });
     const wins = []; for (let u = 4.0; u < PZ1 - PZ0 - 6; u += 7.5) wins.push({ at: u, w: 5.6, y0: 1.0, y1: 7.0 });
@@ -621,7 +618,7 @@ export function build(ik) {
   // upper level: runners on treadmills, cyclists, lifters, joggers on the track
   for (const [i, s] of [[2, 3], [9, 19], [16, 35]]) npc(-7.9, 10.0 + i * 1.25, { pose: 'stand', ry: PI / 2, y: UY + 0.21, seed: s * 131, look: ATH(s) }, 'tread');
   for (const [i, s] of [[3, 5], [10, 23]]) npc(7.75, 10.0 + i * 1.3, { pose: 'sit', ry: -PI / 2, y: UY + 0.52, seed: s * 97, look: ATH(s) }, 'bike');
-  npc(W - TW - 2.9, 58.4, { pose: 'stand', ry: -PI / 2, y: UY, seed: 401, look: ATH(2), name: 'Trainer', say: ['Three more. Breathe out on the way up.', 'Wipe the bench when you are done: ARC rule number one.'] }, 'curl');
+  const trainerDef = npc(W - TW - 2.9, 58.4, { pose: 'stand', ry: -PI / 2, y: UY, seed: 401, look: ATH(2), name: 'Trainer', say: ['Three more. Breathe out on the way up.', 'Wipe the bench when you are done: ARC rule number one.', 'Lie down on the bench in front of me and I will spot you. Press when the bar touches your chest.'] }, 'curl');
   npc(-W + TW + 2.3, 76.5 + 0.3, { pose: 'stand', ry: 0, y: UY, seed: 409, look: ATH(1) }, 'press');
   const loop = [[-W + 1.35, 6.0], [-W + 1.35, ZS - 1.4], [W - 1.35, ZS - 1.4], [W - 1.35, 4.95], [-W + 1.35, 4.95]];
   npc(-W + 1.35, 30.0, { pose: 'walk', path: [[-W + 1.35, 30.0], ...loop.slice(1), [-W + 1.35, 6.0]], speed: 3.1, y: UY + 0.012, seed: 503, look: ATH(0) }, 'jog');
@@ -655,7 +652,7 @@ export function build(ik) {
   ik.light(0, 9.0, 93.0, { color: '#fff4e6', k: 9, dist: 24 });
   ik.light((G2.x0 + G2.x1) / 2, 8.0, (G2.z0 + G2.z1) / 2, { color: '#fff6ea', k: 10, dist: 34 });
   ik.light((G3.x0 + G3.x1) / 2, 8.0, (G3.z0 + G3.z1) / 2, { color: '#fff6ea', k: 9, dist: 32 });
-  ik.light(-74.0, 4.0, 70.0, { color: '#eef8ff', k: 8, dist: 40 });
+  ik.light(-80.0, 3.5, 78.0, { color: '#eef8ff', k: 15, dist: 52 });
   ik.light(-40.0, 3.0, 46.0, { color: '#fff6ea', k: 4, dist: 22 });
 
   // ================================================================== animation: runners, cyclists, climbers, shooters, swimmers
@@ -721,6 +718,441 @@ export function build(ik) {
       s.grp.rotation.z = Math.sin(c) * 0.25;
     }
   });
+  // ================================================================== things to do (walking and E only)
+  // Free throws with a shot meter and a streak (Gym 2), the three-point rack (Gym 3), a timed lap of the track, the climb
+  // to the bell, bench press with the Trainer spotting, the 3 m springboard with three judges, a smoothie in the lounge.
+  // Bests are kept in interiors.flags ('arc.*'); acorns for first times and records.
+  const I = ctx && ctx.interiors;
+  const HUD = playHud();
+  const flag = (k, d = 0) => (I && I.flags && I.flags[k] !== undefined ? I.flags[k] : d);
+  const setFlag = (k, v) => { if (I) I.setFlag(k, v); };
+  const award = (g, n, why) => { try { if (g.fun && g.fun.award) g.fun.award(n, why); } catch { /* points are optional */ } };
+  const once = (g, k, n, why) => { if (flag(k)) return false; setFlag(k, 1); award(g, n, why); return true; };
+  const snd = (g, fn) => { try { const a = g.acts && g.acts.audio; if (a) fn(a); } catch { /* silent */ } };
+  const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3(), vD = new THREE.Vector3();
+  let IT = null;                                              // the live interior (root, spots, collision)
+  const live = (ints) => { if (ints && ints.inside && ints.inside.it) IT = ints.inside.it; return IT; };
+  const toW = (x, y, z, out = vA) => IT.root.localToWorld(out.set(x, y, z));
+  const locP = (g) => IT.root.worldToLocal(vB.copy(g.player.pos));
+  const faceW = (dx, dz) => { toW(0, 0, 0, vC); toW(dx, 0, dz, vD); return Math.atan2(vD.x - vC.x, -(vD.z - vC.z)); };
+  // keep the player at a local point, facing a local direction (the game's own movement is overridden while a game runs)
+  const hold = (g, x, y, z, fdx, fdz) => {
+    const PL = g.player; toW(x, y, z); PL.pos.copy(vA); PL.vy = 0; PL.speed = 0; PL.stun = 0.25; PL.sitting = false;
+    PL.facing = faceW(fdx, fdz); PL.obj.position.copy(PL.pos); PL.obj.rotation.set(0, PI - PL.facing, 0);
+    if (IT.coll) IT.coll.cur = PL.pos.y;
+  };
+  const release = (g, x, y, z, fdx, fdz) => { hold(g, x, y, z, fdx, fdz); g.player.stun = 0; };
+  // the E prompt of a running game follows the player (so it works up the wall or out on the board)
+  const spotW = (id) => (IT && IT.spotsW ? IT.spotsW.find(s => s.id === id) : null);
+  const follow = (id, g, label) => { const s = spotW(id); if (!s) return; if (!s._o) s._o = [s.x, s.z, s.y, s.label]; s.x = g.player.pos.x; s.z = g.player.pos.z; s.y = g.player.pos.y; if (label) s.label = label; };
+  const unfollow = (id) => { const s = spotW(id); if (s && s._o) { [s.x, s.z, s.y, s.label] = s._o; s._o = null; } };
+  const relabel = (id, label) => { const s = spotW(id); if (s && s.label !== label) s.label = label; };
+  const cam = { on: false, prev: null };
+  const camSet = (g, px, py, pz, lx, ly, lz, fov = 55) => { const R = g.rig; R.ext = R.ext || {}; if (!cam.on) { cam.prev = R.ext.override || null; cam.on = true; } R.ext.override = { pos: toW(px, py, pz, new THREE.Vector3()), look: toW(lx, ly, lz, new THREE.Vector3()), fov }; };
+  const camOff = (g) => { if (!cam.on) return; cam.on = false; const R = g.rig; if (R.ext) R.ext.override = cam.prev; R.hasHead = false; };
+  const GAMES = [];                                            // { update(dt, t, g, people), reset(g) }
+  const fmt = (s) => s.toFixed(1) + ' s';
+
+  // ---------------------------------------------------------------- hoops: a meter you stop with E, the ball's arc, swish or clank
+  function hoopGame(c) {
+    const S = { mode: 'idle', ph: 0, t: 0, streak: 0, n: 0, score: 0, from: [0, 0, 0], to: [0, 0, 0], res: 0, T: 1, arc: 1, d: 4, sd: 1, msg: '' };
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 10), ballM); ball.visible = false; ball.castShadow = true; ik.root.add(ball);
+    const h = c.hoop, C0 = 0.7;
+    const zoneOf = (d) => { const w = c.balls ? Math.max(0.07, 0.1 - S.streak * 0.004) : Math.max(0.055, 0.13 - S.streak * 0.006 - Math.max(0, d - 4.8) * 0.012); return [C0 - w, C0 + w]; };
+    const best = () => flag(c.key + '.best');
+    const sub = () => (c.balls ? `Ball ${Math.min(S.n + 1, c.balls)} of ${c.balls}${S.n === c.balls - 1 ? ' (money ball: 2 pts)' : ''}  ·  ${S.score} pts  ·  best ${best()}` : `Streak ${S.streak}  ·  best ${best()}`);
+    const stop = () => { S.mode = 'idle'; S.n = 0; S.streak = 0; ball.visible = false; HUD.hide(); relabel(c.id, c.label); };
+    ik.spot(c.id, c.x, c.z, c.label, (g, s, ints) => {
+      if (!live(ints)) return;
+      if (S.mode === 'idle') { S.mode = 'aim'; S.ph = -1.0; S.msg = ''; if (c.balls) { S.n = 0; S.score = 0; S.streak = 0; } snd(g, a => a.tick()); return; }
+      if (S.mode !== 'aim') return;
+      const p = locP(g), d = Math.hypot(p.x - h.x, p.z - h.z), v = 0.5 - 0.5 * Math.cos(S.ph), [z0, z1] = zoneOf(d), err = Math.abs(v - C0) / ((z1 - z0) / 2);
+      S.res = err < 0.4 ? 3 : err <= 1 ? 2 : err < 2.3 ? 1 : 0;                       // swish, rattles in, off the iron, way off
+      S.sd = Math.random() < 0.5 ? -1 : 1; S.long = v > C0;
+      S.from = [ball.position.x, ball.position.y, ball.position.z];
+      S.to = S.res >= 2 ? [h.x, h.y + 0.14, h.z] : S.res === 1 ? [h.x + S.sd * 0.19, h.y + 0.1, h.z - h.e * (S.long ? -0.15 : 0.2)] : S.long ? [h.x + S.sd * 0.5, h.y + 0.55, h.z + h.e * 0.33] : [h.x + S.sd * 0.3, h.y - 0.9, h.z - h.e * 0.9];
+      S.T = 0.8 + d * 0.04; S.arc = 0.9 + d * 0.14; S.d = d; S.mode = 'fly'; S.t = 0;
+      snd(g, a => a.blip(520, 0.07, 'triangle', 0.08));
+    }, { r: c.r });
+    const result = (g) => {
+      const made = S.res >= 2;
+      if (made) { S.streak++; snd(g, a => { a.blip(1900, 0.06, 'sine', 0.07); setTimeout(() => a.blip(2500, 0.1, 'sine', 0.06), 70); }); }
+      else { S.streak = 0; snd(g, a => (S.res === 1 ? a.bell(392, 0.22) : a.thud())); }
+      S.msg = S.res === 3 ? 'SWISH! Nothing but net.' : S.res === 2 ? 'Rattles in. They all count.' : S.res === 1 ? 'CLANK. Off the iron.' : S.long ? 'Off the glass, way long.' : 'Airball. Nobody saw that.';
+      if (c.balls) { if (made) S.score += S.n === c.balls - 1 ? 2 : 1; return; }
+      if (!made) return;
+      once(g, c.key + '.first', 10, 'First bucket at the ARC');
+      if (S.d > 6.3) once(g, c.key + '.deep', 5, 'From downtown');
+      if (S.streak > best()) { setFlag(c.key + '.best', S.streak); if (S.streak >= 3) g.hud.toast(`${S.streak} in a row`, 'A new best streak at the ARC line. The meter gets quicker every make.', 3200); }
+      if (S.streak === 3) once(g, c.key + '.s3', 3, 'Three in a row'); if (S.streak === 5) once(g, c.key + '.s5', 5, 'Five in a row'); if (S.streak === 10) once(g, c.key + '.s10', 12, 'Ten straight free throws');
+    };
+    const rackDone = (g) => {
+      const sc = S.score, max = c.balls + 1, pb = best();
+      if (sc > pb) setFlag(c.key + '.best', sc);
+      g.hud.toast(`Rack done: ${sc} of ${max}`, sc === max ? 'A perfect rack. Somebody in Gym 3 starts a slow clap.' : sc >= 4 ? 'Shooter. The pickup game wants you on their team now.' : sc >= 2 ? 'Respectable. The money ball is worth two: save your best release for it.' : 'The rim was unkind. Rack them up again.', 5200);
+      if (!once(g, c.key + '.first', 8, 'Three-point rack at the ARC') && sc > pb && pb > 0) award(g, 3, 'Three-point best');
+      if (sc >= 4) once(g, c.key + '.four', 5, 'Four from the arc'); if (sc === max) once(g, c.key + '.perfect', 15, 'Perfect rack');
+      if (sc >= 4) snd(g, a => a.success());
+    };
+    GAMES.push({
+      reset: stop,
+      update(dt, t, g) {
+        if (S.mode === 'idle') return;
+        const p = locP(g), px = p.x, py = p.y, pz = p.z;
+        if (Math.hypot(px - c.x, pz - c.z) > c.r + 0.9) { stop(); return; }
+        const d = Math.max(0.5, Math.hypot(px - h.x, pz - h.z)), dx = (h.x - px) / d, dz = (h.z - pz) / d;
+        if (S.mode === 'aim') {
+          S.ph += dt * Math.min(6.0, (c.balls ? 3.9 : 3.3) + S.streak * (c.balls ? 0.2 : 0.3));
+          const [z0, z1] = zoneOf(d), v = 0.5 - 0.5 * Math.cos(S.ph);
+          ball.visible = true; ball.position.set(px + dx * 0.3, py + 1.72 + v * 0.42, pz + dz * 0.3);
+          HUD.show(c.title, (S.msg ? S.msg + '  ·  ' : '') + sub()); HUD.bar(v, z0, z1);
+          relabel(c.id, 'Release the shot');
+          if (g.player.speed < 0.4) g.player.facing = faceW(dx, dz);
+          return;
+        }
+        S.t += dt;
+        if (S.mode === 'fly') {
+          const f = Math.min(1, S.t / S.T), a = S.from, b = S.to;
+          ball.position.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f + S.arc * 4 * f * (1 - f), a[2] + (b[2] - a[2]) * f); ball.rotation.x -= dt * 9;
+          HUD.bar(null);
+          if (f >= 1) { S.mode = 'after'; S.t = 0; result(g); HUD.show(c.title, S.msg + '  ·  ' + sub()); }
+          return;
+        }
+        // after: through the net and two bounces, or off the iron and away
+        const k = S.t;
+        if (S.res >= 2) { const y = h.y + 0.1 - 5.5 * k * k - 1.2 * k, kb = Math.max(0, k - 0.64); ball.position.set(h.x, y > 0.12 ? y : 0.12 + Math.abs(Math.sin(kb * 7.5)) * 0.85 * Math.max(0, 1 - kb * 1.4), h.z - h.e * kb * 1.6); }
+        else { const y = S.to[1] + (S.res === 1 ? 2.4 : 0.6) * k - 4.9 * k * k; ball.position.set(S.to[0] + S.sd * k * 1.5, y > 0.12 ? y : 0.12 + Math.abs(Math.sin(k * 8)) * 0.45 * Math.max(0, 1.5 - k), S.to[2] - h.e * k * 1.9); }
+        ball.rotation.x -= dt * 6;
+        if (k > 1.15) {
+          if (c.balls && ++S.n >= c.balls) { rackDone(g); stop(); return; }
+          S.mode = 'aim'; S.ph = -0.9;
+        }
+      },
+    });
+  }
+  {
+    const xm2 = (G2.x0 + G2.x1) / 2, xm3 = (G3.x0 + G3.x1) / 2;
+    const hA = g2.hoops.find(q => q.x < xm2 && q.e < 0) || g2.hoops[0], hB = g3.hoops.find(q => q.x > xm3 && q.e < 0) || g3.hoops[0];
+    hoopGame({ id: 'arc-gym2', key: 'arc.ft', hoop: hA, x: hA.x, z: hA.z + 4.4, r: 2.7, label: 'Shoot free throws', title: 'Gym 2 · free throws' });
+    const tz = hB.z + 7.2;
+    hoopGame({ id: 'arc-gym3', key: 'arc.three', hoop: hB, x: hB.x, z: tz, r: 1.7, balls: 5, label: 'Start the three-point rack', title: 'Gym 3 · three-point rack' });
+    // the ball rack at the top of the arc, and a floor sign
+    const rx = hB.x + 1.5;
+    for (const y of [0.42, 0.82]) ik.box('steel', rx - 0.75, y, tz - 0.16, rx + 0.75, y + 0.03, tz + 0.16, { color: '#30343a' });
+    for (const sx of [-0.75, 0.75]) for (const sz of [-0.16, 0.16]) ik.tube('steel', [rx + sx, 0, tz + sz], [rx + sx, 0.95, tz + sz], 0.018, 6, { color: '#30343a' });
+    for (let i = 0; i < 5; i++) ik.geo({ preset: 'plastic', rough: 0.7 }, new THREE.SphereGeometry(0.12, 12, 8), rx - 0.56 + i * 0.28, i < 3 ? 0.97 : 0.57, tz, { color: i === 4 ? '#f1ece0' : '#d0641e' });
+    ik.solidBox(rx - 0.8, tz - 0.2, rx + 0.8, tz + 0.2, 0, 1.1);
+    ik.text('', hB.x, 0.012, tz + 1.3, { w: 3.0, h: 0.5, bg: null, draw: (g, w, hh) => { g.fillStyle = '#13294b'; g.font = `800 ${hh * 0.62}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('3-POINT RACK', w / 2, hh / 2); } }).rotation.set(-PI / 2, 0, PI);
+    ik.text('', hA.x, 0.012, hA.z + 6.6, { w: 3.0, h: 0.5, bg: null, draw: (g, w, hh) => { g.fillStyle = '#13294b'; g.font = `800 ${hh * 0.62}px system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('FREE THROWS', w / 2, hh / 2); } }).rotation.set(-PI / 2, 0, PI);
+  }
+
+  // ---------------------------------------------------------------- the track: a timed lap through orange gates, best time kept
+  {
+    const X = W - 1.35, HOME = [-X, 57.6];
+    const CPS = [[-X, ZS - 1.4, 'the south turn'], [X, ZS - 1.4, 'the east straight'], [X, 4.95, 'the north turn'], [-X, 4.95, 'the home straight'], [HOME[0], HOME[1], 'the line']];
+    const L = { on: false, t: 0, cp: 0 };
+    const gate = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.07, 8, 28, PI), new THREE.MeshBasicMaterial({ color: new THREE.Color(ORANGE).multiplyScalar(1.7) }));
+    gate.visible = false; ik.root.add(gate);
+    const setGate = () => { const c = CPS[L.cp], q = L.cp ? CPS[L.cp - 1] : HOME; gate.position.set(c[0], UY, c[1]); gate.rotation.y = Math.atan2(c[0] - q[0], c[1] - q[1]); gate.visible = true; };
+    const stop = () => { L.on = false; gate.visible = false; HUD.hide(); relabel('arc-track', 'Run a timed lap'); };
+    // the start line and a record board on the wall
+    strip('paint', -W + 0.1, HOME[1], -W + TW - 0.1, HOME[1], 0.22, UY + 0.016, '#ffffff');
+    ik.spot('arc-track', HOME[0], HOME[1], 'Run a timed lap', (g, s, ints) => {
+      if (!live(ints)) return;
+      if (L.on) { stop(); g.hud.toast('ARC track', 'Clock stopped. The line will be here when you are ready.', 2600); return; }
+      L.on = true; L.t = 0; L.cp = 0; setGate(); relabel('arc-track', 'Stop the clock'); snd(g, a => a.blip(880, 0.25, 'square', 0.07));
+      const b = flag('arc.lap.best');
+      g.hud.toast('ARC track: go!', `One lap, south first: follow the orange gates round the upper level and back to this line. ${b ? 'Your best is ' + fmt(b) + '.' : 'Sprint for a medal time.'}`, 4600);
+    }, { y: UY, r: 1.9 });
+    GAMES.push({
+      reset: stop,
+      update(dt, t, g) {
+        if (!L.on) return;
+        const p = locP(g); L.t += dt;
+        if (p.y < UY - 1.2 || L.t > 400) { stop(); g.hud.toast('ARC track', 'You left the track. Clock stopped.', 2600); return; }
+        const c = CPS[L.cp];
+        gate.scale.setScalar(1 + Math.sin(t * 6) * 0.05);
+        if (Math.hypot(p.x - c[0], p.z - c[1]) < 2.5) {
+          L.cp++; snd(g, a => a.blip(1320, 0.08, 'sine', 0.09));
+          if (L.cp === CPS.length) {
+            const s = L.t, b = flag('arc.lap.best'), rec = !b || s < b, mile = s * 9, medal = s < 33 ? 'Gold' : s < 45 ? 'Silver' : s < 70 ? 'Bronze' : '';
+            if (rec) setFlag('arc.lap.best', Math.round(s * 100) / 100);
+            stop();
+            g.hud.toast(`Lap: ${fmt(s)}${medal ? '  ·  ' + medal : ''}`, `${rec && b ? 'A new best (was ' + fmt(b) + '). ' : rec ? 'On the board. ' : 'Best is still ' + fmt(b) + '. '}Nine of those make a mile: that is ${Math.floor(mile / 60)}:${String(Math.floor(mile % 60)).padStart(2, '0')} pace.`, 5600);
+            snd(g, a => a.success());
+            if (!once(g, 'arc.lap.first', 10, 'First lap of the ARC track') && rec && b) award(g, 4, 'ARC lap record');
+            if (medal === 'Gold') once(g, 'arc.lap.gold', 10, 'Gold lap at the ARC');
+            return;
+          }
+          setGate();
+        }
+        const b = flag('arc.lap.best');
+        HUD.show('ARC track · timed lap', `${fmt(L.t)}  ·  next: ${CPS[L.cp][2]}  ·  best ${b ? fmt(b) : 'none yet'}`); HUD.bar(null);
+      },
+    });
+  }
+
+  // ---------------------------------------------------------------- the climbing wall: tap E to climb, ring the bell at the top
+  {
+    const A = 1.95, TOP = 10.7, K = { on: false, y: 0, t: 0, idle: 0, down: 0, bell: 9 };
+    const at = (y) => { const s = climb.surf(A, Math.min(12.4, y + 1.0)); return [s[0] - Math.cos(A) * 0.42, s[2] - Math.sin(A) * 0.42]; };
+    const tp = climb.surf(A, 12.6), bx = tp[0] - Math.cos(A) * 0.35, bz = tp[2] - Math.sin(A) * 0.35;
+    const bell = new THREE.Group(); bell.position.set(bx, 12.95, bz);
+    const brass = new THREE.MeshStandardMaterial({ color: '#d9a441', metalness: 0.85, roughness: 0.28 });
+    const bm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.17, 0.26, 16), brass); bm.position.y = -0.16; bell.add(bm);
+    const cl = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), brass); cl.position.y = -0.31; bell.add(cl);
+    ik.root.add(bell);
+    ik.tube('steel', [tp[0], 12.95, tp[2]], [bx, 12.95, bz], 0.02, 6, { color: '#3a3d42' });
+    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 4, 1, true), ropeM); rope.visible = false; ik.root.add(rope);
+    const stop = (g) => { K.on = false; K.down = 0; rope.visible = false; unfollow('arc-climb'); HUD.hide(); if (g) { const a = at(0); release(g, a[0] - Math.cos(A) * 1.5, 0, a[1] - Math.sin(A) * 1.5, Math.cos(A), Math.sin(A)); } };
+    ik.spot('arc-climb', 0, 93.0, 'Climb the wall', (g, s, ints) => {
+      if (!live(ints)) return;
+      if (!K.on) {
+        K.on = true; K.y = 0.3; K.t = 0; K.idle = 0; K.down = 0; K.top = false; rope.visible = true;
+        const b = flag('arc.climb.best');
+        g.hud.toast('On belay!', `Tap E to climb, hand over hand. Stop and you slide. Ring the bell at the top${b ? ' (best ' + fmt(b) + ')' : ''}.`, 4200);
+        return;
+      }
+      if (K.down) return;
+      K.y = Math.min(TOP, K.y + 0.32); K.idle = 0; if (K.y >= TOP - 0.05) K.top = true; snd(g, a => a.tick());
+    }, { r: 2.6 });
+    GAMES.push({
+      reset: () => { K.on = false; K.down = 0; rope.visible = false; unfollow('arc-climb'); },
+      update(dt, t, g) {
+        if (K.bell < 4) { K.bell += dt; bell.rotation.z = Math.sin(K.bell * 15) * 0.7 * Math.exp(-K.bell * 1.6); }
+        if (!K.on) return;
+        const PL = g.player;
+        if (K.down) {
+          K.down += dt; K.y = TOP * Math.max(0, 1 - Math.max(0, K.down - 1.0) / 2.6);
+          if (K.y <= 0.02) { stop(g); return; }
+        } else {
+          K.t += dt; K.idle += dt; if (K.y > 0.3 && !K.top) K.y = Math.max(0.3, K.y - dt * 0.6);
+          if (K.idle > 5 && K.y <= 0.31) { stop(g); g.hud.toast('Off belay', 'You step off the wall. The pink route is not going anywhere.', 2800); return; }
+          if (K.top) {
+            K.top = false; K.y = TOP; K.down = 0.001; K.bell = 0; snd(g, a => { a.bell(1318, 0.5); a.bell(1760, 0.3, 0.16); });
+            const s = K.t, b = flag('arc.climb.best'), rec = !b || s < b;
+            if (rec) setFlag('arc.climb.best', Math.round(s * 100) / 100);
+            g.hud.toast(`DING! Top in ${fmt(s)}`, `${rec && b ? 'A new best (was ' + fmt(b) + '). ' : ''}Eleven metres up, the whole concourse below you, and somebody at the Block I just took your picture. Lowering!`, 5200);
+            if (!once(g, 'arc.climb.first', 15, 'Rang the bell on the ARC wall') && rec && b) award(g, 4, 'ARC wall record');
+            if (s < 9) once(g, 'arc.climb.fast', 8, 'Speed climber');
+          }
+        }
+        const a = at(K.y);
+        hold(g, a[0], K.y, a[1], Math.cos(A), Math.sin(A));
+        const ch = PL.char;
+        if (ch && ch.arms) {
+          ch.pose(0, 0, t);
+          const c = K.y * 8.5;
+          if (K.down > 1.0) { for (const m of ch.arms) { m.sh.rotation.x = -1.2; m.el.rotation.x = -1.0; } for (const l of ch.legs) { l.hip.rotation.x = -1.1; l.knee.rotation.x = 1.2; } }
+          else if (K.down) { for (const m of ch.arms) { m.sh.rotation.x = m.s > 0 ? -2.9 : -0.6; m.sh.rotation.z = m.s * 0.2; m.el.rotation.x = -0.2; } }
+          else { for (const m of ch.arms) { const q = c + (m.s > 0 ? PI : 0); m.sh.rotation.x = -2.5 - 0.35 * Math.sin(q); m.sh.rotation.z = m.s * 0.35; m.el.rotation.x = -0.4 - 0.3 * Math.max(0, Math.cos(q)); } for (const l of ch.legs) { const q = c + (l.s > 0 ? 0 : PI); l.hip.rotation.x = -0.7 - 0.4 * Math.max(0, Math.sin(q)); l.knee.rotation.x = 0.9 + 0.5 * Math.max(0, Math.sin(q)); } }
+        }
+        setRope(rope, [tp[0] - Math.cos(A) * 0.25, 13.0, tp[2] - Math.sin(A) * 0.25], [a[0], K.y + 1.05, a[1]]);
+        follow('arc-climb', g, K.down ? 'Lowering...' : 'Climb!');
+        HUD.show('Climbing wall', K.down ? 'Bell rung. Lowering: enjoy the view.' : `${K.y.toFixed(1)} m of ${TOP}  ·  ${fmt(K.t)}  ·  tap E to climb`); HUD.bar(K.y / TOP, 0.96, 1);
+      },
+    });
+  }
+
+  // ---------------------------------------------------------------- bench press: press E as the bar touches your chest; the Trainer spots
+  {
+    const bx = W - TW - 2.9, bz = 57.5, RY = UY + 1.04, LB = [95, 135, 185, 225, 275, 315];
+    const B = { on: false, mode: 'down', c: 1, t: 0, reps: 0, strain: 0, lvl: 0, clean: true, say: '', cheer: 0, end: 0 };
+    // the rack: two uprights with hooks at the head of the bench, and the bar
+    for (const s of [-1, 1]) { ik.boxC('steel', bx + s * 0.62, UY, bz + 0.42, 0.07, 1.12, 0.07, { color: '#c24a1e' }); ik.boxC('steel', bx + s * 0.62, RY - 0.06, bz + 0.36, 0.07, 0.04, 0.14, { color: '#2a2c30' }); ik.boxC('steel', bx + s * 0.62, UY, bz + 0.42, 0.3, 0.03, 0.5, { color: '#2a2c30' }); }
+    const bar = new THREE.Group(), steelM = new THREE.MeshStandardMaterial({ color: '#c9ccd0', metalness: 0.9, roughness: 0.25 }), plateM = new THREE.MeshStandardMaterial({ color: '#1b1c1e', roughness: 0.6 }), plate2 = new THREE.MeshStandardMaterial({ color: '#c24a1e', roughness: 0.55 });
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 2.1, 8), steelM); rod.rotation.z = PI / 2; bar.add(rod);
+    const plates = [];     // [mesh, kind] per side: three 45s and a 25
+    for (const s of [-1, 1]) { for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.045, 20), plateM); m.rotation.z = PI / 2; m.position.x = s * (0.74 + k * 0.05); bar.add(m); plates.push([m, k]); } const m = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.04, 18), plate2); m.rotation.z = PI / 2; bar.add(m); plates.push([m, 3, s]); }
+    const load = (lb) => { const n45 = lb >= 315 ? 3 : lb >= 225 ? 2 : lb >= 135 ? 1 : 0, q = lb === 95 || lb === 185 || lb === 275; for (const [m, k, s] of plates) { if (k < 3) m.visible = k < n45; else { m.visible = q; m.position.x = s * (0.74 + n45 * 0.05); } } };
+    load(135); bar.position.set(bx, RY, bz + 0.36); ik.root.add(bar);
+    const CHEER = ['Light weight!', 'All you!', 'Drive!', 'One more!', 'Breathe out!', 'Easy money!'];
+    const stop = (g, quiet) => { B.on = false; bar.position.set(bx, RY, bz + 0.36); unfollow('arc-bench'); HUD.hide(); if (g) { camOff(g); g.player.obj.rotation.set(0, 0, 0); release(g, bx - 0.95, UY, bz - 0.2, 1, 0); } void quiet; };
+    const finish = (g, ok) => {
+      const lb = LB[B.lvl];
+      stop(g);
+      if (ok) {
+        const pr = flag('arc.bench.pr');
+        if (lb > pr) setFlag('arc.bench.pr', lb);
+        snd(g, a => a.success());
+        g.hud.toast(`${lb} lb for five`, lb >= 315 ? 'Three plates. The whole upper level stopped to watch. The Trainer is telling people he coaches you.' : `Racked clean. The Trainer nods: "${LB[Math.min(5, B.lvl + 1)]} next time." ${lb > pr && pr ? 'A new personal record.' : ''}`, 5200);
+        if (!once(g, 'arc.bench.first', 10, 'First set on the ARC bench') && lb > pr) award(g, 5, `Bench PR: ${lb} lb`);
+        if (lb >= 225) once(g, 'arc.bench.225', 10, 'Two plates');
+      } else g.hud.toast('Racked it', `The Trainer guides the bar home. "${lb} was moving well until it was not. Press as it touches your chest, not before."`, 4600);
+    };
+    ik.spot('arc-bench', bx - 0.95, bz - 0.2, 'Bench press (the Trainer spots)', (g, s, ints) => {
+      if (!live(ints)) return;
+      if (!B.on) {
+        const pr = flag('arc.bench.pr'); B.lvl = Math.min(5, Math.max(0, LB.indexOf(pr) + 1)); load(LB[B.lvl]);
+        B.on = true; B.mode = 'rest'; B.c = 1; B.t = -0.9; B.reps = 0; B.strain = 0; B.say = 'Trainer: "I have got you. Five reps."'; B.cheer = 0; B.end = 0;
+        g.hud.toast(`Bench press: ${LB[B.lvl]} lb`, 'Five reps. The bar comes down on its own: press E as it touches your chest (the green end of the meter).', 4600);
+        return;
+      }
+      if (B.end) return;
+      const zone = 0.3 - B.lvl * 0.025;
+      if (B.mode === 'bottom' || (B.mode === 'down' && B.c <= zone)) { B.mode = 'up'; B.clean = true; B.t = 0; B.c0 = B.c; B.reps++; B.cheer = 0.6; B.say = `Trainer: "${CHEER[(B.reps + B.lvl) % CHEER.length]}"  ·  rep ${B.reps} of 5`; snd(g, a => a.blip(660 + B.reps * 60, 0.09, 'triangle', 0.09)); }
+      else if (B.mode === 'down' && !B.spoiled) { B.spoiled = true; B.strain++; B.say = 'Too early: wait for the chest.  ·  strain ' + B.strain + ' of 3'; snd(g, a => a.thud()); }
+    }, { y: UY, r: 1.5 });
+    GAMES.push({
+      reset: () => { B.on = false; bar.position.set(bx, RY, bz + 0.36); unfollow('arc-bench'); },
+      update(dt, t, g, people) {
+        const tr = people.find(p => p.def === trainerDef);
+        if (!B.on) { if (tr && tr.holder.rotation.y !== trainerDef.ry) tr.holder.rotation.y = trainerDef.ry; return; }
+        const PL = g.player, Td = 1.1 - B.lvl * 0.1;
+        B.t += dt;
+        if (B.end) { B.c = Math.min(1, B.c + dt * 1.2); if (B.t > 0.9) { finish(g, B.end === 1); return; } }
+        else if (B.mode === 'rest') { B.c = 1; if (B.t > 0.4) { B.mode = 'down'; B.t = 0; B.spoiled = false; } }
+        else if (B.mode === 'down') { B.c = Math.max(0, 1 - B.t / Td); if (B.c <= 0) { B.mode = 'bottom'; B.t = 0; } }
+        else if (B.mode === 'bottom') {
+          B.c = 0;
+          if (B.spoiled || B.t > 0.42) { if (!B.spoiled) { B.strain++; B.say = 'Stuck! The Trainer helps it up.  ·  strain ' + B.strain + ' of 3'; snd(g, a => a.thud()); } B.mode = 'up'; B.clean = false; B.t = 0; B.c0 = 0; }
+        } else if (B.mode === 'up') {
+          const d = B.clean ? 0.42 : 0.95; B.c = Math.min(1, B.c0 + (1 - B.c0) * (B.t / d));
+          if (B.t >= d) { if (B.reps >= 5) { B.end = 1; B.t = 0; } else if (B.strain >= 3) { B.end = 2; B.t = 0; } else { B.mode = 'rest'; B.t = 0; } }
+        }
+        if (B.strain >= 3 && !B.end && B.mode !== 'up') { B.end = 2; B.t = 0; }
+        // the lifter on the bench (head toward the rack), the bar in the hands, the Trainer over the bar
+        const c = B.c, by = UY + 0.9 + 0.36 * c;
+        toW(bx, UY + 0.6, bz - 1.08); PL.pos.copy(vA); PL.vy = 0; PL.speed = 0; PL.stun = 0.25; PL.obj.position.copy(PL.pos); PL.obj.rotation.set(-PI / 2, 0, PI);
+        const ch = PL.char;
+        if (ch && ch.arms) {
+          ch.pose(0, 0, t);
+          for (const m of ch.arms) { m.sh.rotation.x = -1.05 - 0.52 * c; m.sh.rotation.z = m.s * (0.85 - 0.7 * c); m.el.rotation.x = -1.75 * (1 - c); }
+          for (const l of ch.legs) { l.hip.rotation.x = -0.3; l.knee.rotation.x = 1.5; }
+        }
+        bar.position.set(bx, by, bz + 0.3);
+        if (tr) { tr.holder.rotation.y = PI; B.cheer = Math.max(0, B.cheer - dt); for (const m of tr.ch.arms) { m.sh.rotation.x = B.cheer > 0 ? -2.7 : -0.75 - 0.25 * c; m.sh.rotation.z = m.s * 0.2; m.el.rotation.x = B.cheer > 0 ? -0.3 : -0.5; } }
+        camSet(g, bx - 0.9, UY + 2.1, bz - 2.5, bx, UY + 0.85, bz + 0.25, 52);
+        follow('arc-bench', g, 'Press!');
+        HUD.show(`Bench press · ${LB[B.lvl]} lb`, B.say || `rep ${B.reps} of 5`); HUD.bar(c, 0, 0.3 - B.lvl * 0.025);
+      },
+    });
+  }
+
+  // ---------------------------------------------------------------- the 3 m springboard: time the bounce, three judges
+  {
+    const dx0 = -85.5, by = PD + 3.04, z0 = WELL.z1 + 0.25, z1 = WELL.z1 - 4.25;
+    const D = { mode: 'idle', t: 0, ph: 0, q: 0, v0: 0, T: 1, rot: 0, cz: 0 };
+    const N = 70, sp = new Float32Array(N * 3), sv = new Float32Array(N * 3), sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
+    const dot = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const q = cv.getContext('2d'), gr = q.createRadialGradient(16, 16, 1, 16, 16, 15); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = gr; q.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(cv); })();
+    const splash = new THREE.Points(sg, new THREE.PointsMaterial({ map: dot, size: 0.16, color: '#ffffff', transparent: true, opacity: 0.9, depthWrite: false })); splash.visible = false; splash.frustumCulled = false; ik.root.add(splash);
+    let splT = -1;
+    const doSplash = (x, z, k) => { for (let i = 0; i < N; i++) { const a = Math.random() * 2 * PI, s = (0.5 + Math.random() * 1.6) * k; sp.set([x, WY, z], i * 3); sv.set([Math.cos(a) * s, (2.5 + Math.random() * 3.5) * k, Math.sin(a) * s], i * 3); } splash.visible = true; splT = 0; };
+    const stop = (g) => { D.mode = 'idle'; unfollow('arc-dive'); HUD.hide(); if (g) { camOff(g); g.player.obj.rotation.set(0, 0, 0); release(g, -89.0, PD, WELL.z1 + 0.9, 0, -1); } };
+    ik.spot('arc-dive', -89.0, WELL.z1 + 0.9, 'Dive off the 3 m board', (g, s, ints) => {
+      if (!live(ints)) return;
+      if (D.mode === 'idle') { D.mode = 'walk'; D.t = 0; const b = flag('arc.dive.best'); g.hud.toast('3 m springboard', `Up the ladder and out to the end. Press E at the top of the bounce (the green end of the meter) for height.${b ? ' Best score: ' + b.toFixed(1) + '.' : ''}`, 4600); return; }
+      if (D.mode !== 'bounce') return;
+      const v = 0.5 - 0.5 * Math.cos(D.ph);
+      D.q = Math.max(0, Math.min(1, 1 - Math.max(0, 0.84 - v) / 0.6)); D.v0 = 3.2 + 2.5 * D.q;
+      D.T = (D.v0 + Math.sqrt(D.v0 * D.v0 + 19.6 * (by + 0.9 - WY - 0.3))) / 9.8;
+      D.rot = D.q >= 0.8 ? -3 * PI : D.q >= 0.42 ? -PI : -PI / 2;
+      D.mode = 'air'; D.t = 0; snd(g, a => a.blip(300, 0.2, 'sine', 0.12));
+    }, { y: PD, r: 2.0 });
+    GAMES.push({
+      reset: () => { D.mode = 'idle'; unfollow('arc-dive'); },
+      update(dt, t, g) {
+        if (splT >= 0) { splT += dt; for (let i = 0; i < N; i++) { sv[i * 3 + 1] -= 9.8 * dt; for (let k = 0; k < 3; k++) sp[i * 3 + k] += sv[i * 3 + k] * dt; if (sp[i * 3 + 1] < WY) { sp[i * 3 + 1] = WY; sv[i * 3] *= 0.5; sv[i * 3 + 2] *= 0.5; sv[i * 3 + 1] = 0; } } sg.attributes.position.needsUpdate = true; splash.material.opacity = Math.max(0, 0.9 - splT * 0.55); if (splT > 1.8) { splT = -1; splash.visible = false; } }
+        if (D.mode === 'idle') return;
+        const PL = g.player, ch = PL.char; D.t += dt;
+        let look = [dx0, by + 0.9, z1];
+        if (D.mode === 'walk') {
+          const f = Math.min(1, D.t / 1.5); hold(g, dx0, by, z0 + (z1 - z0) * f, 0, -1);
+          if (ch) ch.pose(D.t * 7, 0.4, t);
+          HUD.show('3 m springboard', 'Walking out to the end. It looks a lot higher from up here.'); HUD.bar(null);
+          if (f >= 1) { D.mode = 'bounce'; D.t = 0; D.ph = 0; }
+        } else if (D.mode === 'bounce') {
+          D.ph += dt * 4.4; const v = 0.5 - 0.5 * Math.cos(D.ph);
+          hold(g, dx0, by - 0.1 + v * 0.3, z1, 0, -1);
+          if (ch && ch.arms) { ch.pose(0, 0, t); for (const m of ch.arms) { m.sh.rotation.x = -0.3 - 2.3 * v; m.el.rotation.x = -0.2; } for (const l of ch.legs) { l.hip.rotation.x = -0.5 * (1 - v); l.knee.rotation.x = 0.9 * (1 - v); } }
+          HUD.show('3 m springboard', 'Press E at the top of the bounce'); HUD.bar(v, 0.84, 1);
+          look = [dx0, by + 0.9, z1];
+          if (D.t > 14) { stop(g); g.hud.toast('3 m springboard', 'You walk back down the ladder. The line behind you applauds politely.', 3200); return; }
+        } else if (D.mode === 'air') {
+          const k = D.t, cy = by + 0.9 + D.v0 * k - 4.9 * k * k, cz = z1 - 1.25 * k, f = Math.min(1, k / D.T), th = D.rot * Math.pow(f, 1.15);
+          D.cz = cz;
+          toW(dx0, cy - 0.9 * Math.cos(th), cz - 0.9 * Math.sin(th)); PL.pos.copy(vA); PL.vy = 0; PL.speed = 0; PL.stun = 0.25; PL.obj.position.copy(PL.pos); PL.obj.rotation.set(th, PI - faceW(0, -1), 0);
+          if (ch && ch.arms) {
+            ch.pose(0, 0, t);
+            const tuck = D.q >= 0.8 && f > 0.15 && f < 0.72;
+            for (const m of ch.arms) { m.sh.rotation.x = tuck ? -1.0 : -3.0; m.sh.rotation.z = m.s * 0.1; m.el.rotation.x = tuck ? -1.7 : 0; }
+            for (const l of ch.legs) { l.hip.rotation.x = tuck ? -1.9 : 0; l.knee.rotation.x = tuck ? 2.0 : 0; }
+          }
+          look = [dx0, cy, cz];
+          HUD.show('3 m springboard', D.q >= 0.8 ? 'Forward one and a half, tucked!' : D.q >= 0.42 ? 'A clean forward dive...' : 'Not much height on that...'); HUD.bar(null);
+          if (k >= D.T) {
+            D.mode = 'under'; D.t = 0; doSplash(dx0, cz, D.q < 0.42 ? 1.5 : 0.75 + (1 - D.q) * 0.5); snd(g, a => { a.thud(); if (a.whoosh) a.whoosh(); });
+            const sc = [0, 1, 2].map(() => Math.max(1, Math.min(10, Math.round((D.q < 0.42 ? 1.5 + D.q * 5 : 3.3 + 6.5 * D.q + (Math.random() - 0.5) * 0.9) * 2) / 2)));
+            const tot = sc[0] + sc[1] + sc[2], b = flag('arc.dive.best'), rec = tot > b;
+            if (rec) setFlag('arc.dive.best', tot);
+            setTimeout(() => {
+              g.hud.toast(`Judges: ${sc.map(v => v.toFixed(1)).join(' · ')}`, (D.q < 0.42 ? 'SMACK. A belly flop off the three metre. The Lifeguard winces; the Coach pretends to write something down. ' : D.q >= 0.8 ? 'One and a half somersaults and barely a ripple. The Coach asks if you have a free period at 6 am. ' : 'In clean, a bit short of height. Jump at the very top of the bounce. ') + `Total ${tot.toFixed(1)}${rec && b ? ', a new best' : ''}.`, 6000);
+              if (!once(g, 'arc.dive.first', 10, 'Off the 3 m board') && rec && b) award(g, 3, 'Diving best');
+              if (tot >= 27) { once(g, 'arc.dive.27', 10, 'Three nines from the judges'); snd(g, a => a.success()); }
+            }, 900);
+          }
+        } else if (D.mode === 'under') {
+          toW(dx0, WY - 1.3 - Math.sin(Math.min(1, D.t / 1.4) * PI) * 1.2, D.cz - D.t * 0.8); PL.pos.copy(vA); PL.vy = 0; PL.speed = 0; PL.stun = 0.25; PL.obj.position.copy(PL.pos); PL.obj.rotation.set(-PI / 2, PI - faceW(0, -1), 0);
+          look = [dx0, WY, D.cz]; HUD.hide();
+          if (D.t > 1.9) { stop(g); return; }
+        }
+        camSet(g, -95.2, PD + 3.6, WELL.z0 + 1.2, look[0], look[1] * 0.6 + (PD + 1.2) * 0.4, look[2], 50);
+        follow('arc-dive', g, D.mode === 'bounce' ? 'Jump!' : 'Steady...');
+      },
+    });
+  }
+
+  // ---------------------------------------------------------------- the lounge: a smoothie cart (3 acorns), with a reason to drink it
+  {
+    const sx = -10.0, sz = 3.7;
+    ik.counter(sx, sz, 2.6, -PI / 2, { body: 'wood', bodyColor: '#e9e6df', top: 'wood', topColor: '#c8a476', h: 1.05, d: 0.7 });
+    ik.box('paint', sx + 0.36, 0.08, sz - 1.3, sx + 0.38, 0.95, sz + 1.3, { color: ORANGE });
+    for (const [k, c] of [[-0.8, '#e8457a'], [-0.3, '#58b947'], [0.2, '#f2a31b']]) { ik.cyl('glass', sx, 1.05, sz + k, 0.11, 0.09, 0.34, { seg: 12 }); ik.cyl('plastic', sx, 1.06, sz + k, 0.095, 0.08, 0.24, { seg: 12, color: c }); ik.cyl('plastic', sx, 1.39, sz + k, 0.12, 0.12, 0.05, { seg: 12, color: '#2a2c30' }); }
+    ik.text('', -11.64, 2.3, sz, { w: 2.4, h: 1.3, ry: PI / 2, bg: '#fff8ec', draw: (g, w, h) => { g.fillStyle = ORANGE; g.fillRect(0, 0, w, h * 0.2); g.fillStyle = '#fff'; g.font = `800 ${h * 0.13}px system-ui`; g.textAlign = 'center'; g.fillText('RECOVERY BAR', w / 2, h * 0.14); g.fillStyle = NAVY; g.font = `600 ${h * 0.085}px system-ui`; g.textAlign = 'left'; ['Leg Day Regret  ·  berry, banana', 'Green Street Green  ·  spinach, mango', 'The Alma Mater  ·  orange, vanilla', 'Any smoothie: 3 acorns'].forEach((s, i) => g.fillText(s, w * 0.06, h * (0.36 + i * 0.16))); } });
+    const baristaDef = npc(sx - 0.95, sz, { pose: 'serve', ry: PI / 2, seed: 947, look: { style: 1, top: 1, backpack: false }, name: 'Recovery Bar', say: ['Protein is extra. Advice is free: stretch.', 'The Alma Mater is our best seller. It tastes like graduating.'] });
+    void baristaDef;
+    const NAMES = ['Leg Day Regret', 'Green Street Green', 'The Alma Mater'];
+    ik.spot('arc-smoothie', sx + 1.1, sz, 'Order a smoothie (3 acorns)', (g) => {
+      const f = g.fun;
+      if (f && f.s && f.s.pts < 3) { g.hud.toast('Recovery Bar', 'Three acorns a smoothie, and you are short. Go earn some: the free-throw line is in Gym 2.', 4200); return; }
+      if (f && f.s) { f.s.pts = Math.max(0, f.s.pts - 3); if (f.save) f.save(); if (f.ui && f.ui.setPoints) f.ui.setPoints(f.s.pts, true); }
+      const n = flag('arc.smoothies') + 1, nm = NAMES[(n - 1) % 3]; setFlag('arc.smoothies', n);
+      snd(g, a => a.chirp());
+      g.hud.toast(nm, ['Cold, thick, and gone in four sips. You feel faster already (you are not, but you feel it).', 'Brain freeze. Worth it. The blender drowns out the whole lounge for six seconds.', 'It tastes like a workout you did not do. Excellent.'][(n - 1) % 3] + (n === 3 ? ' That is the whole menu: the barista stamps your card.' : ''), 4800);
+      if (n === 3) award(g, 12, 'Tried the whole Recovery Bar menu');
+    }, { r: 1.5 });
+  }
+
+  const G0 = ctx && ctx.game;
+  if (I && I.on) I.on('exit', () => {
+    for (const G of GAMES) { try { G.reset(); } catch { /* already gone */ } }
+    if (G0 && G0.player) { if (cam.on && G0.rig) camOff(G0); if (G0.player.obj && Math.abs(G0.player.obj.rotation.x) > 0.01) G0.player.obj.rotation.x = 0; }
+    cam.on = false; HUD.kill();
+  });
+  ik.onUpdate((dt, t, g, it) => {
+    if (!it || !it.root || !g || !g.player) return;
+    IT = it;
+    const people = it.npcs || [];
+    for (const G of GAMES) G.update(dt, t, g, people);
+  });
+}
+
+// a small on-screen panel for the mini-games: a title, a meter (a marker and a green zone) and one line of text
+function playHud() {
+  let el = null, T = null, B = null, Z = null, M = null, S = null, lt = '', ls = '';
+  const make = () => {
+    el = document.createElement('div');
+    el.style.cssText = 'position:fixed;left:50%;top:13%;transform:translateX(-50%);z-index:30;pointer-events:none;box-sizing:border-box;width:min(380px,86vw);padding:10px 16px 12px;border-radius:14px;background:rgba(13,22,42,.86);border:1px solid rgba(255,255,255,.16);border-left:4px solid #ff5f05;box-shadow:0 8px 28px rgba(0,0,0,.35);color:#fff;font:600 14px system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;text-align:center';
+    el.innerHTML = '<div style="font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#ffb27a"></div><div style="position:relative;height:16px;margin:8px 0 7px;border-radius:8px;background:rgba(255,255,255,.16);overflow:hidden"><div style="position:absolute;top:0;bottom:0;background:#35d07f"></div><div style="position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;background:#fff;border-radius:3px;box-shadow:0 0 8px rgba(255,255,255,.9)"></div></div><div style="line-height:1.35"></div>';
+    [T, B, S] = el.children; [Z, M] = B.children; lt = ls = '';
+    document.body.appendChild(el);
+  };
+  return {
+    show(title, sub) { if (!el) make(); el.style.display = 'block'; if (title !== lt) T.textContent = lt = title; if (sub !== ls) S.textContent = ls = sub; },
+    bar(v, z0 = 0, z1 = 0) { if (!el) return; if (v === null) { B.style.display = 'none'; return; } B.style.display = 'block'; Z.style.left = (z0 * 100) + '%'; Z.style.width = ((z1 - z0) * 100) + '%'; M.style.left = (Math.max(0, Math.min(1, v)) * 100) + '%'; },
+    hide() { if (el) el.style.display = 'none'; },
+    kill() { if (el) { el.remove(); el = null; } },
+  };
 }
 
 // the Block I as a 2D shape (h tall, centred on x = 0, standing on y = 0), grown by `o` for the outline

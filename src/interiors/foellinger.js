@@ -252,9 +252,12 @@ export function build(ik, ctx) {
   };
   const EXITS = [];   // [door, x, z, y, inward ry]
   const LOCAL = [];
-  const doorway = (k, x, z, ry, y) => {   // exit at (x, z) on the inner side of an exterior doorway; inward = (sin ry, cos ry)
+  const doorway = (k, x, z, ry, y, inset = 1.4) => {   // exit at (x, z) on the inner side of an exterior doorway; inward = (sin ry, cos ry)
     EXITS.push([k, x - Math.sin(ry) * 0.05, z - Math.cos(ry) * 0.05, y]);
-    LOCAL[k] = [x + Math.sin(ry) * 1.4, z + Math.cos(ry) * 1.4, ry];
+    LOCAL[k] = [x + Math.sin(ry) * inset, z + Math.cos(ry) * inset, ry];
+    // the camera stays indoors: a stop across the doorway that only the camera feels (so you never arrive looking at the back of a door leaf)
+    const sx = Math.sin(ry), sz = Math.cos(ry), A = (u, v) => [x + sz * u + sx * v, z - sx * u + sz * v];
+    ik.solid([A(-1.7, -1.0), A(1.7, -1.0), A(1.7, 0.14), A(-1.7, 0.14)], y - 0.5, y + 4.5, true);
   };
 
   // ------------------------------------------------------------------ the lobby 0105 (front range, floor 01)
@@ -293,7 +296,7 @@ export function build(ik, ctx) {
       ik.box('wood', u - DW / 2 - 0.08, 0, z0 - 0.06, u - DW / 2, 3.5, z0 + 0.02, { color: C.bronze });
       ik.box('wood', u + DW / 2, 0, z0 - 0.06, u + DW / 2 + 0.08, 3.5, z0 + 0.02, { color: C.bronze });
       flat('matte', u - DW / 2, z0 - 0.7, u + DW / 2, z0 + 1.0, 0.012, '#3a2a22', false);
-      doorway(k, u, z0 - 0.38, 0, 0);
+      doorway(k, u, z0 - 0.38, 0, 0, 2.9);
       exitSign(u, DSP + DR2 + 0.35, z0 + 0.02, 0);
     });
     // the bronze tablet on the north face, over the centre doorway
@@ -355,7 +358,7 @@ export function build(ik, ctx) {
     panel(GLOW, A.doorglass, xD - sd * 0.15, 1.4, 6.55, 0.55, 1.6, sd < 0 ? PI / 2 : -PI / 2, glowK(1.2));
     panel(GLOW, A.doorglass, xD - sd * 0.15, 1.4, 7.25, 0.55, 1.6, sd < 0 ? PI / 2 : -PI / 2, glowK(1.2));
     outside(xD + sd * 0.25, 6.9, sd < 0 ? PI / 2 : -PI / 2, 1.4, 0, 2.6);
-    doorway(sd < 0 ? 3 : 4, xD + sd * 0.05, 6.9, sd < 0 ? PI / 2 : -PI / 2, 0);
+    doorway(sd < 0 ? 3 : 4, xD + sd * 0.05, 6.9, sd < 0 ? PI / 2 : -PI / 2, 0, 2.3);
     // the stairs: three flights round a spine wall (A: west along z 4.4-5.9, B: back east along z 2.4-3.9, C: west over A)
     const xe = 15.4, xwl = 18.2, y1 = Y2 / 3, y2 = 2 * Y2 / 3;
     const fl = (za, zb, ya, yb, climbWest) => ik.stairs(Math.min(X(xe), X(xwl)), za, Math.max(X(xe), X(xwl)), zb, ya, yb, (climbWest ? sd < 0 : sd > 0) ? '-x' : '+x', { mat: { preset: 'terrazzo', color: '#cfc5b2' }, rail: false });
@@ -673,7 +676,7 @@ export function build(ik, ctx) {
     const X = (u) => sd * u, xo = 14.3;
     flat({ preset: 'terrazzo', color: C.terr }, X(10.6), 34.4, X(xo), 41.4, YPIT);
     // outer wall with the door; south and east walls
-    wall(X(xo), 34.9, X(xo), 41.4, YPIT, Y2, { t: 0.3, op: sd < 0 ? [{ at: 37.8 - 34.9, w: 1.6, y0: YPIT, y1: YPIT + 2.5 }] : [{ at: 41.4 - 39.4, w: 1.6, y0: YPIT, y1: YPIT + 2.5 }] });
+    wall(X(xo), 34.9, X(xo), 41.4, YPIT, Y2, { t: 0.3, op: [{ at: 37.8 - 34.9, w: 1.6, y0: YPIT, y1: YPIT + 2.5 }] });
     wall(X(xo), 41.4, X(10.6), 41.4, YPIT, Y2, { t: 0.3 });
     wall(X(10.6), 41.4, X(10.6), 36.0, YPIT, Y2, { t: 0.3 });
     const ry = sd < 0 ? PI / 2 : -PI / 2;
@@ -713,14 +716,20 @@ export function build(ik, ctx) {
       // the wall between 0209 and the corridor, with an opening
       wall(X(9.7), z0 - 0.15, X(9.7), zr, Y2, H2, { t: 0.25, op: [{ at: 1.7, w: 1.6, y1: Y2 + 2.5 }] });
       // rooms block (0210 / STAIR5 west, 0207 / 0205 east): closed, doors on 0209 and the corridor
-      ik.box(PL, Math.min(X(1.29), X(9.7)), Y2, zr, Math.max(X(1.29), X(9.7)), H2, 10.4, { color: C.cream, collide: [Y2, H2] });
-      if (sd < 0) { doorSet(-2.9, zr - 0.01, PI, 0.95, Y2, { plaque: '0210' }); doorSet(-7.3, zr - 0.01, PI, 0.95, Y2, {}); }
-      else { doorSet(3.2, zr - 0.01, PI, 0.95, Y2, { plaque: '0207' }); doorSet(9.69, 8.6, PI / 2, 0.95, Y2, { plaque: '0205' }); }
+      if (sd < 0) { ik.box(PL, -9.7, Y2, zr, -1.29, H2, 10.4, { color: C.cream, collide: [Y2, H2] }); doorSet(-2.9, zr - 0.01, PI, 0.95, Y2, { plaque: '0210' }); doorSet(-7.3, zr - 0.01, PI, 0.95, Y2, {}); }
+      else {
+        // 0207 is the projection booth (its door stands open); the rest of the block stays closed
+        ik.box(PL, 6.2, Y2, zr, 9.7, H2, 10.4, { color: C.cream, collide: [Y2, H2] });
+        wall(1.29, zr + 0.1, 6.2, zr + 0.1, Y2, H2, { t: 0.2, op: [{ at: 3.2 - 0.5 - 1.29, w: 1.0, y0: Y2, y1: Y2 + 2.3 }] });
+        wall(1.4, zr + 0.2, 1.4, 10.3, Y2, H2, { t: 0.22 });
+        flat({ preset: 'carpet', color: '#34343a' }, 1.5, zr, 6.2, 10.3, Y2);
+        doorSet(3.2, zr - 0.01, PI, 0.95, Y2, { plaque: '0207', open: true }); doorSet(9.69, 8.6, PI / 2, 0.95, Y2, { plaque: '0205' });
+      }
       // the opening from the corridor end onto the balcony
       for (const z of [2.5, 6.0, 9.0]) ik.lightPanel(X(11.9), H2, z, 0.6, 0.6, { k: 2.6 });
     }
     // the back wall of the balcony (south faces of the rooms) up to the north lunette
-    wall(-14.3, 10.4, 14.3, 10.4, Y2, YS + 1.0, { t: 0.25, op: [{ at: 1.4, w: 2.4, y0: Y2, y1: Y2 + 2.6 }, { at: 14.3 - 1.29, w: 2.58, y0: Y2, y1: Y2 + 2.6 }, { at: 28.6 - 1.4 - 2.4, w: 2.4, y0: Y2, y1: Y2 + 2.6 }] });
+    wall(-14.3, 10.4, 14.3, 10.4, Y2, YS + 1.0, { t: 0.25, op: [{ at: 1.4, w: 2.4, y0: Y2, y1: Y2 + 2.6 }, { at: 14.3 - 1.29, w: 2.58, y0: Y2, y1: Y2 + 2.6 }, { at: 14.3 + 3.0, w: 1.7, y0: Y2 + 1.2, y1: Y2 + 1.95 }, { at: 28.6 - 1.4 - 2.4, w: 2.4, y0: Y2, y1: Y2 + 2.6 }] });
     for (const x of [-12.9, 0, 12.9]) exitSign(x, Y2 + 2.95, 10.54, 0);
     for (const x of [-4.5, 4.5]) ik.lightPanel(x, H2, 4.6, 1.2, 0.6, { k: 2.6 });
     // a couple of benches in 0209
@@ -880,9 +889,9 @@ export function build(ik, ctx) {
   // ------------------------------------------------------------------ people and spots
   {
     const sAt2 = (x, z) => SEATS.reduce((b, s) => (Math.hypot(s[0] - x, s[1] - z) < Math.hypot(b[0] - x, b[1] - z) ? s : b), SEATS[0]);
-    const sit = (x, z, o = {}) => { const s = sAt2(x, z); ik.npc(s[0], s[1], { pose: o.pose || 'sit', ry: s[3], y: s[2], name: o.name, say: o.say, seed: o.seed }); return s; };
+    const sit = (x, z, o = {}) => { const s = sAt2(x, z); ik.npc(s[0], s[1], { pose: o.pose || 'sit', ry: s[3], y: s[2], name: o.name, say: o.say, seed: o.seed }); s.taken = true; return s; };
     const mid = sit(1.5, 24.0, { name: 'Maya', say: ['Foellinger fits a whole intro class. Get here early or it is the balcony for you.', 'The dome is better than the slides. Do not tell the professor.'] });
-    ik.spot('foellinger-seat', mid[0], mid[1] - 0.6, 'Take a seat', null, { y: mid[2] });
+    ik.spot('foellinger-seat', 0, mid[1] + 0.3, 'Take a seat', null, { y: mid[2], r: 1.0 });   // in the centre aisle beside her row
     sit(-4.2, 21.5); sit(5.6, 27.3, { pose: 'read' }); sit(-7.8, 26.0); sit(2.4, 18.5, { pose: 'read' }); sit(-1.8, 29.8);
     sit(0.8, 15.2, { name: 'Dev', say: ['Back row of the floor. Close to the door for the 10:50 sprint.', 'They say the balcony was added because the first acoustics were that bad. I just like the view.'] });
     // the balcony
@@ -890,10 +899,234 @@ export function build(ik, ctx) {
     sit(bp.x, bp.z); sit(-6.4, 14.4, { pose: 'read' }); sit(13.5, 24.0);
     ik.spot('foellinger-balcony', 0, VZ - VR - 0.75, 'Lean on the balcony rail', null, { y: YF });
     // the stage and lobby
-    ik.npc(3.25, 38.75, { pose: 'stand', ry: PI, y: YST, name: 'Professor', say: ['Recursion: to understand it, you first have to understand recursion.', 'Office hours after class, by the stage door. Bring questions, not just a laptop.'] });
+    ik.npc(0.4, 40.1, { pose: 'stand', ry: PI, y: YST, name: 'Professor', say: ['You want to guest-lecture? The lectern is yours. Seven hundred people, no pressure.', 'Recursion: to understand it, you first have to understand recursion.', 'The piano is tuned. The audience is not. Play something anyway.'] });
     ik.npc(-3.0, 6.0, { pose: 'walk', path: [[-11.5, 5.2], [11.5, 5.2], [11.5, 7.6], [-11.5, 7.6]], speed: 1.15 });
-    ik.npc(5.4, 4.4, { pose: 'stand', ry: -2.3, name: 'Usher', say: ['Doors to the floor are straight ahead. Balcony is up the stairs at either end.', 'No food in the hall, please. The seats are older than your grandparents.'] });
+    ik.npc(3.3, 3.5, { pose: 'stand', ry: -2.3, name: 'Usher', say: ['Doors to the floor are straight ahead. Balcony is up the stairs at either end.', 'No food in the hall, please. The seats are older than your grandparents.', 'The projection booth is upstairs, room 0207. If the door happens to be open, I did not see you.', 'Stand under the middle of the dome and clap once. Go on. Everybody does.'] });
     ik.npc(-12.0, 23.0, { pose: 'walk', path: [[-12.6, 17.5], [-15.8, 26.0], [-12.6, 33.5], [-15.8, 26.0]], speed: 1.0, y: -0.4 });
+  }
+
+  // ------------------------------------------------------------------ things to do: lecture to a full hall, the piano, the dome's echo,
+  // the wave from the balcony, a nap in the middle of the hall, movie night from the projection booth (0207)
+  {
+    const FX = new THREE.Group(); FX.name = 'foellinger-fx'; FX.position.set(TX, 0, TZ); ik.root.add(FX);
+    const toast = (g, a, b, ms = 5200) => { if (g && g.hud) g.hud.toast(a, b, ms); };
+    const snd = (g, fn) => { try { const a = g && g.activities && g.activities.audio; if (a) fn(a); } catch { /* silent */ } };
+    const once = (g, key, n, why) => { if (!I || I.flags[key]) return false; I.setFlag(key, true); try { if (g.fun && g.fun.award) g.fun.award(n, why); } catch { /* no points */ } return true; };
+    const SP = (id) => ik.spots.find(s => s.id === id);
+    const timers = new Set();
+    const later = (ms, fn) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); };
+    const applause = (g, n = 26, ms = 2200) => { for (let i = 0; i < n; i++) later(Math.random() * ms, () => snd(g, a => a.blip(1400 + Math.random() * 2600, 0.03, 'square', 0.025))); };
+    const laugh = (g) => { for (let i = 0; i < 9; i++) later(i * 70 + Math.random() * 60, () => snd(g, a => a.blip(420 + Math.random() * 380, 0.07, 'triangle', 0.035))); };
+
+    // ---- the audience: most seats taken (instanced: three draw calls for the whole hall)
+    const seatSpot = SP('foellinger-seat');
+    const people = SEATS.filter((s, i) => !s.taken && rnd() < (i < nBal ? 0.42 : 0.6) && Math.hypot(s[0] - seatSpot.x, s[1] - seatSpot.z) > 1.5);
+    const N = people.length, dummy = new THREE.Object3D(); dummy.rotation.order = 'YXZ';
+    const inst = (geo, rough) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: rough }), N); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = false; m.name = 'audience'; FX.add(m); return m; };
+    const gT = new THREE.SphereGeometry(0.25, 8, 5); gT.scale(0.92, 1.22, 0.6); gT.translate(0, 0.8, 0);
+    const gH = new THREE.SphereGeometry(0.105, 8, 6); gH.translate(0, 1.225, 0.02);
+    const gR = new THREE.SphereGeometry(0.114, 8, 4, 0, PI * 2, 0, PI * 0.56); gR.translate(0, 1.24, -0.006);
+    const torso = inst(gT, 0.9), head = inst(gH, 0.7), hair = inst(gR, 0.85);
+    const SHIRT = ['#1f2a44', '#d8d4ca', '#7a1f2b', '#2f5d3a', '#4a4f57', '#c9732e', '#31456b', '#8a8f94', '#e35205', '#13294b', '#b9a37a', '#5b3a5e'];
+    const SKIN = ['#f1c9a5', '#e0ac7e', '#c68b5e', '#a26a42', '#7a4a2c', '#f6d7bd'], HAIR = ['#1b1512', '#2e2018', '#5a3a22', '#8a6a3a', '#111111', '#3a2a1c'];
+    const col = new THREE.Color(), pick = (a) => a[Math.floor(rnd() * a.length)];
+    people.forEach((s, i) => { torso.setColorAt(i, col.set(pick(SHIRT))); head.setColorAt(i, col.set(pick(SKIN))); hair.setColorAt(i, col.set(pick(HAIR))); s.ph = rnd() * 6.283; s.ang = Math.atan2(s[1] - CZ, s[0] - CX); s.sc = 0.93 + rnd() * 0.12; });
+    let anim = null;                                   // { mode: 'bob' | 'wave' | 'ovation', t, dur }
+    const pose = () => {
+      const t = anim ? anim.t : 0, env = anim ? Math.max(0, Math.min(1, t * 3, (anim.dur - t) * 2)) : 0, mode = anim && anim.mode;
+      for (let i = 0; i < N; i++) {
+        const s = people[i]; let dy = 0, lean = 0;
+        if (mode === 'bob') { dy = 0.03 * Math.abs(Math.sin(t * 10 + s.ph)) * env; lean = 0.12 * Math.sin(t * 5 + s.ph) * env; }
+        else if (mode === 'wave') { const c = Math.cos(t * 3.4 - s.ang * 2); dy = 0.4 * Math.pow(Math.max(0, c), 3) * env; }
+        else if (mode === 'ovation') dy = (0.34 + 0.035 * Math.sin(t * 9 + s.ph)) * env;
+        dummy.position.set(s[0], s[2] + dy, s[1]); dummy.rotation.set(lean, s[3], 0); dummy.scale.setScalar(s.sc); dummy.updateMatrix();
+        torso.setMatrixAt(i, dummy.matrix); head.setMatrixAt(i, dummy.matrix); hair.setMatrixAt(i, dummy.matrix);
+      }
+      torso.instanceMatrix.needsUpdate = head.instanceMatrix.needsUpdate = hair.instanceMatrix.needsUpdate = true;
+    };
+    pose();
+    const react = (mode, dur) => { anim = { mode, t: 0, dur }; };
+
+    // ---- the big screen: your slides, or the film from the booth
+    const cvS = document.createElement('canvas'); cvS.width = 768; cvS.height = 450; const gs = cvS.getContext('2d');
+    const txS = new THREE.CanvasTexture(cvS); txS.colorSpace = THREE.SRGBColorSpace; txS.anisotropy = 4;
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(9.4, 5.5), new THREE.MeshBasicMaterial({ map: txS, color: hc('#ffffff', 0.95) }));
+    scr.position.set(0, 3.75, 43.56); scr.rotation.y = PI; scr.visible = false; scr.name = 'foellinger-screen'; FX.add(scr);
+    const SL = [
+      ['ILLINI 101', ['Guest lecturer: you', 'Press E for the next slide', 'Relax. They can only smell a little fear.']],
+      ['Rule 1: The squirrels were here first', ['They own the Quad. You are a guest.', 'An acorn is a binding contract.', 'Never negotiate with the big one by the Union.']],
+      ['Rule 2: The wind is a required course', ['South Quad in February: 3 credit hours', 'Umbrellas are single-use items here', 'Attendance is mandatory and involuntary']],
+      ['Rule 3: Green Street at 11:50', ['Everyone is late to the same lunch', 'The crosswalk is a suggestion with paint on it', 'Walk fast. Order faster.']],
+      ['Rule 4: Find your room before day one', ['There are two Siebel Centers. Guess which.', 'Altgeld room numbers are a logic puzzle', 'Foellinger has 1,369 seats and one good one']],
+      ['Any questions?', ['No?', 'Class dismissed.', 'I-L-L . . .']],
+    ];
+    const REACT = ['Seven hundred people look up from their laptops. Terrifying.', 'A ripple of laughter. Somebody in row ten writes it down.', 'Knowing groans from everyone who has crossed the South Quad in February.', 'Applause from the people who were late today.', 'The first-years take notes. The seniors nod slowly.', 'The whole hall answers: ". . . I-N-I!" Then a standing ovation.'];
+    const drawSlide = (i) => {
+      const [title, lines] = SL[i], w = cvS.width, h = cvS.height;
+      gs.fillStyle = '#ffffff'; gs.fillRect(0, 0, w, h); gs.fillStyle = '#13294b'; gs.fillRect(0, 0, w, 86); gs.fillStyle = '#ff5f05'; gs.fillRect(0, 86, w, 9);
+      T(gs, title, 30, 46, 44, '#fff', 800, 'left', F, w - 60);
+      lines.forEach((ln, k) => T(gs, '•  ' + ln, 48, 160 + k * 78, i === SL.length - 1 ? 46 : 34, '#1b1b1b', i === SL.length - 1 ? 800 : 500, 'left', F, w - 96));
+      T(gs, `${i + 1} / ${SL.length}`, w - 24, h - 24, 20, '#8a8f94', 600, 'right');
+      txS.needsUpdate = true;
+    };
+    const drawFilm = (t) => {
+      const w = cvS.width, h = cvS.height, cx = w / 2, cy = h / 2;
+      if (t < 5) {                                                    // the countdown leader
+        gs.fillStyle = '#d9d2bf'; gs.fillRect(0, 0, w, h); gs.strokeStyle = '#2a2622'; gs.lineWidth = 4;
+        gs.beginPath(); gs.moveTo(cx, 0); gs.lineTo(cx, h); gs.moveTo(0, cy); gs.lineTo(w, cy); gs.stroke();
+        for (const r of [150, 185]) { gs.beginPath(); gs.arc(cx, cy, r, 0, PI * 2); gs.stroke(); }
+        gs.fillStyle = 'rgba(40,36,30,0.28)'; gs.beginPath(); gs.moveTo(cx, cy); gs.arc(cx, cy, 185, -PI / 2, -PI / 2 + (t % 1) * PI * 2); gs.fill();
+        T(gs, String(5 - Math.floor(t)), cx, cy + 8, 230, '#1b1814', 800, 'center');
+      } else {
+        const u = (t - 5) % 16;
+        gs.fillStyle = '#12100e'; gs.fillRect(0, 0, w, h);
+        if (u < 3.5) { T(gs, 'ILLINI MOVIE NIGHT', cx, cy - 30, 62, '#efe6cf', 800, 'center', 'Georgia, serif', w - 80); T(gs, 'presents', cx, cy + 50, 34, '#c9bfa6', 500, 'center', 'Georgia, serif'); }
+        else if (u < 7.5) { T(gs, 'THE SQUIRREL WHO', cx, cy - 46, 58, '#efe6cf', 800, 'center', 'Georgia, serif', w - 80); T(gs, 'STOLE HOMECOMING', cx, cy + 30, 58, '#efe6cf', 800, 'center', 'Georgia, serif', w - 80); T(gs, 'a silent picture in one reel', cx, cy + 110, 24, '#c9bfa6', 500, 'center', 'Georgia, serif'); }
+        else {                                                        // the chase across the Quad
+          const k = (u - 7.5) / 8.5, gy = h * 0.78;
+          gs.fillStyle = '#bdb6a2'; gs.fillRect(0, 0, w, gy); gs.fillStyle = '#6f6a5c'; gs.fillRect(0, gy, w, h - gy);
+          gs.fillStyle = '#8f8976'; for (let i = 0; i < 5; i++) { const x = ((i * 190 - k * 520) % (w + 200) + w + 200) % (w + 200) - 100; gs.fillRect(x - 6, gy - 150, 12, 150); gs.beginPath(); gs.arc(x, gy - 170, 62, 0, PI * 2); gs.fill(); }
+          const sx = w * (0.15 + 0.6 * k), hop = Math.abs(Math.sin(t * 9)) * 26, sy = gy - 26 - hop;
+          gs.fillStyle = '#2a2622'; gs.beginPath(); gs.ellipse(sx, sy, 34, 20, 0, 0, PI * 2); gs.fill(); gs.beginPath(); gs.arc(sx + 34, sy - 14, 14, 0, PI * 2); gs.fill();
+          gs.beginPath(); gs.ellipse(sx - 40, sy - 26, 16, 34, -0.5, 0, PI * 2); gs.fill();
+          gs.fillStyle = '#efe6cf'; gs.beginPath(); gs.arc(sx + 54, sy - 4, 9, 0, PI * 2); gs.fill();
+          const px = sx - 210 - 30 * Math.sin(t * 2);                 // the marching band, in pursuit
+          gs.fillStyle = '#2a2622'; for (let i = 0; i < 3; i++) { const bx = px - i * 46, by = gy - 4 - Math.abs(Math.sin(t * 8 + i)) * 8; gs.fillRect(bx - 9, by - 70, 18, 46); gs.beginPath(); gs.arc(bx, by - 82, 11, 0, PI * 2); gs.fill(); gs.fillRect(bx - 8, by - 26, 6, 26); gs.fillRect(bx + 2, by - 26, 6, 26); gs.fillRect(bx - 6, by - 106, 12, 14); }
+        }
+        for (let i = 0; i < 5; i++) { gs.fillStyle = `rgba(255,250,235,${0.05 + Math.random() * 0.1})`; gs.fillRect(Math.random() * w, 0, 1.5, h); }
+      }
+      txS.needsUpdate = true;
+    };
+
+    // ---- the stage: guest lecture (E = next slide; the hall reacts)
+    let lec = -1, movie = false, filmT = 0, filmAcc = 0;
+    const stage = SP('foellinger-stage');
+    stage.onInteract = (g, s) => {
+      if (movie) { toast(g, 'Foellinger Auditorium', 'A film is running. Lecturing over it would be rude, even here.', 3200); return; }
+      lec++;
+      if (lec >= SL.length) { lec = -1; scr.visible = false; s.label = 'Step up to the lectern'; toast(g, 'Foellinger Auditorium', 'You gather your notes. The next class is already filing in.', 3200); return; }
+      scr.visible = true; drawSlide(lec); s.label = lec < SL.length - 1 ? 'Next slide' : 'Take a bow';
+      toast(g, SL[lec][0], REACT[lec], 4600);
+      if (lec === SL.length - 1) { react('ovation', 6); applause(g, 60, 4500); snd(g, a => a.success()); if (!once(g, 'foellinger-lecture', 15, 'Guest lecture at Foellinger')) try { g.fun.award(2, 'Encore lecture', { quiet: true }); } catch { /* no points */ } }
+      else if (lec === 0) react('bob', 1.6);
+      else { react(lec % 2 ? 'bob' : 'wave', lec % 2 ? 2.4 : 3.2); if (lec % 2) laugh(g); else applause(g, 16, 1500); }
+    };
+
+    // ---- the grand piano, stage left (E = the next note; finish the phrase for applause)
+    {
+      const xk = -4.2, zs = 41.5, top = YST + 1.0, BLK = { preset: 'plastic', rough: 0.18, color: '#0d0d10' };
+      const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(2.1, 0); sh.lineTo(2.1, 0.5); sh.bezierCurveTo(2.1, 0.95, 1.25, 0.72, 0.98, 1.1); sh.bezierCurveTo(0.8, 1.32, 0.45, 1.45, 0, 1.45); sh.closePath();
+      const body = new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: false, curveSegments: 8 }); body.rotateX(PI / 2); body.rotateY(PI);
+      ik.geo(BLK, body, xk, top, zs);
+      const lid = new THREE.ExtrudeGeometry(sh, { depth: 0.025, bevelEnabled: false, curveSegments: 8 }); lid.rotateX(PI / 2); lid.rotateY(PI); lid.rotateX(0.42);
+      ik.geo(BLK, lid, xk, top + 0.035, zs);
+      ik.tube('metal', [xk - 0.9, top, zs - 1.2], [xk - 0.9, top + 0.5, zs - 1.18], 0.012, 5);
+      ik.box(BLK, xk, YST + 0.62, zs - 1.43, xk + 0.24, YST + 0.72, zs - 0.02, { color: '#0d0d10' });
+      ik.box('plastic', xk + 0.02, YST + 0.72, zs - 1.39, xk + 0.2, YST + 0.735, zs - 0.06, { color: '#f4f1e8' });
+      for (let k = 0; k < 30; k++) if (![2, 6].includes(k % 7)) ik.box('plastic', xk + 0.02, YST + 0.735, zs - 1.37 + k * 0.0443, xk + 0.13, YST + 0.75, zs - 1.37 + k * 0.0443 + 0.022, { color: '#101012' });
+      ik.box(BLK, xk - 0.02, top - 0.02, zs - 1.2, xk + 0.02, top + 0.28, zs - 0.25, { color: '#0d0d10' });
+      for (const [x, z] of [[xk - 0.12, zs - 0.12], [xk - 0.12, zs - 1.33], [xk - 1.9, zs - 0.3]]) { ik.cyl(BLK, x, YST + 0.06, z, 0.055, 0.04, 0.64, { seg: 10, color: '#0d0d10' }); ik.cyl('metal', x, YST, z, 0.03, 0.03, 0.06, { seg: 8, color: C.brass }); }
+      ik.box(BLK, xk - 0.25, YST + 0.02, zs - 0.82, xk - 0.15, YST + 0.7, zs - 0.62, { color: '#0d0d10' });
+      ik.box('leather', xk + 0.42, YST + 0.42, zs - 1.1, xk + 0.82, YST + 0.5, zs - 0.34, { color: '#1a1a1c' });
+      for (const z of [zs - 1.05, zs - 0.39]) ik.box(BLK, xk + 0.46, YST, z - 0.03, xk + 0.78, YST + 0.42, z + 0.03, { color: '#0d0d10' });
+      ik.solidBox(xk - 2.12, zs - 1.47, xk + 0.26, zs + 0.02, YST, YST + 1.2); ik.solidBox(xk + 0.42, zs - 1.1, xk + 0.82, zs - 0.34, YST, YST + 0.5);
+      const NOTE = { C: 261.63, D: 293.66, E: 329.63, F: 349.23, G: 392.0 }, TUNE = 'EEFGGFEDCCDEEDD'.split(''), TUNE2 = 'EEFGGFEDCCDEDCC'.split('');
+      let pn = 0, half = 0;
+      ik.spot('foellinger-piano', xk + 1.15, zs - 0.72, 'Play the piano', (g, s) => {
+        const tune = half ? TUNE2 : TUNE, f = NOTE[tune[pn]];
+        snd(g, a => { a.blip(f, 0.7, 'triangle', 0.2); a.blip(f * 2, 0.35, 'sine', 0.05); });
+        pn++; s.label = `Play the next note (${pn}/${tune.length})`;
+        if (pn >= tune.length) {
+          pn = 0; half = 1 - half; s.label = 'Play the piano';
+          if (half) toast(g, 'Ode to Joy', 'The first phrase rings round the dome. A few heads turn. Keep going: the answer is eight bars away.', 4200);
+          else { toast(g, 'Ode to Joy', 'Beethoven, on a Steinway-sized budget. The hall applauds; someone shouts for the fight song.', 5200); react('ovation', 4); applause(g, 40, 3000); once(g, 'foellinger-piano', 10, 'Played the Foellinger piano'); }
+        }
+      }, { y: YST, r: 1.05 });
+    }
+
+    // ---- the dome: clap once under the middle of it
+    SP('foellinger-dome').label = 'Clap under the dome';
+    SP('foellinger-dome').onInteract = (g) => {
+      if (g.rig) g.rig.pitch = -0.48;
+      [0, 330, 640, 930, 1200].forEach((ms, k) => later(ms, () => snd(g, a => { a.blip(2100 - k * 90, 0.035, 'square', 0.16 / (1 + k * 1.4)); a.blip(900, 0.05, 'triangle', 0.1 / (1 + k * 1.4)); })));
+      toast(g, 'The dome', 'Clap . . . clap . . . clap. When the Auditorium opened in 1907 the echo was so bad that physics professor F. R. Watson spent years studying it. The hall got better. The echo never quite left.', 7500);
+      react('bob', 1.8); once(g, 'foellinger-echo', 5, 'Woke the echo in Foellinger');
+    };
+    // ---- the balcony rail: start the wave
+    SP('foellinger-balcony').label = 'Start the wave from the balcony';
+    SP('foellinger-balcony').onInteract = (g) => {
+      if (anim && anim.mode === 'wave') return;
+      react('wave', 7.4); applause(g, 30, 6000);
+      toast(g, 'The wave', 'You throw your arms up. Row by row the whole horseshoe follows, twice round under the dome. The professor waits it out.', 5600);
+      once(g, 'foellinger-wave', 5, 'Started the wave in Foellinger');
+    };
+    // ---- a seat in the middle of the hall: the 9 am lecture nap
+    let nap = 0;
+    seatSpot.onInteract = (g) => { if (nap > 0) return; nap = 4.2; toast(g, 'Take a seat', 'The seat is older than the state highway system and twice as comfortable. Your eyes close for one second . . .', 3600);
+      later(4300, () => { toast(g, 'Good morning', movie ? 'You wake up as the squirrel gets away. You will never know how it started.' : 'You wake up 50 minutes later. The slide number went from 4 to 31. Everyone is packing up.', 5000); once(g, 'foellinger-nap', 3, 'Napped through a Foellinger lecture'); }); };
+    SP('foellinger-lobby').onInteract = (g) => toast(g, 'The Auditorium', 'Designed by Clarence H. Blackall, class of 1877, and opened in 1907. Rebuilt inside and renamed in 1985 for Helene Foellinger, whose gift paid for it. The tablet over the door is older than both names.', 7500);
+    SP('foellinger-upper-lobby').onInteract = (g) => toast(g, 'Upper lobby', 'Balcony straight ahead: 645 seats and the best look at the dome. Room 0207, on the left, is the projection booth. Its door is open today.', 6000);
+
+    // ---- the projection booth (0207): movie night
+    {
+      const px = 3.85, pz = 9.45, y = Y2;
+      ik.box('metal', px - 0.28, y, pz - 0.28, px + 0.28, y + 1.22, pz + 0.28, { color: '#2e3136', collide: [y, y + 1.3] });
+      ik.box('metal', px - 0.24, y + 1.22, pz - 0.5, px + 0.24, y + 1.82, pz + 0.5, { color: '#4a4f57' });
+      ik.geo('metal', new THREE.CylinderGeometry(0.1, 0.12, 0.34, 14), px, y + 1.56, pz + 0.66, { rx: PI / 2, color: '#1c1d20' });
+      ik.geo('glow', new THREE.CircleGeometry(0.085, 14), px, y + 1.56, pz + 0.835, { color: hc('#dfe9ff', 2.6) });
+      ik.box('glow', px - 0.245, y + 1.4, pz - 0.2, px - 0.24, y + 1.5, pz + 0.1, { color: hc('#ff5f05', 1.6) });
+      ik.table(2.25, 9.75, 1.2, 0.6, { y, top: 'wood', topColor: '#3a2c20', leg: 'metal' });
+      ik.box('plastic', 1.8, y + 0.74, 9.55, 2.7, y + 0.8, 9.95, { color: '#1b1c1f' });
+      for (let k = 0; k < 6; k++) ik.box('glow', 1.86 + k * 0.14, y + 0.8, 9.62, 1.94 + k * 0.14, y + 0.815, 9.7, { color: hc(['#ff5f05', '#7fd0ff', '#ffe58a'][k % 3], 1.5) });
+      ik.stool(2.25, 9.1, { y, h: 0.6 });
+      for (let k = 0; k < 5; k++) ik.cyl('metal', 5.6, y + k * 0.06, 7.6 + (k % 2) * 0.05, 0.3, 0.3, 0.05, { seg: 16, color: k % 2 ? '#8a8f94' : '#6d7278' });
+      ik.solidBox(5.25, 7.25, 5.95, 7.95, y, y + 0.4);
+      ik.lightPanel(3.7, 9.8, 8.6, 1.2, 0.6, { k: 2.4 });
+      ik.text('PROJECTION BOOTH', 3.2, y + 2.6, 6.86, { w: 1.3, h: 0.17, ry: PI, bg: '#1f2f4f', fg: '#f2ead6', px: 64 });
+      ik.text('', 1.53, y + 1.65, 8.5, { w: 1.0, h: 1.35, ry: PI / 2, bg: '#efe6cf', lines: [''], px: 384, draw: (g, w, h) => {
+        g.fillStyle = '#12100e'; g.fillRect(w * 0.05, h * 0.04, w * 0.9, h * 0.92); g.textAlign = 'center';
+        g.fillStyle = '#efe6cf'; g.font = `800 ${h * 0.07}px Georgia, serif`; g.fillText('ILLINI MOVIE NIGHT', w / 2, h * 0.14);
+        g.fillStyle = '#ff5f05'; g.font = `800 ${h * 0.085}px Georgia, serif`; g.fillText('THE SQUIRREL', w / 2, h * 0.3); g.fillText('WHO STOLE', w / 2, h * 0.39); g.fillText('HOMECOMING', w / 2, h * 0.48);
+        g.fillStyle = '#efe6cf'; g.beginPath(); g.ellipse(w * 0.46, h * 0.68, w * 0.16, h * 0.07, 0, 0, 7); g.fill(); g.beginPath(); g.arc(w * 0.64, h * 0.63, w * 0.07, 0, 7); g.fill(); g.beginPath(); g.ellipse(w * 0.28, h * 0.6, w * 0.07, h * 0.12, -0.5, 0, 7); g.fill();
+        g.font = `500 ${h * 0.045}px Georgia, serif`; g.fillText('One reel. No refunds. Free.', w / 2, h * 0.88);
+      } });
+      // the reels (they turn while the film runs) and the beam through the port
+      const reelM = new THREE.MeshStandardMaterial({ color: '#8f949a', metalness: 0.7, roughness: 0.4 }), reels = [];
+      for (const dz of [-0.36, 0.36]) {
+        const r = new THREE.Group(); r.position.set(px, y + 2.12, pz + dz);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.27, 0.025, 6, 20), reelM); rim.rotation.y = PI / 2; r.add(rim);
+        for (let k = 0; k < 3; k++) { const sp2 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.52, 0.04), reelM); sp2.rotation.x = k * PI / 3; r.add(sp2); }
+        const film = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.035, 16), new THREE.MeshStandardMaterial({ color: '#1a1512', roughness: 0.5 })); film.rotation.z = PI / 2; r.add(film);
+        FX.add(r); reels.push(r);
+      }
+      ik.box('metal', px - 0.03, y + 1.82, pz - 0.4, px + 0.03, y + 2.14, pz - 0.32, { color: '#4a4f57' }); ik.box('metal', px - 0.03, y + 1.82, pz + 0.32, px + 0.03, y + 2.14, pz + 0.4, { color: '#4a4f57' });
+      const ap = [px, y + 1.56, 10.3], cs = [[-4.7, 1.0, 43.5], [4.7, 1.0, 43.5], [4.7, 6.5, 43.5], [-4.7, 6.5, 43.5]], v = [];
+      for (let k = 0; k < 4; k++) v.push(...ap, ...cs[k], ...cs[(k + 1) % 4]);
+      const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+      const beam = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ color: '#cfe0ff', transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      beam.visible = false; beam.frustumCulled = false; beam.renderOrder = 4; FX.add(beam);
+      ik.spot('foellinger-booth', px - 0.2, 8.55, 'Run the projector', (g, s) => {
+        movie = !movie; beam.visible = movie; filmT = 0; filmAcc = 1;
+        snd(g, a => { a.thud(); a.blip(movie ? 520 : 300, 0.2, 'triangle', 0.12); });
+        if (movie) { lec = -1; stage.label = 'Step up to the lectern'; const ss = I && I.inside && I.inside.it.spotsW.find(q => q.id === 'foellinger-stage'); if (ss) ss.label = stage.label; scr.visible = true; s.label = 'Stop the film (house lights up)'; react('bob', 2.4); applause(g, 30, 2200);
+          toast(g, 'Movie night', 'The house lights sink, the reels catch, and a beam of dust and light crosses the whole hall. Go and watch from the balcony.', 6000); once(g, 'foellinger-movie', 10, 'Ran the Foellinger projector'); }
+        else { scr.visible = false; s.label = 'Run the projector'; toast(g, 'Projection booth', 'House lights up. Somewhere below, seven hundred people remember they have homework.', 4200); }
+      }, { y, r: 1.3 });
+      ik.onUpdate((dt) => { if (movie) for (const r of reels) r.rotation.x += dt * 4.2; });
+    }
+
+    // ---- per frame: the crowd, the film, the house lights
+    let houseK = 1;
+    ik.onUpdate((dt, t, g) => {
+      if (anim) { anim.t += dt; if (anim.t >= anim.dur) anim = null; pose(); }
+      if (movie) { filmT += dt; filmAcc += dt; if (filmAcc > 0.11) { filmAcc = 0; drawFilm(filmT); } }
+      if (nap > 0) nap -= dt;
+      const napK = nap > 0 ? 0.12 + 0.88 * Math.min(1, Math.abs(nap - 2.1) / 2.1) ** 2 : 1;
+      houseK += ((movie ? 0.5 : 1) - houseK) * Math.min(1, dt * 1.6);
+      ik.exposure = houseK * napK; if (g && g.renderer) g.renderer.toneMappingExposure = ik.exposure;
+      scr.material.color.setScalar(Math.min(2.2, 0.95 / houseK));
+    });
+    if (I && I.on) I.on('exit', () => { for (const t of timers) clearTimeout(t); timers.clear(); });
   }
 
   // ------------------------------------------------------------------ exits, door locals, atlas, then into the kit's local frame

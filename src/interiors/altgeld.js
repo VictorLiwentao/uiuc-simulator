@@ -608,7 +608,7 @@ export function build(ik, ctx) {
   };
   chandelier(0, 4.4, 1.6, HALL); chandelier(0, 7.6, 5.4, HALL);
   ik.light(0, 6.2, 4.2, { color: '#ffe4bd', k: 8, dist: 16 });
-  ik.npc(-2.4, 2.2, { y: 0, ry: PI * 0.75, pose: 'stand', seed: 901, name: 'Student', say: ['Up the stairs for the Math Library, down for the classrooms. Everybody gets lost once.', 'Heard there’s a Dairy Queen in the basement. Nobody I know has found it.', 'They play the chimes most days. You can hear them all over the Quad.'] });
+  ik.npc(-2.4, 2.2, { y: 0, ry: PI * 0.75, pose: 'stand', seed: 901, name: 'Student', say: ['Up the stairs for the Math Library, down for the classrooms. Everybody gets lost once.', 'The chime tower is off the hall upstairs: climb the timber stair and you can ring the bells yourself.', 'Heard there’s a Dairy Queen in the basement. Nobody I know has found it.', 'They play the chimes most days. You can hear them all over the Quad.'] });
 
   // ============================================================== 01: the ground floor (-1.5)
   const C1 = 2.6;                              // its ceiling (under the library floor's slab)
@@ -773,20 +773,42 @@ export function build(ik, ctx) {
     }
     // the end of the corridor: an unremarkable door... or the Dairy Queen
     const dx = -4.8;
-    W('brick', -5.9, zEnd + 0.1, -3.7, zEnd + 0.1, B, bt, PAINT, dq ? [{ at: 0.6, w: 1.0, y0: B, y1: B + 2.1 }] : [], { thick: 0.2 });
+    W('brick', -5.9, zEnd + 0.1, -3.7, zEnd + 0.1, B, bt, PAINT, [{ at: 0.6, w: 1.0, y0: B, y1: B + 2.1 }], { thick: 0.2 });
     for (const sd of [-1, 1]) ik.box('metal', dx + sd * 0.5, B, zEnd - 0.04, dx + sd * 0.58, B + 2.22, zEnd, { color: '#4a4c48' });
     ik.box('metal', dx - 0.58, B + 2.12, zEnd - 0.04, dx + 0.58, B + 2.22, zEnd, { color: '#4a4c48' });
-    if (!dq) {
-      ik.box('metal', dx - 0.5, B, zEnd - 0.03, dx + 0.5, B + 2.12, zEnd, { color: '#4a4c48' });
-      ik.box('metal', dx - 0.48, B + 0.02, zEnd - 0.07, dx + 0.48, B + 2.12, zEnd - 0.03, { color: '#6c6e66' });
-      ik.box('chrome', dx + 0.3, B + 1.0, zEnd - 0.12, dx + 0.4, B + 1.06, zEnd - 0.07, { color: '#9a9a9a' });
+    // The door itself: shut and locked until the flag 'altgeld-dq' is set (by a mission, or by the right knock: three,
+    // one, four; the hollow book on the gallery ladder says so). It opens at once, without a rebuild.
+    {
+      const hinge = new THREE.Group(); hinge.position.set(dx - 0.5, B, zEnd - 0.03); hinge.name = 'dq-door';
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.0, 2.1, 0.05), new THREE.MeshStandardMaterial({ color: '#6c6e66', metalness: 0.5, roughness: 0.55 })); leaf.position.set(0.5, 1.06, 0); hinge.add(leaf);
+      const knob = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.12), new THREE.MeshStandardMaterial({ color: '#9a9a9a', metalness: 0.9, roughness: 0.3 })); knob.position.set(0.85, 1.03, -0.05); hinge.add(knob);
+      ik.root.add(hinge);
+      const solidAt = ik.solids.length; ik.solidBox(dx - 0.6, zEnd - 0.22, dx + 0.6, zEnd + 0.3, B, B + 2.2);
       ik.box('glow', dx - 0.46, B + 0.004, zEnd - 0.09, dx + 0.46, B + 0.014, zEnd - 0.0, { color: glowC('#ffe9c8', 2.4) });   // light under the door
       ik.light(dx, B + 2.0, 34.6, { color: '#ffcf96', k: 2.2, dist: 8 });
-      ik.spot('altgeld-dq-door', dx, zEnd - 0.9, 'A locked door', (g) => toast(g, 'Locked', 'A faint hum, and... is that vanilla?'), { y: B, r: 1.4 });
-    } else {
-      ik.box('metal', dx - 0.5, B + 0.02, zEnd - 0.95, dx - 0.46, B + 2.12, zEnd - 0.05, { color: '#6c6e66' });
-      shifted(-0.2, 0, dairyQueen);
+      const IN = ctx.interiors, snd = (g, fn) => { try { const a = g && g.activities && g.activities.audio; if (a) fn(a); } catch { /* silent */ } };
+      const HINT = ['From inside, muffled: "Wrong number."', 'A voice through the door: "Not even close. Think irrational."', 'The voice again: "It goes on forever, and it is delicious."', 'A sigh from inside. "The library keeps the answer on its top shelf. Bring a ladder."'];
+      let knocks = [], shake = 0, tries = 0, sp = null, ang = flags['altgeld-dq'] ? 1.55 : 0;
+      ik.spot('altgeld-dq-door', dx, zEnd - 0.9, 'A locked door', (g, s) => {
+        if (flags['altgeld-dq']) { toast(g, 'Dairy Queen', 'The door stands open. Vanilla, hot fudge, and a faint smell of chalk.'); return; }
+        if (!knocks.length && !tries) toast(g, 'Locked', 'A faint hum, and . . . is that vanilla? You knock. It sounds as if it wants a particular knock.', 4200);
+        knocks.push(performance.now()); shake = 1; sp = s; s.label = 'Knock again'; snd(g, a => a.thud());
+      }, { y: B, r: 1.4 });
+      ik.onUpdate((dt, t, g, it) => {
+        const open = !!flags['altgeld-dq'];
+        ang += ((open ? 1.55 : 0) - ang) * Math.min(1, dt * 3); shake *= Math.exp(-dt * 9); hinge.rotation.y = ang + shake * 0.025 * Math.sin(t * 70);
+        const p = it && it.coll && it.coll.polys[solidAt]; if (p) { if (p.h0 === undefined) p.h0 = p.h; p.h = open ? -99 : p.h0; }
+        if (!knocks.length || performance.now() - knocks[knocks.length - 1] < 2100) return;
+        const groups = [1]; for (let i = 1; i < knocks.length; i++) { if (knocks[i] - knocks[i - 1] > 800) groups.push(1); else groups[groups.length - 1]++; }
+        knocks = []; if (sp) sp.label = 'Knock on the locked door';
+        if (groups.join() === '3,1,4') {
+          if (IN) IN.setFlag('altgeld-dq', true); snd(g, a => a.success());
+          toast(g, 'Three. One. Four.', 'A bolt slides. The door swings open on red vinyl, soft-serve machines and a neon OPEN sign. The legend was real all along.', 7000);
+          try { if (g.fun && g.fun.award) g.fun.award(20, 'Found the Altgeld Dairy Queen'); } catch { /* no points */ }
+        } else { toast(g, 'Knock, knock', `You knocked ${groups.join(', then ')}. ` + HINT[tries++ % HINT.length], 4600); }
+      });
     }
+    shifted(-0.2, 0, dairyQueen);
     // the flickering bulb (its own small mesh, so it can blink)
     const fl = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color: glowC('#ffcf88', 4.2) }));
     fl.position.set(-4.3, bt - 0.21, 32.4); ik.root.add(fl); ik.textMeshes.push(fl);
@@ -1165,18 +1187,20 @@ export function build(ik, ctx) {
     W('plaster', x1 + 0.1, z0, x1 + 0.1, z1 + 0.1, ys, top, '#e3dcc8');
     ik.box('wood', x0 - 0.0, ys + 0.75, 25.2, x0 + 0.06, ys + 2.45, 36.8, { color: '#7a5a3a' });
     cplane(ik, chalkboard(11.4, 1.6, (g, Wd, Hh, f) => {
-      g.fillStyle = '#f4f2ea'; g.font = f(Hh * 0.1, 600); g.textAlign = 'left'; g.fillText('MATH 221   Calculus I', Wd * 0.02, Hh * 0.12);
-      g.font = f(Hh * 0.085); g.fillText('Definition.  f′(a) = lim  (f(a+h) − f(a)) / h', Wd * 0.02, Hh * 0.32); g.fillText('h→0', Wd * 0.2, Hh * 0.42);
-      g.fillText('Chain rule:  (f ∘ g)′(x) = f′(g(x)) · g′(x)', Wd * 0.02, Hh * 0.6);
-      g.fillStyle = '#ffe58a'; g.fillText('d/dx sin(x²) = 2x cos(x²)', Wd * 0.02, Hh * 0.8);
-      g.strokeStyle = '#f4f2ea'; g.lineWidth = 3; g.beginPath(); g.moveTo(Wd * 0.55, Hh * 0.9); g.lineTo(Wd * 0.55, Hh * 0.1); g.moveTo(Wd * 0.52, Hh * 0.75); g.lineTo(Wd * 0.95, Hh * 0.75); g.stroke();
-      g.strokeStyle = '#9fd3ff'; g.beginPath(); for (let i = 0; i <= 60; i++) { const u = i / 60, X = Wd * (0.56 + u * 0.38), Y = Hh * (0.75 - 0.55 * Math.sin(u * 3.0) * (0.6 + 0.4 * u)); if (i) g.lineTo(X, Y); else g.moveTo(X, Y); } g.stroke();
-      g.strokeStyle = '#ffb3b3'; g.beginPath(); g.moveTo(Wd * 0.62, Hh * 0.36); g.lineTo(Wd * 0.82, Hh * 0.18); g.stroke();
-      g.fillStyle = '#ffb3b3'; g.fillText('tangent line', Wd * 0.8, Hh * 0.3);
+      const EQ = ['Let  a = b', 'a² = ab', 'a² − b² = ab − b²', '(a + b)(a − b) = b(a − b)', 'a + b = b', '2b = b,  so  2 = 1  ∎'], WHY = ['(given)', '(multiply by a)', '(subtract b²)', '(factor both sides)', '(divide by a − b)', '(because a = b)'], pw = Wd / 6;
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      for (let k = 0; k < 6; k++) {
+        const cx = (k + 0.5) * pw;
+        if (k) { g.strokeStyle = 'rgba(244,242,234,0.22)'; g.lineWidth = 2; g.beginPath(); g.moveTo(k * pw, Hh * 0.08); g.lineTo(k * pw, Hh * 0.8); g.stroke(); }
+        g.fillStyle = '#ffe58a'; g.font = f(Hh * 0.12, 700); g.fillText('Step ' + (k + 1), cx, Hh * 0.13);
+        g.fillStyle = '#f4f2ea'; g.font = f(Hh * 0.15, 600); g.fillText(EQ[k], cx, Hh * 0.42, pw * 0.9);
+        g.fillStyle = '#9fd3ff'; g.font = f(Hh * 0.1); g.fillText(WHY[k], cx, Hh * 0.66, pw * 0.9);
+      }
+      g.fillStyle = '#ffb3b3'; g.font = f(Hh * 0.1, 600); g.textAlign = 'left'; g.fillText('MATH 347   Theorem: 1 = 2.   One of these steps is illegal. Walk up to it and circle it.', Wd * 0.01, Hh * 0.9, Wd * 0.98);
     }), x0 + 0.065, ys + 1.6, 31.0, 11.4, 1.6, { ry: PI / 2, name: 'chalkboard 314', rough: 0.9 });
     ik.box('wood', x0 + 0.06, ys + 0.76, 25.3, x0 + 0.16, ys + 0.8, 36.7, { color: '#6b4a2c' });
     ik.box('wood', -6.0, ys, 29.8, -5.2, ys + 1.1, 31.2, { color: '#6b4a2c', collide: true });
-    ik.npc(-6.6, 33.0, { y: ys, ry: PI / 2, pose: 'stand', name: 'Lecturer', seed: 744, say: ['The derivative is a limit. Write that down twice.', 'If you can’t see the board from the back, sit closer. The back row is for napping.'] });
+    ik.npc(-6.5, 23.9, { y: ys, ry: PI / 2, pose: 'stand', name: 'Lecturer', seed: 744, say: ['Theorem: one equals two. The proof is on the board. One step is illegal: walk up to it and circle it.', 'A hint: always check what you are dividing by.', 'If you can’t see the board from the back, sit closer. The back row is for napping.'] });
     // rows of fixed seats and writing desks on the tiers
     const run = x1 + 4.5, step = run / 14;
     for (let r = 0; r < 7; r++) {
@@ -1190,6 +1214,200 @@ export function build(ik, ctx) {
     for (const x of [-5.5, -1.0, 3.5]) for (const z of [25.5, 31, 36.5]) ik.lightPanel(x, top, z, 1.2, 1.2, { k: 2.6 });
     ik.light(-1.0, top - 1.0, 31.0, { color: '#f6f4ec', k: 8, dist: 18 });
     ik.spot('altgeld-314', 0.0, 23.6, 'Lecture hall 314', (g) => toast(g, 'Altgeld 314', 'A steep lecture hall over the old library stacks. The chalk dust never quite settles.'), { y: 7.1, r: 1.4 });
+  }
+
+  // ============================================================== things to do
+  // The belfry (ring the chimes a note at a time, or open the Chime Hero songbook up here), the rolling ladder on the
+  // gallery's west bookcase (three books; the third tells you how to knock on the basement door), the flawed proof on
+  // the board in 314, the model collection on the east gallery.
+  {
+    const IN = ctx.interiors, FL = (k) => !!(IN && IN.flags[k]);
+    const snd = (g, fn) => { try { const a = g && g.activities && g.activities.audio; if (a) fn(a); } catch { /* silent */ } };
+    const give = (g, n, why) => { try { if (g.fun && g.fun.award) g.fun.award(n, why); } catch { /* no points */ } };
+    const once = (g, key, n, why) => { if (!IN || IN.flags[key]) return false; IN.setFlag(key, true); give(g, n, why); return true; };
+    const spotOf = (id) => ik.spots.find(q => q.id === id);
+    // move the player to a local point on another level, through a quick fade
+    const climb = (g, I2, x, y, z) => {
+      const it = I2 && I2.inside && I2.inside.it; if (!it || I2.busy) return;
+      const go = () => { const [wx, wz] = it.T([x, z]); const P = g.player; P.pos.set(wx, y, wz); P.vy = 0; P.speed = 0; it.coll.cur = y; };
+      if (!I2.fadeTo) { go(); return; }
+      I2.busy = true; I2.fadeTo(1).then(() => { go(); return I2.fadeTo(0); }).then(() => { I2.busy = false; }, () => { I2.busy = false; });
+    };
+
+    // ---- the belfry, over the tower room
+    const YB = 12.6, bx0 = 6.6, bx1 = 13.9, bz0 = 0.7, bz1 = 7.9, BT = YB + 4.4, ST = '#8f8574';
+    F('wood', bx0, bz0, bx1, bz1, YB, '#5a4630', { thick: 0.25 });
+    ik.ceiling('paint', bx0, bz0, bx1, bz1, BT, { color: '#3a332b' });
+    const louvre = { window: 'window' }, op = (L) => [{ at: (L - 3.4) / 2, w: 3.4, y0: YB + 1.05, y1: YB + 3.35 }];
+    W('plaster', bx1 + 0.1, bz0 - 0.1, bx0 - 0.1, bz0 - 0.1, YB, BT, ST, op(7.5), louvre);
+    W('plaster', bx0 - 0.1, bz1 + 0.1, bx1 + 0.1, bz1 + 0.1, YB, BT, ST, op(7.5), louvre);
+    W('plaster', bx0 - 0.1, bz0 - 0.1, bx0 - 0.1, bz1 + 0.1, YB, BT, ST, op(7.4), louvre);
+    W('plaster', bx1 + 0.1, bz1 + 0.1, bx1 + 0.1, bz0 - 0.1, YB, BT, ST, op(7.4), louvre);
+    for (let k = 0; k < 8; k++) { const y = YB + 1.15 + k * 0.29;                                    // the louvre slats
+      ik.box('wood', 8.5, y, bz0 - 0.02, 12.0, y + 0.05, bz0 + 0.16, { color: '#3d3024' }); ik.box('wood', 8.5, y, bz1 - 0.16, 12.0, y + 0.05, bz1 + 0.02, { color: '#3d3024' });
+      ik.box('wood', bx0 - 0.02, y, 2.6, bx0 + 0.16, y + 0.05, 6.0, { color: '#3d3024' }); ik.box('wood', bx1 - 0.16, y, 2.6, bx1 + 0.02, y + 0.05, 6.0, { color: '#3d3024' }); }
+    for (const z of [3.0, 5.4]) { ik.box('wood', bx0, YB + 2.95, z - 0.1, bx1, YB + 3.17, z + 0.1, { color: '#4a3420' }); for (const x of [bx0 + 0.12, bx1 - 0.12]) ik.box('wood', x - 0.1, YB, z - 0.1, x + 0.1, YB + 2.95, z + 0.1, { color: '#4a3420' }); }
+    for (const x of [8.4, 10.25, 12.1]) ik.box('wood', x - 0.07, YB + 3.17, 2.9, x + 0.07, YB + 3.3, 5.5, { color: '#4a3420' });
+    const bellG = new THREE.LatheGeometry([[0.001, 1.15], [0.25, 1.14], [0.45, 1.05], [0.55, 0.8], [0.6, 0.5], [0.72, 0.22], [1.0, 0.0], [0.93, -0.03]].map(([r, y]) => new THREE.Vector2(r, y)), 18);
+    const bellM = new THREE.MeshStandardMaterial({ color: '#b08a4a', metalness: 0.75, roughness: 0.38, emissive: '#2a1c08', side: THREE.DoubleSide });
+    const bells = [], BELLF = [392.0, 440.0, 493.9, 523.3, 587.3, 659.3, 740.0, 784.0, 880.0, 987.8, 1046.5, 1174.7, 1318.5, 1480.0, 1568.0];
+    for (let i = 0; i < 15; i++) {
+      const r = 0.36 - i * 0.012, row = i % 2, x = 7.5 + (i >> 1) * 0.82 + row * 0.41, piv = new THREE.Group(); piv.position.set(x, YB + 2.95, row ? 5.4 : 3.0);
+      const m = new THREE.Mesh(bellG, bellM); m.scale.setScalar(r); m.position.y = -0.1 - 1.15 * r; piv.add(m);
+      const yoke = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.12, 0.07), bellM); yoke.position.y = -0.05; piv.add(yoke);
+      ik.root.add(piv); bells.push({ piv, sw: 0, ph: 0 });
+    }
+    // the playing stand: a row of fifteen wooden pump handles
+    ik.box('wood', 9.3, YB, 6.55, 11.2, YB + 0.95, 7.05, { color: '#5a3c22', collide: true });
+    ik.box('wood', 9.25, YB + 0.95, 6.5, 11.25, YB + 1.0, 7.1, { color: '#3f2818' });
+    for (let i = 0; i < 15; i++) { ik.box('wood', 9.38 + i * 0.123, YB + 1.0, 6.42, 9.44 + i * 0.123, YB + 1.05, 6.95, { color: i % 2 ? '#c9a35c' : '#8a5a2c' }); ik.tube('metal', [9.41 + i * 0.123, YB + 1.05, 6.9], [9.41 + i * 0.123, YB + 2.9, 6.3 - (i % 2) * 0.6], 0.004, 3); }
+    ik.text('', 12.95, YB + 1.75, bz1 - 0.03, { w: 1.5, h: 0.55, ry: PI, bg: '#5d4a2a', lines: [''], px: 220, draw: (g, Wd, Hh) => {
+      g.fillStyle = '#e3c77a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${Hh * 0.2}px Georgia, serif`; g.fillText('THE ALTGELD CHIMES', Wd / 2, Hh * 0.24);
+      g.font = `500 ${Hh * 0.13}px Georgia, serif`; g.fillText('Fifteen bells, 1920. One handle, one bell.', Wd / 2, Hh * 0.52); g.fillText('Chimesmasters: mind your head.', Wd / 2, Hh * 0.76);
+      g.strokeStyle = '#e3c77a'; g.lineWidth = 4; g.strokeRect(8, 8, Wd - 16, Hh - 16);
+    } });
+    // the songbook stand and the hatch back down
+    ik.tube('metal', [12.6, YB, 6.5], [12.6, YB + 1.05, 6.5], 0.02, 6); ik.cyl('metal', 12.6, YB, 6.5, 0.2, 0.22, 0.03, { seg: 12, color: '#2a2b2e' });
+    ik.geo('wood', new THREE.BoxGeometry(0.6, 0.4, 0.03), 12.6, YB + 1.18, 6.5, { rx: 0.5, ry: PI, color: '#3f2818' });
+    ik.geo('paint', new THREE.BoxGeometry(0.5, 0.32, 0.012), 12.6, YB + 1.19, 6.48, { rx: 0.5, ry: PI, color: '#f4ecd6' });
+    ik.box('wood', 6.9, YB, 0.95, 8.1, YB + 0.06, 2.15, { color: '#2a1f15' }); ik.box('matte', 7.0, YB + 0.06, 1.05, 8.0, YB + 0.065, 2.05, { color: '#0d0b09' });
+    for (const x of [7.15, 7.85]) ik.tube('wood', [x, YB, 1.1], [x, YB + 1.1, 1.1], 0.03, 6);
+    const tower = spotOf('altgeld-tower');
+    if (tower) { tower.label = 'Climb to the bells'; tower.onInteract = (g, s, I2) => { climb(g, I2, 8.6, YB, 2.4); setTimeout(() => toast(g, 'The belfry', 'Fifteen bells and a row of wooden handles. The Quad is a long way down. Ring one, or open the songbook.', 5200), 600); once(g, 'altgeld-belfry', 5, 'Climbed the Altgeld chime tower'); }; }
+    ik.spot('altgeld-tower-down', 7.5, 1.9, 'Climb back down', (g, s, I2) => climb(g, I2, 11.9, L2 + 2.55, 6.7), { y: YB, r: 1.1 });
+    const WEST = [9, 8, 7, 4, 7, 9, 8, 4, 7, 8, 9, 7, 9, 7, 8, 4], ROUNDS = [14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0];
+    let tune = 0, note = 0;
+    ik.spot('altgeld-chimes', 10.25, 5.95, 'Ring the chimes', (g, s) => {
+      const seq = tune ? ROUNDS : WEST, i = seq[note];
+      snd(g, a => a.bell(BELLF[i], 0.5)); bells[i].sw = 1; bells[i].ph = 0;
+      note++; s.label = `Ring the next bell (${note}/${seq.length})`;
+      if (note === 1 && !tune) toast(g, 'Westminster Quarters', 'One press, one bell: sixteen notes in four phrases. The whole Quad can hear you, so no pressure.', 4200);
+      if (note < seq.length) return;
+      note = 0; s.label = 'Ring the chimes';
+      if (!tune) { toast(g, 'Westminster Quarters', 'The sixteen notes the tower rings before the hour. Down on the Quad a few hundred people just checked the time, and it is wrong.', 6000); once(g, 'altgeld-chimes-rung', 10, 'Rang the Altgeld chimes by hand'); }
+      else toast(g, 'Rounds', 'All fifteen bells, top to bottom, the way ringers warm up. The pigeons file a complaint.', 4600);
+      tune = 1 - tune; for (const b of bells) { b.sw = Math.max(b.sw, 0.5); }
+    }, { y: YB, r: 1.2 });
+    let savedBell = null;
+    ik.spot('altgeld-chimes-book', 12.6, 5.8, 'Open the songbook (Chime Hero)', (g, s, I2) => {
+      const ch = g.fun && g.fun.chime, it = I2 && I2.inside && I2.inside.it;
+      if (!ch || !ch.open || !it) { toast(g, 'Songbook', 'The songbook is out on loan. Ring the handles instead.'); return; }
+      const [wx, wz] = it.T([10.4, 4.2]), [cx, cz] = it.T([10.4, 7.3]);
+      if (!savedBell) savedBell = ch.bellPos; ch.bellPos = [wx, YB + 0.8, wz];
+      ch.open(); if (ch.on && ch.cam) ch.cam.set(cx, YB + 1.55, cz); else { ch.bellPos = savedBell; savedBell = null; }
+    }, { y: YB, r: 1.0 });
+    const restoreBell = (g) => { const ch = g && g.fun && g.fun.chime; if (savedBell && ch && !ch.on) { ch.bellPos = savedBell; savedBell = null; } };
+    if (IN && IN.on) IN.on('exit', () => restoreBell(ctx.game));
+
+    // ---- the rolling ladder on the gallery's west bookcase
+    const lz = [13.9, 15.7, 17.5];
+    ik.shelf(-8.28, 15.7, 4.9, PI / 2, { y: L3, h: 2.1, d: 0.26, kind: 'books', frame: '#3a2414', levels: 5 });
+    ik.tube('metal', [-8.1, L3 + 2.18, 13.2], [-8.1, L3 + 2.18, 18.2], 0.016, 6, { color: '#c9a24c' });
+    const ladder = (() => {
+      const gs = [], a = Math.atan2(0.5, 2.2), len = Math.hypot(0.5, 2.2);
+      for (const dz of [-0.2, 0.2]) { const b = new THREE.BoxGeometry(0.045, len, 0.045); b.rotateZ(a); b.translate(-7.85, 1.1, dz); gs.push(b); }
+      for (let k = 1; k <= 7; k++) { const f = k / 8, b = new THREE.BoxGeometry(0.03, 0.03, 0.4); b.translate(-7.6 - 0.5 * f, 2.2 * f, 0); gs.push(b); }
+      for (const dz of [-0.2, 0.2]) { const w = new THREE.CylinderGeometry(0.05, 0.05, 0.03, 10); w.rotateX(PI / 2); w.translate(-7.6, 0.05, dz); gs.push(w); }
+      const m = new THREE.Mesh(mergeGeometries(gs.map(q => q.toNonIndexed())), new THREE.MeshStandardMaterial({ color: '#7a5230', roughness: 0.6 }));
+      m.position.set(0, L3, lz[0]); m.name = 'library-ladder'; ik.root.add(m); return m;
+    })();
+    const BOOKS = [
+      ['A book from the top shelf', '"A Treatise on the Calculus of Finite Differences", 1860. Last stamped out in 1911. The fine by now is a number Altgeld has no symbol for.'],
+      ['A book from the top shelf', '"Flatland". Somebody has pencilled in the margin: "A Square would find this ladder terrifying."'],
+      ['A hollowed-out book', '"Advanced Dairy Topology", with a square cut out of the pages and a note inside: "Basement, the door at the end of the corridor. Knock like pi: three. Wait a breath. One. Wait a breath. Four."'],
+    ];
+    let station = 0, ride = null, lastW = null, lsp = null;
+    ik.spot('altgeld-ladder', -7.3, lz[0], 'Ride the library ladder', (g) => {
+      if (ride) return;
+      const to = (station + 1) % 3; ride = { a: lz[station], b: lz[to], t: 0, to };
+      for (let i = 0; i < 8; i++) setTimeout(() => snd(g, a => a.tick()), i * 150);
+    }, { y: L3, r: 1.1 });
+
+    // ---- the proof on the board in 314: six steps, one of them illegal
+    const PZ = (k) => 36.7 - 0.95 - 1.9 * k, WRONG = ['Step 1 is only the assumption. Assumptions are allowed to be silly.', 'Multiplying both sides by a is legal, even when a is this boring.', 'Subtracting the same thing from both sides: fine.', 'A difference of squares on the left, a common factor on the right. Clean work.', '', 'Given step 5, step 6 follows. The damage was done earlier.'];
+    const ring = new THREE.Mesh((() => { const r = new THREE.RingGeometry(0.86, 0.9, 48); r.scale(1, 0.36, 1); return r; })(), new THREE.MeshBasicMaterial({ color: '#ff6b5a', side: THREE.DoubleSide }));
+    ring.position.set(-7.9 + 0.075, 6.2 + 1.6 + 0.13, PZ(4)); ring.rotation.y = PI / 2; ring.visible = FL('altgeld-proof'); ik.root.add(ring);
+    for (let k = 0; k < 6; k++) ik.spot('altgeld-proof-' + (k + 1), -6.75, PZ(k), 'Circle step ' + (k + 1), (g) => {
+      if (FL('altgeld-proof')) { toast(g, 'Theorem: 1 = 2', 'Already caught: step 5 divides by a − b, and a = b makes that zero.', 3600); return; }
+      if (k !== 4) { snd(g, a => a.blip(180, 0.18, 'square', 0.06)); toast(g, 'Not that one', WRONG[k], 3800); return; }
+      ring.visible = true; snd(g, a => a.success());
+      toast(g, 'Q.E.D. (denied)', 'Step 5 divides both sides by a − b. But a = b, so that is dividing by zero, and after that you can prove anything. You circle it in red chalk. The lecturer nods.', 7000);
+      once(g, 'altgeld-proof', 15, 'Found the flaw in the proof');
+    }, { y: 6.2, r: 0.9 });
+
+    // ---- the model collection, in cases along the east gallery
+    const MODELS = [
+      ['Trefoil knot', 'The simplest knot that is really knotted. It cannot be untied; mathematicians have checked. Your earbuds agree.'],
+      ['Hyperboloid in thread', 'Every thread is perfectly straight, and the surface they make is curved. Cooling towers and this cabinet share a secret.'],
+      ['Möbius band', 'One side, one edge. An ant could walk the whole thing and come back upside down, still late for class.'],
+      ['Icosahedron in a dodecahedron', 'Twenty faces inside twelve. Each is the other turned inside out: they are duals, and they are inseparable.'],
+      ['Pseudosphere', 'Constant negative curvature: a trumpet on which triangles come up short of 180 degrees. Plaster models like this have been shown to Altgeld students for over a century.'],
+    ];
+    const plaster = new THREE.MeshStandardMaterial({ color: '#ece5d2', roughness: 0.55, side: THREE.DoubleSide }), brass = new THREE.LineBasicMaterial({ color: '#d9b25a' });
+    const mk3 = [
+      () => new THREE.Mesh(new THREE.TorusKnotGeometry(0.105, 0.032, 72, 8, 2, 3), plaster),
+      () => { const v = []; for (let i = 0; i < 30; i++) { const a = i / 30 * PI * 2, b = a + 1.9; v.push(Math.cos(a) * 0.14, -0.17, Math.sin(a) * 0.14, Math.cos(b) * 0.14, 0.17, Math.sin(b) * 0.14); }
+        for (let i = 0; i < 30; i++) for (const y of [-0.17, 0.17]) { const a = i / 30 * PI * 2, b = (i + 1) / 30 * PI * 2; v.push(Math.cos(a) * 0.14, y, Math.sin(a) * 0.14, Math.cos(b) * 0.14, y, Math.sin(b) * 0.14); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); return new THREE.LineSegments(g, brass); },
+      () => { const v = [], ix = [], n = 60; for (let i = 0; i <= n; i++) { const u = i / n * PI * 2; for (const s of [-0.055, 0.055]) { const r = 0.13 + s * Math.cos(u / 2); v.push(r * Math.cos(u), s * Math.sin(u / 2), r * Math.sin(u)); } }
+        for (let i = 0; i < n; i++) ix.push(2 * i, 2 * i + 1, 2 * i + 2, 2 * i + 1, 2 * i + 3, 2 * i + 2);
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setIndex(ix); g.computeVertexNormals(); const m = new THREE.Mesh(g, plaster); m.rotation.x = 0.5; return m; },
+      () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(0.1), new THREE.MeshStandardMaterial({ color: '#ece5d2', roughness: 0.55, flatShading: true }))); g.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.DodecahedronGeometry(0.155)), brass)); return g; },
+      () => { const p = []; for (let i = 0; i <= 40; i++) { const u = -2.5 + 5 * i / 40; p.push(new THREE.Vector2(0.15 / Math.cosh(u) + 0.004, 0.085 * (u - Math.tanh(u)))); } return new THREE.Mesh(new THREE.LatheGeometry(p, 24), plaster); },
+    ];
+    const models = [];
+    ik.solidBox(7.14, 13.3, 7.9, 18.1, L3, L3 + 1.9);
+    MODELS.forEach(([name, text], k) => {
+      const z = 13.7 + k, x = 7.33;
+      ik.boxC('wood', x, L3, z, 0.38, 0.98, 0.62, { color: '#3a2414' }); ik.boxC('wood', x, L3 + 0.98, z, 0.42, 0.03, 0.66, { color: '#5a3c22' });
+      ik.boxC('glass', x, L3 + 1.01, z, 0.36, 0.62, 0.6, {}); ik.boxC('wood', x, L3 + 1.63, z, 0.42, 0.03, 0.66, { color: '#5a3c22' });
+      ik.box('metal', x - 0.2, L3 + 0.8, z - 0.14, x - 0.19, L3 + 0.88, z + 0.14, { color: '#c9a24c' });
+      const m = mk3[k](); m.position.set(x, L3 + 1.32, z); ik.root.add(m); models.push({ m, v: 0 });
+      ik.spot('altgeld-model-' + (k + 1), 6.72, z, 'Study the model', (g) => {
+        models[k].v = 11; snd(g, a => a.blip(1200 + k * 160, 0.1, 'sine', 0.05)); toast(g, name, text, 6000);
+        if (IN && !FL('altgeld-model-seen-' + k)) { IN.setFlag('altgeld-model-seen-' + k, true); if (MODELS.every((q, j) => FL('altgeld-model-seen-' + j))) setTimeout(() => { toast(g, 'Model student', 'All five models studied. Somewhere a topologist feels appreciated.', 4200); once(g, 'altgeld-models', 15, 'Studied the model collection'); }, 1500); }
+      }, { y: L3, r: 0.62 });
+    });
+    ik.text('MATHEMATICAL MODELS', 7.5, L3 + 2.28, 15.7, { w: 2.6, h: 0.2, ry: -PI / 2, bg: '#3a2414', fg: '#e3c77a', px: 64, font: 'Georgia, serif' });
+
+    ik.onUpdate((dt, t, g, it) => {
+      if (!g || !it) return;
+      for (const b of bells) if (b.sw > 0.002) { b.ph += dt; b.sw *= Math.exp(-dt * 0.9); b.piv.rotation.x = Math.sin(b.ph * 7.5) * 0.3 * b.sw; }
+      restoreBell(g);
+      for (const q of models) { q.v = 0.35 + (q.v - 0.35) * Math.exp(-dt * 1.3); q.m.rotation.y += q.v * dt; }
+      if (it.spotsW !== lastW) { lastW = it.spotsW; lsp = it.spotsW.find(q => q.id === 'altgeld-ladder'); if (lsp && it.T) [lsp.x, lsp.z] = it.T([-7.3, ladder.position.z]); }
+      if (ride) {
+        ride.t = Math.min(1, ride.t + dt / (0.9 + Math.abs(ride.b - ride.a) * 0.35)); const e = ride.t * ride.t * (3 - 2 * ride.t), z = ride.a + (ride.b - ride.a) * e;
+        ladder.position.z = z;
+        const [wx, wz] = it.T([-7.3, z]); if (lsp) { lsp.x = wx; lsp.z = wz; }
+        const P = g.player; if (Math.abs(P.pos.y - L3) < 0.6) { P.pos.x = wx; P.pos.z = wz; }
+        if (ride.t >= 1) {
+          station = ride.to; ride = null; const [bt2, bx] = BOOKS[(station + 2) % 3]; toast(g, bt2, bx, 8000); snd(g, a => a.thud());
+          if (IN) { IN.setFlag('altgeld-book-' + station, true); if ([0, 1, 2].every(q => FL('altgeld-book-' + q))) once(g, 'altgeld-ladder', 15, 'Read the whole top shelf'); }
+        }
+      }
+    });
+    // ---- below ground the shared camera rig keeps itself above world y 0.3 (fine outdoors, wrong in a basement: it
+    //      would float over the ceiling and look down through it), so down here the camera is placed again after the
+    //      rig has run: same shoulder view, same march against the walls and ceiling of this interior
+    { let bc = 0, on = false;
+      ik.onUpdate((dt, t, g, it) => {
+        const rig = g && g.rig, P = g && g.player; if (!rig || !P || !it || !rig.headS || !rig.cam) return;
+        if (g.state !== 'play' || P.pos.y > -1.0) { on = false; return; }
+        const pitch = rig.pitch, yaw = rig.yaw, h = rig.headS, sh = rig.shS || 0, rx = Math.cos(yaw), rz = Math.sin(yaw);
+        const fx = Math.sin(yaw) * Math.cos(pitch), fy = -Math.sin(pitch), fz = -Math.cos(yaw) * Math.cos(pitch);
+        const want = Math.min(rig.targetDist || 3.2, rig.maxDist || 3.6); let d = want;
+        for (let s = 0.6; s <= want; s += 0.15) {
+          const x = h.x + rx * sh - fx * s, y = h.y - fy * s, z = h.z + rz * sh - fz * s;
+          if (it.coll.inside(x, z, y)) { d = Math.max(0.8, s - 0.4); break; }
+          if (y < P.pos.y + 0.25) { d = Math.max(0.8, s - 0.1); break; }
+        }
+        if (!on) { on = true; bc = Math.min(d, rig.cur || d); }
+        bc += (d - bc) * Math.min(1, dt * (d < bc ? 18 : 3));
+        rig.cam.position.set(h.x + rx * sh - fx * bc, Math.max(P.pos.y + 0.3, h.y - fy * bc), h.z + rz * sh - fz * bc);
+        rig.cam.lookAt(h.x + rx * sh + fx * 10, h.y - Math.sin(pitch) * 10, h.z + rz * sh + fz * 10);
+      });
+    }
   }
 
   // ============================================================== atlas signs: pack, then lay the panels
@@ -1266,7 +1484,12 @@ export function build(ik, ctx) {
     ik.light(-5.2, top - 0.35, 39.8, { color: '#f2f6ff', k: 6, dist: 10 });
     for (const [x, z] of [[-7, 38.5], [-3.2, 38.5], [-5.1, 40.3]]) ik.lightPanel(x, top, z, 1.2, 0.6, { k: 3.0 });
     ik.npc(-5.0, 42.15, { y: B, ry: PI, pose: 'serve', name: 'DQ crew', seed: 999, say: ['Welcome to Dairy Queen. Yes, the one in Altgeld. No, you didn’t see us.', 'Blizzard? We flip it upside down. If it falls out, it’s free.', 'The π Cheesecake is 3.14. Obviously.'] });
-    ik.spot('altgeld-dq', -5.0, 40.4, 'Order at the counter', (g) => toast(g, 'Dairy Queen (Altgeld basement)', 'One Blizzard, handed over upside down to prove it. The freezers hum. The legend was real all along.', 5200), { y: B, r: 1.6 });
+    let order = 0;
+    ik.spot('altgeld-dq', -5.0, 40.4, 'Order at the counter', (g) => {
+      const O = ['One Blizzard, handed over upside down to prove it. It stays in the cup. The freezers hum.', 'One slice of π Cheesecake: $3.14, and they will not round it. You pay in exact change out of principle.', 'A dipped cone. The shell cracks the way a good proof does: all at once, and then it is obvious.'];
+      toast(g, 'Dairy Queen (Altgeld basement)', O[order++ % O.length], 5200);
+      const I2 = ctx.interiors; if (I2 && !I2.flags['altgeld-dq-order']) { I2.setFlag('altgeld-dq-order', true); try { g.fun.award(10, 'Ordered at the secret Dairy Queen'); } catch { /* no points */ } }
+    }, { y: B, r: 1.6 });
     let told = false;
     ik.onUpdate((dt, t, g, it) => {
       if (told || !g || !g.player || !it || !it.T) return;

@@ -96,6 +96,7 @@ const C = CC;
 
 export function build(ik, ctx) {
   const flags = (ctx && ctx.flags) || {};
+  const ACT = {};                                 // handlers filled in by the THINGS TO DO section at the end
   ik.ambient = { sky: '#ffe6c2', ground: '#8f7a5e', k: 0.68, env: 0.48 };
   ik.keyK = 0.55;
   ik.exposure = 1.0;
@@ -674,7 +675,7 @@ export function build(ik, ctx) {
       'The cash printer is at this desk. The others print from the cloud.',
     ] }); }
     const Fd = at(r + 1.1, aX(8.4, r));
-    ik.spot('grainger-desk', Fd.cx, Fd.cz, 'Ask at the Circulation Desk', (g) => g.hud.toast('Circulation & Reference', 'Course reserves, loanable tech, study-room keys, and a librarian who has seen every kind of all-nighter.', 4200), { r: 1.6 });
+    ik.spot('grainger-desk', Fd.cx, Fd.cz, 'Check out a book', (g, sp, I2) => ACT.desk(g, sp, I2), { r: 1.6 });
   }
 
   // ---- Printers island straight ahead, scanners behind it
@@ -1103,7 +1104,7 @@ export function build(ik, ctx) {
       doorPanel(along([31.0, z0 + 0.16], [32.1, z0 + 0.16]), 0, 1.1, y, 2.2, { color: '#d9a066' });
       ik.floor('concrete', x0, z0, x1, z1, y + 0.004, { color: '#9da0a2', walk: false });
       // maker benches, stools, 3D printers on a bench along the north wall, a laser cutter, a pegboard wall
-      for (const [bx, bz] of [[27.8, 2.2], [27.8, 6.4], [32.6, 2.2], [32.6, 6.4]]) {
+      for (const [bx, bz] of [[27.8, 2.2], [27.8, 5.5], [32.6, 2.2], [32.6, 5.5]]) {   // (clear of the column at 32.2, 7.0)
         ik.box('wood', bx - 1.5, y + 0.86, bz - 0.7, bx + 1.5, y + 0.92, bz + 0.7, { color: '#d8b98a' });
         ik.box('metal', bx - 1.4, y, bz - 0.6, bx + 1.4, y + 0.86, bz + 0.6, { color: '#4a4f57', skip: 'tb' });
         ik.solidBox(bx - 1.5, bz - 0.7, bx + 1.5, bz + 0.7, y, y + 0.92);
@@ -1129,7 +1130,7 @@ export function build(ik, ctx) {
       ik.floor('carpet', XC, -1.6, X, 10.9, y + 0.004, { color: '#5b6466', walk: false });
       run('plaster', [X, 10.9], [XC - 0.1, 10.9], y, CEIL0 + 0.45, [], { color: '#e8e2d4' });
       run('plaster', [X, -1.6], [XC - 0.1, -1.6], y, CEIL0 + 0.45, [], { color: '#e8e2d4' });
-      run('plaster', [XC, -1.7], [XC, 11.0], y, CEIL0 + 0.45, [], { color: '#e8e2d4' });
+      run('plaster', [XC, -1.7], [XC, 11.0], y, CEIL0 + 0.45, [{ a: 8.85, b: 10.55, y0: y, y1: y + 2.25, door: true }], { color: '#e8e2d4' });
       // SCIM Lab block
       run('plaster', [X - 0.3, 0.4], [-36.0, 0.4], y, CEIL0 + 0.45, [], { color: '#d6eadc' });
       run('plaster', [X - 0.3, 7.2], [-36.0, 7.2], y, CEIL0 + 0.45, [gw(-30.0, 3.6, y + 0.9, y + 2.2, 3, 1)], { color: '#d6eadc', side: -1 });
@@ -1142,7 +1143,6 @@ export function build(ik, ctx) {
       doorPanel(along([-30.4, 10.74], [-31.5, 10.74]), 0, 1.1, y, 2.2, { color: '#d9a066', lite: true });
       sign('3D Printing Lab', -27.7, y + 2.45, 10.75, { w: 2.0, h: 0.28, ry: Math.PI, bg: '#e8742a', size: 0.55 });
       // the CBTF door and its signs
-      doorPanel(along([XC + 0.16, 10.6], [XC + 0.16, 8.8]), 0, 1.8, y, 2.25, { double: true, color: '#9aa3c7', mat: 'paint', lite: true });
       sign('', XC + 0.08, y + 2.6, 9.7, { w: 2.2, h: 0.5, ry: Math.PI / 2, bg: '#6b5fb0', lines: [''], draw: (g, W, H) => { g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `800 ${H * 0.42}px system-ui, sans-serif`; g.fillText('CBTF', W / 2, H * 0.36); g.font = `600 ${H * 0.22}px system-ui, sans-serif`; g.fillText('Computer-Based Testing Facility', W / 2, H * 0.76); } });
       sign('QUIET PLEASE · exams in progress', XC + 0.08, y + 1.45, 11.0, { w: 0.6, h: 0.42, ry: Math.PI / 2, bg: '#f4efe4', fg: '#b3221b', lines: ['QUIET', 'PLEASE', 'exams in progress'], size: 0.26 });
       ik.spot('grainger-cbtf', XC + 1.0, 9.7, 'Check in at the CBTF', (g) => g.hud.toast('Computer-Based Testing Facility', 'Exams on locked-down computers, booked in your own time slot. Phones in the locker, ID out, and breathe.', 4400), { y, r: 1.5 });
@@ -1399,6 +1399,357 @@ export function build(ik, ctx) {
       for (const [px, pz] of [[-30.4, 2.0], [-36.0, -3.6]]) for (let k = 0; k < 4; k++) { const ry = k * Math.PI / 2; computer(px + Math.sin(ry) * 0.75, pz + Math.cos(ry) * 0.75, ry + Math.PI, y, k + Math.round(px)); }
       for (const [lx, lz] of [[-30, 10], [-36, 10], [-30, 3], [-36, 3], [-30, -3.4], [-36, -3.4]]) ik.lightPanel(lx, FLAT4, lz, 0.6, 1.2, { k: 2.8 });
     }
+  }
+
+  // ============================================================================================ THINGS TO DO
+  // Everything here works with walking and E. State lives in this closure (it lasts while the interior is cached);
+  // one-off rewards are remembered in interiors.flags. Prompts are changed through the placed copies of the spots
+  // (it.spotsW), which index.js rebuilds on every entry, so the updater re-applies them each frame.
+  {
+    const yL = F0;
+    const say = (g, a, b, ms = 4600) => g.hud.toast(a, b, ms);
+    const give = (g, n, why) => { try { if (g.fun && g.fun.award) g.fun.award(n, why); } catch { /* no points system */ } };
+    const once = (g, I2, key, n, why) => { if (!I2 || I2.flags[key]) return false; I2.setFlag(key, true); give(g, n, why); return true; };
+    const pay = (g, n) => { const s = g.fun && g.fun.s; if (!s || !(s.pts >= n)) return false; s.pts -= n; try { g.fun.save(); } catch { /* not saved */ } return true; };
+    let SW = null, SWm = null;
+    const sw = (it, id) => { if (SW !== it.spotsW) { SW = it.spotsW; SWm = new Map(); for (const s of SW) if (!SWm.has(s.id)) SWm.set(s.id, s); } return SWm.get(id); };
+    const setSpot = (it, id, o) => {
+      const s = sw(it, id); if (!s) return;
+      if (s.y0 === undefined) s.y0 = s.y;
+      if (o.label) s.label = o.label;
+      if (o.on !== undefined) s.y = o.on ? s.y0 : -999;
+      if (o.at) { const [wx, wz] = it.T(o.at); s.x = wx; s.z = wz; }
+    };
+    const localOf = (it, g) => { const p = g.player.pos, dx = p.x - it.root.position.x, dz = p.z - it.root.position.z, c = Math.cos(it.ry), s = Math.sin(it.ry); return [dx * c - dz * s, dx * s + dz * c]; };
+    const live = (x, y, z, w, h, ry, pw = 512) => {
+      const cv = document.createElement('canvas'); cv.width = pw; cv.height = Math.round(pw * h / w);
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      const me = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
+      me.position.set(x, y, z); me.rotation.y = ry; me.name = 'screen:live'; ik.root.add(me);
+      const g = cv.getContext('2d');
+      return { me, paint(fn) { fn(g, cv.width, cv.height); tex.needsUpdate = true; } };
+    };
+    const dyn = (geo, color, x, y, z, basic = true) => { const me = new THREE.Mesh(geo, basic ? new THREE.MeshBasicMaterial({ color }) : new THREE.MeshStandardMaterial({ color, roughness: 0.6 })); me.position.set(x, y, z); ik.root.add(me); return me; };
+    const wrap = (g, s, x, y, maxW, lh) => { let ln = ''; for (const w of s.split(' ')) { if (ln && g.measureText(ln + w).width > maxW) { g.fillText(ln.trim(), x, y); y += lh; ln = ''; } ln += w + ' '; } g.fillText(ln.trim(), x, y); return y + lh; };
+
+    // ---- 1. check out a book: it is due back in 75 seconds, and you reshelve it yourself on the third floor
+    const TITLES = ['Introduction to Algorithms (the heavy one)', 'Signals and Systems, 2nd edition', 'The Art of Electronics', 'Mechanics of Materials', 'Numerical Recipes', 'A Field Guide to Campus Squirrels'];
+    const bk = { cur: null, n: 0 };
+    ACT.desk = (g, s, I2) => {
+      if (bk.cur) { say(g, 'Circulation Desk', `"${bk.cur.title}" is still checked out to you. Reshelve it in the third-floor stacks, west side: ${Math.max(0, Math.ceil(bk.cur.left))} s until it is overdue.`); return; }
+      const title = TITLES[bk.n++ % TITLES.length];
+      bk.cur = { title, left: 75 };
+      say(g, 'Checked out', `"${title}". Due back in 75 seconds: finals-week loan period. Reshelve it yourself: third floor, west stacks, the aisle marked RETURNS.`, 6500);
+      once(g, I2, 'grainger-checkout', 5, 'Library card, activated');
+    };
+    ik.spot('grainger-reshelve', 32.2, -4.9, 'Reshelve your book', (g, s, I2) => {
+      const b = bk.cur; if (!b) return; bk.cur = null;
+      if (b.left > 0) {
+        say(g, 'Reshelved', `"${b.title}" is back on its shelf with ${Math.ceil(b.left)} s to spare. Call number correct to three decimal places.`);
+        if (!once(g, I2, 'grainger-reshelved', 12, 'Returned a library book on time')) give(g, 3, 'Book returned on time');
+      } else {
+        const fine = pay(g, 1);
+        say(g, 'Overdue', `"${b.title}" came back ${Math.ceil(-b.left)} s late. ${fine ? 'Fine: 1 acorn.' : 'Fine: 1 acorn, waived, because you have none.'} Two floors down, the librarian sighs.`);
+      }
+    }, { y: F3, r: 1.5 });
+    sign('RETURNS', 32.2, F3 + 2.42, -3.05, { w: 1.1, h: 0.26, ry: 0, bg: C.orange, size: 0.62 });
+    sign('RETURNS', 32.2, F3 + 2.42, -3.07, { w: 1.1, h: 0.26, ry: Math.PI, bg: C.orange, size: 0.62 });
+    { const Fd = at(77.98, aX(9.2, 77.98)); sign('', Fd.cx, 1.24, Fd.cz, { w: 0.5, h: 0.34, ry: Fd.ry, bg: '#f4efe4', fg: C.navy, lines: ['FINALS WEEK', 'loan period:', '75 seconds'], size: 0.24 }); }
+
+    // ---- 2. the quiet floor: say something in the Grand Gallery and get shushed
+    const gT = (r, k) => { const aE = aX(19.0, r); return -aE + 2 * aE * k / 7 + (r === 75.7 ? 0.012 : 0); };
+    const gSeat = (r, k, side, l) => { const a = gT(r, k), Fq = at(r, a), [x, z] = pt(Fq, l, side * (1.15 / 2 + 0.28)); return [x, z, side < 0 ? a : a + Math.PI]; };
+    const shh = [];
+    [[72.5, 2, 1, 0.95, 'read'], [72.5, 5, -1, -0.95, 'type'], [75.7, 4, 1, 0, 'read'], [78.9, 3, -1, 0.95, 'type'], [78.9, 5, 1, -0.95, 'read'], [75.7, 1, -1, 0.95, 'read'], [72.5, 6, 1, 0, 'type']].forEach(([r, k, side, l, pose], i) => {
+      const [x, z, ry] = gSeat(r, k, side, l);
+      ik.npc(x, z, { y: F2, ry, pose, seed: 8100 + i * 37 });
+      const me = ik.text('SHHH!', x, F2 + 1.74, z, { w: 0.62, h: 0.24, bg: '#fffdf5', fg: '#b3221b', glow: 1.15, px: 96 }); me.visible = false;
+      shh.push({ me, x, z, t: -1, d: 0.13 * i });
+    });
+    const SH = [['Shhh!', 'Every head in the Grand Gallery turns. You have never been so thoroughly perceived.'], ['SHHH!', 'A highlighter is levelled at you like a sword.'], ['(a long, tired sigh)', 'A note slides across the table: "The first floor is for talking. This is not the first floor."'], ['The librarian appears', '"Quiet floor." She was not there a second ago. She is not there now.']];
+    let shN = 0;
+    {
+      const [qx, qz] = P(77.3, aX(4.2, 77.3));
+      ik.spot('grainger-quiet', qx, qz, 'Say something out loud', (g, s, I2) => {
+        const m = SH[Math.min(shN, SH.length - 1)]; shN++;
+        say(g, m[0], m[1], 3800);
+        for (const b of shh) b.t = 0;
+        if (shN === 1) once(g, I2, 'grainger-shushed', 5, 'Shushed in the Grand Gallery');
+        if (shN >= SH.length) { once(g, I2, 'grainger-librarian', 8, 'Summoned the librarian'); shN = 0; }
+      }, { y: F2, r: 1.4 });
+    }
+
+    // ---- 3. finals week on the lower level: one seat is free, and it does not stay free
+    const LLT = [];
+    for (const [r, xs] of [[72.0, [-16, -11.5, -7, -2.5, 2.5, 7, 11.5, 16]], [78.8, [-17, -12.5, -8, -3.2, 3.2, 8, 12.5, 17]], [84.0, [-9, -3, 3, 9]]]) for (const x of xs) { const Fq = at(r, aX(x, r)); LLT.push([Fq.cx, Fq.cz]); }
+    const seat = { on: false, left: 0, hop: 0, i: -1, n: 0 };
+    const TAKEN = ['Somebody dropped a backpack on it.', 'Claimed by a jacket. The jacket has been here since Tuesday.', 'A laptop charger now lives there.', 'Gone. A water bottle is holding it "for a friend".'];
+    const seatTag = ik.text('FREE SEAT', 0, -60, 0, { w: 1.0, h: 0.3, bg: '#1f9d55', fg: '#ffffff', glow: 1.5, px: 96 }); seatTag.visible = false;
+    ik.boxC('metal', 0, yL, 6.2, 0.06, 1.1, 0.06, { color: '#2b2d30' }); ik.boxC('metal', 0, yL, 6.2, 0.45, 0.03, 0.35, { color: '#2b2d30' });
+    for (const ry of [0, Math.PI]) sign('', 0, yL + 1.5, 6.2 + (ry ? -0.035 : 0.035), { w: 0.7, h: 0.86, ry, bg: '#f4efe4', lines: [''], draw: (g, W, H) => {
+      g.fillStyle = '#b3221b'; g.fillRect(0, 0, W, H * 0.26); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = `800 ${H * 0.11}px system-ui, sans-serif`; g.fillText('FINALS WEEK', W / 2, H * 0.14);
+      g.fillStyle = C.navy; g.font = `800 ${H * 0.1}px system-ui, sans-serif`; g.fillText('Seats left:', W / 2, H * 0.42); g.font = `800 ${H * 0.22}px system-ui, sans-serif`; g.fillText('1', W / 2, H * 0.62);
+      g.fillStyle = '#444'; g.font = `600 ${H * 0.06}px system-ui, sans-serif`; g.fillText('Press E to start the hunt', W / 2, H * 0.86);
+    } });
+    ik.solidCircle(0, 6.2, 0.2, yL, yL + 1.9);
+    ik.spot('grainger-seat', 0, 6.2, 'Hunt for a free seat', (g) => {
+      if (seat.on) { say(g, 'Seat hunt', `Still looking: ${Math.ceil(seat.left)} s left. Follow the green sign.`, 2200); return; }
+      seat.on = true; seat.left = 45; seat.hop = 0; seat.n = 0; seat.i = -1;
+      say(g, 'Finals week seat hunt', 'One seat on this floor is free. It will not stay free: reach the green sign and grab it before somebody drops a backpack on it. 45 seconds.', 5200);
+    }, { y: yL, r: 1.5 });
+    ik.spot('grainger-seat-grab', 0, 3.0, 'Grab the free seat', (g, s, I2) => {
+      if (!seat.on) return; seat.on = false;
+      const used = 45 - seat.left;
+      say(g, 'A seat!', `Yours after ${used.toFixed(1)} s and ${Math.max(0, seat.n - 1)} near misses. It even has an outlet. The outlet does not work.`);
+      const best = I2.flags['grainger-seat-best']; if (!best || used < best) I2.setFlag('grainger-seat-best', +used.toFixed(1));
+      if (!once(g, I2, 'grainger-seat', 10, 'Found a seat during finals')) give(g, 2, 'Seat found');
+    }, { y: yL, r: 1.7 });
+
+    // ---- 4. the printer that jams (the island on the first floor)
+    const pr = { st: 0, t: 0 };
+    const PRL = ['Print your lab report', 'Wait for the printer', 'Open tray 2 and pull', 'Open the back panel', 'Press OK and hope', 'Collect your pages'];
+    let beacon, pages;
+    {
+      const Fp = at(77.3, aX(-0.6, 77.3)), [sx, sz] = pt(Fp, -2.0, 0), [bx, bz] = pt(Fp, -0.6, -0.5), [px0, pz0] = pt(Fp, -1.1, 0);
+      beacon = dyn(new THREE.BoxGeometry(0.1, 0.07, 0.1), '#3ddc6a', bx, 1.495, bz);
+      pages = dyn(new THREE.BoxGeometry(0.22, 0.06, 0.3), '#fdfdf8', px0, 0.945, pz0, false); pages.rotation.y = Fp.ry; pages.visible = false;
+      ik.spot('grainger-printer', sx, sz, PRL[0], (g, s, I2) => {
+        if (pr.st === 0) { pr.st = 1; pr.t = 0; say(g, 'Printing', 'Twelve pages of ECE 110 lab report, sent. You are number nine in the queue.', 2600); }
+        else if (pr.st === 1) say(g, 'Printing', 'It is thinking. Do not rush it. It can tell.', 1800);
+        else if (pr.st === 2) { pr.st = 3; say(g, 'Almost', 'One page comes out. It is page 7. New message: jam in the duplexer.', 3600); }
+        else if (pr.st === 3) { pr.st = 4; say(g, 'Out of cyan', 'It is a black-and-white printer. It wants cyan anyway.', 3600); }
+        else if (pr.st === 4) {
+          pr.st = 5; pr.t = 0;
+          say(g, 'It printed!', 'Twelve pages, double-sided, stapled in the wrong corner. Ninety-six cents of quota well spent.');
+          if (!once(g, I2, 'grainger-printer', 8, 'Beat the Grainger printer')) give(g, 1, 'Printed');
+        } else { pr.st = 0; pages.visible = false; say(g, 'Warm paper', 'Still warm. The best smell in Grainger after the espresso.', 2600); }
+      }, { r: 1.3 });
+    }
+
+    // ---- 5. Espresso Royale: a barista and an order
+    {
+      const aC = (x) => aX(x, 89.9), Fb = at(90.3, aC(12.9)), Fc = at(88.6, aC(12.9));
+      ik.npc(Fb.cx, Fb.cz, { ry: Fb.ry + Math.PI, pose: 'serve', seed: 8801, name: 'Barista', say: ['The finals special is the "all-nighter": four shots, no questions asked.', 'No, we cannot put it on your print quota.'] });
+      const ORD = [['Drip coffee', 'Hot, black, and exactly as strong as your resolve at 9 a.m.'], ['Iced latte', 'In December. The barista does not judge. The barista has seen worse.'], ['The "all-nighter"', 'Four shots. Your handwriting will be different for the next three hours.'], ['Chai', 'Something warm to hold while staring at the same paragraph.']];
+      let on = 0;
+      ik.spot('grainger-coffee', Fc.cx, Fc.cz, 'Order a coffee (2 acorns)', (g, s, I2) => {
+        if (!pay(g, 2)) { say(g, 'Espresso Royale', 'Two acorns a cup, and you are short. The barista slides you a cup of water with great kindness.', 3600); return; }
+        const m = ORD[on++ % ORD.length]; say(g, m[0], m[1] + ' (2 acorns)', 4200);
+        once(g, I2, 'grainger-coffee', 6, 'Coffee under the library');
+      }, { r: 1.2 });
+    }
+
+    // ---- 6. the vending machines on the lower level
+    {
+      const VEND = [['Clunk', 'A bag of pretzels: the official food group of the lower level.'], ['Stuck', 'The granola bar hangs on the spiral, taunting you. The machine keeps your acorns.'], ['Double drop', 'Yours AND the stuck granola bar fall together. Justice exists.'], ['Clunk', 'Sour gummies at 2 a.m. A decision you will defend to no one.']];
+      let vn = 0;
+      ik.spot('grainger-vending', -21.9, 5.15, 'Buy a snack (2 acorns)', (g, s, I2) => {
+        if (!pay(g, 2)) { say(g, 'Vending', 'Two acorns for a snack, and you have fewer than two. The machine hums, unbothered.', 3200); return; }
+        const m = VEND[vn++ % VEND.length]; say(g, m[0], m[1] + ' (2 acorns)', 4200);
+        if (m[0] === 'Double drop') give(g, 4, 'Vending machine justice');
+        once(g, I2, 'grainger-vending', 4, 'Late-night snack run');
+      }, { y: yL, r: 1.3 });
+    }
+
+    // ---- 7. the IDEA Lab's demo 3D printer (on the north-west maker bench): watch something print, collect all three
+    const tp = { st: 0, t: 0, k: 0, n: 0, fail: false };
+    const ITEMS = ['a small orange Block I', 'a gear for a robot that does not exist yet', 'an ear of Illinois corn'];
+    const TPX = 32.6, TPZ = 5.5, TPY = yL + 0.92;
+    const tpHead = dyn(new THREE.BoxGeometry(0.08, 0.07, 0.08), '#ff7a1a', TPX, TPY + 0.13, TPZ);
+    const tpBar = dyn(new THREE.BoxGeometry(0.6, 0.025, 0.025), '#9aa0a6', TPX, TPY + 0.18, TPZ, false);
+    const tpGroup = new THREE.Group(); tpGroup.position.set(TPX, TPY + 0.075, TPZ); ik.root.add(tpGroup);
+    const tpModels = [];
+    {
+      ik.box('metal', TPX - 0.33, TPY, TPZ - 0.33, TPX + 0.33, TPY + 0.05, TPZ + 0.33, { color: '#1d1f22' });
+      ik.box('metal', TPX - 0.22, TPY + 0.05, TPZ - 0.22, TPX + 0.22, TPY + 0.075, TPZ + 0.22, { color: '#4a4d52' });
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) ik.box('paint', TPX + sx * 0.31 - 0.018, TPY + 0.05, TPZ + sz * 0.31 - 0.018, TPX + sx * 0.31 + 0.018, TPY + 0.8, TPZ + sz * 0.31 + 0.018, { color: '#e8742a' });
+      for (const sz of [-1, 1]) ik.box('paint', TPX - 0.33, TPY + 0.78, TPZ + sz * 0.31 - 0.018, TPX + 0.33, TPY + 0.815, TPZ + sz * 0.31 + 0.018, { color: '#e8742a' });
+      for (const sx of [-1, 1]) ik.box('paint', TPX + sx * 0.31 - 0.018, TPY + 0.78, TPZ - 0.33, TPX + sx * 0.31 + 0.018, TPY + 0.815, TPZ + 0.33, { color: '#e8742a' });
+      ik.cyl('plastic', TPX + 0.42, TPY, TPZ - 0.2, 0.09, 0.09, 0.07, { seg: 14, color: '#ff7a1a' });        // the filament spool
+      const mk = (parts) => { const G = new THREE.Group(); for (const [geo, color, x, y, z, rz] of parts) { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color, roughness: 0.55 })); m.position.set(x, y, z); if (rz) m.rotation.z = rz; G.add(m); } G.visible = false; tpGroup.add(G); tpModels.push(G); };
+      mk([[new THREE.BoxGeometry(0.2, 0.055, 0.07), '#ff5f05', 0, 0.0275, 0], [new THREE.BoxGeometry(0.085, 0.17, 0.07), '#ff5f05', 0, 0.14, 0], [new THREE.BoxGeometry(0.2, 0.055, 0.07), '#ff5f05', 0, 0.2525, 0]]);
+      mk([[new THREE.CylinderGeometry(0.1, 0.1, 0.05, 14), '#2f7fd1', 0, 0.025, 0], ...Array.from({ length: 8 }, (_, i) => [new THREE.BoxGeometry(0.04, 0.05, 0.04), '#2f7fd1', Math.cos(i * Math.PI / 4) * 0.115, 0.025, Math.sin(i * Math.PI / 4) * 0.115]), [new THREE.CylinderGeometry(0.03, 0.03, 0.09, 10), '#1d4f8a', 0, 0.045, 0]]);
+      mk([[new THREE.CylinderGeometry(0.03, 0.05, 0.22, 10), '#f2c230', 0, 0.11, 0], [new THREE.SphereGeometry(0.031, 10, 8), '#f2c230', 0, 0.22, 0], [new THREE.BoxGeometry(0.02, 0.14, 0.07), '#4f8f3a', -0.055, 0.07, 0, 0.3], [new THREE.BoxGeometry(0.02, 0.14, 0.07), '#4f8f3a', 0.055, 0.07, 0, -0.3]]);
+      mk([[new THREE.TorusKnotGeometry(0.07, 0.005, 90, 5, 3, 7), '#ff7a1a', 0, 0.09, 0], [new THREE.TorusKnotGeometry(0.05, 0.005, 70, 5, 2, 5), '#ff7a1a', 0.03, 0.07, 0.02, 0.9]]);
+      sign('', TPX, TPY + 0.92, TPZ, { w: 0.6, h: 0.16, ry: Math.PI, bg: '#e8742a', lines: ['DEMO PRINTER · press E'], size: 0.5 });
+      sign('', TPX, TPY + 0.92, TPZ + 0.002, { w: 0.6, h: 0.16, ry: 0, bg: '#e8742a', lines: ['DEMO PRINTER · press E'], size: 0.5 });
+      ik.spot('grainger-3dprint', TPX, TPZ, 'Start a 3D print', (g) => {
+        if (tp.st === 1) { say(g, 'Printing', `Layer ${Math.round(tp.t / 9 * 140)} of 140. Watching does not make it faster. Everyone watches anyway.`, 2200); return; }
+        tp.fail = (tp.n % 4) === 2; tp.k = tp.fail ? tp.k : (tp.n - Math.floor((tp.n + 1) / 4)) % ITEMS.length; tp.n++;
+        tp.st = 1; tp.t = 0;
+        tpModels.forEach((m, i) => { m.visible = i === (tp.fail ? 3 : tp.k); }); tpGroup.scale.y = 0.001;
+        say(g, 'Slicing…', `Printing ${ITEMS[tp.k]}. Estimated time: 14 hours. Simulator time: 9 seconds.`, 3600);
+      }, { y: yL, r: 1.9 });
+    }
+
+    // ---- 8. the Computer-Based Testing Facility behind its doors: a proctor, test-takers, and Station 13
+    const QS = [
+      ['PHYS 211', 'A squirrel drops an acorn from the roof of the Illini Union. Ignoring air resistance, the acorn:', ['floats, out of school spirit', 'accelerates at 9.8 m/s²', 'is caught by a second squirrel'], 1],
+      ['CS 124', 'What does  0.1 + 0.2 == 0.3  evaluate to?', ['true', 'false', 'it depends on the curve'], 1],
+      ['MATH 241', 'The gradient of f points in the direction of:', ['steepest ascent', 'the nearest exit', 'Green Street'], 0],
+      ['ECE 110', 'Ohm\'s law says:', ['V = I + R', 'it is more of a guideline', 'V = I R'], 2],
+      ['CHEM 102', 'Water is:', ['mostly coffee by week twelve', 'HO₂', 'H₂O'], 2],
+      ['RHET 105', '"Their going to they\'re library." How many errors?', ['two', 'none', 'one'], 0],
+    ];
+    const ex = { st: 'idle', q: 0, hi: 0, tick: 0, score: 0, base: 0, wait: 0, pick: -1, runs: 0 };
+    let exScr = null;
+    const paintExam = () => exScr && exScr.paint((g, W, H) => {
+      g.fillStyle = '#10131c'; g.fillRect(0, 0, W, H); g.fillStyle = '#6b5fb0'; g.fillRect(0, 0, W, H * 0.14);
+      g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = `700 ${H * 0.075}px system-ui, sans-serif`; g.fillText('CBTF · Station 13', W * 0.04, H * 0.075);
+      g.textAlign = 'right'; g.font = `600 ${H * 0.06}px system-ui, sans-serif`;
+      if (ex.st === 'idle') {
+        g.fillText('ready', W * 0.96, H * 0.075); g.textAlign = 'center'; g.fillStyle = '#e8ecff'; g.font = `800 ${H * 0.13}px system-ui, sans-serif`; g.fillText('Press E to begin', W / 2, H * 0.42);
+        g.font = `500 ${H * 0.062}px system-ui, sans-serif`; g.fillStyle = '#aab0cc'; g.fillText('3 questions. The highlight steps through', W / 2, H * 0.64); g.fillText('the answers: press E when it is on yours.', W / 2, H * 0.74);
+        return;
+      }
+      if (ex.st === 'done') {
+        g.fillText('submitted', W * 0.96, H * 0.075); g.textAlign = 'center'; g.fillStyle = ex.score === 3 ? '#63e08a' : ex.score === 2 ? '#ffd166' : '#ff7b7b'; g.font = `800 ${H * 0.3}px system-ui, sans-serif`; g.fillText(`${ex.score} / 3`, W / 2, H * 0.46);
+        g.fillStyle = '#aab0cc'; g.font = `500 ${H * 0.065}px system-ui, sans-serif`; g.fillText(ex.score === 3 ? 'The curve thanks you for nothing.' : 'A second-chance exam is available. Press E.', W / 2, H * 0.8);
+        return;
+      }
+      const Q = QS[(ex.base + ex.q) % QS.length];
+      g.fillText(`${Q[0]} · question ${ex.q + 1} of 3`, W * 0.96, H * 0.075);
+      g.textAlign = 'left'; g.fillStyle = '#e8ecff'; g.font = `600 ${H * 0.066}px system-ui, sans-serif`;
+      wrap(g, Q[1], W * 0.05, H * 0.24, W * 0.9, H * 0.085);
+      Q[2].forEach((opt, i) => {
+        const y = H * (0.5 + i * 0.16), marking = ex.st === 'mark';
+        g.fillStyle = marking ? (i === Q[3] ? '#1f7a43' : i === ex.pick ? '#8a2b2b' : '#1b2030') : (i === ex.hi ? '#ffd166' : '#1b2030');
+        g.fillRect(W * 0.05, y - H * 0.065, W * 0.9, H * 0.13);
+        g.fillStyle = !marking && i === ex.hi ? '#10131c' : '#e8ecff'; g.font = `700 ${H * 0.07}px system-ui, sans-serif`; g.fillText(`${'ABC'[i]}.  ${opt}`, W * 0.08, y);
+      });
+    });
+    {
+      const y = F0, XC = -37.7, XO = -47.9, ZS0 = -1.6, ZN0 = 10.9, top = CEIL0 + 0.45, PURP = '#6b5fb0';
+      ik.floor('carpet', XO, ZS0, XC, ZN0, y + 0.006, { color: '#4b4f66', walk: false });
+      run('plaster', [XC - 0.1, ZN0], [XO - 0.1, ZN0], y, top, [], { color: '#e8e2d4' });
+      run('plaster', [XC - 0.1, ZS0], [XO - 0.1, ZS0], y, top, [], { color: '#e8e2d4' });
+      run('plaster', [XO, ZS0 - 0.1], [XO, ZN0 + 0.1], y, top, [], { color: '#cfc9e6' });
+      for (const z of [8.86, 10.54]) ik.box('paint', XC - 0.95, y, z - 0.025, XC - 0.12, y + 2.2, z + 0.025, { color: '#9aa3c7' });   // the doors stand open
+      // three rows of locked-down computers between purple privacy screens, a few people mid-exam
+      let i = 0; const takers = new Set([1, 4, 8, 9, 14, 16]);
+      for (const z of [-0.5, 1.75, 4.0]) for (let k = 0; k < 6; k++) {
+        const x = -46.9 + k * 1.34;
+        computer(x, z, 0, y, i);
+        ik.box('matte', x + 0.645, y + 0.3, z - 0.42, x + 0.675, y + 1.4, z + 0.38, { color: PURP });
+        if (takers.has(i)) ik.npc(x, z - 0.55, { y, ry: 0, pose: 'type', seed: 9300 + i * 13 });
+        i++;
+      }
+      // the proctor's desk and the phone lockers
+      ik.box('wood', -41.4, y, 6.3, -39.2, y + 1.0, 7.0, { color: C.cherry2 }); ik.box('plastic', -41.45, y + 1.0, 6.25, -39.15, y + 1.04, 7.05, { color: '#ebe6db' }); ik.solidBox(-41.45, 6.25, -39.15, 7.05, y, y + 1.04);
+      ik.npc(-40.3, 5.7, { y, ry: 0, pose: 'stand', seed: 9411, name: 'Proctor', say: ['iCard on the desk. Phone in the locker. Hopes and dreams in the hallway.', 'Station 13 is free. It is always free. Nobody asks why.', 'You may begin whenever you are ready. The timer began earlier.'] });
+      sign('PROCTOR', -40.3, y + 0.62, 7.06, { w: 1.2, h: 0.22, ry: 0, bg: PURP, size: 0.6 });
+      ik.box('metal', XC - 0.6, y, 1.0, XC - 0.14, y + 1.9, 7.6, { color: '#55607a' }); ik.solidBox(XC - 0.6, 1.0, XC - 0.14, 7.6, y, y + 1.9);
+      for (let z = 1.0; z < 7.61; z += 0.44) ik.box('metal', XC - 0.612, y + 0.04, z - 0.008, XC - 0.6, y + 1.86, z + 0.008, { color: '#39415a' });
+      for (const yy of [0.66, 1.28]) ik.box('metal', XC - 0.612, y + yy - 0.008, 1.0, XC - 0.6, y + yy + 0.008, 7.6, { color: '#39415a' });
+      sign('PHONES AND WATCHES IN THE LOCKERS', XC - 0.615, y + 2.2, 4.3, { w: 3.0, h: 0.24, ry: -Math.PI / 2, bg: '#f4efe4', fg: '#b3221b', size: 0.58 });
+      sign('', XO + 0.17, y + 2.0, 4.6, { w: 3.4, h: 0.7, ry: Math.PI / 2, bg: '#0c0d10', lines: [''], draw: (g, W, H) => { g.textAlign = 'center'; g.fillStyle = '#8a8f9a'; g.font = `600 ${H * 0.2}px system-ui, sans-serif`; g.fillText('TIME REMAINING', W / 2, H * 0.24); g.fillStyle = '#ff4136'; g.font = `800 ${H * 0.5}px Menlo, Consolas, monospace`; g.fillText('00:00:07', W / 2, H * 0.66); } });
+      // Station 13: a standing desk between screens on the north wall, with the exam on its monitor
+      const EX = -43.4;
+      ik.box('wood', EX - 0.9, y + 0.98, 10.05, EX + 0.9, y + 1.03, 10.74, { color: '#e3dccd' });
+      ik.box('metal', EX - 0.85, y, 10.1, EX + 0.85, y + 0.98, 10.7, { color: '#3a3c40', skip: 'tb' }); ik.solidBox(EX - 0.9, 10.05, EX + 0.9, 10.75, y, y + 1.03);
+      for (const s of [-1, 1]) ik.box('matte', EX + s * 0.93 - 0.02, y, 9.75, EX + s * 0.93 + 0.02, y + 1.9, 10.74, { color: PURP });
+      ik.box('plastic', EX - 0.74, y + 1.18, 10.66, EX + 0.74, y + 2.08, 10.72, { color: '#141518' });
+      exScr = live(EX, y + 1.63, 10.652, 1.4, 0.82, Math.PI, 512);
+      sign('Station 13', EX, y + 2.27, 10.73, { w: 0.9, h: 0.2, ry: Math.PI, bg: PURP, size: 0.6 });
+      for (const [lx, lz] of [[-40.2, 0.8], [-44.6, 0.8], [-40.2, 4.6], [-44.6, 4.6], [-40.2, 9.2], [-44.6, 9.2]]) ik.lightPanel(lx, CEIL0, lz, 0.6, 1.2, { k: 3.0 });
+      ik.spot('grainger-exam', EX, 9.45, 'Sit the exam (Station 13)', (g) => {
+        if (ex.st === 'idle' || ex.st === 'done') {
+          ex.st = 'ask'; ex.q = 0; ex.score = 0; ex.hi = 0; ex.tick = 0; ex.base = (ex.runs++ * 3) % QS.length; paintExam();
+          say(g, 'Exam started', 'Three questions. The highlight steps through the answers: press E when it is on yours.', 4200);
+        } else if (ex.st === 'ask') {
+          const Q = QS[(ex.base + ex.q) % QS.length], ok = ex.hi === Q[3];
+          ex.pick = ex.hi; if (ok) ex.score++; ex.st = 'mark'; ex.wait = 1.9; paintExam();
+          say(g, ok ? 'Correct' : 'Incorrect', ok ? 'The box turns green. Briefly, so do you.' : `The answer was: ${Q[2][Q[3]]}.`, 1700);
+        }
+      }, { y, r: 1.4 });
+      paintExam();
+    }
+    const finishExam = (g) => {
+      const I2 = g.interiors;
+      if (ex.score === 3) { say(g, '3 / 3', 'One hundred percent. You have ruined the curve for everyone in the room.'); once(g, I2, 'grainger-cbtf-ace', 12, 'Aced the CBTF'); }
+      else if (ex.score === 2) say(g, '2 / 3', 'Sixty-seven percent. With the curve, that is an A minus. Without it, it is Tuesday.');
+      else say(g, `${ex.score} / 3`, 'The second-chance exam exists for a reason. Station 13 will wait.');
+      once(g, I2, 'grainger-cbtf-done', 5, 'Survived a CBTF exam');
+    };
+
+    // ---- the camera below ground. The game's camera never goes under y = 0.3 (outdoors that is the ground), which
+    // on the lower level left it stuck in the first floor's carpet. The rig has already run when the updaters do, so
+    // below ground the camera is placed again here, the same way but against this interior's floors and ceilings.
+    let camD = null;
+    const fixCam = (g, it, dt) => {
+      const rig = g.rig, Pp = g.player.pos;
+      if (!rig || !rig.cam || !rig.headS || Pp.y > -0.6 || g.state !== 'play') { camD = null; return; }   // (other camera modes are left alone)
+      const pitch = Math.min(1.35, (rig.pitch || 0) + (rig.pitchBias || 0)), yaw = rig.yaw, head = rig.headS, sh = rig.shS || 0;
+      const rx = Math.cos(yaw), rz = Math.sin(yaw), fx = Math.sin(yaw) * Math.cos(pitch), fy = -Math.sin(pitch), fz = -Math.cos(yaw) * Math.cos(pitch);
+      const want = Math.min(rig.targetDist || 3.2, rig.maxDist || 3.6); let d = want;
+      for (let q = 0.6; q <= want; q += 0.15) if (it.coll.inside(head.x + rx * sh - fx * q, head.z + rz * sh - fz * q, head.y - fy * q)) { d = Math.max(0.8, q - 0.4); break; }
+      camD = camD === null ? Math.min(d, Math.max(0.8, rig.cur || d)) : camD + (d - camD) * Math.min(1, dt * (d < camD ? 18 : 3));
+      rig.cam.position.set(head.x + rx * sh - fx * camD, head.y - fy * camD, head.z + rz * sh - fz * camD);
+      rig.cam.lookAt(head.x + rx * sh + fx * 10, head.y - Math.sin(pitch) * 10, head.z + rz * sh + fz * 10);
+    };
+
+    // ---- per frame: timers, prompts, the moving bits
+    ik.onUpdate((dt, t, g, it) => {
+      fixCam(g, it, dt);
+      const [lx, lz] = localOf(it, g);
+      // the book
+      if (bk.cur) {
+        const b = bk.cur, was = b.left; b.left -= dt;
+        for (const m of [30, 10, 0]) if (was > m && b.left <= m) say(g, m ? 'Due soon' : 'OVERDUE', m ? `"${b.title}" is due in ${m} seconds. Third floor, west stacks.` : `"${b.title}" is now overdue. The fine grows. Slowly, but it grows.`, 3000);
+      }
+      setSpot(it, 'grainger-reshelve', { on: !!bk.cur });
+      setSpot(it, 'grainger-desk', { label: bk.cur ? 'Ask about your book' : 'Check out a book' });
+      // shush bubbles
+      for (const b of shh) {
+        if (b.t < 0) continue;
+        b.t += dt; const u = b.t - b.d;
+        b.me.visible = u > 0 && u < 2.8;
+        if (b.me.visible) { const k = Math.min(1, u * 9) * (1 + 0.08 * Math.sin(t * 22)) * 1.5; b.me.scale.set(k, k, k); b.me.rotation.y = Math.atan2(lx - b.x, lz - b.z); b.me.position.y = F2 + 1.9 + Math.min(0.14, u * 0.4); }
+        if (u >= 2.8) b.t = -1;
+      }
+      // seat hunt
+      if (seat.on) {
+        seat.left -= dt; seat.hop -= dt;
+        if (seat.left <= 0) { seat.on = false; say(g, 'No seat', 'Forty-five seconds, zero chairs. You study standing up, like an intern.'); }
+        else {
+          if (seat.hop <= 0) {
+            const c = LLT.map((p, i) => [Math.hypot(p[0] - lx, p[1] - lz), i]).filter(([d, i]) => d > 6 && d < 15 && i !== seat.i);
+            if (seat.i >= 0) say(g, 'Taken!', TAKEN[seat.n % TAKEN.length], 1900);
+            seat.i = c.length ? c[(Math.random() * c.length) | 0][1] : (Math.random() * LLT.length) | 0; seat.hop = 7.5; seat.n++;
+          }
+          const p = LLT[seat.i];
+          seatTag.visible = true; seatTag.position.set(p[0], yL + 1.8 + Math.sin(t * 3) * 0.06, p[1]); seatTag.rotation.y = Math.atan2(lx - p[0], lz - p[1]);
+          setSpot(it, 'grainger-seat-grab', { on: true, at: p });
+        }
+      }
+      if (!seat.on) { seatTag.visible = false; setSpot(it, 'grainger-seat-grab', { on: false }); }
+      // the printer
+      if (pr.st === 1) { pr.t += dt; if (pr.t > 2.4) { pr.st = 2; say(g, 'PAPER JAM', 'Tray 2. The printer makes a noise like a sad goose.', 3600); } }
+      if (pr.st === 5) { pr.t += dt; pages.visible = true; pages.scale.y = Math.max(0.05, Math.min(1, pr.t / 2)); pages.position.y = 0.945 + 0.03 * pages.scale.y; if (pr.t > 25) { pr.st = 0; pages.visible = false; } }
+      beacon.material.color.set(pr.st === 0 ? '#3ddc6a' : pr.st === 1 ? (Math.sin(t * 10) > 0 ? '#ffb020' : '#5a3d00') : pr.st === 5 ? '#3ddc6a' : (Math.sin(t * 14) > 0 ? '#ff2a2a' : '#4a0606'));
+      setSpot(it, 'grainger-printer', { label: PRL[pr.st] });
+      // the 3D printer
+      if (tp.st === 1) {
+        tp.t += dt; const u = Math.min(1, tp.t / 9);
+        tpGroup.scale.y = Math.max(0.001, u);
+        const hy = TPY + 0.11 + u * (tp.fail ? 0.2 : 0.3);
+        tpHead.position.set(TPX + Math.sin(t * 7) * 0.12, hy, TPZ + Math.cos(t * 5.3) * 0.09); tpBar.position.set(TPX, hy + 0.05, tpHead.position.z);
+        if (u >= 1) {
+          tp.st = 0; const I2 = g.interiors;
+          if (tp.fail) say(g, 'Spaghetti', 'The print let go of the bed at 97%. The IDEA Lab calls this "a learning experience".');
+          else {
+            say(g, 'Print complete', `${ITEMS[tp.k][0].toUpperCase() + ITEMS[tp.k].slice(1)}. Warm, slightly stringy, yours.`);
+            once(g, I2, 'grainger-print-' + tp.k, 6, 'IDEA Lab print');
+            if ([0, 1, 2].every(k => I2.flags['grainger-print-' + k])) once(g, I2, 'grainger-print-all', 12, 'Printed the whole IDEA Lab set');
+          }
+        }
+      }
+      setSpot(it, 'grainger-3dprint', { label: tp.st === 1 ? 'Watch the print' : 'Start a 3D print' });
+      // the exam
+      if (ex.st === 'ask') { ex.tick += dt; if (ex.tick > 1.05) { ex.tick = 0; ex.hi = (ex.hi + 1) % 3; paintExam(); } }
+      else if (ex.st === 'mark') { ex.wait -= dt; if (ex.wait <= 0) { ex.q++; if (ex.q >= 3) { ex.st = 'done'; finishExam(g); } else { ex.st = 'ask'; ex.hi = 0; ex.tick = 0; } paintExam(); } }
+      setSpot(it, 'grainger-exam', { label: ex.st === 'ask' ? 'Lock in the highlighted answer' : ex.st === 'mark' ? 'Marking…' : ex.st === 'done' ? 'Retake the exam' : 'Sit the exam (Station 13)' });
+    });
   }
 
   finishOrn(); finishSigns(); finishSpines(); finishTeal();

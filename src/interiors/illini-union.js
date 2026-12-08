@@ -110,10 +110,10 @@ export const meta = {
     //    includes the portico, so a snapped door would sit on its front edge 5 m out)
     { at: OW(0, 90.3), pin: true, n: NO, half: 5.2, label: 'Enter Illini Union (Green St)', local: [DX, 88.3, Math.PI] },
     // 3, 4: the French doors on the west front, onto the Diana Fountain court (into the west corridor)
-    { at: OW(26.3, 49.2), half: 1.6, label: 'Enter Illini Union (west doors, by the café)', local: [24.6 + DX, 49.2, -Math.PI / 2] },
-    { at: OW(26.3, 34.3), half: 1.6, label: 'Enter Illini Union (west doors)', local: [24.6 + DX, 34.3, -Math.PI / 2] },
+    { at: OW(26.3, 49.2), half: 1.6, label: 'Enter Illini Union (west doors, by the café)', local: [24.4 + DX, 49.2, -0.55] },
+    { at: OW(26.3, 34.3), half: 1.6, label: 'Enter Illini Union (west doors)', local: [24.4 + DX, 34.3, -0.5] },
     // 5: east side door (automatic) into the east corridor, by the café
-    { at: OW(-26.3, 51.5), half: 1.6, label: 'Enter Illini Union (east doors)', local: [-24.4 + DX, 51.5, Math.PI / 2] },
+    { at: OW(-26.3, 51.5), half: 1.6, label: 'Enter Illini Union (east doors)', local: [-24.4 + DX, 51.5, 0.6] },
     // 6: the NW wing's west vestibule (by Altgeld), into the President's Lounge
     { at: OW(48.6, 78.7), half: 1.4, label: "Enter Illini Union (west, President's Lounge)", local: [46.9 + DX, 78.7, -Math.PI / 2] },
     // 7: the NE wing's east door, off the Green St drive, into the corridor between rooms 103 and 104
@@ -180,6 +180,10 @@ export function build(ik0, ctx) {
 
   const C = (c, k = 1) => new THREE.Color(c).multiplyScalar(k);
   const BLUE = '#8ea8c6', TRIM = '#f2eee4', CREAM = '#efe7d6', WOOD = '#6e4428';
+  // Ceilings face down, so only the dim brown "ground" light reached them, except near one of the eight point lights:
+  // white by the lounge lamp, chocolate everywhere else. They are drawn unlit instead, in their own colour.
+  const ceil0 = ik0.ceiling;
+  ik0.ceiling = function (m, x0, z0, x1, z1, y, o = {}) { return ceil0.call(this, 'glow', x0, z0, x1, z1, y, { ...o, color: C(o.color ?? this._spec(m).color ?? '#ffffff', 0.88) }); };
 
   // ------------------------------------------------------------------ helpers (absolute coordinates)
   // wall along x at z (xa < xb); openings [{ x0, x1, y0, y1, glass }] in absolute x and y
@@ -681,7 +685,7 @@ export function build(ik0, ctx) {
     for (let x = x0 + 0.5; x < x1; x += 1.25) { ik.cyl('matte', x, HC - 0.95, z, 0.11, 0.13, 0.32, { color: '#141416', seg: 6 }); ik.tube('metal', [x, HC - 0.62, z], [x, HC - 0.65 - 0.0, z], 0.01); }
   }
   // stage props: mic stand, stool, a keyboard
-  ik.tube('chrome', [1.0, 0.62, 48.6], [1.0, 2.05, 48.6], 0.015); ik.stool(1.8, 48.2, { h: 0.75, color: '#1a1a1c' }); void 0;
+  ik.tube('chrome', [1.0, 0.62, 51.6], [1.0, 2.05, 51.6], 0.015); ik.stool(1.8, 48.2, { h: 0.75, color: '#1a1a1c' }); void 0;
   ik.box('plastic', -2.6, 0.62, 47.4, -1.2, 1.5, 47.8, { color: '#151517' });
   // west: raised terrace with a white balustrade along the old brick courtyard wall
   const TX0 = 16.2, TY = 0.4, TZ0 = 53.4;
@@ -895,7 +899,7 @@ export function build(ik0, ctx) {
   lite(0.1, H0, 84.8, 1.3, '#d9c08a');
   // the inner door row (open, glazed) and the vestibule: steps and a ramp down to the portico doors
   const VD = [4.7, 0, -4.7];
-  wz(LB1, -7.7, 7.7, 0, H0, VD.map(x => ({ x0: x - 0.85, x1: x + 0.85, y0: 0, y1: 2.6 })), { c: BLUE });
+  wz(LB1, -7.7, 7.7, 0, H0, VD.map(x => ({ x0: x - 0.85, x1: x + 0.85, y0: 0, y1: 2.6 })), { c: C(BLUE, 1.3) });
   for (const x of VD) {
     for (const s of [-1, 1]) {
       ik.box('paint', x + s * 0.85 - (s < 0 ? 0.12 : 0), 0, LB1 - 0.16, x + s * 0.85 + (s > 0 ? 0.12 : 0), 2.72, LB1 + 0.16, { color: TRIM });
@@ -914,9 +918,10 @@ export function build(ik0, ctx) {
   }
   ik.floor('marble', -7.5, 89.6, 7.5, VB1, -0.51, { color: '#e3dccd' });
   ik.ceiling('paint', -7.5, LB1, 7.5, VB1, H0, { color: '#f6f3ec' });
-  wx(7.7, LB1, VB1 + 0.4, -0.51, H0, [], { c: BLUE });
-  wx(-7.7, LB1, VB1 + 0.4, -0.51, H0, [], { c: BLUE });
-  wz(VB1 + 0.2, -7.9, 7.9, -0.51, H0, VD.map(x => ({ x0: x - 0.85, x1: x + 0.85, y0: -0.51, y1: 3.04 })), { t: 0.4, c: BLUE });
+  const VBLUE = C(BLUE, 1.55);   // (the vestibule is beyond every point light: lift its blue so it does not read as slate)
+  wx(7.7, LB1, VB1 + 0.4, -0.51, H0, [], { c: VBLUE });
+  wx(-7.7, LB1, VB1 + 0.4, -0.51, H0, [], { c: VBLUE });
+  wz(VB1 + 0.2, -7.9, 7.9, -0.51, H0, VD.map(x => ({ x0: x - 0.85, x1: x + 0.85, y0: -0.51, y1: 3.04 })), { t: 0.4, c: VBLUE });
   for (const x of VD) {
     extDoor('z', VB1 + 0.2, x, 1, 2, { w: 1.7, h: 2.7, y: -0.51, t: 0.4, frame: '#f3f0e8', r: 1.05 });   // (white doors, as on the photos)
     const r = 0.85, sh = new THREE.Shape();
@@ -1000,6 +1005,7 @@ export function build(ik0, ctx) {
   // lanes: 7 pairs, each [gutter lane gutter] [ball return] [gutter lane gutter] [divider]
   const LW = 1.066, GW = 0.24, RW = 0.45, DW = 0.15, PW = 2 * (LW + 2 * GW) + RW + DW;
   const PZ = 1.7, FZ = PZ + 0.85 + 18.3, AZ = FZ + 4.6;          // pin deck, foul line, end of approach
+  const BOWL_LANE = 12, POOL_T = [17.5, 23.6];
   const laneX = [], PIN = [[0.035, 0], [0.06, 0.13], [0.028, 0.29], [0, 0.385]].map(([a, b]) => new THREE.Vector2(a, b));
   for (let p = 0; p < 7; p++) {
     const x0 = -18.2 + p * PW + DW;
@@ -1012,6 +1018,7 @@ export function build(ik0, ctx) {
       for (let k = -2; k <= 2; k++) ik.box('paint', lx + k * 0.2 - 0.02, YB + 0.031, FZ - 4.6 - Math.abs(k) * 0.3, lx + k * 0.2 + 0.02, YB + 0.032, FZ - 4.45 - Math.abs(k) * 0.3, { color: '#7a3b22' });
       // pins: ten in a triangle on the pin deck
       for (let r = 0; r < 4; r++) for (let k = 0; k <= r; k++) {
+        if (laneX.length - 1 === BOWL_LANE) continue;                 // (the lane you can bowl on: live pins, see THINGS TO DO)
         const px = lx + (k - r / 2) * 0.305, pz = PZ + 0.8 - r * 0.264;
         ik.geo('plastic', new THREE.LatheGeometry(PIN, 5), px, YB + 0.03, pz, { color: '#f4f1ea' });
       }
@@ -1097,7 +1104,7 @@ export function build(ik0, ctx) {
     for (const s of [-1, 1]) { ik.boxC('matte', x + s * (w / 2 - 0.08), YB + 0.77, z, 0.08, 0.05, d - 0.2, { color: '#1a5c34' }); ik.boxC('matte', x, YB + 0.77, z + s * (d / 2 - 0.08), w - 0.2, 0.05, 0.08, { color: '#1a5c34' }); }
     for (const [dx, dz] of [[-0.45, -1.0], [0.45, -1.0], [-0.45, 1.0], [0.45, 1.0]]) ik.boxC('wood', x + dx, YB, z + dz, 0.16, 0.55, 0.16, { color: '#3a2214' });
     const r2 = rng(seed);
-    for (let b = 0; b < 3; b++) ik.geo('plastic', new THREE.SphereGeometry(0.028, 5, 3), x + (r2() - 0.5) * 1.0, YB + 0.808, z + (r2() - 0.5) * 2.2, { color: ['#f4f1ea', '#f1c40f', '#1f3fa8', '#c0392b', '#141414', '#ff7a1a'][b % 6] });
+    for (let b = 0; b < 3; b++) if (x !== POOL_T[0] || z !== POOL_T[1]) ik.geo('plastic', new THREE.SphereGeometry(0.028, 5, 3), x + (r2() - 0.5) * 1.0, YB + 0.808, z + (r2() - 0.5) * 2.2, { color: ['#f4f1ea', '#f1c40f', '#1f3fa8', '#c0392b', '#141414', '#ff7a1a'][b % 6] });
     ik.solidBox(x - w / 2, z - d / 2, x + w / 2, z + d / 2, YB, YB + 0.85);
     const shade = (x + z) % 2 < 1 ? '#ff8a1a' : '#2f6bff';
     for (const dz of [-0.85, 0, 0.85]) {
@@ -1656,6 +1663,569 @@ export function build(ik0, ctx) {
   ik.npc(-32.5, 64.0, { y: Y2, ry: 0, pose: 'walk', path: [[-32.4, 64.2], [-32.4, 93.4], [-36.8, 93.4], [-36.8, 64.2]], speed: 0.9, seed: 2000 });
   ik.npc(BC, 62.15, { y: Y2, ry: 0, pose: 'serve', seed: 5200, name: 'Event staff', look: { top: 1 }, say: ['Setting up for a banquet tonight. Rounds of eight; set like this the room takes 216.', 'The floor under all this is wood. LateNighter turns this room into laser tag and neon putt-putt.', 'Dusting those chandeliers takes a lift and most of a morning.'] });
 
+  // ===================================================================================================== THINGS TO DO
+  // Live parts (balls, pins, meters, screens) are their own meshes on the interior's root, in the kit's local frame
+  // (frame O + DX). Everything is played with walking and E: a spot's label changes with the state of its game.
+  const root = ik0.root, mgr = ctx && ctx.interiors;
+  const dyn = (me, x, y, z) => { me.position.set(x + DX, y, z); root.add(me); return me; };
+  const glowM = (c, k = 1.6) => new THREE.MeshBasicMaterial({ color: C(c, k) });
+  const stdM = (c, rough = 0.35) => new THREE.MeshStandardMaterial({ color: new THREE.Color(c), roughness: rough });
+  const award = (g, n, why) => { try { if (g.fun && g.fun.award) g.fun.award(n, why); } catch { /* no points yet */ } };
+  const snd = (g, f, ...a) => { try { const A = g.activities && g.activities.audio; if (A && A[f]) A[f](...a); } catch { /* silent */ } };
+  // a soft struck-string note (the lounge piano, the arcade)
+  const tone = (g, f, dur = 1.3, gain = 0.2, type = 'triangle') => {
+    try {
+      const A = g.activities && g.activities.audio, c = A && A.ensure && A.ensure(); if (!c || !A.master) return;
+      const t = c.currentTime, out = c.createGain();
+      out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(gain, t + 0.008); out.gain.exponentialRampToValueAtTime(0.0001, t + dur); out.connect(A.master);
+      for (const [k, a] of [[1, 1], [2, 0.3], [3, 0.1]]) { const o = c.createOscillator(); o.type = k === 1 ? type : 'sine'; o.frequency.value = f * k; const og = c.createGain(); og.gain.value = a; o.connect(og); og.connect(out); o.start(t); o.stop(t + dur + 0.05); }
+    } catch { /* silent */ }
+  };
+  const midi = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  const F = (k) => (mgr ? mgr.flags[k] : flags[k]);
+  const setF = (k, v = true) => { if (mgr) mgr.setFlag(k, v); else flags[k] = v; };
+  let SW = null, SM = {};
+  const spotOf = (it, id) => { if (!it || !it.spotsW) return null; if (SW !== it.spotsW) { SW = it.spotsW; SM = {}; } return SM[id] || (SM[id] = SW.find(s => s.id === id)); };
+  const label = (it, id, s) => { const sp = spotOf(it, id); if (sp && sp.label !== s) sp.label = s; };
+  // a screen you can redraw (a canvas on a plane facing ry)
+  const liveScreen = (x, y, z, w, h, ry, cw, ch, k = 1.3) => {
+    const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const me = dyn(new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, color: C('#ffffff', k) })), x, y, z); me.rotation.y = ry;
+    return { g: cv.getContext('2d'), W: cw, H: ch, tex, me };
+  };
+  // the player in frame O, once a frame (the games only run near the player)
+  const PL = { x: 0, y: 0, z: 0 }, vPL = new THREE.Vector3();
+  ik.onUpdate((dt, t, g, it) => { if (!g || !it || !it.root) return; vPL.copy(g.player.pos); it.root.worldToLocal(vPL); PL.x = vPL.x - DX; PL.y = vPL.y; PL.z = vPL.z; });
+  const near = (x, z, r) => Math.abs(PL.x - x) < r && Math.abs(PL.z - z) < r;
+  // The camera below ground. The game's camera never goes under y = 0.3 (outdoors that is the ground), which left it
+  // above the ceiling everywhere on the lower level. The rig has already run when the updaters do, so below ground
+  // the camera is placed again here, against this interior's own collision (as in cif.js).
+  {
+    let camD = null;
+    ik.onUpdate((dt, t, g, it) => {
+      const rig = g && g.rig; if (!rig || !rig.cam || !rig.headS || !it || !it.coll || g.player.pos.y > -0.6 || (rig.ext && rig.ext.override)) { camD = null; return; }
+      const pitch = Math.min(1.35, (rig.pitch || 0) + (rig.pitchBias || 0)), yaw = rig.yaw, head = rig.headS, sh = rig.shS || 0;
+      const rx = Math.cos(yaw), rz = Math.sin(yaw), fx = Math.sin(yaw) * Math.cos(pitch), fy = -Math.sin(pitch), fz = -Math.cos(yaw) * Math.cos(pitch);
+      const want = Math.min(rig.targetDist || 3.2, rig.maxDist || 3.6); let d = want;
+      for (let q = 0.6; q <= want; q += 0.15) if (it.coll.inside(head.x + rx * sh - fx * q, head.z + rz * sh - fz * q, head.y - fy * q)) { d = Math.max(0.8, q - 0.4); break; }
+      camD = camD === null ? Math.min(d, Math.max(0.8, rig.cur || d)) : camD + (d - camD) * Math.min(1, dt * (d < camD ? 18 : 3));
+      rig.cam.position.set(head.x + rx * sh - fx * camD, head.y - fy * camD, head.z + rz * sh - fz * camD);
+      rig.cam.lookAt(head.x + rx * sh + fx * 10, head.y - Math.sin(pitch) * 10, head.z + rz * sh + fz * 10);
+    });
+  }
+  // two discs meet (balls and pins seen from above): push apart, exchange momentum. Returns the closing speed.
+  const bump = (a, b, e) => {
+    const dx = b.x - a.x, dz = b.z - a.z, rr = a.r + b.r, d2 = dx * dx + dz * dz;
+    if (d2 >= rr * rr || d2 < 1e-9) return 0;
+    const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, vn = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
+    const ov = rr - d, wa = b.m / (a.m + b.m), wb = a.m / (a.m + b.m);
+    a.x -= nx * ov * wa; a.z -= nz * ov * wa; b.x += nx * ov * wb; b.z += nz * ov * wb;
+    if (vn <= 0) return 1e-6;
+    const j = (1 + e) * vn / (1 / a.m + 1 / b.m);
+    a.vx -= j / a.m * nx; a.vz -= j / a.m * nz; b.vx += j / b.m * nx; b.vz += j / b.m * nz;
+    return vn;
+  };
+  const FUN = ik0.fun = {};   // (handles for tests)
+
+  // ---- BOWLING, lane 13: "Quick Five". E: start, lock the aim (the arrow slides across the foul line), lock the power
+  // (the strip grows down the lane), and the ball rolls. Five frames; a strike scores 20, a spare 15, otherwise the pins.
+  {
+    const lx = laneX[BOWL_LANE], rx = lx + LW / 2 + GW + RW / 2;
+    const pinGeo = new THREE.LatheGeometry(PIN, 9), pinMat = stdM('#f6f3ec', 0.35);
+    const pins = [];
+    for (let r = 0; r < 4; r++) for (let k = 0; k <= r; k++) {
+      const hx = lx + (k - r / 2) * 0.305, hz = PZ + 0.8 - r * 0.264;
+      const me = dyn(new THREE.Mesh(pinGeo, pinMat), hx, YB + 0.03, hz); me.castShadow = true;
+      pins.push({ me, hx, hz, x: hx, z: hz, vx: 0, vz: 0, r: 0.06, m: 1, down: false, gone: false, tilt: 0, fx: 0, fz: -1 });
+    }
+    const REST = [rx, YB + 1.02, FZ + 1.2];
+    const ball = { me: dyn(new THREE.Mesh(new THREE.SphereGeometry(0.108, 18, 12), stdM('#ff5f05', 0.18)), ...REST), x: lx, z: FZ, vx: 0, vz: 0, r: 0.108, m: 4.5, live: false, gut: 0, spin: 0 };
+    ball.me.castShadow = true;
+    const arrow = dyn(new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.36, 4), glowM('#ffd23f', 2.4)), lx, YB + 0.09, FZ - 0.55); arrow.rotation.x = -Math.PI / 2; arrow.visible = false;
+    const bar = dyn(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 1), glowM('#3fd0ff', 1.8)), lx, YB + 0.045, FZ - 1); bar.visible = false;
+    const board = liveScreen(lx, YB + 2.5, FZ - 7.0, 2.2, 1.1, 0, 256, 128, 1.25);
+    const B = FUN.bowl = { st: 'idle', t: 0, aim: 0, pw: 0, frame: 0, ballNo: 0, first: 0, marks: [], total: 0, crash: false, pins, ball };
+    const drawBoard = () => {
+      const g = board.g, W = board.W, H = board.H;
+      g.fillStyle = '#0b1f4a'; g.fillRect(0, 0, W, H); g.fillStyle = '#ff5f05'; g.fillRect(0, 0, W, 24);
+      g.fillStyle = '#ffffff'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = '800 15px system-ui, sans-serif'; g.fillText('LANE 13 · QUICK FIVE', 8, 13);
+      for (let i = 0; i < 5; i++) {
+        const x = 8 + i * 48;
+        g.fillStyle = i === B.frame && B.st !== 'over' ? '#2a55b8' : '#18397c'; g.fillRect(x, 32, 44, 44);
+        g.fillStyle = '#9fb6e8'; g.font = '700 10px system-ui, sans-serif'; g.textAlign = 'left'; g.fillText(String(i + 1), x + 3, 39);
+        g.fillStyle = '#f1d16a'; g.font = '800 20px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(B.marks[i] || '', x + 22, 58);
+      }
+      g.textAlign = 'left'; g.fillStyle = '#ffffff'; g.font = '800 24px system-ui, sans-serif'; g.fillText(`SCORE ${B.total}`, 8, 104);
+      g.textAlign = 'right'; g.fillStyle = '#9fb6e8'; g.font = '700 14px system-ui, sans-serif'; g.fillText(`BEST ${F('union:bowlBest') || 0}`, W - 8, 106);
+      board.tex.needsUpdate = true;
+    };
+    ik.box('plastic', lx - 1.16, YB + 1.9, FZ - 7.08, lx + 1.16, YB + 3.1, FZ - 7.01, { color: '#121214' });
+    for (const s of [-1, 1]) ik.tube('metal', [lx + s * 0.9, YB + 3.1, FZ - 7.05], [lx + s * 0.9, YBC, FZ - 7.05], 0.02);
+    ik.text('OPEN LANE 13 · QUICK FIVE · PRESS E', lx + 0.5, YBC - 1.1, AZ - 0.2, { w: 1.9, h: 0.18, bg: '#ff5f05', fg: '#ffffff', glow: 1.5, size: 0.6 });
+    drawBoard();
+    const place = (p) => { p.me.position.set(p.x + DX, YB + 0.03 + 0.055 * p.tilt, p.z); };
+    const rack = (all) => {
+      for (const p of pins) {
+        if (all || !p.down) { p.x = p.hx; p.z = p.hz; p.vx = p.vz = 0; p.down = false; p.gone = false; p.tilt = 0; p.r = 0.06; p.me.visible = true; p.me.quaternion.identity(); place(p); }
+        else { p.gone = true; p.me.visible = false; }
+      }
+    };
+    const knock = (p, vx, vz) => { if (p.down) return; p.down = true; const L = Math.hypot(vx, vz) || 1; p.fx = vx / L; p.fz = vz / L; };
+    const AX = new THREE.Vector3();
+    const stepLane = (h, g) => {
+      if (ball.live) {
+        ball.x += ball.vx * h; ball.z += ball.vz * h;
+        if (!ball.gut && Math.abs(ball.x - lx) > LW / 2 - 0.01) { ball.gut = Math.sign(ball.x - lx); ball.vx = 0; ball.x = lx + ball.gut * (LW / 2 + GW / 2); }
+        if (ball.z < PZ - 0.3) { ball.live = false; ball.me.visible = false; }
+      }
+      for (const p of pins) {
+        if (p.gone) continue;
+        if (ball.live && !ball.gut) { const v = bump(ball, p, 0.7); if (v > 0.05) { knock(p, p.vx, p.vz); if (!B.crash) { B.crash = true; snd(g, 'crunch'); snd(g, 'thud'); } } }
+        if (!p.vx && !p.vz) continue;
+        p.x += p.vx * h; p.z += p.vz * h; const f = Math.max(0, 1 - 1.2 * h); p.vx *= f; p.vz *= f;
+        const lim = LW / 2 + GW - 0.07; if (Math.abs(p.x - lx) > lim) { p.x = lx + Math.sign(p.x - lx) * lim; p.vx *= -0.55; }
+        if (p.z < PZ - 0.04) { p.gone = true; p.down = true; p.me.visible = false; }
+        if (Math.abs(p.vx) + Math.abs(p.vz) < 0.02) p.vx = p.vz = 0;
+      }
+      for (let i = 0; i < 10; i++) for (let j = i + 1; j < 10; j++) {
+        const a = pins[i], b = pins[j]; if (a.gone || b.gone || (!a.vx && !a.vz && !b.vx && !b.vz)) continue;
+        const v = bump(a, b, 0.8); if (v > 0.1) { knock(a, a.vx, a.vz); knock(b, b.vx, b.vz); }
+      }
+    };
+    const frameDone = (g) => {
+      B.frame++; B.ballNo = 0; B.st = 'reset'; B.t = 0;
+      if (B.frame >= 5) {
+        const best = F('union:bowlBest') || 0, t = B.total;
+        if (t > best) setF('union:bowlBest', t);
+        const first = !F('union:bowled'); if (first) setF('union:bowled');
+        g.hud.toast('Quick Five: ' + t, t >= 100 ? 'A perfect hundred. Five strikes in a row. The desk is taking your picture for the wall.' : t >= 70 ? 'Sharp bowling. The league that meets here on Thursdays could use you.' : t >= 40 ? 'A solid game. ' + (t > best && best ? 'A new personal best!' : 'Pocket hits, just off the head pin, carry the most pins.') : 'The gutters were hungry today. Aim a little off centre and do not overthrow it.', 6500);
+        award(g, first ? 10 : t > best ? 3 : 1, 'Rec Room bowling');
+        if (t >= 70 && !F('union:bowl70')) { setF('union:bowl70'); award(g, 10, 'Quick Five, 70 or better'); }
+        B.st = 'over';
+      }
+      drawBoard();
+    };
+    const settle = (g) => {
+      const down = pins.filter(p => p.down).length;
+      if (B.ballNo === 0) {
+        if (down === 10) {
+          B.marks[B.frame] = 'X'; B.total += 20; snd(g, 'success');
+          g.hud.toast('STRIKE!', ['All ten. The pinsetter sounds almost impressed.', 'Ten down. Somebody on lane 12 says "okay, okay".', 'Strike. You try to look like you meant the last one too.'][B.frame % 3], 3600);
+          if (!F('union:strike')) { setF('union:strike'); award(g, 10, 'First strike at the Rec Room'); }
+          frameDone(g);
+        } else {
+          B.first = down; B.ballNo = 1; B.st = 'reset'; B.t = 0; B.marks[B.frame] = down ? String(down) : '-';
+          if (!down) g.hud.toast('Gutter ball', ball.gut ? 'Straight into the channel. It happens to everyone in the Rec Room at least once.' : 'It slipped past everything. One more ball.', 3200);
+          drawBoard();
+        }
+      } else {
+        const second = down - B.first;
+        if (down === 10) { B.marks[B.frame] = (B.first || '-') + ' /'; B.total += 15; snd(g, 'success'); g.hud.toast('Spare!', 'Cleaned up. Worth 15.', 2600); }
+        else { B.marks[B.frame] = (B.first || '-') + ' ' + (second || '-'); B.total += down; g.hud.toast(`${down} down`, down >= 8 ? 'So close. One stubborn pin wobbles and stays.' : 'On the board.', 2400); }
+        frameDone(g);
+      }
+    };
+    ik.spot('union-bowl', lx, FZ + 1.5, 'Bowl on lane 13', (g) => {
+      if (B.st === 'over') { B.frame = 0; B.total = 0; B.marks = []; B.ballNo = 0; rack(true); drawBoard(); B.st = 'idle'; }
+      if (B.st === 'idle') {
+        if (!F('union:bowlTip')) { setF('union:bowlTip'); g.hud.toast('Quick Five', 'Five frames. Press E to lock your aim as the arrow slides, then E again to set the power. Strike 20, spare 15.', 6000); }
+        B.st = 'aim'; B.t = 0; ball.me.visible = true; ball.gut = 0; ball.live = false;
+      } else if (B.st === 'aim') { B.st = 'power'; B.t = 0; snd(g, 'tick'); }
+      else if (B.st === 'power') {
+        const sp = 5.5 + 6.5 * B.pw;
+        ball.x = lx + B.aim; ball.z = FZ - 0.15; ball.vz = -sp; ball.vx = (B.pw > 0.9 ? (Math.random() - 0.5) * 1.0 : (Math.random() - 0.5) * 0.08) - B.aim * 0.1;
+        ball.live = true; ball.gut = 0; B.crash = false; B.st = 'roll'; B.t = 0; snd(g, 'thud');
+      }
+    }, { y: YB, r: 1.5 });
+    ik.onUpdate((dt, t, g, it) => {
+      if (B.st === 'idle' || B.st === 'over') { if (!near(lx, FZ, 14)) return; label(it, 'union-bowl', B.st === 'over' ? 'Bowl another Quick Five' : B.ballNo ? 'Bowl your second ball' : `Bowl on lane 13 (frame ${B.frame + 1} of 5)`); return; }
+      B.t += dt;
+      if (B.st === 'aim') {
+        B.aim = Math.sin(B.t * 2.3) * 0.47; arrow.position.x = lx + B.aim + DX; ball.me.position.set(lx + B.aim + DX, YB + 0.14, FZ + 0.1);
+        label(it, 'union-bowl', 'Lock your aim');
+        if (B.t > 12 && !near(lx, FZ + 1.5, 3)) { B.st = 'idle'; ball.me.position.set(REST[0] + DX, REST[1], REST[2]); }
+      } else if (B.st === 'power') {
+        B.pw = 0.5 - 0.5 * Math.cos(B.t * 3.3); const L = 0.5 + B.pw * 6.0;
+        bar.scale.z = L; bar.position.z = FZ - 0.9 - L / 2; bar.material.color.setRGB(0.4 + 2.4 * B.pw, 1.6 - 0.9 * B.pw, 1.9 - 1.8 * B.pw);
+        label(it, 'union-bowl', B.pw > 0.9 ? 'Throw! (wild)' : 'Throw!');
+      } else if (B.st === 'roll' || B.st === 'settle') {
+        const n = Math.min(16, Math.max(1, Math.ceil(Math.hypot(ball.vx, ball.vz) * dt / 0.03))), h = Math.min(dt, 0.05) / n;
+        for (let i = 0; i < n; i++) stepLane(h, g);
+        if (ball.live) { ball.me.position.set(ball.x + DX, YB + (ball.gut ? 0.1 : 0.14), ball.z); ball.spin += dt * Math.abs(ball.vz) / 0.108; ball.me.rotation.x = -ball.spin; }
+        for (const p of pins) {
+          if (p.gone) continue;
+          if (p.down && p.tilt < 1) { p.tilt = Math.min(1, p.tilt + dt * 5); p.r = 0.06 + 0.06 * p.tilt; p.me.quaternion.setFromAxisAngle(AX.set(p.fz, 0, -p.fx).normalize(), p.tilt * Math.PI / 2); }
+          place(p);
+        }
+        if (B.st === 'roll' && !ball.live) { B.st = 'settle'; B.t = 0; }
+        if (B.st === 'settle' && B.t > 1.5) settle(g);
+        label(it, 'union-bowl', 'Watch it roll…');
+      } else if (B.st === 'reset') {
+        label(it, 'union-bowl', 'The pinsetter resets…');
+        if (B.t > 1.3) { rack(B.ballNo === 0); ball.me.visible = true; ball.me.position.set(REST[0] + DX, REST[1], REST[2]); B.st = 'idle'; }
+      }
+      arrow.visible = B.st === 'aim' || B.st === 'power'; bar.visible = B.st === 'power';
+    });
+  }
+
+  // ---- BILLIARDS, the table by the Rec Room desk: E to line up (the cue line sweeps), E to shoot. The line turns green
+  // when it is on a ball-to-pocket line; balls roll, kiss off cushions and drop.
+  {
+    const [TX, TZ] = POOL_T, BR = 0.03, BY = YB + 0.782 + BR, HW = 0.655 - BR, HD = 1.255 - BR;
+    const POCK = [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]].map(([a, b]) => [TX + a * 0.655, TZ + b * 1.255]);
+    for (const [px, pz] of POCK) ik.cyl('matte', px, YB + 0.781, pz, 0.075, 0.075, 0.004, { color: '#070708', seg: 10 });
+    const sph = new THREE.SphereGeometry(BR, 14, 10);
+    const mk = (c, dx, dz) => ({ me: dyn(new THREE.Mesh(sph, stdM(c, 0.2)), TX + dx, BY, TZ + dz), hx: TX + dx, hz: TZ + dz, x: TX + dx, z: TZ + dz, vx: 0, vz: 0, r: BR, m: 1, out: false });
+    const cue = mk('#f6f3ea', 0, 0.8);
+    const objs = [mk('#f1c40f', -0.4, -0.75), mk('#1f3fa8', 0.4, -0.75), mk('#c0392b', 0.05, -0.2), mk('#141414', -0.42, 0.12)];
+    const all = [cue, ...objs];
+    // the cue directions that send a ball straight at a pocket (ghost-ball aim), as angles from "straight down the table"
+    const GOOD = [];
+    for (const o of objs) for (const [px, pz] of POCK) {
+      const L = Math.hypot(px - o.x, pz - o.z), ux = (px - o.x) / L, uz = (pz - o.z) / L, gx = o.x - ux * 2 * BR, gz = o.z - uz * 2 * BR;
+      const D = Math.hypot(gx - cue.x, gz - cue.z), cx = (gx - cue.x) / D, cz = (gz - cue.z) / D;
+      if (cx * ux + cz * uz > 0.74 && cz < 0) GOOD.push(Math.atan2(cx, -cz));
+    }
+    const line = dyn(new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.004, 1).translate(0, 0, -0.56), glowM('#ffffff', 1.8)), TX, BY - 0.02, TZ + 0.8); line.visible = false;
+    const stick = dyn(new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.013, 1.1, 6).rotateX(-Math.PI / 2).translate(0, 0.02, 0.63), stdM('#c9a46a', 0.5)), TX, BY, TZ + 0.8); stick.visible = false;
+    const Q = FUN.pool = { st: 'idle', t: 0, a: 0, on: false, GOOD, all, shots: 0 };
+    const rerack = () => { for (const b of all) { b.x = b.hx; b.z = b.hz; b.vx = b.vz = 0; b.out = false; b.me.visible = true; b.me.position.set(b.x + DX, BY, b.z); } };
+    const MISS = ['Nothing drops. You chalk the cue like that was the plan.', 'It rattles in the jaws of the pocket and stays up.', 'A fine safety shot, if anyone asks.', 'The balls scatter politely and stop.'];
+    ik.spot('union-pool', TX, TZ + 1.95, 'Line up a pool shot', (g) => {
+      if (Q.st === 'idle') { Q.st = 'aim'; Q.t = 0; if (!F('union:poolTip')) { setF('union:poolTip'); g.hud.toast('Billiards', 'The cue line sweeps across the table. Press E to shoot; when the line glows green it is dead on a pocket.', 5500); } }
+      else if (Q.st === 'aim') {
+        let a = Q.a; for (const gd of GOOD) if (Math.abs(gd - a) < 0.05) a = gd;
+        cue.vx = Math.sin(a) * 2.9; cue.vz = -Math.cos(a) * 2.9; Q.st = 'roll'; Q.t = 0; Q.shots++; snd(g, 'tick'); tone(g, 1400, 0.08, 0.12, 'square');
+      }
+    }, { y: YB, r: 1.3 });
+    ik.onUpdate((dt, t, g, it) => {
+      if (Q.st === 'idle') return;
+      Q.t += dt;
+      if (Q.st === 'aim') {
+        Q.a = Math.sin(Q.t * 1.05) * 0.62; Q.on = GOOD.some(gd => Math.abs(gd - Q.a) < 0.05);
+        line.rotation.y = -Q.a; stick.rotation.y = -Q.a; line.material.color.copy(Q.on ? C('#4dff7a', 2.4) : C('#ffffff', 1.5));
+        label(it, 'union-pool', Q.on ? 'Shoot! (lined up)' : 'Shoot');
+        if (Q.t > 20 && !near(TX, TZ, 4)) Q.st = 'idle';
+      } else if (Q.st === 'roll') {
+        const h = Math.min(dt, 0.05) / 10; let moving = false;
+        for (let k = 0; k < 10; k++) {
+          for (const b of all) {
+            if (b.out) continue; const v = Math.hypot(b.vx, b.vz); if (v < 1e-4) continue;
+            const nv = Math.max(0, v - 0.42 * h); b.vx *= nv / v; b.vz *= nv / v; b.x += b.vx * h; b.z += b.vz * h;
+            for (const [px, pz] of POCK) if (Math.hypot(b.x - px, b.z - pz) < 0.105) { b.out = true; b.vx = b.vz = 0; b.me.visible = false; snd(g, 'thud'); }
+            if (b.out) continue;
+            if (Math.abs(b.x - TX) > HW) { b.x = TX + Math.sign(b.x - TX) * HW; b.vx *= -0.8; }
+            if (Math.abs(b.z - TZ) > HD) { b.z = TZ + Math.sign(b.z - TZ) * HD; b.vz *= -0.8; }
+          }
+          for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) if (!all[i].out && !all[j].out) { if (bump(all[i], all[j], 0.95) > 0.3 && k === 0) snd(g, 'tick'); }
+        }
+        for (const b of all) { if (!b.out) { b.me.position.set(b.x + DX, BY, b.z); if (Math.hypot(b.vx, b.vz) > 0.03) moving = true; } }
+        if (!moving || Q.t > 7) {
+          const sunk = objs.filter(o => o.out).length;
+          if (cue.out) g.hud.toast('Scratch!', sunk ? `${sunk} down, and the cue ball follows it in. The Rec Room desk pretends not to see.` : 'The cue ball drops in the pocket. The Rec Room desk pretends not to see.', 3600);
+          else if (sunk >= 2) { g.hud.toast('Two in one shot!', 'Somebody at the next table stops mid-sentence.', 3800); snd(g, 'success'); }
+          else if (sunk === 1) { g.hud.toast('Pocketed!', ['Clean. It never touched the sides.', 'In it goes. You nod like it was never in doubt.', 'Dropped. Winner stays on.'][Q.shots % 3], 3000); snd(g, 'success'); }
+          else g.hud.toast('No luck', MISS[Q.shots % MISS.length], 2600);
+          if (sunk && !cue.out) {
+            const n = (F('union:pool') || 0) + sunk; setF('union:pool', n);
+            award(g, n === sunk ? 10 : sunk >= 2 ? 4 : 1, 'Rec Room billiards');
+          }
+          Q.st = 'reset'; Q.t = 0;
+        }
+        label(it, 'union-pool', 'Watch the table…');
+      } else if (Q.st === 'reset' && Q.t > 1.6) { rerack(); Q.st = 'idle'; label(it, 'union-pool', 'Line up a pool shot'); }
+      line.visible = stick.visible = Q.st === 'aim';
+    });
+  }
+
+  // ---- ARCADE: "Kernel Panic", an original one-button cabinet. A kernel bounces across the screen: press E while it
+  // is over the pot and it pops. Each pop it gets faster and the pot narrower; one miss and the kernel panics.
+  {
+    const AX0 = 12.2;
+    ik.text('KERNEL PANIC', AX0, YB + 1.81, 0.94, { w: 0.7, h: 0.12, bg: '#1a1030', fg: '#ffd23f', glow: 1.7, size: 0.72 });
+    const scr = liveScreen(AX0, YB + 1.425, 0.966, 0.6, 0.45, 0, 160, 120, 1.35);
+    // the same picture on a big screen over the cabinet, so you can see it past your own head
+    ik.box('plastic', AX0 - 0.66, YB + 2.12, 0.02, AX0 + 0.66, YB + 3.12, 0.19, { color: '#121214' });
+    { const big = dyn(new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.9), scr.me.material), AX0, YB + 2.62, 0.2); big.name = 'arcade-big'; }
+    const K = FUN.arcade = { st: 'attract', t: 0, x: 0.1, dir: 1, score: 0, flash: 0, last: 0 };
+    const draw = () => {
+      const g = scr.g, W = scr.W, H = scr.H, w = Math.max(0.12, 0.34 - 0.025 * K.score);
+      g.fillStyle = K.st === 'over' ? '#3a0d14' : '#140c2b'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#2b1d55'; for (let i = 0; i < 8; i++) g.fillRect(i * 20 + (K.t * 12 % 20), 96, 10, 3);
+      // the pot
+      g.fillStyle = K.flash > 0 ? '#ffffff' : '#ff5f05'; g.fillRect(W * (0.5 - w / 2), 84, W * w, 12); g.fillStyle = '#7a2d02'; g.fillRect(W * (0.5 - w / 2) + 3, 90, W * w - 6, 6);
+      // the kernel (or popcorn after a pop)
+      const kx = K.x * W, ky = 60 - Math.abs(Math.sin(K.t * 7)) * 22;
+      if (K.flash > 0) { g.fillStyle = '#fff8e0'; for (const [dx, dy] of [[0, 0], [-5, 3], [5, 3], [0, -5]]) { g.beginPath(); g.arc(W / 2 + dx, 70 + dy - (0.3 - K.flash) * 60, 5, 0, 7); g.fill(); } }
+      else { g.fillStyle = '#ffd23f'; g.beginPath(); g.ellipse(kx, ky, 5, 6.5, 0, 0, 7); g.fill(); g.fillStyle = '#fff3b0'; g.fillRect(kx - 2, ky - 4, 2, 3); }
+      g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = '#ffd23f'; g.font = '800 12px system-ui, sans-serif'; g.fillText('POPS ' + K.score, 6, 10);
+      g.textAlign = 'right'; g.fillStyle = '#9d8cff'; g.fillText('HI ' + (F('union:arcadeHi') || 0), W - 6, 10);
+      g.textAlign = 'center';
+      if (K.st === 'attract') { g.fillStyle = '#ffffff'; g.font = '800 15px system-ui, sans-serif'; g.fillText('KERNEL PANIC', W / 2, 30); if (K.t % 1 < 0.6) { g.font = '700 10px system-ui, sans-serif'; g.fillText('PRESS E OVER THE POT', W / 2, 110); } }
+      else if (K.st === 'over') { g.fillStyle = '#ff6b6b'; g.font = '900 17px system-ui, sans-serif'; g.fillText('KERNEL PANIC!', W / 2, 30); g.fillStyle = '#ffffff'; g.font = '700 10px system-ui, sans-serif'; g.fillText('E: PLAY AGAIN', W / 2, 110); }
+      scr.tex.needsUpdate = true;
+    };
+    ik.spot('union-arcade', AX0, 1.75, 'Play Kernel Panic', (g) => {
+      if (K.st !== 'play') { K.st = 'play'; K.score = 0; K.x = 0.08; K.dir = 1; K.t = 0; tone(g, 660, 0.15, 0.12, 'square'); if (!F('union:arcade')) { setF('union:arcade'); award(g, 5, 'First quarter is on the house'); } return; }
+      const w = Math.max(0.12, 0.34 - 0.025 * K.score);
+      if (Math.abs(K.x - 0.5) <= w / 2 + 0.015) { K.score++; K.flash = 0.3; tone(g, 520 + K.score * 45, 0.12, 0.13, 'square'); }
+      else {
+        K.st = 'over'; K.t = 0; tone(g, 150, 0.5, 0.16, 'sawtooth');
+        const hi = F('union:arcadeHi') || 0; if (K.score > hi) setF('union:arcadeHi', K.score);
+        g.hud.toast('Kernel Panic', K.score > hi && K.score > 0 ? `${K.score} pops: a new high score on this cabinet. Initials: ILL.` : K.score ? `${K.score} pops before the kernel panicked. High score: ${Math.max(hi, K.score)}.` : 'The kernel panicked at once. Wait until it is over the pot.', 3600);
+        if (K.score >= 5 && !F('union:arcade5')) { setF('union:arcade5'); award(g, 10, 'Kernel Panic: 5 pops'); }
+        if (K.score >= 10 && !F('union:arcade10')) { setF('union:arcade10'); award(g, 10, 'Kernel Panic: 10 pops'); }
+      }
+    }, { y: YB, r: 1.15 });
+    ik.onUpdate((dt, t, g, it) => {
+      if (PL.y > -2 || !near(AX0, 2, 9)) return;
+      K.t += dt; K.flash = Math.max(0, K.flash - dt);
+      const v = K.st === 'play' ? 0.8 + 0.17 * K.score : 0.45;
+      if (K.st !== 'over' && K.flash <= 0) { K.x += K.dir * v * dt; if (K.x > 0.95) { K.x = 0.95; K.dir = -1; } else if (K.x < 0.05) { K.x = 0.05; K.dir = 1; } }
+      if (K.st === 'over' && K.t > 6) { K.st = 'attract'; K.score = 0; }
+      label(it, 'union-arcade', K.st === 'play' ? 'Pop!' : 'Play Kernel Panic');
+      draw();
+    });
+    draw();
+  }
+
+  // ---- AIR HOCKEY: the house mallet guards the far goal. E fires the puck: score when the mallet is out of the way.
+  {
+    const HX = 14.4, HZ = 3.6, HY = YB + 0.82;
+    const puck = dyn(new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.014, 14), glowM('#ff3b3b', 1.5)), HX, HY, HZ + 0.8);
+    const mal = dyn(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.085, 0.05, 14), stdM('#13294b', 0.4)), HX, HY + 0.02, HZ - 0.85);
+    const mine = dyn(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.085, 0.05, 14), stdM('#ff5f05', 0.4)), HX, HY + 0.02, HZ + 0.9);
+    for (const s of [-1, 1]) ik.box('matte', HX - 0.17, YB + 0.8, HZ + s * 1.0 - 0.02, HX + 0.17, YB + 0.86, HZ + s * 1.0 + 0.02, { color: '#0b0b0c' });   // the goals
+    const A = FUN.hockey = { st: 'idle', t: 0, mx: 0, pz: HZ + 0.8, goals: 0, saves: 0 };
+    ik.spot('union-hockey', HX, HZ + 1.75, 'Fire the air hockey puck', (g) => {
+      if (A.st !== 'idle') return;
+      A.st = 'shot'; A.pz = HZ + 0.8; snd(g, 'tick'); tone(g, 900, 0.06, 0.12, 'square');
+    }, { y: YB, r: 1.2 });
+    ik.onUpdate((dt, t, g, it) => {
+      if (PL.y > -2 || !near(HX, HZ, 10)) return;
+      A.t += dt; A.mx = 0.24 * Math.sin(A.t * 2.7) + 0.13 * Math.sin(A.t * 4.9 + 1);
+      mal.position.x = HX + A.mx + DX;
+      if (A.st === 'shot') {
+        A.pz -= 6.5 * dt;
+        if (A.pz <= HZ - 0.8) {
+          if (Math.abs(A.mx) < 0.125) { A.st = 'back'; A.saves++; snd(g, 'thud'); g.hud.toast('Saved!', ['The house mallet slides across and smacks it back.', 'Blocked. The table hums smugly.', 'Denied. Shoot when the blue mallet drifts off the goal.'][A.saves % 3], 2200); }
+          else {
+            A.st = 'goal'; A.t2 = 0; A.goals++; snd(g, 'success');
+            g.hud.toast('GOAL!', `You: ${A.goals}   House: ${A.saves}. ${A.goals === 7 ? 'Seven. That is the game: you beat the table.' : 'The puck drops with a clack.'}`, 2400);
+            if (!F('union:hockey')) { setF('union:hockey'); award(g, 8, 'Air hockey goal'); } else if (A.goals === 7) award(g, 5, 'Air hockey: first to seven');
+          }
+        }
+      } else if (A.st === 'back') { A.pz += 5 * dt; if (A.pz >= HZ + 0.8) { A.pz = HZ + 0.8; A.st = 'idle'; } }
+      else if (A.st === 'goal') { A.t2 += dt; if (A.t2 > 0.9) { A.pz = HZ + 0.8; A.st = 'idle'; } }
+      puck.visible = A.st !== 'goal'; puck.position.z = A.pz; mine.position.z = HZ + 0.9 - (A.st === 'shot' ? 0.12 : 0);
+    });
+  }
+
+  // ---- THE LOUNGE PIANO (South Lounge, north wall): each E plays the next note of a tune; finish it for applause.
+  {
+    const PX = 6.3, PZ0 = 9.07;
+    ik.box('wood', PX - 0.76, 0, PZ0, PX + 0.76, 1.24, 9.6, { color: '#2a1810' });
+    ik.box('wood', PX - 0.8, 1.24, PZ0 - 0.03, PX + 0.8, 1.28, 9.62, { color: '#3a2216' });
+    ik.box('wood', PX - 0.76, 0.6, PZ0 - 0.3, PX + 0.76, 0.72, PZ0, { color: '#2a1810' });
+    for (const s of [-1, 1]) ik.box('wood', PX + s * 0.7 - 0.05, 0, PZ0 - 0.28, PX + s * 0.7 + 0.05, 0.6, PZ0 - 0.18, { color: '#22130c' });
+    ik.box('plastic', PX - 0.7, 0.72, PZ0 - 0.27, PX + 0.7, 0.735, PZ0 - 0.04, { color: '#f7f4ea' });
+    for (let i = 0; i < 36; i++) { if ([2, 6].includes(i % 7)) continue; const kx = PX + 0.68 - (i + 1) * (1.36 / 36) ; ik.box('plastic', kx - 0.011, 0.735, PZ0 - 0.19, kx + 0.011, 0.75, PZ0 - 0.04, { color: '#111112' }); }
+    ik.box('wood', PX - 0.4, 0.95, PZ0 - 0.04, PX + 0.4, 1.2, PZ0 - 0.02, { color: '#3a2216' });
+    ik.text('', PX, 1.08, PZ0 - 0.045, { w: 0.5, h: 0.22, ry: Math.PI, bg: '#f6f1e2', draw: (g, W, H) => {
+      g.strokeStyle = '#333'; g.lineWidth = 1.5; for (let s = 0; s < 2; s++) for (let l = 0; l < 5; l++) { const y = H * (0.16 + s * 0.45 + l * 0.06); g.beginPath(); g.moveTo(W * 0.04, y); g.lineTo(W * 0.96, y); g.stroke(); }
+      g.fillStyle = '#111'; for (let i = 0; i < 26; i++) { const x = W * (0.08 + (i % 13) * 0.068), y = H * (0.2 + Math.floor(i / 13) * 0.45 + ((i * 7) % 5) * 0.05); g.beginPath(); g.ellipse(x, y, 5, 4, -0.4, 0, 7); g.fill(); g.fillRect(x + 4, y - 22, 1.5, 22); }
+    } });
+    ik.box('leather', PX - 0.5, 0.42, PZ0 - 1.0, PX + 0.5, 0.5, PZ0 - 0.62, { color: '#1c1210' });
+    for (const [dx, dz] of [[-0.44, -0.96], [0.44, -0.96], [-0.44, -0.66], [0.44, -0.66]]) ik.boxC('wood', PX + dx, 0, PZ0 + dz, 0.05, 0.42, 0.05, { color: '#22130c' });
+    ik.solidBox(PX - 0.8, PZ0 - 0.3, PX + 0.8, 9.65, 0, 1.3);
+    lamp(PX + 0.5, 9.35, 1.28);
+    ik.text('Play me! Public piano', PX, 1.85, 9.685, { w: 1.5, h: 0.3, ry: Math.PI, bg: '#f2eee4', fg: '#24344f', size: 0.5, weight: 600, font: 'Georgia, "Times New Roman", serif' });
+    const TUNES = [
+      { name: 'Ode to Joy', n: [64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64, 64, 62, 62], done: 'The last note hangs in the lounge. A student in a wing chair lowers her laptop and claps, twice, politely.' },
+      { name: 'the Altgeld chimes', n: [68, 66, 64, 59, 64, 66, 68, 64, 68, 64, 66, 59, 59, 66, 68, 64], done: 'The quarter-hour tune the bell tower plays across the Quad. Someone by the fireplace checks their watch out of habit.' },
+      { name: 'Twinkle, Twinkle', n: [60, 60, 67, 67, 69, 69, 67, 65, 65, 64, 64, 62, 62, 60], done: 'A classic. A tour group in the hall applauds, and a parent films it.' },
+    ];
+    const note = dyn(new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), glowM('#ffd23f', 2.2)), PX, 1.4, PZ0 - 0.15); note.visible = false;
+    const keyGlow = dyn(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.012, 0.2), glowM('#ffb347', 2.4)), PX, 0.742, PZ0 - 0.15); keyGlow.visible = false;
+    const Pn = FUN.piano = { tune: 0, i: 0, t: 9, last: 0 };
+    ik.spot('union-piano', PX, PZ0 - 1.25, 'Play the lounge piano', (g) => {
+      const T = TUNES[Pn.tune], m = T.n[Pn.i];
+      tone(g, midi(m), 1.5, 0.22);
+      const kx = PX + 0.6 - (m - 52) / 24 * 1.2;
+      keyGlow.position.x = kx + DX; note.position.set(kx + DX, 1.35, PZ0 - 0.15); note.material.color.setHSL((m % 12) / 12, 0.9, 0.6).multiplyScalar(2.2); Pn.t = 0; Pn.last = 0;
+      Pn.i++;
+      if (Pn.i === 1 && !F('union:pianoTip')) { setF('union:pianoTip'); g.hud.toast('Lounge piano', `Keep pressing E: one note at a time, at your own tempo. This one is ${T.name}.`, 4200); }
+      if (Pn.i >= T.n.length) {
+        Pn.i = 0; g.hud.toast(T.name[0].toUpperCase() + T.name.slice(1), T.done, 5200);
+        const k = 'union:tune' + Pn.tune; if (!F(k)) { setF(k); award(g, Pn.tune === 0 ? 10 : 6, 'Played ' + T.name); }
+        Pn.tune = (Pn.tune + 1) % TUNES.length;
+        setTimeout(() => { tone(g, midi(T.n[T.n.length - 1] - 12), 2.2, 0.12); }, 250);
+      }
+    }, { r: 1.25 });
+    ik.onUpdate((dt, t, g, it) => {
+      if (PL.y > 3 || PL.y < -1 || !near(PX, 8, 8)) return;
+      if (Pn.i && (Pn.last += dt) > 25) Pn.i = 0;
+      if (Pn.t < 3) { Pn.t += dt; note.visible = Pn.t < 1.1; keyGlow.visible = Pn.t < 0.3; if (note.visible) { note.position.y = 1.35 + Pn.t * 0.9; note.scale.setScalar(Math.max(0.05, 1 - Pn.t / 1.1)); } }
+      label(it, 'union-piano', Pn.i ? `Play the next note (${Pn.i} of ${TUNES[Pn.tune].n.length})` : 'Play the lounge piano');
+    });
+  }
+
+  // ---- OPEN MIC on the Courtyard Café stage. E at the foot of the stage puts you at the microphone; E tells the next
+  // joke; then the spotlight pulses and the punchline lands best when the light is at its brightest.
+  {
+    const SX = 1.0, SZ0 = 46.0 + CS, SZ1 = 50.0 + CS, SY = 0.62;
+    ik.floorZone([[-5.0, SZ0], [7.0, SZ0], [7.0, SZ1], [-5.0, SZ1]], SY);
+    ik.floorZone(Array.from({ length: 9 }, (_, i) => { const a = -Math.PI / 2 + Math.PI * i / 8; return [SX + 3.6 * Math.sin(a), SZ1 + 0.75 * 3.6 * Math.cos(a)]; }), SY);
+    const MZ = 51.6 + CS;   // the mic stand, out on the apron
+    // the recess walls: solid for someone on the stage, and for the camera
+    ik.solidBox(-5.2, SZ0 - 0.25, 7.2, SZ0 + 0.02, SY - 0.1, HC); ik.solidBox(-5.25, SZ0, -5.0, SZ1, SY - 0.1, 4.2); ik.solidBox(7.0, SZ0, 7.25, SZ1, SY - 0.1, 4.2);
+    ik.geo('metal', new THREE.SphereGeometry(0.035, 8, 6), SX, SY + 1.45, MZ, { color: '#2a2a2c' });
+    ik.cyl('metal', SX, SY, MZ, 0.16, 0.18, 0.02, { color: '#1a1a1c', seg: 12 });
+    ik.text('', -9.6, 1.5, 50.0 + CS + 0.12, { w: 0.9, h: 1.3, px: 384, bg: '#13294b', draw: (g, W, H) => {
+      g.fillStyle = '#ff5f05'; g.fillRect(0, 0, W, H * 0.2); g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = `900 ${W * 0.16}px system-ui, sans-serif`; g.fillText('OPEN MIC', W / 2, H * 0.1);
+      g.font = `700 ${W * 0.085}px system-ui, sans-serif`; g.fillText('Courtyard Café stage', W / 2, H * 0.3); g.fillText('Anyone. Any time.', W / 2, H * 0.4);
+      g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(W / 2, H * 0.6, W * 0.12, 0, 7); g.fill(); g.fillRect(W / 2 - W * 0.02, H * 0.6, W * 0.04, H * 0.2); g.fillRect(W * 0.34, H * 0.8, W * 0.32, H * 0.025);
+      g.fillStyle = '#ffffff'; g.font = `600 ${W * 0.07}px system-ui, sans-serif`; g.fillText('Three jokes. Be brave.', W / 2, H * 0.92);
+    } });
+    const JOKES = [
+      ['I asked my advisor for a schedule with no 8 a.m. classes.', 'She said, "So you want to graduate in six years."'],
+      ['The squirrels on the Quad have no fear.', 'One looked at my sandwich, then at me, like I was the one who had to explain myself.'],
+      ['I love the weather here.', 'This morning I wore a parka, shorts and sunscreen, and I was right all three times.'],
+      ['My MP was due at 11:59 p.m.', 'I submitted it at 11:58 and sixty-one seconds.'],
+      ['People keep telling me there is a Dairy Queen in the Altgeld basement.', 'I looked for an hour. All I found was a math grad student who also thought he was a myth.'],
+      ['Central Illinois is flat.', 'My dog ran away three days ago. I can still see him.'],
+      ['I told my roommate I was going to the Union to study.', 'We both knew I meant bowling.'],
+      ['I tried a corn joke on my TA.', 'He said it was a-maize-ing, but that I should work on my kernel of an idea. I am all ears.'],
+    ];
+    const pool = dyn(new THREE.Mesh(new THREE.CircleGeometry(1.0, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: C('#fff1c8', 1.4), transparent: true, opacity: 0.55, depthWrite: false })), SX, SY + 0.012, MZ - 0.4); pool.visible = false;
+    const cone = dyn(new THREE.Mesh(new THREE.ConeGeometry(1.0, 3.3, 24, 1, true), new THREE.MeshBasicMaterial({ color: C('#fff1c8', 1), transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })), SX, SY + 1.65, MZ - 0.4); cone.visible = false;
+    const M = FUN.mic = { st: 'off', t: 0, i: (F('union:micN') || 0) % JOKES.length, n: 0, pts: 0 };
+    const upOnStage = (g, int) => {
+      const it = int.inside && int.inside.it; if (!it) return;
+      const [wx, wz] = it.T([SX + DX, MZ - 0.45]), P = g.player;
+      P.pos.set(wx, SY, wz); P.vy = 0; P.speed = 0; it.coll.cur = SY;
+      const f = Math.atan2(Math.sin(it.ry), -Math.cos(it.ry)); P.facing = f; g.rig.yaw = f;
+    };
+    ik.spot('union-mic', SX, SZ1 + 3.5, 'Step up to the open mic', (g, s, int) => {
+      upOnStage(g, int); M.st = 'ready'; M.n = 0; M.pts = 0; M.t = 0;
+      g.hud.toast('Open mic', 'The café turns to look. Three jokes: press E for the setup, then land the punchline when the spotlight is brightest.', 5600);
+    }, { r: 1.3 });
+    ik.spot('union-mic-set', SX, MZ - 0.3, 'Tell a joke', (g) => {
+      if (M.st === 'off') { M.st = 'ready'; M.n = 0; M.pts = 0; }
+      if (M.st === 'ready') { g.hud.toast('You, at the mic', JOKES[M.i][0], 5200); M.st = 'beat'; M.t = 0; return; }
+      if (M.st === 'beat') {
+        if (M.t < 0.7) return;
+        const ph = (M.t % 1.7) / 1.7, q = 1 - Math.abs(ph - 0.5) * 2, p = q > 0.72 ? 3 : q > 0.4 ? 2 : 1;
+        M.pts += p; M.n++;
+        g.hud.toast(p === 3 ? 'Big laugh!' : p === 2 ? 'A good laugh' : 'A polite chuckle', JOKES[M.i][1] + (p === 3 ? '  The room cracks up.' : p === 2 ? '' : '  Somewhere a spoon clinks. Timing: wait for the light.'), 5200);
+        snd(g, 'thud'); setTimeout(() => snd(g, 'thud'), 150); setTimeout(() => snd(g, 'crunch'), 320);
+        M.i = (M.i + 1) % JOKES.length; setF('union:micN', M.i);
+        M.st = M.n >= 3 ? 'bow' : 'ready'; M.t = 0; return;
+      }
+      if (M.st === 'bow') {
+        const first = !F('union:mic');
+        g.hud.toast('Thank you, Courtyard Café!', M.pts >= 8 ? `${M.pts} of 9 laugh points. The barista is wiping her eyes. You are the noon performer now.` : M.pts >= 5 ? `${M.pts} of 9 laugh points. Warm applause, and one whoop from the terrace.` : `${M.pts} of 9 laugh points. Scattered applause. Every comic bombs at the Union once.`, 6000);
+        if (first) setF('union:mic'); award(g, first ? 12 : M.pts >= 8 ? 3 : 1, 'Open mic at the Courtyard Café');
+        if (M.pts >= 8 && !F('union:micKill')) { setF('union:micKill'); award(g, 10, 'Killed at the open mic'); }
+        snd(g, 'success'); M.st = 'ready'; M.n = 0; M.pts = 0;
+      }
+    }, { y: SY, r: 2.0 });
+    ik.onUpdate((dt, t, g, it) => {
+      if (M.st === 'off') return;
+      M.t += dt;
+      const on = PL.y > 0.4 && PL.y < 2 && near(SX, MZ, 4.5);
+      if (!on && M.t > 1) { M.st = 'off'; pool.visible = cone.visible = false; return; }
+      pool.visible = cone.visible = true;
+      pool.position.set(PL.x + DX, SY + 0.012, PL.z); cone.position.set(PL.x + DX, SY + 1.65, PL.z);
+      const q = M.st === 'beat' ? 1 - Math.abs(((M.t % 1.7) / 1.7) - 0.5) * 2 : 0.45;
+      pool.material.opacity = 0.2 + 0.7 * q; pool.scale.setScalar(0.75 + 0.45 * q); cone.material.opacity = 0.04 + 0.1 * q;
+      label(it, 'union-mic-set', M.st === 'beat' ? 'Deliver the punchline' : M.st === 'bow' ? 'Take a bow' : `Tell joke ${M.n + 1} of 3`);
+    });
+  }
+
+  // ---- THE UNDERGROUND: order at the five counters. A tray comes up; each first order stamps your punch card.
+  {
+    const STALLS = [
+      { n: "Brien's Bistro", x: -16.1, z: 37.0, tray: [-17.5, 36.2, 0], c: '#c98a3a', items: [['a grilled cheese and tomato soup', 'The official lunch of midterm week.'], ['a turkey club', 'Cut in triangles, which is how you know it is serious.'], ['the soup of the day', 'It is chili. In this building it is usually chili.']] },
+      { n: "Mia Za's Express", x: -16.1, z: 42.2, tray: [-17.5, 41.4, 0], c: '#d9482b', items: [['a slice of pepperoni', 'Folded in half and gone before you find a table.'], ['a build-your-own Za', 'You said yes to every topping. The crust is doing its best.'], ['garlic bread', 'Your next lecture will know.']] },
+      { n: 'Thai Fusion', x: -16.1, z: 47.4, tray: [-17.5, 46.6, 0], c: '#d6a21a', items: [['pad thai', '"How spicy?" You say medium. You are brave for a Midwesterner.'], ['drunken noodles', 'Wide noodles, basil, exactly the right amount of regret.'], ['green curry', 'Warm enough to get you across the Quad in January.']] },
+      { n: 'Maize Mexican Grill', x: -10.9, z: 54.3, tray: [-12.4, 55.5, 0], c: '#6fae3c', items: [['al pastor tacos', 'Three of them, with the good salsa. They do not survive the walk to a table.'], ['a burrito', 'The size of a Foellinger seat cushion.'], ['a torta and horchata', 'The line was worth it. The line is always worth it.']] },
+      { n: 'Moo of I', x: 5.25, z: 54.4, tray: [7.55, 55.35, 0], c: '#f2a7c3', items: [['a scoop of mint chip', 'In February. Nobody at this university has ever let weather stop ice cream.'], ['an orange and blue swirl', 'It tastes like school spirit and vanilla.'], ['a cookie sandwich', 'Finals week fuel. It counts as a meal if you believe.']] },
+    ];
+    const trays = STALLS.map((s) => {
+      const gr = new THREE.Group();
+      const t = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.02, 0.32), stdM('#7a2d1c', 0.6)); gr.add(t);
+      const d = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.09, 0.03, 16), stdM('#f4f1ea', 0.4)); d.position.y = 0.025; gr.add(d);
+      const f = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 8), stdM(s.c, 0.7)); f.scale.y = 0.6; f.position.y = 0.07; gr.add(f);
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.028, 0.11, 10), stdM('#f2f0e8', 0.5)); cup.position.set(0.15, 0.065, -0.08); gr.add(cup);
+      dyn(gr, s.tray[0], YB + 1.07, s.tray[1]); gr.visible = false; return gr;
+    });
+    const O = FUN.food = { t: STALLS.map(() => 0), k: STALLS.map(() => 0) };
+    STALLS.forEach((s, i) => ik.spot('union-eat-' + i, s.x, s.z, `Order at ${s.n}`, (g) => {
+      const [dish, line] = s.items[O.k[i] % s.items.length]; O.k[i]++;
+      trays[i].visible = true; O.t[i] = 9; snd(g, 'tick');
+      let card = F('union:eat') || 0; const fresh = !(card & (1 << i));
+      if (fresh) { card |= 1 << i; setF('union:eat', card); }
+      const n = [0, 1, 2, 3, 4].filter(b => card & (1 << b)).length;
+      g.hud.toast(s.n, `You order ${dish}. ${line}` + (fresh ? (n === 5 ? '  Punch card full: you have eaten at every counter in the Underground.' : `  Punch card: ${n} of 5 counters.`) : ''), 5200);
+      if (fresh) award(g, n === 5 ? 20 : 3, n === 5 ? 'Underground punch card complete' : 'Lunch at ' + s.n);
+    }, { y: YB, r: 1.25 }));
+    ik.onUpdate((dt) => { for (let i = 0; i < trays.length; i++) if (O.t[i] > 0 && (O.t[i] -= dt) <= 0) trays[i].visible = false; });
+    // the punch card poster by the stairs down
+    ik.text('', 1.6, YB + 1.6, UZ0 + 0.12, { w: 1.1, h: 1.4, px: 384, bg: '#f4ead8', draw: (g, W, H) => {
+      g.fillStyle = '#13294b'; g.fillRect(0, 0, W, H * 0.2); g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `900 ${W * 0.1}px system-ui, sans-serif`; g.fillText('UNDERGROUND', W / 2, H * 0.07); g.fillText('PUNCH CARD', W / 2, H * 0.15);
+      STALLS.forEach((s, i) => { const y = H * (0.3 + i * 0.115); g.strokeStyle = '#ff5f05'; g.lineWidth = 4; g.beginPath(); g.arc(W * 0.14, y, W * 0.045, 0, 7); g.stroke(); g.fillStyle = '#24344f'; g.textAlign = 'left'; g.font = `700 ${W * 0.07}px system-ui, sans-serif`; g.fillText(s.n, W * 0.24, y); });
+      g.fillStyle = '#c0392b'; g.textAlign = 'center'; g.font = `800 ${W * 0.065}px system-ui, sans-serif`; g.fillText('Order at all five counters', W / 2, H * 0.92);
+    } });
+  }
+
+  // ---- PEOPLE: the busiest building on campus
+  {
+    const up = (s, o) => ik.npc(s[0], s[1], { y: YB, ...o });
+    // counter staff
+    up([-18.4, 37.6], { ry: Math.PI / 2, pose: 'serve', seed: 371, name: "Brien's Bistro", look: { top: 2 }, say: ['Grilled cheese and tomato soup is the move today.', 'We open for breakfast. Hash browns before your 9 a.m.: think about it.'] });
+    up([-18.4, 42.8], { ry: Math.PI / 2, pose: 'serve', seed: 422, name: "Mia Za's", look: { top: 5 }, say: ['Slice or a whole Za? The oven is hot either way.', 'Build your own: pick a sauce, a cheese, and try to show some restraint.'] });
+    up([-18.4, 48.0], { ry: Math.PI / 2, pose: 'serve', seed: 474, name: 'Thai Fusion', look: { top: 7 }, say: ['Pad thai, drunken noodles, curry. How spicy?', 'Medium here is a real medium. You have been warned.'] });
+    // bowlers and pool players
+    const cx = (p) => -18.2 + p * PW + DW + PW / 2 - DW / 2;
+    up([cx(5) + 1.25, SZ + 2.0], { y: YB + 0.23, ry: Math.PI, pose: 'sit', seed: 905 });
+    up([laneX[9] - 0.1, FZ + 1.3], { ry: Math.PI, pose: 'stand', seed: 933, name: 'League bowler', say: ['Lane 13 is open. Try a Quick Five: lock your aim, then your power.', 'Do not aim dead centre. A little off the head pin carries all ten.', 'Throw it at full power and it goes wild. Ask me how I know.'] });
+    up([19.0, 22.9], { ry: -Math.PI / 2, pose: 'stand', seed: 951, name: 'Pool shark', say: ['Wait for the cue line to glow green. That is the whole secret.', 'Loser buys Moo of I. House rules.', 'I have a 9 a.m. tomorrow. I have had a 9 a.m. tomorrow all semester.'] });
+    up([13.2, 4.2], { ry: Math.PI / 2, pose: 'stand', seed: 977, name: 'Arcade regular', say: ['Kernel Panic is all timing. Past five pops the pot gets tiny.', 'The air hockey table cheats. I respect it.'] });
+    // the food court at lunch
+    up([9.0 - 0.45, 40.5 - 0.62], { y: YB + 0.27, ry: 0, pose: 'sit', seed: 1203 });
+    up([13.0 - 0.45, 44.5 + 0.62], { y: YB + 0.27, ry: Math.PI, pose: 'type', seed: 1211 });
+    up([-7.45, 38.0], { ry: Math.PI / 2, pose: 'sit', seed: 1223 });
+    // main level: the lounge, the hall, the café crowd
+    ik.npc(-9.1, 7.5, { ry: Math.PI, pose: 'sit', seed: 1301 });
+    ik.npc(7.2, 2.65, { ry: 0, pose: 'read', seed: 1307 });
+    ik.npc(5.0, 11.3, { ry: Math.PI / 2, pose: 'stand', seed: 1319, name: 'Tour guide', say: ['The Union opened in 1941. The bowling lanes downstairs are almost as old as the stories about them.', 'Piano in the South Lounge, open mic in the Courtyard Café, lanes and pool in the basement. Class is optional. (Class is not optional.)'] });
+    ik.npc(0.2, 58.4 + 0.66 + CS, { ry: Math.PI, pose: 'sit', seed: 1409 });
+    ik.npc(4.0 + 0.66, 61.6 + CS, { ry: -Math.PI / 2, pose: 'read', seed: 1427 });
+    ik.npc(-16.4, 61.3 + CS, { ry: 0, pose: 'stand', seed: 1433 });
+    ik.npc(18.75, 55.75 + CS, { y: 0.4, ry: Math.PI / 2, pose: 'type', seed: 1439 });
+    ik.npc(-23.8, 20, { pose: 'walk', path: [[-23.8, 18.0], [-23.8, 75.5], [-23.2, 75.5], [-23.2, 18.0]], speed: 1.3, seed: 1447 });
+  }
+
+  // ---- the long corridors: framed campus prints, event posters, benches
+  {
+    const POST = [
+      ['LATENIGHTER', 'Free bowling · Fri 9 pm', ['#13294b', '#ff5f05', '#ffffff']], ['QUAD DAY', 'Find your RSO', ['#ff5f05', '#13294b', '#ffffff']],
+      ['NOONTIME', 'Courtyard Café stage', ['#1f5e3a', '#f6d34a', '#ffffff']], ['COSMIC BOWLING', 'Rec Room · lower level', ['#2a1050', '#ff4fd8', '#ffffff']],
+      ['ILLINI UNION', 'Since 1941', ['#7a1f2b', '#f4ead8', '#ffffff']], ['OPEN MIC', 'Anyone. Any time.', ['#13294b', '#ffd23f', '#ffffff']],
+      ['MOO OF I', 'Ice cream downstairs', ['#f2a7c3', '#ffffff', '#24344f']], ['KERNEL PANIC', 'High score: yours?', ['#1a1030', '#ffd23f', '#ffffff']],
+    ];
+    let k = 0;
+    const post = (x, z, ry) => { const [title, sub, colors] = POST[k++ % POST.length]; ik.box('wood', x - 0.012, 1.12, z - 0.39, x + 0.012, 2.28, z + 0.39, { color: '#2a1d16' }); ik.poster(x + Math.sin(ry) * 0.02, 1.7, z + Math.cos(ry) * 0.02, 0.68, 1.06, ry, { title, sub, colors }); };
+    for (const z of [28.5, 38.0]) post(21.51, z, Math.PI / 2);
+    for (const z of [22.5, 34.5, 47.0]) post(-21.81, z, -Math.PI / 2);
+    for (const z of [24.5, 36.5, 47.5]) post(-16.69, z, Math.PI / 2);
+    ik.sofa(-22.25, 36.0, 1.8, -Math.PI / 2, { mat: 'fabric', color: '#3d5270', d: 0.7 });
+    ik.plant(-22.2, 33.6, { s: 1.0 }); ik.plant(22.0, 56.5, { s: 1.0 });
+  }
+
   // second-floor lights (the manager uses the first 8; see the swap below)
   shadowless(true);
   ik.light(0, 7.9, 10.5, { color: '#fff4e6', k: 6, dist: 22 });
@@ -1679,4 +2249,5 @@ export function build(ik0, ctx) {
       if (mgr && mgr.lightUp) mgr.lightUp(it);
     });
   }
+  delete ik0.ceiling;
 }

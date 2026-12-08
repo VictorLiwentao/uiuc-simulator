@@ -61,14 +61,15 @@ export class CameraRig {
     const fx = Math.sin(this.yaw) * Math.cos(pitch), fy = -Math.sin(pitch), fz = -Math.cos(this.yaw) * Math.cos(pitch);
     // occlusion: march toward the desired position
     let d = want;
+    const gy = this.groundY || 0;   // the floor the camera may not go under: the ground outdoors, the player's own floor indoors (interiors set it)
     for (let t = 0.6; t <= want; t += this.marchStep || 0.3) {   // finer steps indoors (thin walls)
       const x = head.x + rx * sh - fx * t, y = head.y - fy * t, z = head.z + rz * sh - fz * t;
       if (this.collision.inside(x, z, y)) { d = Math.max(0.8, t - 0.4); break; }
-      if (y < 0.25) { d = Math.max(0.8, t - 0.1); break; }
+      if (y < gy + 0.25) { d = Math.max(0.8, t - 0.1); break; }
     }
     this.cur += (d - this.cur) * Math.min(1, dt * (d < this.cur ? 18 : 3));
     const c = this.cur;
-    this.cam.position.set(head.x + rx * sh - fx * c, Math.max(0.3, head.y - fy * c), head.z + rz * sh - fz * c);
+    this.cam.position.set(head.x + rx * sh - fx * c, Math.max(gy + 0.3, head.y - fy * c), head.z + rz * sh - fz * c);
     this.look.set(head.x + rx * sh + fx * 10, head.y + fy * 10 * 0.0 + -Math.sin(pitch) * 10, head.z + rz * sh + fz * 10);
     this.cam.lookAt(this.look);
     if (X && X.shake > 0) { const k = X.shake * 0.35; this.cam.position.add(this.tmp.set((Math.random() - 0.5) * k, (Math.random() - 0.5) * k, (Math.random() - 0.5) * k)); this.cam.rotation.z += (Math.random() - 0.5) * X.shake * 0.04; }

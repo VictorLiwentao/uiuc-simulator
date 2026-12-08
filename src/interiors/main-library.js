@@ -71,6 +71,8 @@ export function build(ik, ctx) {
   ik.keyK = 0.3;
 
   const Y0 = -3.9, Y2 = 5.4, Y3 = 10.0;
+  const FUN = {};                                   // handlers of the things to do (filled in near the end of build)
+  const STK = { XR: (i) => -143.9 - i * 2.0, Z: [[281.5, 290.2], [292.6, 301.3]], N: 11 };   // the stacks' ranges
   const C = {
     oak: '#8a5a2f', oakD: '#583820', oakT: '#a87a48', oakL: '#c29460', oakL2: '#ffe2b4', goak: '#ffdcae', goakD: '#b98450',
     cream: '#e8dec7', creamL: '#f1eadb', ceil: '#efe7d5', sage: '#b2bc9e', sageD: '#929d80',
@@ -425,8 +427,29 @@ export function build(ik, ctx) {
   });
   A.chalk = cell(256, 96, (g, w, h) => { g.fillStyle = '#2e3d33'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(230,230,220,0.12)'; for (let i = 0; i < 9; i++) g.fillRect(10 + i * 27, 20 + (i % 3) * 18, 40, 10); });
   A.stack = cell(64, 64, (g, w, h) => { g.fillStyle = '#e4e0d6'; g.fillRect(0, 0, w, h); g.fillStyle = '#c9c3b6'; g.fillRect(0, 0, w, 6); });
+  // the Main Stacks: a flag on every range end with its Dewey span (the library still shelves by Dewey), the gate sign,
+  // the two halves; the microfilm corner; the treasures window; the reading room's stanchion
+  const DEWEY = [
+    ['000-099', 'Computing & General'], ['100-149', 'Philosophy'], ['150-199', 'Psychology'], ['200-299', 'Religion'], ['300-329', 'Social Sciences'], ['330-339', 'Economics'],
+    ['340-369', 'Law & Society'], ['370-379', 'Education'], ['380-399', 'Commerce'], ['400-449', 'Language'], ['450-499', 'Languages'],
+    ['500-509', 'Science'], ['510-519', 'Mathematics'], ['520-559', 'Stars & Earth'], ['560-599', 'Life Sciences'], ['600-629', 'Engineering'], ['630-639', 'Agriculture'],
+    ['640-699', 'Home & Business'], ['700-779', 'The Arts'], ['780-799', 'Music & Sports'], ['800-899', 'Literature'], ['900-999', 'History'],
+  ];
+  A.flags = DEWEY.map(([span, subj], k) => cell(192, 96, (g, w, h) => {
+    g.fillStyle = '#f3efe2'; g.fillRect(0, 0, w, h); g.fillStyle = k < 11 ? '#13294b' : '#b5441c'; g.fillRect(0, 0, w, 14);
+    T(g, span.replace('-', '–'), w / 2, 48, 42, '#1d1a16', 800, 'center', F, w - 16); T(g, subj.toUpperCase(), w / 2, 81, 17, '#4a4438', 700, 'center', F, w - 14);
+  }));
+  const bronze = (w, h, a, b, pa = 44, pb = 22) => cell(w, h, (g) => {
+    g.fillStyle = '#2e2922'; g.fillRect(0, 0, w, h); g.strokeStyle = '#9a8660'; g.lineWidth = 3; g.strokeRect(5, 5, w - 10, h - 10);
+    T(g, a, w / 2, b ? h * 0.4 : h / 2 + 1, pa, '#eee4cb', 700, 'center', SERIF, w - 30); if (b) T(g, b, w / 2, h * 0.76, pb, '#c9b88a', 500, 'center', SERIF, w - 30);
+  });
+  A.stacksSign = bronze(512, 96, 'MAIN STACKS', 'Deck 5  ·  take a call slip at the gate', 46, 20);
+  A.half = [bronze(256, 96, '000 – 499', 'this side', 44, 20), bronze(256, 96, '500 – 999', 'this side', 44, 20)];
+  A.film = bronze(384, 96, 'MICROFILM', 'The Daily Illini, reel by reel', 42, 20);
+  A.rare = bronze(640, 80, 'TREASURES OF THE RARE BOOK & MANUSCRIPT LIBRARY', '', 30);
+  A.quiet = bronze(256, 128, 'QUIET PLEASE', 'Room 200', 34, 24);
   packAtlas();
-  const plq = (num, x, y, z, ry) => { const c = PLQ.get(num); if (c) panel(SIGN, c, x, y, z, 0.3, 0.107, ry); };
+  const plq =(num, x, y, z, ry) => { const c = PLQ.get(num); if (c) panel(SIGN, c, x, y, z, 0.3, 0.107, ry); };
   const exitSign = (x, y, z, ry) => { ik.box('plastic', x - 0.17, y - 0.08, z - 0.17, x + 0.17, y + 0.08, z + 0.17, { color: '#e9e6df' }); const c = Math.cos(ry), s = Math.sin(ry); panel(GLOW, A.exit, x + s * 0.175, y, z + c * 0.175, 0.3, 0.11, ry, hc('#ffffff', 1.6)); };
 
   // ------------------------------------------------------------------ doors
@@ -930,7 +953,7 @@ export function build(ik, ctx) {
       ik.table(x, z, 3.6, 1.1, { y, top: 'oak', topColor: C.oakL2, leg: 'oak', legColor: C.goak });
       for (const d of [-1.2, 0, 1.2]) { ik.chair(x + d, z - 0.78, 0, { y, mat: 'oak', color: C.oakL2, leg: 'oak', legColor: C.goak }); ik.chair(x + d, z + 0.78, PI, { y, mat: 'oak', color: C.oakL2, leg: 'oak', legColor: C.goak }); seats.push([x + d, z - 0.78, 0], [x + d, z + 0.78, PI]); }
     }
-    ik.spot('library-reading-room', -98.4, 300.5, 'Main Reading Room', (game) => game.hud.toast('Room 200, the Main Reading Room', "Three hundred feet of fumed oak under a beamed ceiling. Every window carries a stained-glass copy of an old printer's mark by J. Scott Williams.", 5600), { y, r: 2.6 });
+    ik.spot('library-reading-room', -98.4, 300.5, 'Main Reading Room', (game) => game.hud.toast('Room 200, the Main Reading Room', "Three hundred feet of fumed oak under a beamed ceiling. Every window carries a stained-glass copy of an old printer's mark by J. Scott Williams. The quiet dash starts at the brass sign at the north end.", 6400), { y, r: 2.6 });
   }
   // ------------------------------------------------------------------ Room 204, the Circulation and Card Catalog Room (the old delivery room), and the stacks entrance
   {
@@ -965,22 +988,57 @@ export function build(ik, ctx) {
     };
     for (const z of [282.4, 299.8]) for (const x0 of [-131.2, -127.6, -124.0, -120.4]) cab(x0, x0 + 2.8, z);
     for (const z of [287.2, 294.6]) for (const x0 of [-130.4, -126.2, -122.0]) cab(x0, x0 + 3.2, z);
-    ik.spot('library-card-catalog', -124.6, 290.9, 'Card catalog', (game) => game.hud.toast('Circulation and Card Catalog Room', 'Room 204, the old delivery room: oak catalog cabinets under a clerestory, the circulation desk, the stacks behind the glass.', 5200), { y, r: 2.6 });
+    ik.spot('library-card-catalog', -124.6, 290.9, 'Pull a catalog drawer', (game) => FUN.cards(game), { y, r: 2.6 });
     ik.spot('library-circulation', -132.4, 290.9, 'Circulation desk', (game) => game.hud.toast('Circulation desk', 'Check out, return, pick up holds. The stacks start right behind it.', 3800), { y, r: 1.6 });
-    // the stacks entrance: a glass screen across the west wall, ranges of shelving beyond (a partial view only)
+    // the stacks entrance: a glass screen across the west wall with an open gate in the middle; the Main Stacks beyond
     wallZ(-140.75, 254.15, 327.65, y, Y3, [{ c: 256.75, w: 4.3, h: 4.0 }, { c: 291.4, w: 8.0, h: 4.6 }, { c: 325.7, w: 3.4, h: 3.8 }]);
-    ik.box('glass', -140.78, y, 287.45, -140.72, y + 3.0, 295.35);
-    for (let z = 287.4; z <= 295.41; z += 1.6) ik.box('metal', -140.82, y, z - 0.03, -140.68, y + 3.0, z + 0.03, { color: '#3a3632' });
-    ik.box('metal', -140.82, y + 3.0, 287.4, -140.68, y + 3.08, 295.4, { color: '#3a3632' }); ik.box('glass', -140.78, y + 3.08, 287.45, -140.72, y + 4.6, 295.35);
-    ik.solidBox(-141.0, 287.3, -140.5, 295.5, y, Y3);
-    slab('concrete', -150.2, 287.4, -140.8, 295.4, y, '#9b968c', { walk: false });
-    for (const z of [288.15, 289.55, 290.95, 292.35, 293.75, 295.0]) range(-149.6, -141.6, z, y, 2.25);
-    ik.box('glass', -150.2, y + 2.3, 287.4, -140.8, y + 2.36, 295.4, { color: '#c9d3d6' });
-    for (const z of [288.85, 290.25, 291.65, 293.05, 294.45]) ik.box('glow', -149.4, y + 2.28, z - 0.04, -141.8, y + 2.3, z + 0.04, { color: hc('#f2f4ee', 2.0), skip: 't' });
-    for (const z of [288.15, 290.95, 293.75]) range(-149.6, -141.6, z, y + 2.36, 2.2);
-    ik.box('paint', -150.4, y, 287.2, -150.2, Y3, 295.6, { color: '#cbc6ba' });
-    ik.box('paint', -150.2, y + 4.56, 287.4, -140.8, y + 4.6, 295.4, { color: '#b9b4a9' });
-    ik.spot('library-stacks', -139.8, 291.4, 'Main Stacks', (game) => game.hud.toast('Main Stacks', 'Deck after deck of shelving behind the glass: the heart of the collection.', 4000), { y, r: 2.0 });
+    for (const [za, zb] of [[287.45, 290.45], [292.35, 295.35]]) ik.box('glass', -140.78, y, za, -140.72, y + 2.45, zb);
+    for (const z of [287.4, 288.95, 290.45, 292.35, 293.85, 295.4]) ik.box('metal', -140.82, y, z - 0.03, -140.68, y + 2.45, z + 0.03, { color: '#3a3632' });
+    ik.box('metal', -140.84, y + 2.45, 287.4, -140.66, y + 2.53, 295.4, { color: '#3a3632' });
+    ik.box('paint', -140.86, y + 2.53, 287.4, -140.64, y + 4.6, 295.4, { color: '#2e2922' });
+    panel(SIGN, A.stacksSign, -140.63, y + 3.5, 291.4, 4.6, 0.86, PI / 2);
+    ik.solidBox(-141.0, 287.3, -140.5, 290.45, y, Y3); ik.solidBox(-141.0, 292.35, -140.5, 295.5, y, Y3);
+    slab('terrazzo', -141.1, 290.45, -140.5, 292.35, y, '#c9bb98', { g: 0.02 });
+    {
+      // Deck 5 of the Main Stacks: low ceiling, steel ranges either side of a centre aisle, a flag on every range end
+      const SX0 = -166.6, SX1 = -140.9, SZ0 = 281.0, SZ1 = 301.8, H = 2.5, GR = '#cbc6ba';
+      slab('concrete', SX0, SZ0, SX1, SZ1, y, '#a9a498');
+      ceil(SX0, SZ0, SX1, SZ1, y + H, '#dcd8cc', 'paint');
+      wallX(SZ0 - 0.15, SX0 - 0.3, SX1, y, y + H, [], { c: GR }); wallX(SZ1 + 0.15, SX0 - 0.3, SX1, y, y + H, [], { c: GR }); wallZ(SX0 - 0.15, SZ0 - 0.3, SZ1 + 0.3, y, y + H, [], { c: GR });
+      for (const [za, zb] of [[SZ0, 287.4], [295.4, SZ1]]) ik.box('paint', SX1 - 0.02, y, za, SX1, y + H, zb, { color: GR });
+      ik.box('paint', SX1 - 0.04, y + 2.45, 287.4, SX1, y + H, 295.4, { color: '#3a3632' });
+      const rangeZ = (x, z0, z1, k0) => {
+        ik.box('steel', x - 0.25, y, z0, x + 0.25, y + 2.2, z1, { color: '#c8c4ba', skip: 'b' });
+        const n = 6, sh = 2.05 / n, nb = Math.round((z1 - z0) / 1.05), bw = (z1 - z0) / nb;
+        for (let b = 0; b < nb; b++) for (let k = 0; k < n; k++) for (const s of [-1, 1]) spineRow('z', x + s * 0.26, s, z0 + b * bw + 0.03, z0 + (b + 1) * bw - 0.03, y + 0.1 + k * sh, y + 0.1 + k * sh + sh * 0.86, k0 + b * 7 + k * 5 + (s > 0 ? 1 : 2));
+        ik.solidBox(x - 0.27, z0, x + 0.27, z1, y, y + 2.2);
+      };
+      for (let i = 0; i < STK.N; i++) for (const sd of [0, 1]) {
+        const [z0, z1] = STK.Z[sd], x = STK.XR(i), k = sd * 11 + i, zf = sd ? z0 - 0.3 : z1 + 0.3;
+        rangeZ(x, z0, z1, k * 13);
+        ik.box('metal', x - 0.01, y + 1.79, zf - 0.29, x + 0.01, y + 2.1, zf + 0.29, { color: '#3a3632' });
+        panel(SIGN, A.flags[k], x + 0.014, y + 1.945, zf, 0.56, 0.28, PI / 2); panel(SIGN, A.flags[k], x - 0.014, y + 1.945, zf, 0.56, 0.28, -PI / 2);
+        ik.box('glow', x - 1.05, y + H - 0.03, z0 + 0.3, x - 0.95, y + H - 0.004, z1 - 0.3, { color: hc('#f4f6ee', 1.9), skip: 't' });
+      }
+      ik.box('glow', -165.0, y + H - 0.03, 291.3, -142.2, y + H - 0.004, 291.5, { color: hc('#f4f6ee', 1.9), skip: 't' });
+      ik.box('glow', -142.5, y + H - 0.03, 282.0, -142.3, y + H - 0.004, 300.8, { color: hc('#f4f6ee', 1.9), skip: 't' });
+      panel(SIGN, A.half[0], -142.88, y + 2.2, 289.2, 1.5, 0.56, PI / 2); panel(SIGN, A.half[1], -142.88, y + 2.2, 293.6, 1.5, 0.56, PI / 2);
+      ik.box('metal', -142.94, y + 1.9, 288.4, -142.9, y + H, 290.0, { color: '#3a3632' }); ik.box('metal', -142.94, y + 1.9, 292.8, -142.9, y + H, 294.4, { color: '#3a3632' });
+      // a book truck by the gate, a step stool, the carrel in the far corner
+      ik.box('metal', -142.5, y + 0.12, 285.3, -142.0, y + 0.16, 286.3, { color: '#6d6a62' }); ik.box('metal', -142.5, y + 0.58, 285.3, -142.0, y + 0.62, 286.3, { color: '#6d6a62' }); ik.box('metal', -142.5, y + 1.0, 285.3, -142.0, y + 1.04, 286.3, { color: '#6d6a62' });
+      for (const z of [285.3, 286.27]) ik.box('metal', -142.5, y, z, -142.0, y + 1.06, z + 0.03, { color: '#6d6a62' });
+      spineRow('z', -142.52, -1, 285.35, 286.25, y + 0.62, y + 0.9, 3); spineRow('z', -141.98, 1, 285.35, 286.25, y + 0.62, y + 0.9, 9); spineRow('z', -142.52, -1, 285.35, 286.0, y + 0.16, y + 0.42, 5); spineRow('z', -141.98, 1, 285.35, 286.0, y + 0.16, y + 0.42, 6);
+      ik.solidBox(-142.55, 285.25, -141.95, 286.35, y, y + 1.06);
+      ik.cyl('plastic', -165.6, y, 290.3, 0.2, 0.26, 0.36, { color: '#8a2f24', seg: 12 });
+      ik.box('wood', -166.45, y + 0.72, 299.6, -165.6, y + 0.76, 301.5, { color: C.oak }); ik.box('wood', -166.45, y, 299.6, -166.4, y + 1.35, 301.5, { color: C.oak }); for (const z of [299.6, 301.46]) ik.box('wood', -166.45, y, z, -165.6, y + 1.35, z + 0.04, { color: C.oak });
+      ik.solidBox(-166.5, 299.55, -165.6, 301.55, y, y + 1.35);
+      ik.chair(-165.15, 300.55, -PI / 2, { y, mat: 'oak', color: C.oakL2, leg: 'oak', legColor: C.goak });
+      ik.cyl(BRASS, -166.2, y + 0.76, 300.0, 0.07, 0.09, 0.03, { seg: 10 }); ik.tube(BRASS, [-166.2, y + 0.78, 300.0], [-166.2, y + 1.08, 300.0], 0.012, 5); ik.geo('glow', new THREE.SphereGeometry(0.08, 10, 6), -166.15, y + 1.1, 300.0, { color: hc('#bfe6b0', 2.2) });
+      for (let k = 0; k < 5; k++) ik.box('paint', -166.25 + (k % 2) * 0.03, y + 0.76 + k * 0.045, 300.75, -165.95 + (k % 2) * 0.03, y + 0.8 + k * 0.045, 301.2, { color: ['#6c1d1d', '#1d3858', '#2c4a2b', '#7a5a2a', '#4d1c2a'][k] });
+      for (const z of [300.3, 300.45, 300.62]) ik.cyl('plastic', -165.85, y + 0.76, z, 0.035, 0.03, 0.09, { color: '#efe9da', seg: 8 });
+      ik.spot('library-carrel', -165.2, 300.55, 'Look at the carrel', (game) => FUN.carrel(game), { y, r: 1.4 });
+    }
+    ik.spot('library-stacks', -139.8, 291.4, 'Take a call slip', (game) => FUN.stacks(game), { y, r: 1.7 });
   }
   // ------------------------------------------------------------------ the second-floor corridors (C0205 north, C0204 south) and STAIR5
   {
@@ -1025,7 +1083,7 @@ export function build(ik, ctx) {
     slab('terrazzo', -155.3, 254.4, -122.95, 258.35, y, '#c4bcab'); ceil(-155.3, 254.4, -122.95, 258.35, yc, '#ecebe6');
     wallZ(-140.75, 258.45, 327.5, y, yc + 0.2);
     wallZ(-136.85, 258.45, 327.5, y, yc + 0.2, [262.0, 266.5, 271.0, 275.5, 304.5, 309.0, 313.5, 318.0].map(c => ({ c, w: 1.2, s: 0.9, h: 2.7 })));
-    wallX(254.25, -155.45, -122.85, y, yc + 0.2); wallX(258.45, -155.45, -140.75, y, yc + 0.2); wallX(258.45, -136.85, -122.85, y, yc + 0.2);
+    wallX(254.25, -155.45, -122.85, y, yc + 0.2); wallX(258.45, -155.45, -140.75, y, yc + 0.2, [{ c: -143.7, w: 4.2, s: 0.85, h: 2.75, g: 'glass' }]); wallX(258.45, -136.85, -122.85, y, yc + 0.2);
     wallZ(-155.45, 254.25, 258.45, y, yc + 0.2); wallZ(-122.85, 254.25, 258.45, y, yc + 0.2);
     door(-140.75, 262.6, 'E', { y, num: '324' }); door(-140.75, 266.6, 'E', { y, num: '322' }); door(-140.75, 270.4, 'E', { y, num: '320' });
     door(-140.75, 312.6, 'E', { y, num: '323C' }); door(-140.75, 317.6, 'E', { y, num: '323' }); door(-140.75, 325.0, 'E', { y, num: '325' });
@@ -1041,6 +1099,249 @@ export function build(ik, ctx) {
     ik.spot('library-ias', -137.9, 325.8, 'Room 321', (game) => game.hud.toast('International and Area Studies Library', 'Room 321, by the south stair.', 3600), { y, r: 1.6 });
   }
 
+  // ================================================================== THINGS TO DO (the stacks hunt, the quiet dash, the card
+  // drawers, the microfilm reader, the treasures window). Flags: lib-hunt (times done), lib-hunt-best (s), lib-quiet,
+  // lib-quiet-best, lib-cards / lib-film / lib-rare (bit masks of what has been seen), lib-carrel.
+  const addL = (me, x, yy, z, ry = 0) => { me.position.set(z - OZ, yy, OX - x); me.rotation.y = ry + PI / 2; ik.root.add(me); return me; };
+  const give = (game, n, why) => { try { if (game.fun && game.fun.award) game.fun.award(n, why); } catch { /* no points yet */ } };
+  const snd = (game) => (game.activities && game.activities.audio) || null;
+  const fl = (k) => (I && I.flags ? I.flags[k] : 0) || 0, setF = (k, v) => { if (I) I.setFlag(k, v); };
+  const bits = (m) => { let n = 0; for (; m; m >>= 1) n += m & 1; return n; };
+  const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  let hud = null, hudH = '';
+  const hudSet = (html) => {
+    if (!hud) { hud = document.createElement('div'); hud.style.cssText = 'position:fixed;right:14px;top:32%;z-index:30;max-width:240px;padding:10px 12px;border-radius:10px;background:rgba(19,41,75,.9);color:#fff;font:600 13px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.2)'; document.body.appendChild(hud); hudH = ''; }
+    if (hudH !== html) { hud.innerHTML = html; hudH = html; }
+  };
+  const hudOff = () => { if (hud) { hud.remove(); hud = null; hudH = ''; } };
+  const canvasMesh = (w, h, cw, ch, k = 1.15) => {
+    const c2 = document.createElement('canvas'); c2.width = cw; c2.height = ch;
+    const tx = new THREE.CanvasTexture(c2); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+    return { me: new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tx, color: new THREE.Color(k, k, k) })), g: c2.getContext('2d'), tx, w: cw, h: ch };
+  };
+  const wrap = (g, s, x, yy, maxW, lh) => { let ln = ''; for (const wd of s.split(' ')) { if (ln && g.measureText(ln + ' ' + wd).width > maxW) { g.fillText(ln, x, yy); yy += lh; ln = wd; } else ln = ln ? ln + ' ' + wd : wd; } if (ln) g.fillText(ln, x, yy); return yy + lh; };
+
+  // ---- 1. the call-number hunt in the Main Stacks
+  const BOOKS = [   // call number, title, side (0 north, 1 south), range, how far along it, shelf height
+    ['004.16', "The ILLIAC Owner's Manual", 0, 0, 0.3, 1.25], ['153.12', 'Memory for People Who Forgot the Reading', 0, 2, 0.7, 0.9], ['338.47', 'The Economics of the Late-Night Burrito', 0, 5, 0.45, 1.6],
+    ['378.773', 'A Short History of a Large University', 0, 7, 0.2, 1.25], ['419.7', 'Signs and Their Speakers', 0, 9, 0.6, 0.9], ['510.9', 'Proof by Intimidation: A Memoir', 1, 1, 0.5, 1.6],
+    ['523.4', 'Planets Seen from the Observatory Lawn', 1, 2, 0.25, 1.25], ['599.36', 'Squirrels of the Main Quad: A Field Guide', 1, 3, 0.75, 0.9], ['621.38', 'Transistors and Other Bright Ideas', 1, 4, 0.4, 1.6],
+    ['633.15', 'Corn: The Morrow Plots Story', 1, 5, 0.65, 1.25], ['786.8', 'Chimes for Beginners (and Their Neighbors)', 1, 8, 0.3, 0.9], ['796.33', 'Three Yards and a Cloud of Dust', 1, 8, 0.8, 1.6], ['977.3', 'Illinois: A Prairie History', 1, 10, 0.5, 1.25],
+  ];
+  const hunt = { on: false, left: new Set(), list: [], t: 0 };
+  const markM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.62, 0.1) });
+  const marks = BOOKS.map(([cn, , sd, i, f, hh], k) => {
+    const [z0, z1] = STK.Z[sd], x = STK.XR(i), z = z0 + (z1 - z0) * f;
+    ik.spot('library-book-' + k, x - 0.85, z, `Pull ${cn} from the shelf`, (game) => FUN.pull(k, game), { y: Y2, r: -1 });
+    const me = addL(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.34, 0.07), markM), x - 0.33, Y2 + hh, z); me.visible = false; return me;
+  });
+  const slip = () => 'CALL SLIP<br>' + hunt.list.map(k => `<span style="opacity:${hunt.left.has(k) ? 1 : 0.5}">${hunt.left.has(k) ? '□' : '✓'} <b>${BOOKS[k][0]}</b> ${BOOKS[k][1]}</span>`).join('<br>') + `<br><span style="opacity:.75">${fmt(hunt.t)} · follow the range flags</span>`;
+  FUN.stacks = (game) => {
+    if (hunt.on) { game.hud.toast('Call slip', 'Still to pull: ' + [...hunt.left].map(k => BOOKS[k][0]).join(', ') + '. North side 000 to 499, south side 500 to 999.', 5200); return; }
+    const pool = BOOKS.map((_, k) => k), list = [];
+    while (list.length < 3) { const k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0]; if (!list.some(j => BOOKS[j][2] === BOOKS[k][2] && BOOKS[j][3] === BOOKS[k][3])) list.push(k); }
+    hunt.on = true; hunt.t = 0; hunt.list = list; hunt.left = new Set(list);
+    for (const k of list) marks[k].visible = true;
+    const a = snd(game); if (a) a.blip(660, 0.1);
+    game.hud.toast('Call slip', 'Three books to pull from the Main Stacks. The flags on the range ends give the call numbers: 000 to 499 on the north side, 500 to 999 on the south. The clock is running.', 7000);
+  };
+  FUN.pull = (k, game) => {
+    if (!hunt.on || !hunt.left.has(k)) return;
+    hunt.left.delete(k); marks[k].visible = false;
+    const a = snd(game);
+    if (hunt.left.size) { if (a) a.blip(880, 0.12); game.hud.toast('Found it', `${BOOKS[k][1]} (${BOOKS[k][0]}). ${hunt.left.size} to go.`, 3600); return; }
+    const t = hunt.t, best = fl('lib-hunt-best'), first = !fl('lib-hunt'), rec = !best || t < best;
+    hunt.on = false; hudOff(); if (a) a.success();
+    setF('lib-hunt', fl('lib-hunt') + 1); if (rec) setF('lib-hunt-best', Math.round(t * 10) / 10);
+    give(game, first ? 15 : t < 60 ? 5 : 3, first ? 'Call-number hunt' : 'Three more books');
+    game.hud.toast('All three books', `${BOOKS[k][1]} completes the slip in ${fmt(t)}${rec && !first ? ', a new best' : ''}. ${t < 60 ? 'The pages in the stacks could use you.' : 'The librarian stamps it without looking up.'}`, 6000);
+  };
+  FUN.carrel = (game) => {
+    const first = !fl('lib-carrel'); if (first) { setF('lib-carrel', 1); give(game, 5, 'The far corner of the stacks'); }
+    game.hud.toast('Carrel 12', 'A thesis draft dated last spring, three paper cups, a green lamp left on, and a note: "Back in five minutes."', 5200);
+  };
+
+  // ---- 2. the quiet dash down Room 200: sprint in bursts, but the room's patience runs out at 100
+  const QZ0 = 248.6, QZ1 = 332.8, QPAR = 23;
+  const hush = { on: false, t: 0, noise: 0, shh: 0 };
+  for (const [z, ry] of [[QZ0 - 1.0, 0], [QZ1 + 1.0, PI]]) {
+    ik.cyl(BRASS, -98.4, Y2, z, 0.17, 0.2, 0.03, { seg: 14 }); ik.tube(BRASS, [-98.4, Y2, z], [-98.4, Y2 + 1.15, z], 0.02, 8);
+    ik.box('wood', -98.72, Y2 + 1.12, z - 0.02, -98.08, Y2 + 1.5, z + 0.02, { color: C.oakD });
+    panel(SIGN, A.quiet, -98.4, Y2 + 1.31, z + (ry ? -0.022 : 0.022), 0.6, 0.3, ry);
+    ik.solidCircle(-98.4, z, 0.2, Y2, Y2 + 1.5);
+  }
+  const ring = addL(new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 28).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.8, 0.25), transparent: true, opacity: 0.85 })), -98.4, Y2 + 0.02, QZ1); ring.visible = false;
+  ik.spot('library-quiet-dash', -98.4, QZ0, 'Start the quiet dash', (game) => FUN.hush(game), { y: Y2, r: 1.5 });
+  FUN.hush = (game) => {
+    if (hush.on) return;
+    hush.on = true; hush.t = 0; hush.noise = 0; ring.visible = true;
+    const a = snd(game); if (a) a.blip(520, 0.1);
+    game.hud.toast('The quiet dash', `Reach the south end of Room 200 in ${QPAR} seconds. Walking is silent; running fills the noise meter, and at 100 every reader looks up. Run in bursts.`, 7000);
+  };
+  const hushEnd = (game, how) => {
+    hush.on = false; ring.visible = false; hudOff();
+    const a = snd(game), t = hush.t;
+    if (how === 'loud') { if (a) a.thud(); game.hud.toast('Shhh!', 'Forty readers look up at once. Back to the north end to try again, on tiptoe this time.', 4600); }
+    else if (how === 'left') game.hud.toast('The quiet dash', 'You slipped out of the aisle. The room goes back to its reading.', 3200);
+    else if (t > QPAR) game.hud.toast('Silent, but slow', `${t.toFixed(1)} seconds. Nobody noticed you, including the clock: the mark is ${QPAR}.`, 4600);
+    else {
+      const best = fl('lib-quiet-best'), first = !fl('lib-quiet'), rec = !best || t < best;
+      setF('lib-quiet', fl('lib-quiet') + 1); if (rec) setF('lib-quiet-best', Math.round(t * 10) / 10);
+      if (a) a.success(); give(game, first ? 15 : 2, first ? 'The quiet dash' : 'Quiet again');
+      game.hud.toast('Not a page turned', `Three hundred feet in ${t.toFixed(1)} seconds and nobody looked up${rec && !first ? ': a new best' : ''}.`, 5200);
+    }
+  };
+
+  // ---- 3. the card catalog: a drawer slides out, a card comes up (twelve to collect)
+  const CARDS = [
+    'Squirrels, Campus. See also: Acorns; Quad, Main; Boldness.', 'Corn. See: Morrow Plots. See also: Libraries, underground, reasons for.', 'Chimes, Altgeld. See also: Noon; Requests, unusual.',
+    'Alma Mater (statue). See also: Graduation photographs, queues for.', 'Engineering Open House. See also: Explosions, supervised.', 'Wind, Prairie. See also: Umbrellas, former.',
+    'Green Street. See also: Lunch; Dinner; Second dinner.', 'Finals week. See: Coffee. See also: Reading Room, seats, scarcity of.', 'Illini Suit. No entries found. (Try: Rumors.)',
+    'Steam tunnels. This card has been removed. Do not ask at the desk.', 'Dewey Decimal System. See also: Tradition; Stubbornness.', 'Overdue books. See: Your account. See also: Amnesty, hope of.',
+  ];
+  const drawer = new THREE.Group();
+  {
+    const wd = new THREE.MeshStandardMaterial({ color: '#7a5130', roughness: 0.6 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.12, 0.5), wd); drawer.add(body);
+    const cards = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.04, 0.4), new THREE.MeshStandardMaterial({ color: '#efe6cf', roughness: 0.8 })); cards.position.set(0, 0.07, -0.02); drawer.add(cards);
+    const pull = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), new THREE.MeshStandardMaterial({ color: '#b8924a', roughness: 0.35, metalness: 0.8 })); pull.position.set(0, -0.02, 0.26); drawer.add(pull);
+    const up = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.075, 0.004), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.42, 1.2) })); up.position.set(0, 0.12, 0.05); up.rotation.x = -0.25; up.name = 'card'; drawer.add(up);
+  }
+  const DZ0 = 287.2, DZ1 = 287.6; let drawT = 9;
+  addL(drawer, -124.6, Y2 + 0.96, DZ0);
+  FUN.cards = (game) => {
+    const seen = fl('lib-cards'), fresh = []; for (let k = 0; k < CARDS.length; k++) if (!(seen >> k & 1)) fresh.push(k);
+    const k = fresh.length && Math.random() < 0.75 ? fresh[Math.floor(Math.random() * fresh.length)] : Math.floor(Math.random() * CARDS.length);
+    const isNew = !(seen >> k & 1), now = seen | (1 << k), n = bits(now), a = snd(game);
+    drawT = 0; if (a) a.tick();
+    if (isNew) { setF('lib-cards', now); if (n === CARDS.length) { if (a) a.success(); give(game, 15, 'Every card in the catalog'); } else give(game, 1, 'A new catalog card'); }
+    game.hud.toast(isNew ? `Catalog card ${n} of ${CARDS.length}` : 'A card you know', CARDS[k] + (isNew && n === CARDS.length ? ' That is the whole drawer: you have read the catalog.' : ''), 5200);
+  };
+
+  // ---- 4. the microfilm reader outside Room 246: crank through old front pages
+  const REELS = [
+    ['1867', 'A NEW UNIVERSITY FOR ILLINOIS', 'The state charters an industrial university between two prairie towns. Classes start next spring.'],
+    ['1885', 'A NEW NAME', 'Illinois Industrial University becomes the University of Illinois. Stationery budget under review.'],
+    ['1911', 'LINCOLN HALL OPENS', 'A new hall for the humanities faces the Quad, with a certain bronze nose inside.'],
+    ['1924', 'STADIUM DEDICATED', 'Memorial Stadium is dedicated against Michigan. Red Grange makes the afternoon memorable.'],
+    ['1920s', 'THE NEW LIBRARY', 'Its reading room runs as long as a football field. Whispering now mandatory.'],
+    ['1952', 'ILLIAC RUNS', "The university's own electronic computer goes to work. It fills a room and hums."],
+    ['1969', 'A LIBRARY GOES UNDERGROUND', 'The Undergraduate Library opens below the lawn, so it never shades the Morrow Plots.'],
+    ['1993', 'A BROWSER CALLED MOSAIC', 'Out of the supercomputing center comes a way to see pictures on the web.'],
+    ['TODAY', 'STUDENT FINDS MICROFILM', 'Cranks reader all the way through, reports feeling like a detective.'],
+  ];
+  const film = canvasMesh(0.76, 0.57, 384, 288, 1.25); let filmK = -1, filmT = 9;
+  const drawFilm = (k, blur) => {
+    const g = film.g, w = film.w, h = film.h; g.fillStyle = '#d9cfb4'; g.fillRect(0, 0, w, h);
+    if (blur) { for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(60,50,35,${0.15 + (i * 37 % 10) / 30})`; g.fillRect(0, (i * 53 + blur * 31) % h, w, 3 + i % 5); } }
+    else if (k < 0) { g.fillStyle = '#3a3226'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 30px ${SERIF}`; g.fillText('THE DAILY ILLINI', w / 2, 110); g.font = `500 20px ${SERIF}`; g.fillText('on microfilm: turn the crank', w / 2, 160); }
+    else {
+      const [yr, hd, tx] = REELS[k]; g.fillStyle = '#2a241a'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = `700 24px ${SERIF}`; g.fillText('THE DAILY ILLINI', w / 2, 24); g.fillRect(14, 42, w - 28, 2); g.font = `500 14px ${SERIF}`; g.fillText(yr, w / 2, 56); g.fillRect(14, 68, w - 28, 1);
+      g.font = `800 25px ${SERIF}`; let p = 25; while (g.measureText(hd).width > w - 30 && p > 12) { p -= 1; g.font = `800 ${p}px ${SERIF}`; } g.fillText(hd, w / 2, 96);
+      g.font = `500 17px ${SERIF}`; const yy = wrap(g, tx, w / 2, 130, w - 44, 22);
+      g.fillStyle = 'rgba(42,36,26,0.45)'; for (let c = 0; c < 3; c++) for (let r = 0; r * 9 + yy + 6 < h - 10; r++) g.fillRect(18 + c * 118, yy + 6 + r * 9, 104 - (r * 7 + c * 13) % 30, 3);
+    }
+    g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(0, 0, w, 6); g.fillRect(0, h - 6, w, 6); film.tx.needsUpdate = true;
+  };
+  drawFilm(-1, 0);
+  const reelM = new THREE.MeshStandardMaterial({ color: '#2b2b2e', roughness: 0.5, metalness: 0.4 });
+  const spokeM = new THREE.MeshStandardMaterial({ color: '#c9c4b6', roughness: 0.6 });
+  const reels = [-0.58, 0.58].map(dx => { const me = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 18), reelM); me.rotation.x = PI / 2; const gp = new THREE.Group(); gp.add(me); for (const a of [0, PI / 3, -PI / 3]) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.022, 0.034), spokeM); sp.rotation.z = a; gp.add(sp); } return addL(gp, -149.4 + dx, Y2 + 0.99, 254.93, 0); });
+  {
+    const y = Y2, x = -149.4;
+    ik.box('wood', x - 0.75, y + 0.7, 254.3, x + 0.75, y + 0.75, 255.05, { color: C.oak }); for (const dx of [-0.7, 0.66]) ik.box('wood', x + dx, y, 254.3, x + dx + 0.05, y + 0.7, 255.05, { color: C.oakD });
+    ik.box('wood', x - 0.75, y + 0.1, 254.3, x + 0.75, y + 0.7, 254.34, { color: C.oakD }); ik.solidBox(x - 0.78, 254.2, x + 0.78, 255.08, y, y + 1.6);
+    ik.box('plastic', x - 0.72, y + 0.75, 254.32, x + 0.72, y + 0.86, 255.0, { color: '#55585c' });                       // the base
+    ik.box('plastic', x - 0.44, y + 0.86, 254.32, x + 0.44, y + 1.72, 254.84, { color: '#3d4044' });                       // the hood
+    ik.box('plastic', x - 0.46, y + 1.66, 254.32, x + 0.46, y + 1.75, 254.94, { color: '#2e3033' });
+    ik.tube('metal', [x + 0.72, y + 0.81, 254.9], [x + 0.82, y + 0.81, 254.9], 0.012, 5); ik.geo(BRASS, new THREE.SphereGeometry(0.028, 8, 6), x + 0.84, y + 0.81, 254.9); for (const dx of [-0.58, 0.58]) ik.tube('metal', [x + dx, y + 0.86, 254.9], [x + dx, y + 0.97, 254.9], 0.012, 5);
+    panel(SIGN, A.film, x, y + 2.35, 254.32, 1.5, 0.375, 0);
+  }
+  addL(film.me, -149.4, Y2 + 1.27, 254.85, 0);
+  ik.spot('library-microfilm', -149.4, 255.75, 'Crank the microfilm', (game) => FUN.film(game), { y: Y2, r: 1.4 });
+  FUN.film = (game) => {
+    if (filmT < 0.7) return;
+    filmK = (filmK + 1) % REELS.length; filmT = 0;
+    const seen = fl('lib-film'), now = seen | (1 << filmK), a = snd(game); if (a) { a.tick(); setTimeout(() => a.tick(), 140); setTimeout(() => a.tick(), 300); }
+    const [yr, hd, tx] = REELS[filmK];
+    if (now !== seen) { setF('lib-film', now); if (bits(now) === REELS.length) setTimeout(() => { give(game, 10, 'Microfilm marathon'); }, 900); }
+    game.hud.toast(`Reel ${filmK + 1} of ${REELS.length}: ${yr}`, hd + '. ' + tx, 5600);
+  };
+
+  // ---- 5. the treasures of the Rare Book & Manuscript Library, behind glass by Room 346
+  const RARE = [
+    ['A leaf printed before 1501', 'From the cradle years of printing. The library keeps more than a thousand books this old, each handled with clean, dry hands.'],
+    ["A poet's working drafts", 'Carl Sandburg crossed out more than he kept. His papers came home to Illinois; the crossings-out are the best part.'],
+    ['Letters from Paris', 'Marcel Proust wrote thousands of letters. A great many of them ended up here, in a town he never saw.'],
+    ["A storyteller's notebooks", 'H. G. Wells planned invasions from Mars in tidy handwriting. His papers fill shelf after shelf of this library.'],
+  ];
+  const RX = [-145.2, -144.2, -143.2, -142.2], RZ = 259.35;
+  {
+    const y = Y3, x0 = -146.0, x1 = -141.2, z0 = 258.6, z1 = 261.6;
+    slab('carpet', x0, z0, x1, z1, y, '#4a2f2a', { walk: false });
+    ceil(x0, z0, x1, z1, y + 3.0, '#3a322c', 'paint');
+    ik.box('paint', x0 - 0.1, y, z1, x1 + 0.1, y + 3.0, z1 + 0.1, { color: '#5a1f24' }); ik.box('paint', x0 - 0.1, y, z0, x0, y + 3.0, z1, { color: '#5a1f24' }); ik.box('paint', x1, y, z0, x1 + 0.1, y + 3.0, z1, { color: '#5a1f24' });
+    cases('x', z1, -1, x0 + 0.1, x1 - 0.1, y, 2.6, 6);
+    RX.forEach((x, k) => {
+      ik.box('marble', x - 0.24, y, RZ - 0.24, x + 0.24, y + 0.95, RZ + 0.24, { color: '#e6dfd2' });
+      ik.box('fabric', x - 0.21, y + 0.95, RZ - 0.21, x + 0.21, y + 0.97, RZ + 0.21, { color: '#5a1f24' });
+      if (k === 0) { ik.box('paint', x - 0.15, y + 0.97, RZ - 0.11, x + 0.15, y + 0.99, RZ + 0.11, { color: '#4a2f1c' }); ik.box('paint', x - 0.14, y + 0.99, RZ - 0.1, x - 0.005, y + 1.015, RZ + 0.1, { color: '#efe4c6' }); ik.box('paint', x + 0.005, y + 0.99, RZ - 0.1, x + 0.14, y + 1.015, RZ + 0.1, { color: '#e9dcba' }); ik.box('paint', x - 0.12, y + 1.016, RZ - 0.07, x - 0.09, y + 1.018, RZ - 0.03, { color: '#a8322a' }); }
+      else if (k === 1) { for (let j = 0; j < 4; j++) ik.box('paint', x - 0.13 + j * 0.02, y + 0.97 + j * 0.006, RZ - 0.1 + j * 0.015, x + 0.09 + j * 0.02, y + 0.976 + j * 0.006, RZ + 0.08 + j * 0.015, { color: j % 2 ? '#f1ead8' : '#e6dcc0' }); ik.tube('wood', [x + 0.1, y + 1.0, RZ - 0.12], [x + 0.16, y + 1.0, RZ + 0.1], 0.006, 5); }
+      else if (k === 2) { for (let j = 0; j < 5; j++) ik.box('paint', x - 0.11, y + 0.97 + j * 0.01, RZ - 0.07, x + 0.11, y + 0.979 + j * 0.01, RZ + 0.07, { color: j % 2 ? '#dfe6ee' : '#f2ecdc' }); ik.box('paint', x - 0.115, y + 0.99, RZ - 0.012, x + 0.115, y + 1.025, RZ + 0.012, { color: '#2d4f88' }); }
+      else { for (let j = 0; j < 3; j++) ik.box('paint', x - 0.14 + j * 0.1, y + 0.97, RZ - 0.09, x - 0.06 + j * 0.1, y + 1.0, RZ + 0.09, { color: ['#3a291c', '#2c4a2b', '#6c1d1d'][j] }); }
+      ik.geo('glow', new THREE.SphereGeometry(0.035, 8, 6), x, y + 2.3, RZ - 0.1, { color: hc('#ffe6bc', 3.2) }); ik.tube(BRASS, [x, y + 3.0, RZ - 0.1], [x, y + 2.33, RZ - 0.1], 0.008, 4);
+    });
+    ik.box('wood', -145.92, y + 0.78, 258.24, -141.48, y + 0.85, 258.3, { color: C.oakD }); ik.box('wood', -145.92, y + 2.75, 258.24, -141.48, y + 2.83, 258.3, { color: C.oakD });
+    for (const x of [-145.86, -141.54]) ik.box('wood', x - 0.06, y + 0.78, 258.24, x + 0.06, y + 2.83, 258.3, { color: C.oakD });
+    panel(SIGN, A.rare, -143.7, y + 3.05, 258.29, 3.4, 0.425, PI);
+    ik.tube(BRASS, [-145.8, y + 0.95, 257.95], [-141.6, y + 0.95, 257.95], 0.02, 8); for (const x of [-145.8, -143.7, -141.6]) ik.tube(BRASS, [x, y, 257.95], [x, y + 0.95, 257.95], 0.016, 6);
+    ik.solidBox(-145.9, 257.85, -141.5, 258.3, y, y + 1.0);
+  }
+  const halo = addL(new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.012, 6, 28).rotateX(PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.4, 0.6) })), RX[0], Y3 + 1.12, RZ); halo.visible = false;
+  let rareK = -1;
+  ik.spot('library-treasures', -143.7, 257.3, 'Look at the treasures', (game) => FUN.rare(game), { y: Y3, r: 1.9 });
+  FUN.rare = (game) => {
+    rareK = (rareK + 1) % RARE.length; halo.visible = true; halo.position.set(RZ - OZ, Y3 + 1.12, OX - RX[rareK]);
+    const seen = fl('lib-rare'), now = seen | (1 << rareK), a = snd(game); if (a) a.bell(880 + rareK * 110, 0.08);
+    if (now !== seen) { setF('lib-rare', now); if (bits(now) === RARE.length) setTimeout(() => give(game, 10, 'Pencils only'), 900); }
+    game.hud.toast(RARE[rareK][0], RARE[rareK][1], 6000);
+  };
+
+  // ---- every frame: which spots are live, the timers, the little animations
+  let spW = null, spM = null;
+  ik.onUpdate((dt, t, game, it) => {
+    const P = game.player; if (!P) return;
+    if (spW !== it.spotsW) { spW = it.spotsW; spM = new Map(); for (const s of spW) if (s.id) spM.set(s.id, s); }
+    const px = P.pos.x, pz = P.pos.z, py = P.pos.y, inRoom = Math.abs(py - Y2) < 0.6 && px > -105.4 && px < -91.4 && pz > 245.9 && pz < 336;
+    // the hunt
+    for (let k = 0; k < BOOKS.length; k++) { const s = spM.get('library-book-' + k); if (s) s.r = hunt.on && hunt.left.has(k) ? 1.25 : -1; marks[k].visible = hunt.on && hunt.left.has(k); if (marks[k].visible) marks[k].scale.y = 1 + 0.12 * Math.sin(t * 5 + k); }
+    { const s = spM.get('library-stacks'); if (s) s.label = hunt.on ? 'Check the call slip' : 'Take a call slip'; }
+    if (hunt.on) { hunt.t += dt; hudSet(slip()); }
+    // the quiet dash
+    { const s = spM.get('library-quiet-dash'); if (s) s.r = hush.on ? -1 : 1.5; }
+    if (hush.on) {
+      hush.t += dt;
+      const loud = (P.speed || 0) > 4.4;
+      hush.noise = Math.max(0, Math.min(100, hush.noise + (loud ? 32 : -14) * dt));
+      ring.scale.setScalar(1 + 0.08 * Math.sin(t * 4));
+      const n = Math.round(hush.noise / 2) * 2, left = Math.max(0, QZ1 - pz);
+      hudSet(`THE QUIET DASH<br>${hush.t.toFixed(1)} s of ${QPAR} · ${Math.round(left)} m to go<div style="margin-top:6px;height:9px;border-radius:5px;background:rgba(255,255,255,.22)"><div style="width:${n}%;height:100%;border-radius:5px;background:${n > 70 ? '#ff6b3d' : n > 40 ? '#ffc04d' : '#8fd18f'}"></div></div><span style="opacity:.75">noise ${n} of 100</span>`);
+      if (hush.noise >= 100) hushEnd(game, 'loud');
+      else if (!inRoom) hushEnd(game, 'left');
+      else if (pz >= QZ1 - 0.6 && Math.abs(px + 98.4) < 2.6) hushEnd(game, 'done');
+      else if (hush.t > QPAR + 20) hushEnd(game, 'done');
+    } else if (inRoom && (P.speed || 0) > 5) {
+      hush.shh -= dt; if (hush.shh <= 0) { hush.shh = 14; game.hud.toast('Shh', 'A reader glares over a stack of books. Room 200 is for walking.', 2600); }
+    } else if (hush.shh > 0) hush.shh -= dt;
+    // the catalog drawer: out, hold, back
+    if (drawT < 4) { drawT += dt; const u = drawT < 0.35 ? drawT / 0.35 : drawT < 3.2 ? 1 : Math.max(0, 1 - (drawT - 3.2) / 0.5), e = u * u * (3 - 2 * u); drawer.position.x = DZ0 + (DZ1 - DZ0) * e - OZ; const c = drawer.getObjectByName('card'); if (c) c.position.y = 0.06 + 0.07 * e; }
+    // the microfilm: reels spin and the page blurs past, then settles
+    if (filmT < 2) { const was = filmT; filmT += dt; if (filmT < 0.6) { for (const r of reels) r.rotation.x += dt * 9; drawFilm(filmK, 1 + Math.floor(filmT * 20)); } else if (was < 0.6) drawFilm(filmK, 0); }
+    if (halo.visible) halo.rotation.y += dt * 0.8;
+  });
+  if (I && I.on) I.on('exit', (e) => { if (!e || e.id === meta.id) { hush.on = false; hunt.on = false; ring.visible = false; hudOff(); } });
+
   // ------------------------------------------------------------------ point lights (the first three are kept on low quality)
   ik.light(-100.3, 4.0, 290.9, { color: '#ffdcae', k: 5, dist: 15 });
   ik.light(-98.4, 11.0, 268.0, { color: '#fff0d8', k: 7, dist: 30 });
@@ -1052,7 +1353,7 @@ export function build(ik, ctx) {
   ik.light(-162.0, -1.2, 263.0, { k: 3.5, dist: 18 });
 
   // ------------------------------------------------------------------ people (world facing: (sin ry, cos ry))
-  ik.npc(-134.4, 290.9, { pose: 'serve', ry: PI / 2, y: Y2, name: 'Librarian', say: ['Holds are on the shelf behind me, by last name.', 'Returns go in the slot. Yes, even the overdue ones.', 'The stacks are through the glass. Bring your i-card.'] });
+  ik.npc(-134.4, 290.9, { pose: 'serve', ry: PI / 2, y: Y2, name: 'Librarian', say: ['Holds are on the shelf behind me, by last name.', 'Returns go in the slot. Yes, even the overdue ones.', 'The stacks are through the gate behind me. Take a call slip there and follow the flags on the range ends.', 'Microfilm is down the north corridor by 246. The treasures are upstairs, behind glass by 346.'] });
   const S = seats;
   const sit = (i, o = {}) => { const s = S[i]; if (s) ik.npc(s[0], s[1], { pose: o.pose || 'sit', ry: s[2], y: Y2, ...o }); };
   sit(5, { pose: 'read', name: 'Maya', say: ['Three hundred feet of reading room and someone still sits right next to me.', 'Look up. The ceiling alone is worth the walk from the Quad.'] });
@@ -1067,9 +1368,15 @@ export function build(ik, ctx) {
   ik.npc(-164.6, 265.45, { pose: 'type', ry: 0 });
   ik.npc(-138.7, 300, { pose: 'walk', y: Y3, path: [[-138.7, 262], [-138.7, 322], [-138.3, 322], [-138.3, 262]], speed: 1.0 });
 
+  ik.npc(-152.9, 291.9, { pose: 'stand', ry: PI, y: Y2, name: 'Stacks page', say: ['Dewey, not Library of Congress. Yes, still. No, I do not make the rules.', 'North side runs 000 to 499, south side 500 to 999. Read the flags on the range ends.', 'If a book is not where it should be, somebody loved it and put it back wrong.'] });
+  ik.npc(-158.9, 296.5, { pose: 'read', ry: PI / 2, y: Y2 });
+  ik.npc(-147.0, 257.2, { pose: 'stand', ry: 0, y: Y3, name: 'Researcher', say: ['Pencils only in there. They take the pens at the door, politely.', 'Proust never set foot in Illinois. His letters did.'] });
+  ik.npc(-146.2, 256.9, { pose: 'stand', ry: PI * 0.85, y: Y2, name: 'History major', say: ['Nine reels on that reader. I have cranked through all of them twice.', 'Old front pages are mostly weather and football. So are new ones.'] });
   // ------------------------------------------------------------------ exits at the real doors, and where each door puts you
   const EX = [[-91.0, 290.9, 0, 0], [-91.0, 284.15, 1, 0], [-91.0, 297.65, 2, 0], [-135.3, 245.05, 3, 0], [-135.1, 336.55, 4, 0], [-176.4, 255.9, 5, Y0]];
   for (const [x, z, k, yy] of EX) ik.exit(x, z, { r: k === 5 ? 1.1 : 1.45, door: k, y: yy });
+  // the north-west door puts you on the first floor (room 146, at the head of STAIR2), so it can be left from there too (E only)
+  ik.exit(-176.0, 257.4, { r: 1.0, door: 5, y: 0, auto: false, label: 'Leave Main Library (north-west door)' });
   const toL = (x, z) => [z - OZ, OX - x];
   const SP = [[-93.6, 290.9, -1, 0], [-93.6, 284.15, -1, 0], [-93.6, 297.65, -1, 0], [-135.3, 247.6, 0, 1], [-135.1, 334.0, 0, -1], [-175.3, 257.4, 0, 1]];
   const local = SP.map(([x, z, fx, fz]) => [...toL(x, z), Math.atan2(fx, fz) + PI / 2]);

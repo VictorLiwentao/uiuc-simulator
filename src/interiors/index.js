@@ -40,7 +40,19 @@ const HEROES = [
   () => import('./lincoln-hall.js'),
   () => import('./arc.js'),
   () => import('./steam-tunnels.js'),
+  () => import('./state-farm-center.js'),
+  () => import('./armory.js'),
+  () => import('./union-bookstore.js'),
+  () => import('./krannert-center.js'),
+  () => import('./bif.js'),
+  () => import('./ice-arena.js'),
+  () => import('./memorial-stadium.js'),
 ];
+// generated interiors: one builder per kind of door (door.kind), loaded the first time such a door is opened
+const GENS = { shop: () => import('./shop.js'), home: () => import('./home.js'), hall: () => import('./hall.js') };
+// more doors, worked out from the map: apartments, residence halls and houses (kind 'home'); the other campus
+// buildings (kind 'hall'). Each exports doors(world, ctx) -> [{ x, z, nx, nz, half, label, name, kind, key, home | hall }]
+const PROVIDERS = [() => import('./home-doors.js'), () => import('./hall-doors.js')];
 
 const FLAG_KEY = 'uiuc.interiors';
 const TRADE = ['Cafe', 'Restaurant', 'Fast food', 'Bar', 'Shop', 'Grocery', 'Services', 'Venue'];
@@ -96,6 +108,7 @@ export class Interiors {
         try { const f = m.outside && m.outside(this.g, this); if (typeof f === 'function') this.outsideUpd.push(f); } catch (e) { console.warn('interior outside failed', M.id, e); }
         continue;
       }
+      if (!M.doors || !M.doors.length) continue;                    // (a placeholder module: nothing to open yet)
       const bi = byId.get(M.osm); if (bi === undefined) { console.warn('interior: no building', M.osm, M.name); continue; }
       heroB.add(bi);
       const R = ring(bi);
@@ -109,8 +122,8 @@ export class Interiors {
     // no lamp post planted on a hero building's front steps
     this.g.lamps?.clearAround(this.doors.map(d => [d.x + d.nx * 2.5, d.z + d.nz * 2.5]), 4.5);
     // storefronts
-    const S = W.street; if (!S) return;
-    S.shops.forEach((s, i) => {
+    const S = W.street;
+    if (S) S.shops.forEach((s, i) => {
       const bi = s[9]; if (heroB.has(bi)) return;
       const ax = s[0] / 10, az = s[1] / 10, bx = s[2] / 10, bz = s[3] / 10, L = Math.hypot(bx - ax, bz - az); if (L < 2.4) return;
       const nx = (bz - az) / L, nz = -(bx - ax) / L;              // outward (ring order a -> b, see build_world.py)
@@ -120,19 +133,63 @@ export class Interiors {
       this.addDoor({ x: (ax + bx) / 2, z: (az + bz) / 2, nx, nz, half: L / 2 - 0.2, label: `Go into ${name}`, name, kind: 'shop', key: 'shop:' + i,
         shop: { i, name, cat: s[4], width: L, depth: Math.max(6, Math.min(18, depth)), flags: s[6], seed: i * 7919 + 1 } });
     });
+    // homes and halls
+    const shopB = new Set(S ? S.shops.map(s => s[9]) : []);
+    for (const f of PROVIDERS) {
+      try {
+        const m = await f();
+        for (const d of m.doors(W, { heroB, shopB, byId, ring, snapToRing, doors: this.doors, game: this.g, interiors: this }) || []) this.addDoor(d);
+      } catch (e) { console.warn('interior doors failed to load', e); }
+    }
+  }
+  // a throwaway door at the player's feet, for trying a generated interior: interiors.preview({ kind: 'home', name, home: {...} })
+  preview(spec) {
+    const P = this.g.player;
+    return this.enter({ x: P.pos.x, z: P.pos.z, nx: 0, nz: 1, half: 1, label: 'Preview', name: 'Preview', key: 'preview:' + (this._pv = (this._pv || 0) + 1), ...spec });
+  }
+  // leave the interior and stand somewhere else outside, e.g. on the roof (lift to the roof deck): world x, y, z
+  async exitTo(x, y, z, facing) {
+    const P = this.g.player; if (!this.inside) return;
+    await this.exit({ keepPos: true });
+    P.pos.set(x, y, z); P.vy = 0; P.speed = 0; if (facing !== undefined) { P.facing = facing; this.g.rig.yaw = facing; }
   }
   addDoor(d) {
     const k = Math.floor(d.x / this.C) * 65536 + Math.floor(d.z / this.C);
     this.doors.push(d); let a = this.grid.get(k); if (!a) this.grid.set(k, a = []); a.push(d);
   }
+  // a provider's door can sit on a wall with steps, a porch or a planter in front of it. Those move straight out to
+  // the first clear ground, so the prompt can be reached on foot and leaving does not drop you inside a collider.
+  // (Run once, when play starts: the campus colliders exist by then.)
+  settleDoors() {
+    this._settled = true;
+    const C = this.g.collision; if (!C || !C.inside) return;
+    const blocked = (x, z) => !!(C.inside(x, z, 0.1) || C.inside(x, z, 0.9));
+    const cell = (x, z) => Math.floor(x / this.C) * 65536 + Math.floor(z / this.C);
+    for (const d of this.doors) {
+      if ((d.kind !== 'home' && d.kind !== 'hall') || d.r) continue;
+      try {
+        if (!blocked(d.x + d.nx * 1.3, d.z + d.nz * 1.3)) continue;
+        let ok = false;
+        for (let k = 0.5; k <= 8 && !ok; k += 0.5) {
+          const x = d.x + d.nx * k, z = d.z + d.nz * k;
+          if (blocked(x + d.nx * 1.3, z + d.nz * 1.3) || blocked(x + d.nx * 0.6, z + d.nz * 0.6)) continue;
+          const from = this.grid.get(cell(d.x, d.z)), i = from ? from.indexOf(d) : -1; if (i >= 0) from.splice(i, 1);
+          d.x = x; d.z = z; d.back = k; ok = true;
+          let to = this.grid.get(cell(x, z)); if (!to) this.grid.set(cell(x, z), to = []); to.push(d);
+        }
+        if (!ok) d.when = () => false;   // walled in on that side: no door there rather than one that traps you
+      } catch (e) { /* leave this door where it is */ }
+    }
+  }
   nearDoor(x, z) {
+    if (!this._settled && this.g.state === 'play') this.settleDoors();
     let best = null, bd = 1e9;
     const gx = Math.floor(x / this.C), gz = Math.floor(z / this.C);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const d of this.grid.get((gx + i) * 65536 + gz + j) || []) {
       if (d.when && !d.when(this.flags)) continue;
       if (d.r) { const dd = Math.hypot(x - d.x, z - d.z); if (dd <= d.r && dd < bd) { bd = dd; best = d; } continue; }   // a hatch: from any side
       const out = (x - d.x) * d.nx + (z - d.z) * d.nz, along = Math.abs((x - d.x) * -d.nz + (z - d.z) * d.nx);
-      if (out < -0.2 || out > 2.2 || along > d.half + 0.3) continue;
+      if (out < -0.2 - (d.back || 0) || out > 2.2 || along > d.half + 0.3) continue;   // (back: a door moved out past its porch)
       const dd = out + Math.max(0, along - d.half) * 2 + (d.kind === 'hero' ? -0.3 : 0);
       if (dd < bd) { bd = dd; best = d; }
     }
@@ -176,7 +233,10 @@ export class Interiors {
     const t0 = performance.now();
     let name = d.name;
     if (d.kind === 'hero') d.ref.build(ik, { game: this.g, flags: this.flags, door: d.door, meta: d.ref.meta, interiors: this });
-    else { const m = await import('./shop.js'); m.build(ik, { game: this.g, flags: this.flags, shop: d.shop, interiors: this }); }
+    else {
+      const m = await (GENS[d.kind] || GENS.shop)(); if (m.ready) await m.ready;
+      await m.build(ik, { game: this.g, flags: this.flags, shop: d.shop, home: d.home, hall: d.hall, door: d, interiors: this });
+    }
     ik.finish();
     if (!ik.exits.length) ik.exit(0, -0.25);
     const it = { key: d.key, name, ik, root: ik.root, ms: performance.now() - t0, npcs: [], t: 0 };
@@ -226,6 +286,19 @@ export class Interiors {
     return { def, ch, holder, ph: r() * 10, seg: 0, u: 0 };
   }
 
+  // the passport: every place you walk into for the first time is a stamp (a few acorns, more at milestones)
+  stamp(d) {
+    if (!d.key || d.key.startsWith('preview')) return 0;
+    let seen; try { seen = new Set(JSON.parse(localStorage.getItem('uiuc.passport') || '[]')); } catch { seen = new Set(); }
+    if (seen.has(d.key)) return 0;
+    seen.add(d.key); try { localStorage.setItem('uiuc.passport', JSON.stringify([...seen])); } catch { /* full */ }
+    const n = seen.size, fun = this.g.fun, base = d.kind === 'hero' ? 15 : d.kind === 'hall' ? 8 : d.kind === 'home' ? 5 : 3;
+    const mile = [10, 25, 50, 100, 200, 400, 800].includes(n);
+    try { if (fun && fun.award) fun.award(mile ? base + n : base, mile ? `${n} places visited` : 'Passport stamp', { quiet: !mile }); } catch { /* no points yet */ }
+    this.emit('stamp', { key: d.key, n });
+    return n;
+  }
+
   // ------------------------------------------------------------------ enter / exit
   async enter(d) {
     const g = this.g, P = g.player;
@@ -251,7 +324,7 @@ export class Interiors {
     g.post.setScene(this.scene); if (g.post.setAORadius) g.post.setAORadius(0.45);
     const sp = (d.local || [0, 1.2, 0]);
     const [wx, wz] = it.T([sp[0], sp[1]]);
-    P.pos.set(wx, it.coll.floorAt(wx, wz, 0), wz); P.vy = 0; P.speed = 0; P.gy = 0; P.gp = 0;
+    P.pos.set(wx, it.coll.floorAt(wx, wz, sp[3] || 0), wz); P.vy = 0; P.speed = 0; P.gy = 0; P.gp = 0;   // (local[3]: the storey this door opens onto)
     const f = Math.atan2(Math.sin(it.ry + (sp[2] || 0)), -Math.cos(it.ry + (sp[2] || 0)));
     P.facing = f; g.rig.yaw = f; g.rig.hasHead = false;
     it.coll.cur = P.pos.y;
@@ -259,19 +332,21 @@ export class Interiors {
     // compile everything while the screen is still dark, so nothing pops in
     try { await g.renderer.compileAsync(this.scene, g.camera); } catch { /* older drivers: compile on first draw */ }
     this.emit('enter', { id: it.key, name: it.name, door: d });
-    g.hud.toast(it.name, d.hint || (d.kind === 'shop' ? 'Walk back out the door to leave.' : 'Walk back out the way you came to leave.'), d.hint ? 3600 : 2400);
+    const stamp = this.stamp(d), leave = d.kind !== 'hero' ? 'Walk back out the door to leave.' : 'Walk back out the way you came to leave.';
+    g.hud.toast(it.name, d.hint || (stamp ? `Stamp ${stamp} in your passport. ${leave}` : leave), d.hint || stamp ? 3600 : 2400);
     await this.fadeTo(0);
     this.busy = false;
   }
   async exit(opts = {}) {
     const g = this.g, P = g.player; if (!this.inside || this.busy) return;
     this.busy = true;
+    if (!this._settled) this.settleDoors();
     if (!opts.instant) await this.fadeTo(1);
     const { it, saved } = this.inside;
     let d = this.inside.door;                          // leave by the door this exit belongs to (ik.exit(..., { door }))
     if (d.kind === 'hero' && opts.door != null && opts.door !== d.door) d = this.doorOf(d.key, opts.door) || d;
     P.collision = saved.collision; g.rig.collision = saved.rigColl; P.surface = saved.surface;
-    g.rig.maxDist = saved.maxDist; g.rig.marchStep = saved.march; g.rig.targetDist = saved.dist;
+    g.rig.maxDist = saved.maxDist; g.rig.marchStep = saved.march; g.rig.targetDist = saved.dist; g.rig.groundY = 0;
     if (saved.terrainK) g.terrain.setEnabled(true);
     g.scene.add(P.obj);
     g.post.setScene(g.scene); if (g.post.setAORadius) g.post.setAORadius(1.4);
@@ -321,6 +396,10 @@ export class Interiors {
     if (P.riding) { P.setBike(false); g.hud.toast('No bikes indoors', 'You wheel the bike outside for later.', 1800); }
     if (P.boarding) P.setBoard(false, true);
     it.coll.cur = P.pos.y;
+    g.rig.groundY = it.coll.floorAt(P.pos.x, P.pos.z, P.pos.y);   // the camera stays above the floor you are on (basements, upper storeys)
+    // a place that charges acorns by hand (a snack, a ticket) still moves the counter on screen
+    const F = g.fun, pts = F && F.s ? F.s.pts : null;
+    if (pts !== this._pts) { if (this._pts != null && pts != null && pts < this._pts) { try { F.ui.setPoints(pts, true); } catch (e) { /* no counter */ } } this._pts = pts; }
     // light and exposure: steady indoors whatever the hour outside; windows show the sky's colour
     g.renderer.toneMappingExposure = it.ik.exposure ?? 1.0;
     const n = U.uNight.value, hz = U.uHorizon.value;

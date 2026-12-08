@@ -176,7 +176,7 @@ function bif(F, P) {
   }
   for (const [x, z] of [[-10, 2], [12, 8], [-9, 20], [13, 26], [-8, 37], [12, 40]]) F.tree(x, 0, z, 8.5, 'orn');
   // street trees along Gregory Drive and Sixth Street
-  for (let x = -32; x <= 36; x += 11) F.tree(x, 0, -49.5, 10, 'maple');
+  for (let x = -32; x <= 36; x += 11) if (x !== 1) F.tree(x, 0, -49.5, 10, 'maple');   // (none in front of the main doors)
   for (let z = -36; z <= 42; z += 12) F.tree(44.5, 0, z, 10, 'maple');
 }
 

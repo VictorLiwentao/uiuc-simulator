@@ -72,6 +72,14 @@
 // lobby), 'siebel-2nd-lounge' (2400D), 'siebel-4th-lounge' (4400), 'siebel-0216' (basement classroom 0216). Missions listen
 // for 'spot:<id>'. Named NPCs: Barista (café), Professor (1404), Kevin and the Proctor (CBTF), Jordan (2nd floor),
 // Ana (4th floor); 14 NPCs in all.
+//
+// Things to do (each an ik.spot; flags 'siebel.*' remember the one-off rewards): 'siebel-lecture' (sit in on the 1404
+// lecture: slides, then a pop quiz), 'siebel-oh-queue' (basement: the office hours queue), 'siebel-whiteboard' (basement
+// rolling board you add lines to), 'siebel-vending' (snack machine), 'siebel-duck' (second-floor lounge: rubber-duck
+// debugging), 'siebel-compile' (a CBTF booth: make), 'siebel-server-door' (the orange CBTF side door: opens once a
+// compile has printed the code, flag 'siebel.code') leading to the hidden machine room at basement level ('siebel-server-top',
+// 'siebel-server-button', 'siebel-server-box', 'siebel-server-exit'), 'siebel-hackathon' (atrium, after 21:00 or when
+// you flip the sign), and 'siebel-cafe' now takes orders.
 import * as THREE from 'three';
 
 export const meta = {
@@ -97,6 +105,8 @@ const PLAN = {
   '04': { open: 'C4100A:241,249,259,246,259,580,273,654,241,646,241,640,239,640,239,580,241,580,241,575,239,575,239,515,241,515,241,510,238,510,238,451,241,451,241,445,238,445,238,408,241,408,241,380,239,380,239,320,241,320,241,315,238,315,238,278,241,278,241,276,232,276,232,255,241,255;C4400C:666,674,714,674,759,658,759,607,786,611,786,608,781,606,794,603,795,604,804,602,810,619,801,622,801,623,878,601,883,619,874,621,876,640,851,640,851,651,828,651,828,640,823,640,823,649,789,672,746,688,723,693,668,695;C4400B:876,640,875,623,954,600,959,617,950,620,951,622,1038,596,1038,595,1034,596,1030,583,1068,572,1074,600,1072,600,1082,637,1050,640;C4200J:241,646,231,663,226,663,229,689,232,688,234,705,242,705,257,722,261,722,261,700,257,700,257,699,296,699,296,705,315,705,315,728,345,728,345,705,370,705,370,684,321,684,322,646,273,654;C4300A:629,808,633,808,633,804,693,804,693,808,698,808,698,804,758,804,758,808,763,808,763,804,823,804,823,808,828,808,828,804,888,804,888,808,893,808,893,804,953,804,953,808,981,806,981,810,982,810,982,822,629,822;C4200E:567,822,568,808,563,808,563,804,503,804,503,808,498,808,498,804,438,804,438,808,433,808,433,804,373,804,373,808,303,808,303,806,257,806,257,822;C4200H:566,705,566,684,601,684,601,633,646,633,624,650,627,653,643,640,666,674,668,695,610,695,586,705;C4200I:370,684,566,684,566,705,370,705;C4200B:71,645,79,645,91,656,91,806,67,822,67,640,71,640;C4300B:934,640,934,669,924,669,924,709,930,709,930,770,938,770,938,804,953,804,955,802,955,710,953,710,953,705,955,705,955,645,953,640;C4200A:161,646,241,646,231,662,181,665,142,673,142,656,91,656,79,645,79,642,126,643,126,626,161,626;C4100B:240,194,243,194,243,193,275,193,272,215,308,219,305,240,303,239,303,242,309,243,309,251,284,251,284,246,283,246,283,248,272,248,272,246,259,246,241,249;C4200G:586,705,610,695,610,804,586,804,586,801,574,801,574,784,586,784;C4200C:67,822,91,806,242,808,257,806,257,822;C4300D:1052,739,1052,710,1056,710,1056,705,1051,705,1051,645,1056,645,1056,640,1068,637,1068,755;C4300C:955,739,1052,739,1068,755,955,755;C4100C:139,234,240,234,241,249,139,249;C4200D:242,705,257,722,257,806,242,808;C4400A:1077,605,1112,598,1112,637,1084,637;4400:582,606,589,631,646,631,646,633,669,620,700,609,733,603,767,604,780,606,780,605,794,601,779,549,582,606,589,631;STAIR5:644,639,678,621,705,611,758,607,758,660,714,673,667,674',
     walls: '260,248,260,252,1,,C4100A,|260,252,260,284,0,4122,C4100A,10_10|260,284,260,317,0,4120,C4100A,6_11/23_10|260,319,260,349,0,4118,C4100A,8_10|260,351,260,381,0,4116,C4100A,22_10|260,383,260,413,0,4114,C4100A,9_10|260,415,260,447,0,4112,C4100A,22_10|260,447,260,479,0,4110,C4100A,10_10|260,479,260,511,0,4108,C4100A,23_10|260,514,260,544,0,4106,C4100A,8_10/24_11|260,546,260,576,0,4104,C4100A,22_10|260,580,274,652,0,4102,C4100A,67_13|240,646,240,640,1,,C4100A,|238,640,238,613,1,,C4100A,|238,613,238,580,0,4105,C4100A,17_19|240,580,240,575,0,4105,C4100A,|238,575,238,531,0,4105,C4100A,|238,531,238,515,0,4107,C4100A,|240,515,240,510,0,4107,C4100A,|241,510,238,510,1,,C4100A,|237,510,237,451,0,4107,C4100A,|238,450,241,450,1,,C4100A,|240,451,240,445,0,4107,C4100A,|241,445,238,445,1,,C4100A,|237,445,237,408,0,4107,C4100A,|238,407,241,407,1,,C4100A,|240,408,240,384,0,4107,C4100A,12_19|238,380,238,326,0,4111,C4100A,43_10|238,326,238,320,0,4113,C4100A,|240,320,240,315,0,4113,C4100A,|241,315,238,315,1,,C4100A,|237,315,237,278,0,4113,C4100A,|238,277,241,277,1,,C4100A,|239,277,232,277,0,4113,C4100A,|231,276,231,255,0,4113,C4100A,10_19|240,255,240,249,1,,C4100A,|666,674,714,674,2,STAIR5,C4400C,|714,674,759,658,2,STAIR5,C4400C,|759,658,759,607,2,STAIR5,C4400C,|785,611,785,608,1,,C4400C,|786,609,781,608,1,,C4400C,|797,603,804,601,0,4401,C4400C,|806,601,811,619,0,4401,C4400C,10_15|810,620,801,623,1,,C4400C,|801,622,810,620,1,,C4400C,|810,620,878,600,0,4401,C4400C,|879,601,884,618,0,4403,C4400C,10_15|876,640,853,640,0,4311,C4400C,6_10|852,642,852,651,0,4311,C4400C,|851,652,828,652,0,4309,C4400C,7_12|827,651,827,640,1,,C4400C,|828,641,823,641,0,4309,C4400C,|824,640,824,649,1,,C4400C,|823,650,790,673,0,4309,C4400C,|789,673,758,685,0,4309,C4400C,|758,685,746,689,0,4307A,C4400C,|746,689,723,694,0,4307A,C4400C,|723,694,694,695,0,4307A,C4400C,19_11|692,695,668,696,0,4307,C4400C,|884,619,954,599,0,4403,C4400B,|955,600,960,617,0,4405,C4400B,10_15|959,618,950,621,1,,C4400B,|950,621,960,618,1,,C4400B,|960,618,1030,598,0,4405,C4400B,|1030,598,1038,595,1,,C4400B,|1038,596,1034,597,1,,C4400B,|1033,596,1029,584,0,4405,C4400B,|1030,582,1068,571,0,4407,C4400B,32_15|1082,638,1067,640,0,STAIR6,C4400B,|1050,641,1012,641,0,4335,C4400B,|1010,641,956,641,0,4333,C4400B,|932,641,918,641,0,4315,C4400B,6_11|916,641,892,640,0,4313,C4400B,12_10|892,640,876,640,0,4311,C4400B,|225,664,228,689,0,4203,C4200J,|231,688,232,695,1,,C4200J,|234,706,242,706,1,,C4200J,|257,723,261,723,0,4225,C4200J,|262,722,262,702,0,ELEV2,C4200J,|260,699,257,699,1,,C4200J,|257,700,265,700,1,,C4200J,|265,700,294,700,0,ELEV2,C4200J,|295,699,295,702,1,,C4200J,|295,702,295,705,0,ELEV2,C4200J,|296,706,313,706,0,4204,C4200J,|314,705,314,711,1,,C4200J,|314,711,314,728,0,4204,C4200J,|315,729,319,729,0,4204,C4200J,|322,729,341,729,0,4206,C4200J,|346,728,346,711,0,4208,C4200J,|346,711,346,705,1,,C4200J,|347,706,368,706,0,4208,C4200J,|370,683,321,683,0,4200,C4200J,|322,684,323,646,0,4200,C4200J,|322,645,275,653,0,4102,C4200J,36_13|629,806,633,806,0,4301,C4300A,|632,808,632,804,0,4200F,C4300A,|633,802,654,802,0,4301,C4300A,|656,802,693,802,0,4303,C4300A,|694,804,694,808,1,,C4300A,|693,806,698,806,0,4303,C4300A,|697,808,697,804,1,,C4300A,|698,802,758,802,0,4303,C4300A,|759,804,759,808,1,,C4300A,|758,806,763,806,0,4303,C4300A,|762,808,762,804,1,,C4300A,|763,802,812,802,0,4303,C4300A,40_10|812,802,823,802,0,4305,C4300A,|824,804,824,808,1,,C4300A,|823,806,828,806,0,4305,C4300A,|827,808,827,804,1,,C4300A,|828,802,869,802,0,4305,C4300A,14_10|871,802,888,802,0,4325,C4300A,11_10|889,804,889,808,1,,C4300A,|888,806,893,806,1,,C4300A,|892,808,892,804,1,,C4300A,|893,803,936,803,0,4323,C4300A,6_10|954,804,954,808,1,,C4300A,|957,806,981,805,0,4326,C4300A,|982,806,982,810,1,,C4300A,|984,810,984,822,1,,C4300A,|982,823,956,823,0,4324,C4300A,17_10|954,823,924,823,0,4322,C4300A,9_10|922,823,892,823,0,4320,C4300A,22_10|890,823,858,823,0,4318,C4300A,9_10|858,823,826,823,0,4316,C4300A,23_10|824,823,794,823,0,4314,C4300A,8_10|792,823,761,823,0,4312,C4300A,21_10|759,823,729,823,0,4310,C4300A,9_10|727,823,695,823,0,4308,C4300A,22_10|695,823,663,823,0,4306,C4300A,10_10|663,823,631,823,0,4304,C4300A,23_10|628,822,628,808,0,4200F,C4300A,|568,822,569,808,0,4200F,C4200E,|568,806,563,806,0,4240,C4200E,|564,808,564,804,0,4200F,C4200E,|563,802,503,802,0,4240,C4200E,54_11|502,804,502,808,1,,C4200E,|503,806,500,806,1,,C4200E,|500,806,498,806,0,4238,C4200E,|499,808,499,804,1,,C4200E,|498,802,438,802,0,4238,C4200E,32_10|437,804,437,808,1,,C4200E,|438,806,433,806,0,4236,C4200E,|434,808,434,804,1,,C4200E,|433,802,404,802,0,4236,C4200E,|402,802,373,802,0,4234,C4200E,|372,804,372,808,1,,C4200E,|373,806,367,806,1,,C4200E,|367,806,335,806,0,4208,C4200E,|335,806,329,806,1,,C4200E,|329,806,303,806,0,4204,C4200E,|303,805,296,805,0,4204,C4200E,|294,805,259,805,0,4221,C4200E,|257,823,271,823,0,4214,C4200E,|273,823,305,823,0,4216,C4200E,23_10|307,823,337,823,0,4218,C4200E,8_10|339,823,369,823,0,4220,C4200E,22_10|371,823,403,823,0,4222,C4200E,9_10|403,823,435,823,0,4224,C4200E,23_10|437,823,467,823,0,4226,C4200E,8_10|469,823,499,823,0,4228,C4200E,22_10|501,823,533,823,0,4230,C4200E,9_10|533,823,565,823,0,4232,C4200E,23_10|566,683,601,683,0,4201,C4200H,|600,684,600,633,0,4201,C4200H,|646,633,641,637,2,STAIR5,C4200H,|642,638,625,651,1,,C4200H,|625,650,628,652,1,,C4200H,|626,652,638,643,1,,C4200H,|643,640,666,674,2,STAIR5,C4200H,|668,696,655,696,0,4307,C4200H,6_10|653,696,612,696,0,4301,C4200H,34_10|586,706,566,706,0,4240,C4200H,|372,683,402,683,0,4227,C4200I,8_10|404,683,434,683,0,4229,C4200I,6_11/22_10|436,683,468,683,0,4231,C4200I,9_10|468,683,500,683,0,4233,C4200I,23_10|500,683,532,683,0,4235,C4200I,10_10|534,683,564,683,0,4237,C4200I,22_10|566,706,504,706,0,4240,C4200I,|502,706,438,706,0,4238,C4200I,|436,706,404,706,0,4236,C4200I,8_10|402,706,374,706,0,4234,C4200I,14_19|374,706,370,706,1,,C4200I,|71,644,75,644,1,,C4200B,|75,644,79,644,0,4101,C4200B,|92,659,92,689,0,4207,C4200B,21_10|92,691,92,721,0,4209,C4200B,21_10|92,723,92,753,0,4211,C4200B,21_10|92,755,92,804,0,4213,C4200B,|71,820,67,823,1,,C4200B,|66,822,66,640,1,,C4200B,|67,639,71,639,1,,C4200B,|72,640,72,643,0,4101,C4200B,|933,642,933,667,0,4315,C4300B,7_10|932,668,924,668,0,4315,C4300B,|924,669,924,685,0,4317,C4300B,6_10|924,687,924,705,0,4319,C4300B,12_10|924,705,924,709,1,,C4300B,|924,710,927,710,0,ELEV1,C4300B,|927,710,930,710,1,,C4300B,|929,711,929,747,0,ELEV1,C4300B,|929,749,929,770,0,4321,C4300B,14_10|930,771,936,771,0,4323,C4300B,|937,772,937,801,0,4323,C4300B,|956,802,956,756,0,4326,C4300B,|956,738,956,710,0,4333,C4300B,8_10|954,710,954,705,0,4333,C4300B,|956,705,956,645,0,4333,C4300B,|956,645,955,642,0,4333,C4300B,|161,645,239,645,1,,C4200A,|225,663,221,663,1,,C4200A,|221,663,183,666,0,4203,C4200A,33_11|181,666,142,674,0,4205,C4200A,7_13|141,673,141,659,0,4207,C4200A,|140,658,93,658,0,4207,C4200A,|79,641,124,642,0,4101,C4200A,39_11|125,641,125,626,0,4101,C4200A,8_10|126,625,161,625,0,4103,C4200A,28_12|162,626,162,646,1,,C4200A,|240,193,243,193,1,,C4100B,|243,192,275,192,1,,C4100B,|276,193,273,211,0,STAIR3,C4100B,10_15|273,211,273,215,1,,C4100B,|272,214,278,215,1,,C4100B,|278,215,308,218,0,STAIR3,C4100B,6_12|309,219,306,240,0,4124,C4100B,12_13|303,241,307,241,1,,C4100B,|311,243,311,251,1,,C4100B,|310,252,284,252,0,4122,C4100B,|283,251,283,246,1,,C4100B,|283,249,272,249,0,4122,C4100B,|272,247,261,247,0,4122,C4100B,|240,233,239,194,0,4126,C4100B,|611,697,611,801,0,4301,C4200G,6_11|610,805,586,805,0,4200F,C4200G,|586,802,574,802,0,4200F,C4200G,|573,801,573,784,0,4240,C4200G,7_12|574,783,586,783,0,4240,C4200G,|585,784,585,707,0,4240,C4200G,|93,805,139,805,0,4213,C4200C,36_10|139,805,171,806,0,4215,C4200C,22_10|171,806,203,806,0,4217,C4200C,22_10|205,806,236,806,0,4219,C4200C,20_10|236,806,242,806,1,,C4200C,|257,823,239,823,0,4214,C4200C,9_10|237,823,205,823,0,4212,C4200C,8_10|205,823,67,823,1,,C4200C,|1051,737,1051,710,0,4335,C4300D,7_12|1052,709,1056,709,1,,C4300D,|1055,710,1055,705,0,4335,C4300D,|1056,706,1051,706,1,,C4300D,|1050,705,1050,645,0,4335,C4300D,|1055,645,1055,640,0,4335,C4300D,|1069,639,1069,676,0,STAIR6,C4300D,|1069,676,1069,708,0,4338,C4300D,10_10|1069,708,1069,740,0,4336,C4300D,6_11/23_10|1069,740,1069,755,0,4332,C4300D,|1067,755,1064,752,0,4332,C4300D,|957,738,1011,738,0,4333,C4300C,6_10/49_11|1011,738,1050,738,0,4335,C4300C,32_13|1066,751,1068,754,0,4332,C4300C,|1068,755,1054,755,0,4332,C4300C,8_10|1052,755,1021,755,0,4330,C4300C,8_10|1019,755,989,755,0,4328,C4300C,22_10|987,755,957,755,0,4326,C4300C,9_10|139,233,168,233,0,4130,C4100C,6_11/20_10|169,233,204,233,0,4128,C4100C,25_10|206,233,238,233,0,4126,C4100C,8_10|231,250,139,250,0,4113,C4100C,85_11|138,249,138,234,0,4111,C4100C,9_10|258,724,258,755,0,4225,C4200D,21_19|258,755,258,779,0,4223,C4200D,10_19|258,781,258,804,0,4221,C4200D,|241,808,241,803,1,,C4200D,|241,803,241,755,0,4219,C4200D,38_19|241,755,241,737,1,,C4200D,|1114,600,1114,637,1,,C4400A,|1112,638,1084,638,0,STAIR6,C4400A,11_10/22_13|581,606,588,629,1,,4400,|589,632,601,632,0,4201,4400,|646,633,669,620,2,STAIR5,4400,|669,620,700,609,2,STAIR5,4400,|700,609,733,603,2,STAIR5,4400,|733,603,757,604,2,STAIR5,4400,|795,600,780,549,0,4401,4400,12_15|779,549,582,605,1,,4400,|581,606,588,629,1,,4400,|588,629,581,606,1,,4400,' }
 };
+
+let camPatch = null, camExit = false;   // the camera fix below street level (see "the camera below street level")
 
 export function build(ik, ctx) {
   const PI = Math.PI;
@@ -1148,6 +1158,394 @@ export function build(ik, ctx) {
       for (const [dx, dz, r] of [[-0.4, 0.65, PI], [0.4, 0.65, PI], [-0.4, -0.65, 0]]) ik.chair(x + dx, z + dz, r, { y: yy, color: '#33373d' });
     }
   }
+
+  // ------------------------------------------------------------------ things to do
+  // Live screens are their own little meshes (a canvas each) placed straight in the kit's local frame, because they are
+  // redrawn while you play; everything else goes through the buckets like the rest of the building.
+  {
+    const toLoc = (x, z) => [-(z - OZ), x - OX];
+    const snd = (game, f = 880, d = 0.1, type = 'triangle', gain = 0.12) => { try { const a = (game.acts || game.activities || {}).audio; if (a && a.blip) a.blip(f, d, type, gain); } catch { /* silent */ } };
+    const once = (I2, key) => { if (!I2 || I2.flags[key]) return false; I2.setFlag(key, 1); return true; };
+    const give = (game, I2, key, first, again, why) => { const f = once(I2, key), n = f ? first : again; if (n && game.fun) game.fun.award(n, why, { quiet: !f }); return f; };
+    const pay = (game, n) => !!(game.fun && game.fun.spend && game.fun.spend(n));
+    const live = (x, y, z, w, h, ry, pw, ph, glow = 1.1) => {
+      const cv2 = document.createElement('canvas'); cv2.width = pw; cv2.height = ph; const g = cv2.getContext('2d');
+      const tx = new THREE.CanvasTexture(cv2); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+      const me = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glow ? new THREE.MeshBasicMaterial({ map: tx, color: hc('#ffffff', glow) }) : new THREE.MeshStandardMaterial({ map: tx, roughness: 0.6 }));
+      const [lx, lz] = toLoc(x, z); me.position.set(lx, y, lz); me.rotation.y = ry - PI / 2; me.name = 'live'; ik.root.add(me);
+      return { me, draw(fn) { fn(g, pw, ph); tx.needsUpdate = true; } };
+    };
+    const termDraw = (g, w, h, title, rows) => {
+      g.fillStyle = '#0f1113'; g.fillRect(0, 0, w, h); g.fillStyle = '#2b2e33'; g.fillRect(0, 0, w, h * 0.1); T(g, title, w / 2, h * 0.055, h * 0.06, '#c9cdd2', 600, 'center', MONO, w * 0.9);
+      rows.forEach(([s, c], i) => T(g, s, w * 0.03, h * (0.18 + i * 0.092), h * 0.066, c || '#d4d4d4', 500, 'left', MONO, w * 0.94));
+    };
+    const GRN = '#3fd16a', YEL = '#e5c07b', RED = '#ff6b6b', BLU = '#61afef';
+    const spotOf = (it, id) => it && it.spotsW ? it.spotsW.find(q => q.id === id) : null;
+    const far = (game, sp, r) => !sp || Math.hypot(game.player.pos.x - sp.x, game.player.pos.z - sp.z) > r;
+
+    // 1) sit in on the lecture in 1404: the slides advance on the big screen, then a pop quiz (E locks in the lit answer)
+    {
+      const scr = live(219.6, 1.9, -737.8, 6.2, 3.49, PI / 2, 768, 432, 1.0); scr.me.visible = false;
+      const SL = [
+        ['CS 225: AVL Trees', ['A binary search tree that refuses to lean', 'balance = height(right) - height(left)', 'If |balance| > 1: rotate', 'Named after Adelson-Velsky and Landis']],
+        ['Rotations', ['Left, right, left-right, right-left', 'It is only three pointers', '(It is never only three pointers)', 'Draw it. Then draw it again.']],
+        ['Running time', ['find, insert, remove: O(log n)', 'Your first attempt: O(n), and that is fine', 'Your MP at 11:58 pm: O(panic)']],
+        ['Announcements', ['MP due Monday 11:59 pm. It has not moved.', 'Office hours: basement. Bring patience.', 'This lecture is recorded (we can see the back row)', 'Pop quiz in 3... 2...']],
+      ];
+      const QZ = [
+        ['Height of an AVL tree with n nodes?', ['O(1)', 'O(log n)', 'O(n)', 'Depends on the TA'], 1],
+        ['What is a segfault telling you?', ['The computer is tired', 'The Wi-Fi is down', 'You touched memory that is not yours', 'Restart the building'], 2],
+        ['A stack is...', ['LIFO: last in, first out', 'FIFO: first in, first out', 'A pile of unread email', 'Alphabetical'], 0],
+        ['When is the MP due?', ['Next semester', 'It was due yesterday', 'Deadlines are a state of mind', 'Monday 11:59 pm'], 3],
+        ['Best first step when the tests are red?', ['Blame the autograder', 'Read the error message', 'Delete the tests', 'Change majors'], 1],
+      ];
+      const NOTES = ['You write "rotate??" and underline it twice.', 'You draw a tree. It leans. You erase it.', 'You copy the slide word for word. It does not help.', 'You write "ask at office hours". You will not.'];
+      const slide = (g, w, h, title, lines, quiz = false, hi = -1, foot = '', good = -1) => {
+        g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.fillStyle = quiz ? '#7a1f2b' : '#13294b'; g.fillRect(0, 0, w, h * 0.17); g.fillStyle = '#ff5f05'; g.fillRect(0, h * 0.17, w, h * 0.02);
+        T(g, title, w * 0.04, h * 0.09, h * 0.085, '#ffffff', 700, 'left', F, w * 0.92);
+        lines.forEach((b, i) => {
+          const yy = h * (0.33 + i * 0.14);
+          if (i === hi || i === good) { g.fillStyle = i === good ? '#c9f2d2' : '#ffe0b8'; g.fillRect(w * 0.03, yy - h * 0.06, w * 0.94, h * 0.12); }
+          T(g, (quiz ? 'ABCD'[i] + ')  ' : '•  ') + b, w * 0.05, yy, h * 0.064, '#222', i === hi ? 800 : 500, 'left', F, w * 0.88);
+        });
+        if (foot) T(g, foot, w * 0.5, h * 0.93, h * 0.055, '#c2410c', 700, 'center', F, w * 0.9);
+      };
+      const L = { on: 0, i: 0, t: 0, hi: 0, q: 0, notes: 0 };
+      const drawQ = () => { const q = QZ[L.q % QZ.length]; scr.draw((g, w, h) => slide(g, w, h, 'POP QUIZ:  ' + q[0], q[1], true, L.hi, 'Press E when your answer is highlighted')); };
+      const LX = 233.1, LZ = -738.7, LY = -2.4 + (2.4 / 14) * 10;
+      ik.spot('siebel-lecture', LX, LZ, 'Sit in on the lecture', (game, sp, I2) => {
+        if (!L.on) {
+          L.on = 1; L.i = 0; L.t = 0; scr.me.visible = true; scr.draw((g, w, h) => slide(g, w, h, SL[0][0], SL[0][1])); sp.label = 'Take notes';
+          game.hud.toast('Lecture hall 1404', 'You slide into a seat. Watch the big screen: a pop quiz is coming.', 3600); snd(game, 660);
+        } else if (L.on === 1) { game.hud.toast('Notes', NOTES[L.notes++ % NOTES.length], 2400); snd(game, 520, 0.05);
+        } else if (L.on === 2) {
+          const k = L.q % QZ.length, q = QZ[k], ok = L.hi === q[2]; L.on = 3; L.t = 0; L.q++;
+          scr.draw((g, w, h) => slide(g, w, h, ok ? 'Correct!' : 'Not quite.', q[1], true, L.hi, ok ? 'Participation point earned' : 'The answer was ' + 'ABCD'[q[2]], q[2]));
+          if (ok) { give(game, I2, 'siebel.quiz' + k, 8, 2, 'Pop quiz'); game.hud.toast('Pop quiz', 'Correct. The Professor nods at you. This has never happened before.', 4200); snd(game, 988, 0.18); }
+          else { game.hud.toast('Pop quiz', 'Professor: "Interesting. Wrong, but interesting." The back row writes it down anyway.', 4200); snd(game, 196, 0.25, 'sawtooth', 0.08); }
+          sp.label = 'Sit in on the lecture';
+        }
+      }, { y: LY, r: 2.4 });
+      ik.onUpdate((dt, t, game, it) => {
+        if (!L.on) return;
+        const sp = spotOf(it, 'siebel-lecture'); L.t += dt;
+        if (far(game, sp, 17) && L.on !== 3) { L.on = 0; scr.me.visible = false; if (sp) sp.label = 'Sit in on the lecture'; game.hud.toast('Lecture hall 1404', 'You slip out the back. It is recorded anyway.', 2600); return; }
+        if (L.on === 1 && L.t > 3.6) {
+          L.t = 0; L.i++;
+          if (L.i < SL.length) scr.draw((g, w, h) => slide(g, w, h, SL[L.i][0], SL[L.i][1]));
+          else { L.on = 2; L.hi = 0; drawQ(); if (sp) sp.label = 'Lock in answer A'; game.hud.toast('POP QUIZ', 'Press E when your answer is highlighted.', 3600); snd(game, 784, 0.2); }
+        } else if (L.on === 2 && L.t > 1.0) { L.t = 0; L.hi = (L.hi + 1) % 4; drawQ(); if (sp) sp.label = 'Lock in answer ' + 'ABCD'[L.hi]; }
+        else if (L.on === 3 && L.t > 4.5) { L.on = 0; scr.me.visible = false; }
+      });
+      // a fuller room
+      for (const [k, z] of [[2, -741.2], [6, -736.4], [9, -742.0], [11, -734.2]]) ik.npc(222.6 + k * 1.11 + 0.86, z, { pose: k % 2 ? 'type' : 'sit', ry: -PI / 2, y: -2.4 + (2.4 / 14) * (k + 1) });
+    }
+
+    // 2) the office hours queue (basement study area): join, wait, get bumped, get helped
+    {
+      const y = -4.3, qx = 212.7, qz = -725.34;
+      ik.box('plastic', qx - 0.64, y + 1.17, qz - 0.1, qx + 0.64, y + 1.97, qz + 0.06, { color: '#17181b' });
+      const scr = live(qx, y + 1.57, qz - 0.105, 1.2, 0.72, PI, 512, 308, 1.1);
+      const Q = { pos: 0, t: 0, helping: 12, note: 'Staff online: 1 (it is their first day)', bumped: false, paused: false, didPause: false, refresh: 0 };
+      const draw = () => scr.draw((g, w, h) => {
+        g.fillStyle = '#10233f'; g.fillRect(0, 0, w, h); g.fillStyle = '#ff5f05'; g.fillRect(0, 0, w, h * 0.17);
+        T(g, 'CS 225 Office Hours Queue', w / 2, h * 0.09, h * 0.09, '#ffffff', 800, 'center', F, w * 0.94);
+        T(g, 'Now helping', w * 0.06, h * 0.3, h * 0.07, '#9fb3d1', 600); T(g, '#' + Q.helping, w * 0.06, h * 0.5, h * 0.2, '#ffffff', 800);
+        T(g, 'You', w * 0.52, h * 0.3, h * 0.07, '#9fb3d1', 600); T(g, Q.pos ? '#' + (Q.helping + Q.pos) : 'not in line', w * 0.52, h * 0.5, Q.pos ? h * 0.2 : h * 0.1, Q.pos ? '#ffd27a' : '#7f8ea8', 800);
+        T(g, Q.pos ? Q.pos + ' ahead of you' : 'Press E to join', w * 0.52, h * 0.68, h * 0.065, '#cfd8e6', 500);
+        T(g, Q.note, w / 2, h * 0.88, h * 0.062, '#8fe3a1', 600, 'center', F, w * 0.94);
+      });
+      draw();
+      const REF = ['Refreshing does not make it faster. You refresh again.', 'Still the same number. You check your phone, then the screen, then your phone.', 'You consider solving it yourself. You refresh instead.'];
+      ik.spot('siebel-oh-queue', qx, qz - 1.0, 'Join the office hours queue', (game, sp) => {
+        if (!Q.pos) { Q.pos = 6; Q.t = 0; Q.bumped = Q.paused = Q.didPause = false; Q.note = 'You are in line. Do not wander off.'; sp.label = 'Refresh the queue'; draw(); game.hud.toast('Office hours queue', 'You join at #' + (Q.helping + Q.pos) + '. Six ahead of you. How long can that take?', 4000); snd(game, 700); }
+        else { game.hud.toast('Office hours queue', REF[Q.refresh++ % REF.length], 2800); snd(game, 440, 0.05); }
+      }, { y, r: 1.5 });
+      ik.onUpdate((dt, t, game, it) => {
+        if (!Q.pos) return;
+        const sp = spotOf(it, 'siebel-oh-queue');
+        if (far(game, sp, 13) || Math.abs(game.player.pos.y - y) > 2) { Q.pos = 0; Q.note = 'Somebody left the queue. It forgot them at once.'; if (sp) sp.label = 'Join the office hours queue'; draw(); game.hud.toast('Office hours queue', 'You stepped away. The queue forgot you at once.', 3200); return; }
+        Q.t += dt; if (Q.t < (Q.paused ? 6 : 2.2)) return; Q.t = 0;
+        if (Q.paused) { Q.paused = false; Q.note = 'The TA is back, with coffee.'; draw(); return; }
+        if (Q.pos === 3 && !Q.bumped) { Q.bumped = true; Q.pos += 4; Q.note = '4 students rejoined with "one quick question"'; draw(); game.hud.toast('Office hours queue', 'Four people rejoin ahead of you with "one quick question" each.', 3600); snd(game, 220, 0.2, 'sawtooth', 0.07); return; }
+        if (Q.pos === 2 && Q.bumped && !Q.didPause) { Q.paused = Q.didPause = true; Q.note = 'Queue paused: the TA went to refill their coffee'; draw(); return; }
+        Q.pos--; Q.helping++; snd(game, 880, 0.06);
+        if (Q.pos > 0) { Q.note = Q.pos === 1 ? 'You are next. Look busy.' : 'Staff online: 1 (it is their first day)'; draw(); return; }
+        Q.note = 'Next!'; if (sp) sp.label = 'Join the office hours queue'; draw();
+        give(game, I, 'siebel.oh', 12, 2, 'Office hours');
+        game.hud.toast('Office hours', 'TA: "Did you try printing the variable?" You had not. That was the whole bug.', 5200); snd(game, 1175, 0.2);
+      });
+    }
+
+    // 3) a whiteboard you can add to (the rolling board in the basement study area), remembered between visits
+    {
+      const y = -4.3, bx = 216.5, bz = -731.4, ry = PI / 2 - 0.28, c = Math.cos(ry), s = Math.sin(ry);
+      const LINES = ['it works on my machine', 'TODO: sleep', 'while (!done) coffee();', 'O(n!) but n is small', '// here be dragons', 'P = NP  (if N = 1)', 'I-L-L ...', '... I-N-I', 'git blame: me', 'DO NOT ERASE (please)'];
+      const INK = ['#1f4fbf', '#c62828', '#1b5e20', '#222222'];
+      const faces = [live(bx + s * 0.036, y + 1.45, bz + c * 0.036, 1.8, 0.85, ry, 512, 242, 0), live(bx - s * 0.036, y + 1.45, bz - c * 0.036, 1.8, 0.85, ry + PI, 512, 242, 0)];
+      let n = Math.max(0, Math.min(8, +(ctx.flags && ctx.flags['siebel.wb']) || 0)), first = (+(ctx.flags && ctx.flags['siebel.wb0']) || 0);
+      const draw = () => { for (const f of faces) f.draw((g, w, h) => {
+        g.fillStyle = '#f7f7f4'; g.fillRect(0, 0, w, h); g.strokeStyle = '#9aa0a6'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+        if (!n) T(g, '(a clean whiteboard. suspicious.)', w / 2, h / 2, h * 0.09, '#b9bcc0', 500, 'center', MARK, w * 0.9);
+        for (let i = 0; i < n; i++) { const col = i < 4 ? 0 : 1, row = i % 4; T(g, LINES[(first + i) % LINES.length], w * (0.05 + col * 0.5), h * (0.17 + row * 0.21), h * 0.115, INK[(first + i) % 4], 700, 'left', MARK, w * 0.43); }
+      }); };
+      draw();
+      ik.spot('siebel-whiteboard', bx, bz, 'Write on the whiteboard', (game, sp, I2) => {
+        if (n >= 8) { n = 0; first = (first + 3) % LINES.length; I2.setFlag('siebel.wb', 0); I2.setFlag('siebel.wb0', first); draw(); sp.label = 'Write on the whiteboard'; game.hud.toast('Whiteboard', 'You erase everything, including "DO NOT ERASE". Somewhere, a study group feels a chill.', 4200); snd(game, 300, 0.2, 'sawtooth', 0.06); return; }
+        const line = LINES[(first + n) % LINES.length]; n++; I2.setFlag('siebel.wb', n); draw(); snd(game, 900 + n * 40, 0.06);
+        give(game, I2, 'siebel.wbAcorn', 5, 0, 'Whiteboard');
+        game.hud.toast('Whiteboard', 'You add: "' + line + '"' + (n >= 8 ? '  The board is full.' : ''), 2600);
+        if (n >= 8) sp.label = 'Erase the whiteboard';
+      }, { y, r: 1.5 });
+    }
+
+    // 4) the snack machine in the basement
+    {
+      const y = -4.3, vx = 205.95, vz = -726.39;
+      const SNACKS = ['a bag of pretzels', 'sour gummy worms', 'trail mix that is mostly raisins', 'a granola bar from another decade', 'cheese crackers, slightly crushed', 'peanut butter cups'];
+      const bag = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.22, 0.05), new THREE.MeshStandardMaterial({ color: '#e8742c', roughness: 0.5 }));
+      const [lx, lz] = toLoc(vx - 0.12, vz - 0.03); bag.position.set(lx, y + 0.4, lz); bag.rotation.y = -PI / 2; bag.visible = false; ik.root.add(bag);
+      const V = { stuck: false, n: 0, drop: 0 };
+      ik.spot('siebel-vending', vx, vz - 0.75, 'Buy a snack (2 acorns)', (game, sp, I2) => {
+        if (V.stuck) { V.stuck = false; V.drop = 0.001; bag.material.color.set('#f2c230'); sp.label = 'Buy a snack (2 acorns)'; snd(game, 150, 0.25, 'square', 0.1); give(game, I2, 'siebel.shake', 6, 3, 'Two for one'); game.hud.toast('Snack machine', 'THUNK. You shake it and two fall out. The machine gives, the machine takes.', 4000); return; }
+        if (!pay(game, 2)) { game.hud.toast('Snack machine', 'It wants 2 acorns. You have lint and a parking receipt.', 3000); snd(game, 200, 0.15, 'sawtooth', 0.06); return; }
+        const k = V.n++ % 5;
+        if (k === 1) { V.stuck = true; sp.label = 'Shake the machine'; bag.visible = true; bag.position.y = y + 1.22; bag.rotation.z = 0.5; game.hud.toast('Snack machine', 'It is stuck, hanging by one corner. Everyone in the study area is watching.', 4000); snd(game, 330, 0.2, 'sawtooth', 0.06); return; }
+        if (k === 3) { game.hud.toast('Snack machine', 'ERROR 404: snack not found. It keeps your acorns and offers no apology.', 3800); snd(game, 180, 0.3, 'sawtooth', 0.07); return; }
+        V.drop = 0.001; bag.material.color.set(['#e8742c', '#3b7dd8', '#2e9e5b'][V.n % 3]);
+        give(game, I2, 'siebel.snack', 5, 0, 'Dinner'); snd(game, 520, 0.08);
+        game.hud.toast('Snack machine', 'Clunk: ' + SNACKS[V.n % SNACKS.length] + '. Dinner of champions.', 3200);
+      }, { y, r: 1.4 });
+      ik.onUpdate((dt) => {
+        if (!V.drop) return;
+        V.drop += dt; bag.visible = true; bag.rotation.z = 0;
+        bag.position.y = y + 0.36 + Math.max(0, 0.9 * (1 - (V.drop / 0.45) ** 2)) + (V.drop > 0.45 && V.drop < 0.6 ? 0.03 : 0);
+        if (V.drop > 4) { V.drop = 0; bag.visible = false; }
+      });
+    }
+
+    // 5) the rubber-duck debugging desk (second-floor lounge, east end): explain your bug to the duck
+    {
+      const y = 4.4, dx = 220.9, dz = -732.0;
+      ik.roundTable(dx, dz, 0.5, { y, top: 'wood', topColor: C.mapleL, leg: 'metal', legColor: '#2b2d30' });
+      ik.boxC('plastic', dx + 0.05, y + 0.74, dz, 0.24, 0.018, 0.34, { color: '#2a2c30' });                 // laptop base
+      ik.box('plastic', dx + 0.165, y + 0.75, dz - 0.17, dx + 0.18, y + 0.98, dz + 0.17, { color: '#2a2c30' });
+      const scr = live(dx + 0.163, y + 0.868, dz, 0.32, 0.2, -PI / 2, 384, 240, 1.15);
+      // the same screen again on a tall arm clamped to the table, big enough to read past your own head
+      ik.box('plastic', dx + 0.425, y + 1.9, dz - 0.6, dx + 0.47, y + 2.7, dz + 0.6, { color: '#1b1c1f' });
+      ik.box('plastic', dx + 0.42, y + 2.7, dz - 0.6, dx + 0.475, y + 2.76, dz + 0.6, { color: '#f6c916' });
+      ik.box('metal', dx + 0.43, y + 0.74, dz - 0.03, dx + 0.465, y + 1.9, dz + 0.03, { color: '#3a3f47' });
+      { const big = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 0.7), scr.me.material); const [bx2, bz2] = toLoc(dx + 0.419, dz); big.position.set(bx2, y + 2.3, bz2); big.rotation.y = -PI / 2 - PI / 2; big.name = 'live'; ik.root.add(big); }
+      const duck = new THREE.Group(), ym = new THREE.MeshStandardMaterial({ color: '#f6c916', roughness: 0.35 });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10), ym); body.scale.set(1.25, 0.85, 1); body.position.y = 0.062;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 9), ym); head.position.set(0.055, 0.145, 0);
+      const beak = new THREE.Mesh(new THREE.ConeGeometry(0.02, 0.05, 8), new THREE.MeshStandardMaterial({ color: '#e8641c', roughness: 0.4 })); beak.rotation.z = -PI / 2; beak.position.set(0.115, 0.14, 0);
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.008, 6, 5), new THREE.MeshBasicMaterial({ color: '#111111' })); eye.position.set(0.085, 0.16, 0.03); const eye2 = eye.clone(); eye2.position.z = -0.03;
+      duck.add(body, head, beak, eye, eye2);
+      const [lx, lz] = toLoc(dx - 0.12, dz + 0.26); duck.position.set(lx, y + 0.74, lz); duck.rotation.y = 2.2; ik.root.add(duck);
+      const BUGS = [
+        { code: ['int sum(vector<int>& v) {', '  int s = 0;', '  for (int i = 0; i <= v.size(); i++)', '    s += v[i];', '  return s;', '}'], bad: 2, fix: '  for (int i = 0; i < v.size(); i++)',
+          say: ['You: "So this adds up the list. Easy."', 'You: "The loop starts at 0 and goes up to the size..."', 'You: "...up to AND INCLUDING the size."', 'You: "It is <= instead of <. It has been <= for three days."'] },
+        { code: ['Node* find(Node* t, int k) {', '  if (t->key == k) return t;', '  if (k < t->key) return find(t->left, k);', '  return find(t->right, k);', '}'], bad: 1, fix: '  if (!t || t->key == k) return t;',
+          say: ['You: "It walks down the tree looking for k."', 'You: "If the key matches, return. Otherwise go left or right."', 'You: "And if we fall off the bottom of the tree, then t is..."', 'You: "...null. I am asking null for its key. Of course it crashes."'] },
+        { code: ['if (password = "illini") {', '  login();', '} else {', '  deny();', '}'], bad: 0, fix: 'if (password == "illini") {',
+          say: ['You: "This checks the password before logging in."', 'You: "If the password equals... hm. Everyone can log in."', 'You: "One equals sign. That is an assignment."', 'You: "I have been assigning the password to everybody."'] },
+      ];
+      const D = { b: 0, i: 0, hop: 0 };
+      const draw = () => scr.draw((g, w, h) => {
+        const B = BUGS[D.b % BUGS.length], fixed = D.i >= B.say.length;
+        termDraw(g, w, h, fixed ? 'main.cpp  ·  all tests passed' : 'main.cpp  ·  3 tests failing', B.code.map((ln, k) => [k === B.bad && fixed ? B.fix : ln, k === B.bad ? (fixed ? GRN : D.i >= 2 ? RED : '#d4d4d4') : '#d4d4d4']).concat([[''], [fixed ? 'PASS  (thanks, duck)' : 'FAIL  expected 42, got garbage', fixed ? GRN : RED]]));
+      });
+      draw();
+      ik.spot('siebel-duck', dx - 0.9, dz, 'Explain your bug to the duck', (game, sp, I2) => {
+        const B = BUGS[D.b % BUGS.length];
+        if (D.i >= B.say.length) { D.b++; D.i = 0; draw(); sp.label = 'Explain your bug to the duck'; game.hud.toast('Rubber duck', 'A new bug appears. The duck is ready. The duck is always ready.', 2800); return; }
+        game.hud.toast('Rubber duck debugging', B.say[D.i] + (D.i < B.say.length - 1 ? '   Duck: "..."' : ''), 4200); D.i++; D.hop = 0.001; snd(game, 1300 + D.i * 120, 0.07, 'square', 0.06); draw();
+        if (D.i >= B.say.length) { give(game, I2, 'siebel.duck' + (D.b % BUGS.length), 10, 2, 'Duck debugging'); sp.label = 'Thank the duck (next bug)'; game.hud.toast('Rubber duck debugging', B.say[B.say.length - 1] + '   The duck says nothing. The duck knew all along.', 5200); }
+      }, { y, r: 1.4 });
+      ik.onUpdate((dt, t) => { duck.position.y = y + 0.74; if (D.hop) { D.hop += dt; duck.position.y += Math.abs(Math.sin(D.hop * 14)) * 0.06 * Math.max(0, 1 - D.hop / 0.7); duck.rotation.y = 2.2 + Math.sin(D.hop * 20) * 0.25 * Math.max(0, 1 - D.hop / 0.7); if (D.hop > 0.7) D.hop = 0; } });
+    }
+
+    // 6) a lab machine in the CBTF (a booth at the far end): make, and watch it fail
+    {
+      const y = -4.3, bx = 233.9 + 1.05, bz = -751.0;
+      const scr = live(bx, y + 0.92, bz + 0.108, 0.46, 0.28, PI, 384, 234, 1.15);
+      const ERR = [
+        [['mp_trees.cpp:42:1: error: expected \';\' before \'}\'', RED], ['', ''], ['It is always line 42.', YEL]],
+        [['Segmentation fault (core dumped)', RED], ['', ''], ['The core is not angry. Just disappointed.', YEL]],
+        [['error: \'studnet\' was not declared in this scope', RED], ['note: did you mean \'student\'?', BLU], ['', ''], ['The compiler is being polite. It is worse.', YEL]],
+        [['Compiled. 0 errors, 0 warnings.', GRN], ['$ ./test', GRN], ['All tests passed (42 assertions)', GRN], ['', ''], ['Suspicious. You run it twice more to be sure.', YEL], ['note: door code for 0101A is 0x2A', BLU]],
+        [['warning: unused variable \'hope\'', YEL], ['147 errors generated.', RED], ['', ''], ['Fix the first one. The other 146 are its friends.', YEL]],
+        [['undefined reference to `main\'', RED], ['ld: error: linker command failed', RED], ['', ''], ['You had one job. So did main.', YEL]],
+        [['make: *** No rule to make target \'sleep\'. Stop.', RED], ['', ''], ['Same.', YEL]],
+        [['Compiled. 0 errors, 1 warning.', GRN], ['warning: this code works and nobody knows why', YEL], ['$ ./test', GRN], ['All tests passed (42 assertions)', GRN], ['note: door code for 0101A is 0x2A', BLU]],
+      ];
+      let n = 0;
+      scr.draw((g, w, h) => termDraw(g, w, h, 'workspace  ·  mp_trees', [['$ _', GRN], ['', ''], ['Press E to run make', '#7f848e']]));
+      ik.spot('siebel-compile', bx, bz - 1.0, 'Lab machine: run make', (game, sp, I2) => {
+        const k = n++ % ERR.length, rows = ERR[k], ok = k === 3 || k === 7;
+        scr.draw((g, w, h) => termDraw(g, w, h, 'workspace  ·  mp_trees', [['$ make', GRN]].concat(rows)));
+        const txt = rows.filter(r => r[0] && r[0].indexOf('note: door') < 0).map(r => r[0]).join('  ');
+        if (ok) {
+          const first = give(game, I2, 'siebel.compiled', 10, 2, 'It compiled'); I2.setFlag('siebel.code', 1); snd(game, 1047, 0.2);
+          game.hud.toast('It compiled', txt + (first ? '   The last line of output reads: "door code for 0101A is 0x2A". There is an orange door in this room.' : ''), first ? 7000 : 4200);
+        } else { game.hud.toast('make', txt, 4600); snd(game, 160 + k * 20, 0.22, 'sawtooth', 0.07); }
+      }, { y, r: 1.3 });
+    }
+
+    // 7) the hidden machine room 0101A: through the orange side door of the CBTF, once a lab machine has told you the
+    //    code. It lies at basement level behind the closed classrooms south of corridor C0200F (nothing else is there).
+    {
+      const y = -4.3, x0 = 196, x1 = 204, z0 = -714.4, z1 = -708.4, H = 2.8, X = (v) => v - 28, Z = (v) => v + 32.6;
+      ik.room(x0, z0, x1, z1, { y, h: H, floor: 'tile', floorColor: '#4a5058', ceil: 'paint', ceilColor: '#1f2227', walls: 'paint', wallColor: '#2f343b' });
+      const LEDA = { glow: true, rough: 0.111 }, LEDB = { glow: true, rough: 0.112 }, ALARM = { glow: true, rough: 0.113 };
+      const ledA = ik.material(LEDA), ledB = ik.material(LEDB), alarm = ik.material(ALARM);
+      let sd = 11; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+      for (const [zc, face] of [[Z(-746.2), 1], [Z(-741.8), -1]]) for (let k = 0; k < 6; k++) {
+        const x = X(225.65 + k * 0.72), zf = zc + face * 0.45;
+        ik.box('metal', x - 0.33, y, zc - 0.45, x + 0.33, y + 2.05, zc + 0.45, { color: '#14161a' });
+        for (let u = 0; u < 12; u++) {
+          const uy = y + 0.2 + u * 0.15;
+          ik.box('plastic', x - 0.29, uy, zf - 0.005 * face, x + 0.29, uy + 0.12, zf + 0.016 * face, { color: u % 4 === 3 ? '#2a2f37' : '#1c1f24' });
+          for (let j = 0; j < 4; j++) if (rnd() < 0.75) { const lxx = x - 0.24 + j * 0.05, col = rnd() < 0.18 ? '#ffb020' : rnd() < 0.5 ? '#39ff7a' : '#3aa7ff'; ik.box(rnd() < 0.5 ? LEDA : LEDB, lxx, uy + 0.045, zf + face * 0.012, lxx + 0.022, uy + 0.07, zf + face * 0.02, { color: hc(col, 2.2) }); }
+        }
+        ik.solidBox(x - 0.36, zc - 0.45, x + 0.36, zc + 0.45, y, y + 2.05);
+      }
+      for (const z of [Z(-744.9), Z(-743.1)]) ik.box('glow', X(225.2), y + H - 0.04, z - 0.04, X(230.2), y + H - 0.01, z + 0.04, { color: hc('#7fb8ff', 2.4) });
+      ik.box(ALARM, x0 + 0.02, y + 2.3, Z(-745.2), x0 + 0.05, y + 2.5, Z(-742.8), { color: hc('#ff3020', 3.0) });
+      for (let k = 0; k < 5; k++) ik.tube('plastic', [X(225.3 + k * 1.1), y + 2.45, z0 + 0.1], [X(225.3 + k * 1.1), y + 2.45, z1 - 0.1], 0.03, 6, { color: ['#f2c230', '#3b7dd8', '#f2c230', '#d9412b', '#3b7dd8'][k] });   // cable trays
+      // the way back, the crash cart, the big red button, the dusty box
+      ik.box(MAPLE, x1 - 0.1, y, Z(-743.6), x1 - 0.05, y + 2.15, Z(-742.6), { color: '#d9682a' });
+      ik.box('steel', x1 - 0.14, y + 0.95, Z(-743.5), x1 - 0.1, y + 1.05, Z(-743.42), { color: '#c9ccd0' });
+      ik.table(X(231.3), Z(-746.2), 0.9, 0.6, { y, h: 0.95, top: 'metal', topColor: '#6a6f76', leg: 'metal', legColor: '#2b2d30' });
+      ik.box('plastic', X(231.0), y + 0.95, Z(-746.42), X(231.6), y + 1.4, Z(-746.38), { color: '#141518' });
+      const tscr = live(X(231.3), y + 1.175, Z(-746.375), 0.56, 0.4, 0, 384, 274, 1.15);
+      ik.cyl('metal', X(224.7), y, Z(-744.0), 0.16, 0.2, 0.95, { color: '#3a3f47', collide: true });
+      ik.cyl(ALARM, X(224.7), y + 0.95, Z(-744.0), 0.1, 0.1, 0.06, { color: hc('#ff2a1a', 2.2), seg: 18 });
+      ik.box('wood', X(224.25), y, Z(-741.75), X(224.75), y + 0.3, Z(-741.3), { color: '#8a7a5c' });
+      ik.box('plastic', X(224.35), y + 0.3, Z(-741.65), X(224.48), y + 0.31, Z(-741.52), { color: '#20242c' });
+      const TOP = [
+        [['  PID USER      %CPU  COMMAND', '#7f848e'], [' 2025 squirrel  97.3  acorn_sim --campus', RED], [' 0225 autograd    1.9  grade --slowly', '#d4d4d4'], [' 0173 prof       0.4  email_filter', '#d4d4d4'], [' 0001 root       0.1  keep_the_lights_on', '#d4d4d4']],
+        [['$ kill -9 0225', GRN], ['kill: (0225) Operation not permitted', RED], ['', ''], ['Nice try. The autograder is watching.', YEL]],
+        [['$ uptime', GRN], [' up 9131 days,  load average: 4.20', '#d4d4d4'], ['', ''], ['Nobody remembers the root password.', YEL], ['It has never been turned off.', YEL]],
+        [['$ cat /etc/motd', GRN], ['Welcome to siebel-basement-01', BLU], ['If you can read this you are', '#d4d4d4'], ['either staff or very curious.', '#d4d4d4'], ['Either way: do not press the button.', YEL]],
+      ];
+      const SAY = ['A squirrel process is using 97% of the CPU. Nobody dares to kill it.', 'kill: Operation not permitted. Nice try. The autograder is watching.', 'Up 9131 days. Nobody remembers the root password. It has never been turned off.', 'The message of the day: "Either way: do not press the button."'];
+      let tn = 0, btn = 0, alarmT = 0;
+      tscr.draw((g, w, h) => termDraw(g, w, h, 'siebel-basement-01', [['login: _', GRN]]));
+      const hop = (game, I2, wx0, wz0) => { const it = I2.inside && I2.inside.it; if (!it) return false; const [wx, wz] = it.T(toLoc(wx0, wz0)); const P = game.player; P.pos.set(wx, y, wz); P.vy = 0; P.speed = 0; it.coll.cur = y; game.rig.hasHead = false; return true; };
+      ik.spot('siebel-server-door', 233.15, -742.9, 'Try the orange door', (game, sp, I2) => {
+        if (!I2.flags['siebel.code']) { game.hud.toast('Locked door', 'A keypad blinks next to the door. It wants a code. Maybe one of the lab machines knows it.', 4400); snd(game, 200, 0.15, 'sawtooth', 0.06); return; }
+        if (!hop(game, I2, X(231.2), Z(-743.6))) return; snd(game, 660, 0.15);
+        give(game, I2, 'siebel.server', 20, 0, 'Found the machine room');
+        game.hud.toast('Machine room 0101A', '0x2A. The lock clicks. A service passage runs under the building to rows of racks, cold air and a thousand blinking lights.', 5200);
+      }, { y, r: 1.3 });
+      ik.spot('siebel-server-exit', X(231.45), Z(-743.1), 'Back to the CBTF', (game, sp, I2) => { if (hop(game, I2, 233.3, -742.9)) snd(game, 520, 0.12); }, { y, r: 1.0 });
+      ik.spot('siebel-server-top', X(231.3), Z(-745.5), 'Use the crash cart terminal', (game) => {
+        const k = tn++ % TOP.length; tscr.draw((g, w, h) => termDraw(g, w, h, 'siebel-basement-01', TOP[k])); snd(game, 740, 0.05);
+        game.hud.toast('siebel-basement-01', SAY[k], 4200);
+      }, { y, r: 1.2 });
+      ik.spot('siebel-server-button', X(225.2), Z(-744.0), 'Press the big red button', (game, sp, I2) => {
+        btn++; alarmT = 4; snd(game, 300, 0.5, 'square', 0.09);
+        const msg = ['The lights go red. Every fan spins up. Upstairs, 4,000 MP submissions get a little slower.', 'Again? Somewhere a sysadmin sits bolt upright in bed.', 'A sticky note under the button reads: "It does nothing. We just like watching people."'];
+        game.hud.toast('DO NOT PRESS', msg[Math.min(btn - 1, 2)], 5000); give(game, I2, 'siebel.button', 5, 0, 'Pressed it anyway');
+      }, { y, r: 1.2 });
+      ik.spot('siebel-server-box', X(224.6), Z(-742.2), 'Open the dusty box', (game, sp, I2) => {
+        const f = give(game, I2, 'siebel.floppy', 15, 0, 'A piece of history');
+        game.hud.toast('A dusty box', f ? 'Inside: a stack of floppy disks labelled "Mosaic, 1993", from the NCSA across the courtyard. The web browser that started it all. You put them back very carefully.' : 'The Mosaic disks are still here. You pat the box.', 6000);
+      }, { y, r: 1.1 });
+      ik.onUpdate((dt, t, game, it) => {
+        const sp = spotOf(it, 'siebel-server-top'); if (far(game, sp, 12) || game.player.pos.y > -3) return;
+        const a = 0.55 + 0.45 * Math.sin(t * 9), b = 0.55 + 0.45 * Math.sin(t * 6.3 + 2);
+        ledA.mat.color.setScalar(alarmT > 0 ? 0.25 : a); ledB.mat.color.setScalar(alarmT > 0 ? 0.25 : b);
+        if (alarmT > 0) alarmT -= dt;
+        alarm.mat.color.setScalar(alarmT > 0 ? 0.6 + 0.9 * Math.abs(Math.sin(t * 8)) : 0.35);
+      });
+    }
+
+    // 8) the hackathon in the atrium: folding tables along the south wall; after 21:00 (or when you flip the sign) the
+    //    laptops open, the team shows up and you can help them ship
+    {
+      const HKG = { glow: true, rough: 0.121 }, HK = { rough: 0.777 };
+      const hkg = ik.material(HKG), hk = ik.material(HK);
+      const TB = [[217.6, -717.2], [221.2, -717.2]], SEATS = [];
+      for (const [x, z] of TB) {
+        ik.table(x, z, 2.4, 0.75, { top: 'plastic', topColor: '#e9e6df', leg: 'metal', legColor: '#55595e' });
+        for (const dx of [-0.75, 0, 0.75]) {
+          ik.chair(x + dx, z - 0.72, 0, { color: '#2a2b2e', mat: 'plastic' }); SEATS.push([x + dx, z - 0.72]);
+          ik.boxC('plastic', x + dx, 0.74, z - 0.12, 0.32, 0.016, 0.22, { color: '#8e9399' });                               // a laptop, closed by day
+          ik.box(HK, x + dx - 0.16, 0.755, z + 0.0, x + dx + 0.16, 0.97, z + 0.012, { color: '#8e9399' });                     // ...open at night
+          ik.box(HKG, x + dx - 0.145, 0.77, z - 0.004, x + dx + 0.145, 0.955, z - 0.001, { color: hc(['#3aa7ff', '#39ff7a', '#c678dd'][SEATS.length % 3], 1.3) });
+        }
+        ik.box(HK, x + 0.95, 0.74, z + 0.02, x + 1.18, 0.78, z + 0.3, { color: '#c9a36a' });                                    // pizza box
+        for (let k = 0; k < 4; k++) ik.cyl(HK, x - 1.05 + k * 0.09, 0.74, z + 0.22 - (k % 2) * 0.07, 0.03, 0.03, 0.12, { seg: 8, color: ['#39c46a', '#2e6bd8', '#e8e8e8', '#39c46a'][k] });   // energy drinks
+      }
+      for (let k = 0; k <= 26; k++) { const u = k / 26, x = 215.6 + u * 8.0, yv = 2.95 - Math.sin(u * PI * 3) ** 2 * 0.18; ik.geo(HKG, new THREE.SphereGeometry(0.035, 6, 5), x, yv, -716.5, { color: hc(['#ffd27a', '#ff7a5c', '#7fd0ff', '#9dff8a'][k % 4], 2.4) }); }
+      ik.box('matte', 216.75, 1.92, -716.5, 222.05, 2.78, -716.3, { color: '#22262e' });
+      const ban = live(219.4, 2.35, -716.507, 5.2, 0.8, PI, 1024, 158, 1.0);
+      const H = { on: null, forced: false, commits: 0, team: 0 };
+      const IDEAS = ['a queue for the office hours queue', 'a doorbell that only detects squirrels', 'an app that tells you if the Quad is windy (it is)', 'an AI that reads the syllabus so you do not have to', 'a fitness tracker for rubber ducks'];
+      const STEPS = ['git commit -m "it compiles"', 'git commit -m "fix"', 'git commit -m "fix the fix"', 'Merge conflict in main.js. You accept theirs. And yours. Somehow it runs.', 'Pizza arrives. Productivity drops 80% for four minutes.', 'git commit -m "final"', 'git commit -m "final FINAL (real)"'];
+      const drawBan = () => ban.draw((g, w, h) => {
+        g.fillStyle = H.on ? '#13294b' : '#3b4252'; g.fillRect(0, 0, w, h); g.fillStyle = '#ff5f05'; g.fillRect(0, h - 10, w, 10);
+        if (!H.on) { T(g, 'HACKATHON TONIGHT', w * 0.03, h * 0.45, h * 0.5, '#e6e9ee', 800, 'left', F, w * 0.6); T(g, 'doors 21:00  ·  36 hours  ·  free pizza', w * 0.97, h * 0.45, h * 0.26, '#ffb37a', 600, 'right', F, w * 0.34); }
+        else { T(g, 'HACKATHON  ·  HOUR 14 OF 36', w * 0.03, h * 0.45, h * 0.46, '#ffffff', 800, 'left', F, w * 0.56); T(g, H.commits ? 'your team: ' + H.commits + ' / 8 commits to demo' : 'teams need help: press E at the tables', w * 0.97, h * 0.45, h * 0.26, '#ffd27a', 700, 'right', F, w * 0.38); }
+      });
+      const HX = 219.4, HZ = -718.7;
+      ik.spot('siebel-hackathon', HX, HZ, 'Hackathon sign-up sheet', (game, sp, I2) => {
+        if (!H.on) {
+          if (!H.asked) { H.asked = true; sp.label = 'Flip the sign to "HACKING NOW"'; game.hud.toast('Hackathon', 'Doors open at 21:00 in the atrium: 36 hours, free pizza, one idea required. Or declare that it is 9 pm somewhere...', 5200); return; }
+          H.forced = true; game.hud.toast('Hackathon', 'You flip the sign. Laptops open. Pizza appears from nowhere. A team waves you over.', 4200); snd(game, 880, 0.2); return;
+        }
+        if (H.commits < 7) { game.hud.toast('Hackathon', STEPS[H.commits], 3000); H.commits++; snd(game, 600 + H.commits * 70, 0.07, 'square', 0.06); drawBan(); return; }
+        const idea = IDEAS[H.team++ % IDEAS.length]; H.commits = 0; drawBan();
+        const f = give(game, I2, 'siebel.hack', 20, 4, 'Demo day'); snd(game, 1319, 0.3);
+        game.hud.toast('DEMO TIME', 'Your team ships "' + idea + '" with four minutes to spare. The judges award it Best Use of a Squirrel.' + (f ? '' : ' Again.'), 6500);
+      }, { r: 2.3 });
+      for (const [i, pose] of [[0, 'type'], [2, 'type'], [3, 'sit'], [5, 'type']]) { ik.npc(SEATS[i][0], SEATS[i][1], { pose, ry: 0 }); ik.npcs[ik.npcs.length - 1].hack = true; }
+      let hm = null;
+      ik.onUpdate((dt, t, game, it) => {
+        const hr = game.env && typeof game.env.hour === 'number' ? game.env.hour : 12, on = H.forced || hr >= 21 || hr < 6;
+        if (on === H.on) return;
+        H.on = on; drawBan();
+        if (!hm) hm = it.root.children.filter(ch => ch.material === hkg.mat || ch.material === hk.mat);
+        for (const m of hm) m.visible = on;
+        for (const p of it.npcs) if (p.def.hack && p.holder) p.holder.visible = on;
+        const sp = spotOf(it, 'siebel-hackathon'); if (sp) sp.label = on ? 'Hack with the team' : 'Hackathon sign-up sheet';
+      });
+    }
+
+    // 9) the café takes orders
+    {
+      const DR = [['Cold brew', 'Your hands shake in a productive way.'], ['Oat milk latte', 'It costs more than the textbook. It is better than the textbook.'], ['Chai', 'Warm, sweet, and no help at all with the MP.'], ['Americano', 'The barista draws a tiny binary tree in the foam. It is balanced.'], ['Hot chocolate', 'You are an adult and you can have hot chocolate before a midterm.']];
+      let n = 0;
+      const cafe = ik.spots.find(s2 => s2.id === 'siebel-cafe');
+      if (cafe) { cafe.label = 'Order at Espresso Royale (2 acorns)'; cafe.onInteract = (game, sp, I2) => {
+        if (!pay(game, 2)) { game.hud.toast('Espresso Royale', 'The line before a morning lecture reaches halfway down the concourse. Come back with 2 acorns.', 3600); return; }
+        const d = DR[n++ % DR.length]; give(game, I2, 'siebel.coffee', 6, 0, 'Caffeinated'); snd(game, 620, 0.1);
+        game.hud.toast('Espresso Royale', d[0] + '. ' + d[1], 4200);
+      }; }
+    }
+  }
+
+  // ------------------------------------------------------------------ the camera below street level
+  // The game's camera rig keeps the camera above y 0.3 (the ground outdoors), so on any floor below the entrance level
+  // (the basement, the stage of the lecture hall) it used to pop up into the storey above. While you are below
+  // ground in here the rig is run with everything raised by LIFT and the camera is lowered again afterwards.
+  ik.onUpdate((dt, t, game, it) => {
+    const rig = game.rig;
+    if (camPatch || !rig || typeof rig.update !== 'function' || !it || !it.coll) return;
+    const LIFT = 20, orig = rig.update, own = Object.prototype.hasOwnProperty.call(rig, 'update');
+    const proxy = { inside: (x, z, yy) => it.coll.inside(x, z, yy - LIFT) };
+    camPatch = { rig, orig, own };
+    rig.update = function (dt2, input, player, sprinting) {
+      if (game.indoors !== it || !player || player.pos.y > -0.3 || (this.ext && this.ext.override)) return orig.call(this, dt2, input, player, sprinting);
+      const coll = this.collision; this.collision = proxy; player.pos.y += LIFT; if (this.hasHead) this.headS.y += LIFT;
+      try { return orig.call(this, dt2, input, player, sprinting); }
+      finally { player.pos.y -= LIFT; this.headS.y -= LIFT; this.cam.position.y -= LIFT; this.collision = coll; }
+    };
+    if (!camExit && I && I.on) { camExit = true; I.on('exit', () => { if (!camPatch) return; const p = camPatch; camPatch = null; if (p.own) p.rig.update = p.orig; else delete p.rig.update; }); }
+  });
 
   // ------------------------------------------------------------------ point lights (the first eight are used)
   ik.light(153.5, 2.2, -722.8, { color: '#ffc890', k: 1.8, dist: 8 });

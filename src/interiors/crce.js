@@ -19,6 +19,8 @@
 //  - the Aquatic Center: a free-form leisure pool with a zero-depth beach entry, a bubble bench, floor jets and a
 //    waterfall, the round spa, blue-painted trusses, the glass wall with blue graphics, a lifeguard, and the blue tube
 //    water slide off a stair tower, which you can ride.
+// Things to do (see "THINGS TO DO" near the end): free throws with a shot meter, a timed lap, bench press, a treadmill
+// sprint, the spa, table tennis in the Social Corridor, the Blue Tube.
 import * as THREE from 'three';
 
 export const meta = {
@@ -686,7 +688,6 @@ export function build(ik, ctx) {
       }
       ik.floorZone(Array.from({ length: 16 }, (_, k) => [SPA.x + Math.cos(k / 16 * 2 * PI) * (Ri + 0.02), SPA.z + Math.sin(k / 16 * 2 * PI) * (Ri + 0.02)]), -0.95);
       ik.geo('glow', new THREE.CircleGeometry(0.12, 12).rotateX(-PI / 2), SPA.x, -0.94, SPA.z, { color: hc('#bff4ff', 3.0) });
-      ik.spot('crce-spa', SPA.x + SPA.r + 0.6, SPA.z, 'Soak in the spa', (g) => toast(g, 'Spa', '102 degrees, twelve seats, and every one of them taken by someone recovering from leg day. You find a jet. It finds your back. Bliss.', 5200), { r: 1.6 });
     }
     // the waterfall feature: a blue mosaic block at the north edge with a lip, a curtain of falling water
     {
@@ -948,8 +949,8 @@ export function build(ik, ctx) {
         const z = 309.6;
         for (const [dx, dz] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) ik.box(NAVY, x + dx - 0.04, y, z + dz - 0.04, x + dx + 0.04, y + 2.3, z + dz + 0.04, { color: C.navy });
         ik.box(NAVY, x - 0.64, y + 2.25, z - 0.64, x + 0.64, y + 2.3, z + 0.64, { color: C.navy });
-        ik.geo('chrome', new THREE.CylinderGeometry(0.016, 0.016, 2.1, 8).rotateZ(PI / 2), x, y + 1.45, z - 0.55, { color: C.chrome });
-        for (const sd of [-1, 1]) for (const k of [0, 1]) ik.geo('metal', new THREE.CylinderGeometry(0.225 - k * 0.04, 0.225 - k * 0.04, 0.05, 18).rotateZ(PI / 2), x + sd * (0.75 + k * 0.06), y + 1.45, z - 0.55, { color: k ? '#c4372b' : '#1f2124' });
+        if (x !== 449.6) ik.geo('chrome', new THREE.CylinderGeometry(0.016, 0.016, 2.1, 8).rotateZ(PI / 2), x, y + 1.45, z - 0.55, { color: C.chrome });
+        if (x !== 449.6) for (const sd of [-1, 1]) for (const k of [0, 1]) ik.geo('metal', new THREE.CylinderGeometry(0.225 - k * 0.04, 0.225 - k * 0.04, 0.05, 18).rotateZ(PI / 2), x + sd * (0.75 + k * 0.06), y + 1.45, z - 0.55, { color: k ? '#c4372b' : '#1f2124' });
         ik.box('leather', x - 0.15, y + 0.4, z - 0.4, x + 0.15, y + 0.48, z + 0.8, { color: '#141517' }); ik.box(BLK, x - 0.05, y, z - 0.3, x + 0.05, y + 0.4, z + 0.7, { color: '#2a2d33' });
         ik.solidBox(x - 0.68, z - 0.68, x + 0.68, z + 0.68, y, y + 2.3);
       }
@@ -963,8 +964,6 @@ export function build(ik, ctx) {
       const ry = Math.atan2(n[0], n[1]);
       for (const s of i === 2 ? [-1.1, 1.1] : [-1.6, 0, 1.6]) treadmill(RC[0] + n[0] * r + tg[0] * s, RC[1] + n[1] * r + tg[1] * s, ry);
     }
-    ik.spot('crce-treadmill', RC[0], RC[1] + 4.6, 'Hop on a treadmill', (g) => toast(g, 'Treadmill, rotunda', 'Incline 3, speed 6.0, Gregory Drive scrolling by in the big windows. Twenty minutes in, you are fairly sure the bus is pacing you.', 5200), { y: U, r: 2.0 });
-    ik.spot('crce-bench', 449.6, 311.2, 'Bench press', (g) => { const pr = 95 + Math.floor(Math.random() * 8) * 10; toast(g, 'Free weights', `Three plates? Two plates. ${pr} lb for a clean set of five. The spotter says "all you". It was not all you.`, 5000); }, { y: U, r: 1.6 });
     ik.spot('crce-gymview', 457.5, 288.0, 'Look over the gym', (g) => toast(g, 'Over the courts', 'Three courts of pickup below: someone calls "next", a volleyball bounces off a backboard, the track thumps past behind you.', 4800), { y: U, r: 1.8 });
   }
 
@@ -1107,19 +1106,9 @@ export function build(ik, ctx) {
   const vball = new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 12), vbMat); vball.castShadow = true; W.add(vball);
   const ftBall = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), ballMat); ftBall.castShadow = true; ftBall.visible = false; W.add(ftBall);
   const FT = { on: false, t: 0, from: null, make: false, rim: [CXg - 13.4 + 1.2 + 0.38, 3.05, 314.7] };
-  ik.spot('crce-freethrow', CXg - 13.4 + 1.2 + 4.6 + 0.4, 314.7, 'Shoot a free throw', (g, s) => {
-    if (FT.on) return;
-    const P = g.player.pos, it = I && I.inside && I.inside.it; if (!it) return;
-    // the player's position in plan coordinates
-    const v = new THREE.Vector3(P.x, P.y, P.z); W.worldToLocal(v);
-    FT.on = true; FT.t = 0; FT.from = [v.x, v.y + 1.95, v.z]; FT.make = Math.random() < 0.55; ftBall.visible = true;
-    FT.n = (FT.n || 0) + 1;
-    void s;
-  }, { r: 1.5 });
   // the lap timer on the track
   const LAP = { on: false, t: 0, cp: 0, laps: 0, best: null };
   const CPS = [[465.0, 270.4], [489.3, 298.0], [475.0, 325.5], [441.7, 300.0]];
-  ik.spot('crce-lap', 441.7, 301.2, 'Start a lap timer', (g) => { LAP.on = true; LAP.t = 0; LAP.cp = 0; toast(g, 'Lap timer', 'Go! North along the pool windows, round the gym, back across the rotunda to this line. Eight laps make a mile.', 4200); }, { y: U, r: 1.6 });
   // the slide ride
   const RIDE = { on: false, t: 0, dur: 6.2, cam: new THREE.Vector3(), prevOverride: null };
   ik.spot('crce-slide', 409.8, 308.6, 'Ride the Blue Tube', (g) => {
@@ -1231,6 +1220,382 @@ export function build(ik, ctx) {
     }
   });
 
+  // ================================================================== THINGS TO DO (walking and E only)
+  // Free throws with a shot meter and a streak, a timed lap through orange gates, bench press in the power rack with the
+  // Lifter spotting, a ten-second treadmill sprint, a soak in the spa, and acorns for the Blue Tube. Bests are kept in
+  // interiors.flags ('crce.*'); acorns for first times and records. (Plan coordinates, like everything above.)
+  {
+    const HUD = playHud();
+    const flag = (k, d = 0) => (I && I.flags && I.flags[k] !== undefined ? I.flags[k] : d);
+    const setFlag = (k, v) => { if (I) I.setFlag(k, v); };
+    const award = (g, n, why) => { try { if (g.fun && g.fun.award) g.fun.award(n, why); } catch { /* points are optional */ } };
+    const once = (g, k, n, why) => { if (flag(k)) return false; setFlag(k, 1); award(g, n, why); return true; };
+    const snd = (g, fn) => { try { const a = g.acts && g.acts.audio; if (a) fn(a); } catch { /* silent */ } };
+    const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3(), vD = new THREE.Vector3();
+    let IT = null;
+    const live = (ints) => { if (ints && ints.inside && ints.inside.it) IT = ints.inside.it; return IT; };
+    const toW = (x, y, z, out = vA) => W.localToWorld(out.set(x, y, z));
+    const locP = (g) => W.worldToLocal(vB.copy(g.player.pos));
+    const faceW = (dx, dz) => { toW(0, 0, 0, vC); toW(dx, 0, dz, vD); return Math.atan2(vD.x - vC.x, -(vD.z - vC.z)); };
+    const hold = (g, x, y, z, fdx, fdz) => {
+      const PL = g.player; toW(x, y, z); PL.pos.copy(vA); PL.vy = 0; PL.speed = 0; PL.stun = 0.25; PL.sitting = false;
+      PL.facing = faceW(fdx, fdz); PL.obj.position.copy(PL.pos); PL.obj.rotation.set(0, PI - PL.facing, 0);
+      if (IT && IT.coll) IT.coll.cur = PL.pos.y;
+    };
+    const release = (g, x, y, z, fdx, fdz) => { hold(g, x, y, z, fdx, fdz); g.player.stun = 0; };
+    const spotW = (id) => (IT && IT.spotsW ? IT.spotsW.find(s => s.id === id) : null);
+    const follow = (id, g, label) => { const s = spotW(id); if (!s) return; if (!s._o) s._o = [s.x, s.z, s.y, s.label]; s.x = g.player.pos.x; s.z = g.player.pos.z; s.y = g.player.pos.y; if (label) s.label = label; };
+    const unfollow = (id) => { const s = spotW(id); if (s && s._o) { [s.x, s.z, s.y, s.label] = s._o; s._o = null; } };
+    const relabel = (id, label) => { const s = spotW(id); if (s && s.label !== label) s.label = label; };
+    const cam = { on: false, prev: null };
+    const camSet = (g, px, py, pz, lx, ly, lz, fov = 55) => { const R = g.rig; R.ext = R.ext || {}; if (!cam.on) { cam.prev = R.ext.override || null; cam.on = true; } R.ext.override = { pos: toW(px, py, pz, new THREE.Vector3()), look: toW(lx, ly, lz, new THREE.Vector3()), fov }; };
+    const camOff = (g) => { if (!cam.on) return; cam.on = false; const R = g.rig; if (R.ext) R.ext.override = cam.prev; R.hasHead = false; };
+    const GAMES = [];
+    const fmt = (s) => s.toFixed(1) + ' s';
+
+    // ---------------------------------------------------------------- free throws on court three: stop the meter in the green
+    {
+      const h = { x: FT.rim[0], y: FT.rim[1], z: FT.rim[2], ux: 1, uz: 0 }, c = { id: 'crce-freethrow', key: 'crce.ft', x: FT.rim[0] + 4.6, z: FT.rim[2], r: 2.5, label: 'Shoot free throws', title: 'Court three · free throws' };
+      const S = { mode: 'idle', ph: 0, t: 0, streak: 0, from: [0, 0, 0], to: [0, 0, 0], res: 0, T: 1, arc: 1, d: 4, sd: 1, msg: '', long: false };
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 12), ballMat); ball.visible = false; ball.castShadow = true; W.add(ball);
+      const C0 = 0.7, zoneOf = (d) => { const w = Math.max(0.055, 0.13 - S.streak * 0.006 - Math.max(0, d - 4.8) * 0.012); return [C0 - w, C0 + w]; };
+      const best = () => flag(c.key + '.best');
+      const at = (k, s = 0, dy = 0) => [h.x + h.ux * k - h.uz * s, h.y + dy, h.z + h.uz * k + h.ux * s];   // k metres toward the court, s sideways
+      const stop = () => { S.mode = 'idle'; S.streak = 0; ball.visible = false; HUD.hide(); relabel(c.id, c.label); };
+      ik.spot(c.id, c.x, c.z, c.label, (g, s, ints) => {
+        if (!live(ints)) return;
+        if (S.mode === 'idle') { S.mode = 'aim'; S.ph = -1.0; S.msg = ''; snd(g, a => a.tick()); return; }
+        if (S.mode !== 'aim') return;
+        const p = locP(g), d = Math.hypot(p.x - h.x, p.z - h.z), v = 0.5 - 0.5 * Math.cos(S.ph), [z0, z1] = zoneOf(d), err = Math.abs(v - C0) / ((z1 - z0) / 2);
+        S.res = err < 0.4 ? 3 : err <= 1 ? 2 : err < 2.3 ? 1 : 0;
+        S.sd = Math.random() < 0.5 ? -1 : 1; S.long = v > C0;
+        S.from = [ball.position.x, ball.position.y, ball.position.z];
+        S.to = S.res >= 2 ? at(0, 0, 0.14) : S.res === 1 ? at(S.long ? -0.15 : 0.2, S.sd * 0.19, 0.1) : S.long ? at(-0.33, S.sd * 0.5, 0.55) : at(0.9, S.sd * 0.3, -0.9);
+        S.T = 0.8 + d * 0.04; S.arc = 0.9 + d * 0.14; S.d = d; S.mode = 'fly'; S.t = 0;
+        snd(g, a => a.blip(520, 0.07, 'triangle', 0.08));
+      }, { r: c.r });
+      const result = (g) => {
+        const made = S.res >= 2;
+        if (made) { S.streak++; snd(g, a => { a.blip(1900, 0.06, 'sine', 0.07); setTimeout(() => a.blip(2500, 0.1, 'sine', 0.06), 70); }); }
+        else { S.streak = 0; snd(g, a => (S.res === 1 ? a.bell(392, 0.22) : a.thud())); }
+        S.msg = S.res === 3 ? 'SWISH! Nothing but net.' : S.res === 2 ? 'Rattles in. They all count.' : S.res === 1 ? 'CLANG. Off the back iron.' : S.long ? 'Off the glass, way long.' : 'Airball. The shoot-around guy nods kindly.';
+        if (!made) return;
+        once(g, c.key + '.first', 10, 'First bucket at CRCE');
+        if (S.d > 6.3) once(g, c.key + '.deep', 5, 'From downtown');
+        if (S.streak > best()) { setFlag(c.key + '.best', S.streak); if (S.streak >= 3) toast(g, `${S.streak} in a row`, 'A new best streak on court three. The meter gets quicker every make.', 3200); }
+        if (S.streak === 3) once(g, c.key + '.s3', 3, 'Three in a row'); if (S.streak === 5) once(g, c.key + '.s5', 5, 'Five in a row'); if (S.streak === 10) once(g, c.key + '.s10', 12, 'Ten straight free throws');
+      };
+      GAMES.push({
+        reset: stop,
+        update(dt, t, g) {
+          if (S.mode === 'idle') return;
+          const p = locP(g), px = p.x, py = p.y, pz = p.z;
+          if (Math.hypot(px - c.x, pz - c.z) > c.r + 0.9) { stop(); return; }
+          const d = Math.max(0.5, Math.hypot(px - h.x, pz - h.z)), dx = (h.x - px) / d, dz = (h.z - pz) / d;
+          if (S.mode === 'aim') {
+            S.ph += dt * Math.min(6.0, 3.3 + S.streak * 0.3);
+            const [z0, z1] = zoneOf(d), v = 0.5 - 0.5 * Math.cos(S.ph);
+            ball.visible = true; ball.position.set(px + dx * 0.3, py + 1.72 + v * 0.42, pz + dz * 0.3);
+            HUD.show(c.title, (S.msg ? S.msg + '  ·  ' : '') + `Streak ${S.streak}  ·  best ${best()}`); HUD.bar(v, z0, z1);
+            relabel(c.id, 'Release the shot');
+            if (g.player.speed < 0.4) g.player.facing = faceW(dx, dz);
+            return;
+          }
+          S.t += dt;
+          if (S.mode === 'fly') {
+            const f = Math.min(1, S.t / S.T), a = S.from, b = S.to;
+            ball.position.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f + S.arc * 4 * f * (1 - f), a[2] + (b[2] - a[2]) * f); ball.rotation.z -= dt * 9;
+            HUD.bar(null);
+            if (f >= 1) { S.mode = 'after'; S.t = 0; result(g); HUD.show(c.title, S.msg + `  ·  Streak ${S.streak}  ·  best ${best()}`); }
+            return;
+          }
+          const k = S.t;
+          if (S.res >= 2) { const y = h.y + 0.1 - 5.5 * k * k - 1.2 * k, kb = Math.max(0, k - 0.64), q = at(kb * 1.6); ball.position.set(q[0], y > 0.12 ? y : 0.12 + Math.abs(Math.sin(kb * 7.5)) * 0.85 * Math.max(0, 1 - kb * 1.4), q[2]); }
+          else { const y = S.to[1] + (S.res === 1 ? 2.4 : 0.6) * k - 4.9 * k * k; ball.position.set(S.to[0] + h.ux * k * 1.9 - h.uz * S.sd * k * 1.5, y > 0.12 ? y : 0.12 + Math.abs(Math.sin(k * 8)) * 0.45 * Math.max(0, 1.5 - k), S.to[2] + h.uz * k * 1.9 + h.ux * S.sd * k * 1.5); }
+          ball.rotation.z -= dt * 6;
+          if (k > 1.15) { S.mode = 'aim'; S.ph = -0.9; }
+        },
+      });
+    }
+
+    // ---------------------------------------------------------------- the track: a timed lap through orange gates, best kept
+    {
+      const HOME = [441.7, 300.0], GP = [[465.0, 270.4, 'the north straight'], [489.3, 298.0, 'the east straight'], [475.0, 325.5, 'the rotunda'], [HOME[0], HOME[1], 'the line']];
+      const L = { on: false, t: 0, cp: 0 };
+      const gate = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.07, 8, 28, PI), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff5f05').multiplyScalar(1.7) }));
+      gate.visible = false; W.add(gate);
+      const DIR = [PI / 2, 0, -PI / 2, PI];   // the way the runner is heading at each gate (east, south, west, north)
+      const setGate = () => { const q = GP[L.cp]; gate.position.set(q[0], U, q[1]); gate.rotation.y = DIR[L.cp]; gate.visible = true; };
+      const stop = () => { L.on = false; gate.visible = false; HUD.hide(); relabel('crce-lap', 'Run a timed lap'); };
+      ik.spot('crce-lap', 441.7, 301.2, 'Run a timed lap', (g, s, ints) => {
+        if (!live(ints)) return;
+        if (L.on) { stop(); toast(g, 'Lap timer', 'Clock stopped. START · FINISH is not going anywhere.', 2600); return; }
+        L.on = true; L.t = 0; L.cp = 0; setGate(); relabel('crce-lap', 'Stop the clock'); snd(g, a => a.blip(880, 0.25, 'square', 0.07));
+        const b = flag('crce.lap.best');
+        toast(g, 'Lap timer: go!', `North along the pool windows, round the gym, back across the rotunda to this line: follow the orange gates. Eight laps make a mile. ${b ? 'Your best is ' + fmt(b) + '.' : 'Sprint for a medal time.'}`, 5000);
+      }, { y: U, r: 1.7 });
+      GAMES.push({
+        reset: stop,
+        update(dt, t, g) {
+          if (!L.on) return;
+          const p = locP(g); L.t += dt;
+          if (p.y < U - 1.2 || L.t > 400) { stop(); toast(g, 'Lap timer', 'You left the track. Clock stopped.', 2600); return; }
+          const q = GP[L.cp];
+          gate.scale.setScalar(1 + Math.sin(t * 6) * 0.05);
+          if (Math.hypot(p.x - q[0], p.z - q[1]) < 3.2) {
+            L.cp++; snd(g, a => a.blip(1320, 0.08, 'sine', 0.09));
+            if (L.cp === GP.length) {
+              const s = L.t, b = flag('crce.lap.best'), rec = !b || s < b, mile = s * (1609.34 / TOTAL), medal = s < 31 ? 'Gold' : s < 42 ? 'Silver' : s < 68 ? 'Bronze' : '';
+              if (rec) setFlag('crce.lap.best', Math.round(s * 100) / 100);
+              stop();
+              toast(g, `Lap: ${fmt(s)}${medal ? '  ·  ' + medal : ''}`, `${rec && b ? 'A new best (was ' + fmt(b) + '). ' : rec ? 'On the board. ' : 'Best is still ' + fmt(b) + '. '}That pace is a ${Math.floor(mile / 60)}:${String(Math.floor(mile % 60)).padStart(2, '0')} mile. The Runner in lane two pretends not to be impressed.`, 5600);
+              snd(g, a => a.success());
+              if (!once(g, 'crce.lap.first', 10, 'First lap of the CRCE track') && rec && b) award(g, 4, 'CRCE lap record');
+              if (medal === 'Gold') once(g, 'crce.lap.gold', 10, 'Gold lap at CRCE');
+              return;
+            }
+            setGate();
+          }
+          const b = flag('crce.lap.best');
+          HUD.show('CRCE track · timed lap', `${fmt(L.t)}  ·  next: ${GP[L.cp][2]}  ·  best ${b ? fmt(b) : 'none yet'}`); HUD.bar(null);
+        },
+      });
+    }
+
+    // ---------------------------------------------------------------- bench press in the middle power rack; the Lifter spots
+    {
+      const bx = 449.6, bz = 309.5, RY = U + 1.02, LB = [95, 135, 185, 225, 275, 315];
+      const B = { on: false, mode: 'down', c: 1, t: 0, reps: 0, strain: 0, lvl: 0, clean: true, say: '', cheer: 0, end: 0, spoiled: false, c0: 0 };
+      for (const s of [-1, 1]) ik.box('metal', bx + s * 0.6 - 0.05, RY - 0.07, 308.96, bx + s * 0.6 + 0.05, RY - 0.03, 309.62, { color: '#2a2d33' });   // the safety arms the bar rests on
+      const bar = new THREE.Group(), steelM = new THREE.MeshStandardMaterial({ color: '#c9ccd0', metalness: 0.9, roughness: 0.25 }), plateM = new THREE.MeshStandardMaterial({ color: '#1f2124', roughness: 0.6 }), plate2 = new THREE.MeshStandardMaterial({ color: '#c4372b', roughness: 0.55 });
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 2.1, 8), steelM); rod.rotation.z = PI / 2; bar.add(rod);
+      const plates = [];
+      for (const s of [-1, 1]) { for (let k = 0; k < 3; k++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.045, 20), plateM); m.rotation.z = PI / 2; m.position.x = s * (0.76 + k * 0.05); bar.add(m); plates.push([m, k, s]); } const m = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.04, 18), plate2); m.rotation.z = PI / 2; bar.add(m); plates.push([m, 3, s]); }
+      const load = (lb) => { const n45 = lb >= 315 ? 3 : lb >= 225 ? 2 : lb >= 135 ? 1 : 0, q = lb === 95 || lb === 185 || lb === 275; for (const [m, k, s] of plates) { if (k < 3) m.visible = k < n45; else { m.visible = q; m.position.x = s * (0.76 + n45 * 0.05); } } };
+      load(135); bar.position.set(bx, RY, bz); W.add(bar);
+      const CHEER = ['Light weight!', 'All you!', 'Drive!', 'One more!', 'Breathe out!', 'Easy money!'];
+      const stop = (g) => { B.on = false; bar.position.set(bx, RY, bz); unfollow('crce-bench'); HUD.hide(); if (g) { camOff(g); g.player.obj.rotation.set(0, 0, 0); release(g, bx, U, 311.2, 0, -1); } };
+      const finish = (g, ok) => {
+        const lb = LB[B.lvl];
+        stop(g);
+        if (ok) {
+          const pr = flag('crce.bench.pr');
+          if (lb > pr) setFlag('crce.bench.pr', lb);
+          snd(g, a => a.success());
+          toast(g, `${lb} lb for five`, lb >= 315 ? 'Three plates. The track stopped running to watch. The Lifter says "all you", and this time it was.' : `Racked clean. The Lifter: "${LB[Math.min(5, B.lvl + 1)]} next. And rerack your weights." ${lb > pr && pr ? 'A new personal record.' : ''}`, 5200);
+          if (!once(g, 'crce.bench.first', 10, 'First set on the CRCE bench') && lb > pr) award(g, 5, `Bench PR: ${lb} lb`);
+          if (lb >= 225) once(g, 'crce.bench.225', 10, 'Two plates');
+        } else toast(g, 'Racked it', `The Lifter guides the bar home. "All you." It was not all you. Press as the bar touches your chest, not before.`, 4600);
+      };
+      ik.spot('crce-bench', 449.6, 311.2, 'Bench press (the Lifter spots)', (g, s, ints) => {
+        if (!live(ints)) return;
+        if (!B.on) {
+          const pr = flag('crce.bench.pr'); B.lvl = Math.min(5, Math.max(0, LB.indexOf(pr) + 1)); load(LB[B.lvl]);
+          B.on = true; B.mode = 'rest'; B.c = 1; B.t = -0.9; B.reps = 0; B.strain = 0; B.say = 'Lifter: "I have got you. Five reps."'; B.cheer = 0; B.end = 0;
+          toast(g, `Bench press: ${LB[B.lvl]} lb`, 'Five reps. The bar comes down on its own: press E as it touches your chest (the green end of the meter).', 4600);
+          return;
+        }
+        if (B.end) return;
+        const zone = 0.3 - B.lvl * 0.025;
+        if (B.mode === 'bottom' || (B.mode === 'down' && B.c <= zone)) { B.mode = 'up'; B.clean = true; B.t = 0; B.c0 = B.c; B.reps++; B.cheer = 0.6; B.say = `Lifter: "${CHEER[(B.reps + B.lvl) % CHEER.length]}"  ·  rep ${B.reps} of 5`; snd(g, a => a.blip(660 + B.reps * 60, 0.09, 'triangle', 0.09)); }
+        else if (B.mode === 'down' && !B.spoiled) { B.spoiled = true; B.strain++; B.say = 'Too early: wait for the chest.  ·  strain ' + B.strain + ' of 3'; snd(g, a => a.thud()); }
+      }, { y: U, r: 1.6 });
+      const SP = LIFT[0];
+      GAMES.push({
+        reset: () => { B.on = false; bar.position.set(bx, RY, bz); unfollow('crce-bench'); },
+        update(dt, t, g, people) {
+          const tr = people[SP];
+          if (!B.on) { if (tr && tr.turned) { tr.turned = false; tr.holder.rotation.y = tr.def.ry; tr.holder.position.z = tr.def.z; } return; }
+          const PL = g.player, Td = 1.1 - B.lvl * 0.1;
+          B.t += dt;
+          if (B.end) { B.c = Math.min(1, B.c + dt * 1.2); if (B.t > 0.9) { finish(g, B.end === 1); return; } }
+          else if (B.mode === 'rest') { B.c = 1; if (B.t > 0.4) { B.mode = 'down'; B.t = 0; B.spoiled = false; } }
+          else if (B.mode === 'down') { B.c = Math.max(0, 1 - B.t / Td); if (B.c <= 0) { B.mode = 'bottom'; B.t = 0; } }
+          else if (B.mode === 'bottom') {
+            B.c = 0;
+            if (B.spoiled || B.t > 0.42) { if (!B.spoiled) { B.strain++; B.say = 'Stuck! The Lifter helps it up.  ·  strain ' + B.strain + ' of 3'; snd(g, a => a.thud()); } B.mode = 'up'; B.clean = false; B.t = 0; B.c0 = 0; }
+          } else if (B.mode === 'up') {
+            const d = B.clean ? 0.42 : 0.95; B.c = Math.min(1, B.c0 + (1 - B.c0) * (B.t / d));
+            if (B.t >= d) { if (B.reps >= 5) { B.end = 1; B.t = 0; } else if (B.strain >= 3) { B.end = 2; B.t = 0; } else { B.mode = 'rest'; B.t = 0; } }
+          }
+          if (B.strain >= 3 && !B.end && B.mode !== 'up') { B.end = 2; B.t = 0; }
+          // the lifter on the bench (head north, under the bar), the bar in the hands, the Lifter turned round to spot
+          const c = B.c, by = U + 0.9 + 0.36 * c;
+          toW(bx, U + 0.6, bz + 1.42); PL.pos.copy(vA); PL.vy = 0; PL.speed = 0; PL.stun = 0.25; PL.obj.position.copy(PL.pos); PL.obj.rotation.set(-PI / 2, 0, 0);
+          const ch = PL.char;
+          if (ch && ch.arms) {
+            ch.pose(0, 0, t);
+            for (const m of ch.arms) { m.sh.rotation.x = -1.05 - 0.52 * c; m.sh.rotation.z = m.s * (0.85 - 0.7 * c); m.el.rotation.x = -1.75 * (1 - c); }
+            for (const l of ch.legs) { l.hip.rotation.x = -0.3; l.knee.rotation.x = 1.5; }
+          }
+          bar.position.set(bx, by, bz + 0.06);
+          if (tr) { tr.turned = true; tr.holder.rotation.y = tr.def.ry + PI; tr.holder.position.z = tr.def.z - 0.3; B.cheer = Math.max(0, B.cheer - dt); for (const m of tr.ch.arms) { m.sh.rotation.x = B.cheer > 0 ? -2.7 : -0.75 - 0.25 * c; m.sh.rotation.z = m.s * 0.2; m.el.rotation.x = B.cheer > 0 ? -0.3 : -0.5; } }
+          camSet(g, bx + 1.7, U + 1.95, bz + 3.0, bx, U + 0.85, bz + 0.1, 52);
+          follow('crce-bench', g, 'Press!');
+          HUD.show(`Bench press · ${LB[B.lvl]} lb`, B.say || `rep ${B.reps} of 5`); HUD.bar(c, 0, 0.3 - B.lvl * 0.025);
+        },
+      });
+    }
+
+    // ---------------------------------------------------------------- the treadmill by the rotunda windows: a ten-second sprint (tap E)
+    {
+      const tx = RC[0], tz = RC[1] + 6.35 - 0.1, R = { on: false, t: 0, v: 0, d: 0, ph: 0, cd: 0, cool: 0 };
+      const stop = (g) => { R.on = false; unfollow('crce-treadmill'); HUD.hide(); if (g) release(g, RC[0], U, RC[1] + 4.6, 0, 1); };
+      ik.spot('crce-treadmill', RC[0], RC[1] + 4.6, 'Treadmill sprint (tap E)', (g, s, ints) => {
+        if (!live(ints)) return;
+        if (!R.on) { if (R.cool > 0) return; R.on = true; R.t = -2.2; R.v = 0; R.d = 0; R.cd = 3; const b = flag('crce.sprint.best'); toast(g, 'Treadmill sprint', `Ten seconds, flat out. Tap E as fast as you can once the belt starts.${b ? ' Best: ' + b.toFixed(1) + ' m.' : ''}`, 3600); return; }
+        if (R.t < 0 || R.t > 10) return;
+        R.v = Math.min(8.2, R.v + 0.95); snd(g, a => a.tick());
+      }, { y: U, r: 2.0 });
+      GAMES.push({
+        reset: () => { R.on = false; unfollow('crce-treadmill'); },
+        update(dt, t, g) {
+          if (!R.on) { if (R.cool > 0) R.cool -= dt; return; }
+          const PL = g.player; R.t += dt;
+          hold(g, tx, U + 0.215, tz, 0, 1);
+          if (R.t < 0) { const n = Math.ceil(-R.t / 0.75); if (n !== R.cd) { R.cd = n; snd(g, a => a.blip(660, 0.12, 'square', 0.06)); } HUD.show('Treadmill sprint', `Belt starts in ${n}...`); HUD.bar(null); }
+          else if (R.t <= 10) {
+            if (R.cd) { R.cd = 0; snd(g, a => a.blip(1320, 0.3, 'square', 0.07)); }
+            R.v = Math.max(0, R.v - R.v * 0.95 * dt); R.d += R.v * dt; R.ph += dt * (4 + R.v * 1.5);
+            if (PL.char) PL.char.pose(R.ph, Math.min(1.8, 0.3 + R.v / 4), t);
+            HUD.show('Treadmill sprint', `${(R.v * 2.237).toFixed(1)} mph  ·  ${R.d.toFixed(1)} m  ·  ${(10 - R.t).toFixed(1)} s left  ·  tap E!`); HUD.bar(R.v / 8.2, 0.78, 1);
+          } else {
+            const d = R.d, b = flag('crce.sprint.best'), rec = d > b;
+            if (rec) setFlag('crce.sprint.best', Math.round(d * 10) / 10);
+            stop(g); R.cool = 2.5;
+            toast(g, `${d.toFixed(1)} m in ten seconds`, (d >= 55 ? 'The belt is smoking. The runner next to you has stopped to watch. ' : d >= 35 ? 'Quick. Gregory Drive blurred in the window, and you are fairly sure you out-ran the 22 Illini. ' : 'A brisk jog. The bus on Gregory Drive pulled away from you. ') + (rec && b ? `A new best (was ${b.toFixed(1)} m).` : rec ? 'On the board.' : `Best is still ${b.toFixed(1)} m.`), 5200);
+            if (!once(g, 'crce.sprint.first', 8, 'Treadmill sprint at CRCE') && rec && b) award(g, 3, 'Treadmill best');
+            if (d >= 55) { once(g, 'crce.sprint.55', 10, 'Out-ran the bus'); snd(g, a => a.success()); }
+            return;
+          }
+          follow('crce-treadmill', g, R.t < 0 ? 'Get ready...' : 'Sprint!');
+        },
+      });
+    }
+
+    // ---------------------------------------------------------------- the spa: get in, let leg day go, and do not outstay the lifeguard
+    {
+      const a = -PI / 3, sx = SPA.x + Math.cos(a) * 1.95, sz = SPA.z + Math.sin(a) * 1.95, Q = { on: false, t: 0, warned: false, done: false };
+      const stop = (g) => { Q.on = false; unfollow('crce-spa'); HUD.hide(); if (g) { g.player.sitting = false; release(g, SPA.x + SPA.r + 0.6, 0, SPA.z, -1, 0); } };
+      ik.spot('crce-spa', SPA.x + SPA.r + 0.6, SPA.z, 'Soak in the spa', (g, s, ints) => {
+        if (!live(ints)) return;
+        if (Q.on) { const t = Q.t; stop(g); toast(g, 'Spa', t < 12 ? 'Out already? Your legs file a complaint.' : 'You climb out glowing. Stairs are possible again. Leg day is forgiven.', 3600); return; }
+        Q.on = true; Q.t = 0; Q.warned = false; Q.done = false;
+        toast(g, 'Spa', '102 degrees and a jet that finds exactly the right spot in your back. Stay until the soreness is gone. Press E to get out.', 4600);
+      }, { r: 1.6 });
+      GAMES.push({
+        reset: () => { Q.on = false; unfollow('crce-spa'); },
+        update(dt, t, g) {
+          if (!Q.on) return;
+          const PL = g.player; Q.t += dt;
+          hold(g, sx, -0.92, sz, -Math.cos(a), -Math.sin(a)); PL.sitting = true;
+          if (PL.char) PL.char.pose(0, 0, t, 0, 1);
+          const sore = Math.max(0, 1 - Q.t / 12);
+          if (sore <= 0 && !Q.done) { Q.done = true; snd(g, x => x.chirp()); if (!once(g, 'crce.spa.first', 8, 'Leg day forgiven')) toast(g, 'Spa', 'Soreness: gone. You could stay forever. (You cannot. Fifteen minutes, max.)', 3400); }
+          if (Q.t > 26 && !Q.warned) { Q.warned = true; snd(g, x => x.blip(2400, 0.5, 'square', 0.05)); toast(g, 'Lifeguard', 'TWEEEET. "Spa is fifteen minutes, max. You have been in there for forty. I can see you."', 4200); }
+          if (Q.t > 34) { stop(g); toast(g, 'Spa', 'You get out, pruned and extremely relaxed. The lifeguard nods.', 3200); once(g, 'crce.spa.whistle', 5, 'Whistled out of the spa'); return; }
+          follow('crce-spa', g, 'Get out of the spa');
+          HUD.show('Spa · 102 °F', sore > 0 ? 'Soreness melting away...' : Q.warned ? 'The lifeguard is looking right at you.' : 'Fully recovered. Press E to get out.'); HUD.bar(sore, 0, 0.08);
+        },
+      });
+    }
+
+    // ---------------------------------------------------------------- table tennis in the Social Corridor: first to five against the club
+    {
+      const tx = 455.0, tz = 274.6, TH = 0.76, HL = 1.37, HW = 0.7625, zN = tz - HL - 0.12, zS = tz + HL + 0.12;
+      ik.box({ preset: 'matte', rough: 0.55 }, tx - HW, TH - 0.03, tz - HL, tx + HW, TH, tz + HL, { color: '#1f4f86' });
+      for (const [x0, z0, x1, z1] of [[-HW, -HL, HW, -HL + 0.02], [-HW, HL - 0.02, HW, HL], [-HW, -HL, -HW + 0.02, HL], [HW - 0.02, -HL, HW, HL], [-0.005, -HL, 0.005, HL]]) ik.box('paint', tx + x0, TH, tz + z0, tx + x1, TH + 0.002, tz + z1, { color: '#f4f4f0', skip: 'b' });
+      ik.box({ preset: 'fabric', side: 'double' }, tx - HW - 0.15, TH, tz - 0.004, tx + HW + 0.15, TH + 0.1525, tz + 0.004, { color: '#16181b' });
+      ik.box('paint', tx - HW - 0.15, TH + 0.14, tz - 0.006, tx + HW + 0.15, TH + 0.155, tz + 0.006, { color: '#f4f4f0' });
+      for (const s of [-1, 1]) { ik.box('metal', tx + s * (HW + 0.15) - 0.012, TH - 0.03, tz - 0.012, tx + s * (HW + 0.15) + 0.012, TH + 0.16, tz + 0.012, { color: '#2a2d33' }); for (const e of [-1, 1]) ik.box('metal', tx + s * (HW - 0.2) - 0.025, 0, tz + e * (HL - 0.35) - 0.025, tx + s * (HW - 0.2) + 0.025, TH - 0.03, tz + e * (HL - 0.35) + 0.025, { color: '#2a2d33' }); }
+      ik.solidBox(tx - HW, tz - HL, tx + HW, tz + HL, 0, TH + 0.16);
+      ik.text('', XE - 0.04, 2.2, tz, { w: 2.6, h: 0.9, ry: -PI / 2, bg: C.navy, fg: '#efe3c4', lines: ['TABLE TENNIS CLUB', 'winner stays on · first to five'], font: 'Georgia, serif', weight: 500, size: 0.3 });
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff3d6' })); ball.visible = false; W.add(ball);
+      ik.npc(tx, zN - 0.6, { pose: 'stand', ry: 0, seed: 905, look: ATH(4), name: 'Table tennis club', say: ['Winner stays on. I have been on since noon.', 'Stand at the south end and press E as the ball reaches you. Too early is as bad as too late.', 'The rallies get quicker. So do I.'] });
+      const OPP = ik.npcs.length - 1;
+      const P = { on: false, dir: 1, f: 0, T: 1, rally: 0, top: 0, you: 0, club: 0, x0: 0, x1: 0, hit: false, wait: 0, swing: 0, oswing: 0, msg: '', bounced: false };
+      const SX = tx, SZ = zS + 0.7;
+      const win = () => Math.max(0.11, 0.18 - P.rally * 0.005);
+      const serve = (dir, msg) => { P.dir = dir; P.f = 0; P.T = 1.05; P.rally = 0; P.hit = false; P.wait = 1.1; P.msg = msg || ''; P.x0 = tx; P.x1 = tx + (Math.random() - 0.5) * 0.8; P.bounced = false; };
+      const stop = () => { P.on = false; ball.visible = false; HUD.hide(); relabel('crce-tt', 'Play table tennis (first to five)'); };
+      const leg = (dir) => { P.dir = dir; P.f = 0; P.hit = false; P.bounced = false; P.x0 = ball.position.x; P.x1 = tx + (Math.random() - 0.5) * 0.9; };
+      ik.spot('crce-tt', SX, SZ, 'Play table tennis (first to five)', (g, s, ints) => {
+        if (!live(ints)) return;
+        if (!P.on) { P.on = true; P.you = 0; P.club = 0; P.top = 0; serve(1, 'The club serves.'); toast(g, 'Table tennis', 'First to five. Press E as the ball reaches your end (the green end of the meter). The rallies get quicker.', 4600); return; }
+        if (P.wait > 0 || P.dir < 0 || P.hit) return;
+        P.hit = true; P.swing = 0.28;
+        const e = (1 - P.f) * P.T;
+        if (Math.abs(e) <= win()) { P.rally++; P.top = Math.max(P.top, P.rally); P.T = Math.max(0.5, P.T * 0.95); leg(-1); P.msg = ''; snd(g, a => a.blip(1050, 0.04, 'square', 0.07)); }
+        else P.msg = 'Swung too early!';
+      }, { r: 1.5 });
+      const point = (g, mine, msg) => {
+        if (mine) P.you++; else P.club++;
+        snd(g, a => (mine ? a.blip(1320, 0.15, 'sine', 0.09) : a.thud()));
+        if (P.you >= 5 || P.club >= 5) {
+          const won = P.you >= 5, top = P.top, b = flag('crce.tt.best');
+          if (top > b) setFlag('crce.tt.best', top);
+          stop();
+          toast(g, won ? `You win ${P.you} to ${P.club}` : `The club wins ${P.club} to ${P.you}`, (won ? 'Winner stays on. The club player hands over the good paddle without a word. ' : 'Good game. "Winner stays on," says the club player, staying on. ') + `Longest rally: ${top}${top > b && b ? ', a new best' : ''}.`, 5600);
+          once(g, 'crce.tt.first', 5, 'A game of table tennis at CRCE');
+          if (won) { if (!once(g, 'crce.tt.win', 12, 'Beat the table tennis club')) award(g, 2, 'Winner stays on'); snd(g, a => a.success()); }
+          if (top >= 8) once(g, 'crce.tt.r8', 6, 'An eight-shot rally');
+          return;
+        }
+        serve(mine ? -1 : 1, msg);
+      };
+      GAMES.push({
+        reset: stop,
+        update(dt, t, g, people) {
+          const op = people[OPP];
+          if (op) { P.oswing = Math.max(0, P.oswing - dt); const k = P.oswing > 0 ? Math.sin((1 - P.oswing / 0.28) * PI) : 0; for (const m of op.ch.arms) { m.sh.rotation.x = m.s > 0 ? -0.9 - 0.9 * k : -0.5; m.sh.rotation.z = m.s * (0.25 + (m.s > 0 ? 0.5 * k : 0)); m.el.rotation.x = -1.2 + 0.6 * k; } }
+          if (!P.on) return;
+          const p = locP(g), PL = g.player;
+          if (Math.hypot(p.x - SX, p.z - SZ) > 3.2) { stop(); toast(g, 'Table tennis', 'You wander off mid-game. The club player shrugs and practises serves.', 3000); return; }
+          if (PL.speed < 0.4) PL.facing = faceW(0, -1);
+          P.swing = Math.max(0, P.swing - dt);
+          if (P.swing > 0 && PL.char && PL.char.arms) { const k = Math.sin((1 - P.swing / 0.28) * PI); for (const m of PL.char.arms) if (m.s > 0) { m.sh.rotation.x = -0.6 - 1.2 * k; m.sh.rotation.z = m.s * (0.2 + 0.6 * k); m.el.rotation.x = -1.3 + 0.7 * k; } }
+          const a = P.dir > 0 ? zN : zS, b = P.dir > 0 ? zS : zN;
+          ball.visible = true;
+          if (P.wait > 0) { P.wait -= dt; ball.position.set(P.x0, TH + 0.3 + Math.abs(Math.sin(t * 6)) * 0.05, a); if (P.wait <= 0) { snd(g, x => x.blip(900, 0.04, 'square', 0.06)); if (P.dir > 0) P.oswing = 0.28; else P.swing = 0.28; } }
+          else {
+            P.f += dt / P.T;
+            const f = P.f, fb = 0.7, u = Math.min(1, f / fb), v = Math.max(0, (f - fb) / (1 - fb));
+            const y = f < fb ? TH + 0.03 + 0.27 * (1 - u) + 0.2 * u * (1 - u) * 2 : TH + 0.03 + 0.3 * Math.sin(Math.min(1.6, v) * PI * 0.6);
+            ball.position.set(P.x0 + (P.x1 - P.x0) * Math.min(1.2, f), Math.max(0.03, y), a + (b - a) * f);
+            if (!P.bounced && f >= fb) { P.bounced = true; snd(g, x => x.tick()); }
+            if (P.dir > 0) { if (f >= 1 + Math.max(0.14, win() / P.T)) { point(g, false, P.hit ? 'Swung too early. The club serves.' : 'Past you! The club serves.'); return; } }
+            else if (f >= 1) {
+              if (Math.random() < Math.min(0.42, Math.max(0, (P.rally - 2) * 0.05))) { point(g, true, ['Into the net! Your serve.', 'Long! Your serve.', 'The club player whiffs. Your serve.'][P.rally % 3]); return; }
+              P.oswing = 0.28; leg(1); snd(g, x => x.blip(880, 0.04, 'square', 0.06));
+            }
+          }
+          const w = win() / P.T, mk = P.dir > 0 ? P.f : 1 - P.f;
+          relabel('crce-tt', 'Swing!');
+          HUD.show('Table tennis · first to five', `You ${P.you}  ·  Club ${P.club}  ·  rally ${P.rally}${P.msg ? '  ·  ' + P.msg : ''}`); HUD.bar(P.wait > 0 ? (P.dir > 0 ? 0 : 1) : mk, Math.max(0, 1 - w), 1);
+        },
+      });
+    }
+
+    // ---------------------------------------------------------------- acorns for the Blue Tube (the ride itself is above)
+    {
+      let was = false;
+      GAMES.push({ reset() { was = false; }, update(dt, t, g) { if (was && !RIDE.on) { const n = flag('crce.rides') + 1; setFlag('crce.rides', n); if (!once(g, 'crce.slide.first', 10, 'Rode the Blue Tube') && n === 5) award(g, 8, 'Five rides down the Blue Tube'); } was = RIDE.on; } });
+    }
+
+    const G0 = ctx && ctx.game;
+    if (I && I.on) I.on('exit', () => {
+      for (const G of GAMES) { try { G.reset(); } catch { /* already gone */ } }
+      if (G0 && G0.player) { if (cam.on && G0.rig) camOff(G0); if (G0.player.obj && Math.abs(G0.player.obj.rotation.x) > 0.01) G0.player.obj.rotation.x = 0; }
+      cam.on = false; HUD.kill();
+    });
+    ik.onUpdate((dt, t, g, it) => {
+      if (!it || !it.root || !g || !g.player) return;
+      IT = it;
+      const people = it.npcs || [];
+      for (const G of GAMES) G.update(dt, t, g, people);
+    });
+  }
+
   // ================================================================== into the kit's local frame (door 0 faces south: a half turn)
   {
     for (const B of ik.buckets.values()) {
@@ -1256,6 +1621,24 @@ export function build(ik, ctx) {
 }
 
 // ---------------------------------------------------------------------------------------------- textures and helpers
+// a small on-screen panel for the mini-games: a title, a meter (a marker and a green zone) and one line of text
+function playHud() {
+  let el = null, T = null, B = null, Z = null, M = null, S = null, lt = '', ls = '';
+  const make = () => {
+    el = document.createElement('div');
+    el.style.cssText = 'position:fixed;left:50%;top:13%;transform:translateX(-50%);z-index:30;pointer-events:none;box-sizing:border-box;width:min(380px,86vw);padding:10px 16px 12px;border-radius:14px;background:rgba(13,22,42,.86);border:1px solid rgba(255,255,255,.16);border-left:4px solid #ff5f05;box-shadow:0 8px 28px rgba(0,0,0,.35);color:#fff;font:600 14px system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;text-align:center';
+    el.innerHTML = '<div style="font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#ffb27a"></div><div style="position:relative;height:16px;margin:8px 0 7px;border-radius:8px;background:rgba(255,255,255,.16);overflow:hidden"><div style="position:absolute;top:0;bottom:0;background:#35d07f"></div><div style="position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;background:#fff;border-radius:3px;box-shadow:0 0 8px rgba(255,255,255,.9)"></div></div><div style="line-height:1.35"></div>';
+    [T, B, S] = el.children; [Z, M] = B.children; lt = ls = '';
+    document.body.appendChild(el);
+  };
+  return {
+    show(title, sub) { if (!el) make(); el.style.display = 'block'; if (title !== lt) T.textContent = lt = title; if (sub !== ls) S.textContent = ls = sub; },
+    bar(v, z0 = 0, z1 = 0) { if (!el) return; if (v === null) { B.style.display = 'none'; return; } B.style.display = 'block'; Z.style.left = (z0 * 100) + '%'; Z.style.width = ((z1 - z0) * 100) + '%'; M.style.left = (Math.max(0, Math.min(1, v)) * 100) + '%'; },
+    hide() { if (el) el.style.display = 'none'; },
+    kill() { if (el) { el.remove(); el = null; } },
+  };
+}
+
 function mergeG(gs) {
   const pos = [], nrm = [];
   for (const g0 of gs) { const g = g0.index ? g0.toNonIndexed() : g0; pos.push(...g.attributes.position.array); nrm.push(...g.attributes.normal.array); }

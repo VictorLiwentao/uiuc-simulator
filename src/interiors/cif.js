@@ -802,6 +802,205 @@ export function build(ik, ctx) {
   ik.npc(-121.3 + 0.62, -572.2, { pose: 'sit', ry: -PI / 2, y: 4.3 });
   ik.npc(-121.6, -562.0, { pose: 'walk', path: [[-121.6, -562.0], [-108.0, -561.0], [-108.0, -560.2], [-121.6, -560.8]], speed: 1.0 });
 
+  // ------------------------------------------------------------------ things to do
+  // All with walking and E. Authored in world metres like the rest of the file (the placed interior's world frame is
+  // this frame, so the player's world position is compared directly); meshes made here are put into the kit's local
+  // frame by hand (toLoc). State lives in this closure; one-off rewards are remembered in interiors.flags.
+  {
+    const say = (g, a, b, ms = 4600) => g.hud.toast(a, b, ms);
+    const give = (g, n, why) => { try { if (g.fun && g.fun.award) g.fun.award(n, why); } catch { /* no points system */ } };
+    const once = (g, I2, key, n, why) => { if (!I2 || I2.flags[key]) return false; I2.setFlag(key, true); give(g, n, why); return true; };
+    let SW = null, SWm = null;
+    const sw = (it, id) => { if (SW !== it.spotsW) { SW = it.spotsW; SWm = new Map(); for (const s of SW) if (!SWm.has(s.id)) SWm.set(s.id, s); } return SWm.get(id); };
+    const setLabel = (it, id, label) => { const s = sw(it, id); if (s) s.label = label; };
+    const toLoc = (x, z) => [-(z - OZ), x - OX];
+    const liveTex = (pw, ph) => { const cv2 = document.createElement('canvas'); cv2.width = pw; cv2.height = ph; const tx = new THREE.CanvasTexture(cv2); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4; const g = cv2.getContext('2d'); return { tex: tx, paint(fn) { fn(g, pw, ph); tx.needsUpdate = true; } }; };
+    const face = (L, x, y, z, w, h, ry, k = 1.25) => { const me = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: L.tex, color: new THREE.Color(k, k, k) })); const [lx, lz] = toLoc(x, z); me.position.set(lx, y, lz); me.rotation.y = ry - PI / 2; me.name = 'screen:live'; ik.root.add(me); return me; };
+
+    // ---- 1. the schedule screens, one by the lifts on every floor: read all five
+    const SCHED = {
+      '00': ['Basement', [['9:00', 'CS 124', '1025', 'FULL: 500 of 500'], ['11:00', 'ECE 110', '1025', 'bring a breadboard'], ['2:00', 'STAT 107', '0035', 'curve pending'], ['all day', 'Nap', '1025, back row', 'ongoing']]],
+      '01': ['Floor 1', [['10:00', 'MATH 231', '1035', 'glass walls: sit up straight'], ['12:00', 'Lunch', 'learning stair', 'bring your own cushion'], ['1:00', 'CS 225', '1025', 'MP due 11:59 PM'], ['3:00', 'Group project', '1039', '1 of 4 attending']]],
+      '02': ['Floor 2', [['9:30', 'PHYS 211', '2035', 'round room: no back row'], ['11:00', 'RHET 105', '2025', 'everything is orange'], ['2:00', 'Office hours', '2000C', 'queue: 47'], ['4:00', 'Study group', '2018', 'studying optional']]],
+      '03': ['Floor 3', [['10:00', 'ECE 220', '3025', 'the LC-3 lives on'], ['1:00', 'TAM 211', '3039', 'free body diagrams, not free'], ['all day', 'Room 3018', 'booked', 'see the kiosk. good luck'], ['5:00', 'Exam review', '3038', 'slides posted "soon"']]],
+      '04': ['Floor 4', [['9:00', 'MATH 415', '4035', 'eigen-everything'], ['12:00', 'Quiet lunch', '4000C', 'best outlets on campus'], ['3:00', 'Capstone demo', '4036', 'it worked yesterday'], ['late', 'You', 'still here', 'go home']]],
+    };
+    for (const f of FL) {
+      const y = FY[f], [title, rows] = SCHED[f];
+      const L = liveTex(512, 290);
+      L.paint((g, w, h) => {
+        g.fillStyle = '#0e1626'; g.fillRect(0, 0, w, h); g.fillStyle = '#ff5f05'; g.fillRect(0, 0, w, h * 0.17);
+        T(g, 'CIF TODAY', w * 0.04, h * 0.09, h * 0.1, '#fff', 800); T(g, title, w * 0.96, h * 0.09, h * 0.075, '#fff', 600, 'right');
+        rows.forEach((r, i) => {
+          const yy = h * (0.3 + i * 0.18);
+          if (i % 2 === 0) { g.fillStyle = '#16213a'; g.fillRect(0, yy - h * 0.085, w, h * 0.17); }
+          T(g, r[0], w * 0.04, yy, h * 0.068, '#ffb37a', 700); T(g, r[1], w * 0.2, yy - h * 0.035, h * 0.066, '#fff', 700, 'left', F, w * 0.4); T(g, r[3], w * 0.2, yy + h * 0.04, h * 0.05, '#9fb0cc', 500, 'left', F, w * 0.55); T(g, r[2], w * 0.96, yy, h * 0.062, '#dfe7f5', 600, 'right', F, w * 0.3);
+        });
+      });
+      // hung from the ceiling in the hall by the lifts, readable from both ends of the corridor
+      const sx = -92.3, sz = -560.0, ch = f === '00' ? 2.75 : f === '01' ? 3.5 : 3.3, yc = y + ch - (f === '00' ? 0.56 : 0.72);
+      ik.box('plastic', sx - 0.035, yc - 0.42, sz - 0.72, sx + 0.035, yc + 0.42, sz + 0.72, { color: '#111214' });
+      for (const dz of [-0.5, 0.5]) ik.box(BLK, sx - 0.015, yc + 0.42, sz + dz - 0.015, sx + 0.015, y + ch + 0.3, sz + dz + 0.015, { color: C.steel, skip: 'tb' });
+      face(L, sx - 0.04, yc, sz, 1.36, 0.77, -PI / 2); face(L, sx + 0.04, yc, sz, 1.36, 0.77, PI / 2);
+      let n = 0;
+      ik.spot('cif-sched-' + f, sx, sz, 'Check the schedule screen', (g, s, I2) => {
+        const r = rows[n++ % rows.length];
+        say(g, `CIF today · ${title.toLowerCase()}`, `${r[0]}: ${r[1]} in ${r[2]} (${r[3]}).`, 3800);
+        once(g, I2, 'cif-sched-' + f, 2, 'Schedule screen read');
+        const got = FL.filter(q => I2.flags['cif-sched-' + q]).length;
+        if (got === FL.length) { if (once(g, I2, 'cif-sched-all', 15, 'Read every schedule screen in CIF')) say(g, 'All five screens', 'You have now read more of the CIF schedule than the registrar. Basement to fourth floor.', 5200); }
+        else if (n === 1) say(g, `CIF today · ${title.toLowerCase()}`, `${r[0]}: ${r[1]} in ${r[2]} (${r[3]}). Screens read: ${got} of 5: one hangs by the lifts on every floor.`, 4600);
+      }, { y, r: 1.5 });
+    }
+
+    // ---- 2. sit in on the lecture in 1025: six slides on every screen, then a clicker question
+    const LEC = liveTex(768, 432);
+    const lecFaces = [face(LEC, -88.03, -1.95, -575.4, 4.1, 2.3, -PI / 2, 0.92), face(LEC, -88.03, -1.95, -570.9, 4.1, 2.3, -PI / 2, 0.92), face(LEC, -112.99, 2.76, -577.6, 1.88, 1.06, -PI / 2, 0.95), face(LEC, -112.99, 2.76, -568.6, 1.88, 1.06, -PI / 2, 0.95)];
+    for (const m of lecFaces) m.visible = false;
+    const lec = { on: false, i: 0, t: 0, hi: 0, tick: 0, done: 0, ok: false, notes: 0 };
+    const SLIDES = [
+      ['CS 124 · Lecture 37', ['Graphs: who knows whom on the Quad', '', 'Please silence your laptops.', '(That was a joke. Nobody laughed last year either.)'], 'Good afternoon. Sit anywhere. The back row is already full, of course.'],
+      ['Breadth-first search', ['Visit everyone one step away,', 'then everyone two steps away.', 'Use a queue. Nobody cuts the line.'], 'Breadth-first search is boarding a plane, but fair.'],
+      ['Shortest walk to class', ['Vertices: buildings', 'Edges: sidewalks', 'BFS finds the fewest sidewalks.', 'It does not know about the wind.'], 'From the Union to here is three edges. In January it feels like nine.'],
+      ['Running time', ['O(V + E)', 'V = buildings,  E = sidewalks', 'Desire paths across the Quad: not included.'], 'Linear time. If only the MP were.'],
+      ['Announcements', ['MP due tonight, 11:59 PM.', 'Quiz on PrairieLearn tonight. Yes, tonight.', 'Office hours: the learning stair. Look for the tired TA.'], 'There are no extensions. There were never any extensions.'],
+      ['Clicker question', ['A tree has 8 vertices. How many edges?'], 'Clickers out. This one counts for participation.'],
+    ];
+    const CL = ['8', '7', '64'];
+    const paintLec = () => LEC.paint((g, w, h) => {
+      const S = SLIDES[lec.i];
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); g.fillStyle = '#13294b'; g.fillRect(0, 0, w, h * 0.17); g.fillStyle = '#ff5f05'; g.fillRect(0, h * 0.17, w, h * 0.02);
+      T(g, S[0], w * 0.04, h * 0.09, h * 0.09, '#ffffff', 700, 'left', F, w * 0.8); T(g, `${lec.i + 1} / ${SLIDES.length}`, w * 0.96, h * 0.09, h * 0.05, '#c9d3e6', 600, 'right');
+      S[1].forEach((b, i) => { if (b) T(g, (lec.i === 0 || lec.i === 5 ? '' : '•  ') + b, w * 0.06, h * (0.32 + i * 0.13), h * (lec.i === 5 ? 0.075 : 0.062), '#222', lec.i === 5 ? 700 : 500, 'left', F, w * 0.88); });
+      if (lec.i === 2) {
+        const N = [[0.62, 0.86, 'Union'], [0.74, 0.7, 'Grainger'], [0.9, 0.86, 'CIF'], [0.86, 0.6, 'Siebel Center']];
+        g.strokeStyle = '#13294b'; g.lineWidth = 4; for (const [a, b] of [[0, 1], [1, 2], [1, 3], [2, 3]]) { g.beginPath(); g.moveTo(N[a][0] * w, N[a][1] * h); g.lineTo(N[b][0] * w, N[b][1] * h); g.stroke(); }
+        for (const [x, y, l] of N) { g.fillStyle = '#ff5f05'; g.beginPath(); g.arc(x * w, y * h, 11, 0, PI * 2); g.fill(); T(g, l, x * w, y * h - 24, 17, '#13294b', 700, 'center'); }
+      }
+      if (lec.i === 5) CL.forEach((c, i) => {
+        const x = w * (0.08 + i * 0.3), yy = h * 0.56, marked = lec.done > 0;
+        g.fillStyle = marked ? (i === 1 ? '#1f9d55' : i === lec.hi ? '#c0392b' : '#e6e9ef') : (i === lec.hi ? '#ffd166' : '#e6e9ef'); g.fillRect(x, yy, w * 0.24, h * 0.28);
+        T(g, 'ABC'[i], x + w * 0.03, yy + h * 0.07, h * 0.07, '#13294b', 800); T(g, c, x + w * 0.12, yy + h * 0.16, h * 0.14, marked && (i === 1 || i === lec.hi) ? '#fff' : '#13294b', 800, 'center');
+      });
+    });
+    const NOTES = ['You write "BFS = queue" and underline it twice. You feel productive.', 'You draw a small squirrel in the margin. It is your best work this semester.', 'You copy the slide word for word. The slides are posted online. You know this.', 'The person next to you is shopping for a winter coat. It is a good coat.'];
+    ik.spot('cif-lecture', -121.7, -573.2, 'Sit in on the lecture', (g, s, I2) => {
+      if (!lec.on) {
+        lec.on = true; lec.i = 0; lec.t = 0; lec.done = 0; lec.hi = 0; lec.tick = 0; lec.ok = false; paintLec(); for (const m of lecFaces) m.visible = true;
+        say(g, SLIDES[0][0], 'You slip into the back row. Nobody notices: that is what the back row is for. ' + SLIDES[0][2], 5200);
+      } else if (lec.i < 5) say(g, 'Notes', NOTES[lec.notes++ % NOTES.length], 3000);
+      else if (!lec.done) {
+        lec.done = 0.001; lec.ok = lec.hi === 1; paintLec();
+        say(g, lec.ok ? 'Correct: 7' : 'Not quite', lec.ok ? 'n minus one edges. Participation point earned; dignity intact.' : 'A tree with n vertices has n minus one edges: 7. You still get the participation point for clicking.', 3800);
+        if (lec.ok) give(g, 3, 'Clicker question');
+      }
+    }, { y: 0, r: 2.4 });
+    for (const [row, z] of [[1, -574.35], [2, -572.55], [4, -578.45], [6, -571.35], [9, -574.95]]) { const xa = -119.9 + 0.95 * row; ik.npc(xa + 0.25, z, { pose: 'sit', ry: PI / 2, y: -4.4 * ((xa + 0.475 + 119.9) / 21.85) }); }
+
+    // ---- 3. the second-floor terrace: a real door out to the real terrace over Springfield Avenue
+    {
+      const y = 4.3, z = -579.4;
+      for (const x of [-122.72, -120.88]) ik.box(BLK, x - 0.05, y, z, x + 0.05, y + 2.3, z + 0.1, { color: C.steel });
+      ik.box(BLK, -122.77, y + 2.3, z, -120.83, y + 2.4, z + 0.1, { color: C.steel });
+      ik.box(BLK, -121.83, y, z + 0.02, -121.77, y + 2.3, z + 0.08, { color: C.steel });
+      for (const x of [-122.25, -121.35]) ik.box('metal', x - 0.38, y + 1.0, z + 0.1, x + 0.38, y + 1.05, z + 0.15, { color: '#b9bec2' });
+      const TS = liveTex(256, 64); TS.paint((g, w, h) => { g.fillStyle = '#1f2124'; g.fillRect(0, 0, w, h); T(g, 'TERRACE', w / 2, h / 2, h * 0.56, '#fff', 800, 'center'); });
+      face(TS, -121.8, y + 2.62, z + 0.12, 1.2, 0.3, 0, 1.0);
+      ik.spot('cif-terrace', -121.8, -578.55, 'Step out onto the terrace', (g, s, I2) => {
+        say(g, 'CIF terrace', 'The second-floor terrace over Springfield Avenue. The outdoor stair runs down to the street.', 4600);
+        once(g, I2, 'cif-terrace', 8, 'Found the CIF terrace');
+        I2.exitTo(-122.4, 4.3, -581.0, 0);
+      }, { y, r: 1.3 });
+    }
+
+    // ---- 4. the study-room booking gag: someone is always in your room
+    const ROOMS3 = [['3018', '03', -114.8, 'third floor, west end'], ['4036', '04', -70.0, 'fourth floor, east end'], ['2018', '02', -114.8, 'second floor, west end']];
+    const bk = { target: -1 };
+    const KS = liveTex(256, 160);
+    const paintKiosk = () => KS.paint((g, w, h) => {
+      g.fillStyle = '#f4f6f8'; g.fillRect(0, 0, w, h); g.fillStyle = '#13294b'; g.fillRect(0, 0, w, h * 0.26); T(g, 'ROOM BOOKING', w / 2, h * 0.14, h * 0.15, '#fff', 800, 'center');
+      if (bk.target < 0) { T(g, 'No booking', w / 2, h * 0.5, h * 0.16, '#13294b', 700, 'center'); T(g, 'Press E to book a room', w / 2, h * 0.76, h * 0.1, '#555', 500, 'center'); }
+      else { const R = ROOMS3[bk.target]; T(g, 'Your room: ' + R[0], w / 2, h * 0.46, h * 0.17, '#1f9d55', 800, 'center'); T(g, R[3], w / 2, h * 0.66, h * 0.1, '#333', 600, 'center', F, w * 0.9); T(g, 'starts: now', w / 2, h * 0.84, h * 0.09, '#777', 500, 'center'); }
+    });
+    paintKiosk();
+    {
+      const y = FY['03'];
+      ik.box('plastic', -95.72, y + 1.1, -558.58, -94.88, y + 1.66, -558.4, { color: '#111214' });
+      face(KS, -95.3, y + 1.38, -558.59, 0.76, 0.475, PI, 1.2);
+      ik.spot('cif-booking', -95.3, -559.45, 'Book a study room', (g) => {
+        if (bk.target >= 0) { const R = ROOMS3[bk.target]; say(g, 'Room booking', `You already hold ${R[0]} (${R[3]}), starting now. Go and claim it.`, 3600); return; }
+        bk.target = 0; paintKiosk();
+        say(g, 'Booked: 3018', 'Yours from right now. It is just down this corridor, west end, behind the glass. Go and claim it.', 5200);
+      }, { y, r: 1.2 });
+    }
+    ROOMS3.forEach(([id, f, x, where], k) => {
+      const y = FY[f];
+      ik.spot('cif-room-' + id, x, -558.75, `Claim room ${id}`, (g, s, I2) => {
+        if (bk.target !== k) { say(g, `Room ${id}`, bk.target < 0 ? 'Booked solid until May. The kiosk by the lifts on the third floor might find you something.' : `Not yours: you hold ${ROOMS3[bk.target][0]} (${ROOMS3[bk.target][3]}).`, 3800); return; }
+        if (k === 0) { bk.target = 1; say(g, 'Occupied', '"Oh, we have it until eight. We booked on the other website." There is no other website. Your phone buzzes: rebooked to 4036, fourth floor, east end.', 7000); }
+        else if (k === 1) { bk.target = 2; say(g, 'Occupied', '"Club meeting. We are here every week. No, we never book it." Your phone buzzes again: rebooked to 2018, second floor, west end.', 7000); }
+        else {
+          bk.target = -1;
+          say(g, 'Room 2018', 'Empty. Lights off. Whiteboard clean. It is beautiful. Your booking expired forty seconds ago.', 6500);
+          if (!once(g, I2, 'cif-booking', 15, 'Study-room booking veteran')) give(g, 3, 'Chased a study room');
+        }
+        paintKiosk();
+      }, { y, r: 1.5 });
+    });
+    ik.npc(-114.8, -557.15, { pose: 'stand', ry: PI, y: FY['03'] });
+    ik.npc(-113.7, -557.05, { pose: 'stand', ry: PI + 0.5, y: FY['03'] });
+    ik.npc(-70.0, -557.15, { pose: 'stand', ry: PI, y: FY['04'] });
+    ik.npc(-71.0, -557.05, { pose: 'stand', ry: PI - 0.6, y: FY['04'] });
+
+    // ---- 5. race up the learning stair: bottom to the landing, against the clock
+    const run = { on: false, t: 0 };
+    ik.spot('cif-stair-run', -93.9, -572.0, 'Race up the learning stair', (g) => {
+      run.on = true; run.t = 0;
+      say(g, 'Go!', 'Bottom tier to the top landing. Under 4.5 seconds is gold; mind the people studying.', 2600);
+    }, { y: 0, r: 1.5 });
+
+    // ---- the camera below ground. The game's camera never goes under y = 0.3 (outdoors that is the ground), which
+    // left it stuck in the first floor when you walk down the auditorium or into the basement. The rig has already run
+    // when the updaters do, so below ground the camera is placed again here against this interior's own collision.
+    let camD = null;
+    const fixCam = (g, it, dt) => {
+      const rig = g.rig, Pp = g.player.pos;
+      if (!rig || !rig.cam || !rig.headS || Pp.y > -0.6 || g.state !== 'play') { camD = null; return; }   // (other camera modes are left alone)
+      const pitch = Math.min(1.35, (rig.pitch || 0) + (rig.pitchBias || 0)), yaw = rig.yaw, head = rig.headS, sh = rig.shS || 0;
+      const rx = Math.cos(yaw), rz = Math.sin(yaw), fx = Math.sin(yaw) * Math.cos(pitch), fy = -Math.sin(pitch), fz = -Math.cos(yaw) * Math.cos(pitch);
+      const want = Math.min(rig.targetDist || 3.2, rig.maxDist || 3.6); let d = want;
+      for (let q = 0.6; q <= want; q += 0.15) if (it.coll.inside(head.x + rx * sh - fx * q, head.z + rz * sh - fz * q, head.y - fy * q)) { d = Math.max(0.8, q - 0.4); break; }
+      camD = camD === null ? Math.min(d, Math.max(0.8, rig.cur || d)) : camD + (d - camD) * Math.min(1, dt * (d < camD ? 18 : 3));
+      rig.cam.position.set(head.x + rx * sh - fx * camD, head.y - fy * camD, head.z + rz * sh - fz * camD);
+      rig.cam.lookAt(head.x + rx * sh + fx * 10, head.y - Math.sin(pitch) * 10, head.z + rz * sh + fz * 10);
+    };
+
+    ik.onUpdate((dt, t, g, it) => {
+      fixCam(g, it, dt);
+      const Pp = g.player.pos, I2 = g.interiors;
+      // the lecture
+      if (lec.on) {
+        lec.t += dt;
+        if (lec.i < 5) { if (lec.t > 5.5) { lec.i++; lec.t = 0; paintLec(); say(g, SLIDES[lec.i][0], SLIDES[lec.i][2], 4200); } }
+        else if (!lec.done) { lec.tick += dt; if (lec.tick > 1.1) { lec.tick = 0; lec.hi = (lec.hi + 1) % 3; paintLec(); } if (lec.t > 16) { lec.done = 0.001; lec.ok = false; lec.hi = -1; paintLec(); say(g, 'Time', 'The clicker window closes. The answer was 7.', 3000); } }
+        else { lec.done += dt; if (lec.done > 3.2) { lec.on = false; for (const m of lecFaces) m.visible = false; say(g, 'Lecture over', 'Five hundred laptops close at once. It sounds like applause, if you want it to.', 5000); once(g, I2, 'cif-lecture', 10, 'Sat through a whole CIF lecture'); } }
+      }
+      setLabel(it, 'cif-lecture', !lec.on ? 'Sit in on the lecture' : lec.i < 5 ? 'Take notes' : lec.done ? 'Wait for the answer' : 'Click in the highlighted answer');
+      // the stair race
+      if (run.on) {
+        run.t += dt;
+        if (Pp.x < -112.5 && Pp.y > 4.0 && Pp.z > -579.4 && Pp.z < -564.5) {
+          run.on = false; const s = run.t, best = I2.flags['cif-stair-best'];
+          if (!best || s < best) I2.setFlag('cif-stair-best', +s.toFixed(2));
+          say(g, `${s.toFixed(2)} s`, s < 4.5 ? 'Gold. Three people looked up from their laptops. One clapped.' : s < 8 ? 'Respectable. Late-for-section pace.' : 'A scenic climb. The tiers are for sitting, after all.', 4600);
+          once(g, I2, 'cif-stair-run', 8, 'Climbed the learning stair against the clock');
+          if (s < 4.5) once(g, I2, 'cif-stair-gold', 10, 'Learning stair gold');
+        } else if (run.t > 30) { run.on = false; say(g, 'Race off', 'Thirty seconds. The stair wins this one.', 2600); }
+      }
+      setLabel(it, 'cif-stair-run', run.on ? 'Restart the stair race' : 'Race up the learning stair');
+    });
+  }
+
   // ------------------------------------------------------------------ the doors: exits at the real doors, where you appear
   for (const [k, x, z, nx, nz] of ENTR) ik.exit(x + nx * 0.05, z + nz * 0.05, { r: 1.6, door: k });
   const toL = (x, z) => [-(z - OZ), x - OX];

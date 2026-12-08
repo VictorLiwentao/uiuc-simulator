@@ -413,7 +413,7 @@ export class Title {
     const I = this.g.interiors;
     try {
       if (I.ready) await I.ready;
-      const d = key.startsWith('shop:') ? I.doors.find(x => x.key === key) : (this.heroDoor(key, i) || this.heroDoor(key, 0));
+      const d = /^(shop|home|hall):/.test(key) ? I.doors.find(x => x.key === key) : (this.heroDoor(key, i) || this.heroDoor(key, 0));
       if (d) await I.enter(d);
     } catch (e) { console.error(e); }
     this.uncover();

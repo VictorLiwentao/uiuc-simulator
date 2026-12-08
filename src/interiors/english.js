@@ -470,8 +470,7 @@ export function build(ik, ctx) {
   K.bin(4.6, 15.0, { color: '#2e5a3a' });
   // the Wright Street end: double doors with sidelights and a transom (seen down the corridor in the stair photo)
   wx('plaster', -24.55, 14.14, 18.8, F1, F2, [[15.6, 17.4, 2.4]]);
-  for (const s of [-1, 1]) B('wood', 'x', -24.55, 1, 16.5 + s * 0.45 - 0.44, 16.5 + s * 0.45 + 0.44, F1, 2.3, -0.08, 0.1, '#7a4e2c');
-  for (const s of [-1, 1]) B('glow', 'x', -24.55, 1, 16.5 + s * 0.45 - 0.3, 16.5 + s * 0.45 + 0.3, 1.1, 2.1, 0.1, 0.11, glowC('#e6efe9', 1.1));
+  for (const s of [-1, 1]) B('wood', 'x', -24.55, 1, 16.5 + s * 0.87 - 0.025, 16.5 + s * 0.87 + 0.025, F1, 2.3, 0.1, 0.98, '#7a4e2c');   // the inner doors, held open
   for (const s of [-1, 1]) B('glow', 'x', -24.55, 1, 16.5 + s * 1.12 - 0.15, 16.5 + s * 1.12 + 0.15, 0.4, 2.1, 0.0, 0.02, glowC('#e6efe9', 1.1));
   B('glow', 'x', -24.55, 1, 15.25, 17.75, 2.45, 2.95, 0, 0.02, glowC('#e6efe9', 1.0));
   for (const u of [15.22, 15.55, 17.45, 17.78]) B('wood', 'x', -24.55, 1, u - 0.04, u + 0.04, F1, 2.95, 0, 0.06, '#5a3a22');
@@ -670,7 +669,7 @@ export function build(ik, ctx) {
   doors('z', 25.85, -1, F1, [[-8.2, '0136B']]); doors('x', -6.6, -1, F1, [[25.25, '0136A']], { w: 0.85, h: 2.1, transom: null });
   K.lightPanel(-13.56, 3.0, 21.6, 0.3, 1.2, { k: 2.4 }); K.lightPanel(-14.4, 3.0, 27.5, 0.6, 0.6, { k: 2.6 }); K.lightPanel(-9.0, 3.0, 25.25, 0.6, 0.6, { k: 2.4 });
   K.sofa(-16.9, 27.6, 1.8, PI / 2, { color: '#59606b', mat: 'fabric' }); K.plant(-11.7, 28.8, { s: 1.0 });
-  for (const s of [-1, 1]) K.box('wood', -14.97 + s * 0.46 - 0.44, F1, 29.6, -14.97 + s * 0.46 + 0.44, 2.3, 29.64, { color: '#7a4e2c' });
+  for (const s of [-1, 1]) K.box('wood', -14.97 + s * 0.9 - 0.025, F1, 29.92, -14.97 + s * 0.9 + 0.025, 2.3, 30.8, { color: '#7a4e2c' });   // the inner doors, held open against the vestibule walls
   outDoor(-14.97, 32.07, 0, 1, 2, { w: 1.5, h: 2.4, t: 0.2, leafColor: '#f2efe6' });
   exitSign(-14.97, 2.75, 29.3, PI);
 
@@ -1090,6 +1089,185 @@ export function build(ik, ctx) {
   for (let z = -19.5; z < 17; z += 4.2) K.lightPanel(11.7, C3, z, 0.32, 1.25, { k: 2.8 });
   for (let z = -18.0; z < 17; z += 8.4) K.tube('paint', [10.8, C3 - 0.25, z], [12.6, C3 - 0.25, z], 0.05, 8);
   exitSign(11.7, C3 - 0.25, -22.0, 0); exitSign(11.7, C3 - 0.25, 18.3, PI);
+
+  // ================================================================== things to do
+  // Clues a curious visitor can find (the plaque, the notice board, wet footprints by the old pool, a haiku at the open
+  // mic): any three wake the legend (they set 'english-haunt' and reveal the three ghost spots); visit all three and the
+  // building lets you put it to rest. Also: the open mic in 160, a dry lap of the old pool, paper planes in the atrium.
+  {
+    const IN = ctx.interiors, FL = (k) => !!(IN && IN.flags[k]);
+    const toast = (g, a, b, ms = 5200) => { if (g && g.hud) g.hud.toast(a, b, ms); };
+    const snd = (g, fn) => { try { const a = g && g.activities && g.activities.audio; if (a) fn(a); } catch { /* silent */ } };
+    const give = (g, n, why) => { try { if (g.fun && g.fun.award) g.fun.award(n, why); } catch { /* no points */ } };
+    const once = (g, key, n, why) => { if (!IN || IN.flags[key]) return false; IN.setFlag(key, true); give(g, n, why); return true; };
+    const timers = new Set();
+    const after = (ms, fn) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); };
+    if (IN && IN.on) IN.on('exit', () => { for (const t of timers) clearTimeout(t); timers.clear(); });
+    const spotOf = (id) => ik.spots.find(q => q.id === id);
+    const CL = ['plaque', 'board', 'prints', 'poem'];
+    const clues = () => CL.filter(c => FL('english-clue-' + c)).length;
+    const clue = (g, k) => {
+      if (!IN || FL('english-clue-' + k)) return '';
+      IN.setFlag('english-clue-' + k, true);
+      const n = clues();
+      if (n >= 3 && !FL('english-haunt-found')) {
+        IN.setFlag('english-haunt-found', true); IN.setFlag('english-haunt', true);
+        for (const s of ['pool', 'stair', 'room']) IN.setFlag('spot:english-ghost-' + s, true);
+        after(3200, () => { snd(g, a => a.thud()); toast(g, 'The lights dip', 'A pool nobody uses. A cap nobody claims. Footsteps nobody makes. Somewhere below, a door that was shut is open. The stories name three places: the old pool, the first landing of Stairwell 2, and the office across from 0105. Go and look.', 11000); give(g, 10, 'Woke the English Building legend'); });
+        return ' That is the third odd thing about this building.';
+      }
+      return n < 3 ? ` (Odd thing ${n} of 3 about this building.)` : '';
+    };
+
+    // ---- clue: the plaque (same spot as before, now it counts)
+    spotOf('english-plaque').onInteract = (g) => toast(g, "The Woman's Building, 1905",
+      "Dedicated on 16 October 1905, the day Edmund J. James was installed as president. McKim, Mead and White's Georgian Revival building was the women students' own: social rooms, a 92 by 50 ft gymnasium upstairs and a swimming pool on the lower level. Bevier Hall from 1947; the English Building since 1956. Nobody mentions the pool any more." + clue(g, 'plaque'), 9500);
+
+    // ---- clue: the notice board in the north hall
+    K.box('wood', 12.8, 1.3, -18.9, 14.6, 2.4, -18.86, { color: '#5a3a22' });
+    K.text('', 13.7, 1.85, -18.85, { w: 1.7, h: 1.0, ry: 0, bg: '#b58a5a', lines: [''], px: 300, draw: (g, w, h) => {
+      for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${90 + Math.random() * 60},${60 + Math.random() * 40},30,0.25)`; g.fillRect(Math.random() * w, Math.random() * h, 3, 2); }
+      const sheet = (x, y, sw, sh, rot, col, lines, pin = '#c62828') => { g.save(); g.translate(x * w, y * h); g.rotate(rot); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(-sw * w / 2 + 4, -sh * h / 2 + 5, sw * w, sh * h); g.fillStyle = col; g.fillRect(-sw * w / 2, -sh * h / 2, sw * w, sh * h);
+        g.textAlign = 'center'; g.textBaseline = 'middle'; lines.forEach(([t, px, c, wt], i) => { g.fillStyle = c || '#1b1b1b'; g.font = `${wt || 600} ${px * h}px Georgia, serif`; g.fillText(t, 0, (-sh / 2 + 0.16 * sh + i * (sh * 0.72 / Math.max(1, lines.length - 1 || 1))) * h, sw * w * 0.92); });
+        g.fillStyle = pin; g.beginPath(); g.arc(0, -sh * h / 2 + 9, 6, 0, 7); g.fill(); g.restore(); };
+      sheet(0.2, 0.3, 0.33, 0.48, -0.04, '#f6f1e2', [['OPEN MIC', 0.085, '#13294b', 800], ['Room 160, every day', 0.05], ['Original poems only', 0.05], ['Snaps, not claps', 0.045, '#7a1f2b']]);
+      sheet(0.56, 0.36, 0.34, 0.6, 0.03, '#fff7c9', [['LOST', 0.1, '#7a1f2b', 800], ['one wool bathing cap', 0.05], ['c. 1908, initials inside', 0.045], ['If found, do NOT return', 0.045], ['it to the lower level.', 0.045], ['- Custodial', 0.04, '#555']], '#1f63c6');
+      sheet(0.87, 0.3, 0.22, 0.44, -0.02, '#e9f1f6', [['Night class', 0.05], ['in 259', 0.05], ['CANCELLED', 0.058, '#7a1f2b', 800], ['(lights again)', 0.04, '#555']], '#2e9e5b');
+      sheet(0.2, 0.8, 0.34, 0.26, 0.02, '#f1e4ef', [['Ghost tours?', 0.055, '#13294b', 800], ['There is no ghost.', 0.045], ['- The Department', 0.04, '#555']], '#f2b134');
+      sheet(0.8, 0.8, 0.34, 0.26, -0.03, '#f6f1e2', [['DRY LAPS', 0.06, '#13294b', 800], ['old pool, lower level', 0.045], ['bring your own water', 0.04, '#555']]);
+    } });
+    K.spot('english-clue-board', 13.7, -17.75, 'Read the notice board', (g) => toast(g, 'Notice board',
+      'OPEN MIC in Room 160. DRY LAPS at the old pool, lower level. And a yellow card: "LOST: one wool bathing cap, c. 1908, initials inside. If found, do NOT return it to the lower level. Custodial."' + clue(g, 'board'), 9000), { r: 1.3 });
+
+    // ---- clue: wet footprints on the dry tile of the pool room, from the door to the edge
+    [[-20.75, 22.45], [-21.05, 22.8], [-20.75, 23.15], [-21.05, 23.45], [-20.78, 23.7]].forEach(([x, z]) => { K.box('matte', x - 0.05, FB + 0.002, z - 0.12, x + 0.05, FB + 0.006, z + 0.08, { color: '#7d8a86' }); K.box('matte', x - 0.04, FB + 0.002, z + 0.1, x + 0.04, FB + 0.006, z + 0.15, { color: '#7d8a86' }); });
+    K.spot('english-clue-prints', -20.9, 22.95, 'Look at the wet footprints', (g) => toast(g, 'Wet footprints',
+      'Bare feet, small, still wet. They cross the tile from the door to the edge of a pool that has been dry for decades. They do not come back.' + clue(g, 'prints'), 8000), { y: FB, r: 1.0 });
+    K.text('DRY LAPS ONLY  ·  NO DIVING  ·  NO RUNNING (EXCEPT LAPS)', -9.63, FB + 2.2, 25.7, { w: 3.4, h: 0.3, ry: -PI / 2, bg: '#24443a', fg: '#ebeee6', px: 72 });
+
+    // ---- the open mic in 160: read a poem a line at a time
+    K.tube('metal', [7.45, F1, -20.3], [7.45, 1.42, -20.3], 0.012, 6); K.cyl('metal', 7.45, F1, -20.3, 0.16, 0.18, 0.025, { seg: 14, color: '#2a2b2e' });
+    K.geo('matte', new THREE.SphereGeometry(0.035, 10, 8), 7.42, 1.45, -20.3, { color: '#1b1b1d' }); K.tube('metal', [7.45, 1.42, -20.3], [7.4, 1.45, -20.3], 0.01, 5);
+    K.text('', 6.3, 1.75, -19.43, { w: 0.85, h: 1.15, ry: PI, bg: '#13294b', lines: [''], px: 320, draw: (g, w, h) => {
+      g.textAlign = 'center'; g.fillStyle = '#ff5f05'; g.font = `800 ${h * 0.12}px Georgia, serif`; g.fillText('OPEN', w / 2, h * 0.16); g.fillText('MIC', w / 2, h * 0.29);
+      g.strokeStyle = '#f4ead8'; g.lineWidth = 6; g.beginPath(); g.moveTo(w / 2, h * 0.62); g.lineTo(w / 2, h * 0.78); g.stroke(); g.fillStyle = '#f4ead8'; g.beginPath(); g.ellipse(w / 2, h * 0.5, w * 0.1, h * 0.11, 0, 0, 7); g.fill(); g.fillRect(w * 0.36, h * 0.78, w * 0.28, 6);
+      g.font = `600 ${h * 0.055}px Georgia, serif`; g.fillText('Stand at the mic. Read.', w / 2, h * 0.88); g.fillText('Snaps, not claps.', w / 2, h * 0.95);
+    } });
+    K.npc(3.2 - 0.98 + 0.5, -24.94, { ry: PI / 2, y: 0.22, pose: 'sit', seed: 301 });
+    K.npc(3.2 - 0.98 * 2 + 0.5, -22.3, { ry: PI / 2, y: 0.44, pose: 'sit', seed: 317, name: 'Poet', say: ['I am reading after you. It is forty stanzas about the Six Pack dining hall. Be gentle.', 'Snaps mean yes. Silence means also yes, but quieter.'] });
+    K.npc(3.2 - 0.98 * 2 + 0.5, -26.26, { ry: PI / 2, y: 0.44, pose: 'sit', seed: 331 });
+    const POEMS = [
+      ['Ode to the 22 Illini', ['O 22, you come in threes or not at all,', 'a caravan of headlights down Green Street in the rain.', 'I ran for you. You saw me run.', 'You closed your doors like a book I had not finished.'], 'Snaps all round. Somebody in the back whispers: "too real."'],
+      ['Quad Squirrel, 4 p.m.', ['He holds my granola bar the way I hold my GPA:', 'with both hands, and no intention of sharing.', 'We regard each other across the diagonal walk.', 'Only one of us has a plan for winter.'], 'Snaps. The lecturer wipes away a tear, or possibly chalk.'],
+      ['Haiku for This Building', ['Footsteps overhead.', 'The third floor is locked tonight.', 'Who is turning pages?'], 'Nobody snaps. Somewhere below, a door closes by itself.'],
+    ];
+    let poem = 0, line = 0;
+    K.spot('english-poetry', 7.9, -20.3, 'Step up to the open mic', (g, s) => {
+      const [title, lines, end] = POEMS[poem];
+      toast(g, title, lines[line], 3600); snd(g, a => a.blip(660 - line * 40, 0.12, 'sine', 0.05));
+      line++; s.label = line < lines.length ? 'Read the next line' : 'Finish the poem';
+      if (line < lines.length) return;
+      line = 0; s.label = 'Read another poem';
+      const pi = poem, extra = pi === 2 ? clue(g, 'poem') : '';
+      after(2600, () => { toast(g, 'Open mic', end + extra, 6000); if (pi !== 2) for (let i = 0; i < 10; i++) after(i * 110 + Math.random() * 80, () => snd(g, a => a.blip(2300 + Math.random() * 900, 0.02, 'square', 0.04))); });
+      once(g, 'english-poem-' + poem, 5, 'Read at the open mic'); poem = (poem + 1) % POEMS.length;
+    }, { r: 1.0 });
+
+    // ---- the atrium rail: paper planes into the light well
+    const plane = new THREE.Mesh((() => { const c = new THREE.ConeGeometry(0.11, 0.36, 3); c.rotateX(PI / 2); c.scale(1, 0.22, 1); return c; })(), new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#555555', roughness: 0.8 }));
+    plane.visible = false; plane.name = 'paper-plane'; ik.root.add(plane);
+    const toKit = (x, y, z) => new THREE.Vector3(z - ZD, y, XD - x);
+    let fly = null;
+    const LAND = [[-5.9, -5.6, FB + 0.76, 'A perfect landing on a white table, right on top of somebody\'s problem set. They add it to the pile.'], [-4.6, -2.0, FB + 0.76, 'It lands in an open backpack. Its owner will find it in three weeks.'], [-5.2, 3.2, FB + 0.02, 'Nose first into the blue carpet. The design needs work; fold the wings wider.'], [-6.1, 1.6, FB + 0.76, 'It skids across a table and stops against a coffee cup. A thumbs-up from below.'], [-4.2, 6.6, FB + 0.5, 'A student catches it without looking up from their laptop. Legendary.']];
+    const atr = spotOf('english-atrium'); atr.label = 'Throw a paper plane into the atrium';
+    atr.onInteract = (g) => {
+      if (fly) return;
+      const L = LAND[Math.floor(Math.random() * LAND.length)];
+      fly = { t: 0, L, a: toKit(-5.3, 1.35, -9.4), b: toKit(L[0], L[2], L[1]), sw: (Math.random() - 0.5) * 3 }; plane.visible = true;
+      snd(g, a => a.blip(900, 0.08, 'sine', 0.04));
+      if (!FL('english-plane')) toast(g, 'The atrium', 'The Woman\'s Building was built round an open courtyard; it is roofed with steel trusses and glass now, and room 0025 is the study floor below. It is also the best paper-plane range on campus.', 6500);
+    };
+
+    // ---- the old pool: a dry lap (from the shallow-end steps to the deep-end wall and back), and who is waiting there
+    const ghost = new THREE.Group(), gm = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 0.78, 1.2), transparent: true, opacity: 0, depthWrite: false });
+    { const dress = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.36, 1.2, 14, 1, true), gm); dress.position.y = 0.6; const top = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8), gm); top.scale.set(1, 1.25, 0.75); top.position.y = 1.28;
+      const hd = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), gm); hd.position.y = 1.58; const cap = new THREE.Mesh(new THREE.SphereGeometry(0.125, 12, 6, 0, PI * 2, 0, PI * 0.5), gm); cap.position.y = 1.6; ghost.add(dress, top, hd, cap); }
+    { const p = toKit(-23.4, BY, 25.7); ghost.position.copy(p); } ghost.visible = false; ghost.name = 'english-ghost'; ik.root.add(ghost);
+    let lap = null;
+    K.spot('english-pool-lap', -13.7, 25.7, 'Swim a dry lap', (g) => {
+      if (lap) return;
+      lap = { t: 0, turned: false }; snd(g, a => { a.blip(880, 0.1, 'square', 0.08); });
+      toast(g, 'Dry lap', 'Take your mark . . . GO! Touch the deep-end wall and come back to the steps. Running is allowed; it is 1908 rules.', 4200);
+    }, { y: BY, r: 1.3 });
+    K.spot('english-rest', -25.4, 27.9, 'Leave the bathing cap by the pool', (g, s) => {
+      if (!IN) return;
+      const on = !FL('english-haunt'); IN.setFlag('english-haunt', on);
+      s.label = on ? 'Leave the bathing cap by the pool' : 'Pick the cap up again';
+      toast(g, 'The old pool', on ? 'You pick the cap up again. The pendant lamp shivers. She has noticed.' : 'You set the old wool cap on the tile at the deep end. The lamp steadies. The cold goes out of the room like a held breath let go. Pick it up again if you miss her.', 7000);
+      snd(g, a => on ? a.thud() : a.success());
+    }, { y: FB, r: 1.1, hidden: true });
+    // the ghost spots keep their words; seeing all three ends the story
+    for (const k of ['pool', 'stair', 'room']) {
+      const s = spotOf('english-ghost-' + k), f0 = s && s.onInteract; if (!s) continue;
+      s.onInteract = (g, sp, I3) => {
+        if (f0) f0(g, sp, I3);
+        if (!IN || FL('english-seen-' + k)) return;
+        IN.setFlag('english-seen-' + k, true); snd(g, a => a.blip(220, 0.5, 'sine', 0.06));
+        const n = ['pool', 'stair', 'room'].filter(q => FL('english-seen-' + q)).length;
+        if (n < 3) { after(900, () => toast(g, 'The legend', `${n} of 3 places. The air is a little colder than it was.`, 3600)); return; }
+        IN.setFlag('spot:english-rest', true);
+        after(5200, () => { toast(g, 'She only wanted to be noticed', 'Three places, three stories, and no record that any of it happened. On the pool deck, in the corner past the deep end, lies a small wool bathing cap that was not there before. You could leave it by the water.', 10000); give(g, 25, 'Followed the English Building legend'); snd(g, a => a.success()); });
+      };
+    }
+    const pv = new THREE.Vector3();
+    ik.onUpdate((dt, t, g, it) => {
+      if (!g || !it) return;
+      it.root.worldToLocal(pv.copy(g.player.pos));
+      const X = XD - pv.z, Z = pv.x + ZD, inPool = X > PX0 && X < PX1 && Z > PZ0 && Z < PZ1 && pv.y < -2;
+      // the figure in the deep end: there while you keep your distance, gone when you come close
+      const d = Math.hypot(X + 23.4, Z - 25.7), want = FL('english-haunt') && inPool ? Math.max(0, Math.min(1, (d - 2.4) / 2.5)) * 0.4 : 0;
+      gm.opacity += (want - gm.opacity) * Math.min(1, dt * 2.5); ghost.visible = gm.opacity > 0.01;
+      if (ghost.visible) { ghost.position.y = BY + 0.06 + Math.sin(t * 1.3) * 0.04; ghost.rotation.y = Math.sin(t * 0.5) * 0.3; }
+      if (lap) {
+        lap.t += dt;
+        if (!lap.turned && X < BX0 + 0.75 && inPool) { lap.turned = true; snd(g, a => a.blip(1320, 0.08, 'square', 0.08)); toast(g, 'Turn!', FL('english-haunt') ? 'Something cold brushes your ankle. Swim faster.' : 'Halfway. Back to the steps!', 2200); }
+        else if (lap.turned && X > -14.2) {
+          const s = lap.t, best = IN && IN.flags['english-lap-best']; lap = null;
+          if (IN && (!best || s < best)) IN.setFlag('english-lap-best', +s.toFixed(2));
+          toast(g, 'Dry lap: ' + s.toFixed(1) + ' s', (best && s >= best ? `Your best is still ${(+best).toFixed(1)} s. ` : 'A new personal best. ') + (s < 6.5 ? 'Varsity pace. The 1908 team would have taken you.' : s < 10 ? 'Respectable, for someone swimming in air.' : 'A leisurely length. The water would have helped.'), 6000);
+          snd(g, a => a.success()); once(g, 'english-lap', 10, 'Swam a dry lap of the old pool'); if (s < 6.5) once(g, 'english-lap-fast', 10, 'Varsity dry lap');
+        } else if (lap.t > 1.5 && pv.y > FB - 0.4) { lap = null; toast(g, 'Dry lap', 'You climbed out. Disqualified. Start again from the bottom of the steps.', 3600); }
+        else if (lap.t > 60) lap = null;
+      }
+      if (fly) {
+        fly.t += dt / 3.4; const u = Math.min(1, fly.t), e = u * u * (3 - 2 * u), side = Math.sin(u * PI * 2.2) * (1 - u) * 1.6 + fly.sw * Math.sin(u * PI) * 0.4;
+        const p = pv.copy(fly.a).lerp(fly.b, e); p.z += side; p.y += Math.sin(u * PI) * 0.9 * (1 - u);
+        plane.lookAt(p); plane.position.copy(p); plane.rotation.z += Math.sin(u * 20) * 0.1;
+        if (u >= 1) { const msg = fly.L[3]; fly = null; plane.visible = true; toast(g, 'Paper plane', msg, 5200); once(g, 'english-plane', 3, 'Paper plane in the atrium'); }
+      }
+    });
+    // ---- below ground the shared camera rig keeps itself above world y 0.3 (fine outdoors, wrong in a basement: it
+    //      would float over the ceiling and look down through it), so down here the camera is placed again after the
+    //      rig has run: same shoulder view, same march against the walls and ceiling of this interior
+    { let bc = 0, on = false;
+      ik.onUpdate((dt, t, g, it) => {
+        const rig = g && g.rig, P = g && g.player; if (!rig || !P || !it || !rig.headS || !rig.cam) return;
+        if (g.state !== 'play' || P.pos.y > -1.0) { on = false; return; }
+        const pitch = rig.pitch, yaw = rig.yaw, h = rig.headS, sh = rig.shS || 0, rx = Math.cos(yaw), rz = Math.sin(yaw);
+        const fx = Math.sin(yaw) * Math.cos(pitch), fy = -Math.sin(pitch), fz = -Math.cos(yaw) * Math.cos(pitch);
+        const want = Math.min(rig.targetDist || 3.2, rig.maxDist || 3.6); let d = want;
+        for (let s = 0.6; s <= want; s += 0.15) {
+          const x = h.x + rx * sh - fx * s, y = h.y - fy * s, z = h.z + rz * sh - fz * s;
+          if (it.coll.inside(x, z, y)) { d = Math.max(0.8, s - 0.4); break; }
+          if (y < P.pos.y + 0.25) { d = Math.max(0.8, s - 0.1); break; }
+        }
+        if (!on) { on = true; bc = Math.min(d, rig.cur || d); }
+        bc += (d - bc) * Math.min(1, dt * (d < bc ? 18 : 3));
+        rig.cam.position.set(h.x + rx * sh - fx * bc, Math.max(P.pos.y + 0.3, h.y - fy * bc), h.z + rz * sh - fz * bc);
+        rig.cam.lookAt(h.x + rx * sh + fx * 10, h.y - Math.sin(pitch) * 10, h.z + rz * sh + fz * 10);
+      });
+    }
+  }
 
   // ================================================================== atlas signs: pack, then lay the panels
   packAtlas();
