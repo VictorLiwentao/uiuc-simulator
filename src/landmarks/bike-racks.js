@@ -5,7 +5,8 @@
 //    number of rows across it; a node gives the spot and capacity (2 bikes per hoop), its rows lie parallel to the
 //    nearest wall (or path) and stack away from it. Parking inside a footprint (garages, covered halls) and the two
 //    shelters are left out, as are rows that still clashed after shifting (see below): 181 OSM sites remain,
-//    as 276 rows.
+//    as 274 rows. The 48-hoop OSM area west of Temple Hoyne Buell Hall is laid as the satellite shows it: two long
+//    rows on a concrete strip along the east edge of the lot, joined by a short walk to the path north of it.
 //  - Inferred (src 1, 33 buildings, 36 rows): campus buildings and halls with no mapped rack
 //    within 32 m get a row of 5-9 hoops beside their main entrance (the game's door for generic buildings, else the
 //    wall facing the nearest walk), 1.45 m out from the wall, never in front of the door:
@@ -57,7 +58,7 @@ const ROWS = [
   -8063,14540,-619,11,2,-8304,12535,-2097,7,2,-8294,12016,-2737,7,2,-9669,3487,-1571,4,67,-9693,674,3119,1,1,-9696,458,1552,1,1,1436,-8218,-1585,10,0,2525,-9406,1561,12,0,-959,-6722,3139,8,67,-9255,-6701,2269,3,1,
   -9984,-10642,354,3,1,-9764,-11457,-1580,1,1,-9766,-11657,-1582,1,1,-9764,-11887,-1582,1,1,-12497,-12365,-1259,1,1,-10956,17770,0,3,1,-10270,17150,-1584,7,2,-1028,2372,-6,4,0,-7652,5860,-4,4,1,-4608,-3164,-8,4,1,
   -2652,-2780,-1584,2,1,3047,-10159,1568,8,67,-2006,-11195,3123,8,67,-6723,-6859,3130,8,67,-441,-10158,1561,4,1,-8119,-10938,-10,8,67,4409,9397,1563,4,0,4942,7539,1558,8,67,6078,7522,-12,4,0,5967,7332,-9,8,67,
-  523,6514,-3130,4,67,-1812,6349,-5,10,0,-1131,5794,0,12,0,-1131,5820,0,12,0,-1131,5846,0,12,0,-1131,5872,0,12,0,-4393,3775,1565,4,0,-3282,3669,-20,4,0,-2525,2774,1552,4,0,-7943,1891,1565,6,67,
+  523,6514,-3130,4,67,-1812,6349,-5,10,0,-1186,5830,1571,24,0,-1160,5830,1571,24,0,-4393,3775,1565,4,0,-3282,3669,-20,4,0,-2525,2774,1552,4,0,-7943,1891,1565,6,67,
   -7962,1577,1564,8,67,-7336,1467,-1585,4,1,-1224,-7789,-1571,1,0,-573,-5337,0,8,0,507,-8830,-43,10,0,506,-8856,-43,10,0,484,-8896,-43,5,0,502,-8943,-43,10,0,-6707,6614,3127,4,0,13541,-5944,1564,9,67,
   -8079,3747,-8,4,1,1519,-868,-1586,4,0,1538,-224,-1571,4,0,2309,-320,1560,4,0,8282,-2830,3142,4,0,-12376,13863,1562,5,1,13924,-5266,-1571,4,67,13268,-5442,-11,1,1,12642,-5347,-1571,4,1,242,2721,-1571,12,0,
   -219,2709,1571,12,0,-217,3107,1571,12,0,241,3102,-1564,12,0,5137,3356,2394,12,0,5792,2949,-2419,13,0,4798,3351,3142,8,0,4798,3377,3142,8,0,2982,1883,-1574,8,0,5984,4213,-1930,5,0,2061,2250,-9,4,0,
@@ -88,6 +89,11 @@ const ROWS = [
   -2678,-4199,1555,4,21,-2775,-3874,1568,2,21,-2775,-3723,1568,2,21,-2774,-3456,1568,3,21,-2674,-3886,1568,1,21,-2673,-3591,1568,3,21,-1487,-2167,1559,2,21,-1357,-2154,1559,4,21,-1393,-4116,-1580,3,21,-1395,-4345,-1580,3,21,
   -1514,-4136,-1580,2,21,-1519,-4326,-1580,3,21,-1358,-3435,-1591,1,21,-1362,-3620,-1591,3,21,-1482,-3139,1552,1,21,-1472,-2669,1604,3,21,-1369,-2857,1604,3,21,-1375,-3798,-1641,3,21,-1495,-3787,-1641,2,21,-1474,-2522,1562,2,21,
   -1377,-2526,1562,3,21,
+];
+// concrete aprons and link walks under or beside rows: x0, x1, z0, z1 (metres)
+const APRONS = [
+  [-120.1, -114.5, 571.3, 594.8],   // the strip under the two rows west of Buell Hall
+  [-114.6, -112.4, 563.0, 571.4],   // its walk north to the path from the lot
 ];
 
 const SPACING = [0.9, 0.95, 0.9, 0.4];
@@ -418,6 +424,8 @@ export function build(kit) {
       }
     }
   }
+  // (cut into ~2 m segments: every vertex is lifted by the terrain under it, so a long slab follows the ground)
+  for (const [x0, x1, z0, z1] of APRONS) pads.push(new THREE.BoxGeometry(x1 - x0, 0.07, z1 - z0, Math.ceil((x1 - x0) / 2), 1, Math.ceil((z1 - z0) / 2)).translate((x0 + x1) / 2, -0.015, (z0 + z1) / 2));
   if (pads.length) { const pm = kit.merge(pads, mats.pad, { shadow: false }); pm.name = 'bike-rack-pads'; object.add(pm); }
 
   // ---------------------------------------------------------------- instanced layers, packed around the camera

@@ -30,6 +30,8 @@
 import { makeFacadeKit } from './facade-kit.js';
 import { makeParts } from './urbana-east-parts.js';
 import { parkedCars } from './car-kit.js';
+import { playYard } from './play-yard.js';
+import { makeDecals } from './ground-decal.js';
 
 const HOUSES = ['w406509765', 'w402039739', 'w406509763', 'r18933808', 'w406509766', 'w175621712', 'w387284196', 'w387284200', 'w175628240'];
 const SPECIAL = ['w137480117', 'w713544481', 'w1172331580', 'r19645296', 'w175621720', 'w175628227', 'r8636142', 'w175621724', 'w643166264', 'w175621688',
@@ -84,6 +86,7 @@ export function build(kit) {
   const group = F.finish(); const t2 = now();
   const pc = parkedCars(kit, cars, { seed: 29, collide: false });
   if (pc) group.add(pc.mesh);
+  if (ecdl.ground) { group.add(ecdl.ground); ecdl.ground = null; }
   if (dbgOn) {
     dbg.total = Math.round(cnt()); dbg.shopF = G.nShopF || 0; dbg.trees = G.nTree; dbg.shrubs = G.nShrub; dbg.cars = cars.length;
     dbg.msBuild = Math.round(t1 - t0); dbg.msFinish = Math.round(now() - t1); dbg.msMerge = Math.round(t2 - t1);
@@ -1167,33 +1170,22 @@ function ecdl(F, G, C, kit) {
     door: { style: 'gable', sign: ['EARLY CHILD', 'DEVELOPMENT LAB'] }, roofP: C.seamGn,
   });
   if (!ctx) return;
-  // a fenced playground on the lawn behind (away from Nevada): rubber surface, climbing frame, slide, swings
-  const okAt = (fr, u, d) => { const q = fr.P(u, 0, d), [wx, wz] = F.W(q[0], q[2]); return G.roadDist(wx, wz, 0, 8) > 0.8 && G.bldDist(wx, wz) > 1.0; };
-  let fr = null, u0 = 0, u1 = 0; const d0 = -2.5, d1 = -12;
-  for (const e of ctx.edges.filter(q => q.L > 14).sort((a, b) => G.frontDist(b, 2) - G.frontDist(a, 2))) {
-    const a = e.L * 0.5 - 7, b = e.L * 0.5 + 7;
-    if ([[a, d0 - 0.5], [b, d0 - 0.5], [a, d1], [b, d1], [(a + b) / 2, (d0 + d1) / 2]].every(([u, d]) => okAt(e.fr, u, d))) { fr = e.fr; u0 = a; u1 = b; break; }
-  }
-  if (!fr) return;
-  G.pad(F.P('stone', '#5f7a55'), fr, u0, u1, d0, d1, 0.035);
-  const fp = (u, d) => fr.P(u, 0, d);
-  // fence posts and rails
-  const pts = [[u0, d0], [u0, d1], [u1, d1], [u1, d0]];
-  for (let i = 0; i < 3; i++) { const a = fp(...pts[i]), b = fp(...pts[i + 1]); F.beam(C.dark, [a[0], 1.15, a[2]], [b[0], 1.15, b[2]], 0.05, 0.05); F.beam(C.dark, [a[0], 0.15, a[2]], [b[0], 0.15, b[2]], 0.04, 0.04); const L = Math.hypot(b[0] - a[0], b[2] - a[2]); for (let t = 0; t <= L; t += 2.4) { const x = a[0] + (b[0] - a[0]) * t / L, z = a[2] + (b[2] - a[2]) * t / L; F.cyl(C.dark, 0.035, 0.035, 1.2, x, 0, z, 5); } const m = [(a[0] + b[0]) / 2, (a[2] + b[2]) / 2]; G.col(m[0], m[1], (b[0] - a[0]) / L, (b[2] - a[2]) / L, L, 0.1, 1.2); }
-  // climbing frame with a slide
-  const um = (u0 + u1) / 2, dm = (d0 + d1) / 2;
-  G.fb(C.playB, fr, um - 1.2, um + 1.2, 1.4, 1.55, dm - 1.2, dm + 1.2);
-  for (const [a, b] of [[-1.1, -1.1], [1.1, -1.1], [-1.1, 1.1], [1.1, 1.1]]) G.fb(C.play, fr, um + a - 0.06, um + a + 0.06, 0, 2.6, dm + b - 0.06, dm + b + 0.06);
-  F.quad(C.playR, fr.P(um + 1.2, 1.5, dm - 0.4), fr.P(um + 1.2, 1.5, dm + 0.4), fr.P(um + 3.6, 0.3, dm + 0.4), fr.P(um + 3.6, 0.3, dm - 0.4), [0, 1, 0]);
-  F.quad(C.playR, fr.P(um - 1.2, 2.6, dm - 1.2), fr.P(um + 1.2, 2.6, dm - 1.2), fr.P(um + 1.2, 3.3, dm), fr.P(um - 1.2, 3.3, dm), [0, 1, 0]);
-  F.quad(C.playR, fr.P(um + 1.2, 2.6, dm + 1.2), fr.P(um - 1.2, 2.6, dm + 1.2), fr.P(um - 1.2, 3.3, dm), fr.P(um + 1.2, 3.3, dm), [0, 1, 0]);
-  { const q = fr.P(um, 0, dm); G.col(q[0], q[2], fr.d[0], fr.d[2], 2.6, 2.6, 2.6); }
-  // swing set
-  const su = um - (u1 - u0) * 0.3;
-  for (const s of [-1.8, 1.8]) { F.beam(C.playB, fr.P(su + s, 0, dm - 1.0), fr.P(su + s, 2.4, dm), 0.08, 0.08); F.beam(C.playB, fr.P(su + s, 0, dm + 1.0), fr.P(su + s, 2.4, dm), 0.08, 0.08); }
-  F.beam(C.playB, fr.P(su - 1.9, 2.4, dm), fr.P(su + 1.9, 2.4, dm), 0.1, 0.1);
-  for (const s of [-0.8, 0.8]) { F.beam(C.dark, fr.P(su + s - 0.2, 2.4, dm), fr.P(su + s - 0.2, 0.55, dm), 0.02, 0.02); F.beam(C.dark, fr.P(su + s + 0.2, 2.4, dm), fr.P(su + s + 0.2, 0.55, dm), 0.02, 0.02); G.fb(C.black, fr, su + s - 0.25, su + s + 0.25, 0.5, 0.56, dm - 0.12, dm + 0.12); }
-  { const q = fr.P(su, 0, dm); G.col(q[0], q[2], fr.d[0], fr.d[2], 4, 2, 2.4); }
+  // the whole fenced yard behind (OSM playground w1374456686, satellite): a picket fence closing on the building, rubber
+  // pads under a play tower and a swing frame, a sandbox under a shade sail, and the looping trike path on the lawn
+  const D = makeDecals(kit);
+  playYard(F, kit, D, {
+    fence: [[[518.2, 211.7], [499.6, 211.8], [499.7, 224.4], [519.2, 242.2], [553.2, 241.7], [561.7, 235.1], [561.8, 222.2]]],
+    gates: [[536.0, 241.95], [509.0, 211.75]],
+    turf: [[518.1, 222.1], [518.2, 211.7], [499.6, 211.8], [499.7, 224.4], [519.2, 242.2], [553.2, 241.7], [561.7, 235.1], [561.8, 222.2]],
+    pads: [[[521.0, 225.4], [534.4, 225.4], [534.4, 237.6], [521.0, 237.6]], [[507.2, 219.4], [514.8, 219.4], [514.8, 224.6], [507.2, 224.6]]],
+    loop: { cx: 547.5, cz: 231.8, rx: 9.5, rz: 4.6 },
+    items: [
+      { k: 'tower', x: 527.8, z: 231.4, r: 0 }, { k: 'swing', x: 511.0, z: 222.0, r: 0 },
+      { k: 'sandbox', x: 515.0, z: 230.6 }, { k: 'sail', x: 515.2, z: 230.4, r: 0.2 },
+      { k: 'spring', x: 522.6, z: 236.4, r: 0.3, c: 'red' }, { k: 'bench', x: 540.0, z: 224.0, r: 0 },
+    ],
+  });
+  ecdl.ground = D.mesh('ecdl-yard-ground');
 }
 
 // ================================================================================== Yugo Urbana Illinois
