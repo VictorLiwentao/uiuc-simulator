@@ -5,6 +5,7 @@ import { U, fogify } from '../env.js';
 import { Collision } from '../collision.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { landmarkMaterial } from '../materials.js';
+import { GLSL_TEX, texUniforms } from '../textures.js';
 
 const ringOf = (flat) => { const r = []; for (let i = 0; i < flat.length; i += 2) r.push([flat[i] / 10, flat[i + 1] / 10]); return r; };
 function bbox(poly) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); } return { x0, x1, z0, z1 }; }
@@ -26,25 +27,43 @@ function cornTexture() {
   g.fillStyle = '#c9a65c'; g.beginPath(); g.ellipse(76, 260, 9, 30, 0.3, 0, 6.28); g.fill();
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-export function buildCorn(game) {
-  const p = game.world.places.find(q => q.n === 'Morrow Plots'); if (!p || !p.poly) return null;
-  const poly = ringOf(p.poly);
-  const inner = poly; const b = bbox(inner);
-  const pts = [];
-  // rows run north-south, 0.76 m apart; plants every 0.3 m (thinned for the budget)
-  for (let x = b.x0 + 0.5; x < b.x1; x += 0.76) for (let z = b.z0 + 0.4; z < b.z1; z += 0.42) {
-    const jx = x + (Math.random() - 0.5) * 0.08, jz = z + (Math.random() - 0.5) * 0.15;
-    if (Collision.pip(jx, jz, inner)) pts.push([jx, jz]);
+// The Morrow Plots (round 15: laid out as they are, instead of one uniform field). Three plots survive, stacked north
+// to south inside a lawn border (the satellite view, Esri World Imagery: the cultivated block is about 44 x 72 m in the
+// west part of the fenced lawn, its north two thirds standing corn in late September, the south third darker):
+// Plot 3 to the north, continuous corn since 1876; Plot 4 in the middle, corn and soybeans in rotation (corn this
+// year); Plot 5 to the south, the three-year rotation (soybeans this year). Each plot is split into subplots for its
+// fertility treatments (the University's Morrow Plots pages: each plot quartered and halved; untreated, manured,
+// fertilised), so the crop stands at different heights and colours from subplot to subplot, with mown grass alleys
+// between the plots and narrow grass paths between the subplots. The exact subplot grid is inferred.
+function soyTexture() {
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128; const g = cv.getContext('2d');
+  g.clearRect(0, 0, 128, 128);
+  let h = 7; const r = () => (h = (h * 16807) % 2147483647) / 2147483647;
+  g.strokeStyle = '#7a6236'; g.lineWidth = 2;
+  for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(64, 128); g.quadraticCurveTo(64 + (i - 2) * 10, 80, 40 + i * 12, 30 + r() * 30); g.stroke(); }
+  // turning leaves (gold, tan, a few late green) and hairy brown pods
+  const LEAF = ['#c9a74a', '#b8913a', '#d4b65c', '#a7863a', '#9a9a48', '#c0a050'];
+  for (let i = 0; i < 70; i++) {
+    const x = 18 + r() * 92, y = 14 + r() * 92 * (0.4 + 0.6 * (Math.abs(x - 64) / 46 < 0.8 ? 1 : 0.7));
+    g.fillStyle = LEAF[Math.floor(r() * LEAF.length)]; g.beginPath(); g.ellipse(x, y, 5 + r() * 4, 3 + r() * 3, r() * 3, 0, 6.28); g.fill();
   }
-  const plane = new THREE.PlaneGeometry(0.9, 2.5, 1, 3); plane.translate(0, 1.25, 0);
-  const cross = plane.clone().rotateY(Math.PI / 2);
+  g.fillStyle = '#6e5430'; for (let i = 0; i < 26; i++) { const x = 34 + r() * 60, y = 40 + r() * 70; g.beginPath(); g.ellipse(x, y, 1.6, 4, r() * 3, 0, 6.28); g.fill(); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function crossPlanes(w, hgt, segY) {
+  const plane = new THREE.PlaneGeometry(w, hgt, 1, segY); plane.translate(0, hgt / 2, 0);
+  const merged = [plane, plane.clone().rotateY(Math.PI / 2)].map(g => g.toNonIndexed());
   const geo = new THREE.BufferGeometry();
-  const merged = [plane, cross].map(g => g.toNonIndexed());
-  const pos = new Float32Array(merged.reduce((a, g) => a + g.attributes.position.array.length, 0)); let o = 0; for (const g of merged) { pos.set(g.attributes.position.array, o); o += g.attributes.position.array.length; }
-  const uv = new Float32Array(merged.reduce((a, g) => a + g.attributes.uv.array.length, 0)); o = 0; for (const g of merged) { uv.set(g.attributes.uv.array, o); o += g.attributes.uv.array.length; }
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  const nrm = new Float32Array(pos.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1; geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
-  const mat = fogify(new THREE.MeshStandardMaterial({ map: cornTexture(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }), (shader) => {
+  for (const [name, k] of [['position', 3], ['uv', 2]]) {
+    const a = new Float32Array(merged.reduce((n, g) => n + g.attributes[name].array.length, 0)); let o = 0;
+    for (const g of merged) { a.set(g.attributes[name].array, o); o += g.attributes[name].array.length; }
+    geo.setAttribute(name, new THREE.BufferAttribute(a, k));
+  }
+  const nrm = new Float32Array(geo.attributes.position.array.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1; geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  return geo;
+}
+function swayMaterial(map) {   // (one program for both crops: the sway grows with height, so the beans barely move)
+  return fogify(new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }), (shader) => {
     shader.uniforms.uTime = U.uTime;
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -53,22 +72,132 @@ export function buildCorn(game) {
         transformed.x += sin(uTime * 1.7 + ip.x * 0.4 + ip.z * 0.3) * 0.06 * h * h;
         #endif`);
   });
-  const m = new THREE.InstancedMesh(geo, mat, pts.length);
-  const ob = new THREE.Object3D();
-  pts.forEach(([x, z], i) => { ob.position.set(x, 0, z); ob.rotation.y = Math.random() * 6.28; ob.scale.set(1, 0.85 + Math.random() * 0.3, 1); ob.updateMatrix(); m.setMatrixAt(i, ob.matrix); });
+}
+export function buildCorn(game) {
+  const p = game.world.places.find(q => q.n === 'Morrow Plots'); if (!p || !p.poly) return null;
+  const poly = ringOf(p.poly);
+  const b = bbox(poly);
+  let hs = 1876; const rnd = () => (hs = (hs * 16807) % 2147483647) / 2147483647;
+  // the cultivated block (west part of the fenced lawn, a lawn border all round), three plots with alleys between
+  const C = { x0: b.x0 + 4.3, x1: Math.min(b.x1 - 4, b.x0 + 48.3), z0: b.z0 + 7.7, z1: b.z1 - 1.6 };
+  const ALLEY = 2.2, PATH = 0.9, NCOL = 4;
+  const plotH = (C.z1 - C.z0 - 2 * ALLEY) / 3, colW = (C.x1 - C.x0 - (NCOL - 1) * PATH) / NCOL;
+  // per plot: crop and, per subplot (north half then south half, west to east), height and tint (1 = a well-fed stand)
+  const PLOTS = [
+    { crop: 'corn', h: [[0.6, 1.0, 0.92, 1.04], [0.66, 0.98, 1.06, 0.88]] },     // Plot 3: continuous corn
+    { crop: 'corn', h: [[0.78, 1.06, 0.95, 1.0], [0.72, 0.9, 1.08, 1.02]] },     // Plot 4: corn after soybeans
+    { crop: 'soy', h: [[0.8, 1.0, 1.1, 0.95], [0.85, 1.05, 0.9, 1.0]] },         // Plot 5: soybeans this year
+  ];
+  const subs = [];
+  PLOTS.forEach((pl, k) => {
+    const pz0 = C.z0 + k * (plotH + ALLEY), halfH = (plotH - PATH) / 2;
+    for (let row = 0; row < 2; row++) for (let col = 0; col < NCOL; col++) {
+      const x0 = C.x0 + col * (colW + PATH), z0 = pz0 + row * (halfH + PATH);
+      subs.push({ x0, x1: x0 + colW, z0, z1: z0 + halfH, crop: pl.crop, h: pl.h[row][col] });
+    }
+  });
+  const cornPts = [], soyPts = [];
+  for (const sp of subs) {
+    const thin = sp.h < 0.75 ? 0.82 : 1;                    // the starved subplots stand thinner as well as shorter
+    if (sp.crop === 'corn') {
+      // rows run north-south, 0.76 m apart; plants every 0.3 m (thinned for the budget)
+      for (let x = sp.x0 + 0.38; x < sp.x1 - 0.2; x += 0.76) for (let z = sp.z0 + 0.3; z < sp.z1 - 0.2; z += 0.42) {
+        if (rnd() > thin) continue;
+        cornPts.push([x + (rnd() - 0.5) * 0.08, z + (rnd() - 0.5) * 0.15, sp.h]);
+      }
+    } else {
+      for (let x = sp.x0 + 0.38; x < sp.x1 - 0.2; x += 0.76) for (let z = sp.z0 + 0.25; z < sp.z1 - 0.2; z += 0.36) soyPts.push([x + (rnd() - 0.5) * 0.1, z + (rnd() - 0.5) * 0.12, sp.h]);
+    }
+  }
+  const ob = new THREE.Object3D(), col = new THREE.Color();
+  // corn: the same plant as before; height and a little colour per subplot (starved stands paler and yellower)
+  const m = new THREE.InstancedMesh(crossPlanes(0.9, 2.5, 3), swayMaterial(cornTexture()), cornPts.length);
+  cornPts.forEach(([x, z, h], i) => {
+    ob.position.set(x, 0, z); ob.rotation.y = rnd() * 6.28; const sy = h * (0.88 + rnd() * 0.24); ob.scale.set(0.85 + 0.15 * h, sy, 0.85 + 0.15 * h); ob.updateMatrix(); m.setMatrixAt(i, ob.matrix);
+    const pale = Math.max(0, Math.min(1, (1.0 - h) * 2.4));
+    m.setColorAt(i, col.setRGB(1.0 + 0.06 * pale, 1.0 - 0.02 * pale, 1.0 - 0.28 * pale).multiplyScalar(0.96 + rnd() * 0.08));
+  });
   m.castShadow = true; m.receiveShadow = true; m.computeBoundingSphere(); m.name = 'corn';
   game.scene.add(m);
-  // low rail fence and a historic marker on the outline
-  const fenceM = fogify(new THREE.MeshStandardMaterial({ color: '#2a2b2d', roughness: 0.6, metalness: 0.5 }));
-  const parts = [];
+  // soybeans: knee-high bushes turning gold
+  if (soyPts.length) {
+    const sm = new THREE.InstancedMesh(crossPlanes(0.8, 0.85, 1), swayMaterial(soyTexture()), soyPts.length);
+    soyPts.forEach(([x, z, h], i) => { ob.position.set(x, 0, z); ob.rotation.y = rnd() * 6.28; ob.scale.set(1, h * (0.85 + rnd() * 0.3), 1); ob.updateMatrix(); sm.setMatrixAt(i, ob.matrix);
+      sm.setColorAt(i, col.setRGB(1, 1, 1).multiplyScalar(0.9 + rnd() * 0.15)); });
+    sm.castShadow = true; sm.receiveShadow = true; sm.computeBoundingSphere(); sm.name = 'soybeans';
+    game.scene.add(sm);
+  }
+  // the ground: mown grass on the border, the alleys and the paths; tilled soil a shade apart per subplot; and the low
+  // rail fence on the outline: one vertex-coloured mesh (flat pieces at most 4 m across, so they follow the land)
+  const P = [], N = [], Cc = [];
+  const rgb = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
+  const flat = (x0, z0, x1, z1, y, c) => {
+    const nx = Math.max(1, Math.ceil((x1 - x0) / 4)), nz = Math.max(1, Math.ceil((z1 - z0) / 4));
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      const a0 = x0 + (x1 - x0) * i / nx, a1 = x0 + (x1 - x0) * (i + 1) / nx, b0 = z0 + (z1 - z0) * j / nz, b1 = z0 + (z1 - z0) * (j + 1) / nz;
+      for (const [x, z] of [[a0, b0], [a0, b1], [a1, b1], [a0, b0], [a1, b1], [a1, b0]]) { P.push(x, y, z); N.push(0, 1, 0); Cc.push(...c); }
+    }
+  };
+  const GR = rgb('#789a45');   // the map's lawn green (the shader cools it as the ground's lawns are)
+  // grass: the border round the block, the alleys between plots, the paths between subplots
+  flat(b.x0, b.z0, b.x1, C.z0, 0.03, GR); flat(b.x0, C.z1, b.x1, b.z1, 0.03, GR);
+  flat(b.x0, C.z0, C.x0, C.z1, 0.03, GR); flat(C.x1, C.z0, b.x1, C.z1, 0.03, GR);
+  for (let k = 1; k < 3; k++) { const z = C.z0 + k * plotH + (k - 1) * ALLEY; flat(C.x0, z, C.x1, z + ALLEY, 0.03, GR); }
+  for (let k = 0; k < 3; k++) {
+    const pz0 = C.z0 + k * (plotH + ALLEY), halfH = (plotH - PATH) / 2;
+    flat(C.x0, pz0 + halfH, C.x1, pz0 + halfH + PATH, 0.03, mul3(GR, 1.06));
+    for (let c = 1; c < NCOL; c++) { const x = C.x0 + c * colW + (c - 1) * PATH; flat(x, pz0, x + PATH, pz0 + halfH, 0.03, mul3(GR, 1.06)); flat(x, pz0 + halfH + PATH, x + PATH, pz0 + plotH, 0.03, mul3(GR, 1.06)); }
+  }
+  // under the corn the ground is strewn with dry leaves (tan from the air, paler under the starved stands); under the
+  // soybeans it is dark tilled soil, as in the satellite view
+  const LITTER = [rgb('#7a6646'), rgb('#857050'), rgb('#6e5b3e')], SOIL = [rgb('#4a3b28'), rgb('#54432e'), rgb('#433524')];
+  for (const sp of subs) {
+    const c = sp.crop === 'soy' ? SOIL[Math.floor(rnd() * 3)] : mul3(LITTER[Math.floor(rnd() * 3)], 1 + 0.25 * Math.max(0, 0.9 - sp.h));
+    flat(sp.x0, sp.z0, sp.x1, sp.z1, 0.02, c);
+  }
+  // low rail fence and posts on the outline
+  const STEEL = rgb('#2a2b2d');
+  const addGeo = (g) => { g = g.toNonIndexed(); const a = g.attributes.position.array, nn = g.attributes.normal.array; for (let i = 0; i < a.length; i += 3) { P.push(a[i], a[i + 1], a[i + 2]); N.push(nn[i], nn[i + 1], nn[i + 2]); Cc.push(...STEEL); } };
   for (let i = 0; i < poly.length; i++) {
     const a = poly[i], c = poly[(i + 1) % poly.length]; const L = Math.hypot(c[0] - a[0], c[1] - a[1]); const ang = Math.atan2(c[0] - a[0], c[1] - a[1]);
-    const rail = new THREE.BoxGeometry(0.04, 0.04, L).rotateY(ang); rail.translate((a[0] + c[0]) / 2, 0.75, (a[1] + c[1]) / 2); parts.push(rail);
-    for (let s = 0; s < L; s += 3) { const post = new THREE.BoxGeometry(0.06, 0.8, 0.06); post.translate(a[0] + (c[0] - a[0]) * s / L, 0.4, a[1] + (c[1] - a[1]) * s / L); parts.push(post); }
+    addGeo(new THREE.BoxGeometry(0.04, 0.04, L).rotateY(ang).translate((a[0] + c[0]) / 2, 0.75, (a[1] + c[1]) / 2));
+    for (let s = 0; s < L; s += 3) addGeo(new THREE.BoxGeometry(0.06, 0.8, 0.06).translate(a[0] + (c[0] - a[0]) * s / L, 0.4, a[1] + (c[1] - a[1]) * s / L));
   }
-  const fence = new THREE.Mesh(mergeGeometries(parts.map(g => g.toNonIndexed())), fenceM); fence.castShadow = true; fence.name = 'morrow-fence';
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3));
+  g.computeBoundingSphere();
+  const fence = new THREE.Mesh(g, plotMaterial()); fence.receiveShadow = true; fence.castShadow = false; fence.name = 'morrow-fence';
   game.scene.add(fence);
   return { poly, mesh: m };
+}
+const mul3 = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+// vertex-coloured, mottled in world space: mown grass shows fine blades and clumps, the tilled soil clods and furrows
+// along the rows, the steel stays plain
+function plotMaterial() {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0, vertexColors: true });
+  return fogify(m, (shader) => {
+    shader.uniforms.uNoise = U.uNoise; texUniforms(shader);
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMW;')
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\n vMW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform sampler2D uNoise; varying vec3 vMW;
+        float pnz(vec2 p){ return texture2D(uNoise, p / 256.0).r; }
+        ${GLSL_TEX}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 dc = diffuseColor.rgb;
+        if (vMW.y < 0.2) {
+          float green = smoothstep(0.02, 0.08, dc.g - max(dc.r, dc.b));
+          float big = pnz(vMW.xz * 0.4), fine = pnz(vMW.xz * 11.0), mid = pnz(vMW.xz * 2.3 + 17.0);
+          vec3 lawn = dc * (0.78 + 0.4 * big) * (0.82 + 0.34 * fine);
+          lawn = mix(lawn, lawn * vec3(1.12, 1.05, 0.8), smoothstep(0.6, 0.9, mid) * 0.45) * vec3(0.86, 0.94, 0.9);
+          float near = uTexOn * (1.0 - smoothstep(60.0, 160.0, length(vMW.xz - cameraPosition.xz)));
+          if (near > 0.001) lawn *= mix(vec3(1.0), texDetail(vMW.xz, 6), near);   // the ground's photo lawn up close
+          float furrow = 0.82 + 0.18 * smoothstep(0.15, 0.5, abs(fract(vMW.x / 0.76) - 0.5));
+          vec3 soil = dc * furrow * (0.85 + 0.3 * pnz(vMW.xz * 6.0)) * (0.9 + 0.2 * big);
+          diffuseColor.rgb = mix(soil, lawn, green);
+        }`);
+  });
 }
 
 // ------------------------------------------------------------------------------------------- koi
