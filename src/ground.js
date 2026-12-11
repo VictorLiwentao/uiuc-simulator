@@ -886,6 +886,16 @@ function buildRoads(world, scene, TR) {
     }
     return seg ? null : false;
   };
+  const onCarriageway = (x, z) => onCarriage(x, z);
+  // inside a street's kerbs (cls 0-1), 0.25 m in from the kerb face: a service drive's asphalt stops there, so its paler
+  // surface does not lie over the street's intersection as a patch (it still covers the kerb at its mouth)
+  const onStreet = (x, z) => {
+    for (const [sx, sz, ex, ez, shw] of sgrid.get(Math.floor(x / SC) * 65536 + Math.floor(z / SC)) || []) {
+      const dx = ex - sx, dz = ez - sz, l2 = dx * dx + dz * dz || 1e-9, t = Math.max(0, Math.min(1, ((x - sx) * dx + (z - sz) * dz) / l2)), r = shw - 0.25;
+      const qx = x - sx - dx * t, qz = z - sz - dz * t; if (r > 0 && qx * qx + qz * qz < r * r) return true;
+    }
+    return false;
+  };
   // a path piece that crosses the street it is on (rather than running along it)
   const crossesIt = (pts) => {
     const a = pts[0], b = pts[pts.length - 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1e-9;
@@ -894,7 +904,7 @@ function buildRoads(world, scene, TR) {
     return Math.abs(dx * ux + dz * uz) / (l * ul) < 0.6 && l < sg[4] * 2 + 6;
   };
   // [[a0, a1, on]] stretches of a polyline (metres along it) on and off the carriageways, sampled every 0.2 m
-  const carriageRuns = (P) => {
+  const carriageRuns = (P, onCarriage = onCarriageway) => {
     const out = []; let cum = 0, cur = null;
     for (let i = 1; i < P.length; i++) {
       const [ax, az] = P[i - 1], [bx, bz] = P[i], L = Math.hypot(bx - ax, bz - az); if (L < 1e-3) continue;
@@ -978,6 +988,13 @@ function buildRoads(world, scene, TR) {
         const pts = densify(TR, subLine(raw, a0, a1)); if (pts.length < 2) continue;
         if (on && crossesIt(pts)) ribbon(c, pts, hw, 8, LIFT[8], TR, [-1, 0, 3]);
         else ribbon(c, pts, hw, 5, LIFT[cls], TR, NO_LANE);
+      }
+      continue;
+    }
+    if (cls === 2) {   // a service drive: only where it is off the streets
+      for (const [a0, a1, on] of carriageRuns(raw, onStreet)) {
+        if (on || a1 - a0 < 0.3) continue;
+        const pts = densify(TR, subLine(raw, a0, a1)); if (pts.length >= 2) ribbon(c, pts, hw, k, LIFT[cls], TR, NO_LANE);
       }
       continue;
     }
