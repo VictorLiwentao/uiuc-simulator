@@ -13,6 +13,7 @@ import { initialQuality, AutoScaler, PRESETS } from './quality.js';
 import { setPeopleQuality, peopleIndex } from './avatars.js';
 import { SPAWN, isTouch, params, proj, unproj } from './config.js';
 import { bakeRoofMap } from './roofmap.js';
+import { fillHeights } from './solids.js';
 import { buildProps } from './props.js';
 import { HUD } from './hud.js';
 import { Activities } from './activities.js';
@@ -70,10 +71,11 @@ function releaseLandmarkArrays(list, T, roofs = false) {
   }
 }
 
-// The same for the plain city (building chunks keep positions for the roof rays; roads and paved areas are never read).
+// The same for the plain city: building chunks hold their positions and index until their roofs are baked too (then
+// nothing reads them); roads and paved areas are never read.
 function releaseCityArrays(scene, T) {
-  const list = ['buildings', 'roads', 'areas'].map(n => ({ object: scene.getObjectByName(n) }));
-  releaseLandmarkArrays(list, T);
+  releaseLandmarkArrays([{ object: scene.getObjectByName('buildings') }], T, true);
+  releaseLandmarkArrays(['roads', 'areas'].map(n => ({ object: scene.getObjectByName(n) })), T);
 }
 // Canvas-drawn textures (signs, facades, atlases) keep their full-size canvas in memory after it is on the GPU: ~100 MB on
 // a busy campus, enough to push a phone's browser over its limit (iOS then kills the page and reloads it). Upload them
@@ -213,12 +215,21 @@ async function boot() {
   // the GPU, drop its CPU copy of everything but positions and the index (still used by the roof-height rays). ~250 MB
   // less JS memory, which phones need. (A lost GL context reloads the page, so nothing has to be re-uploaded.)
   if (!params.has('keepcpu')) { releaseLandmarkArrays(landmarks.list, THREE, true); releaseCityArrays(scene, THREE); }
-  // bake the landmarks' roof heights (this first draw also puts their meshes on the GPU), then let their triangles go
+  // bake the landmarks' roof heights (this first draw also puts their meshes on the GPU), then the plain city's, and keep
+  // every footprint's drawn roof (solids.js) for the board, the Illini Suit, the cannon and the camera. Then nothing reads
+  // the triangles any more: let them go.
   setLoad(0.975, 'Measuring the rooftops…'); await yieldFrame();
   try {
     const lm = landmarks.list.map(l => l.object).filter(Boolean);
     const roof = params.has('roofrays') ? null : bakeRoofMap(renderer, scene, lm, player.landmarkRayTargets());
-    if (roof) { player.useRoofMap(roof); game.roof = roof; held.drop = true; for (const a of held.list) dropArray.call(a); }
+    if (roof) { player.useRoofMap(roof); game.roof = roof; }
+    const bg = scene.getObjectByName('buildings');
+    const city = roof && bg ? bakeRoofMap(renderer, scene, [bg], player.cityRayTargets()) : null;
+    if (roof && city) {
+      const hidden = new Set(hiddenIds);
+      game.solidBytes = fillHeights(buildings.records, r => (hidden.has(r.id) ? roof : city));
+      player.noRays = true; held.drop = true; for (const a of held.list) dropArray.call(a);
+    }
   } catch (e) { console.warn('roof map skipped', e); }
   held.list.length = 0;
   if (scaler.attach(game)) resize();

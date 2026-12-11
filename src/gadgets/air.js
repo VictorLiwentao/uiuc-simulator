@@ -108,7 +108,7 @@ export class Air {
   // the roof (or the ground, 0) under a point; the drawn roof shape refines a block's flat top where it can
   floorAt(x, z, feet) {
     const [h, b] = this.sky.floor(x, z, feet, 0.7);
-    if (b) { const P = this.P; const s = P.surfaceAt ? P.surfaceAt(x, z) : null; if (s !== null && s > h - 0.3 && s < h + 6 && s <= feet + 0.7) return [s, b]; }
+    if (b && !b.hf) { const P = this.P; const s = P.surfaceAt ? P.surfaceAt(x, z) : null; if (s !== null && s > h - 0.3 && s < h + 6 && s <= feet + 0.7) return [s, b]; }
     return [h, b];
   }
   // ------------------------------------------------------------------ entry points
@@ -284,6 +284,7 @@ export class Air {
       if (feet < 3.2) { const c = this.g.collision.resolve(this.com.x, this.com.z, 0.34, Math.max(0, feet)); if (c[2]) { this.com.x = c[0]; this.com.z = c[1]; } }
       const [fl, b] = this.floorAt(this.com.x, this.com.z, feet);
       if (feet <= fl && v.y <= 0.01) { this.com.y = fl + COM; land = [fl, b]; break; }
+      if (feet < fl) this.com.y = fl + COM;   // rising into a sloped roof: ride up over it
       if (this.com.y > 420) { this.com.y = 420; if (v.y > 0) v.y = 0; }
     }
     return { land, wall };
@@ -411,7 +412,7 @@ export class Air {
     // stay on the wall (it may turn a corner), or fall off where it ends
     _a.copy(this.com).addScaledVector(n, 0.3); _b.copy(n).negate();
     const hit = this.sky.ray(_a, _b, 1.6);
-    if (hit && Math.abs(hit.n.y) < 0.3) { n.copy(hit.n); n.y = 0; n.normalize(); this.com.x = hit.p.x + n.x * 0.42; this.com.z = hit.p.z + n.z * 0.42; this.wallTop = hit.b.h; }
+    if (hit && Math.abs(hit.n.y) < 0.3) { n.copy(hit.n); n.y = 0; n.normalize(); this.com.x = hit.p.x + n.x * 0.42; this.com.z = hit.p.z + n.z * 0.42; this.wallTop = hit.top; }
     else if (this.com.y - COM > this.wallTop - 1.6) { this.vault(); return; }
     else { this.vel.copy(n).multiplyScalar(1.5); this.setMode('air'); return; }
     if (this.com.y + 0.5 > this.wallTop) { this.vault(); return; }   // over the top
@@ -443,7 +444,7 @@ export class Air {
     const r = this.sky.push(this.com.x, this.com.z, 0.36, feet + 0.4, this.com.y + 0.75);
     if (r) {
       this.com.x = r[0]; this.com.z = r[1];
-      if (suit && sp > 3 && mag > 0.3 && -(w.x * r[2] + w.z * r[3]) / mag > 0.5) { this.enterWall([r[2], r[3]], r[4].h, sp); return; }
+      if (suit && sp > 3 && mag > 0.3 && -(w.x * r[2] + w.z * r[3]) / mag > 0.5) { this.enterWall([r[2], r[3]], r[5], sp); return; }
     }
     const [fl] = this.floorAt(this.com.x, this.com.z, feet + 0.65);
     if (fl < feet - 0.35) { v.y = 0; this.setMode('air'); return; }   // ran off the edge
@@ -532,7 +533,7 @@ export class Air {
   hitWall(w) {
     const H = this.H, v = this.vel, into = -(v.x * w[2] + v.z * w[3]);
     if (H.suit.on && this.mode !== 'guided') {
-      if (into > 0.5 || this.mode === 'ball' || this.mode === 'swing') return this.enterWall([w[2], w[3]], w[4].h, Math.max(Math.hypot(v.x, v.z), v.y));
+      if (into > 0.5 || this.mode === 'ball' || this.mode === 'swing') return this.enterWall([w[2], w[3]], w[5], Math.max(Math.hypot(v.x, v.z), v.y));
     }
     if (into > 11 || this.mode === 'ball') return this.splat(w);
     // a light bump: bounce off a little

@@ -240,7 +240,8 @@ export class Cannons {
         v.y -= BALL_G * dt / sub; p.addScaledVector(v, dt / sub);
         const b = sky.blockAt(p.x, p.z, p.y - COM + 0.3);
         if (b) {   // came down on a roof, or into a wall?
-          if (p.y - COM >= b.h - 1.2 && v.y < 0) hit = { p: p.clone().setY(b.h), n: new THREE.Vector3(0, 1, 0), kind: 'roof', b };
+          const top = sky.topAt(b, p.x, p.z);
+          if (p.y - COM >= top - 1.2 && v.y < 0) hit = { p: p.clone().setY(top), n: new THREE.Vector3(0, 1, 0), kind: 'roof', b };
           else { const pp = sky.push(p.x, p.z, 0.4, p.y - COM, p.y); hit = { p: pp ? new THREE.Vector3(pp[0], p.y, pp[1]) : p.clone(), n: pp ? new THREE.Vector3(pp[2], 0, pp[3]) : new THREE.Vector3(0, 1, 0), kind: 'wall', b }; }
           break;
         }
@@ -413,8 +414,13 @@ export class Cannons {
   update(dt) {
     const g = this.g, H = this.H, I = g.input, s = this.st, t = H.air.t;
     // the cannons' idle life: barrels drift a little, recoil springs back
+    // a standing cannon is 41 small meshes, each its own draw call: past ~220 m it is a few pixels, so it goes (three of
+    // them in view from a Campustown roof were ~120 draw calls)
+    const cp = g.camera.position;
+    for (const c of this.list) { const far = (cp.x - c.x) ** 2 + (cp.z - c.z) ** 2 > 220 * 220; if (c.o.visible === far && !(s && s.c === c)) c.o.visible = !far; }
     for (const c of [...this.list, this.port].filter(Boolean)) {
       const U = c.o.userData;
+      if (!c.o.visible) continue;
       if (U.recoilT !== undefined) { U.recoilT += dt; const u = U.recoilT; U.recoil.position.z = -0.45 * Math.exp(-u * 6) * Math.cos(u * 4) * (u < 1.5 ? 1 : 0); if (u > 1.5) { delete U.recoilT; U.recoil.position.z = 0; } }
       if (!s || s.c !== c) { if (!c.port) { U.turn.rotation.y += wrap(c.rest + Math.sin(t * 0.21 + c.x) * 0.25 - U.turn.rotation.y) * Math.min(1, dt * 0.8); U.pitch.rotation.x += (-0.6 - Math.sin(t * 0.33 + c.z) * 0.08 - U.pitch.rotation.x) * Math.min(1, dt); } }
     }

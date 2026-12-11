@@ -3,7 +3,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fogify, U } from './env.js';
-import { Collision } from './collision.js';
 import { Character, loadLook } from './people.js';
 import { makeBike } from './vehicles.js';
 // The people themselves (looks, the Character rig, the crowd) live in people.js; re-exported for older imports.
@@ -440,20 +439,13 @@ export class Player {
     if (snap) { this.pos.y = 0; this.vy = 0; this.onGround = true; this.speed = 0; this.obj.position.copy(this.pos); }
   }
   // Highest top under (x, z) that something at height y is above: the ground (0) or a roof / plinth.
-  floorAt(x, z, y) {
-    let top = 0, poly = null;
-    this.collision.near(x, z, (p) => {
-      if (p.water || p.h <= top || p.h > y + 0.2 || x < p.minx || x > p.maxx || z < p.minz || z > p.maxz) return;
-      if (Collision.pip(x, z, p.outer) && !p.holes.some(h => Collision.pip(x, z, h))) { top = p.h; poly = p; }
-    });
-    return [top, poly];
-  }
+  floorAt(x, z, y) { return this.collision.floorAt(x, z, y); }
   // The real rendered top at (x, z) (domes, hipped roofs and landmark roofs rise above the footprint height): a cached
   // top-down ray against building chunks and landmark meshes, 1.5 m cells, at most one new ray per frame (~1 ms).
   surfaceAt(x, z) {
     const ix = Math.round(x / 1.5) * 1.5, iz = Math.round(z / 1.5) * 1.5, k = Math.round(x / 1.5) * 100003 + Math.round(z / 1.5);
     const v = this._rays.get(k); if (v !== undefined) return v;
-    if (this._rayBudget <= 0) return null;
+    if (this._rayBudget <= 0 || this.noRays) return null;
     this._rayBudget--;
     if (!this._rayT) this.rayTargets();
     const rc = this._rc; rc.ray.origin.set(ix, 400, iz); rc.ray.direction.set(0, -1, 0); rc.near = 0; rc.far = 420;
@@ -486,12 +478,18 @@ export class Player {
     const bg = this.scene.getObjectByName('buildings'), inB = new Set(); if (bg) bg.traverse(o => inB.add(o));
     return all.filter(t => !inB.has(t.m));
   }
+  // the plain city's building chunks, for its own roof bake
+  cityRayTargets() {
+    const keep = this._rayT; this._rayT = null; const roof = this.roof; this.roof = {};
+    this.rayTargets(); const all = this._rayT; this._rayT = keep; this.roof = roof;
+    return all;
+  }
   useRoofMap(map) { this.roof = map; this._rays.clear(); this.rayTargets(); }
   // floor (for physics: never below a footprint's height) and surface (what you see) at a point
   boardFloor(x, z, y) {
     const [f, poly] = this.floorAt(x, z, y);
     let floor = f, surf = f;
-    if (poly && y - f < 14) { const s = this.surfaceAt(x, z); if (s !== null && s > -1e8) { surf = s; floor = Math.max(f, s); } }
+    if (poly && !(poly.rec && poly.rec.hf) && y - f < 14) { const s = this.surfaceAt(x, z); if (s !== null && s > -1e8) { surf = s; floor = Math.max(f, s); } }
     return [floor, surf];
   }
   updateBoard(dt, input, camYaw, extForce) {

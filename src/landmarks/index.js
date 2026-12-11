@@ -252,7 +252,8 @@ export async function buildLandmarks(ctx) {
       S.copy(bs).applyMatrix4(m.matrixWorld);
       // capped: past ~750 m a parked car or bench is a few pixels, past ~1.8 km a building is lost in the haze, yet on
       // High (tree distance 2.4 km) they were drawn out to 1.8 / 3.1 km, ~0.5 M triangles a frame on Green Street
-      const lim = c.detail ? Math.min(750, Math.max(600, far * 0.75)) : Math.min(1800, Math.max(900, far * 1.3));
+      // (buildings: Low 900 m, Medium, where phones start, 1.4 km, High 1.8 km)
+      const lim = c.detail ? Math.min(750, Math.max(600, far * 0.75)) : Math.min(1800, Math.max(900, far * (far < 2000 ? 1.0 : 1.3)));
       const vis = cam.distanceTo(S.center) - S.radius < lim;
       if (c.hidden === vis) { m.visible = vis; c.hidden = !vis; }
     }

@@ -1,4 +1,9 @@
 // 2D collision against building footprints (plus extra blockers from landmarks), on a uniform grid.
+// Up off the ground (the board, the camera) a footprint whose drawn roof was measured at load (solids.js: rec.hf) is that
+// shape, not a flat block of its tagged height: you can fly over a pitched roof's eaves, onto a podium under a tower, and
+// not through the tower. At walking height every footprint still blocks as a whole.
+import { topAt, pushOut } from './solids.js';
+const HIGH = 1.5;
 export class Collision {
   constructor(records, cell = 20) {
     this.cell = cell; this.grid = new Map(); this.polys = [];
@@ -55,10 +60,25 @@ export class Collision {
   inside(x, z, y = 0) {
     let hit = null;
     this.near(x, z, (p) => {
-      if (hit || y > p.h || !this.blocks(p, x, z) || x < p.minx || x > p.maxx || z < p.minz || z > p.maxz) return;
-      if (Collision.pip(x, z, p.outer) && !p.holes.some(h => Collision.pip(x, z, h))) hit = p;
+      const hf = y >= HIGH && p.rec && p.rec.hf;
+      if (hit || y > (hf ? p.rec.top : p.h) || !this.blocks(p, x, z) || x < p.minx || x > p.maxx || z < p.minz || z > p.maxz) return;
+      if (Collision.pip(x, z, p.outer) && !p.holes.some(h => Collision.pip(x, z, h)) && (!hf || y < topAt(p.rec, x, z))) hit = p;
     });
     return hit;
+  }
+  // highest top under (x, z) that something at height y is above (0: the ground): [height, poly]
+  floorAt(x, z, y) {
+    let top = 0, poly = null;
+    this.near(x, z, (p) => {
+      if (p.water || x < p.minx || x > p.maxx || z < p.minz || z > p.maxz) return;
+      const hf = p.rec && p.rec.hf;
+      if ((hf ? p.rec.top : p.h) <= top) return;
+      if (!hf && p.h > y + 0.2) return;
+      if (!(Collision.pip(x, z, p.outer) && !p.holes.some(h => Collision.pip(x, z, h)))) return;
+      const t = hf ? topAt(p.rec, x, z) : p.h;
+      if (t > top && t <= y + 0.2) { top = t; poly = p; }
+    });
+    return [top, poly];
   }
   // Push a circle (x,z,r) out of all nearby polygon edges. Returns corrected [x,z] and whether it hit.
   resolve(x, z, r, y = 0) {
@@ -66,7 +86,13 @@ export class Collision {
     for (let iter = 0; iter < 3; iter++) {
       let moved = false;
       this.near(x, z, (p) => {
-        if (y > p.h - 0.2 || !this.blocks(p, x, z) || x < p.minx - r || x > p.maxx + r || z < p.minz - r || z > p.maxz + r) return;
+        const hf = y >= HIGH && p.rec && p.rec.hf;
+        if (y > (hf ? p.rec.top : p.h) - 0.2 || !this.blocks(p, x, z) || x < p.minx - r || x > p.maxx + r || z < p.minz - r || z > p.maxz + r) return;
+        if (hf) {
+          const o = pushOut(p.rec, x, z, r, y + 0.2);
+          if (o) { x = o[0]; z = o[1]; moved = hit = true; }
+          return;
+        }
         const ins = Collision.pip(x, z, p.outer) && !p.holes.some(h => Collision.pip(x, z, h));
         let best = 1e9, bx = 0, bz = 0;
         for (let ri = -1; ri < p.holes.length; ri++) {

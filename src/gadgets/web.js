@@ -150,7 +150,9 @@ export function findAnchor(sky, trees, com, vel, fwd, side, ground = 0, boost = 
       const mx = (b.x0 + b.x1) / 2, mz = (b.z0 + b.z1) / 2, o = b.outer, st = Math.max(1, Math.floor(o.length / 24));
       for (let i = 0; i < o.length; i += st) {
         const [x, z] = o[i], dx = x - mx, dz = z - mz, dl = Math.hypot(dx, dz) || 1;
-        catchAt(_c.set(x + dx / dl * 0.3, b.h + 0.1, z + dz / dl * 0.3), 'edge');   // just outside the corner, at the roofline
+        const t = b.hf ? sky.topAt(b, x - dx / dl * 0.9, z - dz / dl * 0.9) : b.h;   // the roof just inside that corner
+        if (t < ground + 6) continue;
+        catchAt(_c.set(x + dx / dl * 0.3, t + 0.1, z + dz / dl * 0.3), 'edge');   // just outside the corner, at the roofline
       }
     }
     for (const i of treesNear(trees, cx, cz, 34, _trees)) catchAt(_c.set(trees.x[i], trees.h[i] * 0.85, trees.z[i]), 'tree');
@@ -175,11 +177,13 @@ export function findTarget(sky, cam, com, maxD = 75) {
   const hit = sky.ray(cam.position, d, maxD + cam.position.distanceTo(com));
   if (!hit) return null;
   const p = hit.p.clone(), n = hit.n.clone();
-  if (n.y > 0.5) { p.y = hit.b.h; }                          // a roof: land there
+  const top = hit.top;
+  if (n.y > 0.5) { p.y = top; }                               // a roof: land there
   else {                                                      // a wall: go to the top edge above where you aimed
-    if (hit.b.h - p.y > 40) return null;
-    p.y = hit.b.h; p.addScaledVector(n, -0.6);                // just over the parapet, onto the roof
+    if (top - p.y > 40) return null;
+    p.y = top; p.addScaledVector(n, -0.6);                    // just over the parapet, onto the roof
+    if (hit.b.hf) p.y = Math.max(top, sky.topAt(hit.b, p.x, p.z));
   }
   if (p.distanceTo(com) > maxD || p.y < com.y - 30) return null;
-  return { p, n, b: hit.b, wall: n.y < 0.5, edge: hit.p.clone().setY(hit.b.h).addScaledVector(n, 0.35) };
+  return { p, n, b: hit.b, wall: n.y < 0.5, edge: hit.p.clone().setY(top).addScaledVector(n, 0.35) };
 }
