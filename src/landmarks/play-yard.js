@@ -1,48 +1,33 @@
 // Fenced preschool play yards (the Child Development Laboratory's yards on Nevada Street). Not a landmark module: a
-// helper drawn into an existing facade-kit build (campus-fill-east.js, urbana-east.js), so it adds no draw calls.
+// helper drawn into an existing facade-kit build (campus-fill-east.js, urbana-east.js): the fences and equipment share
+// the caller's buckets; the ground surfaces go in the caller's decal collector D (ground-decal.js), one mesh per caller.
 // From the satellite view (blue poured-rubber surfacing with modular play structures in the two yards beside the Child
 // Development Building; a looping trike path on the lawn of the Early Child Development Laboratory's yard) and the
 // usual dress of such yards (inferred: no ground photo of the private yards was found): a 1.2 m black steel picket
 // fence with a gate, a concrete edge round the surfacing, low modular play towers (posts, decks, pitched roofs, slides,
 // a climbing wall), a toddler swing frame, a timber sandbox, spring riders, a bench and a shade sail.
-// Everything is in world coordinates; it resets the kit's site frame to the world. Ground surfaces are draped
-// (drapePoly) so they follow the land.
-//   playYard(F, kit, o): o = { fence: [[[x, z], ...], ...] polylines, gates: [[x, z]] (a 1.6 m gap at the nearest
+// Everything is in world coordinates; it resets the kit's site frame to the world.
+//   playYard(F, kit, D, o): o = { fence: [[[x, z], ...], ...] polylines, gates: [[x, z]] (a 1.6 m gap at the nearest
 //   fence point), rubber: [[x, z], ...] ring of surfacing (with a concrete edge), turf: ring of artificial turf, items: [{ k, x, z, r }],
 //   loop: { cx, cz, rx, rz } trike path }
-// A flat polygon laid on the land: the game lifts every vertex by the terrain under it (terrain.js), so a big polygon
-// is cut into triangles no longer than maxE metres to follow the ground instead of sinking into it between corners.
-export function drapePoly(F, p, ring, y, holes = [], maxE = 2.5) {
-  const THREE = F.THREE, V2 = THREE.Vector2;
-  const outer = ring.map(([x, z]) => new V2(x, z)); if (THREE.ShapeUtils.isClockWise(outer)) outer.reverse();
-  const hs = holes.map(h => { const a = h.map(([x, z]) => new V2(x, z)); if (!THREE.ShapeUtils.isClockWise(a)) a.reverse(); return a; });
-  const all = outer.concat(...hs), tris = THREE.ShapeUtils.triangulateShape(outer, hs);
-  const emit = (a, b, c, depth) => {
-    const ab = a.distanceTo(b), bc = b.distanceTo(c), ca = c.distanceTo(a);
-    if (Math.max(ab, bc, ca) <= maxE || depth > 7) { F.tri(p, [a.x, y, a.y], [b.x, y, b.y], [c.x, y, c.y], [0, 1, 0]); return; }
-    const m1 = a.clone().add(b).multiplyScalar(0.5), m2 = b.clone().add(c).multiplyScalar(0.5), m3 = c.clone().add(a).multiplyScalar(0.5);
-    emit(a, m1, m3, depth + 1); emit(m1, b, m2, depth + 1); emit(m3, m2, c, depth + 1); emit(m1, m2, m3, depth + 1);
-  };
-  for (const [i, j, k] of tris) emit(all[i], all[j], all[k], 0);
-}
-
-export function playYard(F, kit, o) {
+export function playYard(F, kit, D, o) {
   F.site(0, 0, 0);
   const { P } = F;
   const C = {
-    rubber: P('stone', o.rubberCol || '#3d6c94'), rubber2: P('stone', '#5d8f4f'), edge: P('stone', '#c4c0b6'), fence: P('stone', '#24272a'),
+    fence: P('stone', '#24272a'),
     post: P('stone', '#2f6fb0'), red: P('stone', '#c8463a'), yel: P('stone', '#e2b43a'), grn: P('stone', '#4f9a52'), deck: P('stone', '#7b8085'),
-    turf: P('stone', '#5d8746'), wood: P('stone', '#9a7350'), sand: P('stone', '#d8c49a'), white: P('stone', '#e9e9e4'), sail: P('stone', '#eadfc4'),
+    wood: P('stone', '#9a7350'), sand: P('stone', '#d8c49a'), white: P('stone', '#e9e9e4'), sail: P('stone', '#eadfc4'),
   };
   // ---------------------------------------------------------------- surfacing with a concrete edge (artificial turf on a lawn yard)
-  const yl = o.turf ? 0.03 : 0;                // on a turf yard everything else sits a little higher
-  if (o.turf) drapePoly(F, C.turf, o.turf, 0.075);   // well clear of the yard's own ground area (drawn with a polygon offset)
+  const G = { turf: '#5d8746', edge: '#c4c0b6', rubber: o.rubberCol || '#3d6c94' };
+  const yl = o.turf ? 0.02 : 0;                // on a turf yard everything else sits a little higher
+  if (o.turf) D.poly(G.turf, o.turf, 0.05);
   if (o.rubber) {
     const r = F.wind(o.rubber), inner = kit.offset(r, -0.45);
-    drapePoly(F, C.edge, r, 0.085, [inner]);
-    drapePoly(F, C.rubber, inner, 0.095);
+    D.poly(G.edge, r, 0.06, [inner], 2.5);
+    D.poly(G.rubber, inner, 0.065, [], 2.5);
   }
-  for (const pad of o.pads || []) { const r = F.wind(pad); drapePoly(F, C.edge, r, 0.085 + yl, [kit.offset(r, -0.35)]); drapePoly(F, C.rubber, kit.offset(r, -0.35), 0.095 + yl); }
+  for (const pad of o.pads || []) { const r = F.wind(pad); D.poly(G.edge, r, 0.06 + yl, [kit.offset(r, -0.35)], 2.5); D.poly(G.rubber, kit.offset(r, -0.35), 0.065 + yl, [], 2.5); }
   // ---------------------------------------------------------------- the trike path loop
   if (o.loop) {
     const { cx, cz, rx, rz, w = 1.4, wob = 0.18 } = o.loop, N = 40, outer = [], inner = [];
@@ -51,7 +36,7 @@ export function playYard(F, kit, o) {
       outer.push([cx + Math.cos(t) * (rx * k + w / 2), cz + Math.sin(t) * (rz * k + w / 2)]);
       inner.push([cx + Math.cos(t) * (rx * k - w / 2), cz + Math.sin(t) * (rz * k - w / 2)]);
     }
-    drapePoly(F, C.edge, outer, 0.085 + yl, [inner], 3);
+    D.poly(G.edge, outer, 0.06 + yl, [inner], 3);
   }
   // ---------------------------------------------------------------- fence: posts, two rails, pickets; gates left open
   const gates = o.gates || [];

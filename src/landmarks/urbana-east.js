@@ -31,6 +31,7 @@ import { makeFacadeKit } from './facade-kit.js';
 import { makeParts } from './urbana-east-parts.js';
 import { parkedCars } from './car-kit.js';
 import { playYard } from './play-yard.js';
+import { makeDecals } from './ground-decal.js';
 
 const HOUSES = ['w406509765', 'w402039739', 'w406509763', 'r18933808', 'w406509766', 'w175621712', 'w387284196', 'w387284200', 'w175628240'];
 const SPECIAL = ['w137480117', 'w713544481', 'w1172331580', 'r19645296', 'w175621720', 'w175628227', 'r8636142', 'w175621724', 'w643166264', 'w175621688',
@@ -85,6 +86,7 @@ export function build(kit) {
   const group = F.finish(); const t2 = now();
   const pc = parkedCars(kit, cars, { seed: 29, collide: false });
   if (pc) group.add(pc.mesh);
+  if (ecdl.ground) { group.add(ecdl.ground); ecdl.ground = null; }
   if (dbgOn) {
     dbg.total = Math.round(cnt()); dbg.shopF = G.nShopF || 0; dbg.trees = G.nTree; dbg.shrubs = G.nShrub; dbg.cars = cars.length;
     dbg.msBuild = Math.round(t1 - t0); dbg.msFinish = Math.round(now() - t1); dbg.msMerge = Math.round(t2 - t1);
@@ -1170,7 +1172,8 @@ function ecdl(F, G, C, kit) {
   if (!ctx) return;
   // the whole fenced yard behind (OSM playground w1374456686, satellite): a picket fence closing on the building, rubber
   // pads under a play tower and a swing frame, a sandbox under a shade sail, and the looping trike path on the lawn
-  playYard(F, kit, {
+  const D = makeDecals(kit);
+  playYard(F, kit, D, {
     fence: [[[518.2, 211.7], [499.6, 211.8], [499.7, 224.4], [519.2, 242.2], [553.2, 241.7], [561.7, 235.1], [561.8, 222.2]]],
     gates: [[536.0, 241.95], [509.0, 211.75]],
     turf: [[518.1, 222.1], [518.2, 211.7], [499.6, 211.8], [499.7, 224.4], [519.2, 242.2], [553.2, 241.7], [561.7, 235.1], [561.8, 222.2]],
@@ -1182,6 +1185,7 @@ function ecdl(F, G, C, kit) {
       { k: 'spring', x: 522.6, z: 236.4, r: 0.3, c: 'red' }, { k: 'bench', x: 540.0, z: 224.0, r: 0 },
     ],
   });
+  ecdl.ground = D.mesh('ecdl-yard-ground');
 }
 
 // ================================================================================== Yugo Urbana Illinois

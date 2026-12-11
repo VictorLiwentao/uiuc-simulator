@@ -50,6 +50,7 @@
 import { makeFacadeKit } from './facade-kit.js';
 import { makeParts } from './campus-fill-east-parts.js';
 import { playYard } from './play-yard.js';
+import { makeDecals } from './ground-decal.js';
 
 export const meta = {
   name: 'Campus buildings, central and east (round 9)',
@@ -79,7 +80,7 @@ export function build(kit) {
     try { j(F, G, C, kit); } catch (e) { console.error('campus-fill-east:', j.name, e); }
     const n = cnt(); dbg[j.name] = [Math.round(n - last), Math.round(performance.now() - t0)]; last = n;
   }
-  const t1 = performance.now(); dbg.setup = tSetup; const obj = G.finish(); dbg.finish = Math.round(performance.now() - t1);
+  const t1 = performance.now(); dbg.setup = tSetup; const obj = G.finish(); if (cdlYards.ground) { obj.add(cdlYards.ground); cdlYards.ground = null; } dbg.finish = Math.round(performance.now() - t1);
   if (typeof window !== 'undefined' && /[?&]debug/.test(window.location.search)) window.__feStats = dbg;
   return { object: obj };
 }
@@ -291,8 +292,9 @@ function spurlock(F, G, C, kit) {
 // black picket fence, a two-deck play tower with a slide, a swing frame, a sandbox under a shade sail, spring riders
 // and a bench (see play-yard.js). The yards' fences close against the building's walls.
 function cdlYards(F, G, C, kit) {
+  const D = makeDecals(kit);
   // east yard
-  playYard(F, kit, {
+  playYard(F, kit, D, {
     fence: [[[471.7, 209.3], [471.7, 216.8], [485.0, 216.9], [485.1, 199.8], [476.0, 183.5], [471.6, 183.5]]],
     gates: [[478.0, 216.85]],
     rubber: [[472.0, 184.0], [475.7, 184.0], [484.6, 199.9], [484.6, 216.4], [472.0, 216.4]],
@@ -304,7 +306,7 @@ function cdlYards(F, G, C, kit) {
     ],
   });
   // west yard
-  playYard(F, kit, {
+  playYard(F, kit, D, {
     fence: [[[425.8, 187.1], [422.0, 187.2], [411.5, 192.7], [411.7, 217.1], [428.3, 217.0], [428.2, 209.4], [425.9, 209.4], [425.9, 206.9]]],
     gates: [[420.0, 217.05]],
     rubber: [[411.95, 192.95], [422.1, 187.65], [425.4, 187.6], [425.45, 209.85], [427.8, 209.85], [427.85, 216.6], [412.15, 216.65]],
@@ -315,6 +317,7 @@ function cdlYards(F, G, C, kit) {
       { k: 'bench', x: 426.6, z: 214.6, r: Math.PI / 2 },
     ],
   });
+  cdlYards.ground = D.mesh('cdl-yards-ground');
 }
 
 // ================================================================================== Busey and Evans Halls
