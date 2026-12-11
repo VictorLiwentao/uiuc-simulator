@@ -4,9 +4,10 @@
 //  - University YMCA on Wright Street (1907): Tudor Revival red brick with limestone bands, stone-mullioned window
 //    groups, a gabled entrance bay with a Tudor-arched limestone doorway, a gabled south pavilion, a grey slate roof
 //    with shed dormers and a tall chimney; a paved forecourt with benches, planters and a name sign before the lawn.
-//  - Spurlock Museum (2002): a pinwheel of four steep-gabled red brick pavilions (standing-seam roofs, limestone base
-//    and eave bands, tall slot windows) round a glass and steel atrium with a skylight; the glass entrance with its
-//    canopy and a limestone name wall in a paved court; gardens.
+//  - Spurlock Museum (2002): a pinwheel of four steep-gabled deep red-brown brick pavilions (light grey-green
+//    standing-seam roofs, limestone base, limestone diamonds in the gables, a few wide low windows) round a brick
+//    atrium core, glazed low down between the pavilions; the glass entrance under a dark canopy and the name carved
+//    in limestone beside it, in a paved court; gardens (round 15 photo pass, see spurlock()).
 //  - Busey and Evans Halls (1918, 1912): Georgian red brick women's residence halls, four storeys of white-framed sash
 //    windows between giant white pilasters, a white cornice and balustraded parapet, white pedimented doorcases.
 //  - Campus Center apartments (601 S Sixth, the unnamed relation r10267841 and its west part w507664136): a
@@ -178,15 +179,22 @@ function ymca(F, G, C, kit) {
 }
 
 // ================================================================================== Spurlock Museum
+// Photo pass (round 15, Commons "Spurlock museum IMG 1304/1306.jpg" and the satellite view): the pavilions' standing-seam
+// roofs are a light weathered grey-green over a dark brown gutter band; the walls are deep red-brown brick, mostly
+// blind, banded with darker brick, over a limestone base course, with a few wide low windows in limestone frames;
+// each outer gable carries a stepped diamond of limestone squares under the apex instead of a window. The atrium core
+// is glass only low down, between the pavilions (silver mullions, the entrance), brick above; its flat roof carries
+// plant, not a skylight. The name is carved in the limestone panel beside the doors.
 function spurlock(F, G, C, kit) {
   const id = 'w175637436', fp = kit.footprint(id); if (!fp) return;
   F.site(fp.cx, fp.cz, F.phiOf(id));
   const { P } = F;
-  const BR = P('brick', '#8f4330'), LS = P('stone', '#ddd3bd'), SEAM = P('roof', '#5f666b'), MT = P('stone', '#3d4246');
-  const E = 6.4, CT = 12.4;
+  const BR = P('brick', '#5e2b25'), BRd = P('brick', '#4a221d'), LS = P('stone', '#ddd3bd'), LSd = P('stone', '#cbc0a8');
+  const SEAM = P('roof', '#8f9c98'), MT = P('stone', '#c3c7c8'), DK = P('stone', '#3a302b'), PL = P('stone', '#a6aaab');
+  const E = 6.4, CT = 12.4, GT = E - 0.3;
   const ring = F.wind(F.fp(id));
   const core = [[-3.4, -16.0], [17.5, -16.0], [17.5, -12.7], [9.7, -12.7], [9.7, 8.6], [1.65, 8.6], [1.65, 9.65], [-3.4, 9.65], [-3.4, -3.6]];
-  // the pavilions and which gable ends face out (get the tall window)
+  // the pavilions and which gable ends face out (get the limestone diamond)
   const wings = [
     { x0: -7.3, x1: 17.5, z0: -29.7, z1: -16.0, axis: 'x', out: [-1, 1] },
     { x0: 9.7, x1: 24.0, z0: -12.7, z1: 14.7, axis: 'z', out: [1] },
@@ -195,60 +203,84 @@ function spurlock(F, G, C, kit) {
   ];
   const isGlass = (a, b) => { const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2; return (Math.abs(mx + 3.4) < 0.2 && mz < -3.6 && mz > -16) || (Math.abs(mz - 8.6) < 0.2 && mx > 1.6 && mx < 9.8); };
   let entry = null;
+  const bands = (fr, u0, u1, y0, y1) => { for (let y = 1.9; y < y1 - 0.3; y += 1.45) if (y > y0 + 0.2) F.fbox(BRd, fr, u0, u1, y, y + 0.16, -0.012, 0.02); };
   F.ringWalls(ring, (fr, i, a, b) => {
     const L = fr.L;
     if (isGlass(a, b)) {
-      G.curtain(fr, 0, L, 0, CT, { mw: 1.6, mh: 3.1, mull: MT });
+      // glass between the pavilions up to the eaves (silver mullions), brick above to the core's parapet
+      G.curtain(fr, 0, L, 0, GT, { mw: 1.6, mh: 3.0, mull: MT });
+      F.wall(BR, fr, 0, L, GT, CT);
+      F.fbox(LS, fr, -0.04, L + 0.04, GT - 0.05, GT + 0.3, -0.1, 0.02);
       if (Math.abs((a[1] + b[1]) / 2 - 8.6) < 0.2) entry = fr;
       return;
     }
-    // brick: tall slot windows in limestone frames, a limestone base and eave band
+    // brick: mostly blind, darker brick bands, one or two wide low windows in limestone frames on the long walls
     const holes = [];
-    if (L > 9) { const n = Math.max(1, Math.round(L / 6.5)); for (let k = 0; k < n; k++) { const u = L * (k + 0.5) / n; F.win(holes, fr, u, 1.0, 5.3, 0.85, { trim: LS, frameP: MT, sashOpt: { cols: 1, rows: 3, t: 0.06, meet: false }, sillD: 0.1 }); } }
+    if (L > 11) {
+      const n = L > 20 ? 2 : 1;
+      for (let k = 0; k < n; k++) { const u = L * (k + 0.5) / n; F.win(holes, fr, u, 1.0, 2.9, 2.4, { trim: LS, frameP: P('stone', '#55585a'), sashOpt: { cols: 2, rows: 1, t: 0.06, meet: false }, sillD: 0.12, sillH: 0.18, D: 0.3 }); F.fbox(LS, fr, u - 1.45, u - 1.2, 1.0, 3.15, -0.1, 0.02); F.fbox(LS, fr, u + 1.2, u + 1.45, 1.0, 3.15, -0.1, 0.02); F.fbox(LS, fr, u - 1.45, u + 1.45, 2.9, 3.15, -0.1, 0.02); }
+    }
     F.wall(BR, fr, 0, L, 0, E, holes);
-    F.fbox(LS, fr, -0.06, L + 0.06, 0, 0.85, -0.08, 0.02);
-    F.fbox(LS, fr, -0.05, L + 0.05, E - 0.45, E, -0.08, 0.02);
+    bands(fr, -0.01, L + 0.01, 3.2, E);
+    F.fbox(BRd, fr, -0.03, L + 0.03, 0, 0.35, -0.04, 0.02);
+    F.fbox(LS, fr, -0.06, L + 0.06, 0.35, 0.95, -0.08, 0.02);
+    F.fbox(DK, fr, -0.05, L + 0.05, E - 0.3, E, -0.12, 0.02);
   });
-  // the atrium: glass clerestory above the pavilion roofs, a flat roof with a pyramid skylight
-  F.ringWalls(core, (fr, i, a, b) => { if (isGlass(a, b)) return; G.curtain(fr, 0, fr.L, E - 0.3, CT, { mw: 1.6, mh: 3.0, mull: MT, dep: 0.08 }); });
-  F.flatRoof(core, CT, CT + 0.55, { roofP: P('roof', '#7a7c7c'), copeP: MT, wallP: MT });
-  F.roof(F.GL, 0.0, 6.5, -9.5, 3.5, CT + 0.55, { pitch: 0.55, ov: 0.1, type: 'hip', soffit: false });
-  F.box(MT, -0.1, 6.6, CT + 0.45, CT + 0.62, -9.6, 3.6);
-  // the pavilions: steep standing-seam gables with limestone copings and a tall window in each outer gable
+  // the atrium core above the pavilion roofs: brick with darker bands, a limestone coping, plant on the flat roof
+  F.ringWalls(core, (fr, i, a, b) => { if (isGlass(a, b)) return; F.wall(BR, fr, 0, fr.L, E - 0.3, CT); bands(fr, 0, fr.L, E, CT); });
+  F.flatRoof(core, CT, CT + 0.55, { roofP: P('roof', '#8a8c8c'), copeP: LS, wallP: BR });
+  for (const [x, z, w, d, h] of [[2.5, -9, 3.2, 2.2, 1.5], [6.5, -3, 2.4, 2.4, 1.2], [13, -14.2, 3.6, 1.6, 1.3]]) F.rtu(PL, x, z, w, d, CT + 0.45, h);
+  for (const [x, z] of [[1.0, 1.5], [3.6, 2.6]]) { F.cyl(PL, 0.06, 0.06, 1.0, x, CT + 0.45, z, 6); F.cyl(PL, 0.6, 0.6, 0.12, x, CT + 1.4, z, 12); }
+  // the pavilions: standing-seam gables over a dark gutter band, limestone shoulder blocks and copings, and a stepped
+  // diamond of limestone squares under each outer gable's apex
   for (const w of wings) {
-    const r = F.roof(SEAM, w.x0, w.x1, w.z0, w.z1, E, { pitch: 0.82, ov: 0.35, type: 'gable', axis: w.axis, gableP: BR, soffit: LS });
+    const r = F.roof(SEAM, w.x0, w.x1, w.z0, w.z1, E, { pitch: 0.82, ov: 0.35, type: 'gable', axis: w.axis, gableP: BR, soffit: DK });
     const ends = w.axis === 'x' ? [[w.x0, -1], [w.x1, 1]] : [[w.z0, -1], [w.z1, 1]];
     for (const [s, sd] of ends) {
       const half = r.half - r.ov;
       if (!w.out.includes(sd)) continue;
-      // standing seams over the gable (a raised rib along the ridge) and the window
       const fr = w.axis === 'x' ? (sd > 0 ? F.frame(s, w.z1, 1, 0) : F.frame(s, w.z0, -1, 0)) : (sd > 0 ? F.frame(w.x0, s, 0, 1) : F.frame(w.x1, s, 0, -1));
       const L = w.axis === 'x' ? w.z1 - w.z0 : w.x1 - w.x0, uc = L / 2;
-      for (const k of [-1, 1]) F.beam(LS, fr.P(uc + k * (half + 0.35), r.yE + 0.1, -0.1), fr.P(uc, r.yR + 0.08, -0.1), 0.4, 0.3, fr.n);
-      F.fq(F.GL, fr, uc - 0.75, uc + 0.75, E + 0.4, r.yR - 2.4, -0.02);
-      for (const du of [-0.85, 0, 0.85]) F.fbox(LS, fr, uc + du - 0.1, uc + du + 0.1, E + 0.3, r.yR - 2.3, -0.1, 0.02);
-      F.fbox(LS, fr, uc - 0.95, uc + 0.95, r.yR - 2.4, r.yR - 2.2, -0.1, 0.02);
+      for (const k of [-1, 1]) {
+        F.beam(LS, fr.P(uc + k * (half + 0.35), r.yE + 0.1, -0.1), fr.P(uc, r.yR + 0.08, -0.1), 0.4, 0.3, fr.n);
+        F.fbox(LS, fr, uc + k * (half + 0.1) - 0.45, uc + k * (half + 0.1) + 0.45, E - 0.55, E + 0.35, -0.18, 0.02);
+      }
+      // the diamond: rows of 0.3 m limestone squares, 1-2-3-2-1 checker under the apex
+      const yA = r.yR - 1.5, sz = 0.3;
+      [1, 2, 3, 2, 1].forEach((n, j) => { for (let q = 0; q < n; q++) { const u = uc + (q - (n - 1) / 2) * sz * 2; const y = yA - j * sz; F.fbox(LS, fr, u - sz / 2, u + sz / 2, y - sz / 2, y + sz / 2, -0.04, 0.02); } });
+      // the darker brick bands cross the gable too, cut to its slopes
+      for (let y = 1.9; y < r.yR - 2.4; y += 1.45) if (y > E + 0.2) { const hw = half * (r.yR - y - 0.2) / (r.yR - E); F.fbox(BRd, fr, uc - hw, uc + hw, y, y + 0.16, -0.012, 0.02); }
     }
-    // ridge rib
     if (w.axis === 'x') F.box(SEAM, w.x0 - 0.35, w.x1 + 0.35, r.yR - 0.05, r.yR + 0.12, r.tc - 0.12, r.tc + 0.12);
     else F.box(SEAM, r.tc - 0.12, r.tc + 0.12, r.yR - 0.05, r.yR + 0.12, w.z0 - 0.35, w.z1 + 0.35);
+    // standing seams down the slopes
+    const s0 = (w.axis === 'x' ? w.x0 : w.z0) - 0.3, s1 = (w.axis === 'x' ? w.x1 : w.z1) + 0.3, tc = r.tc, hh = r.half;
+    for (let sv = s0 + 0.6; sv < s1 - 0.3; sv += 0.6) for (const sd of [-1, 1]) {
+      const A = w.axis === 'x' ? [sv, r.yE + 0.04, tc + sd * hh] : [tc + sd * hh, r.yE + 0.04, sv], B = w.axis === 'x' ? [sv, r.yR + 0.04, tc] : [tc, r.yR + 0.04, sv];
+      F.beam(P('roof', '#9aa7a3'), A, B, 0.05, 0.05);
+    }
   }
-  // the entrance: glass doors under a steel canopy, a paved court, a limestone name wall and gardens
+  // the entrance: glass doors under a dark brown flat canopy, the name carved in a limestone panel, a paved court
   if (entry) {
     const fr = entry, L = fr.L, uc = L / 2;
     F.fq(MT, fr, uc - 1.6, uc + 1.6, 0, 2.9, -0.02);
     F.fq(F.GL, fr, uc - 1.45, uc - 0.05, 0.05, 2.75, -0.04); F.fq(F.GL, fr, uc + 0.05, uc + 1.45, 0.05, 2.75, -0.04);
-    F.fbox(MT, fr, uc - 3.2, uc + 3.2, 3.3, 3.55, -3.0, 0.02);
-    for (const s of [-1, 1]) F.cyl(MT, 0.09, 0.09, 3.3, ...(() => { const p = fr.P(uc + s * 2.9, 0, -2.8); return [p[0], 0, p[2]]; })(), 8);
+    F.fbox(DK, fr, uc - 3.2, uc + 3.2, 3.3, 3.6, -3.0, 0.02);
+    for (const s of [-1, 1]) F.cyl(DK, 0.09, 0.09, 3.3, ...(() => { const p = fr.P(uc + s * 2.9, 0, -2.8); return [p[0], 0, p[2]]; })(), 8);
     for (const s of [-1, 1]) { const p = fr.P(uc + s * 2.9, 0, -2.8); const [wx, wz] = F.W(p[0], p[2]); kit.collideCircle(wx, wz, 0.15, 3.3); }
     G.pad(C.pave, fr, -0.2, L + 0.2, 0, -6.0, 0.045);
     for (let d = -1.2; d > -6; d -= 1.2) G.pad(C.paveDk, fr, -0.2, L + 0.2, d - 0.06, d + 0.06, 0.047);
     G.walk(fr, uc, 3.2, -6.0, 18);
-    G.sign(fr, uc + 6.5, -7.5, ['SPURLOCK', 'MUSEUM'], { w: 2.8, h: 1.3 });
-    for (const [u, d] of [[-3, -8.5], [L + 3.5, -9.5], [-6, -4]]) { const q = fr.P(u, 0, d); G.tree(q[0], q[2], 5.5, 'orn', { wall: 2.2, gap: 4 }); }
   }
-  // gardens round the pavilions: planting beds along the walls and specimen trees
-  F.ringWalls(ring, (fr, i, a, b) => { if (isGlass(a, b) || fr.L < 8) return; G.hedge(fr, 1.0, fr.L - 1.0, [], { step: 2.1, h: 0.8, t: G.BOXW }); });
+  // the carved name panel on the limestone base of the pavilion beside the entrance (its wall facing the court)
+  {
+    const fr = F.frame(1.6, 9.65 + 6.2, 1, 0);      // the east face of the south-west pavilion, facing the entrance court
+    F.fbox(LS, fr, -0.2, 4.6, 0.6, 2.9, -0.12, 0.02); F.fbox(LSd, fr, -0.2, 4.6, 1.95, 1.98, -0.13, -0.11);
+    F.letters(DK, fr, 'WILLIAM R. AND CLARICE V.', 2.2, 2.25, 0.16, 0.17, -0.125, 0.16);
+    F.letters(DK, fr, 'SPURLOCK MUSEUM', 2.2, 1.4, 0.32, 0.29, -0.125, 0.16);
+  }
+  // gardens round the pavilions: river-rock strips along the walls (photo), beds and specimen trees
+  F.ringWalls(ring, (fr, i, a, b) => { if (isGlass(a, b) || fr.L < 8) return; G.pad(P('stone', '#a49c8e'), fr, 0.3, fr.L - 0.3, 0, -1.1, 0.03); G.hedge(fr, 1.0, fr.L - 1.0, [], { step: 2.6, h: 0.7, t: G.BOXW, dep: -1.8 }); });
   for (const [x, z, h, k] of [[-32, 2, 10, 'oak'], [32, 2, 10, 'maple'], [-24, 36, 9, 'maple'], [10, 37, 7, 'orn'], [28, -24, 9, 'maple'], [-14, -36, 9, 'oak'], [26, 22, 7, 'orn'], [-30, -12, 7, 'conifer']]) G.tree(x, z, h, k);
 }
 
