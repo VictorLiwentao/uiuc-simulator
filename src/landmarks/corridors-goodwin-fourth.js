@@ -487,6 +487,12 @@ function clarkTwin({ C, K, blk, G }, id, galSide) {
 // inside each), and the whole Fourth Street box, whose lots Campustown side streets dresses.
 const LOT_SKIP = [[232, -634], [240, -650], [481, 383], [340, 504], [206, 658], [282, 695], [395, 697], [473, 840], [341, 917], [417, 617],
   [352, 404], [172, 550], [238, 338], [328, 278], [403, 809], [387, 848]];
+// Round 15: the two big lots on Lincoln Avenue were bare asphalt (the box stopped at x 560): the Illinois Street
+// Residence Halls lot between Townsend Hall and Lincoln (N-S rows off the map's aisles, tree islands) and the lot at
+// Lincoln and Oregon behind Spurlock and the Alumni Center. The satellite view (Esri World Imagery) shows both about
+// half full on a weekday, so they get a busier fill than the campus lots further west.
+const LINCOLN_LOTS = [[560, -360, 670, -190, 0.4, 0.48], [550, -45, 670, 40, 0.38, 0.45]];
 function lots({ G, cars }) {
-  return G.autoLots(cars, { skip: LOT_SKIP, seed: 12, maxCars: 320, smallFill: 0.22, bigFill: [0.12, 0.15], trees: 45, lotBoxes: [[150, -1000, 560, 1000]] });
+  return G.autoLots(cars, { skip: LOT_SKIP, seed: 12, maxCars: 470, smallFill: 0.22, bigFill: [0.12, 0.15], trees: 52, fillAt: LINCOLN_LOTS,
+    lotBoxes: [[150, -1000, 560, 1000], [560, -360, 670, 40]] });
 }

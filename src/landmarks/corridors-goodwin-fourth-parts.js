@@ -5,6 +5,8 @@
 // a footprint-true house (walls on every edge, gable or hip roof, porch), exterior stair galleries for the 1970s
 // walk-ups, a garage, a Quonset hut, a striped lot with wheel stops, a dumpster.
 // Built on facade-kit.js: everything goes into its four shared buckets (brick, stone, glass, roof).
+import { carGeometry } from './car-kit.js';
+
 export function makeParts(F, kit) {
   const { P } = F;
   // remember the current site transform (facade-kit keeps it private) so helpers can restore it and turn local normals
@@ -716,8 +718,10 @@ export function makeParts(F, kit) {
   // parking area whose centre is inside the true boxes (not the padded map-check ones) and that no other module dresses
   // (skip: points inside lots dressed elsewhere). Rows run along both sides of the service aisles the map draws through a
   // lot, then along the lot's own edges where a drive aisle fits in front of them. All world space.
-  const TRUE = [[150, -1000, 560, 1000], [-680, -1000, -500, 330]];
-  G.autoLots = (cars, { skip = [], seed = 3, maxCars = 700, trees = 40, lotBoxes = TRUE, smallFill = 0.28, bigFill = [0.12, 0.15] } = {}) => {
+  // (the third box: the lots between the Illinois Street halls and Lincoln Avenue, and at Lincoln and Oregon)
+  const TRUE = [[150, -1000, 560, 1000], [-680, -1000, -500, 330], [560, -360, 670, 40]];
+  // fillAt: [[x0, z0, x1, z1, f0, f1]] a busier fill range for big lots whose centre is in the box
+  G.autoLots = (cars, { skip = [], seed = 3, maxCars = 700, trees = 40, lotBoxes = TRUE, smallFill = 0.28, bigFill = [0.12, 0.15], fillAt = [] } = {}) => {
     const S0 = F.siteS(); F.site(0, 0, 0);
     let hs = seed * 7919 + 13; const rnd = () => { hs = (hs * 9301 + 49297) % 233280; return hs / 233280; };
     const SW = 2.7, SD = 5.4;
@@ -750,7 +754,7 @@ export function makeParts(F, kit) {
       const aisleClear = (x, z, self) => ais.every(g => (segD(x, z, g) - g[4]) > (g === self ? -0.05 : 0.35));
       // the lot's entrances: aisle ends that meet a street
       const ent = []; for (const g of ais) for (const [ex, ez] of [[g[0], g[1]], [g[2], g[3]]]) if (roadDist(ex, ez, 0, 1) < 2.5) ent.push([ex, ez]);
-      const lotStalls = []; allLots.push({ A, st: lotStalls, ent });
+      const lotStalls = []; allLots.push({ A, st: lotStalls, ent, fill: (fillAt.find(B => cx > B[0] && cx < B[2] && cz > B[1] && cz < B[3]) || bigFill).slice(-2) });
       const rows = [];
       // try a stall: centre line starts at (px, pz) on the aisle side, depth along (wx, wz) toward the far end
       const tryStall = (px, pz, ux, uz, wx, wz, self) => {
@@ -884,7 +888,7 @@ export function makeParts(F, kit) {
         continue;
       }
       if (!L.st.length) continue;
-      const f = bigFill[0] + rnd() * (bigFill[1] - bigFill[0]), q = Math.round(L.st.length * f);
+      const f = L.fill[0] + rnd() * (L.fill[1] - L.fill[0]), q = Math.round(L.st.length * f);
       // the building the lot serves: the biggest close to it (area over a distance falloff, campus buildings first, never
       // a parking deck), much less likely one across a street; the first bunch sits around the stall facing its middle,
       // stretched a little toward the entrances
@@ -935,69 +939,9 @@ export function makeParts(F, kit) {
     return st;
   };
 
-  // A lighter build of car-kit's sedan and SUV for the baked lot cars: the same bodies, glass, trim and colours (the
-  // profiles below are car-kit's), but 10-sided tyres open on the inside and lamps and grille as flat plates on the
-  // body: about 335 triangles a car instead of 455.
-  const CAR_BODIES = {
-    sedan: { wid: 1.78, r: 0.32, wb: 1.38,
-      body: [[-2.25, 0.3], [2.22, 0.3], [2.3, 0.5], [2.24, 0.72], [1.02, 0.86], [-1.38, 0.88], [-2.18, 0.86], [-2.3, 0.62]],
-      glass: [[1.06, 0.84], [0.22, 1.36], [-0.86, 1.38], [-1.46, 0.86]], roof: [0.26, -0.88, 1.36] },
-    suv: { wid: 1.88, r: 0.37, wb: 1.42,
-      body: [[-2.32, 0.36], [2.3, 0.36], [2.38, 0.6], [2.3, 0.92], [1.22, 1.03], [-2.26, 1.04], [-2.36, 0.72]],
-      glass: [[1.26, 1.01], [0.58, 1.6], [-2.12, 1.62], [-2.24, 1.02]], roof: [0.6, -2.12, 1.6] },
-  };
-  const lowCarGeometry = (THREE, kind = 'sedan') => {
-    const B = CAR_BODIES[kind], parts = [];
-    const add = (g, c, paint = 0) => {
-      g = g.index ? g.toNonIndexed() : g;
-      const cc = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3), pa = new Float32Array(n).fill(paint);
-      for (let i = 0; i < n; i++) a.set([cc.r, cc.g, cc.b], i * 3);
-      g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setAttribute('aPaint', new THREE.BufferAttribute(pa, 1));
-      if (g.attributes.uv) g.deleteAttribute('uv');
-      if (!g.attributes.normal) g.computeVertexNormals();
-      parts.push(g);
-    };
-    const prof = (pts, depth, bevel) => {
-      const sh = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
-      const g = new THREE.ExtrudeGeometry(sh, { depth: depth - 2 * bevel, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1, steps: 1 });
-      return g.translate(0, 0, -(depth - 2 * bevel) / 2);
-    };
-    const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y + h / 2, z);
-    // the body's front (dir 1) or back (dir -1) face at height y, for the lamp and grille plates
-    const faceX = (y, dir) => { let best = dir > 0 ? -9 : 9; const P = B.body; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; if ((a[1] - y) * (b[1] - y) > 0 || a[1] === b[1]) continue; const x = a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]); best = dir > 0 ? Math.max(best, x) : Math.min(best, x); } return best; };
-    const plate = (y0, y1, w, z, dir, c) => { const x = dir > 0 ? Math.max(faceX(y0, 1), faceX(y1, 1)) + 0.006 : Math.min(faceX(y0, -1), faceX(y1, -1)) - 0.006; add(new THREE.PlaneGeometry(w, y1 - y0).rotateY(dir > 0 ? Math.PI / 2 : -Math.PI / 2).translate(x, (y0 + y1) / 2, z), c); };
-    const W = B.wid;
-    add(prof(B.body, W, 0.07), '#ffffff', 1);
-    add(prof(B.glass, W - 0.26, 0.03), '#141b22');
-    const [r0, r1, ry] = B.roof;
-    add(box(r0 - r1 - 0.06, 0.05, W - 0.3, (r0 + r1) / 2, ry - 0.01, 0), '#ffffff', 1);
-    add(box(0.09, ry - B.body[4][1] - 0.04, W - 0.22, (r0 + r1) / 2 + 0.05, B.body[4][1], 0), '#ffffff', 1);
-    const xf = B.body[2][0], xr = B.body[B.body.length - 1][0], yb = B.body[0][1];
-    add(box(0.14, 0.2, W - 0.06, xf - 0.03, yb + 0.02, 0), '#26272a');
-    add(box(0.14, 0.2, W - 0.06, xr + 0.03, yb + 0.02, 0), '#26272a');
-    add(box(B.wb * 2 - 0.7, 0.1, W + 0.02, 0, yb, 0), '#26272a');
-    plate(yb + 0.22, yb + 0.38, W * 0.42, 0, 1, '#1a1a1a');
-    for (const sd of [1, -1]) {
-      plate(yb + 0.36, yb + 0.47, 0.36, sd * (W / 2 - 0.3), 1, '#fff4d6');
-      plate(yb + 0.38, yb + 0.48, 0.32, sd * (W / 2 - 0.3), -1, '#a31212');
-      add(box(0.18, 0.1, 0.1, B.glass[0][0] - 0.2, B.glass[0][1] + 0.04, sd * (W / 2 + 0.03)), '#ffffff', 1);
-    }
-    for (const sx of [1, -1]) for (const sz of [1, -1]) {
-      // the tyre stands 1.5 cm proud of the body side, so its face never fights the flank it overlaps
-      const x = sx * B.wb, z = sz * (W / 2 - 0.105);
-      add(new THREE.CylinderGeometry(B.r, B.r, 0.24, 10, 1, true).rotateX(Math.PI / 2).translate(x, B.r, z), '#151515');
-      const cap = new THREE.CircleGeometry(B.r, 10); if (sz < 0) cap.rotateY(Math.PI); add(cap.translate(x, B.r, z + sz * 0.12), '#151515');
-      const hub = new THREE.CircleGeometry(B.r * 0.58, 8); if (sz < 0) hub.rotateY(Math.PI); add(hub.translate(x, B.r, z + sz * 0.126), '#8f9398');
-    }
-    let n = 0; for (const g of parts) n += g.attributes.position.count;
-    const out = new THREE.BufferGeometry();
-    for (const [name, w] of [['position', 3], ['normal', 3], ['color', 3], ['aPaint', 1]]) {
-      const arr = new Float32Array(n * w); let o = 0;
-      for (const g of parts) { arr.set(g.attributes[name].array, o); o += g.attributes[name].array.length; }
-      out.setAttribute(name, new THREE.BufferAttribute(arr, w));
-    }
-    return out;
-  };
+  // the baked lot cars: car-kit's light build of its sedan and SUV (the same lofted bodies, glass, wheels and lamps as
+  // the instanced cars, with fewer sections and wheel sides: about 360 triangles a car)
+  const lowCarGeometry = (THREE, kind = 'sedan') => carGeometry(THREE, kind, { light: true });
   G.lowCarGeometry = lowCarGeometry;
 
   // parked cars baked into the stone bucket (no draw calls of their own): the light sedan and SUV above, paint per car
