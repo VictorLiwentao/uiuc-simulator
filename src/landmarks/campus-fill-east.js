@@ -21,7 +21,7 @@
 //    Studies: Georgian red brick with limestone trim, white cornices and slate hip roofs or parapets.
 //  - Sigma Delta Tau, Alpha Omicron Pi, Delta Gamma and Alpha Delta Pi: Greek Revival houses with giant white
 //    columned porticoes under pediments, slate hip roofs with dormers.
-//  - Speech and Hearing, Harding Band, Child Development, Admissions and Records, LER, Chez Veterans Center, Irwin
+//  - Speech and Hearing, Harding Band, Child Development (and its two fenced play yards), Admissions and Records, LER, Chez Veterans Center, Irwin
 //    Doctoral Study Hall, Nuclear Radiation and Optical Physics labs and the unnamed university buildings: post-war
 //    campus modern in brick with precast bands, ribbon or punched windows, canopied entrances and rooftop plant.
 // Every hall gets its entrance steps, an entry walk out to the nearest path, foundation planting and a few trees
@@ -49,6 +49,7 @@
 //    they are, Delta Gamma the white colonial.
 import { makeFacadeKit } from './facade-kit.js';
 import { makeParts } from './campus-fill-east-parts.js';
+import { playYard } from './play-yard.js';
 
 export const meta = {
   name: 'Campus buildings, central and east (round 9)',
@@ -70,7 +71,7 @@ export function build(kit) {
   const G = makeParts(F, kit);
   const tSetup = Math.round(performance.now() - t00);
   const C = G.C;
-  const jobs = [ymca, spurlock, buseyEvans, campusCenter, music, swanlund, georgians, greeks, moderns, nevada, oregonRow, goodwin, misc];
+  const jobs = [ymca, spurlock, buseyEvans, campusCenter, music, swanlund, georgians, greeks, moderns, nevada, oregonRow, goodwin, misc, cdlYards];
   const cnt = () => { let n = 0; for (const B of Object.values(F.BK)) { for (const T of B.t.values()) n += T.length / 9; for (const g of B.g) n += (g.index ? g.index.count : g.attributes.position.count) / 3; } return n; };
   const dbg = {}; let last = 0;
   for (const j of jobs) {
@@ -282,6 +283,38 @@ function spurlock(F, G, C, kit) {
   // gardens round the pavilions: river-rock strips along the walls (photo), beds and specimen trees
   F.ringWalls(ring, (fr, i, a, b) => { if (isGlass(a, b) || fr.L < 8) return; G.pad(P('stone', '#a49c8e'), fr, 0.3, fr.L - 0.3, 0, -1.1, 0.03); G.hedge(fr, 1.0, fr.L - 1.0, [], { step: 2.6, h: 0.7, t: G.BOXW, dep: -1.8 }); });
   for (const [x, z, h, k] of [[-32, 2, 10, 'oak'], [32, 2, 10, 'maple'], [-24, 36, 9, 'maple'], [10, 37, 7, 'orn'], [28, -24, 9, 'maple'], [-14, -36, 9, 'oak'], [26, 22, 7, 'orn'], [-30, -12, 7, 'conifer']]) G.tree(x, z, h, k);
+}
+
+// ================================================================================== Child Development play yards
+// The two fenced preschool yards on either side of the Child Development Building (1105 W Nevada; OSM playgrounds
+// w1320412259 / w1320412260, access private), dressed from the satellite view: blue poured-rubber surfacing inside a
+// black picket fence, a two-deck play tower with a slide, a swing frame, a sandbox under a shade sail, spring riders
+// and a bench (see play-yard.js). The yards' fences close against the building's walls.
+function cdlYards(F, G, C, kit) {
+  // east yard
+  playYard(F, kit, {
+    fence: [[[471.7, 209.3], [471.7, 216.8], [485.0, 216.9], [485.1, 199.8], [476.0, 183.5], [471.6, 183.5]]],
+    gates: [[478.0, 216.85]],
+    rubber: [[472.0, 184.0], [475.7, 184.0], [484.6, 199.9], [484.6, 216.4], [472.0, 216.4]],
+    items: [
+      { k: 'tower', x: 478.4, z: 198.6, r: Math.PI / 2 }, { k: 'swing', x: 481.2, z: 210.0, r: 0 },
+      { k: 'sandbox', x: 475.2, z: 212.2 }, { k: 'sail', x: 475.6, z: 211.6, r: 0.3 },
+      { k: 'spring', x: 474.4, z: 190.5, r: 0.4 }, { k: 'spring', x: 474.8, z: 204.5, r: -0.3, c: 'yel' },
+      { k: 'bench', x: 483.6, z: 214.8, r: Math.PI / 2 },
+    ],
+  });
+  // west yard
+  playYard(F, kit, {
+    fence: [[[425.8, 187.1], [422.0, 187.2], [411.5, 192.7], [411.7, 217.1], [428.3, 217.0], [428.2, 209.4], [425.9, 209.4], [425.9, 206.9]]],
+    gates: [[420.0, 217.05]],
+    rubber: [[411.95, 192.95], [422.1, 187.65], [425.4, 187.6], [425.45, 209.85], [427.8, 209.85], [427.85, 216.6], [412.15, 216.65]],
+    items: [
+      { k: 'tower', x: 418.4, z: 200.8, r: Math.PI / 2 }, { k: 'swing', x: 415.4, z: 211.6, r: 0 },
+      { k: 'sandbox', x: 422.6, z: 212.4 }, { k: 'sail', x: 422.4, z: 212.2, r: -0.4 },
+      { k: 'spring', x: 414.2, z: 197.0, r: 0.5, c: 'red' }, { k: 'spring', x: 422.6, z: 192.0, r: -0.2 },
+      { k: 'bench', x: 426.6, z: 214.6, r: Math.PI / 2 },
+    ],
+  });
 }
 
 // ================================================================================== Busey and Evans Halls

@@ -424,7 +424,8 @@ export function build(kit) {
       }
     }
   }
-  for (const [x0, x1, z0, z1] of APRONS) pads.push(new THREE.BoxGeometry(x1 - x0, 0.07, z1 - z0).translate((x0 + x1) / 2, -0.015, (z0 + z1) / 2));
+  // (cut into ~2 m segments: every vertex is lifted by the terrain under it, so a long slab follows the ground)
+  for (const [x0, x1, z0, z1] of APRONS) pads.push(new THREE.BoxGeometry(x1 - x0, 0.07, z1 - z0, Math.ceil((x1 - x0) / 2), 1, Math.ceil((z1 - z0) / 2)).translate((x0 + x1) / 2, -0.015, (z0 + z1) / 2));
   if (pads.length) { const pm = kit.merge(pads, mats.pad, { shadow: false }); pm.name = 'bike-rack-pads'; object.add(pm); }
 
   // ---------------------------------------------------------------- instanced layers, packed around the camera
