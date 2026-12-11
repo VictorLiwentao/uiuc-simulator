@@ -26,7 +26,8 @@
 //    fraternity (the OSM "Farm House" on Pennsylvania Avenue), Zeta Tau Alpha, Alpha Tau Omega, Sigma Nu, Delta
 //    Upsilon, Koinonia House, the Police Training Institute, Bielfeldt Athletic Administration, the National Soybean
 //    Research Center, the E15 parking structure, Colonel Wolfe School, the Plant Sciences Laboratory entrance, the
-//    Atkins Baseball Training Center, Illinois Field's grandstand and press box, Demirjian Park's stadium building,
+//    Atkins Baseball Training Center, Illinois Field's grandstand and press box (its diamond, wall, dugouts, lights and
+//    scoreboard are drawn by illinois-field.js), Demirjian Park's stadium building,
 //    stands, track grandstand and scoreboard.
 //  - No photo found (inferred from outline, age and setting, said so in place): Art Annex Studio 1, the Natural
 //    Resources garage, the soybean cyst nematode building, the small annex east of Animal Sciences, the Illinois Field
@@ -48,6 +49,7 @@ export const meta = {
 };
 import { makeHall } from './hall-kit.js';
 import { makeParts } from './campus-fill-south-parts.js';
+import { drawDiamond } from './illinois-field.js';
 
 export function build(kit) {
   const H = makeHall(kit);
@@ -56,6 +58,7 @@ export function build(kit) {
   const { C } = Q;
   const fp = (id) => { const f = kit.footprint(id); return f && f.outer && f.outer.length > 2 ? f.outer : null; };
   const safe = (name, fn) => { try { fn(); } catch (e) { console.warn('campus-fill-south: ' + name, e); } };
+  let diamondGround = null;     // Illinois Field's painted ground (illinois-field.js), its own decal mesh
   const rnd = H.mkRnd(53);
   // @@R11KIT BEGIN
   // ================================================================ ROUND 11: a small kit for houses and halls drawn from photos
@@ -1427,6 +1430,8 @@ export function build(kit) {
       Q.walkAB([-265.5, 1087.4], [-259.5, 1087.4], 2.4);
       Q.shrubRow(FE, 1.5, 9.5, 1.0, 1.8, 0.8); Q.shrubRow(FE, 15.5, 23, 1.0, 1.8, 0.8);
     }
+    // the playing field itself: diamond, wall, fences, netting, dugouts, foul poles, lights, scoreboard
+    diamondGround = drawDiamond(kit, H, Q);
   });
 
   // ================================================================ DEMIRJIAN PARK: soccer stadium building, stands, track grandstand, scoreboard
@@ -1578,6 +1583,7 @@ export function build(kit) {
   // @@R11 END
 
   const group = H.finish({ roofKind: 6 });
+  if (diamondGround) group.add(diamondGround);
   const ghTris = Q.finishGH(group);
   group.userData.tris = (group.userData.tris || 0) + ghTris;
   return { object: group };
