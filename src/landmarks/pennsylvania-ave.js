@@ -10,10 +10,11 @@
 //  - Stock Pavilion (W. Carbys Zimmerman, 1913): a red brick show arena under a broad hipped roof with a glazed
 //    monitor along the ridge, half-round lower wings at the east and west ends, tall arched windows with stone trim,
 //    and five terracotta animal-head medallions on the south wall over the brick-paved south entrance.
-//  - Temple Hoyne Buell Hall (Perkins & Will, 1995): a curved office wing of continuous ribbon windows in cream
-//    aluminium frames with cream spandrel bands and parapet, bending along the sunken lawn court on its west side
-//    (stepped white terraces down to the grass), against two rectangular studio blocks; a glazed stair tower shows
-//    its grey ducts.
+//  - Temple Hoyne Buell Hall (Ralph Johnson, Perkins & Will, 1995): a curved wing of flush blue-green glass in a
+//    fine white grid, three floors cantilevered over a ground floor set back behind slim white round columns, a band
+//    of frosted clerestory glass under a thin white fascia, bending along the sloping lawn on its west side; buff
+//    masonry studio blocks with white floor bands over a tan brick base, a grey metal-panel bay over a railed terrace,
+//    a long glazed skylight over the east block; a glazed stair tower shows its grey ducts.
 import { makeFacadeKit } from './facade-kit.js';
 
 export const meta = {
@@ -224,34 +225,89 @@ function stock(F, P) {
 // ================================================================================== Temple Hoyne Buell Hall
 function buell(F, P) {
   F.site(-77, 582, 0.00503);
-  const CR = P('stone', '#e4dccb'), CRd = P('stone', '#d3cab7'), AL = P('stone', '#f2eee4'), BR = P('brick', '#9a4c39');
-  const MEM = P('roof', '#7b7d7c'), DUCT = P('stone', '#9ca2a6'), WT = P('stone', '#f6f6f3'), MUL = P('stone', '#cfcabd');
+  // From the Commons photo of the west lawn side (File:Temple Hoyne-Buell Hall.jpg) and the satellite view: the curved
+  // wing is a flush curtain wall of blue-green glass in a fine white grid, three floors over a recessed ground floor
+  // behind slim white round columns, with a band of frosted clerestory glass under a thin white fascia. The studio
+  // blocks are buff masonry with white floor bands over a tan brick base; a grey metal-panel bay projects from the
+  // north block over a white-railed terrace and steel stair.
+  const BF = P('stone', '#cdbb9a'), BFd = P('stone', '#bba886'), WT = P('stone', '#f3f2ee'), WTs = P('stone', '#dcdcd7'), BR = P('brick', '#b07a58');
+  const MEM = P('roof', '#7b7d7c'), DUCT = P('stone', '#9ca2a6'), MUL = P('stone', '#eeeeea'), FROST = P('stone', '#d3dcda'), MP = P('stone', '#a5aaad'), MPd = P('stone', '#8e9396');
+  const WF = P('stone', '#8b9094'), AL = MUL;
   const FL = [0.0, 4.2, 8.1, 12.0], TOP = 16.0;
+  const G0 = 4.2, GD = 1.8;                       // the ground floor's height and how far its glass stands back
   const ring = F.fp('w137367444');
   const curved = (a, b) => a[0] < 9 && b[0] < 9 && a[1] > -28 && b[1] > -28 && a[1] < 26 && b[1] < 26 && a[0] > -6 && b[0] > -6;
+  const panelBay = (a, b) => Math.abs(a[1] + 24.9) < 0.4 && Math.abs(b[1] + 24.9) < 0.4 && Math.min(a[0], b[0]) < -20 && Math.max(a[0], b[0]) > -7.5;
   F.ringWalls(ring, (fr, i, a, b) => {
     const L = fr.L;
-    if (curved(a, b)) {          // the curved office wing: continuous ribbon windows, cream spandrels
-      for (const y of FL) {
-        F.fbox(CR, fr, -0.02, L + 0.02, y, y + 1.15, -0.06, 0.05);
-        F.fq(F.GL, fr, 0, L, y + 1.15, y + 3.9, 0.12);
-        for (let u = 0; u <= L + 0.01; u += L / Math.max(1, Math.round(L / 1.25))) F.fbox(AL, fr, u - 0.05, u + 0.05, y + 1.15, y + 3.9, -0.04, 0.12);
-        F.fbox(AL, fr, 0, L, y + 2.4, y + 2.47, -0.04, 0.12);
+    if (curved(a, b)) {          // the curved wing: a flush glass curtain wall, recessed ground floor behind columns
+      const endN = Math.min(a[1], b[1]) < -27, endS = Math.max(a[1], b[1]) > 24;
+      // ground floor: glass 1.8 m back, white mullions, a white soffit under the cantilevered floors
+      F.fq(F.GL, fr, 0, L, 0, G0, GD);
+      const ng = Math.max(1, Math.round(L / 1.6));
+      for (let k = 0; k <= ng; k++) F.fbox(MUL, fr, k * L / ng - 0.04, k * L / ng + 0.04, 0, G0, GD - 0.06, GD);
+      F.fbox(MUL, fr, 0, L, 2.95, 3.02, GD - 0.06, GD);
+      F.hq(WTs, fr, 0, L, G0 - 0.25, -0.05, GD, -1);
+      F.hq(P('stone', '#c9c4b8'), fr, 0, L, 0.03, 0, GD, 1);
+      if (endN || endS) {       // close the recess at the ends of the curve
+        const u = (endN ? a[1] < b[1] : a[1] > b[1]) ? 0 : L;
+        F.sq(WT, fr, u, 0, G0, 0, GD, u === 0 ? 1 : -1);
       }
-      F.fbox(CR, fr, -0.02, L + 0.02, 15.9, TOP + 1.0, -0.08, 0.05);
-      F.fbox(AL, fr, -0.04, L + 0.04, TOP + 0.9, TOP + 1.1, -0.15, 0.05);
+      // slim white round columns about 6 m apart, under the slab edge
+      const nc = Math.max(1, Math.round(L / 6));
+      for (let k = 0; k < nc; k++) { const p = fr.P((k + 0.5) * L / nc, 0, 0.25); F.cyl(WT, 0.22, 0.22, G0 - 0.25, p[0], 0, p[2], 12); }
+      // three floors of glass, floor to floor, a white slab band at each floor, thin flush mullions, one transom a floor
+      F.fbox(WT, fr, -0.02, L + 0.02, G0 - 0.25, G0 + 0.3, -0.08, 0.05);
+      F.fq(F.GL, fr, 0, L, G0 + 0.3, 14.4, 0.06);
+      const nm = Math.max(1, Math.round(L / 1.25));
+      for (let k = 0; k <= nm; k++) F.fbox(MUL, fr, k * L / nm - 0.03, k * L / nm + 0.03, G0 + 0.3, 14.4, 0.02, 0.06);
+      for (const y of [7.6, 11.0]) F.fbox(WT, fr, -0.02, L + 0.02, y - 0.12, y + 0.18, -0.05, 0.05);
+      for (const y0 of [G0 + 0.3, 7.78, 11.18]) F.fbox(MUL, fr, 0, L, y0 + 2.05, y0 + 2.11, 0.02, 0.06);
+      // the clerestory: frosted panels under a white fascia
+      F.fbox(WT, fr, -0.02, L + 0.02, 14.3, 14.6, -0.06, 0.05);
+      F.fq(FROST, fr, 0, L, 14.6, TOP + 0.6, 0.05);
+      const nf = Math.max(1, Math.round(L / 2.5));
+      for (let k = 0; k <= nf; k++) F.fbox(MUL, fr, k * L / nf - 0.04, k * L / nf + 0.04, 14.6, TOP + 0.6, 0.0, 0.05);
+      F.fbox(WT, fr, -0.04, L + 0.04, TOP + 0.6, TOP + 1.05, -0.12, 0.05);
       return;
     }
-    // studio blocks: cream panel walls with big studio windows in a grid, brick base course
-    if (L < 3) { F.wall(CR, fr, 0, L, 0, TOP + 1.0); return; }
-    const rows = FL.map((y) => ({ y0: y + 1.0, y1: y + 3.7, w: 2.6, o: { frameP: AL, sill: false, sashOpt: { cols: 2, rows: 2, meet: false } } }));
-    F.punch(CR, fr, 0, L, 0, TOP + 1.0, { bay: 4.0, rows, margin: 0.6 });
-    for (const y of FL.slice(1)) F.fbox(CRd, fr, -0.02, L + 0.02, y - 0.1, y + 0.1, -0.05, 0.02);
-    F.fbox(BR, fr, -0.02, L + 0.02, 0, 0.9, -0.05, 0.02);
-    F.fbox(AL, fr, -0.04, L + 0.04, TOP + 0.9, TOP + 1.1, -0.15, 0.05);
+    // studio blocks: buff masonry with dark-framed studio windows, white bands at the floors, a tan brick base
+    if (L < 3) { F.wall(BF, fr, 0, L, 0, TOP + 1.0); F.fbox(WT, fr, -0.04, L + 0.04, TOP + 0.9, TOP + 1.1, -0.15, 0.05); return; }
+    if (panelBay(a, b)) {        // the grey metal-panel bay over a glazed ground floor, terrace rail, white steel stair
+      F.wall(BF, fr, 0, L, G0, TOP + 1.0);
+      F.fq(F.GL, fr, 0.4, L - 0.4, 0.9, G0 - 0.4, 0.25);
+      for (let u = 0.4; u <= L - 0.39; u += (L - 0.8) / 6) F.fbox(MUL, fr, u - 0.05, u + 0.05, 0.9, G0 - 0.4, 0.15, 0.25);
+      F.fbox(BR, fr, -0.02, L + 0.02, 0, 0.9, -0.05, 0.02);
+      F.fbox(BF, fr, -0.02, L + 0.02, G0 - 0.4, G0, -0.02, 0.02);
+      const u0 = 1.2, u1 = L - 1.6, y0 = G0 + 0.1, y1 = 12.4, D = -1.3;
+      F.fbox(MP, fr, u0, u1, y0, y1, D, 0);
+      for (let u = u0 + 1.2; u < u1 - 0.1; u += 1.2) F.fbox(MPd, fr, u - 0.02, u + 0.02, y0, y1, D - 0.02, D + 0.1);
+      for (let y = y0 + 1.2; y < y1 - 0.1; y += 1.2) F.fbox(MPd, fr, u0, u1, y - 0.02, y + 0.02, D - 0.02, D + 0.1);
+      F.fbox(WT, fr, u0 - 0.1, u1 + 0.1, y1, y1 + 0.2, D - 0.1, 0);
+      // the terrace: a white rail along the base, and a steel stair down at the east end
+      F.fbox(WT, fr, 0.3, L - 0.3, 1.0, 1.05, -2.4, -2.35);
+      for (let u = 0.3; u <= L - 0.29; u += 1.2) F.fbox(WT, fr, u - 0.025, u + 0.025, 0, 1.0, -2.4, -2.35);
+      F.fbox(WT, fr, 0.3, L - 0.3, 0.5, 0.53, -2.4, -2.36);
+      for (let k = 0; k < 5; k++) F.fbox(WTs, fr, L + 0.1 + k * 0.3, L + 0.4 + k * 0.3, 0, 0.9 - k * 0.18, -2.6, -1.4);
+    } else {
+      const rows = FL.map((y) => ({ y0: y + 1.0, y1: y + 3.7, w: 2.6, o: { frameP: WF, sill: false, sashOpt: { cols: 2, rows: 2, meet: false } } }));
+      F.punch(BF, fr, 0, L, 0, TOP + 1.0, { bay: 4.0, rows, margin: 0.6 });
+      F.fbox(BR, fr, -0.02, L + 0.02, 0, 0.9, -0.05, 0.02);
+    }
+    for (const y of FL.slice(1)) F.fbox(WT, fr, -0.02, L + 0.02, y - 0.1, y + 0.12, -0.06, 0.02);
+    F.fbox(BFd, fr, -0.02, L + 0.02, TOP - 0.2, TOP + 0.9, -0.03, 0.02);
+    F.fbox(WT, fr, -0.04, L + 0.04, TOP + 0.9, TOP + 1.1, -0.15, 0.05);
   });
   F.flatPoly(MEM, ring, TOP + 0.6);
   for (const [x, z] of [[14, -20], [18, 10], [18, 30], [-12, -38]]) F.box(P('stone', '#a7abac'), x - 2, x + 2, TOP + 0.6, TOP + 2.0, z - 2, z + 2);
+  // the long north-light skylight over the east studio block (satellite): a glazed ridge on a white curb
+  {
+    const x0 = 19.4, x1 = 22.0, z0 = -33.0, z1 = 43.0, y0 = TOP + 0.6, y1 = TOP + 1.0, yr = TOP + 1.9;
+    F.box(WT, x0, x1, y0, y1, z0, z1);
+    F.quad(F.GL, [x0, y1, z0], [x0, y1, z1], [(x0 + x1) / 2, yr, z1], [(x0 + x1) / 2, yr, z0], [-1, 1, 0]);
+    F.quad(F.GL, [x1, y1, z1], [x1, y1, z0], [(x0 + x1) / 2, yr, z0], [(x0 + x1) / 2, yr, z1], [1, 1, 0]);
+    for (const z of [z0, z1]) F.tri(WT, [x0, y1, z], [x1, y1, z], [(x0 + x1) / 2, yr, z], [0, 0, z > 0 ? 1 : -1]);
+  }
   // glazed stair tower with its grey ducts, at the hinge between the curved wing and the north studio block
   {
     const cx = -3.0, cz = -31.5, w = 5.2, d = 5.2;
@@ -263,7 +319,6 @@ function buell(F, P) {
     F.box(AL, cx - w / 2 - 0.2, cx + w / 2 + 0.2, TOP + 2.6, TOP + 2.9, cz - d / 2 - 0.2, cz + d / 2 + 0.2);
     for (const dx of [-1.1, 0.9]) F.cyl(DUCT, 0.55, 0.55, TOP + 2.0, cx + dx, 0.3, cz + 0.6, 14);
   }
-  // the sunken lawn court on the west: white terraced steps down to the grass, and the lawn's trees
-  for (let k = 0; k < 6; k++) F.box(WT, -6 - k * 1.25, -4.9 - k * 1.25, 0, 0.12 + (5 - k) * 0.08, -22 + k * 0.5, 22 - k * 0.5);
+  // the lawn on the west runs right up to the columns (photo); its trees
   for (const [x, z] of [[-28, -6], [-30, 24], [-20, 40]]) F.tree(x, 0, z, 9, 'oak');
 }
