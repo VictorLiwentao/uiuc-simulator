@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { U } from './env.js';
 import { isTouch } from './config.js';
+import { setOccupancyHour } from './materials.js';
 
 const BEAM = new THREE.Color('#fff1dc');   // a warm-white LED
 const FILL = new THREE.Color('#dfe6ff');   // a cool, soft fill
@@ -107,6 +108,7 @@ export class NightLight {
 
   update(dt) {
     const g = this.g, P = g.player, night = U.uNight.value, nv = g.env.nv || { fill: 1 };
+    setOccupancyHour(g.env.hour);   // who is still in the lecture halls and libraries (landmark windows, materials.js)
     if (g.state === 'play' && g.input.wasPressed('KeyL')) this.toggle();
     // dusk and dawn (with a little hysteresis so it doesn't flicker at the threshold)
     const dark = this.dark ? night > 0.42 : night > 0.6;

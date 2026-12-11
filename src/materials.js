@@ -100,6 +100,52 @@ vec3 surfacePattern(vec3 base, vec2 uv, float kind, float seed, out float rough)
 }
 `;
 
+// Who is in after dark. Landmark glass is sorted by where it stands (no per-building flag, so no extra materials or
+// draw calls): evening-use buildings, open and full until late (the Illini Union, the Main Library, Grainger, Funk
+// ACES, the ARC and CRCE), keep most of their windows lit and brighter, in a whiter light; lecture and office halls
+// empty out from about half past eight, leaving a few offices and cleaners' floors lit by eleven. Everything else
+// (halls of residence, houses, shops) keeps the ordinary evening mix. Boxes are world x0, z0, x1, z1 around each
+// footprint (from the OSM outlines in world.json, a few metres of slack). The old Undergraduate Library is a fenced
+// construction site now (construction-sites.js), so it is not on the busy list.
+const box = (x0, z0, x1, z1) => new THREE.Vector4(x0, z0, x1, z1);
+const BUSY = [
+  box(-55, -284, 46, -170),     // Illini Union
+  box(-218, 241, -87, 341),     // Main Library
+  box(-24, -586, 82, -541),     // Grainger Engineering Library (24 hours in term)
+  box(152, 475, 200, 524),      // Funk ACES Library
+  box(-858, 668, -649, 785),    // Activities and Recreation Center
+  box(395, 232, 496, 338),      // Campus Recreation Center East
+];
+const HALLS = [   // lecture and office districts, kept clear of the halls of residence, Greek houses and apartments
+  box(-150, -300, 135, 440),    // the Main Quad, Wright to Mathews
+  box(-150, -960, 290, -300),   // the engineering campus, Wright to Goodwin
+  box(290, -520, 400, -380),    // Loomis and Seitz
+  box(135, -300, 290, 30),      // the chemistry and life-science blocks, Mathews to Goodwin
+  box(135, 210, 290, 440),      // Bevier, the IGB and the Observatory (south of the Nevada Street houses)
+  box(-200, 440, 300, 660),     // the South Quad and the agriculture halls
+  box(-480, 270, -150, 720),    // the Armory, BIF, Wohlers, Law, Education, Krannert Art Museum, Art and Design
+  box(-290, -260, -150, -140),  // Swanlund and Turner Student Services (not the Hub tower on Daniel)
+  box(290, -200, 660, 30),      // Krannert Center, Levis, Spurlock, the Alumni Center
+  box(300, 60, 385, 140),       // the Music Building
+];
+// x: how late it is for the halls (0 before 20:30, 1 from 23:00 to 05:00, gone by 07:00); y: for the busy buildings
+// (the Union and the ARC close around one, the libraries thin out: 0 until 00:30, 1 from 02:00 to 05:30)
+U.uOcc = U.uOcc || { value: new THREE.Vector2() };
+const ssH = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export function setOccupancyHour(h) {
+  const t = h < 12 ? h + 24 : h;   // 12:00 .. 36:00, so the night is one stretch
+  U.uOcc.value.set(ssH(20.5, 23, t) - ssH(29, 31, t), ssH(24.5, 26, t) - ssH(29.5, 31, t));
+}
+const GLSL_OCC = `
+uniform vec2 uOcc; uniform vec4 uBusyZ[${BUSY.length}]; uniform vec4 uHallZ[${HALLS.length}];
+float inBox(vec4 b, vec2 p) { vec2 d = max(b.xy - p, p - b.zw); return step(max(d.x, d.y), 0.0); }
+vec2 occupancy(vec2 p) {     // x: busy (evening-use) building, y: lecture or office hall
+  float bz = 0.0, hz = 0.0;
+  for (int i = 0; i < ${BUSY.length}; i++) bz = max(bz, inBox(uBusyZ[i], p));
+  for (int i = 0; i < ${HALLS.length}; i++) hz = max(hz, inBox(uHallZ[i], p));
+  return vec2(bz, hz * (1.0 - bz));
+}`;
+
 const cache = new Map();
 
 // A world-space procedural material for hand-built landmark parts.
@@ -147,6 +193,7 @@ export function landmarkMaterial(opts = {}) {
     shader.uniforms.uTop = { value: top };
     shader.uniforms.uGY = { value: new THREE.Vector2(opts.y0 ?? 0, opts.y1 ?? 20) };
     shader.uniforms.uKind = { value: kind }; shader.uniforms.uBSun = U.uSunDir; texUniforms(shader);
+    shader.uniforms.uOcc = U.uOcc; shader.uniforms.uBusyZ = { value: BUSY }; shader.uniforms.uHallZ = { value: HALLS };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vLW; varying vec3 vLN; attribute vec3 aWin; attribute vec4 aRoom; varying vec3 vWin; varying vec4 vRoom;')
       .replace('#include <fog_vertex>', `#include <fog_vertex>
@@ -170,6 +217,7 @@ export function landmarkMaterial(opts = {}) {
         ${GLSL_ROOMS}
         ${GLSL_SURFACE}
         ${GLSL_ROCK}
+        ${GLSL_OCC}
         ${GLSL_WEATHER}`)
       .replace('#include <map_fragment>', `
         vec3 an = abs(normalize(vLN));
@@ -187,6 +235,8 @@ export function landmarkMaterial(opts = {}) {
         baseC = weatherSurface(baseC, wR, vLW.xz, normalize(vLN).y, uKind > 3.5 && uKind < 4.5 ? 0.5 : 1.0);
         diffuseColor.rgb = baseC;
         vec3 wGlow = vec3(0.0);
+        vec2 occ = vec2(0.0); float lateH = 0.0, lateB = 0.0;
+        if (uKind > 3.5 && uKind < 4.5 && vWin.x > -0.5 && an.y < 0.6) { occ = occupancy(vLW.xz); lateH = uOcc.x * occ.y; lateB = uOcc.y * occ.x; }
         if (uKind > 3.5 && uKind < 4.5 && uNight > 0.02 && vWin.x > -0.5 && an.y < 0.6) {   // windows lit after dark
           float wid = vWin.x, wy = vWin.y;
           if (wid < 0.0005) {          // a big glass wall: lit room by room, one bay and floor at a time
@@ -196,11 +246,13 @@ export function landmarkMaterial(opts = {}) {
           }
           float h1 = hash12(vec2(wid * 91.7, 3.1)), h2 = hash12(vec2(wid * 37.1, 8.2)), h3 = hash12(vec2(wid * 13.7, 1.9)), h4 = hash12(vec2(wid * 7.3, 5.5));
           float t0 = 0.1 + 0.55 * h2;   // lights come on one by one through dusk
-          float on = step(h1, 0.45) * smoothstep(t0, t0 + 0.12, uNight);
+          float pOn = mix(mix(0.45, 0.12, lateH), mix(0.88, 0.5, lateB), occ.x);   // the share of rooms in use (see BUSY)
+          float on = step(h1, pOn) * smoothstep(t0, t0 + 0.12, uNight);
           if (on > 0.0) {
             vec3 lc = h3 < 0.55 ? vec3(1.0, 0.64, 0.34) : h3 < 0.85 ? vec3(1.0, 0.78, 0.52) : vec3(0.7, 0.78, 0.9);
             float b = (0.5 + 0.5 * h4) * (0.55 + 0.55 * wy);                 // as bright as the city's windows, more so toward the ceiling
             if (fract(h3 * 5.3) < 0.35 && wy > 0.88 - 0.55 * fract(h4 * 7.7)) { b *= 0.42; lc *= vec3(1.0, 0.86, 0.7); } // a blind drawn part way
+            lc = mix(lc, vec3(1.0, 0.9, 0.76), 0.65 * occ.x); b = mix(b, 0.75 + 0.35 * wy, 0.6 * occ.x) * (1.0 + 0.75 * occ.x);   // study rooms and gyms: even, whiter, brighter
             wGlow = lc * b * on * (0.82 + 0.36 * nzs(fuv * 2.3 + wid * 97.0)) * 0.85;
           }
         }
@@ -234,11 +286,12 @@ export function landmarkMaterial(opts = {}) {
             float D = shop ? 7.0 + 3.0 * h3.y : 4.5 + 2.0 * h3.y;
             float dayL = (1.0 - uNight) * 0.17 * (0.45 + 0.55 * sat(uBSun.y * 4.0));
             float litP = shop ? (h3.z < 0.12 ? 0.0 : 0.95) : rk > 0.5 ? mix(0.05, 0.6, uNight) : mix(0.55, 0.35, uNight);
+            if (!shop) litP = mix(mix(litP, 0.1, lateH), mix(0.92, 0.6, lateB), occ.x * uNight);
             float lit = step(1.0 - litP, hash12(vec2(rid * 91.7, 3.3)));
             bool warmShop = sc < 1.5 || sc > 2.5 && sc < 3.5 || sc > 6.5;
             vec3 shopLamp = warmShop ? vec3(1.0, 0.7, 0.4) * (sc > 2.5 && sc < 3.5 ? 0.8 : 1.1) : vec3(1.0, 0.95, 0.88) * 1.25;
             vec3 lamp = (rk > 0.5 && rk < 1.5 ? mix(vec3(1.0, 0.58, 0.28), vec3(1.0, 0.76, 0.5), h3.y) : shop ? shopLamp : mix(vec3(0.82, 0.9, 1.0), vec3(1.0, 0.9, 0.76), h3.y))
-                      * mix(shop ? 0.4 : 0.14, 1.6, uNight) * (0.8 + 0.4 * h3.z);
+                      * mix(shop ? 0.4 : 0.14, 1.6, uNight) * (0.8 + 0.4 * h3.z) * (1.0 + 0.55 * occ.x * uNight);
             vec3 ins = roomColor(vec3(ox, oy, 0.0), dl, hw, H, D, rid, rk, lit, lamp, dayL, sc);
             wGlow = mix(wGlow, ins * (vWin.x > 0.0005 ? 1.0 : 0.7) * mix(0.5, 0.36, uNight), nearK);   // by day the street outshines any room; at night keep shops from blowing out
           }
