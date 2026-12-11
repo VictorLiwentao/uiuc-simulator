@@ -5,8 +5,11 @@
 // headwall with the box culvert that carries the creek under the street, behind a black steel railing. The paths
 // and the service drive that cross it ride on concrete footbridges with limestone corner piers and black picket
 // railings. The channel outline itself comes from ../creek.js (the ground is cut away along it).
+// Round 15: the module also builds the walled Urbana stretches east of Goodwin Avenue (eastChannels, below), whose
+// ground cut comes from creek.js creekCuts.
 // Three meshes: stone + lawn + concrete (vertex colours), black steel, water.
-import { creekChannel } from '../creek.js';
+import { creekChannel, creekCuts } from '../creek.js';
+import { ring as ringOf } from '../data.js';
 import { waterMaterial } from '../ground.js';
 import { raisedStrip } from '../surface.js';
 import { U, fogify } from '../env.js';
@@ -18,8 +21,7 @@ export function build(kit) {
   const { THREE } = kit;
   const group = new THREE.Group();
   const C = creekChannel(kit.world);
-  if (!C) return { object: group };
-  const P = C.pts, n = P.length, YW = -C.depth;
+  const P = C ? C.pts : [], n = P.length, YW = C ? -C.depth : -2.3;
   let seed = 90210;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const hex = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
@@ -55,6 +57,23 @@ export function build(kit) {
     if (!skip.includes('r')) f(P4(1, -1, y0), P4(1, 1, y0), P4(1, 1, y1), P4(1, -1, y1), side);
   };
 
+  const LIME = [hex('#c9c1ad'), hex('#b8b09c'), hex('#d4cdbb'), hex('#a9a18e'), hex('#bfb6a0'), hex('#9d968a')];
+  const stoneCol = () => { const c = LIME[Math.floor(rnd() * LIME.length)]; return mul(c, 0.9 + rnd() * 0.16); };
+
+  // ---------------------------------------------------------------- black steel railing (posts, rails, pickets)
+  const STEEL = hex('#23262a');
+  const railing = (x0, z0, x1, z1, y0 = 0, pickets = true, posts = true) => {
+    const L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.3) return;
+    const ax = (x1 - x0) / L, az = (z1 - z0) / L, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+    box(MT, mx, mz, ax, az, L, 0.05, y0 + 1.0, y0 + 1.06, STEEL, 'b');
+    box(MT, mx, mz, ax, az, L, 0.04, y0 + 0.14, y0 + 0.18, STEEL, 'lr');
+    if (posts) { const np = Math.max(1, Math.round(L / 1.8)); for (let i = 0; i <= np; i++) { const t = i / np * L - L / 2; box(MT, mx + ax * t, mz + az * t, ax, az, 0.06, 0.06, y0, y0 + 1.0, STEEL, 'tb'); } }
+    if (pickets) { const nk = Math.floor(L / 0.13); for (let i = 1; i < nk; i++) { const t = i / nk * L - L / 2; box(MT, mx + ax * t, mz + az * t, ax, az, 0.02, 0.02, y0 + 0.18, y0 + 1.0, STEEL, 'tb'); } }
+    else box(MT, mx, mz, ax, az, L, 0.035, y0 + 0.55, y0 + 0.59, STEEL, 'lr');
+  };
+
+  // ---------------------------------------------------------------- the Bardeen Quad stretch (when the map has it)
+  if (C) {
   // ---------------------------------------------------------------- the channel profile
   // samples interpolated at a fractional index u; per side sg (+1 left of the flow, -1 right)
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -79,8 +98,6 @@ export function build(kit) {
   };
   const at = (s, sg, off, y) => [s.x + s.nx * sg * off, y, s.z + s.nz * sg * off];
 
-  const LIME = [hex('#c9c1ad'), hex('#b8b09c'), hex('#d4cdbb'), hex('#a9a18e'), hex('#bfb6a0'), hex('#9d968a')];
-  const stoneCol = () => { const c = LIME[Math.floor(rnd() * LIME.length)]; return mul(c, 0.9 + rnd() * 0.16); };
   const GRASS = hex('#56762b'), GRASS2 = hex('#6c8a37'), LEDGE = hex('#b3ab97');
 
   // a wall of stacked slabs, its face at offset f(u) facing the channel, from yb to yt (both may vary with u)
@@ -167,18 +184,6 @@ export function build(kit) {
     quad(WA, at(a, 1, a.wl + 0.05, YW), at(b, 1, b.wl + 0.05, YW), at(b, -1, b.wr + 0.05, YW), at(a, -1, a.wr + 0.05, YW), w, [0, 1, 0]);
   }
 
-  // ---------------------------------------------------------------- black steel railing (posts, rails, pickets)
-  const STEEL = hex('#23262a');
-  const railing = (x0, z0, x1, z1, y0 = 0, pickets = true, posts = true) => {
-    const L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.3) return;
-    const ax = (x1 - x0) / L, az = (z1 - z0) / L, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
-    box(MT, mx, mz, ax, az, L, 0.05, y0 + 1.0, y0 + 1.06, STEEL, 'b');
-    box(MT, mx, mz, ax, az, L, 0.04, y0 + 0.14, y0 + 0.18, STEEL, 'lr');
-    if (posts) { const np = Math.max(1, Math.round(L / 1.8)); for (let i = 0; i <= np; i++) { const t = i / np * L - L / 2; box(MT, mx + ax * t, mz + az * t, ax, az, 0.06, 0.06, y0, y0 + 1.0, STEEL, 'tb'); } }
-    if (pickets) { const nk = Math.floor(L / 0.13); for (let i = 1; i < nk; i++) { const t = i / nk * L - L / 2; box(MT, mx + ax * t, mz + az * t, ax, az, 0.02, 0.02, y0 + 0.18, y0 + 1.0, STEEL, 'tb'); } }
-    else box(MT, mx, mz, ax, az, L, 0.035, y0 + 0.55, y0 + 0.59, STEEL, 'lr');
-  };
-
   // ---------------------------------------------------------------- headwalls with the culverts at both ends
   for (const end of [0, n - 1]) {
     const s = S(end), dir = end === 0 ? 1 : -1;            // faces down the channel
@@ -258,6 +263,11 @@ export function build(kit) {
     }
   }
 
+  }   // the Bardeen Quad stretch
+
+  // ---------------------------------------------------------------- the walled stretches east of Goodwin
+  eastChannels(kit, { ST, MT, WA, quad, box, railing, hex, mul, mix, rnd, stoneCol });
+
   // ---------------------------------------------------------------- meshes
   const mk = (B, mat, cast = true) => {
     const g = new THREE.BufferGeometry();
@@ -270,8 +280,141 @@ export function build(kit) {
   mk(ST, creekMaterial(THREE));
   mk(MT, kit.material({ kind: 5, color: '#ffffff', vertexColors: true, rough: 0.5, metal: 0.55 }));
   const wm = mk(WA, waterMaterial(), false); wm.name = 'creek-water';
-  kit.collideWater(C.outline);
+  if (C) kit.collideWater(C.outline);
   return { object: group };
+}
+
+// The Urbana stretches east of Goodwin Avenue (round 15): between Loomis Laboratory and the Materials Research Lab,
+// behind Daniels Hall and on to Lincoln Avenue the creek runs in a walled channel about two metres below the lawns
+// (the satellite view shows a narrow dark cut with a pale concrete edge; the campus design notes describe the creek's
+// steep edges reinforced by rockery, concrete and steel; no close ground photo was found, so the details are
+// inferred): board-formed concrete walls, slightly battered, stained dark near the bottom, under a jointed concrete
+// coping; a concrete invert dipping to a shallow low-flow stream in the middle; limestone riprap piled along the
+// foot of each wall; a concrete headwall with the box culvert at each end; a black steel railing along both tops,
+// and a concrete footbridge where a walk crosses. All in the module's three shared meshes (no new draw calls).
+function eastChannels(kit, { ST, MT, WA, quad, box, railing, hex, mul, mix, rnd, stoneCol }) {
+  const cuts = creekCuts(kit.world); if (!cuts.length) return;
+  const CONC = hex('#a09c92'), CONC2 = hex('#8e8a80'), STAIN = hex('#57544a'), ALGAE = hex('#3f4630'), INV = hex('#7d796f'), SILT = hex('#5f5745'), RUB = [hex('#8a8476'), hex('#7a7466'), hex('#9a9282'), hex('#6e6a60')];
+  const CAP = 0.14, OVER = 0.08, BACK = 0.34;     // coping height, overhang over the wall face, reach onto the lawn
+  for (const c of cuts) {
+    const P = c.pts, n = P.length, YF = -c.depth;
+    const at = (p, sg, o, y) => [p.x + p.nx * sg * o, y, p.z + p.nz * sg * o];
+    const W = (p, sg) => (sg > 0 ? p.wl : p.wr);
+    // walks that cross: a footbridge each (the map's path runs over the water, so collision already lets it pass)
+    const bridges = [];
+    for (const r of kit.world.roads) {
+      const R = ringOf(r[2]); if (!R.some(q => q[0] > P[0].x - 20 && q[0] < P[n - 1].x + 20 && Math.abs(q[1] - P[0].z) < 40)) continue;
+      for (let k = 0; k + 1 < R.length; k++) for (let i = 0; i + 1 < n; i++) {
+        const a = R[k], b = R[k + 1], p = P[i], q = P[i + 1];
+        const d = (b[0] - a[0]) * (q.z - p.z) - (b[1] - a[1]) * (q.x - p.x); if (Math.abs(d) < 1e-9) continue;
+        const t = ((p.x - a[0]) * (q.z - p.z) - (p.z - a[1]) * (q.x - p.x)) / d, u = ((p.x - a[0]) * (b[1] - a[1]) - (p.z - a[1]) * (b[0] - a[0])) / d;
+        if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+        const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        bridges.push({ x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, ax: (b[0] - a[0]) / L, az: (b[1] - a[1]) / L, w: Math.max(2.4, r[1] / 10 + 1.0), i });
+      }
+    }
+    const nearBridge = (x, z, m) => bridges.some(b => Math.hypot(x - b.x, z - b.z) < b.w / 2 + m);
+    for (const sg of [1, -1]) {
+      // ---- the wall: a quad per metre, battered 0.2 m over its height; pale above, stained toward the invert
+      for (let i = 0; i + 1 < n; i++) {
+        const a = P[i], b = P[i + 1], ea = W(a, sg), eb = W(b, sg), out = [-a.nx * sg, 0, -a.nz * sg];
+        const ys = [-0.06, -0.6, YF + 0.8, YF + 0.25, YF];
+        const cs = [CONC, mix(CONC2, STAIN, 0.15), mix(CONC2, STAIN, 0.55), mix(STAIN, ALGAE, 0.5), ALGAE];
+        const off = (e, y) => e - 0.2 * (-y / c.depth);
+        const tone = 0.93 + 0.12 * (((i * 7) % 5) / 4);      // board-formed panels a shade apart
+        for (let k = 0; k + 1 < ys.length; k++) {
+          const y0 = ys[k + 1], y1 = ys[k];
+          quad(ST, at(a, sg, off(ea, y0), y0), at(b, sg, off(eb, y0), y0), at(b, sg, off(eb, y1), y1), at(a, sg, off(ea, y1), y1),
+            [mul(cs[k + 1], tone), mul(cs[k + 1], tone), mul(cs[k], tone), mul(cs[k], tone)], out);
+        }
+        // a dark form-tie joint every 3 m
+        if (i % 3 === 0) { const j = at(a, sg, ea - 0.004, 0); const j2 = at(a, sg, off(ea, YF) - 0.004, YF);
+          const tx = a.tx * 0.03, tz = a.tz * 0.03;
+          quad(ST, [j2[0] - tx, YF, j2[2] - tz], [j2[0] + tx, YF, j2[2] + tz], [j[0] + tx, -0.06, j[2] + tz], [j[0] - tx, -0.06, j[2] - tz], mul(STAIN, 0.8), out); }
+      }
+      // ---- the invert: a level shelf at the wall foot, then down to the low-flow stream in the middle
+      for (let i = 0; i + 1 < n; i++) {
+        const a = P[i], b = P[i + 1], fa = W(a, sg) - 0.2, fb = W(b, sg) - 0.2, ma = Math.min(a.wl, a.wr) * 0.55, mb = Math.min(b.wl, b.wr) * 0.55;
+        const sil = mix(INV, SILT, 0.3 + 0.4 * ((i * 13) % 7) / 6);
+        quad(ST, at(a, sg, fa + 0.02, YF), at(b, sg, fb + 0.02, YF), at(b, sg, mb, YF - 0.02), at(a, sg, ma, YF - 0.02), [INV, INV, sil, sil], [0, 1, 0]);
+        quad(ST, at(a, sg, ma, YF - 0.02), at(b, sg, mb, YF - 0.02), at(b, sg, 0, YF - 0.2), at(a, sg, 0, YF - 0.2), mul(SILT, 0.7), [0, 1, 0]);
+      }
+      // ---- riprap: broken limestone heaped against the foot of the wall (a ragged mound), a few loose blocks on it
+      const tops = P.map(() => YF + 0.28 + rnd() * 0.3), feet = P.map(() => 0.75 + rnd() * 0.35), rc = P.map(() => mul(RUB[Math.floor(rnd() * RUB.length)], 0.85 + rnd() * 0.2));
+      for (let i = 0; i + 1 < n; i++) {
+        const a = P[i], b = P[i + 1], ea = W(a, sg) - 0.2 + 0.03 * ((YF - tops[i]) / c.depth), eb = W(b, sg) - 0.2 + 0.03 * ((YF - tops[i + 1]) / c.depth);
+        const mA = at(a, sg, ea - feet[i] * 0.45, YF + (tops[i] - YF) * 0.45 + 0.04), mB = at(b, sg, eb - feet[i + 1] * 0.45, YF + (tops[i + 1] - YF) * 0.45 + 0.04);
+        quad(ST, at(a, sg, ea - 0.01, tops[i]), at(b, sg, eb - 0.01, tops[i + 1]), mB, mA, [mul(rc[i], 0.9), mul(rc[i + 1], 0.9), rc[i + 1], rc[i]], [-a.nx * sg, 1, -a.nz * sg]);
+        quad(ST, mA, mB, at(b, sg, eb - feet[i + 1], YF - 0.03), at(a, sg, ea - feet[i], YF - 0.03), [rc[i], rc[i + 1], mul(rc[i + 1], 0.7), mul(rc[i], 0.7)], [-a.nx * sg, 1, -a.nz * sg]);
+      }
+      for (let i = 0; i < n - 1; i++) {
+        if (rnd() > 0.55) continue;
+        const u = i + rnd(), j = Math.min(n - 2, Math.floor(u)), t = u - j, a = P[j], b = P[j + 1];
+        const p = { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, nx: a.nx, nz: a.nz };
+        const e = W(a, sg) - 0.2, o = e - 0.5 - rnd() * 0.6, q = at(p, sg, o, 0);
+        const L = 0.3 + rnd() * 0.35, D = 0.25 + rnd() * 0.3, h = 0.12 + rnd() * 0.18, ang = rnd() * Math.PI;
+        box(ST, q[0], q[2], Math.cos(ang), Math.sin(ang), L, D, YF - 0.08, YF + h, mul(RUB[Math.floor(rnd() * RUB.length)], 0.9), 'b');
+      }
+      // ---- the coping: jointed concrete slabs, 3 m long
+      for (let i = 0; i + 1 < n; i += 3) {
+        const j = Math.min(n - 1, i + 3), a = P[i], b = P[j], ea = W(a, sg), eb = W(b, sg), col = mul(CONC, 1.02 + 0.06 * rnd());
+        const sh = 0.015;                                   // a hairline joint between slabs
+        const A = (o, y, e) => at(a, sg, e + o, y), B = (o, y, e) => at(b, sg, e + o, y);
+        const ta = [a.tx * sh, a.tz * sh];
+        const a0 = A(-OVER, CAP, ea), a1 = A(BACK, CAP, ea), b0 = B(-OVER, CAP, eb), b1 = B(BACK, CAP, eb);
+        const sft = (v, s) => [v[0] + ta[0] * s, v[1], v[2] + ta[1] * s];
+        quad(ST, sft(a0, 1), sft(b0, -1), sft(b1, -1), sft(a1, 1), col, [0, 1, 0]);
+        quad(ST, sft(A(-OVER, -0.1, ea), 1), sft(B(-OVER, -0.1, eb), -1), sft(b0, -1), sft(a0, 1), mul(col, 0.86), [-a.nx * sg, 0, -a.nz * sg]);
+        quad(ST, sft(A(BACK, -0.03, ea), 1), sft(B(BACK, -0.03, eb), -1), sft(b1, -1), sft(a1, 1), mul(col, 0.88), [a.nx * sg, 0, a.nz * sg]);
+      }
+      // ---- the railing along the top, broken at the footbridges
+      for (let i = 0; i + 1 < n; i += 3) {
+        const j = Math.min(n - 1, i + 3), a = P[i], b = P[j];
+        const A = at(a, sg, W(a, sg) + 0.12, 0), B = at(b, sg, W(b, sg) + 0.12, 0);
+        if (nearBridge(A[0], A[2], 0.4) || nearBridge(B[0], B[2], 0.4)) continue;
+        railing(A[0], A[2], B[0], B[2], CAP, false);
+      }
+    }
+    // ---- the low-flow stream
+    for (let i = 0; i + 1 < n; i++) {
+      const a = P[i], b = P[i + 1], ha = Math.min(a.wl, a.wr) * 0.55 * 0.64, hb = Math.min(b.wl, b.wr) * 0.55 * 0.64;   // tucked under the invert's slope
+      quad(WA, at(a, 1, ha, YF - 0.09), at(b, 1, hb, YF - 0.09), at(b, -1, hb, YF - 0.09), at(a, -1, ha, YF - 0.09), [0, 0, 0], [0, 1, 0]);
+    }
+    // ---- headwalls with the box culvert at both ends
+    for (const end of [0, n - 1]) {
+      const p = P[end], dir = end === 0 ? 1 : -1, fx = p.tx * dir, fz = p.tz * dir;
+      const L = p.wl + BACK, R = p.wr + BACK, cw = Math.min(3.2, (p.wl + p.wr) * 0.62), ch = 1.2;
+      const Q = (o, d, y) => [p.x + p.nx * o + fx * d, y, p.z + p.nz * o + fz * d];
+      // the wall face, either side of the mouth and over it
+      const face = (o0, o1, y0, y1, col) => quad(ST, Q(o0, 0, y0), Q(o1, 0, y0), Q(o1, 0, y1), Q(o0, 0, y1), [mul(col, 0.8), mul(col, 0.8), col, col], [fx, 0, fz]);
+      face(-R, -cw / 2, YF - 0.2, 0, CONC2); face(cw / 2, L, YF - 0.2, 0, CONC2); face(-cw / 2, cw / 2, YF + ch, 0, CONC2);
+      // the coping across the top, and its railing
+      quad(ST, Q(-R, -0.05, CAP), Q(L, -0.05, CAP), Q(L, 0.4, CAP), Q(-R, 0.4, CAP), mul(CONC, 1.04), [0, 1, 0]);
+      quad(ST, Q(-R, 0.4, -0.1), Q(L, 0.4, -0.1), Q(L, 0.4, CAP), Q(-R, 0.4, CAP), mul(CONC, 0.88), [fx, 0, fz]);
+      const r0 = Q(-R + 0.3, 0.15, 0), r1 = Q(L - 0.3, 0.15, 0);
+      railing(r0[0], r0[2], r1[0], r1[2], CAP, false);
+      // the barrel, seen from the mouth
+      const dark = hex('#141618'), d1 = -2.2;
+      quad(ST, Q(-cw / 2, d1, YF - 0.2), Q(cw / 2, d1, YF - 0.2), Q(cw / 2, d1, YF + ch), Q(-cw / 2, d1, YF + ch), mul(dark, 0.5), [fx, 0, fz]);
+      quad(ST, Q(-cw / 2, 0, YF + ch), Q(cw / 2, 0, YF + ch), Q(cw / 2, d1, YF + ch), Q(-cw / 2, d1, YF + ch), dark, [0, -1, 0]);
+      for (const sd of [-1, 1]) quad(ST, Q(sd * cw / 2, 0, YF - 0.2), Q(sd * cw / 2, d1, YF - 0.2), Q(sd * cw / 2, d1, YF + ch), Q(sd * cw / 2, 0, YF + ch), [mul(CONC2, 0.4), dark, dark, mul(CONC2, 0.4)], [-p.nx * sd, 0, -p.nz * sd]);
+      quad(ST, Q(-cw / 2, 0, YF - 0.2), Q(cw / 2, 0, YF - 0.2), Q(cw / 2, d1, YF - 0.2), Q(-cw / 2, d1, YF - 0.2), mul(dark, 1.4), [0, 1, 0]);
+    }
+    // ---- footbridges: a concrete deck on the copings, kerbs and black railings
+    for (const b of bridges) {
+      const p = P[b.i], dn = b.ax * p.nx + b.az * p.nz; if (Math.abs(dn) < 0.3) continue;
+      let t0 = -(p.wr + BACK) / dn, t1 = (p.wl + BACK) / dn; if (t0 > t1) [t0, t1] = [t1, t0];
+      t0 -= 0.6; t1 += 0.6;
+      const tc = (t0 + t1) / 2, len = t1 - t0, cx = b.x + b.ax * tc, cz = b.z + b.az * tc, Wd = b.w, ex = -b.az, ez = b.ax;
+      box(ST, cx, cz, b.ax, b.az, len, Wd, -0.38, 0.17, CONC);
+      raisedStrip(cx - b.ax * len / 2, cz - b.az * len / 2, cx + b.ax * len / 2, cz + b.az * len / 2, Wd / 2 - 0.2, 0.17);
+      for (const se of [-1, 1]) {
+        const ox = ex * se * (Wd / 2 - 0.06), oz = ez * se * (Wd / 2 - 0.06);
+        box(ST, cx + ox, cz + oz, b.ax, b.az, len, 0.22, 0.17, 0.3, mul(CONC, 0.95), 'b');
+        railing(cx + ox - b.ax * (len / 2 - 0.2), cz + oz - b.az * (len / 2 - 0.2), cx + ox + b.ax * (len / 2 - 0.2), cz + oz + b.az * (len / 2 - 0.2), 0.3);
+      }
+    }
+  }
 }
 
 // stone, lawn and concrete in one vertex-coloured material, mottled in world space: fine blades of tone on the lawn,

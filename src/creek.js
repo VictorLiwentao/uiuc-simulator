@@ -139,3 +139,65 @@ export function creekMask(world, THREE, res = 0.2) {
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.flipY = false;
   return { texture: tex, box: new THREE.Vector4(x0 - pad, z0 - pad, W * res, H * res) };
 }
+
+// ---------------------------------------------------------------- the Urbana stretches east of Goodwin (round 15)
+// East of Goodwin Avenue the creek comes up between the buildings three more times before Lincoln Avenue: between
+// Loomis and the Materials Research Lab, behind Daniels Hall, and on to Lincoln. The map draws each as a water area
+// (5 to 8 m wide) with its waterway line down the middle. These were flat sheets of water lying on the lawn; now the
+// ground is cut away along each water area (ground.js) and the creek landmark builds a walled channel inside it.
+// Returns [{ ai, wi, ring, pts: [{ x, z, nx, nz, tx, tz, wl, wr }], depth }], or [].
+const EAST = [280, -460, 680, -425];
+export const EAST_DEPTH = 1.9;                 // ground to the channel floor at its walls (m)
+const inEast = (x, z) => x > EAST[0] && x < EAST[2] && z > EAST[1] && z < EAST[3];
+const pip = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > z) !== (r[j][1] > z) && x < (r[j][0] - r[i][0]) * (z - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
+export function creekCuts(world) {
+  if (world._creekCuts !== undefined) return world._creekCuts;
+  const out = world._creekCuts = [];
+  const lines = [];
+  (world.water || []).forEach(([, f], wi) => { const r = ring(f); if (r.length >= 2 && r.every(p => inEast(p[0], p[1]))) lines.push([wi, r]); });
+  world.areas.forEach(([cls, f], ai) => {
+    if (cls !== 'water') return;
+    const r = ring(f); if (r.length < 4 || !r.every(p => inEast(p[0], p[1]))) return;
+    // its waterway: the line whose middle lies inside the area
+    const L = lines.find(([, l]) => { const m = l[Math.floor(l.length / 2)], a = l[0], b = l[l.length - 1]; return pip(r, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2) || pip(r, m[0], m[1]); });
+    if (!L) return;
+    // the centreline runs from the area's west end to its east end (the waterway, clipped to the area and
+    // extended to its ends), resampled every metre
+    let xs = r.map(p => p[0]); const x0 = Math.min(...xs) + 0.02, x1 = Math.max(...xs) - 0.02;
+    const zAt = (x) => {   // the mid-depth of the area at x (between its north and south edges)
+      const hits = [];
+      for (let k = 0; k < r.length; k++) { const a = r[k], b = r[(k + 1) % r.length]; if ((a[0] - x) * (b[0] - x) <= 0 && a[0] !== b[0]) hits.push(a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])); }
+      return hits.length >= 2 ? [Math.min(...hits), Math.max(...hits)] : null;
+    };
+    const pts = [];
+    const n = Math.max(2, Math.round(x1 - x0));
+    for (let i = 0; i <= n; i++) {
+      const x = x0 + (x1 - x0) * i / n, e = zAt(Math.min(x1, Math.max(x0, x))); if (!e) continue;
+      pts.push({ x, z: (e[0] + e[1]) / 2, half: (e[1] - e[0]) / 2 });
+    }
+    if (pts.length < 3) return;
+    // smooth the line and the widths a little, then the frame: t along the flow (east), n to its left (north)
+    for (let pass = 0; pass < 2; pass++) for (let i = 1; i < pts.length - 1; i++) { pts[i].z = (pts[i - 1].z + 2 * pts[i].z + pts[i + 1].z) / 4; pts[i].half = (pts[i - 1].half + 2 * pts[i].half + pts[i + 1].half) / 4; }
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[Math.max(0, i - 2)], b = pts[Math.min(pts.length - 1, i + 2)], dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1;
+      const p = pts[i]; p.tx = dx / l; p.tz = dz / l; p.nx = dz / l; p.nz = -dx / l;   // n points north (left of an eastward flow)
+      p.wl = p.wr = Math.max(1.8, Math.min(4.6, p.half * Math.abs(p.tx)));
+    }
+    out.push({ ai, wi: L[0], ring: r, pts, depth: EAST_DEPTH });
+  });
+  return out;
+}
+
+// A canvas mask of the east cuts for the ground shader (white inside): { texture, box } or null.
+export function creekCutMask(world, THREE, res = 0.12) {
+  const cuts = creekCuts(world); if (!cuts.length) return null;
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (const c of cuts) for (const [x, z] of c.ring) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
+  const pad = 1, W = Math.ceil((x1 - x0 + 2 * pad) / res), H = Math.ceil((z1 - z0 + 2 * pad) / res);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.fillStyle = '#fff';
+  for (const c of cuts) { g.beginPath(); c.ring.forEach(([x, z], i) => { const u = (x - x0 + pad) / res, v = (z - z0 + pad) / res; i ? g.lineTo(u, v) : g.moveTo(u, v); }); g.closePath(); g.fill(); }
+  const tex = new THREE.CanvasTexture(cv); tex.generateMipmaps = false; tex.minFilter = tex.magFilter = THREE.LinearFilter;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.flipY = false;
+  return { texture: tex, box: new THREE.Vector4(x0 - pad, z0 - pad, W * res, H * res) };
+}
