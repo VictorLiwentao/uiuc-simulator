@@ -118,6 +118,7 @@ const MODULES = [
   () => import('./construction-sites.js'),
   () => import('./emergency-phones.js'),
   () => import('./building-signs.js'),
+  () => import('./krannert-art-museum.js'),
 ];
 
 export let LANDMARK_IDS = [];

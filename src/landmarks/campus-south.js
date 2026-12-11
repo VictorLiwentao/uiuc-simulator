@@ -10,7 +10,8 @@
 //  - Animal Sciences Laboratory: four storeys of red brick between limestone piers, paired windows, a ribbed metal
 //    mechanical penthouse and ducts on the roof (the satellite shows a lab roof crowded with duct runs). Inferred.
 //  - Art and Design Building (1959): a three-storey mid-century block of light brown brick with near-continuous window
-//    bands between concrete floor bands; the studio block's roof carries north-light sawtooth skylights. Inferred.
+//    bands between concrete floor bands, flat roofed with air handlers (satellite). Inferred. Only the part of the OSM
+//    ring west of x -379.4: the rest is Krannert Art Museum (krannert-art-museum.js).
 export const meta = { name: 'Presby Hall, Hub Champaign Daniel, Animal Sciences Laboratory, Art and Design', osm: ['w275079819', 'w900185290', 'w137475359', 'w104433868'] };
 import { makeHall } from './hall-kit.js';
 
@@ -114,21 +115,16 @@ export function build(kit) {
   }
 
   // ================================================================ ART AND DESIGN BUILDING
+  // the OSM ring also takes in Krannert Art Museum east of x -379.4 (krannert-art-museum.js draws that part)
   {
-    const ring = fp('w104433868');
-    if (ring) {
+    const full = fp('w104433868');
+    const ring = full ? full.filter(([x]) => x < -379.35) : null;
+    if (ring && ring.length >= 4) {
       const top = 13.6;
       H.hall(ring, { floors: [0, 4.6, 9.0], top, base: 0.5, gSill: 0.7, brick: '#a0694f', bands: false, ww: 2.6, gw: 1.0, bay: 3.05, head: 0.35, sill: 0.75, pairEvery: 0,
         C: { stone: '#cfc9bd', frame: '#b9bdbe', sill: '#cfc9bd' }, cope: '#cfc9bd', roofCol: '#6f7173',
-        doors: [[-454, 619], [-345, 613.05], [-454, 598.1]], seed: 71 });
+        doors: [[-454, 619], [-454, 598.1]], seed: 71 });
       for (const e of H.ringFrames(ring)) for (const y of [4.6, 9.0]) H.slab(TR, '#cfc9bd', e.F, 0, e.L, y - 0.05, y + 0.6, -0.08, 0);
-      // north-light sawtooth skylights over the studio block
-      for (let z = 579; z < 610; z += 4.6) {
-        const x0 = -377.5, x1 = -330;
-        H.quad(RF, '#7b7e80', [x0, top + 0.1, z + 4.4], [x1, top + 0.1, z + 4.4], [x1, top + 2.0, z + 0.2], [x0, top + 2.0, z + 0.2], [0, 1, 0.5]);
-        H.quad(GL, '#3a4a55', [x0, top + 0.1, z + 0.2], [x1, top + 0.1, z + 0.2], [x1, top + 2.0, z + 0.2], [x0, top + 2.0, z + 0.2], [0, 0, -1]);
-        for (const x of [x0, x1]) H.tri(MT, '#9a9da0', [x, top + 0.1, z + 0.2], [x, top + 0.1, z + 4.4], [x, top + 2.0, z + 0.2], [x < -350 ? -1 : 1, 0, 0]);
-      }
       for (const [x, z] of [[-470, 606], [-440, 612], [-400, 604]]) H.rtu(x, z, 3, 2.4, top + 0.12, 1.4);
     }
   }
