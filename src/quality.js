@@ -33,7 +33,9 @@ export function initialQuality() {
   let key = PRESETS[q] ? q : 'high';
   // a phone whose browser has already killed the game once for memory starts on Low (main.js sets the flag)
   const lowmem = isTouch && !!localStorage.getItem('uiuc.lowmem');
-  if (q === 'auto') key = gpu.tier === 'low' || lowmem ? 'low' : (isTouch || gpu.tier === 'mid') ? 'medium' : 'high';
+  // Phones and tablets start on Low: the browser gives a page far less memory there than on a computer, and on Medium a
+  // phone with 3-4 GB of RAM ran out of it and the page was killed. Medium and High stay in Settings for strong phones.
+  if (q === 'auto') key = gpu.tier === 'low' || lowmem || isTouch ? 'low' : gpu.tier === 'mid' ? 'medium' : 'high';
   return { key, auto, gpu, ...PRESETS[key] };
 }
 

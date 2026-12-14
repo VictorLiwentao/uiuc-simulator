@@ -22,12 +22,13 @@ vec4 texNR(vec2 m, int L) { vec3 t = texture(uTexN, vec3(m / uTexM[L], float(L))
 `;
 
 let started = false;
-// Load once (call after the first frame). size: 512 on desktop and phones alike (the files are 512).
-export async function loadTextures(renderer, instant = false, base = window.__TEX || './data/tex/') {
+// Load once (call after the first frame). The files are 512; a phone on Low asks for 256 (a quarter of the GPU memory,
+// ~7 MB instead of ~28 MB, and no visible loss on a phone screen).
+export async function loadTextures(renderer, instant = false, base = window.__TEX || './data/tex/', size = 0) {
   if (started) return; started = true;
   try {
     const man = await fetch(base + 'manifest.json').then(r => r.json());
-    const S = man.size, N = man.layers.length;
+    const S = size && size < man.size ? size : man.size, N = man.layers.length;
     const col = new Uint8Array(S * S * 4 * N), nrm = new Uint8Array(S * S * 4 * N);
     const cv = document.createElement('canvas'); cv.width = cv.height = S;
     const g = cv.getContext('2d', { willReadFrequently: true });
@@ -51,6 +52,8 @@ export async function loadTextures(renderer, instant = false, base = window.__TE
       t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
       t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+      // once on the GPU nothing reads the pixels again (a lost GL context reloads the page): let the CPU copy go
+      t.onUpdate = () => { t.image = { data: null, width: S, height: S, depth: N }; t.onUpdate = null; };
       t.needsUpdate = true; return t;
     };
     U.uTexC.value = mk(col, true); U.uTexN.value = mk(nrm, false);

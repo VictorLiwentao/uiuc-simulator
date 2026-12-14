@@ -39,7 +39,8 @@ import { installTerrainShaders, Terrain } from './terrain.js';
 import { buildLandmarks, preload as preloadLandmarks } from './landmarks/index.js';
 import { tagWindows } from './materials.js';
 import { weldLandmarks, weldGeometry } from './weld.js';
-import { planPack, packObject, checkPacked } from './pack.js';
+import { planPack, packObject, checkPacked, packColors } from './pack.js';
+import { poolMeshes } from './pool.js';
 import { Interiors } from './interiors/index.js';
 import { Title } from './title.js';
 import { Gadgets } from './gadgets/index.js';
@@ -51,20 +52,44 @@ if (TERRAIN) installTerrainShaders();
 const setLoad = (f, m) => window.__setLoad && window.__setLoad(f, m);
 const yieldFrame = () => new Promise(r => requestAnimationFrame(() => r()));
 
-function dropArray() { this.array = new this.array.constructor(0); }
+// Let a vertex array go once it is on the GPU. Dropping the reference alone leaves the bytes to the next full garbage
+// collection, which the browser may put off for minutes: ~1 GB of boot leftovers sat in memory after loading, and a
+// phone's browser kills the page well before that. So when this attribute is the only owner of its buffer, detach the
+// buffer too (ArrayBuffer.transfer(0)): its memory is returned at once. Buffers shared with another attribute, or a
+// view into a bigger buffer, are only dropped. (Older browsers without transfer just drop.)
+const owners = new Map();      // ArrayBuffer -> how many attributes in the scene view it (counted in countOwners)
+function countOwners(scene) {
+  owners.clear();
+  const seen = new Set();
+  scene.traverse(o => {
+    const g = o.geometry; if (!g || !g.attributes) return;
+    const list = Object.values(g.attributes); if (g.index) list.push(g.index); if (o.instanceMatrix) list.push(o.instanceMatrix); if (o.instanceColor) list.push(o.instanceColor);
+    for (const a of list) { if (!a || seen.has(a)) continue; seen.add(a); const arr = a.isInterleavedBufferAttribute ? a.data.array : a.array; if (arr && arr.buffer) owners.set(arr.buffer, (owners.get(arr.buffer) || 0) + 1); }
+  });
+}
+const canTransfer = typeof ArrayBuffer !== 'undefined' && typeof ArrayBuffer.prototype.transfer === 'function';
+function dropArray() {
+  const a = this.array, B = a && a.buffer;
+  this.array = new a.constructor(0);
+  if (canTransfer && B && owners.get(B) === 1 && a.byteOffset === 0 && a.byteLength === B.byteLength && !B.detached) {
+    try { B.transfer(0); owners.delete(B); } catch (e) { /* resizable or already detached: the drop above is enough */ }
+  }
+}
 // Positions and indices of landmarks wait here until the roof map (roofmap.js) has replaced the roof rays that read them.
 const held = { list: [], drop: false };
 function holdArray() { if (held.drop) dropArray.call(this); else held.list.push(this); }
-function releaseLandmarkArrays(list, T, roofs = false) {
+function releaseLandmarkArrays(list, T, roofs = false, positions = false) {
   for (const l of list) {
     if (!l.object) continue;
     l.object.traverse(o => {
       if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || !o.geometry) return;
       if (o.userData && Object.keys(o.userData).length) return;            // animated or module-driven: leave alone
       const plain = (a) => !a.isInterleavedBufferAttribute && a.usage !== T.DynamicDrawUsage && a.onUploadCallback === T.BufferAttribute.prototype.onUploadCallback;
+      // culling needs the bounds once; work them out now, while the positions are still here
+      if (positions) { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); }
       for (const [k, a] of Object.entries(o.geometry.attributes)) {
         if (!plain(a)) continue;
-        if (k !== 'position') a.onUpload(dropArray); else if (roofs) a.onUpload(holdArray);
+        if (k !== 'position' || positions) a.onUpload(dropArray); else if (roofs) a.onUpload(holdArray);
       }
       if (roofs && o.geometry.index && plain(o.geometry.index)) o.geometry.index.onUpload(holdArray);
     });
@@ -74,8 +99,18 @@ function releaseLandmarkArrays(list, T, roofs = false) {
 // The same for the plain city: building chunks hold their positions and index until their roofs are baked too (then
 // nothing reads them); roads and paved areas are never read.
 function releaseCityArrays(scene, T) {
-  releaseLandmarkArrays([{ object: scene.getObjectByName('buildings') }], T, true);
-  releaseLandmarkArrays(['roads', 'areas'].map(n => ({ object: scene.getObjectByName(n) })), T);
+  const bg = scene.getObjectByName('buildings');
+  releaseLandmarkArrays([{ object: bg }], T, true);
+  // nothing reads the roads' or paved areas' vertices after they are drawn, positions included (~7 MB)
+  releaseLandmarkArrays(['roads', 'areas'].map(n => ({ object: scene.getObjectByName(n) })), T, false, true);
+  // the buildings' instanced details (porches, chimneys, rooftop plant...) have static matrices, bounds already worked
+  // out (buildings.js), and no raycasts: their matrices and colours can go once uploaded (~9 MB). The unit box they
+  // share is tiny and stays.
+  if (bg) bg.traverse(o => {
+    if (!o.isInstancedMesh || !/^bdetail:/.test(o.name)) return;
+    if (!o.boundingSphere) o.computeBoundingSphere();
+    for (const a of [o.instanceMatrix, o.geometry.attributes.aDet]) if (a && a.onUploadCallback === T.BufferAttribute.prototype.onUploadCallback) a.onUpload(dropArray);
+  });
 }
 // Canvas-drawn textures (signs, facades, atlases) keep their full-size canvas in memory after it is on the GPU: ~100 MB on
 // a busy campus, enough to push a phone's browser over its limit (iOS then kills the page and reloads it). Upload them
@@ -214,6 +249,15 @@ async function boot() {
   // The grass mask (just above) was the last reader of the landmarks' colours and normals: once each static mesh is on
   // the GPU, drop its CPU copy of everything but positions and the index (still used by the roof-height rays). ~250 MB
   // less JS memory, which phones need. (A lost GL context reloads the page, so nothing has to be re-uploaded.)
+  if (PACK) try { landmarks.packColors = packColors(landmarks.list); } catch (e) { console.error('colour pack failed', e); }
+  // static meshes with the same vertex layout share buffers (pool.js): ~13,800 small GPU buffers, each rounded up to whole
+  // pages on Apple's browsers, became a few hundred. Landmarks, plain buildings and the roads pool apart, as their
+  // vertices are let go at different times (just below).
+  if (!params.has('nopool')) try {
+    const by = (n) => scene.getObjectByName(n);
+    game.pool = [landmarks.list.map(l => l.object), [by('buildings')], [by('roads'), by('areas')]].map(r => poolMeshes(THREE, r.filter(Boolean), scene));
+  } catch (e) { console.error('buffer pooling failed', e); }
+  countOwners(scene);
   if (!params.has('keepcpu')) { releaseLandmarkArrays(landmarks.list, THREE, true); releaseCityArrays(scene, THREE); }
   // bake the landmarks' roof heights (this first draw also puts their meshes on the GPU), then the plain city's, and keep
   // every footprint's drawn roof (solids.js) for the board, the Illini Suit, the cannon and the camera. Then nothing reads
@@ -368,7 +412,7 @@ async function boot() {
   if (!params.has('keepcpu')) try { game.canvasFreed = releaseCanvasTextures(scene, renderer, game.canvasRefs = []); } catch (e) { console.warn('canvas release skipped', e); }
   setLoad(1, 'Ready');
   // photo textures: streamed after the start (tests and snapshots wait for them)
-  if (params.has('snap')) await loadTextures(renderer, true); else loadTextures(renderer);
+  if (params.has('snap')) await loadTextures(renderer, true); else loadTextures(renderer, false, undefined, isTouch && quality.key === 'low' ? 256 : 0);
   step(1 / 60);
   window.__ready = true;
   hud.showMenu(); title.show();

@@ -639,6 +639,8 @@ export function build(kit) {
   }
   object.userData.sites = sites;
   object.userData.tris = (OP.p.length + AL.p.length + EM.p.length) / 9;
+  // update() below shares this scope with quad() and friends, which would keep these buckets alive for good (~3 MB)
+  for (const B of [OP, AL, EM]) for (const k in B) B[k].length = 0;
   // lenses: dim by day, lit after dark (no real lights)
   let lastK = -1;
   const update = () => {

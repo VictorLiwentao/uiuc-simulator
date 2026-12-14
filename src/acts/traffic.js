@@ -160,11 +160,10 @@ export class Traffic {
     // it; bikes may ride either way.
     this.lines = W.roads.map(([cls, w, flat, , code]) => { const p = []; for (let i = 0; i < flat.length; i += 2) p.push([flat[i] / 10, flat[i + 1] / 10]); const L = [0]; for (let i = 1; i < p.length; i++) L.push(L[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return { cls, w: w / 10, p, L, len: L[L.length - 1], ow: cls <= 1 ? (code || 0) & 3 : 0 }; });
     // endpoints → lines for continuation; spatial grid of line ids by class group
-    this.ends = new Map(); this.grid = new Map(); const C = 80;
-    const ek = (p) => Math.round(p[0]) + ',' + Math.round(p[1]);
-    const key3 = (p) => Math.round(p[0] / 3) + ',' + Math.round(p[1] / 3);
+    this.grid = new Map(); const C = 80;
+    // a 3 m cell as one small integer (string keys cost ~40 bytes each, over ~100,000 vertices)
+    const key3 = (p) => (Math.round(p[0] / 3) + 8192) * 16384 + Math.round(p[1] / 3) + 8192;
     this.lines.forEach((l, i) => {
-      for (const e of [l.p[0], l.p[l.p.length - 1]]) { const k = key3(e); let a = this.ends.get(k); if (!a) this.ends.set(k, a = []); a.push(i); }
       // node-level junctions too (OSM ways share nodes mid-line)
       const g = Math.floor(l.p[0][0] / C) + ',' + Math.floor(l.p[0][1] / C); let a = this.grid.get(g); if (!a) this.grid.set(g, a = []); a.push(i);
     });
@@ -228,7 +227,7 @@ export class Traffic {
     W.b.forEach((b, bi) => {
       const f = b[0]; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; const r = [];
       for (let i = 0; i < f.length; i += 2) { const x = f[i] / 10, z = f[i + 1] / 10; r.push(x, z); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-      polys.push(r);
+      polys.push(Float32Array.from(r));   // kept for insideB below: a typed array is a third of a plain one
       for (let gx = Math.floor(x0 / G); gx <= Math.floor(x1 / G); gx++) for (let gz = Math.floor(z0 / G); gz <= Math.floor(z1 / G); gz++) {
         const k = gx + ',' + gz; let a = bg.get(k); if (!a) bg.set(k, a = []); a.push(bi);
       }
