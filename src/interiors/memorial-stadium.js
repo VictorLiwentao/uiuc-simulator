@@ -1,5 +1,5 @@
-// Memorial Stadium (1923; dedicated October 18, 1924 as a memorial to the Illinois students who died in the First
-// World War, whose names are on its columns). What is inside the west stands: the Great West Hall behind the centre
+// Memorial Stadium (opened November 3, 1923; dedicated October 18, 1924 as a memorial to the Illinois students and
+// alumni who died in the First World War, whose names are on its columns). What is inside the west stands: the Great West Hall behind the centre
 // gate, a Hall of Fame (Red Grange 77, Dick Butkus 50), a Marching Illini band room, and the team side: a corridor
 // to the home locker room, the equipment room and the press lift, then the players' tunnel, which runs straight
 // east under the lower bowl and comes out on the real field (door 1). The press box and broadcast booth sit on a
@@ -257,9 +257,9 @@ export function build(ik, ctx) {
       g.font = `700 ${HH * 0.17}px ${SERIF}`; g.fillText('MEMORIAL STADIUM', W / 2, HH * 0.2);
       g.font = `600 ${HH * 0.08}px ${SERIF}`; g.fillText('DEDICATED OCTOBER 18, 1924', W / 2, HH * 0.38);
       g.font = `500 ${HH * 0.085}px ${SERIF}`;
-      ['In memory of the Illinois students who gave their lives', 'in the First World War. Their names are carved', 'on the columns that stand above you.'].forEach((l, i) => g.fillText(l, W / 2, HH * (0.56 + i * 0.125)));
+      ['In memory of the Illinois students and alumni', 'who gave their lives in the First World War.', 'Their names are carved on the columns above you.'].forEach((l, i) => g.fillText(l, W / 2, HH * (0.56 + i * 0.125)));
     } });
-    ik.spot('ms-plaque', 9.2, 8.6, 'Read the dedication', () => toast('Memorial Stadium', 'Built in 1923 and dedicated on October 18, 1924, the stadium is a memorial to the Illinois students who died in the First World War. Each name is carved on one of the columns upstairs. Take a moment before you run anywhere.', 7000), { r: 2.2 });
+    ik.spot('ms-plaque', 9.2, 8.6, 'Read the dedication', () => toast('Memorial Stadium', 'Opened in November 1923 and dedicated on October 18, 1924, the stadium is a memorial to the Illinois students and alumni who died in the First World War. Each name is carved on one of the columns upstairs. Take a moment before you run anywhere.', 7000), { r: 2.2 });
     // what's on today (also the list of things to do)
     ik.menuBoard(-9.2, 3.0, 9.94, 9.0, 3.0, 'TODAY AT THE STADIUM', [['Run out of the tunnel', 'straight ahead'], ['Pre-game speech', 'locker room'], ['Draw up a play', 'locker room'], ['Drum line auditions', 'band room, left'], ['Guest announcer', 'press lift'], ['Hall of Fame', 'on your right']], Math.PI, { accent: '#ff8a3c', bg: '#0f2040' });
     for (const [str, x, z, ry, w] of [["PLAYERS' TUNNEL  ·  LOCKER ROOM  ·  PRESS LIFT", 0, 9.93, Math.PI, 4.6], ['MARCHING ILLINI BAND ROOM', 15.93, 5, -Math.PI / 2, 3.2], ['HALL OF FAME', -15.93, 5, Math.PI / 2, 2.4]])
@@ -311,7 +311,7 @@ export function build(ik, ctx) {
     ik.text('BIG TEN CHAMPIONS  ·  ROSE BOWL  ·  ORANGE AND BLUE', -23, 2.55, 0.02, { w: 9.6, h: 0.4, px: 64, bg: null, fg: '#f4ead8' });
     // a column from the colonnade
     ik.boxC('plaster', -18.2, 0, 10.4, 0.9, 0.25, 0.9, { color: STONE }); ik.cyl('plaster', -18.2, 0.25, 10.4, 0.3, 0.34, 3.2, { color: STONE, seg: 16, collide: true }); ik.boxC('plaster', -18.2, 3.45, 10.4, 0.9, 0.2, 0.9, { color: STONE });
-    ik.text('', -19.6, 1.5, z1 - 0.02, { w: 1.9, h: 1.2, px: 192, ry: Math.PI, bg: '#d6cdb8', lines: [''], draw: (g, W, HH) => { g.fillStyle = '#4a4032'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${HH * 0.13}px ${SERIF}`; g.fillText('THE COLUMNS', W / 2, HH * 0.18); g.font = `500 ${HH * 0.085}px ${SERIF}`; ['The columns of the east', 'and west colonnades carry', 'the names of Illinois', 'students lost in the', 'First World War.'].forEach((l, i) => g.fillText(l, W / 2, HH * (0.38 + i * 0.12))); } });
+    ik.text('', -19.6, 1.5, z1 - 0.02, { w: 1.9, h: 1.2, px: 192, ry: Math.PI, bg: '#d6cdb8', lines: [''], draw: (g, W, HH) => { g.fillStyle = '#4a4032'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${HH * 0.13}px ${SERIF}`; g.fillText('THE COLUMNS', W / 2, HH * 0.18); g.font = `500 ${HH * 0.085}px ${SERIF}`; ['The columns of the east', 'and west colonnades carry', 'the names of Illinois', 'students and alumni lost', 'in the First World War.'].forEach((l, i) => g.fillText(l, W / 2, HH * (0.38 + i * 0.12))); } });
     // the empty plinth in the middle (the Golden Acorn turns up here once you find it)
     ik.cyl('marble', -23, 0, 6, 0.42, 0.48, 1.0, { seg: 20, collide: true });
     ik.text('', -23, 0.62, 5.5, { w: 0.6, h: 0.3, px: 96, ry: Math.PI, bg: '#1d1f21', lines: [''], draw: (g, W, HH) => { g.fillStyle = '#d6a531'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${HH * 0.24}px ${SERIF}`; g.fillText('THE GOLDEN ACORN', W / 2, HH * 0.32); g.fillStyle = '#ddd'; g.font = `500 ${HH * 0.17}px system-ui`; g.fillText('missing since nobody knows when', W / 2, HH * 0.7); } });
