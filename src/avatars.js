@@ -211,14 +211,33 @@ let QUALITY = { low: false, aa: true, aniso: 4 };
 export function setPeopleQuality(q) { QUALITY = { low: q.props < 0.6, aa: !!q.aa, aniso: q.aniso || 4 }; }
 const TEXC = new Map(), TEXP = new Map();
 function tex(url, srgb = true) {
-  let t = TEXC.get(url); if (t) return t;
+  let t = TEXC.get(url); if (t) { t.userData.at = performance.now(); return t; }
   let done; TEXP.set(url, new Promise(r => { done = r; }));
   t = new THREE.TextureLoader().load(url, () => done(), undefined, () => done());
-  t.userData.url = url; t.userData.shared = true; // one per file, for everyone who looks like this person
+  t.userData.url = url; t.userData.shared = true; t.userData.at = performance.now(); // one per file, for everyone who looks like this person
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = QUALITY.aniso;
   TEXC.set(url, t); return t;
 }
 const MATS = new Map();
+// The sharp textures (_b, _h, _r and their normal maps: about 16 MB on the GPU a look) are only for whoever wears
+// them sharp (the player, HIRIGS). Each look tried on in the person picker loaded its own and kept them for good, so a
+// few minutes of trying on looks there could take hundreds of MB, more than a phone has. A while after someone takes
+// a look off (sweepHi), the sharp textures and materials no one wears are let go; worn again, they load again.
+const HIRIGS = new Set(), HI_URL = /_(b|h|r|bn|hn)\.webp$/;
+let hiSweep = 0;
+function sweepHi() {
+  const keep = new Set(), now = performance.now();
+  // (what each was made with: the Illini Suit swaps some for a while)
+  for (const r of HIRIGS) for (const m of [].concat(r.mats, r.mesh.material)) keep.add(m);
+  for (const [k, ms] of MATS) {
+    if (!/^(hi|hair|mh):/.test(k) || [].concat(ms).some(m => keep.has(m))) continue;
+    // (of a mix's, its own: its hair is the face's sharp hair, under hair:)
+    [].concat(ms).forEach(m => { if (!k.startsWith('mh:') || m.userData.mine) m.dispose(); }); MATS.delete(k);
+  }
+  const used = new Set(); for (const m of keep) for (const t of [m.map, m.normalMap]) if (t) used.add(t);
+  for (const [url, t] of TEXC) if (HI_URL.test(url) && !used.has(t) && now - (t.userData.at || 0) > 15000) { t.dispose(); TEXC.delete(url); TEXP.delete(url); }
+}
+const laterSweepHi = () => { clearTimeout(hiSweep); hiSweep = setTimeout(sweepHi, 25000); };
 // The sun's shadow map has ~10 cm texels, far coarser than a person: their own body would shade their sides in
 // jagged steps. Reading the shadow half a metre nearer the sun skips that self-shadow; trees and buildings still shade.
 const noSelfShadow = (shader) => {
@@ -956,6 +975,7 @@ export class AvatarRig {
     this.skel = new THREE.Skeleton(this.bones, d.inv);
     const mats = d.mats ? d.mats(hi) : hi ? hiMaterials(d.id) : atlasMaterials(d.id);
     this.mesh = new THREE.SkinnedMesh(hi ? d.geo.hi : d.geo.a0, mats);
+    if (hi) { this.mats = mats; HIRIGS.add(this); }
     this.mesh.name = 'person-' + d.id; this.mesh.castShadow = true; this.mesh.receiveShadow = true;
     this.mesh.add(this.bones[0]);
     this.mesh.bind(this.skel, new THREE.Matrix4());
@@ -982,6 +1002,8 @@ export class AvatarRig {
     this.H = Array.from({ length: 15 }, () => new THREE.Quaternion());
   }
   setLod(l) { if (l === this.lod || this.hi) return; this.lod = l; this.mesh.geometry = this.d.geo['a' + l] || this.d.geo.a1; }
+  // taken off (people.js Character.build): its sharp textures may go if no one else wears them (sweepHi)
+  release() { if (HIRIGS.delete(this)) laterSweepHi(); }
   // ---- motion capture -> handles
   pose(phase, speed01, t, air = 0, sit = 0, land = 0, lean = 0) {
     const ix = this.ix, d = this.d, ch = this.ch, sex = d.sex;
