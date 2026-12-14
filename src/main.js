@@ -230,11 +230,15 @@ async function boot() {
   // Compile shaders for exactly what the frame will draw. On High the scene is drawn into the post-processing buffer
   // (linear colour, tone mapped later), so a compile aimed at the screen builds different shader variants that are never
   // used, and the first real frame then compiles everything again, all at once (a 1.5 s freeze on the title).
-  game.warmCompile = (obj, target = scene) => {
-    const rt = post && post.enabled && post.composer ? post.composer.readBuffer : null, prev = renderer.getRenderTarget();
+  // (shadow: obj is drawn into the shadow map, as three.js's shadow pass draws: into a render target, so linear colour
+  // and no tone mapping, and with no fog. The compile itself is synchronous; only the wait for the browser is not.)
+  let warmRT = null;
+  game.warmCompile = (obj, target = scene, shadow = false) => {
+    const rt = shadow ? (warmRT || (warmRT = new THREE.WebGLRenderTarget(1, 1))) : post && post.enabled && post.composer ? post.composer.readBuffer : null, prev = renderer.getRenderTarget();
+    const fog = target.fog; if (shadow) target.fog = null;
     renderer.setRenderTarget(rt);
     try { return renderer.compileAsync ? renderer.compileAsync(obj, camera, target) : (renderer.compile(obj, camera, target), Promise.resolve()); }
-    finally { renderer.setRenderTarget(prev); }
+    finally { renderer.setRenderTarget(prev); target.fog = fog; }
   };
   if (typeof __DEV__ === 'undefined' || __DEV__ || params.has('debug')) window.game = game;
   const hud = game.hud = new HUD(game);
@@ -414,6 +418,7 @@ async function boot() {
   try { await Promise.race([game.warmCompile(scene), new Promise(r => setTimeout(r, 5000))]); } catch (e) { /* the first frame will compile what is left */ }
   try { await gadgets.rehearse(() => { renderer.shadowMap.needsUpdate = true; post.render(0); }); } catch (e) { console.warn('gadget rehearsal skipped', e); }
   if (!params.has('keepcpu')) try { game.canvasFreed = releaseCanvasTextures(scene, renderer, game.canvasRefs = []); } catch (e) { console.warn('canvas release skipped', e); }
+  try { mp.warmUp(); } catch (e) { /* multiplayer will retry when it joins */ }
   nudgeCollector(isTouch, params);   // clear the garbage loading left, behind the loading screen (gcnudge.js)
   setLoad(1, 'Ready');
   // photo textures: streamed after the start (tests and snapshots wait for them)

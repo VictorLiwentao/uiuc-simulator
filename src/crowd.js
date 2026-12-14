@@ -101,6 +101,9 @@ const MISFITS = 'uiuc.misfits:1', HOODS = 'uiuc.hoods:1';   // (HOODS: faces onl
 const misfitsKnown = (ix, key = MISFITS) => { try { const m = JSON.parse(localStorage.getItem(key) || '{}'); return new Set(Object.keys(m).filter(id => ix.byId.has(id) && ix.byId.get(id).size === m[id])); } catch (e) { return new Set(); } };
 const misfitNoted = (ix, id, key = MISFITS) => { try { const m = JSON.parse(localStorage.getItem(key) || '{}'); m[id] = ix.byId.get(id).size; localStorage.setItem(key, JSON.stringify(m)); } catch (e) { /* private mode: looked at again next time */ } };
 
+// the side three.js's shadow pass gives a depth material, from the drawn material's (WebGLShadowMap)
+const SHADOW_SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+
 class Bank {
   // id: the person's, or face~outfit for a mix (d.mix), which is the crowd's to keep from here on (holdPerson: avatars.js
   // frees a mix nobody holds)
@@ -114,7 +117,7 @@ class Bank {
     const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.5 });
     dm.onBeforeCompile = mix ? (shader) => { patch(shader, uAnim); mixDepth(shader, u.uFace); } : (shader) => patch(shader, uAnim);
     const dk = mix ? 'crowd-mix-depth' : 'crowd-people-depth'; dm.customProgramCacheKey = () => dk;
-    this.mats = [m, dm];
+    this.mats = [m, dm]; this.texs = [map, face, this.bake.tex];   // (face: map again unless a mix)
     this.lods = [0, 1, 2].map(l => this.mesh(crowd, d, l, m, dm));
   }
   mesh(crowd, d, l, m, dm) {
@@ -231,11 +234,24 @@ export class Crowd {
           const t0 = performance.now(); let b;
           try { b = new Bank(this, id, d); } catch (e) { if (d.users) dropPerson(d); return instead(e); }
           const ms = performance.now() - t0; this.bakeMs += ms; this.bakeMax = Math.max(this.bakeMax, ms); if (body) this.mixMs += ms;
-          this.banks.set(id, b); this.cast.push(id); this.loadNext();
+          const ready = () => { this.banks.set(id, b); this.cast.push(id); this.loadNext(); };
+          if (this.warm) this.warmBank(b).then(ready, ready); else ready();
         };
         if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 500 }); else setTimeout(go, 0);
       });
     }).catch(instead);
+  }
+  // Compile a newly baked person's shaders, and its shadow's, before anyone wears it. People load in play, a few at a
+  // time, and the first mix of faces and clothes to walk into view used to stall that frame (~50-85 ms) compiling
+  // them. The browser compiles them in the background; ones already compiled come back at once. (warm, warmTex: set
+  // by traffic.js)
+  warmBank(b) {
+    const [m, dm] = b.mats, mesh = b.lods[0].mesh;
+    dm.side = m.shadowSide !== null ? m.shadowSide : SHADOW_SIDE[m.side];   // as three.js's shadow pass sets it
+    const twin = new THREE.InstancedMesh(mesh.geometry, dm, 1);             // the shadow pass draws dm on this mesh
+    // and its textures (clothes, face, moves) up to the GPU now, not in the frame it first walks into view
+    if (this.warmTex) for (const t of new Set(b.texs)) if (t) try { this.warmTex(t); } catch (e) { /* uploads when drawn */ }
+    return Promise.all([this.warm(mesh), this.warm(twin, true)]);
   }
   pick() { return this.cast.length ? this.cast[Math.floor(Math.random() * this.cast.length)] : null; }
   bank(id) { return this.banks.get(id); }

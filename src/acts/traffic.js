@@ -180,7 +180,7 @@ export class Traffic {
     };
     const q = game.quality.props;
     // walkers: realistic people (crowd.js), the full mesh near you, lighter ones past PED_NEAR and PED_MID metres
-    const pedCap = 160; this.crowd = game.crowd = new Crowd(game.scene, game.quality); this.pedNear = q < 0.6 ? 7 : PED_NEAR; this.pedMid = q < 0.6 ? 24 : PED_MID;
+    const pedCap = 160; this.crowd = game.crowd = new Crowd(game.scene, game.quality); if (game.warmCompile) { this.crowd.warm = (o, shadow) => game.warmCompile(o, game.scene, shadow); this.crowd.warmTex = (t) => game.renderer.initTexture(t); } this.pedNear = q < 0.6 ? 7 : PED_NEAR; this.pedMid = q < 0.6 ? 24 : PED_MID;
     this.kinds = {
       ped: { crowd: true, cap: pedCap, agents: [], cls: [3, 4, 6, 8], speed: [1.1, 1.6], n: Math.round(120 * q), radius: 220, offset: 0.5 },
       bike: { ...make(bikeGeo(), 50, true), cls: [5, 4, 1, 3], speed: [4.5, 6.5], n: Math.round(26 * q), radius: 260, offset: 0.6 },

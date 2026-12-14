@@ -35,7 +35,14 @@ export class NPC {
     this.marker.visible = !!this.mark && d < 260 && !this.hidden;
     this.marker.position.y = 2.45 + Math.abs(Math.sin(this.fun.t * 3.2 + this.x)) * 0.18; // a Nintendo bounce
     if (!vis) return d;
-    if (!this.char) this.build();
+    if (!this.char) {
+      this.build();
+      // compile the new body's shaders in the background and show it once they are done (a few frames, at the edge of
+      // view): drawn straight away, the frame waited for them (~50 ms at the start of play)
+      const g = this.fun.g;
+      if (g.warmCompile) { const done = () => { this.warming = null; }; this.warming = g.warmCompile(this.char.root).then(done, done); }
+    }
+    if (this.warming) { this.obj.visible = false; return d; }
     this.char.setLod(near ? 0 : d < 60 ? 1 : 2);
     this.t += dt;
     const sh = d < SHADOW; if (sh !== this.shadow) { this.shadow = sh; this.char.root.traverse(o => { if (o.isMesh) o.castShadow = sh; }); }
