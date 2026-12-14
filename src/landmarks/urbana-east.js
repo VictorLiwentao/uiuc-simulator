@@ -75,6 +75,7 @@ export function build(kit) {
   run('mosque', () => mosque(F, G, C, kit));
   run('christopher', () => christopher(F, G, C, kit));
   run('ecdl', () => ecdl(F, G, C, kit));
+  run('welcome', () => welcomeCorner(F, kit));
   run('yugo', () => yugo(F, G, C, kit));
   run('churches', () => churches(F, G, C, kit));
   run('decks', () => { deck(F, G, C, kit, 'w137480117', 5, cars, 'F29'); deck(F, G, C, kit, 'w713544481', 5, cars, null); });
@@ -1160,6 +1161,51 @@ function christopher(F, G, C, kit) {
 }
 
 // ================================================================================== Early Child Development Laboratory
+// ================================================================================== the Welcome Corner sign
+// The brick monument sign at the south-west corner of Green Street and Lincoln Avenue, put up in June 2025 (Facilities
+// and Services Insider, 7 Oct 2025, "New hellos": "large brick monument signs" with bright white letters at Green and
+// Lincoln, the Hallene Gateway and University and Wright; its photo of this one looks west along Green with Hendrick
+// House across the street). A long low wall of red-brown brick on a concrete base course under a concrete coping,
+// square brick piers with concrete caps at the ends (the far pier in the photo; the near one as at University and
+// Wright), the name ILLINOIS in white letters on the face to Green Street, and a mulched bed of salvia, white and
+// orange annuals in front of it between the wall and the sidewalk, big trees behind. The block I beside the name is
+// left off (no logos). Placed behind the Green Street sidewalk, west of the corner walk to Lincoln (inferred from the
+// photo: wall about 4 m back from the walk, parallel to the street).
+function welcomeCorner(F, kit) {
+  F.site(0, 0, 0);
+  const { P } = F;
+  const brick = P('brick', '#94503c'), conc = P('stone', '#b9b4aa'), base = P('stone', '#a9a49a'), white = P('stone', '#f1f1ec');
+  const mulch = P('stone', '#4a3426');
+  const xE = 658.6, xW = 645.4, zF = -339.8, T = 0.42, L = xE - xW;
+  const fr = F.frame(xE, zF, 0, -1);          // the face to Green Street (north); u runs west from the east end
+  const H = 1.36, PW = 0.72;                    // brick top of the wall, pier width
+  // wall between the piers: base course, brick, coping overhanging both faces
+  F.fbox(base, fr, PW, L - PW, 0, 0.16, -0.03, T + 0.03);
+  F.fbox(brick, fr, PW, L - PW, 0.16, H, 0, T);
+  F.fbox(conc, fr, PW - 0.02, L - PW + 0.02, H, H + 0.2, -0.06, T + 0.06);
+  // end piers, a touch proud of the wall on both faces, with thicker caps
+  for (const u0 of [0, L - PW]) {
+    F.fbox(base, fr, u0 - 0.03, u0 + PW + 0.03, 0, 0.16, -0.12, T + 0.12);
+    F.fbox(brick, fr, u0, u0 + PW, 0.16, H + 0.3, -0.09, T + 0.09);
+    F.fbox(conc, fr, u0 - 0.05, u0 + PW + 0.05, H + 0.3, H + 0.46, -0.14, T + 0.14);
+    F.fbox(conc, fr, u0 + 0.06, u0 + PW - 0.06, H + 0.46, H + 0.52, -0.08, T + 0.08);
+  }
+  // the name, white, centred on the wall, standing a few centimetres off the brick
+  F.letters(white, fr, 'ILLINOIS', L / 2, 0.48, 0.54, 0.5, -0.035, 0.21);
+  kit.collideBox((xE + xW) / 2, zF + T / 2, L, T + 0.2, 0, 1.8);
+  // the bed: mulch from the wall to within a step of the sidewalk, its east end cut back from the corner walk
+  F.flatPoly(mulch, [[xW - 0.4, zF + 0.05], [xE + 0.4, zF + 0.05], [xE - 0.3, zF - 3.0], [xW - 0.4, zF - 3.0]], 0.035);
+  const tints = [[0.72, 0.62, 1.25], [1.35, 1.32, 1.25], [1.45, 0.95, 0.55], [1.4, 0.75, 0.5], [0.72, 0.62, 1.25]];
+  let k = 0;
+  for (let x = xW + 0.2; x < xE - 0.6; x += 0.75) for (const dz of [-0.75, -1.6, -2.4]) {
+    const j = (k * 7 + Math.round(x * 3)) % tints.length; k++;
+    kit.shrub(x + ((k * 37) % 5) * 0.06, 0, zF + dz + ((k * 13) % 3) * 0.08, 0.45 + (k % 3) * 0.06, 0.7, tints[j]);
+  }
+  // dark yews against the piers and a big tree behind the wall
+  for (const x of [xE + 0.9, xW - 0.9]) kit.shrub(x, 0, zF - 0.2, 1.3, 1.4, [0.75, 0.85, 0.78]);
+  kit.tree(652.5, 0, -334.0, 13, 'oak');
+}
+
 function ecdl(F, G, C, kit) {
   const ctx = G.block({
     id: 'w175628227', n: 2, fh: 3.4, yb: 0.2, gh: 3.6, E: 7.6, wall: C.brickOr, phi: 0,

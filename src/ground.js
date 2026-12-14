@@ -217,9 +217,34 @@ const MISSING_WALKS = [
   [[-152.3, -61.6], [-148.6, -55.6], [-147.9, -50.5], [-147.4, -22.4], [-147.1, 6.0], [-146.8, 38.0], [-147.4, 43.0], [-149.2, 46.5]],
   [[-397.5, 203.1], [-372.0, 203.3], [-345.7, 203.6], [-331.6, 203.5], [-317.0, 203.4]],
 ];
+// Walks the map draws through a building, reshaped: [first point, last point (to find the way), new points, width (dm)],
+// then extra pieces [points, width] appended to the roads like the missing walks above.
+//  - Gregory Drive's south sidewalk past Irwin Doctoral Study Hall (the 1905 Surveying Building): the map's line runs
+//    along the building's north face, so a 1.8 m walk went half into the hall. The hall really does stand at the
+//    street: a renovation photo of its north gable end (Shive-Hattery project page) shows the stone base behind a
+//    narrow concrete strip at the kerb, and the way in is on the east lawn. The walk now ends at the hall's corners and
+//    a 0.5 m strip runs between the kerb (357.9-358.1) and the wall (358.6); in front of the set-back one-storey west
+//    wing (wall at 360.4) it widens again.
+const RESHAPED_WALKS = [
+  [[-134.7, 359.0], [-208.9, 359.6], [[-134.7, 359.0], [-178.3, 359.9], [-182.6, 359.3], [-184.0, 358.4]], 18],
+];
+const RESHAPED_EXTRA = [
+  [[[-184.0, 358.4], [-197.3, 358.38]], 5],
+  [[[-197.3, 358.38], [-198.6, 359.3], [-205.1, 359.35], [-208.9, 359.6]], 18],
+];
 export function addMissingWalks(world) {
   if (world._walksAdded) return; world._walksAdded = true;
-  for (const pts of MISSING_WALKS) world.roads.push([4, 22, pts.flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]), -1, 0, 0]);
+  const dm = (pts) => pts.flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]);
+  for (const pts of MISSING_WALKS) world.roads.push([4, 22, dm(pts), -1, 0, 0]);
+  let found = 0;
+  for (const [a, b, pts, w] of RESHAPED_WALKS) {
+    const A = dm([a, b]);
+    for (const r of world.roads) {
+      const f = r[2], n = f.length; if (r[0] !== 4 || n < 4) continue;
+      if (f[0] === A[0] && f[1] === A[1] && f[n - 2] === A[2] && f[n - 1] === A[3]) { r[2] = dm(pts); r[1] = w; found++; break; }
+    }
+  }
+  if (found === RESHAPED_WALKS.length) for (const [pts, w] of RESHAPED_EXTRA) world.roads.push([4, w, dm(pts), -1, 0, 0]);
 }
 
 // Construction sites: the bake files landuse=construction as 'sand' (beach sand). Sand courts and bunkers are
@@ -231,6 +256,70 @@ export function sandKind(world, a) {
   const area = (f) => { let s = 0; for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) s += f[j] * f[i + 1] - f[i] * f[j + 1]; return Math.abs(s) / 200; };
   let m = area(a[1]); for (const h of a[2] || []) m -= area(h);
   return m >= 600 ? 'site' : null;
+}
+
+// Street surfaces. Most of the map's streets are asphalt; these are not:
+//  - brick: OSM ways tagged surface=paving_stones / sett / brick (December 2026): West Urbana's restored brick streets
+//    (Nevada, Indiana, Michigan, Orchard, High, Busey, Stoughton, Clark; the APA's 2007 profile of the neighbourhood
+//    notes "some streets and sidewalks feature restored brick") and Champaign's on the West Side and north of
+//    Campustown. Each entry is a street name and the boxes of its brick ways; a world road takes the surface when its
+//    name matches and its points lie inside one of the boxes (the bake keeps one road per OSM way, simplified 0.4 m).
+//  - concrete: the drives of the concrete surface lots below.
+// The surface rides on the ribbon's class attribute (class + 16 x surface), so it costs no attribute and no draw call.
+const BRICK_STREETS = [
+  ['Clark Street', [834.1, -900.8, 963.7, -898.7]],
+  ['East Clark Street', [-792.9, -886.9, -705.7, -886.8], [-696, -887.5, -557.3, -886.7], [-522, -888.3, -428, -887.7], [-407.9, -888.9, -298.8, -888.4], [-258.9, -889.3, -163.4, -889.1]],
+  ['East Healey Street', [-968.4, -452.6, -861.5, -451.3], [-687.1, -456.1, -542.6, -454.7]],
+  ['East Park Street', [-966.2, -1103, -854.8, -1102.4], [-701.1, -1105, -573.6, -1104.2], [-545.7, -1106.6, -288.8, -1105.2], [-265.4, -1107.2, -147.6, -1106.7]],
+  ['North Busey Avenue', [803.4, -760.2, 830.1, -612.7], [803.5, -593.4, 804.4, -558]],
+  ['North Elm Street', [-1954.9, -1528.6, -1952.1, -1219.1], [-1952.9, -1189.2, -1951.9, -1003.6]],
+  ['South Busey Avenue', [804.6, -539.4, 804.8, -505.9]],
+  ['South Elm Boulevard', [-1963.3, -145.4, -1929.5, 164], [-1954, -61.6, -1950.5, 164], [-1947, -182, -1946.5, -145.4]],
+  ['South Elm Street', [-1951.7, -971.8, -1951.2, -896.6], [-1950.8, -864.9, -1947.2, -320.1], [-1947.2, -296.7, -1947, -182]],
+  ['South Lynn Street', [-2092, -987, -2090.4, -594.4], [-2090.8, -572.1, -2088, -320], [-2088.6, -241.6, -2087.9, -194.2]],
+  ['South New Street', [-2302.5, -489.1, -2286, -469.1]],
+  ['South Orchard Street', [1085.6, 208.7, 1089.4, 500.3], [1089.4, 500.3, 1090.9, 608.1]],
+  ['South Prairie Street', [-1811.3, -869.9, -1810, -591.6], [-1811.2, -987.8, -1810.2, -896.3], [-1810.3, -573.3, -1807.7, -320.5], [-1807.5, -298.8, -1805.2, 151.3], [-1805, 176.6, -1804.1, 219.2]],
+  ['West Clark Street', [270.4, -898.8, 834.1, -893.1]],
+  ['West Healey Street', [-1508.3, -475.6, -1418.4, -475.2]],
+  ['West High Street', [806.1, -270.8, 958.5, -268.1], [958.5, -271.8, 1012.7, -270.8], [1012.7, -281, 1555.7, -271.8]],
+  ['West Hill Street', [-3016.2, -1314.6, -2626.6, -1309.9], [-2601, -1309.9, -2093.6, -1309.8], [-2093.6, -1310.9, -1808, -1309.9]],
+  ['West Indiana Avenue', [683.8, 500.3, 1089.4, 505.2], [1089.4, 499.9, 1190.4, 500.3], [1190.4, 497.8, 1391.5, 499.9], [1391.5, 496.4, 1483.7, 497.8]],
+  ['West Michigan Avenue', [685.2, 596.4, 1486.1, 605.1]],
+  ['West Nevada Street', [673.7, 81.3, 1565.6, 98.3]],
+  ['West Park Avenue', [-2092.1, -1098.1, -1952.9, -1097.4]],
+  ['West Stoughton Street', [802.1, -666.8, 822.2, -663.2]],
+  ['West Union Street', [-2304.3, -679.8, -1949.9, -678.3]],
+  ['West White Street', [-3001.4, -781, -2621.7, -775.8], [-2596.7, -775.6, -2304.8, -774.7], [-2304.8, -776, -1670.3, -773.9]],
+  ['West William Street', [-1959.6, 59.1, -1930, 59.3]],
+];
+// Surface lots that are pale concrete, not asphalt (Esri satellite view): Lot E19 east of Krannert Art Museum, which
+// from the air read as a bare dark square beside the museum. Their area draws as scored concrete, their aisles as
+// concrete ribbons, and their stall rows (LOT_ROWS) are painted.
+const CONCRETE_LOTS = new Set(['E19']);
+// Park paths the map tags as concrete cycleways (drawn as campus asphalt paths otherwise): Scott Park's (surface=concrete
+// on every one, and pale concrete from the air)
+const CONCRETE_PATHS = [[-836, -583, -703, -457]];
+const CONCRETE_DRIVES = [[-323, 593, -276, 651]];   // boxes: a service drive wholly inside one is concrete (E19's aisles)
+// Painted stall rows: [x0, z0, x1, z1, depth]: a row's centre line and its stall depth (one row of stalls, 2.7 m wide;
+// a double row is two). Fitted to the map's own aisles and lot edge; the layout follows the satellite view.
+const LOT_ROWS = [
+  [-310.4, 598.1, -280.7, 598.1, 5.5],                                     // E19 north row (11 stalls), nose to the trees
+  [-307.7, 612.05, -286.1, 612.05, 5.5], [-307.7, 617.55, -286.1, 617.55, 5.5],   // the island's double row (2 x 8)
+  [-310.4, 631.4, -280.7, 631.4, 5.3],                                     // south row (11), under the trees
+];
+const BRICK_BY_NAME = new Map(BRICK_STREETS.map(([n, ...boxes]) => [n, boxes]));
+// a road's surface: 0 asphalt, 1 brick, 2 concrete (world.roads fields: class, name index, flat decimetre points)
+export function roadSurface(world, cls, nmi, flat) {
+  if (cls > 2 || flat.length < 4) return 0;
+  if (cls <= 1 && (nmi < 0 || !world.names || !BRICK_BY_NAME.has(world.names[nmi]))) return 0;
+  let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+  for (let i = 0; i < flat.length; i += 2) { const x = flat[i] / 10, z = flat[i + 1] / 10; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+  const inside = (b, pad) => x0 >= b[0] - pad && x1 <= b[2] + pad && z0 >= b[1] - pad && z1 <= b[3] + pad;
+  if (cls === 2) return CONCRETE_DRIVES.some(b => inside(b, 0)) ? 2 : 0;
+  const nm = nmi >= 0 && world.names ? world.names[nmi] : null; if (!nm) return 0;
+  const boxes = BRICK_BY_NAME.get(nm);
+  return boxes && boxes.some(b => inside(b, 1.5)) ? 1 : 0;
 }
 
 export function buildGround(world, scene, quality, terrain = null) {
@@ -255,7 +344,7 @@ export function buildGround(world, scene, quality, terrain = null) {
   for (const a of world.areas) {
     const [cls, oFlat, holes] = a, sk = sandKind(world, a);
     if (sk === 'lawn') continue;
-    g.fillStyle = sk === 'site' ? SITE_COL : AREA_COL[cls] || LAWN;
+    g.fillStyle = sk === 'site' ? SITE_COL : cls === 'parking' && CONCRETE_LOTS.has(world.names[a[3]]) ? '#a9a497' : AREA_COL[cls] || LAWN;
     pathPoly(oFlat);
     for (const h of holes) { for (let i = 0; i < h.length; i += 2) { const x = tx(h[i] / 10), y = tz(h[i + 1] / 10); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); }
     g.fill('evenodd');
@@ -270,10 +359,11 @@ export function buildGround(world, scene, quality, terrain = null) {
   // roads painted for far distance (ribbons cover them near)
   g.lineCap = 'round'; g.lineJoin = 'round';
   const RC = ['#4b4b4d', '#4e4e50', '#5a5a5b', '#b9b1a1', '#c4bdae', '#4f4d4c', '#b0a999', '#a3926f', '#5a5a5a'];
-  for (const [cls, wdm, flat] of world.roads) {
+  for (const [cls, wdm, flat, nmi] of world.roads) {
     // only streets, painted narrower than the ribbon so the blurry canvas never shows around crisp ribbons
     if (cls > 2) continue;
-    g.strokeStyle = RC[cls]; g.lineWidth = Math.max(1, (wdm / 10) * sx * 0.7);
+    const sf = roadSurface(world, cls, nmi, flat);
+    g.strokeStyle = sf === 1 ? '#6b4334' : sf === 2 ? '#a9a497' : RC[cls]; g.lineWidth = Math.max(1, (wdm / 10) * sx * 0.7);
     g.beginPath(); for (let i = 0; i < flat.length; i += 2) { const x = tx(flat[i] / 10), y = tz(flat[i + 1] / 10); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
   }
   // storefront aprons: paved out to the kerb
@@ -399,13 +489,14 @@ export function buildGround(world, scene, quality, terrain = null) {
 
 // ---------------------------------------------------------------- polygon areas (paved / water / courts)
 function buildAreaMeshes(world, scene, TR) {
-  const MESH = { parking: 0, plaza: 1, court: 2, track: 3, water: 4, playground: 5, sand: 6, pitch: 7, site: 8 };
+  const MESH = { parking: 0, plaza: 1, court: 2, track: 3, water: 4, playground: 5, sand: 6, pitch: 7, site: 8, concrete: 9 };
   const pos = [], aCls = [], wpos = [];
   const creek = creekChannel(world), eastA = new Set(creekCuts(world).map(c => c.ai));
   for (const [ai, ar] of world.areas.entries()) {
     let [cls, oFlat, holes] = ar;
     if (!(cls in MESH) || (creek && ai === creek.waterArea) || eastA.has(ai)) continue;
     const sk = sandKind(world, ar); if (sk === 'lawn') continue; if (sk === 'site') cls = 'site';
+    if (cls === 'parking' && CONCRETE_LOTS.has(world.names[ar[3]])) cls = 'concrete';
     const outer = ring(oFlat).map(p => new THREE.Vector2(p[0], p[1]));
     const hs = holes.map(h => ring(h).map(p => new THREE.Vector2(p[0], p[1])));
     if (THREE.ShapeUtils.isClockWise(outer)) outer.reverse();
@@ -442,6 +533,16 @@ function buildAreaMeshes(world, scene, TR) {
           else if (k == 2) { c = vec3(0.09, 0.22, 0.17); }
           else if (k == 3) { c = vec3(0.36, 0.11, 0.07); }
           else if (k == 5) { c = vec3(0.35, 0.26, 0.16); }
+          else if (k == 9) {
+            // a concrete surface lot: pale weathered slabs on a 4.6 m saw-cut grid, darker oil drips down the stalls
+            c = vec3(0.4, 0.385, 0.35) * (0.92 + 0.12 * fbm3(vAW.xz * 0.35));
+            float fwC = fwidth(vAW.x);
+            vec2 jq = abs(fract(vAW.xz / 4.6) - 0.5);
+            float jc = 1.0 - smoothstep(0.485, 0.495, max(jq.x, jq.y));
+            c *= 1.0 - 0.28 * (1.0 - jc) * (1.0 - smoothstep(0.02, 0.08, fwC));
+            c *= 1.0 - 0.22 * smoothstep(0.62, 0.8, fbm3(vAW.xz * 0.5 + 13.0));
+            rr = 0.86;
+          }
           else if (k == 6) { c = vec3(0.5, 0.42, 0.28); }
           else if (k == 8) {
             // construction site: packed brown-grey dirt, gravel speckle, faint tyre ruts in patches
@@ -834,12 +935,12 @@ function lanePieces(P, code, zones) {
   const Z = zones.map(([a, h, f]) => [(a - h) / 10, (a + h) / 10, f]).filter(z => z[1] > 0 && z[0] < total).sort((x, y) => x[0] - y[0]);
   const out = []; let a = 0, prevF = 0;
   for (const [z0, z1, f] of Z) {
-    if (z0 > a + 0.8) out.push({ pts: cut(a, z0), lane: [code, z0 - a, (prevF & 2 ? 1 : 0) | (f & 1 ? 2 : 0)] });
-    if (z1 > Math.max(a, z0) + 0.05) out.push({ pts: cut(Math.max(a, z0), Math.min(total, z1)), lane: [0, 0, 0] });
+    if (z0 > a + 0.8) out.push({ pts: cut(a, z0), s: a, lane: [code, z0 - a, (prevF & 2 ? 1 : 0) | (f & 1 ? 2 : 0)] });
+    if (z1 > Math.max(a, z0) + 0.05) out.push({ pts: cut(Math.max(a, z0), Math.min(total, z1)), s: Math.max(a, z0), lane: [0, 0, 0] });
     a = Math.max(a, z1); prevF = f;
     if (a >= total) break;
   }
-  if (total > a + 0.8) out.push({ pts: cut(a, total), lane: [code, total - a, prevF & 2 ? 1 : 0] });
+  if (total > a + 0.8) out.push({ pts: cut(a, total), s: a, lane: [code, total - a, prevF & 2 ? 1 : 0] });
   return out.filter(p => p.pts.length >= 2 && Math.hypot(p.pts[p.pts.length - 1][0] - p.pts[0][0], p.pts[p.pts.length - 1][1] - p.pts[0][1]) > 0.3);
 }
 
@@ -871,10 +972,11 @@ function buildRoads(world, scene, TR) {
   // width + 0.3 m, just past the kerb face), its ends on the verge drawn as plain concrete landings; a bike path across
   // campus stops at the kerb, and crosses the asphalt as two dashed edge lines
   const CG = 16, cgrid = new Map();
-  for (const [cls, wdm, flat] of world.roads) {
+  for (const [cls, wdm, flat, nmi] of world.roads) {
     if (cls > 2) continue;
+    const sf = roadSurface(world, cls, nmi, flat);
     for (let i = 0; i + 3 < flat.length; i += 2) {
-      const sg = [flat[i] / 10, flat[i + 1] / 10, flat[i + 2] / 10, flat[i + 3] / 10, wdm / 20 + 0.3];
+      const sg = [flat[i] / 10, flat[i + 1] / 10, flat[i + 2] / 10, flat[i + 3] / 10, wdm / 20 + 0.3, sf];
       for (let gx = Math.floor((Math.min(sg[0], sg[2]) - sg[4]) / CG); gx <= Math.floor((Math.max(sg[0], sg[2]) + sg[4]) / CG); gx++)
         for (let gz = Math.floor((Math.min(sg[1], sg[3]) - sg[4]) / CG); gz <= Math.floor((Math.max(sg[1], sg[3]) + sg[4]) / CG); gz++) {
           const key = gx * 65536 + gz; let a = cgrid.get(key); if (!a) cgrid.set(key, a = []); a.push(sg);
@@ -953,9 +1055,10 @@ function buildRoads(world, scene, TR) {
     }
     return total > 0 && along >= total * 0.6;
   };
-  for (const [cls, wdm, flat, , code, zones] of world.roads) {
+  for (const [cls, wdm, flat, nmi, code, zones] of world.roads) {
     const raw = ring(flat);
     if (raw.length < 2) continue;
+    const sf = roadSurface(world, cls, nmi, flat), ks = cls + 16 * sf;   // the surface rides on the class (see BRICK_STREETS)
     if (cls === 8 && NO_ZEBRA.some(([x0, z0, x1, z1]) => raw.every(([x, z]) => x > x0 && x < x1 && z > z0 && z < z1))) continue;
     const hw = wdm / 20;
     const c = add(`${Math.floor(raw[0][0] / CH)},${Math.floor(raw[0][1] / CH)}`);
@@ -964,20 +1067,27 @@ function buildRoads(world, scene, TR) {
     if (code !== undefined && cls <= 1) {
       for (const pc of lanePieces(raw, code, zones || [])) {
         const pts = densify(TR, pc.pts); if (pts.length < 2) continue;
-        ribbon(c, pts, hw, cls, LIFT[cls], TR, pc.lane);
+        // brick streets carry no lane paint, and measure along from the street's start so the courses run on unbroken
+        // into the parking-lane bricks below
+        if (sf) ribbon(c, pts, hw, ks, LIFT[cls], TR, NO_LANE, pc.s); else ribbon(c, pts, hw, ks, LIFT[cls], TR, pc.lane);
       }
       continue;
     }
     if (cls === 8 && zones === 0) continue;   // an unmarked crossing: nothing painted
     // cycleways: a track beside a street keeps its bike-lane paint (class 5); one out across lawns and quads is drawn
     // as a plain campus path (class 12)
-    const k = cls === 5 && !streetSide(raw) ? 12 : cls;
+    // (the concrete park paths below are drawn as concrete walks)
+    const k = cls === 5 && !streetSide(raw) ? (CONCRETE_PATHS.some(([x0, z0, x1, z1]) => raw.every(([x, z]) => x > x0 && x < x1 && z > z0 && z < z1)) ? 4 : 12) : cls;
     if (k === 8 || k === 12) {
       // zebra (or the bike crossing's dashed lines) only on the asphalt; concrete landings or the path itself off it
       for (const [a0, a1, on] of carriageRuns(raw)) {
         if (a1 - a0 < (on ? 0.5 : 0.3)) continue;
         const pts = densify(TR, subLine(raw, a0, a1)); if (pts.length < 2) continue;
-        if (k === 8) { if (on) ribbon(c, pts, hw, 8, LIFT[8], TR, [-1, 0, zones || 1]); else ribbon(c, pts, Math.min(hw, 1.25), 4, 0.065, TR); }   // landings sidewalk-wide
+        if (k === 8) {
+          // on a brick street only the white bars are drawn (the bricks show between them, vLane.y = 1)
+          const mid = pts[pts.length >> 1], sg = on ? onCarriage(mid[0], mid[1], true) : null;
+          if (on) ribbon(c, pts, hw, 8, LIFT[8], TR, [-1, sg && sg[5] ? 1 : 0, zones || 1]); else ribbon(c, pts, Math.min(hw, 1.25), 4, 0.065, TR);   // landings sidewalk-wide
+        }
         else if (on) { if (crossesIt(pts)) ribbon(c, pts, hw, 8, LIFT[8], TR, [-1, 0, 3]); }   // nothing where it runs along the asphalt
         else ribbon(c, pts, hw, 12, LIFT[5], TR);
       }
@@ -997,13 +1107,36 @@ function buildRoads(world, scene, TR) {
     if (cls === 2) {   // a service drive: only where it is off the streets
       for (const [a0, a1, on] of carriageRuns(raw, onStreet)) {
         if (on || a1 - a0 < 0.3) continue;
-        const pts = densify(TR, subLine(raw, a0, a1)); if (pts.length >= 2) ribbon(c, pts, hw, k, LIFT[cls], TR, NO_LANE);
+        const pts = densify(TR, subLine(raw, a0, a1)); if (pts.length >= 2) ribbon(c, pts, hw, ks, LIFT[cls], TR, NO_LANE);
       }
       continue;
     }
     const pts = densify(TR, raw);
     if (pts.length < 2) continue;
-    ribbon(c, pts, hw, k, LIFT[cls], TR, NO_LANE);
+    ribbon(c, pts, hw, k <= 2 ? ks : k, LIFT[cls], TR, NO_LANE);
+  }
+  // Brick streets' parking lanes. StreetLife lays an asphalt strip with stall ticks over each kerbside parking lane (from
+  // hw - 0.12 to hw + 2.0 out from the centre line, at 0.036 m); on a brick street the lane is brick like the rest. A
+  // brick strip (surface 3: no wheel tracks, no kerb band) goes over it, 3.4 cm higher so it wins the depth test out to
+  // StreetLife's range, in the street's own terms (along from the street's start, across in metres from its centre
+  // line), so the bond runs on from the carriageway without a seam. It starts 0.25 m inside the carriageway to cover
+  // the ribbon's pale edge band there.
+  {
+    const S = world.street, sfC = new Map();
+    if (S && S.curbs) for (let i = 0; i < S.curbs.length; i += 5) {
+      if (!S.curbs[i + 4]) continue;
+      const ri = S.curbs[i], r = world.roads[ri]; if (!r || r[0] > 1) continue;
+      let sf = sfC.get(ri); if (sf === undefined) sfC.set(ri, sf = roadSurface(world, r[0], r[3], r[2]));
+      if (sf !== 1) continue;
+      const side = S.curbs[i + 1], s0 = S.curbs[i + 2] / 10, s1 = S.curbs[i + 3] / 10, hw = r[1] / 20;
+      const pts = densify(TR, subLine(ring(r[2]), s0, s1)); if (pts.length < 2) continue;
+      brickLane(add(`${Math.floor(pts[0][0] / CH)},${Math.floor(pts[0][1] / CH)}`), pts, s0, hw, side, TR);
+    }
+  }
+  // painted stall rows on the concrete lots (class 13: only the white lines are drawn)
+  for (const [x0, z0, x1, z1, d] of LOT_ROWS) {
+    const pts = densify(TR, [[x0, z0], [x1, z1]]); if (pts.length < 2) continue;
+    ribbon(add(`${Math.floor(x0 / CH)},${Math.floor(z0 / CH)}`), pts, d / 2, 13, 0.04, TR);
   }
   // storefront aprons: one wide ribbon down the middle of each, its +1 side at the kerb
   for (const ap of storefrontAprons(world)) {
@@ -1054,7 +1187,7 @@ export function gridH(TR, x, z) {
 // A ribbon along pts, hw either side. On real terrain wide ribbons are split into columns (~2.5 m) so they follow the
 // land across, and every vertex is raised by however far the ground grid sits above the bilinear height there, so the
 // ground never shows through near the kerbs.
-function ribbon(c, pts, hw, cls, lift, TR = null, lane = NO_LANE) {
+function ribbon(c, pts, hw, cls, lift, TR = null, lane = NO_LANE, along0 = 0) {
   const cols = TR && hw > 1.6 ? Math.ceil(hw * 2 / 2.5) : 1, S = cols + 1;
   // wide ribbons on terrain also get a row every half grid cell along their length: the ground grid folds between
   // its samples, and a long straight span would otherwise dip under a fold mid-way and show lawn through the asphalt
@@ -1088,7 +1221,7 @@ function ribbon(c, pts, hw, cls, lift, TR = null, lane = NO_LANE) {
   const n = pts.length;
   const base = c.pos.length / 3;
   const k = TR ? TR.k || 1 : 0;
-  let along = 0;
+  let along = along0;
   for (let i = 0; i < n; i++) {
     const p = pts[i];
     const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
@@ -1113,6 +1246,31 @@ function ribbon(c, pts, hw, cls, lift, TR = null, lane = NO_LANE) {
     }
   }
   // the material is double-sided, so winding does not matter
+}
+
+// A brick parking lane beside a brick street (see buildRoads): from hw - 0.25 to hw + 2.0 on the street's side
+// (+1 left of its points), class 1 with surface 3; across is written so across * w / 2 is metres from the street's
+// centre line, as on the carriageway (w = 2 * (hw + 2.4), the kerb line, so no kerb band is drawn).
+function brickLane(c, pts, s0, hw, side, TR) {
+  const n = pts.length, base = c.pos.length / 3, k = TR ? TR.k || 1 : 0, W = 2 * (hw + 2.4), lift = 0.07;
+  let along = s0;
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+    let d0x = p[0] - a[0], d0z = p[1] - a[1], d1x = b[0] - p[0], d1z = b[1] - p[1];
+    const l0 = Math.hypot(d0x, d0z) || 1, l1 = Math.hypot(d1x, d1z) || 1;
+    d0x /= l0; d0z /= l0; d1x /= l1; d1z /= l1;
+    if (i === 0) { d0x = d1x; d0z = d1z; } if (i === n - 1) { d1x = d0x; d1z = d0z; }
+    let tx = d0x + d1x, tz = d0z + d1z; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+    const sc = 1 / Math.max(0.35, -tz * -d1z + tx * d1x), nx = -tz * sc, nz = tx * sc;   // left normal, mitred
+    if (i > 0) along += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
+    for (const m of [hw - 0.25, hw + 2.0]) {
+      const x = p[0] + nx * side * m, z = p[1] + nz * side * m;
+      const up = TR ? Math.max(0, gridH(TR, x, z) - TR.height(x, z)) * k : 0;
+      c.pos.push(x, lift + up, z);
+      c.road.push(along, -side * m / (W / 2), 1 + 16 * 3, W); c.lane.push(-1, 0, 0);
+    }
+    if (i > 0) { const v0 = base + (i - 1) * 2, v1 = base + i * 2; c.idx.push(v0, v1, v0 + 1, v0 + 1, v1, v1 + 1); }
+  }
 }
 
 // A storefront apron's corner piece, in the apron ribbons' own terms (cls 11: along the wall, across from the wall's
@@ -1144,13 +1302,40 @@ function roadMaterial() {
       uniform sampler2D uNoise; varying vec4 vRoad; varying vec3 vLane; varying vec3 vRW; ${GLSL_NOISE} ${GLSL_WEATHER} ${GLSL_TEX}
       ${GLSL_LANES}`)
       .replace('#include <map_fragment>', `
-        float along = vRoad.x, across = vRoad.y, w = vRoad.w; int k = int(vRoad.z + 0.5);
+        float along = vRoad.x, across = vRoad.y, w = vRoad.w; int kk = int(vRoad.z + 0.5);
+        int sf = kk / 16, k = kk - sf * 16;     // class, and the street's surface (0 asphalt, 1 brick, 2 concrete)
         float ax = abs(across) * w * 0.5;      // metres from centre line
         float edge = w * 0.5 - ax;             // metres from edge
         vec3 c; float rr = 0.9;
         float fw = fwidth(along);
         float aa = 1.0 - smoothstep(0.05, 0.25, fw);
-        if (k <= 2) {
+        if (k <= 2 && (sf == 1 || sf == 3)) {
+          // brick pavers in running bond, each course laid across the street (0.1 x 0.21 m), in sand joints: a muted
+          // red-brown with darker purple and paler orange bricks among them, fading to their mean colour with distance
+          float u = along / 0.1, cu = floor(u);
+          float v = across * w * 0.5 / 0.21 + 0.5 * mod(cu, 2.0), cv = floor(v);
+          float h = hash12(vec2(cu, cv) + 0.37);
+          vec3 bc = h < 0.62 ? mix(vec3(0.17, 0.062, 0.04), vec3(0.25, 0.098, 0.058), h / 0.62) : mix(vec3(0.25, 0.098, 0.058), vec3(0.115, 0.05, 0.042), (h - 0.62) / 0.38);
+          vec2 f = abs(fract(vec2(u, v)) - 0.5);
+          float jt = max(smoothstep(0.38, 0.47, f.x), smoothstep(0.44, 0.485, f.y));
+          float pat = 1.0 - smoothstep(0.012, 0.05, fw);
+          c = mix(vec3(0.175, 0.07, 0.047), mix(bc, vec3(0.07, 0.058, 0.05), jt * 0.85), pat);
+          c *= 0.84 + 0.28 * fbm3(vRW.xz * 0.3);
+          // worn wheel tracks: smoother and greyer
+          if (sf == 1) {
+            float trk = 1.0 - smoothstep(0.35, 0.8, abs(abs(ax - w * 0.25) - 0.9));
+            c = mix(c, c * vec3(1.06, 0.96, 0.92), 0.35 * trk);
+            if (k <= 1 && edge < 0.18) { c = vec3(0.42, 0.40, 0.36); }   // curb
+          }
+          rr = 0.82;
+        } else if (k <= 2 && sf == 2) {
+          // concrete drive: pale slabs, a joint down the middle and across every 4.5 m
+          c = vec3(0.4, 0.385, 0.35) * (0.9 + 0.14 * fbm3(vRW.xz * 0.4));
+          float jn = max(1.0 - smoothstep(0.0, 0.03, abs(fract(along / 4.5) - 0.5) - 0.48), 1.0 - smoothstep(0.015, 0.04, ax));
+          c *= 1.0 - 0.25 * jn * aa;
+          c *= 1.0 - 0.2 * smoothstep(0.62, 0.8, fbm3(vRW.xz * 0.5 + 13.0));
+          rr = 0.86;
+        } else if (k <= 2) {
           c = k == 2 ? vec3(0.085, 0.085, 0.088) : vec3(0.062, 0.062, 0.066);
           c *= 0.85 + 0.3 * fbm3(vRW.xz * 0.4);
           c *= 0.9 + 0.15 * nz(vRW.xz * 9.0);
@@ -1159,6 +1344,13 @@ function roadMaterial() {
           if (vLane.x > 0.5) c = paintLanes(c, along, across, w, vLane, vRW.xz);
           if (k <= 1 && edge < 0.18) { c = vec3(0.42, 0.40, 0.36); }   // curb
           rr = 0.92;
+        } else if (k == 13) {
+          // a lot's stall row: a white line every 2.7 m across its depth (ends 0.25 m short); the lot shows between
+          float wear = 0.82 + 0.18 * nz(vRW.xz * 3.1);
+          float paint = clamp(lcov((fract(along / 2.7 + 0.5) - 0.5) * 2.7, 0.05) * step(0.25, edge), 0.0, 1.0);
+          if (paint < 0.01) discard;
+          c = mix(vec3(0.4, 0.385, 0.35), vec3(0.74, 0.74, 0.72) * wear, paint * 0.9);
+          rr = 0.8;
         } else if (k == 3) {
           c = vec3(0.44, 0.40, 0.35);
           vec2 pv = fract(vRW.xz / vec2(0.5, 0.25)); float j = max(1.0 - smoothstep(0.0, 0.07, pv.x), 1.0 - smoothstep(0.0, 0.1, pv.y));
@@ -1213,7 +1405,7 @@ function roadMaterial() {
           float paint = vLane.z > 2.5 ? lcov(edge - 0.12, 0.07) * dashCov(along, 1.2, 0.6)
                       : vLane.z > 1.5 ? lcov(edge - 0.22, 0.15)
                                       : lcov((fract(ax / 0.9) - 0.5) * 0.9, 0.22) * step(0.3, edge);
-          if (vLane.z > 1.5 && paint < 0.01) discard;   // two-line style: the asphalt between shows through
+          if ((vLane.z > 1.5 || vLane.y > 0.5) && paint < 0.01) discard;   // two-line style, or on bricks: the street shows through
           c = mix(c, vec3(0.74, 0.74, 0.72) * wear, paint * 0.9);
         } else {
           // rail bed: ballast with two steel rails
@@ -1224,8 +1416,8 @@ function roadMaterial() {
         }
         // photo grain and relief: asphalt on streets and drives, cast concrete on walks
         vec3 rN = vec3(0.0);
-        if (uTexOn > 0.001 && (k <= 2 || k == 5 || k == 12 || k == 4 || k == 6 || k == 11)) {
-          bool asph = k <= 2 || k == 5 || k == 12;
+        if (uTexOn > 0.001 && sf != 1 && sf != 3 && (k <= 2 || k == 5 || k == 12 || k == 4 || k == 6 || k == 11)) {
+          bool asph = (k <= 2 && sf == 0) || k == 5 || k == 12;
           int L = asph ? 5 : 4;
           float tk = uTexOn * (asph ? 1.0 : 0.75);
           vec3 d = texDetail(vRW.xz, L);

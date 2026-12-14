@@ -290,7 +290,14 @@ export class Environment {
     sc.left = -this.shadowRange; sc.right = this.shadowRange; sc.top = this.shadowRange; sc.bottom = -this.shadowRange;
     sc.near = 1; sc.far = 900;
     this.sun.shadow.mapSize.set(2048, 2048);
-    this.sun.shadow.bias = -0.00025; this.sun.shadow.normalBias = 0.5;
+    // Depth bias in metres over the shadow camera's depth range. It was -0.00025 (22 cm): anything less than that behind
+    // a caster counted as lit, so shaded inside corners showed a bright strip of sun down the corner and window reveals
+    // lit up inside their recesses. 3.6 cm is plenty: the map holds back faces (three.js draws the side away from the
+    // light), so a lit face is never compared with itself; at Low, Medium and High from noon to 18:20 no acne appeared.
+    // The normal offset stays at 0.5 m: tree crowns rely on it (their leaves are double-sided and in the map, and a
+    // smaller offset darkens them markedly). What is left at an inside corner is the soft filter's own reach, about two
+    // texels: a hairline at High, a soft band of about 20 cm at Low.
+    this.sun.shadow.bias = -0.036 / (sc.far - sc.near); this.sun.shadow.normalBias = 0.5;
     scene.add(this.sun); scene.add(this.sun.target);
 
     this.moon = new THREE.DirectionalLight(0x9fb2e6, 0);
