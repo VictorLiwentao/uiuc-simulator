@@ -17,7 +17,10 @@ const ids = await page.evaluate(async () => {
   return own.map(a => a.id);
 });
 fs.mkdirSync(outDir, { recursive: true });
+// ($ONLY=id,id,...: just those, to touch up their tiles in the sheet: faces.py with ONLY too)
+const only = process.env.ONLY ? process.env.ONLY.split(',') : null;
 for (const id of ids) {
+  if (only && !only.includes(id)) continue;
   await page.evaluate(async (id) => {
     const P = await import('/src/people.js'); const { sim, game } = window; const THREE = game.THREE;
     sim.weather && sim.weather('clear'); game.player.obj.visible = false;

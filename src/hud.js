@@ -225,6 +225,12 @@ input[type=range] { width: calc(200px * var(--s)); }
   #goal .gt { font-size: calc(14px * var(--s)); } #goal .gk { font-size: calc(10px * var(--s)); }
   #celebrate .band { padding: 14px 24px; } #celebrate { top: 26%; }
 }
+#toasts.tight { gap: 6px; }
+#toasts.tight .toast { padding: 8px 14px; font-size: calc(13.5px * var(--s)); line-height: 1.3; }
+#toasts.tight .toast .tt { margin-bottom: 2px; }
+#toasts .toast.fold { padding-top: 7px; padding-bottom: 7px; }
+#toasts .toast.fold > div:not(.tt) { display: none; }
+#toasts .toast.fold .tt { margin-bottom: 0; }
 
 `;
 
@@ -588,7 +594,45 @@ export class HUD {
     const t = document.createElement('div'); t.className = 'toast panel';
     t.innerHTML = `<div class="tt">${title}</div><div>${text}</div>`;
     this.$('#toasts').appendChild(t);
-    setTimeout(() => { t.style.transition = 'opacity 0.6s'; t.style.opacity = 0; setTimeout(() => t.remove(), 700); }, ms);
+    // (one folded to its title while an invite or event card is up, fitToasts, stays until it has been open a while)
+    const end = () => {
+      if (t.classList.contains('fold') || performance.now() - (t.openAt || 0) < 3000) { setTimeout(end, 500); return; }
+      t.style.transition = 'opacity 0.6s'; t.style.opacity = 0; setTimeout(() => t.remove(), 700);
+    };
+    setTimeout(end, ms);
+  }
+  // The social card (an invite, a campus event: social/index.js) and the toasts never lie over each other. On a phone
+  // both sit in the band between the minimap and the controls, the card at its top and the toasts stacked up from its
+  // bottom, so while a card is up the toasts go just under it instead, set tighter, and if there is still not room the
+  // oldest fold to their titles (until the card goes, and they stay a while once open again). Anywhere else (they are
+  // in opposite corners on a desktop) only what would still overlap folds.
+  fitToasts(dt) {
+    if ((this.fitT = (this.fitT || 0) - dt) > 0) return;
+    this.fitT = 0.12;
+    const box = this.$('#toasts'), card = document.getElementById('soc-card'), ts = [...box.children];
+    const reset = () => {
+      box.style.top = box.style.bottom = ''; box.classList.remove('tight');
+      for (const t of ts) if (t.classList.contains('fold')) { t.classList.remove('fold'); t.openAt = performance.now(); }
+      this.fitOn = false; this.toastFloor = null;
+    };
+    if (!card || !card.classList.contains('on') || !ts.length) { if (this.fitOn) reset(); return; }
+    const cb = card.getBoundingClientRect();
+    const hits = () => ts.filter(t => { const r = t.getBoundingClientRect(); return !t.classList.contains('fold') && r.left < cb.right && r.right > cb.left && r.top < cb.bottom + 8 && r.bottom > cb.top - 8; });
+    if (!this.fitOn && !hits().length) return;
+    const phone = matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 500px)').matches;
+    if (!this.fitOn) {
+      // (where the stack ends when nothing is in its way: it doesn't go lower than that, clear of the controls)
+      const b = box.getBoundingClientRect().bottom;
+      this.toastFloor = phone ? (b > cb.bottom + 60 ? b : innerHeight - 8) : innerHeight - 8;
+      this.fitOn = true;
+    }
+    const pr = this.$('#prompt'), floor = pr && pr.classList.contains('on') ? Math.min(this.toastFloor, pr.getBoundingClientRect().top - 8) : this.toastFloor;
+    if (phone) { box.style.top = Math.round(cb.bottom + 8) + 'px'; box.style.bottom = 'auto'; }
+    for (const t of ts) if (t.classList.contains('fold')) { t.classList.remove('fold'); t.openAt = performance.now(); }
+    box.classList.remove('tight');
+    const low = () => phone ? box.getBoundingClientRect().bottom > floor : hits().length > 0;
+    if (low()) box.classList.add('tight');
+    for (const t of ts) { if (!low()) break; t.classList.add('fold'); }   // (the newest last)
   }
   setPrompt(text) {
     if (text === this.promptText) return;
@@ -714,6 +758,7 @@ export class HUD {
   // ---------------------------------------------------------------- per frame
   update(dt) {
     const g = this.g;
+    this.fitToasts(dt);
     if (g.state !== 'play') return;
     if (g.input.wasPressed('KeyM')) { this.menu.open('map'); return; }
     if (g.input.wasPressed('KeyJ') || g.input.wasPressed('Tab')) { this.menu.open('journal'); return; }
