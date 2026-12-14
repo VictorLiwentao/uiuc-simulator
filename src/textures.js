@@ -52,13 +52,27 @@ export async function loadTextures(renderer, instant = false, base = window.__TE
       t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
       t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-      // once on the GPU nothing reads the pixels again (a lost GL context reloads the page): let the CPU copy go
-      t.onUpdate = () => { t.image = { data: null, width: S, height: S, depth: N }; t.onUpdate = null; };
-      t.needsUpdate = true; return t;
+      return t;
     };
-    U.uTexC.value = mk(col, true); U.uTexN.value = mk(nrm, false);
+    // once on the GPU nothing reads the pixels again (a lost GL context reloads the page): let the CPU copy go
+    const free = (t) => { t.onUpdate = () => { t.image = { data: null, width: S, height: S, depth: N }; t.onUpdate = null; }; };
+    const tc = mk(col, true), tn = mk(nrm, false);
+    if (instant) { for (const t of [tc, tn]) { free(t); t.needsUpdate = true; } U.uTexC.value = tc; U.uTexN.value = tn; U.uTexOn.value = 1; return; }
+    // Up to the GPU ~1 MB of each a frame: all of it in one frame stalled that frame (~85 ms on a fast computer, at the
+    // start of play). (Mipmaps are remade after each: generateMipmaps is part of three.js's key for the GPU texture,
+    // so turning it off in between would upload those layers into another texture.)
+    const per = Math.max(1, Math.floor((1 << 20) / (S * S * 4)));
+    for (let i0 = 0; i0 < N; i0 += per) {
+      const last = i0 + per >= N;
+      for (const t of [tc, tn]) {
+        for (let i = i0; i < Math.min(N, i0 + per); i++) t.addLayerUpdate(i);
+        if (last) free(t);
+        t.needsUpdate = true; renderer.initTexture(t);
+      }
+      if (!last) await new Promise(r => requestAnimationFrame(r));
+    }
+    U.uTexC.value = tc; U.uTexN.value = tn;
     // fade in over a second so nothing pops
-    if (instant) { U.uTexOn.value = 1; return; }
     const t0 = performance.now();
     const fade = () => { U.uTexOn.value = Math.min(1, (performance.now() - t0) / 1000); if (U.uTexOn.value < 1) requestAnimationFrame(fade); };
     fade();

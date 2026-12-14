@@ -193,6 +193,13 @@ export class Multiplayer {
   }
   count() { let n = 0; for (const r of this.peers.values()) if (r.obj.visible) n++; return n; }
 
+  // The first RTCPeerConnection in a page starts the browser's WebRTC machinery: ~90 ms on the main thread in Chrome
+  // (later ones take 1-2 ms), and it landed in the first frames of play, when the room made its first offer. Make one,
+  // and close it at once, behind the loading screen. It sends nothing.
+  warmUp() {
+    if (!this.enabled || typeof RTCPeerConnection !== 'function') return;
+    try { new RTCPeerConnection().close(); } catch (e) { /* no WebRTC here: multiplayer will say so when it joins */ }
+  }
   async join() {
     if (!this.enabled || this.room || this.joining) return;
     this.joining = true; this.status = 'connecting';
