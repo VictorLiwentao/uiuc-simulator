@@ -870,10 +870,10 @@ function scottPark(F, kit, roadClear) {
   playYard(F, kit, D, {
     items: [
       { k: 'tower', x: -741.6, z: -548.6, r: 0.1 }, { k: 'tower', x: -730.8, z: -551.6, r: 0.15 }, { k: 'swing', x: -724.5, z: -544.2, r: 0 },
-      { k: 'swing', x: -717.0, z: -545.8, r: 1.3 }, { k: 'spring', x: -740.0, z: -544.0, r: 0.4, c: 'red' }, { k: 'spring', x: -722.0, z: -553.0, r: 1.0, c: 'yel' },
-      { k: 'sandbox', x: -715.6, z: -551.8, w: 2.6, d: 2.6 },
+      { k: 'swing', x: -723.9, z: -554.8, r: 0 }, { k: 'spring', x: -740.0, z: -544.0, r: 0.4, c: 'red' }, { k: 'spring', x: -721.9, z: -551.2, r: 1.0, c: 'yel' },
       // benches by the play area, the court and along the paths, facing the path
-      { k: 'bench', x: -746.0, z: -539.5, r: 0.35 }, { k: 'bench', x: -712.8, z: -541.0, r: -0.6 }, { k: 'bench', x: -772.0, z: -548.6, r: 0 },
+      // (nothing east of x -720: that is a landmark cell edge, and a piece across it would be one more draw call)
+      { k: 'bench', x: -746.0, z: -539.5, r: 0.35 }, { k: 'bench', x: -721.6, z: -540.4, r: 0 }, { k: 'bench', x: -772.0, z: -548.6, r: 0 },
       { k: 'bench', x: -762.0, z: -523.6, r: 0.2 }, { k: 'bench', x: -750.0, z: -489.2, r: 0.1 }, { k: 'bench', x: -805.6, z: -514.0, r: -0.2 },
       { k: 'bench', x: -812.0, z: -562.6, r: 0.6 }, { k: 'bench', x: -776.8, z: -532.0, r: 1.2 },
     ],
