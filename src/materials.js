@@ -1,6 +1,7 @@
 // Shared procedural materials. Everything is a MeshStandardMaterial patched with onBeforeCompile so it gets
 // physically based sun + sky light, shadows and the shared horizon fog. No photo textures.
 import * as THREE from 'three';
+import { freeScratch } from './retire.js';
 import { U, fogify } from './env.js';
 import { GLSL_TEX, texUniforms } from './textures.js';
 import { GLSL_ROOMS } from './rooms-glsl.js';
@@ -353,6 +354,7 @@ function tagWindowGeometry(geo) {
         slot = (slot + 1) & mask;
       }
     }
+    freeScratch(table, R);
   }
   for (let t = 0; t < nt; t++) { join(V(3 * t), V(3 * t + 1)); join(V(3 * t), V(3 * t + 2)); }
   // panes: area, bounds and main plane of each connected piece
@@ -418,6 +420,7 @@ function tagWindowGeometry(geo) {
     if (I.id > 0 && room) room.set(I.room, 4 * i);
   }
   geo.setAttribute('aWin', new THREE.BufferAttribute(out, 3));
+  freeScratch(par);
   if (room) geo.setAttribute('aRoom', new THREE.BufferAttribute(room, 4));
 }
 

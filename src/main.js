@@ -41,6 +41,8 @@ import { tagWindows } from './materials.js';
 import { weldLandmarks, weldGeometry } from './weld.js';
 import { planPack, packObject, checkPacked, packColors } from './pack.js';
 import { poolMeshes } from './pool.js';
+import { countViews } from './retire.js';
+import { nudgeCollector } from './gcnudge.js';
 import { Interiors } from './interiors/index.js';
 import { Title } from './title.js';
 import { Gadgets } from './gadgets/index.js';
@@ -209,6 +211,7 @@ async function boot() {
   // weld.js). Both in slices, so the page stays responsive.
   let tSlice = performance.now();
   const breathe = async () => { if (performance.now() - tSlice > 80) { await yieldFrame(); tSlice = performance.now(); } };
+  countViews(scene);   // which buffers welding and repacking may hand back (retire.js)
   for (const l of landmarks.list) { tagWindows(l.object); await breathe(); }
   if (!params.has('noweld')) {
     landmarks.weld = { meshes: 0, verts: 0, saved: 0, ms: 0 };
@@ -249,6 +252,7 @@ async function boot() {
   // The grass mask (just above) was the last reader of the landmarks' colours and normals: once each static mesh is on
   // the GPU, drop its CPU copy of everything but positions and the index (still used by the roof-height rays). ~250 MB
   // less JS memory, which phones need. (A lost GL context reloads the page, so nothing has to be re-uploaded.)
+  countViews(scene);
   if (PACK) try { landmarks.packColors = packColors(landmarks.list); } catch (e) { console.error('colour pack failed', e); }
   // static meshes with the same vertex layout share buffers (pool.js): ~13,800 small GPU buffers, each rounded up to whole
   // pages on Apple's browsers, became a few hundred. Landmarks, plain buildings and the roads pool apart, as their
@@ -410,6 +414,7 @@ async function boot() {
   try { await Promise.race([game.warmCompile(scene), new Promise(r => setTimeout(r, 5000))]); } catch (e) { /* the first frame will compile what is left */ }
   try { await gadgets.rehearse(() => { renderer.shadowMap.needsUpdate = true; post.render(0); }); } catch (e) { console.warn('gadget rehearsal skipped', e); }
   if (!params.has('keepcpu')) try { game.canvasFreed = releaseCanvasTextures(scene, renderer, game.canvasRefs = []); } catch (e) { console.warn('canvas release skipped', e); }
+  nudgeCollector(isTouch, params);   // clear the garbage loading left, behind the loading screen (gcnudge.js)
   setLoad(1, 'Ready');
   // photo textures: streamed after the start (tests and snapshots wait for them)
   if (params.has('snap')) await loadTextures(renderer, true); else loadTextures(renderer, false, undefined, isTouch && quality.key === 'low' ? 256 : 0);
