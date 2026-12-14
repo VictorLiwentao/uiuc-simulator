@@ -21,17 +21,21 @@ const CELL = 32, OFF = 4096;
 const key = (gx, gz) => (gx + OFF) * 8192 + (gz + OFF);
 
 // ---------------------------------------------------------------- what we know beyond the map data
-// osm id -> { name, floors, sub, kind, face (a word of the street its entrance is on), at: [x, z] (the entrance) }
+// osm id -> { name, floors, sub, kind, face (a word of the street its entrance is on), at: [x, z] (the entrance, snapped
+// onto the footprint), door: [x, z, nx, nz] (the exact entrance and outward normal, not snapped: the foot of a modelled
+// stair or terrace), drawn: true (the landmark model draws that doorway, so no door kit goes on it) }
+// The Green Street towers with shops along the front have their lobby between the shops, under the building's name:
+// at: is that lobby door (checked against the models and outside screenshots).
 const KNOWN = {
   // Green Street high-rises (src/landmarks/campustown.js, campustown-more.js)
   w207763577: { name: '309 Green', floors: 24, sub: 'luxury' },
   w524297877: { name: 'HERE Champaign', floors: 27, sub: 'luxury' },
   w618401365: { name: 'Skyline Tower', floors: 14, sub: 'luxury' },
   w275389712: { name: 'The Dean', floors: 17, sub: 'luxury' },
-  w265508784: { name: 'Green Street Towers', floors: 8, sub: 'older' },
+  w265508784: { name: 'Green Street Towers', floors: 8, sub: 'older', at: [-180.4, -335.9], drawn: true },
   w275862587: { name: 'Skylight Court', floors: 4, sub: 'older' },
   w908468525: { name: 'Seven07', floors: 14, sub: 'luxury' },
-  w618401363: { name: 'The Summit', floors: 8, sub: 'modern' },
+  w618401363: { name: 'The Summit', floors: 8, sub: 'modern', at: [-340.3, -313.4], drawn: true },
   r1865334: { name: 'Lando Place', floors: 5, sub: 'older' },
   w562609200: { name: 'Smile Student Living', floors: 7, sub: 'modern' },
   w523946036: { name: '605 S Fourth', floors: 7, sub: 'modern' },
@@ -49,9 +53,12 @@ const KNOWN = {
   w619863663: { name: '401 Hardwick Apartments', floors: 5 },
   w619863664: { name: '407 Hardwick Apartments', floors: 5 },
   w1528372190: { name: 'Icon', sub: 'luxury' },
-  r14778858: { name: 'The Rive Champaign', sub: 'luxury' },
+  r14778858: { name: 'The Rive Champaign', sub: 'luxury', at: [-730.6, -329.6], drawn: true },
   w1152308962: { name: 'VUE', sub: 'luxury' },
   w1357930473: { name: 'Pacifica on Green', sub: 'luxury' },
+  // Europa House (603 S Busey, urbana-edge.js): the pavilion stands on stone terraces; the way in is the railed stair
+  // up from the Busey walk at their south end (the terraces themselves are solid), so the door is at its foot
+  w264252195: { door: [798.0, -55.85, 1, 0], drawn: true },
   // residence halls whose record has no name of its own
   w227830853: { name: 'Florida Avenue Residence Halls (FAR)', kind: 'dorm', sub: 'university' },
   w151319707: { name: 'Pennsylvania Avenue Residence Halls (PAR)', kind: 'dorm', sub: 'university' },
@@ -205,7 +212,8 @@ export function doors(world, ctx) {
     if (c.house && (area < 55 || area > 700)) continue;
     const kn = c.kn || {}, faceHint = kn.face || GREEK_FACE[b[7]] || null;
     let best = null;
-    if (kn.at) { const s = ctx.snapToRing(R, kn.at[0], kn.at[1]); if (s) best = { ...s, L: 6, sc: 999, street: -1, any: -1 }; }
+    if (kn.door) { const [x, z, nx, nz] = kn.door; best = { x, z, nx, nz, L: 6, sc: 999, street: -1, any: -1, own: !!kn.drawn }; }
+    else if (kn.at) { const s = ctx.snapToRing(R, kn.at[0], kn.at[1]); if (s) best = { ...s, L: 6, sc: 999, street: -1, any: -1, own: !!kn.drawn }; }
     const minL = c.house ? 2.2 : 2.6;
     // a plain building already draws a door (with its porch, steps or canopy) on its street wall: use that one
     const own = !best && recs && recs[bi] && recs[bi].door;

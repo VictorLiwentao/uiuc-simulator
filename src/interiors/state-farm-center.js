@@ -228,29 +228,51 @@ export function build(ik, ctx) {
       if (i > 0 && rnd() < (low ? 0.06 : 0.11)) others.push([r, a, y]);
     }
   }
-  const inst = (geo, mat, list, colorOf) => {
+  // instanced, a quarter of the bowl to a mesh (with its own bounds: from the concourse the far quarters are not drawn); colours
+  // are picked along the whole list first, so the split does not change who wears what
+  const inst1 = (geo, mat, list, cols) => {
     const m = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length)), o = new THREE.Object3D(), c = new THREE.Color();
     m.count = list.length;
-    list.forEach((s, i) => { const [x, z] = pt(s[0], s[1]); o.position.set(x, s[2], z); o.rotation.y = -s[1]; o.updateMatrix(); m.setMatrixAt(i, o.matrix); if (colorOf) m.setColorAt(i, c.set(colorOf(s, i))); });
+    list.forEach((s, i) => { const [x, z] = pt(s[0], s[1]); o.position.set(x, s[2], z); o.rotation.y = -s[1]; o.updateMatrix(); m.setMatrixAt(i, o.matrix); if (cols) m.setColorAt(i, c.set(cols[i])); });
     m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
-    m.castShadow = false; m.receiveShadow = false; m.frustumCulled = false; return m;
+    m.castShadow = false; m.receiveShadow = false; m.computeBoundingSphere(); m.frustumCulled = true; return m;
   };
-  const seatG = (() => { const top = new THREE.PlaneGeometry(0.46, 0.42); top.rotateX(-PI / 2); top.translate(0, 0.46, 0.06); const front = new THREE.PlaneGeometry(0.46, 0.1); front.translate(0, 0.41, 0.27); const b = new THREE.BoxGeometry(0.46, 0.56, 0.07); b.translate(0, 0.64, -0.17); return mergeGeometries([top, front, b]); })();
+  const inst = (geo, mat, list, colorOf) => {
+    const cols = colorOf ? list.map((s, i) => colorOf(s, i)) : null, Q = [], QC = [];
+    for (let q = 0; q < 4; q++) { Q.push([]); QC.push([]); }
+    list.forEach((s, i) => { const q = Math.floor((((s[1] % (2 * PI)) + 2 * PI) % (2 * PI)) / (PI / 2)) & 3; Q[q].push(s); if (cols) QC[q].push(cols[i]); });
+    const g = new THREE.Group();
+    for (let q = 0; q < 4; q++) if (Q[q].length) g.add(inst1(geo, mat, Q[q], cols ? QC[q] : null));
+    return g;
+  };
+  // faces nobody sees (the undersides of seat backs and seated bodies) are left out
+  const noBottoms = (g) => {
+    const p = g.attributes.position, I = g.index.array, keep = [];
+    for (let t = 0; t < I.length; t += 3) {
+      const a = I[t], b = I[t + 1], c = I[t + 2], ux = p.getX(b) - p.getX(a), uy = p.getY(b) - p.getY(a), uz = p.getZ(b) - p.getZ(a), vx = p.getX(c) - p.getX(a), vy = p.getY(c) - p.getY(a), vz = p.getZ(c) - p.getZ(a);
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      if (ny < -0.99 * Math.hypot(nx, ny, nz)) continue;
+      keep.push(a, b, c);
+    }
+    g.setIndex(keep); return g;
+  };
+  const seatG = (() => { const top = new THREE.PlaneGeometry(0.46, 0.42); top.rotateX(-PI / 2); top.translate(0, 0.46, 0.06); const front = new THREE.PlaneGeometry(0.46, 0.1); front.translate(0, 0.41, 0.27); const b = new THREE.BoxGeometry(0.46, 0.56, 0.07); b.translate(0, 0.64, -0.17); return noBottoms(mergeGeometries([top, front, b])); })();
   const seatM = new THREE.MeshStandardMaterial({ color: '#f0661a', roughness: 0.72 });
-  const seatMesh = inst(seatG, seatM, seats); seatMesh.receiveShadow = true; seatMesh.name = 'sfc:seats'; ik.root.add(seatMesh);
-  const bodyG = (() => { const a = new THREE.BoxGeometry(0.42, 0.56, 0.24); a.translate(0, 0.76, 0.02); const b = new THREE.BoxGeometry(0.4, 0.15, 0.42); b.translate(0, 0.53, 0.24); return mergeGeometries([a, b]); })();
+  const seatMesh = inst(seatG, seatM, seats); seatMesh.traverse(m => { m.receiveShadow = true; }); seatMesh.name = 'sfc:seats'; ik.root.add(seatMesh);
+  const bodyG = (() => { const a = new THREE.BoxGeometry(0.42, 0.56, 0.24); a.translate(0, 0.76, 0.02); const b = new THREE.BoxGeometry(0.4, 0.15, 0.42); b.translate(0, 0.53, 0.24); return noBottoms(mergeGeometries([a, b])); })();
   const headG = new THREE.SphereGeometry(0.115, 6, 4); headG.translate(0, 1.19, 0.03);
   const hairG = new THREE.SphereGeometry(0.122, 6, 2, 0, 2 * PI, 0, PI * 0.52); hairG.translate(0, 1.2, 0.015);
   const HAIR = ['#1d1713', '#2a1e16', '#4a3222', '#6b4a2a', '#111111', '#8a6a3c', '#3a2a20', '#c9a25c'];
   const bodyM = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.85 }), headM = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8 });
   const SKIN = ['#f1c9a5', '#e0ac7e', '#c68d5e', '#a5704a', '#7a4f33', '#f5d6b8'];
   const SHIRT = [ORANGE, ORANGE, ORANGE, '#f47a2a', NAVY, NAVY, '#f1f1ee', '#6b7078'];
-  const armsG = (() => { const a = new THREE.BoxGeometry(0.1, 0.52, 0.1); a.translate(-0.27, 1.22, 0.04); const b = new THREE.BoxGeometry(0.1, 0.52, 0.1); b.translate(0.27, 1.22, 0.04); const c = new THREE.BoxGeometry(0.42, 0.72, 0.24); c.translate(0, 0.68, 0.02); return mergeGeometries([a, b, c]); })();
+  const armsG = (() => { const a = new THREE.BoxGeometry(0.1, 0.52, 0.1); a.translate(-0.27, 1.22, 0.04); const b = new THREE.BoxGeometry(0.1, 0.52, 0.1); b.translate(0.27, 1.22, 0.04); const c = new THREE.BoxGeometry(0.42, 0.72, 0.24); c.translate(0, 0.68, 0.02); return noBottoms(mergeGeometries([a, b, c])); })();
   const crowd = (list, shirt, up) => { const g = new THREE.Group(); g.add(inst(up ? armsG : bodyG, bodyM, list, shirt), inst(headG, headM, list, (s, i) => SKIN[(i * 7 + Math.round(s[0] * 13)) % SKIN.length]), inst(hairG, bodyM, list, (s, i) => HAIR[(i * 11 + Math.round(s[1] * 53)) % HAIR.length])); ik.root.add(g); return g; };
   const krushG = krush.map((l) => crowd(l.map(s => [s[0] - 0.14, s[1], s[2] + 0.36]), (s, i) => ['#ff7a14', '#ff8f2e', '#ff6a00', '#ffa040', '#ff7a14', '#f4f1ea'][(i * 7 + Math.round(s[1] * 211)) % 6], true));   // the Krush stands all game
   const othersG = crowd(others, (s, i) => SHIRT[(i * 5 + Math.round(s[1] * 97)) % SHIRT.length]);
 
   // ================================================================== the dome (folded plates) and the catwalk
+  let domeMesh = null;
   {
     const N = 48, M = N * 2, RD = 48.6, Y0 = YC + 11.9, YA = YC + 27, H = YA - Y0, Rs = (RD * RD + H * H) / (2 * H);
     const yb = (r) => YA - Rs + Math.sqrt(Rs * Rs - r * r), rings = [0, 5, 10, 16, 22, 28, 34, 40, 45, RD];
@@ -263,7 +285,7 @@ export function build(ik, ctx) {
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3)); g.computeVertexNormals();
     const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide, emissive: '#55524c' }));
-    m.position.set(0, 0, CZ); m.castShadow = false; m.receiveShadow = false; m.name = 'sfc:dome'; ik.root.add(m);
+    m.position.set(0, 0, CZ); m.castShadow = false; m.receiveShadow = false; m.name = 'sfc:dome'; ik.root.add(m); domeMesh = m;
   }
   ik.geo(STEP, new THREE.CylinderGeometry(48.75, 48.75, 2.1, 96, 1, true), 0, YC + 12.9, CZ, { color: '#a9a69f' });
   const CY = YC + 10;                                                    // catwalk deck
@@ -710,4 +732,50 @@ export function build(ik, ctx) {
       if (p && ph < 0.18) { const k = ph / 0.18; for (const a of p.ch.arms || []) { a.sh.rotation.x = -1.0 - 1.9 * k; a.el.rotation.x = -1.5 * (1 - k); } }
     }
   });
+
+  // ================================================================== drawing only what can be seen
+  // Everything inside the concourse's inner wall and above its ceiling (the seats, the crowd, the dome, and the people
+  // in the bowl and on the court) is hidden unless you are in there, down in the tunnel, or can see in through one of
+  // the eight portals: from the lobbies, the stairs and most of the concourse none of it shows, so none of it is drawn.
+  {
+    const inner = new THREE.Group(); inner.name = 'sfc:inner'; ik.root.add(inner);
+    for (const o of [seatMesh, othersG, ...krushG, domeMesh]) if (o) inner.add(o);
+    const fr = new THREE.Frustum(), M4 = new THREE.Matrix4(), c = new THREE.Vector3(), sph = new THREE.Sphere(new THREE.Vector3(), 3.5);   // (a margin: the camera may still turn this frame)
+    const PA = Math.asin((PORT - 0.05) / RC0), R1 = RC1 + 0.3, radial = (x, z) => Math.hypot(x, z - CZ);
+    // can the camera see the point q on the inner wall (a portal opening) past the walls and floors in between?
+    const clear = (qx, qy, qz) => {
+      if ((c.x - qx) * qx + (c.z - qz) * (qz - CZ) <= 0.05 * RC0) return false;            // the wall itself faces away
+      if (c.y < YC - 0.02) { const k = (YC - c.y) / (qy - c.y); if (radial(c.x + (qx - c.x) * k, c.z + (qz - c.z) * k) < R1) return false; }   // under the concourse floor
+      if (radial(c.x, c.z) > RC1) {                                                        // from a lobby: in over its stair
+        const dx = qx - c.x, dz = qz - c.z, oz = c.z - CZ, A = dx * dx + dz * dz, B = 2 * (c.x * dx + oz * dz), C = c.x * c.x + oz * oz - RC1 * RC1, D = B * B - 4 * A * C;
+        if (D < 0) return false;
+        const k = (-B - Math.sqrt(D)) / (2 * A); if (k < 0 || k > 1) return false;
+        const y = c.y + (qy - c.y) * k, a = Math.atan2(c.x + dx * k, -(oz + dz * k));
+        if (y < YC - 0.05 || y > HC + 0.05 || (Math.abs(wrap(a)) > LA && Math.abs(wrap(a - PI)) > WA)) return false;
+      }
+      return true;
+    };
+    const seen = () => {
+      const r = radial(c.x, c.z);
+      if (r < RC0 + 0.5 || c.y > HC + 0.3) return true;                                    // in the bowl, a portal, the catwalk
+      if (c.y < YC - 0.5 && r < RC1 - 1.0) return true;                                     // the tunnel and the locker room
+      for (let k = 0; k < 8; k++) {
+        const a = k * PI / 4;
+        sph.center.set(RC0 * Math.sin(a), YC + 1.5, CZ - RC0 * Math.cos(a)); if (!fr.intersectsSphere(sph)) continue;
+        for (const da of [-PA, 0, PA]) for (const y of [YC + 0.1, YC + 1.5, YC + 2.9]) if (clear(RC0 * Math.sin(a + da), y, CZ - RC0 * Math.cos(a + da))) return true;
+      }
+      return false;
+    };
+    let until = -1, bowlPeople = null;
+    ik.onUpdate((dt, t, g, it) => {
+      const cam = g.camera; if (!cam) return;
+      cam.updateMatrixWorld(); ik.root.updateMatrixWorld();
+      c.copy(cam.position); ik.root.worldToLocal(c);
+      M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).multiply(ik.root.matrixWorld); fr.setFromProjectionMatrix(M4);
+      if (seen()) until = t + 0.35;
+      const vis = t <= until; inner.visible = vis;
+      if (!bowlPeople && it && it.npcs.length) bowlPeople = it.npcs.filter(p => radial(p.def.x, p.def.z) < RC0 + 0.3 || p.def.y > HC);
+      if (bowlPeople) for (const p of bowlPeople) p.holder.visible = vis;
+    });
+  }
 }

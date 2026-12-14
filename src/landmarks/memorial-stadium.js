@@ -130,17 +130,59 @@ export function build(kit) {
     prof.push({ v: false, d0: r * DD, d1: (r + 1) * DD, y });
     if (r < NR - 1) prof.push({ v: true, d: (r + 1) * DD, y0: y, y1: y + RISE });
   }
+  // the players' tunnel on the west side (its door is src/interiors/memorial-stadium.js, at (-783.2, 879.6) on this
+  // field wall): the six lowest rows are cut away over a turf trench 6 m wide, and the portal opens at the back of it
+  // under row seven, 4.4 m wide and 3 m high, in a limestone frame with an orange band
+  const TUN = (() => {
+    const i = NI - 1, a = inner[i], b = inner[0], F = frame(a[0], a[1], b[0], b[1], FC[0], FC[1]);
+    const st = (-783.2 - a[0]) * F.u[0] + (879.6 - a[1]) * F.u[1];
+    return { i, F, st, s0: st - 3.0, s1: st + 3.0, K: 6, D: 6 * DD, OW: 2.2, OH: 3.0, LT: 7.0 };
+  })();
   for (let i = 0; i < NI; i++) {
     const j = (i + 1) % NI, n = eN[i];
+    const cut = i === TUN.i ? TUN : null, Pc = (s, d) => [inner[i][0] + TUN.F.u[0] * s + n[0] * d, inner[i][1] + TUN.F.u[1] * s + n[1] * d];
     for (const p of prof) {
       if (p.v) {
         const A = off(i, p.d), B = off(j, p.d);
-        quad('conc', [A[0], p.y0, A[1]], [B[0], p.y0, B[1]], [B[0], p.y1, B[1]], [A[0], p.y1, A[1]], [-n[0], 0, -n[1]]);
+        if (cut && p.d < cut.D - 1e-6) {
+          const Pa = Pc(cut.s0, p.d), Pb = Pc(cut.s1, p.d);
+          quad('conc', [A[0], p.y0, A[1]], [Pa[0], p.y0, Pa[1]], [Pa[0], p.y1, Pa[1]], [A[0], p.y1, A[1]], [-n[0], 0, -n[1]]);
+          quad('conc', [Pb[0], p.y0, Pb[1]], [B[0], p.y0, B[1]], [B[0], p.y1, B[1]], [Pb[0], p.y1, Pb[1]], [-n[0], 0, -n[1]]);
+        } else quad('conc', [A[0], p.y0, A[1]], [B[0], p.y0, B[1]], [B[0], p.y1, B[1]], [A[0], p.y1, A[1]], [-n[0], 0, -n[1]]);
       } else {
         const A0 = off(i, p.d0), B0 = off(j, p.d0), A1 = off(i, p.d1), B1 = off(j, p.d1);
-        quad('conc', [A0[0], p.y, A0[1]], [B0[0], p.y, B0[1]], [B1[0], p.y, B1[1]], [A1[0], p.y, A1[1]], [0, 1, 0]);
+        if (cut && p.d0 < cut.D - 1e-6) {
+          const Pa0 = Pc(cut.s0, p.d0), Pa1 = Pc(cut.s0, p.d1), Pb0 = Pc(cut.s1, p.d0), Pb1 = Pc(cut.s1, p.d1);
+          quad('conc', [A0[0], p.y, A0[1]], [Pa0[0], p.y, Pa0[1]], [Pa1[0], p.y, Pa1[1]], [A1[0], p.y, A1[1]], [0, 1, 0]);
+          quad('conc', [Pb0[0], p.y, Pb0[1]], [B0[0], p.y, B0[1]], [B1[0], p.y, B1[1]], [Pb1[0], p.y, Pb1[1]], [0, 1, 0]);
+        } else quad('conc', [A0[0], p.y, A0[1]], [B0[0], p.y, B0[1]], [B1[0], p.y, B1[1]], [A1[0], p.y, A1[1]], [0, 1, 0]);
       }
     }
+  }
+  {
+    const { F, st, s0, s1, K, D, OW, OH, LT } = TUN, a = st - OW, b = st + OW;
+    // trench sides: a concrete parapet stepping up with the rows on either side
+    for (let k = 0; k < K; k++) {
+      const y = Y0 + k * RISE + 0.95;
+      fbox('conc', F, s0 - 0.28, s0, k * DD, (k + 1) * DD + (k === K - 1 ? 0 : 0.001), 0, y);
+      fbox('conc', F, s1, s1 + 0.28, k * DD, (k + 1) * DD + (k === K - 1 ? 0 : 0.001), 0, y);
+    }
+    // turf in the trench and on into the tunnel
+    fbox('field', F, s0, s1, 0, D, 0, 0.2);
+    fbox('field', F, a, b, D, D + LT, 0, 0.2);
+    // portal wall either side of the opening, limestone jambs and lintel, the orange band
+    fbox('conc', F, s0, a - 0.35, D, D + 0.3, 0, Y0 + (K - 1) * RISE);
+    fbox('conc', F, b + 0.35, s1, D, D + 0.3, 0, Y0 + (K - 1) * RISE);
+    fbox('lime', F, a - 0.35, a, D - 0.15, D + 0.3, 0, OH);
+    fbox('lime', F, b, b + 0.35, D - 0.15, D + 0.3, 0, OH);
+    fbox('lime', F, a - 0.5, b + 0.5, D - 0.18, D + 0.3, OH, OH + 0.62);
+    fbox('field', F, a - 0.5, b + 0.5, D - 0.2, D - 0.17, OH + 0.22, OH + 0.38);
+    // the tunnel: walls, ceiling, and a dark far end where it turns toward the locker room
+    fbox('conc', F, a - 0.3, a, D + 0.3, D + LT, 0, OH);
+    fbox('conc', F, b, b + 0.3, D + 0.3, D + LT, 0, OH);
+    fbox('conc', F, a - 0.3, b + 0.3, D + 0.3, D + LT, OH, OH + 0.25);
+    fbox('glass', F, a, b, D + LT - 0.12, D + LT, 0.2, OH);
+    for (const s of [a + 0.02, b - 0.06]) fbox('glass', F, s, s + 0.04, D + 3.2, D + LT - 0.12, 0.2, OH);   // dark tile on the deep end
   }
   const yRow = (d) => Y0 + Math.min(NR - 1, Math.floor(d / DD)) * RISE;
   function vom(F, s, d0, depth = 4.6) {

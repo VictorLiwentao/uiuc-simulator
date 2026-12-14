@@ -144,11 +144,17 @@ export function build(ik, ctx) {
   // ================================================================== the lift (towers)
   const stops = [{ y: 0, n: 1, tag: 'L', name: 'Lobby' }];
   if (tower) { stops.push({ y: Y1, n: resN, tag: String(resN), name: `Floor ${resN} · Residences` }, { y: Y2, n: floors, tag: String(floors), name: `Floor ${floors} · ${amenName}` }); }
-  // The roof stop is switched off: leaving to a roof point (interiors.exitTo) drops you to the street, because outdoors
-  // the walking physics only knows the ground and the building's collision prism pushes you out of the outline (tested
-  // on 309 Green, also with the air system taking over). Needs a supported 'stand on this roof' hook; see the report.
-  const ROOF_STOP = false;
-  const roof = ROOF_STOP && tower && Array.isArray(H.roof) && H.roof.length >= 3 ? H.roof : null;
+  // The roof: the lift's top stop (R) and the roof stairs on the top floor put you out on the building's real roof.
+  // interiors.exitTo stands you on the drawn roof (the same roof data the Illini Suit and the board use) at the flat
+  // spot nearest the roof point, in the air system's roof mode; no roof stop where no such spot is drawn.
+  const ROOF_STOP = true;
+  let roof = ROOF_STOP && tower && Array.isArray(H.roof) && H.roof.length >= 3 ? H.roof : null;
+  if (roof && I && I.roofSpot) { try { const s = I.roofSpot(roof[0], roof[2], roof[1]); roof = s ? [s[0], s[1], s[2]] : null; } catch { roof = null; } }
+  const goRoof = (how) => {
+    if (!roof) return;
+    toast('Roof', `${how} Top of ${name}. Mind the edge.`, 3600); once('home.roof:' + (door.key || name), 8, 'Made it to the roof');
+    I.exitTo(roof[0], roof[1], roof[2]);   // (facing: the most open way across the roof)
+  };
   const lift = { cur: 0, st: 'idle', t: 0, dest: 0, open: 1, dur: 1, shown: '' };
   let ind = null, panels = null;
   const drawInd = (txt) => { if (!ind || lift.shown === txt) return; lift.shown = txt; const g = ind.g; g.fillStyle = '#08080a'; g.fillRect(0, 0, 128, 64); g.fillStyle = '#ff8a2a'; g.font = '800 42px ui-monospace, Menlo, Consolas, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 64, 34); ind.tex.needsUpdate = true; };
@@ -201,10 +207,7 @@ export function build(ik, ctx) {
           if (!lift.moved && f >= 0.5 && lift.dest !== 'roof') { lift.moved = true; const [x, z] = loc(it, P); tp(it, x, stops[lift.dest].y, z); for (const m of panels) m.position.y = stops[lift.dest].y + 1.1; }
           if (f >= 1) {
             if (A) A.bell(1046, 0.22);
-            if (lift.dest === 'roof') { lift.st = 'idle'; lift.open = 1; lift.cur = 0; drawInd('L'); for (const m of panels) m.position.y = 1.1; toast('Roof', `Top of ${name}. Mind the edge.`, 3600); once('home.roof:' + (door.key || name), 8, 'Rode the lift to the roof'); // the walking physics only knows the ground: hand over to the Illini Suit's air system a little above the roof, so you land and can walk on it
-              let topY = roof[1]; try { const rec = game.world && game.world.b && game.world.b[H.bi]; if (rec && rec[2] / 10 > topY) topY = rec[2] / 10; } catch { /* preview */ }   // (the collision prism can be taller than the drawn roof)
-              const go = I.exitTo(roof[0], topY + 1.2, roof[2]);
-              if (go && go.then) go.then(() => { try { const air = game.gadgets && game.gadgets.air; if (air && !air.active) { air.take(); air.setMode('air'); } } catch (e) { console.warn('roof landing', e); } }); }
+            if (lift.dest === 'roof') { lift.st = 'idle'; lift.open = 1; lift.cur = 0; drawInd('L'); for (const m of panels) m.position.y = 1.1; goRoof('The lift doors open onto the roof.'); }
             else { lift.cur = lift.dest; lift.st = 'open'; lift.t = 0; drawInd(stops[lift.cur].tag); toast('Ding', stops[lift.cur].name, 2000); }
           }
         } else if (lift.st === 'open') { lift.open = Math.min(1, lift.t / 0.55); if (lift.t >= 0.55) lift.st = 'idle'; }
@@ -880,5 +883,17 @@ export function build(ik, ctx) {
       if (run.t >= 0) { run.t += dt; if (run.t >= 6) { const n = run.n, best = I.flags['home.sprint'] || 0; run.t = -1; if (n > best) I.setFlag('home.sprint', n); toast('Treadmill', `${n} strides in six seconds${n > best && best ? ' (a new best)' : ''}. ${n >= 30 ? 'The belt is smoking. So are you.' : n >= 18 ? 'A proper sprint.' : 'A brisk walk, really.'}`, 4200); if (n >= 18 && !once('home.sprint18', 6, 'Treadmill sprint')) award(1, 'Treadmill'); const A = aud(); if (A) A.bell(880, 0.15); } }
     });
     ik.plant(x1 - 0.7, C1 - 0.6, { y, s: 1.2 }); ik.plant(-0.2 + 1.6, C1 - 0.5, { y, s: 1.0, pot: PAL.accent });
+    // ---- the stair door to the roof, beside the game room (closed and dark where the building has no roof to stand on)
+    const sx = -6.6;
+    ik.boxC('metal', sx, y, C1 - 0.03, 0.96, 2.08, 0.05, { color: '#8f949a' });
+    ik.boxC('metal', sx, y, C1 - 0.02, 1.08, 2.14, 0.03, { color: '#d9d5cc' });
+    ik.box('chrome', sx - 0.36, y + 0.98, C1 - 0.12, sx + 0.36, y + 1.03, C1 - 0.07, { color: '#c9ccd0' });
+    ik.text(roof ? 'ROOF' : 'NO ROOF ACCESS', sx, y + 1.55, C1 - 0.065, { w: roof ? 0.42 : 0.56, h: 0.16, px: 64, ry: PI, bg: '#b3261e', fg: '#ffffff', weight: 800 });
+    ik.text('EXIT', sx, y + 2.35, C1 - 0.03, { w: 0.5, h: 0.2, ry: PI, bg: '#0d3b1e', fg: '#7dff9a', glow: 1.5 });
+    let tried = 0;
+    ik.spot('ht-roofstairs', sx, C1 - 0.85, roof ? 'Take the stairs to the roof' : 'Try the roof door', () => {
+      if (roof) { const A = aud(); if (A) A.blip(180, 0.08, 'square', 0.05); goRoof('Two flights of concrete stairs, a heavy door, and wind.'); }
+      else toast('Roof door', ['Locked. A sign says the roof is for the plant room, not for you.', 'Still locked. Somewhere above, a fan hums to itself.'][Math.min(1, tried++)], 3400);
+    }, { ...yS, r: 1.0 });
   }
 }

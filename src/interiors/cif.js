@@ -907,9 +907,9 @@ export function build(ik, ctx) {
       const TS = liveTex(256, 64); TS.paint((g, w, h) => { g.fillStyle = '#1f2124'; g.fillRect(0, 0, w, h); T(g, 'TERRACE', w / 2, h / 2, h * 0.56, '#fff', 800, 'center'); });
       face(TS, -121.8, y + 2.62, z + 0.12, 1.2, 0.3, 0, 1.0);
       ik.spot('cif-terrace', -121.8, -578.55, 'Step out onto the terrace', (g, s, I2) => {
-        say(g, 'CIF terrace', 'The second-floor terrace over Springfield Avenue. The outdoor stair runs down to the street.', 4600);
+        say(g, 'CIF terrace', 'The second-floor terrace over Springfield Avenue. You take in the view, then follow the outdoor stair down to the street.', 4600);
         once(g, I2, 'cif-terrace', 8, 'Found the CIF terrace');
-        I2.exitTo(-122.4, 4.3, -581.0, 0);
+        I2.exitTo(-104.4, 0, -580.9, Math.PI / 2);   // the foot of the outdoor stair (the terrace is a solid block outdoors: nothing up there to stand on)
       }, { y, r: 1.3 });
     }
 

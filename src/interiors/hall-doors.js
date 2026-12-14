@@ -9,7 +9,10 @@
 //
 // HALLS is the whole list, one row per building, keyed by its id in the map data (world.b[i][7]):
 //   [osm, type, name, dept, [x, z] (the entrance, world metres; snapped onto the footprint), { rooms, facts, floors,
-//    ifFree (a note: a house with a public life, which the homes provider may claim first) }]
+//    ifFree (a note: a house with a public life, which the homes provider may claim first),
+//    door: [x, z, nx, nz] (the exact spot and outward normal, for an entrance the footprint does not show: a porch, the
+//    foot of a modelled stair, a link; it is not snapped), step: false (no doorstep: modelled steps are there already),
+//    leaf: 'pointed' (draw a closed pointed-arch door on the wall there, where the model has no doorway of its own) }]
 // A row is skipped when its building has a hand-built interior, a storefront, or a door from another provider.
 // The entrance points were set from the landmark modules (porticos, door bays, steps: src/landmarks/*.js), from the
 // street each building is addressed on, or, for the rest, the wall facing the nearest street or walk; then checked
@@ -33,7 +36,7 @@ const HALLS = [
   ["w52158204", "lab", "Mechanical Engineering Laboratory", "Mechanical Science and Engineering", [56.1, -482.4], {"rooms": ["MEL 1001", "Innovation Studio"], "facts": ["The shops here have trained Illinois engineers since 1905."]}],
   ["w52158246", "admin", "Turner Student Services Building", "Student Affairs", [-229.6, -212.0], {"rooms": ["Office of the Dean of Students"], "facts": ["Named for Fred H. Turner, dean of students for decades."]}],
   ["w52158249", "lab", "Everitt Laboratory", "Bioengineering", [-90.0, -370.6], {"rooms": ["Everitt 2310", "Everitt 1306"], "facts": ["Named for William L. Everitt, dean of engineering.", "Home of electrical engineering until ECEB opened in 2014."]}],
-  ["w60921443", "admin", "Harker Hall", "University of Illinois Foundation", [45.1, -184.6], {"facts": ["Built in the 1870s as the Chemistry Laboratory, designed by Nathan Ricker.", "One of the oldest buildings on campus."]}],
+  ["w60921443", "admin", "Harker Hall", "University of Illinois Foundation", [45.1, -184.6], {"door": [45.55, -175.5, 0, 1], "step": false, "facts": ["Built in the 1870s as the Chemistry Laboratory, designed by Nathan Ricker.", "One of the oldest buildings on campus."]}],
   ["w60961625", "classroom", "Wohlers Hall", "Gies College of Business", [-236.4, 414.4], {"rooms": ["Wohlers 141", "Wohlers 245"], "facts": ["Opened as Commerce West; renamed for alumnus Albert Wohlers."]}],
   ["w83023679", "library", "Funk ACES Library", "Agricultural, Consumer and Environmental Sciences", [155.7, 499.2], {"rooms": ["Heritage Room", "Reading Room"], "facts": ["The ACES Library, Information and Alumni Center opened in 2001."], "floors": 5}],
   ["w83023683", "classroom", "Education Building", "Education", [-207.7, 538.8], {"rooms": ["Education 22", "Education 2"], "facts": ["Designed by A. Richard Williams and opened in 1964."]}],
@@ -69,13 +72,13 @@ const HALLS = [
   ["w137759336", "classroom", "Medical Sciences Building", "Medicine", [158.3, -127.0], {"rooms": ["MSB 274 Auditorium"], "facts": ["Home of the Carle Illinois College of Medicine, the first engineering-based medical school."]}],
   ["w137759337", "lab", "Roger Adams Laboratory", "Chemistry and Biochemistry", [159.1, -47.0], {"rooms": ["RAL 116", "RAL 432"], "facts": ["Named for organic chemist Roger Adams, who led the department for 28 years."]}],
   ["w137759340", "lab", "Chemical and Life Sciences Laboratory B and C", "Chemical and Life Sciences", [258.4, -73.2], {"rooms": ["CLSL B102", "The Landing"]}],
-  ["w137759341", "lab", "Chemical and Life Sciences Laboratory A", "Chemistry", [261.5, -64.7], {"rooms": ["CLSL A118"]}],
+  ["w137759341", "lab", "Chemical and Life Sciences Laboratory A", "Chemistry", [261.5, -64.7], {"door": [255.6, 18.25, 0, 1], "rooms": ["CLSL A118"]}],
   ["w137759342", "lab", "Morrill Hall", "Molecular and Cellular Biology", [262.3, -155.7], {"rooms": ["Morrill 150"], "facts": ["Named for Justin Morrill, whose 1862 act created the land-grant universities."]}],
   ["w137759344", "lab", "Burrill Hall", "Molecular and Integrative Physiology", [175.6, -191.8], {"rooms": ["Burrill 124", "Burrill 140"], "facts": ["Named for Thomas J. Burrill, who showed that bacteria can cause plant disease."]}],
   ["w137918148", "gym", "Freer Hall", "Kinesiology and Community Health", [353.3, 287.9], {"rooms": ["Freer Pool", "Freer Gym"], "facts": ["Opened in 1931 as the Women's Gymnasium; named for Louise Freer."]}],
   ["w137918154", "classroom", "Sidney Lu Mechanical Engineering Building", "Mechanical Science and Engineering", [205.0, -372.7], {"rooms": ["LuMEB 1043", "LuMEB 2005"], "facts": ["Named for alumnus Sidney Lu."]}],
   ["w137918159", "classroom", "Bevier Hall", "Food Science and Human Nutrition", [259.3, 283.0], {"rooms": ["Bevier Cafe", "Spice Box", "Bevier 180"], "facts": ["Named for Isabel Bevier, who built the home economics program.", "Students run the Bevier Cafe and the Spice Box restaurant."]}],
-  ["w137918165", "lab", "Ceramics Kiln House", "Materials Science and Engineering", [236.5, -460.5], {"rooms": ["Kiln Room"]}],
+  ["w137918165", "lab", "Ceramics Kiln House", "Materials Science and Engineering", [236.5, -460.5], {"door": [239.35, -453.8, 0, 1], "step": false, "rooms": ["Kiln Room"]}],
   ["w137918168", "gym", "Campus Recreation Center East", "Recreation", [475.0, 327.5]],
   ["w137918171", "research", "Carl R. Woese Institute for Genomic Biology", "Genomic Biology", [188.8, 283.4], {"rooms": ["Array Cafe", "IGB 612"], "facts": ["Named for Carl Woese, the Illinois microbiologist who discovered the archaea."]}],
   ["w137918172", "lab", "Ceramics Building", "Materials Science and Engineering", [261.3, -459.5], {"rooms": ["Ceramics 218"], "facts": ["Dedicated in 1916 for the ceramic engineering department."]}],
@@ -100,7 +103,7 @@ const HALLS = [
   ["w138383881", "research", "Info Tech Center", "Research Park", [-1003.0, 2049.3]],
   ["w138383888", "classroom", "Illinois Fire Service Institute", "Fire Service Institute", [-1430.4, 2315.1], {"rooms": ["Training Classroom"]}],
   ["w138484186", "admin", "University YMCA", "University YMCA", [-158.5, 85.6], {"rooms": ["Latzer Hall", "Murphy Lounge"], "facts": ["The University YMCA has served students since 1873."]}],
-  ["w138484201", "chapel", "The Chapel of Saint John the Divine", "Episcopal Campus Ministry", [-155.3, 188.3], {"rooms": ["Nave"]}],
+  ["w138484201", "chapel", "The Chapel of Saint John the Divine", "Episcopal Campus Ministry", [-155.3, 188.3], {"door": [-157.55, 185.3, 1, 0], "leaf": "pointed", "rooms": ["Nave"]}],
   ["w138484204", "classroom", "Psychology Building", "Psychology", [-227.0, -36.7], {"rooms": ["Psychology 100", "Psychology 23"], "floors": 8}],
   ["w138484220", "chapel", "Community United Church of Christ", "Campus Ministry", [-281.7, -94.4]],
   ["w138484221", "admin", "Student Services Arcade Building", "Student Financial Aid", [-155.9, -269.9], {"rooms": ["Career Center"]}],
@@ -291,9 +294,10 @@ export function doors(world, ctx) {
     // a plain (not hand-modelled) building already draws a door with its steps or canopy: that is the entrance
     const own = recs && recs[bi] && recs[bi].door;
     if (own) { const c = ctx.snapToRing(R, own[0], own[1]); if (c && Math.hypot(c.x - own[0], c.z - own[1]) < 1.5) s0 = c; }
-    // the entrance, slid along its wall if another door is already there
+    // the entrance, slid along its wall if another door is already there (or exactly where the row pins it)
     let s = null;
-    for (const u of SLIDE) {
+    if (o.door) s = { x: o.door[0], z: o.door[1], nx: o.door[2], nz: o.door[3] };
+    else for (const u of SLIDE) {
       const c = u ? ctx.snapToRing(R, s0.x - s0.nz * u, s0.z + s0.nx * u) : s0;
       if (!c || (u && c.nx * s0.nx + c.nz * s0.nz < 0.9)) continue;      // stay on the same wall
       if (clear(c.x, c.z)) { s = c; break; }
@@ -310,9 +314,12 @@ export function doors(world, ctx) {
     const hall = { type, name, bi, osm, floors, height, width: Math.round((u1 - u0) * 10) / 10, depth: Math.round(dep * 10) / 10, area: Math.round(Math.abs(A) / 2),
       seed: hash(osm), dept, rooms: o.rooms || [], facts: o.facts || [] };
     const d = { x: s.x, z: s.z, nx: s.nx, nz: s.nz, half: 1.3, label: `Enter ${name}`, name, kind: 'hall', key: 'hall:' + bi, hall };
+    if (o.step === false) d.noStep = true;
+    if (o.leaf) d.leaf = o.leaf;
     out.push(d); put(d); taken.add(bi);
   }
-  try { drawSteps(ctx.game, out); } catch (e) { console.warn('hall doors: doorsteps not drawn', e); }
+  try { drawSteps(ctx.game, out.filter(d => !d.noStep)); } catch (e) { console.warn('hall doors: doorsteps not drawn', e); }
+  try { drawLeaves(ctx.game, out.filter(d => d.leaf)); } catch (e) { console.warn('hall doors: door leaves not drawn', e); }
   return out;
 }
 
@@ -341,4 +348,45 @@ function drawSteps(game, list) {
     mesh.instanceMatrix.needsUpdate = true; mesh.name = 'hall-doorsteps'; mesh.castShadow = false; mesh.receiveShadow = true; mesh.frustumCulled = false;
     game.scene.add(mesh);
   }).catch(e => console.warn('hall doors: doorsteps not drawn', e));
+}
+
+// ---------------------------------------------------------------- a closed door where the model shows none
+// leaf: 'pointed' -- a Gothic doorway on the wall face: a limestone surround round a pointed (drop) arch, an oak door
+// in two leaves with a centre joint, black strap hinges and ring pulls. One merged mesh for all of them.
+function drawLeaves(game, list) {
+  const THREE = game && game.THREE; if (!THREE || !game.scene || !list.length) return;
+  import('../env.js').then(({ fogify }) => {
+    // the outline of a drop arch: half-width a, sides up to y0, arcs of radius 1.2a meeting at the apex
+    const arch = (a, y0, n = 10) => {
+      const r = 1.2 * a, c = 0.2 * a, t1 = Math.acos(-c / r), pts = [[-a, 0], [-a, y0]];
+      for (let i = 1; i <= n; i++) { const t = Math.PI + (t1 - Math.PI) * i / n; pts.push([c + r * Math.cos(t), y0 + r * Math.sin(t)]); }
+      for (let i = n - 1; i >= 1; i--) { const t = Math.PI + (t1 - Math.PI) * i / n; pts.push([-(c + r * Math.cos(t)), y0 + r * Math.sin(t)]); }
+      pts.push([a, y0], [a, 0]); return pts;
+    };
+    const P = [], N = [], C = [], col = new THREE.Color();
+    const add = (g, c, dz = 0) => {
+      const ng = g.index ? g.toNonIndexed() : g; ng.computeVertexNormals();
+      const p = ng.attributes.position, n = ng.attributes.normal; col.set(c);
+      for (let i = 0; i < p.count; i++) { P.push(p.getX(i), p.getY(i), p.getZ(i) + dz); N.push(n.getX(i), n.getY(i), n.getZ(i)); C.push(col.r, col.g, col.b); }
+      if (ng !== g) ng.dispose(); g.dispose();
+    };
+    const shape = (pts) => new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+    const outer = shape(arch(1.18, 2.45)), inner = arch(0.92, 2.3);
+    outer.holes.push(new THREE.Path(inner.map(([x, y]) => new THREE.Vector2(x, y)).reverse()));
+    add(new THREE.ExtrudeGeometry(outer, { depth: 0.12, bevelEnabled: false, curveSegments: 1 }), '#ddd5c2');
+    add(new THREE.ExtrudeGeometry(shape(inner), { depth: 0.04, bevelEnabled: false, curveSegments: 1 }), '#6a4426');
+    const box = (x0, x1, y0, y1, z0, z1, c) => { const g = new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); add(g, c); };
+    box(-0.015, 0.015, 0, 3.32, 0.04, 0.055, '#3a2614');                         // the joint between the leaves
+    for (const y of [0.55, 1.75]) for (const s of [-1, 1]) box(s > 0 ? 0.3 : -0.86, s > 0 ? 0.86 : -0.3, y - 0.035, y + 0.035, 0.04, 0.06, '#1d1d1f');   // strap hinges
+    for (const s of [-1, 1]) box(s * 0.16 - 0.05, s * 0.16 + 0.05, 1.02, 1.12, 0.04, 0.09, '#1d1d1f');   // ring pulls
+    box(-1.3, 1.3, 0, 0.12, 0, 0.5, '#c9c2b2');                                   // the threshold stone
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    const mesh = new THREE.InstancedMesh(geo, fogify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 })), list.length);
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), T = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+    list.forEach((d, i) => { Q.setFromAxisAngle(Y, Math.atan2(d.nx, d.nz)); M.compose(T.set(d.x + d.nx * 0.01, 0, d.z + d.nz * 0.01), Q, S); mesh.setMatrixAt(i, M); });
+    mesh.instanceMatrix.needsUpdate = true; mesh.name = 'hall-door-leaves'; mesh.castShadow = true; mesh.receiveShadow = true;
+    mesh.computeBoundingSphere(); game.scene.add(mesh);
+  }).catch(e => console.warn('hall doors: door leaves not drawn', e));
 }
