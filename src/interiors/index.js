@@ -25,6 +25,7 @@ import { Character, LOOKS } from '../player.js';
 import { Collision } from '../collision.js';
 import { U } from '../env.js';
 const _SKYW = new THREE.Color('#dfeaf5'), _NIGHTW = new THREE.Color('#0b1322');   // window tints (see update)
+const _NPCW = new THREE.Vector3();
 
 const HEROES = [
   () => import('./siebel-cs.js'),
@@ -487,8 +488,16 @@ export class Interiors {
     const day = (this._day || (this._day = new THREE.Color())).setRGB(hz.r, hz.g, hz.b).lerp(_SKYW, 0.5).multiplyScalar(2.1 * (1 - n) + 0.05);
     const night = (this._night || (this._night = new THREE.Color())).copy(_NIGHTW).multiplyScalar(n);   // (reused: no garbage each frame)
     for (const ch of it.root.children) if (ch.material && ch.material.userData && ch.material.userData.window) ch.material.color.copy(day).add(night);
-    // people
-    for (const p of it.npcs) this.animate(p, dt, it.t);
+    // people: the far ones in less detail, and only the ones near you cast shadows (a hall full of people would
+    // otherwise draw every one of them twice over, once more for the shadow map)
+    const cam = g.camera.position, shade = g.quality.key !== 'low';
+    for (const p of it.npcs) {
+      this.animate(p, dt, it.t);
+      if (!p.holder.visible) continue;
+      p.holder.getWorldPosition(_NPCW); const dd = _NPCW.distanceTo(cam);
+      if (p.ch.setLod) p.ch.setLod(dd < 14 ? 0 : dd < 34 ? 1 : 2);                     // (a person 14 m off is ~90 px tall)
+      const m = p.ch.rig && p.ch.rig.mesh; if (m) m.castShadow = shade && dd < 20;          // (as outdoors: fun/npc.js)
+    }
     for (const f of it.ik.updaters) f(dt, it.t, g, it);
     // walking out through the doorway
     if (!this.busy && P.speed > 0.3) for (const e of it.exitsW) {
