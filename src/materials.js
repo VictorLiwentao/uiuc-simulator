@@ -196,6 +196,8 @@ export function landmarkMaterial(opts = {}) {
     shader.uniforms.uOcc = U.uOcc; shader.uniforms.uBusyZ = { value: BUSY }; shader.uniforms.uHallZ = { value: HALLS };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vLW; varying vec3 vLN; attribute vec3 aWin; attribute vec4 aRoom; varying vec3 vWin; varying vec4 vRoom;')
+      // a 4-component vertex colour holds the square root of each channel (pack.js packColors): square it back
+      .replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_COLOR_ALPHA\n  vColor.rgb *= color.rgb;\n#endif')
       .replace('#include <fog_vertex>', `#include <fog_vertex>
         vec4 lwp = vec4(transformed, 1.0);
         vWin = aWin;

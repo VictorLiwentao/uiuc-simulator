@@ -86,6 +86,38 @@ export function packObject(root, plan) {
   return out;
 }
 
+// Colours and indices, once nothing on the CPU reads the colours any more (main.js calls this after the grass mask, the
+// last reader, and before the first upload). A landmark colour is three floats (12 bytes a vertex, ~90 MB over the
+// campus); it becomes four bytes holding the square root of each channel, and the landmark shader squares it back
+// (materials.js: a 4-component colour is how the shader knows). Square roots keep the dark end fine: the darkest step
+// is 1/65025 instead of 1/255, so near-black glass and slate keep their exact tone. Only geometry drawn by landmark
+// materials alone, with every channel in 0..1; anything else keeps its floats. An index whose vertices all fit in 16
+// bits drops to 2 bytes an entry.
+export function packColors(list) {
+  const plan = planPack(list), out = { colours: 0, cBefore: 0, cAfter: 0, idx: 0, iSaved: 0 };
+  for (const [g, ms] of plan) {
+    if (!ms) continue;
+    const C = g.attributes.color;
+    if (C && plain(C) && C.array instanceof Float32Array && C.itemSize === 3 && !C.normalized && ms.length && ms.every(m => isLandmarkMat(m) && m.vertexColors)) {
+      const s = C.array, n = C.count; let ok = true;
+      for (let i = 0; i < n * 3; i++) { const v = s[i]; if (!(v >= 0 && v <= 1.0001)) { ok = false; break; } }
+      if (ok) {
+        const o = new Uint8Array(n * 4);
+        for (let i = 0, j = 0; i < n * 3; i += 3, j += 4) { o[j] = Math.round(Math.sqrt(Math.min(1, s[i])) * 255); o[j + 1] = Math.round(Math.sqrt(Math.min(1, s[i + 1])) * 255); o[j + 2] = Math.round(Math.sqrt(Math.min(1, s[i + 2])) * 255); o[j + 3] = 255; }
+        const b = new THREE.BufferAttribute(o, 4, true); b.usage = C.usage; b.name = C.name;
+        out.colours++; out.cBefore += s.byteLength; out.cAfter += o.byteLength;
+        g.setAttribute('color', b);
+      }
+    }
+    const I = g.index;
+    if (I && plain(I) && I.array instanceof Uint32Array && g.attributes.position && g.attributes.position.count <= 65536) {
+      const a = I.array; let mx = 0; for (let i = 0; i < a.length; i++) if (a[i] > mx) mx = a[i];
+      if (mx < 65535) { const b = new THREE.BufferAttribute(new Uint16Array(a), 1); b.usage = I.usage; g.setIndex(b); out.idx++; out.iSaved += a.byteLength / 2; }
+    }
+  }
+  return out;
+}
+
 // Each module is judged by its own meshes. Once the scene is built, report any geometry that lost an attribute some
 // user's material reads (none today: no landmark geometry is shared between modules). Returns the number of
 // offending (mesh, material, attribute) triples.

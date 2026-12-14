@@ -23,22 +23,26 @@ const segD2 = (x, z, ax, az, bx, bz) => {
 export class Surface {
   constructor(game) {
     const W = game.world; this.C = 16; this.grid = new Map();
-    const add = (k, v) => { let a = this.grid.get(k); if (!a) this.grid.set(k, a = []); a.push(v); };
-    // road/path segments in a 16 m grid, each with its half width and class
+    // road/path segments in a 16 m grid, each with its half width and class: six numbers per segment in one typed array,
+    // the grid cells (integer keys) list segment numbers (a small array per segment and a string per cell cost ~10 MB)
+    const segs = [];
     for (const [cls, wdm, f] of W.roads) {
       const hw = wdm / 20 + 0.2;
       for (let i = 2; i < f.length; i += 2) {
-        const ax = f[i - 2] / 10, az = f[i - 1] / 10, bx = f[i] / 10, bz = f[i + 1] / 10;
-        const seg = [ax, az, bx, bz, hw, cls];
+        const ax = f[i - 2] / 10, az = f[i - 1] / 10, bx = f[i] / 10, bz = f[i + 1] / 10, id = segs.length / 6;
+        segs.push(ax, az, bx, bz, hw, cls);
         const x0 = Math.floor((Math.min(ax, bx) - hw) / this.C), x1 = Math.floor((Math.max(ax, bx) + hw) / this.C);
         const z0 = Math.floor((Math.min(az, bz) - hw) / this.C), z1 = Math.floor((Math.max(az, bz) + hw) / this.C);
-        for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) add(x + ',' + z, seg);
+        for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const k = this.key(x, z); let a = this.grid.get(k); if (!a) this.grid.set(k, a = []); a.push(id); }
       }
     }
-    // land cover from the ground canvas, downsampled once (lawn = green dominant)
+    this.segs = Float64Array.from(segs);
+    // land cover from the ground canvas, downsampled once: one byte per texel, 1 where lawn (green dominant)
     const src = game.ground.canvas, N = 1024, cv = document.createElement('canvas'); cv.width = cv.height = N;
     cv.getContext('2d').drawImage(src, 0, 0, N, N);
-    this.land = cv.getContext('2d').getImageData(0, 0, N, N).data; this.N = N;
+    const px = cv.getContext('2d').getImageData(0, 0, N, N).data, land = new Uint8Array(N * N);
+    for (let i = 0, j = 0; j < land.length; i += 4, j++) land[j] = px[i + 1] > px[i] + 8 && px[i + 1] > px[i + 2] + 8 ? 1 : 0;
+    this.land = land; this.N = N; cv.width = cv.height = 1;
     const [x0, z0, x1, z1] = W.bounds.map(v => v / 10); this.b = [x0, z0, x1 - x0, z1 - z0];
     this.T = game.terrain || null;
   }
@@ -56,10 +60,12 @@ export class Surface {
     return h;
   }
   // class of the road/path under (x, z), or -1 (inset: metres in from the generous 0.2 m margin)
+  key(cx, cz) { return (cx + 4096) * 8192 + cz + 4096; }
   road(x, z, inset = 0) {
-    const segs = this.grid.get(Math.floor(x / this.C) + ',' + Math.floor(z / this.C)); if (!segs) return -1;
-    let best = -1, bd = 1e9;
-    for (const [ax, az, bx, bz, hw, cls] of segs) {
+    const ids = this.grid.get(this.key(Math.floor(x / this.C), Math.floor(z / this.C))); if (!ids) return -1;
+    let best = -1, bd = 1e9; const S = this.segs;
+    for (let n = 0; n < ids.length; n++) {
+      const o = ids[n] * 6, ax = S[o], az = S[o + 1], bx = S[o + 2], bz = S[o + 3], hw = S[o + 4], cls = S[o + 5];
       const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
       const d = Math.hypot(x - ax - dx * t, z - az - dz * t) - hw + inset;
@@ -70,8 +76,7 @@ export class Surface {
   lawn(x, z) {
     const u = (x - this.b[0]) / this.b[2], v = (z - this.b[1]) / this.b[3];
     if (u < 0 || u >= 1 || v < 0 || v >= 1) return false;
-    const i = (Math.floor(v * this.N) * this.N + Math.floor(u * this.N)) * 4, L = this.land;
-    return L[i + 1] > L[i] + 8 && L[i + 1] > L[i + 2] + 8;
+    return this.land[Math.floor(v * this.N) * this.N + Math.floor(u * this.N)] === 1;
   }
   // 'snow' | 'street' | 'path' | 'grass' | 'paved'
   kind(x, z) {

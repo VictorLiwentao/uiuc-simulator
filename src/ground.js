@@ -470,6 +470,9 @@ function buildAreaMeshes(world, scene, TR) {
     geo.computeVertexNormals(); fixWinding(geo);
     const m = new THREE.Mesh(geo, waterMaterial()); m.receiveShadow = true; m.name = 'water'; scene.add(m); out.water = m;
   }
+  // the material callbacks above live as long as the game and share this function's scope with emit(), which keeps
+  // these plain arrays alive (~12 MB): empty them now that the geometry has its own copy
+  pos.length = 0; aCls.length = 0; wpos.length = 0;
   return out;
 }
 
