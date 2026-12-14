@@ -8,6 +8,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
 from multiprocessing import Pool
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import backs   # (the shade of long hair taken out of some backs: backs.py)
 spec, RAW, DL, OUT = sys.argv[1:5]
 spec = json.load(open(spec))
 os.makedirs(OUT, exist_ok=True)
@@ -51,6 +53,10 @@ def job(A):
     else:
         out['hair'] = Image.new('RGBA', (512, 512), (0, 0, 0, 0))
     i = A['id']
+    if i in backs.BACKS:
+        P = np.fromfile(f'{RAW}/{src}.pos.f32', dtype=np.float32).reshape(-1, 3); N = np.fromfile(f'{RAW}/{src}.nrm.f32', dtype=np.float32).reshape(-1, 3)
+        g = next(g for g in meta['groups'] if g['mat'] == 'body')
+        out['body'] = backs.clean(out['body'], P, N, U.reshape(-1, 2), I[g['start']:g['start'] + g['count']], backs.BACKS[i])
     out['body'].resize((1024, 1024), Image.LANCZOS).save(f'{OUT}/{i}_b.webp', quality=82, method=6)
     out['head'].resize((1024, 1024), Image.LANCZOS).save(f'{OUT}/{i}_h.webp', quality=84, method=6)
     out['hair'].resize((768, 768), Image.LANCZOS).save(f'{OUT}/{i}_r.webp', quality=80, method=6)

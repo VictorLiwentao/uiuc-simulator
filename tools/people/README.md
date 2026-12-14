@@ -24,6 +24,19 @@ that person's. In `people.json` such a person has no `outfit` (its clothes are n
 Only its `_b`, `_c` and `_s` textures are new: its `.bin` (but for the id in it) and `_bn`, `_h`, `_hn` and `_r` are
 copies of its face's (as f26's and f27's mesh and normal maps are f05's and f08's): about 2.3 of the 3.2 MB the six add.
 
+Three tops had the shade of their owner's long hair painted into their backs (f03's skin between the straps, f15's
+blouse round the collar, f22's tank top under the ponytail), which showed as a dark smudge on anyone else wearing them.
+`backs.py` takes it out of the body texture (`textures.py` calls it for the people in its `BACKS`): each texel gets its
+place on the bind-pose body, the back and the tops of the shoulders are seen from behind and above as a grid of 3 mm
+cells, and in a box round where the hair lay each colour channel of skin and of cloth is brought up to what the clean
+skin or cloth round it has (a membrane fill), the cloth's own folds, darts and stitching kept. Run on the textures as
+they are (without the Rocketbox downloads), with the meshes from the game's own files:
+
+```bash
+node tools/people/unpack.mjs $W/mesh f03,f15,f22                        # bind-pose meshes from data/people/<id>.bin
+python3 -I tools/people/backs.py $W/mesh data/people $W/backs           # <id>_b, _c and _s.webp with the backs cleaned
+```
+
 The game also puts any face on any outfit of the same sex as it runs (`src/avatars.js`, "a face on other clothes"), for
 the Face and Clothes pages of the person picker: the face's head and hair on the outfit's body, joined at a cut round the
 middle of the neck, below which the outfit keeps its own neck and chest skin, moved to the face's colour and shaped into
