@@ -37,6 +37,18 @@ node tools/people/unpack.mjs $W/mesh f03,f15,f22                        # bind-p
 python3 -I tools/people/backs.py $W/mesh data/people $W/backs           # <id>_b, _c and _s.webp with the backs cleaned
 ```
 
+m22's soccer kit came with the avatar maker's name on it (on the back over the 10, on the chest, a shorts leg and a
+side) and a sponsor's logo and a club crest on its front. `jersey.py` (also called by `textures.py`, for the people in
+its `EDITS`) carries the kit's stripes and plain cloth on through those, from the same columns further along, and sets
+ILLINI where the name was on the back, as tall as it was, on its curve and in its ink, in
+[Bebas Neue](https://github.com/google/fonts/tree/main/ofl/bebasneue) (SIL Open Font License, not in the repo):
+
+```bash
+curl -sL -o $W/BebasNeue-Regular.ttf https://github.com/google/fonts/raw/main/ofl/bebasneue/BebasNeue-Regular.ttf
+echo "08e4623805102d819f58601e46e345648846075e363b2ceb23313c2d1c83ec73  $W/BebasNeue-Regular.ttf" | shasum -a 256 -c
+python3 -I tools/people/jersey.py data/people $W/jersey $W/BebasNeue-Regular.ttf m22   # m22_b, _c and _s.webp
+```
+
 The game also puts any face on any outfit of the same sex as it runs (`src/avatars.js`, "a face on other clothes"), for
 the Face and Clothes pages of the person picker: the face's head and hair on the outfit's body, joined at a cut round the
 middle of the neck, below which the outfit keeps its own neck and chest skin, moved to the face's colour and shaped into
@@ -70,7 +82,8 @@ python3 -I tools/people/mix.py tools/people/spec.json $W/raw $W/rb      # the mi
 curl -sL -o $W/Graduate-Regular.ttf https://github.com/google/fonts/raw/main/ofl/graduate/Graduate-Regular.ttf
 echo "971222b309851d86f2513f89b510dc52d52ef7798b5f43af2c6f58d43df568e5  $W/Graduate-Regular.ttf" | shasum -a 256 -c   # the one used
 python3 -I tools/people/merch.py tools/people/spec.json $W/raw $W/rb $W/Graduate-Regular.ttf   # the merch people's tops
-python3 -I tools/people/textures.py tools/people/spec.json $W/raw $W/rb $W/out
+curl -sL -o $W/BebasNeue-Regular.ttf https://github.com/google/fonts/raw/main/ofl/bebasneue/BebasNeue-Regular.ttf
+JERSEY_FONT=$W/BebasNeue-Regular.ttf python3 -I tools/people/textures.py tools/people/spec.json $W/raw $W/rb $W/out
 npm i --no-save meshoptimizer@0.22
 node tools/people/pack.mjs $W/raw $W/out tools/people/spec.json
 cp $W/out/*.bin $W/out/*.webp $W/out/people.json data/people/

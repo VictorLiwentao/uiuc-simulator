@@ -10,6 +10,7 @@ from scipy import ndimage
 from multiprocessing import Pool
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import backs   # (the shade of long hair taken out of some backs: backs.py)
+import jersey  # (brand text off some clothes: jersey.py; its face, Bebas Neue, in $JERSEY_FONT)
 spec, RAW, DL, OUT = sys.argv[1:5]
 spec = json.load(open(spec))
 os.makedirs(OUT, exist_ok=True)
@@ -57,6 +58,11 @@ def job(A):
         P = np.fromfile(f'{RAW}/{src}.pos.f32', dtype=np.float32).reshape(-1, 3); N = np.fromfile(f'{RAW}/{src}.nrm.f32', dtype=np.float32).reshape(-1, 3)
         g = next(g for g in meta['groups'] if g['mat'] == 'body')
         out['body'] = backs.clean(out['body'], P, N, U.reshape(-1, 2), I[g['start']:g['start'] + g['count']], backs.BACKS[i])
+    if i in jersey.EDITS:
+        if not os.environ.get('JERSEY_FONT'): raise SystemExit(f'{i}: set JERSEY_FONT to BebasNeue-Regular.ttf (README)')
+        from PIL import ImageFont
+        b = np.array(out['body'].resize((1024, 1024), Image.LANCZOS))
+        out['body'] = Image.fromarray(jersey.edit(b, jersey.EDITS[i], ImageFont.truetype(os.environ['JERSEY_FONT'], 400))[0])
     out['body'].resize((1024, 1024), Image.LANCZOS).save(f'{OUT}/{i}_b.webp', quality=82, method=6)
     out['head'].resize((1024, 1024), Image.LANCZOS).save(f'{OUT}/{i}_h.webp', quality=84, method=6)
     out['hair'].resize((768, 768), Image.LANCZOS).save(f'{OUT}/{i}_r.webp', quality=80, method=6)
