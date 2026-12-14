@@ -15,6 +15,7 @@
 // interleaved or has its own upload callback are left exactly as they are (the same rules as main.js
 // releaseLandmarkArrays). ?nopack in the URL turns all of this off.
 import * as THREE from 'three';
+import { retire } from './retire.js';
 import { landmarkFQ } from './materials.js';
 
 // a landmark material (materials.js landmarkMaterial) whose shader is known: reads position, normal, colour (with
@@ -107,6 +108,7 @@ export function packColors(list) {
         const b = new THREE.BufferAttribute(o, 4, true); b.usage = C.usage; b.name = C.name;
         out.colours++; out.cBefore += s.byteLength; out.cAfter += o.byteLength;
         g.setAttribute('color', b);
+        retire(C);   // the float copy (retire.js)
       }
     }
     const I = g.index;

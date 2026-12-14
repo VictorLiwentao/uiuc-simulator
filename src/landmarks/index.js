@@ -211,9 +211,12 @@ function splitObject(THREE, root, cull, detail) {
 // into a geometry; once the module is built, split and packed, detach (ArrayBuffer.transfer(0)) each noted buffer that
 // its finished meshes do not use, which hands the memory back at once. ?nofree turns this off.
 const FREE = typeof ArrayBuffer.prototype.transfer === 'function' && !(typeof location !== 'undefined' && /[?&]nofree\b/.test(location.search));
+let freedN = 0;   // buffers detached so far (stats)
 function trackBuffers(THREE) {
   const P = THREE.BufferGeometry.prototype, set = P.setAttribute, idx = P.setIndex, seen = new Set();
-  const note = (a) => { const arr = a && !a.isInterleavedBufferAttribute ? a.array : null; if (arr && arr.buffer && arr.buffer.byteLength >= 4096) seen.add(arr.buffer); };
+  // only buffers of 64 KB and up: they hold nearly all the bytes, and detaching leaves an object behind for the
+  // collector to sweep, so detaching the many small ones would cost more than it saves
+  const note = (a) => { const arr = a && !a.isInterleavedBufferAttribute ? a.array : null; if (arr && arr.buffer && arr.buffer.byteLength >= 65536) seen.add(arr.buffer); };
   P.setAttribute = function (name, a) { note(a); return set.call(this, name, a); };
   P.setIndex = function (i) { const r = idx.call(this, i); note(this.index); return r; };
   return {
@@ -228,7 +231,7 @@ function trackBuffers(THREE) {
         keep(o.instanceMatrix); keep(o.instanceColor);
       });
       let n = 0;
-      for (const B of seen) if (!live.has(B) && !B.detached && B.byteLength) { const L = B.byteLength; try { B.transfer(0); n += L; } catch (e) { /* not transferable: left to the collector */ } }
+      for (const B of seen) if (!live.has(B) && !B.detached && B.byteLength) { const L = B.byteLength; try { B.transfer(0); n += L; freedN++; } catch (e) { /* not transferable: left to the collector */ } }
       seen.clear();
       return n;
     },
@@ -259,7 +262,7 @@ export async function buildLandmarks(ctx) {
       splitObject(ctx.THREE, res.object, cull, !!m.meta.detail);
       // repack this module's vertices before the next is built (pack.js); a failure must not drop the landmark
       if (ctx.pack) try { ctx.pack(res.object); } catch (e) { console.error('landmark pack failed', m.meta.name, e); }
-      if (tr) { tr.stop(); out.freed = (out.freed || 0) + tr.free(res.object); }
+      if (tr) { tr.stop(); out.freed = (out.freed || 0) + tr.free(res.object); out.freedN = freedN; }
       out.list.push({ meta: m.meta, ...res, ms: performance.now() - t0 });
       if (res.interact) out.interact.push(...res.interact);
       if (res.update) out.updaters.push(res.update);

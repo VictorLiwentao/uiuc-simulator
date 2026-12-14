@@ -9,6 +9,7 @@
 // (Merging landmarks across materials was tried too: it saved draw calls but not time on the GPUs measured, and it
 // changes which of two flush surfaces, such as glass set in a wall, wins far away. Not worth it.)
 import * as THREE from 'three';
+import { retire, freeScratch } from './retire.js';
 
 // attrs: [{ array, itemSize }] all n vertices long. Returns { index (one entry per input vertex: its new id), keep
 // (the input vertex each new id copies), count }.
@@ -34,6 +35,7 @@ function weldIndex(attrs, n) {
       slot = (slot + 1) & mask;
     }
   }
+  freeScratch(table);
   return { index, keep: keep.subarray(0, m), count: m };
 }
 
@@ -48,8 +50,11 @@ export function weldGeometry(g) {
     const a = g.attributes[k], s = a.itemSize, src = a.array, out = new src.constructor(count * s);
     for (let j = 0; j < count; j++) { const i = keep[j] * s; for (let c = 0; c < s; c++) out[j * s + c] = src[i + c]; }
     const na = new THREE.BufferAttribute(out, s, a.normalized); na.usage = a.usage; g.setAttribute(k, na);
+    retire(a);   // the unwelded copy (retire.js)
   }
-  g.setIndex(new THREE.BufferAttribute(count < 65536 ? Uint16Array.from(index) : index, 1));
+  const small = count < 65536;
+  g.setIndex(new THREE.BufferAttribute(small ? Uint16Array.from(index) : index, 1));
+  freeScratch(keep, small ? index : null);
   return n - count;
 }
 
