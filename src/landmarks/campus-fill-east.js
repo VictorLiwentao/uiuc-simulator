@@ -549,9 +549,11 @@ function georgians(F, G, C, kit) {
     after: (ctx) => { const d = ctx.doors[0]; if (d) G.postSign(d.e.fr, d.u + 6, -5, ['HARDING BAND BUILDING']); },
     trees: [[25, -16, 10, 'maple'], [25, 16, 10, 'oak'], [-22, -20, 8, 'orn']], atW: [-284.4, 285.5] });
   // Irwin Doctoral Study Hall on Gregory Drive (photo: red brick, limestone quoins and base, a grey slate hipped roof;
-  // a one-storey wing between taller blocks)
+  // a one-storey wing between taller blocks). Its north end stands at the Gregory Drive kerb behind a narrow strip
+  // (Shive-Hattery's renovation photos: no door on that side, the entrance with its steps faces the east lawn), so the
+  // door is on the east face, not out onto the kerb.
   const ir = geo('w137475332', { front: [0, 0], floors: 2, yb: 0.6, fh: 3.8, E: 8.6, inset: 2.6, pitch: 0.55, wall: P('brick', '#8d4433'), bay: 3.2,
-    trees: [[20, 0, 9, 'maple']], atW: [-191, 359.2] });
+    trees: [[20, 0, 9, 'maple']], atW: [-184.45, 371.8] });
   if (ir) for (const e of ir.edges) if (e.L > 4) for (const u of [0.2, e.L - 0.2]) for (let y = 0.6, k = 0; y < 8.2; y += 0.55, k++) F.fbox(C.ls, e.fr, u - (k % 2 ? 0.42 : 0.26), u + (k % 2 ? 0.42 : 0.26), y, y + 0.48, -0.05, 0.02);
 }
 

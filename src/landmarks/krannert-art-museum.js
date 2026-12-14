@@ -18,6 +18,7 @@
 // The roof heights, fascia and membrane are inferred (satellite: dark membrane, white cornice ring on the Kinkead).
 // Three meshes: stone / marble / white trim (vertex colours), glass, metal (gold screens, copper, mullions).
 import { makeHall } from './hall-kit.js';
+import { parkedCars } from './car-kit.js';
 
 export const meta = { name: 'Krannert Art Museum', osm: ['w104433868'] };
 
@@ -268,5 +269,20 @@ export function build(kit) {
     for (let x = X0 + S1 + 1.5; x < X1 - 1; x += 1.6) kit.shrub(x, 0, Z1 + 1.6, 0.8, 1.3, [1.0, 1.08, 0.86]);
   }
 
-  return { object: H.finish({ roofKind: 2 }) };
+  // ======================================================================== Lot E19, the museum's lot on Sixth Street
+  // From the air it was a bare dark square beside the museum. The satellite view shows a pale concrete lot (ground.js
+  // draws it as concrete with its aisles and painted stall rows) with a north row, a double row on the island and a
+  // south row under the trees, well filled on a weekday; crabapples in red leaf along its north edge, big shade trees
+  // on its east and south sides. The cars stand in ground.js's stall rows (LOT_ROWS, 2.7 m stalls).
+  const lotCars = [];
+  {
+    let sd = 1907; const rnd = () => ((sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const rows = [[-310.4, 598.1, 11, 0.85], [-307.7, 612.05, 8, 0.7], [-307.7, 617.55, 8, 0.7], [-310.4, 631.4, 11, 0.6]];
+    for (const [x0, z, n, fill] of rows) for (let i = 0; i < n; i++) if (rnd() < fill) lotCars.push({ x: x0 + 2.7 * (i + 0.5) + (rnd() - 0.5) * 0.25, z: z + (rnd() - 0.5) * 0.3, ang: Math.PI / 2 });
+    for (const [x, z] of [[-318.5, 589.5], [-310.0, 590.5], [-301.5, 589.5]]) kit.tree(x, 0, z, 6.0, 'orn');
+    for (const [x, z, h] of [[-274.8, 604.0, 13], [-275.2, 621.0, 14], [-289.5, 637.8, 12], [-317.6, 623.0, 11]]) kit.tree(x, 0, z, h, 'maple');
+  }
+  const object = H.finish({ roofKind: 2 });
+  const pc = parkedCars(kit, lotCars, { seed: 19 }); if (pc) object.add(pc.mesh);
+  return { object };
 }
