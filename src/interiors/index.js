@@ -148,11 +148,86 @@ export class Interiors {
     const P = this.g.player;
     return this.enter({ x: P.pos.x, z: P.pos.z, nx: 0, nz: 1, half: 1, label: 'Preview', name: 'Preview', key: 'preview:' + (this._pv = (this._pv || 0) + 1), ...spec });
   }
-  // leave the interior and stand somewhere else outside, e.g. on the roof (lift to the roof deck): world x, y, z
+  // leave the interior and stand somewhere else outside, e.g. on the roof (lift to the roof deck) or a terrace: world
+  // x, y, z. What is really drawn there decides where you end up (standOutside): the drawn roof or terrace near that
+  // height, else the clear ground nearby; never inside a building and never in mid-air.
   async exitTo(x, y, z, facing) {
-    const P = this.g.player; if (!this.inside) return;
-    await this.exit({ keepPos: true });
-    P.pos.set(x, y, z); P.vy = 0; P.speed = 0; if (facing !== undefined) { P.facing = facing; this.g.rig.yaw = facing; }
+    if (!this.inside) return;
+    await this.exit({ to: [x, y, z, facing] });
+  }
+  // The drawn surface at (x, z) a body standing at about height y would be on, from the same roof data the Illini Suit,
+  // the board and the camera use (solids.js via the skyline): [height, block] (0: the ground).
+  roofAt(x, z, y) {
+    const A = this.g.gadgets && this.g.gadgets.air; if (!A) return [0, null];
+    try { return A.floorAt(x, z, y); } catch { return [0, null]; }
+  }
+  // A good place to stand on the roof level nearest height y around (x, z): flat for a metre each way, clear of anything
+  // standing on it (plant rooms, a higher wing), the nearest such point within 14 m. Returns [x, h, z] or null.
+  roofSpot(x, z, y) {
+    const g = this.g, sky = g.gadgets && g.gadgets.sky; if (!sky) return null;
+    const top = (px, pz) => this.roofAt(px, pz, y + 2.5)[0];
+    const h0 = top(x, z), want = h0 > 0.5 && Math.abs(h0 - y) < 3 ? h0 : y;
+    const ring = [[1.1, 0], [-1.1, 0], [0, 1.1], [0, -1.1], [0.8, 0.8], [-0.8, 0.8], [0.8, -0.8], [-0.8, -0.8], [2.0, 0], [-2.0, 0], [0, 2.0], [0, -2.0]];
+    for (let r = 0; r <= 14; r += 0.75) {
+      let best = null, bd = 1e9;
+      const n = r ? Math.max(6, Math.round(r * 5)) : 1;
+      for (let k = 0; k < n; k++) {
+        const a = k / n * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+        const h = top(px, pz); if (h < 0.5 || Math.abs(h - want) > 1.6) continue;
+        let ok = true;
+        for (const [ox, oz] of ring) { const q = top(px + ox, pz + oz); if (Math.abs(q - h) > 0.35) { ok = false; break; } }   // flat, and not at the edge
+        if (!ok || sky.push(px, pz, 0.45, h + 0.15, h + 1.9)) continue;                                                         // nothing to bump into
+        const d = Math.abs(h - want); if (d < bd) { bd = d; best = [px, h, pz]; }
+      }
+      if (best) return best;
+    }
+    return null;
+  }
+  // The nearest point to (x, z) where someone on foot is clear of every collider (a door's porch, steps, a planter or a
+  // neighbour can stand right outside it): first straight out along (nx, nz), then round about. [x, z]
+  clearGround(x, z, nx = 0, nz = 0) {
+    const C = this.g.collision; if (!C || !C.inside) return [x, z];
+    const free = (px, pz) => { if (C.inside(px, pz, 0.1) || C.inside(px, pz, 0.9)) return false; const r = C.resolve(px, pz, 0.4, 0); return Math.hypot(r[0] - px, r[1] - pz) < 0.05; };
+    if (free(x, z)) return [x, z];
+    if (nx || nz) for (let k = 0.5; k <= 8; k += 0.5) if (free(x + nx * k, z + nz * k)) return [x + nx * k, z + nz * k];
+    for (let r = 0.5; r <= 16; r += 0.5) {
+      const n = Math.max(8, Math.round(r * 6));
+      for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (free(px, pz)) return [px, pz]; }
+    }
+    return [x, z];
+  }
+  // the way across the roof with the most flat roof ahead (so you come out looking at the view, not at a plant room)
+  openFacing(x, h, z) {
+    let best = 0, bl = -1;
+    for (let k = 0; k < 16; k++) {
+      const f = k / 16 * Math.PI * 2, dx = Math.sin(f), dz = -Math.cos(f);
+      let L = 0; for (let t = 0.75; t <= 12; t += 0.75) { if (Math.abs(this.roofAt(x + dx * t, z + dz * t, h + 2)[0] - h) > 0.35) break; L = t; }
+      if (L > bl) { bl = L; best = f; }
+    }
+    return best;
+  }
+  // put the player outside at (x, y, z): on the drawn roof or terrace there when y is up off the ground (handed to the
+  // air system's roof mode, as after a suit or cannon landing: the walking code only knows the ground), else on clear
+  // ground. Returns 'roof' or 'ground'.
+  standOutside(x, y, z, facing) {
+    const g = this.g, P = g.player, G = g.gadgets, air = G && G.air;
+    const f = facing ?? P.facing;   // (on a roof with no facing given: the most open way, below)
+    P.vy = 0; P.speed = 0; P.gy = undefined; P.facing = f; g.rig.yaw = f; g.rig.hasHead = false;
+    if (y > 0.6 && air) {
+      const s = this.roofSpot(x, z, y);
+      if (s) {
+        if (facing == null) { const o = this.openFacing(s[0], s[1], s[2]); P.facing = o; g.rig.yaw = o; }
+        P.pos.set(s[0], s[1], s[2]); P.onGround = true;
+        if (air.mode) air.toGround();
+        air.take(); air.com.set(s[0], s[1] + 1.0, s[2]); air.vel.set(0, 0, 0); air.facing = P.facing; air.setMode('roof');
+        G.last.copy(P.pos); P.obj.position.copy(P.pos);
+        return 'roof';
+      }
+    }
+    const [gx, gz] = this.clearGround(x, z);
+    P.pos.set(gx, 0, gz); P.onGround = true; P.obj.position.copy(P.pos);
+    if (G && G.last) G.last.copy(P.pos);
+    return 'ground';
   }
   addDoor(d) {
     const k = Math.floor(d.x / this.C) * 65536 + Math.floor(d.z / this.C);
@@ -353,12 +428,17 @@ export class Interiors {
     g.post.setScene(g.scene); if (g.post.setAORadius) g.post.setAORadius(1.4);
     this.scene.remove(it.root);
     for (const l of this.pool) l.visible = false;
-    if (!opts.keepPos) {
-      P.pos.set(d.x + d.nx * 1.3, 0, d.z + d.nz * 1.3); P.vy = 0; P.speed = 0; P.gy = undefined;
-      const f = Math.atan2(d.nx, -d.nz); P.facing = f; g.rig.yaw = f; g.rig.hasHead = false;
-    }
     P.leanG.rotation.x = 0;
     this.inside = null; g.indoors = null;
+    // where you come out: a given spot (a roof, a terrace: standOutside), or just outside the door, on clear ground.
+    // Placed before the screen fades back in, so no frame runs with you inside the building's outline outdoors.
+    if (opts.to) { const [x, y, z, f] = opts.to; this.standOutside(x, y, z, f); }
+    else if (!opts.keepPos) {
+      const [x, z] = this.clearGround(d.x + d.nx * 1.3, d.z + d.nz * 1.3, d.nx, d.nz);
+      P.pos.set(x, 0, z); P.vy = 0; P.speed = 0; P.gy = undefined; P.onGround = true; P.obj.position.copy(P.pos);
+      const f = Math.atan2(d.nx, -d.nz); P.facing = f; g.rig.yaw = f; g.rig.hasHead = false;
+      if (g.gadgets && g.gadgets.last) g.gadgets.last.copy(P.pos);
+    }
     this.emit('exit', { id: it.key, name: it.name });
     if (!opts.instant) await this.fadeTo(0);
     this.busy = false;
