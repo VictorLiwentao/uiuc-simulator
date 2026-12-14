@@ -27,10 +27,13 @@
 //    with an oriel, Hunny's Smoke Shop, and the two-storey building between Walgreens and Sakayana. A storefront and a
 //    door at every shop door the game has.
 //  - Cars in the surface lots that belong to these buildings, shrubs along their fronts.
-// Draw calls: brick, stone/panel, glass, roof, signs (lit at night), parked cars (two bodies): 7.
+//  - Scott Park across Sixth Street (round 16; see scottPark below).
+// Draw calls: brick, stone/panel, glass, roof, signs (lit at night), parked cars (two bodies), Scott Park's court: 8.
 import { makeFacadeKit } from './facade-kit.js';
 import { makeBlocks } from './green-street-edge-parts.js';
 import { parkedCars } from './car-kit.js';
+import { playYard } from './play-yard.js';
+import { makeDecals } from './ground-decal.js';
 import { ring as decodeRing } from '../data.js';
 
 const BIG = ['r14778858', 'w520407402', 'r20677226'];
@@ -760,12 +763,146 @@ export function build(kit) {
     }
   } catch (err) { console.warn('green-street-edge lots', err); }
 
+  // ---------------------------------------------------------------- Scott Park
+  let park = null;
+  try { F.site(0, 0, 0); park = scottPark(F, kit, roadClear); } catch (err) { console.warn('green-street-edge scott park', err); }
+
   // ---------------------------------------------------------------- output
   const emis = X.finishEmis();
+  F.site(0, 0, 0);
   const group = F.finish();
   group.name = 'green-street-edge';
   if (emis) group.add(emis);
+  if (park) group.add(park);
   const cars = carSpots.length ? parkedCars(kit, carSpots, { seed: 211 }) : null;
   if (cars) group.add(cars.mesh);
   return { object: group, update: emis ? () => emis.userData.night() : undefined };
+}
+
+// ================================================================================== Scott Park
+// Champaign Park District's park between Springfield Avenue, Sixth, Healey (Daniel) and Fifth, rebuilt with the Boneyard
+// Creek project around 2010 (Daily Illini 2009, chambanamoms 2010: playground, walking paths, basketball, a shelter, the
+// creek's planted banks). The map gives the lawn, the creek, the concrete paths, the play area and the court; the
+// rest is from the Esri satellite view (leaf-off): shade trees along the Sixth Street side and over the lawns, bare
+// trees and prairie down the creek's planted corridor, a footbridge where the path crosses the creek (OSM bridge
+// 908093509), a full basketball court in pale concrete with its lines, a small brown-roofed shelter at the end of the
+// spur north of the play area, and play structures on the mulch. Benches along the paths are inferred (none mapped).
+// Court surface and lines are a ground decal (one draw call); everything else shares the facade kit's buckets and
+// the tree instancing.
+function scottPark(F, kit, roadClear) {
+  const { P } = F;
+  const W = kit.world;
+  const inPoly = (x, z, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, zi] = r[i], [xj, zj] = r[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
+  const ringOf = (f) => { const o = []; for (let i = 0; i < f.length; i += 2) o.push([f[i] / 10, f[i + 1] / 10]); return o; };
+  const water = [], play = [];
+  for (const a of W.areas || []) {
+    const r = ringOf(a[1]); if (!r.some(([x, z]) => x > -835 && x < -704 && z > -582 && z < -458)) continue;
+    if (a[0] === 'water') water.push(r); else if (a[0] === 'playground') play.push(r);
+  }
+  const wet = (x, z, m = 0) => water.some(r => inPoly(x, z, r) || (m > 0 && [[m, 0], [-m, 0], [0, m], [0, -m]].some(([dx, dz]) => inPoly(x + dx, z + dz, r))));
+  const free = (x, z, m) => roadClear(x, z, m) && !wet(x, z, 1.0) && !play.some(r => inPoly(x, z, r)) && !(x > -784 && x < -760 && z > -562.5 && z < -549.5);
+  // ---- trees: shade trees on the Sixth Street side and the lawns, bare ones down the creek corridor (satellite,
+  //      2 m west of the imagery's offset)
+  const TREES = [
+    [-745.0, -574.7, 9, 'conifer'], [-735.4, -574.7, 6, 'orn'], [-776.8, -575.3, 9, 'maple'], [-786.4, -568.0, 8, 'orn'], [-820.0, -574.0, 8, 'locust'],
+    [-804.6, -563.4, 7, 'orn'], [-725.2, -578.0, 15, 'oak'], [-719.6, -568.5, 14, 'maple'], [-709.8, -556.0, 13, 'elm'], [-716.0, -538.8, 14, 'oak'],
+    [-727.5, -537.8, 12, 'maple'], [-739.5, -535.5, 8, 'conifer'], [-719.6, -526.5, 15, 'oak'], [-726.4, -521.0, 13, 'maple'], [-711.6, -517.4, 14, 'elm'],
+    [-726.4, -499.3, 16, 'oak'], [-736.6, -495.9, 15, 'elm'], [-717.3, -490.2, 14, 'maple'], [-716.2, -477.8, 13, 'locust'], [-745.6, -508.4, 14, 'oak'],
+    [-746.8, -524.2, 13, 'locust'], [-769.4, -533.3, 11, 'maple'], [-765.0, -512.0, 10, 'locust'], [-777.4, -502.7, 9, 'orn'],
+    [-825.0, -526.5, 12, 'locust'], [-813.7, -531.0, 11, 'elm'], [-808.0, -508.4, 12, 'locust'], [-812.5, -493.6, 13, 'elm'], [-825.0, -490.2, 12, 'maple'],
+    [-798.9, -482.3, 11, 'locust'], [-788.7, -477.8, 12, 'elm'], [-760.4, -475.0, 11, 'locust'],
+  ];
+  let nT = 0;
+  for (const [x, z, h, k] of TREES) if (free(x, z, 1.4)) { kit.tree(x, 0, z, h, k); nT++; }
+  // ---- prairie down both banks of the creek: tall grasses and forbs in straw, olive and rust, clumped
+  const tints = [[1.25, 1.1, 0.62], [1.05, 1.0, 0.6], [0.95, 1.05, 0.7], [1.3, 0.92, 0.6], [1.15, 1.12, 0.75]];
+  let nS = 0, k = 0;
+  for (const r of water) {
+    for (let i = 0; i < r.length; i++) {
+      const [ax, az] = r[i], [bx, bz] = r[(i + 1) % r.length], L = Math.hypot(bx - ax, bz - az); if (L < 0.5) continue;
+      const nx = -(bz - az) / L, nz = (bx - ax) / L;
+      for (let s = 0.8; s < L; s += 3.2) {
+        for (const off of [1.8, 4.2]) {
+          k++;
+          const j = ((k * 2654435761) >>> 0) / 4294967296, x0 = ax + (bx - ax) * s / L, z0 = az + (bz - az) * s / L;
+          for (const sg of [1, -1]) {
+            const x = x0 + nx * off * sg + (j - 0.5) * 1.2, z = z0 + nz * off * sg + (((k * 40503) % 97) / 97 - 0.5) * 1.2;
+            if (wet(x, z, 0.6) || !roadClear(x, z, 1.0)) continue;
+            kit.shrub(x, 0, z, 0.8 + j * 0.7, 1.3, tints[(k + (sg > 0 ? 0 : 2)) % tints.length]); nS++;
+          }
+        }
+      }
+    }
+  }
+  // ---- the footbridge over the creek: a concrete deck on two abutments with steel rails
+  {
+    const a = [-803.9, -516.4], b = [-787.0, -519.9], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
+    const ang = Math.atan2(uz, ux), cx = (a[0] + b[0]) / 2, cz = (a[1] + b[1]) / 2;
+    const deck = P('stone', '#b7b2a8'), rail = P('stone', '#3a3f44'), abut = P('stone', '#a29d93');
+    F.boxr(deck, cx, cz, L - 1.0, 3.0, 0.12, 0.34, -ang);
+    for (const t of [-L / 2 + 0.9, L / 2 - 0.9]) F.boxr(abut, cx + ux * t, cz + uz * t, 1.6, 3.4, -0.3, 0.36, -ang);
+    for (const sd of [-1.45, 1.45]) {
+      const ox = -uz * sd, oz = ux * sd, p0 = [a[0] + ux * 0.8 + ox, a[1] + uz * 0.8 + oz], p1 = [b[0] - ux * 0.8 + ox, b[1] - uz * 0.8 + oz];
+      F.beam(rail, [p0[0], 1.36, p0[1]], [p1[0], 1.36, p1[1]], 0.06, 0.06);
+      F.beam(rail, [p0[0], 0.8, p0[1]], [p1[0], 0.8, p1[1]], 0.04, 0.04);
+      for (let t = 0; t <= 1.0001; t += 1 / 6) { const x = p0[0] + (p1[0] - p0[0]) * t, z = p0[1] + (p1[1] - p0[1]) * t; F.cyl(rail, 0.04, 0.04, 1.06, x, 0.32, z, 6); }
+      kit.collideBox((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, L - 1.6, 0.12, ang, 1.4);
+    }
+  }
+  // ---- the shelter: four posts, a brown hipped roof, a picnic table under it (end of the spur north of the play area)
+  {
+    const cx = -733.4, cz = -530.6, hx = 2.75, hz = 2.4, post = P('stone', '#5a4636'), roofP = P('roof', '#6b4a35'), wood = P('stone', '#8a6a4c');
+    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { F.box(post, cx + sx * (hx - 0.3) - 0.1, cx + sx * (hx - 0.3) + 0.1, 0, 2.6, cz + sz * (hz - 0.3) - 0.1, cz + sz * (hz - 0.3) + 0.1); kit.collideCircle(cx + sx * (hx - 0.3), cz + sz * (hz - 0.3), 0.15, 2.6); }
+    F.box(P('stone', '#4b3a2c'), cx - hx + 0.2, cx + hx - 0.2, 2.5, 2.7, cz - hz + 0.2, cz + hz - 0.2);
+    const y0 = 2.7, y1 = 3.9, rx = hx + 0.3, rz = hz + 0.3, r = 0.9;
+    F.quad(roofP, [cx - rx, y0, cz - rz], [cx + rx, y0, cz - rz], [cx + r, y1, cz], [cx - r, y1, cz], [0, 1, -1]);
+    F.quad(roofP, [cx + rx, y0, cz + rz], [cx - rx, y0, cz + rz], [cx - r, y1, cz], [cx + r, y1, cz], [0, 1, 1]);
+    F.tri(roofP, [cx - rx, y0, cz + rz], [cx - rx, y0, cz - rz], [cx - r, y1, cz], [-1, 1, 0]);
+    F.tri(roofP, [cx + rx, y0, cz - rz], [cx + rx, y0, cz + rz], [cx + r, y1, cz], [1, 1, 0]);
+    F.hpave(P('stone', '#b9b4aa'), cx - hx, cx + hx, cz - hz, cz + hz, 0.06);
+    F.box(wood, cx - 1.0, cx + 1.0, 0.72, 0.78, cz - 0.4, cz + 0.4);
+    for (const sz of [-0.75, 0.75]) F.box(wood, cx - 1.0, cx + 1.0, 0.42, 0.47, cz + sz - 0.14, cz + sz + 0.14);
+    for (const sx of [-0.8, 0.8]) F.box(wood, cx + sx - 0.05, cx + sx + 0.05, 0, 0.72, cz - 0.08, cz + 0.08);
+    kit.collideBox(cx, cz, 2.0, 1.8, 0, 0.8);
+  }
+  // ---- play structures and benches (play-yard kit; the play area's mulch is the map's own)
+  const D = makeDecals(kit);
+  playYard(F, kit, D, {
+    items: [
+      { k: 'tower', x: -741.6, z: -548.6, r: 0.1 }, { k: 'tower', x: -730.8, z: -551.6, r: 0.15 }, { k: 'swing', x: -724.5, z: -544.2, r: 0 },
+      { k: 'swing', x: -717.0, z: -545.8, r: 1.3 }, { k: 'spring', x: -740.0, z: -544.0, r: 0.4, c: 'red' }, { k: 'spring', x: -722.0, z: -553.0, r: 1.0, c: 'yel' },
+      { k: 'sandbox', x: -715.6, z: -551.8, w: 2.6, d: 2.6 },
+      // benches by the play area, the court and along the paths, facing the path
+      { k: 'bench', x: -746.0, z: -539.5, r: 0.35 }, { k: 'bench', x: -712.8, z: -541.0, r: -0.6 }, { k: 'bench', x: -772.0, z: -548.6, r: 0 },
+      { k: 'bench', x: -762.0, z: -523.6, r: 0.2 }, { k: 'bench', x: -750.0, z: -489.2, r: 0.1 }, { k: 'bench', x: -805.6, z: -514.0, r: -0.2 },
+      { k: 'bench', x: -812.0, z: -562.6, r: 0.6 }, { k: 'bench', x: -776.8, z: -532.0, r: 1.2 },
+    ],
+  });
+  F.site(0, 0, 0);
+  // ---- the court: pale concrete with white lines, a hoop at each end
+  {
+    const x0 = -782.9, x1 = -761.8, z0 = -561.2, z1 = -550.7, cz = (z0 + z1) / 2, cx = (x0 + x1) / 2, y = 0.05, lw = 0.08, LC = '#ecece6';
+    D.poly('#b4b0a6', [[x0 - 0.6, z0 - 0.6], [x1 + 0.6, z0 - 0.6], [x1 + 0.6, z1 + 0.6], [x0 - 0.6, z1 + 0.6]], y - 0.004, [], 3);
+    const box = (ax, az, bx, bz) => { D.line(LC, [ax, az], [bx, az], lw, y); D.line(LC, [bx, az], [bx, bz], lw, y); D.line(LC, [bx, bz], [ax, bz], lw, y); D.line(LC, [ax, bz], [ax, az], lw, y); };
+    box(x0, z0, x1, z1);
+    D.line(LC, [cx, z0], [cx, z1], lw, y);
+    const arc = (ox, oz, r, a0, a1, n = 20) => { for (let i = 0; i < n; i++) { const t0 = a0 + (a1 - a0) * i / n, t1 = a0 + (a1 - a0) * (i + 1) / n; D.line(LC, [ox + Math.cos(t0) * r, oz + Math.sin(t0) * r], [ox + Math.cos(t1) * r, oz + Math.sin(t1) * r], lw, y); } };
+    arc(cx, cz, 1.8, 0, Math.PI * 2, 28);
+    for (const [ex, dir] of [[x0, 1], [x1, -1]]) {
+      const ft = ex + dir * 5.8;
+      box(Math.min(ex, ft), cz - 2.45, Math.max(ex, ft), cz + 2.45);
+      arc(ft, cz, 1.8, dir > 0 ? -Math.PI / 2 : Math.PI / 2, dir > 0 ? Math.PI / 2 : Math.PI * 1.5, 14);
+      // the hoop: a steel post outside the end line, an arm, a white backboard and an orange rim
+      const pole = P('stone', '#3b4046'), bb = P('stone', '#f2f2ee'), rim = P('stone', '#d0602a'), px = ex - dir * 0.9;
+      F.cyl(pole, 0.07, 0.08, 3.3, px, 0, cz, 8);
+      F.beam(pole, [px, 3.1, cz], [ex + dir * 0.35, 3.1, cz], 0.08, 0.08);
+      F.box(bb, ex + dir * 0.35 - 0.02, ex + dir * 0.35 + 0.02, 2.75, 3.8, cz - 0.9, cz + 0.9);
+      const hx = ex + dir * 0.6;
+      for (let i = 0; i < 10; i++) { const t0 = i / 10 * Math.PI * 2, t1 = (i + 1) / 10 * Math.PI * 2; F.beam(rim, [hx + Math.cos(t0) * 0.23, 3.05, cz + Math.sin(t0) * 0.23], [hx + Math.cos(t1) * 0.23, 3.05, cz + Math.sin(t1) * 0.23], 0.025, 0.025); }
+      kit.collideCircle(px, cz, 0.12, 3.3);
+    }
+  }
+  const mesh = D.mesh('scott-park-court');
+  if (typeof window !== 'undefined' && /[?&]debug/.test(window.location.search)) window.__scott = { trees: nT, prairie: nS, decalTris: D.tris };
+  return mesh;
 }
