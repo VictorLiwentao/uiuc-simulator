@@ -190,20 +190,41 @@ function measure(d) {
   let minY = 0, z0 = 1e9, z1 = -1e9;
   const head = ix0.head, hp = d.WP[head]; let hx0 = 1e9, hx1 = -1e9, hy1 = -1e9, hz0 = 1e9, hz1 = -1e9;
   const groupOf = new Uint8Array(n); for (const gr of L.groups) for (let i = gr.start; i < gr.start + gr.count; i++) groupOf[L.idx[i]] = ['body', 'head', 'hair'].indexOf(gr.mat);
-  const shY = d.WP[ix0.ua[1]].y, lampY = shY - 0.13; let lampZ = -1e9;
   for (let v = 0; v < n; v++) {
     const b = dom(v), x = L.pos[v * 3], y = L.pos[v * 3 + 1], z = L.pos[v * 3 + 2];
     if (b === ft || b === toe) { if (x > 0) { minY = Math.min(minY, y - fp.y); z0 = Math.min(z0, z - fp.z); z1 = Math.max(z1, z - fp.z); } }
     if (groupOf[v] !== 0 && y > hp.y + 0.03) { hx0 = Math.min(hx0, x); hx1 = Math.max(hx1, x); hy1 = Math.max(hy1, y); hz0 = Math.min(hz0, z); hz1 = Math.max(hz1, z); }
-    if (groupOf[v] === 0 && Math.abs(x - 0.075) < 0.04 && Math.abs(y - lampY) < 0.04) lampZ = Math.max(lampZ, z);
   }
+  // the chest lamp clips on high on the left of the chest, under the collarbone, 11.5 cm under the neck bone: above any
+  // print on a top (tools/people/merch.py starts theirs 14 cm or more under the neck bone), where it used to sit on the
+  // print's edge. Across, 4 cm in from where the chest turns away to the side (7-10.5 cm out: a woman's chest is
+  // narrower), on the body's front there (rays from in front onto the triangles at that height).
+  const lampY = d.WP[ix0.neck].y - 0.115, P = L.pos, band = [];
+  for (const gr of L.groups) if (gr.mat === 'body') for (let t = gr.start; t < gr.start + gr.count; t += 3) {
+    const a = L.idx[t] * 3, b = L.idx[t + 1] * 3, c = L.idx[t + 2] * 3;
+    if (Math.min(P[a + 1], P[b + 1], P[c + 1]) <= lampY && Math.max(P[a + 1], P[b + 1], P[c + 1]) >= lampY && Math.max(P[a + 2], P[b + 2], P[c + 2]) > 0) band.push(a, b, c);
+  }
+  const front = (x) => {
+    let z = -1e9;
+    for (let i = 0; i < band.length; i += 3) {
+      const a = band[i], b = band[i + 1], c = band[i + 2];
+      const den = (P[b + 1] - P[c + 1]) * (P[a] - P[c]) + (P[c] - P[b]) * (P[a + 1] - P[c + 1]); if (Math.abs(den) < 1e-12) continue;
+      const l1 = ((P[b + 1] - P[c + 1]) * (x - P[c]) + (P[c] - P[b]) * (lampY - P[c + 1])) / den;
+      const l2 = ((P[c + 1] - P[a + 1]) * (x - P[c]) + (P[a] - P[c]) * (lampY - P[c + 1])) / den;
+      if (l1 >= 0 && l2 >= 0 && l1 + l2 <= 1) z = Math.max(z, l1 * P[a + 2] + l2 * P[b + 2] + (1 - l1 - l2) * P[c + 2]);
+    }
+    return z;
+  };
+  const z5 = front(0.05); let edge = 0.2;
+  for (let x = 0.06; x < 0.2; x += 0.01) if (front(x) < z5 - 0.03) { edge = x; break; }
+  const lampX = clamp(edge - 0.04, 0.07, 0.105), lampZ = front(lampX);
   d.foot = { drop: -minY || 0.08, fwd: Number.isFinite(z0) ? (z0 + z1) / 2 : 0.05 };
   // hats are made for a head centred on the head group, about 0.12 m in radius: put the group's centre where this head's
   // is and scale for hair
   const r = Math.max(0.1, (hx1 - hx0) / 2);
   d.hat = { y: hy1 - 0.125 * (r / 0.115) - hp.y, z: (hz0 + hz1) / 2 - hp.z + 0.01, s: clamp(r / 0.115, 0.95, 1.4) };
   const sp1 = d.WP[ix0.spine1];
-  d.lamp = { x: 0.075, y: lampY - sp1.y, z: (Number.isFinite(lampZ) && lampZ > -1 ? lampZ : sp1.z + 0.12) - sp1.z + 0.012 };
+  d.lamp = { x: lampX, y: lampY - sp1.y, z: (Number.isFinite(lampZ) && lampZ > -1 ? lampZ : sp1.z + 0.12) - sp1.z + 0.012 };
 }
 
 // ------------------------------------------------------------------------------------------------ materials
