@@ -810,6 +810,7 @@ export class Character {
   build() {
     if (this.body) { this.root.remove(this.body); this.body.traverse(o => { if (o.isMesh && o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose(); }); }
     if (this.held) { dropPerson(this.held); this.held = null; }
+    if (this.rig) this.rig.release();
     this.rig = null; this.isAvatar = false; this.footDims = null; this.lampAt = null;
     if (!this.look.suit && !Character.stylised) {
       const ix = peopleNow(), w = ix && personFor(this.look, ix), d = w && (w.body ? mixNow(w.id, w.body) : avatarNow(w.id));

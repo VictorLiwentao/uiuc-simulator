@@ -599,11 +599,17 @@ export class HUD {
   setStatus(html) { if (html !== this._status) { this._status = html; this.$('#status').innerHTML = html || ''; } }
 
   // ---------------------------------------------------------------- minimap
+  // The map is drawn once, at load, into a 2048 px canvas (the big map's and the start picker's too: menu.js, title.js).
+  // Browsers record canvas drawing and raster it when it is first used, and the HUD is hidden until you play: its ~28k
+  // paths were rastered on the first frame of play (a 15-25 ms hitch on a GPU canvas). So it is rastered while the game
+  // loads, into an ImageBitmap (finished pixels, which drawing never rasters again) that takes the canvas's place in
+  // map.cv, and the canvas is let go (the same 16 MB, not twice). The bitmap is drawn once into the minimap then too,
+  // and read back, so its upload and the minimap canvas's own setup are done before play as well.
   buildMinimap() {
     const W = this.g.world; const [x0, z0, x1, z1] = W.bounds.map(v => v / 10);
     const S = 2048; const cv = document.createElement('canvas'); cv.width = cv.height = S;
     const g = cv.getContext('2d'); const sx = S / (x1 - x0), sz = S / (z1 - z0);
-    this.map = { cv, x0, z0, sx, sz, S };
+    const M = this.map = { cv, x0, z0, sx, sz, S };
     g.fillStyle = '#c9c2a8'; g.fillRect(0, 0, S, S);
     const poly = (flat) => { g.beginPath(); for (let i = 0; i < flat.length; i += 2) { const X = (flat[i] / 10 - x0) * sx, Y = (flat[i + 1] / 10 - z0) * sz; i ? g.lineTo(X, Y) : g.moveTo(X, Y); } g.closePath(); };
     const AC = { grass: '#a9ba84', wood: '#8ea474', pitch: '#9cbf7a', stadium: '#9cbf7a', farm: '#d7c48f', water: '#7fa3ad', parking: '#b8b3a6', plaza: '#ddd5c2', court: '#8fb09a', track: '#c08a70', urban: '#c6bea9', sand: '#dccfa8', playground: '#d0c09a', rail: '#b0a79a' };
@@ -618,30 +624,45 @@ export class HUD {
     g.fillStyle = '#13294b';
     const imp = new Set(this.places.filter(p => p.rank <= 30).map(p => p.name));
     for (const b of W.b) { const n = b[6] >= 0 ? W.names[b[6]] : null; if (n && [...imp].some(q => n.includes(q) || q.includes(n))) { poly(b[0]); g.fill(); } }
-    this.miniCtx = this.$('#mini canvas').getContext('2d');
+    this.mctx = this.$('#mini canvas').getContext('2d'); this.miniAt = null; this.miniKept = false;
+    if (typeof createImageBitmap === 'function') createImageBitmap(cv).then((bm) => {
+      if (M.cv !== cv || this.map !== M) { bm.close(); return; }
+      M.cv = bm; cv.width = cv.height = 1; this.miniAt = null;
+      const c = this.mctx; c.drawImage(bm, 0, 0, 8, 8, 0, 0, 2, 2); c.getImageData(0, 0, 1, 1); c.clearRect(0, 0, 2, 2);
+    }, () => { /* (no bitmap: the canvas stays, rastered when first drawn) */ });
   }
+  // The minimap's canvas, or null on a frame that keeps the last one (fun/index.js draws its icons over this right after
+  // drawMinimap, so they are kept with it)
+  get miniCtx() { return this.miniKept ? null : this.mctx; }
   drawMinimap() {
-    const c = this.miniCtx, p = this.g.player.pos, M = this.map;
+    const g = this.g, c = this.mctx, p = g.player.pos, M = this.map;
     const H = 204, scale = 2.4; // canvas half-size; canvas px per map px
-    if (this.miniOverride && this.miniOverride(c, H)) return;   // something else draws it (the steam tunnels' own map)
+    this.miniKept = false;
+    if (this.miniOverride && this.miniOverride(c, H)) { this.miniAt = null; return; }   // something else draws it (the steam tunnels' own map)
+    // A frame that would look the same keeps the last one: the map has moved under a third of a pixel (at the frame's
+    // edge, for a turn; at the arrow's tip, for the arrow), no other player is on it, and it is under a quarter of a
+    // second old (quest icons come and go). Walking, it is drawn every few frames; standing still, four times a second.
+    const yaw = g.rig.yaw, f = g.player.facing, A = this.miniAt, mp = g.mp;
+    if (A && A.cv === M.cv && g.t - A.t < 0.25 && !(mp && mp.peers.size) && Math.abs(p.x - A.x) * M.sx * scale < 0.33 && Math.abs(p.z - A.z) * M.sz * scale < 0.33
+      && Math.abs(yaw - A.yaw) * H < 0.33 && Math.abs(f - A.f) * 16 < 0.33) { this.miniKept = true; return; }
+    this.miniAt = { x: p.x, z: p.z, yaw, f, t: g.t, cv: M.cv };
     c.save(); c.clearRect(0, 0, 2 * H, 2 * H);
     c.beginPath(); c.roundRect(0, 0, 2 * H, 2 * H, 40); c.clip();
-    c.translate(H, H); c.rotate(-this.g.rig.yaw); c.scale(scale, scale);
+    c.translate(H, H); c.rotate(-yaw); c.scale(scale, scale);
     c.drawImage(M.cv, -(p.x - M.x0) * M.sx, -(p.z - M.z0) * M.sz);
-    const mp = this.g.mp;
     if (mp && mp.peers.size) {
       c.fillStyle = '#13294b'; c.strokeStyle = '#ffb27a'; c.lineWidth = 2.5 / scale;
       for (const r of mp.peers.values()) if (r.obj.visible) { c.beginPath(); c.arc((r.pos.x - p.x) * M.sx, (r.pos.z - p.z) * M.sz, 7 / scale, 0, 6.3); c.fill(); c.stroke(); }
     }
     c.restore();
     // player arrow (camera-up)
-    c.save(); c.translate(H, H); c.rotate(this.g.player.facing - this.g.rig.yaw);
+    c.save(); c.translate(H, H); c.rotate(f - yaw);
     c.fillStyle = '#ff5f05'; c.strokeStyle = '#f4ead8'; c.lineWidth = 3;
     c.beginPath(); c.moveTo(0, -16); c.lineTo(11, 12); c.lineTo(0, 6); c.lineTo(-11, 12); c.closePath(); c.fill(); c.stroke();
     c.restore();
     // north tick
     // north marker on the frame's edge
-    { const a = -this.g.rig.yaw, r = H - 26, x = H + Math.sin(a) * r * 1.0, y = H - Math.cos(a) * r * 1.0;
+    { const a = -yaw, r = H - 26, x = H + Math.sin(a) * r * 1.0, y = H - Math.cos(a) * r * 1.0;
       const k = Math.min(1, (H - 22) / Math.max(Math.abs(x - H), Math.abs(y - H))); const nx = H + (x - H) * k, ny = H + (y - H) * k;
       c.fillStyle = '#13294b'; c.beginPath(); c.arc(nx, ny, 17, 0, 6.3); c.fill(); c.fillStyle = '#f4ead8'; c.font = '700 20px -apple-system, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', nx, ny + 1); c.textBaseline = 'alphabetic'; }
   }

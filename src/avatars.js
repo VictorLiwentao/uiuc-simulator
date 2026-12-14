@@ -190,20 +190,41 @@ function measure(d) {
   let minY = 0, z0 = 1e9, z1 = -1e9;
   const head = ix0.head, hp = d.WP[head]; let hx0 = 1e9, hx1 = -1e9, hy1 = -1e9, hz0 = 1e9, hz1 = -1e9;
   const groupOf = new Uint8Array(n); for (const gr of L.groups) for (let i = gr.start; i < gr.start + gr.count; i++) groupOf[L.idx[i]] = ['body', 'head', 'hair'].indexOf(gr.mat);
-  const shY = d.WP[ix0.ua[1]].y, lampY = shY - 0.13; let lampZ = -1e9;
   for (let v = 0; v < n; v++) {
     const b = dom(v), x = L.pos[v * 3], y = L.pos[v * 3 + 1], z = L.pos[v * 3 + 2];
     if (b === ft || b === toe) { if (x > 0) { minY = Math.min(minY, y - fp.y); z0 = Math.min(z0, z - fp.z); z1 = Math.max(z1, z - fp.z); } }
     if (groupOf[v] !== 0 && y > hp.y + 0.03) { hx0 = Math.min(hx0, x); hx1 = Math.max(hx1, x); hy1 = Math.max(hy1, y); hz0 = Math.min(hz0, z); hz1 = Math.max(hz1, z); }
-    if (groupOf[v] === 0 && Math.abs(x - 0.075) < 0.04 && Math.abs(y - lampY) < 0.04) lampZ = Math.max(lampZ, z);
   }
+  // the chest lamp clips on high on the left of the chest, under the collarbone, 11.5 cm under the neck bone: above any
+  // print on a top (tools/people/merch.py starts theirs 14 cm or more under the neck bone), where it used to sit on the
+  // print's edge. Across, 4 cm in from where the chest turns away to the side (7-10.5 cm out: a woman's chest is
+  // narrower), on the body's front there (rays from in front onto the triangles at that height).
+  const lampY = d.WP[ix0.neck].y - 0.115, P = L.pos, band = [];
+  for (const gr of L.groups) if (gr.mat === 'body') for (let t = gr.start; t < gr.start + gr.count; t += 3) {
+    const a = L.idx[t] * 3, b = L.idx[t + 1] * 3, c = L.idx[t + 2] * 3;
+    if (Math.min(P[a + 1], P[b + 1], P[c + 1]) <= lampY && Math.max(P[a + 1], P[b + 1], P[c + 1]) >= lampY && Math.max(P[a + 2], P[b + 2], P[c + 2]) > 0) band.push(a, b, c);
+  }
+  const front = (x) => {
+    let z = -1e9;
+    for (let i = 0; i < band.length; i += 3) {
+      const a = band[i], b = band[i + 1], c = band[i + 2];
+      const den = (P[b + 1] - P[c + 1]) * (P[a] - P[c]) + (P[c] - P[b]) * (P[a + 1] - P[c + 1]); if (Math.abs(den) < 1e-12) continue;
+      const l1 = ((P[b + 1] - P[c + 1]) * (x - P[c]) + (P[c] - P[b]) * (lampY - P[c + 1])) / den;
+      const l2 = ((P[c + 1] - P[a + 1]) * (x - P[c]) + (P[a] - P[c]) * (lampY - P[c + 1])) / den;
+      if (l1 >= 0 && l2 >= 0 && l1 + l2 <= 1) z = Math.max(z, l1 * P[a + 2] + l2 * P[b + 2] + (1 - l1 - l2) * P[c + 2]);
+    }
+    return z;
+  };
+  const z5 = front(0.05); let edge = 0.2;
+  for (let x = 0.06; x < 0.2; x += 0.01) if (front(x) < z5 - 0.03) { edge = x; break; }
+  const lampX = clamp(edge - 0.04, 0.07, 0.105), lampZ = front(lampX);
   d.foot = { drop: -minY || 0.08, fwd: Number.isFinite(z0) ? (z0 + z1) / 2 : 0.05 };
   // hats are made for a head centred on the head group, about 0.12 m in radius: put the group's centre where this head's
   // is and scale for hair
   const r = Math.max(0.1, (hx1 - hx0) / 2);
   d.hat = { y: hy1 - 0.125 * (r / 0.115) - hp.y, z: (hz0 + hz1) / 2 - hp.z + 0.01, s: clamp(r / 0.115, 0.95, 1.4) };
   const sp1 = d.WP[ix0.spine1];
-  d.lamp = { x: 0.075, y: lampY - sp1.y, z: (Number.isFinite(lampZ) && lampZ > -1 ? lampZ : sp1.z + 0.12) - sp1.z + 0.012 };
+  d.lamp = { x: lampX, y: lampY - sp1.y, z: (Number.isFinite(lampZ) && lampZ > -1 ? lampZ : sp1.z + 0.12) - sp1.z + 0.012 };
 }
 
 // ------------------------------------------------------------------------------------------------ materials
@@ -211,14 +232,33 @@ let QUALITY = { low: false, aa: true, aniso: 4 };
 export function setPeopleQuality(q) { QUALITY = { low: q.props < 0.6, aa: !!q.aa, aniso: q.aniso || 4 }; }
 const TEXC = new Map(), TEXP = new Map();
 function tex(url, srgb = true) {
-  let t = TEXC.get(url); if (t) return t;
+  let t = TEXC.get(url); if (t) { t.userData.at = performance.now(); return t; }
   let done; TEXP.set(url, new Promise(r => { done = r; }));
   t = new THREE.TextureLoader().load(url, () => done(), undefined, () => done());
-  t.userData.url = url; t.userData.shared = true; // one per file, for everyone who looks like this person
+  t.userData.url = url; t.userData.shared = true; t.userData.at = performance.now(); // one per file, for everyone who looks like this person
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = QUALITY.aniso;
   TEXC.set(url, t); return t;
 }
 const MATS = new Map();
+// The sharp textures (_b, _h, _r and their normal maps: about 16 MB on the GPU a look) are only for whoever wears
+// them sharp (the player, HIRIGS). Each look tried on in the person picker loaded its own and kept them for good, so a
+// few minutes of trying on looks there could take hundreds of MB, more than a phone has. A while after someone takes
+// a look off (sweepHi), the sharp textures and materials no one wears are let go; worn again, they load again.
+const HIRIGS = new Set(), HI_URL = /_(b|h|r|bn|hn)\.webp$/;
+let hiSweep = 0;
+function sweepHi() {
+  const keep = new Set(), now = performance.now();
+  // (what each was made with: the Illini Suit swaps some for a while)
+  for (const r of HIRIGS) for (const m of [].concat(r.mats, r.mesh.material)) keep.add(m);
+  for (const [k, ms] of MATS) {
+    if (!/^(hi|hair|mh):/.test(k) || [].concat(ms).some(m => keep.has(m))) continue;
+    // (of a mix's, its own: its hair is the face's sharp hair, under hair:)
+    [].concat(ms).forEach(m => { if (!k.startsWith('mh:') || m.userData.mine) m.dispose(); }); MATS.delete(k);
+  }
+  const used = new Set(); for (const m of keep) for (const t of [m.map, m.normalMap]) if (t) used.add(t);
+  for (const [url, t] of TEXC) if (HI_URL.test(url) && !used.has(t) && now - (t.userData.at || 0) > 15000) { t.dispose(); TEXC.delete(url); TEXP.delete(url); }
+}
+const laterSweepHi = () => { clearTimeout(hiSweep); hiSweep = setTimeout(sweepHi, 25000); };
 // The sun's shadow map has ~10 cm texels, far coarser than a person: their own body would shade their sides in
 // jagged steps. Reading the shadow half a metre nearer the sun skips that self-shadow; trees and buildings still shade.
 const noSelfShadow = (shader) => {
@@ -489,8 +529,13 @@ function refsOf(d) {
     const s = img.width / 768, W = Math.max(16, Math.round(252 * s));   // the head's square of the atlas (see makeGeo)
     const c = document.createElement('canvas'); c.width = c.height = W;
     const g = c.getContext('2d', { willReadFrequently: true });
-    g.drawImage(img, 514 * s, 2 * s, 252 * s, 252 * s, 0, 0, W, W); if (img.close) img.close();
+    g.drawImage(img, 514 * s, 2 * s, 252 * s, 252 * s, 0, 0, W, W);
     const px = g.getImageData(0, 0, W, W).data, lab = new Float32Array(W * W * 3);
+    // (and their hair's colour: the median of its square's solid texels, for someone else's hair left on their clothes)
+    g.clearRect(0, 0, W, W); g.drawImage(img, 514 * s, 258 * s, 252 * s, 252 * s, 0, 0, W, W); if (img.close) img.close();
+    const hp = g.getImageData(0, 0, W, W).data, hl = [[], [], []], t3 = new Float32Array(3);
+    for (let i = 0; i < W * W; i += 2) if (hp[i * 4 + 3] > 220) { toLab(hp[i * 4], hp[i * 4 + 1], hp[i * 4 + 2], t3, 0); for (let k = 0; k < 3; k++) hl[k].push(t3[k]); }
+    let hair = hl[0].length > 40 ? hl.map(median) : null;
     for (let i = 0; i < W * W; i++) toLab(px[i * 4], px[i * 4 + 1], px[i * 4 + 2], lab, i * 3);
     t0 = await pause(t0, d.id);
     // (every other texel is plenty for a median, and half the time)
@@ -517,9 +562,21 @@ function refsOf(d) {
         neck = { clean: near.map(median) };
       }
     }
+    // (short hair painted on the head, no hair texture of its own: the back of the crown's colour, unless that is
+    // the face's skin, bald)
+    if (!hair) {
+      let y1 = -Infinity; for (let v = 0; v < H.n; v++) y1 = Math.max(y1, H.pos[v * 3 + 1]);
+      const cr = [[], [], []]; let z0 = Infinity, z1 = -Infinity;
+      for (let v = 0; v < H.n; v++) if (H.pos[v * 3 + 1] > y1 - 0.06) { z0 = Math.min(z0, H.pos[v * 3 + 2]); z1 = Math.max(z1, H.pos[v * 3 + 2]); }
+      for (let v = 0; v < H.n; v++) if (H.pos[v * 3 + 1] > y1 - 0.06 && H.pos[v * 3 + 2] < (z0 + z1) / 2) {
+        const o = texel(H.uv[v * 2], H.uv[v * 2 + 1]); for (let k = 0; k < 3; k++) cr[k].push(lab[o + k]);
+      }
+      const m = cr[0].length >= 12 ? cr.map(median) : null;
+      if (m && Math.hypot((m[0] - skin[0]) / 2, m[1] - skin[1], m[2] - skin[2]) > 5) hair = m;   // (blond hair is near pale skin but less red)
+    }
     const rgb = new Uint8Array(W * W * 3); for (let i = 0; i < W * W; i++) { rgb[i * 3] = px[i * 4]; rgb[i * 3 + 1] = px[i * 4 + 1]; rgb[i * 3 + 2] = px[i * 4 + 2]; }
     step(t0);
-    return { skin, neck, W, rgb };
+    return { skin, neck, hair, W, rgb };
   })();
   REFS.set(d.id, p); p.catch(() => REFS.delete(d.id)); return p;
 }
@@ -600,7 +657,8 @@ function backHoles(body, PO, own, PB, tris, fr) {
 // piece (some long hair is partly in the skin's island: strands of it were left at the sides of the neck). Some clothes
 // are left open where long hair hung over them (what the hair hid was cut away): if taking the hair opens a hole in the
 // back (bare; or as given), all of it stays, as on its owner. skin: a flag a vertex, the skin's island but not hanging
-// hair (where OWN_GLSL lifts a hairline).
+// hair (where OWN_GLSL lifts a hairline); hair: a flag a vertex, its hair (what stays of it takes the face's hair colour
+// and fades out at its edges, mixLod).
 function ownKeep(body, PO, own, PB, h, fr, bare = null) {
   const n = own.n, hg = hangingHair(own, PB), { lock, isl, skin } = headHair(own, PB), J = own.idx, all = [], cut = [], keep = [];
   const off = (v) => hg[v] || (lock[v] && h[v] < 0);
@@ -618,7 +676,7 @@ function ownKeep(body, PO, own, PB, h, fr, bare = null) {
   for (const [p, c] of size) { const b = big.get(isl[p]); if (b === undefined || c > size.get(b)) big.set(isl[p], p); }
   for (let t = 0; t < cut.length; t += 3) { const p = pc(cut[t]); if (big.get(isl[p]) === p || !lost.get(pa(p))) keep.push(cut[t], cut[t + 1], cut[t + 2]); }
   if (bare === null) bare = keep.length < all.length && backHoles(body, PO, own, PB, keep, fr) >= backHoles(body, PO, own, PB, all, fr) + 4;
-  return { keep: bare ? all : keep, bare, skin: Uint8Array.from(isl, (r, v) => r === skin && !hg[v]) };
+  return { keep: bare ? all : keep, bare, skin: Uint8Array.from(isl, (r, v) => r === skin && !hg[v]), hair: Uint8Array.from(hg, (g, v) => g | lock[v]) };
 }
 // the neck's frame of a bind pose: from the neck bone, up toward the head bone (y), across (x; z forward)
 function neckFrame(B) {
@@ -662,6 +720,38 @@ export function misfit(B) {
     return f;
   })());
 }
+// The body's own hair that stays on a mix (its back is open under it, or a strand at the side of the neck): solid
+// pieces of the head mesh, which ended in the hard outline of their polygons. How far each of its points (own: the
+// part as kept, hair: a flag a point, PB, hb: the head's points in the neck's frame and their height over the cut, by
+// own.from) fades out: over 1.2 cm in from its open edges below the cut (along the hair; a uv seam is no edge). 0 for
+// the rest.
+function keptHair(own, hair, PB, hb) {
+  const n = own.n, out = new Float32Array(n); if (!hair.some(Boolean)) return out;
+  const id = new Map(), at = Int32Array.from(own.from, (s) => { const k = spot(PB, s); let i = id.get(k); if (i === undefined) id.set(k, i = id.size); return i; });
+  const P = new Float32Array(id.size * 3); own.from.forEach((s, v) => P.set(PB.subarray(s * 3, s * 3 + 3), at[v] * 3));
+  // edges of the kept triangles by point (so both sides of a seam are one), how many triangles have each
+  const E = new Map(), key = (a, b) => a < b ? a * 1048576 + b : b * 1048576 + a, J = own.idx;
+  for (let t = 0; t < J.length; t += 3) for (let e = 0; e < 3; e++) { const k = key(at[J[t + e]], at[J[t + (e + 1) % 3]]); E.set(k, (E.get(k) || 0) + 1); }
+  const isHair = new Uint8Array(id.size); for (let v = 0; v < n; v++) if (hair[v]) isHair[at[v]] = 1;
+  const nb = Array.from({ length: id.size }, () => []), dist = new Float32Array(id.size).fill(Infinity), q = [];
+  for (const [k, c] of E) {
+    const a = Math.floor(k / 1048576), b = k % 1048576; if (!isHair[a] || !isHair[b]) continue;
+    const l = Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]);
+    nb[a].push(b, l); nb[b].push(a, l);
+    if (c === 1) { dist[a] = dist[b] = 0; q.push(a, b); }
+  }
+  // (out from the edges along the hair, nearest first: a small Dijkstra, the edges are few)
+  const EDGE = 0.012, seen = new Uint8Array(id.size);
+  while (q.length) {
+    let bi = 0; for (let i = 1; i < q.length; i++) if (dist[q[i]] < dist[q[bi]]) bi = i;
+    const a = q[bi]; q[bi] = q[q.length - 1]; q.pop(); if (seen[a]) continue; seen[a] = 1; if (dist[a] > EDGE) continue;
+    for (let i = 0; i < nb[a].length; i += 2) { const b = nb[a][i], d = dist[a] + nb[a][i + 1]; if (d < dist[b]) { dist[b] = d; q.push(b); } }
+  }
+  // (its top, where the mix cuts it, stays: the back of the neck may be open under it, as under f08's and f05's long
+  // hair, and the face's neck fades in over it there)
+  for (let v = 0; v < n; v++) if (hair[v] && hb[own.from[v]] < 0) out[v] = 1 - sstep(0, EDGE, dist[at[v]]);
+  return out;
+}
 // One level of detail of a mix: the body's clothes, the face's head and hair, joined at a cut round the neck 3 cm up it
 // from the neck bone (between the collarbones and the jaw), or 1.2 cm above the face's own neck edge where that is
 // higher (a high collar). Above the cut is the face's head, fading in over its first 2.2 cm (alpha to coverage,
@@ -685,7 +775,7 @@ async function mixLod(LF, LB, li, fr, bare, k) {
     else if (hgF[I[t]] & hgF[I[t + 1]] & hgF[I[t + 2]]) hang.push(I[t], I[t + 1], I[t + 2]);
   }
   t0 = await pause(t0, k);
-  const { keep, skin } = ownKeep(body, toNeck(body, fr), own0, PB, hb, fr, bare);
+  const { keep, skin, hair: hairB } = ownKeep(body, toNeck(body, fr), own0, PB, hb, fr, bare);
   t0 = await pause(t0, k);
   const surf = neckSurface(PF, top, head0.nrm), TOP = FADE + 0.003;
   const head = partOf({ ...head0, groups: [{ mat: 'head', start: 0, count: top.length + hang.length }], idx: Uint32Array.from(top.concat(hang)) }, 'head');
@@ -704,8 +794,10 @@ async function mixLod(LF, LB, li, fr, bare, k) {
     for (let k = 0; k < 3; k++) own.nrm[v * 3 + k] = Math.round(n[k] / l * 127);
   }
   const nhF = Float32Array.from(head.from, s => hgF[s] ? 1 : hf[s]), nhB = Float32Array.from(own.from, s => Math.max(0, -hb[s]));
-  // (the body's: which of it is skin, so only that takes the face's neck colour where it is far darker, OWN_GLSL)
-  const nlB = Float32Array.from(own.from, s => skin[s]);
+  // (the body's: which of it is skin, so only that takes the face's neck colour where it is far darker, OWN_GLSL; and
+  // which is its own hair that stays, as minus how far it has faded out, from -0.001 to -1: keptHair)
+  const fadeB = keptHair(own, own.from.map(s => hairB[s]), PB, hb);
+  const nlB = Float32Array.from(own.from, (s, v) => hairB[s] ? -0.001 - 0.999 * fadeB[v] : skin[s]);
   // how much an old collar's shade is lifted: fully within 1.5 cm of the face's own neck edge, none past 4.5 cm (hair, none)
   const nlF = Float32Array.from(head.from, s => hgF[s] ? 0 : clamp((0.045 - (PF[s * 3 + 1] - edge(PF[s * 3], PF[s * 3 + 2]))) / 0.03, 0, 1));
   const n = body.n + head.n + own.n + hair.n;
@@ -742,6 +834,17 @@ function seamColours(L, rf, rb, clean) {
   const f = col(rf, L.seamF, 3, true), b = col(rb, L.seamB, 2, false);
   return f && b ? [b, f] : null;
 }
+// the colour (Lab, a median) of the body's own hair that stays on a mix, from its texels (rb: its refsOf), or null
+function keptColour(L, rb) {
+  const g = L.groups.find(x => x.mat === 'own'); if (!g) return null;
+  const c = [[], [], []], t = new Float32Array(3), seen = new Set(), W = rb.W;
+  for (let i = g.start; i < g.start + g.count; i++) {
+    const v = L.idx[i]; if (seen.has(v) || !(L.nl[v] < -0.0005)) continue; seen.add(v);
+    const o = (Math.min(W - 1, Math.max(0, Math.floor((1 - L.uv[v * 2 + 1]) * W))) * W + Math.min(W - 1, Math.max(0, Math.floor(L.uv[v * 2] * W)))) * 3;
+    toLab(rb.rgb[o], rb.rgb[o + 1], rb.rgb[o + 2], t, 0); for (let k = 0; k < 3; k++) c[k].push(t[k]);
+  }
+  return c[0].length >= 6 ? c.map(median) : null;
+}
 // (a level of detail at a time, with pauses between: the crowd puts mixes together while you play)
 async function mixData(F, B, rf, rb) {
   const ix = IX, face = (i) => FACE_BONE.test(ix.bones[i]), fr = neckFrame(B), k = F.id + '~' + B.id;
@@ -757,6 +860,8 @@ async function mixData(F, B, rf, rb) {
   // the body's own neck takes the face's neck colour where the two meet (the face's as the head shader leaves it)
   const seam = seamColours(lods[0], rf, rb, d.clean), nr = seam || (rf.neck && rb.neck ? [rb.neck.clean, rf.neck.clean] : [rb.skin, rf.skin]);
   d.neckRef = nr[0]; d.neckShift = nr[1].map((x, k) => x - nr[0][k]);
+  // the body's own hair that stays (keptHair) takes the face's hair colour: its own is the median of its texels
+  d.hairRef = keptColour(lods[0], rb); d.hairTo = rf.hair;
   // geometry made when first worn: the player's sharp one, or the atlas levels for someone else
   const built = d.built = {};
   d.geo = {
@@ -809,19 +914,31 @@ function skinShift(u) {
 }
 // the body's own neck and chest: as its arms, but near the cut (fading by 5 cm below it) from its own neck colour to
 // the face's (vNeckH: how far below the cut; 1 on the rest of the body, where this is skinShift). Within 1.5-3 cm of the
-// cut, texels of its skin (vNeckL; not its hair, mixLod) far darker than the face's neck (a hairline painted low on the
-// body's nape, which would show as a dark fringe under someone else's short hair) take the face's neck colour.
-const OWN_UNI = '\nuniform vec3 uSkinRef;\nuniform vec3 uSkinShift;\nuniform vec3 uNeckRef;\nuniform vec3 uNeckShift;';
+// cut, texels of its skin (vNeckL > 0; not its hair, mixLod) far darker than the face's neck (a hairline painted low on
+// the body's nape, which would show as a dark fringe under someone else's short hair) take the face's neck colour. Its
+// own hair that stays (vNeckL < 0, keptHair) takes the face's hair colour (uHairRef: its own, Lab; uHairTo: the face's;
+// lightness scaled, hue moved) and fades out at its edges as the face's neck fades in (alpha to coverage, or a dither:
+// uOwnDither).
+const OWN_UNI = '\nuniform vec3 uSkinRef;\nuniform vec3 uSkinShift;\nuniform vec3 uNeckRef;\nuniform vec3 uNeckShift;\nuniform vec3 uHairRef;\nuniform vec3 uHairTo;\nuniform float uOwnDither;';
 const OWN_GLSL = `
   {
-    float k = smoothstep(0.0, 0.05, vNeckH);
+    float k = smoothstep(0.0, 0.05, vNeckH), hr = clamp(-vNeckL * 1000.0, 0.0, 1.0);
     vec3 ref = mix(uNeckRef, uSkinRef, k), shift = mix(uNeckShift, uSkinShift, k);
     vec3 lab = linToLab(diffuseColor.rgb);
-    float w = skinW(lab, ref);
+    float w = skinW(lab, ref) * (1.0 - hr);
     if (w > 0.0) diffuseColor.rgb = labToLin(lab + w * shift);
     vec3 nk = uNeckRef + uNeckShift;
-    float hw = vNeckL * (1.0 - smoothstep(0.015, 0.03, vNeckH)) * clamp((nk.x - lab.x - 8.0) / 10.0, 0.0, 1.0) * (1.0 - w);
+    float hw = max(vNeckL, 0.0) * (1.0 - smoothstep(0.015, 0.03, vNeckH)) * clamp((nk.x - lab.x - 8.0) / 10.0, 0.0, 1.0) * (1.0 - w);
     if (hw > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, labToLin(nk), hw);
+    if (hr > 0.0) {
+      vec3 to = vec3(uHairTo.x + (lab.x - uHairRef.x) * clamp(uHairTo.x / max(uHairRef.x, 8.0), 0.6, 1.6), lab.yz + uHairTo.yz - uHairRef.yz);
+      diffuseColor.rgb = mix(diffuseColor.rgb, labToLin(vec3(clamp(to.x, 2.0, 96.0), to.yz)), hr);
+      float a = 1.0 - clamp((-vNeckL - 0.001) / 0.999, 0.0, 1.0);
+      if (uOwnDither > 0.5) {
+        vec2 p = floor(gl_FragCoord.xy), q = floor(p * 0.5);
+        if (a < fract(q.x * 0.5 + q.y * q.y * 0.75) * 0.25 + fract(p.x * 0.5 + p.y * p.y * 0.75) + 0.03125) discard;
+      } else diffuseColor.a *= a;
+    }
   }`;
 function ownShift(u) {
   return (shader) => {
@@ -861,12 +978,16 @@ export const MIX_GLSL = { lab: LAB_GLSL + SKIN_GLSL, ownUni: OWN_UNI, own: OWN_G
 export function mixUniforms(d) {
   const v = (a) => ({ value: new THREE.Vector3(...a) });
   // (no clean neck colour found: nothing is lifted, the neck still fades in)
+  // (no hair colour for the body's own or for the face's: its own stays as it is)
+  const hr = d.hairRef && d.hairTo ? d.hairRef : [50, 0, 0], ht = d.hairRef && d.hairTo ? d.hairTo : hr;
   return { uSkinRef: v(d.skinRef), uSkinShift: v(d.skinShift), uNeckRef: v(d.neckRef), uNeckShift: v(d.neckShift),
+    uHairRef: v(hr), uHairTo: v(ht), uOwnDither: { value: QUALITY.aa ? 0 : 1 },
     uClean: v(d.clean || [-100, 0, 0]), uCleanLin: v(d.clean ? labToLin(d.clean) : [0, 0, 0]), uDither: { value: QUALITY.aa ? 0 : 1 } };
 }
 function mixMaterials(d, hi) {
   const k = (hi ? 'mh:' : 'ma:') + d.id; let m = MATS.get(k); if (m) return m;
-  const u = mixUniforms(d), su = { uSkinRef: u.uSkinRef, uSkinShift: u.uSkinShift }, ou = { ...su, uNeckRef: u.uNeckRef, uNeckShift: u.uNeckShift };
+  const u = mixUniforms(d), su = { uSkinRef: u.uSkinRef, uSkinShift: u.uSkinShift };
+  const ou = { ...su, uNeckRef: u.uNeckRef, uNeckShift: u.uNeckShift, uHairRef: u.uHairRef, uHairTo: u.uHairTo, uOwnDither: u.uOwnDither };
   const nu = { uClean: u.uClean, uCleanLin: u.uCleanLin, uDither: u.uDither };
   const skinned = (o) => fogify(new THREE.MeshStandardMaterial(o), skinShift(su));
   const owned = (o) => fogify(new THREE.MeshStandardMaterial(o), ownShift(ou));
@@ -885,7 +1006,7 @@ function mixMaterials(d, hi) {
     m = [body, atlasMaterials(d.face)[1], head, own];
   }
   own.polygonOffset = true; own.polygonOffsetFactor = 1; own.polygonOffsetUnits = 2;
-  head.alphaToCoverage = QUALITY.aa;
+  head.alphaToCoverage = own.alphaToCoverage = QUALITY.aa;
   body.userData.mine = head.userData.mine = own.userData.mine = true;
   m.forEach(x => x.userData.shared = true); MATS.set(k, m); return m;
 }
@@ -956,6 +1077,7 @@ export class AvatarRig {
     this.skel = new THREE.Skeleton(this.bones, d.inv);
     const mats = d.mats ? d.mats(hi) : hi ? hiMaterials(d.id) : atlasMaterials(d.id);
     this.mesh = new THREE.SkinnedMesh(hi ? d.geo.hi : d.geo.a0, mats);
+    if (hi) { this.mats = mats; HIRIGS.add(this); }
     this.mesh.name = 'person-' + d.id; this.mesh.castShadow = true; this.mesh.receiveShadow = true;
     this.mesh.add(this.bones[0]);
     this.mesh.bind(this.skel, new THREE.Matrix4());
@@ -982,6 +1104,8 @@ export class AvatarRig {
     this.H = Array.from({ length: 15 }, () => new THREE.Quaternion());
   }
   setLod(l) { if (l === this.lod || this.hi) return; this.lod = l; this.mesh.geometry = this.d.geo['a' + l] || this.d.geo.a1; }
+  // taken off (people.js Character.build): its sharp textures may go if no one else wears them (sweepHi)
+  release() { if (HIRIGS.delete(this)) laterSweepHi(); }
   // ---- motion capture -> handles
   pose(phase, speed01, t, air = 0, sit = 0, land = 0, lean = 0) {
     const ix = this.ix, d = this.d, ch = this.ch, sex = d.sex;
