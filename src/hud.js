@@ -249,7 +249,7 @@ export class HUD {
       <div id="mini"><div class="mapbox"><canvas width="408" height="408"></canvas><div id="speedo"><b>0</b><span>mph</span></div></div><div class="loc"></div><div class="clock"></div><div class="peers"></div></div>
       <div id="prompt" class="panel"></div>
       <div id="toasts"></div>
-      <div id="hint">${isTouch ? '' : [['E', 'Interact'], ['M', 'Map'], ['J', 'Journal'], ['N', 'Online'], ['Enter', 'Chat'], ['Esc', 'Menu']].map(([k, v]) => `<span class="hk">${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')} ${v}</span>`).join('')}</div>
+      <div id="hint">${isTouch ? '' : [['E', 'Interact'], ['M', 'Map'], ['J', 'Passport'], ['N', 'Online'], ['Enter', 'Chat'], ['Esc', 'Menu']].map(([k, v]) => `<span class="hk">${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')} ${v}</span>`).join('')}</div>
       <div id="lockhint">Click to look around with the mouse · Esc to free it</div>
       <button id="menubtn"><span class="ic">☰</span>Menu${isTouch ? '' : ' <kbd>Esc</kbd>'}</button>`;
     document.body.appendChild(root);

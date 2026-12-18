@@ -1,4 +1,4 @@
-// Full-screen game menu in the style of big open-world games: tabs across the top (Map, Journal, Travel, Settings,
+// Full-screen game menu in the style of big open-world games: tabs across the top (Map, Passport, Travel, Settings,
 // Controls), Q/E or clicks to switch, Esc to resume. The title screen opens it with Travel, Settings and Controls only.
 // Travel hands over to the place picker (title.js, the same one the title uses); Esc there comes back to the tab you were on.
 import { MODES as WX_MODES } from './weather.js';
@@ -6,7 +6,7 @@ import { STARTS, shortName } from './spawns.js';
 import { isTouch } from './config.js';
 import { NIGHT_VIS } from './env.js';
 
-const TABS = [['map', 'Map'], ['journal', 'Journal'], ['travel', 'Travel'], ['settings', 'Settings'], ['controls', 'Controls']];
+const TABS = [['map', 'Map'], ['journal', 'Passport'], ['travel', 'Travel'], ['settings', 'Settings'], ['controls', 'Controls']];
 const TITLE_TABS = new Set(['travel', 'settings', 'controls']);
 
 const CSS = `
@@ -249,9 +249,12 @@ export class GameMenu {
     }
   }
 
-  // ------------------------------------------------------------------ Journal
+  // ------------------------------------------------------------------ Passport (the tab keeps its old id, 'journal': J, Tab
+  // and refreshJournal still open it). passport.js draws it; if that ever fails, the plain journal below stands in.
   tab_journal(root) {
-    const g = this.g, A = g.activities, tmp = document.createElement('div'); tmp.innerHTML = A.journalHTML();
+    const g = this.g;
+    if (g.passport && g.passport.render) { try { g.passport.render(root, this); return; } catch (e) { console.error('passport failed', e); } }
+    const A = g.activities, tmp = document.createElement('div'); tmp.innerHTML = A.journalHTML();
     const items = [...tmp.querySelectorAll('li')].map(li => ({ done: li.classList.contains('done'), text: li.textContent }));
     const n = items.filter(i => i.done).length, st = g.stats && g.stats.data, col = g.collect;
     const best = A.state.ppBest ? `${Math.floor(A.state.ppBest / 60)}:${String(Math.floor(A.state.ppBest % 60)).padStart(2, '0')} to spare` : 'Not yet';
@@ -373,7 +376,7 @@ export class GameMenu {
   tab_controls(root) {
     const K = isTouch
       ? [['Left thumb', 'Walk (push past the rim to run)'], ['Drag right side', 'Look around'], ['Pinch', 'Zoom the camera'], ['E', 'Interact'], ['Jump', 'Jump · bell on the bike'], ['Up / Down', 'Climb / drop on the board (Jump and Throw become Up and Down)'], ['Walk / Bike / Board', 'Switch how you travel (the switch above the buttons; Walk becomes Land while flying)'], ['Throw', 'Throw the frisbee'], ['Wave', 'Wave to other players'], ['Snow / Throw', 'Snowball or frisbee (when available)'], ['Chat', 'Quick chat, emotes and typing a message'], ['Ping', 'Mark a spot for everyone'], ['Light', 'Your light on or off (it comes on by itself after dark)'], ['Map', 'Map and menu']]
-      : [['W A S D', 'Move'], ['Shift', 'Run · boost'], ['Mouse', 'Look (click to capture, or drag)'], ['Wheel', 'Zoom the camera'], ['Space', 'Jump · bike bell · climb on the board'], ['C', 'Descend on the board'], ['E', 'Interact'], ['B', 'Bike on or off'], ['V', 'Hoverboard on or off'], ['R', 'Illini Suit · Boosted · off'], ['K', 'Pocket cannon'], ['L', 'Light on or off (comes on by itself after dark)'], ['F', 'Throw the frisbee'], ['H', 'Wave'], ['G', 'Throw a snowball · the frisbee'], ['Enter', 'Type a message · accept an invite'], ['X', 'Quick chat and emotes'], ['Z', 'Ping a spot'], ['N', 'Online: players, games, events'], ['T', 'Next goal'], ['M', 'Map'], ['J', 'Journal'], ['Q / E', 'Switch menu tabs'], ['Esc', 'Menu']];
+      : [['W A S D', 'Move'], ['Shift', 'Run · boost'], ['Mouse', 'Look (click to capture, or drag)'], ['Wheel', 'Zoom the camera'], ['Space', 'Jump · bike bell · climb on the board'], ['C', 'Descend on the board'], ['E', 'Interact'], ['B', 'Bike on or off'], ['V', 'Hoverboard on or off'], ['R', 'Illini Suit · Boosted · off'], ['K', 'Pocket cannon'], ['L', 'Light on or off (comes on by itself after dark)'], ['F', 'Throw the frisbee'], ['H', 'Wave'], ['G', 'Throw a snowball · the frisbee'], ['Enter', 'Type a message · accept an invite'], ['X', 'Quick chat and emotes'], ['Z', 'Ping a spot'], ['N', 'Online: players, games, events'], ['T', 'Next goal'], ['M', 'Map'], ['J', 'Passport'], ['Q / E', 'Switch menu tabs'], ['Esc', 'Menu']];
     root.innerHTML = `<h2 class="gm-h">Controls</h2><div class="gm-sub">${isTouch ? 'Touch controls' : 'Keyboard and mouse'}</div>
       <div class="gm-card"><div class="gm-keys">${K.map(([k, v]) => `<div class="gm-key"><span>${v}</span><span>${k.split(' / ').map(x => `<kbd>${x}</kbd>`).join(' ')}</span></div>`).join('')}</div></div>`;
   }
