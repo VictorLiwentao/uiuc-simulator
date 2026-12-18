@@ -181,6 +181,12 @@ export const TEMPLATES = [
       hint: () => { const n = next(); if (!n) return ''; if (n.live) return `${n.ev.name} is live now at ${n.ev.where}!`; const s = Math.max(0, Math.round((n.start - C.g.social.now()) / 1000)); return `Next: ${n.ev.name} at ${n.ev.where} in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}.`; },
       on: { event: () => true } };
   } },
+  { id: 'streak', w: 2, reward: 180, make(R, C) {
+    const p = C.place('Green Street'); if (!C.g.gadgets) return null;   // (made before game.streak exists: its bus events count)
+    return { key: 'streak:4', kick: 'Sky Streak', title: 'Bank a ×4 Sky Streak', text: `In the Illini Suit, chain swings, perfect releases, flips and wall runs without touching the ground until the meter reads ×4, then land on a roof to bank it. ×6 earns a bonus.`,
+      where: () => (p ? { x: p.x, z: p.z, label: 'the Green Street towers' } : null), go: () => (p ? C.g.spawns.find('Green Street') : null),
+      on: { streak: (d) => d.phase === 'bank' && d.mult >= 4 && { bonus: d.mult >= 6 ? 75 : 0, note: d.mult >= 6 ? `Banked at ×${d.mult}` : '' } } };
+  } },
 ];
 function seen(st, names, n) { if (!names.includes(n)) return false; st.seen = st.seen || []; if (st.seen.includes(n)) return false; st.seen.push(n); return true; }
 

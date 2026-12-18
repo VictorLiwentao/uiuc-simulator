@@ -19,6 +19,9 @@
 //           for something to swing from the whole time
 //   splat   stuck to a wall like a pancake, then the slow slide down
 //   hidden  inside a cannon
+// H.onMove(kind, arg), when something sets it (the Sky Streak, src/skystreak.js), hears the moves that count, as they
+// happen: swing (a web caught), zip, pull (a point launch), launch, release, perfect, flip (arg: the flip), wall, kick,
+// vault. It only listens: nothing here depends on it.
 import * as THREE from 'three';
 import { resetBoardPose } from '../player.js';
 import { Poser } from './pose.js';
@@ -147,7 +150,7 @@ export class Air {
     this.L = this.com.distanceTo(this.anchor);
     this.lines[0].shoot(this.poser.hand(this.arm, _b), this.anchor, 280);
     this.setMode('swing'); this.stuck = false; this.below = this.com.y < this.anchor.y - 1.5;
-    H.audio.thwip(); H.ui.learn('swing');
+    H.audio.thwip(); H.ui.learn('swing'); this.tell('swing');
     return true;
   }
   webZip(ctl) {
@@ -160,7 +163,7 @@ export class Air {
     const hit = this.sky.ray(this.com, d, 34);
     const L1 = this.lines[1];
     if (hit) { L1.shoot(hand, hit.p, 320); H.fx.splat(hit.p, hit.n); } else L1.fizzle(hand, d, 24);
-    this.zipVis = 0.22; H.audio.zip(); H.ui.learn('zip');
+    this.zipVis = 0.22; H.audio.zip(); H.ui.learn('zip'); this.tell('zip');
     if (this.mode !== 'air') this.setMode('air');
   }
   pointLaunch(tg) {
@@ -169,7 +172,7 @@ export class Air {
     const hands = this.P.char.arms.map((_, i) => this.poser.hand(i, new THREE.Vector3()));
     this.lines[0].shoot(hands[0], this.zipA, 300); this.lines[1].shoot(hands[1] || hands[0], this.zipA, 300);
     H.fx.splat(tg.edge, tg.n.y > 0.5 ? UP : tg.n);
-    this.setMode('zip'); H.audio.zip(); H.ui.learn('launch');
+    this.setMode('zip'); H.audio.zip(); H.ui.learn('launch'); this.tell('pull');
   }
   release(ctl) {
     const H = this.H; this.lines[0].release();
@@ -186,6 +189,7 @@ export class Air {
     if (v.length() > this.maxV) v.setLength(this.maxV);
     this.setMode('air');
     H.audio.release(perfect);
+    if (good) this.tell(perfect ? 'perfect' : 'release');
     if (perfect) { this.startFlip(); this.punch = 7; H.ui.perfect(); }
     else if (good) this.punch = 3;
     void ctl;
@@ -199,8 +203,9 @@ export class Air {
     for (const l of this.lines) l.release();
     this.wallN.set(n[0] ?? n.x, 0, n[1] ?? n.z).normalize(); this.wallTop = top;
     this.runUp = clamp(speed * 0.85, 0, 17); this.vel.set(0, 0, 0);
-    this.setMode('wall'); this.H.audio.land(0); this.H.ui.learn('wall');
+    this.setMode('wall'); this.H.audio.land(0); this.H.ui.learn('wall'); this.tell('wall', speed);
   }
+  tell(kind, arg) { const f = this.H.onMove; if (f) f(kind, arg); }
   // ------------------------------------------------------------------ per frame
   update(dt, ctl) {
     const P = this.P, H = this.H;
@@ -227,7 +232,7 @@ export class Air {
     if (this.flip) {
       const f = this.flip; f.t += dt; const u = clamp(f.t / f.dur, 0, 1), e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
       this.extra.setFromAxisAngle(f.axis, f.dir * f.turns * Math.PI * 2 * e);
-      if (u >= 1) { this.flip = null; this.extra.identity(); }
+      if (u >= 1) { this.flip = null; this.extra.identity(); this.tell('flip', f); }
     } else if (this.tumble.w > 0 && (this.mode === 'ball' || this.mode === 'guided')) {
       this.tumble.a += this.tumble.w * dt; this.extra.setFromAxisAngle(this.tumble.axis, this.tumble.a);
     } else if (this.mode !== 'land') this.extra.slerp(_q.identity(), 1 - Math.exp(-dt * 12));
@@ -383,7 +388,7 @@ export class Air {
       if (this.jumpBuf > 0 || ctl.jumpHeld) {
         const hd = _h.set(d.x, 0, d.z); if (hd.lengthSq() < 0.01) this.heading(hd); hd.normalize();
         this.com.copy(to); this.vel.copy(hd).multiplyScalar(17); this.vel.y = 17.5;
-        this.setMode('air'); this.startFlip(); this.punch = 9; H.audio.launch(); H.ui.perfect('Launch!'); this.cam.shake = 0.15;
+        this.setMode('air'); this.startFlip(); this.punch = 9; H.audio.launch(); H.ui.perfect('Launch!'); this.cam.shake = 0.15; this.tell('launch');
         return;
       }
       this.com.copy(this.zipB).y += COM; this.vel.set(d.x, 0, d.z).setLength(2);
@@ -406,7 +411,7 @@ export class Air {
     if (ctl.jump) {   // kick off the wall, up and away
       _a.set(Math.sin(ctl.camYaw), 0, -Math.cos(ctl.camYaw));
       v.copy(n).multiplyScalar(9.5).addScaledVector(_a, 4); v.y = 8.5;
-      this.setMode('air'); if (Math.random() < 0.6) this.startFlip(); H.audio.launch(); return;
+      this.setMode('air'); if (Math.random() < 0.6) this.startFlip(); H.audio.launch(); this.tell('kick'); return;
     }
     if (ctl.swingPress) { v.copy(n).multiplyScalar(6); v.y = 7; this.setMode('air'); this.attach(ctl); return; }
     if (ctl.dive) { v.copy(n).multiplyScalar(2.5); this.setMode('air'); return; }
@@ -427,7 +432,7 @@ export class Air {
   }
   vault() {
     const n = this.wallN; this.vel.copy(n).multiplyScalar(-4.5); this.vel.y = 6.5;
-    this.com.addScaledVector(n, -0.2); this.setMode('air'); this.H.audio.launch();
+    this.com.addScaledVector(n, -0.2); this.setMode('air'); this.H.audio.launch(); this.tell('vault');
     if (Math.random() < 0.5) this.startFlip();
   }
   updRoof(dt, ctl) {
