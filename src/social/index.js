@@ -156,9 +156,11 @@ export class Social {
     setTimeout(() => { d.style.transition = 'opacity .5s'; d.style.opacity = 0; setTimeout(() => d.remove(), 520); }, ms);
   }
   // one invite / event card at a time: { id, kicker, title, text, yes, no, onYes, onNo, ttl, prio }
+  // a big moment is on screen (fun splashing()), or a new semester's is due to show (progress.js q: it goes first,
+  // right when it was earned, unless a race or other timed game is holding it back)
+  holdCards() { const g = this.g, F = g.fun, P = g.progress; return !!(F && F.splashing && F.splashing()) || !!(P && P.q && !(F && F.busy())); }
   card(c) {
-    const F = this.g.fun;
-    if (F && F.splashing && F.splashing()) {   // a big moment is on screen: the card shows once it is over (update)
+    if (this.holdCards()) {   // the card shows once the moment is over (update)
       const h = this.cardHeld; if (!h || h.id === c.id || (c.prio || 0) >= (h.prio || 0)) this.cardHeld = c;
       return true;
     }
@@ -329,7 +331,7 @@ export class Social {
   // ------------------------------------------------------------------ per frame
   update(dt) {
     const g = this.g, I = g.input; this.t += dt;
-    if (this.cardHeld && !(g.fun && g.fun.splashing())) { const c = this.cardHeld; this.cardHeld = null; this.card(c); }
+    if (this.cardHeld && !this.holdCards()) { const c = this.cardHeld; this.cardHeld = null; this.card(c); }
     if (this.roomNoteEl && g.state === 'play') { this.roomNoteEl.remove(); this.roomNoteEl = null; if (!this.mp.enabled) this.mp.setEnabled(true); }
     if (this.cardCur) { this.cardCur.left -= dt; const bar = this.$('#soc-card .bar i'); if (bar) bar.style.width = clamp(this.cardCur.left / (this.cardCur.ttl || 14), 0, 1) * 100 + '%'; if (this.cardCur.left <= 0) this.closeCard(true); }
     if (this.playing()) {
