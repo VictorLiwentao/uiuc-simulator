@@ -37,6 +37,9 @@ const TYPES = [
   { key: 'black', label: 'black squirrel (rare!)', p: 0.05, back: '#1e1b19', belly: '#2b2522', fringe: '#4d3d31', grizzle: 0.45, scale: 1.32 },
 ];
 const PINTO = { key: 'pinto', label: 'piebald squirrel', back: '#94643a', belly: '#f2eee6', fringe: '#c4925f', grizzle: 0.2, scale: 1.5 };
+// feeder guests (src/sill.js): the night's southern flying squirrels are small, grey-brown and white underneath
+const FLYING = { key: 'flying', label: 'southern flying squirrel', back: '#7b6d5c', belly: '#f2ede3', fringe: '#a3937e', grizzle: 0.3, scale: 0.95 };
+const GUEST_TYPES = { fox: TYPES[0], grey: TYPES[1], black: TYPES[2], pinto: PINTO, flying: FLYING };
 const PECAN = 1, WALNUT = 2;
 
 // ------------------------------------------------------------------------------------------- skeleton
@@ -588,6 +591,7 @@ export class Squirrels {
     if (this.out > 0.25) { this.hinted = false; return; }
     if (this.hinted || this.out > 0.1 || this.ctx.high || (this.hintT = (this.hintT || 0) - dt) > 0) return;
     this.hintT = 0.5;
+    for (const q of this.all) if (q.guest && !q.hidden && q.dP < 60) return;   // (visitors at your feeder are out: no "they're asleep")
     const p = this.g.player.pos, z = this.zones.find(z => Math.abs(p.x - z.cx) < 300 && Math.abs(p.z - z.cz) < 300 && Collision.pip(p.x, p.z, z.poly));
     if (!z) return;
     this.hinted = true;
@@ -604,6 +608,7 @@ export class Squirrels {
     let best = null, bd = 3.2;
     for (const s of this.all) {
       if (s.hidden || !s.active || s.surf !== 'ground' || s.follow || !(s.mode === 'forage' || s.mode === 'alert' || s.mode === 'eat')) continue;
+      if (s.guest && s.guest.shy) continue;   // (a flying squirrel at your feeder won't take one from your hand)
       if (s.mode === 'eat' && s.src === 'player') continue;
       const d = Math.hypot(s.x - px, s.z - pz); if (d < bd) { bd = d; best = s; }
     }
@@ -633,6 +638,125 @@ export class Squirrels {
     this.hearts.push({ el, x, z, t: 0 });
   }
 
+  // ------------------------------------------------------------------ feeder guests (src/sill.js)
+  // Squirrels at the player's feeder: a roster squirrel (by name) borrowed for the visit, Pinto Bean, or a night visitor
+  // from outside the roster (a flying squirrel, made here). A guest is out whatever the hour or weather, keeps to a few
+  // metres around the feeder (its zone is a small ring there), eats at the foot of the post and up on the tray, and
+  // goes back to its own quad, out of sight, when released. Everything else (hops, trees, fleeing a runner, a pecan
+  // from your hand) is the usual squirrel. F: { x, z, yaw, y (the tray's top), seats: [{ x, z }] } from the feeder.
+  // o: { name, coat ('fox' 'grey' 'black' 'flying' 'pinto'), feeder: F, at: [x, z] (to hop in from), nap (asleep up on
+  // the tray: a flying squirrel by day) }. Returns the squirrel.
+  addGuest(o) {
+    const F = o.feeder, type = GUEST_TYPES[o.coat] || TYPES[0];
+    let s = o.coat === 'pinto' ? this.pinto : o.coat === 'flying' ? null : this.list.find(q => q.name === o.name);
+    if (s && s.guest) return s;
+    if (s && this.offer && this.offer.s === s) this.endOffer(false);
+    if (!s) { s = this.make(900 + ((this.guestN = (this.guestN || 0) + 1) % 99), o.name, type, null, F.x, F.z); s.made = true; this.all.push(s); }
+    s.home = { zone: s.zone, active: s.active };
+    if (!s.pinto && s.type !== type) this.recoat(s, type);
+    s.guest = { F, shy: !!s.made, nap: !!o.nap, stay: o.coat === 'flying' };
+    s.zone = F.ring || (F.ring = { name: 'feeder', poly: Array.from({ length: 10 }, (_, i) => [F.x + Math.sin(i / 10 * TAU) * 4.5, F.z + Math.cos(i / 10 * TAU) * 4.5]), n: 0, cx: F.x, cz: F.z });
+    const a = rand() * TAU, r = rr(0.8, 2.6), p = o.at || [F.x + Math.sin(a) * r, F.z + Math.cos(a) * r];
+    Object.assign(s, { active: true, hidden: false, surf: 'ground', tree: null, ty: 0, cl: null, limb: null, follow: null, lead: false, nut: 0, goal: null, panic: false, jump: null, x: p[0], z: p[1], yaw: rand() * TAU });
+    const seat = s.guest.stay && F.seats.find(q => !q.by);
+    if (seat) { seat.by = s; s.seat = seat; this.settleTray(s); s.x = seat.x; s.z = seat.z; }
+    else if (o.at) { s.goal = { feeder: true }; this.hop(s, F.x + Math.sin(a) * 0.3, F.z + Math.cos(a) * 0.3, 2.2); }
+    else if (rand() < 0.5) this.startEat(s, PECAN, 'feeder');
+    else { s.mode = 'forage'; this.setAct(s, 'sit', rr(0.5, 2)); }
+    this.place(s, 1); s.q.copy(s.qT);
+    return s;
+  }
+  releaseGuest(s) {
+    if (!s || !s.guest) return;
+    if (this.offer && this.offer.s === s) this.endOffer(false);
+    if (s.seat) { s.seat.by = null; s.seat = null; }
+    const H = s.home || {}; s.guest = null; s.home = null; s.jump = null; s.nut = 0;
+    if (s.made) { const i = this.all.indexOf(s); if (i >= 0) this.all.splice(i, 1); s.active = false; s.hidden = true; return; }
+    s.zone = H.zone || s.zone;
+    Object.assign(s, { surf: 'ground', tree: null, ty: 0, follow: null, lead: false, goal: null, mode: 'away', hidden: true, t: rr(4, 15) });
+    if (s.pinto && !H.active) { s.active = false; return; }
+    const p = s.zone && s.zone.poly ? this.spawnPoint(s.zone) : null;   // home to its own quad, out of sight
+    if (p) { s.x = p[0]; s.z = p[1]; }
+    this.place(s, 1);
+  }
+  releaseGuests() { for (let i = this.all.length - 1; i >= 0; i--) if (this.all[i] && this.all[i].guest) this.releaseGuest(this.all[i]); }
+  // a feeder visit's coat on a roster squirrel, for as long as this page is open
+  recoat(s, type) {
+    const c = new THREE.Color(), k = rr(0.9, 1.08), C = s.coat;
+    c.set(type.back).multiplyScalar(k); C[0] = c.r; C[1] = c.g; C[2] = c.b; C[3] = type.grizzle;
+    c.set(type.belly); C[4] = c.r; C[5] = c.g; C[6] = c.b; C[7] = type === PINTO ? 1 : 0;
+    c.set(type.fringe); C[8] = c.r; C[9] = c.g; C[10] = c.b;
+    s.type = type; s.scale = type.scale * rr(0.94, 1.06);
+  }
+  // a guest's next idea, now and then: to the feeder
+  guestNext(s) {
+    if (rand() > 0.45) return false;
+    const F = s.guest.F, a = Math.atan2(s.x - F.x, s.z - F.z) + rr(-0.5, 0.5);
+    s.goal = { feeder: true }; this.hop(s, F.x + Math.sin(a) * 0.3, F.z + Math.cos(a) * 0.3, 1.9);
+    return true;
+  }
+  // at the foot of the post: up onto the tray if a seat is free, else a pecan right here
+  guestArrive(s) {
+    const F = s.guest && s.guest.F; if (!F) return this.pickMicro(s);
+    const seat = F.seats.find(q => !q.by);
+    if (seat && rand() < 0.75) this.trayJump(s, seat, false); else this.startEat(s, PECAN, 'feeder');
+  }
+  // a hop up to a seat on the tray, or (seat null) down to the grass; flee: away from the player once down
+  trayJump(s, seat, flee) {
+    const F = s.guest.F, P = this.ctx.P;
+    let x1, z1, y1 = 0;
+    if (seat) { seat.by = s; s.seat = seat; x1 = seat.x; z1 = seat.z; y1 = F.y; }
+    else {
+      if (s.seat) { s.seat.by = null; s.seat = null; }
+      const a = (flee && P ? Math.atan2(F.x - P.x, F.z - P.z) : rand() * TAU) + rr(-0.5, 0.5), r = rr(0.45, 0.8);
+      x1 = F.x + Math.sin(a) * r; z1 = F.z + Math.cos(a) * r;
+    }
+    s.jump = { x0: s.x, z0: s.z, y0: s.surf === 'tray' ? s.ty : 0, x1, z1, y1, u: 0, dur: seat ? 0.45 : 0.5, flee };
+    s.surf = 'tray'; s.ty = s.jump.y0; s.mode = 'tjump'; s.nut = 0; s.yaw = Math.atan2(x1 - s.x, z1 - s.z);
+    this.sfx('scrabble', s);
+  }
+  jumpStep(s, dt) {
+    const J = s.jump, T = s.tgt;
+    if (!J || !s.guest) { s.jump = null; s.surf = 'ground'; s.ty = 0; s.mode = 'forage'; this.setAct(s, 'look', 1); return; }
+    J.u = Math.min(1, J.u + dt / J.dur); const e = J.u, arc = Math.sin(Math.PI * e);
+    s.x = lerp(J.x0, J.x1, e); s.z = lerp(J.z0, J.z1, e); s.ty = lerp(J.y0, J.y1, e) + arc * 0.26;
+    T.set(MOVE); T[PK.pitch] = (J.y1 > J.y0 ? 0.6 : -0.4) * arc; T[PK.t0] = 0.6 * arc; s.moving = true; s.spd = 2.6;
+    if (J.u < 1) return;
+    s.jump = null;
+    if (s.seat) { this.settleTray(s); s.x = s.seat.x; s.z = s.seat.z; return; }
+    s.surf = 'ground'; s.ty = 0; s.mode = 'forage';
+    if (J.flee && this.ctx.P) this.startFlee(s, this.ctx.P.x, this.ctx.P.z); else this.setAct(s, 'sit', rr(1, 2.2));
+  }
+  // sitting on the tray: a pecan in both paws, a look around, then down again (a flying squirrel stays; by day it naps)
+  settleTray(s) {
+    const G = s.guest;
+    Object.assign(s, { surf: 'tray', ty: G.F.y, mode: 'tray', sub: G.nap ? 'nap' : 'eat', t: rr(5, 9), tt: G.stay ? 1e9 : rr(9, 18), yaw: G.F.yaw + rr(-0.8, 0.8) });
+    if (!G.nap) { s.nut = 1; s.nutKind = PECAN; s.nutLeft = 1; s.t0 = s.t; s.crack = rr(0.5, 1); s.osc = 'nibble'; }
+  }
+  trayStep(s, dt) {
+    const G = s.guest, T = s.tgt, c = this.ctx;
+    if (!G || !s.seat) { s.surf = 'ground'; s.ty = 0; s.mode = 'forage'; s.nut = 0; this.setAct(s, 'look', 1); return; }
+    s.tt -= dt;
+    if (!G.nap && !G.stay && c.fast && s.dP < 5.5) return this.trayJump(s, null, true);   // startled: down and away
+    if (s.sub === 'nap') {   // curled up asleep, the odd twitch of the tail when you come close
+      T.set(LIE); T[PK.hp] = 0.35; T[PK.t0] = 0.9; T[PK.t1] = 0.8; T[PK.t2] = 0.6;
+      if (s.dP < 4 && rand() < dt * 0.25) s.flick = s.flickDur = 0.7;
+      return;
+    }
+    if (s.sub === 'eat') {
+      T.set(EAT); s.osc = 'nibble'; s.spin += dt * (1.2 + Math.sin(this.now * 0.7 + s.seed));
+      s.nutLeft = 0.45 + 0.55 * clamp(s.t / s.t0, 0, 1);
+      if ((s.crack -= dt) <= 0) { s.crack = rr(0.8, 1.7); this.shells(s); if (s.dC < 14) this.sfx('crack', s); }
+      if (s.t <= 0) { s.nut = 0; s.sub = 'look'; s.t = rr(1.5, 3); s.flick = s.flickDur = 0.9; }
+    } else {
+      T.set(SIT); if (s.dP < 12) this.lookAt(s, c.P.x, 1.5, c.P.z, 0.85); else T[PK.hy] = 0.9 * Math.sin(this.now * 0.7 + s.seed);
+      if (s.t <= 0) {
+        if (s.tt <= 0) return this.trayJump(s, null, false);
+        s.sub = 'eat'; s.t = s.t0 = rr(5, 9); s.nut = 1; s.nutKind = PECAN; s.nutLeft = 1; s.crack = rr(0.5, 1);
+      }
+    }
+  }
+
   // ------------------------------------------------------------------ journal credit (the moment the nut changes paws)
   credit(s) {
     this.acts.audio.chirp && this.acts.audio.chirp();
@@ -655,7 +779,7 @@ export class Squirrels {
 
   // ------------------------------------------------------------------ world conditions
   outFrac() { return rhythm(this.g).squirrel; }
-  wantsOut(s) { return s.pinto ? this.out > 0.12 : s.bold < this.out; }
+  wantsOut(s) { return s.guest ? true : s.pinto ? this.out > 0.12 : s.bold < this.out; }   // (feeder guests wait for you, any hour)
   threat(s) {
     const c = this.ctx; if (c.high) return 0;
     const dx = s.wp.x - c.P.x, dz = s.wp.z - c.P.z, d = Math.hypot(dx, dz), shy = s.pinto ? 1.6 : 1;
@@ -679,6 +803,7 @@ export class Squirrels {
   }
   hop(s, x, z, spd) { s.mode = 'forage'; s.sub = 'hop'; s.tx = x; s.tz = z; s.spd = spd; s.t = 6; }
   nextForage(s) {
+    if (s.guest && this.guestNext(s)) return;
     if (!this.wantsOut(s)) return this.goHome(s);
     if (s.act === 'dig' && rand() < 0.3) return this.startEat(s, WALNUT, 'wild');
     const r = rand(), c = this.ctx;
@@ -826,6 +951,7 @@ export class Squirrels {
           T.set(MOVE);
           if (this.hopTo(s, s.tx, s.tz, s.spd, dt) || s.t <= 0) {
             if (s.goal && s.goal.kind) { const k = s.goal; s.goal = null; s.dig = k; this.setAct(s, 'dig', 1.3); }
+            else if (s.goal && s.goal.feeder) { s.goal = null; this.guestArrive(s); }
             else if (s.after === 'eat' && s.nut) { s.after = null; this.startEat(s, s.nutKind || WALNUT, 'wild'); }
             else this.pickMicro(s);
           }
@@ -943,6 +1069,8 @@ export class Squirrels {
         return;
       }
       case 'approach': return this.approachStep(s, dt);
+      case 'tjump': return this.jumpStep(s, dt);
+      case 'tray': return this.trayStep(s, dt);
       case 'take': return this.takeStep(s, dt);
       case 'follow': return this.followStep(s, dt);
     }
@@ -1067,6 +1195,8 @@ export class Squirrels {
       Y.set(Math.sin(fa), 0, Math.cos(fa));
       Z.set(Math.cos(fa) * s.fx, s.fy, -Math.sin(fa) * s.fx).normalize();
       X.crossVectors(Y, Z); this._m4.makeBasis(X, Y, Z); s.qT.setFromRotationMatrix(this._m4);
+    } else if (s.surf === 'tray') {   // up on a feeder's tray, or jumping to or from it
+      s.wp.set(s.x, s.ty, s.z); s.qT.setFromAxisAngle(this._up, s.yaw);
     } else if (s.surf === 'limb') {
       const L = s.limb, t = s.lt, r = lerp(L.r0, L.r1, t);
       s.wp.set(L.b[0] + (L.e[0] - L.b[0]) * t + L.up[0] * r, L.b[1] + (L.e[1] - L.b[1]) * t + L.up[1] * r, L.b[2] + (L.e[2] - L.b[2]) * t + L.up[2] * r);

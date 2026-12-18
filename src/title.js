@@ -15,11 +15,14 @@
 //    Keys: ↑↓ choose, ←→ group, type to search, Enter start, Shift+Enter start inside, Esc back.
 //  · A shared link (share.js): the title opens with its card (a friend's race time to beat, or a spot) and a Play button
 //    that goes straight there; the picker lists a shared spot first.
+//  · Your squirrel feeder (sill.js): with gifts waiting, the title opens with its card the same way; the picker always
+//    lists "Your feeder" once you have one.
 //  Hooks: game.title.openPicker({ onPick, back }) (spawns.openPicker and the menu's Travel tab use it);
 //    game.title.camera(dt) drives the camera while the picker is open (main.js), returns false otherwise.
 import * as THREE from 'three';
 import { PLACES, GROUPS, ago, shortName } from './spawns.js';
 import { isTouch } from './config.js';
+import { FEEDER_ICON } from './sill.js';
 
 const esc = (s) => String(s ?? '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
 const GL = Object.fromEntries(GROUPS);
@@ -39,6 +42,7 @@ const CSS = `
 #tmenu .tm-share .tm-primary { width: 100%; }
 #tmenu .tm-share + .tm-second { margin-top: 4px; }
 #tmenu .tm-share ~ .tm-keys { display: none; }   /* (room for the card; Enter plays it) */
+#tmenu .tm-feed { display: flex; gap: 6px; margin: -6px 0 14px; }   /* (the feeder's visitors: sill.js draws them) */
 @media (max-width: 700px) { #tmenu .tm-share { padding: 14px 14px 14px 16px; } #tmenu .tm-share .tm-st { font-size: calc(20px * var(--s)); margin-bottom: 12px; } }
 @media (max-height: 520px) and (orientation: landscape) { #tmenu .tm-share { padding: 10px 14px; } #tmenu .tm-share .tm-st { font-size: 17px; margin: 3px 0 8px; } }
 #picker { position: fixed; inset: 0; z-index: 44; font-family: var(--ui); color: var(--ink); pointer-events: none; opacity: 0; transition: opacity 0.28s ease; }
@@ -194,9 +198,11 @@ export class Title {
     const when = last && last.t ? ` · ${ago(last.t)}` : '';
     const go = `<span class="tm-go">${isTouch ? '' : '<kbd>Enter</kbd>'}${ARROW}</span>`;
     // opened from a shared link: its card comes first, and its Play is the one obvious action
-    const sh = this.g.share && this.g.share.titleInfo();
-    const card = sh ? `<div class="tm-share"><div class="tm-sk">${esc(sh.kick)}</div><div class="tm-st">${esc(sh.text)}</div>
-      <button class="tm-primary" data-a="share"><span class="tm-k">${esc(sh.play)}</span>${go}<span class="tm-s">${esc(sh.sub)}</span></button></div>` : '';
+    const sh0 = this.g.share && this.g.share.titleInfo();
+    let fd = null; if (!sh0) { try { fd = this.g.sill && this.g.sill.titleInfo(); } catch { fd = null; } }   // gifts at your feeder (sill.js)
+    const sh = sh0 || fd;
+    const card = sh ? `<div class="tm-share"><div class="tm-sk">${esc(sh.kick)}</div><div class="tm-st">${esc(sh.text)}</div>${sh.faces ? `<div class="tm-feed">${sh.faces}</div>` : ''}
+      <button class="tm-primary" data-a="${sh0 ? 'share' : 'sill'}"><span class="tm-k">${esc(sh.play)}</span>${go}<span class="tm-s">${esc(sh.sub)}</span></button></div>` : '';
     m.innerHTML = card + (last
       ? `<button class="tm-primary" data-a="continue"><span class="tm-k">Continue</span>${go}<span class="tm-s">${where}${when}</span></button>
          <button class="tm-second" data-a="where"><span class="tm-k">Start somewhere else</span><span class="tm-s">${n} places · or walk into ${nIn} buildings</span></button>`
@@ -216,6 +222,7 @@ export class Title {
     else if (a === 'custom') hud.openCustomize();
     else if (a === 'settings') hud.menu.open('settings');
     else if (a === 'share') g.share.play();
+    else if (a === 'sill') g.sill.play();
   }
   // the saved spot; back through the door if you were inside
   resume(L) {
@@ -235,6 +242,7 @@ export class Title {
     this.onPick = opts.onPick || null; this.backFn = opts.back || null;
     this.last = this.mode === 'start' ? g.spawns.last() : null;   // in game, where you left off is where you are
     this.shared = this.mode === 'start' && g.share ? g.share.spot() : null;   // a spot from a shared link (share.js)
+    try { this.feeder = g.sill ? g.sill.spot() : null; } catch { this.feeder = null; }   // your squirrel feeder (sill.js)
     this.live = !(g.interiors && g.interiors.inside);   // indoors the campus scene isn't drawn: a plain backdrop instead
     this.prevState = g.state;
     this.saved = { p: g.camera.position.clone(), q: g.camera.quaternion.clone(), fov: g.camera.fov };
@@ -308,6 +316,7 @@ export class Title {
     if (!q && this.group === 'all') {
       if (this.shared) extra.push({ kind: 'shared' });
       if (this.last) extra.push({ kind: 'last' });
+      if (this.feeder) extra.push({ kind: 'feeder' });
       extra.push({ kind: 'rand' });
     }
     if (!q && this.group === 'all') {   // group headers, each place once (under its first group)
@@ -321,7 +330,8 @@ export class Title {
     list.innerHTML = this.entries.length ? this.entries.map((e, i) => {
       if (e.kind === 'shared') return `<div class="pk-gh">From a friend</div><button class="pk-row last" data-i="${i}" role="option"><span class="ic">${PIN}</span><span class="tx"><b>Shared spot</b><span class="d">${SH.name ? 'Near ' + esc(SH.name) + ' · ' : ''}from a link</span></span></button>`;
       if (e.kind === 'last') return `<div class="pk-gh">Pick up</div><button class="pk-row last" data-i="${i}" role="option"><span class="ic">${PIN}</span><span class="tx"><b>Where you left off</b><span class="d">${L.inside ? 'Inside' : 'Near'} ${esc(shortName(L.name) || 'your last spot')}${L.t ? ' · ' + ago(L.t) : ''}</span></span></button>`;
-      if (e.kind === 'rand') return `${this.last ? '' : '<div class="pk-gh">Feeling lucky</div>'}<button class="pk-row" data-i="${i}" role="option"><span class="ic">${DICE}</span><span class="tx"><b>Surprise me</b><span class="d">Somewhere on campus, chosen for you</span></span></button>`;
+      if (e.kind === 'feeder') { const I = this.g.sill.pickInfo() || {}; return `${this.last ? '' : '<div class="pk-gh">Your spots</div>'}<button class="pk-row last" data-i="${i}" role="option"><span class="ic">${FEEDER_ICON}</span><span class="tx"><b>Your feeder</b><span class="d">${esc(I.name || '')} · ${esc(I.line || '')}</span></span>${tv ? `<span class="km">${km(this.feeder.x, this.feeder.z)}</span>` : ''}</button>`; }
+      if (e.kind === 'rand') return `${this.last || this.feeder ? '' : '<div class="pk-gh">Feeling lucky</div>'}<button class="pk-row" data-i="${i}" role="option"><span class="ic">${DICE}</span><span class="tx"><b>Surprise me</b><span class="d">Somewhere on campus, chosen for you</span></span></button>`;
       const p = e.p;
       return `${e.head ? `<div class="pk-gh">${e.head}</div>` : ''}<button class="pk-row" data-i="${i}" role="option"><span class="ic">${p.inside ? DOOR : PIN}</span><span class="tx"><b>${esc(p.s)}</b><span class="d">${esc(p.d)}</span></span>${p.inside ? '<span class="in">Walk in</span>' : tv ? `<span class="km">${km(this.placeXZ(p)[0], this.placeXZ(p)[1])}</span>` : ''}</button>`;
     }).join('') : `<div class="pk-none">No place matches “${esc(q)}”. Try a building, a street or “dorm”.</div>`;
@@ -352,7 +362,7 @@ export class Title {
     if (e.kind === 'rand') {
       const keep = o.keepRand && prev && prev.rand;
       if (!keep) { const pool = this.places.filter(p => p.n !== 'Alma Mater' && (!prev || prev.p !== p)); this.sel = { kind: 'place', p: pool[Math.floor(Math.random() * pool.length)], rand: true }; }
-    } else this.sel = e.kind === 'last' || e.kind === 'shared' ? { kind: e.kind } : { kind: 'place', p: e.p };
+    } else this.sel = e.kind === 'last' || e.kind === 'shared' || e.kind === 'feeder' ? { kind: e.kind } : { kind: 'place', p: e.p };
     this.selEntry = e;
     let row = null;
     this.el.querySelectorAll('.pk-row').forEach(b => { const on = this.entries[+b.dataset.i] === e; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); if (on) row = b; });
@@ -374,6 +384,10 @@ export class Title {
     if (s.kind === 'shared') {
       const S = this.shared;
       kick = 'From a friend'; name = 'Shared spot'; desc = `${S.name ? 'Near ' + esc(S.name) + '. ' : ''}Start right where your friend was.`;
+    } else if (s.kind === 'feeder') {
+      const I = this.g.sill.pickInfo() || {};
+      kick = 'Your feeder'; name = esc(I.name || 'Your feeder'); desc = esc(I.desc || '');
+      if (tv) { const P = this.g.player.pos, dd = Math.hypot(this.feeder.x - P.x, this.feeder.z - P.z); kick += ` · ${dd > 950 ? (dd / 1000).toFixed(1) + ' km' : Math.max(10, Math.round(dd / 10) * 10) + ' m'} away`; }
     } else if (s.kind === 'last') {
       kick = 'Pick up where you left off'; name = L.name ? esc(shortName(L.name)) : 'Your last spot';
       desc = `${L.inside ? 'You were inside' : 'You were here'}${L.t ? ' ' + ago(L.t) : ''}. Carry on from the same spot.`;
@@ -402,6 +416,7 @@ export class Title {
   start(inside) {
     const s = this.sel, g = this.g; if (!s || g.interiors && g.interiors.busy) return;
     if (s.kind === 'shared') { const S = this.shared, a = this.arrive; this.close(true); this.dispatch({ ...S }, null, a); g.share.arrived(S); return; }
+    if (s.kind === 'feeder') { const S = this.feeder, a = this.arrive; this.close(true); this.dispatch({ x: S.x, z: S.z, yaw: S.yaw, name: S.name }, null, a); try { g.sill.arrived(); } catch { /* no feeder */ } return; }
     if (s.kind === 'last') { const L = this.last; this.close(true); this.dispatch({ x: L.x, z: L.z, yaw: L.yaw, name: L.name }, L.inside ? { key: L.inside, i: L.door || 0, name: shortName(L.name) } : null, L.inside ? null : this.arrive); return; }
     const p = s.p;
     if (inside && p.inside) { const d = this.heroDoor(p.inside); if (!d) return; this.close(true); this.dispatch(this.doorSpawn(d, p.n), { key: p.inside, i: 0, name: p.s }, null); return; }
@@ -519,12 +534,15 @@ export class Title {
   }
   // a pleasing three-quarter view of a place, from the side you'd arrive on, clear of buildings in between
   viewFor(s) {
-    const g = this.g, key = s.kind === 'last' || s.kind === 'shared' ? s.kind : s.p.n;
+    const g = this.g, key = s.kind === 'last' || s.kind === 'shared' || s.kind === 'feeder' ? s.kind : s.p.n;
     if (this.views.has(key)) return this.views.get(key);
     let v;
     if (s.kind === 'shared') {   // from behind where your friend stood, looking the way they were
       const S = this.shared;
       v = this.clearView(S.x, S.z, 1.5, 30, 24, Math.atan2(-Math.sin(S.yaw), Math.cos(S.yaw)));
+    } else if (s.kind === 'feeder') {   // over your shoulder, the feeder in front
+      const S = this.feeder;
+      v = this.clearView(S.fx, S.fz, 1.1, 11, 5.5, Math.atan2(S.x - S.fx, S.z - S.fz));
     } else if (s.kind === 'last') {
       const L = this.last, fx = Math.sin(L.yaw), fz = -Math.cos(L.yaw);
       v = this.clearView(L.x, L.z, 1.5, 30, 24, Math.atan2(-fx, -fz));
@@ -605,7 +623,7 @@ export class Title {
     const pins = this.entries.filter(e => e.kind === 'place').map(e => [e.p, ...this.placeXZ(e.p)]);
     const L = this.last;
     let sx, sz;
-    if (this.sel.kind === 'shared') { sx = this.shared.x; sz = this.shared.z; } else if (this.sel.kind === 'last') { sx = L.x; sz = L.z; } else [sx, sz] = this.placeXZ(this.sel.p);
+    if (this.sel.kind === 'shared') { sx = this.shared.x; sz = this.shared.z; } else if (this.sel.kind === 'feeder') { sx = this.feeder.fx; sz = this.feeder.fz; } else if (this.sel.kind === 'last') { sx = L.x; sz = L.z; } else [sx, sz] = this.placeXZ(this.sel.p);
     // frame: centred on the selection, wide enough to show the neighbouring pins of this list
     let span = 700;
     if (this.group !== 'all' || this.query) { let m = 0; for (const [, x, z] of pins) m = Math.max(m, Math.abs(x - sx), Math.abs(z - sz)); span = Math.max(500, Math.min(3600, m * 2 + 160)); }

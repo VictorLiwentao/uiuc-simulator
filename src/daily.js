@@ -9,6 +9,7 @@ import { SONGS } from './fun/chimehero.js';
 import { HOLES } from './fun/discgolf.js';
 import { fmtTime } from './fun/ui.js';
 import { shortName } from './spawns.js';
+import { FEEDER_DAILY } from './sill-data.js';   // (offered only to players with a squirrel feeder)
 import { rhythm } from './rhythm.js';
 import { isTouch } from './config.js';
 
@@ -181,6 +182,7 @@ export const TEMPLATES = [
       hint: () => { const n = next(); if (!n) return ''; if (n.live) return `${n.ev.name} is live now at ${n.ev.where}!`; const s = Math.max(0, Math.round((n.start - C.g.social.now()) / 1000)); return `Next: ${n.ev.name} at ${n.ev.where} in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}.`; },
       on: { event: () => true } };
   } },
+  FEEDER_DAILY,   // check on your squirrel feeder (sill-data.js): only for players who hung one before today
 ];
 function seen(st, names, n) { if (!names.includes(n)) return false; st.seen = st.seen || []; if (st.seen.includes(n)) return false; st.seen.push(n); return true; }
 
