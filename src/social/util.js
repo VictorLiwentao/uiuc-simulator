@@ -107,6 +107,7 @@ body.guide-up #soc-panel, body.guide-up #soc-feed { top: max(calc(196px + var(--
 /* results */
 #soc-res { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -46%) scale(.96); width: min(calc(480px * var(--s)), 92vw); padding: 22px 26px 18px; opacity: 0; pointer-events: none; transition: opacity .3s, transform .3s; border-top: 3px solid var(--gold); }
 #soc-res.on { opacity: 1; transform: translate(-50%, -50%); pointer-events: auto; }
+#hud #soc-res:not(.on), #hud #soc-card:not(.on), #hud #soc-panel:not(.on) { pointer-events: none; }   /* (#hud .panel turns taps on for every panel; hidden, these must not take them: tools/check.mjs looks) */
 #soc-res .k { font-size: calc(12px * var(--s)); font-weight: 800; letter-spacing: .3em; text-transform: uppercase; color: var(--gold); text-align: center; }
 #soc-res h2 { font-family: var(--font); font-weight: 400; font-size: calc(34px * var(--s)); text-align: center; margin: 6px 0 4px; }
 #soc-res .sub { text-align: center; opacity: .85; font-size: calc(15px * var(--s)); }

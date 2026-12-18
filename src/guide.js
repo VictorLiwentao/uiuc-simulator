@@ -93,6 +93,7 @@ const CSS = `
   border: 1px solid rgba(244,234,216,.16); box-shadow: 0 14px 36px rgba(0,0,0,.38); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
   opacity: 0; transform: translateX(28px) scale(.96); transition: opacity .28s ease, transform .5s cubic-bezier(.2,1.35,.4,1); }
 #guide.vis .gc { opacity: 1; transform: none; }
+#guide.vis .skip { pointer-events: auto; }   /* (only while the card can be seen: an invisible Skip would end the guide by accident) */
 #guide .gc::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, #ff5f05, #ffb27a 55%, var(--gold)); }
 #guide .gc::after { content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 45%; pointer-events: none; opacity: 0;
   background: linear-gradient(100deg, transparent, rgba(255,226,170,.28) 45%, rgba(255,255,255,.4) 50%, rgba(255,226,170,.28) 55%, transparent); }
@@ -106,7 +107,7 @@ const CSS = `
 #guide .dots i.pop { animation: gdDotPop .55s cubic-bezier(.2,1.8,.4,1); }
 @keyframes gdDot { 50% { box-shadow: 0 0 0 3px rgba(244,234,216,.2); } }
 @keyframes gdDotPop { 0% { transform: scale(1); } 40% { transform: scale(1.9); box-shadow: 0 0 10px rgba(255,210,138,.9); } 100% { transform: scale(1); } }
-#guide .skip { pointer-events: auto; margin: -7px -8px -7px auto; padding: 7px 10px; border-radius: 999px; font: 700 calc(11.5px * var(--s)) var(--ui); letter-spacing: .1em; text-transform: uppercase; color: rgba(244,234,216,.72); transition: background .15s, color .15s; }
+#guide .skip { pointer-events: none; margin: -7px -8px -7px auto; padding: 7px 10px; border-radius: 999px; font: 700 calc(11.5px * var(--s)) var(--ui); letter-spacing: .1em; text-transform: uppercase; color: rgba(244,234,216,.72); transition: background .15s, color .15s; }
 #guide .skip:hover { color: #f4ead8; background: rgba(244,234,216,.1); }
 #guide.fin .skip { visibility: hidden; }
 /* mini: just the step's title, while a live event's panel shares the column */

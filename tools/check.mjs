@@ -10,6 +10,23 @@ const srv = spawn(process.execPath, ['tools/serve.mjs', String(port), dir], { st
 await new Promise(r => setTimeout(r, 600));
 const browser = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--use-angle=metal', '--ignore-gpu-blocklist'] });
 const errors = [], warnings = [];
+// Invisible things must not catch taps or clicks: anything see-through (opacity ~0 up its ancestors) that still takes
+// pointer events and is what a tap at its centre would hit. (A hidden panel over the screen swallows taps silently.)
+const ghostTaps = () => {
+  const out = [];
+  for (const el of document.querySelectorAll('body *')) {
+    const cs = getComputedStyle(el); if (cs.pointerEvents === 'none' || cs.display === 'none' || cs.visibility === 'hidden') continue;
+    const r = el.getBoundingClientRect(); if (r.width < 20 || r.height < 20) continue;
+    let o = 1; for (let e = el; e && e !== document.documentElement; e = e.parentElement) o *= +getComputedStyle(e).opacity;
+    if (o > 0.02) continue;
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    const name = (e) => `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}${typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/).join('.') : ''}`;
+    let path = name(el); for (let e = el.parentElement; e && e !== document.body && !path.includes('#'); e = e.parentElement) path = name(e) + ' > ' + path;
+    if (hit && (hit === el || el.contains(hit))) out.push(path);
+  }
+  return out;
+};
+const scan = async (page, when) => { for (const g of await page.evaluate(ghostTaps)) errors.push(`invisible element catches taps (${when}): ${g}`); };
 try {
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 720 });
@@ -21,9 +38,12 @@ try {
   await page.waitForFunction('window.__ready === true || !!document.querySelector("#loaderr:not(.hidden)")', { timeout: 120000 });
   const loadErr = await page.evaluate(() => { const e = document.querySelector('#loaderr:not(.hidden)'); return e && e.textContent; });
   if (loadErr) errors.push('loading screen error: ' + loadErr);
+  await new Promise(r => setTimeout(r, 2500)); await scan(page, 'title');   // (once the title menu has faded in)
   // the title menu's primary button (Walk the Quad / Continue); the old #menu stays in the DOM, hidden
   await page.click('#tmenu .tm-primary').catch(() => page.click('#btn-play')).catch(() => errors.push('no Play button'));
-  await new Promise(r => setTimeout(r, 4000));
+  for (const t of [1000, 3000]) { await new Promise(r => setTimeout(r, t)); await scan(page, `playing, ${t === 1000 ? 1 : 4} s`); }
+  await page.setViewport({ width: 390, height: 844 }); await new Promise(r => setTimeout(r, 800)); await scan(page, 'playing, phone size');
+  await page.setViewport({ width: 1280, height: 720 });
   const gl = await page.evaluate(() => window.game && window.game.renderer.getContext().getError());
   if (gl !== 0) errors.push('GL error ' + gl);
   const state = await page.evaluate(() => window.game && window.game.state);

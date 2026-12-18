@@ -108,7 +108,7 @@ input[type=range] { accent-color: #c9a35c; width: 180px; }
   #mini canvas { width: 112px; height: 112px; }
   #mini .loc { font-size: 12px; } #mini .clock { font-size: 11px; }
   #prompt { bottom: calc(190px + var(--sab)); font-size: 15px; white-space: normal; max-width: 88vw; text-align: center; }
-  #toasts { top: auto; bottom: calc(260px + var(--sab)); right: 10px; left: 10px; align-items: stretch; }
+  #toasts { top: auto; bottom: calc(260px + var(--sab)); right: calc(10px + var(--sar)); left: calc(10px + var(--sal)); align-items: stretch; }
   .toast { max-width: none; font-size: 14px; }
   #journal { right: 10px; left: 10px; width: auto; top: calc(160px + var(--sat)); transform: none; max-height: 50vh; overflow: auto; }
   #banner { top: calc(205px + var(--sat)); } #banner .bt { font-size: 26px; } #banner .bs { font-size: 11px; letter-spacing: 0.25em; } #banner .br { width: 140px; margin-top: 8px; }
@@ -222,7 +222,7 @@ input[type=range] { width: calc(200px * var(--s)); }
   #mini .loc { font-size: calc(13.5px * var(--s)); margin-top: 8px; }
   #mini #speedo { right: auto; left: calc(118px + 8px); bottom: 0; padding: 2px 9px; } #mini #speedo b { font-size: calc(15px * var(--s)); }
   #banner { top: 31vh; } #banner .bt { font-size: 30px; }
-  #toasts { left: 10px; right: 10px; top: auto; bottom: calc(318px + var(--sab)); align-items: stretch; }
+  #toasts { left: calc(10px + var(--sal)); right: calc(10px + var(--sar)); top: auto; bottom: calc(318px + var(--sab)); align-items: stretch; }   /* (clear of a landscape notch) */
   #prompt { bottom: calc(252px + var(--sab)); max-width: calc(100vw - 170px); }   /* above the touch buttons, clear of the social ones on the right */
   #goal { top: calc(96px + var(--sat)); right: calc(10px + var(--sar)); max-width: 54vw; }
   #goal .gt { font-size: calc(14px * var(--s)); } #goal .gk { font-size: calc(10px * var(--s)); }
@@ -614,7 +614,7 @@ export class HUD {
     // (one folded to its title while an invite or event card is up, fitToasts, stays until it has been open a while)
     const end = () => {
       if (t.classList.contains('fold') || performance.now() - (t.openAt || 0) < 3000) { setTimeout(end, 500); return; }
-      t.style.transition = 'opacity 0.6s'; t.style.opacity = 0; setTimeout(() => t.remove(), 700);
+      t.style.transition = 'opacity 0.6s'; t.style.opacity = 0; t.style.pointerEvents = 'none'; setTimeout(() => t.remove(), 700);
     };
     setTimeout(end, ms);
   }
