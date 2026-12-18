@@ -151,6 +151,9 @@ export class Fun {
     return best;
   }
   busy() { return !!(this.races.run || this.golf.round || this.chime.on || this.quests.timed()); }
+  // a big moment (a medal, a semester, graduation: ui.splashUntil) is on screen. Cards wait for it (social card()), and
+  // the interaction prompt and travel tips hide under body.splash-up (hud.js)
+  splashing() { return performance.now() < ((this.ui && this.ui.splashUntil) || 0); }
 
   // the equipped deck, bike paint and hat go on (main.js calls this before the shader warm-up, so their shader
   // variants are compiled while loading rather than on the first ride)
@@ -169,6 +172,7 @@ export class Fun {
     this.shop.update(dt);
     this.fx.update(dt);
     const hold = this.holdToasts && this.holdToasts(); if (this.wasHolding && !hold) this.flushToasts(); this.wasHolding = hold;
+    const sp = this.splashing(); if (sp !== this.splashUp) { this.splashUp = sp; document.body.classList.toggle('splash-up', sp); }
     this.hudLine();
   }
   // the objective panel under the goal line: disc golf and races draw their own, quests and hints go here

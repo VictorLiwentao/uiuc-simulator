@@ -157,6 +157,11 @@ export class Social {
   }
   // one invite / event card at a time: { id, kicker, title, text, yes, no, onYes, onNo, ttl, prio }
   card(c) {
+    const F = this.g.fun;
+    if (F && F.splashing && F.splashing()) {   // a big moment is on screen: the card shows once it is over (update)
+      const h = this.cardHeld; if (!h || h.id === c.id || (c.prio || 0) >= (h.prio || 0)) this.cardHeld = c;
+      return true;
+    }
     const cur = this.cardCur;
     if (cur && cur.id !== c.id && (cur.prio || 0) > (c.prio || 0)) return false;
     this.cardCur = { ...c, left: c.ttl || 14 };
@@ -170,6 +175,7 @@ export class Social {
   }
   acceptCard() { const c = this.cardCur; if (!c) return false; this.closeCard(); if (c.onYes) c.onYes(); return true; }
   closeCard(declined, id) {
+    if (id && this.cardHeld && this.cardHeld.id === id) this.cardHeld = null;
     const c = this.cardCur; if (!c || (id && c.id !== id)) return;
     this.cardCur = null; this.$('#soc-card').classList.remove('on');
     if (declined && c.onNo) c.onNo();
@@ -323,6 +329,7 @@ export class Social {
   // ------------------------------------------------------------------ per frame
   update(dt) {
     const g = this.g, I = g.input; this.t += dt;
+    if (this.cardHeld && !(g.fun && g.fun.splashing())) { const c = this.cardHeld; this.cardHeld = null; this.card(c); }
     if (this.roomNoteEl && g.state === 'play') { this.roomNoteEl.remove(); this.roomNoteEl = null; if (!this.mp.enabled) this.mp.setEnabled(true); }
     if (this.cardCur) { this.cardCur.left -= dt; const bar = this.$('#soc-card .bar i'); if (bar) bar.style.width = clamp(this.cardCur.left / (this.cardCur.ttl || 14), 0, 1) * 100 + '%'; if (this.cardCur.left <= 0) this.closeCard(true); }
     if (this.playing()) {

@@ -26,6 +26,7 @@ const CSS = `
 #prompt { position: absolute; left: 50%; bottom: calc(18vh + var(--sab)); transform: translateX(-50%); padding: 10px 18px; font-size: 17px; opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
 #prompt.on { opacity: 1; }
 #hud #prompt { pointer-events: none; }   /* (a label, never a tap target: E is its button, and it must not swallow taps meant for buttons under it) */
+body.splash-up #hud #prompt, body.splash-up #travel .coach { visibility: hidden; }   /* (a big moment has the screen: fun splashing()) */
 #prompt kbd { font-family: var(--font); border: 1px solid rgba(244,234,216,0.6); border-radius: 3px; padding: 0 7px; margin-right: 8px; }
 .modal kbd { font-family: var(--font); font-size: 14px; border: 1px solid rgba(244,234,216,0.5); border-radius: 3px; padding: 1px 8px; }
 #toasts { position: absolute; right: calc(16px + var(--sar)); top: calc(52px + var(--sat)); display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
@@ -310,9 +311,13 @@ export class HUD {
     }
   }
   startPlay(spawn) {
+    // (only from the title: a title button that kept focus would otherwise start play again on every Enter or Space)
+    if (this.g.state === 'play') return;
     clearInterval(this.nowT);
-    // the Enter (or Space) that pressed a title button is not also a key press in the game (Enter would open chat)
+    // the Enter (or Space) that pressed a title button is not also a key press in the game (Enter would open chat),
+    // and the button lets go of focus so later key presses go to the game, not to it
     try { this.g.input.pressed.clear(); } catch { /* no input yet */ }
+    const fe = document.activeElement; if (fe && fe !== document.body && fe.blur) fe.blur();
     if (spawn) this.g.sim.tp(spawn.x, spawn.z, spawn.yaw);
     const c = document.getElementById('curtain'); c.classList.add('gone');
     this.flyLabel.style.opacity = 0;
