@@ -2,8 +2,10 @@
 // Usage: node tools/check.mjs [dir=dist]
 import puppeteer from 'puppeteer-core';
 import { spawn } from 'node:child_process';
+import net from 'node:net';
 const dir = process.argv[2] || 'dist';
-const port = 8199;
+// any free port, so checks in two worktrees can run at the same time
+const port = await new Promise((res) => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => res(p)); }); });
 const srv = spawn(process.execPath, ['tools/serve.mjs', String(port), dir], { stdio: 'ignore' });
 await new Promise(r => setTimeout(r, 600));
 const browser = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--use-angle=metal', '--ignore-gpu-blocklist'] });

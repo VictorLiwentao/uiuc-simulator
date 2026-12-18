@@ -83,26 +83,27 @@ export class Fun {
     // toasts and a "you got it" splash never share the screen (on a phone both sit mid-screen): a toast that lands
     // during a splash waits for it to clear, and a splash moves any toast already showing to after it
     const t0 = g.hud.toast.bind(g.hud), live = [];
-    // during a race or a Chime Hero song the middle of a phone screen is the race HUD / the note highway: toasts
-    // (overheard chatter, squirrels, welcomes) wait until it is over, the last few kept, then come one after another
+    // during a race or a Chime Hero song the middle of a phone screen is the race HUD / the note highway: news toasts
+    // (opt.ambient: players arriving, welcomes, goals and tokens found in passing) wait until it is over, the last few
+    // kept, then come one after another. A reply to something you just did ("Busy", "Not now") always shows at once
     const held = [];
     this.holdToasts = () => !!(this.races.run || this.chime.on);
-    this.flushToasts = () => { held.splice(0).forEach(([a, b, c], i) => setTimeout(() => g.hud.toast(a, b, c), 1200 + i * 700)); };
-    g.hud.toast = (title, text, ms = 4800) => {
-      if (this.holdToasts()) { if (!held.some(h => h[0] === title && h[1] === text)) held.push([title, text, ms]); if (held.length > 3) held.shift(); return; }
+    this.flushToasts = () => { held.splice(0).forEach(([a, b, c, o], i) => setTimeout(() => g.hud.toast(a, b, c, o), 1200 + i * 700)); };
+    g.hud.toast = (title, text, ms = 4800, opt) => {
+      if (opt && opt.ambient && this.holdToasts()) { if (!held.some(h => h[0] === title && h[1] === text)) held.push([title, text, ms, opt]); if (held.length > 3) held.shift(); return; }
       const w = (this.ui.splashUntil || 0) - performance.now();
-      if (w > 0) { setTimeout(() => g.hud.toast(title, text, ms), w + 150); return; }
+      if (w > 0) { setTimeout(() => g.hud.toast(title, text, ms, opt), w + 150); return; }
       const box = g.hud.$('#toasts'), last = box && box.lastElementChild;
       t0(title, text, ms);
       const el = box && box.lastElementChild;
       for (let i = live.length - 1; i >= 0; i--) if (!live[i].el.isConnected) live.splice(i, 1);
-      if (el && el !== last) live.push({ title, text, ms, el });
+      if (el && el !== last) live.push({ title, text, ms, opt, el });
     };
     const ss = this.ui.showSplash.bind(this.ui);
     this.ui.showSplash = (...a) => {
       ss(...a);
       if (!(this.ui.splashUntil > performance.now())) return;          // held until the HUD shows again
-      for (const L of live.splice(0)) if (L.el.isConnected) { L.el.remove(); g.hud.toast(L.title, L.text, L.ms); }
+      for (const L of live.splice(0)) if (L.el.isConnected) { L.el.remove(); g.hud.toast(L.title, L.text, L.ms, L.opt); }
     };
     // discovering a new named place
     const sb = g.hud.showBanner.bind(g.hud);

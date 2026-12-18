@@ -404,10 +404,12 @@ export class Squirrels {
     this.mainQuad = this.zones.find(z => z.name === 'Main Quad');
     this.list = [];
     let id = 0;
+    // more squirrels than names: the second Maple is Maple Jr., the third Maple III (each friend its own passport stamp)
+    const used = new Map(), named = (base) => { const k = used.get(base) || 0; used.set(base, k + 1); return k ? `${base} ${['Jr.', 'III', 'IV', 'V'][k - 1] || k + 1}` : base; };
     for (const z of this.zones) for (let i = 0; i < z.n; i++) {
       const p = this.spawnPoint(z); if (!p) continue;
       let roll = rand(), type = TYPES[0]; for (const t of TYPES) { if (roll < t.p) { type = t; break; } roll -= t.p; }
-      this.list.push(this.make(id, NAMES[((id + 1) * 7) % NAMES.length], type, z, p[0], p[1])); id++;
+      this.list.push(this.make(id, named(NAMES[((id + 1) * 7) % NAMES.length]), type, z, p[0], p[1])); id++;
     }
     this.pinto = this.make(999, 'Pinto Bean', PINTO, this.mainQuad, 0, 0);
     Object.assign(this.pinto, { pinto: true, active: false, hidden: true, bold: -1 });

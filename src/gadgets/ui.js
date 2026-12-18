@@ -123,6 +123,9 @@ const CSS = `
 #web-ui .wu-card li span { opacity: .85; }
 @media (max-width: 700px), (pointer: coarse) { #web-ui .wu-hint { top: calc(208px + var(--sat)); } #web-ui .wu-cue { bottom: auto; top: calc(206px + var(--sat)); font-size: 13px; padding: 6px 14px; } }   /* below the minimap and goal, above the toasts */
 @media (max-width: 700px) { #web-ui .wu-card { top: calc(80px + var(--sat)); left: auto; right: 50%; transform: translate(50%, -10px); } #web-ui .wu-card.on { transform: translate(50%, 0); } }
+/* desktops and tablets: centred on the left edge, but never down over the minimap below it (#mini, hud.js: 16px from the
+   bottom, about 280px tall with its labels) on a shorter window */
+@media (min-width: 701px) and (min-height: 501px) { #web-ui .wu-card { top: auto; bottom: max(calc(50% - 135px), calc(312px + var(--sab, 0px))); transform: translate(-16px, 0); } #web-ui .wu-card.on { transform: none; } }
 #tweb { position: fixed; right: calc(92px + var(--sar)); bottom: calc(236px + var(--sab));   /* (one column in: the edge column holds Join / Chat / Snow) */ display: none; align-items: flex-end; gap: 10px; z-index: 17; }
 #tweb.on { display: flex; }
 #tweb button { border-radius: 50%; border: 1px solid rgba(201,163,92,.75); background: rgba(12,22,40,.62); color: #f4ead8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: 800 11.5px var(--ui); letter-spacing: .04em; pointer-events: auto; padding: 0; touch-action: none; }

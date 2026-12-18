@@ -114,7 +114,7 @@ export class Activities {
     this.state.done[id] = true; this.save();
     bus.emit('journal', { id, first });
     const n = JOURNAL.filter(([j]) => this.isDone(j)).length;
-    this.hud.toast(first ? `${title} <span class="dim" style="font-size:12px;letter-spacing:0">· ${n} of ${JOURNAL.length}</span>` : title, text, 6000);
+    this.hud.toast(first ? `${title} <span class="dim" style="font-size:12px;letter-spacing:0">· ${n} of ${JOURNAL.length}</span>` : title, text, 6000, { ambient: true });
     if (first) { if (this.g.music) this.g.music.stinger(id === 'pinto' ? 'rare' : 'achieve'); else this.audio.success(); }
     this.hud.refreshJournal();
   }
@@ -169,7 +169,7 @@ export class Activities {
       case 'pp-start': this.startPassing(); break;
       case 'stadium-in': case 'stadium-out':
         g.sim.tp(it.to[0], it.to[1], it.id === 'stadium-in' ? Math.PI : 0);
-        if (it.id === 'stadium-in') { this.hud.toast('Memorial Stadium', 'Grass under your feet and 60,000 empty seats. Imagine the Marching Illini at halftime.'); this.state.stadium = true; this.save(); }
+        if (it.id === 'stadium-in') { this.hud.toast('Memorial Stadium', 'Grass under your feet and 60,000 empty seats. Imagine the Marching Illini at halftime.', undefined, { ambient: true }); this.state.stadium = true; this.save(); }
         break;
       case 'frisbee': this.frisbee.state = 'held'; this.frisbee.mesh.visible = false; break;
       case 'koi': this.koi.feed(P.pos.x + Math.sin(P.facing) * 2, P.pos.z - Math.cos(P.facing) * 2); this.audio.blip(500, 0.1, 'sine', 0.1); this.done('koi', 'Koi pond', 'The koi rush to the surface. Japan House is the quietest place on campus.'); break;
@@ -318,7 +318,7 @@ export class Activities {
     if (p.name === 'State Farm Center') { this.state.sfc = true; this.save(); }
     if (this.state.stadium && this.state.sfc && !this.isDone('gameday')) this.done('gameday', 'Game day', 'Memorial Stadium and State Farm Center: Illini country. (Full game days are coming in a later version.)');
     if (p.name === 'Main Quad' && (this.luck > 0 || (this.state.fed || []).length >= 3)) setTimeout(() => this.squirrels.spawnPinto(), 6000);
-    if (p.name === 'Morrow Plots') this.hud.toast('Morrow Plots', 'The oldest experimental cornfield in the United States (1876). Look, but please stay out of the rows.');
+    if (p.name === 'Morrow Plots') this.hud.toast('Morrow Plots', 'The oldest experimental cornfield in the United States (1876). Look, but please stay out of the rows.', undefined, { ambient: true });
   }
 
   // ------------------------------------------------------------------ per frame
@@ -340,13 +340,13 @@ export class Activities {
     if (this.koi && (!this.koiC || Math.abs(g.camera.position.x - this.koiC[0]) + Math.abs(g.camera.position.z - this.koiC[1]) < 300)) this.koi.update(dt, g.t);
     this.caps.update(dt);
     if (this.flame) this.flame.flame.material.emissiveIntensity = 0.25 + 0.15 * Math.sin(g.t * 3) + g.env.state.night * 1.5;
-    if (this.luck > 0) { this.luck -= dt; if (this.luck <= 0) { P.boost = 1; this.hud.toast('Luck', "Lincoln's luck has worn off."); } }
+    if (this.luck > 0) { this.luck -= dt; if (this.luck <= 0) { P.boost = 1; this.hud.toast('Luck', "Lincoln's luck has worn off.", undefined, { ambient: true }); } }
     if (this.pp) this.updatePassing(dt);
     // the Altgeld chimes ring at 12:50 (when the clock is running)
     const hr = g.env.hour;
     if (this.lastHour !== undefined && this.lastHour < 12.8333 && hr >= 12.8333) {
       this.playWestminster();
-      this.hud.toast('12:50', 'The Altgeld chimes ring out across the Main Quad.');
+      this.hud.toast('12:50', 'The Altgeld chimes ring out across the Main Quad.', undefined, { ambient: true });
     }
     this.lastHour = hr;
     if (this.ppMarker) this.ppMarker.rotation.y += dt * 0.5;

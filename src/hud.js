@@ -323,7 +323,7 @@ export class HUD {
     this.g.mp && this.g.mp.join();
     this.g.music && this.g.music.stinger('start');
     // (a first-timer gets the guided start instead, guide.js, which says hello itself)
-    if (!this.welcomed) { this.welcomed = true; setTimeout(() => { if (this.g.guide && this.g.guide.run) return; this.toast('Welcome to campus', isTouch ? 'The squirrels are watching. Menu › Passport has things to do.' : 'The squirrels are watching. Press J for things to do.'); }, 1500); }
+    if (!this.welcomed) { this.welcomed = true; setTimeout(() => { if (this.g.guide && this.g.guide.run) return; this.toast('Welcome to campus', isTouch ? 'The squirrels are watching. Menu › Passport has things to do.' : 'The squirrels are watching. Press J for things to do.', undefined, { ambient: true }); }, 1500); }
   }
   setFlyLabel(name, u) {
     this.flyLabel.textContent = name;
@@ -593,7 +593,9 @@ export class HUD {
     const c = this.$('#celebrate'); c.querySelector('.ct').innerHTML = title; c.querySelector('.cs').textContent = text || '';
     c.classList.remove('on'); void c.offsetWidth; c.classList.add('on');
   }
-  toast(title, text, ms = 4800) {
+  // opt.ambient: news, not the reply to something the player just did (someone arriving, a welcome, a goal or token
+  // found in passing): it waits out races and Chime Hero songs (fun/index.js)
+  toast(title, text, ms = 4800) {   // (a 4th argument, opt, is read by that wrapper)
     if (this._celebrate) { this._celebrate = false; this.celebrate(title, text); return; }
     const t = document.createElement('div'); t.className = 'toast panel';
     t.innerHTML = `<div class="tt">${title}</div><div>${text}</div>`;

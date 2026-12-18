@@ -306,7 +306,7 @@ export class Guide {
     if (this.fresh() && !NO_AUTO) { this.begin(0, 2.8); return; }
     if (!s.offered) {   // a returning player: one small offer
       s.offered = true; this.save();
-      if (!NO_AUTO) setTimeout(() => { if (!this.run && this.g.state === 'play') this.g.hud.toast('New: a guided start', `The Illini Suit, the pocket cannon and more in four minutes. It's in Menu › Controls.`, 7000); }, 7000);
+      if (!NO_AUTO) setTimeout(() => { if (!this.run && this.g.state === 'play') this.g.hud.toast('New: a guided start', `The Illini Suit, the pocket cannon and more in four minutes. It's in Menu › Controls.`, 7000, { ambient: true }); }, 7000);
     }
   }
   // nothing done on this browser yet (a cleared stats id alone doesn't make an old hand new)

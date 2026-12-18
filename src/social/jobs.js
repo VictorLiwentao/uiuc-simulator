@@ -391,7 +391,7 @@ export class Jobs {
     if (!id || !KINDS[kind] || !['open', 'live', 'end'].includes(st) || !roster || x === null || z === null || roster[0] !== from) return;
     if (st === 'end') {
       this.lobbies.delete(id); S.closeCard(false, 'inv-' + id);
-      if (this.lobby && this.lobby.id === id && !this.game) { this.lobby = null; this.g.hud.toast('Lobby closed', `${esc(S.name(from))} closed the lobby.`, 3000); }
+      if (this.lobby && this.lobby.id === id && !this.game) { this.lobby = null; this.g.hud.toast('Lobby closed', `${esc(S.name(from))} closed the lobby.`, 3000, { ambient: true }); }
       return;
     }
     const fresh = !this.lobbies.has(id);
@@ -399,7 +399,7 @@ export class Jobs {
     this.lobbies.set(id, L);
     if (this.lobby && this.lobby.id === id) {
       const was = this.lobby.pending; this.lobby = { ...L };
-      if (st === 'live' && !roster.includes(S.selfId()) && !this.game) { this.lobby = null; this.g.hud.toast('Too late', `${esc(S.name(from))}'s game started without you. Next time!`, 3000); return; }
+      if (st === 'live' && !roster.includes(S.selfId()) && !this.game) { this.lobby = null; this.g.hud.toast('Too late', `${esc(S.name(from))}'s game started without you. Next time!`, 3000, { ambient: true }); return; }
       if (!roster.includes(S.selfId()) && !was && !this.game) { this.lobby = null; return; }
       if (was && roster.includes(S.selfId())) this.g.hud.toast('Joined', `You're in ${esc(S.name(from))}'s ${KINDS[kind].toLowerCase()} lobby.`, 2500);
       return;

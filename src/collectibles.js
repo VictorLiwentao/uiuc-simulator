@@ -63,6 +63,6 @@ export class Collectibles {
     const n = this.count(), A = g.activities;
     bus.emit('collect', { id: it.id, n, total: this.total });
     if (n === this.total) A.done('blocki', 'Every Block I!', `All ${this.total} found. You know this campus by heart.`);
-    else { g.hud.toast(`Block I · ${n} of ${this.total}`, `Found by ${it.id}.`, 2600); g.music && g.music.stinger('discover'); }
+    else { g.hud.toast(`Block I · ${n} of ${this.total}`, `Found by ${it.id}.`, 2600, { ambient: true }); g.music && g.music.stinger('discover'); }
   }
 }

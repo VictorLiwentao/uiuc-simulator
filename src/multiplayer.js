@@ -226,13 +226,13 @@ export class Multiplayer {
         this.buckets.delete(peerId);
         const r = this.peers.get(peerId); if (!r) return;
         for (const fn of this.leaveFns) { try { fn(peerId, r); } catch (e) { console.warn(e); } }
-        if (r.name && r.playing) this.g.hud.toast(escapeHTML(r.name), 'left campus.', 3000);
+        if (r.name && r.playing) this.g.hud.toast(escapeHTML(r.name), 'left campus.', 3000, { ambient: true });
         r.dispose(); this.peers.delete(peerId);
       });
       st.onMessage((a, { peerId }) => this.get(peerId).setState(a, performance.now()));
       pf.onMessage((p, { peerId }) => {
         const r = this.get(peerId), first = !r.name; r.setProfile(p); r.ver = p && Number.isInteger(p.v) ? Math.min(99, p.v) : 1; this.cosmetics(r, p && p.c);
-        if (first) this.g.hud.toast(escapeHTML(r.name), isTouch ? 'is on campus too. Tap Wave to say hi.' : 'is on campus too. Press H to wave.', 3600);
+        if (first) this.g.hud.toast(escapeHTML(r.name), isTouch ? 'is on campus too. Tap Wave to say hi.' : 'is on campus too. Press H to wave.', 3600, { ambient: true });
       });
       em.onMessage((m, { peerId }) => {
         const r = this.peers.get(peerId); if (!r || !m) return;
