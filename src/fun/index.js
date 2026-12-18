@@ -1,7 +1,7 @@
 // Fun: the joy layer. Acorns (the campus currency) earned from everything, quest-giving students, hoverboard ring
 // races, Chime Hero at Altgeld, Quad disc golf, a cosmetics shop, secrets and small surprises.
 // Everything is procedural (geometry, canvas textures, WebAudio) and saved to localStorage ('uiuc.fun').
-import { UI, Dialogue, ACORN } from './ui.js';
+import { UI, Dialogue } from './ui.js';
 import { Sfx } from './sfx.js';
 import { FX } from './fx.js';
 import { Quests } from './quests.js';
@@ -12,10 +12,12 @@ import { Shop } from './shop.js';
 import { Secrets } from './secrets.js';
 import { Tabs } from './tabs.js';
 import { bus } from '../bus.js';
+import { SEMESTERS } from '../progress.js';
 
 const KEY = 'uiuc.fun';
-// titles by lifetime acorns earned
-export const RANKS = [[0, 'Freshman'], [600, 'Sophomore'], [1800, 'Junior'], [3600, 'Senior'], [6000, 'Grad Student'], [9000, 'Professor Emeritus'], [13000, 'Campus Legend']];
+// where you stand by lifetime acorns earned: the semesters of the credit-hour ladder (src/progress.js, which also runs
+// the semester-up moment), so the shop, the quests tab and the passport all say the same thing
+export const RANKS = SEMESTERS.map(S => [S.at, S.name]);
 
 export class Fun {
   constructor(game) {
@@ -47,14 +49,12 @@ export class Fun {
   // add acorns with the counter pop; why is a short label shown under the "+N"
   award(n, why = '', opts = {}) {
     if (!n) return;
-    const before = this.rank()[1];
     this.s.pts += n; this.s.earned += n; this.save();
     this.ui.setPoints(this.s.pts, true); this.ui.pop(n, why);
     if (!opts.quiet) this.sfx.coin(n);
     const P = this.g.player.pos;
     if (n >= 25 && !opts.noFx) this.fx.burst('spark', P.x, P.y + 1.2, P.z, Math.min(40, 8 + n / 10), { speed: 3, up: 0.9 });
-    const after = this.rank()[1];
-    if (after !== before) setTimeout(() => { this.ui.showSplash('Promoted', after, `${this.s.earned.toLocaleString()} acorns earned on campus`, ACORN); this.sfx.fanfare('gold'); }, 1600);
+    // (a new semester is noticed and celebrated by src/progress.js, which watches s.earned)
   }
   spend(n) { if (this.s.pts < n) return false; this.s.pts -= n; this.save(); this.ui.setPoints(this.s.pts, true); return true; }
   on(ev, fn) { (this.listeners[ev] || (this.listeners[ev] = [])).push(fn); }

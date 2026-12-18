@@ -103,6 +103,8 @@ const PAL = {
   pixels: ['#ff3d6e', '#ffb000', '#ffe94a', '#3be08a', '#36a8ff', '#a678ff', '#ffffff'],
   embers: ['#ffd27a', '#ff9a3a', '#ff6a1a'],
   acorns: ['#ffffff'],
+  homecoming: ['#ff5f05', '#ff8a3d', '#13294b', '#1f4f9c', '#f4ead8'],
+  streamers: ['#ffd77a', '#f0b840', '#fff1c4', '#c9a35c', '#ffe9a8'],
 };
 export const TRAIL_KINDS = {
   sparkle: { rate: 34, spawn(p) { p.cell = rnd() < 0.6 ? C.star : C.dot; p.add = true; p.col.set(pick(PAL.sparkle)); p.life = 0.7 + rnd() * 0.5; p.size = 0.12 + rnd() * 0.16; p.grav = -0.4; p.drag = 2; p.tw = 18 + rnd() * 10; p.sp = 0.6; p.k = 1.6; } },
@@ -114,6 +116,9 @@ export const TRAIL_KINDS = {
   pixels: { rate: 26, spawn(p) { p.cell = C.pixel; p.add = false; p.col.set(pick(PAL.pixels)); p.life = 0.9 + rnd() * 0.6; p.size = 0.12; p.grav = 1.2; p.drag = 2; p.quant = 0.07; p.sp = 1.1; p.up = 1.4; p.w = 0; p.roll = 0; } },
   embers: { rate: 30, spawn(p) { const smoke = rnd() < 0.16; p.cell = smoke ? C.smoke : C.ember; p.add = !smoke; p.col.set(smoke ? '#3a3330' : pick(PAL.embers)); p.life = smoke ? 1.4 : 0.8 + rnd() * 0.7; p.size = smoke ? 0.4 : 0.06 + rnd() * 0.07; p.grow = smoke ? 1.6 : 0; p.grav = smoke ? -0.6 : -1.8; p.drag = 1.6; p.turb = 2.4; p.flick = !smoke; p.cool = !smoke; p.sp = 0.7; p.k = 2.2; p.alpha = smoke ? 0.4 : 1; p.vel = true; } },
   acorns: { rate: 9, spawn(p) { const s = rnd() < 0.35; p.cell = s ? C.star : C.acorn; p.add = s; p.col.set(s ? '#ffe08a' : '#ffffff'); p.life = s ? 0.6 : 2.0 + rnd() * 0.6; p.size = s ? 0.16 : 0.15 + rnd() * 0.05; p.grav = s ? -0.3 : 5.5; p.drag = 0.8; p.tumble = s ? 0 : 5; p.bounce = !s; p.sp = s ? 0.6 : 1.4; p.up = 2.4; p.land = true; p.k = 1.5; } },
+  // earned by semester (src/progress.js): stands confetti for Senior Fall, gold for graduation
+  homecoming: { rate: 28, spawn(p) { p.cell = rnd() < 0.7 ? C.rect : C.curl; p.add = false; p.col.set(pick(PAL.homecoming)); p.life = 1.8 + rnd() * 0.9; p.size = p.cell === C.curl ? 0.17 : 0.11; p.grav = 2.4; p.drag = 1.8; p.tumble = 6 + rnd() * 8; p.flutter = 1.2; p.sp = 2; p.up = 2.4; p.land = true; } },
+  streamers: { rate: 30, spawn(p) { const s = rnd() < 0.24; p.cell = s ? C.star : rnd() < 0.55 ? C.curl : C.rect; p.add = s; p.col.set(s ? '#fff4cc' : pick(PAL.streamers)); p.life = s ? 0.7 + rnd() * 0.4 : 2.0 + rnd() * 0.9; p.size = s ? 0.18 + rnd() * 0.12 : p.cell === C.curl ? 0.2 : 0.11; p.grav = s ? -0.3 : 2.2; p.drag = s ? 2 : 1.7; p.tw = s ? 16 : 0; p.tumble = s ? 0 : 5 + rnd() * 7; p.flutter = s ? 0 : 1.3; p.sp = s ? 0.7 : 2; p.up = s ? 1 : 2.3; p.land = !s; p.k = s ? 1.6 : 1; } },
   comet: { rate: 10, ribbon: 0, life: 0.8, width: 0.3, add: true, head: '#ffffff', tail: '#3a6dff', mid: '#7ad8ff', spawn(p) { p.cell = C.star; p.add = true; p.col.set(rnd() < 0.5 ? '#bfe8ff' : '#ffffff'); p.life = 0.5 + rnd() * 0.4; p.size = 0.1 + rnd() * 0.08; p.grav = 0.3; p.drag = 1.5; p.sp = 0.4; p.k = 1.6; } },
   prism: { rate: 6, ribbon: 1, life: 1.1, width: 0.3, add: false, head: '#ffffff', tail: '#ffffff', mid: '#ffffff', spawn(p) { p.cell = C.star; p.add = true; p.col.set(pick(['#ffffff', '#fff4b0', '#d8f0ff'])); p.life = 0.6 + rnd() * 0.4; p.size = 0.12 + rnd() * 0.1; p.grav = -0.2; p.drag = 2; p.tw = 20; p.sp = 0.5; p.k = 1.4; } },
   lightning: { rate: 18, ribbon: 2, life: 0.32, width: 0.22, add: true, jag: 0.13, head: '#ffffff', tail: '#6b5cff', mid: '#9fe0ff', spawn(p) { const z = rnd() < 0.5; p.cell = z ? C.zap : C.star; p.add = true; p.col.set(z ? '#cfe8ff' : '#ffffff'); p.life = 0.18 + rnd() * 0.2; p.size = z ? 0.22 : 0.12; p.grav = 0; p.drag = 3; p.sp = 2.2; p.up = 0.6; p.k = 2; p.roll = rnd() * 6.3; p.w = 0; } },

@@ -209,7 +209,7 @@ function rails(c, col, belly) {
 function chevrons(c, col, lw = 0.012) {
   top(c, (c) => { c.strokeStyle = col; c.lineWidth = lw; c.lineJoin = 'miter'; for (const [x0, d] of [[1.45, 1], [0.17, -1]]) for (let k = 0; k < 2; k++) { const x = x0 + d * k * 0.05; c.beginPath(); c.moveTo(x, -0.07); c.lineTo(x + d * 0.05, 0); c.lineTo(x, 0.07); c.stroke(); } });
 }
-const DECK_ART = {
+export const DECK_ART = {   // (exported: decks earned by semester add their artwork from shop.js)
   prairie(c, rnd) {   // Illinois from the air: a quilt of fields with crop rows and a winding creek
     rails(c, '#3d5a2a', '#2a3a1c'); c.fillStyle = '#6f8f3c'; c.fillRect(0, 0, W, H);
     const cols = ['#d9b54a', '#7fa040', '#5c7d2e', '#c89a3a', '#9fb85a', '#8a6a3a', '#e2c870', '#6a8a34'];
