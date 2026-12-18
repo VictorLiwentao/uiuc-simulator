@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { retire, freeScratch } from './retire.js';
 
 // attrs: [{ array, itemSize }] all n vertices long. Returns { index (one entry per input vertex: its new id), keep
-// (the input vertex each new id copies), count }.
+// (the input vertex each new id copies), count }. Self-contained (no outside names): it also runs in the weld workers.
 function weldIndex(attrs, n) {
   // compare 4-byte words wherever a vertex's bytes allow it (packed 4-byte normals too, pack.js): one word per Int8x4
   const words = attrs.map(a => {
@@ -35,27 +35,106 @@ function weldIndex(attrs, n) {
       slot = (slot + 1) & mask;
     }
   }
-  freeScratch(table);
-  return { index, keep: keep.subarray(0, m), count: m };
+  return { index, keep: keep.subarray(0, m), count: m, table };
+}
+// the welded copies: each attribute's kept vertices, in order (self-contained too)
+function weldCopy(attrs, keep, count) {
+  return attrs.map(a => {
+    const s = a.itemSize, src = a.array, out = new src.constructor(count * s);
+    for (let j = 0; j < count; j++) { const i = keep[j] * s; for (let c = 0; c < s; c++) out[j * s + c] = src[i + c]; }
+    return out;
+  });
+}
+
+// can this geometry be welded? Returns its attribute names, or null
+function weldable(g) {
+  if (!g || g.index || !g.attributes.position || Object.keys(g.morphAttributes).length) return null;
+  const names = Object.keys(g.attributes), n = g.attributes.position.count;
+  if (n < 6 || names.some(k => g.attributes[k].isInterleavedBufferAttribute || g.attributes[k].count !== n || ![1, 2, 4].includes(g.attributes[k].array.BYTES_PER_ELEMENT))) return null;
+  return names;
+}
+// put welded arrays in place of g's attributes (out: one array per name) and index them
+function install(g, names, out, index, count) {
+  names.forEach((k, i) => {
+    const a = g.attributes[k], na = new THREE.BufferAttribute(out[i], a.itemSize, a.normalized); na.usage = a.usage; g.setAttribute(k, na);
+    retire(a);   // the unwelded copy (retire.js)
+  });
+  g.setIndex(new THREE.BufferAttribute(count < 65536 && !(index instanceof Uint16Array) ? Uint16Array.from(index) : index, 1));
 }
 
 // weld a non-indexed geometry in place (every attribute kept). Returns the number of vertices saved.
 export function weldGeometry(g) {
-  if (!g || g.index || !g.attributes.position || Object.keys(g.morphAttributes).length) return 0;
-  const names = Object.keys(g.attributes), n = g.attributes.position.count;
-  if (n < 6 || names.some(k => g.attributes[k].isInterleavedBufferAttribute || g.attributes[k].count !== n || ![1, 2, 4].includes(g.attributes[k].array.BYTES_PER_ELEMENT))) return 0;
-  const { index, keep, count } = weldIndex(names.map(k => g.attributes[k]), n);
+  const names = weldable(g); if (!names) return 0;
+  const n = g.attributes.position.count;
+  const { index, keep, count, table } = weldIndex(names.map(k => g.attributes[k]), n);
+  freeScratch(table);
   if (count > n * 0.85) return 0;                                                 // not worth an index
-  for (const k of names) {
-    const a = g.attributes[k], s = a.itemSize, src = a.array, out = new src.constructor(count * s);
-    for (let j = 0; j < count; j++) { const i = keep[j] * s; for (let c = 0; c < s; c++) out[j * s + c] = src[i + c]; }
-    const na = new THREE.BufferAttribute(out, s, a.normalized); na.usage = a.usage; g.setAttribute(k, na);
-    retire(a);   // the unwelded copy (retire.js)
-  }
-  const small = count < 65536;
-  g.setIndex(new THREE.BufferAttribute(small ? Uint16Array.from(index) : index, 1));
-  freeScratch(keep, small ? index : null);
+  install(g, names, weldCopy(names.map(k => g.attributes[k]), keep, count), index, count);
+  freeScratch(keep, count < 65536 ? index : null);
   return n - count;
+}
+
+// Welding in background threads, while the main thread goes on building: geometry is sent as copies (so nothing the
+// scene holds is ever detached under it), welded by the very same functions above, and the result goes in as soon as it
+// comes back, the same as weldGeometry would have done it. Without workers (or with ?noweldworker) it welds in place.
+function weldWorker() {
+  self.onmessage = (e) => {
+    const { id, attrs, n } = e.data;
+    try {
+      const { index, keep, count } = weldIndex(attrs, n);
+      if (count > n * 0.85) { self.postMessage({ id, skip: true }); return; }
+      const out = weldCopy(attrs, keep, count), idx = count < 65536 ? Uint16Array.from(index) : index;
+      self.postMessage({ id, out, index: idx, count }, [...out.map(a => a.buffer), idx.buffer]);
+    } catch (err) { self.postMessage({ id, error: String(err) }); }
+  };
+}
+export class WeldPool {
+  // n: workers (0: weld on this thread). cap: bytes of copies in flight before submit() waits.
+  constructor(n, cap = 48e6) {
+    this.workers = []; this.jobs = new Map(); this.id = 0; this.bytes = 0; this.cap = cap; this.waiters = [];
+    this.sent = new Set(); this.stats = { meshes: 0, verts: 0, saved: 0, local: 0 };
+    if (n > 0 && typeof Worker !== 'undefined' && typeof Blob !== 'undefined') try {
+      const url = URL.createObjectURL(new Blob([`${weldIndex}\n${weldCopy}\n(${weldWorker})();`], { type: 'text/javascript' }));
+      for (let i = 0; i < n; i++) { const w = new Worker(url); w.busy = 0; w.onmessage = (e) => this.done(w, e.data); w.onerror = () => { w.dead = true; }; this.workers.push(w); }
+      URL.revokeObjectURL(url);
+    } catch (e) { this.workers = []; }
+  }
+  // queue one geometry (skipped if it can't be welded or was queued already)
+  async submit(g) {
+    if (!g || this.sent.has(g)) return; this.sent.add(g);
+    const names = weldable(g); if (!names) return;
+    const n = g.attributes.position.count; this.stats.verts += n;
+    const live = this.workers.filter(w => !w.dead);
+    if (!live.length) { const s = weldGeometry(g); if (s) { this.stats.saved += s; this.stats.meshes++; } this.stats.local++; return; }
+    const attrs = names.map(k => { const a = g.attributes[k]; return { array: a.array.slice(), itemSize: a.itemSize }; });
+    const bytes = attrs.reduce((s, a) => s + a.array.byteLength, 0);
+    if (this.bytes > 0 && this.bytes + bytes > this.cap) {
+      const t0 = performance.now(); this.stats.waits = (this.stats.waits || 0) + 1;
+      while (this.bytes > 0 && this.bytes + bytes > this.cap) await new Promise(r => this.waiters.push(r));
+      this.stats.waitMs = (this.stats.waitMs || 0) + Math.round(performance.now() - t0);
+    }
+    const w = live.reduce((a, b) => (b.busy < a.busy ? b : a)), id = ++this.id;
+    this.bytes += bytes; w.busy += bytes;
+    this.jobs.set(id, { g, names, n, bytes, w });
+    w.postMessage({ id, attrs, n }, attrs.map(a => a.array.buffer));
+  }
+  done(w, d) {
+    const j = this.jobs.get(d.id); if (!j) return; this.jobs.delete(d.id);
+    this.bytes -= j.bytes; w.busy -= j.bytes;
+    try {
+      if (d.error) { console.warn('weld worker failed; welding here', d.error); const s = weldGeometry(j.g); if (s) { this.stats.saved += s; this.stats.meshes++; } }
+      else if (!d.skip && !j.g.index) { install(j.g, j.names, d.out, d.index, d.count); this.stats.saved += j.n - d.count; this.stats.meshes++; }
+    } catch (e) { console.error('weld install failed', e); }
+    for (const r of this.waiters.splice(0)) r();
+    if (!this.jobs.size && this.idle) { const f = this.idle; this.idle = null; f(); }
+  }
+  // every queued geometry welded and in place; then the workers stop
+  async finish() {
+    if (this.jobs.size) await new Promise(r => { this.idle = r; });
+    for (const w of this.workers) w.terminate();
+    this.workers = [];
+    return this.stats;
+  }
 }
 
 // every static landmark mesh (animated ones keep their data in userData, e.g. Grasp's fins: left alone)

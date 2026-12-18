@@ -23,6 +23,17 @@ export function countViews(root) {
   });
   root.traverse(o => { note(o.instanceMatrix); note(o.instanceColor); });
 }
+// count one subtree's views on top of what is counted (main.js: a landmark the moment it is built, so the weld workers'
+// results can hand back its unwelded arrays during loading; countViews later recounts the whole scene)
+export function noteViews(root) {
+  const geos = new Set();
+  root.traverse(o => {
+    const g = o.geometry; if (!g || geos.has(g)) return; geos.add(g);
+    for (const a of Object.values(g.attributes)) note(a);
+    note(g.index);
+    for (const list of Object.values(g.morphAttributes || {})) for (const a of list) note(a);
+  });
+}
 function note(a) {
   const arr = a && (a.isInterleavedBufferAttribute ? a.data.array : a.array), B = arr && arr.buffer;
   if (B) views.set(B, (views.get(B) || 0) + 1);

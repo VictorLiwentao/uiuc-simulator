@@ -358,13 +358,17 @@ function tagWindowGeometry(geo) {
   }
   for (let t = 0; t < nt; t++) { join(V(3 * t), V(3 * t + 1)); join(V(3 * t), V(3 * t + 2)); }
   // panes: area, bounds and main plane of each connected piece
-  const isl = new Map(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+  const isl = new Map(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), d = new THREE.Vector3();
+  // (plain arrays read directly: getY / fromBufferAttribute per vertex, and a new vector per triangle, were most of the
+  // cost of tagging at load; same numbers)
+  const pa = !P.isInterleavedBufferAttribute && P.itemSize === 3 && !P.normalized ? P.array : null;
+  const at = (v, i) => pa ? v.set(pa[i * 3], pa[i * 3 + 1], pa[i * 3 + 2]) : v.fromBufferAttribute(P, i);
   let y0 = Infinity;
-  for (let i = 0; i < nv; i++) y0 = Math.min(y0, P.getY(i));
+  if (pa) for (let i = 0; i < nv; i++) { const y = pa[i * 3 + 1]; if (y < y0) y0 = y; } else for (let i = 0; i < nv; i++) y0 = Math.min(y0, P.getY(i));
   const tris = [];
   for (let t = 0; t < nt; t++) {
-    a.fromBufferAttribute(P, V(3 * t)); b.fromBufferAttribute(P, V(3 * t + 1)); c.fromBufferAttribute(P, V(3 * t + 2));
-    n.subVectors(b, a).cross(c.clone().sub(a)); const A = n.length() / 2; if (A < 1e-7) continue; n.divideScalar(2 * A);
+    at(a, V(3 * t)); at(b, V(3 * t + 1)); at(c, V(3 * t + 2));
+    n.subVectors(b, a).cross(d.subVectors(c, a)); const A = n.length() / 2; if (A < 1e-7) continue; n.divideScalar(2 * A);
     const r = find(V(3 * t));
     let I = isl.get(r);
     if (!I) isl.set(r, I = { A: 0, best: 0, n: new THREE.Vector3(), box: new THREE.Box3(), flat: 0, id: -1, y0: 0, y1: 1 });
@@ -385,11 +389,13 @@ function tagWindowGeometry(geo) {
   const panes = [...isl.values()].filter(I => I.kind === 'pane');
   const up = panes.map((_, i) => i), f2 = (i) => { while (up[i] !== i) { up[i] = up[up[i]]; i = up[i]; } return i; };
   const grid = new Map(), C = 2, ctr = new THREE.Vector3();
-  panes.forEach((I, i) => { I.box.getCenter(ctr); const k = Math.floor(ctr.x / C) + ',' + Math.floor(ctr.y / C) + ',' + Math.floor(ctr.z / C); (grid.get(k) || grid.set(k, []).get(k)).push(i); I.c = ctr.clone(); });
+  // (numeric cell keys: x and z within +-8 km, y within -128..382 m; string keys were the slowest part of tagging)
+  const key = (gx, gy, gz) => ((gx + 4096) * 8192 + (gz + 4096)) * 256 + (gy + 64);
+  panes.forEach((I, i) => { I.box.getCenter(ctr); const k = key(Math.floor(ctr.x / C), Math.floor(ctr.y / C), Math.floor(ctr.z / C)); (grid.get(k) || grid.set(k, []).get(k)).push(i); I.c = ctr.clone(); });
   panes.forEach((I, i) => {
     const gx = Math.floor(I.c.x / C), gy = Math.floor(I.c.y / C), gz = Math.floor(I.c.z / C);
     for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
-      for (const j of grid.get((gx + dx) + ',' + (gy + dy) + ',' + (gz + dz)) || []) {
+      for (const j of grid.get(key(gx + dx, gy + dy, gz + dz)) || []) {
         if (j <= i) continue; const J = panes[j];
         if (Math.abs(I.n.dot(J.n)) < 0.95 || Math.abs(I.n.dot(b.subVectors(J.c, I.c))) > 0.15) continue;
         const gap = Math.max(I.box.min.x - J.box.max.x, J.box.min.x - I.box.max.x, I.box.min.y - J.box.max.y, J.box.min.y - I.box.max.y, I.box.min.z - J.box.max.z, J.box.min.z - I.box.max.z);
@@ -415,7 +421,7 @@ function tagWindowGeometry(geo) {
   const out = new Float32Array(nv * 3).fill(-1), room = FQ >= 1 ? new Float32Array(nv * 4) : null;
   for (let i = 0; i < nv; i++) {
     const I = isl.get(find(i)); if (!I || I.id < 0) { out[3 * i + 1] = 0; out[3 * i + 2] = 0; continue; }
-    out[3 * i] = I.id; out[3 * i + 1] = I.id > 0 ? Math.min(1, Math.max(0, (P.getY(i) - I.y0) / Math.max(0.05, I.y1 - I.y0))) : 0;
+    out[3 * i] = I.id; out[3 * i + 1] = I.id > 0 ? Math.min(1, Math.max(0, ((pa ? pa[i * 3 + 1] : P.getY(i)) - I.y0) / Math.max(0.05, I.y1 - I.y0))) : 0;
     out[3 * i + 2] = I.id > 0 ? I.hw : 0;
     if (I.id > 0 && room) room.set(I.room, 4 * i);
   }

@@ -152,8 +152,10 @@ function splitMesh(THREE, o) {
   if (!g0.boundingSphere) g0.computeBoundingSphere();
   if (g0.boundingSphere.radius < SPLIT_R) return null;
   const g = g0.index ? g0.toNonIndexed() : g0, P = g.attributes.position, nt = P.count / 3;
+  const pa = !P.isInterleavedBufferAttribute && P.itemSize === 3 && !P.normalized ? P.array : null;   // (read directly: same numbers, ~3x faster)
+  const X = pa ? (i) => pa[i * 3] : (i) => P.getX(i), Z = pa ? (i) => pa[i * 3 + 2] : (i) => P.getZ(i);
   const cells = cellsOf(nt, t => {
-    const x = (P.getX(t * 3) + P.getX(t * 3 + 1) + P.getX(t * 3 + 2)) / 3, z = (P.getZ(t * 3) + P.getZ(t * 3 + 1) + P.getZ(t * 3 + 2)) / 3;
+    const x = (X(t * 3) + X(t * 3 + 1) + X(t * 3 + 2)) / 3, z = (Z(t * 3) + Z(t * 3 + 1) + Z(t * 3 + 2)) / 3;
     return (Math.floor(x / CELL) + 512) * 1024 + Math.floor(z / CELL) + 512;   // numeric cell key (no strings per triangle)
   });
   if (cells.size < 2) return null;
@@ -264,6 +266,7 @@ export async function buildLandmarks(ctx) {
       // repack this module's vertices before the next is built (pack.js); a failure must not drop the landmark
       if (ctx.pack) try { ctx.pack(res.object); } catch (e) { console.error('landmark pack failed', m.meta.name, e); }
       if (tr) { tr.stop(); out.freed = (out.freed || 0) + tr.free(res.object); out.freedN = freedN; }
+      if (ctx.onBuilt) try { await ctx.onBuilt(res.object); } catch (e) { console.error('landmark onBuilt failed', m.meta.name, e); }
       out.list.push({ meta: m.meta, ...res, ms: performance.now() - t0 });
       if (res.interact) out.interact.push(...res.interact);
       if (res.update) out.updaters.push(res.update);

@@ -38,10 +38,10 @@ import { Lamps } from './lamps.js';
 import { installTerrainShaders, Terrain } from './terrain.js';
 import { buildLandmarks, preload as preloadLandmarks } from './landmarks/index.js';
 import { tagWindows } from './materials.js';
-import { weldLandmarks, weldGeometry } from './weld.js';
+import { WeldPool } from './weld.js';
 import { planPack, packObject, checkPacked, packColors } from './pack.js';
 import { poolMeshes } from './pool.js';
-import { countViews } from './retire.js';
+import { countViews, noteViews } from './retire.js';
 import { nudgeCollector } from './gcnudge.js';
 import { Interiors } from './interiors/index.js';
 import { Title } from './title.js';
@@ -208,10 +208,27 @@ async function boot() {
   setLoad(0.9, 'Setting out benches and lamps…'); await yieldFrame();
   const props = buildProps(world, scene, quality, collision);
   setLoad(0.92, 'Carving the landmarks…'); await yieldFrame();
+  // Welding (weld.js) runs in background threads while the landmarks are built: the plain city and the paving now, each
+  // landmark the moment it is built (after its windows are tagged, as the weld keeps every attribute). Same result as
+  // welding them one after another afterwards; ?noweldworker welds on this thread, ?noweld not at all.
+  const weldPool = params.has('noweld') ? null : new WeldPool(params.has('noweldworker') ? 0 : Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 1)));
+  if (weldPool) {
+    for (const m of buildings.group.children) if (m.isMesh && !m.isInstancedMesh) { noteViews(m); await weldPool.submit(m.geometry); }
+    if (ground.paved) { noteViews(ground.paved); await weldPool.submit(ground.paved.geometry); }
+  }
+  const weldBuilt = async (obj) => {
+    tagWindows(obj);   // which glass is a window (materials.js)
+    if (!weldPool) return;
+    noteViews(obj);
+    // every static landmark mesh (animated ones keep their data in userData, e.g. Grasp's fins: left alone)
+    const geos = [];
+    obj.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !(o.userData && Object.keys(o.userData).length)) geos.push(o.geometry); });
+    for (const g of geos) await weldPool.submit(g);
+  };
   // each module's vertices are repacked as soon as it is built (pack.js): unread uvs dropped, normals in 4 bytes. The
   // same picture from far fewer GPU bytes, which phones need. ?nopack turns it off.
   const PACK = !params.has('nopack');
-  const landmarks = await buildLandmarks({ THREE, scene, world, buildings, collision, U, pack: PACK ? (obj) => packObject(obj, planPack([{ object: obj }])) : null, onProgress: (f) => setLoad(0.92 + f * 0.05, `Carving the landmarks… ${Math.round(f * 100)}%`) });
+  const landmarks = await buildLandmarks({ THREE, scene, world, buildings, collision, U, pack: PACK ? (obj) => packObject(obj, planPack([{ object: obj }])) : null, onBuilt: weldBuilt, onProgress: (f) => setLoad(0.92 + f * 0.05, `Carving the landmarks… ${Math.round(f * 100)}%`) });
   if (world._lmTrees) trees.addExtra(world._lmTrees);
   if (PACK) try { checkPacked([scene]); } catch (e) { console.error('pack check failed', e); }
   setLoad(0.97, 'Lighting the windows…'); await yieldFrame();
@@ -220,13 +237,8 @@ async function boot() {
   let tSlice = performance.now();
   const breathe = async () => { if (performance.now() - tSlice > 80) { await yieldFrame(); tSlice = performance.now(); } };
   countViews(scene);   // which buffers welding and repacking may hand back (retire.js)
-  for (const l of landmarks.list) { tagWindows(l.object); await breathe(); }
-  if (!params.has('noweld')) {
-    landmarks.weld = { meshes: 0, verts: 0, saved: 0, ms: 0 };
-    for (const l of landmarks.list) { const w = weldLandmarks([l]); for (const k in w) landmarks.weld[k] += w[k]; await breathe(); }
-    for (const m of buildings.group.children) if (m.isMesh && !m.isInstancedMesh) landmarks.weld.saved += weldGeometry(m.geometry);
-    if (ground.paved) landmarks.weld.saved += weldGeometry(ground.paved.geometry);
-  }
+  for (const l of landmarks.list) { tagWindows(l.object); await breathe(); }   // (each was tagged as it was built: a no-op)
+  if (weldPool) { const t0 = performance.now(); landmarks.weld = await weldPool.finish(); landmarks.weld.wait = Math.round(performance.now() - t0); }
 
   const input = new Input(canvas);
   const player = new Player(scene, collision);
