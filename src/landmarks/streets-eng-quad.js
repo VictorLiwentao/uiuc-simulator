@@ -295,7 +295,7 @@ export function build(kit) {
       const px = CX + Math.cos(a) * 7.6, pz = CZ + Math.sin(a) * 7.6;
       box(L.stone, 1.3, 0.55, 1.3, px, 0, pz, 0, LIME);
       box(L.stone, 1.4, 0.07, 1.4, px, 0.55, pz, 0, LIME2);
-      box(L.stone, 1.12, 0.02, 1.12, px, 0.6, pz, 0, SOIL);
+      box(L.stone, 1.12, 0.04, 1.12, px, 0.6, pz, 0, SOIL);   // mounded 2 cm over the cap
       kit.shrub(px, 0.6, pz, 0.85, 1.05, [0.85, 0.95, 0.85]);
       kit.collideBox(px, pz, 1.4, 1.4, 0, 0.62);
       mine.push([px, pz, 0.9]);
@@ -327,7 +327,7 @@ export function build(kit) {
     // planters at the porch foot (east side only: Grainger Bob sits on the west)
     {
       const px = GX + 5.2, pz = zP + 0.4;
-      box(L.stone, 1.2, 0.5, 1.2, px, 0, pz, 0, LIME); box(L.stone, 1.3, 0.06, 1.3, px, 0.5, pz, 0, LIME2); box(L.stone, 1.05, 0.02, 1.05, px, 0.54, pz, 0, SOIL);
+      box(L.stone, 1.2, 0.5, 1.2, px, 0, pz, 0, LIME); box(L.stone, 1.3, 0.06, 1.3, px, 0.5, pz, 0, LIME2); box(L.stone, 1.05, 0.04, 1.05, px, 0.54, pz, 0, SOIL);
       kit.shrub(px, 0.55, pz, 0.8, 1.0, [1.0, 1.05, 0.9]); kit.collideBox(px, pz, 1.3, 1.3, 0, 0.6); mine.push([px, pz, 0.8]);
     }
     furniture.bins(GX + 7.0, zW + 2.6, 0);

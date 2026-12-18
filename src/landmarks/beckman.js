@@ -320,7 +320,7 @@ export function build(kit) {
     // corbelled stepped top, each step capped by a stone course
     for (let k = 1; k <= 4; k++) {
       const y0 = TTOP + 0.62 * (k - 1), rr = kit.offset(r, -0.42 * k + 0.1);
-      add('brick', kit.extrude(rr, y0, y0 + 0.62));
+      add('brick', kit.extrude(rr, y0, y0 + 0.6));   // under the coping's top (flush, the two fought across the whole roof)
       add('stone', kit.extrude(kit.offset(rr, 0.06), y0 + 0.47, y0 + 0.62));
     }
     // green glass pyramid

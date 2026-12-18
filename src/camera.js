@@ -4,8 +4,19 @@
 // Gadgets (the Illini Suit, the cannon) steer its feel through ext: extra distance and field of view with speed, a pitch
 // bias, how eagerly it swings behind you, a shake, or a full override (the cannon's cinematic shots).
 import * as THREE from 'three';
+import { Collision } from './collision.js';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+// distance from (x, z) to the nearest edge of a ring
+function ringDist(x, z, r) {
+  let d2 = Infinity;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const ax = r[j][0], az = r[j][1], dx = r[i][0] - ax, dz = r[i][1] - az, L = dx * dx + dz * dz;
+    let t = L > 0 ? ((x - ax) * dx + (z - az) * dz) / L : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const ex = ax + dx * t - x, ez = az + dz * t - z, e = ex * ex + ez * ez; if (e < d2) d2 = e;
+  }
+  return Math.sqrt(d2);
+}
 
 export class CameraRig {
   constructor(camera, collision) {
@@ -14,6 +25,43 @@ export class CameraRig {
     this.fovBase = 55; this.fovKick = 0; this.mode = 'follow'; this.pitchBias = 0; this.extra = 0; this.headUp = 1.6;
     this.tmp = new THREE.Vector3(); this.look = new THREE.Vector3(); this.headS = new THREE.Vector3(); this.hasHead = false;
     this.follow = localStorage.getItem('uiuc.follow') !== '0';
+    this.near0 = camera.near;
+  }
+  // Clear space round the camera: down to the ground or the roof under it, and across to the nearest footprint that
+  // rises past its height (0 inside one). Capped at the 20 m the collision grid looks round.
+  clearance(x, y, z) {
+    const C = this.collision;
+    let best = Math.min(20, y - Math.max(this.groundY || 0, this.groundAt ? this.groundAt(x, z) : 0, C.floorAt(x, z, y)[0]));
+    C.near(x, z, (p) => {
+      if (best <= 0) return;
+      if ((p.rec && p.rec.hf ? p.rec.top : p.h) < y - 0.5) return;   // under the camera: floorAt has it
+      if (x < p.minx - best || x > p.maxx + best || z < p.minz - best || z > p.maxz + best) return;
+      if (Collision.pip(x, z, p.outer) && !p.holes.some(h => Collision.pip(x, z, h))) { best = 0; return; }
+      best = Math.min(best, ringDist(x, z, p.outer)); for (const h of p.holes) best = Math.min(best, ringDist(x, z, h));
+    });
+    return Math.max(0, best);
+  }
+  // The near plane goes as far out as that clearance allows (and short of the player), so the depth buffer keeps more
+  // of its precision for the distance: layers a centimetre apart on far buildings (glass on its frame, trim on a
+  // wall) stop shimmering about 1.5x further out on foot and 2.4x in the air. Back to 0.25 m by walls, indoors and in
+  // the tunnels, and for scripted shots.
+  setNear(n) {
+    n = Math.max(this.near0, n);
+    if (Math.abs(n - this.cam.near) > this.cam.near * 0.03) { this.cam.near = n; this.cam.updateProjectionMatrix(); }
+  }
+  // just before drawing: if anything moved the camera after the rig placed it (a scripted shot, the title orbit, the
+  // dressing-room view, the bell-tower view), the near plane goes back to the default for that frame
+  guardNear() {
+    if (this.cam.near === this.near0) return;
+    const p = this.cam.position, q = this._nearAt;
+    if (!q || Math.abs(p.x - q.x) + Math.abs(p.y - q.y) + Math.abs(p.z - q.z) > 0.01) this.setNear(this.near0);
+  }
+  fitNear(toHead) {
+    if (this.maxDist) { this.setNear(this.near0); return; }
+    const p = this.cam.position, cl = this.clearance(p.x, p.y, p.z);
+    (this._nearAt || (this._nearAt = new THREE.Vector3())).copy(p);
+    const air = Math.max(0, p.y - Math.max(this.groundY || 0, this.groundAt ? this.groundAt(p.x, p.z) : 0));   // (high over the ground the reach grows: nothing walks past up there)
+    this.setNear(Math.min(cl * 0.45, toHead - 0.6, 0.6 + 0.9 * smooth(5, 14, air)));
   }
   update(dt, input, player, sprinting) {
     const X = this.ext;
@@ -21,6 +69,7 @@ export class CameraRig {
       const o = X.override; this.cam.position.copy(o.pos); this.cam.lookAt(o.look);
       if (X.shake > 0) this.cam.position.add(this.tmp.set((Math.random() - 0.5) * X.shake, (Math.random() - 0.5) * X.shake, (Math.random() - 0.5) * X.shake));
       if (Math.abs(this.cam.fov - o.fov) > 0.01) { this.cam.fov = o.fov; this.cam.updateProjectionMatrix(); }
+      this.setNear(this.near0);
       this.hasHead = false; this.cur = this.targetDist;
       return;
     }
@@ -79,5 +128,6 @@ export class CameraRig {
     this.fovKick += (kick - this.fovKick) * Math.min(1, dt * 3);
     const fov = base + this.fovKick;
     if (Math.abs(this.cam.fov - fov) > 0.01) { this.cam.fov = fov; this.cam.updateProjectionMatrix(); }
+    this.fitNear(c);
   }
 }

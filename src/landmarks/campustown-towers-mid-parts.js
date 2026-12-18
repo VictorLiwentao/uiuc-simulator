@@ -267,8 +267,9 @@ export function makeBlocks(kit, F) {
       const x = bb.x0 + (bb.x1 - bb.x0) * X.h(seed, t, 3), z = bb.z0 + (bb.z1 - bb.z0) * X.h(seed, t, 4), w = 1.6 + X.h(seed, t, 5) * 1.6, d = 1.2 + X.h(seed, t, 6) * 1.0;
       if (!okAt(x, z, w, d)) continue;
       if (info.pent && Math.hypot(x - info.pent[0], z - info.pent[1]) < 6) continue;
-      F.boxr(S(i % 3 === 2 ? '#a9aaa6' : '#c3c4c0'), x, z, w, d, ry - 0.1, ry + 1.1 + X.h(seed, t, 7) * 0.5);
-      F.boxr(S('#6d6f70'), x + w * 0.2, z, w * 0.35, d * 0.6, ry + 1.1, ry + 1.35);
+      const uy = ry + 1.1 + X.h(seed, t, 7) * 0.5;   // the fan housing sits on the unit's own top (it once shared it)
+      F.boxr(S(i % 3 === 2 ? '#a9aaa6' : '#c3c4c0'), x, z, w, d, ry - 0.1, uy);
+      F.boxr(S('#6d6f70'), x + w * 0.2, z, w * 0.35, d * 0.6, uy, uy + 0.25);
       i++;
     }
     return info;

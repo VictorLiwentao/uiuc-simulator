@@ -156,7 +156,7 @@ export function build(kit) {
       if (onCut(e) || e.L < 2) continue;
       const glaze = e.nz > 0.7 && e.L > 5;
       if (glaze) X.opening(e.fr, 0, e.L, 0, 5.0, 0.4, e.L - 0.4, 0.35, 3.9, S('#3f4246'), S('#26282b'), 0.25, { mull: Math.max(1, Math.round(e.L / 1.7) - 1), transom: 3.1 });
-      else F.fq(S('#3f4246'), e.fr, 0, e.L, 0, 5.0);
+      else F.fq(S('#3f4246'), e.fr, 0, e.L, 0, 5.0, -0.02);   // 2 cm over the wall strips behind it
     }
     // the silver crown over the glazed south-west corner and the east end
     F.boxr(silver, -677.5, -615.5, 13, 9, f.h - 1.7, f.h + 3.2);

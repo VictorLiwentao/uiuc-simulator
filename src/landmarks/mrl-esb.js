@@ -270,7 +270,7 @@ export function build(kit) {
     S.col = o.band || K.band; const b = 0.14;
     bx(S, x0 - 0.08, x1 + 0.08, y1 - 0.28, y1, z0 - 0.08, z0 + b); bx(S, x0 - 0.08, x1 + 0.08, y1 - 0.28, y1, z1 - b, z1 + 0.08);
     bx(S, x0 - 0.08, x0 + b, y1 - 0.28, y1, z0 + b, z1 - b); bx(S, x1 - b, x1 + 0.08, y1 - 0.28, y1, z0 + b, z1 - b);
-    S.col = '#4a4d4e'; bx(S, x0 + b, x1 - b, y1 - 0.34, y1 - 0.28, z0 + b, z1 - b);
+    S.col = '#4a4d4e'; bx(S, x0 + b, x1 - b, y1 - 0.34, y1 - 0.26, z0 + b, z1 - b);   // 2 cm over the screen's own top
     for (let x = x0 + 2.5; x < x1 - 2; x += 4.5) for (let z = z0 + 2.5; z < z1 - 2; z += 5) fan(x, z, y1 - 0.28, 0.7);
   }
   function fan(x, z, y, r = 0.55) {
@@ -351,7 +351,7 @@ export function build(kit) {
       },
     });
     // three storeys along Goodwin (as the photos show), the four-storey laboratory block behind
-    const bands = (fl) => [[-0.3, 0.45, 0.05], ...fl.map(f => [f + 0.6, f + 0.9, 0.06])];
+    const bands = (fl) => [[-0.3, 0.45, 0.05], ...fl.map(f => [f + 0.6, f + 0.88, 0.06])];   // the band's top 2 cm under the sills above it
     buildParts([
       { name: 'front', poly: [[-27.75, -21.56], [-14, -21.6], [-14, 21.45], [-28.16, 21.44]], H: 13.2, roof: 12.5, col: R.mrl, style: mrl, bands: bands([4.6, 8.6]) },
       { name: 'lab', poly: [[-14, -21.6], [28.06, -21.74], [28.35, 21.47], [-14, 21.45]], H, roof: 16.8, col: R.mrl, style: mrl, bands: bands([4.6, 8.6, 12.6]) },
@@ -450,9 +450,9 @@ export function build(kit) {
     Mt.col = '#a3271d'; bx(Mt, -43.1, -42.75, 12.4, 12.75, 12.7, 12.76);   // the small red box high on the south face
     // tower: big perforated-metal mechanical screen with a white panel end (west) and a dark corner (east)
     screenBox(-44.2, -32.9, -13.0, 11.0, 18.6, 22.7);
-    Cn.col = K.white; bx(Cn, -47.7, -44.2, 18.6, 22.5, -13.0, 11.0);
+    Cn.col = K.white; bx(Cn, -47.7, -44.18, 18.6, 22.5, -13.0, 11.0);   // ends 2 cm inside the screen, off the plane of its ribs
     Cn.col = '#bfc2c2'; for (let z = -12.0; z < 10.5; z += 1.0) bx(Cn, -47.75, -47.7, 18.6, 22.5, z - 0.03, z + 0.03);
-    Cn.col = '#4c5052'; bx(Cn, -32.9, -32.2, 18.6, 22.7, -13.0, 11.0);
+    Cn.col = '#4c5052'; bx(Cn, -32.92, -32.2, 18.58, 22.74, -13.0, 11.0);   // 4 cm over the rail that runs into it; its foot 2 cm under the screen's
     // lower wings: fans, air handlers, duct runs, an elevator penthouse
     ahu(8, 20, -4.5, 2.5, 15.9, 2.2); ahu(44, 52, -14, -8, 15.9, 2.0); ahu(-10, -3, -16, -11, 15.9, 1.8);
     Mt.col = K.duct; beam(Mt, [7, 17.0, -1], [-11, 17.0, -1], 0.9, 0.9); beam(Mt, [21, 17.0, -1], [41, 17.0, -1], 0.9, 0.9);
@@ -522,7 +522,7 @@ export function build(kit) {
     for (const z of [-8, -1.5, 5]) {
       Mt.col = K.chiller; bx(Mt, 8, 22, 15.7, 17.9, z, z + 2.6);
       Mt.col = K.fan; for (let x = 9.6; x < 21.5; x += 2.4) cyl(Mt, 0.95, 0.95, 0.18, x, 17.9, z + 1.3, 14);
-      Mt.col = K.cap; bx(Mt, 8.1, 21.9, 15.7, 16.3, z - 0.02, z + 2.62);
+      Mt.col = K.cap; bx(Mt, 8.1, 21.9, 15.72, 16.3, z - 0.02, z + 2.62);
     }
     Mt.col = K.duct; beam(Mt, [6, 16.4, 9.5], [24, 16.4, 9.5], 0.6, 0.6); beam(Mt, [6, 16.4, 11], [24, 16.4, 11], 0.6, 0.6);
     ahu(-24, -15, -9, -4, 14.5, 2.2); ahu(-12, -5, 6, 12, 14.5, 1.8);

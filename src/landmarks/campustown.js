@@ -114,7 +114,7 @@ export function build(kit) {
   function win(fr, u0, u1, y0, y1, o = {}) {
     const f = o.frame ?? 0.06, dep = o.dep ?? 0;
     if (f > 0) fq(Mt, o.fcol || '#2b2e31', fr, u0 - f, u1 + f, y0 - f, y1 + f, dep - 0.02);
-    fq(Gl, gcol(wk++, o.glass, o.plain), fr, u0, u1, y0, y1, dep - 0.035);
+    fq(Gl, gcol(wk++, o.glass, o.plain), fr, u0, u1, y0, y1, dep - 0.045);   // 2.5 cm over the frame plate (1.5 cm fought from ~150 m)
     if (o.mull) fb(Mt, o.fcol || '#2b2e31', fr, (u0 + u1) / 2 - 0.03, (u0 + u1) / 2 + 0.03, y0, y1, dep - 0.08, dep - 0.035, 'flr');
     if (o.sill) fb(Sm, o.sill, fr, u0 - 0.06, u1 + 0.06, y0 - 0.1, y0, dep - 0.14, dep, 'ftlr');
   }
@@ -639,7 +639,7 @@ export function build(kit) {
         // the stair slot of glass up the far pavilion
         for (let k = 0; k < nU + 1; k++) { const y0 = k === 0 ? F2 + 0.85 : F2 + 0.75 + (k - 1) * hU + hU * 0 + k * 0; const yy = F2 + 0.75 + k * hU; if (yy + hU > TW - 0.5) break; fq(Gl, gcol(wk++, '#33424c'), fr, L - pav / 2 - 0.9, L - pav / 2 + 0.9, yy + 0.15, yy + hU - 0.15, -0.33); }
         fb(Mt, '#e9e6de', fr, L - pav / 2 - 0.04, L - pav / 2 + 0.04, F2 + 0.75, TOP, -0.36, -0.3, 'f');
-        fb(Sm, CR, fr, -0.05, pav + 0.05, TW - 0.4, TW, -0.4, 0, 'ftb'); fb(Sm, CR, fr, L - pav - 0.05, L + 0.05, TW - 0.4, TW, -0.4, 0, 'ftb');
+        fb(Sm, CR, fr, -0.05, pav + 0.05, TW - 0.4, TW + 0.02, -0.4, 0, 'ftb'); fb(Sm, CR, fr, L - pav - 0.05, L + 0.05, TW - 0.4, TW + 0.02, -0.4, 0, 'ftb');   // capping 2 cm over the pavilions' tops
         if (west) { sign(fr, L - pav / 2 - 0.7, L - pav / 2 + 0.7, TOP - 9.5, TOP - 0.6, -0.33, 'towne', true); }
         if (green) sign(fr, 0.2, 1.4, TOP - 7.5, TOP - 0.4, -0.34, 'towne', true);
       }

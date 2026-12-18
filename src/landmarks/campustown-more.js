@@ -124,7 +124,7 @@ export function build(kit) {
       fq(Mt, fc, fr, u0 - f, u1 + f, y0 - f, y0, dep - 0.02); fq(Mt, fc, fr, u0 - f, u1 + f, y1, y1 + f, dep - 0.02);
       fq(Mt, fc, fr, u0 - f, u0, y0, y1, dep - 0.02); fq(Mt, fc, fr, u1, u1 + f, y0, y1, dep - 0.02);
     } else if (f > 0) fq(Mt, fc, fr, u0 - f, u1 + f, y0 - f, y1 + f, dep - 0.02);
-    fq(Gl, gcol(wk++, o.glass, o.plain), fr, u0, u1, y0, y1, dep - 0.035);
+    fq(Gl, gcol(wk++, o.glass, o.plain), fr, u0, u1, y0, y1, dep - 0.045);   // 2.5 cm over the frame plate
     if (o.mull) fb(Mt, o.fcol || '#2b2e31', fr, (u0 + u1) / 2 - 0.03, (u0 + u1) / 2 + 0.03, y0, y1, dep - 0.08, dep - 0.035, 'flr');
     if (o.tr) fb(Mt, o.fcol || '#2b2e31', fr, u0, u1, y1 - o.tr - 0.03, y1 - o.tr + 0.03, dep - 0.08, dep - 0.035, 'ftb');
     if (o.sill) fb(Sm, o.sill, fr, u0 - 0.08, u1 + 0.08, y0 - 0.12, y0, dep - 0.12, dep, 'ftlr');
@@ -655,7 +655,7 @@ export function build(kit) {
         // red pilaster strips running the full height on the street faces, grey panels at the ends
         if (street) {
           for (let b = 1; b < nb; b++) if (b % 2 === 1) fb(Sm, RED, fr, b * bw - 0.32, b * bw + 0.32, 0, TOP + 0.9, -0.22, 0, 'ftlr');
-          fq(Mt, GP, fr, 0, 0.9, B, TOP, -0.05); fq(Mt, GP, fr, L - 0.9, L, B, TOP, -0.05);
+          fq(Mt, GP, fr, 0, 0.9, B, TOP, -0.09); fq(Mt, GP, fr, L - 0.9, L, B, TOP, -0.09);   // in front of the end windows' frames (-0.05) and glass (-0.075)
         }
         if (wright) sign(fr, L - 12, L - 2, 3.6, 3.95, -0.12, 'smile');
       }

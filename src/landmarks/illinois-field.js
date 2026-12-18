@@ -176,8 +176,8 @@ export function drawDiamond(kit, H, Q) {
     H.bx(TR, C.conc, x0, x1, 0, 0.12, z0, z1);
     for (const k of ['N', 'S', 'E', 'W']) if (k !== face) { const [G, LG] = fr[k]; H.fbx(TR, C.conc, G, 0, LG, 0, 2.3, 0, 0.25); }
     H.fq(TR, '#2b2f33', F, 0.3, L - 0.3, 0.12, 2.0, D - 0.26);                 // the back wall inside
-    H.fbx(TR, C.navy, F, -0.1, L + 0.1, 2.0, 2.45, -0.15, D);                  // the roof slab and fascia
-    H.fbx(TR, '#5a5f63', F, -0.1, L + 0.1, 2.45, 2.5, -0.15, D);
+    H.fbx(TR, C.navy, F, -0.1, L + 0.1, 2.0, 2.45, -0.15, D + 0.03);           // the roof slab and fascia (3 cm past the back wall's face)
+    H.fbx(TR, '#5a5f63', F, -0.1, L + 0.1, 2.45, 2.5, -0.15, D + 0.03);
     H.fbx(MT, '#6f4a2c', F, 0.5, L - 0.5, 0.45, 0.5, D - 0.9, D - 0.3);       // the bench
     H.fbx(TR, C.navy, F, 0.4, L - 0.4, 0.95, 1.12, 0.1, 0.25);                 // the padded rail
     for (let u = 0.5; u < L; u += (L - 1) / Math.round((L - 1) / 2.5)) H.fbx(MT, C.black, F, u - 0.04, u + 0.04, 0.12, 2.0, 0.12, 0.2);

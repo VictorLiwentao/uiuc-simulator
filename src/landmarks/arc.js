@@ -196,7 +196,7 @@ export function build(kit) {
   mass(-693.6, 689.0, -654.4, 778.6, 14.0, clere(14.0));     // Gym 1 (five courts)
 
   // ---------------------------------------------------------------- the entrance towers either side of the glass
-  const TW = { x0: -764.9, x1: AX - 6.4, z0: 671.9, z1: 675.7, h: 15.2 };
+  const TW = { x0: -764.9, x1: AX - 6.4, z0: 671.87, z1: 675.7, h: 15.2 };   // 3 cm proud of the entrance frame (at 671.9 they fought)
   const TE = { x0: AX + 6.4, x1: -736.7, z0: 671.65, z1: 674.4, h: 12.8 };
   {
     // west tower: curtain-glass bay beside the vault, top windows, eyebrow canopies at two levels (photo)
@@ -212,7 +212,7 @@ export function build(kit) {
     flatPoly(C.roof2, [[TW.x0, TW.z0], [TW.x1, TW.z0], [TW.x1, TW.z1], [TW.x0, TW.z1]], TW.h - 0.5);
     // east tower: glass bay beside the vault, an eyebrow over it on two posts
     const N2 = frame(TE.x1, TE.z0, TE.x0, TE.z0, 0, -1), We = TE.x1 - TE.x0;
-    facade(N2, 0, TE.h, [{ u0: We - 3.3, u1: We - 0.15, y0: FL, y1: 9.0, ms: 1.05, tr: [FL + 3.0, 6.4], depth: 0.3 }, { u0: 0.9, u1: We - 4.4, y0: 5.6, y1: 8.2, ms: 0.95, sill: true }],
+    facade(N2, 0, TE.h, [{ u0: We - 3.3, u1: We - 0.15, y0: FL + 0.02, y1: 9.0, ms: 1.05, tr: [FL + 3.0, 6.4], depth: 0.3 }, { u0: 0.9, u1: We - 4.4, y0: 5.6, y1: 8.2, ms: 0.95, sill: true }],
       { brows: [{ u0: -0.2, u1: We + 0.3, y: 9.35, d: 2.6, posts: [0.5, We - 3.6], py: 0 }] });
     const E2 = frame(TE.x1, TE.z0, TE.x1, TE.z1, 1, 0);
     facade(E2, 0, TE.h, []);
@@ -233,13 +233,13 @@ export function build(kit) {
       tri(C.glass, [AX, YS1, z], [AX + RV * Math.cos(a), YS1 + RV * Math.sin(a), z], [AX + RV * Math.cos(b), YS1 + RV * Math.sin(b), z], [0, 0, -1]);
     }
     // the mullion grid (white), clipped to the arch; the white panel band over the doors
-    const fz = (xa, xb, ya, yb, M = C.mull) => quad(M, [xa, ya, zf], [xb, ya, zf], [xb, yb, zf], [xa, yb, zf], [0, 0, -1]);
+    const fz = (xa, xb, ya, yb, M = C.mull, dz = 0) => quad(M, [xa, ya, zf + dz], [xb, ya, zf + dz], [xb, yb, zf + dz], [xa, yb, zf + dz], [0, 0, -1]);
     for (let k = -4; k <= 4; k++) { const x = AX + k * 1.6, w = Math.abs(k) === 4 ? 0.18 : 0.07; fz(x - w, x + w, FL, arcY(x - AX, RV, YS1) - 0.05); }
     for (const y of [FL + 3.05, FL + 4.15, 7.9, 10.6, YS1, 15.6, 17.6, 19.1]) {
       const hw = y <= YS1 ? RV : Math.sqrt(Math.max(0, RV * RV - (y - YS1) ** 2)); if (hw < 0.4) continue;
       fz(AX - hw, AX + hw, y - 0.06, y + 0.06);
     }
-    fz(AX - RV, AX + RV, FL + 3.05, FL + 4.15, C.whiteU);
+    fz(AX - RV, AX + RV, FL + 3.05, FL + 4.15, C.whiteU, -0.012);   // the white band 12 mm in front of the mullions it crosses
     // the doors: two pairs of dark-framed glass doors in the middle, a vestibule behind
     for (const xc of [AX - 1.6, AX + 1.6]) {
       fz(xc - 1.5, xc + 1.5, FL, FL + 0.08, C.mullD); fz(xc - 1.5, xc - 1.42, FL, FL + 2.7, C.mullD); fz(xc + 1.42, xc + 1.5, FL, FL + 2.7, C.mullD);
@@ -517,7 +517,7 @@ export function build(kit) {
       bx(C.mech, x - w / 2, x + w / 2, y, y + h, z - d / 2, z + d / 2);
       bx(C.mechD, x - w / 2 + 0.1, x + w / 2 - 0.1, y + h, y + h + 0.05, z - d / 2 + 0.1, z + d / 2 - 0.1);
       for (let k = 0; k < fans; k++) cyl(C.mechD, 0.5, 0.5, y + h, y + h + 0.25, x - w / 2 + (k + 0.5) * w / fans, z, 12);
-      bx(C.mechD, x - w / 2 - 0.1, x + w / 2 + 0.1, y, y + 0.2, z - d / 2 - 0.1, z + d / 2 + 0.1);
+      bx(C.mechD, x - w / 2 - 0.1, x + w / 2 + 0.1, y - 0.02, y + 0.2, z - d / 2 - 0.1, z + d / 2 + 0.1);
     };
     const yr = HL - 0.5;
     for (const [x, z] of [[-790, 721], [-775, 721], [-722, 700], [-708, 700], [-722, 714], [-738, 772.6], [-783, 772.0], [-842, 790 - 20]]) unit(x, z, yr, 4.2, 2.2, 1.8);

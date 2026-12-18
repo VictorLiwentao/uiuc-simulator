@@ -263,7 +263,7 @@ export function build(kit) {
     // stoop and entry walk on the street face
     if (s.ent !== 'none') {
       H.slab(TR, C.conc, se.F, entU - 1.3, entU + 1.3, 0, 0.16, -1.5, 0);
-      if (s.ent === 'stair' || s.stoopH) { const sh = s.stoopH || 0.45; H.slab(TR, C.conc, se.F, entU - 1.1, entU + 1.1, 0, sh, -1.2, 0); }
+      if (s.ent === 'stair' || s.stoopH) { const sh = s.stoopH || 0.45; H.slab(TR, C.conc, se.F, entU - 1.1, entU + 1.1, 0, sh + 0.02, -1.2, 0); }   // (a hair over the landing it may share a height with)
       entryWalk(se, entU, streetDist(se) - 4);
     }
     const F = se.F, dy = Y[1] - 2.55;
@@ -405,7 +405,7 @@ export function build(kit) {
         // panel joints on the top storey and the stair bays (one line a storey)
         for (let k = 0; k < rows[0].length; k++) {
           const c = rows[n - 1][k]; if (c.p === 'st') continue;
-          H.fq(TR, '#8f979a', F, c.u0, c.u1, Y[n - 1] + 1.55, Y[n - 1] + 1.6, -0.005);
+          H.fq(TR, '#8f979a', F, c.u0, c.u1, Y[n - 1] + 1.55, Y[n - 1] + 1.6, -0.015);
         }
       },
     });
@@ -601,7 +601,7 @@ export function build(kit) {
         }
         return { p: red ? 'rb' : 'ck', t: red ? 'w2' : 'w', w: red ? 1.8 : 1.15 };
       },
-      onEdge(e, F, L) { H.slab(MT, '#2d2f32', F, -0.1, L + 0.1, top - 0.1, top + 0.12, -0.15, 0.3); H.slab(TR, '#77787a', F, -0.04, L + 0.04, Y[1] - 0.25, Y[1] + 0.05, -0.1, 0); },
+      onEdge(e, F, L) { H.slab(MT, '#2d2f32', F, -0.1, L + 0.1, top - 0.1, top + 0.14, -0.15, 0.3); H.slab(TR, '#77787a', F, -0.04, L + 0.04, Y[1] - 0.25, Y[1] + 0.05, -0.1, 0); },
     });
     T.roofClutter(ring, Y[n] + 0.12, 3, rnd);
     built.add(id);
@@ -1013,7 +1013,7 @@ export function build(kit) {
     h: 4.8, par: 0.9, p0: 'bk', paints: { bk: [BR, '#c9a57c'], tn: [TR, '#cbbd9f'] }, band: [TR, '#cbbd9f', 0.9, 0.1],
     cell: (fl, e, k, nb, ctx) => (facing(e, 'W') && k === Math.floor(nb / 2) ? { p: 'bk', t: 'd', w: 3.0, name: 'ImpactLife' } : { p: 'bk', t: k % 3 === 1 ? 'n' : 'w', w: 1.5, sill: 1.7, head: 1.6 }),
     storeOpt: { frame: '#2b2e31', glass: '#2a3943', canopy: '#1f4f8f', signC: '#ffffff' },
-    onEdge: (e, F, L) => { H.slab(BR, '#8e3c2c', F, -0.04, L + 0.04, 0, 1.55, -0.04, 0); H.slab(BR, '#8e3c2c', F, -0.04, L + 0.04, 4.55, 4.85, -0.04, 0); if (facing(e, 'W') || facing(e, 'N')) H.slab(MT, '#1f4f8f', F, L * 0.3, L * 0.7, 5.0, 5.6, -0.1, 0); },
+    onEdge: (e, F, L) => { H.slab(BR, '#8e3c2c', F, -0.04, L + 0.04, 0, 1.55, -0.04, 0); H.slab(BR, '#8e3c2c', F, -0.04, L + 0.04, 4.55, 4.85, -0.04, 0); if (facing(e, 'W') || facing(e, 'N')) H.slab(MT, '#1f4f8f', F, L * 0.3, L * 0.7, 5.0, 5.6, -0.12, 0); },   // the sign 2 cm proud of the band
   }));
   safe('Perkins', () => {
     const s = simple('w238267977', {

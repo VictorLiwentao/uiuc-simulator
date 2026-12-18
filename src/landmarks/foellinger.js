@@ -452,7 +452,7 @@ export function build(kit) {
   }
   for (const s of [-1, 1]) for (const z of [170.5, 176.5]) for (const [y0, y1] of [[2.4, 4.8], [8.0, 10.4]]) framedWindow(X(s * 14.75), z, s, 0, 1.5, y0, y1);
   for (const u of [-9, -3, 3, 9]) framedWindow(X(u), 180.8, 0, 1, 1.5, 8.0, 10.4);
-  G.push(box(3.2, 3.2, 0.1, 0, 0, 180.85)); S.push(box(3.8, 0.4, 0.2, 0, 3.2, 180.9));
+  G.push(box(3.2, 3.2, 0.1, 0, 0, 180.87));   // 2 cm proud of the rear wall's face (flush, it flashed) S.push(box(3.8, 0.4, 0.2, 0, 3.2, 180.9));
 
   // ---------------------------------------------------------------- materials and meshes
   const brick = kit.material({ color: '#84452f', kind: 0, top: '#8c4b36', y0: 0, y1: 16 });

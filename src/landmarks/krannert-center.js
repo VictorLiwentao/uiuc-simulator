@@ -164,7 +164,7 @@ export function build(kit) {
   bx(349, 358.1, P0, TOPA, -84, AC[1] - AH, C); bx(349, 358.1, P0, TOPA, AC[1] + AH, -59.3, C);
   // brick pylons flanking the bowl
   bx(337.2, 346.5, P0, PL + 7.5, -63.2, -59.3, B);
-  bx(338.6, 356, P0, PL + 8.5, -98.4, -82.5, B);                    // north pylon + Colwell entrance wall
+  bx(338.6, 356, P0 - 0.02, PL + 8.5, -98.4, -82.5, B);                    // north pylon + Colwell entrance wall
   bx(334.6, 338.6, PL + 3.4, PL + 4.3, -96, -86, C);                // entrance canopy (k6)
   for (const z of [-94.6, -87.4]) C.push(kit.box(0.55, 3.4, 0.55, 335.1, PL, z));
   curtainX(338.55, -1, -94.2, -87.8, PL, PL + 3.4, 1.6, [PL + 2.5], 0.08, 0.1);

@@ -269,7 +269,7 @@ export function build(kit) {
     const edges = orp.edges.filter(e => !e.inner && e.L > 6);
     const y = orp.wallTop;
     const q = (fr, uu, o) => { const p = fr.P(uu, 0, o); return [p[0], p[2]]; };
-    const quoins = (fr, pu, w) => { F.fbox(orpBrick, fr, pu - w / 2, pu + w / 2, 0, y, -0.22, 0.02); for (let yy = 0.5, k = 0; yy < y - 0.9; yy += 0.86, k++) F.fbox(buff, fr, pu - w / 2 - (k % 2 ? 0.12 : 0), pu + w / 2 + (k % 2 ? 0.12 : 0), yy, yy + 0.74, -0.27, 0.0); F.fbox(buffDk, fr, pu - w / 2 - 0.15, pu + w / 2 + 0.15, 0, 0.5, -0.3, 0.0); };
+    const quoins = (fr, pu, w) => { F.fbox(orpBrick, fr, pu - w / 2, pu + w / 2, 0, y, -0.22, 0.02); for (let yy = 0.5, k = 0; yy < y - 0.9; yy += 0.86, k++) F.fbox(buff, fr, pu - w / 2 - (k % 2 ? 0.12 : 0.02), pu + w / 2 + (k % 2 ? 0.12 : 0.02), yy, yy + 0.74, -0.27, 0.0); F.fbox(buffDk, fr, pu - w / 2 - 0.15, pu + w / 2 + 0.15, 0, 0.5, -0.3, 0.0); };
     // ---- the west front
     const wf = edges.reduce((a, e) => (!a || e.nx < a.nx ? e : a), null);
     if (wf) {
@@ -280,7 +280,7 @@ export function build(kit) {
       for (let uu = 0.4; uu < L - 0.2; uu += 0.7) F.fbox(buff, fr, uu - 0.09, uu + 0.09, y - 0.75, y - 0.1, -0.36, 0.0);
       // the cream stone frame, three tall windows, two engaged columns with capitals, a sill course
       F.fbox(buff, fr, a - 0.6, b + 0.6, 5.3, y - 1.1, -0.14, 0.02);
-      F.fq(S('#ece6d6'), fr, a, b, 5.9, y - 1.7, -0.15);
+      F.fq(S('#ece6d6'), fr, a, b, 5.9, y - 1.7, -0.165);   // 2.5 cm off the buff panel behind it
       const ww = (W - 1.2) / 3;
       for (let k = 0; k < 3; k++) {
         const u0 = a + 0.3 + k * (ww + 0.3), u1 = u0 + ww;

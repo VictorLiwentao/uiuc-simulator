@@ -167,7 +167,7 @@ function bevier(F, P) {
     F.fbox(WT, fr, uc - 4.2, uc + 4.2, 3.3, 3.55, -4.0, 0.02);
     for (const du of [-3.8, -1.3, 1.3, 3.8]) F.fbox(WT, fr, uc + du - 0.14, uc + du + 0.14, 0, 3.3, -3.8, -3.5);
     F.fbox(ST, fr, uc - 2.3, uc + 2.3, G + 0.3, G + 2 * FL - 0.2, -0.08, 0.02);
-    for (let y = G + 0.5; y < G + 2 * FL - 0.4; y += 0.48) for (let u = uc - 2.05; u < uc + 2.1; u += 0.48) F.fq(DK, fr, u - 0.15, u + 0.15, y, y + 0.3, -0.085);
+    for (let y = G + 0.5; y < G + 2 * FL - 0.4; y += 0.48) for (let u = uc - 2.05; u < uc + 2.1; u += 0.48) F.fq(DK, fr, u - 0.15, u + 0.15, y, y + 0.3, -0.1);
     for (let i = 0; i < 3; i++) F.fbox(ST, fr, uc - 3.2 - i * 0.3, uc + 3.2 + i * 0.3, 0, 0.45 - i * 0.15, -4.2 - i * 0.35, -0.01);
     F.fbox(DK, fr, uc + 6.2, uc + 7.7, 0.3, 1.1, -3.6, -3.5);                          // the black lawn sign
   }
@@ -342,7 +342,7 @@ function turner(F, P) {
   const pod = F.fp('w137480094');
   F.ringWalls(pod, (fr) => {
     const L = fr.L;
-    F.fbox(CN, fr, 0, L, G - 1.1, G, -0.05, 0.6);
+    F.fbox(CN, fr, 0, L, G - 1.1, G + 0.03, -0.05, 0.6);   // a lip 3 cm over the membrane (level with it, they fought)
     const n = Math.max(1, Math.round(L / 6));
     for (let k = 0; k < n; k++) {
       const u0 = L * k / n + 0.2, u1 = L * (k + 1) / n - 0.2;

@@ -100,7 +100,9 @@ export function build(kit) {
       for (const sg of [-1, 1]) box(sg * (hw + f) - 0.055, sg * (hw + f) + 0.055, 0, y1 + f + 0.02, -0.055, 0.055, FR);
       box(-hw - f, hw + f, y1, y1 + f, -0.05, 0.05, FR);
       box(-hw - f, hw + f, Y0 - f, Y0, -0.05, 0.05, FR);
-      box(-hw, hw, Y0, y1, -0.035, 0.035, FRD, false);
+      // the panel's edges only: its front and back would sit 2 mm under the printed faces and fight them at a distance
+      quad(W(hw, Y0, 0.037), W(hw, Y0, -0.037), W(hw, y1, -0.037), W(hw, y1, 0.037), FRD);
+      quad(W(-hw, Y0, -0.037), W(-hw, Y0, 0.037), W(-hw, y1, 0.037), W(-hw, y1, -0.037), FRD);
       // the two faces (the back reads the right way round from behind)
       const cx = (i % 2) * CW, cy = (i >> 1) * CH, u0 = (cx + 0.5) / 512, u1 = (cx + CW - 0.5) / 512, vT = 1 - (cy + 0.5) / 512, vB = 1 - (cy + CH - 0.5) / 512;
       quad(W(-hw, Y0, 0.037), W(hw, Y0, 0.037), W(hw, y1, 0.037), W(-hw, y1, 0.037), WH, [[u0, vB], [u1, vB], [u1, vT], [u0, vT]]);

@@ -111,7 +111,7 @@ const BUILD = {
       roof: { type: 'fascia', p: C.memb, cope: K.beige }, door: { style: 'plain' },
       after: (x) => {
         const fr = x.front.fr, L = x.front.L, a = L * 0.3, b = L * 0.7;
-        F.fq(K.beige, fr, a, b, 0.4, x.E - 0.5, -0.004); G.laps(fr, a, b, 0.4, x.E - 0.6, K.beigeLap);
+        F.fq(K.beige, fr, a, b, 0.4, x.E - 0.5, -0.006); G.laps(fr, a, b, 0.4, x.E - 0.6, K.beigeLap, 0.32, -0.004);   // wall, siding, laps and window frames 6-8 mm apart (they were 4)
         for (const f of [1, 2]) { const y = 0.35 + 2.85 * f; for (const [u0, u1] of [[a + 0.2, L / 2 - 0.5], [L / 2 + 0.5, b - 0.2]]) { F.fbox(K.cedar, fr, u0, u1, y - 0.15, y, -1.3, 0); F.fbox(K.cedarDk, fr, u0, u1, y + 0.95, y + 1.02, -1.3, -1.24); for (let u = u0 + 0.1; u < u1; u += 0.13) F.fbox(K.cedarDk, fr, u - 0.015, u + 0.015, y, y + 0.95, -1.29, -1.26); for (const uu of [u0 + 0.05, u1 - 0.05]) F.fbox(K.cedarDk, fr, uu - 0.06, uu + 0.06, 0, y, -1.3, -1.18); } }
       },
     });

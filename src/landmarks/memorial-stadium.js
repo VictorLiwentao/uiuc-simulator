@@ -327,8 +327,8 @@ export function build(kit) {
     fbox('glass', F, S0, S1, 35.0, 35.3, 24.2, 36.4);
     for (const [y0, y1] of [[24.2, 25.0], [28.4, 29.2], [32.6, 33.4], [36.2, 37.6]]) fbox('conc', F, S0, S1, 34.6, 35.3, y0, y1);
     for (let s = S0 + 3; s < S1; s += 6) fbox('conc', F, s - 0.12, s + 0.12, 34.85, 35.3, 24.2, 36.4);
-    fbox('glass', F, S0 + 7, S1 - 7, 56.2, 56.5, 20.3, 36.4);
-    for (const [y0, y1] of [[24.2, 24.8], [28.4, 29.0], [32.6, 33.2]]) fbox('conc', F, S0 + 7, S1 - 7, 56.2, 56.75, y0, y1);
+    fbox('glass', F, S0 + 14, S1 - 14, 56.2, 56.5, 20.3, 36.4);   // between the brick stair towers (its ends lay in their faces)
+    for (const [y0, y1] of [[24.2, 24.8], [28.4, 29.0], [32.6, 33.2]]) fbox('conc', F, S0 + 14, S1 - 14, 56.2, 56.75, y0, y1);
     fbox('conc', F, S0, S1, 56.0, 56.8, 36.2, 37.6);
     for (let s = S0 + 7; s <= S1 - 7; s += 3.3) fbox('conc', F, s - 0.1, s + 0.1, 56.2, 56.65, 20.3, 36.4);
     // north end: white block with slot windows, brick stair towers at both ends
@@ -349,7 +349,7 @@ export function build(kit) {
     const sc = 74, hw = 12.9;
     fbox('glass', F, sc - hw, sc + hw, 56.5, 59.0, 20.3, 30.4);
     fbox('conc', F, sc - hw - 0.4, sc + hw + 0.4, 56.5, 60.0, 29.4, 31.0);
-    fbox('conc', F, sc - hw - 0.4, sc + hw + 0.4, 56.5, 59.8, 20.3, 21.1);
+    fbox('conc', F, sc - hw - 0.4, sc + hw + 0.4, 56.5, 59.8, 20.28, 21.1);   // 2 cm under the glass's underside (seen from the ground)
     fbox('conc', F, sc - hw - 0.4, sc + hw + 0.4, 56.5, 59.6, 27.9, 28.3);
     for (let i = 0; i <= 6; i++) fbox('conc', F, sc - hw + i * 4.3 - 0.35, sc - hw + i * 4.3 + 0.35, 56.5, 59.9, 20.3, 29.4);
     // letters (the exterior faces west; reading left-to-right from outside runs from low s to high s)

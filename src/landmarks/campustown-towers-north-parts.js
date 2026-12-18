@@ -214,9 +214,9 @@ export function makeTowerParts(kit, H) {
         reveals(TR, inC, F, h, D);
         H.fq(TR, inC, F, h.u0, h.u1, h.y0, h.y1, D);
         const dw = Math.min(1.8, h.u1 - h.u0 - 0.5), um = (h.u0 + h.u1) / 2 - 0.2;
-        H.fq(GL, glass, F, um - dw / 2, um + dw / 2, h.y0, h.y0 + 2.25, D - 0.01);
-        H.fq(MT, frame, F, um - 0.04, um + 0.04, h.y0, h.y0 + 2.25, D - 0.02);
-        H.fq(MT, frame, F, um - dw / 2 - 0.06, um + dw / 2 + 0.06, h.y0 + 2.25, h.y0 + 2.32, D - 0.02);
+        H.fq(GL, glass, F, um - dw / 2, um + dw / 2, h.y0, h.y0 + 2.25, D - 0.025);
+        H.fq(MT, frame, F, um - 0.04, um + 0.04, h.y0, h.y0 + 2.25, D - 0.04);   // in front of the glass (2.5 cm off the back)
+        H.fq(MT, frame, F, um - dw / 2 - 0.06, um + dw / 2 + 0.06, h.y0 + 2.25, h.y0 + 2.32, D - 0.04);
         if (B.glassRail) glassRail(F, h.u0, h.u1, h.y0, 0.06, B.rail || '#5c6368'); else railing(F, h.u0, h.u1, h.y0, 0.06, B.rail || '#5c6368');
         break;
       }

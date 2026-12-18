@@ -118,10 +118,11 @@ export function makeFabric(kit, env) {
   F.fbv = fb;
   // flush window (for backs and sides): glass, frame strips, a sill
   const flushWin = (fr, u, y0, y1, w, frameP, trimP) => {
-    F.fq(GL, fr, u - w / 2, u + w / 2, y0, y1, -0.012);
-    F.fq(frameP, fr, u - w / 2 - 0.06, u - w / 2, y0, y1, -0.016); F.fq(frameP, fr, u + w / 2, u + w / 2 + 0.06, y0, y1, -0.016);
-    F.fq(frameP, fr, u - w / 2, u + w / 2, (y0 + y1) / 2 - 0.03, (y0 + y1) / 2 + 0.03, -0.016);
-    F.fq(frameP, fr, u - w / 2, u + w / 2, y1 - 0.06, y1, -0.016);
+    // glass 2 cm off the wall, the rails over it 1.4 cm off the glass (at 1.2 cm and 4 mm they fought from 75-130 m)
+    F.fq(GL, fr, u - w / 2, u + w / 2, y0, y1, -0.02);
+    F.fq(frameP, fr, u - w / 2 - 0.06, u - w / 2, y0, y1, -0.024); F.fq(frameP, fr, u + w / 2, u + w / 2 + 0.06, y0, y1, -0.024);
+    F.fq(frameP, fr, u - w / 2, u + w / 2, (y0 + y1) / 2 - 0.03, (y0 + y1) / 2 + 0.03, -0.034);
+    F.fq(frameP, fr, u - w / 2, u + w / 2, y1 - 0.06, y1, -0.034);
     F.fq(trimP, fr, u - w / 2 - 0.08, u + w / 2 + 0.08, y0 - 0.1, y0, -0.07); F.hq(trimP, fr, u - w / 2 - 0.08, u + w / 2 + 0.08, y0, -0.07, 0, 1);
   };
   F.flushWin = flushWin;
@@ -129,11 +130,11 @@ export function makeFabric(kit, env) {
   // sill, no cut opening (14 triangles against ~36 for a punched one); cols > 1 adds mullions
   const flatWin = (fr, u, y0, y1, w, frameP, trimP, cols = 1) => {
     const a = u - w / 2, b = u + w / 2;
-    F.fq(GL, fr, a, b, y0, y1, -0.01);
-    F.fq(frameP, fr, a - 0.07, a, y0, y1 + 0.07, -0.014); F.fq(frameP, fr, b, b + 0.07, y0, y1 + 0.07, -0.014);
-    F.fq(frameP, fr, a, b, y1, y1 + 0.07, -0.014);
-    if (cols > 1) for (let k = 1; k < cols; k++) { const m = a + w * k / cols; F.fq(frameP, fr, m - 0.04, m + 0.04, y0, y1, -0.014); }
-    else F.fq(frameP, fr, a, b, (y0 + y1) / 2 - 0.03, (y0 + y1) / 2 + 0.03, -0.014);
+    F.fq(GL, fr, a, b, y0, y1, -0.02);   // 2 cm off the wall (at 1 cm it fought from ~120 m), the bars 1.4 cm off the glass
+    F.fq(frameP, fr, a - 0.07, a, y0, y1 + 0.07, -0.024); F.fq(frameP, fr, b, b + 0.07, y0, y1 + 0.07, -0.024);
+    F.fq(frameP, fr, a, b, y1, y1 + 0.07, -0.024);
+    if (cols > 1) for (let k = 1; k < cols; k++) { const m = a + w * k / cols; F.fq(frameP, fr, m - 0.04, m + 0.04, y0, y1, -0.034); }
+    else F.fq(frameP, fr, a, b, (y0 + y1) / 2 - 0.03, (y0 + y1) / 2 + 0.03, -0.034);
     F.fq(trimP, fr, a - 0.1, b + 0.1, y0 - 0.12, y0, -0.06); F.hq(trimP, fr, a - 0.1, b + 0.1, y0, -0.06, 0, 1);
   };
   F.flatWin = flatWin;
@@ -447,7 +448,7 @@ export function makeFabric(kit, env) {
           for (let k = 0; k < segN; k++) {
             const u0 = m + segW * k + 0.25, u1 = m + segW * (k + 1) - 0.25;
             if (front) { holes.push({ u: (u0 + u1) / 2, w: u1 - u0, y0, y1, D: 0.16, rev: mull }); for (let u = u0 + 1.5; u < u1 - 0.3; u += 1.5) F.fq(mull, fr, u - 0.04, u + 0.04, y0, y1, 0.15); }
-            else { F.fq(GL, fr, u0, u1, y0, y1, -0.01); F.fq(mull, fr, u0 - 0.06, u1 + 0.06, y1, y1 + 0.08, -0.014); for (let u = u0 + 1.5; u < u1 - 0.3; u += 1.5) F.fq(mull, fr, u - 0.04, u + 0.04, y0, y1, -0.014); }
+            else { F.fq(GL, fr, u0, u1, y0, y1, -0.01); F.fq(mull, fr, u0 - 0.06, u1 + 0.06, y1, y1 + 0.08, -0.024); for (let u = u0 + 1.5; u < u1 - 0.3; u += 1.5) F.fq(mull, fr, u - 0.04, u + 0.04, y0, y1, -0.024); }
           }
         } else {
           const pitch = sp.pitch ?? 3.0, n = Math.max(1, Math.round((L - 1) / pitch));

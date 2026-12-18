@@ -241,7 +241,7 @@ export function build(kit) {
     win(fr, holes, 6.0, ...G, 2.0, { mun: 1 }); win(fr, holes, 6.0, ...F, 2.0, { mun: 1 });
     win(fr, holes, XR - XW, 11.6, 13.1, 1.1, { tr: 0.5 });
     wallShape(fr, [[0, 0.3], [L, 0.3], [L, backY(XB) - 0.05], [XR - XW, RIDGE - 0.12], [0, roofY(XW) - 0.05]], holes);
-    for (const [x0, y0] of [[TX1, roofY(TX1) - 0.28], [XB, backY(XB) - 0.28]]) rake([x0, y0, ZS1 + 0.12], [XR, RIDGE - 0.28, ZS1 + 0.12], [0, 0, 1]);
+    for (const [x0, y0] of [[TX1, roofY(TX1) - 0.3], [XB, backY(XB) - 0.3]]) rake([x0, y0, ZS1 + 0.12], [XR, RIDGE - 0.3, ZS1 + 0.12], [0, 0, 1]);   // top 2 cm under the roof (it lay in it)
   }
 
   // ---------------------------------------------------------------- main slate roof, ridge cap, skylights

@@ -439,7 +439,7 @@ export function build(kit) {
     Tr.col = C.lime; for (const [z0, z1] of [[-87.2, -85.6], [-95.0, -91.2], [-98.6, -97.4]]) { bx(Tr, xf - 0.3, xf + 0.06, -0.3, 0.55, z0 - (z0 < -98 ? 0.06 : 0), z1 + (z1 > -86 ? 0.06 : 0)); }
     Tr.col = C.white; for (const [z0, z1] of [[-87.2, -85.6], [-95.0, -91.2], [-98.6, -97.4]]) bx(Tr, xf - 0.3, xf + 0.08, Y.sc0, Y.sc1, z0 - (z0 < -98 ? 0.08 : 0), z1 + (z1 > -86 ? 0.08 : 0));
     Tr.col = C.white; bx(Tr, xb - 0.1, xf + 0.1, 30.6, 31.0, -95.1, -91.1);
-    for (const [z0, z1] of [[-87.2, -85.6], [-98.6, -97.4]]) bx(Tr, xb, xf + 0.05, 25.75, 26.05, z0 + 0.0, z1 - 0.0);
+    for (const [z0, z1] of [[-87.2, -85.6], [-98.6, -97.4]]) bx(Tr, xb, xf + 0.05, 25.75, 26.05, z0 - 0.02, z1 + 0.02);   // the cap 2 cm wider than the fin (flush sides fought)
     // louvre slot near the top of the shaft
     Mt.col = K.louvreD; bx(Mt, xf - 0.05, xf + 0.02, 26.6, 30.0, -92.0, -91.5);
     Mt.col = K.louvre; for (let y = 26.75; y < 29.9; y += 0.25) bx(Mt, xf - 0.02, xf + 0.08, y, y + 0.05, -92.0, -91.5);

@@ -718,7 +718,7 @@ export function build(kit) {
     const zS = 414.5;
     const plaza = [[-849.2, 399.2], [-838.4, 399.2], [-838.4, 399.0], [-824.4, 399.0], [-824.4, 394.5], [-800.3, 394.5], [-800.3, 398.1], [-788.2, 398.1], [-788.2, 400.5], [-779, 400.5], [-779, zS], [-849.2, zS]];
     flatPoly('pave', plaza, 0.04, C.paver);
-    for (let z = 400.4; z < zS - 0.6; z += 2.4) flat('pave', -814, z + 0.6, 69.6, 1.2, 0, 0.043, C.paverB);
+    for (let z = 400.4; z < zS - 0.6; z += 2.4) flat('pave', -814, z + 0.6, 69.6, 1.2, 0, 0.052, C.paverB);   // 12 mm over the plaza
     // edge band of darker pavers along the lawn
     flat('pave', -814.1, zS - 0.3, 70.2, 0.6, 0, 0.045, '#a99c82');
     // four raised square planters with honeylocusts (seat-height concrete walls)
@@ -861,11 +861,11 @@ export function build(kit) {
     const zW = 373.5;
     const DX = [-679.5, -673.5];
     for (const x of DX) place('dockdoor', x, zW - 0.02, Math.PI);
-    flat('pave', -676.5, (zW + 362.5) / 2, 15.5, zW - 362.5, 0, 0.038, '#c6c1b6');
+    flat('pave', -676.5, (zW + 362.5) / 2, 15.5, zW - 362.5, 0, 0.075, '#c6c1b6');   // over the service road and its paint, not 3 mm off them
     for (const x of [-681.7, -676.5, -671.3]) { place('bollardY', x, zW - 1.0, 0); kit.collideCircle(x, zW - 1.0, 0.13, 1.1); }
     for (const x of DX) kit.collideBox(x, zW - 0.25, 3.6, 0.5, 0, 0.9);
     // the round flower bowl at the drive's west edge (Street View)
-    { const x = -686.8, z = 366.6; put('stone', cy(1.0, 0.75, 0.6, x, 0, z, 12), C.concLt); put('stone', cy(0.92, 0.92, 0.02, x, 0.58, z, 12), C.soil); for (let k = 0; k < 5; k++) shrub(x + Math.cos(k * 1.26) * 0.5, 0.58, z + Math.sin(k * 1.26) * 0.5, 0.35, 0.45, [1.25, 1.0, 0.6]); kit.collideCircle(x, z, 1.0, 0.6); claim(x, z, 1.2); }
+    { const x = -686.8, z = 366.6; put('stone', cy(1.0, 0.75, 0.6, x, 0, z, 12), C.concLt); put('stone', cy(0.92, 0.92, 0.04, x, 0.58, z, 12), C.soil); for (let k = 0; k < 5; k++) shrub(x + Math.cos(k * 1.26) * 0.5, 0.58, z + Math.sin(k * 1.26) * 0.5, 0.35, 0.45, [1.25, 1.0, 0.6]); kit.collideCircle(x, z, 1.0, 0.6); claim(x, z, 1.2); }
     // dumpsters and a compactor west of the dock
     { place('compactor', -697.0, 369.5, Math.PI / 2); kit.collideBox(-697.4, 369.5, 4.6, 2.4, 0, 1.8); claim(-697, 369.5, 2.6); }
     dumpster('dumpG', -690.6, 371.7, Math.PI); dumpster('dumpB', -702.6, 371.7, Math.PI);

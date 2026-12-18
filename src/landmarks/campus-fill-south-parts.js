@@ -292,7 +292,7 @@ export function makeParts(kit, H) {
   function win(F, u, y0, w, h, o = {}) {
     const fc = o.frame || C.white, d = o.dep ?? 0, a = u - w / 2, b = u + w / 2, y1 = y0 + h, t = o.t ?? 0.08;
     const q = (u0, u1, v0, v1) => H.fq(MT, fc, F, u0, u1, v0, v1, d - 0.045);
-    H.fq(GL, o.glass || C.glass, F, a, b, y0, y1, d - 0.02);
+    H.fq(GL, o.glass || C.glass, F, a, b, y0, y1, d - 0.026);   // (2.6 cm: stone courses and tone patches lie up to 1.2 cm proud of the wall)
     q(a - t, a, y0 - t, y1 + (o.arch ? 0 : t)); q(b, b + t, y0 - t, y1 + (o.arch ? 0 : t)); q(a, b, y0 - t, y0);
     if (!o.arch) q(a, b, y1, y1 + t);
     const nm = o.mull ?? 1; for (let k = 1; k <= nm; k++) { const um = a + w * k / (nm + 1); q(um - 0.025, um + 0.025, y0, y1); }
@@ -303,7 +303,7 @@ export function makeParts(kit, H) {
     if (o.arch) {
       const r = w / 2, n = 6, pts = []; for (let i = 0; i <= n; i++) { const t2 = i / n * Math.PI; pts.push([u + Math.cos(t2) * r, y1 + Math.sin(t2) * r]); }
       for (let i = 0; i < n; i++) {
-        H.tri(GL, o.glass || C.glass, F.P(u, y1, d - 0.02), F.P(pts[i][0], pts[i][1], d - 0.02), F.P(pts[i + 1][0], pts[i + 1][1], d - 0.02), F.n);
+        H.tri(GL, o.glass || C.glass, F.P(u, y1, d - 0.026), F.P(pts[i][0], pts[i][1], d - 0.026), F.P(pts[i + 1][0], pts[i + 1][1], d - 0.026), F.n);
         strip(MT, fc, F.P(pts[i][0], pts[i][1], d - 0.04), F.P(pts[i + 1][0], pts[i + 1][1], d - 0.04), t * 1.6, F.n, 0.01);
       }
       if (o.head) for (let i = 0; i < n; i++) strip(TR, o.head, F.P(pts[i][0] * 1.0 + (pts[i][0] - u) * 0.18, pts[i][1] + (pts[i][1] - y1) * 0.18, -0.03), F.P(pts[i + 1][0] + (pts[i + 1][0] - u) * 0.18, pts[i + 1][1] + (pts[i + 1][1] - y1) * 0.18, -0.03), 0.24, F.n, 0.01);

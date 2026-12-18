@@ -332,7 +332,7 @@ export function build(kit) {
       const corn = timber ? '#d8ceb8' : (o.cornice || C.white);
       P.band(TR, corn, ring, top - 0.5, top - 0.1, 0.08);
       P.band(TR, corn, ring, top - 0.1, top + 0.06, 0.3);
-      H.ext(RF, '#55595c', kit.offset(ring, -0.2), top - 0.5, top + 0.02);
+      H.ext(RF, '#55595c', kit.offset(ring, -0.2), top - 0.48, top + 0.02);
       // half-timbering: posts at the bay joints of the stucco floors, rails at the floor line and under the eaves
       if (timber) for (const e of H.ringFrames(ring)) {
         const { F, L } = e, n = Math.floor((L - 1.2) / 3.0); if (n < 1) continue;
@@ -554,7 +554,7 @@ export function build(kit) {
         for (const e of H.ringFrames(ring)) {
           const { F, L } = e, nb = Math.floor((L - 0.6) / 3.0); if (nb < 2) continue;
           const s = L / nb;
-          for (let k = (e.i % 3); k < nb; k += 3) H.fq(TR, o.panel2, F, Math.max(0, s * k), Math.min(L, s * (k + 1)), yB, top - 0.9, -0.048);
+          for (let k = (e.i % 3); k < nb; k += 3) H.fq(TR, o.panel2, F, Math.max(0, s * k), Math.min(L, s * (k + 1)), yB, top - 0.9, -0.06);   // 2 cm over the panels
           for (let k = 1; k < nb; k += 4) H.slab(TR, o.panel2, F, s * k - 0.18, s * k + 0.18, yB, top - 0.6, -0.14, 0);
           H.slab(MT, o.accent, F, 0, L, yB - 0.1, yB + 0.25, -0.16, 0);
           H.slab(MT, o.accent, F, 0, L, top - 0.9, top - 0.6, -0.16, 0);

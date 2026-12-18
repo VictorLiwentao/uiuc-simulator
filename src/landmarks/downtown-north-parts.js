@@ -203,8 +203,8 @@ export function makeBlocks(kit, F) {
             const uc = (u0 + u1) / 2;
             wq(wp, fr, u0, u1, y0, y1);
             const lit = f >= 1 && !e.inner && X.h(k + 7, f * 13 + 5, Math.round(e.mx * 7 + e.mz * 3)) < (s.lit ?? 0.16);
-            F.fq(lit ? LIT[(k + f) % LIT.length] : (s.flatGlass || GL), fr, uc - w / 2, uc + w / 2, ya, yb, -0.015);
-            if (type === 'pair' || w > 1.75) F.fq(rev, fr, uc - 0.04, uc + 0.04, ya, yb, -0.025);
+            F.fq(lit ? LIT[(k + f) % LIT.length] : (s.flatGlass || GL), fr, uc - w / 2, uc + w / 2, ya, yb, -0.025);   // 2.5 cm off the wall, the bar 1.5 cm off the glass
+            if (type === 'pair' || w > 1.75) F.fq(rev, fr, uc - 0.04, uc + 0.04, ya, yb, -0.04);
             continue;
           }
           if (type === 'win' || type === 'tall' || type === 'wide' || type === 'pair' || type === 'slot') {

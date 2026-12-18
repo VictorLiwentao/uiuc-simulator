@@ -1116,7 +1116,7 @@ function streets(kit, env, hero, group) {
     for (const k of kerbs) {
       const [x, z, nx, nz, , ri, s] = k, d = Math.min(10, depthAt(x, z, nx, nz));
       if (prev && prev.ri === ri && Math.abs(prev.s - s) < 1.6 && prev.nx * nx + prev.nz * nz > 0.9 && d > 0.4 && prev.d > 0.4) {
-        quadG([prev.x, prev.z], [x, z], [x + nx * d, z + nz * d], [prev.x + prev.nx * prev.d, prev.z + prev.nz * prev.d], 0.04, '#b2ada3', 12);
+        quadG([prev.x, prev.z], [x, z], [x + nx * d, z + nz * d], [prev.x + prev.nx * prev.d, prev.z + prev.nz * prev.d], 0.038, '#b2ada3', 12);   // 7 mm under the storefront aprons (0.045) that overlap it, 12 under pedestrian ribbons; service ribbons (0.035) stop at the kerb
       }
       prev = { x, z, nx, nz, d, ri, s };
     }
@@ -1126,7 +1126,7 @@ function streets(kit, env, hero, group) {
   const nearDoor = (x, z, r) => env.near(doors, x, z, r);
   let nT = 0;
   const inCore = (x, z) => CORE.some(r => env.pip(x, z, r));
-  const grate = (x, z, ang) => { if (!inCore(x, z)) return; rectG(x, z, 1.5, 1.5, ang, 0.063, '#2e2d2b'); rectG(x, z, 0.62, 0.62, ang, 0.065, '#4a3a2c'); };
+  const grate = (x, z, ang) => { if (!inCore(x, z)) return; rectG(x, z, 1.5, 1.5, ang, 0.08, '#2e2d2b'); rectG(x, z, 0.62, 0.62, ang, 0.092, '#4a3a2c'); };   // over the footway ribbons (0.06), soil 12 mm over the iron
   for (const [x, z] of env.mapTrees) {
     if (!mine(x, z)) continue;
     if (env.roadDist(x, z, 0, 1) < 4.5 && env.roadDist(x, z, 0, 1) > 0.3 && env.bldDist(x, z, 3) > 1.2) grate(x, z, 0);
@@ -1172,7 +1172,7 @@ function streets(kit, env, hero, group) {
         if (!ok) { run = 0; continue; }
         const ang = Math.atan2(nz, nx);
         // stripes on both sides of the stall, wheel stop at the back
-        for (const e of [-1.375, 1.375]) { const ex = cx + a.tx * e, ez = cz + a.tz * e; rectG(ex, ez, 5.0, 0.1, ang, 0.042, '#e9e6dc'); }
+        for (const e of [-1.375, 1.375]) { const ex = cx + a.tx * e, ez = cz + a.tz * e; rectG(ex, ez, 5.0, 0.1, ang, 0.055, '#e9e6dc'); }
         if (stops) wheelStop(cx + nx * 2.15, cz + nz * 2.15, nx, nz);
         stalls.push({ x: cx + nx * 0.1, y: 0, z: cz + nz * 0.1, ang, grp });
         run++;
@@ -1233,7 +1233,7 @@ function streets(kit, env, hero, group) {
 
   // ---------------------------------------------------------------- 5. places: Virginia plaza, the alley lights, terminal plaza, benches, planters, dumpsters
   // Virginia Theatre: red-brick pavers, five black ball-top bollards, a round concrete planter
-  flat(rect(-1583, -1540.5, -1093.2, -1086.6), 0.074, '#9c4e3c');
+  flat(rect(-1583, -1540.5, -1093.2, -1086.6), 0.085, '#9c4e3c');   // over the crossing ribbons (0.07)
   for (let k = 0; k < 6; k++) { const x = -1547 - k * 3.6; bollard(F, P, x, -1092.4); kit.collideCircle(x, -1092.4, 0.15, 1.0); }
   planter(F, P, kit, -1577.5, -1091.2, 0.9);
   // the Neil-Walnut alley (Blind Pig beer garden): brick floor, string lights, bistro tables
@@ -1246,7 +1246,7 @@ function streets(kit, env, hero, group) {
       for (let s0 = i === 0 ? 4 : 0; s0 < L - 0.01; s0 += 2) {
         const s1 = Math.min(L, s0 + 2), mx = ax + tx * (s0 + s1) / 2, mz = az + tz * (s0 + s1) / 2, dl = side(mx, mz, nx, nz), dr = side(mx, mz, -nx, -nz);
         const p0 = [ax + tx * s0, az + tz * s0], p1 = [ax + tx * s1, az + tz * s1];
-        quadG([p0[0] + nx * dl, p0[1] + nz * dl], [p1[0] + nx * dl, p1[1] + nz * dl], [p1[0] - nx * dr, p1[1] - nz * dr], [p0[0] - nx * dr, p0[1] - nz * dr], 0.078, '#8f4a3a');
+        quadG([p0[0] + nx * dl, p0[1] + nz * dl], [p1[0] + nx * dl, p1[1] + nz * dl], [p1[0] - nx * dr, p1[1] - nz * dr], [p0[0] - nx * dr, p0[1] - nz * dr], 0.085, '#8f4a3a');
       }
       for (let s = 2; s < L - 1; s += 4.2) {
         const s2 = s + 2.1, y = 4.4;
@@ -1267,7 +1267,7 @@ function streets(kit, env, hero, group) {
   }
   // Illinois Terminal plaza (north-east corner): brick pavers, the maroon pylon sign, three flagpoles, benches, planters
   {
-    flat([[-1171, -969.5], [-1160.5, -966.0], [-1157, -976], [-1167.5, -983]], 0.074, '#9c4e3c');
+    flat([[-1171, -969.5], [-1160.5, -966.0], [-1157, -976], [-1167.5, -983]], 0.085, '#9c4e3c');
     const px = -1163.5, pz = -974.2, ang = 0.3;
     const fr = F.frame(px + 0.954 * 0.95, pz + 0.3 * 0.95, 0.3, -0.954);   // faces University Avenue; u runs west
     const MAR = P('stone', '#6e2328');
@@ -1324,7 +1324,7 @@ function parkedCarsSafe(kit, spots) { try { return parkedCars(kit, spots, { seed
 function fab_box(F, p, fr, u0, u1, y0, y1, d0, d1) { F.fbox(p, fr, u0, u1, y0, y1, d0, d1); }
 function bollard(F, P, x, z) { const B = P('stone', '#1c1c1c'); F.cyl(B, 0.11, 0.13, 0.85, x, 0, z, 8); F.sphere(B, 0.13, x, 0.92, z, 8, 5); F.cyl(B, 0.15, 0.15, 0.06, x, 0.7, z, 8); }
 function planter(F, P, kit, x, z, r) {
-  F.cyl(P('stone', '#bdb6a8'), r, r * 0.9, 0.62, x, 0, z, 12); F.cyl(P('stone', '#4a3a2c'), r - 0.08, r - 0.08, 0.02, x, 0.6, z, 12);
+  F.cyl(P('stone', '#bdb6a8'), r, r * 0.9, 0.62, x, 0, z, 12); F.cyl(P('stone', '#4a3a2c'), r - 0.08, r - 0.08, 0.04, x, 0.6, z, 12);   // mounded 2 cm over the rim (flush, it fought the rim's cap)
   kit.shrub(x, 0.6, z, 0.8 + r * 0.3, r * 1.5, [1.05, 1.0, 0.8]); kit.collideCircle(x, z, r, 0.8);
 }
 function benchAt(F, P, kit, x, z, a) {

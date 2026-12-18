@@ -223,6 +223,7 @@ async function boot() {
   const input = new Input(canvas);
   const player = new Player(scene, collision);
   const rig = new CameraRig(camera, collision);
+  rig.groundAt = (x, z) => (terrain.k ? terrain.warp(x, z) : 0);   // (the near plane's clearance: the ground under the camera)
   player.pos.set(SPAWN.x, 0, SPAWN.z); player.facing = SPAWN.yaw; rig.yaw = SPAWN.yaw;
   trees.update(player.pos, true);
 
@@ -367,6 +368,7 @@ async function boot() {
     // the land is drawn relative to the player (or the title camera); keep the camera above the ground it sees
     terrain.update(focus.x, focus.z); ground.update(focus.x, focus.z);
     if (terrain.k) { const w = terrain.warp(camera.position.x, camera.position.z) + 0.45; if (camera.position.y < w) camera.position.y = w; }
+    rig.guardNear();   // (a camera moved after the rig placed it draws with the default near plane)
     post.render(dt);
   }
   function loop() {

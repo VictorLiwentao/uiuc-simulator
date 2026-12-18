@@ -340,7 +340,7 @@ function specs(F, G, C, kit) {
     edge: (e, c) => {
       if (e !== c.front) return false;
       S._nev = e; const fr = e.fr, u = e.L / 2;
-      F.fq(P('stone', '#b9bfa6'), fr, u - 2.6, u + 2.6, 3.4, c.E, -0.01); G.lap(fr, u - 2.6, u + 2.6, 3.4, c.E, P('stone', '#b9bfa6'), 0.45);
+      F.fq(P('stone', '#b9bfa6'), fr, u - 2.6, u + 2.6, 3.4, c.E, -0.01); G.lap(fr, u - 2.6, u + 2.6, 3.4, c.E, P('stone', '#b9bfa6'), 0.45, -0.01);
       for (const s of [-1, 1]) G.fb(K.stone, fr, u + s * 2.9 - 0.45, u + s * 2.9 + 0.45, 0, c.E + 0.2, -0.35, 0.02);
       for (let f = 1; f < 4; f++) { const y = 0.3 + 3.1 + (f - 1) * 2.95; G.fw(fr, u, y + 0.1, y + 2.35, 1.6, { frame: C.white, mull: true }); F.fq(C.dark, fr, u - 1.0, u + 1.0, y + 0.95, y + 1.0, -0.12); for (let uu = u - 0.95; uu < u + 1.0; uu += 0.16) F.fq(C.dark, fr, uu - 0.015, uu + 0.015, y + 0.1, y + 0.97, -0.12); }
       for (const s of [-1, 1]) { const ua = u + s * 2.0; F.fpoly(C.black, fr, [[ua - 1.5, 0], [ua + 1.5, 0], [ua + 1.5, 2.4], ...Array.from({ length: 7 }, (_, k) => [ua + Math.cos(k / 6 * Math.PI) * 1.5, 2.4 + Math.sin(k / 6 * Math.PI) * 0.8])], -0.02); }
@@ -383,7 +383,7 @@ function specs(F, G, C, kit) {
     accent: { every: 4, off: 1, p: F.GL, y0: 3.2, top: 0.5 },
     balc: { every: 4, off: 3, edges: 'long', p: C.metal, rail: C.metal, panel: P('stone', '#8d8f91'), w: 2.4, d: 1.2, from: 2 },
     roof: { type: 'flat', par: 0.3, cope: C.metal, wallP: K.stucco }, door: false, lap: false,
-    edge: (e) => { if (!e.court) for (let y = 3.2 + 2.95; y < 0.3 + 2.9 + 5 * 2.95; y += 2.95) F.fq(G.shade(K.stucco, 0.9), e.fr, 0, e.L, y - 0.03, y, -0.004); return false; },
+    edge: (e) => { if (!e.court) for (let y = 3.2 + 2.95; y < 0.3 + 2.9 + 5 * 2.95; y += 2.95) F.fq(G.shade(K.stucco, 0.9), e.fr, 0, e.L, y - 0.03, y, -0.01); return false; },
     after: (c) => {
       F.ext(C.metal, F.offset(c.ring, 1.1), c.E + 0.25, c.E + 0.45, [F.offset(c.ring, -0.1)]);
       const fr = c.front.fr, u = c.front.L / 2;
@@ -582,7 +582,7 @@ function specs(F, G, C, kit) {
       const fr = e.fr, L = e.L;
       if (L < 22) { if (dotN(e, c.edges.find(q => q.fr.n[0] < -0.7) || e) > 0.7) F.letters(P('stone', '#8a8580'), fr, 'STOUGHTON - GOODWIN', L / 2, 6.3, 0.32, 0.36, -0.02, 0.14); return true; }
       const u = L / 2;
-      for (let f = 0; f < 3; f++) { const y = 0.2 + f * 2.75; for (const [a, b] of [[0.6, u - 1.6], [u + 1.6, L - 0.6]]) { F.fq(C.white, fr, a, b, y, y + 0.95, -0.01); G.lap(fr, a, b, y, y + 0.95, C.white, 0.3); F.fq(F.GL, fr, a, b, y + 0.95, y + 2.5, -0.015); for (let uu = a + 1.5; uu < b; uu += 1.5) F.fq(C.alu, fr, uu - 0.04, uu + 0.04, y + 0.95, y + 2.5, -0.02); F.fq(C.alu, fr, a, b, y + 2.5, y + 2.6, -0.02); } }
+      for (let f = 0; f < 3; f++) { const y = 0.2 + f * 2.75; for (const [a, b] of [[0.6, u - 1.6], [u + 1.6, L - 0.6]]) { F.fq(C.white, fr, a, b, y, y + 0.95, -0.01); G.lap(fr, a, b, y, y + 0.95, C.white, 0.3, -0.01); F.fq(F.GL, fr, a, b, y + 0.95, y + 2.5, -0.015); for (let uu = a + 1.5; uu < b; uu += 1.5) F.fq(C.alu, fr, uu - 0.04, uu + 0.04, y + 0.95, y + 2.5, -0.027); F.fq(C.alu, fr, a, b, y + 2.5, y + 2.6, -0.02); } }
       if (e === c.front) {
         F.fq(F.GL, fr, u - 1.5, u + 1.5, 0.2, c.E - 0.4, -0.015); for (let y = 0.2; y < c.E; y += 1.375) F.fq(C.dark, fr, u - 1.5, u + 1.5, y - 0.04, y + 0.04, -0.02); for (const s of [-1.5, 0, 1.5]) F.fq(C.dark, fr, u + s - 0.05, u + s + 0.05, 0.2, c.E - 0.4, -0.02);
         G.fb(C.alu, fr, u - 2, u + 2, 2.7, 2.85, -1.4, 0); F.steps(C.conc, fr, u - 1.2, u + 1.2, 0.6, 4, 0.3, 0); G.walk(fr, u, 2.0, -1.2, 14);
@@ -694,7 +694,7 @@ function specs(F, G, C, kit) {
   S.w620401496 = (id) => B(id, {
     n: 1, fh: 4.4, yb: 0.1, gh: 4.4, E: 5.0, wall: P('stone', '#e8e8e4'), win: { w: 2.4, h: 2.4, s: 0.4, bay: 3.0, frame: C.dark },
     shopOpt: { band: K.ckRed, letter: C.white, frame: C.dark, y1: 3.1 }, roof: { type: 'flat', par: 0.6, cope: K.ckRed, wallP: P('stone', '#e8e8e4') }, door: false,
-    edge: (e, c) => { F.fq(K.ckRed, e.fr, 0, e.L, c.E - 0.7, c.E - 0.25, -0.01); F.fq(K.ckOr, e.fr, 0, e.L, c.E - 0.25, c.E - 0.1, -0.01); return false; },
+    edge: (e, c) => { F.fq(K.ckRed, e.fr, 0, e.L, c.E - 0.7, c.E - 0.25, -0.02); F.fq(K.ckOr, e.fr, 0, e.L, c.E - 0.25, c.E - 0.1, -0.02); return false; },
     after: (c) => {
       const sp = G.shops(id)[0]; if (!sp) return;
       const [e, u] = G.nearest(c.edges, F.L((sp.a[0] + sp.b[0]) / 2, (sp.a[1] + sp.b[1]) / 2)); if (!e) return;
@@ -709,7 +709,7 @@ function specs(F, G, C, kit) {
       const fe = c.front, fr = fe.fr;
       F.fq(F.GL, fr, 0.4, 7.4, 0.5, 8.0, -0.02); for (let u = 0.4; u <= 7.5; u += 1.4) F.fq(C.alu, fr, u - 0.05, u + 0.05, 0.5, 8.0, -0.03); for (const y of [0.5, 4.2, 8.0]) F.fq(C.alu, fr, 0.4, 7.4, y - 0.06, y + 0.06, -0.03);
       const q = fr.P(fe.L - 1.0, 0, 3.2); F.cyl(K.bEcho, 4.0, 4.0, 11.2, q[0], 0, q[2], 14); F.cyl(C.conc, 4.15, 4.15, 0.35, q[0], 11.2, q[2], 14); F.cyl(C.memb, 3.9, 3.9, 0.02, q[0], 11.5, q[2], 14);
-      for (const y of [8.6, 9.2]) F.cyl(G.shade(K.bEcho, 0.82), 4.03, 4.03, 0.25, q[0], y, q[2], 14);
+      for (const y of [8.62, 9.2]) F.cyl(G.shade(K.bEcho, 0.82), 4.03, 4.03, 0.25, q[0], y, q[2], 14);
       for (let k = 0; k < 4; k++) { const a = -Math.PI / 2 + k * 0.5 - 0.6, cx = Math.cos(a), sn = Math.sin(a), g = F.frame(q[0] + cx * 4.02 - sn * 0.3, q[2] + sn * 4.02 + cx * 0.3, cx, sn); F.fq(F.GL, g, 0, 0.6, 2.0, 6.5, -0.01); }
       const [wx, wz] = F.W(q[0], q[2]); kit.collideCircle(wx, wz, 4.0, 11);
     } });

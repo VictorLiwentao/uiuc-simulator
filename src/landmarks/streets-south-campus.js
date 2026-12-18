@@ -508,7 +508,7 @@ export function build(kit) {
         if (adaHere && adaLeft > 0 && k >= adaK0) {
           const [cx, cz] = P(s, (o0 + o1) / 2);
           flat('pave', cx, cz, STALL_D - 0.2, STALL_W - 0.15, ang, 0.034, C.blue);
-          face(R_.adaG, 1.3, 1.3, cx - nx * 0.6, 0.042, cz - nz * 0.6, Math.atan2(nx, nz) + Math.PI, true);
+          face(R_.adaG, 1.3, 1.3, cx - nx * 0.6, 0.056, cz - nz * 0.6, Math.atan2(nx, nz) + Math.PI, true);
           const [sx, sz] = P(s, o1 + 0.25);
           put('paint', cy(0.03, 0.03, 2.0, sx, 0, sz, 6), C.galv);
           face(R_.ada, 0.3, 0.3, sx - nx * 0.04, 1.8, sz - nz * 0.04, Math.atan2(-nx, -nz));

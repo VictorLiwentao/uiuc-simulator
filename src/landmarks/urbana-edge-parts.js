@@ -145,14 +145,15 @@ export function makeParts(F, kit) {
   // flush window drawn on the face: frame, glass, glazing bars, a shadow line under the head, sill and lintel
   G.fw = (fr, u, y0, y1, w, o = {}) => {
     const t = o.t ?? 0.08, a = u - w / 2, b = u + w / 2;
-    F.fq(o.frame || C.white, fr, a - t, b + t, y0 - t, y1 + t, -0.012);
-    F.fq(GL, fr, a, b, y0, y1, -0.026);
-    if (o.lite) { if (o.mull) F.fq(o.frame || C.white, fr, u - 0.035, u + 0.035, y0, y1, -0.034); return; }
-    F.fq(C.shadow, fr, a, b, y1 - 0.13, y1, -0.03);
-    if (o.mull) F.fq(o.frame || C.white, fr, u - 0.035, u + 0.035, y0, y1 - 0.13, -0.034);
-    if (o.rail) { const y = y0 + (y1 - y0) * o.rail; F.fq(o.frame || C.white, fr, a, b, y - 0.035, y + 0.035, -0.034); }
-    if (o.sill) F.fq(o.sill, fr, a - t - 0.07, b + t + 0.07, y0 - t - 0.12, y0 - t + 0.005, -0.04);
-    if (o.lintel) F.fq(o.lintel, fr, a - t - 0.12, b + t + 0.12, y1 + t, y1 + t + (o.lh ?? 0.24), -0.018);
+    // layers 1.2-2 cm apart: frame, glass, bars (at 4 mm they fought from ~75 m)
+    F.fq(o.frame || C.white, fr, a - t, b + t, y0 - t, y1 + t, -0.02);
+    F.fq(GL, fr, a, b, y0, y1, -0.034);
+    if (o.lite) { if (o.mull) F.fq(o.frame || C.white, fr, u - 0.035, u + 0.035, y0, y1, -0.046); return; }
+    F.fq(C.shadow, fr, a, b, y1 - 0.13, y1, -0.046);
+    if (o.mull) F.fq(o.frame || C.white, fr, u - 0.035, u + 0.035, y0, y1 - 0.13, -0.046);
+    if (o.rail) { const y = y0 + (y1 - y0) * o.rail; F.fq(o.frame || C.white, fr, a, b, y - 0.035, y + 0.035, -0.046); }
+    if (o.sill) F.fq(o.sill, fr, a - t - 0.07, b + t + 0.07, y0 - t - 0.12, y0 - t + 0.005, -0.052);
+    if (o.lintel) F.fq(o.lintel, fr, a - t - 0.12, b + t + 0.12, y1 + t, y1 + t + (o.lh ?? 0.24), -0.026);
     if (o.shut) for (const s of [-1, 1]) F.fq(o.shut, fr, u + s * (w / 2 + t + 0.02) - (s < 0 ? w * 0.45 : 0), u + s * (w / 2 + t + 0.02) + (s > 0 ? w * 0.45 : 0), y0 - t, y1 + t, -0.02);
   };
   // glass door with frame (flush), u centre, w wide, from y0, h tall
@@ -376,7 +377,7 @@ export function makeParts(F, kit) {
         for (let k = 0; k < nb; k++) {
           const u = margin + b * (k + 0.5);
           const accent = s.accent && (k % s.accent.every === (s.accent.off ?? 0)) && L > 8;
-          if (accent) F.fq(s.accent.p, fr, u - b / 2 + 0.15, u + b / 2 - 0.15, s.accent.y0 ?? (yb + gh), top - (s.accent.top ?? 0.6), -0.008);
+          if (accent) F.fq(s.accent.p, fr, u - b / 2 + 0.15, u + b / 2 - 0.15, s.accent.y0 ?? (yb + gh), top - (s.accent.top ?? 0.6), -0.006);
           for (let f = 0; f < n; f++) {
             const y = f === 0 ? yb : yb + gh + (f - 1) * fh;
             const Wf = f === 0 && s.winG ? { ...W, ...s.winG, lite } : lite ? { ...W, lite } : W;

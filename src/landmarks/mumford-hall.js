@@ -379,8 +379,8 @@ export function build(kit) {
     // raking cornices just under the roof edge
     tint(Tr, LIME);
     for (const s of [-1, 1]) {
-      const zE = s * (PZ + 0.45), yE = PAPEX - (PZ + 0.45) * PSL - 0.27;
-      beam(Tr, [XP - 0.24, yE, zE], [XP - 0.24, PAPEX - 0.27, 0], 0.46, 0.6, [1, 0, 0]);
+      const zE = s * (PZ + 0.45), yE = PAPEX - (PZ + 0.45) * PSL - 0.29;   // top 2 cm under the roof (it lay in it)
+      beam(Tr, [XP - 0.24, yE, zE], [XP - 0.24, PAPEX - 0.29, 0], 0.46, 0.6, [1, 0, 0]);
     }
     // gable roof running back into the main roof
     const xf = XP - OV, zE = PZ + OV;

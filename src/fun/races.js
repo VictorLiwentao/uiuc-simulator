@@ -104,7 +104,7 @@ export class Races {
     const top = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.9, th, 6), new THREE.MeshStandardMaterial({ color: '#1c2738', roughness: 0.35, metalness: 0.7 }));
     top.position.y = th / 2; top.receiveShadow = true; grp.add(top);
     const ring = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.55, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(M.col).multiplyScalar(2), toneMapped: false }));
-    ring.position.y = th + 0.005; grp.add(ring); grp.userData.ring = ring;
+    ring.position.y = th + 0.02; grp.add(ring); grp.userData.ring = ring;   // 2 cm up: at 5 mm the pad's top showed through it from across the quad
     const beamG = new THREE.CylinderGeometry(0.5, 0.9, 18, 16, 1, true), cols = new Float32Array(beamG.attributes.position.count * 4);
     for (let i = 0; i < beamG.attributes.position.count; i++) { const t = (beamG.attributes.position.getY(i) + 9) / 18; cols.set([...M.beam, 0.42 * (1 - t)], i * 4); }
     beamG.setAttribute('color', new THREE.BufferAttribute(cols, 4));

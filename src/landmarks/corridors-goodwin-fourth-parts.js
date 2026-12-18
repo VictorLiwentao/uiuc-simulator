@@ -154,14 +154,15 @@ export function makeParts(F, kit) {
   // flush window drawn on the face: frame, glass, glazing bars, a shadow line under the head, sill and lintel
   G.fw = (fr, u, y0, y1, w, o = {}) => {
     const t = o.t ?? 0.08, a = u - w / 2, b = u + w / 2;
-    F.fq(o.frame || C.white, fr, a - t, b + t, y0 - t, y1 + t, -0.012);
-    F.fq(GL, fr, a, b, y0, y1, -0.026);
-    if (o.lite) { if (o.mull) F.fq(o.frame || C.white, fr, u - 0.035, u + 0.035, y0, y1, -0.034); return; }
-    F.fq(C.shadow, fr, a, b, y1 - 0.13, y1, -0.03);
-    if (o.mull) F.fq(o.frame || C.white, fr, u - 0.035, u + 0.035, y0, y1 - 0.13, -0.034);
-    if (o.rail) { const y = y0 + (y1 - y0) * o.rail; F.fq(o.frame || C.white, fr, a, b, y - 0.035, y + 0.035, -0.034); }
-    if (o.sill) F.fq(o.sill, fr, a - t - 0.07, b + t + 0.07, y0 - t - 0.12, y0 - t + 0.005, -0.04);
-    if (o.lintel) F.fq(o.lintel, fr, a - t - 0.12, b + t + 0.12, y1 + t, y1 + t + (o.lh ?? 0.24), -0.018);
+    // layers 1.2-2 cm apart: frame, glass, bars (at 4 mm they fought from ~75 m)
+    F.fq(o.frame || C.white, fr, a - t, b + t, y0 - t, y1 + t, -0.02);
+    F.fq(GL, fr, a, b, y0, y1, -0.034);
+    if (o.lite) { if (o.mull) F.fq(o.frame || C.white, fr, u - 0.035, u + 0.035, y0, y1, -0.046); return; }
+    F.fq(C.shadow, fr, a, b, y1 - 0.13, y1, -0.046);
+    if (o.mull) F.fq(o.frame || C.white, fr, u - 0.035, u + 0.035, y0, y1 - 0.13, -0.046);
+    if (o.rail) { const y = y0 + (y1 - y0) * o.rail; F.fq(o.frame || C.white, fr, a, b, y - 0.035, y + 0.035, -0.046); }
+    if (o.sill) F.fq(o.sill, fr, a - t - 0.07, b + t + 0.07, y0 - t - 0.12, y0 - t + 0.005, -0.052);
+    if (o.lintel) F.fq(o.lintel, fr, a - t - 0.12, b + t + 0.12, y1 + t, y1 + t + (o.lh ?? 0.24), -0.026);
     if (o.shut) for (const s of [-1, 1]) F.fq(o.shut, fr, u + s * (w / 2 + t + 0.02) - (s < 0 ? w * 0.45 : 0), u + s * (w / 2 + t + 0.02) + (s > 0 ? w * 0.45 : 0), y0 - t, y1 + t, -0.02);
   };
   // glass door with frame (flush), u centre, w wide, from y0, h tall
@@ -385,7 +386,7 @@ export function makeParts(F, kit) {
         for (let k = 0; k < nb; k++) {
           const u = margin + b * (k + 0.5);
           const accent = s.accent && (k % s.accent.every === (s.accent.off ?? 0)) && L > 8;
-          if (accent) F.fq(s.accent.p, fr, u - b / 2 + 0.15, u + b / 2 - 0.15, s.accent.y0 ?? (yb + gh), top - (s.accent.top ?? 0.6), -0.008);
+          if (accent) F.fq(s.accent.p, fr, u - b / 2 + 0.15, u + b / 2 - 0.15, s.accent.y0 ?? (yb + gh), top - (s.accent.top ?? 0.6), -0.006);
           for (let f = 0; f < n; f++) {
             const y = f === 0 ? yb : yb + gh + (f - 1) * fh;
             const Wf = f === 0 && s.winG ? { ...W, ...s.winG, lite } : lite ? { ...W, lite } : W;
@@ -602,7 +603,7 @@ export function makeParts(F, kit) {
   // a round collider at a local point q ([x, y, z] from a frame)
   G.colAt = (q, r, h) => { const [wx, wz] = F.W(q[0], q[2]); kit.collideCircle(wx, wz, r, h); };
   // siding laps (thin shadow lines) on a wall face
-  G.laps = (fr, u0, u1, y0, y1, p, step = 0.32) => { for (let y = y0 + step; y < y1 - 0.05; y += step) F.fq(p, fr, u0 + 0.05, u1 - 0.05, y, y + 0.035, -0.008); };
+  G.laps = (fr, u0, u1, y0, y1, p, step = 0.32, dep = 0) => { for (let y = y0 + step; y < y1 - 0.05; y += step) F.fq(p, fr, u0 + 0.05, u1 - 0.05, y, y + 0.035, dep - 0.008); };   // dep: the face it lies on
   // a front door with frame, panel and a little glass
   G.door = (fr, u, y0, { w = 1.0, h = 2.15, p = C.door, frame = C.white, glass = true } = {}) => {
     F.fq(frame, fr, u - w / 2 - 0.12, u + w / 2 + 0.12, y0, y0 + h + 0.12, -0.012);
@@ -838,7 +839,7 @@ export function makeParts(F, kit) {
           if (isl) {
             const ry = -Math.atan2(uz, ux);
             F.boxr(C.conc, x, z, SW - 0.3, SD - 0.5, 0, 0.15, ry);
-            F.quad(C.mulch || C.soil || C.door, [x - ux * (SW / 2 - 0.3) - wx * (SD / 2 - 0.4), 0.152, z - uz * (SW / 2 - 0.3) - wz * (SD / 2 - 0.4)], [x + ux * (SW / 2 - 0.3) - wx * (SD / 2 - 0.4), 0.152, z + uz * (SW / 2 - 0.3) - wz * (SD / 2 - 0.4)], [x + ux * (SW / 2 - 0.3) + wx * (SD / 2 - 0.4), 0.152, z + uz * (SW / 2 - 0.3) + wz * (SD / 2 - 0.4)], [x - ux * (SW / 2 - 0.3) + wx * (SD / 2 - 0.4), 0.152, z - uz * (SW / 2 - 0.3) + wz * (SD / 2 - 0.4)], [0, 1, 0]);
+            F.quad(C.mulch || C.soil || C.door, [x - ux * (SW / 2 - 0.3) - wx * (SD / 2 - 0.4), 0.17, z - uz * (SW / 2 - 0.3) - wz * (SD / 2 - 0.4)], [x + ux * (SW / 2 - 0.3) - wx * (SD / 2 - 0.4), 0.17, z + uz * (SW / 2 - 0.3) - wz * (SD / 2 - 0.4)], [x + ux * (SW / 2 - 0.3) + wx * (SD / 2 - 0.4), 0.17, z + uz * (SW / 2 - 0.3) + wz * (SD / 2 - 0.4)], [x - ux * (SW / 2 - 0.3) + wx * (SD / 2 - 0.4), 0.17, z - uz * (SW / 2 - 0.3) + wz * (SD / 2 - 0.4)], [0, 1, 0]);
             if (trees > 0 && G.nTree < MAXT && treeGap(x, z) > 7 && bldDist(x, z) > 3) { kit.tree(x, 0.15, z, 7 + rnd() * 3, rnd() < 0.5 ? 'locust' : 'maple'); placed.push([x, z]); G.nTree++; trees--; }
             else kit.collideBox(x, z, SW - 0.3, SD - 0.5, Math.atan2(uz, ux), 0.15);
             st.islands++;

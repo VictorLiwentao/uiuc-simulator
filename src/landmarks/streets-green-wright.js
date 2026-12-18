@@ -382,7 +382,7 @@ export function build(kit) {
   shelterGl.push(bx(3.5, 1.75, 0.02, 0, 0.33, -0.7, '#ffffff'), bx(0.02, 1.75, 1.1, -1.75, 0.33, -0.12, '#ffffff'));
   T.shelterGlass = mergeT(shelterGl);
   // raised planter at the Alma Mater: concrete walls, limestone cap, soil (5.6 x 1.3 x 0.55)
-  T.raised = mergeT([bx(1.3, 0.5, 5.6, 0, 0, 0, '#bdb7aa'), bx(1.42, 0.07, 5.72, 0, 0.5, 0, '#ddd5c2'), bx(1.1, 0.02, 5.4, 0, 0.555, 0, '#3a2a1e'), bx(1.36, 0.04, 5.66, 0, 0, 0, '#9d978b')]);
+  T.raised = mergeT([bx(1.3, 0.5, 5.6, 0, 0, 0, '#bdb7aa'), bx(1.42, 0.07, 5.72, 0, 0.5, 0, '#ddd5c2'), bx(1.1, 0.032, 5.4, 0, 0.555, 0, '#3a2a1e'), bx(1.36, 0.04, 5.66, 0, 0, 0, '#9d978b')]);
   // flowers: a dark-green leafy mound with bedding plants dotted over it, each a small card (green at the foot, the
   // bloom colour at the top) under a little six-petal head facing up (pale eye, coloured rim); vertex colours only
   const FLOWER = ['#e23c5a', '#f2a03a', '#f4e04a', '#c04ac8', '#f4f2ee', '#e8566c', '#ff8a3d'];

@@ -183,14 +183,15 @@ export function makeParts(F, kit) {
   // flush window drawn on the face: frame, glass, glazing bars, a shadow line under the head, sill and lintel
   G.fw = (fr, u, y0, y1, w, o = {}) => {
     const t = o.t ?? 0.08, a = u - w / 2, b = u + w / 2, D = o.dep || 0;
-    F.fq(o.frame || C.white, fr, a - t, b + t, y0 - t, y1 + t, D - 0.012);
-    F.fq(GL, fr, a, b, y0, y1, D - 0.026);
-    if (o.lite) { if (o.mull) F.fq(o.frame || C.white, fr, u - 0.035, u + 0.035, y0, y1, D - 0.034); return; }
-    F.fq(C.shadow, fr, a, b, y1 - 0.13, y1, D - 0.03);
-    if (o.mull) F.fq(o.frame || C.white, fr, u - 0.035, u + 0.035, y0, y1 - 0.13, D - 0.034);
-    if (o.rail) { const y = y0 + (y1 - y0) * o.rail; F.fq(o.frame || C.white, fr, a, b, y - 0.035, y + 0.035, D - 0.034); }
-    if (o.sill) F.fq(o.sill, fr, a - t - 0.07, b + t + 0.07, y0 - t - 0.12, y0 - t + 0.005, D - 0.04);
-    if (o.lintel) F.fq(o.lintel, fr, a - t - 0.12, b + t + 0.12, y1 + t, y1 + t + (o.lh ?? 0.24), D - 0.018);
+    // layers 1.2-2 cm apart (wall, accent 6 mm, frame, glass, bars): at 4 mm they fought from ~75 m out
+    F.fq(o.frame || C.white, fr, a - t, b + t, y0 - t, y1 + t, D - 0.02);
+    F.fq(GL, fr, a, b, y0, y1, D - 0.034);
+    if (o.lite) { if (o.mull) F.fq(o.frame || C.white, fr, u - 0.035, u + 0.035, y0, y1, D - 0.046); return; }
+    F.fq(C.shadow, fr, a, b, y1 - 0.13, y1, D - 0.046);
+    if (o.mull) F.fq(o.frame || C.white, fr, u - 0.035, u + 0.035, y0, y1 - 0.13, D - 0.046);
+    if (o.rail) { const y = y0 + (y1 - y0) * o.rail; F.fq(o.frame || C.white, fr, a, b, y - 0.035, y + 0.035, D - 0.046); }
+    if (o.sill) F.fq(o.sill, fr, a - t - 0.07, b + t + 0.07, y0 - t - 0.12, y0 - t + 0.005, D - 0.052);
+    if (o.lintel) F.fq(o.lintel, fr, a - t - 0.12, b + t + 0.12, y1 + t, y1 + t + (o.lh ?? 0.24), D - 0.026);
     if (o.shut) for (const s of [-1, 1]) F.fq(o.shut, fr, u + s * (w / 2 + t + 0.02) - (s < 0 ? w * 0.45 : 0), u + s * (w / 2 + t + 0.02) + (s > 0 ? w * 0.45 : 0), y0 - t, y1 + t, D - 0.02);
   };
   // glass door with frame (flush), u centre, w wide, from y0, h tall
@@ -373,7 +374,7 @@ export function makeParts(F, kit) {
     q = P(p.m, '#' + ((1 << 24) | (f(n >> 16) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).slice(1)); shadeC.set(key2, q); return q;
   };
   // lap-siding shadow lines on a wall face from y0 to y1 (step apart)
-  G.lap = (fr, u0, u1, y0, y1, p, step = 0.5) => { const d = G.shade(p, 0.86); for (let y = y0 + step; y < y1 - 0.1; y += step) F.fq(d, fr, u0, u1, y - 0.035, y, -0.004); };
+  G.lap = (fr, u0, u1, y0, y1, p, step = 0.5, dep = 0) => { const d = G.shade(p, 0.86); for (let y = y0 + step; y < y1 - 0.1; y += step) F.fq(d, fr, u0, u1, y - 0.035, y, dep - 0.008); };   // dep: the face it lies on
   // a front-facing cross gable over the eave of wall fr at u: gable wall in the facade plane, two slopes running back
   // into the main roof (mainPitch), trim boards, an attic window or round vent
   G.xgable = (fr, u, gw, E, { pitch = 0.75, mainPitch = 0.5, wallP, roofP = C.shingle, trimP = C.white, vent = 'round', dep = 0 } = {}) => {
@@ -495,10 +496,12 @@ export function makeParts(F, kit) {
       const open = isOpen(e), oh = open ? s.open.h ?? (yb + gh) : 0;
       const lite = s.lite !== false && G.frontDist(e, 2) > 26;
       // walls
-      if (s.upper && s.upper.y < top) { if (s.upper.y > oh) F.fq(wallOf(e, 0), fr, 0, L, oh, s.upper.y); F.fq(wallOf(e, s.upper.y), fr, 0, L, Math.max(oh, s.upper.y), top); }
+      const striped = s.stripes && L > 2;   // striped walls are drawn as their stripes alone (laid 3 mm over a wall, the two fought)
+      if (striped) { /* below */ }
+      else if (s.upper && s.upper.y < top) { if (s.upper.y > oh) F.fq(wallOf(e, 0), fr, 0, L, oh, s.upper.y); F.fq(wallOf(e, s.upper.y), fr, 0, L, Math.max(oh, s.upper.y), top); }
       else F.fq(wallOf(e, 0), fr, 0, L, oh, top);
       if (s.lap && !lite && L > 2) { const p = wallOf(e, top - 0.1); G.lap(fr, 0, L, Math.max(oh, s.upper ? s.upper.y : 0), top, p, s.lapStep ?? 0.5); }
-      if (s.stripes && L > 2) { const st = s.stripes; for (let y = oh, k = st.k0 ?? 0; y < top - 0.05; y += st.h, k++) F.fq(st.ps[k % st.ps.length], fr, 0, L, y, Math.min(top, y + st.h), -0.003); }
+      if (striped) { const st = s.stripes; for (let y = oh, k = st.k0 ?? 0; y < top - 0.005; y += st.h, k++) F.fq(st.ps[k % st.ps.length], fr, 0, L, y, y + st.h > top - 0.05 ? top : y + st.h, 0); }
       if (open) {
         // tuck-under parking: a recessed back wall, the slab soffit, block piers at the face, cars
         const D = Math.min(s.open.back ?? 5.5, 0.4 * Math.min(...edges.map(q => q.L)) + 1.5), pier = s.open.pier || C.conc;
@@ -523,7 +526,7 @@ export function makeParts(F, kit) {
         for (let k = 0; k < nb; k++) {
           const u = margin + b * (k + 0.5);
           const accent = s.accent && (k % s.accent.every === (s.accent.off ?? 0)) && L > 8;
-          if (accent) F.fq(s.accent.p, fr, u - (s.accent.w ? s.accent.w / 2 : b / 2 - 0.15), u + (s.accent.w ? s.accent.w / 2 : b / 2 - 0.15), s.accent.y0 ?? (yb + gh), top - (s.accent.top ?? 0.6), -0.008);
+          if (accent) F.fq(s.accent.p, fr, u - (s.accent.w ? s.accent.w / 2 : b / 2 - 0.15), u + (s.accent.w ? s.accent.w / 2 : b / 2 - 0.15), s.accent.y0 ?? (yb + gh), top - (s.accent.top ?? 0.6), -0.006);
           for (let f = 0; f < n; f++) {
             const y = f === 0 ? yb : yb + gh + (f - 1) * fh;
             if (open && y < oh - 0.2) continue;

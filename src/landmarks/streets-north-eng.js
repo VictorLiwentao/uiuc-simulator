@@ -442,7 +442,7 @@ export function build(kit) {
           const [cx, cz] = P(s, (o0 + o1) / 2);
           flat('pave', cx, cz, STALL_D - 0.2, STALL_W - 0.15, ang, 0.034, C.blue);
           const ry = Math.atan2(nx, nz);
-          face(R_.adaG, 1.3, 1.3, cx - nx * 0.6, 0.042, cz - nz * 0.6, ry + Math.PI, true);
+          face(R_.adaG, 1.3, 1.3, cx - nx * 0.6, 0.056, cz - nz * 0.6, ry + Math.PI, true);
           // the reserved sign on a post at the head
           const [sx, sz] = P(s, o1 + 0.25);
           if (inLot(sx, sz, -0.6) || true) {
@@ -556,8 +556,8 @@ export function build(kit) {
 
   // ---------------------------------------------------------------- 4. hero spots: café terraces and the NCSA plaza
   function terrace(x0, x1, z0, z1, bucket, col, border, tables) {
-    flatPoly(bucket, [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], 0.034, col);
-    const bw = 0.35;
+    const bw = 0.35;   // the fill stops at the border (they overlapped 4 mm apart)
+    flatPoly(bucket, [[x0 + bw, z0 + bw], [x1 - bw, z0 + bw], [x1 - bw, z1 - bw], [x0 + bw, z1 - bw]], 0.034, col);
     for (const [a, b, c, d] of [[x0, x1, z0, z0 + bw], [x0, x1, z1 - bw, z1], [x0, x0 + bw, z0, z1], [x1 - bw, x1, z0, z1]]) flatPoly('pave', [[a, c], [b, c], [b, d], [a, d]], 0.038, border);
     tables.forEach(([x, z], k) => cafe(x, z, k, { road: 0.3, bld: 0.8 }));
   }

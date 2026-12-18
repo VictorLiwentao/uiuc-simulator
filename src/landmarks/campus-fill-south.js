@@ -326,7 +326,7 @@ export function build(kit) {
       trees: [[384, 503, 7, 'orn'], [412, 503, 7, 'orn']] });
     { const [F] = H.rectFrames(362.1, 433.5, 509.7, 537.3).N, u = uOf(F, 397.8, 509.7), BRK = '#86402d', LS = '#d3cbb9';
       for (const s of [-1, 1]) { H.fbx(BR, BRK, F, s < 0 ? u - 3.3 : u + 2.1, s < 0 ? u - 2.1 : u + 3.3, 0, 6.2, -2.0, 0); collideF(F, s < 0 ? u - 3.3 : u + 2.1, s < 0 ? u - 2.1 : u + 3.3, -2.0, 0, 6.2); }
-      H.fbx(BR, BRK, F, u - 2.1, u + 2.1, 3.6, 6.2, -2.0, 0); H.fbx(TR, LS, F, u - 3.35, u + 3.35, 3.55, 3.85, -2.05, 0); H.hq(TR, '#e2ddd2', F, u - 2.1, u + 2.1, 3.6, -2.0, 0, -1);
+      H.fbx(BR, BRK, F, u - 2.1, u + 2.1, 3.6, 6.2, -2.0, 0); H.fbx(TR, LS, F, u - 3.35, u + 3.35, 3.55, 3.85, -2.05, 0); H.hq(TR, '#e2ddd2', F, u - 2.1, u + 2.1, 3.585, -2.0, 0, -1);
       const gp = [[u - 3.4, 6.2], [u + 3.4, 6.2], [u, 8.0]]; fpoly(BR, BRK, F, gp, -2.0); H.fbx(BR, BRK, F, u - 3.3, u + 3.3, 6.2, 6.3, -2.0, 0);
       for (const [a, b] of [[gp[0], gp[2]], [gp[2], gp[1]]]) Q.strip(TR, LS, F.P(a[0], a[1] + 0.08, -2.08), F.P(b[0], b[1] + 0.08, -2.08), 0.3, F.n, 0.02);
       H.fq(TR, LS, F, u - 0.55, u + 0.55, 6.45, 7.4, -2.03); H.fq(GL, '#2a3036', F, u - 0.4, u + 0.4, 6.6, 7.25, -2.05);
@@ -950,7 +950,7 @@ export function build(kit) {
     const rock = (F, u0, u1, y0, y1) => {
       for (let y = y0, r = 0; y < y1 - 0.1; y += 0.42, r++) {
         H.fq(TR, '#6a6964', F, u0, u1, y - 0.015, y + 0.015, -0.006);
-        for (let u = u0 + (r % 2) * 0.35; u < u1 - 0.2;) { const w = 0.55 + rr2() * 0.7; if (rr2() < 0.45) H.fq(TR, TONES[Math.floor(rr2() * TONES.length)], F, u + 0.03, Math.min(u1, u + w) - 0.03, y + 0.03, Math.min(y1, y + 0.39), -0.004); u += w; }
+        for (let u = u0 + (r % 2) * 0.35; u < u1 - 0.2;) { const w = 0.55 + rr2() * 0.7; if (rr2() < 0.45) H.fq(TR, TONES[Math.floor(rr2() * TONES.length)], F, u + 0.03, Math.min(u1, u + w) - 0.03, y + 0.03, Math.min(y1, y + 0.39), -0.012); u += w; }
       }
     };
     const o = { top, wall: STU, WM: TR, floors: [[1.0, 1.8, 1.2], [4.0, 1.7, 1.2], [6.9, 1.5, 1.0]], bay: 2.9, win: { mull: 2, tr: [0.68], frame: '#efe9dc', sill: STL, head: STL }, base: 1.3, baseC: BASE, roof: null };

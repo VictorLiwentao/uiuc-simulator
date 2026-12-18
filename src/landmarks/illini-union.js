@@ -731,7 +731,7 @@ export function build(kit) {
       gdisc(T, PC, vp, 0, 4.5, 0.095, 24);
     });
     withCol(INLAY, () => {
-      gdisc(T, PC, vp, 3.05, 3.4, 0.1, 24);
+      gdisc(T, PC, vp, 3.05, 3.4, 0.107, 24);   // 12 mm over the paving disc
       for (const s of [-1, 1]) abox(T, PC + s * 2.3 - 0.18, PC + s * 2.3 + 0.18, 0, 0.1, vp + 4.4, -48.8, 'Y');   // dark edging
     });
     for (const [u, v] of [[PC - 9.6, -46.6], [PC + 9.6, -46.6], [PC - 6.6, vp + 1.0], [PC + 6.6, vp + 1.0]]) {

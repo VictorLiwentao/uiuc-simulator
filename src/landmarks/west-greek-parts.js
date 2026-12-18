@@ -446,8 +446,8 @@ export function makeParts(kit, H) {
     if (o.win && rise > 1.6) {
       const ww = Math.min(1.8, w * 0.3), y0 = eaveY + 0.35, y1 = Math.min(eaveY + rise * 0.55, y0 + 1.6), h = { u0: u - ww / 2, u1: u + ww / 2, y0, y1 };
       H.fq(TR, o.winC || C.white, F, h.u0 - 0.14, h.u1 + 0.14, y0 - 0.14, y1 + 0.14, -0.035);
-      H.fq(GL, C.glass, F, h.u0, h.u1, y0, y1, -0.045);
-      H.sash(MT, o.frame || C.white, F, h, -0.05, 0.06, [u], [(y0 + y1) / 2], 0.05);
+      H.fq(GL, C.glass, F, h.u0, h.u1, y0, y1, -0.047);
+      H.sash(MT, o.frame || C.white, F, h, -0.059, 0.06, [u], [(y0 + y1) / 2], 0.05);
     }
     return yR;
   }
@@ -465,8 +465,9 @@ export function makeParts(kit, H) {
         const u = st * (k + 0.5); if (o.skip && o.skip(u, F, e)) continue;
         for (let f = 0; f < n; f++) {
           const y = y0 + f * fh + sill; if (o.skipF && o.skipF(f, u, F, e)) continue;
-          H.fq(MT, fc, F, u - ww / 2 - 0.07, u + ww / 2 + 0.07, y - 0.07, y + wh + 0.07, -0.015 - out);
-          H.fq(GL, o.glass || C.glassT, F, u - ww / 2, u + ww / 2, y, y + wh, -0.03 - out);
+          // frame 2 cm off the wall, glass 2.5 cm off the frame (at 1.5 cm the layers fought from ~150 m)
+          H.fq(MT, fc, F, u - ww / 2 - 0.07, u + ww / 2 + 0.07, y - 0.07, y + wh + 0.07, -0.02 - out);
+          H.fq(GL, o.glass || C.glassT, F, u - ww / 2, u + ww / 2, y, y + wh, -0.045 - out);
         }
       }
     }

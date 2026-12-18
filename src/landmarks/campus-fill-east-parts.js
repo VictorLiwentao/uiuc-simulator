@@ -280,7 +280,7 @@ export function makeParts(F, kit) {
     F.fq(o.leaf || C.dark, fr, u - w / 2, u + w / 2, yb, y1, 0.3);
     F.fq(GL, fr, u - w / 2 + 0.12, u - 0.06, yb + 0.12, y1 - 0.62, 0.28); F.fq(GL, fr, u + 0.06, u + w / 2 - 0.12, yb + 0.12, y1 - 0.62, 0.28);
     F.fq(GL, fr, u - w / 2 + 0.12, u + w / 2 - 0.12, y1 - 0.5, y1 - 0.1, 0.28);
-    F.hq(C.lsd, fr, u - w / 2, u + w / 2, yb, -0.02, 0.3, 1);
+    F.hq(C.lsd, fr, u - w / 2, u + w / 2, yb + 0.012, -0.02, 0.3, 1);   // a sill 12 mm proud: flush, it fought the step and the reveal under it
     if (style === 'georgian') {
       for (const s of [-1, 1]) F.fbox(C.white, fr, u + s * (w / 2 + 0.22) - 0.18, u + s * (w / 2 + 0.22) + 0.18, yb, y1 + 0.2, -0.16, 0.02);
       F.fbox(C.white, fr, u - w / 2 - 0.55, u + w / 2 + 0.55, y1 + 0.2, y1 + 0.6, -0.24, 0.02);
@@ -654,7 +654,7 @@ export function makeParts(F, kit) {
       F.fq(GL, fr, u - dw / 2 + 0.15, u + dw / 2 - 0.15, yb + dh * 0.5, yb + dh - 0.15, 0.15);
       for (const s of [-1, 1]) F.fbox(trim || C.white, fr, u + s * (dw / 2 + 0.06) - 0.07, u + s * (dw / 2 + 0.06) + 0.07, yb, yb + dh + 0.1, -0.06, 0.02);
       F.fbox(trim || C.white, fr, u - dw / 2 - 0.15, u + dw / 2 + 0.15, yb + dh + 0.05, yb + dh + 0.22, -0.08, 0.02);
-      F.hq(C.lsd, fr, u - dw / 2, u + dw / 2, yb, -0.02, 0.16, 1);
+      F.hq(C.lsd, fr, u - dw / 2, u + dw / 2, yb + 0.012, -0.02, 0.16, 1);
     }
     // roofs
     const R = o.roof || { type: 'hip' };

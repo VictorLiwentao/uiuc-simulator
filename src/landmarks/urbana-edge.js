@@ -560,7 +560,7 @@ const BUILD = {
         for (const [a, b] of [[L - 4.6, L - 0.3]]) {
           F.fbox(C.brickBr, fr, a, b, 0, E, -0.6, 0.02);
           F.fq(K.halfW, fr, a + 0.1, b - 0.1, 6.95, E - 0.1, -0.61);
-          for (let uu = a + 0.1; uu <= b - 0.05; uu += (b - a - 0.2) / 4) F.fq(K.timber, fr, uu - 0.08, uu + 0.08, 6.95, E - 0.1, -0.62);
+          for (let uu = a + 0.1; uu <= b - 0.05; uu += (b - a - 0.2) / 4) F.fq(K.timber, fr, uu - 0.08, uu + 0.08, 6.95, E - 0.1, -0.63);
           F.fq(K.timber, fr, a + 0.1, b - 0.1, 6.95, 7.1, -0.62); F.fq(K.timber, fr, a + 0.1, b - 0.1, E - 0.25, E - 0.1, -0.62);
           const m = (a + b) / 2, gw = b - a + 0.2, rise = gw * 0.55;
           F.fpoly(K.halfW, fr, [[a - 0.1, E], [b + 0.1, E], [m, E + rise]], -0.6);
@@ -595,7 +595,7 @@ const BUILD = {
       skip: (e, k, f, u, nb) => e.L < 20 && (k === 0 || k === nb - 1) && nb > 2,
       edge: (e, c) => {
         // brick pilasters at the corners of each wing; the open cedar stair tower on the Coler (west) side
-        for (const u of [0.35, e.L - 0.35]) F.fbox(K.brickBuff, e.fr, u - 0.35, u + 0.35, 0, c.E, -0.25, 0.02);
+        for (const u of [0.35, e.L - 0.35]) F.fbox(K.brickBuff, e.fr, u - 0.35, u + 0.35, 0, c.E, -0.23, 0.02);   // 2 cm inside the coping's face
         if (Math.abs(e.fr.n[0] + 0.98) > 0.15 || e.L < 15) return false;
         const fr = e.fr, u = e.L / 2, a = u - 1.6, b = u + 1.6;
         for (let f = 1; f <= 3; f++) {

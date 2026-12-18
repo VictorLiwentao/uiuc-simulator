@@ -217,10 +217,10 @@ export function build(kit) {
   { const W2 = frame(XW2, ZG, -1, 0);                            // u runs south from the porch glass
     curtain(W2, 0, UE, [[S2t, B3b]], 0.15, 1.3, [], true);
     St.col = K.steel; fbx(St, W2, 0, UE, S2b, S2t, 0, 0.3);
-    Cn.col = C.form; fbx(Cn, W2, 0, UC, 0, S2b, -0.05, 1.0);
+    Cn.col = C.form; fbx(Cn, W2, -0.02, UC, 0, S2b, -0.05, 1.0);   // its north end 2 cm proud of the ground-floor glass it meets (it lay in the glass plane)
     Cn.col = C.tie;
-    for (let u = 0.6; u < UC - 0.3; u += 0.8) for (let y = 0.45; y < S2b - 0.2; y += 0.6) fquad(Cn, W2, u - 0.025, u + 0.025, y - 0.025, y + 0.025, -0.056);
-    for (let y = 1.2; y < S2b - 0.2; y += 1.2) fquad(Cn, W2, 0, UC, y - 0.008, y + 0.008, -0.054);
+    for (let u = 0.6; u < UC - 0.3; u += 0.8) for (let y = 0.45; y < S2b - 0.2; y += 0.6) fquad(Cn, W2, u - 0.025, u + 0.025, y - 0.025, y + 0.025, -0.068);
+    for (let y = 1.2; y < S2b - 0.2; y += 1.2) fquad(Cn, W2, 0, UC, y - 0.008, y + 0.008, -0.062);
     for (let u = 2.4; u < UC - 0.2; u += 2.4) fquad(Cn, W2, u - 0.008, u + 0.008, 0, S2b, -0.054);
     St.col = K.band; fquad(St, W2, 2.1, 13.7, 2.26, 2.91, -0.058);
     St.col = K.letter; letters(St, W2, 'UNIVERSITY OF ILLINOIS', 2.3, 13.5, 2.34, 0.48, -0.07, 0.52);

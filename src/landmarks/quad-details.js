@@ -263,11 +263,11 @@ export function build(kit) {
       const k = (YR - YE) / (W / 2);
       for (let z = -D / 2 + 0.3; z < D / 2 - 0.1; z += 0.42) for (const s of [-1, 1]) {
         const se = Math.min(W / 2, D / 2 - Math.abs(z)) - 0.02; if (se < 0.15) continue;
-        P.push(col(beam(V(s * W / 2, YE + 0.012, z), V(s * (W / 2 - se), YE + se * k + 0.012, z), 0.022, 0.024), '#8d9396'));
+        P.push(col(beam(V(s * W / 2, YE + 0.015, z), V(s * (W / 2 - se), YE + se * k + 0.015, z), 0.022, 0.024), '#8d9396'));
       }
       for (let x = -W / 2 + 0.3; x < W / 2 - 0.1; x += 0.42) for (const s of [-1, 1]) {
         const se = W / 2 - Math.abs(x) - 0.02; if (se < 0.15) continue;
-        P.push(col(beam(V(x, YE + 0.012, s * D / 2), V(x, YE + se * k + 0.012, s * (D / 2 - se)), 0.022, 0.024), '#8d9396'));
+        P.push(col(beam(V(x, YE + 0.015, s * D / 2), V(x, YE + se * k + 0.015, s * (D / 2 - se)), 0.022, 0.024), '#8d9396'));
       }
       P.push(col(beam(r0.clone().setY(YR + 0.02), r1.clone().setY(YR + 0.02), 0.08, 0.05), '#8d9396'));
       for (const [a, b] of [[e[0], r0], [e[1], r0], [e[2], r1], [e[3], r1]]) P.push(col(beam(a.clone().setY(YE + 0.02), b.clone().setY(YR + 0.02), 0.07, 0.05), '#8d9396'));
@@ -317,7 +317,7 @@ export function build(kit) {
       // the flags: each band of the circle one ring mesh with a shade per stone (two triangles a flag)
       const shades = ['#8e9296', '#9a9c9c', '#868a8f', '#a3a29d', '#8b8d8c', '#94989d'].map(h => new THREE.Color(h));
       for (const [r0, r1, n] of [[2.45, 3.15, 14], [3.15, 3.9, 18], [3.9, 4.6, 22], [4.6, 5.28, 26]]) {
-        const g = new THREE.RingGeometry(r0 + 0.012, r1 - 0.012, n, 1, rnd() * TAU).rotateX(-Math.PI / 2).translate(0, 0.058, 0).toNonIndexed();
+        const g = new THREE.RingGeometry(r0 + 0.012, r1 - 0.012, n, 1, rnd() * TAU).rotateX(-Math.PI / 2).translate(0, 0.067, 0).toNonIndexed();   // 12 mm over the joint disc
         const c = new Float32Array(g.attributes.position.count * 3);
         for (let f = 0; f < g.attributes.position.count / 6; f++) { const k = shades[Math.floor(rnd() * shades.length)]; for (let v = 0; v < 6; v++) c.set([k.r, k.g, k.b], (f * 6 + v) * 3); }
         g.setAttribute('color', new THREE.BufferAttribute(c, 3)); S.push(g);

@@ -150,7 +150,7 @@ export function carGeometry(THREE, kind = 'sedan', { light = false } = {}) {
   // ---- wheels: a dark arch on the flank, the tyre standing just out of it, sidewall and rim
   const seg = light ? 8 : 10;
   for (const ax of B.axle) for (const sd of [1, -1]) {
-    const r = B.r, ra = r + 0.075, zF = H + 0.004, zo = H + 0.016, zi = zo - B.tyreW;
+    const r = B.r, ra = r + 0.075, zF = H + 0.012, zo = H + 0.024, zi = zo - B.tyreW;   // the arch 12 mm off the flank: at 4 mm the two fought across a lot
     const ring = (rad, k) => { const a = (k / seg) * Math.PI * 2; return [ax + Math.cos(a) * rad, r + Math.sin(a) * rad]; };
     // the arch: a half disc above the axle line, flat on the flank
     const na = light ? 4 : 5;
