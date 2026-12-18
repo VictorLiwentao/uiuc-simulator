@@ -2,12 +2,20 @@
 // landmarks), the Illini Suit (swinging down the Campustown canyons) and the bike (a street circuit through
 // Campustown traffic). A start pad with a 3-2-1 countdown (hold boost right at GO for a rocket start), ring-by-ring
 // splits against your best, a ghost of your best run, gold / silver / bronze medals, all saved.
+// Other players race with you without being online: finished runs go to the stats server (workers/stats/src/ghosts.js,
+// only from copies that report, api.js), and a race start fetches the course's shared runs in the background and adds
+// one of them as a second, amber ghost with its time on a tag. A friend's challenge link (share.js) sets a time to beat.
 import * as THREE from 'three';
 import { fmtTime, ACORN } from './ui.js';
 import { isTouch } from '../config.js';
 import { buildBike } from '../player.js';
 import { bus } from '../bus.js';
+import { API, REPORT } from '../api.js';
 
+// ---- the course table. Plain data and arithmetic only between "<courses>" and "</courses>": tools/export-courses.mjs
+// runs that part on its own to write workers/stats/src/courses.json, which the ghost server checks shared runs against
+// (the build fails while that file is out of date).
+// <courses>
 // how each kind of race looks and starts. R: the default ring radius
 export const MODES = {
   board: { name: 'Hoverboard', kick: 'Hoverboard race', col: '#5fe0ff', beam: [0.37, 0.88, 1], R: 5 },
@@ -44,9 +52,51 @@ export const COURSES = [
   r.push([cx, 48, cz, 6], [-60, 38, -300], [-120, 26, -350], [-140, 15, -300], [-104, 8, -298, 6]);
   c.rings = r;
 }
+// </courses>
 const MEDAL = ['gold', 'silver', 'bronze'];
 const MEDAL_COL = { gold: 'linear-gradient(180deg,#ffe58a,#e0a92b)', silver: 'linear-gradient(180deg,#f2f4f7,#a9b2bd)', bronze: 'linear-gradient(180deg,#f0b48a,#b06a36)' };
 const MEDAL_PTS = { gold: 350, silver: 200, bronze: 100 };
+const MINE = '#7fe6ff', THEIRS = '#ffb85c';   // your own ghost is ice blue; another player's is amber, with a time tag
+const TAG_PX = 34;   // the tag's height on screen, in CSS pixels
+
+// ---- other players' runs (workers/stats/src/ghosts.js). One request per course per session, in the background: a race
+// never waits for it, and a failure (or nobody's runs yet) only means no second ghost: asked again a minute later.
+const NET = new Map();   // course id -> { at, ok, p: Promise<{ best, today, recent } | null> }
+function fetchGhosts(id) {
+  const o = NET.get(id);
+  if (o && (o.ok !== false || performance.now() - o.at < 60000)) return o.p;
+  const e = { at: performance.now(), ok: null };
+  e.p = (async () => {
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 4000);
+    try { const r = await fetch(`${API}/ghost/${id}`, { signal: ac.signal, cache: 'no-store' }); const d = r.ok ? await r.json() : null; e.ok = !!(d && (d.best || (d.recent && d.recent.length))); return d; }
+    catch { e.ok = false; return null; } finally { clearTimeout(to); }
+  })();
+  NET.set(id, e); return e.p;
+}
+const usable = (x) => x && Number.isFinite(x.t) && Array.isArray(x.rec) && x.rec.length >= 8 && x.rec.length % 4 === 0 && x.rec.every(Number.isFinite);
+// Which one other run to race: your friend's (a challenge link with that time), else one a little faster than your best
+// (or, before you have one, one between silver and bronze), else today's fastest, else whichever is nearest that pace.
+// Never your own run coming back to you (same time as your best).
+export function pickGhost(data, c, best, beat) {
+  if (!data) return null;
+  const runs = [];
+  const add = (x, tag) => {
+    if (!usable(x)) return;
+    const same = runs.find(y => Math.abs(y.t - x.t) < 0.005 && y.rec.length === x.rec.length);
+    if (same) same[tag] = true; else runs.push({ t: x.t, rec: x.rec, [tag]: true });
+  };
+  add(data.today, 'today'); add(data.best, 'ever'); for (const x of data.recent || []) add(x, 'recent');
+  const pool = runs.filter(x => !(best && Math.abs(x.t - best) < 0.005));
+  if (!pool.length) return null;
+  const near = (want, ok) => { let p = null; for (const x of pool) if (ok(x) && (!p || Math.abs(x.t - want) < Math.abs(p.t - want))) p = x; return p; };
+  const friend = beat && pool.find(x => Math.abs(x.t - beat) < 0.006);
+  if (friend) return { ...friend, friend: true };
+  const [, silver, bronze] = c.medals, want = best ? best * 0.96 : (silver + bronze) / 2;
+  return (best ? near(want, x => x.t < best && x.t > best * 0.85) : near(want, x => x.t > silver * 0.9 && x.t < bronze * 1.15))
+    || pool.find(x => x.today) || near(want, () => true);
+}
+// whose run it is, for its tag and the finish card
+const whose = (o) => o.friend ? 'Your friend' : o.today ? 'Today\'s fastest' : o.ever ? 'Fastest ever' : 'Another player';
 
 const CSS = `
 #fun-race { position: absolute; left: 50%; top: calc(66px + var(--sat)); transform: translateX(-50%); text-align: center; font-family: var(--ui); text-shadow: 0 1px 10px rgba(0,0,0,.75); pointer-events: none; display: none; }
@@ -54,6 +104,15 @@ const CSS = `
 #fun-race .r { font-size: calc(15px * var(--s)); font-weight: 600; opacity: .95; }
 #fun-race .sp { font-weight: 800; margin-left: 6px; }
 #fun-race .m { font-size: calc(12.5px * var(--s)); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .8; margin-top: 2px; }
+#fun-race .m .bt { color: #ffb27a; opacity: 1; }
+.fun-card .vs { margin-top: 8px; font-weight: 700; font-size: calc(15px * var(--s)); line-height: 1.35; color: #ffd28a; }
+.fun-card .vs.win { color: #7dffa8; }
+.fun-card .rc-share { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(244,234,216,.1); }
+.fun-card .rc-share button { font-family: var(--ui); font-weight: 800; font-size: calc(13.5px * var(--s)); letter-spacing: .1em; text-transform: uppercase; display: inline-flex; align-items: center; gap: 9px;
+  padding: 9px 18px 9px 15px; min-height: 44px; border-radius: 999px; border: 1px solid rgba(201,163,92,.85); background: rgba(201,163,92,.14); color: #ffe2b0; }
+.fun-card .rc-share button:hover { background: rgba(201,163,92,.26); }
+.fun-card .rc-share svg { width: 18px; height: 18px; flex: none; }
+.fun-card .vs i { font-style: normal; display: inline-block; width: .7em; height: .7em; border-radius: 50%; margin-right: 7px; vertical-align: 0; box-shadow: 0 0 8px currentColor; }
 #fun-race .b { margin-top: 8px; display: inline-flex; gap: 8px; pointer-events: auto; }
 #fun-race .b button { font-family: var(--ui); font-weight: 800; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; padding: 7px 13px; border-radius: 999px; border: 1px solid rgba(244,234,216,.3); background: rgba(12,22,40,.62); color: #f4ead8; min-height: 34px; }
 @media (max-width: 700px) { #fun-race { top: calc(206px + var(--sat)); } #fun-race .t { font-size: calc(30px * var(--s)); } }
@@ -77,7 +136,13 @@ export class Races {
     this.portal.visible = false; this.portal.renderOrder = 3; g.scene.add(this.portal);
     this.arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 4).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffcf5a').multiplyScalar(1.6), toneMapped: false, fog: false }));
     this.arrow.visible = false; g.scene.add(this.arrow);
-    this.ghost = this.buildGhost(); this.ghost.visible = false; g.scene.add(this.ghost);
+    this.ghost = this.buildGhost(MINE); this.ghost.visible = false; g.scene.add(this.ghost);
+    // another player's run: amber, with a tag over it (built now, hidden, so its shaders compile with the rest at load)
+    this.other = this.buildGhost(THEIRS, true); this.other.visible = false; g.scene.add(this.other);
+    this.tagCv = document.createElement('canvas'); this.tagCv.width = 384; this.tagCv.height = 112;
+    const tt = new THREE.CanvasTexture(this.tagCv); tt.colorSpace = THREE.SRGBColorSpace;
+    this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tt, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, fog: false, sizeAttenuation: false }));
+    this.tag.position.y = 2.35; this.tag.renderOrder = 7; this.other.add(this.tag);
     // start pads with a cyan beacon and a floating name
     this.pads = COURSES.map(c => this.buildPad(c));
     for (const c of COURSES) this.orient(c);
@@ -127,8 +192,10 @@ export class Races {
     g.scene.add(grp);
     return grp;
   }
-  buildGhost() {
-    const m = new THREE.MeshBasicMaterial({ color: new THREE.Color('#7fe6ff').multiplyScalar(0.55), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  // solid: see-through amber rather than glowing (a glow all but vanishes against a sunlit lawn)
+  buildGhost(col, solid) {
+    const m = solid ? new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.62, depthWrite: false, toneMapped: false })
+      : new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(0.55), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     const g = new THREE.Group(); g.name = 'fun-ghost';
     const deck = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 1.1, 4, 10).rotateX(Math.PI / 2), m); deck.scale.y = 0.25; g.add(deck);
     const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 0.7, 4, 10), m); body.position.y = 0.85; g.add(body);
@@ -136,16 +203,29 @@ export class Races {
     g.userData = { m, deck, body, head, bike: null };
     return g;
   }
-  // the ghost rides what the race is run on: the board, a see-through bike (made the first time), or nothing (the suit)
-  ghostFor(mode) {
-    const u = this.ghost.userData;
+  // a ghost rides what the race is run on: the board, a see-through bike (made the first time), or nothing (the suit)
+  ghostFor(mode, G = this.ghost) {
+    const u = G.userData;
     if (mode === 'bike' && !u.bike) {
       u.bike = buildBike({ lite: true }); u.bike.traverse(o => { if (o.isMesh) { o.material = u.m; o.castShadow = o.receiveShadow = false; } });
-      this.ghost.add(u.bike);
+      G.add(u.bike);
     }
     u.deck.visible = mode === 'board'; if (u.bike) u.bike.visible = mode === 'bike';
     u.body.position.y = mode === 'bike' ? 1.12 : mode === 'suit' ? 0.95 : 0.85; u.head.position.y = u.body.position.y + 0.65;
   }
+  // the tag over the other ghost: whose run it is, and its time
+  drawTag(kick, time) {
+    const x = this.tagCv.getContext('2d'), W = this.tagCv.width, H = this.tagCv.height, F = '-apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+    x.clearRect(0, 0, W, H);
+    x.fillStyle = 'rgba(13,26,48,0.86)'; x.beginPath(); x.roundRect(5, 5, W - 10, H - 10, 32); x.fill();
+    x.strokeStyle = THEIRS; x.lineWidth = 4; x.stroke();
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = THEIRS; x.font = `800 21px ${F}`; x.letterSpacing = '3px'; x.fillText(kick.toUpperCase(), W / 2 + 1.5, 36);
+    x.letterSpacing = '0px'; x.fillStyle = '#f4ead8'; x.font = `800 42px ${F}`; x.fillText(time, W / 2, 75);
+    this.tag.material.map.needsUpdate = true;
+  }
+  // a friend's time to beat on this course, from a challenge link (share.js)
+  target(c) { const ch = this.g.share && this.g.share.challenge; return ch && ch.id === c.id && ch.beat || null; }
   goal() {
     const r = this.run; if (!r) return null;
     const ring = r.c.rings[Math.min(r.next, r.c.rings.length - 1)];
@@ -184,20 +264,27 @@ export class Races {
     const R = this.rec(c.id);
     let ghost = null; try { const gd = JSON.parse(localStorage.getItem('uiuc.fun.ghost.' + c.id) || 'null'); if (gd && gd.length) ghost = gd; } catch { /* none */ }
     this.ghostFor(mode);
-    this.run = { c, mode, t: -3.4, next: 0, splits: [], rec: [], recT: 0, prev: P.pos.clone(), ghost, best: R.best, bestSplits: R.splits || null, rocket: null, last: null, passT: [], cd: 4 };
+    const beat = this.target(c);
+    const run = this.run = { c, mode, t: -3.4, next: 0, splits: [], rec: [], pf: P.facing, prev: P.pos.clone(), ghost, best: R.best, bestSplits: R.splits || null, rocket: null, last: null, passT: [], cd: 4, beat, other: null };
     this.rings.count = c.rings.length;
     this.hud.style.display = 'block';
-    this.$('.m').innerHTML = R.best ? `Best ${fmtTime(R.best)} · Gold ${fmtTime(c.medals[0])}` : `Gold ${fmtTime(c.medals[0])} · Silver ${fmtTime(c.medals[1])} · Bronze ${fmtTime(c.medals[2])}`;
+    this.$('.m').innerHTML = (beat ? `<span class="bt">Beat ${fmtTime(beat)}</span> · ` : '') + (R.best ? `Best ${fmtTime(R.best)}${beat ? '' : ` · Gold ${fmtTime(c.medals[0])}`}` : beat ? `Gold ${fmtTime(c.medals[0])}` : `Gold ${fmtTime(c.medals[0])} · Silver ${fmtTime(c.medals[1])} · Bronze ${fmtTime(c.medals[2])}`);
     this.$('.r').textContent = `${c.rings.length} rings`;
     const go = mode === 'suit' ? 'to leap off the pad' : 'for a rocket start';
-    fun.ui.showSplash(mode === 'board' ? 'Ring race' : MODES[mode].kick, c.name, isTouch ? `Push the stick to the rim right at GO ${go}` : `Hold Shift right at GO ${go}`);
+    fun.ui.showSplash(mode === 'board' ? 'Ring race' : MODES[mode].kick, c.name, (beat ? `Beat your friend's ${fmtTime(beat)}. ` : '') + (isTouch ? `Push the stick to the rim right at GO ${go}` : `Hold Shift right at GO ${go}`));
     fun.track();
     bus.emit('race', { id: c.id, phase: 'start' });
+    // another player's ghost joins when the server answers (the countdown doesn't wait; it can join mid-race)
+    fetchGhosts(c.id).then((d) => {
+      if (this.run !== run) return;
+      const o = pickGhost(d, c, R.best, beat); if (!o) return;
+      run.other = o; this.ghostFor(mode, this.other); this.drawTag(whose(o), fmtTime(o.t));
+    }).catch(() => { /* no ghost */ });
   }
   restart() { const c = this.run && this.run.c; if (!c) return; this.stop(); this.start(c); }
   quit() { if (!this.run) return; bus.emit('race', { id: this.run.c.id, phase: 'quit' }); this.stop(); this.g.hud.toast('Race', 'Race abandoned. The pad is always there.', 2600); }
   stop() {
-    this.run = null; this.rings.count = 0; this.portal.visible = false; this.arrow.visible = false; this.ghost.visible = false;
+    this.run = null; this.rings.count = 0; this.portal.visible = false; this.arrow.visible = false; this.ghost.visible = false; this.other.visible = false;
     this.hud.style.display = 'none';
   }
   update(dt) {
@@ -231,7 +318,7 @@ export class Races {
           fun.sfx.whoosh(); fun.ui.callout(r.mode === 'suit' ? 'Perfect leap!' : 'Rocket start!', '#ffd28a');
           fun.fx.burst('spark', P.pos.x, P.pos.y, P.pos.z, 30, { speed: 4 });
         }
-        r.t = 0; r.prev.copy(P.pos);
+        r.t = 0; r.prev.copy(P.pos); r.pf = this.pose();
       }
       this.drawRings(dt); this.$('.t').textContent = fmtTime(0);
       return;
@@ -244,16 +331,23 @@ export class Races {
     }
     r.t += dt;
     // ghost recording (10 Hz) and playback
-    const face = G && G.air.mode ? G.air.facing : P.facing;
-    r.recT -= dt; if (r.recT <= 0) { r.recT += 0.1; r.rec.push(Math.round(P.pos.x * 10), Math.round(P.pos.y * 10), Math.round(P.pos.z * 10), Math.round(face * 100)); }
-    if (r.ghost) {
-      const k = r.t / 0.1, i = Math.floor(k), f = k - i, H = r.ghost, n = H.length / 4;
-      if (i < n - 1) {
-        const a = i * 4, b = a + 4;
-        this.ghost.visible = true;
-        this.ghost.position.set((H[a] + (H[b] - H[a]) * f) / 10, (H[a + 1] + (H[b + 1] - H[a + 1]) * f) / 10, (H[a + 2] + (H[b + 2] - H[a + 2]) * f) / 10);
-        this.ghost.rotation.y = Math.PI - H[a + 3] / 100;
-      } else this.ghost.visible = false;
+    // (recorded on exact 0.1 s marks, read between the last frame and this one, so a slow frame can't skew the ghost)
+    while (r.rec.length * 0.025 <= r.t) this.sample(r, dt > 0 ? Math.max(0, 1 - (r.t - r.rec.length * 0.025) / dt) : 1);
+    r.pf = this.pose();
+    if (r.ghost) this.play(this.ghost, r.ghost, r.t);
+    if (r.other && this.play(this.other, r.other.rec, r.t)) {
+      // its tag: the same size on any screen (a phone held upright sees a taller field of view); it steps back when
+      // the ghost is right on top of you, and all but vanishes while it sits behind the race HUD (never covers it)
+      const cam = g.camera, T = this.tag, h = TAG_PX * 2 * Math.tan(cam.fov * Math.PI / 360) / ((cam.zoom || 1) * innerHeight);
+      T.scale.set(h * this.tagCv.width / this.tagCv.height, h, 1);
+      let a = Math.max(0.2, Math.min(1, (this.other.position.distanceTo(P.pos) - 2) / 6));
+      if ((r.boxT = (r.boxT || 0) - dt) <= 0) { r.boxT = 0.5; r.box = this.hud.getBoundingClientRect(); }   // (cached: no layout every frame)
+      const v = T.getWorldPosition(this.tmp).project(cam), B = r.box;
+      if (B && v.z < 1) {
+        const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight, hw = TAG_PX * 1.75, hh = TAG_PX / 2;
+        if (x + hw > B.left && x - hw < B.right && y + hh > B.top && y - hh < B.bottom + 6) a = Math.min(a, 0.12);
+      }
+      T.material.opacity = a;
     }
     // ring pass: crossing the ring's plane inside it, or flying right through its middle
     const ring = c.rings[r.next], n = c.n[r.next], R = ring[3] || MODES[r.mode].R;
@@ -283,6 +377,25 @@ export class Races {
     this.drawRings(dt);
     if (r.t > 300) { this.stop(); g.hud.toast('Race over', 'Time ran out. Five minutes is a lot of minutes.', 3500); }
   }
+  // one sample of the recording: x, y, z in decimetres and the facing in hundredths of a radian (the format the
+  // ghost server checks, workers/stats/src/ghosts.js)
+  pose() { const G = this.g.gadgets; return G && G.air.mode ? G.air.facing : this.g.player.facing; }
+  // one ghost sample (x, y, z in decimetres, facing in centiradians), u of the way from last frame's pose to this one's
+  sample(r, u = 1) {
+    const P = this.g.player.pos, A = r.prev, f1 = this.pose(), f0 = r.pf, f = f0 + Math.atan2(Math.sin(f1 - f0), Math.cos(f1 - f0)) * u;
+    r.rec.push(Math.round((A.x + (P.x - A.x) * u) * 10), Math.round((A.y + (P.y - A.y) * u) * 10), Math.round((A.z + (P.z - A.z) * u) * 10),
+      Math.round(Math.atan2(Math.sin(f), Math.cos(f)) * 100));
+  }
+  // a recorded run played back at race time t; false once it has finished
+  play(G, H, t) {
+    const k = t / 0.1, i = Math.floor(k), f = k - i, n = H.length / 4;
+    if (i >= n - 1) { G.visible = false; return false; }
+    const a = i * 4, b = a + 4;
+    G.visible = true;
+    G.position.set((H[a] + (H[b] - H[a]) * f) / 10, (H[a + 1] + (H[b + 1] - H[a + 1]) * f) / 10, (H[a + 2] + (H[b + 2] - H[a + 2]) * f) / 10);
+    G.rotation.y = Math.PI - H[a + 3] / 100;
+    return true;
+  }
   pass(r) {
     const fun = this.fun, c = r.c, i = r.next, ring = c.rings[i];
     r.splits.push(+r.t.toFixed(2)); r.passT[i] = r.t;
@@ -295,6 +408,7 @@ export class Races {
     if (r.next >= c.rings.length) this.finish(r);
   }
   finish(r) {
+    this.sample(r);   // the finish frame itself, so a recording ends at the last ring
     const fun = this.fun, g = this.g, c = r.c, R = this.rec(c.id), t = +r.t.toFixed(2);
     const medal = t <= c.medals[0] ? 'gold' : t <= c.medals[1] ? 'silver' : t <= c.medals[2] ? 'bronze' : null;
     const isBest = !R.best || t < R.best, firstFinish = !R.runs;
@@ -309,6 +423,7 @@ export class Races {
     if (rankOf(medal) > rankOf(oldMedal)) { pts += MEDAL_PTS[medal] - (oldMedal ? MEDAL_PTS[oldMedal] : 0); R.medal = medal; }
     fun.save();
     this.stop();
+    this.send(c, r, t);
     const P = g.player.pos;
     if (medal === 'gold') fun.fx.confetti(P.x, P.y + 2, P.z, 160); else if (medal) fun.fx.burst('confetti', P.x, P.y + 2, P.z, 60, { speed: 5, up: 1 });
     fun.sfx.fanfare(medal || 'none');
@@ -317,15 +432,40 @@ export class Races {
     // gold on every race of a kind: the Aurora deck (hoverboard), Crit Champion paint (bike), Flight Goggles (suit)
     const allGold = (m) => COURSES.filter(x => modeOf(x) === m).every(x => (fun.s.races[x.id] || {}).medal === 'gold');
     if (medal === 'gold' && allGold(r.mode)) fun.shop.unlock({ board: 'aurora', bike: 'bcrit', suit: 'goggles' }[r.mode]);
+    // how you did against your friend's time and the other player's ghost
+    const vs = [], by = (d) => `${Math.abs(d).toFixed(2)} s`;
+    const versus = (label, at, dot) => { const d = t - at; vs.push(`<div class="vs${d <= 0 ? ' win' : ''}">${dot ? `<i style="background:${THEIRS};color:${THEIRS}"></i>` : ''}${d <= 0 ? `You beat ${label} by ${by(d)}!` : `${by(d)} behind ${label}`}</div>`); };
+    if (r.beat) versus(`your friend's ${fmtTime(r.beat)}`, r.beat, r.other && r.other.friend);
+    const o = r.other;
+    if (o && !(o.friend && r.beat)) versus(o.friend ? `your friend's ${fmtTime(o.t)}` : o.today ? `today's fastest (${fmtTime(o.t)})` : o.ever ? `the fastest ever (${fmtTime(o.t)})` : `another player's ${fmtTime(o.t)}`, o.t, true);
     // results card (the world pauses behind it)
     const prev = g.state; g.state = 'paused';
     const html = `<div class="k">${c.name}</div><h2>${medal ? medal[0].toUpperCase() + medal.slice(1) + ' medal' : 'Finished'}</h2>
       ${medal ? `<div class="medal" style="background:${MEDAL_COL[medal]}">${medal === 'gold' ? '1' : medal === 'silver' ? '2' : '3'}</div>` : ''}
-      <div class="big">${fmtTime(t)}</div>${isBest && !firstFinish ? '<div class="nb">New record</div>' : ''}
+      <div class="big">${fmtTime(t)}</div>${isBest && !firstFinish ? '<div class="nb">New record</div>' : ''}${vs.join('')}
       <div class="rows"><div><span>Best</span><b>${fmtTime(R.best)}</b></div><div><span>Gold · Silver · Bronze</span><b>${c.medals.map(fmtTime).join(' · ')}</b></div></div>
       <div class="rew">${ACORN}+${pts}</div>`;
-    fun.ui.card(html, [{ label: 'Race again', key: 'R', code: 'KeyR', gold: true, fn: () => this.start(c) }, { label: 'Done', key: 'Esc', code: 'Escape' }], () => { if (g.state === 'paused') g.state = prev === 'paused' ? 'play' : prev; });
+    // "Challenge a friend" shares a link with this time to beat (share.js); the card stays up
+    const S = g.share, share = S && S.race ? (b) => S.race(c, t, b) : null;
+    let btn = null;
+    const keyC = (e) => { if (e.code === 'KeyC' && !e.repeat && btn) { e.preventDefault(); e.stopImmediatePropagation(); share(btn); } };
+    const card = fun.ui.card(html, [{ label: 'Race again', key: 'R', code: 'KeyR', gold: true, fn: () => this.start(c) }, { label: 'Done', key: 'Esc', code: 'Escape' }], () => { removeEventListener('keydown', keyC, true); if (g.state === 'paused') g.state = prev === 'paused' ? 'play' : prev; });
+    if (share) {   // on its own row under Race again / Done
+      const row = document.createElement('div'); row.className = 'rc-share';
+      row.innerHTML = `<button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5"/></svg>Challenge a friend${isTouch ? '' : ' <kbd>C</kbd>'}</button>`;
+      card.el.appendChild(row); btn = row.firstChild;
+      btn.onclick = (e) => { e.stopPropagation(); share(btn); };
+      setTimeout(() => { if (card.el.isConnected) addEventListener('keydown', keyC, true); }, 250);   // (as the card's own keys: not a key held over the line)
+    }
     setTimeout(() => fun.award(pts, medal ? medal[0].toUpperCase() + medal.slice(1) + ' medal' : 'Race finished'), 600);
+  }
+  // the finished run goes to the ghost server for other players to race (only from copies that report: api.js)
+  send(c, r, t) {
+    if (!REPORT) return;
+    try {
+      const S = this.g.stats, id = (S && S.id) || localStorage.getItem('uiuc.sid');
+      if (id) fetch(`${API}/ghost/${c.id}`, { method: 'POST', body: JSON.stringify({ id, mode: r.mode, t, rec: r.rec }) }).catch(() => {});
+    } catch { /* never in the way of a race */ }
   }
   drawRings(dt) {
     const r = this.run, c = r.c, o = this.o, col = this.col, t = this.fun.t, R1 = MODES[r.mode].R;

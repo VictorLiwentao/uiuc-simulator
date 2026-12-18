@@ -197,6 +197,7 @@ export class GameMenu {
     const P0 = g.player.pos; this.view.cx = Math.max(-1400, Math.min(1500, P0.x)); this.view.cz = Math.max(-1600, Math.min(2200, P0.z));
     root.innerHTML = `<div class="gm-map"><div style="position:relative"><canvas width="1400" height="1400"></canvas>
       <div style="position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:6px"><button class="gm-btn gm-zin" style="padding:6px 13px;background:rgba(12,22,40,0.88);font-size:18px">+</button><button class="gm-btn gm-zout" style="padding:6px 13px;background:rgba(12,22,40,0.88);font-size:18px">−</button></div>
+      ${g.share ? `<button class="gm-btn gm-share" style="position:absolute;left:12px;top:12px;display:inline-flex;align-items:center;gap:8px;padding:8px 15px 8px 12px;background:rgba(12,22,40,0.88)"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5"/></svg>Share this spot</button>` : ''}
       <div class="gm-legend"><span><i style="background:#ff5f05"></i>You</span><span><i style="background:#13294b;border:2px solid #ffb27a"></i>Other players</span><span><i style="background:#ff5f05;border-radius:2px;transform:rotate(45deg) scale(.8)"></i>Current goal</span><span style="opacity:.75">${isTouch ? 'Tap' : 'Click'} a place to travel there</span></div></div>
       <div class="gm-places"><h3 class="gm-card" style="margin:0;padding:10px 14px;font-size:calc(12px*var(--s));letter-spacing:.2em;text-transform:uppercase;color:#ffb27a;border:0;background:none">Landmarks</h3></div></div>`;
     const cv = root.querySelector('canvas'), c = cv.getContext('2d'), k = 1400 / M.S, P = g.player.pos;
@@ -229,6 +230,8 @@ export class GameMenu {
     { const [X, Y] = XY(P.x, P.z); c.save(); c.translate(X, Y); c.rotate(g.player.facing); c.fillStyle = '#ff5f05'; c.strokeStyle = '#fff'; c.lineWidth = 3;
       c.beginPath(); c.moveTo(0, -15); c.lineTo(11, 11); c.lineTo(0, 5); c.lineTo(-11, 11); c.closePath(); c.fill(); c.stroke(); c.restore(); }
     c.fillStyle = '#13294b'; c.font = '13px -apple-system, Arial, sans-serif'; c.textAlign = 'right'; c.fillText('© OpenStreetMap contributors', 1390, 1390);
+    // a link that starts a friend where you are (share.js: indoors, at the building's door)
+    const sb = root.querySelector('.gm-share'); if (sb) sb.onclick = () => g.share.place(sb);
     root.querySelector('.gm-zin').onclick = () => { V.span = Math.max(900, V.span / 1.5); this.show('map'); };
     root.querySelector('.gm-zout').onclick = () => { V.span = Math.min(9000, V.span * 1.5); this.show('map'); };
     cv.onwheel = (e) => { e.preventDefault(); V.span = Math.max(900, Math.min(9000, V.span * (e.deltaY > 0 ? 1.25 : 0.8))); this.show('map'); };

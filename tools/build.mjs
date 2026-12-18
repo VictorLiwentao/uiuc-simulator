@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
+(await import('node:child_process')).execFileSync(process.execPath, ['tools/export-courses.mjs', '--check'], { stdio: 'inherit' });   // the ghost server's courses match the races
 const out = 'dist';
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(`${out}/assets`, { recursive: true });
