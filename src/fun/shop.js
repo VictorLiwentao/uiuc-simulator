@@ -1,23 +1,25 @@
 // The campus shop: spend acorns on hoverboard decks, board glows, trails, bike paints and hats, in four rarities.
-// Some items can't be bought, only earned (secrets, all gold medals, an ace, a perfect songbook, Campus Legend, and a
-// few journal goals). The Shop tab has a live 3D preview (shoppreview.js) that tries the selected item on your own
+// Some items can't be bought, only earned: by semester (sem: the credit-hour ladder in src/progress.js says which
+// semester gives which, and from then on they are yours), or by secrets, all gold medals, an ace, a perfect songbook,
+// helping every student and a few journal goals. The Shop tab has a live 3D preview (shoppreview.js) that tries the selected item on your own
 // board, bike or head. Equipped looks run every frame with no allocation: uniforms on three patched materials
 // (shopfx.js), one pooled trail system (trails.js) and self-animating hats (hats.js).
 import * as THREE from 'three';
 import { ACORN } from './ui.js';
 import { U } from '../env.js';
 import { fitHat } from '../people.js';
-import { patchDeck, patchGlow, patchPaint, glowSample, deckArt } from './shopfx.js';
+import { patchDeck, patchGlow, patchPaint, glowSample, deckArt, DECK_ART } from './shopfx.js';
 import { buildHat as makeHat } from './hats.js';
 import { TrailFX } from './trails.js';
 import { ShopPreview } from './shoppreview.js';
 import { bus } from '../bus.js';
+import { SEMESTERS, semesterOf, creditHours, semLabel, PER } from '../progress.js';
 
 export const CATS = [['deck', 'Decks'], ['glow', 'Glows'], ['trail', 'Trails'], ['bike', 'Bike paint'], ['hat', 'Hats']];
 export const RARITIES = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
 const I = (cat) => (id, name, r, price, d, o = {}) => ({ id, cat, name, r, price, d, ...o });
 const D = I('deck'), G = I('glow'), T = I('trail'), K = I('bike'), H = I('hat');
-// price: 0 = yours from the start, -1 = earned only (hint says how)
+// price: 0 = yours from the start, -1 = earned only (hint says how, or the semester that gives it)
 export const ITEMS = [
   D('classic', 'Illini Classic', 'common', 0, 'The original: graphite grip, orange rails, navy belly.'),
   D('prairie', 'Prairie Quilt', 'common', 400, 'Champaign County from thirty thousand feet: corn, beans and a lazy creek.', { rm: [0.82, 0] }),
@@ -36,6 +38,7 @@ export const ITEMS = [
   D('fairway', 'Fairway', 'rare', -1, 'Freshly mowed stripes with a basket on the nose.', { rm: [0.75, 0], hint: 'Shoot under par on a full round of Quad disc golf' }),
   D('pinto', 'Pinto Bean', 'epic', -1, 'Soft piebald fur. A thank-you from a certain squirrel.', { rm: [0.9, 0], bump: 0.4, hint: 'A secret gift from a certain squirrel', prog: 'pinto' }),
   D('aurora', 'Aurora', 'legendary', -1, 'Northern lights rippling across the deck.', { fx: 6, A: '#3dffb0', B: '#b45cff', C: '#050a1c', rm: [0.35, 0.1], bump: 0.15, tags: ['Animated', 'Glows at night'], hint: 'Win gold on every hoverboard ring race' }),
+  D('laude', 'Summa Cum Laude', 'legendary', -1, 'Navy and gold foil: a laurel wreath round an acorn, for the graduate who saw all of campus.', { fx: 7, A: '#fff0b8', rm: [0.3, 0.5], bump: 0.15, tags: ['Gold foil', 'Glitter'] }),
 
   G('cyan', 'Ion Cyan', 'common', 0, 'Cool ion blue. Standard issue.', { ca: '#6bdcff' }),
   G('orange', 'Illini Orange', 'common', 300, 'Pads and rails in a warm orange.', { gm: 0, ca: '#ff6a10' }),
@@ -49,6 +52,11 @@ export const ITEMS = [
   G('storm', 'Thunderstruck', 'legendary', 5000, 'A storm in a bottle: crackling rails and lightning flashes.', { gm: 7, ca: '#e6eeff', cb: '#5a3cff', tags: ['Lightning'] }),
   G('ember', 'Eternal Flame', 'epic', -1, 'Pads and rails that flicker like a live flame.', { gm: 6, ca: '#ffd040', cb: '#ff2a00', tags: ['Flicker'], hint: 'Kiss under the Eternal Flame (a journal goal)' }),
   G('maestro', 'Maestro', 'legendary', -1, 'Pulses gold on the beat.', { gm: 8, ca: '#fff4cc', cb: '#ffb020', tags: ['On the beat'], hint: 'S rank on every song in the Chimes Songbook' }),
+  G('lamplight', 'Lamplight', 'rare', -1, 'The warm glow of the Quad lamps on the walk home from the library.', { gm: 1, ca: '#ffb24a', tags: ['Pulse'] }),
+  G('midnightoil', 'Midnight Oil', 'epic', -1, 'Flickers like a desk lamp at 3 a.m. in a grad office.', { gm: 6, ca: '#ffe2a0', cb: '#ff7a1a', tags: ['Flicker'] }),
+  G('tenure', 'Tenure Track', 'epic', -1, 'Gold lights running the length of the rails, on schedule, for life.', { gm: 4, ca: '#ffd27a', cb: '#3a5ca8', tags: ['Chase'] }),
+  G('spotlight', 'Spotlight', 'epic', -1, 'A bright white-gold glow. People notice when you ride by.', { gm: 1, ca: '#fff4dc', tags: ['Pulse'] }),
+  G('legend', 'Living Legend', 'legendary', -1, 'Gold lightning crackling down the rails. The squirrels tell stories about it.', { gm: 7, ca: '#fff0b8', cb: '#ff9a1e', tags: ['Lightning'] }),
 
   T('none', 'No trail', 'common', 0, 'Clean air behind you.'),
   T('bubbles', 'Bubbles', 'common', 450, 'Shimmering bubbles that pop into sparkles.'),
@@ -63,6 +71,8 @@ export const ITEMS = [
   T('prism', 'Rainbow Wake', 'epic', 3500, 'A rainbow ribbon that follows every turn.', { tags: ['Ribbon'] }),
   T('lightning', 'Lightning', 'legendary', 6000, 'A crackling bolt chained to your tail.', { tags: ['Ribbon', 'Glows at night'] }),
   T('acorns', 'Acorn Rain', 'legendary', -1, 'Golden acorns tumbling and bouncing behind you.', { hint: 'Collect all 16 Block I tokens (a journal goal)', prog: 'blocki' }),
+  T('homecoming', 'Homecoming', 'rare', -1, 'Orange and navy confetti, like the stands on homecoming weekend.'),
+  T('streamers', 'Gold Streamers', 'legendary', -1, 'Curls of gold ribbon and glinting stars. Every ride is commencement.', { tags: ['Graduation', 'Glows at night'] }),
 
   K('borange', 'Illini Orange', 'common', 0, 'The classic orange, glossy and bright.', { a: '#ff5f05' }),
   K('bcream', 'Vintage Cream', 'common', 250, 'Old-school cream, like a bike from the fifties.', { pm: 0, a: '#efe4cc', metal: 0.05, rough: 0.32 }),
@@ -76,6 +86,11 @@ export const ITEMS = [
   K('bgold', 'Gold Leaf', 'epic', 3000, 'Hand-laid squares of gold leaf that glint in the sun.', { pm: 5, a: '#e3b14c', metal: 1, rough: 0.25, tags: ['Glitter'] }),
   K('bneon', 'Neon Rider', 'legendary', 5000, 'A black frame outlined in light, with a pulse running through it.', { pm: 4, col: '#17191e', a: '#38e0ff', metal: 0.5, rough: 0.3, tags: ['Glows at night', 'Animated'] }),
   K('bcrit', 'Crit Champion', 'epic', -1, 'Illini navy melting into orange, with a podium sparkle in the flake.', { pm: 3, a: '#13294b', b: '#ff5f05', metal: 0.55, rough: 0.2, tags: ['Two-tone', 'Flake'], hint: 'Win gold on every bike race' }),
+  K('crabapple', 'Crabapple Pearl', 'rare', -1, 'Pale pink pearl, the colour of the crabapple blossoms on the Quad in April.', { pm: 2, a: '#f3b3c4', b: '#fff2f5', metal: 0.2, rough: 0.24, tags: ['Pearl'] }),
+  K('brickivy', 'Brick and Ivy', 'epic', -1, 'Red brick fading into ivy green, like the walls you walked past for four years.', { pm: 3, a: '#9a3b2a', b: '#3d6b35', metal: 0.35, rough: 0.34, tags: ['Two-tone'] }),
+  K('chalk', 'Chalkboard', 'rare', -1, 'Matte slate green, the colour of every lecture hall\'s best board.', { pm: 0, a: '#2f4a40', metal: 0.02, rough: 0.95 }),
+  K('ivory', 'Ivory Tower', 'epic', -1, 'Warm ivory pearl with a blush of gold. Very distinguished.', { pm: 2, a: '#f1ead6', b: '#ffe2a6', metal: 0.25, rough: 0.2, tags: ['Pearl'] }),
+  K('bronze', 'Statue Bronze', 'legendary', -1, 'Cast bronze going green at the edges, like every statue on campus.', { pm: 3, a: '#8a5e2e', b: '#4f8f7a', metal: 0.85, rough: 0.36, tags: ['Two-tone', 'Patina'] }),
 
   H('nohat', 'No hat', 'common', 0, 'Let the hair breathe.'),
   H('cone', 'Traffic Cone', 'common', 300, 'Found on Green Street at 2 a.m. Reflective, too.'),
@@ -95,6 +110,10 @@ export const ITEMS = [
 ];
 const BY = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 for (const it of ITEMS) { if (it.ca) it.ca = new THREE.Color(it.ca); if (it.cb) it.cb = new THREE.Color(it.cb); }
+// earned by semester: the ladder's table (SEMESTERS[n - 1].unlock) gives each such item its sem, the one field the shop
+// reads: not for sale, shown as "Earned in semester n" until then, and yours, free, from then on
+SEMESTERS.forEach((S, i) => { for (const id of S.unlock || []) if (BY[id]) BY[id].sem = i + 1; });
+const CAT1 = { deck: 'deck', glow: 'board glow', trail: 'trail', bike: 'bike paint', hat: 'hat' };   // one of each, for messages
 // ids from before rarities: anything else counts as new for players who had the old shop
 const OLD_IDS = ['classic', 'midnight', 'sunset', 'prairie', 'altgeld', 'golden', 'fairway', 'pinto', 'aurora', 'cyan', 'orange', 'gold', 'violet', 'lime', 'rose', 'rainbow', 'maestro', 'none', 'sparkle', 'leaves', 'confetti', 'notes', 'bubbles', 'borange', 'bnavy', 'bcream', 'bmint', 'bmaroon', 'bgold', 'bchrome', 'nohat', 'beanie', 'gradcap', 'ears', 'cone', 'lucky', 'crown'];
 const DEFAULT = { deck: 'classic', glow: 'cyan', trail: 'none', bike: 'borange', hat: 'nohat' };
@@ -109,6 +128,43 @@ const ICON = {
   trail: '<svg viewBox="0 0 24 24"><path d="M3 17c5 0 7-3 9-6s4-6 9-6" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="5" cy="9" r="1.5" fill="currentColor"/><circle cx="9" cy="5" r="1.2" fill="currentColor"/><circle cx="14" cy="19" r="1.4" fill="currentColor"/></svg>',
   bike: '<svg viewBox="0 0 24 24"><circle cx="6" cy="16" r="4" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="18" cy="16" r="4" stroke="currentColor" stroke-width="2" fill="none"/><path d="M6 16l4-7h6l2 7M10 9l3 7h-7M15 6h3" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg>',
   hat: '<svg viewBox="0 0 24 24"><path d="M5 16c0-5 3-9 7-9s7 4 7 9z" fill="currentColor"/><rect x="2" y="15.5" width="20" height="3" rx="1.5" fill="currentColor"/></svg>',
+};
+// the graduation deck's artwork (with the shop's other deck art in shopfx.js; same 1024 x 512 layout: u nose-to-tail
+// across x, the riding surface in the middle 37% of v, drawn in metres)
+DECK_ART.laude = (c, rnd) => {
+  const W = 1024, H = 512;
+  c.fillStyle = '#0f2142'; c.fillRect(0, 0, W, H);   // deep navy with a fine linen weave
+  for (let y = 0; y < H; y += 3) { c.fillStyle = `rgba(255,255,255,${(0.012 + rnd() * 0.02).toFixed(3)})`; c.fillRect(0, y, W, 1); }
+  for (let i = 0; i < 7000; i++) { c.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.14)'; c.fillRect(rnd() * W, rnd() * H, 2, 1); }
+  const foil = (x0, x1) => { const g = c.createLinearGradient(x0, 0, x1, 0); for (const [t, col] of [[0, '#9c7428'], [0.2, '#f4d88e'], [0.42, '#c9a35c'], [0.6, '#fff0bf'], [0.8, '#b48a3a'], [1, '#e8c983']]) g.addColorStop(t, col); return g; };
+  c.fillStyle = '#091631'; c.fillRect(0, 0, W, H * 0.155); c.fillRect(0, H * 0.845, W, H * 0.155);   // belly
+  c.fillStyle = foil(0, W); c.fillRect(0, H * 0.155, W, H * 0.16); c.fillRect(0, H * 0.685, W, H * 0.16);   // gold rails
+  c.save(); c.setTransform(W / 1.62, 0, 0, (H * 0.37) / 0.452, 0, H / 2);
+  const gold = foil(0, 1.62); c.strokeStyle = gold; c.fillStyle = gold;
+  // a diploma's frame: a double rule with diamond corners
+  c.lineWidth = 0.007; c.strokeRect(0.07, -0.19, 1.48, 0.38); c.lineWidth = 0.0025; c.strokeRect(0.09, -0.172, 1.44, 0.344);
+  for (const [x, y] of [[0.07, -0.19], [1.55, -0.19], [0.07, 0.19], [1.55, 0.19]]) { c.beginPath(); c.moveTo(x, y - 0.024); c.lineTo(x + 0.017, y); c.lineTo(x, y + 0.024); c.lineTo(x - 0.017, y); c.closePath(); c.fill(); }
+  // a laurel wreath in the middle: two branches from the bottom up either side, paired leaves, open at the top
+  const cx = 0.81, R = 0.128;
+  for (const s of [-1, 1]) {
+    c.lineWidth = 0.005; c.beginPath();
+    for (let k = 0; k <= 24; k++) { const a = Math.PI / 2 + s * (0.2 + k / 24 * 2.3); const x = cx + Math.cos(a) * R, y = Math.sin(a) * R; if (k) c.lineTo(x, y); else c.moveTo(x, y); }
+    c.stroke();
+    for (let k = 0; k < 9; k++) {
+      const a = Math.PI / 2 + s * (0.32 + k * 0.255), x = cx + Math.cos(a) * R, y = Math.sin(a) * R, L = 0.036 - k * 0.0016;
+      const tx = -Math.sin(a) * s, ty = Math.cos(a) * s;   // along the branch, toward its tip
+      for (const o of [-0.62, 0.62]) { const r = Math.atan2(ty, tx) + o, dx = Math.cos(r), dy = Math.sin(r); c.beginPath(); c.ellipse(x + dx * L * 0.55, y + dy * L * 0.55, L * 0.55, L * 0.2, r, 0, Math.PI * 2); c.fill(); }
+    }
+  }
+  // an acorn in the wreath, and two ribbon tails under it
+  c.save(); c.translate(cx - 0.072, -0.078); c.scale(0.006, 0.006);
+  c.fill(new Path2D('M5.6 10.4h12.8c0 5.6-2.9 9.8-6.4 11.4-3.5-1.6-6.4-5.8-6.4-11.4z')); c.fill(new Path2D('M3.6 9.4C3.6 6.2 7.4 4.2 12 4.2s8.4 2 8.4 5.2c0 .8-.6 1.4-1.4 1.4H5c-.8 0-1.4-.6-1.4-1.4z'));
+  c.lineWidth = 1.7; c.lineCap = 'round'; c.stroke(new Path2D('M12 4.4c0-1.5.6-2.6 1.8-3.1')); c.restore();
+  for (const s of [-1, 1]) { c.beginPath(); c.moveTo(cx, R * 0.98); c.lineTo(cx + s * 0.05, R + 0.06); c.lineTo(cx + s * 0.032, R + 0.062); c.lineTo(cx + s * 0.04, R + 0.08); c.lineTo(cx + s * 0.012, R + 0.035); c.closePath(); c.fill(); }
+  // three stars at the nose and the tail (summa: the highest honours)
+  const star = (x, y, r) => { c.beginPath(); for (let k = 0; k < 10; k++) { const q = k % 2 ? r * 0.42 : r, a = k / 10 * Math.PI * 2 - Math.PI / 2; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); c.fill(); };
+  for (const x of [0.2, 1.42]) for (const y of [-0.09, 0, 0.09]) star(x, y, y ? 0.022 : 0.03);
+  c.restore();
 };
 const LOCK = '<svg viewBox="0 0 24 24" width="1.1em" height="1.1em"><rect x="5" y="10" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10V7.5a4 4 0 0 1 8 0V10" stroke="currentColor" stroke-width="2.4" fill="none"/></svg>';
 const CHECK = '<svg viewBox="0 0 24 24" width="1.1em" height="1.1em"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -233,7 +289,12 @@ export class Shop {
     const A = g.activities; if (A && A.isDone) for (const [j, id] of Object.entries(EARN)) if (A.isDone(j)) this.unlock(id, true);
   }
   item(id) { return BY[id]; }
-  owned(id) { const it = BY[id]; return !!it && (it.price === 0 || this.s.owned.includes(id) || this.s.unlocked.includes(id) || (id === 'lucky' && this.s.unlocked.includes('chainmail'))); }
+  owned(id) { const it = BY[id]; return !!it && (it.price === 0 || this.s.owned.includes(id) || this.s.unlocked.includes(id) || (it.sem > 0 && semesterOf(this.s.earned) >= it.sem) || (id === 'lucky' && this.s.unlocked.includes('chainmail'))); }
+  // earned only (by a semester, or a hint saying how): never for sale
+  earnedOnly(it) { return it.price < 0 || it.sem > 0; }
+  // for other modules' messages: the category's icon and what one of it is called ("bike paint")
+  catIcon(cat) { return ICON[cat] || ''; }
+  catName(cat) { return CAT1[cat] || cat; }
   unlock(id, quiet = false) {
     id = ALIAS[id] || id;
     if (this.s.unlocked.includes(id) || !BY[id]) return;
@@ -243,7 +304,7 @@ export class Shop {
     setTimeout(() => { this.g.hud.toast('Unlocked in the Shop', `${RARITIES[it.r]} ${CATS.find(c => c[0] === it.cat)[1].toLowerCase().replace(/s$/, '')}: ${it.name}. Equip it from the Shop tab.`, 6000); this.fun.sfx.secret(); }, 2600);
   }
   buy(id) {
-    const it = BY[id]; if (!it || this.owned(id) || it.price < 0) return false;
+    const it = BY[id]; if (!it || this.owned(id) || this.earnedOnly(it)) return false;
     if (!this.fun.spend(it.price)) { this.fun.sfx.wrong(); return false; }
     this.s.owned.push(id); this.fun.sfx.itemGet(); this.equip(id, true);
     bus.emit('shop', { id });
@@ -404,11 +465,11 @@ export class Shop {
     this.showInfo(sel);
   }
   card(i) {
-    const own = this.owned(i.id), eq = this.s.eq[i.cat] === i.id, sel = this.selected(i.cat) === i.id, locked = i.price < 0 && !own;
+    const own = this.owned(i.id), eq = this.s.eq[i.cat] === i.id, sel = this.selected(i.cat) === i.id, locked = this.earnedOnly(i) && !own;
     const src = this.preview.thumbs.get(i.id);
     let foot;
     if (own) foot = `<span class="sh-own">${CHECK}Owned</span>`;
-    else if (locked) foot = `<span class="sh-earn">${LOCK}Earn it</span>`;
+    else if (locked) foot = `<span class="sh-earn">${LOCK}${i.sem ? (i.sem < 9 ? `Semester ${i.sem}` : i.sem === 9 ? 'Graduation' : SEMESTERS[i.sem - 1].short) : 'Earn it'}</span>`;
     else foot = `<span class="sh-price ${this.s.pts >= i.price ? '' : 'poor'}">${ACORN}${i.price.toLocaleString()}</span>`;
     return `<button class="sh-card r-${i.r} ${sel ? 'sel' : ''} ${locked ? 'locked' : ''}" data-id="${i.id}"><div class="sh-thumb"><img alt="" ${src ? `src="${src}"` : ''}>${locked ? `<div class="sh-padlock">${LOCK}</div>` : ''}
       ${eq ? `<span class="sh-eqmark">${CHECK}On</span>` : ''}${this.sessNew.has(i.id) || !this.s.seen.includes(i.id) ? '<span class="sh-new">NEW</span>' : ''}</div>
@@ -435,7 +496,7 @@ export class Shop {
     const root = this.root, it = BY[id]; if (!root || !it) return;
     const stage = root.querySelector('.sh-stage'), info = root.querySelector('.sh-info'); if (!info) return;
     stage.className = `sh-stage r-${it.r}`;
-    const own = this.owned(id), eq = this.s.eq[it.cat] === id, locked = it.price < 0 && !own, afford = this.s.pts >= it.price;
+    const own = this.owned(id), eq = this.s.eq[it.cat] === id, locked = this.earnedOnly(it) && !own, afford = this.s.pts >= it.price;
     let btn;
     if (eq) btn = `<button class="sh-btn on" disabled>${CHECK}Equipped</button>`;
     else if (own) btn = `<button class="sh-btn equip" data-act="equip">Equip</button>`;
@@ -446,7 +507,7 @@ export class Shop {
     const tags = (it.tags || []).map(t => `<span class="sh-tag">${t}</span>`).join('');
     const prog = locked ? this.progress(it) : '';
     info.innerHTML = `<div class="sh-badges"><span class="sh-rar ${it.r}">${RARITIES[it.r]}</span>${tags}</div><div class="sh-name">${it.name}</div><div class="sh-act">${btn}</div>
-      ${locked ? `<div class="sh-lockline">${LOCK}<span>${it.hint}${prog ? ` · ${prog}` : ''}</span></div>` : `<div class="sh-desc">${it.d}</div>`}`;
+      ${locked ? `<div class="sh-lockline">${LOCK}<span>${it.sem ? `Earned ${semLabel(it.sem)}` : it.hint}${prog ? ` · ${prog}` : ''}</span></div>` : `<div class="sh-desc">${it.d}</div>`}`;
     const b = info.querySelector('[data-act]');
     if (b) b.onclick = () => {
       const act = b.dataset.act;
@@ -457,6 +518,7 @@ export class Shop {
   }
   progress(it) {
     const g = this.g, A = g.activities;
+    if (it.sem) { const left = Math.max(1, Math.ceil(PER * (it.sem - 1) - creditHours(this.s.earned))); return `${left} credit hour${left > 1 ? 's' : ''} to go`; }
     if (it.prog === 'pinto') return `${Math.min(10, this.s.pinto || 0)} of 10 pecans shared`;
     if (it.prog === 'feed5' && A && A.state) return `${Math.min(5, (A.state.fed || []).filter(k => k !== 'pinto').length)} of 5 befriended`;
     if (it.prog === 'blocki' && g.collect) return `${g.collect.count()} of ${g.collect.total} found`;

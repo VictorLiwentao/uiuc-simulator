@@ -9,9 +9,12 @@ const CSS = `
   background: rgba(12,22,40,0.62); border: 1px solid rgba(244,234,216,0.2); border-radius: 999px; font-family: var(--ui); font-weight: 800; font-size: calc(17px * var(--s));
   font-variant-numeric: tabular-nums; color: #f4ead8; text-shadow: 0 1px 6px rgba(0,0,0,0.6); pointer-events: auto; cursor: pointer; transition: opacity .3s; transform-origin: 50% 50%; }
 #fun-pts .acorn { width: 1.35em; height: 1.35em; filter: drop-shadow(0 1px 3px rgba(0,0,0,.45)); }
-#fun-pts .dl { max-width: 0; overflow: hidden; white-space: nowrap; color: #ffd28a; font-size: .82em; transition: max-width .35s ease, opacity .35s; opacity: 0; }
+#fun-pts .pc { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }   /* the number, and the semester under it (progress.js) */
+#fun-pts .pr { display: flex; align-items: center; }
+#fun-pts .cr:empty { display: none; }
+#fun-pts .dl { max-width: 0; overflow: hidden; white-space: nowrap; color: #ffd28a; font-size: .82em; transition: max-width .35s ease, opacity .35s, margin .35s; opacity: 0; }
 #fun-pts .dl small { font-size: .78em; font-weight: 700; color: #f4ead8; opacity: .85; margin-left: 5px; }
-#fun-pts.gain .dl { max-width: 260px; opacity: 1; }
+#fun-pts.gain .dl { max-width: 260px; opacity: 1; margin-left: 7px; }
 #fun-pts.pop { animation: funPop .55s cubic-bezier(.2,1.6,.4,1); }
 #fun-pts.pop .acorn { animation: funSpin .55s ease-out; }
 @keyframes funPop { 0% { transform: scale(1); } 30% { transform: scale(1.32); box-shadow: 0 0 26px rgba(240,166,64,.85); border-color: #f0a640; } 100% { transform: scale(1); } }
@@ -124,9 +127,14 @@ export class UI {
     this.fun = fun; const g = this.g = fun.g, hud = g.hud;
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     const mk = (id, cls, html = '') => { const e = document.createElement('div'); e.id = id; if (cls) e.className = cls; e.innerHTML = html; hud.root.appendChild(e); return e; };
-    this.pts = mk('fun-pts', '', `${ACORN}<span>0</span><em class="dl"></em>`);
+    this.pts = mk('fun-pts', '', `${ACORN}<div class="pc"><div class="pr"><span>0</span><em class="dl"></em></div><div class="cr"></div></div>`);
     this.pts.title = 'Acorns: spend them in the Shop';
-    this.pts.addEventListener('click', () => { if (g.state === 'play') hud.menu.open('shop'); });
+    // the semester under the number (.cr, filled by progress.js) opens the Passport's transcript, the number the Shop;
+    // a tap anywhere on a touch screen opens the transcript (it has the Shop button: the two halves are too small to aim at)
+    this.pts.addEventListener('click', (e) => {
+      if (g.state !== 'play') return;
+      const T = g.progress; if (T && T.openTranscript && (isTouch || e.target.closest('.cr'))) T.openTranscript(); else hud.menu.open('shop');
+    });
     this.ptsN = this.pts.querySelector('span');
     this.splash = mk('fun-splash', '', `<div class="band"><div class="ic"></div><div class="k"></div><div class="t"></div><div class="s"></div></div>`);
     this.count = mk('fun-count');
@@ -157,7 +165,8 @@ export class UI {
     // the gain shows inside the pill (it widens to the left), so nothing ever lands on the goal line below it
     const dl = p.querySelector('.dl'), wide = innerWidth > 700;
     dl.innerHTML = `+${n}${why && wide ? `<small>${esc(why)}</small>` : ''}`;
-    if (wide) p.classList.add('gain'); // phones: the rolling number and the pop say it (no room beside the minimap) clearTimeout(this.gainT); this.gainT = setTimeout(() => p.classList.remove('gain'), 1800);
+    if (wide) p.classList.add('gain'); // phones: the rolling number and the pop say it (no room beside the minimap)
+    clearTimeout(this.gainT); this.gainT = setTimeout(() => p.classList.remove('gain'), 1800);
     // a little spray of sparks from the acorn, upward and sideways only
     for (let i = 0; i < 9; i++) {
       const s = document.createElement('div'); s.className = 'fun-spark';
