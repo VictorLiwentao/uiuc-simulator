@@ -1,7 +1,6 @@
 // Player counts from the stats Worker (workers/stats): "N playing now" and all-time totals.
-// Sends only a random per-browser ID. Local and test copies read the counts but never report (unless ?stats).
-const API = 'https://stats.illinoissimulator.com';
-const REPORT = /(^|\.)illinoissimulator\.com$|\.github\.io$/.test(location.hostname) || new URLSearchParams(location.search).has('stats');
+// Sends only a random per-browser ID. Local and test copies read the counts but never report (see api.js).
+import { API, REPORT } from './api.js';
 
 // Called first thing in main.js, before anything loads. (Round 20: the play stats count opens here.)
 export function markBoot() {}
