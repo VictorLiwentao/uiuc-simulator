@@ -7,7 +7,7 @@
 // (?room=CODE) put friends in their own room, encrypted with the code.
 import * as THREE from 'three';
 import { U } from './env.js';
-import { params } from './config.js';
+import { params, isTouch } from './config.js';
 import { BY as SHOP, buildHat } from './fun/shop.js';
 import { okName } from './social/filter.js';
 import { Character, buildBike, buildBoard, poseBoard, resetBoardPose, animateBoard, makeGlowDisc, loadLook, waveArm, Leaner, poseRider } from './player.js';
@@ -232,7 +232,7 @@ export class Multiplayer {
       st.onMessage((a, { peerId }) => this.get(peerId).setState(a, performance.now()));
       pf.onMessage((p, { peerId }) => {
         const r = this.get(peerId), first = !r.name; r.setProfile(p); r.ver = p && Number.isInteger(p.v) ? Math.min(99, p.v) : 1; this.cosmetics(r, p && p.c);
-        if (first) this.g.hud.toast(escapeHTML(r.name), 'is on campus too. Press H to wave.', 3600);
+        if (first) this.g.hud.toast(escapeHTML(r.name), isTouch ? 'is on campus too. Tap Wave to say hi.' : 'is on campus too. Press H to wave.', 3600);
       });
       em.onMessage((m, { peerId }) => {
         const r = this.peers.get(peerId); if (!r || !m) return;

@@ -83,7 +83,13 @@ export class Fun {
     // toasts and a "you got it" splash never share the screen (on a phone both sit mid-screen): a toast that lands
     // during a splash waits for it to clear, and a splash moves any toast already showing to after it
     const t0 = g.hud.toast.bind(g.hud), live = [];
+    // during a race or a Chime Hero song the middle of a phone screen is the race HUD / the note highway: toasts
+    // (overheard chatter, squirrels, welcomes) wait until it is over, the last few kept, then come one after another
+    const held = [];
+    this.holdToasts = () => !!(this.races.run || this.chime.on);
+    this.flushToasts = () => { held.splice(0).forEach(([a, b, c], i) => setTimeout(() => g.hud.toast(a, b, c), 1200 + i * 700)); };
     g.hud.toast = (title, text, ms = 4800) => {
+      if (this.holdToasts()) { if (!held.some(h => h[0] === title && h[1] === text)) held.push([title, text, ms]); if (held.length > 3) held.shift(); return; }
       const w = (this.ui.splashUntil || 0) - performance.now();
       if (w > 0) { setTimeout(() => g.hud.toast(title, text, ms), w + 150); return; }
       const box = g.hud.$('#toasts'), last = box && box.lastElementChild;
@@ -161,6 +167,7 @@ export class Fun {
     this.secrets.update(dt);
     this.shop.update(dt);
     this.fx.update(dt);
+    const hold = this.holdToasts && this.holdToasts(); if (this.wasHolding && !hold) this.flushToasts(); this.wasHolding = hold;
     this.hudLine();
   }
   // the objective panel under the goal line: disc golf and races draw their own, quests and hints go here

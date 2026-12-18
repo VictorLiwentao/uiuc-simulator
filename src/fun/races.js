@@ -10,7 +10,7 @@ import { fmtTime, ACORN } from './ui.js';
 import { isTouch } from '../config.js';
 import { buildBike } from '../player.js';
 import { bus } from '../bus.js';
-import { API, REPORT } from '../api.js';
+import { API, REPORT, READ } from '../api.js';
 
 // ---- the course table. Plain data and arithmetic only between "<courses>" and "</courses>": tools/export-courses.mjs
 // runs that part on its own to write workers/stats/src/courses.json, which the ghost server checks shared runs against
@@ -63,6 +63,7 @@ const TAG_PX = 34;   // the tag's height on screen, in CSS pixels
 // never waits for it, and a failure (or nobody's runs yet) only means no second ghost: asked again a minute later.
 const NET = new Map();   // course id -> { at, ok, p: Promise<{ best, today, recent } | null> }
 function fetchGhosts(id) {
+  if (!READ) return Promise.resolve(null);
   const o = NET.get(id);
   if (o && (o.ok !== false || performance.now() - o.at < 60000)) return o.p;
   const e = { at: performance.now(), ok: null };

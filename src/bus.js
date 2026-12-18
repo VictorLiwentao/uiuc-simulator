@@ -14,7 +14,7 @@ export const EVENTS = {
   travel: '{ name, x, z, via }     you were moved to a place: via "cannon", "fade" (picker / skip), "link" (a shared link)',
   ride: '{ what, on }              got on or off a ride: what "bike" or "board"',
   interior: '{ key, name, on }     went inside (on: true) or came back out (on: false); key is the door\'s building key',
-  place: '{ name, first }          a named place banner (first: discovered for the first time)',
+  place: '{ name, first }          a named place banner (first: the first time this session; the passport keeps the lasting record)',
   race: '{ id, phase, t, medal, best }   a race: phase "start", "finish" (t seconds, medal or null, best: a new personal best) or "quit"',
   quest: '{ id, phase }            a quest: phase "accept" or "complete"',
   journal: '{ id, first }          a journal goal was done',

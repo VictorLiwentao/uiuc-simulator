@@ -6,3 +6,6 @@ const LOCAL = P.get('statsapi');
 const local = !!LOCAL && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(LOCAL);
 export const API = local ? LOCAL : 'https://stats.illinoissimulator.com';
 export const REPORT = local ? P.has('stats') : /(^|\.)illinoissimulator\.com$|\.github\.io$/.test(location.hostname);
+// reading shared data (other players' race ghosts): the live site, or a local test server, never a dev copy reading
+// the real one
+export const READ = local || REPORT;

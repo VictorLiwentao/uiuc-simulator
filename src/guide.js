@@ -2,7 +2,7 @@
 // one at a time, on a card that takes the place of the goal line (top right): look around and walk, put on the Illini
 // Suit, swing, fast travel by pocket cannon (the paraglider brings you in), then pick your fun: a quest, a ring race, a
 // Block I token or the squirrels. Each step is one line with this device's controls, a compass target when there is
-// somewhere to go, then a check mark, a few acorns and a chime. The finish is a splash, acorns and the Journal (J).
+// somewhere to go, then a check mark, a few acorns and a chime. The finish is a splash, acorns and the Passport (J).
 //   · It never blocks play. Ignore it and it waits. It steps aside (and comes back) for races, quests on a timer,
 //     dialogues, menus, interiors and cannon flights, and for anything that appears where it sits: a place banner, a
 //     toast, the suit's own hints. The suit's controls card and the travel dock's tips keep teaching the details; the
@@ -233,7 +233,7 @@ export class Guide {
     this.$('.gc').classList.remove('done');
     gb.querySelectorAll('.opt').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); this.choose(b.dataset.f, true); }));
     const acts = gb.querySelector('.acts');
-    const act = fin ? { label: 'Journal', key: 'J', fn: () => this.openJournal() } : S.act;
+    const act = fin ? { label: 'Passport', key: 'J', fn: () => this.openJournal() } : S.act;
     if (act) {
       const b = document.createElement('button'); b.className = 'gold'; b.innerHTML = `${act.icon || ''}${act.label}${act.key && !isTouch ? ` ${kb(act.key)}` : ''}`;
       b.addEventListener('click', (e) => { e.stopPropagation(); act.fn(this); }); acts.appendChild(b);
@@ -244,6 +244,7 @@ export class Guide {
     } else this.flyBtn = null;
     this.txt = {}; this.dots(); this.textSize();
     this.refresh();
+    if (this.vis) { const c = this.$('.gc'), r = c && c.getBoundingClientRect(); if (r && r.width) this.publishBottom(r); }
   }
   // write only what changed (this runs a few times a second)
   set(sel, html, prop = 'innerHTML') {
@@ -256,7 +257,7 @@ export class Guide {
     const val = (v) => typeof v === 'function' ? v(this) : v;
     if (fin) {
       this.set('.tt', 'There\'s lots more');
-      this.set('.hw', `Quests, races, Chime Hero, disc golf and secrets are all in your Journal${isTouch ? '' : ` ${kb('J')}`}. Spend acorns in the Shop.`);
+      this.set('.hw', `Quests, races, Chime Hero, disc golf and secrets are all in your Passport${isTouch ? '' : ` ${kb('J')}`}. Spend acorns in the Shop.`);
     } else {
       this.set('.tt', val(S.title));
       this.set('.hw', done ? `<span class="rw">${ACORN}+${S.reward}</span>${val(S.tip) || ''}` : val(S.how));
@@ -301,7 +302,8 @@ export class Guide {
     const s = this.s;
     if (s.st === 'run') { this.begin(s.step || 0, 2.2); return; }   // a reload, or a replay chosen on the title
     if (s.st) return;                                                // finished or skipped
-    if (d.first && this.fresh() && !NO_AUTO) { this.begin(0, 2.8); return; }
+    // nothing done yet on this browser (a first play, or someone who once only saw the title): the full guided start
+    if (this.fresh() && !NO_AUTO) { this.begin(0, 2.8); return; }
     if (!s.offered) {   // a returning player: one small offer
       s.offered = true; this.save();
       if (!NO_AUTO) setTimeout(() => { if (!this.run && this.g.state === 'play') this.g.hud.toast('New: a guided start', `The Illini Suit, the pocket cannon and more in four minutes. It's in Menu › Controls.`, 7000); }, 7000);
@@ -559,21 +561,34 @@ export class Guide {
     const B = document.body.classList, f = this.g.fun;
     const goal = on && this.run && !(f && f.quests.active), pulse = on && this.vis && this.phase === 'step' && S && S.pulse;
     if (goal !== this._goal) { this._goal = goal; B.toggle('guide-goal', goal); }
+    // guide-up: other panels make room (social/util.js), whenever it's running, not only while shown, since their
+    // moving out of the way is what lets it show
+    const up = !!(on && this.run); if (up !== this._up) { this._up = up; B.toggle('guide-up', up); }
     const p = pulse && !(S.pulse === 'swing' && !this.suitOn()) ? S.pulse : null;
     if (p !== this._pulse) { if (this._pulse) B.remove('guide-p-' + this._pulse); if (p) B.add('guide-p-' + p); this._pulse = p; }
     const ab = this.el && this.el.querySelector('.acts button.gold'); if (ab) ab.classList.toggle('call', !!(pulse && S.pulse === 'travel'));
+  }
+  // the card's bottom edge as --guide-b on <body>: the event panel and the players' feed (social/util.js) start below it
+  publishBottom(r) {
+    const gb = Math.round(r.bottom); if (gb === this._gb) return;
+    this._gb = gb; document.body.style.setProperty('--guide-b', gb + 'px');
+    const S = this.g.social; if (S && S.panelHTML && S.placeFeed) S.placeFeed();
   }
   // anything else on screen over the card right now? 0 no, 1 yes, 2 yes and wait it out (centred text is measured by
   // its glyphs, not its full-width box)
   overlapped() {
     const c = this.$('.gc'); if (!c) return 0;
     const r = c.getBoundingClientRect(); if (!r.width) return 0;
+    this.publishBottom(r);
+    const phoneUI = matchMedia(PHONE_UI).matches;
     const range = this.range || (this.range = document.createRange());
     let hit = 0, mini = false;
     for (const [sel, text, kind] of YIELD) {
       for (const e of document.querySelectorAll(sel)) {
         if (e.closest('#guide') || !showing(e)) continue;
-        if (kind === 'mini') mini = true;
+        // a live event's panel: on a wide screen it sits below the card (social/util.js); on a phone it goes compact
+        // beside it, and the card shrinks to its title only if the two still share a column
+        if (kind === 'mini' && phoneUI) { const g = this.el.getBoundingClientRect(), pb = e.getBoundingClientRect(); if (pb.left < g.right + 4 && pb.right > g.left - 4) mini = true; else continue; }
         let b;
         if (text) { range.selectNodeContents(e); b = range.getBoundingClientRect(); } else b = e.getBoundingClientRect();
         if (!b.width || !b.height) continue;
@@ -592,6 +607,7 @@ function showing(e) {
 // what the card makes way for: [selector, measure its text rather than its box, kind]. Most things pass in seconds, so
 // the card waits up to HOLD seconds for them. A live event's panel can stay for minutes: while it's up the card shrinks
 // to its title line ('mini'), and only waits it out if even that is in the way.
+const PHONE_UI = '(max-width: 700px), (pointer: coarse) and (max-height: 500px)';
 const YIELD = [['#banner .bk', true], ['#banner .bt', true], ['#banner .bs', true], ['#celebrate .band'], ['#fun-splash .band'], ['#fun-call', true], ['#fun-count', true],
   ['#web-ui .wu-hint'], ['#web-ui .wu-card'], ['#web-ui .wu-cue'], ['#soc-card'], ['#soc-panel', false, 'mini'], ['#toasts .toast'], ['#fun-polaroid'], ['#chimes']];
 const HOLD = 20;   // (never hidden for good behind something that stays: a stuck toast, say)

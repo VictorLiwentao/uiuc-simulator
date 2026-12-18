@@ -66,6 +66,8 @@ export const CSS = `
 /* status panel for the current game or event (top right, under the goal) */
 #soc-panel { position: absolute; right: calc(18px + var(--sar)); top: calc(196px + var(--sat)); width: calc(270px * var(--s)); padding: 12px 16px 12px; opacity: 0; transform: translateX(12px); transition: opacity .25s, transform .25s; }
 #soc-panel.on { opacity: 1; transform: none; }
+/* a first-timer's guided start is up in the same column (guide.js publishes its card's bottom as --guide-b) */
+body.guide-up #soc-panel, body.guide-up #soc-feed { top: max(calc(196px + var(--sat)), calc(var(--guide-b, 0px) + 12px)); }
 #soc-panel .k { font-size: calc(11.5px * var(--s)); font-weight: 800; letter-spacing: .24em; text-transform: uppercase; color: #ffb27a; display: flex; justify-content: space-between; gap: 8px; }
 #soc-panel .k .live { color: #ff6a5a; } #soc-panel .k .live::before { content: '● '; }
 #soc-panel .t { font-family: var(--font); font-size: calc(21px * var(--s)); margin: 3px 0 2px; line-height: 1.15; }
@@ -178,6 +180,12 @@ export const CSS = `
 .soc-opts { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
 .soc-empty { opacity: .8; font-size: calc(14.5px * var(--s)); line-height: 1.5; padding: 6px 0; }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  /* a first-timer's guided start (guide.js) is up: the panel keeps the event's name, clock and buttons, narrow enough
+     to sit left of the guide's card, and the card keeps its instructions */
+  body.guide-up #soc-panel { width: calc(146px * var(--s)); padding: 9px 11px; top: calc(196px + var(--sat)); }
+  body.guide-up #soc-feed { top: max(calc(150px + var(--sat)), calc(var(--guide-b, 0px) + 8px)); }
+  body.guide-up #soc-panel .d, body.guide-up #soc-panel ol, body.guide-up #soc-panel .keys { display: none; }
+  body.guide-up #soc-panel .k { letter-spacing: .14em; }
   #soc-panel { right: auto; left: calc(10px + var(--sal)); top: calc(196px + var(--sat)); width: min(calc(240px * var(--s)), 54vw); padding: 9px 12px; }
   #soc-panel .t { font-size: calc(17px * var(--s)); } #soc-panel .big { font-size: calc(24px * var(--s)); } #soc-panel ol { font-size: calc(13px * var(--s)); } #soc-panel .keys { display: none; }
   #soc-feed { top: calc(150px + var(--sat)); right: calc(10px + var(--sar)); } #soc-feed .f { font-size: calc(12.5px * var(--s)); padding: 4px 10px; }
@@ -185,5 +193,10 @@ export const CSS = `
   #soc-card .t { font-size: calc(17px * var(--s)); } #soc-card .d { font-size: calc(13px * var(--s)); }
   #soc-wheel .it { width: 92px; height: 64px; margin: -32px 0 0 -46px; font-size: 12.5px; }
   #soc-moves { bottom: calc(260px + var(--sab)); } #soc-moves .mv { width: 74px; height: 74px; }
+}
+/* phones on their side: 260px up is the top of the screen (over the compass), and the right-hand third is buttons, so
+   the dance moves go along the bottom, left of centre */
+@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
+  #soc-moves { bottom: calc(12px + var(--sab)); left: calc(50% - 80px); gap: 10px; } #soc-moves .mv { width: 62px; height: 62px; }
 }
 `;

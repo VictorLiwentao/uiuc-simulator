@@ -322,7 +322,8 @@ export class HUD {
     this.placeTimer = 0;
     this.g.mp && this.g.mp.join();
     this.g.music && this.g.music.stinger('start');
-    if (!this.welcomed) { this.welcomed = true; setTimeout(() => this.toast('Welcome to campus', 'The squirrels are watching. Press J for things to do.'), 1500); }
+    // (a first-timer gets the guided start instead, guide.js, which says hello itself)
+    if (!this.welcomed) { this.welcomed = true; setTimeout(() => { if (this.g.guide && this.g.guide.run) return; this.toast('Welcome to campus', isTouch ? 'The squirrels are watching. Menu › Passport has things to do.' : 'The squirrels are watching. Press J for things to do.'); }, 1500); }
   }
   setFlyLabel(name, u) {
     this.flyLabel.textContent = name;
