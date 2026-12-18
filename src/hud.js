@@ -25,6 +25,7 @@ const CSS = `
 #mini .clock { font-size: 12px; opacity: 0.62; text-shadow: 0 1px 8px rgba(0,0,0,0.7); }
 #prompt { position: absolute; left: 50%; bottom: calc(18vh + var(--sab)); transform: translateX(-50%); padding: 10px 18px; font-size: 17px; opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
 #prompt.on { opacity: 1; }
+#hud #prompt { pointer-events: none; }   /* (a label, never a tap target: E is its button, and it must not swallow taps meant for buttons under it) */
 #prompt kbd { font-family: var(--font); border: 1px solid rgba(244,234,216,0.6); border-radius: 3px; padding: 0 7px; margin-right: 8px; }
 .modal kbd { font-family: var(--font); font-size: 14px; border: 1px solid rgba(244,234,216,0.5); border-radius: 3px; padding: 1px 8px; }
 #toasts { position: absolute; right: calc(16px + var(--sar)); top: calc(52px + var(--sat)); display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
@@ -234,6 +235,9 @@ input[type=range] { width: calc(200px * var(--s)); }
 #toasts .toast.fold .tt { margin-bottom: 0; }
 
 `;
+
+// cards the toasts fold out of the way of, besides the social card (hud.js fitToasts)
+const TOAST_CLEAR = ['#web-ui .wu-card'];
 
 export class HUD {
   constructor(game) {
@@ -613,21 +617,24 @@ export class HUD {
   // both sit in the band between the minimap and the controls, the card at its top and the toasts stacked up from its
   // bottom, so while a card is up the toasts go just under it instead, set tighter, and if there is still not room the
   // oldest fold to their titles (until the card goes, and they stay a while once open again). Anywhere else (they are
-  // in opposite corners on a desktop) only what would still overlap folds.
+  // in opposite corners on a desktop) only what would still overlap folds. Other cards the toasts must not cover
+  // (CARDS: the Illini Suit's controls card, on the left with the desktop toasts) fold them the same way.
   fitToasts(dt) {
     if ((this.fitT = (this.fitT || 0) - dt) > 0) return;
     this.fitT = 0.12;
-    const box = this.$('#toasts'), card = document.getElementById('soc-card'), ts = [...box.children];
+    const box = this.$('#toasts'), soc = document.getElementById('soc-card'), ts = [...box.children];
+    const cards = [soc, ...TOAST_CLEAR.map(q => document.querySelector(q))].filter(c => c && c.classList.contains('on'));
     const reset = () => {
       box.style.top = box.style.bottom = ''; box.classList.remove('tight');
       for (const t of ts) if (t.classList.contains('fold')) { t.classList.remove('fold'); t.openAt = performance.now(); }
       this.fitOn = false; this.toastFloor = null;
     };
-    if (!card || !card.classList.contains('on') || !ts.length) { if (this.fitOn) reset(); return; }
-    const cb = card.getBoundingClientRect();
-    const hits = () => ts.filter(t => { const r = t.getBoundingClientRect(); return !t.classList.contains('fold') && r.left < cb.right && r.right > cb.left && r.top < cb.bottom + 8 && r.bottom > cb.top - 8; });
+    if (!cards.length || !ts.length) { if (this.fitOn) reset(); return; }
+    const rects = cards.map(c => c.getBoundingClientRect()), cb = rects[0];
+    const hits = () => ts.filter(t => { const r = t.getBoundingClientRect(); return !t.classList.contains('fold') && rects.some(c => r.left < c.right && r.right > c.left && r.top < c.bottom + 8 && r.bottom > c.top - 8); });
     if (!this.fitOn && !hits().length) return;
-    const phone = matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 500px)').matches;
+    // (the stack goes under the card only for the social card on a phone; anything else only folds what overlaps)
+    const phone = cards[0] === soc && matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 500px)').matches;
     if (!this.fitOn) {
       // (where the stack ends when nothing is in its way: it doesn't go lower than that, clear of the controls)
       const b = box.getBoundingClientRect().bottom;
