@@ -50,6 +50,10 @@ import { bus } from './bus.js';
 import { Guide } from './guide.js';
 import { Passport } from './passport.js';
 import { Share } from './share.js';
+import { Install } from './install.js';
+import { Sill } from './sill.js';
+import { Progress } from './progress.js';
+import { SkyStreak } from './skystreak.js';
 import { markBoot } from './stats.js';
 markBoot();   // (as early as possible: the play stats count page opens that never finish loading)
 
@@ -326,6 +330,10 @@ async function boot() {
   const passport = game.passport = new Passport(game);      // everything you have done, and the daily challenge
   const share = game.share = new Share(game);               // shared race challenges and places
   const guide = game.guide = new Guide(game);               // the guided start for first-time players
+  const install = game.install = new Install(game);         // the Home Screen app: install card, offline cache
+  const sill = game.sill = new Sill(game);                  // your squirrel feeder, and who visited while you were away
+  const progress = game.progress = new Progress(game);      // credit hours, semesters and what they unlock
+  const streak = game.streak = new SkyStreak(game);         // Sky Streak combos in the Illini Suit
   let lastStep = 0, wasGround = true;
 
   // ------------------------------------------------------------------ title flyover
@@ -382,6 +390,7 @@ async function boot() {
     street.update(dt, focus);
     fun.update(dt);
     passport.update(dt); share.update(dt); guide.update(dt);
+    install.update(dt); sill.update(dt); progress.update(dt); streak.update(dt);
     social.update(dt);
     travel.update(dt);
     music.update(dt);

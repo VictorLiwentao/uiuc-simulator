@@ -149,3 +149,16 @@ test('the Worker sends /ghost requests to ghosts(), and the rest to the counts',
   const pre = await worker.fetch(new Request('https://stats.test/e', { method: 'OPTIONS', headers: { Origin: 'https://illinoissimulator.com' } }), env);
   assert.equal(pre.headers.get('Access-Control-Allow-Origin'), 'https://illinoissimulator.com');
 });
+
+test('round 21 keys count, and the page shows coming back and semesters', async () => {
+  const { storage, so } = fresh();
+  await e(so, ['open', 'new', 'play', 'inst-yes', 'sill', 'streak', 'streak5', 'sem2', 'sem9', 'grad']);
+  await e(so, ['open', 'back', 'play', 'ret-d1'], 'sess0002', ID2);
+  const d = day(Date.now());
+  for (const k of ['inst-yes', 'sill', 'streak5', 'sem9', 'grad', 'ret-d1']) assert.equal(storage.map.get(`f:${d}:${k}`), 1, k);
+  await e(so, ['ret-d0', 'sem1', 'sem21'], 'sess0003');
+  for (const k of ['ret-d0', 'sem1', 'sem21']) assert.equal(storage.map.get(`f:all:${k}`), undefined, k);
+  const html = await (await so.fetch(new Request('https://stats.test/?r=week'))).text();
+  assert.match(html, /Coming back/); assert.match(html, /100% came back the next day \(of 1 first visits\)/);
+  assert.match(html, /Semesters reached/); assert.match(html, /Graduated/); assert.match(html, /Added it to the Home Screen/);
+});

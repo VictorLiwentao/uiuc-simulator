@@ -57,6 +57,13 @@ const KEYS = [
   ['secret', 'act', 'Found a secret'], ['feed', 'act', 'Fed a squirrel'], ['chime', 'act', 'Chime Hero song'], ['golf', 'act', 'Disc golf'],
   ['event', 'act', 'Campus event'], ['shop', 'act', 'Acorn shop'], ['share', 'act', 'Shared a link'], ['link', 'act', 'Came from a shared link'],
   ['daily', 'act', 'Daily challenge'],
+  ['inst-offer', 'act', 'Offered the Home Screen app'], ['inst-yes', 'act', 'Added it to the Home Screen'], ['inst-launch', 'act', 'Opened from the Home Screen'],
+  ['sill', 'act', 'Hung a squirrel feeder'], ['sill-collect', 'act', 'Collected feeder gifts'],
+  ['streak', 'act', 'Banked a Sky Streak'], ['streak5', 'act', 'Sky Streak of 5x or more'], ['grad', 'act', 'Graduated'],
+  // coming back: days since that browser's first visit, each browser once a day (the game's stats.js)
+  ['ret-d1', 'return', 'The next day'], ['ret-w1', 'return', '2 to 7 days later'], ['ret-m1', 'return', '8 to 30 days later'], ['ret-old', 'return', 'Over 30 days later'],
+  // how far players get in credit hours: semesters 2-20 reached (9 is graduation)
+  ...Array.from({ length: 19 }, (_, i) => [`sem${i + 2}`, 'sem', i + 2 === 9 ? 'Graduated' : `Semester ${i + 2}`]),
   // the guided start: steps 1-9 shown, done or skipped, and finished
   ...Array.from({ length: 9 }, (_, i) => ['show', 'done', 'skip'].map(p => [`g${i + 1}-${p}`, 'guide', `Step ${i + 1}`])).flat(),
   ['g-finish', 'guide', 'Finished the guide'],
@@ -201,6 +208,10 @@ function page(s, f, r) {
   const guide = Array.from({ length: 9 }, (_, i) => i + 1).filter(i => c[`g${i}-show`] || c[`g${i}-done`] || c[`g${i}-skip`])
     .map(i => `<tr><th>Step ${i}</th><td>${n(c[`g${i}-show`])}</td><td>${n(c[`g${i}-done`])}</td><td>${n(c[`g${i}-skip`])}</td></tr>`).join('');
   const errs = group('error');
+  // the next-day rate: today's "came back the next day" over yesterday's first visits (a range: over its first visits)
+  const ys = Object.keys(f.days || {})[1], newBase = r === 'today' ? ((f.days || {})[ys] || {}).new || 0 : c.new || 0;
+  const rets = group('return'), anyRet = rets.some(k => c[k]);
+  const sems = group('sem').filter(k => c[k]);
   const sec = (h, sub, body) => `<section><h2>${h}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}${body}</section>`;
   const none = '<p class="none">Nothing counted yet.</p>';
   const body = !opens ? `<section>${none}</section>` : [
@@ -209,6 +220,8 @@ function page(s, f, r) {
     byDev ? sec('By device', '', `<div class="tw"><table><tr><th></th><td>Opened</td><td>Title</td><td>Played</td><td>5 min</td></tr>${byDev}</table></div>`) : '',
     sec('Loading time', 'Page open to title screen, share of titles reached', `<div class="bars">${loads.map(k => bar(label(k), c[k], ready)).join('')}</div>`),
     sec('What players try', plays ? 'Share of visits that started playing' : 'No one has started playing yet', plays ? `<div class="bars">${acts.map(([k, v]) => bar(label(k), v, plays)).join('')}</div>` : ''),
+    sec('Coming back', anyRet ? `${pct(c['ret-d1'], newBase)}% came back the next day (of ${n(newBase)} first visits${r === 'today' ? ' yesterday' : ''}). Each browser counts once a day` : '', anyRet ? `<div class="bars">${rets.map(k => bar(label(k), c[k], newBase)).join('')}</div>` : none),
+    sems.length ? sec('Semesters reached', 'Credit hours: share of visits that started playing', `<div class="bars">${sems.map(k => bar(label(k), c[k], plays)).join('')}</div>`) : '',
     sec('Guided start', c['g-finish'] ? `${n(c['g-finish'])} finished it (${pct(c['g-finish'], plays)}% of visits that played)` : '', guide ? `<div class="tw"><table><tr><th></th><td>Shown</td><td>Done</td><td>Skipped</td></tr>${guide}</table></div>` : none),
     sec('Problems', 'Share of page opens', `<div class="bars">${errs.map(k => bar(label(k), c[k], opens, 'err')).join('')}</div>`),
   ].join('');

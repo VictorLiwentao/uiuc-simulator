@@ -69,10 +69,31 @@ const ACTS = {
   shop: () => 'shop',
   share: () => 'share',
   daily: (d) => d.phase === 'done' ? 'daily' : null,
+  install: (d) => ({ offer: 'inst-offer', yes: 'inst-yes', launch: 'inst-launch' })[d.phase],
+  sill: (d) => ({ place: 'sill', collect: 'sill-collect' })[d.phase],
+  // how far players get: sem2..sem20 (n 9 is graduation, which is also 'grad')
+  semester: (d) => { const n = d.n | 0; return n >= 2 && n <= 20 ? (n === 9 ? ['sem9', 'grad'] : `sem${n}`) : null; },
+  streak: (d) => d.phase === 'bank' ? (d.mult >= 5 ? ['streak', 'streak5'] : 'streak') : null,
   // the guided start: g<step>-show / -done / -skip for steps 1-9, and g-finish
   guide: (d) => d.phase === 'finish' ? 'g-finish' : (d.step >= 1 && d.step <= 9 && /^(show|done|skip)$/.test(d.phase)) ? `g${d.step | 0}-${d.phase}` : null,
   error: (d) => ({ 'context-lost': 'err-gpu', load: 'err-load', crash: 'err-crash' })[d.kind],
 };
+
+// Coming back: days since this browser's first visit, on Chicago calendar dates (the daily challenge's days), sent at
+// most once a day per browser (not once per page load), so "came back the next day" over "new" yesterday is the
+// next-day return rate. Browsers from before this was kept (uiuc.first) count as 'old' and send none.
+const chicagoDay = (t = Date.now()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(t);
+function markReturn(isNew) {
+  try {
+    const today = chicagoDay();
+    let first = localStorage.getItem('uiuc.first');
+    if (!first) { first = isNew ? today : 'old'; localStorage.setItem('uiuc.first', first); }
+    if (!/^\d{4}-\d\d-\d\d$/.test(first) || first === today || localStorage.getItem('uiuc.retDay') === today) return;
+    const days = Math.round((Date.parse(today) - Date.parse(first)) / 864e5);
+    mark(days <= 1 ? 'ret-d1' : days <= 7 ? 'ret-w1' : days <= 30 ? 'ret-m1' : 'ret-old');
+    localStorage.setItem('uiuc.retDay', today);
+  } catch { /* storage blocked: no return counts */ }
+}
 
 // Called first thing in main.js, before anything loads: counts the opens that never get as far as the title.
 export function markBoot() {
@@ -84,6 +105,7 @@ export function markBoot() {
     S.dev = device();
     if (!REPORT) return;
     mark('open'); mark(isNew ? 'new' : 'back'); mark(S.dev);
+    markReturn(isNew);
     // the browser killed the last page (out of memory) and reloaded it: the same flag main.js recovers from
     try { const c = JSON.parse(sessionStorage.getItem('uiuc.live') || 'null'); if (c && Date.now() - c.t < 20 * 60e3) mark('err-crash'); } catch { /* private mode */ }
     // the loading screen's own checks (no WebGL 2) may have failed before this ran; later failures come through __fail

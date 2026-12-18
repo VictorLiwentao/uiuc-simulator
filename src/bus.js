@@ -28,6 +28,10 @@ export const EVENTS = {
   share: '{ kind }                 the player shared a link: kind "race" or "place"',
   guide: '{ step, phase }          the guided start: phase "show", "done", "skip" or "finish"',
   daily: '{ id, phase }            the daily challenge: phase "done"',
+  install: '{ phase }              the Home Screen app: "offer" (its card shown), "yes" (added), "launch" (opened from the icon)',
+  sill: '{ phase, n }             the squirrel feeder: "place", "refill", "visits" (n squirrels came while you were away), "collect" (n gifts)',
+  semester: '{ n, name }          a new semester reached (credit hours); n 9 is graduation',
+  streak: '{ phase, score, mult }  a Sky Streak in the Illini Suit: "bank" (landed on a roof), "drop" (touched the ground), "best" (a new personal best)',
   error: '{ kind }                 something went wrong that the player saw: kind "context-lost", "load", "crash"',
 };
 
