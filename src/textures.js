@@ -4,6 +4,7 @@
 // GLSL_TEX gives shaders texAlb / texNR / texN3 by layer: see LAYER below for the order.
 import * as THREE from 'three';
 import { U } from './env.js';
+import { fetchJSON, fetchBlob } from './net.js';
 
 export const LAYER = { brick: 0, brick2: 1, ashlar: 2, tanbrick: 3, concrete: 4, asphalt: 5, grass: 6, ground: 7, bark: 8, slate: 9 };
 const NL = 10;
@@ -27,12 +28,12 @@ let started = false;
 export async function loadTextures(renderer, instant = false, base = window.__TEX || './data/tex/', size = 0) {
   if (started) return; started = true;
   try {
-    const man = await fetch(base + 'manifest.json').then(r => r.json());
+    const man = await fetchJSON(base + 'manifest.json');
     const S = size && size < man.size ? size : man.size, N = man.layers.length;
     const col = new Uint8Array(S * S * 4 * N), nrm = new Uint8Array(S * S * 4 * N);
     const cv = document.createElement('canvas'); cv.width = cv.height = S;
     const g = cv.getContext('2d', { willReadFrequently: true });
-    const img = async (url) => { const b = await fetch(url).then(r => r.blob()); return createImageBitmap(b); };
+    const img = async (url) => createImageBitmap(await fetchBlob(url));
     for (let i = 0; i < N; i++) {
       const L = man.layers[i];
       for (const [suffix, dst] of [['_c.jpg', col], ['_n.jpg', nrm]]) {

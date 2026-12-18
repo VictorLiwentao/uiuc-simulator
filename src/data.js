@@ -1,4 +1,5 @@
 // Loads the baked world pack with streaming progress and gzip inflate in the browser.
+import { fetchRetry as fetchWithRetry } from './net.js';
 export async function loadWorld(onProgress) {
   const base = window.__PACK || './data/pack/';
   const man = await fetchRetry(base + 'manifest.json').then(r => r.json());
@@ -24,16 +25,9 @@ export async function loadWorld(onProgress) {
   return out.world;
 }
 
-async function fetchRetry(url, tries = 3) {
-  let err;
-  for (let i = 0; i < tries; i++) {
-    try {
-      const r = await fetch(url);
-      if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
-      return r;
-    } catch (e) { err = e; await new Promise(r => setTimeout(r, 400 * (i + 1))); }
-  }
-  throw new Error(`Could not download the campus data (${err && err.message}). Check your connection and reload.`);
+async function fetchRetry(url) {
+  try { return await fetchWithRetry(url); }
+  catch (e) { throw new Error(`Could not download the campus data (${e && e.message}). Check your connection and reload.`); }
 }
 
 // Decode helpers: decimetre ints -> metres.

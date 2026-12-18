@@ -14,6 +14,7 @@
 //  - modern(rec, spec): 1960s-2010s offices and clinics: precast spandrel bands and ribbon glazing on every exposed side.
 import { makeFacadeKit } from './facade-kit.js';
 import { fogify } from '../env.js';
+import { FACE } from '../layers.js';
 
 export const hash01 = (s) => { s = String(s); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 100000) / 100000; };
 export const rnd = (seed) => { let s = Math.floor(hash01(seed) * 4294967295) >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; };
@@ -360,8 +361,8 @@ export function makeFabric(kit, env) {
       }
       if (sp.ghost && L > 8 && H > 7 && !sp._ghosted) {
         sp._ghosted = true;
-        F.fq(paint('stone', sp.ghostBg || '#8b6c58'), fr, L * 0.15, L * 0.85, H - 3.6, H - 1.4, -0.006);
-        F.letters(paint('stone', '#d9d2c2'), fr, sp.ghost, L / 2, H - 3.05, 1.1, Math.min(1.0, L * 0.6 / sp.ghost.length), -0.01, 0.15);
+        F.fq(paint('stone', sp.ghostBg || '#8b6c58'), fr, L * 0.15, L * 0.85, H - 3.6, H - 1.4, FACE.lap);
+        F.letters(paint('stone', '#d9d2c2'), fr, sp.ghost, L / 2, H - 3.05, 1.1, Math.min(1.0, L * 0.6 / sp.ghost.length), FACE.accent, 0.15);
       }
       // a band at the top of exposed walls so they read as finished brick
       fb(trim, fr, 0, L, H - 0.12, H, -0.05, 0);

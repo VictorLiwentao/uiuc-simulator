@@ -5,6 +5,7 @@ import { U, fogify } from './env.js';
 import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
 import { ring } from './data.js';
 import { creekChannel, creekMask, creekCuts, creekCutMask } from './creek.js';
+import { RIBBON, ROAD_LIFT } from './layers.js';
 import { GLSL_TEX, texUniforms } from './textures.js';
 
 // Lane paint from the baked OSM lane code (see lanePieces and tools/build_world.py): double yellow or a centre turn lane
@@ -945,9 +946,8 @@ function lanePieces(P, code, zones) {
 }
 
 // ---------------------------------------------------------------- road and path ribbons
-// how far each class floats over the ground (surface.js reads it so wheels ride on top)
-export const ROAD_LIFT = [0.03, 0.03, 0.035, 0.05, 0.06, 0.055, 0.06, 0.05, 0.07];
-// cls: 0 major, 1 residential, 2 service, 3 pedestrian, 4 footway, 5 cycleway, 6 steps, 7 gravel track, 8 crossing
+// how far each class floats over the ground: layers.js (RIBBON, ROAD_LIFT), with the landmark ground and facade layers
+export { ROAD_LIFT };
 function buildRoads(world, scene, TR) {
   const CH = 500;
   const chunks = new Map();
@@ -1113,7 +1113,7 @@ function buildRoads(world, scene, TR) {
         if (k === 8) {
           // on a brick street only the white bars are drawn (the bricks show between them, vLane.y = 1)
           const mid = pts[pts.length >> 1], sg = on ? onCarriage(mid[0], mid[1], true) : null;
-          if (on) ribbon(c, pts, hw, 8, LIFT[8], TR, [-1, sg && sg[5] ? 1 : 0, zones || 1]); else ribbon(c, pts, Math.min(hw, 1.25), 4, 0.065, TR);   // landings sidewalk-wide
+          if (on) ribbon(c, pts, hw, 8, LIFT[8], TR, [-1, sg && sg[5] ? 1 : 0, zones || 1]); else ribbon(c, pts, Math.min(hw, 1.25), 4, RIBBON.landing, TR);   // landings sidewalk-wide
         }
         else if (on) { if (crossesIt(pts)) ribbon(c, pts, hw, 8, LIFT[8], TR, [-1, 0, 3]); }   // nothing where it runs along the asphalt
         else ribbon(c, pts, hw, 12, LIFT[5], TR);
@@ -1163,23 +1163,23 @@ function buildRoads(world, scene, TR) {
   // painted stall rows on the concrete lots (class 13: only the white lines are drawn)
   for (const [x0, z0, x1, z1, d] of LOT_ROWS) {
     const pts = densify(TR, [[x0, z0], [x1, z1]]); if (pts.length < 2) continue;
-    ribbon(add(`${Math.floor(x0 / CH)},${Math.floor(z0 / CH)}`), pts, d / 2, 13, 0.04, TR);
+    ribbon(add(`${Math.floor(x0 / CH)},${Math.floor(z0 / CH)}`), pts, d / 2, 13, RIBBON.lot, TR);
   }
   // storefront aprons: one wide ribbon down the middle of each, its +1 side at the kerb
   for (const ap of storefrontAprons(world)) {
-    if (ap.corner) { cornerApron(add(`${Math.floor(ap.a[0] / CH)},${Math.floor(ap.a[1] / CH)}`), ap, 0.045, TR); continue; }
+    if (ap.corner) { cornerApron(add(`${Math.floor(ap.a[0] / CH)},${Math.floor(ap.a[1] / CH)}`), ap, RIBBON.apron, TR); continue; }
     const h = ap.d / 2, pts = densify(TR, [[ap.a[0] + ap.nx * h, ap.a[1] + ap.nz * h], [ap.b[0] + ap.nx * h, ap.b[1] + ap.nz * h]]);
-    const c = add(`${Math.floor(pts[0][0] / CH)},${Math.floor(pts[0][1] / CH)}`); ribbon(c, pts, h, 11, 0.045, TR);
+    const c = add(`${Math.floor(pts[0][0] / CH)},${Math.floor(pts[0][1] / CH)}`); ribbon(c, pts, h, 11, RIBBON.apron, TR);
   }
   const creek = creekChannel(world), eastW = new Set(creekCuts(world).map(c => c.wi));
   for (const [wi, [wdm, flat]] of world.water.entries()) {
     if ((creek && wi === creek.waterLine) || eastW.has(wi)) continue;   // drawn sunken in its channel by the creek landmark
     const pts = densify(TR, ring(flat)); if (pts.length < 2) continue;
-    const c = add('water'); ribbon(c, pts, Math.max(1.5, wdm / 20), 9, 0.026);
+    const c = add('water'); ribbon(c, pts, Math.max(1.5, wdm / 20), 9, RIBBON.water);
   }
   for (const flat of world.rail) {
     const pts = densify(TR, ring(flat)); if (pts.length < 2) continue;
-    const c = add(`${Math.floor(pts[0][0] / CH)},${Math.floor(pts[0][1] / CH)}`); ribbon(c, pts, 1.6, 10, 0.04);
+    const c = add(`${Math.floor(pts[0][0] / CH)},${Math.floor(pts[0][1] / CH)}`); ribbon(c, pts, 1.6, 10, RIBBON.rail);
   }
   const mat = roadMaterial();
   const wmat = waterMaterial();

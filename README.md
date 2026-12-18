@@ -97,6 +97,7 @@ Hand-modelled landmarks are in `src/landmarks/` (brief: `docs/landmarks.md`).
 ```
 npm run build        # dist/ (bundled, minified, content-hashed, data pack copied)
 npm run check        # headless boot check against dist/, fails on console errors
+npm run flicker      # fails on new overlapping faces < 5.5 mm apart (z-fighting), naming the source lines; --update
 ```
 
 `.github/workflows/pages.yml` deploys `dist/` to GitHub Pages on every push to `main`.

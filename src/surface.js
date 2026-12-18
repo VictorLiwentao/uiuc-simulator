@@ -1,7 +1,8 @@
 // What is underfoot: street, footpath, paved area, lawn or snow. Used for footstep sounds and the "sit on the lawn" prompt,
 // and how high the drawn ground is there, so wheels and shoes rest on it instead of sinking in.
 import { U } from './env.js';
-import { ROAD_LIFT, gridH } from './ground.js';
+import { gridH } from './ground.js';
+import { ROAD_LIFT } from './layers.js';
 
 // Raised strips drawn over the flat map that are not road ribbons (kerbs, bridge decks), registered as they are built.
 const RAISED = new Map(), RC = 8;

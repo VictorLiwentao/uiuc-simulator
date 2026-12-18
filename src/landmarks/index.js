@@ -3,6 +3,7 @@
 //   export function build(kit) -> { object: THREE.Object3D, interact?: [{x, z, r, label, id}], update?(dt, game) }
 // Budget per landmark: <= ~20k triangles, <= 3 draw calls (merge parts with kit.merge, share kit.material()).
 import { makeKit } from './kit.js';
+import { importRetry } from '../net.js';
 
 const MODULES = [
   () => import('./illini-union.js'),
@@ -124,7 +125,7 @@ const MODULES = [
 export let LANDMARK_IDS = [];
 let loaded = [];
 export async function preload() {
-  loaded = (await Promise.all(MODULES.map(f => f().catch(e => { console.error('landmark failed to load', e); return null; })))).filter(Boolean);
+  loaded = (await Promise.all(MODULES.map(f => importRetry(f, import.meta.url).catch(e => { console.error('landmark failed to load', e); return null; })))).filter(Boolean);
   LANDMARK_IDS = loaded.flatMap(m => m.meta.osm || []);
   return LANDMARK_IDS;
 }

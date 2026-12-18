@@ -2,6 +2,7 @@
 // buildings get a door and describes each one (ctx.home); this picks the builder for that kind of home.
 //   ctx.home = { kind: 'tower' | 'walkup' | 'dorm' | 'greek' | 'house', name, bi, osm, floors, height, width, depth,
 //                area, seed, roof: [x, y, z] | null, sub }
+import { importRetry } from '../net.js';
 const KINDS = {
   tower: () => import('./home-tower.js'), walkup: () => import('./home-tower.js'),
   dorm: () => import('./home-dorm.js'), greek: () => import('./home-dorm.js'), house: () => import('./home-dorm.js'),
@@ -9,7 +10,7 @@ const KINDS = {
 export async function build(ik, ctx) {
   const H = ctx.home || {};
   try {
-    const m = await (KINDS[H.kind] || KINDS.walkup)();
+    const m = await importRetry(KINDS[H.kind] || KINDS.walkup, import.meta.url);
     return await m.build(ik, ctx);
   } catch (e) { console.warn('home interior failed, using the plain lobby', e); }
   // plain lobby (only if a builder fails to load)

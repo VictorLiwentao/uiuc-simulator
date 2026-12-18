@@ -47,6 +47,13 @@ export function build(kit) {
   recessed windows, deep cornices, arcades, column shafts, roof overhangs. Model what reads at 20-60 m (bays, arches,
   cornices, towers, roof pitch and overhang, columns, steps); paint or skip anything smaller. Arches 8-12 segments,
   round things 8-16 sides. Offset coplanar faces a few centimetres instead of relying on polygon offset.
+- Layers (src/layers.js): anything laid flat on another surface takes its height or depth from there. Ground: road
+  and path ribbons fill every 5 mm from 3 to 7 cm (`RIBBON`), so landmark paving goes `GROUND.under` (ribbons cross
+  it) or `GROUND.over` (it covers them), and paint, soil or grates on it `GROUND.on(y)`. Facades: `FACE` depths
+  (frame, glass, bars, sill...) or `F.window` from the facade kit. Two overlapping faces 4 mm apart flicker from
+  ~75 m, 2 cm apart from ~170 m (`fightsFrom`).
+- Keep any two overlapping faces at least 6 mm apart. Before handing over, run `npm run flicker`
+  (tools/flicker-check.mjs): it fails on new overlapping faces under 5.5 mm apart and names the two source lines.
 - Windows: thin dark glass panes (kind 4) set 0.15-0.3 m into the wall, with stone surrounds/sills where the real
   building has them.
 

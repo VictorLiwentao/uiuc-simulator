@@ -280,13 +280,13 @@ export function build(kit) {
       for (let uu = 0.4; uu < L - 0.2; uu += 0.7) F.fbox(buff, fr, uu - 0.09, uu + 0.09, y - 0.75, y - 0.1, -0.36, 0.0);
       // the cream stone frame, three tall windows, two engaged columns with capitals, a sill course
       F.fbox(buff, fr, a - 0.6, b + 0.6, 5.3, y - 1.1, -0.14, 0.02);
-      F.fq(S('#ece6d6'), fr, a, b, 5.9, y - 1.7, -0.165);   // 2.5 cm off the buff panel behind it
+      F.fq(S('#ece6d6'), fr, a, b, 5.9, y - 1.7, -0.152);   // stone frame 1.2 cm off the buff panel, the glass and its bars 1.4 cm steps out
       const ww = (W - 1.2) / 3;
       for (let k = 0; k < 3; k++) {
         const u0 = a + 0.3 + k * (ww + 0.3), u1 = u0 + ww;
-        F.fq(GL, fr, u0, u1, 6.2, y - 2.0, -0.16);
-        for (const yy of [7.9, 9.6]) F.fq(S('#f2eee4'), fr, u0, u1, yy, yy + 0.08, -0.17);
-        F.fq(S('#f2eee4'), fr, (u0 + u1) / 2 - 0.05, (u0 + u1) / 2 + 0.05, 6.2, y - 2.0, -0.17);
+        F.fq(GL, fr, u0, u1, 6.2, y - 2.0, -0.166);
+        for (const yy of [7.9, 9.6]) F.fq(S('#f2eee4'), fr, u0, u1, yy, yy + 0.08, -0.18);
+        F.fq(S('#f2eee4'), fr, (u0 + u1) / 2 - 0.05, (u0 + u1) / 2 + 0.05, 6.2, y - 2.0, -0.18);
         F.fbox(buffDk, fr, u0 - 0.1, u1 + 0.1, 5.95, 6.2, -0.3, 0.0);
       }
       const ang = -Math.atan2(fr.d[2], fr.d[0]);

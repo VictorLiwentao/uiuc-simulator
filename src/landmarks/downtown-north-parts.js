@@ -241,7 +241,7 @@ export function makeBlocks(kit, F) {
       }
       flushStrips();
       // floor bands (slab edges) and vertical fins
-      if (s.bands && n) for (let f = 1; f < nf; f++) { const bp = s.bands(e, f, nf); if (!bp || ys[f] < y0e) continue; F.fbox(bp, fr, -0.06, e.L + 0.06, ys[f] - 0.12, ys[f] + 0.16, -0.07, 0.03); }
+      if (s.bands && n) for (let f = 1; f < nf; f++) { const bp = s.bands(e, f, nf); if (!bp || ys[f] < y0e) continue; F.fbox(bp, fr, -0.06, e.L + 0.06, ys[f] - 0.12, ys[f] + 0.16, -0.07, -0.01); }   // stops 1 cm short of the wall: a party wall's far side has windows 2.5 cm out
       if (s.fins && n) for (let k = 0; k <= n; k++) { const fp = s.fins(e, k); if (!fp) continue; const u = k * e.bw; F.fbox(fp, fr, Math.max(-0.02, u - 0.18), Math.min(e.L + 0.02, u + 0.18), Math.max(y0e, s.finY0 ?? gf), wallTop - 0.05, -0.3, 0.02); }
       // parapet cap band and ground plinth line
       if (y0e < wallTop) F.fbox(s.copeP || S('#c9c6bf'), fr, -0.05, e.L + 0.05, wallTop - 0.02, wallTop + 0.12, -0.06, 0.32);

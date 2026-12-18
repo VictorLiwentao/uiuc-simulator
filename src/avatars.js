@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { fogify } from './env.js';
+import { fetchRetry, fetchJSON, fetchBuffer, loadImage } from './net.js';
 
 const base = () => window.__PEOPLE || './data/people/';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -27,8 +28,8 @@ let IX = null, IXP = null;
 export function peopleIndex() {
   if (!IXP) IXP = (async () => {
     const [ix, ab] = await Promise.all([
-      fetch(base() + 'people.json').then(r => { if (!r.ok) throw new Error('people.json ' + r.status); return r.json(); }),
-      fetch(base() + 'anims.bin').then(r => { if (!r.ok) throw new Error('anims.bin ' + r.status); return r.arrayBuffer(); }),
+      fetchJSON(base() + 'people.json'),
+      fetchBuffer(base() + 'anims.bin'),
       MeshoptDecoder.ready]);
     ix.byId = new Map(ix.avatars.map(a => [a.id, a]));
     ix.bi = new Map(ix.bones.map((n, i) => [n, i]));
@@ -70,7 +71,7 @@ export function loadAvatar(id) {
   p = (async () => {
     const ix = await peopleIndex();
     if (!ix.byId.has(id)) throw new Error('no such person ' + id);
-    const ab = await fetch(base() + id + '.bin').then(r => { if (!r.ok) throw new Error(id + '.bin ' + r.status); return r.arrayBuffer(); });
+    const ab = await fetchBuffer(base() + id + '.bin');
     const d = buildData(ix, id, ab); READY.set(id, d); return d;
   })();
   DATA.set(id, p); return p;
@@ -234,7 +235,7 @@ const TEXC = new Map(), TEXP = new Map();
 function tex(url, srgb = true) {
   let t = TEXC.get(url); if (t) { t.userData.at = performance.now(); return t; }
   let done; TEXP.set(url, new Promise(r => { done = r; }));
-  t = new THREE.TextureLoader().load(url, () => done(), undefined, () => done());
+  t = new THREE.Texture(); loadImage(url).then(im => { t.image = im; t.needsUpdate = true; done(); }, () => done());
   t.userData.url = url; t.userData.shared = true; t.userData.at = performance.now(); // one per file, for everyone who looks like this person
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = QUALITY.aniso;
   TEXC.set(url, t); return t;
@@ -523,7 +524,7 @@ const REFS = new Map();
 function refsOf(d) {
   let p = REFS.get(d.id); if (p) return p;
   p = (async () => {
-    const r = await fetch(base() + d.id + (QUALITY.low ? '_s.webp' : '_c.webp')); if (!r.ok) throw new Error(d.id + ' atlas ' + r.status);
+    const r = await fetchRetry(base() + d.id + (QUALITY.low ? '_s.webp' : '_c.webp'));
     const img = await createImageBitmap(await r.blob());
     let t0 = performance.now();
     const s = img.width / 768, W = Math.max(16, Math.round(252 * s));   // the head's square of the atlas (see makeGeo)

@@ -10,6 +10,7 @@
 // plaza and flagpoles, benches, planters and alley dumpsters. Kerbs, meters, bins, stops and lamps stay StreetLife's.
 import { makeEnv, makeFabric, BR, FR, AW, rnd } from './downtown-south-parts.js';
 import { parkedCars } from './car-kit.js';
+import { GROUND } from '../layers.js';
 
 // generic fabric specs (block = brick commercial front, modern = office/clinic/bank, house)
 const S = (o) => o;
@@ -1084,7 +1085,7 @@ function streets(kit, env, hero, group) {
   const grass = W.areas.filter(([c]) => c === 'grass').map(([, f]) => { const r = []; for (let i = 0; i < f.length; i += 2) r.push([f[i] / 10, f[i + 1] / 10]); return r; });
   for (const ring of CORE) {
     const holes = grass.filter(g => g.every(([x, z]) => env.pip(x, z, ring)));
-    flat(ring, 0.014, '#5b5a57', holes, 9);
+    flat(ring, GROUND.under - GROUND.step, '#5b5a57', holes, 9);   // 12 mm under the sidewalks
   }
 
   // ---------------------------------------------------------------- 2. sidewalks out to the building line along every street
@@ -1116,7 +1117,7 @@ function streets(kit, env, hero, group) {
     for (const k of kerbs) {
       const [x, z, nx, nz, , ri, s] = k, d = Math.min(10, depthAt(x, z, nx, nz));
       if (prev && prev.ri === ri && Math.abs(prev.s - s) < 1.6 && prev.nx * nx + prev.nz * nz > 0.9 && d > 0.4 && prev.d > 0.4) {
-        quadG([prev.x, prev.z], [x, z], [x + nx * d, z + nz * d], [prev.x + prev.nx * prev.d, prev.z + prev.nz * prev.d], 0.038, '#b2ada3', 12);   // 7 mm under the storefront aprons (0.045) that overlap it, 12 under pedestrian ribbons; service ribbons (0.035) stop at the kerb
+        quadG([prev.x, prev.z], [x, z], [x + nx * d, z + nz * d], [prev.x + prev.nx * prev.d, prev.z + prev.nz * prev.d], GROUND.under, '#b2ada3', 12);   // under every ribbon: drives, parking rows and shop aprons cross it
       }
       prev = { x, z, nx, nz, d, ri, s };
     }

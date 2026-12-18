@@ -13,6 +13,7 @@ import { fogify, U } from '../env.js';
 import { parkedCars } from './car-kit.js';
 import { makeHall } from './hall-kit.js';
 import { TU } from '../terrain.js';
+import { GROUND } from '../layers.js';
 
 // The renderer lifts every vertex by the real ground relief. Each building stands on a level pad baked into that relief,
 // but where two buildings with different pads touch (the Water Survey wings sit 2.9 m apart) the 6 m texels blend the
@@ -433,7 +434,7 @@ export function makeRP(kit, tag, opts = {}) {
         faceF(r, F, uc, sy0, sy1, sw, -0.125);
       }
       if (z.awning) { const ac = z.awning; H.fbx(H.MT, ac, F, u0 + 0.1, u1 - 0.1, gTop + 0.02, gTop + 0.14, -1.3, 0); H.fbx(H.MT, ac, F, u0 + 0.1, u1 - 0.1, gTop - 0.25, gTop + 0.02, -1.32, -1.2); }
-      pad(px, pz, w + 0.6, 3.4, ang, C.concLt, 0.072);
+      pad(px, pz, w + 0.6, 3.4, ang, C.concLt, GROUND.over);
     } else if (z.kind === 'portico') {
       const pw = w + 1.6, dep = 2.6, ph = Math.min(yTop + 0.2, 3.9);
       for (const s of [-1, 1]) for (const d of [0.25, dep - 0.25]) { const p = F.P(uc + s * (pw / 2 - 0.3), 0, -d); H.cyl(H.TR, '#f1efe9', 0.17, 0.2, ph, p[0], 0, p[2], 10); kit.collideCircle(p[0], p[2], 0.22, ph); }
@@ -451,7 +452,7 @@ export function makeRP(kit, tag, opts = {}) {
         for (const s of [-1, 1]) { const p = F.P(uc + s * (cw / 2 - 0.25), 0, -cd + 0.25); H.cyl(H.MT, '#3b3f43', 0.1, 0.1, cyy, p[0], 0, p[2], 8); kit.collideCircle(p[0], p[2], 0.14, cyy); }
         glowBox(cw - 1.0, 0.02, 0.5, ...F.P(uc, cyy - 0.02, -cd / 2), ang);
       }
-      pad(px, pz, w + 2.5, 3.8, ang, C.concLt, 0.072);
+      pad(px, pz, w + 2.5, 3.8, ang, C.concLt, GROUND.over);
     }
   }
   // the roof: flat membrane inside a coping band (with rooftop units), or a hip / gable / low metal gable over the
@@ -778,7 +779,7 @@ export function buildParts(kit) {
         const [rx, rz] = ob.W(u, v + sd * 1.52); H.add(H.MT, kit.box(2.8, 0.95, 0.05, rx, y + 0.08, rz, -ob.ang), '#e6e2d8');
       }
       // the ground floor patio slabs
-      for (const uf of [0.27, 0.73]) { const [x, z] = ob.W(ob.u0 + ob.L * uf, v + sd * 1.3); R.pad(x, z, 3.2, 2.4, -ob.ang + (sd > 0 ? 0 : Math.PI), C.concLt, 0.072); }
+      for (const uf of [0.27, 0.73]) { const [x, z] = ob.W(ob.u0 + ob.L * uf, v + sd * 1.3); R.pad(x, z, 3.2, 2.4, -ob.ang + (sd > 0 ? 0 : Math.PI), C.concLt, GROUND.over); }
     }
   });
   B('w234138336', { mat: 'BR', c: '#8f5a44', n: 1, gf: 4.0, top: 4.2, bay: 3.0, wr: 0.6, gSill: 0.6, head: 0.6, roof: 'hip', roofC: '#4e5256', pitch: 0.45, ov: 0.7, doorKind: 'office', sf: { canopy: 0 }, signName: false });   // Community Building
@@ -896,7 +897,7 @@ export function buildParts(kit) {
   for (const nm of ['Aspen Tap House', "Culver's", 'SangEat Indian Restaurant & Bar', "Biaggi's Ristorante Italiano", 'Chipotle']) {
     const s = R.SHOPS.find(q => q.name === nm); if (!s) continue;
     const tx = -s.nz, tz = s.nx;
-    for (const k of [-1, 1]) { const x = s.x + s.nx * 3.2 + tx * (s.w / 2 + 3) * k, z = s.z + s.nz * 3.2 + tz * (s.w / 2 + 3) * k; if (R.spotOK(x, z, 1.4, { bld: 0.6, road: 1.5 })) { R.pad(x, z, 3.4, 3.4, 0, C.concLt, 0.072); R.umbrella(x, z, { force: true }); } }
+    for (const k of [-1, 1]) { const x = s.x + s.nx * 3.2 + tx * (s.w / 2 + 3) * k, z = s.z + s.nz * 3.2 + tz * (s.w / 2 + 3) * k; if (R.spotOK(x, z, 1.4, { bld: 0.6, road: 1.5 })) { R.pad(x, z, 3.4, 3.4, 0, C.concLt, GROUND.over); R.umbrella(x, z, { force: true }); } }
   }
   // the cemetery: a stone gate pair at the entrance on St Mary's Road
   {
@@ -1006,7 +1007,7 @@ function buildHotel(R, kit) {
     } });
     R.face(r, 6.4, 1.2, x0 - 0.012, 5.85 + lift(x0, EZ), EZ, -Math.PI / 2);
     // the drop-off walk along the hotel front, kerb to doors
-    R.pad(TW - 2.65, EZ - 1, 5.3, 30, 0, C.concLt, 0.072);
+    R.pad(TW - 2.65, EZ - 1, 5.3, 30, 0, C.concLt, GROUND.over);
     // benches and planters on the walk either side of the doors
     for (const s of [-1, 1]) { R.planter(TW - 1.6, EZ + s * 6.2, { bld: 0.2, road: 0.4 }); R.bench(TW - 1.1, EZ + s * 9.0, -Math.PI / 2, { bld: 0.1, road: 0.4 }); }
     R.bins(TW - 1.0, EZ + 11.2, -Math.PI / 2, { bld: 0.1, road: 0.4 });

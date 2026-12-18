@@ -86,6 +86,7 @@ export function makeKit(ctx) {
       if (keepColor) gs.forEach(g => { if (!g.attributes.color) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3)); else if (g.attributes.color.itemSize !== 3) { const a = g.attributes.color, b = new Float32Array(a.count * 3); for (let i = 0; i < a.count; i++) b.set([a.getX(i), a.getY(i), a.getZ(i)], i * 3); g.setAttribute('color', new THREE.BufferAttribute(b, 3)); } });
       gs.forEach(g => { for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].concat(keepColor ? ['color'] : []).includes(k)) g.deleteAttribute(k); if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); });
       const m = new THREE.Mesh(mergeGeometries(gs), material);
+      if (globalThis.__traceMerge) globalThis.__traceMerge(m, gs);   // dev/trace.js (?trace): which source lines made which faces
       m.castShadow = shadow; m.receiveShadow = true; return m;
     },
     // a box from (x,z) centre, size, rotation about y; returns a geometry

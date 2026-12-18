@@ -32,6 +32,7 @@ import { makeParts } from './urbana-east-parts.js';
 import { parkedCars } from './car-kit.js';
 import { playYard } from './play-yard.js';
 import { makeDecals } from './ground-decal.js';
+import { FACE } from '../layers.js';
 
 const HOUSES = ['w406509765', 'w402039739', 'w406509763', 'r18933808', 'w406509766', 'w175621712', 'w387284196', 'w387284200', 'w175628240'];
 const SPECIAL = ['w137480117', 'w713544481', 'w1172331580', 'r19645296', 'w175621720', 'w175628227', 'r8636142', 'w175621724', 'w643166264', 'w175621688',
@@ -216,9 +217,9 @@ function specs(F, G, C, kit) {
         // the navy box over the portal, standing proud, with the two-storey amenity window
         G.fb(K.navy, fr, u - 8.2, u + 8.2, 4.4, E + 1.4, -0.6, 0.02);
         G.fb(C.black, fr, u - 5.4, u + 5.4, 4.7, 10.8, -2.0, -0.6);                      // the glazed lounge box, standing out
-        F.fq(P('stone', '#f3dfae'), fr, u - 5.1, u + 5.1, 4.95, 7.6, -2.005);         // warm lit room behind the glass
-        F.fq(F.GL, fr, u - 5.2, u + 5.2, 4.9, 10.6, -2.012);
-        for (let k = 0; k <= 6; k++) F.fq(C.black, fr, u - 5.2 + k * 10.4 / 6 - 0.05, u - 5.2 + k * 10.4 / 6 + 0.05, 4.9, 10.6, -2.02);
+        F.fq(P('stone', '#f3dfae'), fr, u - 5.1, u + 5.1, 4.95, 7.6, -2.0 - FACE.step);   // warm lit room behind the glass
+        F.fq(F.GL, fr, u - 5.2, u + 5.2, 4.9, 10.6, -2.0 - 2 * FACE.step);
+        for (let k = 0; k <= 6; k++) F.fq(C.black, fr, u - 5.2 + k * 10.4 / 6 - 0.05, u - 5.2 + k * 10.4 / 6 + 0.05, 4.9, 10.6, -2.0 - 3 * FACE.step);
         F.fq(C.black, fr, u - 5.2, u + 5.2, 7.7, 7.8, -2.02);
         for (let r = 0; r < 2; r++) for (const s of [-1, 1]) G.fw(fr, u + s * 6.7, 11.6 + r * 3.05, 13.3 + r * 3.05, 1.6, { frame: C.black, lite: true, dep: -0.6 });
         // the portal: a dark drive-through opening with the address on its fascia
@@ -273,7 +274,7 @@ function specs(F, G, C, kit) {
         if (e.L > 30) continue;
         const k = dotN(e, c.front) > 0 ? 0 : 1, rise = e.L / 2 * 0.75, ps = [K.blue, K.orange, K.blue, K.yellow, K.green, K.yellow];
         for (let y = c.E, j = Math.round((c.E - 0.4) / 1.05); y < c.E + rise - 0.05; y += 1.05, j++) { const ya = y - c.E, yb = Math.min(rise, ya + 1.05), wa = e.L / 2 * (1 - ya / rise), wb = e.L / 2 * (1 - yb / rise); F.fpoly(ps[j % 6], e.fr, [[e.L / 2 - wa, y], [e.L / 2 + wa, y], [e.L / 2 + wb, c.E + yb], [e.L / 2 - wb, c.E + yb]], -0.09); }
-        G.figure(e.fr, e.L * 0.5 - (k ? -1 : 1) * e.L * 0.06, 0.5, c.E + rise * 0.9, k ? { fit: { E: c.E, rise, L: e.L }, dep: -0.1, pose: 1, top: P('stone', '#f2efe8'), legs: P('stone', '#e07a2a'), hair: P('stone', '#2b2420'), skin: P('stone', '#8a5a3c') } : { fit: { E: c.E, rise, L: e.L }, dep: -0.1, pose: 0, top: P('stone', '#6c7177'), legs: P('stone', '#5a5f66'), hair: P('stone', '#d8b060') });
+        G.figure(e.fr, e.L * 0.5 - (k ? -1 : 1) * e.L * 0.06, 0.5, c.E + rise * 0.9, k ? { fit: { E: c.E, rise, L: e.L }, dep: -0.1, pose: 1, top: P('stone', '#f2efe8'), legs: P('stone', '#e07a2a'), hair: P('stone', '#2b2420'), skin: P('stone', '#8a5a3c') } : { fit: { E: c.E, rise, L: e.L }, dep: -0.1 - FACE.step, pose: 0, top: P('stone', '#6c7177'), legs: P('stone', '#5a5f66'), hair: P('stone', '#d8b060') });
       }
     },
   });
@@ -340,7 +341,7 @@ function specs(F, G, C, kit) {
     edge: (e, c) => {
       if (e !== c.front) return false;
       S._nev = e; const fr = e.fr, u = e.L / 2;
-      F.fq(P('stone', '#b9bfa6'), fr, u - 2.6, u + 2.6, 3.4, c.E, -0.01); G.lap(fr, u - 2.6, u + 2.6, 3.4, c.E, P('stone', '#b9bfa6'), 0.45, -0.01);
+      F.fq(P('stone', '#b9bfa6'), fr, u - 2.6, u + 2.6, 3.4, c.E, FACE.lap); G.lap(fr, u - 2.6, u + 2.6, 3.4, c.E, P('stone', '#b9bfa6'), 0.45, FACE.lap);
       for (const s of [-1, 1]) G.fb(K.stone, fr, u + s * 2.9 - 0.45, u + s * 2.9 + 0.45, 0, c.E + 0.2, -0.35, 0.02);
       for (let f = 1; f < 4; f++) { const y = 0.3 + 3.1 + (f - 1) * 2.95; G.fw(fr, u, y + 0.1, y + 2.35, 1.6, { frame: C.white, mull: true }); F.fq(C.dark, fr, u - 1.0, u + 1.0, y + 0.95, y + 1.0, -0.12); for (let uu = u - 0.95; uu < u + 1.0; uu += 0.16) F.fq(C.dark, fr, uu - 0.015, uu + 0.015, y + 0.1, y + 0.97, -0.12); }
       for (const s of [-1, 1]) { const ua = u + s * 2.0; F.fpoly(C.black, fr, [[ua - 1.5, 0], [ua + 1.5, 0], [ua + 1.5, 2.4], ...Array.from({ length: 7 }, (_, k) => [ua + Math.cos(k / 6 * Math.PI) * 1.5, 2.4 + Math.sin(k / 6 * Math.PI) * 0.8])], -0.02); }
@@ -571,7 +572,7 @@ function specs(F, G, C, kit) {
   S.w557570971 = (id) => s90(id, { sid: K.sBeige, block: K.bMix, baseH: 3.25, balc: false, ds: 'hood', pitch: 0.42 });                // 908 W Stoughton
   S.w556865787 = (id) => s90(id, { sid: K.sGreyLt, block: K.splitG, balc: false, pitch: 0.5, ds: 'hood' });                          // 907 W Stoughton
   S.w556894867 = (id) => nw(id, { n: 4, wall: K.sWhite, acc: K.cedar, ae: 3, ao: 1, frame: C.black, ww: 1.1, pair: true, name: '1009',
-    after: (c) => { const fr = c.front.fr, L = c.front.L; F.fq(K.bCharc, fr, L * 0.38, L * 0.62, 0, c.E, -0.005); } });            // 1009 W Stoughton
+    after: (c) => { const fr = c.front.fr, L = c.front.L; F.fq(K.bCharc, fr, L * 0.38, L * 0.62, 0, c.E, FACE.accent); } });            // 1009 W Stoughton
   S.w557571002 = (id) => w60(id, { brick: K.bRedBr, ac: 0.5, fascia: C.bronze });                                                   // 1102 W Stoughton
   // 1110 W Stoughton ("Stoughton-Goodwin Apartments"): buff brick end walls with raised letters, the long faces in bands
   // of aluminium ribbon windows and white spandrels, a thin dark fascia, a glass stair tower, solid-panel corner balconies
@@ -582,7 +583,7 @@ function specs(F, G, C, kit) {
       const fr = e.fr, L = e.L;
       if (L < 22) { if (dotN(e, c.edges.find(q => q.fr.n[0] < -0.7) || e) > 0.7) F.letters(P('stone', '#8a8580'), fr, 'STOUGHTON - GOODWIN', L / 2, 6.3, 0.32, 0.36, -0.02, 0.14); return true; }
       const u = L / 2;
-      for (let f = 0; f < 3; f++) { const y = 0.2 + f * 2.75; for (const [a, b] of [[0.6, u - 1.6], [u + 1.6, L - 0.6]]) { F.fq(C.white, fr, a, b, y, y + 0.95, -0.01); G.lap(fr, a, b, y, y + 0.95, C.white, 0.3, -0.01); F.fq(F.GL, fr, a, b, y + 0.95, y + 2.5, -0.015); for (let uu = a + 1.5; uu < b; uu += 1.5) F.fq(C.alu, fr, uu - 0.04, uu + 0.04, y + 0.95, y + 2.5, -0.027); F.fq(C.alu, fr, a, b, y + 2.5, y + 2.6, -0.02); } }
+      for (let f = 0; f < 3; f++) { const y = 0.2 + f * 2.75; for (const [a, b] of [[0.6, u - 1.6], [u + 1.6, L - 0.6]]) { F.fq(C.white, fr, a, b, y, y + 0.95, FACE.lap); G.lap(fr, a, b, y, y + 0.95, C.white, 0.3, FACE.lap); F.fq(F.GL, fr, a, b, y + 0.95, y + 2.5, -0.015); for (let uu = a + 1.5; uu < b; uu += 1.5) F.fq(C.alu, fr, uu - 0.04, uu + 0.04, y + 0.95, y + 2.5, -0.027); F.fq(C.alu, fr, a, b, y + 2.5, y + 2.6, -0.02); } }
       if (e === c.front) {
         F.fq(F.GL, fr, u - 1.5, u + 1.5, 0.2, c.E - 0.4, -0.015); for (let y = 0.2; y < c.E; y += 1.375) F.fq(C.dark, fr, u - 1.5, u + 1.5, y - 0.04, y + 0.04, -0.02); for (const s of [-1.5, 0, 1.5]) F.fq(C.dark, fr, u + s - 0.05, u + s + 0.05, 0.2, c.E - 0.4, -0.02);
         G.fb(C.alu, fr, u - 2, u + 2, 2.7, 2.85, -1.4, 0); F.steps(C.conc, fr, u - 1.2, u + 1.2, 0.6, 4, 0.3, 0); G.walk(fr, u, 2.0, -1.2, 14);
@@ -707,7 +708,7 @@ function specs(F, G, C, kit) {
   S.w651220226 = (id) => off(id, { n: 2, E: 8.6, brick: K.bEcho, cname: 'ECHO', sign: ['CARLE', 'EXPANDING CHILDREN\'S', 'HEARING OPPORTUNITIES'], frontFn: toward('West Park Street', 8),
     after: (c) => {
       const fe = c.front, fr = fe.fr;
-      F.fq(F.GL, fr, 0.4, 7.4, 0.5, 8.0, -0.02); for (let u = 0.4; u <= 7.5; u += 1.4) F.fq(C.alu, fr, u - 0.05, u + 0.05, 0.5, 8.0, -0.03); for (const y of [0.5, 4.2, 8.0]) F.fq(C.alu, fr, 0.4, 7.4, y - 0.06, y + 0.06, -0.03);
+      F.fq(F.GL, fr, 0.4, 7.4, 0.5, 8.0, FACE.proud); for (let u = 0.4; u <= 7.5; u += 1.4) F.fq(C.alu, fr, u - 0.05, u + 0.05, 0.5, 8.0, FACE.proud - FACE.step); for (const y of [0.5, 4.2, 8.0]) F.fq(C.alu, fr, 0.4, 7.4, y - 0.06, y + 0.06, FACE.proud - FACE.step);   // over the block's own windows
       const q = fr.P(fe.L - 1.0, 0, 3.2); F.cyl(K.bEcho, 4.0, 4.0, 11.2, q[0], 0, q[2], 14); F.cyl(C.conc, 4.15, 4.15, 0.35, q[0], 11.2, q[2], 14); F.cyl(C.memb, 3.9, 3.9, 0.02, q[0], 11.5, q[2], 14);
       for (const y of [8.62, 9.2]) F.cyl(G.shade(K.bEcho, 0.82), 4.03, 4.03, 0.25, q[0], y, q[2], 14);
       for (let k = 0; k < 4; k++) { const a = -Math.PI / 2 + k * 0.5 - 0.6, cx = Math.cos(a), sn = Math.sin(a), g = F.frame(q[0] + cx * 4.02 - sn * 0.3, q[2] + sn * 4.02 + cx * 0.3, cx, sn); F.fq(F.GL, g, 0, 0.6, 2.0, 6.5, -0.01); }
@@ -894,13 +895,13 @@ function gregoryPlace(F, G, C, kit) {
       const pitch = 0.75;
       for (let u = 9; u < e.L - 6; u += 22) {
         const gw = 6.4, rise = gw / 2 * 1.0, fr = e.fr, back = rise / pitch + 1.2;
-        F.fpoly(C.brickRd, fr, [[u - gw / 2, E], [u + gw / 2, E], [u, E + rise]], -0.02);
+        F.fpoly(C.brickRd, fr, [[u - gw / 2, E], [u + gw / 2, E], [u, E + rise]], FACE.accent);   // under the gable window
         for (const s of [-1, 1]) F.quad(C.shingle, fr.P(u + s * (gw / 2 + 0.35), E - 0.25, -0.35), fr.P(u + s * (gw / 2 + 0.35), E - 0.25 + back * 0.0, back), fr.P(u, E + rise + 0.15, back), fr.P(u, E + rise + 0.15, -0.35), [fr.d[0] * s, 1, fr.d[2] * s]);
         for (const s of [-1, 1]) F.beam(C.white, fr.P(u + s * (gw / 2 + 0.3), E - 0.15, -0.3), fr.P(u, E + rise + 0.05, -0.3), 0.32, 0.22, fr.n);
         G.fw(fr, u, E + 0.3, E + 1.9, 1.0, { frame: C.white, sill: C.cream, rail: 0.6 });
         F.fpoly(C.cream, fr, [[u - 0.5, E + 2.25], [u + 0.5, E + 2.25], [u, E + 2.6]], -0.03);
         // the gable's brick pier down the facade, cream quoins at its edges
-        F.fq(C.brickDk, fr, u - gw / 2 + 0.2, u - gw / 2 + 0.55, yb + gh + 0.15, E, -0.03); F.fq(C.brickDk, fr, u + gw / 2 - 0.55, u + gw / 2 - 0.2, yb + gh + 0.15, E, -0.03);
+        F.fq(C.brickDk, fr, u - gw / 2 + 0.2, u - gw / 2 + 0.55, yb + gh + 0.15, E, FACE.proud); F.fq(C.brickDk, fr, u + gw / 2 - 0.55, u + gw / 2 - 0.2, yb + gh + 0.15, E, FACE.proud);   // over the window edges
       }
     }
     // corner quoins in cream
@@ -1036,7 +1037,7 @@ function stPatrick(F, G, C, kit) {
       const a = r[i], b = r[(i + 1) % r.length]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.5) continue;
       const fr = F.edge(a, b), L = fr.L; if (Math.abs(a[0] - 879) < 0.2 && Math.abs(b[0] - 879) < 0.2) continue;
       F.wall(PARW, fr, 0, L, 0, 3.8);
-      F.fq(PAR, fr, 0, L, 0, 1.3, -0.02);
+      F.fq(PAR, fr, 0, L, 0, 1.3, FACE.accent);   // under the window frames
       if (L > 4) for (let u = 1.6; u < L - 1; u += 2.6) G.fw(fr, u, 1.0, 2.8, 1.6, { frame: C.bronze, mull: true });
     }
     G.slopeRoof(ring, 3.8, { ov: 0.8, inset: 3.5, pitch: 0.45, p: P('roof', '#6d7074'), soffit: C.white, fascia: C.white });
@@ -1315,7 +1316,7 @@ function deck(F, G, C, kit, id, levels, cars, name) {
   // columns round the edge
   for (const e of G.edges(ring)) {
     const nC = Math.max(1, Math.round(e.L / 8.5));
-    for (let k = 0; k <= nC; k++) { const u = Math.min(e.L - 0.3, Math.max(0.3, e.L * k / nC)); G.fb(CO, e.fr, u - 0.3, u + 0.3, 0, top, 0.25, 0.85); }
+    for (let k = 0; k <= nC; k++) { const u = Math.min(e.L - 0.4, Math.max(0.4, e.L * k / nC)); G.fb(CO, e.fr, u - 0.3, u + 0.3, 0, top, 0.25, 0.85); }   // 10 cm in from the corner: flush there, a side fought the next edge's wall
     // cars nose-in along the inside of each edge, on every level
     if (e.L > 10) for (let k = 0; k < levels; k++) for (let u = 3; u < e.L - 3; u += 2.7) {
       if (hash(id + k + ':' + e.i + ':' + Math.round(u)) > (k === levels - 1 ? 0.45 : 0.68)) continue;

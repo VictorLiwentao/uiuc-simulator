@@ -50,9 +50,13 @@ const pplDir = `data/people-${hp.digest('hex').slice(0, 10)}`;
 fs.mkdirSync(`${out}/${pplDir}`, { recursive: true });
 for (const f of pplFiles) fs.copyFileSync(`data/people/${f}`, `${out}/${pplDir}/${f}`);
 
+// The entry and the shared chunks it imports, retried like every other download (src/net.js): a host can answer 503 for
+// a moment (GitHub Pages does just after a deploy), and a plain <script src> would leave the loading bar stuck. A browser
+// that remembers a failed module gets the entry under a fresh query on the last try.
+const bootRetry = (src) => `(function go(i) { import('./${src}' + (i === 3 ? '?retry=3' : '')).catch(function (e) { if (i < 3) setTimeout(function () { go(i + 1); }, 700 * (i + 1)); else if (window.__fail) window.__fail('Could not download the game (' + (e && e.message) + '). Check your connection and reload.'); }); })(0);`;
 let html = fs.readFileSync('index.html', 'utf8');
 html = html.replace(/<script type="importmap">[\s\S]*?<\/script>\n?/, '');
-html = html.replace('<script type="module" src="./src/main.js"></script>', `<script>window.__PACK = './${packDir}/'; window.__TEX = './${texDir}/'; window.__ITEX = './${itexDir}/'; window.__PEOPLE = './${pplDir}/';</script>\n<script type="module" src="./${path.relative(out, entry)}"></script>`);
+html = html.replace('<script type="module" src="./src/main.js"></script>', `<script>window.__PACK = './${packDir}/'; window.__TEX = './${texDir}/'; window.__ITEX = './${itexDir}/'; window.__PEOPLE = './${pplDir}/';</script>\n<script type="module">${bootRetry(path.relative(out, entry))}</script>`);
 fs.writeFileSync(`${out}/index.html`, html);
 fs.writeFileSync(`${out}/.nojekyll`, '');
 // Cache headers for hosts that read _headers (Netlify, Cloudflare Pages). GitHub Pages ignores this file.

@@ -32,6 +32,7 @@ export function makeParts(F, kit) {
     play: P('stone', '#d8a531'), playR: P('stone', '#b8402e'), playB: P('stone', '#3a6ea5'),
   };
   const GL = F.GL;
+  const WPT = { frame: C.white, glass: GL, shadow: C.shadow };
 
   // ------------------------------------------------------------------ map checks (world metres)
   const BOXES = [[110, -1040, 600, 1040], [-720, -1040, -460, 370]];   // x0, z0, x1, z1: Goodwin, Fourth
@@ -152,19 +153,9 @@ export function makeParts(F, kit) {
 
   // ------------------------------------------------------------------ windows
   // flush window drawn on the face: frame, glass, glazing bars, a shadow line under the head, sill and lintel
-  G.fw = (fr, u, y0, y1, w, o = {}) => {
-    const t = o.t ?? 0.08, a = u - w / 2, b = u + w / 2;
-    // layers 1.2-2 cm apart: frame, glass, bars (at 4 mm they fought from ~75 m)
-    F.fq(o.frame || C.white, fr, a - t, b + t, y0 - t, y1 + t, -0.02);
-    F.fq(GL, fr, a, b, y0, y1, -0.034);
-    if (o.lite) { if (o.mull) F.fq(o.frame || C.white, fr, u - 0.035, u + 0.035, y0, y1, -0.046); return; }
-    F.fq(C.shadow, fr, a, b, y1 - 0.13, y1, -0.046);
-    if (o.mull) F.fq(o.frame || C.white, fr, u - 0.035, u + 0.035, y0, y1 - 0.13, -0.046);
-    if (o.rail) { const y = y0 + (y1 - y0) * o.rail; F.fq(o.frame || C.white, fr, a, b, y - 0.035, y + 0.035, -0.046); }
-    if (o.sill) F.fq(o.sill, fr, a - t - 0.07, b + t + 0.07, y0 - t - 0.12, y0 - t + 0.005, -0.052);
-    if (o.lintel) F.fq(o.lintel, fr, a - t - 0.12, b + t + 0.12, y1 + t, y1 + t + (o.lh ?? 0.24), -0.026);
-    if (o.shut) for (const s of [-1, 1]) F.fq(o.shut, fr, u + s * (w / 2 + t + 0.02) - (s < 0 ? w * 0.45 : 0), u + s * (w / 2 + t + 0.02) + (s > 0 ? w * 0.45 : 0), y0 - t, y1 + t, -0.02);
-  };
+  // the shared flat window (facade-kit F.window, layer depths from layers.js FACE)
+  G.fw = (fr, u, y0, y1, w, o = {}) => F.window(fr, u, y0, y1, w, WPT, o);
+
   // glass door with frame (flush), u centre, w wide, from y0, h tall
   G.fdoor = (fr, u, y0, w, h, o = {}) => {
     const a = u - w / 2, b = u + w / 2;

@@ -131,13 +131,14 @@ function makeHelpers(F, G, C, K, kit) {
     }
     return G.block(spec);
   };
-  // a front door with a frame and a little glass, on wall frame fr at u, from y0
-  H.door = (fr, u, y0, { w = 1.0, h = 2.2, p = C.door, frame = C.white, glass = true, arch = false } = {}) => {
-    F.fq(frame, fr, u - w / 2 - 0.12, u + w / 2 + 0.12, y0, y0 + h + 0.12, -0.012);
-    F.fq(p, fr, u - w / 2, u + w / 2, y0, y0 + h, -0.03);
-    if (arch) F.fpoly(p, fr, Array.from({ length: 9 }, (_, k) => [u + Math.cos(k / 8 * Math.PI) * w / 2, y0 + h + Math.sin(k / 8 * Math.PI) * w / 2]), -0.03);
-    if (glass) F.fq(F.GL, fr, u - w / 2 + 0.15, u + w / 2 - 0.15, y0 + h * 0.62, y0 + h - 0.15, -0.04);
-    F.fq(C.alu, fr, u + w / 2 - 0.2, u + w / 2 - 0.12, y0 + 0.95, y0 + 1.05, -0.05);
+  // a front door with a frame and a little glass, on wall frame fr at u, from y0; dep: the face it stands on (a shopfront's
+  // glass layers, say), so its own layers stay in front of them
+  H.door = (fr, u, y0, { w = 1.0, h = 2.2, p = C.door, frame = C.white, glass = true, arch = false, dep = 0 } = {}) => {
+    F.fq(frame, fr, u - w / 2 - 0.12, u + w / 2 + 0.12, y0, y0 + h + 0.12, dep - 0.012);
+    F.fq(p, fr, u - w / 2, u + w / 2, y0, y0 + h, dep - 0.03);
+    if (arch) F.fpoly(p, fr, Array.from({ length: 9 }, (_, k) => [u + Math.cos(k / 8 * Math.PI) * w / 2, y0 + h + Math.sin(k / 8 * Math.PI) * w / 2]), dep - 0.03);
+    if (glass) F.fq(F.GL, fr, u - w / 2 + 0.15, u + w / 2 - 0.15, y0 + h * 0.62, y0 + h - 0.15, dep - 0.04);
+    F.fq(C.alu, fr, u + w / 2 - 0.2, u + w / 2 - 0.12, y0 + 0.95, y0 + 1.05, dep - 0.05);
   };
   // a porch before wall frame fr over u0..u1, dp deep: deck at yb, columns, beam, a roof (shed | hip | flat), railings,
   // steps at su (width sw); enclosed: low walls with windows between the columns
@@ -998,9 +999,9 @@ const BUILD = {
         if (Math.abs(e.fr.n[2] - 1) > 0.15 || e.L < 9) return false;
         // the glass front between dark block piers, the yellow sign board above the mansard
         const fr = e.fr, L = e.L;
-        F.fq(C.white, fr, 1.0, L - 1.0, 0.7, 2.9, -0.012); F.fq(F.GL, fr, 1.1, L - 1.1, 0.8, 2.8, -0.03); for (let u = 1.1 + 1.6; u < L - 1.2; u += 1.6) F.fq(C.white, fr, u - 0.04, u + 0.04, 0.8, 2.8, -0.035);
-        for (let u = 1.6; u < L - 1.5; u += 1.6) F.fq(K.yellow, fr, u - 0.55, u + 0.55, 0.9, 1.3, -0.04);
-        H.door(fr, L - 2.0, 0.12, { w: 1.0, h: 2.2, p: C.black, frame: C.white });
+        F.fq(C.white, fr, 1.0, L - 1.0, 0.7, 2.9, -0.012); F.fq(F.GL, fr, 1.1, L - 1.1, 0.8, 2.8, -0.03); for (let u = 1.1 + 1.6; u < L - 1.2; u += 1.6) F.fq(C.white, fr, u - 0.04, u + 0.04, 0.8, 2.8, -0.037);
+        for (let u = 1.6; u < L - 1.5; u += 1.6) F.fq(K.yellow, fr, u - 0.55, u + 0.55, 0.9, 1.3, -0.044);
+        H.door(fr, L - 2.0, 0.12, { w: 1.0, h: 2.2, p: C.black, frame: C.white, dep: -0.04 });   // in front of the glass, mullions and bands
         for (const u of [0.5, L - 0.5]) F.fbox(K.hwBlock, fr, u - 0.55, u + 0.55, 0, 4.9, -0.35, 0.02);
         F.fbox(K.red, fr, 2.2, L - 2.2, 4.4, 5.6, -1.0, -0.8); F.fbox(K.yellow, fr, 2.4, L - 2.4, 4.5, 5.5, -1.06, -0.98);
         F.letters(K.red, fr, 'HOT WOK EXPRESS', L / 2, 4.95, 0.36, 0.4, -1.07, 0.16);

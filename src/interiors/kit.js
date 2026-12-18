@@ -21,6 +21,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Collision } from '../collision.js';
+import { loadImage } from '../net.js';
 
 // ---------------------------------------------------------------------------------------------- photo textures
 // key -> metres per tile (as packed by tools/pack_textures.py ... interior)
@@ -30,12 +31,12 @@ let texPromise = null;
 export function loadInteriorTextures(renderer) {
   if (texPromise) return texPromise;
   const base = window.__ITEX || './data/itex/';
-  const L = new THREE.TextureLoader();
   const aniso = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
-  const one = (url, srgb) => new Promise((res) => L.load(base + url, (t) => {
+  const one = (url, srgb) => loadImage(base + url).then((im) => {
+    const t = new THREE.Texture(im); t.needsUpdate = true;
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-    t.userData.shared = true; res(t);
-  }, undefined, () => res(null)));
+    t.userData.shared = true; return t;
+  }, () => null);
   texPromise = Promise.all(Object.keys(TEXM).map(async (k) => { TEX[k] = { c: await one(k + '_c.jpg', true), n: await one(k + '_n.jpg', false) }; }));
   return texPromise;
 }

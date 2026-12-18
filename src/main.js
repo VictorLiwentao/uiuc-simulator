@@ -190,6 +190,8 @@ async function boot() {
   const terrain = new Terrain(TERRAIN ? world.terrain : null); terrain.setEnabled(TERRAIN);
   const ground = buildGround(world, scene, quality, terrain);
   setLoad(0.78, 'Raising ten thousand buildings…'); await yieldFrame();
+  // dev only: tag landmark faces with the source lines that made them (tools/flicker-check.mjs names them)
+  if ((typeof __DEV__ === 'undefined' || __DEV__) && params.has('trace')) await import('./dev/trace.js');
   const hiddenIds = await preloadLandmarks();
   const buildings = buildBuildings(world, scene, new Set(hiddenIds));
   const collision = new Collision(buildings.records);

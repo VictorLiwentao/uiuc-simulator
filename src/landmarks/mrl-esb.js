@@ -450,7 +450,7 @@ export function build(kit) {
     Mt.col = '#a3271d'; bx(Mt, -43.1, -42.75, 12.4, 12.75, 12.7, 12.76);   // the small red box high on the south face
     // tower: big perforated-metal mechanical screen with a white panel end (west) and a dark corner (east)
     screenBox(-44.2, -32.9, -13.0, 11.0, 18.6, 22.7);
-    Cn.col = K.white; bx(Cn, -47.7, -44.18, 18.6, 22.5, -13.0, 11.0);   // ends 2 cm inside the screen, off the plane of its ribs
+    Cn.col = K.white; bx(Cn, -47.7, -44.18, 18.58, 22.5, -13.0, 11.0);   // ends 2 cm inside the screen, off the plane of its ribs; its foot 2 cm under the screen's
     Cn.col = '#bfc2c2'; for (let z = -12.0; z < 10.5; z += 1.0) bx(Cn, -47.75, -47.7, 18.6, 22.5, z - 0.03, z + 0.03);
     Cn.col = '#4c5052'; bx(Cn, -32.92, -32.2, 18.58, 22.74, -13.0, 11.0);   // 4 cm over the rail that runs into it; its foot 2 cm under the screen's
     // lower wings: fans, air handlers, duct runs, an elevator penthouse

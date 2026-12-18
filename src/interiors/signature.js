@@ -5,6 +5,7 @@
 // Local frame as in shop.js: door at x = 0 on the street wall (z = 0), +z into the shop, +x to the left as you walk in.
 // A wall picture faces the room with ry = PI/2 on the x0 wall, -PI/2 on the x1 wall, PI on the back wall.
 import * as THREE from 'three';
+import { importRetry } from '../net.js';
 
 const G = (c, k = 1) => new THREE.Color(c).multiplyScalar(k);
 const STAFF = (top = 4, bottom = 1) => ({ top, bottom, style: 1, hairStyle: 3, backpack: false });
@@ -153,7 +154,7 @@ const SPECS = [
 // more places, in packs of their own (same spec shape; a pack exports SPECS = [[regex, () => spec], ...]). They load
 // with the first shop and are tried before the list above, so a pack can also replace one of these.
 const PACKS = [];
-export const ready = Promise.all([import('./sig-a.js'), import('./sig-b.js')].map(p => p.then(m => { if (m.SPECS) PACKS.push(...m.SPECS); }).catch(e => console.warn('signature pack failed to load', e))));
+export const ready = Promise.all([() => import('./sig-a.js'), () => import('./sig-b.js')].map(f => importRetry(f, import.meta.url).then(m => { if (m.SPECS) PACKS.push(...m.SPECS); }).catch(e => console.warn('signature pack failed to load', e))));
 export function signature(name) {
   const n = (name || '').toLowerCase();
   for (const [re, f] of PACKS) if (re.test(n)) return f();

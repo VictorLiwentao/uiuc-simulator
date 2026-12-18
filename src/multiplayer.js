@@ -12,6 +12,7 @@ import { BY as SHOP, buildHat } from './fun/shop.js';
 import { okName } from './social/filter.js';
 import { Character, buildBike, buildBoard, poseBoard, resetBoardPose, animateBoard, makeGlowDisc, loadLook, waveArm, Leaner, poseRider } from './player.js';
 import { cleanLook, fitHat } from './people.js';
+import { importRetry } from './net.js';
 
 const APP_ID = 'uiuc-simulator.victorliwentao.github.io';
 // bump when the message format changes; local copies (development, tests) use their own room
@@ -204,7 +205,7 @@ export class Multiplayer {
     if (!this.enabled || this.room || this.joining) return;
     this.joining = true; this.status = 'connecting';
     try {
-      const { joinRoom } = await import('trystero');
+      const { joinRoom } = await importRetry(() => import('trystero'));
       if (!this.enabled) { this.joining = false; this.status = 'off'; return; }
       const id = this.roomId();
       const cfg = { appId: APP_ID, identity: 'none', maxUsers: this.code ? PRIVATE_SIZE : SHARD_SIZE, relayConfig: { urls: RELAYS } };

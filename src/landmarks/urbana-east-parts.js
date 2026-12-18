@@ -10,6 +10,7 @@
 //  - house(spec): a Greek-letter or Georgian house: punched sash windows, slate hip roof with dormers and chimneys,
 //    and a giant-order portico, a bay or a turret;
 //  - slopeRoof, portico, storefront, sign, bench and collision helpers.
+import { FACE } from '../layers.js';
 const hash01 = (s) => { s = String(s); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 10000) / 10000; };
 export function makeParts(F, kit) {
   // round 11: the photos show deeper brown-reds than the old palette; reds in the brick bucket are pulled toward brown,
@@ -60,6 +61,7 @@ export function makeParts(F, kit) {
     play: P('stone', '#d8a531'), playR: P('stone', '#b8402e'), playB: P('stone', '#3a6ea5'),
   };
   const GL = F.GL;
+  const WPT = { frame: C.white, glass: GL, shadow: C.shadow };
 
   // ------------------------------------------------------------------ map checks (world metres)
   const BOX = [270, -1140, 950, 730];
@@ -181,26 +183,16 @@ export function makeParts(F, kit) {
 
   // ------------------------------------------------------------------ windows
   // flush window drawn on the face: frame, glass, glazing bars, a shadow line under the head, sill and lintel
-  G.fw = (fr, u, y0, y1, w, o = {}) => {
-    const t = o.t ?? 0.08, a = u - w / 2, b = u + w / 2, D = o.dep || 0;
-    // layers 1.2-2 cm apart (wall, accent 6 mm, frame, glass, bars): at 4 mm they fought from ~75 m out
-    F.fq(o.frame || C.white, fr, a - t, b + t, y0 - t, y1 + t, D - 0.02);
-    F.fq(GL, fr, a, b, y0, y1, D - 0.034);
-    if (o.lite) { if (o.mull) F.fq(o.frame || C.white, fr, u - 0.035, u + 0.035, y0, y1, D - 0.046); return; }
-    F.fq(C.shadow, fr, a, b, y1 - 0.13, y1, D - 0.046);
-    if (o.mull) F.fq(o.frame || C.white, fr, u - 0.035, u + 0.035, y0, y1 - 0.13, D - 0.046);
-    if (o.rail) { const y = y0 + (y1 - y0) * o.rail; F.fq(o.frame || C.white, fr, a, b, y - 0.035, y + 0.035, D - 0.046); }
-    if (o.sill) F.fq(o.sill, fr, a - t - 0.07, b + t + 0.07, y0 - t - 0.12, y0 - t + 0.005, D - 0.052);
-    if (o.lintel) F.fq(o.lintel, fr, a - t - 0.12, b + t + 0.12, y1 + t, y1 + t + (o.lh ?? 0.24), D - 0.026);
-    if (o.shut) for (const s of [-1, 1]) F.fq(o.shut, fr, u + s * (w / 2 + t + 0.02) - (s < 0 ? w * 0.45 : 0), u + s * (w / 2 + t + 0.02) + (s > 0 ? w * 0.45 : 0), y0 - t, y1 + t, D - 0.02);
-  };
-  // glass door with frame (flush), u centre, w wide, from y0, h tall
+  // the shared flat window (facade-kit F.window, layer depths from layers.js FACE)
+  G.fw = (fr, u, y0, y1, w, o = {}) => F.window(fr, u, y0, y1, w, WPT, o);
+
+  // glass door with frame (flush), u centre, w wide, from y0, h tall; its layers are a window's (FACE)
   G.fdoor = (fr, u, y0, w, h, o = {}) => {
     const a = u - w / 2, b = u + w / 2;
-    F.fq(o.frame || C.dark, fr, a - 0.1, b + 0.1, y0, y0 + h + 0.1, -0.014);
-    F.fq(GL, fr, a, b, y0, y0 + h, -0.03);
-    F.fq(o.frame || C.dark, fr, u - 0.04, u + 0.04, y0, y0 + h, -0.036);
-    F.fq(o.frame || C.dark, fr, a, b, y0 + h * 0.78 - 0.04, y0 + h * 0.78 + 0.04, -0.036);
+    F.fq(o.frame || C.dark, fr, a - 0.1, b + 0.1, y0, y0 + h + 0.1, FACE.frame);
+    F.fq(GL, fr, a, b, y0, y0 + h, FACE.glass);
+    F.fq(o.frame || C.dark, fr, u - 0.04, u + 0.04, y0, y0 + h, FACE.bars);
+    F.fq(o.frame || C.dark, fr, a, b, y0 + h * 0.78 - 0.04, y0 + h * 0.78 + 0.04, FACE.bars);
   };
 
   // ------------------------------------------------------------------ roofs
@@ -374,7 +366,7 @@ export function makeParts(F, kit) {
     q = P(p.m, '#' + ((1 << 24) | (f(n >> 16) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).slice(1)); shadeC.set(key2, q); return q;
   };
   // lap-siding shadow lines on a wall face from y0 to y1 (step apart)
-  G.lap = (fr, u0, u1, y0, y1, p, step = 0.5, dep = 0) => { const d = G.shade(p, 0.86); for (let y = y0 + step; y < y1 - 0.1; y += step) F.fq(d, fr, u0, u1, y - 0.035, y, dep - 0.008); };   // dep: the face it lies on
+  G.lap = (fr, u0, u1, y0, y1, p, step = 0.5, dep = 0) => { const d = G.shade(p, 0.86); for (let y = y0 + step; y < y1 - 0.1; y += step) F.fq(d, fr, u0, u1, y - 0.035, y, dep + FACE.lap); };   // dep: the face it lies on
   // a front-facing cross gable over the eave of wall fr at u: gable wall in the facade plane, two slopes running back
   // into the main roof (mainPitch), trim boards, an attic window or round vent
   G.xgable = (fr, u, gw, E, { pitch = 0.75, mainPitch = 0.5, wallP, roofP = C.shingle, trimP = C.white, vent = 'round', dep = 0 } = {}) => {
@@ -526,7 +518,7 @@ export function makeParts(F, kit) {
         for (let k = 0; k < nb; k++) {
           const u = margin + b * (k + 0.5);
           const accent = s.accent && (k % s.accent.every === (s.accent.off ?? 0)) && L > 8;
-          if (accent) F.fq(s.accent.p, fr, u - (s.accent.w ? s.accent.w / 2 : b / 2 - 0.15), u + (s.accent.w ? s.accent.w / 2 : b / 2 - 0.15), s.accent.y0 ?? (yb + gh), top - (s.accent.top ?? 0.6), -0.006);
+          if (accent) F.fq(s.accent.p, fr, u - (s.accent.w ? s.accent.w / 2 : b / 2 - 0.15), u + (s.accent.w ? s.accent.w / 2 : b / 2 - 0.15), s.accent.y0 ?? (yb + gh), top - (s.accent.top ?? 0.6), FACE.accent);   // over the laps
           for (let f = 0; f < n; f++) {
             const y = f === 0 ? yb : yb + gh + (f - 1) * fh;
             if (open && y < oh - 0.2) continue;
@@ -545,7 +537,7 @@ export function makeParts(F, kit) {
             if (balHere) {
               // balcony: a sliding door, a slab (or a recess) and a railing
               const bw = Math.min(b - 0.3, bals.w ?? 2.6), dd = bals.recess ? 0.06 : bals.d ?? 1.3, ht = Math.min(fh, top - y - 0.1);
-              if (bals.recess) { F.fq(bals.back || C.shadow, fr, u - bw / 2, u + bw / 2, y, y + ht - 0.15, -0.006); G.fw(fr, u, y + 0.05, y + 2.15, Math.min(bw - 0.6, 1.8), { frame: Wf.frame, mull: true, lite: true }); }
+              if (bals.recess) { F.fq(bals.back || C.shadow, fr, u - bw / 2, u + bw / 2, y, y + ht - 0.15, FACE.accent); G.fw(fr, u, y + 0.05, y + 2.15, Math.min(bw - 0.6, 1.8), { frame: Wf.frame, mull: true, lite: true }); }
               else G.fw(fr, u, y + 0.05, y + 2.25, Math.min(bw - 0.5, 1.9), { frame: Wf.frame, mull: true });
               G.fb(bals.p || C.conc, fr, u - bw / 2, u + bw / 2, y - 0.12, y + 0.06, -dd, 0);
               const rp = bals.rail || C.dark;

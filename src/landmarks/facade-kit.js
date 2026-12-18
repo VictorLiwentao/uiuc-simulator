@@ -9,6 +9,7 @@
 // Wall frames: frame(px, pz, nx, nz) is a wall plane whose left end seen from outside is (px, pz) and whose outward
 // normal is (nx, nz); u runs along the wall to the right, y up, and a depth 'dep' is measured inward from the face
 // (negative = proud of it).
+import { FACE } from '../layers.js';
 export function makeFacadeKit(kit) {
   const { THREE } = kit;
   const V3 = THREE.Vector3;
@@ -333,5 +334,22 @@ export function makeFacadeKit(kit) {
     for (const B of Object.values(BK)) { B.t.clear(); B.g.length = 0; }
     return group;
   };
+  // ---------------------------------------------------------------- a flat window, its layers at layers.js FACE depths
+  // in front of the wall face D (0, or the face of a panel it sits on): frame plate round the glass, the glass, a head
+  // shadow, and as asked a mullion (o.mull), a meeting rail (o.rail: its height as a share), a sill, a lintel (o.lh tall)
+  // and shutters. pt: the paints { frame, glass, shadow }; o.frame overrides pt.frame. o.lite: frame, glass and mullion only.
+  F.window = (fr, u, y0, y1, w, pt, o = {}) => {
+    const t = o.t ?? 0.08, a = u - w / 2, b = u + w / 2, D = o.dep || 0, fp = o.frame || pt.frame;
+    F.fq(fp, fr, a - t, b + t, y0 - t, y1 + t, D + FACE.frame);
+    F.fq(pt.glass, fr, a, b, y0, y1, D + FACE.glass);
+    if (o.lite) { if (o.mull) F.fq(fp, fr, u - 0.035, u + 0.035, y0, y1, D + FACE.bars); return; }
+    F.fq(pt.shadow, fr, a, b, y1 - 0.13, y1, D + FACE.bars);
+    if (o.mull) F.fq(fp, fr, u - 0.035, u + 0.035, y0, y1 - 0.13, D + FACE.bars);
+    if (o.rail) { const y = y0 + (y1 - y0) * o.rail; F.fq(fp, fr, a, b, y - 0.035, y + 0.035, D + FACE.bars); }
+    if (o.sill) F.fq(o.sill, fr, a - t - 0.07, b + t + 0.07, y0 - t - 0.12, y0 - t + 0.005, D + FACE.sill);
+    if (o.lintel) F.fq(o.lintel, fr, a - t - 0.12, b + t + 0.12, y1 + t, y1 + t + (o.lh ?? 0.24), D + FACE.lintel);
+    if (o.shut) for (const s of [-1, 1]) F.fq(o.shut, fr, u + s * (w / 2 + t + 0.02) - (s < 0 ? w * 0.45 : 0), u + s * (w / 2 + t + 0.02) + (s > 0 ? w * 0.45 : 0), y0 - t, y1 + t, D + FACE.frame);
+  };
+
   return F;
 }

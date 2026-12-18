@@ -730,7 +730,7 @@ export function build(kit) {
             const R = ar + 0.35; quad(Bk, BR2, fr.P(ac + ar * Math.cos(a0), G - 1.0 + ar * Math.sin(a0), -0.04), fr.P(ac + R * Math.cos(a0), G - 1.0 + R * Math.sin(a0), -0.04), fr.P(ac + R * Math.cos(a1), G - 1.0 + R * Math.sin(a1), -0.04), fr.P(ac + ar * Math.cos(a1), G - 1.0 + ar * Math.sin(a1), -0.04), fr.n); }
           for (let s = 0; s < 3; s++) fb(Sm, '#7d766d', fr, ac - ar + 0.4, ac + ar - 0.4, s * 0.6, s * 0.6 + 0.08, -0.05, -0.02, 'ft');   // the gate's bars
           fb(Mt, '#1a1a1a', fr, ac - 0.03, ac + 0.03, 0, G - 1 + ar, -0.06, -0.02, 'f');
-          sign(fr, ac - 4.2, ac + 4.2, G + 2.4, G + 3.0, -0.05, 'skylight');
+          sign(fr, ac - 4.2, ac + 4.2, G + 2.4, G + 3.0, -0.09, 'skylight');   // over the window heads (glass at 4.5 cm, mullions to 8)
           sign(fr, ac - 3.4, ac + 3.4, G - 1.4, G - 0.85, -0.25, 'bangkok');
           const shops = [[11.6, 'culala'], [17.4, 'tophair'], [23.2, null], [29.0, null]];
           for (const [u, k] of shops) { if (u + 2 > L) break; archWin(fr, u - 1.9, u + 1.9, 0.6, G - 2.0, { dep: 0, fcol: '#1f1f1f', glass: '#34414a', plain: true }); awning(fr, u - 2.1, u + 2.1, G - 0.2, 0.9, 1.1, '#1c1c1c'); if (k) sign(fr, u - 1.7, u + 1.7, G - 1.42, G - 1.1, -1.12, k); }

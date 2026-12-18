@@ -24,6 +24,7 @@ import { InteriorKit, InteriorCollision, loadInteriorTextures } from './kit.js';
 import { Character, LOOKS } from '../player.js';
 import { Collision } from '../collision.js';
 import { U } from '../env.js';
+import { importRetry } from '../net.js';
 const _SKYW = new THREE.Color('#dfeaf5'), _NIGHTW = new THREE.Color('#0b1322');   // window tints (see update)
 const _NPCW = new THREE.Vector3();
 
@@ -95,7 +96,7 @@ export class Interiors {
     const byId = new Map(); W.b.forEach((b, i) => byId.set(b[7], i));
     const ring = (bi) => { const f = W.b[bi][0], r = []; for (let i = 0; i < f.length; i += 2) r.push([f[i] / 10, f[i + 1] / 10]); return r; };
     // hero buildings first (their doors win over any storefront on the same wall)
-    const mods = (await Promise.all(HEROES.map(f => f().catch(e => { console.warn('interior failed to load', e); return null; })))).filter(Boolean);
+    const mods = (await Promise.all(HEROES.map(f => importRetry(f, import.meta.url).catch(e => { console.warn('interior failed to load', e); return null; })))).filter(Boolean);
     const heroB = new Set();
     for (const m of mods) {
       const M = m.meta; if (!M) continue;
@@ -139,7 +140,7 @@ export class Interiors {
     const gone = goneBuildings(W, this.g.collision, ring);
     for (const f of PROVIDERS) {
       try {
-        const m = await f();
+        const m = await importRetry(f, import.meta.url);
         for (const d of m.doors(W, { heroB, shopB, gone, byId, ring, snapToRing, doors: this.doors, game: this.g, interiors: this }) || []) this.addDoor(d);
       } catch (e) { console.warn('interior doors failed to load', e); }
     }
@@ -311,7 +312,7 @@ export class Interiors {
     let name = d.name;
     if (d.kind === 'hero') d.ref.build(ik, { game: this.g, flags: this.flags, door: d.door, meta: d.ref.meta, interiors: this });
     else {
-      const m = await (GENS[d.kind] || GENS.shop)(); if (m.ready) await m.ready;
+      const m = await importRetry(GENS[d.kind] || GENS.shop, import.meta.url); if (m.ready) await m.ready;
       await m.build(ik, { game: this.g, flags: this.flags, shop: d.shop, home: d.home, hall: d.hall, door: d, interiors: this });
     }
     ik.finish();
