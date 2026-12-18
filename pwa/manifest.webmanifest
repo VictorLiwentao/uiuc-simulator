@@ -1,0 +1,21 @@
+{
+  "name": "UIUC Simulator",
+  "short_name": "UIUC Sim",
+  "description": "Walk the University of Illinois Urbana-Champaign campus at 1:1 scale, in Champaign's live time and weather. Unofficial.",
+  "id": "../",
+  "start_url": "../?from=icon",
+  "scope": "../",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d1a30",
+  "theme_color": "#0d1a30",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["games", "education", "travel"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
