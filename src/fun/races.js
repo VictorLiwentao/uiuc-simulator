@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { fmtTime, ACORN } from './ui.js';
 import { isTouch } from '../config.js';
 import { buildBike } from '../player.js';
+import { bus } from '../bus.js';
 
 // how each kind of race looks and starts. R: the default ring radius
 export const MODES = {
@@ -191,9 +192,10 @@ export class Races {
     const go = mode === 'suit' ? 'to leap off the pad' : 'for a rocket start';
     fun.ui.showSplash(mode === 'board' ? 'Ring race' : MODES[mode].kick, c.name, isTouch ? `Push the stick to the rim right at GO ${go}` : `Hold Shift right at GO ${go}`);
     fun.track();
+    bus.emit('race', { id: c.id, phase: 'start' });
   }
   restart() { const c = this.run && this.run.c; if (!c) return; this.stop(); this.start(c); }
-  quit() { if (!this.run) return; this.stop(); this.g.hud.toast('Race', 'Race abandoned. The pad is always there.', 2600); }
+  quit() { if (!this.run) return; bus.emit('race', { id: this.run.c.id, phase: 'quit' }); this.stop(); this.g.hud.toast('Race', 'Race abandoned. The pad is always there.', 2600); }
   stop() {
     this.run = null; this.rings.count = 0; this.portal.visible = false; this.arrow.visible = false; this.ghost.visible = false;
     this.hud.style.display = 'none';
@@ -311,6 +313,7 @@ export class Races {
     if (medal === 'gold') fun.fx.confetti(P.x, P.y + 2, P.z, 160); else if (medal) fun.fx.burst('confetti', P.x, P.y + 2, P.z, 60, { speed: 5, up: 1 });
     fun.sfx.fanfare(medal || 'none');
     fun.emit('race-finish', { id: c.id, t, medal });
+    bus.emit('race', { id: c.id, phase: 'finish', t, medal, best: isBest });
     // gold on every race of a kind: the Aurora deck (hoverboard), Crit Champion paint (bike), Flight Goggles (suit)
     const allGold = (m) => COURSES.filter(x => modeOf(x) === m).every(x => (fun.s.races[x.id] || {}).medal === 'gold');
     if (medal === 'gold' && allGold(r.mode)) fun.shop.unlock({ board: 'aurora', bike: 'bcrit', suit: 'goggles' }[r.mode]);

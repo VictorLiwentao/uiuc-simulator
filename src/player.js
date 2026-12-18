@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fogify, U } from './env.js';
 import { Character, loadLook } from './people.js';
 import { makeBike } from './vehicles.js';
+import { bus } from './bus.js';
 // The people themselves (looks, the Character rig, the crowd) live in people.js; re-exported for older imports.
 export { Character, LOOKS, loadLook, saveLook } from './people.js';
 
@@ -409,6 +410,7 @@ export class Player {
       if (r === 'landing') { this.landTo = 'bike'; return false; }
       if (r === 'roof') return false;
     }
+    if (!!this.riding !== !!on) bus.emit('ride', { what: 'bike', on: !!on });
     this.riding = on; this.bike.visible = on; this.sitting = false;
     return true;
   }
@@ -419,6 +421,7 @@ export class Player {
       if (this.boarding) { this.landTo = null; return 'on'; }
       if (this.riding) this.setBike(false);
       resetBoardPose(this.char);
+      bus.emit('ride', { what: 'board', on: true });
       this.boarding = true; this.board.visible = true; this.glow.visible = true; this.sitting = false; this.landTo = null;
       if (this._last) this._last.copy(this.pos);
       this.onGround = false; this.vy = Math.max(this.vy, 0.6); this.accelS = 0;
@@ -433,6 +436,7 @@ export class Player {
   }
   // snap: straight onto the ground (stepping off to interact with something); otherwise a little hop down
   dismount(snap = false) {
+    if (this.boarding) bus.emit('ride', { what: 'board', on: false });
     this.boarding = false; this.board.visible = false; this.glow.visible = false; this.landTo = null;
     this.leanG.rotation.x = 0; resetBoardPose(this.char); this.trail.reset();
     this.vy = 1.0; this.onGround = false; this.speed = Math.min(this.speed, 6);

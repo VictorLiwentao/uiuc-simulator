@@ -11,6 +11,7 @@ import { DiscGolf } from './discgolf.js';
 import { Shop } from './shop.js';
 import { Secrets } from './secrets.js';
 import { Tabs } from './tabs.js';
+import { bus } from '../bus.js';
 
 const KEY = 'uiuc.fun';
 // titles by lifetime acorns earned
@@ -113,7 +114,7 @@ export class Fun {
         const st = A.state, key = sq.pinto ? 'pinto' : 'sq' + sq.id, isNew = !(st.fed || []).includes(key);
         f0(sq);
         this.bump('fed');
-        this.emit('feed', { sq, isNew });
+        this.emit('feed', { sq, isNew }); bus.emit('feed', { pinto: !!sq.pinto, first: isNew });
         if (!sq.pinto) this.award(isNew ? 25 : 5, isNew ? 'New friend' : 'Snack time', { quiet: true });
       };
     }

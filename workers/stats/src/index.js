@@ -6,6 +6,7 @@
 //   GET  /stats                        JSON counts
 //   GET  /                             a small stats page
 // Bodies are plain text so browsers send them without a CORS preflight.
+import { ghosts } from './ghosts.js';
 
 const ORIGINS = ['https://illinoissimulator.com', 'https://www.illinoissimulator.com', 'https://victorliwentao.github.io'];
 const ONLINE_MS = 70_000;
@@ -19,7 +20,9 @@ function cors(req) {
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors(req) });
-    const stub = env.STATS.get(env.STATS.idFromName('global'));
+    // race ghosts live in their own instance of the same class (workers/stats/src/ghosts.js), apart from the counts
+    const ghost = new URL(req.url).pathname.startsWith('/ghost');
+    const stub = env.STATS.get(env.STATS.idFromName(ghost ? 'ghosts' : 'global'));
     const res = await stub.fetch(req);
     const h = new Headers(res.headers);
     for (const [k, v] of Object.entries(cors(req))) h.set(k, v);
@@ -53,6 +56,7 @@ export class Stats {
 
   async fetch(req) {
     const url = new URL(req.url), now = Date.now();
+    if (url.pathname.startsWith('/ghost')) return ghosts(this.ctx, req, url);
     this.prune(now);
     if (req.method === 'POST' && url.pathname === '/hello') {
       const id = await readId(req); if (!validId(id)) return json({ error: 'bad id' }, 400);

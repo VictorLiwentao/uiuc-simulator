@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { fogify } from '../env.js';
 import { ACORN } from './ui.js';
 import { isTouch } from '../config.js';
+import { bus } from '../bus.js';
 
 // tee [x, z], basket [x, z], par
 export const HOLES = [
@@ -307,7 +308,7 @@ export class DiscGolf {
     if (R.holes[key] == null || H.strokes < R.holes[key]) R.holes[key] = H.strokes;
     if (ace) { fun.bump('aces'); fun.shop.unlock('chainmail'); }
     fun.save();
-    fun.emit('golf-hole', { hole: H.i + 1, strokes: H.strokes, par: h.par });
+    fun.emit('golf-hole', { hole: H.i + 1, strokes: H.strokes, par: h.par }); bus.emit('golf', { phase: 'hole', strokes: H.strokes });
     const round = this.round; round.cards.push({ i: H.i, s: H.strokes });
     const last = H.i === HOLES.length - 1;
     setTimeout(() => {
@@ -331,7 +332,7 @@ export class DiscGolf {
       rec.rounds = (rec.rounds || 0) + 1; pts = 100 + (strokes < par ? 100 : 0);
       if (rec.best == null || strokes < rec.best) { rec.best = strokes; best = true; }
       if (strokes < PAR) fun.shop.unlock('fairway');
-      fun.save(); fun.emit('golf-round', { strokes });
+      fun.save(); fun.emit('golf-round', { strokes }); bus.emit('golf', { phase: 'round', strokes });
     }
     const rel = strokes - par, relS = rel === 0 ? 'Even par' : (rel > 0 ? '+' : '') + rel;
     const html = `<div class="k">Quad disc golf${full ? '' : ' · practice'}</div><h2>${rel < 0 ? 'Under par!' : rel === 0 ? 'Right on par' : 'Round complete'}</h2>

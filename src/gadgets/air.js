@@ -24,6 +24,7 @@ import { resetBoardPose } from '../player.js';
 import { Poser } from './pose.js';
 import { WebLine, findAnchor } from './web.js';
 import { Wings, Canopy } from './glider.js';
+import { bus } from '../bus.js';
 
 export const COM = 1.0;          // body centre above the feet
 export const BALL_G = 25;        // cannon shots fall at this (the aim preview uses the same)
@@ -76,6 +77,7 @@ export class Air {
     if (this.mode === 'glide') this.wings.close();
     if (this.mode === 'para' || this.mode === 'paraG') this.canopy.close();
     this.mode = m; this.mt = 0;
+    bus.emit('air', { mode: m || null });
   }
   toGround() {
     const P = this.P;

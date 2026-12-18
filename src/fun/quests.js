@@ -5,6 +5,7 @@ import { NPC, look } from './npc.js';
 import { ACORN, fmtDist } from './ui.js';
 import { isTouch } from '../config.js';
 import { fogify } from '../env.js';
+import { bus } from '../bus.js';
 
 const K = (desk, touch) => isTouch ? touch : desk;
 const kb = (k) => isTouch ? '' : `<kbd>${k}</kbd>`;
@@ -420,6 +421,7 @@ export class Quests {
     if (q.already && q.already()) { this.active = { def: q, st: {} }; this.complete(); return; }
     if (q.canStart) { const ok = q.canStart(); if (ok !== true) { fun.dlg.open(sp, [ok]); return; } }
     const st = {}; this.active = { def: q, st, t0: fun.t };
+    bus.emit('quest', { id: q.id, phase: 'accept' });
     if (q.begin) q.begin(st); // (timers only tick in play, so nothing runs down while they finish talking)
     fun.dlg.open(sp, [q.accept], () => {
       fun.ui.showSplash('Quest started', q.title, q.brief);
@@ -447,7 +449,7 @@ export class Quests {
       const P = this.g.player.pos; fun.fx.confetti(P.x, P.y + 1.5, P.z, 90);
       setTimeout(() => fun.award(q.reward, q.title), 700);
       if (q.id === 'legend') { fun.shop.unlock('crown'); }
-      fun.emit('quest', q.id);
+      fun.emit('quest', q.id); bus.emit('quest', { id: q.id, phase: 'complete' });
       // point at the next student
       const next = q.next && this.questFor(q.next) ? q.next : this.nearestOpen();
       this.setHint(next || null);

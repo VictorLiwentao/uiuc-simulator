@@ -17,6 +17,7 @@ import { Cannons } from './cannon.js';
 import { GadgetUI } from './ui.js';
 import { Transforms, patchReveal } from './transform.js';
 import { findTarget, findAnchor } from './web.js';
+import { bus } from '../bus.js';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -111,6 +112,7 @@ export class Gadgets {
     if (!this.suit.on || !!this.suit.boosted === b) return;
     this.suit.dress(P.char, () => P.chestLens, b); this.air.wings.boosted = b;
     this.tf.suitIn(b, 'boost');
+    bus.emit('suit', { on: true, boosted: b });
     if (this.air.mode) { this.air.poser.bind(P.char); this.air.poser.sync(); }
     const p = this.air.mode ? this.air.com : P.pos, y0 = this.air.mode ? p.y - COM : p.y;
     if (b) {
@@ -133,11 +135,13 @@ export class Gadgets {
       this.fx.ring(p.x, p.y + 0.05, p.z, 3, 0.4, '#ffd8a0');
       P.waveT = 0; this.spinT = 0.45;
       this.ui.showCard();
+      bus.emit('suit', { on: true, boosted });
     } else {
       if (this.air.active && this.air.mode !== 'roof') return;   // not mid-swing
       if (this.tf.busy) return;
       this.audio.suitOff();
       this.tf.suitOff(() => { if (!this.suit.on) return; this.suit.undress(); this.suit.boosted = false; this.air.wings.boosted = false; });
+      bus.emit('suit', { on: false, boosted: false });
     }
   }
   ctl(input, camYaw) {

@@ -11,6 +11,7 @@ import { patchDeck, patchGlow, patchPaint, glowSample, deckArt } from './shopfx.
 import { buildHat as makeHat } from './hats.js';
 import { TrailFX } from './trails.js';
 import { ShopPreview } from './shoppreview.js';
+import { bus } from '../bus.js';
 
 export const CATS = [['deck', 'Decks'], ['glow', 'Glows'], ['trail', 'Trails'], ['bike', 'Bike paint'], ['hat', 'Hats']];
 export const RARITIES = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
@@ -245,6 +246,7 @@ export class Shop {
     const it = BY[id]; if (!it || this.owned(id) || it.price < 0) return false;
     if (!this.fun.spend(it.price)) { this.fun.sfx.wrong(); return false; }
     this.s.owned.push(id); this.fun.sfx.itemGet(); this.equip(id, true);
+    bus.emit('shop', { id });
     return true;
   }
   equip(id, quiet = false) {

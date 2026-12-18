@@ -25,6 +25,7 @@ import { Character, LOOKS } from '../player.js';
 import { Collision } from '../collision.js';
 import { U } from '../env.js';
 import { importRetry } from '../net.js';
+import { bus } from '../bus.js';
 const _SKYW = new THREE.Color('#dfeaf5'), _NIGHTW = new THREE.Color('#0b1322');   // window tints (see update)
 const _NPCW = new THREE.Vector3();
 
@@ -392,6 +393,7 @@ export class Interiors {
     this.place(it, d);
     const saved = { collision: P.collision, rigColl: g.rig.collision, surface: P.surface, terrainK: g.terrain.k, maxDist: g.rig.maxDist, march: g.rig.marchStep, x: P.pos.x, z: P.pos.z, facing: P.facing, yaw: g.rig.yaw, dist: g.rig.targetDist };
     this.inside = { it, door: d, saved };
+    bus.emit('interior', { key: d.key || '', name: d.name || '', on: true });
     this.scene.add(it.root);
     this.lightUp(it);
     P.collision = it.coll; g.rig.collision = it.coll;
@@ -431,6 +433,7 @@ export class Interiors {
     this.scene.remove(it.root);
     for (const l of this.pool) l.visible = false;
     P.leanG.rotation.x = 0;
+    bus.emit('interior', { key: (this.inside && this.inside.door && this.inside.door.key) || '', name: (this.inside && this.inside.door && this.inside.door.name) || '', on: false });
     this.inside = null; g.indoors = null;
     // where you come out: a given spot (a roof, a terrace: standOutside), or just outside the door, on clear ground.
     // Placed before the screen fades back in, so no frame runs with you inside the building's outline outdoors.

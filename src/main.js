@@ -46,6 +46,12 @@ import { nudgeCollector } from './gcnudge.js';
 import { Interiors } from './interiors/index.js';
 import { Title } from './title.js';
 import { Gadgets } from './gadgets/index.js';
+import { bus } from './bus.js';
+import { Guide } from './guide.js';
+import { Passport } from './passport.js';
+import { Share } from './share.js';
+import { markBoot } from './stats.js';
+markBoot();   // (as early as possible: the play stats count page opens that never finish loading)
 
 // real ground relief (?flat turns it off); the shader patch must be in place before anything compiles
 const TERRAIN = !params.has('flat');
@@ -243,6 +249,7 @@ async function boot() {
     try { return renderer.compileAsync ? renderer.compileAsync(obj, camera, target) : (renderer.compile(obj, camera, target), Promise.resolve()); }
     finally { renderer.setRenderTarget(prev); target.fog = fog; }
   };
+  game.bus = bus; game.returning = !!localStorage.getItem('uiuc.sid');   // (Stats writes uiuc.sid on every visit)
   if (typeof __DEV__ === 'undefined' || __DEV__ || params.has('debug')) window.game = game;
   const hud = game.hud = new HUD(game);
   const acts = game.activities = new Activities(game);
@@ -304,6 +311,9 @@ async function boot() {
   const interiors = game.interiors = new Interiors(game);   // enterable buildings and shops
   const title = game.title = new Title(game);               // the title menu and the start / travel picker
   const gadgets = game.gadgets = new Gadgets(game);         // the Illini Suit and the human cannon
+  const passport = game.passport = new Passport(game);      // everything you have done, and the daily challenge
+  const share = game.share = new Share(game);               // shared race challenges and places
+  const guide = game.guide = new Guide(game);               // the guided start for first-time players
   let lastStep = 0, wasGround = true;
 
   // ------------------------------------------------------------------ title flyover
@@ -359,6 +369,7 @@ async function boot() {
     stats.update(dt);
     street.update(dt, focus);
     fun.update(dt);
+    passport.update(dt); share.update(dt); guide.update(dt);
     social.update(dt);
     travel.update(dt);
     music.update(dt);

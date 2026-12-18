@@ -6,6 +6,7 @@ import { Traffic } from './acts/traffic.js';
 import { buildCorn, buildKoi, buildFlame, marker, Frisbee, Caps } from './acts/features.js';
 import { Collision } from './collision.js';
 import { isTouch } from './config.js';
+import { bus } from './bus.js';
 
 const JOURNAL = [
   ['pinto', 'Find and befriend Pinto Bean, the piebald squirrel'],
@@ -111,6 +112,7 @@ export class Activities {
     this.state.done = this.state.done || {};
     const first = !this.state.done[id];
     this.state.done[id] = true; this.save();
+    bus.emit('journal', { id, first });
     const n = JOURNAL.filter(([j]) => this.isDone(j)).length;
     this.hud.toast(first ? `${title} <span class="dim" style="font-size:12px;letter-spacing:0">· ${n} of ${JOURNAL.length}</span>` : title, text, 6000);
     if (first) { if (this.g.music) this.g.music.stinger(id === 'pinto' ? 'rare' : 'achieve'); else this.audio.success(); }

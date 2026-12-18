@@ -2,6 +2,7 @@
 // a counter, a journal goal and a compass target.
 import * as THREE from 'three';
 import { fogify } from './env.js';
+import { bus } from './bus.js';
 
 const SPOTS = ['Illini Union', 'Alma Mater', 'Altgeld Hall', 'Foellinger Auditorium', 'Lincoln Hall', 'Main Library', 'Morrow Plots',
   'Grainger Engineering Library', 'Siebel Center for Computer Science', 'Electrical and Computer Engineering Building', 'Beckman Institute',
@@ -60,6 +61,7 @@ export class Collectibles {
   collect(it) {
     const g = this.g; this.got.add(it.id); localStorage.setItem('uiuc.blocki', JSON.stringify([...this.got]));
     const n = this.count(), A = g.activities;
+    bus.emit('collect', { id: it.id, n, total: this.total });
     if (n === this.total) A.done('blocki', 'Every Block I!', `All ${this.total} found. You know this campus by heart.`);
     else { g.hud.toast(`Block I · ${n} of ${this.total}`, `Found by ${it.id}.`, 2600); g.music && g.music.stinger('discover'); }
   }

@@ -17,6 +17,7 @@ import { isTouch } from '../config.js';
 import { COM, BALL_G } from './air.js';
 import { treesNear } from './web.js';
 import { buildLauncher } from './launcher.js';
+import { bus } from '../bus.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const ease = (u) => u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
@@ -359,6 +360,7 @@ export class Cannons {
     H.fx.burst('dust', c.x, 0.2, c.z, 16, { speed: 5, up: 0.1 });
     U.recoilT = 0;
     H.air.cam.shake = 0.7;
+    bus.emit('cannon', { kind: this.st && this.st.kind === 'travel' ? 'travel' : 'shot' });
     launch(m, d);
   }
   // ---------------------------------------------------------------- fast travel
@@ -408,6 +410,7 @@ export class Cannons {
     const g = this.g; g.hud.curPlace = null; g.hud.placeTimer = 0;
     this.end();
     if (s.c.port) { if (s.c.noPack) s.c.noPack = false; else this.pack(s.c, false, 0.8); }
+    bus.emit('travel', { name: s.name || '', x: this.g.player.pos.x, z: this.g.player.pos.z, via: 'cannon' });
     s.then && s.then();
   }
   // ---------------------------------------------------------------- per frame

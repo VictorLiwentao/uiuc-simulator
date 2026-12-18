@@ -7,6 +7,7 @@ import { isTouch } from '../config.js';
 import { groundRing, buildSnowman, buildMound } from './fx.js';
 import { esc, fmtT, fmtD, ord, rng, num } from './util.js';
 import { Race, Tag, RALLY } from './jobs.js';
+import { bus } from '../bus.js';
 
 export const SLOT = 15 * 60e3, LIVE = 3 * 60e3, WARN = 120e3;
 export const EVENTS = [
@@ -121,6 +122,7 @@ export class Events {
   join(I) {
     const S = this.S, ev = I.ev;
     this.joined = true; S.closeCard(false, 'ev-live'); S.closeCard(false, 'ev-soon');
+    bus.emit('event', { kind: ev.k });
     this.g.hud.showBanner(ev.name, `${ev.where} · ${fmtT((I.end - I.now) / 1000)} left`, `${ev.icon} Campus event`);
     S.snd.fanfare(); S.sendPresence();
     if (ev.k === 'snow') this.spawnSnowmen(I);

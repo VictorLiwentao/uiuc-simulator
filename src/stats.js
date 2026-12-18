@@ -3,6 +3,9 @@
 const API = 'https://stats.illinoissimulator.com';
 const REPORT = /(^|\.)illinoissimulator\.com$|\.github\.io$/.test(location.hostname) || new URLSearchParams(location.search).has('stats');
 
+// Called first thing in main.js, before anything loads. (Round 20: the play stats count opens here.)
+export function markBoot() {}
+
 export class Stats {
   constructor(game) {
     this.g = game; this.data = null; this.hello = false; this.t = 0;

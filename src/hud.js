@@ -8,6 +8,7 @@ import { LOOKS, LOOK_NAMES, saveLook, randomLook, Character } from './people.js'
 import { peopleNow, prepareLook, avatarFor, personFor, outfitFor, outfitOf, faceOnly } from './avatars.js';
 import { ring } from './data.js';
 import { Collision } from './collision.js';
+import { bus } from './bus.js';
 
 const CSS = `
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 20; font-family: var(--font); color: var(--ink); }
@@ -312,6 +313,7 @@ export class HUD {
     this.root.classList.remove('hidden'); document.body.classList.add('playing');
     this.g.state = 'play';
     this.g.input.enabled = true;
+    bus.emit('play', { first: !this.g.returning && !this.playedOnce }); this.playedOnce = true;
     if (this.g.input.touchRoot) this.g.input.showTouch(true);
     if (!isTouch) { const r = this.g.renderer.domElement.requestPointerLock?.(); if (r && r.catch) r.catch(() => {}); }
     const p = this.g.player, r = this.g.rig;
@@ -538,6 +540,7 @@ export class HUD {
     p.obj.position.copy(p.pos); p.obj.rotation.y = Math.PI - f;
   }
   contextLost() {
+    bus.emit('error', { kind: 'context-lost' });
     const m = this.modal(`<h2>The graphics card took a break</h2><p class="dim">Your browser lost the 3D context (this happens on busy phones). Reload to continue, on Low quality.</p>`, () => { localStorage.setItem('uiuc.quality', 'low'); location.reload(); });
     m.querySelector('.close').textContent = 'Reload';
   }
@@ -776,6 +779,7 @@ export class HUD {
         this.curPlace = p;
         if (p && (p.rank <= 60 || !this.seen.has(p.name))) {
           if (!this.seen.has(p.name) && p.rank <= 60) g.music && g.music.stinger('discover');
+          bus.emit('place', { name: p.name, first: !this.seen.has(p.name) });
           if (!this.seen.has(p.name) || p.rank <= 12) this.showBanner(p.name, p.rank <= 12 ? 'University of Illinois' : 'Urbana-Champaign', this.seen.has(p.name) ? '' : 'Discovered');
           this.seen.add(p.name);
           g.activities.onPlace && g.activities.onPlace(p);

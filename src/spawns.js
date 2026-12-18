@@ -5,6 +5,7 @@
 // Descriptions are plain facts a student would recognise (building use and street, from the university's own building
 // pages and OpenStreetMap); `inside` names the hero interior (src/interiors/<id>.js) a place can start inside.
 import { SPAWN } from './config.js';
+import { bus } from './bus.js';
 
 export const GROUPS = [
   ['quad', 'Main Quad'], ['eng', 'Engineering'], ['lib', 'Libraries'], ['dorm', 'Dorms'], ['sport', 'Sports & Rec'],
@@ -369,6 +370,7 @@ export class Spawns {
     setTimeout(() => {
       g.sim.tp(s.x, s.z, s.yaw); g.player.setBike(false); g.player.speed = 0;
       g.hud.curPlace = null; g.hud.placeTimer = 0;
+      bus.emit('travel', { name: s.name || '', x: s.x, z: s.z, via: 'fade' });
       then && then();
       setTimeout(() => { f.style.opacity = 0; }, 120);
     }, 360);

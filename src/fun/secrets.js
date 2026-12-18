@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { fogify } from '../env.js';
 import { ACORN } from './ui.js';
+import { bus } from '../bus.js';
 
 export const SECRETS = [
   { id: 'tower', name: 'Bell Tower Summit', hint: 'The chimes have the best seat on the Quad. Land beside them.', text: 'You parked your hoverboard on top of the Altgeld chime tower. The pigeons are furious.' },
@@ -55,6 +56,7 @@ export class Secrets {
     if (this.s[id]) return;
     const fun = this.fun, def = SECRETS.find(s => s.id === id);
     this.s[id] = true; fun.save();
+    bus.emit('secret', { id, n: this.count(), total: SECRETS.length });
     fun.ui.showSplash(`Secret found · ${this.count()} of ${SECRETS.length}`, def.name, def.text, '<span style="font-size:46px;color:#ffd28a">✦</span>');
     fun.sfx.secret();
     const P = this.g.player.pos; fun.fx.burst('star', P.x, P.y + 1.5, P.z, 40, { speed: 4 });

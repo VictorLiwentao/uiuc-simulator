@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { isTouch } from '../config.js';
 import { ACORN } from './ui.js';
+import { bus } from '../bus.js';
 
 const BELLS = [392.0, 440.0, 493.9, 523.3, 587.3, 659.3, 740.0, 784.0, 880.0, 987.8, 1046.5, 1174.7, 1318.5, 1480.0, 1568.0];
 const KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'KeyQ', 'KeyW', 'KeyR', 'KeyT', 'KeyY'];
@@ -315,6 +316,7 @@ export class ChimeHero {
     if (pass) R.pass = true;
     if (better) R.grade = grade; if (isBest) R.best = p.score;
     fun.save();
+    bus.emit('chime', { song: s.id });
     this.play = null; this.el.classList.remove('on');
     if (pass) fun.emit('chime-pass', { id: s.id, grade });
     if (SONGS.every(x => this.rec(x.id).grade === 'S')) fun.shop.unlock('maestro');
