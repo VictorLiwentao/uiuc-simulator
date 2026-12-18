@@ -1,0 +1,151 @@
+// Tests for the stats Worker (workers/stats/src/index.js), in plain Node: node --test workers/stats/test/stats.test.mjs
+// The Durable Object's storage is faked with an in-memory Map (fake-storage.mjs), so nothing here touches the network.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import worker, { Stats } from '../src/index.js';
+import { ghosts } from '../src/ghosts.js';
+import { FakeStorage, fakeEnv } from './fake-storage.mjs';
+
+const ID = 'abcdefghij0123456789', ID2 = 'zyxwvutsrq9876543210';
+const day = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date(ms));
+const fresh = () => { const storage = new FakeStorage(); return { storage, so: new Stats({ storage }) }; };
+const post = (so, path, body) => so.fetch(new Request('https://stats.test' + path, { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) }));
+const get = async (so, path) => (await so.fetch(new Request('https://stats.test' + path))).json();
+const e = (so, k, s = 'sess0001', id = ID) => post(so, '/e', { id, s, k });
+
+test('counts each key for the day and for all time', async () => {
+  const { storage, so } = fresh();
+  const r = await e(so, ['open', 'open@phone', 'new', 'phone']);
+  assert.equal(r.status, 200); assert.deepEqual(await r.json(), { ok: true, n: 4 });
+  await e(so, ['open', 'back', 'desktop'], 'sess0002', ID2);
+  const d = day(Date.now());
+  assert.equal(storage.map.get(`f:${d}:open`), 2); assert.equal(storage.map.get('f:all:open'), 2);
+  assert.equal(storage.map.get('f:all:phone'), 1); assert.equal(storage.map.get('f:since'), d);
+  const f = await get(so, '/funnel');
+  assert.equal(f.day, d); assert.equal(f.since, d);
+  for (const r of [f.today, f.week, f.all]) assert.deepEqual(r, { open: 2, 'open@phone': 1, new: 1, back: 1, phone: 1, desktop: 1 });
+  assert.equal(Object.keys(f.days).length, 7); assert.deepEqual(f.days[d], f.today);
+});
+
+test('a key counts once per page load (s), however often it is sent', async () => {
+  const { storage, so } = fresh();
+  await e(so, ['open', 'open', 'ready']);                       // twice in one batch
+  const again = await (await e(so, ['open', 'ready', 'play'])).json();   // and again in a later batch
+  assert.deepEqual(again, { ok: true, n: 1 });
+  assert.equal(storage.map.get('f:all:open'), 1); assert.equal(storage.map.get('f:all:ready'), 1); assert.equal(storage.map.get('f:all:play'), 1);
+  await e(so, ['open'], 'sess0002');                             // a new page load by the same browser counts again
+  assert.equal(storage.map.get('f:all:open'), 2);
+  // two copies of one batch arriving together still count once
+  await Promise.all([e(so, ['m1'], 'sess0003'), e(so, ['m1'], 'sess0003')]);
+  assert.equal(storage.map.get('f:all:m1'), 1);
+});
+
+test('only keys on the allow-list are stored', async () => {
+  const { storage, so } = fresh();
+  const r = await (await e(so, ['open', 'evil', 'f:all:open', '__proto__', 'constructor', 'OPEN', 'g10-show', 'g0-show', 'open@laptop', 42, null, { k: 1 }, 'g3-skip', 'g-finish', 'tunnels'])).json();
+  assert.deepEqual(r, { ok: true, n: 4 });
+  const keys = [...storage.map.keys()].sort();
+  const d = day(Date.now());
+  assert.deepEqual(keys, ['f:all:g-finish', 'f:all:g3-skip', 'f:all:open', 'f:all:tunnels', `f:${d}:g-finish`, `f:${d}:g3-skip`, `f:${d}:open`, `f:${d}:tunnels`, 'f:since'].sort());
+  const none = await (await e(so, ['nope'], 'sess0009')).json();
+  assert.deepEqual(none, { ok: true, n: 0 });
+});
+
+test('bad input is turned away and stores nothing', async () => {
+  const { storage, so } = fresh();
+  const bad = [
+    'not json', '', '"just a string"', '[]', 'null',
+    { s: 'sess0001', k: ['open'] },                                   // no id
+    { id: 'short', s: 'sess0001', k: ['open'] },                      // id too short
+    { id: 'ABCDEFGHIJ0123456789', s: 'sess0001', k: ['open'] },       // id not lower-case
+    { id: ID + 'x'.repeat(20), s: 'sess0001', k: ['open'] },          // id too long
+    { id: ID, k: ['open'] },                                          // no page-load id
+    { id: ID, s: 'a b', k: ['open'] },
+    { id: ID, s: 'sess0001', k: 'open' },                             // keys not a list
+    { id: ID, s: 'sess0001', k: Array(41).fill('open') },             // too many keys
+    JSON.stringify({ id: ID, s: 'sess0001', k: ['open'], pad: 'x'.repeat(3000) }),   // too big
+  ];
+  for (const b of bad) assert.equal((await post(so, '/e', b)).status, 400, JSON.stringify(b).slice(0, 80));
+  assert.equal(storage.map.size, 0);
+  assert.equal((await e(so, Array(40).fill('open'))).status, 200);   // 40 is fine
+  // a page-load id belongs to one browser id
+  assert.equal((await e(so, ['ready'], 'sess0001', ID2)).status, 400);
+  assert.equal(storage.map.get('f:all:ready'), undefined);
+  // GET /e and unknown paths
+  assert.equal((await so.fetch(new Request('https://stats.test/e'))).status, 404);
+  assert.equal((await so.fetch(new Request('https://stats.test/nope', { method: 'POST', body: '{}' }))).status, 404);
+});
+
+test('an id that sends too often is slowed down', async () => {
+  const { so } = fresh();
+  for (let i = 0; i < 40; i++) assert.equal((await e(so, ['open'], 'sess' + String(i).padStart(4, '0'))).status, 200);
+  assert.equal((await e(so, ['open'], 'sess9999')).status, 429);
+  assert.equal((await e(so, ['open'], 'sess9999', ID2)).status, 200);   // others are not affected
+});
+
+test('days are counted apart; the week sums the last 7', async (t) => {
+  const { so } = fresh();
+  const base = Date.parse('2026-12-18T18:00:00Z'), DAY = 86400e3;
+  let now = base - 9 * DAY; t.mock.method(Date, 'now', () => now);
+  await e(so, ['open'], 'sessold1');                   // 9 days ago: all time only
+  now = base - 2 * DAY; await e(so, ['open', 'play'], 'sessmid1');
+  now = base; await e(so, ['open'], 'sessnow1'); await e(so, ['open'], 'sessnow2', ID2);
+  const f = await get(so, '/funnel');
+  assert.equal(f.day, '2026-12-18'); assert.equal(f.since, '2026-12-09');
+  assert.deepEqual(f.today, { open: 2 }); assert.deepEqual(f.week, { open: 3, play: 1 }); assert.deepEqual(f.all, { open: 4, play: 1 });
+  assert.deepEqual(Object.keys(f.days), ['2026-12-18', '2026-12-17', '2026-12-16', '2026-12-15', '2026-12-14', '2026-12-13', '2026-12-12']);
+  // across the daylight-saving change (Nov 1 2026): still 7 different days
+  now = Date.parse('2026-11-03T05:30:00Z');
+  const g = await get(so, '/funnel');
+  assert.deepEqual(Object.keys(g.days), ['2026-11-02', '2026-11-01', '2026-10-31', '2026-10-30', '2026-10-29', '2026-10-28', '2026-10-27']);
+});
+
+test('/hello, /ping, /bye and the /stats shape the game reads are unchanged', async () => {
+  const { so } = fresh();
+  const empty = await get(so, '/stats');
+  assert.deepEqual(empty, { online: 0, total: 0, plays: 0, today: 0, peak: 0, since: null });
+  const h = await (await post(so, '/hello', { id: ID })).json();
+  assert.deepEqual(Object.keys(h), ['online', 'total', 'plays', 'today', 'peak', 'since']);
+  assert.equal(h.online, 1); assert.equal(h.total, 1); assert.equal(h.plays, 1); assert.equal(h.today, 1); assert.equal(h.peak, 1);
+  await post(so, '/hello', { id: ID });                                  // same browser, another play
+  await post(so, '/hello', JSON.stringify(ID2));                         // (an id as a bare JSON string)
+  assert.deepEqual(await (await post(so, '/ping', { id: ID })).json(), { online: 2 });
+  await post(so, '/bye', ID2);                                           // sendBeacon sends the bare id
+  const s = await get(so, '/stats');
+  assert.deepEqual(s, { online: 1, total: 2, plays: 3, today: 3, peak: 2, since: day(Date.now()) });
+  assert.equal((await post(so, '/hello', { id: 'bad' })).status, 400);
+  assert.equal((await post(so, '/ping', 'nope')).status, 400);
+});
+
+test('the stats page shows the play stats, and says it is anonymous', async () => {
+  const { so } = fresh();
+  const html0 = await (await so.fetch(new Request('https://stats.test/'))).text();
+  assert.match(html0, /anonymous counts only/); assert.match(html0, /Nothing counted yet/);
+  await e(so, ['open', 'open@phone', 'phone', 'new', 'ready', 'ready@phone', 'load20', 'q-low', 'play', 'play@phone', 'suit', 'g1-show', 'g1-done', 'g-finish', 'err-gpu']);
+  await e(so, ['open', 'open@desktop', 'desktop', 'back'], 'sess0002', ID2);
+  for (const r of ['', '?r=today', '?r=all', '?r=<script>']) {
+    const res = await so.fetch(new Request('https://stats.test/' + r));
+    assert.equal(res.headers.get('Content-Type'), 'text/html; charset=utf-8');
+    const html = await res.text();
+    assert.match(html, /How far visits get/); assert.match(html, /Opened the page/); assert.match(html, /50%/);
+    assert.match(html, /Illini Suit/); assert.match(html, /Lost the 3D context/); assert.match(html, /Step 1/);
+    assert.match(html, /anonymous counts only/); assert.doesNotMatch(html, /<script>/);
+  }
+});
+
+test('the Worker sends /ghost requests to ghosts(), and the rest to the counts', async () => {
+  const env = fakeEnv(Stats);
+  const r = await worker.fetch(new Request('https://stats.test/ghost/top?race=quad', { headers: { Origin: 'http://localhost:8181' } }), env);
+  assert.deepEqual(env.names, ['ghosts']);
+  assert.equal(r.headers.get('Access-Control-Allow-Origin'), 'http://localhost:8181');
+  // the same answer ghosts() itself gives for that request, from a storage of its own
+  const direct = await ghosts({ storage: new FakeStorage() }, new Request('https://stats.test/ghost/top?race=quad'), new URL('https://stats.test/ghost/top?race=quad'));
+  assert.equal(r.status, direct.status); assert.equal(await r.text(), await direct.text());
+  const s = await worker.fetch(new Request('https://stats.test/stats', { headers: { Origin: 'https://evil.example' } }), env);
+  assert.deepEqual(env.names, ['ghosts', 'global']);
+  assert.equal(s.headers.get('Access-Control-Allow-Origin'), 'https://illinoissimulator.com');
+  assert.deepEqual(Object.keys(await s.json()), ['online', 'total', 'plays', 'today', 'peak', 'since']);
+  assert.equal(env.store('global').map.size, 0);   // a ghost request never touched the counts
+  const pre = await worker.fetch(new Request('https://stats.test/e', { method: 'OPTIONS', headers: { Origin: 'https://illinoissimulator.com' } }), env);
+  assert.equal(pre.headers.get('Access-Control-Allow-Origin'), 'https://illinoissimulator.com');
+});
