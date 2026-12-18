@@ -365,7 +365,8 @@ export function build(kit) {
           }
         }
         for (let i = 0; i <= panes; i++) fb(Mt, '#c5ccd1', fr, 0.6 + i * pw - 0.17, 0.6 + i * pw + 0.17, AM, TB - 1.4, -0.1, 0, 'flr');
-        fb(Sm, C.white, fr, 0, 0.6, AM, TB - 1.4, -0.1, 0, 'fr'); fb(Sm, C.white, fr, L - 0.6, L, AM, TB - 1.4, -0.1, 0, 'fl');
+        // white corner strips up to the end mullions (which lay over their inner 17 cm in the same plane and flickered)
+        fb(Sm, C.white, fr, 0, 0.43, AM, TB - 1.4, -0.1, 0, 'fr'); fb(Sm, C.white, fr, L - 0.43, L, AM, TB - 1.4, -0.1, 0, 'fl');
       }
       parapet(Sm, C.white, ringB, TB - 1.4, 1.4, 0.3);
       slab(Sm, C.roof, kit.offset(ringB, -0.3), TB - 1.4, TB - 1.25);
@@ -391,7 +392,8 @@ export function build(kit) {
           for (let u = 0.4; u < L - 0.4; u += 7.6) shopfront(fr, u + 0.4, Math.min(L - 0.4, u + 7.2), 0, 5.4, 1.4, { door: u + 3.8, step: 1.8 });
           for (let u = 0; u <= L + 0.01; u += 7.6) fb(Sm, '#b9b5ad', fr, Math.min(L - 0.4, Math.max(0, u - 0.4)), Math.min(L, Math.max(0.4, u + 0.4)), 0, 5.6, -0.05, 1.4, 'flr');
           fq(Sm, '#c9c6bf', fr, 0, L, 5.38, 5.4, 0.7);
-          quad(Sm, '#c9c6bf', fr.P(0, 5.4, 0), fr.P(L, 5.4, 0), fr.P(L, 5.4, 1.4), fr.P(0, 5.4, 1.4), [0, -1, 0]);
+          // the arcade soffit, 3 cm under the podium's underside (in its plane it flickered against it)
+          quad(Sm, '#c9c6bf', fr.P(0, 5.37, 0), fr.P(L, 5.37, 0), fr.P(L, 5.37, 1.4), fr.P(0, 5.37, 1.4), [0, -1, 0]);
           fb(Sm, '#bdbab2', fr, 0, L, 5.4, 6.2, -0.3, 0, 'ftb');
         }
         // fitness box: Green from the corner 27 m west, Fourth 22 m north

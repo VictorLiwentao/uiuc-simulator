@@ -988,7 +988,7 @@ export function build(kit) {
     const inner = []; for (let i = 0; i < N; i++) inner.push(V(i, rr - 0.9));
     H.ext(GL, '#1e252b', inner, 0, g0 + 0.2);                                       // the dark lobby, set back
     H.ext(TR, '#3a2f2a', ring, g0 - 0.6, g0 + 0.2);
-    H.ext(TR, '#6e665e', ring, g0 + 0.2, top);
+    H.ext(TR, '#6e665e', ring, g0 + 0.2, top - 2.5);                              // the crown chamfer and roof close it above
     for (const e of H.ringFrames(ring)) {
       const { F, L } = e, win = e.i % 2 === 0;
       if (win) {
@@ -1009,7 +1009,7 @@ export function build(kit) {
       const a = F.P(0, top - 2.5, 0), b = F.P(L, top - 2.5, 0), c = F.P(L - 0.6, top, 0.9), d = F.P(0.6, top, 0.9);
       H.quad(TR, '#625a53', a, b, c, d, [F.n[0], 0.6, F.n[2]]);
     }
-    H.ext(RF, '#77736e', ring.map(([x, z]) => [cx + (x - cx) * (rr - 0.9) / rr, cz + (z - cz) * (rr - 0.9) / rr]), top - 0.2, top);
+    H.ext(RF, '#77736e', ring.map(([x, z]) => [cx + (x - cx) * (rr - 0.9) / rr, cz + (z - cz) * (rr - 0.9) / rr]), top - 2.5, top);
     for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; H.cyl(MT, '#c9cacb', 0.05, 0.05, 2.5, cx + Math.cos(a) * 4, top, cz + Math.sin(a) * 4, 5); }
     // the entrance on John Street: canopy band with the name, flag poles, planter walls of exposed aggregate and steps
     const sF = H.frame(cx - 9, cz + rr + 0.6, 0, 1);

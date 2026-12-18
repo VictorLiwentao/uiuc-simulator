@@ -117,8 +117,13 @@ export function build(kit) {
   const gcol = (k, base, plain) => { const h = hsh(k * 977 + 13); return h < 0.16 && !plain ? BLIND[Math.floor(h * 25) % 4] : base || GLASS[Math.floor(h * 50) % 5]; };
   let wk = 1;
   function win(fr, u0, u1, y0, y1, o = {}) {
-    const f = o.frame ?? 0.06, dep = o.dep ?? 0;
-    if (f > 0) fq(Mt, o.fcol || '#2b2e31', fr, u0 - f, u1 + f, y0 - f, y1 + f, dep - 0.02);
+    const f = o.frame ?? 0.06, dep = o.dep ?? 0, fc = o.fcol || '#2b2e31';
+    // o.ring: the frame as a border round the glass instead of a plate behind it (a plate 1.5 cm behind the glass
+    // flickers through it from a few hundred metres away)
+    if (f > 0 && o.ring) {
+      fq(Mt, fc, fr, u0 - f, u1 + f, y0 - f, y0, dep - 0.02); fq(Mt, fc, fr, u0 - f, u1 + f, y1, y1 + f, dep - 0.02);
+      fq(Mt, fc, fr, u0 - f, u0, y0, y1, dep - 0.02); fq(Mt, fc, fr, u1, u1 + f, y0, y1, dep - 0.02);
+    } else if (f > 0) fq(Mt, fc, fr, u0 - f, u1 + f, y0 - f, y1 + f, dep - 0.02);
     fq(Gl, gcol(wk++, o.glass, o.plain), fr, u0, u1, y0, y1, dep - 0.035);
     if (o.mull) fb(Mt, o.fcol || '#2b2e31', fr, (u0 + u1) / 2 - 0.03, (u0 + u1) / 2 + 0.03, y0, y1, dep - 0.08, dep - 0.035, 'flr');
     if (o.tr) fb(Mt, o.fcol || '#2b2e31', fr, u0, u1, y1 - o.tr - 0.03, y1 - o.tr + 0.03, dep - 0.08, dep - 0.035, 'ftb');
@@ -289,36 +294,56 @@ export function build(kit) {
   {
     const fp = fpRing('w908468525');
     if (fp) {
-      const xs = fp.map(p => p[0]), zs = fp.map(p => p[1]);
-      const X0 = Math.min(...xs), X1 = Math.max(...xs), Z0 = Math.min(...zs), Z1 = Math.max(...zs);
-      const B2 = 8.2, FH = 3.05, NF = 12, TOP = B2 + NF * FH, XD = X1 - 27;        // the dark half: the 27 m by Fourth Street
+      const B2 = 8.2, FH = 3.05, NF = 12, TOP = B2 + NF * FH, DW = 27;              // the dark half: the 27 m by Fourth Street
       const DK = '#3b3634', DK2 = '#2f2b29', WP = '#e4e4e0', WP2 = '#cfd1d0', LIM = '#dcd6c8';
+      // the tower stands on the real outline (turned 0.8 degrees off the grid), split DW metres in from Fourth Street
+      let NE, NW, SE, SW;
+      if (fp.length === 4) {
+        const byZ = fp.slice().sort((a, b) => a[1] - b[1]);
+        [NE, NW] = byZ.slice(0, 2).sort((a, b) => b[0] - a[0]); [SE, SW] = byZ.slice(2).sort((a, b) => b[0] - a[0]);
+      } else {
+        const xs = fp.map(p => p[0]), zs = fp.map(p => p[1]), X0 = Math.min(...xs), X1 = Math.max(...xs), Z0 = Math.min(...zs), Z1 = Math.max(...zs);
+        NE = [X1, Z0]; NW = [X0, Z0]; SE = [X1, Z1]; SW = [X0, Z1];
+      }
+      const along = (a, b, d) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); return [a[0] + (b[0] - a[0]) * d / L, a[1] + (b[1] - a[1]) * d / L]; };
+      const ND = along(NE, NW, DW), SD = along(SE, SW, DW);
+      const dark = [ND, NE, SE, SD], white = [NW, ND, SD, SW];
+      const cen = (r) => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
       slab(Sm, LIM, push(fp, e => e.nx > 0.9, 0.6), 0, B2);
-      slab(Mt, DK, [[XD, Z0], [X1, Z0], [X1, Z1], [XD, Z1]], B2, TOP);
-      slab(Sm, WP, [[X0, Z0], [XD, Z0], [XD, Z1], [X0, Z1]], B2, TOP - FH);
-      const dark = [[XD, Z0], [X1, Z0], [X1, Z1], [XD, Z1]], white = [[X0, Z0], [XD, Z0], [XD, Z1], [X0, Z1]];
-      // limestone base: big panels, glass lobby on Fourth, the parking entrance on the south, service doors elsewhere
+      slab(Mt, DK, dark, B2, TOP);
+      slab(Sm, WP, white, B2, TOP - FH);
+      // limestone base: big panels, glass lobby on Fourth, the parking entrance on the south, service doors elsewhere.
+      // Panel joints stop at the openings (they used to run across the glass, 5 mm in front of it).
       for (const e of edges(fp)) {
-        const { fr, L } = e, fourth = e.nx > 0.9, south = e.nz > 0.9;
-        for (let u = 0; u <= L + 0.01; u += 4.2) fb(Sm, '#cbc4b4', fr, u - 0.03, u + 0.03, 0.4, B2, -0.04, 0, 'f');
+        const { fr, L } = e, fourth = e.nx > 0.9, south = e.nz > 0.9, open = [[-1, L + 1, 4.3, 4.4], [-1, L + 1, B2 - 0.1, B2]];
         fb(Sm, '#c9c2b2', fr, 0, L, 4.3, 4.4, -0.05, 0, 'f');
         if (fourth) {
-          shopfront(fr, 3, L - 6, 0, 4.2, 0.6, { step: 1.6, door: L - 14, fcol: '#202224', rc: '#d8d1c3' });
+          // the base is pushed 0.6 m in along Fourth Street: the shopfront stands 10 cm in front of that wall, not on it
+          shopfront(fr, 3, L - 6, 0, 4.2, 0.5, { step: 1.6, door: L - 14, fcol: '#202224', rc: '#d8d1c3' });
           for (let u = 3; u < L - 6; u += 1.6) fq(Gl, gcol(wk++, '#2b3a46'), fr, u + 0.05, u + 1.55, 4.6, B2 - 0.3, 0.1);
           fb(Mt, '#232527', fr, L - 20, L - 8, 4.3, 4.55, -2.2, 0, 'ftblr');                  // lobby canopy
           sign(fr, L - 19.5, L - 8.5, 4.6, 5.6, -2.0, 'seven07');
+          open.push([3, L - 6, 0, B2 - 0.3]);
         } else if (south) {
-          for (const [a, b] of [[L - 22, L - 16], [L - 14, L - 8]]) { fq(Sm, '#2e3032', fr, a, b, 0, 3.6, -0.03); fb(Sm, '#efebe2', fr, a - 0.4, a, 0, 4.0, -0.25, 0, 'flr'); fb(Sm, '#efebe2', fr, b, b + 0.4, 0, 4.0, -0.25, 0, 'flr'); fb(Sm, '#efebe2', fr, a - 0.4, b + 0.4, 3.6, 4.2, -0.25, 0, 'fb'); }
-          for (let u = 3; u < L - 26; u += 6) win(fr, u, u + 3.2, 1.2, 3.4, { glass: '#2a3540', plain: true });
-        } else for (let u = 3; u < L - 3; u += 7) win(fr, u, u + 2.6, 1.2, 3.4, { glass: '#2a3540', plain: true });
+          for (const [a, b] of [[L - 22, L - 16], [L - 14, L - 8]]) { fq(Sm, '#2e3032', fr, a, b, 0, 3.6, -0.06); fb(Sm, '#efebe2', fr, a - 0.4, a, 0, 4.0, -0.25, 0, 'flr'); fb(Sm, '#efebe2', fr, b, b + 0.4, 0, 4.0, -0.25, 0, 'flr'); fb(Sm, '#efebe2', fr, a - 0.4, b + 0.4, 3.6, 4.2, -0.25, 0, 'fb'); open.push([a - 0.4, b + 0.4, 0, 4.2]); }
+          for (let u = 3; u < L - 26; u += 6) { win(fr, u, u + 3.2, 1.2, 3.4, { glass: '#2a3540', plain: true, dep: -0.04, ring: true }); open.push([u - 0.06, u + 3.26, 1.14, 3.46]); }
+        } else for (let u = 3; u < L - 3; u += 7) { win(fr, u, u + 2.6, 1.2, 3.4, { glass: '#2a3540', plain: true, dep: -0.04, ring: true }); open.push([u - 0.06, u + 2.66, 1.14, 3.46]); }
+        for (let u = 0; u <= L + 0.01; u += 4.2) {
+          const cut = open.filter(o => u + 0.03 > o[0] && u - 0.03 < o[1]).map(o => [o[2], o[3]]).sort((a, b) => a[0] - b[0]);
+          let y = 0.4;
+          for (const [c0, c1] of cut) { if (c0 > y + 0.05) fb(Sm, '#cbc4b4', fr, u - 0.03, u + 0.03, y, c0, -0.04, 0, 'f'); y = Math.max(y, c1); }
+          if (B2 > y + 0.05) fb(Sm, '#cbc4b4', fr, u - 0.03, u + 0.03, y, B2, -0.04, 0, 'f');
+        }
       }
-      // the dark half: ribbed charcoal panels, punched windows in pairs, a two-storey blue curtain wall at the corner
+      // the dark half: ribbed charcoal panels, punched windows in pairs, a two-storey blue curtain wall wrapping the
+      // north-east corner over the lobby canopy (east face: u runs north, so L-16..L; north face: u runs west from the
+      // corner, so 0..16). Each face's glass runs 0.37 m past the corner so the two meet.
       for (const e of edges(dark)) {
         const { fr, L } = e;
         if (e.nx < -0.9) continue;
-        const nb = Math.max(1, Math.round(L / 3.2)), bw = L / nb, fourth = e.nx > 0.9;
-        const cw0 = fourth ? L - 16 : e.nz > 0.9 ? 0 : -1, cw1 = fourth ? L : e.nz > 0.9 ? 16 : -1;   // the blue box wraps the SE corner
-        if (cw0 >= 0) {
+        const nb = Math.max(1, Math.round(L / 3.2)), bw = L / nb, fourth = e.nx > 0.9, north = e.nz < -0.9;
+        const cw0 = fourth ? L - 16 : north ? -0.37 : NaN, cw1 = fourth ? L + 0.37 : north ? 16 : NaN, cw = cw0 === cw0;
+        if (cw) {
           fb(Mt, '#1e2226', fr, cw0, cw1, B2, B2 + 2 * FH, -0.35, 0, 'b');
           for (let u = cw0 + 0.1; u < cw1 - 0.1; u += 1.6) for (const k of [0, 1]) fq(Gl, gcol(wk++, '#3a6a9a'), fr, u + 0.04, Math.min(cw1 - 0.1, u + 1.56), B2 + k * FH + 0.08, B2 + (k + 1) * FH - 0.06, -0.37);
           for (let u = cw0; u <= cw1 + 0.01; u += 1.6) fb(Mt, '#1b1e22', fr, u - 0.04, u + 0.04, B2, B2 + 2 * FH, -0.45, -0.35, 'flr');
@@ -328,13 +353,14 @@ export function build(kit) {
           const y = B2 + k * FH;
           for (let b = 0; b < nb; b++) {
             const u0 = b * bw, u1 = (b + 1) * bw, cu = (u0 + u1) / 2;
-            if (cw0 >= 0 && k < 2 && cu > cw0 && cu < cw1) continue;
+            if (cw && k < 2 && cu > cw0 && cu < cw1) continue;
             if (hsh(b, k, e.i) < 0.12) continue;
-            win(fr, cu - 0.75, cu + 0.75, y + 0.75, y + FH - 0.45, { frame: 0.05, fcol: '#1b1d1f', dep: -0.04, mull: hsh(b, k) < 0.5 });
+            // the windows stand proud of the 6 cm ribs (they used to sit exactly on the rib faces and flicker with them)
+            win(fr, cu - 0.75, cu + 0.75, y + 0.75, y + FH - 0.45, { frame: 0.05, fcol: '#1b1d1f', dep: -0.10, mull: hsh(b, k) < 0.5, ring: true });
           }
         }
-        for (let u = 0; u <= L; u += 0.8) fb(Mt, DK2, fr, u - 0.04, u + 0.04, B2, TOP, -0.06, 0, 'flr');
-        fb(Mt, '#2a2725', fr, -0.15, L + 0.15, TOP - 0.5, TOP, -0.2, 0, 'ftb');
+        for (let u = 0.4; u < L - 0.3; u += 0.8) fb(Mt, DK2, fr, u - 0.04, u + 0.04, B2, TOP - 0.5, -0.06, 0, 'flr');
+        fb(Mt, '#2a2725', fr, -0.15, L + 0.15, TOP - 0.5, TOP, -0.25, 0, 'ftb');
       }
       // the white half: white panels, grey windows two by two, dark accent columns, a storey lower
       for (const e of edges(white)) {
@@ -345,16 +371,17 @@ export function build(kit) {
           const y = B2 + k * FH;
           for (let b = 0; b < nb; b++) {
             const u0 = b * bw, u1 = (b + 1) * bw, cu = (u0 + u1) / 2, acc = b % 5 === 2;
-            if (acc) fq(Mt, '#4a4c4f', fr, u0 + 0.15, u1 - 0.15, y + 0.05, y + FH - 0.05, -0.02);
-            win(fr, cu - 0.8, cu + 0.8, y + 0.7, y + FH - 0.4, { frame: 0.06, fcol: acc ? '#2a2c2e' : '#6c7176', dep: -0.03, glass: acc ? undefined : '#3c4a56' });
+            // accent panel 5 cm off the wall, windows 5 cm in front of that (2 cm and 1.5 cm gaps flickered from afar)
+            if (acc) fq(Mt, '#4a4c4f', fr, u0 + 0.15, u1 - 0.15, y + 0.06, y + FH - 0.06, -0.05);
+            win(fr, cu - 0.8, cu + 0.8, y + 0.7, y + FH - 0.4, { frame: 0.06, fcol: acc ? '#2a2c2e' : '#6c7176', dep: -0.08, glass: acc ? undefined : '#3c4a56', ring: true });
           }
           fb(Sm, WP2, fr, 0, L, y - 0.06, y + 0.06, -0.06, 0, 'ft');
         }
         fb(Sm, '#efefec', fr, -0.15, L + 0.15, T - 0.45, T, -0.2, 0, 'ftb');
       }
       roofCap(Mt, '#2a2725', dark, TOP, 1.1, 0.25); roofCap(Sm, '#efefec', white, TOP - FH, 1.0, 0.25);
-      roofUnits((XD + X1) / 2, (Z0 + Z1) / 2, TOP, [[0, 0, 8, 10, 3.6, '#c9c9c4'], [8, 8, 3, 3, 1.4], [-8, -10, 2.6, 2.6, 1.2]]);
-      roofUnits((X0 + XD) / 2, (Z0 + Z1) / 2, TOP - FH, [[-8, 0, 4, 4, 1.6], [6, 5, 3, 3, 1.3], [16, -6, 2.4, 2.4, 1.1]]);
+      roofUnits(...cen(dark), TOP, [[0, 0, 8, 10, 3.6, '#c9c9c4'], [8, 8, 3, 3, 1.4], [-8, -10, 2.6, 2.6, 1.2]]);
+      roofUnits(...cen(white), TOP - FH, [[-8, 0, 4, 4, 1.6], [6, 5, 3, 3, 1.3], [16, -6, 2.4, 2.4, 1.1]]);
     }
   }
 
@@ -364,9 +391,9 @@ export function build(kit) {
     if (fp) {
       const DECKS = [0, 3.1, 6.2, 9.3], CON = '#b9b5ac', RUST = '#8a4a34';
       const inner = kit.offset(fp, -0.9);
-      slab(Sm, '#3b3d3f', inner, 0, 9.3);                                // the dark interior, seen through the open sides
+      slab(Sm, '#3b3d3f', inner, 0, 9.0);                                // the dark interior, seen through the open sides (ends inside the top deck)
       for (let i = 1; i < DECKS.length; i++) slab(Sm, CON, fp, DECKS[i] - 0.55, DECKS[i]);
-      slab(Sm, '#7f817f', kit.offset(fp, -0.2), 9.3, 9.33);
+      slab(Sm, '#7f817f', kit.offset(fp, -0.2), 9.3, 9.38);             // roof membrane, 8 cm proud (3 cm flickered from afar)
       for (const e of edges(fp)) {
         const { fr, L } = e, nb = Math.max(1, Math.round(L / 6.6)), bw = L / nb;
         for (let b = 0; b <= nb; b++) fb(Sm, CON, fr, b * bw - 0.3, b * bw + 0.3, 0, 9.3, 0, 0.6, 'flr');   // columns
@@ -683,8 +710,9 @@ export function build(kit) {
         fb(Sm, '#2a201b', fr, -0.06, L + 0.06, 0, 0.4, -0.06, 0, 'ft');
         if (e.nz > 0.9 || e.nx < -0.9) {
           const n = Math.max(1, Math.round((L - 2) / 2.6)), w = (L - 2) / n;
-          for (let i = 0; i < n; i++) win(fr, 1 + i * w + 0.12, 1 + (i + 1) * w - 0.12, 0.6, 3.9, { frame: 0.08, fcol: '#1b1b1b', glass: '#33404a', plain: true });
-          if (e.nz > 0.9) { sign(fr, L - 3.0, L - 0.8, 4.2, 5.4, -0.05, 'dimsum'); fq(Mt, '#1b1b1b', fr, 1.2, 2.6, 0, 2.6, -0.04); }
+          // (the windows and door stand out past the siding boards at -0.02, which their frames lay flush with)
+          for (let i = 0; i < n; i++) win(fr, 1 + i * w + 0.12, 1 + (i + 1) * w - 0.12, 0.6, 3.9, { frame: 0.08, fcol: '#1b1b1b', glass: '#33404a', plain: true, dep: -0.03, ring: true });
+          if (e.nz > 0.9) { sign(fr, L - 3.0, L - 0.8, 4.2, 5.4, -0.05, 'dimsum'); fq(Mt, '#1b1b1b', fr, 1.2, 2.6, 0, 2.6, -0.07); }
           else sign(fr, 0.8, 3.0, 4.2, 5.4, -0.05, 'dimsum');
         }
       }

@@ -951,11 +951,35 @@ export const ROAD_LIFT = [0.03, 0.03, 0.035, 0.05, 0.06, 0.055, 0.06, 0.05, 0.07
 function buildRoads(world, scene, TR) {
   const CH = 500;
   const chunks = new Map();
-  const add = (key) => { let c = chunks.get(key); if (!c) { c = { pos: [], road: [], lane: [], idx: [] }; chunks.set(key, c); } return c; };
+  const add = (key) => { let c = chunks.get(key); if (!c) { c = { pos: [], road: [], lane: [], kerb: [], idx: [] }; chunks.set(key, c); } return c; };
   const LIFT = ROAD_LIFT;
   // OSM crossing ribbons that sit on a forecourt walk, not on a street (no zebra there in real life):
   // the Illini Union's Green Street forecourt
   const NO_ZEBRA = [[-14, -290, 10, -275]];
+  // Where two carriageways overlap (a divided street's two ways laid over one another, a busway beside its street, a
+  // side street's mouth) each ribbon's pale kerb band would run on across the other one's asphalt: in front of the
+  // Illini Union, Green Street's two ways and the two busways crossed in a tangle of stray lines. Streets (cls 0-1) by
+  // road in 16 m cells; a ribbon edge more than 0.3 m inside another street's asphalt gets no kerb band.
+  const KC = 16, kgrid = new Map();
+  world.roads.forEach(([cls, wdm, flat], ri) => {
+    if (cls > 1) return;
+    const hw = wdm / 20;
+    for (let i = 0; i + 3 < flat.length; i += 2) {
+      const sg = [flat[i] / 10, flat[i + 1] / 10, flat[i + 2] / 10, flat[i + 3] / 10, hw, ri];
+      for (let gx = Math.floor((Math.min(sg[0], sg[2]) - hw) / KC); gx <= Math.floor((Math.max(sg[0], sg[2]) + hw) / KC); gx++)
+        for (let gz = Math.floor((Math.min(sg[1], sg[3]) - hw) / KC); gz <= Math.floor((Math.max(sg[1], sg[3]) + hw) / KC); gz++) {
+          const key = gx * 65536 + gz; let a = kgrid.get(key); if (!a) kgrid.set(key, a = []); a.push(sg);
+        }
+    }
+  });
+  const kerbCut = (ri) => (x, z) => {
+    for (const [sx, sz, ex, ez, shw, rj] of kgrid.get(Math.floor(x / KC) * 65536 + Math.floor(z / KC)) || []) {
+      const r = shw - 0.3; if (rj === ri || r <= 0) continue;
+      const dx = ex - sx, dz = ez - sz, l2 = dx * dx + dz * dz || 1e-9, t = Math.max(0, Math.min(1, ((x - sx) * dx + (z - sz) * dz) / l2));
+      const qx = x - sx - dx * t, qz = z - sz - dz * t; if (qx * qx + qz * qz < r * r) return true;
+    }
+    return false;
+  };
   // streets (cls 0-1) hashed in 32 m cells, for telling a street's cycle track from a path across campus
   const SC = 32, sgrid = new Map();
   for (const [cls, wdm, flat] of world.roads) {
@@ -1055,7 +1079,9 @@ function buildRoads(world, scene, TR) {
     }
     return total > 0 && along >= total * 0.6;
   };
+  let ri = -1;
   for (const [cls, wdm, flat, nmi, code, zones] of world.roads) {
+    ri++;
     const raw = ring(flat);
     if (raw.length < 2) continue;
     const sf = roadSurface(world, cls, nmi, flat), ks = cls + 16 * sf;   // the surface rides on the class (see BRICK_STREETS)
@@ -1069,7 +1095,8 @@ function buildRoads(world, scene, TR) {
         const pts = densify(TR, pc.pts); if (pts.length < 2) continue;
         // brick streets carry no lane paint, and measure along from the street's start so the courses run on unbroken
         // into the parking-lane bricks below
-        if (sf) ribbon(c, pts, hw, ks, LIFT[cls], TR, NO_LANE, pc.s); else ribbon(c, pts, hw, ks, LIFT[cls], TR, pc.lane);
+        const kc = kerbCut(ri);
+        if (sf) ribbon(c, pts, hw, ks, LIFT[cls], TR, NO_LANE, pc.s, kc); else ribbon(c, pts, hw, ks, LIFT[cls], TR, pc.lane, 0, kc);
       }
       continue;
     }
@@ -1113,7 +1140,7 @@ function buildRoads(world, scene, TR) {
     }
     const pts = densify(TR, raw);
     if (pts.length < 2) continue;
-    ribbon(c, pts, hw, k <= 2 ? ks : k, LIFT[cls], TR, NO_LANE);
+    ribbon(c, pts, hw, k <= 2 ? ks : k, LIFT[cls], TR, NO_LANE, 0, k <= 1 ? kerbCut(ri) : null);
   }
   // Brick streets' parking lanes. StreetLife lays an asphalt strip with stall ticks over each kerbside parking lane (from
   // hw - 0.12 to hw + 2.0 out from the centre line, at 0.036 m); on a brick street the lane is brick like the rest. A
@@ -1162,6 +1189,7 @@ function buildRoads(world, scene, TR) {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(c.pos, 3));
     geo.setAttribute('aRoad', new THREE.Float32BufferAttribute(c.road, 4));
     geo.setAttribute('aLane', new THREE.Float32BufferAttribute(c.lane, 3));
+    geo.setAttribute('aKerb', new THREE.BufferAttribute(new Int8Array(c.kerb), 2, true));
     const nrm = new Float32Array(c.pos.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
     geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
     geo.setIndex(c.idx);
@@ -1187,7 +1215,7 @@ export function gridH(TR, x, z) {
 // A ribbon along pts, hw either side. On real terrain wide ribbons are split into columns (~2.5 m) so they follow the
 // land across, and every vertex is raised by however far the ground grid sits above the bilinear height there, so the
 // ground never shows through near the kerbs.
-function ribbon(c, pts, hw, cls, lift, TR = null, lane = NO_LANE, along0 = 0) {
+function ribbon(c, pts, hw, cls, lift, TR = null, lane = NO_LANE, along0 = 0, kerb = null) {
   const cols = TR && hw > 1.6 ? Math.ceil(hw * 2 / 2.5) : 1, S = cols + 1;
   // wide ribbons on terrain also get a row every half grid cell along their length: the ground grid folds between
   // its samples, and a long straight span would otherwise dip under a fold mid-way and show lawn through the asphalt
@@ -1218,6 +1246,34 @@ function ribbon(c, pts, hw, cls, lift, TR = null, lane = NO_LANE, along0 = 0) {
     for (let i = 1; i < pts.length; i++) { split(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], 0); fine.push(pts[i]); }
     pts = fine;
   }
+  // kerb bands (kerb(x, z): is that edge point on another street's asphalt). Each side's flag is +1 (band) or -1 (none)
+  // at a row, and 0 on a row put in where that edge crosses onto or off another carriageway: it interpolates to the
+  // right sign on either side of that row, so the band stops there sharply however long the spans around it are.
+  // (pts may come back as [x, z, mask]: mask bit 1 / 2, the -across / +across edge crosses at this row.)
+  if (kerb) {
+    const st = (x, z, nx, nz) => (kerb(x + nx * hw, z + nz * hw) ? 1 : 0) | (kerb(x - nx * hw, z - nz * hw) ? 2 : 0);
+    const out = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, az] = pts[i - 1], [bx, bz] = pts[i], L = Math.hypot(bx - ax, bz - az);
+      let endMask = 0;
+      if (L > 0.2) {
+        const nx = -(bz - az) / L, nz = (bx - ax) / L, m = Math.ceil(L), at = (f) => [ax + (bx - ax) * f, az + (bz - az) * f];
+        let prev = st(ax, az, nx, nz), last = 0;
+        for (let s = 1; s <= m; s++) {
+          const cur = st(...at(s / m), nx, nz); if (cur === prev) continue;
+          let lo = (s - 1) / m, hi = s / m;
+          for (let it = 0; it < 7; it++) { const mid = (lo + hi) / 2; if (st(...at(mid), nx, nz) === prev) lo = mid; else hi = mid; }
+          const t = (lo + hi) / 2, mask = prev ^ cur;
+          if (t * L < 0.05) { const q = out[out.length - 1]; out[out.length - 1] = [q[0], q[1], (q[2] | 0) | mask]; }
+          else if ((1 - t) * L < 0.05) endMask |= mask;
+          else if (t > last) { out.push([...at(t), mask]); last = t; }
+          prev = cur;
+        }
+      }
+      out.push(endMask ? [bx, bz, (pts[i][2] | 0) | endMask] : pts[i]);
+    }
+    pts = out;
+  }
   const n = pts.length;
   const base = c.pos.length / 3;
   const k = TR ? TR.k || 1 : 0;
@@ -1234,11 +1290,13 @@ function ribbon(c, pts, hw, cls, lift, TR = null, lane = NO_LANE, along0 = 0) {
     const cosHalf = Math.max(0.35, nx * -d1z + nz * d1x);
     const m = hw / cosHalf;
     if (i > 0) along += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
+    const mk = p[2] | 0;
+    const kL = mk & 1 ? 0 : kerb && kerb(p[0] + nx * m, p[1] + nz * m) ? -127 : 127, kR = mk & 2 ? 0 : kerb && kerb(p[0] - nx * m, p[1] - nz * m) ? -127 : 127;
     for (let j = 0; j < S; j++) {
       const ac = -1 + 2 * j / cols, x = p[0] - nx * m * ac, z = p[1] - nz * m * ac;
       const up = TR ? Math.max(0, gridH(TR, x, z) - TR.height(x, z)) * k : 0;
       c.pos.push(x, lift + up, z);
-      c.road.push(along, ac, cls, hw * 2); c.lane.push(lane[0], lane[1], lane[2]);
+      c.road.push(along, ac, cls, hw * 2); c.lane.push(lane[0], lane[1], lane[2]); c.kerb.push(kL, kR);
     }
     if (i > 0) {
       const v0 = base + (i - 1) * S, v1 = base + i * S;
@@ -1267,7 +1325,7 @@ function brickLane(c, pts, s0, hw, side, TR) {
       const x = p[0] + nx * side * m, z = p[1] + nz * side * m;
       const up = TR ? Math.max(0, gridH(TR, x, z) - TR.height(x, z)) * k : 0;
       c.pos.push(x, lift + up, z);
-      c.road.push(along, -side * m / (W / 2), 1 + 16 * 3, W); c.lane.push(-1, 0, 0);
+      c.road.push(along, -side * m / (W / 2), 1 + 16 * 3, W); c.lane.push(-1, 0, 0); c.kerb.push(127, 127);
     }
     if (i > 0) { const v0 = base + (i - 1) * 2, v1 = base + i * 2; c.idx.push(v0, v1, v0 + 1, v0 + 1, v1, v1 + 1); }
   }
@@ -1286,7 +1344,7 @@ function cornerApron(c, ap, lift, TR) {
       const rx = p.x - o[0], rz = p.y - o[1], t = rx * nx + rz * nz;
       const up = TR ? Math.max(0, gridH(TR, p.x, p.y) - TR.height(p.x, p.y)) * k : 0;
       c.pos.push(p.x, lift + up, p.y);
-      c.road.push(rx * ux + rz * uz, (t - d / 2) / (d / 2), 11, d); c.lane.push(-1, 0, 0);
+      c.road.push(rx * ux + rz * uz, (t - d / 2) / (d / 2), 11, d); c.lane.push(-1, 0, 0); c.kerb.push(127, 127);
     }
     for (const t of tris) c.idx.push(base + t[0], base + t[1], base + t[2]);
   }
@@ -1296,16 +1354,17 @@ function roadMaterial() {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   fogify(mat, (shader) => {
     shader.uniforms.uNoise = U.uNoise; texUniforms(shader);
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aRoad; attribute vec3 aLane; varying vec4 vRoad; varying vec3 vLane; varying vec3 vRW;')
-      .replace('#include <fog_vertex>', '#include <fog_vertex>\n vRoad = aRoad; vLane = aLane; vRW = (modelMatrix * vec4(transformed,1.0)).xyz;');
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aRoad; attribute vec3 aLane; attribute vec2 aKerb; varying vec4 vRoad; varying vec3 vLane; varying vec2 vKerb; varying vec3 vRW;')
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\n vRoad = aRoad; vLane = aLane; vKerb = aKerb; vRW = (modelMatrix * vec4(transformed,1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D uNoise; varying vec4 vRoad; varying vec3 vLane; varying vec3 vRW; ${GLSL_NOISE} ${GLSL_WEATHER} ${GLSL_TEX}
+      uniform sampler2D uNoise; varying vec4 vRoad; varying vec3 vLane; varying vec2 vKerb; varying vec3 vRW; ${GLSL_NOISE} ${GLSL_WEATHER} ${GLSL_TEX}
       ${GLSL_LANES}`)
       .replace('#include <map_fragment>', `
         float along = vRoad.x, across = vRoad.y, w = vRoad.w; int kk = int(vRoad.z + 0.5);
         int sf = kk / 16, k = kk - sf * 16;     // class, and the street's surface (0 asphalt, 1 brick, 2 concrete)
         float ax = abs(across) * w * 0.5;      // metres from centre line
         float edge = w * 0.5 - ax;             // metres from edge
+        bool kerbOn = (across < 0.0 ? vKerb.x : vKerb.y) > 0.0;   // off where this edge lies on another street
         vec3 c; float rr = 0.9;
         float fw = fwidth(along);
         float aa = 1.0 - smoothstep(0.05, 0.25, fw);
@@ -1325,7 +1384,7 @@ function roadMaterial() {
           if (sf == 1) {
             float trk = 1.0 - smoothstep(0.35, 0.8, abs(abs(ax - w * 0.25) - 0.9));
             c = mix(c, c * vec3(1.06, 0.96, 0.92), 0.35 * trk);
-            if (k <= 1 && edge < 0.18) { c = vec3(0.42, 0.40, 0.36); }   // curb
+            if (k <= 1 && edge < 0.18 && kerbOn) { c = vec3(0.42, 0.40, 0.36); }   // curb
           }
           rr = 0.82;
         } else if (k <= 2 && sf == 2) {
@@ -1342,7 +1401,7 @@ function roadMaterial() {
           // patched cracks / tar seams
           float seam = smoothstep(0.92, 0.97, nzs(vRW.xz * 0.9)); c *= 1.0 - 0.25 * seam;
           if (vLane.x > 0.5) c = paintLanes(c, along, across, w, vLane, vRW.xz);
-          if (k <= 1 && edge < 0.18) { c = vec3(0.42, 0.40, 0.36); }   // curb
+          if (k <= 1 && edge < 0.18 && kerbOn) { c = vec3(0.42, 0.40, 0.36); }   // curb
           rr = 0.92;
         } else if (k == 13) {
           // a lot's stall row: a white line every 2.7 m across its depth (ends 0.25 m short); the lot shows between

@@ -4,6 +4,25 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { landmarkMaterial, PALETTE } from '../materials.js';
 import { ring } from '../data.js';
 
+// three.js's ExtrudeGeometry turns a shape's holes round only when it has to turn the outline itself: an outline that
+// already runs clockwise (every map footprint does, as (x, -z)) keeps holes that run the same way, and their walls then
+// face into the solid, culled when seen from the hole. Parapets and roof rims made as a ring with an inset hole were
+// see-through from their own roofs, and an eave ring round a wall lay in the wall's plane facing out, flickering on it.
+// Hand it holes that always run against the outline (what it does itself whenever it turns the outline).
+const extract0 = THREE.Shape.prototype.extractPoints;
+if (!extract0.turnsHoles) {
+  const extract = function (divisions) {
+    const r = extract0.call(this, divisions);
+    if (r.holes.length) {
+      const cw = THREE.ShapeUtils.isClockWise(r.shape);
+      for (const h of r.holes) if (THREE.ShapeUtils.isClockWise(h) === cw) h.reverse();
+    }
+    return r;
+  };
+  extract.turnsHoles = true;
+  THREE.Shape.prototype.extractPoints = extract;
+}
+
 // Earcut (ShapeUtils.triangulateShape) can leave a vertex lying on another triangle's edge (a T-junction), e.g. where a
 // row of windows shares one sill line or a grid of openings lines up on a diagonal. Float error along such an edge then
 // opens hairline cracks that sparkle against the sky. Landmark walls are full of them, so shapes with holes have every
