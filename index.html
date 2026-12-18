@@ -4,6 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0d1a30">
+<!-- the Home Screen app (pwa/, and src/install.js for the card that offers it): opens full screen from its icon -->
+<link rel="manifest" href="./pwa/manifest.webmanifest">
+<link rel="apple-touch-icon" href="./pwa/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="UIUC Sim">
+<script>
+// Move my campus (src/install.js): a pasted campus waits in sessionStorage over a reload and is put in place here,
+// before any part of the game reads its save (and after the old page has written its own). It replaces every uiuc.*
+// key; if this device runs out of room it puts the old save back. Also notes whether there was a save at all.
+(function () { try {
+  var L = localStorage, m = sessionStorage.getItem('uiuc.move'), k, i, o, old = {}, n = 0;
+  if (m) {
+    sessionStorage.removeItem('uiuc.move'); o = JSON.parse(m);
+    for (i = 0; i < L.length; i++) { k = L.key(i); if (k && k.indexOf('uiuc.') === 0) old[k] = L.getItem(k); }
+    try { for (k in old) L.removeItem(k); for (k in o) if (k.indexOf('uiuc.') === 0 && typeof o[k] === 'string') L.setItem(k, o[k]); window.__moved = 1; }
+    catch (e) { for (k in o) L.removeItem(k); for (k in old) try { L.setItem(k, old[k]); } catch (e2) {} window.__moved = -1; }
+  }
+  for (i = 0; i < L.length; i++) if ((L.key(i) || '').indexOf('uiuc.') === 0) n++;
+  window.__saveKeys = n;
+} catch (e) { /* no storage: nothing to move */ } })();
+</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 fill=%22%2313294b%22/%3E%3Cpath d=%22M9 7h14v4h-4v10h4v4H9v-4h4V11H9z%22 fill=%22%23ff5f05%22/%3E%3C/svg%3E">
 <title>UIUC Simulator: an unofficial walk through Urbana-Champaign</title>
 <meta name="description" content="Walk the University of Illinois Urbana-Champaign campus at 1:1 scale in your browser, in Champaign's live time and weather. Unofficial, built from OpenStreetMap.">

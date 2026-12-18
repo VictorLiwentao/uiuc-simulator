@@ -61,8 +61,28 @@ html = html.replace('<script type="module" src="./src/main.js"></script>', `<scr
 fs.writeFileSync(`${out}/index.html`, html);
 fs.writeFileSync(`${out}/.nojekyll`, '');
 // Cache headers for hosts that read _headers (Netlify, Cloudflare Pages). GitHub Pages ignores this file.
-fs.writeFileSync(`${out}/_headers`, `/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n/data/*\n  Cache-Control: public, max-age=31536000, immutable\n/index.html\n  Cache-Control: no-cache\n`);
+fs.writeFileSync(`${out}/_headers`, `/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n/data/*\n  Cache-Control: public, max-age=31536000, immutable\n/index.html\n  Cache-Control: no-cache\n/sw.js\n  Cache-Control: no-cache\n`);
 for (const f of ['LICENSE', 'README.md']) if (fs.existsSync(f)) fs.copyFileSync(f, `${out}/${f}`);
 
+// The Home Screen app (pwa/): the web app manifest and its icons as they are (tools/icons.mjs renders the icons), and
+// the offline cache, sw.js, given this build's files: each hashed file and icon by path, with a hash of its content.
+// The worker keeps its copies by content, so a file that didn't change survives the next deploy (see pwa/sw.js).
+const pwaFiles = fs.readdirSync('pwa').filter(f => /\.(png|webmanifest)$/.test(f));
+fs.mkdirSync(`${out}/pwa`);
+for (const f of pwaFiles) fs.copyFileSync(`pwa/${f}`, `${out}/pwa/${f}`);
+const lost = JSON.parse(fs.readFileSync('pwa/manifest.webmanifest', 'utf8')).icons.map(i => i.src).filter(s => !pwaFiles.includes(s));
+if (lost.length) { console.error('The web app manifest names icons that are not in pwa/:', lost); process.exit(1); }
+const swFiles = {};
+for (const dir of ['assets', packDir, texDir, itexDir, pplDir, 'pwa']) {
+  for (const f of fs.readdirSync(`${out}/${dir}`).sort()) {
+    if (dir === 'pwa' && !f.endsWith('.png')) continue;   // (the browser fetches the manifest itself)
+    swFiles[`${dir}/${f}`] = crypto.createHash('sha256').update(fs.readFileSync(`${out}/${dir}/${f}`)).digest('hex').slice(0, 16);
+  }
+}
+const swSrc = fs.readFileSync('pwa/sw.js', 'utf8'), MARK = /\/\*BUILD\*\/[\s\S]*?\/\*END\*\//;
+const swBuild = { id: crypto.createHash('sha256').update(JSON.stringify(swFiles) + html + swSrc).digest('hex').slice(0, 12), entry: path.relative(out, entry), files: swFiles };
+if (!MARK.test(swSrc) || !html.includes(swBuild.entry)) { console.error('pwa/sw.js has lost its /*BUILD*/ ... /*END*/ marker, or the page its entry'); process.exit(1); }
+fs.writeFileSync(`${out}/sw.js`, swSrc.replace(MARK, () => JSON.stringify(swBuild)));
+
 let total = 0; const walk = (d) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); const s = fs.statSync(p); if (s.isDirectory()) walk(p); else total += s.size; } }; walk(out);
-console.log(`built ${out}/ (${(total / 1e6).toFixed(2)} MB): ${path.relative(out, entry)}, ${packDir}`);
+console.log(`built ${out}/ (${(total / 1e6).toFixed(2)} MB): ${path.relative(out, entry)}, ${packDir}; sw.js ${swBuild.id} keeps ${Object.keys(swFiles).length} files`);

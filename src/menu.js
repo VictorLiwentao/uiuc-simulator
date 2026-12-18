@@ -306,6 +306,7 @@ export class GameMenu {
         ${g.post && g.post.available ? `<div class="row"><span>Bloom and colour</span>${chips('s-fx', [[1, 'On'], [0, 'Off']], g.post.enabled ? 1 : 0)}</div>
         <div class="row"><span>Ambient shadows</span>${chips('s-ao', [[1, 'On'], [0, 'Off']], g.post.aoOn ? 1 : 0)}</div>` : ''}
         <div class="row"><span>Speed units</span>${chips('s-units', [['mph', 'mph'], ['kmh', 'km/h']], localStorage.getItem('uiuc.units') || 'mph')}</div></div>
+      ${g.install ? g.install.settingsCard() : ''}
       <div class="gm-card"><h3>Time and weather</h3>
         <div class="row"><span>Clock</span>${chips('s-clock', [['real', 'Champaign now'], ['golden', 'Golden hour'], ['pass', 'Let it pass']], env.clockMode())}</div>
         <div class="row"><span>Time of day</span><input type="range" id="s-time" min="0" max="23.95" step="0.05" value="${env.hour}"></div>
@@ -338,6 +339,7 @@ export class GameMenu {
     bindChips('s-q', (v) => { localStorage.setItem('uiuc.quality', v); g.hud.toast('Quality', 'Reload the page to apply.'); });
     if (g.post && g.post.available) { bindChips('s-fx', (v) => g.post.setEnabled(v === '1')); bindChips('s-ao', (v) => g.post.setAO(v === '1')); }
     bindChips('s-units', (v) => localStorage.setItem('uiuc.units', v));
+    if (g.install) g.install.bindSettings(m);   // Add to Home Screen (src/install.js)
     bindChips('s-clock', (v) => { env.setClock(v); localStorage.setItem('uiuc.clock', v); m.querySelector('#s-time').value = env.hour; });
     bindChips('s-wx', (v) => {
       g.weather.set(v);
