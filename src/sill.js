@@ -622,7 +622,9 @@ export class Sill {
       desc: n ? `${n === 1 ? 'A visitor' : n + ' visitors'} left you ${n === 1 ? 'a gift' : 'gifts'}. Start right by your feeder.` : 'Start right by your feeder and see who comes.' };
   }
   play() { const sp = this.spot(); if (!sp) { this.g.hud.startPlay(); return; } this.g.hud.startPlay(sp); this.arrived(); }
-  arrived() { this.titleShown = true; this.returned = true; }
+  arrived() { this.titleShown = true; this.returned = true; this.arrivedAt = performance.now(); }
+  // the player came to collect (the title's Collect): other cards (the daily's) wait until the gifts are open, 25 s at most
+  busy() { return !!this.card || !!this.carry || (this.arrivedAt != null && this.s.wait.length > 0 && performance.now() - this.arrivedAt < 25e3); }
   // the daily challenge's "Go there"
   spawn() { return this.spot(); }
   dailyHint() {

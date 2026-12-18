@@ -307,6 +307,8 @@ export class HUD {
   }
   startPlay(spawn) {
     clearInterval(this.nowT);
+    // the Enter (or Space) that pressed a title button is not also a key press in the game (Enter would open chat)
+    try { this.g.input.pressed.clear(); } catch { /* no input yet */ }
     if (spawn) this.g.sim.tp(spawn.x, spawn.z, spawn.yaw);
     const c = document.getElementById('curtain'); c.classList.add('gone');
     this.flyLabel.style.opacity = 0;
@@ -323,7 +325,7 @@ export class HUD {
     this.g.mp && this.g.mp.join();
     this.g.music && this.g.music.stinger('start');
     // (a first-timer gets the guided start instead, guide.js, which says hello itself)
-    if (!this.welcomed) { this.welcomed = true; setTimeout(() => { if (this.g.guide && this.g.guide.run) return; this.toast('Welcome to campus', isTouch ? 'The squirrels are watching. Menu › Passport has things to do.' : 'The squirrels are watching. Press J for things to do.', undefined, { ambient: true }); }, 1500); }
+    if (!this.welcomed) { this.welcomed = true; setTimeout(() => { if ((this.g.guide && this.g.guide.run) || this.g.returning) return; this.toast('Welcome to campus', isTouch ? 'The squirrels are watching. Menu › Passport has things to do.' : 'The squirrels are watching. Press J for things to do.', undefined, { ambient: true }); }, 1500); }
   }
   setFlyLabel(name, u) {
     this.flyLabel.textContent = name;
