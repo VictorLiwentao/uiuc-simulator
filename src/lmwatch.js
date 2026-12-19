@@ -11,7 +11,8 @@
 //                            it are built.
 //   onLandmarks(game, fn, order)
 //                            fn(batch, ch) once each batch of modules is finished (streaming.js: roofs merged, heights
-//                            filled, shown), lowest order first (doors before the spawn spots that face them).
+//                            filled, shown), lowest order first (doors before the spawn spots that face them); fn may
+//                            return a promise (waited for before the next one runs).
 //                            ch.added: blockers the batch put up; ch.removed: footprint blockers it took away;
 //                            ch.trees: trees it planted; ch.near(x, z, r[, what]): did any of that happen within r m
 //                            (what: a mask of ch.ADDED, ch.REMOVED, ch.TREES); ch.drawsNear(x, z, r): does a module of
@@ -27,10 +28,12 @@ function state(game) {
   s = { L, subs: [], n: C ? C.polys.length : 0, gone: new Set(), nt: T.length, done: new Set((L.list || []).map(r => r.meta.name)), key: '', open: [] };
   if (C) for (const p of C.polys) if (p.removed) s.gone.add(p);
   STATE.set(L, s);
-  hook(L, (batch) => {
+  hook(L, async (batch) => {
     for (const r of batch) s.done.add(r.meta.name);
     const ch = changes(game, s, batch);
-    for (const sub of s.subs) try { sub.fn(batch, ch); } catch (e) { console.error('landmark catch-up failed', e); }
+    // (one after another, lowest order first; one with a lot to redo returns a promise and hands the page back as it
+    // goes: L.pause)
+    for (const sub of s.subs) try { await sub.fn(batch, ch); } catch (e) { console.error('landmark catch-up failed', e); }
   });
   return s;
 }

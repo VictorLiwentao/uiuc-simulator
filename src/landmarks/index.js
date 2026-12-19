@@ -218,7 +218,8 @@ function splitInstanced(THREE, o) {
   }
   return out;
 }
-function splitObject(THREE, root, cull, detail) {
+// (step: a pause point between meshes, as a module's own yields; the root is hidden while it is built)
+async function splitObject(THREE, root, cull, detail, step = async () => {}) {
   const todo = [];
   // leave alone anything a module drives at runtime: hidden meshes it may show later, instanced meshes it repacks
   const dynamic = (o) => !o.visible || (o.isInstancedMesh && (o.count === 0 || o.instanceMatrix.usage === THREE.DynamicDrawUsage));
@@ -233,6 +234,7 @@ function splitObject(THREE, root, cull, detail) {
     for (const m of parts) { parent.add(m); cull.push({ m, detail, hidden: false }); }
     if (i >= 0) parent.children.splice(i, 0, ...parent.children.splice(parent.children.length - parts.length, parts.length));
     if (!o.isInstancedMesh) o.geometry.dispose();
+    await step();
   }
 }
 
@@ -375,7 +377,7 @@ export function createLandmarks(ctx) {
   }
   out.pause = pause;
   // landmarks.onBuilt(fn): fn(batch) once each batch built after load is finished and shown (not the batch built before
-  // the title: main.js finishes that one itself, before anything listens)
+  // the title: main.js finishes that one itself, before anything listens); fn may return a promise (waited for)
   const listeners = [];
   out.onBuilt = (fn) => { listeners.push(fn); };
 
@@ -412,7 +414,9 @@ export function createLandmarks(ctx) {
         const finishing = batch.length && out.onBatch;
         if (finishing) try { await out.onBatch(batch, opt); } catch (e) { console.error('landmark finishing failed', e); }
         for (const t of all) { const k = making.indexOf(t); if (k >= 0) making.splice(k, 1); }
-        if (finishing) for (const fn of listeners) try { fn(batch); } catch (e) { console.error('landmark listener failed', e); }
+        // (a listener with a lot to redo returns a promise and hands the page back as it goes, with out.pause; the next
+        // job waits for it, so batches are caught up with in order)
+        if (finishing) for (const fn of listeners) try { await fn(batch); } catch (e) { console.error('landmark listener failed', e); }
         if (opt.onProgress) opt.onProgress(1);
         return batch;
       } finally { busy--; out.workedAt = performance.now(); }
@@ -440,7 +444,7 @@ export function createLandmarks(ctx) {
   async function buildOne(m) {
     const tr = tracker = FREE ? trackBuffers(ctx.THREE) : null;
     let ms = 0, t0 = performance.now(), maxStep = 0;
-    const me = { reads: false };
+    const me = { reads: false }; out.building = m.meta.name;   // (the module under way, for debugging)
     // (maxStep: the longest the module held the page in one go; a generator build's yields keep it short)
     const step = async () => { const d = performance.now() - t0; ms += d; if (d > maxStep) maxStep = d; current = null; await pause(); current = me; t0 = performance.now(); };
     current = me;
@@ -463,17 +467,21 @@ export function createLandmarks(ctx) {
         ...(ctx.world ? lmTrees(ctx.world) : []).slice(nT0).map(t => [t.x - 1, t.z - 1, t.x + 1, t.z + 1]),
         ...(ctx.collision ? ctx.collision.polys.slice(nP0).map(p => [p.minx, p.minz, p.maxx, p.maxz]) : [])]) : null;
       await step();
-      splitObject(ctx.THREE, res.object, cull, !!m.meta.detail);
+      await splitObject(ctx.THREE, res.object, cull, !!m.meta.detail, step);
       await step();
       // repack this module's vertices before the next is built (pack.js); a failure must not drop the landmark
+      let tq = performance.now(); const tail = {};
       if (ctx.pack) try { ctx.pack(res.object); } catch (e) { console.error('landmark pack failed', m.meta.name, e); }
+      tail.pack = performance.now() - tq; tq = performance.now();
       if (tr) { tr.stop(); tracker = null; out.freed = (out.freed || 0) + tr.free(res.object); out.freedN = freedN; }
+      tail.free = performance.now() - tq; tq = performance.now();
       if (ctx.collision) ctx.collision.tag = undefined;
       current = null;
       ms += performance.now() - t0;
       if (ctx.onBuilt) try { await ctx.onBuilt(res.object); } catch (e) { console.error('landmark onBuilt failed', m.meta.name, e); }
+      tail.weld = performance.now() - tq;
       t0 = performance.now();
-      const rec = { meta: m.meta, ...res, ms, maxStep };
+      const rec = { meta: m.meta, ...res, ms, maxStep, tail };
       if (cells) { rec.cells = cells; rec.reads = me.reads; rec.treeCells = treeCells; }
       out.list.push(rec);
       if (res.interact) out.interact.push(...res.interact);
@@ -481,7 +489,7 @@ export function createLandmarks(ctx) {
       rec.ms += performance.now() - t0;
       return rec;
     } catch (e) { console.error('landmark failed', m.meta && m.meta.name, e); return null; }
-    finally { if (tr) tr.stop(); tracker = null; current = null; if (ctx.collision) ctx.collision.tag = undefined; }
+    finally { if (tr) tr.stop(); tracker = null; current = null; out.building = null; if (ctx.collision) ctx.collision.tag = undefined; }
   }
   // distance culling, a slice of the list per frame
   const S = new ctx.THREE.Sphere();

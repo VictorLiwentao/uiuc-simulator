@@ -85,7 +85,7 @@ export class Interiors {
     // Doors on buildings whose landmarks were still to be built when the doors were made (streaming.js) are decided
     // again once those are: pending (see catchUp)
     this.pending = new Set(); this.providers = []; this.bAreas = new Map(); this.inited = false;
-    onLandmarks(game, (b, ch) => { if (this.inited) this.catchUp(ch); }, 0);
+    onLandmarks(game, (b, ch) => (this.inited ? this.catchUp(ch, game.landmarks.pause) : null), 0);
     this.ready = this.init();
     // one prompt provider in the activities' E system: doors outside, spots and exits inside
     if (game.activities) game.activities.extra.push((P) => this.prompt(P));
@@ -189,21 +189,28 @@ export class Interiors {
   // After a batch of landmarks (ch; null: anything may have changed): a door whose building's landmarks are all built
   // now is decided as a full build at load decides it (its building taken away: no door; a home: its description from
   // the drawn roof); a door near new blockers is moved out past them again (settleDoors).
-  catchUp(ch) {
+  // pause: hand the page back between doors (landmarks.pause: only once its slice is used up; a batch's catch-up took
+  // 0.3 s in one go on a computer). Without it, all at once.
+  async catchUp(ch, pause = null) {
     if (!this.pending.size) return;
-    const C = this.g.collision, W = this.g.world;
-    let removedIds = null;
+    const C = this.g.collision, rem = { ids: null, C };
     for (const d of [...this.pending]) {
+      if (!this.pending.has(d)) continue;   // (caught up with meanwhile: someone went in)
       const bi = this.bOf(d), a = this.bArea(bi);
       if (ch && !ch.drawsNear(a[0], a[1], a[2])) continue;
-      if (this.bSettled(bi)) {
-        this.pending.delete(d);
-        if (!removedIds) { removedIds = new Set(); for (const p of C.polys) if (p.removed && p.rec && p.rec.id) removedIds.add(p.rec.id); }
-        if (removedIds.has(W.b[bi][7]) && goneOne(W, C, this.ring, bi)) { this.removeDoor(d); continue; }
-        if (d.kind === 'home') for (const m of this.providers) if (m.describeHome) { const r = m.describeHome(W, this.g.roof || null, d); if (r && r.home) this.invalidate(d.key); }
-        if (this._settled) this.settleDoor(d);
-      } else if (this._settled && (!ch || ch.near(d.ox ?? d.x, d.oz ?? d.z, 10))) this.settleDoor(d);
+      this.catchOne(d, ch, rem);
+      if (pause) await pause();
     }
+  }
+  catchOne(d, ch, rem = { ids: null, C: this.g.collision }) {
+    const W = this.g.world, bi = this.bOf(d);
+    if (this.bSettled(bi)) {
+      this.pending.delete(d);
+      if (!rem.ids) { rem.ids = new Set(); for (const p of rem.C.polys) if (p.removed && p.rec && p.rec.id) rem.ids.add(p.rec.id); }
+      if (rem.ids.has(W.b[bi][7]) && goneOne(W, rem.C, this.ring, bi)) { this.removeDoor(d); return; }
+      if (d.kind === 'home') for (const m of this.providers) if (m.describeHome) { const r = m.describeHome(W, this.g.roof || null, d); if (r && r.home) this.invalidate(d.key); }
+      if (this._settled) this.settleDoor(d);
+    } else if (this._settled && (!ch || ch.near(d.ox ?? d.x, d.oz ?? d.z, 10))) this.settleDoor(d);
   }
   // a door whose building a landmark took away: no prompt, nothing drawn
   removeDoor(d) {
@@ -465,6 +472,7 @@ export class Interiors {
     // what the interior is made from (a home's storeys and roof, the roof you can go out on) waits for the building's
     // landmarks: built now if they are not yet
     if (d.kind !== 'shop') await this.ensure(this.doorArea(d));
+    if (this.pending.has(d) && this.bSettled(this.bOf(d))) this.catchOne(d, null);   // (its batch's catch-up may still be on its way here)
     if (d.gone) { clearTimeout(slow); this.fadeMsg(''); await this.fadeTo(0); this.busy = false; return; }
     let it;
     try { it = await this.get(d); } catch (e) { console.error('interior failed', e); clearTimeout(slow); this.fadeMsg(''); await this.fadeTo(0); this.busy = false; g.hud.toast(d.name, "It's locked right now.", 2200); return; }

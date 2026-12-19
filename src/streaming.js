@@ -174,6 +174,7 @@ export class Streaming {
     }
     lap('show');
     this.stats.batches++; this.stats.modules += batch.length; this.stats.finishMs += performance.now() - t0;
+    this.stage = 'shown'; this.shownAt = performance.now();
   }
 }
 
