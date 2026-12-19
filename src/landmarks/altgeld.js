@@ -18,7 +18,7 @@ export const meta = {
   flyover: { r: 72, h: 24, y: 15, a0: -2.95, center: [-100, -230] },
 };
 
-export function build(kit) {
+export function* build(kit) {
   const { THREE } = kit;
   const M = {
     stone: kit.material({ color: '#7f7366', top: '#5f564d', y0: 2, y1: 24, kind: 7 }),
@@ -167,6 +167,7 @@ export function build(kit) {
 
   // A: west range of the 1897 block (Wright St side)
   facade([-126.6, -240.25], [-113.2, -240.25], N, 0, EA, storeys(bays(-126.6, -113.6, 4), rowsA), { bands: bandsA });
+  yield;
   facade([-126.6, -240.25], [-126.6, -225.1], W, 0, EA, storeys(bays(-240.25, -225.1, 5), rowsA), { bands: bandsA });
   facade([-126.6, -225.1], [-110.6, -225.1], S, 0, EA, storeys(bays(-126.6, -114.6, 4), rowsA), { bands: bandsA });
   // C: north-east block east of the tower
@@ -178,11 +179,13 @@ export function build(kit) {
   const eastZ = -200.9;
   const dEast = storeys(bays(-225.4, -188.3, 11), rowsD).filter(op => !(Math.abs(op.c - eastZ) < 1.2 && op.y < 5));
   dEast.push({ c: eastZ, y: 1.4, h: 3.1, w: 1.7, type: 'arch', ring: 0.3, glass: false });
+  yield;
   facade([-81.55, -225.4], [-81.55, -188.3], E, 0, ED, dEast, tanO);
   facade([-110.4, -188.3], [-81.55, -188.3], S, 0, ED, storeys(bays(-110.4, -81.55, 9), rowsD), tanO);
   const secretZ = -206.0;
   const dWest = storeys(bays(-222.0, -199.55, 7), rowsD).filter(op => !(Math.abs(op.c - secretZ) < 1.8 && op.y < 1));
   dWest.push({ c: secretZ, y: 0, h: 2.05, w: 1.0, type: 'rect' });           // the basement door
+  yield;
   facade([-110.4, -225.2], [-110.4, -199.55], W, 0, ED, dWest, tanO);
   facade([-110.4, -225.2], [-81.55, -225.2], N, EA - 1.5, ED, [], { mat: 'tan', bands: [[14.5, 0.7, 0.45, 'tan']] });
   // E: small south-west wing
@@ -254,6 +257,7 @@ export function build(kit) {
     G.glass.push(kit.box(0.26, 0.48, 0.26, cx, 4.5, -245.2 + 0.1));
     G.stone.push(new THREE.CylinderGeometry(0.0, 0.24, 0.2, 4).rotateY(Math.PI / 4).translate(cx, 5.14, -245.2 + 0.1));
   }
+  yield;
 
   // ------------------------------------------------------------ north-west polygonal turret (slate cap)
   {
@@ -477,7 +481,7 @@ export function build(kit) {
   }
 
   // ------------------------------------------------------------ merge
-  for (const k of ['stone', 'tan', 'tile', 'glass', 'sash', 'oak']) if (G[k].length) group.add(kit.merge(G[k], M[k], { shadow: k !== 'glass' && k !== 'sash' }));
+  for (const k of ['stone', 'tan', 'tile', 'glass', 'sash', 'oak']) if (G[k].length) group.add(yield* kit.mergeSteps(G[k], M[k], { shadow: k !== 'glass' && k !== 'sash' }));
 
   return {
     object: group,

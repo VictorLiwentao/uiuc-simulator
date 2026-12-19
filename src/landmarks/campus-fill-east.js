@@ -66,21 +66,24 @@ export const meta = {
   ],
 };
 
-export function build(kit) {
+export function* build(kit) {
   const t00 = performance.now();
   const F = makeFacadeKit(kit);
   const G = makeParts(F, kit);
   const tSetup = Math.round(performance.now() - t00);
+  yield;
   const C = G.C;
   const jobs = [ymca, spurlock, buseyEvans, campusCenter, music, swanlund, georgians, greeks, moderns, nevada, oregonRow, goodwin, misc, cdlYards];
   const cnt = () => { let n = 0; for (const B of Object.values(F.BK)) { for (const T of B.t.values()) n += T.length / 9; for (const g of B.g) n += (g.index ? g.index.count : g.attributes.position.count) / 3; } return n; };
   const dbg = {}; let last = 0;
   for (const j of jobs) {
     const t0 = performance.now();
-    try { j(F, G, C, kit); } catch (e) { console.error('campus-fill-east:', j.name, e); }
+    // (a job that is a generator is stepped through, so it can pause too)
+    try { const r = j(F, G, C, kit); if (r && typeof r.next === 'function') yield* r; } catch (e) { console.error('campus-fill-east:', j.name, e); }
     const n = cnt(); dbg[j.name] = [Math.round(n - last), Math.round(performance.now() - t0)]; last = n;
+    yield;
   }
-  const t1 = performance.now(); dbg.setup = tSetup; const obj = G.finish(); if (cdlYards.ground) { obj.add(cdlYards.ground); cdlYards.ground = null; } dbg.finish = Math.round(performance.now() - t1);
+  const t1 = performance.now(); dbg.setup = tSetup; const obj = yield* G.finish(); if (cdlYards.ground) { obj.add(cdlYards.ground); cdlYards.ground = null; } dbg.finish = Math.round(performance.now() - t1);
   if (typeof window !== 'undefined' && /[?&]debug/.test(window.location.search)) window.__feStats = dbg;
   return { object: obj };
 }
@@ -321,12 +324,13 @@ function cdlYards(F, G, C, kit) {
 }
 
 // ================================================================================== Busey and Evans Halls
-function buseyEvans(F, G, C, kit) {
+function* buseyEvans(F, G, C, kit) {
   const { P } = F;
   const BR = P('brick', '#8e3f2f'), WT = P('stone', '#f2f0ea'), WTd = P('stone', '#dcd9d0');
   const yb = 0.9, E = 13.2;
   const rows = storeys(yb, 4, 3.05, 1.95, 1.25, { trim: WT, frameP: WT, sashOpt: { cols: 2, rows: 3 }, sill: false, ledge: { p: WT }, cap: { p: WT, h: 0.22 } });
   rows[0] = { ...rows[0], y1: rows[0].y0 + 1.6, o: { trim: WT, frameP: WT, sashOpt: { cols: 2, rows: 4, meet: false }, arch: true, sill: false, ledge: { p: WT } } };   // round-headed ground floor
+  yield;
   const pilasters = (e, us) => {
     if (e.fr.n[2] > -0.8 || e.L < 8) return;      // the north fronts on Nevada Street
     const at = [0.35, e.L - 0.35]; for (let k = 0; k + 1 < us.length; k += 2) at.push((us[k] + us[k + 1]) / 2);
@@ -352,7 +356,9 @@ function buseyEvans(F, G, C, kit) {
     },
   });
   hall('w175628220', [0.3, -17.9], [0, -7.4]);
+  yield;
   hall('w175628223', [0, -16.3], [0, -4.4]);
+  yield;
 }
 
 // ================================================================================== Campus Center apartments
@@ -502,7 +508,7 @@ function swanlund(F, G, C, kit) {
 }
 
 // ================================================================================== Georgian halls
-function georgians(F, G, C, kit) {
+function* georgians(F, G, C, kit) {
   const { P } = F;
   // a Georgian hall: brick, limestone base and belt, white six-over-six sashes with stone flat arches, white cornice
   const geo = (id, o) => {
@@ -527,34 +533,46 @@ function georgians(F, G, C, kit) {
   // Levis Faculty Center: three storeys, slate hip roof with dormers, a white portico on Illinois Street
   const lv = geo('w175637443', { front: [0, -16.6], floors: 3, yb: 0.9, E: 11.4, inset: 9.5, pitch: 0.55, wall: P('brick', '#8a3f30'),
     trees: [[-20, -22, 11, 'oak'], [20, -22, 10, 'maple'], [22, 20, 10, 'maple']] });
+  yield;
   if (lv) { dormers(lv, 20, 4.6); chimneys(lv, [[-9, 0], [9, 0]]); const d = lv.doors[0]; if (d) G.portico(d.e.fr, d.u, 5.6, 2.2, 4, 0.9, 4.4, { name: 'LEVIS FACULTY CENTER', pediment: false, r: 0.22, nameH: 0.24 }); }
+  yield;
   // Coble Hall on Wright Street: L-shaped, hipped
   const cb = geo('w138183408', { front: [13.7, -2], floors: 3, yb: 0.8, E: 11.2, inset: 5.5, pitch: 0.6, wall: P('brick', '#8f4636'),
     trees: [[20, -16, 10, 'maple'], [20, 12, 10, 'oak']] });
+  yield;
   if (cb) { dormers(cb, 24, 4.8); chimneys(cb, [[6.5, -15], [6.5, 12]]); }
+  yield;
   // Turner Student Services on John Street: three storeys, flat roof behind a white cornice
   geo('w52158246', { front: [-2.0, 13.6], floors: 3, yb: 0.6, E: 11.4, roof: 'flat', wall: P('brick', '#93473a'), plant: [[-6, 6, 4, 3, 1.5]],
     trees: [[-14, 20, 9, 'maple'], [10, 20, 9, 'locust']] });
+  yield;
   // School of Information Sciences on Daniel Street
   const is = geo('w225864307', { front: [-23, -14.8], floors: 3, yb: 0.75, E: 11.8, inset: 4.6, pitch: 0.6, wall: P('brick', '#8c4232'),
     doors: [{ at: [18.8, -14.4], w: 1.9, h: 2.8, style: 'georgian', pediment: false }], trees: [[-34, -20, 10, 'maple'], [5, -22, 9, 'oak'], [32, 0, 9, 'maple']] });
+  yield;
   if (is) dormers(is, 26, 4.6);
+  yield;
   // International Studies Building on Fifth Street: a former house, hipped, its entrance in the west porch block
   const isb = geo('w899247176', { front: [-8.9, 0], floors: 3, yb: 0.8, E: 11.2, inset: 8, pitch: 0.6, wall: P('brick', '#95503b'),
     trees: [[-15, -12, 9, 'maple'], [-15, 14, 9, 'oak']] });
+  yield;
   if (isb) { dormers(isb, 28, 4.6); chimneys(isb, [[12, -11.5]]); }
+  yield;
   // Harding Band Building on Sixth Street (photo: three storeys of red brick over a limestone base, white sashes in
   // stone sills and flat arches, a flat roof behind a limestone cornice; the long front faces Sixth under big trees)
   geo('w138183446', { front: [0, 0], doors: [], floors: 3, yb: 0.7, fh: 3.7, E: 12.2, roof: 'flat', wall: P('brick', '#8f4836'), bay: 3.0, plant: [[-4, 0, 4, 3, 1.4]],
     after: (ctx) => { const d = ctx.doors[0]; if (d) G.postSign(d.e.fr, d.u + 6, -5, ['HARDING BAND BUILDING']); },
     trees: [[25, -16, 10, 'maple'], [25, 16, 10, 'oak'], [-22, -20, 8, 'orn']], atW: [-284.4, 285.5] });
+  yield;
   // Irwin Doctoral Study Hall on Gregory Drive (photo: red brick, limestone quoins and base, a grey slate hipped roof;
   // a one-storey wing between taller blocks). Its north end stands at the Gregory Drive kerb behind a narrow strip
   // (Shive-Hattery's renovation photos: no door on that side, the entrance with its steps faces the east lawn), so the
   // door is on the east face, not out onto the kerb.
   const ir = geo('w137475332', { front: [0, 0], floors: 2, yb: 0.6, fh: 3.8, E: 8.6, inset: 2.6, pitch: 0.55, wall: P('brick', '#8d4433'), bay: 3.2,
     trees: [[20, 0, 9, 'maple']], atW: [-184.45, 371.8] });
+  yield;
   if (ir) for (const e of ir.edges) if (e.L > 4) for (const u of [0.2, e.L - 0.2]) for (let y = 0.6, k = 0; y < 8.2; y += 0.55, k++) F.fbox(C.ls, e.fr, u - (k % 2 ? 0.42 : 0.26), u + (k % 2 ? 0.42 : 0.26), y, y + 0.48, -0.05, 0.02);
+  yield;
 }
 
 // ================================================================================== Greek Revival sorority houses
@@ -590,7 +608,7 @@ function greeks(F, G, C, kit) {
 
 // ================================================================================== post-war campus modern
 // Round 11: each hall from its own photo (refs notes) instead of one generic brick-and-band style.
-function moderns(F, G, C, kit) {
+function* moderns(F, G, C, kit) {
   const { P } = F;
   const sp = (o) => ({ frameP: o.f || C.bronze, sashOpt: { cols: o.c ?? 1, rows: o.r ?? 1, t: 0.06, meet: false }, sill: false, D: o.D ?? 0.3, ...(o.x || {}) });
   const tree = (ts) => { for (const t of ts) G.tree(...t); };
@@ -620,6 +638,7 @@ function moderns(F, G, C, kit) {
       },
     });
   }
+  yield;
 
   // School of Labor and Employment Relations on Armory Avenue: two tall storeys of red brick with long ribbon windows,
   // a deep white precast band across the top, and a glass stair and entrance tower at the east end.
@@ -646,6 +665,7 @@ function moderns(F, G, C, kit) {
       },
     });
   }
+  yield;
 
   // Chez Veterans Center on Nevada Street (2015): two storeys of brown-red brick with big windows in precast surrounds,
   // a recessed top floor of grey metal panels with a band of windows, and a deep flat roof overhang.
@@ -669,6 +689,7 @@ function moderns(F, G, C, kit) {
       tree([[-18, 30, 9, 'maple'], [14, 44, 8, 'orn'], [-16, -20, 9, 'oak']]);
     }
   }
+  yield;
 
   // Optical Physics and Engineering Building on Healey Street: two storeys of cream-painted block with paired white
   // windows, a centre entrance under a diamond plaque, a flat roof with a plain coping.
@@ -688,6 +709,7 @@ function moderns(F, G, C, kit) {
       },
     });
   }
+  yield;
 
   // Nuclear Radiation Laboratory on Goodwin: a tall, nearly windowless brick box (it held the accelerators) on a
   // grey concrete base, a few windows and the door on Goodwin, a plain concrete coping.
@@ -702,6 +724,7 @@ function moderns(F, G, C, kit) {
       after: (ctx) => { const d = ctx.doors[0]; if (d) G.sign(d.e.fr, d.u + 4.5, -3.5, ['NUCLEAR RADIATION', 'LABORATORY'], { w: 3.3 }); tree([[40, -10, 9, 'maple']]); },
     });
   }
+  yield;
 
   // Child Development Laboratory on Nevada: two storeys of brown brick with long horizontal window bands and precast
   // sills, a flat roof; its play yard fence behind.
@@ -713,6 +736,7 @@ function moderns(F, G, C, kit) {
     roof: { type: 'flat', par: 0.5, cope: C.metal, wallP: P('brick', '#7f4a3b'), plant: [[-10, 0, 5, 3, 1.6]] },
     after: () => tree([[-30, -22, 9, 'maple'], [6, -24, 9, 'oak'], [-36, 10, 7, 'orn']]),
   });
+  yield;
 
   // Admissions and Records on Illinois Street: a big dark brown brick mass with almost no windows on its long sides,
   // tall slot windows in groups, a deep glazed entrance on Illinois Street.
@@ -726,6 +750,7 @@ function moderns(F, G, C, kit) {
       after: () => tree([[-20, -30, 10, 'maple'], [20, -30, 10, 'maple'], [-20, 14, 9, 'oak']]),
     });
   }
+  yield;
 
   // the unnamed long brick service building north-east of campus (Plant Services yard; no clear photo): three storeys
   // of brown brick with strip windows, a few brick stair towers standing proud, loading doors at the ends.
@@ -741,6 +766,7 @@ function moderns(F, G, C, kit) {
       after: () => tree([[-56, -2, 10, 'maple'], [44, 14, 9, 'oak']]),
     });
   }
+  yield;
 
   // the cream-sided house on Gregory Street (photo: two storeys of pale lap siding, a front gable with a tall window
   // and a long two-storey wing; white trim)
@@ -749,6 +775,7 @@ function moderns(F, G, C, kit) {
     roof: { type: 'rect', rects: [{ s: [0, 1], d: [0.6, 1], form: 'gable', ridge: 'along', pitch: 0.55 }, { s: [0, 0.42], d: [0, 0.6], form: 'gable', ridge: 'across', pitch: 0.55 }], p: C.shingleGr, pitch: 0.55 },
     trees: [[0.1, -6, 10, 'maple']], walkW: 1.4,
   });
+  yield;
 
   // the small cafe pavilion by the library (its door is the Espresso Royale here): brick, a hipped roof, a glazed shop
   // front with an awning on the south side
@@ -766,10 +793,11 @@ function moderns(F, G, C, kit) {
       G.text(C.white, fr, 'ESPRESSO ROYALE', d.u, 3.15, 0.17, 0.18, -1.62, 0.14);
     }
   }
+  yield;
 }
 
 // ================================================================================== Nevada Street houses
-function nevada(F, G, C, kit) {
+function* nevada(F, G, C, kit) {
   const { P } = F;
   const SID = (c) => P('siding', c);
   const SHING = SID('#a6927a'), WHITE = SID('#efefea');
@@ -810,6 +838,7 @@ function nevada(F, G, C, kit) {
       G.walk(fr, u, 1.5, D - 0.9, 30);
     },
   });
+  yield;
   // Asian American Cultural Center, 1210 W Nevada (2005), behind and beside the foursquare and dressed to match it:
   // two storeys, white below and cedar shingles above, a grey hipped roof; its entrance on the lawn court to the
   // west, glass french doors in a white one-storey entry block with a flat roof and the centre's name.
@@ -834,6 +863,7 @@ function nevada(F, G, C, kit) {
     },
     trees: [[0.15, -11, 8, 'maple']],
   });
+  yield;
 
   // Bruce D. Nesbitt African American Cultural Center, 1212 W Nevada (2019): two storeys; the upper storey is a box of
   // striped brick (long runs of charcoal, brown, tan and grey) with tall slot windows, cantilevered over a ground floor
@@ -891,6 +921,7 @@ function nevada(F, G, C, kit) {
       }
     }
   }
+  yield;
 
   // Native American House, 1206 W Nevada: a red-brown brick bungalow, one and a half storeys under a steep front gable
   // with a paired attic window, a small shed-roofed porch on brick piers.
@@ -901,6 +932,7 @@ function nevada(F, G, C, kit) {
     chim: [[0.1, 0.7, 0.8, 0.6]],
     sign: { lines: ['NATIVE AMERICAN HOUSE', '1206 W NEVADA ST'], s: 0.2, d: -6.5 },
   });
+  yield;
   // American Indian Studies, 1204 W Nevada: two storeys of red brick under a low hipped roof, the front a two-storey
   // sun porch glazed all round with white frames.
   G.house('w175621722', {
@@ -910,6 +942,7 @@ function nevada(F, G, C, kit) {
     stoop: { p: C.white }, chim: [[0.85, 0.6, 0.8, 0.6]],
     sign: { lines: ['AMERICAN INDIAN STUDIES', '1204 W NEVADA ST'], s: 0.15, d: -6.5 },
   });
+  yield;
 
   // Gender and Women's Studies, 1205 W Nevada: a small two-storey house in grey lap siding with white trim under a
   // front gable, deep in trees; a timber access ramp zig-zags up from the walk, a dark low sign by the lawn.
@@ -932,6 +965,7 @@ function nevada(F, G, C, kit) {
     },
     trees: [[0.6, -9, 13, 'oak'], [1.2, -5, 11, 'maple']],
   });
+  yield;
 
   // La Casa Cultural Latina, 1203 W Nevada: a big house in cream lap siding, two and a half storeys, two front gables
   // over the two halves of the front with paired attic windows, a columned one-storey porch between them, white trim.
@@ -944,6 +978,7 @@ function nevada(F, G, C, kit) {
     sign: { lines: ['LA CASA CULTURAL LATINA', '1203 W NEVADA ST'], s: 0.15, d: -7.5 },
     trees: [[0.88, -9, 7, 'orn']],
   });
+  yield;
   // Department of African American Studies, 1201 W Nevada: a white stucco Tudor revival house, steep roofs, a tall
   // front gable over the entrance, brick chimneys at both ends, dark multi-pane casements.
   G.house('w175621691', {
@@ -955,6 +990,7 @@ function nevada(F, G, C, kit) {
     sign: { lines: ['DEPARTMENT OF', 'AFRICAN AMERICAN STUDIES', '1201 W NEVADA ST'], s: 0.8, d: -7.0 },
     trees: [[0.1, -8, 9, 'maple']],
   });
+  yield;
   // the Nevada Building computer lab behind La Casa (no clear photo; a glimpse of brick and glass behind La Casa):
   // two storeys of red brick with wide aluminium windows, a glazed entrance on the parking side, a flat roof.
   G.house('w175621699', {
@@ -962,6 +998,7 @@ function nevada(F, G, C, kit) {
     doorW: 1.9, doorH: 2.5, doorP: C.dark, roof: { type: 'flat', par: 0.45, p: C.membDk, cope: C.conc }, cornice: C.conc, hedge: false,
     after: (ctx) => G.text(C.white, ctx.front.fr, 'NEVADA BUILDING', ctx.du, 3.1, 0.24, 0.25, -0.03, 0.14),
   });
+  yield;
 
   // Alpha Omicron Pi (1106? on Mathews and Nevada): a Tudor house of brown-red brick below and half-timbering above,
   // steep slate gables and a tall chimney.
@@ -973,6 +1010,7 @@ function nevada(F, G, C, kit) {
     after: (ctx) => G.text(C.dark, ctx.front.fr, 'ALPHA OMICRON PI', ctx.du, 3.15, 0.28, 0.28, -0.06, 0.13),
     trees: [[0.2, -8, 9, 'maple']],
   });
+  yield;
   // Alpha Delta Pi on Nevada and Goodwin: brick Tudor, two storeys and attics under steep gables, a tall stone-capped
   // chimney on the front, stone-trimmed windows.
   G.house('w175621685', {
@@ -982,6 +1020,7 @@ function nevada(F, G, C, kit) {
     after: (ctx) => G.text(C.dark, ctx.front.fr, 'ALPHA DELTA PI', ctx.du, 3.15, 0.28, 0.28, -0.06, 0.13),
     trees: [[0.15, -7, 8, 'orn']],
   });
+  yield;
 }
 
 // ================================================================================== Oregon Street row
@@ -1073,7 +1112,7 @@ function goodwin(F, G, C, kit) {
 }
 
 // ================================================================================== Chemistry Annex, Krannert View, Dance, Rectory, SDT
-function misc(F, G, C, kit) {
+function* misc(F, G, C, kit) {
   const { P } = F;
   // Chemistry Annex on Mathews: four storeys of dark brown-red brick over a limestone base, tall paired windows, a limestone belt
   // over the ground floor and a cornice; the Mathews end has a modern glass stair and entrance bay on its south side.
@@ -1103,17 +1142,20 @@ function misc(F, G, C, kit) {
     G.text(C.dark, fr, 'CHEMISTRY ANNEX', (ZT + 0.3 - (Z0 - 0.3)) / 2, 3.55, 0.17, 0.19, -0.02, 0.14);
     kit.collideBox((X0 + X1) / 2, (Z0 + Z1) / 2, X1 - X0 + 0.3, Z1 - Z0, 0, YT + 0.4);
   }
+  yield;
   // Krannert View 2 on Oregon: three storeys of tan brick walk-up apartments, white windows, a red awning at the door.
   G.house('w157803092', {
     face: [0, -1], floors: 3, fh: 2.9, yb: 0.3, E: 9.2, wall: P('brick', '#c39a78'), win: { w: 1.4, h: 1.3, bay: 3.0, cols: 2, rows: 1, trim: C.conc },
     roof: { type: 'flat', par: 0.4, p: C.membDk, cope: C.conc }, cornice: C.conc,
     after: (ctx) => { const fr = ctx.front.fr, u = ctx.du; F.quad(P('stone', '#8f2a24'), fr.P(u - 1.0, 2.6, -1.3), fr.P(u + 1.0, 2.6, -1.3), fr.P(u + 1.0, 3.2, 0), fr.P(u - 1.0, 3.2, 0), [-fr.n[0], 1, -fr.n[2]]); G.text(C.dark, fr, 'KRANNERT VIEW', u, 3.42, 0.28, 0.3, -0.03, 0.13); },
   });
+  yield;
   // Krannert View 3 on Nevada: three storeys of red-brown brick, a small entrance porch with a flat canopy on posts.
   G.house('w175621697', {
     face: [0, 1], floors: 3, fh: 2.9, yb: 0.4, E: 9.3, wall: P('brick', '#8a4c3a'), win: { w: 1.4, h: 1.3, bay: 3.0, cols: 2, rows: 1, trim: C.conc },
     roof: { type: 'flat', par: 0.4, p: C.membDk, cope: C.conc }, cornice: C.conc, stoop: { p: C.white },
   });
+  yield;
   // the Dance Administration Building on Nevada (photo blurred): a white-sided one-and-a-half storey house under a
   // low hipped roof.
   G.house('w175628236', {
@@ -1122,6 +1164,7 @@ function misc(F, G, C, kit) {
     porch: { s: [0.3, 0.7], dp: 1.8, h: 2.3, n: 2, type: 'gable', rail: false },
     sign: { lines: ['DANCE ADMINISTRATION'], s: 0.15, d: -6 },
   });
+  yield;
   // St. John's Rectory on Sixth Street: three storeys of buff limestone in a Tudor Gothic dress, stone-mullioned
   // windows, a projecting centre bay rising into a coped gable over the pointed-arch doorway, smaller gables over the
   // end bays and battlements on the parapet, two chimneys; a brick-pier fence with iron
@@ -1182,6 +1225,7 @@ function misc(F, G, C, kit) {
       G.sign(fr, u + 3.8, -10.8, ["ST. JOHN'S RECTORY"], { h: 0.9 });
     },
   });
+  yield;
   // Sigma Delta Tau on Nevada: a Tudor house of tan rough stone, a steep front gable with a tall stone chimney beside
   // it, leaded casements in stone frames, slate roofs.
   G.house('w622465048', {
@@ -1191,4 +1235,5 @@ function misc(F, G, C, kit) {
     after: (ctx) => G.text(C.dark, ctx.front.fr, 'SIGMA DELTA TAU', ctx.du, 3.25, 0.28, 0.28, -0.06, 0.13),
     trees: [[0.1, -8, 9, 'maple'], [0.9, -7, 7, 'orn']],
   });
+  yield;
 }

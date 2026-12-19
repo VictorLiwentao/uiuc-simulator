@@ -420,15 +420,17 @@ export function makeParts(kit, H) {
   }
 
   // ---------------------------------------------------------------- finishing: the greenhouse glass mesh
-  function finishGH(group) {
+  // (a generator, like the build: it pauses between colours)
+  function* finishGH(group) {
     for (const [c, T] of Object.entries(GH.t)) {
       if (!T.length) continue;
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals(); kit.tint(g, c); GH.g.push(g);
+      yield;
     }
     GH.t = {};
     if (!GH.g.length) return 0;
     const mat = fogify(new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.2, metalness: 0.0, transparent: true, opacity: 0.3, depthWrite: false, emissive: new THREE.Color('#141a18') }));
-    const m = kit.merge(GH.g, mat, { shadow: false }); m.castShadow = false; m.renderOrder = 2; m.name = 'greenhouse-glass';
+    const m = yield* kit.mergeSteps(GH.g, mat, { shadow: false }); m.castShadow = false; m.renderOrder = 2; m.name = 'greenhouse-glass';
     group.add(m); return m.geometry.attributes.position.count / 3;
   }
 

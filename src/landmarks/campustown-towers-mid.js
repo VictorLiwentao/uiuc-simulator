@@ -26,7 +26,7 @@ const IDS = ['r12338878', 'w1528372190', 'w238266836', 'w227769689', 'w513186963
 
 export const meta = { name: 'Campustown between Springfield and Healey (round 10)', osm: IDS };
 
-export function build(kit) {
+export function* build(kit) {
   const { THREE } = kit;
   const F = makeFacadeKit(kit); F.site(0, 0, 0);
   const X = makeBlocks(kit, F);
@@ -123,6 +123,7 @@ export function build(kit) {
     navy: S('#2f4560'), conc: S('#c9c4b8'), concDk: S('#a19d94'), blk: S('#232427'), bronze: S('#4a3b2c'), wht: S('#f0eee8'),
     shing: R('#4c4743'), shingBr: R('#5a4a3e'), slate: R('#4b5257'), membrane: S('#a7a6a1'), tpo: S('#d0d0cb'),
   };
+  yield;
 
   // ================================================================ Burnham 310
   run('w227769689', (f) => {
@@ -177,6 +178,7 @@ export function build(kit) {
     const pn = pod(X.clipBox(ring, null, XC, null, ZC), [-1, 0]);
     plant(pn, 6);
   });
+  yield;
 
   // ================================================================ ICON
   run('w1528372190', (f) => {
@@ -196,6 +198,7 @@ export function build(kit) {
     lobbyFront(info, null, 'ICON', { p: C.blk });
     plant(info, 6);
   });
+  yield;
 
   // ================================================================ South 3rd Lofts
   run('r12338878', (f) => {
@@ -210,6 +213,7 @@ export function build(kit) {
     lobbyFront(info, null, 'SOUTH 3RD LOFTS', { p: C.blk });
     plant(info, 6);
   });
+  yield;
 
   // ================================================================ Niemanns (grocery below apartments)
   run('w238266836', (f) => {
@@ -231,6 +235,7 @@ export function build(kit) {
     wall: wallMix({ main: C.creamS, accent: C.teal, every: 4, off: 1, gfP: S('#8d8574') }), rev: C.wht, D: 0.18, win: { w: 1.4, h: 1.6 },
     cell: cellBalc({ every: 4, off: 3, kind: 'door' }), rail: C.wht, picket: true, slab: C.wht, lobby: { bays: 1 }, copeP: C.wht, roofP: C.membrane,
   }); lobbyFront(i, null, '', { p: C.teal }); plant(i); });
+  yield;
 
   run('w245375034', (f) => { const i = X.block({
     ring: f.outer, H: f.h, gf: 3.0, fh: 2.9, bay: 3.0, front: [0, 1], mansard: { h: 2.2, inset: 1.1, p: C.shingBr },
@@ -252,6 +257,7 @@ export function build(kit) {
     cell: cellBalc({ every: 3, off: 1 }), sill: S('#cbc4b4'), glassRail: true, rail: C.blk, slab: C.conc, lobby: { bays: 2 },
     baseP: C.concDk, copeP: C.char, roofP: C.membrane,
   }); lobbyFront(i, null, '', { p: C.char }); plant(i); });
+  yield;
 
   run('r12353049', (f) => { const i = X.block({
     ring: f.outer, holes: f.holes, H: f.h, gf: 4.0, fh: 3.0, bay: 3.4, front: [0, 1],
@@ -276,6 +282,7 @@ export function build(kit) {
     cell: (e, k, f2) => (f2 === 0 ? 'win' : (e.n >= 4 && (k === 0 || k === e.n - 1)) ? 'loggia' : 'win'),
     logRev: S('#9a6a43'), rail: C.blk, glassRail: true, lobby: { bays: 2 }, baseP: S('#2e3033'), copeP: C.char, roofP: C.tpo, pent: { w: 7, d: 5, h: 3.6, p: C.char },
   }); lobbyFront(i, null, '', { p: C.char }); plant(i); });
+  yield;
 
   // ================================================================ between Fifth and Sixth
   run('w522211954', (f) => { const i = X.block({
@@ -291,6 +298,7 @@ export function build(kit) {
     cell: (e, k, f2) => (e.nx > 0.7 && e.n >= 3 ? 'door' : 'win'), bands: () => C.conc,
     rail: S('#c9c5bb'), slab: C.conc, balcD: 1.3, lobby: { bays: 1 }, copeP: C.conc, roofP: C.membrane,
   }); lobbyFront(i, null, '', { p: C.conc, out: 1.0 }); plant(i, 4.5); });
+  yield;
 
   run('w522211952', (f) => { const i = X.block({
     ring: f.outer, H: f.h, gf: 3.8, fh: 3.0, bay: 3.5, front: [0, -1], tol: 0.25,
@@ -313,12 +321,14 @@ export function build(kit) {
     cell: (e, k, f2) => (f2 > 0 && e.n >= 3 && k % 3 === 1 ? 'loggia' : 'win'), logRev: C.wood, rail: S('#1b1c1e'), glassRail: true,
     lobby: { bays: 1 }, baseP: S('#2a2a2b'), copeP: S('#2a2a2b'), roofP: C.tpo,
   }); lobbyFront(i, null, '', { p: C.wood, out: 1.4 }); plant(i); });
+  yield;
 
   run('r20204973', (f) => { const i = X.block({
     ring: f.outer, holes: f.holes, H: f.h, gf: 3.6, fh: 3.0, bay: 3.2, front: [0, 1],
     wall: wallMix({ main: C.creamS, accent: C.blue, every: 5, off: 2, inner: C.creamS, gfP: S('#9c9279') }), rev: C.wht, D: 0.18, win: { w: 1.4, h: 1.6 },
     cell: cellBalc({ every: 5, off: 2, kind: 'door' }), rail: C.wht, picket: true, slab: C.wht, lobby: { bays: 1 }, copeP: C.wht, roofP: C.membrane,
   }); lobbyFront(i, null, '', { p: C.blue }); plant(i); });
+  yield;
 
   run('r12383500', (f) => { const i = X.block({
     ring: f.outer, holes: f.holes, H: f.h, gf: 3.8, fh: 3.0, bay: 3.6, front: [0, 1],
@@ -334,6 +344,7 @@ export function build(kit) {
     cell: cellBalc({ every: 2, off: 0, faces: (e) => e.nx < -0.7 }), sill: S('#d8d0bd'), rail: C.blk, picket: true, slab: C.conc,
     bands: (e, f2, nf) => (f2 === nf - 1 ? S('#d8d0bd') : null), lobby: { bays: 1 }, baseP: C.concDk, copeP: S('#d8d0bd'), roofP: C.membrane,
   }); lobbyFront(i, null, 'BOARDWALK 501', { p: C.blk, out: 1.4 }); plant(i); });
+  yield;
 
   run('w275771391', (f) => { const i = X.block({
     ring: f.outer, H: f.h, gf: 3.4, fh: 3.0, bay: 3.3, front: [0, -1],
@@ -355,6 +366,7 @@ export function build(kit) {
     cell: cellBalc({ every: 3, off: 0, faces: (e) => Math.abs(e.nz) > 0.7 }), rail: C.wht, picket: true, slab: C.wht,
     lobby: { bays: 1 }, copeP: C.wht, roofP: C.membrane,
   }); lobbyFront(i, null, '', { p: C.navy }); plant(i); });
+  yield;
 
   // the twins at Healey near Third: one 1970s brick, one 2010s cream and charcoal
   run('w245487829', (f) => { const i = X.block({
@@ -370,6 +382,7 @@ export function build(kit) {
     cell: (e, k, f2) => (e.n >= 3 && k % 3 === 0 && f2 > 0 ? 'door' : 'win'), glassRail: true, rail: C.blk, slab: C.char,
     lobby: { bays: 1 }, baseP: C.concDk, copeP: C.char, roofP: C.tpo,
   }); lobbyFront(i, null, '', { p: C.char }); plant(i); });
+  yield;
 
   // ================================================================ north of Springfield
   run('w245375027', (f) => { const i = X.block({
@@ -400,6 +413,7 @@ export function build(kit) {
     });
     lobbyFront(i, null, '', { p: C.blk }); plant(i);
   });
+  yield;
 
   run('w1338081589', (f) => { const i = X.block({
     ring: f.outer, H: f.h, gf: 3.8, fh: 3.0, bay: 3.6, front: [0, -1], tol: 0.25,
@@ -420,6 +434,7 @@ export function build(kit) {
     wall: wallMix({ main: C.creamS, gfP: S('#a5543a') }), rev: S('#a5543a'), D: 0.16, win: { w: 1.4, h: 1.5 },
     cell: () => 'win', bands: (e, f2) => (f2 === 1 ? S('#a5543a') : null), lobby: { bays: 1 }, copeP: S('#a5543a'), roofP: C.membrane, pent: false,
   }); lobbyFront(i, null, '', { p: S('#a5543a'), out: 1.1 }); plant(i); });
+  yield;
 
   run('w513185497', (f) => { const i = X.block({
     ring: f.outer, H: f.h, gf: 3.2, fh: 2.95, bay: 3.4, front: [0, -1],
@@ -448,6 +463,7 @@ export function build(kit) {
     wall: () => B('#84432f'), rev: S('#d9d4c8'), D: 0.18, win: { w: 1.3, h: 1.6 },
     cell: (e, k, f2) => (k % 2 ? 'solid' : 'win'), baseP: S('#b8ae98'), copeP: S('#d2c9b4'), roofP: C.membrane, pent: false, rtu: 2,
   }); });
+  yield;
 
   // Shelford Vivarium: brick over a limestone basement, a slate hip, and the glasshouse on the east end
   run('w259492707', (f) => {
@@ -527,7 +543,9 @@ export function build(kit) {
 
   // ---------------------------------------------------------------- output
   const emis = X.finishEmis();
-  const group = F.finish();
+  yield;
+  const group = yield* F.finishSteps();
+  yield;
   group.name = 'campustown-towers-mid';
   if (emis) group.add(emis);
   return { object: group, update: emis ? () => emis.userData.night() : undefined };

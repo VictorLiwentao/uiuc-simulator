@@ -87,7 +87,9 @@ export function makeFacadeKit(kit) {
   F.area = (r) => { let A = 0; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; A += a[0] * b[1] - b[0] * a[1]; } return A / 2; };
   F.wind = (r) => (F.area(r) > 0 ? r.slice().reverse() : r.slice());
   // call fn(fr, i, a, b) for every edge of a ring, with frames facing out
-  F.ringWalls = (ring, fn) => { const r = F.wind(ring); for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.05) continue; fn(F.edge(a, b), i, a, b); } return r; };
+  // (ringWallsSteps: the same as a generator, pausing after each wall, for a build that yields; ringWalls runs it straight through)
+  F.ringWalls = (ring, fn) => { const it = F.ringWallsSteps(ring, fn); let r = it.next(); while (!r.done) r = it.next(); return r.value; };
+  F.ringWallsSteps = function* (ring, fn) { const r = F.wind(ring); for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.05) continue; fn(F.edge(a, b), i, a, b); yield; } return r; };
   // box in wall space: u0..u1, y0..y1, depth d0..d1 (inward positive; d0 < d1)
   F.fbox = (p, fr, u0, u1, y0, y1, d0, d1) => {
     const g = new THREE.BoxGeometry(u1 - u0, y1 - y0, d1 - d0); g.translate((u0 + u1) / 2, (y0 + y1) / 2, -(d0 + d1) / 2); g.applyMatrix4(fr.m); return geo(p, g);
@@ -312,7 +314,9 @@ export function makeFacadeKit(kit) {
   F.colPoly = (ring, h) => kit.collidePoly(ring.map(([x, z]) => F.W(x, z)), h);
 
   // ---------------------------------------------------------------- output
-  F.finish = () => {
+  // (finishSteps: the same as a generator, pausing between buckets, for a build that yields; finish runs it straight through)
+  F.finish = () => { const it = F.finishSteps(); let r = it.next(); while (!r.done) r = it.next(); return r.value; };
+  F.finishSteps = function* () {
     const mats = {
       brick: kit.material({ color: '#ffffff', kind: 0, vertexColors: true }),
       stone: kit.material({ color: '#ffffff', kind: 2, rough: 0.8, vertexColors: true }),
@@ -326,10 +330,13 @@ export function makeFacadeKit(kit) {
         if (!T.length) continue;
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals();
         if (B.vc) kit.tint(g, c); gs.push(g);
+        yield;
       }
       if (!gs.length) continue;
+      yield;
       for (const g of gs) if (!g.attributes.normal) g.computeVertexNormals();
-      group.add(kit.merge(gs, mats[k]));
+      group.add(yield* kit.mergeSteps(gs, mats[k]));
+      yield;
     }
     for (const B of Object.values(BK)) { B.t.clear(); B.g.length = 0; }
     return group;

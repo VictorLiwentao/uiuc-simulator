@@ -23,14 +23,18 @@ export const meta = {
   flyover: { r: 120, h: 40, y: 10, a0: 0.3, center: [-160, 660] },
 };
 
-export function build(kit) {
+export function* build(kit) {
   const F = makeFacadeKit(kit);
   const { P } = F;
+  yield;
   law(F, P);
+  yield;
   nrb(F, P);
+  yield;
   stock(F, P);
+  yield;
   buell(F, P);
-  return { object: F.finish() };
+  return { object: yield* F.finishSteps() };
 }
 
 // ================================================================================== College of Law

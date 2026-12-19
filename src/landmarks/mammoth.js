@@ -184,10 +184,11 @@ function mammothField() {
 }
 
 // ---------------------------------------------------------------- surface nets over a grid, sampled coarse then fine near the surface
-function surfaceNets(f, x0, y0, z0, h, nx, ny, nz, C = 4, band = 0.2) {
+// (a generator: it pauses a slice at a time, so the page keeps drawing while the statue builds)
+function* surfaceNets(f, x0, y0, z0, h, nx, ny, nz, C = 4, band = 0.2) {
   const NX = nx + 1, NY = ny + 1, NZ = nz + 1, V = new Float32Array(NX * NY * NZ);
   const cx = Math.ceil(nx / C) + 1, cy = Math.ceil(ny / C) + 1, cz = Math.ceil(nz / C) + 1, G = new Float32Array(cx * cy * cz);
-  for (let k = 0; k < cz; k++) for (let j = 0; j < cy; j++) for (let i = 0; i < cx; i++) G[(k * cy + j) * cx + i] = f(x0 + i * C * h, y0 + j * C * h, z0 + k * C * h);
+  for (let k = 0; k < cz; k++) { for (let j = 0; j < cy; j++) for (let i = 0; i < cx; i++) G[(k * cy + j) * cx + i] = f(x0 + i * C * h, y0 + j * C * h, z0 + k * C * h); yield; }
   for (let k = 0; k < NZ; k++) {
     const ck = Math.min(cz - 2, Math.floor(k / C)), tk = (k - ck * C) / C;
     for (let j = 0; j < NY; j++) {
@@ -201,24 +202,28 @@ function surfaceNets(f, x0, y0, z0, h, nx, ny, nz, C = 4, band = 0.2) {
         V[(k * NY + j) * NX + i] = Math.abs(it) > band ? it : f(x0 + i * h, y0 + j * h, z0 + k * h);
       }
     }
+    yield;
   }
   const at = (i, j, k) => V[(k * NY + j) * NX + i];
   const vid = new Int32Array(nx * ny * nz).fill(-1), P = [];
   const E12 = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
   const cv = new Float32Array(8);
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-    let m = 0;
-    for (let c = 0; c < 8; c++) { const v = at(i + (c & 1), j + ((c >> 1) & 1), k + (c >> 2)); cv[c] = v; if (v < 0) m |= 1 << c; }
-    if (m === 0 || m === 255) continue;
-    let sx = 0, sy = 0, sz = 0, n = 0;
-    for (const [a, b] of E12) {
-      const va = cv[a], vb = cv[b];
-      if ((va < 0) === (vb < 0)) continue;
-      const t = va / (va - vb);
-      sx += (a & 1) + ((b & 1) - (a & 1)) * t; sy += ((a >> 1) & 1) + (((b >> 1) & 1) - ((a >> 1) & 1)) * t; sz += (a >> 2) + ((b >> 2) - (a >> 2)) * t; n++;
+  for (let k = 0; k < nz; k++) {
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      let m = 0;
+      for (let c = 0; c < 8; c++) { const v = at(i + (c & 1), j + ((c >> 1) & 1), k + (c >> 2)); cv[c] = v; if (v < 0) m |= 1 << c; }
+      if (m === 0 || m === 255) continue;
+      let sx = 0, sy = 0, sz = 0, n = 0;
+      for (const [a, b] of E12) {
+        const va = cv[a], vb = cv[b];
+        if ((va < 0) === (vb < 0)) continue;
+        const t = va / (va - vb);
+        sx += (a & 1) + ((b & 1) - (a & 1)) * t; sy += ((a >> 1) & 1) + (((b >> 1) & 1) - ((a >> 1) & 1)) * t; sz += (a >> 2) + ((b >> 2) - (a >> 2)) * t; n++;
+      }
+      vid[(k * ny + j) * nx + i] = P.length / 3;
+      P.push(x0 + (i + sx / n) * h, y0 + (j + sy / n) * h, z0 + (k + sz / n) * h);
     }
-    vid[(k * ny + j) * nx + i] = P.length / 3;
-    P.push(x0 + (i + sx / n) * h, y0 + (j + sy / n) * h, z0 + (k + sz / n) * h);
+    yield;
   }
   const I = [], cell = (i, j, k) => vid[(k * ny + j) * nx + i];
   const quad = (a, b, c, d, flip) => {
@@ -233,10 +238,12 @@ function surfaceNets(f, x0, y0, z0, h, nx, ny, nz, C = 4, band = 0.2) {
     const a = at(i, j, k) < 0, b = at(i + 1, j, k) < 0; if (a === b) continue;
     quad(cell(i, j - 1, k - 1), cell(i, j, k - 1), cell(i, j, k), cell(i, j - 1, k), !a);
   }
+  yield;
   for (let k = 1; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 1; i < nx; i++) {       // edges along y
     const a = at(i, j, k) < 0, b = at(i, j + 1, k) < 0; if (a === b) continue;
     quad(cell(i - 1, j, k - 1), cell(i - 1, j, k), cell(i, j, k), cell(i, j, k - 1), !a);
   }
+  yield;
   for (let k = 0; k < nz; k++) for (let j = 1; j < ny; j++) for (let i = 1; i < nx; i++) {       // edges along z
     const a = at(i, j, k) < 0, b = at(i, j, k + 1) < 0; if (a === b) continue;
     quad(cell(i - 1, j - 1, k), cell(i, j - 1, k), cell(i, j, k), cell(i - 1, j, k), !a);
@@ -249,13 +256,15 @@ function surfaceNets(f, x0, y0, z0, h, nx, ny, nz, C = 4, band = 0.2) {
 // with position, normal, color and aFur (lock coordinate, coordinate along the hair, strand strength; < 0 marks the
 // trunk's wrinkle rings, the first coordinate then running along the trunk).
 // =====================================================================================================================
-function buildMammoth(THREE, H = 0.05) {
+function* buildMammoth(THREE, H = 0.05) {
   const M = mammothField();
   const x0 = -1.0, y0 = -0.02, z0 = -2.2, nx = Math.ceil(2.0 / H), ny = Math.ceil(4.9 / H), nz = Math.ceil(5.2 / H);
-  const { P, I } = surfaceNets(M.sdf, x0, y0, z0, H, nx, ny, nz, 4, 0.2);
+  const { P, I } = yield* surfaceNets(M.sdf, x0, y0, z0, H, nx, ny, nz, 4, 0.2);
+  yield;
   const nv = P.length / 3;
   let g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
+  yield;
   const pos = g.attributes.position, nrm = g.attributes.normal;
   const col = new Float32Array(nv * 3), fur = new Float32Array(nv * 3);
   const hx = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
@@ -356,9 +365,12 @@ function buildMammoth(THREE, H = 0.05) {
     }
     col.set(c, v * 3);
     fur.set([sl, al, w], v * 3);
+    if ((v & 1023) === 1023) yield;
   }
+  yield;
   for (let v = 0; v < nv; v++) pos.setXYZ(v, pos.getX(v) + nrm.getX(v) * disp[v], pos.getY(v) + nrm.getY(v) * disp[v], pos.getZ(v) + nrm.getZ(v) * disp[v]);
   g.computeVertexNormals();
+  yield;
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setAttribute('aFur', new THREE.BufferAttribute(fur, 3));
 
@@ -386,6 +398,7 @@ function buildMammoth(THREE, H = 0.05) {
     tg.deleteAttribute('uv');
     parts.push(tg);
   }
+  yield;
   // ---------------------------------------------------------------- toenails: pale, round, around the front of each foot
   const nail = new THREE.Color('#ddd0b4');
   for (const L of M.LEGS) {
@@ -400,6 +413,7 @@ function buildMammoth(THREE, H = 0.05) {
       parts.push(ng);
     }
   }
+  yield;
   // ---------------------------------------------------------------- eyes: small and dark, set in the side of the face
   for (const side of [-1, 1]) {
     // march out from inside the face to its surface
@@ -411,6 +425,7 @@ function buildMammoth(THREE, H = 0.05) {
     eg.setAttribute('color', new THREE.BufferAttribute(c, 3)); eg.setAttribute('aFur', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); eg.deleteAttribute('uv');
     parts.push(eg);
   }
+  yield;
   return { geo: mergeGeometries(parts, false), field: M };
 }
 
@@ -513,7 +528,7 @@ function plantMaterial(kit, THREE) {
   return m;
 }
 
-export function build(kit) {
+export function* build(kit) {
   const { THREE } = kit;
   const group = new THREE.Group();
   const hl = Math.hypot(SITE.hx, SITE.hz), HX = SITE.hx / hl, HZ = SITE.hz / hl, TH = Math.atan2(HX, HZ);
@@ -528,7 +543,8 @@ export function build(kit) {
   const mulc = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 
   // =================================================================================================== the statue
-  const { geo: mg } = buildMammoth(THREE, 0.06);
+  const { geo: mg } = yield* buildMammoth(THREE, 0.06);
+  yield;
   mg.applyMatrix4(new THREE.Matrix4().makeRotationY(TH)).translate(SITE.x, 0, SITE.z);
   {
     // undo most of the landmark shader's wall-base darkening (it is meant for buildings)
@@ -540,6 +556,7 @@ export function build(kit) {
       c.setXYZ(i, c.getX(i) * kk, c.getY(i) * kk, c.getZ(i) * kk);
     }
   }
+  yield;
   const statue = new THREE.Mesh(mg, furMaterial(kit));
   statue.castShadow = true; statue.receiveShadow = true; statue.name = 'mammoth';
   group.add(statue);
@@ -567,6 +584,7 @@ export function build(kit) {
   for (let i = 0; i <= 60; i++) { const a = Math.PI / 2 + 0.22 + (Math.PI * 1.5 - 0.22) * i / 60; bed.push([ARC.x + Math.cos(a) * ARC.r, ARC.z + Math.sin(a) * ARC.r]); }
   bed.push([112, ARC.z], [112, SOUTH]);
   bed = clip(bed, (p) => dgSide(p[0], p[1]) + 1.55);
+  yield;
   const inPoly = (r, x, z) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
   const inBed = (x, z) => inPoly(bed, x, z);
   const onArc = (x, z) => Math.abs(Math.hypot(x - ARC.x, z - ARC.z) - ARC.r) < 0.05;
@@ -649,6 +667,7 @@ export function build(kit) {
     }
     for (const j of P.slice(1, -1)) { const ring = []; for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; ring.push([j[0] + Math.cos(a) * PATHW * 1.02, j[1] + Math.sin(a) * PATHW * 1.02]); } fan(ring, 0.06, stoneC, 1); }
   }
+  yield;
   {
     const ring = [];
     for (let k = 0; k < 40; k++) {
@@ -657,6 +676,7 @@ export function build(kit) {
     }
     fan(ring, 0.06, stoneC, 1);
   }
+  yield;
   // a thin dark steel edging strip where the bed's arc meets the paving
   {
     const EDGE = hex('#2b2826');
@@ -669,11 +689,13 @@ export function build(kit) {
       gtri(A0, B1, B0, EDGE, EDGE, EDGE, 0, ii); gtri(A0, A1, B1, EDGE, EDGE, EDGE, 0, ii);
     }
   }
+  yield;
   // paving between the arc and the straight walks (the block's north-west and south-west corners)
   {
     const inPave = (x, z) => x > 73.6 && z > -187.4 && z < -165.2 && x < 92 && !inBed(x, z) && Math.hypot(x - ARC.x, z - ARC.z) > ARC.r && dgSide(x, z) < -1.3;
     flat(inPave, 73.5, -187.5, 92, -165.0, 0.5, 0.035, (x, z) => mulc(CONC, 0.94 + 0.1 * noise3(x * 0.5, 9, z * 0.5)), 0);
   }
+  yield;
 
   // ---------------------------------------------------------------- boulders: glacial erratics of mixed rock
   const ROCKS = [];
@@ -708,8 +730,10 @@ export function build(kit) {
   {
     // the rock under the left forefoot (brownish, its top level with the sole)
     const [fx, fz] = W(0.5, 1.57); boulder(fx, fz, 0.42, 0.34, 0.38, TH + 0.4, hex('#857464'), { detail: 2, flatTop: true, collide: false });
+    yield;
     // the pale granite boulder by the forefoot with the bronze plaque
     const [px, pz] = W(1.42, 0.75); PLAQUE_ROCK = boulder(px, pz, 0.72, 0.78, 0.58, TH + 0.2, GRANITE, { detail: 3 });
+    yield;
     // a big grey one off the left hip
     const [rx, rz] = W(1.85, -1.75); boulder(rx, rz, 0.62, 0.66, 0.5, TH - 0.6, mulc(GRANITE, 0.94), { detail: 3, vein: '#d8d4cc' });
     // more in the planting, of every kind of rock
@@ -718,10 +742,12 @@ export function build(kit) {
       [86.0, -167.2, 0.38, 0.3, 0.32, BUFF], [92.0, -173.4, 0.5, 0.42, 0.4, GRANITE], [93.6, -179.4, 0.36, 0.3, 0.3, PINK],
       [79.3, -170.3, 0.34, 0.28, 0.3, BUFF], [88.6, -183.6, 0.45, 0.38, 0.36, DARK], [90.6, -168.2, 0.4, 0.33, 0.35, GNEISS],
     ];
-    for (const [x, z, sx, sy, sz, c, vein] of more) boulder(x, z, sx, sy, sz, rnd() * 6, c, { vein });
+    yield;
+    for (const [x, z, sx, sy, sz, c, vein] of more) { boulder(x, z, sx, sy, sz, rnd() * 6, c, { vein }); yield; }
     // the long flat-topped boulder used as a bench, beside the south path
     boulder(85.6, -170.9, 0.85, 0.5, 0.42, 0.25, hex('#a39d94'), { detail: 2, flatTop: true });
   }
+  yield;
   // the plaque: a small bronze plate on the granite's upper face, turned toward the plaza
   if (PLAQUE_ROCK) {
     const q = PLAQUE_ROCK.attributes.position, nn = PLAQUE_ROCK.attributes.normal;
@@ -735,6 +761,7 @@ export function build(kit) {
     gGeo(place(new THREE.BoxGeometry(0.3, 0.014, 0.2), 0.004), () => hex('#3b2c1e'), 0);
     gGeo(place(new THREE.BoxGeometry(0.25, 0.004, 0.15), 0.012), () => hex('#6b5636'), 0);   // the raised inscription panel
   }
+  yield;
 
   // ---------------------------------------------------------------- black bollards and a sagging rope round the arc
   {
@@ -749,6 +776,7 @@ export function build(kit) {
       gGeo(g, () => BL, 0); gGeo(cap, () => BL, 0);
       kit.collideCircle(x, z, 0.1, 1);
     }
+    yield;
     for (let i = 0; i + 1 < posts.length; i++) {
       const [ax, az] = posts[i], [bx, bz] = posts[i + 1];
       if (Math.hypot(bx - ax, bz - az) > 4) continue;
@@ -766,11 +794,13 @@ export function build(kit) {
       }
     }
   }
+  yield;
 
   // ---------------------------------------------------------------- trees: European larch and Heritage river birch
   const TREES = [[80.3, -177.2, 5.6, 'conifer'], [91.2, -171.0, 4.6, 'conifer'], [84.4, -167.4, 3.8, 'conifer'],
     [81.8, -170.4, 5.4, 'locust'], [93.8, -172.0, 5.0, 'locust'], [79.4, -181.9, 4.4, 'locust']];
   for (const [x, z, h, k] of TREES) kit.tree(x, 0.045, z, h, k);
+  yield;
 
   // =================================================================================================== plants
   const PP = [], PN = [], PC = [];
@@ -861,6 +891,7 @@ export function build(kit) {
   const SHRUBS = [];
   for (const [x, z] of [[82.6, -178.8], [89.6, -181.8], [84.6, -172.4], [90.8, -175.0], [79.6, -172.6], [87.6, -167.8]]) { if (free(x, z, 0.4)) { cinquefoil(x, z, rr(0.35, 0.45), rr(0.38, 0.5)); SHRUBS.push([x, z, 0.5]); } }
   for (const [x, z] of [[78.6, -178.6], [92.4, -177.8], [82.4, -167.6], [88.8, -171.8], [86.2, -184.0]]) { if (free(x, z, 0.5)) { juniper(x, z, rr(0.6, 0.8), rr(0.45, 0.7)); SHRUBS.push([x, z, 0.75]); } }
+  yield;
   const clear = (x, z, d) => SHRUBS.every(([sx, sz, r]) => Math.hypot(x - sx, z - sz) > r + d);
   // drifts of white blazing star and daisies
   const drift = (cx, cz, n, rad, f) => { for (let i = 0; i < n; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * rad, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (free(x, z, 0.25) && clear(x, z, 0.2)) f(x, z); } };
@@ -869,10 +900,12 @@ export function build(kit) {
   drift(86.0, -169.6, 8, 1.6, (x, z) => liatris(x, z, 3 + Math.floor(rnd() * 3)));
   drift(91.8, -180.2, 5, 1.0, (x, z) => liatris(x, z, 3));
   drift(83.4, -182.2, 6, 1.2, (x, z) => liatris(x, z, 3));
+  yield;
   drift(90.2, -173.4, 7, 1.3, (x, z) => daisy(x, z, 8 + Math.floor(rnd() * 6)));
   drift(80.2, -174.4, 6, 1.2, (x, z) => daisy(x, z, 8 + Math.floor(rnd() * 6)));
   drift(85.8, -166.6, 5, 1.0, (x, z) => daisy(x, z, 8));
   drift(87.0, -183.8, 4, 1.0, (x, z) => daisy(x, z, 7));
+  yield;
   // sedges and grasses everywhere else, on a jittered grid
   const SEDGE = [[hex('#46622a'), hex('#8fae4c')], [hex('#4d6b2e'), hex('#9fb85a')], [hex('#536b3a'), hex('#8ca56a')], [hex('#5a6c2e'), hex('#b2b46a')]];
   for (let z = -186; z < -165.4; z += 0.68) for (let x = 76.5; x < 96; x += 0.68) {
@@ -881,6 +914,7 @@ export function build(kit) {
     const t = SEDGE[Math.floor(noise3(px * 0.7, 3, pz * 0.7) * 3.99)];
     tuft(px, pz, rr(0.34, 0.6), 6, t[0], t[1], { spread: 2.4, width: 0.019 });
   }
+  yield;
 
   // =================================================================================================== meshes
   const ggeo = new THREE.BufferGeometry();
@@ -891,6 +925,7 @@ export function build(kit) {
   const ground = new THREE.Mesh(ggeo, groundMaterial(kit));
   ground.castShadow = true; ground.receiveShadow = true; ground.name = 'mammoth-garden-ground';
   group.add(ground);
+  yield;
   const pgeo = new THREE.BufferGeometry();
   pgeo.setAttribute('position', new THREE.Float32BufferAttribute(PP, 3));
   pgeo.setAttribute('normal', new THREE.Float32BufferAttribute(PN, 3));

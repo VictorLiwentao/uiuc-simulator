@@ -35,7 +35,7 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export const meta = { name: 'South campus and stadium art', osm: [] };
 
-export function build(kit) {
+export function* build(kit) {
   const { THREE } = kit;
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const TAU = Math.PI * 2;
@@ -343,6 +343,7 @@ export function build(kit) {
     const c = at(M, 0, 0, 0);
     kit.collideBox(c.x, c.z, blockW + (slab ? 0.36 : 0), blockD + (slab ? 0.3 : 0), -ry, y0 + 1.4);
   };
+  yield;
 
   // Sons, south of Foellinger (its back wall at z 180.8): the bed along the wall, mulch and clipped shrubs
   {
@@ -369,9 +370,11 @@ export function build(kit) {
       kit.collideCircle(x, z, 0.7 * s, 0.8 * s);
     }
   }
+  yield;
   // Daughters, before the Main Library's east entrance (facade at x -90.7), facing east
   taft('library', -84.1, 288.2, Math.PI / 2, 'dauA');
   taft('library', -84.1, 294.9, Math.PI / 2, 'dauB');
+  yield;
 
   // =====================================================================================================
   // 2. Darwin's Playground, on the plaza at the Institute for Genomic Biology's west entrance (x 189)
@@ -446,6 +449,7 @@ export function build(kit) {
     blob(174.6, 285.8, 2.7, 0.88, 9, '#f4d41c', 1.1, { frills: 4, t0: 0.2, t1: 0.72, amp: 0.38, lobes: 5, tongues: 5 });     // yellow, nearest the walk
     blob(183.8, 295.4, 3.2, 1.0, 17, '#e24f2a', 2.2, { frills: 5, t0: 0.22, t1: 0.8, amp: 0.42, lobes: 8, tongues: 6 });    // red-orange, south of the doors
   }
+  yield;
 
   // =====================================================================================================
   // 3. Football statues by George Lundeen (bronze)
@@ -611,6 +615,7 @@ export function build(kit) {
     apply(F, mul(new THREE.Matrix4().makeTranslation(0, Y0, 0), SC(1.62)));
     L.bronze.push(...apply(F, M));
   }
+  yield;
 
   // =====================================================================================================
   // 4. The Long Way Home, Lynn Basa: three Cor-ten vessels at Wassaja Hall, on flagstones, on a stepping-stone path
@@ -671,6 +676,7 @@ export function build(kit) {
     }
     // (the memorial path itself, OSM way 1382860789, is drawn by the map as a concrete walk)
   }
+  yield;
 
   // =====================================================================================================
   // 5. Prairie Fire, Jennifer Astwood: rusted flame blades in the Red Oak Rain Garden
@@ -753,6 +759,7 @@ export function build(kit) {
     L.paint.push(...apply(R.map(g => tintBy(g, (x, y, z, nx, ny) => MR.clone().multiplyScalar(0.9 + 0.1 * ny))), M));
     kit.collideBox(NX, NZ, 3.0, 1.7, 0, 3.4);
   }
+  yield;
 
   // =====================================================================================================
   // 7. Tree of Life Fantasy, Alice Aycock: white steel, its front to the west
@@ -891,7 +898,9 @@ export function build(kit) {
     rust: kit.material({ color: '#ffffff', kind: 5, rough: 0.82, metal: 0.25, vertexColors: true }),
   };
   const all = { stone: [], bronze: [], paint: [], rust: [] };
+  yield;
   for (const L of Object.values(sites)) { undoBase([...L.bronze, ...L.paint, ...L.rust]); for (const k of Object.keys(all)) all[k].push(...L[k]); }
-  for (const k of Object.keys(all)) if (all[k].length) { const m = kit.merge(all[k], mats[k]); m.name = 'south-art:' + k; object.add(m); }
+  yield;
+  for (const k of Object.keys(all)) if (all[k].length) { const m = yield* kit.mergeSteps(all[k], mats[k]); m.name = 'south-art:' + k; object.add(m); }
   return { object };
 }

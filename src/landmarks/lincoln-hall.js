@@ -23,7 +23,7 @@ export const meta = {
   flyover: { r: 82, h: 24, y: 9, a0: Math.PI / 2 - 0.45, center: [-84, 81] },
 };
 
-export function build(kit) {
+export function* build(kit) {
   const { THREE } = kit;
   const group = new THREE.Group();
   const fp = kit.footprint('r11741953');
@@ -191,23 +191,27 @@ export function build(kit) {
   }
 
   // generic facade on one outer edge. cfg: { n, entrance, porch: [u0,u1], corners: [bool,bool] }
-  function facade(F, cfg = {}) {
+  // (a generator, like the build: it pauses after each bay)
+  function* facade(F, cfg = {}) {
     const L = F.L, us = bayCentres(L, cfg.n), holeList = [], gfSpans = [];
     const entIdx = cfg.entrance ? Math.floor(us.length / 2) : -1;
     if (cfg.entrance) us[entIdx] = cfg.entrance;
     const dlist = cfg.doors || [];
     for (const du of dlist) { cornerDoor(F, du); gfSpans.push([du - 1.9, du + 1.9]); }
-    us.forEach((u, i) => {
-      if (i === entIdx) return;
+    for (const [i, u] of us.entries()) {
+      if (i === entIdx) continue;
       const porchHit = (cfg.porch && u + 1.6 > cfg.porch[0] && u - 1.6 < cfg.porch[1]) || dlist.some(du => Math.abs(du - u) < 3.4);
       if (!porchHit) { holeList.push({ u, w: 3.0, y0: 1.85, y1: 4.5 }); groundBay(F, u); gfSpans.push([u - 1.65, u + 1.65]); }
       holeList.push({ u, w: WW, y0: W2[0], y1: W2[1] }, { u, w: WW, y0: W3[0], y1: W3[1] });
       upperBay(F, u);
-    });
+      yield;
+    }
     if (cfg.entrance) { const u = cfg.entrance; holeList.push({ u, w: 2 * AR, y0: FL, ys: AS, arch: true }, { u, w: WW, y0: W3[0], y1: W3[1] }); gfSpans.push([u - 4.4, u + 4.4]); }
     if (cfg.porch) gfSpans.push([cfg.porch[0] + 1.2, cfg.porch[1] - 1.2]);
     slab(F, 0, L, FL, BAND0 + 0.05, holeList, B);
+    yield;
     rustication(F, gapsBetween(L, gfSpans));
+    yield;
     // terracotta belt course (broken at the portal)
     const belts = cfg.entrance ? [[-0.15, cfg.entrance - 4.3], [cfg.entrance + 4.3, L + 0.15]] : [[-0.15, L + 0.15]];
     for (const [a, b] of belts) { L_(F, S)(pbox([0, 1, 2, 3, 4], b - a, BELT1 - BELT0, 0.17 + SK, (a + b) / 2, BELT0, (0.17 - SK) / 2)); L_(F, S)(fbox(b - a, 0.1, 0.24 + SK, (a + b) / 2, BELT1 - 0.12, (0.24 - SK) / 2)); }
@@ -412,6 +416,7 @@ export function build(kit) {
   const n = outer.length, corners = new Set([NE, SE, SW, NW]);
   // the corner doors (2-5): on the outer edge they sit on, by their distance along it
   const cornerAt = (F) => DOORS.slice(2).map(([x, z]) => { const u = F.U(x, z), [px, pz] = F.P(u, 0); return Math.hypot(px - x, pz - z) < 1.5 && u > 1.6 && u < F.L - 1.6 ? u : null; }).filter(u => u !== null);
+  yield;
   for (let i = 0; i < n; i++) {
     const a = outer[i], b = outer[(i + 1) % n];
     const F = frameOf(a, b);
@@ -420,17 +425,18 @@ export function build(kit) {
     const isCorner = (pt) => [...corners].some(c => Math.hypot(c[0] - pt[0], c[1] - pt[1]) < 0.05);
     const cfgCorners = [isCorner(F.P(0, 0)), isCorner(F.P(F.L, 0))];
     if (isEast) {
-      facade(F, { n: 11, entrance: ENT_U, corners: cfgCorners, doors: cornerAt(F) });
+      yield* facade(F, { n: 11, entrance: ENT_U, corners: cfgCorners, doors: cornerAt(F) });
       entrance(F, ENT_U);
     } else if (F.L > 30 && Math.abs(a[0] - b[0]) < 3) {
       // west middle segment: carriage porch on the drive at its centre
       const pu = Math.max(5, Math.min(F.L - 5, F.U(DOORS[1][0], DOORS[1][1])));   // over the west door (door 1)
-      facade(F, { porch: [pu - 4.7, pu + 4.7], corners: cfgCorners, doors: cornerAt(F) });
+      yield* facade(F, { porch: [pu - 4.7, pu + 4.7], corners: cfgCorners, doors: cornerAt(F) });
       porch(F, pu);
       cornerDoor(F, pu, false);                                                               // the west doors
     } else {
-      facade(F, { n: F.L > 50 ? 10 : undefined, corners: cfgCorners, doors: cornerAt(F) });
+      yield* facade(F, { n: F.L > 50 ? 10 : undefined, corners: cfgCorners, doors: cornerAt(F) });
     }
+    yield;
   }
 
   // ---------------------------------------------------------------- light courts: plain brick walls with window bands
@@ -473,7 +479,9 @@ export function build(kit) {
   const glass = kit.material({ color: '#1d262b', kind: 4 });
   // verdigris copper (frieze, plaques, brackets, eave) below ~16.2 m, weathered grey-green roof above
   const copper = kit.material({ color: '#5b9482', top: '#5d6865', kind: 5, y0: 16.1, y1: 16.5, rough: 0.62, metal: 0.3 });
-  group.add(kit.merge(B, brick), kit.merge(S, terra), kit.merge(G, glass), kit.merge(M, copper));
+  yield;
+  group.add(yield* kit.mergeSteps(B, brick), yield* kit.mergeSteps(S, terra), yield* kit.mergeSteps(G, glass), yield* kit.mergeSteps(M, copper));
+  yield;
   // the atlas: lettering cut in cream terracotta (a shadowed cut with a lit lower lip), the copper lattice, colours
   const cv = typeof document !== 'undefined' ? document.createElement('canvas') : null;
   if (cv && TX.pos.length) {

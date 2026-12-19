@@ -148,9 +148,10 @@ const ALL = [...MANSIONS.map(m => m[0]), ...WALKUPS.map(m => m[0]), ...MODERNS.m
 
 export const meta = { name: 'West Campustown houses, Greek row and churches (round 10)', osm: ALL };
 
-export function build(kit) {
+export function* build(kit) {
   const { THREE } = kit;
   const H = makeHall(kit);
+  yield;
   const { BR, TR, GL, MT, RF } = H;
   // boxes straight into the colour's triangle list: thousands of small BoxGeometries made the final merge the slowest
   // step of the build (same shape, flat normals; bottoms on the ground are left out)
@@ -184,6 +185,7 @@ export function build(kit) {
       if (y0 > 0.02) q(M, c, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0]);
     };
   }
+  yield;
   const P = makeParts(kit, H);
   const { C, GW } = P;
   const fpOf = (id) => { const f = kit.footprint(id); return f && f.outer && f.outer.length > 2 ? f.outer : null; };
@@ -1311,22 +1313,51 @@ export function build(kit) {
   let cohDoor = null;
 
   // ================================================================ build everything
-  for (const m of MANSIONS) safe(m[0], () => mansion(m));
-  for (const m of WALKUPS) safe(m[0], () => walkup(m));
-  for (const m of MODERNS) safe(m[0], () => modern(m));
-  safe('illini tower', illiniTower); safe('sherman', sherman); safe('tower at third', towerAtThird);
-  safe('C7', () => deck('w138484217', 'C7')); safe('C10', () => deck('w562917800', 'C10'));
-  safe('mckinley', mckinley); safe('ucc', communityUCC); safe('baptist', baptist); safe('lutheran', lutheran);
-  safe('st john', stJohnDivine); safe('parish hall', parishHall); safe('cohen', cohen);
+  for (const m of MANSIONS) { safe(m[0], () => mansion(m)); yield; }
+  for (const m of WALKUPS) { safe(m[0], () => walkup(m)); yield; }
+  for (const m of MODERNS) { safe(m[0], () => modern(m)); yield; }
+  safe('illini tower', illiniTower);
+  yield;
+  safe('sherman', sherman);
+  yield;
+  safe('tower at third', towerAtThird);
+  yield;
+  safe('C7', () => deck('w138484217', 'C7'));
+  yield;
+  safe('C10', () => deck('w562917800', 'C10'));
+  yield;
+  safe('mckinley', mckinley);
+  yield;
+  safe('ucc', communityUCC);
+  yield;
+  safe('baptist', baptist);
+  yield;
+  safe('lutheran', lutheran);
+  yield;
+  safe('st john', stJohnDivine);
+  yield;
+  safe('parish hall', parishHall);
+  yield;
+  safe('cohen', cohen);
+  yield;
   safe('johnstowne', johnstowne);
+  yield;
   safe('kung fu', () => commercial('w899342480', { brick: '#6b3a2c', band: '#7a1f1c', awning: '#8a2222' }));
+  yield;
   safe('john shops', () => commercial('w899247177', { brick: '#8b5a40', band: '#2d3a32' }));
-  safe('green 401', green401); safe('red lion', redLion); safe('green 303', green303);
+  yield;
+  safe('green 401', green401);
+  yield;
+  safe('red lion', redLion);
+  yield;
+  safe('green 303', green303);
+  yield;
 
-  const object = H.finish();
+  const object = yield* H.finishSteps();
   object.name = 'west-greek';
-  const gw = P.finishGW(object);
-  let tris = object.userData.tris + (gw ? gw.tris : 0) + P.finishExtra(object);
+  const gw = yield* P.finishGW(object);
+  let tris = object.userData.tris + (gw ? gw.tris : 0) + (yield* P.finishExtra(object));
+  yield;
   const spots = carSpots.filter(s => s.w).map(s => s.w);
   const cars = spots.length ? parkedCars(kit, spots, { seed: 41 }) : null;
   if (cars) { object.add(cars.mesh); tris += cars.n * 300; }

@@ -50,10 +50,12 @@ const IDS = [
 ];
 export const meta = { name: 'Downtown Champaign north of Main Street', osm: IDS };
 
-export function build(kit) {
+export function* build(kit) {
   const F = makeFacadeKit(kit); F.site(0, 0, 0);
   const X = makeBlocks(kit, F);
+  yield;
   const T = makeStreets(kit, F, X, BOX);
+  yield;
   const { S, R, E } = X.paints;
   const B0 = X.paints.B;
   // brick reads brighter in game than in photos: red bricks go deeper and browner (as green-street-edge.js)
@@ -211,6 +213,7 @@ export function build(kit) {
       for (let u = 2.2; u < e.L - 1.5; u += 8.4) { F.fpoly(P.cream, fr, Array.from({ length: 9 }, (_, i) => [u + Math.cos(i / 8 * Math.PI) * 1.6, y + 0.15 + Math.sin(i / 8 * Math.PI) * 0.55]).concat([[u - 1.6, y + 0.15]]), -0.04); F.cyl(S('#cfc6b0'), 0.32, 0.32, 0.05, ...(() => { const p = fr.P(u, 0, -0.06); return [p[0], y + 0.3, p[2]]; })(), 10); }
     }
   } catch (err) { log('onemain-panels', err); }
+  yield;
 
   // ------------------------------------------------ M2 on Neil: nine-storey tower on Church, five-storey wing at the corner
   {
@@ -237,6 +240,7 @@ export function build(kit) {
       });
     }
   }
+  yield;
 
   // ------------------------------------------------ the former News-Gazette (15 Main): dark granite, ribbon windows
   const ng = blk('w144003021', {
@@ -254,6 +258,7 @@ export function build(kit) {
     if (em) { const fr = em.fr; F.fbox(S('#2d2622'), fr, em.L * 0.3 - 1.4, em.L * 0.3 + 1.4, 0, 3.0, -0.05, 0.25); F.fq(GL, fr, em.L * 0.3 - 1.1, em.L * 0.3 + 1.1, 0.1, 2.6, -0.06); }
     for (const [x, z] of [[-1262.5, -1186], [-1259.5, -1184]]) if (T.bldDist(x, z) > 0.8 && T.roadDist(x, z, 0, 2) > 1) { F.cyl(S('#8e9296'), 0.07, 0.11, 13, x, 0, z, 8); F.sphere(S('#c9a54a'), 0.14, x, 13.1, z, 8, 5); kit.collideCircle(x, z, 0.15, 13); }
   } catch (err) { log('ng-detail', err); }
+  yield;
 
   // ------------------------------------------------ the Orpheum (Rapp & Rapp, 1914)
   // Its front faces west, across the lot to Neil Street: buff rusticated corner pilasters, a cream stone frame round three
@@ -365,6 +370,7 @@ export function build(kit) {
       }
     }
   } catch (err) { log('orpheum-front', err); }
+  yield;
 
   // ------------------------------------------------ Main Street's 1880s row
   const kuhn = blk('w1548485439', {   // Jos. Kuhn & Co.: four storeys of brick piers, big windows, grey name band, green striped awning
@@ -391,25 +397,31 @@ export function build(kit) {
       F.quad(S('#2f5a3a'), fr.P(L - 0.4, y, -0.24), fr.P(L - 0.4, y - 0.3, -0.24), fr.P(L - 0.4, y - drop - 0.32, -out), fr.P(L - 0.4, y - drop, -out), fr.d);
     }
   } catch (err) { log('kuhn', err); }
+  yield;
   blk('w1548485440', {   // Jupiter's: three storeys of red brick, corbelled cornice, the red front
     H: 12.4, gf: 4.4, fh: 3.6, bay: 4.4, par: 0.9, wall: B('#8a3b2b'), rev: P.ls, win: { w: 1.7, h: 2.5, sill: 0.6 }, cell: () => 'wide', transom: true,
     board: () => S('#8f1e22'), awn: () => S('#9d1f22'), cornice: { p: B('#7a3527'), out: 0.4, h: 0.6, brk: 0.7 },
   });
+  yield;
   blk('w1548485441', {   // Gold Rush: cream brick with pilasters, cornice, green band and a red awning
     H: 12.4, gf: 4.4, fh: 3.6, bay: 2.9, par: 0.9, wall: B('#cdc6b4'), rev: S('#e6e0d0'), win: { w: 1.25, h: 2.2, sill: 0.8 }, cell: () => 'tall',
     board: () => S('#2f5a3d'), awn: () => S('#a3262a'), cornice: { p: S('#e6dfcd'), out: 0.45, h: 0.6, brk: 0.8 },
     fins: (e) => (facing(e, 16) < 15 ? S('#e8e1cf') : null), finY0: 4.4,
   });
+  yield;
   blk('w613809519', {   // Fire Doll Studio: two storeys of brick
     H: 8.4, gf: 4.0, fh: 3.4, bay: 3.0, par: 0.7, wall: B('#7c4a38'), rev: P.ls, win: { w: 1.3, h: 1.9, sill: 0.8 }, cell: () => 'tall',
     cornice: { p: B('#6b3e2e'), out: 0.3, h: 0.4, brk: 0.9 },
   });
+  yield;
   blk('w613809518', {   // The Venue: two storeys, painted brick, a venue board
     H: 9.0, gf: 4.4, fh: 3.6, bay: 3.6, par: 0.8, wall: S('#3d3f43'), rev: S('#2a2b2e'), win: { w: 1.6, h: 1.8, sill: 0.9 }, board: () => S('#1a1a1c'), awn: null,
   });
+  yield;
   blk('w1548485438', {   // Mad Goat Coffee: a one-storey brick front
     H: 5.6, gf: 4.4, par: 0.9, wall: B('#9a5a40'), rev: P.ls, board: () => S('#e9e4d8'), awn: () => S('#2d4a35'),
   });
+  yield;
 
   // ------------------------------------------------ Springer Cultural Center (the old post office)
   // a rusticated limestone basement, a brick main storey with tall stone-framed windows (round-arched with keystones on
@@ -476,6 +488,7 @@ export function build(kit) {
       }
     }
   } catch (err) { log('springer', err); }
+  yield;
 
   // ------------------------------------------------ First United Methodist: grey rock-faced Gothic stone
   // rough-faced grey limestone (the rock bucket) laid in courses, dressed-stone sills, lintels, mullions and string
@@ -630,6 +643,7 @@ export function build(kit) {
       }
     }
   }
+  yield;
 
   // the notch between the sanctuary and the education wing: a rock-faced stair tower against the sanctuary (a pointed
   // doorway on Church, lancets, string courses), then the glass vestibule with dark bronze frames and mullions under
@@ -686,14 +700,18 @@ export function build(kit) {
     T.keepOut(...(() => { const pp = fr.P(cu, 0, -3); return [pp[0], pp[2]]; })(), 3);
     T.dq(...[fr.P(-0.5, 0, 0), fr.P(L + 0.5, 0, 0), fr.P(L + 0.5, 0, -4), fr.P(-0.5, 0, -4)].map(pp => [pp[0], pp[2]]), '#c6c1b6', 0.04);
   } catch (err) { log('umc-vestibule', err); }
+  yield;
 
   // ------------------------------------------------ First Mid Bank, the Church Street strip
   blk('w613815104', {
     H: 9.4, gf: 4.4, fh: 3.8, bay: 3.2, par: 0.9, wall: B('#b38d68'), rev: S('#2a2c2f'), copeP: S('#d7cdb8'), win: { w: 2.2, h: 1.9, sill: 0.8 },
     board: () => S('#1d3b6a'), awn: null, retail: (e) => e.nz > 0.9,
   });
+  yield;
   blk('w284559548', { H: 5.6, gf: 4.6, par: 1.0, wall: B('#86503d'), rev: P.ls, copeP: P.lsDk, retail: (e) => facing(e, 8) < 7, cornice: { p: B('#6e3d30'), out: 0.25, h: 0.35, brk: 0 } });
+  yield;
   blk('w911416467', { H: 13.4, gf: 4.4, fh: 3.6, bay: 3.2, par: 0.9, wall: B('#9a5c42'), rev: P.ls, win: { w: 1.3, h: 2.0, sill: 0.8 }, cell: () => 'tall', cornice: { p: P.ls, out: 0.4, h: 0.5, brk: 0.9 } });
+  yield;
 
   // ------------------------------------------------ the Hill Street parking deck
   const deckCars = [];
@@ -745,12 +763,14 @@ export function build(kit) {
       for (let k = 0; k < 4; k++) { const x = bb.x0 + 12 + k * (bb.x1 - bb.x0 - 24) / 3, z = (bb.z0 + bb.z1) / 2; if (X.inside(ring, x, z)) { F.cyl(S('#3a3c3f'), 0.08, 0.1, 7, x, top - 1.05, z, 6); F.boxr(S('#3a3c3f'), x, z, 1.4, 0.35, top + 5.9, top + 6.1); F.boxr(E('#f8f1dd'), x, z, 1.2, 0.3, top + 5.86, top + 5.9); } }
     } catch (err) { log(id, err); }
   }
+  yield;
 
   // ------------------------------------------------ the Organ Loft and its half-timbered neighbour (Hill Street)
   blk('w332303642', {
     H: 13.4, gf: 3.6, fh: 3.1, bay: 3.0, par: 0.8, wall: B('#8c4434'), rev: P.ls, win: { w: 1.2, h: 1.7, sill: 0.85 },
     cell: (e, k, f, nf) => 'win', awn: () => S('#2b5a3e'), board: () => S('#2b5a3e'), cornice: { p: B('#6e3328'), out: 0.25, h: 0.45, brk: 0.5 },
   });
+  yield;
   {
     const f = fp('w332303642');
     if (f) try {
@@ -765,40 +785,55 @@ export function build(kit) {
       }
     } catch (err) { log('organ-loft', err); }
   }
+  yield;
   blk('w332303829', {
     H: 10.3, gf: 3.4, fh: 3.0, bay: 3.0, par: 0.6, wallP: (e, k, f) => (f === 0 ? B('#7c3e30') : S('#ece4d2')), rev: P.white, win: { w: 1.1, h: 1.5, sill: 0.85 },
     fins: (e) => (facing(e, 30) < 30 ? S('#4a3426') : null), finY0: 3.4, bands: (e, f) => (f >= 1 ? S('#4a3426') : null), copeP: S('#4a3426'),
   });
+  yield;
 
   // ------------------------------------------------ Washington Square (108 W Washington): brick slab, white window stacks
   blk('w332304370', {
     H: 19.6, gf: 3.4, fh: 2.95, bay: 3.2, par: 0.7, wallP: (e, k, f, nf) => ((k % 3 === 1 && e.L > 20 && f > 0) ? P.white : B('#8e4433')), rev: P.white,
     win: { w: 1.9, h: 1.4, sill: 0.8 }, copeP: P.lsDk, lobby: { bays: 1 }, front: [0, 1], pent: { w: 6, d: 4, h: 3, p: B('#8e4433') },
   });
+  yield;
 
   // ------------------------------------------------ the Fremont row (east of the Neil lot)
   blk('w613881371', {   // Smith Burger, Collective Pour, Allure: white-painted brick with a stepped parapet
     H: 11.8, gf: 4.4, fh: 3.4, bay: 3.6, par: 1.0, wall: S('#e9e5da'), rev: S('#cfcabe'), win: { w: 1.2, h: 1.9, sill: 0.9 }, copeP: S('#d9d4c8'),
     board: () => S('#23262a'), awn: () => S('#2f5a3a'),
   });
+  yield;
   {
     const f = fp('w613881371');
     if (f) try { const es = X.edgesOf(F.wind(f.outer), false); for (const e of es) if (e.L > 18 && e.L < 30) { const fr = e.fr; F.fbox(S('#e9e5da'), fr, e.L * 0.3, e.L * 0.7, 11.8, 13.0, 0, 0.3); F.fbox(S('#e9e5da'), fr, e.L * 0.4, e.L * 0.6, 13.0, 13.7, 0, 0.3); } } catch (err) { log('fremont-parapet', err); }
   }
+  yield;
   blk('w613881369', { H: 12.4, gf: 4.4, fh: 3.6, bay: 3.4, par: 0.9, wall: B('#8a3f30'), rev: P.ls, win: { w: 1.3, h: 2.0, sill: 0.8 }, cell: () => 'tall', cornice: { p: B('#6e3328'), out: 0.3, h: 0.45, brk: 0.8 } });
+  yield;
   blk('w613881368', { H: 11.6, gf: 4.2, fh: 3.4, bay: 3.4, par: 0.9, wall: B('#9a6248'), rev: P.ls, win: { w: 1.3, h: 1.9, sill: 0.8 }, cell: () => 'tall', retail: (e) => facing(e, 6) < 5 });
+  yield;
   blk('w613881367', { H: 13.6, gf: 4.6, fh: 3.8, bay: 3.8, par: 0.9, wall: B('#6e3d36'), rev: P.ls, win: { w: 1.5, h: 2.1, sill: 0.8 }, board: () => S('#141416'), awn: null, cornice: { p: P.ls, out: 0.35, h: 0.5, brk: 0, all: true } });
+  yield;
 
   // ------------------------------------------------ the Neil 400 block and its neighbours
   const zigzag = (info, p) => { if (!info) return; for (const e of info.edges) { if (e.inner || facing(e, 10) > 9) continue; const fr = e.fr, y = info.wallTop - 0.9; for (let u = 0.3; u < e.L - 0.6; u += 0.6) { F.tri(p, fr.P(u, y, -0.04), fr.P(u + 0.6, y, -0.04), fr.P(u + 0.3, y + 0.35, -0.04), fr.n); F.tri(p, fr.P(u + 0.3, y + 0.35, -0.04), fr.P(u + 0.6, y, -0.04), fr.P(u + 0.9, y + 0.35, -0.04), fr.n); } F.fbox(p, fr, 0, e.L, y + 0.35, y + 0.45, -0.06, 0); } };
   zigzag(blk('w1548483550', { H: 8.2, gf: 4.0, fh: 3.4, bay: 2.8, par: 0.9, wall: B('#7c3a2c'), rev: P.white, win: { w: 1.0, h: 1.7, sill: 0.8 }, board: () => S('#e9e4d8'), awn: null, shopFrame: S('#4a4f55') }), B('#6a3125'));
+  yield;
   zigzag(blk('w332304369', { H: 8.2, gf: 4.0, fh: 3.4, bay: 2.8, par: 0.9, wall: B('#8a4434'), rev: P.white, win: { w: 1.0, h: 1.7, sill: 0.8 }, board: () => S('#1f3a2b'), awn: () => S('#1f3a2b') }), B('#743628'));
+  yield;
   blk('w614479527', { H: 10.6, gf: 4.2, fh: 3.3, bay: 3.0, par: 0.8, wall: B('#a2563c'), rev: P.ls, win: { w: 1.2, h: 1.8, sill: 0.8 }, cell: () => 'tall', board: () => S('#1b1d20'), cornice: { p: P.ls, out: 0.35, h: 0.45, brk: 0.8 } });
+  yield;
   blk('w614479526', { H: 11.8, gf: 4.2, fh: 3.4, bay: 3.2, par: 0.8, wall: B('#7c4a38'), rev: P.ls, win: { w: 1.3, h: 1.8, sill: 0.8 }, cell: () => 'tall', retail: (e) => e.nx > 0.9, cornice: { p: B('#6b3e2e'), out: 0.35, h: 0.45, brk: 0.9 } });
+  yield;
   blk('w614479503', { H: 5.4, gf: 4.4, par: 0.9, wall: S('#d7d1c3'), rev: S('#2a2c2f'), retail: (e) => facing(e, 8) < 7, copeP: S('#b9b2a2') });
+  yield;
   blk('w284559544', { H: 8.6, gf: 4.0, fh: 3.4, bay: 3.2, par: 0.8, wall: B('#93412f'), rev: P.ls, win: { w: 1.2, h: 1.7, sill: 0.8 }, retail: (e) => e.nx < -0.9 });
+  yield;
   house('w332304427', { wall: S('#cfc9bb'), roof: P.shingle, eave: 5.8 });
   house('w332304172', { wall: S('#b9c0c4'), roof: P.slate });
+  yield;
 
   // ------------------------------------------------ 500 N Market and the blocks east of Walnut
   blk('w613881397', {
@@ -806,68 +841,93 @@ export function build(kit) {
     win: { w: 1.7, h: 1.8, sill: 0.8 }, cell: (e, k, f) => (k % 4 === 3 && facing(e, 30) < 30 ? 'door' : 'win'), rail: S('#26282b'), balcD: 1.1, copeP: S('#c9c6bf'),
     bands: (e, f) => (f === 1 ? S('#c9c6bf') : null), shopFrame: S('#1d1f22'),
   });
+  yield;
   blk('w284559537', {   // Rogers Supply: a long low tan-block warehouse with its showroom on Walnut
     H: 7.2, gf: 7.2, par: 0.6, bay: 6, wall: S('#cdbf9f'), rev: S('#2b2d30'), win: { w: 3.2, h: 2.0, sill: 1.0 }, copeP: S('#8d4a2f'),
     cell: (e) => (facing(e, 8) < 7 ? 'wide' : 'solid'), board: () => S('#8d2a22'), awn: null, rtu: 2,
     bands: () => null,
   });
+  yield;
   {
     const f = fp('w284559537');
     if (f) try { const es = X.edgesOf(F.wind(f.outer), false); for (const e of es) if (e.nz < -0.9 && e.L > 40) { const fr = e.fr; for (let u = 6; u < e.L - 5; u += 7) { F.fq(S('#9ea3a6'), fr, u - 1.6, u + 1.6, 0.05, 3.8, -0.03); for (let y = 0.5; y < 3.8; y += 0.5) F.fq(S('#7e8386'), fr, u - 1.6, u + 1.6, y, y + 0.05, -0.04); F.fbox(S('#2a2b2c'), fr, u - 1.8, u + 1.8, 0, 1.2, -0.5, 0.02); } F.fbox(S('#8d4a2f'), fr, 0, e.L, 5.6, 6.4, -0.05, 0.02); X.text(S('#f1ece0'), fr, 'ROGERS SUPPLY', e.L / 2, 5.75, 0.55, 0.55, -0.07); } } catch (err) { log('rogers', err); }
   }
+  yield;
   blk('w284559538', { H: 13.2, gf: 4.6, fh: 4.3, bay: 4.0, par: 0.9, wall: B('#8a5a44'), rev: P.ls, win: { w: 2.2, h: 2.4, sill: 0.9 }, cell: () => 'pair', board: () => S('#33302c'), awn: null, cornice: { p: B('#6e4534'), out: 0.3, h: 0.4, brk: 0 } });
+  yield;
   blk('w284559540', { H: 8.8, gf: 4.2, fh: 3.6, bay: 3.2, par: 0.8, wall: B('#7c4a38'), rev: P.ls, win: { w: 1.3, h: 1.8, sill: 0.8 }, cell: () => 'tall', cornice: { p: P.ls, out: 0.3, h: 0.4, brk: 0.8 } });
+  yield;
   blk('w284559539', { H: 11.8, gf: 4.0, fh: 3.6, bay: 4.0, par: 0.8, wall: B('#9a6248'), rev: P.ls, win: { w: 2.4, h: 2.0, sill: 0.9 }, cell: () => 'pair' });
+  yield;
   blk('w1549107189', { H: 8.8, gf: 4.0, fh: 3.4, bay: 3.2, par: 0.7, wall: S('#c9bfa8'), rev: P.white, win: { w: 1.4, h: 1.6, sill: 0.9 } });
+  yield;
   blk('w613881396', {   // Signarama: a one-storey metal-clad shop
     H: 5.6, gf: 5.6, par: 0.5, bay: 4, wall: S('#b9bec2'), rev: S('#2b2d30'), cell: (e) => (facing(e, 8) < 7 ? 'wide' : 'solid'), win: { w: 2.6, h: 1.8, sill: 0.9 },
     copeP: S('#1f3f72'), board: () => S('#1f3f72'), awn: null, rtu: 3,
   });
+  yield;
   blk('w332304490', {   // Trudo Auto Repair: block garage with overhead doors
     H: 5.2, gf: 5.2, par: 0.5, bay: 4, wall: S('#e2dcc9'), rev: S('#2b2d30'), cell: () => 'solid', copeP: S('#8d2a22'), board: () => S('#8d2a22'), awn: null,
   });
+  yield;
   {
     const f = fp('w332304490');
     if (f) try { const es = X.edgesOf(F.wind(f.outer), false); for (const e of es) if (e.nx > 0.9 && e.L > 15) { const fr = e.fr; for (const u of [4, 8.5]) { F.fq(S('#c9ccce'), fr, u - 1.7, u + 1.7, 0.02, 3.6, -0.03); for (let y = 0.6; y < 3.6; y += 0.6) F.fq(S('#a7abae'), fr, u - 1.7, u + 1.7, y, y + 0.05, -0.04); } } } catch (err) { log('trudo', err); }
   }
+  yield;
   blk('w613881398', { H: 7.4, gf: 3.2, fh: 3.0, bay: 3.2, par: 0.6, wallP: (e, k, f) => (f === 0 ? B('#86503d') : S('#8e9ea8')), rev: P.white, win: { w: 1.3, h: 1.4, sill: 0.85 }, lobby: { bays: 1 }, front: [1, 0], copeP: P.white });
+  yield;
   blk('w1549091485', { H: 7.0, gf: 3.2, fh: 3.0, bay: 3.0, par: 0.6, wallP: (e, k, f) => (f === 0 ? B('#86503d') : S('#cdbf9f')), rev: P.white, win: { w: 1.2, h: 1.4, sill: 0.85 }, copeP: P.white });
+  yield;
 
   // ------------------------------------------------ warehouses and houses south of Washington, east of Walnut
   blk('w284559536', { H: 12.0, gf: 4.4, fh: 3.8, bay: 4.2, par: 0.8, wall: B('#86503d'), rev: P.ls, win: { w: 2.0, h: 2.2, sill: 1.0 }, cell: (e, k) => (k % 3 === 1 ? 'solid' : 'win'), cornice: { p: B('#6b3e2e'), out: 0.25, h: 0.35, brk: 0 } });
+  yield;
   blk('w284559534', { H: 12.0, gf: 4.4, fh: 3.8, bay: 4.2, par: 0.8, wall: B('#9a6248'), rev: P.ls, win: { w: 2.0, h: 2.2, sill: 1.0 } });
+  yield;
   blk('w284559535', { H: 11.2, gf: 4.2, fh: 3.5, bay: 3.8, par: 0.8, wall: B('#7c4a38'), rev: P.ls, win: { w: 1.6, h: 2.0, sill: 0.9 }, cell: () => 'tall' });
+  yield;
   blk('w376569021', {   // Black Dog: the old brick depot
     H: 9.8, gf: 4.6, fh: 4.2, bay: 3.6, par: 0.6, wall: B('#8c4434'), rev: P.ls, win: { w: 1.3, h: 2.4, sill: 0.9 }, cell: () => 'tall', copeP: P.ls,
     board: () => S('#1b1d20'), awn: () => S('#1b1d20'), bands: (e, f) => (f === 1 ? P.ls : null),
   });
+  yield;
   house('w284559545', { wall: S('#d7d0bd'), roof: P.shingle });
   house('w620916018', { wall: S('#e6e2d8'), roof: P.shingle });
+  yield;
   house('w620916019', { wall: S('#9fb0a3'), roof: P.shingleBr });
   house('w620916020', { wall: S('#e6e2d8') });
+  yield;
 
   // ------------------------------------------------ west of Randolph: walk-ups, the school, houses and garages
   blk('w614481838', { H: 13.0, gf: 3.6, fh: 3.0, bay: 3.2, par: 0.7, wall: B('#a2563c'), rev: P.white, win: { w: 1.5, h: 1.5, sill: 0.85 }, lobby: { bays: 1 }, front: [1, 0], copeP: P.lsDk });
   blk('w332304312', { H: 5.2, gf: 5.2, par: 0.6, bay: 3.6, wall: B('#b38d68'), rev: S('#2b2d30'), win: { w: 2.2, h: 1.6, sill: 0.9 }, lobby: { bays: 1 }, front: [0, 1], copeP: S('#7c4a38') });
+  yield;
   blk('w614481846', { H: 11.6, gf: 3.4, fh: 3.0, bay: 3.0, par: 0.6, wall: B('#86503d'), rev: P.white, win: { w: 1.2, h: 1.5, sill: 0.85 }, lobby: { bays: 1 }, front: [-1, 0] });
   blk('w614481844', { H: 11.8, gf: 3.4, fh: 3.0, bay: 3.0, par: 0.6, wall: B('#c6ab86'), rev: P.white, win: { w: 1.2, h: 1.5, sill: 0.85 }, lobby: { bays: 1 }, front: [-1, 0] });
+  yield;
   blk('w613892709', { H: 9.6, gf: 3.2, fh: 3.0, bay: 3.0, par: 0.6, wall: B('#93412f'), rev: P.white, win: { w: 1.2, h: 1.5, sill: 0.85 }, lobby: { bays: 1 }, front: [-1, 0] });
   blk('w613892710', { H: 9.6, gf: 3.2, fh: 3.0, bay: 3.0, par: 0.6, wall: B('#b38d68'), rev: P.white, win: { w: 1.2, h: 1.5, sill: 0.85 }, lobby: { bays: 1 }, front: [-1, 0] });
+  yield;
   blk('w850381883', { H: 9.8, gf: 3.2, fh: 3.0, bay: 3.0, par: 0.6, wallP: (e, k, f) => (f === 0 ? B('#7c4a38') : S('#d8cfb9')), rev: P.white, win: { w: 1.2, h: 1.4, sill: 0.85 }, lobby: { bays: 1 }, front: [0, 1] });
   blk('w850381885', { H: 10.4, gf: 3.2, fh: 3.0, bay: 3.0, par: 0.6, wall: B('#8c4434'), rev: P.white, win: { w: 1.2, h: 1.4, sill: 0.85 }, lobby: { bays: 1 }, front: [0, 1] });
+  yield;
   house('w849916672', { wall: S('#cfc6b0'), roof: P.shingleBr, eave: 6.0 });
   house('w614481845', { wall: S('#e6e2d8'), roof: P.shingle, eave: 6.0 });
+  yield;
   const HOUSE = [['w850381886', '#e3ded2', 0], ['w850381887', '#b9c0c4', 1], ['w850381888', '#d9cfae', 0], ['w850381889', '#8f9e8c', 1], ['w1550710808', '#e6e2d8', 0], ['w1550710810', '#c7b8a0', 1],
     ['w614481841', '#a7b3bd', 0], ['w614481843', '#e3ded2', 1], ['w614481839', '#d4c49e', 0], ['w614481840', '#b5a48e', 1], ['w614479500', '#e6e2d8', 0], ['w614479501', '#9eaab0', 1]];
   HOUSE.forEach(([id, c, k], i) => house(id, { wall: S(c), roof: i % 3 === 0 ? P.shingleBr : P.shingle, hip: i % 4 === 3, cross: !!k && i % 2 === 1, porchGable: i % 3 === 1 }));
+  yield;
   for (const id of ['w614481842', 'w614481855', 'w614481854', 'w614479515', 'w614479502', 'w1550433546']) house(id, { wall: S(['#e6e2d8', '#cfc6b0', '#b9c0c4'][Math.floor(H(id.length, parseInt(id.slice(-4), 10)) * 3)]) });
+  yield;
 
   // ---------------------------------------------------------------- shop doors still without a storefront (safety net)
   // (every door belongs to a building drawn above; nothing to do here unless one failed)
 
   // =================================================================================================== streets
-  if (!(SKIP && SKIP.has('streets'))) try { streets(); } catch (err) { log('streets', err); }
-  function streets() {
+  if (!(SKIP && SKIP.has('streets'))) try { yield* streets(); } catch (err) { log('streets', err); }
+  function* streets() {
     const COMMERCIAL = new Set(['North Neil Street', 'Main Street', 'West Church Street', 'East Washington Street', 'West Washington Street', 'North Walnut Street', 'West Hill Street', 'North Market Street', 'North Randolph Street']);
     const CONC = '#bdb8ad', CONC2 = '#b3ae a3'.replace(' ', ''), BRICK = '#8b4a3a', JOINT = '#a39e94', GRATE = '#2c2d2e';
     const spotsTaken = [];
@@ -883,6 +943,7 @@ export function build(kit) {
     for (const K of T.kerbs) {
       if (SKIP && SKIP.has('kerb')) break;
       if (!COMMERCIAL.has(K.name)) continue;
+      yield;
       for (let i = 0; i + 1 < K.pts.length; i += 2) {
         const A = K.pts[i], Bp = K.pts[i + 1];
         const L = Math.hypot(Bp.x - A.x, Bp.z - A.z); if (L < 1) continue;
@@ -911,10 +972,12 @@ export function build(kit) {
         }
       }
     }
+    yield;
     void CONC2;
     // tree grates round the map's street trees that stand in the paved band
     for (const [x, z] of T.mapTrees) {
       if (!core(x, z)) continue;
+      yield;
       let K = null, best = 99;
       for (const k of T.kerbs) { if (!COMMERCIAL.has(k.name)) continue; for (let i = 0; i + 1 < k.pts.length; i += 2) { const a = k.pts[i], b = k.pts[i + 1]; const d = segDist(x, z, [a.x, a.z], [b.x, b.z]); if (d < best) { best = d; K = a; } } }
       if (!K || best > 2.6) continue;
@@ -934,6 +997,7 @@ export function build(kit) {
       }
       take(x, z, 1.0);
     }
+    yield;
 
     // ---------------------------------------------------------------- street furniture along the core walks
     // benches, bins, post-and-ring racks and planters, in the brick band, clear of trees, StreetLife's furniture,
@@ -959,6 +1023,7 @@ export function build(kit) {
         }
       }
     }
+    yield;
 
     // ---------------------------------------------------------------- sidewalk cafes (the shops StreetLife no longer dresses)
     let nCafe = 0;
@@ -980,6 +1045,7 @@ export function build(kit) {
         if (H(d.name.length, 77) < 0.6) { const p = fr.P(d.u + 1.6, 0, -1.9); if (mine(p[0], p[2]) && T.roadDist(p[0], p[2], 0, 2) > 0.8 && free(p[0], p[2], 0.4)) { T.aframe(p[0], p[2], Math.atan2(fr.d[2], fr.d[0])); take(p[0], p[2], 0.5); } }
       }
     }
+    yield;
 
     // ---------------------------------------------------------------- surface lots: stalls, wheel stops, cars, pay stations
     const lots = [];
@@ -990,6 +1056,7 @@ export function build(kit) {
       if (!mine(cx, cz, 2) || ring.length < 3) continue;
       lots.push({ ring, cx, cz });
     }
+    yield;
     const stallOk = (pts) => pts.every(([x, z]) => T.roadDist(x, z, 0, 1) > 4.6 && T.bldDist(x, z) > 1.5 && mine(x, z, 0.5) && !doorPts.some(([a, b]) => Math.hypot(a - x, b - z) < 6.5) && !orpFore.some(r => X.inside(r, x, z)));
     const doorPts = []; for (const ds of doorsOf.values()) for (const d of ds) doorPts.push([d.x, d.z]);
     // the map's service roads near the area, once
@@ -999,6 +1066,7 @@ export function build(kit) {
       const fl = r[2]; const hw = r[1] / 20;
       for (let i = 0; i + 3 < fl.length; i += 2) { const ax = fl[i] / 10, az = fl[i + 1] / 10, bx = fl[i + 2] / 10, bz = fl[i + 3] / 10; if (T.inBox(ax, az, 30) || T.inBox(bx, bz, 30)) service.push([ax, az, bx, bz, hw]); }
     }
+    yield;
     let nStall = 0;
     for (const lot of lots) {
       if (SKIP && SKIP.has('lots')) break;
@@ -1032,6 +1100,7 @@ export function build(kit) {
             if (H(Math.round(cx * 7), Math.round(cz * 3), 5) < 0.27) carSpots.push({ x: cx - nx * side * 0.25, y: 0, z: cz - nz * side * 0.25, ang: Math.atan2(nz * side, nx * side) });
           }
         }
+        yield;
       }
       // a pay station by the lot mouth (the stall nearest a street)
       if (placed.length > 8) {
@@ -1044,6 +1113,7 @@ export function build(kit) {
           }
         }
       }
+      yield;
     }
 
     // ---------------------------------------------------------------- the Neil Street lot frontage: black iron fence and hedge
@@ -1057,6 +1127,7 @@ export function build(kit) {
         for (let s = 0.8; s < 6; s += 1.6) kit.shrub(fx - 0.9, 0, a[1] + s, 0.95, 1.3, [0.82, 0.92, 0.8]);
       }
     }
+    yield;
 
     // ---------------------------------------------------------------- the Downtown Plaza between Neil and One Main
     {
@@ -1080,6 +1151,7 @@ export function build(kit) {
       for (const [x, z, a] of [[-1372, -1246, Math.PI / 2], [-1372, -1232, Math.PI / 2], [-1360, -1214, 0], [-1347, -1236, Math.PI / 2]]) if (ok(x, z, 1.2)) { T.bench(x, z, a); take(x, z, 1.4); }
       for (const [x, z] of [[-1366, -1268], [-1379, -1216], [-1356, -1258]]) if (ok(x, z, 1.2)) { T.boxPlanter(x, z, 2.4, 1.2, 0, 0.6); for (const s of [-0.7, 0, 0.7]) kit.shrub(x + s, 0.6, z, 0.7, 0.8, [1.08, 1.05, 0.8]); take(x, z, 1.6); }
     }
+    yield;
 
     // ---------------------------------------------------------------- dumpsters by the alley backs of the commercial blocks
     let nD = 0;
@@ -1098,16 +1170,20 @@ export function build(kit) {
 
   // =================================================================================================== output
   const emis = X.finishEmis();
+  yield;
   const rockBk = F.BK.rock; delete F.BK.rock;
-  const group = F.finish();
+  const group = yield* F.finishSteps();
+  yield;
   {
     const gs = rockBk.g.slice();
     for (const [c, T2] of rockBk.t) { if (!T2.length) continue; const g = new kit.THREE.BufferGeometry(); g.setAttribute("position", new kit.THREE.Float32BufferAttribute(T2, 3)); g.computeVertexNormals(); kit.tint(g, c); gs.push(g); }
     if (gs.length) group.add(kit.merge(gs, kit.material({ color: '#ffffff', kind: 7, rough: 0.9, vertexColors: true })));
   }
+  yield;
   group.name = 'downtown-north';
   if (emis) group.add(emis);
   const dec = T.finishDecals(); if (dec) group.add(dec);
+  yield;
   const cars = parkedCars(kit, carSpots.concat(deckCars), { seed: 1205 });
   if (cars) group.add(cars.mesh);
   group.userData.stats = T.stats;

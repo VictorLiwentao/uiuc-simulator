@@ -7,7 +7,8 @@
 // Built on facade-kit.js: everything goes into its four shared buckets (brick, stone, glass, roof).
 import { carGeometry } from './car-kit.js';
 
-export function makeParts(F, kit) {
+// (a generator: it pauses between its scans of the map, so the build that delegates to it can)
+export function* makeParts(F, kit) {
   const { P } = F;
   // remember the current site transform (facade-kit keeps it private) so helpers can restore it and turn local normals
   if (!F.siteS) { const site0 = F.site; let SITE = { ox: 0, oz: 0, phi: 0 }; F.site = (ox, oz, phi = 0) => { SITE = { ox, oz, phi }; return site0(ox, oz, phi); }; F.siteS = () => SITE; }
@@ -50,6 +51,7 @@ export function makeParts(F, kit) {
       for (let a = i0; a <= i1; a++) for (let b = j0; b <= j1; b++) { const k = key(a, b); let L = sgrid.get(k); if (!L) sgrid.set(k, L = []); L.push(s); }
     }
   }
+  yield;
   const segD = (x, z, s) => {
     const [ax, az, bx, bz] = s, dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz;
     const t = L2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)) : 0;
@@ -77,6 +79,7 @@ export function makeParts(F, kit) {
     const w = an === 'garage' || /park|garage|deck/i.test(nm) ? 0 : an === 'house' ? 0.25 : /apartments|commercial|industrial|farm|church/.test(an) ? 0.5 : 1;
     blds.push({ r, x0, x1, z0, z1, w });
   }
+  yield;
   const pip = (x, z, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
   const edgeD = (x, z, r) => { let d = 1e9; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; d = Math.min(d, segD(x, z, [a[0], a[1], b[0], b[1]])); } return d; };
   const bldDist = (x, z, pad = 6) => {
@@ -95,9 +98,11 @@ export function makeParts(F, kit) {
     for (let i = 0; i < f.length; i += 2) { const x = f[i] / 10, z = f[i + 1] / 10; r.push([x, z]); if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
     if (BOXES.some(B => !(x1 < B[0] - 40 || x0 > B[2] + 40 || z1 < B[1] - 40 || z0 > B[3] + 40))) lotRings.push({ r, x0, x1, z0, z1 });
   }
+  yield;
   const inParking = (x, z, m = 0) => lotRings.some(L => x > L.x0 - m && x < L.x1 + m && z > L.z0 - m && z < L.z1 + m && (pip(x, z, L.r) || edgeD(x, z, L.r) < m));
   const mapTrees = [];
   { const T = world.trees || []; for (let i = 0; i + 1 < T.length; i += 4) { const x = T[i] / 10, z = T[i + 1] / 10; if (inBox(x, z, 20)) mapTrees.push([x, z]); } }
+  yield;
   const placed = [];
   const treeGap = (x, z) => { let d = 99; for (const [a, b] of mapTrees) { const q = Math.hypot(a - x, b - z); if (q < d) d = q; } for (const [a, b] of placed) { const q = Math.hypot(a - x, b - z); if (q < d) d = q; } return d; };
   const G = { roadDist, bldDist, treeGap, C, nTree: 0, nShrub: 0 };
@@ -713,7 +718,8 @@ export function makeParts(F, kit) {
   // (the third box: the lots between the Illinois Street halls and Lincoln Avenue, and at Lincoln and Oregon)
   const TRUE = [[150, -1000, 560, 1000], [-680, -1000, -500, 330], [560, -360, 670, 40]];
   // fillAt: [[x0, z0, x1, z1, f0, f1]] a busier fill range for big lots whose centre is in the box
-  G.autoLots = (cars, { skip = [], seed = 3, maxCars = 700, trees = 40, lotBoxes = TRUE, smallFill = 0.28, bigFill = [0.12, 0.15], fillAt = [] } = {}) => {
+  // (a generator: it pauses between lots and rows, so the page is handed back while it works)
+  G.autoLots = function* (cars, { skip = [], seed = 3, maxCars = 700, trees = 40, lotBoxes = TRUE, smallFill = 0.28, bigFill = [0.12, 0.15], fillAt = [] } = {}) {
     const S0 = F.siteS(); F.site(0, 0, 0);
     let hs = seed * 7919 + 13; const rnd = () => { hs = (hs * 9301 + 49297) % 233280; return hs / 233280; };
     const SW = 2.7, SD = 5.4;
@@ -735,6 +741,7 @@ export function makeParts(F, kit) {
       const A = Math.abs(F.area(ring));
       if (A < 150 || !lotBoxes.some(B => cx > B[0] && cx < B[2] && cz > B[1] && cz < B[3])) continue;
       if (skip.some(([sx, sz]) => pip(sx, sz, ring) || Math.hypot(sx - cx, sz - cz) < 12)) continue;
+      yield;
       const inLot = (x, z, m) => pip(x, z, ring) && edgeD(x, z, ring) >= m && !holes.some(hh => pip(x, z, hh) || edgeD(x, z, hh) < m);
       // the service aisles through this lot
       const ais = [];
@@ -743,6 +750,7 @@ export function makeParts(F, kit) {
         let hit = false; for (let t = 0; t <= 1.001 && !hit; t += 0.125) { const x = g[0] + (g[2] - g[0]) * t, z = g[1] + (g[3] - g[1]) * t; if (pip(x, z, ring)) hit = true; }
         if (hit) ais.push(g);
       }
+      yield;
       const aisleClear = (x, z, self) => ais.every(g => (segD(x, z, g) - g[4]) > (g === self ? -0.05 : 0.35));
       // the lot's entrances: aisle ends that meet a street
       const ent = []; for (const g of ais) for (const [ex, ez] of [[g[0], g[1]], [g[2], g[3]]]) if (roadDist(ex, ez, 0, 1) < 2.5) ent.push([ex, ez]);
@@ -772,6 +780,7 @@ export function makeParts(F, kit) {
           }
           if (row.length) rows.push(row);
         }
+        yield;
       }
       // a lot with no aisle of its own, along a service drive that runs just outside one edge (an alley along a strip
       // one stall deep): nose-in stalls off the drive, the stall's aisle end on the edge (or just clear of the drive),
@@ -802,6 +811,7 @@ export function makeParts(F, kit) {
           if (s1) row.push(s1); else close();
         }
         close();
+        yield;
       }
       // rows along the lot's edges, facing in, where an aisle's width of lot lies in front
       for (let i = 0; i < rr.length; i++) {
@@ -820,6 +830,7 @@ export function makeParts(F, kit) {
         if (row.length) rows.push(row);
       }
       if (!rows.length) continue;
+      yield;
       st.lots++;
       rows.sort((p, q) => q.length - p.length);
       let dumped = false, signed = false;
@@ -865,6 +876,7 @@ export function makeParts(F, kit) {
           const jit = row.alley ? (h => h - Math.floor(h))(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) : rnd();
           lotStalls.push({ x, z, ux, uz, wx, wz, sc: 0.6 * Math.min(bldDist(x, z), 40) + 0.4 * Math.min(roadDist(x, z, 0, 1), 60) + jit * 6 });
         });
+        yield;
       }
     }
     // cars. Apartment lots (up to 2500 m2): smallFill of the stalls, those nearest a building and the street first.
@@ -925,6 +937,7 @@ export function makeParts(F, kit) {
       const rest = L.st.filter(S => !S.used).map(S => [S.dE * 0.5 + rnd() * 60, S]).sort((a, b) => a[0] - b[0]);
       for (const [, S] of rest) { if (n >= q || st.cars >= maxCars) break; park(S); n++; }
       nBigSt += L.st.length; nBigCars += n;
+      yield;
     }
     st.fillSmall = smallFill; st.bigCars = nBigCars; st.fillBig = nBigSt ? +(nBigCars / nBigSt).toFixed(3) : 0;
     F.site(S0.ox, S0.oz, S0.phi);
@@ -938,7 +951,7 @@ export function makeParts(F, kit) {
 
   // parked cars baked into the stone bucket (no draw calls of their own): the light sedan and SUV above, paint per car
   // on the paintwork only, a collision box each (as car-kit's parkedCars does)
-  G.bakeCars = (spots, carGeometry = lowCarGeometry, seed = 57) => {
+  G.bakeCars = function* (spots, carGeometry = lowCarGeometry, seed = 57) {
     if (!spots.length) return 0;
     const THREE = F.THREE; let h = seed >>> 0; const r = () => { h = (h * 1664525 + 1013904223) >>> 0; return h / 4294967296; };
     const PAINT = ['#f2f2f0', '#1b1c1f', '#8d9196', '#c4c7cb', '#7a1d1d', '#1f3558', '#3c4a3a', '#d8d3c4', '#5a5f66', '#2d2f33', '#a33a1c', '#e8e6e0', '#4a3426', '#b9b2a0', '#26364a', '#6e2430'];
@@ -955,6 +968,7 @@ export function makeParts(F, kit) {
       g.deleteAttribute('aPaint');
       F.BK.stone.g.push(g);
       kit.collideBox(s.x, s.z, 4.6 * sc, 1.9, s.ang, (s.y || 0) + 1.5);
+      yield;
     }
     return spots.length;
   };

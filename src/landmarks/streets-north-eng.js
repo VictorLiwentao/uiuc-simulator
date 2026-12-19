@@ -28,7 +28,7 @@ import { parkedCars } from './car-kit.js';
 
 export const meta = { name: 'North engineering campus grounds', osm: [], detail: true };
 
-export function build(kit) {
+export function* build(kit) {
   const { THREE, world } = kit;
   const TAU = Math.PI * 2;
   const object = new THREE.Group(); object.name = 'streets-north-eng';
@@ -57,6 +57,7 @@ export function build(kit) {
   const pip = (x, z, ring) => { let ins = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, zi] = ring[i], [xj, zj] = ring[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) ins = !ins; } return ins; };
   const ringD = (x, z, ring) => { let d = 1e9; for (let i = 0; i < ring.length; i++) d = Math.min(d, segD(x, z, ring[i], ring[(i + 1) % ring.length])); return d; };
   const BLD = [];
+  yield;
   for (const b of world.b) {
     const f = b[0]; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (let k = 0; k < f.length; k += 2) { x0 = Math.min(x0, f[k] / 10); x1 = Math.max(x1, f[k] / 10); z0 = Math.min(z0, f[k + 1] / 10); z1 = Math.max(z1, f[k + 1] / 10); }
@@ -74,6 +75,7 @@ export function build(kit) {
   for (const k of Object.keys(world.props || {})) for (const p of world.props[k]) addPt(p[0] / 10, p[1] / 10, k === 'bench' ? 2.5 : 1.2);
   const S = world.street || {};
   const flatPts = (arr, n, r) => { if (arr) for (let i = 0; i + 1 < arr.length; i += n) addPt(arr[i] / 10, arr[i + 1] / 10, r); };
+  yield;
   flatPts(S.stops, 4, 0.8); flatPts(S.hydrants, 3, 0.9); flatPts(S.cans, 3, 0.9); flatPts(S.blades, 6, 0.8); flatPts(S.bus, 5, 4.2);
   // lamps.js candidate spots (acorn posts beside paths, cobra heads beside streets): avoid all of them
   {
@@ -356,6 +358,7 @@ export function build(kit) {
   ];
   const STALL_W = 2.7, STALL_D = 5.4;
   let lotIdx = 0;
+  yield;
   for (const L of LOTS) {
     const ring = findArea('parking', L.at[0], L.at[1]);
     if (!ring) { log.push('lot missing ' + L.at); continue; }
@@ -363,8 +366,10 @@ export function build(kit) {
     const inLot = (x, z, m) => pip(x, z, ring) && ringD(x, z, ring) >= m;
     // aisles: service roads (cls 2) crossing the lot, their ends inside the lot pushed out to its edge
     const aisles = [];
+    let nR = 0;
     for (const R of ROADS) {
       if (R.cls !== 2) continue;
+      if (++nR % 32 === 0) yield;
       let any = false;
       for (let k = 0; k + 1 < R.P.length && !any; k++) for (let t = 0; t <= 1; t += 0.1) { const x = R.P[k][0] + (R.P[k + 1][0] - R.P[k][0]) * t, z = R.P[k][1] + (R.P[k + 1][1] - R.P[k][1]) * t; if (pip(x, z, ring) || ringD(x, z, ring) < R.hw + 1.5) { any = true; break; } }
       if (!any) continue;
@@ -376,6 +381,7 @@ export function build(kit) {
         aisles.push({ a, b, dx, dz, hw: R.hw, L: Math.hypot(b[0] - a[0], b[1] - a[1]), R });
       }
     }
+    yield;
     aisles.sort((p, q) => q.L - p.L);
     // occupancy raster, 0.5 m
     const occ = new Set(), key = (x, z) => Math.round(x * 4) * 1000003 + Math.round(z * 4), ok_ = (x, z) => !occ.has(key(x, z)), mark = (x, z) => occ.add(key(x, z));
@@ -396,6 +402,7 @@ export function build(kit) {
         row.st.push(s);
       }
       if (row) rows.push(row);
+      yield;
     }
     // draw rows: lines, wheel stops, islands at the ends of long rows, accessible stalls, pay station, poles
     let firstIsland = true, isl = 0, adaLeft = 2, adaRow = true;
@@ -457,6 +464,7 @@ export function build(kit) {
         const s = sk / 10, [cx, cz] = P(s, (o0 + 0.35 + o1) / 2);
         flat('pave', cx, cz, o1 - o0 - 0.35, 0.1, ang, 0.036, C.paint);
       }
+      yield;
     }
     // planted medians between back-to-back rows of parallel aisles
     for (let i = 0; i < aisles.length; i++) for (let j = i + 1; j < aisles.length; j++) {
@@ -488,6 +496,7 @@ export function build(kit) {
         }
       }
     }
+    yield;
   }
 
   // ---------------------------------------------------------------- 2. lot entrance signs and the Beckman monument
@@ -563,6 +572,7 @@ export function build(kit) {
   }
   // ECEB south lawn, by the south doors, facing the walk
   terrace(-122.0, -103.0, -799.6, -790.2, 'brick', C.paver, C.concLt, [[-118.4, -796.6], [-113.0, -793.2], [-107.6, -796.6], [-113.0, -797.3], [-118.4, -792.9], [-107.6, -792.9]]);
+  yield;
   planter(-101.4, -797.8, { road: 0.2, bld: 0.8 });
   // ECEB's Wright Street forecourt: pavers from the sidewalk round the Diss-Connections planter to the south-west
   // doors, joining the terrace; benches face the sculpture from the east
@@ -626,6 +636,7 @@ export function build(kit) {
       }
     } else log.push('siebel oval not found');
   }
+  yield;
 
   // ---------------------------------------------------------------- 6. benches along every campus walk
   {
@@ -637,6 +648,7 @@ export function build(kit) {
     for (const R of walks) {
       let total = 0; for (let k = 0; k + 1 < R.P.length; k++) total += Math.hypot(R.P[k + 1][0] - R.P[k][0], R.P[k + 1][1] - R.P[k][1]);
       if (total < 18) continue;
+      yield;
       const sp = R.cls === 5 || R.cls === 3 ? 22 : 26;
       let acc = 0, next = 8 + hsh(R.i) * 8, side = hsh(R.i + 7) < 0.5 ? 1 : -1;
       for (let k = 0; k + 1 < R.P.length; k++) {
@@ -664,6 +676,7 @@ export function build(kit) {
       }
     }
   }
+  yield;
 
   // ---------------------------------------------------------------- 7. ornamental trees on the open lawns
   {
@@ -679,32 +692,34 @@ export function build(kit) {
   if (G.pave.length) {
     const m = kit.material({ color: '#fefefd', kind: 2, rough: 0.94, vertexColors: true });
     m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4;
-    const mesh = kit.merge(fin(G.pave), m, { shadow: false }); mesh.name = 'ne-pave'; object.add(mesh);
+    const mesh = yield* kit.mergeSteps(fin(G.pave), m, { shadow: false }); mesh.name = 'ne-pave'; object.add(mesh);
   }
   if (G.brick.length) {
     const m = kit.material({ color: '#fefefd', kind: 0, rough: 0.9, vertexColors: true });
     m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4;
-    const mesh = kit.merge(fin(G.brick), m, { shadow: false }); mesh.name = 'ne-brick'; object.add(mesh);
+    const mesh = yield* kit.mergeSteps(fin(G.brick), m, { shadow: false }); mesh.name = 'ne-brick'; object.add(mesh);
   }
-  if (G.stone.length) { const mesh = kit.merge(fin(G.stone), kit.material({ color: '#fdfefe', kind: 2, rough: 0.9, vertexColors: true })); mesh.name = 'ne-stone'; object.add(mesh); }
+  if (G.stone.length) { const mesh = yield* kit.mergeSteps(fin(G.stone), kit.material({ color: '#fdfefe', kind: 2, rough: 0.9, vertexColors: true })); mesh.name = 'ne-stone'; object.add(mesh); }
+  yield;
   if (G.paint.length) {
     const m = fogify(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, metalness: 0.15, vertexColors: true, side: THREE.DoubleSide }));
-    const mesh = kit.merge(fin(G.paint), m); mesh.name = 'ne-paint'; object.add(mesh); mats.push(m);
+    const mesh = yield* kit.mergeSteps(fin(G.paint), m); mesh.name = 'ne-paint'; object.add(mesh); mats.push(m);
   }
+  yield;
   if (G.glass.length) {
     const m = fogify(new THREE.MeshStandardMaterial({ color: C.glass, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.32, depthWrite: false }));
-    const mesh = kit.merge(fin(G.glass), m, { shadow: false }); mesh.name = 'ne-glass'; object.add(mesh);
+    const mesh = yield* kit.mergeSteps(fin(G.glass), m, { shadow: false }); mesh.name = 'ne-glass'; object.add(mesh);
   }
   let glowMat = null, signMat = null;
   if (G.glow.length) {
     glowMat = fogify(new THREE.MeshStandardMaterial({ color: '#2a2a28', emissive: new THREE.Color('#ffefd2'), emissiveIntensity: 0.05, roughness: 0.5 }));
-    const mesh = kit.merge(fin(G.glow), glowMat, { shadow: false }); mesh.name = 'ne-glow'; object.add(mesh);
+    const mesh = yield* kit.mergeSteps(fin(G.glow), glowMat, { shadow: false }); mesh.name = 'ne-glow'; object.add(mesh);
   }
   if (G.sign.length) {
     signMat = fogify(new THREE.MeshStandardMaterial({ map: atlasTex, emissiveMap: atlasTex, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.02, roughness: 0.6,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
     const gs = G.sign.map(g => { const q = g.index ? g.toNonIndexed() : g; return q; });
-    const mesh = kit.merge(gs, signMat, { shadow: false }); mesh.name = 'ne-signs'; object.add(mesh);
+    const mesh = yield* kit.mergeSteps(gs, signMat, { shadow: false }); mesh.name = 'ne-signs'; object.add(mesh);
   }
   { const pc = parkedCars(kit, carSpots, { seed: 31 }); if (pc) { object.add(pc.mesh); stats.cars = pc.n; } }
   object.userData.stats = stats;

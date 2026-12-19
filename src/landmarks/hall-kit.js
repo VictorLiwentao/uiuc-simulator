@@ -310,12 +310,15 @@ export function makeHall(kit) {
     if (!o.noRoof) ext(RF, o.roofCol || C.roof, kit.offset(ring, -0.15), top - 0.5, top + 0.12);
     for (const [x, z, w, d] of o.rtus || []) rtu(x, z, w, d, top + 0.12, 1.5);
   }
-  function finish(opts = {}) {
-    const fin = (M) => {
+  // (finishSteps: the same as a generator, pausing between buckets, for a build that yields; finish runs it straight through)
+  function finish(opts) { const it = finishSteps(opts); let r = it.next(); while (!r.done) r = it.next(); return r.value; }
+  function* finishSteps(opts = {}) {
+    const fin = function* (M) {
       for (const [c, T] of Object.entries(M.t)) {
         if (!T.length) continue;
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals();
         kit.tint(g, c); M.g.push(g);
+        yield;
       }
       M.t = {};
       for (const g of M.g) if (!g.attributes.normal) g.computeVertexNormals();
@@ -331,15 +334,17 @@ export function makeHall(kit) {
     const group = new THREE.Group();
     let tris = 0;
     for (const [k, M] of Object.entries({ BR, TR, GL, MT, RF })) {
-      const gs = fin(M); if (!gs.length) continue;
-      const mesh = kit.merge(gs, mats[k], { shadow: true })   // glass casts too: mullions alone threw a fishnet on the street;
+      const gs = yield* fin(M); if (!gs.length) continue;
+      yield;
+      const mesh = yield* kit.mergeSteps(gs, mats[k], { shadow: true })   // glass casts too: mullions alone threw a fishnet on the street;
       tris += mesh.geometry.attributes.position.count / 3;
       group.add(mesh);
+      yield;
     }
     group.userData.tris = tris;
     for (const M of [BR, TR, GL, MT, RF]) M.g.length = 0;
     return group;
   }
 
-  return { THREE, BR, TR, GL, MT, RF, HC, hall, mkRnd, add, tri, quad, bx, cyl, ext, beam, hpave, rr, frame, rectFrames, ringFrames, gable, fbx, fcyl, fq, hq, sq, slab, wall, sash, hip, flatRoof, rtu, sign, letters, finish };
+  return { THREE, BR, TR, GL, MT, RF, HC, hall, mkRnd, add, tri, quad, bx, cyl, ext, beam, hpave, rr, frame, rectFrames, ringFrames, gable, fbx, fcyl, fq, hq, sq, slab, wall, sash, hip, flatRoof, rtu, sign, letters, finish, finishSteps };
 }

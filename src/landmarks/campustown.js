@@ -41,7 +41,7 @@ export const meta = {
 // ---------------------------------------------------------------- deterministic noise
 function hsh(a, b = 0, c = 0) { let h = Math.imul((a * 73856093) ^ (b * 19349663) ^ (c * 83492791), 0x27d4eb2d); h ^= h >>> 15; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; return (h >>> 0) / 4294967296; }
 
-export function build(kit) {
+export function* build(kit) {
   const { THREE } = kit;
   const group = new THREE.Group();
 
@@ -260,6 +260,7 @@ export function build(kit) {
   const roofUnits = (cx, cz, y, list) => { for (const [dx, dz, w, d, h, col] of list) box(Sm, col || C.mech, cx + dx - w / 2, cx + dx + w / 2, y, y + h, cz + dz - d / 2, cz + dz + d / 2); };
   const parapet = (M, col, ring, y, h, t = 0.3) => slab(M, col, ring, y, y + h, [kit.offset(ring, -t)]);
   const fpRing = (id) => { const f = kit.footprint(id); return f ? f.outer : null; };
+  yield;
 
   // =================================================================== 309 GREEN (w207763577)
   {
@@ -373,6 +374,7 @@ export function build(kit) {
       roofUnits((bx0 + bx1) / 2, (bz0 + bz1) / 2, TB - 1.4, [[0, -1, 7, 6, 3.2, '#d9d9d4'], [5, 6, 2.5, 2.5, 1.3]]);
     }
   }
+  yield;
 
   // =================================================================== HERE CHAMPAIGN (w524297877)
   {
@@ -453,6 +455,7 @@ export function build(kit) {
       for (const e of edges([[X0 + 0.15, Z0 + 0.15], [tx0, Z0 + 0.15], [tx0, Z1 - 0.15], [X0 + 0.15, Z1 - 0.15]])) if (e.nx < 0.9) { fq(Gl, '#7f98a3', e.fr, 0, e.L, PT, PT + 1.1, 0); fb(Mt, C.mull, e.fr, 0, e.L, PT + 1.08, PT + 1.14, -0.04, 0.04, 'ft'); }
     }
   }
+  yield;
 
   // =================================================================== SKYLINE TOWER (w618401365)
   {
@@ -517,6 +520,7 @@ export function build(kit) {
       parapet(Sm, FR, fp, PAR - 1.3, 1.3, 0.3);
     }
   }
+  yield;
 
   // =================================================================== THE DEAN (w275389712)
   {
@@ -591,6 +595,7 @@ export function build(kit) {
       roofUnits(split - 9, -300, TOP, [[0, 0, 8, 9, 3.6, '#d0d0cc'], [3, 13, 4, 4, 2.2], [-4, -10, 3, 3, 1.5]]);
     }
   }
+  yield;
 
   // =================================================================== TOWNEPLACE SUITES (w742693635)
   {
@@ -648,6 +653,7 @@ export function build(kit) {
       roofUnits(cx, cz, PAR - 0.6, [[0, 0, 6, 10, 2.6, '#c9c6bf'], [6, -14, 3, 3, 1.5], [-6, 12, 2.6, 2.6, 1.3], [5, 14, 2.2, 2.2, 1.2]]);
     }
   }
+  yield;
 
   // =================================================================== GREEN STREET TOWERS (w265508784)
   {
@@ -711,6 +717,7 @@ export function build(kit) {
       roofUnits(cx, cz, TOP + 0.6, [[0, 0, 8, 8, 2.8, '#cfcbc3'], [12, -10, 3, 3, 1.4], [-14, 8, 3, 3, 1.4], [14, 12, 2, 2, 1.1]]);
     }
   }
+  yield;
 
   // =================================================================== SKYLIGHT COURT / BANKIER (w275862587, w556585157)
   {
@@ -845,6 +852,7 @@ export function build(kit) {
       for (const [x, z] of [[-213, -260], [-170, -276]]) box(Bk, BR, x - 0.6, x + 0.6, EV, RT + 1.6, z - 0.4, z + 0.4);
     }
   }
+  yield;
 
   // =================================================================== ONE-STOREY CORNER PLACES
   // Walgreens (w209297299)
@@ -871,6 +879,7 @@ export function build(kit) {
       kit.collideBox(px, pz, 0.5, 0.5, 0, 7.6);
     }
   }
+  yield;
   // Raising Cane's (w1110810756)
   {
     const fp = fpRing('w1110810756');
@@ -895,6 +904,7 @@ export function build(kit) {
       slab(Sm, C.roof, kit.offset(fp, -0.2), BAND - 0.7, BAND - 0.6);
     }
   }
+  yield;
   // Potbelly (w304023318) and Forage Kitchen (w556871063)
   {
     const fp = fpRing('w304023318');
@@ -965,7 +975,9 @@ export function build(kit) {
     for (const g of M.g) if (!g.attributes.normal) g.computeVertexNormals();
     return M.g;
   };
-  for (const [M, mat] of [[Bk, brick], [Sm, smooth], [Gl, glass], [Mt, metal]]) { const gs = fin(M); if (gs.length) group.add(kit.merge(gs, mat)); }
+  yield;
+  for (const [M, mat] of [[Bk, brick], [Sm, smooth], [Gl, glass], [Mt, metal]]) { const gs = fin(M); if (gs.length) group.add(yield* kit.mergeSteps(gs, mat)); }
+  yield;
 
   // signs: one mesh over the atlas, cut-out letters, glowing after dark
   let signMat = null;

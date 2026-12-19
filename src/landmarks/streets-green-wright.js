@@ -119,12 +119,13 @@ const DATA = /*DATA*/{
   ],
 }/*END*/;
 
-export function build(kit) {
+export function* build(kit) {
   const { THREE } = kit;
   const group = new THREE.Group(); group.name = 'streets-green-wright';
   let seed = 4242;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-  const each = (type, fn) => { const a = DATA[type]; if (!a) return; for (let i = 0; i < a.length; i += 4) fn(a[i] / 10, a[i + 1] / 10, a[i + 2] / 1000, a[i + 3], i / 4); };
+  // (a generator, delegated to from the build: it pauses every 8 items)
+  const each = function* (type, fn) { const a = DATA[type]; if (!a) return; for (let i = 0; i < a.length; i += 4) { fn(a[i] / 10, a[i + 1] / 10, a[i + 2] / 1000, a[i + 3], i / 4); if ((i / 4) % 8 === 7) yield; } };
 
   // ---------------------------------------------------------------- geometry helpers (vertex coloured)
   const col = (g, hex) => kit.tint(g.index ? g.toNonIndexed() : g, hex);
@@ -234,6 +235,7 @@ export function build(kit) {
       text(n, FONT(13), x + 19, yy, 24, '#0d1a2e'); text(nm, COND(14), x + 38, yy, 46, '#ffffff', 'left'); text(t, COND(14), x + w - 6, yy, 40, '#9fe2ff', 'right');
     });
   });
+  yield;
   slot('map', 128, 224, (x, y, w, h) => {
     g2.fillStyle = '#f4f2ec'; g2.fillRect(x, y, w, h);
     g2.fillStyle = '#13294b'; g2.fillRect(x, y, w, 26); text('ROUTE MAP', COND(16), x + w / 2, y + 14, w - 10, '#ffffff');
@@ -420,33 +422,36 @@ export function build(kit) {
   // ---------------------------------------------------------------- instancing
   const decal = (name, x, z, yaw, w, d, y = 0.035, sub = null) => { const g = quadTex(name, x, y, z, yaw, w, d, { sub }); if (g) L.tex.push(g); };
   // tree grates (existing trees: p 0; new young trees get theirs with p 1)
-  each('grate', (x, z, yaw) => decal('grate', x, z, yaw, 1.5, 1.5, 0.038));
-  each('tree', (x, z, yaw, p) => kit.tree(x, 0, z, 5.2 + (p % 4) * 0.6, p % 3 === 0 ? 'locust' : 'orn'));
+  yield* each('grate', (x, z, yaw) => decal('grate', x, z, yaw, 1.5, 1.5, 0.038));
+  yield* each('tree', (x, z, yaw, p) => kit.tree(x, 0, z, 5.2 + (p % 4) * 0.6, p % 3 === 0 ? 'locust' : 'orn'));
   // dome panels at the crossing landings
-  each('dome', (x, z, yaw, p) => decal('dome', x, z, yaw, p / 10 || 2, 0.6, 0.04));
+  yield* each('dome', (x, z, yaw, p) => decal('dome', x, z, yaw, p / 10 || 2, 0.6, 0.04));
+  yield;
   // MTD platform strips: 3 m tiles along the kerb
-  each('platform', (x, z, yaw, p) => {
+  yield* each('platform', (x, z, yaw, p) => {
     const len = p, n = Math.max(1, Math.round(len / 3)), tl = len / n;
     for (let k = 0; k < n; k++) { const [px, pz] = at(x, z, yaw, 0, -len / 2 + tl * (k + 0.5)); decal('platform', px, pz, yaw + Math.PI / 2, tl, 0.9, 0.036); }
   });
-  each('bench', (x, z, yaw, p) => {
+  yield* each('bench', (x, z, yaw, p) => {
     L.paint.push(place(T.bench, x, z, yaw));
     if (p >= 8) decal('pad', x, z, yaw, 2.5, 1.4, 0.03);
     kit.collideBox(x, z, 1.9, 0.6, -yaw, 0.8);
   });
-  each('bins', (x, z, yaw, p) => {
+  yield;
+  yield* each('bins', (x, z, yaw, p) => {
     L.paint.push(place(T.bins, x, z, yaw));
     if (p === 1) decal('pad', x, z, yaw, 1.8, 1.0, 0.03);
     for (const s of [-1, 1]) { const [cx, cz] = at(x, z, yaw, 0.38 * s, 0); kit.collideCircle(cx, cz, 0.3, 1.0); }
   });
-  each('pot', (x, z, yaw, p) => {
+  yield* each('pot', (x, z, yaw, p) => {
     L.stone.push(place(T.pot, x, z, yaw));
     kit.shrub(x, 0.6, z, 0.45 + (p % 3) * 0.1, 0.9, p % 2 ? [1.05, 1.1, 0.9] : null);
     flowers(x, 0.6, z, 0.5, 9, [FLOWER[p % FLOWER.length], FLOWER[(p + 3) % FLOWER.length], '#f4f2ee']);
     kit.collideCircle(x, z, 0.62, 0.65);
   });
-  each('bollard', (x, z) => { L.paint.push(place(T.bollard, x, z, 0)); kit.collideCircle(x, z, 0.11, 0.9); });
-  each('news', (x, z, yaw, p) => {
+  yield* each('bollard', (x, z) => { L.paint.push(place(T.bollard, x, z, 0)); kit.collideCircle(x, z, 0.11, 0.9); });
+  yield;
+  yield* each('news', (x, z, yaw, p) => {
     const n = 2 + (p % 3);
     for (let k = 0; k < n; k++) {
       const off = (k - (n - 1) / 2) * 0.52, [cx, cz] = at(x, z, yaw, off, 0), ni = (p + k * 2) % NEWS.length;
@@ -456,21 +461,21 @@ export function build(kit) {
     }
     kit.collideBox(x, z, n * 0.52, 0.45, -yaw, 1.05);
   });
-  each('scoot', (x, z, yaw, p) => {
+  yield* each('scoot', (x, z, yaw, p) => {
     // the painted box across the strip, scooters standing in it, nose to the street
     decal('scoot', x, z, yaw, 2.8, 1.05, 0.04);
     const n = 2 + (p % 3);
     for (let k = 0; k < n; k++) { const [cx, cz] = at(x, z, yaw, -1.0 + k * 0.62 + rnd() * 0.08, 0); L.paint.push(place(scooters[(p + k) % scooters.length], cx, cz, yaw + Math.PI + (rnd() - 0.5) * 0.18)); }
     kit.collideBox(x, z, 2.8, 1.0, -yaw, 1.0);
   });
-  each('load', (x, z, yaw) => {
+  yield* each('load', (x, z, yaw) => {
     L.paint.push(place(T.load, x, z, yaw));
     const [fx, fz] = at(x, z, yaw, 0, 0.045);
     for (const s of [0, Math.PI]) { const g = quadTex('load', fx, 2.15, fz, yaw + s, 0.45, 0.68, { up: true, flip: false }); if (g) L.tex.push(g); }
     kit.collideCircle(x, z, 0.06, 2.6);
   });
   // bike corrals: 2-3 staples across the strip, city bikes locked to them
-  each('lbike', (x, z, yaw, p) => {
+  yield* each('lbike', (x, z, yaw, p) => {
     const n = 2 + (p % 2);
     for (let k = 0; k < n; k++) {
       const off = (k - (n - 1) / 2) * 0.95, [cx, cz] = at(x, z, yaw, off, 0);
@@ -483,8 +488,9 @@ export function build(kit) {
     }
     kit.collideBox(x, z, n * 0.95 + 0.2, 1.9, -yaw, 1.0);
   });
+  yield;
   // kerbside cafe: a railed patio with tables, a parasol on some, a planter at each kerb corner
-  each('cafe', (x, z, yaw, p) => {
+  yield* each('cafe', (x, z, yaw, p) => {
     const LEN = 4.2, DEP = 1.45;
     for (const [lx, lz, ry, len] of [[0, -DEP / 2, 0, LEN], [-LEN / 2, 0, Math.PI / 2, DEP], [LEN / 2, 0, Math.PI / 2, DEP]]) { const [cx, cz] = at(x, z, yaw, lx, lz); L.paint.push(place(railG(len), cx, cz, yaw + ry)); }
     for (const sd of [-1, 1]) { const [cx, cz] = at(x, z, yaw, sd * 1.25, DEP / 2 - 0.05); L.paint.push(place(railG(1.6), cx, cz, yaw)); }
@@ -497,7 +503,7 @@ export function build(kit) {
     L.paint.push(place(bx(0.56, 0.04, 0.05, 0, 0.92, 0, '#4a3a2a'), mx, mz, yaw), place(bx(0.04, 0.95, 0.04, -0.24, 0, -0.03, '#4a3a2a'), mx, mz, yaw), place(bx(0.04, 0.95, 0.04, 0.24, 0, -0.03, '#4a3a2a'), mx, mz, yaw));
     kit.collideBox(x, z, LEN, DEP, -yaw, 1.0);
   });
-  each('kiosk', (x, z, yaw) => {
+  yield* each('kiosk', (x, z, yaw) => {
     L.paint.push(place(T.kiosk, x, z, yaw));
     const [fx, fz] = at(x, z, yaw, 0, 0.125), [bx2, bz2] = at(x, z, yaw, 0, -0.125);
     const s1 = quadTex('map', fx, 1.45, fz, yaw, 0.46, 0.8, { up: true }); if (s1) L.glow.push(s1);
@@ -505,20 +511,21 @@ export function build(kit) {
     for (const [px, pz, py] of [[fx, fz, 0], [bx2, bz2, Math.PI]]) { const g = quadTex('mtdcap', px, 2.06, pz, yaw + py, 0.5, 0.13, { up: true }); if (g) L.tex.push(g); }
     kit.collideBox(x, z, 0.6, 0.3, -yaw, 2.3);
   });
-  each('shelter', (x, z, yaw) => {
+  yield* each('shelter', (x, z, yaw) => {
     L.paint.push(place(T.shelter, x, z, yaw)); L.glass.push(place(T.shelterGlass, x, z, yaw));
     const [px, pz] = at(x, z, yaw, 1.76, -0.12);
     for (const s of [1, -1]) { const g = quadTex('poster', px + Math.cos(yaw) * 0.05 * s, 1.15, pz - Math.sin(yaw) * 0.05 * s, yaw + s * Math.PI / 2, 1.05, 1.6, { up: true }); if (g) L.glow.push(g); }
     const [cx, cz] = at(x, z, yaw, 0, -0.1); kit.collideBox(cx, cz, 3.8, 1.6, -yaw, 2.5);
   });
+  yield;
   // push buttons on the signal poles: on the face toward the crossing (pole radius ~0.19 or 0.1 at 1 m)
-  each('button', (x, z, yaw, p) => {
+  yield* each('button', (x, z, yaw, p) => {
     const r = p ? 0.2 : 0.11, [cx, cz] = at(x, z, yaw, 0, r + 0.04);
     L.paint.push(place(T.button, cx, cz, yaw));
     const [sx2, sz2] = at(x, z, yaw, 0, r + 0.025); const g = quadTex('push', sx2, 1.42, sz2, yaw, 0.23, 0.34, { up: true }); if (g) L.tex.push(g);
   });
   // banners on the lamp posts: a bracket and a cloth panel facing along the street, both sides of the post
-  each('banner', (x, z, yaw, p, i) => {
+  yield* each('banner', (x, z, yaw, p, i) => {
     const cobra = p === 1, y0 = cobra ? 4.3 : 2.55, h = cobra ? 1.7 : 1.15, w = cobra ? 0.6 : 0.42, r = cobra ? 0.15 : 0.075;
     const kind = (x < -150 && z > -345 && z < -300) ? 'banC' : (i % 2 ? 'banA' : 'banB');
     for (const s of [-1, 1]) {
@@ -531,7 +538,8 @@ export function build(kit) {
   // hanging flower baskets on the Campustown lamps: a scrolled bracket along the street, three chains, a coir bowl
   // overflowing with petunias and trailing green
   const ball = new THREE.IcosahedronGeometry(0.3, 1), blossom = new THREE.OctahedronGeometry(0.06, 0);
-  each('basket', (x, z, yaw, p, i) => {
+  yield;
+  yield* each('basket', (x, z, yaw, p, i) => {
     const sd = i % 2 ? 1 : -1, L2 = 0.62;
     const parts = [bx(0.035, 0.035, L2, 0, 4.85, sd * L2 / 2, BLACK), tube(0, 4.55, 0, 0, 4.85, sd * 0.32, 0.014, BLACK, 4),
       cy(0.07, 0.07, 0.05, 0, 4.82, 0, BLACK, 8)];
@@ -551,8 +559,9 @@ export function build(kit) {
     }
     for (let k = 0; k < 5; k++) { const a = rnd() * Math.PI * 2, r0 = 0.3; L.paint.push(place(col(new THREE.CylinderGeometry(0.05, 0.02, 0.45 + rnd() * 0.3, 4).translate(cx0 + Math.cos(a) * r0, cy0 - 0.45, cz0 + Math.sin(a) * r0), '#3a6328'), x, z, yaw)); }
   });
+  yield;
   // the raised planters at the Alma Mater
-  each('raised', (x, z, yaw) => {
+  yield* each('raised', (x, z, yaw) => {
     L.stone.push(place(T.raised, x, z, yaw));
     for (let t = -2.2; t <= 2.21; t += 1.1) { const [cx, cz] = at(x, z, yaw, (rnd() - 0.5) * 0.3, t); kit.shrub(cx, 0.56, cz, 0.55 + rnd() * 0.25, 0.9, [0.85, 0.95, 0.85]); }
     for (let t = -2.4; t <= 2.4; t += 0.8) { const [cx, cz] = at(x, z, yaw, 0, t); flowers(cx, 0.56, cz, 0.4, 5, ['#e23c5a', '#f4e04a', '#f2a03a', '#f4f2ee']); }
@@ -564,11 +573,11 @@ export function build(kit) {
     paint: kit.material({ color: '#ffffff', kind: 5, rough: 0.62, metal: 0.18, vertexColors: true }),
     stone: kit.material({ color: '#ffffff', kind: 2, rough: 0.9, vertexColors: true }),
   };
-  if (L.paint.length) group.add(kit.merge(L.paint, mats.paint));
-  if (L.stone.length) group.add(kit.merge(L.stone, mats.stone));
+  if (L.paint.length) group.add(yield* kit.mergeSteps(L.paint, mats.paint));
+  if (L.stone.length) group.add(yield* kit.mergeSteps(L.stone, mats.stone));
   if (L.glass.length) {
     const gm = fogify(new THREE.MeshStandardMaterial({ color: '#b9d2da', roughness: 0.05, metalness: 0.2, transparent: true, opacity: 0.22, depthWrite: false, vertexColors: true }));
-    const m = kit.merge(L.glass, gm, { shadow: false }); m.renderOrder = 1; group.add(m);
+    const m = yield* kit.mergeSteps(L.glass, gm, { shadow: false }); m.renderOrder = 1; group.add(m);
   }
   const texMat = fogify(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8, metalness: 0.0, alphaTest: 0.4, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   const glowMat = fogify(new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.3, roughness: 0.4, metalness: 0.0 }));

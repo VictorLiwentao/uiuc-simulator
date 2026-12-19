@@ -33,7 +33,7 @@ import { makeHall } from './hall-kit.js';
 const IDS = { npcf: 'w138260136', plant: 'w332088964', food: 'w559791922', tent: 'w1554514344', garage: 'r8043824' };
 export const meta = { name: 'Stadium, State Farm Center and Kirby Avenue grounds', osm: Object.values(IDS), detail: true };
 
-export function build(kit) {
+export function* build(kit) {
   const { THREE, world } = kit;
   const TAU = Math.PI * 2;
   const object = new THREE.Group(); object.name = 'streets-stadium';
@@ -54,6 +54,7 @@ export function build(kit) {
     for (let k = 0; k < f.length; k += 2) { const x = f[k] / 10, z = f[k + 1] / 10; P.push([x, z]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     ROADS.push({ i, cls: r[0], hw: r[1] / 20, nm: r[3], P, x0, x1, z0, z1 });
   });
+  yield;
   const segD = (x, z, a, b) => {
     const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1;
     const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2));
@@ -81,6 +82,7 @@ export function build(kit) {
     for (let k = 0; k < f.length; k += 2) { const x = f[k] / 10, z = f[k + 1] / 10; r.push([x, z]); if (x > AX0 - 60 && x < AX1 + 60 && z > AZ0 - 60 && z < AZ1 + 60) inb = true; }
     if (inb) AREAS.push({ cls: a[0], r });
   }
+  yield;
   const inArea = (x, z, cls) => AREAS.some(a => (!cls || a.cls === cls) && pip(x, z, a.r));
   const findArea = (cls, x, z) => {
     const a = AREAS.find(q => q.cls === cls && pip(x, z, q.r)); if (a) return a.r;
@@ -105,10 +107,12 @@ export function build(kit) {
   { const T = world.trees; for (let i = 0; i + 3 < T.length; i += 4) { const x = T[i] / 10, z = T[i + 1] / 10; addPt(x, z, 1.6); if (inBox(x, z, -20)) TREES.push([x, z]); } }
   for (const t of world._lmTrees || []) { addPt(t.x, t.z, t.kind === 'shrub' ? 0.6 : 1.4); if (t.kind !== 'shrub' && inBox(t.x, t.z, -20)) TREES.push([t.x, t.z]); }
   for (const k of Object.keys(world.props || {})) for (const p of world.props[k]) addPt(p[0] / 10, p[1] / 10, k === 'bench' ? 2.5 : k === 'bike' ? 3.5 : 1.2);
+  yield;
   const S = world.street || {};
   const flatPts = (arr, n, r) => { if (arr) for (let i = 0; i + 1 < arr.length; i += n) addPt(arr[i] / 10, arr[i + 1] / 10, r); };
   flatPts(S.stops, 4, 0.8); flatPts(S.hydrants, 3, 0.9); flatPts(S.cans, 3, 0.9); flatPts(S.blades, 6, 0.8); flatPts(S.bus, 5, 4.2); flatPts(S.boxes, 3, 0.8); flatPts(S.meters, 3, 0.6);
   if (S.signals) for (const g of S.signals) addPt(g[0] / 10, g[1] / 10, 12);
+  yield;
   // lamps.js candidate spots (acorn posts beside paths, cobra heads beside streets)
   {
     const hash = (n) => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
@@ -128,6 +132,7 @@ export function build(kit) {
     }
     for (const p of (world.props && world.props.lamp) || []) addPt(p[0] / 10, p[1] / 10, 1.2);
   }
+  yield;
   // doors: ARC's hero door, Irwin's door, the stadium's west gates and the State Farm Center entries stay clear
   for (const [x, z, r] of [[-750.8, 672, 6], [-626.8, 741.6, 5], [-751.4, 1145, 8], [-751.4, 1300, 8], [-676, 1222, 8], [-826, 1222, 8], [-538.5, 789.4, 5]]) addPt(x, z, r);
 
@@ -139,6 +144,7 @@ export function build(kit) {
     if (area && inArea(x, z)) { log.push(tag + ' area ' + x.toFixed(1) + ',' + z.toFixed(1)); return false; }
     return true;
   }
+  yield;
   const findSpot = (x, z, ok, reach = 6) => {
     if (ok(x, z)) return [x, z];
     for (let r = 0.75; r <= reach; r += 0.75) { const n = Math.max(6, Math.round(r * 5)); for (let k = 0; k < n; k++) { const a = k / n * TAU + r; const px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (ok(px, pz)) return [px, pz]; } }
@@ -257,6 +263,7 @@ export function build(kit) {
     // portable toilet door
     [x, y, X, Y] = R_.toilet; cx2.fillStyle = '#e46a1c'; cx2.fillRect(x, y, X - x, Y - y); cx2.fillStyle = '#ffffff'; cx2.fillRect(x + 10, y + 8, 44, 10); cx2.fillStyle = '#2a8a3a'; cx2.fillRect(x + 40, y + 34, 12, 6);
   }
+  yield;
   const atlasTex = new THREE.CanvasTexture(cv);
   atlasTex.colorSpace = THREE.SRGBColorSpace; atlasTex.anisotropy = 8;
   function face(r, w, h, x, y, z, ry, ground = false) {
@@ -418,6 +425,7 @@ export function build(kit) {
     const u = new THREE.ConeGeometry(2.1, 0.78, 4, 1, true); u.rotateY(Math.PI / 4); u.rotateX(Math.PI); u.translate(0, 2.61, 0); u.scale(1, 1, 1); A('paint', u, '#d9d8d2');
   });
   pre('bollard', (A) => { A('paint', cy(0.11, 0.11, 0.95, 0, 0, 0, 8), '#2b2d30'); A('paint', cy(0.115, 0.115, 0.06, 0, 0.72, 0, 8), '#d8d6cf'); });
+  yield;
 
   // ---------------------------------------------------------------- placement wrappers (validate, draw, collide)
   const carSpots = [];
@@ -478,11 +486,14 @@ export function build(kit) {
   for (const L of LOTS) {
     const ring = findArea('parking', L.at[0], L.at[1]);
     if (!ring) { log.push('lot missing ' + L.at); continue; }
+    yield;
     const big = L.kind === 'big', sfc = L.kind === 'sfc';
     const inLot = (x, z, m) => pip(x, z, ring) && ringD(x, z, ring) >= m;
     const aisles = [];
+    let nR = 0;
     for (const R of ROADS) {
       if (R.cls !== 2) continue;
+      if (++nR % 32 === 0) yield;
       let any = false;
       for (let k = 0; k + 1 < R.P.length && !any; k++) for (let t = 0; t <= 1; t += 0.1) { const x = R.P[k][0] + (R.P[k + 1][0] - R.P[k][0]) * t, z = R.P[k][1] + (R.P[k + 1][1] - R.P[k][1]) * t; if (pip(x, z, ring) || ringD(x, z, ring) < R.hw + 1.5) { any = true; break; } }
       if (!any) continue;
@@ -515,6 +526,7 @@ export function build(kit) {
         row.st.push(s);
       }
       if (row) rows.push(row);
+      yield;
     }
     let firstIsland = true, isl = 0, adaLeft = big ? 4 : 2, adaRow = true;
     rows.sort((p, q) => q.st.length - p.st.length);
@@ -574,6 +586,7 @@ export function build(kit) {
       if (big && st.length > 20 && (A.dz > 0.5 || A.dz < -0.5) && nx < 0) {
         for (let k = 8; k < st.length - 6; k += 16) { const [qx, qz] = P(st[k] + STALL_W / 2, o1 + 1.0); if (inLot(qx, qz, 0.5) && clearOfPts(qx, qz, 1.5) && aisleClear(qx, qz, null)) pole(qx, qz, Math.atan2(A.dx, A.dz), 0, 0); }
       }
+      yield;
     }
     if (rows.length && L.name) {
       let best = null;
@@ -584,6 +597,7 @@ export function build(kit) {
       if (best) lotSignAt.push({ ...best, L });
     }
   }
+  yield;
   // fill the stalls: E-14 fills from the bus-stop end, the State Farm Center lots stay thin on a weekday
   {
     const pool = stallSpots.filter(s => !s.empty);
@@ -598,6 +612,7 @@ export function build(kit) {
     const scale = Math.min(1, 170 / Math.max(1, W));   // about 170 cars in all (each is ~450 triangles)
     for (const s of pool) if (hsh(s) < want(s) * scale) carSpots.push({ x: s.x, z: s.z, ang: s.ang });
   }
+  yield;
   for (const { p, A, s, L } of lotSignAt) {
     for (const side of [1, -1]) {
       const ex = p[0] - A.dx * s * 4.0 + (-A.dz) * side * (A.hw + 1.3), ez = p[1] - A.dz * s * 4.0 + A.dx * side * (A.hw + 1.3);
@@ -610,6 +625,7 @@ export function build(kit) {
       break;
     }
   }
+  yield;
 
   // ---------------------------------------------------------------- 2. MTD shelters at the stops the map leaves bare
   {
@@ -655,6 +671,7 @@ export function build(kit) {
       claim(sx, sz, 2.6); stats.shelters++; (object.userData.shelters || (object.userData.shelters = [])).push([nm, +sx.toFixed(1), +sz.toFixed(1)]);
     }
   }
+  yield;
 
   // ---------------------------------------------------------------- 3. the stadium's west promenade and Grange Grove
   // the promenade: concrete from the terrace stairs at the wall (x -853) out to the fence line; scored every 3 m
@@ -668,6 +685,7 @@ export function build(kit) {
     // the fence: black steel pickets on posts, gaps where walks cross and at the Grange statue's axis
     const gaps = [[889.5, 895.5], [PZ0, PZ0 + 6], [PZ1 - 6, PZ1]];
     for (const R of ROADS) { if (R.cls < 3 || R.cls === 6) continue; for (let z = PZ0; z < PZ1; z += 1) if (roadD(FX, z, R) < 0.6) gaps.push([z - 2.2, z + 2.2]); }
+    yield;
     for (let z = PZ0 + 34; z < PZ1 - 20; z += 38) gaps.push([z, z + 4.5]);   // gates opposite the stadium doors
     const open = (z) => gaps.some(([a, b]) => z > a && z < b);
     let z = PZ0 + 6;
@@ -680,6 +698,7 @@ export function build(kit) {
       for (let q = z + 0.15; q < e - 0.05; q += 0.15) put('metal', new THREE.CylinderGeometry(0.016, 0.016, 1.3, 4, 1, true).translate(FX, 0.75, q), C.black);
       kit.collideBox(FX, (z + e) / 2, 0.12, e - z, 0, 1.45);
       z = e;
+      yield;
     }
     // globe lamps along the outside of the fence (every 24 m), white I drums and a bank of portable toilets
     for (let zz = PZ0 + 14; zz < PZ1 - 8; zz += 24) { const lx = FX - 1.6; if (!clearOfPts(lx, zz, 0.6)) continue; place('globe', lx, zz, 0); glowBall(0.3, lx, 4.32, zz); kit.collideCircle(lx, zz, 0.18, 4); claim(lx, zz, 0.8); }
@@ -703,6 +722,7 @@ export function build(kit) {
       }
     }
   }
+  yield;
   // Grange Grove: tree clumps along First Street and the north and south edges (the middle lawn stays open)
   const walkFilt = (R) => R.cls >= 3 && R.cls !== 8;
   {
@@ -730,6 +750,7 @@ export function build(kit) {
     }
     for (const [x, z] of [[-920, 889.4], [-900, 895.0], [-940, 895.0]]) drum(x, z, { road: 0.2, ry: x < -930 ? Math.PI : 0 });
   }
+  yield;
 
   // ---------------------------------------------------------------- 4. monuments, wayfinding, ticket booth on Kirby
   function monument(l1, l2, x, z, ry, dark) {
@@ -748,6 +769,7 @@ export function build(kit) {
   monument('STATE FARM CENTER', 'University of Illinois', -950, 1150, -Math.PI / 2, true);
   monument('STATE FARM CENTER', 'University of Illinois', -770, 1040, Math.PI, true);
   monument('MEMORIAL STADIUM', 'Gies Memorial Stadium  -  1923', -870, 1008, Math.PI);
+  yield;
 
   function wayfind(title, x, z, nx, nz) {
     const p = findSpot(x, z, (px, pz) => spotOK(px, pz, 0.6, { tag: 'way', road: 0.5, bld: 2.0, area: false }) && pathD(px, pz) < 3.5, 6);
@@ -767,6 +789,7 @@ export function build(kit) {
   wayfind('STATE FARM CENTER', -955, 1180, -1, 0);
   wayfind('LOT E-14', -980, 1300, 1, 0);
   wayfind('FOURTH STREET', -536, 1000, 1, 0);
+  yield;
   // the south gate: a ticket booth on the walk by the video board, benches and drums along Kirby's north walk
   {
     const tx = -760, tz = 1009;
@@ -777,6 +800,7 @@ export function build(kit) {
     }
     for (const [x, z] of [[-720, 1012.5], [-700, 1012], [-800, 1013.5], [-660, 1011]]) { const p = findSpot(x, z, (px, pz) => spotOK(px, pz, 1.05, { tag: 'kb', road: 0.3, bld: 2 }), 2); if (p) { bench(p[0], p[1], 0, { force: true }); drum(p[0] + 1.6, p[1] - 0.1, { road: 0.2 }); } }
   }
+  yield;
 
   // ---------------------------------------------------------------- 5. the State Farm Center approaches
   {
@@ -787,6 +811,7 @@ export function build(kit) {
       const p = findSpot(x, z, (px, pz) => spotOK(px, pz, 1.05, { tag: 'sfcb', road: 0.5, bld: 3, area: false }) && !inArea(px, pz, 'parking'), 3);
       if (p) { bench(p[0], p[1], ry, { force: true }); if (k % 2) drum(p[0] + Math.cos(a + Math.PI / 2) * 1.6, p[1] + Math.sin(a + Math.PI / 2) * 1.6, { road: 0.2, area: false }); }
     }
+    yield;
     // a ring of trees on the lawns round the building (the drone photo: a dense ring between the lots and the plaza)
     let n = 0;
     for (let k = 0; k < 40 && n < 30; k++) {
@@ -794,6 +819,7 @@ export function build(kit) {
       const p = findSpot(x, z, (px, pz) => pathD(px, pz, walkFilt) > 2.5 && clearOfRoads(px, pz, 3.5, null, 2) && !inArea(px, pz) && !nearBuilding(px, pz, 4) && clearOfPts(px, pz, 2.5), 4);
       if (p && tree(p[0], p[1], 11 + rnd() * 4, k % 2 ? 'maple' : 'oak', 3.0)) n++;
     }
+    yield;
     // clipped shrub beds along the lawn edges by the drives (Commons photos: low hedges in mulch beds on the curves)
     let beds = 0;
     for (let k = 0; k < 24 && beds < 8; k++) {
@@ -805,6 +831,7 @@ export function build(kit) {
       beds++;
     }
   }
+  yield;
 
   // ---------------------------------------------------------------- 6. the practice field east of the stadium
   {
@@ -845,6 +872,7 @@ export function build(kit) {
       for (const s of [-1, 1]) flatPoly('pave', [[FXc - 24.3, FZc + s * 45.72], [FXc + 24.3, FZc + s * 45.72], [FXc + 24.3, FZc + s * 54.8], [FXc - 24.3, FZc + s * 54.8]], 0.038, '#c9541f');
     }
   }
+  yield;
 
   // ---------------------------------------------------------------- 7. the Stadium Terrace field: soccer goals and lines
   {
@@ -873,6 +901,7 @@ export function build(kit) {
       for (let k = 0; k < 24; k++) { const a0 = k / 24 * TAU, a1 = (k + 1) / 24 * TAU, p = [cx + Math.cos(a0) * 9.15, cz + Math.sin(a0) * 9.15], q = [cx + Math.cos(a1) * 9.15, cz + Math.sin(a1) * 9.15]; flat('pave', (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, Math.hypot(q[0] - p[0], q[1] - p[1]) + 0.05, 0.12, Math.atan2(q[1] - p[1], q[0] - p[0]), 0.04, '#eeeee8'); }
     } else log.push('terrace field blocked');
   }
+  yield;
 
   // ---------------------------------------------------------------- 8. street trees on the open frontages
   {
@@ -898,8 +927,10 @@ export function build(kit) {
         const kind = kinds[k++ % kinds.length];
         tree(p[0], p[1], kind === 'oak' ? 13 + rnd() * 3 : 10 + rnd() * 3, kind, 2.2);
       }
+      yield;
     }
   }
+  yield;
 
   // ---------------------------------------------------------------- 9. buildings
   const fp = (id) => { try { return kit.footprint(id); } catch (e) { return null; } };
@@ -954,6 +985,7 @@ export function build(kit) {
       { const [Fw, Lw] = RF4.W; H.slab(H.TR, '#cfc5ae', Fw, 10, Lw - 10, 0, 4.2, -9, -8.7); for (let u = 14; u < Lw - 14; u += 11) H.fbx(H.MT, '#b2b6b6', Fw, u - 4, u + 4, 0, 3.2, -7.8, -1.5); const c = Fw.P(Lw / 2, 0, -8.85); kit.collideBox(c[0], c[2], 0.4, Lw - 20, 0, 4.2); }
     }
   } catch (e) { console.warn('stadium grounds: npcf', e); }
+  yield;
 
   // 9b. Physical Plant Service Building: one tall storey of tan brick with a band of high windows, overhead doors and docks
   try {
@@ -971,6 +1003,7 @@ export function build(kit) {
       H.letters(H.MT, '#1d2b45', E, 'PHYSICAL PLANT SERVICES', 20, 5.95, 0.5, -0.02, 0.05);
     }
   } catch (e) { console.warn('stadium grounds: plant', e); }
+  yield;
 
   // 9c. Housing Food Stores: a warehouse of buff split-face block, docks on the south yard, a small office door east
   try {
@@ -991,6 +1024,7 @@ export function build(kit) {
       H.rtu((x0 + x1) / 2, (z0 + z1) / 2, 6, 4, top, 2.0);
     }
   } catch (e) { console.warn('stadium grounds: food stores', e); }
+  yield;
 
   // 9d. Facilities garage / car pool: ribbed metal over a brick wainscot, a row of overhead doors on the east bays
   try {
@@ -1012,6 +1046,7 @@ export function build(kit) {
       kit.collideBox(-1236, 1180, 6.4, 1.4, 0, 1.8); kit.collideCircle(-1239, 1180, 0.2, 4.6); kit.collideCircle(-1233, 1180, 0.2, 4.6);
     }
   } catch (e) { console.warn('stadium grounds: garage', e); }
+  yield;
 
   // 9e. the seasonal hospitality tent on the Stadium Terrace field: white PVC walls and a peaked roof on aluminium bays
   try {
@@ -1034,24 +1069,28 @@ export function build(kit) {
       const [Fn, Ln] = RF4.N; H.fq(H.MT, '#3a3d40', Fn, Ln / 2 - 2, Ln / 2 + 2, 0, 2.6, -0.03); H.slab(H.MT, C.navy, Fn, Ln / 2 - 2.6, Ln / 2 + 2.6, 2.7, 2.85, -2.2, 0);
     }
   } catch (e) { console.warn('stadium grounds: tent', e); }
+  yield;
 
   // ---------------------------------------------------------------- materials and meshes
   const fin = (gs) => gs.map(g => { if (!g.attributes.normal) g.computeVertexNormals(); return g; });
   {
-    const grp = H.finish({ roofKind: 2 });
+    const grp = yield* H.finishSteps({ roofKind: 2 });
     for (const m of [...grp.children]) { m.name = 'st-' + m.name; object.add(m); }
   }
+  yield;
   if (G.pave.length) {
     const m = kit.material({ color: '#fefefd', kind: 2, rough: 0.94, vertexColors: true });
     m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4;
     const mesh = kit.merge(fin(G.pave), m, { shadow: false }); mesh.name = 'st-pave'; mesh.castShadow = false; object.add(mesh);
   }
+  yield;
   let signMat = null;
   if (G.sign.length) {
     signMat = fogify(new THREE.MeshStandardMaterial({ map: atlasTex, emissiveMap: atlasTex, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.02, roughness: 0.6, side: THREE.DoubleSide,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
     const mesh = kit.merge(fin(G.sign.map(g => g.index ? g.toNonIndexed() : g)), signMat, { shadow: false }); mesh.name = 'st-signs'; object.add(mesh);
   }
+  yield;
   // parked cars in two groups (Lot E-14 west of First Street, everything else) so each culls on its own
   {
     const W = carSpots.filter(s => s.x < -975), E = carSpots.filter(s => s.x >= -975);

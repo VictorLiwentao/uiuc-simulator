@@ -24,15 +24,20 @@ export const meta = {
   flyover: { r: 110, h: 40, y: 12, a0: 2.2, center: [250, 330] },
 };
 
-export function build(kit) {
+export function* build(kit) {
   const F = makeFacadeKit(kit);
   const { P } = F;
+  yield;
   igb(F, P);
-  bevier(F, P);
+  yield;
+  yield* bevier(F, P);
+  yield;
   freer(F, P);
-  madigan(F, P);
+  yield;
+  yield* madigan(F, P);
+  yield;
   turner(F, P);
-  return { object: F.finish() };
+  return { object: yield* F.finishSteps() };
 }
 
 // ================================================================================== Institute for Genomic Biology
@@ -128,7 +133,7 @@ function igb(F, P) {
 }
 
 // ================================================================================== Bevier Hall
-function bevier(F, P) {
+function* bevier(F, P) {
   F.site(240, 283, 0.0076);
   const BR = P('brick', '#9a4a35'), ST = P('stone', '#d3c9b3'), STd = P('stone', '#bfb59f'), WT = P('stone', '#eeede8');
   const MEM = P('roof', '#8c8d8c'), DK = P('stone', '#2b2e31'), MUL = P('stone', '#c9cbc8');
@@ -136,7 +141,7 @@ function bevier(F, P) {
   const rows = []; for (let i = 0; i < 4; i++) rows.push({ y0: G + i * FL + 0.95, y1: G + i * FL + 2.75, w: 1.3, o: { trim: ST, frameP: WT, sill: true, sillH: 0.08, sashOpt: { cols: 1, rows: 2 } } });
   const grow = [{ y0: 1.1, y1: 3.4, w: 2.4, o: { frameP: WT, sill: false, sashOpt: { cols: 3, rows: 2 } } }];
   const ring = F.fp('w137918159');
-  F.ringWalls(ring, (fr, i, a, b) => {
+  yield* F.ringWallsSteps(ring, (fr, i, a, b) => {
     const L = fr.L;
     if (L < 3) { F.wall(BR, fr, 0, L, 0, Y5); return; }
     const east = a[0] > 19 && b[0] > 19;
@@ -151,6 +156,7 @@ function bevier(F, P) {
     F.fbox(MUL, fr, 0, L, Y5 + 0.9, Y5 + 0.98, s - 0.02, s + 0.1);
     F.fbox(WT, fr, 0, L, Y6 - 0.3, Y6, s - 0.15, s + 0.1);
   });
+  yield;
   // roof terrace at the setback, the sixth floor's roof, and the brick parapet block over the middle of the long bar
   F.flatPoly(MEM, ring, Y5 + 0.15);
   const inner = F.offset(F.wind(ring), -1.3);
@@ -266,7 +272,7 @@ function freer(F, P) {
 }
 
 // ================================================================================== Madigan Laboratory
-function madigan(F, P) {
+function* madigan(F, P) {
   F.site(287, 392, 0.0032);
   const BR = P('brick', '#8f4532'), LS = P('stone', '#d7cdb8'), LSd = P('stone', '#c7bca5'), WT = P('stone', '#efeee9');
   const SS = P('roof', '#c3c8cb'), DK = P('stone', '#2b2e31'), MUL = P('stone', '#dfe0dc'), RL = P('stone', '#2e3134');
@@ -274,7 +280,7 @@ function madigan(F, P) {
   const rows = [[1.0, 3.3], [5.0, 7.3], [8.8, 11.1], [12.6, 14.9]].map(([y0, y1], i) => ({ y0, y1, w: 1.45, o: { trim: LS, frameP: WT, sashOpt: { cols: 2, rows: i === 0 ? 2 : 3, meet: false }, lintel: { p: LS, h: 0.25 } } }));
   const ring = F.fp('w128248718');
   const isCentre = (a, b) => Math.abs(a[0]) < 11 && Math.abs(b[0]) < 11 && a[1] < -5 && b[1] < -5;
-  F.ringWalls(ring, (fr, i, a, b) => {
+  yield* F.ringWallsSteps(ring, (fr, i, a, b) => {
     const L = fr.L;
     if (isCentre(a, b) && Math.abs(a[1] - b[1]) < 1) return;   // drawn below
     if (L < 4) { F.wall(BR, fr, 0, L, 0, E); F.fbox(LS, fr, 0, L, 0, 0.8, -0.06, 0.02); return; }
@@ -283,6 +289,7 @@ function madigan(F, P) {
     for (const y of [4.2, 11.9]) F.fbox(LS, fr, -0.03, L + 0.03, y, y + 0.3, -0.08, 0.02);
     F.fbox(LS, fr, -0.05, L + 0.05, E - 0.5, E, -0.25, 0.02);
   });
+  yield;
   // roofs: standing-seam gables on the wings (ridges north-south) and the centre bar (east-west)
   const RO = { pitch: 0.45, ov: 0.6, type: 'gable', fascia: WT, fh: 0.3, soffit: WT };
   F.roof(SS, -51.8, -31.2, -23, 25.7, E, { ...RO, axis: 'z', gableP: BR });

@@ -26,7 +26,7 @@ import { fogify } from '../env.js';
 
 export const meta = { name: 'Main Quad and Illini Union grounds', osm: [], detail: true };
 
-export function build(kit) {
+export function* build(kit) {
   const { THREE } = kit;
   const W = kit.world;
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -76,6 +76,7 @@ export function build(kit) {
     return d;
   };
   const AREAS = [];   // parking and plazas: no trees, no lawn furniture
+  yield;
   for (const [cls, f] of W.areas || []) {
     if (cls !== 'parking' && cls !== 'plaza') continue;
     const r = []; for (let i = 0; i < f.length; i += 2) r.push([f[i] / 10, f[i + 1] / 10]);
@@ -191,6 +192,7 @@ export function build(kit) {
 
   // flyer collage (512 x 256) for the kiosks
   const FLY = rect(0, 2, 2, 1);
+  yield;
   {
     const b = FLY; cx.fillStyle = '#8f8a80'; cx.fillRect(b.x, b.y, b.w, b.h);
     const papers = ['#f4f1e8', '#ffe066', '#ff9f68', '#9ad0f5', '#f7b6d2', '#b8e994', '#ffffff', '#ffd6a5', '#e84a27', '#cfe8ff'];
@@ -213,6 +215,7 @@ export function build(kit) {
   }
   // chalk (alpha): three 512 x 256 panels
   const CH = [rect(2, 2, 2, 1), rect(4, 2, 2, 1), rect(2, 3, 2, 1)];
+  yield;
   {
     const pastel = ['#fff3a8', '#ffb3c8', '#a8e6ff', '#c8ffb0', '#ffd0a0', '#e0c8ff', '#ffffff'];
     const pick = () => pastel[Math.floor(rnd() * pastel.length)];
@@ -225,21 +228,26 @@ export function build(kit) {
     { const b = CH[0]; chalkText('QUAD DAY!', b.x + 256, b.y + 92, 82, '#ffb3c8', -0.04); chalkText('join an RSO', b.x + 236, b.y + 170, 44, '#a8e6ff', 0.03);
       star(b.x + 60, b.y + 60, 30, '#fff3a8'); star(b.x + 455, b.y + 190, 26, '#c8ffb0'); heart(b.x + 440, b.y + 70, 34, '#ffd0a0');
       cx.save(); cx.strokeStyle = '#ffffff'; cx.lineWidth = 7; cx.beginPath(); cx.moveTo(b.x + 60, b.y + 215); cx.lineTo(b.x + 150, b.y + 215); cx.moveTo(b.x + 130, b.y + 198); cx.lineTo(b.x + 152, b.y + 215); cx.lineTo(b.x + 130, b.y + 232); cx.stroke(); cx.restore(); }
+    yield;
     // panel 1: hopscotch
     { const b = CH[1]; cx.save(); cx.strokeStyle = '#fff3a8'; cx.lineWidth = 7;
       const cells = [[0, 0], [1, 0], [2, -0.5], [2, 0.5], [3, 0], [4, -0.5], [4, 0.5], [5, 0]];
       cells.forEach(([i, j], k) => { const x = b.x + 30 + i * 72, y = b.y + 128 + j * 72 - 36; cx.strokeRect(x, y, 70, 70); chalkText(String(k + 1), x + 35, y + 37, 40, pick()); });
       cx.restore(); flower(b.x + 470, b.y + 128, 40, '#ffb3c8'); }
+    yield;
     // panel 2: GO ILLINI, a club notice, hearts
     { const b = CH[2]; chalkText('GO ILLINI', b.x + 250, b.y + 70, 70, '#ffd0a0', 0.02); chalkText('chess club thurs 7pm', b.x + 250, b.y + 150, 38, '#a8e6ff', -0.02);
       chalkText('at the Union', b.x + 250, b.y + 200, 34, '#e0c8ff', 0.01); heart(b.x + 50, b.y + 170, 30, '#ffb3c8'); flower(b.x + 462, b.y + 190, 34, '#c8ffb0'); }
+    yield;
     // chalk grain: knock out a share of the pixels so the strokes read as chalk on concrete
     for (const b of CH) {
       const im = cx.getImageData(b.x, b.y, b.w, b.h), d = im.data;
       for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 0) { const n = rnd(); if (n < 0.3) d[i + 3] = 0; else d[i + 3] = 255; }
       cx.putImageData(im, b.x, b.y);
+      yield;
     }
   }
+  yield;
   // A-frame posters (256 x 256 each) and table banners / canopy valances (512 x 64 strips)
   const POST = [rect(6, 2, 1, 1), rect(7, 2, 1, 1)];
   {
@@ -311,6 +319,7 @@ export function build(kit) {
     { pts: [[31.8, -154.3], [31.4, -71.9], [30.7, 42.2]], side: 1 },
   ];
   const benchLine = [];
+  yield;
   for (const ln of LINES) {
     let last = -1e9, acc = 0;
     for (let i = 0; i + 1 < ln.pts.length; i++) {
@@ -325,14 +334,17 @@ export function build(kit) {
         parkBench(x, z, ry); benchLine.push([x, z, ry, dx, dz]); last = acc;
       }
     }
+    yield;
   }
   // hand-set benches: the Union apron (facing the lawn), Foellinger's plaza (facing the Quad), the Union's north forecourt
   const toWU = (u, v) => [-2.0 + u * Math.cos(0.018) + v * Math.sin(0.018), -228.0 - u * Math.sin(0.018) + v * Math.cos(0.018)];
   const handBenches = [[-28.5, -163.4, 0], [6.5, -163.4, 0], [-15, 112.5, Math.PI], [14.5, 112.5, Math.PI], [-21.5, 108.5, Math.PI], [21, 108.5, Math.PI]];
   for (const v of [-71, -58]) for (const s of [-1, 1]) { const [x, z] = toWU(0.63 + s * 3.25, v); handBenches.push([x, z, faceTo(-s, 0)]); }
+  yield;
   for (const [x, z, ry] of handBenches) {
     const p = findSpot(x, z, (px, pz) => benchOK(px, pz, ry), 2.5);
     if (p) parkBench(p[0], p[1], ry);
+    yield;
   }
 
   // ---------------------------------------------------------------- litter and recycling bins
@@ -477,6 +489,7 @@ export function build(kit) {
     return avD(x, z) > 0 && treeD(x, z) > 2.5;
   };
   const CAN = [[-42.6, -166.0, NAVY, 0, 0], [-37.6, -166.0, ORANGE, 1, 1], [22.6, -166.4, '#f3f1ea', 3, 2]];
+  yield;
   for (const [x, z, fab, bi, vi] of CAN) {
     const p = findSpot(x, z, canopyOK, 2);
     if (!p) continue;
@@ -509,6 +522,7 @@ export function build(kit) {
   const treeOK = (x, z) => pathD(x, z) > 2.4 && bldD(x, z) > 6 && treeD(x, z) > 8.5 && avD(x, z) > 1.5 && !midLawn(x, z) && !inArea(x, z) && Math.abs(x) < 118;
   const planted = [];
   const plant = (x, z, h, kind) => { kit.tree(x, 0, z, h, kind); TREES.push([x, z]); planted.push([x, z]); items.push(['tree', x, z]); };
+  yield;
   {
     const rows = [[-41.5, -150, 112], [-52, -144, 116], [42.5, -150, 112], [51.5, -144, 104]];
     for (const [x0, z0, z1] of rows) {
@@ -552,6 +566,7 @@ export function build(kit) {
     const mx = (ax + bx) / 2, mz = (az + bz) / 2; kit.collideBox(mx, mz, len - 1.6, 0.7, Math.atan2(dz, dx), 1.2);
     claim(mx, mz, 2.5); items.push(['hammock', mx, mz]);
   };
+  yield;
   {
     let made = 0;
     const tries = [[-46, -100], [47, -128], [-47, 60], [46, -20], [-46, 95]];
@@ -569,8 +584,10 @@ export function build(kit) {
       plant(x, z - 2.25, 12.5 + rnd() * 2, 'elm'); plant(x, z + 2.25, 13 + rnd() * 2, 'elm');
       hammock(x, z - 2.25, x, z + 2.25, made ? '#2f6db5' : '#e8742a');
       made++;
+      yield;
     }
   }
+  yield;
 
   // ---------------------------------------------------------------- Adirondack chairs in groups under the trees
   const adirondack = (x, z, ry, paint) => {
@@ -653,6 +670,7 @@ export function build(kit) {
     }
     L.stone.push(...S);
   }
+  yield;
 
   // ---------------------------------------------------------------- Foellinger: hedge and red flower bed along the balustrade
   {
@@ -683,7 +701,8 @@ export function build(kit) {
     wood: kit.material({ color: '#ffffff', kind: 3, rough: 0.78, metal: 0.0, vertexColors: true }),
     cloth: kit.material({ color: '#ffffff', kind: 2, rough: 0.95, metal: 0.0, vertexColors: true, side: THREE.DoubleSide }),
   };
-  for (const k of ['stone', 'metal', 'wood', 'cloth']) if (L[k].length) { const ms = kit.merge(L[k], mats[k]); ms.name = 'uq-' + k; object.add(ms); }
+  yield;
+  for (const k of ['stone', 'metal', 'wood', 'cloth']) if (L[k].length) { const ms = yield* kit.mergeSteps(L[k], mats[k]); ms.name = 'uq-' + k; object.add(ms); }
   if (A.pos.length) {
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
