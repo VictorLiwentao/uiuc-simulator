@@ -354,16 +354,30 @@ async function boot() {
   const streak = game.streak = new SkyStreak(game);         // Sky Streak combos in the Illini Suit
   // the landmarks not built yet: behind the title, during play, and wherever you arrive (streaming.js)
   const streaming = game.streaming = new Streaming(game, { landmarks, weldPool, takeTrees, standIns: buildings.standIns, countOwners,
-    releaseLandmarkArrays, releaseCanvasTextures, hiddenIds, PACK });
+    releaseLandmarkArrays, releaseCanvasTextures, hiddenIds, PACK, home: start });
   let lastStep = 0, wasGround = true;
 
   // ------------------------------------------------------------------ title flyover
   const fly = landmarks.flyover && landmarks.flyover.length ? landmarks.flyover : defaultFlyover(world);
-  let flyT = 0;
+  // (only stops whose surroundings are built: the next one along that is, once a stop is done; the first is the one
+  // nearest the start)
+  let flyT = 0, flyI = -1;
+  const flyReady = (f) => landmarks.ready(f.x, f.z, Math.max(150, f.r * 1.6));
+  const nearestFly = (ready) => {
+    let b = -1, bd = Infinity;
+    for (let j = 0; j < fly.length; j++) { const d = Math.hypot(fly[j].x - start.x, fly[j].z - start.z); if (d < bd && (!ready || flyReady(fly[j]))) { b = j; bd = d; } }
+    return b;
+  };
+  const nextFly = (from) => {
+    for (let k = 1; k <= fly.length; k++) { const j = (from + k) % fly.length; if (flyReady(fly[j])) return j; }
+    return nearestFly(false);
+  };
   function flyover(dt) {
+    if (flyI < 0) { flyI = nearestFly(true); if (flyI < 0) flyI = nearestFly(false); flyT = 0; }
     flyT += dt;
-    const seg = 10, i = Math.floor(flyT / seg) % fly.length, u = (flyT % seg) / seg;
-    const f = fly[i];
+    const seg = 10;
+    if (flyT >= seg) { flyT -= seg; flyI = nextFly(flyI); }
+    const u = flyT / seg, f = fly[flyI];
     const a = (f.a0 ?? 0) + u * 0.9;
     const r = f.r, h = f.h;
     camera.position.set(f.x + Math.sin(a) * r, h, f.z + Math.cos(a) * r);

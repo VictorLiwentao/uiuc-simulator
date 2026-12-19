@@ -1,8 +1,12 @@
-// Headless boot check: serve dist/, open the game, start playing, fail on any console error or GL error.
+// Headless boot check: serve dist/, open the game, start playing, fail on any console error or GL error. Then build
+// every landmark still to come (they stream in after the title) and check each draws only where
+// src/landmarks/areas.js says (the game builds the ones near you first from it).
 // Usage: node tools/check.mjs [dir=dist]
 import puppeteer from 'puppeteer-core';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
+import { measureAreas, compareAreas } from './areas-lib.mjs';
+import { AREAS } from '../src/landmarks/areas.js';
 const dir = process.argv[2] || 'dist';
 // any free port, so checks in two worktrees can run at the same time
 const port = await new Promise((res) => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => res(p)); }); });
@@ -34,7 +38,7 @@ try {
   const relayNoise = (t) => /^WebSocket connection to 'wss:\/\/[^']+' failed/.test(t);
   page.on('console', m => { if (m.type() !== 'error') return; if (relayNoise(m.text())) warnings.push(m.text()); else errors.push(m.text()); });
   page.on('pageerror', e => errors.push(e.message));
-  await page.goto(`http://localhost:${port}/?debug`, { waitUntil: 'load' });
+  await page.goto(`http://localhost:${port}/?debug&areas`, { waitUntil: 'load' });
   await page.waitForFunction('window.__ready === true || !!document.querySelector("#loaderr:not(.hidden)")', { timeout: 120000 });
   const loadErr = await page.evaluate(() => { const e = document.querySelector('#loaderr:not(.hidden)'); return e && e.textContent; });
   if (loadErr) errors.push('loading screen error: ' + loadErr);
@@ -48,6 +52,12 @@ try {
   if (gl !== 0) errors.push('GL error ' + gl);
   const state = await page.evaluate(() => window.game && window.game.state);
   if (state !== 'play') errors.push('state after Play is ' + state);
+  // the rest of the landmarks, as they would stream in; then where each draws
+  const left = await page.evaluate(async () => { const L = window.game.landmarks, n = L.left(); await L.buildAll(); return n; });
+  if (!left) errors.push('every landmark was built before the title (nothing streamed in after it)');
+  for (const pr of compareAreas(await page.evaluate(measureAreas), AREAS)) errors.push(pr);
+  const sl = await page.evaluate(() => window.game.buildings.standIns.size);
+  if (sl) errors.push(`${sl} stand-in(s) still standing after every landmark was built`);
 } catch (e) { errors.push(String(e)); }
 await browser.close(); srv.kill();
 if (errors.length) { console.error('BOOT CHECK FAILED'); for (const e of errors) console.error(' -', e); process.exit(1); }

@@ -43,6 +43,28 @@ export class RoofMap {
 // targets: [{ m: mesh, x0, x1, z0, z1 }] (world-space ground bounds); roots: the landmark groups they live in.
 // Returns a RoofMap, or null if the bake could not run (the caller then keeps casting rays).
 export function bakeRoofMap(renderer, scene, roots, targets) {
+  const B = baker(renderer, scene, roots, targets); if (!B) return null;
+  try { for (const t of B.tiles) { B.draw(t); B.readSync(t); B.store(t, 0, B.TILE); } }
+  catch (e) { console.warn('roof map bake failed', e); B.ok = false; }
+  finally { B.dispose(); }
+  return B.result();
+}
+// The same in play (streaming.js: a landmark built after loading): each tile is read back without waiting for the GPU,
+// and the pixels are gone through in slices (pause(): hand the page back when the slice is used up).
+export async function bakeRoofMapAsync(renderer, scene, roots, targets, pause = async () => {}) {
+  const B = baker(renderer, scene, roots, targets); if (!B) return null;
+  try {
+    for (const t of B.tiles) {
+      const read = B.drawAsync(t);
+      await read;
+      for (let j = 0; j < B.TILE; j += 64) { B.store(t, j, Math.min(B.TILE, j + 64)); await pause(); }
+    }
+  } catch (e) { console.warn('roof map bake failed', e); B.ok = false; }
+  finally { B.dispose(); }
+  return B.result();
+}
+
+function baker(renderer, scene, roots, targets) {
   if (!targets.length) return null;
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const t of targets) { x0 = Math.min(x0, t.x0); x1 = Math.max(x1, t.x1); z0 = Math.min(z0, t.z0); z1 = Math.max(z1, t.z1); }
@@ -50,60 +72,70 @@ export function bakeRoofMap(renderer, scene, roots, targets) {
   // tiles of up to 1024 x 1024 grid points; a small area (one landmark built in play) takes a smaller tile, so the
   // read back to the CPU is a fraction of the size
   let TILE = 64; while (TILE < TILE_MAX && TILE < Math.max(gx1 - gx0, gz1 - gz0) + 1) TILE *= 2;
-
+  const tiles = [];
+  for (let tz = gz0; tz <= gz1; tz += TILE) for (let tx = gx0; tx <= gx1; tx += TILE) {
+    // this tile covers grid points tx..tx+TILE-1 by tz..tz+TILE-1
+    const wx0 = (tx - 0.5) * CELL, wx1 = (tx + TILE - 0.5) * CELL, wz0 = (tz - 0.5) * CELL, wz1 = (tz + TILE - 0.5) * CELL;
+    if (targets.some(t => t.x1 >= wx0 && t.x0 <= wx1 && t.z1 >= wz0 && t.z0 <= wz1)) tiles.push({ tx, tz, px: null });
+  }
   const mats = new Map();
   const matFor = (m) => { const side = m ? m.side : THREE.FrontSide; if (!mats.has(side)) mats.set(side, new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, side })); return mats.get(side); };
   const want = new Set(targets.map(t => t.m));
   const skip = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false });
-
-  // show only the target meshes, with the height material; remember everything to put it back
-  const saved = [];
-  for (const o of scene.children) { saved.push([o, o.visible, null]); o.visible = roots.includes(o); }
-  for (const r of roots) r.traverse(o => {
-    if (o === r) return;
-    if (want.has(o)) { saved.push([o, o.visible, o.material]); o.visible = true; o.material = Array.isArray(o.material) ? o.material.map(matFor) : matFor(o.material); }
-    else if (o.isMesh || o.isLine || o.isPoints || o.isSprite) {
-      // not a roof (instanced, skinned...): hidden, or drawn invisibly if roofs hang below it
-      if (o.children.length) { saved.push([o, o.visible, o.material]); o.visible = true; o.material = skip; } else { saved.push([o, o.visible, null]); o.visible = false; }
-    }
-    else { saved.push([o, o.visible, null]); o.visible = true; }
-  });
-  const prev = { rt: renderer.getRenderTarget(), auto: renderer.shadowMap.autoUpdate, need: renderer.shadowMap.needsUpdate, color: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha(),
-    bg: scene.background, fog: scene.fog, autoClear: renderer.autoClear };
   const rt = new THREE.WebGLRenderTarget(TILE, TILE, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, depthBuffer: true });
   const half = TILE * CELL / 2;
   const cam = new THREE.OrthographicCamera(-half, half, half, -half, 1, 1100);
   cam.up.set(0, 0, -1);
-  const px = new Uint8Array(TILE * TILE * 4), map = new RoofMap();
-  let ok = true, tiles = 0;
-  try {
-    renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false;
-    scene.background = null; scene.fog = null; renderer.autoClear = true;
-    renderer.setClearColor(0x000000, 0);
-    for (let tz = gz0; tz <= gz1; tz += TILE) for (let tx = gx0; tx <= gx1; tx += TILE) {
-      // this tile covers grid points tx..tx+TILE-1 by tz..tz+TILE-1
-      const wx0 = (tx - 0.5) * CELL, wx1 = (tx + TILE - 0.5) * CELL, wz0 = (tz - 0.5) * CELL, wz1 = (tz + TILE - 0.5) * CELL;
-      if (!targets.some(t => t.x1 >= wx0 && t.x0 <= wx1 && t.z1 >= wz0 && t.z0 <= wz1)) continue;
+  const map = new RoofMap();
+  let px = null;
+  const B = { TILE, tiles, ok: true, n: 0 };
+  // draw one tile: show only the target meshes, with the height material, then put everything back as it was
+  B.draw = (t) => {
+    const saved = [];
+    for (const o of scene.children) { saved.push([o, o.visible, null]); o.visible = roots.includes(o); }
+    for (const r of roots) r.traverse(o => {
+      if (o === r) return;
+      if (want.has(o)) { saved.push([o, o.visible, o.material]); o.visible = true; o.material = Array.isArray(o.material) ? o.material.map(matFor) : matFor(o.material); }
+      else if (o.isMesh || o.isLine || o.isPoints || o.isSprite) {
+        // not a roof (instanced, skinned...): hidden, or drawn invisibly if roofs hang below it
+        if (o.children.length) { saved.push([o, o.visible, o.material]); o.visible = true; o.material = skip; } else { saved.push([o, o.visible, null]); o.visible = false; }
+      }
+      else { saved.push([o, o.visible, null]); o.visible = true; }
+    });
+    const prev = { rt: renderer.getRenderTarget(), auto: renderer.shadowMap.autoUpdate, need: renderer.shadowMap.needsUpdate, color: renderer.getClearColor(new THREE.Color()), alpha: renderer.getClearAlpha(),
+      bg: scene.background, fog: scene.fog, autoClear: renderer.autoClear };
+    try {
+      renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false;
+      scene.background = null; scene.fog = null; renderer.autoClear = true;
+      renderer.setClearColor(0x000000, 0);
       // pixel column i has its centre on grid x = tx + i; screen up is world -z, so pixel row j (from the bottom) sits on
       // grid z = tz + TILE - 1 - j
-      const cx = (tx + TILE / 2 - 0.5) * CELL, cz = (tz + TILE / 2 - 0.5) * CELL;
+      const cx = (t.tx + TILE / 2 - 0.5) * CELL, cz = (t.tz + TILE / 2 - 0.5) * CELL;
       cam.position.set(cx, 1000, cz); cam.lookAt(cx, 0, cz); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
       renderer.setRenderTarget(rt); renderer.render(scene, cam);
-      renderer.readRenderTargetPixels(rt, 0, 0, TILE, TILE, px);
-      tiles++;
-      for (let j = 0; j < TILE; j++) {
-        const gz = tz + TILE - 1 - j, row = j * TILE * 4;
-        for (let i = 0; i < TILE; i++) { const k = row + i * 4; if (px[k + 2]) map.set(tx + i, gz, px[k] * 256 + px[k + 1]); }
-      }
+      B.n++;
+    } finally {
+      for (let i = saved.length - 1; i >= 0; i--) { const [o, v, m] = saved[i]; o.visible = v; if (m) o.material = m; }
+      renderer.setRenderTarget(prev.rt); renderer.shadowMap.autoUpdate = prev.auto; renderer.shadowMap.needsUpdate = prev.need;
+      renderer.setClearColor(prev.color, prev.alpha); scene.background = prev.bg; scene.fog = prev.fog; renderer.autoClear = prev.autoClear;
     }
-  } catch (e) { console.warn('roof map bake failed', e); ok = false; }
-  finally {
-    for (let i = saved.length - 1; i >= 0; i--) { const [o, v, m] = saved[i]; o.visible = v; if (m) o.material = m; }
-    renderer.setRenderTarget(prev.rt); renderer.shadowMap.autoUpdate = prev.auto; renderer.shadowMap.needsUpdate = prev.need;
-    renderer.setClearColor(prev.color, prev.alpha); scene.background = prev.bg; scene.fog = prev.fog; renderer.autoClear = prev.autoClear;
-    rt.dispose(); skip.dispose(); for (const m of mats.values()) m.dispose();
-  }
-  if (!ok || !tiles) return null;
-  map.tiles = tiles;
-  return map;
+  };
+  B.readSync = (t) => { t.px = px || (px = new Uint8Array(TILE * TILE * 4)); renderer.readRenderTargetPixels(rt, 0, 0, TILE, TILE, t.px); };
+  // (the read is queued with the draw; the pixels arrive when the GPU is done, without the page waiting for it)
+  B.drawAsync = (t) => {
+    B.draw(t); t.px = new Uint8Array(TILE * TILE * 4);
+    return renderer.readRenderTargetPixelsAsync ? renderer.readRenderTargetPixelsAsync(rt, 0, 0, TILE, TILE, t.px) : (B.readSync(t), Promise.resolve());
+  };
+  // pixel rows j0..j1 of a tile into the map
+  B.store = (t, j0, j1) => {
+    const p = t.px;
+    for (let j = j0; j < j1; j++) {
+      const gz = t.tz + TILE - 1 - j, row = j * TILE * 4;
+      for (let i = 0; i < TILE; i++) { const k = row + i * 4; if (p[k + 2]) map.set(t.tx + i, gz, p[k] * 256 + p[k + 1]); }
+    }
+    if (j1 >= TILE) t.px = null;
+  };
+  B.dispose = () => { rt.dispose(); skip.dispose(); for (const m of mats.values()) m.dispose(); };
+  B.result = () => { if (!B.ok || !B.n) return null; map.tiles = B.n; return map; };
+  return B;
 }

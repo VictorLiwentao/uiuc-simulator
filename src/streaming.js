@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { countViews } from './retire.js';
 import { packColors, checkPacked } from './pack.js';
 import { poolMeshes } from './pool.js';
-import { bakeRoofMap } from './roofmap.js';
+import { bakeRoofMapAsync } from './roofmap.js';
 import { fillHeights } from './solids.js';
 import { isTouch, params } from './config.js';
 
@@ -20,6 +20,8 @@ export const ARRIVE_R = 120;
 // Pacing (ms of building before the page is handed back): behind the title, in play (a phone has less to spare), and
 // while "Getting ready…" covers the screen.
 const SLICE = { title: 14, play: isTouch ? 5 : 8, ready: 80 };
+// how much building (ms at desktop speed, areas.js) the background takes on as one batch
+const GROUP_MS = 150;
 
 const CSS = `
 #lm-ready { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; pointer-events: auto;
@@ -38,7 +40,7 @@ export class Streaming {
   //      releaseCanvasTextures, hiddenIds, PACK }
   constructor(game, d) {
     this.g = game; this.d = d; this.L = d.landmarks;
-    this.arriving = 0; this.el = null; this.showT = null;
+    this.arriving = 0; this.el = null; this.showT = null; this.wantAt = null; this.home = d.home || null;
     this.byName = new Map();   // module name -> stand-in keys
     for (const k of d.standIns.keys()) for (const n of k.split(' | ')) { let a = this.byName.get(n); if (!a) this.byName.set(n, a = []); a.push(k); }
     this.listeners = [];
@@ -49,7 +51,7 @@ export class Streaming {
     this.records = new Map();   // footprint id -> its building records
     for (const r of game.buildings.records) { let a = this.records.get(r.id); if (!a) this.records.set(r.id, a = []); a.push(r); }
     this.stats = { batches: 0, modules: 0, finishMs: 0, bakeMs: 0, arrivals: 0, waitMs: 0 };
-    this.off = params.has('nostream');   // (?nostream: nothing more is built after the title; for comparisons)
+    this.off = params.has('nostream');   // (?nostream: no building in the background, only where you arrive; for tests)
   }
 
   // ---------------------------------------------------------------- per frame: the background builder
@@ -57,9 +59,11 @@ export class Streaming {
     const g = this.g, L = this.L;
     L.pace.sliceMs = this.arriving ? SLICE.ready : g.state === 'play' ? SLICE.play : SLICE.title;
     if (this.off || L.busy() || !L.left()) return;
-    // one module at a time, nearest to where you are (or where the title camera is looking from)
-    const f = g.state === 'play' || g.state === 'paused' ? g.player.pos : g.camera.position;
-    L.buildNext(f.x, f.z).catch(e => console.error('landmark build failed', e));
+    // a few modules at a time (finishing a batch has costs of its own), nearest to where you are, or to where the
+    // title camera is; a trip somewhere waits behind one such group at most
+    // (wantAt: the place picked in the start / travel picker, title.js; home: where this visit most likely starts)
+    const f = this.wantAt || (g.state === 'play' || g.state === 'paused' ? g.player.pos : this.home || g.camera.position);
+    L.buildNear(f.x, f.z, Infinity, { limitMs: GROUP_MS }).catch(e => console.error('landmark build failed', e));
   }
 
   // ---------------------------------------------------------------- arriving somewhere
@@ -68,7 +72,7 @@ export class Streaming {
   // most). Resolves when they are.
   arrive(x, z, R = ARRIVE_R) {
     const L = this.L;
-    if (this.off || L.ready(x, z, R)) return Promise.resolve();
+    if (L.ready(x, z, R)) return Promise.resolve();
     this.arriving++; this.stats.arrivals++;
     const t0 = performance.now();
     this.g.arriving = true;
@@ -82,7 +86,7 @@ export class Streaming {
   }
   // somewhere you are about to be (a cannon's landing, a race course): build it first, without holding anything
   prefetch(x, z, R = ARRIVE_R) {
-    if (this.off || this.L.ready(x, z, R)) return Promise.resolve();
+    if (this.L.ready(x, z, R)) return Promise.resolve();
     return this.L.buildNear(x, z, R).catch(e => console.error('landmark prefetch failed', e));
   }
   overlay(on) {
@@ -131,7 +135,7 @@ export class Streaming {
     const tb = performance.now();
     try {
       if (g.roof && targets.length) {
-        const map = bakeRoofMap(g.renderer, g.scene, roots, targets);
+        const map = await bakeRoofMapAsync(g.renderer, g.scene, roots, targets, pause);
         if (map) {
           g.roof.merge(map);
           const recs = [];

@@ -174,6 +174,8 @@ body.picking #hud, body.picking #touch { visibility: hidden; }
 export class Title {
   constructor(game) {
     this.g = game; this.isOpen = false; this.t = 0; this.views = new Map();
+    // (a view is worked out around the buildings standing then: again once landmarks there are built)
+    if (game.landmarks && game.landmarks.onBuilt) game.landmarks.onBuilt(() => this.views.clear());
     this.arrive = localStorage.getItem('uiuc.arrive') || 'foot';
     if (!ARRIVE.some(a => a[0] === this.arrive)) this.arrive = 'foot';
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
@@ -370,6 +372,9 @@ export class Title {
     if (row && o.scroll !== false) row.scrollIntoView({ block: o.center ? 'center' : 'nearest' });
     this.drawMap();
     if (this.live) this.flyTo(this.viewFor(this.sel));
+    // the landmarks still to build there come next (streaming.js), so a pick is ready, or nearly, when you go
+    const v = this.views.get(this.sel.kind === 'place' ? this.sel.p.n : this.sel.kind);
+    if (this.g.streaming && v) this.g.streaming.wantAt = { x: v.x, z: v.z };
   }
   move(d) {
     const E = this.entries; if (!E.length) return;
@@ -480,6 +485,7 @@ export class Title {
     if (!this.isOpen) return;
     const g = this.g, c = g.camera, el = this.el;
     this.isOpen = false; this.fly = null; g.hud.modalOpen = false;
+    if (g.streaming) g.streaming.wantAt = null;
     document.body.classList.remove('picking');
     if (c.view && c.view.enabled) { c.clearViewOffset(); }
     c.updateProjectionMatrix();

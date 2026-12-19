@@ -332,6 +332,13 @@ export function createLandmarks(ctx) {
   const out = { list: [], interact: [], flyover: [], updaters: [], CELL: AREA_CELL, areas: AREAS };
   const cull = []; out.cull = cull;
   const todo = ALL.slice();
+  // the title's flyover stops, every module's (from its meta and footprint: known before it is built); main.js visits
+  // only those whose surroundings are built
+  for (const { m } of ALL) if (m.meta.flyover) {
+    const fp = m.meta.osm && m.meta.osm[0] ? kit.footprint(m.meta.osm[0]) : null;
+    const c = m.meta.flyover.center || (fp ? [fp.cx, fp.cz] : null);
+    if (c) out.flyover.push({ name: m.meta.name, x: c[0], z: c[1], ...m.meta.flyover });
+  }
   // ?areas: note which modules read the trees planted before them
   let current = null;
   if (MEASURE && ctx.world) {
@@ -363,8 +370,8 @@ export function createLandmarks(ctx) {
   out.pause = pause;
 
   // One job at a time: build every module drawing within R of (x, z), nearest first (ties: registry order), then the
-  // finishing steps (out.onBatch, main.js) for what was built. Resolves with the records this job built.
-  // opt.onProgress(f) for a loading bar.
+  // finishing steps (out.onBatch, streaming.js) for what was built. Resolves with the records this job built.
+  // opt.onProgress(f) for a loading bar; opt.limitMs to take only the nearest few.
   let chain = Promise.resolve(), busy = 0;
   out.busy = () => busy > 0;
   out.buildNear = (x, z, R, opt = {}) => {
@@ -373,6 +380,8 @@ export function createLandmarks(ctx) {
       try {
         const pick = opt.only ? (todo.includes(opt.only) ? [{ t: opt.only, d: 0 }] : []) : todo.map(t => ({ t, d: cellDist(t.cells, x, z) })).filter(p => p.d <= R);
         pick.sort((a, b) => (a.d - b.d) || (a.t.i - b.t.i));
+        // opt.limitMs: only the nearest, up to about that much building (always at least one)
+        if (opt.limitMs) { let acc = 0, k = 0; while (k < pick.length && (k === 0 || acc + pick[k].t.ms <= opt.limitMs)) acc += pick[k++].t.ms; pick.length = k; }
         const all = new Set(), walk = (t) => { if (all.has(t) || !todo.includes(t)) return; all.add(t); t.pre.forEach(walk); };
         pick.forEach(p => walk(p.t));
         const batch = [], tot = [...all].reduce((a, t) => a + t.ms, 0) || 1;
@@ -456,11 +465,6 @@ export function createLandmarks(ctx) {
       out.list.push(rec);
       if (res.interact) out.interact.push(...res.interact);
       if (res.update) out.updaters.push(res.update);
-      if (m.meta.flyover) {
-        const fp = m.meta.osm && m.meta.osm[0] ? kit.footprint(m.meta.osm[0]) : null;
-        const c = m.meta.flyover.center || (fp ? [fp.cx, fp.cz] : null);
-        if (c) out.flyover.push({ name: m.meta.name, x: c[0], z: c[1], ...m.meta.flyover });
-      }
       rec.ms += performance.now() - t0;
       return rec;
     } catch (e) { console.error('landmark failed', m.meta && m.meta.name, e); return null; }

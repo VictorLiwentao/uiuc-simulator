@@ -31,7 +31,8 @@ try {
   const page = await browser.newPage();
   await page.setViewport({ width: 800, height: 500 });
   page.on('pageerror', e => errors.push(e.message));
-  const q = `debug&keepcpu&nopool&wx=clear&q=high&t=13${DIST ? '' : '&trace'}`;
+  // (allnow: every landmark built before the title, as the scan needs them all; they otherwise stream in after it)
+  const q = `debug&allnow&keepcpu&nopool&wx=clear&q=high&t=13${DIST ? '' : '&trace'}`;
   await page.goto(`http://localhost:${PORT}/?${q}`, { waitUntil: 'load', timeout: 0 });
   await page.waitForFunction('window.__ready === true', { timeout: 1800000, polling: 1000 });
   await page.evaluate(() => game.hud.startPlay());

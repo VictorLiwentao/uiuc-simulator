@@ -274,7 +274,7 @@ function grassMaterial(far, shared, own) {
 }
 
 // ------------------------------------------------------------------ spatial index of everything that blocks or shapes lawn
-const T_AREA = 0, T_ROAD = 1, T_BLDG = 2, T_WATER = 3, T_RAIL = 4, T_TRI = 5, T_PARK = 6, T_CUT = 7;
+const T_AREA = 0, T_ROAD = 1, T_BLDG = 2, T_WATER = 3, T_RAIL = 4, T_TRI = 5, T_PARK = 6, T_CUT = 7, T_LTRI = 8;
 class FeatureIndex {
   constructor(world, tris) {
     this.w = world; this.G = 100; this.cells = new Map();
@@ -394,15 +394,10 @@ class MaskRaster {
 // Returned as decimetre flats [x0, z0, x1, z1, x2, z2], gathered once at load. The landmark triangles (~0.3 M of them)
 // live packed in one Float64Array: as separate little arrays they held ~40 MB more and gave every major GC 0.3 M more
 // objects to trace. { n, get(i) } hands out ring i (the triangles as 6-number views).
-function landmarkFootprints(game) {
-  const out = [], L = game.landmarks && game.landmarks.list;
-  let T = new Float64Array(6 * 65536), nT = 0; const F = new Float64Array(6);
-  const pack = () => { const nE = out.length, P = T.slice(0, nT * 6); T = null; return { n: nE + nT, get: (i) => i < nE ? out[i] : P.subarray((i - nE) * 6, (i - nE) * 6 + 6) }; };
-  const creek = creekChannel(game.world); if (creek) out.push(creek.flat);   // the sunken creek channel
-  if (game.buildings && game.buildings.walks) out.push(...game.buildings.walks);   // entrance steps, ramps and walks
-  for (const ap of storefrontAprons(game.world)) out.push(ap.flat);                // paved shop fronts out to the kerb
-  if (!L) return pack();
-  for (const lm of L) {
+// every triangle of these landmarks that blocks lawn, as 6 decimetre numbers handed to sink (the same array each time)
+function landmarkTris(list, sink) {
+  const F = new Float64Array(6);
+  for (const lm of list) {
     if (!lm.object) continue;
     lm.object.updateMatrixWorld(true);
     lm.object.traverse((o) => {
@@ -424,11 +419,23 @@ function landmarkFootprints(game) {
           F[2 * q] = (e[0] * x + e[4] * y + e[8] * z + e[12]) * 10; F[2 * q + 1] = (e[2] * x + e[6] * y + e[10] * z + e[14]) * 10;
         }
         if (Math.abs((F[2] - F[0]) * (F[5] - F[1]) - (F[4] - F[0]) * (F[3] - F[1])) < 0.1) continue;   // vertical: no footprint
-        if ((nT + 1) * 6 > T.length) { const T2 = new Float64Array(T.length * 2); T2.set(T); T = T2; }
-        T.set(F, nT * 6); nT++;
+        sink(F);
       }
     });
   }
+}
+function landmarkFootprints(game) {
+  const out = [], L = game.landmarks && game.landmarks.list;
+  let T = new Float64Array(6 * 65536), nT = 0;
+  const pack = () => { const nE = out.length, P = T.slice(0, nT * 6); T = null; return { n: nE + nT, get: (i) => i < nE ? out[i] : P.subarray((i - nE) * 6, (i - nE) * 6 + 6) }; };
+  const creek = creekChannel(game.world); if (creek) out.push(creek.flat);   // the sunken creek channel
+  if (game.buildings && game.buildings.walks) out.push(...game.buildings.walks);   // entrance steps, ramps and walks
+  for (const ap of storefrontAprons(game.world)) out.push(ap.flat);                // paved shop fronts out to the kerb
+  if (!L) return pack();
+  landmarkTris(L, (F) => {
+    if ((nT + 1) * 6 > T.length) { const T2 = new Float64Array(T.length * 2); T2.set(T); T = T2; }
+    T.set(F, nT * 6); nT++;
+  });
   return pack();
 }
 
@@ -518,6 +525,7 @@ export class Grass {
       else if (type === T_TRI) R.poly([this.tris.get(i)], 0);
       else if (type === T_PARK) { const [f, hw] = this.index.park[i]; R.polyline(f, hw, 0); }
       else if (type === T_CUT) R.poly([this.cuts[i]], 0);
+      else if (type === T_LTRI) R.poly([this.lt.subarray(i * 6, i * 6 + 6)], 0);
       if ((job.k & 15) === 0 && performance.now() - t0 > budget) break;
     }
     job.ms += performance.now() - t0;
@@ -537,6 +545,27 @@ export class Grass {
     this.cuts = this.cuts || [];
     for (const f of rings) { this.index.add(T_CUT, this.cuts.length, f, 0); this.cuts.push(f); }
     this.job = null; this.mx0 = 1e9;
+  }
+
+  // landmarks built after load (streaming.js): their paving, steps and plinths keep the lawn out too. Their triangles
+  // go into one growing packed array (not an array each); the mask repaints in the background if they are in view.
+  addLandmarks(batch) {
+    if (!this.on) return;
+    let lt = this.lt || (this.lt = new Float64Array(6 * 16384)), n = this.nLt || 0;
+    const from = n;
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    landmarkTris(batch, (F) => {
+      if ((n + 1) * 6 > lt.length) { const l2 = new Float64Array(lt.length * 2); l2.set(lt); lt = this.lt = l2; }
+      lt.set(F, n * 6); n++;
+      for (let q = 0; q < 6; q += 2) { const x = F[q] / 10, z = F[q + 1] / 10; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    });
+    this.nLt = n;
+    for (let i = from; i < n; i++) this.index.add(T_LTRI, i, lt.subarray(i * 6, i * 6 + 6), 0);
+    // in the window the lawn is drawn from (or the one being painted)? paint it again, a little each frame
+    const w = this.job || { x0: this.mx0, z0: this.mz0 };
+    if (n > from && x1 >= w.x0 && x0 <= w.x0 + this.size && z1 >= w.z0 && z0 <= w.z0 + this.size) {
+      const c = this.g.camera.position; this.beginRepaint(c.x, c.z);
+    }
   }
 
   maskAt(x, z) {
