@@ -465,7 +465,8 @@ export function createLandmarks(ctx) {
       const treeCells = MEASURE ? objectCells(ctx.THREE, new ctx.THREE.Object3D(), lmTrees(ctx.world).slice(nT0).map(t => [t.x - 1, t.z - 1, t.x + 1, t.z + 1])) : null;
       const cells = MEASURE ? objectCells(ctx.THREE, res.object, [
         ...(ctx.world ? lmTrees(ctx.world) : []).slice(nT0).map(t => [t.x - 1, t.z - 1, t.x + 1, t.z + 1]),
-        ...(ctx.collision ? ctx.collision.polys.slice(nP0).map(p => [p.minx, p.minz, p.maxx, p.maxz]) : [])]) : null;
+        // (its own walls only: other systems may add some while it pauses)
+        ...(ctx.collision ? ctx.collision.polys.slice(nP0).filter(p => p.src === m.meta.name).map(p => [p.minx, p.minz, p.maxx, p.maxz]) : [])]) : null;
       await step();
       await splitObject(ctx.THREE, res.object, cull, !!m.meta.detail, step);
       await step();
