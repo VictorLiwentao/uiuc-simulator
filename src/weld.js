@@ -128,9 +128,14 @@ export class WeldPool {
     for (const r of this.waiters.splice(0)) r();
     if (!this.jobs.size && this.idle) { const f = this.idle; this.idle = null; f(); }
   }
+  // every queued geometry welded and in place (the workers keep running: more landmarks are built during play)
+  async drain() {
+    while (this.jobs.size) await new Promise(r => { const prev = this.idle; this.idle = () => { if (prev) prev(); r(); }; });
+    return this.stats;
+  }
   // every queued geometry welded and in place; then the workers stop
   async finish() {
-    if (this.jobs.size) await new Promise(r => { this.idle = r; });
+    await this.drain();
     for (const w of this.workers) w.terminate();
     this.workers = [];
     return this.stats;

@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 
 export const CELL = 1.5;
-const TILE = 1024, B = 32, LIFT = 20;   // heights stored in cm above -20 m; 0 = nothing there
+const TILE_MAX = 1024, B = 32, LIFT = 20;   // heights stored in cm above -20 m; 0 = nothing there
 
 const VS = `varying float vY;
 void main() { vec4 w = modelMatrix * vec4(position, 1.0); vY = w.y; gl_Position = projectionMatrix * viewMatrix * w; }`;
@@ -30,6 +30,14 @@ export class RoofMap {
     const i = ((gz % B + B) % B) * B + ((gx % B + B) % B);
     if (v > b[i]) b[i] = v;
   }
+  // take another map's heights too (a landmark built later: the highest surface wins, as in one bake)
+  merge(o) {
+    for (const [k, ob] of o.blocks) {
+      let b = this.blocks.get(k); if (!b) { this.blocks.set(k, ob); this.bytes += B * B * 2; continue; }
+      for (let i = 0; i < ob.length; i++) if (ob[i] > b[i]) b[i] = ob[i];
+    }
+    this.tiles = (this.tiles || 0) + (o.tiles || 0);
+  }
 }
 
 // targets: [{ m: mesh, x0, x1, z0, z1 }] (world-space ground bounds); roots: the landmark groups they live in.
@@ -39,6 +47,9 @@ export function bakeRoofMap(renderer, scene, roots, targets) {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const t of targets) { x0 = Math.min(x0, t.x0); x1 = Math.max(x1, t.x1); z0 = Math.min(z0, t.z0); z1 = Math.max(z1, t.z1); }
   const gx0 = Math.floor(x0 / CELL), gx1 = Math.ceil(x1 / CELL), gz0 = Math.floor(z0 / CELL), gz1 = Math.ceil(z1 / CELL);
+  // tiles of up to 1024 x 1024 grid points; a small area (one landmark built in play) takes a smaller tile, so the
+  // read back to the CPU is a fraction of the size
+  let TILE = 64; while (TILE < TILE_MAX && TILE < Math.max(gx1 - gx0, gz1 - gz0) + 1) TILE *= 2;
 
   const mats = new Map();
   const matFor = (m) => { const side = m ? m.side : THREE.FrontSide; if (!mats.has(side)) mats.set(side, new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, side })); return mats.get(side); };

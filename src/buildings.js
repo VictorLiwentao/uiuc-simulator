@@ -710,9 +710,12 @@ function frontispiece(D, d, yb, o) {
   return true;
 }
 
-export function buildBuildings(world, scene, hiddenIds = new Set()) {
+// hiddenIds: footprints a landmark draws instead. standIn (Map id -> key): of those, the ones whose landmark is not built
+// yet; they are drawn plainly meanwhile (walls and roof: no door, porch or walk, which would outlive the swap), one mesh
+// per key, so main.js can take each away the moment its landmark is built.
+export function buildBuildings(world, scene, hiddenIds = new Set(), standIn = null) {
   const arch = world.arch;
-  const chunks = new Map(), details = new Map();
+  const chunks = new Map(), details = new Map(), stands = new Map();
   const records = [];
   const RI = roadIndex(world);
   const walks = [], ramps = [];   // entrance walks and aprons (decimetre rings), kept free of grass; ramp centres
@@ -724,7 +727,8 @@ export function buildBuildings(world, scene, hiddenIds = new Set()) {
     let cx = 0, cz = 0; for (const p of outer) { cx += p[0]; cz += p[1]; } cx /= outer.length; cz /= outer.length;
     const rec = { outer, holes, h, mh, id, name: nameIdx >= 0 ? world.names[nameIdx] : null, cx, cz };
     records.push(rec);
-    if (hiddenIds.has(id)) continue;
+    const stand = hiddenIds.has(id) ? (standIn && standIn.get(id)) : null;
+    if (hiddenIds.has(id) && !stand) continue;
     const A = arch[archIdx];
     const k = hash(id);
     const rnd = rng(hash(id + 'd'));
@@ -747,12 +751,16 @@ export function buildBuildings(world, scene, hiddenIds = new Set()) {
     if (obb) { rh = obb[5] / 10; eave = Math.max(mh + (isHouse ? 3.3 : 2.6), h - rh); rh = h - eave; }
     const s = { wall, trim, roof: roofRgb, win: [q20(floor), q20(win[0]), q20(win[1]), win[2] + 10 * matCode], info: [mh + base, eave, 0, 0], door: NODOOR };
     const key = `${Math.floor(cx / CHUNK)},${Math.floor(cz / CHUNK)}`;
-    let B = chunks.get(key); if (!B) { B = new Builder(); chunks.set(key, B); }
-    let D = details.get(key); if (!D) { D = { far: new Boxes(), near: new Boxes() }; details.set(key, D); }
+    let B, D;
+    if (stand) { B = stands.get(stand); if (!B) stands.set(stand, B = new Builder()); D = { far: new Boxes(), near: new Boxes() }; }   // (details dropped)
+    else {
+      B = chunks.get(key); if (!B) { B = new Builder(); chunks.set(key, B); }
+      D = details.get(key); if (!D) { D = { far: new Boxes(), near: new Boxes() }; details.set(key, D); }
+    }
     const seed = k * 10;
     // entrance on the wall facing the street
     let doorEdge = -1, doorAttr = NODOOR, door = null;
-    const dk0 = DOOR[A.name] || 0;
+    const dk0 = stand ? 0 : DOOR[A.name] || 0;
     if (dk0 && mh < 0.5 && h > 2.4) {
       door = pickDoor(outer, dk0, RI, rnd);
       if (door) {
@@ -867,7 +875,20 @@ export function buildBuildings(world, scene, hiddenIds = new Set()) {
     group.add(lod);
   }
   scene.add(group);
-  return { group, records, material: mat, walks, ramps };
+  // stand-ins for landmarks still to be built
+  const standIns = new Map();
+  if (stands.size) {
+    const sg = new THREE.Group(); sg.name = 'standins';
+    for (const [k, B] of stands) {
+      if (!B.n) continue;
+      const mesh = new THREE.Mesh(B.geometry(), mat);
+      mesh.castShadow = true; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
+      mesh.name = 'standin:' + k;
+      sg.add(mesh); standIns.set(k, mesh);
+    }
+    scene.add(sg);
+  }
+  return { group, records, material: mat, walks, ramps, standIns };
 }
 
 // ---------------------------------------------------------------- facade shader

@@ -14,6 +14,13 @@ import { bus } from './bus.js';
 const SITE = 'https://illinoissimulator.com/';
 const LIVE = /(^|\.)illinoissimulator\.com$|\.github\.io$/.test(location.hostname);
 const KEYS = ['race', 'beat', 'at'];
+// where a link this page was opened with will start you, roughly (main.js builds the landmarks there first); null if none
+export function linkedSpot(search = location.search) {
+  const q = new URLSearchParams(search), race = q.get('race'), at = q.get('at');
+  if (race != null) { const c = COURSES.find(x => x.id === race); return c ? { x: c.pad[0], z: c.pad[1] } : null; }
+  if (at != null) { const v = at.split(',').map(Number); return v.length >= 2 && Number.isFinite(v[0]) && Number.isFinite(v[1]) ? { x: v[0], z: v[1] } : null; }
+  return null;
+}
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const RIDE = { board: 'on the board', bike: 'on a bike', suit: 'in the Illini Suit' };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

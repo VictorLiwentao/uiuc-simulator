@@ -737,8 +737,9 @@ export class Trees {
   // Up to EXTRA_MAX; drawn with the same prototypes, leaves and LOD as the map's trees.
   addExtra(list) {
     if (this.extra.length + list.length > EXTRA_MAX) console.warn('trees: landmark tree cap reached', this.extra.length + list.length, '>', EXTRA_MAX);
-    const r = rng(1234);
     for (const t of list.slice(0, EXTRA_MAX - this.extra.length)) {
+      // each tree's own seed (its spot): the same tree whichever batch of landmarks planted it
+      const r = rng((Math.round(t.x * 10) * 73856093) ^ (Math.round(t.z * 10) * 19349663));
       const v = Math.max(0, VARIANTS.indexOf(t.kind || 'orn')), b = 0.92 + r() * 0.16, k = t.tint || [1, 1, 1];
       this.extra.push({ x: t.x, y: t.y || 0, z: t.z, h: t.h, v, rot: r() * 6.283, sx: t.sx || 0.9 + r() * 0.25, col: [b * k[0], b * k[1], b * 0.95 * k[2], 0] });
     }

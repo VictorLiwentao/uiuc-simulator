@@ -36,7 +36,7 @@ import { Tracker } from './tracker.js';
 import { NightLight } from './nightlight.js';
 import { Lamps } from './lamps.js';
 import { installTerrainShaders, Terrain } from './terrain.js';
-import { createLandmarks, preload as preloadLandmarks } from './landmarks/index.js';
+import { createLandmarks, preload as preloadLandmarks, planNear, landmarkOf } from './landmarks/index.js';
 import { tagWindows } from './materials.js';
 import { WeldPool } from './weld.js';
 import { planPack, packObject, checkPacked, packColors } from './pack.js';
@@ -49,11 +49,12 @@ import { Gadgets } from './gadgets/index.js';
 import { bus } from './bus.js';
 import { Guide } from './guide.js';
 import { Passport } from './passport.js';
-import { Share } from './share.js';
+import { Share, linkedSpot } from './share.js';
 import { Install } from './install.js';
 import { Sill } from './sill.js';
 import { Progress } from './progress.js';
 import { SkyStreak } from './skystreak.js';
+import { Streaming } from './streaming.js';
 import { markBoot } from './stats.js';
 markBoot();   // (as early as possible: the play stats count page opens that never finish loading)
 
@@ -128,12 +129,14 @@ function releaseCityArrays(scene, T) {
 // a busy campus, enough to push a phone's browser over its limit (iOS then kills the page and reloads it). Upload them
 // all now, then let go of the canvas. A module that still draws on its canvas keeps it alive, and the WeakRef hands it
 // back the moment that module asks for a re-upload.
-function releaseCanvasTextures(scene, renderer, refs = []) {
+// (scoped: root is one landmark built after loading; its canvases are swapped out but never shrunk, as a module built
+// later may share one through the kit's caches)
+function releaseCanvasTextures(root, renderer, refs = [], scoped = false) {
   const texs = new Set(), shared = new Set(), fixed = new Set();
-  scene.traverse(o => {
+  root.traverse(o => {
     const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
-    let top = o; while (top.parent && top.parent !== scene) top = top.parent;
-    const lm = /^landmark:/.test(top.name);
+    let top = o; while (top.parent && top.parent !== root) top = top.parent;
+    const lm = !scoped && /^landmark:/.test(top.name);
     for (const m of ms) {
       const use = (v) => { texs.add(v); (lm ? fixed : shared).add(v); };
       for (const v of Object.values(m)) if (v && v.isTexture) use(v);
@@ -153,7 +156,7 @@ function releaseCanvasTextures(scene, renderer, refs = []) {
     bytes += c.width * c.height * 4; refs.push(ref);
     src.data = stub;
     // landmark textures are drawn once while the campus is built; some modules keep their canvas in scope, so shrink it
-    if (list.every(t => fixed.has(t) && !shared.has(t))) { c.width = c.height = 1; }
+    if (!scoped && list.every(t => fixed.has(t) && !shared.has(t))) { c.width = c.height = 1; }
     Object.defineProperty(src, 'needsUpdate', { configurable: true, set(v) {
       if (v !== true) return;
       const back = ref.deref(); if (back) src.data = back;
@@ -203,7 +206,14 @@ async function boot() {
   // dev only: tag landmark faces with the source lines that made them (tools/flicker-check.mjs names them)
   if ((typeof __DEV__ === 'undefined' || __DEV__) && params.has('trace')) await import('./dev/trace.js');
   const hiddenIds = await preloadLandmarks();
-  const buildings = buildBuildings(world, scene, new Set(hiddenIds));
+  // Landmarks are built nearest first (landmarks/index.js): those around where this visit most likely starts before the
+  // title, the rest behind it and during play. Until one is built its footprints are drawn plainly (stand-ins).
+  // ?allnow builds every one before the title, as before.
+  const start = startSpot();
+  const bootSet = params.has('allnow') ? null : planNear(start.x, start.z, BOOT_R);
+  const standIn = new Map(), lmOf = landmarkOf();
+  if (bootSet) for (const [id, names] of lmOf) if (!names.some(n => bootSet.has(n))) standIn.set(id, names.join(' | '));
+  const buildings = buildBuildings(world, scene, new Set(hiddenIds), standIn);
   const collision = new Collision(buildings.records);
   // ponds and lakes block walking (rings in decimetres)
   for (const [cls, f] of world.areas) if (cls === 'water') { const r = []; for (let i = 0; i < f.length; i += 2) r.push([f[i] / 10, f[i + 1] / 10]); if (r.length >= 3) collision.polys[collision.addPoly(r, 0.4)].water = true; }
@@ -233,9 +243,13 @@ async function boot() {
   // same picture from far fewer GPU bytes, which phones need. ?nopack turns it off.
   const PACK = !params.has('nopack');
   const landmarks = createLandmarks({ THREE, scene, world, buildings, collision, U, pack: PACK ? (obj) => packObject(obj, planPack([{ object: obj }])) : null, onBuilt: weldBuilt });
-  landmarks.onBatch = async (batch) => { for (const r of batch) r.object.visible = true; };
-  await landmarks.buildAll({ onProgress: (f) => setLoad(0.92 + f * 0.05, `Carving the landmarks… ${Math.round(f * 100)}%`) });
-  if (world._lmTrees) trees.addExtra(world._lmTrees);
+  const carving = (f) => setLoad(0.92 + f * 0.05, `Carving the landmarks… ${Math.round(f * 100)}%`);
+  const bootBatch = bootSet ? await landmarks.buildNear(start.x, start.z, BOOT_R, { onProgress: carving }) : await landmarks.buildAll({ onProgress: carving });
+  for (const r of bootBatch) r.object.visible = true;   // (each module stays hidden until it is finished)
+  // the trees the landmarks planted: handed to trees.js as each batch is finished
+  let treesTaken = 0;
+  const takeTrees = () => { const L = world._lmTrees; if (L.length > treesTaken) { trees.addExtra(L.slice(treesTaken)); treesTaken = L.length; } };
+  takeTrees();
   if (PACK) try { checkPacked([scene]); } catch (e) { console.error('pack check failed', e); }
   setLoad(0.97, 'Lighting the windows…'); await yieldFrame();
   // which glass is a window, so it can light up at night; then index shared corners: same look, less vertex work (see
@@ -244,7 +258,8 @@ async function boot() {
   const breathe = async () => { if (performance.now() - tSlice > 80) { await yieldFrame(); tSlice = performance.now(); } };
   countViews(scene);   // which buffers welding and repacking may hand back (retire.js)
   for (const l of landmarks.list) { tagWindows(l.object); await breathe(); }   // (each was tagged as it was built: a no-op)
-  if (weldPool) { const t0 = performance.now(); landmarks.weld = await weldPool.finish(); landmarks.weld.wait = Math.round(performance.now() - t0); }
+  // (the weld workers keep running while landmarks are left to build)
+  if (weldPool) { const t0 = performance.now(); landmarks.weld = await (landmarks.left() ? weldPool.drain() : weldPool.finish()); landmarks.weld.wait = Math.round(performance.now() - t0); }
 
   const input = new Input(canvas);
   const player = new Player(scene, collision);
@@ -306,8 +321,9 @@ async function boot() {
     const bg = scene.getObjectByName('buildings');
     const city = roof && bg ? bakeRoofMap(renderer, scene, [bg], player.cityRayTargets()) : null;
     if (roof && city) {
-      const hidden = new Set(hiddenIds);
-      game.solidBytes = fillHeights(buildings.records, r => (hidden.has(r.id) ? roof : city));
+      // a footprint a landmark not yet built draws stays a plain block (its stand-in) until that landmark is finished
+      const hidden = new Set(hiddenIds), built = new Set(landmarks.list.flatMap(l => l.meta.osm || []));
+      game.solidBytes = fillHeights(buildings.records, r => (hidden.has(r.id) ? (built.has(r.id) ? roof : null) : city));
       player.noRays = true; held.drop = true; for (const a of held.list) dropArray.call(a);
     }
   } catch (e) { console.warn('roof map skipped', e); }
@@ -336,6 +352,9 @@ async function boot() {
   const sill = game.sill = new Sill(game);                  // your squirrel feeder, and who visited while you were away
   const progress = game.progress = new Progress(game);      // credit hours, semesters and what they unlock
   const streak = game.streak = new SkyStreak(game);         // Sky Streak combos in the Illini Suit
+  // the landmarks not built yet: behind the title, during play, and wherever you arrive (streaming.js)
+  const streaming = game.streaming = new Streaming(game, { landmarks, weldPool, takeTrees, standIns: buildings.standIns, countOwners,
+    releaseLandmarkArrays, releaseCanvasTextures, hiddenIds, PACK });
   let lastStep = 0, wasGround = true;
 
   // ------------------------------------------------------------------ title flyover
@@ -359,7 +378,8 @@ async function boot() {
   function step(dt) {
     game.t += dt; frame++;
     const focus = (game.state === 'play' || game.state === 'custom' || game.state === 'paused') ? player.pos : camera.position;
-    if (game.state === 'play') {
+    streaming.update();
+    if (game.state === 'play' && !game.arriving) {
       const force = acts.windForce ? acts.windForce(dt) : null;
       const vNow = player.update(dt, input, rig.yaw, force);
       player.vNow = (player.vNow || 0) + (vNow - (player.vNow || 0)) * Math.min(1, dt * 6);
@@ -410,14 +430,15 @@ async function boot() {
   function loop() {
     const dt = Math.min(clock.getDelta(), 0.1);
     step(dt);
-    if (scaler.sample(dt * 1000)) resize();
+    // (a frame that also built landmarks says nothing about the GPU: the auto quality skips it)
+    if (performance.now() - (landmarks.workedAt || 0) > 60 && scaler.sample(dt * 1000)) resize();
     requestAnimationFrame(loop);
   }
 
   // ------------------------------------------------------------------ debug handles (console)
   const DEV = typeof __DEV__ === 'undefined' || __DEV__ || params.has('debug');
   const sim = {
-    tp(x, z, yaw) { player.pos.set(x, 0, z); if (yaw !== undefined) { rig.yaw = yaw; player.facing = yaw; } trees.update(player.pos, true); },
+    tp(x, z, yaw) { player.pos.set(x, 0, z); if (yaw !== undefined) { rig.yaw = yaw; player.facing = yaw; } trees.update(player.pos, true); return landmarks.arrive ? landmarks.arrive(x, z) : Promise.resolve(); },
     goLatLon(lat, lon) { const [x, z] = proj(lat, lon); sim.tp(x, z); },
     where() { return { x: +player.pos.x.toFixed(1), z: +player.pos.z.toFixed(1), yaw: +rig.yaw.toFixed(3), latlon: unproj(player.pos.x, player.pos.z) }; },
     look(yaw, pitch = 0.12, dist) { rig.yaw = yaw; rig.pitch = pitch; if (dist) { rig.targetDist = dist; rig.cur = dist; } },
@@ -473,6 +494,21 @@ async function boot() {
   }
   if (params.has('pos')) { const [x, z, yaw] = params.get('pos').split(',').map(Number); sim.tp(x, z, yaw || 0); }
   if (!params.has('snap')) loop();
+}
+
+// How far around the start the landmarks are built before the title (metres to the nearest cell a module draws in).
+// The rest follow nearest first; a plain stand-in shows meanwhile.
+const BOOT_R = 120;
+// where this visit most likely starts: ?pos, a shared link, where you left off (Continue, or the page reloading after a
+// crash), else the Alma Mater. A start somewhere else waits briefly for its landmarks (main.js arrive()).
+function startSpot() {
+  if (params.has('pos')) { const [x, z] = params.get('pos').split(',').map(Number); if (Number.isFinite(x) && Number.isFinite(z)) return { x, z }; }
+  const link = linkedSpot(); if (link) return link;
+  try {
+    const l = JSON.parse(localStorage.getItem('uiuc.lastpos') || 'null');
+    if (l && Number.isFinite(l.x) && Number.isFinite(l.z) && Math.hypot(l.x - SPAWN.x, l.z - SPAWN.z) > 25) return { x: l.x, z: l.z };
+  } catch (e) { /* none saved */ }
+  return { x: SPAWN.x, z: SPAWN.z };
 }
 
 function defaultFlyover(world) {

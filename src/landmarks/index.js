@@ -124,11 +124,31 @@ const MODULES = [
 ];
 
 export let LANDMARK_IDS = [];
-let loaded = [];
+let loaded = [], ALL = [];
 export async function preload() {
   loaded = (await Promise.all(MODULES.map(f => importRetry(f, import.meta.url).catch(e => { console.error('landmark failed to load', e); return null; })))).filter(Boolean);
   LANDMARK_IDS = loaded.flatMap(m => m.meta.osm || []);
+  // every module with where it draws (areas.js); a module missing from the table counts as near everywhere
+  ALL = loaded.map((m, i) => { const a = AREAS[m.meta.name]; return { m, i, ms: a ? a[0] : 50, cells: a ? a[1] : null, reads: !a || !!a[2], trees: a ? a[3] || [] : null }; });
+  // A module that reads the trees earlier modules planted (areas.js marks it) is built after the earlier modules that
+  // planted trees in its area, as when every module was built at load in the registry's order: what it draws must not
+  // depend on where you happened to start.
+  for (const t of ALL) t.pre = t.reads ? ALL.filter(u => u.i < t.i && (!u.trees || u.trees.length) && touches(u.trees, t.cells)) : [];
   return LANDMARK_IDS;
+}
+// the modules a build around (x, z) out to R metres takes, prerequisites included (of those in `left`, default all)
+function planOf(list, x, z, R) {
+  const all = new Set(), walk = (t) => { if (all.has(t) || !list.includes(t)) return; all.add(t); t.pre.forEach(walk); };
+  for (const t of list) if (cellDist(t.cells, x, z) <= R) walk(t);
+  return all;
+}
+// names of the modules built first for a start at (x, z) (main.js: the rest get stand-ins until they are built)
+export function planNear(x, z, R) { return new Set([...planOf(ALL, x, z, R)].map(t => t.m.meta.name)); }
+// footprint id -> the modules that draw it (a footprint two modules claim goes with whichever is built first)
+export function landmarkOf() {
+  const by = new Map();
+  for (const m of loaded) for (const id of m.meta.osm || []) { let a = by.get(id); if (!a) by.set(id, a = []); a.push(m.meta.name); }
+  return by;
 }
 
 // Modules that dress a whole street or district merge everything into a few meshes that span hundreds of metres, so
@@ -307,11 +327,7 @@ export function createLandmarks(ctx) {
   const kit = makeKit(ctx);
   const out = { list: [], interact: [], flyover: [], updaters: [], CELL: AREA_CELL, areas: AREAS };
   const cull = []; out.cull = cull;
-  const todo = loaded.map((m, i) => { const a = AREAS[m.meta.name]; return { m, i, ms: a ? a[0] : 50, cells: a ? a[1] : null, reads: !a || !!a[2], trees: a ? a[3] || [] : null }; });
-  // A module that reads the trees earlier modules planted (areas.js marks it) is built after the earlier modules that
-  // planted trees in its area, as when every module was built at load in the registry's order: what it draws must not
-  // depend on where you happened to start.
-  for (const t of todo) t.pre = t.reads ? todo.filter(u => u.i < t.i && (!u.trees || u.trees.length) && touches(u.trees, t.cells)) : [];
+  const todo = ALL.slice();
   // ?areas: note which modules read the trees planted before them
   let current = null;
   if (MEASURE && ctx.world) {
@@ -332,6 +348,7 @@ export function createLandmarks(ctx) {
   // a pause point: hand the page back if this slice is used up (between modules, between steps, at a module's yields)
   async function pause() {
     if (performance.now() - tSlice < out.pace.sliceMs) return;
+    out.workedAt = performance.now();   // (main.js: the auto quality skips frames that built)
     const tr = tracker; if (tr) tr.stop();
     const tag = ctx.collision ? ctx.collision.tag : undefined; if (ctx.collision) ctx.collision.tag = undefined;
     await out.pace.wait();
@@ -355,6 +372,7 @@ export function createLandmarks(ctx) {
         const all = new Set(), walk = (t) => { if (all.has(t) || !todo.includes(t)) return; all.add(t); t.pre.forEach(walk); };
         pick.forEach(p => walk(p.t));
         const batch = [], tot = [...all].reduce((a, t) => a + t.ms, 0) || 1;
+        out.jobMs = tot;
         let done = 0;
         tSlice = performance.now();
         const one = async (t) => {
@@ -371,7 +389,7 @@ export function createLandmarks(ctx) {
         if (batch.length && out.onBatch) try { await out.onBatch(batch, opt); } catch (e) { console.error('landmark finishing failed', e); }
         if (opt.onProgress) opt.onProgress(1);
         return batch;
-      } finally { busy--; }
+      } finally { busy--; out.workedAt = performance.now(); }
     };
     const p = chain.then(run, run);
     chain = p.catch(() => {});
@@ -379,11 +397,9 @@ export function createLandmarks(ctx) {
   };
   out.buildAll = (opt) => out.buildNear(0, 0, Infinity, opt);
   // the modules buildNear(x, z, R) would build now (prerequisites included), without building them
-  out.plan = (x, z, R) => {
-    const all = new Set(), walk = (t) => { if (all.has(t) || !todo.includes(t)) return; all.add(t); t.pre.forEach(walk); };
-    for (const t of todo) if (cellDist(t.cells, x, z) <= R) walk(t);
-    return [...all].map(t => t.m.meta);
-  };
+  out.plan = (x, z, R) => [...planOf(todo, x, z, R)].map(t => t.m.meta);
+  // how much building (ms at desktop speed) a trip to (x, z) would wait for
+  out.costNear = (x, z, R) => [...planOf(todo, x, z, R)].reduce((a, t) => a + t.ms, 0);
   // the one unbuilt module nearest (x, z), if it is within R (the background builder in main.js takes one at a time,
   // so a trip somewhere else never waits behind a long queue)
   out.buildNext = (x, z, R = Infinity, opt = {}) => {
