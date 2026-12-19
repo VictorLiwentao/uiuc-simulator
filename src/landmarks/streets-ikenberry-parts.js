@@ -16,7 +16,7 @@ import { makeHall } from './hall-kit.js';
 
 export const PART_IDS = ['w235244492', 'w245487801', 'w562917848', 'w974807572', 'w1472145370'];
 
-export function buildParts(kit) {
+export function* buildParts(kit) {
   const { THREE } = kit;
   const H = makeHall(kit);
   const { BR, TR, GL, MT, RF } = H;
@@ -45,8 +45,10 @@ export function buildParts(kit) {
         }
         holes.push(...doors, ...wins);
         H.wall(SD, SIDE, F, 0, L, 0, TOP, 0, holes);
+        yield;
         for (const h of doors) { H.fq(MT, DOOR, F, h.u0, h.u1, h.y0, h.y1, h.D); H.fbx(MT, '#b9b9b4', F, h.u1 - 0.18, h.u1 - 0.1, h.y0 + 0.95, h.y0 + 1.0, h.D - 0.06, h.D); }
         for (const h of wins) { H.sash(MT, FR, F, h, h.D - 0.02, 0.06, [(h.u0 + h.u1) / 2], []); if (rnd() < 0.3) H.fbx(MT, '#dcdcd6', F, h.u0 + 0.2, h.u0 + 0.85, h.y0 + 0.02, h.y0 + 0.42, -0.3, h.D); }
+        yield;
         // galleries: slabs, fascia, posts, picket railings; the roof eave over the top gallery
         for (let f = 1; f <= 4; f++) {
           const y = f < 4 ? FL[f] : TOP;
@@ -58,12 +60,14 @@ export function buildParts(kit) {
             for (let u = 0.2; u < L - 0.1; u += 0.22) H.fbx(MT, POST, F, u - 0.012, u + 0.012, y + 0.1, y + 0.98, -GD + 0.09, -GD + 0.115);
           }
         }
+        yield;
         for (let u = 0.3; u <= L - 0.2; u += (L - 0.6) / Math.round((L - 0.6) / 6)) { H.fbx(MT, POST, F, u - 0.08, u + 0.08, 0, TOP, -GD + 0.02, -GD + 0.18); const p = F.P(u, 0, -GD + 0.1); kit.collideCircle(p[0], p[2], 0.12, 12); }
         // the stair at the east end (the outline's stub): an open steel stair up the galleries
         const sx0 = x1 - 3.5, sx1 = x1 - 0.4;
         for (let f = 0; f < 3; f++) for (let k = 0; k < 10; k++) { const y = FL[f] + (k + 1) * 0.305, x = sx0 + (f % 2 ? (9 - k) : k) * 0.3; H.bx(TR, '#a8a49c', x, x + 0.3, y - 0.05, y, zf + 0.1, zf + 1.1); }
         H.beam(MT, POST, [sx0, 0, zf + 1.15], [sx1, 3.05, zf + 1.15], 0.06, 0.25);
       }
+      yield;
       // north and end walls: siding with windows (north) and dark brown ends
       {
         const [F, L] = R.N, wins = [];
@@ -75,6 +79,7 @@ export function buildParts(kit) {
         for (const k of ['N', 'E', 'W']) { const [Fe, Le] = R[k]; H.slab(MT, FASC, Fe, -0.15, Le + 0.15, TOP - 0.4, TOP + 0.08, -0.15, 0.05); }
         for (let x = x0 + 6; x < x1 - 4; x += 12) H.rtu(x, (z0 + zf) / 2, 1.2, 1.0, TOP + 0.05, 0.6, '#bdbdb8');
       }
+      yield;
       // concrete walk under the galleries, the front lawn's black picket fence (gaps at both ends and the middle walk)
       H.hpave(TR, '#bcb6aa', x0 - 0.3, x1 + 0.3, zf, zf + GD + 0.2, 0.05);
       const zfe = 351.6, gaps = [[x0 - 2, x0 + 1.2], [(x0 + x1) / 2 - 1.0, (x0 + x1) / 2 + 1.0], [x1 - 4.2, x1 + 2]];
@@ -91,6 +96,7 @@ export function buildParts(kit) {
       for (let x = x0 + 3; x < x1 - 3; x += 4.2 + rnd() * 2) kit.shrub(x, 0, zfe - 0.9, 0.8, 1.3, [0.88, 1.0, 0.86]);
     }
   } catch (e) { console.warn('ikenberry parts: 102 Gregory', e); }
+  yield;
 
   // ================================================================ ARBOR APARTMENTS (the flat-roofed block)
   try {
@@ -106,6 +112,7 @@ export function buildParts(kit) {
       for (let x = x0 + 1.5; x < x1 - 1; x += 2.6) if (Math.abs(x - (x0 + x1) / 2) > 2.4) kit.shrub(x, 0, z1 + 0.9, 0.9, 1.2, [0.88, 1.0, 0.86]);
     }
   } catch (e) { console.warn('ikenberry parts: arbor', e); }
+  yield;
 
   // ================================================================ 201 E. GREGORY: the house is gone (open lawn)
   try { kit.uncollideFootprint('w562917848'); } catch (e) { /* none */ }
@@ -126,6 +133,7 @@ export function buildParts(kit) {
       H.hpave(TR, '#c3bdb2', x0 - 0.5, x1 + 0.5, z1, z1 + 2.2, 0.05);
     }
   } catch (e) { console.warn('ikenberry parts: garage', e); }
+  yield;
 
   // ================================================================ WASSAJA BIKE SHELTER
   try {
@@ -172,9 +180,10 @@ export function buildParts(kit) {
       kit.collideBox(cx, cz, L - 1.2, 1.3, ang, 1.0);
     }
   } catch (e) { console.warn('ikenberry parts: bike shelter', e); }
+  yield;
 
   // ---------------------------------------------------------------- meshes: hall-kit buckets plus siding
-  const group = H.finish();
+  const group = yield* H.finishSteps();
   {
     for (const [c, T] of Object.entries(SD.t)) { if (!T.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals(); kit.tint(g, c); SD.g.push(g); }
     if (SD.g.length) {

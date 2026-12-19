@@ -16,12 +16,13 @@
 export const meta = { name: 'Ikenberry Commons: Nugent, Wassaja, Bousfield and the Dining Center', osm: ['w265726376', 'w526844623', 'w265723529', 'w265726375'] };
 import { makeHall } from './hall-kit.js';
 
-export function build(kit) {
+export function* build(kit) {
   const H = makeHall(kit);
   const { BR, TR, GL, MT, RF } = H;
   const fp = (id) => { const f = kit.footprint(id); return f ? f.outer : null; };
   const C = { stone: '#c9b693', stoneD: '#b8a582', frame: '#ecebe6', mull: '#c9cdcf', glass: '#1d262b', glassT: '#24343f', roof: '#a9aaa7',
     roofW: '#d9d9d4', door: '#2c3034', soil: '#463a2e', conc: '#c3bdb2', white: '#eeeeea', whiteS: '#d6d6d2', rust: '#9a4a24', flag: '#b9ac94' };
+  yield;
 
   // a box-shaped stair/lounge tower top or a raised volume: brick, buff coping
   function volume(ring, y0, y1, col, cope = C.stone) {
@@ -43,6 +44,7 @@ export function build(kit) {
       volume([[-864.4, 375.8], [-853.5, 375.6], [-853.5, 386.5], [-864.0, 386.5]], 20.9, 24.6, '#713a2c');
     }
   }
+  yield;
 
   // ================================================================ WASSAJA HALL (2016), 4 storeys
   {
@@ -56,6 +58,7 @@ export function build(kit) {
     }
     // (the court's Cor-ten basket vessels, The Long Way Home, are in south-art.js)
   }
+  yield;
 
   // ================================================================ BOUSFIELD HALL (2016), 6 storeys
   {
@@ -68,6 +71,7 @@ export function build(kit) {
         rtus: [[-938, 575, 3, 3], [-875, 614, 4, 2.5], [-905, 615, 3, 2]] });
     }
   }
+  yield;
 
   // ================================================================ IKENBERRY DINING CENTER (SDRP), 2 storeys
   {
@@ -138,7 +142,8 @@ export function build(kit) {
       kit.collideBox(x, z, 5.2, 0.5, 0, 1.4);
     }
   }
+  yield;
 
-  const group = H.finish();
+  const group = yield* H.finishSteps();
   return { object: group };
 }

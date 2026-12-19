@@ -22,13 +22,17 @@ export const meta = {
   flyover: { r: 95, h: 34, y: 10, a0: 0.6, center: [-320, 416] },
 };
 
-export function build(kit) {
+export function* build(kit) {
   const F = makeFacadeKit(kit);
   const { P } = F;
+  yield;
   bif(F, P);
-  wohlers(F, P);
+  yield;
+  yield* wohlers(F, P);
+  yield;
   education(F, P);
-  return { object: F.finish() };
+  yield;
+  return { object: yield* F.finishSteps() };
 }
 
 // ================================================================================== Business Instructional Facility
@@ -181,7 +185,7 @@ function bif(F, P) {
 }
 
 // ================================================================================== Wohlers Hall
-function wohlers(F, P) {
+function* wohlers(F, P) {
   F.site(-216, 414, 0.01316);
   const BR = P('brick', '#7a3a2c'), LS = P('stone', '#d9d0bd'), LSd = P('stone', '#c8bea9'), WT = P('stone', '#f1efe9');
   const SL = P('roof', '#59606a'), DK = P('stone', '#2b2e31'), MEM = P('roof', '#a7a8a6'), PAVE = P('stone', '#c3bcb0');
@@ -207,7 +211,9 @@ function wohlers(F, P) {
   // main bar: west front (Sixth Street) in two parts either side of the entrance pavilion
   const PX = -20.45, PZ0 = -11.37, PZ1 = 11.13;
   facade(F.frame(X0, Z0, -1, 0), 0, PZ0 - Z0, 3.5);
+  yield;
   facade(F.frame(X0, PZ1, -1, 0), 0, Z1 - PZ1, 3.5);
+  yield;
   // entrance pavilion (projects 1.6 m)
   {
     const fr = F.frame(PX, PZ0, -1, 0), L = PZ1 - PZ0, uc = L / 2;
@@ -258,19 +264,27 @@ function wohlers(F, P) {
     }
     F.fbox(PAVE, fr, uc - 7, uc + 7, -0.12, 0.05, -7.5, 0);
   }
+  yield;
   // returns of the pavilion
   F.wall(BR, F.frame(X0, PZ0, 0, -1), 0, X0 - PX, 0, EAVE);
   F.wall(BR, F.frame(PX, PZ1, 0, 1), 0, X0 - PX, 0, EAVE);
   // east side of the main bar (north and south of the wing), the wing, ends
   facade(F.frame(X1, -8.2, 1, 0), 0, -8.2 - Z0, 3.5);
+  yield;
   facade(F.frame(X1, Z1, 1, 0), 0, Z1 - 10.2, 3.5);
+  yield;
   facade(F.frame(X1, Z0, 0, -1), 0, X1 - X0, 3.6);
+  yield;
   facade(F.frame(X0, Z1, 0, 1), 0, X1 - X0, 3.6);
+  yield;
   // east wing (flat roof, four storeys)
   const WX1 = 19.8, WZ0 = -8.2, WZ1 = 10.2, WE = EAVE + 0.2;
   facade(F.frame(WX1, WZ1, 1, 0), 0, WZ1 - WZ0, 3.5, (u, k) => false, WE);
+  yield;
   facade(F.frame(WX1, WZ0, 0, -1), 0, WX1 - X1, 3.5, () => false, WE);
+  yield;
   facade(F.frame(X1, WZ1, 0, 1), 0, WX1 - X1, 3.5, () => false, WE);
+  yield;
   F.flatRoof(F.rr(X1 - 0.5, WX1, WZ0, WZ1), WE - 0.2, WE + 0.9, { roofP: MEM, copeP: LS, wallP: BR });
   F.box(P('stone', '#a4a8aa'), 5, 12, WE - 0.2, WE + 1.8, -4, 4);
   // cornice round the main bar (white), then the slate gable roof with pedimented ends and dormers
@@ -281,6 +295,7 @@ function wohlers(F, P) {
   F.ext(WT, F.offset(pav, 0.12), EAVE - 0.45, EAVE - 0.2);
   F.ext(WT, F.offset(pav, 0.42), EAVE - 0.2, EAVE + 0.1);
   const r = F.roof(SL, X0, X1, Z0, Z1, EAVE + 0.1, { pitch: 0.78, ov: 0.45, type: 'gable', axis: 'z', gableP: BR, soffit: WT });
+  yield;
   // raking cornices on the gable ends
   for (const z of [Z0 - 0.05, Z1 + 0.05]) for (const s of [-1, 1]) {
     const xe = s < 0 ? X0 - 0.45 : X1 + 0.45, xm = (X0 + X1) / 2;
@@ -294,6 +309,7 @@ function wohlers(F, P) {
     F.fpoly(F.GL, fr, Array.from({ length: 12 }, (_, i) => [L / 2 + Math.cos(i / 12 * Math.PI * 2) * 0.56, EAVE + 0.1 + rise * 0.42 + Math.sin(i / 12 * Math.PI * 2) * 0.56]), 0.08);
     for (const s of [-1, 1]) F.beam(WT, [PX - 0.1, EAVE + 0.1, PZ0 + 1.2 + (s < 0 ? -0.45 : L + 0.45)], [PX - 0.1, EAVE + 0.1 + rise, PZ0 + 1.2 + L / 2], 0.3, 0.3, [1, 0, 0]);
   }
+  yield;
   // dormers along both slopes
   for (const [fr, len] of [[F.frame(X0, Z0, -1, 0), Z1 - Z0], [F.frame(X1, Z1, 1, 0), Z1 - Z0]]) {
     for (let u = 5.25; u < len - 3; u += 7.0) {
@@ -301,11 +317,13 @@ function wohlers(F, P) {
       F.dormer(fr, u, EAVE + 1.1, 1.7, 1.9, 1.6, { wallP: WT, roofP: SL, trimP: WT, pitchBack: 0.78, yEave: EAVE + 0.1 });
     }
   }
+  yield;
   for (const z of [Z0 + 4, Z1 - 4]) F.chimney(BR, LS, (X0 + X1) / 2, z, 1.4, 2.4, r.yR - 1.5, r.yR + 1.6);
   // street trees on Sixth Street and the lawn's crab apples
   for (let z = -40; z <= 42; z += 12) if (Math.abs(z) > 14) F.tree(-28.5, 0, z, 9.5, 'maple');
   for (const z of [-30, -18, 20, 32]) F.tree(-23.2, 0, z, 5.5, 'orn');
   for (let z = -45; z < 45; z += 2.1) if (Math.abs(z) > 13) F.shrub(-19.8, 0, z, 0.9, 1.3, [0.85, 0.95, 0.85]);
+  yield;
 }
 
 // ================================================================================== Education Building

@@ -45,7 +45,7 @@ const IDS = [...BIG, ...GREEN, ...GREEK, ...ARBOR, ...OTHER];
 
 export const meta = { name: 'West Campustown edge: The Rive, The Suites at Third, Legacy202 and houses', osm: IDS };
 
-export function build(kit) {
+export function* build(kit) {
   const F = makeFacadeKit(kit); F.site(0, 0, 0);
   const X = makeBlocks(kit, F);
   const { S, R, E } = X.paints;
@@ -70,11 +70,13 @@ export function build(kit) {
 
   // ---------------------------------------------------------------- roads near the area (planting and lot clearance)
   const roads = [];
+  yield;
   for (const rd of kit.world.roads || []) {
     const [cls, wdm, flat] = rd;
     const pts = []; for (let i = 0; i < flat.length; i += 2) pts.push([flat[i] / 10, flat[i + 1] / 10]);
     if (!pts.some(([x, z]) => x > -900 && x < -200 && z > -800 && z < 420)) continue;
     roads.push({ cls, pts, hw: wdm / 20 });
+    yield;
   }
   const roadClear = (x, z, m, maxCls = 9) => {
     for (const r of roads) {
@@ -175,6 +177,7 @@ export function build(kit) {
       kit.shrub(x - 1.0, 0.33, z, 0.5, 0.8); kit.shrub(x + 1.0, 0.33, z, 0.5, 0.8); shrubs += 2;
     }
   });
+  yield;
 
   // ================================================================ The Suites at Third
   run('w520407402', (f) => {
@@ -289,6 +292,7 @@ export function build(kit) {
     q.done();
     plant(pod, 6, null, (x, z) => x > xEw - 1);
   });
+  yield;
 
   // ================================================================ Legacy202
   run('r20677226', (f) => {
@@ -356,6 +360,7 @@ export function build(kit) {
     for (const s of [-1, 1]) { const c = fr.P(u + s * 1.25, 0, -1.15); F.cyl(p, 0.05, 0.05, y, c[0], 0, c[2], 6); kit.collideCircle(c[0], c[2], 0.12, y); }
     if (name) { const hg = Math.min(0.24, 2.4 / name.length / 0.95); X.text(nameP || S('#2b2b2b'), fr, name, u, y + 0.3, hg, hg * 0.95, -0.03); }
   };
+  yield;
 
   // ================================================================ Kappa Sigma (Third Street, north of Daniel)
   run('w275264650', (f) => {
@@ -411,6 +416,7 @@ export function build(kit) {
     q.done();
     plant(info, 5);
   });
+  yield;
 
   // ================================================================ 907 Third ("First Column"): brick, black steel balconies
   run('w562895639', (f) => {
@@ -434,6 +440,7 @@ export function build(kit) {
     if (lf) entryCanopy(lf.e.fr, (lf.u0 + lf.u1) / 2, 2.6, S('#f4f2ec'), '909', S('#3d3a35'));
     plant(info, 5);
   });
+  yield;
   run('w899342496', (f) => {
     const info = house(f.outer, {
       H: 9.3, gf: 3.1, fh: 3.0, bay: 3.2, wall: () => S('#e6dfcc'), rev: S('#fbfaf6'), D: 0.12, win: { w: 1.25, h: 1.45, sill: 0.9 },
@@ -470,6 +477,7 @@ export function build(kit) {
     if (e) X.porch(e.fr, u, 3.4, 1.9, 2.9, { gable: true, colP: trim, roofP: C.shingDk, deckP: S('#bfb9ab'), cols: 2 });
     plant(info, 4.5);
   });
+  yield;
 
   // ================================================================ Alpha Sigma Phi (Third and Armory)
   run('w513645888', (f) => {
@@ -501,6 +509,7 @@ export function build(kit) {
     X.roofFit(C.slateGr, f.outer, 10.2, { pitch: 0.58, ov: 0.6, fascia: trim, soffit: trim });
     plant(info, 5);
   });
+  yield;
 
   // ================================================================ Chabad Center for Jewish Life and Living
   run('r8125052', (f) => {
@@ -565,6 +574,7 @@ export function build(kit) {
 
   // ================================================================ AEPi senior apartments: three floors over a carport
   const carSpots = [];
+  yield;
   run('w513154491', (f) => {
     const q = X.frameOf(f.outer), b = q.bb, brick = B('#8e4632'), side = S('#cdc0a3'), cast = S('#d9cfba');
     const ends = (e, k) => e.n >= 3 && (k === 0 || k === e.n - 1);
@@ -603,7 +613,9 @@ export function build(kit) {
     plant(info, 4.2);
   });
   arbor('w245487807', 'Walnut', true); arbor('w245487805', 'Pine', true); arbor('w245487806', 'Sycamore', true);
+  yield;
   arbor('w245487802', 'Cedar', false); arbor('w245487803', 'Linden', false); arbor('w245487804', 'Maple', false);
+  yield;
 
   // ================================================================ the twin brick walk-ups on John (stacked balconies)
   for (const id of ['r12324535', 'r12324536']) run(id, (f) => {
@@ -617,6 +629,7 @@ export function build(kit) {
     X.lobbyFront(info, '', { p: S('#e9e4d8'), out: 1.0, y: 2.6 });
     plant(info, 5);
   });
+  yield;
 
   // ================================================================ 202 E John: tan panels and brick ends, V plan
   run('r8043762', (f) => {
@@ -641,6 +654,7 @@ export function build(kit) {
     plant(info, 4.5);
     void lf;
   });
+  yield;
   run('w908093500', (f) => {
     const brick = B('#8f4a35');
     const info = house(f.outer, {
@@ -721,6 +735,7 @@ export function build(kit) {
     });
     X.shopDoor(info, -261.0, -231.8, "HUNNY'S SMOKE SHOP", S('#2a2a2c'), null, { half: 3.6, yb: 2.9, textP: E('#ffc861') });
   });
+  yield;
 
   // ---------------------------------------------------------------- cars in the surface lots that serve these buildings
   try {
@@ -762,15 +777,19 @@ export function build(kit) {
       void ri;
     }
   } catch (err) { console.warn('green-street-edge lots', err); }
+  yield;
 
   // ---------------------------------------------------------------- Scott Park
   let park = null;
-  try { F.site(0, 0, 0); park = scottPark(F, kit, roadClear); } catch (err) { console.warn('green-street-edge scott park', err); }
+  try { F.site(0, 0, 0); park = yield* scottPark(F, kit, roadClear); } catch (err) { console.warn('green-street-edge scott park', err); }
+  yield;
 
   // ---------------------------------------------------------------- output
   const emis = X.finishEmis();
   F.site(0, 0, 0);
-  const group = F.finish();
+  yield;
+  const group = yield* F.finishSteps();
+  yield;
   group.name = 'green-street-edge';
   if (emis) group.add(emis);
   if (park) group.add(park);
@@ -789,7 +808,8 @@ export function build(kit) {
 // spur north of the play area, and play structures on the mulch. Benches along the paths are inferred (none mapped).
 // Court surface and lines are a ground decal (one draw call); everything else shares the facade kit's buckets and
 // the tree instancing.
-function scottPark(F, kit, roadClear) {
+// (a generator, like the build: it pauses between its parts)
+function* scottPark(F, kit, roadClear) {
   const { P } = F;
   const W = kit.world;
   const inPoly = (x, z, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, zi] = r[i], [xj, zj] = r[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
@@ -799,6 +819,7 @@ function scottPark(F, kit, roadClear) {
     const r = ringOf(a[1]); if (!r.some(([x, z]) => x > -835 && x < -704 && z > -582 && z < -458)) continue;
     if (a[0] === 'water') water.push(r); else if (a[0] === 'playground') play.push(r);
   }
+  yield;
   const wet = (x, z, m = 0) => water.some(r => inPoly(x, z, r) || (m > 0 && [[m, 0], [-m, 0], [0, m], [0, -m]].some(([dx, dz]) => inPoly(x + dx, z + dz, r))));
   const free = (x, z, m) => roadClear(x, z, m) && !wet(x, z, 1.0) && !play.some(r => inPoly(x, z, r)) && !(x > -784 && x < -760 && z > -562.5 && z < -549.5);
   // ---- trees: shade trees on the Sixth Street side and the lawns, bare ones down the creek corridor (satellite,
@@ -814,6 +835,7 @@ function scottPark(F, kit, roadClear) {
   ];
   let nT = 0;
   for (const [x, z, h, k] of TREES) if (free(x, z, 1.4)) { kit.tree(x, 0, z, h, k); nT++; }
+  yield;
   // ---- prairie down both banks of the creek: tall grasses and forbs in straw, olive and rust, clumped
   const tints = [[1.25, 1.1, 0.62], [1.05, 1.0, 0.6], [0.95, 1.05, 0.7], [1.3, 0.92, 0.6], [1.15, 1.12, 0.75]];
   let nS = 0, k = 0;
@@ -832,6 +854,7 @@ function scottPark(F, kit, roadClear) {
           }
         }
       }
+      yield;
     }
   }
   // ---- the footbridge over the creek: a concrete deck on two abutments with steel rails
@@ -878,6 +901,7 @@ function scottPark(F, kit, roadClear) {
       { k: 'bench', x: -812.0, z: -562.6, r: 0.6 }, { k: 'bench', x: -776.8, z: -532.0, r: 1.2 },
     ],
   });
+  yield;
   F.site(0, 0, 0);
   // ---- the court: pale concrete with white lines, a hoop at each end
   {

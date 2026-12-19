@@ -45,12 +45,13 @@ const PARTS = ['w506141511', 'w617099229', 'w617099232', 'w617099230', 'w1532365
 // plus the I Hotel and Illinois Conference Center east of First Street (handed over in round 12; built in the parts file)
 export const meta = { name: 'Research Park', osm: [...Object.values(PARK), ...SHEDS, ...STUDIOS, ...PARTS, 'w138383849'], detail: false };
 
-export function build(kit) {
+export function* build(kit) {
   const { THREE } = kit;
-  const R = makeRP(kit, 'rp1', { seed: 2027, veg: 240, cars: 115, carSeed: 31 });
+  const R = yield* makeRP(kit, 'rp1', { seed: 2027, veg: 240, cars: 115, carSeed: 31 });
   const { H, C } = R;
   const built = new Map();
   const TAU = Math.PI * 2;
+  yield;
 
   // the side of a footprint that faces its lot or street: an office entry zone in the middle of that wall
   function autoEntry(id, o = {}) {
@@ -78,10 +79,13 @@ export function build(kit) {
 
   // ---------------------------------------------------------------- the park along First Street and Oak Street
   B('atkins', PARK.atkins, brickOffice('#8b4633', { bay: 3.4, wr: 0.56, mull: 0.95 }));
+  yield;
   B('forbes', PARK.forbes, brickOffice('#9a6a4c', { n: 3, fh: 3.9, bay: 3.6, band: ['#e0d6c0', 0.3], cope: '#d9d4c8', copeM: 'TR', pil: ['#c9b892', 0.8, 3],
     entries: autoEntry(PARK.forbes, { w: 7, canopy: 3.2, canopyC: '#d2d6d8' }) }));
+  yield;
   B('cat', PARK.cat, brickOffice('#84402f', { bay: 4.6, wr: 0.72, mull: 1.2, band: null, plinth: ['#6a3b2e', 0.45], cope: '#f1f1ee', parapet: 1.25, head: 0.95,
     entries: autoEntry(PARK.cat, { w: 6 }) }));
+  yield;
   {
     const b = B('ew', PARK.ew, { mat: 'MT', c: '#c7c9c7', n: 2, gf: 4.3, fh: 4.0, bay: 3.4, wr: 0.48, sill: 1.0, gSill: 0.9, head: 1.0, D: 0.12, glass: '#2a3a45', frame: '#bfc3c4', mull: 1.3,
       pil: ['#d8c79e', 0.75, 1], plinth: ['#a39b8a', 0.4], cope: '#d0d2d0', parapet: 0.9, doorKind: 'office', signName: false, entries: autoEntry(PARK.ew, { w: 6.5, canopy: 0 }) });
@@ -97,54 +101,87 @@ export function build(kit) {
       H.add(H.GL, kit.box(1.0, b.top + 0.6, 0.12, ...[wx, 1.2, wz], -ob.ang), '#2e4250');
     }
   }
+  yield;
   B('evers', PARK.evers, brickOffice('#b08e6a', { n: 2, bay: 3.2, wr: 0.5, band: ['#8f6f52', 0.25], plinth: ['#7a6450', 0.6], cope: '#d8d2c4', entries: autoEntry(PARK.evers) }));
+  yield;
   B('z2', PARK.z2, brickOffice('#8e4532', { n: 3, fh: 3.9, bay: 3.2, wr: 0.6, mull: 0.9, band: ['#dcd3bf', 0.35], cope: '#ecebe7', entries: autoEntry(PARK.z2, { w: 6, canopy: 2.8, canopyC: '#3a3e42' }) }));
+  yield;
   B('z3', PARK.z3, { mat: 'TR', c: '#cdbf9f', n: 2, gf: 4.3, fh: 4.0, ribbon: true, pier: 0.09, pierC: '#8e989d', bay: 1.6, sill: 1.1, gSill: 0.9, head: 1.0, glass: '#2c4655', plinth: ['#8f8068', 0.5], cope: '#b8a988', copeM: 'TR', parapet: 1.1, doorKind: 'office', entries: autoEntry(PARK.z3, { w: 6.5 }) });
+  yield;
   B('ameren', PARK.ameren, { mat: 'BR', c: '#6c3a2d', n: 2, gf: 4.4, fh: 4.0, ribbon: true, pier: 0.1, pierC: '#5a5f63', bay: 1.7, sill: 0.95, gSill: 0.5, head: 0.95, glass: '#2f4a58', plinth: ['#4a4c4e', 0.4], cope: '#5a5f63', parapet: 1.0, pil: ['#8f969a', 0.5, 5], doorKind: 'office', entries: autoEntry(PARK.ameren, { w: 7, canopyC: '#5a5f63' }) });
+  yield;
   B('regional', PARK.regional, { mat: 'BR', c: '#7a4f3e', n: 3, gf: 4.2, fh: 3.8, ribbon: true, pier: 0.12, pierC: '#6a4436', bay: 1.5, sill: 1.0, gSill: 0.9, head: 1.1, glass: '#25333c', band: ['#c8bca4', 0.25], plinth: ['#c8bca4', 0.5], cope: '#c8bca4', copeM: 'TR', parapet: 1.0, doorKind: 'office', entries: autoEntry(PARK.regional, { w: 7, canopy: 3.0, canopyC: '#c8bca4' }) });
+  yield;
   B('oak2001', PARK.oak2001, { mat: 'TR', c: '#e3e1db', n: 2, gf: 4.4, fh: 4.0, bay: 3.0, wr: 0.78, sill: 0.7, gSill: 0.2, head: 0.9, glass: '#2b4352', frame: '#9ea4a6', mull: 1.0, plinth: ['#55595c', 0.3], cornerPier: ['#54595d', 'MT'], cope: '#54595d', parapet: 1.0, doorKind: 'office', entries: autoEntry(PARK.oak2001, { w: 7, canopyC: '#54595d' }) });
+  yield;
   for (const [k, id, c] of [['oak2109', PARK.oak2109, '#3e4347'], ['oak2111', PARK.oak2111, '#6b7074']])
     B(k, id, { mat: 'MT', c, n: 2, gf: 4.6, fh: 4.2, bay: 2.4, wr: 0.7, sill: 0.6, gSill: 0.1, head: 0.8, D: 0.15, glass: '#2d4756', frame: '#2a2e31', mull: 0, transom: 0.72, plinth: ['#2a2d30', 0.3], cope: '#2a2d30', parapet: 1.2, doorKind: 'office', entries: autoEntry(id, { w: 7.5, canopy: 3.4, canopyC: '#2a2d30' }) });
+  yield;
 
   // ---------------------------------------------------------------- the Gerty Drive / Kirk Drive / Bailey Drive campus
   B('aic', PARK.aic, { mat: 'BR', c: '#874a37', n: 3, gf: 4.0, fh: 3.7, ribbon: true, pier: 0.12, pierC: '#7a4232', bay: 1.6, sill: 1.0, gSill: 0.9, head: 1.0, glass: '#22313a', band: ['#d4c9b2', 0.3], plinth: ['#d4c9b2', 0.5], cope: '#ecebe7', parapet: 1.0, doorKind: 'office', entries: autoEntry(PARK.aic, { w: 6 }) });
+  yield;
   B('crc', PARK.crc, brickOffice('#94523d', { n: 2, bay: 3.0, wr: 0.55, band: ['#d6cdb6', 0.3], cope: '#d6cdb6', copeM: 'TR', entries: autoEntry(PARK.crc, { w: 6, canopyC: '#2f5e8a' }) }));
+  yield;
   const water = (c) => ({ mat: 'BR', c, n: 1, gf: 4.8, top: 5.4, bay: 3.4, wr: 0.5, gSill: 1.0, head: 1.0, band: ['#d8cfba', 0.3], bandG: true, plinth: ['#d8cfba', 0.55], cope: '#d8cfba', copeM: 'TR', parapet: 0.8, glass: '#24323b', doorKind: 'office', signName: false, sf: { canopy: 1.6 } });
   B('b1', PARK.b1, { ...water('#8d4a37'), n: 2, gf: 4.3, fh: 4.0, top: undefined });
+  yield;
   B('b2', PARK.b2, { ...water('#8a4735'), entries: autoEntry(PARK.b2, { w: 5 }) });
+  yield;
   B('b3', PARK.b3, water('#91503b'));
+  yield;
   B('b4', PARK.b4, water('#8b4c38'));
+  yield;
   B('b5', PARK.b5, water('#8e4e3a'));
+  yield;
   B('b6', PARK.b6, water('#874633'));
+  yield;
   B('b7', PARK.b7, { ...water('#93533d'), gf: 4.0, top: 4.4 });
+  yield;
   B('b8', PARK.b8, water('#8a4936'));
+  yield;
   B('b9', PARK.b9, water('#8f4f3a'));
+  yield;
   B('b11', PARK.b11, { ...water('#8a4735'), n: 2, gf: 4.3, fh: 4.0, top: undefined });
+  yield;
   // the LIFE Home: a research house that is built as a house (ranch, siding, gable, a porch at the door)
   B('life', PARK.life, { mat: 'TR', c: '#d9d3c4', n: 1, gf: 3.0, top: 3.0, bay: 3.4, wr: 0.42, gSill: 0.9, head: 0.6, glass: '#2a3a44', frame: '#f2f1ec', mull: 0.6, roof: 'gable', roofC: '#4e5357', pitch: 0.45, ov: 0.5, gableC: '#d9d3c4', gableM: 'TR', plinth: ['#8f8577', 0.4], doorKind: 'office', signName: false, sf: { canopy: 2.2, canopyC: '#f2f1ec', w: 3 } });
+  yield;
 
   // ---------------------------------------------------------------- INHS labs, Building Research Council, sheds
   B('annex', PARK.annex, brickOffice('#9b5f45', { n: 1, gf: 4.6, top: 5.2, bay: 3.2, wr: 0.5, band: null, cope: '#d8d2c4', copeM: 'TR', entries: autoEntry(PARK.annex, { w: 4.5, canopy: 1.8 }) }));
+  yield;
   B('biocon', PARK.biocon, brickOffice('#a07150', { n: 1, gf: 4.6, top: 5.2, bay: 3.4, wr: 0.45, band: ['#7d5a42', 0.25], cope: '#d8d2c4', entries: autoEntry(PARK.biocon, { w: 4.5, canopy: 1.8 }) }));
+  yield;
   B('brl', PARK.brl, { mat: 'MT', c: '#d8d6cf', n: 1, gf: 5.4, top: 5.6, bay: 4.0, wr: 0.35, gSill: 2.6, head: 0.8, glass: '#33434c', roof: 'lowgable', roofC: '#7b8186', entries: autoEntry(PARK.brl, { w: 4, canopy: 0 }) });
+  yield;
   B('core', PARK.core, { mat: 'MT', c: '#cfcbc1', n: 1, gf: 5.6, top: 5.8, blank: true, roof: 'lowgable', roofC: '#8a8f93', entries: [] });
+  yield;
   B('lab1', PARK.lab1, brickOffice('#a26a4d', { n: 1, gf: 4.4, top: 4.8, bay: 3.0, wr: 0.5, band: null, entries: autoEntry(PARK.lab1, { w: 4, canopy: 1.6 }) }));
+  yield;
   B('lab2', PARK.lab2, { mat: 'MT', c: '#c4c8c6', n: 1, gf: 5.0, top: 5.2, bay: 3.6, wr: 0.4, gSill: 1.6, head: 0.8, roof: 'lowgable', roofC: '#4f6f8a', entries: autoEntry(PARK.lab2, { w: 4, canopy: 0 }) });
+  yield;
   B('lab3', PARK.lab3, brickOffice('#8f5b44', { n: 1, gf: 4.4, top: 4.8, bay: 3.0, wr: 0.5, band: null, entries: autoEntry(PARK.lab3, { w: 4, canopy: 1.6 }) }));
+  yield;
   B('brc', PARK.brc, brickOffice('#b39071', { n: 2, gf: 4.0, fh: 3.6, bay: 3.2, wr: 0.5, band: ['#8a6a50', 0.25], plinth: ['#7a6450', 0.6], cope: '#d8d2c4', entries: autoEntry(PARK.brc, { w: 5 }) }));
+  yield;
   // white metal storage sheds and greenhouse service buildings (low gables, an overhead door each)
   for (const id of SHEDS) {
     const doors = autoEntry(id, { w: 3.6, minL: 6 }).map(d => ({ ...d, kind: 'garage', dh: 3.4 }));
     B('shed:' + id, id, { mat: 'MT', c: R.pick(['#e6e6e1', '#dcdcd6', '#e9e7e0']), n: 1, gf: 4.2, top: 4.4, bay: 4, wr: 0.3, gSill: 2.0, head: 0.8, glass: '#3a4a52', roof: 'lowgable', roofC: R.pick(['#9da3a6', '#8c9296', '#a9aeb0']), entries: doors });
+    yield;
   }
   // the School of Art and Design south studios and storage: pre-engineered metal buildings, clerestory bands
-  STUDIOS.forEach((id, k) => {
+  for (const [k, id] of STUDIOS.entries()) {
     const doors = autoEntry(id, { w: 4.2, minL: 8 }).map(d => ({ ...d, kind: k % 3 === 0 ? 'garage' : 'office', canopy: 1.4, canopyC: '#5b6166', dh: 3.8 }));
     B('studio:' + id, id, { mat: 'MT', c: ['#d7d4ca', '#c9ccc9', '#d9cfbd', '#bfc4c2'][k % 4], n: 1, gf: 6.0, top: 6.2, bay: 3.2, wr: 0.62, gSill: 4.4, head: 0.4, D: 0.08, glass: '#3a4b55', mull: 1.0, plinth: ['#7e7a72', 0.9], roof: 'lowgable', roofC: ['#7d3b2c', '#5a6066', '#2f5470'][k % 3], entries: doors });
-  });
+    yield;
+  }
   // Chesterbrook Academy preschool: one storey of tan brick, a low hip roof, a coloured entry canopy, fenced play yard
   B('chester', PARK.chester, { mat: 'BR', c: '#b9946c', n: 1, gf: 3.8, top: 3.9, bay: 3.0, wr: 0.55, gSill: 0.7, head: 0.6, glass: '#2a3a44', frame: '#f0efe9', mull: 0.9, plinth: ['#7a6652', 0.5], roof: 'hip', roofC: '#5a4e44', pitch: 0.3, ov: 0.6, doorKind: 'office', entries: autoEntry(PARK.chester, { w: 5, canopy: 2.4, canopyC: '#2f6f8f' }) });
+  yield;
   B('fsibig', PARK.fsibig, { mat: 'MT', c: '#cfcfc8', n: 1, gf: 7.0, top: 7.2, bay: 5.0, wr: 0.35, gSill: 4.8, head: 0.6, glass: '#3a4a52', roof: 'lowgable', roofC: '#8c2d24', entries: autoEntry(PARK.fsibig, { w: 5, canopy: 0 }).map(d => ({ ...d, kind: 'garage', dh: 5.0 })) });
+  yield;
 
   // ---------------------------------------------------------------- monument signs
   // the identity mark: an orange block I (three boxes), a limestone panel lettered ILLINOIS RESEARCH PARK
@@ -182,6 +219,7 @@ export function build(kit) {
   monAt(-984, 1450, Math.PI * 0.75, true);
   monAt(-981, 1845, Math.PI / 2, false);
   monAt(-982, 2203, Math.PI / 2, false);
+  yield;
   // stone name monuments by the main buildings' entries (low base, panel with the name)
   const NAMES = { atkins: 'Atkins Building|1800 South Oak Street', forbes: 'Forbes Natural History Building|Illinois Natural History Survey', cat: 'Caterpillar Building|1901 South First Street',
     ew: 'EnterpriseWorks|60 Hazelwood Drive', evers: 'Robert A. Evers Laboratory|', z2: 'Z-2 Building|2001 South First Street', z3: 'Info Tech Center|2021 South First Street',
@@ -189,6 +227,7 @@ export function build(kit) {
     oak2109: '2109 South Oak Street|Research Park', aic: 'Administrative Information Center|50 Gerty Drive', crc: "Children's Research Center|University Primary School",
     b1: 'Illinois State Water Survey|Prairie Research Institute', chester: 'Chesterbrook Academy|Preschool', brc: 'Building Research Council|1 Saint Mary\'s Road' };
   for (const [k, txt] of Object.entries(NAMES)) {
+    yield;
     const b = built.get(k); if (!b) continue;
     const ent = (b.st.entries && b.st.entries[0]) || null;
     let ex, ez, nx, nz;
@@ -214,6 +253,7 @@ export function build(kit) {
 
   // ---------------------------------------------------------------- office plazas at the entries
   for (const [k, b] of built) {
+    yield;
     if (k.startsWith('shed:') || k === 'core' || k === 'fsibig') continue;
     const ents = (b.st.entries || []).filter(e => e.kind === 'office' && e.nx != null);
     for (const d of R.SHOPS.filter(q => q.id === b.id)) ents.push({ x: d.x, z: d.z, nx: d.nx, nz: d.nz, w: 5 });
@@ -233,10 +273,12 @@ export function build(kit) {
   }
   // EnterpriseWorks' patio: umbrella tables on pavers by the brick wing
   { const b = built.get('ew'); if (b) { const ob = obb(b.ring); for (let k = 0; k < 4; k++) { const [x, z] = ob.W(ob.u0 - 6 - (k % 2) * 4, ob.v0 + 4 + Math.floor(k / 2) * 4.5); if (R.spotOK(x, z, 1.5, { bld: 0.5, road: 1 })) { R.pad(x, z, 3.8, 3.8, -ob.ang, '#bcae98', 0.04); R.umbrella(x, z, { force: true }); } } } }
+  yield;
 
   // ---------------------------------------------------------------- the pond on First Street: riprap, fountain, prairie
   for (const a of R.AREAS) {
     if (a.cls !== 'water') continue;
+    yield;
     let cx = 0, cz = 0; for (const [x, z] of a.r) { cx += x; cz += z; } cx /= a.r.length; cz /= a.r.length;
     if (!inBox(cx, cz)) continue;
     const ring = areaOf(a.r) < 0 ? a.r.slice().reverse() : a.r;
@@ -284,7 +326,7 @@ export function build(kit) {
     [-1244, 2438, 0.5, 'orn'], [-1115, 2023, 0.5, 'orn'], [-1132, 2189, 0.5, 'orn'], [-1006, 2187, 0.5, 'orn'], [-1094, 2526, 0.4, 'orn'], [-1135, 2141, 0.4, 'orn'],
   ];
   const seenLot = new Set();
-  for (const [x, z, fill, tk] of LOTS) { const ring = R.findArea('parking', x, z); if (ring && seenLot.has(ring)) continue; if (ring) { seenLot.add(ring); try { R.lot(ring, { fill, tree: tk }); } catch (e) { R.log.push('lot ' + x + ',' + z + ' ' + e.message); } } else R.log.push('no lot at ' + x + ',' + z); }
+  for (const [x, z, fill, tk] of LOTS) { yield; const ring = R.findArea('parking', x, z); if (ring && seenLot.has(ring)) continue; if (ring) { seenLot.add(ring); try { yield* R.lot(ring, { fill, tree: tk }); } catch (e) { R.log.push('lot ' + x + ',' + z + ' ' + e.message); } } else R.log.push('no lot at ' + x + ',' + z); }
 
   // ---------------------------------------------------------------- Research Park wayfinding posts at the crossings
   const wf = R.big((c, x, y, w, h) => {
@@ -295,6 +337,7 @@ export function build(kit) {
     rows.forEach(([t, a], k) => { const yy = y + 80 + k * 44; c.fillStyle = '#ffffff'; c.fillText(t, x + 20, yy); c.textAlign = 'right'; c.fillStyle = '#e84a27'; c.fillText(a, x + w - 16, yy); c.textAlign = 'left'; c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(x + 16, yy + 20, w - 32, 2); });
   });
   for (const [x, z] of [[-1166, 1838], [-1225, 1442], [-1222, 2228], [-1140, 2236], [-1295, 2234]]) {
+    yield;
     const s = R.findSpot(x, z, (px, pz) => R.spotOK(px, pz, 0.8, { road: 1.0, bld: 2 }), 8); if (!s) continue;
     const nr = R.nearestRoad(s[0], s[1], q => q.cls <= 1, 40); const ry = nr ? Math.atan2(nr.nx, nr.nz) : 0;
     const M4 = new THREE.Matrix4().makeRotationY(ry).setPosition(s[0], 0, s[1]);
@@ -309,6 +352,7 @@ export function build(kit) {
   // grass drifts on the berms (the map already has the older street trees: only gaps are filled)
   for (const Rd of R.ROADS) {
     if (Rd.cls > 1 || !/First|Hazelwood|Oak|Gerty|Fox|Kirk|Griffith|Bailey/.test(Rd.nm)) continue;
+    yield;
     for (let k = 0; k + 1 < Rd.P.length; k++) {
       const a = Rd.P[k], b = Rd.P[k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 10) continue;
       const dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L;
@@ -322,12 +366,14 @@ export function build(kit) {
   }
 
   // ---------------------------------------------------------------- build the parts file and finish
-  const out = R.finish('research-park');
+  const out = yield* R.finish('research-park');
+  yield;
   let parts = null;
-  try { parts = buildParts(kit); } catch (e) { console.error('research park parts', e); }
+  try { parts = yield* buildParts(kit); } catch (e) { console.error('research park parts', e); }
+  yield;
   const object = new THREE.Group(); object.name = 'research-park';
   object.add(out.object);
-  if (parts) { const p = parts.R.finish('research-park-2'); object.add(p.object); object.userData.parts = p.object.userData; out.p2 = p; }
+  if (parts) { const p = yield* parts.R.finish('research-park-2'); object.add(p.object); object.userData.parts = p.object.userData; out.p2 = p; }
   object.userData.stats = out.object.userData.stats; object.userData.rejects = out.object.userData.rejects;
   const update = both(out.update, out.p2 ? out.p2.update : null);
   return { object, update };

@@ -16,7 +16,7 @@ export const meta = {
   flyover: { r: 190, h: 70, y: 12, a0: 0.6 },
 };
 
-export function build(kit) {
+export function* build(kit) {
   const T = kit.THREE;
   const group = new T.Group();
   const fp = kit.footprint('r1952939');
@@ -223,6 +223,7 @@ export function build(kit) {
     { b: [-676.8, -648.6, 954.0, 973.0], f: 'SE', sky: false },
   ];
   const TH = 21.0;
+  yield;
   for (const t of towers) {
     const [x0, x1, z0, z1] = t.b, w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     G.brick.push(kit.box(w, TH, d, cx, 0, cz));
@@ -305,6 +306,7 @@ export function build(kit) {
     }
   }
   facade(FW, 0, 6.6, 112.6, 117.6);
+  yield;
   facade(FE, 0, 11.6, 117.4, 128.9, 11.8);
 
   // ---------------------------------------------------------------- west: club level, upper seats, suites block
@@ -422,6 +424,7 @@ export function build(kit) {
       fbox('conc', F, -0.3, L + 0.3, -0.2, 0.5, 19.0, 19.6);
     }
   }
+  yield;
 
   // ---------------------------------------------------------------- outer shell (south horseshoe + links), from the footprint
   {
@@ -526,14 +529,16 @@ export function build(kit) {
     G.field.push(kit.box(3.4, 0.7, 0.6, cx, yb + 13.5, cz));
     G.field.push(kit.box(3.4, 0.7, 0.6, cx, yb + 16.6, cz));
   }
+  yield;
 
   // ---------------------------------------------------------------- assemble
   for (const k of Object.keys(G)) {
     if (R[k].length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(R[k], 3)); g.computeVertexNormals(); G[k].push(g); }
     if (!G[k].length) continue;
-    const mesh = kit.merge(G[k], M[k], { shadow: k !== 'field' });
+    const mesh = yield* kit.mergeSteps(G[k], M[k], { shadow: k !== 'field' });
     mesh.name = 'stadium-' + k;
     group.add(mesh);
+    yield;
   }
   return { object: group };
 }

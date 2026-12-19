@@ -487,8 +487,9 @@ export function makeFabric(kit, env) {
   }
 
   // ------------------------------------------------------------ finish
-  function finish() {
-    const group = F.finish();
+  // (a generator: the facade kit's merge pauses between buckets)
+  function* finish() {
+    const group = yield* F.finishSteps();
     // the glass becomes shop glass (ground-floor windows get shop interiors after dark); its window tags (aWin/aRoom)
     // are left to tagWindows at load, which groups the panes into windows and gives each its room
     const shopGlass = kit.material({ color: '#1f272d', kind: 4, shops: true });

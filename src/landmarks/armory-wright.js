@@ -18,14 +18,16 @@ export const meta = {
   flyover: { r: 80, h: 32, y: 10, a0: 3.6, center: [-236, 150] },
 };
 
-export function build(kit) {
+export function* build(kit) {
   const F = makeFacadeKit(kit);
   const { P } = F;
   chapel(F, P);
-  newman(F, P);
+  yield;
+  yield* newman(F, P);
+  yield;
   iceArena(F, P);
   bookstore(F, P);
-  return { object: F.finish() };
+  return { object: yield* F.finishSteps() };
 }
 
 // ================================================================================== St. John's Chapel
@@ -125,7 +127,7 @@ function chapel(F, P) {
 }
 
 // ================================================================================== Newman Hall
-function newman(F, P) {
+function* newman(F, P) {
   F.site(-230, 135, 0.01419);
   const BR = P('brick', '#7f3a2b'), LS = P('stone', '#ddd3bf'), WT = P('stone', '#f1efe9'), SL = P('roof', '#5a5f65');
   const MEM = P('roof', '#6f716f'), DK = P('stone', '#2b2e31');
@@ -136,7 +138,7 @@ function newman(F, P) {
   // (flat), old wings (slate roofs)
   const tower = (x, z) => x > 4.5 && x < 22.3 && z < 3.5;
   const nw = (x, z) => x < 5 && z < -6.6;
-  F.ringWalls(ring, (fr, i, a, b) => {
+  yield* F.ringWallsSteps(ring, (fr, i, a, b) => {
     const L = fr.L, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
     const top = tower(mx, mz) ? ET : E;
     if (L < 2.5) { F.wall(BR, fr, 0, L, 0, top); return; }
@@ -145,6 +147,7 @@ function newman(F, P) {
     for (const u of [0.45, L - 0.45]) for (let y = 0.8, k = 0; y < top - 1.2; y += 0.6, k++) F.fbox(LS, fr, u - (k % 2 ? 0.5 : 0.32), u + (k % 2 ? 0.5 : 0.32), y, y + 0.52, -0.06, 0.02);
     F.fbox(WT, fr, -0.1, L + 0.1, top - 0.6, top, -0.32, 0.02);
   });
+  yield;
   // the north-centre tower: flat roof
   F.flatRoof(F.rr(4.8, 22.05, -61.4, 3.9), ET - 0.1, ET + 0.6, { roofP: MEM, copeP: WT, wallP: BR });
   // the tower's faces above the lower wings

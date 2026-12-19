@@ -17,7 +17,7 @@
 // service shed with overhead doors), detailed in the same campus brick language.
 export const meta = { name: 'Green and Goodwin halls', osm: ['w142439010', 'w142439014', 'w265351154', 'w274712210', 'w1318799335'] };
 
-export function build(kit) {
+export function* build(kit) {
   const { THREE } = kit;
   const V3 = THREE.Vector3;
 
@@ -227,6 +227,7 @@ export function build(kit) {
 
   // ====================================================================================== DANIELS HALL
   site(466, -402, 0.0175);
+  yield;
   {
     const DK = '#4e2f2a', LT = '#74483e', SPAN = '#c3b79d', PANEL = '#d2c49f';
     // ---- north slab: eight storeys, pier-and-spandrel grid, east stair tower, penthouse
@@ -236,12 +237,15 @@ export function build(kit) {
     const f = faces(X0, X1, Z0, Z1);
     paint(BR, DK);
     grid(f.S.fr, 0, TW - X0, 13, rows, { yt: HS, span: SPAN, topBrick: true, pw: 0.9, frame: '#d3d3cd' });
+    yield;
     paint(BR, DK);
     grid(f.N.fr, X1 - TW, X1 - X0, 13, rows, { yt: HS, span: SPAN, topBrick: true, pw: 0.9, frame: '#d3d3cd' });
+    yield;
     // west end: brick with two columns of windows
     { const holes = []; paint(BR, DK);
       for (const [s, h] of rows) for (const u of [2.6, 9.1]) win(f.W.fr, holes, u, s + 0.2, h, 1.5, { transom: (s + h) / 2 + 0.1 });
       paint(BR, DK); wall(f.W.fr, 0, f.W.L, 0, HS, holes); }
+    yield;
     // stair tower: projects 0.6 m from both long faces, rises above the roof, a column of small windows
     { const tz0 = Z0 - 0.6, tz1 = Z1 + 0.6, TH = 26.5, t = faces(TW, X1 + 0.4, tz0, tz1);
       for (const k of ['S', 'N']) { const holes = []; paint(BR, DK);
@@ -256,6 +260,7 @@ export function build(kit) {
       roof(rr(TW, X1 + 0.4, tz0, tz1), TH);
       solid(rr(TW, X1 + 0.4, tz0, tz1), TH); }
     roof(rr(X0, TW, Z0, Z1), HS);
+    yield;
     // penthouse and roof plant
     { const p = faces(-24, -13, -29.6, -23.2); paint(BR, DK);
       for (const k of ['S', 'N', 'E', 'W']) wall(p[k].fr, 0, p[k].L, HS - 0.3, HS + 2.8, []);
@@ -264,6 +269,7 @@ export function build(kit) {
     hvac(-40, -26, 3.2, 2.2, 1.4, HS - 0.12); hvac(-48, -27.5, 2.2, 2.2, 1.1, HS - 0.12); hvac(-31, -24, 2.0, 1.6, 1.0, HS - 0.12);
     solid(rr(X0, TW, Z0, Z1), HS);
 
+    yield;
     // ---- west wing: four levels of punched units in lighter brick; the main entrance on its west face
     const WX0 = -16.12, WX1 = -5.88, WZ0 = -19.95, WZ1 = 16.2, HW = 13.2, LV = [0, 3.4, 6.5, 9.6];
     const w = faces(WX0, WX1, WZ0, WZ1);
@@ -293,6 +299,7 @@ export function build(kit) {
       paint(BR, LT); wall(w.E.fr, 0, w.E.L, 0, HW, holes); }
     roof(rr(WX0, WX1, WZ0, WZ1), HW, '#dcd8cf');
     solid(rr(WX0, WX1, WZ0, WZ1), HW);
+    yield;
     // entrance canopy: flat slab with a deep white fascia on two square brick piers; platform, steps and ramp
     { const cx0 = WX0 - 7.6, cz0 = WZ0 + ENT0 - 1.6, cz1 = WZ0 + ENT1 + 1.6, PL = 0.6;
       paint(TR, '#bdb6a8'); bx(TR, cx0 + 0.4, WX0, 0, PL, cz0, cz1);                       // platform
@@ -313,6 +320,7 @@ export function build(kit) {
       paint(MT, '#c9ccce'); for (const z of [cz0 + 1.5, cz0 + 2.3]) beam(MT, [cx0 + 1.3, 3.0, z], [cx0 - 0.4, 4.4, z], 0.04, 0.04);
     }
 
+    yield;
     // ---- Green Street range: five storeys of piers and spandrels
     const GX0 = -22.77, GX1 = 28.15, GZ0 = 16.2, GZ1 = 25.1, HG = 15.4;
     const grows = [[0.8, 2.9]];
@@ -326,6 +334,7 @@ export function build(kit) {
     { const holes = []; for (const [s, h] of grows) win(g.W.fr, holes, g.W.L / 2, s + 0.2, h, 1.6, { transom: (s + h) / 2 + 0.1 });
       paint(BR, DK); wall(g.W.fr, 0, g.W.L, 0, HG, holes); }
     paint(BR, DK); wall(g.E.fr, 0, g.E.L, 0, HG, []);
+    yield;
     // Green Street door: a small flat canopy over the middle bay
     { const uc = g.S.L / 2; paint(TR, '#e9e6de'); dbox(TR, g.S.fr, uc, 3.0, 4.6, 0.35, -1.8, 0.0);
       paint(MT, '#2b2826'); for (const du of [-0.9, 0, 0.9]) dbox(MT, g.S.fr, uc + du, 0.0, 0.07, 2.6, 0.2, 0.3); dbox(MT, g.S.fr, uc, 2.2, 1.9, 0.07, 0.2, 0.3); }
@@ -333,6 +342,7 @@ export function build(kit) {
     hvac(4, 20.6, 2.6, 2.0, 1.2, HG - 0.12); hvac(-10, 20.6, 1.8, 1.8, 1.0, HG - 0.12);
     solid(rr(GX0, GX1, GZ0, GZ1), HG);
 
+    yield;
     // ---- east wing: four levels of punched units
     const EX0 = 25.27, EX1 = 34.61, EZ0 = -4.53, EZ1 = 21.1;
     const e = faces(EX0, EX1, EZ0, EZ1);
@@ -349,6 +359,7 @@ export function build(kit) {
     roof(rr(EX0, EX1, EZ0, EZ1), HW, '#dcd8cf');
     solid(rr(EX0, EX1, EZ0, EZ1), HW);
 
+    yield;
     // ---- forecourt west of the wing, south of the slab: paving, planters, globe lamps, columnar trees, bike racks
     paint(TR, '#c4beb2'); bx(TR, -62, WX0 - 0.2, 0, 0.04, -19.6, -4.5);
     paint(TR, '#bcb5a8');
@@ -363,6 +374,7 @@ export function build(kit) {
     bikeRack(-56, -18.4, -47, -18.4, 7);
     bikeRack(-28, -18.6, -22, -18.6, 5);
     hedge(WX0 - 0.9, 7.5, WX0 - 0.9, 15.2, 0.85);
+    yield;
     // courtyard: brick patio, round tables, seat wall with a stone cap, a tree and shrubs
     paint(BR, '#94594a'); bx(BR, -3.5, 22, 0, 0.04, 2.5, 15.8);
     paint(BR, LT); bx(BR, -3.5, 12, 0, 0.5, 1.9, 2.3); paint(TR, '#cfc9bc'); bx(TR, -3.6, 12.1, 0.5, 0.6, 1.8, 2.4);
@@ -370,10 +382,12 @@ export function build(kit) {
     tree(18.5, -1.5, 9, 'maple'); tree(-1.5, -10, 8.5, 'orn'); tree(17, -14, 9, 'elm');
     shrub(12.6, 0.03, 1.4, 1.1, 1.8, [0.82, 0.92, 0.84]); shrub(-2.6, 0.03, 1.2, 1.0, 1.5, [0.82, 0.92, 0.84]);
     hedge(-4.6, -3, -4.6, 1.2, 0.8, 1.0); hedge(23.9, -3.5, 23.9, 14.5, 0.8, 1.1);
+    yield;
     // Green Street frontage: foundation shrubs
     hedge(-21, 26.1, -3, 26.1, 0.8, 1.1); hedge(3, 26.1, 27, 26.1, 0.8, 1.1);
     hedge(35.6, -3, 35.6, 19.5, 0.8, 1.2);
   }
+  yield;
 
   // ====================================================================================== HENDRICK HOUSE
   site(620, -388, 0.0065);
@@ -510,6 +524,7 @@ export function build(kit) {
 
   // ====================================================================================== ASTRONOMY BUILDING
   site(538, -396, 0.015);
+  yield;
   {
     const BRN = '#7c4434', AX0 = -12.55, AX1 = 13.16, AZ0 = -17.3, AZ1 = 16.66, EB0 = -3.72, EB1 = 3.79, EZ = 19.0;
     const H2 = 8.0, BAND = 8.6, INS = 4.2, TOPY = 13.6;
@@ -572,6 +587,7 @@ export function build(kit) {
 
   // ====================================================================================== ENVIRONMENTAL HEALTH AND SAFETY
   site(532, -522, 0.003);
+  yield;
   {
     const RB = '#8a4936', X0 = -15.5, X1 = 15.75, Z0 = -4.65, Z1 = 5.35, EV = 7.6, RG = 11.9, OV = 0.45;
     const e = faces(X0, X1, Z0, Z1), zc = (Z0 + Z1) / 2, half = (Z1 - Z0) / 2, pitch = (RG - EV) / half;
@@ -674,6 +690,7 @@ export function build(kit) {
     return M.g;
   };
   const group = new THREE.Group();
-  group.add(kit.merge(fin(BR), brick), kit.merge(fin(TR), trim), kit.merge(fin(GL), glass), kit.merge(fin(MT), metal), kit.merge(fin(RF), roofing));
+  yield;
+  group.add(yield* kit.mergeSteps(fin(BR), brick), yield* kit.mergeSteps(fin(TR), trim), yield* kit.mergeSteps(fin(GL), glass), yield* kit.mergeSteps(fin(MT), metal), yield* kit.mergeSteps(fin(RF), roofing));
   return { object: group };
 }

@@ -37,7 +37,7 @@ import { makeHall } from './hall-kit.js';
 const IDS = { funeral: 'w339174372', softball: 'w1127856718', wood: 'w137480086', stand: 'w856838418', annex: 'w137480082', club: 'w856838421' };
 export const meta = { name: 'South campus streets and grounds', osm: Object.values(IDS), detail: true };
 
-export function build(kit) {
+export function* build(kit) {
   const { THREE, world } = kit;
   const TAU = Math.PI * 2;
   const object = new THREE.Group(); object.name = 'streets-south-campus';
@@ -57,6 +57,7 @@ export function build(kit) {
     for (let k = 0; k < f.length; k += 2) { const x = f[k] / 10, z = f[k + 1] / 10; P.push([x, z]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     ROADS.push({ i, cls: r[0], hw: r[1] / 20, nm: r[3], P, x0, x1, z0, z1 });
   });
+  yield;
   const segD = (x, z, a, b) => {
     const dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz || 1;
     const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2));
@@ -84,6 +85,7 @@ export function build(kit) {
     for (let k = 0; k < f.length; k += 2) { const x = f[k] / 10, z = f[k + 1] / 10; r.push([x, z]); if (x > AX0 && x < AX1 && z > AZ0 && z < AZ1) inb = true; }
     if (inb) AREAS.push({ cls: a[0], r });
   }
+  yield;
   const inArea = (x, z, cls) => AREAS.some(a => (!cls || a.cls === cls) && pip(x, z, a.r));
   const findArea = (cls, x, z) => {
     const a = AREAS.find(q => q.cls === cls && pip(x, z, q.r)); if (a) return a.r;
@@ -107,11 +109,15 @@ export function build(kit) {
   const claim = addPt;
   const TREES = [];
   { const T = world.trees; for (let i = 0; i + 3 < T.length; i += 4) { const x = T[i] / 10, z = T[i + 1] / 10; addPt(x, z, 1.6); if (x > AX0 && x < AX1 && z > AZ0 && z < AZ1) TREES.push([x, z]); } }
+  yield;
   for (const t of world._lmTrees || []) { addPt(t.x, t.z, t.kind === 'shrub' ? 0.6 : 1.4); if (t.kind !== 'shrub') TREES.push([t.x, t.z]); }
+  yield;
   for (const k of Object.keys(world.props || {})) for (const p of world.props[k]) addPt(p[0] / 10, p[1] / 10, k === 'bench' ? 2.5 : k === 'bike' ? 3.5 : 1.2);
+  yield;
   const S = world.street || {};
   const flatPts = (arr, n, r) => { if (arr) for (let i = 0; i + 1 < arr.length; i += n) addPt(arr[i] / 10, arr[i + 1] / 10, r); };
   flatPts(S.stops, 4, 0.8); flatPts(S.hydrants, 3, 0.9); flatPts(S.cans, 3, 0.9); flatPts(S.blades, 6, 0.8); flatPts(S.bus, 5, 4.2); flatPts(S.boxes, 3, 0.8); flatPts(S.meters, 3, 0.6);
+  yield;
   // lamps.js candidate spots (acorn posts beside paths, cobra heads beside streets)
   {
     const hash = (n) => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
@@ -131,6 +137,7 @@ export function build(kit) {
     }
     for (const p of (world.props && world.props.lamp) || []) addPt(p[0] / 10, p[1] / 10, 1.2);
   }
+  yield;
   // doors (the game's shop and hero doors are picked later; keep the known ones and a margin clear)
   const DOORS = [[-90.7, 290.9], [-90.7, 284.2], [-90.7, 297.6], [-135.1, 336.9], [448.8, 332.9], [-30.8, 300.6], [150.7, 240.9], [360.9, 879.5], [361.1, 903.9],
     [77.5, 1093.6], [176.2, 519.5], [217.7, 584], [156.6, 629.2], [53.7, 784.5], [619.9, 516], [565.6, 378.3]];
@@ -252,6 +259,7 @@ export function build(kit) {
     // the glow patch (lot lenses, shelter strip lights)
     [x, y, X, Y] = R_.glow; cx2.fillStyle = '#fff4dc'; cx2.fillRect(x, y, X - x, Y - y);
   }
+  yield;
   const atlasTex = new THREE.CanvasTexture(cv);
   atlasTex.colorSpace = THREE.SRGBColorSpace; atlasTex.anisotropy = 8;
   // a sign face: plane w x h facing local +z, showing atlas rect r
@@ -386,6 +394,7 @@ export function build(kit) {
     A('stone', bx(2.6, 0.1, 0.7, 0, 1.35, 0), C.stoneCap);
     A('stone', bx(2.5, 0.72, 0.05, 0, 0.5, 0.31), '#ddd5c2');
   });
+  yield;
 
   // ---------------------------------------------------------------- placement wrappers (validate, draw, collide)
   const carSpots = [];
@@ -426,12 +435,15 @@ export function build(kit) {
   let lotVeg = 95;   // island trees (the rest of the shared tree budget goes to the South Quad and the halls)
   const lotSignAt = [];
   for (const L of LOTS) {
+    yield;
     const ring = findArea('parking', L.at[0], L.at[1]);
     if (!ring) { log.push('lot missing ' + L.at); continue; }
     const inLot = (x, z, m) => pip(x, z, ring) && ringD(x, z, ring) >= m;
     const aisles = [];
+    let nR = 0;
     for (const R of ROADS) {
       if (R.cls !== 2) continue;
+      if (++nR % 32 === 0) yield;
       let any = false;
       for (let k = 0; k + 1 < R.P.length && !any; k++) for (let t = 0; t <= 1; t += 0.1) { const x = R.P[k][0] + (R.P[k + 1][0] - R.P[k][0]) * t, z = R.P[k][1] + (R.P[k + 1][1] - R.P[k][1]) * t; if (pip(x, z, ring) || ringD(x, z, ring) < R.hw + 1.5) { any = true; break; } }
       if (!any) continue;
@@ -465,6 +477,7 @@ export function build(kit) {
         row.st.push(s);
       }
       if (row) rows.push(row);
+      yield;
     }
     let firstIsland = true, isl = 0, adaLeft = 2, adaRow = true;
     rows.sort((p, q) => q.st.length - p.st.length);
@@ -518,6 +531,7 @@ export function build(kit) {
         }
       });
       for (const sk of linesAt) { const s = sk / 10, [cx, cz] = P(s, (o0 + 0.35 + o1) / 2); flat('pave', cx, cz, o1 - o0 - 0.35, 0.1, ang, 0.036, C.paint); }
+      yield;
     }
     // the lot sign at the aisle end nearest a street
     if (rows.length) {
@@ -538,6 +552,7 @@ export function build(kit) {
     const p = Math.min(0.68, 232 / Math.max(1, W));   // about 230 cars: each is ~320 triangles
     for (const s of pool) { let h = Math.sin(s.x * 12.9898 + s.z * 78.233) * 43758.5453; h -= Math.floor(h); if (h < p * wt(s)) carSpots.push({ x: s.x, z: s.z, ang: s.ang }); }
   }
+  yield;
   for (const { p, A, s } of lotSignAt) {
     // beside the drive, a step into the lot, panel facing the street
     for (const side of [1, -1]) {
@@ -550,6 +565,7 @@ export function build(kit) {
       break;
     }
   }
+  yield;
 
   // ---------------------------------------------------------------- 2. MTD shelters at the stops the map leaves bare
   {
@@ -563,6 +579,7 @@ export function build(kit) {
       if (!WANT.includes(nm)) continue;
       const hasShelter = (flags & 1) || (flags === 0 && h2(i, 5) < 0.25), hasBench = !hasShelter && ((flags & 2) || h2(i, 7) < 0.4);
       if (hasShelter || hasBench) continue;
+      yield;
       const a = B[i + 2] / 1000, ux = Math.cos(a), uz = Math.sin(a), ry = faceTo(ux, uz);
       // stand it behind the sidewalk: back off from the stop until the shelter clears the street and the walk
       let ok = null;
@@ -598,6 +615,7 @@ export function build(kit) {
       claim(sx, sz, 2.6); stats.shelters++; (object.userData.shelters || (object.userData.shelters = [])).push([nm, +sx.toFixed(1), +sz.toFixed(1)]);
     }
   }
+  yield;
 
   // ---------------------------------------------------------------- 3. the South Quad
   const walkFilt = (R) => R.cls >= 3 && R.cls !== 8;
@@ -627,6 +645,7 @@ export function build(kit) {
       if (p) { pad(p[0], p[1], 2.4, 1.3, ry, '#aaa59b', 0.031); bench(p[0], p[1], ry, { force: true }); }
     }
   }
+  yield;
   {
     // tree belts: the strips between the long walks and Kinley / Mumford, and both sides of the bell tower's cross walk
     const treeOK = (x, z) => pathD(x, z, walkFilt) > 2.2 && clearOfRoads(x, z, 4, null, 2) && !nearBuilding(x, z, 4.8) && !inArea(x, z) && clearOfPts(x, z, 2.6) && TREES.every(([tx, tz]) => (tx - x) ** 2 + (tz - z) ** 2 > 49);
@@ -642,11 +661,13 @@ export function build(kit) {
       }
     }
   }
+  yield;
   // picnic tables on the lawn west of the Funk ACES Library, and a pair north of it
   for (const [x, z, ry] of [[143, 490, 0.2], [143, 502, -0.15], [146, 513, 0.1], [150, 478, 1.4], [165, 470, 1.3]]) {
     const p = findSpot(x, z, (px, pz) => spotOK(px, pz, 1.3, { tag: 'picnic', road: 0.6, bld: 2.5 }), 4);
     if (p) picnic(p[0], p[1], ry, { force: true });
   }
+  yield;
 
   // ---------------------------------------------------------------- 4. wayfinding posts
   function wayfind(title, x, z, nx, nz) {
@@ -669,6 +690,7 @@ export function build(kit) {
   wayfind('PENNSYLVANIA AVENUE', 262, 757, 0, -1);
   wayfind('PENNSYLVANIA AVENUE', 600, 757, 0, -1);
   wayfind('SOUTH CAMPUS', 75, 760, 0, -1);
+  yield;
 
   // ---------------------------------------------------------------- 5. monument signs for the halls on Lincoln Ave
   function monument(l1, l2, x, z, ry) {
@@ -689,12 +711,14 @@ export function build(kit) {
   monument('Pennsylvania Avenue Residence Halls', 'Babcock - Blaisdell - Carr - Saunders', 672, 790, Math.PI / 2);
   monument('Florida Avenue Residence Halls', 'Oglesby - Trelease', 672, 965, Math.PI / 2);
   monument('Mt. Hope Mausoleum', 'Mittendorf-Calvert Funeral Home', 30, 756, Math.PI);
+  yield;
 
   // ---------------------------------------------------------------- 6. benches beside the walks round the halls
   {
     const zones = [[500, 680, 285, 425], [440, 680, 755, 1008], [590, 680, 470, 560], [130, 230, 455, 530]];
     const inZ = (x, z) => zones.some(([a, b, c, d]) => x > a && x < b && z > c && z < d);
     const walks = ROADS.filter(R => R.cls === 4 && R.hw * 2 >= 1.7 && R.P.some(p => inZ(p[0], p[1])));
+    yield;
     let n = 0;
     const hsh = (i) => { const s = Math.sin(i * 91.7 + 3.1) * 43758.5; return s - Math.floor(s); };
     for (const R of walks) {
@@ -720,6 +744,7 @@ export function build(kit) {
         }
         acc += Ls;
       }
+      yield;
     }
     // picnic tables on the lawn south of the Lincoln / Allen dining hall and by the Florida Avenue halls
     for (const [x, z, ry] of [[585, 420, 0.3], [596, 424, -0.2], [520, 912, 0.1], [532, 918, 1.2], [605, 965, 0.4]]) {
@@ -727,6 +752,7 @@ export function build(kit) {
       if (p) picnic(p[0], p[1], ry, { force: true });
     }
   }
+  yield;
 
   // ---------------------------------------------------------------- 7. buildings
   const fp = (id) => { try { return kit.footprint(id); } catch (e) { return null; } };
@@ -821,6 +847,7 @@ export function build(kit) {
       }
     }
   } catch (e) { console.warn('south campus: mausoleum', e); }
+  yield;
 
   // 7b. Rex and Alice A. Martin Softball Training Center
   try {
@@ -873,6 +900,7 @@ export function build(kit) {
       }
     }
   } catch (e) { console.warn('south campus: softball', e); }
+  yield;
 
   // 7c. the softball clubhouse (red brick, ILLINOIS in orange)
   try {
@@ -885,6 +913,7 @@ export function build(kit) {
       H.letters(H.MT, ORANGE, F, 'ILLINOIS', 3.9, 2.4, 0.8, -0.02, 0.06);
     }
   } catch (e) { console.warn('south campus: clubhouse', e); }
+  yield;
 
   // 7d. the softball grandstand / press building on its curved outline
   try {
@@ -902,6 +931,7 @@ export function build(kit) {
       H.ext(H.RF, '#77777a', kit.offset(r, 0.6), 7.15, 7.2);
     }
   } catch (e) { console.warn('south campus: grandstand', e); }
+  yield;
 
   // 7e. Wood Engineering Laboratory: two storeys of red brick under a slate hip (inferred)
   try {
@@ -913,6 +943,7 @@ export function build(kit) {
       for (const zc of [z0 + 12, z1 - 12]) { H.bx(H.BR, '#7e3e2c', x0 + 3, x0 + 4.4, 8, 12.6, zc - 0.7, zc + 0.7); H.bx(H.TR, '#cfc3a6', x0 + 2.9, x0 + 4.5, 12.6, 12.85, zc - 0.8, zc + 0.8); }
     }
   } catch (e) { console.warn('south campus: wood lab', e); }
+  yield;
 
   // 7f. Art Annex Studio 2: a one-storey brick studio under a metal gable, studio windows, the east door (inferred)
   try {
@@ -924,16 +955,18 @@ export function build(kit) {
       H.letters(H.MT, '#f0ece2', H.frame(x1, z1, 1, 0), 'ART ANNEX 2', (z1 - z0) / 2, 4.25, 0.32, -0.02, 0.03);
     }
   } catch (e) { console.warn('south campus: art annex', e); }
+  yield;
 
   // ---------------------------------------------------------------- materials and meshes
   const fin = (gs) => gs.map(g => { if (!g.attributes.normal) g.computeVertexNormals(); return g; });
   // hall-kit buckets plus the ashlar: our own finish so the ashlar gets the stone-course material
   {
-    const finM = (M) => {
+    const finM = function* (M) {
       for (const [c, T] of Object.entries(M.t)) {
         if (!T.length) continue;
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals();
         kit.tint(g, c); M.g.push(g);
+        yield;
       }
       M.t = {};
       return fin(M.g);
@@ -947,30 +980,37 @@ export function build(kit) {
       ST: kit.material({ color: '#ffffff', kind: 1, rough: 0.9, vertexColors: true }),
     };
     for (const [k, M] of Object.entries({ BR: H.BR, TR: H.TR, GL: H.GL, MT: H.MT, RF: H.RF, ST })) {
-      const gs = finM(M); if (!gs.length) continue;
-      const mesh = kit.merge(gs, mats[k], { shadow: k !== 'GL' }); mesh.name = 'sc-' + k; object.add(mesh);
+      const gs = yield* finM(M); if (!gs.length) continue;
+      const mesh = yield* kit.mergeSteps(gs, mats[k], { shadow: k !== 'GL' }); mesh.name = 'sc-' + k; object.add(mesh);
+      yield;
     }
   }
+  yield;
   if (G.pave.length) {
     const m = kit.material({ color: '#fefefd', kind: 2, rough: 0.94, vertexColors: true });
     m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4;
-    const mesh = kit.merge(fin(G.pave), m, { shadow: false }); mesh.name = 'sc-pave'; object.add(mesh);
+    const mesh = yield* kit.mergeSteps(fin(G.pave), m, { shadow: false }); mesh.name = 'sc-pave'; object.add(mesh);
   }
+  yield;
   if (G.paint.length) {
     const m = fogify(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, metalness: 0.15, vertexColors: true, side: THREE.DoubleSide }));
-    const mesh = kit.merge(fin(G.paint), m); mesh.name = 'sc-paint'; object.add(mesh);
+    const mesh = yield* kit.mergeSteps(fin(G.paint), m); mesh.name = 'sc-paint'; object.add(mesh);
   }
+  yield;
   if (G.glass.length) {
     const m = fogify(new THREE.MeshStandardMaterial({ color: C.glass, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.32, depthWrite: false }));
-    const mesh = kit.merge(fin(G.glass), m, { shadow: false }); mesh.name = 'sc-glass'; object.add(mesh);
+    const mesh = yield* kit.mergeSteps(fin(G.glass), m, { shadow: false }); mesh.name = 'sc-glass'; object.add(mesh);
   }
+  yield;
   let signMat = null;
   if (G.sign.length) {
     signMat = fogify(new THREE.MeshStandardMaterial({ map: atlasTex, emissiveMap: atlasTex, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.02, roughness: 0.6,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
-    const mesh = kit.merge(fin(G.sign.map(g => g.index ? g.toNonIndexed() : g)), signMat, { shadow: false }); mesh.name = 'sc-signs'; object.add(mesh);
+    const mesh = yield* kit.mergeSteps(fin(G.sign.map(g => g.index ? g.toNonIndexed() : g)), signMat, { shadow: false }); mesh.name = 'sc-signs'; object.add(mesh);
   }
+  yield;
   { const pc = parkedCars(kit, carSpots, { seed: 53 }); if (pc) { object.add(pc.mesh); stats.cars = pc.n; } }
+  yield;
   // the new benches and shelter seats are sittable
   if (world.props && Array.isArray(world.props.bench)) for (const [x, z] of SEATS) world.props.bench.push([Math.round(x * 10), Math.round(z * 10)]);
   let tris = 0; object.traverse(o => { if (o.isMesh) { const n = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; tris += o.isInstancedMesh ? n * o.count : n; } });

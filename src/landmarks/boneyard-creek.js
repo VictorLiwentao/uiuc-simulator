@@ -17,7 +17,7 @@ import { GLSL_NOISE } from '../materials.js';
 
 export const meta = { name: 'Boneyard Creek', osm: [] };
 
-export function build(kit) {
+export function* build(kit) {
   const { THREE } = kit;
   const group = new THREE.Group();
   const C = creekChannel(kit.world);
@@ -71,6 +71,7 @@ export function build(kit) {
     if (pickets) { const nk = Math.floor(L / 0.13); for (let i = 1; i < nk; i++) { const t = i / nk * L - L / 2; box(MT, mx + ax * t, mz + az * t, ax, az, 0.02, 0.02, y0 + 0.18, y0 + 1.0, STEEL, 'tb'); } }
     else box(MT, mx, mz, ax, az, L, 0.035, y0 + 0.55, y0 + 0.59, STEEL, 'lr');
   };
+  yield;
 
   // ---------------------------------------------------------------- the Bardeen Quad stretch (when the map has it)
   if (C) {
@@ -143,7 +144,9 @@ export function build(kit) {
   for (const sg of [1, -1]) {
     // lower wall from just under the water to tier 1; middle wall from shelf 1 to tier 2; upper wall to the lawn
     for (let k = 0; k < K; k++) slabWall(sg, k, k ? TOP[k - 1] - 0.05 : YW - 0.12, TOP[k]);
+    yield;
     for (let k = 0; k < KT; k++) shelf(sg, k);
+    yield;
     // coping: big flat slabs along the top edge, lying over the lawn
     let u = 0;
     while (u < n - 1) {
@@ -160,6 +163,7 @@ export function build(kit) {
       }
       u += L + 0.03 + rnd() * 0.05;
     }
+    yield;
     // shrubs and tufts of prairie grass on the wider shelves
     for (let i = 2; i < n - 2; i += 2) {
       const p = prof(i + rnd(), sg);
@@ -177,12 +181,14 @@ export function build(kit) {
         }
       }
     }
+    yield;
   }
   // water, tucked under the lower walls
   for (let i = 0; i + 1 < n; i++) {
     const a = S(i), b = S(i + 1), w = [0, 0, 0];
     quad(WA, at(a, 1, a.wl + 0.05, YW), at(b, 1, b.wl + 0.05, YW), at(b, -1, b.wr + 0.05, YW), at(a, -1, a.wr + 0.05, YW), w, [0, 1, 0]);
   }
+  yield;
 
   // ---------------------------------------------------------------- headwalls with the culverts at both ends
   for (const end of [0, n - 1]) {
@@ -220,6 +226,7 @@ export function build(kit) {
     const r0 = [s.x - s.nx * (R - 0.4) + fx * 0.15, s.z - s.nz * (R - 0.4) + fz * 0.15], r1 = [s.x + s.nx * (L - 0.4) + fx * 0.15, s.z + s.nz * (L - 0.4) + fz * 0.15];
     railing(r0[0], r0[1], r1[0], r1[1], 0.08, false);
   }
+  yield;
 
   // ---------------------------------------------------------------- footbridges and the service drive bridge
   const CONC = hex('#bcb8ae');
@@ -244,6 +251,7 @@ export function build(kit) {
       const a0 = t0 + 0.83, a1 = t1 - 0.83;
       railing(b.x + b.ax * a0 + ox, b.z + b.az * a0 + oz, b.x + b.ax * a1 + ox, b.z + b.az * a1 + oz, 0.17);
     }
+    yield;
   }
   // where the banks are tight (by the bridges) the top wall is a sheer 1.6 m drop: rail it
   for (const sg of [1, -1]) {
@@ -261,12 +269,15 @@ export function build(kit) {
         run = null;
       }
     }
+    yield;
   }
 
   }   // the Bardeen Quad stretch
+  yield;
 
   // ---------------------------------------------------------------- the walled stretches east of Goodwin
-  eastChannels(kit, { ST, MT, WA, quad, box, railing, hex, mul, mix, rnd, stoneCol });
+  yield* eastChannels(kit, { ST, MT, WA, quad, box, railing, hex, mul, mix, rnd, stoneCol });
+  yield;
 
   // ---------------------------------------------------------------- meshes
   const mk = (B, mat, cast = true) => {
@@ -292,7 +303,8 @@ export function build(kit) {
 // coping; a concrete invert dipping to a shallow low-flow stream in the middle; limestone riprap piled along the
 // foot of each wall; a concrete headwall with the box culvert at each end; a black steel railing along both tops,
 // and a concrete footbridge where a walk crosses. All in the module's three shared meshes (no new draw calls).
-function eastChannels(kit, { ST, MT, WA, quad, box, railing, hex, mul, mix, rnd, stoneCol }) {
+// (a generator, like the build: it pauses between the parts of each cut)
+function* eastChannels(kit, { ST, MT, WA, quad, box, railing, hex, mul, mix, rnd, stoneCol }) {
   const cuts = creekCuts(kit.world); if (!cuts.length) return;
   const CONC = hex('#a09c92'), CONC2 = hex('#8e8a80'), STAIN = hex('#57544a'), ALGAE = hex('#3f4630'), INV = hex('#7d796f'), SILT = hex('#5f5745'), RUB = [hex('#8a8476'), hex('#7a7466'), hex('#9a9282'), hex('#6e6a60')];
   const CAP = 0.14, OVER = 0.08, BACK = 0.34;     // coping height, overhang over the wall face, reach onto the lawn
@@ -313,6 +325,7 @@ function eastChannels(kit, { ST, MT, WA, quad, box, railing, hex, mul, mix, rnd,
         bridges.push({ x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t, ax: (b[0] - a[0]) / L, az: (b[1] - a[1]) / L, w: Math.max(2.4, r[1] / 10 + 1.0), i });
       }
     }
+    yield;
     const nearBridge = (x, z, m) => bridges.some(b => Math.hypot(x - b.x, z - b.z) < b.w / 2 + m);
     for (const sg of [1, -1]) {
       // ---- the wall: a quad per metre, battered 0.2 m over its height; pale above, stained toward the invert
@@ -374,12 +387,14 @@ function eastChannels(kit, { ST, MT, WA, quad, box, railing, hex, mul, mix, rnd,
         if (nearBridge(A[0], A[2], 0.4) || nearBridge(B[0], B[2], 0.4)) continue;
         railing(A[0], A[2], B[0], B[2], CAP, false);
       }
+      yield;
     }
     // ---- the low-flow stream
     for (let i = 0; i + 1 < n; i++) {
       const a = P[i], b = P[i + 1], ha = Math.min(a.wl, a.wr) * 0.55 * 0.64, hb = Math.min(b.wl, b.wr) * 0.55 * 0.64;   // tucked under the invert's slope
       quad(WA, at(a, 1, ha, YF - 0.09), at(b, 1, hb, YF - 0.09), at(b, -1, hb, YF - 0.09), at(a, -1, ha, YF - 0.09), [0, 0, 0], [0, 1, 0]);
     }
+    yield;
     // ---- headwalls with the box culvert at both ends
     for (const end of [0, n - 1]) {
       const p = P[end], dir = end === 0 ? 1 : -1, fx = p.tx * dir, fz = p.tz * dir;
@@ -400,6 +415,7 @@ function eastChannels(kit, { ST, MT, WA, quad, box, railing, hex, mul, mix, rnd,
       for (const sd of [-1, 1]) quad(ST, Q(sd * cw / 2, 0, YF - 0.2), Q(sd * cw / 2, d1, YF - 0.2), Q(sd * cw / 2, d1, YF + ch), Q(sd * cw / 2, 0, YF + ch), [mul(CONC2, 0.4), dark, dark, mul(CONC2, 0.4)], [-p.nx * sd, 0, -p.nz * sd]);
       quad(ST, Q(-cw / 2, 0, YF - 0.2), Q(cw / 2, 0, YF - 0.2), Q(cw / 2, d1, YF - 0.2), Q(-cw / 2, d1, YF - 0.2), mul(dark, 1.4), [0, 1, 0]);
     }
+    yield;
     // ---- footbridges: a concrete deck on the copings, kerbs and black railings
     for (const b of bridges) {
       const p = P[b.i], dn = b.ax * p.nx + b.az * p.nz; if (Math.abs(dn) < 0.3) continue;
@@ -413,6 +429,7 @@ function eastChannels(kit, { ST, MT, WA, quad, box, railing, hex, mul, mix, rnd,
         box(ST, cx + ox, cz + oz, b.ax, b.az, len, 0.22, 0.17, 0.3, mul(CONC, 0.95), 'b');
         railing(cx + ox - b.ax * (len / 2 - 0.2), cz + oz - b.az * (len / 2 - 0.2), cx + ox + b.ax * (len / 2 - 0.2), cz + oz + b.az * (len / 2 - 0.2), 0.3);
       }
+      yield;
     }
   }
 }

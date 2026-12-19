@@ -60,7 +60,7 @@ export function obb(ring) {
 
 // ------------------------------------------------------------------------------------------------ the toolkit
 // One instance = one set of buckets (one file's meshes). Everything is in world coordinates.
-export function makeRP(kit, tag, opts = {}) {
+export function* makeRP(kit, tag, opts = {}) {
   const { THREE, world } = kit;
   const TAU = Math.PI * 2;
   const H = makeHall(kit);
@@ -89,6 +89,7 @@ export function makeRP(kit, tag, opts = {}) {
     for (let k = 0; k < f.length; k += 2) { const x = f[k] / 10, z = f[k + 1] / 10; P.push([x, z]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     ROADS.push({ i, cls: r[0], hw: r[1] / 20, nm: world.names[r[3]] || '', P, x0, x1, z0, z1 });
   });
+  yield;
   const roadD = (x, z, R) => { let d = 1e9; for (let k = 0; k + 1 < R.P.length; k++) d = Math.min(d, segD(x, z, R.P[k], R.P[k + 1])); return d - R.hw; };
   const nearR = (R, x, z, m) => x > R.x0 - R.hw - m && x < R.x1 + R.hw + m && z > R.z0 - R.hw - m && z < R.z1 + R.hw + m;
   const clearOfRoads = (x, z, m, skip, maxCls = 99) => { for (const R of ROADS) { if (R.cls > maxCls || R.cls === 8 || (skip && skip.has(R)) || !nearR(R, x, z, m + 1)) continue; if (roadD(x, z, R) < m) return false; } return true; };
@@ -113,6 +114,7 @@ export function makeRP(kit, tag, opts = {}) {
     const ring = []; for (let k = 0; k < f.length; k += 2) ring.push([f[k] / 10, f[k + 1] / 10]);
     BLD.push({ ring, x0, x1, z0, z1, id: b[7], bi });
   });
+  yield;
   const nearBuilding = (x, z, m) => { for (const B of BLD) { if (x < B.x0 - m || x > B.x1 + m || z < B.z0 - m || z > B.z1 + m) continue; if (pip(x, z, B.ring) || ringD(x, z, B.ring) < m) return true; } return false; };
   const AREAS = [];
   for (const a of world.areas) {
@@ -140,6 +142,7 @@ export function makeRP(kit, tag, opts = {}) {
   { const S = world.street || {}; const flatPts = (arr, n, r) => { if (arr) for (let i = 0; i + 1 < arr.length; i += n) addPt(arr[i] / 10, arr[i + 1] / 10, r); };
     flatPts(S.stops, 4, 0.8); flatPts(S.hydrants, 3, 0.9); flatPts(S.cans, 3, 0.9); flatPts(S.blades, 6, 0.8); flatPts(S.bus, 5, 4.2); flatPts(S.boxes, 3, 0.8); flatPts(S.meters, 3, 0.6); }
   for (const s of SHOPS) addPt(s.x + s.nx * 1.5, s.z + s.nz * 1.5, 3.2);
+  yield;
   // lamps.js candidate spots beside streets and wide paths
   {
     const hash = (n) => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
@@ -307,6 +310,8 @@ export function makeRP(kit, tag, opts = {}) {
     for (const s of [-2.2, 2.2]) A('MT', bx(0.35, 6.5, 0.35, s, 0, 0), '#6c7074');
     A('MT', bx(9.0, 3.2, 0.3, 0, 6.3, 0), '#3b3f43'); A('MT', bx(9.4, 0.1, 0.9, 0, 6.1, 0.3), '#55595d');
   });
+
+  yield;
 
   // ---------------------------------------------------------------- placement wrappers
   const SEATS = [];
@@ -561,12 +566,14 @@ export function makeRP(kit, tag, opts = {}) {
   const carSpots = [], carPool = [];
   const STALL_W = 2.7, STALL_D = 5.4;
   let carsLeft = opts.cars ?? 160;
-  function lot(ring, o = {}) {
+  function* lot(ring, o = {}) {
     const fill = o.fill ?? 0.55, treeKind = o.tree || 'locust';
     const inLot = (x, z, m) => pip(x, z, ring) && ringD(x, z, ring) >= m;
     const aisles = [];
+    let nR = 0;
     for (const R of ROADS) {
       if (R.cls !== 2) continue;
+      if (++nR % 32 === 0) yield;
       let any = false;
       for (let k = 0; k + 1 < R.P.length && !any; k++) for (let t = 0; t <= 1; t += 0.1) { const x = R.P[k][0] + (R.P[k + 1][0] - R.P[k][0]) * t, z = R.P[k][1] + (R.P[k + 1][1] - R.P[k][1]) * t; if (pip(x, z, ring)) { any = true; break; } }
       if (!any) continue;
@@ -578,6 +585,7 @@ export function makeRP(kit, tag, opts = {}) {
         aisles.push({ a, b, dx, dz, hw: Math.max(R.hw, 3.0), L: Math.hypot(b[0] - a[0], b[1] - a[1]), R });
       }
     }
+    yield;
     if (!aisles.length) { log.push('lot without aisles ' + Math.round(ring[0][0]) + ',' + Math.round(ring[0][1])); return 0; }
     aisles.sort((p, q) => q.L - p.L);
     const occ = new Set(), key = (x, z) => Math.round(x * 4) * 1000003 + Math.round(z * 4), ok_ = (x, z) => !occ.has(key(x, z)), mark = (x, z) => occ.add(key(x, z));
@@ -600,6 +608,7 @@ export function makeRP(kit, tag, opts = {}) {
         row.st.push(s);
       }
       if (row) rows.push(row);
+      yield;
     }
     let isl = 0, adaLeft = o.ada ?? 2, nStalls = 0;
     rows.sort((p, q) => q.st.length - p.st.length);
@@ -635,6 +644,7 @@ export function makeRP(kit, tag, opts = {}) {
         if (rnd() < fill) carPool.push({ x: scx + (rnd() - 0.5) * 0.2, z: scz, ang });
       });
       for (const sk of linesAt) { const s = sk / 10, [cx, cz] = P(s, (o0 + 0.35 + o1) / 2); flat('pave', cx, cz, o1 - o0 - 0.35, 0.1, ang, 0.036, o.lineC || C.paint); }
+      yield;
     }
     return nStalls;
   }
@@ -654,11 +664,11 @@ export function makeRP(kit, tag, opts = {}) {
   }
 
   // ---------------------------------------------------------------- output
-  function finish(name) {
+  function* finish(name) {
     const object = new THREE.Group(); object.name = name;
     const fin = (gs) => gs.map(g => { if (!g.attributes.normal) g.computeVertexNormals(); return g; });
-    const finM = (Mb) => {
-      for (const [c, T] of Object.entries(Mb.t)) { if (!T.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals(); kit.tint(g, c); Mb.g.push(g); }
+    const finM = function* (Mb) {
+      for (const [c, T] of Object.entries(Mb.t)) { if (!T.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals(); kit.tint(g, c); Mb.g.push(g); yield; }
       Mb.t = {}; return fin(Mb.g);
     };
     const mats = {
@@ -669,30 +679,34 @@ export function makeRP(kit, tag, opts = {}) {
       RF: kit.material({ color: '#ffffff', kind: 2, rough: 0.8, vertexColors: true }),
     };
     for (const k of ['BR', 'TR', 'GL', 'MT', 'RF']) {
-      const gs = finM(H[k]); if (!gs.length) continue;
-      const mesh = kit.merge(gs, mats[k], { shadow: k !== 'GL' }); mesh.name = tag + '-' + k; object.add(mesh);
+      yield;
+      const gs = yield* finM(H[k]); if (!gs.length) continue;
+      const mesh = yield* kit.mergeSteps(gs, mats[k], { shadow: k !== 'GL' }); mesh.name = tag + '-' + k; object.add(mesh);
     }
     // ground decals and small furniture are street furniture: named so the landmark loader culls them as early as cars
     if (G.pave.length) {
       const m = kit.material({ color: '#fefefd', kind: 2, rough: 0.94, vertexColors: true });
       m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4;
-      const mesh = kit.merge(fin(G.pave), m, { shadow: false }); mesh.name = 'parked-cars-' + tag + '-pave'; object.add(mesh);
+      const mesh = yield* kit.mergeSteps(fin(G.pave), m, { shadow: false }); mesh.name = 'parked-cars-' + tag + '-pave'; object.add(mesh);
     }
+    yield;
     if (G.paint.length) {
       const m = fogify(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6, metalness: 0.15, vertexColors: true }));
-      const mesh = kit.merge(fin(G.paint), m); mesh.name = 'parked-cars-' + tag + '-props'; object.add(mesh);
+      const mesh = yield* kit.mergeSteps(fin(G.paint), m); mesh.name = 'parked-cars-' + tag + '-props'; object.add(mesh);
     }
+    yield;
     let signMat = null;
     if (G.sign.length) {
       atlasTex = new THREE.CanvasTexture(cv); atlasTex.colorSpace = THREE.SRGBColorSpace; atlasTex.anisotropy = 8;
       signMat = fogify(new THREE.MeshStandardMaterial({ map: atlasTex, emissiveMap: atlasTex, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.02, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
-      const mesh = kit.merge(fin(G.sign.map(g => g.index ? g.toNonIndexed() : g)), signMat, { shadow: false }); mesh.name = tag + '-signs'; object.add(mesh);
+      const mesh = yield* kit.mergeSteps(fin(G.sign.map(g => g.index ? g.toNonIndexed() : g)), signMat, { shadow: false }); mesh.name = tag + '-signs'; object.add(mesh);
     }
     for (const k of ['BR', 'TR', 'GL', 'MT', 'RF']) H[k].g.length = 0;
     G.pave.length = 0; G.paint.length = 0; G.sign.length = 0;
     // the pooled lot spots: a random subset up to the car budget, so every lot gets its share
     for (let i = carPool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = carPool[i]; carPool[i] = carPool[j]; carPool[j] = t; }
     for (const c of carPool) { if (carsLeft <= 0) break; carSpots.push(c); carsLeft--; }
+    yield;
     const pc = parkedCars(kit, carSpots, { seed: opts.carSeed || 61 }); if (pc) { object.add(pc.mesh); stats.cars = pc.n; }
     if (world.props && Array.isArray(world.props.bench)) for (const [x, z] of SEATS) world.props.bench.push([Math.round(x * 10), Math.round(z * 10)]);
     let tris = 0; object.traverse(o => { if (o.isMesh) { const n = (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; tris += o.isInstancedMesh ? n * o.count : n; } });
@@ -720,54 +734,75 @@ const RETAIL = [
   { mat: 'BR', c: '#7c4636', plinth: ['#c9bfa8', 0.5], cope: '#c9bfa8', copeM: 'TR' },
 ];
 
-export function buildParts(kit) {
-  const R = makeRP(kit, 'rp2', { seed: 4421, veg: 150, cars: 140, carSeed: 77, zones: [IHOTEL_ZONE] });
+export function* buildParts(kit) {
+  const R = yield* makeRP(kit, 'rp2', { seed: 4421, veg: 150, cars: 140, carSeed: 77, zones: [IHOTEL_ZONE] });
   const { H, C } = R;
   const done = new Set();
   const B = (id, st) => { if (done.has(id)) return null; try { const b = R.building(id, st); if (b) done.add(id); return b; } catch (e) { R.log.push('bld ' + id + ' ' + e.message); return null; } };
+  yield;
 
   // ---------------------------------------------------------------- South Neil Street: shops, restaurants, banks
   // one-storey retail with storefronts at the map's doors, parapets 5-6 m, a fascia sign band per shop
   const retail = (id, k, o = {}) => B(id, { ...RETAIL[k % RETAIL.length], n: 1, gf: 4.6, top: o.top ?? 5.4, bay: 3.2, wr: 0.7, gSill: 0.75, head: 1.0, glass: '#2b3d48', sf: { awning: o.awning }, ...o });
   retail('w506141511', 0, { sf: { awning: '#2f5e3e' } });            // Starbucks / Dave's Hot Chicken (Carriage Center)
   retail('w617099229', 1);                                            // AT&T / Orangetheory
+  yield;
   retail('w617099232', 3);                                            // Moe's / FirstLine Urgent Care
   retail('w617099230', 2, { top: 5.8 });                              // Chipotle
+  yield;
   retail('w1532365156', 4);                                           // Verizon
   retail('w1532365157', 1, { sf: { awning: '#6b2a3a' } });            // Elegant Nails Lounge
+  yield;
   retail('w1532365158', 0);                                           // Patricia's
   retail('w1094958170', 2);                                           // Andy's Barbershop
+  yield;
   retail('w611843877', 3, { sf: { awning: '#2c3e57' } });             // The Well Dressed Window / Crumbl
   retail('w1094958169', 0, { top: 5.0 });                             // Old Time Meat, CU Flower House, Siddity Pig, Brya
+  yield;
   retail('w1094958171', 4);                                           // Castle Home Comfort
   retail('w1094958164', 1);                                           // Smoothie King
+  yield;
   retail('w1094958168', 2, { top: 4.6 });                             // Global Smoke & Vape
   retail('w617099606', 0, { top: 6.0, sf: { awning: '#7a2e1f' } });   // SangEat
+  yield;
   // restaurants with their own lots: taller brick boxes with a tower element over the door
   B('w611843879', { mat: 'BR', c: '#6f4a39', n: 1, gf: 5.2, top: 6.4, bay: 3.6, wr: 0.68, gSill: 0.7, head: 1.4, band: ['#c2b49a', 0.3], bandG: true, plinth: ['#3c3a38', 0.6], cope: '#2f3235', copeM: 'MT', sf: { awning: '#31342f' } });   // Aspen Tap House
+  yield;
   B('w102923849', { mat: 'BR', c: '#c2a27a', n: 1, gf: 4.8, top: 5.6, bay: 3.0, wr: 0.7, gSill: 0.7, head: 1.1, plinth: ['#7a6a58', 0.6], cope: '#1f4a8a', copeM: 'MT', parapet: 1.3, sf: { awning: '#1f4a8a', signBg: '#1f4a8a' } });   // Culver's
+  yield;
   B('w1094957496', { mat: 'BR', c: '#7b4a33', n: 1, gf: 4.6, top: 5.4, bay: 3.0, wr: 0.7, gSill: 0.7, head: 1.0, plinth: ['#4a3a30', 0.6], cope: '#8a2a1e', copeM: 'MT', parapet: 1.1, sf: { signBg: '#8a2a1e' } });   // Arby's
+  yield;
   B('w617097409', { mat: 'TR', c: '#d8c7a4', n: 1, gf: 5.0, top: 5.6, bay: 3.2, wr: 0.6, gSill: 0.5, head: 0.9, plinth: ['#8a6e52', 0.6], roof: 'hip', roofC: '#7a4a32', pitch: 0.45, ov: 0.6, trimC: '#efe9dc', sf: { awning: '#6a2a24', signBg: '#3a2a22' } });   // Biaggi's: stucco, tile hip
+  yield;
   // service and offices
   B('w1094957497', { mat: 'TR', c: '#d9d8d2', n: 1, gf: 5.4, top: 6.0, bay: 4.2, wr: 0.5, gSill: 2.6, head: 0.8, plinth: ['#2e5f9a', 1.0], cope: '#b5281e', copeM: 'MT', doorKind: 'shop',
     entries: [] });                                                    // Car-X
+  yield;
   B('w617099607', { mat: 'TR', c: '#e2e0d8', n: 1, gf: 5.0, top: 5.6, bay: 4.0, wr: 0.5, gSill: 2.4, head: 0.7, plinth: ['#a12b25', 0.9], cope: '#1d4f91', copeM: 'MT' });   // Jiffy Lube
+  yield;
   B('w1094958165', { mat: 'MT', c: '#c8c6bf', n: 1, gf: 4.6, top: 5.2, bay: 4.0, wr: 0.4, gSill: 1.8, head: 0.8, plinth: ['#6b6760', 0.8], roof: 'lowgable', roofC: '#7c3a2c', ridgeAcross: false });   // Coach House Garages
+  yield;
   B('w566506938', { mat: 'BR', c: '#8e5a44', n: 1, gf: 4.8, top: 5.0, bay: 3.2, wr: 0.55, gSill: 0.8, head: 0.9, plinth: ['#c9bfa8', 0.5], roof: 'hip', roofC: '#4b4f53', pitch: 0.5, ov: 0.7, doorKind: 'portico' });   // BankChampaign
+  yield;
   B('w617097404', { mat: 'BR', c: '#8a4c3a', n: 1, gf: 4.4, top: 4.6, bay: 3.0, wr: 0.5, gSill: 0.8, head: 0.8, roof: 'hip', roofC: '#5a5d60', pitch: 0.48, ov: 0.6, doorKind: 'portico' });   // Wells Fargo Advisors
+  yield;
   B('w617097405', { mat: 'BR', c: '#946048', n: 1, gf: 4.2, top: 4.4, bay: 3.0, wr: 0.5, gSill: 0.8, head: 0.8, roof: 'hip', roofC: '#4e5256', pitch: 0.48, ov: 0.6, entries: [] });   // Keri Powell Therapy
+  yield;
   B('w566506934', { mat: 'BR', c: '#7f5040', n: 2, gf: 4.2, fh: 3.8, bay: 3.4, wr: 0.55, band: ['#d6cdb8', 0.3], cope: '#d6cdb8', copeM: 'TR' });   // 2107 S Neil (offices)
+  yield;
   // the little ones near Neil and Fox: garages, sheds (gables)
   for (const [id, c] of [['w1094958166', '#c9c5bb'], ['w1094958167', '#b7bcb4'], ['w1532353093', '#cfc9bd'], ['w1094958172', '#d8d2c2'], ['w1094958173', '#c4a98c'], ['w1449948103', '#bfc3c0'], ['w1449948105', '#d4cdbd']])
     B(id, { mat: 'TR', c, n: 1, gf: 3.0, top: 3.0, blank: true, roof: 'gable', roofC: '#5c5f62', pitch: 0.4, ov: 0.3 });
+  yield;
 
   // ---------------------------------------------------------------- Ashton Woods Apartments (University housing)
   // three-storey beige blocks, flat roofs with a deep fascia, recessed balconies, a centre stair entry
   const AW = ['w234138333', 'w234138334', 'w234138335', 'w234138337', 'w234138338', 'w234138339', 'w234138340', 'w234138341', 'w234138342', 'w234138343', 'w234138344', 'w234138345', 'w234138346'];
   const awC = ['#d9cdb4', '#cfc3aa', '#d6d0c2', '#c8bea8'];
-  AW.forEach((id, k) => {
+  for (const [k, id] of AW.entries()) {
+    yield;
     const b = B(id, { mat: 'TR', c: awC[k % awC.length], n: 3, gf: 3.0, fh: 3.0, bay: 3.1, wr: 0.42, sill: 0.95, gSill: 0.9, head: 0.75, plinth: ['#8a7d68', 0.6], band: ['#a8977a', 0.18], bandG: false, cope: '#5b4f43', copeM: 'MT', parapet: 0.7, rtus: 0 });
-    if (!b) return;
+    if (!b) continue;
     // balconies: wood decks on two posts, on the long sides
     const ob = R.obb(b.ring);
     for (const sd of [-1, 1]) {
@@ -781,9 +816,11 @@ export function buildParts(kit) {
       // the ground floor patio slabs
       for (const uf of [0.27, 0.73]) { const [x, z] = ob.W(ob.u0 + ob.L * uf, v + sd * 1.3); R.pad(x, z, 3.2, 2.4, -ob.ang + (sd > 0 ? 0 : Math.PI), C.concLt, GROUND.over); }
     }
-  });
+  }
   B('w234138336', { mat: 'BR', c: '#8f5a44', n: 1, gf: 4.0, top: 4.2, bay: 3.0, wr: 0.6, gSill: 0.6, head: 0.6, roof: 'hip', roofC: '#4e5256', pitch: 0.45, ov: 0.7, doorKind: 'office', sf: { canopy: 0 }, signName: false });   // Community Building
+  yield;
   B('w234138353', { mat: 'TR', c: '#cfc6b2', n: 1, gf: 2.9, top: 2.9, blank: true, roof: 'gable', roofC: '#5a5d60', pitch: 0.3, ov: 0.3 });   // maintenance garage
+  yield;
 
   // ---------------------------------------------------------------- University of Illinois Community Credit Union
   {
@@ -797,11 +834,14 @@ export function buildParts(kit) {
       R.glowBox(ob.L * 0.5, 0.02, 6, x, 3.98, z, -ob.ang);
     }
   }
+  yield;
 
   // ---------------------------------------------------------------- Illinois Fire Service Institute, the fire station
   B('w138383888', { mat: 'BR', c: '#8b4a37', n: 2, gf: 4.2, fh: 3.8, bay: 3.4, wr: 0.55, band: ['#d3c7ad', 0.3], plinth: ['#d3c7ad', 0.6], cope: '#d3c7ad', copeM: 'TR',
     entries: (() => { const f = kit.footprint('w138383888'); if (!f) return []; const ob = R.obb(f.outer); const [x, z] = ob.W((ob.u0 + ob.u1) / 2, ob.v1); return [{ x, z, w: 5, kind: 'office' }]; })() });
+  yield;
   B('w138383851', { mat: 'BR', c: '#8f3e2e', n: 1, gf: 5.6, top: 6.0, bay: 4.6, wr: 0.78, gSill: 0, head: 0.9, plinth: ['#c8bea8', 0.4], cope: '#c8bea8', copeM: 'TR', doorC: '#c7c9c6' });   // Champaign Fire Station (bays below)
+  yield;
   {
     // the station's apparatus bays: three red overhead doors on the long side facing Gerty Drive
     const f = kit.footprint('w138383851');
@@ -811,12 +851,16 @@ export function buildParts(kit) {
       if (best) { const { F, L } = best.e; for (let k = 0; k < 3; k++) { const uc = L * (k + 1) / 4; H.fq(H.MT, '#b3221a', F, uc - 2, uc + 2, 0, 4.2, -0.02); for (let y = 0.6; y < 4.1; y += 0.6) H.fq(H.MT, '#8c1a14', F, uc - 2, uc + 2, y - 0.02, y + 0.02, -0.03); H.fq(H.GL, '#2a3b46', F, uc - 1.6, uc + 1.6, 2.4, 2.9, -0.035); } }
     }
   }
+  yield;
   B('w138383852', { mat: 'TR', c: '#a9a59c', n: 4, gf: 3.4, fh: 3.2, bay: 4, wr: 0.35, gSill: 1.0, sill: 1.0, head: 0.9, D: 0.3, glass: '#14181b', cope: '#7d7a74', copeM: 'TR', rtus: 0 });   // Firemanship Training: concrete burn tower
+  yield;
   // training props and sheds (metal, low gables) in the yard
   for (const id of ['w1553406482', 'w1553406488', 'w1553406489', 'w1094958175', 'w1094958174', 'w138383889', 'w138383882'])
     B(id, { mat: 'MT', c: R.pick(['#c9c9c2', '#b9bdbd', '#d3cfc4']), n: 1, gf: 5.5, top: 5.6, bay: 5, wr: 0.3, gSill: 3.2, head: 0.8, glass: '#3a4a52', roof: 'lowgable', roofC: R.pick(['#8c2d24', '#5f6468', '#2f5a7a']), entries: [] });
+  yield;
   for (const id of ['w1094958176', 'w1553406483', 'w1553406485', 'w1553406486', 'w1553406487', 'w1553406484'])
     B(id, { mat: R.pick(['TR', 'MT']), c: R.pick(['#8f8a80', '#a29d92', '#6e6a64', '#b1aca1']), n: 2, gf: 3.0, fh: 3.0, bay: 3.5, wr: 0.4, sill: 1.0, gSill: 1.0, head: 0.8, glass: '#15191c', roof: R.pick(['flat', 'gable']), roofC: '#4c4f52', cope: '#6a6660', copeM: 'TR', rtus: 0, pitch: 0.5 });
+  yield;
 
   // ---------------------------------------------------------------- the two silos by the railway (round footprints)
   for (const id of ['w138383870', 'w138383846']) {
@@ -828,9 +872,11 @@ export function buildParts(kit) {
     H.add(H.MT, THREE_Cone(kit, r, h).translate(f.cx, 0, f.cz), '#dcdedd');
     done.add(id);
   }
+  yield;
 
   // ---------------------------------------------------------------- the I Hotel and Illinois Conference Center (east of First)
-  try { buildHotel(R, kit); done.add(IHOTEL); } catch (e) { R.log.push('hotel ' + e.message); }
+  try { yield* buildHotel(R, kit); done.add(IHOTEL); } catch (e) { R.log.push('hotel ' + e.message); }
+  yield;
 
   // ---------------------------------------------------------------- lots, plantings and furniture
   const LOTS = [
@@ -839,10 +885,11 @@ export function buildParts(kit) {
     [-1550, 1756, 0.6, 'orn'], [-1536, 1647, 0.5, 'orn'], [-1528, 1617, 0.5, 'orn'], [-1015, 2431, 0.6, 'locust'], [-974, 2303, 0.6, 'orn'],
   ];
   const seen = new Set();
-  for (const [x, z, fill, tk] of LOTS) { const ring = R.findArea('parking', x, z); if (ring && !seen.has(ring)) { seen.add(ring); try { R.lot(ring, { fill, tree: tk, ada: 1 }); } catch (e) { R.log.push('lot ' + x + ',' + z + ' ' + e.message); } } }
+  for (const [x, z, fill, tk] of LOTS) { yield; const ring = R.findArea('parking', x, z); if (ring && !seen.has(ring)) { seen.add(ring); try { yield* R.lot(ring, { fill, tree: tk, ada: 1 }); } catch (e) { R.log.push('lot ' + x + ',' + z + ' ' + e.message); } } }
   // Ashton Woods: perpendicular parking bays along the drives between the blocks (asphalt bays, stripes, cars)
   for (const Rd of R.ROADS) {
     if (Rd.cls !== 2) continue; let inAW = false;
+    yield;
     for (const [x, z] of Rd.P) if (x > -1065 && x < -955 && z > 2350 && z < 2580) { inAW = true; break; }
     if (!inAW) continue;
     for (let k = 0; k + 1 < Rd.P.length; k++) {
@@ -870,8 +917,9 @@ export function buildParts(kit) {
     }
   }
   // Ashton Woods lawns: shade trees and benches by the community building, picnic tables, a play area's benches
-  for (const id of AW) { const f = kit.footprint(id); if (!f) continue; const ob = R.obb(f.outer); for (const [u, v] of [[ob.u0 - 5, ob.v0 - 6], [ob.u1 + 5, ob.v1 + 6]]) { const [x, z] = ob.W(u, v); const s = R.findSpot(x, z, (px, pz) => R.spotOK(px, pz, 2.2, { bld: 3 }), 5); if (s) R.tree(s[0], s[1], 9 + R.rnd() * 4, R.pick(['maple', 'oak', 'locust']), 2.2); } }
+  for (const id of AW) { yield; const f = kit.footprint(id); if (!f) continue; const ob = R.obb(f.outer); for (const [u, v] of [[ob.u0 - 5, ob.v0 - 6], [ob.u1 + 5, ob.v1 + 6]]) { const [x, z] = ob.W(u, v); const s = R.findSpot(x, z, (px, pz) => R.spotOK(px, pz, 2.2, { bld: 3 }), 5); if (s) R.tree(s[0], s[1], 9 + R.rnd() * 4, R.pick(['maple', 'oak', 'locust']), 2.2); } }
   { const f = kit.footprint('w234138336'); if (f) { const ob = R.obb(f.outer); for (const [u, v, ry] of [[ob.u0 - 4, (ob.v0 + ob.v1) / 2, 0], [ob.u1 + 4, (ob.v0 + ob.v1) / 2, 0]]) { const [x, z] = ob.W(u, v); const s = R.findSpot(x, z, (px, pz) => R.spotOK(px, pz, 1.4, { bld: 1.5 }), 6); if (s) R.picnic(s[0], s[1], -ob.ang + ry, { force: true }); } } }
+  yield;
 
   // Neil Street frontage: pylon signs naming the plazas, a billboard, restaurant patios
   const pylon = (x, z, ry, lines, col = '#2a2f35') => {
@@ -889,16 +937,19 @@ export function buildParts(kit) {
   pylon(-1594, 1832, -0.12, ['AT&T', 'Orangetheory', "Moe's", 'FirstLine Urgent Care']);
   pylon(-1616, 2212, -0.12, ['SHOPPES OF KNOLLWOOD', 'Verizon', 'Elegant Nails Lounge', "Patricia's"]);
   pylon(-1537, 1566, -0.12, ['ILLINI PLAZA', 'Smoothie King', 'Coach House Garages', 'Global Smoke & Vape']);
+  yield;
   {
     const s = R.findSpot(-1622, 2345, (px, pz) => R.spotOK(px, pz, 5, { road: 2, area: false }), 10);
     if (s) { const ry = -Math.PI / 2 - 0.12; R.place('billboard', s[0], s[1], ry); const r = R.big((c, x, y, w, h) => { c.fillStyle = '#e84a27'; c.fillRect(x, y, w, h); c.fillStyle = '#13294b'; c.fillRect(x, y + h * 0.62, w, h * 0.38); txt2(c, 'GO ILLINI', x + w / 2, y + 70, 54, '#ffffff'); txt2(c, 'Home games at', x + w / 2, y + 128, 24, '#ffffff'); txt2(c, 'Memorial Stadium', x + w / 2, y + 196, 28, '#ffffff'); }); R.face(r, 8.6, 3.0, s[0] + Math.sin(ry) * 0.17, 7.9, s[1] + Math.cos(ry) * 0.17, ry); kit.collideBox(s[0], s[1], 5, 0.6, -ry, 6); }
   }
+  yield;
   // restaurant patios: umbrella tables by the doors that have room
   for (const nm of ['Aspen Tap House', "Culver's", 'SangEat Indian Restaurant & Bar', "Biaggi's Ristorante Italiano", 'Chipotle']) {
     const s = R.SHOPS.find(q => q.name === nm); if (!s) continue;
     const tx = -s.nz, tz = s.nx;
     for (const k of [-1, 1]) { const x = s.x + s.nx * 3.2 + tx * (s.w / 2 + 3) * k, z = s.z + s.nz * 3.2 + tz * (s.w / 2 + 3) * k; if (R.spotOK(x, z, 1.4, { bld: 0.6, road: 1.5 })) { R.pad(x, z, 3.4, 3.4, 0, C.concLt, GROUND.over); R.umbrella(x, z, { force: true }); } }
   }
+  yield;
   // the cemetery: a stone gate pair at the entrance on St Mary's Road
   {
     const r = R.panel('ST. MARY CEMETERY', 'Est. 1903', { bg: '#d9d2c2', ink: '#2c2a27', sub: '#5a5248' });
@@ -928,7 +979,7 @@ function THREE_Cone(kit, r, h) { return new kit.THREE.ConeGeometry(r * 1.02, r *
 export const IHOTEL = 'w138383849';
 // the parcel: the building, its drive loop and its three lots (front, north-east, south)
 export const IHOTEL_ZONE = [[-947, 1430], [-718, 1430], [-718, 1545], [-786, 1562], [-786, 1612], [-947, 1612]];
-function buildHotel(R, kit) {
+function* buildHotel(R, kit) {
   const { THREE, H, C } = R;
   const fp = kit.footprint(IHOTEL); if (!fp) { R.log.push('no I Hotel footprint'); return; }
   const padY = R.padOf(fp.outer) ?? 0;
@@ -942,24 +993,32 @@ function buildHotel(R, kit) {
   Bh(rect(TW, -872.4, 1479.3, 1558.3), { mat: 'BR', c: brick, n: 5, gf: 4.6, fh: 3.3, bay: 3.3, wr: 0.6, mull: 0.85, sill: 0.8, gSill: 0.55, head: 0.7, glass: '#2c3d48', frame: '#ecebe6',
     floorC: { 0: ['TR', stone], 4: ['TR', eifs] }, band: ['#d8d1c0', 0.35], bandOnly: [1, 4], cope: trim, copeM: 'TR', copeOut: 0.6, parapet: 0.45, roofC: '#5d6164', rtus: 5,
     entries: [{ x: TW, z: EZ, w: 9, kind: 'office', canopy: 0, glass: '#33464f' }] });
+  yield;
   // the restaurant wing (closed; big windows behind the arborvitae)
   Bh([[-908.6, 1481.5], [TW, 1481.3], [TW, 1509.6], [-900.8, 1512.7]], { mat: 'BR', c: '#8e4a38', n: 1, gf: 4.8, top: 5.2, bay: 3.0, wr: 0.72, gSill: 0.6, head: 0.8, glass: '#2a3a44', plinth: [stone, 0.55], cope: trim, copeM: 'TR', parapet: 0.7, rtus: 1, entries: [] });
+  yield;
   // the glass link between the hotel and the hall
   Bh([[-872.4, 1491.8], [-860.6, 1491.8], [-860.6, 1539.6], [-872.4, 1542.6]], { mat: 'MT', c: '#c3c8ca', n: 2, gf: 4.4, fh: 3.8, ribbon: true, pier: 0.1, pierC: '#8d9498', bay: 1.6, sill: 0.3, gSill: 0.1, head: 0.35, glass: '#3a5260', cope: '#c3c8ca', parapet: 0.6, roofC: '#7d8184', rtus: 0, entries: [] });
+  yield;
   // the Conference Center hall: brick, tall windows, a grey standing-seam hip roof
   Bh(rect(-860.6, -828, 1478, 1532), { mat: 'BR', c: brick, n: 1, gf: 8.2, top: 8.4, bay: 4.2, wr: 0.5, gSill: 1.2, head: 2.2, glass: '#2c3d48', frame: '#d9d9d4', mull: 1.0, transom: 0.7, plinth: [stone, 0.7], roof: 'hip', roofC: '#9aa1a6', pitch: 0.3, ov: 0.35, trimC: trim, entries: [] });
+  yield;
   // its low north range with the glass entrance off St Mary's Road
   Bh([[-859.6, 1471.5], [-840.3, 1465.8], [-837.8, 1474.7], [-832.1, 1472.6], [-818.4, 1473.0], [-818.5, 1478.0], [-860.4, 1478.0]], { mat: 'BR', c: brick, n: 1, gf: 5.0, top: 5.4, bay: 3.4, wr: 0.55, gSill: 0.8, head: 0.8, glass: '#2c3d48', plinth: [stone, 0.6], cope: trim, copeM: 'TR', parapet: 0.7, rtus: 1,
     entries: [{ x: -849.95, z: 1468.65, w: 6.5, kind: 'office', canopy: 2.6, canopyC: '#a9b0b4' }] });
+  yield;
   // the two-storey pre-function strip on the east: the map's conference door, a canopy and the name over it
   const e1 = Bh([[-828, 1478], [-818.5, 1478], [-819.0, 1532], [-828, 1532]], { mat: 'BR', c: '#874434', n: 2, gf: 4.8, fh: 4.2, bay: 3.2, wr: 0.5, sill: 0.9, gSill: 0.6, head: 0.8, glass: '#2c3d48', band: ['#d8d1c0', 0.3], plinth: [stone, 0.6], cope: trim, copeM: 'TR', parapet: 0.8, rtus: 1,
     noShops: false, doorKind: 'office', sf: { canopy: 3.0, canopyC: '#5b6064' }, signName: false });
+  yield;
   // the low south range
   Bh([[-860.6, 1532], [-819.0, 1532], [-818.9, 1537.3], [-825.5, 1537.1], [-825.6, 1540], [-832.4, 1539.7], [-856.3, 1546.3], [-858.6, 1539.1], [-860.6, 1539.6]], { mat: 'BR', c: brick, n: 1, gf: 4.6, top: 5.0, bay: 3.4, wr: 0.55, gSill: 0.8, head: 0.8, plinth: [stone, 0.6], cope: trim, copeM: 'TR', parapet: 0.7, rtus: 1, entries: [] });
+  yield;
   // the east wing: pale stone-coloured walls over a brick base, tall narrow windows, white roof with solar arrays
   const eRing = [[-819.0, 1526], [-815.8, 1525.7], [-777.2, 1515], [-747, 1515], [-731.9, 1511.2], [-724, 1541.7], [-786.7, 1559], [-790.8, 1541.8], [-815.8, 1548.4], [-818.9, 1537.3]];
   Bh(eRing, { mat: 'TR', c: '#ddd6c6', n: 1, gf: 8.6, top: 8.9, bay: 5.2, wr: 0.32, gSill: 1.0, head: 2.4, glass: '#2c3d48', frame: '#bfc3c4', mull: 0, plinth: [brick, 1.4], cope: '#efeee9', copeM: 'TR', parapet: 0.9, roofC: '#e9e9e5', rtus: 0,
     entries: [{ x: -762, z: 1515, w: 8, kind: 'office', canopy: 3.0, canopyC: '#5b6064' }] });
+  yield;
   {
     const sn = R.snapB(), ob = R.obb(eRing), yT = 8.9 + 0.2;
     for (let v = ob.v0 + 3.5; v < ob.v1 - 3.5; v += 3.0) {
@@ -976,6 +1035,7 @@ function buildHotel(R, kit) {
     }
     R.levelOn(sn, fp.outer, padY);
   }
+  yield;
   // the name over the conference door
   if (e1) {
     const d = R.SHOPS.find(q => q.id === IHOTEL);
@@ -988,6 +1048,7 @@ function buildHotel(R, kit) {
       break;
     }
   }
+  yield;
 
   // the porte-cochere: a flat canopy with a deep grey fascia on two round columns, white soffit with downlights
   {
@@ -1012,6 +1073,7 @@ function buildHotel(R, kit) {
     for (const s of [-1, 1]) { R.planter(TW - 1.6, EZ + s * 6.2, { bld: 0.2, road: 0.4 }); R.bench(TW - 1.1, EZ + s * 9.0, -Math.PI / 2, { bld: 0.1, road: 0.4 }); }
     R.bins(TW - 1.0, EZ + 11.2, -Math.PI / 2, { bld: 0.1, road: 0.4 });
   }
+  yield;
 
   // the planted island inside the drive loop: a kerb, mulch, boulders, perennials and an ornamental tree
   {
@@ -1035,10 +1097,12 @@ function buildHotel(R, kit) {
     for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, f = 0.42 + (k % 2) * 0.18; R.shrub(cx + Math.cos(a) * 7.2 * f, 0.12, cz + Math.sin(a) * 5.2 * f, 0.6 + R.rnd() * 0.5, 1.1 + R.rnd() * 0.6, tints[k % 4]); }
     R.tree(cx - 5.4, cz - 1.6, 5.0, 'orn', 1.0, 0.12, true);   // west end, clear of the sign line from the drive
   }
+  yield;
 
   // arborvitae hedge along the restaurant wing (the tall evergreen screen in the photo)
   { const a = [-910.9, 1481.0], b = [-903.2, 1513.3], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
     for (let s = 1; s < L; s += 2.4) { const x = a[0] + (b[0] - a[0]) * s / L, z = a[1] + (b[1] - a[1]) * s / L; if (R.spotOK(x, z, 0.7, { road: 0.3, bld: 0.4 })) R.shrub(x, 0, z, 3.4 + R.rnd() * 0.6, 1.5, [0.5, 0.68, 0.52]); } }
+  yield;
 
   // stone name signs at the First Street and St Mary's Road drives
   const nameSign = (x, z, ry) => {
@@ -1054,6 +1118,7 @@ function buildHotel(R, kit) {
   };
   nameSign(-937, 1552, -Math.PI / 2);
   nameSign(-831, 1441, 0);
+  yield;
 
   // the conference door's forecourt: benches, planters, bins, a bike rack
   { const d = R.SHOPS.find(q => q.id === IHOTEL);
@@ -1061,18 +1126,20 @@ function buildHotel(R, kit) {
       for (const s of [-1, 1]) { R.bench(d.x + d.nx * 4.6 + tx * s * (w / 2 + 2.6), d.z + d.nz * 4.6 + tz * s * (w / 2 + 2.6), Math.atan2(tx * -s, tz * -s), { bld: 0.8, road: 0.6 }); R.planter(d.x + d.nx * 2.2 + tx * s * (w / 2 + 1.2), d.z + d.nz * 2.2 + tz * s * (w / 2 + 1.2), { bld: 0.2, road: 0.6 }); }
       R.bins(d.x + d.nx * 2.6 + tx * (w / 2 + 3.6), d.z + d.nz * 2.6 + tz * (w / 2 + 3.6), Math.atan2(d.nx, d.nz), { bld: 0.3, road: 0.6 });
       R.rack(d.x + d.nx * 3.0 - tx * (w / 2 + 6.5), d.z + d.nz * 3.0 - tz * (w / 2 + 6.5), Math.atan2(d.nx, d.nz) + Math.PI / 2, { bld: 0.3, road: 0.6 }); } }
+  yield;
 
   // shade trees on the lawns round the complex (St Mary's frontage, the north lawn, the south side)
   { const o = kit.offset(fp.outer, 12); let acc = 0;
     for (let i = 0; i < o.length; i++) { const a = o[i], b = o[(i + 1) % o.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
       for (let t = 0; t < L; t += 1) { acc += 1; if (acc < 15) continue; const x = a[0] + (b[0] - a[0]) * t / L, z = a[1] + (b[1] - a[1]) * t / L;
         if (z > 1434 && R.spotOK(x, z, 2.4, { road: 1.5, bld: 5 })) { R.tree(x, z, 8.5 + R.rnd() * 4, R.pick(['maple', 'locust', 'maple']), 2.4); acc = 0; } } } }
+  yield;
 
   // the lots: front (First Street), north-east (St Mary's Road), south
   const seen = new Set();
   for (const [x, z, fill, tk] of [[-926, 1487, 0.7, 'orn'], [-755, 1480, 0.6, 'locust'], [-856, 1585, 0.55, 'orn']]) {
     const ring = R.findArea('parking', x, z); if (!ring || seen.has(ring)) { R.log.push('hotel lot ' + x + ',' + z); continue; }
-    seen.add(ring); try { R.lot(ring, { fill, tree: tk, ada: 2 }); } catch (e) { R.log.push('hotel lot ' + x + ',' + z + ' ' + e.message); }
+    seen.add(ring); try { yield* R.lot(ring, { fill, tree: tk, ada: 2 }); } catch (e) { R.log.push('hotel lot ' + x + ',' + z + ' ' + e.message); }
   }
 }
 

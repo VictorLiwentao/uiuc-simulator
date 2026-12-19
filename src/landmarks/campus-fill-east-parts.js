@@ -432,8 +432,8 @@ export function makeParts(F, kit) {
   });
   // One pass per bucket straight into the final typed arrays (flat face normals for the triangle soup, the same result
   // as computeVertexNormals on non-indexed geometry), instead of a geometry per colour followed by a merge: the merge
-  // copies dominated this module's build time.
-  G.finish = () => {
+  // copies dominated this module's build time. A generator: it pauses between colours and buckets.
+  G.finish = function* () {
     const THREE = kit.THREE;
     const mats = {
       brick: kit.material({ color: '#ffffff', kind: 0, vertexColors: true }),
@@ -459,6 +459,7 @@ export function makeParts(F, kit) {
           for (let q = 0; q < 9; q++) pos[o + q] = T[i + q];
           for (let q = 0; q < 9; q += 3) { nor[o + q] = nx; nor[o + q + 1] = ny; nor[o + q + 2] = nz; if (cl) { cl[o + q] = col.r; cl[o + q + 1] = col.g; cl[o + q + 2] = col.b; } }
         }
+        yield;
       }
       for (const g0 of B.g) {
         if (!g0.attributes.normal) g0.computeVertexNormals();
@@ -473,11 +474,13 @@ export function makeParts(F, kit) {
           else for (let i = 0; i < m; i++) { cl[o + i * 3] = C3.getX(i); cl[o + i * 3 + 1] = C3.getY(i); cl[o + i * 3 + 2] = C3.getZ(i); }
         }
         o += m * 3;
+        yield;
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       if (cl) geo.setAttribute('color', new THREE.BufferAttribute(cl, 3));
       const mesh = new THREE.Mesh(geo, mats[k]); mesh.castShadow = true; mesh.receiveShadow = true; group.add(mesh);
+      yield;
     }
     return group;
   };

@@ -51,7 +51,7 @@ import { makeHall } from './hall-kit.js';
 import { makeParts } from './campus-fill-south-parts.js';
 import { drawDiamond } from './illinois-field.js';
 
-export function build(kit) {
+export function* build(kit) {
   const H = makeHall(kit);
   const { BR, TR, GL, MT, RF } = H;
   const Q = makeParts(kit, H);
@@ -315,6 +315,7 @@ export function build(kit) {
     { const F = N.F, u = N.u + 6.5; H.fbx(TR, LIM, F, u - 2.3, u + 2.3, 0, 0.9, -3.6, -3.15); Q.text(MT, '#2b2f33', F, 'FUNK ACES LIBRARY', u, 0.32, 0.26, -3.6, 0.03); const p = F.P(u, 0, -3.4); kit.collideBox(p[0], p[2], 4.6, 0.5, 0, 0.9); }
     kit.tree(150.5, 0, 486, 6.5, 'orn'); kit.tree(201.5, 0, 512, 6.5, 'orn');
   });
+  yield;
 
   // ================================================================ PLANT SCIENCES LABORATORY AND GREENHOUSE
   safe('PlantSci', () => {
@@ -344,6 +345,7 @@ export function build(kit) {
     // service apron along the west range ends
     Q.walk(322.5, 328.3, 560, 627, C.conc);
   });
+  yield;
 
   // ================================================================ TURNER HALL GREENHOUSE
   safe('TurnerGH', () => {
@@ -364,6 +366,7 @@ export function build(kit) {
     Q.ghRange(-210.85, -179.1, 724.65, 738.45, { eave: 3.1, tall: 0.3 });
     brickBlock(H.rr(-197.6, -192.7, 721.05, 724.65), { floors: [0], top: 3.8, brick: '#8a5a44', ww: 1.0, bay: 3, bands: false, seed: 41 });
   });
+  yield;
 
   // ================================================================ AGRICULTURAL ENGINEERING SCIENCES
   safe('AESB', () => {
@@ -398,6 +401,7 @@ export function build(kit) {
     for (const R of [PAV, A, B, Cc]) kit.collidePoly(R, top);
     for (const [x, z] of [[lx0 + 0.4, lz0 + 1.2], [lx1 - 0.4, lz0 + 1.2], [lx0 + 0.4, lz1 - 1.2], [lx1 - 0.4, lz1 - 1.2]]) kit.collideBox(x, z, 0.6, 0.6, 0, YB2);
   });
+  yield;
 
   // ================================================================ ART ANNEX STUDIO 1 (industrial studio block)
   safe('ArtAnnex', () => {
@@ -453,6 +457,7 @@ export function build(kit) {
     H.bx(MT, '#a3a7a9', 128, 136, 8.9, 11.4, 685, 695);
     H.cyl(MT, '#c4c7c8', 0.35, 0.35, 3.5, 152, 8.9, 685, 10);
   });
+  yield;
 
   // ================================================================ SOYBEAN CYST / NEMATODE RESEARCH BUILDING
   safe('SCN', () => {
@@ -506,6 +511,7 @@ export function build(kit) {
     roofs: [{ r: [-606.9, -559.1, 371.25, 383.45], ax: 'x' }], skip: [[-589, -577, 360, 373]],
     peds: [{ x: -583, z: 371.25, w: 10 }], porticos: [{ x: -583, z: 371.25, w: 4.2 }],
     chim: [[-605.4, 377.35, 17.6], [-560.6, 377.35, 17.6]], seed: 101, trees: [[-598, 363.5, 9, 'oak'], [-568, 363.5, 9, 'oak']] }));
+  yield;
   safe('Clark', () => georgian('w138062541', {
     doors: [[-565.35, 416.85, 10], [-596.05, 417, 5], [-574.75, 390.05, 5], [-574.5, 443.05, 5]],
     roofs: [{ r: [-580.9, -568.6, 390.0, 443.05], ax: 'z' }, { r: [-596.05, -580.9, 410.55, 423.35], ax: 'x' }],
@@ -517,6 +523,7 @@ export function build(kit) {
     roofs: [{ r: [-606.9, -558.3, 447.45, 461.05], ax: 'x' }], skip: [[-589, -576, 440, 449]],
     peds: [{ x: -582.6, z: 447.45, w: 10 }], porticos: [{ x: -582.6, z: 447.45, w: 4.2 }],
     chim: [[-605.4, 454.25, 18.2], [-559.8, 454.0, 18.2]], seed: 107 }));
+  yield;
   safe('Flagg', () => georgian('w138062537', {
     doors: [[-574.6, 514.8, 8], [-604.5, 503.1, 4], [-545.45, 502.9, 4], [-574.6, 496.1, 0]],
     roofs: [{ r: [-604.5, -545.45, 496.15, 509.85], ax: 'x' }], skip: [[-582, -567, 505, 520]],
@@ -528,6 +535,7 @@ export function build(kit) {
     skip: [[-592, -580, 549, 563], [-610, -598, 549, 563]],
     peds: [{ x: -588.35, z: 556, w: 9.6 }, { x: -602.7, z: 556, w: 9.6 }], porticos: [{ x: -588.35, z: 556, w: 4.2 }],
     chim: [[-595.8, 535.2, 16.6], [-595.3, 576.7, 16.6]], seed: 113 }));
+  yield;
   safe('Taft', () => georgian('w138062542', {
     top: 10.0, floors: [0, 3.5, 6.7], pitch: 0.55, brick: '#7a3d2e',
     doors: [[-547.6, 578, 9], [-553.0, 554.7, 4], [-553.0, 601.45, 4]],
@@ -539,6 +547,7 @@ export function build(kit) {
     roofs: [{ r: [-600.15, -555.3, 622.0, 634.7], ax: 'x', type: 'hip', dorm: false }, { r: [-555.3, -542.4, 601.4, 631.3], ax: 'z', type: 'hip', dorm: false }],
     porticos: [{ x: -577.9, z: 634.7, w: 3.6, balcony: false, yb: 3.3, d: 2.0 }], chim: [[-590, 628, 18.8], [-549, 606, 18.8]], seed: 119,
     trees: [[-592, 643, 9, 'oak'], [-563, 643, 9, 'oak']] }));
+  yield;
 
   // ================================================================ IRWIN ACADEMIC SERVICES CENTER (Tudor revival)
   safe('Irwin', () => {
@@ -671,6 +680,7 @@ export function build(kit) {
     for (const [x, z] of [[-412, 389], [-408.5, 389]]) kit.shrub(x, 0, z, 1.0, 1.6, [0.85, 0.98, 0.8]);
     kit.tree(-411, 0, 384, 7.5, 'maple'); kit.tree(-382, 0, 376, 7, 'orn');
   });
+  yield;
 
   // @@R11 BEGIN
 
@@ -833,6 +843,7 @@ export function build(kit) {
     Q.walkAB([-36.6, 518.8], [-34.0, 526], 1.2);
     Q.shrubRow(F, 0.6, 1.5, 0.9, 1.0, 0.8); kit.tree(-50, 0, 520, 11, 'oak'); kit.tree(-27, 0, 503, 10, 'maple');
   });
+  yield;
 
   // ================================================================ TAFT HOUSE (Lorado Taft's 1870s Italianate house, moved to Maryland Drive)
   // Photos (University Archives, the 2021 dedication): cream clapboard, maroon trim, two storeys under low hipped roofs on
@@ -936,6 +947,7 @@ export function build(kit) {
     Q.walkAB([773, 760.6], [773, 755.5], 1.6);
     Q.shrubRow(H.frame(782.2, 762.6, 0, -1), 0.8, 7.5, 1.0, 1.6, 0.8); Q.shrubRow(H.frame(771.6, 762.6, 0, -1), 0.8, 6.5, 1.0, 1.6, 0.8);
   });
+  yield;
 
   // ================================================================ ZETA TAU ALPHA (1404 S Lincoln)
   // Photos (Google image search): a Tudor-chateau house of buff stucco over rough brown-purple stone (the ground-floor
@@ -1025,6 +1037,7 @@ export function build(kit) {
     Q.walkAB([467.9, 780.0], [467.9, 772.5], 2.0);
     Q.shrubRow(H.frame(481.2, 781.7, 0, -1), 0.8, 10.5, 1.0, 1.7, 0.85); Q.shrubRow(H.frame(466.4, 781.7, 0, -1), 0.8, 10.5, 1.0, 1.7, 0.85);
   });
+  yield;
 
   // ================================================================ DELTA UPSILON (312 E Armory)
   // Photos (Google image search, University Archives c1928): Tudor revival in red brick: a steep brick front gable with
@@ -1113,6 +1126,7 @@ export function build(kit) {
     Q.walkAB([-517.2, 102.3], [-526, 102.3], 2.2);
     Q.shrubRow(H.frame(-515.8, 97.1, -1, 0), 0.8, 3.0, 1.0, 1.8, 0.85); Q.shrubRow(H.frame(-515.8, 104.5, -1, 0), 0.5, 7.4, 1.0, 1.8, 0.85);
   });
+  yield;
   // ================================================================ BIELFELDT ATHLETIC ADMINISTRATION BUILDING (1996)
   // Photos (Fighting Illini Athletics, Wikimedia aerials): two tall storeys of red brick between brick piers with
   // white-framed window grids, a limestone belt, a silver curved (quarter-round) metal roof edge running right round,
@@ -1197,6 +1211,7 @@ export function build(kit) {
     H.fq(MT, '#c9c5bb', F, u + 3.2, u + 4.6, 0.3, 1.4, -0.03); for (let y = 0.4; y < 1.35; y += 0.12) H.fq(MT, '#9c988f', F, u + 3.25, u + 4.55, y, y + 0.04, -0.04);
     Q.uniSign(F, u - 5.2, -3.2, ['NATIONAL SOYBEAN', 'RESEARCH CENTER'], { w: 2.8, ch: 0.18 });
   });
+  yield;
 
   // ================================================================ E15 PARKING STRUCTURE (2023)
   // Photos (Walker Consultants, the parking department): red brick piers and a brick parapet framing tall bays of
@@ -1395,6 +1410,7 @@ export function build(kit) {
     const pd = FN.P(u, 0, -4.6); Q.walkAB([pd[0], pd[2]], [pd[0], pd[2] - 7], 5.0);
     Q.shrubRow(FN, 1.5, u - 8.5, 1.0, 1.7, 0.8); Q.shrubRow(FN, u + 8.5, 47, 1.0, 1.7, 0.8);
   });
+  yield;
 
   // ================================================================ ILLINOIS FIELD: grandstand, press box, team building
   // Photos (Fighting Illini Athletics): rows of aluminium bleacher benches on stepped concrete wrapping behind home
@@ -1433,6 +1449,7 @@ export function build(kit) {
     // the playing field itself: diamond, wall, fences, netting, dugouts, foul poles, lights, scoreboard
     diamondGround = drawDiamond(kit, H, Q);
   });
+  yield;
 
   // ================================================================ DEMIRJIAN PARK: soccer stadium building, stands, track grandstand, scoreboard
   // Photos (Fighting Illini Athletics, the architects' aerials): a long spine under the stands with orange-brown brick
@@ -1580,11 +1597,13 @@ export function build(kit) {
       kit.tree(777, 0, 846, 9, 'elm'); kit.tree(803, 0, 847, 7.5, 'orn');
     }
   });
+  yield;
   // @@R11 END
 
-  const group = H.finish({ roofKind: 6 });
+  const group = yield* H.finishSteps({ roofKind: 6 });
+  yield;
   if (diamondGround) group.add(diamondGround);
-  const ghTris = Q.finishGH(group);
+  const ghTris = yield* Q.finishGH(group);
   group.userData.tris = (group.userData.tris || 0) + ghTris;
   return { object: group };
 }

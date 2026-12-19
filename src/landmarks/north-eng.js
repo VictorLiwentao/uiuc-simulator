@@ -34,7 +34,7 @@
 // Sides that no photo shows are continued in the same language.
 export const meta = { name: 'CSL, CEE, Campbell Hall and Uni High', osm: ['w138519996', 'w477622561', 'w259492705', 'w138519992', 'w138520030', 'w138520022'] };
 
-export function build(kit) {
+export function* build(kit) {
   const { THREE } = kit;
   const V3 = THREE.Vector3, V2 = THREE.Vector2;
 
@@ -209,6 +209,7 @@ export function build(kit) {
 
   // ======================================================================== Coordinated Science Laboratory
   site(37.8, -838.4, 0.005);
+  yield;
   {
     const X0 = -14.5, X1 = 14.5, Z0 = -38.45, Z1 = 38.45, EV = 15.0, RG = 20.3, CB = 14.4, OV = 0.45;
     const BR = '#6c4538', BLt = '#7a5144', RV = '#522d24', PC = '#d2cec3', WH = '#e8e6e0', FR = '#2c3134', MUL = '#a3abae', RFC = '#4f7f6c', SOF = '#d4d1c9';
@@ -318,6 +319,7 @@ export function build(kit) {
     colBox(X0 - 1.3, X0, -6.5, 6.5, 15); colBox(X1, X1 + 1.3, -6.5, 6.5, 15);
     colBox(-5, 5, Z1, Z1 + 0.5, 15); colBox(-5, 5, Z0 - 0.5, Z0, 15);
   }
+  yield;
 
   // ======================================================================== Civil and Environmental Engineering Building
   site(91, -818, 0.009);
@@ -480,6 +482,7 @@ export function build(kit) {
     hedge(XB + 1.0, -17.5, XB + 1.0, -6.5, 0.9); hedge(XB + 1.0, 7.0, XB + 1.0, 11.5, 0.9);
     bikeRack(4, ZS + 6.5, 7, 0);
   }
+  yield;
 
   // ======================================================================== North Campus Chiller Plant
   site(83.6, -860.4, 0);
@@ -523,6 +526,7 @@ export function build(kit) {
 
   // ======================================================================== Campbell Hall (Illinois Public Media)
   site(311.6, -861, 0.0045);
+  yield;
   {
     const BRC = '#8e553e', BR2 = '#7c4530', STN = '#d6ccb3', RFC = '#80878a', SOF = '#e5e2db', FRC = '#3a3632', WMU = '#e9e8e2', TEAL = '#2f8582', FAS = '#d9d6cf';
     const XW = -27.3, XE2 = 27.3, ZN = -21.4, ZS = 21.1, EAV = 8.6, OV = 0.9, TOPR = 14.6;
@@ -638,6 +642,7 @@ export function build(kit) {
     }
     dish(19, 37, 7.0, 0.15, 0.7); dish(13.5, 29.5, 4.2, -0.1, 0.75); dish(17, 46.5, 3.4, 0.25, 0.65);
   }
+  yield;
 
   // ======================================================================== University Laboratory High School
   site(165.5, -640, 0.012);
@@ -696,7 +701,7 @@ export function build(kit) {
       if (sp.door !== undefined) doorUH(fr, sp.door);
     }
     const FR = []; for (let i = 0; i < R.length; i++) FR.push(edgeFr(R[i], R[(i + 1) % R.length]));
-    for (let i = 0; i < R.length; i++) face(FR[i], FR[i].L, SP[i]);
+    for (let i = 0; i < R.length; i++) { face(FR[i], FR[i].L, SP[i]); yield; }
     // flat roofs of the bays, gutters behind the balustrades
     bx(SM, -8.0, 7.95, TOP - 0.12, TOP + 0.01, -27.6, 27.65, '#77736b');
     for (const [x0, x1, z0, z1] of [[7.9, 10.4, -23.4, -13.75], [7.9, 10.45, 13.8, 22.85], [-10.9, -7.95, 16.0, 22.9], [-11.4, -7.95, -21.8, -14.65]]) bx(SM, x0, x1, BT - 0.14, BT + 0.01, z0, z1, '#77736b');
@@ -721,6 +726,7 @@ export function build(kit) {
       if (south) { lathe(ST, [[0.32, 0], [0.3, 0.5], [0.22, 0.95], [0.18, 1.15], [0.001, 1.2]], p[0], ya + 0.75, p[2], 8, SC); ball(ST, p[0], ya + 2.08, p[2], 0.15, SC); }
       else lathe(ST, [[0.22, 0], [0.16, 0.5], [0.24, 0.65], [0.08, 1.3], [0.001, 1.5]], p[0], ya + 0.75, p[2], 6, TRIM);
     }
+    yield;
     // copper cupola on the ridge
     {
       const cz = -1.8;
@@ -737,6 +743,7 @@ export function build(kit) {
       cyl(SM, 0.04, 1.0, 3.0, 0, 22.78, cz, 8, COP);
       cyl(SM, 0.02, 0.05, 0.9, 0, 25.6, cz, 5, COPd); ball(SM, 0, 25.75, cz, 0.09, COPd);
     }
+    yield;
     // ---- west entrance: porch of paired columns, pierced parapet with urns, oriel, sculpture group, small gable
     {
       const fr = FR[18], c = EC;
@@ -815,6 +822,7 @@ export function build(kit) {
       // urns on pedestals flanking the walk
       for (const s of [-1, 1]) { const p = fr.P(c + s * 2.6, 0, 7.2); bx(ST, p[0] - 0.42, p[0] + 0.42, -0.2, 1.05, p[2] - 0.42, p[2] + 0.42, TRIM); bx(ST, p[0] - 0.5, p[0] + 0.5, 1.05, 1.18, p[2] - 0.5, p[2] + 0.5, TRIM); urn(ST, [p[0], 1.18, p[2]], 1.25, TRIM); colBox(p[0] - 0.45, p[0] + 0.45, p[2] - 0.45, p[2] + 0.45, 2); }
     }
+    yield;
     // ---- south porch under the rectangular bay
     {
       bx(ST, -2.85, 3.3, 4.25, 4.62, 27.65, 30.75, TRIM); bx(ST, -2.95, 3.4, 4.6, 4.8, 27.65, 30.85, TRIM);
@@ -825,6 +833,7 @@ export function build(kit) {
       const f = frame(-2.75, 27.65, 0, 1); wall(ST, f, 0, 5.95, -0.3, 4.3, [], 0, WALLc); doorUH(f, 2.95, 1.9);
       bx(ST, -2.75, 3.2, -0.3, 0.32, 27.65, 30.65, PLc); bx(ST, -1.6, 2.1, -0.3, 0.16, 30.65, 31.25, PLc);
     }
+    yield;
     // collisions and surroundings: shrubs, conifers, bollards with chains along Mathews, the school sign
     { const f = kit.footprint('w138519992'); if (f) kit.collidePoly(f.outer, 14); }
     for (let z = -6.5 + 1.2; z < 15; z += 1.15) shrub(-9.0, z, 0.85, 1.0, [0.86, 0.95, 0.86]);
@@ -839,6 +848,7 @@ export function build(kit) {
     { const x = -19, z = 29.5; for (const dz of [-0.85, 0.85]) bx(SM, x - 0.05, x + 0.05, 0, 1.6, z + dz - 0.05, z + dz + 0.05, '#1c1d1f'); bx(SM, x - 0.06, x + 0.06, 0.55, 1.55, z - 0.95, z + 0.95, '#1b1d20'); bx(SM, x - 0.07, x + 0.07, 1.4, 1.55, z - 0.95, z + 0.95, '#1d3f7a'); }
     bikeRack(11.5, 4.5, 6, Math.PI / 2);
   }
+  yield;
 
   // ======================================================================== Uni High Gymnasium
   site(211.8, -655.7, 0.008);
@@ -922,12 +932,13 @@ export function build(kit) {
     return M.g;
   };
   const group = new THREE.Group();
+  yield;
   group.add(
-    kit.merge(fin(BK), kit.material({ color: '#ffffff', kind: 0, vertexColors: true })),
-    kit.merge(fin(ST), kit.material({ color: '#ffffff', kind: 1, vertexColors: true })),
-    kit.merge(fin(SM), kit.material({ color: '#ffffff', kind: 2, rough: 0.72, metal: 0.05, vertexColors: true })),
-    kit.merge(fin(GL), kit.material({ color: '#1d262b', kind: 4 })),
-    kit.merge(fin(RF), kit.material({ color: '#ffffff', kind: 6, vertexColors: true })),
+    yield* kit.mergeSteps(fin(BK), kit.material({ color: '#ffffff', kind: 0, vertexColors: true })),
+    yield* kit.mergeSteps(fin(ST), kit.material({ color: '#ffffff', kind: 1, vertexColors: true })),
+    yield* kit.mergeSteps(fin(SM), kit.material({ color: '#ffffff', kind: 2, rough: 0.72, metal: 0.05, vertexColors: true })),
+    yield* kit.mergeSteps(fin(GL), kit.material({ color: '#1d262b', kind: 4 })),
+    yield* kit.mergeSteps(fin(RF), kit.material({ color: '#ffffff', kind: 6, vertexColors: true })),
   );
   return { object: group };
 }

@@ -16,12 +16,15 @@ export const meta = {
   flyover: { r: 70, h: 30, y: 8, a0: 0.6, center: [620, -70] },
 };
 
-export function build(kit) {
+export function* build(kit) {
   const F = makeFacadeKit(kit);
   const { P } = F;
+  yield;
   alumni(F, P, kit);
-  mckinley(F, P);
-  return { object: F.finish() };
+  yield;
+  yield* mckinley(F, P);
+  yield;
+  return { object: yield* F.finishSteps() };
 }
 
 const uAt = (fr, x, z) => (x - fr.px) * fr.d[0] + (z - fr.pz) * fr.d[2];
@@ -124,7 +127,7 @@ function alumni(F, P, kit) {
 }
 
 // ================================================================================== McKinley Health Center
-function mckinley(F, P) {
+function* mckinley(F, P) {
   F.site(625, 511, 0.012);
   const BR = P('brick', '#8b4232'), LS = P('stone', '#d9cfbb'), WT = P('stone', '#f3f1ec'), SL = P('roof', '#585d63');
   const MEM = P('roof', '#7b7d7c'), DK = P('stone', '#2b2e31');
@@ -134,7 +137,7 @@ function mckinley(F, P) {
   const rows = (top) => ROWS.filter(([, y1]) => y1 < top - 0.4).map(([y0, y1]) => ({ y0, y1, w: 1.2, o: opt }));
   const ring = F.fp('w126563307');
   const kind = (mx, mz) => (mx > 19.5 && mz > -14.5 && mz < 4.2 ? 'entry' : mx > -4.5 && mx < 4.6 && mz < -12.1 ? 'ne' : (mx < -4.4 && mz < 7.2 && mz > -12.2) || mx < -21 ? 'flat' : 'main');
-  F.ringWalls(ring, (fr, i, a, b) => {
+  yield* F.ringWallsSteps(ring, (fr, i, a, b) => {
     const L = fr.L, k = kind((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
     const top = k === 'entry' ? 4.6 : k === 'ne' ? 8.0 : E;
     if (k === 'entry') {
@@ -152,6 +155,7 @@ function mckinley(F, P) {
     if (k === 'main') { F.fbox(WT, fr, -0.1, L + 0.1, E - 0.55, E, -0.35, 0.02); F.fbox(WT, fr, -0.05, L + 0.05, 4.1, 4.3, -0.06, 0.02); }
     else F.fbox(LS, fr, -0.06, L + 0.06, top - 0.5, top - 0.35, -0.08, 0.02);
   });
+  yield;
   // faces of the east wing and connector above the two-storey north-east block
   for (const [fr, L] of [[F.frame(4.7, -20.64, -1, 0), 8.5], [F.frame(4.7, -12.12, 0, -1), 9.05]]) {
     F.punch(BR, fr, 0, L, 8.0, E, { bay: 3.2, rows: rows(E).filter(r => r.y0 > 8), margin: 0.4 });

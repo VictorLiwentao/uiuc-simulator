@@ -12,11 +12,12 @@
 export const meta = { name: 'Florida Avenue and Pennsylvania Avenue Residence Halls', osm: ['w207368328', 'w207368329', 'w227830853', 'w151319700', 'w151319697', 'w151319706', 'w151319705', 'w151319707'] };
 import { makeHall } from './hall-kit.js';
 
-export function build(kit) {
+export function* build(kit) {
   const H = makeHall(kit);
   const { BR, TR, GL, MT, RF } = H;
   const C = { green: '#55665e', greenD: '#46554e', fin: '#e4e6e3', frame: '#eef0ee', brick: '#7c3c2d', brickP: '#7a4030', cope: '#d9dbd8', glass: '#1d262b', conc: '#c3bdb2', ac: '#dcdcd6', slate: '#62676a', white: '#efeee9' };
   const rnd = H.mkRnd(29);
+  yield;
 
   // the fin curtain wall on face F between u0 and u1: rows of [sill, head] window bands over green spandrels from y0 to
   // the top of the last row, then a green crown up to yt (with slots if 'slots'); fins every bay
@@ -74,7 +75,9 @@ export function build(kit) {
     for (const s of [-1, 1]) H.cyl(MT, '#2c2e30', 0.06, 0.06, 4, (x0 + x1) / 2 + s * 14, YT + 0.1, (z0 + z1) / 2, 6);
   }
   tower({ x0: 464.3, x1: 502.8, z0: 920.0, z1: 940.7, ex0: 461.5, ex1: 506.0, ez0E: 923.0, ez1E: 936.9, ez0W: 923.7, ez1W: 938.3 });   // Oglesby
+  yield;
   tower({ x0: 563.6, x1: 601.8, z0: 918.2, z1: 938.2, ex0: 560.9, ex1: 605.4, ez0E: 921.3, ez1E: 935.0, ez0W: 921.9, ez1W: 935.6 });   // Trelease
+  yield;
 
   // ================================================================ FAR dining building (2 storeys, hipped roofs)
   {
@@ -112,8 +115,10 @@ export function build(kit) {
     H.rtu((x0 + x1) / 2 - 8, (z0 + z1) / 2, 2.5, 2, YT + 0.1, 1.1); H.rtu((x0 + x1) / 2 + 9, (z0 + z1) / 2, 2.5, 2, YT + 0.1, 1.1);
   }
   parHall(503.6, 557.7, 772.0, 790.4, 'Carr Hall');
+  yield;
   parHall(603.3, 657.2, 771.4, 789.5, 'Blaisdell Hall');
   parHall(504.4, 558.4, 835.1, 852.9, 'Babcock Hall');
+  yield;
   parHall(603.2, 657.5, 833.9, 852.1, 'Saunders Hall');
   {
     const ring = [[554.6, 831.9], [554, 793.3], [606.6, 792.5], [607.2, 831.2], [592.4, 831.4], [592.5, 841.9], [585.7, 842], [585.6, 837.7], [568.9, 838], [568.8, 831.7]];
@@ -123,5 +128,5 @@ export function build(kit) {
     H.bx(MT, C.cope, 571.7, 588.3, 10.6, 10.85, 799.7, 815.3);
   }
 
-  return { object: H.finish({ roofKind: 6 }) };
+  return { object: yield* H.finishSteps({ roofKind: 6 }) };
 }

@@ -99,28 +99,33 @@ const HERO = ['w275860063', 'w139208786', 'w139208787', 'r8508316', 'w284332673'
 
 export const meta = { name: 'Downtown Champaign from Main Street to University Avenue', osm: [...Object.keys(FAB), ...HERO], detail: false };
 
-export function build(kit) {
+export function* build(kit) {
   const { THREE } = kit;
   const group = new THREE.Group(); group.name = 'downtown-south';
   const env = makeEnv(kit);
+  yield;
   // one set of buckets for everything: the loader cuts big meshes into 240 m cells, so every extra bucket costs a draw
   // call per cell
   const fab = makeFabric(kit, env), hero = fab;
+  yield;
   const recOf = (id) => { const B = env.byId.get(id); return B ? { id, r: B.r, h: B.h } : null; };
   const tops = new Map();
   for (const [id, sp] of Object.entries(FAB)) {
     const rec = recOf(id); if (!rec) continue;
+    yield;
     try {
       if (sp.t === 'modern') tops.set(id, fab.modern(rec, sp).H);
       else if (sp.t === 'house') { fab.house(rec, sp); tops.set(id, (sp.h ?? 5.6) + 2); }
       else tops.set(id, fab.block(rec, sp).H);
     } catch (e) { console.warn('downtown-south: building failed', id, e); }
   }
-  for (const [id, h] of landmarks(hero, kit, env, fab)) tops.set(id, h);
-  try { streets(kit, env, hero, group); } catch (e) { console.warn('downtown-south: streets failed', e); }
+  for (const [id, h] of yield* landmarks(hero, kit, env, fab)) tops.set(id, h);
+  try { yield* streets(kit, env, hero, group); } catch (e) { console.warn('downtown-south: streets failed', e); }
+  yield;
   // collision: the footprint blockers carry the map height; reset them to the drawn height
-  for (const [id, h] of tops) { const rec = recOf(id); if (!rec) continue; kit.uncollideFootprint(id); kit.collidePoly(rec.r, h); }
-  const g1 = fab.finish(); g1.name = 'dts-buildings'; group.add(g1);
+  for (const [id, h] of tops) { const rec = recOf(id); if (!rec) continue; kit.uncollideFootprint(id); kit.collidePoly(rec.r, h); yield; }
+  yield;
+  const g1 = yield* fab.finish(); g1.name = 'dts-buildings'; group.add(g1);
   return { object: group };
 }
 
@@ -1003,20 +1008,28 @@ function station(fab, kit, env) {
 }
 
 // ---------------------------------------------------------------- all landmarks; returns drawn heights for collision
-function landmarks(fab, kit, env, gen) {
+function* landmarks(fab, kit, env, gen) {
   // the block-built heroes go in the generic fabric's buckets (they are made by the parts file's block/modern builders)
   const tops = new Map();
   const run = (name, fn) => { try { fn(); } catch (e) { console.warn('downtown-south: landmark failed', name, e); } };
   const rec = (id) => { const B = env.byId.get(id); return B ? { id, r: B.r, h: B.h } : null; };
   run('virginia', () => virginia(fab, kit));
+  yield;
   run('terminal', () => terminal(fab, kit, env));
+  yield;
   run('city', () => cityBuilding(fab, kit, env));
+  yield;
   run('fnb', () => firstNational(fab, kit, env));
+  yield;
   run('emmanuel', () => emmanuel(fab, kit, env));
+  yield;
   run('station', () => station(fab, kit, env));
+  yield;
   // block-based heroes
   run('inman', () => { const r = rec('r8508316'); if (r) tops.set(r.id, gen.block(r, { h: 24.6, gh: 4.4, floors: 6, flatFrom: 1, brick: '#cdb57e', trim: '#e3d9c0', cornice: 'stone', win: 'pair', pitch: 3.1, sideWin: true, bands: true, sign: ['#7e1e2a'], awn: [AW.black], awnP: 1, stripe: '#f2f2f2', frame: '#efe9da', shop: '#8e2a2e', bulk: '#8e2a2e', groundP: '#c7ae76' }).H); });
+  yield;
   run('lincoln', () => { const r = rec('w546428378'); if (r) tops.set(r.id, gen.block(r, { h: 21.5, gh: 4.6, floors: 4, brick: '#87412f', trim: '#b8705c', cornice: 'metal', metal: '#3e8a73', win: 'pair', win2: 'chicago', pitch: 5.4, groundP: '#9b5a48', beltP: '#a8604c', sign: ['#2a2a2a'], frame: '#2f4f3f', shop: '#2a2a2a', sideWin: true }).H); });
+  yield;
   run('hyatt', () => {
     const r = rec('w144003022'); if (!r) return;
     tops.set(r.id, gen.block(r, { h: 34.5, gh: 5.2, floors: 9, flatFrom: 1, brick: '#8a4a38', trim: '#d9c9a8', cornice: 'stone', win: 'pair', pitch: 3.4, surround: '#d9c9a8', sideWin: true, sign: ['#3a3f46'], frame: '#d9c9a8', shop: '#3a3f46', unit: 9 }).H);
@@ -1031,8 +1044,11 @@ function landmarks(fab, kit, env, gen) {
     F.flatPoly(gen.C.roof, F.wind(rect(x0, x1, z0, z1)), 36.2);
     kit.collidePoly(rect(x0, x1, z0, z1), 36.2);
   });
+  yield;
   run('css', () => { const r = rec('w613815106'); if (r) tops.set(r.id, gen.block(r, { h: 21.5, gh: 4.5, floors: 4, brick: '#8e4433', trim: '#d2cab8', cornice: 'stone', win: 'flat', pitch: 2.5, groundP: '#bdb5a6', bands: true, sideWin: true, sign: ['#c8202a'], letter: '#ffffff', awn: [AW.black], awnP: 1, stripe: '#c8202a', frame: '#2a2a2a', shop: '#2a2a2a' }).H); });
+  yield;
   run('christie', () => { const r = rec('w585465887'); if (r) tops.set(r.id, gen.modern(r, { h: 16.6, wall: '#8c4b38', band: '#d9d1c1', mull: '#30353a', ribbon: 1, floors: 3, sign: '#2c4a6a' }).H); });
+  yield;
   return tops;
 }
 
@@ -1047,7 +1063,7 @@ const CORE = [
   [[-1385.5, -1192], [-1150, -1116], [-1138, -1101], [-1171, -993], [-1385.5, -994]],
   [[-1385.5, -986], [-1172, -986], [-1162, -962], [-1182, -904], [-1262, -880], [-1385.5, -876]],
 ];
-function streets(kit, env, hero, group) {
+function* streets(kit, env, hero, group) {
   const { THREE } = kit, F = hero.F, P = F.P, W = env.W, S = W.street;
   const R = rnd('dts-streets'), t0 = performance.now();
   const localR = new Set(env.segs.map(sg => sg[6]));
@@ -1083,10 +1099,12 @@ function streets(kit, env, hero, group) {
 
   // ---------------------------------------------------------------- 1. core hardscape (alleys and yards), under everything
   const grass = W.areas.filter(([c]) => c === 'grass').map(([, f]) => { const r = []; for (let i = 0; i < f.length; i += 2) r.push([f[i] / 10, f[i + 1] / 10]); return r; });
+  yield;
   for (const ring of CORE) {
     const holes = grass.filter(g => g.every(([x, z]) => env.pip(x, z, ring)));
     flat(ring, GROUND.under - GROUND.step, '#5b5a57', holes, 9);   // 12 mm under the sidewalks
   }
+  yield;
 
   // ---------------------------------------------------------------- 2. sidewalks out to the building line along every street
   // (beyond StreetLife's kerb and parking lane; up to the wall when one stands within 10 m, else a 3.2 m walk)
@@ -1095,6 +1113,7 @@ function streets(kit, env, hero, group) {
   const at = (L, s) => { let k = 0; while (k < L.p.length - 2 && L.cum[k + 1] < s) k++; const seg = (L.cum[k + 1] - L.cum[k]) || 1e-6, t = Math.max(0, Math.min(1, (s - L.cum[k]) / seg)); const tx = (L.p[k + 1][0] - L.p[k][0]) / seg, tz = (L.p[k + 1][1] - L.p[k][1]) / seg; return { x: L.p[k][0] + (L.p[k + 1][0] - L.p[k][0]) * t, z: L.p[k][1] + (L.p[k + 1][1] - L.p[k][1]) * t, tx, tz }; };
   const kerbs = [];   // [x, z, nx, nz, off (kerb back from the centre), ri, s, park]
   for (let i = 0; S && i < S.curbs.length; i += 5) {
+    if ((i / 5) % 512 === 511) yield;
     const ri = S.curbs[i], side = S.curbs[i + 1], s0 = S.curbs[i + 2] / 10, s1 = S.curbs[i + 3] / 10, park = S.curbs[i + 4];
     if (W.roads[ri][0] > 1) continue;
     const L = line(ri), o = (park ? L.hw + 2.4 : L.hw) + 0.17;
@@ -1104,6 +1123,7 @@ function streets(kit, env, hero, group) {
       kerbs.push([x, z, nx, nz, o, ri, s, park, a.tx * side, a.tz * side]);
     }
   }
+  yield;
   const depthAt = (x, z, nx, nz) => {
     for (let d = 0.25; d <= 10; d += 0.25) {
       const px = x + nx * d, pz = z + nz * d;
@@ -1113,15 +1133,17 @@ function streets(kit, env, hero, group) {
     return 3.2;
   };
   {
-    let prev = null;
+    let prev = null, n = 0;
     for (const k of kerbs) {
       const [x, z, nx, nz, , ri, s] = k, d = Math.min(10, depthAt(x, z, nx, nz));
       if (prev && prev.ri === ri && Math.abs(prev.s - s) < 1.6 && prev.nx * nx + prev.nz * nz > 0.9 && d > 0.4 && prev.d > 0.4) {
         quadG([prev.x, prev.z], [x, z], [x + nx * d, z + nz * d], [prev.x + prev.nx * prev.d, prev.z + prev.nz * prev.d], GROUND.under, '#b2ada3', 12);   // under every ribbon: drives, parking rows and shop aprons cross it
       }
       prev = { x, z, nx, nz, d, ri, s };
+      if (++n % 64 === 0) yield;
     }
   }
+  yield;
 
   // ---------------------------------------------------------------- 3. street trees in iron grates along the kerbs
   const nearDoor = (x, z, r) => env.near(doors, x, z, r);
@@ -1132,9 +1154,11 @@ function streets(kit, env, hero, group) {
     if (!mine(x, z)) continue;
     if (env.roadDist(x, z, 0, 1) < 4.5 && env.roadDist(x, z, 0, 1) > 0.3 && env.bldDist(x, z, 3) > 1.2) grate(x, z, 0);
   }
+  yield;
   {
-    let last = null;
+    let last = null, n = 0;
     for (const k of kerbs) {
+      if (++n % 64 === 0) yield;
       const [kx, kz, nx, nz, , ri, s, , tx, tz] = k;
       if (last && last.ri === ri && Math.abs(s - last.s) < 9.5) continue;
       const x = kx + nx * 1.05, z = kz + nz * 1.05;
@@ -1149,6 +1173,7 @@ function streets(kit, env, hero, group) {
       taken.push([x, z]); nT++; last = { ri, s };
     }
   }
+  yield;
 
   // ---------------------------------------------------------------- 4. surface lots: stalls, wheel stops, cars, lights, pay stations, signs
   const lots = W.areas.filter(([c]) => c === 'parking').map(([, f]) => { const r = []; for (let i = 0; i < f.length; i += 2) r.push([f[i] / 10, f[i + 1] / 10]); return r; }).filter(r => r.some(([x, z]) => mine(x, z)));
@@ -1157,10 +1182,11 @@ function streets(kit, env, hero, group) {
   // a concrete wheel stop: top and the two long faces (6 triangles)
   const SP = P('stone', '#b0aba0');
   const wheelStop = (x, z, nx, nz) => { const tx = -nz, tz = nx, p = (s, t, y) => [x + nx * s + tx * t, y, z + nz * s + tz * t]; F.quad(SP, p(-0.075, -0.85, 0.12), p(0.075, -0.85, 0.12), p(0.075, 0.85, 0.12), p(-0.075, 0.85, 0.12), [0, 1, 0]); F.quad(SP, p(0.075, -0.85, 0), p(0.075, 0.85, 0), p(0.075, 0.85, 0.12), p(0.075, -0.85, 0.12), [nx, 0, nz]); F.quad(SP, p(-0.075, 0.85, 0), p(-0.075, -0.85, 0), p(-0.075, -0.85, 0.12), p(-0.075, 0.85, 0.12), [-nx, 0, -nz]); };
-  W.roads.forEach(([cls, wdm, fl], ri) => {
-    if (cls !== 2 || wdm < 50 || !localR.has(ri)) return;
+  for (const [ri, [cls, wdm, fl]] of W.roads.entries()) {
+    if (cls !== 2 || wdm < 50 || !localR.has(ri)) continue;
     const L = line(ri), hw = L.hw, total = L.cum[L.cum.length - 1];
-    if (!L.p.some(([x, z]) => mine(x, z))) return;
+    if (!L.p.some(([x, z]) => mine(x, z))) continue;
+    yield;
     for (const side of [1, -1]) {
       let run = 0; const stops = R() < 0.55, grp = nGrp++;   // about half the lots have wheel stops
       for (let s = 1.6; s < total - 1.6; s += 2.75) {
@@ -1180,7 +1206,7 @@ function streets(kit, env, hero, group) {
         if (run % 11 === 5) lights.push([a.x + nx * (hw + 5.65), a.z + nz * (hw + 5.65)]);
       }
     }
-  });
+  }
   // ~100 cars for the phone triangle budget (each car is ~450 triangles): some rows busy, some nearly empty
   {
     const w = []; for (let g = 0; g < nGrp; g++) { const r = R(); w.push(0.08 + r * r); }
@@ -1188,8 +1214,10 @@ function streets(kit, env, hero, group) {
     const k = 96 / Math.max(1e-6, sum);
     for (const st of stalls) if (R() < Math.min(0.85, w[st.grp] * k) && cars.length < 100) { const { x, y, z, ang } = st; cars.push({ x, y, z, ang }); }
   }
+  yield;
   const pc = parkedCarsSafe(kit, cars);
   if (pc) group.add(pc.mesh);
+  yield;
   // lot lights: tall poles with shoebox heads on a concrete base
   for (const [x, z] of lights) {
     if (!clear(x, z, 2) || env.roadDist(x, z, 0, 2) < 0.4 || env.bldAt(x, z)) continue;
@@ -1199,10 +1227,12 @@ function streets(kit, env, hero, group) {
     hero.glowBox('#fff1cf', kit.box(0.7, 0.03, 0.32, x, 8.83, z));
     kit.collideCircle(x, z, 0.36, 9); taken.push([x, z]);
   }
+  yield;
   // pay stations and PUBLIC PARKING signs where a lot aisle meets a street
   const signs = [];
-  W.roads.forEach(([cls, wdm], ri) => {
-    if (cls !== 2 || !localR.has(ri)) return;
+  for (const [ri, [cls, wdm]] of W.roads.entries()) {
+    if (cls !== 2 || !localR.has(ri)) continue;
+    yield;
     const L = line(ri);
     for (const end of [0, L.p.length - 1]) {
       const [x, z] = L.p[end]; if (!mine(x, z)) continue;
@@ -1230,13 +1260,14 @@ function streets(kit, env, hero, group) {
         break;
       }
     }
-  });
+  }
 
   // ---------------------------------------------------------------- 5. places: Virginia plaza, the alley lights, terminal plaza, benches, planters, dumpsters
   // Virginia Theatre: red-brick pavers, five black ball-top bollards, a round concrete planter
   flat(rect(-1583, -1540.5, -1093.2, -1086.6), 0.085, '#9c4e3c');   // over the crossing ribbons (0.07)
   for (let k = 0; k < 6; k++) { const x = -1547 - k * 3.6; bollard(F, P, x, -1092.4); kit.collideCircle(x, -1092.4, 0.15, 1.0); }
   planter(F, P, kit, -1577.5, -1091.2, 0.9);
+  yield;
   // the Neil-Walnut alley (Blind Pig beer garden): brick floor, string lights, bistro tables
   {
     const path = [[-1386, -1116.8], [-1338.6, -1102.3], [-1355, -1052]];
@@ -1266,6 +1297,7 @@ function streets(kit, env, hero, group) {
       }
     }
   }
+  yield;
   // Illinois Terminal plaza (north-east corner): brick pavers, the maroon pylon sign, three flagpoles, benches, planters
   {
     flat([[-1171, -969.5], [-1160.5, -966.0], [-1157, -976], [-1167.5, -983]], 0.085, '#9c4e3c');
@@ -1284,6 +1316,7 @@ function streets(kit, env, hero, group) {
     for (let k = 0; k < 3; k++) { const x = -1159.5 + k * 1.3 * 0.3, z = -970 - k * 1.3; F.cyl(P('stone', '#dcdcd8'), 0.06, 0.09, 10.5, x, 0, z, 6); F.sphere(P('stone', '#c9a24a'), 0.12, x, 10.55, z, 6, 4); kit.collideCircle(x, z, 0.12, 10); flag(F, P, x, z, 10.2, k); }
     benchAt(F, P, kit, -1167.8, -979.0, 0.3 + Math.PI / 2); planter(F, P, kit, -1170.5, -972.3, 1.1);
   }
+  yield;
   // benches and planters on the busy corners (where clear)
   for (const [x, z, a] of [[-1290.0, -983.6, 0], [-1312.5, -983.7, 0], [-1408.6, -1135.2, -Math.PI / 2], [-1237.4, -1061.0, -1.27], [-1297.6, -1081.7, 1.87]]) {
     if (!clear(x, z, 1.4) || env.bldDist(x, z, 3) < 0.5 || env.roadDist(x, z, 0, 2) < 0.6) continue;
@@ -1293,6 +1326,7 @@ function streets(kit, env, hero, group) {
     if (!clear(x, z, r + 0.8) || env.bldDist(x, z, 3) < 0.4 || env.roadDist(x, z, 0, 2) < 0.5) continue;
     planter(F, P, kit, x, z, r); taken.push([x, z]);
   }
+  yield;
   // dumpsters against back walls along the alleys
   {
     let nD = 0;
@@ -1313,12 +1347,14 @@ function streets(kit, env, hero, group) {
       }
     });
   }
+  yield;
   // decals: one mesh, no shadow
   // the game's road mesh is pulled forward (polygonOffset -2/-4); match it so height alone decides which decal shows
   // (a key of our own gets a material instance of our own from the cache)
   const dm = kit.material({ color: '#ffffff', kind: 2, rough: 0.92, vertexColors: true, side: THREE.DoubleSide, decal: 'dts' });
   dm.polygonOffset = true; dm.polygonOffsetFactor = -2; dm.polygonOffsetUnits = -4;
-  if (deco.length) { const m = kit.merge(deco, dm, { shadow: false }); m.castShadow = false; m.name = 'dts-ground'; group.add(m); }
+  yield;
+  if (deco.length) { const m = yield* kit.mergeSteps(deco, dm, { shadow: false }); m.castShadow = false; m.name = 'dts-ground'; group.add(m); }
   group.userData.stats = { trees: nT, stalls: stalls.length, cars: cars.length, lights: lights.length, signs: signs.length, ms: Math.round(performance.now() - t0) };
 }
 function parkedCarsSafe(kit, spots) { try { return parkedCars(kit, spots, { seed: 12 }); } catch (e) { console.warn('downtown-south: cars failed', e); return null; } }

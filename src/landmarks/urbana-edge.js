@@ -30,9 +30,11 @@ const IDS = [
 ];
 export const meta = { name: 'Urbana edge: houses, apartments and University Avenue shops', osm: IDS };
 
-export function build(kit) {
+export function* build(kit) {
   const F = makeFacadeKit(kit);
+  yield;
   const G = makeParts(F, kit);
+  yield;
   const C = G.C, P = F.P;
   const K = {
     stucco: P('stone', '#efe9dc'), stuccoCr: P('stone', '#e4d8bd'), redTrim: P('stone', '#7d2a22'),
@@ -57,8 +59,11 @@ export function build(kit) {
   const H = makeHelpers(F, G, C, K, kit);
   const run = (name, fn) => { try { fn(); } catch (e) { console.error('urbana-edge:', name, e); } };
   const ctx = { F, G, C, K, kit, H, cars };
-  for (const [name, fn] of Object.entries(BUILD)) run(name, () => fn(ctx));
-  const group = F.finish();
+  yield;
+  for (const [name, fn] of Object.entries(BUILD)) { run(name, () => fn(ctx)); yield; }
+  yield;
+  const group = yield* F.finishSteps();
+  yield;
   const pc = parkedCars(kit, cars, { seed: 41, collide: true });
   if (pc) group.add(pc.mesh);
   return { object: group };

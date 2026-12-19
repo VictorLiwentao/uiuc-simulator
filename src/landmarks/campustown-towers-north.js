@@ -51,12 +51,15 @@ import { makeHall } from './hall-kit.js';
 import { makeTowerParts } from './campustown-towers-north-parts.js';
 import { parkedCars } from './car-kit.js';
 
-export function build(kit) {
+export function* build(kit) {
   const { THREE } = kit;
   const H = makeHall(kit);
+  yield;
   const { BR, TR, GL, MT, RF } = H;
   const H2 = makeHall(kit);   // only its roof bucket is used, as lap siding (finish with roofKind 3): one more draw call
+  yield;
   const T = makeTowerParts(kit, H);
+  yield;
   const { C } = T;
   const rnd = H.mkRnd(4021);
   const built = new Set();
@@ -436,11 +439,13 @@ export function build(kit) {
     lobby: (e, um, ctx) => facing(e, 'S') && ctx.u0 <= ctx.L / 2 && ctx.u1 > ctx.L / 2 && ctx.wx > -237 && ctx.wx < -200, lobbyName: 'Latitude',
     pergola: [22, 40],
   }));
+  yield;
   safe('Latitude West', () => latitude('r20964020', 5, {
     store: (e, um, ctx) => facing(e, 'S') && ctx.wx < -392,
     lobby: (e, um, ctx) => facing(e, 'S') && ctx.u0 <= 47 && ctx.u1 > 47 && ctx.wx > -360, lobbyName: 'West Garage',
     pergola: [-56, -38],
   }));
+  yield;
 
   // ================================================================ OCTAVE (202 and 210 S Fourth)
   function octave(id, n, seq, entry) {
@@ -484,7 +489,9 @@ export function build(kit) {
     built.add(id);
   }
   safe('Octave 202', () => octave('w1373411256', 7, ['pw', 'po', 'pk', 'pw', 'pg', 'po'], (e, um, ctx) => facing(e, 'W') && ctx.u0 <= 18 && ctx.u1 > 18));
+  yield;
   safe('Octave 210', () => octave('w1092960575', 6, ['po', 'pw', 'pk', 'po', 'pg', 'pw'], null));
+  yield;
 
   // ================================================================ 408 E WHITE (MHM Properties)
   safe('MHM', () => {
@@ -532,6 +539,7 @@ export function build(kit) {
     const ob = T.obb(ring); T.overrun(ob, 0, 0, 4, 5, Y[n] + 0.1, 2.8, '#c8b48f'); T.roofClutter(ring, Y[n] + 0.12, 3, rnd, ob);
     built.add(id);
   });
+  yield;
 
   // ================================================================ 401 and 407 E UNIVERSITY (Hardwick)
   function hardwick(id, n) {
@@ -582,7 +590,9 @@ export function build(kit) {
     built.add(id);
   }
   safe('401 Hardwick', () => hardwick('w619863663', 5));
+  yield;
   safe('407 Hardwick', () => hardwick('w619863664', 5));
+  yield;
 
   // ================================================================ 501 E UNIVERSITY (State Farm on the ground floor)
   safe('501 E University', () => {
@@ -606,6 +616,7 @@ export function build(kit) {
     T.roofClutter(ring, Y[n] + 0.12, 3, rnd);
     built.add(id);
   });
+  yield;
 
   // ================================================================ 505 E CLARK (buff brick, balconies, garage ramp, timber gable)
   safe('505 E Clark', () => {
@@ -641,6 +652,7 @@ export function build(kit) {
     });
     built.add(id);
   });
+  yield;
 
   // ================================================================ 405 E CLARK (two new townhouse blocks)
   safe('405 E Clark', () => {
@@ -673,6 +685,7 @@ export function build(kit) {
     // bike racks between the walks are bike-racks.js's; a strip of gravel and young trees along Clark
     built.add(id);
   });
+  yield;
 
   // ================================================================ 504 E STOUGHTON (slim white tower)
   safe('504 E Stoughton', () => {
@@ -694,6 +707,7 @@ export function build(kit) {
     });
     built.add(id);
   });
+  yield;
 
   // ================================================================ 204 S FIFTH (siding over tuck-under parking)
   safe('204 S Fifth', () => {
@@ -710,6 +724,7 @@ export function build(kit) {
     });
     built.add(id);
   });
+  yield;
 
   // ================================================================ low commercial buildings
   // simple(id, o): one or two storeys, paints, a sign band, shop doors from DOORS, storefronts on the faces named in o.store
@@ -742,6 +757,7 @@ export function build(kit) {
     if (!s) return;
     // (the lot in front, its stripes and cars are streets-campustown.js's)
   });
+  yield;
 
   // U-Haul self-storage: ribbed metal, overhead doors, the mural, trucks in the yard
   safe('U-Haul', () => {
@@ -780,6 +796,7 @@ export function build(kit) {
     truck(-600, -1046, 0, 6.2);
     for (let i = 0; i < 4; i++) cars.push({ x: -628 + i * 2.8, z: -1046, ang: Math.PI / 2 });
   });
+  yield;
 
   // AutoZone
   safe('AutoZone', () => {
@@ -789,17 +806,20 @@ export function build(kit) {
       onEdge: (e, F, L) => { H.slab(TR, '#e2762a', F, -0.08, L + 0.08, 5.45, 5.6, -0.2, 0); if (facing(e, 'N')) T.sign(F, 'AUTOZONE', L / 2, 5.55, 0.62, '#f5f5f2', -0.22); },
     });
   });
+  yield;
 
   // Circle K (the store; the pump canopy is mapped separately)
   safe('Circle K', () => simple('w292815767', {
     h: 4.4, par: 0.9, p0: 'wh', paints: { wh: [TR, '#ecebe6'], rd: [TR, '#c62a24'] }, band: [TR, '#c62a24', 0.9, 0.2], signC: '#ffffff', canopy: '#c62a24',
     cell: (fl, e, k) => (facing(e, 'E') || facing(e, 'N') ? { p: 'wh', t: 's' } : { p: 'wh', t: 'n' }),
   }));
+  yield;
   // Car-X: tan block with service bays under a black barrel awning
   safe('Car-X', () => simple('w286198546', {
     h: 4.8, par: 0.8, p0: 'tn', paints: { tn: [BR, '#b89c78'], gy: [TR, '#cfcbc2'] }, band: [TR, '#3b3b3c', 0.6, 0.15],
     cell: (fl, e, k, nb) => (facing(e, 'N') ? { p: 'tn', t: k === 0 ? 's' : 'od', w: 3.4, h: 3.8, col: '#dfe3e6' } : { p: 'tn', t: 'n' }),
   }));
+  yield;
   // Far East Grocery: a brick box under a sea-blue mural
   safe('Far East Grocery', () => simple('w286198552', {
     h: 4.6, par: 0.8, p0: 'mu', paints: { mu: [TR, '#79aac4'], bk: [BR, '#8e4b37'] }, canopy: '#b52b25', signC: '#fff4e0',
@@ -813,16 +833,19 @@ export function build(kit) {
       H.fq(TR, '#e9d9b8', F, L * 0.3, L * 0.3 + 0.8, 1.2, 4.2, -0.012); H.fq(TR, '#6b4a2f', F, L * 0.12, L * 0.12 + 2.2, 1.6, 2.0, -0.012);
     },
   }));
+  yield;
   // Eastern Engineering, The HDF Group (tan split-face block offices)
   safe('Eastern Engineering', () => simple('w619863671', {
     h: 4.4, par: 0.8, p0: 'sf', paints: { sf: [TR, '#a8977f'], bd: [TR, '#8c7b66'] }, band: [TR, '#8c7b66', 0.8, 0.08],
     cell: (fl, e, k) => ({ p: 'sf', t: facing(e, 'S') ? 's' : 'w', w: 1.2, sill: 1.2 }),
   }));
+  yield;
   safe('HDF Group', () => simple('w619863672', {
     h: 4.2, par: 1.0, p0: 'sf', paints: { sf: [TR, '#b3a48e'], bd: [TR, '#8f806c'] }, band: [TR, '#8f806c', 1.0, 0.06],
     cell: (fl, e, k, nb, ctx) => ({ p: 'sf', t: facing(e, 'S') ? (k % 3 === 0 ? 's' : 'w') : 'w', w: 0.9, sill: 1.1, head: 1.6 }),
     onEdge: (e, F, L) => { if (facing(e, 'S') && L > 20) H.slab(TR, '#99897a', F, L * 0.25, L * 0.75, 5.2, 6.6, 2.0, 6.0); },
   }));
+  yield;
   // College Chefs (411 E Park): brick below, beige siding above, a hipped roof with deep eaves
   safe('College Chefs', () => {
     const s = simple('w284332675', {
@@ -832,16 +855,19 @@ export function build(kit) {
     });
     if (s) { const o = T.obb(s.ring); H.hip(RF, '#5a5550', o.cx - o.hu, o.cx + o.hu, o.cz - o.hv, o.cz + o.hv, 6.4, 2.2, 1.0); }
   });
+  yield;
   // Planned Parenthood (302 E Stoughton): a tall single storey of red brick with small high windows
   safe('Planned Parenthood', () => simple('w286198562', {
     h: 6.4, par: 0.6, p0: 'bk', paints: { bk: [BR, '#8f4636'] }, doorW: 2.0, noName: false,
     cell: (fl, e, k) => ({ p: 'bk', t: k % 2 ? 'w' : 'n', w: 0.8, sill: 4.4, head: 0.9 }),
   }));
+  yield;
   // 302 E University: a little orange-and-white storefront building
   safe('302 E University', () => simple('w546353378', {
     h: 4.2, par: 0.9, p0: 'wh', paints: { wh: [TR, '#eceae4'], or: [TR, '#e0682b'] }, band: [TR, '#e0682b', 0.9, 0.15],
     cell: (fl, e, k) => (facing(e, 'N') || facing(e, 'E') ? { p: 'wh', t: k % 3 === 2 ? 'od' : 's', w: 3.0, h: 3.2 } : { p: 'wh', t: 'n' }),
   }));
+  yield;
   // Bethel AME Church: red brick, hipped shingle roof, a front gable over the entry
   safe('Bethel AME', () => {
     const id = 'w284332667', f = fp(id); if (!f) return;
@@ -868,6 +894,7 @@ export function build(kit) {
     }
     built.add(id);
   });
+  yield;
 
   // ================================================================ round 11: University Avenue west of Fourth, and Park Street
   // 209 E University (2020s): four storeys over shops; boxes of white and light grey panel in two- and three-bay groups,
@@ -896,6 +923,7 @@ export function build(kit) {
     T.roofClutter(ring, Y[n] + 0.12, 8, rnd);
     built.add(id);
   });
+  yield;
   // Arrow Ambulance (Carle) on University at Second: a single storey of red brick offices and a taller tan block garage
   safe('Arrow Ambulance', () => simple('w597408597', {
     h: 6.0, par: 0.8, p0: 'rb', paints: { rb: [BR, '#a5503a'], tb: [TR, '#cbbb9a'] }, noName: true, frame: '#2b2e31',
@@ -906,12 +934,14 @@ export function build(kit) {
     },
     onEdge: (e, F, L) => { H.slab(MT, '#8e8f8c', F, -0.05, L + 0.05, 6.75, 6.9, -0.12, 0.2); if (facing(e, 'S')) T.sign(F, 'ARROW AMBULANCE', L * 0.25, 4.7, 0.5, '#c8372d', -0.04); },
   }));
+  yield;
   // Speed Lube (307 E University): a white block with a red fascia, two service bays and the office
   safe('Speed Lube', () => simple('w546353379', {
     h: 4.6, par: 1.1, p0: 'wh', paints: { wh: [TR, '#e9e8e3'] }, band: [TR, '#c63a26', 1.0, 0.2], noName: true,
     cell: (fl, e, k, nb) => (facing(e, 'N') ? (k < nb - 1 ? { p: 'wh', t: 'od', w: 3.4, h: 3.6, col: '#e2e5e7' } : { p: 'wh', t: 'd', w: 2.4, name: null }) : { p: 'wh', t: k % 2 ? 'w' : 'n', w: 1.2, sill: 1.2 }),
     onEdge: (e, F, L) => { if (facing(e, 'N')) T.sign(F, 'SPEED LUBE', L / 2, 4.95, 0.6, '#ffffff', -0.24); },
   }));
+  yield;
   // Golden Wok (405 E University): a narrow single storey of tan brick under a hipped roof, between the Hardwick blocks
   safe('Golden Wok', () => {
     const s0 = simple('w619863665', {
@@ -922,6 +952,7 @@ export function build(kit) {
     });
     if (s0) T.hipO(T.obb(s0.ring), 3.5, 1.6, 0.5, '#6a5442');
   });
+  yield;
   // Salem Baptist Church (500 E Park): a red brick sanctuary with its gable and round window to the street, a lower
   // wing with arched windows, and a white steeple over a columned portico at the east entrance
   safe('Salem Baptist', () => {
@@ -972,6 +1003,7 @@ export function build(kit) {
     const fs = { F: H.frame(sx0, sz1, 0, 1), L: sx1 - sx0, nx: 0, nz: 1, mx: (sx0 + sx1) / 2, mz: sz1 }; entryWalk(fs, (sx1 - sx0) / 2, streetDist(fs) - 5);
     built.add(id);
   });
+  yield;
   // Champaign Park Avenue Seventh-day Adventist Church (212 E Park): a single storey of white siding under a front gable,
   // a small gabled porch on the street
   safe('Park Avenue SDA', () => {
@@ -992,6 +1024,7 @@ export function build(kit) {
     }
     built.add(id);
   });
+  yield;
   // Near North Luxury Apartments (315 E University): three storeys of red brick with limestone bands, shops on the
   // ground floor, a white portico entrance
   safe('Near North', () => apt('w546353376', {
@@ -1002,6 +1035,7 @@ export function build(kit) {
       const u = L * 0.82; H.slab(TR, '#f1efe8', F, u - 1.4, u + 1.4, 0, 3.9, -0.35, 0); H.slab(TR, '#f1efe8', F, u - 1.7, u + 1.7, 3.6, 4.1, -0.7, 0);
     },
   }));
+  yield;
 
   // ================================================================ east of Wright: Medical Office, ImpactLife, Perkins, Hampton Inn, Durst
   safe('Medical Office Building', () => simple('w286198559', {
@@ -1009,12 +1043,14 @@ export function build(kit) {
     cell: (fl, e, k, nb) => (fl < 2 ? (fl === 0 ? { p: 'bk', t: 'w', w: 1.25, sill: 0.9, head: 0.15, fr: '#2f3235' } : { p: 'bk', t: 'w', w: 1.25, sill: 0.0, head: 0.6, fr: '#2f3235' }) : { p: 'bk', t: 'w', w: 1.3, sill: 0.9, head: 0.8 }),
     onEdge: (e, F, L) => { H.slab(TR, '#d6ccb6', F, -0.1, L + 0.1, 12.0, 12.9, -0.25, 0.3); H.slab(TR, '#d6ccb6', F, -0.05, L + 0.05, 8.25, 8.45, -0.08, 0); H.slab(TR, '#cfc6b3', F, -0.03, L + 0.03, 0, 0.8, -0.06, 0); },
   }));
+  yield;
   safe('ImpactLife', () => simple('w286198549', {
     h: 4.8, par: 0.9, p0: 'bk', paints: { bk: [BR, '#c9a57c'], tn: [TR, '#cbbd9f'] }, band: [TR, '#cbbd9f', 0.9, 0.1],
     cell: (fl, e, k, nb, ctx) => (facing(e, 'W') && k === Math.floor(nb / 2) ? { p: 'bk', t: 'd', w: 3.0, name: 'ImpactLife' } : { p: 'bk', t: k % 3 === 1 ? 'n' : 'w', w: 1.5, sill: 1.7, head: 1.6 }),
     storeOpt: { frame: '#2b2e31', glass: '#2a3943', canopy: '#1f4f8f', signC: '#ffffff' },
     onEdge: (e, F, L) => { H.slab(BR, '#8e3c2c', F, -0.04, L + 0.04, 0, 1.55, -0.04, 0); H.slab(BR, '#8e3c2c', F, -0.04, L + 0.04, 4.55, 4.85, -0.04, 0); if (facing(e, 'W') || facing(e, 'N')) H.slab(MT, '#1f4f8f', F, L * 0.3, L * 0.7, 5.0, 5.6, -0.12, 0); },   // the sign 2 cm proud of the band
   }));
+  yield;
   safe('Perkins', () => {
     const s = simple('w238267977', {
       h: 4.0, par: 0.2, p0: 'tn', paints: { tn: [TR, '#c7b392'], st: [BR, '#9a6a4a'] }, canopy: '#2f5b3a', signC: '#f5efdc',
@@ -1027,11 +1063,13 @@ export function build(kit) {
     });
     if (s) { const o = T.obb(s.ring); H.hip(RF, '#7d6e5a', o.cx - o.hu, o.cx + o.hu, o.cz - o.hv, o.cz + o.hv, 4.2, 2.0, 0.6); }
   });
+  yield;
   safe('Durst block', () => simple('w266066622', {
     Y: [0, 4.4, 8.4], par: 0.8, p0: 'rb', paints: { rb: [BR, '#93402f'], gb: [BR, '#a9a59c'] }, frame: '#2d3134', sill: '#cfc8b8',
     cell: (fl, e, k) => (fl === 0 ? { p: 'rb', t: facing(e, 'S') || facing(e, 'W') ? 's' : 'w', w: 1.4 } : { p: 'gb', t: 'w', w: 1.5, sill: 1.0 }),
     onEdge: (e, F, L) => { H.slab(TR, '#d4cdbd', F, -0.05, L + 0.05, 4.2, 4.5, -0.1, 0); if (facing(e, 'S') && L > 15) T.sign(F, 'DURST CYCLE', L / 2, 3.65, 0.5, '#f3f3ef', -0.06); },
   }));
+  yield;
   safe('Hampton Inn', () => {
     const id = 'w238267975', f = fp(id); if (!f) return;
     const ring = T.clean(f.outer), n = 4, Y = levels(3.8, 3.0, n), top = Y[n] + 1.2;
@@ -1065,6 +1103,7 @@ export function build(kit) {
     for (let x = 180; x <= 244; x += 2.75) { T.walkAB([x, -1052], [x, -1046.8], 0.1, '#e9e7df', 0.055); if (rnd() < 0.55) cars.push({ x: x + 1.37, z: -1049.4, ang: Math.PI / 2 }); }
     built.add(id);
   });
+  yield;
 
   // ================================================================ the walk-ups: one spec each, from Street View (May 2026 unless noted)
   // (front is the face on the street of the address; paints: br brick, sd lap siding, vs vertical siding, pn panel/stucco)
@@ -1163,6 +1202,7 @@ export function build(kit) {
     if (built.has(id)) continue;
     const sp = APT[id];
     safe(id, () => { if (!sp) return; if (sp.house) house(id, sp); else apt(id, sp); });
+    yield;
   }
 
   // the brick shader reads lighter and more orange than the Street View photos of every brick building here: tone the
@@ -1180,8 +1220,9 @@ export function build(kit) {
       }
     }
   }
-  const group = H.finish({ roofKind: 6 });
-  const sid = H2.finish({ roofKind: 3 }); for (const m of [...sid.children]) group.add(m); group.userData.tris += sid.userData.tris || 0;
+  yield;
+  const group = yield* H.finishSteps({ roofKind: 6 });
+  const sid = yield* H2.finishSteps({ roofKind: 3 }); for (const m of [...sid.children]) group.add(m); group.userData.tris += sid.userData.tris || 0;
   const missing = meta.osm.filter(id => !built.has(id)); if (missing.length) console.warn('campustown-towers-north: not built', missing.join(' '));
   const pc = parkedCars(kit, cars, { seed: 31 });
   if (pc) { group.add(pc.mesh); group.userData.tris = (group.userData.tris || 0) + pc.n * 300; }

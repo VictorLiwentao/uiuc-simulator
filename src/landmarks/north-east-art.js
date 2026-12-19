@@ -32,7 +32,7 @@ import { fogify, U } from '../env.js';
 
 export const meta = { name: 'North and east campus art', osm: [] };
 
-export function build(kit) {
+export function* build(kit) {
   const { THREE } = kit;
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   const TAU = Math.PI * 2;
@@ -222,6 +222,7 @@ export function build(kit) {
   // =====================================================================================================
   const G = { x: 236.0, z: -367.3 };
   const grasp = { steel: [], glass: [], base: null, angle: 0, target: 0, petalAz: [] };
+  yield;
   {
     const L = S('grasp');
     const STEEL = '#c9ccce', STEEL2 = '#aeb2b5';
@@ -356,6 +357,7 @@ export function build(kit) {
     g = g.toNonIndexed(); g.computeVertexNormals();
     return g;
   };
+  yield;
 
   // =====================================================================================================
   // 2. Structural Mechanics, west of the Medical Sciences Building, facing the Mathews Avenue walk
@@ -579,6 +581,7 @@ export function build(kit) {
   //    Local frame: +x along the gateway, front (columns, inscription) toward local -z, the fountain behind (+z).
   // =====================================================================================================
   const HG = { x: 624.56, z: -142.54, ux: 0.681, uz: 0.732 };
+  yield;
   {
     const L = S('alumni');
     const M = FR(HG.x, HG.z, HG.ux, HG.uz);
@@ -710,6 +713,7 @@ export function build(kit) {
       L.brick.push(...apply(W, M)); L.stone.push(...apply(Ws, M)); L.paint.push(...apply(Wp, M));
     }
   }
+  yield;
 
   // =====================================================================================================
   // 7. Alumni Center Fountain: a round basin (OSM outline), a tall central plume and a ring of jets, a paver ring
@@ -871,6 +875,7 @@ export function build(kit) {
     Pm.push(col(disc(1.6, 0, 0.04, 28).translate(646.0, 0, -99.4), '#b7b1a6'));
     L.metal.push(...Pm); L.paint.push(...Pf);
   }
+  yield;
 
   // =====================================================================================================
   // 10. The Class of 1909 Senior Memorial in front of Kenney Gym: an exposed-aggregate drinking fountain, a basin
@@ -941,6 +946,7 @@ export function build(kit) {
     L.metal.push(...Pm); L.paint.push(...Pf); L.stone.push(...Ps);
     kit.collideBox(FX, FZ, 1.25, 1.25, 0, 2.2);
   }
+  yield;
 
   // =====================================================================================================
   // 11. Diss-Connections, in the round raised planter at the ECE Building's west entrance on Wright Street:
@@ -1004,6 +1010,7 @@ export function build(kit) {
     metal: kit.material({ color: '#ffffff', kind: 5, rough: 0.4, metal: 0.62, vertexColors: true }),
   };
   const object = new THREE.Group();
+  yield;
   for (const [name, L] of Object.entries(sites)) {
     const g = new THREE.Group(); g.name = 'site:' + name;
     for (const k of Object.keys(L)) {
@@ -1011,9 +1018,10 @@ export function build(kit) {
       const gs = L[k].map(q => (q.index ? q.toNonIndexed() : q));
       for (const q of gs) if (!q.attributes.normal) q.computeVertexNormals();
       if (k === 'metal' || k === 'paint') unshade(gs.map(q => { if (!q.attributes.color) kit.tint(q, '#ffffff'); return q; }));
-      const m = kit.merge(gs, mats[k]); m.name = name + ':' + k; g.add(m);
+      const m = yield* kit.mergeSteps(gs, mats[k]); m.name = name + ':' + k; g.add(m);
     }
     object.add(g);
+    yield;
   }
 
   // ---------------------------------------------------------------- Grasp's fins: one mesh per material, re-posed
@@ -1021,7 +1029,7 @@ export function build(kit) {
   const finMeshes = [];
   for (const [parts, mat] of [[grasp.steelParts, mats.metal], [grasp.glassParts, mats.paint]]) {
     unshade(parts.parts.map(q => { if (!q.attributes.normal) q.computeVertexNormals(); return q; }));
-    const m = kit.merge(parts.parts, mat);
+    const m = yield* kit.mergeSteps(parts.parts, mat);
     const pos = m.geometry.attributes.position, nor = m.geometry.attributes.normal;
     m.userData = { p0: Float32Array.from(pos.array), n0: Float32Array.from(nor.array), ranges: parts.ranges };
     m.geometry.boundingSphere = new THREE.Sphere(V(G.x, 4, G.z), 4.5);

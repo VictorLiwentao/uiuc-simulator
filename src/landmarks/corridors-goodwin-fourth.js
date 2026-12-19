@@ -40,9 +40,11 @@ const IDS = [
 ];
 export const meta = { name: 'Goodwin Avenue and Fourth Street corridors', osm: IDS, detail: true };
 
-export function build(kit) {
+export function* build(kit) {
   const F = makeFacadeKit(kit);
-  const G = makeParts(F, kit);
+  yield;
+  const G = yield* makeParts(F, kit);
+  yield;
   const C = G.C, P = F.P;
   const K = {
     ochre: P('stone', '#c7a465'), ochreLap: P('stone', '#a98a50'), stack: P('brick', '#7d6f62'), fasciaBr: P('stone', '#4a3828'),
@@ -71,10 +73,14 @@ export function build(kit) {
     return G.block(spec);
   };
   const run = (name, fn) => { try { fn(ctx); } catch (e) { console.error('corridors-goodwin-fourth:', name, e); } };
-  for (const [name, fn] of Object.entries(BUILD)) run(name, fn);
-  run('lots', (c) => { const st = lots(c); if (typeof window !== 'undefined' && st) window.__gfLots = st; });
-  run('cars', () => G.bakeCars(cars, undefined, 57));
-  const group = F.finish();
+  yield;
+  for (const [name, fn] of Object.entries(BUILD)) { run(name, fn); yield; }
+  // (the lots and their cars pause as they go: generators, delegated to here)
+  try { const st = yield* lots(ctx); if (typeof window !== 'undefined' && st) window.__gfLots = st; } catch (e) { console.error('corridors-goodwin-fourth:', 'lots', e); }
+  yield;
+  try { yield* G.bakeCars(cars, undefined, 57); } catch (e) { console.error('corridors-goodwin-fourth:', 'cars', e); }
+  yield;
+  const group = yield* F.finishSteps();
   return { object: group };
 }
 
@@ -492,7 +498,7 @@ const LOT_SKIP = [[232, -634], [240, -650], [481, 383], [340, 504], [206, 658], 
 // Lincoln and Oregon behind Spurlock and the Alumni Center. The satellite view (Esri World Imagery) shows both about
 // half full on a weekday, so they get a busier fill than the campus lots further west.
 const LINCOLN_LOTS = [[560, -360, 670, -190, 0.4, 0.48], [550, -45, 670, 40, 0.38, 0.45]];
-function lots({ G, cars }) {
-  return G.autoLots(cars, { skip: LOT_SKIP, seed: 12, maxCars: 470, smallFill: 0.22, bigFill: [0.12, 0.15], trees: 52, fillAt: LINCOLN_LOTS,
+function* lots({ G, cars }) {
+  return yield* G.autoLots(cars, { skip: LOT_SKIP, seed: 12, maxCars: 470, smallFill: 0.22, bigFill: [0.12, 0.15], trees: 52, fillAt: LINCOLN_LOTS,
     lotBoxes: [[150, -1000, 560, 1000], [560, -360, 670, 40]] });
 }

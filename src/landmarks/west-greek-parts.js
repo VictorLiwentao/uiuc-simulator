@@ -591,28 +591,31 @@ export function makeParts(kit, H) {
   }
 
   // ---------------------------------------------------------------- finishing: the stone and siding meshes
-  function finishExtra(group) {
+  // (generators, like the build: they pause between colours and meshes)
+  function* finishExtra(group) {
     let tris = 0;
     for (const [M, kind, name] of [[ST, 7, 'west-greek-stone'], [SD, 3, 'west-greek-siding']]) {
-      for (const [c, T] of Object.entries(M.t)) { if (!T.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals(); kit.tint(g, c); M.g.push(g); }
+      for (const [c, T] of Object.entries(M.t)) { if (!T.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals(); kit.tint(g, c); M.g.push(g); yield; }
       M.t = {};
       if (!M.g.length) continue;
       for (const g of M.g) if (!g.attributes.normal) g.computeVertexNormals();
-      const m = kit.merge(M.g, kit.material({ color: '#ffffff', kind, rough: 0.9, vertexColors: true }), { shadow: true }); m.name = name; group.add(m);
+      const m = yield* kit.mergeSteps(M.g, kit.material({ color: '#ffffff', kind, rough: 0.9, vertexColors: true }), { shadow: true }); m.name = name; group.add(m);
       tris += m.geometry.attributes.position.count / 3;
+      yield;
     }
     return tris;
   }
   // ---------------------------------------------------------------- finishing: the glow mesh
-  function finishGW(group) {
+  function* finishGW(group) {
     for (const [c, T] of Object.entries(GW.t)) {
       if (!T.length) continue;
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals(); kit.tint(g, c); GW.g.push(g);
+      yield;
     }
     GW.t = {};
     if (!GW.g.length) return null;
     const mat = fogify(new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.5, emissive: new THREE.Color('#ffd9a0'), emissiveIntensity: 0.05 }));
-    const m = kit.merge(GW.g, mat, { shadow: false }); m.name = 'west-greek-glow';
+    const m = yield* kit.mergeSteps(GW.g, mat, { shadow: false }); m.name = 'west-greek-glow';
     group.add(m);
     return { mat, tris: m.geometry.attributes.position.count / 3, update: () => { const nt = U.uNight ? U.uNight.value : 0; mat.emissiveIntensity = 0.05 + 1.8 * nt; } };
   }

@@ -41,7 +41,7 @@ export const meta = {
 
 function hsh(a, b = 0, c = 0) { let h = Math.imul((a * 73856093) ^ (b * 19349663) ^ (c * 83492791), 0x27d4eb2d); h ^= h >>> 15; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; return (h >>> 0) / 4294967296; }
 
-export function build(kit) {
+export function* build(kit) {
   const { THREE } = kit;
   const group = new THREE.Group();
 
@@ -289,6 +289,7 @@ export function build(kit) {
     roof: '#8b8d8c', mech: '#a3a6a5', blk: '#1c1e21', white: '#e6e5e0', offwhite: '#dad7cf', lime: '#d9d3c4', conc: '#b5b1a8',
     red: '#8e4a36', brown: '#6e4334', buff: '#c4a173', tan: '#b48459', orange: '#b5693f', cream: '#ddd2bb',
   };
+  yield;
 
   // =================================================================== SEVEN07 (w908468525), 14 storeys
   {
@@ -384,6 +385,7 @@ export function build(kit) {
       roofUnits(...cen(white), TOP - FH, [[-8, 0, 4, 4, 1.6], [6, 5, 3, 3, 1.3], [16, -6, 2.4, 2.4, 1.1]]);
     }
   }
+  yield;
 
   // =================================================================== THE TOWER AT THIRD PARKING DECK (w524440299)
   {
@@ -564,6 +566,7 @@ export function build(kit) {
       kit.collideBox(gx0, (gz0 + gz1) / 2, 0.6, gz1 - gz0, 0, 2.1);
     }
   }
+  yield;
 
   // =================================================================== LANDO PLACE (r1865334), 705 S Sixth
   {
@@ -756,6 +759,7 @@ export function build(kit) {
       }
     }
   }
+  yield;
   // Station A post office (w207772315): red brick, grey hipped roof, the white gable with the USPS band, a flagpole
   {
     const fp = fpRing('w207772315');
@@ -842,6 +846,7 @@ export function build(kit) {
       addG(Sm, '#e6dccb', kit.cyl(0.24, 0.24, TOP, ...(() => { const p = fr.P(L - 0.35, 0, 0.3); return [p[0], 0, p[2]]; })(), 12));
     }
   }
+  yield;
   // 512 E Green (w621872387): red brick, cream bands, Underground Printing, black balconies at the east end
   {
     const fp = fpRing('w621872387');
@@ -983,6 +988,7 @@ export function build(kit) {
       }
     }
   }
+  yield;
   // 631 E Green at Wright (w138520003): five storeys of buff and salmon striped brick, Atomic Wings, a glass stair
   {
     const fp = fpRing('w138520003');
@@ -1217,7 +1223,8 @@ export function build(kit) {
     for (const g of M.g) if (!g.attributes.normal) g.computeVertexNormals();
     return M.g;
   };
-  for (const [M, mat] of [[Bk, brick], [Sm, smooth], [Gl, glass], [Mt, metal]]) { const gs = fin(M); if (gs.length) group.add(kit.merge(gs, mat)); }
+  yield;
+  for (const [M, mat] of [[Bk, brick], [Sm, smooth], [Gl, glass], [Mt, metal]]) { const gs = fin(M); if (gs.length) group.add(yield* kit.mergeSteps(gs, mat)); }
 
   let signMat = null;
   if (SG.pos.length) {

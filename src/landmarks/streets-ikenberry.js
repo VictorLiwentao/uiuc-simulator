@@ -37,7 +37,7 @@ import { buildParts, PART_IDS } from './streets-ikenberry-parts.js';
 
 export const meta = { name: 'Ikenberry Commons and First Street grounds', osm: PART_IDS, detail: true };
 
-export function build(kit) {
+export function* build(kit) {
   const { THREE, world } = kit;
   const TAU = Math.PI * 2;
   const object = new THREE.Group(); object.name = 'streets-ikenberry';
@@ -78,6 +78,7 @@ export function build(kit) {
   const pip = (x, z, ring) => { let ins = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, zi] = ring[i], [xj, zj] = ring[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) ins = !ins; } return ins; };
   const ringD = (x, z, ring) => { let d = 1e9; for (let i = 0; i < ring.length; i++) d = Math.min(d, segD(x, z, ring[i], ring[(i + 1) % ring.length])); return d; };
   const BLD = [];
+  yield;
   for (const b of world.b) {
     const f = b[0]; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (let k = 0; k < f.length; k += 2) { x0 = Math.min(x0, f[k] / 10); x1 = Math.max(x1, f[k] / 10); z0 = Math.min(z0, f[k + 1] / 10); z1 = Math.max(z1, f[k + 1] / 10); }
@@ -89,6 +90,7 @@ export function build(kit) {
   }
   const nearBuilding = (x, z, m) => { for (const B of BLD) { if (x < B.x0 - m || x > B.x1 + m || z < B.z0 - m || z > B.z1 + m) continue; if (pip(x, z, B.ring) || ringD(x, z, B.ring) < m) return true; } return false; };
   const AREAS = [];
+  yield;
   for (const a of world.areas) {
     const f = a[1], r = []; let inb = false;
     for (let k = 0; k < f.length; k += 2) { const x = f[k] / 10, z = f[k + 1] / 10; r.push([x, z]); if (inBox(x, z, -20)) inb = true; }
@@ -115,6 +117,7 @@ export function build(kit) {
   };
   const claim = addPt;
   const TREES = [];
+  yield;
   { const T = world.trees; for (let i = 0; i + 3 < T.length; i += 4) { const x = T[i] / 10, z = T[i + 1] / 10; addPt(x, z, 1.6); if (inBox(x, z, -10)) TREES.push([x, z, T[i + 2] / 10]); } }
   for (const t of world._lmTrees || []) { addPt(t.x, t.z, t.kind === 'shrub' ? 0.6 : 1.4); if (t.kind !== 'shrub' && inBox(t.x, t.z, -10)) TREES.push([t.x, t.z, t.h]); }
   for (const k of Object.keys(world.props || {})) for (const p of world.props[k]) addPt(p[0] / 10, p[1] / 10, k === 'bench' ? 2.5 : k === 'bike' ? 4.5 : 1.2);
@@ -432,6 +435,7 @@ export function build(kit) {
       A('paint', bx(0.05, 0.05, 1.6, sx, 0.4, 0), '#2a3238');
     }
   });
+  yield;
   // spikeball ring: yellow rim on five black legs, the net
   pre('spike', (A) => {
     A('paint', cy(0.46, 0.46, 0.06, 0, 0.16, 0, 16), '#e7d21f'); A('paint', cy(0.43, 0.43, 0.012, 0, 0.19, 0, 16), '#1b1b1b');
@@ -621,6 +625,7 @@ export function build(kit) {
     { at: [-439, 588], tree: 'maple' },
   ];
   let lotVeg = 40;
+  yield;
   for (const L of LOTS) {
     try {
       const ring = findArea('parking', L.at[0], L.at[1]);
@@ -702,6 +707,7 @@ export function build(kit) {
         }
       }
     } catch (e) { console.warn('ikenberry lots', e); }
+    yield;
   }
 
   // =============================================================== 2. THE COURT SOUTH OF NUGENT
@@ -742,6 +748,7 @@ export function build(kit) {
       for (let x = xa + 0.9; x < xb - 0.5; x += 1.7 + rnd() * 0.6) shrub(x, 0, zb + 1.2 + rnd() * 3.2, 0.5 + rnd() * 0.6, 0.9 + rnd() * 0.5, rnd() < 0.4 ? [1.1, 1.05, 0.75] : [0.9, 1.02, 0.85]);
     }
   } catch (e) { console.warn('ikenberry court', e); }
+  yield;
 
   // =============================================================== 3. THE COMMONS LAWN AND THE LAWNS ROUND THE HUB
   try {
@@ -753,6 +760,7 @@ export function build(kit) {
     const groups = [[-812, 432], [-773, 474], [-808, 478], [-760, 445], [-878, 470], [-905, 590], [-735, 520], [-840, 520], [-812, 545],
       [-790, 458], [-826, 458], [-845, 440], [-748, 490], [-785, 500], [-862, 500], [-715, 470]];
     for (const [gx, gz] of groups) {
+      yield;
       const sp = findSpot(gx, gz, (x, z) => lawnOK(x, z, 2.4), 7); if (!sp) continue;
       const n = 3 + (rnd() < 0.5 ? 1 : 0), a0 = rnd() * TAU, kind = KINDS[Math.floor(rnd() * KINDS.length)];
       for (let k = 0; k < n; k++) {
@@ -760,6 +768,7 @@ export function build(kit) {
         chair(rnd() < 0.75 ? kind : KINDS[Math.floor(rnd() * KINDS.length)], px, pz, faceTo(sp[0] - px, sp[1] - pz) + (rnd() - 0.5) * 0.4, { area: false, road: 0.6 });
       }
     }
+    yield;
     // hammocks between real tree pairs on the lawns (3.4 - 5.2 m apart, nothing in between)
     const HCOL = ['#e05a2a', '#2a7f8f', '#1f3a6e', '#c43a3a', '#5a8a3a', '#e3b23c'];
     const pairs = [];
@@ -771,6 +780,7 @@ export function build(kit) {
       if (!clearOfRoads(mx, mz, 1.6) || nearBuilding(mx, mz, 4)) continue;
       pairs.push([a, b, mx, mz]);
     }
+    yield;
     const used = [];
     let nh = 0;
     for (const [a, b, mx, mz] of pairs.sort(() => rnd() - 0.5)) {
@@ -792,6 +802,7 @@ export function build(kit) {
       kit.collideBox(mx, mz, d - 0.8, 0.9, Math.atan2(dz, dx), 1.0);
       claim(mx, mz, d / 2); stats.hammocks++;
     }
+    yield;
     // cornhole sets on the lawns: two boards 8.2 m apart, bags on and around them
     for (const [gx, gz, ang] of [[-790, 440, 0.3], [-860, 468, 1.2], [-800, 520, 2.6]]) {
       const ux = Math.cos(ang), uz = Math.sin(ang);
@@ -806,6 +817,7 @@ export function build(kit) {
         claim(x, z, 1.0);
       }
     }
+    yield;
     // picnic tables in pairs on the lawn east of the court and beside the dining centre's west doors
     for (const [gx, gz, ry] of [[-772, 418, 0.1], [-764, 424, -0.15], [-752, 432, 1.5], [-735, 455, 0.4], [-728, 448, 0.2]]) {
       const sp = findSpot(gx, gz, (x, z) => lawnOK(x, z, 1.5), 5); if (!sp) continue;
@@ -813,11 +825,13 @@ export function build(kit) {
       for (const sz of [-0.68, 0.68]) { const [px, pz] = L2W(sp[0], sp[1], ry, 0, sz); SEATS.push([px, pz]); }
       claim(sp[0], sp[1], 1.6); stats.tables++;
     }
+    yield;
     // a spikeball ring and a couple of frisbees out on the open lawn
     { const sp = findSpot(-800, 462, (x, z) => lawnOK(x, z, 1.4), 8); if (sp) { place('spike', sp[0], sp[1], 0); claim(sp[0], sp[1], 1.4); } }
     for (const [fx, fz, col] of [[-806, 470, '#f2f2ee'], [-779, 452, '#e05a2a'], [-834, 486, '#2a7f8f']]) {
       const sp = findSpot(fx, fz, (x, z) => lawnOK(x, z, 0.4), 4); if (sp) put('paint', cy(0.135, 0.12, 0.025, sp[0], 0.01, sp[1], 12), col);
     }
+    yield;
     // benches round the lawn walk (the circle path), on the lawn side, facing in
     const circ = ROADS.find(R => R.i === 1184 || (R.cls === 5 && R.P.length > 15 && R.x0 < -830 && R.x1 > -760));
     if (circ && lawn) {
@@ -838,6 +852,7 @@ export function build(kit) {
       }
     }
   } catch (e) { console.warn('ikenberry lawn', e); }
+  yield;
 
   // =============================================================== 4. THE DINING CENTRE: EAST PATIO, WEST DOORS, GREGORY DOCK
   try {
@@ -864,6 +879,7 @@ export function build(kit) {
     // a parked delivery van on the apron
     carSpots.push({ x: -676.5, y: 0, z: 367.0, ang: Math.PI / 2 + 0.03 });
   } catch (e) { console.warn('ikenberry dining', e); }
+  yield;
 
   // =============================================================== 5. HALL ENTRIES, MONUMENTS, GREGORY AND FIRST STREET
   try {
@@ -896,6 +912,7 @@ export function build(kit) {
           if (rackRow(sx, sz, ang, 7, 0.9, { area: false, bld: 0.2, road: 0.2 })) break;
         }
       }
+      yield;
     }
     // Scott's south front: the long galvanised grid rack on a gravel strip behind a concrete kerb (Commons photo)
     {
@@ -916,6 +933,7 @@ export function build(kit) {
       [-682.5, 452.5, Math.PI, 'WESTON HALL', 'University Housing'], [-800, 503.5, 0.6, 'IKENBERRY COMMONS', 'University Housing'],
     ];
     for (const [x, z, ry, l1, l2] of MON) { const sp = findSpot(x, z, (px, pz) => spotOK(px, pz, 1.9, { tag: 'mon', road: 0.8, bld: 1.5 }), 6); if (sp) monument(sp[0], sp[1], ry, l1, l2, { force: true }); }
+    yield;
     // Wassaja's corner at First and Gregory: the low rock-faced limestone block, slab benches and planting (Street View)
     {
       const ry = faceTo(-0.6, -0.8), sp = findSpot(-963.4, 371.6, (px, pz) => spotOK(px, pz, 1.9, { tag: 'lime', road: 0.3 }), 5);
@@ -928,6 +946,7 @@ export function build(kit) {
       }
       for (const [bx0, bz0, a] of [[-944, 384.5, Math.PI / 2], [-944, 390.0, Math.PI / 2], [-939.5, 395.5, 0]]) slabBench(bx0, bz0, a, { area: false, bld: 0.5 });
     }
+    yield;
     // Nugent's Gregory entrance: the long concrete seat-planter in front of the door and the loading-zone sign
     {
       const z = 371.0, xa = -806.5, xb = -790.5;
@@ -946,11 +965,13 @@ export function build(kit) {
     // Wassaja / Nugent service drive: dumpster enclosure and a parked Housing cart
     enclosure(-889.0, 404.0, Math.PI / 2, 2, { area: false, bld: 0.4, road: 0.3 });
     cart(-886.0, 397.0, 0.1, {}); cart(-584.0, 491.8, Math.PI / 2, {}); cart(-643.5, 528.0, 0, {});
+    yield;
     // housing info posts at the service drives
     signPost(R_.housing, -878.3, 380.5, Math.PI, 0.9, 0.45, 1.8, { road: 0.2 });
     signPost(R_.permit, -641.2, 482.2, Math.PI, 0.5, 0.36, 1.8, { area: false, road: 0.2 });
     signPost(R_.permit, -826.0, 615.5, Math.PI, 0.5, 0.36, 1.8, { area: false, road: 0.2 });
   } catch (e) { console.warn('ikenberry entries', e); }
+  yield;
 
   // =============================================================== 6. POST-AND-CHAIN EDGING (the Fourth St halls' walks, Lundgren / Barton)
   try {
@@ -975,11 +996,14 @@ export function build(kit) {
           }
         }
       }
+      yield;
     }
     for (const g of postG) put('paint', g, '#1e1f21');
     for (const g of chainG) put('paint', g, '#2a2b2d');
+    yield;
     stats.posts = nPost;
   } catch (e) { console.warn('ikenberry chain', e); }
+  yield;
 
   // =============================================================== 7. WAYFINDING
   try {
@@ -987,31 +1011,35 @@ export function build(kit) {
       [-640, 645.5, Math.PI, 'Peabody Drive'], [-612.5, 452, -Math.PI / 2, 'Euclid Street'], [-915, 372.5, Math.PI, 'Gregory Drive']];
     for (const [x, z, ry, t] of WF) { const sp = findSpot(x, z, (px, pz) => spotOK(px, pz, 0.6, { tag: 'wf', road: 0.5 }), 5); if (sp) wayfind(sp[0], sp[1], ry, t, { force: true }); }
   } catch (e) { console.warn('ikenberry wayfinding', e); }
+  yield;
 
   // =============================================================== 8. BUILDINGS (parts file)
-  try { const parts = buildParts(kit, { claim, clearOfPts }); if (parts) object.add(parts); } catch (e) { console.warn('ikenberry parts', e); }
+  try { const parts = yield* buildParts(kit, { claim, clearOfPts }); if (parts) object.add(parts); } catch (e) { console.warn('ikenberry parts', e); }
+  yield;
 
   // ---------------------------------------------------------------- materials and meshes
   const fin = (gs) => gs.map(g => { if (!g.attributes.normal) g.computeVertexNormals(); return g; });
   {
-    const hk = H.finish();
+    const hk = yield* H.finishSteps();
     hk.children.forEach((m, i) => { m.name = 'ik-hall-' + i; });
     while (hk.children.length) object.add(hk.children[0]);
   }
   if (G.pave.length) {
     const m = kit.material({ color: '#fefefd', kind: 2, rough: 0.94, vertexColors: true });
     m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4;
-    const mesh = kit.merge(fin(G.pave), m, { shadow: false }); mesh.name = 'ik-pave'; object.add(mesh);
+    const mesh = yield* kit.mergeSteps(fin(G.pave), m, { shadow: false }); mesh.name = 'ik-pave'; object.add(mesh);
   }
+  yield;
   if (G.paint.length) {
     const m = fogify(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.62, metalness: 0.12, vertexColors: true, side: THREE.DoubleSide }));
-    const mesh = kit.merge(fin(G.paint), m); mesh.name = 'ik-paint'; object.add(mesh);
+    const mesh = yield* kit.mergeSteps(fin(G.paint), m); mesh.name = 'ik-paint'; object.add(mesh);
   }
+  yield;
   let signMat = null;
   if (G.sign.length) {
     signMat = fogify(new THREE.MeshStandardMaterial({ map: atlasTex, emissiveMap: atlasTex, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.02, roughness: 0.6,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
-    const mesh = kit.merge(fin(G.sign.map(g => g.index ? g.toNonIndexed() : g)), signMat, { shadow: false }); mesh.name = 'ik-signs'; object.add(mesh);
+    const mesh = yield* kit.mergeSteps(fin(G.sign.map(g => g.index ? g.toNonIndexed() : g)), signMat, { shadow: false }); mesh.name = 'ik-signs'; object.add(mesh);
   }
   { const pc = parkedCars(kit, carSpots, { seed: 71 }); if (pc) { object.add(pc.mesh); stats.cars = pc.n; } }
   if (world.props && Array.isArray(world.props.bench)) for (const [x, z] of SEATS) world.props.bench.push([Math.round(x * 10), Math.round(z * 10)]);

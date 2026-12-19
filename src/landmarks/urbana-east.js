@@ -55,7 +55,7 @@ export const meta = {
 
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 10000) / 10000; };
 
-export function build(kit) {
+export function* build(kit) {
   const F = makeFacadeKit(kit);
   const G = makeParts(F, kit);
   const C = G.C;
@@ -64,28 +64,42 @@ export function build(kit) {
   const cnt = () => { if (!cntOn) return 0; let n = 0; for (const B of Object.values(F.BK)) { for (const T of B.t.values()) n += T.length / 9; for (const g of B.g) n += (g.index ? g.index.count : g.attributes.position.count) / 3; } return n; };
   const dbg = {}, ms = {}; let last = 0;
   const now = () => (typeof performance !== 'undefined' ? performance.now() : 0);
-  const run = (name, fn) => { const t0 = now(); try { fn(); } catch (e) { console.error('urbana-east: ' + name + ' ' + (e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e)); } ms[name] = (ms[name] || 0) + now() - t0; const n = cnt(); dbg[name] = Math.round(n - last); last = n; };
+  // (a generator: a part that is a generator itself, the houses, is stepped through, so it can pause too)
+  const run = function* (name, fn) { const t0 = now(); try { const r = fn(); if (r && typeof r.next === 'function') yield* r; } catch (e) { console.error('urbana-east: ' + name + ' ' + (e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e)); } ms[name] = (ms[name] || 0) + now() - t0; const n = cnt(); dbg[name] = Math.round(n - last); last = n; };
   const prof = {};
   if (cntOn) for (const k of Object.keys(F).concat(Object.keys(G))) { const O = F[k] ? F : G, f = O[k]; if (typeof f !== 'function' || k === 'P' || k === 'frame') continue; O[k] = function (...a) { const t = now(); const r = f.apply(this, a); const q = prof[k] || (prof[k] = [0, 0]); q[0] += now() - t; q[1]++; return r; }; }
   G.hfr = dbgOn ? {} : null;
   const t0 = now();
-  run('houses', () => houses(F, G, C, kit));
-  run('gregoryPlace', () => gregoryPlace(F, G, C, kit));
-  run('goodwinRow', () => goodwinRow(F, G, C, kit));
-  run('stPatrick', () => stPatrick(F, G, C, kit));
-  run('mosque', () => mosque(F, G, C, kit));
-  run('christopher', () => christopher(F, G, C, kit));
-  run('ecdl', () => ecdl(F, G, C, kit));
-  run('welcome', () => welcomeCorner(F, kit));
-  run('yugo', () => yugo(F, G, C, kit));
-  run('churches', () => churches(F, G, C, kit));
-  run('decks', () => { deck(F, G, C, kit, 'w137480117', 5, cars, 'F29'); deck(F, G, C, kit, 'w713544481', 5, cars, null); });
+  yield* run('houses', () => houses(F, G, C, kit));
+  yield;
+  yield* run('gregoryPlace', () => gregoryPlace(F, G, C, kit));
+  yield;
+  yield* run('goodwinRow', () => goodwinRow(F, G, C, kit));
+  yield;
+  yield* run('stPatrick', () => stPatrick(F, G, C, kit));
+  yield;
+  yield* run('mosque', () => mosque(F, G, C, kit));
+  yield;
+  yield* run('christopher', () => christopher(F, G, C, kit));
+  yield;
+  yield* run('ecdl', () => ecdl(F, G, C, kit));
+  yield;
+  yield* run('welcome', () => welcomeCorner(F, kit));
+  yield;
+  yield* run('yugo', () => yugo(F, G, C, kit));
+  yield;
+  yield* run('churches', () => churches(F, G, C, kit));
+  yield;
+  yield* run('decks', () => { deck(F, G, C, kit, 'w137480117', 5, cars, 'F29'); deck(F, G, C, kit, 'w713544481', 5, cars, null); });
+  yield;
   const SP = specs(F, G, C, kit);
+  yield;
   let gsum = 0; const nc0 = cars.length;
-  for (const id of GENERIC) { const f = SP[id]; if (!f) { console.warn('urbana-east: no spec', id); continue; } run('g:' + id, () => f(id)); gsum += dbg['g:' + id]; }
+  for (const id of GENERIC) { const f = SP[id]; if (!f) { console.warn('urbana-east: no spec', id); continue; } yield* run('g:' + id, () => f(id)); gsum += dbg['g:' + id]; yield; }
   dbg.generic = gsum;
   const t1 = now();
-  const group = F.finish(); const t2 = now();
+  const group = yield* F.finishSteps(); const t2 = now();
+  yield;
   const pc = parkedCars(kit, cars, { seed: 29, collide: false });
   if (pc) group.add(pc.mesh);
   if (ecdl.ground) { group.add(ecdl.ground); ecdl.ground = null; }
@@ -750,7 +764,7 @@ function specs(F, G, C, kit) {
 }
 
 // ================================================================================== the Lincoln Avenue houses
-function houses(F, G, C, kit) {
+function* houses(F, G, C, kit) {
   const P = F.P;
   const facing = (nx, nz, minL = 6) => (edges) => { const c = edges.filter(e => e.L >= minL && !e.court), d = (e) => e.fr.n[0] * nx + e.fr.n[2] * nz, best = c.reduce((a, e) => (!a || d(e) > d(a) ? e : a), null); if (!best) return null; const ok = c.filter(e => d(e) > Math.min(0.7, d(best) - 0.05)); return ok.reduce((a, e) => (!a || G.frontDist(e) - e.L * 0.02 < G.frontDist(a) - a.L * 0.02 ? e : a), null); };
   const tryH = (s, extra) => { const t0 = performance.now(); try { const h = G.house(s); if (h && h.front && G.hfr) { const a = F.W(...h.front.a), b = F.W(...h.front.b), o = F.W(0, 0), w = F.W(h.front.fr.n[0], h.front.fr.n[2]); G.hfr[s.id] = [+h.front.L.toFixed(1), Math.round((a[0] + b[0]) / 2), Math.round((a[1] + b[1]) / 2), +(w[0] - o[0]).toFixed(2), +(w[1] - o[1]).toFixed(2), 0]; } if (h && extra) extra(h); } catch (e) { console.error('urbana-east house', s.id, e); } (G.hms || (G.hms = {}))[s.id] = +(performance.now() - t0).toFixed(1); };
@@ -769,6 +783,7 @@ function houses(F, G, C, kit) {
     F.letters(P('stone', '#8a6a3a'), fr, '1102', 3.0, 3.2, 0.3, 0.32, -0.02, 0.14);
     const q = fr.P(4.6, 0, -4.5); F.cyl(C.black, 0.06, 0.07, 2.2, q[0], 0, q[2], 6); G.bx(P('stone', '#f3dfae'), q[0], q[2], 0.3, 0.3, 2.2, 2.6);
   });
+  yield;
   // Alpha Gamma Delta (1106 S Lincoln, 1928, French Eclectic): pale grey-cream brick with stone quoins, a steep flared slate
   // hip, rows of round-arched French doors on the ground floor, the round stair tower at the centre of the front with its
   // conical slate roof, a small steep entry gable, an iron fence round the front beds
@@ -789,8 +804,10 @@ function houses(F, G, C, kit) {
     for (let t = 0; t <= L - 2; t += 0.35) { const p = fr.P(1.0 + t, 0, -3.0); if (Math.abs(1.0 + t - L * 0.5) < 1.2) continue; G.bx(C.black, p[0], p[2], 0.03, 0.03, 0, 1.0); }
     G.sign(fr, L * 0.25, -5.0, ['ALPHA GAMMA DELTA']);
   });
+  yield;
   // Alpha Chi Omega (904 S Lincoln): no photo found; Georgian red brick with a white pedimented portico (round 10's guess)
   tryH({ id: 'r18933808', frontFn: G.toward('South Lincoln Avenue', 6), wall: C.brickRd, trim: C.white, roofP: C.slate, E: 7.6, front: 'portico', pcols: 4, letters: 'AXW', shut: C.dark });
+  yield;
   // Delta Zeta (710 W Ohio, Tudor): dark red brick with ragged limestone quoins, a steep hip-and-gable roof, a tall front
   // brick gable with an oculus, the projecting entry bay (white stucco and dark timbers below, a glazed oriel under a
   // copper cap above, DZ on the band between), a huge stepped chimney on the front
@@ -815,6 +832,7 @@ function houses(F, G, C, kit) {
     const cq = fr.P(L * 0.66, 0, -0.5); G.bx(lsR, cq[0], cq[2], 2.4, 1.2, 0, 1.6, ang(fr)); G.bx(dzB, cq[0], cq[2], 2.0, 1.0, 1.6, 6.0, ang(fr)); F.chimney(dzB, lsR, cq[0], cq[2], 1.3, 0.8, 6.0, h.roof.top + 1.6, ang(fr));
     const [wx, wz] = F.W(cq[0], cq[2]); kit.collideCircle(wx, wz, 1.2, 4);
   });
+  yield;
   // Alpha Xi Delta (715 W Michigan, 1915, Tudor): red brick below, a white stucco upper floor with close-set oxblood timbers,
   // a purplish slate roof with two front cross gables at the ends and three dormers between, a recessed porch at the centre
   const ox = P('stone', '#7b1e1e');
@@ -835,6 +853,7 @@ function houses(F, G, C, kit) {
     // a low brick terrace wall across the front
     for (const [a, b] of [[1.0, u - 2.5], [u + 2.5, L - 1.0]]) { G.fb(P('brick', '#8a3d30'), fr, a, b, 0, 0.7, -3.4, -3.0); G.fcol(fr, a, b, -3.45, -2.95, 0.7); }
   });
+  yield;
   // Gamma Phi Beta (1110 W Nevada): a three-storey, nine-bay Georgian block of red brick, white cornice, black shutters on
   // the upper floors, a low grey hip with end chimneys, a small two-column entry porch, white glazed sunrooms at both ends
   tryH({ id: 'w175621712', wall: P('brick', '#7c3529'), trim: C.white, roofP: K2(P).slateG, roofType: 'hip', E: 10.0, yb: 0.6, pitch: 0.75, dormers: 5, dormerW: 1.2, dormerH: 1.2, bay: 3.0,
@@ -850,6 +869,7 @@ function houses(F, G, C, kit) {
     }
     const u = h.fu; F.archBand(C.white, fr, u, 5.9, 0.55, 0.75, 0.08);
   });
+  yield;
   // 1204 S Lincoln (the former Kappa Delta house, 1918): red brick below an arcaded brick porch and a section of grey
   // square posts, a half-timbered cream upper floor with taupe boards
   tryH({ id: 'w406509765', wall: P('brick', '#8c3b30'), upper: { y: 6.6, p: P('stone', '#ece8dc'), timber: P('stone', '#8a8576'), stud: 1.2, cross: true }, trim: P('stone', '#8a8576'), sill: C.ls, lintel: false,
@@ -864,10 +884,13 @@ function houses(F, G, C, kit) {
     for (let u = arcEnd + 1.0; u < L - 0.8; u += 1.3) { const p = fr.P(u, 0, -dp + 0.2); G.bx(P('stone', '#8a8a86'), p[0], p[2], 0.25, 0.25, 0.7, 3.3, ang(fr)); }
     F.steps(C.conc, fr, h.fu - 1.2, h.fu + 1.2, 0.6, 3, 0.3, -dp); G.walk(fr, h.fu, 1.6, -dp - 0.9, 16);
   });
+  yield;
   // 805 W Ohio (historic, behind Kappa Kappa Gamma): no photo found; red brick with cream trim, a slate hip and a porch
   tryH({ id: 'w406509763', wall: C.brickRd, trim: C.cream, roofP: C.slate, E: 7.2, front: 'porch', pcols: 4 });
+  yield;
   // Institute of Government and Public Affairs (1007 W Nevada): no photo found; a three-storey Georgian house
   tryH({ id: 'w175628240', wall: C.brickRd, trim: C.white, roofP: C.slate, E: 10.4, front: 'porch', pcols: 4, rows: [{ y0: 1.5, y1: 3.1 }, { y0: 4.5, y1: 6.0 }, { y0: 7.4, y1: 8.8 }] });
+  yield;
 }
 const K2c = new Map();
 function K2(P) { if (!K2c.size) { K2c.set('slateG', P('roof', '#4a4d52')); K2c.set('roofDZ', P('roof', '#4a3f39')); K2c.set('slateP', P('roof', '#5b4c55')); K2c.set('roofGP', P('roof', '#6d6e6a')); } return Object.fromEntries(K2c); }

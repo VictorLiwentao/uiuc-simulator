@@ -15,11 +15,12 @@
 export const meta = { name: 'Presby Hall, Hub Champaign Daniel, Animal Sciences Laboratory, Art and Design', osm: ['w275079819', 'w900185290', 'w137475359', 'w104433868'] };
 import { makeHall } from './hall-kit.js';
 
-export function build(kit) {
+export function* build(kit) {
   const H = makeHall(kit);
   const { BR, TR, GL, MT, RF } = H;
   const fp = (id) => { const f = kit.footprint(id); return f ? f.outer : null; };
   const C = { lime: '#d7ccb3', slate: '#5f6569', white: '#eceae4', conc: '#c3bdb2', glass: '#1d262b', glassT: '#24343f', dark: '#3b3f43', darkP: '#4a4f54' };
+  yield;
 
   // ================================================================ PRESBY HALL
   {
@@ -28,18 +29,22 @@ export function build(kit) {
       const top = 13.2, PB = '#99512f';
       H.hall(ring, { floors: [0, 3.7, 6.85, 10.0], top, base: 1.0, gSill: 1.0, brick: PB, heads: true, ww: 1.3, bay: 3.0, sill: 0.8, head: 0.45, noRoof: true, noCope: true,
         C: { stone: C.lime, frame: '#e9e6dc' }, glass: [[-488, -478, -177, -170, 1.0, 15.5]], doors: [[-426.8, -93], [-475, -84.6]], seed: 61 });
+      yield;
       for (const e of H.ringFrames(ring)) { H.slab(TR, C.lime, e.F, 0, e.L, 3.35, 3.65, -0.06, 0); H.slab(TR, C.lime, e.F, -0.05, e.L + 0.05, top - 0.3, top, -0.12, 0); }
+      yield;
       // steep slate gables: the west wing's twin ridges, the middle wing, the south bar
       H.gable(-485.9, -474.9, -174.7, -113.5, top, 1.0, false, C.slate, PB, C.lime);
       H.gable(-474.9, -463.9, -174.7, -108.0, top, 1.0, false, C.slate, PB, C.lime);
       H.gable(-463.9, -448.4, -137.5, -106.2, top, 0.9, false, C.slate, PB, C.lime);
       H.gable(-481.5, -426.8, -101.4, -84.4, top, 0.9, true, C.slate, PB, C.lime);
+      yield;
       // fill under the gables where the outline steps (flat roofs between the gable blocks)
       H.ext(RF, '#6a6e70', kit.offset(ring, -0.2), top - 0.4, top + 0.05);
       // cross gables on the long west front and the courtyard side
       for (const z of [-160, -138, -122]) H.gable(-485.9, -479.5, z - 3.5, z + 3.5, top, 1.0, true, C.slate, PB, C.lime);
     }
   }
+  yield;
 
   // ================================================================ HUB CHAMPAIGN DANIEL
   {
@@ -59,8 +64,10 @@ export function build(kit) {
         }
         H.slab(TR, '#c9c2b6', F, -0.05, L + 0.05, 4.9, 5.3, -0.1, 0);
         H.slab(TR, '#c9c2b6', F, -0.08, L + 0.08, PT - 0.1, PT + 0.35, -0.15, 0.3);
+        yield;
       }
       H.ext(RF, '#8c8f90', kit.offset(ring, -0.2), PT - 0.3, PT + 0.05);
+      yield;
       // the tower: a U open to the north, the pool terrace in its court
       const TT = 44.6, bars = [[-247.6, -231.0, -129.5, -83.2], [-206.5, -193.6, -129.5, -83.4], [-231.0, -206.5, -97.5, -83.3]];
       const gridFace = (F, L, y0, y1) => {
@@ -76,6 +83,7 @@ export function build(kit) {
         const R = H.rectFrames(x0, x1, z0, z1);
         for (const k of ['N', 'S', 'E', 'W']) gridFace(R[k][0], R[k][1], PT, TT);
         H.ext(RF, '#7d8082', H.rr(x0 + 0.2, x1 - 0.2, z0 + 0.2, z1 - 0.2), TT - 0.3, TT + 0.1);
+        yield;
       }
       H.bx(MT, '#a3a7a8', -244, -235, TT + 0.1, TT + 3.2, -120, -100); H.bx(MT, '#a3a7a8', -204, -196, TT + 0.1, TT + 3.2, -120, -104);
       // the pool terrace: deck, pool, loungers, planters
@@ -85,11 +93,13 @@ export function build(kit) {
       H.bx(TR, '#e9e7e1', -226.4, -225.9, PT + 0.2, PT + 0.45, -122.4, -109.6); H.bx(TR, '#e9e7e1', -212.1, -211.6, PT + 0.2, PT + 0.45, -122.4, -109.6);
       for (let z = -121; z < -110; z += 2.2) { H.bx(MT, C.white, -229.5, -227.5, PT + 0.2, PT + 0.55, z, z + 0.7); H.bx(MT, C.white, -210.5, -208.5, PT + 0.2, PT + 0.55, z, z + 0.7); }
       for (const [x, z] of [[-229, -127], [-209, -127], [-229, -101], [-209, -101]]) { H.bx(TR, '#8c857a', x - 1, x + 1, PT + 0.2, PT + 0.9, z - 1, z + 1); kit.shrub(x, PT + 0.9, z, 1.4, 1.6); }
+      yield;
       // name over the Sixth Street lobby
       const F = H.frame(-247.6, -129.5, -1, 0);
       H.letters(MT, C.white, F, 'HUB', 23, 19.2, 2.2, -0.3, 0.12);
     }
   }
+  yield;
 
   // ================================================================ ANIMAL SCIENCES LABORATORY
   {
@@ -113,6 +123,7 @@ export function build(kit) {
       for (const [x, z] of [[142, 380], [142, 388], [208, 380], [208, 388], [175, 398]]) { H.cyl(MT, '#c4c7c8', 0.45, 0.45, 5.5, x, top, z, 10); H.cyl(MT, '#55595b', 0.38, 0.38, 0.05, x, top + 5.5, z, 10); }
     }
   }
+  yield;
 
   // ================================================================ ART AND DESIGN BUILDING
   // the OSM ring also takes in Krannert Art Museum east of x -379.4 (krannert-art-museum.js draws that part)
@@ -129,5 +140,5 @@ export function build(kit) {
     }
   }
 
-  return { object: H.finish({ roofKind: 6 }) };
+  return { object: yield* H.finishSteps({ roofKind: 6 }) };
 }
