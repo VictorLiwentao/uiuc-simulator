@@ -165,7 +165,11 @@ export class Streaming {
         d.standIns.delete(k); m.removeFromParent(); m.geometry.dispose();
       }
     }
-    if (!L.left() && d.weldPool && !d.weldPool.done) { d.weldPool.done = true; d.weldPool.finish(); }   // (all built: the workers stop)
+    if (!L.left() && !this.allDone) {   // all built: the weld workers stop; canvases only landmarks drew from go
+      this.allDone = true;
+      if (d.weldPool && !d.weldPool.done) { d.weldPool.done = true; d.weldPool.finish(); }
+      if (!params.has('keepcpu')) try { g.canvasShrunk = d.shrinkLandmarkCanvases(g.scene); } catch (e) { console.warn('canvas shrink failed', e); }
+    }
     lap('show');
     this.stats.batches++; this.stats.modules += batch.length; this.stats.finishMs += performance.now() - t0;
     for (const fn of this.listeners) try { fn(batch); } catch (e) { console.error('landmark listener failed', e); }

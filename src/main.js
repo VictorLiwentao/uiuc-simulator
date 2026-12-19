@@ -153,7 +153,7 @@ function releaseCanvasTextures(root, renderer, refs = [], scoped = false) {
   for (const [src, list] of bySrc) {
     try { for (const t of list) renderer.initTexture(t); } catch (e) { continue; }
     const c = src.data, ref = new WeakRef(c), stub = document.createElement('canvas'); stub.width = stub.height = 1;
-    bytes += c.width * c.height * 4; refs.push(ref);
+    bytes += c.width * c.height * 4; refs.push(ref); src.canvasRef = ref;
     src.data = stub;
     // landmark textures are drawn once while the campus is built; some modules keep their canvas in scope, so shrink it
     if (!scoped && list.every(t => fixed.has(t) && !shared.has(t))) { c.width = c.height = 1; }
@@ -162,6 +162,28 @@ function releaseCanvasTextures(root, renderer, refs = [], scoped = false) {
       const back = ref.deref(); if (back) src.data = back;
       delete src.needsUpdate; src.needsUpdate = true;
     } });
+  }
+  return bytes;
+}
+// Once every landmark is built (they stream in after the title): the canvases of textures only landmarks use go down to
+// 1 x 1, as at load when all were built at once (a module may keep its canvas in scope, and one built later could
+// have drawn from it, so not before). Returns the bytes.
+function shrinkLandmarkCanvases(scene) {
+  const lm = new Set(), other = new Set();
+  for (const top of scene.children) {
+    const into = /^landmark:/.test(top.name) ? lm : other;
+    top.traverse(o => {
+      const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      for (const m of ms) {
+        for (const v of Object.values(m)) if (v && v.isTexture && v.source) into.add(v.source);
+        if (m.uniforms) for (const u of Object.values(m.uniforms)) if (u && u.value && u.value.isTexture && u.value.source) into.add(u.value.source);
+      }
+    });
+  }
+  let bytes = 0;
+  for (const src of lm) {
+    const c = !other.has(src) && src.canvasRef && src.canvasRef.deref();
+    if (c && c.width * c.height > 1) { bytes += c.width * c.height * 4; c.width = c.height = 1; }
   }
   return bytes;
 }
@@ -354,7 +376,7 @@ async function boot() {
   const streak = game.streak = new SkyStreak(game);         // Sky Streak combos in the Illini Suit
   // the landmarks not built yet: behind the title, during play, and wherever you arrive (streaming.js)
   const streaming = game.streaming = new Streaming(game, { landmarks, weldPool, takeTrees, standIns: buildings.standIns, countOwners,
-    releaseLandmarkArrays, releaseCanvasTextures, hiddenIds, PACK, home: start });
+    releaseLandmarkArrays, releaseCanvasTextures, shrinkLandmarkCanvases, hiddenIds, PACK, home: start });
   let lastStep = 0, wasGround = true;
 
   // ------------------------------------------------------------------ title flyover
