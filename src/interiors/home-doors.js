@@ -519,5 +519,13 @@ function buildSigns() {
   const letters = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ color: '#f6f1e4', alphaMap: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide })); letters.name = 'home-sign-letters'; root.add(letters);
   DRAW.signs = posts; DRAW.letters = letters;
 }
-// the lawn signs drawn again (one came or went)
-export function redrawSigns() { if (DRAW) buildSigns(); }
+// the lawn signs drawn again (one came or went). Signs come and go in runs (a batch of landmarks streamed in settles door
+// after door), and each drawing reads back a ~4 MB atlas: draw them once the run goes quiet (300 ms), and at the
+// latest 4 s after its first change. (Drawing per door made ~400 MB of garbage while the campus streamed in.)
+let signTimer = 0, signSince = 0;
+export function redrawSigns() {
+  if (!DRAW) return;
+  const now = performance.now();
+  if (signTimer) clearTimeout(signTimer); else signSince = now;
+  signTimer = setTimeout(() => { signTimer = 0; if (DRAW) buildSigns(); }, Math.max(0, Math.min(300, signSince + 4000 - now)));
+}

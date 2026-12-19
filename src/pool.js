@@ -12,6 +12,11 @@
 const MAXV = 65535;           // vertices per indexed pool (16-bit indices)
 const MAXV_FLAT = 1 << 18;    // vertices per non-indexed pool
 const BIG = 1 << 20;          // a geometry this big (bytes) is already a full buffer: leave it as it is
+// a pooled geometry's dispose: its buffers are shared, so disposing one member must not delete them under the others.
+// Made out here, not in poolMeshes: a function made in there keeps that pass's whole scope alive (the scene-wide `users`
+// map with every mesh and material of that moment) for as long as the geometry lives, and with a pass for every batch
+// of landmarks streamed in, that held on to ~70 MB of meshes long since replaced.
+const keepShared = function () {};
 
 const plainAttr = (T, a) => a && !a.isInterleavedBufferAttribute && !a.isInstancedBufferAttribute && a.usage === T.StaticDrawUsage &&
   a.onUploadCallback === T.BufferAttribute.prototype.onUploadCallback && a.array && a.array.length === a.count * a.itemSize && !a.updateRanges?.length;
@@ -90,8 +95,7 @@ export function poolMeshes(T, roots, scene) {
         } else ng.setDrawRange(v, n);
         ng.boundingSphere = g.boundingSphere; ng.boundingBox = g.boundingBox;
         ng.name = g.name; ng.userData = g.userData;
-        // the buffers are shared: disposing one member must not delete them under the others
-        ng.dispose = function () {};
+        ng.dispose = keepShared;
         for (const o of users.get(g)) o.geometry = ng;
         st.buffersBefore += names.length + (indexed ? 1 : 0);
         for (const k of names) free(g.attributes[k]);
