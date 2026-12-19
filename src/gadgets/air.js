@@ -38,6 +38,19 @@ const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _h = new THREE.Vector3(), _r = new THREE.Vector3();
 const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
+// fast travel's paths. The arc: S to E in T seconds, a parabola apex metres above the straight line at its middle
+export function arcAt(G, u, p, v) {
+  const S = G.S, E = G.E;
+  p.set(S.x + (E.x - S.x) * u, S.y + (E.y - S.y) * u + 4 * G.apex * u * (1 - u), S.z + (E.z - S.z) * u);
+  if (v) v.set((E.x - S.x) / G.T, ((E.y - S.y) + 4 * G.apex * (1 - 2 * u)) / G.T, (E.z - S.z) / G.T);
+  return p;
+}
+// the glide down: O to E, sinking fast at first and flaring at the end, with a lazy S-turn (amp metres) to one side.
+// (G.k > 1: holds its height longer before the flare, to clear something on the way in)
+export function glideAt(G, u, p) {
+  const O = G.O, E = G.E, lat = Math.sin(Math.PI * u) * G.amp * G.side * Math.sin(Math.PI * u * 2 + 0.3);
+  return p.set(O.x + (E.x - O.x) * u + G.rx * lat, E.y + (O.y - E.y) * Math.pow(1 - Math.pow(u, G.k || 1), 1.55), O.z + (E.z - O.z) * u + G.rz * lat);
+}
 
 export class Air {
   constructor(H) {
@@ -590,14 +603,19 @@ export class Air {
     if (H.suit.on && ctl.swingPress && this.mt > 0.4) {   // break out of the arc and swing
       this.tumble.w = 0; this.extra.identity(); this.guide = null; const f = this.onLand; this.onLand = null; this.setMode('air'); this.attach(ctl); if (f) f(true); return;
     }
-    const u = Math.min(1, this.mt / G.T), S = G.S, E = G.E;
-    const y = S.y + (E.y - S.y) * u + 4 * G.apex * u * (1 - u);
-    this.com.set(S.x + (E.x - S.x) * u, y, S.z + (E.z - S.z) * u);
-    this.vel.set((E.x - S.x) / G.T, ((E.y - S.y) + 4 * G.apex * (1 - 2 * u)) / G.T, (E.z - S.z) / G.T);
+    const u = Math.min(1, this.mt / G.T), E = G.E;
+    arcAt(G, u, this.com, this.vel);
+    let k = Math.abs(1 - 2 * u);
+    if (G.old) {   // re-planned in the air (replanGuided): out of the old arc into this one
+      const O = G.old, uo = Math.min(1, (O.t0 + this.mt) / O.T), w = smooth(0, G.blend, this.mt);
+      arcAt(O, uo, _a, _b);
+      this.com.lerpVectors(_a, this.com, w); this.vel.lerpVectors(_b, this.vel, w); k += (Math.abs(1 - 2 * uo) - k) * (1 - w);
+      if (w >= 1) G.old = null;
+    }
     this.trail(dt);
     // spin slower near the top, faster coming down
-    this.tumble.w = 2 + 4 * Math.abs(1 - 2 * u);
-    this.heading(_h); this.poser.starfish(this.t, 0.8 + 0.4 * Math.abs(1 - 2 * u));
+    this.tumble.w = 2 + 4 * k;
+    this.heading(_h); this.poser.starfish(this.t, 0.8 + 0.4 * k);
     this.orient(UP, _h, this.qT);
     if (u >= 1 && G.glide) { this.guide = null; this.startParaG(G.glide); return; }
     if (u >= 1) {
@@ -676,22 +694,43 @@ export class Air {
   // fast travel's last stretch: a scripted glide from where the arc ended down to the spot, with a lazy S-turn and a
   // flare at the end
   startParaG(gl) {
-    const E = gl.E, O = this.com.clone(), dx = E.x - O.x, dz = E.z - O.z, L = Math.hypot(dx, dz) || 1;
-    this.pg = { O, E: E.clone(), T: gl.T, side: Math.random() < 0.5 ? 1 : -1, amp: Math.min(6, L * 0.07), rx: -dz / L, rz: dx / L, prev: O.clone() };
+    this.pg = this.glidePath(this.com, gl.E, gl.T, Math.random() < 0.5 ? 1 : -1);
+    const dx = gl.E.x - this.com.x, dz = gl.E.z - this.com.z, L = Math.hypot(dx, dz) || 1;
     this.vel.set(dx / L * 12, -3, dz / L * 12);   // (not the arc's speed, for the first frame's camera)
     this.setMode('paraG'); this.canopy.open(); this.tumble.w = 0; this.flip = null; this.turnRate = 0;
     this.H.audio.open(1); this.cam.shake = Math.max(this.cam.shake, 0.2);
     this.poser.para(this.t, 0);
+  }
+  glidePath(from, E, T, side, amp, k = 1) {
+    const O = from.clone(), dx = E.x - O.x, dz = E.z - O.z, L = Math.hypot(dx, dz) || 1;
+    return { O, E: E.clone(), T, side, amp: amp ?? Math.min(6, L * 0.07), k, rx: -dz / L, rz: dx / L, prev: O.clone() };
+  }
+  // A landmark on the way down was built in mid-flight (cannon.js built()): carry on along a new path from where you are,
+  // blending out of the old one over the first `blend` seconds, so neither where you are nor how fast you go jumps.
+  // The arc (guided): to A in T seconds, apex metres up, then the glide (or null: straight down onto A)
+  replanGuided(A, apex, T, glide, blend = 1) {
+    const G = this.guide; if (!G || this.mode !== 'guided') return false;
+    this.guide = { S: this.com.clone(), E: A.clone(), apex, T, glide, blend: Math.min(blend, T * 0.6), old: { S: G.S, E: G.E, apex: G.apex, T: G.T, t0: this.mt } };
+    this.mt = 0; return true;
+  }
+  // ...or the glide (paraG): n, a new glidePath from here
+  replanGlide(n, blend = 1) {
+    const G = this.pg; if (!G || this.mode !== 'paraG') return false;
+    n.blend = Math.min(blend, n.T * 0.6); n.old = { O: G.O, E: G.E, T: G.T, side: G.side, amp: G.amp, k: G.k, rx: G.rx, rz: G.rz, t0: this.mt }; n.prev.copy(G.prev);
+    this.pg = n; this.mt = 0; return true;
   }
   updParaG(dt, ctl) {
     const H = this.H, G = this.pg;
     if (H.suit.on && ctl.swingPress && this.mt > 0.3) {   // break out and swing
       this.pg = null; const f = this.onLand; this.onLand = null; this.setMode('air'); this.attach(ctl); if (f) f(true); return;
     }
-    const u = Math.min(1, this.mt / G.T), O = G.O, E = G.E;
-    const lat = Math.sin(Math.PI * u) * G.amp * G.side * Math.sin(Math.PI * u * 2 + 0.3);
-    const y = E.y + (O.y - E.y) * Math.pow(1 - u, 1.55);
-    this.com.set(O.x + (E.x - O.x) * u + G.rx * lat, y, O.z + (E.z - O.z) * u + G.rz * lat);
+    const u = Math.min(1, this.mt / G.T), E = G.E;
+    glideAt(G, u, this.com);
+    if (G.old) {   // re-planned (replanGlide): out of the old glide into this one
+      const O = G.old, w = smooth(0, G.blend, this.mt);
+      this.com.lerpVectors(glideAt(O, Math.min(1, (O.t0 + this.mt) / O.T), _a), this.com, w);
+      if (w >= 1) G.old = null;
+    }
     if (dt > 0) { this.vel.subVectors(this.com, G.prev).divideScalar(dt); G.prev.copy(this.com); }
     const turn = clamp(-Math.cos(Math.PI * u * 2 + 0.3) * G.side * 0.6, -1, 1);
     this.turnRate += (turn - this.turnRate) * Math.min(1, dt * 2);

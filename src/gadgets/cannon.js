@@ -5,7 +5,8 @@
 //   · Fast travel: picking a place on the map or in Travel brings up a cannon right where you stand. You hop in, it
 //     swings round to face the place, the fuse burns, and BOOM: you fly there across the sky and land on your face
 //     (or in a three-point landing in the Illini Suit). Space skips the ride; the Illini Suit can break out of the arc and
-//     swing (hold Shift or the right mouse button).
+//     swing (hold Shift or the right mouse button). Landmarks still to be built where you land are asked for as the
+//     trip begins; if they arrive while you're on your way, the rest of the flight is planned again (built()).
 //   · The pocket cannon (K, or Cannon on the travel dock): toss its capsule ahead of you, watch it unfold (launcher.js),
 //     climb in and aim it like a campus cannon. It packs itself away after the shot, or when you climb out (the capsule
 //     flies back to your hand). Fast travel uses the same pocket cannon.
@@ -14,7 +15,8 @@
 import * as THREE from 'three';
 import { fogify } from '../env.js';
 import { isTouch } from '../config.js';
-import { COM, BALL_G } from './air.js';
+import { COM, BALL_G, arcAt, glideAt } from './air.js';
+import { prefetch } from './built.js';
 import { treesNear } from './web.js';
 import { buildLauncher } from './launcher.js';
 import { bus } from '../bus.js';
@@ -25,6 +27,8 @@ const back = (u) => { const c = 1.9; return 1 + (c + 1) * Math.pow(u - 1, 3) + c
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
 const V0 = (p) => 24 + p * 76;   // muzzle speed for power 0..1
+const LAND_R = 160;              // landmarks built ahead of a fast-travel landing: the glide in starts up to 120 m out
+const AIM_R = 120;               // ...and around where an aimed shot would land (streaming.js ARRIVE_R)
 
 // spots: [name, x, z, yaw of the barrel at rest]
 const SPOTS = [
@@ -382,6 +386,8 @@ export class Cannons {
     this.aimYaw = U.turn.rotation.y; this.aimElev = 0.15;
     H.air.take(); H.air.setMode('puppet');
     this.st = { kind: 'travel', c: port, phase: 'deploy', t: 0, spawn, then, hd, d, hand, from: P.pos.clone(), name: spawn.name || this.placeName(spawn.x, spawn.z) || 'somewhere on campus' };
+    // the landmarks where you'll come down (the glide in included) are built while the cannon unfolds and you fly
+    prefetch(g, spawn.x, spawn.z, LAND_R);
     g.input.showTouch(false);
     this.ui.querySelector('.cu-dest').textContent = `${this.st.name} · ${d > 950 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 10) * 10 + ' m'}`;
     this.ui.querySelector('.cu-tip').innerHTML = H.suit.on ? (isTouch ? 'Hold <b>Swing</b> to break out and swing' : 'Hold <kbd>Shift</kbd> or the right mouse button to break out and swing') : '';
@@ -401,13 +407,18 @@ export class Cannons {
       H.air.onLand = null; H.air.guide = null;
       H.air.com.set(sp.x, COM, sp.z); H.air.vel.set(0, 0, 0); H.air.facing = sp.yaw ?? s.hd; this.g.player.obj.visible = true;
       H.air.toGround(); this.g.rig.yaw = this.g.player.facing;
+      // (as any trip: if the landmarks there are still being built, "Getting ready…" until they are)
+      if (this.g.sim && this.g.sim.tp) this.g.sim.tp(sp.x, sp.z);
       if (s.c.port) { s.c.o.visible = false; s.c.o.userData.puck.visible = false; s.c.noPack = true; }
       this.arrive(s);
       setTimeout(() => { f.style.opacity = 0; }, 120);
     }, 360);
   }
-  arrive(s) {
-    const g = this.g; g.hud.curPlace = null; g.hud.placeTimer = 0;
+  // the trip is over (landed: down at the spot, where a landmark still being built holds you behind "Getting ready…"
+  // as any trip would; almost never, as they were asked for at the start)
+  arrive(s, landed = false) {
+    const g = this.g, L = g.landmarks; g.hud.curPlace = null; g.hud.placeTimer = 0;
+    if (landed && L && L.arrive) { const p = g.player.pos; L.arrive(p.x, p.z); }
     this.end();
     if (s.c.port) { if (s.c.noPack) s.c.noPack = false; else this.pack(s.c, false, 0.8); }
     bus.emit('travel', { name: s.name || '', x: this.g.player.pos.x, z: this.g.player.pos.z, via: 'cannon' });
@@ -487,6 +498,7 @@ export class Cannons {
       if (Math.abs(wrap(prevYaw - this.aimYaw)) > 0.0001) { s.clickA = (s.clickA || 0) + Math.abs(wrap(prevYaw - this.aimYaw)); if (s.clickA > 0.12) { s.clickA = 0; H.audio.click(); } }
       const m = this.muzzle(c, new THREE.Vector3()), v = this.dir(new THREE.Vector3()).multiplyScalar(V0(this.power));
       const sim = this.simulate(m, v); this.drawPreview(sim, H.air.t);
+      if (sim.hit && (s.preT = (s.preT || 0) - dt) <= 0) { s.preT = 0.25; this.aimAhead(sim.hit.p); }
       const where = this.ui.querySelector('.cu-where');
       if (sim.hit) {
         const d = Math.round(Math.hypot(sim.hit.p.x - c.x, sim.hit.p.z - c.z)), nm = sim.hit.b && sim.hit.b.name ? sim.hit.b.name : this.placeName(sim.hit.p.x, sim.hit.p.z);
@@ -510,6 +522,14 @@ export class Cannons {
         this.pack(c, false, 1.1);
       }
     }
+  }
+  // the landmarks where an aimed shot comes down are built while you aim (one spot at a time). The shot itself flies
+  // real ballistics against whatever is built when it gets there, and the preview redraws as they come in
+  aimAhead(p) {
+    const L = this.g.landmarks; if (!L || !L.ready || L.ready(p.x, p.z, AIM_R)) return;
+    const k = this.pre; if (k && k.busy && Math.hypot(k.x - p.x, k.z - p.z) < 60) return;
+    const e = this.pre = { x: p.x, z: p.z, busy: true };
+    prefetch(this.g, p.x, p.z, AIM_R).then(() => { e.busy = false; });
   }
   fuseFx(c, dt, k = 0) {
     const U = c.o.userData; c.o.updateMatrixWorld(true);
@@ -546,30 +566,9 @@ export class Cannons {
       if (u >= 1) { P.obj.scale.setScalar(1); P.obj.rotation.set(0, 0, 0); H.air.hide(H.air.com); H.audio.plunk(); s.phase = 'turn'; s.t = 0; s.y0 = U.turn.rotation.y; s.e0 = -U.pitch.rotation.x; }
       return;
     }
-    // where the arc goes: apex high enough to clear the campus on the way
-    if (!s.plan) {
-      // the arc ends short of the spot, high enough to glide the rest of the way in on the paraglider
-      const E = new THREE.Vector3(s.spawn.x, COM, s.spawn.z), d = s.d;
-      const m = this.muzzle(c, new THREE.Vector3());
-      const ux = (E.x - m.x) / d, uz = (E.z - m.z) / d;
-      // spots sit beside buildings, so if the straight-in approach is blocked, come in from a more open side (or a
-      // shorter, higher glide)
-      let Lg = d < 70 ? 0 : clamp(d * 0.35, 30, 120), O = null;
-      if (Lg) {
-        const a0 = Math.atan2(ux, uz);
-        search: for (const lf of [1, 0.7, 0.45, 0.3]) for (const off of [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4, 2, -2, Math.PI]) for (let k = 0; k < 5; k++) {
-          const L = Lg * lf, a = a0 + off, P = new THREE.Vector3(E.x - Math.sin(a) * L, E.y + Math.max(10, L * 0.24) + k * 8, E.z - Math.cos(a) * L);
-          if (!this.glideHits(P, E)) { O = P; Lg = L; break search; }
-        }
-        if (!O) Lg = 0;
-      }
-      const A = O || E, da = Math.hypot(A.x - m.x, A.z - m.z);
-      let apex = clamp(22 + da * 0.2, 28, 300); const T = clamp(2.5 + da / 480, 2.7, 6.4);
-      for (let k = 0; k < 6; k++) { if (!this.arcHits(m, A, apex)) break; apex *= 1.3; }
-      const Tg = Lg ? Math.max(3, Lg / 17, (O.y - E.y) / 7) : 0;   // (a high, short glide spirals down slower)
-      // aim the barrel along the start of the arc
-      s.plan = { E, A, apex, T, Tg, glide: Lg ? { E, T: Tg } : null, elev: Math.atan2(4 * apex + (A.y - m.y), da) };
-    }
+    // where the arc goes: apex high enough to clear the campus on the way (against the landmarks built so far: if the
+    // landing's are still being built, built() plans again when they are)
+    if (!s.plan) s.plan = this.planTravel(s, this.muzzle(c, new THREE.Vector3()));
     if (s.phase === 'turn') {
       const u = clamp(s.t / 0.75, 0, 1), e = ease(u);
       const yaw = s.y0 + wrap(s.hd - s.y0) * e, el = s.e0 + (Math.min(1.35, s.plan.elev) - s.e0) * e;
@@ -584,10 +583,10 @@ export class Cannons {
       if (s.t >= 0.5) {
         U.recoil.position.x = 0;
         this.boom(c, (m) => {
-          s.S = m.clone(); s.phase = 'fly'; s.t = 0;
+          s.S = m.clone(); s.phase = 'fly'; s.t = 0; s.ft = 0; s.fT = s.plan.T + s.plan.Tg;
           H.air.launchGuided(s.S, s.plan.A, s.plan.apex, s.plan.T, (broke) => {
             if (broke) { this.arrive(s); return; }
-            this.arrive(s); g.rig.yaw = g.player.facing; g.rig.pitch = 0.15;
+            this.arrive(s, true); g.rig.yaw = g.player.facing; g.rig.pitch = 0.15;
             H.audio.cheer();
           }, s.plan.glide);
         });
@@ -597,8 +596,8 @@ export class Cannons {
     if (s.phase === 'fly') {
       const mode = H.air.mode, gl = mode === 'paraG';
       if (mode !== 'guided' && !gl) return;   // landed (the land callback ends this)
-      const Tt = s.plan.T + s.plan.Tg, tt = gl ? s.plan.T + H.air.mt : H.air.mt;
-      const u = clamp(tt / Tt, 0, 1); prog.style.width = Math.round(u * 100) + '%';
+      s.ft += dt;   // (time in the air: the arc and the glide, however often they were re-planned)
+      const u = clamp(s.ft / s.fT, 0, 1); prog.style.width = Math.round(u * 100) + '%';
       const com = H.air.com, v = _c.copy(H.air.vel); v.y *= gl ? 0.3 : 1; v.normalize(); const E = s.plan.E;
       const hx = Math.sin(s.hd), hz = Math.cos(s.hd);
       // chase behind and above; under the canopy, closer and lower so the wing fills the top of the frame; then swing
@@ -610,6 +609,96 @@ export class Cannons {
       chase.lerp(landPos, we); lookA.lerp(landLook, we);
       this.ease(dt, chase, lookA, (gl ? 60 : 64 + 8 * Math.sin(Math.PI * u)) - 6 * we, gl ? 4 : 7);
     }
+  }
+  // fast travel's flight from the muzzle m: an arc to the start of a glide in to the spot (or, for a short hop, onto it)
+  planTravel(s, m) {
+    const E = new THREE.Vector3(s.spawn.x, COM, s.spawn.z), d = s.d;
+    // the arc ends short of the spot, high enough to glide the rest of the way in on the paraglider
+    const { O, Lg } = this.approach(E, Math.atan2((E.x - m.x) / d, (E.z - m.z) / d), d < 70 ? 0 : clamp(d * 0.35, 30, 120));
+    const A = O || E, da = Math.hypot(A.x - m.x, A.z - m.z);
+    let apex = clamp(22 + da * 0.2, 28, 300); const T = clamp(2.5 + da / 480, 2.7, 6.4);
+    for (let k = 0; k < 6; k++) { if (!this.arcHits(m, A, apex)) break; apex *= 1.3; }
+    const Tg = Lg ? Math.max(3, Lg / 17, (O.y - E.y) / 7) : 0;   // (a high, short glide spirals down slower)
+    // aim the barrel along the start of the arc
+    return { E, A, apex, T, Tg, glide: Lg ? { E, T: Tg } : null, elev: Math.atan2(4 * apex + (A.y - m.y), da) };
+  }
+  // where the glide in to E starts, coming from heading a0 (Lg m out at first): spots sit beside buildings, so if the
+  // straight-in approach is blocked, come in from a more open side (or a shorter, higher glide). { O: null } for none
+  approach(E, a0, Lg) {
+    if (Lg) for (const lf of [1, 0.7, 0.45, 0.3]) for (const off of [0, 0.45, -0.45, 0.9, -0.9, 1.4, -1.4, 2, -2, Math.PI]) for (let k = 0; k < 5; k++) {
+      const L = Lg * lf, a = a0 + off, P = new THREE.Vector3(E.x - Math.sin(a) * L, E.y + Math.max(10, L * 0.24) + k * 8, E.z - Math.cos(a) * L);
+      if (!this.glideHits(P, E)) return { O: P, Lg: L };
+    }
+    return { O: null, Lg: 0 };
+  }
+  // A landmark was just built (gadgets built()). Fast travel planned its flight against what was there; the landing's
+  // landmarks were asked for when the trip began (travel()), so they usually arrive while you're on your way. Before
+  // the shot: plan again (the barrel swings to the new angle). In the air: if the rest of the way now runs into
+  // something, carry on along a new path from where you are, blended in so nothing jumps (air.js replanGuided)
+  built(batch, changed) {
+    const s = this.st; if (!s || s.kind !== 'travel' || s.skipping || !s.plan || !changed.length) return;
+    const H = this.H, A = H.air, c = s.c, U = c.o.userData;
+    if (s.phase === 'turn' || s.phase === 'fuse') {
+      const p = this.planTravel(s, this.muzzle(c, new THREE.Vector3())), moved = Math.abs(Math.min(1.35, p.elev) - Math.min(1.35, s.plan.elev)) > 0.03;
+      s.plan = p;
+      if (moved) { if (U.charge) U.charge(0); s.phase = 'turn'; s.t = 0; s.y0 = U.turn.rotation.y; s.e0 = -U.pitch.rotation.x; }
+      return;
+    }
+    if (s.phase !== 'fly') return;
+    const E = s.plan.E;
+    if (A.mode === 'guided' && A.guide) {
+      const G = A.guide, u0 = Math.min(1, A.mt / G.T);
+      const glideBad = !!G.glide && this.glideHits(G.E, G.glide.E), arcBad = this.restHits(G, u0);
+      if (!glideBad && !arcBad) return;
+      const C = A.com, dE = Math.hypot(E.x - C.x, E.z - C.z);
+      let end = G.E, glide = G.glide, Tg = s.plan.Tg;
+      if (glideBad || (!glide && arcBad)) {   // a new way in
+        const { O, Lg } = this.approach(E, Math.atan2(E.x - C.x, E.z - C.z), dE < 70 ? 0 : clamp(dE * 0.35, 30, 120));
+        end = O || E; Tg = Lg ? Math.max(3, Lg / 17, (O.y - E.y) / 7) : 0; glide = Lg ? { E, T: Tg } : null;
+      }
+      // the rest of the arc in the time it had left, going up or down as it was as far as the new path allows
+      const T = Math.max(1.2, G.T - A.mt);
+      let apex = Math.max(0, (A.vel.y * T - (end.y - C.y)) / 4);
+      for (let k = 0; k < 10; k++) { if (!this.arcHits(C, end, apex)) break; apex = Math.max(apex * 1.3, 8); }
+      if (!A.replanGuided(end, apex, T, glide, Math.min(1.2, T * 0.5))) return;
+      s.plan = { ...s.plan, A: end, apex, T, Tg, glide };
+      s.fT = s.ft + T + (glide ? Tg : 0);
+      return;
+    }
+    if (A.mode === 'paraG' && A.pg) {
+      const G = A.pg, u0 = Math.min(1, A.mt / G.T);
+      if (!this.glideRestHits(G, u0)) return;
+      // from here: the S-turn the other way, or none, holding the height longer before the flare if that's what clears it
+      const T = Math.max(1.5, G.T - A.mt);
+      for (const k of [1, 1.6, 2.4]) for (const [side, amp] of [[G.side, G.amp], [-G.side, G.amp], [G.side, 0]]) {
+        const n = A.glidePath(A.com, G.E, T, side, amp, k);
+        if (this.glideRestHits(n, 0)) continue;
+        if (A.replanGlide(n, Math.min(1, T * 0.5))) s.fT = s.ft + T;
+        return;
+      }
+      // (no clear way in from here: carry on as planned)
+    }
+  }
+  // does the rest of an arc (from u0) run into a building?
+  restHits(G, u0) {
+    const sky = this.H.sky, p = _a;
+    for (let i = 1; i <= 40; i++) {
+      const u = u0 + (1 - u0) * i / 40; if (u > 0.985) break;
+      arcAt(G, u, p);
+      if (sky.blockAt(p.x, p.z, p.y - COM)) return true;
+    }
+    return false;
+  }
+  // ...or the rest of a glide (air.js glideAt), the pilot and the wing above
+  glideRestHits(G, u0) {
+    const sky = this.H.sky, p = _a, dx = G.E.x - G.O.x, dz = G.E.z - G.O.z, L = Math.hypot(dx, dz) || 1, rx = -dz / L, rz = dx / L;
+    for (let i = 1; i <= 40; i++) {
+      const u = u0 + (1 - u0) * i / 40; if (u > 0.94) break;
+      glideAt(G, u, p);
+      if (sky.blockAt(p.x, p.z, p.y - COM - 0.6)) return true;
+      for (const w of [-3.6, 0, 3.6]) if (sky.blockAt(p.x + rx * w, p.z + rz * w, p.y + 3.6)) return true;
+    }
+    return false;
   }
   // the straight glide from O down to E (the flare at the end hugs the ground, so check above the line)
   // (the same path the air controller flies, S-turn either way; the pilot, and the wing's full span above, clear of

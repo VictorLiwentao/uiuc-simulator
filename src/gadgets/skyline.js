@@ -11,6 +11,13 @@
 // Where the load measured the drawn roofs (solids.js: rec.hf), a block is that height field inside its outline instead of
 // a flat prism: pitched roofs slope, a tower on a podium is a wall above the podium, and b.h is the highest drawn point.
 // ray() and push() also report the top of the wall they found (out.top, the 6th entry), which is where a wall run ends.
+//
+// Landmarks are built after the load too (streaming.js): until then their footprints are plain blocks of the tagged
+// height (as their stand-ins are drawn), and once one is built refresh(ids) reads its drawn roof in place. Blocks are
+// never replaced or reordered, so whoever holds one (a web anchor's target, the daily rooftop, a landing) keeps a
+// valid block; one with nothing drawn above head height after all (a plaza) just leaves the grid (b.live false).
+//
+//   refresh(ids)          re-read the blocks of these footprint ids from their records: the blocks that changed
 import * as THREE from 'three';
 import { topAt as hfTop, cellTop, pushOut, rayHit, CELL } from '../solids.js';
 
@@ -25,20 +32,44 @@ const pip = (x, z, ring) => {
 
 export class Skyline {
   constructor(records, cell = 25) {
-    this.cell = cell; this.grid = new Map(); this.blocks = [];
+    this.cell = cell; this.grid = new Map(); this.blocks = []; this.byId = new Map();
+    // (every footprint tall enough gets a block, built or not, so the list is the same whichever landmarks the load built)
     for (const r of records) {
       if (!(r.h >= 2.5) || r.outer.length < 3) continue;
-      const hf = r.hf ? r : null;
-      if (hf && !(r.top > Math.max(2.5, r.mh || 0))) continue;   // nothing drawn here above head height (a plaza, a cleared site)
-      const b = { outer: r.outer, holes: r.holes || [], h: hf ? r.top : r.h, mh: r.mh > 0.3 ? r.mh : 0, name: r.name, hf, x0: 1e9, z0: 1e9, x1: -1e9, z1: -1e9 };
+      const b = { outer: r.outer, holes: r.holes || [], h: r.h, mh: r.mh > 0.3 ? r.mh : 0, name: r.name, hf: null, rec: r, i: this.blocks.length, live: false, x0: 1e9, z0: 1e9, x1: -1e9, z1: -1e9 };
       for (const [x, z] of b.outer) { if (x < b.x0) b.x0 = x; if (x > b.x1) b.x1 = x; if (z < b.z0) b.z0 = z; if (z > b.z1) b.z1 = z; }
-      const id = this.blocks.length; this.blocks.push(b);
-      for (let gx = Math.floor(b.x0 / cell); gx <= Math.floor(b.x1 / cell); gx++)
-        for (let gz = Math.floor(b.z0 / cell); gz <= Math.floor(b.z1 / cell); gz++) {
-          const k = gx * 100003 + gz; let a = this.grid.get(k); if (!a) this.grid.set(k, a = []); a.push(id);
-        }
+      this.blocks.push(b);
+      if (r.id != null) { let a = this.byId.get(r.id); if (!a) this.byId.set(r.id, a = []); a.push(b); }
+      this.read(b);
     }
     this._seen = new Set(); this._list = [];
+  }
+  // a block's roof from its record: the drawn height field where one was measured, else a flat top at the tagged height
+  read(b) {
+    const r = b.rec, hf = r.hf ? r : null;
+    const live = !hf || r.top > Math.max(2.5, r.mh || 0);   // (nothing drawn here above head height: a plaza, a cleared site)
+    b.hf = hf; b.h = hf ? r.top : r.h; b.hfa = r.hf || null;
+    if (live !== b.live) { b.live = live; this.index(b, live); }
+  }
+  // put a block in (or take it out of) the grid cells it covers
+  index(b, add) {
+    const c = this.cell;
+    for (let gx = Math.floor(b.x0 / c); gx <= Math.floor(b.x1 / c); gx++)
+      for (let gz = Math.floor(b.z0 / c); gz <= Math.floor(b.z1 / c); gz++) {
+        const k = gx * 100003 + gz; let a = this.grid.get(k);
+        if (add) { if (!a) this.grid.set(k, a = []); a.push(b.i); }
+        else if (a) { const j = a.indexOf(b.i); if (j >= 0) a.splice(j, 1); if (!a.length) this.grid.delete(k); }
+      }
+  }
+  // a landmark was built: its footprints' drawn roofs (solids.js fillHeights) replace their plain blocks, in place
+  refresh(ids) {
+    const out = [];
+    for (const id of ids) for (const b of this.byId.get(id) || []) {
+      const h = b.h, hfa = b.hfa, live = b.live;
+      this.read(b);
+      if (b.h !== h || b.hfa !== hfa || b.live !== live) out.push(b);
+    }
+    return out;
   }
   // the drawn roof at (x, z) of a block (its flat top where the load didn't measure one)
   topAt(b, x, z) { return b.hf ? hfTop(b.hf, x, z) : b.h; }

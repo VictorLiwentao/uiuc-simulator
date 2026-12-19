@@ -11,6 +11,9 @@ import { isTouch } from '../config.js';
 import { buildBike } from '../player.js';
 import { bus } from '../bus.js';
 import { API, REPORT, READ } from '../api.js';
+import { prefetch } from '../gadgets/built.js';
+
+const COURSE_R = 120;   // landmarks built around each stretch of a course as a race starts (streaming.js ARRIVE_R)
 
 // ---- the course table. Plain data and arithmetic only between "<courses>" and "</courses>": tools/export-courses.mjs
 // runs that part on its own to write workers/stats/src/courses.json, which the ghost server checks shared runs against
@@ -275,12 +278,24 @@ export class Races {
     fun.ui.showSplash(mode === 'board' ? 'Ring race' : MODES[mode].kick, c.name, (beat ? `Beat your friend's ${fmtTime(beat)}. ` : '') + (isTouch ? `Push the stick to the rim right at GO ${go}` : `Hold Shift right at GO ${go}`));
     fun.track();
     bus.emit('race', { id: c.id, phase: 'start' });
+    this.ahead(run);
     // another player's ghost joins when the server answers (the countdown doesn't wait; it can join mid-race)
     fetchGhosts(c.id).then((d) => {
       if (this.run !== run) return;
       const o = pickGhost(d, c, R.best, beat); if (!o) return;
       run.other = o; this.ghostFor(mode, this.other); this.drawTag(whose(o), fmtTime(o.t));
     }).catch(() => { /* no ghost */ });
+  }
+  // the landmarks along the course, built in the order you'll meet them (the pad first) while the countdown runs and
+  // you race, one stretch at a time so a trip somewhere else never waits behind the whole course (streaming.js)
+  async ahead(run) {
+    const c = run.c; let px = Infinity, pz = Infinity;
+    for (const [x, z] of [[c.pad[0], c.pad[1]], ...c.rings.map(r => [r[0], r[2]])]) {
+      if (this.run !== run) return;   // (quit, or restarted: that run asks again)
+      if (Math.hypot(x - px, z - pz) < 70) continue;   // (rings close together: one ask covers them)
+      px = x; pz = z;
+      await prefetch(this.g, x, z, COURSE_R);
+    }
   }
   restart() { const c = this.run && this.run.c; if (!c) return; this.stop(); this.start(c); }
   quit() { if (!this.run) return; bus.emit('race', { id: this.run.c.id, phase: 'quit' }); this.stop(); this.g.hud.toast('Race', 'Race abandoned. The pad is always there.', 2600); }
