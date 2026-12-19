@@ -109,6 +109,9 @@ export class Streaming {
     // (time per step, for tuning: game.streaming.stats.steps)
     const steps = this.stats.steps || (this.stats.steps = {}); let ts = performance.now();
     const lap = (k) => { const n = performance.now(); steps[k] = Math.round((steps[k] || 0) + n - ts); ts = n; };
+    // (between steps: hand the page back if this slice is used up; the batch stays hidden until step 7, so a frame drawn
+    // in between is unaffected)
+    const gap = async () => { await pause(); ts = performance.now(); };
     // 1. the weld workers' results in place (they may still be at work on these meshes)
     if (d.weldPool) await d.weldPool.drain();
     lap('weldWait');
@@ -120,17 +123,16 @@ export class Streaming {
     lap('grass');
     await pause(); ts = performance.now();
     // 3. colours packed, buffers pooled, CPU copies let go as they are uploaded (positions after the roof bake)
-    countViews(g.scene); lap('countViews');
+    countViews(g.scene); lap('countViews'); await gap();
     if (d.PACK) try { packColors(batch); } catch (e) { console.error('colour pack failed', e); }
-    lap('packColors');
+    lap('packColors'); await gap();
     if (!params.has('nopool')) try { (g.pool || (g.pool = [])).push(poolMeshes(THREE, roots, g.scene)); } catch (e) { console.error('buffer pooling failed', e); }
-    lap('pool');
+    lap('pool'); await gap();
     d.countOwners(g.scene); lap('countOwners');
     // (the roof bake reads the meshes' ground bounds: work them out while the positions are here)
     const targets = targetsOf(roots); lap('targets');
     if (!params.has('keepcpu')) d.releaseLandmarkArrays(batch, THREE, true);
-    lap('release');
-    await pause(); ts = performance.now();
+    lap('release'); await gap();
     // 4. roofs: bake these into the roof map, then every footprint they draw gets its drawn roof (solids.js)
     const tb = performance.now();
     try {
