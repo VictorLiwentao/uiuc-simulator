@@ -383,7 +383,7 @@ export function createLandmarks(ctx) {
 
   // One job at a time: build every module drawing within R of (x, z), nearest first (ties: registry order), then the
   // finishing steps (out.onBatch, streaming.js) for what was built. Resolves with the records this job built.
-  // opt.onProgress(f) for a loading bar; opt.limitMs to take only the nearest few.
+  // opt.onProgress(f) for a loading bar; opt.limitMs to take only the nearest few; opt.registryOrder: registry order.
   let chain = Promise.resolve(), busy = 0;
   out.busy = () => busy > 0;
   out.buildNear = (x, z, R, opt = {}) => {
@@ -391,7 +391,7 @@ export function createLandmarks(ctx) {
       busy++;
       try {
         const pick = opt.only ? (todo.includes(opt.only) ? [{ t: opt.only, d: 0 }] : []) : todo.map(t => ({ t, d: distOf(t, x, z) })).filter(p => p.d <= R);
-        pick.sort((a, b) => (a.d - b.d) || (a.t.i - b.t.i));
+        pick.sort(opt.registryOrder ? (a, b) => a.t.i - b.t.i : (a, b) => (a.d - b.d) || (a.t.i - b.t.i));
         // opt.limitMs: only the nearest, up to about that much building (always at least one)
         if (opt.limitMs) { let acc = 0, k = 0; while (k < pick.length && (k === 0 || acc + pick[k].t.ms <= opt.limitMs)) acc += pick[k++].t.ms; pick.length = k; }
         const all = new Set(), walk = (t) => { if (all.has(t) || !todo.includes(t)) return; all.add(t); t.pre.forEach(walk); };
@@ -425,7 +425,9 @@ export function createLandmarks(ctx) {
     chain = p.catch(() => {});
     return p;
   };
-  out.buildAll = (opt) => out.buildNear(0, 0, Infinity, opt);
+  // everything left, in the registry's order (as all were built at load before streaming: ?allnow, tools; the scene then
+  // holds them in that order, which tools/flicker-check.mjs files overlaps by)
+  out.buildAll = (opt = {}) => out.buildNear(0, 0, Infinity, { ...opt, registryOrder: true });
   // the modules buildNear(x, z, R) would build now (prerequisites included), without building them
   out.plan = (x, z, R) => [...planOf(todo, x, z, R)].map(t => t.m.meta);
   // how much building (ms at desktop speed) a trip to (x, z) would wait for
