@@ -230,9 +230,9 @@ async function boot() {
   const hiddenIds = await preloadLandmarks();
   // Landmarks are built nearest first (landmarks/index.js): those around where this visit most likely starts before the
   // title, the rest behind it and during play. Until one is built its footprints are drawn plainly (stand-ins).
-  // ?allnow builds every one before the title, as before.
+  // ?allnow (and ?snap, for pictures) builds every one before the title, as before.
   const start = startSpot();
-  const bootSet = params.has('allnow') ? null : planNear(start.x, start.z, BOOT_R);
+  const bootSet = params.has('allnow') || params.has('snap') ? null : planNear(start.x, start.z, BOOT_R);
   const standIn = new Map(), lmOf = landmarkOf();
   if (bootSet) for (const [id, names] of lmOf) if (!names.some(n => bootSet.has(n))) standIn.set(id, names.join(' | '));
   const buildings = buildBuildings(world, scene, new Set(hiddenIds), standIn);
