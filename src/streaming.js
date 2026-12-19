@@ -108,7 +108,7 @@ export class Streaming {
     const roots = batch.map(r => r.object), pause = () => L.pause();
     // (time per step, for tuning: game.streaming.stats.steps)
     const steps = this.stats.steps || (this.stats.steps = {}); let ts = performance.now();
-    const lap = (k) => { const n = performance.now(); steps[k] = Math.round((steps[k] || 0) + n - ts); ts = n; };
+    const lap = (k) => { const n = performance.now(); steps[k] = Math.round((steps[k] || 0) + n - ts); ts = n; this.stage = k; };
     // (between steps: hand the page back if this slice is used up; the batch stays hidden until step 7, so a frame drawn
     // in between is unaffected)
     const gap = async () => { await pause(); ts = performance.now(); };

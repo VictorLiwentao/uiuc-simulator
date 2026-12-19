@@ -158,7 +158,7 @@ body.guide-up #soc-panel, body.guide-up #soc-feed { top: max(calc(196px + var(--
 #soc-moves .mv { position: relative; width: calc(92px * var(--s)); height: calc(92px * var(--s)); border-radius: 50%; background: rgba(12,22,40,.8); border: 2px solid rgba(244,234,216,.3); display: flex; flex-direction: column; align-items: center; justify-content: center; font-weight: 800; font-size: calc(13px * var(--s)); pointer-events: auto; cursor: pointer; }
 #soc-moves .mv .ic { font-size: calc(30px * var(--s)); line-height: 1.1; }
 #soc-moves .mv.want { border-color: var(--gold); box-shadow: 0 0 24px rgba(201,163,92,.7); }
-#soc-moves .mv .rg { position: absolute; inset: -14px; border-radius: 50%; border: 3px solid #ffd28a; opacity: 0; }
+#soc-moves .mv .rg { position: absolute; inset: -14px; border-radius: 50%; border: 3px solid #ffd28a; opacity: 0; pointer-events: none; }
 #soc-moves .mv.good { background: rgba(80,160,90,.85); } #soc-moves .mv.bad { background: rgba(150,50,40,.8); }
 /* touch buttons that appear only while useful */
 #soc-tb { position: fixed; right: calc(14px + var(--sar)); bottom: calc(250px + var(--sab)); display: flex; flex-direction: column; gap: 10px; z-index: 17; }

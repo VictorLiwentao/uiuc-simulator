@@ -34,6 +34,9 @@ const scan = async (page, when) => { for (const g of await page.evaluate(ghostTa
 try {
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 720 });
+  // never the real stats server from a test (a local copy doesn't ask it anyway: api.js READ / REPORT)
+  await page.setRequestInterception(true);
+  page.on('request', r => (/^https:\/\/stats\.illinoissimulator\.com/.test(r.url()) ? r.abort() : r.continue()));
   // Public multiplayer relays come and go; a relay refusing a WebSocket is the network, not the build.
   const relayNoise = (t) => /^WebSocket connection to 'wss:\/\/[^']+' failed/.test(t);
   page.on('console', m => { if (m.type() !== 'error') return; if (relayNoise(m.text())) warnings.push(m.text()); else errors.push(m.text()); });

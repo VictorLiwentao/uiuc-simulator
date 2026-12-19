@@ -9,7 +9,7 @@
 //                                 1 / 5 / 15 / 30 minutes played, errors, the first try of each activity, guide steps
 // No names, positions, times of day, chat, place names or free text. Keys wait in a queue and go with the 30 s
 // cycle and when the page is hidden or closed (one request per batch, never one per event).
-import { API, REPORT } from './api.js';
+import { API, REPORT, READ } from './api.js';
 import { isTouch } from './config.js';
 import { bus } from './bus.js';
 
@@ -140,6 +140,7 @@ export class Stats {
     addEventListener('pagehide', () => { if (this.hello && REPORT) try { navigator.sendBeacon(API + '/bye', this.id); } catch { /* gone anyway */ } });
   }
   async refresh() {
+    if (!READ) return;   // (a local copy shows no counts rather than ask the real server)
     try { const r = await fetch(API + '/stats', { cache: 'no-store' }); if (r.ok) this.data = await r.json(); } catch { /* offline or not deployed: just no counts */ }
   }
   async post(path) {

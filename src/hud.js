@@ -29,7 +29,7 @@ const CSS = `
 body.splash-up #hud #prompt, body.splash-up #travel .coach { visibility: hidden; }   /* (a big moment has the screen: fun splashing()) */
 #prompt kbd { font-family: var(--font); border: 1px solid rgba(244,234,216,0.6); border-radius: 3px; padding: 0 7px; margin-right: 8px; }
 .modal kbd { font-family: var(--font); font-size: 14px; border: 1px solid rgba(244,234,216,0.5); border-radius: 3px; padding: 1px 8px; }
-#toasts { position: absolute; right: calc(16px + var(--sar)); top: calc(52px + var(--sat)); display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+#toasts { position: absolute; right: calc(16px + var(--sar)); top: calc(52px + var(--sat)); display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }   /* (only words: a tap or drag on one reaches the game under it) */
 .toast { padding: 10px 16px; font-size: 15px; max-width: 320px; animation: tin 0.4s ease; }
 .toast .tt { font-size: 11px; letter-spacing: 0.3em; text-transform: uppercase; opacity: 0.62; margin-bottom: 3px; }
 @keyframes tin { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
