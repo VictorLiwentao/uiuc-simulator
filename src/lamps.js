@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fogify } from './env.js';
 import { storefrontAprons } from './ground.js';
+import { onLandmarks } from './lmwatch.js';
 
 const ACORN = 0, COBRA = 1, OSM = 2, DECO = 3;
 // candela at the head, head height (m), reach (m), glow size (m)
@@ -116,7 +117,7 @@ function placeLamps(game) {
       }
     });
   });
-  for (const L of lamps) if (L.type !== OSM) collision.addCircle(L.x, L.z, L.type === COBRA ? 0.17 : 0.15, L.type === COBRA ? 8 : L.type === DECO ? 5.5 : 4.5, 6);
+  for (const L of lamps) if (L.type !== OSM) L.cid = collision.addCircle(L.x, L.z, L.type === COBRA ? 0.17 : 0.15, L.type === COBRA ? 8 : L.type === DECO ? 5.5 : 4.5, 6);
   return lamps;
 }
 
@@ -286,18 +287,47 @@ export class Lamps {
     this.mapOK = ext.has('EXT_color_buffer_float') || ext.has('EXT_color_buffer_half_float');
 
     game.scene.add(group);
+
+    // A landmark built after the lamps were placed (streaming.js) can put its steps, plaza or walls where a lamp
+    // stands: placed with it already there, no lamp would have gone on that spot, so that lamp goes.
+    const LG = this.LG = new Map();   // lamps by 16 m cell
+    lamps.forEach((L, i) => { if (L.type === OSM) return; const k = Math.floor(L.x / 16) * 65536 + Math.floor(L.z / 16); const a = LG.get(k); if (a) a.push(i); else LG.set(k, [i]); });
+    onLandmarks(game, (b, ch) => this.caughtUp(ch), 1);
   }
 
   // take out the posts (and their glow and light) standing within r m of these spots, e.g. right in front of a
   // building's entrance; OSM lamps are props.js's and stay
   clearAround(pts, r = 6) {
     const hit = [];
-    this.lamps.forEach((L, i) => { if (L.mesh && pts.some(([x, z]) => (L.x - x) ** 2 + (L.z - z) ** 2 < r * r)) hit.push([L, i]); });
+    this.lamps.forEach((L, i) => { if (L.mesh && pts.some(([x, z]) => (L.x - x) ** 2 + (L.z - z) ** 2 < r * r)) hit.push(i); });
+    return this.takeOut(hit);
+  }
+  // lamps (by index) taken out: post, glow, light and the post's blocker
+  takeOut(hit) {
     if (!hit.length) return 0;
-    const zero = new THREE.Matrix4().makeScale(0, 0, 0), size = this.glowGeo.getAttribute('aSize'), aL = this.splatGeo.getAttribute('aL');
-    for (const [L, i] of hit) { L.mesh.setMatrixAt(L.inst, zero); L.mesh.instanceMatrix.needsUpdate = true; L.mesh = null; size.setX(i, 0); aL.setZ(i, 0); }
+    const zero = new THREE.Matrix4().makeScale(0, 0, 0), size = this.glowGeo.getAttribute('aSize'), aL = this.splatGeo.getAttribute('aL'), C = this.g.collision;
+    for (const i of hit) {
+      const L = this.lamps[i]; if (!L.mesh) continue;
+      L.mesh.setMatrixAt(L.inst, zero); L.mesh.instanceMatrix.needsUpdate = true; L.mesh = null; size.setX(i, 0); aL.setZ(i, 0);
+      if (L.cid != null && C) { C.remove(L.cid); L.cid = null; }
+    }
     size.needsUpdate = true; aL.needsUpdate = true;
+    this.win = null;   // (the light map is drawn again)
     return hit.length;
+  }
+  // the lamps standing inside blockers a batch of landmarks put up (as placeLamps: a spot inside any blocker is skipped)
+  caughtUp(ch) {
+    const C = this.g.collision, hit = new Set();
+    for (const p of ch.added) {
+      for (let gx = Math.floor(p.minx / 16); gx <= Math.floor(p.maxx / 16); gx++) for (let gz = Math.floor(p.minz / 16); gz <= Math.floor(p.maxz / 16); gz++) {
+        for (const i of this.LG.get(gx * 65536 + gz) || []) {
+          const L = this.lamps[i];
+          if (!L.mesh || hit.has(i) || L.x < p.minx || L.x > p.maxx || L.z < p.minz || L.z > p.maxz) continue;
+          if (C.constructor.pip(L.x, L.z, p.outer) && !p.holes.some(h => C.constructor.pip(L.x, L.z, h)) && C.blocks(p, L.x, L.z)) hit.add(i);
+        }
+      }
+    }
+    return this.takeOut([...hit]);
   }
 
   update(dt, focus) {

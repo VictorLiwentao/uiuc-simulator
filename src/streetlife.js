@@ -10,6 +10,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fogify } from './env.js';
 import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
 import { LANDMARK_IDS } from './landmarks/index.js';
+import { onLandmarks } from './lmwatch.js';
 import { GLSL_TERRAIN, TU } from './terrain.js';
 import { carParts, CAR_KINDS, CAR_SIZE, carPaint } from './vehicles.js';
 
@@ -749,8 +750,9 @@ export class StreetLife {
     game.scene.add(grp);
 
     this.index();
-    this.colliders = new Set();
-    this.center = null; this.job = null;
+    this.colliders = new Set(); this.colIds = new Map();   // keys of the blockers put up, and their ids (to move them)
+    this.center = null; this.job = null; this.stale = false;
+    onLandmarks(game, (b, ch) => this.caughtUp(ch), 1);
     this.tmpM = new THREE.Matrix4(); this.tmpQ = new THREE.Quaternion(); this.tmpP = new THREE.Vector3(); this.tmpS = new THREE.Vector3(); this.tmpC = new THREE.Color();
     // first build at the current focus, synchronously
     const f = game.state === 'title' ? game.camera.position : game.player.pos;
@@ -823,8 +825,9 @@ export class StreetLife {
     this.glow.visible = this.glowN > 0 && U.uNight.value > 0.25;   // the pools are black by day: skip the draw
     if (this.job) { this.runJob(this.job, 2.5); return; }
     const c = this.center;
-    if (!c || Math.hypot(focus.x - c[0], focus.z - c[1]) > this.R * 0.28) {
+    if (!c || this.stale || Math.hypot(focus.x - c[0], focus.z - c[1]) > this.R * 0.28) {
       if (focus.y > 160) return;   // high aerial views: keep what is built
+      this.stale = false;
       this.job = this.build(focus.x, focus.z);
       this.runJob(this.job, 2.5);
     }
@@ -849,7 +852,7 @@ export class StreetLife {
     const wires = [];
     const keep = new Set();
     const col = this.g.collision, sf = this.g.surface;
-    const coll = (key, fn) => { if (!this.colliders.has(key)) { this.colliders.add(key); fn(); } };
+    const coll = (key, fn) => this.collidersOnce(key, fn);
     const near = (x, z, r = R) => (x - fx) * (x - fx) + (z - fz) * (z - fz) < r * r;
     const onStreet = (x, z) => { const k = sf.road(x, z); return k >= 0 && k <= 2; };
 
@@ -1150,7 +1153,42 @@ export class StreetLife {
       this.collidersOnce('sg' + i + ':' + k, () => col.addCircle(px, pz, 0.2, 7, 8));
     });
   }
-  collidersOnce(key, fn) { if (!this.colliders.has(key)) { this.colliders.add(key); fn(); } }
+  collidersOnce(key, fn) { if (!this.colliders.has(key)) { this.colliders.add(key); const id = fn(); if (id != null) this.colIds.set(key, id); } }
+  // take blockers out again (to be put up where the piece now stands): the key, or every key starting with it
+  dropColliders(key, exact = false) {
+    const C = this.g.collision;
+    for (const k of exact ? [key] : [...this.colliders].filter(k => k.startsWith(key))) {
+      if (!this.colliders.delete(k)) continue;
+      const id = this.colIds.get(k); this.colIds.delete(k);
+      if (id != null && C) C.remove(id);
+    }
+  }
+  // A landmark built after the start (streaming.js) puts up walls and trees (or takes a footprint away) where pole lines
+  // and bus stops were fitted: those near it are fitted again (their blockers moved with them), as a full build at load
+  // fits them, and what is built around you is built again (in slices, from the next frame).
+  caughtUp(ch) {
+    if (this.off) return;
+    const c = this.center, R = this.R + 40;
+    let redo = false;
+    const touch = (x, z) => { if (!c || (x - c[0]) ** 2 + (z - c[1]) ** 2 < R * R) redo = true; };
+    if (this.powC) for (const [li, L] of [...this.powC]) {
+      let hit = false;
+      for (let k = 0; k < L.P.length && !hit; k++) {
+        const a = L.P[k], b = L.P[k + 1] || a, len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len / 15));
+        for (let j = 0; j <= n && !hit; j++) hit = ch.near(a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n, 12);
+      }
+      if (!hit) continue;
+      this.powC.delete(li); this.dropColliders('p' + li + ':');
+      for (const p of L.P) touch(p[0], p[1]);
+    }
+    // bus stops: only footprint walls count (stopBlocked), so only one taken away moves a stop
+    if (this.fits && ch.removed.length) for (const key of [...this.fits.keys()]) {
+      const i = key >> 2, x = this.S.bus[i] / 10, z = this.S.bus[i + 1] / 10;
+      if (!ch.near(x, z, 10, ch.REMOVED)) continue;
+      this.fits.delete(key); this.dropColliders('bs' + i, true); this.dropColliders('sh' + i, true); touch(x, z);
+    }
+    if (redo) this.stale = true;
+  }
 
   // ---------------------------------------------------------------- bus stop placement
   // How far (metres along u, the unit vector from the stop towards the street; negative = back from it) the stop at

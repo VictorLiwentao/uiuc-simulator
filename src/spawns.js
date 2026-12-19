@@ -6,6 +6,7 @@
 // pages and OpenStreetMap); `inside` names the hero interior (src/interiors/<id>.js) a place can start inside.
 import { SPAWN } from './config.js';
 import { bus } from './bus.js';
+import { onLandmarks, settled } from './lmwatch.js';
 
 export const GROUPS = [
   ['quad', 'Main Quad'], ['eng', 'Engineering'], ['lib', 'Libraries'], ['dorm', 'Dorms'], ['sport', 'Sports & Rec'],
@@ -108,22 +109,34 @@ const PLACE_BY_NAME = new Map(PLACES.map(p => [p.n, p]));
 export class Spawns {
   constructor(game) {
     this.g = game; this.cache = new Map(); this.pre = new Map(); this.saveT = 0;
+    // Answers worked out while landmarks around the place were still to be built (streaming.js) are provisional: kept
+    // apart (prov) and worked out again as those landmarks are built, until they are what a full build gives (then they
+    // go into cache / pre like any other). handed: provisional spots someone was put at (lmwatch.js).
+    this.prov = new Map(); this.handed = new Map(); this.areas = new Map(); this.gen = 0;
+    onLandmarks(game, (b, ch) => this.caughtUp(ch), 2);
   }
   place(name) { return this.g.hud.places.find(p => p.name === name); }
   // Where a place's visitors arrive (map travel, the Places menu, quests, jobs, Block I tokens, picker previews), facing
   // it: the main entrance of a hero building or a campus hall when the doors are known (those answers are kept), a
   // hand-placed spot for a few places, otherwise the best scored clear spot on a walk 12-35 m out from the building on
   // its street side (or, for lawns and parks, on a path near the middle). Scored answers given before the doors exist
-  // (at load) are reused until then.
-  find(name) {
-    const c = this.cache.get(name); if (c) return c;
+  // (at load) are reused until then. opt.doors === false: the answer before any door is known (the Block I tokens,
+  // placed at load).
+  find(name, opt) {
+    const plain = !!(opt && opt.doors === false);
+    if (!plain) { const c = this.cache.get(name); if (c) return c; }
     const g = this.g, P = this.place(name);
     if (!P || name === 'Alma Mater') { const s = { x: SPAWN.x, z: SPAWN.z, yaw: SPAWN.yaw, name: 'Alma Mater' }; this.cache.set(name, s); return s; }
     if (name === 'Main Quad') { const s = { x: -4, z: 120, yaw: 0, name: 'Main Quad' }; this.cache.set(name, s); return s; }
-    const keep = (s) => { this.cache.set(name, s); return s; };
+    const firm = this.firm(name), pk = (plain ? '~' : '') + name;
+    if (!firm) { const v = this.prov.get(pk); if (v) return this.hand(pk, v, () => this.find(name, opt)); }
+    const keep = (s) => {
+      if (firm) { this.cache.set(name, s); return s; }
+      s.prov = true; this.prov.set(pk, s); return this.hand(pk, s, () => this.find(name, opt));
+    };
     const sp = SPOTS[name];
     if (sp) { const q = this.settle(sp[0], sp[1], sp[3] || 4); return keep({ x: q[0], z: q[1], yaw: sp[2], name, how: 'spot' }); }
-    const I = g.interiors, doors = I && I.doors && I.doors.length ? I.doors : null;
+    const I = g.interiors, doors = !plain && I && I.doors && I.doors.length ? I.doors : null;
     if (doors) {
       const PL = PLACE_BY_NAME.get(name);
       const hd = PL && PL.inside && doors.find(d => d.kind === 'hero' && d.key === PL.inside && d.door === 0);
@@ -131,10 +144,52 @@ export class Spawns {
       const d = this.hallDoor(P, doors), s = d && this.doorSpot(d, name);
       if (s) return keep(s);
     }
+    if (!firm) return keep(this.scored(P, name));
     let s = this.pre.get(name);
     if (!s) { s = this.scored(P, name); this.pre.set(name, s); }
     if (doors) this.cache.set(name, s);
     return s;
+  }
+  // ---------------------------------------------------------------- landmarks built after the start
+  // where the search for a place looks: [x, z, r] (a building's walls out to 48 m and the 6 m beyond; a lawn's rings out
+  // to 110 m; a hand-placed spot's settling radius), for lmwatch.settled
+  area(name) {
+    let a = this.areas.get(name); if (a) return a;
+    const sp = SPOTS[name], P = this.place(name);
+    if (sp) a = [sp[0], sp[1], (sp[3] || 4) + 8];
+    else if (!P) a = [SPAWN.x, SPAWN.z, 0];
+    else {
+      const R = this.footprints(P); let r = 0;
+      if (R) for (const ring of R) for (const p of ring) r = Math.max(r, Math.hypot(p[0] - P.x, p[1] - P.z));
+      a = [P.x, P.z, R ? r + 60 : 125];
+    }
+    this.areas.set(name, a); return a;
+  }
+  // is every landmark around the place built (so its answer is the one a full build gives)?
+  firm(name) { const a = this.area(name); return settled(this.g, a[0], a[1], a[2]); }
+  // has a batch changed anything where the place's search looks (or finished the landmarks around it)?
+  touched(name, ch) { const a = this.area(name); return ch.drawsNear(a[0], a[1], a[2]) && (ch.near(a[0], a[1], a[2]) || settled(this.g, a[0], a[1], a[2])); }
+  // a provisional spot handed out: if someone is put there, they are moved to the settled one once it is known
+  hand(key, s, redo) {
+    if (this.handed.size > 64) this.handed.clear();
+    this.handed.set(key, { s, redo });
+    return s;
+  }
+  caughtUp(ch) {
+    let n = 0;
+    for (const k of [...this.prov.keys()]) if (this.touched(k.replace(/^~/, ''), ch)) { this.prov.delete(k); n++; }
+    if (n) this.gen++;
+    // Someone put at a provisional spot (a trip, a start: sim.tp holds them behind "Getting ready…" while the landmarks
+    // there are built) and still standing on it goes to the spot worked out now, before the cover lifts.
+    const g = this.g, P = g.player && g.player.pos;
+    for (const [k, h] of [...this.handed]) {
+      if (!P || Math.hypot(P.x - h.s.x, P.z - h.s.z) > 0.4) { this.handed.delete(k); continue; }
+      if (!g.arriving || !ch.near(h.s.x, h.s.z, 80)) continue;
+      if (g.interiors && (g.interiors.inside || g.interiors.busy)) continue;
+      this.handed.delete(k);
+      const s = h.redo();
+      if (s && Math.hypot(s.x - h.s.x, s.z - h.s.z) > 0.3 && g.sim) g.sim.tp(s.x, s.z, s.yaw);
+    }
   }
   // the campus hall door of a place's building (by name, else the door of the building the place stands in)
   hallDoor(P, doors) {
@@ -343,11 +398,18 @@ export class Spawns {
     return { x: best[0], z: best[1], yaw: Math.hypot(dx, dz) > 1 ? Math.atan2(dx, -dz) : 0, name, how: 'legacy' };
   }
   // just outside a door, facing it (hero buildings start at their main entrance); clear of walls and off the road
+  // (with landmarks still to be built near the door: provisional, see hand)
   atDoor(d, name) {
     const col = this.g.collision, yaw = Math.atan2(-d.nx, d.nz);
     const free = (x, z) => { if (col.inside(x, z, 0.1)) return false; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (col.inside(x + Math.cos(a) * 0.8, z + Math.sin(a) * 0.8, 0.1)) return false; } return true; };
-    for (const t of [7, 5.5, 8.5, 4.5, 10, 3.2]) { const x = d.x + d.nx * t, z = d.z + d.nz * t; if (free(x, z) && !this.inStreet(x, z)) return { x, z, yaw, name }; }
-    return { x: d.x + d.nx * 2.2, z: d.z + d.nz * 2.2, yaw, name };
+    let s = null;
+    for (const t of [7, 5.5, 8.5, 4.5, 10, 3.2]) { const x = d.x + d.nx * t, z = d.z + d.nz * t; if (free(x, z) && !this.inStreet(x, z)) { s = { x, z, yaw, name }; break; } }
+    if (!s) s = { x: d.x + d.nx * 2.2, z: d.z + d.nz * 2.2, yaw, name };
+    if (!settled(this.g, d.x, d.z, 16)) {
+      const I = this.g.interiors;
+      this.hand('door:' + d.key + ':' + (d.door || 0), s, () => this.atDoor((I && d.key && I.doorOf(d.key, d.door || 0)) || d, name));
+    }
+    return s;
   }
   inStreet(x, z, pad = 0.8) {
     for (const L of this.g.activities.traffic.lines) {
