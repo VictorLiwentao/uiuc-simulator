@@ -67,17 +67,9 @@ export function onLandmarks(game, fn, order = 0) {
   s.subs.sort((a, b) => a.order - b.order);   // (stable: equal orders keep the order they signed up in)
 }
 
-// streaming.js sets landmarks.onBuilt when it starts, after the systems that watch have started: sign up the moment it
-// does (or now, if it already has)
+// landmarks/index.js tells its listeners once each batch built after load is finished
 function hook(L, dispatch) {
-  if (typeof L.onBuilt === 'function') { L.onBuilt(dispatch); return; }
-  Object.defineProperty(L, 'onBuilt', {
-    configurable: true, enumerable: true, get: () => undefined,
-    set(v) {
-      Object.defineProperty(L, 'onBuilt', { value: v, writable: true, configurable: true, enumerable: true });
-      if (typeof v === 'function') v(dispatch);
-    },
-  });
+  if (typeof L.onBuilt === 'function') L.onBuilt(dispatch);
 }
 
 const ADDED = 1, REMOVED = 2, TREES = 4;

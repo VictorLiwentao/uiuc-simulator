@@ -5,7 +5,7 @@
 // Each batch gets the same finishing as the ones built at load, in the order those steps need (each before the
 // module's first draw): welds in place, trees planted, lawn kept off its paving, colours packed, buffers pooled, CPU
 // copies let go on upload, roofs baked into the roof map and every footprint's drawn roof filled in, shaders compiled,
-// canvases let go. Then it is shown, its stand-ins go, and whoever listens (landmarks.onBuilt) is told.
+// canvases let go. Then it is shown and its stand-ins go; landmarks/index.js then tells whoever listens (onBuilt).
 import * as THREE from 'three';
 import { countViews } from './retire.js';
 import { packColors, checkPacked } from './pack.js';
@@ -43,8 +43,6 @@ export class Streaming {
     this.arriving = 0; this.el = null; this.showT = null; this.wantAt = null; this.home = d.home || null;
     this.byName = new Map();   // module name -> stand-in keys
     for (const k of d.standIns.keys()) for (const n of k.split(' | ')) { let a = this.byName.get(n); if (!a) this.byName.set(n, a = []); a.push(k); }
-    this.listeners = [];
-    this.L.onBuilt = (fn) => this.listeners.push(fn);
     this.L.onBatch = (batch, opt) => this.finish(batch, opt);
     this.L.arrive = (x, z, R) => this.arrive(x, z, R);
     this.L.prefetch = (x, z, R) => this.prefetch(x, z, R);
@@ -176,7 +174,6 @@ export class Streaming {
     }
     lap('show');
     this.stats.batches++; this.stats.modules += batch.length; this.stats.finishMs += performance.now() - t0;
-    for (const fn of this.listeners) try { fn(batch); } catch (e) { console.error('landmark listener failed', e); }
   }
 }
 

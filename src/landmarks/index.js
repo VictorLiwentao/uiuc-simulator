@@ -5,7 +5,7 @@
 // A big module may be a generator instead, export function* build(kit), with a bare `yield;` between its parts: it
 // is then built a slice at a time (in play, a few ms a frame) instead of holding the page until it is done.
 // Modules are built nearest the player first, some after the title is up (see createLandmarks); whatever needs a
-// module's result listens with landmarks.onBuilt(batch => ...) (streaming.js).
+// module's result listens with landmarks.onBuilt(batch => ...): told once a batch is finished (streaming.js) and shown.
 // Budget per landmark: <= ~20k triangles, <= 3 draw calls (merge parts with kit.merge, share kit.material()).
 import { makeKit, lmTrees } from './kit.js';
 import { importRetry } from '../net.js';
@@ -350,11 +350,13 @@ export function createLandmarks(ctx) {
     if (d && d.get) Object.defineProperty(ctx.world, '_lmTrees', { configurable: true, get() { if (current) current.reads = true; return d.get(); } });
   }
   out.registry = loaded.map(m => m.meta.name);   // (the registry's order, for tools)
-  out.left = () => todo.length;
+  out.left = () => todo.length;   // (modules not started yet)
   out.leftMs = () => todo.reduce((a, t) => a + t.ms, 0);
-  // how far the nearest unbuilt module is from (x, z) (Infinity once everything is built)
-  out.nearestLeft = (x, z) => todo.reduce((d, t) => Math.min(d, distOf(t, x, z)), Infinity);
-  // is everything within R of (x, z) built?
+  // modules started but whose batch is not finished yet (out.onBatch): not there yet as far as anyone outside is concerned
+  const making = [];
+  // how far the nearest module not built and finished is from (x, z) (Infinity once everything is)
+  out.nearestLeft = (x, z) => { let d = Infinity; for (const t of todo) d = Math.min(d, distOf(t, x, z)); for (const t of making) d = Math.min(d, distOf(t, x, z)); return d; };
+  // is everything within R of (x, z) built and finished?
   out.ready = (x, z, R = 0) => out.nearestLeft(x, z) > R;
   // Pacing: how long building may hold the page before handing it back, and how it waits. Loading: 80 ms slices, a
   // frame between (the loading bar moves). main.js shortens the slices once the title is up and again in play.
@@ -372,6 +374,10 @@ export function createLandmarks(ctx) {
     tSlice = performance.now();
   }
   out.pause = pause;
+  // landmarks.onBuilt(fn): fn(batch) once each batch built after load is finished and shown (not the batch built before
+  // the title: main.js finishes that one itself, before anything listens)
+  const listeners = [];
+  out.onBuilt = (fn) => { listeners.push(fn); };
 
   // One job at a time: build every module drawing within R of (x, z), nearest first (ties: registry order), then the
   // finishing steps (out.onBatch, streaming.js) for what was built. Resolves with the records this job built.
@@ -394,7 +400,7 @@ export function createLandmarks(ctx) {
         tSlice = performance.now();
         const one = async (t) => {
           if (!todo.includes(t)) return;   // (built meanwhile)
-          todo.splice(todo.indexOf(t), 1);
+          todo.splice(todo.indexOf(t), 1); making.push(t);
           for (const u of t.pre) await one(u);   // (earlier overlapping modules first)
           if (opt.onProgress) opt.onProgress(Math.min(1, done / tot));
           await pause();
@@ -403,7 +409,10 @@ export function createLandmarks(ctx) {
           done += t.ms;
         };
         for (const { t } of pick) await one(t);
-        if (batch.length && out.onBatch) try { await out.onBatch(batch, opt); } catch (e) { console.error('landmark finishing failed', e); }
+        const finishing = batch.length && out.onBatch;
+        if (finishing) try { await out.onBatch(batch, opt); } catch (e) { console.error('landmark finishing failed', e); }
+        for (const t of all) { const k = making.indexOf(t); if (k >= 0) making.splice(k, 1); }
+        if (finishing) for (const fn of listeners) try { fn(batch); } catch (e) { console.error('landmark listener failed', e); }
         if (opt.onProgress) opt.onProgress(1);
         return batch;
       } finally { busy--; out.workedAt = performance.now(); }
