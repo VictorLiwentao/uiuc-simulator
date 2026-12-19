@@ -144,6 +144,8 @@ export class Streaming {
         }
       }
     } catch (e) { console.warn('roof bake skipped', e); }
+    // the player's remembered roof heights may predate these (?roofrays: its ray list takes them in too)
+    if (g.player && g.player._rays) { g.player._rays.clear(); if (!g.roof) g.player._rayT = null; }
     this.stats.bakeMs += performance.now() - tb; lap('bake');
     await pause(); ts = performance.now();
     // 5. shaders compiled before the first frame that draws them (compile only sees what is visible)

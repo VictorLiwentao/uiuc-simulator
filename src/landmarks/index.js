@@ -1,5 +1,6 @@
 // Landmark registry. Each module in this folder exports:
-//   export const meta = { name, osm: ['w123', ...] (procedural footprints it replaces), flyover?: {r, h, y, a0} }
+//   export const meta = { name, osm: ['w123', ...] (procedural footprints it replaces), flyover?: {r, h, y, a0},
+//                         ground?: true (the ground is cut away for it: built before the title wherever you start) }
 //   export function build(kit) -> { object: THREE.Object3D, interact?: [{x, z, r, label, id}], update?(dt, game) }
 // A big module may be a generator instead, export function* build(kit), with a bare `yield;` between its parts: it
 // is then built a slice at a time (in play, a few ms a frame) instead of holding the page until it is done.
@@ -141,9 +142,12 @@ export async function preload() {
   return LANDMARK_IDS;
 }
 // the modules a build around (x, z) out to R metres takes, prerequisites included (of those in `left`, default all)
+// how far (x, z) is from a module's drawing; 0 for one the ground was cut away for (meta.ground), so there is never a
+// hole where it goes
+const distOf = (t, x, z) => (t.m.meta.ground ? 0 : cellDist(t.cells, x, z));
 function planOf(list, x, z, R) {
   const all = new Set(), walk = (t) => { if (all.has(t) || !list.includes(t)) return; all.add(t); t.pre.forEach(walk); };
-  for (const t of list) if (cellDist(t.cells, x, z) <= R) walk(t);
+  for (const t of list) if (distOf(t, x, z) <= R) walk(t);
   return all;
 }
 // names of the modules built first for a start at (x, z) (main.js: the rest get stand-ins until they are built)
@@ -349,7 +353,7 @@ export function createLandmarks(ctx) {
   out.left = () => todo.length;
   out.leftMs = () => todo.reduce((a, t) => a + t.ms, 0);
   // how far the nearest unbuilt module is from (x, z) (Infinity once everything is built)
-  out.nearestLeft = (x, z) => todo.reduce((d, t) => Math.min(d, cellDist(t.cells, x, z)), Infinity);
+  out.nearestLeft = (x, z) => todo.reduce((d, t) => Math.min(d, distOf(t, x, z)), Infinity);
   // is everything within R of (x, z) built?
   out.ready = (x, z, R = 0) => out.nearestLeft(x, z) > R;
   // Pacing: how long building may hold the page before handing it back, and how it waits. Loading: 80 ms slices, a
@@ -378,7 +382,7 @@ export function createLandmarks(ctx) {
     const run = async () => {
       busy++;
       try {
-        const pick = opt.only ? (todo.includes(opt.only) ? [{ t: opt.only, d: 0 }] : []) : todo.map(t => ({ t, d: cellDist(t.cells, x, z) })).filter(p => p.d <= R);
+        const pick = opt.only ? (todo.includes(opt.only) ? [{ t: opt.only, d: 0 }] : []) : todo.map(t => ({ t, d: distOf(t, x, z) })).filter(p => p.d <= R);
         pick.sort((a, b) => (a.d - b.d) || (a.t.i - b.t.i));
         // opt.limitMs: only the nearest, up to about that much building (always at least one)
         if (opt.limitMs) { let acc = 0, k = 0; while (k < pick.length && (k === 0 || acc + pick[k].t.ms <= opt.limitMs)) acc += pick[k++].t.ms; pick.length = k; }
@@ -417,7 +421,7 @@ export function createLandmarks(ctx) {
   // so a trip somewhere else never waits behind a long queue)
   out.buildNext = (x, z, R = Infinity, opt = {}) => {
     let best = null, bd = R;
-    for (const t of todo) { const d = cellDist(t.cells, x, z); if (d <= bd && (!best || d < bd || t.i < best.i)) { best = t; bd = d; } }
+    for (const t of todo) { const d = distOf(t, x, z); if (d <= bd && (!best || d < bd || t.i < best.i)) { best = t; bd = d; } }
     if (!best) return Promise.resolve(null);
     return out.buildNear(x, z, 0, { ...opt, only: best }).then(b => b[0] || null);
   };

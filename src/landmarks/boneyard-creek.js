@@ -15,7 +15,7 @@ import { raisedStrip } from '../surface.js';
 import { U, fogify } from '../env.js';
 import { GLSL_NOISE } from '../materials.js';
 
-export const meta = { name: 'Boneyard Creek', osm: [] };
+export const meta = { name: 'Boneyard Creek', osm: [], ground: true };
 
 export function build(kit) {
   const { THREE } = kit;
