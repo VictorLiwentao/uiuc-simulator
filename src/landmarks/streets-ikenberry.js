@@ -139,16 +139,8 @@ export function build(kit) {
       }
     }
   }
-  // existing landmark furniture in the area (south-art vessels, the dining centre's columns and sign, other modules'
-  // porches): every collider already registered keeps a margin
-  try {
-    kit.world && game_colliders();
-  } catch (e) { /* optional */ }
-  function game_colliders() {
-    const C = (typeof window !== 'undefined' && window.game && window.game.collision) || null;
-    if (!C) return;
-    C.polys.forEach((q) => { if (!q || q.removed || q.rec) return; const cx = (q.minx + q.maxx) / 2, cz = (q.minz + q.maxz) / 2; if (!inBox(cx, cz, -5)) return; addPt(cx, cz, Math.max(0.6, Math.hypot(q.maxx - q.minx, q.maxz - q.minz) / 2 + 0.3)); });
-  }
+  // (other modules' colliders are not read here: they may not be built yet, and what this module draws must not
+  // depend on the order modules are built in. The shipped game never saw them either: window.game was not set yet.)
   // hall doors (ikenberry.js, six-pack.js pilotis, campus-fill porches): keep their fronts clear
   const DOORS = [[-812, 393.9], [-850, 425], [-773, 389.2], [-929.3, 388], [-928.4, 466], [-899, 416], [-905, 606], [-928.3, 575], [-870, 622.9],
     [-675.6, 545.6], [-675.6, 588.6], [-806.2, 563], [-806.0, 607], [-899, 509.5], [-899, 553.8], [-689.5, 460], [-689.5, 504.5],

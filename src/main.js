@@ -36,7 +36,7 @@ import { Tracker } from './tracker.js';
 import { NightLight } from './nightlight.js';
 import { Lamps } from './lamps.js';
 import { installTerrainShaders, Terrain } from './terrain.js';
-import { buildLandmarks, preload as preloadLandmarks } from './landmarks/index.js';
+import { createLandmarks, preload as preloadLandmarks } from './landmarks/index.js';
 import { tagWindows } from './materials.js';
 import { WeldPool } from './weld.js';
 import { planPack, packObject, checkPacked, packColors } from './pack.js';
@@ -232,7 +232,9 @@ async function boot() {
   // each module's vertices are repacked as soon as it is built (pack.js): unread uvs dropped, normals in 4 bytes. The
   // same picture from far fewer GPU bytes, which phones need. ?nopack turns it off.
   const PACK = !params.has('nopack');
-  const landmarks = await buildLandmarks({ THREE, scene, world, buildings, collision, U, pack: PACK ? (obj) => packObject(obj, planPack([{ object: obj }])) : null, onBuilt: weldBuilt, onProgress: (f) => setLoad(0.92 + f * 0.05, `Carving the landmarks… ${Math.round(f * 100)}%`) });
+  const landmarks = createLandmarks({ THREE, scene, world, buildings, collision, U, pack: PACK ? (obj) => packObject(obj, planPack([{ object: obj }])) : null, onBuilt: weldBuilt });
+  landmarks.onBatch = async (batch) => { for (const r of batch) r.object.visible = true; };
+  await landmarks.buildAll({ onProgress: (f) => setLoad(0.92 + f * 0.05, `Carving the landmarks… ${Math.round(f * 100)}%`) });
   if (world._lmTrees) trees.addExtra(world._lmTrees);
   if (PACK) try { checkPacked([scene]); } catch (e) { console.error('pack check failed', e); }
   setLoad(0.97, 'Lighting the windows…'); await yieldFrame();

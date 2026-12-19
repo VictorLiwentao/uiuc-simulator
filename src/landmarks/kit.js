@@ -65,8 +65,13 @@ if (!triangulate0.splitsTJ) {
   THREE.ShapeUtils.triangulateShape = triangulate;
 }
 
+// The trees and shrubs landmarks plant (main.js hands them to trees.js). Some modules read the ones planted so far as
+// world._lmTrees (to keep paths and furniture clear of them); landmarks/index.js notes which do, so they are built
+// after the earlier modules they overlap.
+export const lmTrees = (w) => w.__lmt || (w.__lmt = []);
 export function makeKit(ctx) {
   const { world, buildings, collision } = ctx;
+  if (world && !Object.getOwnPropertyDescriptor(world, '_lmTrees')) Object.defineProperty(world, '_lmTrees', { configurable: true, get: () => lmTrees(world) });
   const byId = new Map(buildings.records.map(r => [r.id, r]));
   const allById = new Map(); for (const r of buildings.records) { let a = allById.get(r.id); if (!a) allById.set(r.id, a = []); a.push(r); }
   const kit = {
@@ -115,10 +120,10 @@ export function makeKit(ctx) {
     collideCircle: (x, z, r, h) => collision.addCircle(x, z, r, h),
     // a real tree (trees.js prototypes and leaves) standing at (x, y, z), h metres tall; kind 'orn' (small ornamental),
     // 'maple', 'oak', 'locust', 'elm' or 'conifer'
-    tree: (x, y, z, h, kind = 'orn') => { (world._lmTrees || (world._lmTrees = [])).push({ x, y, z, h, kind }); collision.addCircle(x, z, 0.2, y + 3); },
+    tree: (x, y, z, h, kind = 'orn') => { lmTrees(world).push({ x, y, z, h, kind }); collision.addCircle(x, z, 0.2, y + 3); },
     // a leafy garden shrub (real leaf cards, same lighting and wind as the trees): h tall, w across, tint an optional
     // [r, g, b] multiplier (e.g. [0.8, 0.9, 0.85] for a dark yew, [1.1, 1.08, 0.85] for a golden one). Not solid.
-    shrub: (x, y, z, h, w = h * 1.2, tint = null) => { (world._lmTrees || (world._lmTrees = [])).push({ x, y, z, h, kind: 'shrub', sx: w / h, tint }); },
+    shrub: (x, y, z, h, w = h * 1.2, tint = null) => { lmTrees(world).push({ x, y, z, h, kind: 'shrub', sx: w / h, tint }); },
     collideBox: (cx, cz, w, d, ang, h) => collision.addBox(cx, cz, w, d, ang, h),
     collidePoly: (r, h) => collision.addPoly(r, h),
     // drop the map footprint's own collision for an OSM id (when its outline is a roof/canopy that people walk under);

@@ -2,8 +2,9 @@
 //   export const meta = { name, osm: ['w123', ...] (procedural footprints it replaces), flyover?: {r, h, y, a0} }
 //   export function build(kit) -> { object: THREE.Object3D, interact?: [{x, z, r, label, id}], update?(dt, game) }
 // Budget per landmark: <= ~20k triangles, <= 3 draw calls (merge parts with kit.merge, share kit.material()).
-import { makeKit } from './kit.js';
+import { makeKit, lmTrees } from './kit.js';
 import { importRetry } from '../net.js';
+import { AREAS, CELL as AREA_CELL } from './areas.js';
 
 const MODULES = [
   () => import('./illini-union.js'),
@@ -220,10 +221,15 @@ function trackBuffers(THREE) {
   // only buffers of 64 KB and up: they hold nearly all the bytes, and detaching leaves an object behind for the
   // collector to sweep, so detaching the many small ones would cost more than it saves
   const note = (a) => { const arr = a && !a.isInterleavedBufferAttribute ? a.array : null; if (arr && arr.buffer && arr.buffer.byteLength >= 65536) seen.add(arr.buffer); };
-  P.setAttribute = function (name, a) { note(a); return set.call(this, name, a); };
-  P.setIndex = function (i) { const r = idx.call(this, i); note(this.index); return r; };
+  // (paused while the page is handed back mid-module: only the module's own buffers may be noted)
+  const resume = () => {
+    P.setAttribute = function (name, a) { note(a); return set.call(this, name, a); };
+    P.setIndex = function (i) { const r = idx.call(this, i); note(this.index); return r; };
+  };
+  resume();
   return {
     stop() { P.setAttribute = set; P.setIndex = idx; },
+    resume,
     // detach every noted buffer the finished object does not use; returns bytes handed back
     free(root) {
       const live = new Set();
@@ -241,33 +247,192 @@ function trackBuffers(THREE) {
   };
 }
 
-export async function buildLandmarks(ctx) {
-  const kit = makeKit(ctx);
-  const out = { list: [], interact: [], flyover: [], updaters: [] };
-  const cull = []; out.cull = cull;
-  // build in slices: hand the page back every ~80 ms so the loading bar keeps moving (one long task froze it for seconds)
-  let tSlice = performance.now(), mi = 0;
-  for (const m of loaded) {
-    if (performance.now() - tSlice > 80) {
-      if (ctx.onProgress) ctx.onProgress(mi / loaded.length);
-      await new Promise(r => requestAnimationFrame(() => r()));
-      tSlice = performance.now();
+// ?areas (tools/landmark-areas.mjs, tools/check.mjs): note the map cells each module draws in, measured as it is built
+// (later its vertices may be handed back to the browser): every triangle's box, every instance's box. (A mesh's box
+// would claim everything between two streets of one module, a few bike racks everything between them.)
+const MEASURE = typeof location !== 'undefined' && /[?&]areas\b/.test(location.search);
+// (?areas=N measures in N-metre cells: how the generator tries a new cell size)
+const MCELL = (MEASURE && +(location.search.match(/[?&]areas=(\d+)/) || [])[1]) || AREA_CELL;
+function objectCells(THREE, root, extra = []) {
+  const cells = new Set(), B = new THREE.Box3(), I = new THREE.Box3(), M = new THREE.Matrix4();
+  const add = (b) => {
+    if (b.isEmpty() || !isFinite(b.min.x + b.max.x + b.min.z + b.max.z)) return;
+    const x0 = Math.floor(b.min.x / MCELL), x1 = Math.floor(b.max.x / MCELL), z0 = Math.floor(b.min.z / MCELL), z1 = Math.floor(b.max.z / MCELL);
+    for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) cells.add(x + ',' + z);
+  };
+  const V = new THREE.Vector3();
+  root.traverse(o => {
+    const g = o.geometry, P = g && g.attributes && g.attributes.position; if (!P || !P.count) return;
+    if (o.isInstancedMesh) {
+      if (!g.boundingBox) g.computeBoundingBox();
+      for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); I.copy(g.boundingBox).applyMatrix4(M.premultiply(o.matrixWorld)); add(I); }
+      return;
     }
-    mi++;
-    const tr = FREE ? trackBuffers(ctx.THREE) : null;
+    const ix = g.index, n = ix ? ix.count : P.count, step = o.isMesh ? 3 : 1;
+    for (let t = 0; t + step <= n; t += step) {
+      B.makeEmpty();
+      for (let k = 0; k < step; k++) { const v = ix ? ix.getX(t + k) : t + k; B.expandByPoint(V.fromBufferAttribute(P, v).applyMatrix4(o.matrixWorld)); }
+      add(B);
+    }
+  });
+  for (const [x0, z0, x1, z1] of extra) { B.min.set(x0, 0, z0); B.max.set(x1, 0, z1); add(B); }
+  return [...cells].map(k => k.split(',').map(Number)).sort((a, b) => (a[0] - b[0]) || (a[1] - b[1])).flat();
+}
+
+// ------------------------------------------------------------------ building, nearest first
+// Every module is built once, but not all at boot: buildNear(x, z, R) builds the ones that draw within R metres of a
+// spot (areas.js: the map cells each module draws in), nearest first; the rest wait until something asks for them
+// (the player coming closer, a trip somewhere, buildAll() for tests). Builds run one at a time, in the order asked.
+// A module missing from areas.js counts as near everywhere (it is built at boot), so a new module still works before
+// the table is refreshed (npm run areas).
+// do two modules' areas touch (cells within one of each other)? (no areas: a module counts as everywhere)
+function touches(a, b) {
+  if (!a || !b) return true;
+  const s = new Set(); for (let i = 0; i < a.length; i += 2) s.add(a[i] * 65536 + a[i + 1]);
+  for (let i = 0; i < b.length; i += 2) for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (s.has((b[i] + dx) * 65536 + b[i + 1] + dz)) return true;
+  return false;
+}
+function cellDist(cells, x, z) {
+  if (!cells) return 0;
+  let d = Infinity;
+  for (let i = 0; i < cells.length; i += 2) {
+    const x0 = cells[i] * AREA_CELL, z0 = cells[i + 1] * AREA_CELL;
+    const dx = Math.max(x0 - x, 0, x - (x0 + AREA_CELL)), dz = Math.max(z0 - z, 0, z - (z0 + AREA_CELL));
+    const e = dx * dx + dz * dz; if (e < d) d = e;
+  }
+  return Math.sqrt(d);
+}
+
+export function createLandmarks(ctx) {
+  const kit = makeKit(ctx);
+  const out = { list: [], interact: [], flyover: [], updaters: [], CELL: AREA_CELL, areas: AREAS };
+  const cull = []; out.cull = cull;
+  const todo = loaded.map((m, i) => { const a = AREAS[m.meta.name]; return { m, i, ms: a ? a[0] : 50, cells: a ? a[1] : null, reads: !a || !!a[2], trees: a ? a[3] || [] : null }; });
+  // A module that reads the trees earlier modules planted (areas.js marks it) is built after the earlier modules that
+  // planted trees in its area, as when every module was built at load in the registry's order: what it draws must not
+  // depend on where you happened to start.
+  for (const t of todo) t.pre = t.reads ? todo.filter(u => u.i < t.i && (!u.trees || u.trees.length) && touches(u.trees, t.cells)) : [];
+  // ?areas: note which modules read the trees planted before them
+  let current = null;
+  if (MEASURE && ctx.world) {
+    const d = Object.getOwnPropertyDescriptor(ctx.world, '_lmTrees');
+    if (d && d.get) Object.defineProperty(ctx.world, '_lmTrees', { configurable: true, get() { if (current) current.reads = true; return d.get(); } });
+  }
+  out.registry = loaded.map(m => m.meta.name);   // (the registry's order, for tools)
+  out.left = () => todo.length;
+  out.leftMs = () => todo.reduce((a, t) => a + t.ms, 0);
+  // how far the nearest unbuilt module is from (x, z) (Infinity once everything is built)
+  out.nearestLeft = (x, z) => todo.reduce((d, t) => Math.min(d, cellDist(t.cells, x, z)), Infinity);
+  // is everything within R of (x, z) built?
+  out.ready = (x, z, R = 0) => out.nearestLeft(x, z) > R;
+  // Pacing: how long building may hold the page before handing it back, and how it waits. Loading: 80 ms slices, a
+  // frame between (the loading bar moves). main.js shortens the slices once the title is up and again in play.
+  out.pace = { sliceMs: 80, wait: () => new Promise(r => requestAnimationFrame(() => r())) };
+  let tSlice = performance.now(), tracker = null;
+  // a pause point: hand the page back if this slice is used up (between modules, between steps, at a module's yields)
+  async function pause() {
+    if (performance.now() - tSlice < out.pace.sliceMs) return;
+    const tr = tracker; if (tr) tr.stop();
+    const tag = ctx.collision ? ctx.collision.tag : undefined; if (ctx.collision) ctx.collision.tag = undefined;
+    await out.pace.wait();
+    if (ctx.collision) ctx.collision.tag = tag;
+    if (tr) tr.resume();
+    tSlice = performance.now();
+  }
+  out.pause = pause;
+
+  // One job at a time: build every module drawing within R of (x, z), nearest first (ties: registry order), then the
+  // finishing steps (out.onBatch, main.js) for what was built. Resolves with the records this job built.
+  // opt.onProgress(f) for a loading bar.
+  let chain = Promise.resolve(), busy = 0;
+  out.busy = () => busy > 0;
+  out.buildNear = (x, z, R, opt = {}) => {
+    const run = async () => {
+      busy++;
+      try {
+        const pick = opt.only ? (todo.includes(opt.only) ? [{ t: opt.only, d: 0 }] : []) : todo.map(t => ({ t, d: cellDist(t.cells, x, z) })).filter(p => p.d <= R);
+        pick.sort((a, b) => (a.d - b.d) || (a.t.i - b.t.i));
+        const all = new Set(), walk = (t) => { if (all.has(t) || !todo.includes(t)) return; all.add(t); t.pre.forEach(walk); };
+        pick.forEach(p => walk(p.t));
+        const batch = [], tot = [...all].reduce((a, t) => a + t.ms, 0) || 1;
+        let done = 0;
+        tSlice = performance.now();
+        const one = async (t) => {
+          if (!todo.includes(t)) return;   // (built meanwhile)
+          todo.splice(todo.indexOf(t), 1);
+          for (const u of t.pre) await one(u);   // (earlier overlapping modules first)
+          if (opt.onProgress) opt.onProgress(Math.min(1, done / tot));
+          await pause();
+          const rec = await buildOne(t.m);
+          if (rec) batch.push(rec);
+          done += t.ms;
+        };
+        for (const { t } of pick) await one(t);
+        if (batch.length && out.onBatch) try { await out.onBatch(batch, opt); } catch (e) { console.error('landmark finishing failed', e); }
+        if (opt.onProgress) opt.onProgress(1);
+        return batch;
+      } finally { busy--; }
+    };
+    const p = chain.then(run, run);
+    chain = p.catch(() => {});
+    return p;
+  };
+  out.buildAll = (opt) => out.buildNear(0, 0, Infinity, opt);
+  // the modules buildNear(x, z, R) would build now (prerequisites included), without building them
+  out.plan = (x, z, R) => {
+    const all = new Set(), walk = (t) => { if (all.has(t) || !todo.includes(t)) return; all.add(t); t.pre.forEach(walk); };
+    for (const t of todo) if (cellDist(t.cells, x, z) <= R) walk(t);
+    return [...all].map(t => t.m.meta);
+  };
+  // the one unbuilt module nearest (x, z), if it is within R (the background builder in main.js takes one at a time,
+  // so a trip somewhere else never waits behind a long queue)
+  out.buildNext = (x, z, R = Infinity, opt = {}) => {
+    let best = null, bd = R;
+    for (const t of todo) { const d = cellDist(t.cells, x, z); if (d <= bd && (!best || d < bd || t.i < best.i)) { best = t; bd = d; } }
+    if (!best) return Promise.resolve(null);
+    return out.buildNear(x, z, 0, { ...opt, only: best }).then(b => b[0] || null);
+  };
+
+  // one module: build it (a generator build pauses at its yields), add it to the scene, split, pack, hand back its
+  // scratch memory. Its time counts only while it runs.
+  async function buildOne(m) {
+    const tr = tracker = FREE ? trackBuffers(ctx.THREE) : null;
+    let ms = 0, t0 = performance.now();
+    const me = { reads: false };
+    const step = async () => { ms += performance.now() - t0; current = null; await pause(); current = me; t0 = performance.now(); };
+    current = me;
+    const nT0 = ctx.world ? lmTrees(ctx.world).length : 0, nP0 = ctx.collision ? ctx.collision.polys.length : 0;
     try {
-      const t0 = performance.now();
       if (ctx.collision) ctx.collision.tag = m.meta.name;
-      const res = m.build(kit);
+      let res = m.build(kit);
+      if (res && typeof res.next === 'function') {   // export function* build(kit): yield where it may pause
+        let r = res.next();
+        while (!r.done) { await step(); r = res.next(); }
+        res = r.value;
+      }
       res.object.name = 'landmark:' + m.meta.name;
+      res.object.visible = false;   // (shown once finished: main.js onBatch)
       ctx.scene.add(res.object);
       res.object.updateMatrixWorld(true);
+      // (where it has any effect: what it draws, the trees it plants, the walls it puts up)
+      const treeCells = MEASURE ? objectCells(ctx.THREE, new ctx.THREE.Object3D(), lmTrees(ctx.world).slice(nT0).map(t => [t.x - 1, t.z - 1, t.x + 1, t.z + 1])) : null;
+      const cells = MEASURE ? objectCells(ctx.THREE, res.object, [
+        ...(ctx.world ? lmTrees(ctx.world) : []).slice(nT0).map(t => [t.x - 1, t.z - 1, t.x + 1, t.z + 1]),
+        ...(ctx.collision ? ctx.collision.polys.slice(nP0).map(p => [p.minx, p.minz, p.maxx, p.maxz]) : [])]) : null;
+      await step();
       splitObject(ctx.THREE, res.object, cull, !!m.meta.detail);
+      await step();
       // repack this module's vertices before the next is built (pack.js); a failure must not drop the landmark
       if (ctx.pack) try { ctx.pack(res.object); } catch (e) { console.error('landmark pack failed', m.meta.name, e); }
-      if (tr) { tr.stop(); out.freed = (out.freed || 0) + tr.free(res.object); out.freedN = freedN; }
+      if (tr) { tr.stop(); tracker = null; out.freed = (out.freed || 0) + tr.free(res.object); out.freedN = freedN; }
+      if (ctx.collision) ctx.collision.tag = undefined;
+      current = null;
+      ms += performance.now() - t0;
       if (ctx.onBuilt) try { await ctx.onBuilt(res.object); } catch (e) { console.error('landmark onBuilt failed', m.meta.name, e); }
-      out.list.push({ meta: m.meta, ...res, ms: performance.now() - t0 });
+      t0 = performance.now();
+      const rec = { meta: m.meta, ...res, ms };
+      if (cells) { rec.cells = cells; rec.reads = me.reads; rec.treeCells = treeCells; }
+      out.list.push(rec);
       if (res.interact) out.interact.push(...res.interact);
       if (res.update) out.updaters.push(res.update);
       if (m.meta.flyover) {
@@ -275,13 +440,14 @@ export async function buildLandmarks(ctx) {
         const c = m.meta.flyover.center || (fp ? [fp.cx, fp.cz] : null);
         if (c) out.flyover.push({ name: m.meta.name, x: c[0], z: c[1], ...m.meta.flyover });
       }
-    } catch (e) { console.error('landmark failed', m.meta && m.meta.name, e); }
-    finally { if (tr) tr.stop(); }
+      rec.ms += performance.now() - t0;
+      return rec;
+    } catch (e) { console.error('landmark failed', m.meta && m.meta.name, e); return null; }
+    finally { if (tr) tr.stop(); tracker = null; current = null; if (ctx.collision) ctx.collision.tag = undefined; }
   }
   // distance culling, a slice of the list per frame
   const S = new ctx.THREE.Sphere();
   let ci = 0;
-  if (ctx.collision) ctx.collision.tag = undefined;
   out.update = (dt, game) => {
     for (const u of out.updaters) u(dt, game);
     if (!cull.length || !game.camera) return;
