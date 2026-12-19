@@ -1,6 +1,10 @@
 // Landmark registry. Each module in this folder exports:
 //   export const meta = { name, osm: ['w123', ...] (procedural footprints it replaces), flyover?: {r, h, y, a0} }
 //   export function build(kit) -> { object: THREE.Object3D, interact?: [{x, z, r, label, id}], update?(dt, game) }
+// A big module may be a generator instead, export function* build(kit), with a bare `yield;` between its parts: it
+// is then built a slice at a time (in play, a few ms a frame) instead of holding the page until it is done.
+// Modules are built nearest the player first, some after the title is up (see createLandmarks); whatever needs a
+// module's result listens with landmarks.onBuilt(batch => ...) (streaming.js).
 // Budget per landmark: <= ~20k triangles, <= 3 draw calls (merge parts with kit.merge, share kit.material()).
 import { makeKit, lmTrees } from './kit.js';
 import { importRetry } from '../net.js';
@@ -413,9 +417,10 @@ export function createLandmarks(ctx) {
   // scratch memory. Its time counts only while it runs.
   async function buildOne(m) {
     const tr = tracker = FREE ? trackBuffers(ctx.THREE) : null;
-    let ms = 0, t0 = performance.now();
+    let ms = 0, t0 = performance.now(), maxStep = 0;
     const me = { reads: false };
-    const step = async () => { ms += performance.now() - t0; current = null; await pause(); current = me; t0 = performance.now(); };
+    // (maxStep: the longest the module held the page in one go; a generator build's yields keep it short)
+    const step = async () => { const d = performance.now() - t0; ms += d; if (d > maxStep) maxStep = d; current = null; await pause(); current = me; t0 = performance.now(); };
     current = me;
     const nT0 = ctx.world ? lmTrees(ctx.world).length : 0, nP0 = ctx.collision ? ctx.collision.polys.length : 0;
     try {
@@ -446,7 +451,7 @@ export function createLandmarks(ctx) {
       ms += performance.now() - t0;
       if (ctx.onBuilt) try { await ctx.onBuilt(res.object); } catch (e) { console.error('landmark onBuilt failed', m.meta.name, e); }
       t0 = performance.now();
-      const rec = { meta: m.meta, ...res, ms };
+      const rec = { meta: m.meta, ...res, ms, maxStep };
       if (cells) { rec.cells = cells; rec.reads = me.reads; rec.treeCells = treeCells; }
       out.list.push(rec);
       if (res.interact) out.interact.push(...res.interact);
