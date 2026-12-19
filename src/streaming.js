@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { countViews } from './retire.js';
 import { packColors, checkPacked } from './pack.js';
 import { poolMeshes } from './pool.js';
-import { bakeRoofMapAsync } from './roofmap.js';
+import { bakeRoofMapSliced } from './roofmap.js';
 import { fillHeights } from './solids.js';
 import { isTouch, params } from './config.js';
 
@@ -135,7 +135,7 @@ export class Streaming {
     const tb = performance.now();
     try {
       if (g.roof && targets.length) {
-        const map = await bakeRoofMapAsync(g.renderer, g.scene, roots, targets, pause);
+        const map = await bakeRoofMapSliced(g.renderer, g.scene, roots, targets, pause);
         if (map) {
           g.roof.merge(map);
           const recs = [];

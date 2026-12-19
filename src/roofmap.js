@@ -49,14 +49,15 @@ export function bakeRoofMap(renderer, scene, roots, targets) {
   finally { B.dispose(); }
   return B.result();
 }
-// The same in play (streaming.js: a landmark built after loading): each tile is read back without waiting for the GPU,
-// and the pixels are gone through in slices (pause(): hand the page back when the slice is used up).
-export async function bakeRoofMapAsync(renderer, scene, roots, targets, pause = async () => {}) {
+// The same in play (streaming.js: landmarks built after loading): tiles fitted to what was built (small), and the pixels
+// gone through in slices (pause(): hand the page back when the slice is used up). The read itself waits for the GPU:
+// three.js's readRenderTargetPixelsAsync, with frames drawn while it waited, raised GL INVALID_VALUE in about one
+// batch in three (Chrome, Dec 2026; a synchronous read never did).
+export async function bakeRoofMapSliced(renderer, scene, roots, targets, pause = async () => {}) {
   const B = baker(renderer, scene, roots, targets); if (!B) return null;
   try {
     for (const t of B.tiles) {
-      const read = B.drawAsync(t);
-      await read;
+      B.draw(t); B.readSync(t);
       for (let j = 0; j < B.TILE; j += 64) { B.store(t, j, Math.min(B.TILE, j + 64)); await pause(); }
     }
   } catch (e) { console.warn('roof map bake failed', e); B.ok = false; }
@@ -121,11 +122,6 @@ function baker(renderer, scene, roots, targets) {
     }
   };
   B.readSync = (t) => { t.px = px || (px = new Uint8Array(TILE * TILE * 4)); renderer.readRenderTargetPixels(rt, 0, 0, TILE, TILE, t.px); };
-  // (the read is queued with the draw; the pixels arrive when the GPU is done, without the page waiting for it)
-  B.drawAsync = (t) => {
-    B.draw(t); t.px = new Uint8Array(TILE * TILE * 4);
-    return renderer.readRenderTargetPixelsAsync ? renderer.readRenderTargetPixelsAsync(rt, 0, 0, TILE, TILE, t.px) : (B.readSync(t), Promise.resolve());
-  };
   // pixel rows j0..j1 of a tile into the map
   B.store = (t, j0, j1) => {
     const p = t.px;
