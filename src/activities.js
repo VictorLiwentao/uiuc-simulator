@@ -7,6 +7,7 @@ import { buildCorn, buildKoi, buildFlame, marker, Frisbee, Caps } from './acts/f
 import { Collision } from './collision.js';
 import { isTouch } from './config.js';
 import { bus } from './bus.js';
+import { onLandmarks } from './lmwatch.js';
 
 const JOURNAL = [
   ['pinto', 'Find and befriend Pinto Bean, the piebald squirrel'],
@@ -33,6 +34,8 @@ const BELL_LABELS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 'Q', 'W',
 // Westminster Quarters (traditional, public domain) on bells: B=2? map notes G A B D -> indices
 const WM = { G: 7, A: 8, B: 9, D: 4 };
 const WESTMINSTER = ['B A G D', 'G B A D', 'G A B G', 'B G A D', 'D A B G'].map(s => s.split(' ').map(n => WM[n]));
+// prompts a landmark module gives (its interact list), by the module that gives them
+const FROM_LANDMARK = { lincoln: 'Lincoln Hall', 'altgeld-chimes': 'Altgeld Hall', 'altgeld-secret': 'Altgeld Hall', 'alma-mater': 'Alma Mater' };
 
 export class Activities {
   constructor(game) {
@@ -57,17 +60,22 @@ export class Activities {
     // fixed interactables
     this.fixed = [];
     const rec = (name) => game.buildings.records.find(r => r.name === name);
-    const lmI = (game.landmarks && game.landmarks.interact) || [];
-    const find = (id) => lmI.find(i => i.id === id);
+    // The Lincoln, chimes, basement door and Alma Mater prompts are the landmark modules' own (their interact lists).
+    // A module built after the start (streaming.js) gives its prompts then: until it is, its prompt waits where the
+    // stand-in below puts it, switched off (r: 0); a module that never loads leaves the stand-in, switched on.
+    const fb = {};
     const lincoln = rec('Lincoln Hall');
-    if (find('lincoln')) this.fixed.push(find('lincoln'));
-    else if (lincoln) { const p = this.nearestOnOutline(lincoln.outer, 0, lincoln.cz); this.fixed.push({ id: 'lincoln', x: p[0], z: p[1], r: 4, label: "Step inside and rub Lincoln's nose" }); }
-    if (this.flame) this.fixed.push({ id: 'flame', x: this.flame.x, z: this.flame.z, r: 3.5, label: 'Kiss under the Eternal Flame' });
+    if (lincoln) { const p = this.nearestOnOutline(lincoln.outer, 0, lincoln.cz); fb.lincoln = { id: 'lincoln', x: p[0], z: p[1], r: 4, label: "Step inside and rub Lincoln's nose" }; }
     const altgeld = rec('Altgeld Hall') || { outer: [[-103, -227]], cx: -103, cz: -227 };
-    const chimes = find('altgeld-chimes') || (() => { const p = this.nearestOnOutline(altgeld.outer, 0, 0); return { id: 'altgeld-chimes', x: p[0], z: p[1], r: 5, label: 'Climb to the Altgeld chimes', bell: [altgeld.cx, 30, altgeld.cz] }; })();
-    const secret = find('altgeld-secret') || (() => { const p = this.nearestOnOutline(altgeld.outer, -400, -300); return { id: 'altgeld-secret', x: p[0], z: p[1], r: 2.5, label: 'A mysterious basement door' }; })();
+    { const p = this.nearestOnOutline(altgeld.outer, 0, 0); fb['altgeld-chimes'] = { id: 'altgeld-chimes', x: p[0], z: p[1], r: 5, label: 'Climb to the Altgeld chimes', bell: [altgeld.cx, 30, altgeld.cz] }; }
+    { const p = this.nearestOnOutline(altgeld.outer, -400, -300); fb['altgeld-secret'] = { id: 'altgeld-secret', x: p[0], z: p[1], r: 2.5, label: 'A mysterious basement door' }; }
     const almaC = this.placeC('Alma Mater') || [-108, -290];
-    const alma = find('alma-mater') || { id: 'alma-mater', x: almaC[0], z: almaC[1] + 5, r: 4.5, label: 'Pose with the Alma Mater', cam: [almaC[0] + 2, 1.7, almaC[1] + 12], look: [almaC[0], 2.2, almaC[1]] };
+    fb['alma-mater'] = { id: 'alma-mater', x: almaC[0], z: almaC[1] + 5, r: 4.5, label: 'Pose with the Alma Mater', cam: [almaC[0] + 2, 1.7, almaC[1] + 12], look: [almaC[0], 2.2, almaC[1]] };
+    this.fallback = fb;
+    const lm = (id) => this.fromLandmark(id);
+    if (lm('lincoln')) this.fixed.push(lm('lincoln'));
+    if (this.flame) this.fixed.push({ id: 'flame', x: this.flame.x, z: this.flame.z, r: 3.5, label: 'Kiss under the Eternal Flame' });
+    const chimes = lm('altgeld-chimes'), secret = lm('altgeld-secret'), alma = lm('alma-mater');
     this.chimesPos = chimes.bell || [chimes.x, 30, chimes.z];
     // Memorial Stadium: a gate onto the field (the stands ring is solid in collision)
     const stad = game.buildings.records.find(r => r.id === 'r1952939');
@@ -92,6 +100,26 @@ export class Activities {
     this.cooldown = 0;
     // other modules (quests, mini-games) add interaction prompts here: (pos) => null | { d, label, onInteract() }
     this.extra = [];
+    onLandmarks(game, () => this.landmarkPrompts(), 1);
+  }
+  // a landmark prompt: the module's own once it is built; meanwhile its stand-in, switched off while the module is
+  // still to be built (and on if it never loads or failed to build)
+  fromLandmark(id) {
+    const L = this.g.landmarks, own = L && L.interact && L.interact.find(i => i.id === id);
+    if (own) return own;
+    const f = this.fallback[id]; if (!f) return null;
+    const name = FROM_LANDMARK[id], built = L && L.list && L.list.some(r => r.meta.name === name);
+    const coming = !built && L && L.registry && L.registry.includes(name) && L.plan && L.plan(0, 0, Infinity).some(m => m.name === name);
+    return coming ? { ...f, r: 0, waiting: true } : f;
+  }
+  // after each batch of landmarks: the prompts their modules give take their places in the list
+  landmarkPrompts() {
+    for (const id of Object.keys(FROM_LANDMARK)) {
+      const i = this.fixed.findIndex(f => f.id === id); if (i < 0 || !this.fixed[i].waiting) continue;
+      const now = this.fromLandmark(id); if (!now || now.waiting) continue;
+      this.fixed[i] = now;
+      if (id === 'altgeld-chimes') this.chimesPos = now.bell || [now.x, 30, now.z];
+    }
   }
   nearestOnOutline(outer, x, z) {
     let best = outer[0], bd = 1e9;

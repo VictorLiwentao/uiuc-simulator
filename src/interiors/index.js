@@ -26,6 +26,7 @@ import { Collision } from '../collision.js';
 import { U } from '../env.js';
 import { importRetry } from '../net.js';
 import { bus } from '../bus.js';
+import { onLandmarks, settled } from '../lmwatch.js';
 const _SKYW = new THREE.Color('#dfeaf5'), _NIGHTW = new THREE.Color('#0b1322');   // window tints (see update)
 const _NPCW = new THREE.Vector3();
 
@@ -81,6 +82,10 @@ export class Interiors {
     this.fade = this.makeFade();
     this.heroMeta = [];
     this.outsideUpd = [];            // per-frame hooks of things a module put in the world (hatches, steam)
+    // Doors on buildings whose landmarks were still to be built when the doors were made (streaming.js) are decided
+    // again once those are: pending (see catchUp)
+    this.pending = new Set(); this.providers = []; this.bAreas = new Map(); this.inited = false;
+    onLandmarks(game, (b, ch) => { if (this.inited) this.catchUp(ch); }, 0);
     this.ready = this.init();
     // one prompt provider in the activities' E system: doors outside, spots and exits inside
     if (game.activities) game.activities.extra.push((P) => this.prompt(P));
@@ -119,7 +124,7 @@ export class Interiors {
         const s = snapToRing(R, d.at[0], d.at[1]); if (!s) return;
         if (d.pin) { s.x = d.at[0]; s.z = d.at[1]; }                                                  // exact spot (e.g. doors under a cantilever)
         if (d.n) { const L = Math.hypot(d.n[0], d.n[1]) || 1; s.nx = d.n[0] / L; s.nz = d.n[1] / L; }   // outward normal override
-        this.addDoor({ ...s, half: d.half ?? 1.3, label: d.label || `Enter ${M.name}`, name: M.name, kind: 'hero', key: M.id, ref: m, door: di, local: d.local });
+        this.addDoor({ ...s, half: d.half ?? 1.3, label: d.label || `Enter ${M.name}`, name: M.name, kind: 'hero', key: M.id, ref: m, door: di, local: d.local, bi });
       });
     }
     // no lamp post planted on a hero building's front steps
@@ -136,14 +141,78 @@ export class Interiors {
       this.addDoor({ x: (ax + bx) / 2, z: (az + bz) / 2, nx, nz, half: L / 2 - 0.2, label: `Go into ${name}`, name, kind: 'shop', key: 'shop:' + i,
         shop: { i, name, cat: s[4], width: L, depth: Math.max(6, Math.min(18, depth)), flags: s[6], seed: i * 7919 + 1 } });
     });
-    // homes and halls
+    // homes and halls (a building a landmark took away has none; one whose landmarks are still to be built is decided
+    // once they are: catchUp)
     const shopB = new Set(S ? S.shops.map(s => s[9]) : []);
-    const gone = goneBuildings(W, this.g.collision, ring);
+    this.ring = ring;
+    const gone = goneBuildings(W, this.g.collision, ring, (bi) => this.bSettled(bi));
     for (const f of PROVIDERS) {
       try {
         const m = await importRetry(f, import.meta.url);
+        this.providers.push(m);
         for (const d of m.doors(W, { heroB, shopB, gone, byId, ring, snapToRing, doors: this.doors, game: this.g, interiors: this }) || []) this.addDoor(d);
       } catch (e) { console.warn('interior doors failed to load', e); }
+    }
+    for (const d of this.doors) if (this.bOf(d) !== undefined && (d.kind === 'home' || d.kind === 'hall') && !this.bSettled(this.bOf(d))) this.pending.add(d);
+    this.inited = true;
+    this.catchUp(null);   // (and whatever was built while the doors were being made)
+  }
+
+  // ------------------------------------------------------------------ landmarks built after the start
+  bOf(d) { return d.home ? d.home.bi : d.hall ? d.hall.bi : d.bi; }
+  // a building's outline: [middle x, middle z, reach] and 12 m round it (as far out as settleDoors looks), for settled
+  bArea(bi) {
+    let a = this.bAreas.get(bi); if (a) return a;
+    const R = this.ring(bi); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const [x, z] of R) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    a = [cx, cz, Math.hypot(x1 - x0, z1 - z0) / 2 + 12]; this.bAreas.set(bi, a); return a;
+  }
+  bSettled(bi) { const a = this.bArea(bi); return settled(this.g, a[0], a[1], a[2]); }
+  // where a door's building is, for building its landmarks before going in ([x, z, r]); null: nothing to wait for
+  doorArea(d) {
+    const bi = this.bOf(d);
+    if (bi !== undefined && this.ring) return this.bArea(bi);
+    return d.kind === 'hero' ? [d.x, d.z, 30] : null;
+  }
+  // the landmarks within r of (x, z) built (streaming.js), if they are not yet
+  async ensure(a) {
+    if (!a || settled(this.g, a[0], a[1], a[2])) return;
+    const L = this.g.landmarks; if (!L || !L.prefetch) return;
+    try {
+      await L.prefetch(a[0], a[1], a[2]);
+      // a module there already being built is not part of that job (L.ready counts it as built): an empty job, queued
+      // behind it, waits for it to finish
+      if (!settled(this.g, a[0], a[1], a[2]) && L.busy && L.busy()) await L.buildNear(a[0], a[1], -1);
+    } catch (e) { /* go on with what is built */ }
+  }
+  // After a batch of landmarks (ch; null: anything may have changed): a door whose building's landmarks are all built
+  // now is decided as a full build at load decides it (its building taken away: no door; a home: its description from
+  // the drawn roof); a door near new blockers is moved out past them again (settleDoors).
+  catchUp(ch) {
+    if (!this.pending.size) return;
+    const C = this.g.collision, W = this.g.world;
+    let removedIds = null;
+    for (const d of [...this.pending]) {
+      const bi = this.bOf(d), a = this.bArea(bi);
+      if (ch && !ch.drawsNear(a[0], a[1], a[2])) continue;
+      if (this.bSettled(bi)) {
+        this.pending.delete(d);
+        if (!removedIds) { removedIds = new Set(); for (const p of C.polys) if (p.removed && p.rec && p.rec.id) removedIds.add(p.rec.id); }
+        if (removedIds.has(W.b[bi][7]) && goneOne(W, C, this.ring, bi)) { this.removeDoor(d); continue; }
+        if (d.kind === 'home') for (const m of this.providers) if (m.describeHome) { const r = m.describeHome(W, this.g.roof || null, d); if (r && r.home) this.invalidate(d.key); }
+        if (this._settled) this.settleDoor(d);
+      } else if (this._settled && (!ch || ch.near(d.ox ?? d.x, d.oz ?? d.z, 10))) this.settleDoor(d);
+    }
+  }
+  // a door whose building a landmark took away: no prompt, nothing drawn
+  removeDoor(d) {
+    d.gone = true;
+    const i = this.doors.indexOf(d); if (i >= 0) this.doors.splice(i, 1);
+    const k = Math.floor(d.x / this.C) * 65536 + Math.floor(d.z / this.C), a = this.grid.get(k), j = a ? a.indexOf(d) : -1; if (j >= 0) a.splice(j, 1);
+    for (const m of this.providers) {
+      if (d.kind === 'home' && m.redrawHomeDoor) { m.redrawHomeDoor(d); if (d.sign && m.redrawSigns) m.redrawSigns(); }
+      if (d.kind === 'hall' && m.hideHallDoor) m.hideHallDoor(d);
     }
   }
   // a throwaway door at the player's feet, for trying a generated interior: interiors.preview({ kind: 'home', name, home: {...} })
@@ -239,26 +308,33 @@ export class Interiors {
   // a provider's door can sit on a wall with steps, a porch or a planter in front of it. Those move straight out to
   // the first clear ground, so the prompt can be reached on foot and leaving does not drop you inside a collider.
   // (Run once, when play starts: the campus colliders exist by then.)
+  // (Run once, when play starts, and again for a door when landmarks built later put something in front of it:
+  // always from where the provider put the door, ox / oz.)
   settleDoors() {
     this._settled = true;
+    for (const d of this.doors) this.settleDoor(d);
+  }
+  settleDoor(d) {
     const C = this.g.collision; if (!C || !C.inside) return;
+    if ((d.kind !== 'home' && d.kind !== 'hall') || d.r) return;
     const blocked = (x, z) => !!(C.inside(x, z, 0.1) || C.inside(x, z, 0.9));
+    try {
+      if (d.ox === undefined) { d.ox = d.x; d.oz = d.z; }
+      else { if (d.x !== d.ox || d.z !== d.oz) this.moveDoor(d, d.ox, d.oz); delete d.back; if (d.walled) { delete d.when; delete d.walled; } }
+      if (!blocked(d.x + d.nx * 1.3, d.z + d.nz * 1.3)) return;
+      for (let k = 0.5; k <= 8; k += 0.5) {
+        const x = d.x + d.nx * k, z = d.z + d.nz * k;
+        if (blocked(x + d.nx * 1.3, z + d.nz * 1.3) || blocked(x + d.nx * 0.6, z + d.nz * 0.6)) continue;
+        this.moveDoor(d, x, z); d.back = k; return;
+      }
+      d.when = () => false; d.walled = true;   // walled in on that side: no door there rather than one that traps you
+    } catch (e) { /* leave this door where it is */ }
+  }
+  moveDoor(d, x, z) {
     const cell = (x, z) => Math.floor(x / this.C) * 65536 + Math.floor(z / this.C);
-    for (const d of this.doors) {
-      if ((d.kind !== 'home' && d.kind !== 'hall') || d.r) continue;
-      try {
-        if (!blocked(d.x + d.nx * 1.3, d.z + d.nz * 1.3)) continue;
-        let ok = false;
-        for (let k = 0.5; k <= 8 && !ok; k += 0.5) {
-          const x = d.x + d.nx * k, z = d.z + d.nz * k;
-          if (blocked(x + d.nx * 1.3, z + d.nz * 1.3) || blocked(x + d.nx * 0.6, z + d.nz * 0.6)) continue;
-          const from = this.grid.get(cell(d.x, d.z)), i = from ? from.indexOf(d) : -1; if (i >= 0) from.splice(i, 1);
-          d.x = x; d.z = z; d.back = k; ok = true;
-          let to = this.grid.get(cell(x, z)); if (!to) this.grid.set(cell(x, z), to = []); to.push(d);
-        }
-        if (!ok) d.when = () => false;   // walled in on that side: no door there rather than one that traps you
-      } catch (e) { /* leave this door where it is */ }
-    }
+    const from = this.grid.get(cell(d.x, d.z)), i = from ? from.indexOf(d) : -1; if (i >= 0) from.splice(i, 1);
+    d.x = x; d.z = z;
+    let to = this.grid.get(cell(x, z)); if (!to) this.grid.set(cell(x, z), to = []); to.push(d);
   }
   nearDoor(x, z) {
     if (!this._settled && this.g.state === 'play') this.settleDoors();
@@ -386,6 +462,10 @@ export class Interiors {
     this.busy = true;
     await this.fadeTo(1);
     const slow = setTimeout(() => this.fadeMsg(d.wait || 'Opening the doors…'), 400);
+    // what the interior is made from (a home's storeys and roof, the roof you can go out on) waits for the building's
+    // landmarks: built now if they are not yet
+    if (d.kind !== 'shop') await this.ensure(this.doorArea(d));
+    if (d.gone) { clearTimeout(slow); this.fadeMsg(''); await this.fadeTo(0); this.busy = false; return; }
     let it;
     try { it = await this.get(d); } catch (e) { console.error('interior failed', e); clearTimeout(slow); this.fadeMsg(''); await this.fadeTo(0); this.busy = false; g.hud.toast(d.name, "It's locked right now.", 2200); return; }
     clearTimeout(slow); this.fadeMsg('');
@@ -422,6 +502,7 @@ export class Interiors {
     this.busy = true;
     if (!this._settled) this.settleDoors();
     if (!opts.instant) await this.fadeTo(1);
+    if (opts.to) await this.ensure([opts.to[0], opts.to[2], 20]);   // (the roof or terrace you come out on, built)
     const { it, saved } = this.inside;
     let d = this.inside.door;                          // leave by the door this exit belongs to (ik.exit(..., { door }))
     if (d.kind === 'hero' && opts.door != null && opts.door !== d.door) d = this.doorOf(d.key, opts.door) || d;
@@ -547,22 +628,23 @@ export class Interiors {
 // Buildings a landmark took away: it dropped the footprint's collider (kit.uncollideFootprint) and nothing solid stands
 // anywhere inside the footprint, so the building is gone (a house pulled down, a lawn now). The door providers skip
 // them; a landmark that rebuilds a footprint with its own walls (State Farm Center, Illinois Terminal) keeps its doors.
-function goneBuildings(W, C, ring) {
+// Only buildings whose landmarks are all built count (ok(bi)): the rest are decided later (Interiors.catchUp).
+function goneBuildings(W, C, ring, ok = () => true) {
   const out = new Set(); if (!C || !C.polys || !C.inside) return out;
   const ids = new Set(); for (const p of C.polys) if (p.removed && p.rec && p.rec.id) ids.add(p.rec.id);
   if (!ids.size) return out;
-  W.b.forEach((b, bi) => {
-    if (!ids.has(b[7])) return;
-    const R = ring(bi); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, n = 0;
-    for (const [x, z] of R) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-    for (let i = 1; i <= 5; i++) for (let j = 1; j <= 5; j++) {
-      const x = x0 + (x1 - x0) * i / 6, z = z0 + (z1 - z0) * j / 6;
-      if (!Collision.pip(x, z, R)) continue;
-      n++; if (C.inside(x, z, 0.5)) return;                       // something solid stands here: rebuilt, not gone
-    }
-    if (n) out.add(bi);
-  });
+  W.b.forEach((b, bi) => { if (ids.has(b[7]) && ok(bi) && goneOne(W, C, ring, bi)) out.add(bi); });
   return out;
+}
+function goneOne(W, C, ring, bi) {
+  const R = ring(bi); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, n = 0;
+  for (const [x, z] of R) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  for (let i = 1; i <= 5; i++) for (let j = 1; j <= 5; j++) {
+    const x = x0 + (x1 - x0) * i / 6, z = z0 + (z1 - z0) * j / 6;
+    if (!Collision.pip(x, z, R)) continue;
+    n++; if (C.inside(x, z, 0.5)) return false;                     // something solid stands here: rebuilt, not gone
+  }
+  return n > 0;
 }
 
 // nearest point on a ring's edges to (x, z), with the outward normal there

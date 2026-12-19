@@ -323,6 +323,14 @@ export function doors(world, ctx) {
   return out;
 }
 
+// ---------------------------------------------------------------- drawn pieces of a door that goes
+// (a landmark built after the start took its building away: interiors/index.js)
+const DRAWN = new WeakMap();   // door -> [[instanced mesh, index]] (its doorstep, its door leaf)
+const ZERO = (THREE) => new THREE.Matrix4().makeScale(0, 0, 0);
+export function hideHallDoor(d) {
+  for (const [m, i] of DRAWN.get(d) || []) { m.setMatrixAt(i, new m.matrix.constructor().makeScale(0, 0, 0)); m.instanceMatrix.needsUpdate = true; }
+}
+
 // ---------------------------------------------------------------- a doorstep at every hall door
 // Not every one of these buildings has a doorway modelled where its entrance is, so each hall door gets a stone
 // doorstep with a welcome mat (Illini navy, orange border) on the ground in front of it: the sign that you can walk
@@ -344,7 +352,7 @@ function drawSteps(game, list) {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); geo.setIndex(I);
     const mesh = new THREE.InstancedMesh(geo, fogify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 })), list.length);
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), T = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
-    list.forEach((d, i) => { Q.setFromAxisAngle(Y, Math.atan2(d.nx, d.nz)); M.compose(T.set(d.x, 0, d.z), Q, S); mesh.setMatrixAt(i, M); });
+    list.forEach((d, i) => { Q.setFromAxisAngle(Y, Math.atan2(d.nx, d.nz)); M.compose(T.set(d.x, 0, d.z), Q, S); mesh.setMatrixAt(i, d.gone ? ZERO(THREE) : M); DRAWN.set(d, [...(DRAWN.get(d) || []), [mesh, i]]); });
     mesh.instanceMatrix.needsUpdate = true; mesh.name = 'hall-doorsteps'; mesh.castShadow = false; mesh.receiveShadow = true; mesh.frustumCulled = false;
     game.scene.add(mesh);
   }).catch(e => console.warn('hall doors: doorsteps not drawn', e));
@@ -385,7 +393,7 @@ function drawLeaves(game, list) {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
     const mesh = new THREE.InstancedMesh(geo, fogify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 })), list.length);
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(1, 1, 1), T = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
-    list.forEach((d, i) => { Q.setFromAxisAngle(Y, Math.atan2(d.nx, d.nz)); M.compose(T.set(d.x + d.nx * 0.01, 0, d.z + d.nz * 0.01), Q, S); mesh.setMatrixAt(i, M); });
+    list.forEach((d, i) => { Q.setFromAxisAngle(Y, Math.atan2(d.nx, d.nz)); M.compose(T.set(d.x + d.nx * 0.01, 0, d.z + d.nz * 0.01), Q, S); mesh.setMatrixAt(i, d.gone ? ZERO(THREE) : M); DRAWN.set(d, [...(DRAWN.get(d) || []), [mesh, i]]); });
     mesh.instanceMatrix.needsUpdate = true; mesh.name = 'hall-door-leaves'; mesh.castShadow = true; mesh.receiveShadow = true;
     mesh.computeBoundingSphere(); game.scene.add(mesh);
   }).catch(e => console.warn('hall doors: door leaves not drawn', e));

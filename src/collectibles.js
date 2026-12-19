@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { fogify } from './env.js';
 import { bus } from './bus.js';
+import { onLandmarks } from './lmwatch.js';
 
 const SPOTS = ['Illini Union', 'Alma Mater', 'Altgeld Hall', 'Foellinger Auditorium', 'Lincoln Hall', 'Main Library', 'Morrow Plots',
   'Grainger Engineering Library', 'Siebel Center for Computer Science', 'Electrical and Computer Engineering Building', 'Beckman Institute',
@@ -22,20 +23,25 @@ export class Collectibles {
     this.g = game;
     this.got = new Set(JSON.parse(localStorage.getItem('uiuc.blocki') || '[]'));
     this.items = [];
-    for (const n of SPOTS) {
-      const s = game.spawns.find(n); if (!s) continue;
-      // a step to the side of the start spot, still clear of walls
-      const side = s.yaw + Math.PI / 2; let x = s.x + Math.sin(side) * 3, z = s.z - Math.cos(side) * 3;
-      if (game.collision.inside(x, z, 0.1)) { x = s.x; z = s.z; }
-      this.items.push({ id: n, x, z });
-    }
+    for (const n of SPOTS) { const it = { id: n, x: 0, z: 0 }; if (this.place(it)) this.items.push(it); }
     this.total = this.items.length;
+    // a token placed while landmarks around it were still to be built moves to where a full build puts it once they are
+    onLandmarks(game, (b, ch) => { for (const it of this.items) if (it.prov && game.spawns.touched(it.id, ch)) this.place(it); }, 3);
     const mat = fogify(new THREE.MeshStandardMaterial({ color: '#ff5f05', emissive: '#ff5f05', emissiveIntensity: 0.35, roughness: 0.35, metalness: 0.2 }));
     this.mesh = new THREE.InstancedMesh(blockI(), mat, this.total); this.mesh.castShadow = true; this.mesh.name = 'blocki'; this.mesh.frustumCulled = false;
     const ringM = new THREE.MeshBasicMaterial({ color: '#ffb27a', transparent: true, opacity: 0.45, depthWrite: false, toneMapped: false });
     this.rings = new THREE.InstancedMesh(new THREE.RingGeometry(0.55, 0.7, 32).rotateX(-Math.PI / 2), ringM, this.total); this.rings.frustumCulled = false;
     game.scene.add(this.mesh, this.rings);
     this.o = new THREE.Object3D(); this.t = 0; this.burst = null;
+  }
+  // where a token stands: a step to the side of its place's start spot (as the spot was at load, before any door was
+  // known), still clear of walls
+  place(it) {
+    const g = this.g, s = g.spawns.find(it.id, { doors: false }); if (!s) return false;
+    const side = s.yaw + Math.PI / 2; let x = s.x + Math.sin(side) * 3, z = s.z - Math.cos(side) * 3;
+    if (g.collision.inside(x, z, 0.1)) { x = s.x; z = s.z; }
+    it.x = x; it.z = z; it.prov = !!s.prov;
+    return true;
   }
   count() { return this.items.filter(i => this.got.has(i.id)).length; }
   nearest() {

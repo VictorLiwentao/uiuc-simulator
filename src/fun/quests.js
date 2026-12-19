@@ -32,6 +32,8 @@ const CAST = {
 function DEFS(Q) {
   const fun = Q.fun, g = fun.g;
   const at = (name) => { const s = g.spawns.find(name); return s ? [s.x, s.z] : null; };
+  // a target worked out before the landmarks around it were built is worked out again once they are (spawns.gen)
+  const atFresh = (st, name, fb) => { if (!st.to || st.toGen !== g.spawns.gen) { st.to = at(name) || st.to || fb; st.toGen = g.spawns.gen; } return st.to; };
   return [
     { id: 'icard', giver: 'wren', title: 'The Lost i-card', where: 'Illini Union', reward: 120, next: 'theo',
       brief: 'Find Wren\'s orange i-card in front of the Illini Union',
@@ -215,9 +217,9 @@ function DEFS(Q) {
       done: ['Delivered hot! The programmers inside cheered through the window. One of them cried a little.', 'Sal says thanks. Sal also says you owe him nothing. Sal is very generous with your time.'],
       after: ['Best delivery time on Green Street, maybe ever. I\'m putting your photo on the wall.', 'Pineapple? On my pizza? Only on Tuesdays.'],
       fail: 'Cold pizza. Still great, honestly, but tips are not. Talk to me to try again.',
-      begin(st) { st.t = 75; st.to = at('Siebel Center for Computer Science') || [180, -700]; Q.carry('pizza'); fun.ui.callout('GO!', '#ffd28a'); },
+      begin(st) { st.t = 75; atFresh(st, 'Siebel Center for Computer Science', [180, -700]); Q.carry('pizza'); fun.ui.callout('GO!', '#ffd28a'); },
       tick(st, dt) {
-        st.t -= dt; const P = g.player.pos;
+        st.t -= dt; const P = g.player.pos; atFresh(st, 'Siebel Center for Computer Science', [180, -700]);
         if (Math.hypot(P.x - st.to[0], P.z - st.to[1]) < 9 && P.y < 4) Q.complete(true);
         else if (st.t <= 0) Q.fail();
       },

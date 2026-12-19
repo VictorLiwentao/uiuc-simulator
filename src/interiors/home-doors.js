@@ -202,7 +202,6 @@ export function doors(world, ctx) {
   };
 
   // ---------------------------------------------------------------- one door per home
-  const pct = (a, q) => a[Math.min(a.length - 1, Math.max(0, Math.floor(q * a.length)))];
   for (const c of cand) {
     const bi = c.bi, b = B[bi], R = ringOf(bi), n = R.length; if (n < 3) continue;
     let A = 0, cx = 0, cz = 0;
@@ -253,71 +252,24 @@ export function doors(world, ctx) {
     const tx = -best.nz, tz = best.nx; let u0 = 1e9, u1 = -1e9, depth = 0;
     for (const p of R) { const u = (p[0] - best.x) * tx + (p[1] - best.z) * tz, v = -((p[0] - best.x) * best.nx + (p[1] - best.z) * best.nz); if (u < u0) u0 = u; if (u > u1) u1 = u; if (v > depth) depth = v; }
 
-    // height: the hand-modelled roof where there is one (the map's heights are often wrong for the towers)
-    let height = b[2] / 10, roofPt = null, landmark = false;
-    if (roofMap) {
-      const step = Math.max(1, Math.round(Math.sqrt(area) / 9 / 1.5)), hs = [], pts = [];
-      let tot = 0;
-      for (let gx = Math.ceil(BB[bi * 4] / 1.5); gx * 1.5 <= BB[bi * 4 + 2]; gx += step) for (let gz = Math.ceil(BB[bi * 4 + 1] / 1.5); gz * 1.5 <= BB[bi * 4 + 3]; gz += step) {
-        if (!pip(gx * 1.5, gz * 1.5, R)) continue; tot++;
-        const v = roofMap.at(gx, gz); if (v === null || v < 2) continue; hs.push(v); pts.push([gx * 1.5, v, gz * 1.5]);
-      }
-      if (hs.length >= 4 && hs.length > tot * 0.3) {
-        landmark = true; hs.sort((p, q) => p - q);
-        // the highest roof level that is a real plateau (not a mast or a parapet)
-        const top = pct(hs, 0.97), need = Math.max(3, hs.length * 0.06);
-        let lvl = pct(hs, 0.6);
-        for (let y = Math.floor(top); y > lvl; y--) { let k = 0; for (const v of hs) if (v >= y && v < y + 1.2) k++; if (k >= need) { lvl = y + 0.5; break; } }
-        height = lvl;
-        // stand in the middle of that plateau
-        let sx = 0, sz = 0, k = 0, ys = [];
-        for (const p of pts) if (Math.abs(p[1] - lvl) < 1.3) { sx += p[0]; sz += p[2]; k++; ys.push(p[1]); }
-        if (k) { sx /= k; sz /= k; ys.sort((p, q) => p - q); const ym = ys[ys.length >> 1]; let bd = 1e9; for (const p of pts) if (Math.abs(p[1] - ym) < 0.6) { const d = (p[0] - sx) ** 2 + (p[2] - sz) ** 2; if (d < bd) { bd = d; roofPt = [p[0], +(p[1] + 0.4).toFixed(2), p[2]]; } } height = ym; }
-      }
-    }
-    if (!roofPt) {
-      // the plain building: its flat roof, at a point inside the outline near the middle
-      let px = cx, pz = cz;
-      if (!pip(px, pz, R)) { let bd = 1e9; for (let gx = BB[bi * 4] + 1; gx < BB[bi * 4 + 2]; gx += 2) for (let gz = BB[bi * 4 + 1] + 1; gz < BB[bi * 4 + 3]; gz += 2) if (pip(gx, gz, R)) { const d = (gx - cx) ** 2 + (gz - cz) ** 2; if (d < bd) { bd = d; px = gx; pz = gz; } } }
-      roofPt = [+px.toFixed(1), +(height - 0.4).toFixed(2), +pz.toFixed(1)];   // (the drawn roof sits 0.8 m below the parapet)
-    }
-    let floors = kn.floors || FLOORS_BY_NAME[/newman/i.test(c.nm) ? 'Newman Hall' : c.nm] || (c.g ? Math.max(2, Math.min(4, Math.round((height - 2.5) / 3.3))) : 0) || (c.house ? (height < 5.2 ? 1 : height < 8.6 ? 2 : 3) : Math.max(1, Math.round((height - 0.8) / 3.1)));
-
-    // what kind of home, and its name
-    const g = c.g, nm = c.nm;
-    let kind, name = kn.name || nm, sub, letters;
-    if (g) { kind = 'greek'; name = g.name; sub = g.sub; letters = g.letters; }
-    else if (kn.kind) { kind = kn.kind; sub = kn.sub; }
-    else if (PRIVATE_DORM.test(nm)) { kind = 'dorm'; sub = 'private dorm'; if (/newman/i.test(nm)) name = 'Newman Hall'; }
-    else if (COOP.test(nm)) { kind = 'dorm'; sub = 'co-op'; }
-    else if (c.arch === 'dorm_brick' || UNI_HALLS.test(nm)) { kind = 'dorm'; sub = UNI_HALLS.test(nm) ? 'university' : 'residence hall'; }
-    else if (c.house || /^president'?s house$/i.test(nm)) { kind = 'house'; sub = nm ? 'named house' : (floors > 1 ? 'two storeys' : 'bungalow'); floors = Math.min(floors, 3); }
-    else if (floors >= 6) { kind = 'tower'; sub = kn.sub || (landmark ? 'modern' : 'standard'); }
-    else { kind = 'walkup'; sub = kn.sub || (floors <= 3 ? 'older' : 'standard'); }
-    let named = true;
-    if (!name || /^\d+$/.test(name)) {
-      named = false;
-      const what = kind === 'tower' ? 'Apartment tower' : kind === 'walkup' ? 'Apartments' : kind === 'dorm' ? 'Residence hall' : kind === 'greek' ? 'Chapter house' : 'House';
-      name = st ? `${what} on ${st}` : what;
-    }
-    const big = kind === 'tower' || kind === 'dorm';
-    const half = Math.max(0.9, Math.min(best.own ? (c.arch === 'house' ? 0.95 : 1.25) : big ? 1.5 : 1.15, best.L / 2 - 0.25));
-    const H = {
-      kind, name, bi, osm: b[7], floors, height: +height.toFixed(1), width: +(u1 - u0).toFixed(1), depth: +depth.toFixed(1), area: Math.round(area),
-      seed: (bi * 7919 + 13) >>> 0, roof: kind === 'tower' ? roofPt : null, sub,
-      street: st, cross: cr, wall: +best.L.toFixed(1), landmark, face: +best.sc.toFixed(1),
-    };
-    if (letters) H.letters = letters;
-    const d = { x: +best.x.toFixed(2), z: +best.z.toFixed(2), nx: best.nx, nz: best.nz, half, label: `Go into ${name}`, name, kind: 'home', key: 'home:' + bi, home: H };
-    // drawing notes (not part of the contract): own = the building draws this door itself; sign = where its lawn sign stands
+    // what it is like (height, storeys, kind, name): from the drawn roof, so worked out again once its landmark is
+    // built if it was not yet (describeHome)
+    const inp = { c: { bi, nm: c.nm, arch: c.arch, kn: c.kn, g: c.g, house: c.house }, area, cx, cz, st, cr, own: !!best.own, L: best.L, sc: best.sc,
+      width: +(u1 - u0).toFixed(1), depth: +depth.toFixed(1) };
+    const D = describe(W, roofMap, R, inp);
+    const d = { x: +best.x.toFixed(2), z: +best.z.toFixed(2), nx: best.nx, nz: best.nz, half: D.half, label: `Go into ${D.name}`, name: D.name, kind: 'home', key: 'home:' + bi, home: D.H };
+    // drawing notes (not part of the contract): own = the building draws this door itself; sign = where its lawn sign
+    // stands (a named place that is not hand-modelled: worked out for every named one, shown where it is not)
     if (best.own) d.own = true;
-    if (named && !landmark && kind !== 'house') {
+    if (D.named && D.H.kind !== 'house') {
       for (const [o, sd] of [[3.0, 2.4], [3.0, -2.4], [1.7, 2.4], [1.7, -2.4]]) {
         const x = best.x + best.nx * o + tx * sd, z = best.z + best.nz * o + tz * sd;
         if (inBuilding(x, z) || onWay(x, z, 0.9) || doorNear(x, z, 1.5)) continue;
-        d.sign = [+x.toFixed(2), +z.toFixed(2)]; break;
+        inp.signAt = [+x.toFixed(2), +z.toFixed(2)]; break;
       }
     }
+    if (inp.signAt && !D.H.landmark) d.sign = inp.signAt;
+    Object.defineProperty(d, 'inp', { value: inp, writable: true });   // (not enumerable: describeHome's inputs)
     out.push(d); addDoorSeg(d);
   }
 
@@ -325,6 +277,92 @@ export function doors(world, ctx) {
   try { drawDoors(game, out); } catch (e) { console.warn('home doors: could not draw them', e); }
   stats.ms = Math.round((typeof performance !== 'undefined' ? performance : Date).now() - t0);
   return out;
+}
+
+// ---------------------------------------------------------------- what a home is like
+// The part of a home's description that comes from the drawn roof (roofmap.js: game.roof), so depends on whether its
+// landmark is built yet: height, storeys, and from them its kind (tower or walk-up), name (an unnamed one is named for
+// its kind), door width, lawn sign. inp: what doors() worked out from the map data.
+function describe(W, roofMap, R, inp) {
+  const { bi, nm, arch, g, house } = inp.c, kn = inp.c.kn || {}, b = W.b[bi], area = inp.area, cx = inp.cx, cz = inp.cz;
+  const pip = (x, z) => { let inside = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const xi = R[i][0], zi = R[i][1], xj = R[j][0], zj = R[j][1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside; } return inside; };
+  let X0 = 1e9, X1 = -1e9, Z0 = 1e9, Z1 = -1e9;
+  for (const [x, z] of R) { if (x < X0) X0 = x; if (x > X1) X1 = x; if (z < Z0) Z0 = z; if (z > Z1) Z1 = z; }
+  X0 = Math.fround(X0); X1 = Math.fround(X1); Z0 = Math.fround(Z0); Z1 = Math.fround(Z1);   // (as doors() keeps them, in a Float32Array)
+  const pct = (a, q) => a[Math.min(a.length - 1, Math.max(0, Math.floor(q * a.length)))];
+  // height: the hand-modelled roof where there is one (the map's heights are often wrong for the towers)
+  let height = b[2] / 10, roofPt = null, landmark = false;
+  if (roofMap) {
+    const step = Math.max(1, Math.round(Math.sqrt(area) / 9 / 1.5)), hs = [], pts = [];
+    let tot = 0;
+    for (let gx = Math.ceil(X0 / 1.5); gx * 1.5 <= X1; gx += step) for (let gz = Math.ceil(Z0 / 1.5); gz * 1.5 <= Z1; gz += step) {
+      if (!pip(gx * 1.5, gz * 1.5)) continue; tot++;
+      const v = roofMap.at(gx, gz); if (v === null || v < 2) continue; hs.push(v); pts.push([gx * 1.5, v, gz * 1.5]);
+    }
+    if (hs.length >= 4 && hs.length > tot * 0.3) {
+      landmark = true; hs.sort((p, q) => p - q);
+      // the highest roof level that is a real plateau (not a mast or a parapet)
+      const top = pct(hs, 0.97), need = Math.max(3, hs.length * 0.06);
+      let lvl = pct(hs, 0.6);
+      for (let y = Math.floor(top); y > lvl; y--) { let k = 0; for (const v of hs) if (v >= y && v < y + 1.2) k++; if (k >= need) { lvl = y + 0.5; break; } }
+      height = lvl;
+      // stand in the middle of that plateau
+      let sx = 0, sz = 0, k = 0, ys = [];
+      for (const p of pts) if (Math.abs(p[1] - lvl) < 1.3) { sx += p[0]; sz += p[2]; k++; ys.push(p[1]); }
+      if (k) { sx /= k; sz /= k; ys.sort((p, q) => p - q); const ym = ys[ys.length >> 1]; let bd = 1e9; for (const p of pts) if (Math.abs(p[1] - ym) < 0.6) { const d = (p[0] - sx) ** 2 + (p[2] - sz) ** 2; if (d < bd) { bd = d; roofPt = [p[0], +(p[1] + 0.4).toFixed(2), p[2]]; } } height = ym; }
+    }
+  }
+  if (!roofPt) {
+    // the plain building: its flat roof, at a point inside the outline near the middle
+    let px = cx, pz = cz;
+    if (!pip(px, pz)) { let bd = 1e9; for (let gx = X0 + 1; gx < X1; gx += 2) for (let gz = Z0 + 1; gz < Z1; gz += 2) if (pip(gx, gz)) { const d = (gx - cx) ** 2 + (gz - cz) ** 2; if (d < bd) { bd = d; px = gx; pz = gz; } } }
+    roofPt = [+px.toFixed(1), +(height - 0.4).toFixed(2), +pz.toFixed(1)];   // (the drawn roof sits 0.8 m below the parapet)
+  }
+  let floors = kn.floors || FLOORS_BY_NAME[/newman/i.test(nm) ? 'Newman Hall' : nm] || (g ? Math.max(2, Math.min(4, Math.round((height - 2.5) / 3.3))) : 0) || (house ? (height < 5.2 ? 1 : height < 8.6 ? 2 : 3) : Math.max(1, Math.round((height - 0.8) / 3.1)));
+
+  // what kind of home, and its name
+  let kind, name = kn.name || nm, sub, letters;
+  if (g) { kind = 'greek'; name = g.name; sub = g.sub; letters = g.letters; }
+  else if (kn.kind) { kind = kn.kind; sub = kn.sub; }
+  else if (PRIVATE_DORM.test(nm)) { kind = 'dorm'; sub = 'private dorm'; if (/newman/i.test(nm)) name = 'Newman Hall'; }
+  else if (COOP.test(nm)) { kind = 'dorm'; sub = 'co-op'; }
+  else if (arch === 'dorm_brick' || UNI_HALLS.test(nm)) { kind = 'dorm'; sub = UNI_HALLS.test(nm) ? 'university' : 'residence hall'; }
+  else if (house || /^president'?s house$/i.test(nm)) { kind = 'house'; sub = nm ? 'named house' : (floors > 1 ? 'two storeys' : 'bungalow'); floors = Math.min(floors, 3); }
+  else if (floors >= 6) { kind = 'tower'; sub = kn.sub || (landmark ? 'modern' : 'standard'); }
+  else { kind = 'walkup'; sub = kn.sub || (floors <= 3 ? 'older' : 'standard'); }
+  let named = true;
+  if (!name || /^\d+$/.test(name)) {
+    named = false;
+    const what = kind === 'tower' ? 'Apartment tower' : kind === 'walkup' ? 'Apartments' : kind === 'dorm' ? 'Residence hall' : kind === 'greek' ? 'Chapter house' : 'House';
+    name = inp.st ? `${what} on ${inp.st}` : what;
+  }
+  const big = kind === 'tower' || kind === 'dorm';
+  const half = Math.max(0.9, Math.min(inp.own ? (arch === 'house' ? 0.95 : 1.25) : big ? 1.5 : 1.15, inp.L / 2 - 0.25));
+  const H = {
+    kind, name, bi, osm: b[7], floors, height: +height.toFixed(1), width: inp.width, depth: inp.depth, area: Math.round(area),
+    seed: (bi * 7919 + 13) >>> 0, roof: kind === 'tower' ? roofPt : null, sub,
+    street: inp.st, cross: inp.cr, wall: +inp.L.toFixed(1), landmark, face: +inp.sc.toFixed(1),
+  };
+  if (letters) H.letters = letters;
+  return { H, name, named, half };
+}
+
+// Work a home door's description out again from the roof map as it is now (its landmark built since the doors were
+// made): door, label, width and lawn sign follow. Returns what changed: { home, sign } (falsy: nothing).
+export function describeHome(world, roofMap, d) {
+  const inp = d.inp; if (!inp || d.kind !== 'home') return null;
+  const f = world.b[inp.c.bi][0], R = [];
+  for (let i = 0; i < f.length; i += 2) R.push([f[i] / 10, f[i + 1] / 10]);
+  if (R.length > 1 && R[0][0] === R[R.length - 1][0] && R[0][1] === R[R.length - 1][1]) R.pop();
+  const D = describe(world, roofMap, R, inp);
+  const sign = inp.signAt && !D.H.landmark ? inp.signAt : undefined;
+  const home = JSON.stringify(D.H) !== JSON.stringify(d.home) || D.half !== d.half || D.name !== d.name, signCh = sign !== d.sign;
+  if (!home && !signCh) return null;
+  d.home = D.H; d.name = D.name; d.label = `Go into ${D.name}`; d.half = D.half;
+  if (sign) d.sign = sign; else delete d.sign;
+  if (home) redrawHomeDoor(d);
+  if (signCh) redrawSigns();
+  return { home, sign: signCh };
 }
 
 // ---------------------------------------------------------------- the doors, drawn on the street
@@ -338,6 +376,9 @@ const LEAF = { tower: ['#7397aa'], walkup: ['#2f5d62', '#7a2f2a', '#24476b', '#3
 const TRIM = { tower: '#2f3338', walkup: '#e8e3d8', dorm: '#d9d2c2', greek: '#f2efe6', house: '#f4f1ea' };
 const BOARD = { tower: [0.13, 0.14, 0.16], walkup: [0.1, 0.2, 0.15], dorm: [0.075, 0.16, 0.29], greek: [0.3, 0.09, 0.08], house: [0.2, 0.15, 0.1] };
 const MAX_SIGNS = 128;
+// (DRAW: what drawDoors made, so a door can be drawn again when its description changes or its building goes)
+let DRAW = null;
+const KIT = new WeakMap();   // door -> { fr, i, lf, k, li }: its frame, two leaf slots and canopy lamp
 function drawDoors(game, all) {
   const THREE = game.THREE; if (!THREE || !game.scene || !all.length) return;
   import('../env.js').then(({ fogify, U }) => {
@@ -358,7 +399,8 @@ function drawDoors(game, all) {
     const mat = fogify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.05 }));
     const root = new THREE.Group(); root.name = 'home-doors';
     const chunks = [];
-    let lamps = null, letters = null;
+    let lamps = null;
+    DRAW = { game, THREE, all, mat, boxes, root, signs: null, letters: null };
 
     // ---- door kits on the hand-modelled buildings
     const list = all.filter(d => !d.own);
@@ -377,67 +419,21 @@ function drawDoors(game, all) {
       ]);
       const BLOCK = 600, blocks = new Map();
       for (const d of list) { const k = Math.floor(d.x / BLOCK) * 4096 + Math.floor(d.z / BLOCK); let a = blocks.get(k); if (!a) blocks.set(k, a = []); a.push(d); }
-      const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), T = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
       lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.05, 0.14), new THREE.MeshBasicMaterial({ color: '#ffd9a0' }), list.length);
       lamps.frustumCulled = false; lamps.name = 'home-door-lamps'; let li = 0;
       for (const a of blocks.values()) {
-        let nl = 0; for (const d of a) nl += (d.half > 1.2 ? 2 : 1);
-        const fr = new THREE.InstancedMesh(frameGeo, mat, a.length), lf = new THREE.InstancedMesh(leafGeo, mat, nl);
-        let cx = 0, cz = 0, k = 0;
-        a.forEach((d, i) => {
-          const H = d.home, dbl = d.half > 1.2, ang = Math.atan2(d.nx, d.nz), tx = Math.cos(ang), tz = -Math.sin(ang);
-          Q.setFromAxisAngle(Y, ang);
-          const sy = H.kind === 'tower' || H.kind === 'dorm' ? 1.08 : 1, sx = dbl ? 1.9 : 1;
-          M.compose(T.set(d.x, 0, d.z), Q, S.set(sx, sy, 1)); fr.setMatrixAt(i, M); fr.setColorAt(i, col.set(TRIM[H.kind] || '#e8e3d8'));
-          const pal = LEAF[H.kind] || LEAF.walkup; col.set(pal[H.seed % pal.length]);
-          if (dbl) for (const s of [-1, 1]) { M.compose(T.set(d.x + tx * s * 0.52, 0, d.z + tz * s * 0.52), Q, S.set(1, sy, 1)); lf.setMatrixAt(k, M); lf.setColorAt(k++, col); }
-          else { M.compose(T.set(d.x, 0, d.z), Q, S.set(1, sy, 1)); lf.setMatrixAt(k, M); lf.setColorAt(k++, col); }
-          M.compose(T.set(d.x + d.nx * 0.5, 2.5 * sy - 0.04, d.z + d.nz * 0.5), Q, S.set(sx, 1, 1)); lamps.setMatrixAt(li++, M);
-          cx += d.x; cz += d.z;
-        });
-        for (const m of [fr, lf]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; m.castShadow = false; m.receiveShadow = true; m.computeBoundingSphere(); root.add(m); }
+        // two leaf slots a door (a single door leaves its second empty: a door can widen once its landmark is built)
+        const fr = new THREE.InstancedMesh(frameGeo, mat, a.length), lf = new THREE.InstancedMesh(leafGeo, mat, a.length * 2);
+        let cx = 0, cz = 0;
+        a.forEach((d, i) => { KIT.set(d, { fr, i, lf, k: i * 2, li: li++, lamps }); kitOf(d); cx += d.x; cz += d.z; });
+        for (const m of [fr, lf]) { m.castShadow = false; m.receiveShadow = true; m.computeBoundingSphere(); root.add(m); }
         chunks.push({ x: cx / a.length, z: cz / a.length, fr, lf });
       }
-      lamps.count = li; lamps.instanceMatrix.needsUpdate = true; root.add(lamps);
+      lamps.count = li; root.add(lamps);
     }
 
     // ---- lawn signs for the named places that are not hand-modelled
-    const signed = all.filter(d => d.sign).sort((a, b) => (a.x * a.x + a.z * a.z) - (b.x * b.x + b.z * b.z)).slice(0, MAX_SIGNS);
-    if (signed.length && typeof document !== 'undefined') {
-      const CW = 256, CH = 64, COLS = 4, rows = Math.ceil(signed.length / COLS);
-      let TH = 64; while (TH < rows * CH) TH *= 2;
-      const cv = document.createElement('canvas'); cv.width = COLS * CW; cv.height = TH;
-      const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      const FONT = 'Georgia, "Times New Roman", serif', fit = (txt, px, wMax, weight) => { for (; px > 9; px--) { g.font = `${weight} ${px}px ${FONT}`; if (g.measureText(txt).width <= wMax) break; } };
-      const parts = [], P = [], UV = [], I = [];
-      signed.forEach((d, i) => {
-        const H = d.home, cxp = (i % COLS) * CW, cyp = Math.floor(i / COLS) * CH;
-        // the board's lettering: the name (Greek houses: their letters) over a small second line
-        const top = H.letters && H.letters.length <= 4 && /[Α-Ω△]/.test(H.letters) ? H.letters : H.name;
-        const sub = top === H.name ? (H.street || '') : H.name;
-        fit(top, top === H.name ? 28 : 38, CW - 22, 'bold'); g.fillText(top, cxp + CW / 2, cyp + (sub ? 25 : 32));
-        if (sub) { fit(sub, 16, CW - 30, 'normal'); g.fillText(sub, cxp + CW / 2, cyp + 50); }
-        g.fillRect(cxp + 14, cyp + 3, CW - 28, 2); g.fillRect(cxp + 14, cyp + CH - 5, CW - 28, 2);
-        // posts and board, parallel to the wall
-        const [x, z] = d.sign, ang = Math.atan2(d.nx, d.nz), tx = Math.cos(ang), tz = -Math.sin(ang), bc = BOARD[H.kind] || BOARD.walkup;
-        parts.push([x - tx * 0.78, 0.65, z - tz * 0.78, 0.09, 1.3, 0.09, 0.93, 0.91, 0.86, ang], [x + tx * 0.78, 0.65, z + tz * 0.78, 0.09, 1.3, 0.09, 0.93, 0.91, 0.86, ang],
-          [x, 0.95, z, 1.5, 0.44, 0.06, bc[0], bc[1], bc[2], ang], [x, 1.2, z, 1.6, 0.05, 0.1, 0.93, 0.91, 0.86, ang]);
-        // lettering on both faces (u runs left to right as you read it)
-        const u0 = cxp / cv.width, u1 = (cxp + CW) / cv.width, v0 = cyp / TH, v1 = (cyp + CH) / TH;
-        for (const f of [1, -1]) {
-          const ox = d.nx * 0.034 * f, oz = d.nz * 0.034 * f, b = P.length / 3, lx = -tx * f * 0.72, lz = -tz * f * 0.72;   // the reader's left
-          P.push(x + ox + lx, 1.13, z + oz + lz, x + ox - lx, 1.13, z + oz - lz, x + ox - lx, 0.77, z + oz - lz, x + ox + lx, 0.77, z + oz + lz);
-          UV.push(u0, v0, u1, v0, u1, v1, u0, v1); I.push(b, b + 2, b + 1, b, b + 3, b + 2);
-        }
-      });
-      const px = g.getImageData(0, 0, cv.width, TH).data, data = new Uint8Array(cv.width * TH * 2);
-      for (let i = 0, j = 0; i < px.length; i += 4, j += 2) { data[j] = px[i]; data[j + 1] = px[i]; }
-      const tex = new THREE.DataTexture(data, cv.width, TH, THREE.RGFormat); tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; tex.needsUpdate = true;
-      cv.width = cv.height = 0;
-      const sg = boxes(parts), posts = new THREE.Mesh(sg, mat); posts.name = 'home-signs'; posts.receiveShadow = true; root.add(posts);
-      const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); lg.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); lg.setIndex(I);
-      letters = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ color: '#f6f1e4', alphaMap: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide })); letters.name = 'home-sign-letters'; root.add(letters);
-    }
+    buildSigns();
     game.scene.add(root);
     // hide the door blocks that are far away (checked a few times a second)
     let acc = 1;
@@ -447,10 +443,81 @@ function drawDoors(game, all) {
       for (const ch of chunks) { const v = Math.hypot(ch.x - c.x, ch.z - c.z) < 900; ch.fr.visible = v; ch.lf.visible = v; }
       // painted lettering and lamps are unlit: tone them with the daylight
       const n = U && U.uNight ? Math.max(0, Math.min(1, U.uNight.value)) : 0;
-      if (letters) letters.material.color.setRGB(0.96 - 0.5 * n, 0.94 - 0.5 * n, 0.88 - 0.46 * n);
+      if (DRAW.letters) DRAW.letters.material.color.setRGB(0.96 - 0.5 * n, 0.94 - 0.5 * n, 0.88 - 0.46 * n);
       if (lamps) lamps.material.color.setRGB(0.75 + 0.25 * n, 0.68 + 0.17 * n, 0.55 + 0.08 * n);
     };
-    const I = game.interiors; if (I && I.outsideUpd && (chunks.length || letters)) I.outsideUpd.push(upd);
-    stats.drawn = { blocks: chunks.length, kits: list.length, own: all.length - list.length, signs: signed.length };
+    const I = game.interiors; if (I && I.outsideUpd) I.outsideUpd.push(upd);
+    stats.drawn = { blocks: chunks.length, kits: list.length, own: all.length - list.length, signs: DRAW.nSigns || 0 };
   }).catch(e => console.warn('home doors: could not draw them', e));
 }
+
+// one door kit's instances from the door as it is now (kind: trim, leaf colour, height; half: one leaf or two); none for
+// a door whose building is gone
+function kitOf(d) {
+  const K = KIT.get(d); if (!K || !DRAW) return;
+  const { THREE } = DRAW, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), T = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+  const Z = new THREE.Matrix4().makeScale(0, 0, 0), { fr, i, lf, k, li, lamps } = K;
+  if (d.gone) { fr.setMatrixAt(i, Z); lf.setMatrixAt(k, Z); lf.setMatrixAt(k + 1, Z); lamps.setMatrixAt(li, Z); }
+  else {
+    // (on the wall: where the door was made, not where the prompt was moved out to, interiors/index.js settleDoor)
+    const H = d.home, dx = d.ox ?? d.x, dz = d.oz ?? d.z, dbl = d.half > 1.2, ang = Math.atan2(d.nx, d.nz), tx = Math.cos(ang), tz = -Math.sin(ang);
+    Q.setFromAxisAngle(Y, ang);
+    const sy = H.kind === 'tower' || H.kind === 'dorm' ? 1.08 : 1, sx = dbl ? 1.9 : 1;
+    M.compose(T.set(dx, 0, dz), Q, S.set(sx, sy, 1)); fr.setMatrixAt(i, M); fr.setColorAt(i, col.set(TRIM[H.kind] || '#e8e3d8'));
+    const pal = LEAF[H.kind] || LEAF.walkup; col.set(pal[H.seed % pal.length]);
+    if (dbl) for (const s of [-1, 1]) { M.compose(T.set(dx + tx * s * 0.52, 0, dz + tz * s * 0.52), Q, S.set(1, sy, 1)); lf.setMatrixAt(k + (s > 0 ? 1 : 0), M); lf.setColorAt(k + (s > 0 ? 1 : 0), col); }
+    else { M.compose(T.set(dx, 0, dz), Q, S.set(1, sy, 1)); lf.setMatrixAt(k, M); lf.setColorAt(k, col); lf.setMatrixAt(k + 1, Z); lf.setColorAt(k + 1, col); }
+    M.compose(T.set(dx + d.nx * 0.5, 2.5 * sy - 0.04, dz + d.nz * 0.5), Q, S.set(sx, 1, 1)); lamps.setMatrixAt(li, M);
+  }
+  for (const m of [fr, lf]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+  lamps.instanceMatrix.needsUpdate = true;
+}
+// a home door drawn again (its description changed, or its building is gone)
+export function redrawHomeDoor(d) { if (DRAW) kitOf(d); }
+
+// the lawn signs (all in one mesh, and one lettering mesh reading a small two-channel atlas), the nearest MAX_SIGNS to
+// the middle of campus: built again whenever a sign comes or goes
+function buildSigns() {
+  const { THREE, all, mat, boxes, root } = DRAW;
+  if (DRAW.signs) { root.remove(DRAW.signs, DRAW.letters); DRAW.signs.geometry.dispose(); DRAW.letters.geometry.dispose(); DRAW.letters.material.alphaMap.dispose(); DRAW.letters.material.dispose(); DRAW.signs = DRAW.letters = null; }
+  const r2 = (d) => (d.ox ?? d.x) ** 2 + (d.oz ?? d.z) ** 2;
+  const signed = all.filter(d => d.sign && !d.gone).sort((a, b) => r2(a) - r2(b)).slice(0, MAX_SIGNS);
+  DRAW.nSigns = signed.length;
+  if (!signed.length || typeof document === 'undefined') return;
+  const CW = 256, CH = 64, COLS = 4, rows = Math.ceil(signed.length / COLS);
+  let TH = 64; while (TH < rows * CH) TH *= 2;
+  const cv = document.createElement('canvas'); cv.width = COLS * CW; cv.height = TH;
+  const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const FONT = 'Georgia, "Times New Roman", serif', fit = (txt, px, wMax, weight) => { for (; px > 9; px--) { g.font = `${weight} ${px}px ${FONT}`; if (g.measureText(txt).width <= wMax) break; } };
+  const parts = [], P = [], UV = [], I = [];
+  signed.forEach((d, i) => {
+    const H = d.home, cxp = (i % COLS) * CW, cyp = Math.floor(i / COLS) * CH;
+    // the board's lettering: the name (Greek houses: their letters) over a small second line
+    const top = H.letters && H.letters.length <= 4 && /[Α-Ω△]/.test(H.letters) ? H.letters : H.name;
+    const sub = top === H.name ? (H.street || '') : H.name;
+    fit(top, top === H.name ? 28 : 38, CW - 22, 'bold'); g.fillText(top, cxp + CW / 2, cyp + (sub ? 25 : 32));
+    if (sub) { fit(sub, 16, CW - 30, 'normal'); g.fillText(sub, cxp + CW / 2, cyp + 50); }
+    g.fillRect(cxp + 14, cyp + 3, CW - 28, 2); g.fillRect(cxp + 14, cyp + CH - 5, CW - 28, 2);
+    // posts and board, parallel to the wall
+    const [x, z] = d.sign, ang = Math.atan2(d.nx, d.nz), tx = Math.cos(ang), tz = -Math.sin(ang), bc = BOARD[H.kind] || BOARD.walkup;
+    parts.push([x - tx * 0.78, 0.65, z - tz * 0.78, 0.09, 1.3, 0.09, 0.93, 0.91, 0.86, ang], [x + tx * 0.78, 0.65, z + tz * 0.78, 0.09, 1.3, 0.09, 0.93, 0.91, 0.86, ang],
+      [x, 0.95, z, 1.5, 0.44, 0.06, bc[0], bc[1], bc[2], ang], [x, 1.2, z, 1.6, 0.05, 0.1, 0.93, 0.91, 0.86, ang]);
+    // lettering on both faces (u runs left to right as you read it)
+    const u0 = cxp / cv.width, u1 = (cxp + CW) / cv.width, v0 = cyp / TH, v1 = (cyp + CH) / TH;
+    for (const f of [1, -1]) {
+      const ox = d.nx * 0.034 * f, oz = d.nz * 0.034 * f, b = P.length / 3, lx = -tx * f * 0.72, lz = -tz * f * 0.72;   // the reader's left
+      P.push(x + ox + lx, 1.13, z + oz + lz, x + ox - lx, 1.13, z + oz - lz, x + ox - lx, 0.77, z + oz - lz, x + ox + lx, 0.77, z + oz + lz);
+      UV.push(u0, v0, u1, v0, u1, v1, u0, v1); I.push(b, b + 2, b + 1, b, b + 3, b + 2);
+    }
+  });
+  const px = g.getImageData(0, 0, cv.width, TH).data, data = new Uint8Array(cv.width * TH * 2);
+  for (let i = 0, j = 0; i < px.length; i += 4, j += 2) { data[j] = px[i]; data[j + 1] = px[i]; }
+  const tex = new THREE.DataTexture(data, cv.width, TH, THREE.RGFormat); tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true; tex.anisotropy = 4; tex.needsUpdate = true;
+  cv.width = cv.height = 0;
+  const sg = boxes(parts), posts = new THREE.Mesh(sg, mat); posts.name = 'home-signs'; posts.receiveShadow = true; root.add(posts);
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); lg.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2)); lg.setIndex(I);
+  const letters = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ color: '#f6f1e4', alphaMap: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide })); letters.name = 'home-sign-letters'; root.add(letters);
+  DRAW.signs = posts; DRAW.letters = letters;
+}
+// the lawn signs drawn again (one came or went)
+export function redrawSigns() { if (DRAW) buildSigns(); }
