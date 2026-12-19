@@ -6,6 +6,7 @@ import { ACORN, fmtDist } from './ui.js';
 import { isTouch } from '../config.js';
 import { fogify } from '../env.js';
 import { bus } from '../bus.js';
+import { onBuilt, prefetch } from '../gadgets/built.js';
 
 const K = (desk, touch) => isTouch ? touch : desk;
 const kb = (k) => isTouch ? '' : `<kbd>${k}</kbd>`;
@@ -200,7 +201,7 @@ function DEFS(Q) {
         'Here. Acorns. My advisor pays me in acorns too, honestly.',
         'There\'s a pizza guy on <em>Green Street</em> who looks like he needs someone fast. You\'re fast.'],
       after: ['Version two will have a parachute. And a sense of shame.', 'Talbot\'s roof has a great view. Of my mistakes.'],
-      begin(st) { st.item = Q.spawnItem('drone', -101, Q.roofY(-101, -500) + 0.35, -500, () => { Q.ready(st, 'You got', 'Felix\'s drone', 'It latched on! Bring it back down to Felix.'); Q.carry('drone'); }, { r3: 3.2 }); },
+      begin(st) { st.item = Q.spawnItem('drone', -101, Q.roofY(-101, -500) + 0.35, -500, () => { Q.ready(st, 'You got', 'Felix\'s drone', 'It latched on! Bring it back down to Felix.'); Q.carry('drone'); }, { r3: 3.2, roof: 0.35 }); },
       objective: () => ({ label: 'Get the drone off Talbot Lab\'s roof', x: -101, z: -500 }),
       cleanup() { Q.carry(null); },
     },
@@ -348,6 +349,7 @@ export class Quests {
     for (const ev of ['chime-pass', 'golf-hole', 'race-finish', 'feed']) fun.on(ev, (d) => { const a = this.active; if (a && a.def.events && a.def.events[ev]) a.def.events[ev](a.st, d); });
     this.photos = []; // this session's polaroids
     this.refreshMarks();
+    onBuilt(g, () => this.reroof());   // (landmarks built after the load: streaming.js)
   }
   state(id) { return this.fun.s.quests[id]; }
   isDone(id) { return this.state(id) === 'done'; }
@@ -423,6 +425,8 @@ export class Quests {
     const st = {}; this.active = { def: q, st, t0: fun.t };
     bus.emit('quest', { id: q.id, phase: 'accept' });
     if (q.begin) q.begin(st); // (timers only tick in play, so nothing runs down while they finish talking)
+    // the landmarks where it's done are built while you head there (a timed run never meets a plain stand-in)
+    try { const o = q.objective && q.objective(st); if (o) prefetch(this.g, o.x, o.z, 120); } catch { /* no spot */ }
     fun.dlg.open(sp, [q.accept], () => {
       fun.ui.showSplash('Quest started', q.title, q.brief);
       fun.sfx.itemGet();
@@ -475,7 +479,7 @@ export class Quests {
   // ---------------------------------------------------------------- objectives in the world
   spawnItem(kind, x, y, z, onGet, o = {}) {
     const mesh = buildItem(kind); mesh.position.set(x, y, z); this.g.scene.add(mesh);
-    const it = { kind, mesh, x, y, z, y0: y, onGet, got: false, r: o.r || (kind === 'flyer' ? 1.7 : 1.5), r3: o.r3, hidden: o.hidden, flutter: o.flutter, t: Math.random() * 6 };
+    const it = { kind, mesh, x, y, z, y0: y, onGet, got: false, r: o.r || (kind === 'flyer' ? 1.7 : 1.5), r3: o.r3, hidden: o.hidden, flutter: o.flutter, roof: o.roof, t: Math.random() * 6 };
     this.items.push(it); return it;
   }
   clearItems() { for (const it of this.items) this.disposeMesh(it.mesh); this.items = []; }
@@ -485,6 +489,13 @@ export class Quests {
     m.position.set(x, 0.07, z); m.renderOrder = 2; this.g.scene.add(m); return m;
   }
   roofY(x, z) { const P = this.g.player; const [f] = P.floorAt(x, z, 200); return f || 16; }
+  // a landmark was just built: items on a roof (o.roof: how far above it) sit on the roof as it's drawn now
+  reroof() {
+    for (const it of this.items) {
+      if (it.got || it.roof == null) continue;
+      it.y = it.y0 = this.roofY(it.x, it.z) + it.roof; it.mesh.position.y = it.y0;
+    }
+  }
   // the objective is done: show it, then the giver's marker turns into "?" and the compass points back to them
   ready(st, kicker, title, text) { if (st.have) return; st.have = true; this.fun.ui.showSplash(kicker, title, text); this.fun.sfx.itemGet(); this.refreshMarks(); this.fun.track(); }
   // carry a quest item: the pizza in your hands, the drone under the board

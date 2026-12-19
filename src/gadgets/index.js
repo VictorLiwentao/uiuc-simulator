@@ -4,6 +4,8 @@
 //     sprinting into a building runs up its wall
 //   · fast travel (spawns.travel): rides the cannon unless that's off, too short a hop, or something else is going on
 //   · the interaction prompt: climb into a campus cannon
+//   · landmarks built after the load (built.js): their drawn roofs replace the plain blocks in the skyline, someone on
+//     such a roof is put on it as drawn, and a cannon flight in the air re-plans its way down (cannon.js built())
 // R (or Suit on the travel dock) cycles: off, the Illini Suit, Boosted (sky webs, more power, a glowing look), off.
 // K (or Cannon on the dock) pulls out the pocket cannon.
 import * as THREE from 'three';
@@ -17,6 +19,7 @@ import { Cannons } from './cannon.js';
 import { GadgetUI } from './ui.js';
 import { Transforms, patchReveal } from './transform.js';
 import { findTarget, findAnchor } from './web.js';
+import { onBuilt, batchIds } from './built.js';
 import { bus } from '../bus.js';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -58,6 +61,23 @@ export class Gadgets {
     S.travel = (s, then) => { if (!this.cannon.travel(s, then)) travel(s, then); };
     // ---- prompts
     game.activities.extra.push((p) => this.cannon.prompt(p));
+    // ---- landmarks built after the load: their drawn roofs replace the plain blocks (skyline.js), in place
+    onBuilt(game, (batch) => this.built(batch));
+  }
+  built(batch) {
+    const changed = this.sky.refresh(batchIds(batch));
+    if (changed.length) {
+      this.tgT = 0;   // (the crosshair's target is looked for again)
+      // standing (or landing) on a roof that was a plain block until now: onto the roof as it's drawn (lower: you just
+      // drop onto it)
+      const A = this.air;
+      if (A.mode === 'roof' || (A.mode === 'land' && A.landing && A.landing.roof)) {
+        const x = A.com.x, z = A.com.z, feet = A.com.y - COM; let top = feet;
+        for (const b of changed) if (b.live && this.sky.inside(b, x, z)) { const t = this.sky.topAt(b, x, z); if (t > top && t < feet + 40) top = t; }
+        if (top > feet + 0.05) { A.com.y = top + COM; this.g.player.pos.copy(A.com).y -= COM; this.last.copy(this.g.player.pos); }
+      }
+    }
+    try { this.cannon.built(batch, changed); } catch (e) { console.warn('cannon re-plan skipped', e); }
   }
   // the first suit-up used to compile four shader programs mid-game (a 0.1-0.2 s hitch, longer on phones): make the suit's
   // materials now, patched exactly as the transform will patch them, and compile them in the background while loading
