@@ -329,7 +329,7 @@ export class GameMenu {
         ${g.social && g.social.text ? `<div class="row" style="align-items:flex-start"><span>Text chat</span>${chips('s-chat', [['near', 'Nearby players'], ['private', 'Private rooms only'], ['off', 'Off']], g.social.text.mode)}</div>
         <div class="row"><span>Muted players</span><span id="s-muted" style="display:flex;gap:10px;align-items:center">${g.social.text.mutedCount() ? `${g.social.text.mutedCount()} <button class="chip" id="s-unmute">Unmute all</button>` : 'None'}</span></div>
         <div class="gm-note">Typed messages are filtered (no rude words, links, handles, phone numbers or addresses). On the public campus only players within 100 m see them. ${isTouch ? 'Tap' : 'Click'} a name in the chat to mute someone.</div>` : ''}
-        <div class="gm-note">Players connect directly to each other (peer-to-peer), so other players can see your IP address. Turn this off to walk alone. The "playing now" count uses an anonymous random ID, nothing personal.</div></div>
+        <div class="gm-note">Players connect directly to each other (peer-to-peer), so other players can see your IP address. Turn this off to walk alone. The "playing now" count uses an anonymous random ID, nothing personal. Visits are counted by country and device with Cloudflare Web Analytics, without cookies.</div></div>
       <div class="gm-card"><h3>About</h3><div class="gm-note" style="margin:0"><b>UIUC Simulator</b> is made by <b>Victor Li</b>. Map data © OpenStreetMap contributors (ODbL). Live weather by Open-Meteo.com (CC BY 4.0). Unofficial fan project; not affiliated with the University of Illinois.</div></div>
     </div>`;
     const m = root;

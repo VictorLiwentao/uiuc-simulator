@@ -56,7 +56,9 @@ import { Progress } from './progress.js';
 import { SkyStreak } from './skystreak.js';
 import { Streaming } from './streaming.js';
 import { markBoot } from './stats.js';
+import { startWebAnalytics } from './webanalytics.js';
 markBoot();   // (as early as possible: the play stats count page opens that never finish loading)
+startWebAnalytics();   // (the same: Cloudflare counts a visit even if it ends before the game is ready)
 
 // real ground relief (?flat turns it off); the shader patch must be in place before anything compiles
 const TERRAIN = !params.has('flat');
