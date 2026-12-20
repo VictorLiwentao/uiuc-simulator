@@ -2,7 +2,7 @@
 // The Durable Object's storage is faked with an in-memory Map (fake-storage.mjs), so nothing here touches the network.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { Stats } from '../src/index.js';
+import worker, { Stats, withGeo } from '../src/index.js';
 import { ghosts } from '../src/ghosts.js';
 import { FakeStorage, fakeEnv } from './fake-storage.mjs';
 
@@ -161,4 +161,71 @@ test('round 21 keys count, and the page shows coming back and semesters', async 
   const html = await (await so.fetch(new Request('https://stats.test/?r=week'))).text();
   assert.match(html, /Coming back/); assert.match(html, /100% came back the next day \(of 1 first visits\)/);
   assert.match(html, /Semesters reached/); assert.match(html, /Graduated/); assert.match(html, /Added it to the Home Screen/);
+});
+
+// a request as Cloudflare hands it to the Worker: req.cf carries the visitor's country and (in the US) state code
+const fromPlace = (path, body, cf, headers = {}) => { const r = new Request('https://stats.test' + path, { method: 'POST', body: JSON.stringify(body), headers }); Object.defineProperty(r, 'cf', { value: cf }); return r; };
+
+test('the Worker passes on only the country and US state, in a header it sets itself', async () => {
+  const geo = (cf, h) => withGeo(fromPlace('/e', {}, cf, h)).headers.get('x-uiuc-geo');
+  assert.equal(geo({ country: 'US', regionCode: 'IL', region: 'Illinois', city: 'Urbana' }), 'US-IL');
+  assert.equal(geo({ country: 'US', regionCode: 'DC' }), 'US-DC');
+  assert.equal(geo({ country: 'US', regionCode: 'PR' }), 'US');            // not a state: the country only
+  assert.equal(geo({ country: 'US' }), 'US');
+  assert.equal(geo({ country: 'CA', regionCode: 'ON' }), 'CA');            // states only in the US
+  assert.equal(geo({ country: 'T1' }), 'T1');
+  assert.equal(geo(undefined), '');
+  assert.equal(geo({ country: 'us', regionCode: 'IL' }), '');
+  assert.equal(geo({ country: 'CN' }, { 'x-uiuc-geo': 'US-IL' }), 'CN');   // a browser can't send its own
+  assert.equal(geo(undefined, { 'X-UIUC-Geo': 'US-IL' }), '');
+  // the body still arrives
+  assert.equal(await withGeo(fromPlace('/e', { a: 1 }, { country: 'US' })).text(), '{"a":1}');
+});
+
+test('each page load counts its country and US state once, with its open', async () => {
+  const env = fakeEnv(Stats), st = env.store('global').map, d = day(Date.now());
+  const send = (k, s, cf, id = ID) => worker.fetch(fromPlace('/e', { id, s, k }, cf), env);
+  await send(['open', 'phone'], 'sess0001', { country: 'US', regionCode: 'IL' });
+  await send(['ready', 'play'], 'sess0001', { country: 'US', regionCode: 'IL' });   // the same page load: not again
+  await send(['open'], 'sess0001', { country: 'US', regionCode: 'IL' });            // (open already counted)
+  await send(['open'], 'sess0002', { country: 'US', regionCode: 'CA' }, ID2);
+  await send(['open'], 'sess0003', { country: 'DE' }, ID2);
+  await send(['open'], 'sess0004', { country: 'US', regionCode: 'ZZ' }, ID2);       // unknown state: the country only
+  await send(['open'], 'sess0005', undefined, ID2);                                 // nowhere known: nothing
+  await send(['ready'], 'sess0006', { country: 'FR' }, ID2);                        // no open: nothing
+  assert.equal(st.get(`f:${d}:cc:US`), 3); assert.equal(st.get('f:all:cc:US'), 3);
+  assert.equal(st.get(`f:${d}:us:IL`), 1); assert.equal(st.get('f:all:us:CA'), 1); assert.equal(st.get('f:all:cc:DE'), 1);
+  assert.equal(st.get('f:all:cc:FR'), undefined); assert.equal(st.get('f:all:us:ZZ'), undefined);
+  assert.equal(st.get('f:all:open'), 5); assert.equal(st.get('f:geosince'), d);
+  // the game can't send place keys itself
+  await send(['open', 'cc:XX', 'us:WY'], 'sess0007', { country: 'US', regionCode: 'IL' });
+  assert.equal(st.get('f:all:cc:XX'), undefined); assert.equal(st.get('f:all:us:WY'), undefined); assert.equal(st.get('f:all:us:IL'), 2);
+  const f = await (await worker.fetch(new Request('https://stats.test/funnel'), env)).json();
+  assert.equal(f.geoSince, d); assert.equal(f.today['us:IL'], 2); assert.equal(f.week['cc:US'], 4);
+  // nothing finer than the state is stored anywhere
+  assert.ok([...st.keys()].every(k => !/Urbana|Illinois|city/i.test(k)));
+});
+
+test('the stats page shows countries and US states', async () => {
+  const env = fakeEnv(Stats);
+  const send = (s, cf, id = ID) => worker.fetch(fromPlace('/e', { id, s, k: ['open'] }, cf), env);
+  const empty = await (await worker.fetch(new Request('https://stats.test/'), env)).text();
+  assert.doesNotMatch(empty, /Where visits come from/);   // (no page opens yet)
+  await worker.fetch(new Request('https://stats.test/e', { method: 'POST', body: JSON.stringify({ id: ID, s: 'sess0000', k: ['open'] }) }), env);   // before counting places
+  let html = await (await worker.fetch(new Request('https://stats.test/'), env)).text();
+  assert.match(html, /Where visits come from/); assert.match(html, /Counting starts with the next visit/);
+  await send('sess0001', { country: 'US', regionCode: 'IL' }); await send('sess0002', { country: 'US', regionCode: 'IL' }, ID2);
+  await send('sess0003', { country: 'US', regionCode: 'NY' }, ID2); await send('sess0004', { country: 'IN' }, ID2);
+  for (const r of ['', '?r=today', '?r=all']) {
+    html = await (await worker.fetch(new Request('https://stats.test/' + r), env)).text();
+    assert.match(html, /Where visits come from/); assert.match(html, /Share of 4 page opens · counting since/);
+    assert.match(html, /United States/); assert.match(html, /India/); assert.match(html, /75%/);
+    assert.match(html, /US states/); assert.match(html, /Share of 3 page opens from the US/);
+    assert.match(html, /Illinois/); assert.match(html, /New York/); assert.match(html, /67%/);
+    assert.ok(html.indexOf('Illinois') < html.indexOf('New York'));   // most first
+  }
+  const one = fakeEnv(Stats);
+  await worker.fetch(fromPlace('/e', { id: ID, s: 'sess0001', k: ['open'] }, { country: 'GB' }), one);
+  html = await (await worker.fetch(new Request('https://stats.test/'), one)).text();
+  assert.match(html, /United Kingdom/); assert.doesNotMatch(html, /US states/);
 });

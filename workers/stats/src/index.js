@@ -9,8 +9,11 @@
 //   GET  /                             a small stats page (?r=today | week | all)
 // What is stored, and nothing else: u:<id> (when a random per-browser id was first seen), the counters total, plays,
 // peak, since and d:<day>, and for play stats f:<day>:<key> and f:all:<key> (how many page loads sent that key) and
-// f:since. A key counts only if it is in KEYS below, once per page load. Ids, page-load ids and who is online stay in
-// memory only (for "playing now", de-duplicating and rate limits). No IPs, names, cookies, positions or free text.
+// f:since. A key counts only if it is in KEYS below, once per page load. Where a page load came from counts with its
+// "open" key as f:<day>:cc:<country> and, in the US, f:<day>:us:<state> (and the same under f:all:, from f:geosince): the
+// country and state Cloudflare gives every request (geo() below), never the IP, city or anything finer. Ids, page-load
+// ids and who is online stay in memory only (for "playing now", de-duplicating and rate limits). No IPs, names,
+// cookies, positions or free text.
 // Bodies are plain text so browsers send them without a CORS preflight.
 import { ghosts } from './ghosts.js';
 
@@ -29,12 +32,42 @@ export default {
     // race ghosts live in their own instance of the same class (workers/stats/src/ghosts.js), apart from the counts
     const ghost = new URL(req.url).pathname.startsWith('/ghost');
     const stub = env.STATS.get(env.STATS.idFromName(ghost ? 'ghosts' : 'global'));
-    const res = await stub.fetch(req);
+    const res = await stub.fetch(withGeo(req));
     const h = new Headers(res.headers);
     for (const [k, v] of Object.entries(cors(req))) h.set(k, v);
     return new Response(res.body, { status: res.status, headers: h });
   },
 };
+
+// ------------------------------------------------------------------ where a visit comes from
+// Cloudflare puts the visitor's country (ISO code; T1 = Tor) and, in the US, the state code on every request as req.cf.
+// The Worker hands them to the counts as one header it always sets itself (so a browser can't send its own):
+// "US-IL", "CA", or "" when Cloudflare doesn't know.
+const GEO = 'x-uiuc-geo';
+export function withGeo(req) {
+  const cf = req.cf || {}, c = /^[A-Z][A-Z0-9]$/.test(cf.country || '') ? cf.country : '';
+  const st = c === 'US' && US_STATES.has(cf.regionCode) ? cf.regionCode : '';
+  const h = new Headers(req.headers); h.set(GEO, st ? `US-${st}` : c);
+  return new Request(req, { headers: h });
+}
+// the 50 states and DC (territories such as Puerto Rico have country codes of their own)
+const US_STATES = new Map(Object.entries({
+  AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware',
+  DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa',
+  KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota',
+  MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey',
+  NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon',
+  PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah',
+  VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming',
+}));
+// the geo keys for a request that reached the counts ([] when unknown)
+function geoKeys(req) {
+  const g = req.headers.get(GEO) || '', m = /^([A-Z][A-Z0-9])(?:-([A-Z]{2}))?$/.exec(g);
+  if (!m) return [];
+  return m[2] && m[1] === 'US' && US_STATES.has(m[2]) ? ['cc:US', 'us:' + m[2]] : ['cc:' + m[1]];
+}
+let regionNames; try { regionNames = new Intl.DisplayNames(['en'], { type: 'region' }); } catch { /* codes only */ }
+const countryName = (c) => { if (c === 'T1') return 'Tor network'; try { return (regionNames && regionNames.of(c)) || c; } catch { return c; } };
 
 // ------------------------------------------------------------------ play-stat keys
 // Every key the game may send to POST /e: [key, section of the stats page, label]. Anything else is ignored, so a new
@@ -126,10 +159,13 @@ export class Stats {
     const add = [...new Set(o.k.filter(k => typeof k === 'string' && ALLOW.has(k) && !ss.k.has(k)))];
     for (const k of add) ss.k.add(k);
     if (!add.length) return json({ ok: true, n: 0 });
-    const s = this.ctx.storage, d = day(now), names = add.flatMap(k => ['f:' + d + ':' + k, 'f:all:' + k]);
-    const [cur, since] = await Promise.all([s.get(names), s.get('f:since')]);
+    // where the page load came from, once, with its "open" (so the shares are of page opens)
+    const geo = add.includes('open') ? geoKeys(req) : [];
+    const s = this.ctx.storage, d = day(now), names = [...add, ...geo].flatMap(k => ['f:' + d + ':' + k, 'f:all:' + k]);
+    const [cur, since, geoSince] = await Promise.all([s.get(names), s.get('f:since'), s.get('f:geosince')]);
     const put = {}; for (const n of names) put[n] = (cur.get(n) || 0) + 1;
     if (!since) put['f:since'] = d;
+    if (geo.length && !geoSince) put['f:geosince'] = d;
     await s.put(put);
     return json({ ok: true, n: add.length });
   }
@@ -141,9 +177,9 @@ export class Stats {
   }
   async funnel(now) {
     const days = daysTo(day(now), 7);
-    const [per, all, since] = await Promise.all([Promise.all(days.map(d => this.counts('f:' + d + ':'))), this.counts('f:all:'), this.ctx.storage.get('f:since')]);
+    const [per, all, since, geoSince] = await Promise.all([Promise.all(days.map(d => this.counts('f:' + d + ':'))), this.counts('f:all:'), this.ctx.storage.get('f:since'), this.ctx.storage.get('f:geosince')]);
     const week = {}; for (const c of per) for (const [k, v] of Object.entries(c)) week[k] = (week[k] || 0) + v;
-    return { since: since || null, day: days[0], today: per[0], week, all, days: Object.fromEntries(days.map((d, i) => [d, per[i]])) };
+    return { since: since || null, geoSince: geoSince || null, day: days[0], today: per[0], week, all, days: Object.fromEntries(days.map((d, i) => [d, per[i]])) };
   }
 
   async fetch(req) {
@@ -214,10 +250,19 @@ function page(s, f, r) {
   const sems = group('sem').filter(k => c[k]);
   const sec = (h, sub, body) => `<section><h2>${h}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}${body}</section>`;
   const none = '<p class="none">Nothing counted yet.</p>';
+  // where visits come from: countries, then US states (each a share of the page opens it knows a place for)
+  const top = (pre) => Object.entries(c).filter(([k]) => k.startsWith(pre)).map(([k, v]) => [k.slice(pre.length), v]).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
+  const ccs = top('cc:'), sts = top('us:'), ccTot = ccs.reduce((a, [, v]) => a + v, 0), usTot = c['cc:US'] || 0;
+  const geoSub = (tot, what) => `Share of ${n(tot)} page opens${what}${f.geoSince ? ` · counting since ${f.geoSince}` : ''}`;
+  const where = !ccs.length ? sec('Where visits come from', f.geoSince ? '' : 'Counting starts with the next visit', none) : [
+    sec('Where visits come from', geoSub(ccTot, ''), `<div class="bars">${ccs.slice(0, 15).map(([cc, v]) => bar(countryName(cc), v, ccTot)).join('')}</div>${ccs.length > 15 ? `<p class="sub">and ${ccs.length - 15} more countries</p>` : ''}`),
+    usTot ? sec('US states', geoSub(usTot, ' from the US'), sts.length ? `<div class="bars">${sts.map(([st, v]) => bar(US_STATES.get(st) || st, v, usTot)).join('')}</div>` : none) : '',
+  ].join('');
   const body = !opens ? `<section>${none}</section>` : [
     sec('How far visits get', 'Share of page opens that reached each point', `<div class="bars">${funnel}</div>`),
     `<div class="grid3">${split('Visitors', group('who'), c)}${split('Devices', group('device'), c)}${split('Graphics', group('quality'), c)}</div>`,
     byDev ? sec('By device', '', `<div class="tw"><table><tr><th></th><td>Opened</td><td>Title</td><td>Played</td><td>5 min</td></tr>${byDev}</table></div>`) : '',
+    where,
     sec('Loading time', 'Page open to title screen, share of titles reached', `<div class="bars">${loads.map(k => bar(label(k), c[k], ready)).join('')}</div>`),
     sec('What players try', plays ? 'Share of visits that started playing' : 'No one has started playing yet', plays ? `<div class="bars">${acts.map(([k, v]) => bar(label(k), v, plays)).join('')}</div>` : ''),
     sec('Coming back', anyRet ? `${pct(c['ret-d1'], newBase)}% came back the next day (of ${n(newBase)} first visits${r === 'today' ? ' yesterday' : ''}). Each browser counts once a day` : '', anyRet ? `<div class="bars">${rets.map(k => bar(label(k), c[k], newBase)).join('')}</div>` : none),
