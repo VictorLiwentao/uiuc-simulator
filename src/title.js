@@ -2,7 +2,9 @@
 //
 //  · Title menu (over the live flyover, built into #curtain): one obvious primary action. Returning players get
 //    "Continue" with where and how long ago (spawns.last(); back inside the building if that's where they were), new
-//    players get "Walk the Quad". Then "Choose where to start", and Dress for class / Settings. Arrows + Enter work.
+//    players get "Play" (at the Alma Mater). Then "Choose where to start", and Dress for class / Settings. With a
+//    keyboard (computers, touch-screen laptops too) the primary is focused and Enter or Space plays; arrows move; after a
+//    few seconds with nothing pressed the primary gently glows.
 //    The old #menu buttons stay in the DOM, hidden (hud.js binds them by id); this module binds its own buttons and
 //    starts play through game.hud.startPlay(spawn).
 //  · Picker (start from the title, or Menu > Travel in game): places grouped the way students think of campus
@@ -22,6 +24,7 @@
 import * as THREE from 'three';
 import { PLACES, GROUPS, ago, shortName } from './spawns.js';
 import { isTouch } from './config.js';
+import { phoneRules } from './quality.js';
 import { FEEDER_ICON } from './sill.js';
 
 const esc = (s) => String(s ?? '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
@@ -32,6 +35,11 @@ const PIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 const DICE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3.5"/><circle cx="9" cy="9" r="1.1" fill="currentColor"/><circle cx="15" cy="15" r="1.1" fill="currentColor"/><circle cx="15" cy="9" r="1.1" fill="currentColor"/><circle cx="9" cy="15" r="1.1" fill="currentColor"/></svg>';
 const SEARCH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>';
 const ARRIVE = [['foot', 'Walk'], ['bike', 'Bike'], ['board', 'Board']];
+// a keyboard to hand: a computer, and a laptop with a touch screen too (it has a trackpad; quality.js tells it from a
+// tablet). The title then shows its keys and has its primary button focused; phones and tablets get neither.
+const keysHere = () => !isTouch || (matchMedia('(any-pointer: fine)').matches && !phoneRules());
+// the title's one obvious action gently glows after this long with nothing pressed (a game's "press start")
+const NUDGE_S = 4.5;
 
 const CSS = `
 #tmenu .tm-share { padding: 16px 18px 18px 20px; border-radius: 18px; background: rgba(10,18,34,0.74); border: 1px solid rgba(201,163,92,0.8); box-shadow: 0 14px 36px rgba(0,0,0,0.35);
@@ -43,6 +51,13 @@ const CSS = `
 #tmenu .tm-share + .tm-second { margin-top: 4px; }
 #tmenu .tm-share ~ .tm-keys { display: none; }   /* (room for the card; Enter plays it) */
 #tmenu .tm-feed { display: flex; gap: 6px; margin: -6px 0 14px; }   /* (the feeder's visitors: sill.js draws them) */
+#tmenu .tm-primary { position: relative; }
+#tmenu .tm-primary::after { content: ''; position: absolute; inset: -5px; border-radius: 21px; pointer-events: none; opacity: 0;
+  box-shadow: 0 0 0 2px rgba(255,206,150,0.8), 0 0 30px 6px rgba(255,112,24,0.5); }
+#tmenu .tm-primary.nudge::after { animation: tmNudge 2.4s ease-in-out infinite; }
+@keyframes tmNudge { 0%, 100% { opacity: 0; transform: scale(0.985); } 50% { opacity: 1; transform: scale(1.005); } }
+#tmenu:has(button:not(.tm-primary):focus) .tm-primary.nudge::after { animation: none; }   /* (keys moved on to another item) */
+@media (prefers-reduced-motion: reduce) { #tmenu .tm-primary.nudge::after { animation: none; } }
 @media (max-width: 700px) { #tmenu .tm-share { padding: 14px 14px 14px 16px; } #tmenu .tm-share .tm-st { font-size: calc(20px * var(--s)); margin-bottom: 12px; } }
 @media (max-height: 520px) and (orientation: landscape) { #tmenu .tm-share { padding: 10px 14px; } #tmenu .tm-share .tm-st { font-size: 17px; margin: 3px 0 8px; } }
 #picker { position: fixed; inset: 0; z-index: 44; font-family: var(--ui); color: var(--ink); pointer-events: none; opacity: 0; transition: opacity 0.28s ease; }
@@ -198,7 +213,7 @@ export class Title {
     const last = this.g.spawns.last(), n = this.places.length, nIn = this.places.filter(p => p.inside).length;
     const where = last ? `${last.inside ? 'Inside' : 'Near'} ${esc(shortName(last.name) || 'your last spot')}` : '';
     const when = last && last.t ? ` · ${ago(last.t)}` : '';
-    const go = `<span class="tm-go">${isTouch ? '' : '<kbd>Enter</kbd>'}${ARROW}</span>`;
+    const keys = keysHere(), go = `<span class="tm-go">${keys ? '<kbd>Enter</kbd>' : ''}${ARROW}</span>`;
     // opened from a shared link: its card comes first, and its Play is the one obvious action
     const sh0 = this.g.share && this.g.share.titleInfo();
     let fd = null; if (!sh0) { try { fd = this.g.sill && this.g.sill.titleInfo(); } catch { fd = null; } }   // gifts at your feeder (sill.js)
@@ -208,16 +223,21 @@ export class Title {
     m.innerHTML = card + (last
       ? `<button class="tm-primary" data-a="continue"><span class="tm-k">Continue</span>${go}<span class="tm-s">${where}${when}</span></button>
          <button class="tm-second" data-a="where"><span class="tm-k">Start somewhere else</span><span class="tm-s">${n} places · or walk into ${nIn} buildings</span></button>`
-      : `<button class="tm-primary" data-a="play"><span class="tm-k">Walk the Quad</span>${go}<span class="tm-s">Start at the Alma Mater, by the Illini Union</span></button>
+      : `<button class="tm-primary" data-a="play"><span class="tm-k">Play</span>${go}<span class="tm-s">Start at the Alma Mater, by the Illini Union</span></button>
          <button class="tm-second" data-a="where"><span class="tm-k">Choose where to start</span><span class="tm-s">Your dorm, Grainger, the Main Library… ${n} places</span></button>`)
       + `<div class="tm-row"><button class="tm-small" data-a="custom">Dress for class</button><button class="tm-small" data-a="settings">Settings</button></div>
-         ${isTouch ? '' : '<div class="tm-keys"><kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> go</div>'}`;
+         ${keys ? '<div class="tm-keys"><kbd>Enter</kbd> or <kbd>Space</kbd> play · <kbd>↑</kbd><kbd>↓</kbd> choose</div>' : ''}`;
     if (sh) { const p = m.querySelector('.tm-share ~ .tm-primary'); if (p) { p.className = 'tm-second'; p.querySelector('.tm-go')?.remove(); } }
     m.querySelectorAll('button').forEach(b => b.onclick = () => this.menuAction(b.dataset.a));
-    if (!isTouch) m.querySelector('.tm-primary').focus({ preventScroll: true });
+    if (keys) m.querySelector('.tm-primary').focus({ preventScroll: true });
+    clearTimeout(this.nudgeT);
+    this.nudgeT = setTimeout(() => { const p = document.querySelector('#tmenu .tm-primary'); if (p && this.g.state === 'title') p.classList.add('nudge'); }, NUDGE_S * 1000);
   }
   menuAction(a) {
     const g = this.g, hud = g.hud;
+    // back from Dress for class or Settings, Enter or Space plays: the button that opened them lets go of focus (the
+    // title's keys then take the primary action)
+    if (a === 'custom' || a === 'settings') { const f = document.activeElement; if (f && f.blur) f.blur(); }
     if (a === 'play') hud.startPlay();
     else if (a === 'continue') this.resume(g.spawns.last());
     else if (a === 'where') this.openPicker({});
