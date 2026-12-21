@@ -18,6 +18,26 @@ const BIG = 1 << 20;          // a geometry this big (bytes) is already a full b
 // of landmarks streamed in, that held on to ~70 MB of meshes long since replaced.
 const keepShared = function () {};
 
+// A geometry of its own over another's buffers: the same attribute and index objects, so nothing is copied or uploaded
+// twice. three.js keeps one vertex-array state per geometry, but instanced meshes bring their own instance matrices: when
+// several instanced meshes draw one geometry, each draw of the next sets the vertex arrays up again (~500 attribute
+// set-ups a frame at Green St, from the lamp posts and door kits). Each with a view of its own keeps its own state.
+// Disposing a view lets nothing go (the buffers are the source's).
+export function geometryView(T, g) {
+  if (!g.boundingSphere) g.computeBoundingSphere();
+  if (!g.boundingBox) g.computeBoundingBox();
+  const v = new T.BufferGeometry();
+  for (const k in g.attributes) v.setAttribute(k, g.attributes[k]);
+  if (g.index) v.setIndex(g.index);
+  for (const gr of g.groups) v.addGroup(gr.start, gr.count, gr.materialIndex);
+  v.setDrawRange(g.drawRange.start, g.drawRange.count);
+  v.morphAttributes = g.morphAttributes; v.morphTargetsRelative = g.morphTargetsRelative;
+  v.boundingSphere = g.boundingSphere; v.boundingBox = g.boundingBox;
+  v.name = g.name; v.userData = g.userData;
+  v.dispose = keepShared;
+  return v;
+}
+
 const plainAttr = (T, a) => a && !a.isInterleavedBufferAttribute && !a.isInstancedBufferAttribute && a.usage === T.StaticDrawUsage &&
   a.onUploadCallback === T.BufferAttribute.prototype.onUploadCallback && a.array && a.array.length === a.count * a.itemSize && !a.updateRanges?.length;
 
