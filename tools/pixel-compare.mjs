@@ -2,12 +2,16 @@
 // change the picture (draw-call batching, matrix and culling work, shader or material reshuffles): before vs after must
 // match exactly, and two runs of one build must match too (otherwise the views are not deterministic and prove nothing).
 //
-//   node tools/pixel-compare.mjs <dirA> <dirB>       serve both folders ('.' = the source, 'dist' = the build, or a
-//                                                    saved copy of an older build) and compare every view
+//   node tools/pixel-compare.mjs <dirA> <dirB>       serve both folders and compare every view. Compare sources ('.'
+//                                                    and e.g. a git archive of the older commit), not two builds: a
+//                                                    minified build renames its functions, which changes the random
+//                                                    stream each place in the code gets (below), so things placed at
+//                                                    random (people indoors, scattered details) differ
 //   node tools/pixel-compare.mjs <dirA>              shoot one build twice: the determinism check
 //   node tools/pixel-compare.mjs <dirA> --toggle     one build, one page: each view drawn again with the render-work
 //                                                    savings switched off (sim.cpuSkips(false): src/matrices.js,
 //                                                    src/shadowkinds.js) and compared with the shot taken with them on
+//                                                    (pixels unstable with them on or among the off drawings left out)
 //   --q low,high      qualities (default both)       --views green-st,night-quad   only these views
 //   --out <dir>       where the pictures go (default: a temporary folder); on a difference A, B and a diff map are kept
 //   --size 1100x700   viewport                         --list   print the views and exit
@@ -75,7 +79,7 @@ const PRELUDE = () => {
     Error.prepareStackTrace = capture; Error.stackTraceLimit = 5;
     const cs = new Error().stack; Error.prepareStackTrace = prep; Error.stackTraceLimit = lim;
     if (!Array.isArray(cs) || cs.length < 3) return '?';
-    const file = String(cs[2].getFileName() || '').replace(/^.*\//, '').replace(/[?#].*$/, '');
+    const file = String(cs[2].getFileName() || '').replace(/^.*\//, '').replace(/[?#].*$/, '').replace(/-[A-Z0-9]{8}\.js$/, '.js');   // (no build hash)
     for (let i = 2; i < cs.length; i++) { const f = cs[i].getFunctionName(); if (f) return file + ':' + f + (i > 2 ? '<' + (i - 2) : ''); }
     return file + ':' + cs[2].getLineNumber();
   };
@@ -146,14 +150,21 @@ async function shootView(v, toggle) {
     g.post.render(0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, again);
     for (let i = 0, j = 0; j < unstable.length; i += 4, j++) if (again[i] !== px[i] || again[i + 1] !== px[i + 1] || again[i + 2] !== px[i + 2]) unstable[j] = 1;
   }
-  // --toggle: the same frame once more with the savings off (then on again, drawn once so the next view starts alike)
+  // --toggle: the same frame drawn six times with the savings off, each followed by one with them on again. A pixel the
+  // off drawings do not agree on among themselves is unstable too (as above); the first off drawing is the one compared.
   let alt = null;
   if (toggle) {
-    sim.cpuSkips(false);
-    g.renderer.shadowMap.needsUpdate = true; g.post.render(0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    alt = new Uint8Array(px.length); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, alt);
-    sim.cpuSkips(true);
-    g.renderer.shadowMap.needsUpdate = true; g.post.render(0);
+    alt = new Uint8Array(px.length);
+    const mark = (a, b) => { for (let i = 0, j = 0; j < unstable.length; i += 4, j++) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) unstable[j] = 1; };
+    for (let k = 0; k < 6; k++) {
+      sim.cpuSkips(false);
+      g.renderer.shadowMap.needsUpdate = true; g.post.render(0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, k ? again : alt);
+      if (k) mark(again, alt);
+      sim.cpuSkips(true);
+      g.renderer.shadowMap.needsUpdate = true; g.post.render(0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, again); mark(again, px);
+    }
   }
   if (v.inside) await g.interiors.exit({ instant: true });
   // base64 in slices (a whole frame at once overflows String.fromCharCode)
