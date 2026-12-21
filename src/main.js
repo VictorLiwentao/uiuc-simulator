@@ -215,7 +215,13 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.25, 12000);
   post = new PostFX(renderer, scene, camera, quality);
   resize(); addEventListener('resize', resize);
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); hud && hud.contextLost(); });
+  // (the HUD is made further down: a context lost while loading must not reach for it before it exists)
+  let hudReady = false;
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    if (hudReady) hud.contextLost();
+    else if (window.__fail) window.__fail('The 3D graphics stopped while the campus was loading. Reload the page to try again.');
+  });
 
   setLoad(0.03, 'Fetching the campus map…');
   const world = await loadWorld((f) => setLoad(0.03 + f * 0.62, `Fetching the campus map… ${Math.round(f * 100)}%`));
@@ -311,6 +317,7 @@ async function boot() {
   game.bus = bus; game.returning = !!localStorage.getItem('uiuc.sid');   // (Stats writes uiuc.sid on every visit)
   if (typeof __DEV__ === 'undefined' || __DEV__ || params.has('debug')) window.game = game;
   const hud = game.hud = new HUD(game);
+  hudReady = true;
   const acts = game.activities = new Activities(game);
   const weather = game.weather = new Weather(game);
   const mp = game.mp = new Multiplayer(game);
