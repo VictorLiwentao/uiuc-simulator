@@ -225,7 +225,7 @@ async function splitObject(THREE, root, cull, detail, step = async () => {}) {
   // leave alone anything a module drives at runtime: hidden meshes it may show later, instanced meshes it repacks
   const dynamic = (o) => !o.visible || (o.isInstancedMesh && (o.count === 0 || o.instanceMatrix.usage === THREE.DynamicDrawUsage));
   root.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !o.userData.noSplit && !dynamic(o)) todo.push(o); });
-  const detail0 = detail;
+  const detail0 = detail, split = [];
   for (const o of todo) {
     detail = detail0 || /^parked-cars/.test(o.name);   // parked cars are street furniture wherever they stand
     const parts = o.isInstancedMesh ? splitInstanced(THREE, o) : splitMesh(THREE, o);
@@ -234,9 +234,21 @@ async function splitObject(THREE, root, cull, detail, step = async () => {}) {
     parent.remove(o);
     for (const m of parts) { parent.add(m); cull.push({ m, detail, hidden: false }); }
     if (i >= 0) parent.children.splice(i, 0, ...parent.children.splice(parent.children.length - parts.length, parts.length));
-    if (!o.isInstancedMesh) o.geometry.dispose();
+    if (!o.isInstancedMesh) { o.geometry.dispose(); split.push(o.geometry); }
     await step();
   }
+  // The meshes split up are gone from the scene, but the module that made them may still hold them (its update() keeps
+  // its build's whole scope alive): their vertices go now, as a drawn mesh's do once uploaded (main.js dropArray), unless
+  // something left in the module still draws them.
+  if (split.length) {
+    const live = new Set(); root.traverse(o => { if (o.geometry) live.add(o.geometry); });
+    for (const g of split) if (!live.has(g)) emptyArrays(g);
+  }
+}
+// (the attributes stay, with empty arrays: code that still looks at them finds nothing rather than failing)
+function emptyArrays(g) {
+  for (const a of [...Object.values(g.attributes), g.index]) if (a && !a.isInterleavedBufferAttribute && a.array) { a.array = new a.array.constructor(0); a.count = 0; }
+  g.morphAttributes = {};
 }
 
 // Scratch memory. A module builds its look from many small pieces (boxes, extrusions, tinted copies) and merges them;

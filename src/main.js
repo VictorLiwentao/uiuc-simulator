@@ -79,9 +79,11 @@ const yieldFrame = nextFrame;   // (the next frame; at once in a background tab,
 // phone's browser kills the page well before that. So when this attribute is the only owner of its buffer, detach the
 // buffer too (ArrayBuffer.transfer(0)): its memory is returned at once. Buffers shared with another attribute, or a
 // view into a bigger buffer, are only dropped. (Older browsers without transfer just drop.)
-const owners = new Map();      // ArrayBuffer -> how many attributes in the scene view it (counted in countOwners)
+// (weak: a buffer nothing else holds any more must not be kept by its count. A plain Map kept every buffer it ever
+// counted, the stand-ins taken down as landmarks are built and buffers several attributes share: ~36 MB on a phone)
+let owners = new WeakMap();    // ArrayBuffer -> how many attributes in the scene view it (counted in countOwners)
 function countOwners(scene) {
-  owners.clear();
+  owners = new WeakMap();
   const seen = new Set();
   scene.traverse(o => {
     const g = o.geometry; if (!g || !g.attributes) return;

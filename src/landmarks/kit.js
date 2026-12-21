@@ -69,6 +69,57 @@ if (!triangulate0.splitsTJ) {
 // world._lmTrees (to keep paths and furniture clear of them); landmarks/index.js notes which do, so they are built
 // after the earlier modules they overlap.
 export const lmTrees = (w) => w.__lmt || (w.__lmt = []);
+
+// A piece merged into a mesh (kit.merge) is used up: its vertices go at once. A module's update() keeps everything its
+// build made alive (a closure holds the build's whole scope), so pieces still in a module's lists stayed in memory for
+// good: with the whole campus built, ~56 MB of a phone's JS memory, with the split originals (index.js; heap snapshots,
+// 21 Dec 2026). No piece is merged twice, or drawn on its own as well (checked over every module; tools/geo-hash.mjs
+// shows the campus unchanged).
+export function spend(g) {
+  if (!g || !g.isBufferGeometry) return;
+  g.attributes = {}; g.morphAttributes = {}; g.index = null; g.groups = []; g.boundingBox = null; g.boundingSphere = null;
+}
+// The pieces merged straight into one mesh's arrays: exactly what mergeSteps' own steps make (each piece de-indexed,
+// given white colours and zero uvs where it has none, its other attributes dropped, then mergeGeometries), in the same
+// attribute order, without a copy of every piece on the way. Those copies were ~290 MB of short-lived arrays over a
+// phone's load (allocation trace, 21 Dec 2026). Returns null for anything unusual (an interleaved, normalised or
+// non-float attribute, a missing normal, morphs, counts that disagree): mergeSteps then takes its own steps.
+function* mergeDirect(geos, keepColor) {
+  if (!geos.length) return null;
+  const plain = (a, size) => !!a && !a.isInterleavedBufferAttribute && a.array instanceof Float32Array && !a.normalized && a.itemSize === size && a.array.length === a.count * size;
+  let verts = 0;
+  for (const g of geos) {
+    const A = g.attributes, P = A.position, n = P ? P.count : 0;
+    if (!g.isBufferGeometry || !plain(P, 3) || !plain(A.normal, 3) || A.normal.count !== n || (A.uv && (!plain(A.uv, 2) || A.uv.count !== n))) return null;
+    if (keepColor && A.color && (A.color.isInterleavedBufferAttribute || A.color.count !== n || (A.color.itemSize === 3 && !plain(A.color, 3)) || A.color.itemSize < 3)) return null;
+    for (const k in g.morphAttributes) if (g.morphAttributes[k] && g.morphAttributes[k].length) return null;
+    if (g.index && (g.index.isInterleavedBufferAttribute || g.index.itemSize !== 1)) return null;
+    verts += g.index ? g.index.array.length : n;
+  }
+  const names = Object.keys(geos[0].attributes).filter(k => k === 'position' || k === 'normal' || k === 'uv' || (keepColor && k === 'color'));
+  if (keepColor && !names.includes('color')) names.push('color');
+  if (!names.includes('uv')) names.push('uv');
+  const size = (k) => (k === 'uv' ? 2 : 3), out = {};
+  for (const k of names) out[k] = new Float32Array(verts * size(k));
+  let v = 0;
+  for (let i = 0; i < geos.length; i++) {
+    const g = geos[i], A = g.attributes, ix = g.index ? g.index.array : null, cnt = ix ? ix.length : A.position.count;
+    for (const k of names) {
+      const s = size(k), o = out[k], a = A[k];
+      if (!a) { if (k === 'color') o.fill(1, v * 3, (v + cnt) * 3); continue; }   // (a missing uv stays 0)
+      if (k === 'color' && a.itemSize !== 3) { for (let j = 0, w = v * 3; j < cnt; j++) { const q = ix ? ix[j] : j; o[w++] = a.getX(q); o[w++] = a.getY(q); o[w++] = a.getZ(q); } continue; }
+      const src = a.array;
+      if (!ix) o.set(src, v * s);
+      else for (let j = 0, w = v * s; j < cnt; j++) { const b = ix[j] * s; for (let c = 0; c < s; c++) o[w++] = src[b + c]; }
+    }
+    v += cnt;
+    if (i % 512 === 511) yield;
+  }
+  yield;
+  const merged = new THREE.BufferGeometry();
+  for (const k of names) merged.setAttribute(k, new THREE.BufferAttribute(out[k], size(k)));
+  return merged;
+}
 export function makeKit(ctx) {
   const { world, buildings, collision } = ctx;
   if (world && !Object.getOwnPropertyDescriptor(world, '_lmTrees')) Object.defineProperty(world, '_lmTrees', { configurable: true, get: () => lmTrees(world) });
@@ -87,6 +138,13 @@ export function makeKit(ctx) {
     merge(geos, material, opt) { const it = kit.mergeSteps(geos, material, opt); let r = it.next(); while (!r.done) r = it.next(); return r.value; },
     // (the same as a generator, pausing every so many pieces while it readies them, for a build that yields)
     *mergeSteps(geos, material, { shadow = true } = {}) {
+      // the usual case: written straight into the merged arrays (below); the steps after it are the same, with copies
+      const direct = globalThis.__traceMerge ? null : yield* mergeDirect(geos, !!material.vertexColors);
+      if (direct) {
+        const m = new THREE.Mesh(direct, material);
+        for (const g of geos) spend(g);
+        m.castShadow = shadow; m.receiveShadow = true; return m;
+      }
       const gs = [];
       for (const g of geos) { gs.push(g.index ? g.toNonIndexed() : g); if (gs.length % 512 === 0) yield; }
       // keep per-vertex colour when the material uses it (geometries without one get white)
@@ -97,6 +155,8 @@ export function makeKit(ctx) {
       yield;
       const m = new THREE.Mesh(mergeGeometries(gs), material);
       if (globalThis.__traceMerge) globalThis.__traceMerge(m, gs);   // dev/trace.js (?trace): which source lines made which faces
+      for (const g of gs) spend(g);
+      for (const g of geos) spend(g);
       m.castShadow = shadow; m.receiveShadow = true; return m;
     },
     // a box from (x,z) centre, size, rotation about y; returns a geometry
