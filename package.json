@@ -11,6 +11,7 @@
     "check": "node tools/check.mjs",
     "flicker": "node tools/flicker-check.mjs",
     "quality": "node tools/quality-check.mjs",
+    "og-image": "node tools/build.mjs && node tools/og-image.mjs",
     "areas": "node tools/build.mjs && node tools/landmark-areas.mjs"
   },
   "dependencies": {
