@@ -18,6 +18,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fogify } from './env.js';
 import { storefrontAprons } from './ground.js';
 import { onLandmarks } from './lmwatch.js';
+import { geometryView } from './pool.js';
 
 const ACORN = 0, COBRA = 1, OSM = 2, DECO = 3;
 // candela at the head, head height (m), reach (m), glow size (m)
@@ -210,7 +211,8 @@ export class Lamps {
     for (const c of cells.values()) {
       for (const type of [ACORN, COBRA, DECO]) {
         const ls = c.l[type]; if (!ls.length) continue;
-        const near = new THREE.InstancedMesh(geo[type][0], matNear, ls.length), far = new THREE.InstancedMesh(geo[type][1], matFar, ls.length);
+        // (a view of the shared post models each: pool.js geometryView)
+        const near = new THREE.InstancedMesh(geometryView(THREE, geo[type][0]), matNear, ls.length), far = new THREE.InstancedMesh(geometryView(THREE, geo[type][1]), matFar, ls.length);
         ls.forEach((L, i) => { o.position.set(L.x, 0, L.z); o.rotation.y = L.yaw; o.updateMatrix(); near.setMatrixAt(i, o.matrix); L.mesh = near; L.inst = i; });
         far.instanceMatrix = near.instanceMatrix;   // one buffer for both models
         for (const m of [near, far]) { m.computeBoundingSphere(); m.boundingSphere.radius += 12; m.receiveShadow = true; m.visible = false; m.matrixAutoUpdate = false; m.matrixWorldAutoUpdate = false; group.add(m); }   // static, at the origin: skip the per-frame matrix work (a thousand of them)

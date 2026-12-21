@@ -17,6 +17,8 @@
 //
 // doors() runs once at load (about 100 ms): roads, buildings and doors are looked up through 32 m grids.
 
+import { geometryView } from '../pool.js';
+
 const CELL = 32, OFF = 4096;
 const key = (gx, gz) => (gx + OFF) * 8192 + (gz + OFF);
 
@@ -423,7 +425,7 @@ function drawDoors(game, all) {
       lamps.frustumCulled = false; lamps.name = 'home-door-lamps'; let li = 0;
       for (const a of blocks.values()) {
         // two leaf slots a door (a single door leaves its second empty: a door can widen once its landmark is built)
-        const fr = new THREE.InstancedMesh(frameGeo, mat, a.length), lf = new THREE.InstancedMesh(leafGeo, mat, a.length * 2);
+        const fr = new THREE.InstancedMesh(geometryView(THREE, frameGeo), mat, a.length), lf = new THREE.InstancedMesh(geometryView(THREE, leafGeo), mat, a.length * 2);   // (pool.js)
         let cx = 0, cz = 0;
         a.forEach((d, i) => { KIT.set(d, { fr, i, lf, k: i * 2, li: li++, lamps }); kitOf(d); cx += d.x; cz += d.z; });
         for (const m of [fr, lf]) { m.castShadow = false; m.receiveShadow = true; m.computeBoundingSphere(); root.add(m); }
