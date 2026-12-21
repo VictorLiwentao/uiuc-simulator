@@ -37,6 +37,7 @@ import { NightLight } from './nightlight.js';
 import { Lamps } from './lamps.js';
 import { installTerrainShaders, Terrain } from './terrain.js';
 import { installMatrixSkips, setMatrixSkips, matrixAudit } from './matrices.js';
+import { installShadowKinds } from './shadowkinds.js';
 import { createLandmarks, preload as preloadLandmarks, planNear, landmarkOf } from './landmarks/index.js';
 import { tagWindows } from './materials.js';
 import { WeldPool } from './weld.js';
@@ -210,6 +211,7 @@ async function boot() {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  if (!params.has('allshadowkinds')) installShadowKinds(THREE, renderer);   // a shadow depth material per kind of caster
   const scaler = new AutoScaler(renderer, quality);
   let post = null;
   const resize = () => { renderer.setPixelRatio(scaler.pixelRatioFor(innerWidth, innerHeight)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); if (post) post.setSize(innerWidth, innerHeight); };
@@ -509,11 +511,12 @@ async function boot() {
     // matrixAudit(true): check every scene's matrices against stock three.js after each update (matrices.js);
     // matrixAudit() reports what it found, matrixAudit(false) stops
     matrixAudit(on) { return matrixAudit(THREE, on); },
-    // cpuSkips(false / true): the render-work savings (matrices.js) off and on again in this page, for same-page
-    // comparisons; cpuSkips() says which are installed
+    // cpuSkips(false / true): the render-work savings (matrices.js, shadowkinds.js) off and on again in this page, for
+    // same-page comparisons (tools/pixel-compare.mjs --toggle); cpuSkips() says which are installed
     cpuSkips(on) {
-      if (on === undefined) return { matrices: !!THREE.Object3D.prototype.__matrixSkips };
+      if (on === undefined) return { matrices: !!THREE.Object3D.prototype.__matrixSkips, shadowKinds: !!renderer.shadowKinds };
       setMatrixSkips(on);
+      if (renderer.shadowKinds) renderer.shadowKinds.on = !!on;
       return !!on;
     },
     quality(k) { localStorage.setItem('uiuc.quality', k); location.reload(); },
