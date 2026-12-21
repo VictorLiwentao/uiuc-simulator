@@ -136,6 +136,9 @@ async function shootView(v, toggle) {
   movers(); window.__seed(777); step(45); await settle();
   movers(); window.__seed(778); step(45); await settle();
   movers();
+  // the shadow maps drawn in this very frame: Low draws them every 3rd frame (quality.js shadowEvery), counting the
+  // frames the page drew by itself while the tool waited, so otherwise they could be one or two frames old, or not
+  g.renderer.shadowMap.needsUpdate = true;
   g.renderer.info.autoReset = false; g.renderer.info.reset(); step(1, 1 / 60); g.renderer.info.autoReset = true;
   const calls = g.renderer.info.render.calls;   // (the frame's draw calls, shadow maps and post-processing included)
   const gl = g.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
