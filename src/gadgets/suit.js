@@ -57,8 +57,12 @@ function textures() {
 // suit has swept on). uBT: time; uBK: 0..1 strength
 export const BOOST = { uBT: { value: 0 }, uBK: { value: 0 }, uBCol: { value: new THREE.Color('#ff7a1a') } };
 // the suit itself glows: a hot rim round the silhouette and rings of light running up the body, over its own glow map
+// (chained on to the material's own hook: fogify's binds the fog, lamp light and night-vision uniforms, and replacing it
+// left the Boosted suit unfogged and unlit by street lamps)
 function boostGlow(m, rim, band) {
-  m.onBeforeCompile = (sh) => {
+  const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : null;
+  m.onBeforeCompile = (sh, r) => {
+    if (prev) prev.call(m, sh, r);
     Object.assign(sh.uniforms, BOOST);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying float vBY;')
@@ -71,7 +75,7 @@ float bRing = smoothstep(0.94, 1.0, sin(vBY * 6.0 - uBT * 6.5));
 totalEmissiveRadiance += uBCol * uBK * (${rim.toFixed(2)} * pow(1.0 - bFace, 3.5) + ${band.toFixed(2)} * bRing);
 totalEmissiveRadiance *= 1.0 + 0.18 * uBK * sin(uBT * 9.0);`);
   };
-  m.customProgramCacheKey = () => '|boostGlow';
+  m.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|boostGlow';
   return m;
 }
 // the aura: a shell just outside each part of the body, brightest at the silhouette, added on top (any quality; bloom on
