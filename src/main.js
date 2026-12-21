@@ -57,6 +57,7 @@ import { SkyStreak } from './skystreak.js';
 import { Streaming } from './streaming.js';
 import { markBoot } from './stats.js';
 import { startWebAnalytics } from './webanalytics.js';
+import { nextFrame } from './frame.js';
 markBoot();   // (as early as possible: the play stats count page opens that never finish loading)
 startWebAnalytics();   // (the same: Cloudflare counts a visit even if it ends before the game is ready)
 
@@ -65,7 +66,7 @@ const TERRAIN = !params.has('flat');
 if (TERRAIN) installTerrainShaders();
 
 const setLoad = (f, m) => window.__setLoad && window.__setLoad(f, m);
-const yieldFrame = () => new Promise(r => requestAnimationFrame(() => r()));
+const yieldFrame = nextFrame;   // (the next frame; at once in a background tab, so loading goes on there: frame.js)
 
 // Let a vertex array go once it is on the GPU. Dropping the reference alone leaves the bytes to the next full garbage
 // collection, which the browser may put off for minutes: ~1 GB of boot leftovers sat in memory after loading, and a
@@ -522,6 +523,7 @@ async function boot() {
   if (params.has('snap')) await loadTextures(renderer, true); else loadTextures(renderer, false, undefined, isTouch && quality.key === 'low' ? 256 : 0);
   step(1 / 60);
   window.__ready = true;
+  if (window.__tabTitle) window.__tabTitle('ready');   // (a tab in the background says so in its title: index.html)
   hud.showMenu(); title.show();
   if (params.has('play')) hud.startPlay();
   else if (crashed && !params.has('pos') && !params.has('snap')) {

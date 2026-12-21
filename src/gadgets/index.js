@@ -21,6 +21,7 @@ import { Transforms, patchReveal } from './transform.js';
 import { findTarget, findAnchor } from './web.js';
 import { onBuilt, batchIds } from './built.js';
 import { bus } from '../bus.js';
+import { nextTask } from '../frame.js';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -101,7 +102,7 @@ export class Gadgets {
     const keep = { pos: o.position.clone(), vis: o.visible, board: P.board.visible, bike: P.bike.visible, glow: P.glow && P.glow.visible, boosted: S.boosted };
     const fwd = new THREE.Vector3(); cam.getWorldDirection(fwd);
     o.position.copy(cam.position).addScaledVector(fwd, 4).add(new THREE.Vector3(0, -1, 0)); o.visible = true;
-    const pause = () => new Promise(r => setTimeout(r, 0));
+    const pause = nextTask;   // (not a timer: a background tab holds those to one a second; frame.js)
     try {
       P.board.visible = true; P.bike.visible = true; if (P.glow) P.glow.visible = true;
       draw(); await pause();

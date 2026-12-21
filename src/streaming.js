@@ -13,6 +13,7 @@ import { poolMeshes } from './pool.js';
 import { bakeRoofMapSliced } from './roofmap.js';
 import { fillHeights } from './solids.js';
 import { isTouch, params } from './config.js';
+import { nextTask } from './frame.js';
 
 // How far ahead landmarks are wanted: arriving somewhere waits for those within ARRIVE_R (as the boot does around the
 // start); the background builds the rest, nearest to you first, all of them in the end.
@@ -50,18 +51,41 @@ export class Streaming {
     for (const r of game.buildings.records) { let a = this.records.get(r.id); if (!a) this.records.set(r.id, a = []); a.push(r); }
     this.stats = { batches: 0, modules: 0, finishMs: 0, bakeMs: 0, arrivals: 0, waitMs: 0 };
     this.off = params.has('nostream');   // (?nostream: no building in the background, only where you arrive; for tests)
+    // a tab in the background draws no frames, so nothing calls update(): from the first update on (the title is up),
+    // building goes on from behind() while the tab is away, and the campus is all there when the player comes back
+    this.started = false; this.pumping = false;
+    document.addEventListener('visibilitychange', () => { if (document.hidden && this.started) this.behind(); });
   }
 
   // ---------------------------------------------------------------- per frame: the background builder
   update() {
+    this.started = true;
+    if (document.hidden) { this.behind(); return; }   // (the first frame after loading, in a background tab)
+    this.build();
+  }
+  // one group (a promise), or nothing when there is nothing to start now
+  build() {
     const g = this.g, L = this.L;
-    L.pace.sliceMs = this.arriving ? SLICE.ready : g.state === 'play' ? SLICE.play : SLICE.title;
-    if (this.off || L.busy() || !L.left()) return;
+    // (no frames to keep smooth in a background tab: the longer slices of an arrival)
+    L.pace.sliceMs = this.arriving || document.hidden ? SLICE.ready : g.state === 'play' ? SLICE.play : SLICE.title;
+    if (this.off || L.busy() || !L.left()) return null;
     // a few modules at a time (finishing a batch has costs of its own), nearest to where you are, or to where the
     // title camera is; a trip somewhere waits behind one such group at most
     // (wantAt: the place picked in the start / travel picker, title.js; home: where this visit most likely starts)
     const f = this.wantAt || (g.state === 'play' || g.state === 'paused' ? g.player.pos : this.home || g.camera.position);
-    L.buildNear(f.x, f.z, Infinity, { limitMs: GROUP_MS }).catch(e => console.error('landmark build failed', e));
+    return L.buildNear(f.x, f.z, Infinity, { limitMs: GROUP_MS }).catch(e => console.error('landmark build failed', e));
+  }
+  // group after group while the tab is in the background (back in front, the frame loop's update() takes over)
+  async behind() {
+    if (this.pumping) return;
+    this.pumping = true;
+    try {
+      while (document.hidden && !this.off && this.L.left()) {
+        const p = this.build();
+        await (p || new Promise(r => setTimeout(r, 250)));   // (an arrival's build is under way: look again shortly)
+        await nextTask();
+      }
+    } finally { this.pumping = false; }
   }
 
   // ---------------------------------------------------------------- arriving somewhere

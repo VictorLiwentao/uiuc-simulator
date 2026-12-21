@@ -9,6 +9,7 @@
 // Budget per landmark: <= ~20k triangles, <= 3 draw calls (merge parts with kit.merge, share kit.material()).
 import { makeKit, lmTrees } from './kit.js';
 import { importRetry } from '../net.js';
+import { nextFrame } from '../frame.js';
 import { AREAS, CELL as AREA_CELL } from './areas.js';
 
 const MODULES = [
@@ -362,7 +363,7 @@ export function createLandmarks(ctx) {
   out.ready = (x, z, R = 0) => out.nearestLeft(x, z) > R;
   // Pacing: how long building may hold the page before handing it back, and how it waits. Loading: 80 ms slices, a
   // frame between (the loading bar moves). main.js shortens the slices once the title is up and again in play.
-  out.pace = { sliceMs: 80, wait: () => new Promise(r => requestAnimationFrame(() => r())) };
+  out.pace = { sliceMs: 80, wait: nextFrame };   // (in a background tab it goes on at once: frame.js)
   let tSlice = performance.now(), tracker = null;
   // a pause point: hand the page back if this slice is used up (between modules, between steps, at a module's yields)
   async function pause() {

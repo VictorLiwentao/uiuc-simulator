@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { U } from './env.js';
 import { fetchJSON, fetchBlob } from './net.js';
+import { nextFrame, nextTask } from './frame.js';
 
 export const LAYER = { brick: 0, brick2: 1, ashlar: 2, tanbrick: 3, concrete: 4, asphalt: 5, grass: 6, ground: 7, bark: 8, slate: 9 };
 const NL = 10;
@@ -44,7 +45,7 @@ export async function loadTextures(renderer, instant = false, base = window.__TE
       const c = new THREE.Color().setRGB(L.mean[0] / 255, L.mean[1] / 255, L.mean[2] / 255, THREE.SRGBColorSpace);
       U.uTexMean.value[i].set(c.r, c.g, c.b);
       U.uTexM.value[i] = L.metres;
-      await new Promise(r => setTimeout(r, 0));     // keep frames flowing while decoding
+      await nextTask();     // keep frames flowing while decoding (frame.js: on in a background tab too)
     }
     const mk = (data, srgb) => {
       const t = new THREE.DataArrayTexture(data, S, S, N);
@@ -70,7 +71,7 @@ export async function loadTextures(renderer, instant = false, base = window.__TE
         if (last) free(t);
         t.needsUpdate = true; renderer.initTexture(t);
       }
-      if (!last) await new Promise(r => requestAnimationFrame(r));
+      if (!last) await nextFrame();
     }
     U.uTexC.value = tc; U.uTexN.value = tn;
     // fade in over a second so nothing pops
