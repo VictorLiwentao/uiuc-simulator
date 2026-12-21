@@ -1,0 +1,9 @@
+{
+ "about": "tools/memory-check.mjs: medians (MB) of a phone-sized page on Low, loading then 25 s of play; set 21 Dec 2026 from six runs of the memory round (round 23 measured page peak 1403, after play 1248; JS heap peak 846, after play 605)",
+ "play": 25,
+ "pagePeak": 1307,
+ "pageEnd": 1067,
+ "jsPeak": 766,
+ "jsEnd": 462,
+ "gpuEnd": 1095
+}
