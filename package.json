@@ -10,6 +10,7 @@
     "build": "node tools/build.mjs",
     "check": "node tools/check.mjs",
     "flicker": "node tools/flicker-check.mjs",
+    "quality": "node tools/quality-check.mjs",
     "areas": "node tools/build.mjs && node tools/landmark-areas.mjs"
   },
   "dependencies": {

@@ -4,6 +4,7 @@ import { MODES as WX_MODES } from './weather.js';
 import { escapeHTML } from './multiplayer.js';
 import { GameMenu } from './menu.js';
 import { isTouch } from './config.js';
+import { PRESETS, afterContextLoss, phoneRules } from './quality.js';
 import { LOOKS, LOOK_NAMES, saveLook, randomLook, Character } from './people.js';
 import { peopleNow, prepareLook, avatarFor, personFor, outfitFor, outfitOf, faceOnly } from './avatars.js';
 import { ring } from './data.js';
@@ -553,7 +554,10 @@ export class HUD {
   }
   contextLost() {
     bus.emit('error', { kind: 'context-lost' });
-    const m = this.modal(`<h2>The graphics card took a break</h2><p class="dim">Your browser lost the 3D context (this happens on busy phones). Reload to continue, on Low quality.</p>`, () => { localStorage.setItem('uiuc.quality', 'low'); location.reload(); });
+    // the next start is lighter: Low on a phone, one step down on a computer (quality.js afterContextLoss)
+    const next = afterContextLoss(this.g.quality.key), name = PRESETS[next].name;
+    const why = phoneRules() ? 'this happens on busy phones' : 'a graphics driver can reset, or run short of room';
+    const m = this.modal(`<h2>The graphics card took a break</h2><p class="dim">Your browser lost the 3D context (${why}). Reload to continue, on ${name} quality. Settings can change that.</p>`, () => { localStorage.setItem('uiuc.quality', next); location.reload(); });
     m.querySelector('.close').textContent = 'Reload';
   }
 

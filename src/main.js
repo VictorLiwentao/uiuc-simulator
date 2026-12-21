@@ -9,7 +9,7 @@ import { Collision } from './collision.js';
 import { Input } from './input.js';
 import { Player } from './player.js';
 import { CameraRig } from './camera.js';
-import { initialQuality, AutoScaler, PRESETS } from './quality.js';
+import { initialQuality, AutoScaler, PRESETS, phoneRules } from './quality.js';
 import { setPeopleQuality, peopleIndex } from './avatars.js';
 import { SPAWN, isTouch, params, proj, unproj } from './config.js';
 import { bakeRoofMap } from './roofmap.js';
@@ -198,7 +198,7 @@ async function boot() {
   let crashed = null;
   try { crashed = JSON.parse(sessionStorage.getItem('uiuc.live') || 'null'); sessionStorage.removeItem('uiuc.live'); } catch (e) { crashed = null; }
   if (crashed && !(Date.now() - crashed.t < 20 * 60e3)) crashed = null;
-  if (crashed && isTouch && !localStorage.getItem('uiuc.lowmem')) { localStorage.setItem('uiuc.lowmem', '1'); crashed.lighter = true; }
+  if (crashed && phoneRules() && !localStorage.getItem('uiuc.lowmem')) { localStorage.setItem('uiuc.lowmem', '1'); crashed.lighter = true; }   // (not a touch-screen laptop: quality.js)
   addEventListener('pagehide', () => { try { sessionStorage.removeItem('uiuc.live'); } catch (e) { /* private mode */ } });
   const canvas = document.getElementById('gl');
   const quality = initialQuality();

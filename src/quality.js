@@ -7,9 +7,22 @@ export const PRESETS = {
   high:   { name: 'High',   dpr: 2, maxPx: 3.7e6, shadow: isTouch ? 2048 : 4096, shadowEvery: 1, treeNear: 220, treeFar: 2400, treeNearCap: 3200, groundTex: isTouch ? 2048 : 4096, aniso: 8, props: 1.0, aa: true },
 };
 
-// What GPU is this? A rough tier from the renderer string, so Auto starts close to where it will settle.
-// 'low': software rendering and older phone GPUs; 'mid': integrated laptop graphics; 'high': everything else.
+// ------------------------------------------------------------------ Auto's first pick
+// What GPU is this? A rough tier from the renderer string (WEBGL_debug_renderer_info; Firefox gives a rounded-off name,
+// Safari "Apple GPU" for every Mac, iPhone and iPad), so Auto starts close to where it will settle. Examples, as browsers
+// report them (tools/quality-check.mjs checks each):
+//   'low'   the processor draws (no graphics card at work: a few frames a second at any setting): SwiftShader, llvmpipe,
+//           Microsoft Basic Render Driver. Small phone, tablet and ARM Chromebook graphics: Mali-400 / T / G31-G57,
+//           Adreno 2xx-5xx and 600-619 (also the Snapdragon 7c in cheap Windows and Chrome laptops), PowerVR, VideoCore.
+//   'mid'   laptop graphics built into an older Intel processor: Intel HD / UHD Graphics, Iris and Iris Plus (Intel
+//           laptops up to 2020; the dual-core Celerons and Pentiums of cheap laptops and Chromebooks say UHD too).
+//           Newer phone graphics (other Mali and Adreno, also the Snapdragon X in Windows laptops).
+//   'high'  everything else: Apple M-series and "Apple GPU", Intel Iris Xe and Arc (laptops from 2020 on), AMD Radeon
+//           (Ryzen laptops' built-in graphics too), NVIDIA, and a name we can't read.
+// (one WebGL context, once: main.js and the boot both ask)
+let gpu0 = null;
 export function gpuInfo() {
+  if (gpu0) return gpu0;
   let name = '';
   try {
     const gl = document.createElement('canvas').getContext('webgl2');
@@ -19,25 +32,58 @@ export function gpuInfo() {
       const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
     }
   } catch (e) { /* no WebGL2: main.js reports it */ }
-  let tier = 'high';
-  if (/swiftshader|llvmpipe|software|basic render/i.test(name)) tier = 'low';
-  else if (/mali-(4|t|g[0-5]\d\b)|adreno[^\d]*([2-5]\d\d|6[0-1]\d)\b|powervr|videocore/i.test(name)) tier = 'low';
-  else if (/intel.*(hd|uhd) graphics|intel\(r\) (hd|uhd)|mali|adreno|intel.*iris(?!.*xe)/i.test(name)) tier = 'mid';
-  return { name, tier };
+  return (gpu0 = { name, tier: gpuTier(name) });
 }
+export function gpuTier(name) {
+  if (/swiftshader|llvmpipe|software|basic render/i.test(name)) return 'low';
+  if (/mali-(4|t|g[0-5]\d\b)|adreno[^\d]*([2-5]\d\d|6[0-1]\d)\b|powervr|videocore/i.test(name)) return 'low';
+  if (/intel.*(hd|uhd) graphics|intel\(r\) (hd|uhd)|mali|adreno|intel.*iris(?!.*xe)/i.test(name)) return 'mid';
+  return 'high';
+}
+
+// Phone or computer? The touch test (config.js) also counts every laptop with a touch screen (most Windows 2-in-1s,
+// many Windows laptops and Chromebooks): their browsers offer touch, so they came out as touch devices and started on
+// Low with the phones. They are computers: a computer's memory for the page (the reason phones start on Low is memory)
+// and a computer's graphics. A touch device counts as a computer when it runs Windows, or when it is no phone or tablet
+// system (Android, iOS, iPadOS: iPads say they're Macs, but Macs have no touch screen) and has Intel, AMD or NVIDIA
+// graphics, which phones and tablets never have (theirs are Apple, Adreno, Mali, PowerVR, Xclipse: an Android tablet in
+// desktop mode says Linux, but keeps its Mali). Where the browser tells the memory (Chrome, Edge), under 4 GB stays Low.
+const DESKTOP_GPU = /\b(intel|amd|radeon|nvidia|geforce|quadro)\b/i;
+export function touchComputer(gpuName, ua, touchPoints, memGB) {
+  const mobileOS = /Android|iPhone|iPad|iPod|Mobile/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1);
+  if (mobileOS || (memGB && memGB < 4)) return false;
+  return /Windows NT/.test(ua) || DESKTOP_GPU.test(gpuName);
+}
+
+// Auto's pick from the signals the browser gives. Phones and tablets start on Low: the browser gives a page far less
+// memory there than on a computer, and on Medium a phone with 3-4 GB of RAM ran out of it and the page was killed (a
+// phone whose browser has already killed the game once for memory: lowmem, set by main.js). Medium and High stay in
+// Settings for strong phones. Computers, touch screen or not, by their graphics: low -> Low, mid -> Medium, high -> High
+// (the frame-time steps below then settle it, and remember where per GPU).
+// d: { name (renderer string), touch (config.js isTouch), ua, touchPoints, memGB (navigator.deviceMemory), lowmem }
+export function autoPick(d) {
+  const tier = gpuTier(d.name || ''), computer = !d.touch || touchComputer(d.name || '', d.ua || '', d.touchPoints || 0, d.memGB || 0);
+  const key = !computer || d.lowmem ? 'low' : tier === 'low' ? 'low' : tier === 'mid' ? 'medium' : 'high';
+  return { key, tier, computer };
+}
+const nav = typeof navigator === 'undefined' ? {} : navigator;
+const signals = (gpu) => ({ name: gpu.name, touch: isTouch, ua: nav.userAgent || '', touchPoints: nav.maxTouchPoints || 0, memGB: nav.deviceMemory || 0,
+  lowmem: isTouch && !!localStorage.getItem('uiuc.lowmem') });
+// phone rules (Low on Auto, and Low after a lost context): a touch device that isn't a touch-screen computer
+export const phoneRules = () => !autoPick(signals(gpuInfo())).computer;
 
 export function initialQuality() {
   const q = params.get('q') || localStorage.getItem('uiuc.quality') || 'auto';
   const auto = q === 'auto' && !params.has('snap');
   const gpu = gpuInfo();
   let key = PRESETS[q] ? q : 'high';
-  // a phone whose browser has already killed the game once for memory starts on Low (main.js sets the flag)
-  const lowmem = isTouch && !!localStorage.getItem('uiuc.lowmem');
-  // Phones and tablets start on Low: the browser gives a page far less memory there than on a computer, and on Medium a
-  // phone with 3-4 GB of RAM ran out of it and the page was killed. Medium and High stay in Settings for strong phones.
-  if (q === 'auto') key = gpu.tier === 'low' || lowmem || isTouch ? 'low' : gpu.tier === 'mid' ? 'medium' : 'high';
+  if (q === 'auto') key = autoPick(signals(gpu)).key;
   return { key, auto, gpu, ...PRESETS[key] };
 }
+// The browser lost the 3D context (hud.js reloads the page): the next start is lighter. Phones go to Low (memory, as
+// before); a computer one step down from where it was (a driver reset or the GPU running out of room on a weaker
+// laptop: High -> Medium -> Low), not straight to Low for good.
+export const afterContextLoss = (key) => (phoneRules() || key === 'low' || key === 'medium' ? 'low' : 'medium');
 
 // Auto graphics. Watches frame times and walks a ladder of settings: each step down saves GPU time for the least loss
 // of picture (ambient occlusion, a little render scale, shadow refresh, far grass, bloom, shadow resolution, tree
