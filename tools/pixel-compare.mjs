@@ -25,9 +25,11 @@
 // their state depends on the order downloads finish (see shootView). The static world, lights, shadows, sky, fog,
 // night windows, interiors and post-processing are all in. Pixels the GPU itself draws differently from one drawing of
 // an unchanged frame to the next (coplanar surfaces tying in the depth test) are found by drawing each frame a dozen
-// times more, and left out of the comparison; the report gives their number. Known noise left: on High, two runs of
-// the same build sometimes differ by 1-2 levels on up to ~0.06% of pixels, at silhouette edges (seen on Apple M1
-// Pro, Chrome, ANGLE Metal; not on Low); --toggle compares within one page and does not have it.
+// times more, and left out of the comparison; the report gives their number. Known noise left between two runs of the
+// same build (Apple M1 Pro, Chrome, ANGLE Metal): on High, 1-2 levels on up to ~0.06% of pixels at silhouette edges;
+// on Low, in some runs, up to ~0.35% of pixels by up to 9 levels in long thin strips (along a path edge on a lawn,
+// along the foot of shop fronts), cause not found. Comparing two builds, read a difference against a determinism run
+// of each. --toggle compares within one page and has neither.
 // Exit code: 0 all identical, 1 any view differs, 2 the tool could not run.
 import puppeteer from 'puppeteer-core';
 import { spawn } from 'node:child_process';
