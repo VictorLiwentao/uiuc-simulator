@@ -5,6 +5,9 @@
 //   node tools/pixel-compare.mjs <dirA> <dirB>       serve both folders ('.' = the source, 'dist' = the build, or a
 //                                                    saved copy of an older build) and compare every view
 //   node tools/pixel-compare.mjs <dirA>              shoot one build twice: the determinism check
+//   node tools/pixel-compare.mjs <dirA> --toggle     one build, one page: each view drawn again with the render-work
+//                                                    savings switched off (sim.cpuSkips(false): src/matrices.js,
+//                                                    src/shadowkinds.js) and compared with the shot taken with them on
 //   --q low,high      qualities (default both)       --views green-st,night-quad   only these views
 //   --out <dir>       where the pictures go (default: a temporary folder); on a difference A, B and a diff map are kept
 //   --size 1100x700   viewport                         --list   print the views and exit
@@ -20,8 +23,7 @@
 // an unchanged frame to the next (coplanar surfaces tying in the depth test) are found by drawing each frame a dozen
 // times more, and left out of the comparison; the report gives their number. Known noise left: on High, two runs of
 // the same build sometimes differ by 1-2 levels on up to ~0.06% of pixels, at silhouette edges (seen on Apple M1
-// Pro, Chrome, ANGLE Metal; not on Low); same-page comparisons (one optimisation switched off and on in one page, as
-// multidraw.js allows) do not have it.
+// Pro, Chrome, ANGLE Metal; not on Low); --toggle compares within one page and does not have it.
 // Exit code: 0 all identical, 1 any view differs, 2 the tool could not run.
 import puppeteer from 'puppeteer-core';
 import { spawn } from 'node:child_process';
@@ -47,13 +49,14 @@ export const VIEWS = [
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
-const positional = argv.filter((a, i) => !a.startsWith('--') && !(i > 0 && argv[i - 1].startsWith('--') && !['--list'].includes(argv[i - 1])));
+const positional = argv.filter((a, i) => !a.startsWith('--') && !(i > 0 && argv[i - 1].startsWith('--') && !['--list', '--toggle'].includes(argv[i - 1])));
 const QS = opt('--q', 'low,high').split(',');
 const ONLY = opt('--views', '') ? opt('--views', '').split(',') : null;
 const [W, H] = opt('--size', '1100x700').split('x').map(Number);
+const TOGGLE = argv.includes('--toggle');
 const OUT = opt('--out', fs.mkdtempSync(path.join(os.tmpdir(), 'pixel-compare-')));
 if (argv.includes('--list')) { for (const v of VIEWS) console.log(v.name, JSON.stringify(v)); process.exit(0); }
-if (!positional.length) { console.error('usage: node tools/pixel-compare.mjs <dirA> [dirB] [--q low,high] [--views a,b] [--out dir]'); process.exit(2); }
+if (!positional.length) { console.error('usage: node tools/pixel-compare.mjs <dirA> [dirB | --toggle] [--q low,high] [--views a,b] [--out dir]'); process.exit(2); }
 const dirA = positional[0], dirB = positional[1] || positional[0];
 const views = VIEWS.filter(v => !ONLY || ONLY.includes(v.name));
 fs.mkdirSync(OUT, { recursive: true });
@@ -93,7 +96,7 @@ const PRELUDE = () => {
 };
 
 // in the page: one view, stepped to a settled state, read back as RGBA (bottom row first)
-async function shootView(v) {
+async function shootView(v, toggle) {
   const g = window.game, sim = window.sim, T = g.THREE;
   const ground = (x, z) => (g.terrain && g.terrain.k ? g.terrain.warp(x, z) : 0);
   const step = (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) { window.__vt += dt * 1000; sim.step(1, dt); } };
@@ -143,10 +146,19 @@ async function shootView(v) {
     g.post.render(0); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, again);
     for (let i = 0, j = 0; j < unstable.length; i += 4, j++) if (again[i] !== px[i] || again[i + 1] !== px[i + 1] || again[i + 2] !== px[i + 2]) unstable[j] = 1;
   }
+  // --toggle: the same frame once more with the savings off (then on again, drawn once so the next view starts alike)
+  let alt = null;
+  if (toggle) {
+    sim.cpuSkips(false);
+    g.renderer.shadowMap.needsUpdate = true; g.post.render(0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    alt = new Uint8Array(px.length); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, alt);
+    sim.cpuSkips(true);
+    g.renderer.shadowMap.needsUpdate = true; g.post.render(0);
+  }
   if (v.inside) await g.interiors.exit({ instant: true });
   // base64 in slices (a whole frame at once overflows String.fromCharCode)
   const b64 = (a) => { let bin = ''; for (let i = 0; i < a.length; i += 0x8000) bin += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(bin); };
-  return { w, h, b64: b64(px), unstable: b64(unstable), calls };
+  return { w, h, b64: b64(px), unstable: b64(unstable), calls, alt: alt && b64(alt) };
 }
 
 async function shoot(dir, q, tag) {
@@ -173,9 +185,10 @@ async function shoot(dir, q, tag) {
     await new Promise(r => setTimeout(r, 4000));
     await page.evaluate(() => { window.__vt = 1e6; });
     for (const v of views) {
-      const r = await page.evaluate(shootView, v);
+      const r = await page.evaluate(shootView, v, TOGGLE);
       const raw = Buffer.from(r.b64, 'base64');
-      shots[v.name] = { w: r.w, h: r.h, px: raw, unstable: Buffer.from(r.unstable, 'base64'), calls: r.calls };
+      shots[v.name] = { w: r.w, h: r.h, px: raw, unstable: Buffer.from(r.unstable, 'base64'), calls: r.calls, alt: r.alt && Buffer.from(r.alt, 'base64') };
+      if (r.alt) fs.writeFileSync(path.join(OUT, `${q}-${v.name}-off.png`), png(r.w, r.h, shots[v.name].alt));
       fs.writeFileSync(path.join(OUT, `${q}-${v.name}-${tag}.png`), png(r.w, r.h, raw));
     }
   } finally { await browser.close(); srv.kill(); }
@@ -219,13 +232,14 @@ let differ = 0;
 try {
   for (const q of QS) {
     const A = await shoot(dirA, q, 'A');
-    const B = await shoot(dirB, q, 'B');
+    // --toggle: B is each view's own second drawing with the savings off (the calls are the same frame's)
+    const B = TOGGLE ? { errors: [], shots: Object.fromEntries(Object.entries(A.shots).map(([k, a]) => [k, { ...a, px: a.alt }])) } : await shoot(dirB, q, 'B');
     for (const e of [...A.errors.map(e => 'A: ' + e), ...B.errors.map(e => 'B: ' + e)]) console.log(`  [${q}] page error ${e}`);
     for (const v of views) {
       const a = A.shots[v.name], b = B.shots[v.name], r = compare(a, b);
       const calls = `draw calls ${a.calls} -> ${b.calls}`, un = r.u ? `; ${r.u} unstable pixels left out, ${r.uDiff} of them differ` : '';
       if (r.size) { differ++; console.log(`${q.padEnd(5)} ${v.name.padEnd(14)} DIFFERENT SIZE`); continue; }
-      if (!r.n) { console.log(`${q.padEnd(5)} ${v.name.padEnd(14)} identical  (${calls}${un})`); fs.rmSync(path.join(OUT, `${q}-${v.name}-B.png`)); continue; }
+      if (!r.n) { console.log(`${q.padEnd(5)} ${v.name.padEnd(14)} identical  (${calls}${un})`); fs.rmSync(path.join(OUT, `${q}-${v.name}-${TOGGLE ? 'off' : 'B'}.png`), { force: true }); continue; }
       differ++;
       fs.writeFileSync(path.join(OUT, `${q}-${v.name}-diff.png`), png(a.w, a.h, r.map));
       console.log(`${q.padEnd(5)} ${v.name.padEnd(14)} ${r.n} pixels differ (${(100 * r.n / (a.w * a.h)).toFixed(3)}%), max channel difference ${r.max}, within x ${r.box[0]}-${r.box[2]}, y ${r.box[1]}-${r.box[3]}  (${calls}${un})`);
