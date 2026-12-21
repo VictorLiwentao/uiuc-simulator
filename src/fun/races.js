@@ -439,7 +439,7 @@ export class Races {
     if (rankOf(medal) > rankOf(oldMedal)) { pts += MEDAL_PTS[medal] - (oldMedal ? MEDAL_PTS[oldMedal] : 0); R.medal = medal; }
     fun.save();
     this.stop();
-    this.send(c, r, t);
+    const week = this.send(c, r, t);   // (a promise of where it placed this week, or null)
     const P = g.player.pos;
     if (medal === 'gold') fun.fx.confetti(P.x, P.y + 2, P.z, 160); else if (medal) fun.fx.burst('confetti', P.x, P.y + 2, P.z, 60, { speed: 5, up: 1 });
     fun.sfx.fanfare(medal || 'none');
@@ -473,15 +473,19 @@ export class Races {
       btn.onclick = (e) => { e.stopPropagation(); share(btn); };
       setTimeout(() => { if (card.el.isConnected) addEventListener('keydown', keyC, true); }, 250);   // (as the card's own keys: not a key held over the line)
     }
+    if (g.compete) g.compete.finishCard(card, c, week);   // this week's board (src/compete): where the run placed
     setTimeout(() => fun.award(pts, medal ? medal[0].toUpperCase() + medal.slice(1) + ' medal' : 'Race finished'), 600);
   }
-  // the finished run goes to the ghost server for other players to race (only from copies that report: api.js)
+  // the finished run goes to the ghost server for other players to race, and onto this week's board (only from copies
+  // that report: api.js). src/compete sends it with the player's name for the board and returns where it placed
   send(c, r, t) {
-    if (!REPORT) return;
+    if (!REPORT) return null;
+    try { if (this.g.compete) return this.g.compete.postRun(c, r, t); } catch { /* the plain post below */ }
     try {
       const S = this.g.stats, id = (S && S.id) || localStorage.getItem('uiuc.sid');
       if (id) fetch(`${API}/ghost/${c.id}`, { method: 'POST', body: JSON.stringify({ id, mode: r.mode, t, rec: r.rec }) }).catch(() => {});
     } catch { /* never in the way of a race */ }
+    return null;
   }
   drawRings(dt) {
     const r = this.run, c = r.c, o = this.o, col = this.col, t = this.fun.t, R1 = MODES[r.mode].R;

@@ -54,6 +54,7 @@ body.splash-up #hud #prompt, body.splash-up #travel .coach { visibility: hidden;
 .sw { width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgba(244,234,216,0.35); }
 .sw.on { outline: 2px solid var(--gold); outline-offset: 2px; }
 .custom .ctabs { margin: 14px 0 6px; }
+.custom .cname-note { font: 500 13px/1.3 var(--ui); opacity: 0.66; margin: -4px 0 4px; text-align: right; }
 .custom .cpage { min-height: 15em; }
 .custom .cpage .row { align-items: flex-start; }
 .custom .cpage .row .opts { max-width: 78%; }
@@ -437,6 +438,7 @@ export class HUD {
     // three short pages instead of one long list, so it fits beside the character (and on a phone)
     const m = this.modal(`<h2>Dress for class</h2><div class="rule"></div>
       <div class="row">Name <input id="c-name" maxlength="18" autocomplete="off" spellcheck="false" value="${escapeHTML(g.mp.name)}"></div>
+      <div class="cname-note">Other players see it, and so do the weekly race boards (Hall Cup tab)</div>
       <div class="row ctabs"><div class="opts tabs"><button class="chip on" data-p="look">Look</button><button class="chip" data-p="clothes">Clothes</button><button class="chip" data-p="extras">Extras</button></div><button class="chip" id="c-shuffle" title="A random outfit">Shuffle</button></div>
       <div class="cpage" data-p="look">
         <div class="row">Skin ${sw('skin')}</div>
@@ -477,6 +479,7 @@ export class HUD {
     const tile = (cls, c, r) => (a, i) => `<button class="${cls}" data-id="${a.id}" data-sex="${a.sex}" aria-label="${escapeHTML(a.name)}" title="${escapeHTML(a.name)}" style="background-position:${(i % c) / (c - 1) * 100}% ${Math.floor(i / c) / Math.max(1, r - 1) * 100}%"></button>`;
     const m = this.modal(`<h2>Who are you today?</h2><div class="rule"></div>
       <div class="row">Name <input id="c-name" maxlength="18" autocomplete="off" spellcheck="false" value="${escapeHTML(g.mp.name)}"></div>
+      <div class="cname-note">Other players see it, and so do the weekly race boards (Hall Cup tab)</div>
       <div class="row ctabs"><div class="opts tabs"><button class="chip on" data-p="face">Face</button><button class="chip" data-p="clothes">Clothes</button></div><button class="chip" id="c-shuffle">Shuffle</button></div>
       <div class="cpage" data-p="face">
         <div class="sexes"><button class="chip on" data-f="">All</button><button class="chip" data-f="f">Women</button><button class="chip" data-f="m">Men</button></div>

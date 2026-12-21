@@ -79,6 +79,7 @@ export class Tabs {
     root.innerHTML = `<h2 class="gm-h">Games</h2><div class="gm-sub">Ring races by board, suit and bike, the Altgeld chimes and Quad disc golf. Records save on this device.</div>
       ${[['board', 'Hoverboard ring races'], ['suit', 'Illini Suit races'], ['bike', 'Bike races']].map(([m, h]) => `<div class="gm-card" style="margin-bottom:16px"><h3>${h}</h3><div class="fg-races">${COURSES.filter(c => modeOf(c) === m).map(c => { const R = S.races[c.id] || {}; return `<div class="fg-race"><h4>${c.name} <span style="opacity:.6;font-size:.75em">${'●'.repeat(c.diff)}${'○'.repeat(3 - c.diff)}</span></h4><p>${c.blurb}</p>
         <div class="rw"><span>Best</span><b>${R.best ? fmtTime(R.best) : '–'}</b></div><div class="rw"><span>Medal</span><span>${medal(R.medal)}</span></div><div class="rw"><span>Gold / silver / bronze</span><span>${c.medals.map(m => Math.round(m) + 's').join(' / ')}</span></div>
+        ${this.g.compete ? this.g.compete.raceRow(c) : ''}
         <div style="margin-top:10px"><button class="gm-btn" data-go="${c.pad[0]},${c.pad[1]}" data-n="${c.name}">Go to the start pad</button></div></div>`; }).join('')}</div></div>`).join('')}
       <div class="gm-cols"><div class="gm-card"><h3>Chime Hero · the Altgeld Songbook</h3><div class="gm-note" style="margin-bottom:8px">Climb the Altgeld tower (or use the songbook stand by its door) and open the Songbook. ${isTouch ? 'Tap the lanes.' : 'Bells are 1–0, Q W R T Y.'}</div>
         ${SONGS.map(s => { const r = S.songs[s.id] || {}; return `<div class="fg-song"><span class="g">${r.grade || '·'}</span><span style="flex:1">${s.name}</span><span style="opacity:.7">${r.best ? r.best.toLocaleString() : ''}</span></div>`; }).join('')}
@@ -89,6 +90,7 @@ export class Tabs {
         <div style="margin-top:12px"><button class="gm-btn" data-go="${HOLES[0].tee[0] + 2},${HOLES[0].tee[1] - 3}" data-n="Main Quad">Go to Hole 1</button></div>
         ${S.stats.bikeBest ? `<div class="gm-note" style="margin-top:14px">Coach Bea's bike trial best: <b>${S.stats.bikeBest.toFixed(2)} s</b></div>` : ''}</div></div>`;
     root.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const [x, z] = b.dataset.go.split(',').map(Number); this.go(x, z + 3, b.dataset.n); });
+    root.querySelectorAll('[data-wk]').forEach(b => b.onclick = () => this.g.compete.openBoard(b.dataset.wk));   // this week's board (src/compete)
   }
   // ------------------------------------------------------------------ map icons
   icons() {
