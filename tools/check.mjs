@@ -1,7 +1,7 @@
 // Headless boot check: serve dist/, open the game, start playing, fail on any console error or GL error. Then build
 // every landmark still to come (they stream in after the title) and check each draws only where
-// src/landmarks/areas.js says (the game builds the ones near you first from it). While playing, every object's matrices
-// are audited against what stock three.js would compute (src/matrices.js skips the work for what did not move).
+// src/landmarks/areas.js says (the game builds the ones near you first from it). Meanwhile every object's matrices are
+// audited against what stock three.js would compute (src/matrices.js skips the work for what did not move).
 // Usage: node tools/check.mjs [dir=dist]
 import puppeteer from 'puppeteer-core';
 import { spawn } from 'node:child_process';
@@ -49,9 +49,6 @@ try {
   await new Promise(r => setTimeout(r, 2500)); await scan(page, 'title');   // (once the title menu has faded in)
   // the title menu's primary button (Walk the Quad / Continue); the old #menu stays in the DOM, hidden
   await page.click('#tmenu .tm-primary').catch(() => page.click('#btn-play')).catch(() => errors.push('no Play button'));
-  // from here on every scene update is checked against stock three.js matrices (src/matrices.js); each wrong one is
-  // logged as an error, which fails the check
-  await page.evaluate(() => window.sim && window.sim.matrixAudit(true));
   for (const t of [1000, 3000]) { await new Promise(r => setTimeout(r, t)); await scan(page, `playing, ${t === 1000 ? 1 : 4} s`); }
   await page.setViewport({ width: 390, height: 844 }); await new Promise(r => setTimeout(r, 800)); await scan(page, 'playing, phone size');
   await page.setViewport({ width: 1280, height: 720 });
@@ -59,13 +56,18 @@ try {
   if (gl !== 0) errors.push('GL error ' + gl);
   const state = await page.evaluate(() => window.game && window.game.state);
   if (state !== 'play') errors.push('state after Play is ' + state);
+  // from here on every scene update is checked against stock three.js matrices (src/matrices.js; it slows each frame,
+  // so only after the screens above): each object found wrong is logged as an error, which fails the check
+  await page.evaluate(() => window.sim.matrixAudit(true));
   // the rest of the landmarks, as they would stream in; then where each draws
   const left = await page.evaluate(async () => { const L = window.game.landmarks, n = L.left(); await L.buildAll(); return n; });
   if (!left) errors.push('every landmark was built before the title (nothing streamed in after it)');
   for (const pr of compareAreas(await page.evaluate(measureAreas), AREAS)) errors.push(pr);
-  const audit = await page.evaluate(() => window.sim && window.sim.matrixAudit());
+  await new Promise(r => setTimeout(r, 1000));   // (a few frames of play with everything built)
+  const audit = await page.evaluate(() => window.sim.matrixAudit());
   if (!audit || !audit.updates) errors.push('the matrix audit did not run');
-  await page.evaluate(() => window.sim && window.sim.matrixAudit(false));
+  else console.log(`matrix audit: ${audit.updates} scene updates, ${audit.objects} objects checked, ${audit.wrong.length} wrong`);
+  await page.evaluate(() => window.sim.matrixAudit(false));
   const sl = await page.evaluate(() => window.game.buildings.standIns.size);
   if (sl) errors.push(`${sl} stand-in(s) still standing after every landmark was built`);
 } catch (e) { errors.push(String(e)); }
