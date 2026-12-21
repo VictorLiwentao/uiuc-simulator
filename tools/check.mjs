@@ -46,7 +46,7 @@ try {
   const loadErr = await page.evaluate(() => { const e = document.querySelector('#loaderr:not(.hidden)'); return e && e.textContent; });
   if (loadErr) errors.push('loading screen error: ' + loadErr);
   await new Promise(r => setTimeout(r, 2500)); await scan(page, 'title');   // (once the title menu has faded in)
-  // the title menu's primary button (Walk the Quad / Continue); the old #menu stays in the DOM, hidden
+  // the title menu's primary button (Play / Continue); the old #menu stays in the DOM, hidden
   await page.click('#tmenu .tm-primary').catch(() => page.click('#btn-play')).catch(() => errors.push('no Play button'));
   for (const t of [1000, 3000]) { await new Promise(r => setTimeout(r, t)); await scan(page, `playing, ${t === 1000 ? 1 : 4} s`); }
   await page.setViewport({ width: 390, height: 844 }); await new Promise(r => setTimeout(r, 800)); await scan(page, 'playing, phone size');

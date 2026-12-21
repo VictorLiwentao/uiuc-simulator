@@ -9,7 +9,7 @@ import { Collision } from './collision.js';
 import { Input } from './input.js';
 import { Player } from './player.js';
 import { CameraRig } from './camera.js';
-import { initialQuality, AutoScaler, PRESETS } from './quality.js';
+import { initialQuality, AutoScaler, PRESETS, phoneRules } from './quality.js';
 import { setPeopleQuality, peopleIndex } from './avatars.js';
 import { SPAWN, isTouch, params, proj, unproj } from './config.js';
 import { bakeRoofMap } from './roofmap.js';
@@ -57,6 +57,7 @@ import { SkyStreak } from './skystreak.js';
 import { Streaming } from './streaming.js';
 import { markBoot } from './stats.js';
 import { startWebAnalytics } from './webanalytics.js';
+import { nextFrame } from './frame.js';
 markBoot();   // (as early as possible: the play stats count page opens that never finish loading)
 startWebAnalytics();   // (the same: Cloudflare counts a visit even if it ends before the game is ready)
 
@@ -65,7 +66,7 @@ const TERRAIN = !params.has('flat');
 if (TERRAIN) installTerrainShaders();
 
 const setLoad = (f, m) => window.__setLoad && window.__setLoad(f, m);
-const yieldFrame = () => new Promise(r => requestAnimationFrame(() => r()));
+const yieldFrame = nextFrame;   // (the next frame; at once in a background tab, so loading goes on there: frame.js)
 
 // Let a vertex array go once it is on the GPU. Dropping the reference alone leaves the bytes to the next full garbage
 // collection, which the browser may put off for minutes: ~1 GB of boot leftovers sat in memory after loading, and a
@@ -197,7 +198,7 @@ async function boot() {
   let crashed = null;
   try { crashed = JSON.parse(sessionStorage.getItem('uiuc.live') || 'null'); sessionStorage.removeItem('uiuc.live'); } catch (e) { crashed = null; }
   if (crashed && !(Date.now() - crashed.t < 20 * 60e3)) crashed = null;
-  if (crashed && isTouch && !localStorage.getItem('uiuc.lowmem')) { localStorage.setItem('uiuc.lowmem', '1'); crashed.lighter = true; }
+  if (crashed && phoneRules() && !localStorage.getItem('uiuc.lowmem')) { localStorage.setItem('uiuc.lowmem', '1'); crashed.lighter = true; }   // (not a touch-screen laptop: quality.js)
   addEventListener('pagehide', () => { try { sessionStorage.removeItem('uiuc.live'); } catch (e) { /* private mode */ } });
   const canvas = document.getElementById('gl');
   const quality = initialQuality();
@@ -522,6 +523,7 @@ async function boot() {
   if (params.has('snap')) await loadTextures(renderer, true); else loadTextures(renderer, false, undefined, isTouch && quality.key === 'low' ? 256 : 0);
   step(1 / 60);
   window.__ready = true;
+  if (window.__tabTitle) window.__tabTitle('ready');   // (a tab in the background says so in its title: index.html)
   hud.showMenu(); title.show();
   if (params.has('play')) hud.startPlay();
   else if (crashed && !params.has('pos') && !params.has('snap')) {

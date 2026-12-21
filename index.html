@@ -30,6 +30,23 @@
 <link rel="icon" type="image/png" sizes="192x192" href="./pwa/icon-192.png">   <!-- (the Home Screen icon: pwa/icon.svg) -->
 <title>UIUC Simulator: an unofficial walk through Urbana-Champaign</title>
 <meta name="description" content="Walk the University of Illinois Urbana-Champaign campus at 1:1 scale in your browser, in Champaign's live time and weather. Unofficial, built from OpenStreetMap.">
+<!-- link previews (Discord, GroupMe, Slack, iMessage, X...): og-image.jpg is the Main Quad at golden hour from the game,
+     1200x630, with the title in the game's own type (tools/build.mjs copies it and checks every picture named here) -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="UIUC Simulator">
+<meta property="og:title" content="UIUC Simulator: an unofficial walk through Urbana-Champaign">
+<meta property="og:description" content="Walk the University of Illinois Urbana-Champaign campus at 1:1 scale in your browser, in Champaign's live time and weather. Unofficial, built from OpenStreetMap.">
+<meta property="og:url" content="https://illinoissimulator.com/">
+<meta property="og:image" content="https://illinoissimulator.com/og-image.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Main Quad at golden hour in UIUC Simulator, under the game's title">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="UIUC Simulator: an unofficial walk through Urbana-Champaign">
+<meta name="twitter:description" content="Walk the University of Illinois Urbana-Champaign campus at 1:1 scale in your browser, in Champaign's live time and weather.">
+<meta name="twitter:image" content="https://illinoissimulator.com/og-image.jpg">
+<meta name="twitter:image:alt" content="The Main Quad at golden hour in UIUC Simulator, under the game's title">
 <style>
   :root {
     --ink: #f4ead8; --navy: #0d1a30; --navy2: rgba(13, 26, 48, 0.78); --gold: #c9a35c; --orange: #ff5f05;
@@ -225,8 +242,22 @@
 <script>
   // Paints before any module loads; errors land on the curtain instead of a stuck bar.
   window.__boot = { t0: performance.now() };
+  // The tab's title while the game loads in a background tab: how far it has got, then that it is ready to play (or
+  // that loading stopped). In front it is always the page's own title (search engines and link previews read that
+  // one), and once the player has seen the game it stays so. main.js says 'ready'.
+  (function () {
+    var own = document.title, pc = 0, st = 'load';
+    function show() {
+      if (!document.hidden) { if (st === 'ready' || st === 'fail') st = 'seen'; if (document.title !== own) document.title = own; return; }
+      var t = st === 'load' ? 'Loading ' + pc + '% · UIUC Simulator' : st === 'ready' ? 'Ready to play · UIUC Simulator' : st === 'fail' ? 'Loading stopped · UIUC Simulator' : own;
+      if (document.title !== t) document.title = t;
+    }
+    window.__tabTitle = function (state, pct) { if (state && st !== 'seen') st = state; if (pct != null) pc = pct; show(); };
+    document.addEventListener('visibilitychange', show); show();
+  })();
   window.__setLoad = function (frac, msg) {
     var pc = Math.round(Math.max(0, Math.min(1, frac)) * 100);
+    window.__loadFrac = frac; window.__tabTitle(null, pc);
     var f = document.getElementById('loadfill'); if (f) f.style.width = pc + '%';
     var n = document.getElementById('loadpct'); if (n) n.textContent = pc + '%';
     if (msg) { var m = document.getElementById('loadmsg'); if (m) m.textContent = msg.replace(/\s*\d+%$/, ''); }
@@ -293,10 +324,12 @@
     var e = document.getElementById('loaderr'); if (!e) return;
     e.classList.remove('hidden'); e.textContent = msg; var cu = document.getElementById('curtain'); if (cu) cu.classList.add('failed');
     var m = document.getElementById('loadmsg'); if (m) m.textContent = 'Something went wrong';
+    window.__tabTitle('fail');
   };
   window.addEventListener('error', function (ev) { if (!window.__ready) window.__fail('Error: ' + (ev.message || ev)); });
   window.addEventListener('unhandledrejection', function (ev) { if (!window.__ready) window.__fail('Error: ' + (ev.reason && ev.reason.message || ev.reason)); });
-  setTimeout(function () { if (!window.__ready && !document.querySelector('#loaderr:not(.hidden)')) window.__setLoad(0.96, 'Still building the campus… (slower devices take a little longer)'); }, 12000);
+  // (a message only: the bar stays where loading has got to)
+  setTimeout(function () { if (!window.__ready && !document.querySelector('#loaderr:not(.hidden)')) window.__setLoad(window.__loadFrac || 0, 'Still building the campus… (slower devices take a little longer)'); }, 12000);
   (function () {
     var c = document.createElement('canvas');
     if (!c.getContext('webgl2')) window.__fail('This browser does not support WebGL 2, which the campus needs. Try a recent Chrome, Safari, Edge or Firefox.');

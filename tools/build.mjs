@@ -59,6 +59,13 @@ let html = fs.readFileSync('index.html', 'utf8');
 html = html.replace(/<script type="importmap">[\s\S]*?<\/script>\n?/, '');
 html = html.replace('<script type="module" src="./src/main.js"></script>', `<script>window.__PACK = './${packDir}/'; window.__TEX = './${texDir}/'; window.__ITEX = './${itexDir}/'; window.__PEOPLE = './${pplDir}/';</script>\n<script type="module">${bootRetry(path.relative(out, entry))}</script>`);
 fs.writeFileSync(`${out}/index.html`, html);
+// The link-preview picture (index.html's og:image and twitter:image: what a link pasted into Discord, GroupMe, Slack or
+// iMessage shows), as it is; every picture the page names must be in the build at that path.
+fs.copyFileSync('og-image.jpg', `${out}/og-image.jpg`);
+for (const [, u] of html.matchAll(/<meta (?:property|name)="(?:og:image|twitter:image)" content="([^"]+)"/g)) {
+  const f = decodeURIComponent(new URL(u).pathname).slice(1);
+  if (!f || !fs.existsSync(`${out}/${f}`)) { console.error('index.html names a link-preview picture the build does not have:', u); process.exit(1); }
+}
 fs.writeFileSync(`${out}/.nojekyll`, '');
 // Cache headers for hosts that read _headers (Netlify, Cloudflare Pages). GitHub Pages ignores this file.
 fs.writeFileSync(`${out}/_headers`, `/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n/data/*\n  Cache-Control: public, max-age=31536000, immutable\n/index.html\n  Cache-Control: no-cache\n/sw.js\n  Cache-Control: no-cache\n`);
