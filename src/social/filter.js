@@ -126,6 +126,10 @@ export function check(raw) {
   return { ok: true, text: out, masked: true };
 }
 export function okName(n) { const r = check(n); return r.ok && !r.masked; }
+// a player name as typed: no control characters or angle brackets, trimmed, at most NAME_MAX characters (then okName).
+// The game (multiplayer.js) and the stats server's weekly race boards (workers/stats/src/boards.js) both use these.
+export const NAME_MAX = 18;
+export function cleanName(s) { return String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, NAME_MAX); }
 // what the sender sees when a message is held back
 export const WHY = {
   contact: "Not sent: links, handles, emails, phone numbers and addresses aren't allowed in chat.",

@@ -53,6 +53,7 @@ import { Share, linkedSpot } from './share.js';
 import { Install } from './install.js';
 import { Sill } from './sill.js';
 import { Progress } from './progress.js';
+import { Compete } from './compete/index.js';
 import { SkyStreak } from './skystreak.js';
 import { Streaming } from './streaming.js';
 import { markBoot } from './stats.js';
@@ -377,6 +378,7 @@ async function boot() {
   const sill = game.sill = new Sill(game);                  // your squirrel feeder, and who visited while you were away
   const progress = game.progress = new Progress(game);      // credit hours, semesters and what they unlock
   const streak = game.streak = new SkyStreak(game);         // Sky Streak combos in the Illini Suit
+  const compete = game.compete = new Compete(game);         // weekly race boards and the Hall Cup
   // the landmarks not built yet: behind the title, during play, and wherever you arrive (streaming.js)
   const streaming = game.streaming = new Streaming(game, { landmarks, weldPool, takeTrees, standIns: buildings.standIns, countOwners,
     releaseLandmarkArrays, releaseCanvasTextures, shrinkLandmarkCanvases, hiddenIds, PACK, home: start });
@@ -452,6 +454,7 @@ async function boot() {
     fun.update(dt);
     passport.update(dt); share.update(dt); guide.update(dt);
     install.update(dt); sill.update(dt); progress.update(dt); streak.update(dt);
+    compete.update(dt);
     social.update(dt);
     travel.update(dt);
     music.update(dt);

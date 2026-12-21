@@ -14,5 +14,7 @@ export class FakeStorage {
     if (Array.isArray(k)) { let n = 0; for (const x of k) if (this.m.delete(x)) n++; return n; }
     return this.m.delete(k);
   }
-  async list({ prefix = '' } = {}) { return new Map([...this.m].filter(([k]) => k.startsWith(prefix)).sort((a, b) => a[0] < b[0] ? -1 : 1).map(([k, v]) => [k, structuredClone(v)])); }
+  async list({ prefix = '', limit = Infinity, startAfter } = {}) {
+    return new Map([...this.m].filter(([k]) => k.startsWith(prefix) && (startAfter === undefined || k > startAfter)).sort((a, b) => a[0] < b[0] ? -1 : 1).slice(0, limit).map(([k, v]) => [k, structuredClone(v)]));
+  }
 }
