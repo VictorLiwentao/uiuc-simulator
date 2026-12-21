@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { U } from './env.js';
 import { params, isTouch } from './config.js';
 import { BY as SHOP, buildHat } from './fun/shop.js';
-import { okName } from './social/filter.js';
+import { okName, cleanName } from './social/filter.js';
 import { Character, buildBike, buildBoard, poseBoard, resetBoardPose, animateBoard, makeGlowDisc, loadLook, waveArm, Leaner, poseRider } from './player.js';
 import { cleanLook, fitHat } from './people.js';
 import { importRetry } from './net.js';
@@ -37,7 +37,7 @@ const ADJ = ['Sleepy', 'Orange', 'Quiet', 'Brave', 'Lucky', 'Late', 'Curious', '
 const NOUN = ['Squirrel', 'Owl', 'Scholar', 'Engineer', 'Freshman', 'Bean', 'Cardinal', 'Senior', 'Walker', 'Biker', 'Reader', 'Maple', 'Chime', 'Illini'];
 
 export function randomName() { return ADJ[Math.random() * ADJ.length | 0] + ' ' + NOUN[Math.random() * NOUN.length | 0]; }
-export function cleanName(s) { return String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 18); }
+export { cleanName };   // (the name rules live with the filter: social/filter.js)
 export const escapeHTML = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 function nameTag(text) {

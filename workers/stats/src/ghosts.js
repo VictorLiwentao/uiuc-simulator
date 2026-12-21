@@ -8,7 +8,10 @@
 // game's own race table by tools/export-courses.mjs), a time no quicker than the floor below, a recording whose length
 // matches that time, no step faster than the race's vehicle can go, starting on the pad, through every ring in order
 // and ending at the finish. Each browser id may post once every 10 s and 60 times a day.
+// Every run kept here also goes on its course's weekly board (boards.js); POST /board/<course> is the same post, answered
+// with where the run places this week, and may carry the player's name for the board.
 import DATA from './courses.json' with { type: 'json' };
+import { enterRun, hashId, boardName } from './boards.js';
 
 const COURSES = DATA.courses;
 export const RULES = {
@@ -107,8 +110,10 @@ async function readCapped(req, max) {
 
 export async function ghosts(ctx, req, url) {
   const S = ctx.storage, now = Date.now();
-  const m = url.pathname.match(/^\/ghost\/([a-z0-9-]{1,24})\/?$/), id = m && m[1], c = id && Object.hasOwn(COURSES, id) ? COURSES[id] : null;
+  const m = url.pathname.match(/^\/(ghost|board)\/([a-z0-9-]{1,24})\/?$/), id = m && m[2], c = id && Object.hasOwn(COURSES, id) ? COURSES[id] : null;
   if (!c) return json({ error: 'no such course' }, 404);
+  const board = m[1] === 'board';   // (POST /board/<course>: the answer says where the run places this week)
+  if (board && req.method !== 'POST') return json({ error: 'POST' }, 405);
   const IK = 'c:' + id, RK = (k) => `r:${id}:${k}`;
 
   if (req.method === 'GET') {
@@ -125,6 +130,7 @@ export async function ghosts(ctx, req, url) {
   if (text == null) return json({ error: 'too big' }, 413);
   let o; try { o = JSON.parse(text); } catch { return json({ error: 'not JSON' }, 400); }
   if (!o || !validId(o.id)) return json({ error: 'bad id' }, 400);
+  const h = await hashId(o.id, 'board');   // (before any storage call: the rest runs as one step)
 
   // rate limit per browser id (every attempt counts, so it can't be used to probe the checks)
   const LK = 'l:' + o.id, L = (await S.get(LK)) || { last: 0, day: '', n: 0 }, d = day(now);
@@ -152,5 +158,7 @@ export async function ghosts(ctx, req, url) {
   const keep = new Set([next.best.k, next.today.k, ...next.recent.map(r => r.k)]);
   const gone = [...before].filter(x => !keep.has(x)).map(RK);
   if (gone.length) await S.delete(gone);
-  return json({ ok: true, best, today });
+  // and onto this week's board
+  const week = await enterRun(S, id, h, boardName(o.n), t, now);
+  return json(board ? { ok: true, best, today, week } : { ok: true, best, today });
 }

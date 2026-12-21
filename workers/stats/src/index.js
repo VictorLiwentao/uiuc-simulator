@@ -7,6 +7,8 @@
 //   GET  /stats                        JSON counts (the game reads this: keep its shape)
 //   GET  /funnel                       JSON play-stat counts: today, the last 7 days, all time
 //   GET  /                             a small stats page (?r=today | week | all)
+//   /ghost/..., /board...              race ghosts and the weekly race boards: ghosts.js, boards.js (instance "ghosts")
+//   /cup...                            the Hall Cup: cup.js (instance "cup")
 // What is stored, and nothing else: u:<id> (when a random per-browser id was first seen), the counters total, plays,
 // peak, since and d:<day>, and for play stats f:<day>:<key> and f:all:<key> (how many page loads sent that key) and
 // f:since. A key counts only if it is in KEYS below, once per page load. Where a page load came from counts with its
@@ -16,6 +18,8 @@
 // cookies, positions or free text.
 // Bodies are plain text so browsers send them without a CORS preflight.
 import { ghosts } from './ghosts.js';
+import { boards } from './boards.js';
+import { cup } from './cup.js';
 
 const ORIGINS = ['https://illinoissimulator.com', 'https://www.illinoissimulator.com', 'https://victorliwentao.github.io'];
 const ONLINE_MS = 70_000;
@@ -29,15 +33,17 @@ function cors(req) {
 export default {
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors(req) });
-    // race ghosts live in their own instance of the same class (workers/stats/src/ghosts.js), apart from the counts
-    const ghost = new URL(req.url).pathname.startsWith('/ghost');
-    const stub = env.STATS.get(env.STATS.idFromName(ghost ? 'ghosts' : 'global'));
+    // race ghosts and boards, and the Hall Cup, live in instances of their own of the same class, apart from the counts
+    const stub = env.STATS.get(env.STATS.idFromName(instanceFor(new URL(req.url).pathname)));
     const res = await stub.fetch(withGeo(req));
     const h = new Headers(res.headers);
     for (const [k, v] of Object.entries(cors(req))) h.set(k, v);
     return new Response(res.body, { status: res.status, headers: h });
   },
 };
+
+// which Durable Object instance (by name) answers a path
+export const instanceFor = (p) => (/^\/(ghost|board)(\/|$)/.test(p) ? 'ghosts' : /^\/cup(\/|$)/.test(p) ? 'cup' : 'global');
 
 // ------------------------------------------------------------------ where a visit comes from
 // Cloudflare puts the visitor's country (ISO code; T1 = Tor) and, in the US, the state code on every request as req.cf.
@@ -126,6 +132,7 @@ export class Stats {
     this.sess = new Map();   // page-load id -> { id, t, k: Set of keys counted } (memory only)
     this.rate = new Map();   // id -> { t0, n } POST /e requests in the current window (memory only)
     this.swept = 0;
+    this.cupMem = {};        // the Hall Cup's per-browser request counts (memory only)
   }
   prune(now) { for (const [id, t] of this.seen) if (now - t > ONLINE_MS) this.seen.delete(id); }
   sweep(now) {
@@ -184,7 +191,9 @@ export class Stats {
 
   async fetch(req) {
     const url = new URL(req.url), now = Date.now();
-    if (url.pathname.startsWith('/ghost')) return ghosts(this.ctx, req, url);
+    if (url.pathname.startsWith('/ghost') || /^\/board\/./.test(url.pathname)) return ghosts(this.ctx, req, url);
+    if (/^\/board\/?$/.test(url.pathname)) return boards(this.ctx, req);
+    if (/^\/cup(\/|$)/.test(url.pathname)) return cup(this.ctx, req, url, this.cupMem);
     this.prune(now);
     if (req.method === 'POST' && url.pathname === '/hello') {
       const id = await readId(req); if (!validId(id)) return json({ error: 'bad id' }, 400);
