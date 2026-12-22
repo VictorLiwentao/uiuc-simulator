@@ -673,8 +673,8 @@ export function storefrontAprons(world) {
   }
   const onStreet = (x, z) => {
     const l = cells.get(Math.floor(x / G) * 65536 + Math.floor(z / G)); if (!l) return false;
-    for (const si of l) {
-      const [x1, z1, x2, z2, hw] = segs[si], sx = x2 - x1, sz = z2 - z1, l2 = sx * sx + sz * sz || 1e-9;
+    for (let i = 0; i < l.length; i++) {
+      const sg = segs[l[i]], x1 = sg[0], z1 = sg[1], hw = sg[4], sx = sg[2] - x1, sz = sg[3] - z1, l2 = sx * sx + sz * sz || 1e-9;
       let t = ((x - x1) * sx + (z - z1) * sz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
       if (Math.hypot(x1 + sx * t - x, z1 + sz * t - z) < hw) return true;
     }
@@ -973,9 +973,10 @@ function buildRoads(world, scene, TR) {
     }
   });
   const kerbCut = (ri) => (x, z) => {
-    for (const [sx, sz, ex, ez, shw, rj] of kgrid.get(Math.floor(x / KC) * 65536 + Math.floor(z / KC)) || []) {
-      const r = shw - 0.3; if (rj === ri || r <= 0) continue;
-      const dx = ex - sx, dz = ez - sz, l2 = dx * dx + dz * dz || 1e-9, t = Math.max(0, Math.min(1, ((x - sx) * dx + (z - sz) * dz) / l2));
+    const l = kgrid.get(Math.floor(x / KC) * 65536 + Math.floor(z / KC));
+    if (l) for (let i = 0; i < l.length; i++) {
+      const sg = l[i], r = sg[4] - 0.3; if (sg[5] === ri || r <= 0) continue;
+      const sx = sg[0], sz = sg[1], dx = sg[2] - sx, dz = sg[3] - sz, l2 = dx * dx + dz * dz || 1e-9, t = Math.max(0, Math.min(1, ((x - sx) * dx + (z - sz) * dz) / l2));
       const qx = x - sx - dx * t, qz = z - sz - dz * t; if (qx * qx + qz * qz < r * r) return true;
     }
     return false;
@@ -1008,9 +1009,12 @@ function buildRoads(world, scene, TR) {
     }
   }
   // is (x, z) on a carriageway; and if so, which: its street segment
+  // (asked every 0.2 m along the paths, so the cell asked last is kept at hand)
+  let ck, cl;
   const onCarriage = (x, z, seg = false) => {
-    for (const sg of cgrid.get(Math.floor(x / CG) * 65536 + Math.floor(z / CG)) || []) {
-      const [sx, sz, ex, ez, r] = sg, dx = ex - sx, dz = ez - sz, l2 = dx * dx + dz * dz || 1e-9, t = Math.max(0, Math.min(1, ((x - sx) * dx + (z - sz) * dz) / l2));
+    const k = Math.floor(x / CG) * 65536 + Math.floor(z / CG); if (k !== ck) { ck = k; cl = cgrid.get(k); }
+    if (cl) for (let i = 0; i < cl.length; i++) {
+      const sg = cl[i], sx = sg[0], sz = sg[1], r = sg[4], dx = sg[2] - sx, dz = sg[3] - sz, l2 = dx * dx + dz * dz || 1e-9, t = Math.max(0, Math.min(1, ((x - sx) * dx + (z - sz) * dz) / l2));
       const qx = x - sx - dx * t, qz = z - sz - dz * t; if (qx * qx + qz * qz < r * r) return seg ? sg : true;
     }
     return seg ? null : false;
@@ -1018,9 +1022,11 @@ function buildRoads(world, scene, TR) {
   const onCarriageway = (x, z) => onCarriage(x, z);
   // inside a street's kerbs (cls 0-1), 0.25 m in from the kerb face: a service drive's asphalt stops there, so its paler
   // surface does not lie over the street's intersection as a patch (it still covers the kerb at its mouth)
+  let sk, sl;
   const onStreet = (x, z) => {
-    for (const [sx, sz, ex, ez, shw] of sgrid.get(Math.floor(x / SC) * 65536 + Math.floor(z / SC)) || []) {
-      const dx = ex - sx, dz = ez - sz, l2 = dx * dx + dz * dz || 1e-9, t = Math.max(0, Math.min(1, ((x - sx) * dx + (z - sz) * dz) / l2)), r = shw - 0.25;
+    const k = Math.floor(x / SC) * 65536 + Math.floor(z / SC); if (k !== sk) { sk = k; sl = sgrid.get(k); }
+    if (sl) for (let i = 0; i < sl.length; i++) {
+      const sg = sl[i], sx = sg[0], sz = sg[1], dx = sg[2] - sx, dz = sg[3] - sz, l2 = dx * dx + dz * dz || 1e-9, t = Math.max(0, Math.min(1, ((x - sx) * dx + (z - sz) * dz) / l2)), r = sg[4] - 0.25;
       const qx = x - sx - dx * t, qz = z - sz - dz * t; if (r > 0 && qx * qx + qz * qz < r * r) return true;
     }
     return false;
@@ -1205,11 +1211,25 @@ function buildRoads(world, scene, TR) {
 // The fine ground grid's own surface at (x, z): vertices on elevation texel centres, each cell split along the diagonal
 // from (x0, z1) to (x1, z0) as PlaneGeometry does. Inside a cell it can sit above the bilinear height that a ribbon
 // vertex gets, by up to a quarter of the cell's twist (several cm on a crowned street).
+// (Asked some half a million times while the ground is laid. The same as TR.height() at each of the cell's corners, to the
+// last bit: what that works out for a column and for a row is kept, which leaves the blending of four heights.)
 export function gridH(TR, x, z) {
   const D = TR.dx, fx = (x - TR.x0) / D - 0.5, fz = (z - TR.z0) / D - 0.5, ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz;
-  const c = (i, j) => TR.height(TR.x0 + (i + 0.5) * D, TR.z0 + (j + 0.5) * D);
-  const h00 = c(ix, iz), h10 = c(ix + 1, iz), h01 = c(ix, iz + 1), h11 = c(ix + 1, iz + 1);
-  return u + v <= 1 ? h00 + (h10 - h00) * u + (h01 - h00) * v : h11 + (h01 - h11) * (1 - u) + (h10 - h11) * (1 - v);
+  const G = TR.axes || (TR.axes = { c: gridAxis(TR.x0, D, TR.nx), r: gridAxis(TR.z0, D, TR.nz) }), i = gridAt(ix, TR.nx), j = gridAt(iz, TR.nz);
+  const h10 = corner(TR, G, i + 1, j), h01 = corner(TR, G, i, j + 1);
+  if (u + v <= 1) { const h00 = corner(TR, G, i, j); return h00 + (h10 - h00) * u + (h01 - h00) * v; }
+  const h11 = corner(TR, G, i + 1, j + 1); return h11 + (h01 - h11) * (1 - u) + (h10 - h11) * (1 - v);
+}
+// per grid line -2 .. n + 2 (further out the height stays the same): the texel it lies in, and how far along
+const gridAt = (i, n) => (i < -2 ? 0 : i > n ? n + 2 : i + 2);
+function gridAxis(o, D, n) {
+  const at = new Int32Array(n + 5), t = new Float64Array(n + 5);
+  for (let k = -2; k <= n + 2; k++) { let f = (o + (k + 0.5) * D - o) / D - 0.5; f = Math.min(Math.max(f, 0), n - 1.001); at[k + 2] = f | 0; t[k + 2] = f - (f | 0); }
+  return { at, t };
+}
+function corner(TR, G, c, r) {
+  const h = TR.h, w = TR.nx, k = G.r.at[r] * w + G.c.at[c], tx = G.c.t[c], a = h[k] + (h[k + 1] - h[k]) * tx, b = h[k + w] + (h[k + w + 1] - h[k + w]) * tx;
+  return a + (b - a) * G.r.t[r];
 }
 
 // A ribbon along pts, hw either side. On real terrain wide ribbons are split into columns (~2.5 m) so they follow the
@@ -1220,7 +1240,8 @@ function ribbon(c, pts, hw, cls, lift, TR = null, lane = NO_LANE, along0 = 0, ke
   // wide ribbons on terrain also get a row every half grid cell along their length: the ground grid folds between
   // its samples, and a long straight span would otherwise dip under a fold mid-way and show lawn through the asphalt
   if (cols > 1) {
-    // how far the grid rises above a straight span between two rows (sampled along each column line every ~1.5 m)
+    // does the grid rise too far above a straight span between two rows? (sampled along each column line every ~1.5 m)
+    const far = lift * 0.8, K = TR.k || 1;
     const over = (ax, az, bx, bz, nx, nz) => {
       let worst = 0;
       const L = Math.hypot(bx - ax, bz - az), m = Math.max(2, Math.ceil(L / 1.5));
@@ -1231,15 +1252,16 @@ function ribbon(c, pts, hw, cls, lift, TR = null, lane = NO_LANE, along0 = 0, ke
         for (let s = 1; s < m; s++) {
           const f = s / m, x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f;
           worst = Math.max(worst, gridH(TR, x, z) - (h0 + (h1 - h0) * f));
+          if (worst * K >= far) return true;
         }
       }
-      return worst * (TR.k || 1);
+      return !(worst * K < far);
     };
     const fine = [pts[0]];
     const split = (ax, az, bx, bz, d) => {
       const L = Math.hypot(bx - ax, bz - az); if (d > 5 || L < 1.5) return;
       const nx = -(bz - az) / L, nz = (bx - ax) / L;
-      if (over(ax, az, bx, bz, nx, nz) < lift * 0.8) return;
+      if (!over(ax, az, bx, bz, nx, nz)) return;
       const mx = (ax + bx) / 2, mz = (az + bz) / 2;
       split(ax, az, mx, mz, d + 1); fine.push([mx, mz]); split(mx, mz, bx, bz, d + 1);
     };
