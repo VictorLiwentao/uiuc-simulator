@@ -212,19 +212,28 @@ export function build(kit) {
     }
     const y0 = opt.y0 ?? 0;
     if (!cs.length) { fbox(B, F, s0, s1, y0, top, -t, 0, 'f'); return; }
+    // A strip that runs the whole wall is straight, the piers between the windows each stand on the ground under them,
+    // which is not quite level: a centimetre opened between the two here and there and showed what is behind, a row of
+    // dashes. A lap of brick just behind the face, moving with the pier (a..b) and reaching past the joint, closes it.
+    const lap = (a, b, lo, hi, over, under) => {   // (only where a strip runs over or under the row)
+      if (L < 4) return;
+      if (under) frect(B, F, a, b, lo - 0.03, lo + 0.006, -0.008);
+      if (over) frect(B, F, a, b, hi - 0.006, hi + 0.03, -0.008);
+    };
     let y = y0;
     rows.forEach((row, ri) => {
       const all = cs.map((c, i) => ({ c, ...row, ...(opt.win ? opt.win(ri, i, cs.length) : null) }));
       const wins = all.filter(w => !w.none && !w.oc);
       const rowTop = Math.max(row.head + (row.arch ? row.w / 2 : 0), ...wins.map(w => w.head + (w.arch ? w.w / 2 : 0)));
       if (row.sill > y + 1e-3) fbox(B, F, s0, s1, y, row.sill, -t, 0, 'ft');
+      const under = row.sill > y + 0.04, over = (rows[ri + 1] ? rows[ri + 1].sill : top) > rowTop + 0.04;
       let e = s0;
       for (const w of wins) {
         const a = w.c - w.w / 2;
-        if (a > e + 1e-3) fbox(B, F, e, a, row.sill, rowTop, -t, 0, e === s0 ? 'fr' : 'flr');
-        e = w.c + w.w / 2;
+        if (a > e + 1e-3) { fbox(B, F, e, a, row.sill, rowTop, -t, 0, e === s0 ? 'fr' : 'flr'); lap(e, a, row.sill, rowTop, over, under); }
+        e = w.c + w.w / 2; lap(a, e, row.sill, rowTop, over, false);
       }
-      if (s1 > e + 1e-3) fbox(B, F, e, s1, row.sill, rowTop, -t, 0, e === s0 ? 'f' : 'fl');
+      if (s1 > e + 1e-3) { fbox(B, F, e, s1, row.sill, rowTop, -t, 0, e === s0 ? 'f' : 'fl'); lap(e, s1, row.sill, rowTop, over, under); }
       for (const w of wins) opening(F, w, row.sill, rowTop, t);
       for (const w of all) if (w.oc) oculus(F, w.c, (row.sill + row.head) / 2, w.ocr ?? 0.62);
       y = rowTop;
