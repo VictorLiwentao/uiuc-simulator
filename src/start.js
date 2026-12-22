@@ -211,3 +211,4 @@ async function code(i) {
   if (i < 3) { await waitOr('online', 700 * (i + 1)); return code(i + 1); }
   if (!(await ask() === 200 && again('code'))) fail('code');
 }
+B.up = true;   // (all of this ran: index.html says something itself when it cannot)

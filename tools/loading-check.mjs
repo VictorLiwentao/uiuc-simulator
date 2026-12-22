@@ -91,6 +91,7 @@ const CASES = {
   late: { what: 'an error just as the title comes up', then: noTitle, say: /went wrong|error|reload|try again/i, keys: 'open built err-load fail-js', not: 'ready' },
   refused: { what: 'no background threads', init: [noWorkers], keys: 'open built ready', not: 'err- fail-' },
   mute: { what: 'background threads that never answer', init: [muteWorkers], keys: 'open built ready', not: 'err- fail-' },
+  relic: { what: 'a browser the start script itself cannot run in', init: [() => Object.defineProperty(window, '__FILES', { get() { throw new Error('no'); }, set() {} })], say: /could not start in this browser/, keys: '', not: 'ready' },
   odd: { what: 'an odd browser: no storage, no unzipping, scripts of its own that fail', init: [noStorage, noUnzip, noRoundRect, badScript], keys: 'open ready', not: 'err- fail-' },
   graphics: { what: 'the graphics stop', then: loseGraphics, loads: 2, keys: 'open fail-gpu fail-ok ready', not: 'err-' },
   memory: { what: 'the browser stops the page', then: stopped, loads: 2, keys: 'open fail-killed fail-ok ready', not: 'err-' },
@@ -143,7 +144,7 @@ for (const [name, c] of Object.entries(CASES)) {
     await sleep(700);
   } catch (e) { wrong.push(e.message); }
   await ctx.close().catch(() => {}); await sleep(300);
-  for (const k of c.keys.split(' ')) if (!had(k)) wrong.push(`not counted: ${k}`);
+  for (const k of c.keys.split(' ').filter(Boolean)) if (!had(k)) wrong.push(`not counted: ${k}`);
   for (const k of c.not.split(' ')) if (had(k)) wrong.push(`counted: ${[...keys].filter(x => x.startsWith(k)).join(' ')}`);
   if (ids.size > (c.visits || 1)) wrong.push(`${c.visits || 1} visit(s) counted as ${ids.size}`);
   bad += !!wrong.length;
