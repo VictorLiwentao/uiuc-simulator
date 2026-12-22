@@ -79,11 +79,24 @@ export class Cells {
     at.set(from); const ids = this.ids = new Uint32Array(from[n]), put = (c, i) => { ids[at[c]++] = i; }; for (let i = 0; i < N; i++) each(i, put);
     this.mark = new Uint32Array(N); this.turn = 0; this.out = [];
   }
+  // the cell a point is in, -1 for none: its numbers are ids[from[c]] up to ids[from[c + 1]] (for what is asked at every step)
+  cell(x, z) {
+    const gx = Math.floor(x / this.s) - this.x, gz = Math.floor(z / this.s) - this.z;
+    return gx >= 0 && gz >= 0 && gx < this.nx && gz < this.nz ? gx * this.nz + gz : -1;
+  }
   // the numbers near a point; or near a box, each once (the same array every time)
   at(x, z) {
-    const gx = Math.floor(x / this.s) - this.x, gz = Math.floor(z / this.s) - this.z, out = this.out; out.length = 0;
-    if (gx >= 0 && gz >= 0 && gx < this.nx && gz < this.nz) { const c = gx * this.nz + gz; for (let i = this.from[c]; i < this.from[c + 1]; i++) out.push(this.ids[i]); }
+    const c = this.cell(x, z), out = this.out; out.length = 0;
+    if (c >= 0) for (let i = this.from[c]; i < this.from[c + 1]; i++) out.push(this.ids[i]);
     return out;
+  }
+  // does test(number) hold for one near a box? (it may be asked twice about the same one)
+  some(x0, z0, x1, z1, test) {
+    const s = this.s, { ids, from } = this;
+    for (let gx = Math.max(0, Math.floor(x0 / s) - this.x), e = Math.min(this.nx - 1, Math.floor(x1 / s) - this.x); gx <= e; gx++) for (let gz = Math.max(0, Math.floor(z0 / s) - this.z), f = Math.min(this.nz - 1, Math.floor(z1 / s) - this.z); gz <= f; gz++) {
+      const c = gx * this.nz + gz; for (let i = from[c]; i < from[c + 1]; i++) if (test(ids[i])) return true;
+    }
+    return false;
   }
   around(b) {
     const s = this.s, out = this.out, t = ++this.turn; out.length = 0;
@@ -114,10 +127,19 @@ export function streetIndex(world, surface = () => 0) {
     return qx * qx + qz * qz;
   };
   // on a carriageway (cls 0-2, to the street's half width + 0.3 m, just past the kerb face); or which segment of one
-  const onCarriage = (x, z, seg = false) => { for (const i of carCells.at(x, z)) { const s = cars[i]; if (near2(x, z, s) < s[4] * s[4]) return seg ? s : true; } return seg ? null : false; };
+  // (asked every 0.2 m along every path)
+  const onCarriage = (x, z, seg = false) => {
+    const { ids, from } = carCells, c = carCells.cell(x, z);
+    if (c >= 0) for (let k = from[c], e = from[c + 1]; k < e; k++) { const s = cars[ids[k]]; if (near2(x, z, s) < s[4] * s[4]) return seg ? s : true; }
+    return seg ? null : false;
+  };
   // inside a street's kerbs (cls 0-1), 0.25 m in from the kerb face: a service drive's asphalt stops there, so its paler
   // surface does not lie over the street's intersection as a patch (it still covers the kerb at its mouth)
-  const onStreet = (x, z) => { for (const i of sideCells.at(x, z)) { const s = sides[i], r = s[4] - 0.25; if (r > 0 && near2(x, z, s) < r * r) return true; } return false; };
+  const onStreet = (x, z) => {
+    const { ids, from } = sideCells, c = sideCells.cell(x, z);
+    if (c >= 0) for (let k = from[c], e = from[c + 1]; k < e; k++) { const s = sides[ids[k]], r = s[4] - 0.25; if (r > 0 && near2(x, z, s) < r * r) return true; }
+    return false;
+  };
   // a path piece that crosses the street it is on (rather than running along it)
   const crossesIt = (pts) => {
     const a = pts[0], b = pts[pts.length - 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1e-9;
@@ -206,8 +228,8 @@ export function trimKerbs(world) {
     const ri = C[i], side = C[i + 1], s0 = C[i + 2] / 10, s1 = C[i + 3] / 10, park = C[i + 4], L = of(ri), n = Math.max(1, Math.round((s1 - s0) / 0.5)), st = [];
     // is a point this far out at s on somebody else's asphalt (this road's own only where it comes round again); in another lane
     const at = (s, o) => { let k = 0; while (k < L.p.length - 2 && L.cum[k + 1] < s) k++; const d = L.cum[k + 1] - L.cum[k] || 1, tx = (L.p[k + 1][0] - L.p[k][0]) / d, tz = (L.p[k + 1][1] - L.p[k][1]) / d, u = s - L.cum[k]; return [L.p[k][0] + tx * u - tz * side * o, L.p[k][1] + tz * u + tx * side * o]; };
-    const other = ([x, z], s, r, top) => streets.around([x - 0.5, z - 0.5, x + 0.5, z + 0.5]).some(j => { const q = S[j]; return q.cls <= top && (q.ri !== ri || s < q.s0 - 3 * L.hw - 6 || s > q.s1 + 3 * L.hw + 6) && inside(q.E, x, z, r); });
-    const lane = ([x, z], r) => lanes.around([x - 0.5, z - 0.5, x + 0.5, z + 0.5]).some(j => N[j].i !== i && inside(N[j].E, x, z, r));
+    const other = ([x, z], s, r, top) => streets.some(x - 0.5, z - 0.5, x + 0.5, z + 0.5, j => { const q = S[j]; return q.cls <= top && (q.ri !== ri || s < q.s0 - 3 * L.hw - 6 || s > q.s1 + 3 * L.hw + 6) && inside(q.E, x, z, r); });
+    const lane = ([x, z], r) => lanes.some(x - 0.5, z - 0.5, x + 0.5, z + 0.5, j => N[j].i !== i && inside(N[j].E, x, z, r));
     for (let k = 0; k < n; k++) {
       const s = s0 + (s1 - s0) * (k + 0.5) / n, far = at(s, L.hw + LANE + KERB), mid = at(s, L.hw + LANE / 2);
       let v = park ? 2 : 1;

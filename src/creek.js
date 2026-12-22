@@ -79,10 +79,14 @@ export function creekChannel(world) {
     return bridges.some(b => Math.abs((dx * b.ax + dz * b.az) / L) > 0.9 && segD(b.x, b.z, ax, az, bx, bz) < 14); };
   const nearSegs = [];
   for (const [r, hw] of near) for (let k = 0; k + 1 < r.length; k++) if (!inLine(r[k][0], r[k][1], r[k + 1][0], r[k + 1][1])) nearSegs.push([r[k][0], r[k][1], r[k + 1][0], r[k + 1][1], hw]);
+  // (asked at some thousands of points: what a point is well clear of is passed over by its bounds)
+  const box = (r, m) => { let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (const p of r) { x0 = Math.min(x0, p[0]); z0 = Math.min(z0, p[1]); x1 = Math.max(x1, p[0]); z1 = Math.max(z1, p[1]); } return [x0 - m, z0 - m, x1 + m, z1 + m]; };
+  const clear = (b, x, z) => x < b[0] || z < b[1] || x > b[2] || z > b[3];
+  const segB = nearSegs.map(s => box([[s[0], s[1]], [s[2], s[3]]], s[4] + 0.8)), bldB = blds.map(r => box(r, 1.7)), plazaB = plazas.map(r => box(r, 0.1));
   const blocked = (x, z) => {
-    for (const [ax, az, bx, bz, hw] of nearSegs) if (segD(x, z, ax, az, bx, bz) < hw + 0.7) return true;
-    for (const r of blds) { if (inPoly(r, x, z)) return true; for (let k = 0; k < r.length; k++) { const q = r[(k + 1) % r.length]; if (segD(x, z, r[k][0], r[k][1], q[0], q[1]) < 1.6) return true; } }
-    for (const r of plazas) if (inPoly(r, x, z)) return true;
+    for (let i = 0; i < nearSegs.length; i++) { if (clear(segB[i], x, z)) continue; const s = nearSegs[i]; if (segD(x, z, s[0], s[1], s[2], s[3]) < s[4] + 0.7) return true; }
+    for (let i = 0; i < blds.length; i++) { if (clear(bldB[i], x, z)) continue; const r = blds[i]; if (inPoly(r, x, z)) return true; for (let k = 0; k < r.length; k++) { const q = r[(k + 1) % r.length]; if (segD(x, z, r[k][0], r[k][1], q[0], q[1]) < 1.6) return true; } }
+    for (let i = 0; i < plazas.length; i++) if (!clear(plazaB[i], x, z) && inPoly(plazas[i], x, z)) return true;
     return false;
   };
   // water's edge on each side (where the normal leaves the water polygon), then the bank out to the first obstacle

@@ -13,9 +13,11 @@
 // Budget per landmark: <= ~20k triangles, <= 3 draw calls (merge parts with kit.merge, share kit.material()).
 import { makeKit, lmTrees, lmLamps } from './kit.js';
 import { layOnGround } from './lay.js';
-import { importRetry, moduleUrl } from '../net.js';
+import { importRetry, moduleUrl, waitOr } from '../net.js';
 import { nextFrame } from '../frame.js';
 import { AREAS, CELL as AREA_CELL, META, TREES } from './areas.js';
+import { VIEWS } from './views.js';
+import { params } from '../config.js';
 
 const MODULES = {
   'illini-union': () => import('./illini-union.js'),
@@ -144,21 +146,46 @@ function place(t) {
   t.reads = !a || !!a[2] || !!(t.meta.treesIn && !TREES[t.meta.name]);   // (its trees are not in the table yet)
   return t;
 }
-// A module's code, downloaded when it is first wanted. If it does not come (the line dropped, or this page is from
-// before an update and the file is gone) the module is left for later, a few times, and then for good: its plain
-// stand-in stays. Resolves to the module, or null.
+// A module's code, downloaded when it is first wanted. If it does not come the module is left for later, a few times, and
+// then for good (lost): its plain stand-in stays. A try while the device was offline does not count, and is made again as
+// soon as the line is back. When this page is from before an update, so that the file is gone, no more are made.
+// Resolves to the module, or null.
 const CODE_TRIES = 5;
+const lost = (t) => !t.m && t.fails >= CODE_TRIES;
 function code(t) {
-  return t.coming || (t.coming = importRetry(t.load, import.meta.url).then((m) => { t.meta = m.meta; return (t.m = m); }, (e) => {
-    console.error('landmark code failed to load', t.file, e);
-    t.coming = null; t.fails = (t.fails || 0) + 1; t.after = performance.now() + 10e3 * 2 ** t.fails;
-    return null;
-  }));
+  if (!t.coming) {
+    t.since = performance.now();
+    t.coming = importRetry(t.load, import.meta.url).then((m) => { t.meta = m.meta; return (t.m = m); }, async (e) => {
+      if (e.offline) { t.off = true; t.after = performance.now() + 60e3; }
+      else {
+        console.error('landmark code failed to load', t.file, e);
+        t.fails = await versionGone() ? CODE_TRIES : (t.fails || 0) + 1; t.after = performance.now() + 10e3 * 2 ** t.fails;
+      }
+      t.coming = null;
+      return null;
+    });
+  }
+  return t.coming;
 }
+if (typeof addEventListener === 'function') addEventListener('online', () => { for (const t of ALL) if (t.off) { t.off = false; t.after = 0; } });
+// (a new version takes all the files of the one before it away at once; start.js asks the server. Not known: false)
+let gone = false;
+const versionGone = async () => { const B = window.__boot; try { return gone || (gone = !!(B && B.gone && await B.gone())); } catch (e) { return false; } };
+// may its code be asked for now? (not here, not on its way, not left alone for a while)
+const wanted = (t) => !t.m && !t.coming && !lost(t) && !(t.after > performance.now());
+// Can it be built now? Its own code is here, and so is that of the modules it builds on (or they are never coming).
+const here = (t) => !!t.m && t.needs.every(u => u.m || lost(u));
 
 export let LANDMARK_IDS = [];
-// What the boot needs before it builds anything: every footprint the landmarks draw, and the code of the modules a
-// start at (x, z) builds (out to R metres).
+// What is built before the title. Of the modules around the start (R metres) most stand behind the title's camera or
+// hidden from it: only those it shows (titleSees), the rest right after it, out of sight. A page that opens in play
+// (?play, ?pos) has them all, and so has one that was asked for every landmark (R Infinity: ?allnow, ?snap).
+let boot = null;           // their names (planNear), until they are built
+const CODE_WAIT = 8000;    // ms the loading screen waits for their code from here on (it has the lawns to lay meanwhile); what comes later goes up once the title is there
+const bootR = (R) => (params.has('debug') && params.has('bootr') ? +params.get('bootr') : R);   // (?bootr=N, for tools: every module within N metres)
+const opening = (x, z) => (['play', 'pos', 'bootr'].some(k => params.has(k)) ? null : titleSees(x, z, innerWidth / innerHeight));
+// What the boot needs before it builds anything: every footprint the landmarks draw, and the code of what it builds
+// before the title for a start at (x, z).
 export async function preload(x = 0, z = 0, R = Infinity) {
   const odd = ALL.filter(t => !t.meta);
   if (odd.length) { await Promise.all(odd.map(code)); odd.forEach(place); ALL = ALL.filter(t => t.meta); }
@@ -166,33 +193,53 @@ export async function preload(x = 0, z = 0, R = Infinity) {
   // A module that reads the trees earlier modules planted (areas.js marks it) is built after the earlier modules that
   // planted trees in its area, as when every module was built at load in the registry's order: what it draws must not
   // depend on where you happened to start.
-  for (const t of ALL) t.pre = t.reads ? ALL.filter(u => u.i < t.i && (!u.trees || u.trees.length) && touches(u.trees, t.cells)) : [];
-  const near = [...planOf(ALL, x, z, R)];
-  await Promise.all(near.map(code));
-  // (all of a version's files go at once when a new one takes their place: load the new one, while nothing is lost)
-  const B = window.__boot;
-  if (near.some(t => !t.m) && B && B.gone && await B.gone()) B.again('old');
+  // (needs: those, and what they build on in turn)
+  for (const t of ALL) { t.pre = t.reads ? ALL.filter(u => u.i < t.i && (!u.trees || u.trees.length) && touches(u.trees, t.cells)) : []; t.needs = [...new Set(t.pre.flatMap(u => [...u.needs, u]))]; }
+  const all = R === Infinity, near = [...planOf(ALL, x, z, bootR(R), all ? null : opening(x, z))], came = Promise.all(near.map(code));
+  await (all ? came : Promise.race([came, new Promise(r => setTimeout(r, CODE_WAIT))]));
+  // (this page is from before an update: load the new one, while nothing is lost)
+  if (near.some(lost) && window.__boot && await versionGone()) window.__boot.again('old');
   return LANDMARK_IDS;
 }
 // The other modules' code, quietly, nearest to (x, z) first: into the browser's cache, not run yet, so that building one
-// later does not wait for the line. (The offline cache, once at work, has them already.)
+// later does not wait for the line. (With the offline cache at work too: it answers at once for the files it has, and
+// keeps the others. After an update it has none of the new ones.)
 export async function fetchAhead(x, z) {
-  if (navigator.serviceWorker && navigator.serviceWorker.controller) return;
   const urls = ALL.filter(t => !t.coming).sort((a, b) => distOf(a, x, z) - distOf(b, x, z)).map(t => moduleUrl(t.load, import.meta.url)).filter(Boolean);
-  const next = async () => { for (let u; (u = urls.shift());) await fetch(u, { priority: 'low' }).then(r => r.arrayBuffer()).catch(() => { /* asked for again when it is built */ }); };
+  const next = async () => {
+    for (let u; (u = urls.shift());) {
+      try { await fetch(u, { priority: 'low' }).then(r => r.arrayBuffer()); }
+      catch (e) { if (navigator.onLine === false) await waitOr('online', 60e3); }   // (this one is asked for again when it is wanted)
+    }
+  };
   await Promise.all([next(), next(), next(), next()]);
 }
 // how far (x, z) is from a module's drawing; 0 for one the ground was cut away for (meta.ground), so there is never a
 // hole where it goes
 const distOf = (t, x, z) => (t.meta.ground ? 0 : cellDist(t.cells, x, z));
-// the modules a build around (x, z) out to R metres takes, prerequisites included (of those in `list`)
-function planOf(list, x, z, R) {
+// the modules a build around (x, z) out to R metres takes, prerequisites included (of those in `list`; seen: only
+// the modules it names, a Set)
+function planOf(list, x, z, R, seen = null) {
   const all = new Set(), walk = (t) => { if (all.has(t) || !list.includes(t)) return; all.add(t); t.pre.forEach(walk); };
-  for (const t of list) if (distOf(t, x, z) <= R) walk(t);
+  for (const t of list) if (distOf(t, x, z) <= R && (!seen || seen.has(t.meta.name))) walk(t);
   return all;
 }
-// names of the modules built first for a start at (x, z) (main.js: the rest get stand-ins until they are built)
-export function planNear(x, z, R) { return new Set([...planOf(ALL, x, z, R)].filter(t => t.m).map(t => t.meta.name)); }
+// Names of the modules built first for a start at (x, z): the boot's first build takes exactly these. main.js gives the
+// rest stand-ins, which go when streaming.js finishes them (one whose code comes a moment too late is among those).
+export function planNear(x, z, R) {
+  return (boot = new Set([...planOf(ALL, x, z, bootR(R), opening(x, z))].filter(here).map(t => t.meta.name)));
+}
+// The title opens on the stop of its camera nearest the start (main.js nearestFly). The names of the modules that stop
+// shows in a window this wide for its height (aspect). views.js: measured, npm run views; a module it does not know yet
+// counts as seen.
+export function titleSees(x, z, aspect) {
+  let best = null, bd = Infinity;
+  for (const v of VIEWS.stops) { const d = Math.hypot(v.at[0] - x, v.at[1] - z); if (d < bd) { bd = d; best = v; } }
+  if (!best) return null;
+  const known = new Set(VIEWS.modules), out = new Set(ALL.filter(t => !known.has(t.meta.name)).map(t => t.meta.name));
+  for (const [i, a] of best.sees) if (a <= aspect) out.add(VIEWS.modules[i]);
+  return out;
+}
 // footprint id -> the modules that draw it (a footprint two modules claim goes with whichever is built first)
 export function landmarkOf() {
   const by = new Map();
@@ -408,13 +455,20 @@ export function createLandmarks(ctx) {
   } });
   const keptTrees = (meta) => { const f = meta.treesIn && TREES[meta.name], o = []; if (!f) return null; for (let i = 0; i < f.length; i += 2) o.push({ x: f[i], z: f[i + 1], kind: 'orn' }); return o; };
   out.registry = ALL.map(t => t.meta.name);   // (the registry's order, for tools)
-  out.left = () => todo.length;   // (modules not started yet)
-  out.due = () => { const n = performance.now(); return todo.some(t => !(t.after > n)); };   // (one that may start now: see code())
+  const drop = () => { for (let i = todo.length; i--;) if (lost(todo[i])) todo.splice(i, 1); };   // (never coming: their stand-ins stay)
+  out.left = () => { drop(); return todo.length; };   // (modules not started yet)
   out.leftMs = () => todo.reduce((a, t) => a + t.ms, 0);
+  const byDist = (x, z) => (a, b) => (distOf(a, x, z) - distOf(b, x, z)) || (a.i - b.i);   // (ties: the registry's order)
+  out.due = () => todo.some(here);   // is there one that can be built now
+  // the code of the few nearest (x, z) still to build, and of what they build on, asked for ahead of their turn (most of
+  // it is in the browser's cache by then: fetchAhead)
+  out.ask = (x, z, n = 8) => {
+    for (const t of todo.filter(t => t.m || t.coming || wanted(t)).sort(byDist(x, z)).slice(0, n)) for (const u of [...t.needs, t]) if (wanted(u)) code(u);
+  };
   // modules started but whose batch is not finished yet (out.onBatch): not there yet as far as anyone outside is concerned
   const making = [];
   // how far the nearest module not built and finished is from (x, z) (Infinity once everything is)
-  out.nearestLeft = (x, z) => { let d = Infinity; for (const t of todo) d = Math.min(d, distOf(t, x, z)); for (const t of making) d = Math.min(d, distOf(t, x, z)); return d; };
+  out.nearestLeft = (x, z) => { drop(); let d = Infinity; for (const t of todo) d = Math.min(d, distOf(t, x, z)); for (const t of making) d = Math.min(d, distOf(t, x, z)); return d; };
   // is everything within R of (x, z) built and finished?
   out.ready = (x, z, R = 0) => out.nearestLeft(x, z) > R;
   // Pacing: how long building may hold the page before handing it back, and how it waits. Loading: 80 ms slices, a
@@ -438,39 +492,50 @@ export function createLandmarks(ctx) {
   const listeners = [];
   out.onBuilt = (fn) => { listeners.push(fn); };
 
-  // One job at a time: build every module drawing within R of (x, z), nearest first (ties: registry order), then the
-  // finishing steps (out.onBatch, streaming.js) for what was built. Resolves with the records this job built.
-  // opt.onProgress(f) for a loading bar; opt.limitMs to take only the nearest few; opt.registryOrder: registry order.
+  // Build every module drawing within R of (x, z), nearest first, then the finishing steps (out.onBatch, streaming.js)
+  // for what was built. Resolves with the records built.
+  // One job builds at a time, and only modules whose code is here; the code of the others is waited for outside that
+  // queue, so a line that has gone quiet holds up nobody else. opt.wait: for how long at most (ms after it was asked for;
+  // what is here is built meanwhile, what comes too late is left to the background). Not given: not at all.
+  // opt.onProgress(f) for a loading bar; opt.limitMs to take only the nearest few.
   let chain = Promise.resolve(), busy = 0;
   out.busy = () => busy > 0;
-  out.buildNear = (x, z, R, opt = {}) => {
+  out.buildNear = async (x, z, R, opt = {}) => {
+    if (boot) { const names = boot; boot = null; return job(x, z, Infinity, { ...opt, names }); }   // (the boot's: planNear)
+    const all = [...planOf(todo, x, z, R)], late = opt.wait ? all.filter(t => wanted(t) || (t.coming && !t.m && performance.now() - t.since < opt.wait)) : [];
+    const ms = (l) => l.reduce((a, t) => a + t.ms, 0), k = late.length ? 1 - ms(late) / ms(all) : 1, say = opt.onProgress;
+    const part = (a, b) => (say ? { ...opt, onProgress: (f) => say(a + (b - a) * f) } : opt);
+    const came = Promise.all(late.map(code)), built = await job(x, z, R, part(0, k));
+    if (!late.length) return built;
+    await Promise.race([came, new Promise(r => setTimeout(r, Math.max(...late.map(t => t.since)) + opt.wait - performance.now()))]);
+    return built.concat(await job(x, z, R, part(k, 1)));
+  };
+  // (names: only these; registryOrder: in the registry's order, not by distance)
+  function job(x, z, R, opt) {
     const run = async () => {
       busy++;
       try {
-        const now = performance.now();
-        const pick = opt.only ? (todo.includes(opt.only) ? [{ t: opt.only, d: 0 }] : []) : todo.map(t => ({ t, d: distOf(t, x, z) })).filter(p => p.d <= R && !(p.t.after > now));
-        pick.sort(opt.registryOrder ? (a, b) => a.t.i - b.t.i : (a, b) => (a.d - b.d) || (a.t.i - b.t.i));
+        const pick = todo.filter(t => here(t) && distOf(t, x, z) <= R && (!opt.names || opt.names.has(t.meta.name)));
+        if (!opt.registryOrder) pick.sort(byDist(x, z));
         // opt.limitMs: only the nearest, up to about that much building (always at least one)
-        if (opt.limitMs) { let acc = 0, k = 0; while (k < pick.length && (k === 0 || acc + pick[k].t.ms <= opt.limitMs)) acc += pick[k++].t.ms; pick.length = k; }
-        const all = new Set(), walk = (t) => { if (all.has(t) || !todo.includes(t)) return; all.add(t); t.pre.forEach(walk); };
-        pick.forEach(p => walk(p.t));
-        for (const t of all) code(t);   // (side by side; each is waited for when its turn comes)
+        if (opt.limitMs) { let acc = 0, k = 0; while (k < pick.length && (k === 0 || acc + pick[k].ms <= opt.limitMs)) acc += pick[k++].ms; pick.length = k; }
+        const all = new Set(), walk = (t) => { if (all.has(t) || !todo.includes(t) || !t.m) return; all.add(t); t.pre.forEach(walk); };
+        pick.forEach(walk);
         const batch = [], tot = [...all].reduce((a, t) => a + t.ms, 0) || 1;
         out.jobMs = tot;
         let done = 0;
         tSlice = performance.now();
         const one = async (t) => {
-          if (!todo.includes(t)) return;   // (built meanwhile)
+          if (!t.m || !todo.includes(t)) return;   // (built meanwhile)
           todo.splice(todo.indexOf(t), 1); making.push(t);
           for (const u of t.pre) await one(u);   // (earlier overlapping modules first)
           if (opt.onProgress) opt.onProgress(Math.min(1, done / tot));
-          if (!await code(t)) { if (t.fails < CODE_TRIES) todo.push(t); return; }
           await pause();
           const rec = await buildOne(t);
           if (rec) batch.push(rec);
           done += t.ms;
         };
-        for (const { t } of pick) await one(t);
+        for (const t of pick) await one(t);
         const finishing = batch.length && out.onBatch;
         if (finishing) try { await out.onBatch(batch, opt); } catch (e) { console.error('landmark finishing failed', e); }
         for (const t of all) { const k = making.indexOf(t); if (k >= 0) making.splice(k, 1); }
@@ -484,23 +549,18 @@ export function createLandmarks(ctx) {
     const p = chain.then(run, run);
     chain = p.catch(() => {});
     return p;
-  };
+  }
   // everything left, in the registry's order (as all were built at load before streaming: ?allnow, tools; the scene then
-  // holds them in that order, which tools/flicker-check.mjs files overlaps by)
-  out.buildAll = (opt = {}) => out.buildNear(0, 0, Infinity, { ...opt, registryOrder: true });
+  // holds them in that order, which tools/flicker-check.mjs files overlaps by), however long its code takes to come
+  out.buildAll = async (opt = {}) => {
+    boot = null;
+    for (let l; (l = todo.filter(t => !t.m && !lost(t))).length;) await Promise.all(l.map(code));
+    return job(0, 0, Infinity, { ...opt, registryOrder: true });
+  };
   // the modules buildNear(x, z, R) would build now (prerequisites included), without building them
   out.plan = (x, z, R) => [...planOf(todo, x, z, R)].map(t => t.meta);
   // how much building (ms at desktop speed) a trip to (x, z) would wait for
   out.costNear = (x, z, R) => [...planOf(todo, x, z, R)].reduce((a, t) => a + t.ms, 0);
-  // the one unbuilt module nearest (x, z), if it is within R (the background builder in main.js takes one at a time,
-  // so a trip somewhere else never waits behind a long queue)
-  out.buildNext = (x, z, R = Infinity, opt = {}) => {
-    let best = null, bd = R;
-    for (const t of todo) { const d = distOf(t, x, z); if (d <= bd && (!best || d < bd || t.i < best.i)) { best = t; bd = d; } }
-    if (!best) return Promise.resolve(null);
-    return out.buildNear(x, z, 0, { ...opt, only: best }).then(b => b[0] || null);
-  };
-
   // one module: build it (a generator build pauses at its yields), add it to the scene, split, pack, hand back its
   // scratch memory. Its time counts only while it runs.
   async function buildOne(t) {
@@ -531,7 +591,7 @@ export function createLandmarks(ctx) {
       // bright window shapes. (Not the glass one sees through, nor what stands in the street.)
       if (!m.meta.detail) res.object.traverse((o) => { if (o.isMesh && !o.castShadow && !o.material.transparent && (o.material.userData || {}).kind === 4) o.castShadow = true; });
       // (where it has any effect: what it draws, the trees it plants, the walls it puts up)
-      const planted = MEASURE ? lmTrees(ctx.world).slice(nT0).map(t => [t.x, t.z, t.kind === 'shrub']) : null;
+      const planted = MEASURE ? lmTrees(ctx.world).slice(nT0).map(t => [t.x, t.z, t.kind === 'shrub', t.y || 0, t.h]) : null;
       const treeCells = MEASURE ? objectCells(ctx.THREE, new ctx.THREE.Object3D(), lmTrees(ctx.world).slice(nT0).map(t => [t.x - 1, t.z - 1, t.x + 1, t.z + 1])) : null;
       const cells = MEASURE ? objectCells(ctx.THREE, res.object, [
         ...(ctx.world ? lmTrees(ctx.world) : []).slice(nT0).map(t => [t.x - 1, t.z - 1, t.x + 1, t.z + 1]),

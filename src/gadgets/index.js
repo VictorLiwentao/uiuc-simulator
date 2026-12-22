@@ -21,7 +21,6 @@ import { Transforms, patchReveal } from './transform.js';
 import { findTarget, findAnchor } from './web.js';
 import { onBuilt, batchIds } from './built.js';
 import { bus } from '../bus.js';
-import { nextTask } from '../frame.js';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -36,7 +35,7 @@ export class Gadgets {
     this.ui = new GadgetUI(this);
     this.cannon = new Cannons(this);
     this.tf = new Transforms(this);   // the board and the suit materialising (and going away)
-    this.warm();
+    this.reh = null;                  // what is left of the rehearsal behind the title
     this.target = null; this.tgT = 0; this.findAnchor = findAnchor;   // (handle for tests)
     this.mouse = { r: false, l: false, lPress: false };
     this.prevSwing = false; this.wish = new THREE.Vector3(); this.camFwd = new THREE.Vector3(); this.last = new THREE.Vector3();
@@ -81,41 +80,49 @@ export class Gadgets {
     try { this.cannon.built(batch, changed); } catch (e) { console.warn('cannon re-plan skipped', e); }
   }
   // the first suit-up used to compile four shader programs mid-game (a 0.1-0.2 s hitch, longer on phones): make the suit's
-  // materials now, patched exactly as the transform will patch them, and compile them in the background while loading
+  // materials ahead, patched exactly as the transform will patch them, and compile them in the background
   warm() {
-    const g = this.g, R = g.renderer;
+    const g = this.g, R = g.renderer, done = () => { this.warmed = true; };
     try {
       const ms = this.suit.warm(); for (const m of ms) patchReveal(m, this.tf.SU, false);
       const grp = new THREE.Group(), geo = new THREE.SphereGeometry(0.1, 8, 6);
       for (const m of ms) { const o = new THREE.Mesh(geo, m); o.castShadow = true; o.receiveShadow = true; grp.add(o); for (const t of [m.map, m.bumpMap, m.emissiveMap]) if (t) R.initTexture(t); }
       grp.add(new THREE.Mesh(geo, auraMaterial()));
-      const done = () => geo.dispose();
-      g.warmCompile(grp, g.scene).then(done, done);
-    } catch (e) { console.warn('suit warm-up skipped', e); }
+      g.warmCompile(grp, g.scene).then(done, done).then(() => geo.dispose());
+    } catch (e) { done(); console.warn('suit warm-up skipped', e); }
   }
-  // Rehearse the board, bike and Illini Suit once behind the loading screen, drawing a real frame each time (draw()).
-  // A first draw uploads meshes and textures and finishes shaders, and the suit rebuilds the body both ways: done here,
-  // the first pull-out in play no longer stalls 70-110 ms. Everything is put back exactly as it was.
-  async rehearse(draw) {
-    const g = this.g, P = g.player, o = P.obj, cam = g.camera, S = this.suit;
-    if (!P.char || S.on || P.boarding || P.riding) return;
-    const keep = { pos: o.position.clone(), vis: o.visible, board: P.board.visible, bike: P.bike.visible, glow: P.glow && P.glow.visible, boosted: S.boosted };
-    const fwd = new THREE.Vector3(); cam.getWorldDirection(fwd);
-    o.position.copy(cam.position).addScaledVector(fwd, 4).add(new THREE.Vector3(0, -1, 0)); o.visible = true;
-    const pause = nextTask;   // (not a timer: a background tab holds those to one a second; frame.js)
-    try {
-      P.board.visible = true; P.bike.visible = true; if (P.glow) P.glow.visible = true;
-      draw(); await pause();
-      P.board.visible = false; P.bike.visible = false; if (P.glow) P.glow.visible = false;
-      S.dress(P.char, () => P.chestLens, false); draw(); await pause();
-      S.dress(P.char, () => P.chestLens, true); draw(); await pause();
-      S.undress(); draw();
-    } finally {
-      if (S.on) S.undress();
-      S.boosted = keep.boosted;
-      o.position.copy(keep.pos); o.visible = keep.vis;
-      P.board.visible = keep.board; P.bike.visible = keep.bike; if (P.glow) P.glow.visible = keep.glow;
-    }
+  // Rehearse the board, the bike and the Illini Suit once. A first draw uploads meshes and textures and finishes shaders,
+  // and the suit rebuilds the body both ways: left to play, the first pull-out would stall 70-110 ms. The title need not
+  // wait for that (main.js asks for it at the end of the load): it is done behind it, one thing at a time and well apart,
+  // or behind "Getting ready…" when Play is pressed straight away. The sound engine starts there too, if no tap has
+  // started it by then: it holds a phone up for 0.2 s or more.
+  rehearse() { this.reh = { t: 1.2, todo: [() => { const a = this.g.activities.audio; if (a.ensure) a.ensure(); }, () => this.warm(), () => this.tryRide(), () => this.trySuit(false), () => this.trySuit(true)] }; }
+  rehearsal(dt) {
+    const R = this.reh, g = this.g, P = g.player;
+    if (!(g.state === 'title' || g.arriving) || (R.t -= g.arriving ? 1 : dt) > 0) return;   // (the wardrobe is open, or play is on: the rest waits)
+    if (P.obj.parent !== g.scene || this.suit.on || P.boarding || P.riding || (R.todo.length < 3 && !this.warmed)) return;
+    R.t = 0.6;
+    try { R.todo.shift()(); } catch (e) { console.warn('gadget rehearsal skipped', e); }
+    if (!R.todo.length) this.reh = null;
+  }
+  tryRide() {
+    const P = this.g.player, L = [P.board, P.bike, P.glow].filter(Boolean), was = L.map(o => o.visible);
+    for (const o of L) o.visible = true;
+    try { this.drawPlayer(); } finally { L.forEach((o, i) => { o.visible = was[i]; }); }
+  }
+  trySuit(boosted) {
+    const P = this.g.player, S = this.suit, was = S.boosted; if (!P.char) return;
+    try { S.dress(P.char, () => P.chestLens, boosted); this.drawPlayer(); } finally { if (S.on) S.undress(); S.boosted = was; }
+  }
+  // One picture of the player alone, a step in front of the camera, into the buffer every picture is drawn into first
+  // (postfx.js; without that, the screen): the frame that is drawn next takes its place, and that of its shadow map.
+  drawPlayer() {
+    const { player: { obj: o }, renderer: R, scene, camera: cam, post } = this.g, rt = R.getRenderTarget(), pos = o.position.clone(), vis = o.visible;
+    const others = scene.children.filter(c => c.visible && c !== o && !c.isLight);
+    cam.getWorldDirection(o.position).multiplyScalar(4).add(cam.position); o.position.y -= 1; o.visible = true;
+    for (const c of others) c.visible = false;
+    try { R.shadowMap.needsUpdate = true; R.setRenderTarget(post && post.enabled && post.composer ? post.composer.readBuffer : null); R.render(scene, cam); }
+    finally { R.setRenderTarget(rt); for (const c of others) c.visible = true; o.position.copy(pos); o.visible = vis; R.shadowMap.needsUpdate = true; }
   }
   // can the suit do things right now?
   canAct() {
@@ -236,6 +243,7 @@ export class Gadgets {
   // after the player and camera moved
   update(dt) {
     const g = this.g, I = g.input, air = this.air;
+    if (this.reh) this.rehearsal(dt);
     if (g.state === 'play') {
       // K (or Cannon on the travel dock): the pocket cannon out, or (in it, aiming) climb out and pack it up
       if (I.wasPressed('KeyK') && !g.activities.chimeUI && !(g.fun && ((g.fun.chime && g.fun.chime.on) || (g.fun.races && g.fun.races.run)))) {
