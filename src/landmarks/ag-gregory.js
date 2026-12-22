@@ -140,21 +140,21 @@ function* bevier(F, P) {
   const FL = 3.45, G = 4.2, Y5 = G + 4 * FL, Y6 = Y5 + 3.1, YP = Y6 + 2.4;
   const rows = []; for (let i = 0; i < 4; i++) rows.push({ y0: G + i * FL + 0.95, y1: G + i * FL + 2.75, w: 1.3, o: { trim: ST, frameP: WT, sill: true, sillH: 0.08, sashOpt: { cols: 1, rows: 2 } } });
   const grow = [{ y0: 1.1, y1: 3.4, w: 2.4, o: { frameP: WT, sill: false, sashOpt: { cols: 3, rows: 2 } } }];
-  const ring = F.fp('w137918159');
+  const ring = F.fp('w137918159'), wr = F.wind(ring);
   yield* F.ringWallsSteps(ring, (fr, i, a, b) => {
     const L = fr.L;
+    // the set-back sixth floor: a continuous ribbon of windows
+    const s = 1.3, [e0, e1] = F.setback(wr, i, s), M = L - e1;
+    if (M > e0) F.fq(F.GL, fr, e0, M, Y5 + 0.15, Y6 - 0.3, s + 0.1);
+    for (let u = e0 + 0.05; u < M; u += 1.2) F.fbox(MUL, fr, u - 0.05, u + 0.05, Y5 + 0.15, Y6 - 0.3, s - 0.02, s + 0.1);
+    if (M > e0) F.fbox(MUL, fr, e0, M, Y5 + 0.9, Y5 + 0.98, s - 0.02, s + 0.1);
+    if (M > e0) F.fbox(WT, fr, e0 - 0.15 * Math.sign(e0), M + 0.15 * Math.sign(e1), Y6 - 0.3, Y6, s - 0.15, s + 0.1);
     if (L < 3) { F.wall(BR, fr, 0, L, 0, Y5); return; }
     const east = a[0] > 19 && b[0] > 19;
     F.punch(BR, fr, 0, L, G, Y5, { bay: 3.05, rows, margin: 0.6, skipBay: east ? (k, u) => Math.abs(fr.P(u, 0)[2]) < 3.1 : null });
     F.punch(ST, fr, 0, L, 0, G, { bay: 3.05 * 2, rows: grow, margin: 0.6, skipBay: east ? (k, u) => Math.abs(fr.P(u, 0)[2]) < 4.2 : null });
     F.fbox(STd, fr, -0.02, L + 0.02, G - 0.2, G + 0.12, -0.1, 0.02);
     F.fbox(ST, fr, -0.04, L + 0.04, Y5 - 0.15, Y5 + 0.15, -0.12, 0.02);
-    // the set-back sixth floor: a continuous ribbon of windows
-    const s = 1.3;
-    F.fq(F.GL, fr, 0, L, Y5 + 0.15, Y6 - 0.3, s + 0.1);
-    for (let u = 0.6; u < L; u += 1.2) F.fbox(MUL, fr, u - 0.05, u + 0.05, Y5 + 0.15, Y6 - 0.3, s - 0.02, s + 0.1);
-    F.fbox(MUL, fr, 0, L, Y5 + 0.9, Y5 + 0.98, s - 0.02, s + 0.1);
-    F.fbox(WT, fr, 0, L, Y6 - 0.3, Y6, s - 0.15, s + 0.1);
   });
   yield;
   // roof terrace at the setback, the sixth floor's roof, and the brick parapet block over the middle of the long bar
@@ -349,16 +349,15 @@ function turner(F, P) {
   const G = 4.6, TOP = 22.6, PH = 26.2;
   // podium: brick ground floor recessed behind a buff concrete fascia, round the slab on the west and south
   const pod = F.fp('w137480094'), pr = F.wind(pod);
-  const out = (i) => { const n = pr.length, a = pr[(i + n - 1) % n], b = pr[i % n], c = pr[(i + 1) % n]; return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) < 0; };   // an outer corner?
   F.ringWalls(pod, (fr, i) => {
-    const L = fr.L, e0 = out(i) ? 1.5 : 0, e1 = out(i + 1) ? 1.5 : 0;   // (the recessed walls of two sides meet 1.5 m in from an outer corner)
+    const L = fr.L, [e0, e1] = F.setback(pr, i, 1.5);
     F.fbox(CN, fr, 0, L, G - 1.1, G + 0.03, -0.05, 0.6);   // a lip 3 cm over the membrane (level with it, they fought)
     const n = Math.max(1, Math.round(L / 6));
     for (let k = 0; k < n; k++) {
-      const u0 = Math.max(e0, L * k / n + 0.2), u1 = Math.min(L - e1, L * (k + 1) / n - 0.2);
+      const u0 = k ? L * k / n + 0.2 : e0 > 0 ? e0 : e0 + 0.02, u1 = k < n - 1 ? L * (k + 1) / n - 0.2 : L - e1;
       if (u1 - u0 < 0.3) continue;
       if (k % 2) F.fbox(BR, fr, u0, u1, 0, G - 1.1, 1.2, 1.6); else { F.fq(F.GL, fr, u0, u1, 0, G - 1.1, 1.5); F.fbox(MUL, fr, (u0 + u1) / 2 - 0.04, (u0 + u1) / 2 + 0.04, 0, G - 1.1, 1.4, 1.5); }
-      const uc = k || !e0 ? L * k / n : 1.15;
+      const uc = k || e0 <= 0 ? L * k / n : 1.15;
       F.fbox(CNd, fr, uc - 0.25, uc + 0.25, 0, G - 1.1, 0.9, 1.4);
     }
     F.hq(CNd, fr, 0, L, G - 1.1, 0, 1.6, -1);
