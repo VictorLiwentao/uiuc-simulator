@@ -1,6 +1,7 @@
 // Third-person camera: over the shoulder, pulls in when a building blocks it, widens slightly when sprinting.
 // On the hoverboard it hangs further back (more with speed and height), tips down a little when high, and kicks
 // the field of view on boost.
+// On the bike it can go over the handlebars instead (first, handlebar.js).
 // Gadgets (the Illini Suit, the cannon) steer its feel through ext: extra distance and field of view with speed, a pitch
 // bias, how eagerly it swings behind you, a shake, or a full override (the cannon's cinematic shots).
 import * as THREE from 'three';
@@ -73,12 +74,13 @@ export class CameraRig {
       this.hasHead = false; this.cur = this.targetDist;
       return;
     }
+    const F = this.first; if (F && F.take(dt, input, player)) return;
     const board = !!player.boarding;
     const s = 0.0024 * input.sens;
     this.yaw += input.look.dx * s;
     this.pitch += input.look.dy * s * (input.invert ? -1 : 1);
     this.pitch = Math.max(-0.5, Math.min(1.25, this.pitch));
-    this.targetDist = Math.max(1.6, Math.min(this.maxDist || (board ? 16 : player.riding ? 12 : 10), this.targetDist + input.zoom * 0.6));
+    if (!(F && F.zoomIn(input, player))) this.targetDist = Math.max(1.6, Math.min(this.maxDist || (board ? 16 : player.riding ? 12 : 10), this.targetDist + input.zoom * 0.6));
     // board: further back with speed and height, and look down a little when high up
     const height = board ? Math.max(0, player.pos.y - (player.floorY || 0)) : 0;
     const sp01 = board ? Math.min(1, player.speed / 28) : 0;
@@ -129,5 +131,6 @@ export class CameraRig {
     const fov = base + this.fovKick;
     if (Math.abs(this.cam.fov - fov) > 0.01) { this.cam.fov = fov; this.cam.updateProjectionMatrix(); }
     this.fitNear(c);
+    if (F) F.ease(dt, player);
   }
 }

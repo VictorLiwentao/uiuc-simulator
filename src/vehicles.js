@@ -57,7 +57,10 @@ export function makeBike(opts) {
   const guardM = mat('#26282c', 0.3, 0.6); guardM.side = THREE.DoubleSide; M.guard = guardM;
   const SEG = lite ? 18 : 36;
   const bins = new Map();
-  const add = (grp, m, geo) => { let b = bins.get(grp); if (!b) bins.set(grp, b = new Map()); let l = b.get(m); if (!l) b.set(m, l = []); l.push(geo); };
+  // (the bars and all that is on them go last in their mesh, so the view over the handlebars, which has its own closer
+  // look at them, leaves them out by drawing less of it: handlebar.js)
+  let bars = false; const isBars = new Set();
+  const add = (grp, m, geo) => { if (bars) isBars.add(geo); let b = bins.get(grp); if (!b) bins.set(grp, b = new Map()); let l = b.get(m); if (!l) b.set(m, l = []); l.push(geo); };
   const WY = 0.345, WZ = 0.52;
 
   // ---- wheels
@@ -125,6 +128,7 @@ export function makeBike(opts) {
   add(F, M.dark, rod(HTb.clone().addScaledVector(h, -0.006), HTb.clone().addScaledVector(h, 0.016), 0.025, 0.0255, TS, false));
   // stem up to riser bars; the grips sit where the rider's palms are (about y 0.99, z 0.47, 0.3 out)
   const stem0 = HTt.clone().addScaledVector(h, -0.028), clamp = V3(0, 0.946, 0.428);
+  bars = true;
   add(F, M.dark, rod(stem0, clamp, 0.0155, 0.0145, TS)); sph(stem0, 0.0158, M.dark); sph(clamp, 0.0205, M.dark);
   const bp = [[0.356, 0.985, 0.462], [0.235, 0.98, 0.472], [0.13, 0.962, 0.453], [0.05, 0.948, 0.432], [0, 0.946, 0.428]];
   const bar = new THREE.CatmullRomCurve3([...bp.map(([x, y, z]) => V3(-x, y, z)), ...bp.slice(0, -1).reverse().map(([x, y, z]) => V3(x, y, z))]);
@@ -143,6 +147,7 @@ export function makeBike(opts) {
     const tt = (k) => SC.clone().addScaledVector(sd, -0.012).lerp(ttF, k).add(V3(-0.019, -0.008, 0));
     cab([V3(-0.224, 0.977, 0.497), V3(-0.165, 0.955, 0.555), V3(-0.06, 0.88, 0.49), V3(-0.026, 0.84, 0.37), tt(0.78), tt(0.4), tt(0.08), br(-1).add(V3(0.012, 0.02, 0.0))]);
   }
+  bars = false;
   // saddle: a leather city saddle, wide at the back and narrow at the nose, crowned and slightly dipped
   {
     const sg = new THREE.BoxGeometry(1, 1, 1, lite ? 3 : 6, 1, lite ? 5 : 10), p = sg.attributes.position;
@@ -224,9 +229,13 @@ export function makeBike(opts) {
   }
 
   // one mesh per material per group
-  for (const [grp, b] of bins) for (const [m, list] of b) {
+  const count = (l) => l.reduce((n, x) => n + (x.index ? x.index.count : x.attributes.position.count), 0);
+  g.userData.bars = [];   // the meshes with a part of the bars in them, and where it starts
+  for (const [grp, b] of bins) for (const [m, all] of b) {
+    const tail = all.filter(x => isBars.has(x)), list = [...all.filter(x => !isBars.has(x)), ...tail];
     const me = new THREE.Mesh(mergeGeometries(list.map(x => x.index ? x : x.toNonIndexed())), m);
     me.castShadow = true; me.receiveShadow = true; grp.add(me);
+    if (tail.length) g.userData.bars.push({ mesh: me, start: count(all) - count(tail) });
   }
   g.userData.wheels = wheels; g.userData.lens = lens; g.userData.crank = crank; g.userData.pedals = pedals;
   g.userData.paintMats = [paint]; g.userData.steer = steer;
