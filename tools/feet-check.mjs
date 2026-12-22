@@ -93,20 +93,22 @@ async function bikes() {
   // (the rack module's, and those that street modules draw themselves: as matrices of the same kind)
   const R = g.bikeRacks.src, O = g.contact.list.bikes, n0 = R.length / 16, n = n0 + O.length / 6, E = new Float32Array(n * 16); E.set(R);
   for (let i = n0, o = 0; i < n; i++, o += 6) E.set([O[o + 3] * O[o + 5], 0, O[o + 4] * O[o + 5], 0, 0, 1, 0, 0, 0, 0, 0, 0, O[o], O[o + 1], O[o + 2], 1], i * 16);
-  const pts = new Float32Array(n * 4), of = (i, s, k) => E[i * 16 + 12 + k] + s * 0.52 * E[i * 16 + k] + (i < n0 ? 0 : 0.16 * (k ? E[i * 16] : -E[i * 16 + 2]));   // (beside those drawn in one piece with their street: they would find themselves)
-  for (let i = 0; i < n; i++) { pts[i * 4] = of(i, -1, 0); pts[i * 4 + 1] = of(i, -1, 2); pts[i * 4 + 2] = of(i, 1, 0); pts[i * 4 + 3] = of(i, 1, 2); }
-  const what = new Uint16Array(n * 2), top = C.under(pts, C.still(), undefined, what), cells = new Map(), W = 40, off = [], gaps = []; await tick();
+  // six spots each: under either tyre, and 10 cm before and behind it. Right on a kerb or a path's edge a tyre may stand on either side of it
+  const M = 6, AT = [[-1, 0], [-1, -0.1], [-1, 0.1], [1, 0], [1, -0.1], [1, 0.1]];
+  const pts = new Float32Array(n * 2 * M), of = (i, [s, d], k) => E[i * 16 + 12 + k] + (s * 0.52 + d) * E[i * 16 + k] + (i < n0 ? 0 : 0.16 * (k ? E[i * 16] : -E[i * 16 + 2]));   // (beside those drawn in one piece with their street: they would find themselves)
+  for (let i = 0; i < n; i++) for (let m = 0; m < M; m++) { pts[(i * M + m) * 2] = of(i, AT[m], 0); pts[(i * M + m) * 2 + 1] = of(i, AT[m], 2); }
+  const what = new Uint16Array(n * M), top = C.under(pts, C.still(), undefined, what), cells = new Map(), W = 40, off = [], gaps = []; await tick();
   for (let i = 0; i < n; i++) { const k = Math.floor(E[i * 16 + 12] / W) + ',' + Math.floor(E[i * 16 + 14] / W); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(i); }
   let at0 = 0, done = 0;
   for (const [k, ids] of cells) {
     const [a, b] = k.split(',').map(Number); C.visit((a + 0.5) * W, (b + 0.5) * W);
-    const q = new Float32Array(ids.length * 4), h = new Float32Array(ids.length * 2), w = new Uint16Array(ids.length * 2);
-    ids.forEach((i, j) => { for (let m = 0; m < 4; m++) q[j * 4 + m] = pts[i * 4 + m]; for (let m = 0; m < 2; m++) { h[j * 2 + m] = top[i * 2 + m]; w[j * 2 + m] = what[i * 2 + m]; } });
+    const q = new Float32Array(ids.length * M * 2), h = new Float32Array(ids.length * M), w = new Uint16Array(ids.length * M);
+    ids.forEach((i, j) => { for (let m = 0; m < 2 * M; m++) q[j * 2 * M + m] = pts[i * 2 * M + m]; for (let m = 0; m < M; m++) { h[j * M + m] = top[i * M + m]; w[j * M + m] = what[i * M + m]; } });
     C.under(q, C.street(), h, w);
     E.set(R);   // (set on the ground as they came near)
     ids.forEach((i, j) => {
-      const y = (s) => E[i * 16 + 13] + s * 0.52 * E[i * 16 + 1], r = y(-1) - h[j * 2], f = y(1) - h[j * 2 + 1];
-      if (Math.max(h[j * 2], h[j * 2 + 1]) > 0.015) at0++; gaps.push(Math.abs(r), Math.abs(f)); if (Math.max(Math.abs(r), Math.abs(f)) > 0.015) off.push([...[E[i * 16 + 12], E[i * 16 + 14], r, f, h[j * 2], h[j * 2 + 1]].map(v => +v.toFixed(3)), i < n0 ? 'rack' : 'street', C.names[w[j * 2]], C.names[w[j * 2 + 1]]]);
+      const y = (s) => E[i * 16 + 13] + s * 0.52 * E[i * 16 + 1], g0 = j * M, gap = (v, o) => { const lo = Math.min(h[o], h[o + 1], h[o + 2]), hi = Math.max(h[o], h[o + 1], h[o + 2]); return v < lo ? v - lo : v > hi ? v - hi : 0; }, r = gap(y(-1), g0), f = gap(y(1), g0 + 3);
+      if (Math.max(h[g0], h[g0 + 3]) > 0.015) at0++; gaps.push(Math.abs(r), Math.abs(f)); if (Math.max(Math.abs(r), Math.abs(f)) > 0.015) off.push([...[E[i * 16 + 12], E[i * 16 + 14], r, f, h[g0], h[g0 + 3]].map(v => +v.toFixed(3)), i < n0 ? 'rack' : 'street', C.names[w[g0]], C.names[w[g0 + 3]]]);
     });
     if (++done % 20 === 0) await tick();
   }

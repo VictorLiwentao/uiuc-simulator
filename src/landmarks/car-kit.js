@@ -225,7 +225,7 @@ export function parkedCars(kit, spots, { seed = 7, collide = true } = {}) {
       Q.setFromAxisAngle(Y, -s.ang + flip + (r() - 0.5) * 0.05);
       const sc = 0.95 + r() * 0.08;
       S.set(sc, 0.97 + r() * 0.06, 0.97 + r() * 0.05);
-      s.y = s.y || LOT; P.set(s.x, s.y, s.z);
+      if (!s.y || Math.abs(s.y) <= 0.03) s.y = kit.standing(s.x, s.z, LOT); P.set(s.x, s.y, s.z);
       M.compose(P, Q, S); mesh.setMatrixAt(k, M);
       mesh.setColorAt(k, C.set(PAINT[Math.floor(r() * PAINT.length)]));
       parkedAt(kit, s, collide ? kit.collideBox(s.x, s.z, 4.6 * sc, 1.9, s.ang, (s.y || 0) + 1.5) : undefined);

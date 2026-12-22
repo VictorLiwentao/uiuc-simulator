@@ -4,6 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { landmarkMaterial, PALETTE } from '../materials.js';
 import { ring } from '../data.js';
 import { roadIndex, roadAt } from '../surface.js';
+import { gridH } from '../ground.js';
+import { RIBBON, ROAD_LIFT } from '../layers.js';
 
 // three.js's ExtrudeGeometry turns a shape's holes round only when it has to turn the outline itself: an outline that
 // already runs clockwise (every map footprint does, as (x, -z)) keeps holes that run the same way, and their walls then
@@ -201,6 +203,12 @@ export function makeKit(ctx) {
     shrub: (x, y, z, h, w = h * 1.2, tint = null) => { lmTrees(world).push({ x, y, z, h, kind: 'shrub', sx: w / h, tint }); },
     collideBox: (cx, cz, w, d, ang, h) => collision.addBox(cx, cz, w, d, ang, h),
     collidePoly: (r, h) => collision.addPoly(r, h),
+    // The height for something drawn into a landmark's own mesh that stands at (x, z): on paving laid at y, or (no y) on the
+    // map's walk or street there, or the lawn; with the fold of the relief, onto which lay.js lifts the paving itself.
+    standing: (x, z, y = null) => {
+      const T = ctx.terrain, r = y === null ? roadAt(roadIndex(world), x, z, 0.2) : 0, up = T && T.k ? (gridH(T, x, z) - T.height(x, z)) * T.k : 0;
+      return y === null && r < 0 ? up : Math.max(0, up) + (y !== null ? y : ROAD_LIFT[r] || RIBBON.road);
+    },
     // ... that blocks, but gets no contact shade at its foot (contact.js): it brings its own, or nothing stands there
     bare: (id) => { collision.polys[id].bare = true; return id; },
     // drop the map footprint's own collision for an OSM id (when its outline is a roof/canopy that people walk under);

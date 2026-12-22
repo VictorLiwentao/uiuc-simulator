@@ -554,7 +554,7 @@ export function* build(kit) {
   const wheelG = new THREE.CylinderGeometry(0.33, 0.33, 0.035, 10).rotateX(Math.PI / 2);
   function bike(x, y, z, ang, col, lean = 0) {
     // ang: heading of the bike's long axis; built along local +x, then rotated; y: the pad it stands on
-    parkedBike(x, y, z, ang);
+    y = kit.standing(x, z, y); parkedBike(x, y, z, ang);
     const parts = [];
     parts.push([wheelG.clone().translate(-0.52, 0.33, 0), '#151515'], [wheelG.clone().translate(0.52, 0.33, 0), '#151515']);
     parts.push([beamG([-0.52, 0.33, 0], [-0.12, 0.33, 0], 0.035, 0.035), col], [beamG([-0.12, 0.33, 0], [0.4, 0.78, 0], 0.04, 0.04), col], [beamG([-0.12, 0.33, 0], [-0.2, 0.82, 0], 0.04, 0.04), col]);
@@ -572,7 +572,7 @@ export function* build(kit) {
       for (let s = 0; s <= L + 0.01; s += 0.9) if (!spotOK(x + dx * s, z + dz * s, 1.0, { ...opt, tag: 'rack', pts: false })) return false;
       for (let s = 0; s <= L + 0.01; s += 0.9) if (!clearOfPts(x + dx * s, z + dz * s, 0.5)) { log.push('rack pts ' + (x + dx * s).toFixed(1) + ',' + (z + dz * s).toFixed(1)); return false; }
     }
-    const PAD = 0.03; pad(c0x, c0z, L + 1.6, 2.6, -ang, C.concLt, PAD);
+    const PAD = opt.on || 0.03; pad(c0x, c0z, L + 1.6, 2.6, -ang, C.concLt, PAD);
     for (const o of [-0.25, 0.25]) put('paint', xf(bx(L + 0.4, 0.04, 0.05, 0, 0.02, o), c0x, 0, c0z, -ang), C.galv);
     for (let k = 0; k < n; k++) {
       const s = k * 0.9, px = x + dx * s, pz = z + dz * s;
@@ -721,7 +721,7 @@ export function* build(kit) {
     for (const x of [-846, -832, -818, -790]) bench(x, zS + 0.9, 0, { area: false, bld: 0.4, road: 0.1 });
     bins(-825.0, zS - 0.9, 0, { area: false, bld: 0.4, road: null });
     // a crowded bike row along Nugent's west wing (the hall's court door is at z 425)
-    rackRow(-847.6, 401.2, Math.PI / 2, 8, 0.85, { area: false, bld: 0.2, road: 0.1 });
+    rackRow(-847.6, 401.2, Math.PI / 2, 8, 0.85, { area: false, bld: 0.2, road: 0.1, on: GROUND.on(GROUND.over, 2) });   // (on the plaza)
     // garden beds along the east bar (mulch strips, shrubs and grasses), leaving the door at -773 clear
     for (const [xa, xb] of [[-786.8, -777], [-769, -738]]) {
       const zb = 389.8, zc = 395.6;
@@ -903,7 +903,7 @@ export function* build(kit) {
       put('stone', kit.extrude([[xa, z + 1.1], [xb, z + 1.1], [xb, z + 1.35], [xa, z + 1.35]], 0, 0.16), C.concLt);
       put('paint', bx(xb - xa - 0.6, 0.05, 0.05, (xa + xb) / 2, 0.85, z), C.galv); put('paint', bx(xb - xa - 0.6, 0.05, 0.05, (xa + xb) / 2, 0.15, z), C.galv);
       for (let x = xa + 0.4; x <= xb - 0.3; x += 0.38) put('paint', bx(0.03, 0.72, 0.03, x, 0.15, z), C.galv);
-      for (let x = xa + 1; x < xb - 0.5; x += 0.76) if (rnd() < 0.45) bike(x, 0.038, z + (rnd() < 0.5 ? 0.7 : -0.7), Math.PI / 2 + (rnd() - 0.5) * 0.1, BIKE_COLS[Math.floor(rnd() * BIKE_COLS.length)]);
+      for (let x = xa + 1; x < xb - 0.5; x += 0.76) if (rnd() < 0.45) bike(x, 0.038, z + (rnd() < 0.5 ? 0.5 : -0.5), Math.PI / 2 + (rnd() - 0.5) * 0.1, BIKE_COLS[Math.floor(rnd() * BIKE_COLS.length)]);
       kit.collideBox((xa + xb) / 2, z, xb - xa, 2.2, 0, 0.9); claim((xa + xb) / 2, z, 3);
       for (const x of [-822, -790]) planter(x, 610.5, { force: true });
     }
