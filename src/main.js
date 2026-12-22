@@ -28,6 +28,7 @@ import { Surface } from './surface.js';
 import { Footing } from './footing.js';
 import { Contact } from './contact.js';
 import { PostFX } from './postfx.js';
+import { Eyes } from './eyes.js';
 import { loadTextures } from './textures.js';
 import { Collectibles } from './collectibles.js';
 import { Stats } from './stats.js';
@@ -254,7 +255,7 @@ async function boot() {
   setLoad(0, 'Fetching the campus map…');
   const world = await loadWorld((f) => setLoad(f * B.DL));
   setLoad(B.DL, 'Lighting the golden hour…'); await yieldFrame();
-  const env = new Environment(renderer, scene);
+  const env = new Environment(renderer, scene); post.env = env;
   env.sun.shadow.mapSize.set(quality.shadow, quality.shadow);
   if (params.has('t')) env.setHour(+params.get('t'));
   else env.setClock(localStorage.getItem('uiuc.clock') || 'real'); // Champaign's real time unless the player chose otherwise
@@ -301,7 +302,7 @@ async function boot() {
   // each module's vertices are repacked as soon as it is built (pack.js): unread uvs dropped, normals in 4 bytes. The
   // same picture from far fewer GPU bytes, which phones need. ?nopack turns it off.
   const PACK = !params.has('nopack');
-  const landmarks = createLandmarks({ THREE, scene, world, buildings, collision, U, pack: PACK ? (obj) => packObject(obj, planPack([{ object: obj }])) : null, onBuilt: weldBuilt });
+  const landmarks = createLandmarks({ THREE, scene, world, terrain, buildings, collision, U, pack: PACK ? (obj) => packObject(obj, planPack([{ object: obj }])) : null, onBuilt: weldBuilt });
   const carving = (f) => setLoad(0.58 + f * 0.24, `Carving the landmarks… ${Math.round(f * 100)}%`);
   const bootBatch = bootSet ? await landmarks.buildNear(start.x, start.z, BOOT_R, { onProgress: carving }) : await landmarks.buildAll({ onProgress: carving });
   for (const r of bootBatch) r.object.visible = true;   // (each module stays hidden until it is finished)
@@ -406,6 +407,7 @@ async function boot() {
   const interiors = game.interiors = new Interiors(game);   // enterable buildings and shops
   const title = game.title = new Title(game);               // the title menu and the start / travel picker
   const gadgets = game.gadgets = new Gadgets(game);         // the Illini Suit and the human cannon
+  const eyes = params.has('noeyes') ? null : (env.eyes = game.eyes = new Eyes(game));   // the picture brightens as you get used to the shade
   const passport = game.passport = new Passport(game);      // everything you have done, and the daily challenge
   const share = game.share = new Share(game);               // shared race challenges and places
   const guide = game.guide = new Guide(game);               // the guided start for first-time players
@@ -476,6 +478,7 @@ async function boot() {
     else if (game.state === 'custom') hud.customCamera(dt);
     gadgets.update(dt);   // after the player and camera moved
     weather.update(dt);
+    if (eyes) eyes.update(dt);
     env.update(dt, focus, camera.position);
     interiors.update(dt);
     nightLight.update(dt);

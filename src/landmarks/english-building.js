@@ -13,6 +13,7 @@
 // of the 1905 pavilion (the north one accessible: automatic glass doors and a switchback ramp). The towers sit
 // symmetric about the building's centre line, as the plans and the aerial photograph show. No photograph shows name
 // lettering on the building, so none is drawn.
+import { drawDoor } from './door-kit.js';
 import { raisedStrip } from '../surface.js';
 
 export const meta = {
@@ -263,8 +264,8 @@ export function build(kit) {
     const q = (M, u0, u1, y0, y1, dep) => quad(M, fr.P(u0, y0, dep), fr.P(u1, y0, dep), fr.P(u1, y1, dep), fr.P(u0, y1, dep), fr.n);
     fbox(Tr, fr, u, top, w + 0.5, 0.32, 0.08); for (const sd of [-1, 1]) fbox(Tr, fr, u + sd * (w / 2 + 0.12), BT, 0.24, top - BT, 0.06);
     if (auto) {
-      for (const [u0, u1] of [[u - w / 2, u - w / 2 + 0.07], [u + w / 2 - 0.07, u + w / 2], [u - 0.035, u + 0.035]]) q(Gl, u0, u1, BT, top, 0.12);
-      q(Gl, u - w / 2, u + w / 2, top - 0.1, top, 0.12); q(Gl, u - w / 2, u + w / 2, BT + 1.0, BT + 1.06, 0.12);
+      // (the frame and leaves in front of the opening's own glass, 24 cm behind the wall)
+      drawDoor({ w, h: top - BT, y0: BT, leaf: 2.2 }, u, 0.2, (role, u0, u1, y0, y1, d0) => { if (role !== 'glass') q(role === 'pull' ? Rf : Tr, u0, u1, y0, y1, d0); });
       q(Tr, u + w / 2 + 0.3, u + w / 2 + 0.5, BT + 0.9, BT + 1.1, -0.06);                     // the push-plate post
       q(Tr, u - w / 2, u + w / 2, BT, BT + 0.02, 0.12);
     } else {

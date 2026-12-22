@@ -3,7 +3,8 @@
 // it, found by testing the drawn triangles themselves (not the picture src/footing.js reads its heights from).
 //
 //   node tools/feet-check.mjs [dir, default dist] [--q high|low] [--only bikes|feet|cars] [--at "x,z,yaw;..."] [--all 1]
-// Allowed: 1.5 cm for a parked bike's tyre and for a shoe or a ridden bike that sinks in. --all 1 lists every one that is
+// Allowed: 1.5 cm for a parked bike's tyre, 2.5 cm for a sole that sinks in (the picture's dots are 12.5 cm wide, so a heel
+// right on a path's edge reads a little low); the crowd and its bikes are only counted. --all 1 lists every one that is
 // further off, not just the first few. Exit code 0 good, 1 something sinks or floats, 2 could not run.
 import puppeteer from 'puppeteer-core';
 import { spawn } from 'node:child_process';
@@ -169,10 +170,10 @@ try {
   }
   if (ONLY !== 'bikes' && ONLY !== 'cars') for (const [x, z, yaw] of AT) {
     if (ONLY === 'feet') await page.evaluate((x, z) => game.landmarks.buildNear(x, z, 120), x, z);
-    const r = await page.evaluate(feet, x, z, yaw || 0), low = (a) => (a && a.length ? Math.min(...a) : null), sunk = (a) => (a || []).filter(v => v < -0.015).length;
+    const r = await page.evaluate(feet, x, z, yaw || 0), low = (a) => (a && a.length ? Math.min(...a) : null), sunk = (a, by = 0.015) => (a || []).filter(v => v < -by).length;
     console.log(`feet at ${x}, ${z}: you ${JSON.stringify(r.you)}; crowd ${(r.crowd || []).length}, lowest ${low(r.crowd)}, ${sunk(r.crowd)} sunk; bikes ${(r.bike || []).length / 2}, lowest ${low(r.bike)}, ${sunk(r.bike)} wheels sunk`);
     if (r.odd.length) console.log('  ' + (ALL ? r.odd : r.odd.slice(0, 4)).join('\n  '));
-    if (sunk(r.you)) bad = 1;
+    if (sunk(r.you, 0.025)) bad = 1;
   }
 } catch (e) { console.error('feet-check could not run:', e.message); bad = 2; } finally { if (browser) await browser.close(); srv.kill(); }
 process.exit(bad);

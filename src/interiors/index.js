@@ -328,8 +328,10 @@ export class Interiors {
     if ((d.kind !== 'home' && d.kind !== 'hall') || d.r) return;
     const blocked = (x, z) => !!(C.inside(x, z, 0.1) || C.inside(x, z, 0.9));
     try {
+      let s = null; for (const m of this.providers) if (m.atDoorway) s = s || m.atDoorway(d);   // the door its building draws
       if (d.ox === undefined) { d.ox = d.x; d.oz = d.z; }
-      else { if (d.x !== d.ox || d.z !== d.oz) this.moveDoor(d, d.ox, d.oz); delete d.back; if (d.walled) { delete d.when; delete d.walled; } }
+      if (s) { d.ox = s.x; d.oz = s.z; }
+      if (d.x !== d.ox || d.z !== d.oz || d.back) { if (d.x !== d.ox || d.z !== d.oz) this.moveDoor(d, d.ox, d.oz); delete d.back; if (d.walled) { delete d.when; delete d.walled; } }
       if (!blocked(d.x + d.nx * 1.3, d.z + d.nz * 1.3)) return;
       for (let k = 0.5; k <= 8; k += 0.5) {
         const x = d.x + d.nx * k, z = d.z + d.nz * k;
