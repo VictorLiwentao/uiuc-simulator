@@ -23,6 +23,7 @@
 // (vertex colours, two-sided) and one canvas atlas (signs, flyers, banners, posters, chalk). Trees and shrubs through
 // kit.tree / kit.shrub.
 import { fogify } from '../env.js';
+import { wayfindFace } from './wayfind.js';
 
 // (treesIn: the area this module looks at, X0 Z0 X1 Z1 below)
 export const meta = { name: 'Main Quad and Illini Union grounds', osm: [], detail: true, treesIn: [-170, -360, 170, 200] };
@@ -143,16 +144,6 @@ export function* build(kit) {
     A.uv.push(q[0], q[1], q[2], q[1], q[2], q[3], q[0], q[1], q[2], q[3], q[0], q[3]);
   };
   const subUV = (q, a0, b0, a1, b1) => [q[0] + (q[2] - q[0]) * a0, q[1] + (q[3] - q[1]) * b0, q[0] + (q[2] - q[0]) * a1, q[1] + (q[3] - q[1]) * b1];
-  const wrapText = (text, maxW) => {
-    const words = text.split(' '), lines = []; let cur = '';
-    for (const w of words) { const t = cur ? cur + ' ' + w : w; if (cx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }
-    if (cur) lines.push(cur); return lines;
-  };
-  const arrow = (x, y, s, ang, colr) => {
-    cx.save(); cx.translate(x, y); cx.rotate(ang); cx.fillStyle = colr;
-    cx.beginPath(); cx.moveTo(0, -s); cx.lineTo(s * 0.78, -s * 0.12); cx.lineTo(s * 0.28, -s * 0.12); cx.lineTo(s * 0.28, s);
-    cx.lineTo(-s * 0.28, s); cx.lineTo(-s * 0.28, -s * 0.12); cx.lineTo(-s * 0.78, -s * 0.12); cx.closePath(); cx.fill(); cx.restore();
-  };
   const NAVY = '#13294b', ORANGE = '#e84a27';
 
   // wayfinding faces: 256 x 512 cells, two rows of four at the top of the atlas
@@ -170,24 +161,7 @@ export function* build(kit) {
     const rest = list.filter(e => !key.includes(e)).sort((a, b) => a.d - b.d).slice(0, 4 - key.length);
     const rows = [...key, ...rest].sort((a, b) => a.a - b.a);
     const b = { x: (faceN % 8) * U0, y: 0, w: U0, h: 2 * U0 }; faceN++;
-    cx.fillStyle = NAVY; cx.fillRect(b.x, b.y, b.w, b.h);
-    cx.fillStyle = ORANGE; cx.fillRect(b.x, b.y, b.w, 78);
-    cx.fillStyle = '#ffffff'; cx.font = FONT(800, 34); cx.textAlign = 'center'; cx.textBaseline = 'middle';
-    cx.fillText('MAIN QUAD', b.x + b.w / 2, b.y + 41);
-    let y = b.y + 112;
-    for (const e of rows) {
-      const ang = Math.round(e.a / (Math.PI / 4)) * (Math.PI / 4);
-      arrow(b.x + 34, y + 12, 17, ang, ORANGE);
-      cx.fillStyle = '#ffffff'; cx.font = FONT(700, 25); cx.textAlign = 'left';
-      const lines = wrapText(e.n, 178);
-      lines.forEach((t, i) => cx.fillText(t, b.x + 64, y + i * 28 + (lines.length === 1 ? 12 : 0)));
-      y += Math.max(64, lines.length * 28 + 30);
-      cx.fillStyle = 'rgba(255,255,255,0.18)'; cx.fillRect(b.x + 18, y - 18, b.w - 36, 2);
-    }
-    cx.fillStyle = ORANGE; cx.fillRect(b.x + 18, b.y + b.h - 58, b.w - 36, 4);
-    cx.fillStyle = '#c9d2e3'; cx.font = FONT(600, 15); cx.textAlign = 'center';
-    cx.fillText('University of Illinois', b.x + b.w / 2, b.y + b.h - 36);
-    cx.fillText('Urbana-Champaign', b.x + b.w / 2, b.y + b.h - 17);
+    wayfindFace(cx, b, 'MAIN QUAD', rows);
     return uvOf(b);
   };
 
