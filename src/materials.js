@@ -167,10 +167,10 @@ float sunCap(vec3 c) { float l = dot(c, vec3(0.3, 0.6, 0.1)); return l > 0.4 ? (
 const GLSL_SLATES = `
 float slates(vec2 p) {
   vec2 d = fwidth(p); float fw = max(d.x, d.y), n = length(normalize(vLN).xz);
-  float course = (1.0 - smoothstep(0.15, 0.45, fwidth(vLW.y) * 5.0)) * smoothstep(0.12, 0.35, n);
+  float course = (1.0 - smoothstep(0.15, 0.45, fwidth(vLW.y) * 5.0)) * smoothstep(0.1, 0.16, n);
   float r = fract(vLW.y * 5.0 + nz(p * vec2(4.0, 1.0)) * 0.3), flat_ = 1.0 - smoothstep(0.02, 0.1, n);
   float s = mix(0.979, 0.86 + 0.14 * smoothstep(0.0, 0.3, r), course) * mix(0.98, 0.92 + 0.12 * nz(p * 6.0), 1.0 - smoothstep(0.05, 0.15, fw))
-    * (0.95 + 0.1 * nzs(p * 0.9));
+    * (0.97 + 0.06 * nzs(p * 0.9));
   return flat_ > 0.0 ? mix(s, 0.96 * membrane(p, fw), flat_) : s;
 }`;
 

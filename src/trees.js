@@ -367,9 +367,11 @@ const FAR_NORMAL = /* glsl */`
   vLeaf = aBark.z > 0.0 ? 0.0 : 1.0;
   vec3 objectNormal = vec3( normal );
   #ifdef TREE_FAR
-  vec3 farC = vec3(0.0);
+  vec3 farC = vec3(0.0); float farK = 1.0;
   if (vLeaf > 0.5) {
-    vec3 s = aSph; float cy = aShape.x, rx = aShape.y, ry = aShape.z;
+    // each tree sets its clumps a little further out or in, so no two far crowns are the same ball
+    vec2 fh = fract(sin(vec2(dot(aSph, vec3(12.9, 78.2, 37.7)) + dot(instanceMatrix[3].xz, vec2(0.37, 0.71))) + vec2(0.0, 2.4)) * 4375.85);
+    vec3 s = aSph * (0.8 + 0.5 * fh.x); farK = 0.74 + 0.4 * fh.y; float cy = aShape.x, rx = aShape.y, ry = aShape.z;
     if (aShape.w > 0.5 && aShape.w < 1.5) {
       float t = clamp(s.y * 0.62 + 0.45, 0.0, 1.0);
       vec2 dxz = normalize(s.xz + vec2(1e-4, 0.0));
@@ -392,7 +394,7 @@ const BEGIN = /* glsl */`
   vec3 transformed = vec3( position );
   #ifdef TREE_FAR
   if (vLeaf > 0.5) {
-    transformed = farC + position * (aShape.w > 0.5 && aShape.w < 1.5 ? aShape.y * 0.75 : aShape.y);
+    transformed = farC + position * farK * (aShape.w > 0.5 && aShape.w < 1.5 ? aShape.y * 0.75 : aShape.y);
     if (aShape.w > 0.5 && aShape.w < 1.5) vMapUv.x += 0.25;
   }
   #endif
@@ -526,7 +528,7 @@ const MAP = /* glsl */`
     } else sampledDiffuseColor.rgb = a * vTint.rgb;
     #ifdef TREE_FAR
     // the far card is a whole crown in one texture: as dark as the near crown's mix of lit and shaded leaves
-    sampledDiffuseColor.rgb *= vec3(0.63, 0.64, 0.74);
+    sampledDiffuseColor.rgb *= vec3(0.66, 0.67, 0.76);
     #endif
   }
   diffuseColor *= sampledDiffuseColor;
@@ -594,7 +596,7 @@ function treeMaterial(atlas, far, a2c) {
       .replace('#include <normal_fragment_begin>', NORMAL)
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + DIRECT)
       // light goes from leaf to leaf inside a crown: its shaded side is a deep green, not the grey-black of a wall
-      .replace('#include <aomap_fragment>', far ? '#include <aomap_fragment>' : '#include <aomap_fragment>\n  if (vLeaf > 0.5) reflectedLight.indirectDiffuse *= vec3(1.45, 1.6, 1.0);')
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n  if (vLeaf > 0.5) reflectedLight.indirectDiffuse *= vec3(1.45, 1.6, 1.0);')
       .replace('#include <lights_fragment_begin>', lightsChunk());
   });
   return m;

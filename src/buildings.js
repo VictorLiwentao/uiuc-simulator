@@ -38,7 +38,7 @@ const HOUSE_BRICK = ['#8e4a37', '#9b5b45', '#7f4a3b', '#a56b52', '#86503f', '#b0
 // detail colours (sRGB bytes) and codes for the detail shader
 const C_UNIT = [170, 172, 170], C_UNIT2 = [138, 144, 148], C_VENT = [70, 72, 74], C_CONC = [172, 167, 158], C_CAP = [104, 102, 98],
   C_WHITE = [236, 234, 228], C_DARKM = [52, 55, 58], C_GUTTER = [84, 80, 74], C_DECK = [128, 104, 80],
-  C_DOME = [196, 206, 208], C_PAD = [112, 111, 107];
+  C_DOME = [196, 206, 208];
 const K_STONE = 1, K_UNIT = 2, K_BRICK = 3, K_PAINT = 4, K_ROOF = 5, K_CONC = 6, K_DECK = 7, K_DARK = 8;
 const NODOOR = [0, 0];
 
@@ -430,7 +430,7 @@ function flatRoofDetails(D, outer, holes, h, ph, area, opt, rnd) {
 }
 
 // A big flat roof is furnished in rows along the building: at each bay of a loose grid a rooftop unit, a skylight, a
-// vent pipe or (mostly) nothing, a hatch, and a walkway of pale pads down the middle. All from the building's own seed.
+// vent pipe or (mostly) nothing, and a hatch. All from the building's own seed.
 function bigRoof(D, outer, holes, y, [ax, az], placed, area, opt, rnd) {
   const { far, near } = D;
   let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
@@ -448,12 +448,6 @@ function bigRoof(D, outer, holes, y, [ax, az], placed, area, opt, rnd) {
     else if (k < 0.5 && lights) { far.up(x, y, z, ax, az, sx, 0.25, sz, C_CAP, K_STONE); far.up(x, y + 0.25, z, ax, az, sx - 0.16, 0.16, sz - 0.16, C_DOME, K_PAINT); }
     else if (k < 0.5) far.up(x, y, z, ax, az, sx, sy, sz, C_VENT, K_DARK);
     else { hatch = true; far.up(x, y, z, ax, az, sx, sy, sz, C_UNIT, K_DARK); }
-  }
-  // the walkway: pads end to end along the middle of the row nearest the centre, as far as the roof goes
-  const vm = v0 + (Math.floor(nv / 2) + (nv % 2 ? 1 : 0)) * dv, L = 3;
-  for (let u = u0 + 3; u + L < u1 - 2.5; u += L) {
-    const [x, z] = at(u + L / 2, vm);
-    if (free(x, z, L / 2) && rectInside(x, z, ax, az, L / 2 + 1, 1.2, outer, holes)) near.up(x, y, z, ax, az, L - 0.15, 0.035, 0.75, C_PAD, K_CONC);
   }
 }
 

@@ -538,7 +538,7 @@ export function build(kit) {
       tint(Tr, PAINT);
       for (let k = 0; k <= 14; k++) { const u = 0.3 + k * (L - 0.6) / 14; pr(Tr, fr, u - 0.05, u + 0.05, my0, my1, 0.04, 0, 'f'); }
       pr(Tr, fr, 0.3, L - 0.3, my1 - 0.08, my1, 0.04, 0, 'f');
-      tint(Rf, SL_G);
+      tint(Rf, SL_C);   // (sheet metal, paler than the slates: in their colour only its gable showed from the air, a loose bent bar)
       quad(Rf, [mx0 - 0.35, my1, s * (mz + 0.35)], [mx1 + 0.35, my1, s * (mz + 0.35)], [mx1 + 0.35, mr, 0], [mx0 - 0.35, mr, 0], [0, 1, s * 0.6]);
     }
     for (const [x, n] of [[mx0, -1], [mx1, 1]]) {

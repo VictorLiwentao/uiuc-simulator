@@ -721,17 +721,18 @@ export function waterMaterial() {
         return du * (vec2(b - a, c - a) + (a - b - c + d) * u.yx);
       }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        // two drifting sets of ripples, 70 and 32 cm. Each lies down before it is finer than the pixels, and what the
-        // surface loses in slope it gains in roughness: far water carries a soft sheen of sun, not a field of white specks.
+        // three drifting sets of ripples, 3 m, 70 and 32 cm, under gusts that ruffle one patch and leave the next smooth. Each
+        // lies down before it is finer than the pixels, and what the surface loses in slope it gains in roughness: far water
+        // is dark, streaked by the wind, with a soft sheen of sun, neither a field of white specks nor a grey sheet.
         vec2 q = vWW.xz * 0.35, dq = fwidth(vWW.xz); float fw = max(dq.x, dq.y);
-        float k1 = 1.0 - smoothstep(0.1, 0.35, fw), k2 = 1.0 - smoothstep(0.045, 0.16, fw);
-        vec2 sl = 0.12 * k1 * ripple(q * 4.0 + uTime * 0.6) + 0.135 * k2 * ripple(q * 9.0 - uTime * 0.9);
+        float gust = nzs(vWW.xz * vec2(0.05, 0.11) + uTime * 0.03), k0 = 1.0 - smoothstep(0.5, 1.6, fw), k1 = 1.0 - smoothstep(0.1, 0.35, fw), k2 = 1.0 - smoothstep(0.045, 0.16, fw);
+        vec2 sl = (0.03 + 0.06 * gust) * k0 * ripple(q * vec2(0.8, 1.3) + uTime * 0.25) + 0.12 * k1 * ripple(q * 4.0 + uTime * 0.6) + 0.135 * k2 * ripple(q * 9.0 - uTime * 0.9);
         vec3 wn = normalize(vec3(-sl.x, 1.0, -sl.y)), nx = dFdx(wn), ny = dFdy(wn);
-        float var = (0.01 * (1.0 - k1 * k1) + 0.013 * (1.0 - k2 * k2)) * (0.5 + nzs(vWW.xz * 0.05)) + min(0.25 * (dot(nx, nx) + dot(ny, ny)), 0.02);
+        float var = (0.01 * (1.0 - k1 * k1) + 0.013 * (1.0 - k2 * k2)) * (0.5 + gust) + min(0.25 * (dot(nx, nx) + dot(ny, ny)), 0.02);
         roughnessFactor = sqrt(sqrt(pow(roughnessFactor, 4.0) + 2.0 * var));
         normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);`)
       // the sun's sheen levels off well under white (a whole pond of mirrored sun burnt out and bloomed); single ripples near by may sparkle
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.directSpecular /= 1.0 + dot(reflectedLight.directSpecular, vec3(0.333)) / (0.5 + 0.9 * k2);');
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.directSpecular /= 1.0 + dot(reflectedLight.directSpecular, vec3(0.333)) / (0.03 + 0.07 * gust + 1.3 * k2 * k2);');
   });
   return m;
 }

@@ -399,7 +399,8 @@ export function build(kit) {
     for (const z of [zf, 30.0, 23.3, zb]) tbox('grey', x1 - x0, 0.42, 0.2, (x0 + x1) / 2, yt - 0.21, z); // long beams
     for (const y of [FL[1], FL[2], 13.8]) tbox('grey', x1 - x0, 0.2, 0.12, (x0 + x1) / 2, y, zf);      // front rails
     tbox('grey', x1 - x0 + 0.3, 0.75, 0.12, (x0 + x1) / 2, yt - 0.2, zf + 0.2);                  // front fascia
-    for (let x = x0 + 0.3; x < x1; x += 0.56) tbox('grey', 0.42, 0.04, zf - zb + 0.6, x, yt + 0.12, (zf + zb) / 2, 0, 0.55); // louvers
+    // louvers, hung between the beams, whose tops stand clear of them: laid over the beams they cut each into a row of dots
+    for (let x = x0 + 0.4; x < x1; x += 0.8) tbox('grey', 0.6, 0.05, zf - zb + 0.4, x, yt - 0.23, (zf + zb) / 2 - 0.1, 0, 0.55);
   }
 
   // ---------------------------------------------------------------- rooftop photovoltaic arrays
