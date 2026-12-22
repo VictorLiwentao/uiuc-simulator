@@ -225,7 +225,10 @@ export class Spawns {
     const col = this.g.collision, s = Math.sin(yaw), c = Math.cos(yaw); let f = 0;
     for (let t = 0.6; t < 5.3 && !f; t += 0.22) for (const k of [-0.28, 0, 0.28]) { const r = 0.1 * t + k; if (col.inside(x - s * t + c * r, z + c * t + s * r, 0.7)) { f = 12; break; } }
     for (const t of [2.4, 3.6, 4.8]) if (this.under(x - s * t, z + c * t) > 6) f += 3;
-    return f;
+    // (a post close before the lens, anywhere across a phone's wide picture)
+    const X = x - s * 4.5 + c * 0.45, Z = z + c * 4.5 + s * 0.45; let post = 0;
+    for (let q = 0.7; q < 4.4; q += 0.2) for (let l = -1.2 * q; l <= 1.2 * q; l += 0.2) if (col.inside(X + s * q + c * l, Z - c * q + s * l, 1.5)) post = Math.max(post, 9 - 5 * Math.abs(l) / q);   // (the nearer the middle, the worse)
+    return f + post;
   }
   // is a street in the way between here and there? (across the street is not at the building, and traffic hides it)
   across(x, z, fx, fz) {
@@ -405,6 +408,7 @@ export class Spawns {
     if (col.inside(x, z, 0.1)) return false;
     for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (col.inside(x + Math.cos(a) * 0.9, z + Math.sin(a) * 0.9, 0.1)) return false; }
     if (this.inStreet(x, z, 1.6)) return false;
+    const st = this.g.street; if (st && st.parkLane && st.parkLane(x, z)) return false;   // (a parked car's place)
     let inB = false; if (this.g.buildings) this.recsNear(x, z, 0, (r) => { if (!inB && this.pip(x, z, r.outer)) inB = true; });
     return !inB;
   }
