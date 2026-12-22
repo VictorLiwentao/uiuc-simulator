@@ -304,6 +304,7 @@ function* madigan(F, P) {
     const holes = [];
     for (const du of [-6.9, -3.45, 0, 3.45, 6.9]) F.win(holes, fr, uc + du, 8.9, 12.3, 2.4, { trim: LS, frameP: WT, sill: false, sashOpt: { cols: 3, rows: 3, meet: false } });
     F.wall(BR, fr, 0, L, 7.6, E, holes);
+    F.wall(BR, fr, 0, uc - 7.9, 0, 7.6); F.wall(BR, fr, uc + 7.9, L, 0, 7.6);   // beside the glass bay, down to the ground
     F.fbox(LS, fr, -0.05, L + 0.05, E - 0.5, E, -0.25, 0.02);
     F.fbox(LS, fr, -0.05, L + 0.05, 12.6, 12.9, -0.08, 0.02);
     // pediment: brick tympanum, limestone raking cornices, oculus

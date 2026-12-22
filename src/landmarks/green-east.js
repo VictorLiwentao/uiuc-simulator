@@ -78,7 +78,7 @@ export function build(kit) {
     g.translate((u0 + u1) / 2, (y0 + y1) / 2, -(d0 + d1) / 2); g.applyMatrix4(fr.m); return addG(M, col, g);
   }
   const fq = (M, col, fr, u0, u1, y0, y1, dep) => quad(M, col, fr.P(u0, y0, dep), fr.P(u1, y0, dep), fr.P(u1, y1, dep), fr.P(u0, y1, dep), fr.n);
-  // raw box in wall space with only some faces (f front, t top, b bottom, l left, r right); dep0 > dep1 (dep1 = front)
+  // raw box in wall space with only some faces (f front, t top, b bottom, l left, r right, k back); dep0 > dep1 (dep1 = front)
   function fw(M, col, fr, u0, u1, y0, y1, dep0, dep1, faces) {
     const P = fr.P, n = fr.n, d = fr.d;
     if (faces.includes('f')) quad(M, col, P(u0, y0, dep1), P(u1, y0, dep1), P(u1, y1, dep1), P(u0, y1, dep1), n);
@@ -86,6 +86,7 @@ export function build(kit) {
     if (faces.includes('b')) quad(M, col, P(u0, y0, dep0), P(u1, y0, dep0), P(u1, y0, dep1), P(u0, y0, dep1), [0, -1, 0]);
     if (faces.includes('l')) quad(M, col, P(u0, y0, dep0), P(u0, y0, dep1), P(u0, y1, dep1), P(u0, y1, dep0), [-d[0], 0, -d[2]]);
     if (faces.includes('r')) quad(M, col, P(u1, y0, dep0), P(u1, y0, dep1), P(u1, y1, dep1), P(u1, y1, dep0), d);
+    if (faces.includes('k')) quad(M, col, P(u0, y0, dep0), P(u1, y0, dep0), P(u1, y1, dep0), P(u0, y1, dep0), [-n[0], 0, -n[2]]);
   }
   // outline of an opening: square, round-headed (arch) or four-centred Tudor (tudor)
   function holePts(h) {
@@ -200,7 +201,7 @@ export function build(kit) {
       if (extra) extra(holes);
       wall(Bk, C.brick, fr, 0, fr.L, 0.9, top, holes);
       fw(Sm, C.lime, fr, -0.06, fr.L + 0.06, -0.3, 0.9, 0, -0.07, 'ft');
-      fw(Sm, C.cope, fr, -0.05, fr.L + 0.05, top, top + 0.22, 0.3, -0.05, 'ftb');
+      fw(Sm, C.cope, fr, -0.05, fr.L + 0.05, top, top + 0.22, 0.32, -0.05, 'ftblrk');
     }
     const span = (L, sp, m = 2.6) => { const n = Math.max(1, Math.floor((L - 2 * m) / sp) + 1), a = (L - (n - 1) * sp) / 2, o = []; for (let i = 0; i < n; i++) o.push(a + i * sp); return o; };
 
@@ -213,9 +214,9 @@ export function build(kit) {
       wall(Bk, C.brick, fr, 0, BU0, 0.9, PAR, holes.filter(h => h.u1 < BU0));
       wall(Bk, C.brick, fr, BU0, XA, 0.9, PAR + 0.6, holes.filter(h => h.u0 > BU0));
       fw(Sm, C.lime, fr, -0.06, XA, -0.3, 0.9, 0, -0.07, 'ft');
-      fw(Sm, C.cope, fr, -0.05, BU0, PAR, PAR + 0.22, 0.3, -0.05, 'ftb');
-      fw(Sm, C.cope, fr, BU1, XA + 0.05, PAR + 0.6, PAR + 0.82, 0.3, -0.05, 'ftbr');
-      fw(Bk, C.brick, fr, BU1, XA, PAR - 0.2, PAR + 0.6, 0.3, 0.05, 'l');
+      fw(Sm, C.cope, fr, -0.05, BU0, PAR, PAR + 0.22, 0.32, -0.05, 'ftblk');
+      fw(Sm, C.cope, fr, BU1, XA + 0.05, PAR + 0.6, PAR + 0.82, 0.32, -0.05, 'ftbrk');
+      fw(Bk, C.brick, fr, BU1, XA, PAR, PAR + 0.6, 0.3, 0, 'lrk');
       // limestone entrance bay: paired narrow windows on the upper floors, the door below with a transom
       const bf = face(BU0, 0.45, BU1, 0.45), bh = [];
       for (const r of [R2, R3]) for (const uu of [1.75, 4.05]) {
@@ -228,7 +229,8 @@ export function build(kit) {
       wall(Sm, C.lime, bf, 0, BU1 - BU0, -0.3, BT, bh);
       quad(Sm, C.lime, fr.P(BU0, -0.3, 0), fr.P(BU0, -0.3, -0.45), fr.P(BU0, BT, -0.45), fr.P(BU0, BT, 0), [-fr.d[0], 0, -fr.d[2]]);
       quad(Sm, C.lime, fr.P(BU1, -0.3, 0), fr.P(BU1, -0.3, -0.45), fr.P(BU1, BT, -0.45), fr.P(BU1, BT, 0), fr.d);
-      fw(Sm, C.cope, fr, BU0 - 0.1, BU1 + 0.1, BT, BT + 0.3, 0.3, -0.55, 'ftblr');
+      fw(Sm, C.cope, fr, BU0 - 0.1, BU1 + 0.1, BT, BT + 0.3, 0.32, -0.55, 'ftblrk');
+      fw(Sm, C.lime, fr, BU0, BU1, PAR, BT, 0.3, 0, 'lrk');                                          // its back over the roof
       fw(Sm, C.lime, fr, BU0 + 0.3, BU1 - 0.3, 13.0, 15.6, -0.45, -0.55, 'ftblr');                   // raised panel
       for (const y of [4.75, 8.85]) fw(Sm, C.cope, fr, BU0 - 0.05, BU1 + 0.05, y, y + 0.22, -0.4, -0.55, 'ftblr');   // string courses
       fq(Mt, '#2e2a26', bf, 1.65, 4.15, 0.15, 3.3, 0.33);                                            // doors
@@ -275,7 +277,7 @@ export function build(kit) {
       fq(Mt, C.char, sf, 0, sf.L, AF[0], APAR + 0.3, 0);
       for (let y = AF[0] + 0.4; y < APAR; y += 0.45) fw(Mt, '#2f3134', sf, 0, sf.L, y, y + 0.05, 0, -0.04, 'ft');
       fq(Gl, '#33434d', sf, 1.55, 2.05, AF[0] + 0.5, AF[3] + 3.6, -0.05);
-      fw(Mt, C.char, fr, 0, XS1 - XA, APAR, APAR + 0.3, 0.6, 0, 't');
+      fw(Mt, C.char, sf, 0, sf.L, DECK, APAR + 0.3, 0.25, 0, 'ltk');                                    // its back over the old roof
       quad(Mt, C.char, fr.P(XS1 - XA, AF[0], 0), fr.P(XS1 - XA, AF[0], 0.6), fr.P(XS1 - XA, APAR + 0.3, 0.6), fr.P(XS1 - XA, APAR + 0.3, 0), [-fr.d[0], 0, -fr.d[2]]);
       // curtain wall: 10 columns, spandrels at the floors, a transom in each floor, PV panes high up and to the east
       const g0 = XS1 - XA, g1 = XG1 - XA, nc = 10, cw = (g1 - g0) / nc, yT = 17.4;
@@ -302,7 +304,7 @@ export function build(kit) {
       fq(Sm, C.limeN, fr, g1, XE - XA, -0.3, APAR, 0);
       joints(fr, g1, XE - XA, -0.3, APAR); joints(fr, g0, g1, yT, APAR);
       fw(Sm, C.limeN, fr, g0 - 0.15, g0, AF[0], yT, 0.12, -0.05, 'fl');
-      fw(Sm, C.cope, fr, g0, XE - XA + 0.05, APAR, APAR + 0.12, 0.35, -0.04, 'ftb');
+      fw(Sm, C.cope, fr, g0, XE - XA + 0.05, APAR, APAR + 0.12, 0.35, -0.04, 'ftbk');
       // three louvred sunshades on diagonal rods
       for (const y of [AF[1] - 0.15, AF[2] - 0.15, AF[3] - 0.15]) {
         const u0 = XS0 - XA - 0.2, u1 = g1 + 0.1, dp = -1.5;
@@ -349,7 +351,7 @@ export function build(kit) {
         fq(Mt, '#4a5056', rf, 0.35 + 1.6 - 0.04, 0.35 + 1.6 + 0.04, y0 + 0.25, y1 - 0.25, 0.1);
         fw(Sm, C.cope, fr, 4.1, L - 1.2, y0 - 0.1, y0, 0.35, -0.04, 'ft');
       }
-      fw(Sm, C.cope, fr, gs1, L + 0.05, APAR, APAR + 0.14, 0.35, -0.05, 'ftb');
+      fw(Sm, C.cope, fr, gs1, L + 0.05, APAR, APAR + 0.14, 0.35, -0.05, 'ftbk');
     }
     // north face (parking lot): limestone ground floor, brick, two windows per floor
     {
@@ -358,7 +360,7 @@ export function build(kit) {
       wall(Sm, C.limeN, fr, 0, L, -0.3, 5.2, gh); joints(fr, 0, L, -0.3, 5.2);
       for (const f of [1, 2, 3]) for (const u of [4.0, 12.5, 19.5]) bh.push({ u0: u - 1.2, u1: u + 1.2, y0: AF[f] + 0.9, y1: AF[f] + 3.1, glass: C.glassN, rev: [Bk, C.brickN, C.lime] });
       wall(Bk, C.brickN, fr, 0, L, 5.2, APAR, bh);
-      fw(Sm, C.cope, fr, -0.05, L + 0.05, APAR, APAR + 0.14, 0.35, -0.05, 'ftb');
+      fw(Sm, C.cope, fr, -0.05, L + 0.05, APAR, APAR + 0.14, 0.35, -0.05, 'ftbk');
     }
     // west face over the old roof: limestone with a ribbon of top-floor windows
     {
@@ -366,11 +368,13 @@ export function build(kit) {
       const h = [{ u0: 1.0, u1: L - 1.0, y0: AF[3] + 0.6, y1: AF[3] + 3.3, glass: C.glassN, rev: [Sm, C.limeN] }];
       wall(Sm, C.limeN, fr, 0, L, DECK - 0.4, APAR, h);
       for (let u = 1.0 + 1.55; u < L - 1.0; u += 1.55) fq(Mt, '#4a5056', fr, u - 0.04, u + 0.04, AF[3] + 0.6, AF[3] + 3.3, 0.2);
-      fw(Sm, C.cope, fr, -0.05, L + 0.05, APAR, APAR + 0.14, 0.35, -0.05, 'ftb');
+      fw(Sm, C.cope, fr, -0.05, L + 0.05, APAR, APAR + 0.14, 0.35, -0.05, 'ftbk');
     }
+    // below the old roof: the corner past the old block, and the slot between the two
+    for (const [fr, u1] of [[face(XA + 1.35, ZN, XA + 1.35, -20.7), 2.09], [face(XA + 1.35, -20.7, XA, -20.7), 1.35]]) { fq(Sm, C.limeN, fr, 0, u1, -0.3, 5.2, 0); fq(Bk, C.brickN, fr, 0, u1, 5.2, DECK - (u1 > 2 ? 0.4 : 0), 0); }
     // addition roof, inner parapet, louvred penthouse, vents
     {
-      const AR4 = [[XA, ZA], [XE, ZA], [XE, ZN], [XA, ZN]];
+      const XW = XA + 1.35, AR4 = [[XW, ZA - 0.6], [XS1, ZA - 0.6], [XS1, ZA], [XE, ZA], [XE, ZN], [XW, ZN]];   // (west of XW the old roof goes on)
       slab(Sm, C.roof, AR4, AR - 0.3, AR);
       slab(Sm, C.limeN, kit.offset(AR4, -0.03), AR, APAR, [kit.offset(AR4, -0.3)]);
       bx(Mt, '#80868a', 84.3, 94.9, AR, 22.6, -16.4, -9.4);
@@ -439,7 +443,8 @@ export function build(kit) {
     const stain = (k) => ['#252a36', '#2b2632', '#22303a', '#30282a', '#262c2a'][k % 5];
     // plain stone wall with openings (glass tinted like stained glass seen from outside)
     const swall = (fr, u0, u1, y0, y1, holes) => wall(Sm, C.st, fr, u0, u1, y0, y1, holes, 0.3);
-    const capT = (fr, u0, u1, y, dep = 0.6) => fw(Sm, C.cope, fr, u0 - 0.08, u1 + 0.08, y, y + 0.25, dep, -0.1, 'ftblr');
+    // the coping on a wall top, and the parapet's own back below it
+    const capT = (fr, u0, u1, y, dep = 0.6) => { fw(Sm, C.cope, fr, u0 - 0.08, u1 + 0.08, y, y + 0.25, dep, -0.1, 'ftblrk'); fw(Sm, C.st, fr, u0, u1, y - 0.5, y, dep - 0.1, 0, 'k'); };
     // slot window with stone mullion bars every ~1.6 m of height
     function slot(fr, holes, u, w, y0, y1, k) {
       holes.push({ u0: u - w / 2, u1: u + w / 2, y0, y1, glass: stain(k), rev: [Sm, C.stD] });
@@ -448,10 +453,11 @@ export function build(kit) {
     }
     // stepped buttress pier standing in front of a wall
     function pier(fr, u0, u1, yTop, proud = 0.7) {
-      fw(Sm, C.st, fr, u0, u1, -0.4, yTop - 1.2, 0, -proud, 'flr');
-      fw(Sm, C.st, fr, u0 + 0.12, u1 - 0.12, yTop - 1.2, yTop - 0.35, 0, -proud + 0.25, 'flr');
-      fw(Sm, C.cope, fr, u0, u1, yTop - 1.3, yTop - 1.2, 0, -proud, 't');
-      fw(Sm, C.cope, fr, u0 + 0.04, u1 - 0.04, yTop - 0.35, yTop, 0, -proud + 0.21, 'ftlr');
+      // (above the parapet it stands free: 0.3 m deep behind the wall's face, with a back)
+      fw(Sm, C.st, fr, u0, u1, -0.4, yTop - 1.2, 0.3, -proud, 'flrk');
+      fw(Sm, C.st, fr, u0 + 0.12, u1 - 0.12, yTop - 1.2, yTop - 0.35, 0.3, -proud + 0.25, 'flrk');
+      fw(Sm, C.cope, fr, u0, u1, yTop - 1.3, yTop - 1.2, 0.3, -proud, 't');
+      fw(Sm, C.cope, fr, u0 + 0.04, u1 - 0.04, yTop - 0.35, yTop, 0.32, -proud + 0.21, 'ftlrk');
       fq(Sm, C.stD, fr, (u0 + u1) / 2 - 0.05, (u0 + u1) / 2 + 0.05, 1.0, yTop - 1.4, -proud - 0.005);
     }
 
@@ -467,6 +473,7 @@ export function build(kit) {
       const xp = k === 0 ? 170.9 : WB[k - 1][0];
       if (xp > x) { const rf = face(xp, za, x, za); swall(rf, 0, rf.L, -0.4, EAVE, []); capT(rf, 0, rf.L, EAVE); }
     });
+    { const fr = face(168.1, ZNF, 168.1, -294.6); swall(fr, 0, fr.L, -0.4, EAVE, []); capT(fr, 0, fr.L, EAVE); }   // round the corner to the north gable
     // --- nave east side above the educational wing, and the east bays south of it
     {
       const fr = face(183.8, -282.5, 183.8, -295.6), holes = [];
@@ -487,9 +494,9 @@ export function build(kit) {
       copedGable(Sm, C.st, fr, -0.1, fr.L + 0.1, EAVE, TRID + 0.15, 0.6, 0.6, false, false, C.cope);
       fw(Sm, C.cope, fr, -0.2, fr.L + 0.2, EAVE - 0.25, EAVE, 0.3, -0.12, 'ftb');
       for (const [u0, u1] of [[-0.5, 1.1], [fr.L - 1.1, fr.L + 0.5]]) {
-        fw(Sm, C.st, fr, u0, u1, -0.4, EAVE + 3.4, 0, -0.55, 'flrt');
+        fw(Sm, C.st, fr, u0, u1, -0.4, EAVE + 3.4, 0.3, -0.55, 'flrtk');
         for (let k = 0; k < 3; k++) fq(Sm, C.stD, fr, u0 + 0.35 + k * 0.4, u0 + 0.4 + k * 0.4, 2.0, EAVE + 3.0, -0.555);
-        fw(Sm, C.cope, fr, u0 + 0.1, u1 - 0.1, EAVE + 3.4, EAVE + 4.3, 0, -0.4, 'ftlr');
+        fw(Sm, C.cope, fr, u0 + 0.1, u1 - 0.1, EAVE + 3.4, EAVE + 4.3, 0.2, -0.4, 'ftlrk');
       }
       // returns of the transept arm (north and south faces)
       const rn = s < 0 ? face(165.4, -277.8, 162.6, -277.8) : face(185.8, -277.8, 183.3, -277.8);
@@ -526,9 +533,9 @@ export function build(kit) {
       copedGable(Sm, C.st, face(RX1, ZNF, RX0, ZNF), -0.1, RX1 - RX0 + 0.1, EAVE, RIDGE + 0.15, 0.6, 0.6, false, false, C.cope);
       for (const [x0, x1] of [[167.2, 169.4], [183.2, 186.2]]) {
         const pf = face(x1, ZNF, x0, ZNF);
-        fw(Sm, C.st, pf, 0, pf.L, -0.4, 16.2, -0.2, -1.0, 'flrt');
-        fw(Sm, C.st, pf, 0.3, pf.L - 0.3, 16.2, 17.4, -0.2, -0.8, 'flrt');
-        fw(Sm, C.cope, pf, 0.5, pf.L - 0.5, 17.4, 17.7, -0.2, -0.7, 'ftlr');
+        fw(Sm, C.st, pf, 0, pf.L, -0.4, 16.2, 0.3, -1.0, 'flrtk');
+        fw(Sm, C.st, pf, 0.3, pf.L - 0.3, 16.2, 17.4, 0.1, -0.8, 'flrtk');
+        fw(Sm, C.cope, pf, 0.5, pf.L - 0.5, 17.4, 17.7, 0, -0.7, 'ftlrk');
         for (let k = 0; k < 2; k++) fq(Sm, C.stD, pf, 0.7 + k * 0.6, 0.76 + k * 0.6, 2.0, 15.8, -1.005);
       }
     }
@@ -647,7 +654,11 @@ export function build(kit) {
       const fs = face(EX0, EZ1, EX1, EZ1), hs = [];
       for (let k = 0; k < 10; k++) { const u = 2.5 + k * 3.7; if (u > fs.L - 1.5) break; for (const [y0, y1] of [[1.1, 3.3], [4.8, 7.0]]) hs.push({ u0: u - 0.85, u1: u + 0.85, y0, y1, glass: '#39434a', rev: [Sm, C.stD] }); }
       swall(fs, 0, fs.L, -0.4, EH, hs);
-      for (const f of [fn, fs]) { capT(f, 0, f.L, EH, 0.4); fw(Sm, C.stL, f, -0.05, f.L + 0.05, -0.4, 0.6, 0, -0.06, 'ft'); }
+      // the east end, beside the Foundation's court
+      const fe = face(EX1, EZ1, EX1, EZ0), he = [];
+      for (const u of [3.2, 6.3, 9.4]) for (const [y0, y1] of [[1.1, 3.3], [4.8, 7.0]]) he.push({ u0: u - 0.85, u1: u + 0.85, y0, y1, glass: '#39434a', rev: [Sm, C.stD] });
+      swall(fe, 0, fe.L, -0.4, EH, he);
+      for (const f of [fn, fs, fe]) { capT(f, 0, f.L, EH, 0.4); fw(Sm, C.stL, f, -0.05, f.L + 0.05, -0.4, 0.6, 0, -0.06, 'ft'); }
       slab(Sm, '#7d7a74', [[EX0, EZ0], [EX1, EZ0], [EX1, EZ1], [EX0, EZ1]], EH - 0.4, EH - 0.15);
       bx(Mt, '#9da1a3', 200, 203.4, EH - 0.15, EH + 1.3, -291, -288.6);
       // north door into the wing, under a flat canopy
@@ -748,7 +759,7 @@ export function build(kit) {
       copedGable(Ls, C.st, fr, -0.15, fr.L + 0.15, E2, 12.4, 0.45, 0.5, true, true, C.cope);
       fw(Ls, C.tr, fr, -0.15, fr.L + 0.15, E2 - 0.28, E2, 0.2, -0.14, 'ftb');
       gableRoof(Sl, C.slateD, EX0 - 0.15, 34.93, -12.5, -10.45, E2, 12.4, 'z', 0.3, 0.0);
-      const rf = face(34.78, -10.5, 34.78, -12.5); swall(rf, 0, rf.L, -0.4, E2, []); base(rf);
+      for (const rf of [face(34.78, -10.5, 34.78, -12.5), face(EX0, -12.5, EX0, -10.5)]) { swall(rf, 0, rf.L, -0.4, E2, []); base(rf); }   // the bay's sides
       const f2 = face(EX1, EZN, 34.78, EZN), h2 = [];
       twin(f2, h2, f2.L / 2, 1.6, 1.0, 3.4, 2); twin(f2, h2, f2.L / 2, 1.4, 4.6, 6.7, 2, false);
       swall(f2, 0, f2.L, -0.4, E2, h2); base(f2); eaveBand(f2);

@@ -128,7 +128,7 @@ export function* build(kit) {
     fq(Gl, gcol(wk++, o.glass, o.plain), fr, u0, u1, y0, y1, dep - 0.045);   // 2.5 cm over the frame plate
     if (o.mull) fb(Mt, o.fcol || '#2b2e31', fr, (u0 + u1) / 2 - 0.03, (u0 + u1) / 2 + 0.03, y0, y1, dep - 0.08, dep - 0.035, 'flr');
     if (o.tr) fb(Mt, o.fcol || '#2b2e31', fr, u0, u1, y1 - o.tr - 0.03, y1 - o.tr + 0.03, dep - 0.08, dep - 0.035, 'ftb');
-    if (o.sill) fb(Sm, o.sill, fr, u0 - 0.08, u1 + 0.08, y0 - 0.12, y0, dep - 0.12, dep, 'ftlr');
+    if (o.sill) fb(Sm, o.sill, fr, u0 - 0.08, u1 + 0.08, y0 - 0.12, y0, dep - 0.12, dep, 'ftblr');
     if (o.lintel) fb(Sm, o.lintel, fr, u0 - (o.lw ?? 0.12), u1 + (o.lw ?? 0.12), y1 + 0.02, y1 + (o.lh ?? 0.24), dep - 0.06, dep, 'ftblr');
   }
   // a grid of punched windows: n floors from y0, h apart, cols columns over [u0,u1]
@@ -156,9 +156,11 @@ export function* build(kit) {
       const a = u0 + i * w, b = a + w, c = col2 && i % 2 ? col2 : col;
       quad(Sm, c, fr.P(a, y, 0), fr.P(b, y, 0), fr.P(b, y - drop, -out), fr.P(a, y - drop, -out), [fr.n[0], 1, fr.n[2]]);
       fq(Sm, c, fr, a, b, y - drop - val, y - drop, -out);
+      // (the cloth from below and behind, 2 cm in)
+      quad(Sm, c, fr.P(a, y - 0.02, 0), fr.P(b, y - 0.02, 0), fr.P(b, y - drop - 0.02, -out + 0.02), fr.P(a, y - drop - 0.02, -out + 0.02), [-fr.n[0], -1, -fr.n[2]]);
+      quad(Sm, c, fr.P(a, y - drop - val, -out + 0.02), fr.P(b, y - drop - val, -out + 0.02), fr.P(b, y - drop, -out + 0.02), fr.P(a, y - drop, -out + 0.02), [-fr.n[0], 0, -fr.n[2]]);
     }
-    tri(Sm, col, fr.P(u0, y, 0), fr.P(u0, y - drop, -out), fr.P(u0, y - drop - val, -out), [-fr.d[0], 0, -fr.d[2]]);
-    tri(Sm, col, fr.P(u1, y, 0), fr.P(u1, y - drop, -out), fr.P(u1, y - drop - val, -out), fr.d);
+    for (const [u, s] of [[u0, -1], [u1, 1]]) for (const k of [0, 1]) { const w = u - s * k * 0.02; tri(Sm, col, fr.P(w, y, 0), fr.P(w, y - drop, -out), fr.P(w, y - drop - val, -out), [fr.d[0] * s * (1 - 2 * k), 0, fr.d[2] * s * (1 - 2 * k)]); }
   }
   function shopfront(fr, u0, u1, y0, y1, dep, o = {}) {
     const fc = o.fcol || '#1d1f22', n = Math.max(1, Math.round((u1 - u0) / (o.step || 2.4))), w = (u1 - u0) / n, tr = Math.min(y1 - 0.5, y0 + (o.tr ?? 2.7));
@@ -399,12 +401,12 @@ export function* build(kit) {
       slab(Sm, '#7f817f', kit.offset(fp, -0.2), 9.3, 9.38);             // roof membrane, 8 cm proud (3 cm flickered from afar)
       for (const e of edges(fp)) {
         const { fr, L } = e, nb = Math.max(1, Math.round(L / 6.6)), bw = L / nb;
-        for (let b = 0; b <= nb; b++) fb(Sm, CON, fr, b * bw - 0.3, b * bw + 0.3, 0, 9.3, 0, 0.6, 'flr');   // columns
+        for (let b = 0; b <= nb; b++) fb(Sm, CON, fr, b * bw - 0.3, b * bw + 0.3, 0, 9.3, 0, 0.6, 'flrk');   // columns
         for (let i = 1; i < DECKS.length; i++) {
           const y = DECKS[i];
-          fq(Mt, RUST, fr, 0.3, L - 0.3, y, y + 0.9, 0.45);                                       // rust-red panels
-          for (const yy of [y + 0.45, y + 1.05]) fb(Mt, '#1d1f21', fr, 0, L, yy - 0.03, yy + 0.03, -0.08, 0, 'ftb');
-          for (let u = 0.6; u < L - 0.3; u += 1.65) fb(Mt, '#1d1f21', fr, u - 0.03, u + 0.03, y, y + 1.08, -0.07, -0.01, 'f');
+          fb(Mt, RUST, fr, 0.3, L - 0.3, y, y + 0.9, 0.45, 0.5, i === DECKS.length - 1 ? 'ftk' : 'f');   // rust-red panels
+          for (const yy of [y + 0.45, y + 1.05]) fb(Mt, '#1d1f21', fr, 0, L, yy - 0.03, yy + 0.03, -0.08, 0, 'ftbk');
+          for (let u = 0.6; u < L - 0.3; u += 1.65) fb(Mt, '#1d1f21', fr, u - 0.03, u + 0.03, y, y + 1.08, -0.07, -0.01, 'fk');
         }
         // X bracing in alternate bays on the two lower levels
         for (let b = 1; b < nb - 1; b += 2) for (const [ya, yb] of [[0.3, 2.5], [3.4, 5.6]]) { strut(Mt, '#5d6266', fr, b * bw + 0.4, ya, (b + 1) * bw - 0.4, yb, 0.14, 0.3, 0.42); strut(Mt, '#5d6266', fr, (b + 1) * bw - 0.4, ya, b * bw + 0.4, yb, 0.14, 0.3, 0.42); }
@@ -437,7 +439,7 @@ export function* build(kit) {
       for (const e of edges(wing)) {
         const { fr, L } = e;
         if (L < 2) continue;
-        fb(Mt, BRZ, fr, -0.1, L + 0.1, 4.3, 5.1, -0.3, 0, 'ftb');
+        fb(Mt, BRZ, fr, -0.1, L + 0.1, 4.3, 5.1, -0.3, 0, 'ftblr');
         if (e.nx < -0.9) { fq(Mt, '#5a5048', fr, L / 2 - 0.6, L / 2 + 0.6, 0, 2.3, -0.03); sign(fr, L / 2 + 1.5, L / 2 + 5.5, 2.6, 3.6, -0.05, 'att'); }
       }
       { const xs = main.map(p => p[0]), zs = main.map(p => p[1]); roofUnits((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2, H - 0.8, [[0, -8, 6, 5, 2.4], [3, 10, 3, 3, 1.4], [-6, 2, 2.4, 2.4, 3.4, '#8d9092']]); }
@@ -496,7 +498,7 @@ export function* build(kit) {
         if (same(e, gf)) {
           // grey box (west 8.6 m): taller, with recessed square panels, dark openings between piers, the blue flag
           const w0 = 0, w1 = 8.6;
-          fb(Sm, '#cfccc4', fr, w0, w1, 0, H + 0.9, -0.5, 0, 'ftlr');
+          fb(Sm, '#cfccc4', fr, w0, w1, 0, H + 0.9, -0.5, 0, 'ftlrk');
           for (const [a, b] of [[0.4, 4.1], [4.5, 8.2]]) { fq(Sm, '#bfbbb2', fr, a, b, 5.0, 8.8, -0.52); fb(Sm, '#d6d3cb', fr, a - 0.1, b + 0.1, 4.9, 9.0, -0.6, -0.5, 'f'); }
           for (const [a, b] of [[0.9, 3.7], [4.9, 7.7]]) win(fr, a, b, 0.4, 3.9, { glass: '#29333b', frame: 0.08, fcol: '#1c1c1c', dep: -0.5, plain: true });
           sign(fr, w1 - 0.9, w1 - 0.2, 5.2, 6.0, -1.1, 'blueflag');
@@ -557,11 +559,13 @@ export function* build(kit) {
         for (let u = 0; u <= L + 0.01; u += L / Math.round(L / 3.2)) fb(Bk, '#8f4d38', f, u - 0.28, u + 0.28, 0, 2.1, -0.28, 0.28, 'ftlrk');
         fb(Bk, '#8f4d38', f, 0, L, 0, 0.5, -0.12, 0.12, 'ftk');
         for (const y of [0.6, 1.8]) fb(Mt, '#151515', f, 0, L, y - 0.03, y + 0.03, -0.03, 0.03, 'ftb');
-        for (let u = 0.15; u < L; u += 0.14) fb(Mt, '#151515', f, u - 0.012, u + 0.012, 0.5, 1.8, -0.012, 0.012, 'f');
+        for (let u = 0.15; u < L; u += 0.14) fb(Mt, '#151515', f, u - 0.012, u + 0.012, 0.5, 1.8, -0.012, 0.012, 'fk');
       }
       // the canopy: posts and a red standing-seam lean-to against the bar's south wall
       for (let x = gx0 + 6; x < gx1; x += 5.5) addG(Mt, '#1f1f1f', kit.cyl(0.07, 0.07, 3.0, x, 0, gz0 + 6.5, 6));
-      { const y0 = 3.9, y1 = 3.0, z0 = gz0, z1 = gz0 + 6.8; quad(Mt, '#9b3a2c', [gx0 + 5, y0, z0], [gx1, y0, z0], [gx1, y1, z1], [gx0 + 5, y1, z1], [0, 1, 0.3]); quad(Mt, '#7a2e24', [gx0 + 5, y0 - 0.06, z0], [gx1, y0 - 0.06, z0], [gx1, y1 - 0.06, z1], [gx0 + 5, y1 - 0.06, z1], [0, -1, 0]); }
+      { const y0 = 3.9, y1 = 3.0, z0 = gz0, z1 = gz0 + 6.8; quad(Mt, '#9b3a2c', [gx0 + 5, y0, z0], [gx1, y0, z0], [gx1, y1, z1], [gx0 + 5, y1, z1], [0, 1, 0.3]); quad(Mt, '#7a2e24', [gx0 + 5, y0 - 0.06, z0], [gx1, y0 - 0.06, z0], [gx1, y1 - 0.06, z1], [gx0 + 5, y1 - 0.06, z1], [0, -1, 0]);
+        quad(Mt, '#7a2e24', [gx0 + 5, y1 - 0.06, z1], [gx1, y1 - 0.06, z1], [gx1, y1, z1], [gx0 + 5, y1, z1], [0, 0, 1]);
+        for (const [x, s] of [[gx0 + 5, -1], [gx1, 1]]) quad(Mt, '#7a2e24', [x, y0 - 0.06, z0], [x, y1 - 0.06, z1], [x, y1, z1], [x, y0, z0], [s, 0, 0]); }
       for (let i = 0; i < 5; i++) { const x = gx0 + 7 + i * 4, z = gz0 + 3.2; box(Sm, '#5a3a26', x - 0.9, x + 0.9, 0.72, 0.78, z - 0.45, z + 0.45); box(Sm, '#4a3020', x - 0.9, x + 0.9, 0.42, 0.47, z - 0.9, z - 0.6); box(Sm, '#4a3020', x - 0.9, x + 0.9, 0.42, 0.47, z + 0.6, z + 0.9); }
       kit.collideBox((gx0 + gx1) / 2, gz1, gx1 - gx0, 0.6, 0, 2.1);
       kit.collideBox(gx0, (gz0 + gz1) / 2, 0.6, gz1 - gz0, 0, 2.1);
@@ -591,7 +595,7 @@ export function* build(kit) {
           if (sixth) shopfront(fr, a - 0.2, c + 0.2, 0, 3.6, 0.3, { step: 1.5, door: (a + c) / 2, rc: '#d8cfbf' });
           else if (e.nz > 0.9 || e.nx < -0.9) win(fr, a + 0.6, c - 0.6, 1.0, 3.4, { glass: '#2c3640', plain: true, fcol: '#ecebe6' });
         }
-        for (let b = 0; b <= nb; b++) fb(Bk, BR, fr, b * bw - 0.55, b * bw + 0.55, 0, TOP + 1.0, -0.12, 0, 'flr');
+        for (let b = 0; b <= nb; b++) fb(Bk, BR, fr, b * bw - 0.55, b * bw + 0.55, 0, TOP + 1.0, -0.12, 0.36, 'flr');   // (back to the recessed wall)
         fb(Sm, '#bdb6a8', fr, -0.1, L + 0.1, TOP - 0.25, TOP + 0.05, -0.2, 0, 'ftb');
         if (sixth) {
           // the continuous black awning, the ILLINOIS sign on it
@@ -659,7 +663,7 @@ export function* build(kit) {
         // red pilaster strips running the full height on the street faces, grey panels at the ends
         if (street) {
           for (let b = 1; b < nb; b++) if (b % 2 === 1) fb(Sm, RED, fr, b * bw - 0.32, b * bw + 0.32, 0, TOP + 0.9, -0.22, 0, 'ftlr');
-          fq(Mt, GP, fr, 0, 0.9, B, TOP, -0.09); fq(Mt, GP, fr, L - 0.9, L, B, TOP, -0.09);   // in front of the end windows' frames (-0.05) and glass (-0.075)
+          fb(Mt, GP, fr, 0, 0.9, B, TOP, -0.09, 0, 'flr'); fb(Mt, GP, fr, L - 0.9, L, B, TOP, -0.09, 0, 'flr');   // in front of the end windows' frames (-0.05) and glass (-0.075)
         }
         if (wright) sign(fr, L - 12, L - 2, 3.6, 3.95, -0.12, 'smile');
       }
@@ -731,8 +735,8 @@ export function* build(kit) {
       fb(Sm, '#e6e3db', fr, 0, split, 0, 6.2, -0.15, 0, 'ft');
       shopfront(fr, 0.7, split - 0.6, 0, 3.4, -0.17, { step: 2.2, door: split - 2.0, rc: '#cbbfae' });
       sign(fr, 1.0, split - 1.0, 4.05, 5.35, -0.2, 'jurassic');
-      fb(Bk, '#7e4a37', fr, split, split + 0.7, 0, 7.4, -0.2, 0, 'ftlr'); fb(Bk, '#7e4a37', fr, L - 0.7, L, 0, 7.4, -0.2, 0, 'ftlr');
-      fb(Sm, '#c8261e', fr, split + 0.7, L - 0.7, 3.9, 7.2, -0.05, 0, 'ft');
+      fb(Bk, '#7e4a37', fr, split, split + 0.7, 0, 7.4, -0.2, 0, 'ftlrk'); fb(Bk, '#7e4a37', fr, L - 0.7, L, 0, 7.4, -0.2, 0, 'ftlrk');
+      fb(Sm, '#c8261e', fr, split + 0.7, L - 0.7, 3.9, 7.2, -0.05, 0, 'ftk');
       sign(fr, split + 0.8, L - 0.8, 4.05, 7.1, -0.08, 'mural');
       shopfront(fr, split + 0.8, L - 0.8, 0, 3.3, -0.02, { step: 1.2, door: split + 2.2, fcol: '#7a1d1a', rc: '#b9a58e' });
       awning(fr, split + 0.75, L - 0.75, 3.9, 0.55, 1.1, '#2b2c2e', null, 0, 0.3);
@@ -783,6 +787,7 @@ export function* build(kit) {
           const P = (u, y) => fr.P(u, y, -out - 0.05);
           quad(Sm, '#f2f0ea', P(a - 0.3, H), P(b + 0.3, H), P(b + 0.3, H + 0.35), P(a - 0.3, H + 0.35), fr.n);
           tri(Sm, '#f2f0ea', P(a - 0.3, H + 0.35), P(b + 0.3, H + 0.35), P(ap, H + 2.4), fr.n);
+          tri(Sm, '#5b5d5f', fr.P(a - 0.3, H + 0.35, 2), fr.P(b + 0.3, H + 0.35, 2), fr.P(ap, H + 2.4, 2), [-fr.n[0], 0, -fr.n[2]]);
           for (const s of [-1, 1]) { const u0 = s < 0 ? a - 0.3 : b + 0.3; quad(Mt, '#5b5d5f', fr.P(u0, H + 0.35, -out - 0.05), fr.P(ap, H + 2.4, -out - 0.05), fr.P(ap, H + 2.4, 2), fr.P(u0, H + 0.35, 2), [fr.n[0] * 0.5 + fr.d[0] * s, 0.8, fr.n[2] * 0.5 + fr.d[2] * s]); }
           sign(fr, a, b, H - 1.15, H - 0.2, -out - 0.06, 'usps');
           for (const u of [a + 1.6, b - 1.6]) win(fr, u - 0.8, u + 0.8, 0.9, 2.6, { frame: 0.1, fcol: '#f2f0ea', glass: '#2e3a43', mull: true, plain: true, dep: -out });
@@ -792,8 +797,10 @@ export function* build(kit) {
       // flagpole on the lawn in front
       const cx = (fp[0][0] + fp[1][0]) / 2 - 7, cz = fp[0][1] + 4.5;
       addG(Mt, '#c9ccce', kit.cyl(0.05, 0.08, 9.0, cx, 0, cz, 8));
-      quad(Sm, '#b22234', [cx, 8.2, cz], [cx + 1.8, 8.2, cz + 0.2], [cx + 1.8, 7.2, cz + 0.2], [cx, 7.2, cz], [0, 0, 1]);
-      quad(Sm, '#3c3b6e', [cx, 8.2, cz + 0.01], [cx + 0.75, 8.2, cz + 0.09], [cx + 0.75, 7.65, cz + 0.09], [cx, 7.65, cz + 0.01], [0, 0, 1]);
+      for (const s of [1, -1]) {   // (both sides of the cloth)
+        quad(Sm, '#b22234', [cx, 8.2, cz], [cx + 1.8, 8.2, cz + 0.2], [cx + 1.8, 7.2, cz + 0.2], [cx, 7.2, cz], [0, 0, s]);
+        quad(Sm, '#3c3b6e', [cx, 8.2, cz + s * 0.01], [cx + 0.75, 8.2, cz + 0.083 + s * 0.01], [cx + 0.75, 7.65, cz + 0.083 + s * 0.01], [cx, 7.65, cz + s * 0.01], [0, 0, s]);
+      }
       kit.collideCircle(cx, cz, 0.15, 9);
     }
   }
@@ -814,9 +821,9 @@ export function* build(kit) {
       for (const k of [0, 1]) {
         const y = 3.2 + k * 3.2;
         fb(Sm, WD, fr, -0.1, L + 0.1, y - 0.2, y + 0.05, -1.6, 0, 'ftblr');                              // balcony deck
-        for (let u = 0.1; u < L; u += 0.16) fb(Sm, WD, fr, u - 0.03, u + 0.03, y + 0.05, y + 1.05, -1.58, -1.52, 'f');
+        for (let u = 0.1; u < L; u += 0.16) fb(Sm, WD, fr, u - 0.03, u + 0.03, y + 0.05, y + 1.05, -1.58, -1.52, 'fk');
         fb(Sm, WD, fr, -0.1, L + 0.1, y + 1.0, y + 1.12, -1.65, -1.45, 'ftb');
-        for (const u of [0.1, L - 0.1]) fb(Sm, WD, fr, u - 0.1, u + 0.1, y, y + 3.2, -1.6, -1.4, 'flr');
+        for (const u of [0.1, L - 0.1]) fb(Sm, WD, fr, u - 0.1, u + 0.1, y, y + 3.2, -1.6, -1.4, 'flrk');
         win(fr, 1.0, L / 2 - 0.5, y + 0.4, y + 2.6, { frame: 0.06, fcol: '#efe8dc', mull: true });
         win(fr, L / 2 + 0.6, L - 1.2, y + 0.3, y + 2.75, { frame: 0.06, fcol: '#efe8dc', glass: '#2e3a43' });
       }
@@ -837,7 +844,7 @@ export function* build(kit) {
       for (let k = 0; k < 3; k++) grid(fr, 0.2, bal - 0.1, G + k * FH, 1, FH, 3, { ww: 1.25, fcol: '#ece6da', sill: '#ddd0b8', lintel: '#ddd0b8', wy0: 0.75, wy1: FH - 0.45, mull: true });
       fb(Sm, '#e2d6c0', fr, -0.1, bal + 0.1, TOP - 0.25, TOP + 0.7, -0.15, 0, 'ftb');
       // the balcony stack: recessed 2 m, cream round columns, black rails, glass doors
-      fq(Sm, '#d9cfbd', fr, bal, L, 0, TOP + 0.6, 2.0);
+      fb(Sm, '#d9cfbd', fr, bal, L, 0, TOP + 0.6, 2.0, 2.2, 'ftk');
       for (let k = 0; k < 4; k++) {
         const yy = k === 0 ? 0 : G + (k - 1) * FH;
         if (k > 0) { fb(Sm, '#ece6d8', fr, bal, L, yy - 0.2, yy, -0.05, 2.0, 'ftb'); fb(Mt, '#1b1b1b', fr, bal + 0.1, L - 0.1, yy + 1.0, yy + 1.06, 0, 0.05, 'ft'); for (let u = bal + 0.2; u < L - 0.1; u += 0.13) fb(Mt, '#1b1b1b', fr, u - 0.01, u + 0.01, yy, yy + 1.0, 0, 0.02, 'f'); }
@@ -868,7 +875,7 @@ export function* build(kit) {
           win(fr, a + 0.4, b - 0.5, y + 0.2, y + FH - 0.35, { frame: 0.05, fcol: '#1f1f1f', mull: true });
           fb(Mt, '#151515', fr, a, b, y - 0.12, y + 0.05, -1.2, 0, 'ftblr');
           for (let u = a + 0.1; u < b; u += 0.14) fb(Mt, '#151515', fr, u - 0.012, u + 0.012, y + 0.05, y + 1.05, -1.18, -1.15, 'f');
-          fb(Mt, '#151515', fr, a, b, y + 1.02, y + 1.08, -1.22, -1.1, 'ft');
+          fb(Mt, '#151515', fr, a, b, y + 1.02, y + 1.08, -1.22, -1.1, 'ftbk');
         }
       }
       fb(Sm, CR, fr, -0.15, L + 0.15, TOP + 0.5, TOP + 0.8, -0.2, 0, 'ftb');
@@ -885,7 +892,7 @@ export function* build(kit) {
       for (const e of edges(fp)) {
         const { fr, L } = e;
         if (L < 3) continue;
-        fb(Sm, WT, fr, -0.1, L + 0.1, H - 0.1, H + 0.55, -0.2, 0, 'ftb');
+        fb(Sm, WT, fr, -0.1, L + 0.1, H - 0.1, H + 0.55, -0.2, 0, 'ftbk');
         fb(Sm, WT, fr, -0.05, L + 0.05, 3.9, 4.25, -0.1, 0, 'ftb');
         if (e.nx < -0.9) {
           for (const [a, b] of [[0.8, 4.2], [7.5, 11.4]]) { win(fr, a, b, 0.7, 3.4, { frame: 0.16, fcol: WT, glass: '#3a4752' }); }
@@ -949,7 +956,7 @@ export function* build(kit) {
         const { fr, L } = e, green = e.nz > 0.9, sixth = e.nx < -0.9;
         if (green) {
           // white storefront band, Murphy's green front, the yogi shop
-          fb(Sm, '#ece9e2', fr, 0, L, 3.6, 4.6, -0.2, 0, 'ftb');
+          fb(Sm, '#ece9e2', fr, 0, L, 3.6, 4.6, -0.2, 0, 'ftblr');
           fb(Sm, '#2f6b3d', fr, 3.6, 14.5, 0, 3.6, -0.06, 0, 'f');
           for (const [a, b] of [[5.0, 7.6], [8.2, 10.8]]) win(fr, a, b, 1.2, 3.0, { frame: 0.1, fcol: '#173d24', glass: '#262e33', plain: true, dep: -0.06 });
           fq(Mt, '#2a1d16', fr, 11.5, 12.9, 0, 3.0, -0.08);
@@ -970,7 +977,7 @@ export function* build(kit) {
           for (let u = 0.2; u < L; u += 0.45) fb(Sm, LS, fr, u, u + 0.2, 9.45, 9.7, -0.22, 0, 'ftlr');
           fb(Sm, '#7a3324', fr, -0.15, L + 0.15, 9.7, H + 0.5, -0.12, 0, 'f');
           fb(Sm, LS, fr, -0.2, L + 0.2, H + 0.5, H + 0.9, -0.32, 0, 'ftb');
-          fb(Sm, LS, fr, L * 0.5 - 2.2, L * 0.5 + 2.2, H + 0.9, H + 1.6, -0.2, 0, 'ftlr');            // the parapet name block
+          fb(Sm, LS, fr, L * 0.5 - 2.2, L * 0.5 + 2.2, H + 0.9, H + 1.6, -0.2, 0, 'ftlrk');            // the parapet name block
         } else if (sixth) {
           grid(fr, 1, L - 1, 4.6, 1, 4.4, Math.round(L / 3.4), { ww: 1.3, fcol: '#efece4', sill: LS, wy0: 0.9, wy1: 3.4 });
           grid(fr, 6, L - 2, 0, 1, 3.6, Math.round((L - 8) / 4), { ww: 1.6, fcol: '#1d1d1d', wy0: 1.0, wy1: 2.9, plain: true });
@@ -1022,7 +1029,7 @@ export function* build(kit) {
         for (let y = 0; y <= ST; y += 2.6) fb(Mt, '#b9bec2', fr, 0, L, y - 0.05, y + 0.05, -0.06, 0, 'ftb');
       }
       box(Sm, '#f2f2ef', sx0 - 1.2, X1 + 1.2, ST, ST + 0.35, sz0 - 1.2, Z1 + 1.2);
-      box(Sm, '#c9c3b8', sx0, X1, TOP, ST, sz0, sz0 + 0.3);
+      box(Sm, '#c9c3b8', sx0 - 0.28, X1 + 0.28, 0, ST, sz0 - 0.02, Z1 + 0.28);   // solid behind the glass: it is seen over the roof from every side
     }
   }
 
@@ -1084,10 +1091,10 @@ export function* build(kit) {
         fq(Sm, '#d4c9b4', fr, 1.0, L - 1.0, y, y + 3.1, 1.6);
         fq(Gl, gcol(wk++, '#2f3b45'), fr, 2.0, L * 0.45, y + 0.2, y + 2.6, 1.55); fq(Gl, gcol(wk++, '#2f3b45'), fr, L * 0.55, L - 2.0, y + 0.2, y + 2.6, 1.55);
         fb(Sm, '#efe7d8', fr, 0.7, L - 0.7, y - 0.15, y + 0.1, -0.05, 1.6, 'ftb');
-        fb(Mt, '#161616', fr, 0.8, L - 0.8, y + 1.0, y + 1.06, -0.04, 0.02, 'ft');
+        fb(Mt, '#161616', fr, 0.8, L - 0.8, y + 1.0, y + 1.06, -0.04, 0.02, 'ftbk');
         for (let u = 0.9; u < L - 0.8; u += 0.13) fb(Mt, '#161616', fr, u - 0.01, u + 0.01, y + 0.1, y + 1.0, -0.02, 0, 'f');
       }
-      fb(Sm, '#efe7d8', fr, -0.1, L + 0.1, H - 0.3, H + 0.5, -0.4, 0, 'ftb');
+      fb(Sm, '#efe7d8', fr, -0.1, L + 0.1, H - 0.3, H + 0.5, -0.4, 0, 'ftbk');
     }
   }
   // w265508791: older dark red brick, two storeys: Teamoji and Afterwords
@@ -1154,7 +1161,7 @@ export function* build(kit) {
       const H = 8.2, BG = '#7d8da0';
       slab(Sm, '#b9b4aa', fp2, 0, H); roofCap(Sm, '#b9b4aa', fp2, H, 0.4, 0.2);
       const e = face(fp2, 1, 0), { fr, L } = e;
-      fb(Sm, BG, fr, -0.05, L + 0.05, 3.8, H + 0.6, -0.12, 0, 'ftlr');
+      fb(Sm, BG, fr, -0.05, L + 0.05, 3.8, H + 0.6, -0.12, 0, 'ftlrk');
       fb(Sm, '#ece9e2', fr, -0.05, L + 0.05, 0, 3.8, -0.1, 0, 'ftlr');
       shopfront(fr, 0.6, L - 0.6, 0, 3.4, -0.12, { step: 1.6, door: L / 2, rc: '#e0d4bf' });
       sign(fr, 1.0, L - 1.0, 3.95, 4.65, -0.16, 'qdoba');
@@ -1187,7 +1194,9 @@ export function* build(kit) {
             // the stepped parapet with its curved crown, the white italic name
             const mid = L / 2, P = (u, y) => fr.P(u, y, -0.02);
             fb(Sm, OR, fr, mid - 6.5, mid + 6.5, H, H + 0.6, -0.04, 0.3, 'ftlr');
-            for (let i = 0; i < 8; i++) { const t0 = Math.PI * i / 8, t1 = Math.PI * (i + 1) / 8; quad(Sm, OR, P(mid - 4.2 * Math.cos(t0), H + 0.6), P(mid - 4.2 * Math.cos(t1), H + 0.6), P(mid - 4.2 * Math.cos(t1), H + 0.6 + 1.0 * Math.sin(t1)), P(mid - 4.2 * Math.cos(t0), H + 0.6 + 1.0 * Math.sin(t0)), fr.n); quad(Sm, NV, P(mid - 4.2 * Math.cos(t0), H + 0.6 + 1.0 * Math.sin(t0)), P(mid - 4.2 * Math.cos(t1), H + 0.6 + 1.0 * Math.sin(t1)), P(mid - 4.2 * Math.cos(t1), H + 0.78 + 1.0 * Math.sin(t1)), P(mid - 4.2 * Math.cos(t0), H + 0.78 + 1.0 * Math.sin(t0)), fr.n); }
+            for (let i = 0; i < 8; i++) { const t0 = Math.PI * i / 8, t1 = Math.PI * (i + 1) / 8; quad(Sm, OR, P(mid - 4.2 * Math.cos(t0), H + 0.6), P(mid - 4.2 * Math.cos(t1), H + 0.6), P(mid - 4.2 * Math.cos(t1), H + 0.6 + 1.0 * Math.sin(t1)), P(mid - 4.2 * Math.cos(t0), H + 0.6 + 1.0 * Math.sin(t0)), fr.n); quad(Sm, NV, P(mid - 4.2 * Math.cos(t0), H + 0.6 + 1.0 * Math.sin(t0)), P(mid - 4.2 * Math.cos(t1), H + 0.6 + 1.0 * Math.sin(t1)), P(mid - 4.2 * Math.cos(t1), H + 0.78 + 1.0 * Math.sin(t1)), P(mid - 4.2 * Math.cos(t0), H + 0.78 + 1.0 * Math.sin(t0)), fr.n);
+              const a = mid - 4.2 * Math.cos(t0), b = mid - 4.2 * Math.cos(t1), ya = H + 0.78 + Math.sin(t0), yb = H + 0.78 + Math.sin(t1);   // its back and top
+              quad(Sm, OR, fr.P(a, H + 0.6, 0.2), fr.P(b, H + 0.6, 0.2), fr.P(b, yb, 0.2), fr.P(a, ya, 0.2), [-fr.n[0], 0, -fr.n[2]]); quad(Sm, NV, P(a, ya), P(b, yb), fr.P(b, yb, 0.2), fr.P(a, ya, 0.2), [0, 1, 0]); }
             fb(Sm, NV, fr, mid - 6.6, mid + 6.6, H + 0.55, H + 0.7, -0.14, 0.3, 'ftb');
             sign(fr, mid - 5.6, mid + 5.6, 3.25, 4.75, -0.06, 'pantry');
           }

@@ -162,7 +162,7 @@ function makeHelpers(F, G, C, K, kit) {
     F.fbox(trim, fr, u0 - 0.05, u1 + 0.05, h, h + 0.28, -dp, -dp + 0.3);
     const pitch = o.pitch ?? 0.32, ov = 0.3, yo = h + 0.28, yi = yo + (dp + ov) * pitch;
     if (o.roof !== 'flat') {
-      F.quad(roofP, fr.P(u0 - ov, yo, -dp - ov), fr.P(u1 + ov, yo, -dp - ov), fr.P(u1 + ov, yi, 0), fr.P(u0 - ov, yi, 0), [fr.n[0], 1, fr.n[2]]);
+      F.sheet(roofP, fr.P(u0 - ov, yo, -dp - ov), fr.P(u1 + ov, yo, -dp - ov), fr.P(u1 + ov, yi, 0), fr.P(u0 - ov, yi, 0), [fr.n[0], 1, fr.n[2]]);
       if (o.roof === 'hip') {
         F.tri(roofP, fr.P(u0 - ov, yo, -dp - ov), fr.P(u0 - ov, yi, 0), fr.P(u0 - ov - (dp + ov) * 0.9, yo, 0), [-fr.d[0], 1, -fr.d[2]]);
         F.tri(roofP, fr.P(u1 + ov, yo, -dp - ov), fr.P(u1 + ov + (dp + ov) * 0.9, yo, 0), fr.P(u1 + ov, yi, 0), [fr.d[0], 1, fr.d[2]]);
@@ -696,7 +696,7 @@ const BUILD = {
             F.fbox(C.white, fr, u - hw, u + hw, y2 - 0.2, y2, -1.3, 0);
             for (const s of [-1, 1]) F.fbox(C.white, fr, u + s * (hw - 0.12) - 0.1, u + s * (hw - 0.12) + 0.1, 0, y2 - 0.2, -1.25, -1.05);
             F.fpoly(C.white, fr, [[u - hw, y2], [u + hw, y2], [u, y2 + 0.9]], -1.3);
-            for (const s of [-1, 1]) F.quad(C.shingle, fr.P(u + s * (hw + 0.15), y2, -1.4), fr.P(u + s * (hw + 0.15), y2, 0), fr.P(u, y2 + 0.95, 0), fr.P(u, y2 + 0.95, -1.4), [fr.d[0] * s, 1, fr.d[2] * s]);
+            for (const s of [-1, 1]) F.sheet(C.shingle, fr.P(u + s * (hw + 0.15), y2, -1.4), fr.P(u + s * (hw + 0.15), y2, 0), fr.P(u, y2 + 0.95, 0), fr.P(u, y2 + 0.95, -1.4), [fr.d[0] * s, 1, fr.d[2] * s]);
             for (const s of [-1, 1]) { const q = fr.P(u + s * (hw - 0.12), 0, -1.15); kit.collideCircle(...F.W(q[0], q[2]), 0.15, 3); }
             G.walk(fr, u, 1.6, -0.6, 14);
           }

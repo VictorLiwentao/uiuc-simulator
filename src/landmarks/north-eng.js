@@ -66,6 +66,13 @@ export function* build(kit) {
   function quad(M, a, b, c, d, hint, col) { tri(M, a, b, c, hint, col); tri(M, a, c, d, hint, col); }
   function add(M, g, col) { g.applyMatrix4(S.m); if (M !== GL) kit.tint(g, col || M.col); M.g.push(g); return g; }
   const bx = (M, x0, x1, y0, y1, z0, z1, col) => add(M, kit.box(x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, y0, (z0 + z1) / 2), col);
+  // the inside of an open cylinder (a fan stack, a ring)
+  const cylIn = (M, rt, rb, h, x, y, z, seg, col) => {
+    const g = kit.cyl(rt, rb, h, x, y, z, seg, true), n = g.attributes.normal.array, i = g.index && g.index.array;
+    for (let k = 0; k < n.length; k++) n[k] = -n[k];
+    if (i) for (let k = 0; k < i.length; k += 3) { const q = i[k]; i[k] = i[k + 1]; i[k + 1] = q; }
+    return add(M, g, col);
+  };
   const cyl = (M, rt, rb, h, x, y, z, seg, col, open = false) => add(M, kit.cyl(rt, rb, h, x, y, z, seg, open), col);
   const lathe = (M, pts, x, y, z, seg, col) => add(M, new THREE.LatheGeometry(pts.map(([r, yy]) => new V2(Math.max(0.001, r), yy)), seg).translate(x, y, z), col);
   const ext = (M, ring, y0, y1, col) => add(M, kit.extrude(ring, y0, y1), col);
@@ -509,7 +516,7 @@ export function* build(kit) {
       for (const [zz, s] of [[z0, -1], [z1, 1]]) { const f = s > 0 ? frame(x0, zz, 0, 1) : frame(x1, zz, 0, -1); for (let y = H + 0.4; y < top - 0.6; y += 0.18) fq(SM, f, 0.4, x1 - x0 - 0.4, y, y + 0.1, 0.01, LOU); }
       for (let i = 0; i < n; i++) {
         const x = x0 + (x1 - x0) * (i + 0.5) / n, z = (z0 + z1) / 2;
-        cyl(SM, r, r, 1.4, x, top, z, 16, '#c2c5c1', true); cyl(SM, r * 0.98, r * 0.98, 1.4, x, top, z, 16, '#7e8381', true);
+        cyl(SM, r, r, 1.4, x, top, z, 16, '#c2c5c1', true); cylIn(SM, r * 0.98, r * 0.98, 1.4, x, top, z, 16, '#7e8381');
         bx(SM, x - r, x + r, top + 0.5, top + 0.52, z - 0.03, z + 0.03, '#2f3234');
         cyl(SM, r * 0.96, r * 0.96, 0.04, x, top + 0.45, z, 16, '#2a2d2e'); cyl(SM, 0.35, 0.35, 0.35, x, top + 0.45, z, 8, '#5b5f60');
         for (let b = 0; b < 6; b++) { const a = b / 6 * Math.PI * 2; beam(SM, [x, top + 0.62, z], [x + Math.cos(a) * r * 0.9, top + 0.66, z + Math.sin(a) * r * 0.9], 0.45, 0.03, '#6a6f70'); }

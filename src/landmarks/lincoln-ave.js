@@ -160,6 +160,11 @@ function* mckinley(F, P) {
   for (const [fr, L] of [[F.frame(4.7, -20.64, -1, 0), 8.5], [F.frame(4.7, -12.12, 0, -1), 9.05]]) {
     F.punch(BR, fr, 0, L, 8.0, E, { bay: 3.2, rows: rows(E).filter(r => r.y0 > 8), margin: 0.4 });
   }
+  { // the east wing's front above the one-storey entrance wing
+    const fr = F.frame(18.87, 3.65, 1, 0), L = 17.55;
+    F.punch(BR, fr, 0, L, 4.55, E, { bay: 3.2, rows: rows(E).filter(r => r.y0 > 4.6), margin: 0.4 });
+    F.fbox(WT, fr, 0.12, L - 0.13, E - 0.55, E, -0.35, 0.02);
+  }
   // flat roofs: west bar, connector, north-east block, entrance wing
   F.flatRoof(F.rr(-33.87, -21.9, -27.8, 22.17), E, E + 0.6, { roofP: MEM, copeP: LS, wallP: BR });
   F.flatRoof([[-21.9, -12.08], [4.72, -12.12], [4.72, 5.0], [-15.97, 5.0], [-15.98, 7.1], [-21.9, 7.05]], E, E + 0.6, { roofP: MEM, copeP: LS, wallP: BR });

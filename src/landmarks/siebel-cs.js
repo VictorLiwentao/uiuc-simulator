@@ -672,6 +672,7 @@ export function build(kit) {
     const U = [0, 1, 0];
     tri(Mt, c0, e1, c1, U, C.roof); tri(Mt, c0, e0, e1, U, C.roof); tri(Mt, c2, e1, e0, U, C.roof); tri(Mt, c2, e0, c3, U, C.roof);
     tri(Mt, c1, e1, c2, U, C.roof); tri(Mt, c3, e0, c0, U, C.roof);
+    quad(Mt, c0, c1, c2, c3, [0, -1, 0], C.soffit);   // (its corners reach out over the eaves slab)
     // standing seams: low ribs running down the slope, perpendicular to each eave
     const rib = (pa, pb, side) => {   // pa, pb: [lx, lz, y] on the roof plane; side: unit [dx, dz] across the rib (local)
       const w = 0.035, hgt = 0.05;

@@ -602,7 +602,7 @@ export function* build(kit) {
     // navy awning over the west terrace
     {
       const F = H.frame(-519.85, 174, -1, 0);    // west face, u runs south
-      H.quad(MT, '#22305a', F.P(0.5, 3.3, 0), F.P(10.5, 3.3, 0), F.P(10.5, 2.5, -2.6), F.P(0.5, 2.5, -2.6), [-1, 1.4, 0]);
+      H.sheet(MT, '#22305a', F.P(0.5, 3.3, 0), F.P(10.5, 3.3, 0), F.P(10.5, 2.5, -2.6), F.P(0.5, 2.5, -2.6), [-1, 1.4, 0]);
       H.fbx(MT, '#22305a', F, 0.5, 10.5, 2.15, 2.5, -2.62, -2.58);
       for (let u = 0.6; u < 10.5; u += 0.32) H.fbx(MT, C.white, F, u - 0.025, u + 0.025, 0, 0.95, -2.5, -2.45);
       H.fbx(MT, C.white, F, 0.5, 10.5, 0.92, 1.0, -2.52, -2.43);
@@ -1222,7 +1222,7 @@ export function* build(kit) {
     const BRK = '#8a3d2b', SCR = '#b9bec2', FIN = '#d8dcdf', DECKS = [3.3, 6.6, 9.9], TOP = 13.9;
     const TW = [[-420.0, -411.75, 795.4, 803.55, 17.6], [-504.3, -497.65, 796.8, 804.3, 17.6], [-414.2, -411.95, 765.65, 772.65, 16.0]];
     const inT = (p) => TW.some(([a, b, c, d]) => p[0] > a - 0.4 && p[0] < b + 0.4 && p[2] > c - 0.4 && p[2] < d + 0.4);
-    H.ext(MT, '#2f3235', kit.offset(ring, -1.2), 0, 12.9);
+    for (const q of kit.inset(ring, 1.2)) H.ext(MT, '#2f3235', q, 0, 12.9);
     for (const e of H.ringFrames(ring)) {
       const { F, L } = e; if (L < 1) continue;
       if (inT(F.P(L / 2, 0, 0.5))) continue;
@@ -1383,13 +1383,14 @@ export function* build(kit) {
         const pts = [[0, EAVE]]; for (let i = 1; i < 12; i++) { const u = L * i / 12; pts.push([u, yArc(k === 'E' ? z1 - u : z0 + u)]); } pts.push([L, EAVE]);
         fpoly(TR, GRY, F, pts, 0);
         for (let i = 0; i < pts.length - 1; i++) Q.strip(TR, '#e8eaeb', F.P(pts[i][0], pts[i][1] + 0.1, -0.05), F.P(pts[i + 1][0], pts[i + 1][1] + 0.1, -0.05), 0.35, F.n, 0.02);
+      for (let i = 0; i < pts.length - 1; i++) Q.strip(TR, '#e8eaeb', F.P(pts[i][0], pts[i][1] + 0.1, -0.05), F.P(pts[i + 1][0], pts[i + 1][1] + 0.1, -0.05), 0.35, F.n.map(v => -v), 0.02);
       }
     }
     // the barrel roof, its seams and eave fascias
     const segs = 12, zs = []; for (let i = 0; i <= segs; i++) zs.push(z0 - 0.5 + (z1 - z0 + 1) * i / segs);
     for (let i = 0; i < segs; i++) {
       const za = zs[i], zb = zs[i + 1], ya = yArc(Math.min(z1, Math.max(z0, za))) - (za < z0 ? 0.08 : 0), yb = yArc(Math.min(z1, Math.max(z0, zb))) - (zb > z1 ? 0.08 : 0), nz = (ya - yb) / (zb - za);
-      H.quad(RF, '#d4d8da', [x0 - 0.5, ya + 0.05, za], [x1 + 0.5, ya + 0.05, za], [x1 + 0.5, yb + 0.05, zb], [x0 - 0.5, yb + 0.05, zb], [0, 1, nz]);
+      H.sheet(RF, '#d4d8da', [x0 - 0.5, ya + 0.05, za], [x1 + 0.5, ya + 0.05, za], [x1 + 0.5, yb + 0.05, zb], [x0 - 0.5, yb + 0.05, zb], [0, 1, nz], 0.03);
       for (let x = x0 + 1.5; x < x1; x += 2.4) H.quad(MT, '#c2c7ca', [x - 0.05, ya + 0.08, za], [x + 0.05, ya + 0.08, za], [x + 0.05, yb + 0.08, zb], [x - 0.05, yb + 0.08, zb], [0, 1, nz]);
     }
     for (const z of [z0 - 0.5, z1 + 0.5]) H.bx(TR, '#e1e3e4', x0 - 0.55, x1 + 0.55, EAVE - 0.3, EAVE + 0.05, z - 0.12, z + 0.12);

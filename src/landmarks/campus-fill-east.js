@@ -1066,9 +1066,7 @@ function goodwin(F, G, C, kit) {
   const ST = P('stone', '#efebe1'), RED = P('stone', '#8f2e24'), AW = P('stone', '#26292c');
   // an awning on frame fr from u0 to u1: a sloped dark fabric with a valance carrying the text
   const awning = (fr, u0, u1, y, dp, text) => {
-    F.quad(AW, fr.P(u0, y, -dp), fr.P(u1, y, -dp), fr.P(u1, y + 0.9, 0.02), fr.P(u0, y + 0.9, 0.02), [-fr.n[0], 1, -fr.n[2]]);
-    F.fbox(AW, fr, u0, u1, y - 0.42, y, -dp - 0.03, -dp + 0.03);
-    for (const [u, s] of [[u0, -1], [u1, 1]]) F.tri(AW, fr.P(u, y, -dp), fr.P(u, y + 0.9, 0.02), fr.P(u, y, 0.02), [fr.d[0] * s, 0, fr.d[2] * s]);
+    F.awning(AW, fr, u0, u1, y + 0.9, 0.9, dp, 0.42);
     if (text) G.text(C.white, fr, text, (u0 + u1) / 2, y - 0.34, 0.26, 0.27, -dp - 0.05, 0.15);
   };
   // Espresso Royale, 702 S Goodwin at Oregon: two storeys of white Mission stucco, red-framed windows, a dark awning

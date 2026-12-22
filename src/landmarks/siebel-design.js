@@ -280,11 +280,10 @@ export function build(kit) {
   prism(Sm, SWR, SWT - 0.05, SWT, C.limeB);
   prism(Sm, kit.offset(SWR, -0.3), SWT, SWT + 0.03, C.membD);
   {
-    const ins = [-486, 518];
     const faces = [[Q.W19, Q.W18], [Q.W18, Q.SW], [Q.SW, Q.S16], [Q.S16, Q.S15], [Q.S15, Q.S14], [Q.S14, Q.S13], [Q.S13, Q.S12], [Q.S12, Q.S11], [Q.S11, Q.S10]];
     for (const [a, b] of faces) {
-      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], out = [m[0] + (m[0] - ins[0]) * 3, m[1] + (m[1] - ins[1]) * 3];
-      const e = E(a, b, out);
+      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], n = [a[1] - b[1], b[0] - a[0]], k = kit.inside(SWR, m[0] + n[0] * 0.05, m[1] + n[1] * 0.05) ? -1 : 1;
+      const e = E(a, b, [m[0] + n[0] * k, m[1] + n[1] * k]);
       if (e.L > 0.6) stone(e, 0, e.L, 0, SWT); else fq(Sm, e, 0, e.L, 0, SWT, 0, C.lime);
       coping(e, -0.02, e.L + 0.02, SWT);
     }
@@ -506,7 +505,8 @@ export function build(kit) {
     }
     // the recessed exit on the south face, in stone reveals with a dark door
     { const e = E(Q.S2, Q.S3, [-432, 540]); curtain(e, 0, e.L, lvl(FS), lvl(SR0), { step: 1.5, tr: TR }); eb(Sm, e, 0, e.L, 0, FS, -0.3, 0.02, C.lime); }
-    for (const [a, b, out] of [[Q.S3, Q.S4, [-430, 530]], [Q.S5, Q.S6, [-443, 530]]]) { const e = E(a, b, out); stone(e, 0, e.L, 0, SR0); }
+    for (const [a, b] of [[Q.S3, Q.S4], [Q.S5, Q.S6]]) { const e = E(a, b, [-436.6, 530]);   // (they face each other across it)
+      stone(e, 0, e.L, 0, SR0); }
     { const e = E(Q.S4, Q.S5, [-436.4, 540]); stone(e, 0, e.L, 0, SR0, [[0.5, e.L - 0.5, 0.0, 2.6]]);
       eb(Mt, e, 0.62, e.L - 0.62, 0, 2.45, -0.21, -0.17, C.door); }
     { const e = E(Q.S9, Q.S10, [-480, 528]); stone(e, 0, e.L, 0, SR0); }

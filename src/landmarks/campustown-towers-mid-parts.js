@@ -249,7 +249,7 @@ export function makeBlocks(kit, F) {
       for (const h of holes) { const hr = F.wind(h), hi = kit.offset(hr, mans.inset); for (let i = 0; i < hr.length; i++) { const a = hr[i], b = hr[(i + 1) % hr.length], a2 = hi[i], b2 = hi[(i + 1) % hr.length]; F.quad(mans.p, [a[0], wallTop, a[1]], [b[0], wallTop, b[1]], [b2[0], H, b2[1]], [a2[0], H, a2[1]], [0, 1, 0]); } }
     }
     // dark core behind every wall, so no crack ever shows the sky
-    F.ext(s.coreP || S('#2a2b2c'), kit.offset(rr, -0.45), 0, roofY - 0.05, holes.map(h => kit.offset(F.wind(h), 0.45)));
+    for (const q of kit.inset(rr, 0.45)) F.ext(s.coreP || S('#2a2b2c'), q, 0, roofY - 0.05, holes.filter(h => X.inside(q, h[0][0], h[0][1])).map(h => kit.offset(F.wind(h), 0.45)));
     if (!mans) F.flatPoly(s.roofP || S('#8f8e8a'), kit.offset(rr, -0.29), roofY, 1, holes.map(h => kit.offset(F.wind(h), 0.29)));
     // rooftop: stair/lift penthouse and mechanical units, placed inside the outline
     const bb = X.bbox(ring), seed = Math.floor(Math.abs(bb.x0 * 7 + bb.z0 * 13));

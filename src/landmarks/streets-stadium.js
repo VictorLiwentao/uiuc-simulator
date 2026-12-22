@@ -421,8 +421,7 @@ export function* build(kit) {
   pre('tent', (A) => {
     for (const [x, z] of [[-1.45, -1.45], [1.45, -1.45], [-1.45, 1.45], [1.45, 1.45]]) A('metal', bx(0.05, 2.2, 0.05, x, 0, z), '#c9cccd');
     A('paint', bx(3.0, 0.22, 0.02, 0, 2.0, 1.5), C.white); A('paint', bx(3.0, 0.22, 0.02, 0, 2.0, -1.5), C.white); A('paint', bx(0.02, 0.22, 3.0, 1.5, 2.0, 0), C.white); A('paint', bx(0.02, 0.22, 3.0, -1.5, 2.0, 0), C.white);
-    const g = new THREE.ConeGeometry(2.13, 0.8, 4, 1, true); g.rotateY(Math.PI / 4); g.translate(0, 2.62, 0); A('paint', g, '#f4f3ef');
-    const u = new THREE.ConeGeometry(2.1, 0.78, 4, 1, true); u.rotateY(Math.PI / 4); u.rotateX(Math.PI); u.translate(0, 2.61, 0); u.scale(1, 1, 1); A('paint', u, '#d9d8d2');
+    A('paint', kit.canopy(2.13, 0.8, 0, 2.22, 0, 4, Math.PI / 4), '#f4f3ef');
   });
   pre('bollard', (A) => { A('paint', cy(0.11, 0.11, 0.95, 0, 0, 0, 8), '#2b2d30'); A('paint', cy(0.115, 0.115, 0.06, 0, 0.72, 0, 8), '#d8d6cf'); });
   yield;
@@ -1061,8 +1060,8 @@ export function* build(kit) {
         if (k === 'N' || k === 'S') for (let u = bay / 2; u < L - 1; u += bay * 2) H.fq(H.GL, '#9fb0b8', F, u - 1.4, u + 1.4, 0.9, 2.5, -0.02);
       }
       // the gable roof along x, gable ends filled
-      H.quad(H.RF, '#f6f5f1', [x0 - 0.2, EY, z0 - 0.2], [x1 + 0.2, EY, z0 - 0.2], [x1 + 0.2, RY, zm], [x0 - 0.2, RY, zm], [0, 1, -1]);
-      H.quad(H.RF, '#ecebe6', [x0 - 0.2, EY, z1 + 0.2], [x1 + 0.2, EY, z1 + 0.2], [x1 + 0.2, RY, zm], [x0 - 0.2, RY, zm], [0, 1, 1]);
+      H.sheet(H.RF, '#f6f5f1', [x0 - 0.2, EY, z0 - 0.2], [x1 + 0.2, EY, z0 - 0.2], [x1 + 0.2, RY, zm], [x0 - 0.2, RY, zm], [0, 1, -1]);
+      H.sheet(H.RF, '#ecebe6', [x0 - 0.2, EY, z1 + 0.2], [x1 + 0.2, EY, z1 + 0.2], [x1 + 0.2, RY, zm], [x0 - 0.2, RY, zm], [0, 1, 1]);
       H.tri(H.TR, '#f3f2ee', [x0, EY, z0], [x0, EY, z1], [x0, RY, zm], [-1, 0, 0]); H.tri(H.TR, '#f3f2ee', [x1, EY, z0], [x1, EY, z1], [x1, RY, zm], [1, 0, 0]);
       for (let x = x0; x <= x1 + 0.01; x += 5) { H.beam(H.MT, '#c8cbcc', [x, EY, z0 - 0.15], [x, RY + 0.05, zm], 0.12, 0.12); H.beam(H.MT, '#c8cbcc', [x, EY, z1 + 0.15], [x, RY + 0.05, zm], 0.12, 0.12); }
       // the open doorway on the north side, with a navy entry canopy

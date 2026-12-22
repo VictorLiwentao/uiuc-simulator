@@ -195,21 +195,8 @@ export function makeParts(F, kit) {
   };
 
   // ------------------------------------------------------------------ roofs
-  // hipped roof on any (wound) outline: eaves on an outward offset 'ov' at the wall top y, slopes rising 'pitch' per
-  // metre to a flat deck inset 'inset' metres (keep it under half the narrowest wing). Soffit under the overhang.
-  G.slopeRoof = (ring, y, { ov = 0.45, inset = 4, pitch = 0.6, p = C.slate, soffit = C.white, deck = null, fascia = null } = {}) => {
-    const r = F.wind(ring), out = kit.offset(r, ov), inn = kit.offset(r, -inset);
-    const yE = y - ov * pitch, yT = y + inset * pitch;
-    for (let i = 0; i < r.length; i++) {
-      const j = (i + 1) % r.length, a = r[i], b = r[j], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-3) continue;
-      const nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L;
-      F.quad(p, [out[i][0], yE, out[i][1]], [out[j][0], yE, out[j][1]], [inn[j][0], yT, inn[j][1]], [inn[i][0], yT, inn[i][1]], [nx, 1, nz]);
-    }
-    F.flatPoly(deck || p, inn, yT);
-    if (soffit) F.flatPoly(soffit, out, yE, -1, [kit.offset(r, -0.02)]);
-    if (fascia) F.ext(fascia, out, yE - 0.22, yE, [kit.offset(r, ov - 0.06)]);
-    return { yE, yT, pitch, y };
-  };
+  // hipped roof on any outline: F.slopeRoof in this kit's slate with a white soffit
+  G.slopeRoof = (ring, y, { p = C.slate, soffit = C.white, ...o } = {}) => F.slopeRoof(ring, y, { p, soffit, ...o });
   // flat roof with parapet over an outline with courtyards (holes)
   G.flatRoofH = (ring, holes, y, yTop, { roofP = C.memb, copeP = C.ls, wallP = null, t = 0.3 } = {}) => {
     const r = F.wind(ring), hs = holes.map(h => F.wind(h));
@@ -553,16 +540,16 @@ export function makeParts(F, kit) {
     F.hq(C.white, fr, u0, u1, yt - 0.001, -dp, 0, -1);
     const ov = 0.35, y2 = roofY ?? yt + 0.32 + (dp + ov) * pitch;
     if (type === 'shed') {
-      F.quad(roofP, fr.P(u0 - ov, yt + 0.32, -dp - ov), fr.P(u1 + ov, yt + 0.32, -dp - ov), fr.P(u1 + ov, y2, 0.2), fr.P(u0 - ov, y2, 0.2), [-fr.n[0], 1, -fr.n[2]]);
+      F.sheet(roofP, fr.P(u0 - ov, yt + 0.32, -dp - ov), fr.P(u1 + ov, yt + 0.32, -dp - ov), fr.P(u1 + ov, y2, 0.2), fr.P(u0 - ov, y2, 0.2), [-fr.n[0], 1, -fr.n[2]]);
       for (const [u, s] of [[u0 - ov, -1], [u1 + ov, 1]]) F.tri(colP, fr.P(u, yt + 0.32, -dp - ov), fr.P(u, y2, 0.2), fr.P(u, yt + 0.32, 0.2), [fr.d[0] * s, 0, fr.d[2] * s]);
     } else if (type === 'hip') {
       const hr = Math.min(W / 2, dp) * 0.9, ya = yt + 0.32, yr = ya + (dp + ov) * pitch;
-      F.quad(roofP, fr.P(u0 - ov, ya, -dp - ov), fr.P(u1 + ov, ya, -dp - ov), fr.P(u1 - hr + ov, yr, 0.2), fr.P(u0 + hr - ov, yr, 0.2), [-fr.n[0], 1, -fr.n[2]]);
+      F.sheet(roofP, fr.P(u0 - ov, ya, -dp - ov), fr.P(u1 + ov, ya, -dp - ov), fr.P(u1 - hr + ov, yr, 0.2), fr.P(u0 + hr - ov, yr, 0.2), [-fr.n[0], 1, -fr.n[2]]);
       F.tri(roofP, fr.P(u0 - ov, ya, -dp - ov), fr.P(u0 + hr - ov, yr, 0.2), fr.P(u0 - ov, ya, 0.2), [-fr.d[0], 1, -fr.d[2]]);
       F.tri(roofP, fr.P(u1 + ov, ya, -dp - ov), fr.P(u1 + ov, ya, 0.2), fr.P(u1 - hr + ov, yr, 0.2), [fr.d[0], 1, fr.d[2]]);
     } else if (type === 'gable') {
       const ya = yt + 0.32, rise = (W / 2 + ov) * 0.75, uc = (u0 + u1) / 2;
-      for (const s of [-1, 1]) F.quad(roofP, fr.P(uc + s * (W / 2 + ov), ya, -dp - ov), fr.P(uc + s * (W / 2 + ov), ya, 0.2), fr.P(uc, ya + rise, 0.2), fr.P(uc, ya + rise, -dp - ov), [fr.d[0] * s, 1, fr.d[2] * s]);
+      for (const s of [-1, 1]) F.sheet(roofP, fr.P(uc + s * (W / 2 + ov), ya, -dp - ov), fr.P(uc + s * (W / 2 + ov), ya, 0.2), fr.P(uc, ya + rise, 0.2), fr.P(uc, ya + rise, -dp - ov), [fr.d[0] * s, 1, fr.d[2] * s]);
       F.fpoly(colP, fr, [[u0, ya], [u1, ya], [uc, ya + rise - 0.1]], -dp - 0.02);
     }
     if (rail) for (const [a, b] of spans(W, [[su - u0 - sw / 2, su - u0 + sw / 2]]).map(([a, b]) => [a + u0, b + u0])) {

@@ -801,9 +801,9 @@ export function* build(kit) {
       // the stepped entrance pavilion on the west face, lettered over the glass doors
       {
         const zc = 790.5, W = H.frame(x0, zc - 5.5, -1, 0), u0 = 0, u1 = 11;
-        H.slab(ST, buff, W, u0, u1, 0, 7.4, -1.6, 0);
-        H.slab(ST, buff, W, u0 + 1.4, u1 - 1.4, 7.4, 8.3, -1.3, 0);
-        H.slab(H.TR, cap, W, u0 - 0.06, u1 + 0.06, 7.4, 7.6, -1.72, 0);
+        H.slab(ST, buff, W, u0, u1, 0, 7.4, -1.6, 0.02, true);
+        H.slab(ST, buff, W, u0 + 1.4, u1 - 1.4, 7.4, 8.3, -1.3, 0.02, true);
+        H.slab(H.TR, cap, W, u0 - 0.06, u1 + 0.06, 7.4, 7.6, -1.72, 0.04, true);
         H.slab(H.TR, cap, W, u0 + 1.34, u1 - 1.34, 8.3, 8.5, -1.42, 0);
         for (const u of [u0 + 0.0, u0 + 1.0, u1 - 2.0, u1 - 1.0]) H.slab(ST, '#c6b896', W, u, u + 1.0, 0, 7.0, -1.85, -1.6);   // stepped piers
         H.fq(H.GL, '#2a3a44', W, 3.3, 7.7, 0.2, 4.6, -1.62);

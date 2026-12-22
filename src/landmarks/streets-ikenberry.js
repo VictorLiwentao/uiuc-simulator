@@ -417,7 +417,7 @@ export function* build(kit) {
   for (const [nm, col] of [['umbO', '#e84a27'], ['umbN', '#1d3461']]) pre(nm, (A) => {
     for (const [b, g] of PRE.bistro) A(b, g.clone());
     A('paint', cy(0.022, 0.022, 2.35, 0, 0.7, 0, 6), '#d6d6d2');
-    const can = new THREE.CylinderGeometry(0.04, 1.35, 0.42, 8, 1, true).translate(0, 2.36, 0); A('paint', can, col);
+    A('paint', kit.canopy(1.35, 0.42, 0, 2.15, 0), col);
     A('paint', cy(0.05, 0.05, 0.12, 0, 2.55, 0, 6), '#d6d6d2');
   });
   // cornhole board: 0.61 x 1.22, front 0.08 high, back 0.3 (the top face is an atlas face added at placement)

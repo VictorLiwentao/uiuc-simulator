@@ -459,7 +459,7 @@ export function build(kit) {
     { const x = -786.0, z = 683.4;
       for (const [dx, dz] of [[-0.45, -0.4], [0.45, -0.4], [-0.45, 0.4], [0.45, 0.4]]) tube(C.white, [x + dx * 1.4, DY, z + dz * 1.4], [x + dx, DY + 2.0, z + dz], 0.05);
       bx(C.white, x - 0.5, x + 0.5, DY + 2.0, DY + 2.1, z - 0.45, z + 0.45); bx(C.white, x - 0.5, x + 0.5, DY + 2.1, DY + 2.9, z - 0.5, z - 0.42);
-      cyl(C.steel, 0.025, 0.025, DY + 2.9, DY + 4.1, x, z - 0.2, 5); C.orange.g.push(new T.ConeGeometry(1.1, 0.5, 10, 1, true).translate(x, DY + 4.2, z - 0.2));
+      cyl(C.steel, 0.025, 0.025, DY + 2.9, DY + 4.1, x, z - 0.2, 5); C.orange.g.push(kit.canopy(1.1, 0.5, x, DY + 3.95, z - 0.2, 10));
       kit.collideBox(x, z, 1.5, 1.5, 0, 3); }
     // loungers in rows along the north and south decks, umbrellas between them
     const lounger = (x, z, rot, M) => {
@@ -476,7 +476,7 @@ export function build(kit) {
       if (x < -781) lounger(x + 0.4, 711.2, Math.PI, i % 2 ? C.white : C.navy);
     }
     for (const [x, z, M] of [[-801.0, 678.4, C.orange], [-790.2, 678.4, C.navy], [-772.0, 678.4, C.orange], [-798.0, 712.0, C.navy], [-788.0, 712.0, C.orange], [-763.0, 680.0, C.navy]]) {
-      cyl(C.steel, 0.035, 0.035, DY, DY + 2.5, x, z, 6); M.g.push(new T.ConeGeometry(1.45, 0.55, 12, 1, true).translate(x, DY + 2.55, z)); kit.collideCircle(x, z, 0.12, 2.5);
+      cyl(C.steel, 0.035, 0.035, DY, DY + 2.5, x, z, 6); M.g.push(kit.canopy(1.45, 0.55, x, DY + 2.27, z, 10)); kit.collideCircle(x, z, 0.12, 2.5);
     }
     // planters with shrubs against the blue curtain wall and the spine
     for (const [x, z] of [[-815.0, 710.5], [-758.8, 690.0], [-758.8, 700.0], [-815.5, 690.0]]) { bx(C.planter, x - 1.0, x + 1.0, DY, DY + 0.6, z - 1.0, z + 1.0); kit.shrub(x, DY + 0.6, z, 1.3, 1.6); kit.collideBox(x, z, 2.0, 2.0, 0, 1.2); }

@@ -16,6 +16,11 @@ export function makeHall(kit) {
     if (hint && dot(crs(sub(b, a), sub(d, a)), hint) < 0) T.push(...a, ...d, ...b); else T.push(...a, ...b, ...d);
   }
   const quad = (M, c, a, b, d, e, hint) => { tri(M, c, a, b, d, hint); tri(M, c, a, d, e, hint); };
+  // a thin part seen from both sides (an overhanging roof, a canopy, a solar panel): the face, and its back t metres behind it
+  const sheet = (M, c, a, b, d, e, hint, t = 0.03, cb = c) => {
+    const n = crs(sub(b, a), sub(d, a)), k = t / (Math.hypot(...n) || 1) * (dot(n, hint) < 0 ? 1 : -1), off = (q) => [q[0] + n[0] * k, q[1] + n[1] * k, q[2] + n[2] * k];
+    quad(M, c, a, b, d, e, hint); quad(M, cb, off(a), off(b), off(d), off(e), [-hint[0], -hint[1], -hint[2]]);
+  };
   const bx = (M, c, x0, x1, y0, y1, z0, z1) => add(M, kit.box(x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, y0, (z0 + z1) / 2), c);
   const cyl = (M, c, r0, r1, h, x, y, z, seg = 10) => add(M, kit.cyl(r0, r1, h, x, y, z, seg), c);
   const ext = (M, c, ring, y0, y1, holes = []) => add(M, kit.extrude(ring, y0, y1, holes), c);
@@ -58,10 +63,17 @@ export function makeHall(kit) {
   }
   const fcyl = (M, c, F, u, dep, r, y0, y1, seg = 10) => { const p = F.P(u, 0, dep); return cyl(M, c, r, r, y1 - y0, p[0], y0, p[2], seg); };
   const fq = (M, c, F, u0, u1, y0, y1, dep) => quad(M, c, F.P(u0, y0, dep), F.P(u1, y0, dep), F.P(u1, y1, dep), F.P(u0, y1, dep), F.n);
+  // the same wall seen from behind: a face at depth dep that looks inwards (a parapet's or coping's roof side)
+  const bq = (M, c, F, u0, u1, y0, y1, dep) => quad(M, c, F.P(u0, y0, dep), F.P(u1, y0, dep), F.P(u1, y1, dep), F.P(u0, y1, dep), [-F.n[0], 0, -F.n[2]]);
   const hq = (M, c, F, u0, u1, y, d0, d1, dir) => quad(M, c, F.P(u0, y, d0), F.P(u1, y, d0), F.P(u1, y, d1), F.P(u0, y, d1), [0, dir, 0]);
   const sq = (M, c, F, u, y0, y1, d0, d1, s) => quad(M, c, F.P(u, y0, d0), F.P(u, y1, d0), F.P(u, y1, d1), F.P(u, y0, d1), [F.d[0] * s, 0, F.d[2] * s]);
-  // a proud slab in front of the face (front at d0 < 0 .. back at 0): front, top, bottom and both ends
-  function slab(M, c, F, u0, u1, y0, y1, d0, d1 = 0) { fq(M, c, F, u0, u1, y0, y1, d0); hq(M, c, F, u0, u1, y1, d0, d1, 1); hq(M, c, F, u0, u1, y0, d0, d1, -1); sq(M, c, F, u0, y0, y1, d0, d1, -1); sq(M, c, F, u1, y0, y1, d0, d1, 1); }
+  // a proud slab in front of the face (front at d0 < 0 .. back at d1): front, top, bottom and both ends. One that reaches
+  // in behind the face (d1 > 0: a coping on top of its wall, seen from the roof), or stands clear of it, gets a back too
+  function slab(M, c, F, u0, u1, y0, y1, d0, d1 = 0, back = Math.abs(d1) > 0.02) {
+    fq(M, c, F, u0, u1, y0, y1, d0); hq(M, c, F, u0, u1, y1, d0, d1, 1); hq(M, c, F, u0, u1, y0, d0, d1, -1); sq(M, c, F, u0, y0, y1, d0, d1, -1); sq(M, c, F, u1, y0, y1, d0, d1, 1);
+    if (back) bq(M, c, F, u0, u1, y0, y1, d1);
+  }
+  const cope = (M, c, F, u0, u1, y0, y1, d0, d1) => slab(M, c, F, u0, u1, y0, y1, d0, d1, true);
 
   // A wall plane with real openings. holes: [{u0,u1,y0,y1, D (reveal depth), g (glass colour or null), rc (reveal colour)}]
   function wall(M, c, F, u0, u1, y0, y1, dep = 0, holes = []) {
@@ -109,13 +121,15 @@ export function makeHall(kit) {
     return { ridge: [r0, r1], yt };
   }
   // a gable roof over an axis-aligned rectangle, ridge along x (alongX) or z, eaves at y, slope 'pitch' (rise/run);
-  // the gable ends get brick (or 'endCol') triangles with a stone coping on the rakes (parapet gables)
-  function gable(x0, x1, z0, z1, y, pitch, alongX, roofCol, endCol, copeCol = '#d3c9b4', ov = 0.35, endM = BR) {
+  // the gable ends get brick (or 'endCol') triangles with a stone coping on the rakes (parapet gables);
+  // the eaves get a flat soffit
+  function gable(x0, x1, z0, z1, y, pitch, alongX, roofCol, endCol, copeCol = '#d3c9b4', ov = 0.35, endM = BR, sofCol = '#cfc9bc') {
     const hw = (alongX ? z1 - z0 : x1 - x0) / 2, rise = pitch * hw, yt = y + rise;
     if (alongX) {
       const zm = (z0 + z1) / 2;
       quad(RF, roofCol, [x0, y - ov * pitch, z0 - ov], [x1, y - ov * pitch, z0 - ov], [x1, yt, zm], [x0, yt, zm], [0, 1, -1 / pitch]);
       quad(RF, roofCol, [x1, y - ov * pitch, z1 + ov], [x0, y - ov * pitch, z1 + ov], [x0, yt, zm], [x1, yt, zm], [0, 1, 1 / pitch]);
+      for (const [a, b] of [[z0 - ov, z0 + 0.02], [z1 - 0.02, z1 + ov]]) quad(TR, sofCol, [x0, y - ov * pitch, a], [x1, y - ov * pitch, a], [x1, y - ov * pitch, b], [x0, y - ov * pitch, b], [0, -1, 0]);
       for (const [x, s] of [[x0, -1], [x1, 1]]) {
         tri(endM, endCol, [x, y, z0], [x, y, z1], [x, yt, zm], [s, 0, 0]);
         beam(TR, copeCol, [x, y - 0.1, z0 - 0.15], [x, yt + 0.15, zm], 0.5, 0.3, [s, 0, 0]); beam(TR, copeCol, [x, y - 0.1, z1 + 0.15], [x, yt + 0.15, zm], 0.5, 0.3, [s, 0, 0]);
@@ -124,6 +138,7 @@ export function makeHall(kit) {
       const xm = (x0 + x1) / 2;
       quad(RF, roofCol, [x0 - ov, y - ov * pitch, z0], [x0 - ov, y - ov * pitch, z1], [xm, yt, z1], [xm, yt, z0], [-1 / pitch, 1, 0]);
       quad(RF, roofCol, [x1 + ov, y - ov * pitch, z1], [x1 + ov, y - ov * pitch, z0], [xm, yt, z0], [xm, yt, z1], [1 / pitch, 1, 0]);
+      for (const [a, b] of [[x0 - ov, x0 + 0.02], [x1 - 0.02, x1 + ov]]) quad(TR, sofCol, [a, y - ov * pitch, z0], [b, y - ov * pitch, z0], [b, y - ov * pitch, z1], [a, y - ov * pitch, z1], [0, -1, 0]);
       for (const [z, s] of [[z0, -1], [z1, 1]]) {
         tri(endM, endCol, [x0, y, z], [x1, y, z], [xm, yt, z], [0, 0, s]);
         beam(TR, copeCol, [x0 - 0.15, y - 0.1, z], [xm, yt + 0.15, z], 0.5, 0.3, [0, 0, s]); beam(TR, copeCol, [x1 + 0.15, y - 0.1, z], [xm, yt + 0.15, z], 0.5, 0.3, [0, 0, s]);
@@ -286,7 +301,7 @@ export function makeHall(kit) {
       // stone floor bands (sill height) across the brick body
       if (o.bands) for (let f = 1; f < nF; f++) { const y = fl[f] + 0.72; if (y > yb && y < yst) slab(TR, C.stone, F, 0, L, y - 0.1, y + 0.02, -0.03, 0); }
       // cornice / coping
-      if (!o.noCope) slab(TR, o.cope || C.stone, F, -0.12, L + 0.12, top, top + 0.38, -0.14, 0.4);
+      if (!o.noCope) cope(TR, o.cope || C.stone, F, -0.12, L + 0.12, top, top + 0.38, -0.14, 0.4);
       if (o.corniceBand) slab(TR, C.stone, F, 0, L, top - 1.0, top - 0.45, -0.05, 0);
       // buff corner piers on convex corners of long-enough edges
       if (o.piers && L > 7) {
@@ -346,5 +361,5 @@ export function makeHall(kit) {
     return group;
   }
 
-  return { THREE, BR, TR, GL, MT, RF, HC, hall, mkRnd, add, tri, quad, bx, cyl, ext, beam, hpave, rr, frame, rectFrames, ringFrames, gable, fbx, fcyl, fq, hq, sq, slab, wall, sash, hip, flatRoof, rtu, sign, letters, finish, finishSteps };
+  return { THREE, BR, TR, GL, MT, RF, HC, hall, mkRnd, add, tri, quad, sheet, bx, cyl, ext, beam, hpave, rr, frame, rectFrames, ringFrames, gable, fbx, fcyl, fq, bq, hq, sq, slab, cope, wall, sash, hip, flatRoof, rtu, sign, letters, finish, finishSteps };
 }

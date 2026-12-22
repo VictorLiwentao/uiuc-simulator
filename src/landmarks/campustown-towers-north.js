@@ -222,7 +222,7 @@ export function* build(kit) {
         const front = frontish(e);
         if (s.band) for (const yb of s.band) H.slab(TR, s.bandC || '#d7d0c2', F, -0.03, L + 0.03, Y[yb] - 0.1, Y[yb] + 0.08, -0.06, 0);
         if (par > 0.1 && s.coping !== false) H.slab(MT, s.cope || '#a7a49c', F, -0.06, L + 0.06, Y[n] + par - 0.06, Y[n] + par + 0.08, -0.1, 0.25);
-        if (R === 'mtop') H.quad(RF, s.roofC || '#4a3d33', F.P(-0.35, Y[n - 1] - 0.05, -0.55), F.P(L + 0.35, Y[n - 1] - 0.05, -0.55), F.P(L + 0.35, Y[n - 1] + 0.55, 0), F.P(-0.35, Y[n - 1] + 0.55, 0), [F.n[0], 1, F.n[2]]);
+        if (R === 'mtop') H.quad(RF, s.roofC || '#4a3d33', F.P(-0.35, Y[n - 1] - 0.05, -0.55), F.P(L + 0.35, Y[n - 1] - 0.05, -0.55), F.P(L + 0.35, Y[n - 1] + 0.55, 0), F.P(-0.35, Y[n - 1] + 0.55, 0), [F.n[0], 1, F.n[2]]), H.hq(TR, '#dedbd3', F, -0.35, L + 0.35, Y[n - 1] - 0.05, -0.55, 0, -1);
         if (front && s.ac) for (let fl = 1; fl < n; fl++) for (const c of rows[fl]) if (c.t === 'w' && c.k % 2 === 0) T.acUnit(F, (c.u0 + c.u1) / 2, Y[fl] + 0.25);
         if (front && s.gal) { const a = Array.isArray(s.gal) ? s.gal[0] * L : rows[0][0].u0 + 0.2, b = Array.isArray(s.gal) ? s.gal[1] * L : rows[0][rows[0].length - 1].u1 - 0.2; T.gallery(F, a, b, Y, n, 1.6, s.slab || '#c9c4b8', s.balcC || '#2f3f6b', s.balcC || '#2f3f6b'); }
         if (front && s.balc === 'wood') for (const c of rows[1]) if (c.t === 'bp') { const um = (c.u0 + c.u1) / 2, bw = Math.min(c.u1 - c.u0 - 0.3, 2.9); for (const u of [um - bw / 2 + 0.1, um + bw / 2 - 0.1]) { H.fbx(TR, s.slab || '#b99a6e', F, u - 0.1, u + 0.1, 0, Y[n - 1] + 1.1, -1.35, -1.15); const q = F.P(u, 0, -1.25); kit.collideCircle(q[0], q[2], 0.15, 3); } }

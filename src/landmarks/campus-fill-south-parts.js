@@ -28,6 +28,8 @@ export function makeParts(kit, H) {
     const P = (p, k) => [p[0] + s[0] * k + o[0], p[1] + s[1] * k + o[1], p[2] + s[2] * k + o[2]];
     H.quad(M, c, P(a, -1), P(b, -1), P(b, 1), P(a, 1), n);
   }
+  // a glazing bar on a pane one sees through: a strip on its outside and one on its inside
+  const bar = (M, c, a, b, w, n) => { strip(M, c, a, b, w, n); strip(M, c, a, b, w, [-n[0], -n[1], -n[2]]); };
   // a flat disc (oculus glass / plaque) on frame F
   function disc(M, c, F, u, y, r, dep, seg = 10) {
     for (let i = 0; i < seg; i++) {
@@ -108,15 +110,15 @@ export function makeParts(kit, H) {
     const nb = Math.max(2, Math.round(L / (o.bay || 2.0)));
     for (let k = 1; k < nb; k++) {
       const s = L * k / nb;
-      strip(MT, fr, P(s, 0, knee), P(s, 0, eave), 0.07, nA); strip(MT, fr, P(s, W, knee), P(s, W, eave), 0.07, nB);
-      strip(MT, fr, P(s, 0, eave), P(s, vm, yt), 0.07, rnA); strip(MT, fr, P(s, W, eave), P(s, vm, yt), 0.07, rnB);
+      bar(MT, fr, P(s, 0, knee), P(s, 0, eave), 0.07, nA); bar(MT, fr, P(s, W, knee), P(s, W, eave), 0.07, nB);
+      bar(MT, fr, P(s, 0, eave), P(s, vm, yt), 0.07, rnA); bar(MT, fr, P(s, W, eave), P(s, vm, yt), 0.07, rnB);
     }
     const ym = knee + (eave - knee) * 0.55;
-    strip(MT, fr, P(0, 0, ym), P(L, 0, ym), 0.06, nA); strip(MT, fr, P(0, W, ym), P(L, W, ym), 0.06, nB);
+    bar(MT, fr, P(0, 0, ym), P(L, 0, ym), 0.06, nA); bar(MT, fr, P(0, W, ym), P(L, W, ym), 0.06, nB);
     const ne = Math.max(2, Math.round(W / 1.4));
     for (const [s, n] of [[0, sA], [L, sB]]) for (let k = 1; k < ne; k++) {
       const v = W * k / ne, yv = eave + rise * (1 - Math.abs(v - vm) / vm);
-      strip(MT, fr, P(s, v, knee), P(s, v, yv), 0.07, n);
+      bar(MT, fr, P(s, v, knee), P(s, v, yv), 0.07, n);
     }
     // eaves, ridge, corner posts
     for (const v of [0, W]) H.beam(MT, fr, P(-0.05, v, eave), P(L + 0.05, v, eave), 0.16, 0.16);

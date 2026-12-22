@@ -41,10 +41,9 @@ export function build(kit) {
     const fp = kit.footprint(D.id); if (!fp || !fp.outer || fp.outer.length < 3) continue;
     let ring = fp.outer.slice(); if (area(ring) < 0) ring.reverse();
     const L = D.levels, top = L * FH;
-    const inner = kit.offset(ring, -6.6);
     const inward = (a, dx, dz, len) => { const mx = a[0] + dx * len / 2, mz = a[1] + dz * len / 2; return pip(mx - dz * 2, mz + dx * 2, ring) ? [-dz, dx] : [dz, -dx]; };
-    // dark interior volume (reads as the shadowed deck behind the openings)
-    G.dark.push(tint(kit.extrude(inner, 0, top - 0.3), '#2b2d30'));
+    // dark interior volume (reads as the shadowed deck behind the openings), where the deck is wide enough for one
+    for (const inner of kit.inset(ring, 6.6)) G.dark.push(tint(kit.extrude(inner, 0, top - 0.3), '#2b2d30'));
     // slabs and spandrels at every level; ground level gets a plinth
     G.conc.push(tint(kit.extrude(ring, 0, 0.45, [kit.offset(ring, -0.3)]), '#b9b6ae'));
     for (let l = 1; l <= L; l++) {

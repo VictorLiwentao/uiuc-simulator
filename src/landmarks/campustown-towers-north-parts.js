@@ -47,6 +47,11 @@ export function makeTowerParts(kit, H) {
     }
     return out;
   }
+  // the back of a parapet round a roof (or round a courtyard), dp metres in from the wall face, from y0 to y1
+  function upstand(M, c, ring, y0, y1, dp, court = false) {
+    const r = kit.offset(ring, court ? dp : -dp);
+    for (const e of edges(ring, court)) { const a = r[e.i], b = r[(e.i + 1) % r.length]; H.quad(M, c, [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], [-e.nx, 0, -e.nz]); }
+  }
   // oriented rectangle of a ring: centre, axis angle (long side), half sizes
   function obb(ring) {
     let best = 0, ang = 0;
@@ -187,7 +192,8 @@ export function makeTowerParts(kit, H) {
       const hs = (holes || []).map(h => kit.offset(h, 0.12));
       H.ext(RF, S.roofC || C.roof, kit.offset(outer, -0.12), Y[n] - 0.3, Y[n] + 0.12, hs);
       if (par > 0.05) {
-        // inner face of the parapet (seen from the roof terraces and from higher neighbours)
+        // the roof side of the parapet (seen from the roof, and from higher neighbours): the roofing turned up it
+        upstand(RF, S.roofC || C.roof, outer, Y[n] + 0.1, top, 0.26); for (const h of holes || []) upstand(RF, S.roofC || C.roof, h, Y[n] + 0.1, top, 0.26, true);
         H.ext(TR, S.copeC || C.cope, kit.offset(outer, S.copeOut ?? 0.06), top, top + 0.12, [kit.offset(outer, -0.3)]);
         for (const h of holes || []) H.ext(TR, S.copeC || C.cope, kit.offset(h, 0.3), top, top + 0.12, [kit.offset(h, -0.06)]);
       }
@@ -372,9 +378,15 @@ export function makeTowerParts(kit, H) {
       // fascia under the eaves and rake boards
       for (const s of [-1, 1]) H.quad(TR, fasc, P(-hu - ov, s * (hv + ov), ye - 0.2), P(hu + ov, s * (hv + ov), ye - 0.2), P(hu + ov, s * (hv + ov), ye), P(-hu - ov, s * (hv + ov), ye), P(0, s, 0).map((v, i) => v - P(0, 0, 0)[i]));
       for (const s of [-1, 1]) for (const t of [-1, 1]) { const a = P(s * (hu + ov), t * (hv + ov), ye - 0.02), b = P(s * (hu + ov), 0, yt - 0.02); H.beam(TR, fasc, a, b, 0.06, 0.22); }
-      // soffit
-      const q = (u0, u1, v0, v1) => H.quad(TR, '#e2e0da', P(u0, v0, ye), P(u0, v1, ye), P(u1, v1, ye), P(u1, v0, ye), [0, -1, 0]);
-      q(-hu - ov, hu + ov, -hv - ov, -hv); q(-hu - ov, hu + ov, hv, hv + ov);
+      // closed underneath, also where the outline steps back from its box: one soffit at the foot of the fascia, the ends
+      // carried down to it just behind the wall, and sloping soffits along the rakes
+      const sof = '#e2e0da', yb = ye - 0.2;
+      H.quad(TR, sof, P(-hu - ov, -hv - ov, yb), P(-hu - ov, hv + ov, yb), P(hu + ov, hv + ov, yb), P(hu + ov, -hv - ov, yb), [0, -1, 0]);
+      for (const s of [-1, 1]) {
+        const nn = P(s, 0, 0).map((v, i) => v - P(0, 0, 0)[i]), ui = s * (hu - 0.02), uo = s * (hu + ov);
+        H.quad(endM, endC, P(ui, -hv, yb), P(ui, hv, yb), P(ui, hv, y + 0.01), P(ui, -hv, y + 0.01), nn);
+        for (const t of [-1, 1]) H.quad(TR, sof, P(ui, t * (hv + ov), ye - 0.1), P(uo, t * (hv + ov), ye - 0.1), P(uo, 0, yt - 0.1), P(ui, 0, yt - 0.1), [0, -1, 0]);
+      }
       return yt;
     }
     return y;

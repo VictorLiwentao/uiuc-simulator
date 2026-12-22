@@ -222,6 +222,7 @@ export function build(kit) {
     fbx(St, FA, ud - 1.2, ud + 1.2, -0.3, GF, -1.0, 0); fbx(St, FA, ud - 1.2, ud + 1.2, -0.3, GF / 2, -1.35, -1.0);   // stoop
     { const [x0, , z0] = FA.P(ud - 1.2, 0, -1.35), [x1] = FA.P(ud + 1.2, 0, 0); colBox(Math.min(x0, x1), Math.max(x0, x1), z0, ZN, 0.8); }
     bx(St, NX0, NX1, BAND[1], BAND[1] + 0.03, ZN + 0.12, ZR, C.roof);
+    colBox(NX0, NX1, ZN, ZR, BAND[1]);   // (the map's outline leaves the set-back open)
   }
 
   // ---------------------------------------------------------------- limestone: water table, belt course, strips, coping
