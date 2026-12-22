@@ -5,6 +5,7 @@ import { Environment, U } from './env.js';
 import { loadWorld } from './data.js';
 import { buildBuildings } from './buildings.js';
 import { buildGround } from './ground.js';
+import { planCourts, buildCourts, solidCourts } from './courts.js';
 import { Trees, FAR_SHAPE } from './trees.js';
 import { Collision } from './collision.js';
 import { Input } from './input.js';
@@ -25,7 +26,10 @@ import { Chatter } from './chatter.js';
 import { Grass } from './grass.js';
 import { Spawns } from './spawns.js';
 import { Surface } from './surface.js';
+import { Footing } from './footing.js';
+import { Contact } from './contact.js';
 import { PostFX } from './postfx.js';
+import { Eyes } from './eyes.js';
 import { loadTextures } from './textures.js';
 import { Collectibles } from './collectibles.js';
 import { Stats } from './stats.js';
@@ -252,14 +256,16 @@ async function boot() {
   setLoad(0, 'Fetching the campus map…');
   const world = await loadWorld((f) => setLoad(f * B.DL));
   setLoad(B.DL, 'Lighting the golden hour…'); await yieldFrame();
-  const env = new Environment(renderer, scene);
+  const env = new Environment(renderer, scene); post.env = env;
   env.sun.shadow.mapSize.set(quality.shadow, quality.shadow);
   if (params.has('t')) env.setHour(+params.get('t'));
   else env.setClock(localStorage.getItem('uiuc.clock') || 'real'); // Champaign's real time unless the player chose otherwise
 
   setLoad(0.35, 'Laying the lawns and sidewalks…'); await yieldFrame();
   const terrain = new Terrain(TERRAIN ? world.terrain : null); terrain.setEnabled(TERRAIN);
-  const ground = buildGround(world, scene, quality, terrain);
+  const courts = planCourts(world);
+  const ground = buildGround(world, scene, quality, terrain, courts.drawn);
+  buildCourts(courts, scene, terrain);
   setLoad(0.47, 'Raising ten thousand buildings…'); await yieldFrame();
   // dev only: tag landmark faces with the source lines that made them (tools/flicker-check.mjs names them)
   if ((typeof __DEV__ === 'undefined' || __DEV__) && params.has('trace')) await import('./dev/trace.js');
@@ -271,6 +277,7 @@ async function boot() {
   if (bootSet) for (const [id, names] of lmOf) if (!names.some(n => bootSet.has(n))) standIn.set(id, names.join(' | '));
   const buildings = buildBuildings(world, scene, new Set(hiddenIds), standIn);
   const collision = new Collision(buildings.records);
+  solidCourts(courts, collision);
   // ponds and lakes block walking (rings in decimetres)
   for (const [cls, f] of world.areas) if (cls === 'water') { const r = []; for (let i = 0; i < f.length; i += 2) r.push([f[i] / 10, f[i + 1] / 10]); if (r.length >= 3) collision.polys[collision.addPoly(r, 0.4)].water = true; }
   setLoad(0.53, 'Planting the elms and oaks…'); await yieldFrame();
@@ -390,6 +397,7 @@ async function boot() {
   const spawns = game.spawns = new Spawns(game);
   game.surface = new Surface(game);
   player.surface = game.surface;   // rest on the drawn ground height
+  const footing = game.footing = game.surface.footing = new Footing(game);   // ... as it is drawn around the player
   collision.passable = (x, z) => game.surface.road(x, z) >= 0; // bridges
   const collect = game.collect = new Collectibles(game);
   const stats = game.stats = new Stats(game);
@@ -403,6 +411,7 @@ async function boot() {
   const interiors = game.interiors = new Interiors(game);   // enterable buildings and shops
   const title = game.title = new Title(game);               // the title menu and the start / travel picker
   const gadgets = game.gadgets = new Gadgets(game);         // the Illini Suit and the human cannon
+  const eyes = params.has('noeyes') ? null : (env.eyes = game.eyes = new Eyes(game));   // the picture brightens as you get used to the shade
   const passport = game.passport = new Passport(game);      // everything you have done, and the daily challenge
   const share = game.share = new Share(game);               // shared race challenges and places
   const guide = game.guide = new Guide(game);               // the guided start for first-time players
@@ -411,6 +420,7 @@ async function boot() {
   const progress = game.progress = new Progress(game);      // credit hours, semesters and what they unlock
   const streak = game.streak = new SkyStreak(game);         // Sky Streak combos in the Illini Suit
   const compete = game.compete = new Compete(game);         // weekly race boards and the Hall Cup
+  const contact = game.contact = new Contact(game);         // the soft shade right under shoes, tyres and posts
   // the landmarks not built yet: behind the title, during play, and wherever you arrive (streaming.js)
   const streaming = game.streaming = new Streaming(game, { landmarks, weldPool, takeTrees, standIns: buildings.standIns, countOwners,
     releaseLandmarkArrays, releaseCanvasTextures, shrinkLandmarkCanvases, hiddenIds, PACK, home: start });
@@ -472,6 +482,7 @@ async function boot() {
     else if (game.state === 'custom') hud.customCamera(dt);
     gadgets.update(dt);   // after the player and camera moved
     weather.update(dt);
+    if (eyes) eyes.update(dt);
     env.update(dt, focus, camera.position);
     interiors.update(dt);
     nightLight.update(dt);
@@ -481,6 +492,7 @@ async function boot() {
     props.update && props.update(dt, focus);
     landmarks.update && landmarks.update(dt, game);
     acts.update(dt);
+    footing.settle();   // everyone in the streets on the ground that is drawn under them
     mp.update(dt);
     chatter.update(dt);
     spawns.update(dt);
@@ -495,6 +507,7 @@ async function boot() {
     social.update(dt);
     travel.update(dt);
     music.update(dt);
+    contact.update(dt);   // (once everyone stands where they will be drawn)
     hud.update(dt);
   }
   function draw(dt, focus) {
@@ -507,6 +520,7 @@ async function boot() {
     if (farSun) farSun.range(camera.position.y - terrain.warp(camera.position.x, camera.position.z));
     env.placeSun(focus);
     if (farSun && !game.indoors) farSun.update(dt, focus, every > 1 && renderer.shadowMap.needsUpdate);
+    if (focus === player.pos) footing.update(dt, focus.x, focus.z);
     rig.guardNear();   // (a camera moved after the rig placed it draws with the default near plane)
     post.render(dt);
   }

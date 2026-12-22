@@ -2,6 +2,7 @@
 // far-par.js, athletics.js, campus-south.js). Not a landmark itself: it is never listed in index.js MODULES.
 // Everything is built in world coordinates (x east, z south, metres) into five vertex-tinted buckets that each module
 // merges into one mesh apiece: brick (BR), trim stone/concrete (TR), glass (GL), metal (MT) and roofing (RF).
+import { drawDoor, noteDoorway } from './door-kit.js';
 export function makeHall(kit) {
   const { THREE } = kit;
   const V3 = THREE.Vector3, V2 = THREE.Vector2;
@@ -16,6 +17,11 @@ export function makeHall(kit) {
     if (hint && dot(crs(sub(b, a), sub(d, a)), hint) < 0) T.push(...a, ...d, ...b); else T.push(...a, ...b, ...d);
   }
   const quad = (M, c, a, b, d, e, hint) => { tri(M, c, a, b, d, hint); tri(M, c, a, d, e, hint); };
+  // a thin part seen from both sides (an overhanging roof, a canopy, a solar panel): the face, and its back t metres behind it
+  const sheet = (M, c, a, b, d, e, hint, t = 0.03, cb = c) => {
+    const n = crs(sub(b, a), sub(d, a)), k = t / (Math.hypot(...n) || 1) * (dot(n, hint) < 0 ? 1 : -1), off = (q) => [q[0] + n[0] * k, q[1] + n[1] * k, q[2] + n[2] * k];
+    quad(M, c, a, b, d, e, hint); quad(M, cb, off(a), off(b), off(d), off(e), [-hint[0], -hint[1], -hint[2]]);
+  };
   const bx = (M, c, x0, x1, y0, y1, z0, z1) => add(M, kit.box(x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, y0, (z0 + z1) / 2), c);
   const cyl = (M, c, r0, r1, h, x, y, z, seg = 10) => add(M, kit.cyl(r0, r1, h, x, y, z, seg), c);
   const ext = (M, c, ring, y0, y1, holes = []) => add(M, kit.extrude(ring, y0, y1, holes), c);
@@ -58,18 +64,38 @@ export function makeHall(kit) {
   }
   const fcyl = (M, c, F, u, dep, r, y0, y1, seg = 10) => { const p = F.P(u, 0, dep); return cyl(M, c, r, r, y1 - y0, p[0], y0, p[2], seg); };
   const fq = (M, c, F, u0, u1, y0, y1, dep) => quad(M, c, F.P(u0, y0, dep), F.P(u1, y0, dep), F.P(u1, y1, dep), F.P(u0, y1, dep), F.n);
+  // the same wall seen from behind: a face at depth dep that looks inwards (a parapet's or coping's roof side)
+  const bq = (M, c, F, u0, u1, y0, y1, dep) => quad(M, c, F.P(u0, y0, dep), F.P(u1, y0, dep), F.P(u1, y1, dep), F.P(u0, y1, dep), [-F.n[0], 0, -F.n[2]]);
   const hq = (M, c, F, u0, u1, y, d0, d1, dir) => quad(M, c, F.P(u0, y, d0), F.P(u1, y, d0), F.P(u1, y, d1), F.P(u0, y, d1), [0, dir, 0]);
   const sq = (M, c, F, u, y0, y1, d0, d1, s) => quad(M, c, F.P(u, y0, d0), F.P(u, y1, d0), F.P(u, y1, d1), F.P(u, y0, d1), [F.d[0] * s, 0, F.d[2] * s]);
-  // a proud slab in front of the face (front at d0 < 0 .. back at 0): front, top, bottom and both ends
-  function slab(M, c, F, u0, u1, y0, y1, d0, d1 = 0) { fq(M, c, F, u0, u1, y0, y1, d0); hq(M, c, F, u0, u1, y1, d0, d1, 1); hq(M, c, F, u0, u1, y0, d0, d1, -1); sq(M, c, F, u0, y0, y1, d0, d1, -1); sq(M, c, F, u1, y0, y1, d0, d1, 1); }
+  // a proud slab in front of the face (front at d0 < 0 .. back at d1): front, top, bottom and both ends. One that reaches
+  // in behind the face (d1 > 0: a coping on top of its wall, seen from the roof), or stands clear of it, gets a back too
+  function slab(M, c, F, u0, u1, y0, y1, d0, d1 = 0, back = Math.abs(d1) > 0.02) {
+    fq(M, c, F, u0, u1, y0, y1, d0); hq(M, c, F, u0, u1, y1, d0, d1, 1); hq(M, c, F, u0, u1, y0, d0, d1, -1); sq(M, c, F, u0, y0, y1, d0, d1, -1); sq(M, c, F, u1, y0, y1, d0, d1, 1);
+    if (back) bq(M, c, F, u0, u1, y0, y1, d1);
+  }
+  const cope = (M, c, F, u0, u1, y0, y1, d0, d1) => slab(M, c, F, u0, u1, y0, y1, d0, d1, true);
 
   // A wall plane with real openings. holes: [{u0,u1,y0,y1, D (reveal depth), g (glass colour or null), rc (reveal colour)}]
   function wall(M, c, F, u0, u1, y0, y1, dep = 0, holes = []) {
     if (u1 - u0 < 0.01 || y1 - y0 < 0.01) return;
     if (!holes.length) { fq(M, c, F, u0, u1, y0, y1, dep); return; }
-    const sh = new THREE.Shape([new V2(u0, y0), new V2(u1, y0), new V2(u1, y1), new V2(u0, y1)]);
-    for (const h of holes) sh.holes.push(new THREE.Path([new V2(h.u0, Math.max(h.y0, y0 + 0.002)), new V2(h.u1, Math.max(h.y0, y0 + 0.002)), new V2(h.u1, h.y1), new V2(h.u0, h.y1)]));
-    const g = new THREE.ShapeGeometry(sh); g.translate(0, 0, -dep); g.applyMatrix4(F.m); add(M, g, c);
+    // (an opening that starts at the wall's foot is a notch in its outline, one from foot to top parts the wall: as holes
+    // they left a hairline of wall across every door where the brick stands on a stone base)
+    const E = 0.002, within = (h, a) => a.some((f) => f !== h && h.u0 > f.u0 - 0.01 && h.u1 < f.u1 + 0.01 && h.y1 < f.y1 + 0.01);   // (a door in a glass zone)
+    const foot = holes.filter((h) => h.y0 < y0 + E && h.u1 > u0 && h.u0 < u1).sort((a, b) => a.u0 - b.u0 || b.u1 - a.u1).filter((h, i, a) => !within(h, a.slice(0, i)));
+    const full = foot.filter((h) => h.y1 > y1 - E);
+    let a = u0;
+    for (const b of [...full, null]) {
+      const e = b ? Math.min(b.u0, u1) : u1;
+      if (e - a > 0.002) {
+        const inn = (h) => h.u0 >= a - 0.001 && h.u1 <= e + 0.001, nt = foot.filter((h) => !full.includes(h) && inn(h));
+        const sh = new THREE.Shape([new V2(a, y0), ...nt.flatMap((h) => [new V2(h.u0, y0), new V2(h.u0, h.y1), new V2(h.u1, h.y1), new V2(h.u1, y0)]), new V2(e, y0), new V2(e, y1), new V2(a, y1)]);
+        for (const h of holes) if (!foot.includes(h) && !within(h, foot) && inn(h)) sh.holes.push(new THREE.Path([new V2(h.u0, Math.max(h.y0, y0 + E)), new V2(h.u1, Math.max(h.y0, y0 + E)), new V2(h.u1, h.y1), new V2(h.u0, h.y1)]));
+        const g = new THREE.ShapeGeometry(sh); g.translate(0, 0, -dep); g.applyMatrix4(F.m); add(M, g, c);
+      }
+      if (b) a = Math.max(a, b.u1);
+    }
     for (const h of holes) {
       const D = h.D ?? 0.22, rc = h.rc || c, RM = h.rM || M;
       const p = [[h.u0, h.y0], [h.u1, h.y0], [h.u1, h.y1], [h.u0, h.y1]], cu = (h.u0 + h.u1) / 2, cy = (h.y0 + h.y1) / 2;
@@ -87,6 +113,15 @@ export function makeHall(kit) {
     q(h.u0, h.u0 + t, h.y0, h.y1); q(h.u1 - t, h.u1, h.y0, h.y1); q(h.u0 + t, h.u1 - t, h.y0, h.y0 + t); q(h.u0 + t, h.u1 - t, h.y1 - t, h.y1);
     for (const um of mull) q(um - mw / 2, um + mw / 2, h.y0 + t, h.y1 - t);
     for (const yt of tr) q(h.u0 + t, h.u1 - t, yt - mw / 2, yt + mw / 2);
+  }
+  // a doorway: the shared door set (door-kit.js: frame, leaves, handles) in an opening w x h round u, its glass at depth
+  // dep. o: door-kit's own options, and the paints: frame, door (the leaves; the frame's when left out), pull, glass
+  // (noteDoor alone: for a door drawn some other way; place: the { toW, dirW } of a module that draws in a turned frame)
+  function noteDoor(F, u, y0) { const p = F.P(u, 0), q = K.place; noteDoorway(...(q ? q.toW(p[0], p[2]) : [p[0], p[2]]), ...(q ? q.dirW(F.n[0], F.n[2]) : [F.n[0], F.n[2]]), y0); }
+  function door(F, u, dep, o = {}) {
+    noteDoor(F, u, o.y0);
+    const fr = o.frame || '#4b4f52', P = { frame: [MT, fr], leaf: [MT, o.door || fr], pull: [MT, o.pullC || '#c6cacc'] };
+    drawDoor(o, u, dep, (role, ...r) => { if (r[4] === r[5]) fq(...(P[role] || [GL, o.glass || '#1d262b']), F, ...r.slice(0, 5)); else slab(...P[role], F, ...r); });
   }
   // a hipped roof over an axis-aligned rectangle (eaves at y, ridge rise 'rise', overhang 'ov'), with fascia and soffit
   function hip(M, c, x0, x1, z0, z1, y, rise, ov = 0.45, fasc = '#e9e7e1', soffit = '#dcd8cf') {
@@ -109,13 +144,15 @@ export function makeHall(kit) {
     return { ridge: [r0, r1], yt };
   }
   // a gable roof over an axis-aligned rectangle, ridge along x (alongX) or z, eaves at y, slope 'pitch' (rise/run);
-  // the gable ends get brick (or 'endCol') triangles with a stone coping on the rakes (parapet gables)
-  function gable(x0, x1, z0, z1, y, pitch, alongX, roofCol, endCol, copeCol = '#d3c9b4', ov = 0.35, endM = BR) {
+  // the gable ends get brick (or 'endCol') triangles with a stone coping on the rakes (parapet gables);
+  // the eaves get a flat soffit
+  function gable(x0, x1, z0, z1, y, pitch, alongX, roofCol, endCol, copeCol = '#d3c9b4', ov = 0.35, endM = BR, sofCol = '#cfc9bc') {
     const hw = (alongX ? z1 - z0 : x1 - x0) / 2, rise = pitch * hw, yt = y + rise;
     if (alongX) {
       const zm = (z0 + z1) / 2;
       quad(RF, roofCol, [x0, y - ov * pitch, z0 - ov], [x1, y - ov * pitch, z0 - ov], [x1, yt, zm], [x0, yt, zm], [0, 1, -1 / pitch]);
       quad(RF, roofCol, [x1, y - ov * pitch, z1 + ov], [x0, y - ov * pitch, z1 + ov], [x0, yt, zm], [x1, yt, zm], [0, 1, 1 / pitch]);
+      for (const [a, b] of [[z0 - ov, z0 + 0.02], [z1 - 0.02, z1 + ov]]) quad(TR, sofCol, [x0, y - ov * pitch, a], [x1, y - ov * pitch, a], [x1, y - ov * pitch, b], [x0, y - ov * pitch, b], [0, -1, 0]);
       for (const [x, s] of [[x0, -1], [x1, 1]]) {
         tri(endM, endCol, [x, y, z0], [x, y, z1], [x, yt, zm], [s, 0, 0]);
         beam(TR, copeCol, [x, y - 0.1, z0 - 0.15], [x, yt + 0.15, zm], 0.5, 0.3, [s, 0, 0]); beam(TR, copeCol, [x, y - 0.1, z1 + 0.15], [x, yt + 0.15, zm], 0.5, 0.3, [s, 0, 0]);
@@ -124,6 +161,7 @@ export function makeHall(kit) {
       const xm = (x0 + x1) / 2;
       quad(RF, roofCol, [x0 - ov, y - ov * pitch, z0], [x0 - ov, y - ov * pitch, z1], [xm, yt, z1], [xm, yt, z0], [-1 / pitch, 1, 0]);
       quad(RF, roofCol, [x1 + ov, y - ov * pitch, z1], [x1 + ov, y - ov * pitch, z0], [xm, yt, z0], [xm, yt, z1], [1 / pitch, 1, 0]);
+      for (const [a, b] of [[x0 - ov, x0 + 0.02], [x1 - 0.02, x1 + ov]]) quad(TR, sofCol, [a, y - ov * pitch, z0], [b, y - ov * pitch, z0], [b, y - ov * pitch, z1], [a, y - ov * pitch, z1], [0, -1, 0]);
       for (const [z, s] of [[z0, -1], [z1, 1]]) {
         tri(endM, endCol, [x0, y, z], [x1, y, z], [xm, yt, z], [0, 0, s]);
         beam(TR, copeCol, [x0 - 0.15, y - 0.1, z], [xm, yt + 0.15, z], 0.5, 0.3, [0, 0, s]); beam(TR, copeCol, [x1 + 0.15, y - 0.1, z], [xm, yt + 0.15, z], 0.5, 0.3, [0, 0, s]);
@@ -198,6 +236,7 @@ export function makeHall(kit) {
       const cr = (c[0] - p[0]) * (q[1] - c[1]) - (c[1] - p[1]) * (q[0] - c[0]); return A > 0 ? cr > 0 : cr < 0;
     };
     const wTop = (f) => (f + 1 < nF ? fl[f + 1] : top - 0.9);
+    const ZP = -0.22, inZone = (g, d) => g.y0 < 2.4 && g.y1 > 3.2 && d - 1.6 > g.u0 - 0.01 && d + 1.6 < g.u1 + 0.01;   // a glass zone's face, and a door that stands in it
     for (const e of edges) {
       const { F, L } = e;
       // glass zones: the part of this edge inside each glass box
@@ -226,7 +265,7 @@ export function makeHall(kit) {
         const len = s1 - s0, n = Math.floor((len - 1.2) / (o.bay || 3.3));
         if (n < 1) continue;
         const st = (len - 0.4) / n;
-        for (let k = 0; k < n; k++) { const u = s0 + 0.2 + st * (k + 0.5); if (doors.every(d => Math.abs(d - u) > 2.4)) { const w = Math.min(st - 0.5, (o.pairEvery && k % o.pairEvery === o.pairEvery - 1) ? (o.ww || 1.3) * 1.9 : (o.ww || 1.3)); wins.push({ u, w, wg: Math.min(st - 0.4, w * (o.gw ?? 1.25)) }); } }
+        for (let k = 0; k < n; k++) { const u = s0 + 0.2 + st * (k + 0.5); if (doors.every(d => Math.abs(d - u) > 2.4)) { const w = Math.min(st - 0.5, (o.pairEvery && k % o.pairEvery === o.pairEvery - 1) ? (o.ww || 1.3) * 1.9 : (o.ww || 1.3)); wins.push({ u, w, wg: Math.min(st - 0.4, w * (o.gw ?? 1.25), ...doors.map(d => 2 * (Math.abs(d - u) - 1.8))) }); } }
       }
       const holesFor = (y0, y1) => {
         const hs = [];
@@ -263,11 +302,10 @@ export function makeHall(kit) {
         }
       }
       for (const d of doors) {
-        const h = { u0: d - 1.6, u1: d + 1.6, y0: 0, y1: 3.0 };
+        const h = { u0: d - 1.6, u1: d + 1.6, y0: 0, y1: 3.0 }, at = F.P(d, 0, 0);
+        kit.entrance(at[0], at[2], F.n[0], F.n[2]);
         if (o.doorStyle === 'classic') {      // a panelled door pair under a fanlight, white pilasters and a pediment
-          fq(MT, C.doorP || '#2f4a3a', F, h.u0, h.u1, 0, 2.4, 0.35); fq(GL, C.glass, F, h.u0 + 0.1, h.u1 - 0.1, 2.5, 2.95, 0.34);
-          sash(MT, C.frame, F, { u0: h.u0, u1: h.u1, y0: 2.4, y1: 3.0 }, 0.33, 0.07, [d - 0.8, d, d + 0.8], [], 0.04);
-          fq(MT, '#24392c', F, d - 0.03, d + 0.03, 0, 2.4, 0.34);
+          door(F, d, 0.35, { w: 3.2, h: 2.66, y0: 0.34, leaf: 2.1, wood: true, frame: C.frame, door: C.doorP || '#2f4a3a', pullC: '#b08d4a', glass: C.glass }); slab(TR, C.conc, F, h.u0, h.u1, 0, 0.34, 0, 0.36);
           for (const u of [h.u0 - 0.55, h.u1 + 0.05]) slab(MT, C.frame, F, u, u + 0.5, 0, 3.3, -0.14, 0);
           slab(MT, C.frame, F, h.u0 - 0.7, h.u1 + 0.7, 3.3, 3.65, -0.24, 0);
           const p0 = F.P(h.u0 - 0.7, 3.65, -0.24), p1 = F.P(h.u1 + 0.7, 3.65, -0.24), pm = F.P(d, 4.35, -0.24);
@@ -277,16 +315,18 @@ export function makeHall(kit) {
           slab(TR, C.conc, F, h.u0 - 1.0, h.u1 + 1.0, 0, 0.17, -1.4, 0); slab(TR, C.conc, F, h.u0 - 0.7, h.u1 + 0.7, 0.17, 0.34, -0.8, 0);
           continue;
         }
-        fq(GL, C.glassT, F, h.u0, h.u1, h.y0, h.y1, 0.35);
-        sash(MT, C.door, F, h, 0.33, 0.09, [h.u0 + 0.8, d, h.u1 - 0.8], [2.35], 0.07);
+        // (in a glass zone the doors stand in its curtain wall, which leaves them free: see below)
+        const zone = gz.some(g => inZone(g, d));
+        door(F, d, zone ? ZP + 0.03 : 0.35, { w: 3.2, h: 2.93, leaf: 2.3, y0: 0.07, frame: C.door, glass: C.glassT, pull: 'bar' });
+        if (zone) { sq(MT, C.mull, F, h.u0, 0, h.y1, ZP, 0.36, -1); sq(MT, C.mull, F, h.u1, 0, h.y1, ZP, 0.36, 1); hq(MT, C.mull, F, h.u0, h.u1, h.y1, ZP, 0.36, -1); }
         slab(MT, C.white, F, h.u0 - 0.8, h.u1 + 0.8, 3.25, 3.55, -2.4, 0);       // a flat white canopy
         fbx(MT, C.whiteS, F, h.u0 - 0.8, h.u1 + 0.8, 3.2, 3.25, -2.4, 0);
-        hq(TR, C.conc, F, h.u0 - 1.0, h.u1 + 1.0, 0.07, -3.0, 0.3, 1);
+        hq(TR, C.conc, F, h.u0 - 1.0, h.u1 + 1.0, 0.07, -3.0, 0.36, 1);
       }
       // stone floor bands (sill height) across the brick body
       if (o.bands) for (let f = 1; f < nF; f++) { const y = fl[f] + 0.72; if (y > yb && y < yst) slab(TR, C.stone, F, 0, L, y - 0.1, y + 0.02, -0.03, 0); }
       // cornice / coping
-      if (!o.noCope) slab(TR, o.cope || C.stone, F, -0.12, L + 0.12, top, top + 0.38, -0.14, 0.4);
+      if (!o.noCope) cope(TR, o.cope || C.stone, F, -0.12, L + 0.12, top, top + 0.38, -0.14, 0.4);
       if (o.corniceBand) slab(TR, C.stone, F, 0, L, top - 1.0, top - 0.45, -0.05, 0);
       // buff corner piers on convex corners of long-enough edges
       if (o.piers && L > 7) {
@@ -298,12 +338,14 @@ export function makeHall(kit) {
       }
       // glass zones: a curtain wall a little proud of the brick, silver mullions on a floor grid
       for (const g of gz) {
-        const P = -0.22, u0 = g.u0, u1 = g.u1, n = Math.max(1, Math.round((u1 - u0) / 1.55));
-        fq(GL, C.glassT, F, u0, u1, g.y0, g.y1, P + 0.06);
+        const P = ZP, u0 = g.u0, u1 = g.u1, n = Math.max(1, Math.round((u1 - u0) / 1.55));
+        const dz = doors.filter(d => inZone(g, d)).sort((a, b) => a - b), yd = dz.length ? 3.0 : g.y0;   // the doors' height is kept clear
+        const free = []; let uf = u0; for (const d of dz) { if (d - 1.6 > uf + 0.05) free.push([uf, d - 1.6]); uf = d + 1.6; } if (dz.length && uf < u1 - 0.05) free.push([uf, u1]);
+        fq(GL, C.glassT, F, u0, u1, yd, g.y1, P + 0.06); for (const [a, b] of free) fq(GL, C.glassT, F, a, b, g.y0, yd, P + 0.06);
         sq(MT, C.mull, F, u0, g.y0, g.y1, P, 0, -1); sq(MT, C.mull, F, u1, g.y0, g.y1, P, 0, 1);
         hq(MT, C.mull, F, u0, u1, g.y1, P, 0, 1); hq(MT, C.mull, F, u0, u1, g.y0, P, 0, -1);
-        for (let k = 0; k <= n; k++) { const u = u0 + (u1 - u0) * k / n; fbx(MT, C.mull, F, Math.max(u0, u - 0.05), Math.min(u1, u + 0.05), g.y0, g.y1, P - 0.06, P + 0.06); }
-        for (let y = g.y0; y <= g.y1 + 0.01; y += (o.gStep || 3.15) / 2) fbx(MT, C.mull, F, u0, u1, Math.min(y, g.y1) - 0.05, Math.min(y, g.y1) + 0.05, P - 0.05, P + 0.06);
+        for (let k = 0; k <= n; k++) { const u = u0 + (u1 - u0) * k / n; fbx(MT, C.mull, F, Math.max(u0, u - 0.05), Math.min(u1, u + 0.05), dz.some(d => Math.abs(u - d) < 1.6) ? yd : g.y0, g.y1, P - 0.06, P + 0.06); }
+        for (let y = g.y0; y <= g.y1 + 0.01; y += (o.gStep || 3.15) / 2) for (const [a, b] of dz.length && y < yd ? free : [[u0, u1]]) fbx(MT, C.mull, F, a, b, Math.min(y, g.y1) - 0.05, Math.min(y, g.y1) + 0.05, P - 0.05, P + 0.06);
       }
     }
     // the roof: a light membrane inside the coping, rooftop units
@@ -346,5 +388,6 @@ export function makeHall(kit) {
     return group;
   }
 
-  return { THREE, BR, TR, GL, MT, RF, HC, hall, mkRnd, add, tri, quad, bx, cyl, ext, beam, hpave, rr, frame, rectFrames, ringFrames, gable, fbx, fcyl, fq, hq, sq, slab, wall, sash, hip, flatRoof, rtu, sign, letters, finish, finishSteps };
+  const K = { place: null, noteDoor, THREE, BR, TR, GL, MT, RF, HC, hall, mkRnd, add, tri, quad, sheet, bx, cyl, ext, beam, hpave, rr, frame, rectFrames, ringFrames, gable, fbx, fcyl, fq, bq, hq, sq, slab, cope, wall, sash, door, hip, flatRoof, rtu, sign, letters, finish, finishSteps };
+  return K;
 }

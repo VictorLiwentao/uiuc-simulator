@@ -205,7 +205,7 @@ export function build(kit) {
     curC = null;
   };
   // small wall-mounted globe light
-  const wallGlobe = (fr, u, y) => { const p = fr.P(u, y, 0.32); add(LG, new T.SphereGeometry(0.17, 8, 6).translate(p[0], p[1], p[2])); const b = fr.P(u, y - 0.28, 0.12); box(TR, b[0] - 0.04, b[0] + 0.04, y - 0.28, y - 0.12, b[2] - 0.04, b[2] + 0.04, COL.black); rod(TR, fr.P(u, y - 0.2, 0.0), fr.P(u, y - 0.12, 0.3), 0.025, COL.black); };
+  const wallGlobe = (fr, u, y) => { const p = fr.P(u, y, 0.32); add(LG, new T.SphereGeometry(0.17, 8, 6).translate(p[0], p[1], p[2])); kit.lamp(p[0], p[1], p[2], 0.3, 14); const b = fr.P(u, y - 0.28, 0.12); box(TR, b[0] - 0.04, b[0] + 0.04, y - 0.28, y - 0.12, b[2] - 0.04, b[2] + 0.04, COL.black); rod(TR, fr.P(u, y - 0.2, 0.0), fr.P(u, y - 0.12, 0.3), 0.025, COL.black); };
   const spread = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
 
   // ---------------------------------------------------------------- blocks (world metres)
@@ -327,7 +327,7 @@ export function build(kit) {
     const DU0 = F.L / 2 - (DOOR.x1 - DOOR.x0) / 2, DU1 = F.L / 2 + (DOOR.x1 - DOOR.x0) / 2;
     if (glazed) {
       holes.push({ u0: PIER + 0.25, u1: L - PIER - 0.25, y0: 4.3, y1: 11.05, D: 0.3, k: 'tall', win: { id: LIT[i], wb: 5.35, wt: 11.05 } });
-      if (i !== 0) holes.push({ u0: PIER + 0.1, u1: L - PIER - 0.1, y0: 0.55, y1: 3.95, D: 0.35, k: 'base', win: { id: LIT[i + 8], wb: 0.55, wt: 3.95 } });
+      if (i !== 0) holes.push({ u0: PIER, u1: L - PIER, y0: 0.55, y1: 3.95, D: 0.35, k: 'base', win: { id: LIT[i + 8], wb: 0.55, wt: 3.95 } });
       else holes.push({ u0: DU0, u1: DU1, y0: 0, y1: 3.6, D: RC[1] + RA - DOOR.z, glass: false, k: 'door' });
     }
     curC = COL.brick;
@@ -342,7 +342,7 @@ export function build(kit) {
       fbox(TR, fr, tall.u0, tall.u1, tall.y0, tw.y0, -0.29, -0.06, COL.white);
       fbox(TR, fr, tall.u0, tall.u1, tw.y0 - 0.42, tw.y0 - 0.34, -0.06, -0.03, '#d9dcd8');
       mullions(fr, tw, 3, 7, 0.3, 0.09);
-      if (i !== 0) { mullions(fr, holes[1], 4, 2, 0.35, 0.08); fbox(TR, fr, holes[1].u0 - 0.1, holes[1].u1 + 0.1, 3.95, 4.3, -0.02, 0.06, COL.white); fbox(ST, fr, PIER, L - PIER, 0, 0.55, -0.02, 0.07); }
+      if (i !== 0) { mullions(fr, holes[1], 4, 2, 0.35, 0.08); fbox(TR, fr, holes[1].u0, holes[1].u1, 3.95, 4.3, -0.02, 0.06, COL.white); fbox(ST, fr, PIER, L - PIER, 0, 0.55, -0.02, 0.07); }
     }
     // corner piers: tall cast-stone bases, brick shafts proud of the facet, stone caps under the frieze
     for (const [a, b] of [[0, PIER], [L - PIER, L]]) {
@@ -367,7 +367,7 @@ export function build(kit) {
     fq(GL, fr, u0 + 0.05, u1 - 0.05, 0.02, 3.55, dd, '#ffffff'); curWin = null;
     curC = '#3a3d40';
     for (const u of [u0 + 0.02, u0 + sl, u1 - sl, u1 - 0.02, (u0 + u1) / 2]) fbox(TR, fr, u - 0.05, u + 0.05, 0, 3.6, dd, dd + 0.12);
-    fbox(TR, fr, u0, u1, 2.55, 2.66, dd, dd + 0.12); fbox(TR, fr, u0, u1, 0, 0.1, dd, dd + 0.12);
+    for (const [a, b] of [[2.55, 2.66], [3.48, 3.6]]) fbox(TR, fr, u0, u1, a, b, dd, dd + 0.12); fbox(TR, fr, u0, u1, 0, 0.1, dd, dd + 0.12);
     curC = '#c9ccce';
     for (const u of [(u0 + u1) / 2 - 0.22, (u0 + u1) / 2 + 0.22]) fbox(TR, fr, u - 0.02, u + 0.02, 0.85, 1.75, dd + 0.12, dd + 0.18);
     curC = COL.conc; quad(ST, fr.P(u0, 0.03), fr.P(u1, 0.03), fr.P(u1, 0.03, -dep), fr.P(u0, 0.03, -dep), [0, 1, 0]);
@@ -422,7 +422,7 @@ export function build(kit) {
       curC = COL.black;
       add(TR, kit.cyl(0.16, 0.2, 0.55, x, 0, z, 10)); add(TR, kit.cyl(0.07, 0.09, h - 0.55, x, 0.55, z, 8)); add(TR, kit.cyl(0.13, 0.08, 0.22, x, h - 0.05, z, 10));
       add(LG, new T.SphereGeometry(0.3, 10, 7).translate(x, h + 0.42, z));
-      kit.collideCircle(x, z, 0.22, h);
+      kit.collideCircle(x, z, 0.22, h); kit.lamp(x, h + 0.42, z, 0.5, 60);
       SITE.push([x, h + 0.42, z]);
     };
     lamp(436.4, 339.6); lamp(461.6, 339.6); lamp(431.0, 339.6); lamp(467.5, 339.6);
@@ -439,7 +439,7 @@ export function build(kit) {
     fbox(TR, fr, 0.12, W2 - 0.12, y0, y1, -0.06, 0.06);
     fbox(TR, fr, -0.02, W2 + 0.02, y1, y1 + 0.06, -0.1, 0.1);
     SIGNQ.push([fr.P(0.14, y0 + 0.02, 0.065), fr.P(W2 - 0.14, y0 + 0.02, 0.065), fr.P(W2 - 0.14, y1 - 0.02, 0.065), fr.P(0.14, y1 - 0.02, 0.065)]);
-    const back = fr.P(W2 / 2, 0, 0); kit.collideBox(back[0], back[2], W2, 0.25, -ry, y1);
+    const back = fr.P(W2 / 2, 0, 0); kit.collideBox(back[0], back[2], W2, 0.25, -ry, y1); kit.signLight(back[0], back[2], Math.sin(ry), Math.cos(ry));
     curC = null;
   }
 
@@ -496,8 +496,7 @@ export function build(kit) {
     }
     for (const [x, z] of [[415.5, 326.2], [426.0, 325.8]]) {
       curC = COL.white; add(TR, kit.cyl(0.04, 0.04, 2.6, x, 0, z, 6));
-      curC = '#13294b'; add(TR, new T.ConeGeometry(1.6, 0.55, 8, 1, true).translate(x, 2.55, z));
-      curC = '#0f2140'; add(TR, new T.ConeGeometry(1.6, 0.55, 8, 1, true).rotateX(Math.PI).translate(x, 2.55, z));
+      curC = '#13294b'; add(TR, kit.canopy(1.6, 0.55, x, 2.27, z));
       kit.collideCircle(x, z, 0.15, 2.6);
     }
     curC = null;

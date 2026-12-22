@@ -30,6 +30,14 @@ const pip = (x, z, ring) => {
   return ins;
 };
 
+// the part T0..T1 of a ray that lies between two planes (false: none of it); numbers only, it runs every frame (eyes.js)
+let T0 = 0, T1 = 0;
+const slab = (o, d, lo, hi) => {
+  if (Math.abs(d) < 1e-9) return o >= lo && o <= hi;
+  let a = (lo - o) / d, c = (hi - o) / d; if (a > c) { const s = a; a = c; c = s; }
+  if (a > T0) T0 = a; if (c < T1) T1 = c; return T0 <= T1;
+};
+
 export class Skyline {
   constructor(records, cell = 25) {
     this.cell = cell; this.grid = new Map(); this.blocks = []; this.byId = new Map();
@@ -103,20 +111,16 @@ export class Skyline {
     const ex = o.x + d.x * maxT, ez = o.z + d.z * maxT;
     for (const b of this.along(o.x, o.z, ex, ez)) {
       // slab test against the block's box first
-      let t0 = 0, t1 = best;
-      for (const [oo, dd, lo, hi] of [[o.x, d.x, b.x0, b.x1], [o.y, d.y, b.mh, b.h], [o.z, d.z, b.z0, b.z1]]) {
-        if (Math.abs(dd) < 1e-9) { if (oo < lo || oo > hi) { t0 = 1; t1 = 0; break; } continue; }
-        let a = (lo - oo) / dd, c = (hi - oo) / dd; if (a > c) { const s = a; a = c; c = s; }
-        if (a > t0) t0 = a; if (c < t1) t1 = c; if (t0 > t1) break;
-      }
-      if (t0 > t1) continue;
+      T0 = 0; T1 = best;
+      if (!slab(o.x, d.x, b.x0, b.x1) || !slab(o.y, d.y, b.mh, b.h) || !slab(o.z, d.z, b.z0, b.z1)) continue;
       if (b.hf) {
-        const r = rayHit(b.hf, o, d, t0, Math.min(t1 + 1e-3, best), b.mh);
+        const r = rayHit(b.hf, o, d, T0, Math.min(T1 + 1e-3, best), b.mh);
         if (r && r.t < best) { best = r.t; hit = b; nx = r.nx; ny = r.ny; nz = r.nz; top = r.top; }
         continue;
       }
       // walls: each edge is a vertical quad from mh to h
-      for (const ring of [b.outer, ...b.holes]) {
+      for (let q = -1; q < b.holes.length; q++) {
+        const ring = q < 0 ? b.outer : b.holes[q];
         for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
           const ax = ring[j][0], az = ring[j][1], bx = ring[i][0], bz = ring[i][1];
           const sx = bx - ax, sz = bz - az, den = d.x * sz - d.z * sx;

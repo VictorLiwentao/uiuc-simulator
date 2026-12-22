@@ -182,10 +182,7 @@ export function build(kit) {
       }
       if (umb) {
         cyl(L.metal, 0.022, 0.022, 2.35, x, 0.74, z, 6, '#d8d8d4');
-        const g = new THREE.ConeGeometry(1.25, 0.42, 8, 1, true); g.translate(x, 2.85, z);
-        L.fabric.push(col(g, umb));
-        const g2 = new THREE.ConeGeometry(1.25, 0.06, 8, 1, true); g2.rotateX(Math.PI); g2.translate(x, 2.61, z);
-        L.fabric.push(col(g2, umb));
+        L.fabric.push(col(kit.canopy(1.25, 0.42, x, 2.64, z), umb));
       }
       kit.collideCircle(x, z, 0.5, 0.75);
       mine.push([x, z, 1.1]);
@@ -356,7 +353,7 @@ export function build(kit) {
     const P = (u, v) => [x + u * c - v * s, z + u * s + v * c];
     const H = 2.25, S = 1.45;
     for (const [u, v] of [[-S, -S], [S, -S], [-S, S], [S, S]]) { const [px, pz] = P(u, v); box(L.metal, 0.05, H, 0.05, px, 0, pz, -ry, '#c9cbcd'); kit.collideCircle(px, pz, 0.12, 2.2); }
-    const g = new THREE.ConeGeometry(S * Math.SQRT2 + 0.05, 0.75, 4, 1, true); g.rotateY(Math.PI / 4 - ry); g.translate(x, H + 0.37, z); L.fabric.push(col(g, hex));
+    L.fabric.push(col(kit.canopy(S * Math.SQRT2 + 0.05, 0.75, x, H, z, 4, Math.PI / 4 - ry), hex));
     for (const [u0, v0, u1, v1] of [[-S, -S, S, -S], [S, -S, S, S], [S, S, -S, S], [-S, S, -S, -S]]) {
       const [ax, az] = P(u0, v0), [bx, bz] = P(u1, v1); bar(L.fabric, ax, az, bx, bz, 0.02, 0.24, H - 0.24, hex);
     }

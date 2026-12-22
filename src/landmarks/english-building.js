@@ -13,6 +13,7 @@
 // of the 1905 pavilion (the north one accessible: automatic glass doors and a switchback ramp). The towers sit
 // symmetric about the building's centre line, as the plans and the aerial photograph show. No photograph shows name
 // lettering on the building, so none is drawn.
+import { drawDoor } from './door-kit.js';
 import { raisedStrip } from '../surface.js';
 
 export const meta = {
@@ -263,8 +264,8 @@ export function build(kit) {
     const q = (M, u0, u1, y0, y1, dep) => quad(M, fr.P(u0, y0, dep), fr.P(u1, y0, dep), fr.P(u1, y1, dep), fr.P(u0, y1, dep), fr.n);
     fbox(Tr, fr, u, top, w + 0.5, 0.32, 0.08); for (const sd of [-1, 1]) fbox(Tr, fr, u + sd * (w / 2 + 0.12), BT, 0.24, top - BT, 0.06);
     if (auto) {
-      for (const [u0, u1] of [[u - w / 2, u - w / 2 + 0.07], [u + w / 2 - 0.07, u + w / 2], [u - 0.035, u + 0.035]]) q(Gl, u0, u1, BT, top, 0.12);
-      q(Gl, u - w / 2, u + w / 2, top - 0.1, top, 0.12); q(Gl, u - w / 2, u + w / 2, BT + 1.0, BT + 1.06, 0.12);
+      // (the frame and leaves in front of the opening's own glass, 24 cm behind the wall)
+      drawDoor({ w, h: top - BT, y0: BT, leaf: 2.2 }, u, 0.2, (role, u0, u1, y0, y1, d0) => { if (role !== 'glass') q(role === 'pull' ? Rf : Tr, u0, u1, y0, y1, d0); });
       q(Tr, u + w / 2 + 0.3, u + w / 2 + 0.5, BT + 0.9, BT + 1.1, -0.06);                     // the push-plate post
       q(Tr, u - w / 2, u + w / 2, BT, BT + 0.02, 0.12);
     } else {
@@ -456,7 +457,7 @@ export function build(kit) {
       for (let i = 1; i < 6; i++) { const t = i / 6 * Math.PI; beam(Tr, fr.P(u, 4.55, 0.2), fr.P(u + Math.cos(t) * 0.88, 4.55 + Math.sin(t) * 0.88, 0.2), 0.05, 0.05, fr.n); }
       archRing(fr, u, 4.55, 0.9, 1.25, 0.08);
       // a lantern either side
-      for (const sd of [-1, 1]) { const p = fr.P(u + sd * 1.62, 0, -0.22); Gl.g.push(kit.box(0.24, 0.42, 0.24, p[0], 3.55, p[2])); Tr.g.push(kit.box(0.32, 0.07, 0.32, p[0], 3.97, p[2]), kit.box(0.12, 0.06, 0.12, p[0], 3.49, p[2])); fbox(Gl, fr, u + sd * 1.62, 3.85, 0.05, 0.05, 0.22); }
+      for (const sd of [-1, 1]) { const p = fr.P(u + sd * 1.62, 0, -0.22); kit.lamp(p[0], 3.76, p[2], 0.3, 20); Gl.g.push(kit.box(0.24, 0.42, 0.24, p[0], 3.55, p[2])); Tr.g.push(kit.box(0.32, 0.07, 0.32, p[0], 3.97, p[2]), kit.box(0.12, 0.06, 0.12, p[0], 3.49, p[2])); fbox(Gl, fr, u + sd * 1.62, 3.85, 0.05, 0.05, 0.22); }
       for (const s of [-1, 1]) fbox(Tr, fr, u + s * 1.12, BT, 0.3, 3.35, 0.09);
       fbox(Tr, fr, u, 4.45, 2.7, 0.22, 0.12);
       const tall = { u, w: 2.3, y0: 8.5, y1: 13.0 }; holes.push(tall); sash(fr, tall, 0.24, 3);

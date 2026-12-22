@@ -24,6 +24,7 @@
 // Nuclear Engineering Laboratory (north side of the court): no photos were found; it is built in the same campus
 // language as a three-storey flat-roofed brick laboratory with limestone base, belt course and coping, a stone-framed
 // entrance facing north and a small rooftop penthouse.
+import { drawDoor } from './door-kit.js';
 export const meta = { name: 'Transportation, Ceramics and Nuclear Engineering', osm: ['w137918183', 'w137918172', 'w137918165', 'w1314950064'] };
 
 export function build(kit) {
@@ -302,10 +303,9 @@ export function build(kit) {
       holes.push({ u, w: dw, y0, y1, bare: true });
       // doors and transom: dark frames, glass
       flat(Gl, fr, rect(u - dw / 2, u + dw / 2, y0, y1), D);
-      tint(Tr, DARKF);
-      for (const uu of [u - dw / 2 + 0.06, u - 0.03, u + 0.03, u + dw / 2 - 0.06]) pr(Tr, fr, uu - 0.05, uu + 0.05, y0, y1, -D + 0.06, D, 'f');
-      pr(Tr, fr, u - dw / 2, u + dw / 2, 2.62, 2.74, -D + 0.06, D, 'f');
-      pr(Tr, fr, u - dw / 2, u + dw / 2, y0 + 0.9, y0 + 0.98, -D + 0.06, D, 'f');
+      drawDoor({ w: dw, h: y1 - y0, y0, leaf: 2.3, pull: 'bar' }, u, D, (role, u0, u1, ya, yb, d0, d1) => {
+        if (role === 'glass') return; tint(Tr, role === 'pull' ? '#c6cacc' : DARKF); pr(Tr, fr, u0, u1, ya, yb, -d0, d1, 'ftblr');
+      });
       tint(Tr, LIME);
       pr(Tr, fr, u - dw / 2 - 0.5, u - dw / 2, -0.2, 3.25, 0.16, 0, 'ftblr');
       pr(Tr, fr, u + dw / 2, u + dw / 2 + 0.5, -0.2, 3.25, 0.16, 0, 'ftblr');
@@ -336,7 +336,7 @@ export function build(kit) {
         rod(Mt, fr.P(u + s * 2.5, 4.7, -1.65), fr.P(u + s * 2.5, 7.0, 0), 0.03);
         tint(Mt, M_BLACK); pr(Mt, fr, u + s * 2.5 - 0.15, u + s * 2.5 + 0.15, 6.85, 7.15, 0.05, 0, 'ftblr');
         const g = fr.P(u + s * 2.45, 4.08, -1.55);
-        tint(Tr, '#f3efe2'); addG(Tr, new THREE.SphereGeometry(0.17, 10, 8).translate(g[0], g[1], g[2]));
+        tint(Tr, '#f3efe2'); addG(Tr, new THREE.SphereGeometry(0.17, 10, 8).translate(g[0], g[1], g[2])); kit.lamp(g[0], g[1], g[2], 0.34, 24);
         tint(Mt, M_BLACK); rod(Mt, [g[0], 4.27, g[2]], [g[0], 4.4, g[2]], 0.02);
       }
       return [[u - dw / 2 - 0.5, u + dw / 2 + 0.5]];
@@ -593,7 +593,7 @@ export function build(kit) {
     {
       const L = HX1 - WX1, fr = frame(HX1, HZ0, 0, -1), holes = [];
       for (let k = 0; k < 7; k++) high(fr, holes, 2.4 + k * 4.6, 1.5, 5.2, 7.3);
-      wall(fr, 0, L, 3.9, KE, holes, K_BRK);
+      wall(fr, 0, L, 3.9, KE, holes, K_BRK); wall(fr, 0, 3, -0.2, 3.9, [], K_BRK);   // (down to the ground past the annex's end)
       band(Bk, K_BRK, fr, L, KE - 0.62, KE - 0.4, 0.1);
     }
     // hall, east gable facing the Ceramics Building: stepped parapet with stone coping and kneelers, oculus, louvre

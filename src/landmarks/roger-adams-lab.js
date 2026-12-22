@@ -299,7 +299,7 @@ export function build(kit) {
       addG(Mt, new THREE.CylinderGeometry(0.03, 0.27, 0.2, 4).rotateY(Math.PI / 4).translate(x, yb + 2.42, z));
       addG(Mt, kit.cyl(0.02, 0.02, 0.2, x, yb + 2.52, z, 4));
       for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) bx(Mt, x + sx * 0.17 - 0.025, x + sx * 0.17 + 0.025, yb + 1.78, yb + 2.32, z + sz * 0.17 - 0.025, z + sz * 0.17 + 0.025);
-      tint(Tr, LAMP); bx(Tr, x - 0.16, x + 0.16, yb + 1.78, yb + 2.32, z - 0.16, z + 0.16);
+      tint(Tr, LAMP); bx(Tr, x - 0.16, x + 0.16, yb + 1.78, yb + 2.32, z - 0.16, z + 0.16); kit.lamp(x, yb + 2.05, z, 0.36, 26);
     }
     // iron handrails: down each cheek and down the middle of the flight
     tint(Mt, IRON);

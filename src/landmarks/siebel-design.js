@@ -20,6 +20,7 @@
 // Inferred (no photo): the north (Huff Hall) side, modelled as limestone with tall windows under the roof wedge,
 // and the south face's details beyond the overhang and clerestory glazing seen in the section.
 import { GROUND } from '../layers.js';
+import { FONT } from './facade-kit.js';
 export const meta = {
   name: 'Siebel Center for Design',
   osm: ['w900185291'],
@@ -252,8 +253,14 @@ export function build(kit) {
     const e = E(Q.NW, Q.W26, [-520, 494]);
     stone(e, 0, e.L, 0, NWT, [[1.3, 6.7, 0.95, 3.85]]);
     coping(e, -0.05, e.L + 0.05, NWT);
-    // SIEBEL CENTER FOR DESIGN: a line of small dark bronze letters, read as a tinted band of letter blocks
-    for (let i = 0; i < 22; i++) { if (i === 6 || i === 13 || i === 17) continue; eb(Mt, e, 7.6 + i * 0.17, 7.6 + i * 0.17 + 0.12, 2.55, 2.78, 0.005, 0.03, '#4a4238'); }
+    // SIEBEL CENTER FOR DESIGN in small dark bronze letters
+    const NAME = 'SIEBEL CENTER FOR DESIGN', W = 0.19, HT = 0.27, lw = 0.145, st = 0.02;       // pitch, cap height, letter width, half a stroke
+    [...NAME].forEach((ch, i) => {
+      for (const [x0, y0, x1, y1] of FONT[ch] || []) {
+        let u = 7.05 + i * W + x0 * lw, y = 2.5 + y0 * HT, v = 7.05 + i * W + x1 * lw, w = 2.5 + y1 * HT; const L = Math.hypot(v - u, w - y), a = (v - u) / L * st, b = (w - y) / L * st;
+        u -= a; y -= b; v += a; w += b; quad(Mt, P(e, u - b, y + a, 0.026), P(e, u + b, y - a, 0.026), P(e, v + b, w - a, 0.026), P(e, v - b, w + a, 0.026), N3(e), '#4a4238');
+      }
+    });
     // south return into the entrance court
     const s = E(Q.W26, Q.W25, [-492, 505]);
     stone(s, 0, s.L, 0, NWT); coping(s, 0, s.L, NWT);
@@ -281,11 +288,10 @@ export function build(kit) {
   prism(Sm, SWR, SWT - 0.05, SWT, C.limeB);
   prism(Sm, kit.offset(SWR, -0.3), SWT, SWT + 0.03, C.membD);
   {
-    const ins = [-486, 518];
     const faces = [[Q.W19, Q.W18], [Q.W18, Q.SW], [Q.SW, Q.S16], [Q.S16, Q.S15], [Q.S15, Q.S14], [Q.S14, Q.S13], [Q.S13, Q.S12], [Q.S12, Q.S11], [Q.S11, Q.S10]];
     for (const [a, b] of faces) {
-      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], out = [m[0] + (m[0] - ins[0]) * 3, m[1] + (m[1] - ins[1]) * 3];
-      const e = E(a, b, out);
+      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], n = [a[1] - b[1], b[0] - a[0]], k = kit.inside(SWR, m[0] + n[0] * 0.05, m[1] + n[1] * 0.05) ? -1 : 1;
+      const e = E(a, b, [m[0] + n[0] * k, m[1] + n[1] * k]);
       if (e.L > 0.6) stone(e, 0, e.L, 0, SWT); else fq(Sm, e, 0, e.L, 0, SWT, 0, C.lime);
       coping(e, -0.02, e.L + 0.02, SWT);
     }
@@ -507,7 +513,8 @@ export function build(kit) {
     }
     // the recessed exit on the south face, in stone reveals with a dark door
     { const e = E(Q.S2, Q.S3, [-432, 540]); curtain(e, 0, e.L, lvl(FS), lvl(SR0), { step: 1.5, tr: TR }); eb(Sm, e, 0, e.L, 0, FS, -0.3, 0.02, C.lime); }
-    for (const [a, b, out] of [[Q.S3, Q.S4, [-430, 530]], [Q.S5, Q.S6, [-443, 530]]]) { const e = E(a, b, out); stone(e, 0, e.L, 0, SR0); }
+    for (const [a, b] of [[Q.S3, Q.S4], [Q.S5, Q.S6]]) { const e = E(a, b, [-436.6, 530]);   // (they face each other across it)
+      stone(e, 0, e.L, 0, SR0); }
     { const e = E(Q.S4, Q.S5, [-436.4, 540]); stone(e, 0, e.L, 0, SR0, [[0.5, e.L - 0.5, 0.0, 2.6]]);
       eb(Mt, e, 0.62, e.L - 0.62, 0, 2.45, -0.21, -0.17, C.door); }
     { const e = E(Q.S9, Q.S10, [-480, 528]); stone(e, 0, e.L, 0, SR0); }
@@ -597,7 +604,7 @@ export function build(kit) {
     line([-497.5, 508.9], [-510.5, 508.9], 3);
     for (const [x, z] of pts) {
       geo(Mt, kit.cyl(0.1, 0.1, 0.95, x, 0, z, 8, false), C.bollard);
-      geo(Mt, kit.cyl(0.095, 0.095, 0.1, x, 0.78, z, 8, true), C.lamp);
+      geo(Mt, kit.cyl(0.095, 0.095, 0.1, x, 0.78, z, 8, true), C.lamp); kit.lamp(x, 0.83, z, 0.16, 7);
     }
   }
 

@@ -33,6 +33,7 @@
 import { fogify, U } from '../env.js';
 import { parkedCars } from './car-kit.js';
 import { makeHall } from './hall-kit.js';
+import { wayfindFace } from './wayfind.js';
 
 const IDS = { funeral: 'w339174372', softball: 'w1127856718', wood: 'w137480086', stand: 'w856838418', annex: 'w137480082', club: 'w856838421' };
 export const meta = { name: 'South campus streets and grounds', osm: Object.values(IDS), detail: true };
@@ -210,7 +211,6 @@ export function* build(kit) {
     route: [1024, 0, 1280, 480], glow: [1280, 0, 1344, 64], map: [1344, 0, 2048, 512], ad: [0, 320, 256, 512], ad2: [256, 320, 512, 512] };
   const font = (w, px) => `${w} ${px}px "Helvetica Neue", Helvetica, Arial, sans-serif`;
   function txt(s, x, y, px, col, w = 'bold', align = 'center', maxW) { cx2.font = font(w, px); cx2.fillStyle = col; cx2.textAlign = align; cx2.textBaseline = 'middle'; cx2.fillText(s, x, y, maxW); }
-  const wrap = (text, maxW) => { const words = text.split(' '), lines = []; let cur = ''; for (const w of words) { const t = cur ? cur + ' ' + w : w; if (cx2.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; } if (cur) lines.push(cur); return lines; };
   function wheelchair(x0, y0, sz, col, bg) {
     cx2.fillStyle = bg; cx2.fillRect(x0, y0, sz, sz);
     const k = sz / 128; cx2.save(); cx2.translate(x0, y0); cx2.scale(k, k);
@@ -285,11 +285,6 @@ export function* build(kit) {
     ['Temple Hoyne Buell Hall', -75, 579], ['David Kinley Hall', -99, 413], ['Institute for Genomic Biology', 200, 289], ['Plant Sciences Laboratory', 377, 579],
     ['Morrow Plots', 91, 300], ['Agricultural Engineering Sciences', 72, 625], ['Softball Training Center', 95, 1093],
   ];
-  const arrow = (x, y, s, ang, colr) => {
-    cx2.save(); cx2.translate(x, y); cx2.rotate(ang); cx2.fillStyle = colr;
-    cx2.beginPath(); cx2.moveTo(0, -s); cx2.lineTo(s * 0.78, -s * 0.12); cx2.lineTo(s * 0.28, -s * 0.12); cx2.lineTo(s * 0.28, s);
-    cx2.lineTo(-s * 0.28, s); cx2.lineTo(-s * 0.28, -s * 0.12); cx2.lineTo(-s * 0.78, -s * 0.12); cx2.closePath(); cx2.fill(); cx2.restore();
-  };
   let faceN = 0;
   const signFace = (title, x, z, nx, nz) => {
     if (faceN >= 16) return null;
@@ -297,22 +292,7 @@ export function* build(kit) {
     const list = DEST.map(([n, dx, dz]) => { const vx = dx - x, vz = dz - z, d = Math.hypot(vx, vz); return { n, d, a: Math.atan2(vx * rx + vz * rz, vx * fx + vz * fz) }; }).filter(e => e.d > 35 && e.d < 520);
     const rows = list.sort((a, b) => a.d - b.d).slice(0, 4).sort((a, b) => a.a - b.a);
     const b = { x: (faceN % 8) * 256, y: 512 + Math.floor(faceN / 8) * 512, w: 256, h: 512 }; faceN++;
-    cx2.fillStyle = NAVY; cx2.fillRect(b.x, b.y, b.w, b.h);
-    cx2.fillStyle = ORANGE; cx2.fillRect(b.x, b.y, b.w, 78);
-    cx2.font = font(800, 30); const tl = wrap(title, 230);
-    tl.forEach((t, i) => txt(t, b.x + b.w / 2, b.y + 41 + (i - (tl.length - 1) / 2) * 30, tl.length > 1 ? 26 : 32, '#ffffff', '800', 'center', 240));
-    let y = b.y + 112;
-    for (const e of rows) {
-      const ang = Math.round(e.a / (Math.PI / 4)) * (Math.PI / 4);
-      arrow(b.x + 34, y + 12, 17, ang, ORANGE);
-      cx2.font = font(700, 24); const lines = wrap(e.n, 180);
-      lines.forEach((t, i) => txt(t, b.x + 64, y + i * 27 + (lines.length === 1 ? 12 : 0), 24, '#ffffff', '700', 'left'));
-      y += Math.max(64, lines.length * 27 + 30);
-      cx2.fillStyle = 'rgba(255,255,255,0.18)'; cx2.fillRect(b.x + 18, y - 18, b.w - 36, 2);
-    }
-    cx2.fillStyle = ORANGE; cx2.fillRect(b.x + 18, b.y + b.h - 58, b.w - 36, 4);
-    txt('University of Illinois', b.x + b.w / 2, b.y + b.h - 36, 15, '#c9d2e3', '600');
-    txt('Urbana-Champaign', b.x + b.w / 2, b.y + b.h - 17, 15, '#c9d2e3', '600');
+    wayfindFace(cx2, b, title, rows);
     return b;
   };
   let panelN = 0;
@@ -801,9 +781,9 @@ export function* build(kit) {
       // the stepped entrance pavilion on the west face, lettered over the glass doors
       {
         const zc = 790.5, W = H.frame(x0, zc - 5.5, -1, 0), u0 = 0, u1 = 11;
-        H.slab(ST, buff, W, u0, u1, 0, 7.4, -1.6, 0);
-        H.slab(ST, buff, W, u0 + 1.4, u1 - 1.4, 7.4, 8.3, -1.3, 0);
-        H.slab(H.TR, cap, W, u0 - 0.06, u1 + 0.06, 7.4, 7.6, -1.72, 0);
+        H.slab(ST, buff, W, u0, u1, 0, 7.4, -1.6, 0.02, true);
+        H.slab(ST, buff, W, u0 + 1.4, u1 - 1.4, 7.4, 8.3, -1.3, 0.02, true);
+        H.slab(H.TR, cap, W, u0 - 0.06, u1 + 0.06, 7.4, 7.6, -1.72, 0.04, true);
         H.slab(H.TR, cap, W, u0 + 1.34, u1 - 1.34, 8.3, 8.5, -1.42, 0);
         for (const u of [u0 + 0.0, u0 + 1.0, u1 - 2.0, u1 - 1.0]) H.slab(ST, '#c6b896', W, u, u + 1.0, 0, 7.0, -1.85, -1.6);   // stepped piers
         H.fq(H.GL, '#2a3a44', W, 3.3, 7.7, 0.2, 4.6, -1.62);
@@ -865,8 +845,8 @@ export function* build(kit) {
       }
       // gable roof, ridge north-south; the gable triangles in grey panel, a clerestory band in the north gable
       const xm = (x0 + x1) / 2, yt = yE + pitch * (x1 - x0) / 2;
-      H.quad(H.RF, roof, [x0 - 0.4, yE - 0.06, z0 - 0.4], [x0 - 0.4, yE - 0.06, z1 + 0.4], [xm, yt, z1 + 0.4], [xm, yt, z0 - 0.4], [-1, 6, 0]);
-      H.quad(H.RF, roof, [x1 + 0.4, yE - 0.06, z1 + 0.4], [x1 + 0.4, yE - 0.06, z0 - 0.4], [xm, yt, z0 - 0.4], [xm, yt, z1 + 0.4], [1, 6, 0]);
+      H.sheet(H.RF, roof, [x0 - 0.4, yE - 0.06, z0 - 0.4], [x0 - 0.4, yE - 0.06, z1 + 0.4], [xm, yt, z1 + 0.4], [xm, yt, z0 - 0.4], [-1, 6, 0]);
+      H.sheet(H.RF, roof, [x1 + 0.4, yE - 0.06, z1 + 0.4], [x1 + 0.4, yE - 0.06, z0 - 0.4], [xm, yt, z0 - 0.4], [xm, yt, z1 + 0.4], [1, 6, 0]);
       for (const [z, s] of [[z0, -1], [z1, 1]]) H.tri(H.TR, grey, [x0, yE, z], [x1, yE, z], [xm, yt, z], [0, 0, s]);
       {
         const [F, L] = RF4.N;

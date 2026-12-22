@@ -106,11 +106,11 @@ export function* build(kit) {
   yield;
   B('z2', PARK.z2, brickOffice('#8e4532', { n: 3, fh: 3.9, bay: 3.2, wr: 0.6, mull: 0.9, band: ['#dcd3bf', 0.35], cope: '#ecebe7', entries: autoEntry(PARK.z2, { w: 6, canopy: 2.8, canopyC: '#3a3e42' }) }));
   yield;
-  B('z3', PARK.z3, { mat: 'TR', c: '#cdbf9f', n: 2, gf: 4.3, fh: 4.0, ribbon: true, pier: 0.09, pierC: '#8e989d', bay: 1.6, sill: 1.1, gSill: 0.9, head: 1.0, glass: '#2c4655', plinth: ['#8f8068', 0.5], cope: '#b8a988', copeM: 'TR', parapet: 1.1, doorKind: 'office', entries: autoEntry(PARK.z3, { w: 6.5 }) });
+  B('z3', PARK.z3, { mat: 'TR', c: '#cdbf9f', n: 2, gf: 4.3, fh: 4.0, ribbon: true, pier: 0.09, pierC: '#8e989d', bay: 1.6, sill: 1.1, gSill: 0.9, head: 1.0, glass: '#2c4655', plinth: ['#8f8068', 0.5], cope: '#b8a988', copeM: 'TR', parapet: 1.1, doorKind: 'office', entries: [{ x: -1020.4, z: 2042.6, w: 6.5, kind: 'office', nx: 0.969, nz: 0.246 }] });
   yield;
   B('ameren', PARK.ameren, { mat: 'BR', c: '#6c3a2d', n: 2, gf: 4.4, fh: 4.0, ribbon: true, pier: 0.1, pierC: '#5a5f63', bay: 1.7, sill: 0.95, gSill: 0.5, head: 0.95, glass: '#2f4a58', plinth: ['#4a4c4e', 0.4], cope: '#5a5f63', parapet: 1.0, pil: ['#8f969a', 0.5, 5], doorKind: 'office', entries: autoEntry(PARK.ameren, { w: 7, canopyC: '#5a5f63' }) });
   yield;
-  B('regional', PARK.regional, { mat: 'BR', c: '#7a4f3e', n: 3, gf: 4.2, fh: 3.8, ribbon: true, pier: 0.12, pierC: '#6a4436', bay: 1.5, sill: 1.0, gSill: 0.9, head: 1.1, glass: '#25333c', band: ['#c8bca4', 0.25], plinth: ['#c8bca4', 0.5], cope: '#c8bca4', copeM: 'TR', parapet: 1.0, doorKind: 'office', entries: autoEntry(PARK.regional, { w: 7, canopy: 3.0, canopyC: '#c8bca4' }) });
+  B('regional', PARK.regional, { mat: 'BR', c: '#7a4f3e', n: 3, gf: 4.2, fh: 3.8, ribbon: true, pier: 0.12, pierC: '#6a4436', bay: 1.5, sill: 1.0, gSill: 0.9, head: 1.1, glass: '#25333c', band: ['#c8bca4', 0.25], plinth: ['#c8bca4', 0.5], cope: '#c8bca4', copeM: 'TR', parapet: 1.0, doorKind: 'office', entries: autoEntry(PARK.regional, { w: 7, canopy: 3.0, canopyC: '#c8bca4', toward: [-1034.9, 2240], u: 0.334 }) });
   yield;
   B('oak2001', PARK.oak2001, { mat: 'TR', c: '#e3e1db', n: 2, gf: 4.4, fh: 4.0, bay: 3.0, wr: 0.78, sill: 0.7, gSill: 0.2, head: 0.9, glass: '#2b4352', frame: '#9ea4a6', mull: 1.0, plinth: ['#55595c', 0.3], cornerPier: ['#54595d', 'MT'], cope: '#54595d', parapet: 1.0, doorKind: 'office', entries: autoEntry(PARK.oak2001, { w: 7, canopyC: '#54595d' }) });
   yield;
@@ -153,13 +153,13 @@ export function* build(kit) {
   yield;
   B('biocon', PARK.biocon, brickOffice('#a07150', { n: 1, gf: 4.6, top: 5.2, bay: 3.4, wr: 0.45, band: ['#7d5a42', 0.25], cope: '#d8d2c4', entries: autoEntry(PARK.biocon, { w: 4.5, canopy: 1.8 }) }));
   yield;
-  B('brl', PARK.brl, { mat: 'MT', c: '#d8d6cf', n: 1, gf: 5.4, top: 5.6, bay: 4.0, wr: 0.35, gSill: 2.6, head: 0.8, glass: '#33434c', roof: 'lowgable', roofC: '#7b8186', entries: autoEntry(PARK.brl, { w: 4, canopy: 0 }) });
+  B('brl', PARK.brl, { mat: 'MT', c: '#d8d6cf', n: 1, gf: 5.4, top: 5.6, bay: 4.0, wr: 0.35, gSill: 2.6, head: 0.8, glass: '#33434c', frame: '#50565a', plinth: ['#8b8982', 0.9], pil: ['#b3b2aa', 0.22, 1], roof: 'lowgable', roofC: '#7b8186', entries: autoEntry(PARK.brl, { w: 4, canopy: 0 }) });
   yield;
-  B('core', PARK.core, { mat: 'MT', c: '#cfcbc1', n: 1, gf: 5.6, top: 5.8, blank: true, roof: 'lowgable', roofC: '#8a8f93', entries: [] });
+  B('core', PARK.core, { mat: 'MT', c: '#cfcbc1', n: 1, gf: 5.6, top: 5.8, blank: true, plinth: ['#8b8982', 0.9], pil: ['#adaba3', 0.22, 1], roof: 'lowgable', roofC: '#8a8f93', entries: [] });
   yield;
   B('lab1', PARK.lab1, brickOffice('#a26a4d', { n: 1, gf: 4.4, top: 4.8, bay: 3.0, wr: 0.5, band: null, entries: autoEntry(PARK.lab1, { w: 4, canopy: 1.6 }) }));
   yield;
-  B('lab2', PARK.lab2, { mat: 'MT', c: '#c4c8c6', n: 1, gf: 5.0, top: 5.2, bay: 3.6, wr: 0.4, gSill: 1.6, head: 0.8, roof: 'lowgable', roofC: '#4f6f8a', entries: autoEntry(PARK.lab2, { w: 4, canopy: 0 }) });
+  B('lab2', PARK.lab2, { mat: 'MT', c: '#c4c8c6', n: 1, gf: 5.0, top: 5.2, bay: 3.6, wr: 0.4, gSill: 1.6, head: 0.8, frame: '#50565a', plinth: ['#85837d', 0.9], pil: ['#a3a8a6', 0.22, 1], roof: 'lowgable', roofC: '#4f6f8a', entries: autoEntry(PARK.lab2, { w: 4, canopy: 0 }) });
   yield;
   B('lab3', PARK.lab3, brickOffice('#8f5b44', { n: 1, gf: 4.4, top: 4.8, bay: 3.0, wr: 0.5, band: null, entries: autoEntry(PARK.lab3, { w: 4, canopy: 1.6 }) }));
   yield;
@@ -168,7 +168,7 @@ export function* build(kit) {
   // white metal storage sheds and greenhouse service buildings (low gables, an overhead door each)
   for (const id of SHEDS) {
     const doors = autoEntry(id, { w: 3.6, minL: 6 }).map(d => ({ ...d, kind: 'garage', dh: 3.4 }));
-    B('shed:' + id, id, { mat: 'MT', c: R.pick(['#e6e6e1', '#dcdcd6', '#e9e7e0']), n: 1, gf: 4.2, top: 4.4, bay: 4, wr: 0.3, gSill: 2.0, head: 0.8, glass: '#3a4a52', roof: 'lowgable', roofC: R.pick(['#9da3a6', '#8c9296', '#a9aeb0']), entries: doors });
+    B('shed:' + id, id, { mat: 'MT', c: R.pick(['#e6e6e1', '#dcdcd6', '#e9e7e0']), n: 1, gf: 4.2, top: 4.4, bay: 4, wr: 0.3, gSill: 2.0, head: 0.8, glass: '#3a4a52', frame: '#5b6166', plinth: ['#8b8982', 0.9], pil: ['#b9bbb6', 0.22, 1], roof: 'lowgable', roofC: R.pick(['#9da3a6', '#8c9296', '#a9aeb0']), entries: doors });
     yield;
   }
   // the School of Art and Design south studios and storage: pre-engineered metal buildings, clerestory bands
@@ -237,6 +237,7 @@ export function* build(kit) {
     let px = ex + nx * 9, pz = ez + nz * 9;
     const nr = R.nearestRoad(px, pz, q => q.cls <= 1, 70);
     if (nr && nr.d < 40) { px = nr.px + nr.nx * (nr.R.hw + 6); pz = nr.pz + nr.nz * (nr.R.hw + 6); }
+    px += nz * 6; pz -= nx * 6;   // to one side of the way in, not across it
     const s = R.findSpot(px, pz, (qx, qz) => R.spotOK(qx, qz, 1.8, { road: 2.5, bld: 3 }), 9); if (!s) continue;
     const ry = nr && nr.d < 40 ? Math.atan2(-nr.nx, -nr.nz) : Math.atan2(nx, nz);
     const [l1, l2] = txt.split('|');

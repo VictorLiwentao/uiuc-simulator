@@ -199,12 +199,13 @@ export function build(kit) {
       }
       tint(Tr, JOINT);
       const rV = r + 0.8, jh = 0.055;
-      for (let k = 1; k < CB.length - 1; k++) for (const s of [-1, 1]) {
+      for (let k = 1; k < CB.length - 1; k++) if (CB[k] < ys) for (const s of [-1, 1]) {
         const y = CB[k] - jh / 2, ua = u + s * (y > ys ? Math.sqrt(Math.max(0, rV * rV - (y - ys) * (y - ys))) : r + 0.02), ub = u + s * (Math.min(ow(k), ow(k - 1)) + 0.01);
         quad(Tr, fr.P(ua, y, -SP - 0.03), fr.P(ub, y, -SP - 0.03), fr.P(ub, y + jh, -SP - 0.03), fr.P(ua, y + jh, -SP - 0.03), fr.n);
       }
       for (const t of [1 / 7, 2 / 7, 3 / 7, 4 / 7, 5 / 7, 6 / 7]) {
-        const ang = t * Math.PI, c = Math.cos(ang), s = Math.sin(ang), r1 = rV, ww = 0.026;
+        const ang = t * Math.PI, c = Math.cos(ang), s = Math.sin(ang), ww = 0.026;
+        const r1 = Math.min((SW - 0.2) / Math.max(Math.abs(c), 1e-3), (YC - ys - 0.03) / s);   // out to the edge of the stonework
         const r0 = r + AV;
         const pa = [u + c * r0 - s * ww, ys + s * r0 + c * ww], pb = [u + c * r1 - s * ww, ys + s * r1 + c * ww];
         const pc = [u + c * r1 + s * ww, ys + s * r1 - c * ww], pd = [u + c * r0 + s * ww, ys + s * r0 - c * ww];
@@ -262,7 +263,7 @@ export function build(kit) {
       // hanging lantern in the vestibule
       const lp = fr.P(u, 0, DD * 0.35);
       beam(Gl, [lp[0], ys + r - 0.02, lp[2]], [lp[0], ys + 0.35, lp[2]], 0.025, 0.025);
-      addG(Gl, kit.cyl(0.15, 0.11, 0.42, lp[0], ys - 0.1, lp[2], 6));
+      addG(Gl, kit.cyl(0.15, 0.11, 0.42, lp[0], ys - 0.1, lp[2], 6)); kit.lamp(lp[0], ys + 0.11, lp[2], 0.3, 30);
       addG(Gl, kit.cyl(0.02, 0.19, 0.16, lp[0], ys + 0.32, lp[2], 6));
       // limestone ledge on the cornice, and the stone-framed window above it
       tint(Tr, LIME);

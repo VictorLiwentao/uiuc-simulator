@@ -9,6 +9,7 @@
 // short one rise behind the north pediment; a galvanised service stair climbs to a side door on the north. The east
 // wing follows OSM. The annex is red brick on a pale stone base under a red clay-tile hipped roof, with round-arched
 // windows and doors and, on the south front, a parapet gable over a big arched window.
+import { drawDoor } from './door-kit.js';
 export const meta = { name: 'Kenney Gym', osm: ['w138520002', 'w138520004'] };
 
 export function build(kit) {
@@ -23,7 +24,8 @@ export function build(kit) {
   const rb = (h) => RF.get(h) || RF.set(h, mk()).get(h);
   const Bf = kb('#b69d61'), Bv = kb('#a58d55'), Br = kb('#8f4532'), Brv = kb('#7c3a2b');      // buff, red brick
   const Rs = sb('#8a5a44'), Cs = sb('#cdb98b'), Cr = sb('#ddcd9d'), Wf = sb('#e9e0c6');        // red base, stone, cornice, frames
-  const Ab = sb('#cac2ad'), Wd = sb('#6e4b2f'), Dg = sb('#97a28f'), Mt = sb('#8e9496'), Dk = sb('#34312d');
+  const Ab = sb('#cac2ad'), Mt = sb('#8e9496'), Dk = sb('#34312d');
+  const DR = new Map(), db = (h) => DR.get(h) || DR.set(h, mk()).get(h), Dg = db('#97a28f'), Bs = db('#b08d4a');   // smooth: the doors
   const Sl = rb('#56534f'), Fl = rb('#6c6f70'), Tl = rb('#b5593d'), TlR = rb('#95442f');
 
   // ---------------------------------------------------------------- low-level helpers
@@ -242,7 +244,7 @@ export function build(kit) {
     }
   }
   // downspouts on alternate piers
-  for (const [fr, u] of spouts) wb(Gl, fr, u - 0.07, u + 0.07, 0.05, FR1, PP, PP + 0.14, 'flr');
+  for (const [fr, u] of spouts) wb(Gl, fr, u - 0.07, u + 0.07, 0.05, FR1, PP, PP + 0.26, 'flr');   // (clear of the water table)
 
   // ---------------------------------------------------------------- pavilions: grouped sashes in three rows
   for (const k of [2, 10]) {
@@ -303,15 +305,10 @@ export function build(kit) {
     });
     for (const s of [-1, 1]) wb(Cs, fr, s < 0 ? u - 2.1 : u + 1.2, s < 0 ? u - 1.2 : u + 2.1, ys - 0.22, ys, 0, 0.44, 'ftblr');   // imposts
     // glazed double doors in a wood frame, a dark sign board and a fanlight (the board's lettering is not modelled)
-    const q = (u0, u1, y0, y1, M = Wd, dz = 0.03) => fq(M, fr, u0, u1, y0, y1, Dd - dz);
-    q(u - 1.25, u - 1.1, 0.45, ys); q(u + 1.1, u + 1.25, 0.45, ys); q(u - 1.25, u + 1.25, ys - 0.1, ys + 0.04);
-    q(u - 0.06, u + 0.06, 0.45, ys - 0.1);
-    for (const s of [-1, 1]) {
-      const a = s < 0 ? u - 1.1 : u + 0.06, b = s < 0 ? u - 0.06 : u + 1.1;
-      q(a, b, 0.45, 1.25); q(a, b, 2.32, ys - 0.1); q(a, a + 0.12, 1.25, 2.32); q(b - 0.12, b, 1.25, 2.32);
-    }
-    q(u - 1.08, u + 1.08, ys + 0.04, ys + 0.44, Dk, 0.035);
-    q(u - 0.04, u + 0.04, ys + 0.44, ys + 1.2);
+    const Wd = db('#6e4b2f'), put = { frame: Wd, leaf: Wd, pull: Bs };
+    drawDoor({ w: 2.5, h: ys + 0.07 - 0.45, y0: 0.45, leaf: 2.3, wood: true }, u, Dd - 0.01, (role, u0, u1, y0, y1, d0, d1) => { if (role !== 'glass') wb(put[role], fr, u0, u1, y0, y1, -d1, -d0, 'ftblr'); });
+    fq(db('#34312d'), fr, u - 1.08, u + 1.08, ys + 0.07, ys + 0.47, Dd - 0.035);
+    fq(Wd, fr, u - 0.04, u + 0.04, ys + 0.47, ys + 1.2, Dd - 0.03);
     // three steps up to the door sill
     for (let k = 0; k < 3; k++) wb(Cs, fr, u - 1.6, u + 1.6, 0, 0.45 - 0.15 * k, -Dd, 0.75 + 0.35 * k, 'ftlr');
     kit.collideBox(u + GE[2].a[0], SPZ + 0.75, 3.2, 1.5, 0, 0.45);
@@ -416,9 +413,10 @@ export function build(kit) {
       holes.push({ u, w: 2 * r, y0: 0.12, y1: ys, arch: true, seg: 8, D: Dd, noGlass: true });
       flat(Gl, fr, [[u - r, 2.95], [u + r, 2.95], ...arc(u, ys, r, 8)], Dd);                               // fanlight
       fq(Dg, fr, u - r, u + r, 0.12, 2.95, Dd - 0.01);                                                     // sage-painted leaves
-      for (const [a, b] of [[u - r, u - r + 0.1], [u + r - 0.1, u + r], [u - 0.05, u + 0.05]]) fq(Dk, fr, a, b, 0.12, 2.95, Dd - 0.02);
+      for (const [a, b] of [[u - r, u - r + 0.1], [u + r - 0.1, u + r], [u - 0.05, u + 0.05]]) fq(db('#34312d'), fr, a, b, 0.12, 2.95, Dd - 0.02);
       fq(Dg, fr, u - r, u + r, 2.85, 3.0, Dd - 0.03);
       for (const s of [-1, 1]) for (const [y0, y1] of [[0.35, 1.35], [1.6, 2.7]]) wb(Dg, fr, u + s * 0.52 - 0.33, u + s * 0.52 + 0.33, y0, y1, -Dd + 0.01, -Dd + 0.05, 'ftblr');
+      for (const s of [-1, 1]) wb(Bs, fr, u + s * 0.12 - 0.02, u + s * 0.12 + 0.02, 1.0, 1.45, -Dd + 0.05, -Dd + 0.1, 'ftblr');
       ringPrism(Brv, fr, u, ys, r, r + 0.3, 0.04, 0, 8);
     }
     if (i === 2) {                                     // pavilion front: big arched window under a parapet gable
@@ -502,6 +500,7 @@ export function build(kit) {
   kit.collidePoly(AR, 15.9);
   const brick = kit.material({ color: '#f2f2f2', kind: 0, top: '#dcd8d0', y0: 3, y1: 12, vertexColors: true });
   const stone = kit.material({ color: '#ffffff', kind: 1, vertexColors: true });
+  const smooth = kit.material({ color: '#ffffff', kind: 2, vertexColors: true });
   const glass = kit.material({ color: '#1d262b', kind: 4 });
   const roof = kit.material({ color: '#ffffff', kind: 6, vertexColors: true, rough: 0.7 });
   const fin = (M, hex) => {
@@ -512,6 +511,6 @@ export function build(kit) {
   };
   const all = (map) => [...map].flatMap(([hex, M]) => fin(M, hex));
   const group = new THREE.Group();
-  group.add(kit.merge(all(BK), brick), kit.merge(all(ST), stone), kit.merge(fin(Gl), glass), kit.merge(all(RF), roof));
+  group.add(kit.merge(all(BK), brick), kit.merge(all(ST), stone), kit.merge(all(DR), smooth), kit.merge(fin(Gl), glass), kit.merge(all(RF), roof));
   return { object: group };
 }

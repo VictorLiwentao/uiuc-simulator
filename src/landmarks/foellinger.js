@@ -9,6 +9,7 @@
 // wing end, a door in each side of the drum down at the hall's side aisles (about half a storey up from grade), and
 // two doors into the 1980s stage block at its north end (west: a recessed door up two steps; east: automatic doors
 // on a landing with a ramp along the wall). The steps are walkable (raised strips), not a wall.
+import { doorAt } from './door-kit.js';
 import { raisedStrip } from '../surface.js';
 import { GROUND } from '../layers.js';
 
@@ -63,6 +64,8 @@ export function build(kit) {
     G.push(kit.box(w, y1 - y0, 0.06, px + nx * 0.12, y0, pz + nz * 0.12, ry));
     S.push(kit.box(w + 0.1, 0.07, 0.05, px + nx * 0.16, (y0 + y1) / 2, pz + nz * 0.16, ry));
   }
+  // glazed oak-framed doors on a wall, like the front ones
+  const sideDoor = (o, at) => doorAt(o, at, (role, g) => (role === 'glass' ? G : role === 'pull' ? M : W).push(g));
   // decorative flat panel (stone) on a north face
   const panelN = (u, w, y0, y1, zFace, proud = 0.06) => S.push(box(w, y1 - y0, proud + 0.02, u, y0, zFace - proud / 2 + 0.01));
 
@@ -135,7 +138,7 @@ export function build(kit) {
     const sh = new THREE.Shape(), ro = DR2 + 0.32;
     sh.moveTo(X(u) - ro, DS); sh.absarc(X(u), DS, ro, Math.PI, 0, true); sh.lineTo(X(u) + DR2, DS);
     sh.absarc(X(u), DS, DR2, 0, Math.PI, false); sh.lineTo(X(u) - ro, DS);
-    const ag = new THREE.ExtrudeGeometry(sh, { depth: 0.12, bevelEnabled: false, curveSegments: 10 });
+    const ag = new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: false, curveSegments: 10 });
     ag.translate(0, 0, ZL - 0.1); S.push(ag);
     S.push(box(0.5, 0.75, 0.3, u, DS + DR2 - 0.1, ZL - 0.22));
     // limestone panel with roundel above
@@ -147,8 +150,8 @@ export function build(kit) {
   // columns: 1-2-2-1 giant Ionic order
   const ZC = 129.3;
   for (const u of [-8.6, -3.9, -2.3, 2.3, 3.9, 8.6]) {
-    S.push(box(1.5, 0.22, 1.5, u, FLOOR, ZC));
-    S.push(kit.cyl(0.74, 0.76, 0.32, X(u), FLOOR + 0.22, ZC, 14));
+    S.push(box(1.6, 0.22, 1.5, u, FLOOR, ZC));                 // (the pairs' plinths meet: and the round bases on them: a gap showed a spike of brick)
+    S.push(kit.cyl(0.79, 0.81, 0.32, X(u), FLOOR + 0.22, ZC, 14));
     S.push(kit.cyl(0.52, 0.6, 8.1, X(u), FLOOR + 0.54, ZC, 16, true));
     S.push(kit.cyl(0.66, 0.55, 0.25, X(u), 9.95, ZC, 14));
     S.push(box(1.35, 0.32, 1.05, u, 10.1, ZC));
@@ -226,8 +229,9 @@ export function build(kit) {
       if (t !== 0) S.push(kit.box(1.6, 0.55, 0.12, px + nx * 0.04, 5.6, pz + nz * 0.04, Math.atan2(nx, nz)));
     }
     { const px = X(cu) + s * R, ry = Math.atan2(s, 0);
-      S.push(kit.box(2.2, 3.4, 0.25, px + s * 0.08, FLOOR - 0.1, cz, ry));
-      G.push(kit.box(1.3, 2.6, 0.1, px + s * 0.22, FLOOR, cz, ry));
+      for (const e of [-1, 1]) S.push(kit.box(0.4, 3.4, 0.3, px + s * 0.1, FLOOR - 0.1, cz + e * 0.9, ry));
+      S.push(kit.box(1.4, 0.7, 0.3, px + s * 0.1, FLOOR + 2.6, cz, ry));
+      sideDoor({ w: 1.5, h: 2.6, y0: FLOOR, leaf: 2.15 }, { x: px + s * 0.1, z: cz, nx: s, nz: 0 });
       const pd = new THREE.CylinderGeometry(0.01, 1.5, 0.7, 3, 1).scale(1, 1, 0.12); // low pediment
       pd.rotateY(ry); pd.translate(px + s * 0.25, FLOOR + 3.55, cz); S.push(pd);
       // the door's stoop: a landing at floor level and seven steps down, outward
@@ -255,7 +259,7 @@ export function build(kit) {
   // pavilion base course
   for (const s of [-1, 1]) {
     const r = rectRing(s < 0 ? -15.1 : 9.5, s < 0 ? -9.5 : 15.1, ZF - 0.1, ZB);
-    S.push(kit.extrude(r, 0, FLOOR)); S.push(kit.extrude(rectRing(s < 0 ? -15.05 : 9.5, s < 0 ? -9.5 : 15.05, ZF - 0.05, ZB), FLOOR, FLOOR + 0.25));
+    S.push(kit.extrude(r, 0, FLOOR)); S.push(kit.extrude(rectRing(s < 0 ? -15.05 : 9.46, s < 0 ? -9.46 : 15.05, ZF - 0.05, ZB), FLOOR, FLOOR + 0.25));
   }
   kit.collidePoly(rectRing(-15.1, 15.1, ZF - 0.1, ZB), 16);
 
@@ -270,7 +274,7 @@ export function build(kit) {
     M.push(kit.cyl(0.07, 0.1, 3.0, lx, 2.1, lz, 8, true));
     M.push(kit.box(1.0, 0.06, 0.06, lx, 4.65, lz)); M.push(kit.box(0.06, 0.06, 1.0, lx, 4.65, lz));
     for (const [dx, dz, dy] of [[0, 0, 5.25], [0.5, 0, 4.85], [-0.5, 0, 4.85], [0, 0.5, 4.85], [0, -0.5, 4.85]])
-      S.push(new THREE.IcosahedronGeometry(0.19, 1).translate(lx + dx, dy, lz + dz));
+      S.push(new THREE.IcosahedronGeometry(0.19, 1).translate(lx + dx, dy, lz + dz)), kit.lamp(lx + dx, dy, lz + dz, 0.38, dx || dz ? 0 : 90);
   }
   // handrails down the steps: rising with the flight towards the doors, on posts set on the treads every 1.2 m
   for (const u of [-4.6, 4.6]) {
@@ -348,10 +352,9 @@ export function build(kit) {
   for (const a of [Math.PI - 0.093, 0.093]) {
     const nx = Math.cos(a), nz = Math.sin(a), tx = -nz, tz = nx, ry = Math.atan2(nx, nz), YD = 0.75;
     const P = (d) => [dX + nx * d, DZ + nz * d];
-    let [px, pz] = P(DR + 0.04);
-    S.push(kit.box(1.85, 3.0 - YD + 0.25, 0.22, px, YD - 0.05, pz, ry));            // surround
-    [px, pz] = P(DR + 0.16); G.push(kit.box(1.35, 2.3, 0.08, px, YD, pz, ry));    // the doors (dark)
-    S.push(kit.box(0.05, 2.3, 0.04, px + nx * 0.05, YD, pz + nz * 0.05, ry));      // meeting stile
+    let [px, pz] = P(DR + 0.12);
+    for (const e of [-1, 1]) S.push(kit.box(0.25, 3.0 - YD, 0.4, px + tx * e * 0.8, YD, pz + tz * e * 0.8, ry));   // surround
+    [px, pz] = P(DR + 0.17); sideDoor({ w: 1.46, h: 2.3, y0: YD, leaf: 2.22 }, { x: px, z: pz, nx, nz });
     [px, pz] = P(DR + 0.28); S.push(kit.box(2.3, 0.28, 0.5, px, 3.1, pz, ry));    // hood
     [px, pz] = P(DR + 0.2); S.push(kit.box(2.0, 0.12, 0.36, px, 2.98, pz, ry));
     [px, pz] = P(DR + 0.35); S.push(kit.box(2.8, YD, 1.3, px, 0, pz, ry));        // landing
@@ -429,16 +432,12 @@ export function build(kit) {
     S.push(box(1.2, 0.35, RZ1 - RZ0 + 0.5, -14.7, 3.0, zc));                      // stone lintel
     S.push(box(0.6, 0.4, RZ1 - RZ0, RU - 0.3, 0, zc)); S.push(box(0.75, 0.2, RZ1 - RZ0, -14.6 - 0.1, 0, zc));   // two steps
     raisedStrip(X(RU - 0.3), RZ0 + 0.35, X(RU - 0.3), RZ1 - 0.35, 0.3, 0.4); raisedStrip(X(-14.65), RZ0 + 0.35, X(-14.65), RZ1 - 0.35, 0.3, 0.2);
-    G.push(box(0.08, 2.4, 1.5, RU - 0.04, 0.4, zc));                                // glazed doors
-    for (const dz of [-0.77, 0, 0.77]) S.push(box(0.1, 2.5, 0.07, RU - 0.08, 0.4, zc + dz));
-    S.push(box(0.1, 0.1, 1.6, RU - 0.08, 2.75, zc));
-    M.push(box(0.04, 0.04, 0.6, RU - 0.14, 1.05, zc - 0.4));                        // pull bar
+    sideDoor({ w: RZ1 - RZ0, h: 2.6, y0: 0.4, leaf: 2.15 }, { x: X(RU - 0.13), z: zc, nx: -1, nz: 0 });
   }
   // north-east: automatic doors on a landing, a ramp south along the wall, railings (the landing blocks)
   {
     const zc = 167.4, ue = 14.75;
-    G.push(box(0.08, 2.4, 1.8, ue + 0.04, 0.4, zc));
-    for (const dz of [-0.92, 0, 0.92]) S.push(box(0.1, 2.5, 0.08, ue + 0.08, 0.4, zc + dz));
+    sideDoor({ w: 1.92, h: 2.42, y0: 0.4, leaf: 2.3 }, { x: X(ue + 0.13), z: zc, nx: 1, nz: 0 });
     S.push(box(0.12, 0.35, 2.0, ue + 0.08, 2.8, zc));                               // operator housing
     S.push(box(1.6, 0.18, 2.6, ue + 0.8, 3.3, zc));                                 // canopy
     S.push(box(1.8, 0.4, 2.4, ue + 0.9, 0, zc));                                    // landing

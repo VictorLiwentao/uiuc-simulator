@@ -840,7 +840,7 @@ export class Character {
       const sh = new THREE.Group(); if (r) sh.position.copy(r.sh[i]); else sh.position.set(sw * s, RIG.shY, 0); this.chest.add(sh);
       const el = new THREE.Group(); el.position.y = r ? -r.upper[i] : RIG.elbow; sh.add(el);
       bones['sh' + (s > 0 ? 'R' : 'L')] = sh; bones['el' + (s > 0 ? 'R' : 'L')] = el;
-      this.arms.push({ sh, el, s });
+      this.arms.push({ sh, el, s, fore: r ? r.fore[i] : 0.27 });   // (fore: elbow to wrist)
     });
     this.legs = [];
     [-1, 1].forEach((s, i) => {

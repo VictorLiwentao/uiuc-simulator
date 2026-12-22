@@ -33,8 +33,9 @@ After dark: your light comes on at dusk (a clip-on lamp on foot, a headlight on 
 Light button turns it off and on), a soft light keeps you visible, and about 9,000 lamp posts light the town: acorn
 lamps along the Quad and campus paths, cobra-head street lights along the streets, plus the lamps mapped in
 OpenStreetMap. They are placed from the road and path network at load (`src/lamps.js`) and light the ground, walls and
-people around them through a light map, on every quality setting. Settings › After dark › Night visibility: Natural
-(darkest, moodiest), Balanced or Bright; "Your light" can wait for L instead of coming on by itself.
+people around them through a light map, on every quality setting. So do the entrances (a light over every door, the
+lanterns and globes that landmark modules hang with `kit.lamp`) and shop windows. Settings › After dark › Night
+visibility: Natural (darkest, moodiest), Balanced or Bright; "Your light" can wait for L instead of coming on by itself.
 
 Player counts ("N playing now", all-time totals) come from a small Cloudflare Worker in `workers/stats/`
 (stats page: https://stats.illinoissimulator.com). It stores only a random per-browser ID and counters.
@@ -98,12 +99,18 @@ Hand-modelled landmarks are in `src/landmarks/` (brief: `docs/landmarks.md`).
 ```
 npm run build        # dist/ (bundled, minified, content-hashed, data pack copied)
 npm run check        # headless boot check against dist/, fails on console errors
+npm run crowd        # who is about at every place you can arrive at, the worst places first; fails if people stand inside
+                     # each other or pile up on one stretch of path (npm run check runs it too)
 npm run flicker      # fails on new overlapping faces < 5.5 mm apart (z-fighting), naming the source lines; --update
+npm run holes        # fails on new see-through walls and roofs (one-sided faces seen from behind), with pictures; --update
 npm run ground       # checks walks, kerbs, street trees and hydrants from the map data, no browser (loose ends, slivers, a kerb on
                      # another street); fails on what tools/ground-baseline.json doesn't have; -- --write renews it
 npm run loading      # breaks the load of dist/ the ways a phone's breaks (dropped line, old page, no memory...) and checks
                      # that the title still comes up or the page says what is wrong, and what the play stats count
-npm run hud          # plays a first visit at four phone sizes; fails if any message, card or button covers another, or you
+npm run hud          # plays a first visit at eight phone sizes; fails if any message, card or button covers another, or you, or is never seen
+npm run words        # fails on any text that would still name a key on a phone
+npm run feet         # measures every parked bike's tyres, and at ten places people's soles, against the drawn ground under them;
+                     # fails when one is more than 1.5 cm off (2.5 cm for a sole)
 ```
 
 `.github/workflows/pages.yml` deploys `dist/` to GitHub Pages on every push to `main`.

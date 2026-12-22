@@ -41,7 +41,10 @@ export function build(kit) {
       H.quad(MT, C.roofW, [a, ya, Z0 - 0.6], [b, yb, Z0 - 0.6], [b, yb, Z1 + 0.6], [a, ya, Z1 + 0.6], [(a + b) / 2 - xm, R, 0]);
       H.quad(MT, '#cfd0cc', [a, ya - 0.25, Z0 - 0.6], [b, yb - 0.25, Z0 - 0.6], [b, yb, Z0 - 0.6], [a, ya, Z0 - 0.6], [0, 0, -1]);
       H.quad(MT, '#cfd0cc', [a, ya - 0.25, Z1 + 0.6], [b, yb - 0.25, Z1 + 0.6], [b, yb, Z1 + 0.6], [a, ya, Z1 + 0.6], [0, 0, 1]);
+      for (const [z0, z1] of [[Z0 - 0.6, Z0 + 0.1], [Z1 - 0.1, Z1 + 0.6]]) H.quad(MT, '#cfd0cc', [a, ya - 0.25, z0], [b, yb - 0.25, z0], [b, yb - 0.25, z1], [a, ya - 0.25, z1], [0, -1, 0]);   // under the ends
     }
+    for (const [x0, x1] of [[X0 - 0.6, X0 + 0.1], [X1 - 0.1, X1 + 0.6]]) H.quad(MT, '#cfd0cc', [x0, EY - 0.36, Z0 - 0.6], [x1, EY - 0.36, Z0 - 0.6], [x1, EY - 0.36, Z1 + 0.6], [x0, EY - 0.36, Z1 + 0.6], [0, -1, 0]);   // and under the eaves
+    for (const [x, s] of [[X0 - 0.6, -1], [X1 + 0.6, 1]]) H.quad(MT, '#cfd0cc', [x, EY - 0.36, Z0 - 0.6], [x, EY - 0.36, Z1 + 0.6], [x, EY - 0.3, Z1 + 0.6], [x, EY - 0.3, Z0 - 0.6], [s, 0, 0]);
     // transverse frames (raised ribs) and seams
     for (let z = Z0 + 0.4; z < Z1; z += 10.7) for (let i = 0; i < NS; i++) { const a = xs[i], b = xs[i + 1]; H.beam(MT, '#c4c6c3', [a, yAt(Math.min(Math.max(a, X0), X1)) + 0.12, z], [b, yAt(Math.min(Math.max(b, X0), X1)) + 0.12, z], 0.35, 0.25); }
     for (let i = 1; i < NS; i += 2) H.beam(MT, '#d0d1cd', [xs[i], yAt(xs[i]) + 0.05, Z0 - 0.5], [xs[i], yAt(xs[i]) + 0.05, Z1 + 0.5], 0.06, 0.06);
@@ -109,7 +112,7 @@ export function build(kit) {
         doors: [[-355, 1345]], seed: 43 });
       // the glazed north pavilion rises above the wings, under a thin white roof slab
       const pav = [[-364, 1256.2], [-358.8, 1255.7], [-347, 1256.3], [-347, 1266], [-364, 1266]];
-      for (const e of H.ringFrames(pav)) { if (e.a[1] > 1265.9 && e.b[1] > 1265.9) continue; H.fq(GL, C.glassT, e.F, 0, e.L, 7.6, 11.2, -0.05); for (let u = 0; u <= e.L + 0.01; u += e.L / Math.max(1, Math.round(e.L / 1.6))) H.fbx(MT, '#c9cdcf', e.F, u - 0.06, u + 0.06, 0.1, 11.2, -0.12, 0.02); H.fbx(MT, '#c9cdcf', e.F, 0, e.L, 3.9, 4.0, -0.12, 0.02); H.fbx(MT, '#c9cdcf', e.F, 0, e.L, 7.55, 7.65, -0.12, 0.02); }
+      for (const e of H.ringFrames(pav)) { H.fq(GL, C.glassT, e.F, 0, e.L, 7.6, 11.2, -0.05); for (let u = 0; u <= e.L + 0.01; u += e.L / Math.max(1, Math.round(e.L / 1.6))) H.fbx(MT, '#c9cdcf', e.F, u - 0.06, u + 0.06, 0.1, 11.2, -0.12, 0.02); H.fbx(MT, '#c9cdcf', e.F, 0, e.L, 3.9, 4.0, -0.12, 0.02); H.fbx(MT, '#c9cdcf', e.F, 0, e.L, 7.55, 7.65, -0.12, 0.02); }
       H.ext(MT, C.white, kit.offset(pav, 2.4), 11.2, 11.75);
       H.ext(MT, '#d9dad6', kit.offset(pav, 2.45), 11.75, 11.85);
       H.ext(TR, C.brick, kit.offset(pav, -0.4), 7.6, 11.1);
@@ -119,7 +122,7 @@ export function build(kit) {
       H.ext(RF, '#d9d9d5', kit.offset(gym, -0.1), 14.3, 14.7);
       H.rtu(-372, 1309, 5, 4, 14.7, 1.8); H.rtu(-333, 1309, 5, 4, 14.7, 1.8);
       // solar arrays on the south wing
-      for (const x0 of [-381, -347]) for (let r = 0; r < 4; r++) { const z = 1333 + r * 2.4; H.quad(GL, '#1e2a3c', [x0, 8.0, z], [x0 + 26, 8.0, z], [x0 + 26, 8.6, z + 1.6], [x0, 8.6, z + 1.6], [0, 1, -0.4]); }
+      for (const x0 of [-381, -347]) for (let r = 0; r < 4; r++) { const z = 1333 + r * 2.4; H.sheet(GL, '#1e2a3c', [x0, 8.0, z], [x0 + 26, 8.0, z], [x0 + 26, 8.6, z + 1.6], [x0, 8.6, z + 1.6], [0, 1, -0.4]); }
       // the name over the glass
       const F = H.frame(-347, 1253.3, 0, -1);
       H.letters(MT, C.navy, F, 'UBBEN', 8.5, 11.27, 0.42, -0.03, 0.05);
@@ -142,8 +145,8 @@ export function build(kit) {
     }
     // low-pitched charcoal roof over the hall (ridge north-south), eave trim
     const X0 = -40.6, X1 = 1.3, Z0 = 1161, Z1 = 1271.6;
-    H.quad(RF, C.charcoal, [X0 - 0.4, EY - 0.1, Z0 - 0.4], [XM, RY, Z0 - 0.4], [XM, RY, Z1 + 0.4], [X0 - 0.4, EY - 0.1, Z1 + 0.4], [-1, 3, 0]);
-    H.quad(RF, C.charcoal, [XM, RY, Z0 - 0.4], [X1 + 0.4, EY - 0.1, Z0 - 0.4], [X1 + 0.4, EY - 0.1, Z1 + 0.4], [XM, RY, Z1 + 0.4], [1, 3, 0]);
+    H.sheet(RF, C.charcoal, [X0 - 0.4, EY - 0.1, Z0 - 0.4], [XM, RY, Z0 - 0.4], [XM, RY, Z1 + 0.4], [X0 - 0.4, EY - 0.1, Z1 + 0.4], [-1, 3, 0]);
+    H.sheet(RF, C.charcoal, [XM, RY, Z0 - 0.4], [X1 + 0.4, EY - 0.1, Z0 - 0.4], [X1 + 0.4, EY - 0.1, Z1 + 0.4], [XM, RY, Z1 + 0.4], [1, 3, 0]);
     H.bx(MT, '#e6e6e2', X0 - 0.5, X0 - 0.3, EY - 0.4, EY, Z0 - 0.5, Z1 + 0.5); H.bx(MT, '#e6e6e2', X1 + 0.3, X1 + 0.5, EY - 0.4, EY, Z0 - 0.5, Z1 + 0.5);
     // the west bump's own low roof
     H.ext(RF, C.charcoal, H.rr(-46.58, -39.92, 1207.12, 1226.78), EY - 0.2, EY);   // 2 cm inside the ribbed walls (their faces met)
@@ -154,8 +157,8 @@ export function build(kit) {
       glass: [[2, 21, 1243, 1248, 0.1, 5.4]], doors: [[20.25, 1232]], seed: 47 });
     H.hall(office, { floors: [0, 3.6], top: 7.4, base: 0.6, gSill: 0.9, brick: '#8a4633', ww: 1.6, bay: 3.2, C: { stone: C.lime, frame: '#c9cdcf' }, cope: C.lime, roofCol: '#7d7f80', seed: 53 });
     const F = H.frame(20.3, 1245.7, 1, 0);
-    H.letters(MT, C.navy, F, 'ATKINS TENNIS CENTER', 13.2, 4.75, 0.42, -0.02, 0.05);
-    H.fbx(MT, C.orange, F, 3.8, 22.6, 4.45, 4.55, -0.06, 0);
+    H.letters(MT, C.white, F, 'ATKINS TENNIS CENTER', 13.2, 5.42, 0.42, -0.02, 0.05);   // on the clear brick over the window heads
+    H.fbx(MT, C.orange, F, 3.8, 22.6, 5.12, 5.22, -0.06, 0);
   }
 
   return { object: H.finish({ roofKind: 2 }) };

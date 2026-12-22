@@ -268,8 +268,7 @@ function spurlock(F, G, C, kit) {
   // the entrance: glass doors under a dark brown flat canopy, the name carved in a limestone panel, a paved court
   if (entry) {
     const fr = entry, L = fr.L, uc = L / 2;
-    F.fq(MT, fr, uc - 1.6, uc + 1.6, 0, 2.9, -0.02);
-    F.fq(F.GL, fr, uc - 1.45, uc - 0.05, 0.05, 2.75, -0.04); F.fq(F.GL, fr, uc + 0.05, uc + 1.45, 0.05, 2.75, -0.04);
+    F.door(fr, uc, -0.08, { w: 4.8, h: 2.94, frameP: MT, pull: 'bar', pullP: DK });
     F.fbox(DK, fr, uc - 3.2, uc + 3.2, 3.3, 3.6, -3.0, 0.02);
     for (const s of [-1, 1]) F.cyl(DK, 0.09, 0.09, 3.3, ...(() => { const p = fr.P(uc + s * 2.9, 0, -2.8); return [p[0], 0, p[2]]; })(), 8);
     for (const s of [-1, 1]) { const p = fr.P(uc + s * 2.9, 0, -2.8); const [wx, wz] = F.W(p[0], p[2]); kit.collideCircle(wx, wz, 0.15, 3.3); }
@@ -452,7 +451,7 @@ function music(F, G, C, kit) {
     id: 'w1370732651', E: 16.2, yb: 0.15, wall: BR, bay: 2.6, margin: 0.9,
     rows: [{ y0: 0.4, y1: 3.6, w: 2.1, o: shop }, { y0: 5.3, y1: 8.1, w: 0.75, o: slit }, { y0: 9.1, y1: 11.9, w: 0.75, o: slit }, { y0: 12.8, y1: 15.2, w: 0.75, o: slit }],
     bands: [{ y0: 4.25, y1: 4.75, p: CO, out: 0.12 }],
-    doors: [{ at: [-2.9, 29.6], w: 3.6, h: 3.0, style: 'canopy', dp: 2.6, name: 'MUSIC BUILDING', canP: CO }],
+    doors: [{ at: [-2.9, 29.6], w: 3.6, h: 3.0, style: 'canopy', dp: 2.6, name: 'MUSIC BUILDING', canP: CO, nameP: DK }],
     edge: (e) => inT(e),
     post: (e, us, c) => { for (let k = 0; k + 1 < us.length; k++) { const u = (us[k] + us[k + 1]) / 2; if (c.doors.some(d => d.e === e && Math.abs(u - d.u) < d.w / 2 + 0.5)) continue; F.fbox(BR, e.fr, u - 0.25, u + 0.25, 0, 4.25, -0.12, 0.02); } },
     roof: { type: 'flat', par: 0.9, cope: CO, wallP: BR, plant: [[-8, 10, 5, 4, 1.8], [4, 20, 3, 3, 1.4]] },
@@ -468,7 +467,7 @@ function music(F, G, C, kit) {
     F.flatRoof(tr, 20.0, 20.7, { roofP: P('roof', '#6f7170'), copeP: CO, wallP: BR });
     // plaza before the south entrance
     const d = ctx.doors[0];
-    if (d) { G.pad(C.pave, d.e.fr, d.u - 7, d.u + 7, -0.3, -6.5, 0.045); for (const s of [-1, 1]) { const q = d.e.fr.P(d.u + s * 5.5, 0, -4.5); G.planter(q[0], q[2], 1.5, 0.5); const b = d.e.fr.P(d.u + s * 3.2, 0, -5.6); G.bench(b[0], b[2], Math.atan2(d.e.fr.n[0], d.e.fr.n[2]) + Math.PI); } }
+    if (d) { G.pad(C.pave, d.e.fr, d.u - 7, d.u + 7, -0.3, -6.5, 0.045); for (const s of [-1, 1]) { const q = d.e.fr.P(d.u + s * 5.5, 0, -4.5); G.planter(q[0], q[2], 1.5, 0.5); const b = d.e.fr.P(d.u + s * 3.4, 0, -1.6); G.bench(b[0], b[2], Math.atan2(d.e.fr.n[0], d.e.fr.n[2]) + Math.PI); } }
     for (const [x, z, h, k] of [[-26, 34, 10, 'maple'], [18, 36, 9, 'locust'], [-26, -8, 10, 'oak'], [-25, 20, 8, 'orn']]) G.tree(x, z, h, k);
   }
   // the Music and Performing Arts Library
@@ -739,14 +738,15 @@ function* moderns(F, G, C, kit) {
   yield;
 
   // Admissions and Records on Illinois Street: a big dark brown brick mass with almost no windows on its long sides,
-  // tall slot windows in groups, a deep glazed entrance on Illinois Street.
+  // tall slot windows in groups of three between flat brick piers, a deep glazed entrance on Illinois Street.
   {
-    const BR = P('brick', '#5c3b33');
+    const BR = P('brick', '#74483c'), ST = P('stone', '#b5aa98');
     G.hall({
-      id: 'w175637438', E: 14.4, yb: 0.2, wall: BR, bay: 6.5, margin: 2.2, D: 0.35,
-      rows: [{ y0: 1.0, y1: 12.6, w: 0.7, o: sp({ c: 1, r: 4, f: C.dark }) }],
+      id: 'w175637438', E: 14.4, yb: 0.2, wall: BR, bay: 1.72, margin: 1.6, D: 0.35, skipBay: (e, k) => k % 4 === 3, base: { p: ST, h: 0.75 }, bands: [{ y0: 13.05, y1: 13.4, p: ST }],
+      post: (e, us) => us.forEach((u, k) => { if (k % 4 === 3) F.fbox(BR, e.fr, u - 0.55, u + 0.55, 0.75, 13.05, -0.16, 0.02); }),
+      rows: [{ y0: 1.3, y1: 12.4, w: 0.8, o: sp({ c: 1, r: 4, f: C.dark }) }],
       doors: [{ atW: [555.5, -138.2], w: 4.2, h: 3.0, style: 'canopy', dp: 2.6, name: 'ADMISSIONS AND RECORDS', canP: P('stone', '#4a4440') }],
-      roof: { type: 'flat', par: 0.6, cope: P('stone', '#4a4440'), wallP: BR, plant: [[0, -6, 6, 4, 2.0], [0, 10, 4, 4, 1.4]] },
+      roof: { type: 'flat', par: 0.6, cope: ST, wallP: BR, plant: [[0, -6, 6, 4, 2.0], [0, 10, 4, 4, 1.4]] },
       after: () => tree([[-20, -30, 10, 'maple'], [20, -30, 10, 'maple'], [-20, 14, 9, 'oak']]),
     });
   }
@@ -851,7 +851,8 @@ function* nevada(F, G, C, kit) {
       // the white entry block: french doors with side lights under a flat canopy roof
       F.fbox(C.stucco, fr, u - 2.6, u + 2.6, 0, 3.4, -2.4, 0.02);
       F.fbox(C.white, fr, u - 2.75, u + 2.75, 3.4, 3.65, -2.55, 0.05);
-      F.fq(C.dark, fr, u - 1.0, u + 1.0, 0.35, 2.65, -2.42); F.fq(F.GL, fr, u - 0.9, u - 0.05, 0.45, 2.55, -2.43); F.fq(F.GL, fr, u + 0.05, u + 0.9, 0.45, 2.55, -2.43);
+      F.door(fr, u, -2.42, { w: 2.0, h: 2.4, y0: 0.14, leaf: 2.3, pull: 'bar', frameP: C.dark });
+      { const q = fr.P(u, 0, -1.2); G.col(q[0], q[2], fr.d[0], fr.d[2], 5.2, 2.4, 3.4); }
       for (const s of [-1, 1]) F.fq(F.GL, fr, u + s * 1.7 - 0.45, u + s * 1.7 + 0.45, 0.9, 2.55, -2.42);
       G.text(C.navy, fr, 'ASIAN AMERICAN CULTURAL CENTER', u, 2.85, 0.16, 0.16, -2.44, 0.14);
       G.walk(fr, u, 2.0, -2.4, 12);
@@ -911,11 +912,11 @@ function* nevada(F, G, C, kit) {
       if (front) {
         const L = front.L;
         // entrance at the west end of the front: glass doors, the walk, the bike racks and the gravel shrub bed
-        F.fq(MT, front, 1.0, 3.2, 0, 2.6, 0.88); F.fq(F.GL, front, 1.1, 2.05, 0.05, 2.5, 0.86); F.fq(F.GL, front, 2.15, 3.1, 0.05, 2.5, 0.86);
+        F.door(front, 2.325, 0.76, { w: 3.2, h: 2.46, frameP: MT, pull: 'bar' });
         G.walk(front, 2.1, 2.4, 0, 14);
         G.pad(P('stone', '#b9b3a6'), front, 4.0, L - 0.3, -0.3, -3.2, 0.035);
         for (let u = 4.8; u < L - 0.8; u += 1.9) { const q = front.P(u, 0, -1.6 - (u % 2) * 0.5); G.shrub(q[0], q[2], 0.85, 1.3, G.BOXW); }
-        G.postSign(front, L * 0.62, -4.0, ['BRUCE D. NESBITT', 'AFRICAN AMERICAN', 'CULTURAL CENTER', '1212 W NEVADA ST']);
+        G.postSign(front, L * 0.76, -4.0, ['BRUCE D. NESBITT', 'AFRICAN AMERICAN', 'CULTURAL CENTER', '1212 W NEVADA ST']);
         for (const du of [-1.6, -3.0]) { const q = front.P(du, 0, -2.0); F.boxr(C.alu, q[0], q[2], 0.06, 0.9, 0, 0.85, Math.atan2(front.d[0], front.d[2])); }
         for (const [s, d, h, k] of [[0.35, -6.5, 6, 'orn'], [0.85, -6.5, 6, 'orn']]) { const q = front.P(s * L, 0, d); G.tree(q[0], q[2], h, k, { gap: 4 }); }
       }
@@ -1066,9 +1067,7 @@ function goodwin(F, G, C, kit) {
   const ST = P('stone', '#efebe1'), RED = P('stone', '#8f2e24'), AW = P('stone', '#26292c');
   // an awning on frame fr from u0 to u1: a sloped dark fabric with a valance carrying the text
   const awning = (fr, u0, u1, y, dp, text) => {
-    F.quad(AW, fr.P(u0, y, -dp), fr.P(u1, y, -dp), fr.P(u1, y + 0.9, 0.02), fr.P(u0, y + 0.9, 0.02), [-fr.n[0], 1, -fr.n[2]]);
-    F.fbox(AW, fr, u0, u1, y - 0.42, y, -dp - 0.03, -dp + 0.03);
-    for (const [u, s] of [[u0, -1], [u1, 1]]) F.tri(AW, fr.P(u, y, -dp), fr.P(u, y + 0.9, 0.02), fr.P(u, y, 0.02), [fr.d[0] * s, 0, fr.d[2] * s]);
+    F.awning(AW, fr, u0, u1, y + 0.9, 0.9, dp, 0.42);
     if (text) G.text(C.white, fr, text, (u0 + u1) / 2, y - 0.34, 0.26, 0.27, -dp - 0.05, 0.15);
   };
   // Espresso Royale, 702 S Goodwin at Oregon: two storeys of white Mission stucco, red-framed windows, a dark awning
@@ -1135,8 +1134,9 @@ function* misc(F, G, C, kit) {
     for (let z = Z0 + 0.05; z <= ZT + 0.01; z += (ZT - Z0) / 4) F.box(MT, X1 - 0.02, X1 + 0.1, 0.4, YT, z - 0.06, z + 0.06);
     for (const y of [0.45, 4.2, 7.6, 11.0, YT - 0.1]) F.box(MT, X1 - 0.02, X1 + 0.1, y - 0.08, y + 0.08, Z0, ZT);
     F.box(MT, X0 + 0.3, X1 + 0.35, YT, YT + 0.4, Z0 - 0.1, ZT + 0.1);
-    F.box(C.dark, X1 + 0.08, X1 + 0.14, 0.4, 2.9, -42.3, -39.2);
-    F.box(F.GL, X1 + 0.12, X1 + 0.16, 0.5, 2.8, -42.15, -39.35);
+    F.box(C.dark, X1 + 0.02, X1 + 0.12, 0.4, 2.9, -42.3, -39.2);
+    F.door(F.frame(X1, -39.2, 1, 0), 1.55, -0.13, { w: 3.1, h: 2.5, y0: 0.4, frameP: C.dark, pull: 'bar' });
+    F.box(LS, X1 + 0.2, X1 + 1.7, 0, 0.4, -42.8, -38.7); F.box(LS, X1 + 1.7, X1 + 2.05, 0, 0.2, -42.8, -38.7);   // a landing and a step up to it
     F.box(C.white, X1 - 0.5, X1 + 2.6, 3.5, 3.78, Z0 - 0.3, ZT + 0.3);
     const fr = F.frame(X1 + 2.6, ZT + 0.3, 1, 0);
     G.text(C.dark, fr, 'CHEMISTRY ANNEX', (ZT + 0.3 - (Z0 - 0.3)) / 2, 3.55, 0.17, 0.19, -0.02, 0.14);

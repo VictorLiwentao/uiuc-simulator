@@ -1,11 +1,15 @@
 // HUD check: on a phone, nothing on the screen may cover anything else, or your character's head and shoulders
-// (src/hudlayout.js is the rule that sees to it). Plays the crowded moments of a first visit at four phone sizes, by day
+// (src/hudlayout.js is the rule that sees to it). Plays the crowded moments of a first visit at eight phone sizes, by day
 // and by night, and watches every frame's boxes. It fails, naming the two pieces and where they are, when
-//   - two pieces overlap, or one covers your character, for longer than a piece needs to slide out of the way,
+//   - two pieces overlap, or one covers your character, for longer than a piece needs to slide out of the way (on a very
+//     small phone something that asks for an answer, or has waited its time, may stand over the body, never the head),
 //   - a piece runs off the screen, or words are cut short,
-//   - a message that was sent is never shown (at the smallest size, with everything arriving at once).
+//   - something that was asked for is never seen (a message, a card, the chat box that was opened), or one long message
+//     keeps the next from being seen,
+//   - a message is seen, goes and is back within one scene,
+//   - the button that answers a card shows without the card.
 //
-//   node tools/hud-check.mjs              the source (.), all of it: about four minutes
+//   node tools/hud-check.mjs              the source (.), all of it: about ten minutes
 //   node tools/hud-check.mjs --dist       the built dist/ instead (--url http://... : a copy that is already served)
 //   --size 360x640 --time day             part of it, about a minute; also --only news,race
 //   --shots DIR                           a picture of every scene, and sheet-*.jpg with all of them to look over
@@ -21,7 +25,7 @@ import path from 'node:path';
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const LAPTOP = argv.includes('--laptop'), WHY = argv.includes('--why'), SHOTS = opt('--shots', ''), ONLY = (opt('--only', '') || '').split(',').filter(Boolean);
-const SIZES = (opt('--size', '') || (LAPTOP ? '1280x720,1440x900' : '390x844,844x390,360x640,667x375')).split(',').map(s => s.split('x').map(Number));
+const SIZES = (opt('--size', '') || (LAPTOP ? '1280x720,1440x900' : '390x844,844x390,360x640,667x375,390x664,375x553,360x560,320x568')).split(',').map(s => s.split('x').map(Number));
 const SLOW = +opt('--slow', 1), AGAIN = +opt('--again', 1);
 const TIMES = opt('--time', '') ? [opt('--time', '')] : ['day', 'night'];
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
@@ -92,24 +96,43 @@ const PAGE = (HOLD, WHY) => {
       for (let j = i + 1; j < ps.length; j++) {
         if (ps[i].n.startsWith('#curtain') && ps[j].n.startsWith('#curtain')) continue;   // (the title's own lines, one under the other: tall letters' boxes touch)
         let w = null; for (const a of ps[i].b) { for (const b of ps[j].b) if (hit(a, b)) { w = [a, b]; break; } if (w) break; }
+        if (w && ps.some(p => p.e.matches('#soc-chat.open') && (p === ps[i] || p === ps[j])) && [ps[i], ps[j]].some(p => p.e.matches('#mini, #menubtn, #fun-pts, #compass'))) continue;   // (on a phone the chat box you opened is a sheet over the gauges)
         if (w) out.push([`${ps[i].n} and ${ps[j].n} overlap`, `[${say(w[0])}] [${say(w[1])}]`]);
       }
-      const c = me && ps[i].b.find(a => hit(a, me)); if (c) out.push([`${ps[i].n} covers the character`, `[${say(c)}] [${say(me)}]`]);
+      const may = me && game.hud.layout.pieces.find(p => p.el && p.over && p.st === 1 && (p.el === ps[i].e || p.el.contains(ps[i].e) || ps[i].e.contains(p.el)) && Math.min(W(), H()) <= 400 && Math.max(W(), H()) <= 700);
+      const c = me && ps[i].b.find(a => hit(a, me)); if (c && !may) out.push([`${ps[i].n} covers the character`, `[${say(c)}] [${say(me)}]`]);
+      else if (c && may.over < 2) { const head = [me[0], me[1], me[2], me[1] + (me[3] - me[1]) * 0.4], d = ps[i].b.find(a => hit(a, head)); if (d) out.push([`${ps[i].n} covers the character's head`, `[${say(d)}] [${say(head)}]`]); }
     }
     return out;
   };
   // watching: what lasts longer than HOLD seconds is a fault; and how long each toast and place name could be read
-  const since = new Map(), W8 = window.__hud = { bad: new Map(), seen: new Map(), scene: '', clashes, all: () => all().map(p => `${p.n} ${say(p.b.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]))}`) };
+  const since = new Map(), gone = new Map(), W8 = window.__hud = { bad: new Map(), seen: new Map(), back: true, scene: '', clashes, all: () => all().map(p => `${p.n} ${say(p.b.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]))}`) };
+  // the words of every message on the screen, whether or not they can be seen; and whether they can
+  const MSG = '#toasts .toast .tt, #banner .bt, #fun-splash .t, #soc-card .t, #soc-chat .ln, #soc-chat .in, #prompt span, #travel .coach .tx, #sem-up .su-t, #celebrate .ct';
+  const canSee = (e) => { if (!e.getClientRects().length) return false; let o = 1; for (let q = e; q && q !== document.body; q = q.parentElement) { if (q.matches('.hl-wait, .hl-skip, .later')) return false; const c = getComputedStyle(q); if (c.visibility === 'hidden') return false; o *= +c.opacity; } return o > 0.6; };
+  const text = (e) => (e.tagName === 'INPUT' ? 'the chat box' : e.textContent);
   let last = 0, prev = 0;
   const tick = () => {
     requestAnimationFrame(tick); const t = performance.now(); if (t - last < 80) return; const dt = Math.min(0.3, (t - last) / 1000); last = t;
     const now = new Set();
     if (!W8.scene || t - prev < 60) { since.clear(); return; }
     for (const [k, d] of clashes()) { const id = W8.scene + '|' + k; now.add(id); if (!since.has(id)) since.set(id, t); else if (t - since.get(id) > HOLD * 1000 && !W8.bad.has(id)) W8.bad.set(id, d + (WHY ? why() : '')); }
-    for (const k of since.keys()) if (!now.has(k)) since.delete(k);
-    for (const e of document.querySelectorAll('#toasts:not(.hl-wait) .toast:not(.later) .tt, #banner.show:not(.hl-wait) .bt, #fun-splash.on:not(.hl-wait) .t, #soc-card.on:not(.hl-wait) .t')) { let o = 1; for (let q = e; q && q !== document.body; q = q.parentElement) o *= +getComputedStyle(q).opacity; if (o > 0.6) W8.seen.set(e.textContent, (W8.seen.get(e.textContent) || 0) + dt); }
+    for (const k of since.keys()) if (!now.has(k) && !k.includes('|a card')) since.delete(k);
+    const up = new Set();
+    for (const e of document.querySelectorAll(MSG)) if (canSee(e)) { const k = text(e); if (!e.closest('#soc-chat')) up.add(k); W8.seen.set(k, (W8.seen.get(k) || 0) + dt); }
+    // seen, gone and back (a menu or a big moment may send it away: those have the screen)
+    for (const k of up) { const g = gone.get(k); if (g && g.t && t - g.t > 250 && W8.back) W8.bad.set(`${W8.scene}|"${k}" was seen, went away and came back`, `after ${((t - g.t) / 1000).toFixed(1)} s` + (WHY ? why() : '')); gone.set(k, { t: 0 }); }
+    const held = new Set([...document.querySelectorAll(MSG)].filter(e => e.closest('.hl-wait, .hl-skip, .later')).map(text));   // (sent away by the layout; what its owner takes down is over)
+    for (const [k, g] of gone) if (!g.t && !up.has(k)) { if (held.has(k)) g.t = t; else gone.delete(k); }
+    if (document.querySelector('.fun-card, .modal:not(.hidden)') || game.fun.splashing()) gone.clear();
+    // the button that answers a card, and no card
+    const join = [...document.querySelectorAll('#soc-tb button[data-k="Enter"]')].some(canSee), id = W8.scene + '|a card\'s button shows and its card doesn\'t';
+    if (join && !canSee(document.querySelector('#soc-card .t') || document.head)) { if (!since.has(id)) since.set(id, t); else if (t - since.get(id) > 500) W8.bad.set(id, WHY ? why() : ''); } else since.delete(id);
   };
-  W8.go = (s) => { W8.scene = s; since.clear(); prev = performance.now(); };
+  W8.go = (s, back = true) => { W8.scene = s; W8.back = back; since.clear(); gone.clear(); W8.seen.clear(); prev = performance.now(); };
+  // an invitation with a two-line title, and a message as long as they come
+  W8.card = () => { const S = game.social; S.othersCount = () => 3; S.card({ id: 'hudcheck', kicker: 'Campus event', title: 'Snowball Showdown on the Main Quad', text: 'Starts in two minutes. Everyone near the Quad is in.', yes: 'Join', ttl: 14 }); };
+  W8.long = () => { game.social.othersCount = () => 3; game.hud.toast('Lost and found', 'Someone left a scarf, a calculator and one very good sandwich on the steps of the Main Library. If any of them are yours, the desk inside has them until Friday, except for the sandwich, which a squirrel has already claimed as its own.', 6000); };
   tick();
 };
 
@@ -132,6 +155,15 @@ const SCENES = {
   streak: { ms: 1700, run: () => { const S = game.streak, U = S.ui; window.__streak = true; S.begin(); U.show(); U.move('Rooftop landing', 120, true, true); } },
   cannon: { ms: 4000, run: () => { game.gadgets.setSuit(false); game.guide.stop(); setTimeout(() => game.travel.go('cannon'), 500); } },
   fly: { ms: 2600, run: () => { game.input.pressed.add('Space'); } },
+  // the ones that were wrong once: what each asks for must be seen (sees), and a message behind a long one too
+  chat: { ms: 2400, sees: ['the chat box'], run: () => { const S = game.social; S.othersCount = () => 3; S.card({ id: 'hudcheck', kicker: 'Campus event', title: 'Snowball Showdown', text: 'Starts in two minutes.', yes: 'Join', ttl: 14 }); for (const t of ['Anyone at the Quad?', 'On my way, two minutes', 'Meet at the Alma Mater', 'Bring a snowball', 'Here!']) S.text.system(t); setTimeout(() => S.text.open(), 1100); } },
+  boosted: { ms: 3200, sees: ['Foellinger Auditorium'], run: () => { const g = game; g.gadgets.ui.perfect('Boosted!'); setTimeout(() => g.hud.showBanner('Foellinger Auditorium', 'University of Illinois', 'Discovered'), 1300); } },
+  card: { ms: 2200, sees: ['Snowball Showdown on the Main Quad'], run: () => { game.guide.begin(1); __hud.card(); } },
+  names: { ms: 9000, tiny: true, sees: ['Krannert Center for the Performing Arts'], run: () => { const g = game; g.guide.begin(1); g.hud.showBanner('Krannert Center for the Performing Arts', 'University of Illinois', 'Discovered'); } },
+  long: { ms: 21000, tiny: true, sees: ['Lost and found', 'Next goal'], run: () => { game.guide.begin(1); __hud.long(); game.hud.toast('Next goal', 'Pose with the Alma Mater', 4000); } },
+  worst: { ms: 16000, tiny: true, sees: ['Snowball Showdown on the Main Quad', 'Lost and found'], run: () => { game.guide.begin(1); __hud.card(); __hud.long(); } },
+  flipA: { ms: 9000, tiny: true, run: () => { const g = game; window.__prompt = 'Sit on the lawn and read for a while'; g.guide.begin(1); g.hud.showBanner('Main Quad', 'University of Illinois', 'Discovered'); g.hud.toast('New place', 'Main Quad', 9000); } },
+  flipB: { ms: 9000, tiny: true, run: () => { const g = game; g.guide.begin(1); g.travel.coach('travel', true); g.hud.showBanner('Main Quad', 'University of Illinois', 'Discovered'); g.hud.toast('New place', 'Main Quad', 9000); } },
   photo: { ms: 1700, run: () => { const g = game, c = document.createElement('canvas'); c.width = 320; c.height = 240; const x = c.getContext('2d'); x.fillStyle = '#7a4'; x.fillRect(0, 0, 320, 240); g.fun.ui.polaroid(c.toDataURL(), 'Alma Mater'); g.hud.toast('Saved', 'Your photo is in the Journal.', 4000); g.guide.begin(4); } },
 };
 // between two of them: everything put away
@@ -140,6 +172,7 @@ const CLEAR = () => {
   if (F.dlg.on) F.dlg.close(true); if (F.races.run) F.races.stop();
   F.ui.splashQ.length = 0; F.ui.splash.classList.remove('on'); F.ui.splashUntil = 0; g.progress.after = null; g.progress.endMoment();
   h.$('#toasts').innerHTML = ''; if (h.banners) h.banners.length = 0; h.bannerTimer = h.bannerGap = 0; h.$('#banner').classList.remove('show'); h.$('#banner').style.opacity = 0;
+  if (g.social.text.isOpen) g.social.text.close(false); g.social.text.lines.length = 0; g.social.text.render(true); g.gadgets.ui.pop.classList.remove('go');
   g.social.closeCard(); g.social.othersCount = () => 0; g.social.$('#soc-feed').innerHTML = ''; g.travel.hideTip(); g.streak.cancel(); g.streak.ui.hide();
   if (g.gadgets.air.mode) g.gadgets.air.toGround(); if (g.gadgets.suit.on) g.gadgets.setSuit(false);
   document.querySelectorAll('.fun-card').forEach(e => e.remove()); g.state = 'play';
@@ -149,7 +182,7 @@ const QUIET = () => game.social.events.debugJump('snow', -500);
 // what the scenes hold up as long as they last: a prompt, a goal, pins, an event's panel
 const HOOKS = () => {
   const g = game, h = g.hud, sp = h.setPrompt.bind(h), S = g.social, up = S.update.bind(S), pn = S.panel.bind(S);
-  h.setPrompt = (t) => sp(window.__prompt || t);
+  h.setPrompt = (t) => sp(window.__prompt ?? t);
   S.update = (dt) => { if (window.__marks) for (const m of window.__marks) S.mark(m); up(dt); if (window.__panel) pn(...window.__panel); };
   S.panel = (a, b) => { if (!window.__panel) pn(a, b); };
   const K = g.streak, ku = K.update.bind(K); K.update = (dt) => { if (window.__streak) K.ui.update(dt); else ku(dt); };
@@ -197,12 +230,13 @@ try {
     for (const s of SIZES) {
       await size(s); await page.evaluate(QUIET); await wait(350);
       for (let k = 0; k < AGAIN; k++) for (const [name, S] of Object.entries(SCENES)) {
-        if (ONLY.length ? !ONLY.includes(name) : time === 'night' && !S.night) continue;   // (by night: the moments that differ then)
-        if (name !== 'fly') { await page.evaluate(CLEAR); await wait(120); }
+        if (ONLY.length ? !ONLY.includes(name) : (time === 'night' && !S.night) || (S.tiny && Math.max(...s) > 700)) continue;   // (by night: the moments that differ then; tiny: small phones only)
+        if (name !== 'fly') { await page.evaluate(CLEAR); if (S.sees || S.tiny) await page.evaluate(() => { sim.tp(2, 60, 0); sim.look(0, 0.12, 4.6); window.__prompt = ''; }); await wait(120); }   // (on the open lawn, and no squirrel asks for anything)
         const tag = `${at(s)} ${time} ${name}`;
         await page.evaluate((t) => __hud.go(t), tag);
         await page.evaluate(S.run, time === 'night', LONG);
         await wait(S.ms * 0.62); await shoot(tag); await wait(S.ms * 0.38);
+        for (const m of S.sees || []) { const t = await page.evaluate((m) => __hud.seen.get(m) || 0, m); if (t < 0.6) fail(`${tag}: "${m}" was asked for and was seen for ${t.toFixed(1)} s`); }
       }
       await page.evaluate(() => __hud.go('')); await page.evaluate(CLEAR);
     }
@@ -212,7 +246,7 @@ try {
   if (!ONLY.length || ONLY.includes('queue')) {
     await size(SIZES[Math.min(2, SIZES.length - 1)]); await wait(300);
     const sent = await page.evaluate(() => {
-      const g = game, h = g.hud; sim.tp(2, 60, 0); sim.look(0, 0.12, 4.6); __hud.seen.clear(); __hud.go('queue'); g.guide.begin(1); g.social.othersCount = () => 3; window.__prompt = 'Sit on the lawn and read for a while';
+      const g = game, h = g.hud; sim.tp(2, 60, 0); sim.look(0, 0.12, 4.6); __hud.go('queue', false); g.guide.begin(1); g.social.othersCount = () => 3; window.__prompt = 'Sit on the lawn and read for a while';
       h.toast('Message one', 'The first of five that arrive together.'); h.toast('Message two', 'It has more to say than the others, so it needs a second line on a phone.'); h.toast('Message three', 'Third.'); h.toast('Message four', 'Fourth.'); h.toast('Message five', 'Last.');
       h.showBanner('Morrow Plots', 'University of Illinois', 'Discovered'); g.fun.ui.showSplash('Quest started', 'Squirrel Census', 'Count the squirrels on the Main Quad.');
       return ['Message one', 'Message two', 'Message three', 'Message four', 'Message five', 'Morrow Plots', 'Squirrel Census'];

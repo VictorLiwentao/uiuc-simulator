@@ -13,16 +13,25 @@
 // (half-float RGBA: ground illuminance, × head height, × the direction to the lamps). env.js adds it to every lit
 // material after dark, so each lamp lights its pool on the path and the lawn, nearby walls and passers-by, for one
 // texture read per pixel instead of a real light per lamp.
+//
+// Entrances: every door the player can use has a light over it as well (doorLights), and so have the doors landmark
+// modules draw (kit.entrance); the lanterns and globes they hang on their buildings (kit.lamp) glow and light what is
+// round them, and their free-standing signs have a ground light (kit.signLight), all in the same draws and map.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fogify } from './env.js';
 import { storefrontAprons } from './ground.js';
 import { onLandmarks } from './lmwatch.js';
 import { geometryView } from './pool.js';
+import { lmLamps } from './landmarks/kit.js';
 
 const ACORN = 0, COBRA = 1, OSM = 2, DECO = 3;
 // candela at the head, head height (m), reach (m), glow size (m)
 const LIGHT = { [ACORN]: [50, 3.86, 15, 1.2], [COBRA]: [190, 7.75, 26, 1.8], [OSM]: [55, 4.1, 15, 1.2], [DECO]: [110, 5.0, 19, 1.4] };
+// a door's light by its kind: candela, height, reach, how far out from the wall, metres of front each covers (m). All hang
+// lower than any street lamp: that is how the glass of a lobby knows it stands behind an entrance (materials.js).
+const DOOR = { hero: [27, 3, 11, 1.4, 8], hall: [23, 3, 10, 1.4, 8], shop: [15, 2.8, 8, 1.8, 5], home: [8, 2.5, 6.5, 1.1, 99] };
+const HUNG = 1400, DOORS = 2500;   // room for the landmarks' own lamps and for the lights over the doors one can use
 const CELL = 320, WIN = 768, WIN_N = 512, SNAP = 24;
 const RANGE = { low: [140, 450], medium: [200, 700], high: [260, 1000] };   // detailed model within, any model within (m)
 const ss = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -120,6 +129,26 @@ function placeLamps(game) {
   });
   for (const L of lamps) if (L.type !== OSM) L.cid = collision.addCircle(L.x, L.z, L.type === COBRA ? 0.17 : 0.15, L.type === COBRA ? 8 : L.type === DECO ? 5.5 : 4.5, 6);
   return lamps;
+}
+
+// The entrances of the plain buildings (buildings.js), as [x, z, candela, height, reach] each: the lamp drawn by the
+// door of a house or a hall lights its step, and shop windows light the pavement in front of them, wherever a street or
+// a path runs past.
+function townLights({ buildings, surface }) {
+  const out = [], put = (D, x, z) => out.push([x, z, D[0], D[1], D[2]]), way = (x, z) => surface.road(x, z) >= 0;
+  for (const r of buildings.records) {
+    if (r.lantern) { const D = r.lantern === 2 ? DOOR.hall : DOOR.home, [x, z, nx, nz] = r.door; put(D, x + nx * D[3], z + nz * D[3]); }
+    if (!r.shops) continue;
+    const [, , , off, per] = DOOR.shop, o = r.outer, n = o.length;
+    let A = 0; for (let i = 0; i < n; i++) { const p = o[i], q = o[(i + 1) % n]; A += p[0] * q[1] - q[0] * p[1]; }
+    for (let i = 0; i < n; i++) {
+      const p = o[i], q = o[(i + 1) % n], L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < 5) continue;
+      const s = (A > 0 ? 1 : -1) / L, nx = (q[1] - p[1]) * s, nz = -(q[0] - p[0]) * s, mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2;
+      if (!way(mx + nx * 3, mz + nz * 3) && !way(mx + nx * 6, mz + nz * 6) && !way(mx + nx * 9, mz + nz * 9)) continue;
+      for (let k = 0, m = Math.max(1, Math.round(L / per)); k < m; k++) { const t = (k + 0.5) / m; put(DOOR.shop, p[0] + (q[0] - p[0]) * t + nx * off, p[1] + (q[1] - p[1]) * t + nz * off); }
+    }
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- models
@@ -222,30 +251,37 @@ export class Lamps {
     }
 
     // ---- a glow dot for every lamp at night
-    const n = lamps.length, pos = new Float32Array(n * 3), size = new Float32Array(n);
+    const n = this.n = lamps.length, pos = new Float32Array((n + HUNG) * 3), size = new Float32Array(n + HUNG);
     lamps.forEach((L, i) => { const [, h, , s] = LIGHT[L.type]; pos.set([L.lx, h, L.lz], i * 3); size[i] = s; });
     const pg = this.glowGeo = new THREE.BufferGeometry();
     pg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); pg.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+    pg.setDrawRange(0, n);
     this.glowU = { uK: { value: 0 }, uScale: { value: 400 }, uFogP: U.uFogP, uCamPos: U.uCamPos };
     this.glow = new THREE.Points(pg, new THREE.ShaderMaterial({
       uniforms: this.glowU, transparent: true, depthWrite: false, ...ADD,
       vertexShader: /* glsl */`
         #include <common>
-        attribute float aSize; uniform float uScale; uniform vec4 uFogP; uniform vec3 uCamPos; varying float vA;
+        attribute float aSize; uniform float uScale; uniform vec4 uFogP; uniform vec3 uCamPos; varying float vA; varying float vOwn;
         void main() {
+          // a lamp a landmark hangs (size below 0) is dark glass in the building's own mesh: its dot also draws the lit
+          // glass, a step nearer the camera than the lamp, so that the wall behind does not cut the glow in half
+          vOwn = step(aSize, 0.0);
           vec4 wp = modelMatrix * vec4(position, 1.0);
           vec4 mv = viewMatrix * ${THREE.ShaderChunk.common.includes('terrainLift') ? 'terrainLift(wp)' : 'wp'};
-          gl_Position = projectionMatrix * mv;
-          float px = uScale * aSize / max(-mv.z, 0.1), d = length(wp.xyz - uCamPos);
-          gl_PointSize = clamp(px, 2.5, 40.0);
+          mv.xyz *= 1.0 - vOwn * min(0.35, 0.5 * abs(aSize)) / max(length(mv.xyz), 1.0);
+          gl_Position = aSize == 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;   // (0: a sign's ground light, not seen)
+          float px = uScale * abs(aSize) / max(-mv.z, 0.1), d = length(wp.xyz - uCamPos);
+          gl_PointSize = clamp(px, 2.5, mix(40.0, 200.0, vOwn));
           // tiny dots fade rather than shrink below a few pixels; fog swallows far ones; near ones leave it to the globe
           vA = clamp(px / 2.5, 0.35, 1.0) * exp(-max(uFogP.x, 0.0004) * d * 1.4) * mix(0.55, 1.0, smoothstep(30.0, 120.0, d));
         }`,
       fragmentShader: /* glsl */`
-        uniform float uK; varying float vA;
+        uniform float uK; varying float vA; varying float vOwn;
         void main() {
           vec2 p = gl_PointCoord * 2.0 - 1.0; float r = dot(p, p); if (r > 1.0) discard;
-          gl_FragColor = vec4(vec3(1.0, 0.8, 0.56) * exp(-r * 4.0) * uK * vA * 1.4, 1.0);
+          vec3 c = vec3(1.0, 0.8, 0.56) * exp(-r * 4.0) * 1.4;
+          if (vOwn > 0.5) c = vec3(1.0, 0.82, 0.58) * (2.6 * exp(-r * 22.0) + 0.3 * exp(-r * 4.0) * (1.0 - r));
+          gl_FragColor = vec4(c * uK * vA, 1.0);
         }`,
     }));
     this.glow.frustumCulled = false; this.glow.visible = false; this.glow.renderOrder = 2;
@@ -256,10 +292,13 @@ export class Lamps {
     const sg = this.splatGeo = new THREE.InstancedBufferGeometry();
     sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
     sg.setIndex([0, 1, 2, 0, 2, 3]);
-    const aL = new Float32Array(n * 4), aR = new Float32Array(n);
+    // (the lamps first, then the plain buildings' entrances, room for the lamps landmarks hang and for the other doors)
+    const town = townLights(game), nt = this.nt = n + town.length;
+    const aL = new Float32Array((nt + HUNG + DOORS) * 4), aR = new Float32Array(nt + HUNG + DOORS);
+    town.forEach(([x, z, I, h, R], i) => { aL.set([x, z, I, h], (n + i) * 4); aR[n + i] = R; });
     lamps.forEach((L, i) => { const [I, h, R] = LIGHT[L.type]; aL.set([L.lx, L.lz, I, h], i * 4); aR[i] = R; });
     sg.setAttribute('aL', new THREE.InstancedBufferAttribute(aL, 4)); sg.setAttribute('aR', new THREE.InstancedBufferAttribute(aR, 1));
-    sg.instanceCount = n;
+    sg.instanceCount = nt;
     this.splatU = { uWin: { value: new THREE.Vector3() } };
     const splat = new THREE.Mesh(sg, new THREE.ShaderMaterial({
       uniforms: this.splatU, depthTest: false, depthWrite: false,
@@ -294,7 +333,50 @@ export class Lamps {
     // stands: placed with it already there, no lamp would have gone on that spot, so that lamp goes.
     const LG = this.LG = new Map();   // lamps by 16 m cell
     lamps.forEach((L, i) => { if (L.type === OSM) return; const k = Math.floor(L.x / 16) * 65536 + Math.floor(L.z / 16); const a = LG.get(k); if (a) a.push(i); else LG.set(k, [i]); });
-    onLandmarks(game, (b, ch) => this.caughtUp(ch), 1);
+    this.hung = 0; this.nDoors = -1; this.doorT = 0;
+    this.hang();
+    onLandmarks(game, (b, ch) => { this.caughtUp(ch); this.hang(); }, 1);
+  }
+
+  // does one of the landmarks' own lamps hang within r metres? (all: or a light over a door they draw)
+  lampBy(x, z, r, all = true) { for (const l of lmLamps(this.g.world)) if (l[4] > 9 && (all || !l[5]) && Math.abs(l[0] - x) < r && Math.abs(l[2] - z) < r) return true; return false; }
+
+  // the lamps landmark modules hung since the last look (kit.lamp, kit.entrance, kit.signLight): a glow each, and its
+  // light in the map, where it counts as an entrance's (see DOOR) however high it hangs
+  hang() {
+    const l = lmLamps(this.g.world), to = Math.min(l.length, HUNG); if (to <= this.hung) return;
+    const pos = this.glowGeo.getAttribute('position'), size = this.glowGeo.getAttribute('aSize'), aL = this.splatGeo.getAttribute('aL'), aR = this.splatGeo.getAttribute('aR');
+    for (; this.hung < to; this.hung++) {
+      const [x, y, z, d, I0, door] = l[this.hung], i = this.n + this.hung, k = this.nt + this.hung;
+      const h = Math.min(3.1, Math.max(1.6, y)), I = door && this.lampBy(x, z, 5, false) ? 0 : I0 * (h / Math.max(h, y)) ** 2;
+      pos.setXYZ(i, x, y, z); size.setX(i, -4 * d);
+      aL.setXYZW(k, x, z, I, h); aR.setX(k, I > 0 ? Math.max(8, 2.6 * y) : 0);
+    }
+    pos.needsUpdate = size.needsUpdate = aL.needsUpdate = aR.needsUpdate = true;
+    this.glowGeo.setDrawRange(0, this.n + this.hung); this.splatGeo.instanceCount = this.nt + HUNG + Math.max(0, this.nDoors);
+    this.win = null;
+  }
+
+  // Entrances: every other door the player can use (interiors/index.js: the landmarks' own, halls, shops, homes) has a
+  // light a step out from its wall, so after dark the steps, the path up to it and the wall round it are lit; a shop has them
+  // along its whole front, over the pavement. Doors come and go as landmarks are built, so this runs again when their
+  // number changes (only after dark: by day the lights are out anyway).
+  doorLights(I) {
+    const aL = this.splatGeo.getAttribute('aL'), aR = this.splatGeo.getAttribute('aR'), i0 = this.nt + HUNG; let k = 0;
+    for (const d of I.doors) {
+      const D = DOOR[d.kind], bi = d.shop ? this.g.world.street.shops[d.shop.i][9] : I.bOf(d), x = d.ox ?? d.x, z = d.oz ?? d.z;
+      if (!D || (d.kind === 'hero' && bi === undefined)) continue;   // (a hatch in the ground has none)
+      const r = bi === undefined ? null : this.g.buildings.records[bi];
+      if (d.own || (r && (d.shop ? r.shops : r.lantern && Math.abs(r.door[0] - x) + Math.abs(r.door[1] - z) < 3))) continue;   // a plain building's own: in townLights
+      if (!d.shop && this.lampBy(x, z, 5)) continue;   // the landmark hung its own
+      const [cd, h, R, out, per] = D, m = d.kind === 'shop' ? Math.max(1, Math.round(2 * d.half / per)) : 1;
+      for (let j = 0; j < m && k < DOORS; j++, k++) {
+        const s = ((j + 0.5) / m - 0.5) * 2 * d.half;
+        aL.setXYZW(i0 + k, x + d.nx * out - d.nz * s, z + d.nz * out + d.nx * s, cd, h); aR.setX(i0 + k, R);
+      }
+    }
+    aL.needsUpdate = aR.needsUpdate = true;
+    this.nDoors = k; this.splatGeo.instanceCount = i0 + k; this.win = null;
   }
 
   // take out the posts (and their glow and light) standing within r m of these spots, e.g. right in front of a
@@ -348,6 +430,8 @@ export class Lamps {
       this.glowU.uScale.value = r.domElement.height * P[5] * 0.5;
     }
     if (k <= 0 || !this.mapOK) return;
+    const I = g.interiors;
+    if (I && I.doors.length !== this.doorN && (this.doorT -= dt) <= 0) { this.doorN = I.doors.length; this.doorT = 2; this.doorLights(I); }
     // the light map follows the player in 24 m steps (whole texels, so nothing shimmers)
     const cx = Math.round(focus.x / SNAP) * SNAP, cz = Math.round(focus.z / SNAP) * SNAP;
     if (this.win && this.win[0] === cx && this.win[1] === cz) return;

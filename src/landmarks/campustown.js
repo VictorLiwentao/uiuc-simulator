@@ -30,6 +30,7 @@
 //    Cane's (red brick, a cream band, the logo mural, a black patio canopy), Potbelly, Forage Kitchen and Legends
 //    (grey stucco with Illini blue pilasters and blue-and-orange striped awnings).
 // Shop and building names are drawn into one sign atlas (channel letters cut out, boards opaque) that lights at night.
+import { drawDoor } from './door-kit.js';
 import { U, fogify } from '../env.js';
 import { sheetTexture } from '../sheet.js';
 
@@ -117,7 +118,7 @@ export function* build(kit) {
     if (f > 0) fq(Mt, o.fcol || '#2b2e31', fr, u0 - f, u1 + f, y0 - f, y1 + f, dep - 0.02);
     fq(Gl, gcol(wk++, o.glass, o.plain), fr, u0, u1, y0, y1, dep - 0.045);   // 2.5 cm over the frame plate (1.5 cm fought from ~150 m)
     if (o.mull) fb(Mt, o.fcol || '#2b2e31', fr, (u0 + u1) / 2 - 0.03, (u0 + u1) / 2 + 0.03, y0, y1, dep - 0.08, dep - 0.035, 'flr');
-    if (o.sill) fb(Sm, o.sill, fr, u0 - 0.06, u1 + 0.06, y0 - 0.1, y0, dep - 0.14, dep, 'ftlr');
+    if (o.sill) fb(Sm, o.sill, fr, u0 - 0.06, u1 + 0.06, y0 - 0.1, y0, dep - 0.14, dep, 'ftblr');
   }
   // a round-headed window (glass rectangle with a half-disc head), with a stone arch band
   function archWin(fr, u0, u1, y0, ys, o = {}) {
@@ -137,20 +138,23 @@ export function* build(kit) {
       const a = u0 + i * w, b = a + w, c = col2 && i % 2 ? col2 : col;
       quad(Sm, c, fr.P(a, y, 0), fr.P(b, y, 0), fr.P(b, y - drop, -out), fr.P(a, y - drop, -out), [fr.n[0], 1, fr.n[2]]);
       fq(Sm, c, fr, a, b, y - drop - 0.32, y - drop, -out);
+      // (the cloth from below and behind, 2 cm in)
+      quad(Sm, c, fr.P(a, y - 0.02, 0), fr.P(b, y - 0.02, 0), fr.P(b, y - drop - 0.02, -out + 0.02), fr.P(a, y - drop - 0.02, -out + 0.02), [-fr.n[0], -1, -fr.n[2]]);
+      quad(Sm, c, fr.P(a, y - drop - 0.32, -out + 0.02), fr.P(b, y - drop - 0.32, -out + 0.02), fr.P(b, y - drop, -out + 0.02), fr.P(a, y - drop, -out + 0.02), [-fr.n[0], 0, -fr.n[2]]);
     }
-    tri(Sm, col, fr.P(u0, y, 0), fr.P(u0, y - drop, -out), fr.P(u0, y - drop - 0.32, -out), [-fr.d[0], 0, -fr.d[2]]);
-    tri(Sm, col, fr.P(u1, y, 0), fr.P(u1, y - drop, -out), fr.P(u1, y - drop - 0.32, -out), fr.d);
+    for (const [u, s] of [[u0, -1], [u1, 1]]) for (const k of [0, 1]) { const w = u - s * k * 0.02; tri(Sm, col, fr.P(w, y, 0), fr.P(w, y - drop, -out), fr.P(w, y - drop - 0.32, -out), [fr.d[0] * s * (1 - 2 * k), 0, fr.d[2] * s * (1 - 2 * k)]); }
   }
   const levels = (y0, n, h) => Array.from({ length: n }, (_, i) => [y0 + i * h, y0 + (i + 1) * h]);
   // a storefront bay: framed glass with a door, transom bar
   function shopfront(fr, u0, u1, y0, y1, dep, o = {}) {
     const fc = o.fcol || '#1d1f22', n = Math.max(1, Math.round((u1 - u0) / (o.step || 2.4))), w = (u1 - u0) / n, tr = Math.min(y1 - 0.5, y0 + (o.tr ?? 2.7));
+    const D = o.door, hw = 0.98, dy = y0 > 0.1 ? 0.02 : y0, inD = (u) => D !== undefined && Math.abs(u - D) < hw + 0.02;   // the door stands on the ground
     fq(Gl, o.glass || '#3a4650', fr, u0, u1, y0 + 0.35, y1, dep);
-    fb(Mt, fc, fr, u0, u1, y0, y0 + 0.35, dep - 0.06, dep, 'ft');
+    for (const [a, b] of D === undefined ? [[u0, u1]] : [[u0, D - hw], [D + hw, u1]]) if (b > a) fb(Mt, fc, fr, a, b, y0, y0 + 0.35, dep - 0.06, dep, 'ft');
     fb(Mt, fc, fr, u0, u1, tr - 0.05, tr + 0.05, dep - 0.08, dep, 'ftb');
     fb(Mt, fc, fr, u0, u1, y1 - 0.12, y1, dep - 0.08, dep, 'fb');
-    for (let i = 0; i <= n; i++) { const u = u0 + i * w; fb(Mt, fc, fr, u - 0.05, u + 0.05, y0, y1, dep - 0.09, dep, i === 0 ? 'fr' : i === n ? 'fl' : 'flr'); }
-    if (o.door !== undefined) { const u = o.door; fb(Mt, fc, fr, u - 0.95, u + 0.95, tr - 0.06, tr + 0.04, dep - 0.1, dep - 0.08, 'f'); fb(Mt, '#9aa0a4', fr, u - 0.55, u + 0.55, 1.0, 1.05, dep - 0.16, dep - 0.1, 'ftb'); }
+    for (let i = 0; i <= n; i++) { const u = u0 + i * w; fb(Mt, fc, fr, u - 0.05, u + 0.05, inD(u) ? tr : y0, y1, dep - 0.09, dep, i === 0 ? 'fr' : i === n ? 'fl' : 'flr'); }
+    if (D !== undefined) drawDoor({ w: 2 * hw, h: tr + 0.05 - dy, y0: dy, pull: 'bar' }, D, dep - 0.03, (role, a, b, ya, yb, d0, d1) => { if (role === 'glass') fq(Gl, o.glass || '#3a4650', fr, a, b, ya, yb, d0); else fb(Mt, role === 'pull' ? '#c6cacc' : fc, fr, a, b, ya, yb, d0, d1, role === 'frame' ? 'flrtb' : d0 === d1 ? 'f' : 'flr'); });
   }
 
   // ---------------------------------------------------------------- the sign atlas
@@ -288,7 +292,7 @@ export function* build(kit) {
           fb(Sm, k % 2 ? C.white : C.offwhite, fr, 0, L, y, y + 0.95, -0.12, 0, 'ftb');
         }
         fb(Sm, C.white, fr, 0, L, PT - 0.3, PT, -0.12, 0, 'ftb');
-        for (let u = 0; u <= L + 0.01; u += L / 5) fb(Sm, C.white, fr, u - 0.4, u + 0.4, 6.0, PT, -0.2, 0, 'flr');
+        for (let u = 0; u <= L + 0.01; u += L / 5) fb(Sm, C.white, fr, u - 0.4, u + 0.4, 6.0, PT, -0.2, 0, 'flrk');
       }
       // the amenity floor: blue-green glass under a white roof edge, set back on the south over the pool deck
       const xs = fp.map(p => p[0]), zs = fp.map(p => p[1]);
@@ -297,12 +301,12 @@ export function* build(kit) {
       slab(Sm, C.white, am, PT, AM);
       for (const e of edges(am)) {
         for (let u = 0.4; u < e.L - 0.4; u += 3.0) fq(Gl, C.tealGl, e.fr, u, Math.min(e.L - 0.4, u + 2.7), PT + 0.3, AM - 0.6, -0.04);
-        fb(Sm, C.white, e.fr, -0.2, e.L + 0.2, AM - 0.6, AM, -0.25, 0, 'ftb');
+        fb(Sm, C.white, e.fr, -0.2, e.L + 0.2, AM - 0.6, AM, -0.25, 0, 'ftblr');
       }
       // pool deck: paving, two pools, railings, cabanas
       slab(Sm, '#c2bcb0', [[X0 + 0.3, Z1 - 15], [X1 - 0.3, Z1 - 15], [X1 - 0.3, Z1 - 0.3], [X0 + 0.3, Z1 - 0.3]], PT, PT + 0.15);
       for (const [cx, w] of [[-604, 9], [-618, 6]]) { box(Sm, '#3aa7c9', cx - w / 2, cx + w / 2, PT + 0.1, PT + 0.2, -279, -273); box(Sm, '#e7e3da', cx - w / 2 - 0.4, cx + w / 2 + 0.4, PT + 0.1, PT + 0.18, -279.4, -278.9); }
-      for (const e of facing(edges(fp), 0, 1)) { fq(Gl, '#7f9aa6', e.fr, 0.3, e.L - 0.3, PT, PT + 1.1, -0.02); fb(Mt, C.mull, e.fr, 0.3, e.L - 0.3, PT + 1.05, PT + 1.12, -0.06, 0.02, 'ftb'); }
+      for (const e of facing(edges(fp), 0, 1)) { fb(Gl, '#7f9aa6', e.fr, 0.3, e.L - 0.3, PT, PT + 1.1, -0.02, 0.01, 'fk'); fb(Mt, C.mull, e.fr, 0.3, e.L - 0.3, PT + 1.05, PT + 1.12, -0.06, 0.05, 'ftbk'); }
 
       // ---- tower A (east, tallest): egg-crate frame of recessed balconies on the south; white panels, dark ribbon windows and a blue glass corner elsewhere
       const TA = 82, ax0 = X0 + 19.6, ax1 = X1 - 0.6, az0 = Z0 + 0.6, az1 = Z0 + 23.5, nA = 19, hA = (TA - 1.6 - AM) / nA;
@@ -362,8 +366,8 @@ export function* build(kit) {
           if (e.nz > 0.9 || e.nx < -0.9) {                     // balconies: slab, glass railing, a white edge
             const u0 = e.nz > 0.9 ? 0.4 : 3.5, u1 = e.nz > 0.9 ? L - 0.4 : L - 3.5, out = 1.9;
             fb(Sm, C.white, fr, u0, u1, y - 0.1, y + 0.18, -out, 0, 'ftblr');
-            fq(Sm, '#a9bcc6', fr, u0 + 0.05, u1 - 0.05, y + 0.18, y + 1.15, -out + 0.05);
-            fb(Mt, '#d3d6d7', fr, u0, u1, y + 1.12, y + 1.18, -out + 0.02, -out + 0.12, 'ft');
+            fb(Sm, '#a9bcc6', fr, u0 + 0.05, u1 - 0.05, y + 0.18, y + 1.15, -out + 0.05, -out + 0.08, 'fk');
+            fb(Mt, '#d3d6d7', fr, u0, u1, y + 1.12, y + 1.18, -out + 0.02, -out + 0.12, 'ftbk');
           }
         }
         for (let i = 0; i <= panes; i++) fb(Mt, '#c5ccd1', fr, 0.6 + i * pw - 0.17, 0.6 + i * pw + 0.17, AM, TB - 1.4, -0.1, 0, 'flr');
@@ -390,7 +394,7 @@ export function* build(kit) {
       // parking levels in a barcode of dark grey and blue panels
       const BAR = ['#2f353c', '#3d4651', '#46505b', '#27394f', '#33475f', '#4a5662'];
       for (const e of edges(fp)) {
-        const { fr, L } = e, green = e.nz > 0.9, fourth = e.nx > 0.9;
+        const { fr, L } = e, green = e.nz > 0.9 && L > 20, fourth = e.nx > 0.9 && L > 20;   // (not the notch at the back)
         if (green || fourth) {
           for (let u = 0.4; u < L - 0.4; u += 7.6) shopfront(fr, u + 0.4, Math.min(L - 0.4, u + 7.2), 0, 5.4, 1.4, { door: u + 3.8, step: 1.8 });
           for (let u = 0; u <= L + 0.01; u += 7.6) fb(Sm, '#b9b5ad', fr, Math.min(L - 0.4, Math.max(0, u - 0.4)), Math.min(L, Math.max(0.4, u + 0.4)), 0, 5.6, -0.05, 1.4, 'flr');
@@ -402,11 +406,11 @@ export function* build(kit) {
         // fitness box: Green from the corner 27 m west, Fourth 22 m north
         const box0 = green ? L - 27 : fourth ? 0 : -1, box1 = green ? L : fourth ? 22 : -1;
         if (box0 >= 0) {
-          fb(Mt, '#2b3036', fr, box0, box1, 6.2, 12.9, -0.6, 0, 'b');
+          fb(Mt, '#2b3036', fr, box0, box1, 6.2, 12.9, -0.6, 0, 'fblr');
           for (const [y0, y1] of [[6.4, 9.4], [9.7, 12.7]]) for (let u = box0 + 0.1; u < box1 - 0.2; u += 2.6) fq(Gl, gcol(wk++, '#40586a'), fr, u, Math.min(box1 - 0.1, u + 2.3), y0, y1, -0.62);
           for (let u = box0; u <= box1 + 0.01; u += 1.3) fb(Mt, '#23272c', fr, u - 0.04, u + 0.04, 6.2, 12.9, -0.72, -0.6, 'flr');
-          for (const y of [6.2, 9.55, 12.9]) fb(Mt, '#23272c', fr, box0, box1, y - 0.15, y + 0.15, -0.75, -0.6, 'ftb');
-          fb(Sm, '#9aa1a8', fr, box0, box1, 12.9, 13.6, -0.75, 0, 'ftb');
+          for (const y of [6.2, 9.55, 12.9]) fb(Mt, '#23272c', fr, box0, box1, y - 0.15, y + 0.15, -0.75, -0.6, 'ftblr');
+          fb(Sm, '#9aa1a8', fr, box0, box1, 12.9, 13.6, -0.75, 0, 'ftblr');
         }
         // barcode panels over the rest of the podium
         const y0 = 6.2, segs = [];
@@ -453,7 +457,7 @@ export function* build(kit) {
       slab(Sm, '#bfb9ad', [[X0 + 0.3, Z0 + 0.3], [tx0, Z0 + 0.3], [tx0, Z1 - 0.3], [X0 + 0.3, Z1 - 0.3]], PT, PT + 0.15);
       box(Sm, '#4bb3c8', X0 + 5, X0 + 9, PT + 0.15, PT + 0.6, Z0 + 12, Z0 + 15.5);
       for (let i = 0; i < 5; i++) box(Sm, '#7c8a52', X0 + 2 + i * 2.4, X0 + 3.6 + i * 2.4, PT + 0.15, PT + 0.75, Z1 - 3, Z1 - 1.5);
-      for (const e of edges([[X0 + 0.15, Z0 + 0.15], [tx0, Z0 + 0.15], [tx0, Z1 - 0.15], [X0 + 0.15, Z1 - 0.15]])) if (e.nx < 0.9) { fq(Gl, '#7f98a3', e.fr, 0, e.L, PT, PT + 1.1, 0); fb(Mt, C.mull, e.fr, 0, e.L, PT + 1.08, PT + 1.14, -0.04, 0.04, 'ft'); }
+      for (const e of edges([[X0 + 0.15, Z0 + 0.15], [tx0, Z0 + 0.15], [tx0, Z1 - 0.15], [X0 + 0.15, Z1 - 0.15]])) if (e.nx < 0.9) { fb(Gl, '#7f98a3', e.fr, 0, e.L, PT, PT + 1.1, 0, 0.03, 'fk'); fb(Mt, C.mull, e.fr, 0, e.L, PT + 1.08, PT + 1.14, -0.04, 0.07, 'ftbk'); }
     }
   }
   yield;
@@ -583,7 +587,7 @@ export function* build(kit) {
       // roofs, the pool deck, the mural penthouse, mechanical units
       parapet(Mt, '#2f3237', west, TOP, 1.1, 0.25); slab(Sm, C.roof, west, TOP - 0.1, TOP + 0.05);
       slab(Sm, '#c8c2b6', east, LOW, LOW + 0.15);
-      for (const e of edges(east)) if (e.nx > -0.9) { fq(Gl, '#7d97a3', e.fr, 0, e.L, LOW + 0.15, LOW + 1.25, -0.02); fb(Mt, '#222', e.fr, 0, e.L, LOW + 1.22, LOW + 1.3, -0.06, 0.02, 'ft'); }
+      for (const e of edges(east)) if (e.nx > -0.9) { fb(Gl, '#7d97a3', e.fr, 0, e.L, LOW + 0.15, LOW + 1.25, -0.02, 0.01, 'fk'); fb(Mt, '#222', e.fr, 0, e.L, LOW + 1.22, LOW + 1.3, -0.06, 0.05, 'ftbk'); }
       box(Sm, '#3cb0d4', split + 3, split + 9, LOW + 0.1, LOW + 0.24, -268, -258);
       box(Sm, '#e48a2e', split + 2.6, split + 9.4, LOW + 0.12, LOW + 0.2, -268.4, -268);
       box(Sm, '#3cb0d4', split + 4, split + 8, LOW + 0.1, LOW + 0.26, -255, -251.5);
@@ -610,12 +614,12 @@ export function* build(kit) {
         const { fr, L } = e, green = e.nz > 0.9, west = e.nx < -0.9, east = e.nx > 0.9;
         if (L < 5) continue;
         const pav = Math.min(5.2, L * 0.2), py0 = green ? G : 0;   // end pavilions, a little proud
-        if (green || west || L > 20) { fb(Bk, BR, fr, 0, pav, py0, TW, -0.3, 0, 'flrtb'); fb(Bk, BR, fr, L - pav, L, py0, TW, -0.3, 0, 'flrtb'); }
+        if (green || west || L > 20) { fb(Bk, BR, fr, 0, pav, py0, TW, -0.3, 0, 'flrtbk'); fb(Bk, BR, fr, L - pav, L, py0, TW, -0.3, 0, 'flrtbk'); }
         if (green) for (const u of [pav / 2, L - pav / 2]) { fb(Bk, BR, fr, u - pav / 2, u - 1.4, 0, G, -0.3, 0, 'flr'); fb(Bk, BR, fr, u + 1.4, u + pav / 2, 0, G, -0.3, 0, 'flr'); }
         // ground floor
-        fb(Sm, CR, fr, -0.05, L + 0.05, 0, 0.6, -0.35, 0, 'ftlr');
+        const nb = 4, bw = (L - 2 * pav) / nb;
+        { let a = -0.05; for (const d of green ? [pav / 2, ...[0, 1, 2, 3].map(i => pav + (i + 0.5) * bw), L - pav / 2, L + 1.1] : [L + 1.1]) { fb(Sm, CR, fr, a, d - 1.05, 0, 0.6, -0.35, 0, 'ftlr'); a = d + 1.05; } }   // the stone base stops at the shop doors
         if (green) {
-          const nb = 4, bw = (L - 2 * pav) / nb;
           for (let i = 0; i < nb; i++) { const a = pav + i * bw + 0.4, b = pav + (i + 1) * bw - 0.4; shopfront(fr, a, b, 0.6, G - 0.4, 0.2, { door: (a + b) / 2, step: 1.4, tr: 2.2 }); awning(fr, a - 0.1, b + 0.1, G - 0.15, 0.7, 1.2, '#1d1e20'); }
           for (let i = 0; i <= nb; i++) fb(Bk, BR, fr, pav + i * bw - 0.4, pav + i * bw + 0.4, 0.6, G, -0.15, 0, 'flr');
           sign(fr, pav + bw * 2 + 0.6, pav + bw * 3 - 0.6, G - 1.15, G - 0.7, -1.23, 'caffebene');
@@ -708,11 +712,11 @@ export function* build(kit) {
           fb(Sm, '#e2d8c3', fr, c - bayw / 2 - 0.2, c + bayw / 2 + 0.2, TOP - 0.1, TOP + 0.6, -1.2, 0, 'ftblr');
         }
         fb(Sm, '#e2d8c3', fr, -0.2, L + 0.2, TOP, TOP + 0.5, -0.5, 0, 'ftb');
-        fb(Sm, BEI, fr, -0.1, L + 0.1, TOP + 0.5, PAR, -0.1, 0, 'ft');
+        fb(Sm, BEI, fr, -0.1, L + 0.1, TOP + 0.5, PAR, -0.1, 0, 'ftk');
         fb(Sm, '#e2d8c3', fr, -0.2, L + 0.2, PAR - 0.15, PAR, -0.25, 0, 'ftb');
       }
       // the glass corner box on the third floor over the apartments' door
-      { const e = facing(edges(tw), 0, 1)[0]; if (e) { const fr = e.fr, L = e.L; fb(Mt, '#25282b', fr, L - 6.5, L - 0.2, P2 + 0.8, P2 + 4.2, -1.6, 0, 'ftlr'); for (let u = L - 6.3; u < L - 0.5; u += 1.45) fq(Gl, gcol(wk++, '#2f3e48'), fr, u, u + 1.3, P2 + 1.0, P2 + 4.0, -1.63); } }
+      { const e = facing(edges(tw), 0, 1)[0]; if (e) { const fr = e.fr, L = e.L; fb(Mt, '#25282b', fr, L - 6.5, L - 0.2, P2 + 0.8, P2 + 4.2, -1.6, 0, 'ftblr'); for (let u = L - 6.3; u < L - 0.5; u += 1.45) fq(Gl, gcol(wk++, '#2f3e48'), fr, u, u + 1.3, P2 + 1.0, P2 + 4.0, -1.63); } }
       slab(Sm, C.roof, tw, TOP + 0.5, TOP + 0.6);
       const cx = fp.reduce((a, p) => a + p[0], 0) / fp.length, cz = fp.reduce((a, p) => a + p[1], 0) / fp.length;
       roofUnits(cx, cz, TOP + 0.6, [[0, 0, 8, 8, 2.8, '#cfcbc3'], [12, -10, 3, 3, 1.4], [-14, 8, 3, 3, 1.4], [14, 12, 2, 2, 1.1]]);
@@ -820,7 +824,7 @@ export function* build(kit) {
       for (const e of edges(fp)) {
         const { fr, L } = e, wright = e.nx > 0.9;
         if (L < 2.5) continue;
-        fb(Sm, LS, fr, -0.05, L + 0.05, 0, 0.7, -0.12, 0, 'ftlr');
+        for (const [a, b] of wright ? [[-0.05, L * 0.3 - 1.05], [L * 0.3 + 1.05, L + 0.05]] : [[-0.05, L + 0.05]]) fb(Sm, LS, fr, a, b, 0, 0.7, -0.12, 0, 'ftlr');   // (open at the Wright Street door)
         fb(Sm, LS, fr, -0.05, L + 0.05, G - 0.2, G + 0.15, -0.18, 0, 'ftb');
         fb(Sm, LS, fr, -0.2, L + 0.2, EV - 0.9, EV - 0.5, -0.25, 0, 'ftb');
         fb(Sm, '#4f5a55', fr, -0.3, L + 0.3, EV - 0.5, EV, -0.45, 0, 'ftb');

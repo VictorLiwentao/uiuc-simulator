@@ -61,9 +61,8 @@ function igb(F, P) {
     const x0 = -29.1, x1 = 12.6, z0 = 30.6, z1 = 51.8;
     // west end (toward the Morrow Plots): brick piers framing a three-storey window bay over a buff ground floor
     const fr = F.frame(x0, z0, -1, 0), L = z1 - z0, uc = L / 2;
-    F.fq(PC, fr, 0, L, 0, 4.4); F.fbox(PCd, fr, 0, L, 4.25, 4.6, -0.12, 0.02);
-    for (const du of [-6.2, 6.2]) { F.fq(F.GL, fr, uc + du - 1.4, uc + du + 1.4, 0.6, 3.9, 0.15); }
-    F.fq(F.GL, fr, uc - 3.4, uc + 3.4, 0.4, 4.1, 0.15); F.fbox(DK, fr, uc - 1.4, uc + 1.4, 0, 2.6, 0.02, 0.16);
+    F.wall(PC, fr, 0, L, 0, 4.4, [-6.2, 6.2].map((du) => ({ u: uc + du, w: 2.8, y0: 0.6, y1: 3.9 })).concat({ u: uc, w: 6.8, y0: 0, y1: 4.1, noGlass: true })); F.fbox(PCd, fr, 0, L, 4.25, 4.6, -0.12, 0.02);
+    F.door(fr, uc, 0.2, { w: 6.8, h: 4.1, leaf: 2.3, frameP: MUL, pull: 'bar' });
     const holes = [{ u: uc, w: 5.8, y0: 4.6, y1: E1 - 1.1, noGlass: false, D: 0.35 }];
     for (const du of [-6.2, 6.2]) for (const [y0, y1] of ROWS.slice(1)) F.win(holes, fr, uc + du, y0, y1, 1.6, { ...winO, lintel: { p: PC, h: 0.3 } });
     F.wall(BR, fr, 0, L, 4.4, E1, holes);
@@ -93,8 +92,10 @@ function igb(F, P) {
   // ---- the atrium: x -9.2, z -20..30.6, and the main block behind it (flat roofs)
   {
     const fr = F.frame(-9.2, -20.0, -1, 0), L = 50.6;
-    F.fq(PC, fr, 0, L, 0, 0.5);
-    F.fq(F.GL, fr, 0, L, 0.5, 4.1, 1.6);                                  // recessed ground floor
+    F.fq(F.GL, fr, 0, L, 0.5, 4.1, 1.6);                                  // recessed ground floor, over a low wall
+    const bays = [L / 2 - 2.3, L / 2 + 2.3]; let u0 = 0;                  // but for the doors, in the two bays under the canopy
+    for (const u of [...bays, L + 1.9]) { F.fq(PC, fr, u0, u - 1.9, 0, 0.5); F.hq(PC, fr, u0, u - 1.9, 0.5, 0, 1.6, 1); u0 = u + 1.9; }
+    for (const u of bays) { F.door(fr, u, 1.54, { w: 3.8, h: 2.9, leaf: 2.3, frameP: MUL, pull: 'bar' }); F.hq(PCd, fr, u - 1.9, u + 1.9, 0.03, 0, 1.6, 1); }
     for (let u = 2.3; u < L; u += 4.6) F.fbox(PC, fr, u - 0.4, u + 0.4, 0, 4.3, -0.05, 1.6);
     F.hq(PCd, fr, 0, L, 4.1, -0.05, 1.6, -1);
     F.fbox(PC, fr, 0, L, 4.1, 4.6, -0.12, 0.3);
@@ -140,21 +141,21 @@ function* bevier(F, P) {
   const FL = 3.45, G = 4.2, Y5 = G + 4 * FL, Y6 = Y5 + 3.1, YP = Y6 + 2.4;
   const rows = []; for (let i = 0; i < 4; i++) rows.push({ y0: G + i * FL + 0.95, y1: G + i * FL + 2.75, w: 1.3, o: { trim: ST, frameP: WT, sill: true, sillH: 0.08, sashOpt: { cols: 1, rows: 2 } } });
   const grow = [{ y0: 1.1, y1: 3.4, w: 2.4, o: { frameP: WT, sill: false, sashOpt: { cols: 3, rows: 2 } } }];
-  const ring = F.fp('w137918159');
+  const ring = F.fp('w137918159'), wr = F.wind(ring);
   yield* F.ringWallsSteps(ring, (fr, i, a, b) => {
     const L = fr.L;
+    // the set-back sixth floor: a continuous ribbon of windows
+    const s = 1.3, [e0, e1] = F.setback(wr, i, s), M = L - e1;
+    if (M > e0) F.fq(F.GL, fr, e0, M, Y5 + 0.15, Y6 - 0.3, s + 0.1);
+    for (let u = e0 + 0.05; u < M; u += 1.2) F.fbox(MUL, fr, u - 0.05, u + 0.05, Y5 + 0.15, Y6 - 0.3, s - 0.02, s + 0.1);
+    if (M > e0) F.fbox(MUL, fr, e0, M, Y5 + 0.9, Y5 + 0.98, s - 0.02, s + 0.1);
+    if (M > e0) F.fbox(WT, fr, e0 - 0.15 * Math.sign(e0), M + 0.15 * Math.sign(e1), Y6 - 0.3, Y6, s - 0.15, s + 0.1);
     if (L < 3) { F.wall(BR, fr, 0, L, 0, Y5); return; }
     const east = a[0] > 19 && b[0] > 19;
-    F.punch(BR, fr, 0, L, G, Y5, { bay: 3.05, rows, margin: 0.6, skipBay: east ? (k, u) => Math.abs(u - (L / 2)) < 2.2 : null });
-    F.punch(ST, fr, 0, L, 0, G, { bay: 3.05 * 2, rows: grow, margin: 0.6 });
+    F.punch(BR, fr, 0, L, G, Y5, { bay: 3.05, rows, margin: 0.6, skipBay: east ? (k, u) => Math.abs(fr.P(u, 0)[2]) < 3.1 : null });
+    F.punch(ST, fr, 0, L, 0, G, { bay: 3.05 * 2, rows: grow, margin: 0.6, skipBay: east ? (k, u) => Math.abs(fr.P(u, 0)[2]) < 4.2 : null });
     F.fbox(STd, fr, -0.02, L + 0.02, G - 0.2, G + 0.12, -0.1, 0.02);
     F.fbox(ST, fr, -0.04, L + 0.04, Y5 - 0.15, Y5 + 0.15, -0.12, 0.02);
-    // the set-back sixth floor: a continuous ribbon of windows
-    const s = 1.3;
-    F.fq(F.GL, fr, 0, L, Y5 + 0.15, Y6 - 0.3, s + 0.1);
-    for (let u = 0.6; u < L; u += 1.2) F.fbox(MUL, fr, u - 0.05, u + 0.05, Y5 + 0.15, Y6 - 0.3, s - 0.02, s + 0.1);
-    F.fbox(MUL, fr, 0, L, Y5 + 0.9, Y5 + 0.98, s - 0.02, s + 0.1);
-    F.fbox(WT, fr, 0, L, Y6 - 0.3, Y6, s - 0.15, s + 0.1);
   });
   yield;
   // roof terrace at the setback, the sixth floor's roof, and the brick parapet block over the middle of the long bar
@@ -167,15 +168,16 @@ function* bevier(F, P) {
   // Goodwin Avenue entrance (east, middle): slim canopy on square posts, pierced-block grille panel above
   {
     const fr = F.frame(19.31, 0, 1, 0), uc = 0;
-    F.fbox(DK, fr, uc - 2.4, uc + 2.4, 0, 3.0, -0.02, 0.3);
-    F.fq(F.GL, fr, uc - 2.3, uc + 2.3, 0.05, 2.9, -0.04);
-    for (const du of [-1.15, 0, 1.15]) F.fbox(MUL, fr, uc + du - 0.04, uc + du + 0.04, 0, 2.9, -0.08, -0.02);
+    F.fbox(DK, fr, uc - 2.5, uc + 2.5, 0, 3.2, -0.1, 0.3);
+    F.door(fr, uc, -0.11, { w: 4.8, h: 2.65, y0: 0.45, leaf: 2.2, frameP: MUL, pullP: DK, pull: 'bar' });
     F.fbox(WT, fr, uc - 4.2, uc + 4.2, 3.3, 3.55, -4.0, 0.02);
     for (const du of [-3.8, -1.3, 1.3, 3.8]) F.fbox(WT, fr, uc + du - 0.14, uc + du + 0.14, 0, 3.3, -3.8, -3.5);
     F.fbox(ST, fr, uc - 2.3, uc + 2.3, G + 0.3, G + 2 * FL - 0.2, -0.08, 0.02);
     for (let y = G + 0.5; y < G + 2 * FL - 0.4; y += 0.48) for (let u = uc - 2.05; u < uc + 2.1; u += 0.48) F.fq(DK, fr, u - 0.15, u + 0.15, y, y + 0.3, -0.1);
     for (let i = 0; i < 3; i++) F.fbox(ST, fr, uc - 3.2 - i * 0.3, uc + 3.2 + i * 0.3, 0, 0.45 - i * 0.15, -4.2 - i * 0.35, -0.01);
-    F.fbox(DK, fr, uc + 6.2, uc + 7.7, 0.3, 1.1, -3.6, -3.5);                          // the black lawn sign
+    // the black lawn sign
+    F.fbox(DK, fr, uc + 5.9, uc + 8.0, 0.35, 1.15, -3.6, -3.5); for (const u of [6.1, 7.8]) F.fbox(DK, fr, uc + u - 0.05, uc + u + 0.05, -0.1, 0.35, -3.59, -3.51);
+    F.letters(WT, fr, 'BEVIER HALL', uc + 6.95, 0.65, 0.2, 0.17, -3.61, 0.16);
   }
   for (let z = -46; z <= 46; z += 10) if (Math.abs(z) > 8) F.tree(27, 0, z, 9, z % 20 ? 'maple' : 'oak');
   for (let z = -45; z < 46; z += 2.0) if (Math.abs(z) > 5) F.shrub(20.4, 0, z, 0.9, 1.3, [0.85, 0.95, 0.85]);
@@ -211,10 +213,9 @@ function freer(F, P) {
     F.wall(BR, fr, 0, L, 0, E, holes);
     F.fbox(LS, fr, -0.05, L + 0.05, 0, 0.9, -0.08, 0.02);
     F.fbox(LS, fr, -0.05, L + 0.05, E - 0.45, E, -0.3, 0.02);
-    F.fbox(LS, fr, uc - 1.75, uc + 1.75, 0, 4.4, -0.35, 0.02);
-    F.fbox(DK, fr, uc - 1.0, uc + 1.0, 0.6, 3.4, -0.36, -0.2);
-    F.fq(F.GL, fr, uc - 0.85, uc + 0.85, 1.6, 3.2, -0.37);
-    for (const du of [-0.45, 0, 0.45]) F.fq(WT, fr, uc + du - 0.03, uc + du + 0.03, 0.6, 3.4, -0.38);
+    for (const s of [-1, 1]) F.fbox(LS, fr, uc + s * 1.375 - 0.375, uc + s * 1.375 + 0.375, 0, 4.4, -0.35, 0.02);
+    F.fbox(LS, fr, uc - 1.0, uc + 1.0, 3.4, 4.4, -0.35, 0.02); F.fbox(LS, fr, uc - 1.0, uc + 1.0, 0, 0.6, -0.35, 0.1);
+    F.door(fr, uc, 0.05, { w: 2.0, h: 2.8, y0: 0.6, wood: true, frameP: WT, pullP: DK });
     F.fbox(LS, fr, uc - 1.95, uc + 1.95, 4.4, 4.75, -0.45, 0.02);
     F.fbox(LS, fr, uc - 1.2, uc + 1.2, 4.75, 5.15, -0.3, 0.02);                       // carved panel under the window
     F.fbox(P('stone', '#c4b89e'), fr, uc - 0.9, uc + 0.9, 4.8, 5.1, -0.33, -0.28);
@@ -304,6 +305,7 @@ function* madigan(F, P) {
     const holes = [];
     for (const du of [-6.9, -3.45, 0, 3.45, 6.9]) F.win(holes, fr, uc + du, 8.9, 12.3, 2.4, { trim: LS, frameP: WT, sill: false, sashOpt: { cols: 3, rows: 3, meet: false } });
     F.wall(BR, fr, 0, L, 7.6, E, holes);
+    F.wall(BR, fr, 0, uc - 7.9, 0, 7.6); F.wall(BR, fr, uc + 7.9, L, 0, 7.6);   // beside the glass bay, down to the ground
     F.fbox(LS, fr, -0.05, L + 0.05, E - 0.5, E, -0.25, 0.02);
     F.fbox(LS, fr, -0.05, L + 0.05, 12.6, 12.9, -0.08, 0.02);
     // pediment: brick tympanum, limestone raking cornices, oculus
@@ -331,7 +333,9 @@ function* madigan(F, P) {
     for (let i = 0; i < segs; i++) { const [ax, az] = pt(i / segs, R + 0.6), [bx, bz] = pt((i + 1) / segs, R + 0.6); F.beam(RL, [ax, 8.6, az], [bx, 8.6, bz], 0.06, 0.06); for (let t = 0; t < 1; t += 0.2) F.cyl(RL, 0.018, 0.018, 1.0, ax + (bx - ax) * t, 7.6, az + (bz - az) * t, 4); }
     for (const sx of [-1, 1]) F.box(BR, sx * 9.4 - 0.8, sx * 9.4 + 0.8, 7.6, 8.8, z0 - 1.0, z0);
     // the doors in the middle of the bay, steps, planters with spheres
-    F.boxr(DK, 0, pt(0.5)[1] - 0.05, 2.6, 0.12, 0, 2.8, 0);
+    const fd = F.frame(1.22, pt(0.5)[1] - 0.12, 0, -1);
+    F.door(fd, 1.22, 0, { w: 2.44, h: 2.7, y0: 0.45, leaf: 2.25, frameP: DK, pull: 'bar' }); F.fbox(DK, fd, 0, 2.44, 3.15, 3.25, -0.06, 0.2);
+    F.box(LS, -9, 9, 0, 0.45, pt(0.5)[1] - 0.6, pt(0.5)[1] + 0.05);
     for (let i = 0; i < 3; i++) F.box(LS, -9 - i * 0.4, 9 + i * 0.4, 0, 0.45 - i * 0.15, pt(0.5)[1] - 1.4 - i * 0.4, pt(0.5)[1] - 0.6 - i * 0.4);
     for (const x of [-16, 16]) { F.box(LS, x - 0.6, x + 0.6, 0, 1.3, -14.5, -13.3); F.sphere(LS, 0.45, x, 1.75, -13.9); }
   }
@@ -346,15 +350,17 @@ function turner(F, P) {
   const SX0 = -16, SX1 = 24.3, SZ0 = -12.8, SZ1 = 30.2;      // the slab
   const G = 4.6, TOP = 22.6, PH = 26.2;
   // podium: brick ground floor recessed behind a buff concrete fascia, round the slab on the west and south
-  const pod = F.fp('w137480094');
-  F.ringWalls(pod, (fr) => {
-    const L = fr.L;
+  const pod = F.fp('w137480094'), pr = F.wind(pod);
+  F.ringWalls(pod, (fr, i) => {
+    const L = fr.L, [e0, e1] = F.setback(pr, i, 1.5);
     F.fbox(CN, fr, 0, L, G - 1.1, G + 0.03, -0.05, 0.6);   // a lip 3 cm over the membrane (level with it, they fought)
     const n = Math.max(1, Math.round(L / 6));
     for (let k = 0; k < n; k++) {
-      const u0 = L * k / n + 0.2, u1 = L * (k + 1) / n - 0.2;
+      const u0 = k ? L * k / n + 0.2 : e0 > 0 ? e0 : e0 + 0.02, u1 = k < n - 1 ? L * (k + 1) / n - 0.2 : L - e1;
+      if (u1 - u0 < 0.3) continue;
       if (k % 2) F.fbox(BR, fr, u0, u1, 0, G - 1.1, 1.2, 1.6); else { F.fq(F.GL, fr, u0, u1, 0, G - 1.1, 1.5); F.fbox(MUL, fr, (u0 + u1) / 2 - 0.04, (u0 + u1) / 2 + 0.04, 0, G - 1.1, 1.4, 1.5); }
-      F.fbox(CNd, fr, L * k / n - 0.25, L * k / n + 0.25, 0, G - 1.1, 0.9, 1.4);
+      const uc = k || e0 <= 0 ? L * k / n : 1.15;
+      F.fbox(CNd, fr, uc - 0.25, uc + 0.25, 0, G - 1.1, 0.9, 1.4);
     }
     F.hq(CNd, fr, 0, L, G - 1.1, 0, 1.6, -1);
   });
@@ -397,8 +403,9 @@ function turner(F, P) {
     const fr = F.frame(-26.1, 2, -1, 0), uc = 6;
     F.fbox(MUL, fr, uc - 3.2, uc + 3.2, 0, 6.2, -3.2, 1.0);
     F.fq(F.GL, fr, uc - 3.1, uc + 3.1, 0.02, 6.1, -3.22);
-    for (const du of [-2.1, -1.0, 0, 1.0, 2.1]) F.fbox(WT, fr, uc + du - 0.04, uc + du + 0.04, 0, 6.1, -3.3, -3.18);
-    F.fbox(WT, fr, uc - 3.2, uc + 3.2, 2.6, 2.7, -3.3, -3.18);
+    for (const du of [-2.1, -1.0, 0, 1.0, 2.1]) F.fbox(WT, fr, uc + du - 0.04, uc + du + 0.04, du ? 0 : 3.05, 6.1, -3.3, -3.18);
+    F.fbox(WT, fr, uc - 3.2, uc + 3.2, 2.95, 3.05, -3.3, -3.18);
+    F.door(fr, uc, -3.23, { w: 1.92, h: 2.35, y0: 0.6, leaf: 2.25, frameP: WT, pullP: DK, pull: 'bar' });
     F.quad(WT, fr.P(uc - 4.0, 6.2, -4.6), fr.P(uc + 4.0, 6.2, -4.6), fr.P(uc + 4.0, 7.3, 1.5), fr.P(uc - 4.0, 7.3, 1.5), [0, 1, 0]);
     F.quad(WT, fr.P(uc - 4.0, 6.2, -4.6), fr.P(uc - 4.0, 7.3, 1.5), fr.P(uc + 4.0, 7.3, 1.5), fr.P(uc + 4.0, 6.2, -4.6), [0, -1, 0]);
     F.fbox(WT, fr, uc - 4.0, uc + 4.0, 5.95, 6.25, -4.7, -4.4);

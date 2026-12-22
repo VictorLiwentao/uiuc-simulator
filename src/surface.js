@@ -67,13 +67,23 @@ export class Surface {
     for (let i = 0, j = 0; j < land.length; i += 4, j++) land[j] = px[i + 1] > px[i] + 8 && px[i + 1] > px[i + 2] + 8 ? 1 : 0;
     this.land = land; this.N = N; cv.width = cv.height = 1;
     const [x0, z0, x1, z1] = W.bounds.map(v => v / 10); this.b = [x0, z0, x1 - x0, z1 - z0];
-    this.T = game.terrain || null;
+    this.T = game.terrain || null; this.footing = null;   // (main.js)
   }
-  // How far the drawn ground sits above the flat gameplay plane at (x, z). Gameplay is flat, but road and path
-  // ribbons float a few cm up (ground.js ROAD_LIFT), kerbs and bridge decks more, and on real terrain the ground grid's
-  // triangles fold between their samples, so the lawn sits a few cm above or below the bilinear height that props
-  // (and the player) are warped by.
+  // How far the drawn ground sits above the flat gameplay plane at (x, z). Around the player footing.js has it from the
+  // picture itself, paving and all; further off, and until its first look, it is worked out: road and path ribbons float
+  // a few cm up (ground.js ROAD_LIFT), kerbs and bridge decks more, and on real terrain the ground grid's triangles fold
+  // between their samples, so the lawn sits a few cm above or below the bilinear height that props (and the player) are
+  // warped by.
   height(x, z) {
+    const f = this.footing ? this.footing.at(x, z) : NaN;
+    return f === f ? f : this.guess(x, z);
+  }
+  // ... for a body walking along (fx, fz): both feet's ground, and a ramp up and down a step (footing.js)
+  stand(x, z, fx, fz) {
+    const f = this.footing ? this.footing.walk(x, z, fx, fz) : NaN;
+    return f === f ? f : this.guess(x, z);
+  }
+  guess(x, z) {
     const T = this.T, g = T && T.k ? (gridH(T, x, z) - T.height(x, z)) * T.k : 0;
     let h = g;
     const r = this.road(x, z, 0.2);

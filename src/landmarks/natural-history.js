@@ -8,6 +8,7 @@
 // with paired or triple windows, and tall brick chimneys with stone caps. The Mathews Avenue entrance bay has a
 // limestone ground storey with a deep round-arched portal, and a limestone parapet gable with copings, corner
 // pinnacles, the carved crest and the words NATURAL HISTORY. The court is roofed over with a glass ridge.
+import { drawDoor } from './door-kit.js';
 export const meta = { name: 'Natural History Building', osm: ['w137475347'] };
 
 export function build(kit) {
@@ -180,7 +181,11 @@ export function build(kit) {
     const dPrev = [a[0] - pd[0], a[1] - pd[1]], dNext = [nx[0] - b[0], nx[1] - b[1]];
     faces.push({ fr: frame(b[0], b[1], n[0], n[1]), L, outerB: d[0] * dNext[1] - d[1] * dNext[0] > 0, outerA: dPrev[0] * d[1] - dPrev[1] * d[0] > 0 });
   }
-  const basement = (fr, u, w = 0.85) => flat(Gl, fr, [[u - w / 2, 0.62], [u + w / 2, 0.62], [u + w / 2, 1.36], [u - w / 2, 1.36]], -0.135);
+  const basement = (fr, u, w = 0.85) => {               // two lights in a white frame
+    const a = u - w / 2, b = u + w / 2, t = 0.06, d = -0.15;
+    flat(Gl, fr, [[a, 0.62], [b, 0.62], [b, 1.36], [a, 1.36]], -0.135);
+    fq(Tr, fr, a, a + t, 0.62, 1.36, d); fq(Tr, fr, b - t, b, 0.62, 1.36, d); fq(Tr, fr, a + t, b - t, 0.62, 0.62 + t, d); fq(Tr, fr, a + t, b - t, 1.36 - t, 1.36, d); fq(Tr, fr, u - 0.025, u + 0.025, 0.62 + t, 1.36 - t, d);
+  };
   function bay(fr, holes, t, u) {
     if (t === 's') { rectWin(fr, holes, u, ...W1, 1.1); archWin(fr, holes, u, ...W2, 1.1); basement(fr, u); }
     else if (t === 'p') for (const k of [-1, 1]) { rectWin(fr, holes, u + k * 0.78, ...W1, 1.05); archWin(fr, holes, u + k * 0.78, ...W2, 1.05); basement(fr, u + k * 0.78, 0.8); }
@@ -282,8 +287,7 @@ export function build(kit) {
     // deep round-arched portal
     const door = { u: uc, w: 2.4, y0: 0.45, y1: 3.9, arch: true, D: 0.65 }; holesL.push(door);
     fq(Tr, fr, uc - 1.2, uc + 1.2, 3.84, 3.98, 0.62);                       // transom bar
-    fq(Tr, fr, uc - 0.05, uc + 0.05, 0.45, 3.84, 0.62);                      // door meeting stiles
-    for (const k of [-1, 1]) { fq(Tr, fr, uc + k * 0.6 - 0.04, uc + k * 0.6 + 0.04, 0.45, 3.84, 0.61); fq(Tr, fr, uc + (k < 0 ? -1.2 : 0.05), uc + (k < 0 ? -0.05 : 1.2), 1.6, 1.7, 0.61); }
+    drawDoor({ w: 2.4, h: 3.39, y0: 0.45, leaf: 2.3 }, uc, 0.63, (role, u0, u1, y0, y1, d0, d1) => { if (role !== 'glass') fbox(role === 'pull' ? Rf : Tr, fr, (u0 + u1) / 2, y0, u1 - u0, y1 - y0, -d0, d1); });   // the doors, on the opening's glass
     archRing(fr, uc, 3.9, 1.2, 1.62, 0.16);                                  // voussoirs
     archRing(fr, uc, 3.9, 1.62, 1.8, 0.24);                                  // hood moulding
     fbox(Tr, fr, uc, 4.95, 0.42, 0.62, 0.3);                                 // keystone

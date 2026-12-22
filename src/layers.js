@@ -29,6 +29,7 @@ export const ROAD_LIFT = [RIBBON.road, RIBBON.road, RIBBON.service, RIBBON.pedes
 //   under   ribbons run across it: lawn edging, beds, dirt, gravel, paving that paths and drives cross
 //   over    it covers every ribbon: a plaza, forecourt or terrace laid across paths and crossings
 //   mark    a game's ring on the ground (pickups, race pads, search rings): over all of it, wherever it happens to lie
+//           (brick laid across a paved apron is two steps over `over`)
 //   on(y)   something laid on a surface at height y (paint, inlay, soil, a grate): one step above it, on(y, 2) two
 // (Once a landmark is built, landmarks/lay.js fits all of these to the relief, as the ribbons are: no need to cut them
 // up. It also moves what lies within 6 mm of the walks' own height one step up.)
@@ -37,10 +38,13 @@ export const ROAD_LIFT = [RIBBON.road, RIBBON.road, RIBBON.service, RIBBON.pedes
 export const GROUND = {
   under: 0.02,
   over: 0.085,
-  mark: 0.11,
+  mark: 0.122,
   step: 0.012,
   on: (y, n = 1) => y + n * 0.012,
 };
+// Contact shade (contact.js) lies on whatever is drawn there (footing.js): this much over it, and amid the blades where a
+// lawn has them, which hide what lies lower. It writes no depth and leans towards the camera further than the ribbons do.
+export const SHADE = { over: 0.006, blades: 0.045 };
 
 // ---------------------------------------------------------------------------------------------------- facades
 // Depths in metres in front of a wall face (negative = out from the wall), for the layers laid flat on it, in the order

@@ -33,7 +33,7 @@ vec4 terrainLift(vec4 w) { w.y += terrainWarp(w.xz); return w; }
 // coarser cells, the shader pulls them toward the camera by \`pull\` screen pixels, as the offset did.
 export function lieFlat(mat, units = -8, pull = 2) {
   mat.polygonOffset = true; mat.polygonOffsetFactor = 0; mat.polygonOffsetUnits = units;
-  mat.defines = { ...mat.defines, FAR_PULL: pull.toFixed(1) }; mat.needsUpdate = true;
+  mat.defines = { ...mat.defines, FAR_PULL: pull.toFixed(2) }; mat.needsUpdate = true;
   return mat;
 }
 

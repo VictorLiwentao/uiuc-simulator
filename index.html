@@ -59,7 +59,7 @@
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--navy); color: var(--ink); font-family: var(--font);
     -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; overscroll-behavior: none; }
-  canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #000; }
   .panel { background: var(--navy2); border: 1px solid rgba(201, 163, 92, 0.55); border-radius: 3px;
     box-shadow: 0 10px 40px rgba(0,0,0,0.35); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
   .rule { height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent); opacity: 0.8; margin: 14px 0; }
@@ -334,6 +334,13 @@
   })();
   // (src/start.js, next, takes it from here: the downloads, and what to say or do when one of them fails)
   window.__fail = function (msg) { var e = document.getElementById('loaderr'); e.textContent = msg; e.classList.remove('hidden'); };
+  // (and when even that cannot run, in a browser from years back, the page says so instead of standing at 0% for good)
+  addEventListener('load', function () {
+    if (window.__boot.up) return;
+    window.__fail('The game could not start in this browser. Update it, or open this page in another one (Chrome, Edge, Firefox or Safari).');
+    document.getElementById('curtain').classList.add('failed'); document.getElementById('loadmsg').textContent = 'Something went wrong';
+    var b = document.getElementById('loadagain'); b.classList.remove('hidden'); b.onclick = function () { location.reload(); };
+  });
 </script>
 <script type="importmap">
 { "imports": {

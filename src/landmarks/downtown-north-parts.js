@@ -433,11 +433,7 @@ export function makeBlocks(kit, F) {
     }
     if (awn) {
       const y = yb - 0.02, out = 1.25, a = u - half + 0.1, b = u + half - 0.1;
-      F.quad(awn, fr.P(a, y, 0), fr.P(b, y, 0), fr.P(b, y - 0.55, -out), fr.P(a, y - 0.55, -out), [fr.n[0], 1.5, fr.n[2]]);
-      F.quad(awn, fr.P(a, y, 0), fr.P(a, y - 0.55, -out), fr.P(b, y - 0.55, -out), fr.P(b, y, 0), [-fr.n[0], -1.5, -fr.n[2]]);
-      F.fq(awn, fr, a, b, y - 0.85, y - 0.55, -out);
-      F.quad(awn, fr.P(a, y, 0), fr.P(a, y - 0.55, -out), fr.P(a, y - 0.85, -out), fr.P(a, y - 0.3, 0), [-fr.d[0], 0, -fr.d[2]]);
-      F.quad(awn, fr.P(b, y, 0), fr.P(b, y - 0.3, 0), fr.P(b, y - 0.85, -out), fr.P(b, y - 0.55, -out), fr.d);
+      F.awning(awn, fr, a, b, y, 0.55, out);
     }
     return { e: be, u };
   };

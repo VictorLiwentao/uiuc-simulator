@@ -102,10 +102,11 @@ export function build(kit) {
       fbx(MT, '#8b8f93', F, u - 0.4, u + 0.4, 7.7, 7.76, -0.74, -0.62);
     }
   }
-  // the other faces: blank marble (north only where the Kinkead does not cover it, west only south of the Link)
+  // the other faces: blank marble (north only where the Kinkead does not cover it; on the west the low Link Gallery,
+  // campus-south.js, comes up to it)
   { const [F] = R.E; marble(F, 0, Z1 - 575.5, 0, YW); }
   { const [F, L] = R.N; marble(F, L - (-366.2 - X0), L, 0, YW); }
-  { const [F] = R.W; marble(F, 0, 596.1 - Z0, 0, YW); }
+  { const [F, L] = R.W; marble(F, 0, L, 0, YW); }
   // a service door pair on the east face (toward the lot), under a plain steel lintel
   { const [F] = R.E; const u = 9.0; fq(MT, '#5d6062', F, u - 1.0, u + 1.0, 0.04, 2.6, 0.08); fbx(MT, '#7c7f80', F, u - 1.15, u + 1.15, 2.6, 2.75, -0.03, 0.08); }
   // fascia: a white metal band round the top, deeper over the Peabody front, soffit under the overhang
@@ -150,9 +151,9 @@ export function build(kit) {
     for (let u = 0.45; u < L; u += 0.9) fbx(MT, C.seam, F, u - 0.03, u + 0.03, 0.7, YK, -0.04, 0);
     // marble base course, the entablature (frieze, a projecting cornice), the soffit line
     slab(TR, C.marble[0], F, -0.02, L + 0.02, 0, 0.7, -0.1, 0);
-    slab(TR, C.white, F, -0.02, L + 0.02, YK, YKT - 0.45, -0.18, 0);
+    slab(TR, C.white, F, -0.02, L + 0.02, YK, YKT - 0.45, -0.18, 0, true);
     slab(TR, C.whiteS, F, -0.02, L + 0.02, YK + 0.35, YK + 0.42, -0.24, -0.18);
-    slab(TR, C.white, F, -0.05, L + 0.05, YKT - 0.45, YKT, -0.55, 0);
+    slab(TR, C.white, F, -0.05, L + 0.05, YKT - 0.45, YKT, -0.55, 0, true);
   }
   for (const f of feats) {
     const { g, u } = at(f.s), F = g.F;
@@ -184,9 +185,9 @@ export function build(kit) {
         for (const u of [0.55, L - 0.55]) slab(TR, C.white, F, u - 0.55, u + 0.55, 0, YK + 0.4, -0.3, 0);
         if (L > 12) slab(TR, C.white, F, L / 2 - 0.45, L / 2 + 0.45, 0, YK + 0.4, -0.3, 0);
       }
-      slab(TR, C.white, F, -0.3, L + 0.3, YK + 0.4, YP - 0.5, -0.3, 0);
+      slab(TR, C.white, F, -0.3, L + 0.3, YK + 0.4, YP - 0.5, -0.3, 0.012, true);
       slab(TR, C.whiteS, F, -0.3, L + 0.3, YK + 0.8, YK + 0.87, -0.36, -0.3);
-      slab(TR, C.white, F, -0.6, L + 0.6, YP - 0.5, YP, -0.7, 0);
+      slab(TR, C.white, F, -0.6, L + 0.6, YP - 0.5, YP, -0.7, 0, true);
     }
     H.ext(TR, C.membrane, kit.offset([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], -0.2), YP - 0.6, YP - 0.25);
     return RF;
@@ -233,8 +234,8 @@ export function build(kit) {
     slab(TR, C.white, Fs, 0, L - 8.4, YK, YKT, -0.3, 0);
     fq(GL, C.glassT, Fs, L - 8.4, L, 0.04, YK + 0.4, 1.1);
     for (let u = L - 8.4; u <= L + 0.01; u += 1.4) fbx(MT, C.wmull, Fs, u - 0.05, u + 0.05, 0.04, YK + 0.4, 1.02, 1.1);
-    slab(TR, C.white, Fs, L - 8.7, L + 0.3, YK + 0.4, YP - 0.5, -0.3, 0);
-    slab(TR, C.white, Fs, L - 9.0, L + 0.6, YP - 0.5, YP, -0.7, 0);
+    slab(TR, C.white, Fs, L - 8.7, L + 0.3, YK + 0.4, YP - 0.5, -0.3, 0.012, true);
+    slab(TR, C.white, Fs, L - 9.0, L + 0.6, YP - 0.5, YP, -0.7, 0, true);
     void F;
     // the dark service door in the copper wall
     fq(MT, '#3f4244', Fs, 3.0, 4.8, 0.04, 2.5, -0.01);

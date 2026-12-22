@@ -297,7 +297,7 @@ export function build(kit) {
       bx(Ls, Math.min(x0, x1), Math.max(x0, x1), 0, 1.05, ZS + PD, ZS + PD + 1.5);
       Ir.g.push(kit.cyl(0.05, 0.07, 2.9, xc, 1.05, zc, 6));
       bx(Ir, xc - 0.2, xc + 0.2, 3.9, 3.98, zc - 0.2, zc + 0.2);
-      bx(Gl, xc - 0.16, xc + 0.16, 3.98, 4.55, zc - 0.16, zc + 0.16);
+      bx(Gl, xc - 0.16, xc + 0.16, 3.98, 4.55, zc - 0.16, zc + 0.16); kit.lamp(xc, 4.26, zc, 0.38, 34);
       for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) bx(Ir, xc + a * 0.17 - 0.025, xc + a * 0.17 + 0.025, 3.98, 4.55, zc + b * 0.17 - 0.025, zc + b * 0.17 + 0.025);
       Ir.g.push(new THREE.ConeGeometry(0.3, 0.3, 4).rotateY(Math.PI / 4).translate(xc, 4.7, zc));
       Ir.g.push(kit.cyl(0.02, 0.05, 0.2, xc, 4.85, zc, 4));

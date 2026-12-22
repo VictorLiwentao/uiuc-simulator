@@ -103,9 +103,9 @@ export const meta = {
   id: 'illini-union', name: 'Illini Union', osm: 'w137475374',
   doors: [
     // 0: Quad, SE foyer (C159E, the accessible automatic doors), the middle of its three arched doorways
-    { at: OW(-17.75, 0), half: 2.4, label: 'Enter Illini Union (Quad, southeast doors)' },
-    // 1: Quad, SW foyer (C159W): its east doorway (the middle one is 3.7 m further west)
-    { at: OW(14.85, 0), half: 2.4, label: 'Enter Illini Union (Quad, southwest doors)', local: [14.85 + DX, 1.3, 0] },
+    { at: OW(-17.28, 0), half: 1.6, label: 'Enter Illini Union (Quad, southeast doors)' },
+    // 1: Quad, SW foyer (C159W): the middle one of its three; inside you stand at its east doorway
+    { at: OW(16.12, 0), half: 1.6, label: 'Enter Illini Union (Quad, southwest doors)', local: [14.85 + DX, 1.3, 0] },
     // 2: Green Street: the three arched doors under the portico into the north vestibule (pinned: the OSM outline
     //    includes the portico, so a snapped door would sit on its front edge 5 m out)
     { at: OW(0, 90.3), pin: true, n: NO, half: 5.2, label: 'Enter Illini Union (Green St)', local: [DX, 88.3, Math.PI] },
@@ -113,7 +113,7 @@ export const meta = {
     { at: OW(26.3, 49.2), half: 1.6, label: 'Enter Illini Union (west doors, by the café)', local: [24.4 + DX, 49.2, -0.55] },
     { at: OW(26.3, 34.3), half: 1.6, label: 'Enter Illini Union (west doors)', local: [24.4 + DX, 34.3, -0.5] },
     // 5: east side door (automatic) into the east corridor, by the café
-    { at: OW(-26.3, 51.5), half: 1.6, label: 'Enter Illini Union (east doors)', local: [-24.4 + DX, 51.5, 0.6] },
+    { at: OW(-26.3, 52.72), half: 1.6, label: 'Enter Illini Union (east doors)', local: [-24.4 + DX, 51.5, 0.6] },
     // 6: the NW wing's west vestibule (by Altgeld), into the President's Lounge
     { at: OW(48.6, 78.7), half: 1.4, label: "Enter Illini Union (west, President's Lounge)", local: [46.9 + DX, 78.7, -Math.PI / 2] },
     // 7: the NE wing's east door, off the Green St drive, into the corridor between rooms 103 and 104

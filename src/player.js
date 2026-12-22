@@ -6,6 +6,7 @@ import { fogify, U } from './env.js';
 import { Character, loadLook } from './people.js';
 import { makeBike } from './vehicles.js';
 import { bus } from './bus.js';
+import { plantFeet } from './footing.js';
 // The people themselves (looks, the Character rig, the crowd) live in people.js; re-exported for older imports.
 export { Character, LOOKS, loadLook, saveLook } from './people.js';
 
@@ -58,6 +59,21 @@ export class Leaner {
   }
 }
 
+// An arm's two bones, so that its wrist comes to (x, y, z) in the space the character sits in, the elbow out and down
+const _rA = new THREE.Vector3(), _rN = new THREE.Vector3(), _rX = new THREE.Vector3(), _rY = new THREE.Vector3(), _rZ = new THREE.Vector3(), _rM = new THREE.Matrix4();
+function reach(char, a, x, y, z) {
+  const C = char.chest, up = char.root.parent, l1 = -a.el.position.y, l2 = a.fore; C.updateWorldMatrix(true, false);
+  _rA.set(x, y, z); if (up) _rA.applyMatrix4(up.matrixWorld);
+  _rA.applyMatrix4(_rM.copy(C.matrixWorld).invert()).sub(a.sh.position);
+  const d = clamp(_rA.length(), Math.abs(l1 - l2) + 1e-3, l1 + l2 - 1e-3), c = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1); _rA.normalize();
+  _rN.set(a.s * 0.5, -1, -0.1); _rN.addScaledVector(_rA, -_rN.dot(_rA)).normalize();
+  _rY.copy(_rA).multiplyScalar(c).addScaledVector(_rN, Math.sqrt(1 - c * c));                     // the upper arm's way
+  _rZ.copy(_rA).addScaledVector(_rY, -_rA.dot(_rY)); if (_rZ.lengthSq() < 1e-6) _rZ.set(0, 0, 1);   // the side it bends to
+  _rZ.normalize(); _rY.negate(); _rX.crossVectors(_rY, _rZ);
+  a.sh.quaternion.setFromRotationMatrix(_rM.makeBasis(_rX, _rY, _rZ));
+  a.el.rotation.set(Math.acos(clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1)) - Math.PI, 0, 0);
+}
+
 // Sit the character on the bike: hips on the saddle (y 0.86, z -0.22), hands on the bars (y 0.98, z 0.34), each foot on
 // its pedal by two-bone IK. The cranks turn once for every two turns of the wheels, forwards: a pedal goes over the top
 // towards the front wheel and back along the bottom. ridePhase is the wheels' roll angle. Shared by the player and other
@@ -69,8 +85,9 @@ export function poseRider(char, ridePhase, t, standing = false) {
   R.rotation.set(standing ? 0.22 : 0, 0, 0);
   char.pose(ridePhase * 0.5, 0, t, 0, 0.62);
   if (char.isAvatar) char.hips.quaternion.identity();   // the sit clip leans back as in a chair: on a saddle the hips stay level
-  char.arms.forEach(a => { a.sh.rotation.set(-1.2, 0, a.s * 0.12); a.el.rotation.set(-0.25, 0, 0); });
   char.chest.rotation.set(0.42, 0, 0); char.head.rotation.set(-0.3, 0, 0);
+  // the wrists just behind and above the grips (vehicles.js: 0.3 out, y 0.985, z 0.466), however long the arms are
+  for (let i = 0; i < 2; i++) reach(char, char.arms[i], char.arms[i].s * 0.285, 1.025, 0.4);
   const c = ridePhase * 0.5;
   if (char._bike === undefined && R.parent) char._bike = R.parent.children.find(o => o.name === 'bike') || null;
   const bk = char._bike && char._bike.userData;
@@ -304,7 +321,7 @@ class BoardTrail {
 // Foot measurements of whatever character model is in use: how far the sole sits below the foot pivot and where the
 // shoe is centred along the foot (cached per foot handle, so a rebuilt body is measured again).
 const _footDims = new WeakMap();
-function footDims(char) {
+export function footDims(char) {
   if (char.footDims) return char.footDims;   // a realistic person measures its own shoes
   const f = char.legs[0].foot; let d = _footDims.get(f);
   if (!d) {
@@ -648,7 +665,11 @@ export class Player {
         const fx = Math.sin(this.facing) * 0.52, fz = -Math.cos(this.facing) * 0.52;
         const hf = this.surface.height(this.pos.x + fx, this.pos.z + fz), hr = this.surface.height(this.pos.x - fx, this.pos.z - fz);
         h = (hf + hr) / 2; pitch = -Math.atan2(hf - hr, 1.04);
-      } else h = this.surface.height(this.pos.x, this.pos.z);
+      } else {
+        h = this.surface.stand(this.pos.x, this.pos.z, Math.sin(this.facing), -Math.cos(this.facing));
+        // (standing still: at the height of the lower foot's ground; the other leg bends, below)
+        if (this.speed < 0.3 && this.feet) for (let i = 0; i < 2; i++) if (this.feet[i] < h) h = Math.max(this.feet[i], h - 0.2);
+      }
       this.gy = this.gy === undefined ? h : this.gy + (h - this.gy) * Math.min(1, dt * (h > this.gy ? 24 : 12));
       this.gp = (this.gp || 0) + (pitch - (this.gp || 0)) * Math.min(1, dt * 16);
       this.obj.position.y += this.gy; this.leanG.rotation.x = this.gp;
@@ -675,6 +696,8 @@ export class Player {
       this.leanB = (this.leanB || 0) + (leanT - (this.leanB || 0)) * Math.min(1, dt * (leanT ? 9 : 5));
       this.char.pose(this.phase, s01, this.t, this.onGround ? 0 : 1, this.sitting ? 1 : 0, land, this.leanB);
       if (this.waveT > 0) { this.waveT -= dt; waveArm(this.char, Math.max(0, this.waveT)); }
+      // shoes on top of what is drawn, whichever side of a path's edge they are (footing.js)
+      if (this.surface && !this.surface.solid && !this.sitting) plantFeet(this.char, footDims(this.char), this.surface, this.feet || (this.feet = new Float32Array(2)));
     }
     return moved / Math.max(dt, 1e-4);
   }

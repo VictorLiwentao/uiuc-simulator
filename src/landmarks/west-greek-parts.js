@@ -105,8 +105,8 @@ export function makeParts(kit, H) {
   function inFrame(fr, fn) {
     const Ms = [BR, TR, GL, MT, RF, GW, ST, SD];
     const g0 = Ms.map(M => M.g.length), t0 = Ms.map(M => { const o = {}; for (const k in M.t) o[k] = M.t[k].length; return o; });
-    const prev = cur; cur = fr;
-    try { fn(); } finally { cur = prev; }
+    const prev = cur; cur = H.place = fr;
+    try { fn(); } finally { cur = H.place = prev; }
     const m = new THREE.Matrix4().makeRotationY(-fr.ang).setPosition(fr.cx, 0, fr.cz), c = fr.c, s = fr.s;
     Ms.forEach((M, k) => {
       for (let i = g0[k]; i < M.g.length; i++) M.g[i].applyMatrix4(m);
@@ -253,14 +253,15 @@ export function makeParts(kit, H) {
   }
 
   // ---------------------------------------------------------------- roofs
-  // a gable over a rectangle with eave and rake overhangs; the end triangles in endM/endC (brick, stucco)
+  // a gable over a rectangle with eave and rake overhangs, its underside in the soffit's colour; the end triangles in
+  // endM/endC (brick, stucco)
   function gableRoof(x0, x1, z0, z1, y, pitch, alongX, o = {}) {
     const ov = o.ov ?? 0.4, rk = o.rake ?? 0.3, rc = o.roof || C.slate, endM = o.endM || BR, endC = o.endC || C.brick, fasc = o.fasc || C.white;
     const hw = (alongX ? z1 - z0 : x1 - x0) / 2, yt = y + pitch * hw, ye = y - ov * pitch;
     if (alongX) {
-      const zm = (z0 + z1) / 2, X0 = x0 - rk, X1 = x1 + rk;
-      H.quad(RF, rc, [X0, ye, z0 - ov], [X1, ye, z0 - ov], [X1, yt, zm], [X0, yt, zm], [0, 1, -1 / pitch]);
-      H.quad(RF, rc, [X1, ye, z1 + ov], [X0, ye, z1 + ov], [X0, yt, zm], [X1, yt, zm], [0, 1, 1 / pitch]);
+      const zm = (z0 + z1) / 2, X0 = x0 - rk, X1 = x1 + rk, so = o.soffit || C.whiteS;
+      H.sheet(RF, rc, [X0, ye, z0 - ov], [X1, ye, z0 - ov], [X1, yt, zm], [X0, yt, zm], [0, 1, -1 / pitch], 0.04, so);
+      H.sheet(RF, rc, [X1, ye, z1 + ov], [X0, ye, z1 + ov], [X0, yt, zm], [X1, yt, zm], [0, 1, 1 / pitch], 0.04, so);
       if (!o.noEnds) for (const [x, s] of [[x0, -1], [x1, 1]]) {
         H.tri(endM, endC, [x, y, z0], [x, y, z1], [x, yt, zm], [s, 0, 0]);
         H.beam(TR, fasc, [x + s * rk, ye - 0.05, z0 - ov], [x + s * rk, yt + 0.02, zm], 0.06, 0.28, [s, 0, 0]);
@@ -269,9 +270,9 @@ export function makeParts(kit, H) {
       H.quad(TR, o.soffit || C.whiteS, [X0, y - 0.2, z0 - ov], [X1, y - 0.2, z0 - ov], [X1, y - 0.2, z1 + ov], [X0, y - 0.2, z1 + ov], [0, -1, 0]);
       for (const [z, n] of [[z0 - ov, -1], [z1 + ov, 1]]) H.quad(TR, fasc, [X0, ye - 0.22, z], [X1, ye - 0.22, z], [X1, ye + 0.02, z], [X0, ye + 0.02, z], [0, 0, n]);
     } else {
-      const xm = (x0 + x1) / 2, Z0 = z0 - rk, Z1 = z1 + rk;
-      H.quad(RF, rc, [x0 - ov, ye, Z1], [x0 - ov, ye, Z0], [xm, yt, Z0], [xm, yt, Z1], [-1 / pitch, 1, 0]);
-      H.quad(RF, rc, [x1 + ov, ye, Z0], [x1 + ov, ye, Z1], [xm, yt, Z1], [xm, yt, Z0], [1 / pitch, 1, 0]);
+      const xm = (x0 + x1) / 2, Z0 = z0 - rk, Z1 = z1 + rk, so = o.soffit || C.whiteS;
+      H.sheet(RF, rc, [x0 - ov, ye, Z1], [x0 - ov, ye, Z0], [xm, yt, Z0], [xm, yt, Z1], [-1 / pitch, 1, 0], 0.04, so);
+      H.sheet(RF, rc, [x1 + ov, ye, Z0], [x1 + ov, ye, Z1], [xm, yt, Z1], [xm, yt, Z0], [1 / pitch, 1, 0], 0.04, so);
       if (!o.noEnds) for (const [z, s] of [[z0, -1], [z1, 1]]) {
         H.tri(endM, endC, [x0, y, z], [x1, y, z], [xm, yt, z], [0, 0, s]);
         H.beam(TR, fasc, [x0 - ov, ye - 0.05, z + s * rk], [xm, yt + 0.02, z + s * rk], 0.06, 0.28, [0, 0, s]);
@@ -305,7 +306,7 @@ export function makeParts(kit, H) {
     const e = w / 2 + 0.14, d0 = sb - 0.16;
     const a = F.P(u - e, yTop - 0.1, d0), b = F.P(u, yR, d0), c = F.P(u + e, yTop - 0.1, d0);
     const a2 = F.P(u - e, yTop - 0.1, back), b2 = F.P(u, yR, back), c2 = F.P(u + e, yTop - 0.1, back);
-    H.quad(RF, sl, a, b, b2, a2, [-F.d[0], 1, -F.d[2]]); H.quad(RF, sl, b, c, c2, b2, [F.d[0], 1, F.d[2]]);
+    H.sheet(RF, sl, a, b, b2, a2, [-F.d[0], 1, -F.d[2]], 0.03, wc); H.sheet(RF, sl, b, c, c2, b2, [F.d[0], 1, F.d[2]], 0.03, wc);
     H.tri(TR, wc, F.P(u - w / 2, yTop, sb - 0.01), F.P(u + w / 2, yTop, sb - 0.01), F.P(u, yR - 0.04, sb - 0.01), F.n);
     H.tri(TR, wc, a, c, b, F.n);
   }
@@ -332,7 +333,7 @@ export function makeParts(kit, H) {
     H.fq(GL, C.glass, F, h.u0, h.u1, h.y0, h.y1, sb - 0.004);
     const ms = []; for (let k = 1; k < n; k++) ms.push(h.u0 + (h.u1 - h.u0) * k / n);
     H.sash(MT, o.frame || wc, F, h, sb - 0.012, 0.06, ms, [], 0.07);
-    H.quad(RF, sl, F.P(u - w / 2 - 0.15, yTop + 0.02, sb - 0.25), F.P(u + w / 2 + 0.15, yTop + 0.02, sb - 0.25), F.P(u + w / 2 + 0.15, yTop + 0.25 + 0.15, back), F.P(u - w / 2 - 0.15, yTop + 0.25 + 0.15, back), [F.n[0], 3, F.n[2]]);
+    H.sheet(RF, sl, F.P(u - w / 2 - 0.15, yTop + 0.03, sb - 0.25), F.P(u + w / 2 + 0.15, yTop + 0.03, sb - 0.25), F.P(u + w / 2 + 0.15, yTop + 0.25 + 0.15, back), F.P(u - w / 2 - 0.15, yTop + 0.25 + 0.15, back), [F.n[0], 3, F.n[2]], 0.03, wc);
   }
   // a small square cupola with louvres and a lead cap (Georgian ridges)
   function cupola(x, z, y, s = 1.4, c = C.white, roof = C.slate) {
@@ -347,7 +348,7 @@ export function makeParts(kit, H) {
     const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < 1) return;
     const F = H.frame(a[0], a[1], dz / L, -dx / L), h = o.h ?? 1.5, pier = o.pier, step = o.step ?? 6;
     H.fbx(MT, '#1e2022', F, 0, L, h - 0.12, h - 0.06, -0.03, 0.03); H.fbx(MT, '#1e2022', F, 0, L, 0.12, 0.18, -0.03, 0.03);
-    for (let u = 0.12; u < L; u += 0.14) H.fq(MT, '#1e2022', F, u - 0.018, u + 0.018, 0.1, h, 0);
+    for (let u = 0.12; u < L; u += 0.14) { H.fq(MT, '#1e2022', F, u - 0.018, u + 0.018, 0.1, h, 0); H.bq(MT, '#1e2022', F, u - 0.018, u + 0.018, 0.1, h, 0); }
     if (pier) { const n = Math.max(1, Math.round(L / step)); for (let k = 0; k <= n; k++) { const u = L * k / n; H.fbx(BR, pier, F, u - 0.3, u + 0.3, 0, h + 0.35, -0.3, 0.3); H.fbx(TR, C.lime, F, u - 0.36, u + 0.36, h + 0.35, h + 0.47, -0.36, 0.36); } }
     const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; kit.collideBox(m[0], m[1], L, 0.3, Math.atan2(dz, dx), h);
   }
@@ -415,8 +416,8 @@ export function makeParts(kit, H) {
       const a = F.P(u - e, yTop, -d - 0.15), b = F.P(u, yTop + pr, -d - 0.15), c = F.P(u + e, yTop, -d - 0.15);
       H.tri(TR, wc, a, c, b, F.n);
       const back = o.back ?? 0.3, a2 = F.P(u - e, yTop, back), b2 = F.P(u, yTop + pr, back), c2 = F.P(u + e, yTop, back);
-      H.quad(RF, o.roof || C.slate, F.P(u - e - 0.1, yTop - 0.04, -d - 0.25), F.P(u, yTop + pr + 0.08, -d - 0.25), b2, a2, [-F.d[0], 1, -F.d[2]]);
-      H.quad(RF, o.roof || C.slate, F.P(u, yTop + pr + 0.08, -d - 0.25), F.P(u + e + 0.1, yTop - 0.04, -d - 0.25), c2, b2, [F.d[0], 1, F.d[2]]);
+      H.sheet(RF, o.roof || C.slate, F.P(u - e - 0.1, yTop - 0.04, -d - 0.25), F.P(u, yTop + pr + 0.08, -d - 0.25), b2, a2, [-F.d[0], 1, -F.d[2]]);
+      H.sheet(RF, o.roof || C.slate, F.P(u, yTop + pr + 0.08, -d - 0.25), F.P(u + e + 0.1, yTop - 0.04, -d - 0.25), c2, b2, [F.d[0], 1, F.d[2]]);
       if (o.oculus !== false && pr > 0.9) { disc(TR, C.whiteS, F, u, yTop + pr * 0.4, Math.min(0.5, pr * 0.28), -d - 0.17, 10); }
     }
     // lanterns either side of the door
@@ -433,7 +434,7 @@ export function makeParts(kit, H) {
     const rise = w / 2 * gp, yR = eaveY + rise, back = rise / mp + 0.4, ov = 0.35, rc = o.roof || C.slate;
     const a = F.P(u - w / 2 - ov, eaveY - ov * gp, -0.32), b = F.P(u, yR + 0.12, -0.32), c = F.P(u + w / 2 + ov, eaveY - ov * gp, -0.32);
     const a2 = F.P(u - w / 2 - ov, eaveY - ov * gp, back), b2 = F.P(u, yR + 0.12, back), c2 = F.P(u + w / 2 + ov, eaveY - ov * gp, back);
-    H.quad(RF, rc, a, b, b2, a2, [-F.d[0], 1, -F.d[2]]); H.quad(RF, rc, b, c, c2, b2, [F.d[0], 1, F.d[2]]);
+    H.sheet(RF, rc, a, b, b2, a2, [-F.d[0], 1, -F.d[2]], 0.04, C.whiteS); H.sheet(RF, rc, b, c, c2, b2, [F.d[0], 1, F.d[2]], 0.04, C.whiteS);
     H.tri(o.tymM || BR, o.tym || C.brick, F.P(u - w / 2, eaveY, 0), F.P(u + w / 2, eaveY, 0), F.P(u, yR, 0), F.n);
     if (o.timber) timberGable(F, u - w / 2, u + w / 2, eaveY, yR, -0.03);
     else {
@@ -575,10 +576,9 @@ export function makeParts(kit, H) {
       }
       // classic door: a panelled pair under a fanlight, white pilasters and a pediment, steps
       for (const d of doors) {
-        const h = { u0: d - 1.6, u1: d + 1.6 }, dc = o.doorC || C.green;
-        H.fq(MT, dc, F, h.u0, h.u1, 0, 2.4, 0.35); H.fq(GL, C.glass, F, h.u0 + 0.1, h.u1 - 0.1, 2.5, 2.95, 0.34);
-        H.sash(MT, frm, F, { u0: h.u0, u1: h.u1, y0: 2.4, y1: 3.0 }, 0.33, 0.07, [d - 0.8, d, d + 0.8], [], 0.04);
-        H.fq(MT, '#1e2a22', F, d - 0.03, d + 0.03, 0, 2.4, 0.34);
+        const h = { u0: d - 1.6, u1: d + 1.6 }, dc = o.doorC || C.green, at = F.P(d, 0, 0);
+        kit.entrance(at[0], at[2], F.n[0], F.n[2]);
+        H.door(F, d, 0.35, { w: 3.2, h: 2.66, y0: 0.34, leaf: 2.1, wood: true, frame: frm, door: dc, pullC: '#b08d4a', glass: C.glass }); H.slab(TR, C.conc, F, h.u0, h.u1, 0, 0.34, 0, 0.36);
         for (const u of [h.u0 - 0.55, h.u1 + 0.05]) H.slab(MT, frm, F, u, u + 0.5, 0, 3.3, -0.14, 0);
         H.slab(MT, frm, F, h.u0 - 0.7, h.u1 + 0.7, 3.3, 3.65, -0.24, 0);
         const p0 = F.P(h.u0 - 0.7, 3.65, -0.24), p1 = F.P(h.u1 + 0.7, 3.65, -0.24), pm = F.P(d, 4.35, -0.24);
