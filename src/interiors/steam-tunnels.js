@@ -873,7 +873,7 @@ export function outside(game, interiors) {
   const nonIdx = gs.map(x => x.index ? x.toNonIndexed() : x); gs.forEach(x => x.dispose());
   for (const x of nonIdx) { const uv = x.attributes.uv, p = x.attributes.position; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) * 2, p.getZ(i) * 2 + p.getY(i)); }
   const geo = mergeGeometries(nonIdx); nonIdx.forEach(x => x.dispose());
-  const mat = fogify(new THREE.MeshStandardMaterial({ map: diamond(), color: '#a3a7ab', metalness: 0.12, roughness: 0.6 }));   // (worn, not a mirror: with nothing but the night sky in it, it turned into a black hole)
+  const mat = fogify(new THREE.MeshStandardMaterial({ map: diamond(), color: new THREE.Color(1.4, 1.42, 1.45), metalness: 0.05, roughness: 0.65 }));   // (pale galvanised steel, worn, not a mirror: the texture alone is so dark that the plate read as a hole at night)
   const me = new THREE.Mesh(geo, mat); me.receiveShadow = true; me.name = 'tunnel-hatches'; game.scene.add(me);
   // warm light from the seams of the Quad hatch at night
   const seamM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1, 0.58, 0.25).multiplyScalar(2.2), transparent: true, opacity: 0 });

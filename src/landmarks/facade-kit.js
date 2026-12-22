@@ -110,9 +110,10 @@ export function makeFacadeKit(kit) {
   F.area = (r) => { let A = 0; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; A += a[0] * b[1] - b[0] * a[1]; } return A / 2; };
   F.wind = (r) => (F.area(r) > 0 ? r.slice().reverse() : r.slice());
   // where a wall set back s behind edge i of a ring (as F.wind returns it) starts and ends: how far short of the edge's
-  // two ends (s at an outer corner, where it meets the next side's; -s at an inner one, where it runs on; 0 in line)
+  // two ends (s at a square outer corner, where it meets the next side's; -s at an inner one, where it runs on; 0 in line)
   F.setback = (r, i, s) => {
-    const n = r.length, at = (k) => { const a = r[(k + n - 1) % n], b = r[k % n], c = r[(k + 1) % n], x = b[0] - a[0], z = b[1] - a[1], X = c[0] - b[0], Z = c[1] - b[1], t = (x * Z - z * X) / (Math.hypot(x, z) * Math.hypot(X, Z)); return Math.abs(t) < 0.3 ? 0 : t < 0 ? s : -s; };
+    const n = r.length, at = (k) => { const a = r[(k + n - 1) % n], b = r[k % n], c = r[(k + 1) % n], x = b[0] - a[0], z = b[1] - a[1], X = c[0] - b[0], Z = c[1] - b[1], t = (x * Z - z * X) / (Math.hypot(x, z) * Math.hypot(X, Z)); const c1 = (x * X + z * Z) / (Math.hypot(x, z) * Math.hypot(X, Z));
+      return -s * t / Math.max(0.35, 1 + c1); };                        // (tan of half the turn: s at a right angle, a little at a curve's shallow bends)
     return [at(i), at(i + 1)];
   };
   // call fn(fr, i, a, b) for every edge of a ring, with frames facing out
