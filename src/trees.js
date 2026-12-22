@@ -583,7 +583,7 @@ void treeDirect(const in IncidentLight dl, const in vec3 gp, const in vec3 gn, c
     float bl = pow(max(dot(-gv, dl.direction), 0.0), 3.0);
     float ao = clamp(dot(vColor.rgb, vec3(0.333)), 0.0, 1.0);
     #ifdef TREE_PHOTO
-    rl.directDiffuse += mat.diffuseColor * vec3(1.15, 0.95, 0.4) * dl.color * (bl * 1.5 + max(-nl, 0.0) * 0.5) * ao;
+    rl.directDiffuse += mat.diffuseColor * vec3(1.15, 0.95, 0.4) * dl.color * (bl * 0.95 + max(-nl, 0.0) * 0.42) * ao;
     #else
     rl.directDiffuse += mat.diffuseColor * vec3(0.9, 1.1, 0.42) * dl.color * (bl * 1.1 + max(-nl, 0.0) * 0.3) * ao * ao;
     #endif

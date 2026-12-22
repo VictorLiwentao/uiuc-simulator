@@ -35,8 +35,7 @@ import { loadTextures } from './textures.js';
 import { loadBlock } from './block-tex.js';
 import { BlockProbe } from './block-probe.js';
 import { BlockShops } from './block-shops.js';
-import { RICH } from './block.js';
-import { BlockGreen, richTrees, loadGreen } from './block-green.js';
+import { BlockGreen, GREEN_ON, richTrees, loadGreen } from './block-green.js';
 import { Collectibles } from './collectibles.js';
 import { Stats } from './stats.js';
 import { StreetLife } from './streetlife.js';
@@ -432,7 +431,7 @@ async function boot() {
   const streak = game.streak = new SkyStreak(game);         // Sky Streak combos in the Illini Suit
   const compete = game.compete = new Compete(game);         // weekly race boards and the Hall Cup
   const contact = game.contact = new Contact(game);         // the soft shade right under shoes, tyres and posts
-  const green = RICH ? (game.green = new BlockGreen(game)) : null;   // the rich street's leaves, pots, covers and pigeons
+  const green = GREEN_ON ? (game.green = new BlockGreen(game)) : null;   // the rich street's leaves, pots, covers and pigeons
   // the landmarks not built yet: behind the title, during play, and wherever you arrive (streaming.js)
   const streaming = game.streaming = new Streaming(game, { landmarks, weldPool, takeTrees, standIns: buildings.standIns, countOwners,
     releaseLandmarkArrays, releaseCanvasTextures, shrinkLandmarkCanvases, hiddenIds, PACK, home: start });
@@ -610,7 +609,7 @@ async function boot() {
   if (B.failed) return;   // (the loading screen says why)
   setLoad(1, 'Ready');
   // photo textures: streamed after the start (tests and snapshots wait for them)
-  if (params.has('snap') && RICH) await loadGreen(quality);
+  if (params.has('snap')) await loadGreen(quality);
   if (params.has('snap')) { await loadTextures(renderer, true); await loadBlock(renderer, true); } else loadTextures(renderer, false, undefined, isTouch && quality.key === 'low' ? 256 : 0).then(() => loadBlock(renderer));
   step(1 / 60);
   hud.showMenu(); title.show();

@@ -187,5 +187,16 @@ def lay(at, ims, grey=0.0, dark=1.0):
     C.paste(Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8)), at); NN.paste(ims[1], at); O.paste(ims[2], at)
 lay((0, 0), iron('ManholeCover005', (0, 0, 1024, 1024), (512, 512), wipe=((460, 480, 565, 550),)), 0.55, 0.8)
 lay((512, 0), iron('Grate002', (0, 0, 1024, 1024), (512, 512)), 0.4, 0.85)
+# every cast name, mark and number goes: (degrees from, to, radius from, to) round the cover's middle, boxes on the grate's frame
+CAST = [(6, 17, 207, 237), (39, 51, 211, 229), (41, 52, 184, 205), (121, 148.5, 211, 229), (126, 144, 184, 205), (161, 170, 230, 237), (305, 321, 209, 228), (303, 323, 184, 205)]
+RAIL = [(566, 168, 591, 340), (566, 168, 602, 209), (948, 160, 974, 354)]
+yy, xx = np.mgrid[0:512, 0:1024]; rr, dg = np.hypot(xx - 256, yy - 256), np.degrees(np.arctan2(yy - 256, xx - 256)) % 360; hide = np.zeros((512, 1024), bool)
+for a0, a1, r0, r1 in CAST: hide |= (dg > a0) & (dg < a1) & (rr > r0) & (rr < r1) & (xx < 512)
+for x0, y0, x1, y1 in RAIL: hide |= (xx >= x0) & (xx < x1) & (yy >= y0) & (yy < y1)
+c, soft = np.asarray(C, np.float32), ndi.gaussian_filter(hide.astype(np.float32), 1.0)[..., None]
+lum = c.mean(2); ok = (~hide & (lum > 40) & (lum < 130)).astype(np.float32); w = ndi.gaussian_filter(ok, 9) + 1e-4   # (bare iron near by: no hole, no polished stud)
+fill = np.dstack([ndi.gaussian_filter(c[..., k] * ok, 9) / w for k in range(3)]); grain = ndi.gaussian_filter(np.random.default_rng(5).normal(0, 1, (512, 1024)), 0.8)[..., None] * 9
+C = Image.fromarray(np.clip(c * (1 - soft) + (fill + grain) * soft, 0, 255).astype(np.uint8))
+n = np.asarray(NN, np.float32); NN = Image.fromarray(np.clip(n * (1 - soft) + (np.float32([128, 128, 253]) + grain * np.float32([0.5, 0.5, 0])) * soft, 0, 255).astype(np.uint8))
 save(np.asarray(C, np.float32) / 255, 'iron_c.jpg', 82); save(np.asarray(NN, np.float32) / 255, 'iron_n.jpg', 80, subsampling=0); save(np.asarray(O, np.float32) / 255, 'iron_a.jpg', 75)
 for f in ('leaves_c', 'leaves_a', 'litter_c', 'litter_a', 'litter_n', 'iron_c', 'iron_n', 'iron_a'): print(f, os.path.getsize(f'{out}/{f}.jpg') // 1024, 'KB')

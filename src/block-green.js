@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { U, fogify } from './env.js';
 import { RICH, RICH_ZONE, inRich } from './block.js';
+import { params } from './config.js';
 import { plantRich, RICH_KINDS } from './block-trees.js';
 import { Clutter } from './block-clutter.js';
 
@@ -52,14 +53,16 @@ async function masked(tex, c, a, keep, aniso) {
 const blank = (wrap) => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.colorSpace = THREE.SRGBColorSpace; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; };
 async function plain(tex, f, aniso, wrap) { const b = await bitmap(f); tex.dispose(); tex.image = b; tex.flipY = false; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = aniso; if (wrap) tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.needsUpdate = true; }
 
-const TEX = RICH ? { leaves: blank(), litter: blank(true), litterN: new THREE.Texture(), iron: blank(), ironN: new THREE.Texture() } : null;
+export const GREEN_ON = RICH && params.get('green') !== '0';   // (?green=0: the rich street without its trees, leaves and clutter)
+const TEX = GREEN_ON ? { leaves: blank(), litter: blank(true), litterN: new THREE.Texture(), iron: blank(), ironN: new THREE.Texture() } : null;
 let loading = null;
 export function loadGreen(quality) {
+  if (!GREEN_ON) return Promise.resolve();
   const a = Math.min(8, quality.aniso || 4);
   return loading || (loading = Promise.all([masked(TEX.leaves, 'leaves_c.jpg', 'leaves_a.jpg', true, a), masked(TEX.litter, 'litter_c.jpg', 'litter_a.jpg', false, a), plain(TEX.litterN, 'litter_n.jpg', a, true), masked(TEX.iron, 'iron_c.jpg', 'iron_a.jpg', false, a), plain(TEX.ironN, 'iron_n.jpg', a)]).then(() => { TEX.done = true; }, (e) => { loading = null; console.warn('rich street: leaves', e); }));
 }
 // main.js, right after the trees are made
-export function richTrees(trees) { if (RICH) plantRich(trees, TEX.leaves); }
+export function richTrees(trees) { if (GREEN_ON) plantRich(trees, TEX.leaves); }
 
 // ---------------------------------------------------------------- a leaf: two halves folded along the midrib
 function leafGeo() {
