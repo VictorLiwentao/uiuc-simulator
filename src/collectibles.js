@@ -51,13 +51,15 @@ export class Collectibles {
     return best;
   }
   update(dt) {
+    const cam = this.g.camera.position;
     const g = this.g; this.t += dt;
     const P = g.player.pos; let k = 0;
     for (const it of this.items) {
       const have = this.got.has(it.id);
       if (!have && g.state === 'play' && (it.x - P.x) ** 2 + (it.z - P.z) ** 2 < 1.69 && P.y < 2) this.collect(it);   // (squared: Math.hypot allocates)
       const s = have ? 0.0001 : 1;
-      this.o.position.set(it.x, 1.25 + Math.sin(this.t * 2 + k) * 0.12, it.z); this.o.rotation.set(0, this.t * 1.6 + k, 0); this.o.scale.setScalar(s); this.o.updateMatrix();
+      const near = Math.sqrt((it.x - cam.x) ** 2 + (1.25 - cam.y) ** 2 + (it.z - cam.z) ** 2), lens = Math.min(1, Math.max(0.001, (near - 1.7) / 1.1));   // one right before the lens hides you: it shrinks away
+      this.o.position.set(it.x, 1.25 + Math.sin(this.t * 2 + k) * 0.12, it.z); this.o.rotation.set(0, this.t * 1.6 + k, 0); this.o.scale.setScalar(s * lens); this.o.updateMatrix();
       this.mesh.setMatrixAt(k, this.o.matrix);
       this.o.position.y = GROUND.mark; this.o.rotation.set(0, 0, 0); this.o.scale.setScalar(s * (1 + 0.08 * Math.sin(this.t * 3 + k))); this.o.updateMatrix();
       this.rings.setMatrixAt(k, this.o.matrix);

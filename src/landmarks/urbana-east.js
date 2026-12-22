@@ -1043,7 +1043,7 @@ function goodwinRow(F, G, C, kit) {
       for (const k of L > 30 ? [1, nb - 2] : [Math.floor(nb / 2)]) {
         const u = 1 + b * (k + 0.5);
         F.fbox(C.concDk, fr, u - 1.2, u + 1.2, 0, 0.12, -1.3, 0);
-        G.fdoor(fr, u, 0.12, 1.9, 2.2, { frame: C.dark, wood: true, leaf: 2.13 });
+        G.fdoor(fr, u, 0.12, 1.9, 2.2, { frame: C.dark, wood: true });
         F.fbox(C.dark, fr, u - 1.3, u + 1.3, 2.75, 2.9, -1.1, 0.02);
         { const p = fr.P(u, 2.6, -0.5), [x, z] = F.W(p[0], p[2]); kit.lamp(x, 2.6, z, 0.18, 14); }
       }
