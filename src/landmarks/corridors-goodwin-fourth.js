@@ -189,7 +189,7 @@ const BUILD = {
   spring1006({ C, K, blk, G }) {
     blk({ id: 'w556874142', fd: 's', n: 2, fh: 2.8, yb: 0.3, wall: K.sage, win: W3(C, { frame: C.white, w: 1.2 }),
       roof: { type: 'gable', axis: 'side', pitch: 0.35, ov: 0.45, p: C.shingle }, door: false,
-      after: (x) => { G.laps(x.front.fr, 0, x.front.L, 0.4, x.E - 0.2, K.sageLap); const e = G.faceEdge(x.edges, 'w') || x.front; G.gallery(e.fr, 1.2, e.L - 1.0, [3.1], { deck: C.conc, rail: C.dark, post: C.metal }); G.gallery(x.front.fr, 1.4, x.front.L - 1.4, [3.1], { deck: C.conc, rail: C.dark, post: C.metal, stairs: false, dp: 1.2 }); } });
+      after: (x) => { G.laps(x.front.fr, 0, x.front.L, 0.4, x.E - 0.2, K.sageLap); const e = G.faceEdge(x.edges, 'w') || x.front; G.gallery(e.fr, 1.2, e.L - 1.0, [3.1], { deck: C.conc, rail: C.dark, post: C.metal }); G.gallery(x.front.fr, 1.4, x.front.L - 1.4, [3.1], { deck: C.conc, rail: C.dark, post: C.metal, stairs: false, dp: 1.2, mid: true }); } });
   },
   spring1004({ C, K, blk }) {
     blk({ id: 'w556874143', fd: 's', n: 3, fh: 2.8, yb: 0.35, wall: K.brownBr, win: W3(C, { frame: C.white, w: 1.0, h: 1.2 }),
@@ -213,7 +213,7 @@ const BUILD = {
     G.houseR({ id: 'w556890520', fd: 'e', E: 5.9, yb: 0.6, wall: K.shingleBrn, laps: K.shingleLap, trim: C.cream, sill: C.cream,
       roof: { type: 'hip', pitch: 0.5, p: C.slate, ov: 0.55 }, dormers: 1, chimney: [0.25, 'left'], chimP: C.brickBr,
       rows: [{ y0: 1.5, y1: 2.9, w: 0.95 }, { y0: 4.0, y1: 5.2, w: 1.0 }],
-      porch: { u0: 0.04, u1: 0.96, dp: 2.4, h: 3.0, enclosed: true, wallP: K.shingleBrn, trim: C.cream, roof: 'flat', cols: 4, su: 0.62 } });
+      porch: { u0: 0.04, u1: 0.96, dp: 2.4, h: 3.0, enclosed: true, wallP: K.shingleBrn, trim: C.cream, roof: 'flat', cols: 4, su: 0.62 }, door: { u: 0.62 } });
   },
   greg205garage({ C, K, G }) { G.garage({ id: 'w556890521', fd: 'e', wall: K.paleGrey, laps: K.paleGreyLap }); },
   greg207garage({ C, K, G }) { G.garage({ id: 'w556890522', fd: 'e', wall: C.sidW, laps: K.paleGreyLap }); },

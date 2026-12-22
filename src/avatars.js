@@ -111,10 +111,26 @@ function buildData(ix, id, ab) {
   });
   if (!lods[2]) lods[2] = lods[1];
   const d = rigData(ix, { id, meta, sex: meta.sex, nb, parent, T, Q, lods });
+  smoothHair(d);
   // four geometries: the sharp one (separate textures), atlas LOD0, LOD1, LOD2. Never disposed (shared by everyone).
   d.geo = { hi: makeGeo(lods[0], false), a0: makeGeo(lods[0], true), a1: makeGeo(lods[1], true), a2: lods[2] === lods[1] ? null : makeGeo(lods[2], true) };
   d.geo.a2 = d.geo.a2 || d.geo.a1;
   return d;
+}
+// Hair is made of cards laid over one another, each with a normal of its own: with the sun ahead every card's edge lit up
+// as a pale ridge, and black hair looked like a cracked helmet. It is lit as the one round shape it is: out from the
+// middle of the head, and for long hair from the line down through the neck. (hairMat: seen from either side)
+function smoothHair(d) {
+  const h = d.WP[d.ix.head], cy = h.y + 0.1, v = new THREE.Vector3(), o = new THREE.Vector3();
+  for (const L of new Set(d.lods)) {
+    const of = new Set(); for (const g of L.groups) if (g.mat === 'hair') for (let i = g.start; i < g.start + g.count; i++) of.add(L.idx[i]);
+    for (const i of of) {
+      const a = i * 3, x = L.pos[a], y = L.pos[a + 1], z = L.pos[a + 2];
+      v.set(x - h.x, y - Math.min(y, cy), z - h.z - 0.02).normalize(); o.set(L.nrm[a], L.nrm[a + 1], L.nrm[a + 2]).normalize();
+      v.lerp(o, v.dot(o) > 0 ? 0.2 : 0).normalize();   // (a little of the card's own, where it faces out)
+      L.nrm[a] = Math.round(v.x * 127); L.nrm[a + 1] = Math.round(v.y * 127); L.nrm[a + 2] = Math.round(v.z * 127);
+    }
+  }
 }
 // the bind pose in world space, and what the handle rig needs from it (d: parent, T, Q, lods)
 function rigData(ix, d) {
@@ -268,7 +284,13 @@ const noSelfShadow = (shader) => {
   vDirectionalShadowCoord[ 0 ].z -= 0.5 * length( vec3( directionalShadowMatrix[ 0 ][ 0 ][ 2 ], directionalShadowMatrix[ 0 ][ 1 ][ 2 ], directionalShadowMatrix[ 0 ][ 2 ][ 2 ] ) );
 #endif`);
 };
-const personMat = (o) => fogify(new THREE.MeshStandardMaterial(o), noSelfShadow);
+const personMat = (o, extra = noSelfShadow) => fogify(new THREE.MeshStandardMaterial(o), extra);
+// (a card's back has the same normal as its front: smoothHair; and hair does not shine like a hard shell)
+const hairShade = (shader) => {
+  noSelfShadow(shader);
+  shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize( vNormal ); nonPerturbedNormal = normal;')
+    .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n  material.specularColor *= 0.5; material.specularF90 = 0.35;');
+};
 function hairMat(m) { m.alphaTest = 0.5; m.side = THREE.DoubleSide; m.alphaToCoverage = QUALITY.aa; return m; }
 // the player's own sharper materials: body, head, hair (+ normal maps)
 export function hiMaterials(id) {
@@ -280,14 +302,14 @@ export function hiMaterials(id) {
 }
 function hiHair(id) {
   const k = 'hair:' + id; let m = MATS.get(k); if (m) return m;
-  m = hairMat(personMat({ map: tex(base() + id + '_r.webp'), roughness: 0.62, metalness: 0 })); m.userData.shared = true; MATS.set(k, m); return m;
+  m = hairMat(personMat({ map: tex(base() + id + '_r.webp'), roughness: 0.62, metalness: 0 }, hairShade)); m.userData.shared = true; MATS.set(k, m); return m;
 }
 // one atlas, two materials (opaque body, alpha-tested hair)
 export function atlasMaterials(id) {
   const k = 'a:' + id; let m = MATS.get(k); if (m) return m;
   const t = tex(base() + id + (QUALITY.low ? '_s.webp' : '_c.webp'));
   const body = personMat({ map: t, roughness: 0.75, metalness: 0 });
-  const hair = hairMat(personMat({ map: t, roughness: 0.65, metalness: 0 }));
+  const hair = hairMat(personMat({ map: t, roughness: 0.65, metalness: 0 }, hairShade));
   m = [body, hair]; m.forEach(x => x.userData.shared = true); MATS.set(k, m); return m;
 }
 

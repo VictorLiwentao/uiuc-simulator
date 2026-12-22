@@ -12,6 +12,7 @@
 // module's result listens with landmarks.onBuilt(batch => ...): told once a batch is finished (streaming.js) and shown.
 // Budget per landmark: <= ~20k triangles, <= 3 draw calls (merge parts with kit.merge, share kit.material()).
 import { makeKit, lmTrees, lmLamps } from './kit.js';
+import { layOnGround } from './lay.js';
 import { importRetry, moduleUrl } from '../net.js';
 import { nextFrame } from '../frame.js';
 import { AREAS, CELL as AREA_CELL, META, TREES } from './areas.js';
@@ -536,6 +537,8 @@ export function createLandmarks(ctx) {
         ...(ctx.world ? lmTrees(ctx.world) : []).slice(nT0).map(t => [t.x - 1, t.z - 1, t.x + 1, t.z + 1]),
         // (its own walls only: other systems may add some while it pauses)
         ...(ctx.collision ? ctx.collision.polys.slice(nP0).filter(p => p.src === m.meta.name).map(p => [p.minx, p.minz, p.maxx, p.maxz]) : [])]) : null;
+      await step();
+      try { out.laid = (out.laid || 0) + layOnGround(ctx.THREE, res.object, ctx.terrain); } catch (e) { console.error('landmark laying failed', m.meta.name, e); }
       await step();
       await splitObject(ctx.THREE, res.object, cull, !!m.meta.detail, step);
       await step();

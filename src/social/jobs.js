@@ -12,6 +12,7 @@
 //   end    ['rs', id, value] each player's own result (tag: ms as IT, frisbee: catches)
 import * as THREE from 'three';
 import { isTouch } from '../config.js';
+import { say, touchWords } from '../input.js';
 import { checkpointRing, groundRing, beam, textSprite, disposeObj } from './fx.js';
 import { esc, fmtT, fmtMs, fmtD, ord, clamp, num, shortId, hashStr, rng } from './util.js';
 
@@ -106,7 +107,7 @@ export class Race {
   hud() {
     const n = this.cps.length - 1, st = this.standings(), me = this.S.selfId(), place = this.place();
     const t = this.went ? (this.done != null ? this.done : this.ms()) : 0;
-    const warn = this.wrong && this.went && this.done == null ? `<div class="d" style="color:#ff8a7a;font-weight:700">Wrong ride: ${this.mode === 'bike' ? 'back on your bike (B)' : this.mode === 'board' ? 'back on your board (V)' : 'on foot only (B / V to step off)'}</div>` : '';
+    const warn = this.wrong && this.went && this.done == null ? `<div class="d" style="color:#ff8a7a;font-weight:700">Wrong ride: ${this.mode === 'bike' ? touchWords('back on your bike (B)') : this.mode === 'board' ? touchWords('back on your board (V)') : `on foot only${say(' (B / V to step off)', ': tap Walk')}`}</div>` : '';
     return `<div class="k"><span>${this.event ? 'Event' : 'Race'} · ${SHORT[this.mode]}</span><span>${this.done != null ? 'Finished' : `CP ${Math.min(n, this.next - 1)}/${n}`}</span></div>
       <div class="t">${esc(this.course.name)}</div><div class="big">${fmtMs(t)}</div>${warn}
       <ol>${st.slice(0, 6).map((id, i) => { const p = this.prog.get(id); return `<li class="${id === me ? 'me' : ''}"><span><i>${i + 1}</i>${esc(this.S.isMe(id) ? 'You' : this.S.name(id))}</span><span>${p && p.fin != null ? fmtMs(p.fin) : `${p ? p.cp : 0}/${n}`}</span></li>`; }).join('')}</ol>

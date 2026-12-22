@@ -62,12 +62,12 @@ function bif(F, P) {
     }
     if (isCommons(a, b)) {    // four-storey glass Commons facing the court
       F.fq(F.GL, fr, 0, L, 0, YA - 0.2, 0.25);
-      const n = Math.round(L / 1.9);
-      for (let k = 0; k <= n; k++) { const u = L * k / n; F.fbox(MUL, fr, u - 0.06, u + 0.06, 0, YA - 0.2, -0.12, 0.25); }
-      for (const y of [0.05, 4.5, 8.8, 13.1, YA - 0.35]) F.fbox(MUL, fr, 0, L, y, y + 0.12, -0.1, 0.25);
-      for (let k = 0; k < n; k++) { const u = L * (k + 0.5) / n; F.fbox(MUL, fr, u - 0.02, u + 0.02, 0, YA - 0.2, 0.15, 0.25); }
-      // entrance doors into the Commons from the court
-      F.fbox(DK, fr, L / 2 - 2.2, L / 2 + 2.2, 0, 2.7, 0.05, 0.25);
+      // the doors into the Commons from the court fill the middle bays up to DH: no mullion or foot rail runs through them
+      const n = Math.round(L / 1.9), nd = n % 2 ? 3 : 2, da = L * (n - nd) / 2 / n, db = L * (n + nd) / 2 / n, DH = 2.8, foot = (u) => (u > da + 0.1 && u < db - 0.1 ? DH : 0);
+      for (let k = 0; k <= n; k++) { const u = L * k / n; F.fbox(MUL, fr, u - 0.06, u + 0.06, foot(u), YA - 0.2, -0.12, 0.25); }
+      for (const [a, b, y] of [[0, da, 0.05], [db, L, 0.05], [da, db, DH], [0, L, 4.5], [0, L, 8.8], [0, L, 13.1], [0, L, YA - 0.35]]) F.fbox(MUL, fr, a, b, y, y + 0.12, -0.1, 0.25);
+      for (let k = 0; k < n; k++) { const u = L * (k + 0.5) / n; F.fbox(MUL, fr, u - 0.02, u + 0.02, foot(u), YA - 0.2, 0.15, 0.25); }
+      F.door(fr, L / 2, 0.23, { w: db - da - 0.12, h: DH, leaf: 2.25, pull: 'bar', frameP: DK, leafP: DK });
       F.fbox(LS, fr, -0.3, L + 0.3, YA - 0.2, YA + 0.25, -0.35, 0.3);
       return;
     }
@@ -151,8 +151,7 @@ function bif(F, P) {
     const fr = F.frame(11, -44.15, 0, -1), u = 10;
     F.fbox(LS, fr, u - 4.2, u + 4.2, 0, 9.0, -0.6, 0.02);
     F.fbox(DK, fr, u - 3.0, u + 3.0, 0, 3.4, -0.62, -0.5);
-    F.fq(F.GL, fr, u - 2.9, u + 2.9, 0.05, 3.3, -0.64);
-    for (const du of [-1.45, 0, 1.45]) F.fbox(MUL, fr, u + du - 0.04, u + du + 0.04, 0, 3.3, -0.7, -0.6);
+    F.door(fr, u, -0.64, { w: 5.8, h: 3.3, leaf: 2.35, pull: 'bar', frameP: DK, leafP: DK });
     F.fq(F.GL, fr, u - 3.0, u + 3.0, 4.6, 8.3, -0.64);
     for (const du of [-1.5, 0, 1.5]) F.fbox(MUL, fr, u + du - 0.05, u + du + 0.05, 4.6, 8.3, -0.72, -0.6);
     F.fbox(ZNd, fr, u - 4.6, u + 4.6, 3.58, 4.02, -2.6, -0.6);
@@ -163,9 +162,8 @@ function bif(F, P) {
   {
     const fr = F.frame(40.2, 4.0, 1, 0), u = 4.0;
     F.fbox(LS, fr, u - 3.4, u + 3.4, 0, 13.55, -0.45, 0.02);
-    F.fq(F.GL, fr, u - 2.4, u + 2.4, 0.05, 3.2, -0.47);
+    F.door(fr, u, -0.47, { w: 4.85, h: 3.2, leaf: 2.3, pull: 'bar', frameP: DK, leafP: DK });
     F.fbox(DK, fr, u - 2.5, u + 2.5, 3.2, 3.32, -0.5, -0.4);
-    for (const du of [-1.2, 0, 1.2]) F.fbox(MUL, fr, u + du - 0.04, u + du + 0.04, 0, 3.2, -0.52, -0.45);
     for (const y of [4.6, 8.6]) { F.fq(F.GL, fr, u - 1.9, u + 1.9, y + 0.6, y + 3.6, -0.47); F.fbox(MUL, fr, u - 0.04, u + 0.04, y + 0.6, y + 3.6, -0.52, -0.45); }
     F.fbox(ZNd, fr, u - 3.0, u + 3.0, 3.5, 3.7, -2.2, -0.45);
     F.fbox(PAVE, fr, u - 4, u + 4, -0.15, 0.06, -5, 0);

@@ -5,6 +5,7 @@
 // a footprint-true house (walls on every edge, gable or hip roof, porch), exterior stair galleries for the 1970s
 // walk-ups, a garage, a Quonset hut, a striped lot with wheel stops, a dumpster.
 // Built on facade-kit.js: everything goes into its four shared buckets (brick, stone, glass, roof).
+import { clearPosts } from './door-kit.js';
 import { carGeometry } from './car-kit.js';
 
 // (a generator: it pauses between its scans of the map, so the build that delegates to it can)
@@ -162,13 +163,7 @@ export function* makeParts(F, kit) {
   G.fw = (fr, u, y0, y1, w, o = {}) => F.window(fr, u, y0, y1, w, WPT, o);
 
   // glass door with frame (flush), u centre, w wide, from y0, h tall
-  G.fdoor = (fr, u, y0, w, h, o = {}) => {
-    const a = u - w / 2, b = u + w / 2;
-    F.fq(o.frame || C.dark, fr, a - 0.1, b + 0.1, y0, y0 + h + 0.1, -0.014);
-    F.fq(GL, fr, a, b, y0, y0 + h, -0.03);
-    F.fq(o.frame || C.dark, fr, u - 0.04, u + 0.04, y0, y0 + h, -0.036);
-    F.fq(o.frame || C.dark, fr, a, b, y0 + h * 0.78 - 0.04, y0 + h * 0.78 + 0.04, -0.036);
-  };
+  G.fdoor = (fr, u, y0, w, h, o = {}) => F.flushDoor(fr, u, y0, w, h, { ...o, frame: o.frame || C.dark });
 
   // ------------------------------------------------------------------ roofs
   // hipped roof on any (wound) outline: eaves on an outward offset 'ov' at the wall top y, slopes rising 'pitch' per
@@ -410,9 +405,9 @@ export function* makeParts(F, kit) {
         }
       }
       // bands and cornice
-      for (const bd of s.bands || []) if (bd.y1 <= top + 0.01) F.fbox(bd.p, fr, -(bd.out ?? 0.05), L + (bd.out ?? 0.05), bd.y0, bd.y1, -(bd.out ?? 0.05), 0.02);
+      for (const bd of s.bands || []) if (bd.y1 <= top + 0.01) for (const [a, b] of F.beside(L, isDoor && { u: door.u, w: door.w, y0: yb, y1: yb + 2.5 }, bd.y0, bd.y1, bd.out ?? 0.05)) F.fbox(bd.p, fr, a, b, bd.y0, bd.y1, -(bd.out ?? 0.05), 0.02);
       if (s.cornice && top >= E - 0.01) F.fbox(s.cornice.p, fr, -(s.cornice.out ?? 0.2), L + (s.cornice.out ?? 0.2), top - s.cornice.h, top, -(s.cornice.out ?? 0.2), 0.02);
-      if (s.base) F.fbox(s.base.p, fr, -0.05, L + 0.05, 0, s.base.h, -0.05, 0.02);
+      if (s.base) for (const [a, b] of F.beside(L, isDoor && { u: door.u, w: door.w, y0: yb, y1: yb + 2.5 }, 0, s.base.h, 0.05)) F.fbox(s.base.p, fr, a, b, 0, s.base.h, -0.05, 0.02);
       // entrance
       if (isDoor) {
         const u = door.u, w = door.w, dh = 2.5;
@@ -508,7 +503,7 @@ export function* makeParts(F, kit) {
       F.fbox(trim, fr, -0.1, L + 0.1, E - 0.32, E, -0.16, 0.02);
       if (s.quoins) for (const u of [0.25, L - 0.25]) for (let y = yb + 0.1, k = 0; y < E - 0.6; y += 0.55, k++) F.fbox(s.quoins, fr, u - (k % 2 ? 0.32 : 0.22), u + (k % 2 ? 0.32 : 0.22), y, y + 0.48, -0.04, 0.02);
       if (isF) {
-        F.fq(C.door, fr, fu - dw / 2, fu + dw / 2, yb, yb + 2.6, 0.16);
+        F.noteDoor(fr, fu, yb); F.fq(C.door, fr, fu - dw / 2, fu + dw / 2, yb, yb + 2.6, 0.16);
         F.fq(GL, fr, fu - dw / 2 + 0.15, fu + dw / 2 - 0.15, yb + 2.0, yb + 2.5, 0.15);
         F.fbox(trim, fr, fu - dw / 2 - 0.25, fu + dw / 2 + 0.25, yb + 2.6, yb + 2.85, -0.08, 0.02);
         let foot = -0.3;
@@ -602,7 +597,7 @@ export function* makeParts(F, kit) {
   G.laps = (fr, u0, u1, y0, y1, p, step = 0.32, dep = 0) => { for (let y = y0 + step; y < y1 - 0.05; y += step) F.fq(p, fr, u0 + 0.05, u1 - 0.05, y, y + 0.035, dep - 0.008); };   // dep: the face it lies on
   // a front door with frame, panel and a little glass
   G.door = (fr, u, y0, { w = 1.0, h = 2.15, p = C.door, frame = C.white, glass = true } = {}) => {
-    F.fq(frame, fr, u - w / 2 - 0.12, u + w / 2 + 0.12, y0, y0 + h + 0.12, -0.012);
+    F.noteDoor(fr, u, y0); F.fq(frame, fr, u - w / 2 - 0.12, u + w / 2 + 0.12, y0, y0 + h + 0.12, -0.012);
     F.fq(p, fr, u - w / 2, u + w / 2, y0, y0 + h, -0.03);
     if (glass) F.fq(GL, fr, u - w / 2 + 0.15, u + w / 2 - 0.15, y0 + h * 0.62, y0 + h - 0.15, -0.04);
     F.fq(C.alu, fr, u + w / 2 - 0.2, u + w / 2 - 0.12, y0 + 0.95, y0 + 1.05, -0.05);
@@ -622,7 +617,7 @@ export function* makeParts(F, kit) {
     if (o.lattice) { F.fq(o.lattice, fr, u0, u1, 0.05, yb - 0.06, -dp - 0.012); for (let u = u0 + 0.15; u < u1; u += 0.3) F.fq(C.shadow, fr, u - 0.06, u + 0.06, 0.1, yb - 0.1, -dp - 0.016); }
     else F.fq(o.skirt || C.shadow, fr, u0, u1, 0.05, yb - 0.08, -dp - 0.012);
     const n = o.cols ?? Math.max(2, Math.round((u1 - u0) / 2.4) + 1);
-    const cs = []; for (let k = 0; k < n; k++) cs.push(u0 + 0.2 + k * (u1 - u0 - 0.4) / (n - 1));
+    const cs = clearPosts(Array.from({ length: n }, (_, k) => u0 + 0.2 + k * (u1 - u0 - 0.4) / (n - 1)), su, sw / 2 + (o.piers ? 0.25 : 0.1));
     for (const u of cs) {
       if (o.piers) { // brick piers to rail height with short white columns above
         F.fbox(o.piers, fr, u - 0.25, u + 0.25, yb, yb + 1.0, -dp + 0.02, -dp + 0.52);
@@ -1039,7 +1034,7 @@ export function* makeParts(F, kit) {
         }
         if (s.porch) {
           const P0 = s.porch, u0 = L * (P0.u0 ?? 0.06), u1 = L * (P0.u1 ?? 0.94);
-          foot = G.porch(fr, u0, u1, P0.dp ?? 2.4, { yb, h: P0.h ?? (yb + 2.5), su: P0.su != null ? L * P0.su : fu, trim, roofP: P0.roofP || R.p || C.shingle, ...P0 });
+          foot = G.porch(fr, u0, u1, P0.dp ?? 2.4, { trim, ...P0, yb, h: P0.h ?? (yb + 2.5), su: P0.su != null ? L * P0.su : fu, roofP: P0.roofP || R.p || C.shingle });
         } else if (s.door !== false && yb > 0.1) { const ns = Math.max(1, Math.round(yb / 0.17)); F.steps(C.conc, fr, fu - 0.8, fu + 0.8, yb, ns, 0.28, 0); foot = -ns * 0.28; }
         if (s.bay) { // a canted bay window on the front
           const bu = L * s.bay.u, bw = s.bay.w, bd = 0.8, bh = s.bay.h ?? (yb + 2.6);
@@ -1155,14 +1150,15 @@ export function* makeParts(F, kit) {
   };
   // exterior stair and walkway galleries along wall frame fr from u0 to u1 at each floor level in ys (above the
   // ground floor), dp deep; a straight stair climbs along the wall from the ground at the u0 end (or u1 with fromEnd)
-  G.gallery = (fr, u0, u1, ys, { dp = 1.4, deck = C.wood, rail = C.dark, post = C.wood, fromEnd = false, stairs = true } = {}) => {
+  G.gallery = (fr, u0, u1, ys, { dp = 1.4, deck = C.wood, rail = C.dark, post = C.wood, fromEnd = false, stairs = true, mid = false } = {}) => {   // mid: a clear bay in the middle, before a door
     for (const y of ys) {
       F.fbox(deck, fr, u0, u1, y - 0.18, y, -dp, 0);
       F.fbox(rail, fr, u0, u1, y + 0.95, y + 1.02, -dp, -dp + 0.06);
       for (let u = u0 + 0.12; u < u1; u += 0.14) F.fbox(rail, fr, u - 0.015, u + 0.015, y, y + 0.95, -dp + 0.01, -dp + 0.04);
     }
     const yTop = Math.max(...ys);
-    for (let u = u0 + 0.15; u <= u1 - 0.1; u += Math.max(2.4, (u1 - u0 - 0.3) / Math.max(1, Math.round((u1 - u0) / 3)))) { F.fbox(post, fr, u - 0.09, u + 0.09, 0, yTop, -dp + 0.02, -dp + 0.2); const q = fr.P(u, 0, -dp + 0.1); kit.collideCircle(...F.W(q[0], q[2]), 0.15, yTop); }
+    const nb = Math.max(1, Math.round((u1 - u0) / 3)), bays = mid && nb % 2 === 0 ? nb - 1 : nb;
+    for (let u = u0 + 0.15; u <= u1 - 0.1; u += Math.max(2.4, (u1 - u0 - 0.3) / bays)) { F.fbox(post, fr, u - 0.09, u + 0.09, 0, yTop, -dp + 0.02, -dp + 0.2); const q = fr.P(u, 0, -dp + 0.1); kit.collideCircle(...F.W(q[0], q[2]), 0.15, yTop); }
     if (stairs) {
       const y1 = Math.min(...ys), n = Math.round(y1 / 0.18), run = 0.27, w = 1.0;
       for (let k = 0; k < n; k++) {

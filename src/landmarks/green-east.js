@@ -23,6 +23,7 @@
 //    and transomed leaded windows under hood moulds, a two-storey canted oriel with a parapet, a Tudor-arched door
 //    under a lantern and the yellow Etc sign, stone chimneys.
 // Everything is merged into six meshes (brick, limestone, smooth stone/concrete, glass, metal, slate).
+import { drawDoor } from './door-kit.js';
 export const meta = { name: 'Green Street east', osm: ['w137918154', 'w137918184', 'w138520017'] };
 
 export function build(kit) {
@@ -120,6 +121,8 @@ export function build(kit) {
       if (!h.noGlass) flat(Gl, h.glass || '#3a4448', fr, p, dd);
     }
   }
+  // a doorway (door-kit.js) round u in a face, its glass at depth dep, frame and leaves in one paint
+  const doorway = (fr, u, dep, o, col) => drawDoor(o, u, dep, (role, ...r) => { if (role === 'glass') fq(Gl, '#3a4448', fr, ...r.slice(0, 5)); else fbx(Mt, role === 'pull' ? '#c6cacc' : col, fr, ...r); });
   // gable roof over a rectangle: ridge along 'x' or 'z'; slopes overhang by ov at the eaves and og at the ends
   function gableRoof(M, col, x0, x1, z0, z1, yE, yR, axis, ov = 0.25, og = 0.2, th = 0.18, soffit = '#5b5650') {
     const S = (a, b, c, d, hint) => quad(M, col, a, b, c, d, hint);
@@ -231,8 +234,7 @@ export function build(kit) {
       fw(Sm, C.cope, fr, BU0 - 0.1, BU1 + 0.1, BT, BT + 0.3, 0.3, -0.55, 'ftblr');
       fw(Sm, C.lime, fr, BU0 + 0.3, BU1 - 0.3, 13.0, 15.6, -0.45, -0.55, 'ftblr');                   // raised panel
       for (const y of [4.75, 8.85]) fw(Sm, C.cope, fr, BU0 - 0.05, BU1 + 0.05, y, y + 0.22, -0.4, -0.55, 'ftblr');   // string courses
-      fq(Mt, '#2e2a26', bf, 1.65, 4.15, 0.15, 3.3, 0.33);                                            // doors
-      fq(Mt, C.frame, bf, 2.88, 2.92, 0.15, 3.3, 0.32);
+      doorway(bf, 2.9, 0.34, { w: 2.6, h: 3.15, y0: 0.15, leaf: 2.3, pull: 'bar' }, '#2e2a26');
       // brick plaza and steps on the centre walk
       slab(Bk, '#9c6a55', [[BU0 - 1.2, 0.45], [BU1 + 1.2, 0.45], [BU1 + 1.2, 7.4], [BU0 - 1.2, 7.4]], -0.2, 0.12);
       fw(Sm, C.conc, fr, BU0 + 0.6, BU1 - 0.6, 0.0, 0.15, -0.45, -1.4, 'ftlr');
@@ -652,7 +654,7 @@ export function build(kit) {
       slab(Sm, '#7d7a74', [[EX0, EZ0], [EX1, EZ0], [EX1, EZ1], [EX0, EZ1]], EH - 0.4, EH - 0.15);
       bx(Mt, '#9da1a3', 200, 203.4, EH - 0.15, EH + 1.3, -291, -288.6);
       // north door into the wing, under a flat canopy
-      fw(Sm, C.stL, fn, fn.L - 3.2, fn.L - 0.8, 0, 3.0, 0.3, -0.05, 'f'); fq(Mt, C.door, fn, fn.L - 2.9, fn.L - 1.1, 0.1, 2.6, -0.06);
+      fw(Sm, C.stL, fn, fn.L - 3.2, fn.L - 0.8, 0, 3.0, 0.3, -0.05, 'f'); doorway(fn, fn.L - 2.0, -0.07, { w: 1.8, h: 2.5, y0: 0.1, wood: true }, C.door);
     }
     // downpipes
     for (const [x, z] of [[165.45, -287.75], [165.05, -282.85], [183.75, -282.6]]) cyl(Mt, '#3b3e40', 0.07, 0.07, EAVE, x, 0, z, 6);

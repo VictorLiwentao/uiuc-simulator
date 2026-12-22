@@ -87,9 +87,9 @@ export const meta = {
   doors: [
     { at: [148.3, -719.0], half: 2.0, n: [-1, 0] },                      // Mathews Ave (main); the frame is turned exactly a quarter
     { at: [251.3, -727.9], half: 1.3, label: 'Enter Siebel Center for Computer Science (Goodwin Ave)' },
-    { at: [180.65, -726.9], half: 1.2, label: 'Enter Siebel Center for Computer Science (courtyard)' },
-    { at: [246.3, -746.9], half: 1.2, label: 'Enter Siebel Center for Computer Science (north-east)' },
-    { at: [165.9, -770.8], half: 1.2, label: 'Enter Siebel Center for Computer Science (north-west)' },
+    { at: [181.13, -726.9], half: 1.5, label: 'Enter Siebel Center for Computer Science (courtyard)' },
+    { at: [246.8, -746.9], half: 1.5, label: 'Enter Siebel Center for Computer Science (north-east)' },
+    { at: [167.35, -767.4], half: 0.9, label: 'Enter Siebel Center for Computer Science (north-west)' },
   ],
 };
 

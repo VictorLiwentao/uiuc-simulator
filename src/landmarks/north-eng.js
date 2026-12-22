@@ -32,6 +32,7 @@
 //    panels. A red-brick entrance bay carries a stone panel carved GYMNASIUM, copper lanterns, and a wooden ramp
 //    with rails.
 // Sides that no photo shows are continued in the same language.
+import { drawDoor } from './door-kit.js';
 export const meta = { name: 'CSL, CEE, Campbell Hall and Uni High', osm: ['w138519996', 'w477622561', 'w259492705', 'w138519992', 'w138520030', 'w138520022'] };
 
 export function* build(kit) {
@@ -151,6 +152,12 @@ export function* build(kit) {
     if (opt.mull) for (let k = 1; k <= opt.mull; k++) { const u = h.u0 + (h.u1 - h.u0) * k / (opt.mull + 1); q(u - 0.03, u + 0.03, h.y0, h.y1); }
     if (opt.tr) for (const y of opt.tr) q(h.u0, h.u1, y - 0.03, y + 0.03);
   }
+  // glass doors (door-kit.js), their pane o inward from the face
+  function doorSet(fr, u, dep, o, col) {
+    drawDoor({ pull: 'bar', ...o }, u, dep, (role, u0, u1, y0, y1, d0, d1) => {
+      if (role === 'glass') fq(GL, fr, u0, u1, y0, y1, -d0); else fb(SM, fr, u0, u1, y0, y1, -d1, -d0, role === 'pull' ? '#c6cacc' : col);
+    });
+  }
   // hipped roof over a rectangle (eave at yE on the overhang line, ridge at yR), optional flat soffit
   function hip(M, x0, x1, z0, z1, yE, yR, col, soff) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, Wd = x1 - x0, L = z1 - z0;
@@ -239,10 +246,10 @@ export function* build(kit) {
       const B = bump(fr, u0, u1, 1.3), F = B.F, L = B.L, c = L / 2;
       for (const S2 of [B.A, B.B]) { SW(S2, 0, 1.3, EV, []); base(S2, 0, 1.3); }
       const dw = west ? 2.4 : 1.5;
-      const hd = { u0: c - dw, u1: c + dw, y0: 0.0, y1: 3.55, D: 1.1 };
+      const hd = { u0: c - dw, u1: c + dw, y0: 0.0, y1: 3.55, D: 1.1, open: true };
       const s1 = { u0: 0.85, u1: 1.4, y0: 5.6, y1: 12.9, D: 0.25 }, s2 = { u0: L - 1.4, u1: L - 0.85, y0: 5.6, y1: 12.9, D: 0.25 };
       SW(F, 0, L, EV, [hd, s1, s2]); base(F, 0, hd.u0); base(F, hd.u1, L);
-      bars(F, hd, FR, -1.07, { mull: west ? 3 : 1, tr: [2.6] });
+      doorSet(F, c, 1.1, { w: 2 * dw, h: 3.55, leaf: 2.5 }, FR);
       for (const s of [s1, s2]) bars(F, s, FR, -0.22, { tr: [7.4, 9.2, 11.0] });
       // white band over the entrance, three-sided glass bay, white cap
       fb(SM, F, c - 3.25, c + 3.25, 3.55, 5.0, -0.05, 0.72, WH);
@@ -276,11 +283,11 @@ export function* build(kit) {
       }
       const B = bump(fr, 9.5, 19.5, 0.5), F = B.F, c = 5;
       for (const S2 of [B.A, B.B]) { SW(S2, 0, 0.5, EV, []); base(S2, 0, 0.5); }
-      const gs = { u0: c - 1.8, u1: c + 1.8, y0: 4.45, y1: 14.2, D: 0.22 }, dr = { u0: c - 1.4, u1: c + 1.4, y0: 0.0, y1: 3.2, D: 0.6 }, holes = [gs, dr];
+      const gs = { u0: c - 1.8, u1: c + 1.8, y0: 4.45, y1: 14.2, D: 0.22 }, dr = { u0: c - 1.4, u1: c + 1.4, y0: 0.0, y1: 3.2, D: 0.6, open: true }, holes = [gs, dr];
       win(holes, F, 1.35, 1.2); win(holes, F, 8.65, 1.2);
       SW(F, 0, 10, EV, holes); base(F, 0, dr.u0); base(F, dr.u1, 10);
       bars(F, gs, MUL, -0.19, { mull: 2, tr: [5.2, 6.0, 6.8, 7.6, 8.4, 9.2, 10.0, 10.8, 11.6, 12.4, 13.2] });
-      bars(F, dr, FR, -0.57, { mull: 1, tr: [2.5] });
+      doorSet(F, c, 0.6, { w: 2.8, h: 3.2, leaf: 2.4 }, FR);
       fb(SM, F, c - 2.1, c + 2.1, 3.2, 4.45, -0.05, 0.2, WH);
       fb(SM, F, c - 2.0, c + 2.0, 14.2, 14.55, -0.05, 0.22, WH);
       pediment(F, c, 5.0, EV - 0.02, 19.0, 16.1, 1.9, 17.7);
@@ -352,16 +359,24 @@ export function* build(kit) {
         bars(fr, h, FRC, -0.15, { mull: Math.max(1, Math.round((b - a) / 1.4) - 1), tr: [3.3] });
       }
     }
-    // aqua curtain-wall bay: ribbon windows over aqua spandrel panels, from u0 to u1, proud d
-    function aqua(fr, u0, u1, d, shades) {
+    // aqua curtain-wall bay: ribbon windows over aqua spandrel panels, from u0 to u1, proud d; dw: glass doors that wide in its middle
+    function aqua(fr, u0, u1, d, shades, dw = 0) {
       const B = bump(fr, u0, u1, d), F = B.F, L = B.L;
       for (const S2 of [B.A, B.B]) fb(SM, S2, 0, d, -0.3, 18.2, -0.05, 0, AQ);
+      const da = L / 2 - dw / 2, db = L / 2 + dw / 2;
+      if (dw) {
+        doorSet(F, L / 2, 0.08, { w: dw, h: 3.43 }, '#4b5559');
+        fq(GL, F, 0.15, L - 0.15, 3.43, 4.6, -0.08); bars(F, { u0: 0.15, u1: L - 0.15, y0: 3.4, y1: 4.6 }, '#4b5559', -0.05, { mull: 3 });
+        for (const [a, b] of [[0.15, da], [db, L - 0.15]]) { fq(GL, F, a, b, 0.6, 3.43, -0.08); bars(F, { u0: a, u1: b, y0: 0.6, y1: 3.47 }, '#4b5559', -0.05); }
+      }
       for (const [y0, y1] of [[0.6, 4.6], [6.0, 8.6], [10.0, 12.6], [14.0, 16.6]]) {
+        if (dw && y0 < 1) continue;
         fq(GL, F, 0.15, L - 0.15, y0, y1, -0.08);
         bars(F, { u0: 0.15, u1: L - 0.15, y0, y1 }, '#4b5559', -0.05, { mull: Math.max(1, Math.round(L / 1.5) - 1), tr: y0 < 1 ? [3.4] : [] });
       }
       for (const [y0, y1] of [[-0.3, 0.6], [4.6, 6.0], [8.6, 10.0], [12.6, 14.0], [16.6, 18.2]]) {
         const n = Math.max(1, Math.round(L / 1.5));
+        if (dw && y0 < 0) { fq(SM, F, 0, da, y0, y1, 0, AQ2); fq(SM, F, db, L, y0, y1, 0, AQ2); continue; }
         for (let k = 0; k < n; k++) fq(SM, F, k * L / n, (k + 1) * L / n, y0, y1, 0, k % 2 ? AQ : AQ2);
       }
       for (const u of [0.07, L - 0.07]) fb(SM, F, u - 0.08, u + 0.08, -0.3, 18.2, -0.1, 0.05, AQ);
@@ -409,7 +424,7 @@ export function* build(kit) {
       // corner return of the aqua bay
       aqua(fr, 0.45, 6.0, 0.45, [8.6, 12.6]);
       upper(fr, 6.0, 17.0, [7.4, 10.0, 12.6, 15.2]); ground(fr, 6.0, 17.0, 3.7);
-      const F = aqua(fr, 17.0, 23.4, 0.6, [12.6]);
+      const F = aqua(fr, 17.0, 23.4, 0.6, [12.6], 3.0);
       // entrance canopy
       fb(SM, F, 0.6, 5.8, 4.35, 4.6, 0, 2.6, MET); fb(SM, F, 0.55, 5.85, 4.25, 4.35, 2.45, 2.65, '#eceeee');
       upper(fr, 23.4, L, [24.8, 27.4, 30.0, 32.6, 35.2, 37.0]); ground(fr, 23.4, L, 3.9);

@@ -21,6 +21,7 @@
 //    a roll-up service door and steel doors toward the parking aisle are inferred.
 // Bike racks and the repair stand south of Wardall and north-west of the dining hall follow OSM.
 // Local frame: x east, z south, origin (470, -280); the complex is turned ~0.6 deg, so the group is rotated.
+import { drawDoor } from './door-kit.js';
 export const meta = { name: 'Illinois Street Residence Halls', osm: ['w899305028', 'w899305030', 'w899305029', 'w138520021'] };
 
 export function build(kit) {
@@ -345,7 +346,9 @@ export function build(kit) {
     // recessed two-storey entrance: gridded glass at the back, panel side walls, doors
     { const F = frame(18.6, -45.8, 0, -1), L = 18.6 - 11.8;
       glassWall(F, 0, L, { pitch: 0.85, bandC: C.panel });
-      col(Mt, K.dark); for (const u of [1.6, 3.4, 5.2]) { fbx(Mt, F, u - 0.85, u - 0.8, 0, 2.5, -0.12, 0.05); fbx(Mt, F, u + 0.8, u + 0.85, 0, 2.5, -0.12, 0.05); fbx(Mt, F, u - 0.85, u + 0.85, 2.45, 2.55, -0.12, 0.05); }
+      for (const u of [1.6, 3.4, 5.2]) drawDoor({ w: 1.72, h: 2.5, y0: 0.08, pull: 'bar' }, u, -0.09, (role, a, b, ya, yb, d0, d1) => {   // three pairs of doors, before the grid
+        if (role === 'glass') fq(Gl, F, a, b, ya, yb, d0); else { col(Mt, role === 'pull' ? K.mull : K.dark); if (d0 === d1) fq(Mt, F, a, b, ya, yb, d0); else fbx(Mt, F, a, b, ya, yb, d0, d1); }
+      });
       col(Pc, C.panel); bx(Pc, 11.6, 11.8, 0, RF0, -51.6, -45.8);
       col(Pc, C.conc); slab(Pc, 11.8, 18.6, -51.6, -45.8); }
     // north-west corner block: pale panels, three tall slot windows on its west face

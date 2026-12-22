@@ -186,7 +186,7 @@ export class Races {
     beam.position.y = 9; grp.add(beam); grp.userData.beam = beam;
     // name label: what kind of race over the course name
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const x = cv.getContext('2d');
-    x.fillStyle = 'rgba(13,26,48,0.8)'; x.beginPath(); x.roundRect(16, 12, 480, 104, 40); x.fill(); x.strokeStyle = M.col; x.lineWidth = 4; x.stroke();
+    x.fillStyle = 'rgba(13,26,48,0.94)'; x.beginPath(); x.roundRect(16, 12, 480, 104, 40); x.fill(); x.strokeStyle = M.col; x.lineWidth = 4; x.stroke();
     x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillStyle = M.col; x.font = '800 22px -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; x.letterSpacing = '4px'; x.fillText(M.kick.toUpperCase(), 256, 39);
     x.letterSpacing = '0px'; x.fillStyle = '#f4ead8';
@@ -313,7 +313,9 @@ export class Races {
     for (let i = 0; i < this.pads.length; i++) {
       const p = this.pads[i], d = Math.hypot(P.pos.x - p.position.x, P.pos.z - p.position.z);
       p.visible = d < 700 && (!this.run || this.run.c === COURSES[i]);
-      p.userData.ring.rotation.y = t * 0.6; p.userData.label.visible = d < 70 && !this.run;
+      p.userData.ring.rotation.y = t * 0.6; const L = p.userData.label; L.visible = d < 70 && !this.run;
+      // (from further off the sign grows with the distance, so it can be read as soon as it shows)
+      if (L.visible) { const k = Math.max(1, Math.min(4, g.camera.position.distanceTo(p.position) / 16)); L.scale.set(3.2 * k, 0.8 * k, 1); L.position.y = 2.7 + 0.4 * k; }
       p.userData.beam.visible = !this.run;   // (standing in it for the countdown, it's a wall of light)
     }
     const r = this.run; if (!r) return;

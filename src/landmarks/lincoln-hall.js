@@ -294,7 +294,7 @@ export function* build(kit) {
       for (const [u0, u1] of [[uc - 2.2, uc - 1.12], [uc - 1.0, uc + 1.0], [uc + 1.12, uc + 2.2]]) {
         const dbl = u1 - u0 > 1.5, leaves = dbl ? [[u0, (u0 + u1) / 2], [(u0 + u1) / 2, u1]] : [[u0, u1]];
         for (const [a2, b2] of leaves) {
-          g(fbox(b2 - a2 - 0.2, DH - FL - 0.6, 0.03, (a2 + b2) / 2, FL + 0.4, wd - 0.02));
+          g(fbox(b2 - a2 - 0.2, DH - FL - 0.6, 0.03, (a2 + b2) / 2, FL + 0.4, wd - 0.02));   // (down behind the bottom rail)
           tg(F, fbox(0.1, DH - FL, 0.07, a2 + 0.05, FL, wd), CELL.copper); tg(F, fbox(0.1, DH - FL, 0.07, b2 - 0.05, FL, wd), CELL.copper);
           tg(F, fbox(b2 - a2 - 0.2, 0.42, 0.07, (a2 + b2) / 2, FL, wd), CELL.copper);
           tg(F, fbox(b2 - a2 - 0.2, 0.22, 0.07, (a2 + b2) / 2, DH - 0.22, wd), CELL.copper);

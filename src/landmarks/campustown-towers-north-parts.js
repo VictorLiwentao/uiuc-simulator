@@ -148,7 +148,7 @@ export function makeTowerParts(kit, H) {
           case 'b': { const w = Math.min(cw - 0.5, c.w ?? 2.6); out.push({ u0: um - w / 2, u1: um + w / 2, y0: y0 + 0.02, y1: y1 - (c.head ?? 0.35), kind: 'balc' }); break; }
           case 'bp': { const w = Math.min(cw - 0.5, c.w ?? 1.7); out.push({ u0: um - w / 2, u1: um + w / 2, y0: y0 + 0.02, y1: y0 + 2.35, kind: 'bdoor', bw: Math.min(cw - 0.2, c.bw ?? 2.8) }); break; }
           case 's': { const m = c.m ?? 0.28; out.push({ u0: c.u0 + m, u1: c.u1 - m, y0: y0 + (ST.sill ?? 0.45), y1: y1 - (c.head ?? 0.75), kind: 'store' }); break; }
-          case 'd': { const m = c.m ?? 0.28, w = Math.min(cw - 2 * m, c.w ?? cw); out.push({ u0: um - w / 2, u1: um + w / 2, y0: y0 + 0.002, y1: y1 - (c.head ?? 0.75), kind: 'door', dw: c.dw ?? 1.9, name: c.name }); break; }
+          case 'd': { const m = c.m ?? 0.28, w = Math.min(cw - 2 * m, c.w ?? cw); out.push({ u0: um - w / 2, u1: um + w / 2, y0: y0 + (c.sill ?? 0.002), y1: y1 - (c.head ?? 0.75), kind: 'door', dw: c.dw ?? 1.9, name: c.name }); break; }
           case 'l': { const w = Math.min(cw - 0.6, c.w ?? 1.8); out.push({ u0: um - w / 2, u1: um + w / 2, y0: y0 + (c.sill ?? 1.2), y1: y0 + (c.sill ?? 1.2) + (c.h ?? 1.0), kind: 'louvre' }); break; }
           case 'g': { const w = Math.min(cw - 0.4, c.w ?? cw - 0.6); out.push({ u0: um - w / 2, u1: um + w / 2, y0: y0 + 0.002, y1: y0 + (c.h ?? 2.5), kind: 'garage' }); break; }
           case 'od': { const w = Math.min(cw - 0.5, c.w ?? 3.2); out.push({ u0: um - w / 2, u1: um + w / 2, y0: y0 + 0.002, y1: y0 + (c.h ?? 3.2), kind: 'odoor', col: c.col }); break; }
@@ -255,8 +255,7 @@ export function makeTowerParts(kit, H) {
         H.fq(GL, ST.glass || C.glassS, F, h.u0, h.u1, h.y0, h.y1, D);
         const yt = Math.min(h.y1 - 0.25, 2.45 + h.y0);
         H.fq(MT, fc, F, h.u0, h.u1, yt - 0.05, yt + 0.05, D - 0.02);
-        for (const u of [um - dw / 2, um, um + dw / 2]) H.fq(MT, fc, F, u - 0.045, u + 0.045, h.y0, yt, D - 0.02);
-        for (const u of [um - dw / 2 + 0.25, um + 0.25]) H.fq(MT, '#b9bcbd', F, u - 0.02, u + 0.02, h.y0 + 0.9, h.y0 + 1.5, D - 0.04);  // pulls
+        H.door(F, um, D - 0.01, { w: dw + 0.09, h: yt + 0.05 - h.y0, y0: h.y0, frame: fc, pull: 'bar', glass: ST.glass || C.glassS });
         const w = h.u1 - h.u0, nm = Math.max(1, Math.round(w / 1.6));
         for (let i = 1; i < nm; i++) { const u = h.u0 + w * i / nm; if (Math.abs(u - um) > dw / 2 + 0.1) H.fq(MT, fc, F, u - 0.04, u + 0.04, h.y0, h.y1, D - 0.02); }
         if (ST.canopy !== false) {
@@ -469,5 +468,11 @@ export function makeTowerParts(kit, H) {
     for (let u = u0; u <= u1 + 0.01; u += pitch) { const a = F.P(u, 0.05, d0), b = F.P(u, 0.05, d0 + sd); walkAB([a[0], a[2]], [b[0], b[2]], 0.1, c, 0.055); }
   }
 
-  return { C, pip, area, clean, edges, obb, obbDir, disc, hood, subO, hipO, extStair, gallery, acUnit, rotRect, holed, reveals, slab, lip, railing, glassRail, tower, sign, signBoard, rtu, overrun, roofClutter, gable, mansard, walkAB, pave, stalls };
+  // a plinth along a face (onEdge's F, L and rows), left open at the ground storey's doors
+  function plinth(M, col, F, L, rows, h, out, ext = 0) {
+    let u = -ext;
+    for (const c of rows[0]) if (c.t === 'd') { const um = (c.u0 + c.u1) / 2, w = Math.min(c.u1 - c.u0 - 2 * (c.m ?? 0.28), c.w ?? 99) / 2; if (um - w > u) H.slab(M, col, F, u, um - w, 0, h, -out, 0); u = um + w; }
+    if (L + ext > u) H.slab(M, col, F, u, L + ext, 0, h, -out, 0);
+  }
+  return { plinth, C, pip, area, clean, edges, obb, obbDir, disc, hood, subO, hipO, extStair, gallery, acUnit, rotRect, holed, reveals, slab, lip, railing, glassRail, tower, sign, signBoard, rtu, overrun, roofClutter, gable, mansard, walkAB, pave, stalls };
 }

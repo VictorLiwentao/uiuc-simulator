@@ -212,14 +212,21 @@ export class Spawns {
     for (const t of [2.4, 3.6, 4.8]) if (this.under(x - s * t, z + c * t) > 6) f += 3;
     return f;
   }
+  // is a street in the way between here and there? (across the street is not at the building, and traffic hides it)
+  across(x, z, fx, fz) {
+    const l = Math.hypot(fx - x, fz - z), n = Math.ceil(l / 2);
+    for (let i = 1; i < n; i++) if (this.under(x + (fx - x) * i / n, z + (fz - z) * i / n) >= 99) return 10;
+    return 0;
+  }
   // out along the walk in front of a door, 8-21 m from it, facing the door
   doorSpot(d, name) {
     let best = null, bs = 1e9;
     for (const t of [8, 10, 12, 14, 16, 18, 21]) for (const u of [0, -3, 3]) {
       const x = d.x + d.nx * t - d.nz * u, z = d.z + d.nz * t + d.nx * u;
       const s0 = Math.abs(t - 13) * 0.35 + Math.abs(u) * 0.5 + this.under(x, z); if (s0 >= bs) continue;
-      if (!this.ok(x, z) || this.boxed(x, z) >= 3 || !this.clearLine(x, z, d.x + d.nx * 1.6, d.z + d.nz * 1.6)) continue;
-      const yaw = Math.atan2(d.x - x, -(d.z - z)), s1 = s0 + this.behind(x, z, yaw); if (s1 >= bs) continue;
+      if (!this.ok(x, z) || this.boxed(x, z) >= 3 || !this.clearLine(x, z, d.x + d.nx * 1.6, d.z + d.nz * 1.6, 99)) continue;
+      const low = this.clearLine(x, z, d.x + d.nx * 1.6, d.z + d.nz * 1.6, 5) ? 0 : 6;   // (a bench or a hedge on the way: rather not, but still the door)
+      const yaw = Math.atan2(d.x - x, -(d.z - z)), s1 = s0 + low + this.across(x, z, d.x, d.z) + this.behind(x, z, yaw); if (s1 >= bs) continue;
       bs = s1; best = { x, z, yaw, name, how: 'door' };
     }
     return best;
@@ -253,13 +260,15 @@ export class Spawns {
           }
         }
         cand.sort((a, b) => a.s - b.s);
-        let tries = 0, best = null, bs = 1e9;
+        let tries = 0, best = null, bs = 1e9, first = null;
         for (const c of cand) {
           if (c.s > 90 || c.s >= bs || ++tries > 400) break;
           if (!this.ok(c.x, c.z) || (P.poly && this.pip(c.x, c.z, P.poly)) || this.boxed(c.x, c.z) >= 3) continue;
           const l = Math.hypot(c.fx - c.x, c.fz - c.z) || 1;
           if (!this.clearLine(c.x, c.z, c.fx - (c.fx - c.x) / l * 1.2, c.fz - (c.fz - c.z) / l * 1.2)) continue;
-          const yaw = Math.atan2(c.fx - c.x, -(c.fz - c.z)), s = c.s + (plain ? 0 : this.behind(c.x, c.z, yaw)); if (s >= bs) continue;
+          const yaw = Math.atan2(c.fx - c.x, -(c.fz - c.z)), a = plain ? 0 : this.across(c.x, c.z, c.fx, c.fz) * 0.3; if (!first) first = c;
+          // (near the spot that is best by the ground: a clear view behind is worth a few steps aside, not the back of the building)
+          const s = c.s + a + (plain ? 0 : this.behind(c.x, c.z, yaw) + (first ? 0.25 * Math.hypot(c.x - first.x, c.z - first.z) : 0)); if (s >= bs) continue;
           bs = s; best = { x: c.x, z: c.z, yaw, name, how: 'bldg' };
         }
         if (best) return best;
@@ -379,9 +388,10 @@ export class Spawns {
     for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, c = Math.cos(a), s = Math.sin(a); for (let t = 1; t <= 6; t++) if (col.inside(x + c * t, z + s * t, 0.1)) { n++; break; } }
     return n;
   }
-  clearLine(x0, z0, x1, z1) {
+  // (steps: over the last so many metres only what stands higher than a door's own steps is in the way)
+  clearLine(x0, z0, x1, z1, steps = 0) {
     const col = this.g.collision, L = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(L);
-    for (let i = 1; i < n; i++) { const t = i / n; if (col.inside(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 0.6)) return false; }
+    for (let i = 1; i < n; i++) { const t = i / n; if (col.inside(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, L * (1 - t) < steps ? 1.8 : 0.6)) return false; }
     return true;
   }
   // a hand-placed spot settled onto the nearest free walk within rad (or the nearest free point; or as given), clear

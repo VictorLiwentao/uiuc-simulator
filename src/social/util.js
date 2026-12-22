@@ -92,6 +92,7 @@ export const CSS = `
 #soc-card .k { font-size: calc(11.5px * var(--s)); font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: #ffb27a; }
 #soc-card .t { font-family: var(--font); font-size: calc(20px * var(--s)); margin: 4px 0 2px; line-height: 1.2; }
 #soc-card .d { font-size: calc(14px * var(--s)); opacity: .88; line-height: 1.4; } #soc-card.slim .d, #soc-card.slim .k, #soc-card.slim .bar { display: none; } #soc-card.slim { padding: 9px 14px 11px; } #soc-card.slim .t { font-size: calc(17px * var(--s)); margin: 0; } #soc-card.slim .b { margin-top: 8px; }
+#soc-card.row { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 13px; } #soc-card.row .t { flex: 1; font-size: 15px; } #soc-card.row .b { margin: 0; flex-wrap: nowrap; } #soc-card.row .soc-btn { padding: 8px 11px; } #soc-card.row [data-a="no"] { font-size: 0; } #soc-card.row [data-a="no"]::after { content: '✕'; font-size: 14px; }
 #soc-card .b { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 #soc-card .bar { height: 3px; border-radius: 3px; background: rgba(244,234,216,.15); margin-top: 12px; overflow: hidden; } #soc-card .bar i { display: block; height: 100%; background: var(--gold); }
 .soc-btn { font-family: var(--ui); font-weight: 700; font-size: calc(13.5px * var(--s)); letter-spacing: .06em; padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(244,234,216,.28); background: rgba(244,234,216,.07); color: #f4ead8; min-height: 38px; cursor: pointer; }

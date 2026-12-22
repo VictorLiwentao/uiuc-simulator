@@ -10,6 +10,7 @@
 // normal is (nx, nz); u runs along the wall to the right, y up, and a depth 'dep' is measured inward from the face
 // (negative = proud of it).
 import { FACE } from '../layers.js';
+import { drawDoor, noteDoorway } from './door-kit.js';
 
 // block capitals as strokes [x0, y0, x1, y1] in a unit cell (siebel-design.js uses them too)
 export const FONT = {
@@ -128,6 +129,27 @@ export function makeFacadeKit(kit) {
   F.hq = (p, fr, u0, u1, y, d0, d1, dir) => quad(p, fr.P(u0, y, d0), fr.P(u1, y, d0), fr.P(u1, y, d1), fr.P(u0, y, d1), [0, dir, 0]);
   // flat polygon in wall space [[u, y]] at depth dep
   F.fpoly = (p, fr, pts, dep = 0) => { const g = new THREE.ShapeGeometry(new THREE.Shape(pts.map(([u, y]) => new THREE.Vector2(u, y)))); g.translate(0, 0, -dep); g.applyMatrix4(fr.m); return geo(p, g); };
+
+  // a doorway: the shared door set (door-kit.js: frame, leaves, handles) in an opening w x h round u, its glass at depth
+  // dep. o: door-kit's own options, and the paints: frame, leaf (the frame's when left out), pull, glass
+  // (noteDoor alone: for a door drawn some other way)
+  F.noteDoor = (fr, u, y0) => { const p = fr.P(u, 0), [x, z] = F.W(p[0], p[2]), [x1, z1] = F.W(p[0] + fr.n[0], p[2] + fr.n[2]); noteDoorway(x, z, x1 - x, z1 - z, y0); };
+  F.door = (fr, u, dep, o = {}) => {
+    F.noteDoor(fr, u, o.y0);
+    const fp = o.frameP || P('stone', '#2c3033'), Q = { frame: fp, leaf: o.leafP || fp, pull: o.pullP || P('stone', '#c6cacc') };
+    drawDoor(o, u, dep, (role, ...r) => { if (r[4] === r[5]) F.fq(Q[role] || o.glassP || GL, fr, ...r.slice(0, 5)); else F.fbox(Q[role], fr, ...r); });
+  };
+
+  // glass doors drawn flush on a wall that has no opening there: a casing, and the door set as flat panes in the windows'
+  // layers (layers.js FACE). u: the middle, from y0, h tall, w wide; o.frame, o.leaf: paints
+  F.flushDoor = (fr, u, y0, w, h, o = {}) => {
+    const fp = o.frame || P('stone', '#2c3033');
+    F.fq(fp, fr, u - w / 2 - 0.1, u + w / 2 + 0.1, y0, y0 + h + 0.1, FACE.frame);
+    F.door(fr, u, FACE.glass, { w, h, y0, leaf: 2.2, pull: 'bar', flat: 0.4, ...o, frameP: fp, leafP: o.leaf || fp });
+  };
+
+  // the parts of 0..L that a band y0..y1 runs along when a door { u, w, y0, y1 } on that wall is left free (o: how far it runs past the ends)
+  F.beside = (L, door, y0, y1, o = 0) => (door && y1 > door.y0 + 0.01 && y0 < door.y1 ? [[-o, door.u - door.w / 2 - 0.1], [door.u + door.w / 2 + 0.1, L + o]] : [[-o, L + o]]);
 
   // ---------------------------------------------------------------- walls with openings
   // hole: { u, w, y0, y1, arch?: true (semicircular head above y1), seg?: rise (segmental head), circle?: {r} at (u, y) }

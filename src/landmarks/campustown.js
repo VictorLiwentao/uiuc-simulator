@@ -30,6 +30,7 @@
 //    Cane's (red brick, a cream band, the logo mural, a black patio canopy), Potbelly, Forage Kitchen and Legends
 //    (grey stucco with Illini blue pilasters and blue-and-orange striped awnings).
 // Shop and building names are drawn into one sign atlas (channel letters cut out, boards opaque) that lights at night.
+import { drawDoor } from './door-kit.js';
 import { U, fogify } from '../env.js';
 import { sheetTexture } from '../sheet.js';
 
@@ -145,12 +146,13 @@ export function* build(kit) {
   // a storefront bay: framed glass with a door, transom bar
   function shopfront(fr, u0, u1, y0, y1, dep, o = {}) {
     const fc = o.fcol || '#1d1f22', n = Math.max(1, Math.round((u1 - u0) / (o.step || 2.4))), w = (u1 - u0) / n, tr = Math.min(y1 - 0.5, y0 + (o.tr ?? 2.7));
+    const D = o.door, hw = 0.98, dy = y0 > 0.1 ? 0.02 : y0, inD = (u) => D !== undefined && Math.abs(u - D) < hw + 0.02;   // the door stands on the ground
     fq(Gl, o.glass || '#3a4650', fr, u0, u1, y0 + 0.35, y1, dep);
-    fb(Mt, fc, fr, u0, u1, y0, y0 + 0.35, dep - 0.06, dep, 'ft');
+    for (const [a, b] of D === undefined ? [[u0, u1]] : [[u0, D - hw], [D + hw, u1]]) if (b > a) fb(Mt, fc, fr, a, b, y0, y0 + 0.35, dep - 0.06, dep, 'ft');
     fb(Mt, fc, fr, u0, u1, tr - 0.05, tr + 0.05, dep - 0.08, dep, 'ftb');
     fb(Mt, fc, fr, u0, u1, y1 - 0.12, y1, dep - 0.08, dep, 'fb');
-    for (let i = 0; i <= n; i++) { const u = u0 + i * w; fb(Mt, fc, fr, u - 0.05, u + 0.05, y0, y1, dep - 0.09, dep, i === 0 ? 'fr' : i === n ? 'fl' : 'flr'); }
-    if (o.door !== undefined) { const u = o.door; fb(Mt, fc, fr, u - 0.95, u + 0.95, tr - 0.06, tr + 0.04, dep - 0.1, dep - 0.08, 'f'); fb(Mt, '#9aa0a4', fr, u - 0.55, u + 0.55, 1.0, 1.05, dep - 0.16, dep - 0.1, 'ftb'); }
+    for (let i = 0; i <= n; i++) { const u = u0 + i * w; fb(Mt, fc, fr, u - 0.05, u + 0.05, inD(u) ? tr : y0, y1, dep - 0.09, dep, i === 0 ? 'fr' : i === n ? 'fl' : 'flr'); }
+    if (D !== undefined) drawDoor({ w: 2 * hw, h: tr + 0.05 - dy, y0: dy, pull: 'bar' }, D, dep - 0.03, (role, a, b, ya, yb, d0, d1) => { if (role === 'glass') fq(Gl, o.glass || '#3a4650', fr, a, b, ya, yb, d0); else fb(Mt, role === 'pull' ? '#c6cacc' : fc, fr, a, b, ya, yb, d0, d1, role === 'frame' ? 'flrtb' : d0 === d1 ? 'f' : 'flr'); });
   }
 
   // ---------------------------------------------------------------- the sign atlas
@@ -613,9 +615,9 @@ export function* build(kit) {
         if (green || west || L > 20) { fb(Bk, BR, fr, 0, pav, py0, TW, -0.3, 0, 'flrtb'); fb(Bk, BR, fr, L - pav, L, py0, TW, -0.3, 0, 'flrtb'); }
         if (green) for (const u of [pav / 2, L - pav / 2]) { fb(Bk, BR, fr, u - pav / 2, u - 1.4, 0, G, -0.3, 0, 'flr'); fb(Bk, BR, fr, u + 1.4, u + pav / 2, 0, G, -0.3, 0, 'flr'); }
         // ground floor
-        fb(Sm, CR, fr, -0.05, L + 0.05, 0, 0.6, -0.35, 0, 'ftlr');
+        const nb = 4, bw = (L - 2 * pav) / nb;
+        { let a = -0.05; for (const d of green ? [pav / 2, ...[0, 1, 2, 3].map(i => pav + (i + 0.5) * bw), L - pav / 2, L + 1.1] : [L + 1.1]) { fb(Sm, CR, fr, a, d - 1.05, 0, 0.6, -0.35, 0, 'ftlr'); a = d + 1.05; } }   // the stone base stops at the shop doors
         if (green) {
-          const nb = 4, bw = (L - 2 * pav) / nb;
           for (let i = 0; i < nb; i++) { const a = pav + i * bw + 0.4, b = pav + (i + 1) * bw - 0.4; shopfront(fr, a, b, 0.6, G - 0.4, 0.2, { door: (a + b) / 2, step: 1.4, tr: 2.2 }); awning(fr, a - 0.1, b + 0.1, G - 0.15, 0.7, 1.2, '#1d1e20'); }
           for (let i = 0; i <= nb; i++) fb(Bk, BR, fr, pav + i * bw - 0.4, pav + i * bw + 0.4, 0.6, G, -0.15, 0, 'flr');
           sign(fr, pav + bw * 2 + 0.6, pav + bw * 3 - 0.6, G - 1.15, G - 0.7, -1.23, 'caffebene');
@@ -820,7 +822,7 @@ export function* build(kit) {
       for (const e of edges(fp)) {
         const { fr, L } = e, wright = e.nx > 0.9;
         if (L < 2.5) continue;
-        fb(Sm, LS, fr, -0.05, L + 0.05, 0, 0.7, -0.12, 0, 'ftlr');
+        for (const [a, b] of wright ? [[-0.05, L * 0.3 - 1.05], [L * 0.3 + 1.05, L + 0.05]] : [[-0.05, L + 0.05]]) fb(Sm, LS, fr, a, b, 0, 0.7, -0.12, 0, 'ftlr');   // (open at the Wright Street door)
         fb(Sm, LS, fr, -0.05, L + 0.05, G - 0.2, G + 0.15, -0.18, 0, 'ftb');
         fb(Sm, LS, fr, -0.2, L + 0.2, EV - 0.9, EV - 0.5, -0.25, 0, 'ftb');
         fb(Sm, '#4f5a55', fr, -0.3, L + 0.3, EV - 0.5, EV, -0.45, 0, 'ftb');

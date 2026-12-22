@@ -177,14 +177,10 @@ export function makeBlocks(kit, F) {
             const isL = k >= lob0 && k <= lob1;
             const ua = u0 + (isL && k > lob0 ? 0 : 0.3), ub = u1 - (isL && k < lob1 ? 0 : 0.3);
             const yb = Math.min(y1 - 0.75, 3.6);
-            opening(fr, u0, u1, y0, y1, ua, ub, 0.32, yb, wp, s.shopFrame || S('#26282b'), 0.25, { transom: yb - 0.6, mull: Math.max(1, Math.round((ub - ua) / 1.6) - 1), bar: 0.07, baseP: s.baseP, baseTop: 0.32 });
-            if (isL && k === Math.floor((lob0 + lob1) / 2)) {
-              const uc = lob1 > lob0 && (lob1 - lob0) % 2 === 1 ? u1 : (u0 + u1) / 2;
-              // double door: darker leaves with push bars
-              F.fq(S('#1d2023'), fr, uc - 1.0, uc + 1.0, 0.32, 2.45, 0.2);
-              F.fq(GL, fr, uc - 0.9, uc - 0.06, 0.4, 2.35, 0.19); F.fq(GL, fr, uc + 0.06, uc + 0.9, 0.4, 2.35, 0.19);
-              F.fq(S('#b9bcbf'), fr, uc - 0.75, uc - 0.15, 1.0, 1.05, 0.17); F.fq(S('#b9bcbf'), fr, uc + 0.15, uc + 0.75, 1.0, 1.05, 0.17);
-            }
+            // the lobby's double door: in the middle bay, or between the middle two; the glass runs down to the floor there
+            const kd = Math.floor((lob0 + lob1) / 2), two = (lob1 - lob0) % 2 === 1, foot = isL && (k === kd || (two && k === kd + 1)) ? 0.02 : 0.32;
+            opening(fr, u0, u1, y0, y1, ua, ub, foot, yb, wp, s.shopFrame || S('#26282b'), 0.25, { transom: yb - 0.6, mull: Math.max(1, Math.round((ub - ua) / 1.6) - 1), bar: 0.07, baseP: foot > 0.1 ? s.baseP : null, baseTop: 0.32 });
+            if (isL && k === kd) F.door(fr, two ? u1 : (u0 + u1) / 2, 0.19, { w: 2.1, h: 2.45, y0: 0.02, frameP: S('#1d2023'), pull: 'bar' });
             continue;
           }
           let type = s.cell ? s.cell(e, k, f, nf) : 'win';

@@ -18,6 +18,7 @@
 // doors() runs once at load (about 100 ms): roads, buildings and doors are looked up through 32 m grids.
 
 import { geometryView } from '../pool.js';
+import { doorwayNear } from '../landmarks/door-kit.js';
 
 const CELL = 32, OFF = 4096;
 const key = (gx, gz) => (gx + OFF) * 8192 + (gz + OFF);
@@ -61,6 +62,24 @@ const KNOWN = {
   // Europa House (603 S Busey, urbana-edge.js): the pavilion stands on stone terraces; the way in is the railed stair
   // up from the Busey walk at their south end (the terraces themselves are solid), so the door is at its foot
   w264252195: { door: [798.0, -55.85, 1, 0], drawn: true },
+  // houses and halls whose modelled front door is not on the wall their outline and street would suggest
+  w265351154: { at: [591.2, -379.6] },    // Hendrick House: the podium under its tower
+  w275079819: { at: [-426.8, -93.0] },    // Presby Hall, on Fourth
+  w142439010: { door: [469.1, -376.9, 0.0175, 1], drawn: true },   // Daniels Hall, on Green Street
+  w265726376: { at: [-812.0, 393.9] },    // Nugent Hall, from the walk along its south side
+  w265723529: { at: [-928.3, 575.0] },    // Bousfield Hall, from its court
+  w526844623: { at: [-928.3, 466.0] },    // Wassaja Hall, east side
+  w387281101: { at: [719.7, 766.0] },     // FarmHouse
+  w401517081: { at: [402.5, 787.0] },     // Alpha Tau Omega, under the portico
+  w626446449: { at: [344.5, 787.0] },     // Taft House, on its porch
+  w605436619: { at: [934.9, 187.5] },     // Harvest House
+  w556874147: { at: [522.1, -671.8] },    // beside its bays
+  w286198554: { at: [-519.6, -904.5] },
+  r9918015: { at: [438.7, -1018.5] },     // 510 W University: the doors beside the drive under the building
+  w151319700: { at: [503.6, 781.3] }, w151319705: { at: [558.4, 844.0] }, w151319706: { at: [657.2, 780.4] },   // PAR's halls: in their end walls
+  r19565297: { at: [625.9, 355.2] },      // Lincoln Avenue Residence Halls: the veranda's door
+  w1374193525: { skip: true },            // (the same hall a second time)
+  w387284213: { door: [925.95, 377.4, 0, 1] },   // Beta Sigma Psi, behind its arches
   // Busey and Evans Halls (campus-fill-east.js): the pedimented doorway on Nevada Street, up its own steps
   w175628220: { at: [386.8, 175.4], drawn: true }, w175628223: { at: [328, 175.9], drawn: true },
   // residence halls whose record has no name of its own
@@ -120,7 +139,7 @@ export function doors(world, ctx) {
   const HOUSE_R2 = 1300 * 1300;
   for (let bi = 0; bi < B.length; bi++) {
     if (heroB.has(bi) || (ctx.gone && ctx.gone.has(bi))) continue;   // (gone: a landmark removed the building)
-    const b = B[bi], arch = ARCH[b[5]], nm = b[6] >= 0 ? (NAMES[b[6]] || '') : '', kn = KNOWN[b[7]] || null;
+    const b = B[bi], arch = ARCH[b[5]], nm = b[6] >= 0 ? (NAMES[b[6]] || '') : '', kn = KNOWN[b[7]] || null; if (kn && kn.skip) continue;
     const g = greekOf(nm);
     let take = false, house = false;
     if (arch === 'apartments' || arch === 'dorm_brick') take = !NOT_HOME.test(nm);
@@ -216,7 +235,7 @@ export function doors(world, ctx) {
     const kn = c.kn || {}, faceHint = kn.face || GREEK_FACE[b[7]] || null;
     let best = null;
     if (kn.door) { const [x, z, nx, nz] = kn.door; best = { x, z, nx, nz, L: 6, sc: 999, street: -1, any: -1, own: !!kn.drawn }; }
-    else if (kn.at) { const s = ctx.snapToRing(R, kn.at[0], kn.at[1]); if (s) best = { ...s, L: 6, sc: 999, street: -1, any: -1, own: !!kn.drawn }; }
+    else if (kn.at) { const s = ctx.snapToRing(R, kn.at[0], kn.at[1]); if (s && Math.hypot(s.x - kn.at[0], s.z - kn.at[1]) < 12) best = { ...s, L: 6, sc: 999, street: -1, any: -1, own: !!kn.drawn }; }   // (of several outlines, the one it is on)
     const minL = c.house ? 2.2 : 2.6;
     // a plain building already draws a door (with its porch, steps or canopy) on its street wall: use that one
     const own = !best && recs && recs[bi] && recs[bi].door;
@@ -461,7 +480,7 @@ function kitOf(d) {
   const K = KIT.get(d); if (!K || !DRAW) return;
   const { THREE } = DRAW, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), T = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
   const Z = new THREE.Matrix4().makeScale(0, 0, 0), { fr, i, lf, k, li, lamps } = K;
-  if (d.gone) { fr.setMatrixAt(i, Z); lf.setMatrixAt(k, Z); lf.setMatrixAt(k + 1, Z); lamps.setMatrixAt(li, Z); }
+  if (d.gone || d.drawn) { fr.setMatrixAt(i, Z); lf.setMatrixAt(k, Z); lf.setMatrixAt(k + 1, Z); lamps.setMatrixAt(li, Z); }
   else {
     // (on the wall: where the door was made, not where the prompt was moved out to, interiors/index.js settleDoor)
     const H = d.home, dx = d.ox ?? d.x, dz = d.oz ?? d.z, dbl = d.half > 1.2, ang = Math.atan2(d.nx, d.nz), tx = Math.cos(ang), tz = -Math.sin(ang);
@@ -475,6 +494,22 @@ function kitOf(d) {
   }
   for (const m of [fr, lf]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   lamps.instanceMatrix.needsUpdate = true;
+}
+// The doorway its landmark drew beside a home's door (door-kit.js notes them all): the door is there, and has no kit of its
+// own. Asked when doors settle and again as landmarks are built (interiors/index.js settleDoor).
+export function atDoorway(d) {
+  if (d.kind !== 'home' || d.own) return null;
+  const s = doorwayNear(d.ox ?? d.x, d.oz ?? d.z, d.nx, d.nz, 4.5);
+  if (s && !d.drawn) {
+    d.sill = s.y;
+    d.drawn = true;
+    if (d.sign) {   // its lawn sign keeps clear of the way to the door it really has
+      const tx = -d.nz, tz = d.nx, a = (s.x - (d.ox ?? d.x)) * tx + (s.z - (d.oz ?? d.z)) * tz, b = (d.sign[0] - (d.ox ?? d.x)) * tx + (d.sign[1] - (d.oz ?? d.z)) * tz, m = a + (b < a ? -2.6 : 2.6) - b;
+      if (Math.abs(b - a) < 2.2) { d.sign = [d.sign[0] + tx * m, d.sign[1] + tz * m]; redrawSigns(); }
+    }
+    redrawHomeDoor(d);
+  }
+  return s;
 }
 // a home door drawn again (its description changed, or its building is gone)
 export function redrawHomeDoor(d) { if (DRAW) kitOf(d); }

@@ -16,7 +16,7 @@ export const meta = {
   id: 'ice-arena', name: 'University of Illinois Ice Arena', osm: 'w138183417',
   doors: [
     { at: [-446.45, 194.95], n: [0, 1], half: 1.7, label: 'Enter the Ice Arena' },
-    { at: [-475.5, 194.9], n: [0, 1], half: 1.0, label: 'Enter the Ice Arena (skate rental)', local: [29.05, 1.2, 0] },
+    { at: [-473.6, 194.9], n: [0, 1], half: 1.0, label: 'Enter the Ice Arena (skate rental)', local: [29.05, 1.2, 0] },
     { at: [-446.45, 133.0], n: [0, -1], half: 1.1, label: 'Enter the Ice Arena (north doors)', local: [0, 59.9, Math.PI] },
   ],
 };
