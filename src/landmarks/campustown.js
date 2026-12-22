@@ -30,6 +30,7 @@
 //    Cane's (red brick, a cream band, the logo mural, a black patio canopy), Potbelly, Forage Kitchen and Legends
 //    (grey stucco with Illini blue pilasters and blue-and-orange striped awnings).
 // Shop and building names are drawn into one sign atlas (channel letters cut out, boards opaque) that lights at night.
+import { noteFront, noteLetters } from '../block.js';
 import { drawDoor } from './door-kit.js';
 import { U, fogify } from '../env.js';
 import { sheetTexture } from '../sheet.js';
@@ -147,6 +148,7 @@ export function* build(kit) {
   const levels = (y0, n, h) => Array.from({ length: n }, (_, i) => [y0 + i * h, y0 + (i + 1) * h]);
   // a storefront bay: framed glass with a door, transom bar
   function shopfront(fr, u0, u1, y0, y1, dep, o = {}) {
+    noteFront(fr, u0, u1, y0, y1, dep, o);
     const fc = o.fcol || '#1d1f22', n = Math.max(1, Math.round((u1 - u0) / (o.step || 2.4))), w = (u1 - u0) / n, tr = Math.min(y1 - 0.5, y0 + (o.tr ?? 2.7));
     const D = o.door, hw = 0.98, dy = y0 > 0.1 ? 0.02 : y0, inD = (u) => D !== undefined && Math.abs(u - D) < hw + 0.02;   // the door stands on the ground
     fq(Gl, o.glass || '#3a4650', fr, u0, u1, y0 + 0.35, y1, dep);
@@ -240,6 +242,7 @@ export function* build(kit) {
   }
   // a sign quad on a facade; rot = text running up the facade
   function sign(fr, u0, u1, y0, y1, dep, key, rot = false) {
+    noteLetters(fr, u0, u1, y0);
     const qa = rot ? (y1 - y0) / (u1 - u0) : (u1 - u0) / (y1 - y0);
     const k = key + ':' + Math.round(qa * 4);
     let s = slotOf.get(k);

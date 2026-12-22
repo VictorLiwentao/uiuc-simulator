@@ -1,0 +1,3 @@
+Surfaces: ambientCG.com (Bricks101, Asphalt015, Asphalt027C, Concrete016, PavingStones129) and Poly Haven (brick_wall_001).
+Shop interiors: Poly Haven (comfy_cafe, billiard_hall, wooden_lounge, warm_bar, decor_shop, witsand_woolshop, entrance_hall, lythwood_lounge, hotel_room, small_empty_house).
+All Creative Commons CC0 1.0 Universal.

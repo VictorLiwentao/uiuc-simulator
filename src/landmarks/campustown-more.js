@@ -28,6 +28,7 @@
 //    balconies), Teamoji, the limestone former bank on the corner (Urgent Care banners), Cocomero and Qdoba.
 //  - Side streets: Illini Pantry (orange stucco, navy arches, the stepped parapet), Zhang Liang Malatang (black
 //    brick on Sixth), the blue café at 630 S Fifth, Windstream and the courtyard block behind Lando (simple).
+import { noteFront, noteLetters } from '../block.js';
 import { U, fogify } from '../env.js';
 import { sheetTexture } from '../sheet.js';
 
@@ -163,6 +164,7 @@ export function* build(kit) {
     for (const [u, s] of [[u0, -1], [u1, 1]]) for (const k of [0, 1]) { const w = u - s * k * 0.02; tri(Sm, col, fr.P(w, y, 0), fr.P(w, y - drop, -out), fr.P(w, y - drop - val, -out), [fr.d[0] * s * (1 - 2 * k), 0, fr.d[2] * s * (1 - 2 * k)]); }
   }
   function shopfront(fr, u0, u1, y0, y1, dep, o = {}) {
+    noteFront(fr, u0, u1, y0, y1, dep, o);
     const fc = o.fcol || '#1d1f22', n = Math.max(1, Math.round((u1 - u0) / (o.step || 2.4))), w = (u1 - u0) / n, tr = Math.min(y1 - 0.5, y0 + (o.tr ?? 2.7));
     fq(Gl, o.glass || '#4a5862', fr, u0, u1, y0 + 0.35, y1, dep);
     fb(Mt, fc, fr, u0, u1, y0, y0 + 0.35, dep - 0.06, dep, 'ft');
@@ -272,6 +274,7 @@ export function* build(kit) {
     smile: (x, y, w, h) => fitText('SMILE STUDENT LIVING', FONT.round, x + w / 2, y + h / 2, w * 0.95, h, '#ffffff', 0.6, 2),
   };
   function sign(fr, u0, u1, y0, y1, dep, key, rot = false) {
+    noteLetters(fr, u0, u1, y0);
     const qa = rot ? (y1 - y0) / (u1 - u0) : (u1 - u0) / (y1 - y0);
     const k = key + ':' + Math.round(qa * 4);
     let s = slotOf.get(k);

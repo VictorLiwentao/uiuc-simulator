@@ -1,0 +1,77 @@
+{
+ "size": 1024,
+ "layers": [
+  {
+   "key": "brickred",
+   "asset": "Bricks101",
+   "metres": 1.22,
+   "mean": [
+    0.3405,
+    0.1641,
+    0.1067
+   ]
+  },
+  {
+   "key": "brickold",
+   "asset": "brick_wall_001",
+   "metres": 1.9,
+   "mean": [
+    0.1398,
+    0.0772,
+    0.0513
+   ]
+  },
+  {
+   "key": "asphalt",
+   "asset": "Asphalt015",
+   "metres": 1.6,
+   "mean": [
+    0.179,
+    0.1811,
+    0.1852
+   ]
+  },
+  {
+   "key": "cracks",
+   "asset": "Asphalt027C",
+   "metres": 4.2,
+   "mean": [
+    0.0591,
+    0.058,
+    0.0511
+   ]
+  },
+  {
+   "key": "concrete",
+   "asset": "Concrete016",
+   "metres": 2.6,
+   "mean": [
+    0.2087,
+    0.2271,
+    0.2422
+   ]
+  },
+  {
+   "key": "pavers",
+   "asset": "PavingStones129",
+   "metres": 1.25,
+   "mean": [
+    0.1501,
+    0.1299,
+    0.1144
+   ]
+  }
+ ],
+ "rooms": [
+  "comfy_cafe",
+  "billiard_hall",
+  "wooden_lounge",
+  "warm_bar",
+  "decor_shop",
+  "witsand_woolshop",
+  "entrance_hall",
+  "lythwood_lounge",
+  "hotel_room",
+  "small_empty_house"
+ ]
+}

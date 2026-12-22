@@ -10,6 +10,7 @@ import { creekChannel, creekMask, creekCuts, creekCutMask } from './creek.js';
 import { lieFlat, underAll } from './terrain.js';
 import { RIBBON, ROAD_LIFT, GROUND } from './layers.js';
 import { GLSL_TEX, texUniforms } from './textures.js';
+import { GLSL_BLK, GLSL_BLK_ROAD, blkUniforms } from './block-tex.js';
 import { roadJoins, streetIndex, subLine, cutWalks, strips, triangles, trimKerbs, runStrips, roadLine, onto, hull, Cells, box, area } from './paving.js';
 
 // Lane paint from the baked OSM lane code (see lanePieces and tools/build_world.py): double yellow or a centre turn lane
@@ -1689,13 +1690,13 @@ function roadMaterial() {
   const mat = lieFlat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide }));
   mat.defines = { ...mat.defines, SUN_CLOSE: '' };   // (not in the sun's map itself: asked half a metre up, a car's shadow lay beside its place and missed the bay lines)
   fogify(mat, (shader) => {
-    shader.uniforms.uNoise = U.uNoise; texUniforms(shader);
+    shader.uniforms.uNoise = U.uNoise; texUniforms(shader); blkUniforms(shader);
     shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${STREET_IN} varying vec3 vRW;`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3( 0.0, 1.0, 0.0 );')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\n streetIn(); vRW = (modelMatrix * vec4(transformed,1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
       uniform sampler2D uNoise; varying vec4 vRoad; varying vec3 vLane; varying vec2 vKerb; varying vec3 vRW; ${GLSL_NOISE} ${GLSL_WEATHER} ${GLSL_TEX}
-      ${GLSL_LANES}
+      ${GLSL_LANES} ${GLSL_BLK} ${GLSL_BLK_ROAD}
       const vec3 CONC = vec3(0.385, 0.362, 0.324);   // a concrete walk
       float cut(float a, float period) { return lcov((fract(a / period) - 0.5) * period, 0.008); }   // joints halfway between multiples of period`)
       .replace('#include <map_fragment>', `
@@ -1704,7 +1705,7 @@ function roadMaterial() {
         float ax = abs(across) * w * 0.5;      // metres from centre line
         float edge = w * 0.5 - ax;             // metres from edge
         bool kerbOn = (across < 0.0 ? vKerb.x : vKerb.y) > 0.0;   // off where this edge lies on another street
-        vec3 c; float rr = 0.9;
+        vec3 c, c0 = vec3(0.0), pC = vec3(0.7, 0.7, 0.67); float rr = 0.9, pM = 0.0;
         float fw = fwidth(along);
         float aa = 1.0 - smoothstep(0.05, 0.25, fw);
         if (k <= 2 && (sf == 1 || sf == 3)) {
@@ -1738,7 +1739,7 @@ function roadMaterial() {
           c *= 0.9 + 0.15 * nz(vRW.xz * 9.0);
           // patched cracks / tar seams
           float seam = smoothstep(0.92, 0.97, nzs(vRW.xz * 0.9)); c *= 1.0 - 0.25 * seam;
-          if (vLane.x > 0.5) c = paintLanes(c, along, across, w, vLane, vRW.xz);
+          c0 = c; if (vLane.x > 0.5) c = paintLanes(c, along, across, w, vLane, vRW.xz); pM = clamp((c.r - c0.r) / 0.5, 0.0, 1.0); if (c.b < c.r * 0.6) pC = vec3(0.68, 0.43, 0.05);
           if (k <= 1 && edge < 0.18 && kerbOn) { c = vec3(0.42, 0.40, 0.36); }   // curb
           rr = 0.92;
         } else if (k == 13) {
@@ -1790,6 +1791,7 @@ function roadMaterial() {
           if (abs(u) < 4.0) pW += max(bikeGlyph(vec2(u * dir + 1.0, -v * dir) / (0.8 * sc) + vec2(0.0, -0.38)), arrowGlyph(vec2(u * dir - 1.8, v * dir) / (0.8 * sc)));
           c = mix(c, vec3(0.66, 0.46, 0.07) * wear, clamp(pY, 0.0, 1.0) * 0.9 * aa);
           c = mix(c, vec3(0.74, 0.74, 0.72) * wear, clamp(pW, 0.0, 1.0) * 0.88 * aa);
+          pM = clamp(max(pW, pY), 0.0, 1.0); if (pY > pW) pC = vec3(0.68, 0.43, 0.05);
         } else if (k == 12) {
           // a bike path across campus: weathered, lighter asphalt with soft worn edges, no road paint
           c = vec3(0.17, 0.168, 0.162) * (0.88 + 0.22 * fbm3(vRW.xz * 0.35));
@@ -1808,7 +1810,7 @@ function roadMaterial() {
                       : vLane.z > 1.5 ? lcov(edge - 0.22, 0.15)
                                       : lcov((fract(ax / 0.9) - 0.5) * 0.9, 0.22) * step(0.3, edge);
           if ((vLane.z > 1.5 || vLane.y > 0.5) && paint < 0.01) discard;   // two-line style, or on bricks: the street shows through
-          c = mix(c, vec3(0.74, 0.74, 0.72) * wear, paint * 0.9);
+          c = mix(c, vec3(0.74, 0.74, 0.72) * wear, paint * 0.9); pM = paint;
         } else {
           // rail bed: ballast with two steel rails
           c = vec3(0.24, 0.22, 0.2) * (0.8 + 0.4 * nz(vRW.xz * 12.0));
@@ -1829,6 +1831,23 @@ function roadMaterial() {
           rr = mix(rr, 0.6 + 0.4 * nr.w, tk);
           rN = vec3(nr.x, 0.0, -nr.y) * tk * (asph ? 0.9 : 0.6);
         }
+        #ifdef RICH
+        float rich = richAt(vRW.xz) * uBlkOn;
+        if (rich > 0.001) {
+          vec3 qc = c, qn = rN; float qr = rr, s = across * w * 0.5; bool curb = k <= 1 && edge < 0.18 && kerbOn;
+          float jl = abs(fract(along / 1.5) - 0.5) * 1.5;
+          if ((k <= 2 && sf == 0 || k == 5 || k == 8) && !curb) richAsphalt(vRW.xz, along, k == 8 ? edge : s, k <= 1 && kerbOn ? edge - 0.18 : 9.0, pM, pC, qc, qr, qn);
+          else if (k == 4 || k == 6 || k == 15 || curb) {
+            float n = max(1.0, floor(w / 1.7)), wj = w / n; float jc = curb ? 9.0 : min(edge, n > 1.5 ? abs(fract((s + w * 0.5 * (n - 1.0) / n + w) / wj) - 0.5) * wj : 9.0);
+            qc = CONC * (curb ? 1.12 : 1.0); richWalk(vRW.xz, min(jl, jc), floor(along / 1.5 + 0.5) + 17.0 * floor((s + w) / wj) + vLane.y * 91.0, 9.0, qc, qr, qn);
+          } else if (k == 11) {
+            float ke = across > 0.0 ? edge : w - edge; qc = CONC;
+            if (across > 0.0 && ke < 1.1 && w > 3.2 && ke > 0.15 && ke < 1.0) richPavers(vec2(along, ke), vRW.xz, qc, qr, qn);
+            else richWalk(vRW.xz, min(jl, min(abs(fract((ke - 1.1) / 1.5) - 0.5) * 1.5, ke < 1.1 ? min(abs(ke - 1.05), 1.0) + 0.05 : 9.0)), floor(along / 1.5 + 0.5) + 17.0 * floor((ke - 1.1) / 1.5 + 0.5), w - ke, qc, qr, qn);
+          }
+          c = mix(c, qc, rich); rr = mix(rr, qr, rich); rN = mix(rN, qn, rich);
+        }
+        #endif
         // plowed streets keep snow at the curbs; sidewalks are shovelled down the middle
         float cover = k <= 2 ? 0.25 + 0.7 * (1.0 - smoothstep(0.0, 1.4, edge)) : (k == 4 || k == 6 || k == 11 || k == 12) ? 0.35 + 0.5 * (1.0 - smoothstep(0.0, 0.5, edge)) : k == 8 ? 0.3 : 0.9;
         c = weatherSurface(c, rr, vRW.xz, 1.0, cover);
