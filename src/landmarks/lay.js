@@ -20,7 +20,7 @@ export function layOnGround(THREE, root, TR) {
   for (const o of todo) {
     // ground paint with a slope-scaled offset of its own: by the streets' rule (terrain.js lieFlat)
     const mt = o.material;
-    if (mt.polygonOffset && mt.polygonOffsetFactor < 0) { const b = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox); if (b.max.y + o.matrixWorld.elements[13] < 0.5) lieFlat(mt, Math.min(-8, mt.polygonOffsetUnits * 2 - 2)); }
+    if (mt.polygonOffset && mt.polygonOffsetFactor < 0) { const b = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox); if (b.max.y + o.matrixWorld.elements[13] < 0.5) lieFlat(mt, mt.polygonOffsetUnits); }
     let g = o.geometry, pos = g.attributes.position, P = pos.array; const I = g.index && g.index.array, e = o.matrixWorld.elements;
     if (pos.isInterleavedBufferAttribute || pos.itemSize !== 3 || Math.abs(e[1]) + Math.abs(e[4]) + Math.abs(e[6]) + Math.abs(e[9]) + Math.abs(e[5] - 1) > 1e-6 || Object.keys(g.morphAttributes).length || g.groups.length > 1) continue;
     const n = I ? I.length : pos.count, ty = e[13], flat = [], corners = new Set();

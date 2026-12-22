@@ -487,7 +487,7 @@ function dressMaterial(atlas, regions) {
 
 // flat strips over the road ribbons: parking lanes (asphalt + white line + stall ticks) and concrete gutters
 function stripMaterial() {
-  const m = lieFlat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), -12);
+  const m = lieFlat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), -7);
   return fogify(m, (sh) => {
     sh.uniforms.uNoise = U.uNoise; texUniforms(sh);
     sh.vertexShader = sh.vertexShader
