@@ -86,8 +86,8 @@ export function build(kit) {
           let e = i; while (e + 1 < row.length && row[e + 1] === '1') e++;
           const y0 = yb + (6 - r) * px, y1 = y0 + px;
           const xa = side > 0 ? x0 + i * px : -(x0 + (e + 1) * px), xb = side > 0 ? x0 + (e + 1) * px : -(x0 + i * px);
-          if (side > 0) quad([xa, y0, zz], [xb, y0, zz], [xb, y1, zz], [xa, y1, zz], WHITE);
-          else quad([xb, y0, zz], [xa, y0, zz], [xa, y1, zz], [xb, y1, zz], WHITE);
+          if (side > 0) quad([xa, y0, zz], [xb, y0, zz], [xb, y1, zz], [xa, y1, zz], WHITE, 3);
+          else quad([xb, y0, zz], [xa, y0, zz], [xa, y1, zz], [xb, y1, zz], WHITE, 3);
           i = e + 1;
         }
       }
@@ -116,14 +116,14 @@ export function build(kit) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aFx; varying float vGlow;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vGlow = aFx > 0.5 && aFx < 1.5 ? 1.0 : 0.0;
+        vGlow = aFx > 2.5 ? -1.0 : aFx > 0.5 && aFx < 1.5 ? 1.0 : 0.0;   // (-1: the letters)
         #ifdef USE_INSTANCING_COLOR
-          if (aFx > 1.5 && instanceColor.b < 0.995) transformed = vec3(0.0, 1.8, 0.0);   // no camera on this unit
+          if (aFx > 1.5 && aFx < 2.5 && instanceColor.b < 0.995) transformed = vec3(0.0, 1.8, 0.0);   // no camera on this unit
         #endif`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform float uNight; varying float vGlow;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += vec3(0.04, 0.2, 1.0) * vGlow * (0.18 + 0.62 * uNight);`);
+        totalEmissiveRadiance += vGlow < 0.0 ? vec3(0.4, 0.58, 1.0) * 0.45 * uNight : vec3(0.04, 0.2, 1.0) * vGlow * (0.18 + 0.62 * uNight);`);
   });
 
   const n = PHONES.length / 4;
