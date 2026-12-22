@@ -195,16 +195,18 @@ export class Spawns {
   // opens out of the place's outline; a town building's door by its name alone)
   hallDoor(P, doors) {
     const recs = this.g.buildings && this.g.buildings.records;
-    let best = null, out = null, town = null;
+    let best = null, out = null, town = null, like = null;
+    const words = P.name.toLowerCase().match(/[a-z]{5,}/g) || [];
     for (const d of doors) {
       if (d.kind === 'shop' && d.name === P.name) town = town || d;
       if (d.kind !== 'hall') continue;
       if (d.name === P.name || (d.hall && d.hall.name === P.name)) return d;
       if (best || !recs || !d.hall || Math.abs(d.x - P.x) > 150 || Math.abs(d.z - P.z) > 150) continue;
+      if (!like && words.length > 1 && words.every((w) => String(d.name).toLowerCase().includes(w))) like = d;   // (the same building under its longer name)
       const r = recs[d.hall.bi]; if (r && this.pip(P.x, P.z, r.outer)) best = d;
       else if (!out && P.poly && P.area < 40000 && this.pip(d.x - d.nx * 1.5, d.z - d.nz * 1.5, P.poly)) out = d;
     }
-    return town || best || out;
+    return town || best || out || like;
   }
   // What the camera sees of someone put here: it stands 4.6 m behind their right shoulder (camera.js). A cost on top of
   // the spot's own: nothing may stand between the two (a post, a rail, a parapet, a wall), and the camera should not
