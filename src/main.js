@@ -25,6 +25,7 @@ import { Chatter } from './chatter.js';
 import { Grass } from './grass.js';
 import { Spawns } from './spawns.js';
 import { Surface } from './surface.js';
+import { Footing } from './footing.js';
 import { PostFX } from './postfx.js';
 import { loadTextures } from './textures.js';
 import { Collectibles } from './collectibles.js';
@@ -390,6 +391,7 @@ async function boot() {
   const spawns = game.spawns = new Spawns(game);
   game.surface = new Surface(game);
   player.surface = game.surface;   // rest on the drawn ground height
+  const footing = game.footing = game.surface.footing = new Footing(game);   // ... as it is drawn around the player
   collision.passable = (x, z) => game.surface.road(x, z) >= 0; // bridges
   const collect = game.collect = new Collectibles(game);
   const stats = game.stats = new Stats(game);
@@ -481,6 +483,7 @@ async function boot() {
     props.update && props.update(dt, focus);
     landmarks.update && landmarks.update(dt, game);
     acts.update(dt);
+    footing.settle();   // everyone in the streets on the ground that is drawn under them
     mp.update(dt);
     chatter.update(dt);
     spawns.update(dt);
@@ -507,6 +510,7 @@ async function boot() {
     if (farSun) farSun.range(camera.position.y - terrain.warp(camera.position.x, camera.position.z));
     env.placeSun(focus);
     if (farSun && !game.indoors) farSun.update(dt, focus, every > 1 && renderer.shadowMap.needsUpdate);
+    if (focus === player.pos) footing.update(dt, focus.x, focus.z);
     rig.guardNear();   // (a camera moved after the rig placed it draws with the default near plane)
     post.render(dt);
   }

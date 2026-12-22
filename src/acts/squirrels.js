@@ -1187,7 +1187,7 @@ export class Squirrels {
   place(s, dt) {
     const X = this._X, Y = this._Y, Z = this._Z;
     if (s.surf === 'ground') {
-      s.wp.set(s.x, 0, s.z);
+      s.wp.set(s.x, this.g.surface ? this.g.surface.stand(s.x, s.z, Math.sin(s.yaw), Math.cos(s.yaw)) : 0, s.z);   // (on the paths and paving as they are drawn)
       s.qT.setFromAxisAngle(this._up, s.yaw);
     } else if (s.surf === 'tree') {
       const ti = s.tree, a = s.ang, R = this.barkR(ti, a, s.ty), fa = this.faceAng(ti, a);
@@ -1449,9 +1449,10 @@ export class Squirrels {
       this.bones(s, this.finalPose(s, dt), row);
       o.compose(s.wp, s.q, sv.setScalar(s.scale)); o.toArray(mesh.instanceMatrix.array, idx * 16);
       A.iCoatA.array.set(s.coat.subarray(0, 4), idx * 4); A.iCoatB.array.set(s.coat.subarray(4, 8), idx * 4); A.iCoatC.array.set(s.coat.subarray(8, 12), idx * 4);
-      if (dC < 40 && nb < MAXB && s.wp.y < 0.6) { // contact shadow
-        const k = 1 - s.wp.y / 0.6, sit = clamp(s.cur[PK.pitch], 0, 1);
-        q.setFromAxisAngle(this._up, s.yaw); this._v.set(s.wp.x - Math.sin(s.yaw) * 0.04 * sit, 0.03, s.wp.z - Math.cos(s.yaw) * 0.04 * sit);
+      const gy = s.surf === 'ground' || !this.g.surface ? s.wp.y : this.g.surface.height(s.wp.x, s.wp.z);
+      if (dC < 40 && nb < MAXB && s.wp.y - gy < 0.6) { // contact shadow
+        const k = 1 - Math.max(0, s.wp.y - gy) / 0.6, sit = clamp(s.cur[PK.pitch], 0, 1);
+        q.setFromAxisAngle(this._up, s.yaw); this._v.set(s.wp.x - Math.sin(s.yaw) * 0.04 * sit, gy + 0.02, s.wp.z - Math.cos(s.yaw) * 0.04 * sit);
         o.compose(this._v, q, sv.set(0.24 * s.scale * (1 + 0.2 * sit), 1, 0.4 * s.scale * (1 - 0.35 * sit))); bl.setMatrixAt(nb, o);
         const m = 1 - 0.5 * k; bc[nb * 3] = m; bc[nb * 3 + 1] = m; bc[nb * 3 + 2] = m; nb++;
       }
@@ -1464,7 +1465,7 @@ export class Squirrels {
     let mk = 0; for (const m of this.mounds) if ((m.t += dt) < 60) this.mounds[mk++] = m; this.mounds.length = mk;
     for (const m of this.mounds) {
       if (nb >= MAXB) break; if (Math.hypot(m.x - cp.x, m.z - cp.z) > 45) continue;
-      const k = 1 - m.t / 60; q.identity(); this._v.set(m.x, 0.028, m.z);
+      const k = 1 - m.t / 60; q.identity(); this._v.set(m.x, (this.g.surface ? this.g.surface.height(m.x, m.z) : 0) + 0.02, m.z);
       o.compose(this._v, q, sv.set(0.16, 1, 0.16)); bl.setMatrixAt(nb, o);
       bc[nb * 3] = 1 - 0.38 * k; bc[nb * 3 + 1] = 1 - 0.46 * k; bc[nb * 3 + 2] = 1 - 0.56 * k; nb++;
     }
