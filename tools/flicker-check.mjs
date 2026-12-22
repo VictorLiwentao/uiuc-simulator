@@ -5,7 +5,7 @@
 //   node tools/flicker-check.mjs            serve the source with ?trace: new overlaps come with the lines that drew them
 //   node tools/flicker-check.mjs --dist     check the built dist/ instead (no source lines)
 //   node tools/flicker-check.mjs --update   write what is there now as the new baseline
-//   --only <text>                           only areas of landmarks whose name contains <text> (no baseline update)
+//   --only <text>                           only areas of landmarks whose name contains <text>, or one of several: 'a|b' (no baseline update)
 //   --baseline <file>                       compare with (or --update) another baseline, e.g. one made on an older commit
 //
 // It loads the whole campus with everything kept in memory and walks it in 240 m tiles; allow 5-10 minutes.
@@ -17,7 +17,7 @@ import { ALONE } from './page-prelude.mjs';
 
 const argv = process.argv.slice(2);
 const DIST = argv.includes('--dist'), UPDATE = argv.includes('--update');
-const ONLY = argv.includes('--only') ? argv[argv.indexOf('--only') + 1].toLowerCase() : '';
+const ONLY = argv.includes('--only') ? argv[argv.indexOf('--only') + 1].toLowerCase().split('|') : null, wanted = (name) => !ONLY || ONLY.some(t => name.toLowerCase().includes(t));
 const SEP = 0.0055, MIN_AREA = 0.25, TILE = 240;
 // any free port, so checks in two worktrees can run at the same time
 const PORT = await new Promise((res) => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => res(p)); }); });
@@ -55,7 +55,7 @@ try {
   });
   const tiles = new Map();
   for (const B of boxes) {
-    if (ONLY && !B.name.toLowerCase().includes(ONLY)) continue;
+    if (!wanted(B.name)) continue;
     for (let i = Math.floor(B.x0 / TILE); i <= Math.floor(B.x1 / TILE); i++) for (let j = Math.floor(B.z0 / TILE); j <= Math.floor(B.z1 / TILE); j++) {
       const k = i + ',' + j, t = tiles.get(k) || { i, j, y1: 0 }; t.y1 = Math.max(t.y1, B.y1); tiles.set(k, t);
     }
@@ -81,7 +81,7 @@ if (errors.length) { console.error('flicker check could not finish:\n  ' + error
 // compact form: [landmark, normal bin, x0, y0, z0, x1, y1, z1, area, sep]; a cluster is "known" when the baseline has
 // clusters of the same landmark and facing whose boxes touch it and whose areas add up to at least two thirds of its own
 const mod = (c) => (c.mods.find(m => m.startsWith('landmark:')) || c.mods[0] || '?').replace(/^landmark:/, '');
-const rows = found.map(c => [mod(c), c.bin, ...c.lo, ...c.hi, c.area, c.sepMax, c]).filter(r => !ONLY || r[0].toLowerCase().includes(ONLY));
+const rows = found.map(c => [mod(c), c.bin, ...c.lo, ...c.hi, c.area, c.sepMax, c]).filter(r => wanted(r[0]));
 if (UPDATE) {
   if (ONLY) { console.error('--update needs the whole campus (drop --only)'); process.exit(2); }
   fs.writeFileSync(BASE, JSON.stringify({ about: 'tools/flicker-check.mjs: overlapping faces under 5.5 mm apart that were there when it was last updated', sep: SEP, minArea: MIN_AREA, items: rows.map(r => r.slice(0, 10)) }).replace(/\],\[/g, '],\n['));
@@ -98,7 +98,7 @@ for (const r of rows) {
   const had = near.reduce((s, b) => s + b[8], 0);
   if (r[8] > had * 1.5 + 0.5) fresh.push({ r, had });
 }
-const inScope = ONLY ? base.filter(b => b[0].toLowerCase().includes(ONLY)) : base;
+const inScope = base.filter(b => wanted(b[0]));
 console.log(`${rows.length} overlaps closer than ${SEP * 1000} mm (baseline ${inScope.length}${ONLY ? ' in scope' : ''}), ${fresh.length} new or grown (${secs()})`);
 if (!fresh.length) {
   // parked cars and people move a few overlaps between runs; only a real drop is worth a new baseline

@@ -297,7 +297,7 @@ export function makeParts(F, kit) {
     } else if (style === 'canopy') {
       const dp = o.dp || 1.8, hw = Math.max(w / 2 + 0.8, o.name ? o.name.length * 0.085 + 0.35 : 0);
       F.fbox(o.canP || C.metal, fr, u - hw, u + hw, y1 + 0.25, y1 + 0.5, -dp, 0.02);
-      if (o.name) F.letters(C.white, fr, o.name, u, y1 + 0.29, 0.17, 0.17, -dp - 0.01, 0.13);
+      if (o.name) F.letters(o.nameP || C.white, fr, o.name, u, y1 + 0.29, 0.17, 0.17, -dp - 0.01, 0.13);
       F.fq(C.alu, fr, u - w / 2 - 0.1, u - w / 2, yb, y1, -0.01); F.fq(C.alu, fr, u + w / 2, u + w / 2 + 0.1, yb, y1, -0.01); F.fq(C.alu, fr, u - w / 2 - 0.1, u + w / 2 + 0.1, y1, y1 + 0.1, -0.01);
     } else {   // plain: a thin metal frame
       F.fq(C.alu, fr, u - w / 2 - 0.1, u - w / 2, yb, y1, -0.01); F.fq(C.alu, fr, u + w / 2, u + w / 2 + 0.1, yb, y1, -0.01); F.fq(C.alu, fr, u - w / 2 - 0.1, u + w / 2 + 0.1, y1, y1 + 0.1, -0.01);

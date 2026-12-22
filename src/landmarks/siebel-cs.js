@@ -574,11 +574,12 @@ export function build(kit) {
     for (let b = 0; b < NB; b++) {
       const ua = b * bw, ub = (b + 1) * bw - RT, y0 = b === 2 ? KH + 0.3 : PL.top + 0.25;
       const s = seg(at(e, ua, 0.05), at(e, ub, KOb));
-      curtain(s, { y0, y1: EAVE + 0.2, glass: true, mod: 1.45, fins: b !== 1 });
-      eb(St, e, ub, ub + RT, PL.top + 0.25, EAVE + 0.75, -0.1, KOb + 0.3, C.lime, 'flrt');            // limestone return
-      eb(St, e, ua, ub, EAVE + 0.2, EAVE + 0.75, -0.1, 0.05, C.lime, 'f');
+      curtain(s, { y0, y1: EAVE - 0.4, glass: true, mod: 1.45, fins: b !== 1 });
+      // (all of it ends under the eave: the bays reach further out than the roof slab does)
+      eb(St, e, ub, ub + RT, PL.top + 0.25, EAVE - 0.02, -0.1, KOb + 0.3, C.lime, 'flrt');            // limestone return
+      eb(St, e, ua, ub, EAVE - 0.4, EAVE - 0.02, -0.1, 0.05, C.lime, 'f');
       const capT = (y0c, y1c, col) => { const r = [at(e, ua - 0.05, 0.05), at(e, ub, KOb + 0.12), at(e, ub, -0.1)]; geo(St, kit.extrude(r, y0c, y1c), col); };
-      capT(EAVE + 0.2, EAVE + 0.75, C.lime);
+      capT(EAVE - 0.4, EAVE - 0.02, C.lime);
       capT(y0 - 0.2, y0, C.cope);
     }
     // galvanised-steel pergola: columns, two girders out from the facade, crossing beams on top
@@ -654,7 +655,7 @@ export function build(kit) {
   // (the south range's roof splits in two over the terrace notch)
   const roofRing = [[241.4, -702.3], [205.5, -700.9], [205.5, -704.8], [200.2, -704.8], [200.2, -700.8], [182.8, -700.6], [161.8, -701.3], [161.6, -706.0], [148.3, -705.6],
     [147.9, -770.4], [182.3, -771.6], [179.4, -750.7], [177.9, -726.8], [187.6, -726.9], [200.7, -732.2], [201.6, -729.2],
-    [218.9, -734.4], [214.5, -745.8], [238.0, -758.5], [244.0, -747.0], [253.0, -747.5], [253.4, -726.7], [253.7, -707.8],
+    [218.9, -734.4], [214.5, -745.8], [238.0, -758.5], [244.0, -747.0], [249.6, -746.9], [249.6, -751.7], [253.0, -751.8], [253.4, -726.7], [253.7, -707.8],
     [245.1, -707.6]];
   {
     let g = kit.extrude(kit.offset(roofRing, OV), EAVE, SLAB); if (g.index) g = g.toNonIndexed(); g.computeVertexNormals();
@@ -699,6 +700,7 @@ export function build(kit) {
   hipR(NOTCH[1] - OV, 253.7 + OV, -727.6 - OV, -700.6 + OV, 'x');         // and east of it
   hipR(147.9 - OV, 177.9 + OV, -770.5 - OV, -714.0, 'z');                  // west wing
   hipR(244.0 - OV, 253.4 + OV, -747.2 - OV, -714.0, 'z');                  // Goodwin range
+  hipR(249.6 - OV, 253.0 + OV, -751.8 - OV, -744.0, 'z');                  // and its north end block
   { // the wedge, aligned with its courtyard face
     const u0 = -1.3, u1 = UT - 0.2, o0 = -13.0, o1 = OV;
     const [cx, cz] = at(eA, (u0 + u1) / 2, (o0 + o1) / 2);

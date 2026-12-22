@@ -134,12 +134,15 @@ function bif(F, P) {
     for (let k = 0; k < 2; k++) { const u = (x1 - x0) * (k + 0.5) / 2; F.fq(F.GL, fr, u - 1.0, u + 1.0, YC + 0.9, YA + 0.6, -0.02); F.fbox(WF, fr, u - 1.08, u + 1.08, YC + 0.82, YC + 0.9, -0.1, 0); }
     for (let u = 0.6; u < x1 - x0; u += 1.2) F.fbox(P('stone', '#666d72'), fr, u - 0.03, u + 0.03, YC, YA + 2.6, -0.04, 0);
   }
-  // auditorium roof: flat with low ribbed zinc steps
+  // auditorium roof: flat, planted (the building's green roof lies partly over the auditorium)
   {
-    const aud = ring.filter(([x, z]) => z > 7 && x < -16);
-    const hull = [[-17.0, 7.4], ...aud.filter(([x, z]) => z > 7.6), [-36.2, 7.5]];
-    F.flatPoly(MEM, hull, 12.6);
-    for (let k = 0; k < 5; k++) { const z = 12 + k * 6; F.box(ZN, -39.5 + Math.abs(k - 2) * 0.8, -18.5 - Math.abs(k - 2) * 0.6, 12.6, 13.1 + (4 - k) * 0.25, z, z + 4.6); }
+    const hull = ring.filter(([x, z]) => z > 7 && x < -16).slice(1, -1), a = hull[hull.length - 1], b = hull[0];
+    F.flatPoly(MEM, hull, 12.5);
+    F.ext(P('roof', '#6f7a4c'), F.offset(F.wind(hull), -1.5), 12.4, 12.72);
+    // the west bar's south wall above the drum (the outline has no edge there), with its attic windows
+    const fr = F.frame(a[0], (a[1] + b[1]) / 2, 0, 1), L = b[0] - a[0], n = 4, holes = [];
+    for (let k = 0; k < n; k++) F.win(holes, fr, L * (k + 0.5) / n, YC + 0.6, YA - 0.55, 1.25, { trim: WF, sill: false, sashOpt: { cols: 2, rows: 1 } });
+    F.wall(BR, fr, 0, L, 12.0, YA, holes); F.fbox(LS, fr, 0, L, YB, YC, -0.18, 0.02);
   }
 
   // ---------------------------------------------------------------- entrances
@@ -202,8 +205,8 @@ function* wohlers(F, P) {
       for (const [y0, y1] of ROWS) F.win(holes, fr, u, y0, y1, 1.35, opt);
       F.win(holes, fr, u, 0.35, 1.05, 1.1, bsm);                                         // basement windows in the base
     }
-    F.wall(BR, fr, u0, u1, 0, top, holes.filter(h => h.y0 > BASE));
-    F.wall(LS, fr, u0, u1, 0, BASE, holes.filter(h => h.y0 < BASE), 0.2, -0.08);
+    F.wall(BR, fr, u0, u1, BASE - 0.05, top, holes.filter(h => h.y0 > BASE));
+    F.wall(LS, fr, u0, u1, 0, BASE, holes.filter(h => h.y0 < BASE), 0.3, -0.08);        // (its panes at 0.22, behind their sashes)
     F.fbox(LS, fr, u0 - 0.08, u1 + 0.08, BASE - 0.05, BASE + 0.22, -0.16, 0.02);          // water table
     F.fbox(LS, fr, u0 - 0.04, u1 + 0.04, 4.6, 4.85, -0.08, 0.02);                          // belt course over the ground floor
     return holes;
