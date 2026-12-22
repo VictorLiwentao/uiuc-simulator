@@ -316,10 +316,10 @@ export function cutWalks(lines, blocks, stops, inBuilding) {
       q.stops = stopCells.at(q.x, q.z).filter(b => inside(E(stops[b]), q.x, q.z, 0.1)).map(b => stops[b]); if (!q.on && q.stops.length) q.on = q.stops[0].kind;
       // on to the wall it was drawn to (footprints are simplified by up to half a metre)
       q.ext = q.on === 'walk' || q.on === 'paved' ? 0.3 : 0;
-      // one that stops a little short runs on: up to 4 m to a wall, a plaza or another walk, up to 7 m to a street's kerb
-      if (!q.on) for (let d = 0; d <= 7; d += 0.25) {
+      // one that stops a little short runs on: up to 4 m to a plaza or another walk, up to 8 m to a wall or a street's kerb
+      if (!q.on) for (let d = 0; d <= 8; d += 0.25) {
         const x = q.x + ox * d, z = q.z + oz * d, b = blockCells.at(x, z).find(b => inside(E(blocks[b]), x, z));
-        if (d <= 4 && inBuilding(x, z)) { q.on = 'building'; q.ext = d; break; }
+        if (inBuilding(x, z)) { q.on = 'building'; q.ext = d; break; }
         if (b !== undefined && (d <= 4 || blocks[b].kind === 'street' || blocks[b].kind === 'kerb')) { q.on = 'paved'; q.ext = d + 0.3; break; }
         const w = d <= 4 && through(x, z, not); if (w && w.length) { for (const [i] of w) if (chainOf.has(i)) before[ci].push(chainOf.get(i)); q.on = 'walk'; q.ext = d + 0.3; break; }
       }
@@ -329,20 +329,20 @@ export function cutWalks(lines, blocks, stops, inBuilding) {
   const ring8 = [0, 1, 2, 3, 4, 5, 6, 7].map(k => [Math.cos(k * Math.PI / 4), Math.sin(k * Math.PI / 4)]);
   const lost = (q) => !q.on && !ring8.some(([u, v]) => inBuilding(q.x + u * 1.5, q.z + v * 1.5) || inBuilding(q.x + u * 3, q.z + v * 3));
   for (const c of chains) c.drop = c.len < 7 && segs[c.g0].cls !== 6 && c.ends.some(lost);
-  // and so are the last slabs of a walk that goes on past its last junction or street, under 8 m, to nowhere
+  // and so are the last slabs of a walk that goes on past its last junction, street or lot, under 10 m, to nowhere
   const joins = new Map();
-  for (const c of chains) if (!c.drop) for (const q of c.ends) for (const [i] of through(q.x, q.z, new Set(c.lines))) { const a = joins.get(i); if (a) a.push([q.x, q.z, L[q.i].hw]); else joins.set(i, [[q.x, q.z, L[q.i].hw]]); }
+  for (const [i, l] of L.entries()) { const c = chainOf.get(i); if (c !== undefined && chains[c].drop) continue; for (const [x, z] of [l.pts[0], l.pts[l.pts.length - 1]]) for (const [k] of through(x, z, new Set([i]))) { const a = joins.get(k); if (a) a.push([x, z, l.hw]); else joins.set(k, [[x, z, l.hw]]); } }
   for (const c of chains) {
     if (c.drop || c.len < 7 || segs[c.g0].cls === 6) continue;
     const not = new Set(c.lines), J = c.lines.flatMap(i => joins.get(i) || NONE);
     c.ends.forEach((q, k) => {
       if (!lost(q)) return;
       let u = 0;   // metres back from the end
-      for (let g = k ? c.g1 - 1 : c.g0; u < 8 && g >= c.g0 && g < c.g1; g += k ? -1 : 1) {
+      for (let g = k ? c.g1 - 1 : c.g0; u < 10 && g >= c.g0 && g < c.g1; g += k ? -1 : 1) {
         const s = segs[g], x0 = k ? s.bx : s.ax, z0 = k ? s.bz : s.az, dx = k ? -s.tx : s.tx, dz = k ? -s.tz : s.tz;
-        for (let d = 0; d < s.d && u + d < 8; d += 0.25) {
+        for (let d = 0; d < s.d && u + d < 10; d += 0.25) {
           const x = x0 + dx * d, z = z0 + dz * d;
-          if (u + d > 1 && (J.some(j => Math.hypot(j[0] - x, j[1] - z) < j[2]) || through(x, z, not).length || blockCells.at(x, z).some(b => inside(E(blocks[b]), x, z)))) { q.tail = u + d + 0.1; return; }
+          if (u + d > 1 && (J.some(j => Math.hypot(j[0] - x, j[1] - z) < j[2]) || through(x, z, not).length || blockCells.at(x, z).some(b => inside(E(blocks[b]), x, z)) || stopCells.at(x, z).some(b => inside(E(stops[b]), x, z)))) { q.tail = u + d + 0.1; return; }
         }
         u += s.d;
       }

@@ -27,9 +27,10 @@ const PRESETS = {
   },
 };
 
-// Mask texel = R (lawn allowed 0..255) | G << 8 (0 lawn, 128 short lawn on stadium land, 255 sports pitch).
-const LAWN = 0x00ff, SHORT = 0x80ff, PITCH = 0xffff;
-const AREA_VAL = { grass: LAWN, wood: LAWN, pitch: PITCH, stadium: SHORT };
+// Mask texel = R (lawn allowed 0..255) | G << 8 (0 lawn, 128 short lawn on stadium land). A sports pitch
+// is its own flat turf, 2 cm up (ground.js): blades only put their tips through it, like confetti.
+const LAWN = 0x00ff, SHORT = 0x80ff;
+const AREA_VAL = { grass: LAWN, wood: LAWN, pitch: 0, stadium: SHORT };
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
@@ -92,7 +93,7 @@ vec3 gPos; vec3 objectNormal;
   vec3 toCam = cameraPosition - vec3(root.x, 0.0, root.y);
   float d = length(toCam);
 
-  // lawn mask: allowed, short (stadium), sports pitch
+  // lawn mask: allowed, short (stadium)
   vec2 mk = texture2D(uMask, (root - uMaskXf.xy) * uMaskXf.z).rg;
   float allow = smoothstep(0.3, 0.7, mk.r);
   float shortK = clamp(mk.g * 2.0, 0.0, 1.0);

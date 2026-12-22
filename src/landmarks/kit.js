@@ -125,7 +125,7 @@ function* mergeDirect(geos, keepColor) {
 // beside the walk, up to 1.5 m away, else leave it. (Downtown Champaign's trees stand in pits in wide sidewalks.)
 function offWalk(world, x, z) {
   const R = roadIndex(world), on = (u, v) => { const c = roadAt(R, u, v, -0.15); return c >= 0 && c !== 7; };
-  if (x < -1100 || !(roadAt(R, x, z, 0.2) >= 3)) return [x, z];
+  if (x < -1100 || !(roadAt(R, x, z) >= 3)) return [x, z];
   for (let d = 0.3; d <= 1.5; d += 0.3) for (let a = 0; a < 12; a++) { const u = x + Math.cos(a * Math.PI / 6) * d, v = z + Math.sin(a * Math.PI / 6) * d; if (!on(u, v)) return [u, v]; }
   return [x, z];
 }

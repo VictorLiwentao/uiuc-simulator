@@ -1055,8 +1055,9 @@ export function walkTiles(world) {
         // from the sidewalk to the kerb (a crossing mapped as one line round the junction turns at its corners)
         const a = pts[0], b = pts[pts.length - 1];
         if (R.length < 2 || pts.length < 2) return;
-        if (!k) landings.push([a, b]); else if (k === R.length - 1) landings.push([b, a]);
-        else { let m = null, far = 0.8; for (const q of pts) { const d = Math.abs((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1); if (d > far) { far = d; m = q; } } if (m) landings.push([m, a], [m, b]); }
+        const w = Math.min(hw, 1.25);
+        if (!k) landings.push([a, b, w]); else if (k === R.length - 1) landings.push([b, a, w]);
+        else { let m = null, far = 0.8; for (const q of pts) { const d = Math.abs((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])) / (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1); if (d > far) { far = d; m = q; } } if (m) landings.push([m, a, w], [m, b, w]); }
       });
       return;
     }
@@ -1089,14 +1090,30 @@ export function walkTiles(world) {
   const W = world._walks = cutWalks(lines, blocks, stops, footprints(world));
   // a street corner with a landing to each side is concrete out to the kerb between them (it left a scrap of lawn there)
   const by = new Map(), near = (x, z) => { const o = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const l of by.get(`${Math.floor(x / 4) + i},${Math.floor(z / 4) + j}`) || []) if (Math.hypot(l[0][0] - x, l[0][1] - z) < 3.5) o.push(l); return o; };
+  const fills = [], fill = (P, s) => { const b = box(P); for (const q of onto(P, fills.filter(f => f.b[0] < b[2] && f.b[2] > b[0] && f.b[1] < b[3] && f.b[3] > b[1]).map(f => f.P), true)) { fills.push({ P: q, b: box(q) }); aprons.push({ s, P: q }); } };
+  // a pocket of lawn under 2.2 m wide between the side of a landing (or the end of a shop pavement) and the next paving
+  // is paved too: from (x, z) d metres along (tx, tz) and `on` further (to a slanting kerb), out along (nx, nz)
+  const pocket = (x, z, tx, tz, d, nx, nz, on) => {
+    const wide = (k) => { const u = x + tx * k, v = z + tz * k, o = W.open(u, v, u + nx * 2.6, v + nz * 2.6); return o.length && o[0][0] < 0.3 ? o[0][1] : 0; };
+    const a = wide(0.3), b = wide(d - 0.7); if (Math.min(a, b) > 2.2 || Math.max(a, b) > 2.5) return;
+    const at = (k, w) => [x + tx * k + nx * w, z + tz * k + nz * w], s = { ax: x, az: z, tx, tz, hw: 3, cls: 4, s: 0, c: 0, d: 1e-3 };
+    for (const p of W.rest(hull([at(0, -0.1), at(d + on, -0.1), at(0, a + 0.4), at(d + on, b + 0.4)]))) fill(p, s);
+  };
+  for (const { P, s } of quads) P.forEach((v, i) => {
+    if (i & 1) return; const x = P[i], z = P[i + 1], j = (i + 2) % P.length, dx = P[j] - x, dz = P[j + 1] - z, d = Math.hypot(dx, dz);
+    if (d > 1 && Math.abs(dx * s.tx + dz * s.tz) < 0.5 * d) pocket(x, z, dx / d, dz / d, d, dz / d, -dx / d, 0.6);
+  });
   for (const l of landings) {
+    const hw = l[2];
     const on = ([n, e]) => { const d = Math.hypot(e[0] - n[0], e[1] - n[1]) || 1, f = 1 + 0.4 / d; return [n, [n[0] + (e[0] - n[0]) * f, n[1] + (e[1] - n[1]) * f]]; };   // (a little on into the street, to be cut there)
     const [n, e] = on(l), ux = e[0] - n[0], uz = e[1] - n[1], u = Math.hypot(ux, uz);
     for (const [m, f] of near(...n).map(on)) {
       const vx = f[0] - m[0], vz = f[1] - m[1], v = Math.hypot(vx, vz); if (u * v > 30 || Math.abs(ux * vx + uz * vz) > 0.7 * u * v) continue;
       const cx = (n[0] + m[0]) / 2, cz = (n[1] + m[1]) / 2, P = hull([n, m, e, f, [cx + ux + vx, cz + uz + vz]]), s = { ax: cx + vx / 2, az: cz + vz / 2, tx: ux / u, tz: uz / u, hw: v / 2 + 2, cls: 4, s: 0, c: 0, d: 1e-3 };
-      for (const p of W.rest(P)) aprons.push({ s, P: p });
+      for (const p of W.rest(P)) fill(p, s);
     }
+    const tx = ux / u, tz = uz / u;
+    if (u >= 1 && u <= 8) for (const sd of [1, -1]) pocket(n[0] - tz * sd * hw, n[1] + tx * sd * hw, tx, tz, u, -tz * sd, tx * sd, 1.5);
     const k = `${Math.floor(n[0] / 4)},${Math.floor(n[1] / 4)}`; let a = by.get(k); if (!a) by.set(k, a = []); a.push(l);
   }
   // An asphalt lot or drive ends at the lawn in a flat concrete rim (class 15); without one it lay there like spilt
