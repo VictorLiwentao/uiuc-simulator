@@ -211,7 +211,7 @@ function stock(F, P) {
   const r = F.roof(RF, X0, X1, Z0, Z1, E, { pitch: 0.5, ov: 0.6, type: 'hip', fascia: TC, fh: 0.25, soffit: WT });
   {
     const mx0 = -9, mx1 = 9, h0 = r.yR - 0.5, h1 = r.yR + 1.2, mz = 2.4;
-    F.box(RF, mx0, mx1, h0 - 2.8, h0 + 0.3, (Z0 + Z1) / 2 - mz, (Z0 + Z1) / 2 + mz);   // its base reaches down to the hips past the ridge's ends
+    F.box(RF, mx0 + 0.03, mx1 - 0.03, h0 - 2.8, h0 + 0.3, (Z0 + Z1) / 2 - mz + 0.03, (Z0 + Z1) / 2 + mz - 0.03);   // its base, 3 cm behind the glass, reaches down to the hips past the ridge's ends
     for (const s of [-1, 1]) { const z = (Z0 + Z1) / 2 + s * mz; F.quad(F.GL, [mx0, h0, z], [mx1, h0, z], [mx1, h1 - 0.3, z], [mx0, h1 - 0.3, z], [0, 0, s]); for (let x = mx0; x <= mx1; x += 1.6) F.box(WT, x - 0.05, x + 0.05, h0, h1 - 0.3, z - 0.05, z + 0.05); }
     F.roof(RF, mx0, mx1, (Z0 + Z1) / 2 - mz, (Z0 + Z1) / 2 + mz, h1 - 0.3, { pitch: 0.5, ov: 0.4, type: 'hip', soffit: WT });
     for (const x of [mx0, mx1]) for (const s of [-1, 1]) F.quad(F.GL, [x, h0, (Z0 + Z1) / 2 - mz], [x, h0, (Z0 + Z1) / 2 + mz], [x, h1 - 0.3, (Z0 + Z1) / 2 + mz], [x, h1 - 0.3, (Z0 + Z1) / 2 - mz], [s * (x > 0 ? 1 : -1), 0, 0]);
