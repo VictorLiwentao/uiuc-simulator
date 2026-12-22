@@ -8,7 +8,7 @@
 // street trees in iron grates, striped surface lots with wheel stops, parked cars, lot lights, pay stations and signs, the
 // Virginia's brick plaza and bollards, the Blind Pig alley (brick, string lights, bistro tables), the terminal's pylon
 // plaza and flagpoles, benches, planters and alley dumpsters. Kerbs, meters, bins, stops and lamps stay StreetLife's.
-import { makeEnv, makeFabric, BR, FR, AW, rnd } from './downtown-south-parts.js';
+import { makeEnv, makeFabric, BR, FR, AW, rnd, signText } from './downtown-south-parts.js';
 import { parkedCars } from './car-kit.js';
 import { GROUND } from '../layers.js';
 

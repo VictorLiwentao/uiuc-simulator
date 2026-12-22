@@ -67,7 +67,12 @@ try {
     const G = window.WebGL2RenderingContext && WebGL2RenderingContext.prototype, src = G && G.shaderSource, bad = window.__badGLSL = new Set();
     if (G) G.shaderSource = function (s, t) { for (const m of String(t).replace(/\/\/.*$/gm, '').matchAll(/^.*\b(?:float|int|uint|bool|[biu]?vec[234]|mat[234])\s*\[\s*\w*\s*\]\s*\(.*$/gm)) bad.add(m[0].trim().slice(0, 160)); return src.call(this, s, t); };
   });
-  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  // An exception that the game caught and only warned about counts too: a building whose code threw stands half built
+  // (or not at all), and nothing else says so.
+  page.on('console', m => {
+    const threw = m.args().find(a => a.remoteObject().subtype === 'error');
+    if (m.type() === 'error' || threw) errors.push(m.text() + (threw ? ' ' + String(threw.remoteObject().description).split('\n').slice(0, 3).join(' | ') : ''));
+  });
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${port}/?debug&areas`, { waitUntil: 'load' });
   await page.waitForFunction('window.__ready === true || !!document.querySelector("#loaderr:not(.hidden)")', { timeout: 120000 });
