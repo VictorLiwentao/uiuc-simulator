@@ -512,9 +512,10 @@ export function buildGround(world, scene, quality, terrain = null, drawn = new S
   scene.add(ground);
 
   const areas = buildAreaMeshes(world, scene, TR, drawn);   // (drawn: areas another module draws, courts.js)
-  const roads = buildRoads(world, scene, TR);
-  world._paved = quality.key === 'low' ? null : packPaved(world);   // (no grass blades there)
-  world._walks = world._kerbRuns = world._streets = null;   // (only needed to build)
+  const roads = buildRoads(world, scene, TR, () => {
+    world._paved = quality.key === 'low' ? null : packPaved(world);   // (no grass blades there)
+    world._walks = world._kerbRuns = world._streets = null;   // (only needed to build)
+  });
   return { ground, canvas: cv, texture: tex, areas, roads, update: grids ? grids.update : () => {} };
 }
 
@@ -1293,7 +1294,16 @@ function halve(P, nx, nz, d) {
 // ---------------------------------------------------------------- road and path ribbons
 // how far each class floats over the ground: layers.js (RIBBON, ROAD_LIFT), with the landmark ground and facade layers
 export { ROAD_LIFT };
-export function buildRoads(world, scene, TR) {   // (exported for tools/ground-check.mjs)
+// Two steps, so that what the first one works with (the walks as they were cut, the street index, each ribbon's lookups:
+// some 150 MB) is gone before the second makes the shapes, and each chunk's lists go as soon as its own shape is made. A
+// phone's page is at its largest while it loads. (drawn: called between the two)
+export function buildRoads(world, scene, TR, drawn = null) {   // (exported for tools/ground-check.mjs)
+  const chunks = layRibbons(world, TR);
+  if (drawn) drawn();
+  const group = roadShapes(chunks, TR); scene.add(group);
+  return group;
+}
+function layRibbons(world, TR) {
   const CH = 500;
   const chunks = new Map();
   const add = (key) => { let c = chunks.get(key); if (!c) { c = { pos: [], road: [], lane: [], kerb: [], idx: [] }; chunks.set(key, c); } return c; };
@@ -1406,10 +1416,14 @@ export function buildRoads(world, scene, TR) {   // (exported for tools/ground-c
     const pts = densify(TR, ring(flat)); if (pts.length < 2) continue;
     const c = add(`${Math.floor(pts[0][0] / CH)},${Math.floor(pts[0][1] / CH)}`); ribbon(c, pts, 1.6, 10, RIBBON.rail, TR);
   }
+  return chunks;
+}
+function roadShapes(chunks, TR) {
   const mat = roadMaterial();
   const wmat = waterMaterial();
   const group = new THREE.Group(); group.name = 'roads';
-  for (const [key, c] of chunks) {
+  for (const key of [...chunks.keys()]) {
+    const c = chunks.get(key); chunks.delete(key);
     if (TR) settle(c, TR);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(c.pos, 3));
@@ -1424,7 +1438,6 @@ export function buildRoads(world, scene, TR) {   // (exported for tools/ground-c
     m.receiveShadow = true; m.name = 'roads:' + key;
     group.add(m);
   }
-  scene.add(group);
   return group;
 }
 
