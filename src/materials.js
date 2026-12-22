@@ -56,6 +56,7 @@ vec3 photoWall(vec3 c, vec3 base, vec2 uv, float kind, float seed, inout float r
       w = mix(q * (dot(base, vec3(0.333)) / dot(m, vec3(0.333))), base * q / m, 0.55) * (0.74 + 0.5 * soft);
       float hi = max(q.r, max(q.g, q.b)), mo = 1.0 - smoothstep(0.3, 0.55, (hi - min(q.r, min(q.g, q.b))) / (hi + 1e-3)); w = mix(w, vec3(dot(q, vec3(0.333))) * vec3(1.0, 0.95, 0.87) * (B == 1 ? 1.4 : 0.95), mo * 0.9);   // mortar keeps its own grey
       w = mix(w, w * 0.8 + vec3(0.05, 0.046, 0.04), smoothstep(0.56, 0.75, fbm3(uv * 0.31 + 21.0)) * 0.55);       // salts bleached out of the brick
+      w *= 0.78; w = max(w, w.r * vec3(0.0, 0.42, 0.31));                                                                  // fired clay is never redder than this
     } else w = base * mix(vec3(1.0), q / m, 0.45) * mix(vec3(1.0), blkD(uv * 1.9, 2), 0.16) * (0.88 + 0.22 * soft);
     w *= 1.0 - (bk ? 0.3 : 0.26) * smoothstep(0.5, 0.82, run) * (0.55 + 0.6 * fine);                                 // rain runs
     w = mix(w, w * vec3(0.5, 0.47, 0.42), smoothstep(1.1, 0.0, uv.y + 0.9 * (soft - 0.5)) * 0.8);                     // splash and grime at the foot
