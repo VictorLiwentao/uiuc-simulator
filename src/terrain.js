@@ -27,15 +27,14 @@ float terrainWarp(vec2 p) { return uTerrainK * (terrainH(p) - uTerrainRef); }
 vec4 terrainLift(vec4 w) { w.y += terrainWarp(w.xz); return w; }
 `;
 
-// For a material that lies flat on the ground (streets, walks, lots, paint). A slope-scaled polygon offset, which all of
-// these once had, let a walk win over a forecourt laid 2.5 cm above it from ten metres away, in patches. Near by their
-// own heights decide (layers.js), with only a few depth steps of help; past ~120 m, where the ground is drawn in
-// coarser cells, the shader pulls them toward the camera by \`pull\` screen pixels, as the offset did.
-export function lieFlat(mat, units = -8, pull = 2) {
-  mat.polygonOffset = true; mat.polygonOffsetFactor = 0; mat.polygonOffsetUnits = units;
-  mat.defines = { ...mat.defines, FAR_PULL: pull.toFixed(2) }; mat.needsUpdate = true;
-  return mat;
-}
+// What lies on what. Everything flat on the ground is a few centimetres above it, less than a pixel's height once it is ten
+// metres away, and big faces sag a little between their corners. So the land and the areas on it (lots, plazas) are drawn a
+// pixel or two further away than they are (underAll), and lose to whatever lies on them. Streets, walks, paint and
+// landmarks' paving are all drawn where they are, with a few depth steps at most (lieFlat), and their heights decide
+// (layers.js). It was the other way round, streets and walks drawn nearer: a walk won over the forecourt laid
+// 2.5 cm above it, in patches, all over the campus.
+export function underAll(mat, px = 2, units = 4) { mat.polygonOffset = true; mat.polygonOffsetFactor = px; mat.polygonOffsetUnits = units; return mat; }
+export function lieFlat(mat, units = -4) { return underAll(mat, 0, units); }
 
 let installed = false;
 export function installTerrainShaders() {
@@ -52,14 +51,6 @@ vec4 mvPosition = vec4( transformed, 1.0 );
 #endif
 mvPosition = viewMatrix * terrainLift( modelMatrix * mvPosition );
 gl_Position = projectionMatrix * mvPosition;
-#ifdef FAR_PULL
-{ float vd = - mvPosition.z, fp = smoothstep( 120.0, 320.0, vd );
-  if ( fp > 0.0 ) {
-	float up = max( 1.5, abs( cameraPosition.y - ( modelMatrix * vec4( transformed, 1.0 ) ).y ) );
-	vd *= 1.0 - min( 0.3, FAR_PULL * 0.0014 * vd / up ) * fp;
-	gl_Position.z = gl_Position.w * ( projectionMatrix[ 3 ][ 2 ] - projectionMatrix[ 2 ][ 2 ] * vd ) / vd;
-  } }
-#endif
 `;
   C.worldpos_vertex = C.worldpos_vertex.replace('worldPosition = modelMatrix * worldPosition;', 'worldPosition = terrainLift( modelMatrix * worldPosition );');
   // ground-like meshes shade with the slope of the land (define TERRAIN_NORMAL)

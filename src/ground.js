@@ -6,7 +6,7 @@ import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
 import { ring } from './data.js';
 import { plainLots } from './lots.js';
 import { creekChannel, creekMask, creekCuts, creekCutMask } from './creek.js';
-import { lieFlat } from './terrain.js';
+import { lieFlat, underAll } from './terrain.js';
 import { RIBBON, ROAD_LIFT, GROUND } from './layers.js';
 import { GLSL_TEX, texUniforms } from './textures.js';
 import { streetIndex, subLine, cutWalks, strips, triangles, trimKerbs, runStrips, roadLine, onto, hull, Cells, box, area } from './paving.js';
@@ -494,9 +494,9 @@ export function buildGround(world, scene, quality, terrain = null, drawn = new S
     const g1 = new THREE.PlaneGeometry(n1x * D1, n1z * D1, n1x, n1z); g1.rotateX(-Math.PI / 2);
     const mid = new THREE.Mesh(g1, groundMat(hole)); mid.receiveShadow = true; mid.name = 'ground-mid'; mid.frustumCulled = false;
     mid.position.set(TR.x0 + D / 2 + Math.round((W / 2) / D1) * D1, -0.08, TR.z0 + D / 2 + Math.round((H / 2) / D1) * D1);
-    mid.material.polygonOffset = true; mid.material.polygonOffsetFactor = 1; mid.material.polygonOffsetUnits = 2;
+    underAll(ground.material); underAll(mid.material, 3, 6);
     const g2 = new THREE.PlaneGeometry(40000, 40000, 160, 160); g2.rotateX(-Math.PI / 2);
-    const far = new THREE.Mesh(g2, groundMat({ value: new THREE.Vector4(0, 0, -2, 0) })); far.receiveShadow = true; far.name = 'ground-far'; far.position.y = -0.6;
+    const far = new THREE.Mesh(g2, groundMat({ value: new THREE.Vector4(0, 0, -2, 0) })); underAll(far.material); far.receiveShadow = true; far.name = 'ground-far'; far.position.y = -0.6;
     scene.add(mid, far);
     let cx = NaN, cz = NaN;
     grids = {
@@ -551,8 +551,8 @@ function buildAreaMeshes(world, scene, TR, drawn) {
     geo.setAttribute('aCls', new THREE.Float32BufferAttribute(aCls, 1));
     const nrm = new Int8Array(aCls.length * 4); for (let i = 1; i < nrm.length; i += 4) nrm[i] = 127;
     geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 4, true)); geo.setIndex(index);
-    const mat = lieFlat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), -4, 0.06);
-    // (pulled by a whole pixel it stood 30 cm higher at 230 m: enough to hide every bay line laid 3 cm above it from the air)
+    const mat = underAll(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), 1.94, 2);
+    // (barely nearer than the land it is cut to fit; a whole pixel, 30 cm at 230 m, hid every bay line laid on it from the air)
     fogify(mat, (shader) => {
       shader.uniforms.uNoise = U.uNoise; texUniforms(shader);
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCls; varying float vCls; varying vec3 vAW;')
@@ -1135,6 +1135,28 @@ export function walkTiles(world) {
     if (u >= 1 && u <= 8) for (const sd of [1, -1]) pocket(n[0] - tz * sd * hw, n[1] + tx * sd * hw, tx, tz, u, -tz * sd, tx * sd, 1.5);
     const k = `${Math.floor(n[0] / 4)},${Math.floor(n[1] / 4)}`; let a = by.get(k); if (!a) by.set(k, a = []); a.push(l);
   }
+  // no strip of lawn under 80 cm wide between a kerb that turns a corner (paving.js closeCorners), or the edge of a plaza,
+  // and the next paving: a metre at a time from (ax, az) to (bx, bz), out along (nx, nz)
+  { const paved = (x, z) => !W.rest([x - 0.2, z - 0.2, x + 0.2, z - 0.2, x + 0.2, z + 0.2, x - 0.2, z + 0.2]).length, K = world._corners || [];
+    const seam = (ax, az, bx, bz, nx, nz, skip) => {
+      const d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(d)), tx = (bx - ax) / d, tz = (bz - az) / d; if (d < 0.2) return;
+      for (let j = 0; j < n; j++) {
+        const u = d * j / n, v = d * (j + 1) / n, at = (s, o) => [ax + tx * s + nx * o, az + tz * s + nz * o]; if (!paved(...at((u + v) / 2, 1)) || (skip && paved(...at((u + v) / 2, 0.25)))) continue;
+        for (const p of W.rest(hull([at(u, -0.02), at(v, -0.02), at(v, 0.8), at(u, 0.8)]))) fill(p, { ax: ax + nx * 0.4, az: az + nz * 0.4, tx, tz, hw: 1.2, cls: 4, s: 0, c: 0, d: 1e-3 });
+      }
+    };
+    for (let i = 0; i < K.length; i += 5) {
+      const L = roadLine(world, K[i]), a = K[i + 2] / 10, b = K[i + 3] / 10;
+      for (let k = 0; k + 1 < L.p.length; k++) {
+        const s0 = Math.max(a, L.cum[k]), s1 = Math.min(b, L.cum[k + 1]), l = L.cum[k + 1] - L.cum[k]; if (s1 - s0 < 0.1) continue;
+        const [px, pz] = L.p[k], tx = (L.p[k + 1][0] - px) / l, tz = (L.p[k + 1][1] - pz) / l, nx = -tz * K[i + 1], nz = tx * K[i + 1], o = L.hw + 0.17, at = (s) => [px + tx * (s - L.cum[k]) + nx * o, pz + tz * (s - L.cum[k]) + nz * o];
+        seam(...at(s0), ...at(s1), nx, nz);
+      }
+    }
+    for (const a of world.areas) if (a[0] === 'plaza') {
+      const r = ring(a[1]); let A = 0; r.forEach(([x, z], i) => { const q = r[(i + 1) % r.length]; A += x * q[1] - q[0] * z; }); const sg = A > 0 ? 1 : -1;
+      r.forEach(([x, z], i) => { const q = r[(i + 1) % r.length], d = Math.hypot(q[0] - x, q[1] - z) || 1; seam(x, z, q[0], q[1], (q[1] - z) / d * sg, -(q[0] - x) / d * sg, true); });
+    } }
   // An asphalt lot or drive ends at the lawn in a flat concrete rim (class 15); without one it lay there like spilt
   // black paint. Not where it runs on into another paved thing, nor far out of town (it is a third of the vertices there).
   const RIM = 0.16, rim = (ax, az, bx, bz) => {   // the asphalt is on the left of a -> b (in x, z)
@@ -1210,14 +1232,12 @@ function footprints(world) {
   };
 }
 // The tiles into the ribbons' meshes, in the ribbons' terms (metres along the walk, across -1..1). On real terrain a tile
-// is split wherever the land under its centre line bends (densify), a wide one (hw > 1.6 m) into columns too.
+// is split wherever the land under its centre line bends (densify); a wide one is cut along the land's folds (drape).
 const WALK_LIFT = { 15: RIBBON.footway, 11: RIBBON.apron, 3: RIBBON.pedestrian, 4: RIBBON.footway, 5: RIBBON.cycleway, 6: RIBBON.steps, 7: RIBBON.track, 12: RIBBON.cycleway };
 function drawWalks(world, add, CH, TR) {
   const { segs, tiles, aprons } = walkTiles(world), k = TR ? TR.k || 1 : 0, bends = new Map();
   for (const t of [...tiles, ...aprons]) {
-    const s = t.s || segs[t.g], o = s.ax * s.tx + s.az * s.tz, cols = TR && s.hw > 1.6 ? Math.ceil(s.hw * 2 / 2.5) : 1, lift = WALK_LIFT[s.cls], seed = (s.c * 0.618034) % 1;
-    let cuts = bends.get(t.s || t.g);
-    if (!cuts) { let a = 0, b = s.d; if (t.s) { a = Infinity; b = -Infinity; for (let i = 0; i < t.P.length; i += 2) { const v = t.P[i] * s.tx + t.P[i + 1] * s.tz - o; a = Math.min(a, v); b = Math.max(b, v); } } bends.set(t.s ? t : t.g, cuts = TR ? (cols > 1 ? rowsFor(TR, densify(TR, [[s.ax + s.tx * a, s.az + s.tz * a], [s.ax + s.tx * b, s.az + s.tz * b]], true), s.hw, cols, lift) : densify(TR, [[s.ax + s.tx * a, s.az + s.tz * a], [s.ax + s.tx * b, s.az + s.tz * b]], true)).slice(1, -1).map(([x, z]) => x * s.tx + z * s.tz - o) : []); }
+    const s = t.s || segs[t.g], o = s.ax * s.tx + s.az * s.tz, lift = WALK_LIFT[s.cls], seed = (s.c * 0.618034) % 1;
     const c = add(`${Math.floor(s.ax / CH)},${Math.floor(s.az / CH)}`);   // (by where the walk's straight starts)
     const put = (P) => {
       const base = c.pos.length / 3, n = P.length / 2;
@@ -1228,10 +1248,13 @@ function drawWalks(world, add, CH, TR) {
       }
       for (let i = 2; i < n; i++) c.idx.push(base, base + i, base + i - 1);   // (face up)
     };
+    // (paving before shop fronts too: it lies 8 mm over the door pads under it)
+    if (TR && (s.cls === 11 || s.hw > 1.6)) { for (let i = 4; i < t.P.length; i += 2) drape(TR, t.P[0], t.P[1], t.P[i - 2], t.P[i - 1], t.P[i], t.P[i + 1], put, 0.005, 0.01, true); continue; }
+    let cuts = bends.get(t.s || t.g);
+    if (!cuts) { let a = 0, b = s.d; if (t.s) { a = Infinity; b = -Infinity; for (let i = 0; i < t.P.length; i += 2) { const v = t.P[i] * s.tx + t.P[i + 1] * s.tz - o; a = Math.min(a, v); b = Math.max(b, v); } } bends.set(t.s ? t : t.g, cuts = TR ? densify(TR, [[s.ax + s.tx * a, s.az + s.tz * a], [s.ax + s.tx * b, s.az + s.tz * b]], true).slice(1, -1).map(([x, z]) => x * s.tx + z * s.tz - o) : []); }
     let parts = [t.P];
     const split = (nx, nz, d) => { const out = []; for (const P of parts) { const a = halve(P, nx, nz, d); out.push(...a); } parts = out; };
     for (const v of cuts) split(s.tx, s.tz, o + v);
-    if (cols > 1) for (let j = 1; j < cols; j++) split(-s.tz, s.tx, -s.ax * s.tz + s.az * s.tx + s.hw * (-1 + 2 * j / cols));
     for (const P of parts) put(P);
   }
   for (const [x, z, tx, tz, y] of world._pits || []) {
@@ -1258,7 +1281,7 @@ function halve(P, nx, nz, d) {
 // ---------------------------------------------------------------- road and path ribbons
 // how far each class floats over the ground: layers.js (RIBBON, ROAD_LIFT), with the landmark ground and facade layers
 export { ROAD_LIFT };
-function buildRoads(world, scene, TR) {
+export function buildRoads(world, scene, TR) {   // (exported for tools/ground-check.mjs)
   const CH = 500;
   const chunks = new Map();
   const add = (key) => { let c = chunks.get(key); if (!c) { c = { pos: [], road: [], lane: [], kerb: [], idx: [] }; chunks.set(key, c); } return c; };
@@ -1359,16 +1382,17 @@ function buildRoads(world, scene, TR) {
   for (const [wi, [wdm, flat]] of world.water.entries()) {
     if ((creek && wi === creek.waterLine) || eastW.has(wi)) continue;   // drawn sunken in its channel by the creek landmark
     const pts = densify(TR, ring(flat)); if (pts.length < 2) continue;
-    const c = add('water'); ribbon(c, pts, Math.max(1.5, wdm / 20), 9, RIBBON.water);
+    const c = add('water'); ribbon(c, pts, Math.max(1.5, wdm / 20), 9, RIBBON.water, TR);
   }
   for (const flat of world.rail) {
     const pts = densify(TR, ring(flat)); if (pts.length < 2) continue;
-    const c = add(`${Math.floor(pts[0][0] / CH)},${Math.floor(pts[0][1] / CH)}`); ribbon(c, pts, 1.6, 10, RIBBON.rail);
+    const c = add(`${Math.floor(pts[0][0] / CH)},${Math.floor(pts[0][1] / CH)}`); ribbon(c, pts, 1.6, 10, RIBBON.rail, TR);
   }
   const mat = roadMaterial();
   const wmat = waterMaterial();
   const group = new THREE.Group(); group.name = 'roads';
   for (const [key, c] of chunks) {
+    if (TR) settle(c, TR);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(c.pos, 3));
     geo.setAttribute('aRoad', new THREE.Float32BufferAttribute(c.road, 4));
@@ -1384,6 +1408,59 @@ function buildRoads(world, scene, TR) {
   }
   scene.add(group);
   return group;
+}
+
+// The last word on the ribbons: each is laid in rows and columns of its own, and between those the drawn land folds. A
+// triangle that the land would come within 8 mm of between its corners (or that dips 8 mm, if it is paint on a street),
+// or that stands more than 6 cm clear of it, is cut along the folds (drape). So no lawn shows through a street, and
+// next to no street through a crosswalk. Most of the campus is so even that a look at its folds is enough (foldsOf).
+function settle(c, TR) {
+  const k = TR.k || 1, D = TR.dx, F = foldsOf(TR), NX = TR.nx, NZ = TR.nz, X0 = TR.x0 + D / 2, Z0 = TR.z0 + D / 2, { pos, road, lane, kerb, idx } = c, n = idx.length, out = [];
+  let cut = 0;
+  for (let t = 0; t < n; t += 3) {
+    const a = idx[t], b = idx[t + 1], e = idx[t + 2], ax = pos[3 * a], az = pos[3 * a + 2], bx = pos[3 * b], bz = pos[3 * b + 2], ex = pos[3 * e], ez = pos[3 * e + 2];
+    const x0 = Math.min(ax, bx, ex), x1 = Math.max(ax, bx, ex), z0 = Math.min(az, bz, ez), z1 = Math.max(az, bz, ez), L = Math.max(x1 - x0, z1 - z0);
+    const i0 = Math.max(0, Math.floor((x0 - X0) / D)), i1 = Math.min(NX - 1, Math.floor((x1 - X0) / D)), j0 = Math.max(0, Math.floor((z0 - Z0) / D)), j1 = Math.min(NZ - 1, Math.floor((z1 - Z0) / D));
+    const la = pos[3 * a + 1] - lifted(TR, ax, az), dip = road[4 * a + 2] === 8 ? 0.008 : la - 0.008;
+    let f = 0; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) f = Math.max(f, F[j * NX + i]);
+    // (a line of length L over a fold is off by at most a quarter of L times the change of slope; it can meet a few of them)
+    if (f * k * L / (4 * D) * (1 + i1 - i0 + j1 - j0) * 1.5 < Math.min(dip, 0.02)) { out.push(a, b, e); continue; }
+    const det = (bx - ax) * (ez - az) - (ex - ax) * (bz - az); if (Math.abs(det) < 4e-3) { out.push(a, b, e); continue; }
+    const P = []; drape(TR, ax, az, bx, bz, ex, ez, (q) => P.push(q), dip / k, 0.06 / k);
+    if (P.length < 2) { out.push(a, b, e); continue; }
+    cut++;
+    const lb = pos[3 * b + 1] - lifted(TR, bx, bz), le = pos[3 * e + 1] - lifted(TR, ex, ez);
+    for (const q of P) {
+      const base = pos.length / 3;
+      for (let i = 0; i < q.length; i += 2) {
+        const x = q[i], z = q[i + 1], v = ((x - ax) * (ez - az) - (ex - ax) * (z - az)) / det, w = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / det, u = 1 - v - w;
+        pos.push(x, la * u + lb * v + le * w + lifted(TR, x, z), z);
+        for (const [A, S] of [[road, 4], [lane, 3], [kerb, 2]]) for (let s = 0; s < S; s++) A.push(A[S * a + s] * u + A[S * b + s] * v + A[S * e + s] * w);
+      }
+      for (let i = 4; i < q.length; i += 2) out.push(base, base + i / 2 - 1, base + i / 2);
+    }
+  }
+  if (!cut) return;
+  // leave out the corners no triangle has any more
+  const m = pos.length / 3, to = new Int32Array(m).fill(-1); let w = 0;
+  for (let i = 0; i < out.length; i++) to[out[i]] = 0;
+  for (let i = 0; i < m; i++) if (!to[i]) { to[i] = w; for (const [A, S] of [[pos, 3], [road, 4], [lane, 3], [kerb, 2]]) for (let s = 0; s < S; s++) A[S * w + s] = A[S * i + s]; w++; }
+  pos.length = 3 * w; road.length = 4 * w; lane.length = 3 * w; kerb.length = 2 * w;
+  for (let i = 0; i < out.length; i++) out[i] = to[out[i]];
+  c.idx = out;
+}
+// how far the drawn land stands over the height the picture is warped by
+const lifted = (TR, x, z) => Math.max(0, gridH(TR, x, z) - TR.height(x, z)) * (TR.k || 1);
+// per cell of the land grid: the sharpest fold in it or on its edges, in metres of height over one cell
+function foldsOf(TR) {
+  if (TR.folds) return TR.folds;
+  const H = TR.h, X = TR.nx, Z = TR.nz, F = TR.folds = new Float32Array(X * Z), h = (i, j) => H[(j < 0 ? 0 : j >= Z ? Z - 1 : j) * X + (i < 0 ? 0 : i >= X ? X - 1 : i)];
+  for (let j = 0; j < Z; j++) for (let i = 0; i < X; i++) {
+    const a = h(i, j), b = h(i + 1, j), c = h(i, j + 1), d = h(i + 1, j + 1);
+    F[j * X + i] = Math.max(Math.abs(a + d - b - c) * 1.42, Math.abs(h(i - 1, j) + b - 2 * a), Math.abs(a + h(i + 2, j) - 2 * b), Math.abs(h(i - 1, j + 1) + d - 2 * c), Math.abs(c + h(i + 2, j + 1) - 2 * d),
+      Math.abs(h(i, j - 1) + c - 2 * a), Math.abs(a + h(i, j + 2) - 2 * c), Math.abs(h(i + 1, j - 1) + d - 2 * b), Math.abs(b + h(i + 1, j + 2) - 2 * d));
+  }
+  return F;
 }
 
 // The fine ground grid's own surface at (x, z): vertices on elevation texel centres, each cell split along the diagonal
