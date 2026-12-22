@@ -108,7 +108,7 @@ function poolMesh() {
     fragmentShader: `uniform float uNight; uniform vec4 uFogP; varying vec2 vP; varying float vD;
       void main() {
         float z = max(vP.y - 1.9, 0.0), w = 0.42 + 0.17 * z, a = (abs(vP.x) - 0.62) / w, b = (abs(vP.x) + 0.62) / w;
-        float e = (exp(-a * a) + exp(-b * b)) * smoothstep(0.0, 2.2, z) * exp(-z * 0.17) * (1.0 - smoothstep(12.0, 18.0, z));
+        float e = (exp(-a * a) + exp(-b * b)) * smoothstep(0.0, 2.2, z) * exp(-z * 0.17) * (1.0 - smoothstep(12.0, 18.0, z)) * (1.0 - smoothstep(2.6, 4.4, abs(vP.x)));   // (gone before the sheet's edge)
         gl_FragColor = vec4(vec3(1.0, 0.92, 0.78) * e * 0.2 * smoothstep(0.3, 0.65, uNight) * exp(-uFogP.x * vD), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
