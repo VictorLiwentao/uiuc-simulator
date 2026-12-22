@@ -1,3 +1,4 @@
+import { GROUND } from '../layers.js';
 import { fogify } from '../env.js';
 
 // Grainger Engineering Library Information Center (opened 1994), closing the north side of the John Bardeen
@@ -413,7 +414,7 @@ export function build(kit) {
     face(back, LT - 0.02, W - LT + 0.02, 0, LC + 0.02, shop.map(s => ({ pts: rect(s.u0, s.u1, s.y0, s.y1), depth: 0.12 })));
     shop.forEach(s => dress(back, s.u0, s.u1, s.y0, s.y1, 0.12, 3, 0, false, RF, K.bronze, [2.15]));
     quad(TR, [x0 + LT, LC, zb], [x1 - LT, LC, zb], [x1 - LT, LC, z1 - LT], [x0 + LT, LC, z1 - LT], K.shade, [0, -1, 0]);
-    box(TR, W - 0.1, 0.03, LD - 0.05, x0 + uc, 0, z1 - LD / 2, K.shade);
+    box(TR, W - 0.1, GROUND.over, LD - 0.05, x0 + uc, 0, z1 - LD / 2, K.shade);
     if (ent === null) kit.collideBox(x0 + uc, (z0 + zb) / 2, W, zb - z0, 0, 14);
     else {
       const xa = x1 - ent - ER, xb = x1 - ent + ER, xm = x1 - ent;      // N runs west from x1

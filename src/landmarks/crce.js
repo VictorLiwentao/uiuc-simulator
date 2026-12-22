@@ -10,6 +10,7 @@
 // upper windows; in front of it the sun deck, fenced with wavy grey metal panels between brick piers that carry white
 // globe lights. The gym block (south-east) and the north range (MAC gym and multipurpose rooms) follow OSM; their
 // north and east faces are inferred in the same language. Walk in at the south doors (src/interiors/crce.js).
+import { GROUND } from '../layers.js';
 import { fogify, U } from '../env.js';
 
 export const meta = {
@@ -406,7 +407,7 @@ export function build(kit) {
     curC = '#d4cfc4';
     for (let x = 437.0; x < 462.0; x += 2.5) for (let z = 333.9; z < 340.4; z += 2.15) {
       const x1 = Math.min(x + 2.5, 462.0), z1 = Math.min(z + 2.15, 340.4);
-      quad(ST, [x, 0.045, z], [x1, 0.045, z], [x1, 0.045, z1], [x, 0.045, z1], [0, 1, 0], ((Math.floor(x / 2.5) + Math.floor(z / 2.15)) % 2) ? '#d6d1c6' : '#cdc7bb');
+      quad(ST, [x, GROUND.over, z], [x1, GROUND.over, z], [x1, GROUND.over, z1], [x, GROUND.over, z1], [0, 1, 0], ((Math.floor(x / 2.5) + Math.floor(z / 2.15)) % 2) ? '#d6d1c6' : '#cdc7bb');
     }
     // raised cast-stone planters with shrubs (abB: two long ones on the plaza)
     for (const [x0, x1, z0, z1] of [[438.2, 443.4, 336.6, 339.2], [454.4, 460.4, 336.6, 339.2]]) {

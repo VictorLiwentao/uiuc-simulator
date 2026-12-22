@@ -21,23 +21,44 @@ const segD2 = (x, z, ax, az, bx, bz) => {
   const ex = x - ax - dx * t, ez = z - az - dz * t; return ex * ex + ez * ez;
 };
 
+// The map's streets and walks in a 16 m grid, made once per world: whoever asks first pays (kit.js, while landmarks are
+// built; Surface). Six numbers per segment in one typed array, each with its half width and class; the grid's cells
+// (integer keys) list segment numbers (a small array per segment and a string per cell cost ~10 MB)
+const C = 16, cellKey = (cx, cz) => (cx + 4096) * 8192 + cz + 4096;
+export function roadIndex(W) {
+  if (W._roadIndex) return W._roadIndex;
+  const segs = [], grid = new Map();
+  for (const [cls, wdm, f] of W.roads) {
+    const hw = wdm / 20 + 0.2;
+    for (let i = 2; i < f.length; i += 2) {
+      const ax = f[i - 2] / 10, az = f[i - 1] / 10, bx = f[i] / 10, bz = f[i + 1] / 10, id = segs.length / 6;
+      segs.push(ax, az, bx, bz, hw, cls);
+      const x0 = Math.floor((Math.min(ax, bx) - hw) / C), x1 = Math.floor((Math.max(ax, bx) + hw) / C);
+      const z0 = Math.floor((Math.min(az, bz) - hw) / C), z1 = Math.floor((Math.max(az, bz) + hw) / C);
+      for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const k = cellKey(x, z); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(id); }
+    }
+  }
+  return (W._roadIndex = { segs: Float64Array.from(segs), grid });
+}
+// the numbers of the segments that may be under (x, z)
+export const segsNear = ({ grid }, x, z) => grid.get(cellKey(Math.floor(x / C), Math.floor(z / C)));
+// class of the road or path under (x, z), or -1 (inset: metres in from a generous 0.2 m margin)
+export function roadAt(R, x, z, inset = 0) {
+  const S = R.segs, ids = segsNear(R, x, z); if (!ids) return -1;
+  let best = -1, bd = 1e9;
+  for (let n = 0; n < ids.length; n++) {
+    const o = ids[n] * 6, ax = S[o], az = S[o + 1], bx = S[o + 2], bz = S[o + 3], hw = S[o + 4], cls = S[o + 5];
+    const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
+    const d = Math.hypot(x - ax - dx * t, z - az - dz * t) - hw + inset;
+    if (d < 0 && d < bd) { bd = d; best = cls; }
+  }
+  return best;
+}
+
 export class Surface {
   constructor(game) {
-    const W = game.world; this.C = 16; this.grid = new Map();
-    // road/path segments in a 16 m grid, each with its half width and class: six numbers per segment in one typed array,
-    // the grid cells (integer keys) list segment numbers (a small array per segment and a string per cell cost ~10 MB)
-    const segs = [];
-    for (const [cls, wdm, f] of W.roads) {
-      const hw = wdm / 20 + 0.2;
-      for (let i = 2; i < f.length; i += 2) {
-        const ax = f[i - 2] / 10, az = f[i - 1] / 10, bx = f[i] / 10, bz = f[i + 1] / 10, id = segs.length / 6;
-        segs.push(ax, az, bx, bz, hw, cls);
-        const x0 = Math.floor((Math.min(ax, bx) - hw) / this.C), x1 = Math.floor((Math.max(ax, bx) + hw) / this.C);
-        const z0 = Math.floor((Math.min(az, bz) - hw) / this.C), z1 = Math.floor((Math.max(az, bz) + hw) / this.C);
-        for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const k = this.key(x, z); let a = this.grid.get(k); if (!a) this.grid.set(k, a = []); a.push(id); }
-      }
-    }
-    this.segs = Float64Array.from(segs);
+    const W = game.world; this.index = roadIndex(W);
     this.plazas = W.areas.filter(a => a[0] === 'plaza').map(a => { const f = a[1].map(v => v / 10), xs = f.filter((v, i) => !(i & 1)), zs = f.filter((v, i) => i & 1); return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs), f]; });
     // land cover from the ground canvas, downsampled once: one byte per texel, 1 where lawn (green dominant)
     const src = game.ground.canvas, N = 1024, cv = document.createElement('canvas'); cv.width = cv.height = N;
@@ -70,20 +91,7 @@ export class Surface {
     }
     return false;
   }
-  // class of the road/path under (x, z), or -1 (inset: metres in from the generous 0.2 m margin)
-  key(cx, cz) { return (cx + 4096) * 8192 + cz + 4096; }
-  road(x, z, inset = 0) {
-    const ids = this.grid.get(this.key(Math.floor(x / this.C), Math.floor(z / this.C))); if (!ids) return -1;
-    let best = -1, bd = 1e9; const S = this.segs;
-    for (let n = 0; n < ids.length; n++) {
-      const o = ids[n] * 6, ax = S[o], az = S[o + 1], bx = S[o + 2], bz = S[o + 3], hw = S[o + 4], cls = S[o + 5];
-      const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
-      const d = Math.hypot(x - ax - dx * t, z - az - dz * t) - hw + inset;
-      if (d < 0 && d < bd) { bd = d; best = cls; }
-    }
-    return best;
-  }
+  road(x, z, inset = 0) { return roadAt(this.index, x, z, inset); }
   lawn(x, z) {
     const u = (x - this.b[0]) / this.b[2], v = (z - this.b[1]) / this.b[3];
     if (u < 0 || u >= 1 || v < 0 || v >= 1) return false;

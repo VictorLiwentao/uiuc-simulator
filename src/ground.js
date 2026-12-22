@@ -1124,9 +1124,11 @@ export function walkTiles(world) {
 // The map's trees were never looked at against its walks: a tree with its trunk on a walk or a street steps off onto the
 // verge (up to 2.2 m, the shortest way that is clear); one on a shop pavement or a plaza, or with nowhere to go, gets a pit in the
 // paving. world._pits: [x, z, heading x, heading z, height].
+const FELLED = [[334.3, 135.7]];   // in the middle of the way to the Music Building's doors
 const PIT = 0.62;
 export function settleTrees(world) {
   if (world._pits) return; const T = world.trees || [], pits = world._pits = [];
+  for (const [x, z] of FELLED) for (let i = 0; i < T.length; i += 4) if (Math.hypot(T[i] / 10 - x, T[i + 1] / 10 - z) < 0.5) { T.splice(i, 4); break; }
   const { segs, tiles, aprons } = walkTiles(world), flat = { tx: 1, tz: 0, cls: 'plaza' };
   const all = [...tiles.map(t => ({ P: t.P, s: segs[t.g] })), ...aprons.filter(t => t.s.cls !== 15), ...world.areas.filter(a => a[0] === 'plaza').flatMap(a => triangles(a[1], a[2]).map(P => ({ P, s: flat })))], cells = new Cells(all.map(t => t.P), 16);
   const kerbs = kerbRuns(world), kerbCells = new Cells(kerbs.map(b => b.P), 16), { onStreet } = streetIndex(world, roadSurface), solid = footprints(world);

@@ -278,6 +278,8 @@ export function cutWalks(lines, blocks, stops, inBuilding) {
     pairs.sort((p, q) => q[0] - p[0]);
     for (const [, A, B] of pairs) if (!L[A.i].link[A.e] && !L[B.i].link[B.e]) { L[A.i].link[A.e] = B; L[B.i].link[B.e] = A; }
   }
+  // a flight of steps in a walk takes the walk's width (the map gives steps 30 cm more: a slab that stuck out both sides)
+  for (const l of L) if (l.cls === 6) { const o = l.link.filter(Boolean).map(q => L[q.i]).filter(m => m.cls !== 6); if (o.length) l.hw = Math.max(...o.map(m => m.hw)); }
   // ---- walks, each a run of segments
   const segs = [], chains = [], seen = new Uint8Array(L.length);
   const run = (i0, e0) => {   // from line i0 entered at its end e0

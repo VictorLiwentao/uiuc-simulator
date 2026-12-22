@@ -32,6 +32,7 @@
 // Left out on purpose: Taft's "The Pioneers" (the bronzed plaster stands inside the Main Library), the Bevier bust
 // (inside Bevier Hall), and the unnamed memorials at the Armory and Mumford Hall (not identifiable).
 // Everything is merged into one mesh per material (stone, bronze, paint, weathering steel): four draw calls in all.
+import { GROUND } from '../layers.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export const meta = { name: 'South campus and stadium art', osm: [] };
 
@@ -192,8 +193,8 @@ export function* build(kit) {
   // paver joints: thin strips a hair above the paving
   const joints = (x0, z0, x1, z1, h, step, hex) => {
     const out = [];
-    for (let x = x0 + step; x < x1 - 0.1; x += step) out.push(col(new THREE.PlaneGeometry(0.03, z1 - z0, 1, Math.ceil((z1 - z0) / 2.5)).rotateX(-Math.PI / 2).translate(x, h + 0.004, (z0 + z1) / 2), hex));
-    for (let z = z0 + step; z < z1 - 0.1; z += step) out.push(col(new THREE.PlaneGeometry(x1 - x0, 0.03, Math.ceil((x1 - x0) / 2.5), 1).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, h + 0.004, z), hex));
+    for (let x = x0 + step; x < x1 - 0.1; x += step) out.push(col(new THREE.PlaneGeometry(0.03, z1 - z0, 1, Math.ceil((z1 - z0) / 2.5)).rotateX(-Math.PI / 2).translate(x, GROUND.on(h), (z0 + z1) / 2), hex));
+    for (let z = z0 + step; z < z1 - 0.1; z += step) out.push(col(new THREE.PlaneGeometry(x1 - x0, 0.03, Math.ceil((x1 - x0) / 2.5), 1).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, GROUND.on(h), z), hex));
     return out;
   };
 
@@ -382,7 +383,7 @@ export function* build(kit) {
   {
     const L = S('igb');
     // the plaza: light square pavers between the walks (x 162.2 and the building), raised brick planters
-    L.stone.push(pave(162.3, 266.3, 188.9, 310.9, 0.06, '#c4c1b9'), ...joints(162.3, 266.3, 188.9, 310.9, 0.06, 1.8, '#a9a69e'));
+    L.stone.push(pave(162.3, 266.3, 188.9, 310.9, GROUND.over, '#c4c1b9'), ...joints(162.3, 266.3, 188.9, 310.9, GROUND.over, 1.8, '#a9a69e'));
     srand(5);
     for (const [x0, x1, z0, z1] of [[164.2, 168.5, 272.3, 282.7], [164.4, 168.7, 296.7, 307.2], [164.4, 169.3, 318.8, 330.7]]) {
       const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0, t = 0.3;

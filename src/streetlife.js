@@ -4,7 +4,7 @@
 // Data: the baked "street" key (tools/build_world.py). Everything near the focus is rebuilt as it moves (time-sliced),
 // in five meshes: one BatchedMesh of props, one merged dressing mesh, display windows, flat curb strips and wires.
 import * as THREE from 'three';
-import { raisedStrip } from './surface.js';
+import { raisedStrip, segsNear } from './surface.js';
 import { fixKerbParking, gridH } from './ground.js';
 import { GLSL_TEX, texUniforms } from './textures.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -1233,9 +1233,9 @@ export class StreetLife {
   // sidewalk left walkers no way past (one was wedged against a wall, 1.3 m from it), and a sign post mid-walk stopped them.
   stopBlocked(x, z, foot = false) {
     const sf = this.g.surface;
-    const ids = sf && sf.grid.get(sf.key(Math.floor(x / sf.C), Math.floor(z / sf.C)));
+    const ids = sf && segsNear(sf.index, x, z);
     if (ids) for (const id of ids) {
-      const [ax, az, bx, bz, hw, cls] = sf.segs.subarray(id * 6, id * 6 + 6);
+      const [ax, az, bx, bz, hw, cls] = sf.index.segs.subarray(id * 6, id * 6 + 6);
       if (cls > 2 && cls !== 5 && cls !== 8 && !(foot && (cls === 4 || cls === 6 || cls === 7))) continue;
       const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
       const t = clamp(((x - ax) * dx + (z - az) * dz) / L2, 0, 1);

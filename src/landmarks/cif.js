@@ -23,6 +23,7 @@
 // Springfield front (only the second-floor terrace doors). The stair towers fill the ends of the south half.
 // The photos show the north front and the ends; the south front, the stair towers' south faces and the roof are
 // inferred. The outline is square to the axes, so everything is built in world coordinates.
+import { GROUND } from '../layers.js';
 import { raisedStrip } from '../surface.js';
 
 export const meta = { name: 'Campus Instructional Facility', osm: ['w886109954'] };
@@ -366,7 +367,7 @@ export function build(kit) {
 
   // ---------------------------------------------------------------- paving under the porch, arcades and canopy
   Cn.col = C.pave;
-  slab(Cn, [[XW - 0.5, ZN - 2.0], [XE + 0.6, ZN - 2.0], [XE + 0.6, ZM], [XE2, ZM], [XE2, ZS], [XW2, ZS], [XW2, ZM], [XW - 0.5, ZM]], -0.3, 0.04);
+  slab(Cn, [[XW - 0.5, ZN - 2.0], [XE + 0.6, ZN - 2.0], [XE + 0.6, ZM], [XE2, ZM], [XE2, ZS], [XW2, ZS], [XW2, ZM], [XW - 0.5, ZM]], -0.3, GROUND.over);
 
   // ---------------------------------------------------------------- collision: the glazed ground floor and towers
   // The map footprint is the roof canopy, which would wall off the cantilevers: drop it and collide with the real

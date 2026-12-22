@@ -40,6 +40,7 @@
 // -728.45), courtyard pergola (230.4, -754.4), courtyard colonnade (182.3, -726.85), north ends (246.6, -746.9) and
 // (167.2, -767.4), loading dock (249.6, -707.7). Mission hooks: the carved name and the campus sign are where
 // players meet ("by the Siebel sign"); the porch bench; the Goodwin steps.
+import { GROUND } from '../layers.js';
 import { fogify } from '../env.js';
 
 export const meta = {
@@ -346,8 +347,8 @@ export function build(kit) {
     eb(St, e, -4.5, 0, 0, 3.9, -0.45, 0, C.white, 'fktl');
     kit.collideBox(...at(e, -2.25, -0.22), 4.5, 0.45, e.ry, 3.9);
     // red brick pavers out to the Mathews walk, a light concrete band at the step foot and at the walk
-    eb(Bk, e, -7.0, LB0, -0.3, 0.035, PO + 0.36, 9.6, C.paver, 't');
-    for (const [o0, o1] of [[PO + 0.36, PO + 0.7], [9.3, 9.6]]) eb(St, e, -7.0, LB0, -0.3, 0.04, o0, o1, C.conc, 't');
+    eb(Bk, e, -7.0, LB0, -0.3, GROUND.over, PO + 0.36, 9.6, C.paver, 't');
+    for (const [o0, o1] of [[PO + 0.36, PO + 0.7], [9.3, 9.6]]) eb(St, e, -7.0, LB0, -0.3, GROUND.on(GROUND.over), o0, o1, C.conc, 't');
     // round concrete planters on the plaza
     for (const [u, o] of [[3.4, 7.3], [-3.2, 7.0]]) {
       const [x, z] = at(e, u, o);

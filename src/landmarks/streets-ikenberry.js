@@ -30,6 +30,7 @@
 //    halls; Housing's utility carts; campus wayfinding posts at the Commons hub, Gregory, First and Peabody.
 // Meshes: hall-kit brick / trim / glass / metal / roof (the parts file has its own), ground decals, painted
 // furniture, a sign atlas (lit after dark) and the parked cars: 10 draw calls.
+import { GROUND } from '../layers.js';
 import { fogify, U } from '../env.js';
 import { parkedCars } from './car-kit.js';
 import { makeHall } from './hall-kit.js';
@@ -715,10 +716,10 @@ export function* build(kit) {
     // buff concrete-paver plaza between the hall's faces and the lawn (two tones in 1.2 m courses)
     const zS = 414.5;
     const plaza = [[-849.2, 399.2], [-838.4, 399.2], [-838.4, 399.0], [-824.4, 399.0], [-824.4, 394.5], [-800.3, 394.5], [-800.3, 398.1], [-788.2, 398.1], [-788.2, 400.5], [-779, 400.5], [-779, zS], [-849.2, zS]];
-    flatPoly('pave', plaza, 0.04, C.paver);
-    for (let z = 400.4; z < zS - 0.6; z += 2.4) flat('pave', -814, z + 0.6, 69.6, 1.2, 0, 0.052, C.paverB);   // 12 mm over the plaza
+    flatPoly('pave', plaza, GROUND.over, C.paver);
+    for (let z = 400.4; z < zS - 0.6; z += 2.4) flat('pave', -814, z + 0.6, 69.6, 1.2, 0, GROUND.on(GROUND.over), C.paverB);
     // edge band of darker pavers along the lawn
-    flat('pave', -814.1, zS - 0.3, 70.2, 0.6, 0, 0.045, '#a99c82');
+    flat('pave', -814.1, zS - 0.3, 70.2, 0.6, 0, GROUND.on(GROUND.over), '#a99c82');
     // four raised square planters with honeylocusts (seat-height concrete walls)
     for (const [x, z] of [[-842.5, 408.5], [-828.5, 408.5], [-797, 408.5], [-785.5, 407.5]]) {
       const r2 = [[x - 1.3, z - 1.3], [x + 1.3, z - 1.3], [x + 1.3, z + 1.3], [x - 1.3, z + 1.3]];
@@ -857,8 +858,8 @@ export function* build(kit) {
   // =============================================================== 4. THE DINING CENTRE: EAST PATIO, WEST DOORS, GREGORY DOCK
   try {
     // east patio (between the drum and the east wing): umbrella tables on pavers
-    flatPoly('pave', [[-662.5, 421.2], [-650.5, 421.2], [-650.5, 416.2], [-647.2, 416.2], [-647.2, 443.8], [-668.5, 443.6], [-671.5, 437.5], [-668, 428]], 0.04, C.paver);
-    for (let z = 423; z < 443; z += 2.4) flat('pave', -657.5, z, 19, 1.2, 0, 0.043, C.paverB);
+    flatPoly('pave', [[-662.5, 421.2], [-650.5, 421.2], [-650.5, 416.2], [-647.2, 416.2], [-647.2, 443.8], [-668.5, 443.6], [-671.5, 437.5], [-668, 428]], GROUND.over, C.paver);
+    for (let z = 423; z < 443; z += 2.4) flat('pave', -657.5, z, 19, 1.2, 0, GROUND.on(GROUND.over), C.paverB);
     [[-660.5, 425.5, 'umbO'], [-654, 427.8, 'umbN'], [-661.5, 433, 'umbN'], [-654.5, 435.8, 'umbO'], [-662.5, 440.2, 'umbO'], [-652, 441.2, 'umbN']].forEach(([x, z, k]) => bistro(k, x, z, rnd() * TAU, { area: false, bld: 0.3, road: null }));
     for (const z of [425, 431, 437]) planter(-649.0, z, { area: false, bld: 0.1, road: null });
     // west doors (facing Nugent's court): bike row and a bin
