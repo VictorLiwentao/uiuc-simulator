@@ -1262,7 +1262,17 @@ export class StreetLife {
       const t = clamp(((x - ax) * dx + (z - az) * dz) / L2, 0, 1);
       if (Math.hypot(x - ax - dx * t, z - az - dz * t) < hw) return true;   // hw carries the surface index's 0.2 m margin
     }
-    const S = this.S;
+    if (this.parkLane(x, z)) return true;
+    let wall = false;
+    this.g.collision.near(x, z, (p) => {
+      if (wall || !p.rec || p.removed || p.water || x < p.minx || x > p.maxx || z < p.minz || z > p.maxz) return;
+      if (pipRing(x, z, p.outer)) wall = true;
+    });
+    return wall;
+  }
+  // on a drawn kerb, or in the parking lane inside it
+  parkLane(x, z) {
+    const S = this.S; if (!S || !this.gCurb) return false;
     for (const ci of this.gCurb.query(x, z, 0)) {
       const L = this.line(S.curbs[ci]), side = S.curbs[ci + 1], s0 = S.curbs[ci + 2] / 10, s1 = S.curbs[ci + 3] / 10;
       const top = L.hw + (S.curbs[ci + 4] ? 2.57 : 0.17) + 0.1;
@@ -1274,12 +1284,7 @@ export class StreetLife {
         if (off > 0 && off < top) return true;
       }
     }
-    let wall = false;
-    this.g.collision.near(x, z, (p) => {
-      if (wall || !p.rec || p.removed || p.water || x < p.minx || x > p.maxx || z < p.minz || z > p.maxz) return;
-      if (pipRing(x, z, p.outer)) wall = true;
-    });
-    return wall;
+    return false;
   }
 
   // ---------------------------------------------------------------- one curb run (+ parking lane and cars)

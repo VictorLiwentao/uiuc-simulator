@@ -405,6 +405,7 @@ export class Spawns {
     if (col.inside(x, z, 0.1)) return false;
     for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (col.inside(x + Math.cos(a) * 0.9, z + Math.sin(a) * 0.9, 0.1)) return false; }
     if (this.inStreet(x, z, 1.6)) return false;
+    const st = this.g.street; if (st && st.parkLane && st.parkLane(x, z)) return false;   // (a parked car's place)
     let inB = false; if (this.g.buildings) this.recsNear(x, z, 0, (r) => { if (!inB && this.pip(x, z, r.outer)) inB = true; });
     return !inB;
   }
