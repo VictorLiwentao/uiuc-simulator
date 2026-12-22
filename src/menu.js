@@ -4,6 +4,7 @@
 import { MODES as WX_MODES } from './weather.js';
 import { STARTS, shortName } from './spawns.js';
 import { isTouch } from './config.js';
+import { say } from './input.js';
 import { NIGHT_VIS } from './env.js';
 
 const TABS = [['map', 'Map'], ['journal', 'Passport'], ['travel', 'Travel'], ['settings', 'Settings'], ['controls', 'Controls']];
@@ -147,7 +148,7 @@ export class GameMenu {
       this.isOpen = true; g.hud.modalOpen = true; this.el.classList.add('open'); this.fresh = true;
       clearInterval(this.footT); this.footT = setInterval(() => this.foot(), 1000);
     }
-    this.$('.gm-resume').innerHTML = this.title ? 'Back <kbd>Esc</kbd>' : 'Resume <kbd>Esc</kbd>';
+    this.$('.gm-resume').innerHTML = (this.title ? 'Back' : 'Resume') + say(' <kbd>Esc</kbd>', '');
     this.$('.gm-dress').style.display = this.title ? 'none' : '';   // (the title screen has its own button)
     this.show(this.tabs().includes(tab) ? tab : this.tabs()[0]);
   }
@@ -160,7 +161,7 @@ export class GameMenu {
     if (P.boarding) P.setBoard(false, true);
     const open = () => g.hud.openCustomize();
     if (G && G.suit && G.suit.on) {
-      g.hud.toast('Illini Suit', 'Suit off to change. Press R to suit up again.', 2600);
+      g.hud.toast('Illini Suit', `Suit off to change. ${say('Press R', 'Tap Suit')} to suit up again.`, 2600);
       G.setSuit(false);
       const wait = () => { if (G.suit.on || G.tf.busy) requestAnimationFrame(wait); else open(); };
       requestAnimationFrame(wait);
