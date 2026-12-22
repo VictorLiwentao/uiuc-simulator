@@ -168,7 +168,7 @@ export function* build(kit) {
       for (let y = 5.75; y < 12.2; y += 0.3) slab(MT, '#c9cac6', F, 13.05, 13.85, y, y + 0.12, -0.11, -0.06);
     }
     for (const [F, L] of Object.values(R)) slab(MT, D.edge, F, -0.25, L + 0.25, FA, TOP, -0.25, 0.4);
-    H.ext(RF, '#6f7173', H.rr(X0 + 0.1, X1 - 0.1, Z0 + 0.1, Z1 - 0.1), FA, TOP - 0.18);
+    H.ext(RF, '#6f7173', H.rr(X0 + 0.1, X1 - 0.1, Z0 + 0.1, Z1 - 0.1), FA + 0.05, TOP - 0.18);
     for (const [x, z] of [[-470, 606], [-440, 612]]) H.rtu(x, z, 3, 2.4, TOP - 0.18, 1.4);
     yield;
     // the Link Gallery, from the block to the museum
