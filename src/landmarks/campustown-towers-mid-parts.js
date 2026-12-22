@@ -237,6 +237,8 @@ export function makeBlocks(kit, F) {
       for (const h of holes) for (const e of edgesOf(kit.offset(F.wind(h), 0.3), true)) F.quad(s.wall(e, 0, nf - 1, nf), e.fr.P(0, roofY, 0), e.fr.P(e.L, roofY, 0), e.fr.P(e.L, wallTop, 0), e.fr.P(0, wallTop, 0), [-e.nx, 0, -e.nz]);
     } else {
       // mansard: a sloped shingle band from the wall top in to the flat roof
+      if (!holes.length) F.slopeRoof(rr, wallTop, { ov: 0, inset: mans.inset, pitch: (H - wallTop) / mans.inset, p: mans.p, deck: s.roofP || R('#8d8c88') });
+      else {
       const inR = kit.offset(rr, -mans.inset);
       const n = rr.length;
       for (let i = 0; i < n; i++) {
@@ -247,6 +249,7 @@ export function makeBlocks(kit, F) {
       }
       F.flatPoly(s.roofP || R('#8d8c88'), inR, H - 0.02, 1, holes.map(h => kit.offset(F.wind(h), mans.inset)));
       for (const h of holes) { const hr = F.wind(h), hi = kit.offset(hr, mans.inset); for (let i = 0; i < hr.length; i++) { const a = hr[i], b = hr[(i + 1) % hr.length], a2 = hi[i], b2 = hi[(i + 1) % hr.length]; F.quad(mans.p, [a[0], wallTop, a[1]], [b[0], wallTop, b[1]], [b2[0], H, b2[1]], [a2[0], H, a2[1]], [0, 1, 0]); } }
+      }
     }
     // dark core behind every wall, so no crack ever shows the sky
     for (const q of kit.inset(rr, 0.45)) F.ext(s.coreP || S('#2a2b2c'), q, 0, roofY - 0.05, holes.filter(h => X.inside(q, h[0][0], h[0][1])).map(h => kit.offset(F.wind(h), 0.45)));

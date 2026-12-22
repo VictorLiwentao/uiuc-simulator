@@ -29,7 +29,7 @@ export function makeParts(kit, H) {
     H.quad(M, c, P(a, -1), P(b, -1), P(b, 1), P(a, 1), n);
   }
   // a glazing bar on a pane one sees through: a strip on its outside and one on its inside
-  const bar = (M, c, a, b, w, n) => { strip(M, c, a, b, w, n); strip(M, c, a, b, w, [-n[0], -n[1], -n[2]]); };
+  const bar = (M, c, a, b, w, n) => { strip(M, c, a, b, w, n, 0.012); strip(M, c, a, b, w, [-n[0], -n[1], -n[2]], 0.012); };   // (close together, or one shows beside the other)
   // a flat disc (oculus glass / plaque) on frame F
   function disc(M, c, F, u, y, r, dep, seg = 10) {
     for (let i = 0; i < seg; i++) {
