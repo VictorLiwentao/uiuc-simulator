@@ -337,21 +337,31 @@ export function build(kit) {
     // carved tablet with a cartouche, tall plain panel with a raised field, scrolled segmental pediment
     const y2 = 6.45, y3 = 7.45, y4 = 9.7;
     pr(Tr, fr, uc - 1.1, uc + 1.1, y2, y3, 0.12, 0, 'ftblr');
-    ringFlat(Tr, fr, holePts({ ell: true, u: uc, y: 6.95, rx: 0.5, ry: 0.36 }), holePts({ ell: true, u: uc, y: 6.95, rx: 0.32, ry: 0.2 }), -0.2);
-    const disc = (u, y, r, len, out, seg) => { const g = new THREE.CylinderGeometry(r, r, len, seg).rotateX(Math.PI / 2); g.translate(u, y, out - len / 2); g.applyMatrix4(fr.m); addG(Tr, g); };
+    // (a domed oval shield in a raised rim, a swag of cloth hanging from a rosette on either side)
+    const put = (g, u, y, out) => { g.translate(u, y, out); g.applyMatrix4(fr.m); addG(Tr, g); };
+    const tube = (pts, r, seg = 10) => put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([u, y, w]) => new V3(u, y, w))), seg, r, 6), uc, 0, 0);
+    put(new THREE.SphereGeometry(1, 16, 5, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(0.25, 0.33, 0.1), uc, 6.95, 0.12);
+    put(new THREE.TorusGeometry(1, 0.13, 6, 20).scale(0.3, 0.39, 0.4), uc, 6.95, 0.14);
     for (const s of [-1, 1]) {
-      disc(uc + s * 0.78, 6.95, 0.11, 0.12, 0.2, 8);                                   // scroll ends of the cartouche
-      pr(Tr, fr, uc + s * 0.62 - 0.07, uc + s * 0.62 + 0.07, 6.6, 7.3, 0.17, 0, 'fblr');
+      tube([[s * 0.92, 7.24, 0.14], [s * 0.76, 6.98, 0.17], [s * 0.56, 6.9, 0.17], [s * 0.36, 7.08, 0.15]], 0.055);
+      tube([[s * 0.92, 7.24, 0.14], [s * 0.95, 7.0, 0.15], [s * 0.91, 6.72, 0.14]], 0.045, 5);
+      put(new THREE.SphereGeometry(0.075, 8, 6), uc + s * 0.92, 7.24, 0.14);
     }
     pr(Tr, fr, uc - 1.15, uc + 1.15, y3, y4, 0.1, 0, 'ftblr');
     pr(Tr, fr, uc - 0.82, uc + 0.82, y3 + 0.3, y4 - 0.3, 0.15, 0, 'ftblr');
     pr(Tr, fr, uc - 1.32, uc + 1.32, y4, y4 + 0.16, 0.22, 0, 'ftblr');
     {
+      // a low tympanum, two swan-neck scrolls rising over it and an urn on a block between them
       const ped = [[uc - 1.3, y4 + 0.16], [uc + 1.3, y4 + 0.16]];
-      for (let i = 0; i <= 8; i++) { const t = i / 8; ped.push([uc + 1.3 - 2.6 * t, y4 + 0.42 + 0.48 * Math.sin(t * Math.PI)]); }
-      slab(Tr, fr, ped, 0.2);
-      for (const s of [-1, 1]) disc(uc + s * 0.45, y4 + 0.58, 0.16, 0.34, 0.36, 10);        // the scrolls
-      pr(Tr, fr, uc - 0.16, uc + 0.16, y4 + 0.5, y4 + 0.95, 0.3, 0, 'ftblr');               // central finial block
+      for (let i = 0; i <= 8; i++) { const t = i / 8; ped.push([uc + 1.3 - 2.6 * t, y4 + 0.3 + 0.36 * Math.sin(t * Math.PI)]); }
+      slab(Tr, fr, ped, 0.12);
+      const neck = [[1.34, 0.24], [1.16, 0.31], [0.98, 0.43], [0.8, 0.62], [0.62, 0.8], [0.44, 0.88], [0.3, 0.8]];
+      for (const s of [-1, 1]) for (let i = 0; i < neck.length - 1; i++) {
+        const [a, b] = [neck[i], neck[i + 1]], h = 0.17 - i * 0.012;
+        slab(Tr, fr, [[uc + s * a[0], y4 + a[1] - h / 2], [uc + s * b[0], y4 + b[1] - h / 2], [uc + s * b[0], y4 + b[1] + h / 2], [uc + s * a[0], y4 + a[1] + h / 2]], 0.24);
+      }
+      pr(Tr, fr, uc - 0.17, uc + 0.17, y4 + 0.16, y4 + 0.62, 0.26, 0, 'ftblr');
+      put(new THREE.LatheGeometry([[0.09, 0], [0.05, 0.07], [0.15, 0.2], [0.16, 0.32], [0.07, 0.4], [0.1, 0.46], [0.03, 0.56], [0, 0.6]].map(([r, y]) => new THREE.Vector2(r, y)), 10), uc, y4 + 0.62, 0.13);
     }
     // side doorways under stone lintels, with quoined jambs; an oculus over each and a string course between
     for (const s of [-1, 1]) {
@@ -484,7 +494,7 @@ export function build(kit) {
   const RING = [[XP, ZN], [XE, ZN], [XE, ZNI], [XG, ZNI], [XG, ZSI], [XE, ZSI], [XE, ZS], [XS1, ZS], [XS1, ZSB], [XS0, ZSB], [XS0, ZS], [XP, ZS], [XP, ZSI], [XW, ZSI], [XW, ZNI], [XP, ZNI]];
   const ext = (ring, y0, y1, off, hex = LIME) => { tint(Tr, hex); addG(Tr, kit.extrude(kit.offset(ring, off), y0, y1)); };
   ext(RING, -0.2, WT - 0.1, 0.08);                 // water table
-  ext(RING, WT - 0.1, WT + 0.04, 0.12);
+  ext(RING, WT - 0.1, FL - 0.008, 0.12);           // (just under the thresholds and landings it runs through)
   ext(RING, BAND[0], BAND[1], 0.05);               // architrave band
   ext(RING, WTOP - 0.07, WTOP + 0.05, 0.12);       // cornice: bed mould, corona, cyma
   ext(RING, WTOP + 0.05, EAVE - 0.1, 0.3);
@@ -533,7 +543,7 @@ export function build(kit) {
     }
     for (const [x, n] of [[mx0, -1], [mx1, 1]]) {
       const fr = n < 0 ? frame(x, -mz, -1, 0) : frame(x, mz, 1, 0);
-      tint(Bk, WHITE); flat(Bk, fr, [[0, my0], [2 * mz, my0], [2 * mz, my1], [mz, mr - 0.02], [0, my1]], 0);
+      tint(Tr, SL_G); flat(Tr, fr, [[0, my0], [2 * mz, my0], [2 * mz, my1], [mz, mr - 0.02], [0, my1]], 0);
     }
   }
 

@@ -1,6 +1,7 @@
 // World features that activities hang off: Morrow Plots corn, Japan House koi, the Eternal Flame, the frisbee,
 // the passing-period rings, and confetti caps for the Alma Mater photo.
 import * as THREE from 'three';
+import { GROUND } from '../layers.js';
 import { U, fogify } from '../env.js';
 import { Collision } from '../collision.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -272,7 +273,7 @@ export function buildFlame(game) {
   const H0 = Math.PI / 2, H1 = Math.PI * 1.5;                       // the west half circle
   const band = (r0, r1, y0, y1, n = 20) => slab([...arc(r1, H0, H1, n), ...arc(r0, H1, H0, n)], y0, y1);
   const dee = (r, xe, y0, y1, n = 20) => slab([[xe, r], ...arc(r, H0, H1, n), [xe, -r]], y0, y1);
-  const S = [], LS = '#d8cfba', LS2 = '#cdc3ab', LS3 = '#c2b89f', MUL = '#5b4331';
+  const S = [], LS = '#d8cfba', LS2 = '#cdc3ab', LS3 = '#c2b89f', MUL = '#8a6a50';
   // ground: a mulched bed round the back and sides, the pale apron in front, two steps up to the floor
   S.push(tint(dee(3.7, 1.0, 0, 0.035, 24), MUL));
   S.push(tint(dee(2.55, 0.95, 0, 0.05, 24), '#b9b3a6'));
@@ -374,7 +375,7 @@ export function buildFlame(game) {
 
 // ------------------------------------------------------------------------------------------- rings and markers
 export function marker(game, x, z, color = '#ff5f05', label) {
-  const g = new THREE.Group(); g.position.set(x, 0.05, z);
+  const g = new THREE.Group(); g.position.set(x, GROUND.mark, z);
   const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false, fog: false, toneMapped: false });
   const ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.0, 48), m); ring.rotation.x = -Math.PI / 2; g.add(ring);
   // a slim beacon that fades toward the top, so it reads from across the quad without walling off the view

@@ -181,7 +181,11 @@ export function build(kit) {
     const dPrev = [a[0] - pd[0], a[1] - pd[1]], dNext = [nx[0] - b[0], nx[1] - b[1]];
     faces.push({ fr: frame(b[0], b[1], n[0], n[1]), L, outerB: d[0] * dNext[1] - d[1] * dNext[0] > 0, outerA: dPrev[0] * d[1] - dPrev[1] * d[0] > 0 });
   }
-  const basement = (fr, u, w = 0.85) => flat(Gl, fr, [[u - w / 2, 0.62], [u + w / 2, 0.62], [u + w / 2, 1.36], [u - w / 2, 1.36]], -0.135);
+  const basement = (fr, u, w = 0.85) => {               // two lights in a white frame
+    const a = u - w / 2, b = u + w / 2, t = 0.06, d = -0.15;
+    flat(Gl, fr, [[a, 0.62], [b, 0.62], [b, 1.36], [a, 1.36]], -0.135);
+    fq(Tr, fr, a, a + t, 0.62, 1.36, d); fq(Tr, fr, b - t, b, 0.62, 1.36, d); fq(Tr, fr, a + t, b - t, 0.62, 0.62 + t, d); fq(Tr, fr, a + t, b - t, 1.36 - t, 1.36, d); fq(Tr, fr, u - 0.025, u + 0.025, 0.62 + t, 1.36 - t, d);
+  };
   function bay(fr, holes, t, u) {
     if (t === 's') { rectWin(fr, holes, u, ...W1, 1.1); archWin(fr, holes, u, ...W2, 1.1); basement(fr, u); }
     else if (t === 'p') for (const k of [-1, 1]) { rectWin(fr, holes, u + k * 0.78, ...W1, 1.05); archWin(fr, holes, u + k * 0.78, ...W2, 1.05); basement(fr, u + k * 0.78, 0.8); }

@@ -26,6 +26,7 @@
 //    capped with a big bronze wire nut, in a round raised planter at the ECE Building's west entrance.
 // Meshes are merged per site and material (brick, stone, paint/glass, metal), so each site is culled on its own;
 // Grasp's fins and the fountain's water are the only extra meshes.
+import { GROUND } from '../layers.js';
 import { mergeGeometries as mergeG } from 'three/addons/utils/BufferGeometryUtils.js';
 import { waterMaterial } from '../ground.js';
 import { fogify, U } from '../env.js';
@@ -453,7 +454,7 @@ export function* build(kit) {
     const pk = () => PINK[Math.floor(rnd() * PINK.length)];
     const P = [], Br = [];
     // plaza: brick-toned pavers in a concrete edge
-    P.push(col(kit.box(9.6, 0.05, 5.5, 0, 0, 0), '#b4ab9e'), col(kit.box(9.2, 0.07, 5.1, 0, 0, 0), '#a59383'));
+    P.push(col(kit.box(9.6, GROUND.over, 5.5, 0, 0, 0), '#b4ab9e'), col(kit.box(9.2, GROUND.on(GROUND.over), 5.1, 0, 0, 0), '#a59383'));
     // west block with the green bronze column
     P.push(col(rough(0.78, 1.05, 0.62, 0.05).rotateY(0.12).translate(-1.5, 0.07, 0.05), pk()));
     Br.push(col(cyl(0.125, 0.135, 1.62, -1.5, 1.08, 0.05, 16), GRN), col(cyl(0.16, 0.16, 0.06, -1.5, 1.06, 0.05, 16), GRN), col(cyl(0.15, 0.125, 0.08, -1.5, 2.68, 0.05, 16), GRN));
@@ -673,7 +674,7 @@ export function* build(kit) {
     // round paver plaza, lilies along the plinths, low brick walls with stone coping either side
     {
       const disk = (r0, r1, y1, hex, n = 64) => St.push(col(r0 > 0 ? annulus(r0, r1, 0, y1, n) : disc(r1, 0, y1, n), hex));
-      disk(0, 7.1, 0.035, '#a9a094'); disk(6.85, 7.25, 0.05, '#8d8478');
+      disk(0, 7.1, GROUND.over, '#a9a094'); disk(6.85, 7.25, GROUND.on(GROUND.over), '#8d8478');
       const pl = [];
       for (const s of [-1, 1]) for (let i = 0; i < 6; i++) tuft(pl, s * (1.85 + i * 0.47), -2.15 - rnd() * 0.2, 0.62, '#4f7a32', 9);
       for (const s of [-1, 1]) for (let i = 0; i < 4; i++) tuft(pl, s * (4.55 + rnd() * 0.3), -1.9 + i * 0.5, 0.6, '#4f7a32', 8);

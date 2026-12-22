@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { landmarkMaterial, PALETTE } from '../materials.js';
 import { ring } from '../data.js';
+import { roadIndex, roadAt } from '../surface.js';
 
 // three.js's ExtrudeGeometry turns a shape's holes round only when it has to turn the outline itself: an outline that
 // already runs clockwise (every map footprint does, as (x, -z)) keeps holes that run the same way, and their walls then
@@ -120,6 +121,15 @@ function* mergeDirect(geos, keepColor) {
   for (const k of names) merged.setAttribute(k, new THREE.BufferAttribute(out[k], size(k)));
   return merged;
 }
+// A tree set by hand against photos can end up with its trunk on one of the map's walks: move it to the nearest spot
+// beside the walk, up to 1.5 m away, else leave it. (Downtown Champaign's trees stand in pits in wide sidewalks.)
+function offWalk(world, x, z) {
+  const R = roadIndex(world), on = (u, v) => { const c = roadAt(R, u, v, -0.15); return c >= 0 && c !== 7; };
+  if (x < -1100 || !(roadAt(R, x, z) >= 3)) return [x, z];
+  for (let d = 0.3; d <= 1.5; d += 0.3) for (let a = 0; a < 12; a++) { const u = x + Math.cos(a * Math.PI / 6) * d, v = z + Math.sin(a * Math.PI / 6) * d; if (!on(u, v)) return [u, v]; }
+  return [x, z];
+}
+
 export function makeKit(ctx) {
   const { world, buildings, collision } = ctx;
   if (world && !Object.getOwnPropertyDescriptor(world, '_lmTrees')) Object.defineProperty(world, '_lmTrees', { configurable: true, get: () => lmTrees(world) });
@@ -185,7 +195,7 @@ export function makeKit(ctx) {
     collideCircle: (x, z, r, h) => collision.addCircle(x, z, r, h),
     // a real tree (trees.js prototypes and leaves) standing at (x, y, z), h metres tall; kind 'orn' (small ornamental),
     // 'maple', 'oak', 'locust', 'elm' or 'conifer'
-    tree: (x, y, z, h, kind = 'orn') => { lmTrees(world).push({ x, y, z, h, kind }); collision.addCircle(x, z, 0.2, y + 3); },
+    tree: (x, y, z, h, kind = 'orn') => { if (y < 0.1) [x, z] = offWalk(world, x, z); lmTrees(world).push({ x, y, z, h, kind }); collision.addCircle(x, z, 0.2, y + 3); },
     // a leafy garden shrub (real leaf cards, same lighting and wind as the trees): h tall, w across, tint an optional
     // [r, g, b] multiplier (e.g. [0.8, 0.9, 0.85] for a dark yew, [1.1, 1.08, 0.85] for a golden one). Not solid.
     shrub: (x, y, z, h, w = h * 1.2, tint = null) => { lmTrees(world).push({ x, y, z, h, kind: 'shrub', sx: w / h, tint }); },

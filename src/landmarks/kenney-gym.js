@@ -244,7 +244,7 @@ export function build(kit) {
     }
   }
   // downspouts on alternate piers
-  for (const [fr, u] of spouts) wb(Gl, fr, u - 0.07, u + 0.07, 0.05, FR1, PP, PP + 0.14, 'flr');
+  for (const [fr, u] of spouts) wb(Gl, fr, u - 0.07, u + 0.07, 0.05, FR1, PP, PP + 0.26, 'flr');   // (clear of the water table)
 
   // ---------------------------------------------------------------- pavilions: grouped sashes in three rows
   for (const k of [2, 10]) {

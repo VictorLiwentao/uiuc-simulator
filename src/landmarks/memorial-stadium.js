@@ -94,9 +94,19 @@ export function* build(kit) {
     G.lime.push(placeFlat(archRing(1.1, 1.45, 0.22), F, s, ob, 6.3));
     fbox('lime', F, s - 0.25, s + 0.25, ob, ob + 0.3, 7.25, 7.85);                // keystone
   }
+  const SASH = {};
   function windowAt(F, s, y0 = 1.8, y1 = 4.3, w = 0.9, ob = 0) {
     fbox('glass', F, s - w / 2, s + w / 2, ob - 0.02, ob + 0.05, y0, y1);
     fbox('lime', F, s - w / 2 - 0.15, s + w / 2 + 0.15, ob, ob + 0.16, y0 - 0.18, y0);
+    // a light sash 2 cm in front of the glass: frame, middle bar and one rail
+    const k = `${w} ${(y1 - y0).toFixed(3)}`, H = y1 - y0, m = H * 0.62, a = w / 2 + 0.01;
+    if (!SASH[k]) {
+      const r = (S, u0, v0, u1, v1) => { S.moveTo(u0, v0); S.lineTo(u1, v0); S.lineTo(u1, v1); S.lineTo(u0, v1); S.closePath(); return S; };
+      const sh = r(new T.Shape(), -a, 0, a, H + 0.01);
+      for (const [u0, u1] of [[0.07 - a, -0.03], [0.03, a - 0.07]]) for (const [v0, v1] of [[0.07, m - 0.035], [m + 0.035, H - 0.07]]) sh.holes.push(r(new T.Path(), u0, v0, u1, v1));
+      SASH[k] = new T.ShapeGeometry(sh);
+    }
+    G.conc.push(placeFlat(SASH[k].clone(), F, s, ob + 0.07, y0));
   }
 
   const FC = [-745.2, 890]; // field centre (reference for outward normals)
@@ -467,7 +477,12 @@ export function* build(kit) {
 
   // ---------------------------------------------------------------- field
   {
-    G.field.push(kit.extrude(inner, 0.0, 0.2));
+    // The turf leaves out what is painted (end zones, border, midfield I): laid 3 cm over it, they sank into it from afar
+    const TF = { ax: -745.2, az: 889.5, u: W.u, n: [W.u[1], -W.u[0]] }, turf = (r) => r.map(([s, o]) => at(TF, s, o));
+    const PX = 54.86 + 1.83, PY = 24.38 + 1.83, GL = 45.72, SY = 24.38;
+    G.field.push(kit.extrude(inner, 0.0, 0.2, [turf([[-PX, -PY], [PX, -PY], [PX, PY], [-PX, PY]])]));
+    G.field.push(kit.extrude(turf([[-GL, -SY], [GL, -SY], [GL, SY], [-GL, SY]]), 0.0, 0.2,
+      [turf([[-3.4, -4.3], [3.4, -4.3], [3.4, -3], [1.2, -3], [1.2, 3], [3.4, 3], [3.4, 4.3], [-3.4, 4.3], [-3.4, 3], [-1.2, 3], [-1.2, -3], [-3.4, -3]])]));
     // the turf is 20 cm deep: tell the ground under it, so shoes and bike wheels rest on the grass instead of in it
     // (rows of strips across the opening, each spanning it wall to wall)
     for (let z = 823.4; z < 973.4; z += 1.6) {
@@ -489,7 +504,7 @@ export function* build(kit) {
       const a = Math.min(s0 + hw, (s0 + s1) / 2), b = Math.max(s1 - hw, (s0 + s1) / 2);
       for (let i = 0; i < n; i++) { const o = o0 + (i + 0.5) * sp, [ax, az] = at(F, a, o), [bx, bz] = at(F, b, o); raisedStrip(ax, az, bx, bz, hw, h); }
     };
-    const raised = (m, s0, s1, o0, o1, y1) => { fbox(m, F, s0, s1, o0, o1, LY, y1); fstrips(s0, s1, o0, o1, y1); };
+    const raised = (m, s0, s1, o0, o1, y1) => { fbox(m, F, s0, s1, o0, o1, 0, y1); fstrips(s0, s1, o0, o1, y1); };
     raised('field', EZ, HL, -HW, HW, LZ);
     raised('field', -HL, -EZ, -HW, HW, LZ);
     // midfield block "I"

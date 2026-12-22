@@ -69,7 +69,6 @@ const KNOWN = {
   w265726376: { at: [-812.0, 393.9] },    // Nugent Hall, from the walk along its south side
   w265723529: { at: [-928.3, 575.0] },    // Bousfield Hall, from its court
   w526844623: { at: [-928.3, 466.0] },    // Wassaja Hall, east side
-  w175628223: { at: [327.9, 175.8] },     // Evans Hall, on Nevada
   w387281101: { at: [719.7, 766.0] },     // FarmHouse
   w401517081: { at: [402.5, 787.0] },     // Alpha Tau Omega, under the portico
   w626446449: { at: [344.5, 787.0] },     // Taft House, on its porch
@@ -81,6 +80,8 @@ const KNOWN = {
   r19565297: { at: [625.9, 355.2] },      // Lincoln Avenue Residence Halls: the veranda's door
   w1374193525: { skip: true },            // (the same hall a second time)
   w387284213: { door: [925.95, 377.4, 0, 1] },   // Beta Sigma Psi, behind its arches
+  // Busey and Evans Halls (campus-fill-east.js): the pedimented doorway on Nevada Street, up its own steps
+  w175628220: { at: [386.8, 175.4], drawn: true }, w175628223: { at: [328, 175.9], drawn: true },
   // residence halls whose record has no name of its own
   w227830853: { name: 'Florida Avenue Residence Halls (FAR)', kind: 'dorm', sub: 'university' },
   w151319707: { name: 'Pennsylvania Avenue Residence Halls (PAR)', kind: 'dorm', sub: 'university' },

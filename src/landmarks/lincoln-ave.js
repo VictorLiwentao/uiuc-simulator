@@ -198,11 +198,10 @@ function* mckinley(F, P) {
     }
     F.box(WT, x0, x1 + 0.05, 4.15, 4.85, z0, z1);
     const fr = F.frame(x1 + 0.05, z1, 1, 0);
-    F.letters(DK, fr, 'MCKINLEY HEALTH CENTER', 3.5, 4.33, 0.26, 0.245, -0.02, 0.12);
+    F.letters(DK, fr, 'MCKINLEY HEALTH CENTER', 3.5, 4.21, 0.23, 0.245, -0.02, 0.12);      // clear of the moulding over it
     const rp = F.roof(SL, x0, x1, z0, z1, 4.85, { pitch: 0.42, ov: 0.3, type: 'gable', axis: 'x', gableP: WT, soffit: WT });
     for (const k of [-1, 1]) F.beam(WT, [x1 + 0.36, rp.yE + 0.02, zc + k * 3.8], [x1 + 0.36, rp.yR - 0.05, zc], 0.3, 0.25, [1, 0, 0]);
     F.box(WT, x1 - 0.05, x1 + 0.3, rp.yE - 0.2, rp.yE + 0.05, z0 - 0.3, z1 + 0.3);
-    for (const s of [-1, 1]) F.boxr(DK, x0 + 2, zc + s * 2.3, 0.1, 0.1, 0.6, 3.2, 0);
   }
   // lamps, shrubs and trees along the drive
   for (let z = -30; z <= 18; z += 2.4) if (Math.abs(z + 5.1) > 5) F.shrub(z < -14 || z > 4 ? 20.3 : 23.6, 0, z, 0.9, 1.3, [0.8, 0.93, 0.8]);

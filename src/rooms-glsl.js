@@ -1,6 +1,7 @@
 // Interior mapping shared by the generic facades (buildings.js) and landmark glass (materials.js): a fake room behind
 // each window (floor, ceiling, walls, furniture, a shop's goods by trade, lit at night). Needs hash12 (GLSL_NOISE),
-// a uniform float uNight and a FQ define (0 flat, 1 rooms, 2 rooms with furniture and shop fittings).
+// a uniform float uNight and a FQ define (0 flat, 1 rooms, 2 rooms with furniture and shop fittings; SHOP_ROOMS: the
+// fittings on every setting).
 export const GLSL_ROOMS = /* glsl */`
 float sat(float x) { return clamp(x, 0.0, 1.0); }
 vec3 hash32(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); p3 += dot(p3, p3.yxz + 33.33); return fract((p3.xxy + p3.yzz) * p3.zyx); }
@@ -57,7 +58,7 @@ vec3 roomColor(vec3 o, vec3 d, float hw, float H, float D, float rid, float kind
   vec3 lp = vec3(-side * hw * 0.35, H - 0.12, D * (0.35 + 0.3 * h.y));
   if (kind > 0.5 && kind < 1.5 && h.z > 0.55) lp = vec3(-side * (hw - 0.4), 1.1, D * 0.75);
   if (dine) lp.y = H - 0.9;
-#if FQ >= 2
+#if FQ >= 2 || defined(SHOP_ROOMS)
   if (face < 0.5 && sk) {          // the back wall of a shop, by trade
     if (dine || fast) {
       if (p.y < 1.05) {            // service counter / bar along the back

@@ -451,7 +451,7 @@ function music(F, G, C, kit) {
     id: 'w1370732651', E: 16.2, yb: 0.15, wall: BR, bay: 2.6, margin: 0.9,
     rows: [{ y0: 0.4, y1: 3.6, w: 2.1, o: shop }, { y0: 5.3, y1: 8.1, w: 0.75, o: slit }, { y0: 9.1, y1: 11.9, w: 0.75, o: slit }, { y0: 12.8, y1: 15.2, w: 0.75, o: slit }],
     bands: [{ y0: 4.25, y1: 4.75, p: CO, out: 0.12 }],
-    doors: [{ at: [-2.9, 29.6], w: 3.6, h: 3.0, style: 'canopy', dp: 2.6, name: 'MUSIC BUILDING', canP: CO }],
+    doors: [{ at: [-2.9, 29.6], w: 3.6, h: 3.0, style: 'canopy', dp: 2.6, name: 'MUSIC BUILDING', canP: CO, nameP: DK }],
     edge: (e) => inT(e),
     post: (e, us, c) => { for (let k = 0; k + 1 < us.length; k++) { const u = (us[k] + us[k + 1]) / 2; if (c.doors.some(d => d.e === e && Math.abs(u - d.u) < d.w / 2 + 0.5)) continue; F.fbox(BR, e.fr, u - 0.25, u + 0.25, 0, 4.25, -0.12, 0.02); } },
     roof: { type: 'flat', par: 0.9, cope: CO, wallP: BR, plant: [[-8, 10, 5, 4, 1.8], [4, 20, 3, 3, 1.4]] },
@@ -467,7 +467,7 @@ function music(F, G, C, kit) {
     F.flatRoof(tr, 20.0, 20.7, { roofP: P('roof', '#6f7170'), copeP: CO, wallP: BR });
     // plaza before the south entrance
     const d = ctx.doors[0];
-    if (d) { G.pad(C.pave, d.e.fr, d.u - 7, d.u + 7, -0.3, -6.5, 0.045); for (const s of [-1, 1]) { const q = d.e.fr.P(d.u + s * 5.5, 0, -4.5); G.planter(q[0], q[2], 1.5, 0.5); const b = d.e.fr.P(d.u + s * 3.2, 0, -5.6); G.bench(b[0], b[2], Math.atan2(d.e.fr.n[0], d.e.fr.n[2]) + Math.PI); } }
+    if (d) { G.pad(C.pave, d.e.fr, d.u - 7, d.u + 7, -0.3, -6.5, 0.045); for (const s of [-1, 1]) { const q = d.e.fr.P(d.u + s * 5.5, 0, -4.5); G.planter(q[0], q[2], 1.5, 0.5); const b = d.e.fr.P(d.u + s * 3.4, 0, -1.6); G.bench(b[0], b[2], Math.atan2(d.e.fr.n[0], d.e.fr.n[2]) + Math.PI); } }
     for (const [x, z, h, k] of [[-26, 34, 10, 'maple'], [18, 36, 9, 'locust'], [-26, -8, 10, 'oak'], [-25, 20, 8, 'orn']]) G.tree(x, z, h, k);
   }
   // the Music and Performing Arts Library
@@ -738,14 +738,15 @@ function* moderns(F, G, C, kit) {
   yield;
 
   // Admissions and Records on Illinois Street: a big dark brown brick mass with almost no windows on its long sides,
-  // tall slot windows in groups, a deep glazed entrance on Illinois Street.
+  // tall slot windows in groups of three between flat brick piers, a deep glazed entrance on Illinois Street.
   {
-    const BR = P('brick', '#5c3b33');
+    const BR = P('brick', '#74483c'), ST = P('stone', '#b5aa98');
     G.hall({
-      id: 'w175637438', E: 14.4, yb: 0.2, wall: BR, bay: 6.5, margin: 2.2, D: 0.35,
-      rows: [{ y0: 1.0, y1: 12.6, w: 0.7, o: sp({ c: 1, r: 4, f: C.dark }) }],
+      id: 'w175637438', E: 14.4, yb: 0.2, wall: BR, bay: 1.72, margin: 1.6, D: 0.35, skipBay: (e, k) => k % 4 === 3, base: { p: ST, h: 0.75 }, bands: [{ y0: 13.05, y1: 13.4, p: ST }],
+      post: (e, us) => us.forEach((u, k) => { if (k % 4 === 3) F.fbox(BR, e.fr, u - 0.55, u + 0.55, 0.75, 13.05, -0.16, 0.02); }),
+      rows: [{ y0: 1.3, y1: 12.4, w: 0.8, o: sp({ c: 1, r: 4, f: C.dark }) }],
       doors: [{ atW: [555.5, -138.2], w: 4.2, h: 3.0, style: 'canopy', dp: 2.6, name: 'ADMISSIONS AND RECORDS', canP: P('stone', '#4a4440') }],
-      roof: { type: 'flat', par: 0.6, cope: P('stone', '#4a4440'), wallP: BR, plant: [[0, -6, 6, 4, 2.0], [0, 10, 4, 4, 1.4]] },
+      roof: { type: 'flat', par: 0.6, cope: ST, wallP: BR, plant: [[0, -6, 6, 4, 2.0], [0, 10, 4, 4, 1.4]] },
       after: () => tree([[-20, -30, 10, 'maple'], [20, -30, 10, 'maple'], [-20, 14, 9, 'oak']]),
     });
   }
@@ -915,7 +916,7 @@ function* nevada(F, G, C, kit) {
         G.walk(front, 2.1, 2.4, 0, 14);
         G.pad(P('stone', '#b9b3a6'), front, 4.0, L - 0.3, -0.3, -3.2, 0.035);
         for (let u = 4.8; u < L - 0.8; u += 1.9) { const q = front.P(u, 0, -1.6 - (u % 2) * 0.5); G.shrub(q[0], q[2], 0.85, 1.3, G.BOXW); }
-        G.postSign(front, L * 0.62, -4.0, ['BRUCE D. NESBITT', 'AFRICAN AMERICAN', 'CULTURAL CENTER', '1212 W NEVADA ST']);
+        G.postSign(front, L * 0.76, -4.0, ['BRUCE D. NESBITT', 'AFRICAN AMERICAN', 'CULTURAL CENTER', '1212 W NEVADA ST']);
         for (const du of [-1.6, -3.0]) { const q = front.P(du, 0, -2.0); F.boxr(C.alu, q[0], q[2], 0.06, 0.9, 0, 0.85, Math.atan2(front.d[0], front.d[2])); }
         for (const [s, d, h, k] of [[0.35, -6.5, 6, 'orn'], [0.85, -6.5, 6, 'orn']]) { const q = front.P(s * L, 0, d); G.tree(q[0], q[2], h, k, { gap: 4 }); }
       }

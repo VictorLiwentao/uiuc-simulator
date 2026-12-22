@@ -102,10 +102,11 @@ export function build(kit) {
       fbx(MT, '#8b8f93', F, u - 0.4, u + 0.4, 7.7, 7.76, -0.74, -0.62);
     }
   }
-  // the other faces: blank marble (north only where the Kinkead does not cover it, west only south of the Link)
+  // the other faces: blank marble (north only where the Kinkead does not cover it; on the west the low Link Gallery,
+  // campus-south.js, comes up to it)
   { const [F] = R.E; marble(F, 0, Z1 - 575.5, 0, YW); }
   { const [F, L] = R.N; marble(F, L - (-366.2 - X0), L, 0, YW); }
-  { const [F] = R.W; marble(F, 0, 596.1 - Z0, 0, YW); }
+  { const [F, L] = R.W; marble(F, 0, L, 0, YW); }
   // a service door pair on the east face (toward the lot), under a plain steel lintel
   { const [F] = R.E; const u = 9.0; fq(MT, '#5d6062', F, u - 1.0, u + 1.0, 0.04, 2.6, 0.08); fbx(MT, '#7c7f80', F, u - 1.15, u + 1.15, 2.6, 2.75, -0.03, 0.08); }
   // fascia: a white metal band round the top, deeper over the Peabody front, soffit under the overhang

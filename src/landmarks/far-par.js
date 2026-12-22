@@ -100,7 +100,7 @@ export function* build(kit) {
       H.wall(BR, C.brick, F, 0, L, 0, 1.25, 0, []);
       H.slab(TR, C.conc, F, 0, L, 1.18, 1.3, -0.04, 0);
       finWall(F, 0, L, 1.3, rows, YT, bays, { ac: 0.5, transom: true, pane: 1.15 });
-      if (name && k === 'S') H.letters(MT, '#2a2c2e', F, name, L / 2, 0.45, 0.32, -0.02, 0.03);
+      if (name && k === 'S') H.letters(MT, '#e6e2d6', F, name, L / 2, 0.45, 0.32, -0.02, 0.03);
     }
     for (const k of ['E', 'W']) {
       const [F, L] = R[k];

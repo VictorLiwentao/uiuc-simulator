@@ -16,6 +16,7 @@
 // block under a mansard roof with dormers; a two-storey brick block under a grey gable roof; a one-storey high-bay
 // service shed with overhead doors), detailed in the same campus brick language.
 import { drawDoor } from './door-kit.js';
+import { GROUND } from '../layers.js';
 export const meta = { name: 'Green and Goodwin halls', osm: ['w142439010', 'w142439014', 'w265351154', 'w274712210', 'w1318799335'] };
 
 export function* build(kit) {
@@ -366,7 +367,7 @@ export function* build(kit) {
 
     yield;
     // ---- forecourt west of the wing, south of the slab: paving, planters, globe lamps, columnar trees, bike racks
-    paint(TR, '#c4beb2'); bx(TR, -62, WX0 - 0.2, 0, 0.04, -19.6, -4.5);
+    paint(TR, '#c4beb2'); bx(TR, -62, WX0 - 0.2, 0, GROUND.over, -19.6, -4.5);
     paint(TR, '#bcb5a8');
     for (const [x0, x1] of [[-62, -51], [-47.5, -33.5]]) {
       bx(TR, x0, x1, 0, 0.45, -11.6, -11.3); bx(TR, x0, x1, 0, 0.45, -8.9, -8.6); bx(TR, x0, x0 + 0.3, 0, 0.45, -11.3, -8.9); bx(TR, x1 - 0.3, x1, 0, 0.45, -11.3, -8.9);
@@ -381,7 +382,7 @@ export function* build(kit) {
     hedge(WX0 - 0.9, 7.5, WX0 - 0.9, 15.2, 0.85);
     yield;
     // courtyard: brick patio, round tables, seat wall with a stone cap, a tree and shrubs
-    paint(BR, '#94594a'); bx(BR, -3.5, 22, 0, 0.04, 2.5, 15.8);
+    paint(BR, '#94594a'); bx(BR, -3.5, 22, 0, GROUND.over, 2.5, 15.8);
     paint(BR, LT); bx(BR, -3.5, 12, 0, 0.5, 1.9, 2.3); paint(TR, '#cfc9bc'); bx(TR, -3.6, 12.1, 0.5, 0.6, 1.8, 2.4);
     picnic(4, 7.5); picnic(9.5, 10.5); picnic(15, 7); picnic(6.5, 13.2);
     tree(18.5, -1.5, 9, 'maple'); tree(-1.5, -10, 8.5, 'orn'); tree(17, -14, 9, 'elm');

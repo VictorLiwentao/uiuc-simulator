@@ -4,6 +4,7 @@
 // fins over a faceted, outward-sloping glass concourse wall, on a raised concourse deck with tangential ramps.
 // Renovation additions: low curved premium east-entry lobby and glass west-entry pavilions with sloped glass roofs.
 import { doorAt } from './door-kit.js';
+import { GROUND } from '../layers.js';
 export const meta = {
   name: 'State Farm Center',
   osm: ['w899034633'],
@@ -220,7 +221,7 @@ export function build(kit) {
   // where the land falls away to the south-west, and the mid-grey wall concrete read blue in the dome's shadow.
   const pave = [];
   {
-    const R0 = 46.1, R1 = 68, NA = 144, NR = 8, JW = 0.06, Y = 0.045;
+    const R0 = 46.1, R1 = 68, NA = 144, NR = 8, JW = 0.06, Y = GROUND.over;
     const pos = [], col = [];
     // annular cell from r0 to r1 between the angles aL and aR, each edge shifted tangentially by oL / oR metres
     const quad = (r0, r1, aL, oL, aR, oR, k) => {

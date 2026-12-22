@@ -382,6 +382,7 @@ export function build(kit) {
         }
       const [wx, wz] = toWorld(ax, zm + dz); kit.collideCircle(wx, wz, 0.8, 6.0);
     });
+    G.stone.push(kit.box(1.9, 0.175, 3.5, ax, -0.1, zm));   // the footing both stand on
   }
 
   // ---------------------------------------------------------------- the south solar canopy (steel + angled louvers)

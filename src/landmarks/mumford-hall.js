@@ -282,7 +282,7 @@ export function build(kit) {
     for (const k of [-1, 1]) quad(Tr, fr.P(u + k * r, YD, -SP), fr.P(u + k * r, yt, -SP), fr.P(u + k * r, yt, DD), fr.P(u + k * r, YD, DD), [-k * fr.d[0], 0, -k * fr.d[2]]);
     quad(Tr, fr.P(u - r, yt, -SP), fr.P(u + r, yt, -SP), fr.P(u + r, yt, DD), fr.P(u - r, yt, DD), [0, -1, 0]);
     tint(Tr, STEP); quad(Tr, fr.P(u - r, YD, -SP), fr.P(u + r, YD, -SP), fr.P(u + r, YD, DD), fr.P(u - r, YD, DD), [0, 1, 0]);
-    doors(fr, u, r, YD, yt - 0.75, DD, false);
+    doors(fr, u, r, YD, yt - 0.75, DD, false); flat(Gl, fr, holePts({ u, w: 2 * r, y0: yt - 0.75, y1: yt }), DD);   // and the transom's glass
     tint(Tr, DOOR);
     const q = (u0, u1, v0, v1) => quad(Tr, fr.P(u0, v0, DD - 0.03), fr.P(u1, v0, DD - 0.03), fr.P(u1, v1, DD - 0.03), fr.P(u0, v1, DD - 0.03), fr.n);
     q(u - r, u + r, yt - 0.08, yt); for (const k of [-0.34, 0.34]) q(u + k * r - 0.03, u + k * r + 0.03, yt - 0.75, yt);
