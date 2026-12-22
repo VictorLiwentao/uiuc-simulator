@@ -235,7 +235,7 @@ export function build(kit) {
   // iron wall lantern on a bracket
   function lantern(fr, u, y) {
     fbox(Fe, fr, u, y + 0.62, 0.07, 0.07, 0.5);
-    fbox(Lg, fr, u, y, 0.32, 0.5, 0.66, -0.34);
+    fbox(Lg, fr, u, y, 0.32, 0.5, 0.66, -0.34); kit.lamp(...fr.P(u, y + 0.25, -0.52), 0.34);
     fbox(Fe, fr, u, y + 0.5, 0.44, 0.14, 0.72, -0.28);
   }
   // stone band along a whole face (extends `ext` past both ends to wrap corners)

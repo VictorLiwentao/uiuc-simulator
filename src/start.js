@@ -36,7 +36,7 @@ let prev = null; try { prev = JSON.parse(sessionStorage.getItem(NOTE) || 'null')
 if (!prev || !(Date.now() - prev.t < 5 * 60e3) || !ID.test(prev.id)) prev = null;
 B.why = prev ? prev.why || (prev.away ? 'away' : 'killed') : '';   // (away: stopped while out of sight, as phones do to any big page)
 const second = !!prev || (performance.getEntriesByType('navigation')[0] || {}).type === 'reload';
-const note = (why) => { try { sessionStorage.setItem(NOTE, JSON.stringify({ t: Date.now(), id: S.id, s: S.s, why, away: hidden() || undefined, left: S.left || undefined })); } catch { /* full */ } };
+const note = (why) => { try { sessionStorage.setItem(NOTE, JSON.stringify({ t: Date.now(), id: S.id, s: S.s, first: isNew || undefined, why, away: hidden() || undefined, left: S.left || undefined })); } catch { /* full */ } };
 const noNote = () => { try { sessionStorage.removeItem(NOTE); } catch { /* never written */ } };
 let started = false, going = false, failed = '';   // downloading; loading itself again; what stopped it
 const loading = () => started && !S.ready && !failed && !going;
@@ -47,7 +47,7 @@ const loading = () => started && !S.ready && !failed && !going;
 const BOT = /bot\b|crawl|spider|headless|lighthouse|pagespeed|inspectiontool|googleother|facebookexternalhit|preview/i;
 const bot = (navigator.webdriver && !TEST) || (BOT.test(ua) && !/cubot/i.test(ua));   // (Cubot: a make of phone)
 let had = ''; try { had = localStorage.getItem('uiuc.sid') || ''; } catch { /* none */ }
-const isNew = !ID.test(had);
+const isNew = B.first = prev ? !!prev.first : !ID.test(had);   // (a first visit stays one when its load takes two tries)
 S.id = prev ? prev.id : isNew ? rid(10) : had;
 if (prev) { S.s = prev.s; S.left = !!prev.left || (B.why === 'killed' && !!window.fetchLater); }   // (stopped: goodbye() went out)
 let seenAt = 0;
@@ -119,7 +119,7 @@ function fail(why, detail) {
   const e = $('loaderr'); e.textContent = (SAY[why] || SAY.js)();
   if (detail) { const d = document.createElement('small'); d.textContent = String(detail).slice(0, 160); e.append(d); }
   const c = $('curtain'); c.classList.add('failed'); c.classList.remove('live', 'gone');   // (the title may be up already: main.js puts it up before the first picture)
-  const m = $('menu'); if (m) m.classList.add('hidden'); $('loadwrap').classList.remove('hidden');
+  for (const id of ['menu', 'tmenu']) { const m = $(id); if (m) m.classList.add('hidden'); } $('loadwrap').classList.remove('hidden');
   $('loadmsg').textContent = 'Something went wrong';
   $('loadslow').classList.add('hidden'); e.classList.remove('hidden');
   $('loadagain').classList.toggle('hidden', why === 'gl' && !window.WebGL2RenderingContext);   // (no use trying again)
@@ -195,8 +195,8 @@ function map() {
   const line = (s) => tell(0, s === 'offline' ? 'You are offline. Waiting for the connection…' : s === 'quiet' ? 'The connection is slow. Trying again…' : 'Fetching the campus map…');
   B.files = {};
   for (const f of F.map) {
-    let g = 0;
-    B.files[f.name] = download(window.__PACK + f.name, { size: f.bytes, priority: 'low', onState: line, onBytes: (n) => { mapGot += n - g; if (n > g) show(window.__setLoad); g = n; } });
+    let g = 0, best = 0;
+    B.files[f.name] = download(window.__PACK + f.name, { size: f.bytes, priority: 'low', onState: line, onBytes: (n) => { mapGot += n - g; if (n > best) { best = n; show(window.__setLoad); } g = n; } });
   }
   B.mapped = Promise.all(Object.values(B.files)).then(() => reach('map'), (e) => noMap(e.message));
 }

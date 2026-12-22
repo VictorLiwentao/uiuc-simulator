@@ -27,6 +27,7 @@ import { U } from '../env.js';
 import { importRetry } from '../net.js';
 import { bus } from '../bus.js';
 import { onLandmarks, settled } from '../lmwatch.js';
+import { isHallsOwnShop } from './hall-doors.js';
 const _SKYW = new THREE.Color('#dfeaf5'), _NIGHTW = new THREE.Color('#0b1322');   // window tints (see update)
 const _NPCW = new THREE.Vector3();
 
@@ -57,6 +58,8 @@ const GENS = { shop: () => import('./shop.js'), home: () => import('./home.js'),
 // more doors, worked out from the map: apartments, residence halls and houses (kind 'home'); the other campus
 // buildings (kind 'hall'). Each exports doors(world, ctx) -> [{ x, z, nx, nz, half, label, name, kind, key, home | hall }]
 const PROVIDERS = [() => import('./home-doors.js'), () => import('./hall-doors.js')];
+
+const DOOR_WAIT = 8000;   // ms a door waits for what it needs from the line; then it stays shut for now
 
 const FLAG_KEY = 'uiuc.interiors';
 const TRADE = ['Cafe', 'Restaurant', 'Fast food', 'Bar', 'Shop', 'Grocery', 'Services', 'Venue'];
@@ -131,11 +134,13 @@ export class Interiors {
     this.g.lamps?.clearAround(this.doors.map(d => [d.x + d.nx * 2.5, d.z + d.nz * 2.5]), 4.5);
     // storefronts
     const S = W.street;
+    const selfB = new Set();   // buildings the shop list holds under their own name: they get their hall door (hall-doors.js)
     if (S) S.shops.forEach((s, i) => {
       const bi = s[9]; if (heroB.has(bi)) return;
       const ax = s[0] / 10, az = s[1] / 10, bx = s[2] / 10, bz = s[3] / 10, L = Math.hypot(bx - ax, bz - az); if (L < 2.4) return;
       const nx = (bz - az) / L, nz = -(bx - ax) / L;              // outward (ring order a -> b, see build_world.py)
       const name = (s[6] & 2) ? TRADE[s[4]] : (S.names[s[5]] || TRADE[s[4]]);
+      if (W.b[bi] && isHallsOwnShop(W.b[bi][7], name)) { selfB.add(bi); return; }
       // depth: how far the building runs back from this wall (capped)
       let depth = 8; if (W.b[bi]) { depth = 0; for (const [x, z] of ring(bi)) depth = Math.max(depth, -((x - (ax + bx) / 2) * nx + (z - (az + bz) / 2) * nz)); }
       this.addDoor({ x: (ax + bx) / 2, z: (az + bz) / 2, nx, nz, half: L / 2 - 0.2, label: `Go into ${name}`, name, kind: 'shop', key: 'shop:' + i,
@@ -150,7 +155,7 @@ export class Interiors {
       try {
         const m = await importRetry(f, import.meta.url);
         this.providers.push(m);
-        for (const d of m.doors(W, { heroB, shopB, gone, byId, ring, snapToRing, doors: this.doors, game: this.g, interiors: this }) || []) this.addDoor(d);
+        for (const d of m.doors(W, { heroB, shopB, selfB, gone, byId, ring, snapToRing, doors: this.doors, game: this.g, interiors: this }) || []) this.addDoor(d);
       } catch (e) { console.warn('interior doors failed to load', e); }
     }
     // nor one in the line of sight to a building's main door, where it hides the door and the name over it
@@ -177,7 +182,8 @@ export class Interiors {
     if (bi !== undefined && this.ring) return this.bArea(bi);
     return d.kind === 'hero' ? [d.x, d.z, 30] : null;
   }
-  // the landmarks within r of (x, z) built (streaming.js), if they are not yet
+  // the landmarks within r of (x, z) built (streaming.js), if they are not yet (it waits a few seconds at most for ones
+  // whose code is still on its way)
   async ensure(a) {
     if (!a || settled(this.g, a[0], a[1], a[2])) return;
     const L = this.g.landmarks; if (!L || !L.prefetch) return;
@@ -388,9 +394,16 @@ export class Interiors {
   }
 
   // ------------------------------------------------------------------ build
-  async get(d) {
+  // what an interior needs from the line: its photo textures and the module that builds it (a line that has gone quiet
+  // gives no error, so this does, after DOOR_WAIT)
+  parts(d) {
+    let t; const gen = async () => { const m = await importRetry(GENS[d.kind] || GENS.shop, import.meta.url); if (m.ready) await m.ready; return m; };
+    const all = Promise.all([d.kind === 'hero' ? null : gen(), loadInteriorTextures(this.g.renderer)]).then(([m]) => m);
+    return Promise.race([all, new Promise((_, no) => { t = setTimeout(() => no(new Error('interior: nothing came')), DOOR_WAIT); })]).finally(() => clearTimeout(t));
+  }
+  async get(d, parts = null) {
     if (this.cache.has(d.key)) return this.cache.get(d.key);
-    await loadInteriorTextures(this.g.renderer);
+    const m = await (parts || this.parts(d));
     if (!this.envTex) {
       const pm = new THREE.PMREMGenerator(this.g.renderer);
       this.envTex = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
@@ -399,10 +412,7 @@ export class Interiors {
     const t0 = performance.now();
     let name = d.name;
     if (d.kind === 'hero') d.ref.build(ik, { game: this.g, flags: this.flags, door: d.door, meta: d.ref.meta, interiors: this });
-    else {
-      const m = await importRetry(GENS[d.kind] || GENS.shop, import.meta.url); if (m.ready) await m.ready;
-      await m.build(ik, { game: this.g, flags: this.flags, shop: d.shop, home: d.home, hall: d.hall, door: d, interiors: this });
-    }
+    else await m.build(ik, { game: this.g, flags: this.flags, shop: d.shop, home: d.home, hall: d.hall, door: d, interiors: this });
     ik.finish();
     if (!ik.exits.length) ik.exit(0, -0.25);
     const it = { key: d.key, name, ik, root: ik.root, ms: performance.now() - t0, npcs: [], t: 0 };
@@ -473,13 +483,14 @@ export class Interiors {
     this.busy = true;
     await this.fadeTo(1);
     const slow = setTimeout(() => this.fadeMsg(d.wait || 'Opening the doors…'), 400);
+    const parts = this.cache.has(d.key) ? null : this.parts(d); if (parts) parts.catch(() => {});   // (asked for now, while the building is seen to)
     // what the interior is made from (a home's storeys and roof, the roof you can go out on) waits for the building's
     // landmarks: built now if they are not yet
     if (d.kind !== 'shop') await this.ensure(this.doorArea(d));
     if (this.pending.has(d) && this.bSettled(this.bOf(d))) this.catchOne(d, null);   // (its batch's catch-up may still be on its way here)
     if (d.gone) { clearTimeout(slow); this.fadeMsg(''); await this.fadeTo(0); this.busy = false; return; }
     let it;
-    try { it = await this.get(d); } catch (e) { console.error('interior failed', e); clearTimeout(slow); this.fadeMsg(''); await this.fadeTo(0); this.busy = false; g.hud.toast(d.name, "It's locked right now.", 2200); return; }
+    try { it = await this.get(d, parts); } catch (e) { console.error('interior failed', e); clearTimeout(slow); this.fadeMsg(''); await this.fadeTo(0); this.busy = false; g.hud.toast(d.name, "It's locked right now.", 2200); return; }
     clearTimeout(slow); this.fadeMsg('');
     if (P.riding) P.setBike(false);
     this.place(it, d);

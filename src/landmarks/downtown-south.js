@@ -173,8 +173,8 @@ function virginia(fab, kit) {
       const a0 = i / n * Math.PI, a1 = (i + 1) / n * Math.PI, xa = (x0 + x1) / 2 - Math.cos(a0) * (x1 - x0) / 2, xb = (x0 + x1) / 2 - Math.cos(a1) * (x1 - x0) / 2;
       const ya = 15.4 + Math.sin(a0) * 2.2, yb = 15.4 + Math.sin(a1) * 2.2;
       F.quad(C.roof, [xa, ya, z0], [xb, yb, z0], [xb, yb, z1], [xa, ya, z1], [0, 1, 0]);
+      for (const [z, s] of [[z0 + 0.02, -1], [z1 - 0.02, 1]]) F.quad(TAN, [xa, 15.4, z], [xb, 15.4, z], [xb, yb, z], [xa, ya, z], [0, 0, s]);   // its two round ends
     }
-    F.quad(TAN, [x0, 15.4, z1], [x1, 15.4, z1], [(x0 + x1) / 2, 17.6, z1], [(x0 + x1) / 2, 17.6, z1], [0, 0, 1]);
   }
   F.chimney(TAN, TC2, -1543.6, -1049.8, 2.4, 2.4, 0, 22.5);
   // street block volume: wings to 7.6, the pavilion to 11
@@ -282,7 +282,8 @@ function virginia(fab, kit) {
   }
   // collision: the street block, pavilion and auditorium separately
   kit.uncollideFootprint('w275860063');
-  kit.collidePoly(rect(xW, xE, zF, zB), 8.6); kit.collidePoly(rect(-1569.1, -1554.4, zF - 0.1, zB), 11.9);   // the door bank: keep the game's door point reachable kit.collidePoly(aud, 17.8);
+  kit.collidePoly(rect(xW, xE, zF, zB), 8.6); kit.collidePoly(rect(-1569.1, -1554.4, zF - 0.1, zB), 11.9);   // the door bank: keep the game's door point reachable
+  kit.collidePoly(aud, 17.8);
   kit.collideBox(-1543.6, -1049.8, 2.6, 2.6, 0, 22.5);
   return null;
 }
@@ -315,14 +316,14 @@ function terminal(fab, kit, env) {
   // brick pilaster with a stone cap (and its stone pier below on the ground floor)
   const pilaster = (fr, p, w = 1.1) => { fab.fb(BRK, fr, p - w / 2, p + w / 2, G, BAND, -0.14, 0); fab.fb(LIM, fr, p - w / 2 - 0.1, p + w / 2 + 0.1, BAND - 0.55, BAND, -0.22, 0); };
   // the stone ground floor: a bay of white-gridded windows, or a storefront where the map has a shop
-  const ground = (fr, bays, spans, holes, gh = G) => {
+  const ground = (fr, bays, spans, holes, gh = G, hang = null) => {   // hang(name, u0, u1): the shop's name goes elsewhere than over its window
     // each map shop goes to the bay it overlaps most (its door at that bay's centre)
     const pick = new Map();
     for (const q of spans) { let best = -1, bo = 0.8; bays.forEach(([u0, u1], k) => { const o = Math.min(u1, q[1]) - Math.max(u0, q[0]); if (o > bo && !pick.has(k)) { bo = o; best = k; } }); if (best >= 0) pick.set(best, q); }
     for (const [k, [u0, u1]] of bays.entries()) {
       if (u1 - u0 < 1.4) continue;
       const s = pick.get(k);
-      if (s) fab.storefront(fr, u0, u1, { gh, frameP: MULL, bulkP: LIM, signP: s[2] ? P('stone', '#5a1f22') : null, name: s[2] || '', letterP: WHT, door: 'c', transom: false }, holes);
+      if (s) { fab.storefront(fr, u0, u1, { gh, frameP: MULL, bulkP: LIM, signP: s[2] && !hang ? P('stone', '#5a1f22') : null, name: s[2] || '', letterP: WHT, door: 'c', transom: false }, holes); if (hang && s[2]) hang(s[2], u0, u1); }
       else { const h = { u: (u0 + u1) / 2, w: u1 - u0, y0: 0.75, y1: 3.3, D: 0.3, rev: LIM }; holes.push(h); F.sash(WHT, fr, h, 0.3, { cols: Math.max(2, Math.round((u1 - u0) / 1.4)), rows: 2, t: 0.08, bar: 0.06, meet: false }); }
     }
   };
@@ -347,7 +348,11 @@ function terminal(fab, kit, env) {
       fab.fb(LIM, fr, -0.05, L + 0.05, G - 0.45, G, -0.12, 0.25);
       const fi = F.frame(fr.P(0, 0, REC)[0], fr.P(0, 0, REC)[2], fr.n[0], fr.n[2]); fi.L = L;
       const gh = [];
-      ground(fi, piers.slice(0, -1).map((p, k) => [p + 0.35, piers[k + 1] - 0.35]), spans, gh, 4.2);
+      ground(fi, piers.slice(0, -1).map((p, k) => [p + 0.35, piers[k + 1] - 0.35]), spans, gh, 4.2, (name, u0, u1) => {
+        // the shops' names stand on the arcade's beam: 3.9 m back behind its columns, one always hid some of the letters
+        const txt = signText(name), pitch = Math.min(0.28, (u1 - u0 - 0.7) / Math.max(1, txt.length)); if (pitch < 0.13) return;
+        const hgt = Math.min(0.28, pitch * 1.3); F.letters(P('stone', '#5a1f22'), fr, txt, (u0 + u1) / 2, G - 0.225 - hgt / 2, hgt, pitch, -0.13, 0.18);
+      });
       F.wall(LIM, fi, 0, L, 0, G - 0.45, gh, 0.34);
       // sloped canopies over the bus kerb, one per bay, on tie rods
       for (let k = 0; k < n; k++) {
@@ -752,7 +757,9 @@ function emmanuel(fab, kit, env) {
     if (u1 - u0 > 6) for (let u = u0 + 2; u < u1 - 1.5; u += 3.2) { holes.push({ u, w: 0.8, y0: 1.6, y1: 4.0, arch: true, D: 0.25, rev: LS }); F.sash(P('stone', '#5b4a3a'), fr, { u, w: 0.8, y0: 1.6, y1: 4.0, arch: true }, 0.25, { cols: 1, rows: 3, meet: false }); }
     F.wall(RB, fr, u0, u1, 0, 6.2, holes, 0.25);
     fab.fb(LS, fr, u0 - 0.05, u1 + 0.05, 0, 0.5, -0.06, 0);
-    F.quad(SL, fr.P(u0 - 0.3, 6.2, -0.4), fr.P(u1 + 0.3, 6.2, -0.4), fr.P(u1 + 0.3, 7.4, 1.2), fr.P(u0 - 0.3, 7.4, 1.2), [fr.n[0], 1, fr.n[2]]);
+    F.sheet(SL, fr.P(u0 - 0.3, 6.2, -0.4), fr.P(u1 + 0.3, 6.2, -0.4), fr.P(u1 + 0.3, 7.4, 1.2), fr.P(u0 - 0.3, 7.4, 1.2), [fr.n[0], 1, fr.n[2]]);
+    for (const [u, s] of [[u0, -1], [u1, 1]]) F.tri(RB, fr.P(u, 6.2, 0), fr.P(u, 6.2, 1.15), fr.P(u, 7.36, 1.15), [fr.d[0] * s, 0, fr.d[2] * s]);   // the shed roof's ends
+    F.hq(LS, fr, u0 - 0.3, u1 + 0.3, 6.19, -0.4, 0.02, -1);
     for (const q of [u0 + 0.3, u1 - 0.3]) for (let y = 0.6; y < 6; y += 1.1) fab.fb(LS, fr, q - 0.35, q + 0.35, y, y + 0.5, -0.04, 0);
   });
   F.flatPoly(C.roof, F.wind(kit.offset(rec.r, -1.1)), 7.3);
@@ -779,8 +786,8 @@ function emmanuel(fab, kit, env) {
     fab.fb(LS, f, -0.1, f.L + 0.1, eave - 0.3, eave, -0.12, 0);
     if (east) for (let u = 1; u < f.L; u += 4.2) fab.fb(RB, f, u - 0.35, u + 0.35, 0, eave - 1.2, -0.45, 0);   // buttresses
   });
-  F.quad(SL, [x0 - 0.5, eave - 0.45, zN - 0.3], [xm, ridge, zN - 0.3], [xm, ridge, zS + 0.3], [x0 - 0.5, eave - 0.45, zS + 0.3], [-1, 1, 0]);
-  F.quad(SL, [xm, ridge, zN - 0.3], [x1 + 0.5, eave - 0.45, zN - 0.3], [x1 + 0.5, eave - 0.45, zS + 0.3], [xm, ridge, zS + 0.3], [1, 1, 0]);
+  F.sheet(SL, [x0 - 0.5, eave - 0.45, zN - 0.3], [xm, ridge, zN - 0.3], [xm, ridge, zS + 0.3], [x0 - 0.5, eave - 0.45, zS + 0.3], [-1, 1, 0]);
+  F.sheet(SL, [xm, ridge, zN - 0.3], [x1 + 0.5, eave - 0.45, zN - 0.3], [x1 + 0.5, eave - 0.45, zS + 0.3], [xm, ridge, zS + 0.3], [1, 1, 0]);
   // tower: set back left of the gable, crenellated, louvred pointed belfry openings, thin lancets lower down
   F.ringWalls(rect(tx0, tx1, tz0, tz1), (f) => {
     const Lt = f.L, h = [];

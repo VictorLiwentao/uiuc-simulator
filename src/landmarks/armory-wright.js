@@ -97,7 +97,7 @@ function chapel(F, P) {
     // the main roof, gable over the nave with the front pediment roof
     F.roof(SL, PX0, PX1, Z1 - 1, PZ, E + 0.15, { pitch: rise / (L / 2), ov: 0.3, type: 'gable', axis: 'z', gableP: BR, soffit: LS });
   }
-  F.roof(SL, X0, X1, Z0, Z1, E, { pitch: 0.55, ov: 0.45, type: 'gable', axis: 'z', gableP: BR, soffit: LS });
+  F.roof(SL, X0, X1, Z0, Z1, E, { pitch: 0.55, ov: 0.47, type: 'gable', axis: 'z', gableP: BR, soffit: LS });
   F.wall(BR, F.frame(X1, Z0, 0, -1), 0, X1 - X0, 0, E);
   // the rear tower: square brick shaft, stone belt, clock faces, balustrade, octagonal copper lantern and dome
   {
@@ -200,6 +200,7 @@ function iceArena(F, P) {
     const right = [], left = [];
     for (let k = 0; k < steps.length; k++) { const [u0, y] = steps[k], u1 = steps[k + 1] ? steps[k + 1][0] : uc; right.push([L - u0, y], [L - u1, y]); left.unshift([u1, y], [u0, y]); }
     F.wall(BR, fr, 0, L, 0, 0, holes, 0.3, 0, [[0, 0], [L, 0], ...right, ...left]);
+    F.wall(BR, F.frame(HX1, Z1 - 0.5, 0, -1), 0, L, 0, 0, [], 0.3, 0, [[0, E - 0.6], [L, E - 0.6], ...right, ...left]);   // its back over the roof
     // stone coping on each step, piers rising to the steps
     for (let k = 0; k < steps.length; k++) {
       const [u0, y] = steps[k], u1 = steps[k + 1] ? steps[k + 1][0] : uc;

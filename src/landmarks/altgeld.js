@@ -266,10 +266,12 @@ export function* build(kit) {
     }
     G.stone.push(kit.box(0.04, 0.2, 0.04, cx - 0.12, 1.3, zd - 0.1), kit.box(0.04, 0.2, 0.04, cx + 0.12, 1.3, zd - 0.1));   // pulls
     // the hanging lantern (the class of 1905's) on its chain under the arch
-    G.stone.push(kit.box(0.03, 0.75, 0.03, cx, 5.0, -245.2 + 0.1));
-    G.stone.push(kit.box(0.36, 0.06, 0.36, cx, 4.98, -245.2 + 0.1), kit.box(0.3, 0.05, 0.3, cx, 4.45, -245.2 + 0.1));
-    G.glass.push(kit.box(0.26, 0.48, 0.26, cx, 4.5, -245.2 + 0.1));
-    G.stone.push(new THREE.CylinderGeometry(0.0, 0.24, 0.2, 4).rotateY(Math.PI / 4).translate(cx, 5.14, -245.2 + 0.1));
+    // (low enough for the word on the fanlight to be read over it)
+    const ly = 3.72, lz = -245.1;
+    G.stone.push(kit.box(0.02, 5.75 - ly - 0.7, 0.02, cx, ly + 0.7, lz));
+    G.stone.push(kit.box(0.36, 0.06, 0.36, cx, ly + 0.53, lz), kit.box(0.3, 0.05, 0.3, cx, ly, lz));
+    G.glass.push(kit.box(0.26, 0.48, 0.26, cx, ly + 0.05, lz)); kit.lamp(cx, ly + 0.29, lz, 0.32, 40);
+    G.stone.push(new THREE.CylinderGeometry(0.0, 0.24, 0.2, 4).rotateY(Math.PI / 4).translate(cx, ly + 0.69, lz));
   }
   yield;
 

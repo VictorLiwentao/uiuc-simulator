@@ -150,10 +150,11 @@ function* mckinley(F, P) {
         for (const s of [-1, 1]) for (const du of [3.4, 6.2]) F.win(holes, fr, ud + s * du, 1.2, 3.3, 1.2, opt);
       }
       F.wall(BR, fr, 0, L, 0, top, holes);
-      if (L > 10) { F.fq(WT, fr, ud - 1.25, ud + 1.25, 0.6, 3.5, 0.2); F.fq(F.GL, fr, ud - 1.05, ud + 1.05, 0.6, 3.25, 0.18); F.fq(WT, fr, ud - 0.04, ud + 0.04, 0.6, 3.25, 0.17); }
+      if (L > 10) { F.door(fr, ud, 0.14, { w: 2.2, h: 2.8, y0: 0.6, leaf: 2.2, pull: 'bar', frameP: WT }); }   // the glazed white doors under the porch
     } else if (L < 2.5) F.wall(BR, fr, 0, L, 0, top);
     else F.punch(BR, fr, 0, L, 0, top, { bay: 3.2, rows: rows(top), margin: 0.5 });
-    F.fbox(LS, fr, -0.05, L + 0.05, 0, BASE, -0.08, 0.02);
+    if (k === 'entry' && L > 10) { const u = uAt(fr, 22.47, -5.1); F.fbox(LS, fr, -0.05, u - 1.1, 0, BASE, -0.08, 0.02); F.fbox(LS, fr, u + 1.1, L + 0.05, 0, BASE, -0.08, 0.02); }
+    else F.fbox(LS, fr, -0.05, L + 0.05, 0, BASE, -0.08, 0.02);
     if (k === 'main') { F.fbox(WT, fr, -0.1, L + 0.1, E - 0.55, E, -0.35, 0.02); F.fbox(WT, fr, -0.05, L + 0.05, 4.1, 4.3, -0.06, 0.02); }
     else F.fbox(LS, fr, -0.06, L + 0.06, top - 0.5, top - 0.35, -0.08, 0.02);
   });
@@ -161,6 +162,11 @@ function* mckinley(F, P) {
   // faces of the east wing and connector above the two-storey north-east block
   for (const [fr, L] of [[F.frame(4.7, -20.64, -1, 0), 8.5], [F.frame(4.7, -12.12, 0, -1), 9.05]]) {
     F.punch(BR, fr, 0, L, 8.0, E, { bay: 3.2, rows: rows(E).filter(r => r.y0 > 8), margin: 0.4 });
+  }
+  { // the east wing's front above the one-storey entrance wing
+    const fr = F.frame(18.87, 3.65, 1, 0), L = 17.55;
+    F.punch(BR, fr, 0, L, 4.55, E, { bay: 3.2, rows: rows(E).filter(r => r.y0 > 4.6), margin: 0.4 });
+    F.fbox(WT, fr, 0.12, L - 0.13, E - 0.55, E, -0.35, 0.02);
   }
   // flat roofs: west bar, connector, north-east block, entrance wing
   F.flatRoof(F.rr(-33.87, -21.9, -27.8, 22.17), E, E + 0.6, { roofP: MEM, copeP: LS, wallP: BR });

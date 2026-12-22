@@ -79,11 +79,24 @@ export class Cells {
     at.set(from); const ids = this.ids = new Uint32Array(from[n]), put = (c, i) => { ids[at[c]++] = i; }; for (let i = 0; i < N; i++) each(i, put);
     this.mark = new Uint32Array(N); this.turn = 0; this.out = [];
   }
+  // the cell a point is in, -1 for none: its numbers are ids[from[c]] up to ids[from[c + 1]] (for what is asked at every step)
+  cell(x, z) {
+    const gx = Math.floor(x / this.s) - this.x, gz = Math.floor(z / this.s) - this.z;
+    return gx >= 0 && gz >= 0 && gx < this.nx && gz < this.nz ? gx * this.nz + gz : -1;
+  }
   // the numbers near a point; or near a box, each once (the same array every time)
   at(x, z) {
-    const gx = Math.floor(x / this.s) - this.x, gz = Math.floor(z / this.s) - this.z, out = this.out; out.length = 0;
-    if (gx >= 0 && gz >= 0 && gx < this.nx && gz < this.nz) { const c = gx * this.nz + gz; for (let i = this.from[c]; i < this.from[c + 1]; i++) out.push(this.ids[i]); }
+    const c = this.cell(x, z), out = this.out; out.length = 0;
+    if (c >= 0) for (let i = this.from[c]; i < this.from[c + 1]; i++) out.push(this.ids[i]);
     return out;
+  }
+  // does test(number) hold for one near a box? (it may be asked twice about the same one)
+  some(x0, z0, x1, z1, test) {
+    const s = this.s, { ids, from } = this;
+    for (let gx = Math.max(0, Math.floor(x0 / s) - this.x), e = Math.min(this.nx - 1, Math.floor(x1 / s) - this.x); gx <= e; gx++) for (let gz = Math.max(0, Math.floor(z0 / s) - this.z), f = Math.min(this.nz - 1, Math.floor(z1 / s) - this.z); gz <= f; gz++) {
+      const c = gx * this.nz + gz; for (let i = from[c]; i < from[c + 1]; i++) if (test(ids[i])) return true;
+    }
+    return false;
   }
   around(b) {
     const s = this.s, out = this.out, t = ++this.turn; out.length = 0;
@@ -114,10 +127,19 @@ export function streetIndex(world, surface = () => 0) {
     return qx * qx + qz * qz;
   };
   // on a carriageway (cls 0-2, to the street's half width + 0.3 m, just past the kerb face); or which segment of one
-  const onCarriage = (x, z, seg = false) => { for (const i of carCells.at(x, z)) { const s = cars[i]; if (near2(x, z, s) < s[4] * s[4]) return seg ? s : true; } return seg ? null : false; };
+  // (asked every 0.2 m along every path)
+  const onCarriage = (x, z, seg = false) => {
+    const { ids, from } = carCells, c = carCells.cell(x, z);
+    if (c >= 0) for (let k = from[c], e = from[c + 1]; k < e; k++) { const s = cars[ids[k]]; if (near2(x, z, s) < s[4] * s[4]) return seg ? s : true; }
+    return seg ? null : false;
+  };
   // inside a street's kerbs (cls 0-1), 0.25 m in from the kerb face: a service drive's asphalt stops there, so its paler
   // surface does not lie over the street's intersection as a patch (it still covers the kerb at its mouth)
-  const onStreet = (x, z) => { for (const i of sideCells.at(x, z)) { const s = sides[i], r = s[4] - 0.25; if (r > 0 && near2(x, z, s) < r * r) return true; } return false; };
+  const onStreet = (x, z) => {
+    const { ids, from } = sideCells, c = sideCells.cell(x, z);
+    if (c >= 0) for (let k = from[c], e = from[c + 1]; k < e; k++) { const s = sides[ids[k]], r = s[4] - 0.25; if (r > 0 && near2(x, z, s) < r * r) return true; }
+    return false;
+  };
   // a path piece that crosses the street it is on (rather than running along it)
   const crossesIt = (pts) => {
     const a = pts[0], b = pts[pts.length - 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1e-9;
@@ -206,8 +228,8 @@ export function trimKerbs(world) {
     const ri = C[i], side = C[i + 1], s0 = C[i + 2] / 10, s1 = C[i + 3] / 10, park = C[i + 4], L = of(ri), n = Math.max(1, Math.round((s1 - s0) / 0.5)), st = [];
     // is a point this far out at s on somebody else's asphalt (this road's own only where it comes round again); in another lane
     const at = (s, o) => { let k = 0; while (k < L.p.length - 2 && L.cum[k + 1] < s) k++; const d = L.cum[k + 1] - L.cum[k] || 1, tx = (L.p[k + 1][0] - L.p[k][0]) / d, tz = (L.p[k + 1][1] - L.p[k][1]) / d, u = s - L.cum[k]; return [L.p[k][0] + tx * u - tz * side * o, L.p[k][1] + tz * u + tx * side * o]; };
-    const other = ([x, z], s, r, top) => streets.around([x - 0.5, z - 0.5, x + 0.5, z + 0.5]).some(j => { const q = S[j]; return q.cls <= top && (q.ri !== ri || s < q.s0 - 3 * L.hw - 6 || s > q.s1 + 3 * L.hw + 6) && inside(q.E, x, z, r); });
-    const lane = ([x, z], r) => lanes.around([x - 0.5, z - 0.5, x + 0.5, z + 0.5]).some(j => N[j].i !== i && inside(N[j].E, x, z, r));
+    const other = ([x, z], s, r, top) => streets.some(x - 0.5, z - 0.5, x + 0.5, z + 0.5, j => { const q = S[j]; return q.cls <= top && (q.ri !== ri || s < q.s0 - 3 * L.hw - 6 || s > q.s1 + 3 * L.hw + 6) && inside(q.E, x, z, r); });
+    const lane = ([x, z], r) => lanes.some(x - 0.5, z - 0.5, x + 0.5, z + 0.5, j => N[j].i !== i && inside(N[j].E, x, z, r));
     for (let k = 0; k < n; k++) {
       const s = s0 + (s1 - s0) * (k + 0.5) / n, far = at(s, L.hw + LANE + KERB), mid = at(s, L.hw + LANE / 2);
       let v = park ? 2 : 1;
@@ -225,7 +247,75 @@ export function trimKerbs(world) {
   const ends = new Map(), key = ([x, z]) => Math.round(x) * 1048576 + Math.round(z), near = (q, o) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const e of ends.get(key([q[0] + i, q[1] + j])) || NONE) if (e !== o) return true; return false; };
   for (const o of out) for (const q of [o[5], o[6]]) { const k = key(q); let a = ends.get(k); if (!a) ends.set(k, a = []); a.push(o); }
   world.street.curbs = out.filter(o => o[3] - o[2] >= 25 || near(o[5], o) || near(o[6], o)).flatMap(o => o.slice(0, 5));
+  closeCorners(world, of, S, streets);
   return lost;
+}
+
+// The map's kerbs stop short of a street corner by up to a few metres, or start again behind a crosswalk in the middle of
+// nothing: loose blocks, where a kerb should turn the corner. So wherever the edges of two streets meet at a corner of a
+// block, the kerb runs along both of them from there to the first thing that crosses the edge (a crosswalk, walk or drive)
+// or to a parking bay, taking in the pieces that were there; only within 9 m, and only where there was a kerb or a
+// crosswalk already. world._corners: these legs, as in street.curbs, for the paving behind them (ground.js walkTiles).
+const TURN = 9;
+function closeCorners(world, of, S, streets) {
+  const C = world.street.curbs, runs = new Map(), legs = world._corners = [], X = [], got = new Map();
+  for (let i = 0; i < C.length; i += 5) { const k = C[i] * 2 + (C[i + 1] > 0), a = runs.get(k); if (a) a.push(i); else runs.set(k, [i]); }
+  // the edges of the streets, one per straight: [ax, az, tx, tz, length, road, side, metres along the road at a, outward x, z]
+  const edge = [], cross = [];
+  world.roads.forEach((r, ri) => {
+    const L = of(ri); for (let k = 0; k + 1 < L.p.length; k++) {
+      const [ax, az] = L.p[k], d = L.cum[k + 1] - L.cum[k]; if (d < 0.05) continue; const tx = (L.p[k + 1][0] - ax) / d, tz = (L.p[k + 1][1] - az) / d;
+      if (r[0] < 2) for (const sd of [1, -1]) edge.push([ax - tz * sd * L.hw, az + tx * sd * L.hw, tx, tz, d, ri, sd, L.cum[k], -tz * sd, tx * sd]);
+      else if (r[0] < 9) cross.push([ax - tx * 0.6, az - tz * 0.6, tx, tz, d + 1.2, Math.min(L.hw, 2.5)]);
+    }
+  });
+  const box4 = (e) => [e[0], e[1], e[0] + e[2] * e[4], e[1] + e[3] * e[4]], line = (e) => { const [a, b, c, d] = box4(e); return [a, b, c, d, a, b]; };
+  const ec = new Cells(edge.map(line), 16), cc = new Cells(cross.map(line), 16);
+  const meet = (e, f) => { const D = e[2] * f[3] - e[3] * f[2]; if (Math.abs(D) < 0.5) return null; const x = f[0] - e[0], z = f[1] - e[1]; return [(x * f[3] - z * f[2]) / D, (x * e[3] - z * e[2]) / D, Math.abs(D)]; };
+  const onStreet = (x, z, r) => streets.at(x, z).some(j => S[j].cls < 2 && inside(S[j].E, x, z, r));
+  edge.forEach((e, i) => {
+    for (const j of ec.around(box(line(e))).slice()) {
+      if (j <= i || edge[j][5] === e[5]) continue; const f = edge[j], m = meet(e, f); if (!m || m[0] < 0 || m[0] > e[4] || m[1] < 0 || m[1] > f[4]) continue;
+      const x = e[0] + e[2] * m[0], z = e[1] + e[3] * m[0];
+      if (onStreet(x, z, -0.08) || onStreet(x + (e[8] + f[8]) * 0.4, z + (e[9] + f[9]) * 0.4, 0)) continue;
+      const gx = Math.floor(x / 2), gz = Math.floor(z / 2), near = []; for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) near.push(...(got.get(`${gx + u},${gz + v}`) || NONE));
+      if (near.some(q => Math.hypot(q[0] - x, q[1] - z) < 1.5)) continue;   // (a divided street has two such lines)
+      const k = `${gx},${gz}`, a = got.get(k); if (a) a.push([x, z]); else got.set(k, [[x, z]]); X.push([e, f, m]);
+    }
+  });
+  // from s along an edge, away from the other street: how far to what crosses it; and is that a crosswalk or a walk
+  const leg = (e, u, f) => {
+    const sd = Math.sign(e[2] * f[8] + e[3] * f[9]) || 1, L = of(e[5]), s = e[7] + u, end = sd > 0 ? L.cum[L.cum.length - 1] - s : s, x = e[0] + e[2] * u, z = e[1] + e[3] * u;
+    const room = sd > 0 ? e[4] - u : u, g = [x, z, e[2] * sd, e[3] * sd, TURN];
+    let d = Infinity, met = false;
+    for (const j of cc.around(box(line(g)))) { const m = meet(g, cross[j]); if (!m || m[0] < -cross[j][5] || m[0] > TURN + 2 || m[1] < 0 || m[1] > cross[j][4]) continue; const q = m[0] - (cross[j][5] + 0.15) / m[2]; if (q < d) { d = Math.max(0, q); met = true; } }
+    // the runs already there
+    const mine = (runs.get(e[5] * 2 + (e[6] > 0)) || NONE).filter(i => C[i + 2] >= 0).map(i => { const a = C[i + 2] / 10, b = C[i + 3] / 10; return [i, sd > 0 ? a - s : s - b, sd > 0 ? b - s : s - a]; });
+    const take = []; let to = d;
+    for (const [i, a, b] of mine.sort((p, q) => p[1] - q[1])) {
+      if (b < 0.05 || a > Math.min(d, TURN)) continue;
+      if (C[i + 4]) { if (a < to) { to = Math.max(0, a); met = true; } break; }
+      take.push([i, b]); if (b > d) to = b; else if (d === Infinity) { to = b; }
+    }
+    if (d === Infinity && !take.length && to > TURN) return null;
+    // (nor over anybody's asphalt, or another run's parking lane)
+    const far = Math.min(to, TURN * 2), own = e[5]; for (let t = 0.3; t < far; t += 0.25) { const p = x + g[2] * t + e[8] * 0.1, q = z + g[3] * t + e[9] * 0.1; if (t < room && streets.at(p, q).some(j => S[j].ri !== own && inside(S[j].E, p, q, 0.05))) { to = Math.max(0, t - 0.3); take.length = Math.min(take.length, 0); break; } }
+    to = Math.min(to, end); if (to === Infinity || (to > room + 0.05 && !take.length)) to = Math.min(to, room);   // (round a bend only along a kerb that was there)
+    return to > 0.3 ? { ri: e[5], side: e[6], s, sd, to, take: take.map(t => t[0]) } : null;
+  };
+  for (const [e, f, m] of X) {
+    const A = leg(e, m[0], f), B = leg(f, m[1], e), one = A && B ? null : A || B; if (!A && !B) continue;
+    if (one && one.to < 2.5) continue;   // (a crosswalk takes the other side: a block on its own)
+    [A, B].forEach((g, k) => {
+      if (!g) return; const from = k && A ? KERB : 0; if (g.to - from < 0.3) return;   // (one of the two goes round the outside)
+      const a = g.s + g.sd * from, b = g.s + g.sd * g.to, c = g.s + g.sd * Math.min(g.to, TURN), key = g.ri * 2 + (g.side > 0), l = runs.get(key), lo = Math.min(a, b) * 10, hi = Math.max(a, b) * 10;
+      if (l && l.some(i => !g.take.includes(i) && C[i + 2] >= 0 && C[i + 2] < hi - 2 && C[i + 3] > lo + 2)) return;   // (another kerb is there)
+      for (const i of g.take) C[i + 2] = C[i + 3] = -1;
+      const n = C.length; C.push(g.ri, g.side, lo, hi, 0); legs.push(g.ri, g.side, Math.min(a, c) * 10, Math.max(a, c) * 10, 0); if (l) l.push(n); else runs.set(key, [n]);
+    });
+  }
+  const keep = []; for (let i = 0; i < C.length; i += 5) if (C[i + 2] >= 0) keep.push(...C.slice(i, i + 5));
+  world.street.curbs = keep;
 }
 
 // A strip of paving under 14 cm wide and over 60 cm long with none of `parts` (its own walk) beside it: the rim of a walk
@@ -321,6 +411,7 @@ export function cutWalks(lines, blocks, stops, inBuilding) {
         const x = q.x + ox * d, z = q.z + oz * d, b = blockCells.at(x, z).find(b => inside(E(blocks[b]), x, z));
         if (inBuilding(x, z)) { q.on = 'building'; q.ext = d; break; }
         if (b !== undefined && (d <= 4 || blocks[b].kind === 'street' || blocks[b].kind === 'kerb')) { q.on = 'paved'; q.ext = d + 0.3; break; }
+        const st = d <= 1 ? stopCells.at(x, z).filter(b => inside(E(stops[b]), x, z, 0.1)).map(b => stops[b]) : NONE; if (st.length) { q.stops = st; q.on = st[0].kind; q.ext = d; break; }   // (a crossing's walk is cut where the drive begins, give or take)
         const w = d <= 4 && through(x, z, not); if (w && w.length) { for (const [i] of w) if (chainOf.has(i)) before[ci].push(chainOf.get(i)); q.on = 'walk'; q.ext = d + 0.3; break; }
       }
     });

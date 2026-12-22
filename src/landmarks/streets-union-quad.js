@@ -255,8 +255,9 @@ export function* build(kit) {
       const g = kit.box(w - 0.03, GROUND.on(GROUND.over), d - 0.03, xa + (i + 0.5) * w, 0, za + (j + 0.5) * d);
       L.stone.push(col(g, shades[Math.floor(rnd() * shades.length)]));
     }
-    // joints: a darker underlay that shows in the hairline gaps between the panels
-    L.stone.push(col(kit.box(xb - xa, GROUND.over, zb - za, (xa + xb) / 2, 0, (za + zb) / 2), '#7f7b74'));
+    // joints: a darker underlay that shows in the hairline gaps between the panels (well under them: small panels lie
+    // straight over a fold of the land that it follows)
+    L.stone.push(col(kit.box(xb - xa, GROUND.over - 0.006, zb - za, (xa + xb) / 2, 0, (za + zb) / 2), '#7f7b74'));
     items.push(['apron', (xa + xb) / 2, (za + zb) / 2]);
   }
 
@@ -485,7 +486,7 @@ export function* build(kit) {
   const chalk = (x, z, panel, w = 2.0, len = 4.0, flip = false) => {
     const at = pathAt(x, z); if (!at || at.d > 0.2) return;
     // lying flat along the walk, read from the middle of the Quad: the text's "up" points away from it
-    const c = V(at.px, 0.072, at.pz);
+    const c = V(at.px, z < -150 ? GROUND.on(GROUND.over, 2) + 0.006 : 0.072, at.pz);   // (on the Union's forecourt, or on the walks)
     let u = V(-at.dz, 0, at.dx); if (u.x * (at.px - 0) + u.z * (at.pz + 20) < 0) u.negate();
     if (flip) u.negate();
     const r = new THREE.Vector3().crossVectors(u, V(0, 1, 0));   // so that r x u points up

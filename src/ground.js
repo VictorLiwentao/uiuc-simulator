@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import { U, fogify } from './env.js';
 import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
 import { ring } from './data.js';
+import { plainLots } from './lots.js';
 import { creekChannel, creekMask, creekCuts, creekCutMask } from './creek.js';
+import { lieFlat, underAll } from './terrain.js';
 import { RIBBON, ROAD_LIFT, GROUND } from './layers.js';
 import { GLSL_TEX, texUniforms } from './textures.js';
 import { streetIndex, subLine, cutWalks, strips, triangles, trimKerbs, runStrips, roadLine, onto, hull, Cells, box, area } from './paving.js';
@@ -188,7 +190,14 @@ export function fixKerbParking(world) {
   dropMeters(world, trimKerbs(world));
   // two hydrants a step apart (one mapped twice) are one hydrant
   const H = S.hydrants || [], keep = [];
-  for (let i = 0; i < H.length; i += 3) { let near = false; for (let j = 0; j < keep.length; j += 3) if (Math.hypot(keep[j] - H[i], keep[j + 1] - H[i + 1]) < 120) { near = true; break; } if (!near) keep.push(H[i], H[i + 1], H[i + 2]); }
+  const by = new Map(), cell = (v) => Math.floor(v / 120);   // (those kept, by 12 m cell)
+  for (let i = 0; i < H.length; i += 3) {
+    const cx = cell(H[i]), cz = cell(H[i + 1]); let near = false;
+    for (let u = cx - 1; u <= cx + 1 && !near; u++) for (let v = cz - 1; v <= cz + 1 && !near; v++) near = (by.get(u * 65536 + v) || []).some(j => Math.hypot(keep[j] - H[i], keep[j + 1] - H[i + 1]) < 120);
+    if (near) continue;
+    const k = cx * 65536 + cz, a = by.get(k); if (a) a.push(keep.length); else by.set(k, [keep.length]);
+    keep.push(H[i], H[i + 1], H[i + 2]);
+  }
   S.hydrants = keep;
 }
 // Meters stood 2.85 m out from the road edge along the parking lanes: drop the ones by a stretch that lost its lane
@@ -201,8 +210,9 @@ function dropMeters(world, dropped) {
     for (const [x, z] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     return { p, hw: r[1] / 20, side, s0: s0 / 10, s1: s1 / 10, bb: [x0 - 8, z0 - 8, x1 + 8, z1 + 8] };
   });
-  const byRun = (x, z) => runs.some(R => {
-    if (x < R.bb[0] || x > R.bb[2] || z < R.bb[1] || z > R.bb[3]) return false;
+  const near = new Cells(runs.map(({ bb: [x0, z0, x1, z1] }) => [x0, z0, x1, z0, x1, z1, x0, z1]), 32);
+  const byRun = (x, z) => near.at(x, z).some(i => {
+    const R = runs[i]; if (x < R.bb[0] || x > R.bb[2] || z < R.bb[1] || z > R.bb[3]) return false;
     let cum = 0;
     for (let k = 0; k + 1 < R.p.length; k++) {
       const [ax, az] = R.p[k], [bx, bz] = R.p[k + 1], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1e-6;
@@ -218,18 +228,10 @@ function dropMeters(world, dropped) {
   S.meters = keep;
 }
 
-// Sidewalks the map leaves out, as unnamed footways in the bake's own shape ([4, 22, flat dm, -1, 0, 0]), appended to
-// the END of world.roads once per world (curb runs and traffic lines are index-aligned with the roads, so no existing
-// index moves). Their ends sit exactly on the stubs they join, so walkers carry on along them. Runs before anything
-// else reads the roads (traffic, grass, spawns, StreetLife).
-//  - Wright Street's west side from Daniel to Chalmers (only stubs at each end), 2.2 m outside the parking-lane kerb
-//  - Armory Avenue's north side from the Fifth Street crossing to the drive by Armory House (stubs at z 203)
-const MISSING_WALKS = [
-  [[-152.3, -61.6], [-148.6, -55.6], [-147.9, -50.5], [-147.4, -22.4], [-147.1, 6.0], [-146.8, 38.0], [-147.4, 43.0], [-149.2, 46.5]],
-  [[-397.5, 203.1], [-372.0, 203.3], [-345.7, 203.6], [-331.6, 203.5], [-317.0, 203.4]],
-];
 // Walks the map draws through a building, reshaped: [first point, last point (to find the way), new points, width (dm)],
-// then extra pieces [points, width] appended to the roads like the missing walks above.
+// then extra pieces [points, width], unnamed footways in the bake's own shape ([4, 22, flat dm, -1, 0, 0]) appended to
+// the END of world.roads once per world (curb runs and traffic lines are index-aligned with the roads, so no existing
+// index moves). Runs before anything else reads the roads (traffic, grass, spawns, StreetLife).
 //  - Gregory Drive's south sidewalk past Irwin Doctoral Study Hall (the 1905 Surveying Building): the map's line runs
 //    along the building's north face, so a 1.8 m walk went half into the hall. The hall really does stand at the
 //    street: a renovation photo of its north gable end (Shive-Hattery project page) shows the stone base behind a
@@ -246,11 +248,11 @@ const RESHAPED_WALKS = [
 const RESHAPED_EXTRA = [
   [[[-184.0, 358.4], [-197.3, 358.38]], 5],
   [[[-197.3, 358.38], [-198.6, 359.3], [-205.1, 359.35], [-208.9, 359.6]], 18],
+  [[[61.0, -839.5], [57.0, -838.6], [52.6, -838.5]], 22],   // past the end of the drive to the Coordinated Science Laboratory's door
 ];
 export function addMissingWalks(world) {
   if (world._walksAdded) return; world._walksAdded = true;
   const dm = (pts) => pts.flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]);
-  for (const pts of MISSING_WALKS) world.roads.push([4, 22, dm(pts), -1, 0, 0]);
   let found = 0;
   for (const [a, b, pts, w] of RESHAPED_WALKS) {
     const A = dm([a, b]);
@@ -337,7 +339,7 @@ export function roadSurface(world, cls, nmi, flat) {
   return boxes && boxes.some(b => inside(b, 1.5)) ? 1 : 0;
 }
 
-export function buildGround(world, scene, quality, terrain = null) {
+export function buildGround(world, scene, quality, terrain = null, drawn = new Set()) {
   addMissingWalks(world);
   fixKerbParking(world);
   settleTrees(world);
@@ -492,9 +494,9 @@ export function buildGround(world, scene, quality, terrain = null) {
     const g1 = new THREE.PlaneGeometry(n1x * D1, n1z * D1, n1x, n1z); g1.rotateX(-Math.PI / 2);
     const mid = new THREE.Mesh(g1, groundMat(hole)); mid.receiveShadow = true; mid.name = 'ground-mid'; mid.frustumCulled = false;
     mid.position.set(TR.x0 + D / 2 + Math.round((W / 2) / D1) * D1, -0.08, TR.z0 + D / 2 + Math.round((H / 2) / D1) * D1);
-    mid.material.polygonOffset = true; mid.material.polygonOffsetFactor = 1; mid.material.polygonOffsetUnits = 2;
+    underAll(ground.material); underAll(mid.material, 3, 6);
     const g2 = new THREE.PlaneGeometry(40000, 40000, 160, 160); g2.rotateX(-Math.PI / 2);
-    const far = new THREE.Mesh(g2, groundMat({ value: new THREE.Vector4(0, 0, -2, 0) })); far.receiveShadow = true; far.name = 'ground-far'; far.position.y = -0.6;
+    const far = new THREE.Mesh(g2, groundMat({ value: new THREE.Vector4(0, 0, -2, 0) })); underAll(far.material); far.receiveShadow = true; far.name = 'ground-far'; far.position.y = -0.6;
     scene.add(mid, far);
     let cx = NaN, cz = NaN;
     grids = {
@@ -509,7 +511,7 @@ export function buildGround(world, scene, quality, terrain = null) {
   ground.receiveShadow = true; ground.name = 'ground';
   scene.add(ground);
 
-  const areas = buildAreaMeshes(world, scene, TR);
+  const areas = buildAreaMeshes(world, scene, TR, drawn);   // (drawn: areas another module draws, courts.js)
   const roads = buildRoads(world, scene, TR);
   world._paved = quality.key === 'low' ? null : packPaved(world);   // (no grass blades there)
   world._walks = world._kerbRuns = world._streets = null;   // (only needed to build)
@@ -517,13 +519,13 @@ export function buildGround(world, scene, quality, terrain = null) {
 }
 
 // ---------------------------------------------------------------- polygon areas (paved / water / courts)
-function buildAreaMeshes(world, scene, TR) {
+function buildAreaMeshes(world, scene, TR, drawn) {
   const MESH = { parking: 0, plaza: 1, court: 2, track: 3, water: 4, playground: 5, sand: 6, pitch: 7, site: 8, concrete: 9 };
   const pos = [], aCls = [], index = [], wpos = [];
   const creek = creekChannel(world), eastA = new Set(creekCuts(world).map(c => c.ai));
   for (const [ai, ar] of world.areas.entries()) {
     let [cls, oFlat, holes] = ar;
-    if (!(cls in MESH) || (creek && ai === creek.waterArea) || eastA.has(ai)) continue;
+    if (!(cls in MESH) || (creek && ai === creek.waterArea) || eastA.has(ai) || drawn.has(ai)) continue;
     const sk = sandKind(world, ar); if (sk === 'lawn') continue; if (sk === 'site') cls = 'site';
     if (cls === 'parking' && CONCRETE_LOTS.has(world.names[ar[3]])) cls = 'concrete';
     const outer = ring(oFlat).map(p => new THREE.Vector2(p[0], p[1]));
@@ -549,7 +551,8 @@ function buildAreaMeshes(world, scene, TR) {
     geo.setAttribute('aCls', new THREE.Float32BufferAttribute(aCls, 1));
     const nrm = new Int8Array(aCls.length * 4); for (let i = 1; i < nrm.length; i += 4) nrm[i] = 127;
     geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 4, true)); geo.setIndex(index);
-    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    const mat = underAll(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), 1.94, 2);
+    // (barely nearer than the land it is cut to fit; a whole pixel, 30 cm at 230 m, hid every bay line laid on it from the air)
     fogify(mat, (shader) => {
       shader.uniforms.uNoise = U.uNoise; texUniforms(shader);
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCls; varying float vCls; varying vec3 vAW;')
@@ -620,8 +623,9 @@ function buildAreaMeshes(world, scene, TR) {
 // nowhere more than 1.2 cm (`under`) under it, stays whole (areas lie 2 cm up: bare ground showed in patches through a plaza's paving, an
 // eighth of it all). The rest is cut into squares of the ground grid, 8 x 8 cells, then 4, 2 and 1, and a cell along its
 // own fold (gridH): there it lies on the drawn ground exactly, with no more triangles than the ground itself. Hands
-// convex polygons [x, z, ...], wound like the triangle, to emit.
-export function drape(TR, ax, az, bx, bz, cx, cz, emit, under = 0.012, over = 0.05) {
+// convex polygons [x, z, ...], wound like the triangle, to emit. (`fine`: down to quarter cells, for what must also hide a
+// walk. In a saddle the land the picture is warped by stands over the drawn grid, and the walks' corners stand on it.)
+export function drape(TR, ax, az, bx, bz, cx, cz, emit, under = 0.012, over = 0.05, fine = false) {
   const D = TR.dx, X0 = TR.x0 + D / 2, Z0 = TR.z0 + D / 2, H = TR.h, NX = TR.nx, NZ = TR.nz;
   // the higher of the drawn grid (gridH) and the land the picture is warped by (TR.height), from the same four samples
   const h = (x, z) => {
@@ -660,7 +664,8 @@ export function drape(TR, ax, az, bx, bz, cx, cz, emit, under = 0.012, over = 0.
   const go = (q, m) => {   // m cells to the square q was cut to
     if (m <= 8 && flat(q)) { fan(q); return; }
     const X = [], Z = []; m /= 2;
-    if (m < 1) { slice(q, 1 / D, 1 / D, -(X0 + Z0) / D, Z); Z.forEach(fan); return; }
+    if (m === 0.5) { slice(q, 1 / D, 1 / D, -(X0 + Z0) / D, Z); if (!fine) { Z.forEach(fan); return; } for (const p of Z) { if (flat(p)) { fan(p); continue; } const X = [], Y = []; slice(p, 2 / D, 0, -2 * X0 / D, X); for (const r of X) slice(r, 0, 2 / D, -2 * Z0 / D, Y); for (const r of Y) go(r, 0.5); } return; }
+    if (m < 0.25) { fan(q); return; }
     slice(q, 1 / D / m, 0, -X0 / D / m, X); for (const p of X) slice(p, 0, 1 / D / m, -Z0 / D / m, Z);
     for (const p of Z) go(p, m);
   };
@@ -709,15 +714,24 @@ export function waterMaterial() {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWW;')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\n vWW = (modelMatrix * vec4(transformed,1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D uNoise; uniform float uTime; varying vec3 vWW; ${GLSL_NOISE}`)
+      uniform sampler2D uNoise; uniform float uTime; varying vec3 vWW; ${GLSL_NOISE}
+      vec2 ripple(vec2 p) {          // the slope of smooth noise (rounded between its corners: straight blends glint in squares)
+        vec2 i = floor(p), f = p - i, u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0), du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
+        float a = nz(i), b = nz(i + vec2(1.0, 0.0)), c = nz(i + vec2(0.0, 1.0)), d = nz(i + vec2(1.0));
+        return du * (vec2(b - a, c - a) + (a - b - c + d) * u.yx);
+      }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        vec2 q = vWW.xz * 0.35;
-        float e = 0.6;
-        float h0 = nzs(q * 4.0 + uTime * 0.6) + 0.5 * nzs(q * 9.0 - uTime * 0.9);
-        float hx = nzs((q + vec2(0.05, 0.0)) * 4.0 + uTime * 0.6) + 0.5 * nzs((q + vec2(0.05, 0.0)) * 9.0 - uTime * 0.9);
-        float hz = nzs((q + vec2(0.0, 0.05)) * 4.0 + uTime * 0.6) + 0.5 * nzs((q + vec2(0.0, 0.05)) * 9.0 - uTime * 0.9);
-        vec3 wn = normalize(vec3((h0 - hx) * e, 1.0, (h0 - hz) * e));
-        normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);`);
+        // two drifting sets of ripples, 70 and 32 cm. Each lies down before it is finer than the pixels, and what the
+        // surface loses in slope it gains in roughness: far water carries a soft sheen of sun, not a field of white specks.
+        vec2 q = vWW.xz * 0.35, dq = fwidth(vWW.xz); float fw = max(dq.x, dq.y);
+        float k1 = 1.0 - smoothstep(0.1, 0.35, fw), k2 = 1.0 - smoothstep(0.045, 0.16, fw);
+        vec2 sl = 0.12 * k1 * ripple(q * 4.0 + uTime * 0.6) + 0.135 * k2 * ripple(q * 9.0 - uTime * 0.9);
+        vec3 wn = normalize(vec3(-sl.x, 1.0, -sl.y)), nx = dFdx(wn), ny = dFdy(wn);
+        float var = (0.01 * (1.0 - k1 * k1) + 0.013 * (1.0 - k2 * k2)) * (0.5 + nzs(vWW.xz * 0.05)) + min(0.25 * (dot(nx, nx) + dot(ny, ny)), 0.02);
+        roughnessFactor = sqrt(sqrt(pow(roughnessFactor, 4.0) + 2.0 * var));
+        normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);`)
+      // the sun's sheen levels off well under white (a whole pond of mirrored sun burnt out and bloomed); single ripples near by may sparkle
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.directSpecular /= 1.0 + dot(reflectedLight.directSpecular, vec3(0.333)) / (0.5 + 0.9 * k2);');
   });
   return m;
 }
@@ -763,8 +777,8 @@ export function storefrontAprons(world) {
   const onStreet = (x, z) => {
     for (const i of laneCells.at(x, z)) if (inside(ringOf(lanes[i]), x, z)) return true;
     const l = cells.get(Math.floor(x / G) * 65536 + Math.floor(z / G)); if (!l) return false;
-    for (const si of l) {
-      const [x1, z1, x2, z2, hw] = segs[si], sx = x2 - x1, sz = z2 - z1, l2 = sx * sx + sz * sz || 1e-9;
+    for (let i = 0; i < l.length; i++) {
+      const sg = segs[l[i]], x1 = sg[0], z1 = sg[1], hw = sg[4], sx = sg[2] - x1, sz = sg[3] - z1, l2 = sx * sx + sz * sz || 1e-9;
       let t = ((x - x1) * sx + (z - z1) * sz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
       if (Math.hypot(x1 + sx * t - x, z1 + sz * t - z) < hw) return true;
     }
@@ -1121,6 +1135,28 @@ export function walkTiles(world) {
     if (u >= 1 && u <= 8) for (const sd of [1, -1]) pocket(n[0] - tz * sd * hw, n[1] + tx * sd * hw, tx, tz, u, -tz * sd, tx * sd, 1.5);
     const k = `${Math.floor(n[0] / 4)},${Math.floor(n[1] / 4)}`; let a = by.get(k); if (!a) by.set(k, a = []); a.push(l);
   }
+  // no strip of lawn under 80 cm wide between a kerb that turns a corner (paving.js closeCorners), or the edge of a plaza,
+  // and the next paving: a metre at a time from (ax, az) to (bx, bz), out along (nx, nz)
+  { const paved = (x, z) => !W.rest([x - 0.2, z - 0.2, x + 0.2, z - 0.2, x + 0.2, z + 0.2, x - 0.2, z + 0.2]).length, K = world._corners || [];
+    const seam = (ax, az, bx, bz, nx, nz, skip) => {
+      const d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(d)), tx = (bx - ax) / d, tz = (bz - az) / d; if (d < 0.2) return;
+      for (let j = 0; j < n; j++) {
+        const u = d * j / n, v = d * (j + 1) / n, at = (s, o) => [ax + tx * s + nx * o, az + tz * s + nz * o]; if (!paved(...at((u + v) / 2, 1)) || (skip && paved(...at((u + v) / 2, 0.25)))) continue;
+        for (const p of W.rest(hull([at(u, -0.02), at(v, -0.02), at(v, 0.8), at(u, 0.8)]))) fill(p, { ax: ax + nx * 0.4, az: az + nz * 0.4, tx, tz, hw: 1.2, cls: 4, s: 0, c: 0, d: 1e-3 });
+      }
+    };
+    for (let i = 0; i < K.length; i += 5) {
+      const L = roadLine(world, K[i]), a = K[i + 2] / 10, b = K[i + 3] / 10;
+      for (let k = 0; k + 1 < L.p.length; k++) {
+        const s0 = Math.max(a, L.cum[k]), s1 = Math.min(b, L.cum[k + 1]), l = L.cum[k + 1] - L.cum[k]; if (s1 - s0 < 0.1) continue;
+        const [px, pz] = L.p[k], tx = (L.p[k + 1][0] - px) / l, tz = (L.p[k + 1][1] - pz) / l, nx = -tz * K[i + 1], nz = tx * K[i + 1], o = L.hw + 0.17, at = (s) => [px + tx * (s - L.cum[k]) + nx * o, pz + tz * (s - L.cum[k]) + nz * o];
+        seam(...at(s0), ...at(s1), nx, nz);
+      }
+    }
+    for (const a of world.areas) if (a[0] === 'plaza') {
+      const r = ring(a[1]); let A = 0; r.forEach(([x, z], i) => { const q = r[(i + 1) % r.length]; A += x * q[1] - q[0] * z; }); const sg = A > 0 ? 1 : -1;
+      r.forEach(([x, z], i) => { const q = r[(i + 1) % r.length], d = Math.hypot(q[0] - x, q[1] - z) || 1; seam(x, z, q[0], q[1], (q[1] - z) / d * sg, -(q[0] - x) / d * sg, true); });
+    } }
   // An asphalt lot or drive ends at the lawn in a flat concrete rim (class 15); without one it lay there like spilt
   // black paint. Not where it runs on into another paved thing, nor far out of town (it is a third of the vertices there).
   const RIM = 0.16, rim = (ax, az, bx, bz) => {   // the asphalt is on the left of a -> b (in x, z)
@@ -1196,14 +1232,12 @@ function footprints(world) {
   };
 }
 // The tiles into the ribbons' meshes, in the ribbons' terms (metres along the walk, across -1..1). On real terrain a tile
-// is split wherever the land under its centre line bends (densify), a wide one (hw > 1.6 m) into columns too.
+// is split wherever the land under its centre line bends (densify); a wide one is cut along the land's folds (drape).
 const WALK_LIFT = { 15: RIBBON.footway, 11: RIBBON.apron, 3: RIBBON.pedestrian, 4: RIBBON.footway, 5: RIBBON.cycleway, 6: RIBBON.steps, 7: RIBBON.track, 12: RIBBON.cycleway };
 function drawWalks(world, add, CH, TR) {
   const { segs, tiles, aprons } = walkTiles(world), k = TR ? TR.k || 1 : 0, bends = new Map();
   for (const t of [...tiles, ...aprons]) {
-    const s = t.s || segs[t.g], o = s.ax * s.tx + s.az * s.tz, cols = TR && s.hw > 1.6 ? Math.ceil(s.hw * 2 / 2.5) : 1, lift = WALK_LIFT[s.cls], seed = (s.c * 0.618034) % 1;
-    let cuts = bends.get(t.s || t.g);
-    if (!cuts) { let a = 0, b = s.d; if (t.s) { a = Infinity; b = -Infinity; for (let i = 0; i < t.P.length; i += 2) { const v = t.P[i] * s.tx + t.P[i + 1] * s.tz - o; a = Math.min(a, v); b = Math.max(b, v); } } bends.set(t.s ? t : t.g, cuts = TR ? (cols > 1 ? rowsFor(TR, densify(TR, [[s.ax + s.tx * a, s.az + s.tz * a], [s.ax + s.tx * b, s.az + s.tz * b]], true), s.hw, cols, lift) : densify(TR, [[s.ax + s.tx * a, s.az + s.tz * a], [s.ax + s.tx * b, s.az + s.tz * b]], true)).slice(1, -1).map(([x, z]) => x * s.tx + z * s.tz - o) : []); }
+    const s = t.s || segs[t.g], o = s.ax * s.tx + s.az * s.tz, lift = WALK_LIFT[s.cls], seed = (s.c * 0.618034) % 1;
     const c = add(`${Math.floor(s.ax / CH)},${Math.floor(s.az / CH)}`);   // (by where the walk's straight starts)
     const put = (P) => {
       const base = c.pos.length / 3, n = P.length / 2;
@@ -1214,10 +1248,13 @@ function drawWalks(world, add, CH, TR) {
       }
       for (let i = 2; i < n; i++) c.idx.push(base, base + i, base + i - 1);   // (face up)
     };
+    // (paving before shop fronts too: it lies 8 mm over the door pads under it)
+    if (TR && (s.cls === 11 || s.hw > 1.6)) { for (let i = 4; i < t.P.length; i += 2) drape(TR, t.P[0], t.P[1], t.P[i - 2], t.P[i - 1], t.P[i], t.P[i + 1], put, 0.005, 0.01, true); continue; }
+    let cuts = bends.get(t.s || t.g);
+    if (!cuts) { let a = 0, b = s.d; if (t.s) { a = Infinity; b = -Infinity; for (let i = 0; i < t.P.length; i += 2) { const v = t.P[i] * s.tx + t.P[i + 1] * s.tz - o; a = Math.min(a, v); b = Math.max(b, v); } } bends.set(t.s ? t : t.g, cuts = TR ? densify(TR, [[s.ax + s.tx * a, s.az + s.tz * a], [s.ax + s.tx * b, s.az + s.tz * b]], true).slice(1, -1).map(([x, z]) => x * s.tx + z * s.tz - o) : []); }
     let parts = [t.P];
     const split = (nx, nz, d) => { const out = []; for (const P of parts) { const a = halve(P, nx, nz, d); out.push(...a); } parts = out; };
     for (const v of cuts) split(s.tx, s.tz, o + v);
-    if (cols > 1) for (let j = 1; j < cols; j++) split(-s.tz, s.tx, -s.ax * s.tz + s.az * s.tx + s.hw * (-1 + 2 * j / cols));
     for (const P of parts) put(P);
   }
   for (const [x, z, tx, tz, y] of world._pits || []) {
@@ -1244,7 +1281,7 @@ function halve(P, nx, nz, d) {
 // ---------------------------------------------------------------- road and path ribbons
 // how far each class floats over the ground: layers.js (RIBBON, ROAD_LIFT), with the landmark ground and facade layers
 export { ROAD_LIFT };
-function buildRoads(world, scene, TR) {
+export function buildRoads(world, scene, TR) {   // (exported for tools/ground-check.mjs)
   const CH = 500;
   const chunks = new Map();
   const add = (key) => { let c = chunks.get(key); if (!c) { c = { pos: [], road: [], lane: [], kerb: [], idx: [] }; chunks.set(key, c); } return c; };
@@ -1266,9 +1303,10 @@ function buildRoads(world, scene, TR) {
     }
   });
   const kerbCut = (ri) => (x, z) => {
-    for (const [sx, sz, ex, ez, shw, rj] of kgrid.get(Math.floor(x / KC) * 65536 + Math.floor(z / KC)) || []) {
-      const r = shw - 0.3; if (rj === ri || r <= 0) continue;
-      const dx = ex - sx, dz = ez - sz, l2 = dx * dx + dz * dz || 1e-9, t = Math.max(0, Math.min(1, ((x - sx) * dx + (z - sz) * dz) / l2));
+    const l = kgrid.get(Math.floor(x / KC) * 65536 + Math.floor(z / KC));
+    if (l) for (let i = 0; i < l.length; i++) {
+      const sg = l[i], r = sg[4] - 0.3; if (sg[5] === ri || r <= 0) continue;
+      const sx = sg[0], sz = sg[1], dx = sg[2] - sx, dz = sg[3] - sz, l2 = dx * dx + dz * dz || 1e-9, t = Math.max(0, Math.min(1, ((x - sx) * dx + (z - sz) * dz) / l2));
       const qx = x - sx - dx * t, qz = z - sz - dz * t; if (qx * qx + qz * qz < r * r) return true;
     }
     return false;
@@ -1335,24 +1373,26 @@ function buildRoads(world, scene, TR) {
     }
   }
   // painted stall rows on the concrete lots (class 13: only the white lines are drawn)
-  for (const [x0, z0, x1, z1, d] of LOT_ROWS) {
+  // (on surface 1 of that class: the same on asphalt, for every lot no module dresses)
+  for (const [rows, k] of [[LOT_ROWS, 13], [plainLots(world), 13 + 16]]) for (const [x0, z0, x1, z1, d] of rows) {
     const pts = densify(TR, [[x0, z0], [x1, z1]]); if (pts.length < 2) continue;
-    ribbon(add(`${Math.floor(x0 / CH)},${Math.floor(z0 / CH)}`), pts, d / 2, 13, RIBBON.lot, TR);
+    ribbon(add(`${Math.floor(x0 / CH)},${Math.floor(z0 / CH)}`), pts, d / 2, k, RIBBON.lot, TR);
   }
   const creek = creekChannel(world), eastW = new Set(creekCuts(world).map(c => c.wi));
   for (const [wi, [wdm, flat]] of world.water.entries()) {
     if ((creek && wi === creek.waterLine) || eastW.has(wi)) continue;   // drawn sunken in its channel by the creek landmark
     const pts = densify(TR, ring(flat)); if (pts.length < 2) continue;
-    const c = add('water'); ribbon(c, pts, Math.max(1.5, wdm / 20), 9, RIBBON.water);
+    const c = add('water'); ribbon(c, pts, Math.max(1.5, wdm / 20), 9, RIBBON.water, TR);
   }
   for (const flat of world.rail) {
     const pts = densify(TR, ring(flat)); if (pts.length < 2) continue;
-    const c = add(`${Math.floor(pts[0][0] / CH)},${Math.floor(pts[0][1] / CH)}`); ribbon(c, pts, 1.6, 10, RIBBON.rail);
+    const c = add(`${Math.floor(pts[0][0] / CH)},${Math.floor(pts[0][1] / CH)}`); ribbon(c, pts, 1.6, 10, RIBBON.rail, TR);
   }
   const mat = roadMaterial();
   const wmat = waterMaterial();
   const group = new THREE.Group(); group.name = 'roads';
   for (const [key, c] of chunks) {
+    if (TR) settle(c, TR);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(c.pos, 3));
     geo.setAttribute('aRoad', new THREE.Float32BufferAttribute(c.road, 4));
@@ -1370,20 +1410,88 @@ function buildRoads(world, scene, TR) {
   return group;
 }
 
+// The last word on the ribbons: each is laid in rows and columns of its own, and between those the drawn land folds. A
+// triangle that the land would come within 8 mm of between its corners (or that dips 8 mm, if it is paint on a street),
+// or that stands more than 6 cm clear of it, is cut along the folds (drape). So no lawn shows through a street, and
+// next to no street through a crosswalk. Most of the campus is so even that a look at its folds is enough (foldsOf).
+function settle(c, TR) {
+  const k = TR.k || 1, D = TR.dx, F = foldsOf(TR), NX = TR.nx, NZ = TR.nz, X0 = TR.x0 + D / 2, Z0 = TR.z0 + D / 2, { pos, road, lane, kerb, idx } = c, n = idx.length, out = [];
+  let cut = 0;
+  for (let t = 0; t < n; t += 3) {
+    const a = idx[t], b = idx[t + 1], e = idx[t + 2], ax = pos[3 * a], az = pos[3 * a + 2], bx = pos[3 * b], bz = pos[3 * b + 2], ex = pos[3 * e], ez = pos[3 * e + 2];
+    const x0 = Math.min(ax, bx, ex), x1 = Math.max(ax, bx, ex), z0 = Math.min(az, bz, ez), z1 = Math.max(az, bz, ez), L = Math.max(x1 - x0, z1 - z0);
+    const i0 = Math.max(0, Math.floor((x0 - X0) / D)), i1 = Math.min(NX - 1, Math.floor((x1 - X0) / D)), j0 = Math.max(0, Math.floor((z0 - Z0) / D)), j1 = Math.min(NZ - 1, Math.floor((z1 - Z0) / D));
+    const la = pos[3 * a + 1] - lifted(TR, ax, az), dip = road[4 * a + 2] === 8 ? 0.008 : la - 0.008;
+    let f = 0; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) f = Math.max(f, F[j * NX + i]);
+    // (a line of length L over a fold is off by at most a quarter of L times the change of slope; it can meet a few of them)
+    if (f * k * L / (4 * D) * (1 + i1 - i0 + j1 - j0) * 1.5 < Math.min(dip, 0.02)) { out.push(a, b, e); continue; }
+    const det = (bx - ax) * (ez - az) - (ex - ax) * (bz - az); if (Math.abs(det) < 4e-3) { out.push(a, b, e); continue; }
+    const P = []; drape(TR, ax, az, bx, bz, ex, ez, (q) => P.push(q), dip / k, 0.06 / k);
+    if (P.length < 2) { out.push(a, b, e); continue; }
+    cut++;
+    const lb = pos[3 * b + 1] - lifted(TR, bx, bz), le = pos[3 * e + 1] - lifted(TR, ex, ez);
+    for (const q of P) {
+      const base = pos.length / 3;
+      for (let i = 0; i < q.length; i += 2) {
+        const x = q[i], z = q[i + 1], v = ((x - ax) * (ez - az) - (ex - ax) * (z - az)) / det, w = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / det, u = 1 - v - w;
+        pos.push(x, la * u + lb * v + le * w + lifted(TR, x, z), z);
+        for (const [A, S] of [[road, 4], [lane, 3], [kerb, 2]]) for (let s = 0; s < S; s++) A.push(A[S * a + s] * u + A[S * b + s] * v + A[S * e + s] * w);
+      }
+      for (let i = 4; i < q.length; i += 2) out.push(base, base + i / 2 - 1, base + i / 2);
+    }
+  }
+  if (!cut) return;
+  // leave out the corners no triangle has any more
+  const m = pos.length / 3, to = new Int32Array(m).fill(-1); let w = 0;
+  for (let i = 0; i < out.length; i++) to[out[i]] = 0;
+  for (let i = 0; i < m; i++) if (!to[i]) { to[i] = w; for (const [A, S] of [[pos, 3], [road, 4], [lane, 3], [kerb, 2]]) for (let s = 0; s < S; s++) A[S * w + s] = A[S * i + s]; w++; }
+  pos.length = 3 * w; road.length = 4 * w; lane.length = 3 * w; kerb.length = 2 * w;
+  for (let i = 0; i < out.length; i++) out[i] = to[out[i]];
+  c.idx = out;
+}
+// how far the drawn land stands over the height the picture is warped by
+const lifted = (TR, x, z) => Math.max(0, gridH(TR, x, z) - TR.height(x, z)) * (TR.k || 1);
+// per cell of the land grid: the sharpest fold in it or on its edges, in metres of height over one cell
+function foldsOf(TR) {
+  if (TR.folds) return TR.folds;
+  const H = TR.h, X = TR.nx, Z = TR.nz, F = TR.folds = new Float32Array(X * Z), h = (i, j) => H[(j < 0 ? 0 : j >= Z ? Z - 1 : j) * X + (i < 0 ? 0 : i >= X ? X - 1 : i)];
+  for (let j = 0; j < Z; j++) for (let i = 0; i < X; i++) {
+    const a = h(i, j), b = h(i + 1, j), c = h(i, j + 1), d = h(i + 1, j + 1);
+    F[j * X + i] = Math.max(Math.abs(a + d - b - c) * 1.42, Math.abs(h(i - 1, j) + b - 2 * a), Math.abs(a + h(i + 2, j) - 2 * b), Math.abs(h(i - 1, j + 1) + d - 2 * c), Math.abs(c + h(i + 2, j + 1) - 2 * d),
+      Math.abs(h(i, j - 1) + c - 2 * a), Math.abs(a + h(i, j + 2) - 2 * c), Math.abs(h(i + 1, j - 1) + d - 2 * b), Math.abs(b + h(i + 1, j + 2) - 2 * d));
+  }
+  return F;
+}
+
 // The fine ground grid's own surface at (x, z): vertices on elevation texel centres, each cell split along the diagonal
 // from (x0, z1) to (x1, z0) as PlaneGeometry does. Inside a cell it can sit above the bilinear height that a ribbon
 // vertex gets, by up to a quarter of the cell's twist (several cm on a crowned street).
+// (Asked some half a million times while the ground is laid. The same as TR.height() at each of the cell's corners, to the
+// last bit: what that works out for a column and for a row is kept, which leaves the blending of four heights.)
 export function gridH(TR, x, z) {
   const D = TR.dx, fx = (x - TR.x0) / D - 0.5, fz = (z - TR.z0) / D - 0.5, ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz;
-  const c = (i, j) => TR.height(TR.x0 + (i + 0.5) * D, TR.z0 + (j + 0.5) * D);
-  const h00 = c(ix, iz), h10 = c(ix + 1, iz), h01 = c(ix, iz + 1), h11 = c(ix + 1, iz + 1);
-  return u + v <= 1 ? h00 + (h10 - h00) * u + (h01 - h00) * v : h11 + (h01 - h11) * (1 - u) + (h10 - h11) * (1 - v);
+  const G = TR.axes || (TR.axes = { c: gridAxis(TR.x0, D, TR.nx), r: gridAxis(TR.z0, D, TR.nz) }), i = gridAt(ix, TR.nx), j = gridAt(iz, TR.nz);
+  const h10 = corner(TR, G, i + 1, j), h01 = corner(TR, G, i, j + 1);
+  if (u + v <= 1) { const h00 = corner(TR, G, i, j); return h00 + (h10 - h00) * u + (h01 - h00) * v; }
+  const h11 = corner(TR, G, i + 1, j + 1); return h11 + (h01 - h11) * (1 - u) + (h10 - h11) * (1 - v);
+}
+// per grid line -2 .. n + 2 (further out the height stays the same): the texel it lies in, and how far along
+const gridAt = (i, n) => (i < -2 ? 0 : i > n ? n + 2 : i + 2);
+function gridAxis(o, D, n) {
+  const at = new Int32Array(n + 5), t = new Float64Array(n + 5);
+  for (let k = -2; k <= n + 2; k++) { let f = (o + (k + 0.5) * D - o) / D - 0.5; f = Math.min(Math.max(f, 0), n - 1.001); at[k + 2] = f | 0; t[k + 2] = f - (f | 0); }
+  return { at, t };
+}
+function corner(TR, G, c, r) {
+  const h = TR.h, w = TR.nx, k = G.r.at[r] * w + G.c.at[c], tx = G.c.t[c], a = h[k] + (h[k + 1] - h[k]) * tx, b = h[k + w] + (h[k + w + 1] - h[k + w]) * tx;
+  return a + (b - a) * G.r.t[r];
 }
 
 // Wide ribbons on terrain also get a row every half grid cell along their length: the ground grid folds between its
 // samples, and a long straight span would otherwise dip under a fold mid-way and show lawn through the asphalt.
 function rowsFor(TR, pts, hw, cols, lift) {
-  // how far the grid rises above a straight span between two rows (sampled along each column line every ~1.5 m)
+  // does the grid rise too far above a straight span between two rows? (sampled along each column line every ~1.5 m)
+  const far = lift * 0.8, K = TR.k || 1;
   const over = (ax, az, bx, bz, nx, nz) => {
     let worst = 0;
     const L = Math.hypot(bx - ax, bz - az), m = Math.max(2, Math.ceil(L / 1.5));
@@ -1394,15 +1502,16 @@ function rowsFor(TR, pts, hw, cols, lift) {
       for (let s = 1; s < m; s++) {
         const f = s / m, x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f;
         worst = Math.max(worst, gridH(TR, x, z) - (h0 + (h1 - h0) * f));
+        if (worst * K >= far) return true;
       }
     }
-    return worst * (TR.k || 1);
+    return !(worst * K < far);
   };
   const fine = [pts[0]];
   const split = (ax, az, bx, bz, d) => {
     const L = Math.hypot(bx - ax, bz - az); if (d > 5 || L < 1.5) return;
     const nx = -(bz - az) / L, nz = (bx - ax) / L;
-    if (over(ax, az, bx, bz, nx, nz) < lift * 0.8) return;
+    if (!over(ax, az, bx, bz, nx, nz)) return;
     const mx = (ax + bx) / 2, mz = (az + bz) / 2;
     split(ax, az, mx, mz, d + 1); fine.push([mx, mz]); split(mx, mz, bx, bz, d + 1);
   };
@@ -1502,7 +1611,7 @@ function brickLane(c, pts, s0, hw, side, TR) {
 }
 
 function roadMaterial() {
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const mat = lieFlat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide }));
   fogify(mat, (shader) => {
     shader.uniforms.uNoise = U.uNoise; texUniforms(shader);
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aRoad; attribute vec3 aLane; attribute vec2 aKerb; varying vec4 vRoad; varying vec3 vLane; varying vec2 vKerb; varying vec3 vRW;')
@@ -1559,8 +1668,8 @@ function roadMaterial() {
           // a lot's stall row: a white line every 2.7 m across its depth (ends 0.25 m short); the lot shows between
           float wear = 0.82 + 0.18 * nz(vRW.xz * 3.1);
           float paint = clamp(lcov((fract(along / 2.7 + 0.5) - 0.5) * 2.7, 0.05) * step(0.25, edge), 0.0, 1.0);
-          if (paint < 0.01) discard;
-          c = mix(vec3(0.4, 0.385, 0.35), vec3(0.74, 0.74, 0.72) * wear, paint * 0.9);
+          if (paint < (sf == 0 ? 0.01 : 0.06)) discard;
+          c = mix(sf == 0 ? vec3(0.4, 0.385, 0.35) : vec3(0.1), vec3(0.74, 0.74, 0.72) * wear, paint * 0.9);
           rr = 0.8;
         } else if (k == 15) {
           c = CONC * (0.92 + 0.15 * fbm3(vRW.xz * 1.5)) * (1.0 - 0.45 * cut(along, 3.0));   // the rim of an asphalt lot or drive

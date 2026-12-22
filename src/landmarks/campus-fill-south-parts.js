@@ -29,6 +29,8 @@ export function makeParts(kit, H) {
     const P = (p, k) => [p[0] + s[0] * k + o[0], p[1] + s[1] * k + o[1], p[2] + s[2] * k + o[2]];
     H.quad(M, c, P(a, -1), P(b, -1), P(b, 1), P(a, 1), n);
   }
+  // a glazing bar on a pane one sees through: a strip on its outside and one on its inside
+  const bar = (M, c, a, b, w, n) => { strip(M, c, a, b, w, n, 0.012); strip(M, c, a, b, w, [-n[0], -n[1], -n[2]], 0.012); };   // (close together, or one shows beside the other)
   // a flat disc (oculus glass / plaque) on frame F
   function disc(M, c, F, u, y, r, dep, seg = 10) {
     for (let i = 0; i < seg; i++) {
@@ -109,15 +111,15 @@ export function makeParts(kit, H) {
     const nb = Math.max(2, Math.round(L / (o.bay || 2.0)));
     for (let k = 1; k < nb; k++) {
       const s = L * k / nb;
-      strip(MT, fr, P(s, 0, knee), P(s, 0, eave), 0.07, nA); strip(MT, fr, P(s, W, knee), P(s, W, eave), 0.07, nB);
-      strip(MT, fr, P(s, 0, eave), P(s, vm, yt), 0.07, rnA); strip(MT, fr, P(s, W, eave), P(s, vm, yt), 0.07, rnB);
+      bar(MT, fr, P(s, 0, knee), P(s, 0, eave), 0.07, nA); bar(MT, fr, P(s, W, knee), P(s, W, eave), 0.07, nB);
+      bar(MT, fr, P(s, 0, eave), P(s, vm, yt), 0.07, rnA); bar(MT, fr, P(s, W, eave), P(s, vm, yt), 0.07, rnB);
     }
     const ym = knee + (eave - knee) * 0.55;
-    strip(MT, fr, P(0, 0, ym), P(L, 0, ym), 0.06, nA); strip(MT, fr, P(0, W, ym), P(L, W, ym), 0.06, nB);
+    bar(MT, fr, P(0, 0, ym), P(L, 0, ym), 0.06, nA); bar(MT, fr, P(0, W, ym), P(L, W, ym), 0.06, nB);
     const ne = Math.max(2, Math.round(W / 1.4));
     for (const [s, n] of [[0, sA], [L, sB]]) for (let k = 1; k < ne; k++) {
       const v = W * k / ne, yv = eave + rise * (1 - Math.abs(v - vm) / vm);
-      strip(MT, fr, P(s, v, knee), P(s, v, yv), 0.07, n);
+      bar(MT, fr, P(s, v, knee), P(s, v, yv), 0.07, n);
     }
     // eaves, ridge, corner posts
     for (const v of [0, W]) H.beam(MT, fr, P(-0.05, v, eave), P(L + 0.05, v, eave), 0.16, 0.16);
@@ -417,7 +419,7 @@ export function makeParts(kit, H) {
     H.fbx(MT, o.col || '#13294b', F, u - w / 2, u + w / 2, y0, y0 + h, dep - 0.06, dep + 0.06);
     H.fbx(MT, o.band || '#e84a27', F, u - w / 2, u + w / 2, y0 + h - 0.12, y0 + h, dep - 0.07, dep + 0.07);
     lines.forEach((t, i) => text(MT, '#f2f2ee', F, t, u, y0 + h - 0.32 - (i + 1) * ch * 1.55 + ch * 0.5, ch, dep - 0.06, 0.02));
-    const p = F.P(u, 0, dep); kit.collideBox(p[0], p[2], Math.abs(F.d[0]) > 0.5 ? w : 0.3, Math.abs(F.d[0]) > 0.5 ? 0.3 : w, 0, y0 + h);
+    const p = F.P(u, 0, dep); kit.collideBox(p[0], p[2], Math.abs(F.d[0]) > 0.5 ? w : 0.3, Math.abs(F.d[0]) > 0.5 ? 0.3 : w, 0, y0 + h); kit.signLight(p[0], p[2], F.n[0], F.n[2]);
   }
 
   // ---------------------------------------------------------------- finishing: the greenhouse glass mesh

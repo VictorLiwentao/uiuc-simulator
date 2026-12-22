@@ -115,6 +115,7 @@ const CSS = `
   border: 1px solid rgba(244,234,216,.3); background: rgba(12,22,40,.6); color: #f4ead8; min-height: 32px; }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
   #fun-pts { top: calc(14px + var(--sat)); right: calc(118px + var(--sar)); font-size: calc(15px * var(--s)); padding: 5px 11px 5px 7px; }
+  @media (max-width: 340px) { #fun-pts { right: calc(70px + var(--sar)); } }
   #fun-dlg { bottom: calc(12px + var(--sab)); padding: 20px 18px 14px; }
   #fun-dlg .tx { font-size: calc(16.5px * var(--s)); }
   #fun-dlg .hint { display: none; }

@@ -149,7 +149,7 @@ export function build(kit) {
         wallAt(fr, g0, g1, -0.4, B1b, DG, hs, R.deep);
         for (const h of hs) frames(fr, h, DG, { mull: true, tr: 2.35 });
         Cn.col = C.lamp;
-        for (let i = 1; i < 3; i++) { const u = g0 + i * (ow + gap) - gap / 2; fbx(Cn, fr, u - 0.15, u + 0.15, 3.5, 3.8, DG - 0.24, DG); }
+        for (let i = 1; i < 3; i++) { const u = g0 + i * (ow + gap) - gap / 2; fbx(Cn, fr, u - 0.15, u + 0.15, 3.5, 3.8, DG - 0.24, DG); kit.lamp(...fr.P(u, 3.65, DG - 0.2), 0.3, 22); }
       } else {
         // brick plinth with a tall slot window and a concrete sill
         const uc = (u0 + u1) / 2, h = { u0: uc - 0.6, u1: uc + 0.6, y0: 0.6, y1: 3.5, D: 0.45 };

@@ -359,6 +359,8 @@ export function build(kit) {
     { const F = frame(-21.5, -55.7, 0, -1); col(Pc, C.panelD); fq(Pc, F, 1.6, 1.64, 0, RF0, -0.03); fq(Pc, F, 0, 3.4, 4.5, 4.54, -0.03); }
     // walk under the colonnade, a stone bench at the entrance, planting beds with grasses along the street
     col(Pc, C.conc); slab(Pc, DX0, DX1, DZN + 0.3, DG);
+    // (the walk under the colonnade and the recess at the doors are open; the outline has them solid)
+    kit.reshapeFootprint('w899305029', (r) => { const i = r.findIndex(([x, z]) => x < 450 && z < -330); return i < 0 ? r : [...r.slice(0, i + 1), ...[[-9, -55.9], [-9, DG], [11.6, DG], [11.6, -45.8], [18.6, -45.8], [18.6, DG], [DX1, DG]].map(([x, z]) => W(x, z)), ...r.slice(i + 2)]; });
     col(Pc, C.seat); bx(Pc, 12.0, 15.6, 0, 0.46, -58.3, -57.6); colBox(12, 15.6, -58.3, -57.6, 0.46);
     col(Pc, C.step); for (let i = 0; i < 2; i++) bx(Pc, 15.9, 18.9, -0.2, 0.17 - i * 0.12, -57.0 - i * 0.6, -56.4 - i * 0.6);
     for (const [x0, x1] of [[-21, 10.5], [20.5, 34.5]]) for (let x = x0 + 0.7; x < x1; x += 1.45) {

@@ -353,9 +353,9 @@ export function* build(kit) {
           const ends = alongX ? [[x0, -1], [x1, 1]] : [[z0, -1], [z1, 1]];
           for (const [p, s] of ends) {
             const mx = alongX ? p + s * 0.6 : (x0 + x1) / 2, mz = alongX ? (z0 + z1) / 2 : p + s * 0.6;
-            if (pip(mx, mz, ring)) continue;
             const Fr = H.rectFrames(x0, x1, z0, z1)[alongX ? (s < 0 ? 'W' : 'E') : (s < 0 ? 'N' : 'S')], F = Fr[0], L = Fr[1];
             H.tri(timber ? TR : WM, timber ? stucco : brick, F.P(0, top, 0), F.P(L, top, 0), F.P(L / 2, yt, 0), F.n);
+            if (pip(mx, mz, ring)) continue;   // (against the rest of the house: a plain end, which shows over a lower part)
             if (timber) P.timberGable(F, 0, L, top, yt, -0.03);
             else if (L > 6) { const ww = 1.0, y0 = top + 0.5, y1 = Math.min(top + (yt - top) * 0.55, y0 + 1.5); H.fq(TR, o.attic || trim, F, L / 2 - ww - 0.15, L / 2 + ww + 0.15, y0 - 0.15, y1 + 0.15, -0.03); H.fq(GL, C.glass, F, L / 2 - ww, L / 2 + ww, y0, y1, -0.045); H.sash(MT, C.white, F, { u0: L / 2 - ww, u1: L / 2 + ww, y0, y1 }, -0.05, 0.06, [L / 2], [(y0 + y1) / 2], 0.05); }
             if (i === 0 && !timber && o.endChim !== 0) P.chimney(F.P(L / 2, 0, 0.7)[0], F.P(L / 2, 0, 0.7)[2], top - 0.4, yt + 1.0, 1.6, 0.9, brick);
@@ -462,7 +462,7 @@ export function* build(kit) {
     for (const s of [-1, 1]) H.fbx(M, st, F, s < 0 ? u - w / 2 : u + w / 2 - 0.4, s < 0 ? u - w / 2 + 0.4 : u + w / 2, 0, e, -d, 0);
     const a = F.P(u - w / 2 - 0.25, e - 0.2, -d - 0.2), b = F.P(u, yt + 0.1, -d - 0.2), c = F.P(u + w / 2 + 0.25, e - 0.2, -d - 0.2);
     const a2 = F.P(u - w / 2 - 0.25, e - 0.2, 0.2), b2 = F.P(u, yt + 0.1, 0.2), c2 = F.P(u + w / 2 + 0.25, e - 0.2, 0.2);
-    H.quad(RF, o.roof, a, b, b2, a2, [-F.d[0], 1, -F.d[2]]); H.quad(RF, o.roof, b, c, c2, b2, [F.d[0], 1, F.d[2]]);
+    H.sheet(RF, o.roof, a, b, b2, a2, [-F.d[0], 1, -F.d[2]], 0.04, C.whiteS); H.sheet(RF, o.roof, b, c, c2, b2, [F.d[0], 1, F.d[2]], 0.04, C.whiteS);
     H.fbx(TR, C.conc, F, u - w / 2 - 0.3, u + w / 2 + 0.3, 0, 0.16, -d - 0.8, 0);
     H.fbx(GW, '#ffe2a8', F, u - 0.15, u + 0.15, e - 1.3, e - 0.95, -d + 0.3, -d + 0.6);
     for (const s of [-1, 1]) { const p = F.P(u + s * (w / 2 - 0.2), 0, -d / 2); P.cBox(p[0], p[2], Math.abs(F.d[0]) > 0.5 ? 0.45 : d, Math.abs(F.d[0]) > 0.5 ? d : 0.45, e); }
@@ -544,7 +544,7 @@ export function* build(kit) {
       const y0w = o.pil ? g0 : 0;
       if (o.pil) {
         // the open ground floor: a shadowed core set back, a concrete slab edge, square columns along every wall
-        H.ext(TR, '#3d3f41', kit.offset(ring, -3.2), 0, g0, holes);
+        for (const q of kit.inset(ring, 3.2)) H.ext(TR, '#3d3f41', q, 0, g0, holes.filter(h => kit.inside(q, ...h[0])));
         H.ext(TR, '#bdb8ae', ring, g0 - 0.45, g0, holes);
         H.ext(MT, '#56585a', kit.offset(ring, -0.3), g0 - 0.47, g0 - 0.45);
         for (const e of H.ringFrames(ring)) { const { F, L } = e, n = Math.max(1, Math.round(L / 6.5)); for (let k = 0; k <= n; k++) { const u = Math.min(L - 0.3, Math.max(0.3, L * k / n)); H.fbx(TR, '#b3aea4', F, u - 0.25, u + 0.25, 0, g0 - 0.45, 0, 0.5); const c = F.P(u, 0, 0.25); P.cCirc(c[0], c[2], 0.35, g0); } }
@@ -595,7 +595,7 @@ export function* build(kit) {
           if (o.balc === 'frame') for (const s of [-1, 1]) H.fbx(TR, '#e6e6e2', F, du + s * w / 2 - 0.15, du + s * w / 2 + 0.15, g0 - 0.2, top - 0.5, -1.65, -1.35);
           if (o.vault) { // a white barrel roof over the stack
             const r = w / 2 + 1.2, yv = top + 0.3, n = 8;
-            for (let i = 0; i < n; i++) { const a0 = Math.PI * i / n, a1 = Math.PI * (i + 1) / n; H.quad(TR, '#efefea', F.P(du - Math.cos(a0) * r, yv + Math.sin(a0) * r * 0.7, -1.8), F.P(du - Math.cos(a1) * r, yv + Math.sin(a1) * r * 0.7, -1.8), F.P(du - Math.cos(a1) * r, yv + Math.sin(a1) * r * 0.7, 6), F.P(du - Math.cos(a0) * r, yv + Math.sin(a0) * r * 0.7, 6), [F.n[0] * 0 - Math.cos((a0 + a1) / 2) * F.d[0], Math.sin((a0 + a1) / 2), -Math.cos((a0 + a1) / 2) * F.d[2]]); }
+            for (let i = 0; i < n; i++) { const a0 = Math.PI * i / n, a1 = Math.PI * (i + 1) / n; H.sheet(TR, '#efefea', F.P(du - Math.cos(a0) * r, yv + Math.sin(a0) * r * 0.7, -1.8), F.P(du - Math.cos(a1) * r, yv + Math.sin(a1) * r * 0.7, -1.8), F.P(du - Math.cos(a1) * r, yv + Math.sin(a1) * r * 0.7, 6), F.P(du - Math.cos(a0) * r, yv + Math.sin(a0) * r * 0.7, 6), [F.n[0] * 0 - Math.cos((a0 + a1) / 2) * F.d[0], Math.sin((a0 + a1) / 2), -Math.cos((a0 + a1) / 2) * F.d[2]]); }
             const sh = []; for (let i = 0; i <= n; i++) { const a = Math.PI * i / n; sh.push([du - Math.cos(a) * r, yv + Math.sin(a) * r * 0.7]); }
             P.swall(TR, '#d9d9d4', F, sh, [], -1.79);
           }
@@ -632,8 +632,9 @@ export function* build(kit) {
         H.hq(TR, C.conc, F, u0 - 1, u0 + w + 1, 0.04, -2.5, 0, 1);
       } else if (fe) {
         const F = fe.F;
-        H.fq(GL, C.glassT, F, du - 2.6, du + 2.6, 0.05, Math.min(3.5, g0 - 0.5), -0.1);
-        for (const u of [du - 2.6, du - 1.3, du, du + 1.3, du + 2.6]) H.fbx(MT, '#2a2e31', F, u - 0.05, u + 0.05, 0.05, Math.min(3.5, g0 - 0.5), -0.16, -0.08);
+        const ga = Math.max(0.15, du - 2.6), gb = Math.min(fe.L - 0.15, du + 2.6);   // (not past the corner of a narrow front)
+        H.fq(GL, C.glassT, F, ga, gb, 0.05, Math.min(3.5, g0 - 0.5), -0.1);
+        for (const u of [ga, (ga + du) / 2, du, (du + gb) / 2, gb]) H.fbx(MT, '#2a2e31', F, u - 0.05, u + 0.05, 0.05, Math.min(3.5, g0 - 0.5), -0.16, -0.08);
         const yc = Math.min(3.6, g0 - 0.4);
         H.slab(MT, o.sixties ? '#e8e6df' : (o.accent || '#30363a'), F, du - 3.4, du + 3.4, yc, yc + 0.3, -2.4, 0);
         H.fbx(GW, '#fff2d8', F, du - 2.2, du + 2.2, yc - 0.05, yc, -2.2, -0.3);
@@ -721,7 +722,7 @@ export function* build(kit) {
       for (const [ua, ub] of [[0, gu - 1.0], [gu + 1.0, L]]) { H.fbx(TR, wht, F, ua, ub, 0, 1.05, 0, 0.35); H.fbx(TR, '#d6d1c6', F, ua - 0.03, ub + 0.03, 1.05, 1.15, -0.04, 0.39); }
       for (let u = 0.2; u <= L - 0.1; u += (L - 0.4) / Math.round((L - 0.4) / 2.6)) { H.fbx(MT, wood, F, u - 0.12, u + 0.12, 0, 3.0, 0.05, 0.3); for (let yy = 1.3; yy < 2.9; yy += 0.4) if (u + 2.4 < L) H.fq(MT, '#1e1a17', F, u + 0.15, u + 2.4, yy, yy + 0.04, 0.18); }
       H.fbx(MT, wood, F, 0, L, 2.9, 3.25, 0, 0.35);
-      H.quad(RF, shg, F.P(-0.2, 3.2, -0.3), F.P(L + 0.2, 3.2, -0.3), F.P(L + 0.2, 3.9, 6.6), F.P(-0.2, 3.9, 6.6), [F.n[0], 6, F.n[2]]);
+      H.sheet(RF, shg, F.P(-0.2, 3.2, -0.3), F.P(L + 0.2, 3.2, -0.3), F.P(L + 0.2, 3.9, 6.6), F.P(-0.2, 3.9, 6.6), [F.n[0], 6, F.n[2]]);
       for (let u = 3; u < L - 1; u += 4) H.fbx(GW, '#ffd9a0', F, u - 0.1, u + 0.1, 2.8, 2.9, 1.5, 1.7);
       // the gate at the door, the name board over it, a hanging pub sign
       H.fbx(MT, wood, F, gu - 1.6, gu + 1.6, 3.25, 3.95, -0.1, 0.1);
@@ -798,7 +799,7 @@ export function* build(kit) {
           for (let k = 0; k < 5; k++) { const a = u0 + (u1 - u0) * k / 5, b = u0 + (u1 - u0) * (k + 1) / 5; H.fq(TR, cols[k], F, a, b, 3.0, top - 0.1, -0.05); H.tri(TR, cols[(k + 2) % 5], F.P(a, 3.0, -0.06), F.P(b, 3.0, -0.06), F.P(k % 2 ? a : b, top - 0.1, -0.06), F.n); }
           H.fq(MT, '#2b2f31', F, u0, u1, 0, 3.0, -0.05); H.fq(GL, C.glassT, F, u0 + 0.15, u1 - 0.15, 0.45, 2.85, -0.07);
           for (const uu of [u0 + 0.15, u - 0.6, u + 0.6, u1 - 0.15]) H.fbx(MT, '#2b2f31', F, uu - 0.04, uu + 0.04, 0.4, 2.85, -0.14, -0.06);
-          const a = F.P(u0, 2.95, -1.3), b = F.P(u1, 2.95, -1.3), c2 = F.P(u1, 3.45, -0.06), d = F.P(u0, 3.45, -0.06); H.quad(MT, '#2a2d33', a, b, c2, d, [F.n[0], 1, F.n[2]]);
+          const a = F.P(u0, 2.95, -1.3), b = F.P(u1, 2.95, -1.3), c2 = F.P(u1, 3.45, -0.06), d = F.P(u0, 3.45, -0.06); H.sheet(MT, '#2a2d33', a, b, c2, d, [F.n[0], 1, F.n[2]]);
           H.slab(MT, '#f2f2ee', F, u - 2.4, u + 2.4, 3.55, 4.2, -0.2, 0); P.text(MT, '#2f4a6e', F, sd.name.replace(/^YUMMY FUTURE.*/, 'YUMMY FUTURE'), u, 3.68, 0.36, -0.22, 0.03);
           H.fbx(GW, '#fff0d4', F, u0 + 0.2, u1 - 0.2, 2.9, 2.95, -1.2, -0.1);
         }
@@ -1071,7 +1072,7 @@ export function* build(kit) {
         H.door(F, ue, -d + 0.46, { w: 2.2, h: 2.2, y0: 0.68, wood: true, frame: '#4a2f1f', door: '#5a3a26', pullC: '#2c2a28' });
         P.gwall(BR, NAVE, F, ue - w / 2, ue + w / 2, ey, et, [lancet(F, ue, 1.0, ey + 0.4, ey + 1.6, TR, C.lime)], -d - 0.01);
         const a = F.P(ue - w / 2 - 0.3, ey - 0.3, -d - 0.3), b = F.P(ue, et + 0.15, -d - 0.3), c = F.P(ue + w / 2 + 0.3, ey - 0.3, -d - 0.3), a2 = F.P(ue - w / 2 - 0.3, ey - 0.3, 1), b2 = F.P(ue, et + 0.15, 1.2), c2 = F.P(ue + w / 2 + 0.3, ey - 0.3, 1);
-        H.quad(RF, '#5a5f63', a, b, b2, a2, [-F.d[0], 1, -F.d[2]]); H.quad(RF, '#5a5f63', b, c, c2, b2, [F.d[0], 1, F.d[2]]);
+        H.sheet(RF, '#5a5f63', a, b, b2, a2, [-F.d[0], 1, -F.d[2]]); H.sheet(RF, '#5a5f63', b, c, c2, b2, [F.d[0], 1, F.d[2]]);
         H.beam(TR, C.lime, F.P(ue - w / 2 - 0.15, ey, -d - 0.12), F.P(ue, et + 0.2, -d - 0.12), 0.4, 0.3, F.n); H.beam(TR, C.lime, F.P(ue + w / 2 + 0.15, ey, -d - 0.12), F.P(ue, et + 0.2, -d - 0.12), 0.4, 0.3, F.n);
         for (let k = 0; k < 4; k++) H.fbx(TR, C.conc, F, ue - 2.2 - k * 0.3, ue + 2.2 + k * 0.3, 0, 0.17 * (4 - k), -d - 0.4 - k * 0.4, -d);
         H.fbx(GW, '#ffe2a8', F, ue - 0.15, ue + 0.15, 3.0, 3.35, -d - 0.12, -d);
@@ -1162,8 +1163,8 @@ export function* build(kit) {
       H.fbx(TR, '#f2f0ea', Ff, -0.3, Lf + 0.3, eave, eave + 0.9, -d - 0.3, 0);
       const a = Ff.P(-0.4, eave + 0.9, -d - 0.35), b = Ff.P(Lf / 2, yt + 0.1, -d - 0.35), c = Ff.P(Lf + 0.4, eave + 0.9, -d - 0.35);
       H.tri(TR, '#f2f0ea', a, c, b, Ff.n);
-      H.quad(RF, '#55595c', Ff.P(-0.5, eave + 0.85, -d - 0.45), Ff.P(Lf / 2, yt + 0.2, -d - 0.45), Ff.P(Lf / 2, yt + 0.2, 0.5), Ff.P(-0.5, eave + 0.85, 0.5), [-Ff.d[0], 1 / pitch, -Ff.d[2]]);
-      H.quad(RF, '#55595c', Ff.P(Lf / 2, yt + 0.2, -d - 0.45), Ff.P(Lf + 0.5, eave + 0.85, -d - 0.45), Ff.P(Lf + 0.5, eave + 0.85, 0.5), Ff.P(Lf / 2, yt + 0.2, 0.5), [Ff.d[0], 1 / pitch, Ff.d[2]]);
+      H.sheet(RF, '#55595c', Ff.P(-0.5, eave + 0.85, -d - 0.45), Ff.P(Lf / 2, yt + 0.2, -d - 0.45), Ff.P(Lf / 2, yt + 0.2, 0.5), Ff.P(-0.5, eave + 0.85, 0.5), [-Ff.d[0], 1 / pitch, -Ff.d[2]]);
+      H.sheet(RF, '#55595c', Ff.P(Lf / 2, yt + 0.2, -d - 0.45), Ff.P(Lf + 0.5, eave + 0.85, -d - 0.45), Ff.P(Lf + 0.5, eave + 0.85, 0.5), Ff.P(Lf / 2, yt + 0.2, 0.5), [Ff.d[0], 1 / pitch, Ff.d[2]]);
       P.text(MT, '#3a3a3a', Ff, 'UNIVERSITY BAPTIST CHURCH', Lf / 2, eave + 0.22, 0.42, -d - 0.32, 0.03);
       // the steps up the plinth, black railings
       for (let k = 0; k < 7; k++) H.fbx(TR, '#d4cdbf', Ff, Lf / 2 - 3.0, Lf / 2 + 3.0, 0, plinth - k * 0.17, -d - 0.6 - k * 0.32, -d - 0.6);
@@ -1185,8 +1186,8 @@ export function* build(kit) {
       // the A-frame sanctuary: a steep roof nearly to the ground, its glazed gable to Chalmers
       const xL = x0 - 0.3, xR = x1 + 0.3, ye = 0.7, yt = ye + (hw + 0.3) * 2.3, zf = z1 + 1.0;
       H.bx(TR, buff, xL, xR, 0, ye, z0, z1);
-      H.quad(RF, '#7a6a55', [xL - 0.3, ye - 0.3 * 2.3, zf + 0.3], [xL - 0.3, ye - 0.3 * 2.3, z0], [xm, yt, z0], [xm, yt, zf + 0.3], [-1, 0.45, 0]);
-      H.quad(RF, '#7a6a55', [xR + 0.3, ye - 0.3 * 2.3, z0], [xR + 0.3, ye - 0.3 * 2.3, zf + 0.3], [xm, yt, zf + 0.3], [xm, yt, z0], [1, 0.45, 0]);
+      H.sheet(RF, '#7a6a55', [xL - 0.3, ye - 0.3 * 2.3, zf + 0.3], [xL - 0.3, ye - 0.3 * 2.3, z0], [xm, yt, z0], [xm, yt, zf + 0.3], [-1, 0.45, 0]);
+      H.sheet(RF, '#7a6a55', [xR + 0.3, ye - 0.3 * 2.3, z0], [xR + 0.3, ye - 0.3 * 2.3, zf + 0.3], [xm, yt, zf + 0.3], [xm, yt, z0], [1, 0.45, 0]);
       H.quad(TR, '#cbbfa6', [xL, ye, z0], [xL, ye, zf], [xm, yt - 0.3, zf], [xm, yt - 0.3, z0], [1, -0.45, 0]);
       H.quad(TR, '#cbbfa6', [xR, ye, zf], [xR, ye, z0], [xm, yt - 0.3, z0], [xm, yt - 0.3, zf], [-1, -0.45, 0]);
       const Fs = H.frame(xL, zf, 0, 1), W2 = xR - xL;
@@ -1258,7 +1259,7 @@ export function* build(kit) {
       P.gwall(BR, lime, Ff, pu - pw / 2, pu + pw / 2, pe, pt, [], -pd - 0.01);
       H.beam(TR, limeL, Ff.P(pu - pw / 2 - 0.15, pe, -pd - 0.15), Ff.P(pu, pt + 0.2, -pd - 0.15), 0.45, 0.35, Ff.n); H.beam(TR, limeL, Ff.P(pu + pw / 2 + 0.15, pe, -pd - 0.15), Ff.P(pu, pt + 0.2, -pd - 0.15), 0.45, 0.35, Ff.n);
       const a = Ff.P(pu - pw / 2 - 0.2, pe - 0.1, -pd - 0.2), b = Ff.P(pu, pt + 0.1, -pd - 0.2), c = Ff.P(pu + pw / 2 + 0.2, pe - 0.1, -pd - 0.2), a2 = Ff.P(pu - pw / 2 - 0.2, pe - 0.1, 0), b2 = Ff.P(pu, pt + 0.1, 0), c2 = Ff.P(pu + pw / 2 + 0.2, pe - 0.1, 0);
-      H.quad(RF, '#5d6266', a, b, b2, a2, [-Ff.d[0], 1, -Ff.d[2]]); H.quad(RF, '#5d6266', b, c, c2, b2, [Ff.d[0], 1, Ff.d[2]]);
+      H.sheet(RF, '#5d6266', a, b, b2, a2, [-Ff.d[0], 1, -Ff.d[2]]); H.sheet(RF, '#5d6266', b, c, c2, b2, [Ff.d[0], 1, Ff.d[2]]);
       { const p = Ff.P(pu, 0, -pd - 0.2); H.bx(TR, limeL, p[0] - 0.06, p[0] + 0.06, pt + 0.2, pt + 1.3, p[2] - 0.06, p[2] + 0.06); H.bx(TR, limeL, p[0] - 0.35, p[0] + 0.35, pt + 0.8, pt + 0.92, p[2] - 0.06, p[2] + 0.06); }
       H.fbx(GW, '#ffe2a8', Ff, pu + 1.2, pu + 1.45, 2.6, 3.1, -pd - 0.3, -pd);
       { const p = Ff.P(pu, 0, -pd / 2); P.cBox(p[0], p[2], Math.abs(Ff.d[0]) > 0.5 ? pw : pd, Math.abs(Ff.d[0]) > 0.5 ? pd : pw, pe); }

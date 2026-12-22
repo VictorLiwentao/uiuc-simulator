@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fogify } from '../env.js';
+import { TU, GLSL_TERRAIN } from '../terrain.js';
 import { Crowd } from '../crowd.js';
 import { outfitOf } from '../avatars.js';
 import { buildBike } from '../player.js';
@@ -12,12 +13,14 @@ import { rhythm } from '../rhythm.js';
 import { Network, WAYS } from './network.js';
 import { Walkers } from './walkers.js';
 
-function colored(g, hex, leg = 0) {
+// glow: what of a bus lights up after dark (agentMaterial): 1 the body (its lamps are painted on) 2 side windows
+// 3 windscreen 4 destination sign; 0 nothing
+function colored(g, hex, glow = 0) {
   g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv');
   const c = new THREE.Color(hex), n = g.attributes.position.count;
   const a = new Float32Array(n * 3), l = new Float32Array(n);
-  for (let i = 0; i < n; i++) { a.set([c.r, c.g, c.b], i * 3); l[i] = leg; }
-  g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setAttribute('aLeg', new THREE.BufferAttribute(l, 1));
+  for (let i = 0; i < n; i++) { a.set([c.r, c.g, c.b], i * 3); l[i] = glow; }
+  g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setAttribute('aGlow', new THREE.BufferAttribute(l, 1));
   return g;
 }
 // a street bike: the player's bike model in one vertex-coloured mesh (its paint white, so each bike takes its own colour);
@@ -93,14 +96,38 @@ function carMaterial() {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += pE;');
   });
 }
+// The light a car's or a bus's head lamps throw on the road ahead: two beams on the ground, added like the shop windows'
+// light (streetlife.js); one instanced draw for the whole of the traffic, and none by day.
+const POOLS = 48;
+function poolMesh() {
+  const g = new THREE.PlaneGeometry(9, 19, 1, 1).rotateX(-Math.PI / 2).translate(0, 0.09, 11.2);
+  const m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({
+    uniforms: { uNight: U.uNight, uFogP: U.uFogP, uCamPos: U.uCamPos, ...TU },
+    vertexShader: GLSL_TERRAIN + `varying vec2 vP; varying float vD; uniform vec3 uCamPos;
+      void main() { vP = position.xz; vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vD = distance(w.xyz, uCamPos); gl_Position = projectionMatrix * viewMatrix * terrainLift(w); }`,
+    fragmentShader: `uniform float uNight; uniform vec4 uFogP; varying vec2 vP; varying float vD;
+      void main() {
+        float z = max(vP.y - 1.9, 0.0), w = 0.42 + 0.17 * z, a = (abs(vP.x) - 0.62) / w, b = (abs(vP.x) + 0.62) / w;
+        float e = (exp(-a * a) + exp(-b * b)) * smoothstep(0.0, 2.2, z) * exp(-z * 0.17) * (1.0 - smoothstep(12.0, 18.0, z));
+        gl_FragColor = vec4(vec3(1.0, 0.92, 0.78) * e * 0.2 * smoothstep(0.3, 0.65, uNight) * exp(-uFogP.x * vD), 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    // (alpha marks the sky for the post pass and stays as it is)
+    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
+  }), POOLS);
+  m.frustumCulled = false; m.renderOrder = 2; m.count = 0; m.visible = false; m.name = 'traffic:headlight-pools';
+  return m;
+}
 const CAR_NEAR = 70;   // the full car nearer than this (metres), the light one past it
 function busGeo() {
   return mergeGeometries([
-    colored(new THREE.BoxGeometry(2.55, 2.6, 12).translate(0, 1.65, 0), '#f2f2ee'),
-    colored(new THREE.BoxGeometry(2.57, 0.9, 10.6).translate(0, 2.2, 0.3), '#1b2228'),
-    colored(new THREE.BoxGeometry(2.4, 1.3, 0.06).translate(0, 2.0, 6.01), '#1b2228'),
+    colored(new THREE.BoxGeometry(2.55, 2.6, 12).translate(0, 1.65, 0), '#f2f2ee', 1),
+    colored(new THREE.BoxGeometry(2.57, 0.9, 10.6).translate(0, 2.2, 0.3), '#1b2228', 2),
+    colored(new THREE.BoxGeometry(2.4, 1.3, 0.06).translate(0, 2.0, 6.01), '#1b2228', 3),
     colored(new THREE.BoxGeometry(2.58, 0.28, 12.02).translate(0, 1.15, 0), '#13294b'),
-    colored(new THREE.BoxGeometry(2.0, 0.3, 0.07).translate(0, 3.05, 6.02), '#ffb000'),
+    colored(new THREE.BoxGeometry(2.0, 0.3, 0.07).translate(0, 3.05, 6.02), '#ffb000', 4),
     ...[[-1.15, 3.8], [1.15, 3.8], [-1.15, -3.6], [1.15, -3.6]].map(([x, z]) => colored(new THREE.CylinderGeometry(0.5, 0.5, 0.3, 14).rotateZ(Math.PI / 2).translate(x, 0.5, z), '#141414')),
   ]);
 }
@@ -114,7 +141,7 @@ function umbrellaGeo() {
   const canopy = new THREE.ConeGeometry(0.58, 0.24, 8, 1, true).toNonIndexed();
   const n = canopy.attributes.position.count, col = new Float32Array(n * 3), leg = new Float32Array(n);
   for (let i = 0; i < n; i++) { const k = Math.floor(i / 3) % 2 ? 0.8 : 1; col.set([k, k, k], i * 3); }
-  canopy.setAttribute('color', new THREE.BufferAttribute(col, 3)); canopy.setAttribute('aLeg', new THREE.BufferAttribute(leg, 1)); canopy.deleteAttribute('uv');
+  canopy.setAttribute('color', new THREE.BufferAttribute(col, 3)); canopy.setAttribute('aGlow', new THREE.BufferAttribute(leg, 1)); canopy.deleteAttribute('uv');
   canopy.translate(0, len - 0.06, 0);
   parts.push(canopy);
   parts.push(colored(new THREE.CylinderGeometry(0.011, 0.011, len + 0.08, 5).translate(0, (len + 0.08) / 2 - 0.06, 0), '#1a1a1a'));
@@ -126,24 +153,31 @@ const UMBRELLAS = ['#1b1c20', '#13294b', '#ff5f05', '#2c2f36', '#7a1f2b', '#2f5d
 function agentMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.05 });
   fogify(m, (shader) => {
-    shader.uniforms.uTime = U.uTime;
+    shader.uniforms.uNight = U.uNight;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aLeg; attribute float aPhase; uniform float uTime;')
+      .replace('#include <common>', '#include <common>\nattribute float aGlow; varying float vGlow; varying vec3 vLoc;')
       .replace('#include <color_vertex>', `#include <color_vertex>
         #ifdef USE_INSTANCING_COLOR
           // instance colour tints only white parts (shirts, car bodies)
           vColor.xyz = color.xyz * mix(vec3(1.0), instanceColor.xyz, step(0.97, color.r) * step(0.97, color.g) * step(0.97, color.b));
         #endif`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        if (abs(aLeg) > 0.5) {
-          float side = sign(aLeg);
-          float sw = sin(aPhase) * side * (abs(aLeg) > 1.5 ? -0.5 : 0.55);
-          float pivot = abs(aLeg) > 1.5 ? 1.4 : 0.85;
-          float yy = transformed.y - pivot;
-          float c = cos(sw), s = sin(sw);
-          float zz = transformed.z;
-          transformed.z = zz * c - yy * s;
-          transformed.y = pivot + yy * c + zz * s;
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n vGlow = aGlow; vLoc = position;');
+    // a bus after dark: head and tail lamps, the lit saloon behind its windows (seat backs, some of them taken), its sign
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uNight; varying float vGlow; varying vec3 vLoc;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        if (vGlow > 0.5 && uNight > 0.3) {
+          int gk = int(vGlow + 0.5); vec3 p = vLoc, e = vec3(0.0);
+          if (gk == 1) {
+            if (p.z > 5.98) e = vec3(1.0, 0.93, 0.8) * 3.2 * (1.0 - smoothstep(0.11, 0.15, length(vec2(abs(p.x) - 0.92, p.y - 0.74))));
+            else if (p.z < -5.98 && abs(abs(p.x) - 1.04) < 0.09 && abs(p.y - 1.0) < 0.24) { e = vec3(1.0, 0.012, 0.006) * 0.75; diffuseColor.rgb *= vec3(0.3, 0.0, 0.0); }   // (red glass, not a red light on the white body)
+          } else if (gk == 2) {
+            float seat = p.z / 0.82, f = fract(seat) - 0.5, taken = step(0.62, fract(sin(floor(seat) * 12.99) * 43758.5));
+            float dark = max(step(p.y, 2.02) * step(abs(f), 0.34), taken * step(length(vec2(f * 0.82, p.y - 2.1)), 0.13));
+            e = vec3(0.94, 0.97, 1.0) * (0.2 + 0.34 * smoothstep(1.85, 2.6, p.y)) * (1.0 - 0.75 * dark) * step(0.035, 0.5 - abs(fract(p.z / 1.64) - 0.5));
+          } else if (gk == 3) e = vec3(0.8, 0.88, 1.0) * 0.02;
+          else e = vec3(1.0, 0.52, 0.05) * 0.5;
+          totalEmissiveRadiance += e * smoothstep(0.3, 0.65, uNight);
         }`);
   });
   return m;
@@ -180,6 +214,7 @@ export class Traffic {
     um.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(pedCap * 3), 3);
     um.castShadow = true; um.receiveShadow = true; um.frustumCulled = false; um.count = 0; um.visible = false; um.name = 'walker-umbrellas';
     game.scene.add(um); this.umb = um;
+    this.pools = poolMesh(); game.scene.add(this.pools);
     this.o = new THREE.Object3D();
     this.um4 = new THREE.Matrix4(); this.uq = new THREE.Quaternion(); this.uh = new THREE.Vector3(); this.ua = new THREE.Vector3(); this.us = new THREE.Vector3(); this.UP = new THREE.Vector3(0, 1, 0);
     this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.sph = new THREE.Sphere(new THREE.Vector3(), 1.5);
@@ -359,6 +394,7 @@ export class Traffic {
     if (wear !== this.wear || cast.length !== this.wearN) { this.wear = wear; this.wearN = cast.length; this.walkers.mine = cast.findIndex(id => outfitOf(id.split('~').pop()) === wear); }
     this.walkers.update(dt, P, this.askFor, { title: this.g.state === 'title' || this.g.state === 'pick', hurry: this.hurryOf });
     let nu = 0; const um = this.umb, wantU = R.umbrella;
+    let np = 0; const pools = this.pools, lamps = U.uNight.value > 0.3;
     this.crowd.begin();
     for (const a of this.kinds.ped.agents) nu = this.walker(a, dt, Math.sqrt((a.x - P.x) ** 2 + (a.z - P.z) ** 2), wantU, nu);
     um.count = nu; um.visible = nu > 0; if (nu) { um.instanceMatrix.needsUpdate = true; um.instanceColor.needsUpdate = true; }
@@ -394,6 +430,10 @@ export class Traffic {
         // a car or bus standing still (at a light, braking for you, or parked at the end of a drive) is solid
         if (low && (a.stop > 0 || a.parked) && dp < (kind === 'bus' ? 7.5 : 3.8)) this.block(a, kind);
         this.pose(a.x, a.z, a.yaw, 1);
+        if (lamps && np < POOLS && (kind === 'car' || kind === 'bus') && !a.parked && dp < 240) {   // (the bus's nose is 3.8 m further out)
+          const M = this.um4.copy(this.o.matrix), k = kind === 'bus' ? 3.8 : 0; M.elements[12] += Math.sin(a.yaw) * k; M.elements[14] += Math.cos(a.yaw) * k;
+          pools.setMatrixAt(np++, M);
+        }
         if (K.batch) this.carAt(K.batch, i, a, dp);
         else { K.m.setMatrixAt(i, this.o.matrix); K.m.setColorAt(i, a.col); }
         i++;
@@ -402,6 +442,7 @@ export class Traffic {
       K.m.count = i; K.m.instanceMatrix.needsUpdate = true; K.m.instanceColor.needsUpdate = true;
     }
     this.crowd.end();
+    pools.count = np; pools.visible = np > 0; if (np) pools.instanceMatrix.needsUpdate = true;
   }
   // the bikes in the picture and their riders; one that runs into you knocks you back
   riders(dt, P, low) {

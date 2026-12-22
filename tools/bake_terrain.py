@@ -162,8 +162,8 @@ padzone = dist <= PAD_R
 G = F.copy()
 G[padzone] = pad[near[padzone]]
 G = ndimage.gaussian_filter(G, 6 / DX)                  # feather the pads into the ground around them
-# (level for a whole sample round the walls, or they read the slope outside; steep banks and water stay as they are)
-keep = (dist <= 4 / DX) | ((dist <= 1.0) & ~WATER & (np.abs(F - pad[near]) < 2.0))
+# (a wall reads the four samples round it, up to 1.41 texels off: those are level too, or it tilts; steep banks and water stay as they are)
+keep = (dist <= 4 / DX) | ((dist <= 1.42) & ~WATER & (np.abs(F - pad[near]) < 2.0))
 G[keep] = pad[near[keep]]
 
 # ---- 3. bridges over water: roads, paths and rails

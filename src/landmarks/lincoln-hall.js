@@ -253,6 +253,7 @@ export function* build(kit) {
       bz(kit.cyl(0.13, 0.05, 0.2, ul, 3.55, wl, 8));
       wh(new THREE.SphereGeometry(0.2, 10, 7).scale(1, 1.15, 1).translate(ul, 3.96, wl));
       bz(kit.cyl(0.02, 0.06, 0.14, ul, 4.18, wl, 6));
+      { const p = F.P(ul, wl); kit.lamp(p[0], 3.96, p[1], 0.4, 34); for (let j = 0; j < 4; j++) { const a = Math.PI / 4 + j * Math.PI / 2, q = F.P(ul + Math.cos(a) * 0.42, wl + Math.sin(a) * 0.42); kit.lamp(q[0], 3.43, q[1], 0.19, 0); } }
     }
     upperBay(F, uc, true);
     const ex = (sh, w0, d) => { const geo = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false, curveSegments: 12 }); geo.translate(0, 0, w0); return geo; };
@@ -379,6 +380,7 @@ export function* build(kit) {
     for (const k of [-1, 1]) g(fbox(0.36, yH - yT1 - 0.1, 0.03, u + k * 1.105, yT1, wf - 0.01));
     if (!porch) { c(fbox(OW + 0.1, 0.14, 0.12, u, OH - 0.04, wf), CELL.copper); for (const k of [-1, 1]) c(fbox(0.14, OH - TH, 0.12, u + k * (OW / 2), TH, wf), CELL.copper); return; }
     tg(F, new THREE.SphereGeometry(0.16, 9, 6).translate(u, OH - 0.42, D * 0.5), CELL.white);         // the white globe pendant
+    { const p = F.P(u, D * 0.5); kit.lamp(p[0], OH - 0.42, p[1], 0.32, 20); }
     tg(F, kit.cyl(0.05, 0.03, 0.06, u, OH - 0.27, D * 0.5, 6), CELL.bronzeG);
     tg(F, kit.cyl(0.012, 0.012, 0.22, u, OH - 0.22, D * 0.5, 4), CELL.bronzeG);
     // colliders: the jambs (the landing and the step are walked up)

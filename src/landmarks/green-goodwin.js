@@ -169,7 +169,7 @@ export function* build(kit) {
   function lamp(x, z, h = 4.2) {   // black pole with a white globe
     paint(MT, '#1e1f21'); cyl(MT, 0.13, 0.16, 0.5, x, 0, z, 8); cyl(MT, 0.05, 0.07, h - 0.4, x, 0.5, z, 6, true);
     cyl(MT, 0.12, 0.08, 0.14, x, h - 0.05, z, 8);
-    paint(TR, '#f2f0ea'); put(TR, new THREE.SphereGeometry(0.3, 10, 7).translate(x, h + 0.33, z));
+    paint(TR, '#f2f0ea'); put(TR, new THREE.SphereGeometry(0.3, 10, 7).translate(x, h + 0.33, z)); kit.lamp(...tp([x, h + 0.33, z]), 0.6, 50);
   }
   function bikeRack(x0, z0, x1, z1, n) {
     paint(MT, '#8f9396');
@@ -518,7 +518,7 @@ export function* build(kit) {
       paint(BR, OR); bx(BR, sx - 1.7, sx + 1.7, 0, 0.45, sz - 0.35, sz + 0.05);
       paint(MT, '#151719'); bx(MT, sx - 1.4, sx + 1.4, 0.45, 1.75, sz - 0.25, sz - 0.05);
       paint(MT, '#eef0f0'); letters(MT, fr, 'HENDRICK', 1.4, 1.2, 0.3, 0.33, -0.01);
-      letters(MT, fr, 'HOUSE', 1.4, 0.75, 0.3, 0.33, -0.01); }
+      letters(MT, fr, 'HOUSE', 1.4, 0.75, 0.3, 0.33, -0.01); kit.lamp(sx, 1.6, sz + 1.4, 0, 5); }
     paint(BR, OR); bx(BR, -44, -28.5, 0, 0.75, 12.2, 12.6); paint(TR, '#d8d2c4'); bx(TR, -44.05, -28.45, 0.75, 0.85, 12.15, 12.65);
     paint(BR, OR); bx(BR, -1.5, 3.5, 0, 0.75, 12.2, 12.6); paint(TR, '#d8d2c4'); bx(TR, -1.55, 3.55, 0.75, 0.85, 12.15, 12.65);
     hedge(-43, 11.2, -29.5, 11.2, 0.9, 1.0); hedge(13, 11.6, 21.5, 11.6, 1.0, 1.0);

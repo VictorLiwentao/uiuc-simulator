@@ -265,9 +265,13 @@ export function build(kit) {
         s.quad(P(r1 + 0.25, b0, 0), P(r1 + 0.25, b0, y0 + pw), P(r1 + 0.25, b1, y1 + pw), P(r1 + 0.25, b1, 0), radialHint((b0 + b1) / 2));
         s.quad(P(r1, b0, y0 + pw), P(r1 + 0.25, b0, y0 + pw), P(r1 + 0.25, b1, y1 + pw), P(r1, b1, y1 + pw), [0, 1, 0]);
         s.quad(P(r1, b0, y0), P(r1, b0, y0 + pw), P(r1, b1, y1 + pw), P(r1, b1, y1), radialHint((b0 + b1) / 2 + Math.PI));
+        s.quad(P(r0, b0, 0), P(r0, b0, y0 + 0.02), P(r0, b1, y1 + 0.02), P(r0, b1, 0), radialHint((b0 + b1) / 2 + Math.PI));   // the side under the deck
       }
       // landing end wall at the head
-      s.quad(P(r0, a1, 0), P(r1 + 0.25, a1, 0), P(r1 + 0.25, a1, Y_DECK + 1.05), P(r0, a1, Y_DECK + 1.05), [Math.cos(a1 + Math.sign(a1 - a0) * Math.PI / 2), 0, Math.sin(a1 + Math.sign(a1 - a0) * Math.PI / 2)]);
+      const sg = Math.sign(a1 - a0), out = a1 + sg * Math.PI / 2, a2 = a1 - sg * 0.004, yT = Y_DECK + 1.05;
+      s.quad(P(r0, a1, 0), P(r1 + 0.25, a1, 0), P(r1 + 0.25, a1, yT), P(r0, a1, yT), [Math.cos(out), 0, Math.sin(out)]);
+      s.quad(P(r0, a2, Y_DECK), P(r1, a2, Y_DECK), P(r1, a2, yT), P(r0, a2, yT), [-Math.cos(out), 0, -Math.sin(out)]);
+      s.quad(P(r0, a1, yT), P(r1, a1, yT), P(r1, a2, yT), P(r0, a2, yT), [0, 1, 0]);
     }
     conc.push(s.geo());
   }

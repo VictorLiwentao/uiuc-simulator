@@ -476,14 +476,14 @@ export function* build(kit) {
       bands: (e, f2) => (f2 === 1 ? lime : null),
     };
     // the hipped front block, and flat-roofed wings behind and to the west (cut walls between pieces are interior)
-    const XW = -228.15, ZR = -501.2;
+    const XW = -228.15, ZR = -495.45;   // (the front block ends where the two courts begin)
     const cutX = (e, x) => Math.abs(e.a[0] - x) < 0.04 && Math.abs(e.b[0] - x) < 0.04, cutZ = (e, z) => Math.abs(e.a[1] - z) < 0.04 && Math.abs(e.b[1] - z) < 0.04;
     const inner = (e) => (cutX(e, XW) || cutX(e, XG) || cutZ(e, ZR) || cutZ(e, ZG) ? Infinity : 0);
     const main = X.block(Object.assign({}, common, {
       ring: X.clipBox(ring, XW, XG, ZR, null), H: 14.3, front: [0, 1], mansard: { h: 3.8, inset: 4.0, p: C.slate }, edgeY0: (e) => (cutX(e, XG) ? 0 : inner(e)),
     }));
     const wing = (r) => { if (r.length >= 3) X.block(Object.assign({}, common, { ring: r, H: 10.6, par: 0.6, edgeY0: inner, roofP: C.membrane })); };
-    wing(X.clipBox(ring, null, XW, null, null));
+    wing(X.clipBox(ring, null, XW, -498, null)); wing(X.clipBox(ring, null, XW, null, -498));   // (either side of the west court's mouth)
     wing(X.clipBox(ring, XW, XG, null, ZR));
     wing(X.clipBox(ring, XG, null, null, ZG));
     // the entrance: door hood on brackets, steps with cheek walls and urn pedestals

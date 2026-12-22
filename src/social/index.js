@@ -169,7 +169,7 @@ export class Social {
     el.classList.add('on'); this.snd.invite();
     return true;
   }
-  // the card, when it can be read (one that waits for room, or lies under a menu, is no answer to Enter and has no button)
+  // the card, when it can be read (one that waits for room, or lies under a menu, is no answer to Enter; on a phone its own button takes it)
   cardUp() { return this.cardCur && !this.g.hud.layout.waiting(this.$('#soc-card')) ? this.cardCur : null; }
   acceptCard() { const c = this.cardUp(); if (!c) return false; this.closeCard(); if (c.onYes) c.onYes(); return true; }
   closeCard(declined, id) {
@@ -316,7 +316,6 @@ export class Social {
       if (this.jobs.wantsThrow() || this.snow.available()) want.push(['KeyG', this.jobs.wantsThrow() ? 'Throw' : 'Snow', true]);
       if (this.othersCount() || this.jobs.game || this.events.inside()) want.push(['KeyX', 'Chat']);
       if (this.othersCount()) want.push(['KeyZ', 'Ping']);
-      const c = this.cardUp(); if (c && c.yes) want.push(['Enter', c.yes, true]);
     }
     const key = want.map(w => w[0] + w[1]).join();
     if (key === this.tbState) return; this.tbState = key;

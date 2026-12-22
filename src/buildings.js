@@ -6,12 +6,13 @@
 // per chunk and tier behind a distance LOD, so they cost a handful of draw calls and nothing far away.
 import * as THREE from 'three';
 import { U, fogify } from './env.js';
-import { GLSL_NOISE, GLSL_SURFACE, GLSL_WEATHER } from './materials.js';
+import { GLSL_NOISE, GLSL_ROOF, GLSL_SURFACE, GLSL_WEATHER } from './materials.js';
 import { texUniforms } from './textures.js';
 import { ring } from './data.js';
 import { initialQuality } from './quality.js';
 import { GLSL_ROOMS } from './rooms-glsl.js';
 import { GLSL_EDGES } from './edges-glsl.js';
+import { isHallsOwnShop } from './interiors/hall-doors.js';
 
 const CHUNK = 250;
 let QKEY = 'high'; try { QKEY = initialQuality().key; } catch (e) { /* keep high */ }
@@ -37,7 +38,8 @@ const TRAD = { campus_brick: 1, campus_brick_arched: 1, tan_brick: 1, limestone:
 const HOUSE_BRICK = ['#8e4a37', '#9b5b45', '#7f4a3b', '#a56b52', '#86503f', '#b07a5a'];
 // detail colours (sRGB bytes) and codes for the detail shader
 const C_UNIT = [170, 172, 170], C_UNIT2 = [138, 144, 148], C_VENT = [70, 72, 74], C_CONC = [172, 167, 158], C_CAP = [104, 102, 98],
-  C_WHITE = [236, 234, 228], C_DARKM = [52, 55, 58], C_GUTTER = [84, 80, 74], C_DECK = [128, 104, 80];
+  C_WHITE = [236, 234, 228], C_DARKM = [52, 55, 58], C_GUTTER = [84, 80, 74], C_DECK = [128, 104, 80],
+  C_DOME = [196, 206, 208], C_PAD = [112, 111, 107];
 const K_STONE = 1, K_UNIT = 2, K_BRICK = 3, K_PAINT = 4, K_ROOF = 5, K_CONC = 6, K_DECK = 7, K_DARK = 8;
 const NODOOR = [0, 0];
 
@@ -105,7 +107,45 @@ class Boxes {
   up(x, y0, z, ax, az, sx, sy, sz, col, code) { this.add(x, y0 + sy / 2, z, [ax * sx, 0, az * sx], [0, sy, 0], sz, col, code); }
 }
 
-function wallsForRing(B, r, y0, y1, s, seed, doorEdge = -1, doorAttr = NODOOR) {
+// ---- storefronts on a plain building (streetlife.js draws them on its walls)
+// Building number -> [[ax, az, bx, bz]]: the fronts on its walls, in metres; own: building number -> its name, where the
+// shop list holds the whole building (a library, a clinic): that one has no shopfront but its own entrance with its name.
+function shopFronts(world) {
+  const on = new Map(), own = new Map(), S = world.street;
+  for (const s of (S && S.shops) || []) {
+    const b = world.b[s[9]], name = S.names[s[5]]; if (!b) continue;
+    if (isHallsOwnShop(b[7], name)) { own.set(s[9], name); continue; }
+    if (!on.has(s[9])) on.set(s[9], []);
+    on.get(s[9]).push([s[0] / 10, s[1] / 10, s[2] / 10, s[3] / 10]);
+  }
+  return { on, own };
+}
+// the stretches [u0, u1] of the wall a -> b that storefronts take up
+function shopSpans(fronts, a, b) {
+  const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), out = [];
+  for (const [ax, az, bx, bz] of fronts || []) {
+    const u = [[ax, az], [bx, bz]].map(([x, z]) => [((x - a[0]) * dx + (z - a[1]) * dz) / L, Math.abs((x - a[0]) * dz - (z - a[1]) * dx) / L]);
+    if (u[0][1] > 0.8 || u[1][1] > 0.8 || Math.min(u[0][0], u[1][0]) < -0.8 || Math.max(u[0][0], u[1][0]) > L + 0.8) continue;
+    out.push([Math.min(u[0][0], u[1][0]), Math.max(u[0][0], u[1][0])]);
+  }
+  return out.sort((p, q) => p[0] - q[0]);
+}
+// The ground-floor windows a storefront covers, or would cut in two, are left out: the strips of the wall (whole window
+// bays) drawn with door kind BLANK. du: the wall's door, whose own bay the shader leaves blank already.
+const BLANK = 8;
+function blankBays(spans, L, win, du) {
+  const type = win[3] % 10, sp = win[2] / 20, half = win[1] / 40 + 0.14, out = [];
+  if (!spans.length || type > 4.5) return out;           // (blank walls, and shop floors: all glass, fronts and all)
+  const add = (u0, u1) => { const p = out[out.length - 1]; if (p && u0 < p[1] + 0.01) p[1] = Math.max(p[1], u1); else out.push([u0, u1]); };
+  if (type > 1.5 && type < 3.5) for (const [u0, u1] of spans) add(Math.max(0, u0 - 0.3), Math.min(L, u1 + 0.3));
+  else {
+    const nb = Math.floor(L / sp), off = (L - nb * sp) / 2;
+    for (let k = 0; k < nb; k++) { const c = off + (k + 0.5) * sp; if (spans.some(([u0, u1]) => c + half > u0 - 0.1 && c - half < u1 + 0.1)) add(c - sp / 2, c + sp / 2); }
+  }
+  return du < 0 ? out : out.flatMap(([u0, u1]) => [[u0, Math.min(u1, du - 1.9)], [Math.max(u0, du + 1.9), u1]]).filter(([u0, u1]) => u1 - u0 > 0.02);
+}
+
+function wallsForRing(B, r, y0, y1, s, seed, doorEdge = -1, doorAttr = NODOOR, fronts = null) {
   const n = r.length;
   const inf = [s.info[0], s.info[1], 0, seed];
   const st = { wall: s.wall, trim: s.trim, roof: s.roof, win: s.win, info: inf, door: NODOOR };
@@ -115,9 +155,16 @@ function wallsForRing(B, r, y0, y1, s, seed, doorEdge = -1, doorAttr = NODOOR) {
     const L = Math.hypot(dx, dz); if (L < 0.05) continue;
     const nrm = [dz / L, 0, -dx / L];
     inf[2] = L; st.door = i === doorEdge ? doorAttr : NODOOR;
-    const p1 = [a[0], y0, a[1]], p2 = [b[0], y0, b[1]], p3 = [b[0], y1, b[1]], p4 = [a[0], y1, a[1]];
-    B.tri(p1, p2, p3, nrm, [0, y0], [L, y0], [L, y1], st);
-    B.tri(p1, p3, p4, nrm, [0, y0], [L, y1], [0, y1], st);
+    const own = st.door;
+    const strip = (u0, u1, door) => {
+      if (u1 - u0 < 0.01) return;
+      const P = (u, y) => [a[0] + dx * u / L, y, a[1] + dz * u / L]; st.door = door;
+      B.tri(P(u0, y0), P(u1, y0), P(u1, y1), nrm, [u0, y0], [u1, y0], [u1, y1], st);
+      B.tri(P(u0, y0), P(u1, y1), P(u0, y1), nrm, [u0, y0], [u1, y1], [u0, y1], st);
+    };
+    let u = 0;
+    for (const [u0, u1] of fronts ? blankBays(shopSpans(fronts, a, b), L, s.win, i === doorEdge ? doorAttr[0] / 10 - 0.1 : -1) : []) { strip(u, u0, own); strip(u0, u1, [0, BLANK]); u = u1; }
+    strip(u, L, own);
   }
 }
 
@@ -136,6 +183,15 @@ function parapetInner(B, r, y0, y1, s, seed) {
   }
 }
 
+// the direction of a footprint's longest edge
+function mainAxis(outer) {
+  let best = 0, ax = 1, az = 0;
+  for (let i = 0; i < outer.length; i++) { const a = outer[i], b = outer[(i + 1) % outer.length]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > best) { best = L; ax = (b[0] - a[0]) / L; az = (b[1] - a[1]) / L; } }
+  return [ax, az];
+}
+
+// A level roof; uv runs along and across the building. code: -1 a dark membrane, GRAVEL stone ballast, PALE a white membrane gone grey.
+const GRAVEL = -0.75, PALE = -1.25;
 function flatRoof(B, outer, holes, y, s, code = -1) {
   const contour = outer.map(p => new THREE.Vector2(p[0], p[1]));
   const hs = holes.map(h => h.map(p => new THREE.Vector2(p[0], p[1])));
@@ -143,10 +199,10 @@ function flatRoof(B, outer, holes, y, s, code = -1) {
   try { tris = THREE.ShapeUtils.triangulateShape(contour, hs); } catch (e) { return; }
   const all = contour.concat(...hs);
   const st = { wall: s.wall, trim: s.trim, roof: s.roof, win: s.win, info: [0, y, 0, code], door: NODOOR };
-  const up = [0, 1, 0];
+  const up = [0, 1, 0], [ax, az] = mainAxis(outer), uv = (p) => [p.x * ax + p.y * az, p.y * ax - p.x * az];
   for (const t of tris) {
     const a = all[t[0]], b = all[t[1]], c = all[t[2]];
-    B.tri([a.x, y, a.y], [b.x, y, b.y], [c.x, y, c.y], up, [a.x, a.y], [b.x, b.y], [c.x, c.y], st);
+    B.tri([a.x, y, a.y], [b.x, y, b.y], [c.x, y, c.y], up, uv(a), uv(b), uv(c), st);
   }
 }
 
@@ -193,7 +249,8 @@ function pitchedRoof(B, obb, eave, rh, kind, s, seed, DX) {
   // soffit underside so the overhang reads from below
   const sof = { wall: s.wall, trim: s.trim, roof: s.roof, win: s.win, info: [0, ye, 0, -1], door: NODOOR };
   const dn = [0, -1, 0];
-  const c1 = P(-hl, -hw, ye - 0.02), c2 = P(hl, -hw, ye - 0.02), c3 = P(hl, hw, ye - 0.02), c4 = P(-hl, hw, ye - 0.02);
+  const hs = kind === 1 ? L / 2 : hl;   // (under a gable's overhang the rake boards close it)
+  const c1 = P(-hs, -hw, ye - 0.02), c2 = P(hs, -hw, ye - 0.02), c3 = P(hs, hw, ye - 0.02), c4 = P(-hs, hw, ye - 0.02);
   B.tri(c1, c2, c3, dn, [0, 0], [1, 0], [1, 1], sof); B.tri(c1, c3, c4, dn, [0, 0], [1, 1], [0, 1], sof);
   if (!DX) return;
   const { far, near } = DX.D, fc = DX.fascia;
@@ -201,15 +258,16 @@ function pitchedRoof(B, obb, eave, rh, kind, s, seed, DX) {
   for (const sv of [-1, 1]) { const p = P(0, sv * (hw + 0.03), 0); far.up(p[0], ye - 0.2, p[2], ca, sa, 2 * hl + 0.06, 0.2, 0.15, fc, K_PAINT); }
   if (kind !== 1) for (const su of [-1, 1]) { const p = P(su * (hl + 0.03), 0, 0); far.up(p[0], ye - 0.2, p[2], -sa, ca, 2 * hw + 0.06, 0.2, 0.15, fc, K_PAINT); }
   else {
-    // rake boards up the gable edges
+    // rake boards up the gable edges, as deep as the overhang: their undersides are its soffit. They lean a little, so
+    // that the top stands proud of the tiles at the edge and runs under them further in
+    const lean = 0.12, mid = (o + 0.05 - 0.02) / 2, deep = o + 0.05 + 0.02;
     for (const su of [-1, 1]) for (const sv of [-1, 1]) {
-      const s0 = P(su * (hl + 0.02), sv * hw, ye), s1 = P(su * (hl + 0.02), 0, yr);
-      const X = [s1[0] - s0[0], s1[1] - s0[1], s1[2] - s0[2]], lx = Math.hypot(...X);
-      const xn = X.map(v => v / lx), d = xn[1];
+      const s0 = P(su * (L / 2 + mid), sv * hw, ye), s1 = P(su * (L / 2 + mid), 0, yr);
+      const X = [s1[0] - s0[0], s1[1] - s0[1], s1[2] - s0[2]], lx = Math.hypot(...X), xn = X.map(v => v / lx), d = xn[1];
       let Y = [-d * xn[0], 1 - d * xn[1], -d * xn[2]]; const ly = Math.hypot(...Y) || 1; Y = Y.map(v => v / ly);
-      const k = (lx + 0.12) / lx;
-      far.add((s0[0] + s1[0]) / 2 - Y[0] * 0.1, (s0[1] + s1[1]) / 2 - Y[1] * 0.1, (s0[2] + s1[2]) / 2 - Y[2] * 0.1,
-        [X[0] * k, X[1] * k, X[2] * k], [Y[0] * 0.22, Y[1] * 0.22, Y[2] * 0.22], 0.06, fc, K_PAINT);
+      const dy = 0.1 + deep / 2 * lean, k = (lx + 0.06) / lx, e = -0.03;   // (6 cm past the eave, up to the ridge and no further)
+      far.add((s0[0] + s1[0]) / 2 - Y[0] * dy + xn[0] * e, (s0[1] + s1[1]) / 2 - Y[1] * dy + xn[1] * e, (s0[2] + s1[2]) / 2 - Y[2] * dy + xn[2] * e,
+        [X[0] * k, X[1] * k, X[2] * k], [(Y[0] - ca * su * lean) * 0.22, Y[1] * 0.22, (Y[2] - sa * su * lean) * 0.22], deep, fc, K_PAINT);
     }
   }
   if (DX.house) {
@@ -378,9 +436,7 @@ function flatRoofDetails(D, outer, holes, h, ph, area, opt, rnd) {
     }
   }
   if (area < 200 || h < 7) return;
-  // dominant direction: the longest outer edge
-  let best = 0, ax = 1, az = 0;
-  for (let i = 0; i < outer.length; i++) { const a = outer[i], b = outer[(i + 1) % outer.length]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > best) { best = L; ax = (b[0] - a[0]) / L; az = (b[1] - a[1]) / L; } }
+  const [ax, az] = mainAxis(outer);
   let minx = Infinity, maxx = -Infinity, minz = Infinity, maxz = -Infinity;
   for (const p of outer) { minx = Math.min(minx, p[0]); maxx = Math.max(maxx, p[0]); minz = Math.min(minz, p[1]); maxz = Math.max(maxz, p[1]); }
   const y = h - ph, placed = [];
@@ -415,6 +471,35 @@ function flatRoofDetails(D, outer, holes, h, ph, area, opt, rnd) {
   for (let i = 0; i < nV; i++) {
     const s = 0.3 + rnd() * 0.35, p = tryPlace(s, s, 0.8);
     if (p) far.up(p[0], y, p[1], ax, az, s, 0.4 + rnd() * 0.9, s, C_VENT, K_DARK);
+  }
+  if (area > 1500) bigRoof(D, outer, holes, y, [ax, az], placed, area, opt, rnd);
+}
+
+// A big flat roof is furnished in rows along the building: at each bay of a loose grid a rooftop unit, a skylight, a
+// vent pipe or (mostly) nothing, a hatch, and a walkway of pale pads down the middle. All from the building's own seed.
+function bigRoof(D, outer, holes, y, [ax, az], placed, area, opt, rnd) {
+  const { far, near } = D;
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (const p of outer) { const u = p[0] * ax + p[1] * az, v = p[1] * ax - p[0] * az; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+  const at = (u, v) => [u * ax - v * az, u * az + v * ax], bay = Math.max(13, Math.sqrt(area / 60));
+  const nu = Math.max(1, Math.round((u1 - u0) / bay)), nv = Math.max(1, Math.round((v1 - v0) / bay)), du = (u1 - u0) / nu, dv = (v1 - v0) / nv;
+  const lights = rnd() < 0.45, free = (x, z, r) => !placed.some(q => Math.hypot(q[0] - x, q[1] - z) < q[2] + r + 0.6);
+  let hatch = false;
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+    const k = rnd(), off = rnd() - 0.5, [x, z] = at(u0 + (i + 0.5) * du + off * 2, v0 + (j + 0.5) * dv);
+    const [sx, sz, sy] = k < 0.2 ? [2.6 + off * 1.2, 1.7, 1.3 + off * 0.5] : k < 0.5 ? (lights ? [2.5, 1.3, 0.35] : [0.35, 0.35, 0.8 + off * 0.6]) : hatch ? [0, 0, 0] : [0.9, 0.9, 0.4];
+    if (!sx || !free(x, z, Math.hypot(sx, sz) / 2) || !rectInside(x, z, ax, az, sx / 2 + 1.2, sz / 2 + 1.2, outer, holes)) continue;
+    placed.push([x, z, Math.hypot(sx, sz) / 2]);
+    if (k < 0.2) { far.up(x, y, z, ax, az, sx, sy, sz, off > 0 ? C_UNIT : C_UNIT2, K_UNIT); near.up(x, y, z, ax, az, sx + 0.3, 0.18, sz + 0.3, C_CONC, K_CONC); }
+    else if (k < 0.5 && lights) { far.up(x, y, z, ax, az, sx, 0.25, sz, C_CAP, K_STONE); far.up(x, y + 0.25, z, ax, az, sx - 0.16, 0.16, sz - 0.16, C_DOME, K_PAINT); }
+    else if (k < 0.5) far.up(x, y, z, ax, az, sx, sy, sz, C_VENT, K_DARK);
+    else { hatch = true; far.up(x, y, z, ax, az, sx, sy, sz, C_UNIT, K_DARK); }
+  }
+  // the walkway: pads end to end along the middle of the row nearest the centre, as far as the roof goes
+  const vm = v0 + (Math.floor(nv / 2) + (nv % 2 ? 1 : 0)) * dv, L = 3;
+  for (let u = u0 + 3; u + L < u1 - 2.5; u += L) {
+    const [x, z] = at(u + L / 2, vm);
+    if (free(x, z, L / 2) && rectInside(x, z, ax, az, L / 2 + 1, 1.2, outer, holes)) near.up(x, y, z, ax, az, L - 0.15, 0.035, 0.75, C_PAD, K_CONC);
   }
 }
 
@@ -491,6 +576,21 @@ function pickDoor(outer, dk, RI, rnd) {
   return { i: best, u, L, a, ax, az, nx: az, nz: -ax, x: a[0] + ax * u, z: a[1] + az * u };
 }
 
+// The door moves along its wall to where no storefront stands (half: the room its steps and canopy need to each side);
+// d.lo, d.hi: how far the wall is free beside it, for the ramp. Where there is no room it stays: behind the shop.
+function clearOfShops(d, spans, half) {
+  d.lo = 0; d.hi = d.L; if (!spans.length) return d;
+  let best = null, p = 0;
+  for (const [u0, u1] of [...spans, [d.L, d.L]]) {
+    if (u0 - p >= 2 * half) { const u = Math.min(u0 - half, Math.max(p + half, d.u)); if (!best || Math.abs(u - d.u) < Math.abs(best[0] - d.u)) best = [u, p, u0]; }
+    p = Math.max(p, u1);
+  }
+  if (!best) return d;
+  [d.u, d.lo, d.hi] = best;
+  d.x = d.a[0] + d.ax * d.u; d.z = d.a[1] + d.az * d.u;
+  return d;
+}
+
 function porch(D, d, rnd, roofCol, eave) {
   const { a, ax, az, nx, nz, L, u: du } = d;
   const pw = Math.min(5.2, Math.max(2.4, L * (0.38 + rnd() * 0.3)));
@@ -520,6 +620,7 @@ function entrance(D, d, yb, opt) {
   const cd = opt.resid ? 1.3 : 1.8, cwid = dw + (opt.resid ? 0.9 : 1.6);
   let c = at(cd / 2);
   D.far.up(c[0], yb + 3.18, c[1], ax, az, cwid, 0.28, cd, opt.canopy, opt.canopyK);
+  d.name = [yb + 3.45, 0.5, cwid + 0.8, cd - 0.25];                                    // the building's name stands on the canopy
   // steps up to the door: a landing plus one deeper slab per riser
   const n = Math.round(yb / 0.15);
   const sw = dw + 1.3;
@@ -536,7 +637,7 @@ function entrance(D, d, yb, opt) {
   let rampSide = 0;
   if (!opt.resid && yb >= 0.24) {
     const rl = Math.min(7.2, yb * 12) + 0.4, need = sw / 2 + 0.25 + rl + 0.6;
-    if (u + need < d.L) rampSide = 1; else if (u - need > 0) rampSide = -1;
+    if (u + need < d.hi) rampSide = 1; else if (u - need > d.lo) rampSide = -1;
     if (rampSide) ramp(D, d, rampSide, sw / 2 + 0.25, rl, yb, opt);
   }
   stairSides(D, d, u, sw, yb, n, rise, foot, opt.stepK === K_STONE ? opt.step : null, rampSide);
@@ -627,19 +728,22 @@ function leadWalk(D, d, uu, off, width, opt) {
   const { a, ax, az, nx, nz } = d;
   const x0 = a[0] + ax * uu + nx * off, z0 = a[1] + az * uu + nz * off;
   const G = RI.G, S = RI.segs;
-  let best = Infinity;
+  let best = Infinity, si0 = 0;
+  const inRoad = (o, x, z) => { const x1 = S[o], z1 = S[o + 1], sx = S[o + 2] - x1, sz = S[o + 3] - z1, q = Math.max(0, Math.min(1, ((x - x1) * sx + (z - z1) * sz) / (sx * sx + sz * sz || 1e-9))); return Math.hypot(x1 + sx * q - x, z1 + sz * q - z) < S[o + 5]; };
   for (let t = 0.5; t <= 28 && best === Infinity; t += 0.5) {
     const x = x0 + nx * t, z = z0 + nz * t;
     const cell = RI.cells.get(RI.key(Math.floor(x / G), Math.floor(z / G))); if (!cell) continue;
     for (const si of cell) {
-      const o = si * 6, x1 = S[o], z1 = S[o + 1], sx = S[o + 2] - x1, sz = S[o + 3] - z1, l2 = sx * sx + sz * sz || 1e-9;
-      let q = ((x - x1) * sx + (z - z1) * sz) / l2; q = q < 0 ? 0 : q > 1 ? 1 : q;
-      if (Math.hypot(x1 + sx * q - x, z1 + sz * q - z) < S[o + 5]) { best = t; break; }
+      if (inRoad(si * 6, x, z)) { best = t; si0 = si * 6; break; }
     }
   }
   if (!(best < 28) || best < 1.2) return;
-  const len = best + 0.3, cx = x0 + nx * len / 2, cz = z0 + nz * len / 2;
-  D.near.up(cx, 0, cz, nx, nz, len, 0.04, width, C_WALK, K_CONC);
+  // where each side of it meets the road's edge: up to the nearer of the two it lies 4 cm up, from there on low enough to
+  // run in under the asphalt (a slanting road showed its corner as a spike across the lane)
+  const reach = [-1, 1].map(sd => { for (let t = Math.max(0.5, best - 3); t < best + 3; t += 0.1) if (inRoad(si0, x0 + nx * t + ax * sd * width / 2, z0 + nz * t + az * sd * width / 2)) return t; return best; });
+  const first = Math.min(...reach, best), len = Math.max(...reach, best) + 0.3, cx = x0 + nx * len / 2, cz = z0 + nz * len / 2, tail = len - first;
+  D.near.up(x0 + nx * first / 2, 0, z0 + nz * first / 2, nx, nz, first, 0.04, width, C_WALK, K_CONC);
+  D.near.up(x0 + nx * (first + tail / 2), 0, z0 + nz * (first + tail / 2), nx, nz, tail, 0.022, width, C_WALK, K_CONC);
   const hx = nx * len / 2, hz = nz * len / 2, wx = ax * width / 2, wz = az * width / 2;
   const q = [[cx - hx - wx, cz - hz - wz], [cx + hx - wx, cz + hz - wz], [cx + hx + wx, cz + hz + wz], [cx - hx + wx, cz - hz + wz]];
   opt.walks.push(q.flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]));
@@ -649,10 +753,10 @@ function leadWalk(D, d, uu, off, width, opt) {
 // framing the door, or (on long fronts) a pedimented portico on four columns with a stone platform and steps. It is kept
 // under the second-floor sills (top); the facade shader leaves the bays beside the door blank (door kind 6).
 function frontispiece(D, d, yb, o) {
-  const { a, ax, az, nx, nz, u, L } = d;
+  const { a, ax, az, nx, nz, u } = d;
   const at = (uu, off) => [a[0] + ax * uu + nx * off, a[1] + az * uu + nz * off];
   const portico = o.portico, half = portico ? 3.5 : 2.05, pw = portico ? 0.62 : 0.45, pd = portico ? 0.62 : 0.24;
-  if (u - half - 1.2 < 0 || u + half + 1.2 > L) return false;
+  if (u - half - 1.2 < d.lo || u + half + 1.2 > d.hi) return false;
   const yE = Math.min(o.top - 1.55, yb + (portico ? 4.4 : 3.95));      // underside of the entablature
   if (yE < yb + 3.3) return false;
   const S = o.stone, S2 = jitter(o.stone, 0.62, 0.1), off = portico ? 2.6 : pd / 2;
@@ -663,6 +767,7 @@ function frontispiece(D, d, yb, o) {
     D.near.up(c[0], yE - 0.26, c[1], ax, az, pw + 0.2, 0.26, pd + 0.2, S2, K_STONE);    // capital
   }
   const W = 2 * half + pw + 0.5, dep = portico ? off + pd / 2 + 0.25 : 0.5;
+  d.name = [yE + 0.05, 0.52, W - 0.3, dep];                                           // where the building's name goes (streetlife.js): on the frieze
   let c = at(u, dep / 2);
   D.far.up(c[0], yE, c[1], ax, az, W, 0.62, dep, S, K_STONE);                          // architrave + frieze
   c = at(u, (dep + 0.16) / 2);
@@ -703,7 +808,7 @@ function frontispiece(D, d, yb, o) {
   let rampSide = 0;
   if (yb >= 0.24) {
     const rl = Math.min(7.2, yb * 12) + 0.4, need = sw / 2 + 0.25 + rl + 0.6;
-    if (u + need < L) rampSide = 1; else if (u - need > 0) rampSide = -1;
+    if (u + need < d.hi) rampSide = 1; else if (u - need > d.lo) rampSide = -1;
     if (rampSide) ramp(D, d, rampSide, sw / 2 + 0.25, rl, yb, { step: o.step, stepK: K_STONE, walks: o.walks, ramps: o.ramps, RI: o.RI });
   }
   if (!portico) stairSides(D, d, u, sw, yb, n, rise, foot, o.step, rampSide);
@@ -719,6 +824,7 @@ export function buildBuildings(world, scene, hiddenIds = new Set(), standIn = nu
   const chunks = new Map(), details = new Map(), stands = new Map();
   const records = [];
   const RI = roadIndex(world);
+  const fronts = shopFronts(world);
   const walks = [], ramps = [];   // entrance walks and aprons (decimetre rings), kept free of grass; ramp centres
   for (const b of world.b) {
     const [oFlat, hFlat, hdm, mhdm, roofCode, archIdx, nameIdx, id, obb, ov] = b;
@@ -731,6 +837,7 @@ export function buildBuildings(world, scene, hiddenIds = new Set(), standIn = nu
     const stand = hiddenIds.has(id) ? (standIn && standIn.get(id)) : null;
     if (hiddenIds.has(id) && !stand) continue;
     const A = arch[archIdx];
+    if (A.name === 'commercial' && !stand) rec.shops = true;   // its ground floor is shop windows all round
     const k = hash(id);
     const rnd = rng(hash(id + 'd'));
     const isHouse = A.name === 'house';
@@ -765,9 +872,12 @@ export function buildBuildings(world, scene, hiddenIds = new Set(), standIn = nu
     if (dk0 && mh < 0.5 && h > 2.4) {
       door = pickDoor(outer, dk0, RI, rnd);
       if (door) {
+        const own = fronts.own.get(records.length - 1), spans = shopSpans(fronts.on.get(records.length - 1), door.a, outer[(door.i + 1) % outer.length]);
+        if (dk0 !== 3 || own) clearOfShops(door, spans, dk0 === 1 ? 1.2 : dk0 === 2 ? 2.7 : 1.6); else { door.lo = 0; door.hi = door.L; }
         const dk = dk0 === 4 && door.L >= 6.2 ? 5 : dk0;
         doorEdge = door.i; doorAttr = [Math.round(door.u * 10) + 1, dk];
         rec.door = [+door.x.toFixed(2), +door.z.toFixed(2), +door.nx.toFixed(3), +door.nz.toFixed(3)];
+        rec.lantern = dk === 3 ? 0 : dk === 2 || (seed * 17.3) % 1 >= 0.25 ? dk : 0;   // the lamp the shader draws by it is lit after dark (0: none, or dark): lamps.js
         const yb = Math.min(base, 0.6);
         const wopt = { RI, walks };
         if (dk === 1 || dk === 3) leadWalk(D, door, door.u, dk === 1 ? 0.6 : 0.05, dk === 1 ? 1.1 : 1.8, wopt);
@@ -787,10 +897,11 @@ export function buildBuildings(world, scene, hiddenIds = new Set(), standIn = nu
             canopy: masonry && !modern ? trim : C_DARKM, canopyK: masonry && !modern ? K_STONE : K_DARK,
             step: masonry ? jitter(trim, 0.4, 0.1) : C_CONC, stepK: masonry ? K_STONE : K_CONC, RI, walks, ramps });
         }
+        if (own && dk > 1.5) rec.sign = { name: own, at: dk === 3 ? [3.2, 0.5, Math.min(5.5, door.L - 0.8), 0] : door.name, bg: dk === 3 || matCode > 1.5 ? '#2a2f33' : (ov && ov.trim) || A.trim };
       }
     }
     const y0 = mh;
-    wallsForRing(B, outer, y0, eave, s, seed, doorEdge, doorAttr);
+    wallsForRing(B, outer, y0, eave, s, seed, doorEdge, doorAttr, stand ? null : fronts.on.get(records.length - 1));
     for (const hr of holes) wallsForRing(B, hr, y0, eave, s, seed);
     const area = Math.abs(ringArea(outer));
     const fascia = isHouse || A.name === 'farm' || A.name === 'garage' ? jitter(trim, 0.5, 0.05) : C_GUTTER;
@@ -812,7 +923,9 @@ export function buildBuildings(world, scene, hiddenIds = new Set(), standIn = nu
     if (flat) {
       const small = isHouse || A.name === 'garage' || h <= 6;
       const ph = h <= 6 ? 0.1 : small ? 0.45 : area > 600 ? 0.85 : 0.6;
-      flatRoof(B, outer, holes, h - ph, s);
+      // (campus roofs are what their record says; in the city some are gravelled, some newer ones white gone grey)
+      const kr = hash(id + 'rf');
+      flatRoof(B, outer, holes, h - ph, s, (ov && ov.roofc) || small ? -1 : kr < 0.3 ? GRAVEL : kr < 0.5 ? PALE : -1);
       if (ph >= 0.4) {
         parapetInner(B, outer, h - ph, h, s, seed);
         for (const hr of holes) parapetInner(B, hr, h - ph, h, s, seed);
@@ -986,12 +1099,10 @@ void roofSurface(vec3 n, float code, float fw, out vec3 alb, out float rough) {
     }
     return;
   }
-  // flat: membrane or ballast with seams and ponding stains
-  vec2 w = vBW.xz;
-  alb *= 0.86 + 0.2 * fbm3(w * 0.12 + 7.0);
-  float sd = abs(fract(w.x / 1.83 + 0.5) - 0.5) * 1.83;
-  alb *= 1.0 - 0.08 * (1.0 - smoothstep(0.01, 0.03 + fw, sd)) * (1.0 - smoothstep(0.03, 0.12, fw));
-  alb *= 1.0 - 0.14 * smoothstep(0.62, 0.85, nzs(w * 0.35));
+  // flat: a membrane in taped sheets, black or pale, or river gravel over it (its stones show close up)
+  if (code > -0.9) alb = mix(alb, vec3(0.27, 0.26, 0.24), 0.55) * (0.93 + 0.14 * fbm3(vFac.xy * 0.09)) * (0.8 + 0.4 * nzs(vFac.xy * 23.0));
+  else alb = (code < -1.1 ? mix(alb, vec3(0.42, 0.42, 0.41), 0.75) : alb) * 0.96 * membrane(vFac.xy, fw);
+  alb *= sunCap(alb);
   rough = 0.85;
 }
 
@@ -1005,6 +1116,7 @@ void facadeCore(float fw, float fwr) {
   float matk = floor(vWin.w / 10.0 + 0.001), type = vWin.w - matk * 10.0;
   float base = vInfo.x, eave = vInfo.y, segL = vInfo.z, seed = vInfo.w;
   float dk = vFac.w, du = vFac.z;
+  bool cut = dk > 7.5 && dk < 8.5; if (cut) dk = 0.0;     // a storefront stands here: no ground-floor windows (blankBays)
   bool fronti = dk > 5.5 && dk < 6.5;     // institutional door inside a stone frontispiece or portico (instanced)
   if (fronti) dk = 2.0;
   bool gable = eave > 500.0;
@@ -1054,7 +1166,7 @@ void facadeCore(float fw, float fwr) {
       float side = fract(seed * 5.7) < 0.5 ? -1.0 : 1.0;
       vec2 L1 = dk < 1.5 ? vec2(side * (hd + sw + 0.24), 1.85) : dk < 2.5 ? vec2(hd + sw + 0.35, 2.3) : vec2(0.0, dh + 0.35);
       vec2 q = vec2(dk > 1.5 && dk < 2.5 ? abs(dx) : dx, dy) - L1;
-      float on = step(0.25, fract(seed * 17.3)) * smoothstep(0.35, 0.8, uNight);
+      float on = (dk > 1.5 && dk < 2.5 ? 1.0 : step(0.25, fract(seed * 17.3))) * smoothstep(0.35, 0.8, uNight);   // (some homes are dark, no hall's entrance is)
       kL = span(q.x, wx, -0.09, 0.09) * span(q.y, wy, -0.15, 0.15);
       float ki = kL > 0.0 ? span(q.x, wx, -0.06, 0.06) * span(q.y, wy, -0.11, 0.11) / kL : 0.0;
       lA = mix(vec3(0.03), vec3(0.25, 0.22, 0.18), ki); lE = vec3(1.0, 0.74, 0.45) * (0.15 + 5.0 * on) * ki;
@@ -1104,7 +1216,7 @@ void facadeCore(float fw, float fwr) {
     bool resid = house || fh < 3.5;
     fh = avail / nfl;
     float fy = y - base, fl = floor(fy / fh), ly = fy - fl * fh;
-    bool shop = type > 5.5 && fl < 0.5 && base < 2.0, ribbon = type > 1.5 && type < 2.5, bays = false, none = false;
+    bool shop = type > 5.5 && fl < 0.5 && base < 2.0, ribbon = type > 1.5 && type < 2.5, bays = false, none = cut && fl < 0.5;
     float hw = ww * 0.5, sill = max(0.85, fh * 0.22), hh = fh * 0.84;
     if (house) hh = min(hh, sill + 1.55);
     vec4 op; float ar = 0.0, px = u, bu = u, nb = 1.0, bp = 1.6, roomI, rcx, rw, rd, rH = fh - 0.3, ry0 = 0.0, recess, kind, scat = -1.0;   // bp: from bar to bar in wide glass
@@ -1125,7 +1237,7 @@ void facadeCore(float fw, float fwr) {
     } else {                              // punched windows in bays
       bays = true; nb = floor(segL / sp);
       float off = (segL - nb * sp) * 0.5; bu = u - off; roomI = floor(bu / sp);
-      none = nb < 0.5 || roomI < 0.0 || roomI >= nb || (dk > 0.5 && fl < 0.5 && abs(off + (roomI + 0.5) * sp - du) < hw + dw * 0.5 + sw + 0.25 + (fronti ? 1.25 : 0.0));
+      none = none || nb < 0.5 || roomI < 0.0 || roomI >= nb || (dk > 0.5 && fl < 0.5 && abs(off + (roomI + 0.5) * sp - du) < hw + dw * 0.5 + sw + 0.25 + (fronti ? 1.25 : 0.0));
       px = bu - (roomI + 0.5) * sp; op = vec4(-hw, hw, sill, hh); rcx = 0.0; rw = sp * 0.5;
       rd = resid ? 4.0 : 6.0; recess = masonry ? 0.2 : 0.1; kind = resid ? 1.0 : 0.0;
       if (type > 0.5 && type < 1.5) ar = hw;
@@ -1216,8 +1328,10 @@ void facadeCore(float fw, float fwr) {
           vec3 shopLamp = warmShop ? vec3(1.0, 0.7, 0.4) * (scat > 2.5 && scat < 3.5 ? 0.8 : 1.1) : vec3(1.0, 0.95, 0.88) * 1.25;
           vec3 lamp = (rk ? mix(vec3(1.0, 0.58, 0.28), vec3(1.0, 0.76, 0.5), h3.y) : sk ? shopLamp : mix(vec3(0.82, 0.9, 1.0), vec3(1.0, 0.9, 0.76), h3.y))
                     * mix(sk ? 0.4 : 0.14, 1.6, uNight) * (0.8 + 0.4 * h3.z);
-          // seen from afar: the room's average, varied per window (some brighter, some darker, curtains tinting it)
-          vec3 inside = (rk ? mix(vec3(0.42), vec3(0.6, 0.5, 0.36), h3.x) : vec3(0.38)) * dayL * (0.3 + 0.7 * h3.z) + lamp * lit * (sk ? 0.32 : 0.45);
+          // seen from afar (and on phones): the room's average, varied per window (some brighter, some darker, curtains
+          // tinting it); after dark lighter toward its ceiling, until the window is too small to tell
+          float dusk = mix(0.55 + 0.6 * sat((g.y - op.z) / max(op.w - op.z, 0.1)), 0.85, farK);
+          vec3 inside = (rk ? mix(vec3(0.42), vec3(0.6, 0.5, 0.36), h3.x) : vec3(0.38)) * dayL * (0.3 + 0.7 * h3.z) + lamp * lit * (sk ? 0.32 : 0.45) * mix(1.0, dusk, uNight);
           if (nearK > 0.01 && (FQ > 0 || sk)) {      // (Low: only shops have rooms)
             vec3 ins; bool cover = false;
             if (rk) {                          // curtains drawn in from the sides
@@ -1302,6 +1416,7 @@ export function makeFacadeMaterial() {
         uniform sampler2D uNoise; uniform float uNight; uniform vec3 uBSun;
         varying vec3 vWall; varying vec3 vTrim; varying vec3 vRoof; varying vec4 vWin; varying vec4 vInfo; varying vec4 vFac; varying vec3 vBN; varying vec3 vBW;
         ${GLSL_NOISE}
+        ${GLSL_ROOF}
         ${GLSL_SURFACE}
         ${GLSL_WEATHER}
         ${GLSL_FACADE}`)
@@ -1327,16 +1442,18 @@ export function makeDetailMaterial() {
     shader.uniforms.uNoise = U.uNoise; texUniforms(shader);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec4 aDet; varying vec4 vDet; varying vec3 vDW; varying vec3 vDN;`)
+        attribute vec4 aDet; varying vec4 vDet; varying vec3 vDW; varying vec3 vDN; varying vec4 vDT;`)
       .replace('#include <fog_vertex>', `#include <fog_vertex>
         vDet = aDet;
         mat3 dIM = mat3(instanceMatrix);
+        vDT.zw = vec2(length(dIM[0]), length(dIM[2])); vDT.xy = (position.xz + 0.5) * vDT.zw;   // metres across the box's top, and its size
         vDN = mat3(modelMatrix) * (dIM * (normal / vec3(dot(dIM[0], dIM[0]), dot(dIM[1], dIM[1]), dot(dIM[2], dIM[2]))));
         vDW = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D uNoise; varying vec4 vDet; varying vec3 vDW; varying vec3 vDN;
+        uniform sampler2D uNoise; varying vec4 vDet; varying vec3 vDW; varying vec3 vDN; varying vec4 vDT;
         ${GLSL_NOISE}
+        ${GLSL_ROOF}
         ${GLSL_SURFACE}
         ${GLSL_WEATHER}`)
       .replace('#include <map_fragment>', `
@@ -1344,18 +1461,21 @@ export function makeDetailMaterial() {
         vec3 dc = pow(vDet.rgb, vec3(2.2));
         float dcode = floor(vDet.a * 255.0 + 0.5);
         vec2 duv = abs(dn.y) > 0.7 ? vDW.xz : vec2(dot(vDW.xz, normalize(vec2(-dn.z, dn.x) + 1e-5)), vDW.y);
-        float dR = 0.8, dM = 0.0;
+        float dR = 0.8, dM = 0.0, dfw = max(max(fwidth(duv.x), fwidth(duv.y)), 1e-4);
         if (dcode < 1.5) { dc = surfacePattern(dc, duv, 2.0, 0.0, dR); dc *= 0.94 + 0.1 * fbm3(duv * 1.3); dR = 0.78; }
         else if (dcode < 2.5) {                       // rooftop units: panel seams, fan grilles on top
-          dc *= 0.92 + 0.08 * step(0.04, fract(duv.x / 1.1));
-          if (dn.y > 0.7) { vec2 fc = fract(duv / 1.3) - 0.5; float r = length(fc); dc *= mix(1.0, 0.3 + 0.25 * step(0.5, fract(r * 22.0)), step(r, 0.4)); }
+          if (dn.y > 0.7) {
+            vec2 cell = vDT.zw / max(floor(vDT.zw / 1.3), 1.0), fc = (fract(vDT.xy / cell) - 0.5) * cell;
+            float r = length(fc), R = 0.4 * min(min(cell.x, cell.y), 1.6);
+            dc *= mix(1.0, mix(0.425, 0.3 + 0.25 * step(0.5, fract(r * 17.0)), 1.0 - smoothstep(0.008, 0.03, dfw)), clamp((R - r) / dfw + 0.5, 0.0, 1.0));
+          } else dc *= 1.0 - 0.08 * lineOf(abs(fract(duv.x / 1.1 + 0.5) - 0.5) * 1.1, 0.022, dfw);
           dc *= 0.9 + 0.12 * fbm3(duv * 0.9 + 4.0); dR = 0.5; dM = 0.35;
         }
         else if (dcode < 3.5) { dc = surfacePattern(dc, duv + vec2(0.37, 0.0), 0.0, 1.0, dR); }
         else if (dcode < 4.5) { dc *= 0.96 + 0.06 * nzs(duv * 5.0); dR = 0.55; }
         else if (dcode < 5.5) { dc *= 0.84 + 0.22 * fbm3(duv * 3.0); dR = 0.82; }
         else if (dcode < 6.5) { dc *= 0.88 + 0.16 * fbm3(duv * 2.2); dR = 0.9; }
-        else if (dcode < 7.5) { dc *= mix(1.0, 0.86 + 0.14 * step(0.08, fract(duv.x / 0.14)), dn.y > 0.7 ? 1.0 : 0.0) * (0.9 + 0.15 * nzs(duv * vec2(0.5, 6.0))); dR = 0.7; }
+        else if (dcode < 7.5) { dc *= (dn.y > 0.7 ? 1.0 - 0.14 * lineOf(abs(fract(duv.x / 0.14 + 0.5) - 0.5) * 0.14, 0.0056, dfw) : 1.0) * (0.9 + 0.15 * nzs(duv * vec2(0.5, 6.0))); dR = 0.7; }
         else { dc *= 0.9 + 0.1 * nzs(duv * 3.0); dR = 0.45; dM = 0.5; }
         if (abs(dn.y) < 0.7) dc *= mix(0.75, 1.0, smoothstep(0.0, 0.6, vDW.y));
         dc = weatherSurface(dc, dR, vDW.xz, dn.y, 1.0);

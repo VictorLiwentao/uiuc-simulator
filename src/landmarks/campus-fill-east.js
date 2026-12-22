@@ -62,7 +62,7 @@ export const meta = {
     // round 11
     'w175621704', 'w175621683', 'w175621718', 'w175621693', 'w175621701', 'w175621699', 'w175621702', 'w175621691',
     'w175621722', 'w175621705', 'w175621710', 'w622152788', 'w220347992', 'w175621697', 'w157803092', 'w358729401',
-    'w643166263', 'w175628236', 'w618395460',
+    'w175628236', 'w618395460',
   ],
 };
 
@@ -223,7 +223,8 @@ function spurlock(F, G, C, kit) {
     const holes = [];
     if (L > 11) {
       const n = L > 20 ? 2 : 1;
-      for (let k = 0; k < n; k++) { const u = L * (k + 0.5) / n; F.win(holes, fr, u, 1.0, 2.9, 2.4, { trim: LS, frameP: P('stone', '#55585a'), sashOpt: { cols: 2, rows: 1, t: 0.06, meet: false }, sillD: 0.12, sillH: 0.18, D: 0.3 }); F.fbox(LS, fr, u - 1.45, u - 1.2, 1.0, 3.15, -0.1, 0.02); F.fbox(LS, fr, u + 1.2, u + 1.45, 1.0, 3.15, -0.1, 0.02); F.fbox(LS, fr, u - 1.45, u + 1.45, 2.9, 3.15, -0.1, 0.02); }
+      for (let k = 0; k < n; k++) { const u = L * (k + 0.5) / n, q = fr.P(u, 0); if (Math.abs(q[0] - 1.6) < 0.4 && q[2] > 9.6 && q[2] < 18) continue;   // (the name panel hangs there)
+        F.win(holes, fr, u, 1.0, 2.9, 2.4, { trim: LS, frameP: P('stone', '#55585a'), sashOpt: { cols: 2, rows: 1, t: 0.06, meet: false }, sillD: 0.12, sillH: 0.18, D: 0.3 }); F.fbox(LS, fr, u - 1.45, u - 1.2, 1.0, 3.15, -0.1, 0.02); F.fbox(LS, fr, u + 1.2, u + 1.45, 1.0, 3.15, -0.1, 0.02); F.fbox(LS, fr, u - 1.45, u + 1.45, 2.9, 3.15, -0.1, 0.02); }
     }
     F.wall(BR, fr, 0, L, 0, E, holes);
     bands(fr, -0.01, L + 0.01, 3.2, E);
@@ -280,8 +281,8 @@ function spurlock(F, G, C, kit) {
   {
     const fr = F.frame(1.6, 9.65 + 6.2, 1, 0);      // the east face of the south-west pavilion, facing the entrance court
     F.fbox(LS, fr, -0.2, 4.6, 0.6, 2.9, -0.12, 0.02); F.fbox(LSd, fr, -0.2, 4.6, 1.95, 1.98, -0.13, -0.11);
-    F.letters(DK, fr, 'WILLIAM R. AND CLARICE V.', 2.2, 2.25, 0.16, 0.17, -0.125, 0.16);
-    F.letters(DK, fr, 'SPURLOCK MUSEUM', 2.2, 1.4, 0.32, 0.29, -0.125, 0.16);
+    F.letters(DK, fr, 'WILLIAM R. AND CLARICE V.', 2.2, 2.25, 0.16, 0.17, -0.13, 0.16);
+    F.letters(DK, fr, 'SPURLOCK MUSEUM', 2.2, 1.4, 0.32, 0.29, -0.13, 0.16);
   }
   // gardens round the pavilions: river-rock strips along the walls (photo), beds and specimen trees
   F.ringWalls(ring, (fr, i, a, b) => { if (isGlass(a, b) || fr.L < 8) return; G.pad(P('stone', '#a49c8e'), fr, 0.3, fr.L - 0.3, 0, -1.1, 0.03); G.hedge(fr, 1.0, fr.L - 1.0, [], { step: 2.6, h: 0.7, t: G.BOXW, dep: -1.8 }); });
@@ -854,7 +855,7 @@ function* nevada(F, G, C, kit) {
       F.door(fr, u, -2.42, { w: 2.0, h: 2.4, y0: 0.14, leaf: 2.3, pull: 'bar', frameP: C.dark });
       { const q = fr.P(u, 0, -1.2); G.col(q[0], q[2], fr.d[0], fr.d[2], 5.2, 2.4, 3.4); }
       for (const s of [-1, 1]) F.fq(F.GL, fr, u + s * 1.7 - 0.45, u + s * 1.7 + 0.45, 0.9, 2.55, -2.42);
-      G.text(C.navy, fr, 'ASIAN AMERICAN CULTURAL CENTER', u, 2.85, 0.16, 0.16, -2.44, 0.14);
+      G.text(C.navy, fr, 'ASIAN AMERICAN', u, 3.04, 0.25, 0.25, -2.44, 0.18); G.text(C.navy, fr, 'CULTURAL CENTER', u, 2.67, 0.25, 0.25, -2.44, 0.18);
       G.walk(fr, u, 2.0, -2.4, 12);
       // the lawn court: a paved patio, tables and planters
       const q0 = fr.P(u, 0, -6.5); G.pad(C.pave, fr, u - 4.5, u + 4.5, -2.4, -9.5, 0.045);
@@ -916,8 +917,9 @@ function* nevada(F, G, C, kit) {
         G.walk(front, 2.1, 2.4, 0, 14);
         G.pad(P('stone', '#b9b3a6'), front, 4.0, L - 0.3, -0.3, -3.2, 0.035);
         for (let u = 4.8; u < L - 0.8; u += 1.9) { const q = front.P(u, 0, -1.6 - (u % 2) * 0.5); G.shrub(q[0], q[2], 0.85, 1.3, G.BOXW); }
-        G.postSign(front, L * 0.76, -4.0, ['BRUCE D. NESBITT', 'AFRICAN AMERICAN', 'CULTURAL CENTER', '1212 W NEVADA ST']);
-        for (const du of [-1.6, -3.0]) { const q = front.P(du, 0, -2.0); F.boxr(C.alu, q[0], q[2], 0.06, 0.9, 0, 0.85, Math.atan2(front.d[0], front.d[2])); }
+        G.postSign(front, -2.6, -2.6, [   // beside the walk, where someone coming up to the door reads it
+          'BRUCE D. NESBITT', 'AFRICAN AMERICAN', 'CULTURAL CENTER', '1212 W NEVADA ST']);
+        for (const u of [-5.2, -6.1, -7.0]) { for (const d of [-1.65, -2.35]) F.fbox(C.alu, front, u - 0.03, u + 0.03, 0, 0.8, d - 0.03, d + 0.03); F.fbox(C.alu, front, u - 0.03, u + 0.03, 0.8, 0.86, -2.38, -1.62); }   // bike hoops
         for (const [s, d, h, k] of [[0.35, -6.5, 6, 'orn'], [0.85, -6.5, 6, 'orn']]) { const q = front.P(s * L, 0, d); G.tree(q[0], q[2], h, k, { gap: 4 }); }
       }
     }
@@ -1067,9 +1069,7 @@ function goodwin(F, G, C, kit) {
   const ST = P('stone', '#efebe1'), RED = P('stone', '#8f2e24'), AW = P('stone', '#26292c');
   // an awning on frame fr from u0 to u1: a sloped dark fabric with a valance carrying the text
   const awning = (fr, u0, u1, y, dp, text) => {
-    F.quad(AW, fr.P(u0, y, -dp), fr.P(u1, y, -dp), fr.P(u1, y + 0.9, 0.02), fr.P(u0, y + 0.9, 0.02), [-fr.n[0], 1, -fr.n[2]]);
-    F.fbox(AW, fr, u0, u1, y - 0.42, y, -dp - 0.03, -dp + 0.03);
-    for (const [u, s] of [[u0, -1], [u1, 1]]) F.tri(AW, fr.P(u, y, -dp), fr.P(u, y + 0.9, 0.02), fr.P(u, y, 0.02), [fr.d[0] * s, 0, fr.d[2] * s]);
+    F.awning(AW, fr, u0, u1, y + 0.9, 0.9, dp, 0.42);
     if (text) G.text(C.white, fr, text, (u0 + u1) / 2, y - 0.34, 0.26, 0.27, -dp - 0.05, 0.15);
   };
   // Espresso Royale, 702 S Goodwin at Oregon: two storeys of white Mission stucco, red-framed windows, a dark awning
@@ -1103,13 +1103,6 @@ function goodwin(F, G, C, kit) {
       }
     },
   });
-  // 710 Mart on Goodwin: a one-storey white stucco shop, a dark awning with the name, red door and window frames.
-  G.house('w643166263', {
-    face: [-1, 0], floors: 1, fh: 3.4, yb: 0.1, E: 4.4, wall: ST, win: { w: 1.6, h: 1.6, bay: 3.0, cols: 2, rows: 1, frame: RED, trim: null, lintel: false },
-    doorW: 1.4, doorH: 2.4, doorP: RED, roof: { type: 'flat', par: 0.6, p: C.membDk, cope: P('stone', '#d9d3c6') }, cornice: P('stone', '#e2ddd2'), base: P('stone', '#d4cfc4'),
-    hedge: false, walk: false,
-    after: (ctx) => awning(ctx.front.fr, 0.4, ctx.front.L - 0.4, 2.95, 1.3, '710 MART'),
-  });
 }
 
 // ================================================================================== Chemistry Annex, Krannert View, Dance, Rectory, SDT
@@ -1139,9 +1132,9 @@ function* misc(F, G, C, kit) {
     F.box(C.dark, X1 + 0.02, X1 + 0.12, 0.4, 2.9, -42.3, -39.2);
     F.door(F.frame(X1, -39.2, 1, 0), 1.55, -0.13, { w: 3.1, h: 2.5, y0: 0.4, frameP: C.dark, pull: 'bar' });
     F.box(LS, X1 + 0.2, X1 + 1.7, 0, 0.4, -42.8, -38.7); F.box(LS, X1 + 1.7, X1 + 2.05, 0, 0.2, -42.8, -38.7);   // a landing and a step up to it
-    F.box(C.white, X1 - 0.5, X1 + 2.6, 3.5, 3.78, Z0 - 0.3, ZT + 0.3);
+    F.box(C.white, X1 - 0.5, X1 + 2.6, 3.4, 3.95, Z0 - 0.3, ZT + 0.3);
     const fr = F.frame(X1 + 2.6, ZT + 0.3, 1, 0);
-    G.text(C.dark, fr, 'CHEMISTRY ANNEX', (ZT + 0.3 - (Z0 - 0.3)) / 2, 3.55, 0.17, 0.19, -0.02, 0.14);
+    G.text(C.dark, fr, 'CHEMISTRY ANNEX', (ZT + 0.3 - (Z0 - 0.3)) / 2, 3.53, 0.29, 0.29, -0.02, 0.17);
     kit.collideBox((X0 + X1) / 2, (Z0 + Z1) / 2, X1 - X0 + 0.3, Z1 - Z0, 0, YT + 0.4);
   }
   yield;

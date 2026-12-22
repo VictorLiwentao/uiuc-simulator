@@ -177,6 +177,8 @@ vec3 roomColor(vec3 o, vec3 d, float hw, float H, float D, float rid, float kind
       col += lamp * fit * 2.5;
     }
   }
+  // after dark the picture is exposed for the street: a bright room eases off toward white instead of burning out
+  col /= 1.0 + 0.35 * uNight * max(col.r, max(col.g, col.b));
   return col + glow * (0.25 + 0.75 * lit) * mix(0.35, 1.0, uNight);
 }
 `;

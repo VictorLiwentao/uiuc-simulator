@@ -8,8 +8,8 @@
 //     drawn, its clock stopped, back as soon as there is a place for it.
 //   · Waiting has an end, whatever the screen's size, the text's size and the mix of messages: after PATIENCE (at once, if
 //     it wouldn't fit with the screen to itself either) it needs to be clear of your head only; after twice that it may
-//     stand over you, and goes before the cards that stay; and what has found no place after LET_GO is let go, so it never
-//     holds up what comes behind it.
+//     stand over you, and goes before the cards that stay; then the ones behind it go ahead; and what has found no place
+//     after LET_GO is let go.
 //   · Nothing goes back and forth. What is up stays where it is until something more important needs the spot, or you
 //     walk under it and there is a clear one; by itself it moves only to a place that nothing else has (better()).
 //   · A big moment (a medal, a new semester) has the screen: news waits until it is over, and whatever is in its way
@@ -27,6 +27,8 @@ import * as THREE from 'three';
 export const PHONE = '(max-width: 700px), (pointer: coarse) and (max-height: 500px)';
 const SIDE = '(pointer: coarse) and (max-height: 500px) and (orientation: landscape)';   // a phone on its side
 const SHORT = '(max-width: 700px) and (max-height: 700px), (pointer: coarse) and (max-height: 380px)';   // ... and one with the browser's bars taking their share
+const MOUSE = (q) => `${q} and (min-width: 701px) and (pointer: fine), ${q} and (min-width: 701px) and (min-height: 501px)`;   // (a window on a laptop, or a tablet; not a phone on its side)
+const SMALL_WINDOW = `${MOUSE('(max-width: 1000px)')}, ${MOUSE('(max-height: 560px)')}`, NARROW_WINDOW = MOUSE('(max-width: 1000px)');
 const TINY = '(max-width: 700px) and (max-height: 590px) and (orientation: portrait)';
 
 // ---------------------------------------------------------------------------------------------- the pieces
@@ -76,7 +78,7 @@ const SEATS = [
   { q: '#web-ui .wu-hint', g: HELP },
   { q: '#web-ui .wu-card', g: HELP },
   { q: '#soc-panel', g: HELP, less: ['slim'], gives: true, busy: true },
-  { q: '#sky-streak', g: HELP, ink: '.ss-card, .ss-note', busy: true },
+  { q: '#sky-streak', g: HELP, ink: '.ss-card, .ss-note', busy: true, less: ['slim'] },
   { q: '#travel .coach', g: NEWS, less: ['narrow'] },
   { q: '#banner', g: NEWS, on: '.show', ink: 'text', stay: true, less: ['slim', 'mini'] },
   { q: '#toasts', g: NEWS, on: ':not(:empty)', less: stack, toll: stackToll, grow: true },
@@ -113,7 +115,7 @@ const LESS = 50;                     // px it would rather move than take the ne
 const LEGS = 150;                    // ... and than stand over your character's legs, when it has to leave home
 const LOOK = 0.12, AGAIN = 0.5;      // s between looks; between tries for whatever waits or is away from home
 const PATIENCE = 3;                  // s it waits, at most, for a place clear of all of you; then clear of your head will do (a very small screen)
-const LET_GO = 12;                   // s after which a message that has found no place at all is let go
+const LET_GO = 20;                   // s after which a message that has found no place at all is let go (longer than any card stays)
 const FADE = 0.4;                    // s a piece that is fading out keeps its place; then whatever waits for it may have it
 const GONE = 2;                      // s no fade takes longer than: what can be seen after that has another reason to be there
 const BETTER = 0.4;                  // s a better place has to have been free before what is up moves there
@@ -179,6 +181,18 @@ const STYLE = `
   body #fun-meter { left: var(--hx); width: calc(100vw - 206px - 246px - var(--sal) - var(--sar)); bottom: calc(14px + var(--sab)); }
   body #soc-moves { bottom: calc(12px + var(--sab)); left: calc(50% - 80px); }
   body #soc-tb { right: calc(232px + var(--sar)); bottom: calc(14px + var(--sab)); max-height: calc(2 * var(--tb) + var(--tbg) + var(--tvg) - 8px); gap: 7px; } body #soc-tb button { width: 46px; height: 46px; }   /* (beside the other buttons) */
+}
+/* A small window on a laptop (or the page made larger, which is the same): a smaller map with the speed on top of it, the
+   chat low enough to be seen; and in a narrow one the compass keeps off the acorns, and what sits in the middle of the
+   screen's foot moves over, clear of the map */
+@media ${SMALL_WINDOW} {
+  body #mini, body #mini .mapbox, body #mini canvas { width: 150px; } body #mini .mapbox, body #mini canvas { height: 150px; } body #mini #speedo { left: 0; right: auto; bottom: calc(100% + 6px); }
+  body #soc-chat { bottom: calc(250px + var(--sab)); } body #soc-chat .log { max-height: calc(100vh - 320px); }
+}
+@media ${NARROW_WINDOW} {
+  body #compass { width: clamp(160px, calc(100vw - 560px), 460px); }
+  body #travel, body #fun-dlg, body #cannon-ui .cu-aim, body #cannon-ui .cu-fly { left: calc(50% + 83px); }
+  body #fun-dlg, body #cannon-ui .cu-aim { width: min(calc(720px * var(--s)), calc(100vw - 206px)); } body #cannon-ui .cu-aim { max-width: 560px; }
 }
 `;
 
@@ -259,13 +273,17 @@ export class HudLayout {
   // go it is the oldest line that goes: the ones behind it have their own chance
   clock(el, dt) {
     const p = this.of(el), n = el.children.length; if (p) p.ends = true;
-    if (!n || this.waiting(el)) return;
-    if (p && p.let) { el.children[0].remove(); p.let = p.first = false; p.wait = 0; return; }
+    if (!n || this.hud.root.classList.contains('hidden')) return;   // (the title is up: they wait for the game)
+    if (p && p.let) { el.children[0].remove(); p.let = false; p.wait = 0; return; }
+    if (this.waiting(el)) {   // (no room for the oldest, not even over you: it lets the others go ahead, once)
+      const t = el.children[0]; if (p.st === WAIT && p.wait > PATIENCE * 2 + 1 && n > 1 && !t._back) { t._back = true; el.appendChild(t); }
+      return;
+    }
     const queue = !!el.querySelector('.later');
     for (let i = n - 1; i >= 0; i--) {
       const t = el.children[i]; if (t.classList.contains('later')) continue;
       t._up = (t._up || 0) + dt;
-      if (t._out) { if (t._up > t._out) { t.remove(); if (p) p.first = false; } }
+      if (t._out) { if (t._up > t._out) { t.remove(); if (el.children[0]) el.children[0].classList.remove('later'); } }   // (the next one takes its place at once: it needn't wait again)
       else if (t._up > t._left || (queue && t._up > 3)) { t._out = t._up + 0.6; t.style.transition = 'opacity .5s'; t.style.opacity = 0; }
     }
   }
@@ -549,6 +567,7 @@ export class HudLayout {
       const h = this.measure(p);
       if (!h || (!p.q && h.x1 - h.x0 > this.W * 0.97 && h.y1 - h.y0 > this.H * 0.6)) { this.drop(p); continue; }   // (nothing painted; or a screen of its own after all)
       if (!p.going) {
+        if (p.grow && p.n !== p.el.children.length) { p.n = p.el.children.length; p.sizes.length = 0; touched = true; }   // (its looks go by how many there are)
         if (!p.sizes[p.dom] || !near(p.sizes[p.dom], h)) p.sizes.length = 0;   // (it says something else now)
         p.sizes[p.dom] = p.home = h; p.lvl = p.dom; if (p.st === UP) p.box = this.at(p, p.tx, p.ty);
       }

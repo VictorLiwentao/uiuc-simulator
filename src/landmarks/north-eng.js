@@ -67,6 +67,13 @@ export function* build(kit) {
   function quad(M, a, b, c, d, hint, col) { tri(M, a, b, c, hint, col); tri(M, a, c, d, hint, col); }
   function add(M, g, col) { g.applyMatrix4(S.m); if (M !== GL) kit.tint(g, col || M.col); M.g.push(g); return g; }
   const bx = (M, x0, x1, y0, y1, z0, z1, col) => add(M, kit.box(x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, y0, (z0 + z1) / 2), col);
+  // the inside of an open cylinder (a fan stack, a ring)
+  const cylIn = (M, rt, rb, h, x, y, z, seg, col) => {
+    const g = kit.cyl(rt, rb, h, x, y, z, seg, true), n = g.attributes.normal.array, i = g.index && g.index.array;
+    for (let k = 0; k < n.length; k++) n[k] = -n[k];
+    if (i) for (let k = 0; k < i.length; k += 3) { const q = i[k]; i[k] = i[k + 1]; i[k + 1] = q; }
+    return add(M, g, col);
+  };
   const cyl = (M, rt, rb, h, x, y, z, seg, col, open = false) => add(M, kit.cyl(rt, rb, h, x, y, z, seg, open), col);
   const lathe = (M, pts, x, y, z, seg, col) => add(M, new THREE.LatheGeometry(pts.map(([r, yy]) => new V2(Math.max(0.001, r), yy)), seg).translate(x, y, z), col);
   const ext = (M, ring, y0, y1, col) => add(M, kit.extrude(ring, y0, y1), col);
@@ -524,7 +531,7 @@ export function* build(kit) {
       for (const [zz, s] of [[z0, -1], [z1, 1]]) { const f = s > 0 ? frame(x0, zz, 0, 1) : frame(x1, zz, 0, -1); for (let y = H + 0.4; y < top - 0.6; y += 0.18) fq(SM, f, 0.4, x1 - x0 - 0.4, y, y + 0.1, 0.01, LOU); }
       for (let i = 0; i < n; i++) {
         const x = x0 + (x1 - x0) * (i + 0.5) / n, z = (z0 + z1) / 2;
-        cyl(SM, r, r, 1.4, x, top, z, 16, '#c2c5c1', true); cyl(SM, r * 0.98, r * 0.98, 1.4, x, top, z, 16, '#7e8381', true);
+        cyl(SM, r, r, 1.4, x, top, z, 16, '#c2c5c1', true); cylIn(SM, r * 0.98, r * 0.98, 1.4, x, top, z, 16, '#7e8381');
         bx(SM, x - r, x + r, top + 0.5, top + 0.52, z - 0.03, z + 0.03, '#2f3234');
         cyl(SM, r * 0.96, r * 0.96, 0.04, x, top + 0.45, z, 16, '#2a2d2e'); cyl(SM, 0.35, 0.35, 0.35, x, top + 0.45, z, 8, '#5b5f60');
         for (let b = 0; b < 6; b++) { const a = b / 6 * Math.PI * 2; beam(SM, [x, top + 0.62, z], [x + Math.cos(a) * r * 0.9, top + 0.66, z + Math.sin(a) * r * 0.9], 0.45, 0.03, '#6a6f70'); }
@@ -911,7 +918,7 @@ export function* build(kit) {
       // copper lanterns
       for (const u of [0.45, 4.15]) {
         fb(SM, F, u - 0.04, u + 0.04, 3.3, 3.4, 0, 0.32, CU); fb(SM, F, u - 0.03, u + 0.03, 3.4, 4.4, 0, 0.05, '#7d8a86');
-        const p = F.P(u, 0, 0.34); cyl(SM, 0.13, 0.13, 1.25, p[0], 2.05, p[2], 6, '#d7dcd6'); for (const y of [2.0, 3.25]) cyl(SM, 0.16, 0.16, 0.08, p[0], y, p[2], 6, CU);
+        const p = F.P(u, 0, 0.34); cyl(SM, 0.13, 0.13, 1.25, p[0], 2.05, p[2], 6, '#d7dcd6'); { const [lx, lz] = W(p[0], p[2]); kit.lamp(lx, 2.68, lz, 0.36, 20); } for (const y of [2.0, 3.25]) cyl(SM, 0.16, 0.16, 0.08, p[0], y, p[2], 6, CU);
         cyl(SM, 0.02, 0.16, 0.25, p[0], 3.33, p[2], 6, CU); cyl(SM, 0.12, 0.01, 0.4, p[0], 1.6, p[2], 6, CU);
       }
       // white piers flanking the brick bay

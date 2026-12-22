@@ -87,8 +87,8 @@ export function* build(kit) {
       if (d.canopy) { H.slab(MT, d.canopy, F, u - w / 2 - 0.7, u + w / 2 + 0.7, y0 + h + 0.25, y0 + h + 0.45, -(d.cd ?? 1.6), 0); }
     } else {
       const ys = y0 + h - (st === 'arch' ? w / 2 : w * 0.45), pts = Q.archPts(u, w, y0, ys, st === 'arch' ? 'round' : 'pointed', 0.85, 8);
-      fpoly(MT, d.c || '#4a3326', F, pts, -0.03);
-      H.door(F, u, -0.035, { w: w - 0.36, h: ys - y0, y0, leaf: Math.min(2.25, ys - y0 - 0.08), wood: true, flat: 0.4, frame: d.c || '#4a3326', pullC: '#b08d4a' });   // the leaves, up to the spring of the arch
+      fpoly(MT, d.c || '#4a3326', F, pts, -0.022);
+      H.door(F, u, -0.042, { w: w - 0.36, h: ys - y0, y0, leaf: Math.min(2.25, ys - y0 - 0.08), wood: true, flat: 0.4, frame: d.c || '#4a3326', pullC: '#b08d4a' });   // the leaves, up to the spring of the arch
       const sc = d.stone || '#cfc3a6';
       for (let i = 1; i < pts.length; i++) if (!(pts[i - 1][1] === y0 && pts[i][1] === y0)) Q.strip(TR, sc, F.P(pts[i - 1][0], pts[i - 1][1], -0.06), F.P(pts[i][0], pts[i][1], -0.06), 0.34, F.n, 0.02);
       Q.strip(TR, sc, F.P(pts[pts.length - 1][0], pts[pts.length - 1][1], -0.06), F.P(pts[0][0], pts[0][1], -0.06), 0.34, F.n, 0.02);
@@ -147,8 +147,8 @@ export function* build(kit) {
       for (let i = -Math.floor(half / sq); i < Math.floor(half / sq); i++) if ((i + r) % 2 === 0) H.fq(TR, c, F, m + i * sq, m + (i + 1) * sq, y, y + sq, -0.03);
     }
   }
-  // a globe lamp on a black post (Bromley's entry walk), no light of its own
-  function globeLamp(x, z) { H.cyl(MT, '#1e2023', 0.07, 0.09, 3.6, x, 0, z, 6); H.cyl(MT, '#f3f1ea', 0.24, 0.24, 0.42, x, 3.6, z, 8); kit.collideCircle(x, z, 0.15, 3.8); }
+  // a globe lamp on a black post (Bromley's entry walk)
+  function globeLamp(x, z) { H.cyl(MT, '#1e2023', 0.07, 0.09, 3.6, x, 0, z, 6); H.cyl(MT, '#f3f1ea', 0.24, 0.24, 0.42, x, 3.6, z, 8); kit.lamp(x, 3.81, z, 0.46, 42); kit.collideCircle(x, z, 0.15, 3.8); }
   // a flagpole with a stars-and-stripes flag (red and white stripes, a navy canton), flying toward +x of dir
   function flagpole(x, z, h, dx = 1, dz = 0) {
     H.cyl(MT, '#d9dbdc', 0.06, 0.09, h, x, 0, z, 6); H.cyl(MT, '#d6b25a', 0.12, 0.12, 0.2, x, h, z, 6);
@@ -283,7 +283,7 @@ export function* build(kit) {
           const u = (h.u0 + h.u1) / 2;
           H.fq(MT, '#3a3f43', F, h.u0, h.u1, 0, 2.6, 1.39); H.fq(GL, C.glassT, F, h.u0 + 0.1, h.u1 - 0.1, 2.65, 2.95, 1.38);
           H.fq(MT, '#2b2f32', F, u - 0.02, u + 0.02, 0, 2.6, 1.38);
-          for (const s of [-1, 1]) H.fbx(MT, '#d9dad6', F, u + s * 1.45 - 0.08, u + s * 1.45 + 0.08, 1.9, 2.3, -0.12, 0);   // wall lamps
+          for (const s of [-1, 1]) H.fbx(MT, '#d9dad6', F, u + s * 1.45 - 0.08, u + s * 1.45 + 0.08, 1.9, 2.3, -0.12, 0), kit.lamp(...F.P(u + s * 1.45, 2.1, -0.14), 0.24, 9);   // wall lamps
         }
       }
     }
@@ -601,7 +601,7 @@ export function* build(kit) {
     // navy awning over the west terrace
     {
       const F = H.frame(-519.85, 174, -1, 0);    // west face, u runs south
-      H.quad(MT, '#22305a', F.P(0.5, 3.3, 0), F.P(10.5, 3.3, 0), F.P(10.5, 2.5, -2.6), F.P(0.5, 2.5, -2.6), [-1, 1.4, 0]);
+      H.sheet(MT, '#22305a', F.P(0.5, 3.3, 0), F.P(10.5, 3.3, 0), F.P(10.5, 2.5, -2.6), F.P(0.5, 2.5, -2.6), [-1, 1.4, 0]);
       H.fbx(MT, '#22305a', F, 0.5, 10.5, 2.15, 2.5, -2.62, -2.58);
       for (let u = 0.6; u < 10.5; u += 0.32) H.fbx(MT, C.white, F, u - 0.025, u + 0.025, 0, 0.95, -2.5, -2.45);
       H.fbx(MT, C.white, F, 0.5, 10.5, 0.92, 1.0, -2.52, -2.43);
@@ -1221,7 +1221,7 @@ export function* build(kit) {
     const BRK = '#8a3d2b', SCR = '#b9bec2', FIN = '#d8dcdf', DECKS = [3.3, 6.6, 9.9], TOP = 13.9;
     const TW = [[-420.0, -411.75, 795.4, 803.55, 17.6], [-504.3, -497.65, 796.8, 804.3, 17.6], [-414.2, -411.95, 765.65, 772.65, 16.0]];
     const inT = (p) => TW.some(([a, b, c, d]) => p[0] > a - 0.4 && p[0] < b + 0.4 && p[2] > c - 0.4 && p[2] < d + 0.4);
-    H.ext(MT, '#2f3235', kit.offset(ring, -1.2), 0, 12.9);
+    for (const q of kit.inset(ring, 1.2)) H.ext(MT, '#2f3235', q, 0, 12.9);
     for (const e of H.ringFrames(ring)) {
       const { F, L } = e; if (L < 1) continue;
       if (inT(F.P(L / 2, 0, 0.5))) continue;
@@ -1382,13 +1382,14 @@ export function* build(kit) {
         const pts = [[0, EAVE]]; for (let i = 1; i < 12; i++) { const u = L * i / 12; pts.push([u, yArc(k === 'E' ? z1 - u : z0 + u)]); } pts.push([L, EAVE]);
         fpoly(TR, GRY, F, pts, 0);
         for (let i = 0; i < pts.length - 1; i++) Q.strip(TR, '#e8eaeb', F.P(pts[i][0], pts[i][1] + 0.1, -0.05), F.P(pts[i + 1][0], pts[i + 1][1] + 0.1, -0.05), 0.35, F.n, 0.02);
+      for (let i = 0; i < pts.length - 1; i++) Q.strip(TR, '#e8eaeb', F.P(pts[i][0], pts[i][1] + 0.1, -0.05), F.P(pts[i + 1][0], pts[i + 1][1] + 0.1, -0.05), 0.35, F.n.map(v => -v), 0.02);
       }
     }
     // the barrel roof, its seams and eave fascias
     const segs = 12, zs = []; for (let i = 0; i <= segs; i++) zs.push(z0 - 0.5 + (z1 - z0 + 1) * i / segs);
     for (let i = 0; i < segs; i++) {
       const za = zs[i], zb = zs[i + 1], ya = yArc(Math.min(z1, Math.max(z0, za))) - (za < z0 ? 0.08 : 0), yb = yArc(Math.min(z1, Math.max(z0, zb))) - (zb > z1 ? 0.08 : 0), nz = (ya - yb) / (zb - za);
-      H.quad(RF, '#d4d8da', [x0 - 0.5, ya + 0.05, za], [x1 + 0.5, ya + 0.05, za], [x1 + 0.5, yb + 0.05, zb], [x0 - 0.5, yb + 0.05, zb], [0, 1, nz]);
+      H.sheet(RF, '#d4d8da', [x0 - 0.5, ya + 0.05, za], [x1 + 0.5, ya + 0.05, za], [x1 + 0.5, yb + 0.05, zb], [x0 - 0.5, yb + 0.05, zb], [0, 1, nz], 0.03);
       for (let x = x0 + 1.5; x < x1; x += 2.4) H.quad(MT, '#c2c7ca', [x - 0.05, ya + 0.08, za], [x + 0.05, ya + 0.08, za], [x + 0.05, yb + 0.08, zb], [x - 0.05, yb + 0.08, zb], [0, 1, nz]);
     }
     for (const z of [z0 - 0.5, z1 + 0.5]) H.bx(TR, '#e1e3e4', x0 - 0.55, x1 + 0.55, EAVE - 0.3, EAVE + 0.05, z - 0.12, z + 0.12);
@@ -1401,7 +1402,8 @@ export function* build(kit) {
       collideF(FN, a, b, -3.2, 0, 4.9);
     }
     H.fq(BR, BRK, FN, u - 2.6, u + 2.6, 3.6, 4.6, -0.01);
-    H.fq(GL, C.glassT, FN, u - 2.2, u + 2.2, 0, 3.2, -0.03); H.sash(MT, '#2d3236', FN, { u0: u - 2.2, u1: u + 2.2, y0: 0, y1: 3.2 }, -0.05, 0.09, [u - 1.1, u, u + 1.1], [2.5], 0.06);
+    H.fq(GL, C.glassT, FN, u - 2.2, u + 2.2, 0, 3.2, -0.03); H.sash(MT, '#2d3236', FN, { u0: u - 2.2, u1: u + 2.2, y0: 0, y1: 3.2 }, -0.05, 0.09, [u - 1.1, u + 1.1], [2.5], 0.06);
+    H.door(FN, u, -0.12, { w: 2.1, h: 2.46, leaf: 2.36, flat: 0.4, pull: 'bar', frame: '#2d3236', glass: C.glassT });
     H.slab(MT, '#2d3236', FN, u - 2.6, u + 2.6, 3.6, 3.95, -4.6, 0); H.hq(TR, '#cfd2d4', FN, u - 2.6, u + 2.6, 3.6, -4.6, 0, -1);
     H.hq(TR, C.conc, FN, u - 2.6, u + 2.6, 0.04, -4.6, 0, 1);
     Q.text(MT, '#e6e9eb', FN, 'SUSAN AND CLINT ATKINS', u - 15.5, 7.0, 0.55, -0.04, 0.05);

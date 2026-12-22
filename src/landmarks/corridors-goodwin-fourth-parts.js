@@ -166,35 +166,9 @@ export function* makeParts(F, kit) {
   G.fdoor = (fr, u, y0, w, h, o = {}) => F.flushDoor(fr, u, y0, w, h, { ...o, frame: o.frame || C.dark });
 
   // ------------------------------------------------------------------ roofs
-  // hipped roof on any (wound) outline: eaves on an outward offset 'ov' at the wall top y, slopes rising 'pitch' per
-  // metre to a flat deck inset 'inset' metres. Soffit under the overhang.
-  G.slopeRoof = (ring, y, { ov = 0.45, inset = 4, pitch = 0.6, p = C.slate, soffit = C.white, deck = null, fascia = null } = {}) => {
-    const r = F.wind(ring), out = kit.offset(r, ov), inn = kit.offset(r, -inset);
-    const yE = y - ov * pitch, yT = y + inset * pitch;
-    for (let i = 0; i < r.length; i++) {
-      const j = (i + 1) % r.length, a = r[i], b = r[j], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-3) continue;
-      const nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L;
-      F.quad(p, [out[i][0], yE, out[i][1]], [out[j][0], yE, out[j][1]], [inn[j][0], yT, inn[j][1]], [inn[i][0], yT, inn[i][1]], [nx, 1, nz]);
-    }
-    F.flatPoly(deck || p, inn, yT);
-    if (soffit && ov > 0.05) F.flatPoly(soffit, out, yE, -1, [kit.offset(r, -0.02)]);
-    if (fascia && ov > 0.05) F.ext(fascia, out, yE - 0.22, yE, [kit.offset(r, ov - 0.06)]);
-    return { yE, yT, pitch, y, inset };
-  };
-  // the largest safe hip inset for a ring: under half its narrowest width (probed along each edge's inward normal)
-  G.safeInset = (ring, cap = 6) => {
-    const r = F.wind(ring); let m = cap;
-    for (let i = 0; i < r.length; i++) {
-      const a = r[i], b = r[(i + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 2.5) continue;
-      const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L;   // inward
-      for (let d = 0.5; d < cap * 2; d += 0.5) {
-        const x = mx + nx * d, z = mz + nz * d;
-        let inside = false; for (let p = 0, q = r.length - 1; p < r.length; q = p++) { const A = r[p], B = r[q]; if ((A[1] > z) !== (B[1] > z) && x < (B[0] - A[0]) * (z - A[1]) / (B[1] - A[1]) + A[0]) inside = !inside; }
-        if (!inside) { m = Math.min(m, d * 0.45); break; }
-      }
-    }
-    return Math.max(0.6, m);
-  };
+  // hipped roof on any outline: F.slopeRoof in this kit's slate with a white soffit
+  G.slopeRoof = (ring, y, { p = C.slate, soffit = C.white, ...o } = {}) => F.slopeRoof(ring, y, { p, soffit, ...o });
+  G.safeInset = F.safeInset;
   G.flatRoofH = (ring, holes, y, yTop, { roofP = C.memb, copeP = C.ls, wallP = null, t = 0.3 } = {}) => {
     const r = F.wind(ring), hs = holes.map(h => F.wind(h));
     F.flatPoly(roofP, kit.offset(r, -t * 0.5), y, 1, hs.map(h => kit.offset(h, t * 0.5)));
@@ -267,9 +241,7 @@ export function* makeParts(F, kit) {
       F.letters(letter, fr, name, (u0 + u1) / 2, y1 + 0.1 + (bandH - nh) / 2, nh, nh * 0.9, -0.135, 0.14);
     }
     if (awning) {
-      const yA = y1 + 0.05, dA = 1.3;
-      F.quad(awning, fr.P(u0 + 0.1, yA + 0.05, 0), fr.P(u1 - 0.1, yA + 0.05, 0), fr.P(u1 - 0.1, yA - 0.55, -dA), fr.P(u0 + 0.1, yA - 0.55, -dA), [fr.n[0], 1, fr.n[2]]);
-      F.fq(awning, fr, u0 + 0.1, u1 - 0.1, yA - 0.85, yA - 0.55, -dA);
+      F.awning(awning, fr, u0 + 0.1, u1 - 0.1, y1 + 0.1, 0.6, 1.3, 0.3);
     }
   };
   // shop spans from the map (street.shops) on a building with this OSM id: [{ a: [x, z], b: [x, z], name }]
@@ -290,7 +262,7 @@ export function* makeParts(F, kit) {
     lines.forEach((t, i) => F.letters(C.white, g, t, W / 2, h - 0.3 - i * 0.28, cap, pitch, -0.015, 0.13));
     const p1 = g.P(W, 0, 0.3), back = F.frame(p1[0], p1[2], -fr.n[0], -fr.n[2]);
     lines.forEach((t, i) => F.letters(C.white, back, t, W / 2, h - 0.3 - i * 0.28, cap, pitch, -0.015, 0.13));
-    const c = g.P(W / 2, 0, 0.15); G.col(c[0], c[2], fr.d[0], fr.d[2], W + 0.2, 0.45, h);
+    const c = g.P(W / 2, 0, 0.15); G.col(c[0], c[2], fr.d[0], fr.d[2], W + 0.2, 0.45, h); kit.signLight(...F.W(c[0], c[2]), ...G.wn(fr));
     return true;
   };
 
@@ -354,7 +326,7 @@ export function* makeParts(F, kit) {
       }
       if (u != null) door = { e: front, u: Math.max(1.6, Math.min(front.L - 1.6, u)), w: d.w ?? 1.9, style: d.style || 'canopy', name: d.name, sign: d.sign };
     }
-    ctx.door = door;
+    ctx.door = door; if (door) F.entrance(door.e.fr, door.u);
     const wallOf = (e, y) => (s.upper && y >= s.upper.y ? (s.upper.pOf ? s.upper.pOf(e) : s.upper.p) : (s.wallOf ? s.wallOf(e) : s.wall || C.brick));
     const allEdges = edges.concat(holes.flatMap(h => G.edges(h.slice().reverse()).map(e => ({ ...e, court: true }))));
     for (const e of allEdges) {
@@ -392,11 +364,11 @@ export function* makeParts(F, kit) {
               G.fw(fr, u, y + 0.05, y + 2.25, Math.min(bw - 0.5, 1.9), { frame: Wf.frame, mull: true });
               F.fbox(bals.p || C.conc, fr, u - bw / 2, u + bw / 2, y - 0.12, y + 0.06, -dd, 0);
               const rp = bals.rail || C.dark;
-              F.fq(rp, fr, u - bw / 2, u + bw / 2, y + 0.98, y + 1.05, -dd - 0.01);
+              F.panel(rp, fr, u - bw / 2, u + bw / 2, y + 0.98, y + 1.05, -dd - 0.01, 0.06);
               F.hq(rp, fr, u - bw / 2, u + bw / 2, y + 1.05, -dd - 0.01, -dd + 0.05, 1);
-              for (const sd of [-1, 1]) F.sq(rp, fr, u + sd * bw / 2, y + 0.06, y + 1.05, -dd, 0, sd);
+              for (const sd of [-1, 1]) F.cheek(rp, fr, u + sd * bw / 2, y + 0.06, y + 1.05, -dd, 0, sd);
               if (bals.glass) { for (let uu = u - bw / 2 + 0.3; uu < u + bw / 2 - 0.1; uu += 0.3) F.fq(rp, fr, uu - 0.02, uu + 0.02, y + 0.06, y + 0.98, -dd - 0.005); F.fq(rp, fr, u - bw / 2, u + bw / 2, y + 0.06, y + 0.14, -dd - 0.005); }
-              else { F.fq(bals.panel || rp, fr, u - bw / 2, u + bw / 2, y + 0.06, y + 0.98, -dd); F.fq(bals.panel || rp, fr, u + bw / 2, u - bw / 2, y + 0.06, y + 0.98, -dd + 0.01); }
+              else F.panel(bals.panel || rp, fr, u - bw / 2, u + bw / 2, y + 0.06, y + 0.98, -dd);
               continue;
             }
             if (Wf.pair) { G.fw(fr, u - Wf.w / 2 - 0.12, y0, y1, Wf.w, Wf); G.fw(fr, u + Wf.w / 2 + 0.12, y0, y1, Wf.w, Wf); }
@@ -418,7 +390,7 @@ export function* makeParts(F, kit) {
           F.fbox(C.white, fr, u - hw, u + hw, y2 - 0.1, y2 + 0.15, -1.5, 0);
           for (const sd of [-1, 1]) F.cyl(C.white, 0.09, 0.09, y2 - 0.1 - yb, ...(() => { const q = fr.P(u + sd * (hw - 0.15), 0, -1.35); return [q[0], yb, q[2]]; })(), 6);
           F.fpoly(C.white, fr, [[u - hw, y2 + 0.15], [u + hw, y2 + 0.15], [u, y2 + 0.95]], -1.5);
-          for (const sd of [-1, 1]) F.quad(s.roofP || C.shingle, fr.P(u + sd * (hw + 0.1), y2 + 0.15, -1.6), fr.P(u + sd * (hw + 0.1), y2 + 0.15, 0.1), fr.P(u, y2 + 1.0, 0.1), fr.P(u, y2 + 1.0, -1.6), [fr.d[0] * sd, 1, fr.d[2] * sd]);
+          for (const sd of [-1, 1]) F.sheet(s.roofP || C.shingle, fr.P(u + sd * (hw + 0.1), y2 + 0.15, -1.6), fr.P(u + sd * (hw + 0.1), y2 + 0.15, 0.1), fr.P(u, y2 + 1.0, 0.1), fr.P(u, y2 + 1.0, -1.6), [fr.d[0] * sd, 1, fr.d[2] * sd]);
         } else F.fq(C.alu, fr, u - w / 2 - 0.3, u + w / 2 + 0.3, yb + dh + 0.1, yb + dh + 0.3, -0.03);
         let foot = 0;
         if (yb > 0.1) { const ns = Math.max(1, Math.round(yb / 0.16)); F.steps(C.conc, fr, u - w / 2 - 0.5, u + w / 2 + 0.5, yb, ns, 0.3, 0); foot = -ns * 0.3; }
@@ -630,7 +602,7 @@ export function* makeParts(F, kit) {
     F.fbox(trim, fr, u0 - 0.05, u1 + 0.05, h, h + 0.28, -dp, -dp + 0.3);
     const pitch = o.pitch ?? 0.3, ov = 0.3, yo = h + 0.28, yi = yo + (dp + ov) * pitch;
     if (o.roof !== 'flat') {
-      F.quad(roofP, fr.P(u0 - ov, yo, -dp - ov), fr.P(u1 + ov, yo, -dp - ov), fr.P(u1 + ov, yi, 0), fr.P(u0 - ov, yi, 0), [fr.n[0], 1, fr.n[2]]);
+      F.sheet(roofP, fr.P(u0 - ov, yo, -dp - ov), fr.P(u1 + ov, yo, -dp - ov), fr.P(u1 + ov, yi, 0), fr.P(u0 - ov, yi, 0), [fr.n[0], 1, fr.n[2]]);
       if (o.roof === 'hip') {
         F.tri(roofP, fr.P(u0 - ov, yo, -dp - ov), fr.P(u0 - ov, yi, 0), fr.P(u0 - ov, yo, 0), [-fr.d[0], 1, -fr.d[2]]);
         F.tri(roofP, fr.P(u1 + ov, yo, -dp - ov), fr.P(u1 + ov, yo, 0), fr.P(u1 + ov, yi, 0), [fr.d[0], 1, fr.d[2]]);

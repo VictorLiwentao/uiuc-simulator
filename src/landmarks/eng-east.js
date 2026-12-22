@@ -336,7 +336,7 @@ export function build(kit) {
         rod(Mt, fr.P(u + s * 2.5, 4.7, -1.65), fr.P(u + s * 2.5, 7.0, 0), 0.03);
         tint(Mt, M_BLACK); pr(Mt, fr, u + s * 2.5 - 0.15, u + s * 2.5 + 0.15, 6.85, 7.15, 0.05, 0, 'ftblr');
         const g = fr.P(u + s * 2.45, 4.08, -1.55);
-        tint(Tr, '#f3efe2'); addG(Tr, new THREE.SphereGeometry(0.17, 10, 8).translate(g[0], g[1], g[2]));
+        tint(Tr, '#f3efe2'); addG(Tr, new THREE.SphereGeometry(0.17, 10, 8).translate(g[0], g[1], g[2])); kit.lamp(g[0], g[1], g[2], 0.34, 24);
         tint(Mt, M_BLACK); rod(Mt, [g[0], 4.27, g[2]], [g[0], 4.4, g[2]], 0.02);
       }
       return [[u - dw / 2 - 0.5, u + dw / 2 + 0.5]];
@@ -593,7 +593,7 @@ export function build(kit) {
     {
       const L = HX1 - WX1, fr = frame(HX1, HZ0, 0, -1), holes = [];
       for (let k = 0; k < 7; k++) high(fr, holes, 2.4 + k * 4.6, 1.5, 5.2, 7.3);
-      wall(fr, 0, L, 3.9, KE, holes, K_BRK);
+      wall(fr, 0, L, 3.9, KE, holes, K_BRK); wall(fr, 0, 3, -0.2, 3.9, [], K_BRK);   // (down to the ground past the annex's end)
       band(Bk, K_BRK, fr, L, KE - 0.62, KE - 0.4, 0.1);
     }
     // hall, east gable facing the Ceramics Building: stepped parapet with stone coping and kneelers, oculus, louvre

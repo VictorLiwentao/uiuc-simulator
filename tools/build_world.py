@@ -47,6 +47,9 @@ def area(r):
 
 def dp(pts, eps):
     if len(pts) < 3: return pts
+    if pts[0] == pts[-1] and len(pts) > 3:   # a closed line (a sidewalk round a block): in two halves, or it shrinks to a point
+        far = max(range(len(pts)), key=lambda i: math.hypot(pts[i][0] - pts[0][0], pts[i][1] - pts[0][1]))
+        if 0 < far < len(pts) - 1: return dp(pts[:far + 1], eps)[:-1] + dp(pts[far:], eps)
     def rec(a, b):
         (x1, z1), (x2, z2) = pts[a], pts[b]
         dx, dz = x2 - x1, z2 - z1

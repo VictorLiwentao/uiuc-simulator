@@ -13,7 +13,7 @@
 //    door: [x, z, nx, nz] (the exact spot and outward normal, for an entrance the footprint does not show: a porch, the
 //    foot of a modelled stair, a link; it is not snapped), step: false (no doorstep: modelled steps are there already),
 //    leaf: a doorway drawn on the wall there, where the model has none of its own: 'pointed' (a church's pointed arch), or a
-//    style of SETS below ('steel') }]
+//    style of SETS below ('steel'), shop: the name the map's shop list has the building under, where it is another }]
 // A row is skipped when its building has a hand-built interior, a storefront, or a door from another provider.
 // The entrance points were set from the landmark modules (porticos, door bays, steps: src/landmarks/*.js), from the
 // street each building is addressed on, or, for the rest, the wall facing the nearest street or walk; then checked
@@ -39,13 +39,13 @@ const HALLS = [
   ["w52158249", "lab", "Everitt Laboratory", "Bioengineering", [-90.0, -370.6], {"rooms": ["Everitt 2310", "Everitt 1306"], "facts": ["Named for William L. Everitt, dean of engineering.", "Home of electrical engineering until ECEB opened in 2014."], "step": false}],
   ["w60921443", "admin", "Harker Hall", "University of Illinois Foundation", [45.1, -184.6], {"door": [45.55, -175.5, 0, 1], "step": false, "facts": ["Built in the 1870s as the Chemistry Laboratory, designed by Nathan Ricker.", "One of the oldest buildings on campus."]}],
   ["w60961625", "classroom", "Wohlers Hall", "Gies College of Business", [-236.4, 414.4], {"rooms": ["Wohlers 141", "Wohlers 245"], "facts": ["Opened as Commerce West; renamed for alumnus Albert Wohlers."]}],
-  ["w83023679", "library", "Funk ACES Library", "Agricultural, Consumer and Environmental Sciences", [155.7, 499.2], {"rooms": ["Heritage Room", "Reading Room"], "facts": ["The ACES Library, Information and Alumni Center opened in 2001."], "floors": 5}],
+  ["w83023679", "library", "Funk ACES Library", "Agricultural, Consumer and Environmental Sciences", [176.2, 519.5], {"rooms": ["Heritage Room", "Reading Room"], "facts": ["The ACES Library, Information and Alumni Center opened in 2001."], "floors": 5, "shop": "Funk Library"}],
   ["w83023683", "classroom", "Education Building", "Education", [-207.7, 538.8], {"rooms": ["Education 22", "Education 2"], "facts": ["Designed by A. Richard Williams and opened in 1964."], "step": false}],
   ["w104338289", "classroom", "College of Law", "Law", [-343.9, 729.5], {"rooms": ["Max L. Rowe Auditorium", "Albert E. Jenner Jr. Law Library", "Courtroom"], "door": [-343.9, 729.5, 0, 1]}],
   ["w104433868", "museum", "Krannert Art Museum", "Art and Design", [-345.0, 613.0], {"rooms": ["Kinkead Pavilion", "Link Gallery"], "facts": ["Krannert Art Museum opened in 1961, a gift of Herman and Ellnora Krannert.", "It is the second largest fine art museum in Illinois."]}],
-  ["w126563307", "health", "McKinley Health Center", "Student Health", [647.5, 510.8], {"rooms": ["Pharmacy", "Health Resource Center"], "facts": ["Named for Senator William B. McKinley, who paid for the first student hospital."]}],
+  ["w126563307", "health", "McKinley Health Center", "Student Health", [647.4, 505.6], {"rooms": ["Pharmacy", "Health Resource Center"], "facts": ["Named for Senator William B. McKinley, who paid for the first student hospital."], "step": false}],
   ["w128248718", "lab", "Edward R. Madigan Laboratory", "Agricultural Sciences", [286.9, 378.9], {"rooms": ["Madigan B102"], "facts": ["Named for Edward R. Madigan, U.S. Secretary of Agriculture and Illinois congressman."], "door": [286.94, 378.9, 0, -1], "step": false}],
-  ["w137367398", "gym", "Irwin Indoor Football Facility", "Illinois Football", [-597.5, 683.5], {"rooms": ["Indoor Field"]}],
+  ["w137367398", "gym", "Irwin Indoor Football Facility", "Illinois Football", [-594.2, 683.5], {"rooms": ["Indoor Field"]}],
   ["w137367409", "classroom", "David Kinley Hall", "Economics and Political Science", [-87.3, 413.2], {"rooms": ["DKH 114", "DKH 119"], "facts": ["Named for David Kinley, university president from 1920 to 1930."], "step": false}],
   ["w137367429", "gym", "Activities and Recreation Center", "Recreation", [-789.2, 713.9]],
   ["w137367434", "gym", "Huff Hall", "Illinois Volleyball and Applied Health Sciences", [-502.5, 418.2], {"rooms": ["George Huff Gym", "Huff 112"], "facts": ["Home court of Illinois volleyball, wrestling and gymnastics.", "Named for George Huff, the athletic director who built Illinois sports."], "step": false}],
@@ -61,7 +61,7 @@ const HALLS = [
   ["w137475383", "gym", "Stock Pavilion", "Animal Sciences", [2.6, 717.5], {"rooms": ["Show Arena"], "facts": ["Built for livestock judging; students still show cattle on its dirt floor."], "floors": 2, "door": [2.61, 717.51, 0.007, 1]}],
   ["w137480084", "research", "National Soybean Research Center", "Crop Sciences", [388.4, 661.2], {"rooms": ["Soybean Innovation Lab"], "step": false}],
   ["w137480094", "classroom", "Turner Hall", "Crop Sciences", [222.7, 493.2], {"rooms": ["Turner W-109", "Turner Hall Greenhouse"], "facts": ["Named for Jonathan Baldwin Turner, who campaigned for the land-grant colleges."], "door": [222.7, 493.2, -1, 0.0075], "step": false}],
-  ["w137480102", "arts", "Art Annex Studio 1", "Art and Design", [134.4, 603.0], {"rooms": ["Sculpture Studio"]}],
+  ["w137480102", "arts", "Art Annex Studio 1", "Art and Design", [156.6, 629.2], {"rooms": ["Sculpture Studio"]}],
   ["w137480108", "lab", "Agricultural Bioprocess Laboratory", "Food Science", [140.8, 669.5], {"rooms": ["Pilot Plant"]}],
   ["w137490801", "arts", "Smith Memorial Hall", "Music", [126.0, 180.8], {"rooms": ["Smith Recital Hall", "Smith Memorial Room"], "facts": ["Named for trustee Thomas J. Smith, whose gift paid for a music building.", "Opened in 1920."], "step": false}],
   ["w137490808", "classroom", "Davenport Hall", "Anthropology and Geography", [54.7, 16.8], {"rooms": ["Davenport 109A"], "facts": ["Built as the Agriculture Building; named for Dean Eugene Davenport.", "The carving over the Quad doors praises the soil of Illinois."], "door": [54.74, 16.82, -1, 0.01], "step": false}],
@@ -87,16 +87,16 @@ const HALLS = [
   ["w137918183", "classroom", "Transportation Building", "Industrial and Enterprise Systems Engineering", [160.6, -480.0], {"rooms": ["Transportation 101", "Transportation 114"], "facts": ["Built for railway engineering, when Illinois had its own test cars and track."], "door": [160.6, -480.03, -1, 0.03], "step": false}],
   ["w137918184", "chapel", "Wesley United Methodist Church", "Wesley Foundation", [188.0, -294.8], {"rooms": ["Great Hall", "Etc. Coffeehouse"]}],
   ["w138048550", "admin", "Bielfeldt Athletic Administration Building", "Illinois Athletics", [-407.5, 1206.7], {"rooms": ["Hall of Fame Lobby"], "door": [-407.54, 1206.72, 0.432, -0.902], "step": false}],
-  ["w138048568", "gym", "Ubben Basketball Complex", "Illinois Basketball", [-353.7, 1256.0], {"rooms": ["Practice Courts"]}],
+  ["w138048568", "gym", "Ubben Basketball Complex", "Illinois Basketball", [-352.9, 1256.0], {"rooms": ["Practice Courts"]}],
   ["w138183408", "admin", "Coble Hall", "Graduate College", [-164.1, -155.2], {"step": false}],
   ["w138183424", "admin", "Swanlund Administration Building", "University Administration", [-238.6, -175.7], {"facts": ["Named for Maybelle Leland Swanlund, one of the university's great benefactors."], "step": false}],
   ["w138183446", "arts", "Harding Band Building", "Illinois Bands", [-284.6, 285.4], {"rooms": ["Band Rehearsal Hall"], "facts": ["Home of the Marching Illini.", "It houses the Sousa Archives and Center for American Music."], "step": false}],
-  ["w138260130", "arts", "Japan House", "Japanese Arts and Culture", [795.1, 1605.9], {"rooms": ["Tea Rooms", "Tea Garden"], "facts": ["Tea ceremony has been taught at Illinois since the 1960s."], "ifFree": 1}],
+  ["w138260130", "arts", "Japan House", "Japanese Arts and Culture", [782.0, 1596.7], {"rooms": ["Tea Rooms", "Tea Garden"], "facts": ["Tea ceremony has been taught at Illinois since the 1960s."], "ifFree": 1, "step": false}],
   ["w138260136", "research", "NCSA Petascale Computing Facility", "Supercomputing", [-1241.5, 1296.8], {"rooms": ["Machine Room"], "facts": ["Built for the Blue Waters supercomputer."], "door": [-1241.55, 1296.8, 1, -0.008]}],
   ["w138260142", "research", "Illinois Simulator Laboratory", "Beckman Institute", [342.7, 1837.9], {"rooms": ["Driving Simulator", "Flight Simulator"]}],
   ["w138260144", "research", "Caterpillar Building", "Research Park", [-963.7, 1648.8], {"door": [-963.7, 1648.8, 1, -0.002]}],
   ["w138260147", "research", "I Building", "Research Park", [-1102.8, 1618.8], {"door": [-1102.79, 1618.8, -0.022, 1]}],
-  ["w138260156", "research", "Atkins Building", "Research Park", [-1057.7, 1525.0]],
+  ["w138260156", "research", "Atkins Building", "Research Park", [-1080.8, 1484.9]],
   ["w138260157", "classroom", "Veterinary Medicine Basic Sciences Building", "Veterinary Medicine", [520.9, 1654.0], {"rooms": ["Anatomy Lab", "Vet Med Library"]}],
   ["w138260166", "lab", "Horticulture Field Laboratory", "Crop Sciences", [1081.8, 1188.3], {"step": false}],
   ["w138383863", "admin", "State Regional Office Building", "State of Illinois", [-1040.9, 2174.8], {"door": [-1040.9, 2174.8, -0.006, 1]}],
@@ -129,8 +129,8 @@ const HALLS = [
   ["w142439023", "research", "Superconductivity Center", "Physics", [322.2, -519.7], {"door": [322.25, -519.7, -1, 0.006]}],
   ["w144480164", "gym", "Henry Dale and Betty Smith Football Center", "Illinois Football", [-542.2, 853.0], {"rooms": ["Weight Room"]}],
   ["w151319469", "gym", "Orchard Downs Community Center", "Recreation", [1161.6, 1804.9], {"step": false}],
-  ["w175621683", "admin", "Asian American Cultural Center", "Student Affairs", [198.5, 120.5], {"rooms": ["Lounge"], "ifFree": 1, "door": [198.46, 120.5, 0.022, 1]}],
-  ["w175621701", "chapel", "Channing-Murray Foundation", "Channing-Murray Foundation", [170.2, 56.5], {"rooms": ["Red Herring Restaurant"], "ifFree": 1}],
+  ["w175621724", "arts", "Canopy Club", "Live Music", [297.4, 94.3], {"door": [297.35, 94.32, -1, 0], "step": false}],
+  ["w175621683", "admin", "Asian American Cultural Center", "Student Affairs", [198.5, 120.5], {"rooms": ["Lounge"], "ifFree": 1, "door": [198.46, 120.5, 0.022, 1]}],  ["w175621701", "chapel", "Channing-Murray Foundation", "Channing-Murray Foundation", [170.2, 56.5], {"rooms": ["Red Herring Restaurant"], "ifFree": 1}],
   ["w175621718", "admin", "Bruce D. Nesbitt African American Cultural Center", "Student Affairs", [172.4, 140.7], {"rooms": ["Lounge"], "ifFree": 1, "door": [172.43, 140.7, 0.013, 1]}],
   ["w175628227", "classroom", "Early Child Development Laboratory", "Human Development and Family Studies", [529.2, 167.9]],
   ["w175628230", "classroom", "Child Development Laboratory", "Human Development and Family Studies", [440.0, 175.7], {"rooms": ["Observation Booths"], "step": false}],
@@ -201,7 +201,7 @@ const HALLS = [
   ["w562609204", "lab", "Optical Physics Engineering Building", "Engineering", [-195.0, -450.5], {"step": false}],
   ["w573357335", "chapel", "St. Mary Catholic Church", "Congregation", [-200.4, -1128.4], {"step": false}],
   ["w585465867", "chapel", "New Covenant Fellowship", "Congregation", [-1518.5, -806.5], {"step": false}],
-  ["w585465887", "health", "Christie Clinic", "Health Care", [-1426.6, -892.0]],
+  ["w585465887", "health", "Christie Clinic", "Health Care", [-1426.6, -892.0], {"leaf": "steel"}],
   ["w585465888", "health", "Christie Clinic Radiation Oncology", "Health Care", [-1503.1, -975.6]],
   ["w593415958", "health", "Promise Healthcare", "Health Care", [-1392.9, 140.4]],
   ["w605445344", "museum", "University of Illinois Pollinatarium", "Entomology", [1073.1, 2219.5], {"rooms": ["Observation Hive"], "facts": ["A science centre all about bees and other pollinators."], "step": false}],
@@ -220,7 +220,7 @@ const HALLS = [
   ["w620401486", "health", "Zarbuck Chiropractic Clinic", "Health Care", [831.8, -587.5], {"door": [831.75, -587.45, -1, 0]}],
   ["w620963181", "library", "Oak Street Library Facility", "University Library", [-1237.8, -111.6], {"rooms": ["High-Density Stacks"], "facts": ["Millions of volumes wait here on shelves about forty feet high."], "step": false}],
   ["w623506584", "admin", "Chez Veterans Center", "Center for Wounded Veterans in Higher Education", [579.5, 141.2], {"step": false}],
-  ["w626446443", "lab", "Meat Science Laboratory", "Animal Sciences", [360.9, 879.5], {"rooms": ["Meat Salesroom"], "facts": ["The student-staffed salesroom sells meat cut right here."]}],
+  ["w626446443", "lab", "Meat Science Laboratory", "Animal Sciences", [360.9, 879.5], {"rooms": ["Meat Salesroom"], "facts": ["The student-staffed salesroom sells meat cut right here."], "shop": "Meat Science Lab"}],
   ["w643246733", "arts", "Busey's Hall / Princess Theater", "Performing Arts", [1604.0, -577.0]],
   ["w650908947", "health", "Carle Foundation Hospital Research", "Health Care", [1667.6, -799.0]],
   ["w651220072", "classroom", "Canaan Academy", "School", [1325.6, -700.0], {"step": false}],
@@ -238,7 +238,7 @@ const HALLS = [
   ["w904628673", "chapel", "First Church of Christ Scientist", "Congregation", [1187.8, 17.0], {"step": false}],
   ["w905651138", "chapel", "Koinonia House", "Campus Ministry", [-616.8, -80.6]],
   ["w910533657", "chapel", "McKinley Memorial Presbyterian Church", "Campus Ministry", [-430.8, -143.0], {"door": [-430.75, -143.03, 1, -0.007], "step": false}],
-  ["w1127856717", "gym", "Susan and Clint Atkins Baseball Training Center", "Illinois Baseball", [-292.1, 1122.5], {"rooms": ["Batting Cages"]}],
+  ["w1127856717", "gym", "Susan and Clint Atkins Baseball Training Center", "Illinois Baseball", [-316.4, 1098.05], {"rooms": ["Batting Cages"]}],
   ["w1127856718", "gym", "Rex and Alice A. Martin Softball Training Center", "Illinois Softball", [77.5, 1093.6], {"rooms": ["Batting Cages"]}],
   ["w1264844582", "classroom", "Steven S. Wymer Hall", "Gies College of Business", [-394.5, 393.9], {"rooms": ["Wymer Auditorium"]}],
   ["w1264844586", "admin", "University of Illinois Foundation", "University of Illinois Foundation", [-644.4, 1462.8]],
@@ -248,7 +248,7 @@ const HALLS = [
   ["w1323094257", "chapel", "Morning Star Free Will Baptist Church", "Congregation", [-16.1, -1773.2], {"step": false}],
   ["w1356709622", "library", "Champaign Public Library - Douglass Branch", "Public Library", [-362.9, -1760.2]],
   ["w1370732651", "arts", "Music Building", "Music", [334.4, 130.6], {"rooms": ["Music Building Auditorium", "Practice Rooms"]}],
-  ["w1374194691", "dining", "Lincoln Avenue Dining Hall", "University Housing Dining", [590.5, 380.0], {"rooms": ["LAR Dining Room", "Field of Greens"]}],
+  ["w1374194691", "dining", "Lincoln Avenue Dining Hall", "University Housing Dining", [590.5, 380.0], {"rooms": ["LAR Dining Room", "Field of Greens"], "shop": "Lincoln/Allen Dining Hall"}],
   ["w1374253572", "library", "Music and Performing Arts Library", "Music", [372.2, 61.5], {"rooms": ["Listening Room"]}],
   ["w1374550510", "health", "Carle Foundation Hospital North Building", "Health Care", [953.6, -1119.8]],
   ["w1418486738", "admin", "Bennett Administrative Center", "Public Service", [1693.6, -633.8]],
@@ -258,13 +258,33 @@ const HALLS = [
   ["r8096057", "classroom", "Urbana Middle School", "School", [1757.5, 416.3], {"step": false}],
   ["r8128904", "research", "Children's Research Center", "Children and Family Research", [-1141.1, 2293.9], {"door": [-1141.1, 2293.9, 1, 0.004]}],
   ["r8636142", "classroom", "Doris Kelley Christopher Hall", "Human Development and Family Studies", [650.7, 130.4], {"rooms": ["Family Resiliency Center"], "facts": ["Named for alumna Doris Kelley Christopher, founder of The Pampered Chef."]}],
-  ["r8728230", "gym", "Atkins Tennis Center", "Illinois Tennis", [0.5, 1216.0], {"rooms": ["Indoor Courts"]}],
+  ["r8728230", "gym", "Atkins Tennis Center", "Illinois Tennis", [20.25, 1232.0], {"rooms": ["Indoor Courts"], "shop": "Outdoor Tennis Courts"}],
   ["r8840903", "research", "Nick Holonyak, Jr. Micro and Nanotechnology Laboratory", "Electrical and Computer Engineering", [-40.7, -771.7], {"rooms": ["MNTL 1000", "Cleanroom Viewing Gallery"], "facts": ["Named for Nick Holonyak Jr., the Illinois professor who made the first visible-light LED."], "door": [-40.7, -771.7, 0, -1]}],
   ["r14696445", "health", "Hospital Building", "Health Care", [-45.2, -1125.2], {"step": false}],
   ["r18885570", "chapel", "Twin City Bible Church", "Campus Ministry", [722.9, 588.1]],
 ];
 
+// shops at the back or the side of a hand-built block, where its wall has no door: a painted steel one is drawn there.
+// [name, x, z (the middle of its front), metres to the right of it as you face it]. npm run doors finds such walls.
+const BLANK = [
+  ['Illini Land Fellowship of Christian Athletes', -1418.2, -1046.5, 1.2], ['Walgreens', -1427.0, -929.9, -1.2], ['Signature Grill', -347.2, -303.7, 0],
+  ['Campus Mobile Solutions', -400.8, -375.6, -0.6], ['BrewLab Coffee', -404.2, -361.4, 0.1], ['Illini Inn', -549.6, -38.1, 0], ['Moge Tee', -355.1, -308.1, 0],
+  ['Sushi Ichiban', -162.6, -390.6, 0], ["Cao's Hot Pot", -262.8, -384.6, -0.2], ['Cowboy Monkey', -1360.7, -1113.8, -1.5], ['Dandy Hound', -1349.4, -1097.7, 0],
+  ["Watson's Shack and Rail", -1421.6, -1151.9, 2.7], ['Speed Lube', -644.5, -951.3, 0], ['Golden Wok', -477.9, -957.9, 0],
+];
 function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) % 1000003 + 1; }
+
+const blankShops = (doors) => BLANK.flatMap(([n, x, z, u]) => doors.filter(d => d.kind === 'shop' && d.name === n && Math.hypot(d.x - x, d.z - z) < 3)
+  .map(d => ({ x: d.x + d.nz * u, z: d.z - d.nx * u, nx: d.nx, nz: d.nz, leaf: 'steel', y: 0 })));
+
+// The map's list of shops also holds whole buildings (a health center, a library, a gym), at the middle of whichever wall
+// it liked. Where one of them is a hall here, the hall's door is its door: is this shop such a building's own entry?
+// (The Virginia has its fitted-out shop interior: that one stays a shop.)
+let OWN = null;
+export function isHallsOwnShop(osm, name) {
+  if (!OWN) { OWN = new Set(); for (const [id, , n, , , o = {}] of HALLS) if (n !== 'Virginia Theater') { OWN.add(id + n); if (o.shop) OWN.add(id + o.shop); } }
+  return OWN.has(osm + name);
+}
 
 export function doors(world, ctx) {
   const out = [];
@@ -290,7 +310,7 @@ export function doors(world, ctx) {
       const dd = Math.hypot(c.x - at[0], c.z - at[1]); if (dd < bd) { bd = dd; bi = i; R = r; s0 = c; }
     }
     if (!s0) continue;
-    if (ctx.heroB.has(bi) || ctx.shopB.has(bi) || taken.has(bi) || (ctx.gone && ctx.gone.has(bi))) continue;
+    if (ctx.heroB.has(bi) || (ctx.shopB.has(bi) && !(ctx.selfB && ctx.selfB.has(bi))) || taken.has(bi) || (ctx.gone && ctx.gone.has(bi))) continue;
     const b = world.b[bi]; if (HERO_NAMES.has(world.names[b[6]])) continue;
     // a plain (not hand-modelled) building already draws a door with its steps or canopy: that is the entrance
     const own = recs && recs[bi] && recs[bi].door;
@@ -320,7 +340,7 @@ export function doors(world, ctx) {
     out.push(d); put(d); taken.add(bi);
   }
   try { drawSteps(ctx.game, out.filter(d => !d.noStep)); } catch (e) { console.warn('hall doors: doorsteps not drawn', e); }
-  try { drawLeaves(ctx.game, out.filter(d => d.leaf === 'pointed')); drawSets(ctx.game, out.filter(d => SETS[d.leaf])); } catch (e) { console.warn('hall doors: door leaves not drawn', e); }
+  try { drawLeaves(ctx.game, out.filter(d => d.leaf === 'pointed')); drawSets(ctx.game, [...out.filter(d => SETS[d.leaf]), ...blankShops(ctx.doors || [])]); } catch (e) { console.warn('hall doors: door leaves not drawn', e); }
   return out;
 }
 

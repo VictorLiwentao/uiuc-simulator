@@ -201,6 +201,7 @@ input[type=range] { width: calc(200px * var(--s)); }
 #hint .hk { white-space: nowrap; margin-left: 12px; }
 #menubtn { display: flex; align-items: center; gap: 8px; }
 #menubtn .ic { font-size: 1.15em; line-height: 1; }
+@media (max-width: 340px) { #menubtn { font-size: 0; gap: 0; padding: 8px 14px; } #menubtn .ic { font-size: 17px; } }   /* (its word would push the acorns onto the map) */
 #banner { top: calc(15vh + var(--sat)); }
 #banner .bk { font-family: var(--ui); font-size: calc(12.5px * var(--s)); font-weight: 700; letter-spacing: 0.42em; text-transform: uppercase; color: #ffb27a; text-shadow: 0 1px 10px rgba(0,0,0,0.7); min-height: 1.2em; margin-bottom: 8px; }
 #banner .bt { font-size: clamp(34px, 5vw, 64px); }

@@ -326,25 +326,6 @@ export function build(kit) {
     // hip and ridge rolls
     const lift = p => [p[0], p[1] + 0.07, p[2]];
     for (const [p, q] of [[E[0], Bk[0]], [E[1], Bk[1]], [E[2], Bk[2]], [E[3], Bk[3]], [Bk[0], Rs], [Bk[1], Rs], [Bk[2], Rn], [Bk[3], Rn], [Rs, Rn]]) beam(RF, lift(p), lift(q), 0.2, 0.12);
-    // standing seams, perpendicular to the eaves (kinked at the bell-cast); on the quad and Springfield faces
-    // they start behind the lunette hood
-    const seam = (Pt, t0, t1, n1, n2, s) => {
-      if (t1 - t0 < 0.08) return;
-      if (t0 < TB && t1 > TB) { rib(Pt(t0), Pt(TB), n1, s); rib(Pt(TB), Pt(t1), n2, s); } else rib(Pt(t0), Pt(t1), t1 <= TB ? n1 : n2, s);
-    };
-    const hoodS = u => LB + Math.sqrt(Math.max(0, (LO + 0.05) ** 2 - u * u)), hoodN = u => LB + GA * (1 - Math.abs(u) / GW) + 0.05;
-    for (const [zE, sg, i, hood, hw2] of [[Z1, -1, 0, hoodS, LO + 0.05], [Z0, 1, 2, hoodN, GW]]) {
-      for (let x = X0 + SEAM; x < X1 - SEAM * 0.5; x += SEAM) {
-        const tH = Math.min(x - X0, X1 - x) - 0.03, t0 = Math.abs(x - cx) < hw2 ? tR(hood(x - cx)) + 0.02 : 0.02;
-        seam(t => [x, hR(t), zE + sg * t], t0, tH, lo[i], up[i], [1, 0, 0]);
-      }
-    }
-    for (const [xE, sg, i] of [[X0, 1, 3], [X1, -1, 1]]) {
-      for (let z = Z0 + SEAM; z < Z1 - SEAM * 0.5; z += SEAM) {
-        const tH = Math.min(z - Z0 - 0.03, Z1 - z - 0.03, hw);
-        seam(t => [xE + sg * t, hR(t), z], 0.02, tH, lo[i], up[i], [0, 0, 1]);
-      }
-    }
     return { cx, cz, yt };
   }
 
@@ -560,20 +541,6 @@ export function build(kit) {
       quad(RF, pt(RM - w, a, hC(RM - w) + 0.01), pt(RM - w, b, hC(RM - w) + 0.01), pt(RM, b, YR + up), pt(RM, a, YR + up), ONE, [-sm, 1, cm]);
       quad(RF, pt(RM + w, b, hC(RM + w) + 0.01), pt(RM + w, a, hC(RM + w) + 0.01), pt(RM, a, YR + up), pt(RM, b, YR + up), ONE, [sm, 1, -cm]);
     }
-    // standing seams running down the slopes (skipped where the pavilion roofs cover them)
-    const hidden = (p, q) => hP(p[0], p[2]) > p[1] + 0.1 && hP(q[0], q[2]) > q[1] + 0.1;
-    for (const [rA, rB, rC, sgn] of [[rs, rs + CRB, RM, -1], [rn, rn - CRB, RM, 1]]) {
-      const dth = SEAM / rA;
-      for (let th = th0 + dth / 2; th < th1; th += dth) {
-        const s = Math.sin(th), c = Math.cos(th);
-        for (const [r0, r1] of [[rA, rB], [rB, rC]]) {
-          const p = pt(r0, th, hC(r0) + 0.01), q = pt(r1, th, hC(r1) - 0.01);
-          if (hidden(p, q)) continue;
-          const sl = Math.abs((hC(r1) - hC(r0)) / (r1 - r0));
-          rib(p, q, unit([sgn * s * sl, 1, -sgn * c * sl]), [c, 0, s]);
-        }
-      }
-    }
     // a continuous glazed skylight band low on the quad slope, running between the pavilion roofs
     const r1 = rs + 0.6, r2 = rs + 2.75, cb = 0.14, RK = RS + 1.5;
     const G = (r, th, h) => pt(r, th, hC(r) + h);
@@ -670,7 +637,7 @@ export function build(kit) {
     for (const lx of [-W / 2 - 0.1, W / 2 + 0.1]) { const q = Lp(lx, 0, 0); add(RF, kit.box(0.1, Y0 + H + 0.12, 0.1, q[0], 0, q[2], ry), K.bronze); }
     TX.pos.push(...Lp(-W / 2, Y0, 0.052), ...Lp(W / 2, Y0, 0.052), ...Lp(W / 2, Y0 + H, 0.052), ...Lp(-W / 2, Y0, 0.052), ...Lp(W / 2, Y0 + H, 0.052), ...Lp(-W / 2, Y0 + H, 0.052));
     TX.uv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
-    kit.collideBox(sx, sz, W + 0.4, 0.3, ry, 2.4);
+    kit.collideBox(sx, sz, W + 0.4, 0.3, ry, 2.4); kit.signLight(sx, sz, sn, c);
   }
 
   // collision for the crescent range
@@ -686,7 +653,7 @@ export function build(kit) {
     brick: kit.material({ color: '#aa6753', kind: 0, top: '#a7634e', y0: 0, y1: 28, vertexColors: true }),
     trim: kit.material({ color: '#f6efe2', kind: 2, vertexColors: true }),
     glass: kit.material({ color: '#2a3b3d', kind: 4 }),
-    roof: kit.material({ color: '#5f777a', kind: 5, rough: 0.48, metal: 0.4, vertexColors: true }),
+    roof: kit.material({ color: '#5f777a', kind: 5, rough: 0.48, metal: 0.4, vertexColors: true, seams: { pitch: SEAM, w: 0.1, colour: '#5f777a', arc: [C[0], C[1], RM] } }),
   };
   const fin = M => {
     if (M.p.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(M.p, 3)); g.setAttribute('color', new T.Float32BufferAttribute(M.c, 3)); g.computeVertexNormals(); M.g.push(g); }
