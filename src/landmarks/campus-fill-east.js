@@ -452,7 +452,7 @@ function music(F, G, C, kit) {
     id: 'w1370732651', E: 16.2, yb: 0.15, wall: BR, bay: 2.6, margin: 0.9,
     rows: [{ y0: 0.4, y1: 3.6, w: 2.1, o: shop }, { y0: 5.3, y1: 8.1, w: 0.75, o: slit }, { y0: 9.1, y1: 11.9, w: 0.75, o: slit }, { y0: 12.8, y1: 15.2, w: 0.75, o: slit }],
     bands: [{ y0: 4.25, y1: 4.75, p: CO, out: 0.12 }],
-    doors: [{ at: [-2.9, 29.6], w: 3.6, h: 3.0, style: 'canopy', dp: 2.6, name: 'MUSIC BUILDING', canP: CO }],
+    doors: [{ at: [-2.9, 29.6], w: 3.6, h: 3.0, style: 'canopy', dp: 2.6, name: 'MUSIC BUILDING', canP: CO, nameP: DK }],
     edge: (e) => inT(e),
     post: (e, us, c) => { for (let k = 0; k + 1 < us.length; k++) { const u = (us[k] + us[k + 1]) / 2; if (c.doors.some(d => d.e === e && Math.abs(u - d.u) < d.w / 2 + 0.5)) continue; F.fbox(BR, e.fr, u - 0.25, u + 0.25, 0, 4.25, -0.12, 0.02); } },
     roof: { type: 'flat', par: 0.9, cope: CO, wallP: BR, plant: [[-8, 10, 5, 4, 1.8], [4, 20, 3, 3, 1.4]] },
@@ -468,7 +468,7 @@ function music(F, G, C, kit) {
     F.flatRoof(tr, 20.0, 20.7, { roofP: P('roof', '#6f7170'), copeP: CO, wallP: BR });
     // plaza before the south entrance
     const d = ctx.doors[0];
-    if (d) { G.pad(C.pave, d.e.fr, d.u - 7, d.u + 7, -0.3, -6.5, 0.045); for (const s of [-1, 1]) { const q = d.e.fr.P(d.u + s * 5.5, 0, -4.5); G.planter(q[0], q[2], 1.5, 0.5); const b = d.e.fr.P(d.u + s * 3.2, 0, -5.6); G.bench(b[0], b[2], Math.atan2(d.e.fr.n[0], d.e.fr.n[2]) + Math.PI); } }
+    if (d) { G.pad(C.pave, d.e.fr, d.u - 7, d.u + 7, -0.3, -6.5, 0.045); for (const s of [-1, 1]) { const q = d.e.fr.P(d.u + s * 5.5, 0, -4.5); G.planter(q[0], q[2], 1.5, 0.5); const b = d.e.fr.P(d.u + s * 3.4, 0, -1.6); G.bench(b[0], b[2], Math.atan2(d.e.fr.n[0], d.e.fr.n[2]) + Math.PI); } }
     for (const [x, z, h, k] of [[-26, 34, 10, 'maple'], [18, 36, 9, 'locust'], [-26, -8, 10, 'oak'], [-25, 20, 8, 'orn']]) G.tree(x, z, h, k);
   }
   // the Music and Performing Arts Library
