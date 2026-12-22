@@ -53,6 +53,7 @@ async function masked(tex, c, a, keep, aniso) {
 const blank = (wrap) => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.colorSpace = THREE.SRGBColorSpace; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; };
 async function plain(tex, f, aniso, wrap) { const b = await bitmap(f); tex.dispose(); tex.image = b; tex.flipY = false; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = aniso; if (wrap) tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.needsUpdate = true; }
 
+const ZONE_AT = [(RICH_ZONE[0] + RICH_ZONE[2]) / 2, (RICH_ZONE[1] + RICH_ZONE[3]) / 2, Math.hypot(RICH_ZONE[2] - RICH_ZONE[0], RICH_ZONE[3] - RICH_ZONE[1]) / 2];   // its middle, and how far its corners are
 export const GREEN_ON = RICH && params.get('green') !== '0';   // (?green=0: the rich street without its trees, leaves and clutter)
 const TEX = GREEN_ON ? { leaves: blank(), litter: blank(true), litterN: new THREE.Texture(), iron: blank(), ironN: new THREE.Texture() } : null;
 let loading = null;
@@ -194,9 +195,11 @@ export class BlockGreen {
     const g = this.g, on = !g.indoors && this.near(focus, 170); if (this.group.visible !== on) this.group.visible = on;
     if (!loading && this.near(focus, 420)) loadGreen(g.quality);
     if (!on) return;
-    if (!this.built && TEX.done && !g.arriving) { this.built = true; this.streets = richStreets(g.world); this.strew(); this.drifts(); this.fly(); this.clutter = new Clutter(g, this, TEX); }
+    if (!this.built && TEX.done && !g.arriving) { this.built = true; this.streets = richStreets(g.world); this.strew(); this.drifts(); this.fly(); }
     if (!this.built) return;
-    this.settle(); this.thin(focus); this.ride(dt); this.clutter.update(dt, focus);
+    // pots and boards once the houses along the street stand (before that a plain block is in each one's place); not for ever: one may never come
+    if (!this.clutter && (g.landmarks.ready(ZONE_AT[0], ZONE_AT[1], ZONE_AT[2]) || (this.waited = (this.waited || 0) + dt) > 20)) this.clutter = new Clutter(g, this, TEX);
+    this.settle(); this.thin(focus); this.ride(dt); if (this.clutter) this.clutter.update(dt, focus);
   }
   // fewer single leaves further off, whole patches at a time
   thin(p) {

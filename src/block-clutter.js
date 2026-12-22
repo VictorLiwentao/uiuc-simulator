@@ -164,6 +164,8 @@ class Pigeons {
   }
 }
 
+// on grass only when all of these are: the lawn map is a drawn picture, and its edge can fall either way from start to start
+const LAWN = [[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]];
 export class Clutter {
   constructor(game, own, tex) {
     this.g = game; this.own = own; this.items = []; this.plants = { box: [], mums: [] }; this.said = [];
@@ -172,7 +174,7 @@ export class Clutter {
   update(dt) { this.pigeons.update(dt); }
   // may something r metres round stand here: on a walk or paving, off its middle, clear of doors and of all that stands
   clear(x, z, r, door = null, walk = 0.3) {
-    const g = this.g, S = g.surface; if (!inRich(x, z)) return false; const k = S.road(x, z, 0); if (k >= 0 && k !== 4 && k !== 3) return false; if (S.road(x, z, walk) === 4 || S.kind(x, z) === 'grass') return false;
+    const g = this.g, S = g.surface; if (!inRich(x, z)) return false; const k = S.road(x, z, 0); if (k >= 0 && k !== 4 && k !== 3) return false; if (S.road(x, z, walk) === 4 || LAWN.every(([u, v]) => S.lawn(x + u, z + v))) return false;
     for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (g.collision.inside(px, pz)) return false; const q = S.road(px, pz, -0.25); if (q >= 0 && q <= 2) return false; }
     if (g.collision.inside(x, z)) return false;
     for (const d of g.interiors.doors) { const dx = x - d.x, dz = z - d.z; if (Math.abs(dx) > 6 || Math.abs(dz) > 6) continue; const out = dx * d.nx + dz * d.nz, side = Math.abs(dx * d.nz - dz * d.nx); if (out > -0.5 && out < 3.5 && side < (d.half || 1) + r + (door === d ? 0.1 : 0.25)) return false; }
@@ -180,8 +182,6 @@ export class Clutter {
     for (const o of this.said) if (Math.hypot(o[0] - x, o[1] - z) < o[2] + r + 0.25) return false;
     return true;
   }
-  // is there a railing between here and the kerb (a patio's own ground)
-  fenced(x, z, d) { for (let t = 0.45; t < 3.4; t += 0.06) { const p = this.g.collision.inside(x + d.nx * t, z + d.nz * t); if (p && Math.max(p.maxx - p.minx, p.maxz - p.minz) > 1.6 && Math.min(p.maxx - p.minx, p.maxz - p.minz) < 0.4) return true; } return false; }
   put(parts, x, z, yaw, r, h, solid = true) { this.said.push([x, z, r]); const g = parts.length > 1 ? mergeGeometries(parts) : parts[0]; g.rotateY(yaw).translate(x, 0, z); this.items.push({ g, x, z }); if (solid) this.g.collision.addCircle(x, z, r * 0.92, h, 8); }
   byDoors() {
     const W = [], g = this.g; let boards = 0;
@@ -196,7 +196,7 @@ export class Clutter {
       }
       if (!home && (roll > 0.5 || boards < 2)) {
         // beside the door towards the kerb, its faces along the street for those who come
-        let done = false; for (const [u, v] of [[half + 1.0, 1.35], [-half - 1.0, 1.35], [half + 1.3, 0.75], [-half - 1.3, 0.75], [half + 2, 0.7], [-half - 2, 0.7], [half + 1.2, 2.6], [-half - 1.2, 2.6]]) { const [x, z] = at(u, v); if (done || !this.clear(x, z, 0.42, d, 0.15) || this.fenced(x, z, d)) continue; const yaw = Math.atan2(tx, tz) + (r() - 0.5) * 0.4; if (r() < 0.78) this.put(aframe(boards, r() < 0.5 ? '#6b4a2f' : '#2b2622'), x, z, yaw, 0.36, 1); else this.put(stand(boards), x, z, Math.atan2(d.nx, d.nz) + (r() - 0.5) * 0.3, 0.22, 1.3); boards++; done = true; }
+        let done = false; for (const [u, v] of [[half + 1.0, 1.35], [-half - 1.0, 1.35], [half + 1.3, 0.75], [-half - 1.3, 0.75], [half + 2, 0.7], [-half - 2, 0.7], [half + 1.2, 2.6], [-half - 1.2, 2.6]]) { const [x, z] = at(u, v); if (done || !this.clear(x, z, 0.42, d, 0.15)) continue; const yaw = Math.atan2(tx, tz) + (r() - 0.5) * 0.4; if (r() < 0.78) this.put(aframe(boards, r() < 0.5 ? '#6b4a2f' : '#2b2622'), x, z, yaw, 0.36, 1); else this.put(stand(boards), x, z, Math.atan2(d.nx, d.nz) + (r() - 0.5) * 0.3, 0.22, 1.3); boards++; done = true; }
       }
     }
   }
