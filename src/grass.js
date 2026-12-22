@@ -430,7 +430,8 @@ function landmarkFootprints(game) {
   const creek = creekChannel(game.world); if (creek) out.push(creek.flat);   // the sunken creek channel
   if (game.buildings && game.buildings.walks) out.push(...game.buildings.walks);   // entrance steps, ramps and walks
   if (!L) return pack();
-  landmarkTris(L, (F) => {
+  const flame = game.activities && game.activities.flame;   // (the Eternal Flame's bed is not a landmark's)
+  landmarkTris(flame ? [...L, { object: flame.group }] : L, (F) => {
     if ((nT + 1) * 6 > T.length) { const T2 = new Float64Array(T.length * 2); T2.set(T); T = T2; }
     T.set(F, nT * 6); nT++;
   });

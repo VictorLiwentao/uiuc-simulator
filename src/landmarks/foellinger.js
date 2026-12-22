@@ -10,6 +10,7 @@
 // two doors into the 1980s stage block at its north end (west: a recessed door up two steps; east: automatic doors
 // on a landing with a ramp along the wall). The steps are walkable (raised strips), not a wall.
 import { raisedStrip } from '../surface.js';
+import { GROUND } from '../layers.js';
 
 export const meta = {
   name: 'Foellinger Auditorium',
@@ -288,10 +289,10 @@ export function build(kit) {
 
   // ---------------------------------------------------------------- forecourt and balustrade
   const ZBAL = 121.0, UB = 27;
-  // the paved forecourt, 5 cm up: a grid of about 3 m cells, so its face follows the drawn ground relief (the terrain
+  // the paved forecourt, over the map's walks: a grid of about 3 m cells, so its face follows the drawn ground relief (the terrain
   // lifts each vertex; one 54 m quad sagged under the lawn between its corners). Its outline is also cut out of the
   // grass once the grass system is up, so no blades show through the paving.
-  { const g = new THREE.PlaneGeometry(2 * UB, ZF - ZBAL, Math.ceil(2 * UB / 3), Math.ceil((ZF - ZBAL) / 3)); g.rotateX(-Math.PI / 2); g.translate(X(0), 0.05, (ZBAL + ZF) / 2); S.push(g); }
+  { const g = new THREE.PlaneGeometry(2 * UB, ZF - ZBAL, Math.ceil(2 * UB / 3), Math.ceil((ZF - ZBAL) / 3)); g.rotateX(-Math.PI / 2); g.translate(X(0), GROUND.over, (ZBAL + ZF) / 2); S.push(g); }
   const forecourt = [X(-UB), ZBAL, X(UB), ZBAL, X(UB), ZF, X(-UB), ZF].map(v => Math.round(v * 10));
   function balRun(ax, az, bx, bz) {
     const L = Math.hypot(bx - ax, bz - az), ry = Math.atan2(bx - ax, bz - az) + Math.PI / 2;

@@ -8,7 +8,7 @@ if (!globalThis.__srcTab) {
   Error.stackTraceLimit = 40;
   const F32 = Float32Array;
   const tab = (globalThis.__srcTab = ['?']), idx = new Map();
-  const SKIP = /^(landmarks\/kit\.js|dev\/trace\.js)$/;
+  const SKIP = /^(landmarks\/(kit|index)\.js|dev\/trace\.js)$/;
   const id = () => {
     const fr = [];
     for (const l of new Error().stack.split('\n')) {

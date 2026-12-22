@@ -16,7 +16,7 @@ const FLOW = Math.cos(1.05);   // two ways that meet at a junction are one walk 
 const FIRST = { 3: 0, 5: 1, 4: 2, 6: 2, 12: 3, 7: 4 };
 
 // ---------------------------------------------------------------- convex polygons, flat [x, z, ...], counter-clockwise
-const area = (P) => { let s = 0; for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) s += P[j] * P[i + 1] - P[i] * P[j + 1]; return s / 2; };
+export const area = (P) => { let s = 0; for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) s += P[j] * P[i + 1] - P[i] * P[j + 1]; return s / 2; };
 // the part on the near side of the line nx x + nz z = d (null: none)
 function clip(P, nx, nz, d) {
   const out = []; let px = P[P.length - 2], pz = P[P.length - 1], pv = nx * px + nz * pz - d; if (Math.abs(pv) < 1e-4) pv = 0;
@@ -325,7 +325,27 @@ export function cutWalks(lines, blocks, stops, inBuilding) {
   });
   // a spur of a few slabs that leads nowhere (no wall within 3 m of its end either) is left out, and so is a scrap on its own
   const ring8 = [0, 1, 2, 3, 4, 5, 6, 7].map(k => [Math.cos(k * Math.PI / 4), Math.sin(k * Math.PI / 4)]);
-  for (const c of chains) c.drop = c.len < 7 && segs[c.g0].cls !== 6 && c.ends.some(q => !q.on && !ring8.some(([u, v]) => inBuilding(q.x + u * 1.5, q.z + v * 1.5) || inBuilding(q.x + u * 3, q.z + v * 3)));
+  const lost = (q) => !q.on && !ring8.some(([u, v]) => inBuilding(q.x + u * 1.5, q.z + v * 1.5) || inBuilding(q.x + u * 3, q.z + v * 3));
+  for (const c of chains) c.drop = c.len < 7 && segs[c.g0].cls !== 6 && c.ends.some(lost);
+  // and so are the last slabs of a walk that goes on past its last junction or street, under 8 m, to nowhere
+  const joins = new Map();
+  for (const c of chains) if (!c.drop) for (const q of c.ends) for (const [i] of through(q.x, q.z, new Set(c.lines))) { const a = joins.get(i); if (a) a.push([q.x, q.z, L[q.i].hw]); else joins.set(i, [[q.x, q.z, L[q.i].hw]]); }
+  for (const c of chains) {
+    if (c.drop || c.len < 7 || segs[c.g0].cls === 6) continue;
+    const not = new Set(c.lines), J = c.lines.flatMap(i => joins.get(i) || NONE);
+    c.ends.forEach((q, k) => {
+      if (!lost(q)) return;
+      let u = 0;   // metres back from the end
+      for (let g = k ? c.g1 - 1 : c.g0; u < 8 && g >= c.g0 && g < c.g1; g += k ? -1 : 1) {
+        const s = segs[g], x0 = k ? s.bx : s.ax, z0 = k ? s.bz : s.az, dx = k ? -s.tx : s.tx, dz = k ? -s.tz : s.tz;
+        for (let d = 0; d < s.d && u + d < 8; d += 0.25) {
+          const x = x0 + dx * d, z = z0 + dz * d;
+          if (u + d > 1 && (J.some(j => Math.hypot(j[0] - x, j[1] - z) < j[2]) || through(x, z, not).length || blockCells.at(x, z).some(b => inside(E(blocks[b]), x, z)))) { q.tail = u + d + 0.1; return; }
+        }
+        u += s.d;
+      }
+    });
+  }
   const order = [], state = new Uint8Array(chains.length);
   const visit = (ci) => { if (state[ci]) return; state[ci] = 1; for (const b of before[ci]) visit(b); order.push(ci); };
   chains.map((c, ci) => ci).sort((a, b) => chains[a].first - chains[b].first || chains[b].len - chains[a].len || a - b).forEach(visit);
@@ -338,10 +358,14 @@ export function cutWalks(lines, blocks, stops, inBuilding) {
       const s = segs[g], pv = g > c.g0 ? segs[g - 1] : c.loop && c.g1 - c.g0 > 2 ? segs[c.g1 - 1] : null, nx = g + 1 < c.g1 ? segs[g + 1] : c.loop && c.g1 - c.g0 > 2 ? segs[c.g0] : null;
       const turn = (o) => { const t = Math.max(-0.999, Math.min(1, s.tx * o.tx + s.tz * o.tz)); return Math.min(1.2, Math.sqrt((1 - t) / (1 + t))) * Math.max(s.hw, o.hw) + 0.01; };
       const e0 = pv ? turn(pv) : c.ends[0] ? c.ends[0].ext : 0, e1 = nx ? turn(nx) : c.ends[1] ? c.ends[1].ext : 0;
-      const wx = -s.tz * s.hw, wz = s.tx * s.hw, x0 = s.ax - s.tx * e0, z0 = s.az - s.tz * e0, x1 = s.bx + s.tx * e1, z1 = s.bz + s.tz * e1;
+      // (a tail left out, metres of this segment at its start and its end)
+      const t0 = c.ends[0] && c.ends[0].tail ? c.ends[0].tail - s.s : 0, t1 = c.ends[1] && c.ends[1].tail ? c.ends[1].tail - (c.len - s.s - s.d) : 0;
+      if (Math.max(t0, 0) + Math.max(t1, 0) >= s.d) { s.P = null; continue; }
+      const wx = -s.tz * s.hw, wz = s.tx * s.hw, a0 = t0 > 0 ? -t0 : e0, a1 = t1 > 0 ? -t1 : e1,
+        x0 = s.ax - s.tx * a0, z0 = s.az - s.tz * a0, x1 = s.bx + s.tx * a1, z1 = s.bz + s.tz * a1;
       let P = [x0 - wx, z0 - wz, x1 - wx, z1 - wz, x1 + wx, z1 + wz, x0 + wx, z0 + wz];
       const cut = (o, x, z, w) => { const mx = s.tx + o.tx, mz = s.tz + o.tz, l = Math.hypot(mx, mz); if (l > 0.3 && P) P = clip(P, w * mx / l, w * mz / l, w * (mx * x + mz * z) / l); };
-      if (pv) cut(pv, s.ax, s.az, -1); if (nx) cut(nx, s.bx, s.bz, 1);
+      if (pv && t0 <= 0) cut(pv, s.ax, s.az, -1); if (nx && t1 <= 0) cut(nx, s.bx, s.bz, 1);
       s.P = P; if (!P) continue;
       s.g = g; s.rank = c.rank; own.push(s);
     }

@@ -28,7 +28,7 @@ const note = (kind, x, z) => found[kind].push([Math.round(x / 2) * 2, Math.round
 const holds = (P, x, z, r = 0) => { for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) { const dx = P[i] - P[j], dz = P[i + 1] - P[j + 1], l = Math.hypot(dx, dz); if (l > 1e-6 && (dx * (z - P[j + 1]) - dz * (x - P[j])) / l < r) return false; } return true; };
 
 const [bx0, bz0, bx1, bz1] = world.bounds.map(v => v / 10);
-for (const c of walks.chains) if (!c.drop) for (const e of c.ends) if (!e.on && e.x > bx0 + 5 && e.x < bx1 - 5 && e.z > bz0 + 5 && e.z < bz1 - 5) note('ends', e.x, e.z);
+for (const c of walks.chains) if (!c.drop) for (const e of c.ends) if (!e.on && !e.tail && e.x > bx0 + 5 && e.x < bx1 - 5 && e.z > bz0 + 5 && e.z < bz1 - 5) note('ends', e.x, e.z);
 { const of = new Map(); for (const t of walks.tiles) { let a = of.get(t.g); if (!a) of.set(t.g, a = []); a.push(t.P); }
   for (const a of of.values()) for (const P of a) if (loneSliver(P, a)) note('slivers', P[0], P[1]); }
 { // kerbs: sampled every metre, 8 cm off their road face
