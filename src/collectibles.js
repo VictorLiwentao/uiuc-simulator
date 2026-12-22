@@ -1,6 +1,7 @@
 // Block I tokens: 16 spinning orange "I"s hidden near landmarks. Walk through one to collect it (saved), with a chime,
 // a counter, a journal goal and a compass target.
 import * as THREE from 'three';
+import { GROUND } from './layers.js';
 import { fogify } from './env.js';
 import { bus } from './bus.js';
 import { onLandmarks } from './lmwatch.js';
@@ -58,7 +59,7 @@ export class Collectibles {
       const s = have ? 0.0001 : 1;
       this.o.position.set(it.x, 1.25 + Math.sin(this.t * 2 + k) * 0.12, it.z); this.o.rotation.set(0, this.t * 1.6 + k, 0); this.o.scale.setScalar(s); this.o.updateMatrix();
       this.mesh.setMatrixAt(k, this.o.matrix);
-      this.o.position.y = 0.04; this.o.rotation.set(0, 0, 0); this.o.scale.setScalar(s * (1 + 0.08 * Math.sin(this.t * 3 + k))); this.o.updateMatrix();
+      this.o.position.y = GROUND.mark; this.o.rotation.set(0, 0, 0); this.o.scale.setScalar(s * (1 + 0.08 * Math.sin(this.t * 3 + k))); this.o.updateMatrix();
       this.rings.setMatrixAt(k, this.o.matrix);
       k++;
     }

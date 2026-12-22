@@ -4,11 +4,13 @@
 // Data: the baked "street" key (tools/build_world.py). Everything near the focus is rebuilt as it moves (time-sliced),
 // in five meshes: one BatchedMesh of props, one merged dressing mesh, display windows, flat curb strips and wires.
 import * as THREE from 'three';
-import { raisedStrip } from './surface.js';
+import { raisedStrip, segsNear } from './surface.js';
 import { fixKerbParking, gridH } from './ground.js';
+import { GLSL_TEX, texUniforms } from './textures.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fogify } from './env.js';
 import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
+import { GLSL_EDGES } from './edges-glsl.js';
 import { LANDMARK_IDS } from './landmarks/index.js';
 import { onLandmarks } from './lmwatch.js';
 import { GLSL_TERRAIN, TU } from './terrain.js';
@@ -390,7 +392,11 @@ const FRAG_FX = `
       if (fx == 7 && walk < 0.5) discard; if (fx == 8 && walk > 0.5) discard;
     }
     diffuseColor.rgb = lc * 0.03 + 0.008; pR = 0.18;
+#ifdef TONE_MAPPING
+    pE = lc * on * 1.4;        // drawn straight to the screen (phones): brighter would bleach to white, and red, amber and green look alike
+#else
     pE = lc * on * 7.0;
+#endif
     cover = 0.0;
   }
   else if (fx == 9) { pM = 0.7; pR = vFx.y > 0.001 ? vFx.y : 0.38; }
@@ -466,9 +472,9 @@ function dressMaterial(atlas, regions) {
           diffuseColor.rgb *= 0.92 + 0.08 * nz(vPW.xz * 40.0 + vPW.y * 40.0);
           pR = 0.88;
         } else if (fx == 23) {
-          diffuseColor.rgb *= 0.82 + 0.26 * fbm3(vPW.xz * 1.3) ;
-          float j = 1.0 - smoothstep(0.0, 0.015, abs(fract(vUvA.x / 3.0) - 0.5) - 0.485);
-          diffuseColor.rgb *= 1.0 - 0.35 * j;
+          diffuseColor.rgb *= 0.56 + 0.18 * fbm3(vPW.xz * 1.3);
+          float j = 1.0 - smoothstep(0.006, 0.012 + fwidth(vUvA.x), abs(fract(vUvA.x / 3.0) - 0.5) * 3.0);   // a joint every 3 m
+          diffuseColor.rgb *= 1.0 - 0.45 * j * (1.0 - smoothstep(0.03, 0.12, fwidth(vUvA.x)));
           pR = 0.88;
         } else if (fx == 3) { pE = vec3(1.0, 0.8, 0.55) * (0.03 + uNight * 2.6); }
         else if (fx == 9) { pM = 0.6; pR = 0.4; }
@@ -483,7 +489,7 @@ function dressMaterial(atlas, regions) {
 function stripMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -7 });
   return fogify(m, (sh) => {
-    sh.uniforms.uNoise = U.uNoise;
+    sh.uniforms.uNoise = U.uNoise; texUniforms(sh);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 aFx; varying vec2 vFx; varying vec2 vUvA; varying vec3 vPW;')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\n vFx = aFx; vUvA = uv; vPW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -491,7 +497,8 @@ function stripMaterial() {
       .replace('#include <common>', `#include <common>
         uniform sampler2D uNoise; varying vec2 vFx; varying vec2 vUvA; varying vec3 vPW;
         ${GLSL_NOISE}
-        ${GLSL_WEATHER}`)
+        ${GLSL_WEATHER}
+        ${GLSL_TEX}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         int fx = int(vFx.x + 0.5); float pR = 0.9; float cover = 0.9;
         float fw = fwidth(vUvA.x); float aa = 1.0 - smoothstep(0.05, 0.25, fw);
@@ -504,21 +511,25 @@ function stripMaterial() {
           c = mix(c, vec3(0.62, 0.62, 0.6), max(line, tick) * aa * 0.85);
           diffuseColor.rgb = c; cover = 0.6;
         } else {
-          vec3 c = vec3(0.40, 0.385, 0.35) * (0.85 + 0.25 * fbm3(vPW.xz * 1.1));
-          float j = 1.0 - smoothstep(0.0, 0.02, abs(fract(vUvA.x / 3.0) - 0.5) - 0.48);
-          c *= 1.0 - 0.3 * j * aa;
+          vec3 c = vec3(0.3, 0.288, 0.262) * (0.85 + 0.25 * fbm3(vPW.xz * 1.1));
+          float j = 1.0 - smoothstep(0.006, 0.012 + fw, abs(fract(vUvA.x / 3.0) - 0.5) * 3.0);
+          c *= 1.0 - 0.45 * j * (1.0 - smoothstep(0.03, 0.12, fw));
           diffuseColor.rgb = c; pR = 0.85; cover = 1.0;
         }
+        if (uTexOn > 0.001) { vec3 d = texDetail(vPW.xz, fx == 24 ? 5 : 4); diffuseColor.rgb *= mix(vec3(1.0), d, uTexOn * (fx == 24 && dot(diffuseColor.rgb, vec3(0.33)) < 0.2 ? 1.0 : 0.5)); }   // the streets' photo grain
         diffuseColor.rgb = weatherSurface(diffuseColor.rgb, pR, vPW.xz, 1.0, cover);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pR;');
   });
 }
 
 // display windows: frames, door, bulkhead, and an interior seen through the glass (interior mapping), warm at night
+// (the rooms' wall colours as a uniform: a list written out in the shader itself, vec3[8](...), is refused by the compiler of
+// Mali graphics, so many Android phones drew no shop windows at all; npm run check looks for it)
+const ROOM_WALLS = [[0.78, 0.74, 0.66], [0.55, 0.27, 0.2], [0.24, 0.36, 0.33], [0.82, 0.8, 0.77], [0.36, 0.25, 0.17], [0.62, 0.66, 0.58], [0.18, 0.19, 0.21], [0.75, 0.6, 0.42]].map((c) => new THREE.Vector3(...c));
 function glassMaterial(atlas, regions) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.06, metalness: 0.0 });
   return fogify(m, (sh) => {
-    sh.uniforms.uNight = U.uNight; sh.uniforms.uNoise = U.uNoise; sh.uniforms.uAtlas = { value: atlas }; sh.uniforms.uR = { value: regions };
+    sh.uniforms.uNight = U.uNight; sh.uniforms.uNoise = U.uNoise; sh.uniforms.uAtlas = { value: atlas }; sh.uniforms.uR = { value: regions }; sh.uniforms.uWalls = { value: ROOM_WALLS };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aShop; attribute vec3 aTan; attribute vec3 aFrame; varying vec4 vShop; varying vec3 vTan; varying vec3 vFrame; varying vec2 vLP; varying vec3 vGW; varying vec3 vGN;')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\n vShop = aShop; vTan = aTan; vFrame = aFrame; vLP = uv; vGW = (modelMatrix * vec4(transformed, 1.0)).xyz; vGN = normalize(mat3(modelMatrix) * objectNormal);');
@@ -528,9 +539,9 @@ function glassMaterial(atlas, regions) {
         varying vec4 vShop; varying vec3 vTan; varying vec3 vFrame; varying vec2 vLP; varying vec3 vGW; varying vec3 vGN;
         ${GLSL_NOISE}
         ${GLSL_WEATHER}
+        ${GLSL_EDGES}
         // interior seen through the glass at local point p (u along the front, y up), looking along d (z into the room)
-        const vec3 WALLS[8] = vec3[8](vec3(0.78, 0.74, 0.66), vec3(0.55, 0.27, 0.2), vec3(0.24, 0.36, 0.33), vec3(0.82, 0.8, 0.77),
-          vec3(0.36, 0.25, 0.17), vec3(0.62, 0.66, 0.58), vec3(0.18, 0.19, 0.21), vec3(0.75, 0.6, 0.42));
+        uniform vec3 uWalls[8];
         vec3 h3(vec2 c, float seed) { return vec3(hash12(c + seed * 7.0), hash12(c * 1.7 + seed), hash12(c * 2.3 + seed * 3.0)); }
         // store shelving face on: rows of goods in brand blocks (runs of the same pack), a shadow above each row, a shelf
         // lip with its price strip; sv: how colourful the packaging is
@@ -564,9 +575,9 @@ function glassMaterial(atlas, regions) {
           vec3 h = vec3(p, 0.0) + d * t;
           bool food = cat < 3.5, shop = cat > 3.5 && cat < 5.5, bright = cat > 4.5 && cat < 5.5;
           int wi = int(fract(seed * 11.3) * 8.0);
-          vec3 wallC = bright ? vec3(0.74, 0.75, 0.74) : WALLS[wi];
-          if (cat > 2.5 && cat < 3.5) wallC = mix(WALLS[wi], vec3(0.2, 0.13, 0.09), 0.6);
-          vec3 accent = WALLS[(wi + 3) % 8];
+          vec3 wallC = bright ? vec3(0.74, 0.75, 0.74) : uWalls[wi];
+          if (cat > 2.5 && cat < 3.5) wallC = mix(uWalls[wi], vec3(0.2, 0.13, 0.09), 0.6);
+          vec3 accent = uWalls[(wi + 3) % 8];
           vec3 c; lightK = 0.0;
           if (t == tZ) {
             c = wallC;
@@ -638,21 +649,23 @@ function glassMaterial(atlas, regions) {
         vec3 V = normalize(vGW - cameraPosition);
         vec3 gE = vec3(0.0); float gR = 0.05, gM = 0.0;
         float ff = 0.055, transom = min(H - 0.42, 2.42);
-        bool inDoor = doorU >= 0.0 && u > doorU && u < doorU + 1.0 && y < 2.24;
-        bool frame = u < ff || u > W - ff || y > H - 0.08 || abs(y - transom) < 0.035;
-        float pw = W / max(1.0, floor(W / 2.1 + 0.5));
-        if (!inDoor && abs(fract(u / pw + 0.5) - 0.5) * pw < 0.03) frame = true;
-        if (doorU >= 0.0 && (abs(u - doorU) < 0.06 || abs(u - doorU - 1.0) < 0.06) && y < transom) frame = true;
-        bool bulk = !inDoor && y < 0.46;
-        if (inDoor) { if (y > 2.16 || y < 0.1 || u - doorU < 0.09 || doorU + 1.0 - u < 0.09) frame = true; }
-        if (inDoor && abs(y - 1.02) < 0.022 && abs(u - doorU - 0.5) < 0.32) { frame = true; }
-        if (bulk) {
-          diffuseColor.rgb = mix(vFrame, vec3(0.34, 0.31, 0.28), 0.55) * (0.9 + 0.1 * nz(vec2(u, y) * 8.0));
-          if (y > 0.4) diffuseColor.rgb = vFrame;
-          gR = 0.6;
-        } else if (frame) {
-          diffuseColor.rgb = vFrame; gR = 0.4; gM = 0.5;
-        } else {
+        // shares of the pixel (see edges-glsl.js): the metal frame (kF) and the bulkhead under the window (kB); the rest is glass
+        vec4 pd = vec4(dFdx(vLP), dFdy(vLP)); float wx = max(length(pd.xz), 1e-4), wy = max(length(pd.yw), 1e-4);
+        float pw = W / max(1.0, floor(W / 2.1 + 0.5)), rail = span(y - transom, wy, -0.035, 0.035);
+        float open = 1.0 - (1.0 - bars(u, wx, pw, 0.03)) * (1.0 - rail), kB = span(y, wy, -1.0, 0.46), cap = span(y, wy, 0.4, 0.46);
+        if (doorU >= 0.0) {
+          float du = u - doorU - 0.5, inU = span(du, wx, -0.5, 0.5), kD = inU * span(y, wy, -1.0, 2.24);
+          float leaf = 1.0 - span(du, wx, -0.41, 0.41) * span(y, wy, 0.1, 2.16) * (1.0 - span(y, wy, 0.998, 1.042) * span(du, wx, -0.32, 0.32));   // stiles, rails and the push bar
+          float jamb = max(span(abs(du) - 0.5, wx, -0.06, 0.06) * span(y, wy, -1.0, transom), rail);
+          open = max(mix(open, leaf, kD), jamb); kB *= 1.0 - kD;
+        }
+        float kF = max(open, 1.0 - span(u, wx, ff, W - ff) * span(y, wy, -1.0, H - 0.08));
+        kF *= 1.0 - kB;
+        float kG = 1.0 - kF - kB;
+        vec3 base = mix(vFrame, vec3(0.34, 0.31, 0.28), 0.55) * (0.9 + 0.1 * nz(vec2(u, y) * 8.0));
+        diffuseColor.rgb = mix(base, vFrame, min(cap / max(kB, 1e-3), 1.0)) * kB + vFrame * kF + vec3(0.006) * kG;
+        gR = 0.6 * kB + 0.4 * kF + 0.05 * kG; gM = 0.5 * kF;
+        if (kG > 0.004) {
           // glass: interior radiance (transmitted) plus the standard sky / sun reflection
           vec3 d = vec3(dot(V, T), V.y, -dot(V, N)); d.z = max(d.z, 0.04);
           float lk; vec3 ic = room(vec2(u, y), d, W, cat, seed, lk);
@@ -662,7 +675,6 @@ function glassMaterial(atlas, regions) {
           float cosT = clamp(dot(-V, N), 0.0, 1.0);
           float F = 0.04 + 0.96 * pow(1.0 - cosT, 5.0);
           gE = ic * tint * lvl * (1.0 - F);
-          diffuseColor.rgb = vec3(0.006);
           // neon OPEN sign in the pane next to the door
           if (fract(seed * 5.3) < 0.45 && cat < 5.5 && doorU >= 0.0) {
             float ox = doorU + 1.25; vec2 q = (vec2(u, y) - vec2(ox, 1.45)) / vec2(0.8, 0.2);
@@ -671,6 +683,7 @@ function glassMaterial(atlas, regions) {
               gE += n * (0.5 + 3.5 * uNight) * (closed ? 0.0 : 1.0);
             }
           }
+          gE *= kG;
         }
         diffuseColor.rgb = weatherSurface(diffuseColor.rgb, gR, vGW.xz, 0.0, 0.0);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;')
@@ -1228,8 +1241,9 @@ export class StreetLife {
   // sidewalk left walkers no way past (one was wedged against a wall, 1.3 m from it), and a sign post mid-walk stopped them.
   stopBlocked(x, z, foot = false) {
     const sf = this.g.surface;
-    const segs = sf && sf.grid.get(Math.floor(x / sf.C) + ',' + Math.floor(z / sf.C));
-    if (segs) for (const [ax, az, bx, bz, hw, cls] of segs) {
+    const ids = sf && segsNear(sf.index, x, z);
+    if (ids) for (const id of ids) {
+      const [ax, az, bx, bz, hw, cls] = sf.index.segs.subarray(id * 6, id * 6 + 6);
       if (cls > 2 && cls !== 5 && cls !== 8 && !(foot && (cls === 4 || cls === 6 || cls === 7))) continue;
       const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
       const t = clamp(((x - ax) * dx + (z - az) * dz) / L2, 0, 1);
@@ -1467,21 +1481,6 @@ function roadRun(L, s0, s1) {
   }
   const b = roadAt(L, s1);
   out.push({ x: b.x, z: b.z, nx: -b.tz, nz: b.tx, tx: b.tx, tz: b.tz, s: s1 });
-  return out;
-}
-
-// Parking lanes as [flat decimetre centre polyline, half width in metres]: paved ground outside the road ribbons
-// (for anything that masks lawn, e.g. the grass blades).
-export function parkingStrips(world) {
-  const S = world.street, out = [], cache = new Map();
-  if (!S) return out;
-  fixKerbParking(world);
-  for (let i = 0; i < S.curbs.length; i += 5) {
-    if (!S.curbs[i + 4]) continue;
-    const L = roadLine(world, cache, S.curbs[i]), side = S.curbs[i + 1], off = L.hw + 1.15, f = [];
-    for (const q of roadRun(L, S.curbs[i + 2] / 10, S.curbs[i + 3] / 10)) f.push(Math.round((q.x + q.nx * side * off) * 10), Math.round((q.z + q.nz * side * off) * 10));
-    out.push([f, 1.4]);
-  }
   return out;
 }
 

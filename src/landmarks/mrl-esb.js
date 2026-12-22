@@ -330,7 +330,7 @@ export function build(kit) {
         // square concrete piers (some paired) under a deep concrete fascia
         Cn.col = C.conc;
         for (const u of [18.05, 23.1, 23.85, 29.15, 29.9, 35.2, 35.95, 40.95]) fbx(Cn, fr, u - 0.27, u + 0.27, TR, 3.95, 0.05, 0.6);
-        fbx(Cn, fr, PO[0] - 0.3, PO[1] + 0.3, 3.85, 5.2, -0.18, 0.4);
+        fbx(Cn, fr, PO[0] - 0.3, PO[1] + 0.3, 3.85, 5.24, -0.18, 0.4);   // (4 cm up over the string course: no brick shows between)
         // long ramp along the front up to the terrace, steel railings
         const ra = 4.0, rb = PO[0], d0 = -1.8, d1 = -0.4;
         const P = (u, y, d) => fr.P(u, y, d);

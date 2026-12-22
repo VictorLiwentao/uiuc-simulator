@@ -210,19 +210,25 @@ function stock(F, P) {
   // roofs: broad hipped roof with a glazed monitor along the ridge; flat roofs on the half-round wings and the annex
   const r = F.roof(RF, X0, X1, Z0, Z1, E, { pitch: 0.5, ov: 0.6, type: 'hip', fascia: TC, fh: 0.25, soffit: WT });
   {
-    const mx0 = X0 + 12, mx1 = X1 - 12, h0 = r.yR - 0.5, h1 = r.yR + 1.2, mz = 2.4;
-    F.box(RF, mx0, mx1, h0, h0 + 0.3, (Z0 + Z1) / 2 - mz, (Z0 + Z1) / 2 + mz);
+    const mx0 = -9, mx1 = 9, h0 = r.yR - 0.5, h1 = r.yR + 1.2, mz = 2.4;
+    F.box(RF, mx0 + 0.03, mx1 - 0.03, h0 - 2.8, h0 + 0.3, (Z0 + Z1) / 2 - mz + 0.03, (Z0 + Z1) / 2 + mz - 0.03);   // its base, 3 cm behind the glass, reaches down to the hips past the ridge's ends
     for (const s of [-1, 1]) { const z = (Z0 + Z1) / 2 + s * mz; F.quad(F.GL, [mx0, h0, z], [mx1, h0, z], [mx1, h1 - 0.3, z], [mx0, h1 - 0.3, z], [0, 0, s]); for (let x = mx0; x <= mx1; x += 1.6) F.box(WT, x - 0.05, x + 0.05, h0, h1 - 0.3, z - 0.05, z + 0.05); }
     F.roof(RF, mx0, mx1, (Z0 + Z1) / 2 - mz, (Z0 + Z1) / 2 + mz, h1 - 0.3, { pitch: 0.5, ov: 0.4, type: 'hip', soffit: WT });
     for (const x of [mx0, mx1]) for (const s of [-1, 1]) F.quad(F.GL, [x, h0, (Z0 + Z1) / 2 - mz], [x, h0, (Z0 + Z1) / 2 + mz], [x, h1 - 0.3, (Z0 + Z1) / 2 + mz], [x, h1 - 0.3, (Z0 + Z1) / 2 - mz], [s * (x > 0 ? 1 : -1), 0, 0]);
   }
   for (const s of [-1, 1]) {
     const pts = ring.filter(([x, z]) => s * x > 24.2 && z > -20.5 && z < 11);
-    const hull = s < 0 ? [[-24.6, 10.6], ...pts.filter(([x]) => x < -24.7), [-24.6, -17.9]] : [[24.7, -18.1], ...pts.filter(([x]) => x > 24.8), [24.7, 10.6]];
+    const hull = s < 0 ? [[-23.95, 10.58], ...pts.filter(([x]) => x < -24.7), [-23.31, -17.82]] : [[24.69, -18.07], ...pts.filter(([x]) => x > 24.8), [24.65, 10.63]];
+    // the hall's own end wall above the wing's roof (the outline has no edge there)
+    const a = hull[0], b = hull[hull.length - 1], we = F.edge(b, a);
+    F.wall(BR, we, 0, we.L, AE - 0.4, E); F.fbox(TC, we, 0, we.L, E - 0.7, E, -0.3, 0.02);
     F.flatPoly(MEM, hull, AE - 0.05);
     F.ext(TC, F.offset(F.wind(hull), 0.06), AE - 0.3, AE + 0.12, [F.offset(F.wind(hull), -0.35)]);
   }
   F.flatRoof(F.rr(-34.6, -17.0, 14.0, 25.1), 4.5, 4.9, { roofP: MEM, copeP: LS });
+  for (const fr of [F.edge([-23.8, 13.9], [-23.8, 17.51]), F.edge([-23.8, 17.51], [-16.95, 17.51])]) {   // the hall's corner above the annex
+    F.wall(BR, fr, 0, fr.L, 4.2, E); F.fbox(TC, fr, 0, fr.L, E - 0.7, E, -0.3, 0.02);
+  }
   for (const [x, z] of [[-34, -34], [36, -30], [-42, 30], [40, 26]]) F.tree(x, 0, z, 10, 'oak');
 }
 

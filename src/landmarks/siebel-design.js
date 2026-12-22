@@ -19,6 +19,8 @@
 //    planting beds and boulders along the south wing, and bollard lights along the walks.
 // Inferred (no photo): the north (Huff Hall) side, modelled as limestone with tall windows under the roof wedge,
 // and the south face's details beyond the overhang and clerestory glazing seen in the section.
+import { GROUND } from '../layers.js';
+import { FONT } from './facade-kit.js';
 export const meta = {
   name: 'Siebel Center for Design',
   osm: ['w900185291'],
@@ -251,8 +253,14 @@ export function build(kit) {
     const e = E(Q.NW, Q.W26, [-520, 494]);
     stone(e, 0, e.L, 0, NWT, [[1.3, 6.7, 0.95, 3.85]]);
     coping(e, -0.05, e.L + 0.05, NWT);
-    // SIEBEL CENTER FOR DESIGN: a line of small dark bronze letters, read as a tinted band of letter blocks
-    for (let i = 0; i < 22; i++) { if (i === 6 || i === 13 || i === 17) continue; eb(Mt, e, 7.6 + i * 0.17, 7.6 + i * 0.17 + 0.12, 2.55, 2.78, 0.005, 0.03, '#4a4238'); }
+    // SIEBEL CENTER FOR DESIGN in small dark bronze letters
+    const NAME = 'SIEBEL CENTER FOR DESIGN', W = 0.19, HT = 0.27, lw = 0.145, st = 0.02;       // pitch, cap height, letter width, half a stroke
+    [...NAME].forEach((ch, i) => {
+      for (const [x0, y0, x1, y1] of FONT[ch] || []) {
+        let u = 7.05 + i * W + x0 * lw, y = 2.5 + y0 * HT, v = 7.05 + i * W + x1 * lw, w = 2.5 + y1 * HT; const L = Math.hypot(v - u, w - y), a = (v - u) / L * st, b = (w - y) / L * st;
+        u -= a; y -= b; v += a; w += b; quad(Mt, P(e, u - b, y + a, 0.026), P(e, u + b, y - a, 0.026), P(e, v + b, w - a, 0.026), P(e, v - b, w + a, 0.026), N3(e), '#4a4238');
+      }
+    });
     // south return into the entrance court
     const s = E(Q.W26, Q.W25, [-492, 505]);
     stone(s, 0, s.L, 0, NWT); coping(s, 0, s.L, NWT);
@@ -376,7 +384,7 @@ export function build(kit) {
     // entrance landing, a step, and the walk out to the street
     const land = [at(v, -1.4, -0.2), at(v, v.L + 1.4, -0.2), at(v, v.L + 1.4, 6.2), at(v, -1.4, 6.2)];
     prism(Sm, land, 0, 0.14, C.paveL);
-    prism(Sm, [at(v, 0.2, 6.2), at(v, v.L - 0.2, 6.2), at(v, v.L - 0.2, 22.5), at(v, 0.2, 22.5)], 0, 0.05, C.conc);
+    prism(Sm, [at(v, 0.2, 6.2), at(v, v.L - 0.2, 6.2), at(v, v.L - 0.2, 22.5), at(v, 0.2, 22.5)], 0, GROUND.over, C.conc);
     // the monument sign on the lawn: a dark slab on a plinth
     const ms = at(v, -3.6, 10.5);
     bx(Sm, ms[0] - 0.7, ms[0] + 0.7, 0, 0.25, ms[1] - 0.3, ms[1] + 0.3, C.curb);

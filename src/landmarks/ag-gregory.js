@@ -140,21 +140,21 @@ function* bevier(F, P) {
   const FL = 3.45, G = 4.2, Y5 = G + 4 * FL, Y6 = Y5 + 3.1, YP = Y6 + 2.4;
   const rows = []; for (let i = 0; i < 4; i++) rows.push({ y0: G + i * FL + 0.95, y1: G + i * FL + 2.75, w: 1.3, o: { trim: ST, frameP: WT, sill: true, sillH: 0.08, sashOpt: { cols: 1, rows: 2 } } });
   const grow = [{ y0: 1.1, y1: 3.4, w: 2.4, o: { frameP: WT, sill: false, sashOpt: { cols: 3, rows: 2 } } }];
-  const ring = F.fp('w137918159');
+  const ring = F.fp('w137918159'), wr = F.wind(ring);
   yield* F.ringWallsSteps(ring, (fr, i, a, b) => {
     const L = fr.L;
+    // the set-back sixth floor: a continuous ribbon of windows
+    const s = 1.3, [e0, e1] = F.setback(wr, i, s), M = L - e1;
+    if (M > e0) F.fq(F.GL, fr, e0, M, Y5 + 0.15, Y6 - 0.3, s + 0.1);
+    for (let u = e0 + 0.05; u < M; u += 1.2) F.fbox(MUL, fr, u - 0.05, u + 0.05, Y5 + 0.15, Y6 - 0.3, s - 0.02, s + 0.1);
+    if (M > e0) F.fbox(MUL, fr, e0, M, Y5 + 0.9, Y5 + 0.98, s - 0.02, s + 0.1);
+    if (M > e0) F.fbox(WT, fr, e0 - 0.15 * Math.sign(e0), M + 0.15 * Math.sign(e1), Y6 - 0.3, Y6, s - 0.15, s + 0.1);
     if (L < 3) { F.wall(BR, fr, 0, L, 0, Y5); return; }
     const east = a[0] > 19 && b[0] > 19;
-    F.punch(BR, fr, 0, L, G, Y5, { bay: 3.05, rows, margin: 0.6, skipBay: east ? (k, u) => Math.abs(u - (L / 2)) < 2.2 : null });
-    F.punch(ST, fr, 0, L, 0, G, { bay: 3.05 * 2, rows: grow, margin: 0.6 });
+    F.punch(BR, fr, 0, L, G, Y5, { bay: 3.05, rows, margin: 0.6, skipBay: east ? (k, u) => Math.abs(fr.P(u, 0)[2]) < 3.1 : null });
+    F.punch(ST, fr, 0, L, 0, G, { bay: 3.05 * 2, rows: grow, margin: 0.6, skipBay: east ? (k, u) => Math.abs(fr.P(u, 0)[2]) < 4.2 : null });
     F.fbox(STd, fr, -0.02, L + 0.02, G - 0.2, G + 0.12, -0.1, 0.02);
     F.fbox(ST, fr, -0.04, L + 0.04, Y5 - 0.15, Y5 + 0.15, -0.12, 0.02);
-    // the set-back sixth floor: a continuous ribbon of windows
-    const s = 1.3;
-    F.fq(F.GL, fr, 0, L, Y5 + 0.15, Y6 - 0.3, s + 0.1);
-    for (let u = 0.6; u < L; u += 1.2) F.fbox(MUL, fr, u - 0.05, u + 0.05, Y5 + 0.15, Y6 - 0.3, s - 0.02, s + 0.1);
-    F.fbox(MUL, fr, 0, L, Y5 + 0.9, Y5 + 0.98, s - 0.02, s + 0.1);
-    F.fbox(WT, fr, 0, L, Y6 - 0.3, Y6, s - 0.15, s + 0.1);
   });
   yield;
   // roof terrace at the setback, the sixth floor's roof, and the brick parapet block over the middle of the long bar
@@ -175,7 +175,9 @@ function* bevier(F, P) {
     F.fbox(ST, fr, uc - 2.3, uc + 2.3, G + 0.3, G + 2 * FL - 0.2, -0.08, 0.02);
     for (let y = G + 0.5; y < G + 2 * FL - 0.4; y += 0.48) for (let u = uc - 2.05; u < uc + 2.1; u += 0.48) F.fq(DK, fr, u - 0.15, u + 0.15, y, y + 0.3, -0.1);
     for (let i = 0; i < 3; i++) F.fbox(ST, fr, uc - 3.2 - i * 0.3, uc + 3.2 + i * 0.3, 0, 0.45 - i * 0.15, -4.2 - i * 0.35, -0.01);
-    F.fbox(DK, fr, uc + 6.2, uc + 7.7, 0.3, 1.1, -3.6, -3.5);                          // the black lawn sign
+    // the black lawn sign
+    F.fbox(DK, fr, uc + 5.9, uc + 8.0, 0.35, 1.15, -3.6, -3.5); for (const u of [6.1, 7.8]) F.fbox(DK, fr, uc + u - 0.05, uc + u + 0.05, -0.1, 0.35, -3.59, -3.51);
+    F.letters(WT, fr, 'BEVIER HALL', uc + 6.95, 0.65, 0.2, 0.17, -3.61, 0.16);
   }
   for (let z = -46; z <= 46; z += 10) if (Math.abs(z) > 8) F.tree(27, 0, z, 9, z % 20 ? 'maple' : 'oak');
   for (let z = -45; z < 46; z += 2.0) if (Math.abs(z) > 5) F.shrub(20.4, 0, z, 0.9, 1.3, [0.85, 0.95, 0.85]);
@@ -347,15 +349,17 @@ function turner(F, P) {
   const SX0 = -16, SX1 = 24.3, SZ0 = -12.8, SZ1 = 30.2;      // the slab
   const G = 4.6, TOP = 22.6, PH = 26.2;
   // podium: brick ground floor recessed behind a buff concrete fascia, round the slab on the west and south
-  const pod = F.fp('w137480094');
-  F.ringWalls(pod, (fr) => {
-    const L = fr.L;
+  const pod = F.fp('w137480094'), pr = F.wind(pod);
+  F.ringWalls(pod, (fr, i) => {
+    const L = fr.L, [e0, e1] = F.setback(pr, i, 1.5);
     F.fbox(CN, fr, 0, L, G - 1.1, G + 0.03, -0.05, 0.6);   // a lip 3 cm over the membrane (level with it, they fought)
     const n = Math.max(1, Math.round(L / 6));
     for (let k = 0; k < n; k++) {
-      const u0 = L * k / n + 0.2, u1 = L * (k + 1) / n - 0.2;
+      const u0 = k ? L * k / n + 0.2 : e0 > 0 ? e0 : e0 + 0.02, u1 = k < n - 1 ? L * (k + 1) / n - 0.2 : L - e1;
+      if (u1 - u0 < 0.3) continue;
       if (k % 2) F.fbox(BR, fr, u0, u1, 0, G - 1.1, 1.2, 1.6); else { F.fq(F.GL, fr, u0, u1, 0, G - 1.1, 1.5); F.fbox(MUL, fr, (u0 + u1) / 2 - 0.04, (u0 + u1) / 2 + 0.04, 0, G - 1.1, 1.4, 1.5); }
-      F.fbox(CNd, fr, L * k / n - 0.25, L * k / n + 0.25, 0, G - 1.1, 0.9, 1.4);
+      const uc = k || e0 <= 0 ? L * k / n : 1.15;
+      F.fbox(CNd, fr, uc - 0.25, uc + 0.25, 0, G - 1.1, 0.9, 1.4);
     }
     F.hq(CNd, fr, 0, L, G - 1.1, 0, 1.6, -1);
   });

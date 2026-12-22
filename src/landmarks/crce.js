@@ -10,6 +10,7 @@
 // upper windows; in front of it the sun deck, fenced with wavy grey metal panels between brick piers that carry white
 // globe lights. The gym block (south-east) and the north range (MAC gym and multipurpose rooms) follow OSM; their
 // north and east faces are inferred in the same language. Walk in at the south doors (src/interiors/crce.js).
+import { GROUND } from '../layers.js';
 import { fogify, U } from '../env.js';
 
 export const meta = {
@@ -326,7 +327,7 @@ export function build(kit) {
     const DU0 = F.L / 2 - (DOOR.x1 - DOOR.x0) / 2, DU1 = F.L / 2 + (DOOR.x1 - DOOR.x0) / 2;
     if (glazed) {
       holes.push({ u0: PIER + 0.25, u1: L - PIER - 0.25, y0: 4.3, y1: 11.05, D: 0.3, k: 'tall', win: { id: LIT[i], wb: 5.35, wt: 11.05 } });
-      if (i !== 0) holes.push({ u0: PIER + 0.1, u1: L - PIER - 0.1, y0: 0.55, y1: 3.95, D: 0.35, k: 'base', win: { id: LIT[i + 8], wb: 0.55, wt: 3.95 } });
+      if (i !== 0) holes.push({ u0: PIER, u1: L - PIER, y0: 0.55, y1: 3.95, D: 0.35, k: 'base', win: { id: LIT[i + 8], wb: 0.55, wt: 3.95 } });
       else holes.push({ u0: DU0, u1: DU1, y0: 0, y1: 3.6, D: RC[1] + RA - DOOR.z, glass: false, k: 'door' });
     }
     curC = COL.brick;
@@ -341,7 +342,7 @@ export function build(kit) {
       fbox(TR, fr, tall.u0, tall.u1, tall.y0, tw.y0, -0.29, -0.06, COL.white);
       fbox(TR, fr, tall.u0, tall.u1, tw.y0 - 0.42, tw.y0 - 0.34, -0.06, -0.03, '#d9dcd8');
       mullions(fr, tw, 3, 7, 0.3, 0.09);
-      if (i !== 0) { mullions(fr, holes[1], 4, 2, 0.35, 0.08); fbox(TR, fr, holes[1].u0 - 0.1, holes[1].u1 + 0.1, 3.95, 4.3, -0.02, 0.06, COL.white); fbox(ST, fr, PIER, L - PIER, 0, 0.55, -0.02, 0.07); }
+      if (i !== 0) { mullions(fr, holes[1], 4, 2, 0.35, 0.08); fbox(TR, fr, holes[1].u0, holes[1].u1, 3.95, 4.3, -0.02, 0.06, COL.white); fbox(ST, fr, PIER, L - PIER, 0, 0.55, -0.02, 0.07); }
     }
     // corner piers: tall cast-stone bases, brick shafts proud of the facet, stone caps under the frieze
     for (const [a, b] of [[0, PIER], [L - PIER, L]]) {
@@ -366,7 +367,7 @@ export function build(kit) {
     fq(GL, fr, u0 + 0.05, u1 - 0.05, 0.02, 3.55, dd, '#ffffff'); curWin = null;
     curC = '#3a3d40';
     for (const u of [u0 + 0.02, u0 + sl, u1 - sl, u1 - 0.02, (u0 + u1) / 2]) fbox(TR, fr, u - 0.05, u + 0.05, 0, 3.6, dd, dd + 0.12);
-    fbox(TR, fr, u0, u1, 2.55, 2.66, dd, dd + 0.12); fbox(TR, fr, u0, u1, 0, 0.1, dd, dd + 0.12);
+    for (const [a, b] of [[2.55, 2.66], [3.48, 3.6]]) fbox(TR, fr, u0, u1, a, b, dd, dd + 0.12); fbox(TR, fr, u0, u1, 0, 0.1, dd, dd + 0.12);
     curC = '#c9ccce';
     for (const u of [(u0 + u1) / 2 - 0.22, (u0 + u1) / 2 + 0.22]) fbox(TR, fr, u - 0.02, u + 0.02, 0.85, 1.75, dd + 0.12, dd + 0.18);
     curC = COL.conc; quad(ST, fr.P(u0, 0.03), fr.P(u1, 0.03), fr.P(u1, 0.03, -dep), fr.P(u0, 0.03, -dep), [0, 1, 0]);
@@ -406,7 +407,7 @@ export function build(kit) {
     curC = '#d4cfc4';
     for (let x = 437.0; x < 462.0; x += 2.5) for (let z = 333.9; z < 340.4; z += 2.15) {
       const x1 = Math.min(x + 2.5, 462.0), z1 = Math.min(z + 2.15, 340.4);
-      quad(ST, [x, 0.045, z], [x1, 0.045, z], [x1, 0.045, z1], [x, 0.045, z1], [0, 1, 0], ((Math.floor(x / 2.5) + Math.floor(z / 2.15)) % 2) ? '#d6d1c6' : '#cdc7bb');
+      quad(ST, [x, GROUND.over, z], [x1, GROUND.over, z], [x1, GROUND.over, z1], [x, GROUND.over, z1], [0, 1, 0], ((Math.floor(x / 2.5) + Math.floor(z / 2.15)) % 2) ? '#d6d1c6' : '#cdc7bb');
     }
     // raised cast-stone planters with shrubs (abB: two long ones on the plaza)
     for (const [x0, x1, z0, z1] of [[438.2, 443.4, 336.6, 339.2], [454.4, 460.4, 336.6, 339.2]]) {

@@ -97,7 +97,7 @@ function stack(el, l) {
   for (let i = 0; i < n; i++) el.children[i].classList.toggle('later', i >= n - late);
   return true;
 }
-const stackToll = (l) => (l ? ((l - 1) >> 1) * 150 + (l & 1 ? 30 : 60) : 0);
+function stackToll(l) { return l ? ((l - 1) >> 1) * 150 + (l & 1 ? 30 : 60) : 0; }   // (used in the table above, so a function: a const would not be there yet)
 
 const GAP = 8, EDGE = 8, SKIN = 3;   // px between pieces, to the edge of the screen, and to your character
 const LESS = 50;                     // px it would rather move than take the next smaller look
@@ -213,13 +213,13 @@ export class HudLayout {
   piece(s, rank) {
     return { on: '.on', el: null, ...s, rank, st: OFF, up: false, going: false, cut: false, over: false, dark: 0, wait: 0, gone: 0, freeT: 0, fresh: 0, to: null, box: null,
       x: 0, y: 0, tx: 0, ty: 0,                  // where it is drawn and where it is going, from home
-      home: null, lvl: 0, dom: 0, sizes: [] };   // its box at home, at the look (lvl) it is measured for; the look it has now; every look measured so far
+      home: null, lvl: 0, dom: 0, look: 0, sizes: [] };   // its box at home, at the look (lvl) it is measured for; the look its classes have now; the one it was given; every look measured so far
   }
 
   // ------------------------------------------------------------------ for the rest of the game
   of(el) { return this.pieces.find(p => p.el === el) || null; }
-  // is it waiting its turn? (then its own clock should stand still)
-  waiting(el) { const p = this.of(el); return !!p && p.st === WAIT; }
+  // is it waiting its turn? (then its own clock should stand still; so it does behind "Getting ready…")
+  waiting(el) { const p = this.of(el); return !!p && (p.st === WAIT || (!p.anim && !!this.g.arriving)); }
   // it has just said something new: all of it for a few seconds, whoever else wants the room
   keep(el, sec = 4) { const p = this.of(el); if (p) p.fresh = this.t + sec; }
   // The clocks of a stack of lines (toasts, the players' feed): each one's time (el._left, seconds) runs only while it
@@ -408,11 +408,12 @@ export class HudLayout {
     const late = p.over || p.wait > PATIENCE; p.over = false;
     if (p.st === UP) {
       if (p.grow) for (let l = from; this.size(p, l); l++) if (fits(l)) return [p.tx, p.ty];   // (it grows where it is)
-      if (p.dom >= from && fits(p.dom)) {   // it stays where it is, until a clearly better place has been free for a moment
-        const now = this.toll(p, p.dom) + (p.tx || p.ty ? far(p.tx, p.ty) * (p.stay ? 3 : 1) : 0); if (now <= this.toll(p, from) + 30) return [p.tx, p.ty];
+      const l = p.look;   // (not dom: measuring its other looks changes that)
+      if (l >= from && fits(l)) {   // it stays where it is, until a clearly better place has been free for a moment
+        const now = this.toll(p, l) + (p.tx || p.ty ? far(p.tx, p.ty) * (p.stay ? 3 : 1) : 0); if (now <= this.toll(p, from) + 30) return [p.tx, p.ty];
         const b = this.best(p, from);
         if (!b || b[2] > now - 30) p.freeT = 0; else if (!p.freeT) p.freeT = this.t; else if (this.t - p.freeT > 0.7) { this.size(p, b[3]); return b; }
-        this.size(p, p.dom); return [p.tx, p.ty];
+        this.size(p, l); return [p.tx, p.ty];
       }
     }
     let b = this.best(p, from);
@@ -430,7 +431,7 @@ export class HudLayout {
       if (p.going) { p.to = p.box && this.clear(p.box, 1, 0) ? [p.tx, p.ty] : null; if (p.to) walls.push(p.box); continue; }   // (fading out; cut short if something needs the place)
       p.to = null;
       if (big && !p.moment && p.g > NOW) {   // (it stays only if it isn't in the way)
-        const b = p.st === UP && p.g < NEWS && this.size(p, p.dom) && this.at(p, p.tx, p.ty);
+        const b = p.st === UP && p.g < NEWS && this.size(p, p.look) && this.at(p, p.tx, p.ty);
         if (b && this.clear(b, 1, 0)) p.to = [p.tx, p.ty];
       } else if (!(p.flash && p.st === WAIT)) { p.to = this.seat(p, give); if (!p.to && !p.flash) left += (EXTRA - p.g) * (p.st === UP ? 3 : 1); }
       if (p.to) { walls.push(this.at(p, p.to[0], p.to[1])); if (p.moment) big = true; }
@@ -448,6 +449,7 @@ export class HudLayout {
     }
     if (p.going) return;
     if (p.dom !== p.lvl) this.wear(p, p.lvl);
+    p.look = p.lvl;
     const x = p.to[0], y = p.to[1]; p.box = this.at(p, x, y); p.st = UP;
     if (was === UP && x === p.tx && y === p.ty && !p.cut) return;
     p.tx = x; p.ty = y; p.freeT = 0;
@@ -460,7 +462,7 @@ export class HudLayout {
   drop(p) {   // gone: left as its owner made it
     if (p.st === OFF) return;
     if (p.el) { p.el.classList.remove('hl-wait', 'hl-skip'); this.move(p, 0, 0); if (p.dom) this.wear(p, 0); }
-    p.st = OFF; p.box = null; p.tx = p.ty = p.dark = p.freeT = p.lvl = p.dom = 0; p.going = p.cut = p.over = false; p.sizes.length = 0;
+    p.st = OFF; p.box = null; p.tx = p.ty = p.dark = p.freeT = p.lvl = p.dom = p.look = 0; p.going = p.cut = p.over = false; p.sizes.length = 0;
   }
 
   // ------------------------------------------------------------------ a look at the screen

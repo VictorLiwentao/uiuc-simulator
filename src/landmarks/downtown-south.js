@@ -340,7 +340,7 @@ function terminal(fab, kit, env) {
       const uh = [];
       for (let k = 0; k < n; k++) pair(fr, 1.4 + (k + 0.5) * m, uh);
       F.wall(BRK, fr, 0, L, G, BAND, uh, 0.3);
-      for (const p of piers) pilaster(fr, p);
+      for (const p of piers) { pilaster(fr, p); fab.fb(LIM, fr, p - 0.65, p + 0.65, G - 0.45, G + 1.0, -0.2, 0); }   // (a stone foot, so no brick shows through the canopies)
       piersOf.set(i, [0.45, ...piers.slice(1, -1), L - 0.45]);
       // the arcade: square stone columns on the face line, the shop wall 3.9 m back, a stone soffit and beam
       for (const p of [0.45, ...piers.slice(1, -1), L - 0.45]) F.fbox(LIM, fr, p - 0.45, p + 0.45, 0, G, 0, 0.9);
@@ -352,7 +352,7 @@ function terminal(fab, kit, env) {
       F.wall(LIM, fi, 0, L, 0, G - 0.45, gh, 0.34);
       // sloped canopies over the bus kerb, one per bay, on tie rods
       for (let k = 0; k < n; k++) {
-        const u0 = piers[k] + 0.1, u1 = piers[k + 1] - 0.1, yi = G + 0.55, yo = G + 0.12, o = -3.3;
+        const u0 = piers[k] + (k ? 0 : 0.1), u1 = piers[k + 1] - (k < n - 1 ? 0 : 0.1), yi = G + 0.55, yo = G + 0.12, o = -3.3;
         F.quad(CAN, fr.P(u0, yi, 0), fr.P(u1, yi, 0), fr.P(u1, yo, o), fr.P(u0, yo, o), [fr.n[0], 1, fr.n[2]]);
         F.quad(CAN, fr.P(u1, yi - 0.07, 0), fr.P(u0, yi - 0.07, 0), fr.P(u0, yo - 0.07, o), fr.P(u1, yo - 0.07, o), [0, -1, 0]);
         fab.fb(WHT, fr, u0, u1, yo - 0.32, yo + 0.03, o - 0.06, o + 0.05);

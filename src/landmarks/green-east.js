@@ -236,7 +236,7 @@ export function build(kit) {
       fq(Mt, '#2e2a26', bf, 1.65, 4.15, 0.15, 3.3, 0.33);                                            // doors
       fq(Mt, C.frame, bf, 2.88, 2.92, 0.15, 3.3, 0.32);
       // brick plaza and steps on the centre walk
-      slab(Sm, '#9c6a55', [[BU0 - 1.2, 0.45], [BU1 + 1.2, 0.45], [BU1 + 1.2, 7.4], [BU0 - 1.2, 7.4]], -0.2, 0.12);
+      slab(Bk, '#9c6a55', [[BU0 - 1.2, 0.45], [BU1 + 1.2, 0.45], [BU1 + 1.2, 7.4], [BU0 - 1.2, 7.4]], -0.2, 0.12);
       fw(Sm, C.conc, fr, BU0 + 0.6, BU1 - 0.6, 0.0, 0.15, -0.45, -1.4, 'ftlr');
     }
     // east return of the old front (in front of the addition) and the rest of the old outline
@@ -478,7 +478,7 @@ export function build(kit) {
     {
       const fr = face(183.8, -282.5, 183.8, -295.6), holes = [];
       for (const [u, k] of [[3.0, 1], [7.4, 2], [11.0, 3]]) slot(fr, holes, u, 0.95, 9.4, 12.2, k);
-      swall(fr, 0, fr.L, 8.6, EAVE, holes); capT(fr, 0, fr.L, EAVE);
+      swall(fr, 0, fr.L, 6.0, EAVE, holes); capT(fr, 0, fr.L, EAVE);
       const f2 = face(183.3, -276.5, 183.3, -282.5), h2 = []; slot(f2, h2, 3.6, 0.95, 1.4, 11.8, 4);
       swall(f2, 0, f2.L, -0.4, EAVE, h2); capT(f2, 0, f2.L, EAVE); pier(f2, 4.9, 6.0, EAVE + 1.6, 0.65);
       const r2 = face(183.3, -282.5, 186.0, -282.5); swall(r2, 0, r2.L, -0.4, 9.0, []);

@@ -1,13 +1,16 @@
 // Headless boot check: serve dist/, open the game, start playing, fail on any console error or GL error. Then build
 // every landmark still to come (they stream in after the title) and check that src/landmarks/areas.js is right about
 // each: where it draws, its meta, the trees it looks at (the game goes by that table until it has the code). Meanwhile every object's matrices are
-// audited against what stock three.js would compute (src/matrices.js skips the work for what did not move).
+// audited against what stock three.js would compute (src/matrices.js skips the work for what did not move). Last, the
+// walking crowd is tried out at every place you can arrive at (crowd-lib.mjs): nobody inside anybody, no pile-ups.
 // Usage: node tools/check.mjs [dir=dist]
 import puppeteer from 'puppeteer-core';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
+import fs from 'node:fs';
 import { measureAreas, compareAreas } from './areas-lib.mjs';
 import { ALONE } from './page-prelude.mjs';
+import { VISITS, visitPlaces, judge } from './crowd-lib.mjs';
 import * as TABLES from '../src/landmarks/areas.js';
 const dir = process.argv[2] || 'dist';
 // any free port, so checks in two worktrees can run at the same time
@@ -32,7 +35,24 @@ const ghostTaps = () => {
   }
   return out;
 };
+// The source as it is, every module of it: a bundle turns the `const`s of a file into `var`s, so something used before it is
+// defined is a silent `undefined` in the built game (a rule that never applied, once), and an error only here.
+const sourceRuns = async () => {
+  const at = await new Promise((res) => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => res(p)); }); });
+  const src = spawn(process.execPath, ['tools/serve.mjs', String(at), '.'], { stdio: 'ignore' }); await new Promise(r => setTimeout(r, 600));
+  const page = await browser.newPage(), files = fs.readdirSync('src', { recursive: true }).map(f => String(f)).filter(f => f.endsWith('.js') && !/^dev\/|^(main|start|compat)\.js$/.test(f));
+  try {
+    page.on('pageerror', e => errors.push('source: ' + e.message));
+    await page.setRequestInterception(true); page.on('request', r => (/^https?:\/\/localhost/.test(r.url()) || !/^http/.test(r.url()) ? r.continue() : r.abort()));
+    await page.evaluateOnNewDocument(ALONE);
+    await page.goto(`http://localhost:${at}/?debug`, { waitUntil: 'load', timeout: 60000 });   // (main.js and what it needs have run by then)
+    for (const b of await page.evaluate((fs) => Promise.all(fs.map(f => import('/src/' + f).then(() => 0, e => `${f}: ${e.message}`))), files)) if (b) errors.push('source: ' + b);
+    console.log(`source: ${files.length} modules run on their own`);
+  } catch (e) { errors.push('source: ' + e.message); }
+  await page.close().catch(() => {}); src.kill();
+};
 const scan = async (page, when) => { for (const g of await page.evaluate(ghostTaps)) errors.push(`invisible element catches taps (${when}): ${g}`); };
+const source = sourceRuns();
 try {
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 720 });
@@ -40,6 +60,12 @@ try {
   await page.setRequestInterception(true);
   page.on('request', r => (/^https:\/\/(stats\.illinoissimulator\.com|[a-z.]*cloudflareinsights\.com)\//.test(r.url()) ? r.abort() : r.continue()));
   await page.evaluateOnNewDocument(ALONE);   // (not a player among people)
+  // What phones refuse that this computer's driver takes: a list written out in a shader, vec3[8](...), which the compiler
+  // of Mali graphics (Pixel 6 to 9, many Galaxy A) rejects, so whatever that shader draws is missing there.
+  await page.evaluateOnNewDocument(() => {
+    const G = window.WebGL2RenderingContext && WebGL2RenderingContext.prototype, src = G && G.shaderSource, bad = window.__badGLSL = new Set();
+    if (G) G.shaderSource = function (s, t) { for (const m of String(t).replace(/\/\/.*$/gm, '').matchAll(/^.*\b(?:float|int|uint|bool|[biu]?vec[234]|mat[234])\s*\[\s*\w*\s*\]\s*\(.*$/gm)) bad.add(m[0].trim().slice(0, 160)); return src.call(this, s, t); };
+  });
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${port}/?debug&areas`, { waitUntil: 'load' });
@@ -54,6 +80,11 @@ try {
   await page.setViewport({ width: 1280, height: 720 });
   const gl = await page.evaluate(() => window.game && window.game.renderer.getContext().getError());
   if (gl !== 0) errors.push('GL error ' + gl);
+  for (const l of await page.evaluate(() => [...window.__badGLSL])) errors.push('a shader writes out a list, which Mali phones refuse (use a uniform): ' + l);
+  // ... and more than 13 textures in one shader, which Chrome allows on no PowerVR phone
+  for (const l of await page.evaluate(() => { const g = window.game.renderer.getContext(), out = [];
+    for (const p of window.game.renderer.info.programs) { let n = 0; const P = p.program; for (let i = 0; i < g.getProgramParameter(P, g.ACTIVE_UNIFORMS); i++) { const u = g.getActiveUniform(P, i); if ([g.SAMPLER_2D, g.SAMPLER_CUBE, g.SAMPLER_3D, g.SAMPLER_2D_SHADOW, g.SAMPLER_2D_ARRAY].includes(u.type)) n += u.size; } if (n > 13) out.push(`${p.name || p.type} ${n}`); }
+    return out; })) errors.push('a shader with more than 13 textures: ' + l);
   const state = await page.evaluate(() => window.game && window.game.state);
   if (state !== 'play') errors.push('state after Play is ' + state);
   // from here on every scene update is checked against stock three.js matrices (src/matrices.js; it slows each frame,
@@ -70,7 +101,12 @@ try {
   await page.evaluate(() => window.sim.matrixAudit(false));
   const sl = await page.evaluate(() => window.game.buildings.standIns.size);
   if (sl) errors.push(`${sl} stand-in(s) still standing after every landmark was built`);
+  // the crowd (every door you can arrive at is known by now)
+  const crowd = judge(await page.evaluate(visitPlaces, VISITS));
+  console.log(crowd.line);
+  for (const b of crowd.bad.slice(0, 8)) errors.push(b);
+  if (crowd.bad.length) errors.push('(npm run crowd prints the worst places)');
 } catch (e) { errors.push(String(e)); }
-await browser.close(); srv.kill();
+await source; await browser.close(); srv.kill();
 if (errors.length) { console.error('BOOT CHECK FAILED'); for (const e of errors) console.error(' -', e); process.exit(1); }
 console.log('boot check passed');

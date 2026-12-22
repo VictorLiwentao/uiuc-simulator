@@ -97,11 +97,12 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
     vec3 fc = uFogP.x > 0.0 ? fogHorizon(fv / max(fd, 1e-3)) : fogColor;
     vec3 g = vec3(dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114)));
     gl_FragColor.rgb = mix(gl_FragColor.rgb, g, 0.18 * fogFactor);
-    // Haze is mixed by eye, not by energy: on the direct path this runs on finished screen colours. Under post-processing
-    // the colours are still raw light, where the same share of haze swamps everything dark (High looked milky from the air
-    // next to Low), so there it is mixed in square-root space, close to what the eye sees.
-    if (uFogHdr > 0.0) { vec3 m = mix(sqrt(max(gl_FragColor.rgb, 0.0)), sqrt(fc), fogFactor); gl_FragColor.rgb = m * m; }
-    else gl_FragColor.rgb = mix(gl_FragColor.rgb, fc, fogFactor);
+    // On the direct path this mixes finished screen colours. Under post-processing the colours are still raw light, where
+    // the same share of haze swamps everything dark (High looked milky from the air next to Low), so there most of it is
+    // mixed in square-root space, close to what the eye sees. (All of it, and far trees stood out like paper cut-outs.)
+    vec3 hazy = mix(gl_FragColor.rgb, fc, fogFactor);
+    if (uFogHdr > 0.0) { fc *= uFogHdr; hazy = mix(gl_FragColor.rgb, fc, fogFactor); vec3 m = mix(sqrt(max(gl_FragColor.rgb, 0.0)), sqrt(fc), fogFactor); hazy = mix(hazy, m * m, 0.6); }
+    gl_FragColor.rgb = hazy;
   }
 #endif`;
 
@@ -156,29 +157,58 @@ function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h
 // ---------------------------------------------------------------- sky light in the shade
 // On its own the sky map lights shaded ground strong blue (pale paving in a building's shadow came out about
 // (89, 117, 154)). Real shade also takes bounce off the sunlit ground and walls around it, so by day part of the
-// diffuse sky light is greyed toward a faintly warm neutral; night keeps its blue. uIblGrey rides on the terrain
+// sky light is greyed toward a faintly warm neutral; night keeps its blue. uIblGrey rides on the terrain
 // uniforms, which every material receives.
 TU.uIblGrey = { value: 0 };
 THREE.ShaderChunk.common += '\nuniform float uIblGrey;\n';
-THREE.ShaderChunk.lights_fragment_end += `
+// (the light is greyed, not what the surface makes of it: brick stays red and grass green. Rough surfaces mirror the
+// same blue sky a little, dark asphalt mostly that, so their share is greyed too; glass and polished stone keep it)
+THREE.ShaderChunk.lights_fragment_end = `
 #if defined( RE_IndirectDiffuse )
-	{ vec3 id = reflectedLight.indirectDiffuse; float l = dot( id, vec3( 0.2126, 0.7152, 0.0722 ) );
-	  reflectedLight.indirectDiffuse = mix( id, vec3( l ) * vec3( 1.03, 1.0, 0.96 ), uIblGrey ); }
+	{ const vec3 W = vec3( 0.2126, 0.7152, 0.0722 ), N = vec3( 1.03, 1.0, 0.96 );
+	  irradiance = mix( irradiance, dot( irradiance, W ) * N, uIblGrey );
+	  iblIrradiance = mix( iblIrradiance, dot( iblIrradiance, W ) * N, uIblGrey );
+	#if defined( RE_IndirectSpecular ) && defined( STANDARD )
+	  radiance = mix( radiance, dot( radiance, W ) * N, uIblGrey * smoothstep( 0.45, 0.8, material.roughness ) );
+	#endif
+	}
+#endif
+` + THREE.ShaderChunk.lights_fragment_end + `
+#if defined( RE_IndirectDiffuse )
+	reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, vec3( dot( reflectedLight.indirectDiffuse, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.4 * uIblGrey );   // (colours are a little quieter in the shade)
 #endif
 `;
 
-// ---------------------------------------------------------------- how much of a surface's light is sky light
+// ---------------------------------------------------------------- how much of a surface's light casts no shadow
 // Under post-processing every opaque lit surface writes it into alpha, from 1 (none) to 0.5 (all of it): ambient
-// occlusion (postfx.js) dims just that part, so contact shading never eats into sunlight, lamps or glowing windows.
-// uSkyShare is 0 on the direct path (Medium, Low, previews), where alpha stays 1.
-TU.uSkyShare = { value: 0 }; TU.uFogHdr = TU.uSkyShare;   // (the haze asks the same question: is this drawn for post-processing?)
-THREE.ShaderChunk.common += '\nuniform float uSkyShare;\n';
-THREE.ShaderChunk.opaque_fragment = THREE.ShaderChunk.opaque_fragment.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `
-#if defined( OPAQUE ) && ( defined( STANDARD ) || defined( LAMBERT ) || defined( PHONG ) )
-  { const vec3 W = vec3( 0.2126, 0.7152, 0.0722 );
-    diffuseColor.a = 1.0 - 0.5 * uSkyShare * clamp( dot( reflectedLight.indirectDiffuse + reflectedLight.indirectSpecular, W ) / max( dot( outgoingLight, W ), 1e-4 ), 0.0, 1.0 ); }
+// occlusion (postfx.js) dims just that part, so contact shading never eats into sunlight or glowing windows. Sky light
+// counts whole, sunlight a quarter. Lamps and the moon throw no shadows in this game, so by night contact shading is all that puts feet and
+// posts on the ground: they count in part (uMoonK: 1 when the campus's directional light is the moon, sunshadow.js).
+// uSkyShare is 0 on the direct path, where alpha stays 1. SKY_SHARE is set by postfx.js where there may be
+// post-processing at all: the other presets do not even carry the sums.
+TU.uSkyShare = { value: 0 }; TU.uFogHdr = { value: 0 };   // (for the haze: 0 on the direct path; under post-processing 1 over what the exposure is lifted by: the haze is the sky's colour, and the sky is not exposed)
+TU.uMoonK = { value: 0 };
+THREE.ShaderChunk.common += '\nuniform float uSkyShare, uMoonK;\n';
+{
+  const C = THREE.ShaderChunk, sun = '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )', next = '#if ( NUM_RECT_AREA_LIGHTS > 0 ) && defined( RE_Direct_RectArea )', out = 'gl_FragColor = vec4( outgoingLight, diffuseColor.a );';
+  if (!C.lights_fragment_begin.includes(sun) || !C.lights_fragment_begin.includes(next) || !C.opaque_fragment.includes(out)) throw new Error('env: three.js changed its light loops');
+  C.lights_fragment_begin = C.lights_fragment_begin
+    .replace(sun, `#ifdef SKY_SHARE
+  vec3 sunLit = - reflectedLight.directDiffuse - reflectedLight.directSpecular;
 #endif
-gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
+${sun}`)
+    .replace(next, `#ifdef SKY_SHARE
+  sunLit = ( sunLit + reflectedLight.directDiffuse + reflectedLight.directSpecular ) * ( 1.0 - uMoonK );
+#endif
+${next}`);
+  C.opaque_fragment = C.opaque_fragment.replace(out, `
+#if defined( SKY_SHARE ) && defined( OPAQUE ) && ( defined( STANDARD ) || defined( LAMBERT ) || defined( PHONG ) )
+  { const vec3 W = vec3( 0.2126, 0.7152, 0.0722 );
+    vec3 bare = reflectedLight.indirectDiffuse + reflectedLight.indirectSpecular + max( 0.6 * ( reflectedLight.directDiffuse + reflectedLight.directSpecular ) - 0.35 * sunLit, 0.0 );
+    diffuseColor.a = 1.0 - 0.5 * uSkyShare * clamp( dot( bare, W ) / max( dot( outgoingLight, W ), 1e-4 ), 0.0, 1.0 ); }
+#endif
+${out}`);
+}
 
 // ---------------------------------------------------------------- noise texture (value lattice, read with texelFetch)
 export function makeNoiseTexture(size = 256) {
@@ -384,7 +414,9 @@ export class Environment {
     U.uHorizon.value.copy(k.hor); U.uHorizonSun.value.copy(k.horSun);
     U.uCloudCol.value.copy(k.cloud);
     U.uNight.value = k.night;
-    TU.uIblGrey.value = 0.5 * (1 - k.night);
+    // (with the sun low the sky gives more of the light, and as blue as it is it took the evening's gold off the paving;
+    // and eyes used to the shade no longer see it blue: eyes.js)
+    TU.uIblGrey.value = (0.72 - 0.1 * THREE.MathUtils.smoothstep(s.el, 9, 24) + 0.3 * (this.eyes ? this.eyes.k : 0)) * (1 - k.night);
     U.uNightG.value = 0.62 * THREE.MathUtils.smoothstep(k.night, 0.3, 0.95);
     U.uFogP.value.set(k.fog, k.fog * 0.35, 1 / 45, Math.min(1, 0.92 + 0.01 * (wx.fog - 1)));
     this.scene.fog.color.copy(k.hor);
@@ -404,7 +436,8 @@ export class Environment {
     const nv = this.nv, n = k.night;
     this.moon.intensity = n * nv.moon * (1 - 0.65 * ov);
     this.nightLift = n * nv.env * (1 + 0.35 * ov);
-    if (this.renderer) this.renderer.toneMappingExposure = 0.95 * (1 + n * nv.exp);
+    this.lift = 1 + (this.eyes ? this.eyes.k : 0);   // (eyes.js: used to the shade)
+    if (this.renderer) this.renderer.toneMappingExposure = 0.95 * (1 + n * nv.exp) * this.lift;
     this.shadowDir.copy(dir);
     this.placeSun(focus);
 

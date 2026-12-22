@@ -94,6 +94,7 @@ export function ago(t) {
 
 // Hand-placed arrivals where the search cannot know the place: [x, z, yaw, search radius for a free spot nearby]
 const SPOTS = {
+  'Main Quad': [-4, 112, 0, 3],                                    // the round walk below Foellinger's terrace, looking up the lawn
   'Illini Union': [16.9, -162, 0],                                 // the Quad walk below the south terrace, facing the portico
   'Morrow Plots': [91, 343.5, 0],                                  // the Gregory Drive walk south of the plots, facing them
   'Hallene Gateway': [637.7, -154.8, -2.35],                       // on the walk, facing the gateway arch
@@ -127,7 +128,6 @@ export class Spawns {
     if (!plain) { const c = this.cache.get(name); if (c) return c; }
     const g = this.g, P = this.place(name);
     if (!P || name === 'Alma Mater') { const s = { x: SPAWN.x, z: SPAWN.z, yaw: SPAWN.yaw, name: 'Alma Mater' }; this.cache.set(name, s); return s; }
-    if (name === 'Main Quad') { const s = { x: -4, z: 120, yaw: 0, name: 'Main Quad' }; this.cache.set(name, s); return s; }
     const firm = this.firm(name), pk = (plain ? '~' : '') + name;
     if (!firm) { const v = this.prov.get(pk); if (v) return this.hand(pk, v, () => this.find(name, opt)); }
     const keep = (s) => {
@@ -135,7 +135,7 @@ export class Spawns {
       s.prov = true; this.prov.set(pk, s); return this.hand(pk, s, () => this.find(name, opt));
     };
     const sp = SPOTS[name];
-    if (sp) { const q = this.settle(sp[0], sp[1], sp[3] || 4); return keep({ x: q[0], z: q[1], yaw: sp[2], name, how: 'spot' }); }
+    if (sp) { const q = this.settle(sp[0], sp[1], sp[3] || 4, plain ? null : sp[2]); return keep({ x: q[0], z: q[1], yaw: sp[2], name, how: 'spot' }); }
     const I = g.interiors, doors = !plain && I && I.doors && I.doors.length ? I.doors : null;
     if (doors) {
       const PL = PLACE_BY_NAME.get(name);
@@ -144,9 +144,9 @@ export class Spawns {
       const d = this.hallDoor(P, doors), s = d && this.doorSpot(d, name);
       if (s) return keep(s);
     }
-    if (!firm) return keep(this.scored(P, name));
-    let s = this.pre.get(name);
-    if (!s) { s = this.scored(P, name); this.pre.set(name, s); }
+    if (!firm) return keep(this.scored(P, name, plain));
+    let s = this.pre.get(pk);
+    if (!s) { s = this.scored(P, name, plain); this.pre.set(pk, s); }
     if (doors) this.cache.set(name, s);
     return s;
   }
@@ -203,20 +203,37 @@ export class Spawns {
     }
     return best;
   }
+  // What the camera sees of someone put here: it stands 4.6 m behind their right shoulder (camera.js). A cost on top of
+  // the spot's own: nothing may stand between the two (a post, a rail, a parapet, a wall), and the camera should not
+  // stand in a street or a parking place, where the next car fills the view.
+  behind(x, z, yaw) {
+    const col = this.g.collision, s = Math.sin(yaw), c = Math.cos(yaw); let f = 0;
+    for (let t = 0.6; t < 5.3 && !f; t += 0.22) for (const k of [-0.28, 0, 0.28]) { const r = 0.1 * t + k; if (col.inside(x - s * t + c * r, z + c * t + s * r, 0.7)) { f = 12; break; } }
+    for (const t of [2.4, 3.6, 4.8]) if (this.under(x - s * t, z + c * t) > 6) f += 3;
+    return f;
+  }
+  // is a street in the way between here and there? (across the street is not at the building, and traffic hides it)
+  across(x, z, fx, fz) {
+    const l = Math.hypot(fx - x, fz - z), n = Math.ceil(l / 2);
+    for (let i = 1; i < n; i++) if (this.under(x + (fx - x) * i / n, z + (fz - z) * i / n) >= 99) return 10;
+    return 0;
+  }
   // out along the walk in front of a door, 8-21 m from it, facing the door
   doorSpot(d, name) {
     let best = null, bs = 1e9;
     for (const t of [8, 10, 12, 14, 16, 18, 21]) for (const u of [0, -3, 3]) {
       const x = d.x + d.nx * t - d.nz * u, z = d.z + d.nz * t + d.nx * u;
       const s0 = Math.abs(t - 13) * 0.35 + Math.abs(u) * 0.5 + this.under(x, z); if (s0 >= bs) continue;
-      if (!this.ok(x, z) || this.boxed(x, z) >= 3 || !this.clearLine(x, z, d.x + d.nx * 1.6, d.z + d.nz * 1.6)) continue;
-      bs = s0; best = [x, z];
+      if (!this.ok(x, z) || this.boxed(x, z) >= 3 || !this.clearLine(x, z, d.x + d.nx * 1.6, d.z + d.nz * 1.6, 99)) continue;
+      const low = this.clearLine(x, z, d.x + d.nx * 1.6, d.z + d.nz * 1.6, 5) ? 0 : 6;   // (a bench or a hedge on the way: rather not, but still the door)
+      const yaw = Math.atan2(d.x - x, -(d.z - z)), s1 = s0 + low + this.across(x, z, d.x, d.z) + this.behind(x, z, yaw); if (s1 >= bs) continue;
+      bs = s1; best = { x, z, yaw, name, how: 'door' };
     }
-    if (!best) return null;
-    return { x: best[0], z: best[1], yaw: Math.atan2(d.x - best[0], -(d.z - best[1])), name, how: 'door' };
+    return best;
   }
   // ---------------------------------------------------------------- the scored search
-  scored(P, name) {
+  // (plain: by the ground alone, whatever the camera would see: the Block I tokens, which nobody arrives at)
+  scored(P, name, plain) {
     const g = this.g, cx = P.x, cz = P.z;
     const R = this.footprints(P);
     if (R) {   // a building: a ring of candidates 12-35 m out from its walls, best ground and street side first
@@ -243,33 +260,38 @@ export class Spawns {
           }
         }
         cand.sort((a, b) => a.s - b.s);
-        let tries = 0;
+        let tries = 0, best = null, bs = 1e9, first = null;
         for (const c of cand) {
-          if (c.s > 90 || ++tries > 400) break;
+          if (c.s > 90 || c.s >= bs || ++tries > 400) break;
           if (!this.ok(c.x, c.z) || (P.poly && this.pip(c.x, c.z, P.poly)) || this.boxed(c.x, c.z) >= 3) continue;
           const l = Math.hypot(c.fx - c.x, c.fz - c.z) || 1;
           if (!this.clearLine(c.x, c.z, c.fx - (c.fx - c.x) / l * 1.2, c.fz - (c.fz - c.z) / l * 1.2)) continue;
-          return { x: c.x, z: c.z, yaw: Math.atan2(c.fx - c.x, -(c.fz - c.z)), name, how: 'bldg' };
+          const yaw = Math.atan2(c.fx - c.x, -(c.fz - c.z)), a = plain ? 0 : this.across(c.x, c.z, c.fx, c.fz) * 0.3; if (!first) first = c;
+          // (near the spot that is best by the ground: a clear view behind is worth a few steps aside, not the back of the building)
+          const s = c.s + a + (plain ? 0 : this.behind(c.x, c.z, yaw) + (first ? 0.25 * Math.hypot(c.x - first.x, c.z - first.z) : 0)); if (s >= bs) continue;
+          bs = s; best = { x: c.x, z: c.z, yaw, name, how: 'bldg' };
         }
+        if (best) return best;
       }
     }
     // a lawn, park or street (or a building with no clear spot): rings out from the middle, on a path if there is one
+    const facing = (x, z) => {
+      if (Math.hypot(cx - x, cz - z) > 3) return Math.atan2(cx - x, -(cz - z));
+      const f = this.nearestWall(x, z, 120, 15); return f ? Math.atan2(f[0] - x, -(f[1] - z)) : 0;   // a building at least 15 m off, so it fills the view
+    };
     let best = null, bestS = 1e9;
     for (let r = 0; r <= 110 && !(best && r * 0.35 > bestS + 2); r += 1.5) {
       const n = Math.max(8, Math.round(r * 0.9));
       for (let k = 0; k < n; k++) {
         const a = k / n * Math.PI * 2 + r * 0.37, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
-        const s = r * 0.35 + this.under(x, z); if (s >= bestS || s > 90) continue;
+        const s0 = r * 0.35 + this.under(x, z); if (s0 >= bestS || s0 > 90) continue;
         if (!this.ok(x, z) || this.boxed(x, z) >= 3) continue;
-        bestS = s; best = [x, z];
+        // facing the middle, or a little beside it if that keeps the way to the camera clear
+        const yaw = facing(x, z);
+        for (const d of plain ? [0] : [0, 0.3, -0.3, 0.6, -0.6]) { const s = s0 + Math.abs(d) * 4 + (plain ? 0 : this.behind(x, z, yaw + d)); if (s < bestS) { bestS = s; best = { x, z, yaw: yaw + d, name, how: 'area' }; } }
       }
     }
-    if (!best) return this.legacy(P, name);
-    const dx = cx - best[0], dz = cz - best[1];
-    let yaw;
-    if (Math.hypot(dx, dz) > 3) yaw = Math.atan2(dx, -dz);
-    else { const f = this.nearestWall(best[0], best[1], 120, 15); yaw = f ? Math.atan2(f[0] - best[0], -(f[1] - best[1])) : 0; }   // a building at least 15 m off, so it fills the view
-    return { x: best[0], z: best[1], yaw, name, how: 'area' };
+    return best || this.legacy(P, name);
   }
   // the outer rings of a place's building(s): records with its name nearby, else the record its outline sits on
   footprints(P) {
@@ -366,19 +388,22 @@ export class Spawns {
     for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, c = Math.cos(a), s = Math.sin(a); for (let t = 1; t <= 6; t++) if (col.inside(x + c * t, z + s * t, 0.1)) { n++; break; } }
     return n;
   }
-  clearLine(x0, z0, x1, z1) {
+  // (steps: over the last so many metres only what stands higher than a door's own steps is in the way)
+  clearLine(x0, z0, x1, z1, steps = 0) {
     const col = this.g.collision, L = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(L);
-    for (let i = 1; i < n; i++) { const t = i / n; if (col.inside(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 0.6)) return false; }
+    for (let i = 1; i < n; i++) { const t = i / n; if (col.inside(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, L * (1 - t) < steps ? 1.8 : 0.6)) return false; }
     return true;
   }
-  // a hand-placed spot settled onto the nearest free walk within rad (or the nearest free point; or as given)
-  settle(x, z, rad) {
+  // a hand-placed spot settled onto the nearest free walk within rad (or the nearest free point; or as given), clear
+  // behind for someone facing yaw
+  settle(x, z, rad, yaw = null) {
     let best = null, bs = 1e9;
     for (let r = 0; r <= rad; r += 0.75) {
       const n = r ? Math.max(8, Math.round(r * 5)) : 1;
       for (let k = 0; k < n; k++) {
         const a = k / n * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, s = r * 0.6 + Math.min(this.under(px, pz), 6);
-        if (s < bs && this.ok(px, pz)) { bs = s; best = [px, pz]; }
+        if (s >= bs || !this.ok(px, pz)) continue;
+        const t = s + (yaw === null ? 0 : this.behind(px, pz, yaw)); if (t < bs) { bs = t; best = [px, pz]; }
       }
       if (best && r * 0.6 >= bs) break;
     }
@@ -402,8 +427,13 @@ export class Spawns {
   atDoor(d, name) {
     const col = this.g.collision, yaw = Math.atan2(-d.nx, d.nz);
     const free = (x, z) => { if (col.inside(x, z, 0.1)) return false; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (col.inside(x + Math.cos(a) * 0.8, z + Math.sin(a) * 0.8, 0.1)) return false; } return true; };
-    let s = null;
-    for (const t of [7, 5.5, 8.5, 4.5, 10, 3.2]) { const x = d.x + d.nx * t, z = d.z + d.nz * t; if (free(x, z) && !this.inStreet(x, z)) { s = { x, z, yaw, name }; break; } }
+    let s = null, bs = 1e9;
+    [7, 5.5, 8.5, 4.5, 10, 3.2].forEach((t, i) => {   // (best first; a step to the side where a post or a rail stands behind)
+      for (const u of [0, 1.3, -1.3]) {
+        const x = d.x + d.nx * t - d.nz * u, z = d.z + d.nz * t + d.nx * u, s0 = i + Math.abs(u); if (s0 >= bs || !free(x, z) || this.inStreet(x, z)) continue;
+        const c = s0 + this.behind(x, z, yaw); if (c < bs) { bs = c; s = { x, z, yaw, name }; }
+      }
+    });
     if (!s) s = { x: d.x + d.nx * 2.2, z: d.z + d.nz * 2.2, yaw, name };
     if (!settled(this.g, d.x, d.z, 16)) {
       const I = this.g.interiors;

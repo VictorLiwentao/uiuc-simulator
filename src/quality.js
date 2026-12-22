@@ -72,11 +72,18 @@ const signals = (gpu) => ({ name: gpu.name, touch: isTouch, ua: nav.userAgent ||
 // phone rules (Low on Auto, and Low after a lost context): a touch device that isn't a touch-screen computer
 export const phoneRules = () => !autoPick(signals(gpuInfo())).computer;
 
+// The newest Pixel phones (10 and 11, PowerVR graphics) lose the 3D picture, or the whole browser, after some thousands of
+// draws that read a shadow map, in any 3D page and whichever way it is read (three.js issue 34311; December 2026), and
+// smooth edges came out black there: they get neither. Nor does a phone whose browser ended the game a second time
+// although it was on the lightest settings already (main.js notes it; tried again after a month). ?shadows=1 or 0 decides it.
+const NO_SHADOWS = /powervr|imagination/i;
+export const shadowsSafe = (name, struckAt = 0) => !NO_SHADOWS.test(name) && !(Date.now() - struckAt < 30 * 864e5);
+
 // Smooth edges (four samples a pixel; set when the page opens, fixed from then on). Phone graphics work through the
 // picture in small tiles, where the samples cost little time, but the picture being drawn is kept four times over: some
 // 25 MB on Low. So on Low, phones and tablets have them unless memory or graphics are short (the smallest graphics, under
 // 4 GB, or a game once killed for memory), and a computer goes without: it is on Low for speed.
-export const smoothEdges = (key, d) => PRESETS[key].aa && (key !== 'low' || (d.touch && gpuTier(d.name || '') !== 'low' && !d.lowmem && !(d.memGB && d.memGB < 4)));
+export const smoothEdges = (key, d) => PRESETS[key].aa && !NO_SHADOWS.test(d.name || '') && (key !== 'low' || (!autoPick(d).computer && gpuTier(d.name || '') !== 'low' && !d.lowmem && !(d.memGB && d.memGB < 4)));
 
 export function initialQuality() {
   const q = params.get('q') || localStorage.getItem('uiuc.quality') || 'auto';
@@ -84,7 +91,8 @@ export function initialQuality() {
   const gpu = gpuInfo(), d = signals(gpu);
   let key = PRESETS[q] ? q : 'high';
   if (q === 'auto') key = autoPick(d).key;
-  return { key, auto, gpu, ...PRESETS[key], aa: params.has('aa') ? params.get('aa') !== '0' : smoothEdges(key, d) };
+  return { key, auto, gpu, ...PRESETS[key], aa: params.has('aa') ? params.get('aa') !== '0' : smoothEdges(key, d),
+    shadows: params.has('shadows') ? params.get('shadows') !== '0' : shadowsSafe(gpu.name, +localStorage.getItem('uiuc.noshadows')) };
 }
 // The browser lost the 3D context (hud.js reloads the page): the next start is lighter. Phones go to Low (memory, as
 // before); a computer one step down from where it was (a driver reset or the GPU running out of room on a weaker
@@ -118,7 +126,7 @@ export class AutoScaler {
     const scale = (v) => S.push({ name: `render scale ${Math.round(v * 100)}%`, scale: v });
     let shadowNow = q.shadow;
     const shadowSize = (n) => { if (shadowNow > n) { const prev = shadowNow; shadowNow = n; S.push({ name: `shadow map ${n}`, on: () => setShadow(n), off: () => setShadow(prev) }); } };
-    const setShadow = (n) => { sun.shadow.mapSize.set(n, n); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } };
+    const setShadow = (n) => { sun.shadow.mapSize.set(n, n); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } g.renderer.shadowMap.needsUpdate = true; };   // (drawn in the very next frame: until then there would be no shadows)
     if (post && post.available && post.aoOn) S.push({ name: 'ambient occlusion off', on: () => post.setAO(false, false), off: () => post.setAO(true, false) });
     scale(0.9);
     if ((q.shadowEvery || 1) < 2) S.push({ name: 'shadows every 2nd frame', on: () => { q.shadowEvery = 2; }, off: () => { q.shadowEvery = 1; } });
@@ -127,6 +135,7 @@ export class AutoScaler {
     if (post && post.enabled) S.push({ name: 'bloom off', on: () => { post.enabled = false; }, off: () => { post.enabled = true; } });
     shadowSize(2048);
     S.push({ name: 'shorter tree distance', on: () => this.trees(0.7), off: () => this.trees(1 / 0.7) });
+    const far = g.renderer.farSun; if (far) S.push({ name: 'no shadows far off', on: () => { far.on = false; }, off: () => { far.on = true; } });
     scale(0.7);
     if ((q.shadowEvery || 1) < 3) S.push({ name: 'shadows every 3rd frame', on: () => { this.se = q.shadowEvery; q.shadowEvery = 3; }, off: () => { q.shadowEvery = this.se; } });
     scale(0.62);

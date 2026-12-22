@@ -1,4 +1,5 @@
 // Boot: renderer, world, player, loop, debug handles.
+import './compat.js';
 import * as THREE from 'three';
 import { Environment, U } from './env.js';
 import { loadWorld } from './data.js';
@@ -25,6 +26,7 @@ import { Grass } from './grass.js';
 import { Spawns } from './spawns.js';
 import { Surface } from './surface.js';
 import { PostFX } from './postfx.js';
+import { Eyes } from './eyes.js';
 import { loadTextures } from './textures.js';
 import { Collectibles } from './collectibles.js';
 import { Stats } from './stats.js';
@@ -213,20 +215,23 @@ async function boot() {
   const B = window.__boot, ended = crashed || B.why === 'killed' || B.why === 'gpu';
   const lighter = !!ended && phoneRules() && !localStorage.getItem('uiuc.lowmem');   // (not a touch-screen laptop: quality.js)
   if (lighter) localStorage.setItem('uiuc.lowmem', '1');
+  else if (ended && phoneRules()) localStorage.setItem('uiuc.noshadows', Date.now());   // (already on the lightest: quality.js)
   addEventListener('pagehide', () => { try { sessionStorage.removeItem('uiuc.live'); } catch (e) { /* private mode */ } });
   const canvas = document.getElementById('gl');
   const quality = initialQuality();
   setPeopleQuality(quality);
   // What is downloaded, in the order it is needed: the campus map (under way since the page opened: start.js), then the
   // code of the landmarks around where this visit most likely starts, then the people, then the other landmarks' code.
-  // (?allnow, and ?snap for pictures, build every landmark before the title.)
-  const start = startSpot(), bootAll = params.has('allnow') || params.has('snap');
+  // (?allnow, and ?snap for pictures, build every landmark before the title; ?snap=near leaves that to who takes the picture.)
+  const start = startSpot(), bootAll = params.has('allnow') || params.get('snap') === '';
   const nearCode = Promise.resolve(B.mapped).then(() => preloadLandmarks(start.x, start.z, bootAll ? Infinity : BOOT_R));
   nearCode.then(() => peopleIndex()).catch((e) => console.warn('people:', e)).then(() => fetchAhead(start.x, start.z));
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.aa, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('snap') });
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.aa, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('snap') }); }
+  catch (e) { e.why = 'gl'; throw e; }   // (what the loading screen says: start.js)
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = quality.shadows; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   if (!params.has('allshadowkinds')) installShadowKinds(THREE, renderer);   // a shadow depth material per kind of caster
   installSunShadows(renderer);
   const scaler = new AutoScaler(renderer, quality);
@@ -248,7 +253,7 @@ async function boot() {
   setLoad(0, 'Fetching the campus map…');
   const world = await loadWorld((f) => setLoad(f * B.DL));
   setLoad(B.DL, 'Lighting the golden hour…'); await yieldFrame();
-  const env = new Environment(renderer, scene);
+  const env = new Environment(renderer, scene); post.env = env;
   env.sun.shadow.mapSize.set(quality.shadow, quality.shadow);
   if (params.has('t')) env.setHour(+params.get('t'));
   else env.setClock(localStorage.getItem('uiuc.clock') || 'real'); // Champaign's real time unless the player chose otherwise
@@ -271,7 +276,7 @@ async function boot() {
   for (const [cls, f] of world.areas) if (cls === 'water') { const r = []; for (let i = 0; i < f.length; i += 2) r.push([f[i] / 10, f[i + 1] / 10]); if (r.length >= 3) collision.polys[collision.addPoly(r, 0.4)].water = true; }
   setLoad(0.53, 'Planting the elms and oaks…'); await yieldFrame();
   const trees = new Trees(world, scene, quality);
-  const farSun = params.has('nofarsun') ? null : new FarSun({ renderer, scene, env, trees, preset: FAR_SUN[quality.key], shape: FAR_SHAPE });   // shadows beyond the ones around the player
+  const farSun = params.has('nofarsun') || !quality.shadows ? null : new FarSun({ renderer, scene, env, trees, preset: FAR_SUN[quality.key], shape: FAR_SHAPE });   // shadows beyond the ones around the player
   setLoad(0.57, 'Setting out benches and lamps…'); await yieldFrame();
   const props = buildProps(world, scene, quality, collision);
   setLoad(0.58, 'Carving the landmarks…'); await yieldFrame();
@@ -295,7 +300,7 @@ async function boot() {
   // each module's vertices are repacked as soon as it is built (pack.js): unread uvs dropped, normals in 4 bytes. The
   // same picture from far fewer GPU bytes, which phones need. ?nopack turns it off.
   const PACK = !params.has('nopack');
-  const landmarks = createLandmarks({ THREE, scene, world, buildings, collision, U, pack: PACK ? (obj) => packObject(obj, planPack([{ object: obj }])) : null, onBuilt: weldBuilt });
+  const landmarks = createLandmarks({ THREE, scene, world, terrain, buildings, collision, U, pack: PACK ? (obj) => packObject(obj, planPack([{ object: obj }])) : null, onBuilt: weldBuilt });
   const carving = (f) => setLoad(0.58 + f * 0.24, `Carving the landmarks… ${Math.round(f * 100)}%`);
   const bootBatch = bootSet ? await landmarks.buildNear(start.x, start.z, BOOT_R, { onProgress: carving }) : await landmarks.buildAll({ onProgress: carving });
   for (const r of bootBatch) r.object.visible = true;   // (each module stays hidden until it is finished)
@@ -399,6 +404,7 @@ async function boot() {
   const interiors = game.interiors = new Interiors(game);   // enterable buildings and shops
   const title = game.title = new Title(game);               // the title menu and the start / travel picker
   const gadgets = game.gadgets = new Gadgets(game);         // the Illini Suit and the human cannon
+  const eyes = params.has('noeyes') ? null : (env.eyes = game.eyes = new Eyes(game));   // the picture brightens as you get used to the shade
   const passport = game.passport = new Passport(game);      // everything you have done, and the daily challenge
   const share = game.share = new Share(game);               // shared race challenges and places
   const guide = game.guide = new Guide(game);               // the guided start for first-time players
@@ -444,9 +450,14 @@ async function boot() {
   // ------------------------------------------------------------------ loop
   const clock = new THREE.Clock();
   let frame = 0, fpsAcc = 0, fpsN = 0;
+  // One frame. An error in the first half (one activity with a bug in it) must not take the picture away: it is drawn
+  // all the same, the keys are let go, and the error goes on to be reported.
   function step(dt) {
     game.t += dt; frame++;
     const focus = (game.state === 'play' || game.state === 'custom' || game.state === 'paused') ? player.pos : camera.position;
+    try { update(dt, focus); } finally { input.endFrame(); draw(dt, focus); }
+  }
+  function update(dt, focus) {
     streaming.update();
     if (game.state === 'play' && !game.arriving) {
       const force = acts.windForce ? acts.windForce(dt) : null;
@@ -463,6 +474,7 @@ async function boot() {
     else if (game.state === 'custom') hud.customCamera(dt);
     gadgets.update(dt);   // after the player and camera moved
     weather.update(dt);
+    if (eyes) eyes.update(dt);
     env.update(dt, focus, camera.position);
     interiors.update(dt);
     nightLight.update(dt);
@@ -487,24 +499,27 @@ async function boot() {
     travel.update(dt);
     music.update(dt);
     hud.update(dt);
-    input.endFrame();
+  }
+  function draw(dt, focus) {
     const every = quality.shadowEvery || 1;
     renderer.shadowMap.autoUpdate = false;
     if (frame % every === 0) renderer.shadowMap.needsUpdate = true;
     // the land is drawn relative to the player (or the title camera); keep the camera above the ground it sees
     terrain.update(focus.x, focus.z); ground.update(focus.x, focus.z);
     if (terrain.k) { const w = terrain.warp(camera.position.x, camera.position.z) + 0.45; if (camera.position.y < w) camera.position.y = w; }
+    if (farSun) farSun.range(camera.position.y - terrain.warp(camera.position.x, camera.position.z));
     env.placeSun(focus);
-    if (farSun && !game.indoors) farSun.update(dt, focus);
+    if (farSun && !game.indoors) farSun.update(dt, focus, every > 1 && renderer.shadowMap.needsUpdate);
     rig.guardNear();   // (a camera moved after the rig placed it draws with the default near plane)
     post.render(dt);
   }
   function loop() {
+    if (B.failed) return;
+    requestAnimationFrame(loop);   // (asked for first: a frame that goes wrong must not be the last one)
     const dt = Math.min(clock.getDelta(), 0.1);
     step(dt);
     // (a frame that also built landmarks says nothing about the GPU: the auto quality skips it)
     if (performance.now() - (landmarks.workedAt || 0) > 60 && scaler.sample(dt * 1000)) resize();
-    requestAnimationFrame(loop);
   }
 
   // ------------------------------------------------------------------ debug handles (console)
@@ -567,8 +582,6 @@ async function boot() {
   // photo textures: streamed after the start (tests and snapshots wait for them)
   if (params.has('snap')) await loadTextures(renderer, true); else loadTextures(renderer, false, undefined, isTouch && quality.key === 'low' ? 256 : 0);
   step(1 / 60);
-  window.__ready = true; stats.noteReady();
-  if (window.__tabTitle) window.__tabTitle('ready');   // (a tab in the background says so in its title: index.html)
   hud.showMenu(); title.show();
   if (params.has('play')) hud.startPlay();
   else if (crashed && !params.has('pos') && !params.has('snap')) {
@@ -580,6 +593,10 @@ async function boot() {
   else if (lighter && quality.key === 'low') setTimeout(() => hud.toast('Graphics set to Low', 'The game was stopped while it was loading last time, so graphics now start on Low to keep things steady (Settings can change that).', 8000), 1200);
   if (params.has('pos')) { const [x, z, yaw] = params.get('pos').split(',').map(Number); sim.tp(x, z, yaw || 0); }
   if (!params.has('snap')) loop();
+  // Ready only now that the title is up and its first picture drawn: until here, whatever goes wrong still says so and
+  // offers another try (start.js).
+  window.__ready = true; stats.noteReady();
+  if (window.__tabTitle) window.__tabTitle('ready');   // (a tab in the background says so in its title: index.html)
 }
 
 // How far around the start the landmarks are built before the title (metres to the nearest cell a module draws in).

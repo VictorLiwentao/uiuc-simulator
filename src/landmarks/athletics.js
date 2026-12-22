@@ -157,8 +157,8 @@ export function build(kit) {
       glass: [[2, 21, 1243, 1248, 0.1, 5.4]], doors: [[20.25, 1232]], seed: 47 });
     H.hall(office, { floors: [0, 3.6], top: 7.4, base: 0.6, gSill: 0.9, brick: '#8a4633', ww: 1.6, bay: 3.2, C: { stone: C.lime, frame: '#c9cdcf' }, cope: C.lime, roofCol: '#7d7f80', seed: 53 });
     const F = H.frame(20.3, 1245.7, 1, 0);
-    H.letters(MT, C.navy, F, 'ATKINS TENNIS CENTER', 13.2, 4.75, 0.42, -0.02, 0.05);
-    H.fbx(MT, C.orange, F, 3.8, 22.6, 4.45, 4.55, -0.06, 0);
+    H.letters(MT, C.white, F, 'ATKINS TENNIS CENTER', 13.2, 5.42, 0.42, -0.02, 0.05);   // on the clear brick over the window heads
+    H.fbx(MT, C.orange, F, 3.8, 22.6, 5.12, 5.22, -0.06, 0);
   }
 
   return { object: H.finish({ roofKind: 2 }) };

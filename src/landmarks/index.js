@@ -12,6 +12,7 @@
 // module's result listens with landmarks.onBuilt(batch => ...): told once a batch is finished (streaming.js) and shown.
 // Budget per landmark: <= ~20k triangles, <= 3 draw calls (merge parts with kit.merge, share kit.material()).
 import { makeKit, lmTrees } from './kit.js';
+import { layOnGround } from './lay.js';
 import { importRetry, moduleUrl } from '../net.js';
 import { nextFrame } from '../frame.js';
 import { AREAS, CELL as AREA_CELL, META, TREES } from './areas.js';
@@ -522,6 +523,10 @@ export function createLandmarks(ctx) {
       res.object.visible = false;   // (shown once finished: main.js onBatch)
       ctx.scene.add(res.object);
       res.object.updateMatrixWorld(true);
+      // A building's window glass stops the sun like the wall it sits in: there are rooms behind it. Where a module leaves
+      // it out of the shadows, the sun shone in on one side and out on the other, and the building's shadow was full of
+      // bright window shapes. (Not the glass one sees through, nor what stands in the street.)
+      if (!m.meta.detail) res.object.traverse((o) => { if (o.isMesh && !o.castShadow && !o.material.transparent && (o.material.userData || {}).kind === 4) o.castShadow = true; });
       // (where it has any effect: what it draws, the trees it plants, the walls it puts up)
       const planted = MEASURE ? lmTrees(ctx.world).slice(nT0).map(t => [t.x, t.z, t.kind === 'shrub']) : null;
       const treeCells = MEASURE ? objectCells(ctx.THREE, new ctx.THREE.Object3D(), lmTrees(ctx.world).slice(nT0).map(t => [t.x - 1, t.z - 1, t.x + 1, t.z + 1])) : null;
@@ -529,6 +534,8 @@ export function createLandmarks(ctx) {
         ...(ctx.world ? lmTrees(ctx.world) : []).slice(nT0).map(t => [t.x - 1, t.z - 1, t.x + 1, t.z + 1]),
         // (its own walls only: other systems may add some while it pauses)
         ...(ctx.collision ? ctx.collision.polys.slice(nP0).filter(p => p.src === m.meta.name).map(p => [p.minx, p.minz, p.maxx, p.maxz]) : [])]) : null;
+      await step();
+      try { out.laid = (out.laid || 0) + layOnGround(ctx.THREE, res.object, ctx.terrain); } catch (e) { console.error('landmark laying failed', m.meta.name, e); }
       await step();
       await splitObject(ctx.THREE, res.object, cull, !!m.meta.detail, step);
       await step();
@@ -555,13 +562,15 @@ export function createLandmarks(ctx) {
     finally { if (tr) tr.stop(); tracker = null; current = null; out.building = null; if (ctx.collision) ctx.collision.tag = undefined; }
   }
   // distance culling, a slice of the list per frame
-  const S = new ctx.THREE.Sphere();
+  const S = new ctx.THREE.Sphere(), at = new ctx.THREE.Vector3(1e9, 0, 0);
   let ci = 0;
   out.update = (dt, game) => {
     for (const u of out.updaters) u(dt, game);
     if (!cull.length || !game.camera) return;
     const far = (game.quality && (game.quality.q || game.quality).treeFar) || 1400, cam = game.camera.position;
-    const n = Math.min(cull.length, 48);
+    // (all of it at once when the camera is suddenly somewhere else: after a long trip whole buildings near by stayed
+    // away for a second, and out of the far shadows for much longer)
+    const n = cam.distanceToSquared(at) > 150 * 150 ? cull.length : Math.min(cull.length, 48); at.copy(cam);
     for (let k = 0; k < n; k++, ci++) {
       const c = cull[ci % cull.length], m = c.m;
       const bs = m.isInstancedMesh ? m.boundingSphere : m.geometry.boundingSphere;

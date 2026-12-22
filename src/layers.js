@@ -28,12 +28,15 @@ export const ROAD_LIFT = [RIBBON.road, RIBBON.road, RIBBON.service, RIBBON.pedes
 // job puts it, not between two ribbons:
 //   under   ribbons run across it: lawn edging, beds, dirt, gravel, paving that paths and drives cross
 //   over    it covers every ribbon: a plaza, forecourt or terrace laid across paths and crossings
+//   mark    a game's ring on the ground (pickups, race pads, search rings): over all of it, wherever it happens to lie
 //   on(y)   something laid on a surface at height y (paint, inlay, soil, a grate): one step above it, on(y, 2) two
+// (Once a landmark is built, landmarks/lay.js fits all of these to the relief, as the ribbons are: no need to cut them up.)
 // A surface that overlaps no ribbon at all can take `under`. If one has to sit between two ribbons (the old downtown
 // sidewalks once sat at 0.038, 2-3 mm from the drives and parking rows), it must not run along the ribbon closest to it.
 export const GROUND = {
   under: 0.02,
   over: 0.085,
+  mark: 0.11,
   step: 0.012,
   on: (y, n = 1) => y + n * 0.012,
 };
