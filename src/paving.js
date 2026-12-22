@@ -183,6 +183,26 @@ export function streetIndex(world, surface = () => 0) {
   };
   return world._streets = { onCarriage, onStreet, crossesIt, carriageRuns, streetSide };
 }
+// Where two or more drives or streets end at one point, each ribbon stops square: on the outside of the bend a wedge of
+// lawn ran in to the middle of the asphalt. The missing pieces, [{ P: convex polygon, cls, r: the road it belongs to }].
+export function roadJoins(world) {
+  if (world._joins) return world._joins;
+  const at = new Map(), out = world._joins = [];
+  for (const r of world.roads) {
+    if (r[0] > 2) continue; const f = r[2], n = f.length; if (n < 4 || (f[0] === f[n - 2] && f[1] === f[n - 1])) continue;
+    for (const [i, j] of [[0, 2], [n - 2, n - 4]]) { const k = f[i] * 1048576 + f[i + 1], a = at.get(k), e = { r, x: f[i] / 10, z: f[i + 1] / 10, w: Math.atan2(f[j + 1] - f[i + 1], f[j] - f[i]) }; if (a) a.push(e); else at.set(k, [e]); }
+  }
+  for (const a of at.values()) {
+    if (a.length < 2) continue; a.sort((p, q) => p.w - q.w);
+    for (let i = 0; i < a.length; i++) {
+      const p = a[i], q = a[(i + 1) % a.length], g = (q.w - p.w + 2 * Math.PI) % (2 * Math.PI); if (g < Math.PI + 0.05 || g > 5.6) continue;   // (all the others leave this side open)
+      const hp = p.r[1] / 20, hq = q.r[1] / 20, m = p.w + g / 2, h = Math.min(Math.min(hp, hq) / Math.sin(g / 2), Math.min(hp, hq) * 1.6), { x, z } = p;
+      const P = hull([[x, z], [x - Math.sin(p.w) * hp, z + Math.cos(p.w) * hp], [x + Math.sin(q.w) * hq, z - Math.cos(q.w) * hq], [x + Math.cos(m) * h, z + Math.sin(m) * h]]);
+      if (P.length > 5) out.push({ P, cls: Math.max(p.r[0], q.r[0]), r: hp > hq ? q.r : p.r });
+    }
+  }
+  return out;
+}
 // a stretch of a polyline, a0 to a1 metres along it
 export function subLine(P, a0, a1) {
   const out = []; let cum = 0;

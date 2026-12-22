@@ -9,7 +9,7 @@ import { creekChannel, creekMask, creekCuts, creekCutMask } from './creek.js';
 import { lieFlat, underAll } from './terrain.js';
 import { RIBBON, ROAD_LIFT, GROUND } from './layers.js';
 import { GLSL_TEX, texUniforms } from './textures.js';
-import { streetIndex, subLine, cutWalks, strips, triangles, trimKerbs, runStrips, roadLine, onto, hull, Cells, box, area } from './paving.js';
+import { roadJoins, streetIndex, subLine, cutWalks, strips, triangles, trimKerbs, runStrips, roadLine, onto, hull, Cells, box, area } from './paving.js';
 
 // Lane paint from the baked OSM lane code (see lanePieces and tools/build_world.py): double yellow or a centre turn lane
 // between the directions, dashed white between lanes of one direction (solid for the last 15 m before a stop bar),
@@ -1090,6 +1090,7 @@ export function walkTiles(world) {
     if (a[0] === 'plaza') for (const P of triangles(a[1], a[2])) blocks.push({ P, kind: 'plaza' });
     else if (a[0] === 'parking') for (const P of triangles(a[1], a[2])) stops.push({ P, kind: 'lot' });
   }
+  for (const j of roadJoins(world)) (j.cls < 2 ? blocks : stops).push({ P: j.P, kind: j.cls < 2 ? 'street' : 'drive' });
   blocks.push(...kerbRuns(world));
   // the shop pavements first, each off the asphalt and off the ones before it (they overlap at corners and gaps), in the
   // walks' own terms: along the wall, across to +1 at the kerb
@@ -1208,6 +1209,7 @@ function packPaved(world) {
   const { tiles, aprons } = walkTiles(world), all = [...tiles.map(t => t.P), ...aprons.map(t => t.P)];
   for (const [cls, wdm, flat] of world.roads) if (cls < 3) all.push(...strips(ring(flat), wdm / 20 + (cls < 2 ? 0.2 : 0)));   // (a street with its kerb)
   for (const b of kerbRuns(world)) if (b.park) all.push(b.P);
+  for (const j of roadJoins(world)) all.push(j.P);
   const from = new Uint32Array(all.length + 1); all.forEach((P, i) => { from[i + 1] = from[i] + P.length / 2; });
   const xz = new Float32Array(from[all.length] * 2); all.forEach((P, i) => xz.set(P, from[i] * 2));
   return { xz, from };
@@ -1352,6 +1354,12 @@ export function buildRoads(world, scene, TR) {   // (exported for tools/ground-c
       const mid = pts[pts.length >> 1], sg = onCarriage(mid[0], mid[1], true);
       ribbon(c, pts, hw, 8, LIFT[8], TR, [-1, sg && sg[5] ? 1 : 0, zones || 1]);
     }
+  }
+  // (the wedge on the outside of a bend where one road ends and the next begins)
+  for (const { P, cls, r } of roadJoins(world)) {
+    const c = add(`${Math.floor(P[0] / CH)},${Math.floor(P[1] / CH)}`), base = c.pos.length / 3, n = P.length / 2;
+    for (let i = 0; i < P.length; i += 2) { c.pos.push(P[i], LIFT[cls] - 0.002 + (TR ? lifted(TR, P[i], P[i + 1]) : 0), P[i + 1]); c.road.push(P[i] + P[i + 1], 0, cls + 16 * roadSurface(world, r[0], r[3], r[2]), r[1] / 10); c.lane.push(...NO_LANE); c.kerb.push(-127, -127); }
+    for (let i = 2; i < n; i++) c.idx.push(base, base + i, base + i - 1);
   }
   drawWalks(world, add, CH, TR);
   // Brick streets' parking lanes. StreetLife lays an asphalt strip with stall ticks over each kerbside parking lane (from
