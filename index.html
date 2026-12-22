@@ -334,6 +334,13 @@
   })();
   // (src/start.js, next, takes it from here: the downloads, and what to say or do when one of them fails)
   window.__fail = function (msg) { var e = document.getElementById('loaderr'); e.textContent = msg; e.classList.remove('hidden'); };
+  // (and when even that cannot run, in a browser from years back, the page says so instead of standing at 0% for good)
+  addEventListener('load', function () {
+    if (window.__boot.up) return;
+    window.__fail('The game could not start in this browser. Update it, or open this page in another one (Chrome, Edge, Firefox or Safari).');
+    document.getElementById('curtain').classList.add('failed'); document.getElementById('loadmsg').textContent = 'Something went wrong';
+    var b = document.getElementById('loadagain'); b.classList.remove('hidden'); b.onclick = function () { location.reload(); };
+  });
 </script>
 <script type="importmap">
 { "imports": {
