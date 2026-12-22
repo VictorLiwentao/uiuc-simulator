@@ -24,6 +24,7 @@
 // Cost: five meshes (painted metal, concrete, glass, signs + ground decals over one canvas atlas, lit screens).
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fogify } from '../env.js';
+import { sheetTexture } from '../sheet.js';
 
 export const meta = { name: 'Wright Street and Green Street streetscape', osm: [], detail: true };
 
@@ -278,8 +279,7 @@ export function* build(kit) {
     for (let k = 0; k < 5; k++) { g2.fillStyle = ['#f2f2ee', '#9fe2ff', '#ffb0a0'][k % 3]; g2.fillRect(x + 10, y + 34 + k * 11, 20 + rnd() * 24, 3); }
   });
 
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
+  const tex = sheetTexture(cv, sy + rowH);
 
   // a textured quad (a slot) as non-indexed triangles: centre, yaw, size w (local x) x h; `up` = vertical (y) else flat (local z)
   const quadTex = (name, cx, y, cz, yaw, w, h, { up = false, flip = false, sub = null } = {}) => {
@@ -499,7 +499,9 @@ export function* build(kit) {
       L.paint.push(place(T.table, cx, cz, yaw + Math.PI / 2 + (rnd() - 0.5) * 0.4));
       if ((p + k) % 3 === 1) L.paint.push(place(umbG(UMB[(p + k) % UMB.length]), cx, cz, 0));
     }
-    const [mx, mz] = at(x, z, yaw, 0, DEP / 2 + 0.35); const g = quadTex('menu', mx, 0.55, mz, yaw, 0.5, 0.75, { up: true }); if (g) L.tex.push(g);
+    // the menu board reads the right way round from both sides: a face each way, the back one just behind
+    const [mx, mz] = at(x, z, yaw, 0, DEP / 2 + 0.35);
+    for (const f of [0, Math.PI]) { const [qx, qz] = at(mx, mz, yaw + f, 0, 0.008); const g = quadTex('menu', qx, 0.55, qz, yaw + f, 0.5, 0.75, { up: true }); if (g) L.tex.push(g); }
     L.paint.push(place(bx(0.56, 0.04, 0.05, 0, 0.92, 0, '#4a3a2a'), mx, mz, yaw), place(bx(0.04, 0.95, 0.04, -0.24, 0, -0.03, '#4a3a2a'), mx, mz, yaw), place(bx(0.04, 0.95, 0.04, 0.24, 0, -0.03, '#4a3a2a'), mx, mz, yaw));
     kit.collideBox(x, z, LEN, DEP, -yaw, 1.0);
   });

@@ -3,7 +3,7 @@
 // new rule can't quietly move phones off Low or laptops onto it.  Usage: node tools/quality-check.mjs
 globalThis.matchMedia = () => ({ matches: false });   // (config.js reads these when it loads; autoPick is given its signals)
 globalThis.location = { search: '' }; globalThis.window = globalThis;
-const { autoPick } = await import('../src/quality.js');
+const { autoPick, smoothEdges } = await import('../src/quality.js');
 
 const WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const WINFF = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0';
@@ -60,5 +60,15 @@ for (const [what, name, touch, ua, touchPoints, memGB, want] of CASES) {
 }
 // a phone whose browser killed the game for memory stays on Low whatever its graphics
 if (autoPick({ name: 'Apple GPU', touch: true, ua: IPHONE, touchPoints: 5, lowmem: true }).key !== 'low') { bad++; console.log('X lowmem phone not Low'); }
+// smooth edges on Low: phones and tablets with room for them; Medium and High always
+for (const [what, key, d, want] of [
+  ['iPhone', 'low', { name: 'Apple GPU', touch: true }, true],
+  ['Android phone, 8 GB', 'low', { name: 'ANGLE (Qualcomm, Adreno (TM) 740, OpenGL ES 3.2)', touch: true, memGB: 8 }, true],
+  ['Android phone, 2 GB', 'low', { name: 'ANGLE (ARM, Mali-G76, OpenGL ES 3.2)', touch: true, memGB: 2 }, false],
+  ['Android phone, small graphics', 'low', { name: 'ANGLE (Qualcomm, Adreno (TM) 610, OpenGL ES 3.2)', touch: true, memGB: 4 }, false],
+  ['iPhone, once out of memory', 'low', { name: 'Apple GPU', touch: true, lowmem: true }, false],
+  ['computer on Low', 'low', { name: 'ANGLE (Intel, Intel(R) UHD Graphics 620, D3D11)', touch: false, memGB: 8 }, false],
+  ['computer on Medium', 'medium', { name: 'ANGLE (Intel, Intel(R) UHD Graphics 620, D3D11)', touch: false, memGB: 8 }, true],
+]) { const r = !!smoothEdges(key, d); if (r !== want) bad++; console.log(`${r === want ? '  ' : 'X '}${what.padEnd(32)} smooth edges ${r ? 'on' : 'off'}`); }
 if (bad) { console.error(`QUALITY CHECK FAILED: ${bad} pick(s) changed`); process.exit(1); }
 console.log(`quality check passed (${CASES.length} devices)`);

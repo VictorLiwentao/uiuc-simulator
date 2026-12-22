@@ -157,11 +157,14 @@ function buildTemplates() {
 }
 
 // ---------------------------------------------------------------- the text atlas (signs, blades, decals)
-const ATLAS = 2048, SW = 512, SH = 64, TOP = 128;
-const COLS = ATLAS / SW, ROWS = (ATLAS - TOP) / SH, NSLOT = COLS * ROWS;
+// One round (everything around the player) needs at most some 20 cells on High and 7 on Low, on the busiest corners; the
+// rest keeps the signs you walked past, so coming back draws nothing. When cells are drawn the whole sheet goes to the
+// graphics card again, so it is no bigger than that: 24 cells on Low, 56 above (it was 120: 22 MB, and 17 MB a time).
+const ATLAS = 2048, SW = 512, SH = 64, TOP = 128, COLS = ATLAS / SW;
+const sheetH = (quality) => (quality === 'low' ? 512 : 1024);
 // special regions in canvas pixels [x, y, w, h]
 const REG = { stop: [0, 0, 128, 128], bus: [128, 0, 96, 128], poster: [224, 0, 96, 128], menu: [320, 0, 96, 128], walk: [416, 0, 64, 64], hand: [416, 64, 64, 64], open: [480, 0, 256, 64], poster2: [736, 0, 96, 128] };
-const regUV = ([x, y, w, h]) => new THREE.Vector4(x / ATLAS, 1 - (y + h) / ATLAS, w / ATLAS, h / ATLAS);
+const regUV = ([x, y, w, h], H) => new THREE.Vector4(x / ATLAS, 1 - (y + h) / H, w / ATLAS, h / H);
 const FONT = {
   serif: (s) => `600 ${s}px "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif`,
   sans: (s) => `700 ${s}px "Avenir Next", "Helvetica Neue", "Segoe UI", Arial, sans-serif`,
@@ -191,21 +194,22 @@ const carColor = carPaint;   // the shared car colours (vehicles.js)
 const carKindAt = (r) => r < 0.42 ? 0 : r < 0.64 ? 1 : r < 0.8 ? 2 : r < 0.92 ? 4 : 3;
 
 class Atlas {
-  constructor(renderer) {
-    this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = ATLAS;
+  constructor(renderer, H) {
+    this.H = H; this.n = COLS * (H - TOP) / SH;
+    this.cv = document.createElement('canvas'); this.cv.width = ATLAS; this.cv.height = H;
     this.g = this.cv.getContext('2d');
-    this.g.fillStyle = '#808080'; this.g.fillRect(0, 0, ATLAS, ATLAS);
+    this.g.fillStyle = '#808080'; this.g.fillRect(0, 0, ATLAS, H);
     this.drawSpecial();
     this.tex = new THREE.CanvasTexture(this.cv);
     this.tex.colorSpace = THREE.SRGBColorSpace;
     this.tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     this.tex.minFilter = THREE.LinearMipmapLinearFilter; this.tex.generateMipmaps = true;
-    this.key = new Array(NSLOT).fill(null); this.slot = new Map(); this.dirty = false;
-    this.used = new Int32Array(NSLOT).fill(-1); this.round = 0;
+    this.key = new Array(this.n).fill(null); this.slot = new Map(); this.dirty = false;
+    this.used = new Int32Array(this.n).fill(-1); this.round = 0;
   }
   slotRect(i) { return [(i % COLS) * SW, TOP + Math.floor(i / COLS) * SH, SW, SH]; }
   // UV rectangle for the used part of a slot
-  uv(i, w) { const [x, y] = this.slotRect(i); return [x / ATLAS, 1 - (y + SH) / ATLAS, w / ATLAS, SH / ATLAS]; }
+  uv(i, w) { const [x, y] = this.slotRect(i); return [x / ATLAS, 1 - (y + SH) / this.H, w / ATLAS, SH / this.H]; }
   // Returns the slot for key (drawing it if new); null when the atlas is full this round.
   // A new key takes the least recently used slot that this round has not claimed.
   get(key, draw, keep) {
@@ -213,7 +217,7 @@ class Atlas {
     let i = this.slot.get(key);
     if (i !== undefined) { keep.add(i); this.used[i] = keep.round; return i; }
     let k = -1, best = Infinity;
-    for (let j = 0; j < NSLOT; j++) if (!keep.has(j) && this.used[j] < best) { best = this.used[j]; k = j; }
+    for (let j = 0; j < this.n; j++) if (!keep.has(j) && this.used[j] < best) { best = this.used[j]; k = j; }
     if (k >= 0) {
       this.used[k] = keep.round;
       if (this.key[k] !== null) this.slot.delete(this.key[k]);
@@ -721,8 +725,8 @@ export class StreetLife {
     this.R = q === 'high' ? 230 : q === 'medium' ? 180 : 130;
     this.maxShops = q === 'high' ? 100 : q === 'medium' ? 70 : 45;
     this.cars = true;
-    this.atlas = new Atlas(game.renderer);
-    const regions = [regUV(REG.stop), regUV(REG.bus), regUV(REG.poster), regUV(REG.menu), regUV(REG.walk), regUV(REG.hand), regUV(REG.poster2), regUV(REG.open)];
+    this.atlas = new Atlas(game.renderer, sheetH(q));
+    const regions = [REG.stop, REG.bus, REG.poster, REG.menu, REG.walk, REG.hand, REG.poster2, REG.open].map(r => regUV(r, this.atlas.H));
 
     // props: one BatchedMesh with every template
     const T = buildTemplates();

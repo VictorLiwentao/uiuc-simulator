@@ -31,6 +31,7 @@
 //    (grey stucco with Illini blue pilasters and blue-and-orange striped awnings).
 // Shop and building names are drawn into one sign atlas (channel letters cut out, boards opaque) that lights at night.
 import { U, fogify } from '../env.js';
+import { sheetTexture } from '../sheet.js';
 
 export const meta = {
   name: 'Campustown',
@@ -982,8 +983,7 @@ export function* build(kit) {
   // signs: one mesh over the atlas, cut-out letters, glowing after dark
   let signMat = null;
   if (SG.pos.length) {
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
+    const tex = sheetTexture(cv, Math.ceil(slotN * SW / AW) * SH);
     signMat = fogify(new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.02, roughness: 0.55, metalness: 0.0, alphaTest: 0.45 }));
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(SG.pos, 3));

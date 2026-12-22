@@ -2,7 +2,7 @@
 import { isTouch, params } from './config.js';
 
 export const PRESETS = {
-  low:    { name: 'Low',    dpr: isTouch ? 1.5 : 1, maxPx: 1.0e6, shadow: 1024, shadowEvery: 3, treeNear: 110, treeFar: 700,  treeNearCap: 1200, groundTex: 2048, aniso: 2, props: 0.45, aa: false },
+  low:    { name: 'Low',    dpr: isTouch ? 1.5 : 1, maxPx: 1.0e6, shadow: 1024, shadowEvery: 3, treeNear: 110, treeFar: 700,  treeNearCap: 1200, groundTex: 2048, aniso: 2, props: 0.45, aa: true },
   medium: { name: 'Medium', dpr: 2, maxPx: 2.3e6, shadow: 2048, shadowEvery: 2, treeNear: 160, treeFar: 1400, treeNearCap: 2000, groundTex: isTouch ? 2048 : 4096, aniso: 4, props: 0.7, aa: true },
   high:   { name: 'High',   dpr: 2, maxPx: 3.7e6, shadow: isTouch ? 2048 : 4096, shadowEvery: 1, treeNear: 220, treeFar: 2400, treeNearCap: 3200, groundTex: isTouch ? 2048 : 4096, aniso: 8, props: 1.0, aa: true },
 };
@@ -72,13 +72,19 @@ const signals = (gpu) => ({ name: gpu.name, touch: isTouch, ua: nav.userAgent ||
 // phone rules (Low on Auto, and Low after a lost context): a touch device that isn't a touch-screen computer
 export const phoneRules = () => !autoPick(signals(gpuInfo())).computer;
 
+// Smooth edges (four samples a pixel; set when the page opens, fixed from then on). Phone graphics work through the
+// picture in small tiles, where the samples cost little time, but the picture being drawn is kept four times over: some
+// 25 MB on Low. So on Low, phones and tablets have them unless memory or graphics are short (the smallest graphics, under
+// 4 GB, or a game once killed for memory), and a computer goes without: it is on Low for speed.
+export const smoothEdges = (key, d) => PRESETS[key].aa && (key !== 'low' || (d.touch && gpuTier(d.name || '') !== 'low' && !d.lowmem && !(d.memGB && d.memGB < 4)));
+
 export function initialQuality() {
   const q = params.get('q') || localStorage.getItem('uiuc.quality') || 'auto';
   const auto = q === 'auto' && !params.has('snap');
-  const gpu = gpuInfo();
+  const gpu = gpuInfo(), d = signals(gpu);
   let key = PRESETS[q] ? q : 'high';
-  if (q === 'auto') key = autoPick(signals(gpu)).key;
-  return { key, auto, gpu, ...PRESETS[key] };
+  if (q === 'auto') key = autoPick(d).key;
+  return { key, auto, gpu, ...PRESETS[key], aa: params.has('aa') ? params.get('aa') !== '0' : smoothEdges(key, d) };
 }
 // The browser lost the 3D context (hud.js reloads the page): the next start is lighter. Phones go to Low (memory, as
 // before); a computer one step down from where it was (a driver reset or the GPU running out of room on a weaker

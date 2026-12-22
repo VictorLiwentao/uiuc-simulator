@@ -29,6 +29,7 @@
 //  - Side streets: Illini Pantry (orange stucco, navy arches, the stepped parapet), Zhang Liang Malatang (black
 //    brick on Sixth), the blue café at 630 S Fifth, Windstream and the courtyard block behind Lando (simple).
 import { U, fogify } from '../env.js';
+import { sheetTexture } from '../sheet.js';
 
 export const meta = {
   name: 'Campustown (more)',
@@ -1228,8 +1229,7 @@ export function* build(kit) {
 
   let signMat = null;
   if (SG.pos.length) {
-    const tex = new THREE.CanvasTexture(cv);
-    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;
+    const tex = sheetTexture(cv, Math.ceil(slotN * SW / AW) * SH);
     signMat = fogify(new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.02, roughness: 0.55, metalness: 0.0, alphaTest: 0.45 }));
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(SG.pos, 3));

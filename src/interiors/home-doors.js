@@ -522,12 +522,13 @@ function buildSigns() {
   DRAW.signs = posts; DRAW.letters = letters;
 }
 // the lawn signs drawn again (one came or went). Signs come and go in runs (a batch of landmarks streamed in settles door
-// after door), and each drawing reads back a ~4 MB atlas: draw them once the run goes quiet (300 ms), and at the
-// latest 4 s after its first change. (Drawing per door made ~400 MB of garbage while the campus streamed in.)
+// after door, a landmark every half second for some 15 s on a computer), and each drawing reads back an atlas of up to
+// 8 MB (some 20 ms on a computer, several times that on a phone): draw them once the run goes quiet (1.2 s), and at the
+// latest 12 s after its first change. (What is near the player is built before the title.)
 let signTimer = 0, signSince = 0;
 export function redrawSigns() {
   if (!DRAW) return;
   const now = performance.now();
   if (signTimer) clearTimeout(signTimer); else signSince = now;
-  signTimer = setTimeout(() => { signTimer = 0; if (DRAW) buildSigns(); }, Math.max(0, Math.min(300, signSince + 4000 - now)));
+  signTimer = setTimeout(() => { signTimer = 0; if (DRAW) buildSigns(); }, Math.max(0, Math.min(1200, signSince + 12000 - now)));
 }
