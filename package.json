@@ -11,6 +11,7 @@
     "check": "node tools/check.mjs",
     "flicker": "node tools/flicker-check.mjs",
     "hud": "node tools/hud-check.mjs",
+    "feet": "node tools/feet-check.mjs",
     "quality": "node tools/quality-check.mjs",
     "memory": "node tools/memory-check.mjs",
     "loading": "node tools/loading-check.mjs",
