@@ -198,6 +198,13 @@ function carMaterial(THREE) {
   return MAT;
 }
 
+// What stands parked so far: x, y, z, the way it points (x, z) and its length to a usual one's, for the shade under it
+// (contact.js) and tools/feet-check.mjs. The cars of the lots, whose colliders then need none; and the bicycles and
+// scooters that street modules draw themselves (bike-racks.js, which has nearly all of them, keeps its own).
+export const PARKED = { cars: [], bikes: [] };
+export const parkedAt = (kit, s, id) => { PARKED.cars.push(s.x, s.y || 0, s.z, Math.cos(s.ang), Math.sin(s.ang), 1); if (id !== undefined) kit.bare(id); };
+export const parkedBike = (x, y, z, ang, size = 1) => { PARKED.bikes.push(x, y, z, Math.cos(ang), Math.sin(ang), size); };
+
 export function parkedCars(kit, spots, { seed = 7, collide = true } = {}) {
   const { THREE } = kit;
   if (!spots.length) return null;
@@ -219,7 +226,7 @@ export function parkedCars(kit, spots, { seed = 7, collide = true } = {}) {
       P.set(s.x, s.y || 0, s.z);
       M.compose(P, Q, S); mesh.setMatrixAt(k, M);
       mesh.setColorAt(k, C.set(PAINT[Math.floor(r() * PAINT.length)]));
-      if (collide) kit.collideBox(s.x, s.z, 4.6 * sc, 1.9, s.ang, (s.y || 0) + 1.5);
+      parkedAt(kit, s, collide ? kit.collideBox(s.x, s.z, 4.6 * sc, 1.9, s.ang, (s.y || 0) + 1.5) : undefined);
     });
     mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.castShadow = true; mesh.receiveShadow = true;

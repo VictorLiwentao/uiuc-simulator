@@ -37,6 +37,9 @@ export const GROUND = {
   step: 0.012,
   on: (y, n = 1) => y + n * 0.012,
 };
+// Contact shade (contact.js) lies on whatever is drawn there (footing.js): this much over it, and amid the blades where a
+// lawn has them, which hide what lies lower. It writes no depth and leans towards the camera further than the ribbons do.
+export const SHADE = { over: 0.006, blades: 0.045 };
 
 // ---------------------------------------------------------------------------------------------------- facades
 // Depths in metres in front of a wall face (negative = out from the wall), for the layers laid flat on it, in the order

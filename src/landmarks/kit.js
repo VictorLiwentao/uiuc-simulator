@@ -191,6 +191,8 @@ export function makeKit(ctx) {
     shrub: (x, y, z, h, w = h * 1.2, tint = null) => { lmTrees(world).push({ x, y, z, h, kind: 'shrub', sx: w / h, tint }); },
     collideBox: (cx, cz, w, d, ang, h) => collision.addBox(cx, cz, w, d, ang, h),
     collidePoly: (r, h) => collision.addPoly(r, h),
+    // ... that blocks, but gets no contact shade at its foot (contact.js): it brings its own, or nothing stands there
+    bare: (id) => { collision.polys[id].bare = true; return id; },
     // drop the map footprint's own collision for an OSM id (when its outline is a roof/canopy that people walk under);
     // then add the real walls with collidePoly/collideBox. Returns how many footprint blockers were removed.
     uncollideFootprint: (osm) => { let n = 0; collision.polys.forEach((p, id) => { if (p.rec && p.rec.id === osm && !p.removed) { collision.remove(id); n++; } }); return n; },

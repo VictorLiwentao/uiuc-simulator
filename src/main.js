@@ -26,6 +26,7 @@ import { Grass } from './grass.js';
 import { Spawns } from './spawns.js';
 import { Surface } from './surface.js';
 import { Footing } from './footing.js';
+import { Contact } from './contact.js';
 import { PostFX } from './postfx.js';
 import { loadTextures } from './textures.js';
 import { Collectibles } from './collectibles.js';
@@ -413,6 +414,7 @@ async function boot() {
   const progress = game.progress = new Progress(game);      // credit hours, semesters and what they unlock
   const streak = game.streak = new SkyStreak(game);         // Sky Streak combos in the Illini Suit
   const compete = game.compete = new Compete(game);         // weekly race boards and the Hall Cup
+  const contact = game.contact = new Contact(game);         // the soft shade right under shoes, tyres and posts
   // the landmarks not built yet: behind the title, during play, and wherever you arrive (streaming.js)
   const streaming = game.streaming = new Streaming(game, { landmarks, weldPool, takeTrees, standIns: buildings.standIns, countOwners,
     releaseLandmarkArrays, releaseCanvasTextures, shrinkLandmarkCanvases, hiddenIds, PACK, home: start });
@@ -498,6 +500,7 @@ async function boot() {
     social.update(dt);
     travel.update(dt);
     music.update(dt);
+    contact.update(dt);   // (once everyone stands where they will be drawn)
     hud.update(dt);
   }
   function draw(dt, focus) {

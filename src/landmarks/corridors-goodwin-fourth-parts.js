@@ -5,7 +5,7 @@
 // a footprint-true house (walls on every edge, gable or hip roof, porch), exterior stair galleries for the 1970s
 // walk-ups, a garage, a Quonset hut, a striped lot with wheel stops, a dumpster.
 // Built on facade-kit.js: everything goes into its four shared buckets (brick, stone, glass, roof).
-import { carGeometry } from './car-kit.js';
+import { carGeometry, parkedAt } from './car-kit.js';
 
 // (a generator: it pauses between its scans of the map, so the build that delegates to it can)
 export function* makeParts(F, kit) {
@@ -967,7 +967,7 @@ export function* makeParts(F, kit) {
       for (let i = 0; i < pa.length; i++) if (pa[i] > 0.5) { c[i * 3] *= col.r; c[i * 3 + 1] *= col.g; c[i * 3 + 2] *= col.b; }
       g.deleteAttribute('aPaint');
       F.BK.stone.g.push(g);
-      kit.collideBox(s.x, s.z, 4.6 * sc, 1.9, s.ang, (s.y || 0) + 1.5);
+      parkedAt(kit, s, kit.collideBox(s.x, s.z, 4.6 * sc, 1.9, s.ang, (s.y || 0) + 1.5));
       yield;
     }
     return spots.length;

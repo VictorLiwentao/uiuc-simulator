@@ -19,7 +19,7 @@ export class NPC {
     this.marker = fun.fx.marker('!'); this.marker.position.set(this.x, 2.05, this.z); this.marker.visible = false; fun.g.scene.add(this.marker); // shown once play starts (not in the title flyover)
     fun.g.scene.add(this.obj);
     this.t = Math.random() * 10; this.waveT = 0; this.greeted = false; this.shadow = null; this.mark = '!';
-    fun.g.collision.addCircle && fun.g.collision.addCircle(this.x, this.z, 0.32, 1.8);
+    { const C = fun.g.collision; if (C.addCircle) C.polys[C.addCircle(this.x, this.z, 0.32, 1.8)].bare = true; }   // (bare: contact.js shades the shoes)
   }
   build() {
     this.char = new Character(this.def.look);
