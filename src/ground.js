@@ -1135,6 +1135,28 @@ export function walkTiles(world) {
     if (u >= 1 && u <= 8) for (const sd of [1, -1]) pocket(n[0] - tz * sd * hw, n[1] + tx * sd * hw, tx, tz, u, -tz * sd, tx * sd, 1.5);
     const k = `${Math.floor(n[0] / 4)},${Math.floor(n[1] / 4)}`; let a = by.get(k); if (!a) by.set(k, a = []); a.push(l);
   }
+  // no strip of lawn under 80 cm wide between a kerb that turns a corner (paving.js closeCorners), or the edge of a plaza,
+  // and the next paving: a metre at a time from (ax, az) to (bx, bz), out along (nx, nz)
+  { const paved = (x, z) => !W.rest([x - 0.2, z - 0.2, x + 0.2, z - 0.2, x + 0.2, z + 0.2, x - 0.2, z + 0.2]).length, K = world._corners || [];
+    const seam = (ax, az, bx, bz, nx, nz, skip) => {
+      const d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(d)), tx = (bx - ax) / d, tz = (bz - az) / d; if (d < 0.2) return;
+      for (let j = 0; j < n; j++) {
+        const u = d * j / n, v = d * (j + 1) / n, at = (s, o) => [ax + tx * s + nx * o, az + tz * s + nz * o]; if (!paved(...at((u + v) / 2, 1)) || (skip && paved(...at((u + v) / 2, 0.25)))) continue;
+        for (const p of W.rest(hull([at(u, -0.02), at(v, -0.02), at(v, 0.8), at(u, 0.8)]))) fill(p, { ax: ax + nx * 0.4, az: az + nz * 0.4, tx, tz, hw: 1.2, cls: 4, s: 0, c: 0, d: 1e-3 });
+      }
+    };
+    for (let i = 0; i < K.length; i += 5) {
+      const L = roadLine(world, K[i]), a = K[i + 2] / 10, b = K[i + 3] / 10;
+      for (let k = 0; k + 1 < L.p.length; k++) {
+        const s0 = Math.max(a, L.cum[k]), s1 = Math.min(b, L.cum[k + 1]), l = L.cum[k + 1] - L.cum[k]; if (s1 - s0 < 0.1) continue;
+        const [px, pz] = L.p[k], tx = (L.p[k + 1][0] - px) / l, tz = (L.p[k + 1][1] - pz) / l, nx = -tz * K[i + 1], nz = tx * K[i + 1], o = L.hw + 0.17, at = (s) => [px + tx * (s - L.cum[k]) + nx * o, pz + tz * (s - L.cum[k]) + nz * o];
+        seam(...at(s0), ...at(s1), nx, nz);
+      }
+    }
+    for (const a of world.areas) if (a[0] === 'plaza') {
+      const r = ring(a[1]); let A = 0; r.forEach(([x, z], i) => { const q = r[(i + 1) % r.length]; A += x * q[1] - q[0] * z; }); const sg = A > 0 ? 1 : -1;
+      r.forEach(([x, z], i) => { const q = r[(i + 1) % r.length], d = Math.hypot(q[0] - x, q[1] - z) || 1; seam(x, z, q[0], q[1], (q[1] - z) / d * sg, -(q[0] - x) / d * sg, true); });
+    } }
   // An asphalt lot or drive ends at the lawn in a flat concrete rim (class 15); without one it lay there like spilt
   // black paint. Not where it runs on into another paved thing, nor far out of town (it is a third of the vertices there).
   const RIM = 0.16, rim = (ax, az, bx, bz) => {   // the asphalt is on the left of a -> b (in x, z)
@@ -1259,7 +1281,7 @@ function halve(P, nx, nz, d) {
 // ---------------------------------------------------------------- road and path ribbons
 // how far each class floats over the ground: layers.js (RIBBON, ROAD_LIFT), with the landmark ground and facade layers
 export { ROAD_LIFT };
-function buildRoads(world, scene, TR) {
+export function buildRoads(world, scene, TR) {   // (exported for tools/ground-check.mjs)
   const CH = 500;
   const chunks = new Map();
   const add = (key) => { let c = chunks.get(key); if (!c) { c = { pos: [], road: [], lane: [], kerb: [], idx: [] }; chunks.set(key, c); } return c; };

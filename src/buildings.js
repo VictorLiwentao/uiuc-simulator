@@ -666,19 +666,22 @@ function leadWalk(D, d, uu, off, width, opt) {
   const { a, ax, az, nx, nz } = d;
   const x0 = a[0] + ax * uu + nx * off, z0 = a[1] + az * uu + nz * off;
   const G = RI.G, S = RI.segs;
-  let best = Infinity;
+  let best = Infinity, si0 = 0;
+  const inRoad = (o, x, z) => { const x1 = S[o], z1 = S[o + 1], sx = S[o + 2] - x1, sz = S[o + 3] - z1, q = Math.max(0, Math.min(1, ((x - x1) * sx + (z - z1) * sz) / (sx * sx + sz * sz || 1e-9))); return Math.hypot(x1 + sx * q - x, z1 + sz * q - z) < S[o + 5]; };
   for (let t = 0.5; t <= 28 && best === Infinity; t += 0.5) {
     const x = x0 + nx * t, z = z0 + nz * t;
     const cell = RI.cells.get(RI.key(Math.floor(x / G), Math.floor(z / G))); if (!cell) continue;
     for (const si of cell) {
-      const o = si * 6, x1 = S[o], z1 = S[o + 1], sx = S[o + 2] - x1, sz = S[o + 3] - z1, l2 = sx * sx + sz * sz || 1e-9;
-      let q = ((x - x1) * sx + (z - z1) * sz) / l2; q = q < 0 ? 0 : q > 1 ? 1 : q;
-      if (Math.hypot(x1 + sx * q - x, z1 + sz * q - z) < S[o + 5]) { best = t; break; }
+      if (inRoad(si * 6, x, z)) { best = t; si0 = si * 6; break; }
     }
   }
   if (!(best < 28) || best < 1.2) return;
-  const len = best + 0.3, cx = x0 + nx * len / 2, cz = z0 + nz * len / 2;
-  D.near.up(cx, 0, cz, nx, nz, len, 0.04, width, C_WALK, K_CONC);
+  // where each side of it meets the road's edge: up to the nearer of the two it lies 4 cm up, from there on low enough to
+  // run in under the asphalt (a slanting road showed its corner as a spike across the lane)
+  const reach = [-1, 1].map(sd => { for (let t = Math.max(0.5, best - 3); t < best + 3; t += 0.1) if (inRoad(si0, x0 + nx * t + ax * sd * width / 2, z0 + nz * t + az * sd * width / 2)) return t; return best; });
+  const first = Math.min(...reach, best), len = Math.max(...reach, best) + 0.3, cx = x0 + nx * len / 2, cz = z0 + nz * len / 2, tail = len - first;
+  D.near.up(x0 + nx * first / 2, 0, z0 + nz * first / 2, nx, nz, first, 0.04, width, C_WALK, K_CONC);
+  D.near.up(x0 + nx * (first + tail / 2), 0, z0 + nz * (first + tail / 2), nx, nz, tail, 0.022, width, C_WALK, K_CONC);
   const hx = nx * len / 2, hz = nz * len / 2, wx = ax * width / 2, wz = az * width / 2;
   const q = [[cx - hx - wx, cz - hz - wz], [cx + hx - wx, cz + hz - wz], [cx + hx + wx, cz + hz + wz], [cx - hx + wx, cz - hz + wz]];
   opt.walks.push(q.flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]));
