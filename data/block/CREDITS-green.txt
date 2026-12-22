@@ -1,0 +1,2 @@
+Leaves and ironwork of the rich street (leaves_*, litter_*, iron_*; packed by tools/pack_green.py):
+ambientCG.com: LeafSet002, LeafSet014, LeafSet028, ManholeCover005, Grate002, under the Creative Commons CC0 1.0 Universal License.

@@ -35,6 +35,8 @@ import { loadTextures } from './textures.js';
 import { loadBlock } from './block-tex.js';
 import { BlockProbe } from './block-probe.js';
 import { BlockShops } from './block-shops.js';
+import { RICH } from './block.js';
+import { BlockGreen, richTrees, loadGreen } from './block-green.js';
 import { Collectibles } from './collectibles.js';
 import { Stats } from './stats.js';
 import { StreetLife } from './streetlife.js';
@@ -289,6 +291,7 @@ async function boot() {
   for (const [cls, f] of world.areas) if (cls === 'water') { const r = []; for (let i = 0; i < f.length; i += 2) r.push([f[i] / 10, f[i + 1] / 10]); if (r.length >= 3) collision.polys[collision.addPoly(r, 0.4)].water = true; }
   setLoad(0.53, 'Planting the elms and oaks…'); await yieldFrame();
   const trees = new Trees(world, scene, quality);
+  richTrees(trees);   // the rich street's own (block.js)
   const farSun = params.has('nofarsun') || !quality.shadows ? null : new FarSun({ renderer, scene, env, trees, preset: FAR_SUN[quality.key], shape: FAR_SHAPE });   // shadows beyond the ones around the player
   setLoad(0.57, 'Setting out benches and lamps…'); await yieldFrame();
   const props = buildProps(world, scene, quality, collision);
@@ -429,6 +432,7 @@ async function boot() {
   const streak = game.streak = new SkyStreak(game);         // Sky Streak combos in the Illini Suit
   const compete = game.compete = new Compete(game);         // weekly race boards and the Hall Cup
   const contact = game.contact = new Contact(game);         // the soft shade right under shoes, tyres and posts
+  const green = RICH ? (game.green = new BlockGreen(game)) : null;   // the rich street's leaves, pots, covers and pigeons
   // the landmarks not built yet: behind the title, during play, and wherever you arrive (streaming.js)
   const streaming = game.streaming = new Streaming(game, { landmarks, weldPool, takeTrees, standIns: buildings.standIns, countOwners,
     releaseLandmarkArrays, releaseCanvasTextures, shrinkLandmarkCanvases, hiddenIds, PACK, home: start });
@@ -515,6 +519,7 @@ async function boot() {
     social.update(dt);
     travel.update(dt);
     music.update(dt);
+    if (green) green.update(dt, focus);
     contact.update(dt);   // (once everyone stands where they will be drawn)
     hud.update(dt);
   }
@@ -605,6 +610,7 @@ async function boot() {
   if (B.failed) return;   // (the loading screen says why)
   setLoad(1, 'Ready');
   // photo textures: streamed after the start (tests and snapshots wait for them)
+  if (params.has('snap') && RICH) await loadGreen(quality);
   if (params.has('snap')) { await loadTextures(renderer, true); await loadBlock(renderer, true); } else loadTextures(renderer, false, undefined, isTouch && quality.key === 'low' ? 256 : 0).then(() => loadBlock(renderer));
   step(1 / 60);
   hud.showMenu(); title.show();
