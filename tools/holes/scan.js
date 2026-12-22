@@ -359,6 +359,7 @@ window.__holes = (() => {
   // same with every missing surface painted red
   H.picture = async ({ x, y, z, to, fov = 60, w = 800, h = 500 }) => {
     const cv = document.getElementById('gl'), e0 = ground(x, z), eye = new T.Vector3(x, y, z), look = new T.Vector3(to[0], to[1] + ground(to[0], to[2]) - e0, to[2]);
+    if (game.state !== 'play') game.hud.startPlay();   // (over the title the camera flies its own way)
     game.player.obj.visible = false; await sim.tp(x, z, 0); game.rig.ext.override = { pos: eye, look, fov };
     sim.step(5, 1 / 30); for (const c of game.landmarks.cull || []) { c.m.visible = true; c.hidden = false; }   // (far pieces are looked at a few at a time: after a jump, near ones can still be hidden)
     sim.step(1, 1 / 30); const im = new Image(); await new Promise((ok) => { im.onload = ok; im.src = cv.toDataURL('image/jpeg', 0.9); });
