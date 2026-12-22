@@ -130,8 +130,6 @@ export class Interiors {
         this.addDoor({ ...s, half: d.half ?? 1.3, label: d.label || `Enter ${M.name}`, name: M.name, kind: 'hero', key: M.id, ref: m, door: di, local: d.local, bi });
       });
     }
-    // no lamp post planted on a hero building's front steps
-    this.g.lamps?.clearAround(this.doors.map(d => [d.x + d.nx * 2.5, d.z + d.nz * 2.5]), 4.5);
     // storefronts
     const S = W.street;
     const selfB = new Set();   // buildings the shop list holds under their own name: they get their hall door (hall-doors.js)
@@ -158,8 +156,11 @@ export class Interiors {
         for (const d of m.doors(W, { heroB, shopB, selfB, gone, byId, ring, snapToRing, doors: this.doors, game: this.g, interiors: this }) || []) this.addDoor(d);
       } catch (e) { console.warn('interior doors failed to load', e); }
     }
-    // nor one in the line of sight to a building's main door, where it hides the door and the name over it
-    this.g.lamps?.clearAround(this.doors.filter(d => d.kind === 'hero' || d.kind === 'hall').flatMap(d => [5.5, 8].map(o => [d.x + d.nx * o, d.z + d.nz * o])), 1.7);
+    // no lamp post planted on the front steps of a building or under its canopy, its globe up through the slab, nor one in
+    // the line of sight to its main door, where it hides the door and the name over it
+    const mains = this.doors.filter(d => d.kind === 'hero' || d.kind === 'hall');
+    this.g.lamps?.clearAround(mains.map(d => [d.x + d.nx * 2.5, d.z + d.nz * 2.5]), 4.5);
+    this.g.lamps?.clearAround(mains.flatMap(d => [5.5, 8].map(o => [d.x + d.nx * o, d.z + d.nz * o])), 1.7);
     for (const d of this.doors) if (this.bOf(d) !== undefined && (d.kind === 'home' || d.kind === 'hall') && !this.bSettled(this.bOf(d))) this.pending.add(d);
     this.inited = true;
     this.catchUp(null);   // (and whatever was built while the doors were being made)

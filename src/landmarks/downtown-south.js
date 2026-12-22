@@ -316,14 +316,14 @@ function terminal(fab, kit, env) {
   // brick pilaster with a stone cap (and its stone pier below on the ground floor)
   const pilaster = (fr, p, w = 1.1) => { fab.fb(BRK, fr, p - w / 2, p + w / 2, G, BAND, -0.14, 0); fab.fb(LIM, fr, p - w / 2 - 0.1, p + w / 2 + 0.1, BAND - 0.55, BAND, -0.22, 0); };
   // the stone ground floor: a bay of white-gridded windows, or a storefront where the map has a shop
-  const ground = (fr, bays, spans, holes, gh = G) => {
+  const ground = (fr, bays, spans, holes, gh = G, hang = null) => {   // hang(name, u0, u1): the shop's name goes elsewhere than over its window
     // each map shop goes to the bay it overlaps most (its door at that bay's centre)
     const pick = new Map();
     for (const q of spans) { let best = -1, bo = 0.8; bays.forEach(([u0, u1], k) => { const o = Math.min(u1, q[1]) - Math.max(u0, q[0]); if (o > bo && !pick.has(k)) { bo = o; best = k; } }); if (best >= 0) pick.set(best, q); }
     for (const [k, [u0, u1]] of bays.entries()) {
       if (u1 - u0 < 1.4) continue;
       const s = pick.get(k);
-      if (s) fab.storefront(fr, u0, u1, { gh, frameP: MULL, bulkP: LIM, signP: s[2] ? P('stone', '#5a1f22') : null, name: s[2] || '', letterP: WHT, door: 'c', transom: false }, holes);
+      if (s) { fab.storefront(fr, u0, u1, { gh, frameP: MULL, bulkP: LIM, signP: s[2] && !hang ? P('stone', '#5a1f22') : null, name: s[2] || '', letterP: WHT, door: 'c', transom: false }, holes); if (hang && s[2]) hang(s[2], u0, u1); }
       else { const h = { u: (u0 + u1) / 2, w: u1 - u0, y0: 0.75, y1: 3.3, D: 0.3, rev: LIM }; holes.push(h); F.sash(WHT, fr, h, 0.3, { cols: Math.max(2, Math.round((u1 - u0) / 1.4)), rows: 2, t: 0.08, bar: 0.06, meet: false }); }
     }
   };
@@ -348,7 +348,11 @@ function terminal(fab, kit, env) {
       fab.fb(LIM, fr, -0.05, L + 0.05, G - 0.45, G, -0.12, 0.25);
       const fi = F.frame(fr.P(0, 0, REC)[0], fr.P(0, 0, REC)[2], fr.n[0], fr.n[2]); fi.L = L;
       const gh = [];
-      ground(fi, piers.slice(0, -1).map((p, k) => [p + 0.35, piers[k + 1] - 0.35]), spans, gh, 4.2);
+      ground(fi, piers.slice(0, -1).map((p, k) => [p + 0.35, piers[k + 1] - 0.35]), spans, gh, 4.2, (name, u0, u1) => {
+        // the shops' names stand on the arcade's beam: 3.9 m back behind its columns, one always hid some of the letters
+        const txt = signText(name), pitch = Math.min(0.28, (u1 - u0 - 0.7) / Math.max(1, txt.length)); if (pitch < 0.13) return;
+        const hgt = Math.min(0.28, pitch * 1.3); F.letters(P('stone', '#5a1f22'), fr, txt, (u0 + u1) / 2, G - 0.225 - hgt / 2, hgt, pitch, -0.13, 0.18);
+      });
       F.wall(LIM, fi, 0, L, 0, G - 0.45, gh, 0.34);
       // sloped canopies over the bus kerb, one per bay, on tie rods
       for (let k = 0; k < n; k++) {

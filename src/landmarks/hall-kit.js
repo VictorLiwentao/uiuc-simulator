@@ -318,7 +318,7 @@ export function makeHall(kit) {
         // (in a glass zone the doors stand in its curtain wall, which leaves them free: see below)
         const zone = gz.some(g => inZone(g, d));
         door(F, d, zone ? ZP + 0.03 : 0.35, { w: 3.2, h: 2.93, leaf: 2.3, y0: 0.07, frame: C.door, glass: C.glassT, pull: 'bar' });
-        if (zone) { sq(MT, C.mull, F, h.u0, 0, h.y1, ZP, 0.36, -1); sq(MT, C.mull, F, h.u1, 0, h.y1, ZP, 0.36, 1); hq(MT, C.mull, F, h.u0, h.u1, h.y1, ZP, 0.36, -1); }
+        if (zone) { sq(MT, C.mull, F, h.u0, 0, h.y1, ZP, 0.36, -1); sq(MT, C.mull, F, h.u1, 0, h.y1, ZP, 0.36, 1); hq(MT, C.mull, F, h.u0, h.u1, h.y1 - 0.01, ZP, 0.36, -1); }
         slab(MT, C.white, F, h.u0 - 0.8, h.u1 + 0.8, 3.25, 3.55, -2.4, 0);       // a flat white canopy
         fbx(MT, C.whiteS, F, h.u0 - 0.8, h.u1 + 0.8, 3.2, 3.25, -2.4, 0);
         hq(TR, C.conc, F, h.u0 - 1.0, h.u1 + 1.0, 0.07, -3.0, 0.36, 1);

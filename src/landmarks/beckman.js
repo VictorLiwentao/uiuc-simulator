@@ -368,7 +368,7 @@ export function build(kit) {
     // seal medallion
     add('metal', new T.CylinderGeometry(0.42, 0.42, 0.1, 14).rotateX(Math.PI / 2).translate(0, 5.25, gz1 + 0.05), BRONZE);
     // covered link back to the tower door
-    add('stone', kit.box(4.2, 0.55, gz0 - 1.4, 0, 4.0, (gz0 + 1.4) / 2));
+    add('stone', kit.box(4.2, 0.35, gz0 - 1.4, 0, 4.2, (gz0 + 1.4) / 2));
     add('stone', kit.box(4.3, 0.2, gz0 - 1.4, 0, 4.0, (gz0 + 1.4) / 2), GRANITE);
     for (const sx of [-1.8, 1.8]) for (const z of [3.2, 6.6]) add('stone', kit.box(0.5, 4.0, 0.5, sx, 0, z));
     // lanterns on granite pedestals and terrace

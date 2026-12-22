@@ -13,6 +13,7 @@ import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
 import { GLSL_EDGES } from './edges-glsl.js';
 import { LANDMARK_IDS } from './landmarks/index.js';
 import { onLandmarks } from './lmwatch.js';
+import { isHallsOwnShop } from './interiors/hall-doors.js';
 import { GLSL_TERRAIN, TU, lieFlat } from './terrain.js';
 import { carParts, CAR_KINDS, CAR_SIZE, carPaint } from './vehicles.js';
 
@@ -251,7 +252,7 @@ class Atlas {
       // inner rule + subtle vertical gradient so boards do not look flat
       const gr = g.createLinearGradient(0, y, 0, y + SH); gr.addColorStop(0, 'rgba(255,255,255,0.08)'); gr.addColorStop(1, 'rgba(0,0,0,0.12)');
       g.fillStyle = gr; g.fillRect(x, y, pw, SH);
-      g.strokeStyle = st.fg; g.globalAlpha = 0.45; g.lineWidth = 2; g.strokeRect(x + 5, y + 5, pw - 10, SH - 10); g.globalAlpha = 1;
+      if (!st.plain) { g.strokeStyle = st.fg; g.globalAlpha = 0.45; g.lineWidth = 2; g.strokeRect(x + 5, y + 5, pw - 10, SH - 10); g.globalAlpha = 1; }
       const s = st.up ? label.toUpperCase() : label;
       if (st.up) g.letterSpacing = '2px';
       this.text(g, s, FONT[st.f], x + pw / 2, y + SH / 2, pw - 30, SH - 14, st.fg, { scale: st.f === 'script' ? 0.8 : 0.66 });
@@ -987,11 +988,24 @@ export class StreetLife {
     this.stats = { props: cnt, dressVerts: D.nv, windowVerts: G.nv, stripVerts: ST.nv, wireVerts: wires.length / 3 };
   }
 
+  // ---------------------------------------------------------------- a whole building the shop list holds (a library, a clinic)
+  // has no shopfront: its name stands over its own entrance (buildings.js says where: rec.sign)
+  hallName(rec, D, keep) {
+    if (!rec || !rec.sign || !rec.door) return;
+    const { name, at: [y, h, w, off], bg } = rec.sign, [x, z, nx, nz] = rec.door, light = bg !== '#2a2f33';
+    const pw = Math.min(w, h * 8 * 0.98), px = Math.round(SH * pw / h), t = [nz, -nx], o = [x - t[0] * w / 2, z - t[1] * w / 2], c = col3(bg);
+    const slot = this.atlas.get('n' + name + bg, this.atlas.drawSign(name, { bg, fg: light ? '#2b2620' : '#f2f0ea', f: 'serif', up: 1, plain: 1 }, px), keep);
+    if (slot === null) return;
+    const [U0, V0, DU, DV] = this.atlas.uv(slot, px), u0 = (w - pw) / 2;
+    D.box(o, t, [nx, nz], u0, u0 + pw, off - 0.02, off + 0.04, y, y + h, c, 0, 0, { col: c, fx: 20, fy: 0, uv: [U0, V0, U0 + DU, V0, U0 + DU, V0 + DV, U0, V0 + DV] }, true);
+  }
+
   // ---------------------------------------------------------------- one storefront
   shop(i, s, D, G, put, keep, onStreet) {
     const W0 = this.g.world;
     const bi = s[9], brec = W0.b[bi];
     if (brec && this.hidden.has(brec[7])) return;
+    if (brec && isHallsOwnShop(brec[7], S_names(this.S, s[5]))) { this.hallName(this.g.buildings.records[bi], D, keep); return; }
     let ax = s[0] / 10, az = s[1] / 10, bx = s[2] / 10, bz = s[3] / 10;
     // snap onto the actual wall line (rings are decimetre-rounded)
     if (brec) {
