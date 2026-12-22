@@ -87,8 +87,8 @@ export function* build(kit) {
       if (d.canopy) { H.slab(MT, d.canopy, F, u - w / 2 - 0.7, u + w / 2 + 0.7, y0 + h + 0.25, y0 + h + 0.45, -(d.cd ?? 1.6), 0); }
     } else {
       const ys = y0 + h - (st === 'arch' ? w / 2 : w * 0.45), pts = Q.archPts(u, w, y0, ys, st === 'arch' ? 'round' : 'pointed', 0.85, 8);
-      fpoly(MT, d.c || '#4a3326', F, pts, -0.03);
-      H.door(F, u, -0.035, { w: w - 0.36, h: ys - y0, y0, leaf: Math.min(2.25, ys - y0 - 0.08), wood: true, flat: 0.4, frame: d.c || '#4a3326', pullC: '#b08d4a' });   // the leaves, up to the spring of the arch
+      fpoly(MT, d.c || '#4a3326', F, pts, -0.022);
+      H.door(F, u, -0.042, { w: w - 0.36, h: ys - y0, y0, leaf: Math.min(2.25, ys - y0 - 0.08), wood: true, flat: 0.4, frame: d.c || '#4a3326', pullC: '#b08d4a' });   // the leaves, up to the spring of the arch
       const sc = d.stone || '#cfc3a6';
       for (let i = 1; i < pts.length; i++) if (!(pts[i - 1][1] === y0 && pts[i][1] === y0)) Q.strip(TR, sc, F.P(pts[i - 1][0], pts[i - 1][1], -0.06), F.P(pts[i][0], pts[i][1], -0.06), 0.34, F.n, 0.02);
       Q.strip(TR, sc, F.P(pts[pts.length - 1][0], pts[pts.length - 1][1], -0.06), F.P(pts[0][0], pts[0][1], -0.06), 0.34, F.n, 0.02);
