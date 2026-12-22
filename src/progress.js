@@ -309,7 +309,7 @@ export class Progress {
     }
     if (this.fw) this.fireworks(dt);
     if (this.cer && (this.cer.t -= dt) <= 0) { const o = this.cer.o; this.cer = null; this.show(o); }
-    if (this.endAt && g.hud.layout.waiting(this.el)) { this.endAt += dt * 1000; F.ui.splashUntil = this.endAt; }   // (no room for it yet: its time hasn't begun)
+    if (this.endAt) { const t = g.hud.layout.until(this.el, this.endAt); if (t !== this.endAt) this.endAt = F.ui.splashUntil = t; }   // (no room for it yet: its time hasn't begun)
     if (this.endAt && performance.now() > this.endAt) this.endMoment();
     if (g.state !== 'play') return;
     this.playT += dt;

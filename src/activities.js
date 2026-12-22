@@ -6,6 +6,7 @@ import { Traffic } from './acts/traffic.js';
 import { buildCorn, buildKoi, buildFlame, marker, Frisbee, Caps } from './acts/features.js';
 import { Collision } from './collision.js';
 import { isTouch } from './config.js';
+import { say } from './input.js';
 import { bus } from './bus.js';
 import { onLandmarks } from './lmwatch.js';
 
@@ -150,7 +151,7 @@ export class Activities {
   journalHTML() {
     const n = JOURNAL.filter(([id]) => this.isDone(id)).length;
     const fed = (this.state.fed || []).filter(k => k !== 'pinto').length;
-    return `<h3>Things to do</h3><div class="dim" style="font-size:12px;margin-bottom:8px">${n} of ${JOURNAL.length} · press J to close</div><ul>${JOURNAL.map(([id, t]) =>
+    return `<h3>Things to do</h3><div class="dim" style="font-size:12px;margin-bottom:8px">${n} of ${JOURNAL.length}${say(' · press J to close', '')}</div><ul>${JOURNAL.map(([id, t]) =>
       `<li class="${this.isDone(id) ? 'done' : ''}">${id === 'secret' && this.isDone(id) ? 'Found the secret of Altgeld' : t}${id === 'feed5' && !this.isDone(id) ? ` (${fed}/5)` : ''}${id === 'blocki' && !this.isDone(id) && this.g.collect ? ` (${this.g.collect.count()}/${this.g.collect.total})` : ''}${id === 'overheard' && !this.isDone(id) ? ` (${Math.min(20, this.state.heard || 0)}/20)` : ''}</li>`).join('')}</ul>
       ${this.state.ppBest ? `<div class="dim" style="font-size:12px;margin-top:8px">Best passing period: ${this.state.ppBest.toFixed(0)} s to spare</div>` : ''}`;
   }
@@ -215,7 +216,7 @@ export class Activities {
     if (document.pointerLockElement) document.exitPointerLock();
     const d = document.createElement('div'); d.id = 'chimes'; d.className = 'panel';
     d.innerHTML = BELLS.map((f, i) => `<button data-i="${i}">${isTouch ? i + 1 : BELL_LABELS[i]}</button>`).join('') +
-      `<div style="flex-basis:100%;height:0"></div><button class="wide" id="wm">Westminster Quarters</button><button class="wide" id="cl">Climb down (Esc)</button>
+      `<div style="flex-basis:100%;height:0"></div><button class="wide" id="wm">Westminster Quarters</button><button class="wide" id="cl">Climb down${say(' (Esc)', '')}</button>
        <div style="flex-basis:100%;font-size:12px;opacity:.62;text-align:center;margin-top:6px">The Altgeld chimes ring at 12:50 every weekday. Know "Hail to the Orange"? Play it.</div>`;
     this.hud.root.appendChild(d);
     this.chimeUI = d;

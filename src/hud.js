@@ -11,12 +11,12 @@ import { ring } from './data.js';
 import { Collision } from './collision.js';
 import { bus } from './bus.js';
 import { HudLayout } from './hudlayout.js';
-import { HAND, verbOf, touchWords } from './input.js';
+import { HAND, verbOf, touchWords, byHand } from './input.js';
 import { U } from './env.js';
 
 const CSS = `
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 20; font-family: var(--font); color: var(--ink); }
-#hud .panel { pointer-events: auto; }
+#hud .panel { pointer-events: auto; } #hud #toasts .toast { pointer-events: none; }
 #banner { position: absolute; top: calc(12vh + var(--sat)); left: 0; right: 0; text-align: center; opacity: 0; transition: opacity 1.2s ease; }
 #banner .bt { font-size: clamp(30px, 4.6vw, 56px); letter-spacing: 0.03em; text-shadow: 0 2px 24px rgba(0,0,0,0.55); }
 #banner .bs { font-size: 13px; letter-spacing: 0.4em; text-transform: uppercase; opacity: 0.62; margin-top: 6px; text-shadow: 0 1px 10px rgba(0,0,0,0.6); }
@@ -234,8 +234,10 @@ input[type=range] { width: calc(200px * var(--s)); }
 #toasts.tight { gap: 6px; }
 #toasts.tight .toast { padding: 8px 14px; font-size: calc(13.5px * var(--s)); line-height: 1.3; }
 #toasts.tight .toast .tt { margin-bottom: 2px; letter-spacing: 0.2em; }
+#toasts.small .toast { padding: 6px 11px; font-size: 12.5px; line-height: 1.25; } #toasts.small .toast .tt { font-size: 11px; }
 #toasts.narrow { left: calc(10px + var(--sal)); right: auto; width: min(calc(186px * var(--s)), calc(100vw - 184px)); align-items: stretch; }
 #banner.slim .bk { margin-bottom: 3px; } #banner.slim .bt { font-size: 22px; } #banner.slim .br { margin-top: 8px; width: 220px; } #banner.slim .bs { margin-top: 6px; }
+#banner.mini .bk, #banner.mini .br, #banner.mini .bs { display: none; } #banner.mini .bt { font-size: 19px; line-height: 1.15; padding: 0 12vw; text-wrap: balance; }
 /* phones: the thing to press is the button with the hand, lit while there is something to do (setPrompt) */
 #hud #prompt:has(.hand) { display: flex; align-items: center; width: max-content; text-align: left; line-height: 1.25; } #prompt span { text-wrap: balance; }
 #hud #prompt kbd.hand { flex: none; min-width: 0; padding: 3px 9px; line-height: 0; }
@@ -613,7 +615,7 @@ export class HUD {
     this.nextBanner();
   }
   nextBanner() {
-    const Q = this.banners; if (!Q || !Q.length || this.bannerTimer > 0 || this.bannerGap > 0 || (this.holdNews && this.holdNews())) return;
+    const Q = this.banners; if (!Q || !Q.length || this.bannerTimer > 0 || this.bannerGap > 0 || this.layout.covered() || (this.holdNews && this.holdNews())) return;
     const [title, sub, kicker, place] = Q.shift(); if (!kicker && place && place !== this.curPlace) return;
     const b = this.$('#banner'); b.querySelector('.bt').textContent = title; b.querySelector('.bs').textContent = sub || ''; b.querySelector('.bk').textContent = kicker;
     b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
@@ -621,7 +623,7 @@ export class HUD {
   }
   bannerClock(dt) {
     const b = this.$('#banner');
-    if (this.bannerTimer > 0) { if (!this.layout.waiting(b) && (this.bannerTimer -= dt) <= 0) { b.style.opacity = 0; b.classList.remove('show'); this.bannerGap = 1.3; } }
+    if (this.bannerTimer > 0) { if ((this.bannerTimer = this.layout.tick(b, this.bannerTimer, dt)) <= 0) { b.style.opacity = 0; b.classList.remove('show'); this.bannerGap = 1.3; } }
     else if (this.bannerGap > 0) this.bannerGap -= dt;
     else this.nextBanner();
   }
@@ -640,10 +642,10 @@ export class HUD {
     this.$('#toasts').appendChild(t);
   }
   setPrompt(text) {
-    if (text === this.promptText) return;
-    this.promptText = text;
+    const hand = byHand(); if (text === this.promptText && hand === this.promptHand) return;
+    this.promptText = text; this.promptHand = hand;
     const p = this.$('#prompt');
-    if (text) { p.innerHTML = `${isTouch ? `<kbd class="hand">${HAND}</kbd><span>${touchWords(text)}</span>` : `<kbd>E</kbd>${text}`}`; p.classList.add('on'); } else p.classList.remove('on');
+    if (text) { p.innerHTML = `${hand ? `<kbd class="hand">${HAND}</kbd><span>${touchWords(text)}</span>` : `<kbd>E</kbd>${text}`}`; p.classList.add('on'); } else p.classList.remove('on');
     if (isTouch) this.g.input.setAction(text ? verbOf(text) : '');
   }
   setStatus(html) { if (html !== this._status) { this._status = html; this.$('#status').innerHTML = html || ''; } }
