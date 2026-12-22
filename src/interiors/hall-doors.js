@@ -13,7 +13,7 @@
 //    door: [x, z, nx, nz] (the exact spot and outward normal, for an entrance the footprint does not show: a porch, the
 //    foot of a modelled stair, a link; it is not snapped), step: false (no doorstep: modelled steps are there already),
 //    leaf: a doorway drawn on the wall there, where the model has none of its own: 'pointed' (a church's pointed arch), or a
-//    style of SETS below ('glass', 'alu', 'oak', 'white', 'steel') }]
+//    style of SETS below ('steel') }]
 // A row is skipped when its building has a hand-built interior, a storefront, or a door from another provider.
 // The entrance points were set from the landmark modules (porticos, door bays, steps: src/landmarks/*.js), from the
 // street each building is addressed on, or, for the rest, the wall facing the nearest street or walk; then checked
@@ -409,10 +409,6 @@ function drawLeaves(game, list) {
 // w, h: the opening; surround: its paint and width; frame, door: the paints; hood: [paint, depth]; sill: false for no
 // threshold. All of them are two merged meshes, paint and glass (the landmarks' own materials: the glass lights up after dark).
 const SETS = {
-  glass: { w: 2.5, h: 2.75, frame: '#2a2d30', door: '#2a2d30', surround: ['#3a3e42', 0.14], hood: ['#2f3336', 1.15], pull: 'bar' },          // bronze aluminium: offices and labs since 1970
-  alu: { w: 2.5, h: 2.75, frame: '#a9afb2', door: '#a9afb2', surround: ['#b9bdbf', 0.14], hood: ['#8d9396', 1.15], pull: 'bar' },            // clear aluminium
-  oak: { w: 2.1, h: 2.75, frame: '#5a3b25', door: '#6a4629', surround: ['#d6ccb6', 0.3], cap: true, wood: true },                           // a limestone frame round oak doors
-  white: { w: 2.0, h: 2.7, frame: '#ece8de', door: '#ece8de', surround: ['#ece8de', 0.26], cap: true, wood: true },                         // a white Georgian doorcase
   steel: { w: 1.9, h: 2.3, leaf: 2.23, frame: '#4d5356', door: '#5d6467', surround: ['#6d7376', 0.1], hood: ['#565c5f', 0.95], wood: true }, // painted steel: shops, stores and stations
 };
 function drawSets(game, list) {
@@ -420,7 +416,7 @@ function drawSets(game, list) {
   Promise.all([import('../materials.js'), import('../landmarks/door-kit.js')]).then(([{ landmarkMaterial }, { doorParts }]) => {
     const B = [0, 1].map(() => ({ P: [], N: [], C: [] })), col = new THREE.Color(), at = new Map();
     for (const d of list) {
-      const s = SETS[d.leaf], y0 = d.y ?? 0, a = s.w / 2, [sp, sw] = s.surround, n0 = B.map(b => b.P.length / 3);
+      const s = SETS[d.leaf], y0 = d.y ?? (d.noStep ? 0 : 0.14), a = s.w / 2, [sp, sw] = s.surround, n0 = B.map(b => b.P.length / 3);
       // a box in the door's frame: u to the right as you face it, y up, out of the wall
       const box = (k, c, u0, u1, ya, yb, w0, w1, back = false) => {
         const b = B[k]; col.set(c);
@@ -433,7 +429,7 @@ function drawSets(game, list) {
       };
       // the surround stands 26 cm out and reaches back into the wall (the model's wall can lie a little behind the map's)
       const IN = -0.4, G = 0.12, F = 0.26, H = s.h;
-      box(0, sp, -a - sw, -a, 0, H, IN, F); box(0, sp, a, a + sw, 0, H, IN, F); box(0, sp, -a - sw, a + sw, H, H + sw, IN, F, true);
+      box(0, sp, -a - sw, -a, -y0, H, IN, F); box(0, sp, a, a + sw, -y0, H, IN, F); box(0, sp, -a - sw, a + sw, H, H + sw, IN, F, true);
       if (s.cap) box(0, sp, -a - sw - 0.1, a + sw + 0.1, H + sw, H + sw + 0.12, IN, F + 0.12, true);
       if (s.hood) box(0, s.hood[0], -a - sw - 0.25, a + sw + 0.25, H + sw, H + sw + 0.14, IN, F + s.hood[1], true);
       for (const [role, u0, u1, ya, yb, d0, d1] of doorParts({ w: s.w, h: H, leaf: s.leaf, wood: s.wood, pull: s.pull })) box(role === 'glass' ? 1 : 0, role === 'glass' ? '#1f2a30' : role === 'pull' ? (s.wood ? '#b08d4a' : '#d3d6d7') : role === 'leaf' ? s.door : s.frame, u0, u1, ya, yb, G - d1, G - d0, ya > 0.3);

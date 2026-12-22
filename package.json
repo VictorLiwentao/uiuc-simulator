@@ -10,6 +10,7 @@
     "build": "node tools/build.mjs",
     "check": "node tools/check.mjs",
     "flicker": "node tools/flicker-check.mjs",
+    "doors": "node tools/doors-check.mjs",
     "hud": "node tools/hud-check.mjs",
     "quality": "node tools/quality-check.mjs",
     "memory": "node tools/memory-check.mjs",
