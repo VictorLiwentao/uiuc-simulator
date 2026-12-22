@@ -6,6 +6,7 @@
 import puppeteer from 'puppeteer-core';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
+import fs from 'node:fs';
 import { measureAreas, compareAreas } from './areas-lib.mjs';
 import { ALONE } from './page-prelude.mjs';
 import * as TABLES from '../src/landmarks/areas.js';
@@ -32,7 +33,24 @@ const ghostTaps = () => {
   }
   return out;
 };
+// The source as it is, every module of it: a bundle turns the `const`s of a file into `var`s, so something used before it is
+// defined is a silent `undefined` in the built game (a rule that never applied, once), and an error only here.
+const sourceRuns = async () => {
+  const at = await new Promise((res) => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => res(p)); }); });
+  const src = spawn(process.execPath, ['tools/serve.mjs', String(at), '.'], { stdio: 'ignore' }); await new Promise(r => setTimeout(r, 600));
+  const page = await browser.newPage(), files = fs.readdirSync('src', { recursive: true }).map(f => String(f)).filter(f => f.endsWith('.js') && !/^dev\/|^(main|start|compat)\.js$/.test(f));
+  try {
+    page.on('pageerror', e => errors.push('source: ' + e.message));
+    await page.setRequestInterception(true); page.on('request', r => (/^https?:\/\/localhost/.test(r.url()) || !/^http/.test(r.url()) ? r.continue() : r.abort()));
+    await page.evaluateOnNewDocument(ALONE);
+    await page.goto(`http://localhost:${at}/?debug`, { waitUntil: 'load', timeout: 60000 });   // (main.js and what it needs have run by then)
+    for (const b of await page.evaluate((fs) => Promise.all(fs.map(f => import('/src/' + f).then(() => 0, e => `${f}: ${e.message}`))), files)) if (b) errors.push('source: ' + b);
+    console.log(`source: ${files.length} modules run on their own`);
+  } catch (e) { errors.push('source: ' + e.message); }
+  await page.close().catch(() => {}); src.kill();
+};
 const scan = async (page, when) => { for (const g of await page.evaluate(ghostTaps)) errors.push(`invisible element catches taps (${when}): ${g}`); };
+const source = sourceRuns();
 try {
   const page = await browser.newPage();
   await page.setViewport({ width: 1280, height: 720 });
@@ -82,6 +100,6 @@ try {
   const sl = await page.evaluate(() => window.game.buildings.standIns.size);
   if (sl) errors.push(`${sl} stand-in(s) still standing after every landmark was built`);
 } catch (e) { errors.push(String(e)); }
-await browser.close(); srv.kill();
+await source; await browser.close(); srv.kill();
 if (errors.length) { console.error('BOOT CHECK FAILED'); for (const e of errors) console.error(' -', e); process.exit(1); }
 console.log('boot check passed');

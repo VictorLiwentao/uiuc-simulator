@@ -97,7 +97,7 @@ function stack(el, l) {
   for (let i = 0; i < n; i++) el.children[i].classList.toggle('later', i >= n - late);
   return true;
 }
-const stackToll = (l) => (l ? ((l - 1) >> 1) * 150 + (l & 1 ? 30 : 60) : 0);
+function stackToll(l) { return l ? ((l - 1) >> 1) * 150 + (l & 1 ? 30 : 60) : 0; }   // (used in the table above, so a function: a const would not be there yet)
 
 const GAP = 8, EDGE = 8, SKIN = 3;   // px between pieces, to the edge of the screen, and to your character
 const LESS = 50;                     // px it would rather move than take the next smaller look
