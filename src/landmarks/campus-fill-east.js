@@ -915,7 +915,7 @@ function* nevada(F, G, C, kit) {
         G.walk(front, 2.1, 2.4, 0, 14);
         G.pad(P('stone', '#b9b3a6'), front, 4.0, L - 0.3, -0.3, -3.2, 0.035);
         for (let u = 4.8; u < L - 0.8; u += 1.9) { const q = front.P(u, 0, -1.6 - (u % 2) * 0.5); G.shrub(q[0], q[2], 0.85, 1.3, G.BOXW); }
-        G.postSign(front, L * 0.62, -4.0, ['BRUCE D. NESBITT', 'AFRICAN AMERICAN', 'CULTURAL CENTER', '1212 W NEVADA ST']);
+        G.postSign(front, L * 0.76, -4.0, ['BRUCE D. NESBITT', 'AFRICAN AMERICAN', 'CULTURAL CENTER', '1212 W NEVADA ST']);
         for (const du of [-1.6, -3.0]) { const q = front.P(du, 0, -2.0); F.boxr(C.alu, q[0], q[2], 0.06, 0.9, 0, 0.85, Math.atan2(front.d[0], front.d[2])); }
         for (const [s, d, h, k] of [[0.35, -6.5, 6, 'orn'], [0.85, -6.5, 6, 'orn']]) { const q = front.P(s * L, 0, d); G.tree(q[0], q[2], h, k, { gap: 4 }); }
       }

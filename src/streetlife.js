@@ -9,6 +9,7 @@ import { fixKerbParking, gridH } from './ground.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fogify } from './env.js';
 import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
+import { GLSL_EDGES } from './edges-glsl.js';
 import { LANDMARK_IDS } from './landmarks/index.js';
 import { onLandmarks } from './lmwatch.js';
 import { GLSL_TERRAIN, TU } from './terrain.js';
@@ -390,7 +391,11 @@ const FRAG_FX = `
       if (fx == 7 && walk < 0.5) discard; if (fx == 8 && walk > 0.5) discard;
     }
     diffuseColor.rgb = lc * 0.03 + 0.008; pR = 0.18;
+#ifdef TONE_MAPPING
+    pE = lc * on * 1.4;        // drawn straight to the screen (phones): brighter would bleach to white, and red, amber and green look alike
+#else
     pE = lc * on * 7.0;
+#endif
     cover = 0.0;
   }
   else if (fx == 9) { pM = 0.7; pR = vFx.y > 0.001 ? vFx.y : 0.38; }
@@ -531,6 +536,7 @@ function glassMaterial(atlas, regions) {
         varying vec4 vShop; varying vec3 vTan; varying vec3 vFrame; varying vec2 vLP; varying vec3 vGW; varying vec3 vGN;
         ${GLSL_NOISE}
         ${GLSL_WEATHER}
+        ${GLSL_EDGES}
         // interior seen through the glass at local point p (u along the front, y up), looking along d (z into the room)
         uniform vec3 uWalls[8];
         vec3 h3(vec2 c, float seed) { return vec3(hash12(c + seed * 7.0), hash12(c * 1.7 + seed), hash12(c * 2.3 + seed * 3.0)); }
@@ -640,21 +646,23 @@ function glassMaterial(atlas, regions) {
         vec3 V = normalize(vGW - cameraPosition);
         vec3 gE = vec3(0.0); float gR = 0.05, gM = 0.0;
         float ff = 0.055, transom = min(H - 0.42, 2.42);
-        bool inDoor = doorU >= 0.0 && u > doorU && u < doorU + 1.0 && y < 2.24;
-        bool frame = u < ff || u > W - ff || y > H - 0.08 || abs(y - transom) < 0.035;
-        float pw = W / max(1.0, floor(W / 2.1 + 0.5));
-        if (!inDoor && abs(fract(u / pw + 0.5) - 0.5) * pw < 0.03) frame = true;
-        if (doorU >= 0.0 && (abs(u - doorU) < 0.06 || abs(u - doorU - 1.0) < 0.06) && y < transom) frame = true;
-        bool bulk = !inDoor && y < 0.46;
-        if (inDoor) { if (y > 2.16 || y < 0.1 || u - doorU < 0.09 || doorU + 1.0 - u < 0.09) frame = true; }
-        if (inDoor && abs(y - 1.02) < 0.022 && abs(u - doorU - 0.5) < 0.32) { frame = true; }
-        if (bulk) {
-          diffuseColor.rgb = mix(vFrame, vec3(0.34, 0.31, 0.28), 0.55) * (0.9 + 0.1 * nz(vec2(u, y) * 8.0));
-          if (y > 0.4) diffuseColor.rgb = vFrame;
-          gR = 0.6;
-        } else if (frame) {
-          diffuseColor.rgb = vFrame; gR = 0.4; gM = 0.5;
-        } else {
+        // shares of the pixel (see edges-glsl.js): the metal frame (kF) and the bulkhead under the window (kB); the rest is glass
+        vec4 pd = vec4(dFdx(vLP), dFdy(vLP)); float wx = max(length(pd.xz), 1e-4), wy = max(length(pd.yw), 1e-4);
+        float pw = W / max(1.0, floor(W / 2.1 + 0.5)), rail = span(y - transom, wy, -0.035, 0.035);
+        float open = 1.0 - (1.0 - bars(u, wx, pw, 0.03)) * (1.0 - rail), kB = span(y, wy, -1.0, 0.46), cap = span(y, wy, 0.4, 0.46);
+        if (doorU >= 0.0) {
+          float du = u - doorU - 0.5, inU = span(du, wx, -0.5, 0.5), kD = inU * span(y, wy, -1.0, 2.24);
+          float leaf = 1.0 - span(du, wx, -0.41, 0.41) * span(y, wy, 0.1, 2.16) * (1.0 - span(y, wy, 0.998, 1.042) * span(du, wx, -0.32, 0.32));   // stiles, rails and the push bar
+          float jamb = max(span(abs(du) - 0.5, wx, -0.06, 0.06) * span(y, wy, -1.0, transom), rail);
+          open = max(mix(open, leaf, kD), jamb); kB *= 1.0 - kD;
+        }
+        float kF = max(open, 1.0 - span(u, wx, ff, W - ff) * span(y, wy, -1.0, H - 0.08));
+        kF *= 1.0 - kB;
+        float kG = 1.0 - kF - kB;
+        vec3 base = mix(vFrame, vec3(0.34, 0.31, 0.28), 0.55) * (0.9 + 0.1 * nz(vec2(u, y) * 8.0));
+        diffuseColor.rgb = mix(base, vFrame, min(cap / max(kB, 1e-3), 1.0)) * kB + vFrame * kF + vec3(0.006) * kG;
+        gR = 0.6 * kB + 0.4 * kF + 0.05 * kG; gM = 0.5 * kF;
+        if (kG > 0.004) {
           // glass: interior radiance (transmitted) plus the standard sky / sun reflection
           vec3 d = vec3(dot(V, T), V.y, -dot(V, N)); d.z = max(d.z, 0.04);
           float lk; vec3 ic = room(vec2(u, y), d, W, cat, seed, lk);
@@ -664,7 +672,6 @@ function glassMaterial(atlas, regions) {
           float cosT = clamp(dot(-V, N), 0.0, 1.0);
           float F = 0.04 + 0.96 * pow(1.0 - cosT, 5.0);
           gE = ic * tint * lvl * (1.0 - F);
-          diffuseColor.rgb = vec3(0.006);
           // neon OPEN sign in the pane next to the door
           if (fract(seed * 5.3) < 0.45 && cat < 5.5 && doorU >= 0.0) {
             float ox = doorU + 1.25; vec2 q = (vec2(u, y) - vec2(ox, 1.45)) / vec2(0.8, 0.2);
@@ -673,6 +680,7 @@ function glassMaterial(atlas, regions) {
               gE += n * (0.5 + 3.5 * uNight) * (closed ? 0.0 : 1.0);
             }
           }
+          gE *= kG;
         }
         diffuseColor.rgb = weatherSurface(diffuseColor.rgb, gR, vGW.xz, 0.0, 0.0);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;')
