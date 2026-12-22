@@ -151,9 +151,9 @@ export function build(kit) {
   // by 'up', a coping slab along each rake, kneelers at the feet and a finial block at the apex
   function copedGable(M, col, fr, u0, u1, yE, yA, up = 0.45, cw = 0.5, kneel = true, fin = true, ccol) {
     const um = (u0 + u1) / 2, cc = ccol || col;
-    tri(M, col, fr.P(u0, yE), fr.P(u1, yE), fr.P(um, yA + up), fr.n);
-    // back face (visible above the roof) and the coping
-    tri(M, col, fr.P(u0, yE, cw * 0.8), fr.P(um, yA + up, cw * 0.8), fr.P(u1, yE, cw * 0.8), [-fr.n[0], 0, -fr.n[2]]);
+    // the face, its back (visible above the roof), both up to the underside of the coping
+    for (const [d, s] of [[0, 1], [cw * 0.8, -1]]) for (const u of [u0, u1])
+      quad(M, col, fr.P(u, yE, d), fr.P(um, yE, d), fr.P(um, yA + up + 0.07, d), fr.P(u, yE + up, d), [fr.n[0] * s, 0, fr.n[2] * s]);
     for (const s of [-1, 1]) {
       const ue = s < 0 ? u0 - 0.08 : u1 + 0.08;
       const a = fr.P(ue, yE + up - 0.05, -0.08), b = fr.P(um, yA + up + 0.06, -0.08);
@@ -510,6 +510,9 @@ export function build(kit) {
     {
       const fw1 = face(164.0, -266.6, 164.0, -258.2), fw2 = face(RX0, -258.2, RX0, ZSF);
       for (const fr of [fw1, fw2]) { swall(fr, 0, fr.L, -0.4, EAVE, []); capT(fr, 0, fr.L, EAVE); }
+      // the gutters behind those parapets, up to the nave's roof
+      slab(Sm, C.stD, [[164.1, -266.8], [RX0 + 0.3, -266.8], [RX0 + 0.3, -258.3], [164.1, -258.3]], EAVE - 0.45, EAVE - 0.35);
+      slab(Sm, C.stD, [[RX1 - 0.3, -266.8], [185.1, -266.8], [185.1, -258.4], [RX1 - 0.3, -258.4]], EAVE - 0.45, EAVE - 0.35);
       const r = face(164.0, -258.2, RX0, -258.2); swall(r, 0, r.L, -0.4, EAVE, []); capT(r, 0, r.L, EAVE);
       const fe1 = face(185.2, -258.3, 185.2, -266.6), fe2 = face(RX1, ZSF, RX1, -258.3), re = face(RX1, -258.3, 185.2, -258.3);
       for (const fr of [fe1, fe2, re]) { const h = []; if (fr === fe1) slot(fr, h, fr.L / 2, 0.95, 1.4, 11.8, 3); swall(fr, 0, fr.L, -0.4, EAVE, h); capT(fr, 0, fr.L, EAVE); }

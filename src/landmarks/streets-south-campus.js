@@ -845,8 +845,8 @@ export function* build(kit) {
       }
       // gable roof, ridge north-south; the gable triangles in grey panel, a clerestory band in the north gable
       const xm = (x0 + x1) / 2, yt = yE + pitch * (x1 - x0) / 2;
-      H.quad(H.RF, roof, [x0 - 0.4, yE - 0.06, z0 - 0.4], [x0 - 0.4, yE - 0.06, z1 + 0.4], [xm, yt, z1 + 0.4], [xm, yt, z0 - 0.4], [-1, 6, 0]);
-      H.quad(H.RF, roof, [x1 + 0.4, yE - 0.06, z1 + 0.4], [x1 + 0.4, yE - 0.06, z0 - 0.4], [xm, yt, z0 - 0.4], [xm, yt, z1 + 0.4], [1, 6, 0]);
+      H.sheet(H.RF, roof, [x0 - 0.4, yE - 0.06, z0 - 0.4], [x0 - 0.4, yE - 0.06, z1 + 0.4], [xm, yt, z1 + 0.4], [xm, yt, z0 - 0.4], [-1, 6, 0]);
+      H.sheet(H.RF, roof, [x1 + 0.4, yE - 0.06, z1 + 0.4], [x1 + 0.4, yE - 0.06, z0 - 0.4], [xm, yt, z0 - 0.4], [xm, yt, z1 + 0.4], [1, 6, 0]);
       for (const [z, s] of [[z0, -1], [z1, 1]]) H.tri(H.TR, grey, [x0, yE, z], [x1, yE, z], [xm, yt, z], [0, 0, s]);
       {
         const [F, L] = RF4.N;

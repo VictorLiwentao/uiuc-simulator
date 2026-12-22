@@ -435,7 +435,7 @@ function specs(F, G, C, kit) {
     bands: [{ y0: 2.55, y1: 2.75, p: C.white, out: 0.35 }],
     after: (c) => {
       const fr = c.front.fr, L = c.front.L;
-      for (const t of [0.18, 0.82]) { const u = L * t, hw = 1.6, y2 = 2.75; F.fq(C.door, fr, u - 0.5, u + 0.5, 0.05, 2.2, -0.02); F.fpoly(C.white, fr, [[u - hw, y2], [u + hw, y2], [u, y2 + 0.9]], -1.4); for (const sd of [-1, 1]) F.quad(C.shingle, fr.P(u + sd * (hw + 0.1), y2, -1.5), fr.P(u + sd * (hw + 0.1), y2, 0.1), fr.P(u, y2 + 0.95, 0.1), fr.P(u, y2 + 0.95, -1.5), [fr.d[0] * sd, 1, fr.d[2] * sd]); for (const sd of [-1, 1]) { const q = fr.P(u + sd * (hw - 0.15), 0, -1.3); F.cyl(C.white, 0.08, 0.08, y2, q[0], 0, q[2], 6); } G.walk(fr, u, 1.6, 0, 12); }
+      for (const t of [0.18, 0.82]) { const u = L * t, hw = 1.6, y2 = 2.75; F.fq(C.door, fr, u - 0.5, u + 0.5, 0.05, 2.2, -0.02); F.fpoly(C.white, fr, [[u - hw, y2], [u + hw, y2], [u, y2 + 0.9]], -1.4); for (const sd of [-1, 1]) F.sheet(C.shingle, fr.P(u + sd * (hw + 0.1), y2, -1.5), fr.P(u + sd * (hw + 0.1), y2, 0.1), fr.P(u, y2 + 0.95, 0.1), fr.P(u, y2 + 0.95, -1.5), [fr.d[0] * sd, 1, fr.d[2] * sd]); for (const sd of [-1, 1]) { const q = fr.P(u + sd * (hw - 0.15), 0, -1.3); F.cyl(C.white, 0.08, 0.08, y2, q[0], 0, q[2], 6); } G.walk(fr, u, 1.6, 0, 12); }
     },
   });
   // 1004-1008 W Main (University Group): buff brick street faces, grey siding in the court, stacked balcony towers with

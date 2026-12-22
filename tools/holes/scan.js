@@ -26,6 +26,33 @@ window.__holes = (() => {
     game.scene.traverse((o) => { if (o.isLOD) for (const l of o.levels) { l.object.visible = true; if (l.object.isInstancedMesh) l.object.count = l.object.instanceMatrix.count; } });
     game.scene.updateMatrixWorld(true);
     const left = {}, why = (k) => { left[k] = (left[k] || 0) + 1; };
+    // a cut-out sheet (leaves, fences, signs): which of its triangles lie on solid parts of the picture, if that can still be read
+    const SHEETS = new Map(), cutOut = (m) => {
+      const t = m.map, im = t && t.image; if (!im || !im.width) return null;
+      if (!SHEETS.has(t)) {
+        let f = null;
+        try {
+          const w = Math.min(1024, im.width), h = Math.min(1024, im.height), c = new OffscreenCanvas(w, h).getContext('2d'); c.drawImage(im, 0, 0, w, h);
+          const A = c.getImageData(0, 0, w, h).data, fr = (q) => q - Math.floor(q);
+          f = (u, v) => A[4 * (Math.min(h - 1, Math.floor(fr(t.flipY ? 1 - v : v) * h)) * w + Math.min(w - 1, Math.floor(fr(u) * w))) + 3] / 255 > m.alphaTest;
+        } catch { /* a picture that is gone, or only on the graphics card */ }
+        SHEETS.set(t, f);
+      }
+      return SHEETS.get(t);
+    };
+    // the middle and three points towards the corners all solid?
+    const onSolid = (r, i) => {
+      const U = r.g.attributes.uv, I = r.g.index; if (!U) return false;
+      const q = [0, 1, 2].map(k => { const s = I ? I.getX(i + k) : i + k; return [U.getX(s), U.getY(s)]; });
+      return [[1, 1, 1], [8, 1, 1], [1, 8, 1], [1, 1, 8]].every(w => { const n = w[0] + w[1] + w[2]; return r.solid((q[0][0] * w[0] + q[1][0] * w[1] + q[2][0] * w[2]) / n, (q[0][1] * w[0] + q[1][1] * w[1] + q[2][1] * w[2]) / n); });
+    };
+    // the underside and the edges of paving (all under 25 cm, not facing up): its top follows the land (landmarks/lay.js), they
+    // hang straight between their corners, and in a hollow stand over it; from above the game never draws them
+    const paving = (V) => {
+      if (V[1] > 0.25 || V[4] > 0.25 || V[7] > 0.25) return false;
+      const ax = V[3] - V[0], ay = V[4] - V[1], az = V[5] - V[2], bx = V[6] - V[0], by = V[7] - V[1], bz = V[8] - V[2], nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+      return ny < 0.5 * Math.hypot(nx, ny, nz);
+    };
     for (const top of game.scene.children) {
       const name = top.name || '', lm = name.startsWith('landmark:') ? name.slice(9) : '';
       if (!lm && (!name || LEAVE.test(name))) continue;
@@ -35,11 +62,11 @@ window.__holes = (() => {
         if (!o.isMesh || o.isSkinnedMesh) return;
         const g = o.geometry, P = g && g.attributes.position; if (!P || !P.count || !P.array || !P.array.length) return;
         const m = Array.isArray(o.material) ? o.material[0] : o.material;
-        if (m.alphaTest > 0) return why('cut-outs');
+        const solid = m.alphaTest > 0 ? cutOut(m) : null; if (m.alphaTest > 0 && !solid) return why('cut-outs');
         if (m.transparent || m.blending !== T.NormalBlending || m.colorWrite === false) return why('see-through');
         if (m.isShaderMaterial) return why('own shader');
         const kind = m.userData && m.userData.kind;
-        MESH.push({ mod: lm || name, lm: !!lm, mesh: o.name || '', two: m.side !== T.FrontSide, o, m, g, mat: (m.name || (kind !== undefined ? ['brick', 'k1', 'stone', 'k3', 'glass', 'metal', 'roof', 'rock'][kind] || 'k' + kind : m.type.replace(/^Mesh|Material$/g, ''))) });
+        MESH.push({ solid, mod: lm || name, lm: !!lm, mesh: o.name || '', two: m.side !== T.FrontSide, o, m, g, mat: (m.name || (kind !== undefined ? ['brick', 'k1', 'stone', 'k3', 'glass', 'metal', 'roof', 'rock'][kind] || 'k' + kind : m.type.replace(/^Mesh|Material$/g, ''))) });
       };
       walk(top);
     }
@@ -55,6 +82,7 @@ window.__holes = (() => {
           const flip = M.determinant() < 0;
           for (let i = i0; i < i1; i += 3) {
             for (let k = 0; k < 3; k++) { const s = i + (flip && k ? 3 - k : k); a.fromBufferAttribute(P, I ? I.getX(s) : s).applyMatrix4(M); V[k * 3] = a.x; V[k * 3 + 1] = a.y; V[k * 3 + 2] = a.z; }
+            if (paving(V) || (r.solid && !onSolid(r, i))) continue;
             fn(V, mi, r.two, (i - i0) / 3, q);
           }
         }

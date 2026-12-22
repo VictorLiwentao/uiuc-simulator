@@ -317,10 +317,11 @@ const BUILD = {
     blk({ id: 'w245487834', fd: 'n', n: 3, fh: 2.8, yb: 0.4, wall: K.blackBr, win: W3(C, { frame: C.white, w: 1.05, sill: null }),
       roof: { type: 'flat', par: 0.5, cope: K.black }, door: { style: 'gable' }, roofP: K.black });
   },
-  // 305 E White: brick under a low front gable, a stack of white balconies in the middle
+  // 305 E White: brick under a low hipped roof that follows its notched outline (a gable over the whole box hung over
+  // the open court), a stack of white balconies in the middle
   white305({ C, K, blk, G, F }) {
     blk({ id: 'w520407398', fd: 'n', n: 3, fh: 2.8, yb: 0.35, wall: C.brickBr, win: W3(C, { frame: C.white, w: 1.1 }),
-      roof: { type: 'gable', axis: 'front', pitch: 0.35, ov: 0.4, p: C.shingle }, door: { style: 'plain', u: 2.5 },
+      roof: { type: 'hip', pitch: 0.35, ov: 0.4, p: C.shingle }, door: { style: 'plain', u: 2.5 },
       balc: { every: 9, off: 1, edges: 'front', p: C.white, rail: C.white, panel: C.white, d: 1.2, w: 2.6 } });
   },
   // 303 E White: tan siding with a brown balcony gallery

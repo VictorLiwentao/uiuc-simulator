@@ -173,8 +173,8 @@ function virginia(fab, kit) {
       const a0 = i / n * Math.PI, a1 = (i + 1) / n * Math.PI, xa = (x0 + x1) / 2 - Math.cos(a0) * (x1 - x0) / 2, xb = (x0 + x1) / 2 - Math.cos(a1) * (x1 - x0) / 2;
       const ya = 15.4 + Math.sin(a0) * 2.2, yb = 15.4 + Math.sin(a1) * 2.2;
       F.quad(C.roof, [xa, ya, z0], [xb, yb, z0], [xb, yb, z1], [xa, ya, z1], [0, 1, 0]);
+      for (const [z, s] of [[z0 + 0.02, -1], [z1 - 0.02, 1]]) F.quad(TAN, [xa, 15.4, z], [xb, 15.4, z], [xb, yb, z], [xa, ya, z], [0, 0, s]);   // its two round ends
     }
-    F.quad(TAN, [x0, 15.4, z1], [x1, 15.4, z1], [(x0 + x1) / 2, 17.6, z1], [(x0 + x1) / 2, 17.6, z1], [0, 0, 1]);
   }
   F.chimney(TAN, TC2, -1543.6, -1049.8, 2.4, 2.4, 0, 22.5);
   // street block volume: wings to 7.6, the pavilion to 11
@@ -782,8 +782,8 @@ function emmanuel(fab, kit, env) {
     fab.fb(LS, f, -0.1, f.L + 0.1, eave - 0.3, eave, -0.12, 0);
     if (east) for (let u = 1; u < f.L; u += 4.2) fab.fb(RB, f, u - 0.35, u + 0.35, 0, eave - 1.2, -0.45, 0);   // buttresses
   });
-  F.quad(SL, [x0 - 0.5, eave - 0.45, zN - 0.3], [xm, ridge, zN - 0.3], [xm, ridge, zS + 0.3], [x0 - 0.5, eave - 0.45, zS + 0.3], [-1, 1, 0]);
-  F.quad(SL, [xm, ridge, zN - 0.3], [x1 + 0.5, eave - 0.45, zN - 0.3], [x1 + 0.5, eave - 0.45, zS + 0.3], [xm, ridge, zS + 0.3], [1, 1, 0]);
+  F.sheet(SL, [x0 - 0.5, eave - 0.45, zN - 0.3], [xm, ridge, zN - 0.3], [xm, ridge, zS + 0.3], [x0 - 0.5, eave - 0.45, zS + 0.3], [-1, 1, 0]);
+  F.sheet(SL, [xm, ridge, zN - 0.3], [x1 + 0.5, eave - 0.45, zN - 0.3], [x1 + 0.5, eave - 0.45, zS + 0.3], [xm, ridge, zS + 0.3], [1, 1, 0]);
   // tower: set back left of the gable, crenellated, louvred pointed belfry openings, thin lancets lower down
   F.ringWalls(rect(tx0, tx1, tz0, tz1), (f) => {
     const Lt = f.L, h = [];
