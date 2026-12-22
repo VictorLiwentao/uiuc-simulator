@@ -2,7 +2,7 @@
 // and checks that the title still comes up, or that the page says what is wrong, and what is counted (src/start.js,
 // src/tally.js, src/stats.js). Nothing leaves this computer: the counts go to the small server below.
 //
-//   node tools/loading-check.mjs [name,name...]      (npm run loading; about a minute and a half; needs Google Chrome)
+//   node tools/loading-check.mjs [name,name...]      (npm run loading; about three minutes; needs Google Chrome)
 import puppeteer from 'puppeteer-core';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -18,6 +18,10 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const noWebGL = () => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : g.call(this, k, ...a); }; };
 const noStorage = () => { for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, { configurable: true, get() { throw new DOMException('Access is denied for this document.', 'SecurityError'); } }); };
 const noUnzip = () => { delete window.DecompressionStream; };
+const noRoundRect = () => { delete CanvasRenderingContext2D.prototype.roundRect; };   // (iPhones that stop at iOS 15)
+const noWorkers = () => { window.Worker = function () { throw new Error('refused'); }; };
+const muteWorkers = () => { window.Worker = class { constructor() { this.onmessage = null; } postMessage() {} terminate() {} addEventListener() {} removeEventListener() {} }; };   // (started, and never heard of again)
+const fastClock = () => { const now = performance.now.bind(performance); performance.now = () => now() * 6; };
 const badScript = () => setTimeout(() => { const s = document.createElement('script'); s.textContent = 'undefinedThing.postMessage(1)\n//# sourceURL=app://inject.js'; document.head.append(s); }, 700);   // (as an app's built-in browser adds)
 const outOfSight = () => {   // a tab in the background until window.__look(true)
   let away = true; const raf = window.requestAnimationFrame.bind(window);
@@ -29,10 +33,12 @@ const outOfSight = () => {   // a tab in the background until window.__look(true
 const barAt = (p, f) => p.waitForFunction(`(window.__loadFrac || 0) > ${f}`, { timeout: 60000, polling: 30 });
 const loseGraphics = async (p) => { await barAt(p, 0.4); await p.evaluate(() => document.getElementById('gl').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()); };
 const stopped = async (p) => { await barAt(p, 0.36); const dead = new Promise(r => p.once('error', r)); const c = await p.createCDPSession(); c.send('Page.crash').catch(() => {}); await dead; await p.reload({ waitUntil: 'domcontentloaded' }); };
+const noTitle = async (p) => { await barAt(p, 0.9); await p.evaluate(() => { window.requestAnimationFrame = () => { throw new Error('no title today'); }; }); };
+const saysSlow = async (p) => { await p.waitForFunction(() => { const s = document.getElementById('loadslow'), b = document.getElementById('loadagain'); return s && !s.classList.contains('hidden') && b && !b.classList.contains('hidden') && b.getBoundingClientRect().height > 20; }, { timeout: 60000, polling: 100 }); };
 // at the server (hook: what it does with a request; docs: how often the page itself was asked for, n: this file):
 const code = (f) => /^\/assets\/main-/.test(f), map = (f) => /world\.json/.test(f), files = (f) => /^\/(assets|data)\//.test(f);
 
-// say: what the loading screen must read (none: the title must come up); loads: page loads it may take (1);
+// say: what the loading screen must read (none: the title must come up); loads: page loads it may take (1, or a list);
 // keys: counted, not: never counted
 const CASES = {
   plain: { what: 'nothing wrong', keys: 'open new phone code map built ready open@phone ready@phone', not: 'err- fail- left- unseen bot' },
@@ -42,7 +48,12 @@ const CASES = {
   gone: { what: 'the campus map is missing', hook: (f) => map(f) && { status: 404 }, say: /campus map could not be downloaded/, keys: 'code err-load fail-map', not: 'ready' },
   old: { what: 'a page from before an update', hook: (f, r) => files(f) && r.docs < 2 && { status: 404 }, loads: 2, keys: 'open fail-old fail-ok ready', not: 'err-' },
   update: { what: 'an update half way up', hook: (f) => code(f) && { status: 404 }, say: /updated a moment ago/, loads: 2, keys: 'fail-old err-load', not: 'code ready' },
-  odd: { what: 'an odd browser: no storage, no unzipping, scripts of its own that fail', init: [noStorage, noUnzip, badScript], keys: 'open ready', not: 'err- fail-' },
+  busy: { what: 'the map only ever gets "busy"', init: [fastClock], hook: (f) => map(f) && { status: 503 }, then: saysSlow, end: true, keys: 'open code', not: 'ready' },
+  piece: { what: 'a shared piece of the code fails once', hook: (f, r) => /^\/assets\/chunk-/.test(f) && r.n === 1 && (r.first = r.first || f) === f && { status: 503 }, loads: [1, 2], keys: 'open ready', not: 'err-' },
+  late: { what: 'an error just as the title comes up', then: noTitle, say: /went wrong|error|reload|try again/i, keys: 'open built err-load fail-js', not: 'ready' },
+  refused: { what: 'no background threads', init: [noWorkers], keys: 'open built ready', not: 'err- fail-' },
+  mute: { what: 'background threads that never answer', init: [muteWorkers], keys: 'open built ready', not: 'err- fail-' },
+  odd: { what: 'an odd browser: no storage, no unzipping, scripts of its own that fail', init: [noStorage, noUnzip, noRoundRect, badScript], keys: 'open ready', not: 'err- fail-' },
   graphics: { what: 'the graphics stop', then: loseGraphics, loads: 2, keys: 'open fail-gpu fail-ok ready', not: 'err-' },
   memory: { what: 'the browser stops the page', then: stopped, loads: 2, keys: 'open fail-killed fail-ok ready', not: 'err-' },
   tab: { what: 'opened in a background tab, looked at later', init: [outOfSight], then: async (p, had) => { await sleep(2500); if (!had('unseen') || had('open')) throw new Error('counted before it was looked at'); await p.evaluate(() => window.__look(true)); }, keys: 'unseen seen open new ready', not: 'err- fail- left-' },
@@ -50,13 +61,13 @@ const CASES = {
   crawler: { what: 'a crawler', ua: UA + ' (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', keys: 'bot', not: 'open code ready unseen' },
 };
 
-let hook = null, keys = new Set(), ids = new Set(), asked = new Map(), docs = 0;
+let seenBy = {}, hook = null, keys = new Set(), ids = new Set(), asked = new Map(), docs = 0;
 const srv = http.createServer(async (q, r) => {
   const f = decodeURIComponent(new URL(q.url, 'http://x').pathname);
   if (f === '/e') { let b = ''; for await (const c of q) b += c; try { const m = JSON.parse(b); m.k.forEach(k => keys.add(k)); ids.add(m.id + ' ' + m.s); } catch { keys.add('bad message'); } r.writeHead(200); return r.end('{}'); }
   if (f === '/') docs++;
   const n = (asked.get(f) || 0) + (q.method === 'GET'); asked.set(f, n);
-  const act = (hook && hook(f, { n, docs })) || {}, file = path.join(DIR, f === '/' ? 'index.html' : f);
+  const act = (hook && hook(f, Object.assign(seenBy, { n, docs }))) || {}, file = path.join(DIR, f === '/' ? 'index.html' : f);
   if (act.status || !file.startsWith(DIR) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { r.writeHead(act.status || 404); return r.end(); }
   let body = fs.readFileSync(file); const from = +(/^bytes=(\d+)-/.exec(q.headers.range || '') || [0, 0])[1], all = body.length; body = body.subarray(from);
   r.writeHead(from ? 206 : 200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store', 'Content-Length': body.length, ...(from ? { 'Content-Range': `bytes ${from}-${all - 1}/${all}` } : {}) });
@@ -70,7 +81,7 @@ const browser = await puppeteer.launch({ executablePath: '/Applications/Google C
 let bad = 0;
 for (const [name, c] of Object.entries(CASES)) {
   if (only.length && !only.includes(name)) continue;
-  hook = c.hook || null; keys = new Set(); ids = new Set(); asked = new Map(); docs = 0;
+  hook = c.hook || null; seenBy = {}; keys = new Set(); ids = new Set(); asked = new Map(); docs = 0;
   const t0 = Date.now(), wrong = [], had = (k) => [...keys].some(x => (k.endsWith('-') ? x.startsWith(k) : x === k)), ctx = await browser.createBrowserContext();
   try {
     const p = await ctx.newPage();
@@ -86,7 +97,7 @@ for (const [name, c] of Object.entries(CASES)) {
       else if (c.say && !c.say.test(s.says || '')) wrong.push(s.up ? 'the title came up' : `it says: ${s.says}`);
       else if (!c.say && !s.up) wrong.push(`no title; it says: ${s.says}`);
       if (s && s.says && !s.again) wrong.push('no Try again button');
-      if (docs !== (c.loads || 1)) wrong.push(`${docs} page loads, not ${c.loads || 1}`);
+      if (![].concat(c.loads || 1).includes(docs)) wrong.push(`${docs} page loads, not ${[].concat(c.loads || 1).join(' or ')}`);
     }
     await sleep(700);
   } catch (e) { wrong.push(e.message); }

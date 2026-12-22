@@ -9,7 +9,7 @@
 // The game reaches it as window.__boot: files and mapped (the map's downloads), why (what stopped the last try), again, fail,
 // gone, done. tools/loading-check.mjs (npm run loading) breaks a load in each of these ways and checks what happens.
 import { S, mark, flush, reach, ID, rid } from './tally.js';
-import { download, waitOr } from './net.js';
+import { download, waitOr, again as retry } from './net.js';
 import { API, TEST } from './api.js';
 
 const B = window.__boot, F = window.__FILES || null;   // F (tools/build.mjs): { code, parts: { path: bytes }, map: [{ name, bytes }] }
@@ -93,7 +93,7 @@ if (bot) { mark('bot'); S.off = true; } else if (hidden()) mark('unseen'); else 
 if (B.why === 'killed') mark('fail-killed');
 document.addEventListener('visibilitychange', () => {
   if (hidden()) { if (!S.ready) S.bg = true; left(); flush(true); }
-  else { if (!S.seen) { mark('seen'); seen(); setTimeout(flush, 500); } alive(); }   // (a phone holds a page that is away: no fault of the line)
+  else { if (!S.seen) { mark('seen'); seen(); setTimeout(flush, 500); } cameBack(); alive(); }   // (a phone holds a page that is away: no fault of the line)
   if (loading()) note();
 });
 addEventListener('pagehide', () => { left(); if (!going) noNote(); flush(true); });
@@ -118,7 +118,9 @@ function fail(why, detail) {
   B.failed = failed = why; mark('err-load'); mark('fail-' + why); flush(true); goodbye(); noNote();
   const e = $('loaderr'); e.textContent = (SAY[why] || SAY.js)();
   if (detail) { const d = document.createElement('small'); d.textContent = String(detail).slice(0, 160); e.append(d); }
-  $('curtain').classList.add('failed'); $('loadmsg').textContent = 'Something went wrong';
+  const c = $('curtain'); c.classList.add('failed'); c.classList.remove('live', 'gone');   // (the title may be up already: main.js puts it up before the first picture)
+  const m = $('menu'); if (m) m.classList.add('hidden'); $('loadwrap').classList.remove('hidden');
+  $('loadmsg').textContent = 'Something went wrong';
   $('loadslow').classList.add('hidden'); e.classList.remove('hidden');
   $('loadagain').classList.toggle('hidden', why === 'gl' && !window.WebGL2RenderingContext);   // (no use trying again)
   window.__tabTitle('fail');
@@ -131,12 +133,13 @@ function again(why) {
 }
 // Is this page from before the last update? A new version takes the place of the old one's files, all at once, so
 // asking after the game's code tells.
-const ask = () => (F ? fetch(F.code, { method: 'HEAD', cache: 'no-store' }).then((r) => r.status, () => 0) : 0);
+const ask = () => (F ? Promise.race([fetch(F.code, { method: 'HEAD', cache: 'no-store' }).then((r) => r.status, () => 0), waitOr('offline', 8000).then(() => 0)]) : 0);
 const gone = async () => [404, 410].includes(await ask());
 const stale = async () => await gone() && (again('old') || (fail('old'), true));   // (true: it is dealt with)
+const noMap = async (msg) => { if (!await stale()) fail('map', msg); };   // (a map that is not there most often means this page is an old one)
 $('loadagain').addEventListener('click', () => { going = true; goodbye(); note('hand'); location.reload(); });
 Object.assign(B, { again, fail, gone });
-window.__fail = (msg, why) => fail(why || 'js', msg);
+window.__fail = (msg, why) => (why === 'map' ? noMap(msg) : fail(why || 'js', msg));
 
 // Nothing has moved for a long while: say so and offer the button, but let it go on. (A slow phone can work on one step
 // for ten seconds; a download has nothing to do but arrive.)
@@ -148,14 +151,22 @@ function setSlow(on) {
 }
 function alive() { aliveAt = now(); if (slow) setSlow(false); }
 const watch = setInterval(() => { if (!slow && loading() && !hidden() && !offline() && now() - aliveAt > (B.main ? 45e3 : 25e3)) setSlow(true); }, 2000);
-{ const set = window.__setLoad; window.__setLoad = (f, m) => { if (failed || going) return; alive(); set(Math.max(f, window.__loadFrac || 0), m); }; }
-// the title is up (main.js, then stats.js)
-B.done = () => { clearInterval(watch); noNote(); if (slow) setSlow(false); if (prev && B.why !== 'away') mark('fail-ok'); if (S.left) mark('left-back'); S.ready = true; goodbye(); };
+const bar = window.__setLoad, tell = (f, m) => { if (!failed && !going) bar(Math.max(f, window.__loadFrac || 0), m); };   // (tell: says something, but nothing has moved)
+window.__setLoad = (f, m) => { if (failed || going) return; alive(); tell(f, m); };
+// the title is up and its first picture is drawn (main.js, then stats.js)
+B.done = () => { clearInterval(watch); noNote(); if (slow) setSlow(false); if (prev && B.why !== 'away') mark('fail-ok'); S.ready = true; goodbye(); cameBack(); };
+// left before the title, and here again to see it
+function cameBack() { if (S.ready && S.left && !hidden()) mark('left-back'); }
 
 // ------------------------------------------------------------------ the downloads
 const DL = B.DL = 0.34;   // the downloads' part of the bar (the rest is main.js building)
-if (!webgl()) fail('gl');
-else { started = true; note(); if (F) { map(); code(0); } else addEventListener('error', (e) => { if (!B.main && e.message) fail('js', e.message); }); }
+begin();
+async function begin() {
+  // (graphics just switched off, or a page the browser is loading ahead of time, may have them in a moment)
+  if (!webgl()) { await (document.prerendering ? new Promise((r) => document.addEventListener('prerenderingchange', r, { once: true })) : waitOr('focus', 1000)); if (!webgl()) return fail('gl'); }
+  started = true; note();
+  if (F) { map(); code(0); } else addEventListener('error', (e) => { if (!B.main && e.message) fail('js', e.message); });
+}
 // (the test context is handed back at once: a phone allows few, and each holds memory)
 function webgl() {
   let gl = null; try { gl = document.createElement('canvas').getContext('webgl2'); } catch { /* none */ }
@@ -168,27 +179,32 @@ function map() {
   const base = new URL('.', location.href).href, parts = new Map(Object.entries(F.parts)), sum = (a) => a.reduce((x, y) => x + y, 0);
   const codeAll = sum([...parts.values()]), mapAll = sum(F.map.map((f) => f.bytes));
   let codeGot = 0, mapGot = 0;
-  const show = () => { if (!B.main || mapGot < mapAll) window.__setLoad(DL * Math.min(1, Math.max((codeGot + mapGot) / (codeAll + mapAll), 0.5 * (1 - Math.exp(-now() / 6000))))); };
-  const creep = setInterval(() => { if (B.main || !loading() || now() > 20e3) clearInterval(creep); else if (!slow) { const a = aliveAt; show(); aliveAt = a; } }, 400);
+  const show = (say) => { if (!B.main || mapGot < mapAll) say(DL * Math.min(1, Math.max((codeGot + mapGot) / (codeAll + mapAll), 0.5 * (1 - Math.exp(-now() / 6000))))); };
+  const creep = setInterval(() => { if (B.main || !loading() || now() > 20e3) clearInterval(creep); else show(tell); }, 400);
   try {
     new PerformanceObserver((l) => {
-      for (const e of l.getEntries()) { const p = e.name.startsWith(base) ? e.name.slice(base.length).replace(/\?.*/, '') : ''; codeGot += parts.get(p) || 0; parts.delete(p); }
-      alive(); if (!B.main) show();
+      for (const e of l.getEntries()) {
+        // (a request that failed is listed too, in some browsers: only a file that came is a step on)
+        const p = e.name.startsWith(base) ? e.name.slice(base.length).replace(/\?.*/, '') : '';
+        if (!p || p.startsWith('data/pack') || e.responseStatus >= 400 || e.decodedBodySize === 0) continue;   // (the map says itself how much has come)
+        codeGot += parts.get(p) || 0; parts.delete(p); alive();
+      }
+      if (!B.main) show(tell);
     }).observe({ type: 'resource', buffered: true });
   } catch { /* the bar goes by the map alone */ }
-  const line = (s) => window.__setLoad(0, s === 'offline' ? 'You are offline. Waiting for the connection…' : s === 'quiet' ? 'The connection is slow. Trying again…' : 'Fetching the campus map…');
+  const line = (s) => tell(0, s === 'offline' ? 'You are offline. Waiting for the connection…' : s === 'quiet' ? 'The connection is slow. Trying again…' : 'Fetching the campus map…');
   B.files = {};
   for (const f of F.map) {
     let g = 0;
-    B.files[f.name] = download(window.__PACK + f.name, { size: f.bytes, priority: 'low', onState: line, onBytes: (n) => { mapGot += n - g; g = n; show(); } });
+    B.files[f.name] = download(window.__PACK + f.name, { size: f.bytes, priority: 'low', onState: line, onBytes: (n) => { mapGot += n - g; if (n > g) show(window.__setLoad); g = n; } });
   }
-  B.mapped = Promise.all(Object.values(B.files)).then(() => reach('map'), async (e) => { if (!await stale()) fail('map', e.message); });
+  B.mapped = Promise.all(Object.values(B.files)).then(() => reach('map'), (e) => noMap(e.message));
 }
 // The code. Its shared parts are asked for by the page's head (modulepreload), so they come side by side. A host can
 // answer 503 for a moment (GitHub Pages does just after a deploy) and a phone can lose its line, so it is asked for
-// again; a browser that remembers a failed module gets the entry under a fresh name on the last try, then a new page.
+// again, under a name not used before each time (most browsers remember a module that failed: net.js); then a new page.
 async function code(i) {
-  try { await import(F.code + (i === 3 ? '?retry=3' : '')); return; }
+  try { await import(i ? retry(F.code) : F.code); return; }
   catch (e) { if (B.main || !/fetch|load|import/i.test(String(e && e.message))) return fail('js', e && e.message); }
   if (offline()) { window.__setLoad(0, 'You are offline. Waiting for the connection…'); await waitOr('online', 8000); return code(i); }
   if (await stale()) return;
