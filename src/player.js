@@ -697,7 +697,7 @@ export class Player {
       this.char.pose(this.phase, s01, this.t, this.onGround ? 0 : 1, this.sitting ? 1 : 0, land, this.leanB);
       if (this.waveT > 0) { this.waveT -= dt; waveArm(this.char, Math.max(0, this.waveT)); }
       // shoes on top of what is drawn, whichever side of a path's edge they are (footing.js)
-      if (this.surface && !this.surface.solid && !this.sitting) plantFeet(this.char, footDims(this.char), this.surface, this.feet || (this.feet = new Float32Array(2)));
+      if (this.surface && !this.surface.solid) plantFeet(this.char, footDims(this.char), this.surface, this.feet || (this.feet = new Float32Array(2)));
     }
     return moved / Math.max(dt, 1e-4);
   }

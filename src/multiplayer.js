@@ -134,7 +134,7 @@ class Remote {
       const s01 = Math.min(2, s / walk > 1 ? 1 + (s - walk) / (run - walk) : s / walk);
       C.pose(this.phase, s01, this.t, this.pos.y > 0.05 ? 1 : 0, this.sitting ? 1 : 0);
       if (this.wave > 0) { this.wave -= dt; waveArm(C, Math.max(0, this.wave)); }
-      if (S && eye && !this.sitting && this.pos.y < 2 && eye.distanceToSquared(this.pos) < 400) plantFeet(C, footDims(C), S, this.feet || (this.feet = new Float32Array(2)));
+      if (S && eye && this.pos.y < 2 && eye.distanceToSquared(this.pos) < 400) plantFeet(C, footDims(C), S, this.feet || (this.feet = new Float32Array(2)));
     }
   }
   dispose() {
