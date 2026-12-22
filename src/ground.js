@@ -1,5 +1,6 @@
 // Ground: a painted land-cover canvas under everything, crisp polygon meshes for paved and water areas,
 // and ribbon meshes for every road and path.
+import { Nums, indexOf } from './nums.js';
 import * as THREE from 'three';
 import { U, fogify } from './env.js';
 import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
@@ -522,7 +523,7 @@ export function buildGround(world, scene, quality, terrain = null, drawn = new S
 // ---------------------------------------------------------------- polygon areas (paved / water / courts)
 function buildAreaMeshes(world, scene, TR, drawn) {
   const MESH = { parking: 0, plaza: 1, court: 2, track: 3, water: 4, playground: 5, sand: 6, pitch: 7, site: 8, concrete: 9 };
-  const pos = [], aCls = [], index = [], wpos = [];
+  const pos = new Nums(Float32Array, 65536), aCls = new Nums(Float32Array, 65536), index = new Nums(Uint32Array, 65536), wpos = [];
   const creek = creekChannel(world), eastA = new Set(creekCuts(world).map(c => c.ai));
   for (const [ai, ar] of world.areas.entries()) {
     let [cls, oFlat, holes] = ar;
@@ -548,10 +549,11 @@ function buildAreaMeshes(world, scene, TR, drawn) {
   const out = {};
   if (pos.length) {
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('aCls', new THREE.Float32BufferAttribute(aCls, 1));
-    const nrm = new Int8Array(aCls.length * 4); for (let i = 1; i < nrm.length; i += 4) nrm[i] = 127;
-    geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 4, true)); geo.setIndex(index);
+    const corners = aCls.length;
+    geo.setAttribute('position', new THREE.BufferAttribute(pos.done(), 3));
+    geo.setAttribute('aCls', new THREE.BufferAttribute(aCls.done(), 1));
+    const nrm = new Int8Array(corners * 4); for (let i = 1; i < nrm.length; i += 4) nrm[i] = 127;
+    geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 4, true)); geo.setIndex(new THREE.BufferAttribute(indexOf(index, corners), 1));
     const mat = underAll(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), 1.94, 2);
     // (barely nearer than the land it is cut to fit; a whole pixel, 30 cm at 230 m, hid every bay line laid on it from the air)
     fogify(mat, (shader) => {
@@ -1306,7 +1308,7 @@ export function buildRoads(world, scene, TR, drawn = null) {   // (exported for 
 function layRibbons(world, TR) {
   const CH = 500;
   const chunks = new Map();
-  const add = (key) => { let c = chunks.get(key); if (!c) { c = { pos: [], road: [], lane: [], kerb: [], idx: [] }; chunks.set(key, c); } return c; };
+  const add = (key) => { let c = chunks.get(key); if (!c) { c = { pos: new Nums(Float32Array), road: new Nums(Float32Array), lane: new Nums(Float32Array), kerb: new Nums(Int8Array), idx: new Nums(Uint32Array) }; chunks.set(key, c); } return c; };
   const LIFT = ROAD_LIFT;
   // Where two carriageways overlap (a divided street's two ways laid over one another, a busway beside its street, a
   // side street's mouth) each ribbon's pale kerb band would run on across the other one's asphalt: in front of the
@@ -1426,13 +1428,14 @@ function roadShapes(chunks, TR) {
     const c = chunks.get(key); chunks.delete(key);
     if (TR) settle(c, TR);
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(c.pos, 3));
-    geo.setAttribute('aRoad', new THREE.Float32BufferAttribute(c.road, 4));
-    geo.setAttribute('aLane', new THREE.Float32BufferAttribute(c.lane, 3));
-    geo.setAttribute('aKerb', new THREE.BufferAttribute(new Int8Array(c.kerb), 2, true));
-    const nrm = new Int8Array(c.pos.length / 3 * 4); for (let i = 1; i < nrm.length; i += 4) nrm[i] = 127;   // (all up; 4 bytes each)
+    const corners = c.pos.length / 3;
+    geo.setAttribute('position', new THREE.BufferAttribute(c.pos.done(), 3));
+    geo.setAttribute('aRoad', new THREE.BufferAttribute(c.road.done(), 4));
+    geo.setAttribute('aLane', new THREE.BufferAttribute(c.lane.done(), 3));
+    geo.setAttribute('aKerb', new THREE.BufferAttribute(c.kerb.done(), 2, true));
+    const nrm = new Int8Array(corners * 4); for (let i = 1; i < nrm.length; i += 4) nrm[i] = 127;   // (all up; 4 bytes each)
     geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 4, true));
-    geo.setIndex(c.idx);
+    geo.setIndex(new THREE.BufferAttribute(indexOf(c.idx, corners), 1));
     geo.computeBoundingSphere();
     const m = new THREE.Mesh(geo, key === 'water' ? wmat : mat);
     m.receiveShadow = true; m.name = 'roads:' + key;
@@ -1446,13 +1449,15 @@ function roadShapes(chunks, TR) {
 // or that stands more than 6 cm clear of it, is cut along the folds (drape). So no lawn shows through a street, and
 // next to no street through a crosswalk. Most of the campus is so even that a look at its folds is enough (foldsOf).
 function settle(c, TR) {
-  const k = TR.k || 1, D = TR.dx, F = foldsOf(TR), { lies } = landOf(TR), NX = TR.nx, NZ = TR.nz, X0 = TR.x0 + D / 2, Z0 = TR.z0 + D / 2, { pos, road, lane, kerb, idx } = c, n = idx.length, out = [];
+  const k = TR.k || 1, D = TR.dx, F = foldsOf(TR), { lies } = landOf(TR), NX = TR.nx, NZ = TR.nz, X0 = TR.x0 + D / 2, Z0 = TR.z0 + D / 2, { pos, road, lane, kerb } = c, idx = c.idx.a, n = c.idx.length, out = new Nums(Uint32Array, n + 1024);
+  let P3 = pos.a;
+  const ALL = [[road, 4], [lane, 3], [kerb, 2]];
   let cut = 0;
   for (let t = 0; t < n; t += 3) {
-    const a = idx[t], b = idx[t + 1], e = idx[t + 2], ax = pos[3 * a], az = pos[3 * a + 2], bx = pos[3 * b], bz = pos[3 * b + 2], ex = pos[3 * e], ez = pos[3 * e + 2];
+    const a = idx[t], b = idx[t + 1], e = idx[t + 2], ax = P3[3 * a], az = P3[3 * a + 2], bx = P3[3 * b], bz = P3[3 * b + 2], ex = P3[3 * e], ez = P3[3 * e + 2];
     const x0 = Math.min(ax, bx, ex), x1 = Math.max(ax, bx, ex), z0 = Math.min(az, bz, ez), z1 = Math.max(az, bz, ez), L = Math.max(x1 - x0, z1 - z0);
     const i0 = Math.max(0, Math.floor((x0 - X0) / D)), i1 = Math.min(NX - 1, Math.floor((x1 - X0) / D)), j0 = Math.max(0, Math.floor((z0 - Z0) / D)), j1 = Math.min(NZ - 1, Math.floor((z1 - Z0) / D));
-    const la = pos[3 * a + 1] - lifted(TR, ax, az), dip = road[4 * a + 2] === 8 ? 0.008 : la - 0.008;
+    const la = P3[3 * a + 1] - lifted(TR, ax, az), dip = road.a[4 * a + 2] === 8 ? 0.008 : la - 0.008;
     let f = 0; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) f = Math.max(f, F[j * NX + i]);
     // (a line of length L over a fold is off by at most a quarter of L times the change of slope; it can meet a few of them)
     if (f * k * L / (4 * D) * (1 + i1 - i0 + j1 - j0) * 1.5 < Math.min(dip, 0.02)) { out.push(a, b, e); continue; }
@@ -1461,30 +1466,29 @@ function settle(c, TR) {
     const P = []; drape(TR, ax, az, bx, bz, ex, ez, (q) => P.push(q), dip / k, 0.06 / k);
     if (P.length < 2) { out.push(a, b, e); continue; }
     cut++;
-    const lb = pos[3 * b + 1] - lifted(TR, bx, bz), le = pos[3 * e + 1] - lifted(TR, ex, ez);
+    const lb = P3[3 * b + 1] - lifted(TR, bx, bz), le = P3[3 * e + 1] - lifted(TR, ex, ez);
     for (const q of P) {
       const base = pos.length / 3;
       for (let i = 0; i < q.length; i += 2) {
         const x = q[i], z = q[i + 1], v = ((x - ax) * (ez - az) - (ex - ax) * (z - az)) / det, w = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / det, u = 1 - v - w;
         pos.push(x, la * u + lb * v + le * w + lifted(TR, x, z), z);
-        for (let s = 0; s < 4; s++) road.push(road[4 * a + s] * u + road[4 * b + s] * v + road[4 * e + s] * w);
-        for (let s = 0; s < 3; s++) lane.push(lane[3 * a + s] * u + lane[3 * b + s] * v + lane[3 * e + s] * w);
-        for (let s = 0; s < 2; s++) kerb.push(kerb[2 * a + s] * u + kerb[2 * b + s] * v + kerb[2 * e + s] * w);
+        for (const [A, S] of ALL) for (let s = 0; s < S; s++) { const f = A.a; A.push(f[S * a + s] * u + f[S * b + s] * v + f[S * e + s] * w); }
       }
       for (let i = 4; i < q.length; i += 2) out.push(base, base + i / 2 - 1, base + i / 2);
     }
+    P3 = pos.a;
   }
   if (!cut) return;
   // leave out the corners no triangle has any more
-  const m = pos.length / 3, to = new Int32Array(m).fill(-1); let w = 0;
-  for (let i = 0; i < out.length; i++) to[out[i]] = 0;
+  const m = pos.length / 3, to = new Int32Array(m).fill(-1), O = out.a, R4 = road.a, L3 = lane.a, K2 = kerb.a; let w = 0;
+  for (let i = 0; i < out.length; i++) to[O[i]] = 0;
   for (let i = 0; i < m; i++) if (!to[i]) {
     to[i] = w;
-    if (w < i) { for (let s = 0; s < 3; s++) { pos[3 * w + s] = pos[3 * i + s]; lane[3 * w + s] = lane[3 * i + s]; } for (let s = 0; s < 4; s++) road[4 * w + s] = road[4 * i + s]; kerb[2 * w] = kerb[2 * i]; kerb[2 * w + 1] = kerb[2 * i + 1]; }
+    if (w < i) { for (let s = 0; s < 3; s++) { P3[3 * w + s] = P3[3 * i + s]; L3[3 * w + s] = L3[3 * i + s]; } for (let s = 0; s < 4; s++) R4[4 * w + s] = R4[4 * i + s]; K2[2 * w] = K2[2 * i]; K2[2 * w + 1] = K2[2 * i + 1]; }
     w++;
   }
   pos.length = 3 * w; road.length = 4 * w; lane.length = 3 * w; kerb.length = 2 * w;
-  for (let i = 0; i < out.length; i++) out[i] = to[out[i]];
+  for (let i = 0; i < out.length; i++) O[i] = to[O[i]];
   c.idx = out;
 }
 // how far the drawn land stands over the height the picture is warped by
