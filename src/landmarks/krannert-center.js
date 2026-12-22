@@ -6,6 +6,7 @@
 // of the glazed Tryon lobby, with the Tryon auditorium (curved drum, raking brick wall) and its battered fly tower
 // behind; north, a stepped low colonnade wing, the curved Colwell Playhouse drum, its fly tower and the Studio Theatre.
 // Cluster globe lamps and flagpoles on the plaza; a low planted roof deck over the garage on the east side.
+import { GROUND } from '../layers.js';
 export const meta = {
   name: 'Krannert Center',
   osm: ['w138183445'],
@@ -118,6 +119,7 @@ export function build(kit) {
   }
   stair(GS[0], GS[1], [-56.3, -51.7]);
   stair(NS[0], NS[1], [-92]);
+  for (const [z0, z1] of [GS, NS]) C.push(kit.box(1.9, GROUND.over, z1 - z0 + 1, 295.4, 0, (z0 + z1) / 2));   // paved from the foot of the stairs to the sidewalk
   // plaza edge railings and the low south podium wall above the lawn
   rail(306, -98.5, 338.6, -98.5, PL); rail(306, -46, 326, -46, PL); rail(326, -46, 326, -16.7, PL); rail(326, -16.7, 337.4, -16.7, PL);
   rail(306, -98.5, 306, NS[0] - 0.5, PL);

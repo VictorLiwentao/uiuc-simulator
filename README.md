@@ -98,7 +98,11 @@ Hand-modelled landmarks are in `src/landmarks/` (brief: `docs/landmarks.md`).
 ```
 npm run build        # dist/ (bundled, minified, content-hashed, data pack copied)
 npm run check        # headless boot check against dist/, fails on console errors
+npm run crowd        # who is about at every place you can arrive at, the worst places first; fails if people stand inside
+                     # each other or pile up on one stretch of path (npm run check runs it too)
 npm run flicker      # fails on new overlapping faces < 5.5 mm apart (z-fighting), naming the source lines; --update
+npm run ground       # checks walks, kerbs, street trees and hydrants from the map data, no browser (loose ends, slivers, a kerb on
+                     # another street); fails on what tools/ground-baseline.json doesn't have; -- --write renews it
 npm run loading      # breaks the load of dist/ the ways a phone's breaks (dropped line, old page, no memory...) and checks
                      # that the title still comes up or the page says what is wrong, and what the play stats count
 npm run hud          # plays a first visit at four phone sizes; fails if any message, card or button covers another, or you

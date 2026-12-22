@@ -242,8 +242,10 @@ export function build(kit) {
     [17, 'THE WEALTH OF ILLINOIS IS IN HER SOIL', 'AND HER STRENGTH LIES IN ITS INTELLIGENT DEVELOPMENT']]) {
     const e = EDGES[ei], c = e.L / 2;
     stdWall(e, recessAxes(e.L), { joints: true, caps: true });
-    letters(TK, e.fr, t1, 0.75, c - 0.55, LET_Y, LET_H, LET_D, 0.2);
-    letters(TK, e.fr, t2, c + 0.55, e.L - 0.75, LET_Y, LET_H, LET_D, 0.2);
+    // (the centre pavilion stands 3 m further out: the text keeps clear of that end, or the walk would see it cut off)
+    const m0 = ei === 17 ? 2.1 : 0.75, m1 = ei === 21 ? 2.1 : 0.75;
+    letters(TK, e.fr, t1, m0, c - 0.3, LET_Y, LET_H, LET_D, 0.2);
+    letters(TK, e.fr, t2, c + 0.3, e.L - m1, LET_Y, LET_H, LET_D, 0.2);
     cart(e.fr, c, 9.15);                              // cartouche on the wide middle pier
     for (const u of [0.36, e.L - 0.36]) {             // round bosses where the frieze meets the pavilions
       const g = new THREE.CylinderGeometry(0.22, 0.24, 0.12, 12).rotateX(Math.PI / 2).translate(u, (A1 + F1) / 2, 0.06 + 0.02);

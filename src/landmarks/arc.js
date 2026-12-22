@@ -16,6 +16,7 @@
 //    west), tall narrow window slots on the gym faces, high windows on the pool wing, rooftop air handlers.
 // The entrance floor stands 1.12 m above the plaza (seven risers); the steps and landing are walkable (raised strips).
 // The walk-in interior is src/interiors/arc.js (its door is the vault's glass wall).
+import { GROUND } from '../layers.js';
 import { raisedStrip } from '../surface.js';
 import { waterMaterial } from '../ground.js';
 
@@ -242,9 +243,10 @@ export function build(kit) {
     fz(AX - RV, AX + RV, FL + 3.05, FL + 4.15, C.whiteU, -0.012);   // the white band 12 mm in front of the mullions it crosses
     // the doors: two pairs of dark-framed glass doors in the middle, a vestibule behind
     for (const xc of [AX - 1.6, AX + 1.6]) {
-      fz(xc - 1.5, xc + 1.5, FL, FL + 0.08, C.mullD); fz(xc - 1.5, xc - 1.42, FL, FL + 2.7, C.mullD); fz(xc + 1.42, xc + 1.5, FL, FL + 2.7, C.mullD);
-      fz(xc - 0.04, xc + 0.04, FL, FL + 2.7, C.mullD); fz(xc - 1.5, xc + 1.5, FL + 2.62, FL + 2.72, C.mullD);
-      for (const s of [-1, 1]) fz(xc + s * 0.16 - 0.02, xc + s * 0.16 + 0.02, FL + 0.9, FL + 1.6, C.steel);
+      const dz = -0.012;   // (in front of the white mullion behind the meeting stiles)
+      fz(xc - 1.5, xc + 1.5, FL, FL + 0.08, C.mullD, dz); fz(xc - 1.5, xc - 1.42, FL, FL + 2.7, C.mullD, dz); fz(xc + 1.42, xc + 1.5, FL, FL + 2.7, C.mullD, dz);
+      fz(xc - 0.075, xc + 0.075, FL, FL + 2.7, C.mullD, dz); fz(xc - 1.5, xc + 1.5, FL + 2.62, FL + 2.72, C.mullD, dz);
+      for (const s of [-1, 1]) fz(xc + s * 0.16 - 0.02, xc + s * 0.16 + 0.02, FL + 0.9, FL + 1.6, C.steel, -0.03);
     }
     // the arch's white edge beam against the towers
     for (let i = 0; i < n; i++) {
@@ -368,9 +370,9 @@ export function build(kit) {
     }
     // the red-and-grey brick-paver plaza from the sidewalk to the steps, grey bands
     const pz0 = 661.4;
-    quad(C.paver, [AX - 15.5, 0.035, pz0], [AX + 15.5, 0.035, pz0], [AX + 15.5, 0.035, ZS0], [AX - 15.5, 0.035, ZS0], [0, 1, 0]);
-    for (const z of [pz0 + 0.25, ZS0 - 0.35]) quad(C.paverG, [AX - 15.5, 0.04, z - 0.18], [AX + 15.5, 0.04, z - 0.18], [AX + 15.5, 0.04, z + 0.18], [AX - 15.5, 0.04, z + 0.18], [0, 1, 0]);
-    for (const x of [-15.3, -5.6, 5.6, 15.3]) quad(C.paverG, [AX + x - 0.18, 0.042, pz0], [AX + x + 0.18, 0.042, pz0], [AX + x + 0.18, 0.042, ZS0], [AX + x - 0.18, 0.042, ZS0], [0, 1, 0]);
+    quad(C.paver, [AX - 15.5, GROUND.over, pz0], [AX + 15.5, GROUND.over, pz0], [AX + 15.5, GROUND.over, ZS0], [AX - 15.5, GROUND.over, ZS0], [0, 1, 0]);
+    for (const z of [pz0 + 0.25, ZS0 - 0.35]) quad(C.paverG, [AX - 15.5, GROUND.on(GROUND.over), z - 0.18], [AX + 15.5, GROUND.on(GROUND.over), z - 0.18], [AX + 15.5, GROUND.on(GROUND.over), z + 0.18], [AX - 15.5, GROUND.on(GROUND.over), z + 0.18], [0, 1, 0]);
+    for (const x of [-15.3, -5.6, 5.6, 15.3]) quad(C.paverG, [AX + x - 0.18, GROUND.on(GROUND.over, 2), pz0], [AX + x + 0.18, GROUND.on(GROUND.over, 2), pz0], [AX + x + 0.18, GROUND.on(GROUND.over, 2), ZS0], [AX + x - 0.18, GROUND.on(GROUND.over, 2), ZS0], [0, 1, 0]);
   }
 
   // ---------------------------------------------------------------- the colonnade along Peabody and its corner pavilions
@@ -379,7 +381,7 @@ export function build(kit) {
     function colonnade(x0, x1, zf, zb, zc, piers) {
       bx(C.white, x0, x1, CY, CY + CT, zf, zb);
       bx(C.whiteU, x0 + 0.1, x1 - 0.1, CY + CT, CY + CT + 0.08, zf + 0.1, zb);                 // a raised fascia lip
-      quad(C.conc, [x0, 0.03, zf - 0.2], [x1, 0.03, zf - 0.2], [x1, 0.03, zb], [x0, 0.03, zb], [0, 1, 0]);
+      quad(C.conc, [x0, GROUND.over, zf - 0.2], [x1, GROUND.over, zf - 0.2], [x1, GROUND.over, zb], [x0, GROUND.over, zb], [0, 1, 0]);
       const n = Math.round((x1 - x0) / 5.6);
       for (let i = 0; i <= n; i++) {
         const x = x0 + 0.35 + (x1 - x0 - 0.7) * i / n;
@@ -402,7 +404,7 @@ export function build(kit) {
       bx(C.cope, x0 - 0.35, x1 + 0.35, h, h + 0.4, z0 - 0.35, z1 + 0.35);         // the flat white roof
       bx(C.white, x0 - 0.25, x1 + 0.25, h + 0.4, h + 0.55, z0 - 0.25, z1 + 0.25);
       quad(C.whiteU, [x0 + 1.4, h - 0.72, z0 + 1.4], [x1 - 1.4, h - 0.72, z0 + 1.4], [x1 - 1.4, h - 0.72, z1 - 1.4], [x0 + 1.4, h - 0.72, z1 - 1.4], [0, -1, 0]);
-      quad(C.conc, [x0, 0.035, z0], [x1, 0.035, z0], [x1, 0.035, z1], [x0, 0.035, z1], [0, 1, 0]);
+      quad(C.conc, [x0, GROUND.on(GROUND.over), z0], [x1, GROUND.on(GROUND.over), z0], [x1, GROUND.on(GROUND.over), z1], [x0, GROUND.on(GROUND.over), z1], [0, 1, 0]);
     }
     pavilion(-817.3, -806.2, 667.2, 675.0, 6.2);
     pavilion(-687.8, -679.4, 665.3, 674.1, 6.0);

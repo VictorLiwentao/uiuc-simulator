@@ -444,9 +444,9 @@ export function carParts(kind, low = false) {
     const mz = S.f0 - 0.2, my = yb(S.f0) + 0.09;
     for (const s of [-1, 1]) {
       const wbm = wOf(mz) - 0.048;
-      box(0.1, 0.028, 0.05, s * (wbm + 0.04), my - 0.035, mz, 'trim');
-      box(0.15, 0.092, 0.1, s * (wbm + 0.13), my, mz - 0.01, 'paint', s * 0.14);
-      box(0.13, 0.075, 0.012, s * (wbm + 0.135), my, mz - 0.062, 'glass', s * 0.14);
+      box(0.12, 0.1, 0.05, s * (wbm + 0.03), my - 0.08, mz, 'trim');                                     // the foot reaches down into the door top: any higher and the mirror floats
+      push(new THREE.SphereGeometry(1, 10, 6).scale(0.09, 0.056, 0.066).rotateY(s * 0.14).translate(s * (wbm + 0.133), my, mz), 'paint');
+      box(0.13, 0.075, 0.012, s * (wbm + 0.137), my, mz - 0.05, 'glass', s * 0.14);
     }
     // door handles
     for (const z of [S.seams[1] + 0.17, S.seams[2] + 0.17]) for (const s of [-1, 1]) box(0.016, 0.026, 0.13, s * (wOf(z) + 0.012), y1(z) - 0.16, z, 'chrome');

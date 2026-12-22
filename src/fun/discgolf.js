@@ -3,6 +3,7 @@
 // flight; the white tick on the meter is the power that reaches the chains. Own disc physics (lift, drag, turn,
 // fade, skips, trees, walls, chains). Par, birdies, aces, a scorecard and course records, all saved.
 import * as THREE from 'three';
+import { GROUND } from '../layers.js';
 import { fogify } from '../env.js';
 import { ACORN } from './ui.js';
 import { isTouch } from '../config.js';
@@ -161,7 +162,7 @@ export class DiscGolf {
     if (d.state === 'in') return;
     // at rest: show the lie, wait for the player to stand at it
     this.discMesh.visible = true; this.discMesh.position.set(d.x, 0.04, d.z); this.discMesh.rotation.set(0, 0, 0);
-    this.lie.visible = true; this.lie.position.set(d.x, 0.05, d.z); this.lie.scale.setScalar(1 + Math.sin(fun.t * 4) * 0.08);
+    this.lie.visible = true; this.lie.position.set(d.x, GROUND.mark, d.z); this.lie.scale.setScalar(1 + Math.sin(fun.t * 4) * 0.08);
     H.near = Math.hypot(P.pos.x - d.x, P.pos.z - d.z) < 2.6;
     const dist = Math.hypot(h.bk[0] - d.x, h.bk[1] - d.z);
     fun.ui.setQuestHUD(`Disc golf${this.round && this.round.cards.length ? ` · round ${this.score()}` : ''}`, '', H.near ? `${Math.round(dist)} m to the basket` : '', null);
