@@ -404,7 +404,7 @@ export class Environment {
     U.uCloudCol.value.copy(k.cloud);
     U.uNight.value = k.night;
     // (with the sun low the sky gives more of the light, and as blue as it is it took the evening's gold off the paving)
-    TU.uIblGrey.value = (0.7 - 0.2 * THREE.MathUtils.smoothstep(s.el, 9, 24)) * (1 - k.night);
+    TU.uIblGrey.value = (0.72 - 0.1 * THREE.MathUtils.smoothstep(s.el, 9, 24)) * (1 - k.night);
     U.uNightG.value = 0.62 * THREE.MathUtils.smoothstep(k.night, 0.3, 0.95);
     U.uFogP.value.set(k.fog, k.fog * 0.35, 1 / 45, Math.min(1, 0.92 + 0.01 * (wx.fog - 1)));
     this.scene.fog.color.copy(k.hor);

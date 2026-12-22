@@ -221,8 +221,8 @@ async function boot() {
   setPeopleQuality(quality);
   // What is downloaded, in the order it is needed: the campus map (under way since the page opened: start.js), then the
   // code of the landmarks around where this visit most likely starts, then the people, then the other landmarks' code.
-  // (?allnow, and ?snap for pictures, build every landmark before the title.)
-  const start = startSpot(), bootAll = params.has('allnow') || params.has('snap');
+  // (?allnow, and ?snap for pictures, build every landmark before the title; ?snap=near leaves that to who takes the picture.)
+  const start = startSpot(), bootAll = params.has('allnow') || params.get('snap') === '';
   const nearCode = Promise.resolve(B.mapped).then(() => preloadLandmarks(start.x, start.z, bootAll ? Infinity : BOOT_R));
   nearCode.then(() => peopleIndex()).catch((e) => console.warn('people:', e)).then(() => fetchAhead(start.x, start.z));
   let renderer;
