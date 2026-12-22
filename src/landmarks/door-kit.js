@@ -21,7 +21,7 @@ const J = 0.07, LEAF = -0.03, FRAME = -0.06;
 // Where the wall kits and part files drew a doorway (world x, z, the way it looks, its threshold's height): a building's
 // generated door (interiors/home-doors.js) stands at the one drawn on its wall, instead of a second door over it.
 const DRAWN = new Map(), CELL = 16, cellOf = (x, z) => Math.floor(x / CELL) * 65536 + Math.floor(z / CELL);
-export function noteDoorway(x, z, nx, nz, y = 0) { const k = cellOf(x, z); let a = DRAWN.get(k); if (!a) DRAWN.set(k, a = []); a.push({ x, z, nx, nz, y }); }
+export function noteDoorway(x, z, nx, nz, y = 0) { const k = cellOf(x, z); let a = DRAWN.get(k); if (!a) DRAWN.set(k, a = []); if (!a.some((s) => Math.hypot(s.x - x, s.z - z) < 0.1)) a.push({ x, z, nx, nz, y }); }
 export function doorwayNear(x, z, nx, nz, r) {   // the nearest one that looks the same way, at most r metres (and less than a cell) off
   let best = null, bd = r;
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const s of DRAWN.get(cellOf(x + i * CELL, z + j * CELL)) || []) {
