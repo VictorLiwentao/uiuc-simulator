@@ -3,7 +3,7 @@
 // new rule can't quietly move phones off Low or laptops onto it.  Usage: node tools/quality-check.mjs
 globalThis.matchMedia = () => ({ matches: false });   // (config.js reads these when it loads; autoPick is given its signals)
 globalThis.location = { search: '' }; globalThis.window = globalThis;
-const { autoPick, smoothEdges } = await import('../src/quality.js');
+const { autoPick, smoothEdges, shadowsSafe } = await import('../src/quality.js');
 
 const WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const WINFF = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0';
@@ -70,5 +70,15 @@ for (const [what, key, d, want] of [
   ['computer on Low', 'low', { name: 'ANGLE (Intel, Intel(R) UHD Graphics 620, D3D11)', touch: false, memGB: 8 }, false],
   ['computer on Medium', 'medium', { name: 'ANGLE (Intel, Intel(R) UHD Graphics 620, D3D11)', touch: false, memGB: 8 }, true],
 ]) { const r = !!smoothEdges(key, d); if (r !== want) bad++; console.log(`${r === want ? '  ' : 'X '}${what.padEnd(32)} smooth edges ${r ? 'on' : 'off'}`); }
+// graphics that crash on shadow maps get none, and no smooth edges on any setting
+const PIXEL10 = 'ANGLE (Imagination Technologies, PowerVR D-Series DXT-48-1536 MC1, OpenGL ES 3.2)';
+for (const [what, got, want] of [
+  ['Pixel 10, shadows', shadowsSafe(PIXEL10), false],
+  ['Pixel 10 on Medium, smooth edges', !!smoothEdges('medium', { name: PIXEL10, touch: true, memGB: 8 }), false],
+  ['iPhone, shadows', shadowsSafe('Apple GPU'), true],
+  ['Pixel 8, shadows', shadowsSafe('ANGLE (ARM, Mali-G715, OpenGL ES 3.2)'), true],
+  ['ended twice last week, shadows', shadowsSafe('Apple GPU', Date.now() - 7 * 864e5), false],
+  ['ended twice in the summer, shadows', shadowsSafe('Apple GPU', Date.now() - 90 * 864e5), true],
+]) { if (got !== want) bad++; console.log(`${got === want ? '  ' : 'X '}${what.padEnd(36)} ${got ? 'on' : 'off'}`); }
 if (bad) { console.error(`QUALITY CHECK FAILED: ${bad} pick(s) changed`); process.exit(1); }
 console.log(`quality check passed (${CASES.length} devices)`);

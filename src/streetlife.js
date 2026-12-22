@@ -515,10 +515,13 @@ function stripMaterial() {
 }
 
 // display windows: frames, door, bulkhead, and an interior seen through the glass (interior mapping), warm at night
+// (the rooms' wall colours as a uniform: a list written out in the shader itself, vec3[8](...), is refused by the compiler of
+// Mali graphics, so many Android phones drew no shop windows at all; npm run check looks for it)
+const ROOM_WALLS = [[0.78, 0.74, 0.66], [0.55, 0.27, 0.2], [0.24, 0.36, 0.33], [0.82, 0.8, 0.77], [0.36, 0.25, 0.17], [0.62, 0.66, 0.58], [0.18, 0.19, 0.21], [0.75, 0.6, 0.42]].map((c) => new THREE.Vector3(...c));
 function glassMaterial(atlas, regions) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.06, metalness: 0.0 });
   return fogify(m, (sh) => {
-    sh.uniforms.uNight = U.uNight; sh.uniforms.uNoise = U.uNoise; sh.uniforms.uAtlas = { value: atlas }; sh.uniforms.uR = { value: regions };
+    sh.uniforms.uNight = U.uNight; sh.uniforms.uNoise = U.uNoise; sh.uniforms.uAtlas = { value: atlas }; sh.uniforms.uR = { value: regions }; sh.uniforms.uWalls = { value: ROOM_WALLS };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec4 aShop; attribute vec3 aTan; attribute vec3 aFrame; varying vec4 vShop; varying vec3 vTan; varying vec3 vFrame; varying vec2 vLP; varying vec3 vGW; varying vec3 vGN;')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\n vShop = aShop; vTan = aTan; vFrame = aFrame; vLP = uv; vGW = (modelMatrix * vec4(transformed, 1.0)).xyz; vGN = normalize(mat3(modelMatrix) * objectNormal);');
@@ -529,8 +532,7 @@ function glassMaterial(atlas, regions) {
         ${GLSL_NOISE}
         ${GLSL_WEATHER}
         // interior seen through the glass at local point p (u along the front, y up), looking along d (z into the room)
-        const vec3 WALLS[8] = vec3[8](vec3(0.78, 0.74, 0.66), vec3(0.55, 0.27, 0.2), vec3(0.24, 0.36, 0.33), vec3(0.82, 0.8, 0.77),
-          vec3(0.36, 0.25, 0.17), vec3(0.62, 0.66, 0.58), vec3(0.18, 0.19, 0.21), vec3(0.75, 0.6, 0.42));
+        uniform vec3 uWalls[8];
         vec3 h3(vec2 c, float seed) { return vec3(hash12(c + seed * 7.0), hash12(c * 1.7 + seed), hash12(c * 2.3 + seed * 3.0)); }
         // store shelving face on: rows of goods in brand blocks (runs of the same pack), a shadow above each row, a shelf
         // lip with its price strip; sv: how colourful the packaging is
@@ -564,9 +566,9 @@ function glassMaterial(atlas, regions) {
           vec3 h = vec3(p, 0.0) + d * t;
           bool food = cat < 3.5, shop = cat > 3.5 && cat < 5.5, bright = cat > 4.5 && cat < 5.5;
           int wi = int(fract(seed * 11.3) * 8.0);
-          vec3 wallC = bright ? vec3(0.74, 0.75, 0.74) : WALLS[wi];
-          if (cat > 2.5 && cat < 3.5) wallC = mix(WALLS[wi], vec3(0.2, 0.13, 0.09), 0.6);
-          vec3 accent = WALLS[(wi + 3) % 8];
+          vec3 wallC = bright ? vec3(0.74, 0.75, 0.74) : uWalls[wi];
+          if (cat > 2.5 && cat < 3.5) wallC = mix(uWalls[wi], vec3(0.2, 0.13, 0.09), 0.6);
+          vec3 accent = uWalls[(wi + 3) % 8];
           vec3 c; lightK = 0.0;
           if (t == tZ) {
             c = wallC;

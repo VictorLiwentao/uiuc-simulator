@@ -40,6 +40,12 @@ try {
   await page.setRequestInterception(true);
   page.on('request', r => (/^https:\/\/(stats\.illinoissimulator\.com|[a-z.]*cloudflareinsights\.com)\//.test(r.url()) ? r.abort() : r.continue()));
   await page.evaluateOnNewDocument(ALONE);   // (not a player among people)
+  // What phones refuse that this computer's driver takes: a list written out in a shader, vec3[8](...), which the compiler
+  // of Mali graphics (Pixel 6 to 9, many Galaxy A) rejects, so whatever that shader draws is missing there.
+  await page.evaluateOnNewDocument(() => {
+    const G = window.WebGL2RenderingContext && WebGL2RenderingContext.prototype, src = G && G.shaderSource, bad = window.__badGLSL = new Set();
+    if (G) G.shaderSource = function (s, t) { for (const m of String(t).replace(/\/\/.*$/gm, '').matchAll(/^.*\b(?:float|int|uint|bool|[biu]?vec[234]|mat[234])\s*\[\s*\w*\s*\]\s*\(.*$/gm)) bad.add(m[0].trim().slice(0, 160)); return src.call(this, s, t); };
+  });
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${port}/?debug&areas`, { waitUntil: 'load' });
@@ -54,6 +60,11 @@ try {
   await page.setViewport({ width: 1280, height: 720 });
   const gl = await page.evaluate(() => window.game && window.game.renderer.getContext().getError());
   if (gl !== 0) errors.push('GL error ' + gl);
+  for (const l of await page.evaluate(() => [...window.__badGLSL])) errors.push('a shader writes out a list, which Mali phones refuse (use a uniform): ' + l);
+  // ... and more than 13 textures in one shader, which Chrome allows on no PowerVR phone
+  for (const l of await page.evaluate(() => { const g = window.game.renderer.getContext(), out = [];
+    for (const p of window.game.renderer.info.programs) { let n = 0; const P = p.program; for (let i = 0; i < g.getProgramParameter(P, g.ACTIVE_UNIFORMS); i++) { const u = g.getActiveUniform(P, i); if ([g.SAMPLER_2D, g.SAMPLER_CUBE, g.SAMPLER_3D, g.SAMPLER_2D_SHADOW, g.SAMPLER_2D_ARRAY].includes(u.type)) n += u.size; } if (n > 13) out.push(`${p.name || p.type} ${n}`); }
+    return out; })) errors.push('a shader with more than 13 textures: ' + l);
   const state = await page.evaluate(() => window.game && window.game.state);
   if (state !== 'play') errors.push('state after Play is ' + state);
   // from here on every scene update is checked against stock three.js matrices (src/matrices.js; it slows each frame,
