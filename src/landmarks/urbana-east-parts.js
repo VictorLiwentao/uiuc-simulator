@@ -187,13 +187,7 @@ export function makeParts(F, kit) {
   G.fw = (fr, u, y0, y1, w, o = {}) => F.window(fr, u, y0, y1, w, WPT, o);
 
   // glass door with frame (flush), u centre, w wide, from y0, h tall; its layers are a window's (FACE)
-  G.fdoor = (fr, u, y0, w, h, o = {}) => {
-    const a = u - w / 2, b = u + w / 2;
-    F.fq(o.frame || C.dark, fr, a - 0.1, b + 0.1, y0, y0 + h + 0.1, FACE.frame);
-    F.fq(GL, fr, a, b, y0, y0 + h, FACE.glass);
-    F.fq(o.frame || C.dark, fr, u - 0.04, u + 0.04, y0, y0 + h, FACE.bars);
-    F.fq(o.frame || C.dark, fr, a, b, y0 + h * 0.78 - 0.04, y0 + h * 0.78 + 0.04, FACE.bars);
-  };
+  G.fdoor = (fr, u, y0, w, h, o = {}) => F.flushDoor(fr, u, y0, w, h, { ...o, frame: o.frame || C.dark });
 
   // ------------------------------------------------------------------ roofs
   // hipped roof on any outline: F.slopeRoof in this kit's slate with a white soffit
@@ -511,6 +505,7 @@ export function makeParts(F, kit) {
             if (s.skip && s.skip(e, k, f, u, nb)) continue;
             if (gal && f >= (gal.from ?? 0)) {
               // a unit door off the walkway plus a small window
+              if (f === 0) F.noteDoor(fr, u - b * 0.25, y);
               F.fq(gal.doorP || C.door, fr, u - b * 0.25 - 0.45, u - b * 0.25 + 0.45, y + 0.02, y + 2.1, -0.02);
               G.fw(fr, u + b * 0.18, y + 1.0, y + 2.0, Math.min(1.2, b * 0.3), { frame: Wf.frame, lite: true });
               continue;
@@ -554,9 +549,9 @@ export function makeParts(F, kit) {
         G.fcol(fr, 0.3, L - 0.3, -dg - 1.3, 0, E);
       }
       // bands and cornice
-      for (const bd of s.bands || []) if (bd.y1 <= top + 0.01 && bd.y0 >= oh - 0.01) G.fb(bd.p, fr, -(bd.out ?? 0.05), L + (bd.out ?? 0.05), bd.y0, bd.y1, -(bd.out ?? 0.05), 0.02);
+      for (const bd of s.bands || []) if (bd.y1 <= top + 0.01 && bd.y0 >= oh - 0.01) for (const [a, b] of F.beside(L, isDoor && { u: door.u, w: door.w, y0: yb, y1: yb + 2.5 }, bd.y0, bd.y1, bd.out ?? 0.05)) G.fb(bd.p, fr, a, b, bd.y0, bd.y1, -(bd.out ?? 0.05), 0.02);
       if (s.cornice && top >= E - 0.01) G.fb(s.cornice.p, fr, -(s.cornice.out ?? 0.2), L + (s.cornice.out ?? 0.2), top - s.cornice.h, top, -(s.cornice.out ?? 0.2), 0.02);
-      if (s.base && !open) G.fb(s.base.p, fr, -0.05, L + 0.05, 0, s.base.h, -0.05, 0.02);
+      if (s.base && !open) for (const [a, b] of F.beside(L, isDoor && { u: door.u, w: door.w, y0: yb, y1: yb + 2.5 }, 0, s.base.h, 0.05)) G.fb(s.base.p, fr, a, b, 0, s.base.h, -0.05, 0.02);
       // entrance
       if (isDoor) {
         const u = door.u, w = door.w, dh = 2.5, dd = door.open ? Math.min(s.open.back ?? 5.5, 3) : 0;
@@ -680,8 +675,7 @@ export function makeParts(F, kit) {
       G.fb(trim, fr, -0.1, L + 0.1, E - 0.32, E, -0.16, 0.02);
       if (s.quoins) for (const u of [0.25, L - 0.25]) for (let y = yb + 0.1, k = 0; y < E - 0.6; y += 0.55, k++) { const w = s.rag ? 0.2 + ((k * 0.618 + u) % 1) * 0.55 : (k % 2 ? 0.32 : 0.22); G.fb(s.quoins, fr, u - (u < 1 ? 0.22 : w), u + (u < 1 ? w : 0.22), y, y + 0.48, -0.04, 0.02); }
       if (isF) {
-        F.fq(C.door, fr, fu - dw / 2, fu + dw / 2, yb, yb + 2.6, 0.16);
-        F.fq(GL, fr, fu - dw / 2 + 0.15, fu + dw / 2 - 0.15, yb + 2.0, yb + 2.5, 0.15);
+        F.door(fr, fu, 0.155, { w: dw, h: 2.6, y0: yb, leaf: 2.05, wood: true, frameP: C.door, pullP: P('stone', '#b08d4a') });
         G.fb(trim, fr, fu - dw / 2 - 0.25, fu + dw / 2 + 0.25, yb + 2.6, yb + 2.85, -0.08, 0.02);
         if (s.doorArch) { const hw = dw / 2 + 0.25; F.fpoly(s.doorArchP || trim, fr, [[fu - hw, yb + 2.6], [fu + hw, yb + 2.6], [fu + hw, yb + 2.85], [fu + hw * 0.55, yb + 3.3], [fu, yb + 3.5], [fu - hw * 0.55, yb + 3.3], [fu - hw, yb + 2.85]], -0.06); F.fpoly(C.door, fr, [[fu - dw / 2, yb + 2.6], [fu + dw / 2, yb + 2.6], [fu + dw * 0.28, yb + 3.0], [fu, yb + 3.18], [fu - dw * 0.28, yb + 3.0]], -0.07); }
         let foot = -0.3;

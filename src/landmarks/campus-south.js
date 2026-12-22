@@ -111,13 +111,14 @@ export function* build(kit) {
   {
     const ring = fp('w137475359');
     if (ring) {
-      const top = 16.6;
+      const top = 16.6, doors = [[175.7, 409.85], [135.45, 378]];
       H.hall(ring, { floors: [0, 4.2, 8.3, 12.4], top, base: 0.9, gSill: 0.9, brick: '#7e3d2c', ww: 2.3, bay: 3.6, head: 0.6, pairEvery: 0, C: { stone: C.lime, frame: '#d8d6cf' }, cope: C.lime, roofCol: '#77797b',
-        doors: [[175.7, 409.85], [135.45, 378]], seed: 67 });
+        doors, seed: 67 });
+      const overDoor = (F, u) => { const p = F.P(u, 0); return doors.some(([x, z]) => Math.hypot(p[0] - x, p[2] - z) < 1.95); };   // a pier over a door stops at its canopy
       for (const e of H.ringFrames(ring)) {
         const { F, L } = e; if (L < 8) continue;
         const n = Math.floor((L - 1.2) / 3.6), st = (L - 0.4) / n;
-        for (let k = 0; k <= n; k++) { const u = 0.2 + st * k; H.slab(TR, C.lime, F, Math.max(0, u - 0.3), Math.min(L, u + 0.3), 0.9, top, -0.12, 0); }
+        for (let k = 0; k <= n; k++) { const u = 0.2 + st * k; H.slab(TR, C.lime, F, Math.max(0, u - 0.3), Math.min(L, u + 0.3), overDoor(F, u) ? 3.55 : 0.9, top, -0.12, 0); }
         for (const y of [4.2, 8.3, 12.4]) H.slab(TR, C.lime, F, 0, L, y + 0.55, y + 0.75, -0.06, 0);
       }
       // the mechanical penthouse, duct runs and exhaust stacks

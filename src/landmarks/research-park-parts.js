@@ -393,7 +393,7 @@ export function* makeRP(kit, tag, opts = {}) {
     // the ground floor has no window band at all (a blank storey): still cut the entries
     if (!bands.some(b => b[2] === 0)) { const ent = Math.min(top, 3.4); solid(0, ent, minus(full, ez)); for (const z of ez) entry(F, z, st0, ent); yPrev = Math.max(yPrev, ent); }
     solid(yPrev, top, full, n - 1);
-    if (st.band) for (const [ys, , f] of bands) if ((f > 0 || st.bandG) && (!st.bandOnly || st.bandOnly.includes(f))) H.slab(H.TR, st.band[0], F, 0, L, ys - (st.band[1] || 0.3), ys - 0.02, -0.04, 0);
+    if (st.band) for (const [ys, , f] of bands) if ((f > 0 || st.bandG) && (!st.bandOnly || st.bandOnly.includes(f))) for (const [a, b] of f > 0 ? [[0, L]] : minus(full, ez)) H.slab(H.TR, st.band[0], F, a, b, ys - (st.band[1] || 0.3), ys - 0.02, -0.04, 0);
     if (st.plinth) for (const [a, b] of minus(full, ez)) H.slab(H.TR, st.plinth[0], F, a, b, 0, st.plinth[1], -0.075, 0);   // proud of the bands (4 cm), piers (6) and pilasters (6 cm) it meets
     if (st.pil && n > 1) { const [pc, pw, ev] = st.pil; bayU.filter((u, k) => k % (ev || 1) === 0 && !ez.some(z => u > z.u0 - 1 && u < z.u1 + 1)).forEach(u => H.slab(H.TR, pc, F, u - pw / 2, u + pw / 2, 0.15, top - 0.2, -0.06, 0)); }
     if (st.cornerPier) { H.slab(st.cornerPier[1] ? H[st.cornerPier[1]] : H.TR, st.cornerPier[0], F, 0, 0.7, 0, top, -0.05, 0); H.slab(st.cornerPier[1] ? H[st.cornerPier[1]] : H.TR, st.cornerPier[0], F, L - 0.7, L, 0, top, -0.05, 0); }
@@ -415,12 +415,11 @@ export function* makeRP(kit, tag, opts = {}) {
     }
     const gTop = z.kind === 'shop' ? Math.min(yTop, 3.1) : Math.min(yTop, 3.3), Dg = z.kind === 'shop' ? 0.18 : 0.45;
     H.fq(H.GL, z.glass || '#2a3b46', F, u0, u1, 0.05, gTop, Dg);
-    // frame: jambs, head, mullions, the door pair with push bars
+    // frame: jambs, head, mullions, the pair of doors
     const q = (a, b, y0, y1) => H.fq(H.MT, frame, F, a, b, y0, y1, Dg - 0.03);
     q(u0, u0 + 0.08, 0, gTop); q(u1 - 0.08, u1, 0, gTop); q(u0, u1, gTop - 0.08, gTop); q(u0, u1, 0, 0.12);
     const dw = Math.min(1.9, w * 0.45);
-    q(uc - dw / 2 - 0.06, uc - dw / 2, 0, 2.3); q(uc + dw / 2, uc + dw / 2 + 0.06, 0, 2.3); q(uc - 0.03, uc + 0.03, 0, 2.3); q(uc - dw / 2, uc + dw / 2, 2.25, 2.35);
-    for (const s of [-1, 1]) q(uc + s * dw * 0.25 - 0.2, uc + s * dw * 0.25 + 0.2, 1.0, 1.05);
+    H.door(F, uc, Dg - 0.01, { w: dw + 0.12, h: 2.35, frame, pull: 'bar', glass: z.glass || '#2a3b46' });
     for (let um = u0 + 1.4; um < uc - dw / 2 - 0.6; um += 1.4) q(um - 0.03, um + 0.03, 0, gTop);
     for (let um = u1 - 1.4; um > uc + dw / 2 + 0.6; um -= 1.4) q(um - 0.03, um + 0.03, 0, gTop);
     // reveals and the wall above
@@ -839,7 +838,7 @@ export function* buildParts(kit) {
 
   // ---------------------------------------------------------------- Illinois Fire Service Institute, the fire station
   B('w138383888', { mat: 'BR', c: '#8b4a37', n: 2, gf: 4.2, fh: 3.8, bay: 3.4, wr: 0.55, band: ['#d3c7ad', 0.3], plinth: ['#d3c7ad', 0.6], cope: '#d3c7ad', copeM: 'TR',
-    entries: (() => { const f = kit.footprint('w138383888'); if (!f) return []; const ob = R.obb(f.outer); const [x, z] = ob.W((ob.u0 + ob.u1) / 2, ob.v1); return [{ x, z, w: 5, kind: 'office' }]; })() });
+    entries: [{ x: -1403.25, z: 2295.8, w: 5, kind: 'office' }] });   // the middle of the front pavilion
   yield;
   B('w138383851', { mat: 'BR', c: '#8f3e2e', n: 1, gf: 5.6, top: 6.0, bay: 4.6, wr: 0.78, gSill: 0, head: 0.9, plinth: ['#c8bea8', 0.4], cope: '#c8bea8', copeM: 'TR', doorC: '#c7c9c6' });   // Champaign Fire Station (bays below)
   yield;

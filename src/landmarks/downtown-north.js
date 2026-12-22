@@ -469,7 +469,7 @@ export function* build(kit) {
         // the pedimented entrance: stone frame, columns, pediment with its cornice, steps, doors, name
         const fr2 = fr, u = uE;
         F.fbox(P.ls, fr2, u - 2.8, u + 2.8, 0, 9.0, -0.3, 0.02);
-        F.fq(S('#3b2e24'), fr2, u - 1.1, u + 1.1, 1.25, 4.6, -0.31); F.fq(GL, fr2, u - 0.95, u + 0.95, 4.8, 6.4, -0.31);
+        F.door(fr2, u, -0.31, { w: 2.2, h: 3.35, y0: 1.25, leaf: 2.5, wood: true, flat: 0.4, frameP: S('#4a3626'), pullP: S('#b08d4a') }); F.fq(GL, fr2, u - 0.95, u + 0.95, 4.8, 6.4, -0.31);
         F.fq(sash, fr2, u - 0.04, u + 0.04, 4.8, 6.4, -0.32);
         F.fbox(lsDk, fr2, u - 3.3, u + 3.3, 8.7, 9.1, -0.55, 0.02);
         F.fpoly(P.ls, fr2, [[u - 3.2, 9.1], [u + 3.2, 9.1], [u, 10.6]], -0.4);
@@ -685,7 +685,7 @@ export function* build(kit) {
     }
     // doors and the canopy, between the bay and the east end
     const cu = L * 0.8;
-    F.fq(S('#2a2c2f'), fr, cu - 1.0, cu + 1.0, 0.05, 2.5, -0.1); F.fq(GL, fr, cu - 0.9, cu - 0.05, 0.12, 2.4, -0.11); F.fq(GL, fr, cu + 0.05, cu + 0.9, 0.12, 2.4, -0.11);
+    F.door(fr, cu, -0.13, { w: 2.2, h: 2.62, y0: 0.05, frameP: S('#2a2c2f'), pull: 'bar' });
     F.fbox(white, fr, cu - 1.9, cu + 1.9, h + 0.1, h + 0.4, -2.6, 0.0);
     F.fpoly(white, fr, [[cu - 1.9, h + 0.4], [cu + 1.9, h + 0.4], [cu, h + 2.0]], -2.6);
     F.fpoly(white, fr, [[cu - 1.6, h + 0.4], [cu + 1.6, h + 0.4], [cu, h + 1.7]], -0.4);

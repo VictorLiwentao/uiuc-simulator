@@ -57,7 +57,7 @@ export function* build(kit) {
       finWall(F, 0, L, 0, rows, YT, 12, { slots: true, pane: 1.0 });
       // glass doors in the middle bay, a concrete landing
       const dU = L / 2 + L / 24;
-      H.fbx(MT, '#2f3336', F, dU - 1.25, dU + 1.25, 0, 2.6, -0.05, 0.12); H.fq(GL, C.glass, F, dU - 1.12, dU - 0.05, 0.05, 2.45, -0.06); H.fq(GL, C.glass, F, dU + 0.05, dU + 1.12, 0.05, 2.45, -0.06);
+      H.fbx(MT, '#2f3336', F, dU - 1.25, dU + 1.25, 0, 2.6, -0.05, 0.12); H.door(F, dU, -0.06, { w: 2.4, h: 2.44, y0: 0.12, leaf: 2.15, flat: 0.4, pull: 'bar', frame: '#2f3336', glass: C.glass });
       H.slab(TR, C.conc, F, dU - 2.5, dU + 2.5, 0, 0.12, -2.5, 0);
     }
     // the narrow ends: the curtain wall returns at each side, the brick slab stands proud between
@@ -105,7 +105,7 @@ export function* build(kit) {
     for (const k of ['E', 'W']) {
       const [F, L] = R[k];
       H.wall(BR, C.brick, F, 0, L, 0, YT, 0, [{ u0: L / 2 - 0.9, u1: L / 2 + 0.9, y0: 0, y1: 2.4, D: 0.3, g: null }]);
-      H.fq(GL, C.glass, F, L / 2 - 0.9, L / 2 + 0.9, 0, 2.4, 0.3); H.sash(MT, '#2f3336', F, { u0: L / 2 - 0.9, u1: L / 2 + 0.9, y0: 0, y1: 2.4 }, 0.28, 0.07, [L / 2], [2.0]);
+      H.fq(GL, C.glass, F, L / 2 - 0.9, L / 2 + 0.9, 0, 2.4, 0.3); H.door(F, L / 2, 0.29, { w: 1.8, h: 2.4, leaf: 2.1, pull: 'bar', frame: '#2f3336', glass: C.glass });
       H.slab(MT, C.cope, F, -0.05, L + 0.05, YT, YT + 0.22, -0.06, 0.3);
       H.slab(MT, C.white, F, L / 2 - 1.6, L / 2 + 1.6, 2.6, 2.8, -1.8, 0);
       // stair windows: a slot over the door

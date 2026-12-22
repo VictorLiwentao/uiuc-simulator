@@ -3,6 +3,7 @@
 // as grey teeth on the ring) sitting on a thick post-tensioned concrete ring, carried by 30 outward-raking folded-plate
 // fins over a faceted, outward-sloping glass concourse wall, on a raised concourse deck with tangential ramps.
 // Renovation additions: low curved premium east-entry lobby and glass west-entry pavilions with sloped glass roofs.
+import { doorAt } from './door-kit.js';
 import { GROUND } from '../layers.js';
 export const meta = {
   name: 'State Farm Center',
@@ -275,6 +276,8 @@ export function build(kit) {
     conc.push(s.geo());
   }
 
+  const door = (o, at) => doorAt(o, at, (role, g) => (role === 'glass' ? glass : role === 'pull' ? conc : white).push(g));
+
   // ------------------------------------------------------------------ 2016 east-entry lobby (curved, from the OSM bulge)
   const toLocal = ([x, z]) => [x - CX, z - CZ];
   {
@@ -308,6 +311,12 @@ export function build(kit) {
         }
       }
       white.push(m.geo());
+      // the east doors: a glazed porch through the base, two pairs of doors under a hood (src/interiors/state-farm-center.js door 0)
+      const ex = -661.0 - CX, ez = 1222.6 - CZ, PW = 5.4, PH = 3.0, PD = 0.55;
+      door({ w: PW, h: PH, leaf: 2.3, pull: 'bar' }, { x: ex + PD - 0.2, z: ez, nx: 1, nz: 0 });
+      for (const s of [-1, 1]) conc.push(kit.box(PD + 1.0, H1, 0.35, ex + (PD - 1.0) / 2, 0, ez + s * (PW / 2 + 0.175)));
+      conc.push(kit.box(PD + 1.0, H1 - PH, PW, ex + (PD - 1.0) / 2, PH, ez));
+      orange.push(kit.box(0.04, 0.22, PW + 0.7, ex + PD + 0.02, PH + 0.34, ez));
     }
   }
 
@@ -344,6 +353,9 @@ export function build(kit) {
         m.quad(R(rOut, w - t, hOut + 0.05), R(rOut, w + t, hOut + 0.05), R(rIn, w + t, hIn + 0.05), R(rIn, w - t, hIn + 0.05), [0, 1, 0]);
       }
       m.quad(R(rOut + 0.05, -half, 2.9), R(rOut + 0.05, half, 2.9), R(rOut + 0.05, half, 3.07), R(rOut + 0.05, -half, 3.07), h);
+      // the way in: a pair of doors in each of the bays beside the middle one's mullion
+      const mb = Math.round(n / 2), gap = half * 2 / n;
+      for (const k of [mb - 1, mb]) { const [x, , z] = R(rOut + 0.03, -half + (k + 0.5) * gap, 0); door({ w: gap - 0.14, h: 2.9, leaf: 2.3, pull: 'bar' }, { x, z, nx: h[0], nz: h[2] }); }
     }
     white.push(m.geo());
   }

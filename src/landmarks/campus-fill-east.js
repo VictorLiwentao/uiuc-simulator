@@ -268,8 +268,7 @@ function spurlock(F, G, C, kit) {
   // the entrance: glass doors under a dark brown flat canopy, the name carved in a limestone panel, a paved court
   if (entry) {
     const fr = entry, L = fr.L, uc = L / 2;
-    F.fq(MT, fr, uc - 1.6, uc + 1.6, 0, 2.9, -0.02);
-    F.fq(F.GL, fr, uc - 1.45, uc - 0.05, 0.05, 2.75, -0.04); F.fq(F.GL, fr, uc + 0.05, uc + 1.45, 0.05, 2.75, -0.04);
+    F.door(fr, uc, -0.08, { w: 4.8, h: 2.94, frameP: MT, pull: 'bar', pullP: DK });
     F.fbox(DK, fr, uc - 3.2, uc + 3.2, 3.3, 3.6, -3.0, 0.02);
     for (const s of [-1, 1]) F.cyl(DK, 0.09, 0.09, 3.3, ...(() => { const p = fr.P(uc + s * 2.9, 0, -2.8); return [p[0], 0, p[2]]; })(), 8);
     for (const s of [-1, 1]) { const p = fr.P(uc + s * 2.9, 0, -2.8); const [wx, wz] = F.W(p[0], p[2]); kit.collideCircle(wx, wz, 0.15, 3.3); }
@@ -852,7 +851,8 @@ function* nevada(F, G, C, kit) {
       // the white entry block: french doors with side lights under a flat canopy roof
       F.fbox(C.stucco, fr, u - 2.6, u + 2.6, 0, 3.4, -2.4, 0.02);
       F.fbox(C.white, fr, u - 2.75, u + 2.75, 3.4, 3.65, -2.55, 0.05);
-      F.fq(C.dark, fr, u - 1.0, u + 1.0, 0.35, 2.65, -2.42); F.fq(F.GL, fr, u - 0.9, u - 0.05, 0.45, 2.55, -2.43); F.fq(F.GL, fr, u + 0.05, u + 0.9, 0.45, 2.55, -2.43);
+      F.door(fr, u, -2.42, { w: 2.0, h: 2.4, y0: 0.14, leaf: 2.3, pull: 'bar', frameP: C.dark });
+      { const q = fr.P(u, 0, -1.2); G.col(q[0], q[2], fr.d[0], fr.d[2], 5.2, 2.4, 3.4); }
       for (const s of [-1, 1]) F.fq(F.GL, fr, u + s * 1.7 - 0.45, u + s * 1.7 + 0.45, 0.9, 2.55, -2.42);
       G.text(C.navy, fr, 'ASIAN AMERICAN CULTURAL CENTER', u, 2.85, 0.16, 0.16, -2.44, 0.14);
       G.walk(fr, u, 2.0, -2.4, 12);
@@ -912,7 +912,7 @@ function* nevada(F, G, C, kit) {
       if (front) {
         const L = front.L;
         // entrance at the west end of the front: glass doors, the walk, the bike racks and the gravel shrub bed
-        F.fq(MT, front, 1.0, 3.2, 0, 2.6, 0.88); F.fq(F.GL, front, 1.1, 2.05, 0.05, 2.5, 0.86); F.fq(F.GL, front, 2.15, 3.1, 0.05, 2.5, 0.86);
+        F.door(front, 2.325, 0.76, { w: 3.2, h: 2.46, frameP: MT, pull: 'bar' });
         G.walk(front, 2.1, 2.4, 0, 14);
         G.pad(P('stone', '#b9b3a6'), front, 4.0, L - 0.3, -0.3, -3.2, 0.035);
         for (let u = 4.8; u < L - 0.8; u += 1.9) { const q = front.P(u, 0, -1.6 - (u % 2) * 0.5); G.shrub(q[0], q[2], 0.85, 1.3, G.BOXW); }
@@ -1134,8 +1134,9 @@ function* misc(F, G, C, kit) {
     for (let z = Z0 + 0.05; z <= ZT + 0.01; z += (ZT - Z0) / 4) F.box(MT, X1 - 0.02, X1 + 0.1, 0.4, YT, z - 0.06, z + 0.06);
     for (const y of [0.45, 4.2, 7.6, 11.0, YT - 0.1]) F.box(MT, X1 - 0.02, X1 + 0.1, y - 0.08, y + 0.08, Z0, ZT);
     F.box(MT, X0 + 0.3, X1 + 0.35, YT, YT + 0.4, Z0 - 0.1, ZT + 0.1);
-    F.box(C.dark, X1 + 0.08, X1 + 0.14, 0.4, 2.9, -42.3, -39.2);
-    F.box(F.GL, X1 + 0.12, X1 + 0.16, 0.5, 2.8, -42.15, -39.35);
+    F.box(C.dark, X1 + 0.02, X1 + 0.12, 0.4, 2.9, -42.3, -39.2);
+    F.door(F.frame(X1, -39.2, 1, 0), 1.55, -0.13, { w: 3.1, h: 2.5, y0: 0.4, frameP: C.dark, pull: 'bar' });
+    F.box(LS, X1 + 0.2, X1 + 1.7, 0, 0.4, -42.8, -38.7); F.box(LS, X1 + 1.7, X1 + 2.05, 0, 0.2, -42.8, -38.7);   // a landing and a step up to it
     F.box(C.white, X1 - 0.5, X1 + 2.6, 3.5, 3.78, Z0 - 0.3, ZT + 0.3);
     const fr = F.frame(X1 + 2.6, ZT + 0.3, 1, 0);
     G.text(C.dark, fr, 'CHEMISTRY ANNEX', (ZT + 0.3 - (Z0 - 0.3)) / 2, 3.55, 0.17, 0.19, -0.02, 0.14);

@@ -10,6 +10,7 @@
 //  - Ice Arena (Holabird & Root, 1931): a red brick hall under a low gable roof, its Armory Avenue end a stepped
 //    brick front with stone coping, tall window openings and "ICE ARENA" lettering, the lobby wing to the west.
 //  - Illini Union Bookstore (Wright and Daniel): see bookstore() below.
+import { raisedStrip } from '../surface.js';
 import { makeFacadeKit } from './facade-kit.js';
 
 export const meta = {
@@ -67,7 +68,7 @@ function chapel(F, P) {
     F.wall(BR, fr, 0, L, 0, E, holes);
     for (const du of [-2.9, 0, 2.9]) {
       const u = uc + du;
-      F.fq(P('stone', '#3a2c25'), fr, u - 0.68, u + 0.68, BASE, BASE + 2.2, 0.3);
+      F.door(fr, u, 0.3, { w: 1.36, h: 2.2, y0: BASE + 0.05, leaf: 2.1, wood: true, frameP: P('stone', '#4a352a'), leafP: P('stone', '#5d4231'), pullP: P('stone', '#b08d4a') });
       F.fpoly(F.GL, fr, Array.from({ length: 9 }, (_, i) => [u + Math.cos(i / 8 * Math.PI) * 0.62, BASE + 2.2 + Math.sin(i / 8 * Math.PI) * 0.62]), 0.28);
       F.archBand(LS, fr, u, BASE + 2.2, 0.68, 1.05, 0.12);
       for (const s of [-1, 1]) F.fbox(LS, fr, u + s * 0.86 - 0.18, u + s * 0.86 + 0.18, BASE, BASE + 2.2, -0.12, 0.02);
@@ -185,7 +186,8 @@ function iceArena(F, P) {
     F.fbox(LS, fr, -0.1, L + 0.1, E - 0.5, E, -0.35, 0.02);
   }
   // the north end
-  { const fr = F.frame(HX1, Z0, 0, -1), L = HX1 - HX0; F.punch(BR, fr, 0, L, 0, E, { bay: 5.2, rows: [tall], margin: 1 }); F.fbox(LS, fr, -0.1, L + 0.1, E - 0.5, E, -0.35, 0.02); }
+  { const fr = F.frame(HX1, Z0, 0, -1), L = HX1 - HX0; F.punch(BR, fr, 0, L, 0, E, { bay: 5.2, rows: [tall], margin: 1 }); F.fbox(LS, fr, -0.1, L + 0.1, E - 0.5, E, -0.35, 0.02);
+    F.flushDoor(fr, L / 2, 0, 1.9, 2.4, { frame: DK, leaf: MUL }); }                      // the north doors, in the pier between the middle windows
   const r = F.roof(RF, HX0, HX1, Z0, Z1, E, { pitch: 0.2, ov: 0.5, type: 'gable', axis: 'z', gableP: BR, soffit: WT });
   F.box(WT, (HX0 + HX1) / 2 - 1.4, (HX0 + HX1) / 2 + 1.4, r.yR - 0.25, r.yR + 0.5, Z0 + 4, Z1 - 4);
   // the Armory Avenue (south) front: stepped Art Deco brick gable with stone coping, tall windows, lettering
@@ -205,12 +207,17 @@ function iceArena(F, P) {
       for (const s of [-1, 1]) { const a = s < 0 ? u0 : L - u1, b = s < 0 ? u1 : L - u0; F.fbox(LS, fr, a - 0.1, b + 0.1, y, y + 0.3, -0.12, 0.6); }
     }
     for (const du of [-4.8, 4.8]) F.fbox(BRd, fr, uc + du - 0.6, uc + du + 0.6, 0, E + 4.4, -0.35, 0.02);
-    F.fbox(LS, fr, uc - 4.2, uc + 4.2, 0, 3.4, -0.3, 0.02);
-    F.fq(F.GL, fr, uc - 3.4, uc + 3.4, 0.05, 2.7, -0.31);
-    for (const du of [-1.7, 0, 1.7]) F.fbox(MUL, fr, uc + du - 0.05, uc + du + 0.05, 0, 2.7, -0.36, -0.3);
-    F.letters(DK, fr, 'ICE ARENA', uc, 2.85, 0.42, 0.55, -0.31, 0.15);
+    F.fbox(LS, fr, uc - 4.2, uc + 4.2, 0, 3.7, -0.3, 0.02);
+    F.door(fr, uc, -0.32, { w: 6.6, h: 2.6, y0: 0.45, leaf: 2.15, pull: 'bar', frameP: DK, leafP: MUL });
+    F.letters(DK, fr, 'ICE ARENA', uc, 3.17, 0.42, 0.55, -0.31, 0.15);
     F.fbox(LS, fr, -0.05, L + 0.05, 0, 0.7, -0.08, 0.02);
-    for (let i = 0; i < 3; i++) F.fbox(LS, fr, uc - 4.4 - i * 0.3, uc + 4.4 + i * 0.3, 0, 0.45 - i * 0.15, -0.3 - (i + 1) * 0.35, -0.29);
+    // a landing and two steps down, walked on
+    for (let i = 0; i < 3; i++) {
+      const y = 0.45 - i * 0.15, d1 = -0.3 - 1.4 - i * 0.35, d0 = i ? d1 + 0.35 : -0.29;
+      F.fbox(LS, fr, uc - 4.4 - i * 0.3, uc + 4.4 + i * 0.3, 0, y, d1, -0.29);
+      const [p, q] = [uc - 4.4, uc + 4.4].map(u => { const c = fr.P(u, 0, (d0 + d1) / 2); return F.W(c[0], c[2]); });
+      raisedStrip(p[0], p[1], q[0], q[1], (d0 - d1) / 2, y);
+    }
   }
   // the west lobby wing (two storeys, flat roof)
   {
@@ -219,8 +226,11 @@ function iceArena(F, P) {
     F.ringWalls(ring, (fr, i, a, b) => {
       if (Math.abs(a[0] - HX0) < 0.1 && Math.abs(b[0] - HX0) < 0.1) return;
       const L = fr.L; if (L < 2) return;
-      F.punch(BR, fr, 0, L, 0, E2, { bay: 3.6, rows: [{ y0: 1.0, y1: 3.2, w: 2.0, o: { trim: LS, frameP: MUL, sashOpt: { cols: 2, rows: 2 } } }, { y0: 4.4, y1: 6.6, w: 2.0, o: { trim: LS, frameP: MUL, sashOpt: { cols: 2, rows: 2 } } }] });
-      F.fbox(LS, fr, -0.05, L + 0.05, E2 - 0.45, E2, -0.25, 0.02); F.fbox(LS, fr, -0.05, L + 0.05, 0, 0.6, -0.08, 0.02);
+      // (the skate rental door: the third bay of the south side, where the walk ends, has it instead of a window)
+      const dr = fr.n[2] > 0.9 && a[1] > 20 && { u: L * 2.5 / 4, w: 1.9, y0: 0, y1: 2.45 };
+      if (dr) { F.flushDoor(fr, dr.u, 0, dr.w, 2.35, { frame: DK, leaf: MUL }); F.fbox(LS, fr, dr.u - 1.25, dr.u + 1.25, 2.5, 2.75, -0.08, 0.02); }
+      F.punch(BR, fr, 0, L, 0, E2, { bay: 3.6, rows: [{ skip: (k) => dr && k === 2, y0: 1.0, y1: 3.2, w: 2.0, o: { trim: LS, frameP: MUL, sashOpt: { cols: 2, rows: 2 } } }, { y0: 4.4, y1: 6.6, w: 2.0, o: { trim: LS, frameP: MUL, sashOpt: { cols: 2, rows: 2 } } }] });
+      F.fbox(LS, fr, -0.05, L + 0.05, E2 - 0.45, E2, -0.25, 0.02); for (const [p, q] of F.beside(L, dr, 0, 0.6, 0.05)) F.fbox(LS, fr, p, q, 0, 0.6, -0.08, 0.02);
     });
     F.flatPoly(MEM, ring, E2 - 0.1);
   }
@@ -237,10 +247,12 @@ function bookstore(F, P) {
   const NV = P('stone', '#1f3a6e'), MEM = P('roof', '#8b8d8b'), RT = P('stone', '#a5a9aa');
   const E = 11.6, G = 4.9;
   const ring = F.fp('w138183450');
-  const store = (fr, L, corner) => {
+  // corner(k, n): the bay with the glass corner entrance; the bay nearest side (if given) has two pairs of doors in its storefront
+  const store = (fr, L, corner, side = -99) => {
     // ground storefronts between brick piers, awnings
     const n = Math.max(1, Math.round(L / 6)), b = L / n, holes = [], up = [];
-    let w0 = 0, w1 = L;
+    let w0 = 0, w1 = L, foot = [[-0.05, L + 0.05]];                 // foot: where the stone base runs (not across a door)
+    const cut = (u, w) => { foot = foot.flatMap(([a, b]) => (u - w / 2 > a && u + w / 2 < b ? [[a, u - w / 2], [u + w / 2, b]] : [[a, b]])); };
     for (let k = 0; k < n; k++) {
       const u = b * (k + 0.5);
       if (corner(k, n)) {
@@ -248,14 +260,19 @@ function bookstore(F, P) {
         if (k === 0) w0 = b; else w1 = L - b;
         const g0 = k === 0 ? 0.7 : u - b / 2, g1 = k === 0 ? b : L - 0.7, gw = g1 - g0;
         F.fbox(BR, fr, k === 0 ? 0 : L - 0.7, k === 0 ? 0.7 : L, 0, E, 0, 0.5);
-        F.fq(F.GL, fr, g0, g1, 0.2, 10.2, 0.4);
-        for (let i = 0; i <= 4; i++) F.fbox(DK, fr, g0 + i * gw / 4 - 0.05, g0 + i * gw / 4 + 0.05, 0.2, 10.2, 0.3, 0.4);
+        F.fq(F.GL, fr, g0, g1, 0, 10.2, 0.4);
+        for (let i = 0; i <= 4; i++) F.fbox(DK, fr, g0 + i * gw / 4 - 0.05, g0 + i * gw / 4 + 0.05, i === 2 ? 2.8 : 0, 10.2, 0.3, 0.4);
+        F.door(fr, (g0 + g1) / 2, 0.38, { w: gw / 2 - 0.1, h: 2.75, leaf: 2.3, pull: 'bar', frameP: DK, leafP: DK });
+        cut((g0 + g1) / 2, gw / 2);
         for (const y of [2.8, 5.2, 7.7]) F.fbox(DK, fr, g0, g1, y - 0.05, y + 0.05, 0.3, 0.4);
         F.fbox(LS, fr, g0, g1, 10.2, E, -0.05, 0.5);
         F.fbox(NV, fr, g0, g1, 3.9, 4.25, -1.6, 0.4);
         continue;
       }
-      F.win(holes, fr, u, 0.35, 4.2, b - 1.1, { trim: LS, frameP: DK, sill: false, sashOpt: { cols: 4, rows: 2, meet: false } });
+      if (Math.abs(u - side) < b / 2) {
+        holes.push({ u, w: b - 1.1, y0: 0, y1: 4.2, noGlass: true });
+        F.door(fr, u, 0.2, { w: b - 1.1, h: 4.2, leaf: 2.3, pull: 'bar', frameP: DK, leafP: DK }); cut(u, b - 1.1);
+      } else F.win(holes, fr, u, 0.35, 4.2, b - 1.1, { trim: LS, frameP: DK, sill: false, sashOpt: { cols: 4, rows: 2, meet: false } });
       F.quad(OR, fr.P(u - b / 2 + 0.6, 4.55, 0), fr.P(u + b / 2 - 0.6, 4.55, 0), fr.P(u + b / 2 - 0.6, 3.95, -1.3), fr.P(u - b / 2 + 0.6, 3.95, -1.3), [fr.n[0], 2, fr.n[2]]);
       F.fq(OR, fr, u - b / 2 + 0.6, u + b / 2 - 0.6, 3.7, 3.95, -1.3);
       for (const s of [-1, 1]) F.win(up, fr, u + s * b / 4.6, 5.7, 9.8, b / 2 - 1.2, { trim: LS, frameP: DK, sashOpt: { cols: 2, rows: 3 } });
@@ -267,16 +284,16 @@ function bookstore(F, P) {
     const lc = (w0 + w1) / 2;
     F.fbox(NV, fr, lc - 6.2, lc + 6.2, 10.15, 10.85, -0.05, 0.02);
     F.letters(P('stone', '#f3efe6'), fr, 'ILLINI UNION BOOKSTORE', lc, 10.27, 0.46, 0.43, -0.07, 0.15);
+    for (const [a, b] of foot) F.fbox(LS, fr, a, b, 0, 0.35, -0.08, 0.02);
   };
   F.ringWalls(ring, (fr, i, a, b) => {
     const L = fr.L, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
-    if (mx > 18) store(fr, L, (k, n) => uAt(fr, 18.3, 23.9) < L / 2 ? k === 0 : k === n - 1);
+    if (mx > 18) store(fr, L, (k, n) => uAt(fr, 18.3, 23.9) < L / 2 ? k === 0 : k === n - 1, uAt(fr, 18.3, 2.8));
     else if (mz > 23.5) store(fr, L, (k, n) => uAt(fr, 18.3, 23.9) < L / 2 ? k === 0 : k === n - 1);
     else {
       F.punch(BR, fr, 0, L, 0, E, { bay: 6, margin: 1, rows: mx < -17 ? [] : [{ y0: 6.0, y1: 9.6, w: 1.6, o: { trim: LS, frameP: DK, sashOpt: { cols: 2, rows: 3 } } }] });
-      F.fbox(LS, fr, -0.2, L + 0.2, E - 0.7, E, -0.3, 0.02);
+      F.fbox(LS, fr, -0.2, L + 0.2, E - 0.7, E, -0.3, 0.02); F.fbox(LS, fr, -0.05, L + 0.05, 0, 0.35, -0.08, 0.02);
     }
-    F.fbox(LS, fr, -0.05, L + 0.05, 0, 0.35, -0.08, 0.02);
   });
   F.flatRoof(ring, E, E + 0.9, { roofP: MEM, copeP: LS, wallP: BR });
   F.rtu(RT, 4, -10, 7, 5, E, 1.9); F.rtu(RT, -4, 8, 4, 4, E, 1.4); F.rtu(RT, 10, 10, 3, 6, E, 1.2);

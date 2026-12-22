@@ -14,6 +14,7 @@
 // only, not photographed).
 // Everything is built in a local frame aligned to the building (rotated 0.75 deg), origin at the plan centre.
 
+import { GROUND } from '../layers.js';
 import { fogify } from '../env.js';
 
 const C = [-88.0, -838.5], ROT = 0.0130;   // local (x east, z south) -> world: rotate by ROT about y, then translate
@@ -316,7 +317,8 @@ export function build(kit) {
     }
     // inside the portal: floor, soffit, the side walls' inner faces, the lobby's glass wall at the back, and the two
     // glass vestibules behind the doors (inner doors open, as in the interior)
-    quad('stone', [PX0, 0.03, PZ0], [PX0, 0.03, PZ1], [gx, 0.03, PZ1], [gx, 0.03, PZ0]);
+    const YF = GROUND.over, YV = GROUND.on(YF);
+    quad('stone', [PX0, YF, PZ0], [PX0, YF, PZ1], [gx, YF, PZ1], [gx, YF, PZ0]);
     quad('grey', [PX0, TOP, PZ0], [gx, TOP, PZ0], [gx, TOP, PZ1], [PX0, TOP, PZ1]);
     quad('grey', [PX0, 0, PZ0 + 0.3], [gx, 0, PZ0 + 0.3], [gx, TOP, PZ0 + 0.3], [PX0, TOP, PZ0 + 0.3]);
     quad('grey', [gx, 0, PZ1 - 0.3], [PX0, 0, PZ1 - 0.3], [PX0, TOP, PZ1 - 0.3], [gx, TOP, PZ1 - 0.3]);
@@ -335,7 +337,7 @@ export function build(kit) {
       }
       G.grey.push(kit.box(gx - VX + 0.1, 0.12, z1 - z0 + 0.1, (VX + gx) / 2, DH + 0.28, (z0 + z1) / 2));   // vestibule roof
       G.grey.push(kit.box(0.1, 0.1, z1 - z0, VX, DH, (z0 + z1) / 2));                                     // inner door head
-      quad('stone', [VX, 0.035, z0], [VX, 0.035, z1], [gx, 0.035, z1], [gx, 0.035, z0]);
+      quad('stone', [VX, YV, z0], [VX, YV, z1], [gx, YV, z1], [gx, YV, z0]);
       cbox(VX - 0.05, z0, VX + 0.05, z0 + 0.25, 3.0); cbox(VX - 0.05, z1 - 0.25, VX + 0.05, z1, 3.0);
     }
     // the portal's own footprint (a small separate OSM ring) is made a U, so its floor is walkable; the glass and the
@@ -361,7 +363,9 @@ export function build(kit) {
     // the two sculptures in front: tall stainless slabs with wavy edges on black plinths, coloured glass ovals set
     // through them (orange from the lawn, blue and teal from inside: the photos)
     const zm = (PZ0 + PZ1) / 2, ax = PX1 + 2.0;
-    quad('stone', [PX1, 0.04, PZ0 - 0.6], [PX1, 0.04, PZ1 + 0.6], [PX1 + 6.5, 0.04, PZ1 + 0.6], [PX1 + 6.5, 0.04, PZ0 - 0.6]);   // paved apron
+    // the paved apron, from the glass out over the map's walks (no lawn at the open doors): 3 m cells, so it follows the drawn relief
+    const ap = (x0, x1, z0, z1) => { for (let k = 0; k < 5; k++) { const a = z0 + (z1 - z0) * k / 5, c = z0 + (z1 - z0) * (k + 1) / 5; quad('stone', [x0, YF, a], [x0, YF, c], [x1, YF, c], [x1, YF, a]); } };
+    ap(gx, PX1, PZ0 + 0.3, PZ1 - 0.3); ap(PX1, PX1 + 3.25, PZ0 - 0.6, PZ1 + 0.6); ap(PX1 + 3.25, PX1 + 6.5, PZ0 - 0.6, PZ1 + 0.6);
     [[-0.95, 0.0, 5.0], [0.95, 1.7, 5.4]].forEach(([dz, ph, H], k) => {
       const sh = new T.Shape(), n = 24, side = [];
       const hw = t => 0.36 + 0.17 * Math.cos(2 * Math.PI * (t * 2.15 + ph * 0.1)) + (t > 0.86 ? (t - 0.86) * 2.2 : 0);

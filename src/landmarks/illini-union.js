@@ -72,7 +72,7 @@ export function build(kit) {
   const cbox = (u0, u1, v0, v1, h) => { const [cx, cz] = toW((u0 + u1) / 2, (v0 + v1) / 2); kit.collideBox(cx, cz, u1 - u0, v1 - v0, -TH, h); };
 
   // colours of the trim mesh
-  const TRIM = '#ebe5d8', STONE = '#cdc6b6', DOOR = '#dcdfdc', BLACK = '#1f2221', MAROON = '#6b2a33', LOUV = '#a3a39b';
+  const TRIM = '#ebe5d8', STONE = '#cdc6b6', DOOR = '#dcdfdc', BLACK = '#1f2221', BRASS = '#a58a52', MAROON = '#6b2a33', LOUV = '#a3a39b';
   const ORANGE = '#e8742a', CANVAS = '#f3f1ea', CHAIR = '#2b4fa8', BRICKP = '#86493a', PAVE = '#c4bdb0', INLAY = '#3f4247';
   let tcol = new THREE.Color(TRIM);
   const withCol = (hex, fn) => { const o = tcol; tcol = new THREE.Color(hex); fn(); tcol = o; };
@@ -167,6 +167,7 @@ export function build(kit) {
       for (const f of [1 / 3, 2 / 3]) { const y = g0 + (g1 - g0) * f; frect(T, F, a + 0.14, b - 0.14, y - 0.025, y + 0.025, dB + 0.03); }
       frect(T, F, a + w.w * 0.27 - 0.025, a + w.w * 0.27 + 0.025, g0, g1, dB + 0.03);
       frect(T, F, b - w.w * 0.27 - 0.025, b - w.w * 0.27 + 0.025, g0, g1, dB + 0.03);
+      withCol(BRASS, () => { for (const s of [-1, 1]) fbox(T, F, w.c + s * 0.05 - 0.016, w.c + s * 0.05 + 0.016, ws + 0.88, ws + 1.28, dB + 0.05, dB + 0.09, 'flrtb'); });   // a pull on each leaf
       if (tr < hd) {
         frect(G, F, a + 0.12, b - 0.12, tr + 0.05, hd - 0.08, dB + 0.02);
         for (let k = 1; k < 4; k++) { const s = a + w.w * k / 4; frect(T, F, s - 0.025, s + 0.025, tr, hd, dB + 0.03); }
@@ -217,7 +218,16 @@ export function build(kit) {
       const all = cs.map((c, i) => ({ c, ...row, ...(opt.win ? opt.win(ri, i, cs.length) : null) }));
       const wins = all.filter(w => !w.none && !w.oc);
       const rowTop = Math.max(row.head + (row.arch ? row.w / 2 : 0), ...wins.map(w => w.head + (w.arch ? w.w / 2 : 0)));
-      if (row.sill > y + 1e-3) fbox(B, F, s0, s1, y, row.sill, -t, 0, 'ft');
+      if (row.sill > y + 1e-3) {   // the wall under the windows, open where a door goes down to its step
+        let p = s0;
+        for (const w of wins) if ((w.ws ?? row.sill) < row.sill - 1e-3) {
+          const a = w.c - w.w / 2, b = w.c + w.w / 2;
+          fbox(B, F, p, a, y, row.sill, -t, 0, p === s0 ? 'ftr' : 'ftlr');
+          if (w.ws > y + 1e-3) fbox(B, F, a, b, y, w.ws, -t, 0, 'ft');
+          p = b;
+        }
+        fbox(B, F, p, s1, y, row.sill, -t, 0, p === s0 ? 'ft' : 'ftl');
+      }
       let e = s0;
       for (const w of wins) {
         const a = w.c - w.w / 2;

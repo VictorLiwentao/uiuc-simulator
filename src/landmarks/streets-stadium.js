@@ -952,7 +952,8 @@ export function* build(kit) {
       const [F, L] = RF4.E;   // u runs north from the south-east corner
       const ue = L - 14;
       H.slab(H.GL, '#2a3c48', F, ue - 6, ue + 6, 0, 11.5, -1.2, 0);
-      for (let u = ue - 6; u <= ue + 6.01; u += 1.5) H.fbx(H.MT, '#c8ccce', F, u - 0.05, u + 0.05, 0, 11.5, -1.3, -1.15);
+      for (let u = ue - 6; u <= ue + 6.01; u += 1.5) H.fbx(H.MT, '#c8ccce', F, u - 0.05, u + 0.05, u === ue ? 3.4 : 0, 11.5, -1.3, -1.15);
+      H.door(F, ue, -1.215, { w: 2.9, h: 3.35, y0: 0.05, frame: '#c8ccce', door: '#9aa1a4', pullC: '#3c4246', pull: 'bar', glass: '#2a3c48' });
       for (const y of [3.4, 7.2, 11.4]) H.fbx(H.MT, '#c8ccce', F, ue - 6, ue + 6, y, y + 0.12, -1.3, -1.15);
       H.slab(H.MT, '#eeeeea', F, ue - 7.5, ue + 7.5, 3.9, 4.3, -5.0, 0);
       for (const u of [ue - 7, ue + 7]) H.fcyl(H.MT, '#d6d8d8', F, u, -4.6, 0.12, 0, 3.9, 8);
