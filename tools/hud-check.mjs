@@ -175,6 +175,7 @@ const CLEAR = () => {
   F.ui.splashQ.length = 0; F.ui.splash.classList.remove('on'); F.ui.splashUntil = 0; g.progress.after = null; g.progress.endMoment();
   h.$('#toasts').innerHTML = ''; if (h.banners) h.banners.length = 0; h.bannerTimer = h.bannerGap = 0; h.$('#banner').classList.remove('show'); h.$('#banner').style.opacity = 0;
   if (g.social.text.isOpen) g.social.text.close(false); g.social.text.lines.length = 0; g.social.text.render(true); g.gadgets.ui.pop.classList.remove('go');
+  g.social.resCur = null; g.social.$('#soc-res').classList.remove('on');   // (the results of a campus event that was on, by the clock on the wall, when the page loaded)
   g.social.closeCard(); g.social.othersCount = () => 0; g.social.$('#soc-feed').innerHTML = ''; g.travel.hideTip(); g.streak.cancel(); g.streak.ui.hide();
   if (g.gadgets.air.mode) g.gadgets.air.toGround(); if (g.gadgets.suit.on) g.gadgets.setSuit(false);
   document.querySelectorAll('.fun-card').forEach(e => e.remove()); g.state = 'play';
