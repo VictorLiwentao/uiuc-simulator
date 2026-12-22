@@ -90,6 +90,14 @@ export class Cells {
     if (c >= 0) for (let i = this.from[c]; i < this.from[c + 1]; i++) out.push(this.ids[i]);
     return out;
   }
+  // does test(number) hold for one near a box? (it may be asked twice about the same one)
+  some(x0, z0, x1, z1, test) {
+    const s = this.s, { ids, from } = this;
+    for (let gx = Math.max(0, Math.floor(x0 / s) - this.x), e = Math.min(this.nx - 1, Math.floor(x1 / s) - this.x); gx <= e; gx++) for (let gz = Math.max(0, Math.floor(z0 / s) - this.z), f = Math.min(this.nz - 1, Math.floor(z1 / s) - this.z); gz <= f; gz++) {
+      const c = gx * this.nz + gz; for (let i = from[c]; i < from[c + 1]; i++) if (test(ids[i])) return true;
+    }
+    return false;
+  }
   around(b) {
     const s = this.s, out = this.out, t = ++this.turn; out.length = 0;
     for (let gx = Math.max(0, Math.floor(b[0] / s) - this.x), e = Math.min(this.nx - 1, Math.floor(b[2] / s) - this.x); gx <= e; gx++) for (let gz = Math.max(0, Math.floor(b[1] / s) - this.z), f = Math.min(this.nz - 1, Math.floor(b[3] / s) - this.z); gz <= f; gz++) {
@@ -220,8 +228,8 @@ export function trimKerbs(world) {
     const ri = C[i], side = C[i + 1], s0 = C[i + 2] / 10, s1 = C[i + 3] / 10, park = C[i + 4], L = of(ri), n = Math.max(1, Math.round((s1 - s0) / 0.5)), st = [];
     // is a point this far out at s on somebody else's asphalt (this road's own only where it comes round again); in another lane
     const at = (s, o) => { let k = 0; while (k < L.p.length - 2 && L.cum[k + 1] < s) k++; const d = L.cum[k + 1] - L.cum[k] || 1, tx = (L.p[k + 1][0] - L.p[k][0]) / d, tz = (L.p[k + 1][1] - L.p[k][1]) / d, u = s - L.cum[k]; return [L.p[k][0] + tx * u - tz * side * o, L.p[k][1] + tz * u + tx * side * o]; };
-    const other = ([x, z], s, r, top) => streets.around([x - 0.5, z - 0.5, x + 0.5, z + 0.5]).some(j => { const q = S[j]; return q.cls <= top && (q.ri !== ri || s < q.s0 - 3 * L.hw - 6 || s > q.s1 + 3 * L.hw + 6) && inside(q.E, x, z, r); });
-    const lane = ([x, z], r) => lanes.around([x - 0.5, z - 0.5, x + 0.5, z + 0.5]).some(j => N[j].i !== i && inside(N[j].E, x, z, r));
+    const other = ([x, z], s, r, top) => streets.some(x - 0.5, z - 0.5, x + 0.5, z + 0.5, j => { const q = S[j]; return q.cls <= top && (q.ri !== ri || s < q.s0 - 3 * L.hw - 6 || s > q.s1 + 3 * L.hw + 6) && inside(q.E, x, z, r); });
+    const lane = ([x, z], r) => lanes.some(x - 0.5, z - 0.5, x + 0.5, z + 0.5, j => N[j].i !== i && inside(N[j].E, x, z, r));
     for (let k = 0; k < n; k++) {
       const s = s0 + (s1 - s0) * (k + 0.5) / n, far = at(s, L.hw + LANE + KERB), mid = at(s, L.hw + LANE / 2);
       let v = park ? 2 : 1;

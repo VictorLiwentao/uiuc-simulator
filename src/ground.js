@@ -188,7 +188,14 @@ export function fixKerbParking(world) {
   dropMeters(world, trimKerbs(world));
   // two hydrants a step apart (one mapped twice) are one hydrant
   const H = S.hydrants || [], keep = [];
-  for (let i = 0; i < H.length; i += 3) { let near = false; for (let j = 0; j < keep.length; j += 3) if (Math.hypot(keep[j] - H[i], keep[j + 1] - H[i + 1]) < 120) { near = true; break; } if (!near) keep.push(H[i], H[i + 1], H[i + 2]); }
+  const by = new Map(), cell = (v) => Math.floor(v / 120);   // (those kept, by 12 m cell)
+  for (let i = 0; i < H.length; i += 3) {
+    const cx = cell(H[i]), cz = cell(H[i + 1]); let near = false;
+    for (let u = cx - 1; u <= cx + 1 && !near; u++) for (let v = cz - 1; v <= cz + 1 && !near; v++) near = (by.get(u * 65536 + v) || []).some(j => Math.hypot(keep[j] - H[i], keep[j + 1] - H[i + 1]) < 120);
+    if (near) continue;
+    const k = cx * 65536 + cz, a = by.get(k); if (a) a.push(keep.length); else by.set(k, [keep.length]);
+    keep.push(H[i], H[i + 1], H[i + 2]);
+  }
   S.hydrants = keep;
 }
 // Meters stood 2.85 m out from the road edge along the parking lanes: drop the ones by a stretch that lost its lane
@@ -201,8 +208,9 @@ function dropMeters(world, dropped) {
     for (const [x, z] of p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     return { p, hw: r[1] / 20, side, s0: s0 / 10, s1: s1 / 10, bb: [x0 - 8, z0 - 8, x1 + 8, z1 + 8] };
   });
-  const byRun = (x, z) => runs.some(R => {
-    if (x < R.bb[0] || x > R.bb[2] || z < R.bb[1] || z > R.bb[3]) return false;
+  const near = new Cells(runs.map(({ bb: [x0, z0, x1, z1] }) => [x0, z0, x1, z0, x1, z1, x0, z1]), 32);
+  const byRun = (x, z) => near.at(x, z).some(i => {
+    const R = runs[i]; if (x < R.bb[0] || x > R.bb[2] || z < R.bb[1] || z > R.bb[3]) return false;
     let cum = 0;
     for (let k = 0; k + 1 < R.p.length; k++) {
       const [ax, az] = R.p[k], [bx, bz] = R.p[k + 1], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1e-6;
@@ -1090,7 +1098,11 @@ export function walkTiles(world) {
   const W = world._walks = cutWalks(lines, blocks, stops, footprints(world));
   // a street corner with a landing to each side is concrete out to the kerb between them (it left a scrap of lawn there)
   const by = new Map(), near = (x, z) => { const o = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const l of by.get(`${Math.floor(x / 4) + i},${Math.floor(z / 4) + j}`) || []) if (Math.hypot(l[0][0] - x, l[0][1] - z) < 3.5) o.push(l); return o; };
-  const fills = [], fill = (P, s) => { const b = box(P); for (const q of onto(P, fills.filter(f => f.b[0] < b[2] && f.b[2] > b[0] && f.b[1] < b[3] && f.b[3] > b[1]).map(f => f.P), true)) { fills.push({ P: q, b: box(q) }); aprons.push({ s, P: q }); } };
+  // (fills by 8 m cell: there are thousands, and each new one is cut to those under it, in the order they were laid)
+  const fills = [], filed = new Map(), FC = 8;
+  const over = (b, f) => { for (let i = Math.floor(b[0] / FC); i <= Math.floor(b[2] / FC); i++) for (let j = Math.floor(b[1] / FC); j <= Math.floor(b[3] / FC); j++) f(i * 65536 + j); };
+  const beneath = (b) => { const at = new Set(); over(b, k => { for (const i of filed.get(k) || []) at.add(i); }); return [...at].sort((i, j) => i - j).map(i => fills[i]).filter(f => f.b[0] < b[2] && f.b[2] > b[0] && f.b[1] < b[3] && f.b[3] > b[1]).map(f => f.P); };
+  const fill = (P, s) => { for (const q of onto(P, beneath(box(P)), true)) { const b = box(q), n = fills.push({ P: q, b }) - 1; over(b, k => { const a = filed.get(k); if (a) a.push(n); else filed.set(k, [n]); }); aprons.push({ s, P: q }); } };
   // a pocket of lawn under 2.2 m wide between the side of a landing (or the end of a shop pavement) and the next paving
   // is paved too: from (x, z) d metres along (tx, tz) and `on` further (to a slanting kerb), out along (nx, nz)
   const pocket = (x, z, tx, tz, d, nx, nz, on) => {
