@@ -1064,13 +1064,13 @@ export function* build(kit) {
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; varying float vH; varying float vA;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vH = uv.y; vA = atan(position.z, position.x);
-          float wob = sin(uTime * 7.0 + position.y * 3.1 + vA * 2.0) * 0.025 * uv.y + sin(uTime * 3.3 + position.y * 1.7) * 0.02 * uv.y;
+          float wob = sin(uTime * 7.0 + position.y * 3.1 + vA * 2.0) * 0.025 * min(uv.y, 1.0) + sin(uTime * 3.3 + position.y * 1.7) * 0.02 * min(uv.y, 1.0);
           transformed.xz += normalize(position.xz + 1e-4) * wob;
           transformed.y *= 1.0 + 0.035 * sin(uTime * 2.1 + position.x * 9.0);`);
       shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime; varying float vH; varying float vA;')
         .replace('#include <alphamap_fragment>', `#include <alphamap_fragment>
           float streak = 0.6 + 0.4 * sin(vA * 9.0 + vH * 3.0) * sin(vH * 26.0 - uTime * 11.0 + vA * 4.0);
-          diffuseColor.a *= clamp(streak * (1.0 - smoothstep(0.82, 1.0, vH) * 0.55), 0.15, 1.0);`);
+          diffuseColor.a *= vH > 1.5 ? sin(clamp(vH - 2.0, 0.0, 1.0) * 3.1416) * (0.3 + 0.1 * sin(vA * 7.0 + uTime * 1.7) * sin(vA * 5.0 - uTime * 2.3)) : clamp(streak * (1.0 - smoothstep(0.82, 1.0, vH) * 0.55), 0.15, 1.0);`);
     });
     const jets = [];
     const jet = (x, z, h, r0, r1, rt) => {
@@ -1080,7 +1080,11 @@ export function* build(kit) {
     jet(0, 0, 5.3, 0.22, 0.2, 0.32);
     for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; jet(Math.cos(a) * 1.7, Math.sin(a) * 1.7, 2.9 + (i % 2) * 0.5, 0.07, 0.1, 0.16); }
     // foam where the plumes fall back
-    for (const [r, w] of [[0.6, 0.55], [2.0, 0.45]]) jets.push(annulus(Math.max(0.05, r - w), r + w, 0.31, 0.34, 32));
+    for (const [r, w] of [[0.6, 0.55], [2.0, 0.6]]) {   // (uv.y: 2 to 3 across the ring, for its soft edges)
+      const g = new THREE.RingGeometry(r - w, r + w, 32, 2).rotateX(-Math.PI / 2).translate(0, 0.36, 0), p = g.attributes.position, uv = g.attributes.uv;
+      for (let i = 0; i < p.count; i++) uv.setXY(i, 0, 2 + (Math.hypot(p.getX(i), p.getZ(i)) - r + w) / (2 * w));
+      jets.push(g);
+    }
     const jg = mergeG(jets.map(g => (g.index ? g.toNonIndexed() : g)));
     const jmesh = new THREE.Mesh(jg.translate(FT.x, 0, FT.z), jm);
     jmesh.name = 'fountain:jets'; jmesh.renderOrder = 2; object.add(jmesh);

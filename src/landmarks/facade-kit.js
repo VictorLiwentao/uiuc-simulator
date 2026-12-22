@@ -174,10 +174,10 @@ export function makeFacadeKit(kit) {
 
   // glass doors drawn flush on a wall that has no opening there: a casing, and the door set as flat panes in the windows'
   // layers (layers.js FACE). u: the middle, from y0, h tall, w wide; o.frame, o.leaf: paints
-  F.flushDoor = (fr, u, y0, w, h, o = {}) => {
-    const fp = o.frame || P('stone', '#2c3033');
+  F.flushDoor = (fr, u, y0, w, h, { leaf, ...o } = {}) => {   // (leaf: the leaves' paint, or a number: how tall they are)
+    const fp = o.frame || P('stone', '#2c3033'), tall = typeof leaf === 'number';
     F.fq(fp, fr, u - w / 2 - 0.1, u + w / 2 + 0.1, y0, y0 + h + 0.1, FACE.frame);
-    F.door(fr, u, FACE.glass, { w, h, y0, leaf: 2.2, pull: 'bar', flat: 0.4, ...o, frameP: fp, leafP: o.leaf || fp });
+    F.door(fr, u, FACE.glass, { w, h, y0, leaf: tall ? leaf : 2.2, pull: 'bar', flat: 0.4, ...o, frameP: fp, leafP: tall ? fp : leaf || fp });
   };
 
   // the parts of 0..L that a band y0..y1 runs along when a door { u, w, y0, y1 } on that wall is left free (o: how far it runs past the ends)
