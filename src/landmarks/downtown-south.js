@@ -173,8 +173,8 @@ function virginia(fab, kit) {
       const a0 = i / n * Math.PI, a1 = (i + 1) / n * Math.PI, xa = (x0 + x1) / 2 - Math.cos(a0) * (x1 - x0) / 2, xb = (x0 + x1) / 2 - Math.cos(a1) * (x1 - x0) / 2;
       const ya = 15.4 + Math.sin(a0) * 2.2, yb = 15.4 + Math.sin(a1) * 2.2;
       F.quad(C.roof, [xa, ya, z0], [xb, yb, z0], [xb, yb, z1], [xa, ya, z1], [0, 1, 0]);
+      for (const [z, s] of [[z0 + 0.02, -1], [z1 - 0.02, 1]]) F.quad(TAN, [xa, 15.4, z], [xb, 15.4, z], [xb, yb, z], [xa, ya, z], [0, 0, s]);   // its two round ends
     }
-    F.quad(TAN, [x0, 15.4, z1], [x1, 15.4, z1], [(x0 + x1) / 2, 17.6, z1], [(x0 + x1) / 2, 17.6, z1], [0, 0, 1]);
   }
   F.chimney(TAN, TC2, -1543.6, -1049.8, 2.4, 2.4, 0, 22.5);
   // street block volume: wings to 7.6, the pavilion to 11
@@ -282,7 +282,8 @@ function virginia(fab, kit) {
   }
   // collision: the street block, pavilion and auditorium separately
   kit.uncollideFootprint('w275860063');
-  kit.collidePoly(rect(xW, xE, zF, zB), 8.6); kit.collidePoly(rect(-1569.1, -1554.4, zF - 0.1, zB), 11.9);   // the door bank: keep the game's door point reachable kit.collidePoly(aud, 17.8);
+  kit.collidePoly(rect(xW, xE, zF, zB), 8.6); kit.collidePoly(rect(-1569.1, -1554.4, zF - 0.1, zB), 11.9);   // the door bank: keep the game's door point reachable
+  kit.collidePoly(aud, 17.8);
   kit.collideBox(-1543.6, -1049.8, 2.6, 2.6, 0, 22.5);
   return null;
 }
@@ -474,12 +475,12 @@ function cityBuilding(fab, kit, env) {
   const H = 14.1;
   // wings (the whole footprint): vertical strips of paired windows between brick piers
   F.ringWalls(rec.r, (fr, i, a, b) => {
-    const L = fr.L, gh = 4.4, holes = [];
+    const L = fr.L, gh = 4.4, holes = [], ua = fr.n[2] > 0.9 ? 11.5 : 0, ub = fr.n[0] < -0.9 ? L - 11.5 : L;   // not where the corner tower stands: its walls are its own
     const cl = fab.classify(rec, a, b, fr);
     if (cl.kind === 'party') { F.wall(BUF, fr, 0, L, 0, H, []); return; }
     const n = Math.max(1, Math.round((L - 1) / 3.0)), bw = (L - 1) / n;
     for (let k = 0; k < n; k++) {
-      const u = 0.5 + bw * (k + 0.5);
+      const u = 0.5 + bw * (k + 0.5); if (u - bw / 2 < ua - 0.6 || u + bw / 2 > ub + 0.6) continue;
       for (let f = 0; f < 3; f++) {
         const y0 = f === 0 ? 1.1 : gh + (f - 1) * 3.6 + 0.8, y1 = f === 0 ? 3.5 : y0 + 2.3;
         holes.push({ u, w: Math.min(1.7, bw * 0.6), y0, y1, D: 0.25, rev: LIM });
@@ -488,8 +489,8 @@ function cityBuilding(fab, kit, env) {
       }
       fab.fb(BUF, fr, u + bw / 2 - 0.25, u + bw / 2 + 0.25, 0, H - 0.6, -0.15, 0);
     }
-    F.wall(BUF, fr, 0, L, 0, H, holes, 0.25);
-    fab.fb(LIM, fr, 0, L, 0, 0.9, -0.08, 0); fab.fb(LIM, fr, 0, L, H - 0.9, H - 0.6, -0.12, 0); fab.fb(LIM, fr, -0.05, L + 0.05, H - 0.15, H, -0.1, 0.3);
+    F.wall(BUF, fr, ua, ub, 0, H, holes, 0.25);
+    fab.fb(LIM, fr, ua, ub, 0, 0.9, -0.08, 0); fab.fb(LIM, fr, ua, ub, H - 0.9, H - 0.6, -0.12, 0); fab.fb(LIM, fr, ua ? ua : -0.05, ub < L ? ub : L + 0.05, H - 0.15, H, -0.1, 0.3);
   });
   F.flatRoof(rec.r, H - 0.7, H, { roofP: C.roof, copeP: LIM, wallP: BUF, t: 0.3 });
   // tower on the Neil / University corner
@@ -507,12 +508,13 @@ function cityBuilding(fab, kit, env) {
         }
         if (fr.n[0] < -0.9) {   // Neil front: stone door surround, balcony slab, CITY BUILDING
           holes.push({ u: L / 2, w: 2.0, y0: 0.05, y1: 3.0, D: 0.45, rev: LIM, noGlass: true });
-          F.fq(P('stone', '#2e2a24'), fr, L / 2 - 1.0, L / 2 + 1.0, 0.05, 3.0, 0.44); F.fq(GLp(F), fr, L / 2 - 0.85, L / 2 + 0.85, 0.3, 2.85, 0.43);
-          fab.fb(LIM, fr, L / 2 - 1.8, L / 2 + 1.8, 0, 4.2, -0.35, 0);
+          F.door(fr, L / 2, 0.44, { w: 2.0, h: 2.95, y0: 0.05, frameP: P('stone', '#2e2a24'), pull: 'bar' });
+          for (const s of [-1, 1]) fab.fb(LIM, fr, L / 2 + s * 1.4 - 0.4, L / 2 + s * 1.4 + 0.4, 0, 3.0, -0.35, 0);
+          fab.fb(LIM, fr, L / 2 - 1.8, L / 2 + 1.8, 3.0, 4.2, -0.35, 0);
           fab.fb(LIM, fr, L / 2 - 1.6, L / 2 + 1.6, 4.2, 4.45, -0.9, 0);
           F.letters(P('stone', '#5f574a'), fr, 'CITY BUILDING', L / 2, 3.35, 0.38, 0.27, -0.37, 0.14);
         } else for (const u of [L * 0.28, L * 0.5, L * 0.72]) { holes.push({ u, w: 1.3, y0: 1.1, y1: 3.4, D: 0.3, rev: LIM }); }
-        fab.fb(LIM, fr, -0.1, L + 0.1, 0, 0.9, -0.1, 0);
+        for (const [a, b] of F.beside(L, fr.n[0] < -0.9 && { u: L / 2, w: 2.0, y0: 0, y1: 3 }, 0, 0.9, 0.1)) fab.fb(LIM, fr, a, b, 0, 0.9, -0.1, 0);
       } else for (const u of [L * 0.35, L * 0.65]) { holes.push({ u, w: 0.9, y0: y0 + 0.6, y1: y1 - 0.5, D: 0.25, rev: LIM }); F.sash(FRM, fr, { u, w: 0.9, y0: y0 + 0.6, y1: y1 - 0.5 }, 0.25, { cols: 1, rows: 2 }); }
       // stepping corner piers
       F.wall(BUF, fr, 0, L, y0, y1, holes, 0.3);
@@ -751,7 +753,9 @@ function emmanuel(fab, kit, env) {
     if (u1 - u0 > 6) for (let u = u0 + 2; u < u1 - 1.5; u += 3.2) { holes.push({ u, w: 0.8, y0: 1.6, y1: 4.0, arch: true, D: 0.25, rev: LS }); F.sash(P('stone', '#5b4a3a'), fr, { u, w: 0.8, y0: 1.6, y1: 4.0, arch: true }, 0.25, { cols: 1, rows: 3, meet: false }); }
     F.wall(RB, fr, u0, u1, 0, 6.2, holes, 0.25);
     fab.fb(LS, fr, u0 - 0.05, u1 + 0.05, 0, 0.5, -0.06, 0);
-    F.quad(SL, fr.P(u0 - 0.3, 6.2, -0.4), fr.P(u1 + 0.3, 6.2, -0.4), fr.P(u1 + 0.3, 7.4, 1.2), fr.P(u0 - 0.3, 7.4, 1.2), [fr.n[0], 1, fr.n[2]]);
+    F.sheet(SL, fr.P(u0 - 0.3, 6.2, -0.4), fr.P(u1 + 0.3, 6.2, -0.4), fr.P(u1 + 0.3, 7.4, 1.2), fr.P(u0 - 0.3, 7.4, 1.2), [fr.n[0], 1, fr.n[2]]);
+    for (const [u, s] of [[u0, -1], [u1, 1]]) F.tri(RB, fr.P(u, 6.2, 0), fr.P(u, 6.2, 1.15), fr.P(u, 7.36, 1.15), [fr.d[0] * s, 0, fr.d[2] * s]);   // the shed roof's ends
+    F.hq(LS, fr, u0 - 0.3, u1 + 0.3, 6.19, -0.4, 0.02, -1);
     for (const q of [u0 + 0.3, u1 - 0.3]) for (let y = 0.6; y < 6; y += 1.1) fab.fb(LS, fr, q - 0.35, q + 0.35, y, y + 0.5, -0.04, 0);
   });
   F.flatPoly(C.roof, F.wind(kit.offset(rec.r, -1.1)), 7.3);
@@ -760,7 +764,7 @@ function emmanuel(fab, kit, env) {
   const wh = [{ u: L / 2, w: 4.4, y0: 5.6, y1: 10.6, arch: true, D: 0.4, rev: LS }, { u: L / 2, w: 2.0, y0: 0.05, y1: 2.6, arch: true, D: 0.5, rev: LS, noGlass: true }];
   F.wall(RB, g, 0, L, 0, ridge, wh, 0.4, 0, [[0, 0], [L, 0], [L, eave], [L / 2, ridge], [0, eave]]);
   F.sash(LS, g, wh[0], 0.4, { cols: 3, rows: 4, t: 0.14, bar: 0.1, meet: false });
-  F.fq(RED, g, L / 2 - 1.0, L / 2 + 1.0, 0.05, 3.6, 0.49);
+  F.fq(RED, g, L / 2 - 1.0, L / 2 + 1.0, 0.05, 3.6, 0.49); F.door(g, L / 2, 0.47, { w: 2.0, h: 2.6, y0: 0.05, leaf: 2.45, wood: true, frameP: RED, pullP: P('stone', '#2a2a2a') });
   F.archBand(LS, g, L / 2, 10.6, 2.2, 2.65, 0.1, 10); F.archBand(LS, g, L / 2, 2.6, 1.0, 1.45, 0.12, 8);
   fab.fb(LS, g, L / 2 - 1.6, L / 2 + 1.6, 4.1, 5.2, -0.06, 0);
   for (const u of [L / 2 - 1.85, L / 2 + 1.85]) { const p = g.P(u, 2.2, -0.15); fab.glowBox('#ffd98a', kit.box(0.22, 0.32, 0.22, p[0], p[1], p[2])); fab.fb(P('stone', '#1c1c1c'), g, u - 0.14, u + 0.14, 2.52, 2.6, -0.3, 0); }
@@ -778,8 +782,8 @@ function emmanuel(fab, kit, env) {
     fab.fb(LS, f, -0.1, f.L + 0.1, eave - 0.3, eave, -0.12, 0);
     if (east) for (let u = 1; u < f.L; u += 4.2) fab.fb(RB, f, u - 0.35, u + 0.35, 0, eave - 1.2, -0.45, 0);   // buttresses
   });
-  F.quad(SL, [x0 - 0.5, eave - 0.45, zN - 0.3], [xm, ridge, zN - 0.3], [xm, ridge, zS + 0.3], [x0 - 0.5, eave - 0.45, zS + 0.3], [-1, 1, 0]);
-  F.quad(SL, [xm, ridge, zN - 0.3], [x1 + 0.5, eave - 0.45, zN - 0.3], [x1 + 0.5, eave - 0.45, zS + 0.3], [xm, ridge, zS + 0.3], [1, 1, 0]);
+  F.sheet(SL, [x0 - 0.5, eave - 0.45, zN - 0.3], [xm, ridge, zN - 0.3], [xm, ridge, zS + 0.3], [x0 - 0.5, eave - 0.45, zS + 0.3], [-1, 1, 0]);
+  F.sheet(SL, [xm, ridge, zN - 0.3], [x1 + 0.5, eave - 0.45, zN - 0.3], [x1 + 0.5, eave - 0.45, zS + 0.3], [xm, ridge, zS + 0.3], [1, 1, 0]);
   // tower: set back left of the gable, crenellated, louvred pointed belfry openings, thin lancets lower down
   F.ringWalls(rect(tx0, tx1, tz0, tz1), (f) => {
     const Lt = f.L, h = [];

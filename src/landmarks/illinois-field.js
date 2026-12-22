@@ -113,7 +113,7 @@ export function drawDiamond(kit, H, Q) {
     H.fbx(TR, C.orange, F, -0.02, L + 0.02, 2.45, 2.6, -0.03, 0.38);
     for (let u = 1.5; u < L - 0.3; u += 1.5) H.fq(TR, C.navyD, F, u - 0.025, u + 0.025, 0.06, 2.42, -0.01);   // pad seams
     // a black windscreen on posts above the wall
-    H.fq(MT, C.black, F, 0, L, 2.6, 4.2, 0.3); H.fq(MT, C.black, F, L, 0, 2.6, 4.2, 0.3);
+    H.fq(MT, C.black, F, 0, L, 2.6, 4.2, 0.3); H.bq(MT, C.black, F, 0, L, 2.6, 4.2, 0.31);
     for (let u = 0; u <= L + 0.01; u += Math.max(L / Math.ceil(L / 4.5), 0.5)) { const p = F.P(u, 0, 0.32); H.bx(MT, C.black, p[0] - 0.04, p[0] + 0.04, 2.4, 4.3, p[2] - 0.04, p[2] + 0.04); }
     const m = [(wall[i][0] + wall[i + 1][0]) / 2, (wall[i][1] + wall[i + 1][1]) / 2], dx = wall[i + 1][0] - wall[i][0], dz = wall[i + 1][1] - wall[i][1];
     kit.collideBox(m[0], m[1], L, 0.5, Math.atan2(dz, dx), 4.2);

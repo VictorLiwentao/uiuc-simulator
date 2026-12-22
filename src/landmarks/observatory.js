@@ -166,7 +166,7 @@ export function build(kit) {
     tint(Tr, '#9a9893'); pr(Tr, fr, b - 0.2, b - 0.15, 1.5, 1.56, -(d - 0.05), d, 'ftblr');
     // lamp to the left of the hood and the bronze plaque beside the door
     tint(Tr, PAINT); pr(Tr, fr, 0.5, 0.82, 3.42, 3.72, 0.2, 0, 'ftblr'); pr(Tr, fr, 0.62, 0.7, 3.3, 3.42, 0.08, 0, 'flr');
-    flat(Gl, fr, rect(0.54, 0.78, 3.47, 3.67), -0.205);
+    flat(Gl, fr, rect(0.54, 0.78, 3.47, 3.67), -0.205); kit.lamp(...fr.P(0.66, 3.57, -0.2), 0.26, 18);
     tint(Tr, BRONZE); pr(Tr, fr, 0.3, 0.74, 1.78, 2.12, 0.025, 0, 'ftblr');
   }
   // north-east face: the accessible door (white, with a light and a vision strip) under a flat stone lintel

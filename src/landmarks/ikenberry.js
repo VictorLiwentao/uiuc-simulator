@@ -139,7 +139,7 @@ export function* build(kit) {
       H.fbx(TR, C.stone, F, 0.3, 4.9, 0.3, 1.05, -0.28, -0.25);
       H.letters(MT, '#13294b', F, 'IKENBERRY', 2.6, 0.66, 0.28, -0.28, 0.03);
       H.letters(MT, '#13294b', F, 'DINING CENTER', 2.6, 0.38, 0.18, -0.28, 0.03);
-      kit.collideBox(x, z, 5.2, 0.5, 0, 1.4);
+      kit.collideBox(x, z, 5.2, 0.5, 0, 1.4); kit.signLight(x, z, 0, 1);
     }
   }
   yield;

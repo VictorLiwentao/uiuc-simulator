@@ -760,7 +760,7 @@ export class StreetLife {
     this.strips.receiveShadow = true; this.strips.name = 'street:strips'; this.strips.frustumCulled = false;
     this.glow = new THREE.Mesh(new THREE.BufferGeometry(), glowMaterial());
     this.glow.name = 'street:glow'; this.glow.frustumCulled = false; this.glow.renderOrder = 2;
-    this.wires = new THREE.LineSegments(new THREE.BufferGeometry(), fogify(new THREE.LineBasicMaterial({ color: 0x17191b })));
+    this.wires = new THREE.LineSegments(new THREE.BufferGeometry(), wireMaterial(this.R));
     this.wires.name = 'street:wires'; this.wires.frustumCulled = false;
     const grp = this.group = new THREE.Group(); grp.name = 'street';
     grp.add(this.bm, this.dress, this.glass, this.strips, this.glow, this.wires);
@@ -974,6 +974,8 @@ export class StreetLife {
     }
     for (let k = cnt; k < this.nInst; k++) bm.setVisibleAt(k, false);
     bm._visibilityChanged = true;
+    // what stands where (piece, x, y, z, yaw), for the shade at its foot (contact.js)
+    const at = this.stood = new Float32Array(cnt * 5); for (let k = 0; k < cnt; k++) for (let j = 0; j < 5; j++) at[k * 5 + j] = inst[k * 9 + j];
     this.dress.geometry = D.geometry(this.dress.geometry);
     this.glass.geometry = G.geometry(this.glass.geometry);
     this.strips.geometry = ST.geometry(this.strips.geometry);
@@ -1079,10 +1081,11 @@ export class StreetLife {
     G.quad(P(g0, 0), P(g1, 0), P(g1, H), P(g0, H), [nrm[0], 0, nrm[1]], fc, 0, 0, [0, 0, gw, 0, gw, H, 0, H]);
     const seed = h2(i, 17) * 0.98;
     for (let k = 0; k < 4; k++) { G.extra[0][1].push(gw, H, doorU, cat + seed); G.extra[1][1].push(t[0], 0, t[1]); G.extra[2][1].push(fc.r, fc.g, fc.b); }
-    // night light pool on the pavement in front of the window
+    // night light pool on the pavement right in front of the window (the shop's light in the lamp map reaches further
+    // out and up: lamps.js)
     {
       const closed = (cat === 4 || cat === 6) && (seed * 13.7) % 1 > 0.55;
-      const k = closed ? 0.06 : cat <= 3 ? 0.55 : 0.45;
+      const k = closed ? 0.04 : cat <= 3 ? 0.28 : 0.24;
       const gc = cat === 5 ? new THREE.Color(0.75, 0.85, 1.0).multiplyScalar(k) : new THREE.Color(1.0, 0.68, 0.38).multiplyScalar(k);
       const depth = clamp(front, 1.5, 4.5);
       const Q = (u, w) => [o[0] + t[0] * u + nrm[0] * w, 0.085, o[1] + t[1] * u + nrm[1] * w];
@@ -1447,6 +1450,20 @@ export class StreetLife {
       }
     });
   }
+}
+
+// Overhead wires, 2.5 cm thick. A line is never drawn thinner than a pixel, so past a few steps it is laid on by the share
+// of the pixel a wire that thick covers; it is gone before the poles are (they stand within R of the player).
+function wireMaterial(R) {
+  const m = new THREE.LineBasicMaterial({ color: 0x17191b, transparent: true, depthWrite: false });
+  return fogify(m, (shader) => {
+    shader.uniforms.uReach = { value: R };
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uReach; varying float vThin;')
+      .replace('#include <fog_vertex>', `#include <fog_vertex>
+        vThin = min(1.0, 0.025 / (0.0026 * length(mvPosition.xyz) / projectionMatrix[1][1])) * (1.0 - smoothstep(0.6, 0.93, length((modelMatrix * vec4(position, 1.0)).xz - cameraPosition.xz) / uReach));`);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vThin;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a *= vThin; if (diffuseColor.a < 0.02) discard;');
+  });
 }
 
 // ---------------------------------------------------------------- road polyline helpers (decimetre world roads)

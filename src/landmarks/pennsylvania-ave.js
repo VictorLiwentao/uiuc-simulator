@@ -50,15 +50,16 @@ function law(F, P) {
     const L = fr.L;
     if (atrium(a, b)) {          // three storeys of curtain wall between tall brick piers, stepped flat roofs
       F.fq(F.GL, fr, 0, L, 0, YT, 0.3);
-      for (let u = 0; u <= L + 0.01; u += L / 18) F.fbox(MUL, fr, u - 0.05, u + 0.05, 0, YT, 0.1, 0.3);
-      for (let y = 1.4; y < YT; y += 1.4) F.fbox(MUL, fr, 0, L, y, y + 0.07, 0.1, 0.3);
+      const um = L / 2, dw = 1.7;   // the doors, in the middle: the grid stops round them
+      for (let u = 0; u <= L + 0.01; u += L / 18) F.fbox(MUL, fr, u - 0.05, u + 0.05, Math.abs(u - um) < dw + 0.05 ? 2.8 : 0, YT, 0.1, 0.3);
+      for (let y = 1.4; y < YT; y += 1.4) for (const [u0, u1] of y < 2.7 ? [[0, um - dw], [um + dw, L]] : [[0, L]]) F.fbox(MUL, fr, u0, u1, y, y + 0.07, 0.1, 0.3);
       for (const t of [0.0, 0.33, 0.66, 1.0]) F.fbox(BR, fr, t * L - 0.7, t * L + 0.7, 0, YT + 0.6, -0.6, 0.3);
       for (let k = 0; k < 3; k++) F.fbox(FA, fr, k * L / 3 - 0.5, (k + 1) * L / 3 + 0.5, YT + 0.6 + k * 0.8, YT + 1.1 + k * 0.8, -2.6, 1.2);
       for (const t of [0.17, 0.5, 0.83]) F.fbox(P('stone', '#2a3b6b'), fr, t * L - 0.35, t * L + 0.35, 4.5, 10.5, -0.75, -0.6);   // banners
-      F.fbox(DK, fr, L * 0.5 - 1.6, L * 0.5 + 1.6, 0, 2.7, 0.15, 0.3);
+      F.door(fr, um, 0.24, { w: 2 * dw, h: 2.8, leaf: 2.3, frameP: DK, pull: 'bar' });
       return;
     }
-    if (L < 4) { F.wall(BR, fr, 0, L, 0, YP); return; }
+    if (L < 4) { F.wall(BR, fr, 0, L, 0, YP); F.bq(BR, fr, 0, L, YT + 0.2, YP, 0.3); return; }
     // bays: brick pier, then a cream panel with a tall window strip through the two upper floors
     const n = Math.max(1, Math.round(L / 3.8)), bw = L / n, loggia = north(a, b) && L > 15;
     for (let k = 0; k < n; k++) {
@@ -125,7 +126,7 @@ function nrb(F, P) {
     F.fbox(WT, pv, -0.1, PL + 0.1, E - 0.5, E, -0.3, 0.02);
     for (const u of [0.35, PL - 0.35]) for (let y = BASE + 0.1, k = 0; y < E - 0.8; y += 0.55, k++) F.fbox(LS, pv, u - (k % 2 ? 0.45 : 0.3), u + (k % 2 ? 0.45 : 0.3), y, y + 0.47, -0.05, 0.02);
     // door surround with a pediment
-    F.fq(WT, pv, PL / 2 - 1.0, PL / 2 + 1.0, BASE, BASE + 2.8, 0.25); F.fq(F.GL, pv, PL / 2 - 0.85, PL / 2 + 0.85, BASE + 1.2, BASE + 2.65, 0.24);
+    F.door(pv, PL / 2, 0.25, { w: 2.0, h: 2.8, y0: BASE, wood: true, frameP: WT, pullP: P('stone', '#a88a4e') });
     for (const s of [-1, 1]) F.fbox(LS, pv, PL / 2 + s * 1.35 - 0.28, PL / 2 + s * 1.35 + 0.28, BASE, BASE + 3.3, -0.25, 0.02);
     F.fbox(LS, pv, PL / 2 - 1.8, PL / 2 + 1.8, BASE + 3.3, BASE + 3.7, -0.35, 0.02);
     F.letters(DK, pv, 'NATURAL RESOURCES', PL / 2, BASE + 3.38, 0.24, 0.205, -0.36, 0.15);
@@ -193,7 +194,7 @@ function stock(F, P) {
       // big arched entrance with terracotta surround, doors, and five animal-head medallions
       F.archBand(TC, fr, L / 2, 4.2, 2.2, 2.75, 0.12);
       for (const s of [-1, 1]) F.fbox(TC, fr, L / 2 + s * 2.47 - 0.28, L / 2 + s * 2.47 + 0.28, 0, 4.2, -0.12, 0.02);
-      F.fq(DK, fr, L / 2 - 2.2, L / 2 + 2.2, 0, 3.0, 0.3); F.fq(F.GL, fr, L / 2 - 2.0, L / 2 + 2.0, 3.1, 4.1, 0.3);
+      F.door(fr, L / 2, 0.3, { w: 4.4, h: 3.0, leaf: 2.4, wood: true, frameP: P('stone', '#4a3326'), leafP: P('stone', '#60422f'), pullP: P('stone', '#a88a4e') }); F.fq(F.GL, fr, L / 2 - 2.0, L / 2 + 2.0, 3.1, 4.1, 0.3);
       F.fpoly(F.GL, fr, Array.from({ length: 11 }, (_, i) => [L / 2 + Math.cos(i / 10 * Math.PI) * 2.15, 4.2 + Math.sin(i / 10 * Math.PI) * 2.15]), 0.3);
       F.hq(LS, fr, L / 2 - 2.2, L / 2 + 2.2, 0.01, 0, 0.3, 1);
       for (const [du, y, rr] of [[-9.6, 6.4, 0.55], [-4.8, 6.4, 0.55], [0, 7.55, 0.42], [4.8, 6.4, 0.55], [9.6, 6.4, 0.55]]) {
@@ -255,7 +256,9 @@ function buell(F, P) {
       // ground floor: glass 1.8 m back, white mullions, a white soffit under the cantilevered floors
       F.fq(F.GL, fr, 0, L, 0, G0, GD);
       const ng = Math.max(1, Math.round(L / 1.6));
-      for (let k = 0; k <= ng; k++) F.fbox(MUL, fr, k * L / ng - 0.04, k * L / ng + 0.04, 0, G0, GD - 0.06, GD);
+      const doors = Math.abs(a[1] + b[1]) < 8;   // the way in from the lawn: the middle bay of the curve, between two columns
+      for (let k = 0; k <= ng; k++) F.fbox(MUL, fr, k * L / ng - 0.04, k * L / ng + 0.04, doors && Math.abs(k * L / ng - L / 2) < 1.6 ? 3.02 : 0, G0, GD - 0.06, GD);
+      if (doors) F.door(fr, L / 2, GD - 0.04, { w: 2 * L / ng - 0.08, h: 2.95, leaf: 2.3, frameP: MUL, pullP: P('stone', '#6d7376'), pull: 'bar' });
       F.fbox(MUL, fr, 0, L, 2.95, 3.02, GD - 0.06, GD);
       F.hq(WTs, fr, 0, L, G0 - 0.25, -0.05, GD, -1);
       F.hq(P('stone', '#c9c4b8'), fr, 0, L, 0.03, 0, GD, 1);

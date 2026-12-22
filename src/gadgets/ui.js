@@ -91,8 +91,8 @@ export class GadgetUI {
     else if (m === 'para') cue = isTouch ? `Steer with the stick · ${K} let go` : `<kbd>WASD</kbd> steer · <kbd>C</kbd> speed bar · ${K} let go`;
     if (cue !== this.cueTxt) { this.cueTxt = cue; if (cue) this.cue.innerHTML = cue; this.cue.classList.toggle('on', !!cue); }
     const L = g.hud.layout;
-    if (this.hintT > 0) { if (!L.waiting(this.hintEl)) this.hintT -= dt; if (this.hintT <= 0 || !H.suit.on) { this.hintT = 0; this.hintEl.classList.remove('on'); } }
-    if (this.cardT > 0) { if (!L.waiting(this.card)) this.cardT -= dt; if (this.cardT <= 0 || !H.suit.on) { this.cardT = 0; this.card.classList.remove('on'); } }
+    if (this.hintT > 0) { this.hintT = L.tick(this.hintEl, this.hintT, dt); if (this.hintT <= 0 || !H.suit.on) { this.hintT = 0; this.hintEl.classList.remove('on'); } }
+    if (this.cardT > 0) { this.cardT = L.tick(this.card, this.cardT, dt); if (this.cardT <= 0 || !H.suit.on) { this.cardT = 0; this.card.classList.remove('on'); } }
   }
 }
 
@@ -109,9 +109,9 @@ const CSS = `
 #web-ui .wu-lbl { position: absolute; left: 0; top: 18px; transform: translateX(-50%); white-space: nowrap; font: 800 calc(12.5px * var(--s)) var(--ui); letter-spacing: .06em; text-shadow: 0 1px 6px rgba(0,0,0,.9); }
 #web-ui .wu-lbl kbd { font-size: .8em !important; } #web-ui .wu-tg.bare .wu-lbl { visibility: hidden; }
 @keyframes wuPulse { 50% { transform: rotate(45deg) scale(1.18); } }
-#web-ui .wu-pop { position: absolute; left: 50%; top: 30%; transform: translate(-50%, 0); font: 900 italic calc(30px * var(--s)) var(--ui); letter-spacing: .04em; color: #ffd28a; text-shadow: 0 2px 0 #7a3d00, 0 0 18px rgba(255,170,60,.7); opacity: 0; }
+#web-ui .wu-pop { position: absolute; left: 0; right: 0; top: 30%; text-align: center; font: 900 italic calc(30px * var(--s)) var(--ui); letter-spacing: .04em; color: #ffd28a; text-shadow: 0 2px 0 #7a3d00, 0 0 18px rgba(255,170,60,.7); opacity: 0; }
 #web-ui .wu-pop.go { animation: wuPop .9s cubic-bezier(.2,1.4,.4,1) forwards; }
-@keyframes wuPop { 0% { opacity: 0; transform: translate(-50%, 10px) scale(.6); } 20% { opacity: 1; transform: translate(-50%, 0) scale(1.08); } 70% { opacity: 1; transform: translate(-50%, -6px) scale(1); } 100% { opacity: 0; transform: translate(-50%, -18px) scale(.96); } }
+@keyframes wuPop { 0% { opacity: 0; transform: translateY(10px) scale(.6); } 20% { opacity: 1; transform: scale(1.08); } 70% { opacity: 1; transform: translateY(-3px); } 100% { opacity: 0; transform: translateY(-7px) scale(.96); } }
 #web-ui .wu-hint { position: absolute; left: 50%; top: calc(96px + var(--sat)); transform: translate(-50%, -8px); max-width: 88vw; padding: 9px 16px; border-radius: 12px; background: rgba(12,22,40,.88); border: 1px solid rgba(201,163,92,.7); font-size: calc(14.5px * var(--s)); font-weight: 600; opacity: 0; transition: opacity .3s, transform .3s; text-align: center; }
 #web-ui .wu-hint.on { opacity: 1; transform: translate(-50%, 0); }
 #web-ui .wu-cue { position: absolute; left: 50%; bottom: calc(132px + var(--sab)); transform: translate(-50%, 8px); padding: 8px 16px; border-radius: 999px; background: rgba(12,22,40,.8); border: 1px solid rgba(201,163,92,.6); font: 700 calc(14px * var(--s)) var(--ui); white-space: nowrap; opacity: 0; transition: opacity .25s, transform .25s; }

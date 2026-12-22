@@ -35,6 +35,7 @@
 // Mission hooks: ENTRANCES (exported, local uv) for the interior's doors or any quest that needs "meet at the Union
 // door"; the South Patio tables and the Green Street plaza are natural meeting spots; the two cupolas carry clocks.
 // Everything is modelled in a local frame (u east, v south) rotated ~1 deg to the outline.
+import { GROUND } from '../layers.js';
 import { raisedStrip } from '../surface.js';
 
 export const meta = {
@@ -72,7 +73,7 @@ export function build(kit) {
   const cbox = (u0, u1, v0, v1, h) => { const [cx, cz] = toW((u0 + u1) / 2, (v0 + v1) / 2); kit.collideBox(cx, cz, u1 - u0, v1 - v0, -TH, h); };
 
   // colours of the trim mesh
-  const TRIM = '#ebe5d8', STONE = '#cdc6b6', DOOR = '#dcdfdc', BLACK = '#1f2221', MAROON = '#6b2a33', LOUV = '#a3a39b';
+  const TRIM = '#ebe5d8', STONE = '#cdc6b6', DOOR = '#dcdfdc', BLACK = '#1f2221', BRASS = '#a58a52', MAROON = '#6b2a33', LOUV = '#a3a39b';
   const ORANGE = '#e8742a', CANVAS = '#f3f1ea', CHAIR = '#2b4fa8', BRICKP = '#86493a', PAVE = '#c4bdb0', INLAY = '#3f4247';
   let tcol = new THREE.Color(TRIM);
   const withCol = (hex, fn) => { const o = tcol; tcol = new THREE.Color(hex); fn(); tcol = o; };
@@ -167,6 +168,7 @@ export function build(kit) {
       for (const f of [1 / 3, 2 / 3]) { const y = g0 + (g1 - g0) * f; frect(T, F, a + 0.14, b - 0.14, y - 0.025, y + 0.025, dB + 0.03); }
       frect(T, F, a + w.w * 0.27 - 0.025, a + w.w * 0.27 + 0.025, g0, g1, dB + 0.03);
       frect(T, F, b - w.w * 0.27 - 0.025, b - w.w * 0.27 + 0.025, g0, g1, dB + 0.03);
+      withCol(BRASS, () => { for (const s of [-1, 1]) fbox(T, F, w.c + s * 0.05 - 0.016, w.c + s * 0.05 + 0.016, ws + 0.88, ws + 1.28, dB + 0.05, dB + 0.09, 'flrtb'); });   // a pull on each leaf
       if (tr < hd) {
         frect(G, F, a + 0.12, b - 0.12, tr + 0.05, hd - 0.08, dB + 0.02);
         for (let k = 1; k < 4; k++) { const s = a + w.w * k / 4; frect(T, F, s - 0.025, s + 0.025, tr, hd, dB + 0.03); }
@@ -212,19 +214,37 @@ export function build(kit) {
     }
     const y0 = opt.y0 ?? 0;
     if (!cs.length) { fbox(B, F, s0, s1, y0, top, -t, 0, 'f'); return; }
+    // A strip that runs the whole wall is straight, the piers between the windows each stand on the ground under them,
+    // which is not quite level: a centimetre opened between the two here and there and showed what is behind, a row of
+    // dashes. A lap of brick just behind the face, moving with the pier (a..b) and reaching past the joint, closes it.
+    const lap = (a, b, lo, hi, over, under) => {   // (only where a strip runs over or under the row)
+      if (L < 4) return;
+      if (under) frect(B, F, a, b, lo - 0.03, lo + 0.006, -0.008);
+      if (over) frect(B, F, a, b, hi - 0.006, hi + 0.03, -0.008);
+    };
     let y = y0;
     rows.forEach((row, ri) => {
       const all = cs.map((c, i) => ({ c, ...row, ...(opt.win ? opt.win(ri, i, cs.length) : null) }));
       const wins = all.filter(w => !w.none && !w.oc);
       const rowTop = Math.max(row.head + (row.arch ? row.w / 2 : 0), ...wins.map(w => w.head + (w.arch ? w.w / 2 : 0)));
-      if (row.sill > y + 1e-3) fbox(B, F, s0, s1, y, row.sill, -t, 0, 'ft');
+      if (row.sill > y + 1e-3) {   // the wall under the windows, open where a door goes down to its step
+        let p = s0;
+        for (const w of wins) if ((w.ws ?? row.sill) < row.sill - 1e-3) {
+          const a = w.c - w.w / 2, b = w.c + w.w / 2;
+          fbox(B, F, p, a, y, row.sill, -t, 0, p === s0 ? 'ftr' : 'ftlr');
+          if (w.ws > y + 1e-3) fbox(B, F, a, b, y, w.ws, -t, 0, 'ft');
+          p = b;
+        }
+        fbox(B, F, p, s1, y, row.sill, -t, 0, p === s0 ? 'ft' : 'ftl');
+      }
+      const under = row.sill > y + 0.04, over = (rows[ri + 1] ? rows[ri + 1].sill : top) > rowTop + 0.04;
       let e = s0;
       for (const w of wins) {
         const a = w.c - w.w / 2;
-        if (a > e + 1e-3) fbox(B, F, e, a, row.sill, rowTop, -t, 0, e === s0 ? 'fr' : 'flr');
-        e = w.c + w.w / 2;
+        if (a > e + 1e-3) { fbox(B, F, e, a, row.sill, rowTop, -t, 0, e === s0 ? 'fr' : 'flr'); lap(e, a, row.sill, rowTop, over, under); }
+        e = w.c + w.w / 2; lap(a, e, row.sill, rowTop, over, false);
       }
-      if (s1 > e + 1e-3) fbox(B, F, e, s1, row.sill, rowTop, -t, 0, e === s0 ? 'f' : 'fl');
+      if (s1 > e + 1e-3) { fbox(B, F, e, s1, row.sill, rowTop, -t, 0, e === s0 ? 'f' : 'fl'); lap(e, s1, row.sill, rowTop, over, under); }
       for (const w of wins) opening(F, w, row.sill, rowTop, t);
       for (const w of all) if (w.oc) oculus(F, w.c, (row.sill + row.head) / 2, w.ocr ?? 0.62);
       y = rowTop;
@@ -450,7 +470,7 @@ export function build(kit) {
     for (const c of PAVC) {   // a lantern hanging in each bay
       addT(kit.box(0.03, 1.0, 0.03, c, 4.15, -46.6), BLACK);
       addT(kit.cyl(0.2, 0.15, 0.5, c, 3.65, -46.6, 6), BLACK);
-      G.geos.push(kit.cyl(0.16, 0.12, 0.36, c, 3.72, -46.6, 6, true));
+      G.geos.push(kit.cyl(0.16, 0.12, 0.36, c, 3.72, -46.6, 6, true)); kit.lamp(c, 3.9, -46.6, 0.32, 22);
       addT(kit.cyl(0.02, 0.24, 0.18, c, 4.15, -46.6, 6), BLACK);
     }
   }
@@ -485,7 +505,7 @@ export function build(kit) {
       });
       for (let k = 0; k < n; k++) if (doorsAt.includes(k)) {   // a lantern beside each pair of doors
         const s = cs[k] + 1.2;
-        addT(new THREE.BoxGeometry(0.16, 0.42, 0.16).translate(...(F.axis === 'u' ? [F.at + F.out * 0.18, 2.75, s] : [s, 2.75, F.at + F.out * 0.18])), BLACK);
+        addT(new THREE.BoxGeometry(0.16, 0.42, 0.16).translate(...(F.axis === 'u' ? [F.at + F.out * 0.18, 2.75, s] : [s, 2.75, F.at + F.out * 0.18])), BLACK); kit.lamp(...(F.axis === 'u' ? [F.at + F.out * 0.24, 2.76, s] : [s, 2.76, F.at + F.out * 0.24]), 0.2, 12);
       }
     };
     const AW = FR('u', -25.9, -1, -13.4, 16.5), AE = FR('u', 26.5, 1, -14.2, 20.8);
@@ -541,7 +561,7 @@ export function build(kit) {
   });
   facade(FQ, [R3[1], R3[2]], 13.0, { cs: QCOL, y0: 4.65, win: (ri, i) => (ri === 0 && i >= 3 && i <= 8) ? { sill: 5.3 } : null });
   edges(SWB).forEach((F) => {
-    if (isE(F, 'u', -25.0)) facade({ ...F, s0: 46.4 }, R3, 13.0, { n: 2 });
+    if (isE(F, 'u', -25.0)) { facade({ ...F, s0: 46.4 }, R3, 13.0, { n: 2 }); facade({ ...F, s1: 20.8 }, [R3[2]], 13.0, { y0: CAFE - 0.1, n: 1 }); }   // (and its corner above the cafe roof)
     else facade(F, R3, 13.0, { n: isE(F, 'u', -43.4) ? 10 : 5 });
   });
   bands(SB, F => isE(F, 'v', 46.4) ? QS.flatMap(o => [[UC - o - 0.78, UC - o + 0.78], [UC + o - 0.78, UC + o + 0.78]]) : []); bands(SWB);
@@ -583,7 +603,7 @@ export function build(kit) {
   // wall lanterns between the bows and the doors, and at the ends
   for (const s of [UC - 10.7, UC + 10.7, UC - 22.3, UC + 22.3]) {
     addT(kit.box(0.08, 0.08, 0.32, s, 3.1, 46.56), BLACK);
-    addT(kit.cyl(0.15, 0.11, 0.42, s, 2.75, 46.75, 6), BLACK);
+    addT(kit.cyl(0.15, 0.11, 0.42, s, 2.75, 46.75, 6), BLACK); kit.lamp(s, 2.96, 46.77, 0.28, 16);
     addT(kit.cyl(0.02, 0.19, 0.16, s, 3.17, 46.75, 6), BLACK);
   }
 
@@ -682,7 +702,7 @@ export function build(kit) {
         abox(T, a, b, 0, 0.5, 55.2, 61.4, 'xXYzZ'); cbox(a, b, 55.2, 61.4, 0.5);
       }
     });
-    withCol(BRICKP, () => abox(T, -9.4, 11.4, 0, 0.085, 53.6, 63.0, 'Y'));
+    withCol(BRICKP, () => abox(T, -9.4, 11.4, 0, GROUND.on(GROUND.over, 2), 53.6, 63.0, 'Y'));   // (laid across the paved apron of streets-union-quad.js: over its panels, under the games' rings)
     for (const [a, b] of [[-17.6, -9.6], [11.6, 19.6]]) for (const u of lin(a + 1.3, b - 1.3, 3)) for (const v of [56.8, 59.8]) {
       const [wx, wz] = toW(u, v); kit.shrub(wx, 0.5, wz, 0.8, 1.6, [0.85, 0.95, 0.85]);
     }

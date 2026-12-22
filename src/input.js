@@ -14,11 +14,24 @@ export function verbOf(label) {
   const two = m[2] && m[1].length + m[2].length < 7 && (/^(up|off|down|out)$/.test(m[2]) || /^(Get|Hop|Turn|Put)$/.test(m[1]));   // (Pick up, Get on; but Sit, on the lawn)
   return two ? `${m[1]} ${m[2]}` : m[1];
 }
+// Is it played by hand? By what you point with, not by what the screen could do (a laptop with a touch screen has its
+// keys); and a tablet's keyboard counts from its first key on
+let keys = !matchMedia('(pointer: coarse)').matches;
+export const byHand = () => isTouch && !keys;
+export const say = (withKeys, withHand) => (byHand() ? withHand : withKeys);   // (where the two need words of their own)
 // Texts can say "press E" everywhere: on a phone it reads "tap the hand". Toasts, prompts, dialogues and painted signs
-// go through here by themselves; anything else that names the key should too.
-export const touchWords = (s) => (isTouch && typeof s === 'string' && s.includes('E') ? s
-  .replace(/\b(Press|press|Tap|tap) (?:<kbd>)?E(?:<\/kbd>)?(?![\w'])/g, (_, v) => (v < 'a' ? 'Tap the hand' : 'tap the hand'))
-  .replace(/(\(|^|then )E(?=\)| (?:on|when|to|at|again|right|for|as)\b)/g, '$1the hand') : s);   // (a line of a sign that breaks between the two, "(E on every beat)")
+// go through here by themselves; anything else that names the key should too. tools/words-check.mjs (npm run words)
+// reads every text in the game and fails on one that still names a key afterwards.
+const VERB = { press: 'tap', pressing: 'tapping', tap: 'tap', tapping: 'tapping', hit: 'tap', mash: 'mash', mashing: 'mashing', hold: 'hold', holding: 'holding' };
+const KEY = '(?:<kbd>)?E(?:</kbd>)?';
+const SAID = new RegExp(`\\b(${Object.keys(VERB).join('|')}) ${KEY}(?![\\w'])`, 'gi');
+const BARE = new RegExp(`(^|\\(|then |[.!?:;·…] +| {2,})${KEY}(?=\\)|:| (?:on|when|to|at|again|right|for|as|next|changes)\\b)`, 'g');   // (a line of a sign that breaks between the two; "(E on every beat)")
+const OTHERS = / \((?:Shift|Esc|Enter|Tab|Space|[A-Z])(?: ?(?:\/|or) ?[A-Z])*\)/g;   // ("your bike (B)", "the menu (Esc)": phones have a button that says so)
+export function touchWords(s) {
+  if (!byHand() || typeof s !== 'string') return s;
+  if (s.includes('E')) s = s.replace(SAID, (_, v) => { const w = VERB[v.toLowerCase()]; return `${v[0] < 'a' ? w[0].toUpperCase() + w.slice(1) : w} the hand`; }).replace(BARE, (_, p) => `${p}${/^$|[.!?·…] +$| {2,}$/.test(p) ? 'The' : 'the'} hand`);
+  return s.includes('(') ? s.replace(OTHERS, '') : s;
+}
 
 export class Input {
   constructor(canvas) {
@@ -29,6 +42,7 @@ export class Input {
     this.sens = +(localStorage.getItem('uiuc.sens') || 1); this.invert = localStorage.getItem('uiuc.invert') === '1';
     addEventListener('keydown', (e) => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.isTrusted) keys = true;
       if (!this.keys.has(e.code)) this.pressed.add(e.code);
       this.keys.add(e.code);
       if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code) && this.enabled) e.preventDefault();

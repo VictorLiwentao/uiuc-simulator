@@ -276,7 +276,7 @@ export function* build(kit) {
       for (const p of parts) A('paint', p.applyMatrix4(m), '#4d5559');
     }
     A('paint', cy(0.02, 0.02, 2.35, 0, 0.74, 0, 5), '#d8d6d0');
-    A('paint', new THREE.ConeGeometry(1.25, 0.45, 8, 1, true).translate(0, 2.62, 0), fab);
+    A('paint', kit.canopy(1.25, 0.45, 0, 2.4, 0), fab);
     A('paint', cy(0.06, 0.04, 0.12, 0, 2.84, 0, 6), fab);
   });
   // round concrete planter (shrub added at placement)

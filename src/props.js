@@ -54,7 +54,9 @@ export function buildProps(world, scene, quality, collision) {
   for (const p of world.props.lamp) collision.addCircle(p[0] / 10, p[1] / 10, 0.15, 4.5, 6);
   for (const p of world.props.fountain) collision.addCircle(p[0] / 10, p[1] / 10, 1.6, 0.4, 12);
   scene.add(group);
-  return { group };
+  // where the benches stand and the way they lie (x, z each), for the shade under them (contact.js): one walks through them
+  const benches = new Float32Array(world.props.bench.flatMap((p, i) => [p[0] / 10, p[1] / 10, Math.cos(benchYaw[i]), -Math.sin(benchYaw[i])]));
+  return { group, benches };
 }
 
 // Which way each OSM bench faces (rotation.y; the seat's front is local +z). A bench in a row (another bench within

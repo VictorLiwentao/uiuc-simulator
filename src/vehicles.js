@@ -399,8 +399,11 @@ export function carParts(kind, low = false) {
       push(place(tyre), 'rubber'); push(place(lip), 'rim'); push(place(barrel), 'dark'); push(place(hub), 'chrome'); push(place(spokes), 'rim');
     }
   }
-  // inner box: wheel wells and underside, so the arches read as openings
-  box(S.W - 0.36, Math.max(0.3, y1(0) - S.base - 0.12), S.L - 0.9, 0, S.base + Math.max(0.3, y1(0) - S.base - 0.12) / 2 + 0.02, 0, 'dark');
+  // inner box: wheel wells and underside, so the arches read as openings (its lid dips towards the nose: its corners came
+  // up through the bonnet)
+  const ih = Math.max(0.3, y1(0) - S.base - 0.12), ib = new THREE.BoxGeometry(S.W - 0.36, ih, S.L - 0.9).translate(0, S.base + ih / 2 + 0.02, 0), ip = ib.attributes.position;
+  for (let i = 0; i < ip.count; i++) if (ip.getY(i) > S.base + 0.1) ip.setY(i, Math.min(ip.getY(i), y1(ip.getZ(i)) - 0.05));
+  push(ib, 'dark');
 
   // ---- lamps, grille, bumpers, plates
   // Lamps sit flush on the nose or tail and wrap round its corners: each is two boxes, each turned to the chord of
@@ -440,13 +443,14 @@ export function carParts(kind, low = false) {
     // rocker panels between the arches
     const rz0 = S.ax[1] + Ra + 0.06, rz1 = S.ax[0] - Ra - 0.06;
     for (const s of [-1, 1]) box(0.04, S.clad ? 0.13 : 0.085, rz1 - rz0, s * (W2 - 0.03), S.base + (S.clad ? 0.07 : 0.045), (rz0 + rz1) / 2, 'trim');
-    // mirrors on short arms at the base of the A pillars
-    const mz = S.f0 - 0.2, my = yb(S.f0) + 0.09;
+    // mirrors: a rounded housing, its glass flat at the back, on an arm that rises from the door's shoulder (the glass
+    // leans away above the belt, so an arm level with the housing ends in the air)
+    const mz = S.f0 - 0.2, wbm = wOf(mz) - 0.048, sx = wbm - 0.03, sy = yb(mz) - 0.022, ax = wbm + 0.09, ay = yb(mz) + 0.065;
     for (const s of [-1, 1]) {
-      const wbm = wOf(mz) - 0.048;
-      box(0.12, 0.1, 0.05, s * (wbm + 0.03), my - 0.08, mz, 'trim');                                     // the foot reaches down into the door top: any higher and the mirror floats
-      push(new THREE.SphereGeometry(1, 10, 6).scale(0.09, 0.056, 0.066).rotateY(s * 0.14).translate(s * (wbm + 0.133), my, mz), 'paint');
-      box(0.13, 0.075, 0.012, s * (wbm + 0.137), my, mz - 0.05, 'glass', s * 0.14);
+      push(new THREE.BoxGeometry(Math.hypot(ax - sx, ay - sy), 0.026, 0.055).rotateZ(s * Math.atan2(ay - sy, ax - sx)).translate(s * (sx + ax) / 2, (sy + ay) / 2, mz), 'trim');
+      const at = (g) => g.rotateY(s * 0.14).translate(s * (wbm + 0.14), yb(mz) + 0.1, mz - 0.01);
+      push(at(new THREE.CylinderGeometry(1, 0.62, 0.105, 8, 1).rotateY(Math.PI / 8).rotateX(-Math.PI / 2).scale(0.094, 0.06, 1)), 'paint');
+      push(at(new THREE.CircleGeometry(0.88, 8).rotateZ(Math.PI / 8).rotateY(Math.PI).scale(0.094, 0.06, 1).translate(0, 0, -0.0555)), 'glass');
     }
     // door handles
     for (const z of [S.seams[1] + 0.17, S.seams[2] + 0.17]) for (const s of [-1, 1]) box(0.016, 0.026, 0.13, s * (wOf(z) + 0.012), y1(z) - 0.16, z, 'chrome');

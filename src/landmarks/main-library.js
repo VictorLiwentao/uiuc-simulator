@@ -61,6 +61,7 @@ export function build(kit) {
     tbox(f, 0.05, 0.05, 0.42, u, v + 0.62, 0.21); tbox(f, 0.06, 0.5, 0.05, u, v + 0.15, 0.025);
     tbox(f, 0.2, 0.08, 0.2, u, v, 0.42); tbox(f, 0.26, 0.46, 0.26, u, v + 0.08, 0.42, RG.lamp);
     tbox(f, 0.36, 0.07, 0.36, u, v + 0.54, 0.42); tbox(f, 0.2, 0.1, 0.2, u, v + 0.61, 0.42); tbox(f, 0.05, 0.12, 0.05, u, v + 0.71, 0.42);
+    { const p = f.w2(u, 0.42); kit.lamp(p[0], v + 0.31, p[1], 0.32); }
   }
   // walkable height over a facade-frame rectangle (u0..u1 along the wall, w0..w1 out from it): rows of raised strips
   // (the walking surface, not colliders: outdoors anything solid over ~0.2 m is a wall)

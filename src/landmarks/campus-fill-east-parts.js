@@ -185,7 +185,7 @@ export function makeParts(F, kit) {
     lines.forEach((t, i) => F.letters(C.white, g, t, W / 2, h - 0.3 - i * 0.28, cap, pitch, -0.015, 0.13));
     const back = F.frame(...(() => { const p = g.P(W, 0, 0.3); return [p[0], p[2]]; })(), -fr.n[0], -fr.n[2]);
     lines.forEach((t, i) => F.letters(C.white, back, t, W / 2, h - 0.3 - i * 0.28, cap, pitch, -0.015, 0.13));
-    const c = g.P(W / 2, 0, 0.15); G.col(c[0], c[2], fr.d[0], fr.d[2], W + 0.2, 0.45, h);
+    const c = g.P(W / 2, 0, 0.15); G.col(c[0], c[2], fr.d[0], fr.d[2], W + 0.2, 0.45, h); kit.signLight(...F.W(c[0], c[2]), ...G.wn(fr.n));
     return true;
   };
   // collision box at local (x, z), its w side along local direction (ux, uz)
@@ -195,21 +195,8 @@ export function makeParts(F, kit) {
   };
 
   // ------------------------------------------------------------------ roofs
-  // hipped roof on any (wound) outline: eaves on an outward offset 'ov' at the wall top y, slopes rising 'pitch' per
-  // metre to a flat deck inset 'inset' metres (keep it under half the narrowest wing). Soffit under the overhang.
-  G.slopeRoof = (ring, y, { ov = 0.45, inset = 4, pitch = 0.6, p = C.slate, soffit = C.white, deck = null, fascia = null } = {}) => {
-    const r = F.wind(ring), out = kit.offset(r, ov), inn = kit.offset(r, -inset);
-    const yE = y - ov * pitch, yT = y + inset * pitch;
-    for (let i = 0; i < r.length; i++) {
-      const j = (i + 1) % r.length, a = r[i], b = r[j], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-3) continue;
-      const nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L;
-      F.quad(p, [out[i][0], yE, out[i][1]], [out[j][0], yE, out[j][1]], [inn[j][0], yT, inn[j][1]], [inn[i][0], yT, inn[i][1]], [nx, 1, nz]);
-    }
-    F.flatPoly(deck || p, inn, yT);
-    if (soffit) F.flatPoly(soffit, out, yE, -1, [kit.offset(r, -0.02)]);
-    if (fascia) F.ext(fascia, out, yE - 0.22, yE, [kit.offset(r, ov - 0.06)]);
-    return { yE, yT, pitch, y };
-  };
+  // hipped roof on any outline: F.slopeRoof in this kit's slate with a white soffit
+  G.slopeRoof = (ring, y, { p = C.slate, soffit = C.white, ...o } = {}) => F.slopeRoof(ring, y, { p, soffit, ...o });
   // flat roof with parapet over an outline with courtyards (holes)
   G.flatRoofH = (ring, holes, y, yTop, { roofP = C.memb, copeP = C.ls, wallP = null, t = 0.3 } = {}) => {
     const r = F.wind(ring), hs = holes.map(h => F.wind(h));
@@ -278,11 +265,9 @@ export function makeParts(F, kit) {
   G.spans = spans;
   // door dressing styles on frame fr at u: the opening is (u ± w/2, yb .. yb + h)
   G.doorDress = (fr, u, w, h, yb, style, o = {}) => {
-    const y1 = yb + h;
+    const y1 = yb + h; F.entrance(fr, u);
     // door leaves: glazed pair with a transom in a dark frame
-    F.fq(o.leaf || C.dark, fr, u - w / 2, u + w / 2, yb, y1, 0.3);
-    F.fq(GL, fr, u - w / 2 + 0.12, u - 0.06, yb + 0.12, y1 - 0.62, 0.28); F.fq(GL, fr, u + 0.06, u + w / 2 - 0.12, yb + 0.12, y1 - 0.62, 0.28);
-    F.fq(GL, fr, u - w / 2 + 0.12, u + w / 2 - 0.12, y1 - 0.5, y1 - 0.1, 0.28);
+    F.door(fr, u, 0.3, { w, h, y0: yb, leaf: 2.25, frameP: o.leaf || C.dark, pull: 'bar' });
     F.hq(C.lsd, fr, u - w / 2, u + w / 2, yb + 0.012, -0.02, 0.3, 1);   // a sill 12 mm proud: flush, it fought the step and the reveal under it
     if (style === 'georgian') {
       for (const s of [-1, 1]) F.fbox(C.white, fr, u + s * (w / 2 + 0.22) - 0.18, u + s * (w / 2 + 0.22) + 0.18, yb, y1 + 0.2, -0.16, 0.02);
@@ -368,7 +353,7 @@ export function makeParts(F, kit) {
       for (const d of dHere) {
         const dy = d.yb ?? yb;
         if (!d.arch) G.doorDress(e.fr, d.u, d.w, d.h, dy, d.style || 'plain', d);
-        else { F.fq(d.leaf || C.door, e.fr, d.u - d.w / 2, d.u + d.w / 2, dy, dy + d.h + d.w / 2, 0.3); }
+        else { F.noteDoor(e.fr, d.u, dy); F.fq(d.leaf || C.door, e.fr, d.u - d.w / 2, d.u + d.w / 2, dy, dy + d.h + d.w / 2, 0.3); }
         let foot = 0;
         if (dy > 0.05 && d.steps !== false) { const n = Math.max(1, Math.round(dy / 0.16)); const sw = d.sw ?? d.w + 1.4; F.steps(C.ls, e.fr, d.u - sw / 2, d.u + sw / 2, dy, n, 0.32, 0); foot = -n * 0.32 - (d.land ?? 0); }
         if (d.walk !== false) G.walk(e.fr, d.u, d.walkW ?? Math.max(2.0, d.w + 0.4), foot, d.maxLen ?? 16);
@@ -537,7 +522,7 @@ export function makeParts(F, kit) {
       G.text(C.white, f, 'UNIVERSITY OF ILLINOIS', W / 2, y0 + H - 0.31, hp * 0.95, hp, dep, 0.15);
       lines.forEach((t, i) => G.text(C.white, f, t, W / 2, y0 + H - 0.56 - i * cap * 1.6, cap, pitch, dep, 0.14));
     }
-    const c = g.P(W / 2, 0, 0.09); G.col(c[0], c[2], fr.d[0], fr.d[2], W + 0.3, 0.3, y0 + H);
+    const c = g.P(W / 2, 0, 0.09); G.col(c[0], c[2], fr.d[0], fr.d[2], W + 0.3, 0.3, y0 + H); kit.signLight(...F.W(c[0], c[2]), ...G.wn(fr.n));
     return true;
   };
 
@@ -564,12 +549,12 @@ export function makeParts(F, kit) {
       for (const [u, s] of [[u0 - ov, -1], [u1 + ov, 1]]) F.tri(colP, fr.P(u, yt + 0.32, -dp - ov), fr.P(u, y2, 0.2), fr.P(u, yt + 0.32, 0.2), [fr.d[0] * s, 0, fr.d[2] * s]);
     } else if (type === 'hip') {
       const hr = Math.min(W / 2, dp) * 0.9, ya = yt + 0.32, yr = ya + (dp + ov) * pitch;
-      F.quad(roofP, fr.P(u0 - ov, ya, -dp - ov), fr.P(u1 + ov, ya, -dp - ov), fr.P(u1 - hr + ov, yr, 0.2), fr.P(u0 + hr - ov, yr, 0.2), [-fr.n[0], 1, -fr.n[2]]);
+      F.sheet(roofP, fr.P(u0 - ov, ya, -dp - ov), fr.P(u1 + ov, ya, -dp - ov), fr.P(u1 - hr + ov, yr, 0.2), fr.P(u0 + hr - ov, yr, 0.2), [-fr.n[0], 1, -fr.n[2]]);
       F.tri(roofP, fr.P(u0 - ov, ya, -dp - ov), fr.P(u0 + hr - ov, yr, 0.2), fr.P(u0 - ov, ya, 0.2), [-fr.d[0], 1, -fr.d[2]]);
       F.tri(roofP, fr.P(u1 + ov, ya, -dp - ov), fr.P(u1 + ov, ya, 0.2), fr.P(u1 - hr + ov, yr, 0.2), [fr.d[0], 1, fr.d[2]]);
     } else if (type === 'gable') {
       const ya = yt + 0.32, rise = (W / 2 + ov) * 0.75, uc = (u0 + u1) / 2;
-      for (const s of [-1, 1]) F.quad(roofP, fr.P(uc + s * (W / 2 + ov), ya, -dp - ov), fr.P(uc + s * (W / 2 + ov), ya, 0.2), fr.P(uc, ya + rise, 0.2), fr.P(uc, ya + rise, -dp - ov), [fr.d[0] * s, 1, fr.d[2] * s]);
+      for (const s of [-1, 1]) F.sheet(roofP, fr.P(uc + s * (W / 2 + ov), ya, -dp - ov), fr.P(uc + s * (W / 2 + ov), ya, 0.2), fr.P(uc, ya + rise, 0.2), fr.P(uc, ya + rise, -dp - ov), [fr.d[0] * s, 1, fr.d[2] * s]);
       F.fpoly(colP, fr, [[u0, ya], [u1, ya], [uc, ya + rise - 0.1]], -dp - 0.02);
     }
     if (rail) for (const [a, b] of spans(W, [[su - u0 - sw / 2, su - u0 + sw / 2]]).map(([a, b]) => [a + u0, b + u0])) {
@@ -660,7 +645,7 @@ export function makeParts(F, kit) {
     // the front door: a panelled door with a glazed upper half, a casing, a transom and steps
     {
       const fr = front.fr, u = du;
-      F.fq(o.doorP || C.door, fr, u - dw / 2, u + dw / 2, yb, yb + dh, 0.16);
+      F.noteDoor(fr, u, yb); F.fq(o.doorP || C.door, fr, u - dw / 2, u + dw / 2, yb, yb + dh, 0.16);
       F.fq(GL, fr, u - dw / 2 + 0.15, u + dw / 2 - 0.15, yb + dh * 0.5, yb + dh - 0.15, 0.15);
       for (const s of [-1, 1]) F.fbox(trim || C.white, fr, u + s * (dw / 2 + 0.06) - 0.07, u + s * (dw / 2 + 0.06) + 0.07, yb, yb + dh + 0.1, -0.06, 0.02);
       F.fbox(trim || C.white, fr, u - dw / 2 - 0.15, u + dw / 2 + 0.15, yb + dh + 0.05, yb + dh + 0.22, -0.08, 0.02);

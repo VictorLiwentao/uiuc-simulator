@@ -51,14 +51,14 @@ export function build(kit) {
   // open ground floor under a ribbon zone: soffit, round columns on the face line, recessed brick/glass wall
   function pilotis(F, u0, u1, name, rec = 2.6) {
     H.hq(TR, C.soffit, F, u0, u1, Y.g1, -0.18, rec, -1);
-    const n = Math.max(2, Math.round((u1 - u0) / 4.6)), st = (u1 - u0) / n;
+    const n = Math.max(1, Math.round(((u1 - u0) / 4.6 - 1) / 2)) * 2 + 1, st = (u1 - u0) / n;
     for (let i = 0; i <= n; i++) { const u = u0 + i * st; if (i === 0 || i === n) continue; H.fcyl(TR, C.col, F, u, 0.25, 0.22, 0, Y.g1, 12); }
     // back wall: brick with glass panels and a pair of door sets in the middle
     const mid = (u0 + u1) / 2, holes = [];
     for (let u = u0 + 1.2; u + 2.4 < u1 - 1.0; u += 4.6) if (Math.abs(u + 1.2 - mid) > 3.4) holes.push({ u0: u, u1: u + 2.4, y0: 0.9, y1: 2.6, D: 0.1 });
     holes.push({ u0: mid - 2.6, u1: mid + 2.6, y0: 0, y1: 2.75, D: 0.12 });
     H.wall(BR, C.brickD, F, u0, u1, 0, Y.g1, rec, holes);
-    for (const h of holes) if (h.y0 === 0) { H.sash(MT, C.door, F, h, rec + 0.1, 0.08, [mid - 1.3, mid, mid + 1.3], [2.3]); H.fbx(MT, C.door, F, mid - 0.9, mid - 0.86, 0.9, 1.1, rec + 0.02, rec + 0.08); }
+    for (const h of holes) if (h.y0 === 0) { H.door(F, mid, rec + 0.11, { w: 5.2, h: 2.75, leaf: 2.2, frame: C.door, pull: 'bar' }); }
     else H.sash(MT, C.mull, F, h, rec + 0.08, 0.06, [h.u0 + 1.2]);
     // end returns of the recess
     H.sq(BR, C.brick, F, u0, 0, Y.g1, -0.02, rec, 1); H.sq(BR, C.brick, F, u1, 0, Y.g1, -0.02, rec, -1);
@@ -69,7 +69,7 @@ export function build(kit) {
     }
   }
   // plain brick zone on face F
-  const brick = (F, u0, u1, y1 = Y.par, holes = []) => H.wall(BR, C.brick, F, u0, u1, 0, y1, 0, holes);
+  const brick = (F, u0, u1, y1 = Y.par, holes = []) => { H.wall(BR, C.brick, F, u0, u1, 0, y1, 0, holes); H.bq(BR, C.brick, F, u0, u1, Y.par - 0.5, y1, 0.28); };   // (and the parapet's back)
   const coping = (F, u0, u1, y) => H.slab(MT, C.cope, F, u0 - 0.06, u1 + 0.06, y, y + 0.16, -0.08, 0.3);
 
   function hall(o) {
@@ -107,6 +107,8 @@ export function build(kit) {
         H.wall(BR, C.brick, F, s0, s1, 0, yt, -d, sl);
         H.fbx(MT, C.door, F, um - 0.55, um + 0.55, 0, 2.25, -d + 0.1, -d + 0.14);
         H.sq(BR, C.brick, F, s0, 0, yt, -d, 0.3, -1); H.sq(BR, C.brick, F, s1, 0, yt, -d, 0.3, 1);
+        for (const [s, e] of [[s0, -1], [s1, 1]]) H.sq(BR, C.brick, F, s, Y.par - 0.5, yt, 0.3, 2.5, e);   // over the roof: its sides and back
+        H.bq(BR, C.brick, F, s0, s1, Y.par - 0.5, yt, 2.5);
         H.hq(BR, C.brick, F, s0, s1, yt, -d, 2.5, 1);
         H.slab(MT, C.cope, F, s0 - 0.06, s1 + 0.06, yt, yt + 0.15, -d - 0.06, 2.6);
       }

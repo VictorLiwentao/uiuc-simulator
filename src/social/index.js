@@ -169,7 +169,9 @@ export class Social {
     el.classList.add('on'); this.snd.invite();
     return true;
   }
-  acceptCard() { const c = this.cardCur; if (!c) return false; this.closeCard(); if (c.onYes) c.onYes(); return true; }
+  // the card, when it can be read (one that waits for room, or lies under a menu, is no answer to Enter; on a phone its own button takes it)
+  cardUp() { return this.cardCur && !this.g.hud.layout.waiting(this.$('#soc-card')) ? this.cardCur : null; }
+  acceptCard() { const c = this.cardUp(); if (!c) return false; this.closeCard(); if (c.onYes) c.onYes(); return true; }
   closeCard(declined, id) {
     if (id && this.cardHeld && this.cardHeld.id === id) this.cardHeld = null;
     const c = this.cardCur; if (!c || (id && c.id !== id)) return;
@@ -244,7 +246,7 @@ export class Social {
   drawMarks() {
     const g = this.g, cam = g.camera, W = innerWidth, H = innerHeight, v = this._v || (this._v = new THREE.Vector3()), P = g.player.pos;
     const layer = this.$('#soc-marks'), show = this.playing();
-    let i = 0;
+    let i = 0;   // (all of them written, then all measured, then all placed: one layout of the page, not one a pin)
     if (show) for (const m of this.marks) {
       v.set(m.x, (m.y ?? 2) + (g.terrain ? g.terrain.warp(m.x, m.z) : 0), m.z).project(cam);
       let x = (v.x * 0.5 + 0.5) * W, y = (-v.y * 0.5 + 0.5) * H; const behind = v.z > 1;
@@ -258,10 +260,11 @@ export class Social {
       let el = this.markEls[i]; if (!el) { el = document.createElement('div'); el.className = 'soc-mk'; el.innerHTML = '<div class="dot"><span></span></div><div class="l"></div>'; layer.appendChild(el); this.markEls[i] = el; }
       const d = Math.hypot(m.x - P.x, m.z - P.z), key = `${m.label}|${m.icon}|${m.color}|${Math.round(d / 5)}|${edge}`;
       if (el._k !== key) { el._k = key; el.querySelector('.dot').style.background = m.color; el.querySelector('span').textContent = m.icon || ''; el.querySelector('.l').textContent = m.label ? `${m.label} · ${fmtD(d)}` : fmtD(d); el.classList.toggle('edge', edge); }
-      if (el._k !== el._wk || !el._w) { el._wk = el._k; el.classList.remove('bare'); el._bare = false; el._w = el.offsetWidth; el._h = el.offsetHeight; }
-      g.hud.layout.pin(el, x, y, el._w, el._h);
-      i++;
+      el._new = el._k !== el._wk || !el._w; if (el._new) { el._wk = el._k; el.classList.remove('bare'); el._bare = false; }
+      el._x = x; el._y = y; i++;
     }
+    for (let j = 0; j < i; j++) { const el = this.markEls[j]; if (el._new) { el._w = el.offsetWidth; el._h = el.offsetHeight; } }
+    for (let j = 0; j < i; j++) { const el = this.markEls[j]; g.hud.layout.pin(el, el._x, el._y, el._w, el._h); }
     for (; i < this.markEls.length; i++) g.hud.layout.unpin(this.markEls[i]);
     // the same markers on the minimap
     const c = this.miniCtx;
@@ -313,7 +316,6 @@ export class Social {
       if (this.jobs.wantsThrow() || this.snow.available()) want.push(['KeyG', this.jobs.wantsThrow() ? 'Throw' : 'Snow', true]);
       if (this.othersCount() || this.jobs.game || this.events.inside()) want.push(['KeyX', 'Chat']);
       if (this.othersCount()) want.push(['KeyZ', 'Ping']);
-      if (this.cardCur && this.cardCur.yes) want.push(['Enter', 'Join', true]);
     }
     const key = want.map(w => w[0] + w[1]).join();
     if (key === this.tbState) return; this.tbState = key;
@@ -327,7 +329,7 @@ export class Social {
     if (this.cardHeld && !this.holdCards()) { const c = this.cardHeld; this.cardHeld = null; this.card(c); }
     if (this.roomNoteEl && g.state === 'play') { this.roomNoteEl.remove(); this.roomNoteEl = null; if (!this.mp.enabled) this.mp.setEnabled(true); }
     g.hud.layout.clock(this.$('#soc-feed'), dt);
-    if (this.cardCur) { if (!g.hud.layout.waiting(this.$('#soc-card'))) this.cardCur.left -= dt; const bar = this.$('#soc-card .bar i'); if (bar) bar.style.width = clamp(this.cardCur.left / (this.cardCur.ttl || 14), 0, 1) * 100 + '%'; if (this.cardCur.left <= 0) this.closeCard(true); }
+    if (this.cardCur) { this.cardCur.left = g.hud.layout.tick(this.$('#soc-card'), this.cardCur.left, dt); const bar = this.$('#soc-card .bar i'); if (bar) bar.style.width = clamp(this.cardCur.left / (this.cardCur.ttl || 14), 0, 1) * 100 + '%'; if (this.cardCur.left <= 0) this.closeCard(true); }
     if (this.playing()) {
       if (I.wasPressed('KeyG')) { if (this.jobs.wantsThrow()) this.jobs.throw(); else this.snow.tryThrow(); }
       if (I.wasPressed('KeyX')) this.chat.toggleWheel();

@@ -43,7 +43,7 @@ export function build(kit) {
   const larN = [[621.5, 338.5], [609.9, 338.7], [609.5, 319.1], [594.4, 319.4], [594.1, 307.9], [613, 307.7], [612.7, 287.4], [624.5, 287.1], [624.8, 301.7], [643.1, 301.3], [643.3, 313.3], [621, 313.7]];
   const larS = [[620.8, 372.7], [621.3, 397.2], [643.9, 396.8], [644.1, 408.5], [625.7, 409], [626, 422.9], [614.2, 422.9], [613.7, 403.8], [595.4, 404.2], [595.1, 392], [610.2, 391.6], [609.8, 372.9]];
   H.hall(larN, { ...larOpts, doors: [[618.7, 287.2], [594.2, 313.6], [643.2, 307.5]], seed: 3 });
-  H.hall(larS, { ...larOpts, doors: [[620.1, 422.9], [595.2, 398.1], [644, 402.6]], seed: 5 });
+  H.hall(larS, { ...larOpts, doors: [[620.1, 422.9], [595.3, 402.2], [644, 402.6]], seed: 5 });
   // a white box cornice under the eaves
   for (const r of [larN, larS]) for (const e of H.ringFrames(r)) H.slab(MT, C.white, e.F, -0.05, e.L + 0.05, LARtop - 0.45, LARtop, -0.3, 0);
   const larRoofN = [[612.8, 624.6, 287.2, 313.5], [594.2, 613, 307.8, 319.3], [621, 643.2, 301.5, 313.5], [609.7, 621.5, 313.5, 338.6]];
@@ -78,7 +78,7 @@ export function build(kit) {
     H.hpave(MT, C.whiteS, VX0, VX1 + 0.3, VZ0 - 0.3, VZ1 + 0.3, VY - 0.001);
     H.quad(MT, C.whiteS, [VX0, VY - 0.001, VZ0 - 0.3], [VX1 + 0.3, VY - 0.001, VZ0 - 0.3], [VX1 + 0.3, VY - 0.001, VZ1 + 0.3], [VX0, VY - 0.001, VZ1 + 0.3], [0, -1, 0]);
     // posts: flat white piers pierced with two stacked ovals (the end posts are wider, as in the photos)
-    const posts = []; const nb = 10; for (let i = 0; i <= nb; i++) posts.push(L * i / nb);
+    const posts = []; const nb = 11; for (let i = 0; i <= nb; i++) posts.push(L * i / nb);
     const V2 = THREE.Vector2;
     for (const u of posts) {
       const w = (u === 0 || u === L) ? 0.9 : 0.55, a = Math.min(Math.max(u - w / 2, 0), L - w);
@@ -116,8 +116,8 @@ export function build(kit) {
       }
     }
     // steps down to the drive, hanging lanterns, shrubs along the deck
-    for (let k = 0; k < 3; k++) H.fbx(TR, C.conc, F, stepU - 1.8, stepU + 1.8, 0, 0.45 - k * 0.15, -0.35 * (k + 1), -0.35 * k + 0.01);
-    for (const u of [L * 0.25, L * 0.75]) { H.fbx(MT, '#2a2a28', F, u - 0.12, u + 0.12, VY - 0.85, VY - 0.45, 1.6, 1.84); H.fq(GL, '#3a3420', F, u - 0.1, u + 0.1, VY - 0.8, VY - 0.5, 1.59); }
+    for (let k = 0; k < 3; k++) H.fbx(TR, C.conc, F, stepU - 1.3, stepU + 1.3, 0, 0.45 - k * 0.15, -0.35 * (k + 1), -0.35 * k + 0.01);
+    for (const u of [L * 0.25, L * 0.75]) { H.fbx(MT, '#2a2a28', F, u - 0.12, u + 0.12, VY - 0.85, VY - 0.45, 1.6, 1.84); H.fq(GL, '#3a3420', F, u - 0.1, u + 0.1, VY - 0.8, VY - 0.5, 1.59); kit.lamp(...F.P(u, VY - 0.65, 1.56), 0.26, 20); }
     for (let u = 1.2; u < L - 1; u += 1.6) if (Math.abs(u - stepU) > 2.6) kit.shrub(VX1 + 0.9, 0, VZ1 - u, 0.9, 1.3, [0.85, 0.95, 0.8]);
   }
 

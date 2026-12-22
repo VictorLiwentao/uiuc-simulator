@@ -46,7 +46,8 @@ function alumni(F, P, kit) {
   const rowsU = [{ y0: 5.8, y1: 8.2, w: 1.45, o: opt() }, { y0: 9.6, y1: 11.6, w: 1.45, o: opt() }];
   const face = (fr, L) => {
     if (L < 2.6) { F.wall(LS, fr, 0, L, 0, G); F.wall(BR, fr, 0, L, G, E); }
-    else { F.punch(LS, fr, 0, L, 0, G, { bay: 3.5, rows: rowsG, margin: 0.4 }); F.punch(BR, fr, 0, L, G, E, { bay: 3.5, rows: rowsU, margin: 0.4 }); }
+    else { F.punch(LS, fr, 0, L, 0, G, { bay: 3.5, rows: rowsG.map(r => ({ ...r, skip: (k, u) => { const q = fr.P(u, 0); return q[2] < -25 && Math.abs(q[0]) < 3.2; } })), margin: 0.4 });   // none behind the north doors
+      F.punch(BR, fr, 0, L, G, E, { bay: 3.5, rows: rowsU, margin: 0.4 }); }
     for (let y = 1.0; y < G - 0.2; y += 0.6) F.fbox(LSd, fr, -0.02, L + 0.02, y, y + 0.04, -0.01, 0.02);
     F.fbox(LS, fr, -0.06, L + 0.06, 0, 0.7, -0.1, 0.02);
     F.fbox(LS, fr, -0.06, L + 0.06, G, G + 0.35, -0.12, 0.02);
@@ -118,8 +119,9 @@ function alumni(F, P, kit) {
     for (let u = 0.2; u < L; u += 0.42) F.fbox(LS, fr, u - 0.07, u + 0.07, 6.1, 6.7, 0.12, 0.26);
     F.fbox(LS, fr, -0.3, L + 0.3, 0, 0.6, 0, 3.6);
     F.steps(LS, fr, 1.2, L - 1.2, 0.6, 3, 0.34, 0);
-    F.fq(WT, F.frame(2.2, -26.25, 0, -1), 0, 4.4, 0.6, 3.9, -0.05);
-    F.fq(F.GL, F.frame(2.0, -26.25, 0, -1), 0, 4.0, 0.7, 3.7, -0.07);
+    const fd = F.frame(2.2, -26.25, 0, -1);
+    F.door(fd, 2.2, -0.08, { w: 4.4, h: 3.3, y0: 0.6, leaf: 2.3, pull: 'bar', frameP: WT });
+    for (const [a, b, y0, y1] of [[-0.18, 0, 0.6, 4.05], [4.4, 4.58, 0.6, 4.05], [0, 4.4, 3.9, 4.05]]) F.fbox(LS, fd, a, b, y0, y1, -0.2, 0.5);   // its stone surround, back to the curved wall
   }
   // planting and trees
   for (const [x, z, h, k] of [[-34, -30, 11, 'oak'], [33, -30, 10, 'maple'], [-36, 14, 10, 'maple'], [36, 16, 11, 'oak'], [-22, 30, 9, 'maple'], [26, 26, 9, 'maple']]) F.tree(x, 0, z, h, k);
@@ -159,6 +161,11 @@ function* mckinley(F, P) {
   // faces of the east wing and connector above the two-storey north-east block
   for (const [fr, L] of [[F.frame(4.7, -20.64, -1, 0), 8.5], [F.frame(4.7, -12.12, 0, -1), 9.05]]) {
     F.punch(BR, fr, 0, L, 8.0, E, { bay: 3.2, rows: rows(E).filter(r => r.y0 > 8), margin: 0.4 });
+  }
+  { // the east wing's front above the one-storey entrance wing
+    const fr = F.frame(18.87, 3.65, 1, 0), L = 17.55;
+    F.punch(BR, fr, 0, L, 4.55, E, { bay: 3.2, rows: rows(E).filter(r => r.y0 > 4.6), margin: 0.4 });
+    F.fbox(WT, fr, 0.12, L - 0.13, E - 0.55, E, -0.35, 0.02);
   }
   // flat roofs: west bar, connector, north-east block, entrance wing
   F.flatRoof(F.rr(-33.87, -21.9, -27.8, 22.17), E, E + 0.6, { roofP: MEM, copeP: LS, wallP: BR });

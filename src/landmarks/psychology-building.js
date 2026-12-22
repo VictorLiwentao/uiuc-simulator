@@ -347,7 +347,7 @@ export function build(kit) {
   for (const [x, z] of [[-12.6, GZ + 1.8], [-1.2, GZ + 1.8], [8.6, GZ + 1.8], [GX + 1.7, 1.8]]) {
     MET.g.push(kit.cyl(0.05, 0.08, 3.6, x, 0, z, 6, true));
     MET.g.push(kit.cyl(0.09, 0.09, 0.12, x, 3.56, z, 6));
-    LMP.g.push(new THREE.SphereGeometry(0.23, 10, 7).translate(x, 3.88, z));
+    LMP.g.push(new THREE.SphereGeometry(0.23, 10, 7).translate(x, 3.88, z)); kit.lamp(x, 3.88, z, 0.46, 45);
     colBox(x - 0.1, x + 0.1, z - 0.1, z + 0.1, 3.6);
   }
 

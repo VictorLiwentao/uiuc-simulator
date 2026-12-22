@@ -115,6 +115,7 @@ const CSS = `
   border: 1px solid rgba(244,234,216,.3); background: rgba(12,22,40,.6); color: #f4ead8; min-height: 32px; }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
   #fun-pts { top: calc(14px + var(--sat)); right: calc(118px + var(--sar)); font-size: calc(15px * var(--s)); padding: 5px 11px 5px 7px; }
+  @media (max-width: 340px) { #fun-pts { right: calc(70px + var(--sar)); } }
   #fun-dlg { bottom: calc(12px + var(--sab)); padding: 20px 18px 14px; }
   #fun-dlg .tx { font-size: calc(16.5px * var(--s)); }
   #fun-dlg .hint { display: none; }
@@ -188,11 +189,12 @@ export class UI {
     }
     const play = this.g.state === 'play', L = this.g.hud.layout;
     this.pts.style.opacity = play || this.g.state === 'paused' ? 1 : 0;
-    if (L.waiting(this.splash)) {   // no room for it yet: its four seconds haven't begun (the name of a race that is starting is news for a moment only)
-      this.splashUntil += dt * 1000;
+    const until = this.splash.classList.contains('on') && this.splashUntil > performance.now() ? L.until(this.splash, this.splashUntil) : this.splashUntil;
+    if (until !== this.splashUntil) {   // no room for it yet: its four seconds haven't begun (the name of a race that is starting is news for a moment only)
+      this.splashUntil = until; if (until < performance.now()) this.splash.classList.remove('on');
       if (this.cur && this.cur.now && (this.cur.t = (this.cur.t || 0) + dt) > 1.5) { this.splash.classList.remove('on'); this.splashUntil = 0; }
     }
-    if (this.polaLeft > 0 && !L.waiting(this.pola) && (this.polaLeft -= dt) <= 0) this.pola.classList.remove('on');
+    if (this.polaLeft > 0 && (this.polaLeft = L.tick(this.pola, this.polaLeft, dt)) <= 0) this.pola.classList.remove('on');
     if (play && !this.g.hud.root.classList.contains('hidden')) {
       if (this.splashQ.length && !this.fun.splashing() && !this.g.hud.holdNews()) this.showSplash(...this.splashQ.shift());
       else if (this.pending && this.pending.length && !(this.popT > 0)) { const [n, why] = this.pending.shift(); this.pop(n, why); this.popT = 0.5; }

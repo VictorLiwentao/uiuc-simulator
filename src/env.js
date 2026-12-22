@@ -101,14 +101,19 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
     // the same share of haze swamps everything dark (High looked milky from the air next to Low), so there most of it is
     // mixed in square-root space, close to what the eye sees. (All of it, and far trees stood out like paper cut-outs.)
     vec3 hazy = mix(gl_FragColor.rgb, fc, fogFactor);
-    if (uFogHdr > 0.0) { vec3 m = mix(sqrt(max(gl_FragColor.rgb, 0.0)), sqrt(fc), fogFactor); hazy = mix(hazy, m * m, 0.6); }
+    if (uFogHdr > 0.0) { fc *= uFogHdr; hazy = mix(gl_FragColor.rgb, fc, fogFactor); vec3 m = mix(sqrt(max(gl_FragColor.rgb, 0.0)), sqrt(fc), fogFactor); hazy = mix(hazy, m * m, 0.6); }
     gl_FragColor.rgb = hazy;
   }
 #endif`;
 
 // Lamp light (lamps.js): every lamp near the player is drawn into uLampMap (ground illuminance, × head height,
 // × direction to the lamp). Lit materials add it as diffuse light: full on the ground, on walls and people facing a
-// lamp, nothing above the lamp heads (vFogWorld.y is height above the local ground: the terrain lift is not in it).
+// lamp, next to nothing above the lamp heads (vFogWorld.y is height above the local ground: the terrain lift is not in it).
+// (nightTint: colours are painted for sunshine, and a lamp or a torch turned lawns neon and brick to embers: by night
+// they are a little greyer, greens the most)
+THREE.ShaderChunk.common += `
+vec3 nightTint( vec3 c ) { float m = max( c.r, c.b ); return mix( c, vec3( dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ) ), c.g > m ? 0.14 + min( 0.24, 1.2 * ( c.g - m ) / c.g ) : 0.14 ); }
+`;
 THREE.ShaderChunk.lights_fragment_end += `
 #if defined( USE_FOG ) && ( defined( STANDARD ) || defined( LAMBERT ) || defined( PHONG ) )
   if (uLampK > 0.0) {
@@ -119,14 +124,20 @@ THREE.ShaderChunk.lights_fragment_end += `
       vec4 lm = texture2D(uLampMap, luv);
       if (lm.r > 0.002) {
         float lhy = lm.g / lm.r;
-        float lhk = 1.0 - smoothstep(lhy - 0.4, lhy + 1.4, vFogWorld.y);
+        float lhk = 1.0 - smoothstep(lhy - 0.4, max(lhy + 1.4, 6.0), vFogWorld.y);   // (a name above a door still catches the light over it)
         vec3 lnW = transpose(mat3(viewMatrix)) * normal;
         // up-facing surfaces near the head's height (tree canopies, awnings) meet its light at a grazing angle
         float lup = 1.0 - 0.8 * smoothstep(0.2 * lhy, 0.9 * lhy, vFogWorld.y);
         float lf = max(lnW.y, 0.0) * lup + 0.8 * max(dot(lnW.xz, lm.ba / lm.r), 0.0) + 0.08;
-        reflectedLight.directDiffuse += uLampCol * (lm.r * uLampK * lw * lhk * min(lf, 1.2)) * BRDF_Lambert(material.diffuseColor);
+        reflectedLight.directDiffuse += uLampCol * (lm.r * uLampK * lw * lhk * min(lf, 1.2)) * BRDF_Lambert(nightTint(material.diffuseColor));
       }
     }
+    // Out on the campus the picture is exposed for the dark: where lamps and torch meet on a pale wall or a white door
+    // the light eases off toward white, as it does for an eye, instead of burning out.
+    #if NUM_SPOT_LIGHTS > 0
+    vec3 dd = reflectedLight.directDiffuse;
+    reflectedLight.directDiffuse = dd / (1.0 + 0.45 * uLampK * max(dd.r, max(dd.g, dd.b)));
+    #endif
   }
 #endif
 `;
@@ -157,14 +168,25 @@ function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h
 // ---------------------------------------------------------------- sky light in the shade
 // On its own the sky map lights shaded ground strong blue (pale paving in a building's shadow came out about
 // (89, 117, 154)). Real shade also takes bounce off the sunlit ground and walls around it, so by day part of the
-// diffuse sky light is greyed toward a faintly warm neutral; night keeps its blue. uIblGrey rides on the terrain
+// sky light is greyed toward a faintly warm neutral; night keeps its blue. uIblGrey rides on the terrain
 // uniforms, which every material receives.
 TU.uIblGrey = { value: 0 };
 THREE.ShaderChunk.common += '\nuniform float uIblGrey;\n';
-THREE.ShaderChunk.lights_fragment_end += `
+// (the light is greyed, not what the surface makes of it: brick stays red and grass green. Rough surfaces mirror the
+// same blue sky a little, dark asphalt mostly that, so their share is greyed too; glass and polished stone keep it)
+THREE.ShaderChunk.lights_fragment_end = `
 #if defined( RE_IndirectDiffuse )
-	{ vec3 id = reflectedLight.indirectDiffuse; float l = dot( id, vec3( 0.2126, 0.7152, 0.0722 ) );
-	  reflectedLight.indirectDiffuse = mix( id, vec3( l ) * vec3( 1.03, 1.0, 0.96 ), uIblGrey ); }
+	{ const vec3 W = vec3( 0.2126, 0.7152, 0.0722 ), N = vec3( 1.03, 1.0, 0.96 );
+	  irradiance = mix( irradiance, dot( irradiance, W ) * N, uIblGrey );
+	  iblIrradiance = mix( iblIrradiance, dot( iblIrradiance, W ) * N, uIblGrey );
+	#if defined( RE_IndirectSpecular ) && defined( STANDARD )
+	  radiance = mix( radiance, dot( radiance, W ) * N, uIblGrey * smoothstep( 0.45, 0.8, material.roughness ) );
+	#endif
+	}
+#endif
+` + THREE.ShaderChunk.lights_fragment_end + `
+#if defined( RE_IndirectDiffuse )
+	reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, vec3( dot( reflectedLight.indirectDiffuse, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.4 * uIblGrey );   // (colours are a little quieter in the shade)
 #endif
 `;
 
@@ -175,7 +197,7 @@ THREE.ShaderChunk.lights_fragment_end += `
 // posts on the ground: they count in part (uMoonK: 1 when the campus's directional light is the moon, sunshadow.js).
 // uSkyShare is 0 on the direct path, where alpha stays 1. SKY_SHARE is set by postfx.js where there may be
 // post-processing at all: the other presets do not even carry the sums.
-TU.uSkyShare = { value: 0 }; TU.uFogHdr = TU.uSkyShare;   // (the haze asks the same question: is this drawn for post-processing?)
+TU.uSkyShare = { value: 0 }; TU.uFogHdr = { value: 0 };   // (for the haze: 0 on the direct path; under post-processing 1 over what the exposure is lifted by: the haze is the sky's colour, and the sky is not exposed)
 TU.uMoonK = { value: 0 };
 THREE.ShaderChunk.common += '\nuniform float uSkyShare, uMoonK;\n';
 {
@@ -197,6 +219,38 @@ ${next}`);
     diffuseColor.a = 1.0 - 0.5 * uSkyShare * clamp( dot( bare, W ) / max( dot( outgoingLight, W ), 1e-4 ), 0.0, 1.0 ); }
 #endif
 ${out}`);
+}
+
+// ---------------------------------------------------------------- the player's torch and soft light (nightlight.js)
+// Both stand within metres of what they light. As three.js draws them, the torch's mirror image in a window is thousands
+// of times brighter than white (bloom made a white panel of it), a pale wall a few steps away burns out, and the soft
+// light above the player glints in every car roof and pane. So in the campus scene (the only one with a spotlight; the
+// rooms' own point lights stay as they are): the torch's cone falls away as a bell, from a neutral core to a warm rim;
+// its highlight is squeezed to a small soft glint; and the soft light has no highlight. Where neither light reaches,
+// and by day, none of this runs.
+{
+  const C = THREE.ShaderChunk, call = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+  const at = C.lights_fragment_begin.indexOf('#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )'), i0 = C.lights_fragment_begin.indexOf(call), i1 = C.lights_fragment_begin.indexOf(call, at), i2 = C.lights_fragment_begin.indexOf('getDirectionalLightInfo');
+  if (i0 < 0 || at < i0 || i1 < at || i2 < i1) throw new Error('env: three.js changed its light loops');
+  const b = C.lights_fragment_begin;
+  C.lights_fragment_begin = b.slice(0, i0) + `#if NUM_SPOT_LIGHTS > 0
+		if ( directLight.visible ) {
+			vec3 s0 = reflectedLight.directSpecular;
+			${call}
+			reflectedLight.directSpecular = s0;
+		}
+		#else
+		${call}
+		#endif` + b.slice(i0 + call.length, i1) + `if ( directLight.visible ) {
+			vec3 d0 = reflectedLight.directDiffuse, s0 = reflectedLight.directSpecular;
+			float core = smoothstep( spotLight.coneCos, 1.0, dot( directLight.direction, spotLight.direction ) );
+			directLight.color *= core * mix( vec3( 1.0, 0.8, 0.56 ), vec3( 1.0 ), core );
+			${call}
+			vec3 d = reflectedLight.directDiffuse - d0, s = reflectedLight.directSpecular - s0;
+			float sm = max( s.r, max( s.g, s.b ) );
+			reflectedLight.directDiffuse = d0 + nightTint( d );
+			reflectedLight.directSpecular = s0 + s * ( 1.7 / ( sm + 60.0 ) );
+		}` + b.slice(i1 + call.length);
 }
 
 // ---------------------------------------------------------------- noise texture (value lattice, read with texelFetch)
@@ -236,10 +290,11 @@ export function sunPosition(hour, dayOfYear = 268, utcOffset = -5) {
 // more exposure. The sky is never tone mapped, so it stays dark and the night still reads as night; only the ground,
 // walls, people and props come up out of the black. Values are the extra at full night (scaled by uNight).
 //   moon: moonlight intensity · env: added sky-light (IBL) intensity · exp: exposure gain · fill: the player's soft light
+//   town: the glow of the town round about, on walls (see where the sky's light is made)
 export const NIGHT_VIS = {
-  natural: { label: 'Natural', moon: 0.55, env: 0.35, exp: 0.12, fill: 0.6 },
-  balanced: { label: 'Balanced', moon: 0.85, env: 0.8, exp: 0.26, fill: 1 },
-  bright: { label: 'Bright', moon: 1.3, env: 1.7, exp: 0.55, fill: 1.35 },
+  natural: { label: 'Natural', moon: 0.55, env: 0.35, exp: 0.12, fill: 0.6, town: 0.06 },
+  balanced: { label: 'Balanced', moon: 0.85, env: 0.8, exp: 0.26, fill: 1, town: 0.11 },
+  bright: { label: 'Bright', moon: 1.3, env: 1.7, exp: 0.55, fill: 1.35, town: 0.17 },
 };
 
 function sampleKeys(el) {
@@ -257,7 +312,7 @@ function sampleKeys(el) {
 const SKY_VS = `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }`;
 const SKY_FS = `
 uniform vec3 uSkyTop, uSkyMid, uHorizon, uHorizonSun, uSunDir, uSunCol, uCloudCol;
-uniform float uNight, uTime; uniform sampler2D uNoise; uniform float uCover, uFlash, uSkyFog, uSkyAlpha;
+uniform float uNight, uTime; uniform sampler2D uNoise; uniform float uCover, uFlash, uSkyFog, uSkyAlpha, uTown;
 varying vec3 vDir;
 float n2(vec2 p){ return texture2D(uNoise, p).r; }
 float fbm(vec2 p){ float a=0.5, s=0.0; for(int i=0;i<5;i++){ s += a*texture2D(uNoise, p).r; p = p*2.03 + vec2(0.17,0.31); a*=0.5; } return s / 0.97; }
@@ -300,6 +355,7 @@ void main(){
   col += uSunCol * disc * 3.0 * day;
   col = mix(col, hor * 1.05, uSkyFog * (1.0 - 0.35 * smoothstep(0.0, 1.0, h)));
   col += vec3(0.75, 0.8, 1.0) * uFlash * (0.5 + 0.5 * smoothstep(-0.1, 0.4, h));
+  col += vec3(1.0, 0.87, 0.72) * uTown * exp(-abs(h) * 4.0);
   gl_FragColor = vec4(col, uSkyAlpha); // alpha 0 marks sky for the post pass (never tone mapped)
   #include <colorspace_fragment>
 }`;
@@ -314,7 +370,7 @@ export class Environment {
     this.setNightVis(localStorage.getItem('uiuc.nightvis') || 'balanced', false);
     U.uNoise.value = makeNoiseTexture(256);
     this.skyMat = new THREE.ShaderMaterial({
-      uniforms: { ...U }, vertexShader: SKY_VS, fragmentShader: SKY_FS,
+      uniforms: { ...U, uTown: { value: 0 } }, vertexShader: SKY_VS, fragmentShader: SKY_FS,
       side: THREE.BackSide, depthWrite: false, depthTest: true, toneMapped: false, fog: false,
     });
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), this.skyMat);
@@ -359,7 +415,7 @@ export class Environment {
   setHour(h) { this.hour = ((h % 24) + 24) % 24; this.lastEnvEl = 999; }
   setNightVis(k, persist = true) {
     if (!NIGHT_VIS[k]) k = 'balanced';
-    this.nightVis = k; this.nv = NIGHT_VIS[k];
+    this.nightVis = k; this.nv = NIGHT_VIS[k]; this.lastEnvEl = 999;   // (its town glow is in the sky's light: make that again)
     if (persist) localStorage.setItem('uiuc.nightvis', k);
   }
   // clock: 'golden' (held), 'pass' (runs at a minute a second), 'real' (Champaign time now)
@@ -403,8 +459,9 @@ export class Environment {
     U.uHorizon.value.copy(k.hor); U.uHorizonSun.value.copy(k.horSun);
     U.uCloudCol.value.copy(k.cloud);
     U.uNight.value = k.night;
-    // (with the sun low the sky gives more of the light, and as blue as it is it took the evening's gold off the paving)
-    TU.uIblGrey.value = (0.72 - 0.1 * THREE.MathUtils.smoothstep(s.el, 9, 24)) * (1 - k.night);
+    // (with the sun low the sky gives more of the light, and as blue as it is it took the evening's gold off the paving;
+    // and eyes used to the shade no longer see it blue: eyes.js)
+    TU.uIblGrey.value = (0.72 - 0.1 * THREE.MathUtils.smoothstep(s.el, 9, 24) + 0.3 * (this.eyes ? this.eyes.k : 0)) * (1 - k.night);
     U.uNightG.value = 0.62 * THREE.MathUtils.smoothstep(k.night, 0.3, 0.95);
     U.uFogP.value.set(k.fog, k.fog * 0.35, 1 / 45, Math.min(1, 0.92 + 0.01 * (wx.fog - 1)));
     this.scene.fog.color.copy(k.hor);
@@ -424,7 +481,8 @@ export class Environment {
     const nv = this.nv, n = k.night;
     this.moon.intensity = n * nv.moon * (1 - 0.65 * ov);
     this.nightLift = n * nv.env * (1 + 0.35 * ov);
-    if (this.renderer) this.renderer.toneMappingExposure = 0.95 * (1 + n * nv.exp);
+    this.lift = 1 + (this.eyes ? this.eyes.k : 0);   // (eyes.js: used to the shade)
+    if (this.renderer) this.renderer.toneMappingExposure = 0.95 * (1 + n * nv.exp) * this.lift;
     this.shadowDir.copy(dir);
     this.placeSun(focus);
 
@@ -434,7 +492,13 @@ export class Environment {
     if (Math.abs(s.el - this.lastEnvEl) > 0.6 || (wxMoved && this.envCool <= 0)) {
       this.lastEnvEl = s.el; this.lastEnvCover = wx.cover; this.lastEnvSnow = wx.snow; this.envCool = 0.5;
       const prev = this.envRT;
+      // After dark a town lights its own walls: lit streets, lawns and windows all round throw light at them from the
+      // side and from below, which the moon and the night sky do not, and walls facing away from the moon came out pure
+      // black. That glow is only in the light, never in the sky one sees (stars and all stay as dark as they are).
+      const town = this.skyMat.uniforms.uTown; town.value = n * nv.town;
+      this.groundMat.color.r += n * nv.town * 0.5; this.groundMat.color.g += n * nv.town * 0.44; this.groundMat.color.b += n * nv.town * 0.38;
       this.envRT = this.pmrem.fromScene(this.envScene, 0.02, 0.1, 500);
+      town.value = 0;
       this.scene.environment = this.envRT.texture;
       if (prev) prev.dispose();
     }

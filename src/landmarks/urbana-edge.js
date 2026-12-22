@@ -18,6 +18,7 @@
 //    the St. Patrick parish hall; the Europa House pavilion on its stone terraces.
 // Shop doors (game.interiors.doors) each get a real entrance at the door. The map footprints keep their collision.
 // Draw calls: brick, stone, glass, roof (facade kit) + parked cars = 5.
+import { clearPosts } from './door-kit.js';
 import { makeFacadeKit } from './facade-kit.js';
 import { makeParts } from './urbana-edge-parts.js';
 import { parkedCars } from './car-kit.js';
@@ -139,7 +140,7 @@ function makeHelpers(F, G, C, K, kit) {
   // a front door with a frame and a little glass, on wall frame fr at u, from y0; dep: the face it stands on (a shopfront's
   // glass layers, say), so its own layers stay in front of them
   H.door = (fr, u, y0, { w = 1.0, h = 2.2, p = C.door, frame = C.white, glass = true, arch = false, dep = 0 } = {}) => {
-    F.fq(frame, fr, u - w / 2 - 0.12, u + w / 2 + 0.12, y0, y0 + h + 0.12, dep - 0.012);
+    F.noteDoor(fr, u, y0); F.fq(frame, fr, u - w / 2 - 0.12, u + w / 2 + 0.12, y0, y0 + h + 0.12, dep - 0.012);
     F.fq(p, fr, u - w / 2, u + w / 2, y0, y0 + h, dep - 0.03);
     if (arch) F.fpoly(p, fr, Array.from({ length: 9 }, (_, k) => [u + Math.cos(k / 8 * Math.PI) * w / 2, y0 + h + Math.sin(k / 8 * Math.PI) * w / 2]), dep - 0.03);
     if (glass) F.fq(F.GL, fr, u - w / 2 + 0.15, u + w / 2 - 0.15, y0 + h * 0.62, y0 + h - 0.15, dep - 0.04);
@@ -153,7 +154,7 @@ function makeHelpers(F, G, C, K, kit) {
     F.fbox(o.deckP || C.paveDk, fr, u0, u1, 0, yb, -dp, 0.02);
     F.fq(o.skirt || C.shadow, fr, u0, u1, 0.05, yb - 0.08, -dp - 0.012);
     const n = o.cols ?? Math.max(2, Math.round((u1 - u0) / 2.4) + 1);
-    const cs = []; for (let k = 0; k < n; k++) cs.push(u0 + 0.18 + k * (u1 - u0 - 0.36) / (n - 1));
+    const cs = clearPosts(Array.from({ length: n }, (_, k) => u0 + 0.18 + k * (u1 - u0 - 0.36) / (n - 1)), su, sw / 2 + 0.1);
     for (const u of cs) {
       if (o.round) { const q = fr.P(u, 0, -dp + 0.2); F.cyl(colP, 0.09, 0.11, h - yb, q[0], yb, q[2], 8); }
       else F.fbox(colP, fr, u - 0.1, u + 0.1, yb, h, -dp + 0.1, -dp + 0.3);
@@ -162,7 +163,7 @@ function makeHelpers(F, G, C, K, kit) {
     F.fbox(trim, fr, u0 - 0.05, u1 + 0.05, h, h + 0.28, -dp, -dp + 0.3);
     const pitch = o.pitch ?? 0.32, ov = 0.3, yo = h + 0.28, yi = yo + (dp + ov) * pitch;
     if (o.roof !== 'flat') {
-      F.quad(roofP, fr.P(u0 - ov, yo, -dp - ov), fr.P(u1 + ov, yo, -dp - ov), fr.P(u1 + ov, yi, 0), fr.P(u0 - ov, yi, 0), [fr.n[0], 1, fr.n[2]]);
+      F.sheet(roofP, fr.P(u0 - ov, yo, -dp - ov), fr.P(u1 + ov, yo, -dp - ov), fr.P(u1 + ov, yi, 0), fr.P(u0 - ov, yi, 0), [fr.n[0], 1, fr.n[2]]);
       if (o.roof === 'hip') {
         F.tri(roofP, fr.P(u0 - ov, yo, -dp - ov), fr.P(u0 - ov, yi, 0), fr.P(u0 - ov - (dp + ov) * 0.9, yo, 0), [-fr.d[0], 1, -fr.d[2]]);
         F.tri(roofP, fr.P(u1 + ov, yo, -dp - ov), fr.P(u1 + ov + (dp + ov) * 0.9, yo, 0), fr.P(u1 + ov, yi, 0), [fr.d[0], 1, fr.d[2]]);
@@ -504,7 +505,7 @@ const BUILD = {
           for (const s of [-1, 1]) F.quad(C.shingle, fr.P(u + s * (gw / 2 + 0.35), E - 0.12, -0.5), fr.P(u + s * (gw / 2 + 0.35), E - 0.12, 2.6), fr.P(u, E + rise + 0.12, 2.6), fr.P(u, E + rise + 0.12, -0.5), [fr.d[0] * s, 1, fr.d[2] * s]);
           G.fw({ ...fr, P: (uu, y, d) => fr.P(uu, y, d - 0.3) }, u, E + 0.5, E + 1.6, 0.9, { frame: C.white, mull: true });
           for (const y of [3.8, 6.8]) { F.fq(C.black, fr, u - 1.4, u + 1.4, y, y + 2.5, -0.31); G.fw({ ...fr, P: (uu, yy, d) => fr.P(uu, yy, d - 0.31) }, u, y + 0.1, y + 2.2, 1.6, { frame: C.white, mull: true, lite: true }); F.fbox(C.white, fr, u - 1.4, u + 1.4, y + 0.95, y + 1.02, -0.4, -0.3); for (let uu = u - 1.3; uu < u + 1.35; uu += 0.15) F.fbox(C.white, fr, uu - 0.02, uu + 0.02, y, y + 0.95, -0.37, -0.33); }
-          F.fq(C.white, fr, u - 0.75, u + 0.75, 0.7, 3.0, -0.31); F.fq(F.GL, fr, u - 0.6, u + 0.6, 0.75, 2.85, -0.32);
+          F.fq(C.white, fr, u - 0.75, u + 0.75, 0.7, 3.0, -0.31); F.door(fr, u, -0.325, { w: 1.3, h: 2.2, y0: 0.7, leaf: 2.05, wood: true, flat: 0.4, frameP: C.white, pullP: C.alu });
           const hw = 1.6, y2 = 3.25;
           F.fbox(C.white, fr, u - hw, u + hw, y2 - 0.2, y2, -1.9, -0.3);
           for (const s of [-1, 1]) F.fbox(C.white, fr, u + s * (hw - 0.15) - 0.12, u + s * (hw - 0.15) + 0.12, 0.7, y2 - 0.2, -1.85, -1.6);
@@ -560,7 +561,7 @@ const BUILD = {
         const fr = e.fr, L = e.L, u = L / 2, E = c.E;
         // limestone Tudor-arch door surround with the wood door
         F.fbox(C.lsd, fr, u - 1.0, u + 1.0, 0.9, 3.4, -0.25, 0.02);
-        F.fq(K.woodDk, fr, u - 0.55, u + 0.55, 0.9, 3.0, -0.26); F.fpoly(K.woodDk, fr, [[u - 0.55, 3.0], [u + 0.55, 3.0], [u + 0.3, 3.2], [u, 3.25], [u - 0.3, 3.2]], -0.26);
+        F.fq(K.woodDk, fr, u - 0.55, u + 0.55, 0.9, 3.0, -0.26); F.door(fr, u, -0.27, { w: 1.1, h: 2.05, y0: 0.9, leaf: 2.0, wood: true, flat: 0.4, frameP: K.woodDk, pullP: F.P('stone', '#b08d4a') }); F.fpoly(K.woodDk, fr, [[u - 0.55, 3.0], [u + 0.55, 3.0], [u + 0.3, 3.2], [u, 3.25], [u - 0.3, 3.2]], -0.26);
         F.steps(C.lsd, fr, u - 1.0, u + 1.0, 0.9, 5, 0.3, -0.25); G.walk(fr, u, 1.6, -1.8, 22);
         // the half-timbered end bay on the south end: stucco panels with dark timbers on the top floor, a gable above
         for (const [a, b] of [[L - 4.6, L - 0.3]]) {
@@ -696,7 +697,7 @@ const BUILD = {
             F.fbox(C.white, fr, u - hw, u + hw, y2 - 0.2, y2, -1.3, 0);
             for (const s of [-1, 1]) F.fbox(C.white, fr, u + s * (hw - 0.12) - 0.1, u + s * (hw - 0.12) + 0.1, 0, y2 - 0.2, -1.25, -1.05);
             F.fpoly(C.white, fr, [[u - hw, y2], [u + hw, y2], [u, y2 + 0.9]], -1.3);
-            for (const s of [-1, 1]) F.quad(C.shingle, fr.P(u + s * (hw + 0.15), y2, -1.4), fr.P(u + s * (hw + 0.15), y2, 0), fr.P(u, y2 + 0.95, 0), fr.P(u, y2 + 0.95, -1.4), [fr.d[0] * s, 1, fr.d[2] * s]);
+            for (const s of [-1, 1]) F.sheet(C.shingle, fr.P(u + s * (hw + 0.15), y2, -1.4), fr.P(u + s * (hw + 0.15), y2, 0), fr.P(u, y2 + 0.95, 0), fr.P(u, y2 + 0.95, -1.4), [fr.d[0] * s, 1, fr.d[2] * s]);
             for (const s of [-1, 1]) { const q = fr.P(u + s * (hw - 0.12), 0, -1.15); kit.collideCircle(...F.W(q[0], q[2]), 0.15, 3); }
             G.walk(fr, u, 1.6, -0.6, 14);
           }
@@ -745,7 +746,7 @@ const BUILD = {
     F.box(LS, lx0 + 0.45, lx1 - 0.45, lh - 0.12, lh, lz0, lz1 - 0.45);
     F.box(LS, lx0 - 0.15, lx1 + 0.15, lh, lh + 0.3, lz0, lz1 + 0.15);
     F.roof(C.slate, lx0, lx1, lz0, lz1, lh + 0.3, { pitch: 0.32, ov: 0.35, type: 'hip', soffit: LS });
-    { const fr = F.frame(925.95 - 1.5, 377.35, 0, 1); F.fq(C.door, fr, 0.5, 2.5, yb, yb + 2.4, -0.01); F.fq(F.GL, fr, 0.7, 2.3, yb + 1.7, yb + 2.3, -0.02); }
+    { const fr = F.frame(925.95 - 1.5, 377.35, 0, 1); F.door(fr, 1.5, -0.02, { w: 2.0, h: 2.4, y0: yb, leaf: 2.05, wood: true, flat: 0.4, frameP: C.door, pullP: F.P('stone', '#b08d4a') }); }
     G.greek(LS, front, 'BSY', W / 2, lh - 0.95, 0.55, 0.75, -0.03, 0.16);
     // the brick-walled terrace in front, the stair down the middle, the walk to Ohio
     const tz = 386.4;
@@ -767,7 +768,7 @@ const BUILD = {
     const rows = [{ y0: 1.5, y1: 3.0, w: 1.3 }, { y0: 4.2, y1: 5.6, w: 1.2 }];
     const m = H.mass({
       x0: 831.3, x1: 857.6, z0: 423.1, z1: 434.4, E, yb, wall: ST, base: LS, rows, winO: wo, bay: 3.4, attic: true, atticW: 1.0,
-      roof: { type: 'gable', axis: 'x', pitch: 1.05, ov: 0.3, p: SL, soffit: LS, gableP: ST },
+      roof: { type: 'gable', axis: 'x', pitch: 1.05, ov: 0.32, p: SL, soffit: LS, gableP: ST },
       sides: { n: { gaps: [[8.5, 15.5]], us: [15.0, 17.4, 25.4], fn: (fr, L) => {
         // the white door in a Tudor-arch stone surround
         const u = 12.0;

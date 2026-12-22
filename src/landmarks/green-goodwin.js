@@ -15,6 +15,7 @@
 // Building - Northeast: no usable photos were found; massing, roof forms and heights follow aerial imagery (a brick
 // block under a mansard roof with dormers; a two-storey brick block under a grey gable roof; a one-storey high-bay
 // service shed with overhead doors), detailed in the same campus brick language.
+import { drawDoor } from './door-kit.js';
 import { GROUND } from '../layers.js';
 export const meta = { name: 'Green and Goodwin halls', osm: ['w142439010', 'w142439014', 'w265351154', 'w274712210', 'w1318799335'] };
 
@@ -116,6 +117,11 @@ export function* build(kit) {
     if (o.transom) dbox(MT, fr, u, o.transom, w, 0.06, D - 0.06, D - 0.005);
     if (o.sill !== false) { paint(TR, o.sillCol ?? '#cfc8b8'); dbox(TR, fr, u, y0 - 0.1, w + 0.12, 0.1, -0.06, 0.02); }
   }
+  // the shared door set, w x h round u, its glass 'dep' behind the wall plane
+  const doors = (fr, u, dep, w, h, y = 0) => drawDoor({ w, h, y0: y, leaf: 2.2, pull: 'bar' }, u, dep, (role, u0, u1, y0, y1, d0, d1) => {
+    if (role === 'glass') return face(GL, fr, u0, u1, y0, y1, d0);
+    paint(MT, role === 'pull' ? '#c6cacc' : '#2b2826'); dbox(MT, fr, (u0 + u1) / 2, y0, u1 - u0, y1 - y0, d0, d1);
+  });
   // Daniels-wing unit: one opening, a cream panel below and a 2 x 2 window above
   function unit(fr, holes, u, y0, ym, y1, w, panel) {
     const D = 0.2;
@@ -163,7 +169,7 @@ export function* build(kit) {
   function lamp(x, z, h = 4.2) {   // black pole with a white globe
     paint(MT, '#1e1f21'); cyl(MT, 0.13, 0.16, 0.5, x, 0, z, 8); cyl(MT, 0.05, 0.07, h - 0.4, x, 0.5, z, 6, true);
     cyl(MT, 0.12, 0.08, 0.14, x, h - 0.05, z, 8);
-    paint(TR, '#f2f0ea'); put(TR, new THREE.SphereGeometry(0.3, 10, 7).translate(x, h + 0.33, z));
+    paint(TR, '#f2f0ea'); put(TR, new THREE.SphereGeometry(0.3, 10, 7).translate(x, h + 0.33, z)); kit.lamp(...tp([x, h + 0.33, z]), 0.6, 50);
   }
   function bikeRack(x0, z0, x1, z1, n) {
     paint(MT, '#8f9396');
@@ -283,9 +289,8 @@ export function* build(kit) {
       // recessed glazed entrance: two pairs of doors and sidelights
       const eh = { u: (ENT0 + ENT1) / 2, w: ENT1 - ENT0, y0: 0.6, y1: 3.15, D: 1.2 }; holes.push(eh);
       paint(MT, '#2b2826');
-      for (let k = 0; k <= 6; k++) dbox(MT, w.W.fr, ENT0 + k * (ENT1 - ENT0) / 6, 0.6, 0.08, 2.55, 1.12, 1.2);
-      dbox(MT, w.W.fr, eh.u, 2.85, ENT1 - ENT0, 0.08, 1.12, 1.2);
-      for (const s of [-1, 1]) dbox(MT, w.W.fr, eh.u + s * 1.4, 1.5, 0.05, 0.3, 1.05, 1.12);    // door pulls
+      for (const s of [-1, 1]) { dbox(MT, w.W.fr, eh.u + s * 3.96, 0.6, 0.08, 2.55, 1.12, 1.2); dbox(MT, w.W.fr, eh.u + s * 3.12, 2.85, 1.6, 0.08, 1.12, 1.2); }
+      doors(w.W.fr, eh.u, 1.18, 4.7, 2.55, 0.6);
       paint(BR, LT); wall(w.W.fr, 0, w.W.L, 0, HW, holes); }
     { const holes = [];       // courtyard face: glass ground floor between concrete piers, units above
       for (let i = 0; ; i++) {
@@ -338,7 +343,7 @@ export function* build(kit) {
     yield;
     // Green Street door: a small flat canopy over the middle bay
     { const uc = g.S.L / 2; paint(TR, '#e9e6de'); dbox(TR, g.S.fr, uc, 3.0, 4.6, 0.35, -1.8, 0.0);
-      paint(MT, '#2b2826'); for (const du of [-0.9, 0, 0.9]) dbox(MT, g.S.fr, uc + du, 0.0, 0.07, 2.6, 0.2, 0.3); dbox(MT, g.S.fr, uc, 2.2, 1.9, 0.07, 0.2, 0.3); }
+      doors(g.S.fr, uc, 0.03, g.S.L / 11 - 0.9, 2.9); }
     roof(rr(GX0, GX1, GZ0, GZ1), HG);
     hvac(4, 20.6, 2.6, 2.0, 1.2, HG - 0.12); hvac(-10, 20.6, 1.8, 1.8, 1.0, HG - 0.12);
     solid(rr(GX0, GX1, GZ0, GZ1), HG);
@@ -421,7 +426,7 @@ export function* build(kit) {
     solid(rr(TX0 - 0.9, TX1, TZ0 - 0.9, TZ1), TH);
     // brick podium in front of the tower base
     { const p = faces(TX0 + 3.9, TX1, TZ1, TZ1 + 2.6), ph = [{ u: p.S.L / 2, w: 3.4, y0: 0, y1: 2.6, D: 0.3 }];
-      paint(MT, '#2b2826'); for (const du of [-1.7, -0.6, 0.6, 1.7]) dbox(MT, p.S.fr, p.S.L / 2 + du, 0, 0.07, 2.6, 0.24, 0.3);
+      doors(p.S.fr, p.S.L / 2, 0.29, 3.4, 2.6);
       paint(BR, OR); wall(p.S.fr, 0, p.S.L, 0, 3.0, ph); wall(p.W.fr, 0, p.W.L, 0, 3.0, []); wall(p.E.fr, 0, p.E.L, 0, 3.0, []);
       paint(TR, '#d8d2c4'); bx(TR, TX0 + 3.8, TX1, 3.0, 3.18, TZ1 - 0.1, TZ1 + 2.7); }
 
@@ -493,7 +498,7 @@ export function* build(kit) {
     letters(MT, P.S.fr, 'HENDRICK', 4.6, PH - 3.2, 0.95, 0.98, -0.03);
     letters(MT, P.S.fr, 'HOUSE', 4.6 - 1.47, PH - 4.55, 0.95, 0.98, -0.03);
     // ground floor: dark storefront glass behind the piers on the south face, an entrance
-    paint(MT, '#2b2826'); dbox(MT, b.S.fr, 10, 0.0, 1.9, 2.7, 0.22, 0.29);
+    doors(b.S.fr, 10, 0.27, 1.9, 2.7);
     // rooftop penthouse and antenna
     { const p = faces(10, 19, -8.5, -1.5); paint(BR, OR); for (const k of ['S', 'N', 'E', 'W']) wall(p[k].fr, 0, p[k].L, BH - 0.3, BH + 2.6, []);
       roof(rr(10, 19, -8.5, -1.5), BH + 2.6, '#e4e2dc');
@@ -513,7 +518,7 @@ export function* build(kit) {
       paint(BR, OR); bx(BR, sx - 1.7, sx + 1.7, 0, 0.45, sz - 0.35, sz + 0.05);
       paint(MT, '#151719'); bx(MT, sx - 1.4, sx + 1.4, 0.45, 1.75, sz - 0.25, sz - 0.05);
       paint(MT, '#eef0f0'); letters(MT, fr, 'HENDRICK', 1.4, 1.2, 0.3, 0.33, -0.01);
-      letters(MT, fr, 'HOUSE', 1.4, 0.75, 0.3, 0.33, -0.01); }
+      letters(MT, fr, 'HOUSE', 1.4, 0.75, 0.3, 0.33, -0.01); kit.lamp(sx, 1.6, sz + 1.4, 0, 5); }
     paint(BR, OR); bx(BR, -44, -28.5, 0, 0.75, 12.2, 12.6); paint(TR, '#d8d2c4'); bx(TR, -44.05, -28.45, 0.75, 0.85, 12.15, 12.65);
     paint(BR, OR); bx(BR, -1.5, 3.5, 0, 0.75, 12.2, 12.6); paint(TR, '#d8d2c4'); bx(TR, -1.55, 3.55, 0.75, 0.85, 12.15, 12.65);
     hedge(-43, 11.2, -29.5, 11.2, 0.9, 1.0); hedge(13, 11.6, 21.5, 11.6, 1.0, 1.0);
@@ -546,8 +551,13 @@ export function* build(kit) {
     // entrance bay toward Green Street: tall recessed glazing, a flat concrete canopy, steps
     { const e = faces(EB0, EB1, AZ1, EZ), holes = [{ u: e.S.L / 2, w: 4.6, y0: 0.15, y1: 6.9, D: 0.8 }];
       paint(MT, '#2a2725');
-      for (let k = 0; k <= 4; k++) dbox(MT, e.S.fr, e.S.L / 2 - 2.3 + k * 1.15, 0.15, 0.08, 6.75, 0.72, 0.8);
-      for (const y of [2.45, 4.0, 5.5]) dbox(MT, e.S.fr, e.S.L / 2, y, 4.6, 0.08, 0.72, 0.8);
+      for (let k = 0; k <= 4; k++) dbox(MT, e.S.fr, e.S.L / 2 - 2.3 + k * 1.15, 2.53, 0.08, 4.37, 0.72, 0.8);
+      drawDoor({ w: 4.6, h: 2.38, y0: 0.15, pull: 'bar' }, e.S.L / 2, 0.79, (role, u0, u1, y0, y1, d0, d1) => {
+        if (role === 'glass') return face(GL, e.S.fr, u0, u1, y0, y1, d0);
+        paint(MT, role === 'pull' ? '#c6cacc' : '#2a2725'); dbox(MT, e.S.fr, (u0 + u1) / 2, y0, u1 - u0, y1 - y0, d0, d1);
+      });
+      paint(MT, '#2a2725');
+      for (const y of [4.0, 5.5]) dbox(MT, e.S.fr, e.S.L / 2, y, 4.6, 0.08, 0.72, 0.8);
       paint(BR, BRN); wall(e.S.fr, 0, e.S.L, 0, H2, holes);
       wall(e.E.fr, 0, e.E.L, 0, H2, []); wall(e.W.fr, 0, e.W.L, 0, H2, []);
       paint(TR, '#cdc8bc'); bx(TR, EB0 - 0.3, EB1 + 0.3, H2, BAND, AZ1 + 0.3, EZ + 0.3);
@@ -613,11 +623,14 @@ export function* build(kit) {
       for (const s of [-1, 1]) beam(TR, fr.P(L / 2 + s * (half + OV), EV - OV * pitch, -0.12), fr.P(L / 2, RG + 0.05, -0.12), 0.3, 0.12, fr.n);
     }
     // east door: glazed pair with a small flat hood on brackets
-    paint(MT, '#33302c'); dbox(MT, e.E.fr, e.E.L / 2, 0.15, 0.06, 2.5, 0.22, 0.3);
+    drawDoor({ w: 1.9, h: 2.5, y0: 0.15, pull: 'bar' }, e.E.L / 2, 0.29, (role, u0, u1, y0, y1, d0, d1) => {
+      if (role === 'glass') return face(GL, e.E.fr, u0, u1, y0, y1, d0);
+      paint(MT, role === 'pull' ? '#c6cacc' : '#33302c'); dbox(MT, e.E.fr, (u0 + u1) / 2, y0, u1 - u0, y1 - y0, d0, d1);
+    });
     paint(TR, '#d8d3c7'); dbox(TR, e.E.fr, e.E.L / 2, 2.9, 2.8, 0.18, -1.2, 0.0);
     paint(TR, '#bdb7aa'); dbox(TR, e.E.fr, e.E.L / 2, 0, 3.2, 0.16, -1.6, 0.0);
     // limestone-coloured base course and sills band
-    paint(TR, '#c3bcae'); ext(TR, rr(X0, X1, Z0, Z1), 0, 0.55, 0.04);
+    paint(TR, '#c3bcae'); ext(TR, [[X0, Z0], [X1, Z0], [X1, zc - 1.1], [X1 - 0.4, zc - 1.1], [X1 - 0.4, zc + 1.1], [X1, zc + 1.1], [X1, Z1], [X0, Z1]], 0, 0.55, 0.04);   // open at the door
     // grey asphalt-shingle gable roof, ridge east-west, with soffits and fascia
     { const xa = X0 - 0.35, xb = X1 + 0.35, ye = EV - OV * pitch;
       paint(RF, '#5f5f5c');

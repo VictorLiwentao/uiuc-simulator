@@ -19,6 +19,7 @@
 //    loading dock with a dark canopy on the east side. (The bronze hand on the lawn is in north-east-art.js.)
 // The north sides of Burrill and the east sides of the Medical Sciences Building were not well photographed and
 // continue the same language. Local frame: the three OSM outlines share a ~1 deg turn, so the group is rotated.
+import { drawDoor } from './door-kit.js';
 export const meta = { name: 'Burrill, Morrill and Medical Sciences', osm: ['w137759344', 'w137759342', 'w137759336'] };
 
 export function build(kit) {
@@ -105,6 +106,8 @@ export function build(kit) {
     if (o.mull) for (const um of o.mull) q(um - o.mw / 2, um + o.mw / 2, h.y0 + t, h.y1 - t);
     if (o.tr) for (const yt of o.tr) q(h.u0 + t, h.u1 - t, yt - 0.035, yt + 0.035);
   }
+  // aluminium doors (door-kit.js) round u, their glass at depth dep
+  const doorway = (fr, u, dep, o) => drawDoor(o, u, dep, (role, ...r) => { if (role === 'glass') { Gl.col = G.dark; fquad(Gl, fr, ...r.slice(0, 5)); } else { Mt.col = role === 'pull' ? M.louv : M.alu; fbx(Mt, fr, ...r); } });
   // pipe railing from p to q (local x,z) at height y0, top rail at y0 + h, posts every ~1.6 m
   function rail(p, q, y0 = 0, h = 0.95, y1 = y0) {
     Mt.col = M.rail;
@@ -158,10 +161,11 @@ export function build(kit) {
       // entrance recess: storefront at the back, a black sign panel over the doors, concrete soffit
       const d = 2.3;
       Gl.col = G.dark; fquad(Gl, fr, ent.u0, ent.u1, 0.75, 3.6, d);
-      Mt.col = M.alu; frameIn(Mt, fr, { u0: ent.u0, u1: ent.u1, y0: 0.75, y1: 3.6 }, d - 0.05, 0.1, { mull: [16.9, 18.0, 19.2, 20.3], mw: 0.08, tr: [2.95] });
+      Mt.col = M.alu; frameIn(Mt, fr, { u0: ent.u0, u1: ent.u1, y0: 0.75, y1: 3.6 }, d - 0.05, 0.1, { mull: [16.9, 20.3], mw: 0.08, tr: [2.95] });
+      doorway(fr, 18.6, d - 0.06, { w: 3.32, h: 2.18, y0: 0.75, leaf: 2.12, pull: 'bar' });
       Mt.col = M.black; fquad(Mt, fr, 16.5, 20.7, 3.0, 3.5, d - 0.09);
       Cn.col = C.soffit; hquad(Cn, fr, ent.u0, ent.u1, 3.58, 0, d, -1);
-      Mt.col = M.alu; frameIn(Mt, fr, door, 0.45, 0.09, { mull: [63.9], mw: 0.08, tr: [2.3] });
+      doorway(fr, 63.9, 0.44, { w: 4.0, h: 2.9, leaf: 2.3, pull: 'bar' });
       // stepped landing, ramp east along the front, pipe rails, concrete planter
       const x0 = -42.4 + 13.2, x1 = -42.4 + 25.0, zf = -32.2;
       Cn.col = C.conc; bx(Cn, x0, x1, 0, 0.75, zf, zf + 3.4);
@@ -529,7 +533,7 @@ export function build(kit) {
     tree(46.5, -15.5, 10, 'maple'); tree(5, -22, 11, 'maple'); tree(-24, -18, 12, 'oak'); tree(-4, -14, 7, 'orn'); tree(66, -7, 9, 'conifer');
     for (const [x, z] of [[1, -13.5], [33, -16], [-30, -19]]) {
       Mt.col = M.black; cyl(Mt, 0.09, 0.13, 3.6, x, 0, z, 8); cyl(Mt, 0.17, 0.17, 0.25, x, 3.6, z, 8);
-      Cn.col = C.white; add(Cn, new THREE.SphereGeometry(0.28, 10, 7).scale(1, 1.25, 1).translate(x, 4.1, z));
+      Cn.col = C.white; add(Cn, new THREE.SphereGeometry(0.28, 10, 7).scale(1, 1.25, 1).translate(x, 4.1, z)); kit.lamp(x, 4.1, z, 0.56, 50);
       Mt.col = M.black; cyl(Mt, 0.04, 0.12, 0.22, x, 4.42, z, 8);
       colBox(x - 0.15, x + 0.15, z - 0.15, z + 0.15, 3.6);
     }

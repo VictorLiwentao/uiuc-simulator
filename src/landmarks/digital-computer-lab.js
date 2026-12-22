@@ -402,6 +402,7 @@ export function build(kit) {
     }
     Mt.col = K.frame;
     colBox(sx - 0.35, sx + 0.35, sz0 - 0.15, sz1 + 0.15, 1.7);
+    kit.lamp(sx - 1.5, 1.6, (sz0 + sz1) / 2, 0, 5);   // (its ground light)
   }
   // clipped hedges: along the Mathews front either side of the entrance notch, and behind the sign on Springfield
   // (a mulch strip planted with a row of overlapping dark leafy bushes: kit.shrub, placed in world coordinates)

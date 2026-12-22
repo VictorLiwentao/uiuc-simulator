@@ -19,6 +19,7 @@
 //    rill running north.
 // The fountain's artist, date and position and the paths come from the map data; the south and west fronts of the
 // wing and the cleanroom's north and Wright Street fronts were not photographed and continue the same language.
+import { drawDoor } from './door-kit.js';
 export const meta = { name: 'Holonyak Micro and Nanotechnology Laboratory', osm: ['r8840903'] };
 
 export function build(kit) {
@@ -157,13 +158,16 @@ export function build(kit) {
         break;
       }
       case 'lobby': {          // glazed doors of a side entrance
-        fq(Gl, G.lobby, fr, h.u0, h.u1, y0, h.y1, D);
-        const n = Math.max(2, Math.round((h.u1 - h.u0) / 1.2));
-        for (let i = 1; i < n; i++) { const u = h.u0 + i * (h.u1 - h.u0) / n; fq(Mt, K.mull, fr, u - 0.05, u + 0.05, y0, h.y1, D - 0.04); }
-        fq(Mt, K.mull, fr, h.u0, h.u1, 2.5, 2.6, D - 0.04);
+        doorSet(fr, um, D, { w: h.u1 - h.u0, h: h.y1 - Math.max(0, y0), y0: Math.max(0, y0) });
         break;
       }
     }
+  }
+  // glass doors (door-kit.js) with their pane at depth dep
+  function doorSet(fr, u, dep, o) {
+    drawDoor({ pull: 'bar', ...o }, u, dep, (role, u0, u1, y0, y1, d0, d1) => {
+      if (role === 'glass') fq(Gl, G.lobby, fr, u0, u1, y0, y1, d0); else fbx(Mt, role === 'pull' ? '#c6cacc' : K.mull, fr, u0, u1, y0, y1, d0, d1);
+    });
   }
 
   // ---------------------------------------------------------------- the wing: brick piers, window strips, screened top
@@ -317,7 +321,7 @@ export function build(kit) {
   curtain(frame(-35.8, -761.5, 0, -1), 1.6, SPT, GTOP, { mw: 1.6 });
   curtain(frame(BX0, -761.5, 0, -1), BX0 + 50.0, MPT, GTOP, { mw: 1.5 });
   { const fr = frame(-50.0, -761.5, 0, -1); curtain(fr, 7.7, 4.6, GTOP, { mw: 1.54 }); lobby(fr, 7.7, { n: 4 });
-    fbx(Mt, K.dark, fr, 0.4, 2.4, 3.05, 3.2, -1.3, 0); }
+    doorSet(fr, 7.7 / 8, 0.09, { w: 7.7 / 4 - 0.14, h: 3.25 }); fbx(Mt, K.dark, fr, 0.05, 1.88, 3.05, 3.2, -1.3, 0); }
   curtain(frame(-57.7, -761.5, -1, 0), 10.6, 18.5, GTOP, { mw: 3.0 });
   curtain(frame(-57.7, -750.9, 0, 1), 26.3, TOP0, GTOP, { mw: 2.6 });
   // the glazed bay inside the portal: green glass from the first floor up to the portal beam, over a brick ground
@@ -327,6 +331,7 @@ export function build(kit) {
   { const fr = frame(BX1, BF, 0, -1); curtain(fr, BW, 4.6, 19.7, { mw: 1.65 });
     const porch = { u0: 0.8, u1: BW - 0.8, y0: -0.3, y1: 3.9, D: 3.0, kind: 'lobby' };
     band(Bk, R.brick, fr, 0, BW, -0.3, 4.45, [porch]); content(fr, porch, 0);
+    fbx(Tr, C.lime, fr, 0.8, BW - 0.8, -0.3, 0.06, -0.02, 2.98);   // the porch's floor
     fbx(Tr, C.lime, fr, -0.06, BW + 0.06, 4.45, 4.75, -0.07, 0.1); }
   curtain(frame(BX1, -761.5, 1, 0), 9.0, SPT, GTOP, { mw: 1.8 });
   curtain(frame(BX0, BZ, -1, 0), 9.0, MPT, GTOP, { mw: 1.8 });
@@ -409,7 +414,7 @@ export function build(kit) {
     ] });
     for (const y of [6.3, 7.1]) fq(Bk, R.groove, fr, 0.1, 19.6, y - 0.04, y + 0.04, -0.025);
     // wall lamp over the doors
-    fbx(Mt, K.dark, fr, 12.7, 13.1, 2.7, 2.95, -0.25, 0); }
+    fbx(Mt, K.dark, fr, 12.7, 13.1, 2.7, 2.95, -0.25, 0); kit.lamp(...fr.P(12.9, 2.74, -0.2), 0.26, 16); }
   // walls of the taller blocks where they rise above the lower roofs
   plainFace(frame(-115.2, -743.7, 0, 1), 20.9, { base: LSLAB, pt: APT, slab: ASLAB, grey: AGREY, e1: 0.32,
     holes: [{ u0: 6.0, u1: 15.0, y0: 12.6, y1: 15.2, D: 0.3, kind: 'band' }] });

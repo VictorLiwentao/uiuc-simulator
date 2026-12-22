@@ -217,7 +217,7 @@ export function build(kit) {
     M.push(kit.cyl(0.08, 0.11, 4.7, x, PL, z, 8, true));
     M.push(kit.box(1.0, 0.06, 0.06, x, PL + 4.25, z)); M.push(kit.box(0.06, 0.06, 1.0, x, PL + 4.25, z));
     for (const [dx, dz, dy] of [[0, 0, 4.95], [0.5, 0, 4.5], [-0.5, 0, 4.5], [0, 0.5, 4.5], [0, -0.5, 4.5]])
-      C.push(new THREE.SphereGeometry(0.24, 8, 6).translate(x + dx, PL + dy, z + dz));
+      C.push(new THREE.SphereGeometry(0.24, 8, 6).translate(x + dx, PL + dy, z + dz)), kit.lamp(x + dx, PL + dy, z + dz, 0.46, dx || dz ? 0 : 90);
   }
   for (const x of [318.5, 321.5]) { C.push(kit.cyl(0.05, 0.09, 13.5, x, PL, -48.2, 8, true)); C.push(kit.cyl(0.11, 0.11, 0.18, x, PL + 13.5, -48.2, 8)); }
 
@@ -226,7 +226,8 @@ export function build(kit) {
   const east = [[380.5, -155.5], [EX, -155.5], [EX, 7], [387.8, 7], [387.8, -16], [386.5, -136.5], [380.5, -136.5]];
   C.push(kit.extrude(east, 0, ED));
   kit.collidePoly(east, ED + 1);
-  railRing([[380.5, -155.5], [EX, -155.5], [EX, 7], [387.8, 7]], ED, false);
+  // (the railing is open at the head of the two flights up from the walk)
+  for (const r of [[[380.5, -155.5], [EX, -155.5], [EX, -96.5]], [[EX, -93.5], [EX, -41.5]], [[EX, -38.5], [EX, 7], [387.8, 7]]]) railRing(r, ED, false);
   for (const [x0, x1, z0, z1] of [[436.5, 452, -114, -101], [436.5, 452, -133.5, -120.5], [436.5, 452, -154, -141], [436.5, 452, -48, -35],
     [436.5, 452, -28, -15], [436.5, 452, -7.5, 5.5], [390.5, 413.5, -125, -111], [390.5, 413.5, -37, -23], [389.5, 405, -154, -147.5],
     [409.5, 425.5, -154, -147.5], [390, 407, -0.5, 5.8], [412.5, 427, -0.5, 5.6]]) {

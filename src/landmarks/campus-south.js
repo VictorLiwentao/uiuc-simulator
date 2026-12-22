@@ -34,11 +34,15 @@ export function* build(kit) {
       yield;
       for (const e of H.ringFrames(ring)) { H.slab(TR, C.lime, e.F, 0, e.L, 3.35, 3.65, -0.06, 0); H.slab(TR, C.lime, e.F, -0.05, e.L + 0.05, top - 0.3, top, -0.12, 0); }
       yield;
-      // steep slate gables: the west wing's twin ridges, the middle wing, the south bar
-      H.gable(-485.9, -474.9, -174.7, -113.5, top, 1.0, false, C.slate, PB, C.lime);
-      H.gable(-474.9, -463.9, -174.7, -108.0, top, 1.0, false, C.slate, PB, C.lime);
-      H.gable(-463.9, -448.4, -137.5, -106.2, top, 0.9, false, C.slate, PB, C.lime);
-      H.gable(-481.5, -426.8, -101.4, -84.4, top, 0.9, true, C.slate, PB, C.lime);
+      // steep slate gables, each over its own wing of the outline (the courts north and south of the cross bar stay open):
+      // the west wing's twin ridges, the east wing, the cross bar, and the two blocks south of it, the eastern one's gable
+      // facing Fourth Street
+      H.gable(-485.8, -474.9, -174.7, -113.5, top, 1.0, false, C.slate, PB, C.lime);
+      H.gable(-474.9, -464.0, -174.7, -108.0, top, 1.0, false, C.slate, PB, C.lime);
+      H.gable(-448.7, -437.05, -137.55, -112.6, top, 0.95, false, C.slate, PB, C.lime);
+      H.gable(-477.1, -431.2, -106.1, -93.4, top, 0.85, true, C.slate, PB, C.lime);
+      H.gable(-480.5, -469.05, -97.9, -84.65, top, 0.9, false, C.slate, PB, C.lime);
+      H.gable(-446.0, -426.8, -101.4, -84.4, top, 0.62, true, C.slate, PB, C.lime);
       yield;
       // fill under the gables where the outline steps (flat roofs between the gable blocks)
       H.ext(RF, '#6a6e70', kit.offset(ring, -0.2), top - 0.4, top + 0.05);
@@ -65,7 +69,7 @@ export function* build(kit) {
           for (let y = h.y0 + 0.2; y < h.y1; y += 0.25) H.fbx(MT, '#6a6f73', F, h.u0, h.u1, y - 0.04, y, 0.02, 0.12);   // louvres
         }
         H.slab(TR, '#c9c2b6', F, -0.05, L + 0.05, 4.9, 5.3, -0.1, 0);
-        H.slab(TR, '#c9c2b6', F, -0.08, L + 0.08, PT - 0.1, PT + 0.35, -0.15, 0.3);
+        H.cope(TR, '#c9c2b6', F, -0.08, L + 0.08, PT - 0.1, PT + 0.35, -0.15, 0.3);
         yield;
       }
       H.ext(RF, '#8c8f90', kit.offset(ring, -0.2), PT - 0.3, PT + 0.05);
@@ -79,7 +83,7 @@ export function* build(kit) {
         for (const h of holes) H.sash(MT, '#4d5256', F, h, h.D - 0.02, 0.05, [h.u0 + (h.u1 - h.u0) * 0.4], [], 0.04);   // (dark: light bars this thin break into dashes from the air)
         for (let b = 0; b <= nb; b += 3) { const u = Math.min(L, b * bw); H.fbx(MT, C.white, F, Math.max(0, u - 0.35), Math.min(L, u + 0.35), y0, y1, -0.25, 0); }
         for (let f = 0; f <= nf; f += 1) H.fbx(MT, C.darkP, F, 0, L, y0 + f * fh - 0.05, y0 + f * fh + 0.08, -0.08, 0);
-        H.slab(MT, C.white, F, -0.1, L + 0.1, y1, y1 + 0.6, -0.3, 0.4);
+        H.cope(MT, C.white, F, -0.1, L + 0.1, y1, y1 + 0.6, -0.3, 0.4);
       };
       for (const [x0, x1, z0, z1] of bars) {
         const R = H.rectFrames(x0, x1, z0, z1);
@@ -107,13 +111,14 @@ export function* build(kit) {
   {
     const ring = fp('w137475359');
     if (ring) {
-      const top = 16.6;
+      const top = 16.6, doors = [[175.7, 409.85], [135.45, 378]];
       H.hall(ring, { floors: [0, 4.2, 8.3, 12.4], top, base: 0.9, gSill: 0.9, brick: '#7e3d2c', ww: 2.3, bay: 3.6, head: 0.6, pairEvery: 0, C: { stone: C.lime, frame: '#d8d6cf' }, cope: C.lime, roofCol: '#77797b',
-        doors: [[175.7, 409.85], [135.45, 378]], seed: 67 });
+        doors, seed: 67 });
+      const overDoor = (F, u) => { const p = F.P(u, 0); return doors.some(([x, z]) => Math.hypot(p[0] - x, p[2] - z) < 1.95); };   // a pier over a door stops at its canopy
       for (const e of H.ringFrames(ring)) {
         const { F, L } = e; if (L < 8) continue;
         const n = Math.floor((L - 1.2) / 3.6), st = (L - 0.4) / n;
-        for (let k = 0; k <= n; k++) { const u = 0.2 + st * k; H.slab(TR, C.lime, F, Math.max(0, u - 0.3), Math.min(L, u + 0.3), 0.9, top, -0.12, 0); }
+        for (let k = 0; k <= n; k++) { const u = 0.2 + st * k; H.slab(TR, C.lime, F, Math.max(0, u - 0.3), Math.min(L, u + 0.3), overDoor(F, u) ? 3.55 : 0.9, top, -0.12, 0); }
         for (const y of [4.2, 8.3, 12.4]) H.slab(TR, C.lime, F, 0, L, y + 0.55, y + 0.75, -0.06, 0);
       }
       // the mechanical penthouse, duct runs and exhaust stacks

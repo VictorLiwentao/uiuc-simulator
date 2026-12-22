@@ -30,7 +30,7 @@ const CSS = `
 #sky-streak .ss-mv .acorn { width: 1.15em; height: 1.15em; vertical-align: -3px; margin-right: 3px; }
 #sky-streak .ss-note { margin-top: 6px; padding: 6px 10px; border-radius: 10px; background: rgba(12,22,40,.86); border: 1px solid rgba(201,163,92,.55); font-size: calc(12.5px * var(--s)); font-weight: 600; line-height: 1.3; display: none; }
 #sky-streak .ss-note b { color: #ffd28a; }
-#sky-streak.note .ss-note { display: block; }
+#sky-streak.note:not(.slim) .ss-note { display: block; }   /* (slim: hudlayout.js) */
 /* heat: the multiplier warms from cream to gold to orange */
 #sky-streak.h2 { --heat: #ffe2a8; } #sky-streak.h3 { --heat: #ffd28a; --glow: rgba(255,200,110,.35); }
 #sky-streak.h4 { --heat: #ffb27a; --glow: rgba(255,160,80,.5); } #sky-streak.h5 { --heat: #ff8a3d; --glow: rgba(255,120,40,.7); }

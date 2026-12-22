@@ -401,8 +401,7 @@ export function* build(kit) {
   pre('tent', (A) => {
     for (const [x, z] of [[-1.45, -1.45], [1.45, -1.45], [-1.45, 1.45], [1.45, 1.45]]) A('metal', bx(0.05, 2.2, 0.05, x, 0, z), '#c9cccd');
     A('paint', bx(3.0, 0.22, 0.02, 0, 2.0, 1.5), C.white); A('paint', bx(3.0, 0.22, 0.02, 0, 2.0, -1.5), C.white); A('paint', bx(0.02, 0.22, 3.0, 1.5, 2.0, 0), C.white); A('paint', bx(0.02, 0.22, 3.0, -1.5, 2.0, 0), C.white);
-    const g = new THREE.ConeGeometry(2.13, 0.8, 4, 1, true); g.rotateY(Math.PI / 4); g.translate(0, 2.62, 0); A('paint', g, '#f4f3ef');
-    const u = new THREE.ConeGeometry(2.1, 0.78, 4, 1, true); u.rotateY(Math.PI / 4); u.rotateX(Math.PI); u.translate(0, 2.61, 0); u.scale(1, 1, 1); A('paint', u, '#d9d8d2');
+    A('paint', kit.canopy(2.13, 0.8, 0, 2.22, 0, 4, Math.PI / 4), '#f4f3ef');
   });
   pre('bollard', (A) => { A('paint', cy(0.11, 0.11, 0.95, 0, 0, 0, 8), '#2b2d30'); A('paint', cy(0.115, 0.115, 0.06, 0, 0.72, 0, 8), '#d8d6cf'); });
   yield;
@@ -953,7 +952,8 @@ export function* build(kit) {
       const [F, L] = RF4.E;   // u runs north from the south-east corner
       const ue = L - 14;
       H.slab(H.GL, '#2a3c48', F, ue - 6, ue + 6, 0, 11.5, -1.2, 0);
-      for (let u = ue - 6; u <= ue + 6.01; u += 1.5) H.fbx(H.MT, '#c8ccce', F, u - 0.05, u + 0.05, 0, 11.5, -1.3, -1.15);
+      for (let u = ue - 6; u <= ue + 6.01; u += 1.5) H.fbx(H.MT, '#c8ccce', F, u - 0.05, u + 0.05, u === ue ? 3.4 : 0, 11.5, -1.3, -1.15);
+      H.door(F, ue, -1.215, { w: 2.9, h: 3.35, y0: 0.05, frame: '#c8ccce', door: '#9aa1a4', pullC: '#3c4246', pull: 'bar', glass: '#2a3c48' });
       for (const y of [3.4, 7.2, 11.4]) H.fbx(H.MT, '#c8ccce', F, ue - 6, ue + 6, y, y + 0.12, -1.3, -1.15);
       H.slab(H.MT, '#eeeeea', F, ue - 7.5, ue + 7.5, 3.9, 4.3, -5.0, 0);
       for (const u of [ue - 7, ue + 7]) H.fcyl(H.MT, '#d6d8d8', F, u, -4.6, 0.12, 0, 3.9, 8);
@@ -1041,8 +1041,8 @@ export function* build(kit) {
         if (k === 'N' || k === 'S') for (let u = bay / 2; u < L - 1; u += bay * 2) H.fq(H.GL, '#9fb0b8', F, u - 1.4, u + 1.4, 0.9, 2.5, -0.02);
       }
       // the gable roof along x, gable ends filled
-      H.quad(H.RF, '#f6f5f1', [x0 - 0.2, EY, z0 - 0.2], [x1 + 0.2, EY, z0 - 0.2], [x1 + 0.2, RY, zm], [x0 - 0.2, RY, zm], [0, 1, -1]);
-      H.quad(H.RF, '#ecebe6', [x0 - 0.2, EY, z1 + 0.2], [x1 + 0.2, EY, z1 + 0.2], [x1 + 0.2, RY, zm], [x0 - 0.2, RY, zm], [0, 1, 1]);
+      H.sheet(H.RF, '#f6f5f1', [x0 - 0.2, EY, z0 - 0.2], [x1 + 0.2, EY, z0 - 0.2], [x1 + 0.2, RY, zm], [x0 - 0.2, RY, zm], [0, 1, -1]);
+      H.sheet(H.RF, '#ecebe6', [x0 - 0.2, EY, z1 + 0.2], [x1 + 0.2, EY, z1 + 0.2], [x1 + 0.2, RY, zm], [x0 - 0.2, RY, zm], [0, 1, 1]);
       H.tri(H.TR, '#f3f2ee', [x0, EY, z0], [x0, EY, z1], [x0, RY, zm], [-1, 0, 0]); H.tri(H.TR, '#f3f2ee', [x1, EY, z0], [x1, EY, z1], [x1, RY, zm], [1, 0, 0]);
       for (let x = x0; x <= x1 + 0.01; x += 5) { H.beam(H.MT, '#c8cbcc', [x, EY, z0 - 0.15], [x, RY + 0.05, zm], 0.12, 0.12); H.beam(H.MT, '#c8cbcc', [x, EY, z1 + 0.15], [x, RY + 0.05, zm], 0.12, 0.12); }
       // the open doorway on the north side, with a navy entry canopy

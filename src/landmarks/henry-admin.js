@@ -138,7 +138,7 @@ export function build(kit) {
     }
   }
   const GLOBE = [[0.01, 0], [0.13, 0.03], [0.2, 0.13], [0.21, 0.25], [0.15, 0.37], [0.01, 0.42]].map(([r, y]) => new V2(r, y));
-  const globe = (x, y, z, s = 1.0) => Tw.g.push(new THREE.LatheGeometry(GLOBE, 8).scale(1.2 * s, 1.4 * s, 1.2 * s).translate(x, y, z));
+  const globe = (x, y, z, s = 1.0) => { kit.lamp(x, y + 0.3 * s, z, 0.5 * s, 22); Tw.g.push(new THREE.LatheGeometry(GLOBE, 8).scale(1.2 * s, 1.4 * s, 1.2 * s).translate(x, y, z)); };
   // collision box from a wall-space rectangle (walls are axis-aligned in the local frame)
   function colW(fr, u0, u1, z0, z1, h) {
     const a = fr.P(u0, 0, -z0), b = fr.P(u1, 0, -z1);

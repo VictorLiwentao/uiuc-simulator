@@ -10,8 +10,9 @@ import { U } from './env.js';
 import { params, isTouch } from './config.js';
 import { BY as SHOP, buildHat } from './fun/shop.js';
 import { okName, cleanName } from './social/filter.js';
-import { Character, buildBike, buildBoard, poseBoard, resetBoardPose, animateBoard, makeGlowDisc, loadLook, waveArm, Leaner, poseRider } from './player.js';
+import { Character, buildBike, buildBoard, poseBoard, resetBoardPose, animateBoard, makeGlowDisc, loadLook, waveArm, Leaner, poseRider, footDims } from './player.js';
 import { cleanLook, fitHat } from './people.js';
+import { plantFeet } from './footing.js';
 import { importRetry } from './net.js';
 
 const APP_ID = 'uiuc-simulator.victorliwentao.github.io';
@@ -87,7 +88,8 @@ class Remote {
     if (!this.has || this.pos.distanceTo(this.target) > 25) { this.pos.copy(this.target); this.facing = this.tFacing; this.vel.set(0, 0, 0); }
     this.has = true; this.seen = now;
   }
-  update(dt, now) {
+  // S: the drawn ground (surface.js), as they send where they are on the flat plane
+  update(dt, now, S = null, eye = null) {
     this.obj.visible = this.has && this.playing && now - this.seen < 30000;
     if (!this.obj.visible) return;
     this.t += dt;
@@ -100,6 +102,10 @@ class Remote {
     const moved = Math.hypot(this.pos.x - px, this.pos.z - pz);
     this.obj.position.copy(this.pos); this.obj.rotation.y = Math.PI - this.facing;
     const board = this.boarding;
+    if (S && !board) {   // (as in player.js: on top of paths and kerbs, eased; on a roof or in the air, where they say)
+      const fx = Math.sin(this.facing), fz = -Math.cos(this.facing), h = this.riding ? (S.height(this.pos.x + fx * 0.52, this.pos.z + fz * 0.52) + S.height(this.pos.x - fx * 0.52, this.pos.z - fz * 0.52)) / 2 : S.stand(this.pos.x, this.pos.z, fx, fz);
+      this.gy = this.gy === undefined ? h : this.gy + (h - this.gy) * Math.min(1, dt * (h > this.gy ? 24 : 12)); if (this.pos.y < 2) this.obj.position.y += this.gy;
+    }
     this.bike.visible = this.riding && !board; this.board.visible = board;
     this.leaner.update(dt, this.facing, moved / Math.max(dt, 1e-3), this.riding || board, this.leanG, this.riding && !board ? this.bike.userData.wheels[1] : null);
     const C = this.char;
@@ -128,6 +134,7 @@ class Remote {
       const s01 = Math.min(2, s / walk > 1 ? 1 + (s - walk) / (run - walk) : s / walk);
       C.pose(this.phase, s01, this.t, this.pos.y > 0.05 ? 1 : 0, this.sitting ? 1 : 0);
       if (this.wave > 0) { this.wave -= dt; waveArm(C, Math.max(0, this.wave)); }
+      if (S && eye && !this.sitting && this.pos.y < 2 && eye.distanceToSquared(this.pos) < 400) plantFeet(C, footDims(C), S, this.feet || (this.feet = new Float32Array(2)));
     }
   }
   dispose() {
@@ -297,7 +304,7 @@ export class Multiplayer {
   update(dt) {
     const g = this.g, P = g.player, now = performance.now();
     if (g.state === 'play' && g.input.wasPressed('KeyH')) this.wave();
-    for (const r of this.peers.values()) r.update(dt, now);
+    for (const r of this.peers.values()) r.update(dt, now, g.indoors ? null : g.surface, g.camera.position);
     if (!this.room) return;
     // send ~10 times a second while moving, once a second while still
     this.sendT -= dt;
