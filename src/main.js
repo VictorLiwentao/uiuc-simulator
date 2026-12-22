@@ -524,6 +524,9 @@ async function boot() {
     env.placeSun(focus);
     if (farSun && !game.indoors) farSun.update(dt, focus, every > 1 && renderer.shadowMap.needsUpdate);
     if (focus === player.pos) footing.update(dt, focus.x, focus.z);
+    // three.js hands each crowd's positions to the graphics card once per frame number, and a shadow redraw uses that one up:
+    // the picture after it drew the new number of trees at the old places (some gone for a frame). A number of its own.
+    renderer.info.render.frame++;
     rig.guardNear();   // (a camera moved after the rig placed it draws with the default near plane)
     post.render(dt);
   }

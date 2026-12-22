@@ -511,14 +511,20 @@ export class Environment {
   // low, that ground looks much shorter than it is wide from up there, so the map is only made as tall as it needs (and
   // what stands on it sticks up); before, at sunset, most of it went to a strip of town 700 m long. Moves by whole texels
   // only, counted on the land itself (terrain.js draws it relative to the player's height), or edges crawl as you walk.
+  // They are counted from the last place the map lay (a point of the land), never from the middle of the world: the grid
+  // turns with the sun, and a kilometre out each second of the clock moved it by a texel or so, so every edge twitched.
   // main.js calls it again once the frame's ground height is known.
   placeSun(focus) {
     const d = this.shadowDir, R = this.shadowRange, s = d.y, c = Math.sqrt(1 - s * s), sun = this.sun, sc = sun.shadow.camera, N = sun.shadow.mapSize.x;
     const X = this._sx || (this._sx = new THREE.Vector3()), Y = this._sy || (this._sy = new THREE.Vector3());
     X.set(d.z, 0, -d.x).normalize(); Y.crossVectors(d, X);
-    const top = Math.min(R, R * s + 45 * c), bottom = -Math.min(R, R * s + 10 * c), ref = TU.uTerrainRef.value * TU.uTerrainK.value * c;
+    const top = Math.min(R, R * s + 45 * c), bottom = -Math.min(R, R * s + 10 * c);
     const tu = 2 * R / N, tv = (top - bottom) / N;
-    const u = Math.round((focus.x * X.x + focus.z * X.z) / tu) * tu, v = Math.round((focus.x * Y.x + focus.z * Y.z + ref) / tv) * tv - ref;
+    const A = this._sunAt || (this._sunAt = { x: focus.x, z: focus.z, h: TU.uTerrainRef.value * TU.uTerrainK.value }), h = TU.uTerrainRef.value * TU.uTerrainK.value;
+    if (Math.abs(focus.x - A.x) + Math.abs(focus.z - A.z) > 2 * R) { A.x = focus.x; A.z = focus.z; A.h = h; }   // (somewhere else altogether)
+    const u0 = A.x * X.x + A.z * X.z, v0 = A.x * Y.x + A.z * Y.z + (A.h - h) * c;
+    const u = u0 + Math.round((focus.x * X.x + focus.z * X.z - u0) / tu) * tu, v = v0 + Math.round((focus.x * Y.x + focus.z * Y.z - v0) / tv) * tv;
+    const g = v / Math.max(1e-4, Y.x * Y.x + Y.z * Y.z); A.x = X.x * u + Y.x * g; A.z = X.z * u + Y.z * g; A.h = h;   // (the land there, on the same grid)
     const w = focus.x * d.x + focus.z * d.z;
     if (sc.top !== top || sc.bottom !== bottom || sc.right !== R) { sc.left = -R; sc.right = R; sc.top = top; sc.bottom = bottom; sc.updateProjectionMatrix(); }
     sun.target.position.copy(X).multiplyScalar(u).addScaledVector(Y, v).addScaledVector(d, w);

@@ -278,7 +278,8 @@ export class FarSun {
   // there texels twice as coarse look the same, and the shadows with every leaf in them reach on instead of turning soft
   // 100 m out; but no further than the trees that have leaves. In steps, with some slack: each one moves the texel grid.
   range(h) {
-    const N = this.near, far = this.trees.quality.treeNear - 22;
+    // (full trees are chosen anew every 20 m, and one that is not among them yet throws its shadow back towards the player)
+    const N = this.near, full = this.trees.quality.treeNear - 22, d = this.env.shadowDir, far = Math.max(Math.min(N, full), full - Math.min(28, 14 * Math.hypot(d.x, d.z) / Math.max(0.1, d.y)));
     while (this.high < 4 && h > 12 + 8 * this.high) this.high++;
     while (this.high > 0 && h < 6 + 8 * (this.high - 1)) this.high--;
     this.env.shadowRange = Math.max(N, Math.min(N * (1 + 0.2 * this.high), far / 0.97));

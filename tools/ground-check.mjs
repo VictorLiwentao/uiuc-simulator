@@ -65,9 +65,9 @@ let under = '';
   const seen = { sunk: new Set(), sunkfar: new Set(), paint: new Set() }, m2 = [0, 0, 0], tris = [], streets = new Map(), cell = (x, z) => (x >> 2) * 65536 + (z >> 2);
   const once = (kind, x, z) => { const k = Math.round(x / 4) + ',' + Math.round(z / 4); if (!seen[kind].has(k)) { seen[kind].add(k); note(kind, x, z); } };
   for (const m of ground.buildRoads(world, { add() {} }, TR).children) {
-    const p = m.geometry.attributes.position.array, I = m.geometry.index.array, r = m.geometry.attributes.aRoad.array, y = (i) => p[3 * i + 1] + TR.height(p[3 * i], p[3 * i + 2]) * TR.k;
+    const p = m.geometry.attributes.position.array, I = m.geometry.index.array, r = m.geometry.attributes.aSide.array, y = (i) => p[3 * i + 1] + TR.height(p[3 * i], p[3 * i + 2]) * TR.k;
     for (let t = 0; t < I.length; t += 3) {
-      const q = [I[t], I[t + 1], I[t + 2]], cls = Math.round(r[4 * q[0] + 2]) % 16, T = [cls]; for (const i of q) T.push(p[3 * i], y(i), p[3 * i + 2]);
+      const q = [I[t], I[t + 1], I[t + 2]], cls = (r[4 * q[0] + 3] & 63) % 16, T = [cls]; for (const i of q) T.push(p[3 * i], y(i), p[3 * i + 2]);
       const id = tris.push(T) - 1; if (cls > 2) continue;
       const x0 = Math.min(T[1], T[4], T[7]), x1 = Math.max(T[1], T[4], T[7]), z0 = Math.min(T[3], T[6], T[9]), z1 = Math.max(T[3], T[6], T[9]);
       for (let x = x0 >> 2; x <= x1 >> 2; x++) for (let z = z0 >> 2; z <= z1 >> 2; z++) { const k = x * 65536 + z, a = streets.get(k); if (a) a.push(id); else streets.set(k, [id]); }

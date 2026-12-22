@@ -1428,14 +1428,8 @@ function roadShapes(chunks, TR) {
     const c = chunks.get(key); chunks.delete(key);
     if (TR) settle(c, TR);
     const geo = new THREE.BufferGeometry();
-    const corners = c.pos.length / 3;
-    geo.setAttribute('position', new THREE.BufferAttribute(c.pos.done(), 3));
-    geo.setAttribute('aRoad', new THREE.BufferAttribute(c.road.done(), 4));
-    geo.setAttribute('aLane', new THREE.BufferAttribute(c.lane.done(), 3));
-    geo.setAttribute('aKerb', new THREE.BufferAttribute(c.kerb.done(), 2, true));
-    const nrm = new Int8Array(corners * 4); for (let i = 1; i < nrm.length; i += 4) nrm[i] = 127;   // (all up; 4 bytes each)
-    geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 4, true));
-    geo.setIndex(new THREE.BufferAttribute(indexOf(c.idx, corners), 1));
+    packStreet(c, geo);
+    if (key === 'water') { const up = new Int8Array(geo.attributes.position.count * 4); for (let i = 1; i < up.length; i += 4) up[i] = 127; geo.setAttribute('normal', new THREE.BufferAttribute(up, 4, true)); }   // (its material asks)
     geo.computeBoundingSphere();
     const m = new THREE.Mesh(geo, key === 'water' ? wmat : mat);
     m.receiveShadow = true; m.name = 'roads:' + key;
@@ -1443,6 +1437,45 @@ function roadShapes(chunks, TR) {
   }
   return group;
 }
+
+// A chunk's lists into its geometry, 32 bytes a corner (they are the largest shapes in the game). Corners alike to 2 mm
+// in place and in all they say about the street are one: tiles and cut pieces each come with corners of their own.
+//   position   aRun: metres along, and the lane's length (or a slab's seed)   no normal: the material says up
+//   aSide: across x 8192, width x 256, lane code, flags x 64 + class          aKerb: the two kerb bands, -127..127
+// (STREET_IN, in the material, reads them back)
+function packStreet(c, geo) {
+  const n = c.pos.length / 3, P = c.pos.a, R = c.road.a, L = c.lane.a, K = c.kerb.a, W = 7, q = new Int32Array(n * W), to = new Uint32Array(n);
+  let bits = 1; while (1 << bits < n * 2) bits++;
+  const slot = new Int32Array(1 << bits).fill(-1), mask = (1 << bits) - 1; let w = 0;
+  for (let i = 0; i < n; i++) {
+    const o = w * W;
+    q[o] = Math.round(P[3 * i] * 500); q[o + 1] = Math.round(P[3 * i + 2] * 500); q[o + 2] = Math.round(R[4 * i] * 100); q[o + 3] = Math.round(L[3 * i + 1] * 100);
+    q[o + 4] = Math.round(R[4 * i + 1] * 8192) << 16 | Math.round(R[4 * i + 3] * 256); q[o + 5] = L[3 * i] << 16 | L[3 * i + 2] * 64 + R[4 * i + 2]; q[o + 6] = K[2 * i] << 8 | K[2 * i + 1] & 255;
+    let h = 0; for (let s = 0; s < W; s++) h = Math.imul(h ^ q[o + s], 0x9E3779B1) ^ h >>> 15;
+    for (h &= mask; ; h = h + 1 & mask) {
+      const j = slot[h]; if (j < 0) { slot[h] = w; break; }
+      let s = 0; while (s < W && q[j * W + s] === q[o + s]) s++;
+      if (s === W) { to[i] = j; h = -1; break; }
+    }
+    if (h < 0) continue;
+    to[i] = w;
+    for (let s = 0; s < 3; s++) P[3 * w + s] = P[3 * i + s];
+    R[2 * w] = R[4 * i]; R[2 * w + 1] = L[3 * i + 1];
+    K[2 * w] = K[2 * i]; K[2 * w + 1] = K[2 * i + 1]; w++;
+  }
+  const side = new Int16Array(w * 4), kerb = new Int8Array(w * 4), I = c.idx, A = I.a; let m = 0;
+  for (let i = 0; i < w; i++) {
+    const a = q[i * W + 4], b = q[i * W + 5]; side[4 * i] = a >> 16; side[4 * i + 1] = a; side[4 * i + 2] = b >> 16; side[4 * i + 3] = b;
+    kerb[4 * i] = K[2 * i]; kerb[4 * i + 1] = K[2 * i + 1];
+  }
+  for (let i = 0; i < I.length; i += 3) { const a = to[A[i]], b = to[A[i + 1]], d = to[A[i + 2]]; if (a !== b && b !== d && d !== a) { A[m] = a; A[m + 1] = b; A[m + 2] = d; m += 3; } }
+  I.length = m; c.pos.length = 3 * w; c.road.length = 2 * w; c.lane.done(); c.kerb.done();
+  geo.setAttribute('position', new THREE.BufferAttribute(c.pos.done(), 3)); geo.setAttribute('aRun', new THREE.BufferAttribute(c.road.done(), 2));
+  geo.setAttribute('aSide', new THREE.BufferAttribute(side, 4)); geo.setAttribute('aKerb', new THREE.BufferAttribute(kerb, 4, true));
+  geo.setIndex(new THREE.BufferAttribute(indexOf(I, w), 1));
+}
+const STREET_IN = /* glsl */`attribute vec2 aRun; attribute vec4 aSide; attribute vec4 aKerb; varying vec4 vRoad; varying vec3 vLane; varying vec2 vKerb;
+void streetIn() { float f = floor(aSide.w / 64.0); vRoad = vec4(aRun.x, aSide.x / 8192.0, aSide.w - f * 64.0, aSide.y / 256.0); vLane = vec3(aSide.z, aRun.y, f); vKerb = aKerb.xy; }`;
 
 // The last word on the ribbons: each is laid in rows and columns of its own, and between those the drawn land folds. A
 // triangle that the land would come within 8 mm of between its corners (or that dips 8 mm, if it is paint on a street),
@@ -1654,10 +1687,12 @@ function brickLane(c, pts, s0, hw, side, TR) {
 
 function roadMaterial() {
   const mat = lieFlat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide }));
+  mat.defines = { ...mat.defines, SUN_CLOSE: '' };   // (not in the sun's map itself: asked half a metre up, a car's shadow lay beside its place and missed the bay lines)
   fogify(mat, (shader) => {
     shader.uniforms.uNoise = U.uNoise; texUniforms(shader);
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aRoad; attribute vec3 aLane; attribute vec2 aKerb; varying vec4 vRoad; varying vec3 vLane; varying vec2 vKerb; varying vec3 vRW;')
-      .replace('#include <fog_vertex>', '#include <fog_vertex>\n vRoad = aRoad; vLane = aLane; vKerb = aKerb; vRW = (modelMatrix * vec4(transformed,1.0)).xyz;');
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${STREET_IN} varying vec3 vRW;`)
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3( 0.0, 1.0, 0.0 );')
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\n streetIn(); vRW = (modelMatrix * vec4(transformed,1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
       uniform sampler2D uNoise; varying vec4 vRoad; varying vec3 vLane; varying vec2 vKerb; varying vec3 vRW; ${GLSL_NOISE} ${GLSL_WEATHER} ${GLSL_TEX}
       ${GLSL_LANES}
