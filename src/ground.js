@@ -1360,16 +1360,17 @@ function buildRoads(world, scene, TR) {
   for (const [wi, [wdm, flat]] of world.water.entries()) {
     if ((creek && wi === creek.waterLine) || eastW.has(wi)) continue;   // drawn sunken in its channel by the creek landmark
     const pts = densify(TR, ring(flat)); if (pts.length < 2) continue;
-    const c = add('water'); ribbon(c, pts, Math.max(1.5, wdm / 20), 9, RIBBON.water);
+    const c = add('water'); ribbon(c, pts, Math.max(1.5, wdm / 20), 9, RIBBON.water, TR);
   }
   for (const flat of world.rail) {
     const pts = densify(TR, ring(flat)); if (pts.length < 2) continue;
-    const c = add(`${Math.floor(pts[0][0] / CH)},${Math.floor(pts[0][1] / CH)}`); ribbon(c, pts, 1.6, 10, RIBBON.rail);
+    const c = add(`${Math.floor(pts[0][0] / CH)},${Math.floor(pts[0][1] / CH)}`); ribbon(c, pts, 1.6, 10, RIBBON.rail, TR);
   }
   const mat = roadMaterial();
   const wmat = waterMaterial();
   const group = new THREE.Group(); group.name = 'roads';
   for (const [key, c] of chunks) {
+    if (TR) settle(c, TR);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(c.pos, 3));
     geo.setAttribute('aRoad', new THREE.Float32BufferAttribute(c.road, 4));
@@ -1385,6 +1386,59 @@ function buildRoads(world, scene, TR) {
   }
   scene.add(group);
   return group;
+}
+
+// The last word on the ribbons: each is laid in rows and columns of its own, and between those the drawn land folds. A
+// triangle that the land would come within 8 mm of between its corners (or that dips 8 mm, if it is paint on a street),
+// or that stands more than 6 cm clear of it, is cut along the folds (drape). So no lawn shows through a street, and
+// next to no street through a crosswalk. Most of the campus is so even that a look at its folds is enough (foldsOf).
+function settle(c, TR) {
+  const k = TR.k || 1, D = TR.dx, F = foldsOf(TR), NX = TR.nx, NZ = TR.nz, X0 = TR.x0 + D / 2, Z0 = TR.z0 + D / 2, { pos, road, lane, kerb, idx } = c, n = idx.length, out = [];
+  let cut = 0;
+  for (let t = 0; t < n; t += 3) {
+    const a = idx[t], b = idx[t + 1], e = idx[t + 2], ax = pos[3 * a], az = pos[3 * a + 2], bx = pos[3 * b], bz = pos[3 * b + 2], ex = pos[3 * e], ez = pos[3 * e + 2];
+    const x0 = Math.min(ax, bx, ex), x1 = Math.max(ax, bx, ex), z0 = Math.min(az, bz, ez), z1 = Math.max(az, bz, ez), L = Math.max(x1 - x0, z1 - z0);
+    const i0 = Math.max(0, Math.floor((x0 - X0) / D)), i1 = Math.min(NX - 1, Math.floor((x1 - X0) / D)), j0 = Math.max(0, Math.floor((z0 - Z0) / D)), j1 = Math.min(NZ - 1, Math.floor((z1 - Z0) / D));
+    const la = pos[3 * a + 1] - lifted(TR, ax, az), dip = road[4 * a + 2] === 8 ? 0.008 : la - 0.008;
+    let f = 0; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) f = Math.max(f, F[j * NX + i]);
+    // (a line of length L over a fold is off by at most a quarter of L times the change of slope; it can meet a few of them)
+    if (f * k * L / (4 * D) * (1 + i1 - i0 + j1 - j0) * 1.5 < Math.min(dip, 0.02)) { out.push(a, b, e); continue; }
+    const det = (bx - ax) * (ez - az) - (ex - ax) * (bz - az); if (Math.abs(det) < 4e-3) { out.push(a, b, e); continue; }
+    const P = []; drape(TR, ax, az, bx, bz, ex, ez, (q) => P.push(q), dip / k, 0.06 / k);
+    if (P.length < 2) { out.push(a, b, e); continue; }
+    cut++;
+    const lb = pos[3 * b + 1] - lifted(TR, bx, bz), le = pos[3 * e + 1] - lifted(TR, ex, ez);
+    for (const q of P) {
+      const base = pos.length / 3;
+      for (let i = 0; i < q.length; i += 2) {
+        const x = q[i], z = q[i + 1], v = ((x - ax) * (ez - az) - (ex - ax) * (z - az)) / det, w = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / det, u = 1 - v - w;
+        pos.push(x, la * u + lb * v + le * w + lifted(TR, x, z), z);
+        for (const [A, S] of [[road, 4], [lane, 3], [kerb, 2]]) for (let s = 0; s < S; s++) A.push(A[S * a + s] * u + A[S * b + s] * v + A[S * e + s] * w);
+      }
+      for (let i = 4; i < q.length; i += 2) out.push(base, base + i / 2 - 1, base + i / 2);
+    }
+  }
+  if (!cut) return;
+  // leave out the corners no triangle has any more
+  const m = pos.length / 3, to = new Int32Array(m).fill(-1); let w = 0;
+  for (let i = 0; i < out.length; i++) to[out[i]] = 0;
+  for (let i = 0; i < m; i++) if (!to[i]) { to[i] = w; for (const [A, S] of [[pos, 3], [road, 4], [lane, 3], [kerb, 2]]) for (let s = 0; s < S; s++) A[S * w + s] = A[S * i + s]; w++; }
+  pos.length = 3 * w; road.length = 4 * w; lane.length = 3 * w; kerb.length = 2 * w;
+  for (let i = 0; i < out.length; i++) out[i] = to[out[i]];
+  c.idx = out;
+}
+// how far the drawn land stands over the height the picture is warped by
+const lifted = (TR, x, z) => Math.max(0, gridH(TR, x, z) - TR.height(x, z)) * (TR.k || 1);
+// per cell of the land grid: the sharpest fold in it or on its edges, in metres of height over one cell
+function foldsOf(TR) {
+  if (TR.folds) return TR.folds;
+  const H = TR.h, X = TR.nx, Z = TR.nz, F = TR.folds = new Float32Array(X * Z), h = (i, j) => H[(j < 0 ? 0 : j >= Z ? Z - 1 : j) * X + (i < 0 ? 0 : i >= X ? X - 1 : i)];
+  for (let j = 0; j < Z; j++) for (let i = 0; i < X; i++) {
+    const a = h(i, j), b = h(i + 1, j), c = h(i, j + 1), d = h(i + 1, j + 1);
+    F[j * X + i] = Math.max(Math.abs(a + d - b - c) * 1.42, Math.abs(h(i - 1, j) + b - 2 * a), Math.abs(a + h(i + 2, j) - 2 * b), Math.abs(h(i - 1, j + 1) + d - 2 * c), Math.abs(c + h(i + 2, j + 1) - 2 * d),
+      Math.abs(h(i, j - 1) + c - 2 * a), Math.abs(a + h(i, j + 2) - 2 * c), Math.abs(h(i + 1, j - 1) + d - 2 * b), Math.abs(b + h(i + 1, j + 2) - 2 * d));
+  }
+  return F;
 }
 
 // The fine ground grid's own surface at (x, z): vertices on elevation texel centres, each cell split along the diagonal

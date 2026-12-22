@@ -343,6 +343,7 @@ export function cutWalks(lines, blocks, stops, inBuilding) {
         const x = q.x + ox * d, z = q.z + oz * d, b = blockCells.at(x, z).find(b => inside(E(blocks[b]), x, z));
         if (inBuilding(x, z)) { q.on = 'building'; q.ext = d; break; }
         if (b !== undefined && (d <= 4 || blocks[b].kind === 'street' || blocks[b].kind === 'kerb')) { q.on = 'paved'; q.ext = d + 0.3; break; }
+        const st = d <= 1 ? stopCells.at(x, z).filter(b => inside(E(stops[b]), x, z, 0.1)).map(b => stops[b]) : NONE; if (st.length) { q.stops = st; q.on = st[0].kind; q.ext = d; break; }   // (a crossing's walk is cut where the drive begins, give or take)
         const w = d <= 4 && through(x, z, not); if (w && w.length) { for (const [i] of w) if (chainOf.has(i)) before[ci].push(chainOf.get(i)); q.on = 'walk'; q.ext = d + 0.3; break; }
       }
     });

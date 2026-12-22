@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { cutoutCanvas } from '../foliage.js';
 import { GROUND } from '../layers.js';
+import { layOnGround } from '../landmarks/lay.js';
 import { U, fogify } from '../env.js';
 import { Collision } from '../collision.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -143,20 +144,20 @@ export function buildCorn(game) {
   };
   const GR = rgb('#789a45');   // the map's lawn green (the shader cools it as the ground's lawns are)
   // grass: the border round the block, the alleys between plots, the paths between subplots
-  flat(b.x0, b.z0, b.x1, C.z0, 0.03, GR); flat(b.x0, C.z1, b.x1, b.z1, 0.03, GR);
-  flat(b.x0, C.z0, C.x0, C.z1, 0.03, GR); flat(C.x1, C.z0, b.x1, C.z1, 0.03, GR);
-  for (let k = 1; k < 3; k++) { const z = C.z0 + k * plotH + (k - 1) * ALLEY; flat(C.x0, z, C.x1, z + ALLEY, 0.03, GR); }
+  flat(b.x0, b.z0, b.x1, C.z0, 0.042, GR); flat(b.x0, C.z1, b.x1, b.z1, 0.042, GR);
+  flat(b.x0, C.z0, C.x0, C.z1, 0.042, GR); flat(C.x1, C.z0, b.x1, C.z1, 0.042, GR);
+  for (let k = 1; k < 3; k++) { const z = C.z0 + k * plotH + (k - 1) * ALLEY; flat(C.x0, z, C.x1, z + ALLEY, 0.042, GR); }
   for (let k = 0; k < 3; k++) {
     const pz0 = C.z0 + k * (plotH + ALLEY), halfH = (plotH - PATH) / 2;
-    flat(C.x0, pz0 + halfH, C.x1, pz0 + halfH + PATH, 0.03, mul3(GR, 1.06));
-    for (let c = 1; c < NCOL; c++) { const x = C.x0 + c * colW + (c - 1) * PATH; flat(x, pz0, x + PATH, pz0 + halfH, 0.03, mul3(GR, 1.06)); flat(x, pz0 + halfH + PATH, x + PATH, pz0 + plotH, 0.03, mul3(GR, 1.06)); }
+    flat(C.x0, pz0 + halfH, C.x1, pz0 + halfH + PATH, 0.042, mul3(GR, 1.06));
+    for (let c = 1; c < NCOL; c++) { const x = C.x0 + c * colW + (c - 1) * PATH; flat(x, pz0, x + PATH, pz0 + halfH, 0.042, mul3(GR, 1.06)); flat(x, pz0 + halfH + PATH, x + PATH, pz0 + plotH, 0.042, mul3(GR, 1.06)); }
   }
   // under the corn the ground is strewn with dry leaves (tan from the air, paler under the starved stands); under the
   // soybeans it is dark tilled soil, as in the satellite view
   const LITTER = [rgb('#7a6646'), rgb('#857050'), rgb('#6e5b3e')], SOIL = [rgb('#4a3b28'), rgb('#54432e'), rgb('#433524')];
   for (const sp of subs) {
     const c = sp.crop === 'soy' ? SOIL[Math.floor(rnd() * 3)] : mul3(LITTER[Math.floor(rnd() * 3)], 1 + 0.25 * Math.max(0, 0.9 - sp.h));
-    flat(sp.x0, sp.z0, sp.x1, sp.z1, 0.02, c);
+    flat(sp.x0, sp.z0, sp.x1, sp.z1, 0.03, c);
   }
   // low rail fence and posts on the outline
   const STEEL = rgb('#2a2b2d');
@@ -170,6 +171,7 @@ export function buildCorn(game) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3));
   g.computeBoundingSphere();
   const fence = new THREE.Mesh(g, plotMaterial()); fence.receiveShadow = true; fence.castShadow = false; fence.name = 'morrow-fence';
+  layOnGround(THREE, fence, game.terrain);   // (or the bare field under it came through the lawn)
   game.scene.add(fence);
   return { poly, mesh: m };
 }
