@@ -31,6 +31,9 @@ import { Contact } from './contact.js';
 import { PostFX } from './postfx.js';
 import { Eyes } from './eyes.js';
 import { loadTextures } from './textures.js';
+import { loadBlock } from './block-tex.js';
+import { BlockProbe } from './block-probe.js';
+import { BlockShops } from './block-shops.js';
 import { Collectibles } from './collectibles.js';
 import { Stats } from './stats.js';
 import { StreetLife } from './streetlife.js';
@@ -513,6 +516,7 @@ async function boot() {
     contact.update(dt);   // (once everyone stands where they will be drawn)
     hud.update(dt);
   }
+  const blockProbe = game.blockProbe = new BlockProbe(game), blockShops = game.blockShops = new BlockShops(game);
   function draw(dt, focus) {
     const every = quality.shadowEvery || 1;
     renderer.shadowMap.autoUpdate = false;
@@ -527,6 +531,7 @@ async function boot() {
     // three.js hands each crowd's positions to the graphics card once per frame number, and a shadow redraw uses that one up:
     // the picture after it drew the new number of trees at the old places (some gone for a frame). A number of its own.
     renderer.info.render.frame++;
+    blockShops.update(dt); blockProbe.update();
     rig.guardNear();   // (a camera moved after the rig placed it draws with the default near plane)
     post.render(dt);
   }
@@ -597,7 +602,7 @@ async function boot() {
   if (B.failed) return;   // (the loading screen says why)
   setLoad(1, 'Ready');
   // photo textures: streamed after the start (tests and snapshots wait for them)
-  if (params.has('snap')) await loadTextures(renderer, true); else loadTextures(renderer, false, undefined, isTouch && quality.key === 'low' ? 256 : 0);
+  if (params.has('snap')) { await loadTextures(renderer, true); await loadBlock(renderer, true); } else loadTextures(renderer, false, undefined, isTouch && quality.key === 'low' ? 256 : 0).then(() => loadBlock(renderer));
   step(1 / 60);
   hud.showMenu(); title.show();
   if (params.has('play')) hud.startPlay();

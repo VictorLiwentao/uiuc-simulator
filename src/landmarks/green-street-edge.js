@@ -29,6 +29,7 @@
 //  - Cars in the surface lots that belong to these buildings, shrubs along their fronts.
 //  - Scott Park across Sixth Street (round 16; see scottPark below).
 // Draw calls: brick, stone/panel, glass, roof, signs (lit at night), parked cars (two bodies), Scott Park's court: 8.
+import { RICH } from '../block.js';
 import { makeFacadeKit } from './facade-kit.js';
 import { makeBlocks } from './green-street-edge-parts.js';
 import { parkedCars } from './car-kit.js';
@@ -683,13 +684,13 @@ export function* build(kit) {
   for (const [id, H] of [['w304023320', 5.2], ['w304025086', 5.0]]) run(id, (f) => {
     const info = X.block({
       ring: f.outer, H, gf: H, fh: H, par: 0.7, bay: 3.4, wall: () => B('#8f5640'), rev: S('#2f2f30'), D: 0.2, win: { w: 1.4, h: 1.6 },
-      cell: () => 'solid', ground: (e) => (e.nz > 0.7 ? 'retail' : 'units'), baseP: B('#6b3d2c'), copeP: S('#cfc3a9'), roofP: C.membrane, pent: false, rtu: 1, shopFrame: S('#2c2a28'), shopGlass: E('#66747b'), shopGlow: E('#f0dcb4'),
+      cell: () => 'solid', ground: (e) => (e.nz > 0.7 ? 'retail' : 'units'), baseP: B('#6b3d2c'), copeP: S('#cfc3a9'), roofP: C.membrane, pent: false, rtu: 1, shopFrame: S('#2c2a28'), shopGlass: RICH ? null : E('#66747b'), shopGlow: E('#f0dcb4'),
     });
     for (const e of info.edges) if (e.nz > 0.7) F.fbox(B('#74432f'), e.fr, -0.02, e.L + 0.02, 3.55, 3.7, -0.05, 0.02);
     if (id === 'w304023320') {
-      X.shopDoor(info, -396.2, -334.3, "RON'S CAMPUS LOCKSMITH", S('#f4f2ec'), null, { textP: S('#a01e1e'), half: 2.6, glassP: E('#6f7d83'), recess: true });
-      X.shopDoor(info, -390.8, -334.3, 'G&R', S('#e7c642'), null, { textP: S('#7a1d16'), half: 1.4, glassP: E('#6f7d83'), recess: true });
-    } else X.shopDoor(info, -385.5, -334.4, 'RKOOA HAIR DESIGN', S('#f4f2ec'), null, { textP: S('#3a3a3c'), half: 2.4, glassP: E('#6f7d83'), recess: true });
+      X.shopDoor(info, -396.2, -334.3, "RON'S CAMPUS LOCKSMITH", S('#f4f2ec'), null, { textP: S('#a01e1e'), half: 2.6, glassP: RICH ? null : E('#6f7d83'), recess: true });
+      X.shopDoor(info, -390.8, -334.3, 'G&R', S('#e7c642'), null, { textP: S('#7a1d16'), half: 1.4, glassP: RICH ? null : E('#6f7d83'), recess: true });
+    } else X.shopDoor(info, -385.5, -334.4, 'RKOOA HAIR DESIGN', S('#f4f2ec'), null, { textP: S('#3a3a3c'), half: 2.4, glassP: RICH ? null : E('#6f7d83'), recess: true });
   });
   // the two-storey building between Walgreens and Sakayana
   run('w1548937038', (f) => {

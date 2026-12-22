@@ -5,6 +5,7 @@ import { freeScratch } from './retire.js';
 import { U, fogify } from './env.js';
 import { GLSL_TEX, texUniforms } from './textures.js';
 import { GLSL_ROOMS } from './rooms-glsl.js';
+import { GLSL_BLK, GLSL_PANO, blkUniforms } from './block-tex.js';
 import { initialQuality } from './quality.js';
 
 // window interiors behind landmark glass: 2 furnished rooms and shops, 1 rooms, 0 none (Low)
@@ -38,13 +39,30 @@ vec3 weatherSurface(vec3 c, inout float r, vec2 xz, float up, float cover) {
 
 // Surface pattern in a 2D facade coordinate (u along the wall, y up), metres.
 // kind: 0 brick, 1 ashlar stone, 2 smooth (concrete/stucco/metal), 3 lap siding
-export const GLSL_SURFACE = GLSL_TEX + `
+export const GLSL_SURFACE = GLSL_TEX + GLSL_BLK + `
 // photo texture for a wall: the photo's grain and relief over the caller's own colour; the mortar keeps the photo's
 // own grey. Sets gTexN (tangent-space normal: x along the wall, y up) for the caller to tilt its normal with.
 vec3 gTexN = vec3(0.0, 0.0, 1.0);
 vec3 photoWall(vec3 c, vec3 base, vec2 uv, float kind, float seed, inout float rough) {
   gTexN = vec3(0.0, 0.0, 1.0);
   if (uTexOn < 0.001 || kind > 2.5) return c;
+#ifdef RICH
+  if (gRich > 0.5 && (kind < 0.5 || kind > 1.5)) {
+    bool bk = kind < 0.5; int B = bk ? (dot(base, vec3(0.333)) < 0.085 ? 1 : 0) : 4;
+    vec3 q = blkC(uv, B), m = uBlkMean[B]; if (bk) base = mix(vec3(dot(base, vec3(0.42, 0.45, 0.13))) * 1.05, base, 0.52); vec4 nb = blkNR(uv, B);
+    float soft = fbm3(uv * 0.23 + 3.0), run = nzs(vec2(uv.x * 1.7, uv.y * 0.09 + 5.0)), fine = nzs(uv * vec2(9.0, 1.1));
+    vec3 w;
+    if (bk) {
+      w = mix(q * (dot(base, vec3(0.333)) / dot(m, vec3(0.333))), base * q / m, 0.55) * (0.74 + 0.5 * soft);
+      float hi = max(q.r, max(q.g, q.b)), mo = 1.0 - smoothstep(0.3, 0.55, (hi - min(q.r, min(q.g, q.b))) / (hi + 1e-3)); w = mix(w, vec3(dot(q, vec3(0.333))) * vec3(1.0, 0.95, 0.87) * (B == 1 ? 1.4 : 0.95), mo * 0.9);   // mortar keeps its own grey
+      w = mix(w, w * 0.8 + vec3(0.05, 0.046, 0.04), smoothstep(0.56, 0.75, fbm3(uv * 0.31 + 21.0)) * 0.55);       // salts bleached out of the brick
+    } else w = base * mix(vec3(1.0), q / m, 0.45) * mix(vec3(1.0), blkD(uv * 1.9, 2), 0.16) * (0.88 + 0.22 * soft);
+    w *= 1.0 - (bk ? 0.3 : 0.26) * smoothstep(0.5, 0.82, run) * (0.55 + 0.6 * fine);                                 // rain runs
+    w = mix(w, w * vec3(0.5, 0.47, 0.42), smoothstep(1.1, 0.0, uv.y + 0.9 * (soft - 0.5)) * 0.8);                     // splash and grime at the foot
+    rough = bk ? 0.55 + 0.42 * nb.w : 0.6 + 0.35 * nb.w; gTexN = normalize(vec3(nb.xy * (bk ? 1.25 : 0.7), 1.0));
+    return w;
+  }
+#endif
   int L = kind < 0.5 ? (base.g > base.r * 0.45 ? 3 : (fract(seed * 3.71) < 0.35 ? 1 : 0)) : kind < 1.5 ? 2 : 4;
   vec3 a = texAlb(uv, L), d = a / uTexMean[L];
   vec3 photo = base * d;
@@ -239,7 +257,7 @@ export function landmarkMaterial(opts = {}) {
     shader.uniforms.uTop = { value: top };
     shader.uniforms.uGY = { value: new THREE.Vector2(opts.y0 ?? 0, opts.y1 ?? 20) };
     if (sm) { shader.uniforms.uSeam = { value: new THREE.Vector4(sm.pitch, sm.w ?? 0.08, 0, 0) }; shader.uniforms.uSeamC = { value: new THREE.Color(sm.colour) }; shader.uniforms.uSeamA = { value: new THREE.Vector3(...(sm.arc || [0, 0, 0])) }; }
-    shader.uniforms.uKind = { value: kind }; shader.uniforms.uBSun = U.uSunDir; texUniforms(shader);
+    shader.uniforms.uKind = { value: kind }; shader.uniforms.uBSun = U.uSunDir; texUniforms(shader); blkUniforms(shader);
     shader.uniforms.uOcc = U.uOcc; shader.uniforms.uBusyZ = { value: BUSY }; shader.uniforms.uHallZ = { value: HALLS };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vLW; varying vec3 vLN; attribute vec3 aWin; attribute vec4 aRoom; varying vec3 vWin; varying vec4 vRoom;')
@@ -265,6 +283,7 @@ export function landmarkMaterial(opts = {}) {
         ${GLSL_NOISE}
         ${GLSL_ROOMS}
         ${GLSL_SURFACE}
+        ${GLSL_PANO}
         ${GLSL_ROCK}
         ${GLSL_ROOF}
         ${sm ? GLSL_SEAMS : ''}
@@ -277,7 +296,13 @@ export function landmarkMaterial(opts = {}) {
         if (an.y > 0.8) fuv = vLW.xz;
         float gt = smoothstep(uGY.x, uGY.y, vLW.y);
         vec3 baseC = mix(diffuseColor.rgb, uTop, gt);
-        float pr = 0.9;
+        float pr = 0.9, gGlass = 0.0, gRichK = 0.085;
+        #ifndef RICH
+          const float gRich = 0.0;
+        #endif
+        #ifdef RICH
+          gRich = richAt(vLW.xz) * uBlkOn;
+        #endif
         if (uKind < 3.5) baseC = surfacePattern(baseC, fuv, uKind, 0.0, pr);
         else if (uKind > 6.5) baseC = rockFaced(baseC, fuv);
         else if (uKind > 5.5) baseC *= slates(fuv);
@@ -352,6 +377,14 @@ export function landmarkMaterial(opts = {}) {
         #ifdef USE_COLOR
           glR *= vColor.r;
         #endif
+        #ifdef RICH
+        if (gRich > 0.5 && uKind > 3.5 && uKind < 4.5 && vWin.x > 0.0005 && an.y < 0.6 && glR >= 0.1 && glR < 0.6) {      // a drawn blind behind the pane
+          vec3 N = normalize(vec3(vLN.x, 0.0, vLN.z) + 1e-5), dw = normalize((-vViewPosition) * mat3(viewMatrix));
+          float sl = 1.0 - smoothstep(0.012, 0.03, fwidth(vLW.y)), f = fract(vLW.y / 0.055), low = step(vWin.y, 0.45 * fract(vWin.x * 71.0));   // (some stop short of the sill)
+          diffuseColor.rgb *= mix(0.62, 0.34 + 0.42 * f, sl) * mix(1.0, 0.12, low); wM = 0.0; wR = 0.5;
+          if (uBlkCubeP.w > 0.5) { float c = max(-dot(dw, N), 0.0); wGlow += 2.0 * blkReflect(vLW, dw, N, floor(dot(vLW.xz, vec2(-N.z, N.x)) / 1.7) + 7.0) * (0.07 + 0.93 * pow(1.0 - c, 5.0)); }
+        }
+        #endif
         if (uKind > 3.5 && uKind < 4.5 && vWin.x > -0.5 && an.y < 0.6 && glR < 0.1) {
           float nearK = 1.0 - smoothstep(50.0, 85.0, length(vViewPosition));
           vec3 N = normalize(vec3(vLN.x, 0.0, vLN.z) + 1e-5), T = vec3(-N.z, 0.0, N.x);
@@ -361,14 +394,14 @@ export function landmarkMaterial(opts = {}) {
             float ox, oy, hw, H, rid; bool shop;
             if (vWin.x > 0.0005) {                 // one window: a room behind it, its floor a sill's height below
               float wb = vRoom.y, wt = vRoom.w;
-              shop = SHOPS > 0 && wb < 0.75 && wt - wb > 2.2;   // storefronts only where the module says so (lobbies elsewhere)
+              shop = (SHOPS > 0 || gRich > 0.5) && wb < 0.75 && wt - wb > 2.2;   // storefronts only where the module says so (lobbies elsewhere)
               float fl = shop ? min(wb, 0.1) : wb - 0.85;
               hw = max(vWin.z + 0.45, 1.5); ox = dot(vLW - vRoom.xyz, T); oy = vLW.y - fl;
               H = shop || wb < 0.75 ? max(3.3, wt - fl + 0.35) : max(2.85, wt - fl + 0.2);
               rid = floor(vWin.x * 9973.0);
             } else {                               // a glass wall: bays and floors on a grid
               float s = dot(vLW.xz, T.xz), f = floor(vLW.y / 3.9);
-              shop = SHOPS > 0 && f < 0.5; hw = 1.8; ox = (fract(s / 3.6) - 0.5) * 3.6; oy = vLW.y - f * 3.9; H = shop ? 3.4 : 3.1;
+              shop = (SHOPS > 0 || gRich > 0.5) && f < 0.5; hw = 1.8; ox = (fract(s / 3.6) - 0.5) * 3.6; oy = vLW.y - f * 3.9; H = shop ? 3.4 : 3.1;
               rid = floor(hash12(vec2(floor(s / 3.6), f) + floor(dot(vLW.xz, N.xz)) * 0.37) * 9973.0);
             }
             vec3 h3 = hash32(vec2(rid * 0.731, 7.0));
@@ -382,7 +415,22 @@ export function landmarkMaterial(opts = {}) {
             vec3 shopLamp = warmShop ? vec3(1.0, 0.7, 0.4) * (sc > 2.5 && sc < 3.5 ? 0.8 : 1.1) : vec3(1.0, 0.95, 0.88) * 1.25;
             vec3 lamp = (rk > 0.5 && rk < 1.5 ? mix(vec3(1.0, 0.58, 0.28), vec3(1.0, 0.76, 0.5), h3.y) : shop ? shopLamp : mix(vec3(0.82, 0.9, 1.0), vec3(1.0, 0.9, 0.76), h3.y))
                       * mix(shop ? 0.4 : 0.14, 1.6, uNight) * (0.8 + 0.4 * h3.z) * (1.0 + 0.55 * occ.x * uNight);
-            vec3 ins = roomColor(vec3(ox, oy, 0.0), dl, hw, H, D, rid, rk, lit, lamp, dayL, sc);
+            vec3 ins;
+            #ifdef RICH
+            if (gRich > 0.5) {                     // a photographed room; a shop's runs on behind its neighbouring bays
+              if (shop) { float s = dot(vLW.xz, T.xz) / 13.0, f = floor(s); hw = 6.5; ox = (s - f - 0.5) * 13.0; rid = f + 40.0 * floor(dot(vLW.xz, N.xz) / 9.0); D = 10.0; H = max(H, 4.6); }
+              ins = panoRoom(vec3(ox, oy, 0.0), dl, hw, H, D, rid, shop) * (shop ? mix(0.78, 1.4, uNight) : mix(0.36, 0.05 + 1.35 * lit, uNight)) * mix(vec3(1.0), vec3(1.12, 0.96, 0.78), uNight);
+              if (!shop && vWin.x > 0.0005) {      // curtains or a blind upstairs
+                float ch = h3.x, wh = max(vWin.z, 0.4), side = wh * (0.12 + 0.5 * h3.y * h3.y);
+                vec3 cc = (h3.z < 0.5 ? vec3(0.7, 0.66, 0.57) : h3.z < 0.75 ? vec3(0.56, 0.58, 0.6) : vec3(0.42, 0.3, 0.22)) * mix(0.3, 0.12 + 0.7 * lit, uNight);
+                if (ch < 0.5 && abs(ox) > wh - side) ins = cc * (0.72 + 0.28 * sin(ox * 46.0 + 3.0 * nzs(vec2(ox * 9.0, oy))));
+                else if (ch > 0.72 && vWin.y > 1.0 - 0.8 * fract(ch * 9.0)) ins = cc * (0.8 + 0.2 * smoothstep(0.1, 0.3, fract(oy / 0.05)));
+              }
+              gRichK = uBlkCubeP.w > 0.5 ? 0.0 : 0.085; gGlass = nearK; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012), nearK); wR = mix(wR, 0.05, nearK); wM *= 1.0 - nearK;
+              if (uBlkCubeP.w > 0.5) { float fr = 0.075 + 0.925 * pow(1.0 - dl.z, 5.0); ins = ins * (1.0 - fr) + 2.0 * blkReflect(vLW, dw, N, floor(dot(vLW.xz, T.xz) / 1.7) + floor(vLW.y / 2.7) * 31.0) * (fr + 0.03) / mix(1.0, 0.72, uNight); }
+            } else
+            #endif
+            ins = roomColor(vec3(ox, oy, 0.0), dl, hw, H, D, rid, rk, lit, lamp, dayL, sc);
             wGlow = mix(wGlow, ins * (vWin.x > 0.0005 ? 1.0 : 0.7) * mix(0.5, 0.36, uNight), nearK);   // by day the street outshines any room; at night keep shops from blowing out
           }
         }
@@ -390,6 +438,7 @@ export function landmarkMaterial(opts = {}) {
       .replace('#include <color_fragment>', '#include <color_fragment>\n        if (vLN.y > 0.3 && vLW.y > 3.0) diffuseColor.rgb *= mix(1.0, sunCap(diffuseColor.rgb), smoothstep(0.3, 0.6, vLN.y));' + (sm ? '\n        diffuseColor.rgb = seams(diffuseColor.rgb, normalize(vLN), vLW);' : ''))
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = wR;')
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = wM;')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n        material.specularColor = mix(material.specularColor, vec3(gRichK), gGlass);')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         ${sm ? 'normal = normalize(normal + mat3(viewMatrix) * gRib);' : ''}
         if (gTexN.z < 0.9999) {     // photo relief: tangent along the facade coordinate, bitangent up (or z on flat tops)

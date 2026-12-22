@@ -11,6 +11,7 @@ import { texUniforms } from './textures.js';
 import { ring } from './data.js';
 import { initialQuality } from './quality.js';
 import { GLSL_ROOMS } from './rooms-glsl.js';
+import { GLSL_PANO, blkUniforms } from './block-tex.js';
 import { GLSL_EDGES } from './edges-glsl.js';
 import { isHallsOwnShop } from './interiors/hall-doors.js';
 
@@ -1102,6 +1103,9 @@ void roofSurface(vec3 n, float code, float fw, out vec3 alb, out float rough) {
 
 void facadeCore(float fw, float fwr) {
   pEms = vec3(0.0); pMet = 0.0; pRgh = 0.9; fBump = vec3(0.0);
+  #ifdef RICH
+    gRich = richAt(vBW.xz) * uBlkOn;
+  #endif
   vec3 n = normalize(vBN);
   float code = vInfo.w, wx = gPx.x, wy = gPx.y;
   if (code < -0.5 || abs(n.y) > 0.5) { roofSurface(n, code, max(fw, fwr), pAlb, pRgh); return; }
@@ -1340,6 +1344,11 @@ void facadeCore(float fw, float fwr) {
               float bl = op.w - (op.w - op.z) * sat(h3.x * 1.6 - 0.7);
               if (g.y > bl) { ins = vec3(0.5, 0.48, 0.44) * mix(1.0, 0.72 + 0.28 * step(0.3, fract(g.y / 0.045)), 1.0 - smoothstep(0.003, 0.01, fw)) * (dayL * 0.9 + lamp * lit * 0.3 + 0.003); cover = true; }
             }
+            #ifdef RICH
+            if (!cover && gRich > 0.5) {
+              ins = panoRoom(vec3(g.x - rcx, g.y - ry0, 0.0), dl, rw, rH, rd, rid * 977.0, sk) * (sk ? mix(1.0, 1.5, uNight) : mix(0.62, 0.05 + 1.35 * lit, uNight)) * 0.5 * mix(vec3(1.0), vec3(1.12, 0.96, 0.78), uNight); cover = true;
+            }
+            #endif
             if (!cover) ins = roomColor(vec3(g.x - rcx, g.y - ry0, 0.0), dl, rw, rH, rd, rid, kind, lit, lamp, dayL, scat);
             inside = mix(inside, ins, nearK);
           }
@@ -1347,6 +1356,9 @@ void facadeCore(float fw, float fwr) {
           oA += (clad ? vec3(0.1, 0.135, 0.14) : vec3(0.06, 0.068, 0.072)) * b;
           oM += (clad ? 0.85 : 0.5) * b; oR += (0.035 + 0.05 * h3.z) * b;
           oE = inside * (1.0 - F) * (clad ? 0.6 : 1.0) * b;
+          #ifdef RICH
+          if (gRich > 0.5) { oA = mix(oA, sashC * (a - b) + rA * (1.0 - a), nearK); oM *= 1.0 - nearK; if (uBlkCubeP.w > 0.5) { oE = mix(oE, inside * (1.0 - F) * b + blkReflect(vBW, V, n, floor(g.x / 1.7) + fl * 31.0) * (F + 0.055) * b, nearK); oR = mix(oR, 0.6 * b + 0.8 * (1.0 - a), nearK); } }
+          #endif
           vec3 pn = clad ? mix(hash32(vec2(floor(g.x / bp), fl + seed)), vec3(0.5), avg) : h3;   // each pane tilts a little: reflections break up
           oB += (pn - 0.5) * (clad ? vec3(0.07, 0.03, 0.07) : vec3(0.05, 0.02, 0.05)) * mix(0.4, 1.0, nearK) * b;
         }
@@ -1394,7 +1406,7 @@ export function makeFacadeMaterial() {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0 });
   fogify(mat, (shader) => {
     shader.uniforms.uNoise = U.uNoise; shader.uniforms.uNight = U.uNight;
-    shader.uniforms.uBSun = U.uSunDir; texUniforms(shader);
+    shader.uniforms.uBSun = U.uSunDir; texUniforms(shader); blkUniforms(shader);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec3 aWall; attribute vec3 aTrim; attribute vec3 aRoof; attribute vec4 aWin; attribute vec4 aInfo; attribute vec2 aDoor;
@@ -1413,6 +1425,7 @@ export function makeFacadeMaterial() {
         ${GLSL_ROOF}
         ${GLSL_SURFACE}
         ${GLSL_WEATHER}
+        ${GLSL_PANO}
         ${GLSL_FACADE}`)
       .replace('#include <map_fragment>', `
         vec3 fAlb; float fRough; float fMetal; vec3 fEmis;
@@ -1433,7 +1446,7 @@ export function makeFacadeMaterial() {
 export function makeDetailMaterial() {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0 });
   fogify(mat, (shader) => {
-    shader.uniforms.uNoise = U.uNoise; texUniforms(shader);
+    shader.uniforms.uNoise = U.uNoise; texUniforms(shader); blkUniforms(shader);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         attribute vec4 aDet; varying vec4 vDet; varying vec3 vDW; varying vec3 vDN; varying vec4 vDT;`)

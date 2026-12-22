@@ -10,3 +10,10 @@ export const inRich = (x, z, m = 0) => RICH && x > RICH_ZONE[0] - m && x < RICH_
 // the same in a shader: 1 inside, fading out over the last 3 m
 export const GLSL_RICH = `
 float richAt(vec2 p) { vec2 a = min(p - vec2(${RICH_ZONE[0].toFixed(1)}, ${RICH_ZONE[1].toFixed(1)}), vec2(${RICH_ZONE[2].toFixed(1)}, ${RICH_ZONE[3].toFixed(1)}) - p); return clamp(min(a.x, a.y) / 3.0, 0.0, 1.0); }`;
+// The shop fronts the landmark modules put up inside the zone (their shopfront()), for what hangs on them (block-shops.js):
+// fr: the facade plane (fr.P(u, y, depth) -> world), u0..u1 the bay, y0..y1 its glass, dep the glass's depth, door: u of a door.
+export const FRONTS = [];
+export function noteFront(fr, u0, u1, y0, y1, dep, o) {
+  if (!RICH) return; const p = fr.P((u0 + u1) / 2, 0, 0); if (!inRich(p[0], p[2])) return;
+  FRONTS.push({ fr, u0, u1, y0, y1, dep, door: o.door, tr: o.tr ?? 2.7, step: o.step || 2.4 });
+}
