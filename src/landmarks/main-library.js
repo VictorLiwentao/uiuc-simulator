@@ -34,7 +34,7 @@ export function build(kit) {
   // textured pieces (carved lettering, black iron, lantern glass) share one canvas atlas and one mesh
   const TX = { pos: [], uv: [] };
   const AW = 1024, AH = 512;
-  const RG = { iron: [540, 220, 40, 40], lamp: [600, 220, 40, 40], panel: [[0, 0, 500, 172], [0, 190, 500, 172], [520, 0, 500, 172]] };
+  const RG = { iron: [540, 220, 40, 40], lamp: [600, 220, 40, 40], deck: [660, 220, 40, 40], unit: [720, 220, 40, 40], panel: [[0, 0, 500, 172], [0, 190, 500, 172], [520, 0, 500, 172]] };
   const uvc = ([x, y, w, h]) => [(x + w / 2) / AW, 1 - (y + h / 2) / AH];
   // a geometry (in a facade frame) painted with one flat atlas colour
   function tgeo(g, f, r) {
@@ -412,8 +412,13 @@ export function build(kit) {
   if (hasStack) {
     const zN = outer[iS3][1], zS = outer[iS0][1], xW = Math.min(outer[(iS0 + 1) % outer.length][0], outer[(iS0 + 2) % outer.length][0]);
     const sr = [[XS, zN], [XS, zS], [xW, zS], [xW, zN]];
-    sweep(sr, [[0, HS - 0.7], [0.12, HS - 0.7], [0.12, HS + 0.25], [-0.25, HS + 0.25]], geo.stone);
-    cap(kit.offset(sr, -0.25), [], HS + 0.25, geo.stone);
+    sweep(sr, [[0, HS - 0.7], [0.12, HS - 0.7], [0.12, HS + 0.25], [-0.25, HS + 0.25], [-0.25, HS - 0.35]], geo.stone);
+    // the flat roof inside the parapet: grey membrane, a stair head and the ventilation (inferred)
+    const deck = []; cap(kit.offset(sr, -0.25), [], HS - 0.35, deck); tgeo(deck[0], null, RG.deck);
+    const xm = (XS + xW) / 2, zm = (zN + zS) / 2, w = Math.abs(XS - xW), d = Math.abs(zS - zN), y = HS - 0.35;
+    geo.brick.push(kit.box(5.2, 2.7, 4.4, xm + w * 0.2, y, zm - d * 0.12)); tgeo(kit.box(5.5, 0.16, 4.7, xm + w * 0.2, y + 2.7, zm - d * 0.12), null, RG.unit);
+    for (const [fx, fz, bw, bd, h] of [[-0.24, -0.28, 5, 2.6, 1.9], [-0.24, -0.1, 5, 2.6, 1.9], [-0.22, 0.24, 3.4, 3.4, 1.5], [0.2, 0.26, 4.2, 2.4, 1.6], [0.04, 0.05, 0.9, 0.9, 0.8], [0.06, -0.32, 0.9, 0.9, 0.8], [-0.05, 0.34, 0.9, 0.9, 0.8]])
+      for (const [g, r] of [[kit.box(bw + 0.3, 0.2, bd + 0.3, xm + w * fx, y, zm + d * fz), RG.deck], [kit.box(bw, h, bd, xm + w * fx, y + 0.2, zm + d * fz), RG.unit]]) tgeo(g, null, r);
   }
 
   // ---------------------------------------------------------------- east front details
@@ -421,17 +426,14 @@ export function build(kit) {
     const f = eastF, c = f.L / 2;
     for (let i = -1; i <= 1; i++) {
       const uc = c + i * EB;
-      // rusticated quoins along the entrance surrounds
-      for (const s of [-1, 1]) for (let k = 0; k < 5; k++) {
-        const wq = k % 2 ? 0.55 : 0.95, v = 0.75 + k * 0.58;
-        lbox(f, geo.stone, wq, 0.5, 0.12, uc + s * (2.25 - wq / 2 + 0.05), v, 0.26);
-      }
+      // rusticated blocks up the piers, as wide as the piers (wider ones stuck out over the side doors like teeth)
+      for (const s of [-1, 1]) for (let k = 0; k < 5; k++) lbox(f, geo.stone, 0.71, 0.5, 0.06, uc + s * 1.875, 0.75 + k * 0.58, 0.22);
       lbox(f, geo.stone, 4.1, 1.35, 0.16, uc, 6.2, 0.08);          // carved panel under the window
       for (const s of [-1, 1]) lbox(f, geo.stone, 0.32, 1.5, 0.3, uc + s * 2.12, 6.1, 0.15);   // its scroll consoles
       lbox(f, geo.stone, 4.3, 0.12, 0.24, uc, 7.5, 0.12);           // and cornice
       lbox(f, geo.stone, 2.6, 0.34, 0.28, uc, 5.78, 0.14);          // garland under it
       // the carved lines (atlas panel i+1), just proud of the panel face
-      const r = RG.panel[i + 1], [x, y, w, h] = r, U0 = uc + 1.62, U1 = uc - 1.62, V0 = 6.32, V1 = 7.43, o = 0.163;
+      const r = RG.panel[i + 1], [x, y, w, h] = r, U0 = uc + 1.9, U1 = uc - 1.9, V0 = 6.26, V1 = 7.49, o = 0.175;
       const A = (u, v) => { const p = f.w2(u, o); return [p[0], v, p[1]]; };
       const t0 = x / AW, t1 = (x + w) / AW, s0 = 1 - (y + h) / AH, s1 = 1 - y / AH;
       TX.pos.push(...A(U1, V0), ...A(U0, V0), ...A(U0, V1), ...A(U1, V0), ...A(U0, V1), ...A(U1, V1));
@@ -565,7 +567,8 @@ export function build(kit) {
     const draw = () => {
       const g2 = cv.getContext('2d');
       const fill = ([x, y, w, h], c) => { g2.fillStyle = c; g2.fillRect(x, y, w, h); };
-      fill(RG.iron, '#17181a'); fill(RG.lamp, '#efe2bf');
+      fill(RG.iron, '#17181a'); fill(RG.lamp, '#efe2bf'); fill(RG.deck, '#8d8b84'); fill(RG.unit, '#a9aba8');
+      for (const [x, y, w, h] of RG.panel) fill([x - 4, y - 4, w + 8, h + 8], P.limestone);   // (stone behind the letters: on a clear ground their thin strokes broke up at a distance)
       const serif = (px) => `500 ${px}px "Trajan Pro", Optima, Georgia, "Times New Roman", serif`;
       const TXT = [
         ['THE WHOLE WORLD', 'HERE UNLOCKS', 'THE EXPERIENCE OF THE PAST', 'TO THE BUILDERS OF THE FUTURE'],
