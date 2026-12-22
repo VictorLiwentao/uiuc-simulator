@@ -13,6 +13,7 @@ import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
 import { GLSL_EDGES } from './edges-glsl.js';
 import { LANDMARK_IDS } from './landmarks/index.js';
 import { onLandmarks } from './lmwatch.js';
+import { isHallsOwnShop } from './interiors/hall-doors.js';
 import { GLSL_TERRAIN, TU, lieFlat } from './terrain.js';
 import { carParts, CAR_KINDS, CAR_SIZE, carPaint } from './vehicles.js';
 
@@ -251,7 +252,7 @@ class Atlas {
       // inner rule + subtle vertical gradient so boards do not look flat
       const gr = g.createLinearGradient(0, y, 0, y + SH); gr.addColorStop(0, 'rgba(255,255,255,0.08)'); gr.addColorStop(1, 'rgba(0,0,0,0.12)');
       g.fillStyle = gr; g.fillRect(x, y, pw, SH);
-      g.strokeStyle = st.fg; g.globalAlpha = 0.45; g.lineWidth = 2; g.strokeRect(x + 5, y + 5, pw - 10, SH - 10); g.globalAlpha = 1;
+      if (!st.plain) { g.strokeStyle = st.fg; g.globalAlpha = 0.45; g.lineWidth = 2; g.strokeRect(x + 5, y + 5, pw - 10, SH - 10); g.globalAlpha = 1; }
       const s = st.up ? label.toUpperCase() : label;
       if (st.up) g.letterSpacing = '2px';
       this.text(g, s, FONT[st.f], x + pw / 2, y + SH / 2, pw - 30, SH - 14, st.fg, { scale: st.f === 'script' ? 0.8 : 0.66 });
@@ -487,7 +488,7 @@ function dressMaterial(atlas, regions) {
 
 // flat strips over the road ribbons: parking lanes (asphalt + white line + stall ticks) and concrete gutters
 function stripMaterial() {
-  const m = lieFlat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), -12);
+  const m = lieFlat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), -7);
   return fogify(m, (sh) => {
     sh.uniforms.uNoise = U.uNoise; texUniforms(sh);
     sh.vertexShader = sh.vertexShader
@@ -890,8 +891,9 @@ export class StreetLife {
     }
     // ---- stop signs, blades, bus stops, small furniture
     for (const i of this.gStops.query(fx, fz, R)) {
-      const x = S.stops[i] / 10, z = S.stops[i + 1] / 10; if (!near(x, z)) continue;
-      const a = S.stops[i + 2] / 1000;
+      if (!near(S.stops[i] / 10, S.stops[i + 1] / 10)) continue;
+      const q = this.signSpot(i); if (!q) continue;
+      const x = q[0], z = q[1], a = S.stops[i + 2] / 1000;
       put('stop', x, 0, z, yawTo(Math.cos(a), Math.sin(a)));
       coll('st' + i, () => col.addCircle(x, z, 0.06, 2.4, 6));
     }
@@ -986,11 +988,24 @@ export class StreetLife {
     this.stats = { props: cnt, dressVerts: D.nv, windowVerts: G.nv, stripVerts: ST.nv, wireVerts: wires.length / 3 };
   }
 
+  // ---------------------------------------------------------------- a whole building the shop list holds (a library, a clinic)
+  // has no shopfront: its name stands over its own entrance (buildings.js says where: rec.sign)
+  hallName(rec, D, keep) {
+    if (!rec || !rec.sign || !rec.door) return;
+    const { name, at: [y, h, w, off], bg } = rec.sign, [x, z, nx, nz] = rec.door, light = bg !== '#2a2f33';
+    const pw = Math.min(w, h * 8 * 0.98), px = Math.round(SH * pw / h), t = [nz, -nx], o = [x - t[0] * w / 2, z - t[1] * w / 2], c = col3(bg);
+    const slot = this.atlas.get('n' + name + bg, this.atlas.drawSign(name, { bg, fg: light ? '#2b2620' : '#f2f0ea', f: 'serif', up: 1, plain: 1 }, px), keep);
+    if (slot === null) return;
+    const [U0, V0, DU, DV] = this.atlas.uv(slot, px), u0 = (w - pw) / 2;
+    D.box(o, t, [nx, nz], u0, u0 + pw, off - 0.02, off + 0.04, y, y + h, c, 0, 0, { col: c, fx: 20, fy: 0, uv: [U0, V0, U0 + DU, V0, U0 + DU, V0 + DV, U0, V0 + DV] }, true);
+  }
+
   // ---------------------------------------------------------------- one storefront
   shop(i, s, D, G, put, keep, onStreet) {
     const W0 = this.g.world;
     const bi = s[9], brec = W0.b[bi];
     if (brec && this.hidden.has(brec[7])) return;
+    if (brec && isHallsOwnShop(brec[7], S_names(this.S, s[5]))) { this.hallName(this.g.buildings.records[bi], D, keep); return; }
     let ax = s[0] / 10, az = s[1] / 10, bx = s[2] / 10, bz = s[3] / 10;
     // snap onto the actual wall line (rings are decimetre-rounded)
     if (brec) {
@@ -1240,6 +1255,15 @@ export class StreetLife {
     memo.set(key, fit);
     return fit;
   }
+  // Where a stop sign stands: the mapped point is where drivers stop, often on the street's own middle or in its parking
+  // lane. The nearest clear spot beside it wins, on the driver's right if there is one; none within 7 m: no sign.
+  signSpot(i) {
+    const memo = this.signAt || (this.signAt = new Map()); if (memo.has(i)) return memo.get(i);
+    const S = this.S, x = S.stops[i] / 10, z = S.stops[i + 1] / 10, a = S.stops[i + 2] / 1000, c = Math.cos(a), s = Math.sin(a);
+    let q = null;
+    for (const [d, l] of SIGN_MOVES) { const X = x + s * d + c * l, Z = z - c * d + s * l; if (!this.stopBlocked(X, Z)) { q = [X, Z]; break; } }
+    memo.set(i, q); return q;
+  }
   // foot: also keep off mapped sidewalks and paths (footways, steps, gravel paths: classes 4, 6, 7). A shelter on the
   // sidewalk left walkers no way past (one was wedged against a wall, 1.3 m from it), and a sign post mid-walk stopped them.
   stopBlocked(x, z, foot = false) {
@@ -1252,7 +1276,17 @@ export class StreetLife {
       const t = clamp(((x - ax) * dx + (z - az) * dz) / L2, 0, 1);
       if (Math.hypot(x - ax - dx * t, z - az - dz * t) < hw) return true;   // hw carries the surface index's 0.2 m margin
     }
-    const S = this.S;
+    if (this.parkLane(x, z)) return true;
+    let wall = false;
+    this.g.collision.near(x, z, (p) => {
+      if (wall || !p.rec || p.removed || p.water || x < p.minx || x > p.maxx || z < p.minz || z > p.maxz) return;
+      if (pipRing(x, z, p.outer)) wall = true;
+    });
+    return wall;
+  }
+  // on a drawn kerb, or in the parking lane inside it
+  parkLane(x, z) {
+    const S = this.S; if (!S || !this.gCurb) return false;
     for (const ci of this.gCurb.query(x, z, 0)) {
       const L = this.line(S.curbs[ci]), side = S.curbs[ci + 1], s0 = S.curbs[ci + 2] / 10, s1 = S.curbs[ci + 3] / 10;
       const top = L.hw + (S.curbs[ci + 4] ? 2.57 : 0.17) + 0.1;
@@ -1264,12 +1298,7 @@ export class StreetLife {
         if (off > 0 && off < top) return true;
       }
     }
-    let wall = false;
-    this.g.collision.near(x, z, (p) => {
-      if (wall || !p.rec || p.removed || p.water || x < p.minx || x > p.maxx || z < p.minz || z > p.maxz) return;
-      if (pipRing(x, z, p.outer)) wall = true;
-    });
-    return wall;
+    return false;
   }
 
   // ---------------------------------------------------------------- one curb run (+ parking lane and cars)
@@ -1508,6 +1537,14 @@ const STOP_MOVES = (() => {
   const out = [];
   for (let k = -12; k <= 44; k++) for (let j = -4; j <= 4; j++) out.push([-k * 0.125, j * 0.75]);
   const cost = ([d, a]) => Math.abs(d) + 1.2 * Math.abs(a) + (d > 0 ? 0.01 : 0);
+  return out.sort((p, q) => cost(p) - cost(q));
+})();
+
+// ... and for a stop sign, [to the driver's right, back towards the driver]: right before left, aside before back
+const SIGN_MOVES = (() => {
+  const out = [];
+  for (let k = -28; k <= 28; k++) for (let j = -4; j <= 8; j++) out.push([k * 0.25, j * 0.75]);
+  const cost = ([d, l]) => (d < 0 ? 1.5 - 1.6 * d : d) + 0.9 * Math.abs(l) + (l < 0 ? 0.4 : 0);
   return out.sort((p, q) => cost(p) - cost(q));
 })();
 

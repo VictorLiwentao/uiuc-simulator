@@ -49,6 +49,17 @@ function hairSides(shader) {
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vHair;')
     .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  if (vHair > 0.5 && dot(normal, vViewPosition) < 0.0) { normal = -normal; nonPerturbedNormal = normal; }');
 }
+// Someone the camera stands in is not drawn (it saw the inside of their head): the whole person goes at once, by how near
+// their feet are to a point under it, through a fine grain like the trees' leaves.
+function nearGone(shader) {
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying float vNear;')
+    .replace('#include <uv_vertex>', `#include <uv_vertex>
+  { vec3 foot = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz - cameraPosition;
+    vNear = foot.y < 0.2 && foot.y > -2.3 ? smoothstep(0.95, 0.5, length(foot.xz)) : 0.0; }`);
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vNear;')
+    .replace('#include <map_fragment>', `if (vNear > 0.0 && vNear > fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))))) discard;
+  #include <map_fragment>`);
+}
 // A mix in one material: the face's parts (head, hair) have u past 1 (avatars.js mixCrowdGeo) and take the face's atlas
 // (uFace), the outfit's take its own (map). The outfit's skin moves to the face's colour and the face's neck fades in
 // above the cut, as on the player (avatars.js ownShift, neckLift): with alpha to coverage and the alpha test that fade
@@ -113,7 +124,7 @@ class Bank {
     const m = new THREE.MeshStandardMaterial({ map, roughness: 0.72, metalness: 0, alphaTest: 0.5 });
     m.alphaToCoverage = peopleQuality.aa;
     const u = mix ? { uFace: { value: face }, ...mixUniforms(d) } : null;
-    fogify(m, mix ? (shader) => { patch(shader, uAnim); noSelfShadow(shader); hairSides(shader); mixPatch(shader, u); } : (shader) => { patch(shader, uAnim); noSelfShadow(shader); hairSides(shader); });
+    fogify(m, mix ? (shader) => { patch(shader, uAnim); noSelfShadow(shader); hairSides(shader); nearGone(shader); mixPatch(shader, u); } : (shader) => { patch(shader, uAnim); noSelfShadow(shader); hairSides(shader); nearGone(shader); });
     const dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.5 });
     dm.onBeforeCompile = mix ? (shader) => { patch(shader, uAnim); mixDepth(shader, u.uFace); } : (shader) => patch(shader, uAnim);
     const dk = mix ? 'crowd-mix-depth' : 'crowd-people-depth'; dm.customProgramCacheKey = () => dk;

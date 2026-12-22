@@ -301,11 +301,21 @@ export function landmarkMaterial(opts = {}) {
         }
         if (uKind > 3.5 && uKind < 4.5 && uNight > 0.02 && vWin.x > -0.5 && an.y < 0.6) {   // windows lit after dark
           float wid = vWin.x, wy = vWin.y;
+          #if FQ < 1
+          vec3 wN = normalize(vec3(vLN.x, 0.0, vLN.z) + 1e-5), wT = vec3(-wN.z, 0.0, wN.x);
+          float ws = dot(vLW.xz, wT.xz); vec4 bx = vec4(0.0, 0.95 + 1.45 * wy, 1e3, 2.9);   // the plain room below: across, up, half its width (a single window: no side walls), its height
+          if (wid < 0.0005) {          // a big glass wall: bays and floors on the grid the other settings use
+            float f = floor(vLW.y / 3.9); bx = vec4((fract(ws / 3.6) - 0.5) * 3.6, vLW.y - f * 3.9, 1.8, 3.15);
+            wid = 0.001 + 0.998 * hash12(vec2(floor(ws / 3.6), f) * vec2(1.0, 3.71) + floor(dot(vLW.xz, wN.xz)) * vec2(7.13, 3.71));
+            wy = fract(vLW.y / 3.9);
+          }
+          #else
           if (wid < 0.0005) {          // a big glass wall: lit room by room, one bay and floor at a time
             vec2 nh = normalize(vLN.xz + 1e-5);
             wid = 0.001 + 0.998 * hash12(vec2(floor(fuv.x / 3.2), floor(vLW.y / 3.9)) + floor(dot(vLW.xz, nh)) * vec2(7.13, 3.71));
             wy = fract(vLW.y / 3.9);
           }
+          #endif
           float h1 = hash12(vec2(wid * 91.7, 3.1)), h2 = hash12(vec2(wid * 37.1, 8.2)), h3 = hash12(vec2(wid * 13.7, 1.9)), h4 = hash12(vec2(wid * 7.3, 5.5));
           float t0 = 0.1 + 0.55 * h2;   // lights come on one by one through dusk
           float pOn = mix(mix(0.45, 0.12, lateH), mix(0.88, 0.5, lateB), occ.x);   // the share of rooms in use (see BUSY)
@@ -315,7 +325,24 @@ export function landmarkMaterial(opts = {}) {
             float b = (0.5 + 0.5 * h4) * (0.55 + 0.55 * wy);                 // as bright as the city's windows, more so toward the ceiling
             if (fract(h3 * 5.3) < 0.35 && wy > 0.88 - 0.55 * fract(h4 * 7.7)) { b *= 0.42; lc *= vec3(1.0, 0.86, 0.7); } // a blind drawn part way
             lc = mix(lc, vec3(1.0, 0.9, 0.76), 0.65 * occ.x); b = mix(b, 0.75 + 0.35 * wy, 0.6 * occ.x) * (1.0 + 0.75 * occ.x);   // study rooms and gyms: even, whiter, brighter
+            #if FQ < 1
+            // the least a room can be (phones): ceiling with a lamp panel, floor and bare walls. Flat patches of light
+            // that stopped in the middle of a pane looked like card behind the glass.
+            vec3 dw = normalize((-vViewPosition) * mat3(viewMatrix)), dl = vec3(dot(dw, wT), dw.y, max(-dot(dw, wN), 0.02));
+            dl.x = abs(dl.x) < 1e-3 ? 1e-3 : dl.x; dl.y = abs(dl.y) < 1e-3 ? 1e-3 : dl.y;
+            float D = 4.5 + 2.0 * h2, tz = D / dl.z, tx = (sign(dl.x) * bx.z - bx.x) / dl.x, ty = ((dl.y > 0.0 ? bx.w : 0.0) - bx.y) / dl.y, rt = min(tz, min(tx, ty));
+            vec3 rp = vec3(bx.xy, 0.0) + dl * rt; float up = rp.y / bx.w, room;
+            if (rt == ty) room = dl.y > 0.0 ? 0.95 + 1.6 * smoothstep(0.75, 0.6, abs(fract(rp.x / 3.6 + 0.5) - 0.5) * 3.6) * smoothstep(0.34, 0.24, abs(rp.z - D * 0.45)) : 0.3;
+            else {
+              room = (rt == tx ? 0.6 : 0.78) * (0.42 + 0.66 * up);
+              float k = rt == tx ? rp.z : rp.x, seat = hash12(vec2(floor(k / 0.85), wid * 53.0));   // desks, shelves and cupboards along the walls, as shapes
+              room *= rp.y < (seat < 0.3 ? 0.0 : seat < 0.75 ? 0.8 : 1.15 + seat) ? 0.42 : 1.0;
+            }
+            if (bx.y > bx.w) room = 0.06;                                    // the floor slab between two storeys
+            wGlow = lc * (b / (0.55 + 0.55 * wy)) * on * room * 0.8;
+            #else
             wGlow = lc * b * on * (0.82 + 0.36 * nzs(fuv * 2.3 + wid * 97.0)) * 0.85;
+            #endif
             wGlow /= 1.0 + 0.4 * max(wGlow.r, max(wGlow.g, wGlow.b));   // bright, not burnt out
           }
         }

@@ -41,7 +41,7 @@ export function* build(kit) {
 function law(F, P) {
   F.site(-375, 700, -0.00215);
   const BR = P('brick', '#8a3d2c'), CR = P('stone', '#d8ccb2'), CRd = P('stone', '#c5b99f'), FA = P('stone', '#dfe1e0');
-  const MEM = P('roof', '#7f807e'), DK = P('stone', '#2a2d30'), MUL = P('stone', '#8d9397'), CON = P('stone', '#c9c2b5');
+  const MEM = P('roof', '#7f807e'), DK = P('stone', '#2a2d30'), MUL = P('stone', '#8d9397'), CON = P('stone', '#c9c2b5'), WH = P('stone', '#f3f2ee'), SPN = P('stone', '#6f787d');
   const Y1 = 4.4, Y2 = 8.4, YT = 12.6, YP = 13.4;
   const ring = F.fp('w104338289');
   const north = (a, b) => a[1] < -28 && b[1] < -28;
@@ -50,13 +50,24 @@ function law(F, P) {
     const L = fr.L;
     if (atrium(a, b)) {          // three storeys of curtain wall between tall brick piers, stepped flat roofs
       F.fq(F.GL, fr, 0, L, 0, YT, 0.3);
-      const um = L / 2, dw = 1.7;   // the doors, in the middle: the grid stops round them
-      for (let u = 0; u <= L + 0.01; u += L / 18) F.fbox(MUL, fr, u - 0.05, u + 0.05, Math.abs(u - um) < dw + 0.05 ? 2.8 : 0, YT, 0.1, 0.3);
-      for (let y = 1.4; y < YT; y += 1.4) for (const [u0, u1] of y < 2.7 ? [[0, um - dw], [um + dw, L]] : [[0, L]]) F.fbox(MUL, fr, u0, u1, y, y + 0.07, 0.1, 0.3);
+      const um = L / 2, dw = 1.7, DH = 3.2;   // the doors, in the middle: the grid stops round them
+      for (let u = 0; u <= L + 0.01; u += L / 18) F.fbox(MUL, fr, u - 0.05, u + 0.05, Math.abs(u - um) < dw + 0.55 ? DH + 0.6 : 0, YT, 0.1, 0.3);
+      for (let y = 1.4; y < YT; y += 1.4) for (const [u0, u1] of y < DH + 0.6 ? [[0, um - dw - 0.2], [um + dw + 0.2, L]] : [[0, L]]) F.fbox(MUL, fr, u0, u1, y, y + 0.07, 0.1, 0.3);
       for (const t of [0.0, 0.33, 0.66, 1.0]) F.fbox(BR, fr, t * L - 0.7, t * L + 0.7, 0, YT + 0.6, -0.6, 0.3);
       for (let k = 0; k < 3; k++) F.fbox(FA, fr, k * L / 3 - 0.5, (k + 1) * L / 3 + 0.5, YT + 0.6 + k * 0.8, YT + 1.1 + k * 0.8, -2.6, 1.2);
-      for (const t of [0.17, 0.5, 0.83]) F.fbox(P('stone', '#2a3b6b'), fr, t * L - 0.35, t * L + 0.35, 4.5, 10.5, -0.75, -0.6);   // banners
-      F.door(fr, um, 0.24, { w: 2 * dw, h: 2.8, leaf: 2.3, frameP: DK, pull: 'bar' });
+      // banners on the piers, clear of the way in, each with the school's name down it
+      for (const t of [0.33, 0.66]) {
+        const u = t * L; F.fbox(P('stone', '#2a3b6b'), fr, u - 0.45, u + 0.45, 4.5, 10.5, -0.75, -0.6); F.fq(P('stone', '#e84a27'), fr, u - 0.45, u + 0.45, 4.5, 4.8, -0.76);
+        ['L', 'A', 'W'].forEach((c, k) => F.letters(WH, fr, c, u, 9.1 - k * 1.1, 0.72, 0.72, -0.76, 0.18));
+      }
+      // a spandrel at each floor, so the glass reads as three storeys
+      for (const y of [4.27, 8.47]) F.fq(SPN, fr, 0, L, y, y + 0.63, 0.28);
+      // the way in: tall doors between pale piers under a deep canopy with the name on its edge, and a walk out to the street's
+      for (const s of [-1, 1]) F.fbox(FA, fr, um + s * (dw + 0.25) - 0.25, um + s * (dw + 0.25) + 0.25, 0, DH, -0.9, 0.3);
+      F.fbox(FA, fr, um - 3.8, um + 3.8, DH, DH + 0.6, -2.2, 0.3);
+      F.letters(DK, fr, 'COLLEGE OF LAW', um, DH + 0.13, 0.36, 0.36, -2.21, 0.18);
+      F.door(fr, um, 0.24, { w: 2 * dw, h: DH, leaf: 2.3, frameP: FA, pull: 'bar', pullP: DK });
+      F.hq(CON, fr, um - 1.9, um + 1.9, 0.045, 0.1, -12.0, 1);
       return;
     }
     if (L < 4) { F.wall(BR, fr, 0, L, 0, YP); F.bq(BR, fr, 0, L, YT + 0.2, YP, 0.3); return; }
@@ -249,17 +260,20 @@ function buell(F, P) {
   const ring = F.fp('w137367444');
   const curved = (a, b) => a[0] < 9 && b[0] < 9 && a[1] > -28 && b[1] > -28 && a[1] < 26 && b[1] < 26 && a[0] > -6 && b[0] > -6;
   const panelBay = (a, b) => Math.abs(a[1] + 24.9) < 0.4 && Math.abs(b[1] + 24.9) < 0.4 && Math.min(a[0], b[0]) < -20 && Math.max(a[0], b[0]) > -7.5;
+  const wound = F.wind(ring);
   F.ringWalls(ring, (fr, i, a, b) => {
     const L = fr.L;
     if (curved(a, b)) {          // the curved wing: a flush glass curtain wall, recessed ground floor behind columns
       const endN = Math.min(a[1], b[1]) < -27, endS = Math.max(a[1], b[1]) > 24;
       // ground floor: glass 1.8 m back, white mullions, a white soffit under the cantilevered floors
-      F.fq(F.GL, fr, 0, L, 0, G0, GD);
-      const ng = Math.max(1, Math.round(L / 1.6));
+      // (the set-back panes meet at the curve's corners, not at the slab edge's ends: that left a slit between two bays)
+      const [e0, e1] = F.setback(wound, i, GD), g0 = e0, g1 = L - e1;
+      F.fq(F.GL, fr, g0, g1, 0, G0, GD);
+      const ng = Math.max(1, Math.round(L / 1.6)), gu = (k) => (k === 0 ? g0 : k === ng ? g1 : k * L / ng);
       const doors = Math.abs(a[1] + b[1]) < 8;   // the way in from the lawn: the middle bay of the curve, between two columns
-      for (let k = 0; k <= ng; k++) F.fbox(MUL, fr, k * L / ng - 0.04, k * L / ng + 0.04, doors && Math.abs(k * L / ng - L / 2) < 1.6 ? 3.02 : 0, G0, GD - 0.06, GD);
+      for (let k = 0; k <= ng; k++) F.fbox(MUL, fr, gu(k) - 0.04, gu(k) + 0.04, doors && Math.abs(k * L / ng - L / 2) < 1.6 ? 3.02 : 0, G0, GD - 0.06, GD);
       if (doors) F.door(fr, L / 2, GD - 0.04, { w: 2 * L / ng - 0.08, h: 2.95, leaf: 2.3, frameP: MUL, pullP: P('stone', '#6d7376'), pull: 'bar' });
-      F.fbox(MUL, fr, 0, L, 2.95, 3.02, GD - 0.06, GD);
+      F.fbox(MUL, fr, g0, g1, 2.95, 3.02, GD - 0.06, GD);
       F.hq(WTs, fr, 0, L, G0 - 0.25, -0.05, GD, -1);
       F.hq(P('stone', '#c9c4b8'), fr, 0, L, 0.03, 0, GD, 1);
       if (endN || endS) {       // close the recess at the ends of the curve

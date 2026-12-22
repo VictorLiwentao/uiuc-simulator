@@ -205,7 +205,12 @@ export function build(kit) {
     curC = null;
   };
   // small wall-mounted globe light
-  const wallGlobe = (fr, u, y) => { const p = fr.P(u, y, 0.32); add(LG, new T.SphereGeometry(0.17, 8, 6).translate(p[0], p[1], p[2])); kit.lamp(p[0], p[1], p[2], 0.3, 14); const b = fr.P(u, y - 0.28, 0.12); box(TR, b[0] - 0.04, b[0] + 0.04, y - 0.28, y - 0.12, b[2] - 0.04, b[2] + 0.04, COL.black); rod(TR, fr.P(u, y - 0.2, 0.0), fr.P(u, y - 0.12, 0.3), 0.025, COL.black); };
+  const wallGlobe = (fr, u, y) => { const p = fr.P(u, y, 0.32); add(LG, new T.SphereGeometry(0.17, 8, 6).translate(p[0], p[1], p[2])); kit.lamp(p[0], p[1], p[2], 0.3, 14); 
+    // its bracket, seen under the ball: a plate on the wall, an arm rising from its foot, the cup the ball sits in
+    const b = fr.P(u, 0, 0.02), hx = 0.07 * Math.abs(fr.u[0]) + 0.02 * Math.abs(fr.n[0]), hz = 0.07 * Math.abs(fr.u[2]) + 0.02 * Math.abs(fr.n[2]);
+    box(TR, b[0] - hx, b[0] + hx, y - 0.62, y - 0.1, b[2] - hz, b[2] + hz, COL.black);
+    rod(TR, fr.P(u, y - 0.52, 0.03), fr.P(u, y - 0.3, 0.32), 0.03, COL.black); rod(TR, fr.P(u, y - 0.32, 0.32), fr.P(u, y - 0.12, 0.32), 0.075, COL.black, 8);
+  };
   const spread = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
 
   // ---------------------------------------------------------------- blocks (world metres)

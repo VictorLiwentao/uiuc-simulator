@@ -283,9 +283,9 @@ export function makeParts(F, kit) {
       F.fbox(C.ls, fr, u - hw, u + hw, y1, y1 + 0.45, -0.1, 0.02);
       if (o.name) F.letters(C.dark, fr, o.name, u, y1 + 0.1, 0.22, 0.22, -0.11, 0.13);
     } else if (style === 'canopy') {
-      const dp = o.dp || 1.8, hw = Math.max(w / 2 + 0.8, o.name ? o.name.length * 0.085 + 0.35 : 0);
-      F.fbox(o.canP || C.metal, fr, u - hw, u + hw, y1 + 0.25, y1 + 0.5, -dp, 0.02);
-      if (o.name) F.letters(o.nameP || C.white, fr, o.name, u, y1 + 0.29, 0.17, 0.17, -dp - 0.01, 0.13);
+      const dp = o.dp || 1.8, hw = Math.max(w / 2 + 0.8, o.name ? o.name.length * 0.105 + 0.3 : 0);
+      F.fbox(o.canP || C.metal, fr, u - hw, u + hw, y1 + 0.2, y1 + 0.56, -dp, 0.02);
+      if (o.name) F.letters(o.nameP || C.white, fr, o.name, u, y1 + 0.27, 0.22, 0.21, -dp - 0.01, 0.18);
       F.fq(C.alu, fr, u - w / 2 - 0.1, u - w / 2, yb, y1, -0.01); F.fq(C.alu, fr, u + w / 2, u + w / 2 + 0.1, yb, y1, -0.01); F.fq(C.alu, fr, u - w / 2 - 0.1, u + w / 2 + 0.1, y1, y1 + 0.1, -0.01);
     } else {   // plain: a thin metal frame
       F.fq(C.alu, fr, u - w / 2 - 0.1, u - w / 2, yb, y1, -0.01); F.fq(C.alu, fr, u + w / 2, u + w / 2 + 0.1, yb, y1, -0.01); F.fq(C.alu, fr, u - w / 2 - 0.1, u + w / 2 + 0.1, y1, y1 + 0.1, -0.01);

@@ -306,14 +306,14 @@ export function build(kit) {
   { const fr = frame(-31.4, -750.9, 1, 0); curtain(fr, 10.6, 4.6, GTOP); lobby(fr, 10.6); }
   { const fr = frame(-31.4, -761.5, 0, -1); curtain(fr, 4.4, 4.6, GTOP, { mw: 1.47 }); lobby(fr, 4.4, { n: 1 }); }
   // the entrance vestibule: a box of clear, sky-reflecting glass in slim silver frames standing out from the lobby,
-  // lettered in white on its front
+  // lettered in white on its front (left of the middle: the limestone pier stands before the right end)
   { const VZ = -763.0, VX0 = -35.8, VX1 = -31.9;
     const fr = frame(VX1, VZ, 0, -1); lobby(fr, VX1 - VX0, { lowRail: true, n: 1, noTransom: true, glass: G.vest, frame: K.silver });
     lobby(frame(VX1, -761.5, 1, 0), 1.5, { lowRail: true, n: 1, noTransom: true, glass: G.vest, frame: K.silver });
     Tr.col = C.roof; quad(Tr, [VX0, 4.58, VZ], [VX1, 4.58, VZ], [VX1, 4.58, -761.5], [VX0, 4.58, -761.5], [0, 1, 0]);
-    letters(fr, 'MICRO AND', 1.95, 2.98, 0.26, 0.215, 0.05);
-    letters(fr, 'NANOTECHNOLOGY', 1.95, 2.62, 0.26, 0.215, 0.05);
-    letters(fr, 'LABORATORY', 1.95, 2.26, 0.26, 0.215, 0.05);
+    letters(fr, 'MICRO AND', 1.6, 2.98, 0.26, 0.2, 0.05);
+    letters(fr, 'NANOTECHNOLOGY', 1.6, 2.62, 0.26, 0.2, 0.05);
+    letters(fr, 'LABORATORY', 1.6, 2.26, 0.26, 0.2, 0.05);
     kit.collideBox((VX0 + VX1) / 2, (VZ - 761.5) / 2, VX1 - VX0, 1.5, 0, 4.6); }
   // the rest of the glass block's north face: above the limestone slab and the brick mass, and full height in the notch
   // by the cleanroom block, where a side door meets the walk from the north
