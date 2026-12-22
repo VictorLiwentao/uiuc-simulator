@@ -60,7 +60,7 @@ export class BlockShops {
       const s = i * 13.7 + F.u0, L = F.u1 - F.u0, G = F.dep - 0.014, n = Math.max(1, Math.round(L / F.step)), w = L / n, D = F.door;
       if (D !== undefined && F.y0 < 0.3) {
         const lift = RIBBON.apron;      // a mat, its rim, a metal sill, a sign or two on the door
-        box(F, D, lift + 0.009, F.dep - 0.62, 1.7, 0.018, 0.95, '#1d1c1b'); box(F, D, lift + 0.012, F.dep - 0.62, 1.52, 0.02, 0.78, '#3a332c'); box(F, D, lift + 0.012, F.dep - 0.05, 1.96, 0.024, 0.16, '#8f9296');
+        box(F, D, lift + 0.009, F.dep - 0.62, 1.7, 0.018, 0.95, '#1d1c1b'); box(F, D, lift + 0.022, F.dep - 0.62, 1.52, 0.008, 0.78, '#3a332c'); box(F, D, lift + 0.012, F.dep - 0.05, 1.96, 0.024, 0.16, '#8f9296');
         put(paper, 'hours', F, D + 0.45, 1.62, 0.3, F.dep - 0.062); put(paper, 'pay', F, D + 0.45, 1.24, 0.24, F.dep - 0.062); if (h1(s) < 0.6) put(paper, 'pull', F, D - 0.24, 1.22, 0.12, F.dep - 0.062);
       }
       // each pane: the lit sign beside the door, a poster, or nothing

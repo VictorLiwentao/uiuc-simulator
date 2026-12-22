@@ -6,19 +6,30 @@ import { U } from './env.js';
 import { RICH, RICH_ZONE, inRich } from './block.js';
 import { blockTex } from './block-tex.js';
 
-const SIZE = 256, STEP = 14, FAR = 260, MID_Z = -322.5, EYE = 3.2;   // px a side; metres along the street before a new one; the street's middle
+const SIZE = 256, STEP = 14, FAR = 120, MID_Z = -322.5, EYE = 3.2;   // px a side; metres along the street before a new one; the street's middle
 const DIR = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], UP = [[0, -1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0], [0, -1, 0]];
 const black = new THREE.CubeTexture(Array.from({ length: 6 }, () => { const c = document.createElement('canvas'); c.width = c.height = 1; return c; })); black.needsUpdate = true;
 U.uBlkCube.value = black;
 
 export class BlockProbe {
   constructor(game) {
-    this.g = game; this.on = RICH; this.at = new THREE.Vector3(1e9, 0, 0); this.sun = new THREE.Vector3(); this.night = -1; this.face = -1; this.shots = 0;
+    this.g = game; this.on = RICH; this.at = new THREE.Vector3(1e9, 0, 0); this.sun = new THREE.Vector3(); this.night = -1; this.face = -1; this.shots = 0; this.beat = 0;
     this.cam = new THREE.PerspectiveCamera(90, 1, 0.3, FAR);
   }
   mk() { return new THREE.WebGLCubeRenderTarget(SIZE, { type: THREE.HalfFloatType, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); }
-  // moving things would freeze in the glass, the player above all
-  hidden() { return this.g.scene.children.filter(o => o.visible && /^(player|crowd|remote|cannon|gadget|sill|contact|block-shops)|traffic|squirrel|pigeon|marks?$|ghost/i.test(o.name || '')); }
+  // What the glass can do without: moving things (they would freeze in it, the player above all), small stuff, and every
+  // building with nothing within 70 m of the street (the picture is 256 px a side; drawing the whole campus six times
+  // over would cost more than the street itself).
+  hidden() {
+    const C = this.g.scene.children; if (this.farN !== C.length) { this.farN = C.length; this.far = new Set(C.filter(o => /^landmark:/.test(o.name) && !this.close(o))); }
+    return C.filter(o => o.visible && (o === this.g.player.obj || this.far.has(o) || /^(npc|fun-|social|walker|koi|corn|soybeans|shop-trail|player|crowd|remote|cannon|gadget|sill|contact|block-shops|block-green|grass|props|courts|water)|traffic|squirrel|pigeon|marks?$|ghost/i.test(o.name || '')));
+  }
+  close(o) {
+    const Z = RICH_ZONE, box = new THREE.Box3(), M = 70;
+    let hit = false; o.traverse(q => { if (hit || !q.isMesh || !q.geometry) return; if (q.isInstancedMesh || !q.geometry.boundingBox && !q.geometry.attributes.position?.array) { hit = !q.geometry.boundingSphere && !q.isInstancedMesh; return; }
+      if (!q.geometry.boundingBox) q.geometry.computeBoundingBox(); box.copy(q.geometry.boundingBox).applyMatrix4(q.matrixWorld); hit = box.max.x > Z[0] - M && box.min.x < Z[2] + M && box.max.z > Z[1] - M && box.min.z < Z[3] + M; });
+    return hit;
+  }
   update() {
     if (!this.on || !blockTex.on) return; const g = this.g, p = g.player.pos;
     if (g.indoors || !inRich(p.x, p.z, 30)) return;
@@ -28,6 +39,7 @@ export class BlockProbe {
       this.next = new THREE.Vector3(Math.round(x / 4) * 4, EYE, MID_Z); this.sunN = S.clone(); this.nightN = n; this.face = 0;
       this.back = this.back || this.mk(); this.front = this.front || this.mk();
     }
+    if (this.shots && (this.beat ^= 1)) return;      // (a side every other frame: no frame does much more than its neighbours)
     const all = !this.shots; do { this.shoot(this.face++); } while (all && this.face < 6);      // (the first one at once)
     if (this.face < 6) return;
     [this.back, this.front] = [this.front, this.back]; this.face = -1; this.shots++; this.at.copy(this.next); this.sun.copy(this.sunN); this.night = this.nightN;
@@ -39,7 +51,8 @@ export class BlockProbe {
     c.up.fromArray(UP[i]); c.lookAt(c.position.x + DIR[i][0], c.position.y + DIR[i][1], c.position.z + DIR[i][2]); c.updateMatrixWorld();
     for (const o of hid) o.visible = false;
     r.shadowMap.needsUpdate = false; const w = U.uBlkCubeP.value.w; U.uBlkCubeP.value.w = 0;      // (no glass in the glass)
-    r.setRenderTarget(this.back, i); r.clear(); r.render(g.scene, c); r.setRenderTarget(rt);
+    const mw = g.scene.matrixWorldAutoUpdate; g.scene.matrixWorldAutoUpdate = false;      // (the frame's own draw has just seen to them)
+    r.setRenderTarget(this.back, i); r.clear(); r.render(g.scene, c); r.setRenderTarget(rt); g.scene.matrixWorldAutoUpdate = mw;
     U.uBlkCubeP.value.w = w; r.shadowMap.needsUpdate = sm; for (const o of hid) o.visible = true;
   }
 }
