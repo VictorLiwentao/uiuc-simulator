@@ -8,57 +8,73 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { U } from './env.js';
+import { TU } from './terrain.js';
 import { params } from './config.js';
 
-// Scalable ambient occlusion (screen space, half resolution): contact shading where walls meet the ground, under
-// eaves and benches, between steps and in corners, which flat sky light alone never gives. Computed from the scene
-// depth after the main render, blurred with a depth-aware filter, then applied to the HDR colour in the final pass.
-const AO_FS = `
-  uniform highp sampler2D tDepth; uniform mat4 uInvProj; uniform vec2 uRes; uniform float uRadius, uScale, uIntensity; varying vec2 vUv;
-  vec3 vpos(vec2 uv) { float d = texture2D(tDepth, uv).x; vec4 p = uInvProj * vec4(vec3(uv, d) * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
+const AO_FADE = 60, AO_FAR = 140;   // metres: contact shading fades out here, so far ground does not grey over
+
+// Ambient occlusion (screen space, half resolution): contact shading where walls meet the ground, under eaves and
+// benches, between steps and in corners, which flat sky light alone never gives. Worked out from the scene's depth
+// after the main render, smoothed along each surface, then applied to the HDR colour in the final pass.
+//
+// It must never draw on a plain surface. Three rules keep lawns, paving, walls and shop windows clean:
+//  - positions come from exact depth texels (texelFetch at their own centres). Read between texels, a flat lawn seen at
+//    a low angle came out as small steps, and the steps as dark stripes.
+//  - the surface's slope is taken from the side where the depth runs on in a straight line (the depth buffer is linear
+//    along any plane), so an edge next to a texel does not tilt it, and the smoothing follows the plane as well.
+//  - it only dims sky light. Every lit surface writes its share of sky light into alpha (env.js, opaque_fragment), so
+//    sunlit walls keep their sun, and glass, leaves and glowing things, which write 1, take none of it.
+const AO_DEPTH = `
+  uniform highp sampler2D tDepth; uniform vec2 uZ;             // uZ: eye distance = x / (y - depth)
+  ivec2 SZ;
+  float dep(ivec2 t) { return texelFetch(tDepth, clamp(t, ivec2(0), SZ - 1), 0).x; }
+  float dist(float d) { return uZ.x / (uZ.y - d); }`;
+const AO_FS = `${AO_DEPTH}
+  uniform vec4 uProj; uniform float uRadius, uScale, uIntensity;   // uProj: ndc to eye rays (scale xy, offset zw)
+  vec3 pos(ivec2 t, float d) { float z = dist(d); return vec3(((vec2(t) + 0.5) / vec2(SZ) * 2.0 - 1.0 + uProj.zw) * uProj.xy * z, -z); }
   void main() {
-    float d = texture2D(tDepth, vUv).x;
-    if (d >= 0.99999) { gl_FragColor = vec4(1.0); return; }
-    vec3 P = vpos(vUv);
-    vec2 px = 1.0 / uRes;
-    vec3 pr = vpos(vUv + vec2(px.x, 0.0)), pl = vpos(vUv - vec2(px.x, 0.0)), pu = vpos(vUv + vec2(0.0, px.y)), pd = vpos(vUv - vec2(0.0, px.y));
-    vec3 dx = abs(pr.z - P.z) < abs(P.z - pl.z) ? pr - P : P - pl;
-    vec3 dy = abs(pu.z - P.z) < abs(P.z - pd.z) ? pu - P : P - pd;
+    SZ = textureSize(tDepth, 0);
+    ivec2 c = ivec2(gl_FragCoord.xy) * 2;
+    float d = dep(c), z = dist(d);
+    gl_FragColor = vec4(1.0, 1.0 / z, 0.0, 1.0);
+    float ssR = uRadius * uScale / z;                          // the reach in depth texels
+    if (z > ${AO_FAR}.0 || ssR < 3.0) return;                        // (the sky too)
+    vec3 P = pos(c, d);
+    float l1 = dep(c - ivec2(1, 0)), r1 = dep(c + ivec2(1, 0)), l2 = dep(c - ivec2(2, 0)), r2 = dep(c + ivec2(2, 0));
+    float b1 = dep(c - ivec2(0, 1)), t1 = dep(c + ivec2(0, 1)), b2 = dep(c - ivec2(0, 2)), t2 = dep(c + ivec2(0, 2));
+    vec3 dx = abs(2.0 * l1 - l2 - d) < abs(2.0 * r1 - r2 - d) ? P - pos(c - ivec2(1, 0), l1) : pos(c + ivec2(1, 0), r1) - P;
+    vec3 dy = abs(2.0 * b1 - b2 - d) < abs(2.0 * t1 - t2 - d) ? P - pos(c - ivec2(0, 1), b1) : pos(c + ivec2(0, 1), t1) - P;
     vec3 N = normalize(cross(dx, dy));
-    float ssR = uRadius * uScale / -P.z;                     // radius in AO pixels
-    if (ssR < 1.5) { gl_FragColor = vec4(1.0); return; }
-    ssR = min(ssR, 90.0);
+    ssR = min(ssR, 180.0);
     float rnd = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
-    float r2 = uRadius * uRadius, sum = 0.0, bias = 0.035 + 0.0015 * -P.z;   // ignore steps of a few cm (door panels, trims)
+    float k = 1.0 / (uRadius * uRadius), sum = 0.0;
     const int NS = 12;
     for (int i = 0; i < NS; i++) {
-      float a = (float(i) + 0.5) / float(NS);
-      float ang = a * 43.98 + rnd;                           // 7 turns of a spiral
-      vec2 o = vec2(cos(ang), sin(ang)) * a * ssR * px, q = vUv + o;
-      if (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0) continue;   // off screen: no data, not a wall
-      vec3 v = vpos(q) - P;
-      float vv = dot(v, v), vn = dot(v, N);
-      float f = max(r2 - vv, 0.0);
-      sum += f * f * f * max((vn - bias) / (0.04 + vv), 0.0);
+      float a = (float(i) + 0.5) / float(NS), ang = a * 43.98 + rnd;      // 7 turns of a spiral
+      ivec2 t = c + ivec2(vec2(cos(ang), sin(ang)) * a * ssR);
+      if (any(lessThan(t, ivec2(0))) || any(greaterThanEqual(t, SZ))) continue;   // off screen: no data, not a wall
+      vec3 v = pos(t, texelFetch(tDepth, t, 0).x) - P;
+      float vv = dot(v, v), up = (dot(v, N) - 0.03) * inversesqrt(vv + 1e-5) - 0.1;   // how far it rises over the surface
+      sum += max(up, 0.0) * max(1.0 - vv * k, 0.0);            // (steps of 3 cm and slopes under 6 degrees do not count)
     }
-    float ao = max(0.0, 1.0 - sum * uIntensity * 5.0 / (r2 * r2 * r2 * float(NS)));
-    // fade out with distance so far terrain does not grey out
-    ao = mix(ao, 1.0, smoothstep(60.0, 140.0, -P.z));
-    gl_FragColor = vec4(ao, 1.0, 1.0, 1.0);
+    float ao = clamp(1.0 - uIntensity * sum / float(NS), 0.0, 1.0);
+    gl_FragColor.r = mix(ao, 1.0, smoothstep(${AO_FADE}.0, ${AO_FAR}.0, z));
   }`;
+// 7 taps along each axis in turn. 1 / distance runs straight along a plane on screen, so a neighbour counts when it lies
+// where this surface goes on: a lawn or a pavement running off into the distance is smoothed as well as a wall.
 const AO_BLUR = `
-  uniform sampler2D tAO; uniform highp sampler2D tDepth; uniform vec2 uDir, uRes; uniform float uNear, uFar; varying vec2 vUv;
-  float lin(float d) { return uNear * uFar / (uFar - d * (uFar - uNear)); }
+  uniform sampler2D tAO; uniform ivec2 uDir;
   void main() {
-    float z0 = lin(texture2D(tDepth, vUv).x);
-    float s = 0.0, w = 0.0;
-    for (int i = -3; i <= 3; i++) {
-      vec2 uv = vUv + uDir * float(i) / uRes;
-      float z = lin(texture2D(tDepth, uv).x);
-      float k = exp(-float(i * i) / 8.0) * max(0.0, 1.0 - abs(z - z0) / (0.04 * z0 + 0.05));
-      s += texture2D(tAO, uv).r * k; w += k;
+    ivec2 c = ivec2(gl_FragCoord.xy), hi = textureSize(tAO, 0) - 1;
+    vec4 v[7]; for (int i = 0; i < 7; i++) v[i] = texelFetch(tAO, clamp(c + uDir * (i - 3), ivec2(0), hi), 0);
+    float q = v[3].g, dl = q - v[2].g, dr = v[4].g - q, g = abs(dl) < abs(dr) ? dl : dr;
+    float tol = 1.0 / (0.03 * q + 0.05 * q * q), s = v[3].r, w = 1.0;    // (3 % of the distance + 5 cm)
+    for (int i = 0; i < 7; i++) {
+      float o = float(i - 3); if (i == 3) continue;
+      float k = exp(-o * o / 8.0) * max(0.0, 1.0 - abs(v[i].g - q - g * o) * tol);
+      s += v[i].r * k; w += k;
     }
-    gl_FragColor = vec4(s / max(w, 1e-4), 1.0, 1.0, 1.0);
+    gl_FragColor = vec4(s / w, q, 0.0, 1.0);
   }`;
 const VS = `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
@@ -66,37 +82,61 @@ class AOPass extends Pass {
   constructor(camera, final) {
     super();
     this.needsSwap = false; this.camera = camera; this.final = final;
-    const mk = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedByteType, depthBuffer: false });
+    const mk = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RGFormat, depthBuffer: false });
     this.a = mk(); this.b = mk();
-    this.ao = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: AO_FS, depthTest: false, depthWrite: false,
-      uniforms: { tDepth: { value: null }, uInvProj: { value: new THREE.Matrix4() }, uRes: { value: new THREE.Vector2(4, 4) }, uRadius: { value: 1.4 }, uScale: { value: 1 }, uIntensity: { value: 0.75 } } });
-    this.blur = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: AO_BLUR, depthTest: false, depthWrite: false,
-      uniforms: { tAO: { value: null }, tDepth: { value: null }, uDir: { value: new THREE.Vector2(1, 0) }, uRes: { value: new THREE.Vector2(4, 4) }, uNear: { value: 0.25 }, uFar: { value: 1000 } } });
+    const mat = (fs, uniforms) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, depthTest: false, depthWrite: false, uniforms });
+    this.ao = mat(AO_FS, { tDepth: { value: null }, uZ: { value: new THREE.Vector2() }, uProj: { value: new THREE.Vector4() }, uRadius: { value: 1.4 }, uScale: { value: 1 }, uIntensity: { value: 2.6 } });
+    this.blur = mat(AO_BLUR, { tAO: { value: null }, uDir: { value: new THREE.Vector2(1, 0) } });
     this.quad = new FullScreenQuad(this.ao);
   }
   setSize(w, h) {
-    const W = Math.max(1, Math.round(w / 2)), H = Math.max(1, Math.round(h / 2));
+    const W = Math.max(1, Math.ceil(w / 2)), H = Math.max(1, Math.ceil(h / 2));
     this.a.setSize(W, H); this.b.setSize(W, H);
-    this.ao.uniforms.uRes.value.set(W, H); this.blur.uniforms.uRes.value.set(W, H);
   }
   render(renderer, writeBuffer, readBuffer) {
-    const cam = this.camera, depth = readBuffer.depthTexture;
-    const u = this.ao.uniforms;
-    u.tDepth.value = depth; u.uInvProj.value.copy(cam.projectionMatrixInverse);
-    u.uScale.value = cam.projectionMatrix.elements[5] * 0.5 * this.a.height;
+    const cam = this.camera, depth = readBuffer.depthTexture, e = cam.projectionMatrix.elements, n = cam.near, f = cam.far;
+    const u = this.ao.uniforms, b = this.blur.uniforms;
+    u.tDepth.value = depth; u.uZ.value.set(n * f / (f - n), f / (f - n)); u.uProj.value.set(1 / e[0], 1 / e[5], e[8], e[9]);
+    u.uScale.value = e[5] * 0.5 * readBuffer.height;
     this.quad.material = this.ao; renderer.setRenderTarget(this.a); this.quad.render(renderer);
-    const b = this.blur.uniforms; b.tDepth.value = depth; b.uNear.value = cam.near; b.uFar.value = cam.far;
-    b.tAO.value = this.a.texture; b.uDir.value.set(1, 0); this.quad.material = this.blur; renderer.setRenderTarget(this.b); this.quad.render(renderer);
+    this.quad.material = this.blur;
+    b.tAO.value = this.a.texture; b.uDir.value.set(1, 0); renderer.setRenderTarget(this.b); this.quad.render(renderer);
     b.tAO.value = this.b.texture; b.uDir.value.set(0, 1); renderer.setRenderTarget(this.a); this.quad.render(renderer);
     this.final.uniforms.tAO.value = this.a.texture;
   }
 }
 
+// Bloom (sun, lamps, lit windows): three.js's own, but the glow goes to the final pass as a picture of its own. Stock, it
+// is added onto the scene's 4-sample HDR target, which the graphics card has to load, blend and resolve all over again:
+// the dearest step of the whole chain (2 ms a frame on an M1 Pro at 2160 x 1350), for the same picture.
+class BloomPass extends UnrealBloomPass {
+  constructor(final, ...a) {
+    super(...a);
+    this.final = final;
+    for (const rt of [this.renderTargetBright, ...this.renderTargetsHorizontal, ...this.renderTargetsVertical]) rt.depthBuffer = false;
+  }
+  render(renderer, writeBuffer, readBuffer) {
+    const Q = this.fsQuad, H = this.renderTargetsHorizontal, V = this.renderTargetsVertical, B = this.separableBlurMaterials, C = this.compositeMaterial;
+    const draw = (m, rt) => { Q.material = m; renderer.setRenderTarget(rt); Q.render(renderer); };
+    this.highPassUniforms.tDiffuse.value = readBuffer.texture; this.highPassUniforms.luminosityThreshold.value = this.threshold;
+    draw(this.materialHighPassFilter, this.renderTargetBright);
+    let src = this.renderTargetBright;
+    for (let i = 0; i < this.nMips; i++) {
+      const u = B[i].uniforms;
+      u.colorTexture.value = src.texture; u.direction.value = UnrealBloomPass.BlurDirectionX; draw(B[i], H[i]);
+      u.colorTexture.value = H[i].texture; u.direction.value = UnrealBloomPass.BlurDirectionY; draw(B[i], V[i]);
+      src = V[i];
+    }
+    C.uniforms.bloomStrength.value = this.strength; C.uniforms.bloomRadius.value = this.radius; draw(C, H[0]);
+    this.final.uniforms.tBloom.value = H[0].texture;
+  }
+}
+
 const FinalShader = {
-  uniforms: { tDiffuse: { value: null }, tAO: { value: null }, uAO: { value: 1 }, uExposure: { value: 0.95 }, uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 }, uVignette: { value: 0.18 } },
+  uniforms: { tDiffuse: { value: null }, tAO: { value: null }, tBloom: { value: null }, uAO: { value: 1 }, uBloom: { value: 1 }, uExposure: { value: 0.95 }, uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 }, uVignette: { value: 0.18 } },
   vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `
-    uniform sampler2D tDiffuse, tAO; uniform float uAO; uniform float uExposure, uTime, uVignette; uniform vec2 uRes; varying vec2 vUv;
+    uniform sampler2D tDiffuse, tAO, tBloom; uniform float uAO, uBloom; uniform float uExposure, uTime, uVignette; uniform vec2 uRes; varying vec2 vUv;
     vec3 pfxRRT(vec3 v) { vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
     vec3 pfxAces(vec3 color) {
       const mat3 I = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
@@ -107,8 +147,11 @@ const FinalShader = {
     float pfxHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
     void main() {
       vec4 s = texture2D(tDiffuse, vUv);
-      s.rgb *= mix(1.0, texture2D(tAO, vUv).r, uAO * clamp(s.a, 0.0, 1.0));
-      vec3 c = mix(clamp(s.rgb, 0.0, 1.0), pfxAces(s.rgb), clamp(s.a, 0.0, 1.0));
+      // alpha: 0 the sky, 0.5 a surface lit by nothing but the sky ... 1 no sky light in it (see AO above)
+      float scene = clamp(s.a * 2.0, 0.0, 1.0);
+      s.rgb *= mix(1.0, texture2D(tAO, vUv).r, uAO * clamp(2.0 - 2.0 * s.a, 0.0, 1.0));
+      s.rgb += uBloom * texture2D(tBloom, vUv).rgb;
+      vec3 c = mix(clamp(s.rgb, 0.0, 1.0), pfxAces(s.rgb), scene);
       // gentle filmic grade: natural saturation (greens held back a little), warm mids, slightly lifted blacks
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       float gx = clamp((c.g - max(c.r, c.b)) * 4.0, 0.0, 1.0);
@@ -138,11 +181,7 @@ export class PostFX {
     this.aoOn = !params.has('noao') && localStorage.getItem('uiuc.ao') !== '0';
     this.aoPass.enabled = this.aoOn; this.final.uniforms.uAO.value = this.aoOn ? 1 : 0;
     this.composer.addPass(this.aoPass);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.32, 0.6, 1.05);
-    // add bloom to colour only: alpha marks the sky and must survive
-    const bm = this.bloom.blendMaterial;
-    bm.blending = THREE.CustomBlending; bm.blendEquation = THREE.AddEquation;
-    bm.blendSrc = THREE.OneFactor; bm.blendDst = THREE.OneFactor; bm.blendSrcAlpha = THREE.ZeroFactor; bm.blendDstAlpha = THREE.OneFactor;
+    this.bloom = new BloomPass(this.final, new THREE.Vector2(256, 256), 0.32, 0.6, 1.05);
     this.composer.addPass(this.bloom);
     this.composer.addPass(this.final);
   }
@@ -164,10 +203,12 @@ export class PostFX {
   // draw another scene (an interior) instead of the campus
   setScene(s) { this.scene = s; if (this.composer) for (const p of this.composer.passes) if (p.scene !== undefined && p.camera === this.camera) p.scene = s; }
   render(dt = 0) {
-    U.uSkyAlpha.value = this.enabled ? 0 : 1;
+    U.uSkyAlpha.value = this.enabled ? 0 : 1; TU.uSkyShare.value = this.enabled ? 1 : 0;   // (alpha as the final pass reads it)
     if (!this.enabled) { this.r.render(this.scene, this.camera); return; }
     this.final.uniforms.uExposure.value = this.r.toneMappingExposure;
     this.final.uniforms.uTime.value += dt;
+    this.final.uniforms.uBloom.value = this.bloom.enabled ? 1 : 0;
+    this.composer.readBuffer.resolveDepthBuffer = this.composer.writeBuffer.resolveDepthBuffer = this.aoOn;   // (only AO reads the depth)
     this.composer.render(dt);
   }
 }

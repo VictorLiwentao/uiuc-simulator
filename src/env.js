@@ -6,14 +6,16 @@ import { TU } from './terrain.js';
 const lin = (hex) => new THREE.Color(hex); // THREE.Color(hex) converts sRGB hex -> linear working space
 
 // Keyframes keyed by sun elevation (degrees). Colours are display colours (what the eye should see).
+// si: the sun's strength, env: the sky's light. With the sun low (all day long in December) most of the ground lies in
+// shade and the sky light is all it gets: by nature about half of what a level lawn receives at 8 degrees, a third at 15.
 const KEYS = [
   { el: -18, top: '#04091a', mid: '#0a1531', hor: '#17254a', horSun: '#1b2a50', sun: '#9fb2e6', si: 0.0, env: 0.45, fog: 0.00055, night: 1.0, cloud: '#1a2440' },
   { el: -9, top: '#0b1a3b', mid: '#1f3463', hor: '#475b88', horSun: '#6b6890', sun: '#ffb184', si: 0.0, env: 0.55, fog: 0.0005, night: 0.9, cloud: '#3a4468' },
-  { el: -3, top: '#1b3263', mid: '#41609a', hor: '#c48c7c', horSun: '#f5965a', sun: '#ff8d55', si: 0.5, env: 0.65, fog: 0.0005, night: 0.55, cloud: '#d0826e' },
-  { el: 2, top: '#2b4f8a', mid: '#7590bb', hor: '#f2b27e', horSun: '#ffa552', sun: '#ffaa60', si: 3.6, env: 0.85, fog: 0.00052, night: 0.15, cloud: '#ffb070' },
-  { el: 9, top: '#35619f', mid: '#8ea6c6', hor: '#f3c690', horSun: '#ffc078', sun: '#ffc283', si: 5.2, env: 0.95, fog: 0.00048, night: 0.0, cloud: '#ffd7a8' },
-  { el: 20, top: '#3a6db2', mid: '#8fb1d6', hor: '#e3dccb', horSun: '#f6dfb8', sun: '#ffe2b8', si: 5.0, env: 1.05, fog: 0.00034, night: 0.0, cloud: '#fff4e4' },
-  { el: 50, top: '#2f6ac0', mid: '#7fafe2', hor: '#c9dbe8', horSun: '#e7edef', sun: '#fff8ee', si: 4.8, env: 1.1, fog: 0.00028, night: 0.0, cloud: '#ffffff' },
+  { el: -3, top: '#1b3263', mid: '#41609a', hor: '#c48c7c', horSun: '#f5965a', sun: '#ff8d55', si: 0.5, env: 0.95, fog: 0.0005, night: 0.55, cloud: '#d0826e' },
+  { el: 2, top: '#2b4f8a', mid: '#7590bb', hor: '#f2b27e', horSun: '#ffa552', sun: '#ffaa60', si: 3.6, env: 1.45, fog: 0.00052, night: 0.15, cloud: '#ffb070' },
+  { el: 9, top: '#35619f', mid: '#8ea6c6', hor: '#f3c690', horSun: '#ffc078', sun: '#ffc283', si: 5.2, env: 1.45, fog: 0.00048, night: 0.0, cloud: '#ffd7a8' },
+  { el: 20, top: '#3a6db2', mid: '#8fb1d6', hor: '#e3dccb', horSun: '#f6dfb8', sun: '#ffe2b8', si: 5.0, env: 1.25, fog: 0.00034, night: 0.0, cloud: '#fff4e4' },
+  { el: 50, top: '#2f6ac0', mid: '#7fafe2', hor: '#c9dbe8', horSun: '#e7edef', sun: '#fff8ee', si: 4.8, env: 1.12, fog: 0.00028, night: 0.0, cloud: '#ffffff' },
 ];
 
 // Shared uniforms (plain objects so cloneUniforms keeps references).
@@ -59,7 +61,7 @@ THREE.ShaderChunk.fog_vertex = `#ifdef USE_FOG
 THREE.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG
   uniform vec3 fogColor; varying float vFogDepth; varying vec3 vFogWorld;
   uniform vec3 uHorizonSun; uniform vec3 uSunDir; uniform vec4 uFogP; uniform vec3 uCamPos; uniform float uNightG;
-  uniform sampler2D uLampMap; uniform vec3 uLampWin; uniform float uLampK; uniform vec3 uLampCol;
+  uniform sampler2D uLampMap; uniform vec3 uLampWin; uniform float uLampK; uniform vec3 uLampCol; uniform float uFogHdr;
   #ifdef FOG_EXP2
     uniform float fogDensity;
   #else
@@ -95,7 +97,11 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
     vec3 fc = uFogP.x > 0.0 ? fogHorizon(fv / max(fd, 1e-3)) : fogColor;
     vec3 g = vec3(dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114)));
     gl_FragColor.rgb = mix(gl_FragColor.rgb, g, 0.18 * fogFactor);
-    gl_FragColor.rgb = mix(gl_FragColor.rgb, fc, fogFactor);
+    // Haze is mixed by eye, not by energy: on the direct path this runs on finished screen colours. Under post-processing
+    // the colours are still raw light, where the same share of haze swamps everything dark (High looked milky from the air
+    // next to Low), so there it is mixed in square-root space, close to what the eye sees.
+    if (uFogHdr > 0.0) { vec3 m = mix(sqrt(max(gl_FragColor.rgb, 0.0)), sqrt(fc), fogFactor); gl_FragColor.rgb = m * m; }
+    else gl_FragColor.rgb = mix(gl_FragColor.rgb, fc, fogFactor);
   }
 #endif`;
 
@@ -160,6 +166,19 @@ THREE.ShaderChunk.lights_fragment_end += `
 	  reflectedLight.indirectDiffuse = mix( id, vec3( l ) * vec3( 1.03, 1.0, 0.96 ), uIblGrey ); }
 #endif
 `;
+
+// ---------------------------------------------------------------- how much of a surface's light is sky light
+// Under post-processing every opaque lit surface writes it into alpha, from 1 (none) to 0.5 (all of it): ambient
+// occlusion (postfx.js) dims just that part, so contact shading never eats into sunlight, lamps or glowing windows.
+// uSkyShare is 0 on the direct path (Medium, Low, previews), where alpha stays 1.
+TU.uSkyShare = { value: 0 }; TU.uFogHdr = TU.uSkyShare;   // (the haze asks the same question: is this drawn for post-processing?)
+THREE.ShaderChunk.common += '\nuniform float uSkyShare;\n';
+THREE.ShaderChunk.opaque_fragment = THREE.ShaderChunk.opaque_fragment.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `
+#if defined( OPAQUE ) && ( defined( STANDARD ) || defined( LAMBERT ) || defined( PHONG ) )
+  { const vec3 W = vec3( 0.2126, 0.7152, 0.0722 );
+    diffuseColor.a = 1.0 - 0.5 * uSkyShare * clamp( dot( reflectedLight.indirectDiffuse + reflectedLight.indirectSpecular, W ) / max( dot( outgoingLight, W ), 1e-4 ), 0.0, 1.0 ); }
+#endif
+gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
 
 // ---------------------------------------------------------------- noise texture (value lattice, read with texelFetch)
 export function makeNoiseTexture(size = 256) {
@@ -286,8 +305,7 @@ export class Environment {
     this.sun = new THREE.DirectionalLight(0xffffff, 3);
     this.sun.castShadow = true;
     const sc = this.sun.shadow.camera;
-    this.shadowRange = 110;
-    sc.left = -this.shadowRange; sc.right = this.shadowRange; sc.top = this.shadowRange; sc.bottom = -this.shadowRange;
+    this.shadowRange = 110; this.shadowDir = new THREE.Vector3(0, 1, 0);   // (sunshadow.js sets the range by preset, and draws a second map beyond it)
     sc.near = 1; sc.far = 900;
     this.sun.shadow.mapSize.set(2048, 2048);
     // Depth bias in metres over the shadow camera's depth range. It was -0.00025 (22 cm): anything less than that behind
@@ -387,12 +405,8 @@ export class Environment {
     this.moon.intensity = n * nv.moon * (1 - 0.65 * ov);
     this.nightLift = n * nv.env * (1 + 0.35 * ov);
     if (this.renderer) this.renderer.toneMappingExposure = 0.95 * (1 + n * nv.exp);
-    // Shadow camera follows the focus, snapped to texels to stop shimmer.
-    const tex = (this.shadowRange * 2) / this.sun.shadow.mapSize.x;
-    const fx = Math.round(focus.x / tex) * tex, fz = Math.round(focus.z / tex) * tex;
-    this.sun.target.position.set(fx, 0, fz);
-    this.sun.position.set(fx + dir.x * 400, dir.y * 400, fz + dir.z * 400);
-    this.sun.target.updateMatrixWorld();
+    this.shadowDir.copy(dir);
+    this.placeSun(focus);
 
     this.groundMat.color.copy(k.hor).multiplyScalar(0.35).lerp(new THREE.Color(0x4d5a35), 0.5).lerp(new THREE.Color(0xc8ccd2).multiplyScalar(0.5 + 0.5 * (1 - ov)), wx.snow * 0.7);
     this.envCool -= dt;
@@ -405,6 +419,25 @@ export class Environment {
       if (prev) prev.dispose();
     }
     this.scene.environmentIntensity = (k.env + this.nightLift) * (1 + wx.flash * 2.5);
+  }
+
+  // Where the near shadow map lies: square to the sun, shadowRange to each side of the focus on the ground. With the sun
+  // low, that ground looks much shorter than it is wide from up there, so the map is only made as tall as it needs (and
+  // what stands on it sticks up); before, at sunset, most of it went to a strip of town 700 m long. Moves by whole texels
+  // only, counted on the land itself (terrain.js draws it relative to the player's height), or edges crawl as you walk.
+  // main.js calls it again once the frame's ground height is known.
+  placeSun(focus) {
+    const d = this.shadowDir, R = this.shadowRange, s = d.y, c = Math.sqrt(1 - s * s), sun = this.sun, sc = sun.shadow.camera, N = sun.shadow.mapSize.x;
+    const X = this._sx || (this._sx = new THREE.Vector3()), Y = this._sy || (this._sy = new THREE.Vector3());
+    X.set(d.z, 0, -d.x).normalize(); Y.crossVectors(d, X);
+    const top = Math.min(R, R * s + 45 * c), bottom = -Math.min(R, R * s + 10 * c), ref = TU.uTerrainRef.value * TU.uTerrainK.value * c;
+    const tu = 2 * R / N, tv = (top - bottom) / N;
+    const u = Math.round((focus.x * X.x + focus.z * X.z) / tu) * tu, v = Math.round((focus.x * Y.x + focus.z * Y.z + ref) / tv) * tv - ref;
+    const w = focus.x * d.x + focus.z * d.z;
+    if (sc.top !== top || sc.bottom !== bottom || sc.right !== R) { sc.left = -R; sc.right = R; sc.top = top; sc.bottom = bottom; sc.updateProjectionMatrix(); }
+    sun.target.position.copy(X).multiplyScalar(u).addScaledVector(Y, v).addScaledVector(d, w);
+    sun.position.copy(sun.target.position).addScaledVector(d, 400);
+    sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
   }
 
   timeLabel() {

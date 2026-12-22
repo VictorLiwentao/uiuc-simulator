@@ -543,32 +543,15 @@ void treeDirect(const in IncidentLight dl, const in vec3 gp, const in vec3 gn, c
   } else RE_Direct_Physical(dl, gp, gn, gv, gc, mat, rl);
 }
 `;
-// leaves take a cheaper 4-tap bilinear shadow lookup (as the grass does) instead of the soft 9-tap filter
-const LEAF_SHADOW = /* glsl */`
-#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-  float leafShadow(sampler2D m, vec2 size, float intensity, float bias, vec4 c) {
-    c.xyz /= c.w; c.z += bias;
-    if (c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0 || c.z > 1.0) return 1.0;
-    vec2 ts = 1.0 / size, f = fract(c.xy * size + 0.5), uv = c.xy - f * ts;
-    float s = mix(mix(texture2DCompare(m, uv, c.z), texture2DCompare(m, uv + vec2(ts.x, 0.0), c.z), f.x),
-                  mix(texture2DCompare(m, uv + vec2(0.0, ts.y), c.z), texture2DCompare(m, uv + ts, c.z), f.x), f.y);
-    return mix(1.0, s, intensity);
-  }
-#endif
-`;
 function lightsChunk() {
-  let lf = THREE.ShaderChunk.lights_fragment_begin;
-  lf = lf.replaceAll('RE_Direct( directLight,', 'treeDirect( directLight,');
-  const lf1 = lf;
-  lf = lf.replace(/getShadow\( directionalShadowMap\[ i \]/, 'leafShadow( directionalShadowMap[ i ]').replace('directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ]', 'directionalLightShadow.shadowBias, vDirectionalShadowCoord[ i ]');
-  if (!lf.includes('leafShadow(') || lf.includes('shadowRadius, vDirectionalShadowCoord')) lf = lf1;
-  return lf;
+  const lf = THREE.ShaderChunk.lights_fragment_begin;
+  return lf.replaceAll('RE_Direct( directLight,', 'treeDirect( directLight,');
 }
 
 function treeMaterial(atlas, far, a2c) {
   const m = new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.72, metalness: 0 });
   m.alphaToCoverage = a2c;   // soft leaf edges wherever there is MSAA
-  if (far) m.defines = { TREE_FAR: '' };
+  Object.assign(m.defines, { SHADOW_ONE_TAP: '' }, far ? { TREE_FAR: '' } : {});   // (sunshadow.js)
   fogify(m, (shader) => {
     shader.uniforms.uTime = U.uTime; shader.uniforms.uWind = U.uWind;
     texUniforms(shader);
@@ -586,7 +569,6 @@ function treeMaterial(atlas, far, a2c) {
       .replace('#include <alphatest_fragment>', ALPHA + '#include <alphatest_fragment>')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  if (vLeaf < 0.5) roughnessFactor = gRough;')
       .replace('#include <normal_fragment_begin>', NORMAL)
-      .replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n' + LEAF_SHADOW)
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + DIRECT)
       .replace('#include <lights_fragment_begin>', lightsChunk());
   });
@@ -610,7 +592,7 @@ function depthMaterial(atlas) {
 // Main Quad: lined with American elms (with the odd oak)
 const inQuad = (x, z) => Math.abs(x) < 72 && z > -215 && z < 125;
 // far-tier crown shapes per variant: centre y, radius xz, radius y, form (0 round, 1 cone, 2 vase)
-const FAR_SHAPE = VARIANTS.map((n) => { const S = SPEC[n]; return [S.cc.y, S.rx, S.ry, S.form]; });
+export const FAR_SHAPE = VARIANTS.map((n) => { const S = SPEC[n]; return [S.cc.y, S.rx, S.ry, S.form]; });
 
 // trees planted by landmark modules (kit.tree), across all of them
 const EXTRA_MAX = 8192;

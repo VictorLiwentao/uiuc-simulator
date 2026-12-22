@@ -191,21 +191,8 @@ vec3 gPos; vec3 objectNormal;
 `;
 
 // Lighting is split for cost: blades are only a few pixels each, so the image-based light is evaluated per vertex and
-// interpolated, and the sun shadow uses a 4-tap bilinear PCF instead of the 16-tap soft filter. (The shadow map must be
+// interpolated, and the sun shadow is a single blended read (SHADOW_ONE_TAP, sunshadow.js). (The shadow map must be
 // read in the fragment stage: reading it in the vertex stage stalls tile-based GPUs on the shadow pass.)
-const FRAG_SHADOW = /* glsl */`
-#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-  float grassShadow(sampler2D m, vec2 size, float intensity, float bias, vec4 c) {
-    c.xyz /= c.w; c.z += bias;
-    if (c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0 || c.z > 1.0) return 1.0;
-    vec2 ts = 1.0 / size, f = fract(c.xy * size + 0.5), uv = c.xy - f * ts;
-    float s = mix(mix(texture2DCompare(m, uv, c.z), texture2DCompare(m, uv + vec2(ts.x, 0.0), c.z), f.x),
-                  mix(texture2DCompare(m, uv + vec2(0.0, ts.y), c.z), texture2DCompare(m, uv + ts, c.z), f.x), f.y);
-    return mix(1.0, s, intensity);
-  }
-#endif
-`;
-
 const VERT_LIGHT = /* glsl */`
   vGIrr = vec3(0.0); vGRad = vec3(0.0);
 #ifdef GRASS_IBL
@@ -222,9 +209,7 @@ const TRANS = /* glsl */`
   }`;
 
 function lightsChunk() {
-  let lf = THREE.ShaderChunk.lights_fragment_begin;
-  // the sun's shadow: cheaper 4-tap filter
-  lf = lf.replace(/getShadow\( directionalShadowMap\[ i \]/, 'grassShadow( directionalShadowMap[ i ]').replace('directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ]', 'directionalLightShadow.shadowBias, vDirectionalShadowCoord[ i ]');
+  const lf = THREE.ShaderChunk.lights_fragment_begin;
   const key = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
   const i0 = lf.indexOf('getDirectionalLightInfo');
   const i1 = i0 < 0 ? -1 : lf.indexOf(key, i0);
@@ -239,7 +224,7 @@ const centroid = (src) => inlineChunks(src).replace(/(^|[^\w])varying\s/gm, '$1c
 
 function grassMaterial(far, shared, own) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
-  m.defines = far ? { GRASS_FAR: '' } : { GRASS_NEAR: '' };
+  m.defines = { SHADOW_ONE_TAP: '', [far ? 'GRASS_FAR' : 'GRASS_NEAR']: '' };
   fogify(m, (shader) => {
     Object.assign(shader.uniforms, shared, own);
     // image-based light in the vertex stage needs the cube-UV defines three only gives the fragment stage
@@ -259,7 +244,6 @@ function grassMaterial(far, shared, own) {
       .replace('#include <fog_vertex>', '#include <fog_vertex>\n' + VERT_LIGHT);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vGCol; varying vec2 vGT; varying vec3 vGIrr; varying vec3 vGRad;')
-      .replace('#include <shadowmap_pars_fragment>', '#include <shadowmap_pars_fragment>\n' + FRAG_SHADOW)
       .replace('#include <map_fragment>', 'diffuseColor.rgb = vGCol;')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vGT.y;')
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')

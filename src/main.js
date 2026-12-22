@@ -4,7 +4,7 @@ import { Environment, U } from './env.js';
 import { loadWorld } from './data.js';
 import { buildBuildings } from './buildings.js';
 import { buildGround } from './ground.js';
-import { Trees } from './trees.js';
+import { Trees, FAR_SHAPE } from './trees.js';
 import { Collision } from './collision.js';
 import { Input } from './input.js';
 import { Player } from './player.js';
@@ -38,6 +38,7 @@ import { Lamps } from './lamps.js';
 import { installTerrainShaders, Terrain } from './terrain.js';
 import { installMatrixSkips, setMatrixSkips, matrixAudit } from './matrices.js';
 import { installShadowKinds } from './shadowkinds.js';
+import { installSunShadows, FarSun, FAR_SUN } from './sunshadow.js';
 import { createLandmarks, preload as preloadLandmarks, planNear, landmarkOf } from './landmarks/index.js';
 import { tagWindows } from './materials.js';
 import { WeldPool } from './weld.js';
@@ -216,6 +217,7 @@ async function boot() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   if (!params.has('allshadowkinds')) installShadowKinds(THREE, renderer);   // a shadow depth material per kind of caster
+  installSunShadows(renderer);
   const scaler = new AutoScaler(renderer, quality);
   let post = null;
   const resize = () => { renderer.setPixelRatio(scaler.pixelRatioFor(innerWidth, innerHeight)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); if (post) post.setSize(innerWidth, innerHeight); };
@@ -259,6 +261,7 @@ async function boot() {
   for (const [cls, f] of world.areas) if (cls === 'water') { const r = []; for (let i = 0; i < f.length; i += 2) r.push([f[i] / 10, f[i + 1] / 10]); if (r.length >= 3) collision.polys[collision.addPoly(r, 0.4)].water = true; }
   setLoad(0.86, 'Planting the elms and oaks…'); await yieldFrame();
   const trees = new Trees(world, scene, quality);
+  const farSun = params.has('nofarsun') ? null : new FarSun({ renderer, scene, env, trees, preset: FAR_SUN[quality.key], shape: FAR_SHAPE });   // shadows beyond the ones around the player
   setLoad(0.9, 'Setting out benches and lamps…'); await yieldFrame();
   const props = buildProps(world, scene, quality, collision);
   setLoad(0.92, 'Carving the landmarks…'); await yieldFrame();
@@ -481,6 +484,8 @@ async function boot() {
     // the land is drawn relative to the player (or the title camera); keep the camera above the ground it sees
     terrain.update(focus.x, focus.z); ground.update(focus.x, focus.z);
     if (terrain.k) { const w = terrain.warp(camera.position.x, camera.position.z) + 0.45; if (camera.position.y < w) camera.position.y = w; }
+    env.placeSun(focus);
+    if (farSun && !game.indoors) farSun.update(dt, focus);
     rig.guardNear();   // (a camera moved after the rig placed it draws with the default near plane)
     post.render(dt);
   }
