@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { U, fogify } from './env.js';
 import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
 import { ring } from './data.js';
+import { plainLots } from './lots.js';
 import { creekChannel, creekMask, creekCuts, creekCutMask } from './creek.js';
 import { RIBBON, ROAD_LIFT } from './layers.js';
 import { GLSL_TEX, texUniforms } from './textures.js';
@@ -323,7 +324,7 @@ export function roadSurface(world, cls, nmi, flat) {
   return boxes && boxes.some(b => inside(b, 1.5)) ? 1 : 0;
 }
 
-export function buildGround(world, scene, quality, terrain = null) {
+export function buildGround(world, scene, quality, terrain = null, drawn = new Set()) {
   addMissingWalks(world);
   fixKerbParking(world);
   const TR = terrain && terrain.on && terrain.k ? terrain : null;
@@ -483,19 +484,19 @@ export function buildGround(world, scene, quality, terrain = null) {
   ground.receiveShadow = true; ground.name = 'ground';
   scene.add(ground);
 
-  const areas = buildAreaMeshes(world, scene, TR);
+  const areas = buildAreaMeshes(world, scene, TR, drawn);   // (drawn: areas another module draws, courts.js)
   const roads = buildRoads(world, scene, TR);
   return { ground, canvas: cv, texture: tex, areas, roads, update: grids ? grids.update : () => {} };
 }
 
 // ---------------------------------------------------------------- polygon areas (paved / water / courts)
-function buildAreaMeshes(world, scene, TR) {
+function buildAreaMeshes(world, scene, TR, drawn) {
   const MESH = { parking: 0, plaza: 1, court: 2, track: 3, water: 4, playground: 5, sand: 6, pitch: 7, site: 8, concrete: 9 };
   const pos = [], aCls = [], wpos = [];
   const creek = creekChannel(world), eastA = new Set(creekCuts(world).map(c => c.ai));
   for (const [ai, ar] of world.areas.entries()) {
     let [cls, oFlat, holes] = ar;
-    if (!(cls in MESH) || (creek && ai === creek.waterArea) || eastA.has(ai)) continue;
+    if (!(cls in MESH) || (creek && ai === creek.waterArea) || eastA.has(ai) || drawn.has(ai)) continue;
     const sk = sandKind(world, ar); if (sk === 'lawn') continue; if (sk === 'site') cls = 'site';
     if (cls === 'parking' && CONCRETE_LOTS.has(world.names[ar[3]])) cls = 'concrete';
     const outer = ring(oFlat).map(p => new THREE.Vector2(p[0], p[1]));
@@ -519,7 +520,8 @@ function buildAreaMeshes(world, scene, TR) {
     const nrm = new Float32Array(pos.length); for (let i = 1; i < nrm.length; i += 3) nrm[i] = 1;
     geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
     fixWinding(geo);
-    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -0.06, polygonOffsetUnits: -2 });
+    // (a factor of -1 lifts it by a pixel's height, 30 cm at 230 m: enough to hide every bay line laid 3 cm above it from the air)
     fogify(mat, (shader) => {
       shader.uniforms.uNoise = U.uNoise;
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCls; varying float vCls; varying vec3 vAW;')
@@ -634,15 +636,24 @@ export function waterMaterial() {
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWW;')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\n vWW = (modelMatrix * vec4(transformed,1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-      uniform sampler2D uNoise; uniform float uTime; varying vec3 vWW; ${GLSL_NOISE}`)
+      uniform sampler2D uNoise; uniform float uTime; varying vec3 vWW; ${GLSL_NOISE}
+      vec2 ripple(vec2 p) {          // the slope of smooth noise (rounded between its corners: straight blends glint in squares)
+        vec2 i = floor(p), f = p - i, u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0), du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
+        float a = nz(i), b = nz(i + vec2(1.0, 0.0)), c = nz(i + vec2(0.0, 1.0)), d = nz(i + vec2(1.0));
+        return du * (vec2(b - a, c - a) + (a - b - c + d) * u.yx);
+      }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-        vec2 q = vWW.xz * 0.35;
-        float e = 0.6;
-        float h0 = nzs(q * 4.0 + uTime * 0.6) + 0.5 * nzs(q * 9.0 - uTime * 0.9);
-        float hx = nzs((q + vec2(0.05, 0.0)) * 4.0 + uTime * 0.6) + 0.5 * nzs((q + vec2(0.05, 0.0)) * 9.0 - uTime * 0.9);
-        float hz = nzs((q + vec2(0.0, 0.05)) * 4.0 + uTime * 0.6) + 0.5 * nzs((q + vec2(0.0, 0.05)) * 9.0 - uTime * 0.9);
-        vec3 wn = normalize(vec3((h0 - hx) * e, 1.0, (h0 - hz) * e));
-        normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);`);
+        // two drifting sets of ripples, 70 and 32 cm. Each lies down before it is finer than the pixels, and what the
+        // surface loses in slope it gains in roughness: far water carries a soft sheen of sun, not a field of white specks.
+        vec2 q = vWW.xz * 0.35, dq = fwidth(vWW.xz); float fw = max(dq.x, dq.y);
+        float k1 = 1.0 - smoothstep(0.1, 0.35, fw), k2 = 1.0 - smoothstep(0.045, 0.16, fw);
+        vec2 sl = 0.12 * k1 * ripple(q * 4.0 + uTime * 0.6) + 0.135 * k2 * ripple(q * 9.0 - uTime * 0.9);
+        vec3 wn = normalize(vec3(-sl.x, 1.0, -sl.y)), nx = dFdx(wn), ny = dFdy(wn);
+        float var = (0.01 * (1.0 - k1 * k1) + 0.013 * (1.0 - k2 * k2)) * (0.5 + nzs(vWW.xz * 0.05)) + min(0.25 * (dot(nx, nx) + dot(ny, ny)), 0.02);
+        roughnessFactor = sqrt(sqrt(pow(roughnessFactor, 4.0) + 2.0 * var));
+        normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);`)
+      // the sun's sheen levels off well under white (a whole pond of mirrored sun burnt out and bloomed); single ripples near by may sparkle
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.directSpecular /= 1.0 + dot(reflectedLight.directSpecular, vec3(0.333)) / (0.5 + 0.9 * k2);');
   });
   return m;
 }
@@ -1161,9 +1172,10 @@ function buildRoads(world, scene, TR) {
     }
   }
   // painted stall rows on the concrete lots (class 13: only the white lines are drawn)
-  for (const [x0, z0, x1, z1, d] of LOT_ROWS) {
+  // (class 14: the same on asphalt, for every lot no module dresses)
+  for (const [rows, k] of [[LOT_ROWS, 13], [plainLots(world), 14]]) for (const [x0, z0, x1, z1, d] of rows) {
     const pts = densify(TR, [[x0, z0], [x1, z1]]); if (pts.length < 2) continue;
-    ribbon(add(`${Math.floor(x0 / CH)},${Math.floor(z0 / CH)}`), pts, d / 2, 13, RIBBON.lot, TR);
+    ribbon(add(`${Math.floor(x0 / CH)},${Math.floor(z0 / CH)}`), pts, d / 2, k, RIBBON.lot, TR);
   }
   // storefront aprons: one wide ribbon down the middle of each, its +1 side at the kerb
   for (const ap of storefrontAprons(world)) {
@@ -1403,12 +1415,12 @@ function roadMaterial() {
           if (vLane.x > 0.5) c = paintLanes(c, along, across, w, vLane, vRW.xz);
           if (k <= 1 && edge < 0.18 && kerbOn) { c = vec3(0.42, 0.40, 0.36); }   // curb
           rr = 0.92;
-        } else if (k == 13) {
+        } else if (k == 13 || k == 14) {
           // a lot's stall row: a white line every 2.7 m across its depth (ends 0.25 m short); the lot shows between
           float wear = 0.82 + 0.18 * nz(vRW.xz * 3.1);
           float paint = clamp(lcov((fract(along / 2.7 + 0.5) - 0.5) * 2.7, 0.05) * step(0.25, edge), 0.0, 1.0);
-          if (paint < 0.01) discard;
-          c = mix(vec3(0.4, 0.385, 0.35), vec3(0.74, 0.74, 0.72) * wear, paint * 0.9);
+          if (paint < (k == 13 ? 0.01 : 0.06)) discard;
+          c = mix(k == 13 ? vec3(0.4, 0.385, 0.35) : vec3(0.1), vec3(0.74, 0.74, 0.72) * wear, paint * 0.9);
           rr = 0.8;
         } else if (k == 3) {
           c = vec3(0.44, 0.40, 0.35);

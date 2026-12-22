@@ -526,7 +526,7 @@ const MAP = /* glsl */`
     } else sampledDiffuseColor.rgb = a * vTint.rgb;
     #ifdef TREE_FAR
     // the far card is a whole crown in one texture: as dark as the near crown's mix of lit and shaded leaves
-    sampledDiffuseColor.rgb *= vec3(0.63, 0.66, 0.68);
+    sampledDiffuseColor.rgb *= vec3(0.63, 0.64, 0.74);
     #endif
   }
   diffuseColor *= sampledDiffuseColor;
@@ -593,6 +593,8 @@ function treeMaterial(atlas, far, a2c) {
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  if (vLeaf < 0.5) roughnessFactor = gRough;')
       .replace('#include <normal_fragment_begin>', NORMAL)
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + DIRECT)
+      // light goes from leaf to leaf inside a crown: its shaded side is a deep green, not the grey-black of a wall
+      .replace('#include <aomap_fragment>', far ? '#include <aomap_fragment>' : '#include <aomap_fragment>\n  if (vLeaf > 0.5) reflectedLight.indirectDiffuse *= vec3(1.45, 1.6, 1.0);')
       .replace('#include <lights_fragment_begin>', lightsChunk());
   });
   return m;
