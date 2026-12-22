@@ -662,7 +662,7 @@ export class Trees {
     this.extra = [];
     this.far = new THREE.InstancedMesh(fg, this.farMat, n + EXTRA_MAX);
     this.far.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.far.count = 0; this.far.renderOrder = 1; this.far.frustumCulled = false; this.far.receiveShadow = false; this.far.castShadow = false; this.far.name = 'trees-far';
+    this.far.count = 0; this.far.renderOrder = 1; this.far.frustumCulled = false; this.far.receiveShadow = quality.key !== 'low'; this.far.castShadow = false; this.far.name = 'trees-far';
     scene.add(this.far);
     this.last = new THREE.Vector2(1e9, 1e9);
     this.m4 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.s = new THREE.Vector3(); this.p = new THREE.Vector3(); this.up = new THREE.Vector3(0, 1, 0);

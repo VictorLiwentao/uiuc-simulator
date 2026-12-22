@@ -263,7 +263,7 @@ export class Activities {
     const flash = () => { this.hud.flash.style.transition = 'none'; this.hud.flash.style.opacity = 0.9; requestAnimationFrame(() => { this.hud.flash.style.transition = 'opacity 0.6s'; this.hud.flash.style.opacity = 0; }); };
     bar.querySelector('#ph-toss').onclick = () => { this.caps.toss(it.x, it.z); this.audio.success(); };
     bar.querySelector('#ph-save').onclick = () => {
-      g.renderer.render(g.scene, g.camera);
+      g.post.render(0);
       const url = g.renderer.domElement.toDataURL('image/png');
       const a = document.createElement('a'); a.href = url; a.download = 'uiuc-simulator-alma-mater.png'; a.click(); flash();
     };

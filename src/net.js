@@ -69,24 +69,30 @@ export const fetchBlob = (url, opts) => fetchRetry(url, opts).then(r => r.blob()
 // the address a module will come from: load is `() => import('./x.js')`, base the caller's import.meta.url
 export function moduleUrl(load, base) { const m = /import\(\s*(["'`])([^"'`]+)\1\s*\)/.exec(String(load)); return m && new URL(m[2], base).href; }
 
-// A lazily loaded module: load is `() => import('./x.js')`, base the caller's import.meta.url. A browser that keeps
-// a failed module fetch in its module map (Chrome re-fetches; older engines may not) would fail every retry at once,
-// so the last try asks for the same file under a fresh query (its own imports still resolve to the shared copies). A
-// module that has not come after LATE ms counts as a failed try too (a line that went quiet gives no error).
+// A lazily loaded module: load is `() => import('./x.js')`, base the caller's import.meta.url. Most browsers remember a
+// module that failed to load for as long as the page is open (Chrome until 156, Firefox until 155, every iPhone when a
+// file it shares was the one that failed), so each new try asks for the same file under a name not used before (its own
+// imports still resolve to the shared copies). A module that has not come after LATE ms counts as a failed try too (a
+// line that went quiet gives no error). An error thrown while there is no network has .offline set.
 const LATE = 90000;
+let turn = 0;
+export const again = (url) => url + '?retry=' + (++turn);
 export async function importRetry(load, base, tries = TRIES) {
-  let err, late = false;
+  let err;
   for (let i = 0; i < tries; i++) {
     if (i) await wait(BACKOFF * i);
-    const fresh = base && (late || i === tries - 1) && moduleUrl(load, base);
+    const fresh = base && (i > 0 || load.failed) && moduleUrl(load, base);
     let timer;
     try {
       return await Promise.race([
-        fresh ? import(/* @vite-ignore */ fresh + '?retry=' + i) : load(),
-        new Promise((_, no) => { timer = setTimeout(() => { late = true; no(new Error('import: nothing came')); }, LATE); })]);
-    } catch (e) { err = e; if (!/fetch|load|import|network/i.test(String(e && e.message))) break; }   // a bug in the module itself: no use asking again
-    finally { clearTimeout(timer); }
+        fresh ? import(/* @vite-ignore */ again(fresh)) : load(),
+        new Promise((_, no) => { timer = setTimeout(() => no(new Error('import: nothing came')), LATE); })]);
+    } catch (e) {
+      err = e; if (!/fetch|load|import|network/i.test(String(e && e.message))) break;   // a bug in the module itself: no use asking again
+      load.failed = true;   // (the plain name is spent: a later call starts with a fresh one)
+    } finally { clearTimeout(timer); }
   }
+  if (err && navigator.onLine === false) err.offline = true;
   throw err;
 }
 

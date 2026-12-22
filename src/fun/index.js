@@ -80,36 +80,20 @@ export class Fun {
     }
     // overheard conversations
     if (g.chatter && g.chatter.onHeard) { const h = g.chatter.onHeard; g.chatter.onHeard = () => { h(); this.award(5, 'Overheard', { quiet: true, noFx: true }); }; }
-    // toasts and a "you got it" splash never share the screen (on a phone both sit mid-screen): a toast that lands
-    // during a splash waits for it to clear, and a splash moves any toast already showing to after it
-    const t0 = g.hud.toast.bind(g.hud), live = [];
-    // during a race or a Chime Hero song the middle of a phone screen is the race HUD / the note highway: news toasts
-    // (opt.ambient: players arriving, welcomes, goals and tokens found in passing) wait until it is over, the last few
-    // kept, then come one after another. A reply to something you just did ("Busy", "Not now") always shows at once
-    const held = [];
-    this.holdToasts = () => !!(this.races.run || this.chime.on);
-    this.flushToasts = () => { held.splice(0).forEach(([a, b, c, o], i) => setTimeout(() => g.hud.toast(a, b, c, o), 1200 + i * 700)); };
+    // during a race or a Chime Hero song the news waits: place names, the next splash, and toasts about things in
+    // passing (opt.ambient: players arriving, welcomes, goals and tokens found), the last few of those kept. A reply to
+    // something you just did ("Busy", "Not now") always shows at once. (A splash and a toast at the same time: the
+    // toast waits, hudlayout.js)
+    const t0 = g.hud.toast.bind(g.hud), held = this.heldToasts = [];
+    g.hud.holdNews = () => !!(this.races.run || this.chime.on);
     g.hud.toast = (title, text, ms = 4800, opt) => {
-      if (opt && opt.ambient && this.holdToasts()) { if (!held.some(h => h[0] === title && h[1] === text)) held.push([title, text, ms, opt]); if (held.length > 3) held.shift(); return; }
-      const w = (this.ui.splashUntil || 0) - performance.now();
-      if (w > 0) { setTimeout(() => g.hud.toast(title, text, ms, opt), w + 150); return; }
-      const box = g.hud.$('#toasts'), last = box && box.lastElementChild;
+      if (opt && opt.ambient && g.hud.holdNews()) { if (!held.some(h => h[0] === title && h[1] === text)) held.push([title, text, ms, opt]); if (held.length > 3) held.shift(); return; }
       t0(title, text, ms);
-      const el = box && box.lastElementChild;
-      for (let i = live.length - 1; i >= 0; i--) if (!live[i].el.isConnected) live.splice(i, 1);
-      if (el && el !== last) live.push({ title, text, ms, opt, el });
-    };
-    const ss = this.ui.showSplash.bind(this.ui);
-    this.ui.showSplash = (...a) => {
-      ss(...a);
-      if (!(this.ui.splashUntil > performance.now())) return;          // held until the HUD shows again
-      for (const L of live.splice(0)) if (L.el.isConnected) { L.el.remove(); g.hud.toast(L.title, L.text, L.ms, L.opt); }
     };
     // discovering a new named place
     const sb = g.hud.showBanner.bind(g.hud);
     g.hud.showBanner = (title, sub, kicker) => {
       if (kicker === 'Discovered') setTimeout(() => this.award(10, 'New place', { quiet: true, noFx: true }), 700);
-      if (this.races.run || this.chime.on || performance.now() < (this.ui.splashUntil || 0)) return; // keep the race timer and our splashes clear of place banners
       sb(title, sub, kicker);
     };
     // squirrels (fed: 5, new friend: 25, Pinto Bean counts toward a secret)
@@ -151,8 +135,7 @@ export class Fun {
     return best;
   }
   busy() { return !!(this.races.run || this.golf.round || this.chime.on || this.quests.timed()); }
-  // a big moment (a medal, a semester, graduation: ui.splashUntil) is on screen. Cards wait for it (social card()), and
-  // the interaction prompt and travel tips hide under body.splash-up (hud.js)
+  // a big moment (a medal, a semester, graduation: ui.splashUntil) is on screen: cards wait for it (social card())
   splashing() { return performance.now() < ((this.ui && this.ui.splashUntil) || 0); }
 
   // the equipped deck, bike paint and hat go on (main.js calls this before the shader warm-up, so their shader
@@ -171,8 +154,7 @@ export class Fun {
     this.secrets.update(dt);
     this.shop.update(dt);
     this.fx.update(dt);
-    const hold = this.holdToasts && this.holdToasts(); if (this.wasHolding && !hold) this.flushToasts(); this.wasHolding = hold;
-    const sp = this.splashing(); if (sp !== this.splashUp) { this.splashUp = sp; document.body.classList.toggle('splash-up', sp); }
+    if (this.heldToasts.length && !g.hud.holdNews()) for (const h of this.heldToasts.splice(0)) g.hud.toast(...h);
     this.hudLine();
   }
   // the objective panel under the goal line: disc golf and races draw their own, quests and hints go here

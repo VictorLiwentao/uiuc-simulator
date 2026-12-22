@@ -4,17 +4,13 @@
 // DOM only when something changed; the bar's steps are made once (no strings per frame).
 //
 // Where it sits: desktops and tablets on the right, a little above the middle (the goal line and the guided start's
-// card are above it, the key hints below). Phones: under the minimap's place name, in the left column, which holds
-// nothing else (portrait: the goal line and the guide's card are on the right; on its side: the guide's card is
-// between the minimap and the buttons), and slimmer (no title row: what happened goes on the move line) so it ends
-// above the place banner. The suit's hint line and controls card cross that column on a phone: while one is up the
-// meter steps aside. Other panels that can come up in its column (the guide's card, a campus event, an invite, the
-// players' feed): it moves down past them, or steps aside while there is no room.
+// card are above it, the key hints below). Phones: under the minimap's place name, in the left column, and slimmer (no
+// title row: what happened goes on the move line). What makes way for what, there and here: hudlayout.js.
 const CSS = `
 #sky-streak { position: fixed; z-index: 12; right: calc(24px + var(--sar)); top: max(calc(42% - 70px), calc(292px + var(--sat))); width: calc(212px * var(--s));
   font-family: var(--ui); color: #f4ead8; pointer-events: none; opacity: 0; transform: translateX(14px); transition: opacity .25s, transform .25s; }
 #sky-streak.on { opacity: 1; transform: none; }
-#sky-streak.on.aside, #sky-streak.on.crowded, #sky-streak.fade { opacity: 0; }
+#sky-streak.fade { opacity: 0; }
 #sky-streak.fade { transition: opacity .6s; }
 #sky-streak .ss-card { position: relative; padding: 9px 14px 10px; border-radius: 14px; overflow: hidden;
   background: linear-gradient(160deg, rgba(22,40,70,.92), rgba(12,22,40,.88)); border: 1px solid rgba(201,163,92,.7); box-shadow: 0 10px 28px rgba(0,0,0,.42); transition: border-color .3s, box-shadow .3s, background .3s; }
@@ -59,7 +55,7 @@ const CSS = `
 #sky-streak.lost .ss-sc, #sky-streak.lost .ss-x { opacity: .5; }
 #sky-streak.lost .ss-k, #sky-streak.lost .ss-mn { color: rgba(244,234,216,.75); }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  #sky-streak { right: auto; left: calc(10px + var(--sal)); top: calc(198px + var(--sat)); width: calc(150px * var(--s)); transform: translateX(-12px); }
+  #sky-streak { width: calc(150px * var(--s)); transform: translateX(-12px); }
   #sky-streak .ss-card { padding: 6px 10px 7px; border-radius: 12px; }
   #sky-streak .ss-head { display: none; }
   #sky-streak .ss-row { margin-top: 0; }
@@ -78,7 +74,7 @@ const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
 const PHONE = '(max-width: 700px), (pointer: coarse) and (max-height: 500px)';
-const KEEP_CLEAR = ['guide', 'soc-panel', 'soc-card', 'soc-feed'];   // other panels that can be up in the meter's column
+
 // the pops (made once)
 const KF_MOVE = [{ transform: 'translateY(6px) scale(.92)', opacity: 0 }, { transform: 'translateY(0) scale(1.04)', opacity: 1, offset: 0.45 }, { transform: 'none', opacity: 1 }];
 const KF_SCORE = [{ transform: 'scale(1.12)' }, { transform: 'none' }];
@@ -105,7 +101,7 @@ export class Meter {
     this.mnEl = q('.ss-mn'); this.mpEl = q('.ss-mp'); this.mvEl = q('.ss-mv'); this.card = q('.ss-card'); this.noteEl = q('.ss-note'); this.acEl = q('.ss-ac');
     this.mq = null; try { this.mq = matchMedia(PHONE); } catch { /* old browser: the desktop spot */ }
     this.phone = !!(this.mq && this.mq.matches);
-    this.vis = false; this.room = true; this.x = -1; this.edge = 0; this.cnt0 = 0; this.cnt1 = 0; this.cntT = 9; this.mode = ''; this.heat = 0; this.bar = -1; this.endT = 0; this.noteT = 0; this.noteK = ''; this.layT = 0; this.top = -1; this.aside = false; this.k = '';
+    this.vis = false; this.cnt0 = 0; this.cnt1 = 0; this.cntT = 9; this.mode = ''; this.heat = 0; this.bar = -1; this.endT = 0; this.noteT = 0; this.noteK = ''; this.k = '';
     this.scored = 0;   // scored moves this streak (the pitch of the tick)
   }
   get sfx() { const f = this.g.fun; return f && f.sfx; }
@@ -181,7 +177,8 @@ export class Meter {
     this.vis = true; this.scored = 0; this.endT = 0;
     el.classList.remove('fade', 'won', 'lost', 'roof', 'best'); this.mode = '';
     this.setText(this.kEl, 'Sky Streak'); this.setText(this.tagEl, S.boosted ? 'Boosted' : ''); this.setText(this.bestEl, '');
-    this.place(); el.classList.add('on');
+    this.phone = !!(this.mq && this.mq.matches);
+    el.classList.add('on');
     // the first chain ever: what a streak is and how to keep it (once; the suit's learned list remembers)
     const L = H && H.ui;
     if (L && L.learned && !L.learned.has('streak')) { L.learn('streak'); this.note('first', 7); } else if (this.noteK !== 'first') this.note('', 0);
@@ -203,60 +200,13 @@ export class Meter {
     const i = Math.max(0, Math.min(STEPS, Math.round(f * STEPS)));
     if (i !== this.bar) { this.bar = i; this.barEl.style.transform = BAR[i]; }
   }
-  // where the card goes now: its spot (phones: just under the minimap's place name), then down past whatever else is
-  // up in its column (the guide's card, a campus event's panel, an invite card, the players' feed), the way the chat
-  // log keeps below them. No room that way: over the feed's lines; then (a wide screen) just left of the column; and
-  // failing that it steps aside until there is room (the streak itself carries on)
-  place() {
-    this.phone = !!(this.mq && this.mq.matches);
-    let y = -1, x = -1, room = true;
-    const W = innerWidth, H = innerHeight;
-    try {
-      const me = this.card.getBoundingClientRect(), w = me.width || 150, h = me.height || 80;
-      const lim = !this.phone ? H * 0.8 : H > W ? H * 0.6 : H - 12;   // (a phone held upright: the messages are below)
-      let y0 = Math.max(H * 0.42 - 70, 292);
-      if (this.phone) { y0 = 198; const r = document.getElementById('mini').getBoundingClientRect(); if (r.height > 0) y0 = Math.max(140, Math.round(r.bottom + 8)); }
-      const x0 = this.phone ? 10 : W - 24 - w;
-      let top = this.fit(x0, w, y0, h, false);
-      if (top + h >= lim) { const t = this.fit(x0, w, y0, h, true); if (t + h < lim) top = t; }   // over the feed's lines, then
-      if (!this.phone && top + h >= lim) {
-        const x2 = this.edge - 14 - w, t2 = this.fit(x2, w, y0, h, true);
-        if (x2 > W * 0.45 && t2 + h < lim) { top = t2; x = Math.round(x2); }
-      }
-      room = top + h < lim;
-      if (top !== y0 || this.phone) y = top;
-    } catch { /* the spot from the style sheet */ }
-    if (room !== this.room) { this.room = room; this.el.classList.toggle('crowded', !room); }
-    // a note that would run off the bottom: not this time
-    try { if (this.noteK && y >= 0 && y + this.el.getBoundingClientRect().height > H - 8) this.note('', 0); } catch { /* fine */ }
-    if (Math.abs(y - this.top) > 2) { this.top = y; this.el.style.top = y < 0 ? '' : y + 'px'; }
-    if (x !== this.x) { this.x = x; this.el.style.right = x < 0 ? '' : `${W - x - this.card.offsetWidth}px`; }
-  }
-  // the first top from y0 down at which a card of w x h at x0 clears every panel that's up, or all but the players'
-  // feed (a few short lines that come and go) (this.edge: the leftmost of the panels it had to clear: the feed's lines
-  // are as wide as their words)
-  fit(x0, w, y0, h, overFeed) {
-    let top = y0; this.edge = x0;
-    for (let pass = 0; pass < 2; pass++) {
-      for (const id of KEEP_CLEAR) {
-        const e = document.getElementById(id); if (!e || !(e.classList.contains('on') || (id === 'soc-feed' && e.childElementCount && !overFeed))) continue;
-        const b = e.getBoundingClientRect();
-        if (b.height > 0 && b.left < x0 + w && b.right > x0 && b.top < top + h && b.bottom > top) { top = Math.round(b.bottom + 8); if (id !== 'soc-feed') this.edge = Math.min(this.edge, b.left); }
-      }
-    }
-    return top;
-  }
   update(dt) {
     if (!this.vis) return;
-    const g = this.g, H = this.S.H, el = this.el;
+    const g = this.g, el = this.el;
     // out of play (a menu, a card): out of sight too
     const on = g.state === 'play';
     if (on !== el.classList.contains('on')) el.classList.toggle('on', on);
-    if ((this.layT -= dt) <= 0) { this.layT = 0.5; this.place(); }
-    // the suit's hint line or controls card is up where a phone's meter is: step aside for it
-    const ui = H && H.ui;
-    const aside = !!(this.phone && ui && (ui.hintT > 0 || ui.cardT > 0));
-    if (aside !== this.aside) { this.aside = aside; el.classList.toggle('aside', aside); }
+    if (g.hud.layout.waiting(el)) return;   // (no room for it right now: what it says keeps)
     if (this.noteT > 0 && (this.noteT -= dt) <= 0) this.note('', 0);
     if (this.cntT < CNT && this.mode === 'won') {   // the bank's count-up
       this.cntT = Math.min(CNT, this.cntT + dt); const u = this.cntT / CNT, e = 1 - (1 - u) * (1 - u) * (1 - u);

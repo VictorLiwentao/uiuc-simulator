@@ -1620,23 +1620,7 @@ export function build(ik0, ctx) {
     ik.solidCircle(x, z, 1.65, Y2, Y2 + 0.95);
   }
   backG.dispose();
-  // The cloths are one mesh with their own material. The post pass's screen-space AO (postfx.js: 1.4 m radius, no depth
-  // range check) turned the lower half of every cloth black: the ring of chairs and the floor sit well inside its
-  // radius. That pass weights the AO and its tone map by the scene alpha (alpha 0 marks the sky), so the cloth writes
-  // alpha 0.3, which keeps a soft contact shade, and applies the same ACES curve itself so it still matches the room.
-  // (Low quality has no post pass; the canvas has no alpha, so there it renders as ordinary ACES-mapped cloth.)
-  const clothM = new THREE.MeshStandardMaterial({ color: '#fbf9f4', roughness: 0.92, toneMapped: false, opacity: 0.3,
-    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.ZeroFactor });
-  clothM.onBeforeCompile = (sh) => {
-    sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>
-    {
-      const mat3 I = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
-      const mat3 O = mat3(vec3(1.60475, -0.10208, -0.00327), vec3(-0.53108, 1.10813, -0.07276), vec3(-0.07367, -0.00605, 1.07602));
-      vec3 v = I * (gl_FragColor.rgb * (0.95 / 0.6));
-      v = (v * (v + 0.0245786) - 0.000090537) / (v * (0.983729 * v + 0.4329510) + 0.238081);
-      gl_FragColor.rgb = clamp(O * v, 0.0, 1.0);
-    }`);
-  };
+  const clothM = new THREE.MeshStandardMaterial({ color: '#fbf9f4', roughness: 0.92 });
   const cloth = new THREE.Mesh(mergeGeometries(clothGs), clothM);
   for (const g of clothGs) g.dispose();
   cloth.name = 'interior:cloth'; cloth.castShadow = true; cloth.receiveShadow = true; cloth.position.x = DX; ik.root.add(cloth);   // (drawn in frame O)

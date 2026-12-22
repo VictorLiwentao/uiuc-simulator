@@ -119,7 +119,11 @@ const CSS = `
 .fun-card .vs i { font-style: normal; display: inline-block; width: .7em; height: .7em; border-radius: 50%; margin-right: 7px; vertical-align: 0; box-shadow: 0 0 8px currentColor; }
 #fun-race .b { margin-top: 8px; display: inline-flex; gap: 8px; pointer-events: auto; }
 #fun-race .b button { font-family: var(--ui); font-weight: 800; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; padding: 7px 13px; border-radius: 999px; border: 1px solid rgba(244,234,216,.3); background: rgba(12,22,40,.62); color: #f4ead8; min-height: 34px; }
-@media (max-width: 700px) { #fun-race { top: calc(206px + var(--sat)); } #fun-race .t { font-size: calc(30px * var(--s)); } }
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {   /* (its place on a phone: hudlayout.js) */
+  #fun-race { width: max-content; } #fun-race::before { content: ''; position: absolute; inset: -16px -34px -10px; z-index: -1; background: radial-gradient(closest-side, rgba(8,14,28,.58), rgba(8,14,28,.42) 55%, rgba(8,14,28,0)); } #fun-race .t { font-size: calc(30px * var(--s)); line-height: 1.1; } #fun-race .m { font-size: calc(11.5px * var(--s)); letter-spacing: .04em; text-wrap: balance; }
+}
+/* with little room: no medal times (the pad and the finish card have them), but always the friend's time to beat */
+#fun-race.slim .m { font-size: 0; } #fun-race.slim .m .bt { font-size: calc(12px * var(--s)); } #fun-race.slim .b { margin-top: 5px; }
 `;
 
 export class Races {
@@ -146,7 +150,7 @@ export class Races {
     this.tagCv = document.createElement('canvas'); this.tagCv.width = 384; this.tagCv.height = 112;
     const tt = new THREE.CanvasTexture(this.tagCv); tt.colorSpace = THREE.SRGBColorSpace;
     this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tt, transparent: true, depthWrite: false, depthTest: false, toneMapped: false, fog: false, sizeAttenuation: false }));
-    this.tag.position.y = 2.35; this.tag.renderOrder = 7; this.other.add(this.tag);
+    this.tag.position.y = 2.05; this.tag.center.set(0.5, 0); this.tag.renderOrder = 7; this.other.add(this.tag);
     // start pads with a cyan beacon and a floating name
     this.pads = COURSES.map(c => this.buildPad(c));
     for (const c of COURSES) this.orient(c);
@@ -275,7 +279,7 @@ export class Races {
     this.$('.m').innerHTML = (beat ? `<span class="bt">Beat ${fmtTime(beat)}</span> · ` : '') + (R.best ? `Best ${fmtTime(R.best)}${beat ? '' : ` · Gold ${fmtTime(c.medals[0])}`}` : beat ? `Gold ${fmtTime(c.medals[0])}` : `Gold ${fmtTime(c.medals[0])} · Silver ${fmtTime(c.medals[1])} · Bronze ${fmtTime(c.medals[2])}`);
     this.$('.r').textContent = `${c.rings.length} rings`;
     const go = mode === 'suit' ? 'to leap off the pad' : 'for a rocket start';
-    fun.ui.showSplash(mode === 'board' ? 'Ring race' : MODES[mode].kick, c.name, (beat ? `Beat your friend's ${fmtTime(beat)}. ` : '') + (isTouch ? `Push the stick to the rim right at GO ${go}` : `Hold Shift right at GO ${go}`));
+    fun.ui.showSplash(mode === 'board' ? 'Ring race' : MODES[mode].kick, c.name, (beat ? `Beat your friend's ${fmtTime(beat)}. ` : '') + (isTouch ? `Push the stick to the rim right at GO ${go}` : `Hold Shift right at GO ${go}`), '', true);
     fun.track();
     bus.emit('race', { id: c.id, phase: 'start' });
     this.ahead(run);
@@ -353,15 +357,15 @@ export class Races {
     if (r.ghost) this.play(this.ghost, r.ghost, r.t);
     if (r.other && this.play(this.other, r.other.rec, r.t)) {
       // its tag: the same size on any screen (a phone held upright sees a taller field of view); it steps back when
-      // the ghost is right on top of you, and all but vanishes while it sits behind the race HUD (never covers it)
+      // the ghost is right on top of you, and all but vanishes while it sits behind the race HUD or anything else on
+      // the screen (hudlayout.js)
       const cam = g.camera, T = this.tag, h = TAG_PX * 2 * Math.tan(cam.fov * Math.PI / 360) / ((cam.zoom || 1) * innerHeight);
       T.scale.set(h * this.tagCv.width / this.tagCv.height, h, 1);
       let a = Math.max(0.2, Math.min(1, (this.other.position.distanceTo(P.pos) - 2) / 6));
-      if ((r.boxT = (r.boxT || 0) - dt) <= 0) { r.boxT = 0.5; r.box = this.hud.getBoundingClientRect(); }   // (cached: no layout every frame)
-      const v = T.getWorldPosition(this.tmp).project(cam), B = r.box;
-      if (B && v.z < 1) {
-        const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight, hw = TAG_PX * 1.75, hh = TAG_PX / 2;
-        if (x + hw > B.left && x - hw < B.right && y + hh > B.top && y - hh < B.bottom + 6) a = Math.min(a, 0.12);
+      const v = T.getWorldPosition(this.tmp); if (g.terrain) v.y += g.terrain.warp(v.x, v.z); v.project(cam);
+      if (v.z < 1) {
+        const x = (v.x + 1) / 2 * innerWidth, y = (1 - v.y) / 2 * innerHeight, hw = TAG_PX * 1.75;
+        if (!g.hud.layout.free(x - hw, y - TAG_PX, x + hw, y)) a = Math.min(a, 0.12);
       }
       T.material.opacity = a;
     }

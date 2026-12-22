@@ -84,10 +84,12 @@ export class FX {
     if (s) { S.instanceMatrix.needsUpdate = true; S.instanceColor.needsUpdate = true; }
     if (gl) { G.instanceMatrix.needsUpdate = true; G.instanceColor.needsUpdate = true; }
   }
-  // a floating quest marker; sizeAttenuation off keeps it readable from across the quad
-  marker(kind = '!') {
+  // a floating quest marker; sizeAttenuation off keeps it readable from across the quad: the further away, the bigger it
+  // is in the world. So it stands on its spot (the badge's lower edge, not its middle): put it just over a head or a
+  // thing, and it is whole from any distance and from the air, and still hidden by what stands in front of it
+  marker(kind = '!', size = 0.055) {
     const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex[kind], transparent: true, depthWrite: false, toneMapped: false, fog: false, sizeAttenuation: false }));
-    m.scale.set(0.055, 0.055, 1); m.renderOrder = 7; m.name = 'fun-marker';
+    m.scale.set(size, size, 1); m.center.set(0.5, 0.06); m.renderOrder = 7; m.name = 'fun-marker';
     m.setKind = (k) => { if (m.kind !== k) { m.kind = k; m.material.map = this.tex[k]; m.material.needsUpdate = true; } };
     m.kind = kind;
     return m;

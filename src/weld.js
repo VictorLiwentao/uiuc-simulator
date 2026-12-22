@@ -88,14 +88,15 @@ function weldWorker() {
     } catch (err) { self.postMessage({ id, error: String(err) }); }
   };
 }
+const QUIET = 15000;   // ms without one answer before the workers are given up (a phone's largest job takes about one second)
 export class WeldPool {
   // n: workers (0: weld on this thread). cap: bytes of copies in flight before submit() waits.
   constructor(n, cap = 48e6) {
-    this.workers = []; this.jobs = new Map(); this.id = 0; this.bytes = 0; this.cap = cap; this.waiters = [];
+    this.workers = []; this.jobs = new Map(); this.id = 0; this.bytes = 0; this.cap = cap; this.waiters = []; this.heard = 0;
     this.sent = new Set(); this.stats = { meshes: 0, verts: 0, saved: 0, local: 0 };
     if (n > 0 && typeof Worker !== 'undefined' && typeof Blob !== 'undefined') try {
       const url = URL.createObjectURL(new Blob([`${weldIndex}\n${weldCopy}\n(${weldWorker})();`], { type: 'text/javascript' }));
-      for (let i = 0; i < n; i++) { const w = new Worker(url); w.busy = 0; w.onmessage = (e) => this.done(w, e.data); w.onerror = () => { w.dead = true; }; this.workers.push(w); }
+      for (let i = 0; i < n; i++) { const w = new Worker(url); w.busy = 0; w.onmessage = (e) => this.done(w, e.data); w.onerror = w.onmessageerror = (e) => this.drop(w, (e && e.message) || 'it did not start'); this.workers.push(w); }
       URL.revokeObjectURL(url);
     } catch (e) { this.workers = []; }
   }
@@ -110,27 +111,39 @@ export class WeldPool {
     const bytes = attrs.reduce((s, a) => s + a.array.byteLength, 0);
     if (this.bytes > 0 && this.bytes + bytes > this.cap) {
       const t0 = performance.now(); this.stats.waits = (this.stats.waits || 0) + 1;
-      while (this.bytes > 0 && this.bytes + bytes > this.cap) await new Promise(r => this.waiters.push(r));
+      while (this.bytes > 0 && this.bytes + bytes > this.cap) await this.answer();
       this.stats.waitMs = (this.stats.waitMs || 0) + Math.round(performance.now() - t0);
     }
     const w = live.reduce((a, b) => (b.busy < a.busy ? b : a)), id = ++this.id;
+    if (!this.jobs.size) this.heard = performance.now();
     this.bytes += bytes; w.busy += bytes;
     this.jobs.set(id, { g, names, n, bytes, w });
-    w.postMessage({ id, attrs, n }, attrs.map(a => a.array.buffer));
+    if (w.dead) this.done(w, { id, error: 'given up while this waited' });
+    else w.postMessage({ id, attrs, n }, attrs.map(a => a.array.buffer));
   }
   done(w, d) {
     const j = this.jobs.get(d.id); if (!j) return; this.jobs.delete(d.id);
-    this.bytes -= j.bytes; w.busy -= j.bytes;
+    this.bytes -= j.bytes; w.busy -= j.bytes; this.heard = performance.now();
     try {
       if (d.error) { console.warn('weld worker failed; welding here', d.error); const s = weldGeometry(j.g); if (s) { this.stats.saved += s; this.stats.meshes++; } }
       else if (!d.skip && !j.g.index) { install(j.g, j.names, d.out, d.index, d.count); this.stats.saved += j.n - d.count; this.stats.meshes++; }
     } catch (e) { console.error('weld install failed', e); }
     for (const r of this.waiters.splice(0)) r();
-    if (!this.jobs.size && this.idle) { const f = this.idle; this.idle = null; f(); }
+  }
+  // A worker that cannot be used (some browsers refuse one made from a blob, and say so only once it has work): what it
+  // was given is welded here instead. The title waits for every job (drain()), so none may be left without an answer.
+  drop(w, error) { w.dead = true; for (const [id, j] of [...this.jobs]) if (j.w === w) this.done(w, { id, error }); }
+  // the next answer; the workers are given up when none has come for QUIET ms
+  async answer() {
+    const from = performance.now(); let t;
+    await Promise.race([new Promise(r => this.waiters.push(r)), new Promise(r => { t = setTimeout(r, QUIET / 3); })]); clearTimeout(t);
+    const now = performance.now();
+    if (now - from > QUIET / 2) this.heard = now;   // (the page itself was held up, or out of sight: that says nothing about them)
+    if (this.jobs.size && now - this.heard >= QUIET) for (const w of this.workers) this.drop(w, 'no answer');
   }
   // every queued geometry welded and in place (the workers keep running: more landmarks are built during play)
   async drain() {
-    while (this.jobs.size) await new Promise(r => { const prev = this.idle; this.idle = () => { if (prev) prev(); r(); }; });
+    while (this.jobs.size) await this.answer();
     return this.stats;
   }
   // every queued geometry welded and in place; then the workers stop

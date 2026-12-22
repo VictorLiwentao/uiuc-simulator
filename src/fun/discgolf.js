@@ -130,7 +130,7 @@ export class DiscGolf {
     this.disc = { state: 'rest', x: h.tee[0], y: 0.03, z: h.tee[1] };
     P.pos.set(h.tee[0], 0, h.tee[1]); P.facing = h.yaw; g.rig.yaw = h.yaw; g.rig.pitch = 0.18;
     g.activities.frisbee.state = 'golf'; // keep F for the disc while playing
-    fun.ui.showSplash(`Hole ${i + 1} · par ${h.par}`, h.name, `${Math.round(h.len)} m · ${isTouch ? 'hold Throw to wind up, let go to throw' : 'hold F to wind up, A / D to bend, let go to throw'}`);
+    fun.ui.showSplash(`Hole ${i + 1} · par ${h.par}`, h.name, `${Math.round(h.len)} m · ${isTouch ? 'hold Throw to wind up, let go to throw' : 'hold F to wind up, A / D to bend, let go to throw'}`, '', true);
     fun.track();
   }
   end(quiet) {

@@ -717,12 +717,11 @@ export class Chatter {
     this.clock = 0; this.lastLine = 0; this.layerOn = false;
     this.v = new THREE.Vector3(); this.lay = [];
     this.W = innerWidth; this.H = innerHeight;
-    addEventListener('resize', () => { this.W = innerWidth; this.H = innerHeight; this.avoidT = 0; });
-    this.avoid = []; this.avoidT = 0; this.wantAvoid = true; this.rafPending = false;
+    addEventListener('resize', () => { this.W = innerWidth; this.H = innerHeight; });
+    this.rafPending = false;
     this.readPhase = () => {
       this.rafPending = false;
       for (const b of this.pool) if (b.on && b.meas) b.measure();
-      if (this.wantAvoid) { this.wantAvoid = false; this.readAvoid(); }
     };
     this.spoke = new WeakSet(); // cyclists who already called out
   }
@@ -742,9 +741,8 @@ export class Chatter {
     this.clock += dt;
     const cam = g.camera; cam.updateMatrixWorld(); // this frame's camera, not last frame's
 
-    // DOM reads (new bubbles' sizes; twice a second the HUD panels to keep clear of) happen in a rAF callback queued
-    // now, which runs at the start of the next frame before the game loop: layout is clean then, so reads cost nothing.
-    if ((this.avoidT -= dt) <= 0) { this.avoidT = 0.5; this.wantAvoid = true; }
+    // DOM reads (new bubbles' sizes) happen in a rAF callback queued below, which runs at the start of the next frame
+    // before the game loop: layout is clean then, so reads cost nothing.
 
     // scheduled replies in an exchange
     for (let i = this.queue.length - 1; i >= 0; i--) {
@@ -766,8 +764,11 @@ export class Chatter {
     for (const b of this.pool) if (b.on) { if (b.meas) meas = true; else { const l = this.layout(b, dt); if (l) lay.push(l); } }
     if (lay.length === 2) this.separate(lay[0], lay[1], dt);
     else for (const l of lay) l.b.give += (1 - l.b.give) * Math.min(1, dt * 10);
-    for (const l of lay) l.b.place(l.left, l.top, l.sc, l.op * l.b.give, clamp((l.sx - l.left) / l.sc, 13, l.b.w - 13));
-    if (!this.rafPending && (meas || this.wantAvoid)) { this.rafPending = true; requestAnimationFrame(this.readPhase); }
+    for (const l of lay) {
+      l.b.place(l.left, l.top, l.sc, l.op * l.b.give, clamp((l.sx - l.left) / l.sc, 13, l.b.w - 13));
+      if (l.b._op > 0.05) g.hud.layout.claim(l.left, l.top, l.left + l.bw, l.top + l.bh);   // (pins step round it)
+    }
+    if (!this.rafPending && meas) { this.rafPending = true; requestAnimationFrame(this.readPhase); }
   }
 
   // Two bubbles side by side: slide them apart (each tail still on its own bubble); if their speakers are too close
@@ -784,20 +785,6 @@ export class Chatter {
     const old = p.b.t > q.b.t ? p.b : q.b, young = old === p.b ? q.b : p.b;
     old.give += ((clash ? 0 : 1) - old.give) * Math.min(1, dt * 10);
     young.give += (1 - young.give) * Math.min(1, dt * 10);
-  }
-
-  readAvoid() {
-    const out = this.avoid; out.length = 0;
-    const hud = this.g.hud && this.g.hud.root; if (!hud) return;
-    const add = (el) => { if (!el) return; const r = el.getBoundingClientRect(); if (r.width > 0 && r.height > 0) out.push(r); };
-    add(hud.querySelector('#mini'));
-    const bn = hud.querySelector('#banner'); if (bn && +bn.style.opacity > 0) add(bn.querySelector('.bt'));
-    add(hud.querySelector('#menubtn'));
-    const p = hud.querySelector('#prompt.on'); if (p) add(p);
-    const s = hud.querySelector('#status'); if (s && s.textContent) add(s);
-    hud.querySelectorAll('#compass, #toasts .toast, #journal').forEach(add);
-    add(document.getElementById('chimes'));
-    const tb = document.getElementById('tbtns'); if (tb && tb.offsetParent !== null) add(tb);
   }
 
   inRange(a, r) {
@@ -975,12 +962,13 @@ export class Chatter {
     const tipY = sy - (1 - ease) * 6;
     const top = tipY - bh, bottom = tipY;
 
-    // keep out of the HUD: slide sideways off a panel; if the head itself is under one, fade out
+    // keep clear of the HUD and of your character (hudlayout.js): slide sideways off a panel; if the head itself is
+    // under one, fade out
     let lo = 8, hi = W - 8, hudT = 1;
-    for (const r of this.avoid) {
-      if (bottom < r.top - 4 || top > r.bottom + 4) continue;
-      if (sx < r.left - 6) hi = Math.min(hi, r.left - 6);
-      else if (sx > r.right + 6) lo = Math.max(lo, r.right + 6);
+    for (const r of this.g.hud.layout.taken()) {
+      if (bottom < r.y0 - 4 || top > r.y1 + 4) continue;
+      if (sx < r.x0 - 6) hi = Math.min(hi, r.x0 - 6);
+      else if (sx > r.x1 + 6) lo = Math.max(lo, r.x1 + 6);
       else hudT = 0;
     }
     if (hi - lo < bw) hudT = 0;

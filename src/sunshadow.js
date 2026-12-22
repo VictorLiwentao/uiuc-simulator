@@ -28,6 +28,8 @@ export const FAR_SUN = {
 const MARGIN = 90;          // the map covers this much more than the reach, so it lasts while the player moves on
 const TALL = 95;            // the tallest things that throw shadows (metres)
 const MIN_R = 2.5;          // nothing smaller than this (bounding radius) goes into the far map
+const CUT = 150;            // the player or the camera moved this far in one frame: somewhere else, not on the way there
+const FAINT = [0.35, 0.8];  // sun this weak (dusk, a closed sky) throws no far shadows worth drawing; full strength from the second on
 // redrawn when the sun has moved so far that the shadow of a 20 m wall grew by 1.5 m (0.06 to 0.3 degrees): long shadows
 // at sunset run on fast
 const sunStep = (s) => Math.cos(Math.min(5.2e-3, Math.max(1.05e-3, 0.075 * s * s)));
@@ -37,7 +39,7 @@ TU.uSunMap = { value: null };                      // the near map of the scene 
 TU.uFarMap = { value: null };
 TU.uFarXf = { value: new THREE.Matrix4() };        // near map coordinates -> far map coordinates
 TU.uFarP = { value: new THREE.Vector4(0, 1024, 0, 500) };   // strength (0: no far map), size, depth bias, reach
-TU.uFarC = { value: new THREE.Vector2() };         // the player (x, z): the reach is measured from here
+TU.uFarC = { value: new THREE.Vector4(0, 0, 100, 0.1) };   // the player (x, z): the reach is measured from here; how far out the near map counts; metres off a one-sided surface it is asked
 
 const C = THREE.ShaderChunk;
 C.shadowmap_pars_fragment += /* glsl */`
@@ -53,10 +55,12 @@ C.shadowmap_pars_fragment += /* glsl */`
     }
   #else
     #define SUN_MAP highp sampler2DShadow
-    float sunRead( SUN_MAP m, vec3 c ) { return texture( m, c ); }
+    // (at level 0, the only one: asked with texture(), Direct3D wants the slope of c, which it does not have inside a branch,
+    // so it read both maps for every pixel)
+    float sunRead( SUN_MAP m, vec3 c ) { return textureLod( m, c, 0.0 ); }
   #endif
   uniform SUN_MAP uSunMap; uniform SUN_MAP uFarMap;
-  uniform mat4 uFarXf; uniform vec4 uFarP; uniform vec2 uFarC;
+  uniform mat4 uFarXf; uniform vec4 uFarP, uFarC;
   // 3 x 3 box filter from four blended reads: each sits between two texels, where the card's own blend gives their weights
   float shadowBox( SUN_MAP m, float size, vec3 c ) {
     vec2 p = c.xy * size + 0.5, f = fract( p ), i = p - f, w0 = 2.0 - f, w1 = 1.0 + f;
@@ -67,10 +71,13 @@ C.shadowmap_pars_fragment += /* glsl */`
   float farShadow( vec3 c ) {
     float k = 1.0;
     #ifdef USE_FOG
-      k = 1.0 - smoothstep( 0.8, 1.0, distance( vFogWorld.xz, uFarC ) / uFarP.w );
+      k = 1.0 - smoothstep( 0.8, 1.0, distance( vFogWorld.xz, uFarC.xy ) / uFarP.w );
       if ( k <= 0.0 ) return 1.0;
     #endif
     vec3 q = ( uFarXf * vec4( c, 1.0 ) ).xyz; q.z -= uFarP.z;
+    #ifdef TREE_FAR
+      q.z -= uFarP.z * 6.0;   // (a crown out there must not lie in its own shade: buildings only)
+    #endif
     vec2 e = min( q.xy, 1.0 - q.xy );
     if ( min( e.x, e.y ) < 0.002 || q.z > 1.0 ) return 1.0;
     #ifdef SHADOW_ONE_TAP
@@ -91,7 +98,14 @@ C.shadowmap_pars_fragment += /* glsl */`
         s = shadowBox( uSunMap, size.x, vec3( p.xy, p.z + bias ) );
       #endif
     }
-    if ( m > 0.86 && uFarP.x > 0.0 ) s = mix( s, farShadow( p ), smoothstep( 0.86, 0.97, m ) );
+    if ( uFarP.x > 0.0 ) {   // over to the far map at the near one's edges, and where the trees drawn into it end
+      m = smoothstep( 0.86, 0.97, m );
+      #ifdef USE_FOG
+        m = max( m, smoothstep( uFarC.z - 12.0, uFarC.z, distance( vFogWorld.xz, uFarC.xy ) ) );
+      #endif
+      if ( m > 0.0 ) s = mix( s, farShadow( p ), m );
+    }
+    s = max( 0.0, s * 1.43 - 0.43 );   // (a slit a texel wide is no more than the map's own grain, in the corners of walls: it lets no sun through)
     return mix( 1.0, s, intensity );
   }
 #endif
@@ -100,6 +114,24 @@ C.shadowmap_pars_fragment += /* glsl */`
   const stock = 'getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] )';
   if (!C.lights_fragment_begin.includes(stock)) throw new Error('sunshadow: three.js changed how it reads the sun\'s shadow');
   C.lights_fragment_begin = C.lights_fragment_begin.replace(stock, 'sunShadow( directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, vDirectionalShadowCoord[ i ] )');
+}
+// How far off a surface (metres, along its normal) the map is asked. Things drawn into it with both sides, the leaves
+// above all, need the light's full half a metre or they shade themselves. A one-sided surface is in the map by its far
+// side only and never meets itself there, so about a texel will do (uFarC.w): with half a metre a shadow only began half
+// a metre up, so feet, kerbs and posts threw none where they stood, and a shaded wall had a bright line of sun in its corners.
+// (SUN_CLOSE: a two-sided material that is not in the map, like the grass)
+{
+  const stock = 'shadowWorldNormal * directionalLightShadows[ i ].shadowNormalBias';
+  if (!C.shadowmap_vertex.includes(stock)) throw new Error('sunshadow: three.js changed how it offsets the shadow lookup');
+  C.shadowmap_vertex = C.shadowmap_vertex.replace(stock, 'shadowWorldNormal * SUN_OFF( directionalLightShadows[ i ].shadowNormalBias )');
+  C.shadowmap_pars_vertex += `
+uniform vec4 uFarC;
+#if defined( DOUBLE_SIDED ) && ! defined( SUN_CLOSE )
+  #define SUN_OFF( b ) ( b )
+#else
+  #define SUN_OFF( b ) ( uFarC.w )
+#endif
+`;
 }
 
 // a shadow map as a depth texture for comparing samplers (16 bits a texel: 1.4 cm over the near camera's 900 m). three.js
@@ -132,6 +164,7 @@ function comparesRight(renderer) {
 // graphics ladder does to change the size, and the next draw makes a new one.)
 export function installSunShadows(renderer) {
   const sm = renderer.shadowMap, draw = sm.render, max = renderer.capabilities.maxTextureSize;
+  if (!sm.enabled) return;   // (quality.js)
   byHand = params.has('plainshadows') || !comparesRight(renderer);
   if (byHand) C.shadowmap_pars_fragment = '#define SUN_PLAIN\n' + C.shadowmap_pars_fragment;
   // A comparing sampler needs a depth texture behind it whether it is read or not (else the card refuses the draw), and
@@ -154,27 +187,31 @@ export function installSunShadows(renderer) {
 
 // ---------------------------------------------------------------- the far map
 // Tree crowns: one flat patch each, facing the sun, in the shape the crown shows from there, with a few holes for the
-// light that comes through the leaves. (Trunks are thinner than a texel out here.)
+// light that comes through the leaves, and one for its trunk, a texel wide at least: without it the shade under a tree lay
+// on the lawn as a loose round patch.
 const CROWN_VS = /* glsl */`
 ${GLSL_TERRAIN}
 attribute vec4 aTree; attribute float aKind;   // x, base height, z, tree height; variant + width / 4
 uniform vec4 uShape[7]; uniform vec3 uX, uY, uDir;
-varying vec2 vQ; varying float vCone, vSeed;
+varying vec2 vQ; varying float vCone, vSeed; uniform float uTrunk;
 void main() {
   vec4 f = uShape[int(aKind)]; float w = f.y * aTree.w * fract(aKind) * 4.0, h = f.z * aTree.w;
-  vec3 c = vec3(aTree.x, aTree.y + f.x * aTree.w + terrainWarp(aTree.xz), aTree.z);
+  vec3 b = vec3(aTree.x, aTree.y + terrainWarp(aTree.xz), aTree.z), c = b + vec3(0.0, f.x * aTree.w, 0.0);
   float up = length(vec2(w * uDir.y, h * uY.y));
   vQ = position.xy; vCone = f.w > 0.5 && f.w < 1.5 ? 1.0 : 0.0; vSeed = fract(aTree.x * 0.37 + aTree.z * 0.71) * 60.0;
-  gl_Position = projectionMatrix * viewMatrix * vec4(c + uX * (position.x * w) + uY * (position.y * up), 1.0);
+  vec3 p = c + uX * (position.x * w) + uY * (position.y * up);
+  if (position.z > 0.5) { p = mix(b, c, position.y * 0.5 + 0.5) + uX * position.x * max(uTrunk, 0.02 * aTree.w); vQ = vec2(9.0); }
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }`;
 const CROWN_FS = /* glsl */`
 varying vec2 vQ; varying float vCone, vSeed;
 float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
+  gl_FragColor = vec4(1.0);
+  if (vQ.x > 5.0) return;      // the trunk
   float r = vCone > 0.5 ? abs(vQ.x) * 2.0 + vQ.y * 0.5 + 0.5 : dot(vQ, vQ);
   if (r + 0.45 * h2(floor(vQ * 6.0) + vSeed) > 1.12) discard;     // a ragged edge
   if (h2(floor(vQ * 9.0) + vSeed + 17.0) < 0.07) discard;         // light through the leaves
-  gl_FragColor = vec4(1.0);
 }`;
 
 export class FarSun {
@@ -186,23 +223,34 @@ export class FarSun {
     const mk = () => ({ rt: renderer.litMap(this.size), dir: new THREE.Vector3(), x: 1e9, z: 1e9, ref: 0, m: new THREE.Matrix4(), bias: 0, valid: false, built: -1 });
     this.front = mk(); this.back = mk();
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.cam.matrixAutoUpdate = false; this.cam.matrixWorldAutoUpdate = false;
-    // plain depth, the side away from the sun like the near map (so a lit wall never shades itself); thin things both sides
-    const mat = (side) => new THREE.MeshBasicMaterial({ side, colorWrite: false, fog: false, toneMapped: false });
-    this.mats = [mat(THREE.BackSide), mat(THREE.DoubleSide)];
+    // Plain depth, the side away from the sun like the near map (so a lit wall never shades itself); thin things both
+    // sides. A material for each kind of mesh (plain, instanced, instanced with colours) of either sort, as three.js
+    // works out a material's whole program again each time the kind changes (shadowkinds.js); kindOf() is its number here.
+    this.mats = [0, 1, 2, 3, 4, 5].map((k) => new THREE.MeshBasicMaterial({ side: k < 3 ? THREE.BackSide : THREE.DoubleSide, colorWrite: false, fog: false, toneMapped: false }));
     this.fake = new THREE.Scene(); this.fake.matrixAutoUpdate = false; this.fake.matrixWorldAutoUpdate = false;
-    this.job = null; this.wait = 0; this.t = 0;
+    this.job = null; this.t = 0; this.first = true; this.list = []; this.listN = -1; this.high = 0;
     this.crowns = this.makeCrowns(shape);
     this.stats = { maps: 0, slices: 0, meshes: 0, tris: 0 };
     renderer.farSun = this;
-    this._v = new THREE.Vector3(); this._inv = new THREE.Matrix4(); this._lift = new THREE.Matrix4(); this._focus = new THREE.Vector2();
+    this._v = new THREE.Vector3(); this._inv = new THREE.Matrix4(); this._lift = new THREE.Matrix4(); this._focus = new THREE.Vector2(1e9, 1e9); this._dir = new THREE.Vector3();
     TU.uFarP.value.set(0, this.size, 0, this.reach);
+    this.prime();
+  }
+  // their programs, made now, behind the loading screen: each draws a triangle of no size
+  prime() {
+    const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)), kids = this.fake.children, prev = this.r.getRenderTarget();
+    const kinds = [new THREE.Mesh(g), new THREE.InstancedMesh(g, undefined, 1), new THREE.InstancedMesh(g, undefined, 1)]; kinds[2].setColorAt(0, new THREE.Color());
+    for (const o of kinds) o.frustumCulled = false;
+    this.r.setRenderTarget(this.back.rt);
+    try { for (let k = 0; k < 6; k++) { kids.length = 0; kids.push(kinds[k % 3]); this.fake.overrideMaterial = this.mats[k]; this.r.render(this.fake, this.cam); } }
+    finally { kids.length = 0; this.fake.overrideMaterial = null; this.r.setRenderTarget(prev); g.dispose(); kinds[1].dispose(); kinds[2].dispose(); }
   }
   makeCrowns(shape) {
     const T = this.trees, max = T.x.length + 8192, g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0, -1, -1, 1, 1, -1, 1, 1, 1, 1, -1, 1, 1]), 3)); g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
     g.setAttribute('aTree', new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4)); g.setAttribute('aKind', new THREE.InstancedBufferAttribute(new Float32Array(max), 1));
     g.instanceCount = 0;
-    this.uCrown = { uShape: { value: shape.map(s => new THREE.Vector4(...s)) }, uX: { value: new THREE.Vector3() }, uY: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3() } };
+    this.uCrown = { uShape: { value: shape.map(s => new THREE.Vector4(...s)) }, uX: { value: new THREE.Vector3() }, uY: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3() }, uTrunk: { value: 0.45 * 2 * (this.reach + MARGIN) / this.size } };
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: CROWN_VS, fragmentShader: CROWN_FS, uniforms: this.uCrown, side: THREE.DoubleSide, colorWrite: false }));
     m.frustumCulled = false; m.matrixAutoUpdate = false; m.name = 'far-crowns';
     this.crownN = 0; this.extraN = -1;
@@ -220,19 +268,37 @@ export class FarSun {
   // how many landmarks stand (a cheap sign that the campus changed)
   count() { let n = 0; for (const o of this.scene.children) if (o.visible && (o.name === 'standins' || o.name.startsWith('landmark:'))) n += o.name === 'standins' ? 1000 * o.children.length : 1; return n; }
 
-  // once a frame, before the scene is drawn
-  update(dt, focus) {
-    const env = this.env, sun = env.sun, F = this.front;
-    this._focus.set(focus.x, focus.z); this.t -= dt;
-    if (!this.on || sun.intensity <= 0.01) { F.valid = false; this.job = null; this.k = 0; return; }
-    this.k = F.valid ? Math.min(1, this.k + dt * 1.5) : 0;
-    if (!this.job) {
-      const dir = env.shadowDir, d = Math.hypot(focus.x - F.x, focus.z - F.z), c = dir.dot(F.dir);
-      let now = !F.valid || d > MARGIN * 1.5 || c < JUMP;              // (arrived somewhere else, or the clock was set)
-      if (!now && this.t <= 0) { this.t = 1.5; this.n = this.count(); }
-      if (now || d > MARGIN * 0.45 || c < sunStep(dir.y) || (this.n !== undefined && this.n !== F.built)) this.begin(focus, dir, now);
+  // How far the near map goes this frame (main.js, before it is placed). h: the camera's height over the ground. From up
+  // there texels twice as coarse look the same, and the shadows with every leaf in them reach on instead of turning soft
+  // 100 m out; but no further than the trees that have leaves. In steps, with some slack: each one moves the texel grid.
+  range(h) {
+    const N = this.near, far = this.trees.quality.treeNear - 22;
+    while (this.high < 4 && h > 12 + 8 * this.high) this.high++;
+    while (this.high > 0 && h < 6 + 8 * (this.high - 1)) this.high--;
+    this.env.shadowRange = Math.max(N, Math.min(N * (1 + 0.2 * this.high), far / 0.97));
+    TU.uFarC.value.z = far; TU.uFarC.value.w = 0.95 * 2 * this.env.shadowRange / this.env.sun.shadow.mapSize.x;
+  }
+  // Once a frame, before the scene is drawn. busy: the near map is drawn in this frame and not in the next, so the slice
+  // can wait for that one.
+  update(dt, focus, busy = false) {
+    const env = this.env, sun = env.sun, dir = env.shadowDir, F = this.front, P = this._focus;
+    const step = Math.hypot(focus.x - P.x, focus.z - P.y), cut = this.first || step > CUT || dir.dot(this._dir) < JUMP;
+    P.set(focus.x, focus.z); this._dir.copy(dir); this.t -= dt;
+    this.sunK = THREE.MathUtils.smoothstep(sun.intensity, FAINT[0], FAINT[1]);
+    if (!this.on || this.sunK <= 0) { F.valid = this.first = false; this.job = null; this.k = 0; return; }
+    // made for somewhere else, or for another time of day: it fades out, and a new one fades in
+    const off = (m) => Math.hypot(focus.x - m.x, focus.z - m.z) > MARGIN * 1.5 || dir.dot(m.dir) < JUMP;
+    const stale = !F.valid || off(F);
+    if (cut && stale) this.k = 0;
+    this.k = Math.min(1, Math.max(0, this.k + dt * (stale ? -3 : 1.5)));
+    if (this.job && off(this.back)) this.job = null;                    // (what is being drawn is no use any more either)
+    // In a fast flight (the title's, to a place just picked) every map would be out of date before it is done: the next
+    // one is made on arrival.
+    if (!this.job && (cut || step * 40 < MARGIN * 1.5)) {
+      if (!stale && this.t <= 0) { this.t = 1.5; this.n = this.count(); }
+      if (stale || Math.hypot(focus.x - F.x, focus.z - F.z) > MARGIN * 0.45 || dir.dot(F.dir) < sunStep(dir.y) || (this.n !== undefined && this.n !== F.built)) this.begin(focus, dir, cut && stale);
     }
-    if (this.job) this.slice();
+    if (this.job && (!busy || this.job.now)) this.slice();
   }
   begin(focus, dir, now) {
     const B = this.back, cam = this.cam, R = this.reach + MARGIN, s = dir.y, c = Math.sqrt(1 - s * s), N = this.size;
@@ -253,12 +319,16 @@ export class FarSun {
     // patches, thin roofs are in it with both sides)
     B.bias = 0.9 / (w1 - w0);
     this.plant();
-    this.job = { list: this.casters(u0, v0, 2 * R, vh, X, Y), i: 0, now, built: this.n = this.count(), first: true };
+    this.n = this.count();
+    if (this.n !== this.listN) { this.list = this.candidates(); this.listN = this.n; }
+    // now: the picture is a new one altogether (a trip, the clock set): all of it at once, or it would lack its shadows
+    this.job = { ...this.casters(u0, v0, 2 * R, vh, X, Y), k: 0, i: 0, now, built: this.n, first: true };
   }
-  casters(u0, v0, uw, vh, X, Y) {
-    const out = [[], []], v = this._v;
+  // every mesh of the campus that may go into the map: what it is, where, how big, and which material draws it. Made anew
+  // when a landmark is finished or a stand-in taken away; who is in view of the sun is picked from it for each map.
+  candidates() {
+    const out = [], v = this._v;
     const see = (o) => {
-      if (!o.visible) return;
       if (o.isMesh && o.castShadow && !o.isSkinnedMesh) {
         const m = Array.isArray(o.material) ? o.material[0] : o.material, g = o.geometry;
         let sp = o.isInstancedMesh ? o.boundingSphere : g.boundingSphere;
@@ -266,14 +336,23 @@ export class FarSun {
         const e = o.matrixWorld.elements, r = sp.radius * Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10]));
         if (r >= MIN_R && !m.transparent && !(m.alphaTest > 0) && this.sizeable(o)) {
           v.copy(sp.center).applyMatrix4(o.matrixWorld);
-          const a = v.dot(X) - u0, b = v.dot(Y) - v0;
-          if (a > -r && a < uw + r && b > -r && b < vh + r) out[m.side === THREE.DoubleSide ? 1 : 0].push(o);
+          out.push({ o, x: v.x, y: v.y, z: v.z, r, k: (m.side === THREE.DoubleSide ? 3 : 0) + (!o.isInstancedMesh ? 0 : o.instanceColor === null ? 1 : 2) });
         }
       }
       for (const k of o.children) see(k);
     };
-    for (const top of this.scene.children) if (top.name === 'buildings' || top.name === 'standins' || top.name.startsWith('landmark:')) see(top);
+    for (const top of this.scene.children) if (top.visible && (top.name === 'buildings' || top.name === 'standins' || top.name.startsWith('landmark:'))) see(top);   // (a landmark is hidden until it is finished)
     return out;
+  }
+  // those the map takes in, material by material (ends: where each one's end)
+  casters(u0, v0, uw, vh, X, Y) {
+    const by = this.mats.map(() => []);
+    const shown = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+    for (const c of this.list) {
+      const a = c.x * X.x + c.y * X.y + c.z * X.z - u0, b = c.x * Y.x + c.y * Y.y + c.z * Y.z - v0;
+      if (a > -c.r && a < uw + c.r && b > -c.r && b < vh + c.r && shown(c.o)) by[c.k].push(c.o);
+    }
+    let n = 0; return { list: by.flat(), ends: by.map((l) => n += l.length) };
   }
   // instanced meshes by the size of one piece: window trim, bricks and seats are nothing from here, columns and roofs are
   sizeable(o) {
@@ -291,44 +370,49 @@ export class FarSun {
   slice() {
     const J = this.job, B = this.back, r = this.r, fake = this.fake, kids = fake.children, ref = TU.uTerrainRef.value, prevRT = r.getRenderTarget(), auto = r.autoClear;
     TU.uTerrainRef.value = B.ref; r.autoClear = false; r.setRenderTarget(B.rt);
-    if (J.first) { r.clear(true, true, false); J.first = false; }
-    let left = this.tris, n = this.meshes;
-    do {
-      kids.length = 0;
-      let side = 0;
-      if (J.i < J.list[0].length + J.list[1].length) {
-        side = J.i < J.list[0].length ? 0 : 1;
-        const L = J.list[side], o0 = side ? J.list[0].length : 0;
-        while (J.i - o0 < L.length && n > 0 && left > 0) {
-          const o = L[J.i++ - o0], g = o.geometry, t = Math.min(g.index ? g.index.count : g.attributes.position.count, g.drawRange.count) / 3 * (o.isInstancedMesh ? o.count : 1);
-          kids.push(o); n--; left -= t; this.stats.tris += t;
-        }
-        fake.overrideMaterial = this.mats[side];
-      } else { kids.push(this.crowns); fake.overrideMaterial = null; J.done = true; }
-      this.stats.meshes += kids.length; this.stats.slices++;
-      this.drawKids();
-      if (J.now) { left = Infinity; n = Infinity; }
-    } while (!J.done && n > 0 && left > 0);
-    kids.length = 0; fake.overrideMaterial = null;
-    r.setRenderTarget(prevRT); r.autoClear = auto; TU.uTerrainRef.value = ref;
+    let ok = false;
+    try {
+      if (J.first) { r.clear(true, true, false); J.first = false; }
+      let left = J.now ? Infinity : this.tris, n = J.now ? Infinity : this.meshes;
+      do {
+        kids.length = 0;
+        while (J.k < J.ends.length && J.i >= J.ends[J.k]) J.k++;
+        if (J.k < J.ends.length) {
+          while (J.i < J.ends[J.k] && n > 0 && left > 0) {
+            const o = J.list[J.i++]; if (!o.parent) continue;            // (a stand-in taken away since)
+            const g = o.geometry, t = Math.min(g.index ? g.index.count : g.attributes.position.count, g.drawRange.count) / 3 * (o.isInstancedMesh ? o.count : 1);
+            kids.push(o); n--; left -= t; this.stats.tris += t;
+          }
+          fake.overrideMaterial = this.mats[J.k];
+        } else { kids.push(this.crowns); fake.overrideMaterial = null; J.done = true; }
+        this.stats.meshes += kids.length; this.stats.slices++;
+        this.drawKids();
+      } while (!J.done && n > 0 && left > 0);
+      ok = true;
+    } finally {   // (never leave the renderer drawing into the map; and a map that cannot be drawn is not tried again)
+      kids.length = 0; fake.overrideMaterial = null;
+      r.setRenderTarget(prevRT); r.autoClear = auto; TU.uTerrainRef.value = ref;
+      if (!ok) this.on = false;
+    }
     if (J.done) {
-      B.valid = true; B.built = J.built; this.stats.maps++; this.job = null;
+      B.valid = true; B.built = J.built; this.stats.maps++; this.job = null; this.first = false;
       this.back = this.front; this.front = B;
+      if (J.now) this.k = 1;
     }
   }
   // (a caster's own children are in the list themselves: hide them from the walk for this draw)
   drawKids() {
     const kids = this.fake.children, held = [];
     for (const o of kids) if (o.children.length) { held.push(o, o.children); o.children = []; }
-    this.r.render(this.fake, this.cam);
-    for (let i = 0; i < held.length; i += 2) held[i].children = held[i + 1];
+    try { this.r.render(this.fake, this.cam); } finally { for (let i = 0; i < held.length; i += 2) held[i].children = held[i + 1]; }
   }
   // for the scene about to be drawn: from the near map's coordinates to the far map's. The land is drawn relative to the
   // player's height, which has moved on since this map was made: the difference goes in between.
   bind(sun, scene) {
     const F = this.front, P = TU.uFarP.value;
+    TU.uMoonK.value = scene === this.scene ? 1 - Math.min(1, sun.intensity) : 0;   // (contact shading: env.js)
     if (scene !== this.scene || !F.valid || this.k <= 0) { P.x = 0; return; }
-    P.set(this.k, this.size, F.bias, this.reach); TU.uFarC.value.copy(this._focus);
+    P.set(this.k * this.sunK, this.size, F.bias, this.reach); TU.uFarC.value.x = this._focus.x; TU.uFarC.value.y = this._focus.y;
     TU.uFarMap.value = F.rt.depthTexture;
     TU.uFarXf.value.copy(F.m).multiply(this._lift.makeTranslation(0, TU.uTerrainK.value * (TU.uTerrainRef.value - F.ref), 0)).multiply(this._inv.copy(sun.shadow.matrix).invert());
   }

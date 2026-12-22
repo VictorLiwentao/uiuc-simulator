@@ -122,7 +122,7 @@ export class ChimeHero {
     const book = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.36), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, color: new THREE.Color(1.15, 1.1, 1.0) }));
     book.position.z = 0.012; desk.add(book);
     grp.traverse(o => { if (o.isMesh) o.castShadow = true; });
-    const note = this.fun.fx.marker('♪'); note.visible = false; note.position.set(x, 2.1, z); note.scale.set(0.045, 0.045, 1); g.scene.add(note); this.note = note;
+    const note = this.fun.fx.marker('♪', 0.045); note.visible = false; note.position.set(x, 1.6, z); g.scene.add(note); this.note = note;
     g.scene.add(grp); this.stand = grp;
     g.collision.addCircle(x, z, 0.25, 1.2, 6);
   }
@@ -220,7 +220,7 @@ export class ChimeHero {
   update(dt) {
     const g = this.g;
     this.patchPanel();
-    if (this.note) { const P = g.player.pos, d = Math.hypot(P.x - this.stand.position.x, P.z - this.stand.position.z); this.note.visible = d < 180 && !this.on; this.note.position.y = 2.0 + Math.abs(Math.sin(this.fun.t * 2.6)) * 0.15; this.note.material.opacity = Math.min(1, Math.max(0.3, (d - 1.5) / 2.5)); }
+    if (this.note) { const P = g.player.pos, d = Math.hypot(P.x - this.stand.position.x, P.z - this.stand.position.z); this.note.visible = d < 180 && !this.on; this.note.position.y = 1.6 + Math.abs(Math.sin(this.fun.t * 2.6)) * 0.15; this.note.material.opacity = Math.min(1, Math.max(0.3, (d - 1.5) / 2.5)); }
     if (!this.on) return;
     // the camera looks up at the belfry, swaying gently
     const [bx, by, bz] = this.bellPos, c = g.camera;

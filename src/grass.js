@@ -224,7 +224,7 @@ const centroid = (src) => inlineChunks(src).replace(/(^|[^\w])varying\s/gm, '$1c
 
 function grassMaterial(far, shared, own) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
-  m.defines = { SHADOW_ONE_TAP: '', [far ? 'GRASS_FAR' : 'GRASS_NEAR']: '' };
+  m.defines = { SHADOW_ONE_TAP: '', SUN_CLOSE: '', [far ? 'GRASS_FAR' : 'GRASS_NEAR']: '' };
   fogify(m, (shader) => {
     Object.assign(shader.uniforms, shared, own);
     // image-based light in the vertex stage needs the cube-UV defines three only gives the fragment stage

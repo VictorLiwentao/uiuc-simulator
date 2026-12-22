@@ -9,7 +9,7 @@ const CSS = `
 #compass .obj { margin-top: 4px; font-family: var(--ui); font-weight: 500; font-size: calc(16px * var(--s)); letter-spacing: 0.01em; text-shadow: 0 1px 8px rgba(0,0,0,0.85); color: #f4ead8; }
 #compass .obj b { color: #ffb27a; font-weight: 400; }
 #compass .obj .k { opacity: 0.7; font-size: calc(12.5px * var(--s)); margin-left: 8px; font-weight: 600; }
-@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) { #compass { left: auto; right: calc(10px + var(--sar)); transform: none; width: 52vw; top: calc(44px + var(--sat)); } #compass .obj { font-size: calc(13px * var(--s)); } }
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) { #compass { left: auto; right: calc(10px + var(--sar)); transform: none; width: 52vw; max-width: none; } #compass .obj { font-size: calc(13px * var(--s)); } }   /* (how far down: hudlayout.js) */
 `;
 
 export class Tracker {
@@ -20,6 +20,7 @@ export class Tracker {
     this.el.innerHTML = `<canvas width="920" height="80"></canvas>`;
     game.hud.root.appendChild(this.el);
     this.cv = this.el.querySelector('canvas'); this.ctx = this.cv.getContext('2d');
+    this.W = 920; this.sized = false; addEventListener('resize', () => { this.sized = false; });
     this.goalEl = game.hud.$('#goal');
     // first completion of a journal goal shows the big "Goal complete" splash instead of a corner toast
     const done = A.done.bind(A);
@@ -86,8 +87,16 @@ export class Tracker {
     }
     this.draw();
   }
+  // two canvas pixels to one on screen, whatever the strip's width (a phone's is less than half a laptop's: drawn at one
+  // size and squeezed, its names couldn't be read)
+  fit() {
+    const w = this.cv.clientWidth * 2; if (!w) return;
+    this.sized = true; if (w === this.W) return;
+    this.W = this.cv.width = w; this._grad = null; this._dy = undefined;
+  }
   draw() {
-    const g = this.g, c = this.ctx, W = 920, H = 80, mid = W / 2, span = Math.PI * 0.62; // half field of the strip
+    if (!this.sized) this.fit();
+    const g = this.g, c = this.ctx, W = this.W, H = 80, mid = W / 2, span = Math.PI * 0.62, phone = W < 820; // span: half field of the strip
     const yaw = g.rig.yaw, P = g.player.pos;
     // redraw only when something on the strip can have moved (a turn of 0.0015 rad is a third of a pixel; other players always redraw)
     const cur = this.cur, peers = g.mp && g.mp.peers.size;
@@ -130,11 +139,11 @@ export class Tracker {
       c.fillStyle = GOLD[Math.round((0.4 + 0.6 * fade) * 100)]; c.beginPath(); c.arc(x, 48, 4.5, 0, 6.3); c.fill();
       if (fade > 0.35) {
         const t = shortLabel(p.name);
-        c.font = `600 ${t.length > 24 ? 18 : 22}px -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
-        const hw = c.measureText(t).width / 2 + 10;
-        if (taken.some(([a, b]) => x + hw > a && x - hw < b)) continue;
-        taken.push([x - hw, x + hw]);
-        c.fillStyle = CREAM[Math.round(fade * 0.85 * 100)]; c.fillText(t, x, 66);
+        c.font = `600 ${t.length > 24 ? phone ? 20 : 18 : phone ? 23 : 22}px -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
+        const hw = c.measureText(t).width / 2 + 10, lx = Math.min(W - hw + 8, Math.max(hw - 8, x));   // (whole: near an end of the strip it leans in)
+        if (Math.abs(lx - x) > hw - 14 || taken.some(([a, b]) => lx + hw > a && lx - hw < b)) continue;
+        taken.push([lx - hw, lx + hw]);
+        c.fillStyle = CREAM[Math.round((phone ? 0.35 + 0.6 * fade : fade * 0.85) * 100)]; c.fillText(t, lx, 66);
       }
     }
     // other players

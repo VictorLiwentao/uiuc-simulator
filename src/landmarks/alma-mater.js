@@ -1,6 +1,6 @@
 // Alma Mater (Lorado Taft, bronze, unveiled 1929; at Green & Wright since 1962) and her granite pedestal.
 // Research: Wikimedia Commons "Alma Mater by Lorado Taft" photos (front, 3/4, side with Altgeld, base without the
-// bronze) plus the OSM artwork node 634161668 and the Alma Mater Plaza outline (way 534647611).
+// bronze) plus the OSM artwork node 634161668. Alma Mater Plaza (way 534647611) is lawn with walks across it: the ground's.
 // She stands in front of a klismos-style throne with arms outstretched; behind her Labor (her right, bare-chested,
 // blacksmith's apron) and Learning (her left, classical gown) clasp hands over the throne back. Group ~4.1 m high
 // (13'6"), on a polished dark granite base (Charles Platt) with a projecting front panel and front step.
@@ -233,10 +233,6 @@ export function build(kit) {
   // ---------------------------------------------------------------- local -> world, merge into 3 meshes
   const M = new THREE.Matrix4().makeTranslation(SX, 0, SZ).multiply(new THREE.Matrix4().makeRotationY(TH));
   for (const g of [...bronzeG, ...darkG, ...lightG]) g.applyMatrix4(M);
-  // the paved Alma Mater Plaza strip in front of her (world coordinates)
-  const plaza = kit.place('Alma Mater');
-  if (plaza && plaza.poly) lightG.push(kit.extrude(plaza.poly, 0, 0.04));
-
   const bronze = kit.material({ color: '#614d35', top: '#6a553a', y0: 2, y1: 6, kind: 5, rough: 0.44, metal: 0.45 });
   const darkGranite = kit.material({ color: '#3a3532', kind: 2, rough: 0.32 });
   const lightGranite = kit.material({ color: '#bdb7ac', kind: 1, rough: 0.8 });

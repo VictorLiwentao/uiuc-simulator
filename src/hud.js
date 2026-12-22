@@ -10,6 +10,9 @@ import { peopleNow, prepareLook, avatarFor, personFor, outfitFor, outfitOf, face
 import { ring } from './data.js';
 import { Collision } from './collision.js';
 import { bus } from './bus.js';
+import { HudLayout } from './hudlayout.js';
+import { HAND, verbOf, touchWords } from './input.js';
+import { U } from './env.js';
 
 const CSS = `
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 20; font-family: var(--font); color: var(--ink); }
@@ -26,8 +29,7 @@ const CSS = `
 #mini .clock { font-size: 12px; opacity: 0.62; text-shadow: 0 1px 8px rgba(0,0,0,0.7); }
 #prompt { position: absolute; left: 50%; bottom: calc(18vh + var(--sab)); transform: translateX(-50%); padding: 10px 18px; font-size: 17px; opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
 #prompt.on { opacity: 1; }
-#hud #prompt { pointer-events: none; }   /* (a label, never a tap target: E is its button, and it must not swallow taps meant for buttons under it) */
-body.splash-up #hud #prompt, body.splash-up #travel .coach { visibility: hidden; }   /* (a big moment has the screen: fun splashing()) */
+#hud #prompt { pointer-events: none; }   /* (a label, never a tap target: E, or on phones the button with the hand, does it) */
 #prompt kbd { font-family: var(--font); border: 1px solid rgba(244,234,216,0.6); border-radius: 3px; padding: 0 7px; margin-right: 8px; }
 .modal kbd { font-family: var(--font); font-size: 14px; border: 1px solid rgba(244,234,216,0.5); border-radius: 3px; padding: 1px 8px; }
 #toasts { position: absolute; right: calc(16px + var(--sar)); top: calc(52px + var(--sat)); display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }   /* (only words: a tap or drag on one reaches the game under it) */
@@ -104,16 +106,16 @@ input[type=range] { accent-color: #c9a35c; width: 180px; }
 #touch #stick-knob { position: absolute; left: 45px; top: 45px; width: 50px; height: 50px; border-radius: 50%; background: rgba(244,234,216,0.5); }
 #tbtns { position: fixed; right: calc(14px + var(--sar)); bottom: calc(14px + var(--sab)); display: grid; grid-template-columns: repeat(3, 60px); gap: 10px; z-index: 17; }
 #tbtns .tb { width: 60px; height: 60px; border-radius: 50%; background: rgba(13,26,48,0.55); border: 1px solid rgba(201,163,92,0.6); font-size: 13px; pointer-events: auto; }
-#tbtns .tb.big { grid-row: span 1; font-size: 22px; }
+
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
   #mini { top: calc(12px + var(--sat)); bottom: auto; width: 112px; }
   #mini canvas { width: 112px; height: 112px; }
   #mini .loc { font-size: 12px; } #mini .clock { font-size: 11px; }
-  #prompt { bottom: calc(190px + var(--sab)); font-size: 15px; white-space: normal; max-width: 88vw; text-align: center; }
-  #toasts { top: auto; bottom: calc(260px + var(--sab)); right: calc(10px + var(--sar)); left: calc(10px + var(--sal)); align-items: stretch; }
+  /* (where the prompt, the toasts, the banner, the goal and every other message sit on a phone: src/hudlayout.js) */
+  #prompt { white-space: normal; text-align: center; }
   .toast { max-width: none; font-size: 14px; }
   #journal { right: 10px; left: 10px; width: auto; top: calc(160px + var(--sat)); transform: none; max-height: 50vh; overflow: auto; }
-  #banner { top: calc(205px + var(--sat)); } #banner .bt { font-size: 26px; } #banner .bs { font-size: 11px; letter-spacing: 0.25em; } #banner .br { width: 140px; margin-top: 8px; }
+  #banner .bs { font-size: 11px; letter-spacing: 0.25em; } #banner .br { width: 140px; margin-top: 8px; }
   #hint { display: none; }
   #lockhint { top: 36%; width: 80vw; text-align: center; font-size: 13px; }
 }
@@ -165,13 +167,15 @@ input[type=range] { width: calc(200px * var(--s)); }
 #chimes button { font-family: var(--ui); font-weight: 700; font-size: calc(14px * var(--s)); }
 #tbtns .tb { font-family: var(--ui); font-weight: 700; font-size: 14px; width: 64px; height: 64px; background: rgba(12,22,40,0.6); }
 #tbtns { grid-template-columns: repeat(3, 64px); }
-#tbtns .tb.big { font-size: 22px; }
+/* the button with the hand (input.js HAND): what E does on a keyboard, lit while there is something to do */
+#tbtns .tb.act { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; font-size: 12px; letter-spacing: .01em; transition: background .2s, color .2s, border-color .2s; }
+#tbtns .tb.act svg { width: 25px; height: 25px; }
+#tbtns .tb.act.lit { background: var(--gold); border-color: #ffe4b0; color: #0d1a30; box-shadow: 0 0 16px rgba(255,210,138,.6); }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
   #mini { width: 168px; left: calc(4px + var(--sal)); } #mini canvas { margin: 0 auto; }
   #speedo { left: auto; right: calc(14px + var(--sar)); bottom: auto; top: calc(78px + var(--sat)); } #speedo b { font-size: calc(22px * var(--s)); }
   #mini .loc { font-size: calc(13.5px * var(--s)); margin-top: 6px; } #mini .clock, #mini .peers { font-size: calc(12px * var(--s)); }
   #prompt { font-size: calc(16px * var(--s)); }
-  #toasts { top: auto; bottom: calc(260px + var(--sab)); }
   .toast { font-size: calc(14.5px * var(--s)); max-width: none; }
   #journal { left: 10px; right: 10px; width: auto; top: calc(222px + var(--sat)); max-height: calc(100vh - 490px); min-height: 160px; }
   #banner .bs { font-size: calc(11px * var(--s)); letter-spacing: 0.2em; }
@@ -223,24 +227,21 @@ input[type=range] { width: calc(200px * var(--s)); }
   #mini .mapbox, #mini canvas { width: 118px; height: 118px; } #mini canvas { border-radius: 16px; }
   #mini .loc { font-size: calc(13.5px * var(--s)); margin-top: 8px; }
   #mini #speedo { right: auto; left: calc(118px + 8px); bottom: 0; padding: 2px 9px; } #mini #speedo b { font-size: calc(15px * var(--s)); }
-  #banner { top: 31vh; } #banner .bt { font-size: 30px; }
-  #toasts { left: calc(10px + var(--sal)); right: calc(10px + var(--sar)); top: auto; bottom: calc(318px + var(--sab)); align-items: stretch; }   /* (clear of a landscape notch) */
-  #prompt { bottom: calc(252px + var(--sab)); max-width: calc(100vw - 170px); }   /* above the touch buttons, clear of the social ones on the right */
-  #goal { top: calc(96px + var(--sat)); right: calc(10px + var(--sar)); max-width: 54vw; }
+  #banner .bt { font-size: 30px; }
   #goal .gt { font-size: calc(14px * var(--s)); } #goal .gk { font-size: calc(10px * var(--s)); }
-  #celebrate .band { padding: 14px 24px; } #celebrate { top: 26%; }
+  #celebrate .band { padding: 14px 24px; } #celebrate.slim .cs { display: none; }
 }
 #toasts.tight { gap: 6px; }
 #toasts.tight .toast { padding: 8px 14px; font-size: calc(13.5px * var(--s)); line-height: 1.3; }
-#toasts.tight .toast .tt { margin-bottom: 2px; }
-#toasts .toast.fold { padding-top: 7px; padding-bottom: 7px; }
-#toasts .toast.fold > div:not(.tt) { display: none; }
-#toasts .toast.fold .tt { margin-bottom: 0; }
-
+#toasts.tight .toast .tt { margin-bottom: 2px; letter-spacing: 0.2em; }
+#toasts.narrow { left: calc(10px + var(--sal)); right: auto; width: min(calc(186px * var(--s)), calc(100vw - 184px)); align-items: stretch; }
+#banner.slim .bk { margin-bottom: 3px; } #banner.slim .bt { font-size: 22px; } #banner.slim .br { margin-top: 8px; width: 220px; } #banner.slim .bs { margin-top: 6px; }
+/* phones: the thing to press is the button with the hand, lit while there is something to do (setPrompt) */
+#hud #prompt:has(.hand) { display: flex; align-items: center; width: max-content; text-align: left; line-height: 1.25; } #prompt span { text-wrap: balance; }
+#hud #prompt kbd.hand { flex: none; min-width: 0; padding: 3px 9px; line-height: 0; }
+#hud #prompt kbd.hand svg { width: calc(20px * var(--s)); height: calc(20px * var(--s)); }
+.hand-i { width: 1.25em; height: 1.25em; vertical-align: -0.25em; }
 `;
-
-// cards the toasts fold out of the way of, besides the social card (hud.js fitToasts)
-const TOAST_CLEAR = ['#web-ui .wu-card'];
 
 export class HUD {
   constructor(game) {
@@ -263,6 +264,7 @@ export class HUD {
     this.flyLabel = document.createElement('div'); this.flyLabel.id = 'flylabel'; document.body.appendChild(this.flyLabel);
     this.flash = document.createElement('div'); this.flash.id = 'photo-flash'; document.body.appendChild(this.flash);
     this.$ = (s) => root.querySelector(s);
+    this.layout = new HudLayout(this);   // who sits where, and whose turn it is
     this.$('#menubtn').addEventListener('click', () => this.menu.open('map'));
     this.buildPlaces();
     this.buildMinimap();
@@ -293,6 +295,7 @@ export class HUD {
     const wx = g.weather && g.weather.label(); if (wx) parts.push(wx.replace(/^./, c => c.toUpperCase()));
     const st = g.stats && g.stats.data; if (st && st.online) parts.push(`● ${st.online} playing now`); if (st && st.total) parts.push(`${st.total.toLocaleString()} players so far`);
     e.textContent = parts.join(' · ');
+    if (isTouch) document.documentElement.style.setProperty('--shade', (1 - 0.4 * U.uNight.value).toFixed(2));   // (phones: how dark the title lies over the view)
   }
   showMenu() {
     this.nowLine(); clearInterval(this.nowT); this.nowT = setInterval(() => this.nowLine(), 1000);
@@ -601,10 +604,26 @@ export class HUD {
     }
     return best;
   }
+  // place names, one after the other. They wait out races and songs (holdNews: fun/index.js), a discovery for as long
+  // as it takes, a place you have been to before only while you are still there
   showBanner(title, sub, kicker = '') {
+    const Q = this.banners || (this.banners = []);
+    if (!kicker) for (let i = Q.length - 1; i >= 0; i--) if (!Q[i][2]) Q.splice(i, 1);
+    Q.push([title, sub, kicker, this.curPlace && this.curPlace.name === title ? this.curPlace : null]); if (Q.length > 4) Q.splice(Math.max(0, Q.findIndex(b => !b[2])), 1);
+    this.nextBanner();
+  }
+  nextBanner() {
+    const Q = this.banners; if (!Q || !Q.length || this.bannerTimer > 0 || this.bannerGap > 0 || (this.holdNews && this.holdNews())) return;
+    const [title, sub, kicker, place] = Q.shift(); if (!kicker && place && place !== this.curPlace) return;
     const b = this.$('#banner'); b.querySelector('.bt').textContent = title; b.querySelector('.bs').textContent = sub || ''; b.querySelector('.bk').textContent = kicker;
     b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
     b.style.opacity = 1; this.bannerTimer = 4.2;
+  }
+  bannerClock(dt) {
+    const b = this.$('#banner');
+    if (this.bannerTimer > 0) { if (!this.layout.waiting(b) && (this.bannerTimer -= dt) <= 0) { b.style.opacity = 0; b.classList.remove('show'); this.bannerGap = 1.3; } }
+    else if (this.bannerGap > 0) this.bannerGap -= dt;
+    else this.nextBanner();
   }
   // a GTA-style "goal complete" splash in the middle of the screen
   celebrate(title, text) {
@@ -616,56 +635,16 @@ export class HUD {
   toast(title, text, ms = 4800) {   // (a 4th argument, opt, is read by that wrapper)
     if (this._celebrate) { this._celebrate = false; this.celebrate(title, text); return; }
     const t = document.createElement('div'); t.className = 'toast panel';
-    t.innerHTML = `<div class="tt">${title}</div><div>${text}</div>`;
+    t.innerHTML = `<div class="tt">${touchWords(title)}</div><div>${touchWords(text)}</div>`;
+    t._left = ms / 1000;   // (it runs while it can be seen: hudlayout.js clock())
     this.$('#toasts').appendChild(t);
-    // (one folded to its title while an invite or event card is up, fitToasts, stays until it has been open a while)
-    const end = () => {
-      if (t.classList.contains('fold') || performance.now() - (t.openAt || 0) < 3000) { setTimeout(end, 500); return; }
-      t.style.transition = 'opacity 0.6s'; t.style.opacity = 0; t.style.pointerEvents = 'none'; setTimeout(() => t.remove(), 700);
-    };
-    setTimeout(end, ms);
-  }
-  // The social card (an invite, a campus event: social/index.js) and the toasts never lie over each other. On a phone
-  // both sit in the band between the minimap and the controls, the card at its top and the toasts stacked up from its
-  // bottom, so while a card is up the toasts go just under it instead, set tighter, and if there is still not room the
-  // oldest fold to their titles (until the card goes, and they stay a while once open again). Anywhere else (they are
-  // in opposite corners on a desktop) only what would still overlap folds. Other cards the toasts must not cover
-  // (CARDS: the Illini Suit's controls card, on the left with the desktop toasts) fold them the same way.
-  fitToasts(dt) {
-    if ((this.fitT = (this.fitT || 0) - dt) > 0) return;
-    this.fitT = 0.12;
-    const box = this.$('#toasts'), soc = document.getElementById('soc-card'), ts = [...box.children];
-    const cards = [soc, ...TOAST_CLEAR.map(q => document.querySelector(q))].filter(c => c && c.classList.contains('on'));
-    const reset = () => {
-      box.style.top = box.style.bottom = ''; box.classList.remove('tight');
-      for (const t of ts) if (t.classList.contains('fold')) { t.classList.remove('fold'); t.openAt = performance.now(); }
-      this.fitOn = false; this.toastFloor = null;
-    };
-    if (!cards.length || !ts.length) { if (this.fitOn) reset(); return; }
-    const rects = cards.map(c => c.getBoundingClientRect()), cb = rects[0];
-    const hits = () => ts.filter(t => { const r = t.getBoundingClientRect(); return !t.classList.contains('fold') && rects.some(c => r.left < c.right && r.right > c.left && r.top < c.bottom + 8 && r.bottom > c.top - 8); });
-    if (!this.fitOn && !hits().length) return;
-    // (the stack goes under the card only for the social card on a phone; anything else only folds what overlaps)
-    const phone = cards[0] === soc && matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 500px)').matches;
-    if (!this.fitOn) {
-      // (where the stack ends when nothing is in its way: it doesn't go lower than that, clear of the controls)
-      const b = box.getBoundingClientRect().bottom;
-      this.toastFloor = phone ? (b > cb.bottom + 60 ? b : innerHeight - 8) : innerHeight - 8;
-      this.fitOn = true;
-    }
-    const pr = this.$('#prompt'), floor = pr && pr.classList.contains('on') ? Math.min(this.toastFloor, pr.getBoundingClientRect().top - 8) : this.toastFloor;
-    if (phone) { box.style.top = Math.round(cb.bottom + 8) + 'px'; box.style.bottom = 'auto'; }
-    for (const t of ts) if (t.classList.contains('fold')) { t.classList.remove('fold'); t.openAt = performance.now(); }
-    box.classList.remove('tight');
-    const low = () => phone ? box.getBoundingClientRect().bottom > floor : hits().length > 0;
-    if (low()) box.classList.add('tight');
-    for (const t of ts) { if (!low()) break; t.classList.add('fold'); }   // (the newest last)
   }
   setPrompt(text) {
     if (text === this.promptText) return;
     this.promptText = text;
     const p = this.$('#prompt');
-    if (text) { p.innerHTML = `<kbd>${isTouch ? 'E' : 'E'}</kbd>${text}`; p.classList.add('on'); } else p.classList.remove('on');
+    if (text) { p.innerHTML = `${isTouch ? `<kbd class="hand">${HAND}</kbd><span>${touchWords(text)}</span>` : `<kbd>E</kbd>${text}`}`; p.classList.add('on'); } else p.classList.remove('on');
+    if (isTouch) this.g.input.setAction(text ? verbOf(text) : '');
   }
   setStatus(html) { if (html !== this._status) { this._status = html; this.$('#status').innerHTML = html || ''; } }
 
@@ -784,8 +763,12 @@ export class HUD {
 
   // ---------------------------------------------------------------- per frame
   update(dt) {
+    this.layout.clock(this.$('#toasts'), dt); this.bannerClock(dt);
+    this.tick(dt);
+    this.layout.step(dt);   // (last: everything has said what it wants to show)
+  }
+  tick(dt) {
     const g = this.g;
-    this.fitToasts(dt);
     if (g.state !== 'play') return;
     if (g.input.wasPressed('KeyM')) { this.menu.open('map'); return; }
     if (g.input.wasPressed('KeyJ') || g.input.wasPressed('Tab')) { this.menu.open('journal'); return; }
@@ -825,7 +808,6 @@ export class HUD {
     }
     this.playT = (this.playT || 0) + dt; if (this.playT > 60 && !this.hintDim) { this.hintDim = true; this.$('#hint').style.opacity = 0.28; }
     if (!isTouch) { const free = !document.pointerLockElement && !g.input.dragging && !this.modalOpen; this.lockT = free ? (this.lockT || 0) + dt : 0; this.$('#lockhint').style.opacity = this.lockT > 2.5 && this.lockT < 14 ? 0.75 : 0; }
-    if (this.bannerTimer > 0) { this.bannerTimer -= dt; if (this.bannerTimer <= 0) this.$('#banner').style.opacity = 0; }
     this.drawMinimap();
     // speedometer
     const kmh = localStorage.getItem('uiuc.units') === 'kmh', v = (g.player.vNow || 0) * (kmh ? 3.6 : 2.23694);

@@ -335,7 +335,7 @@ export class Sill {
   startCarry() {
     this.carry = true; this.unmount(); this.carryOk = null; this.carryT = 0;
     if (this.gifts) this.gifts.count = 0;   // (the gifts stay with the feeder; they come back when it's hung)
-    this.g.hud.toast('Moving your feeder', `Find a good spot and ${isTouch ? 'tap E' : 'press E'} to hang it.`, 4200);
+    this.g.hud.toast('Moving your feeder', 'Find a good spot and press E to hang it.', 4200);
   }
   // after befriending a squirrel: once a day at most, a few times in all, never in the middle of something
   maybeOffer(d) {

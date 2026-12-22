@@ -100,6 +100,7 @@ npm run check        # headless boot check against dist/, fails on console error
 npm run flicker      # fails on new overlapping faces < 5.5 mm apart (z-fighting), naming the source lines; --update
 npm run loading      # breaks the load of dist/ the ways a phone's breaks (dropped line, old page, no memory...) and checks
                      # that the title still comes up or the page says what is wrong, and what the play stats count
+npm run hud          # plays a first visit at four phone sizes; fails if any message, card or button covers another, or you
 ```
 
 `.github/workflows/pages.yml` deploys `dist/` to GitHub Pages on every push to `main`.

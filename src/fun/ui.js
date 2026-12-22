@@ -1,6 +1,7 @@
 // Fun layer UI: the acorn counter with its pop, floating "+N" numbers, the dialogue box (typewriter, choices), the
 // "item get" / "secret found" splash, the countdown, result cards and the polaroid. Navy / cream / gold like the HUD.
 import { isTouch } from '../config.js';
+import { touchWords } from '../input.js';
 
 export const ACORN = `<svg class="acorn" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.6 10.4h12.8c0 5.6-2.9 9.8-6.4 11.4-3.5-1.6-6.4-5.8-6.4-11.4z" fill="#f0a640"/><path d="M8.2 12.2c.2 3.2 1.4 5.8 3.1 7.3" stroke="#ffd28a" stroke-width="1.3" fill="none" stroke-linecap="round" opacity=".8"/><path d="M3.6 9.4C3.6 6.2 7.4 4.2 12 4.2s8.4 2 8.4 5.2c0 .8-.6 1.4-1.4 1.4H5c-.8 0-1.4-.6-1.4-1.4z" fill="#8a5a2b"/><path d="M6 8.2h12M7.5 6.4h9" stroke="#6b4423" stroke-width=".9" opacity=".7"/><path d="M12 4.4c0-1.5.6-2.6 1.8-3.1" stroke="#6b4423" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg>`;
 
@@ -48,6 +49,7 @@ const CSS = `
 #fun-splash .ic .acorn { width: 50px; height: 50px; }
 #fun-splash.on { animation: funSplash 4.2s ease both; }
 #fun-splash.hi { top: 12%; }
+#fun-splash.slim .ic, #fun-splash.slim .s { display: none; }   /* (a small screen with little room: hudlayout.js) */
 #fun-splash.on .ic { animation: funIcon 1s cubic-bezier(.2,1.6,.4,1) both; }
 @keyframes funSplash { 0% { opacity: 0; transform: scale(1.1); } 7% { opacity: 1; transform: scale(1); } 86% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes funIcon { 0% { transform: translateY(30px) scale(.2) rotate(-30deg); } 100% { transform: none; } }
@@ -100,6 +102,7 @@ const CSS = `
 #fun-meter .bar b { position: absolute; top: -3px; bottom: -3px; width: 3px; background: #fff; left: 82%; box-shadow: 0 0 6px #fff; }
 #fun-meter .lb { font-size: calc(13px * var(--s)); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 6px; text-shadow: 0 1px 6px rgba(0,0,0,.8); }
 
+#goal.slim #fun-qhud.next { display: none; }   /* (little room: a quest under way, not who to meet next) */
 #fun-qhud { margin-top: 12px; text-align: right; font-family: var(--ui); text-shadow: 0 1px 10px rgba(0,0,0,.75); pointer-events: none; }
 #fun-qhud .qk { font-size: calc(11px * var(--s)); font-weight: 800; letter-spacing: .28em; text-transform: uppercase; color: #ffd28a; }
 #fun-qhud .qt { font-size: calc(15px * var(--s)); font-weight: 600; margin-top: 3px; line-height: 1.35; }
@@ -115,11 +118,12 @@ const CSS = `
   #fun-dlg { bottom: calc(12px + var(--sab)); padding: 20px 18px 14px; }
   #fun-dlg .tx { font-size: calc(16.5px * var(--s)); }
   #fun-dlg .hint { display: none; }
-  #fun-splash { top: 29%; } #fun-splash .band { padding: 12px 18px; } #fun-splash .t { font-size: 28px; } #fun-splash .s { font-size: calc(14px * var(--s)); } #fun-splash.hi { top: 8%; }
-  #fun-polaroid { width: 140px; top: 22%; right: 12px; }
+  /* (where these sit on a phone: hudlayout.js) */
+  #fun-splash .band { padding: 12px 18px; } #fun-splash .t { font-size: 28px; } #fun-splash .s { font-size: calc(14px * var(--s)); }
+  #fun-polaroid { width: 140px; }
   #fun-qhud { margin-top: 8px; }
-  #fun-meter { bottom: calc(250px + var(--sab)); left: calc(16px + var(--sal)); transform: none; width: calc(100vw - 130px); } /* clear of the touch buttons on the right */
 }
+@media (pointer: coarse) and (max-height: 500px) { #fun-dlg { bottom: calc(4px + var(--sab)); } #fun-splash .band { padding: 6px 30px 10px; } #fun-splash .k { letter-spacing: .3em; } #fun-splash .t { font-size: 25px; margin-top: 2px; } #fun-splash .s { font-size: calc(13px * var(--s)); margin-top: 3px; line-height: 1.35; } }
 `;
 
 export class UI {
@@ -144,7 +148,7 @@ export class UI {
     this.qhud = mk('fun-qhud', '', '<div class="qk"></div><div class="qt"></div><div class="qp"></div>');
     const goal = hud.$('#goal'); if (goal) goal.appendChild(this.qhud); // flows under the compass goal line
     this.dlg = mk('fun-dlg', 'panel', `<div class="nm"></div><div class="tx"></div><div class="ch"></div><div class="nx">▼</div><div class="hint">${isTouch ? '' : '<kbd>E</kbd> / <kbd>Space</kbd>'}</div>`);
-    this.shown = 0; this.target = 0; this.popT = 0; this.qhudKey = '';
+    this.shown = 0; this.target = 0; this.popT = 0; this.qhudKey = ''; this.splashQ = []; this.polaLeft = 0;
     this.placeCounter();
     addEventListener('resize', () => this.placeCounter());
   }
@@ -182,17 +186,26 @@ export class UI {
       this.shown += Math.sign(d) * Math.min(Math.abs(d), step);
       this.ptsN.textContent = this.shown.toLocaleString();
     }
-    const play = this.g.state === 'play';
+    const play = this.g.state === 'play', L = this.g.hud.layout;
     this.pts.style.opacity = play || this.g.state === 'paused' ? 1 : 0;
+    if (L.waiting(this.splash)) {   // no room for it yet: its four seconds haven't begun (the name of a race that is starting is news for a moment only)
+      this.splashUntil += dt * 1000;
+      if (this.cur && this.cur.now && (this.cur.t = (this.cur.t || 0) + dt) > 1.5) { this.splash.classList.remove('on'); this.splashUntil = 0; }
+    }
+    if (this.polaLeft > 0 && !L.waiting(this.pola) && (this.polaLeft -= dt) <= 0) this.pola.classList.remove('on');
     if (play && !this.g.hud.root.classList.contains('hidden')) {
-      if (this.pendingSplash) { const s = this.pendingSplash; this.pendingSplash = null; this.showSplash(...s); }
+      if (this.splashQ.length && !this.fun.splashing() && !this.g.hud.holdNews()) this.showSplash(...this.splashQ.shift());
       else if (this.pending && this.pending.length && !(this.popT > 0)) { const [n, why] = this.pending.shift(); this.pop(n, why); this.popT = 0.5; }
     }
     if (this.popT > 0) this.popT -= dt;
   }
-  // a Zelda-style "you got it" moment: icon, kicker, title, line
-  showSplash(kicker, title, text, icon = '') {
-    if (this.g.hud.root.classList.contains('hidden')) { this.pendingSplash = [kicker, title, text, icon]; return; }
+  // a Zelda-style "you got it" moment: icon, kicker, title, line. One at a time, the rest wait their turn (now: a race
+  // or a hole that is starting doesn't wait; one it cuts short comes back afterwards)
+  showSplash(kicker, title, text, icon = '', now = false) {
+    const me = [kicker, title, text, icon];
+    if (this.g.hud.root.classList.contains('hidden') || (this.fun.splashing() && !now)) { this.splashQ.push(me); return; }
+    if (this.cur && !this.cur.now && this.splashUntil - performance.now() > 1500 && this.fun.splashing()) this.splashQ.unshift(this.cur.a);
+    this.cur = { a: me, now };
     const s = this.splash;
     s.classList.toggle('hi', !!this.g.activities.chimeUI); // stay clear of the chimes panel
     s.querySelector('.ic').innerHTML = icon; s.querySelector('.ic').style.display = icon ? '' : 'none';
@@ -211,7 +224,7 @@ export class UI {
   polaroid(url, caption) {
     const p = this.pola; p.querySelector('img').src = url; p.querySelector('div').textContent = caption;
     p.classList.remove('on'); void p.offsetWidth; p.classList.add('on');
-    clearTimeout(this.polaT); this.polaT = setTimeout(() => p.classList.remove('on'), 3600);
+    this.polaLeft = 3.6;
   }
   // objective panel under the goal line (quests, disc golf); key avoids rewriting the DOM every frame
   setQuestHUD(kicker, title, progress, frac) {
@@ -219,7 +232,7 @@ export class UI {
     if (key === this.qhudKey) return; this.qhudKey = key;
     const q = this.qhud;
     if (!title && !kicker) { q.style.display = 'none'; return; }
-    q.style.display = '';
+    q.style.display = ''; q.classList.toggle('next', kicker === 'Next');
     q.innerHTML = `<div class="qk">${kicker}</div>${title ? `<div class="qt">${title}</div>` : ''}${progress ? `<div class="qp">${progress}</div>` : ''}${frac != null ? `<div class="qbar"><i style="width:${Math.round(Math.max(0, Math.min(1, frac)) * 100)}%"></i></div>` : ''}`;
   }
   // a centred card with rows and buttons; returns { el, close }
@@ -271,7 +284,7 @@ export class Dialogue {
     const L = this.lines[this.i];
     const who = L.who || this.speaker.name, sub = L.who ? '' : (this.speaker.role || '');
     this.el.querySelector('.nm').innerHTML = `${who}${sub ? `<small>${sub}</small>` : ''}`;
-    this.full = L.text; this.shown = 0; this.typing = true; this.el.classList.remove('ready');
+    this.full = touchWords(L.text); this.shown = 0; this.typing = true; this.el.classList.remove('ready');
     this.el.querySelector('.tx').innerHTML = '';
     const ch = this.el.querySelector('.ch'); ch.innerHTML = '';
     this.choices = L.choices || null;
