@@ -11,6 +11,7 @@
 //   --shots DIR                           a picture of every scene, and sheet-*.jpg with all of them to look over
 //   --laptop                              1280x720 and 1440x900 with a mouse instead of the phones
 //   --why                                 with each fault: what the layout had decided at that moment
+//   --slow 4  --again 5                   a processor that many times slower; every moment that many times over
 import puppeteer from 'puppeteer-core';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
@@ -21,6 +22,7 @@ const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
 const LAPTOP = argv.includes('--laptop'), WHY = argv.includes('--why'), SHOTS = opt('--shots', ''), ONLY = (opt('--only', '') || '').split(',').filter(Boolean);
 const SIZES = (opt('--size', '') || (LAPTOP ? '1280x720,1440x900' : '390x844,844x390,360x640,667x375')).split(',').map(s => s.split('x').map(Number));
+const SLOW = +opt('--slow', 1), AGAIN = +opt('--again', 1);
 const TIMES = opt('--time', '') ? [opt('--time', '')] : ['day', 'night'];
 const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -29,7 +31,7 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
 const PAGE = (HOLD, WHY) => {
   const W = () => innerWidth, H = () => innerHeight, range = document.createRange();
   const alpha = (c) => { const m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return 0; const a = m[1].split(','); return a.length > 3 ? parseFloat(a[3]) : 1; };
-  const skip = (e) => e.matches('script, style, noscript, template, #gl, .hl-wait, .hl-skip, .later, .fun-spark, #soc-splat, #soc-vig, #soc-ret, #chatter');
+  const skip = (e) => e.matches('script, style, noscript, template, #gl, .hl-wait, .hl-skip, .later, .fun-spark, #soc-splat, #soc-vig, #soc-ret, #chatter, #lm-ready');   // (#lm-ready: "Getting ready…", a screen of its own over a dimmed game)
   const paints = (e, cs) => {
     if (/^(CANVAS|IMG|svg|INPUT|VIDEO)$/.test(e.tagName)) return true;
     if (alpha(cs.backgroundColor) > 0.05 || (cs.backgroundImage && cs.backgroundImage !== 'none')) return true;
@@ -174,6 +176,7 @@ try {
   page.on('pageerror', e => fail('page error: ' + e.message));
   await page.goto(`${base}?debug&wx=clear`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction('window.__ready === true || !!document.querySelector("#loaderr:not(.hidden)")', { timeout: 180000, polling: 200 });
+  if (SLOW > 1) await page.emulateCPUThrottling(SLOW);
   await page.evaluate(PAGE, 0.35, WHY);
   const at = (s) => `${s[0]}x${s[1]}`;
   const shoot = async (tag) => { if (!SHOTS) return; const f = path.join(SHOTS, tag.replace(/\s+/g, '-') + '.jpg'); await page.screenshot({ path: f, type: 'jpeg', quality: 74 }); const k = tag.split(' ')[0]; (pics[k] || (pics[k] = [])).push([tag, f]); };
@@ -193,7 +196,7 @@ try {
     await page.evaluate((h) => sim.time(h), time === 'day' ? 14 : 21); await wait(300);
     for (const s of SIZES) {
       await size(s); await page.evaluate(QUIET); await wait(350);
-      for (const [name, S] of Object.entries(SCENES)) {
+      for (let k = 0; k < AGAIN; k++) for (const [name, S] of Object.entries(SCENES)) {
         if (ONLY.length ? !ONLY.includes(name) : time === 'night' && !S.night) continue;   // (by night: the moments that differ then)
         if (name !== 'fly') { await page.evaluate(CLEAR); await wait(120); }
         const tag = `${at(s)} ${time} ${name}`;

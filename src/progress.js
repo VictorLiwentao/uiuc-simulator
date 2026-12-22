@@ -92,9 +92,10 @@ const CSS = `
 #fun-pts.narrow .dl small { display: none; }
 /* no room beside the number at all (large text on a laptop): the "+25" takes the semester's line for its moment */
 #fun-pts.nogain .pr { position: relative; }
-#fun-pts.nogain .dl { position: absolute; left: 0; top: 100%; margin: 0; font-size: calc(10.5px * var(--s)); line-height: 1.25; letter-spacing: .04em; }
-#fun-pts.nogain.gain .dl { max-width: 160px; }
-#fun-pts.nogain.gain .cr b { opacity: 0; }
+#fun-pts.nogain .dl { position: absolute; left: 0; top: 100%; margin: 0; font-size: calc(10.5px * var(--s)); line-height: 1.25; letter-spacing: .04em; transition: opacity .18s, max-width 0s .18s; }
+#fun-pts.nogain.gain .dl { max-width: 160px; transition: opacity .18s .1s; }
+#fun-pts.nogain .cr b { transition: opacity .18s .18s; }   /* (one after the other: they share the line) */
+#fun-pts.nogain.gain .cr b { opacity: 0; transition: opacity .1s; }
 #fun-pts.tight { font-size: calc(13px * var(--s)); } #fun-pts.tight .cr b { font-size: calc(8px * var(--s)); letter-spacing: .05em; }
 
 #sem-up { position: absolute; left: 0; right: 0; top: 14%; display: flex; justify-content: center; pointer-events: none; z-index: 27; opacity: 0; visibility: hidden; }
