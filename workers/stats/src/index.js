@@ -10,8 +10,8 @@
 //   /ghost/..., /board...              race ghosts and the weekly race boards: ghosts.js, boards.js (instance "ghosts")
 //   /cup...                            the Hall Cup: cup.js (instance "cup")
 // What is stored, and nothing else: u:<id> (when a random per-browser id was first seen), the counters total, plays,
-// peak, since and d:<day>, and for play stats f:<day>:<key> and f:all:<key> (how many page loads sent that key) and
-// f:since. A key counts only if it is in KEYS below, once per page load. Where a page load came from counts with its
+// peak, since and d:<day>, and for play stats f:<day>:<key> and f:all:<key> (how many page loads sent that key), f:since
+// and f:loadsince (when each count began). A key counts only if it is in KEYS below, once per page load. Where a page load came from counts with its
 // "open" key as f:<day>:cc:<country> and, in the US, f:<day>:us:<state> (and the same under f:all:, from f:geosince): the
 // country and state Cloudflare gives every request (geo() below), never the IP, city or anything finer. Ids, page-load
 // ids and who is online stay in memory only (for "playing now", de-duplicating and rate limits). No IPs, names,
@@ -80,13 +80,24 @@ const countryName = (c) => { if (c === 'T1') return 'Tor network'; try { return 
 // key is one line here (src/stats.js sends it at most once per page load).
 const DEVICES = [['phone', 'Phones'], ['tablet', 'Tablets'], ['desktop', 'Computers']];
 const STAGES = [['open', 'Opened the page'], ['ready', 'Title screen up'], ['play', 'Started playing'], ['m1', 'Played 1 min'], ['m5', 'Played 5 min'], ['m15', 'Played 15 min'], ['m30', 'Played 30 min']];
+// between opening the page and the title: what had arrived (counted later than the rest: f:loadsince)
+const LOADING = [['code', 'Game code arrived'], ['map', 'Campus map arrived'], ['built', 'Campus built']];
 const KEYS = [
-  ...STAGES.map(([k, l]) => [k, 'funnel', l]),
-  ...STAGES.flatMap(([k]) => DEVICES.map(([d]) => [k + '@' + d, 'split', ''])),   // the same stages per device
+  ...STAGES.map(([k, l]) => [k, 'funnel', l]), ...LOADING.map(([k, l]) => [k, 'loading', l]),
+  ...[...STAGES, ...LOADING].flatMap(([k]) => DEVICES.map(([d]) => [k + '@' + d, 'split', ''])),   // the same stages per device
   ['new', 'who', 'First visit'], ['back', 'who', 'Came back'],
   ...DEVICES.map(([d, l]) => [d, 'device', l]),
   ['load10', 'load', 'Under 10 s'], ['load20', 'load', '10 to 20 s'], ['load40', 'load', '20 to 40 s'], ['load80', 'load', '40 to 80 s'],
   ['load-slow', 'load', 'Over 80 s'], ['load-bg', 'load', 'In a background tab'],
+  // left before the title was up: how long the page had been looked at; and what kept the title from coming up (the
+  // game's start.js: a problem it put right by itself counts here too, and err-load only if the player was told)
+  ['left-5', 'left', 'Within 5 s'], ['left-15', 'left', '5 to 15 s'], ['left-30', 'left', '15 to 30 s'], ['left-60', 'left', '30 to 60 s'], ['left-long', 'left', 'After a minute'],
+  ['left-back', 'again', 'Came back and saw the title'],
+  ['fail-gl', 'fail', 'No WebGL 2 in the browser'], ['fail-code', 'fail', 'Game code did not arrive'], ['fail-map', 'fail', 'Campus map did not arrive'],
+  ['fail-old', 'fail', 'Page from before an update'], ['fail-gpu', 'fail', 'Lost the 3D context'], ['fail-js', 'fail', 'Script error'],
+  ['fail-killed', 'fail', 'Stopped by the browser'], ['fail-stuck', 'fail', 'Nothing moved for a while'], ['fail-ok', 'fail', 'Fine on a second try'],
+  // page loads that are not visits: loaded ahead or in a background tab (a visit once it is looked at), and crawlers
+  ['unseen', 'other', 'Loaded out of sight'], ['seen', 'other', 'Looked at later'], ['bot', 'other', 'Crawlers and test browsers'],
   ['q-low', 'quality', 'Low'], ['q-medium', 'quality', 'Medium'], ['q-high', 'quality', 'High'],
   ['err-load', 'error', 'Loading failed'], ['err-crash', 'error', 'Browser ran out of memory'], ['err-gpu', 'error', 'Lost the 3D context'], ['err-js', 'error', 'Script error'],
   ['suit', 'act', 'Illini Suit'], ['boost', 'act', 'Boosted mode'], ['swing', 'act', 'Swung on a web'], ['glide', 'act', 'Glided or paraglided'],
@@ -108,6 +119,7 @@ const KEYS = [
   ['g-finish', 'guide', 'Finished the guide'],
 ];
 const ALLOW = new Map(KEYS.map(([k, g, l]) => [k, { g, l }]));
+const LATER = new Set(['loading', 'left', 'again', 'fail', 'other']);   // sections counted from f:loadsince on
 const MAX_KEYS = 40;
 const RATE = { ms: 10 * 60e3, n: 40 };   // POST /e per id: ~20 in 10 min is a busy player (30 s cycle plus page hides)
 const SESSION_MS = 12 * 3600e3;          // forget a page load's sent keys after this (a page open longer just stops counting twice)
@@ -169,10 +181,11 @@ export class Stats {
     // where the page load came from, once, with its "open" (so the shares are of page opens)
     const geo = add.includes('open') ? geoKeys(req) : [];
     const s = this.ctx.storage, d = day(now), names = [...add, ...geo].flatMap(k => ['f:' + d + ':' + k, 'f:all:' + k]);
-    const [cur, since, geoSince] = await Promise.all([s.get(names), s.get('f:since'), s.get('f:geosince')]);
+    const [cur, since, geoSince, loadSince] = await Promise.all([s.get(names), s.get('f:since'), s.get('f:geosince'), s.get('f:loadsince')]);
     const put = {}; for (const n of names) put[n] = (cur.get(n) || 0) + 1;
     if (!since) put['f:since'] = d;
     if (geo.length && !geoSince) put['f:geosince'] = d;
+    if (!loadSince && add.some(k => LATER.has(ALLOW.get(k).g))) put['f:loadsince'] = d;
     await s.put(put);
     return json({ ok: true, n: add.length });
   }
@@ -184,9 +197,9 @@ export class Stats {
   }
   async funnel(now) {
     const days = daysTo(day(now), 7);
-    const [per, all, since, geoSince] = await Promise.all([Promise.all(days.map(d => this.counts('f:' + d + ':'))), this.counts('f:all:'), this.ctx.storage.get('f:since'), this.ctx.storage.get('f:geosince')]);
+    const [per, all, since, geoSince, loadSince] = await Promise.all([Promise.all(days.map(d => this.counts('f:' + d + ':'))), this.counts('f:all:'), ...['f:since', 'f:geosince', 'f:loadsince'].map(k => this.ctx.storage.get(k))]);
     const week = {}; for (const c of per) for (const [k, v] of Object.entries(c)) week[k] = (week[k] || 0) + v;
-    return { since: since || null, geoSince: geoSince || null, day: days[0], today: per[0], week, all, days: Object.fromEntries(days.map((d, i) => [d, per[i]])) };
+    return { since: since || null, geoSince: geoSince || null, loadSince: loadSince || null, day: days[0], today: per[0], week, all, days: Object.fromEntries(days.map((d, i) => [d, per[i]])) };
   }
 
   async fetch(req) {
@@ -267,10 +280,22 @@ function page(s, f, r) {
     sec('Where visits come from', geoSub(ccTot, ''), `<div class="bars">${ccs.slice(0, 15).map(([cc, v]) => bar(countryName(cc), v, ccTot)).join('')}</div>${ccs.length > 15 ? `<p class="sub">and ${ccs.length - 15} more countries</p>` : ''}`),
     usTot ? sec('US states', geoSub(usTot, ' from the US'), sts.length ? `<div class="bars">${sts.map(([st, v]) => bar(US_STATES.get(st) || st, v, usTot)).join('')}</div>` : none) : '',
   ].join('');
+  // from opening the page to the title: what arrived, who left before it was up, and what kept it from coming up
+  const left = group('left'), gone = left.reduce((a, k) => a + (c[k] || 0), 0), fails = group('fail').filter(k => c[k]).sort((a, b) => c[b] - c[a]);
+  const steps = [...group('loading'), 'ready'], notes = [
+    c.unseen ? `${n(c.unseen)} loaded out of sight, ahead of time or in a background tab (${n(c.seen)} looked at later)` : '',
+    c.bot ? `${n(c.bot)} by crawlers and test browsers` : ''].filter(Boolean).join('; ');
+  const toTitle = !f.loadSince ? sec('Getting to the title', 'Counting starts with the next visit', none) : [
+    sec('Getting to the title', `Share of page opens · counting since ${f.loadSince}${notes ? `. Not counted as page opens: ${notes}` : ''}`, `<div class="bars">${steps.map(k => bar(label(k), c[k], opens)).join('')}</div>${
+      byDev ? `<div class="tw"><table><tr><th></th><td>Opened</td><td>Code</td><td>Map</td><td>Built</td><td>Title</td></tr>${DEVICES.filter(([d]) => c['open@' + d]).map(([d, l]) => `<tr><th>${esc(l)}</th><td>${n(c['open@' + d])}</td>${steps.map(k => `<td>${pct(c[k + '@' + d], c['open@' + d])}%</td>`).join('')}</tr>`).join('')}</table></div>` : ''}`),
+    sec('Left before the title', gone ? `${n(gone)} left while it was loading, after this long; ${n(c['left-back'])} of them came back and saw the title` : '', gone ? `<div class="bars">${left.map(k => bar(label(k), c[k], opens)).join('')}</div>` : none),
+    fails.length ? sec('What went wrong on the way', 'Share of page opens, also where the game put it right by itself', `<div class="bars">${fails.map(k => bar(label(k), c[k], opens, k === 'fail-ok' ? '' : 'err')).join('')}</div>`) : '',
+  ].join('');
   const body = !opens ? `<section>${none}</section>` : [
     sec('How far visits get', 'Share of page opens that reached each point', `<div class="bars">${funnel}</div>`),
     `<div class="grid3">${split('Visitors', group('who'), c)}${split('Devices', group('device'), c)}${split('Graphics', group('quality'), c)}</div>`,
     byDev ? sec('By device', '', `<div class="tw"><table><tr><th></th><td>Opened</td><td>Title</td><td>Played</td><td>5 min</td></tr>${byDev}</table></div>`) : '',
+    toTitle,
     where,
     sec('Loading time', 'Page open to title screen, share of titles reached', `<div class="bars">${loads.map(k => bar(label(k), c[k], ready)).join('')}</div>`),
     sec('What players try', plays ? 'Share of visits that started playing' : 'No one has started playing yet', plays ? `<div class="bars">${acts.map(([k, v]) => bar(label(k), v, plays)).join('')}</div>` : ''),

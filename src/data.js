@@ -1,33 +1,27 @@
-// Loads the baked world pack with streaming progress and gzip inflate in the browser.
-import { fetchRetry as fetchWithRetry } from './net.js';
+// The baked world pack: the campus map and the terrain, gzipped. The page has their downloads under way before the
+// game's code is here (start.js, window.__boot.files) and shows how far they are; a dev copy starts them here.
+import { download, fetchJSON } from './net.js';
 export async function loadWorld(onProgress) {
-  const base = window.__PACK || './data/pack/';
-  const man = await fetchRetry(base + 'manifest.json').then(r => r.json());
-  const total = man.files.reduce((a, f) => a + f.bytes, 0);
-  let got = 0;
-  const out = {};
-  for (const f of man.files) {
-    const res = await fetchRetry(base + f.name);
-    const reader = res.body.getReader();
-    const chunks = [];
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(value); got += value.length;
-      onProgress(Math.min(got / total, 1));
+  const B = window.__boot || {}, base = window.__PACK || './data/pack/';
+  try {
+    const list = B.files ? window.__FILES.map : (await fetchJSON(base + 'manifest.json')).files;
+    const total = list.reduce((a, f) => a + f.bytes, 0), got = list.map(() => 0);
+    const files = list.map((f, i) => (B.files ? B.files[f.name] : download(base + f.name, { size: f.bytes, onBytes: (n) => { got[i] = n; onProgress(Math.min(1, got.reduce((a, b) => a + b, 0) / total)); } })));
+    B.files = null;
+    const out = {};
+    for (const [i, f] of list.entries()) {
+      const body = await gunzip(await files[i]); files[i] = null;
+      if (f.name.endsWith('.bin.gz')) out[f.name.replace('.bin.gz', '')] = { grid: f.grid, buf: await body.arrayBuffer() };
+      else out[f.name.replace('.json.gz', '')] = JSON.parse(await body.text());
     }
-    const blob = new Blob(chunks);
-    const body = new Response(blob.stream().pipeThrough(new DecompressionStream('gzip')));
-    if (f.name.endsWith('.bin.gz')) out[f.name.replace('.bin.gz', '')] = { grid: f.grid, buf: await body.arrayBuffer() };
-    else out[f.name.replace('.json.gz', '')] = JSON.parse(await body.text());
-  }
-  if (out.terrain) out.world.terrain = out.terrain;
-  return out.world;
+    if (out.terrain) out.world.terrain = out.terrain;
+    return out.world;
+  } catch (e) { e.why = 'map'; throw e; }   // (what the loading screen says: start.js)
 }
-
-async function fetchRetry(url) {
-  try { return await fetchWithRetry(url); }
-  catch (e) { throw new Error(`Could not download the campus data (${e && e.message}). Check your connection and reload.`); }
+// (Safari before 16.4 can't unpack a gzip by itself)
+async function gunzip(bytes) {
+  if (typeof DecompressionStream === 'function') return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')));
+  return new Response((await import('three/addons/libs/fflate.module.js')).gunzipSync(bytes));
 }
 
 // Decode helpers: decimetre ints -> metres.

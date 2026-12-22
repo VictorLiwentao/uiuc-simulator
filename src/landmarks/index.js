@@ -1,162 +1,201 @@
 // Landmark registry. Each module in this folder exports:
 //   export const meta = { name, osm: ['w123', ...] (procedural footprints it replaces), flyover?: {r, h, y, a0},
-//                         ground?: true (the ground is cut away for it: built before the title wherever you start) }
+//                         ground?: true (the ground is cut away for it: built before the title wherever you start),
+//                         treesIn?: [x0, z0, x1, z1] (it looks at the trees, not shrubs, that earlier modules planted in
+//                         this box: areas.js keeps those, so it need not wait for the modules that plant them) }
 //   export function build(kit) -> { object: THREE.Object3D, interact?: [{x, z, r, label, id}], update?(dt, game) }
 // A big module may be a generator instead, export function* build(kit), with a bare `yield;` between its parts: it
 // is then built a slice at a time (in play, a few ms a frame) instead of holding the page until it is done.
+// Every meta is kept in areas.js too (npm run areas), so a module's code is downloaded only when it is about to be built:
+// after changing a meta, or adding a module, run that (tools/check.mjs says so).
 // Modules are built nearest the player first, some after the title is up (see createLandmarks); whatever needs a
 // module's result listens with landmarks.onBuilt(batch => ...): told once a batch is finished (streaming.js) and shown.
 // Budget per landmark: <= ~20k triangles, <= 3 draw calls (merge parts with kit.merge, share kit.material()).
 import { makeKit, lmTrees } from './kit.js';
-import { importRetry } from '../net.js';
+import { importRetry, moduleUrl } from '../net.js';
 import { nextFrame } from '../frame.js';
-import { AREAS, CELL as AREA_CELL } from './areas.js';
+import { AREAS, CELL as AREA_CELL, META, TREES } from './areas.js';
 
-const MODULES = [
-  () => import('./illini-union.js'),
-  () => import('./alma-mater.js'),
-  () => import('./foellinger.js'),
-  () => import('./altgeld.js'),
-  () => import('./memorial-stadium.js'),
-  () => import('./state-farm-center.js'),
-  () => import('./crce.js'),
-  () => import('./main-library.js'),
-  () => import('./grainger.js'),
-  () => import('./krannert-center.js'),
-  () => import('./japan-house.js'),
-  () => import('./lincoln-hall.js'),
-  () => import('./english-building.js'),
-  () => import('./siebel-cs.js'),
-  () => import('./eceb.js'),
-  () => import('./beckman.js'),
+const MODULES = {
+  'illini-union': () => import('./illini-union.js'),
+  'alma-mater': () => import('./alma-mater.js'),
+  'foellinger': () => import('./foellinger.js'),
+  'altgeld': () => import('./altgeld.js'),
+  'memorial-stadium': () => import('./memorial-stadium.js'),
+  'state-farm-center': () => import('./state-farm-center.js'),
+  'crce': () => import('./crce.js'),
+  'main-library': () => import('./main-library.js'),
+  'grainger': () => import('./grainger.js'),
+  'krannert-center': () => import('./krannert-center.js'),
+  'japan-house': () => import('./japan-house.js'),
+  'lincoln-hall': () => import('./lincoln-hall.js'),
+  'english-building': () => import('./english-building.js'),
+  'siebel-cs': () => import('./siebel-cs.js'),
+  'eceb': () => import('./eceb.js'),
+  'beckman': () => import('./beckman.js'),
   // Main Quad, modelled from reference photos
-  () => import('./henry-admin.js'),
-  () => import('./noyes-lab.js'),
-  () => import('./davenport-hall.js'),
-  () => import('./harker-hall.js'),
-  () => import('./natural-history.js'),
-  () => import('./smith-hall.js'),
-  () => import('./gregory-hall.js'),
+  'henry-admin': () => import('./henry-admin.js'),
+  'noyes-lab': () => import('./noyes-lab.js'),
+  'davenport-hall': () => import('./davenport-hall.js'),
+  'harker-hall': () => import('./harker-hall.js'),
+  'natural-history': () => import('./natural-history.js'),
+  'smith-hall': () => import('./smith-hall.js'),
+  'gregory-hall': () => import('./gregory-hall.js'),
   // Rest of campus, modelled from reference photos
-  () => import('./armory.js'),
-  () => import('./engineering-hall.js'),
-  () => import('./kenney-gym.js'),
-  () => import('./talbot-lab.js'),
-  () => import('./mumford-hall.js'),
-  () => import('./kinley-hall.js'),
-  () => import('./psychology-building.js'),
-  () => import('./lclb.js'),
-  () => import('./everitt-lab.js'),
-  () => import('./mech-eng-lab.js'),
-  () => import('./mseb.js'),
-  () => import('./loomis-lab.js'),
-  () => import('./roger-adams-lab.js'),
-  () => import('./architecture-building.js'),
-  () => import('./huff-hall.js'),
-  () => import('./observatory.js'),
-  () => import('./carillon.js'),
+  'armory': () => import('./armory.js'),
+  'engineering-hall': () => import('./engineering-hall.js'),
+  'kenney-gym': () => import('./kenney-gym.js'),
+  'talbot-lab': () => import('./talbot-lab.js'),
+  'mumford-hall': () => import('./mumford-hall.js'),
+  'kinley-hall': () => import('./kinley-hall.js'),
+  'psychology-building': () => import('./psychology-building.js'),
+  'lclb': () => import('./lclb.js'),
+  'everitt-lab': () => import('./everitt-lab.js'),
+  'mech-eng-lab': () => import('./mech-eng-lab.js'),
+  'mseb': () => import('./mseb.js'),
+  'loomis-lab': () => import('./loomis-lab.js'),
+  'roger-adams-lab': () => import('./roger-adams-lab.js'),
+  'architecture-building': () => import('./architecture-building.js'),
+  'huff-hall': () => import('./huff-hall.js'),
+  'observatory': () => import('./observatory.js'),
+  'carillon': () => import('./carillon.js'),
   // Engineering Quad, modelled from reference photos
-  () => import('./cif.js'),
-  () => import('./digital-computer-lab.js'),
-  () => import('./newmark-lab.js'),
-  () => import('./mntl.js'),
-  () => import('./ncsa.js'),
-  () => import('./eng-quad-art.js'),
+  'cif': () => import('./cif.js'),
+  'digital-computer-lab': () => import('./digital-computer-lab.js'),
+  'newmark-lab': () => import('./newmark-lab.js'),
+  'mntl': () => import('./mntl.js'),
+  'ncsa': () => import('./ncsa.js'),
+  'eng-quad-art': () => import('./eng-quad-art.js'),
   // Boneyard Creek's terraced channel and bridges (the ground is cut away along ../creek.js)
-  () => import('./boneyard-creek.js'),
+  'boneyard-creek': () => import('./boneyard-creek.js'),
   // Public art, memorials and small historic structures, modelled from reference photos
-  () => import('./mammoth.js'),
-  () => import('./quad-details.js'),
-  () => import('./north-east-art.js'),
-  () => import('./south-art.js'),
+  'mammoth': () => import('./mammoth.js'),
+  'quad-details': () => import('./quad-details.js'),
+  'north-east-art': () => import('./north-east-art.js'),
+  'south-art': () => import('./south-art.js'),
   // Campustown and Siebel Center for Design, modelled from reference photos
-  () => import('./siebel-design.js'),
-  () => import('./campustown.js'),
-  () => import('./campustown-more.js'),
-  () => import('./green-east.js'),
+  'siebel-design': () => import('./siebel-design.js'),
+  'campustown': () => import('./campustown.js'),
+  'campustown-more': () => import('./campustown-more.js'),
+  'green-east': () => import('./green-east.js'),
   // Rest of campus, round 3 (photo-modelled)
-  () => import('./isr.js'),
-  () => import('./green-goodwin.js'),
-  () => import('./burrill-morrill.js'),
-  () => import('./clsl.js'),
-  () => import('./eng-east.js'),
-  () => import('./mrl-esb.js'),
-  () => import('./north-eng.js'),
-  () => import('./gregory-sixth.js'),
-  () => import('./ag-gregory.js'),
-  () => import('./pennsylvania-ave.js'),
-  () => import('./armory-wright.js'),
-  () => import('./lincoln-ave.js'),
-  () => import('./more-art.js'),
-  () => import('./arc.js'),
+  'isr': () => import('./isr.js'),
+  'green-goodwin': () => import('./green-goodwin.js'),
+  'burrill-morrill': () => import('./burrill-morrill.js'),
+  'clsl': () => import('./clsl.js'),
+  'eng-east': () => import('./eng-east.js'),
+  'mrl-esb': () => import('./mrl-esb.js'),
+  'north-eng': () => import('./north-eng.js'),
+  'gregory-sixth': () => import('./gregory-sixth.js'),
+  'ag-gregory': () => import('./ag-gregory.js'),
+  'pennsylvania-ave': () => import('./pennsylvania-ave.js'),
+  'armory-wright': () => import('./armory-wright.js'),
+  'lincoln-ave': () => import('./lincoln-ave.js'),
+  'more-art': () => import('./more-art.js'),
+  'arc': () => import('./arc.js'),
   // Bike racks and parked bikes by the buildings and along Campustown's kerbs (OSM bicycle_parking + inferred)
-  () => import('./bike-racks.js'),
+  'bike-racks': () => import('./bike-racks.js'),
   // Residence halls and athletics, round 8 (photo-modelled)
-  () => import('./six-pack.js'),
-  () => import('./ikenberry.js'),
-  () => import('./lar-allen.js'),
-  () => import('./far-par.js'),
-  () => import('./athletics.js'),
-  () => import('./campus-south.js'),
+  'six-pack': () => import('./six-pack.js'),
+  'ikenberry': () => import('./ikenberry.js'),
+  'lar-allen': () => import('./lar-allen.js'),
+  'far-par': () => import('./far-par.js'),
+  'athletics': () => import('./athletics.js'),
+  'campus-south': () => import('./campus-south.js'),
   // Round 9: the streets and grounds of the busiest places, and the rest of the campus buildings
-  () => import('./streets-union-quad.js'),
-  () => import('./streets-green-wright.js'),
-  () => import('./streets-eng-quad.js'),
-  () => import('./streets-north-eng.js'),
-  () => import('./campus-fill-south.js'),
-  () => import('./campus-fill-east.js'),
-  () => import('./parking-decks.js'),
+  'streets-union-quad': () => import('./streets-union-quad.js'),
+  'streets-green-wright': () => import('./streets-green-wright.js'),
+  'streets-eng-quad': () => import('./streets-eng-quad.js'),
+  'streets-north-eng': () => import('./streets-north-eng.js'),
+  'campus-fill-south': () => import('./campus-fill-south.js'),
+  'campus-fill-east': () => import('./campus-fill-east.js'),
+  'parking-decks': () => import('./parking-decks.js'),
   // Round 10: Campustown towers, the Greek row, Urbana's edge, and the side streets and south campus grounds
-  () => import('./campustown-towers-north.js'),
-  () => import('./campustown-towers-mid.js'),
-  () => import('./west-greek.js'),
-  () => import('./urbana-east.js'),
-  () => import('./streets-campustown.js'),
-  () => import('./streets-south-campus.js'),
+  'campustown-towers-north': () => import('./campustown-towers-north.js'),
+  'campustown-towers-mid': () => import('./campustown-towers-mid.js'),
+  'west-greek': () => import('./west-greek.js'),
+  'urbana-east': () => import('./urbana-east.js'),
+  'streets-campustown': () => import('./streets-campustown.js'),
+  'streets-south-campus': () => import('./streets-south-campus.js'),
   // Round 11: the west edge of Campustown (The Rive, The Suites at Third, Legacy202, Greek houses) and Urbana's edge
-  () => import('./green-street-edge.js'),
-  () => import('./urbana-edge.js'),
+  'green-street-edge': () => import('./green-street-edge.js'),
+  'urbana-edge': () => import('./urbana-edge.js'),
   // Round 12: downtown Champaign, Research Park, and the grounds of Ikenberry, the stadium and the Goodwin / Fourth corridors
-  () => import('./downtown-north.js'),
-  () => import('./downtown-south.js'),
-  () => import('./research-park.js'),
-  () => import('./streets-ikenberry.js'),
-  () => import('./streets-stadium.js'),
-  () => import('./corridors-goodwin-fourth.js'),
-  () => import('./construction-sites.js'),
-  () => import('./emergency-phones.js'),
-  () => import('./building-signs.js'),
-  () => import('./krannert-art-museum.js'),
-];
+  'downtown-north': () => import('./downtown-north.js'),
+  'downtown-south': () => import('./downtown-south.js'),
+  'research-park': () => import('./research-park.js'),
+  'streets-ikenberry': () => import('./streets-ikenberry.js'),
+  'streets-stadium': () => import('./streets-stadium.js'),
+  'corridors-goodwin-fourth': () => import('./corridors-goodwin-fourth.js'),
+  'construction-sites': () => import('./construction-sites.js'),
+  'emergency-phones': () => import('./emergency-phones.js'),
+  'building-signs': () => import('./building-signs.js'),
+  'krannert-art-museum': () => import('./krannert-art-museum.js'),
+};
+
+// One entry per module, in this order: { file, load, i, meta, m (the module, once its code is here), ms, cells, reads,
+// trees, pre }. What areas.js knows is there from the start; a module missing from it is downloaded at every start and
+// counts as near everywhere, so a new one works before the table is refreshed.
+let ALL = Object.entries(MODULES).map(([file, load], i) => place({ file, load, i, meta: META[file] || null, m: null, pre: [] }));
+function place(t) {
+  const a = t.meta && AREAS[t.meta.name];
+  t.ms = a ? a[0] : 50; t.cells = a ? a[1] : null; t.trees = a ? a[3] || [] : null;
+  t.reads = !a || !!a[2] || !!(t.meta.treesIn && !TREES[t.meta.name]);   // (its trees are not in the table yet)
+  return t;
+}
+// A module's code, downloaded when it is first wanted. If it does not come (the line dropped, or this page is from
+// before an update and the file is gone) the module is left for later, a few times, and then for good: its plain
+// stand-in stays. Resolves to the module, or null.
+const CODE_TRIES = 5;
+function code(t) {
+  return t.coming || (t.coming = importRetry(t.load, import.meta.url).then((m) => { t.meta = m.meta; return (t.m = m); }, (e) => {
+    console.error('landmark code failed to load', t.file, e);
+    t.coming = null; t.fails = (t.fails || 0) + 1; t.after = performance.now() + 10e3 * 2 ** t.fails;
+    return null;
+  }));
+}
 
 export let LANDMARK_IDS = [];
-let loaded = [], ALL = [];
-export async function preload() {
-  loaded = (await Promise.all(MODULES.map(f => importRetry(f, import.meta.url).catch(e => { console.error('landmark failed to load', e); return null; })))).filter(Boolean);
-  LANDMARK_IDS = loaded.flatMap(m => m.meta.osm || []);
-  // every module with where it draws (areas.js); a module missing from the table counts as near everywhere
-  ALL = loaded.map((m, i) => { const a = AREAS[m.meta.name]; return { m, i, ms: a ? a[0] : 50, cells: a ? a[1] : null, reads: !a || !!a[2], trees: a ? a[3] || [] : null }; });
+// What the boot needs before it builds anything: every footprint the landmarks draw, and the code of the modules a
+// start at (x, z) builds (out to R metres).
+export async function preload(x = 0, z = 0, R = Infinity) {
+  const odd = ALL.filter(t => !t.meta);
+  if (odd.length) { await Promise.all(odd.map(code)); odd.forEach(place); ALL = ALL.filter(t => t.meta); }
+  LANDMARK_IDS = ALL.flatMap(t => t.meta.osm || []);
   // A module that reads the trees earlier modules planted (areas.js marks it) is built after the earlier modules that
   // planted trees in its area, as when every module was built at load in the registry's order: what it draws must not
   // depend on where you happened to start.
   for (const t of ALL) t.pre = t.reads ? ALL.filter(u => u.i < t.i && (!u.trees || u.trees.length) && touches(u.trees, t.cells)) : [];
+  const near = [...planOf(ALL, x, z, R)];
+  await Promise.all(near.map(code));
+  // (all of a version's files go at once when a new one takes their place: load the new one, while nothing is lost)
+  const B = window.__boot;
+  if (near.some(t => !t.m) && B && B.gone && await B.gone()) B.again('old');
   return LANDMARK_IDS;
 }
-// the modules a build around (x, z) out to R metres takes, prerequisites included (of those in `left`, default all)
+// The other modules' code, quietly, nearest to (x, z) first: into the browser's cache, not run yet, so that building one
+// later does not wait for the line. (The offline cache, once at work, has them already.)
+export async function fetchAhead(x, z) {
+  if (navigator.serviceWorker && navigator.serviceWorker.controller) return;
+  const urls = ALL.filter(t => !t.coming).sort((a, b) => distOf(a, x, z) - distOf(b, x, z)).map(t => moduleUrl(t.load, import.meta.url)).filter(Boolean);
+  const next = async () => { for (let u; (u = urls.shift());) await fetch(u, { priority: 'low' }).then(r => r.arrayBuffer()).catch(() => { /* asked for again when it is built */ }); };
+  await Promise.all([next(), next(), next(), next()]);
+}
 // how far (x, z) is from a module's drawing; 0 for one the ground was cut away for (meta.ground), so there is never a
 // hole where it goes
-const distOf = (t, x, z) => (t.m.meta.ground ? 0 : cellDist(t.cells, x, z));
+const distOf = (t, x, z) => (t.meta.ground ? 0 : cellDist(t.cells, x, z));
+// the modules a build around (x, z) out to R metres takes, prerequisites included (of those in `list`)
 function planOf(list, x, z, R) {
   const all = new Set(), walk = (t) => { if (all.has(t) || !list.includes(t)) return; all.add(t); t.pre.forEach(walk); };
   for (const t of list) if (distOf(t, x, z) <= R) walk(t);
   return all;
 }
 // names of the modules built first for a start at (x, z) (main.js: the rest get stand-ins until they are built)
-export function planNear(x, z, R) { return new Set([...planOf(ALL, x, z, R)].map(t => t.m.meta.name)); }
+export function planNear(x, z, R) { return new Set([...planOf(ALL, x, z, R)].filter(t => t.m).map(t => t.meta.name)); }
 // footprint id -> the modules that draw it (a footprint two modules claim goes with whichever is built first)
 export function landmarkOf() {
   const by = new Map();
-  for (const m of loaded) for (const id of m.meta.osm || []) { let a = by.get(id); if (!a) by.set(id, a = []); a.push(m.meta.name); }
+  for (const { meta } of ALL) for (const id of meta.osm || []) { let a = by.get(id); if (!a) by.set(id, a = []); a.push(meta.name); }
   return by;
 }
 
@@ -353,19 +392,23 @@ export function createLandmarks(ctx) {
   const todo = ALL.slice();
   // the title's flyover stops, every module's (from its meta and footprint: known before it is built); main.js visits
   // only those whose surroundings are built
-  for (const { m } of ALL) if (m.meta.flyover) {
-    const fp = m.meta.osm && m.meta.osm[0] ? kit.footprint(m.meta.osm[0]) : null;
-    const c = m.meta.flyover.center || (fp ? [fp.cx, fp.cz] : null);
-    if (c) out.flyover.push({ name: m.meta.name, x: c[0], z: c[1], ...m.meta.flyover });
+  for (const { meta } of ALL) if (meta.flyover) {
+    const fp = meta.osm && meta.osm[0] ? kit.footprint(meta.osm[0]) : null;
+    const c = meta.flyover.center || (fp ? [fp.cx, fp.cz] : null);
+    if (c) out.flyover.push({ name: meta.name, x: c[0], z: c[1], ...meta.flyover });
   }
-  // ?areas: note which modules read the trees planted before them
+  // world._lmTrees as the module being built sees it: the trees areas.js keeps for it (meta.treesIn), else every tree
+  // planted so far (?areas notes that it looked)
   let current = null;
-  if (MEASURE && ctx.world) {
-    const d = Object.getOwnPropertyDescriptor(ctx.world, '_lmTrees');
-    if (d && d.get) Object.defineProperty(ctx.world, '_lmTrees', { configurable: true, get() { if (current) current.reads = true; return d.get(); } });
-  }
-  out.registry = loaded.map(m => m.meta.name);   // (the registry's order, for tools)
+  if (ctx.world) Object.defineProperty(ctx.world, '_lmTrees', { configurable: true, get() {
+    if (current && current.trees) return current.trees;
+    if (current && !current.box) current.reads = true;
+    return lmTrees(ctx.world);
+  } });
+  const keptTrees = (meta) => { const f = meta.treesIn && TREES[meta.name], o = []; if (!f) return null; for (let i = 0; i < f.length; i += 2) o.push({ x: f[i], z: f[i + 1], kind: 'orn' }); return o; };
+  out.registry = ALL.map(t => t.meta.name);   // (the registry's order, for tools)
   out.left = () => todo.length;   // (modules not started yet)
+  out.due = () => { const n = performance.now(); return todo.some(t => !(t.after > n)); };   // (one that may start now: see code())
   out.leftMs = () => todo.reduce((a, t) => a + t.ms, 0);
   // modules started but whose batch is not finished yet (out.onBatch): not there yet as far as anyone outside is concerned
   const making = [];
@@ -403,12 +446,14 @@ export function createLandmarks(ctx) {
     const run = async () => {
       busy++;
       try {
-        const pick = opt.only ? (todo.includes(opt.only) ? [{ t: opt.only, d: 0 }] : []) : todo.map(t => ({ t, d: distOf(t, x, z) })).filter(p => p.d <= R);
+        const now = performance.now();
+        const pick = opt.only ? (todo.includes(opt.only) ? [{ t: opt.only, d: 0 }] : []) : todo.map(t => ({ t, d: distOf(t, x, z) })).filter(p => p.d <= R && !(p.t.after > now));
         pick.sort(opt.registryOrder ? (a, b) => a.t.i - b.t.i : (a, b) => (a.d - b.d) || (a.t.i - b.t.i));
         // opt.limitMs: only the nearest, up to about that much building (always at least one)
         if (opt.limitMs) { let acc = 0, k = 0; while (k < pick.length && (k === 0 || acc + pick[k].t.ms <= opt.limitMs)) acc += pick[k++].t.ms; pick.length = k; }
         const all = new Set(), walk = (t) => { if (all.has(t) || !todo.includes(t)) return; all.add(t); t.pre.forEach(walk); };
         pick.forEach(p => walk(p.t));
+        for (const t of all) code(t);   // (side by side; each is waited for when its turn comes)
         const batch = [], tot = [...all].reduce((a, t) => a + t.ms, 0) || 1;
         out.jobMs = tot;
         let done = 0;
@@ -418,8 +463,9 @@ export function createLandmarks(ctx) {
           todo.splice(todo.indexOf(t), 1); making.push(t);
           for (const u of t.pre) await one(u);   // (earlier overlapping modules first)
           if (opt.onProgress) opt.onProgress(Math.min(1, done / tot));
+          if (!await code(t)) { if (t.fails < CODE_TRIES) todo.push(t); return; }
           await pause();
-          const rec = await buildOne(t.m);
+          const rec = await buildOne(t);
           if (rec) batch.push(rec);
           done += t.ms;
         };
@@ -442,7 +488,7 @@ export function createLandmarks(ctx) {
   // holds them in that order, which tools/flicker-check.mjs files overlaps by)
   out.buildAll = (opt = {}) => out.buildNear(0, 0, Infinity, { ...opt, registryOrder: true });
   // the modules buildNear(x, z, R) would build now (prerequisites included), without building them
-  out.plan = (x, z, R) => [...planOf(todo, x, z, R)].map(t => t.m.meta);
+  out.plan = (x, z, R) => [...planOf(todo, x, z, R)].map(t => t.meta);
   // how much building (ms at desktop speed) a trip to (x, z) would wait for
   out.costNear = (x, z, R) => [...planOf(todo, x, z, R)].reduce((a, t) => a + t.ms, 0);
   // the one unbuilt module nearest (x, z), if it is within R (the background builder in main.js takes one at a time,
@@ -456,10 +502,10 @@ export function createLandmarks(ctx) {
 
   // one module: build it (a generator build pauses at its yields), add it to the scene, split, pack, hand back its
   // scratch memory. Its time counts only while it runs.
-  async function buildOne(m) {
-    const tr = tracker = FREE ? trackBuffers(ctx.THREE) : null;
+  async function buildOne(t) {
+    const m = t.m, tr = tracker = FREE ? trackBuffers(ctx.THREE) : null;
     let ms = 0, t0 = performance.now(), maxStep = 0;
-    const me = { reads: false }; out.building = m.meta.name;   // (the module under way, for debugging)
+    const me = { reads: false, box: m.meta.treesIn, trees: keptTrees(m.meta) }; out.building = m.meta.name;   // (the module under way, for debugging)
     // (maxStep: the longest the module held the page in one go; a generator build's yields keep it short)
     const step = async () => { const d = performance.now() - t0; ms += d; if (d > maxStep) maxStep = d; current = null; await pause(); current = me; t0 = performance.now(); };
     current = me;
@@ -477,6 +523,7 @@ export function createLandmarks(ctx) {
       ctx.scene.add(res.object);
       res.object.updateMatrixWorld(true);
       // (where it has any effect: what it draws, the trees it plants, the walls it puts up)
+      const planted = MEASURE ? lmTrees(ctx.world).slice(nT0).map(t => [t.x, t.z, t.kind === 'shrub']) : null;
       const treeCells = MEASURE ? objectCells(ctx.THREE, new ctx.THREE.Object3D(), lmTrees(ctx.world).slice(nT0).map(t => [t.x - 1, t.z - 1, t.x + 1, t.z + 1])) : null;
       const cells = MEASURE ? objectCells(ctx.THREE, res.object, [
         ...(ctx.world ? lmTrees(ctx.world) : []).slice(nT0).map(t => [t.x - 1, t.z - 1, t.x + 1, t.z + 1]),
@@ -498,7 +545,7 @@ export function createLandmarks(ctx) {
       tail.weld = performance.now() - tq;
       t0 = performance.now();
       const rec = { meta: m.meta, ...res, ms, maxStep, tail };
-      if (cells) { rec.cells = cells; rec.reads = me.reads; rec.treeCells = treeCells; }
+      if (cells) Object.assign(rec, { file: t.file, i: t.i, cells, reads: me.reads, treeCells, planted });
       out.list.push(rec);
       if (res.interact) out.interact.push(...res.interact);
       if (res.update) out.updaters.push(res.update);

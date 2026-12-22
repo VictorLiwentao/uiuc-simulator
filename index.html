@@ -82,7 +82,11 @@
   #loadbar { height: 2px; background: rgba(244,234,216,0.16); overflow: hidden; }
   #loadfill { height: 100%; width: 0%; background: var(--gold); transition: width 0.25s ease; }
   #loadmsg { margin-top: 12px; font-size: 13px; letter-spacing: 0.08em; opacity: 0.62; min-height: 1.2em; }
-  #loaderr { margin-top: 12px; font-size: 14px; max-width: 420px; line-height: 1.45; }
+  #loaderr, #loadslow { margin-top: 14px; font-family: var(--ui); font-size: 15px; max-width: 420px; line-height: 1.5; text-align: left; }
+  #loaderr small { display: block; margin-top: 8px; font-size: 12px; opacity: 0.55; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+  #loadagain { display: block; margin-top: 18px; padding: 13px 26px; border-radius: 14px; font-family: var(--ui); font-size: 16px; font-weight: 800; letter-spacing: 0.06em; color: #fff;
+    background: linear-gradient(100deg, #ff6a12 0%, #e85a0c 55%, #c9480a 100%); box-shadow: 0 10px 28px rgba(255,95,5,0.28), inset 0 1px 0 rgba(255,255,255,0.28); touch-action: manipulation; }
+  #loadagain:hover, #loadagain:focus-visible { filter: brightness(1.07); outline: 3px solid rgba(255,214,170,0.55); }
   /* the old five-button menu stays in the DOM (hud.js binds it) but the title menu below (built by src/title.js) replaces it */
   #menu { display: none !important; }
   .crest, h1.title, .tagline, #nowline { text-shadow: 0 2px 16px rgba(8,14,28,0.85), 0 0 3px rgba(8,14,28,0.6); }
@@ -181,7 +185,8 @@
   #ldtipt { font-size: 14.5px; line-height: 1.45; opacity: 0.92; transition: opacity 0.45s ease, transform 0.45s ease; }
   #ldtipt.out { opacity: 0; transform: translateY(4px); }
   #ldtipt kbd { font: 700 12px var(--ui); padding: 0 6px; border-radius: 5px; border: 1px solid rgba(244,234,216,0.5); border-bottom-width: 2px; }
-  #loaderr:not(.hidden) ~ #ldtip, #curtain.failed #ldtip { display: none; }
+  #curtain.failed #ldtip, #curtain.failed #loadbar, #curtain.failed #loadpct { display: none; }
+  #curtain.failed:not(.live) #loadmsg { font-size: 19px; font-weight: 700; letter-spacing: 0; opacity: 1; }
   @media (max-width: 600px) { #ldmoon { width: 34px; height: 34px; top: 8%; right: 9%; } #madeby { font-size: 11px; letter-spacing: 0.24em; }
     #ldcity { height: min(26vh, 220px); bottom: calc(46px + var(--sab)); } #ldground { height: calc(47px + var(--sab)); } #curtain:not(.live) { padding-top: max(16vh, calc(var(--sat) + 28px)); } }
   @media (max-height: 520px) and (orientation: landscape) { #curtain:not(.live) { padding-top: calc(var(--sat) + 18px); } #ldtip { display: none; } #ldcity { height: 32vh; } #curtain:not(.live) #loadwrap { margin-top: 18px; } #madeby { margin-top: 8px; }
@@ -223,7 +228,9 @@
   <div id="loadwrap">
     <div id="loadbar"><div id="loadfill"></div></div>
     <div id="loadrow"><div id="loadmsg">Opening the gates…</div><div id="loadpct">0%</div></div>
-    <div id="loaderr" class="hidden"></div>
+    <div id="loaderr" class="hidden" role="alert"></div>
+    <div id="loadslow" class="hidden">This is taking longer than it should. You can keep waiting, or start again.</div>
+    <button id="loadagain" class="hidden">Try again</button>
   </div>
   <div id="ldtip" class="ld"><span class="k">Tip</span><span id="ldtipt"></span></div>
   <div id="menu" class="hidden">
@@ -240,7 +247,7 @@
 <div id="ui-root"></div>
 
 <script>
-  // Paints before any module loads; errors land on the curtain instead of a stuck bar.
+  // The loading screen, painted before anything is downloaded.
   window.__boot = { t0: performance.now() };
   // The tab's title while the game loads in a background tab: how far it has got, then that it is ready to play (or
   // that loading stopped). In front it is always the page's own title (search engines and link previews read that
@@ -320,20 +327,8 @@
       setTimeout(function () { ti = (ti + 1) % tips.length; el.innerHTML = tips[ti]; el.classList.remove('out'); }, 450);
     }, 5200);
   })();
-  window.__fail = function (msg) {
-    var e = document.getElementById('loaderr'); if (!e) return;
-    e.classList.remove('hidden'); e.textContent = msg; var cu = document.getElementById('curtain'); if (cu) cu.classList.add('failed');
-    var m = document.getElementById('loadmsg'); if (m) m.textContent = 'Something went wrong';
-    window.__tabTitle('fail');
-  };
-  window.addEventListener('error', function (ev) { if (!window.__ready) window.__fail('Error: ' + (ev.message || ev)); });
-  window.addEventListener('unhandledrejection', function (ev) { if (!window.__ready) window.__fail('Error: ' + (ev.reason && ev.reason.message || ev.reason)); });
-  // (a message only: the bar stays where loading has got to)
-  setTimeout(function () { if (!window.__ready && !document.querySelector('#loaderr:not(.hidden)')) window.__setLoad(window.__loadFrac || 0, 'Still building the campus… (slower devices take a little longer)'); }, 12000);
-  (function () {
-    var c = document.createElement('canvas');
-    if (!c.getContext('webgl2')) window.__fail('This browser does not support WebGL 2, which the campus needs. Try a recent Chrome, Safari, Edge or Firefox.');
-  })();
+  // (src/start.js, next, takes it from here: the downloads, and what to say or do when one of them fails)
+  window.__fail = function (msg) { var e = document.getElementById('loaderr'); e.textContent = msg; e.classList.remove('hidden'); };
 </script>
 <script type="importmap">
 { "imports": {
@@ -345,6 +340,7 @@
   "@noble/secp256k1": "./node_modules/@noble/secp256k1/index.js"
 } }
 </script>
+<script type="module" src="./src/start.js"></script>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

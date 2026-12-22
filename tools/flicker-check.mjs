@@ -12,6 +12,7 @@
 import puppeteer from 'puppeteer-core';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import { ALONE } from './page-prelude.mjs';
 
 const argv = process.argv.slice(2);
 const DIST = argv.includes('--dist'), UPDATE = argv.includes('--update');
@@ -31,6 +32,7 @@ try {
   const page = await browser.newPage();
   await page.setViewport({ width: 800, height: 500 });
   page.on('pageerror', e => errors.push(e.message));
+  await page.evaluateOnNewDocument(ALONE);
   // (allnow: every landmark built before the title, as the scan needs them all; they otherwise stream in after it)
   const q = `debug&allnow&keepcpu&nopool&wx=clear&q=high&t=13${DIST ? '' : '&trace'}`;
   await page.goto(`http://localhost:${PORT}/?${q}`, { waitUntil: 'load', timeout: 0 });

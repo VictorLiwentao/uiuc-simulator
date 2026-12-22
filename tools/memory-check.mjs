@@ -16,6 +16,7 @@ import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import net from 'node:net';
 import fs from 'node:fs';
+import { ALONE } from './page-prelude.mjs';
 
 const run = promisify(execFile);
 const argv = process.argv.slice(2);
@@ -43,7 +44,8 @@ async function measure(port) {
   try {
     const p = await b.newPage();
     await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
-    // tests never reach the real stats server or Cloudflare's analytics
+    // tests never reach the real stats server or Cloudflare's analytics, nor the people on the public campus
+    await p.evaluateOnNewDocument(ALONE);
     await p.setRequestInterception(true);
     p.on('request', r => (/^https?:\/\/([a-z0-9-]+\.)*(illinoissimulator\.com|cloudflareinsights\.com)\//.test(r.url()) ? r.abort() : r.continue()));
     p.on('pageerror', e => errors.push(e.message));

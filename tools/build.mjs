@@ -4,6 +4,7 @@ import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 
 (await import('node:child_process')).execFileSync(process.execPath, ['tools/export-courses.mjs', '--check'], { stdio: 'inherit' });   // the ghost server's courses match the races
 const out = 'dist';
@@ -27,6 +28,8 @@ for (const f of man.files) h.update(fs.readFileSync(`data/pack/${f.name}`));
 const packDir = `data/pack-${h.digest('hex').slice(0, 10)}`;
 fs.mkdirSync(`${out}/${packDir}`, { recursive: true });
 for (const f of [...man.files.map(f => f.name), 'manifest.json']) fs.copyFileSync(`data/pack/${f}`, `${out}/${packDir}/${f}`);
+// (the page goes on with a broken download until it has this many bytes: src/net.js)
+for (const f of man.files) if (fs.statSync(`data/pack/${f.name}`).size !== f.bytes) { console.error(`data/pack/manifest.json has the wrong size for ${f.name}`); process.exit(1); }
 
 // photo material textures (data/tex, from tools/pack_textures.py), content-hashed the same way
 const texFiles = fs.readdirSync('data/tex').filter(f => /\.(jpg|json|txt)$/.test(f)).sort();
@@ -51,13 +54,22 @@ const pplDir = `data/people-${hp.digest('hex').slice(0, 10)}`;
 fs.mkdirSync(`${out}/${pplDir}`, { recursive: true });
 for (const f of pplFiles) fs.copyFileSync(`data/people/${f}`, `${out}/${pplDir}/${f}`);
 
-// The entry and the shared chunks it imports, retried like every other download (src/net.js): a host can answer 503 for
-// a moment (GitHub Pages does just after a deploy), and a plain <script src> would leave the loading bar stuck. A browser
-// that remembers a failed module gets the entry under a fresh query on the last try.
-const bootRetry = (src) => `(function go(i) { import('./${src}' + (i === 3 ? '?retry=3' : '')).catch(function (e) { if (i < 3) setTimeout(function () { go(i + 1); }, 700 * (i + 1)); else if (window.__fail) window.__fail('Could not download the game (' + (e && e.message) + '). Check your connection and reload.'); }); })(0);`;
+// The page itself carries the start script (src/start.js: it counts the visit, starts the downloads and deals with what
+// goes wrong) and names what the title waits for: the campus map, and the entry with the shared chunks it imports.
+// Naming those in the head (modulepreload) has them come side by side, not wave after wave as each is found to need more.
+const parts = new Set(), need = (o) => { if (!parts.has(o)) { parts.add(o); for (const i of res.metafile.outputs[o].imports) if (i.kind === 'import-statement') need(i.path); } };
+need(entry);
+const files = { code: './' + path.relative(out, entry), map: man.files, parts: Object.fromEntries([...parts].map(p => [path.relative(out, p), zlib.gzipSync(fs.readFileSync(p)).length])) };
+const start = await esbuild.build({
+  entryPoints: ['src/start.js'], bundle: true, minify: true, format: 'iife', write: false, legalComments: 'none',
+  target: 'es2017', supported: { 'dynamic-import': true }, define: { __DEV__: 'false' },   // (old browsers get as far as being told)
+});
 let html = fs.readFileSync('index.html', 'utf8');
+const swap = (from, to) => { if (!html.includes(from)) { console.error('index.html has lost', from); process.exit(1); } html = html.replace(from, () => to); };
 html = html.replace(/<script type="importmap">[\s\S]*?<\/script>\n?/, '');
-html = html.replace('<script type="module" src="./src/main.js"></script>', `<script>window.__PACK = './${packDir}/'; window.__TEX = './${texDir}/'; window.__ITEX = './${itexDir}/'; window.__PEOPLE = './${pplDir}/';</script>\n<script type="module">${bootRetry(path.relative(out, entry))}</script>`);
+swap('<script type="module" src="./src/main.js"></script>\n', '');
+swap('<script type="module" src="./src/start.js"></script>', `<script>window.__PACK = './${packDir}/'; window.__TEX = './${texDir}/'; window.__ITEX = './${itexDir}/'; window.__PEOPLE = './${pplDir}/'; window.__FILES = ${JSON.stringify(files)};</script>\n<script>${start.outputFiles[0].text.trim()}</script>`);
+swap('</head>', Object.keys(files.parts).map(p => `<link rel="modulepreload" href="./${p}">`).join('\n') + '\n</head>');
 fs.writeFileSync(`${out}/index.html`, html);
 // The link-preview picture (index.html's og:image and twitter:image: what a link pasted into Discord, GroupMe, Slack or
 // iMessage shows), as it is; every picture the page names must be in the build at that path.

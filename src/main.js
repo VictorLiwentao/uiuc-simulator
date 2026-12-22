@@ -9,7 +9,7 @@ import { Collision } from './collision.js';
 import { Input } from './input.js';
 import { Player } from './player.js';
 import { CameraRig } from './camera.js';
-import { initialQuality, AutoScaler, PRESETS, phoneRules } from './quality.js';
+import { initialQuality, AutoScaler, PRESETS, phoneRules, afterContextLoss } from './quality.js';
 import { setPeopleQuality, peopleIndex } from './avatars.js';
 import { SPAWN, isTouch, params, proj, unproj } from './config.js';
 import { bakeRoofMap } from './roofmap.js';
@@ -38,7 +38,7 @@ import { Lamps } from './lamps.js';
 import { installTerrainShaders, Terrain } from './terrain.js';
 import { installMatrixSkips, setMatrixSkips, matrixAudit } from './matrices.js';
 import { installShadowKinds } from './shadowkinds.js';
-import { createLandmarks, preload as preloadLandmarks, planNear, landmarkOf } from './landmarks/index.js';
+import { createLandmarks, preload as preloadLandmarks, fetchAhead, planNear, landmarkOf } from './landmarks/index.js';
 import { tagWindows } from './materials.js';
 import { WeldPool } from './weld.js';
 import { planPack, packObject, checkPacked, packColors } from './pack.js';
@@ -59,9 +59,10 @@ import { Compete } from './compete/index.js';
 import { SkyStreak } from './skystreak.js';
 import { Streaming } from './streaming.js';
 import { markBoot } from './stats.js';
+import { reach } from './tally.js';
 import { startWebAnalytics } from './webanalytics.js';
 import { nextFrame } from './frame.js';
-markBoot();   // (as early as possible: the play stats count page opens that never finish loading)
+markBoot();   // (as early as possible: the play stats count how far a load gets)
 startWebAnalytics();   // (the same: Cloudflare counts a visit even if it ends before the game is ready)
 
 // real ground relief (?flat turns it off); the shader patch must be in place before anything compiles
@@ -72,7 +73,8 @@ if (!params.has('allmatrices')) installMatrixSkips(THREE);
 if (params.has('matrixaudit')) matrixAudit(THREE, true);   // and every object found wrong is logged as an error
 
 const setLoad = (f, m) => window.__setLoad && window.__setLoad(f, m);
-const yieldFrame = nextFrame;   // (the next frame; at once in a background tab, so loading goes on there: frame.js)
+// (the next frame; at once in a background tab, so loading goes on there: frame.js. A load that has failed stops here)
+const yieldFrame = () => (window.__boot.failed ? new Promise(() => {}) : nextFrame());
 
 // Let a vertex array go once it is on the GPU. Dropping the reference alone leaves the bytes to the next full garbage
 // collection, which the browser may put off for minutes: ~1 GB of boot leftovers sat in memory after loading, and a
@@ -206,11 +208,20 @@ async function boot() {
   let crashed = null;
   try { crashed = JSON.parse(sessionStorage.getItem('uiuc.live') || 'null'); sessionStorage.removeItem('uiuc.live'); } catch (e) { crashed = null; }
   if (crashed && !(Date.now() - crashed.t < 20 * 60e3)) crashed = null;
-  if (crashed && phoneRules() && !localStorage.getItem('uiuc.lowmem')) { localStorage.setItem('uiuc.lowmem', '1'); crashed.lighter = true; }   // (not a touch-screen laptop: quality.js)
+  // (the same when it was stopped while loading, or lost its graphics there: start.js knows what ended the last try)
+  const B = window.__boot, ended = crashed || B.why === 'killed' || B.why === 'gpu';
+  const lighter = !!ended && phoneRules() && !localStorage.getItem('uiuc.lowmem');   // (not a touch-screen laptop: quality.js)
+  if (lighter) localStorage.setItem('uiuc.lowmem', '1');
   addEventListener('pagehide', () => { try { sessionStorage.removeItem('uiuc.live'); } catch (e) { /* private mode */ } });
   const canvas = document.getElementById('gl');
   const quality = initialQuality();
-  setPeopleQuality(quality); peopleIndex().catch((e) => console.warn('people:', e)); // the people load alongside the world
+  setPeopleQuality(quality);
+  // What is downloaded, in the order it is needed: the campus map (under way since the page opened: start.js), then the
+  // code of the landmarks around where this visit most likely starts, then the people, then the other landmarks' code.
+  // (?allnow, and ?snap for pictures, build every landmark before the title.)
+  const start = startSpot(), bootAll = params.has('allnow') || params.has('snap');
+  const nearCode = Promise.resolve(B.mapped).then(() => preloadLandmarks(start.x, start.z, bootAll ? Infinity : BOOT_R));
+  nearCode.then(() => peopleIndex()).catch((e) => console.warn('people:', e)).then(() => fetchAhead(start.x, start.z));
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.aa, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('snap') });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
@@ -228,40 +239,39 @@ async function boot() {
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     if (hudReady) hud.contextLost();
-    else if (window.__fail) window.__fail('The 3D graphics stopped while the campus was loading. Reload the page to try again.');
+    else if (!B.again('gpu')) { localStorage.setItem('uiuc.quality', afterContextLoss(quality.key)); B.fail('gpu'); }   // (twice: the next try is lighter)
   });
 
-  setLoad(0.03, 'Fetching the campus map…');
-  const world = await loadWorld((f) => setLoad(0.03 + f * 0.62, `Fetching the campus map… ${Math.round(f * 100)}%`));
-  setLoad(0.66, 'Lighting the golden hour…'); await yieldFrame();
+  // (each step's share of the bar is about its share of the time on a phone; the downloads' is B.DL: start.js)
+  setLoad(0, 'Fetching the campus map…');
+  const world = await loadWorld((f) => setLoad(f * B.DL));
+  setLoad(B.DL, 'Lighting the golden hour…'); await yieldFrame();
   const env = new Environment(renderer, scene);
   env.sun.shadow.mapSize.set(quality.shadow, quality.shadow);
   if (params.has('t')) env.setHour(+params.get('t'));
   else env.setClock(localStorage.getItem('uiuc.clock') || 'real'); // Champaign's real time unless the player chose otherwise
 
-  setLoad(0.7, 'Laying the lawns and sidewalks…'); await yieldFrame();
+  setLoad(0.35, 'Laying the lawns and sidewalks…'); await yieldFrame();
   const terrain = new Terrain(TERRAIN ? world.terrain : null); terrain.setEnabled(TERRAIN);
   const ground = buildGround(world, scene, quality, terrain);
-  setLoad(0.78, 'Raising ten thousand buildings…'); await yieldFrame();
+  setLoad(0.47, 'Raising ten thousand buildings…'); await yieldFrame();
   // dev only: tag landmark faces with the source lines that made them (tools/flicker-check.mjs names them)
   if ((typeof __DEV__ === 'undefined' || __DEV__) && params.has('trace')) await import('./dev/trace.js');
-  const hiddenIds = await preloadLandmarks();
+  const hiddenIds = await nearCode;
   // Landmarks are built nearest first (landmarks/index.js): those around where this visit most likely starts before the
   // title, the rest behind it and during play. Until one is built its footprints are drawn plainly (stand-ins).
-  // ?allnow (and ?snap, for pictures) builds every one before the title, as before.
-  const start = startSpot();
-  const bootSet = params.has('allnow') || params.has('snap') ? null : planNear(start.x, start.z, BOOT_R);
+  const bootSet = bootAll ? null : planNear(start.x, start.z, BOOT_R);
   const standIn = new Map(), lmOf = landmarkOf();
   if (bootSet) for (const [id, names] of lmOf) if (!names.some(n => bootSet.has(n))) standIn.set(id, names.join(' | '));
   const buildings = buildBuildings(world, scene, new Set(hiddenIds), standIn);
   const collision = new Collision(buildings.records);
   // ponds and lakes block walking (rings in decimetres)
   for (const [cls, f] of world.areas) if (cls === 'water') { const r = []; for (let i = 0; i < f.length; i += 2) r.push([f[i] / 10, f[i + 1] / 10]); if (r.length >= 3) collision.polys[collision.addPoly(r, 0.4)].water = true; }
-  setLoad(0.86, 'Planting the elms and oaks…'); await yieldFrame();
+  setLoad(0.53, 'Planting the elms and oaks…'); await yieldFrame();
   const trees = new Trees(world, scene, quality);
-  setLoad(0.9, 'Setting out benches and lamps…'); await yieldFrame();
+  setLoad(0.57, 'Setting out benches and lamps…'); await yieldFrame();
   const props = buildProps(world, scene, quality, collision);
-  setLoad(0.92, 'Carving the landmarks…'); await yieldFrame();
+  setLoad(0.58, 'Carving the landmarks…'); await yieldFrame();
   // Welding (weld.js) runs in background threads while the landmarks are built: the plain city and the paving now, each
   // landmark the moment it is built (after its windows are tagged, as the weld keeps every attribute). Same result as
   // welding them one after another afterwards; ?noweldworker welds on this thread, ?noweld not at all.
@@ -283,7 +293,7 @@ async function boot() {
   // same picture from far fewer GPU bytes, which phones need. ?nopack turns it off.
   const PACK = !params.has('nopack');
   const landmarks = createLandmarks({ THREE, scene, world, buildings, collision, U, pack: PACK ? (obj) => packObject(obj, planPack([{ object: obj }])) : null, onBuilt: weldBuilt });
-  const carving = (f) => setLoad(0.92 + f * 0.05, `Carving the landmarks… ${Math.round(f * 100)}%`);
+  const carving = (f) => setLoad(0.58 + f * 0.24, `Carving the landmarks… ${Math.round(f * 100)}%`);
   const bootBatch = bootSet ? await landmarks.buildNear(start.x, start.z, BOOT_R, { onProgress: carving }) : await landmarks.buildAll({ onProgress: carving });
   for (const r of bootBatch) r.object.visible = true;   // (each module stays hidden until it is finished)
   // the trees the landmarks planted: handed to trees.js as each batch is finished
@@ -291,7 +301,7 @@ async function boot() {
   const takeTrees = () => { const L = world._lmTrees; if (L.length > treesTaken) { trees.addExtra(L.slice(treesTaken)); treesTaken = L.length; } };
   takeTrees();
   if (PACK) try { checkPacked([scene]); } catch (e) { console.error('pack check failed', e); }
-  setLoad(0.97, 'Lighting the windows…'); await yieldFrame();
+  setLoad(0.82, 'Lighting the windows…'); await yieldFrame(); reach('built');
   // which glass is a window, so it can light up at night; then index shared corners: same look, less vertex work (see
   // weld.js). Both in slices, so the page stays responsive.
   let tSlice = performance.now();
@@ -354,7 +364,7 @@ async function boot() {
   // bake the landmarks' roof heights (this first draw also puts their meshes on the GPU), then the plain city's, and keep
   // every footprint's drawn roof (solids.js) for the board, the Illini Suit, the cannon and the camera. Then nothing reads
   // the triangles any more: let them go.
-  setLoad(0.975, 'Measuring the rooftops…'); await yieldFrame();
+  setLoad(0.87, 'Measuring the rooftops…'); await yieldFrame();
   try {
     const lm = landmarks.list.map(l => l.object).filter(Boolean);
     const roof = params.has('roofrays') ? null : bakeRoofMap(renderer, scene, lm, player.landmarkRayTargets());
@@ -540,18 +550,19 @@ async function boot() {
 
   // compile every material's shader before the first frame (in parallel where the browser can): otherwise the first
   // frame does it all at once and the page freezes for a second or more just as the title appears
-  setLoad(0.99, 'Warming up…'); await yieldFrame();
+  setLoad(0.94, 'Warming up…'); await yieldFrame();
   try { fun.prime(); } catch (e) { console.warn(e); }
   try { await Promise.race([game.warmCompile(scene), new Promise(r => setTimeout(r, 5000))]); } catch (e) { /* the first frame will compile what is left */ }
   try { await gadgets.rehearse(() => { renderer.shadowMap.needsUpdate = true; post.render(0); }); } catch (e) { console.warn('gadget rehearsal skipped', e); }
   if (!params.has('keepcpu')) try { game.canvasFreed = releaseCanvasTextures(scene, renderer, game.canvasRefs = []); } catch (e) { console.warn('canvas release skipped', e); }
   try { mp.warmUp(); } catch (e) { /* multiplayer will retry when it joins */ }
   nudgeCollector(isTouch, params);   // clear the garbage loading left, behind the loading screen (gcnudge.js)
+  if (B.failed) return;   // (the loading screen says why)
   setLoad(1, 'Ready');
   // photo textures: streamed after the start (tests and snapshots wait for them)
   if (params.has('snap')) await loadTextures(renderer, true); else loadTextures(renderer, false, undefined, isTouch && quality.key === 'low' ? 256 : 0);
   step(1 / 60);
-  window.__ready = true;
+  window.__ready = true; stats.noteReady();
   if (window.__tabTitle) window.__tabTitle('ready');   // (a tab in the background says so in its title: index.html)
   hud.showMenu(); title.show();
   if (params.has('play')) hud.startPlay();
@@ -559,8 +570,9 @@ async function boot() {
     hud.welcomed = true;   // (no first-visit welcome over this)
     title.resume(spawns.last());
     const auto = (localStorage.getItem('uiuc.quality') || 'auto') === 'auto';
-    setTimeout(() => hud.toast('Back where you left off', 'Your browser reloaded the game, so you have been put back where you were.' + (crashed.lighter && auto ? ' Graphics now start on Low to keep things steady (Settings can change that).' : ''), 8000), 1200);
+    setTimeout(() => hud.toast('Back where you left off', 'Your browser reloaded the game, so you have been put back where you were.' + (lighter && auto ? ' Graphics now start on Low to keep things steady (Settings can change that).' : ''), 8000), 1200);
   }
+  else if (lighter && quality.key === 'low') setTimeout(() => hud.toast('Graphics set to Low', 'The game was stopped while it was loading last time, so graphics now start on Low to keep things steady (Settings can change that).', 8000), 1200);
   if (params.has('pos')) { const [x, z, yaw] = params.get('pos').split(',').map(Number); sim.tp(x, z, yaw || 0); }
   if (!params.has('snap')) loop();
 }
@@ -590,4 +602,4 @@ function defaultFlyover(world) {
   return out;
 }
 
-boot().catch((e) => { console.error(e); window.__fail && window.__fail(e.message || String(e)); });
+boot().catch((e) => { console.error(e); window.__fail && window.__fail(e.message || String(e), e.why); });
