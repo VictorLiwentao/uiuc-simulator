@@ -1,6 +1,14 @@
-// What the test tools (pixel-compare.mjs, geo-hash.mjs) run in the page before any game script, so two runs build and
-// draw the same thing: page.evaluateOnNewDocument(PRELUDE).
-// runs before any page script: a seeded Math.random, a clock the tool moves, no multiplayer
+// What the test tools run in the page before any game script: page.evaluateOnNewDocument(ALONE or PRELUDE).
+
+// A test never joins the public campus, where people are playing: multiplayer's code loads and runs, but its relays
+// never answer. For the checks that start playing (check.mjs, memory-check.mjs, flicker-check.mjs, loading-check.mjs).
+export const ALONE = () => {
+  window.WebSocket = class extends EventTarget { constructor(url) { super(); this.url = String(url); this.readyState = 0; } send() {} close() {} };
+  Object.assign(window.WebSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 });
+};
+
+// Two runs build and draw the same thing (pixel-compare.mjs, geo-hash.mjs): a seeded Math.random, a clock the tool
+// moves, no multiplayer.
 export const PRELUDE = () => {
   // Math.random: one seeded stream per place that asks (file and function), so pieces of the game loading side by side
   // can't take each other's numbers in a different order from run to run (the lawn's colour patches, the props...)

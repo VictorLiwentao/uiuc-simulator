@@ -1,0 +1,102 @@
+// Loading check: opens the built page (npm run build first) as a phone, breaks the load in the ways a real one breaks,
+// and checks that the title still comes up, or that the page says what is wrong, and what is counted (src/start.js,
+// src/tally.js, src/stats.js). Nothing leaves this computer: the counts go to the small server below.
+//
+//   node tools/loading-check.mjs [name,name...]      (npm run loading; about a minute and a half; needs Google Chrome)
+import puppeteer from 'puppeteer-core';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { ALONE } from './page-prelude.mjs';
+
+const DIR = path.resolve('dist'), only = (process.argv[2] || '').split(',').filter(Boolean);
+const UA = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+// ---- what can happen on the way. In the browser, before any of the page's own scripts (init):
+const noWebGL = () => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/.test(k) ? null : g.call(this, k, ...a); }; };
+const noStorage = () => { for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(window, k, { configurable: true, get() { throw new DOMException('Access is denied for this document.', 'SecurityError'); } }); };
+const noUnzip = () => { delete window.DecompressionStream; };
+const badScript = () => setTimeout(() => { const s = document.createElement('script'); s.textContent = 'undefinedThing.postMessage(1)\n//# sourceURL=app://inject.js'; document.head.append(s); }, 700);   // (as an app's built-in browser adds)
+const outOfSight = () => {   // a tab in the background until window.__look(true)
+  let away = true; const raf = window.requestAnimationFrame.bind(window);
+  Object.defineProperty(document, 'hidden', { get: () => away }); Object.defineProperty(document, 'visibilityState', { get: () => (away ? 'hidden' : 'visible') });
+  window.requestAnimationFrame = (f) => (away ? 0 : raf(f));
+  window.__look = (on) => { away = !on; document.dispatchEvent(new Event('visibilitychange', { bubbles: true })); };
+};
+// on the way (then), once the page has started:
+const barAt = (p, f) => p.waitForFunction(`(window.__loadFrac || 0) > ${f}`, { timeout: 60000, polling: 30 });
+const loseGraphics = async (p) => { await barAt(p, 0.4); await p.evaluate(() => document.getElementById('gl').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()); };
+const stopped = async (p) => { await barAt(p, 0.36); const dead = new Promise(r => p.once('error', r)); const c = await p.createCDPSession(); c.send('Page.crash').catch(() => {}); await dead; await p.reload({ waitUntil: 'domcontentloaded' }); };
+// at the server (hook: what it does with a request; docs: how often the page itself was asked for, n: this file):
+const code = (f) => /^\/assets\/main-/.test(f), map = (f) => /world\.json/.test(f), files = (f) => /^\/(assets|data)\//.test(f);
+
+// say: what the loading screen must read (none: the title must come up); loads: page loads it may take (1);
+// keys: counted, not: never counted
+const CASES = {
+  plain: { what: 'nothing wrong', keys: 'open new phone code map built ready open@phone ready@phone', not: 'err- fail- left- unseen bot' },
+  webgl: { what: 'no WebGL 2', init: [noWebGL], say: /WebGL 2/, keys: 'open err-load fail-gl', not: 'ready' },
+  line: { what: 'a busy host, then a line that keeps dropping', hook: (f, r) => map(f) && (r.n <= 2 ? { status: 503 } : r.n <= 5 && { cut: 300e3 }), keys: 'map ready', not: 'err- fail-' },
+  quiet: { what: 'a download that goes quiet', hook: (f, r) => map(f) && r.n === 1 && { cut: 600e3, hang: true }, keys: 'map ready', not: 'err- fail-' },
+  gone: { what: 'the campus map is missing', hook: (f) => map(f) && { status: 404 }, say: /campus map could not be downloaded/, keys: 'code err-load fail-map', not: 'ready' },
+  old: { what: 'a page from before an update', hook: (f, r) => files(f) && r.docs < 2 && { status: 404 }, loads: 2, keys: 'open fail-old fail-ok ready', not: 'err-' },
+  update: { what: 'an update half way up', hook: (f) => code(f) && { status: 404 }, say: /updated a moment ago/, loads: 2, keys: 'fail-old err-load', not: 'code ready' },
+  odd: { what: 'an odd browser: no storage, no unzipping, scripts of its own that fail', init: [noStorage, noUnzip, badScript], keys: 'open ready', not: 'err- fail-' },
+  graphics: { what: 'the graphics stop', then: loseGraphics, loads: 2, keys: 'open fail-gpu fail-ok ready', not: 'err-' },
+  memory: { what: 'the browser stops the page', then: stopped, loads: 2, keys: 'open fail-killed fail-ok ready', not: 'err-' },
+  tab: { what: 'opened in a background tab, looked at later', init: [outOfSight], then: async (p, had) => { await sleep(2500); if (!had('unseen') || had('open')) throw new Error('counted before it was looked at'); await p.evaluate(() => window.__look(true)); }, keys: 'unseen seen open new ready', not: 'err- fail- left-' },
+  left: { what: 'left early', then: async (p) => { await barAt(p, 0.4); await p.goto('about:blank'); }, end: true, keys: 'open code left-5', not: 'ready err- fail-' },
+  crawler: { what: 'a crawler', ua: UA + ' (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', keys: 'bot', not: 'open code ready unseen' },
+};
+
+let hook = null, keys = new Set(), ids = new Set(), asked = new Map(), docs = 0;
+const srv = http.createServer(async (q, r) => {
+  const f = decodeURIComponent(new URL(q.url, 'http://x').pathname);
+  if (f === '/e') { let b = ''; for await (const c of q) b += c; try { const m = JSON.parse(b); m.k.forEach(k => keys.add(k)); ids.add(m.id + ' ' + m.s); } catch { keys.add('bad message'); } r.writeHead(200); return r.end('{}'); }
+  if (f === '/') docs++;
+  const n = (asked.get(f) || 0) + (q.method === 'GET'); asked.set(f, n);
+  const act = (hook && hook(f, { n, docs })) || {}, file = path.join(DIR, f === '/' ? 'index.html' : f);
+  if (act.status || !file.startsWith(DIR) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { r.writeHead(act.status || 404); return r.end(); }
+  let body = fs.readFileSync(file); const from = +(/^bytes=(\d+)-/.exec(q.headers.range || '') || [0, 0])[1], all = body.length; body = body.subarray(from);
+  r.writeHead(from ? 206 : 200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store', 'Content-Length': body.length, ...(from ? { 'Content-Range': `bytes ${from}-${all - 1}/${all}` } : {}) });
+  if (q.method === 'HEAD') return r.end();
+  if (!act.cut) return r.end(body);
+  r.write(body.subarray(0, act.cut), () => { if (!act.hang) setTimeout(() => r.destroy(), 100); });
+});
+await new Promise(r => srv.listen(0, 'localhost', r));
+const at = `http://localhost:${srv.address().port}`;
+const browser = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'], protocolTimeout: 240000 });
+let bad = 0;
+for (const [name, c] of Object.entries(CASES)) {
+  if (only.length && !only.includes(name)) continue;
+  hook = c.hook || null; keys = new Set(); ids = new Set(); asked = new Map(); docs = 0;
+  const t0 = Date.now(), wrong = [], had = (k) => [...keys].some(x => (k.endsWith('-') ? x.startsWith(k) : x === k)), ctx = await browser.createBrowserContext();
+  try {
+    const p = await ctx.newPage();
+    await p.setUserAgent(c.ua || UA); await p.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    const cdp = await p.createCDPSession(); await cdp.send('Network.enable'); await cdp.send('Network.setBlockedURLs', { urls: ['*illinoissimulator.com/*', '*cloudflareinsights.com*', '*open-meteo.com*'] });
+    for (const f of [ALONE, ...(c.init || [])]) await p.evaluateOnNewDocument(f);
+    await p.goto(`${at}/?wx=clear&statsapi=${at}&stats`, { waitUntil: 'domcontentloaded' });
+    if (c.then) await c.then(p, had);
+    if (!c.end) {
+      const look = () => p.evaluate(() => { const e = document.querySelector('#loaderr:not(.hidden)'); return { up: document.getElementById('curtain').classList.contains('live'), says: e && e.textContent, again: !document.getElementById('loadagain').classList.contains('hidden') }; }).catch(() => null);
+      let s = null; for (const till = Date.now() + 90000; Date.now() < till && !(s && (s.up || s.says)); await sleep(100)) s = await look();
+      if (!s || (!s.up && !s.says)) wrong.push('neither the title nor a message after 90 s');
+      else if (c.say && !c.say.test(s.says || '')) wrong.push(s.up ? 'the title came up' : `it says: ${s.says}`);
+      else if (!c.say && !s.up) wrong.push(`no title; it says: ${s.says}`);
+      if (s && s.says && !s.again) wrong.push('no Try again button');
+      if (docs !== (c.loads || 1)) wrong.push(`${docs} page loads, not ${c.loads || 1}`);
+    }
+    await sleep(700);
+  } catch (e) { wrong.push(e.message); }
+  await ctx.close().catch(() => {}); await sleep(300);
+  for (const k of c.keys.split(' ')) if (!had(k)) wrong.push(`not counted: ${k}`);
+  for (const k of c.not.split(' ')) if (had(k)) wrong.push(`counted: ${[...keys].filter(x => x.startsWith(k)).join(' ')}`);
+  if (ids.size > 1) wrong.push('one visit counted as ' + ids.size);
+  bad += !!wrong.length;
+  console.log(`${wrong.length ? 'FAIL' : 'ok  '} ${name.padEnd(9)} ${c.what} (${((Date.now() - t0) / 1000).toFixed(1)} s)${wrong.map(w => '\n       ' + w).join('')}`);
+}
+await browser.close(); srv.closeAllConnections(); srv.close();
+console.log(bad ? `LOADING CHECK FAILED (${bad})` : 'loading check passed');
+process.exit(bad ? 1 : 0);

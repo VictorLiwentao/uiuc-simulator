@@ -68,7 +68,7 @@ export class Streaming {
     const g = this.g, L = this.L;
     // (no frames to keep smooth in a background tab: the longer slices of an arrival)
     L.pace.sliceMs = this.arriving || document.hidden ? SLICE.ready : g.state === 'play' ? SLICE.play : SLICE.title;
-    if (this.off || L.busy() || !L.left()) return null;
+    if (this.off || L.busy() || !L.due()) return null;
     // a few modules at a time (finishing a batch has costs of its own), nearest to where you are, or to where the
     // title camera is; a trip somewhere waits behind one such group at most
     // (wantAt: the place picked in the start / travel picker, title.js; home: where this visit most likely starts)

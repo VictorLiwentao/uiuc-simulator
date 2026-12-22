@@ -24,7 +24,8 @@
 // kit.tree / kit.shrub.
 import { fogify } from '../env.js';
 
-export const meta = { name: 'Main Quad and Illini Union grounds', osm: [], detail: true };
+// (treesIn: the area this module looks at, X0 Z0 X1 Z1 below)
+export const meta = { name: 'Main Quad and Illini Union grounds', osm: [], detail: true, treesIn: [-170, -360, 170, 200] };
 
 export function* build(kit) {
   const { THREE } = kit;
@@ -39,7 +40,7 @@ export function* build(kit) {
   const object = new THREE.Group(); object.name = 'union-quad-grounds';
 
   // ---------------------------------------------------------------- the map around us: walks, buildings, trees
-  const X0 = -170, X1 = 170, Z0 = -360, Z1 = 200;
+  const [X0, Z0, X1, Z1] = meta.treesIn;
   const SEG = [];                 // [ax, az, bx, bz, hw]
   for (const r of W.roads || []) {
     const [cls, wdm, f] = r; let hit = false;

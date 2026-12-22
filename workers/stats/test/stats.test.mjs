@@ -2,6 +2,7 @@
 // The Durable Object's storage is faked with an in-memory Map (fake-storage.mjs), so nothing here touches the network.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import worker, { Stats, withGeo } from '../src/index.js';
 import { ghosts } from '../src/ghosts.js';
 import { FakeStorage, fakeEnv } from './fake-storage.mjs';
@@ -228,4 +229,55 @@ test('the stats page shows countries and US states', async () => {
   await worker.fetch(fromPlace('/e', { id: ID, s: 'sess0001', k: ['open'] }, { country: 'GB' }), one);
   html = await (await worker.fetch(new Request('https://stats.test/'), one)).text();
   assert.match(html, /United Kingdom/); assert.doesNotMatch(html, /US states/);
+});
+
+test('how far loading got, who left before the title and what went wrong count, and show on the page', async () => {
+  const { storage, so } = fresh(), d = day(Date.now());
+  let html = await (await so.fetch(new Request('https://stats.test/'))).text();
+  await e(so, ['open', 'open@phone', 'phone', 'new'], 'sess0000');                          // an older copy of the game: no loading counts
+  html = await (await so.fetch(new Request('https://stats.test/'))).text();
+  assert.match(html, /Getting to the title/); assert.match(html, /Counting starts with the next visit/);
+  assert.equal(storage.map.get('f:loadsince'), undefined);
+  await e(so, ['open', 'open@phone', 'code', 'code@phone', 'left-15']);                     // left while the map came down
+  await e(so, ['open', 'open@phone', 'code', 'code@phone', 'map', 'map@phone', 'left-5'], 'sess0002', ID2);
+  await e(so, ['ready', 'ready@phone', 'left-back'], 'sess0002', ID2);                      // came back for it
+  await e(so, ['open', 'open@desktop', 'fail-gl', 'err-load'], 'sess0003');                 // told that it can't run
+  await e(so, ['open', 'open@phone', 'fail-old', 'fail-ok'], 'sess0004');                   // put right by itself
+  assert.equal(storage.map.get('f:loadsince'), d); assert.equal(storage.map.get('f:all:map@phone'), 1); assert.equal(storage.map.get(`f:${d}:left-15`), 1);
+  const f = await get(so, '/funnel');
+  assert.equal(f.loadSince, d); assert.equal(f.today.open, 5); assert.equal(f.today.code, 2); assert.equal(f.today['fail-gl'], 1);
+  for (const r of ['', '?r=today', '?r=all']) {
+    html = await (await so.fetch(new Request('https://stats.test/' + r))).text();
+    assert.match(html, /Game code arrived/); assert.match(html, /Campus map arrived/); assert.match(html, new RegExp('counting since ' + d));
+    assert.match(html, /2 left while it was loading, after this long; 1 of them came back and saw the title/);
+    assert.match(html, /What went wrong on the way/); assert.match(html, /No WebGL 2 in the browser/); assert.match(html, /Fine on a second try/);
+    assert.doesNotMatch(html, /Not counted as page opens/); assert.doesNotMatch(html, /Game code did not arrive/);   // (only what happened)
+  }
+});
+
+test('pages loaded out of sight and crawlers are not page opens', async () => {
+  const env = fakeEnv(Stats), st = env.store('global').map;
+  const send = (k, s, id = ID) => worker.fetch(fromPlace('/e', { id, s, k }, { country: 'US', regionCode: 'IL' }), env);
+  await send(['bot'], 'sess0001'); await send(['unseen'], 'sess0002', ID2); await send(['unseen'], 'sess0003', ID2);
+  assert.equal(st.get('f:all:open'), undefined); assert.equal(st.get('f:all:cc:US'), undefined);   // (nor counted for a place)
+  await send(['seen', 'open', 'desktop', 'back'], 'sess0003', ID2);                          // one of them was looked at after all
+  assert.equal(st.get('f:all:open'), 1); assert.equal(st.get('f:all:cc:US'), 1);
+  const html = await (await worker.fetch(new Request('https://stats.test/'), env)).text();
+  assert.match(html, /Not counted as page opens: 2 loaded out of sight, ahead of time or in a background tab \(1 looked at later\); 1 by crawlers and test browsers/);
+});
+
+// The game's own files, read as text: a key the server does not know would be dropped without a word.
+test('every key the game names is on the list', async () => {
+  const src = (f) => fs.readFileSync(new URL('../../../src/' + f, import.meta.url), 'utf8');
+  const start = src('start.js'), stats = src('stats.js'), main = src('main.js') + src('landmarks/index.js'), keys = new Set();
+  for (const t of [start, stats, main]) for (const [, args] of t.matchAll(/\b(?:mark|reach)\(([^;]*?)\)(?=[;, }\]])/g)) for (const [, k] of args.matchAll(/'([a-z][a-z0-9-]*)'/g)) keys.add(k);
+  for (const [, k] of start.matchAll(/'(left-[a-z0-9]+)'/g)) keys.add(k);
+  const whys = [...start.slice(start.indexOf('const SAY'), start.indexOf('function fail(')).matchAll(/^ {2}([a-z]+): \(\)/gm)].map(m => m[1]);
+  assert.deepEqual(whys, ['gl', 'code', 'map', 'old', 'gpu', 'js']);
+  for (const [, k] of (start + main).matchAll(/\b(?:again|fail)\('([a-z]+)'/g)) whys.push(k);
+  for (const w of whys) keys.add('fail-' + w);
+  for (const s of ['open', 'code', 'map', 'built', 'ready', 'play']) for (const d of ['phone', 'tablet', 'desktop']) keys.add(s + '@' + d);
+  for (const k of ['open', 'code', 'map', 'built', 'ready', 'bot', 'unseen', 'seen', 'fail-killed', 'fail-stuck', 'fail-ok', 'left-back', 'left-5', 'left-long', 'err-load']) assert.ok(keys.has(k), 'the test did not find ' + k);
+  const { so } = fresh(), all = [...keys].filter(k => !k.endsWith('-'));   // ('q-' + quality, 'fail-' + why)
+  for (const [i, k] of all.entries()) assert.deepEqual(await (await e(so, [k], 'sess' + String(i).padStart(4, '0'), 'visitor' + String(i).padStart(8, '0'))).json(), { ok: true, n: 1 }, k);
 });

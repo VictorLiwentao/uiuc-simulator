@@ -1,20 +1,21 @@
 // Headless boot check: serve dist/, open the game, start playing, fail on any console error or GL error. Then build
-// every landmark still to come (they stream in after the title) and check each draws only where
-// src/landmarks/areas.js says (the game builds the ones near you first from it). Meanwhile every object's matrices are
+// every landmark still to come (they stream in after the title) and check that src/landmarks/areas.js is right about
+// each: where it draws, its meta, the trees it looks at (the game goes by that table until it has the code). Meanwhile every object's matrices are
 // audited against what stock three.js would compute (src/matrices.js skips the work for what did not move).
 // Usage: node tools/check.mjs [dir=dist]
 import puppeteer from 'puppeteer-core';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
 import { measureAreas, compareAreas } from './areas-lib.mjs';
-import { AREAS } from '../src/landmarks/areas.js';
+import { ALONE } from './page-prelude.mjs';
+import * as TABLES from '../src/landmarks/areas.js';
 const dir = process.argv[2] || 'dist';
 // any free port, so checks in two worktrees can run at the same time
 const port = await new Promise((res) => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => res(p)); }); });
 const srv = spawn(process.execPath, ['tools/serve.mjs', String(port), dir], { stdio: 'ignore' });
 await new Promise(r => setTimeout(r, 600));
 const browser = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--use-angle=metal', '--ignore-gpu-blocklist'] });
-const errors = [], warnings = [];
+const errors = [];
 // Invisible things must not catch taps or clicks: anything see-through (opacity ~0 up its ancestors) that still takes
 // pointer events and is what a tap at its centre would hit. (A hidden panel over the screen swallows taps silently.)
 const ghostTaps = () => {
@@ -38,9 +39,8 @@ try {
   // never the real stats server or Cloudflare's analytics from a test (a local copy doesn't ask it anyway: api.js READ / REPORT)
   await page.setRequestInterception(true);
   page.on('request', r => (/^https:\/\/(stats\.illinoissimulator\.com|[a-z.]*cloudflareinsights\.com)\//.test(r.url()) ? r.abort() : r.continue()));
-  // Public multiplayer relays come and go; a relay refusing a WebSocket is the network, not the build.
-  const relayNoise = (t) => /^WebSocket connection to 'wss:\/\/[^']+' failed/.test(t);
-  page.on('console', m => { if (m.type() !== 'error') return; if (relayNoise(m.text())) warnings.push(m.text()); else errors.push(m.text()); });
+  await page.evaluateOnNewDocument(ALONE);   // (not a player among people)
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`http://localhost:${port}/?debug&areas`, { waitUntil: 'load' });
   await page.waitForFunction('window.__ready === true || !!document.querySelector("#loaderr:not(.hidden)")', { timeout: 120000 });
@@ -62,7 +62,7 @@ try {
   // the rest of the landmarks, as they would stream in; then where each draws
   const left = await page.evaluate(async () => { const L = window.game.landmarks, n = L.left(); await L.buildAll(); return n; });
   if (!left) errors.push('every landmark was built before the title (nothing streamed in after it)');
-  for (const pr of compareAreas(await page.evaluate(measureAreas), AREAS)) errors.push(pr);
+  for (const pr of compareAreas(await page.evaluate(measureAreas), TABLES)) errors.push(pr);
   await new Promise(r => setTimeout(r, 1000));   // (a few frames of play with everything built)
   const audit = await page.evaluate(() => window.sim.matrixAudit());
   if (!audit || !audit.updates) errors.push('the matrix audit did not run');
@@ -73,5 +73,4 @@ try {
 } catch (e) { errors.push(String(e)); }
 await browser.close(); srv.kill();
 if (errors.length) { console.error('BOOT CHECK FAILED'); for (const e of errors) console.error(' -', e); process.exit(1); }
-for (const w of warnings) console.warn(' (relay warning)', w);
 console.log('boot check passed');
