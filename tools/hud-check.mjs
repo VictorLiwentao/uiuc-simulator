@@ -183,6 +183,7 @@ const CLEAR = () => {
 const QUIET = () => game.social.events.debugJump('snow', -500);
 // what the scenes hold up as long as they last: a prompt, a goal, pins, an event's panel
 const HOOKS = () => {
+  game.progress.reach = () => {};   // (the acorns these scenes earn must not start a real new semester in the middle of another one)
   const g = game, h = g.hud, sp = h.setPrompt.bind(h), S = g.social, up = S.update.bind(S), pn = S.panel.bind(S);
   h.setPrompt = (t) => sp(window.__prompt ?? t);
   S.update = (dt) => { if (window.__marks) for (const m of window.__marks) S.mark(m); up(dt); if (window.__panel) pn(...window.__panel); };

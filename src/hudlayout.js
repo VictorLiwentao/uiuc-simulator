@@ -86,7 +86,7 @@ const SEATS = [
   { q: '#share-toast', g: NEWS, on: '' },
   { q: '#soc-chat', g: EXTRA, on: ':not(.open)', ink: '.ln:not(.gone)', less: ['slim'] },   // (slim: the newest line only)
   { q: '#soc-feed', g: EXTRA, on: ':not(:empty)' },
-  { q: '#fun-polaroid', g: EXTRA },
+  { q: '#fun-polaroid', g: EXTRA, shy: true },
   { q: '#hc-pad', g: EXTRA },
   { q: '#lockhint', g: EXTRA, on: '' },
   { q: '#flylabel', g: EXTRA, on: '', ink: 'text' },   // (the title: the name of the place the camera is over)
