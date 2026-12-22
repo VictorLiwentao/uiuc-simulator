@@ -204,6 +204,10 @@ export function makeKit(ctx) {
     // drop the map footprint's own collision for an OSM id (when its outline is a roof/canopy that people walk under);
     // then add the real walls with collidePoly/collideBox. Returns how many footprint blockers were removed.
     uncollideFootprint: (osm) => { let n = 0; collision.polys.forEach((p, id) => { if (p.rec && p.rec.id === osm && !p.removed) { collision.remove(id); n++; } }); return n; },
+    // redraw where people can walk at a map footprint's foot, where the model is open there (a porch, an arch, a passage
+    // under a bridge) and the outline is not: edit(ring) gets the outline's corners and returns the new ones. The roof
+    // shape (rec.hf) stays as it is. Solid things in the opened part (columns, piers) need colliders of their own.
+    reshapeFootprint: (osm, edit) => { for (const p of collision.polys) if (p.rec && p.rec.id === osm && !p.removed) p.outer = edit(p.outer.slice()); },
     // water: blocks walking except where a road or path runs over it (a bridge)
     collideWater: (r) => { const id = collision.addPoly(r, 0.4); collision.polys[id].water = true; return id; },
   };

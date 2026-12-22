@@ -7,7 +7,7 @@
 export const CELL = 120;
 export const AREAS = {
   "Activities and Recreation Center": [24,[-8,5,-8,6,-7,5,-7,6,-6,5,-6,6],0,[-7,5,-6,5]],
-  "Alma Mater": [27,[-2,-3,-1,-3]],
+  "Alma Mater": [27,[-1,-3]],
   "Altgeld Hall": [46,[-2,-3,-2,-2,-1,-3,-1,-2]],
   "Architecture Building": [15,[-2,3,-1,3]],
   "Armory": [25,[-4,2,-3,2]],

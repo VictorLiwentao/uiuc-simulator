@@ -7,6 +7,7 @@
 //   d  open leaves on both sides of a closed wall
 //   e  a bare pane of glass from the floor up, with no leaf and no handle
 //   f  an arrival spot that has no door in view
+//   g  a door nobody can walk up to: the game switches a hall's or a home's door off when solid ground is right outside it
 //
 //   node tools/doors-check.mjs              the built dist/ (npm run build first); under a minute
 //   node tools/doors-check.mjs --src        the source with ?trace: also says which lines drew what is in the way (slow)
@@ -50,8 +51,9 @@ try {
   for (const f of ['gather', 'judge']) await page.addScriptTag({ content: fs.readFileSync(new URL(`./doors/${f}.js`, import.meta.url), 'utf8') });
   R = await page.evaluate(async (only, extra) => {
     game.hud.startPlay(); await game.interiors.ready; sim.step(2); if (!game.interiors._settled) game.interiors.settleDoors();
+    await new Promise(r => setTimeout(r, 1500));   // (the lawn signs are built again a moment after the doors have settled)
     const G = await __doorGather({ only, extra }), out = [];
-    for (const d of G.doors) { const j = __doorJudge(d, G.meshes); d.t = null; out.push({ key: d.key, kind: d.kind, name: d.name, osm: d.osm, own: d.own, x: d.x, z: d.z, nx: d.nx, nz: d.nz, D: j.D, f: j.f, faults: j.faults.map(q => ({ ...q, src: q.src >= 0 && globalThis.__srcTab ? __srcTab[q.src] : '' })) }); }
+    for (const d of G.doors) { const j = __doorJudge(d, G.meshes); d.t = null; const g = __doorReach(d); if (g) j.faults.push({ code: 'g', text: g }); out.push({ key: d.key, kind: d.kind, name: d.name, osm: d.osm, own: d.own, x: d.x, z: d.z, nx: d.nx, nz: d.nz, D: j.D, f: j.f, faults: j.faults.map(q => ({ ...q, src: q.src >= 0 && globalThis.__srcTab ? __srcTab[q.src] : '' })) }); }
     return { doors: out, places: only || extra.length ? [] : __doorArrivals(G.doors) };
   }, ONLY, AT);
 } catch (e) { errors.push(e.message); }
