@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { raisedStrip } from './surface.js';
 import { fixKerbParking, gridH } from './ground.js';
+import { GLSL_TEX, texUniforms } from './textures.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fogify } from './env.js';
 import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
@@ -466,9 +467,9 @@ function dressMaterial(atlas, regions) {
           diffuseColor.rgb *= 0.92 + 0.08 * nz(vPW.xz * 40.0 + vPW.y * 40.0);
           pR = 0.88;
         } else if (fx == 23) {
-          diffuseColor.rgb *= 0.82 + 0.26 * fbm3(vPW.xz * 1.3) ;
-          float j = 1.0 - smoothstep(0.0, 0.015, abs(fract(vUvA.x / 3.0) - 0.5) - 0.485);
-          diffuseColor.rgb *= 1.0 - 0.35 * j;
+          diffuseColor.rgb *= 0.56 + 0.18 * fbm3(vPW.xz * 1.3);
+          float j = 1.0 - smoothstep(0.006, 0.012 + fwidth(vUvA.x), abs(fract(vUvA.x / 3.0) - 0.5) * 3.0);   // a joint every 3 m
+          diffuseColor.rgb *= 1.0 - 0.45 * j * (1.0 - smoothstep(0.03, 0.12, fwidth(vUvA.x)));
           pR = 0.88;
         } else if (fx == 3) { pE = vec3(1.0, 0.8, 0.55) * (0.03 + uNight * 2.6); }
         else if (fx == 9) { pM = 0.6; pR = 0.4; }
@@ -483,7 +484,7 @@ function dressMaterial(atlas, regions) {
 function stripMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -7 });
   return fogify(m, (sh) => {
-    sh.uniforms.uNoise = U.uNoise;
+    sh.uniforms.uNoise = U.uNoise; texUniforms(sh);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec2 aFx; varying vec2 vFx; varying vec2 vUvA; varying vec3 vPW;')
       .replace('#include <fog_vertex>', '#include <fog_vertex>\n vFx = aFx; vUvA = uv; vPW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -491,7 +492,8 @@ function stripMaterial() {
       .replace('#include <common>', `#include <common>
         uniform sampler2D uNoise; varying vec2 vFx; varying vec2 vUvA; varying vec3 vPW;
         ${GLSL_NOISE}
-        ${GLSL_WEATHER}`)
+        ${GLSL_WEATHER}
+        ${GLSL_TEX}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         int fx = int(vFx.x + 0.5); float pR = 0.9; float cover = 0.9;
         float fw = fwidth(vUvA.x); float aa = 1.0 - smoothstep(0.05, 0.25, fw);
@@ -504,11 +506,12 @@ function stripMaterial() {
           c = mix(c, vec3(0.62, 0.62, 0.6), max(line, tick) * aa * 0.85);
           diffuseColor.rgb = c; cover = 0.6;
         } else {
-          vec3 c = vec3(0.40, 0.385, 0.35) * (0.85 + 0.25 * fbm3(vPW.xz * 1.1));
-          float j = 1.0 - smoothstep(0.0, 0.02, abs(fract(vUvA.x / 3.0) - 0.5) - 0.48);
-          c *= 1.0 - 0.3 * j * aa;
+          vec3 c = vec3(0.3, 0.288, 0.262) * (0.85 + 0.25 * fbm3(vPW.xz * 1.1));
+          float j = 1.0 - smoothstep(0.006, 0.012 + fw, abs(fract(vUvA.x / 3.0) - 0.5) * 3.0);
+          c *= 1.0 - 0.45 * j * (1.0 - smoothstep(0.03, 0.12, fw));
           diffuseColor.rgb = c; pR = 0.85; cover = 1.0;
         }
+        if (uTexOn > 0.001) { vec3 d = texDetail(vPW.xz, fx == 24 ? 5 : 4); diffuseColor.rgb *= mix(vec3(1.0), d, uTexOn * (fx == 24 && dot(diffuseColor.rgb, vec3(0.33)) < 0.2 ? 1.0 : 0.5)); }   // the streets' photo grain
         diffuseColor.rgb = weatherSurface(diffuseColor.rgb, pR, vPW.xz, 1.0, cover);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pR;');
   });
@@ -1230,8 +1233,9 @@ export class StreetLife {
   // sidewalk left walkers no way past (one was wedged against a wall, 1.3 m from it), and a sign post mid-walk stopped them.
   stopBlocked(x, z, foot = false) {
     const sf = this.g.surface;
-    const segs = sf && sf.grid.get(Math.floor(x / sf.C) + ',' + Math.floor(z / sf.C));
-    if (segs) for (const [ax, az, bx, bz, hw, cls] of segs) {
+    const ids = sf && sf.grid.get(sf.key(Math.floor(x / sf.C), Math.floor(z / sf.C)));
+    if (ids) for (const id of ids) {
+      const [ax, az, bx, bz, hw, cls] = sf.segs.subarray(id * 6, id * 6 + 6);
       if (cls > 2 && cls !== 5 && cls !== 8 && !(foot && (cls === 4 || cls === 6 || cls === 7))) continue;
       const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
       const t = clamp(((x - ax) * dx + (z - az) * dz) / L2, 0, 1);
@@ -1469,21 +1473,6 @@ function roadRun(L, s0, s1) {
   }
   const b = roadAt(L, s1);
   out.push({ x: b.x, z: b.z, nx: -b.tz, nz: b.tx, tx: b.tx, tz: b.tz, s: s1 });
-  return out;
-}
-
-// Parking lanes as [flat decimetre centre polyline, half width in metres]: paved ground outside the road ribbons
-// (for anything that masks lawn, e.g. the grass blades).
-export function parkingStrips(world) {
-  const S = world.street, out = [], cache = new Map();
-  if (!S) return out;
-  fixKerbParking(world);
-  for (let i = 0; i < S.curbs.length; i += 5) {
-    if (!S.curbs[i + 4]) continue;
-    const L = roadLine(world, cache, S.curbs[i]), side = S.curbs[i + 1], off = L.hw + 1.15, f = [];
-    for (const q of roadRun(L, S.curbs[i + 2] / 10, S.curbs[i + 3] / 10)) f.push(Math.round((q.x + q.nx * side * off) * 10), Math.round((q.z + q.nz * side * off) * 10));
-    out.push([f, 1.4]);
-  }
   return out;
 }
 

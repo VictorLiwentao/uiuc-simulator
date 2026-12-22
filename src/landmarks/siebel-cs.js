@@ -68,7 +68,7 @@ export function build(kit) {
     roof: '#596067', seam: '#6c737a', fascia: '#4a5056', soffit: '#7d8388',
     alu: '#c2c7ca', doorf: '#7a6a52', span: '#b4babd', galv: '#a3aaae', bronze: '#3c3a35', rail: '#c8cccd',
     spout: '#2a2c2e', redst: '#5a3a33', joint: '#bcb4a4', white: '#e6e3dc', canopy: '#c7cbce', soff2: '#d6d3cc', colcore: '#57534c',
-    ivy: '#3e5a2d', mulch: '#3b3027', paver: '#8a5446', conc: '#c3bdb0', dock: '#8a9095', block: '#d2cdc2', cwB: '#485b68', porchc: '#9f9c95', limeS: '#c9c1b0', pjoint: '#aaa294',
+    ivy: '#3e5a2d', mulch: '#5a4534', paver: '#8a5446', conc: '#c3bdb0', dock: '#8a9095', block: '#d2cdc2', cwB: '#485b68', porchc: '#9f9c95', limeS: '#c9c1b0', pjoint: '#aaa294',
   };
   const rgbC = new Map();
   const rgb = (h) => { let v = rgbC.get(h); if (!v) { const c = new THREE.Color(h); v = [c.r, c.g, c.b]; rgbC.set(h, v); } return v; };
@@ -358,6 +358,7 @@ export function build(kit) {
     // mulch bed and a tree north of the bay, with the campus building sign
     eb(Bk, e, LB0, 27.0, -0.3, 0.045, BO + 0.1, 5.4, C.mulch, 't');
     eb(Bk, e, BAY1, 27.0, -0.3, 0.045, 0, BO + 0.1, C.mulch, 't');
+    for (let k = 0; k < 17; k++) { const u = 17.9 + (k % 6) * 1.6 + (k > 11 ? 0.2 : k > 5 ? 0.8 : 0), o = 0.9 + Math.floor(k / 6) * 1.75; if (Math.abs(u - 23.5) < 0.9 && Math.abs(o - 2.4) < 0.9) continue; const [x, z] = at(e, u, o); kit.shrub(x, 0.02, z, 0.55 + (k * 7 % 5) * 0.07, 1.15); }   // low planting over it
     { const [x, z] = at(e, 23.5, 2.4); kit.tree(x, 0, z, 7.5, 'orn'); }
     // bike racks along the south side of the corner
     for (let k = 0; k < 6; k++) {

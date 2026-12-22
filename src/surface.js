@@ -38,6 +38,7 @@ export class Surface {
       }
     }
     this.segs = Float64Array.from(segs);
+    this.plazas = W.areas.filter(a => a[0] === 'plaza').map(a => { const f = a[1].map(v => v / 10), xs = f.filter((v, i) => !(i & 1)), zs = f.filter((v, i) => i & 1); return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs), f]; });
     // land cover from the ground canvas, downsampled once: one byte per texel, 1 where lawn (green dominant)
     const src = game.ground.canvas, N = 1024, cv = document.createElement('canvas'); cv.width = cv.height = N;
     cv.getContext('2d').drawImage(src, 0, 0, N, N);
@@ -55,10 +56,19 @@ export class Surface {
     const T = this.T, g = T && T.k ? (gridH(T, x, z) - T.height(x, z)) * T.k : 0;
     let h = g;
     const r = this.road(x, z, 0.2);
-    if (r >= 0 && r < ROAD_LIFT.length) h = Math.max(h, ROAD_LIFT[r] + Math.max(0, g));
+    if (r >= 0 && r < ROAD_LIFT.length) h = Math.max(h, (r > 2 && r < 8 && this.plaza(x, z) ? 0.02 : ROAD_LIFT[r]) + Math.max(0, g));
     const c = RAISED.get(Math.floor(x / RC) * 65536 + Math.floor(z / RC));
     if (c) for (const s of c) if (s[5] > h && segD2(x, z, s[0], s[1], s[2], s[3]) <= s[4] * s[4]) h = s[5];
     return h;
+  }
+  // on one of the map's plazas (walks stop at their edge: ground.js walkTiles)
+  plaza(x, z) {
+    for (const [x0, z0, x1, z1, f] of this.plazas) {
+      if (x < x0 || x > x1 || z < z0 || z > z1) continue; let c = false;
+      for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) if ((f[i + 1] > z) !== (f[j + 1] > z) && x < (f[j] - f[i]) * (z - f[i + 1]) / (f[j + 1] - f[i + 1]) + f[i]) c = !c;
+      if (c) return true;
+    }
+    return false;
   }
   // class of the road/path under (x, z), or -1 (inset: metres in from the generous 0.2 m margin)
   key(cx, cz) { return (cx + 4096) * 8192 + cz + 4096; }
