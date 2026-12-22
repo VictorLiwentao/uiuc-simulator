@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fogify, U } from './env.js';
-import { RICH, FRONTS } from './block.js';
+import { RICH, FRONTS, lettered } from './block.js';
 import { RIBBON } from './layers.js';
 
 const h1 = (n) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
@@ -66,7 +66,7 @@ export class BlockShops {
       // each pane: the lit sign beside the door, a poster, or nothing
       let lit = false;
       for (let k = 0; k < n; k++) {
-        const uc = F.u0 + (k + 0.5) * w, q = h1(s + k * 3.1), room = w - 0.24; if (D !== undefined && Math.abs(uc - D) < 0.98 + w / 2) continue; if (room < 0.5) continue;
+        const uc = F.u0 + (k + 0.5) * w, q = h1(s + k * 3.1), room = w - 0.24; if (D !== undefined && Math.abs(uc - D) < 0.98 + w / 2) continue; if (room < 0.5 || lettered(F, uc, room / 2)) continue;
         if (D !== undefined && !lit && q < 0.62) { lit = true; put(glow, 'open', F, uc, Math.min(2.2, F.y0 + F.tr - 0.4), Math.min(0.72, room), G); continue; }
         if (q < 0.3) put(paper, big[Math.floor(h1(s + k * 7.7) * big.length)], F, uc + (h1(s + k) - 0.5) * (room - 0.5), 1.5 + 0.18 * h1(s + k * 2.2), 0.5, G);
         else if (q < 0.4 && room > 0.8) put(paper, wide[k & 1], F, uc, 1.12, Math.min(1.1, room), G);

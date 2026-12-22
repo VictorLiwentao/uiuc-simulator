@@ -28,7 +28,7 @@
 //    balconies), Teamoji, the limestone former bank on the corner (Urgent Care banners), Cocomero and Qdoba.
 //  - Side streets: Illini Pantry (orange stucco, navy arches, the stepped parapet), Zhang Liang Malatang (black
 //    brick on Sixth), the blue café at 630 S Fifth, Windstream and the courtyard block behind Lando (simple).
-import { noteFront } from '../block.js';
+import { noteFront, noteLetters } from '../block.js';
 import { U, fogify } from '../env.js';
 import { sheetTexture } from '../sheet.js';
 
@@ -274,6 +274,7 @@ export function* build(kit) {
     smile: (x, y, w, h) => fitText('SMILE STUDENT LIVING', FONT.round, x + w / 2, y + h / 2, w * 0.95, h, '#ffffff', 0.6, 2),
   };
   function sign(fr, u0, u1, y0, y1, dep, key, rot = false) {
+    noteLetters(fr, u0, u1, y0);
     const qa = rot ? (y1 - y0) / (u1 - u0) : (u1 - u0) / (y1 - y0);
     const k = key + ':' + Math.round(qa * 4);
     let s = slotOf.get(k);

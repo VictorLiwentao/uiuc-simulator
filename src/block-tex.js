@@ -47,7 +47,7 @@ vec3 panoRoom(vec3 o, vec3 d, float hw, float H, float D, float rid, bool shop) 
   float lod = clamp(log2(max(length(fwidth(q)) * ${(1024 / 6.2832).toFixed(1)}, 1.0)), 0.0, 4.0);
   float u = fract(atan(q.z, q.x) / 6.28318 + 0.25 * floor(h2 * 8.0)) * 2.0, v = 0.5 - asin(clamp(q.y, -1.0, 1.0)) / 3.14159, e = exp2(lod) * 0.0006;
   vec3 c = textureLod(uBlkC, vec3(clamp(fract(u), e, 1.0 - e), clamp(v, e, 1.0 - e), float(${NS} + ri * 2) + floor(u)), lod).rgb;
-  c *= 1.0 - 0.85 * uNight * smoothstep(0.55, 0.9, min(c.r, min(c.g, c.b)));      // the day outside that room's own windows
+  c = mix(c, vec3(0.02, 0.027, 0.045), 0.8 * uNight * smoothstep(0.5, 0.72, min(c.r, min(c.g, c.b))));      // the day outside that room's own windows
   return c * mix(vec3(1.0), c, 0.35) * 1.2;      // (a camera's picture of a room is flatter than the room)
 }
 // what a pane shows of the street behind the viewer: the picture taken from the middle of it, looked up where the
