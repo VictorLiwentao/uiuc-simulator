@@ -5,6 +5,7 @@
 //   node tools/flicker-check.mjs            serve the source with ?trace: new overlaps come with the lines that drew them
 //   node tools/flicker-check.mjs --dist     check the built dist/ instead (no source lines)
 //   node tools/flicker-check.mjs --update   write what is there now as the new baseline
+//   --all                                   list every new one, not only the largest forty
 //   --only <text>                           only areas of landmarks whose name contains <text>, or one of several: 'a|b' (no baseline update)
 //   --baseline <file>                       compare with (or --update) another baseline, e.g. one made on an older commit
 //
@@ -106,11 +107,12 @@ if (!fresh.length) {
   process.exit(0);
 }
 fresh.sort((a, b) => b.r[8] - a.r[8]);
-for (const { r, had } of fresh.slice(0, 40)) {
+const SHOW = argv.includes('--all') ? fresh.length : 40;
+for (const { r, had } of fresh.slice(0, SHOW)) {
   const c = r[10], ctr = [0, 1, 2].map(w => ((c.lo[w] + c.hi[w]) / 2).toFixed(1)).join(', ');
   console.log(`\n  ${r[0]}  at (${ctr})  facing ${c.bin}  ${(c.sepMin * 1000).toFixed(1)}-${(c.sepMax * 1000).toFixed(1)} mm apart, ${c.area.toFixed(2)} m2${had ? ` (was ${had.toFixed(2)} m2)` : ''}  colours ${c.cols.slice(0, 2).join(' / ')}`);
   for (const s of c.srcs || []) console.log('    ' + s.replace('  ||  ', '\n    against '));
 }
-if (fresh.length > 40) console.log(`\n  ... and ${fresh.length - 40} more`);
+if (fresh.length > SHOW) console.log(`\n  ... and ${fresh.length - SHOW} more (--all lists them)`);
 console.log(`\nMove one of each pair a layer apart (src/layers.js), or if this is on purpose run with --update.`);
 process.exit(1);

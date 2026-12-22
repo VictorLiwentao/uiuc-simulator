@@ -292,7 +292,7 @@ export function build(kit) {
     // wall's block pattern runs level: on an arch and its jambs its joints met the stones' edges in steps)
     const J = 0.007, seg = (r0, r1, t0, t1, n) => [...Array.from({ length: n + 1 }, (_, i) => { const t = t0 + (t1 - t0) * i / n; return [uc + Math.cos(t) * r1, 3.9 + Math.sin(t) * r1]; }), ...Array.from({ length: n + 1 }, (_, i) => { const t = t1 + (t0 - t1) * i / n; return [uc + Math.cos(t) * r0, 3.9 + Math.sin(t) * r0]; })];
     const block = (M, pts, out) => { const g = new THREE.ExtrudeGeometry(shapeOf(pts), { depth: out, bevelEnabled: false }); g.applyMatrix4(fr.m); M.g.push(g); };
-    block(Jn, seg(1.2, 1.7, 0, Math.PI, 24), 0.145);
+    block(Jn, seg(1.21, 1.7, 0, Math.PI, 24), 0.145);
     for (let k = 0; k < 11; k++) if (k !== 5) block(St, seg(1.2, 1.62, Math.PI * k / 11 + J, Math.PI * (k + 1) / 11 - J, 2), 0.165);   // voussoirs
     block(St, seg(1.62, 1.82, 0, Math.PI, 24), 0.24);                        // hood moulding
     { const a = 0.155, b = 0.2; block(St, [[uc - a, 5.02], [uc + a, 5.02], [uc + b, 5.86], [uc - b, 5.86]], 0.3); }   // keystone

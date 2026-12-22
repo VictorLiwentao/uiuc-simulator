@@ -377,7 +377,7 @@ export function build(kit) {
     // addition roof, inner parapet, louvred penthouse, vents
     {
       const XW = XA + 1.35, AR4 = [[XW, ZA - 0.6], [XS1, ZA - 0.6], [XS1, ZA], [XE, ZA], [XE, ZN], [XW, ZN]];   // (west of XW the old roof goes on)
-      slab(Sm, C.roof, AR4, AR - 0.3, AR);
+      slab(Sm, C.roof, kit.offset(AR4, -0.02), AR - 0.3, AR);
       slab(Sm, C.limeN, kit.offset(AR4, -0.03), AR, APAR, [kit.offset(AR4, -0.3)]);
       bx(Mt, '#80868a', 84.3, 94.9, AR, 22.6, -16.4, -9.4);
       bx(Mt, '#6e7377', 84.2, 95.0, 22.6, 22.8, -16.5, -9.3);

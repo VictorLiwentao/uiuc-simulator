@@ -313,7 +313,7 @@ export function* build(kit) {
   {
     const cx = -109.0, cz = -223.6, r = 2.3, top = EA + 1.4;
     G.stone.push(new THREE.CylinderGeometry(r, r, top, 8).rotateY(Math.PI / 8).translate(cx, top / 2, cz));
-    G.stone.push(new THREE.CylinderGeometry(r + 0.3, r + 0.15, 0.5, 8).rotateY(Math.PI / 8).translate(cx, top - 0.1, cz));
+    G.stone.push(new THREE.CylinderGeometry(r + 0.3, r + 0.15, 0.5, 8).rotateY(Math.PI / 8).translate(cx, top - 0.08, cz));
     G.stone.push(new THREE.CylinderGeometry(r + 0.12, r + 0.12, 0.3, 8).rotateY(Math.PI / 8).translate(cx, 10.4, cz));
     G.tile.push(new THREE.CylinderGeometry(0.04, r + 0.45, 5.0, 8).rotateY(Math.PI / 8).translate(cx, top + 0.15 + 2.5, cz));
     const apo = r * Math.cos(Math.PI / 8);

@@ -414,7 +414,7 @@ export function* build(kit) {
           const sc = o.archC || '#cfc3a8';
           P.pwall(TR, sc, F, du - 1.45, du + 1.45, 0, 3.55, [{ pts: P.archPts(du, 1.7, 0.02, 2.0, 'pointed', 1.1, 6), D: 0.3, g: null, rc: sc, rM: TR }], -0.3);
           H.fq(TR, sc, F, du - 1.45, du + 1.45, 3.55, 3.75, -0.32);
-          H.fq(MT, o.doorC || '#4a2f22', F, du - 0.9, du + 0.9, 0.02, 3.0, -0.02);
+          H.fq(MT, o.doorC || '#4a2f22', F, du - 0.9, du + 0.9, 0.02, 3.0, -0.012);
           H.door(F, du, -0.025, { w: 1.62, h: 2.0, y0: 0.18, leaf: 1.95, wood: true, flat: 0.4, frame: o.doorC || '#4a2f22', pullC: '#b08d4a' });
           for (const s of [-1, 1]) { const uu = du + s * 1.9; H.fbx(MT, C.black, F, uu - 0.12, uu + 0.12, 2.3, 2.8, -0.24, 0); H.fbx(GW, '#ffe2a8', F, uu - 0.09, uu + 0.09, 2.35, 2.71, -0.25, -0.02); }
           H.slab(TR, C.conc, F, du - 2.0, du + 2.0, 0, 0.17, -1.4, 0);

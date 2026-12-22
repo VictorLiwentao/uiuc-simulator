@@ -541,7 +541,7 @@ function buildSigns() {
     // lettering on both faces (u runs left to right as you read it)
     const u0 = cxp / cv.width, u1 = (cxp + CW) / cv.width, v0 = cyp / TH, v1 = (cyp + CH) / TH;
     for (const f of [1, -1]) {
-      const ox = d.nx * 0.034 * f, oz = d.nz * 0.034 * f, b = P.length / 3, lx = -tx * f * 0.72, lz = -tz * f * 0.72;   // the reader's left
+      const ox = d.nx * 0.038 * f, oz = d.nz * 0.038 * f, b = P.length / 3, lx = -tx * f * 0.72, lz = -tz * f * 0.72;   // the reader's left
       P.push(x + ox + lx, 1.13, z + oz + lz, x + ox - lx, 1.13, z + oz - lz, x + ox - lx, 0.77, z + oz - lz, x + ox + lx, 0.77, z + oz + lz);
       UV.push(u0, v0, u1, v0, u1, v1, u0, v1); I.push(b, b + 2, b + 1, b, b + 3, b + 2);
     }

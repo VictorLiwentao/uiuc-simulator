@@ -151,7 +151,7 @@ export function build(kit) {
     H.sheet(RF, C.charcoal, [XM, RY, Z0 - 0.4], [X1 + 0.4, EY - 0.1, Z0 - 0.4], [X1 + 0.4, EY - 0.1, Z1 + 0.4], [XM, RY, Z1 + 0.4], [1, 3, 0]);
     H.bx(MT, '#e6e6e2', X0 - 0.5, X0 - 0.3, EY - 0.4, EY, Z0 - 0.5, Z1 + 0.5); H.bx(MT, '#e6e6e2', X1 + 0.3, X1 + 0.5, EY - 0.4, EY, Z0 - 0.5, Z1 + 0.5);
     // the west bump's own low roof
-    H.ext(RF, C.charcoal, H.rr(-46.58, -39.92, 1207.12, 1226.78), EY - 0.2, EY);   // 2 cm inside the ribbed walls (their faces met)
+    H.ext(RF, C.charcoal, H.rr(-46.58, -39.92, 1207.12, 1226.78), EY - 0.2, EY + 0.02);   // 2 cm inside the ribbed walls (their faces met)
     // the brick lobby and office blocks on the east side
     const lobby = [[0.5, 1219.4], [20.3, 1219.4], [20.2, 1245.7], [4.6, 1245.6], [4.7, 1227.7], [0.6, 1227.7]];
     const office = [[0.5, 1219.4], [0.4, 1206.4], [4.1, 1206.4], [4, 1198.8], [14.7, 1198.6], [15, 1219.2]];
