@@ -233,6 +233,11 @@ export class Spawns {
     for (let i = 1; i < n; i++) if (this.under(x + (fx - x) * i / n, z + (fz - z) * i / n) >= 99) return 10;
     return 0;
   }
+  // inside a start ring (a race's pad, the frat-to-lab dash's marker): the ring and its beam fill the view
+  pad(x, z) {
+    const g = this.g, R = g.fun && g.fun.races, A = g.activities, near = (m) => m && Math.hypot(m.position.x - x, m.position.z - z) < 7;
+    return (R && R.pads && R.pads.some(near)) || (A && near(A.ppMarker)) ? 9 : 0;
+  }
   // a trunk or a post between here and there: it fills the middle of the view the nearer it stands
   post(x, z, fx, fz) {
     const col = this.g.collision, l = Math.hypot(fx - x, fz - z) || 1, ux = (fx - x) / l, uz = (fz - z) / l;
@@ -247,7 +252,7 @@ export class Spawns {
       const s0 = Math.abs(t - 13) * 0.35 + Math.abs(u) * 0.5 + this.under(x, z); if (s0 >= bs) continue;
       if (!this.ok(x, z) || this.boxed(x, z) >= 3 || !this.clearLine(x, z, d.x + d.nx * 1.6, d.z + d.nz * 1.6, 99)) continue;
       const low = this.clearLine(x, z, d.x + d.nx * 1.6, d.z + d.nz * 1.6, 5) ? 0 : 6;   // (a bench or a hedge on the way: rather not, but still the door)
-      const yaw = Math.atan2(d.x - x, -(d.z - z)), s1 = s0 + low + this.post(x, z, d.x, d.z) + this.across(x, z, d.x, d.z) + this.behind(x, z, yaw); if (s1 >= bs) continue;
+      const yaw = Math.atan2(d.x - x, -(d.z - z)), s1 = s0 + low + this.post(x, z, d.x, d.z) + this.pad(x, z) + this.across(x, z, d.x, d.z) + this.behind(x, z, yaw); if (s1 >= bs) continue;
       bs = s1; best = { x, z, yaw, name, how: 'door' };
     }
     return best;
@@ -305,7 +310,7 @@ export class Spawns {
       const n = Math.max(8, Math.round(r * 0.9));
       for (let k = 0; k < n; k++) {
         const a = k / n * Math.PI * 2 + r * 0.37, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
-        const s0 = r * 0.35 + this.under(x, z); if (s0 >= bestS || s0 > 90) continue;
+        const s0 = r * 0.35 + this.under(x, z) + (plain ? 0 : this.pad(x, z)); if (s0 >= bestS || s0 > 90) continue;
         if (!this.ok(x, z) || this.boxed(x, z) >= 3) continue;
         // facing the middle, or a little beside it if that keeps the way to the camera clear
         const yaw = facing(x, z);
