@@ -91,8 +91,8 @@ export class GadgetUI {
     else if (m === 'para') cue = isTouch ? `Steer with the stick · ${K} let go` : `<kbd>WASD</kbd> steer · <kbd>C</kbd> speed bar · ${K} let go`;
     if (cue !== this.cueTxt) { this.cueTxt = cue; if (cue) this.cue.innerHTML = cue; this.cue.classList.toggle('on', !!cue); }
     const L = g.hud.layout;
-    if (this.hintT > 0) { if (!L.waiting(this.hintEl)) this.hintT -= dt; if (this.hintT <= 0 || !H.suit.on) { this.hintT = 0; this.hintEl.classList.remove('on'); } }
-    if (this.cardT > 0) { if (!L.waiting(this.card)) this.cardT -= dt; if (this.cardT <= 0 || !H.suit.on) { this.cardT = 0; this.card.classList.remove('on'); } }
+    if (this.hintT > 0) { this.hintT = L.tick(this.hintEl, this.hintT, dt); if (this.hintT <= 0 || !H.suit.on) { this.hintT = 0; this.hintEl.classList.remove('on'); } }
+    if (this.cardT > 0) { this.cardT = L.tick(this.card, this.cardT, dt); if (this.cardT <= 0 || !H.suit.on) { this.cardT = 0; this.card.classList.remove('on'); } }
   }
 }
 

@@ -4,11 +4,11 @@ import * as THREE from 'three';
 import { NPC, look } from './npc.js';
 import { ACORN, fmtDist } from './ui.js';
 import { isTouch } from '../config.js';
+import { say as K } from '../input.js';
 import { fogify } from '../env.js';
 import { bus } from '../bus.js';
 import { onBuilt, prefetch } from '../gadgets/built.js';
 
-const K = (desk, touch) => isTouch ? touch : desk;
 const kb = (k) => isTouch ? '' : `<kbd>${k}</kbd>`;
 
 // ------------------------------------------------------------------------------------------- the cast
@@ -237,7 +237,7 @@ function DEFS(Q) {
         'Way out southeast there\'s <em>Hana</em> at Japan House. Bring your calm. Leave the bus.'],
       after: ['Team practice is every day at never. Be there.', 'Shift for the sprint. Lean into corners. Respect the buses.'],
       fail: 'Too slow, or you got off the bike! Talk to me to try again.',
-      canStart: () => g.player.riding ? true : 'Bike first! Press B (or tap Bike) and talk to me again.',
+      canStart: () => g.player.riding ? true : `Bike first! ${K('Press B', 'Tap Bike')} and talk to me again.`,
       begin(st) { st.t = 0; st.cd = 3.2; st.to = [-751, 1132]; st.go = false; },
       tick(st, dt) {
         const P = g.player;
