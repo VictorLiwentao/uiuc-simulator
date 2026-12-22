@@ -166,13 +166,13 @@ function agentMaterial() {
           int gk = int(vGlow + 0.5); vec3 p = vLoc, e = vec3(0.0);
           if (gk == 1) {
             if (p.z > 5.98) e = vec3(1.0, 0.93, 0.8) * 3.2 * (1.0 - smoothstep(0.11, 0.15, length(vec2(abs(p.x) - 0.92, p.y - 0.74))));
-            else if (p.z < -5.98) e = vec3(1.0, 0.012, 0.006) * 0.55 * step(abs(abs(p.x) - 1.04), 0.09) * step(abs(p.y - 1.0), 0.24);
+            else if (p.z < -5.98 && abs(abs(p.x) - 1.04) < 0.09 && abs(p.y - 1.0) < 0.24) { e = vec3(1.0, 0.012, 0.006) * 0.75; diffuseColor.rgb *= vec3(0.3, 0.0, 0.0); }   // (red glass, not a red light on the white body)
           } else if (gk == 2) {
             float seat = p.z / 0.82, f = fract(seat) - 0.5, taken = step(0.62, fract(sin(floor(seat) * 12.99) * 43758.5));
             float dark = max(step(p.y, 2.02) * step(abs(f), 0.34), taken * step(length(vec2(f * 0.82, p.y - 2.1)), 0.13));
             e = vec3(0.94, 0.97, 1.0) * (0.2 + 0.34 * smoothstep(1.85, 2.6, p.y)) * (1.0 - 0.75 * dark) * step(0.035, 0.5 - abs(fract(p.z / 1.64) - 0.5));
-          } else if (gk == 3) e = vec3(0.8, 0.88, 1.0) * 0.07;
-          else e = vec3(1.0, 0.52, 0.05) * 0.8;
+          } else if (gk == 3) e = vec3(0.8, 0.88, 1.0) * 0.02;
+          else e = vec3(1.0, 0.52, 0.05) * 0.5;
           totalEmissiveRadiance += e * smoothstep(0.3, 0.65, uNight);
         }`);
   });
