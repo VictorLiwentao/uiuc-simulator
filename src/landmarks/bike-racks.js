@@ -21,6 +21,9 @@
 //    Sixth Street and Wright Street, as in Street View (May 2026, Green and Sixth): 2-4 staples a group, every
 //    ~30 m, clear of crossings, tree pits, hydrants, meters, bus stops and shop doors; and the pair of staples by the
 //    corner tree grate on Sixth's wide west sidewalk just south of Green, placed from that photo.
+//  - Corrals (src 3, 16 rows): two or three black staples across the furniture strip of Green and Wright, bikes standing
+//    square to the kerb, and four rows on pads beside Campustown's walks: placed with the rest of those streets' furniture
+//    (streets-green-wright.js, streets-campustown.js).
 //  Every row was checked offline (scratchpad round7/bikes/work/gen.py) against building walls, landmark colliders,
 //  trees and street furniture, every door (the game's picked doors and hero doors: a keep-out 8 m out in front;
 //  shop doors: 4 m), roads (never) and footpaths (strictly clear; failing that, at least 1.5 m of the path left
@@ -38,6 +41,9 @@
 // buffers (hoops, rails and waves within 190 m; spokes within 12 m, the detailed bike within 24 m, a plain one to
 // 120 m), so the whole campus costs 8 instanced draws plus one merged mesh of concrete pads (which also keeps the
 // lawn's blades out from under them). Only the racks and the near bikes cast shadows.
+// Heights: a rack stands on its pad (3 cm), or on whatever is drawn there: a path, a plaza's paving, none of which this
+// module knows. So every hoop and bike near the player is set on the ground footing.js finds there (seat()); before, they
+// all stood at 0 and their tyres sank into the concrete.
 // Each row is one low collider (bikes included), so racks block like the real thing.
 // These racks replace the plain grey ones props.js used to draw on the OSM bicycle_parking nodes.
 // Mission hooks: none yet; object.userData.bikeRacks has the row, hoop and bike counts.
@@ -50,7 +56,7 @@ export const meta = { name: 'Bike racks', osm: [] };
 // slots), code = style | turn << 2 | src << 3 | side << 5.
 //   style 0 galvanised hoops on rails, 1 black staples set singly, 2 galvanised wave, 3 grill (comb) rack
 //   turn 0: hoops across the axis, bikes stand across the row; turn 1: hoops along the axis (in-line kerb staples)
-//   src 0 OSM, 1 inferred by an entrance, 2 inferred kerb staples; side (grill only) 1 / 2: bikes on +/- across side
+//   src 0 OSM, 1 inferred by an entrance, 2 inferred kerb staples, 3 corral; side (grill only) 1 / 2: bikes on +/- across side
 const ROWS = [
   1879,-4504,1698,9,0,1903,-4486,1698,4,0,2450,-3979,-20,10,0,-3793,2353,3138,4,0,-1221,174,1558,12,0,-1195,174,1558,12,0,-1169,173,1558,12,0,-1143,158,1558,12,0,-1117,153,1558,6,0,-1061,187,1558,9,0,
   -1035,182,1558,9,0,-858,-580,3118,11,0,2609,-5175,-9,8,0,-1824,4926,3138,12,0,-2289,4936,-10,10,0,-2288,4998,-10,10,0,-2288,5024,-10,10,0,-1633,6534,-9,4,0,-3680,-251,3139,5,1,-3665,-210,3139,10,1,
@@ -89,6 +95,9 @@ const ROWS = [
   -2678,-4199,1555,4,21,-2775,-3874,1568,2,21,-2775,-3723,1568,2,21,-2774,-3456,1568,3,21,-2674,-3886,1568,1,21,-2673,-3591,1568,3,21,-1487,-2167,1559,2,21,-1357,-2154,1559,4,21,-1393,-4116,-1580,3,21,-1395,-4345,-1580,3,21,
   -1514,-4136,-1580,2,21,-1519,-4326,-1580,3,21,-1358,-3435,-1591,1,21,-1362,-3620,-1591,3,21,-1482,-3139,1552,1,21,-1472,-2669,1604,3,21,-1369,-2857,1604,3,21,-1375,-3798,-1641,3,21,-1495,-3787,-1641,2,21,-1474,-2522,1562,2,21,
   -1377,-2526,1562,3,21,
+  // (src 3)
+  -3900,-3183,-2,3,25,-5035,-3285,3127,3,25,-1302,1970,-1517,2,25,-1382,-3942,-1641,3,25,-1452,-778,1556,3,25,-1485,-2287,1562,3,25,-1501,-2347,1562,3,25,-1515,-3451,1550,2,25,
+  -1096,-3211,-213,2,25,3032,-3420,-23,3,25,1647,-3562,3112,2,25,2121,-3569,3131,3,25,-6043,-7443,3117,3,25,-3395,-7696,25,3,25,-2882,-7685,1546,5,25,-6496,-8724,-25,4,25,
 ];
 // concrete aprons and link walks under or beside rows: x0, x1, z0, z1 (metres)
 const APRONS = [
@@ -245,10 +254,12 @@ export function build(kit) {
   const lists = { hoop: [], wave: [], bar: [], bike: [] };
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S = new THREE.Vector3();
   const GALV = new THREE.Color(0.6, 0.62, 0.635), BLACK = new THREE.Color(0.045, 0.045, 0.05);
+  let base = 0;   // the ground the row being laid out stands on, as far as is known here
+  const PAD = 0.03;
   const push = (list, x, y, z, yaw, sx, sy, sz, color, roll = 0, extra = null) => {
-    E.set(roll, yaw, 0, 'YXZ'); Q.setFromEuler(E); P.set(x, y, z); S.set(sx, sy, sz);
+    E.set(roll, yaw, 0, 'YXZ'); Q.setFromEuler(E); P.set(x, y + base, z); S.set(sx, sy, sz);
     M.compose(P, Q, S);
-    list.push({ x, z, m: M.toArray(), c: color, extra });
+    list.push({ x, z, m: M.toArray(), c: color, extra, y });
   };
   // bike paint: black, greys and silver, white, navy and blues, reds, greens, Illini orange, the odd pastel
   const PAINT = [['#141516', 22], ['#3a3d40', 8], ['#8c9196', 9], ['#e8e8e4', 9], ['#1c2b52', 8], ['#2f5f9e', 6], ['#7fb2d8', 3],
@@ -360,14 +371,15 @@ export function build(kit) {
     if (sites.length && [at(0, 0), at(-L / 2 - 0.5, 0), at(L / 2 + 0.5, 0)].some(([px, pz]) => inSite(px, pz))) { nSkipped++; continue; }
     const tone = st === 1 ? BLACK : GALV;
     const offCampus = x0 < -560 || z0 < -1000 || x0 > 1000;
-    let fill = src === 2 ? 0.5 : src === 1 ? 0.42 : offCampus ? 0.3 : 0.55;
+    let fill = src === 3 ? 0.65 : src === 2 ? 0.5 : src === 1 ? 0.42 : offCampus ? 0.3 : 0.55;
     if (busy(x0, z0)) fill = 0.75;
     nRows++;
+    const padded = src !== 2 && st !== 1; base = padded ? PAD : 0;
     // the rack
     if (st === 0 || st === 1) {
       for (let k = 0; k < n; k++) {
         const u = -L / 2 + k * sp, [hx, hz] = at(u, 0);
-        push(lists.hoop, hx, st === 0 ? 0.03 : 0, hz, turn ? -a : -(a + Math.PI / 2), 1, 1, 1, tone);
+        push(lists.hoop, hx, 0, hz, turn ? -a : -(a + Math.PI / 2), 1, 1, 1, tone);
       }
       if (st === 0) for (const v of [-0.29, 0.29]) { const [rx, rz] = at(0, v); push(lists.bar, rx, 0, rz, -a, L + 0.5, 0.035, 0.07, GALV); }
     } else if (st === 2) {
@@ -383,15 +395,15 @@ export function build(kit) {
     // the pad (campus racks) and the collider (bikes included)
     const depth = turn ? 0.75 : 1.9;
     const len = turn ? L + 1.9 : L + (st === 3 ? 0.6 : 0.9);
-    if (src !== 2 && st !== 1) {
-      const pg = new THREE.BoxGeometry(len + 0.6, 0.08, depth + 0.5).translate(0, -0.01, 0).rotateY(-a);
+    if (padded) {
+      const pg = new THREE.BoxGeometry(len + 0.6, 0.08, depth + 0.5).translate(0, PAD - 0.04, 0).rotateY(-a);
       const [pcx, pcz] = st === 3 && side ? at(0, side === 1 ? 0.55 : -0.55) : [x0, z0];
       pads.push(pg.translate(pcx, 0, pcz));
     }
     {
       const off = st === 3 && side ? (side === 1 ? 0.55 : -0.55) : 0;
       const [ccx, ccz] = at(0, off);
-      kit.collideBox(ccx, ccz, len, st === 3 ? 1.3 : depth, a, 0.95);
+      kit.bare(kit.collideBox(ccx, ccz, len, st === 3 ? 1.3 : depth, a, 0.95));   // (each bike shades the ground itself)
     }
     // the bikes
     if (st === 3) {
@@ -436,12 +448,12 @@ export function build(kit) {
     if (!list.length) return null;
     const key = (it) => Math.floor(it.x / CELL) * 4096 + Math.floor(it.z / CELL);
     list.sort((p, q) => key(p) - key(q));
-    const N = list.length, src = new Float32Array(N * 16), xs = new Float32Array(N), zs = new Float32Array(N), cells = new Map();
+    const N = list.length, src = new Float32Array(N * 16), xs = new Float32Array(N), zs = new Float32Array(N), ys = new Float32Array(N), cells = new Map();
     list.forEach((it, i) => {
-      src.set(it.m, i * 16); xs[i] = it.x; zs[i] = it.z;
+      src.set(it.m, i * 16); xs[i] = it.x; zs[i] = it.z; ys[i] = it.y;   // (ys: over the ground it stands on)
       const k = key(it), c = cells.get(k); if (c) c[1] = i + 1; else cells.set(k, [i, i + 1]);
     });
-    const G = { list, N, src, xs, zs, cells, layers: [], far: 0 }; groups.push(G); return G;
+    const G = { list, N, src, xs, zs, ys, cells, layers: [], far: 0 }; groups.push(G); return G;
   };
   const layer = (name, g, mat, G, far, near0 = 0, colorOf = (it) => it.c, shadow = true) => {
     if (!G) return null;
@@ -494,12 +506,34 @@ export function build(kit) {
   };
   pack(0, -300);
 
-  let lx = 1e9, lz = 1e9;
+  // everything of group G within r of (x, z): fn(index)
+  const around = (G, x, z, r, fn) => {
+    if (!G) return;
+    for (let gx = Math.floor((x - r) / CELL); gx <= Math.floor((x + r) / CELL); gx++) for (let gz = Math.floor((z - r) / CELL); gz <= Math.floor((z + r) / CELL); gz++) {
+      const c = G.cells.get(gx * 4096 + gz); if (c) for (let i = c[0]; i < c[1]; i++) if ((G.xs[i] - x) ** 2 + (G.zs[i] - z) ** 2 < r * r) fn(i);
+    }
+  };
+  // Set what stands around the player on the ground drawn there (footing.js F, each time it has looked anew): a bike on
+  // both its wheels, the rest on the spot under it. True when anything moved.
+  const seat = (F) => {
+    let moved = false;
+    for (const G of groups) around(G, F.cx, F.cz, F.W * 0.7, (i) => {
+      const o = i * 16, s = G.src, x = G.xs[i], z = G.zs[i];
+      const h = G === gBike ? (F.at(x + 0.52 * s[o], z + 0.52 * s[o + 2]) + F.at(x - 0.52 * s[o], z - 0.52 * s[o + 2])) / 2 : F.at(x, z);
+      if (h === h && Math.abs(s[o + 13] - G.ys[i] - h) > 1e-3) { s[o + 13] = G.ys[i] + h; moved = true; }
+    });
+    return moved;
+  };
+  let lx = 1e9, lz = 1e9, seen = -1;
+  // (near: the parked bikes within r, for the shade under them: contact.js)
+  const racks = object.userData.bikeRacks = { rows: nRows, skippedInSites: nSkipped, hoops: lists.hoop.length, bikes: lists.bike.length, layers, src: gBike && gBike.src,
+    near: (x, z, r, fn) => around(gBike, x, z, r, (i) => { const s = gBike.src, o = i * 16; fn(s[o + 12], s[o + 13], s[o + 14], s[o], s[o + 2]); }) };
   const update = (dt, game) => {
     const cam = game && game.camera; if (!cam) return;
-    const cx = cam.position.x, cz = cam.position.z;
-    if ((cx - lx) ** 2 + (cz - lz) ** 2 > 16) { lx = cx; lz = cz; pack(cx, cz); }
+    game.bikeRacks = racks;
+    const cx = cam.position.x, cz = cam.position.z, F = game.footing;
+    const up = !!F && F.ok && F.version !== seen && (seen = F.version, seat(F));
+    if (up || (cx - lx) ** 2 + (cz - lz) ** 2 > 16) { lx = cx; lz = cz; pack(cx, cz); }
   };
-  object.userData.bikeRacks = { rows: nRows, skippedInSites: nSkipped, hoops: lists.hoop.length, bikes: lists.bike.length, layers };
   return { object, update };
 }

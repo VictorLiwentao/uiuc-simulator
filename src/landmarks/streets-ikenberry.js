@@ -31,7 +31,7 @@
 // Meshes: hall-kit brick / trim / glass / metal / roof (the parts file has its own), ground decals, painted
 // furniture, a sign atlas (lit after dark) and the parked cars: 10 draw calls.
 import { fogify, U } from '../env.js';
-import { parkedCars } from './car-kit.js';
+import { parkedCars, parkedBike } from './car-kit.js';
 import { makeHall } from './hall-kit.js';
 import { buildParts, PART_IDS } from './streets-ikenberry-parts.js';
 
@@ -571,14 +571,15 @@ export function* build(kit) {
   // a row of galvanised campus hoops on two rails with parked bikes (bike-racks.js style, merged here)
   const BIKE_COLS = ['#1f1f22', '#7a1d1d', '#1f3558', '#d9d9d6', '#3c6e47', '#8a8f94', '#c45a1d', '#2c6f8f', '#5a3a6e', '#b8b23a'];
   const wheelG = new THREE.CylinderGeometry(0.33, 0.33, 0.035, 10).rotateX(Math.PI / 2);
-  function bike(x, z, ang, col, lean = 0) {
-    // ang: heading of the bike's long axis; built along local +x, then rotated
+  function bike(x, y, z, ang, col, lean = 0) {
+    // ang: heading of the bike's long axis; built along local +x, then rotated; y: the pad it stands on
+    parkedBike(x, y, z, ang);
     const parts = [];
     parts.push([wheelG.clone().translate(-0.52, 0.33, 0), '#151515'], [wheelG.clone().translate(0.52, 0.33, 0), '#151515']);
     parts.push([beamG([-0.52, 0.33, 0], [-0.12, 0.33, 0], 0.035, 0.035), col], [beamG([-0.12, 0.33, 0], [0.4, 0.78, 0], 0.04, 0.04), col], [beamG([-0.12, 0.33, 0], [-0.2, 0.82, 0], 0.04, 0.04), col]);
     parts.push([beamG([-0.2, 0.82, 0], [0.4, 0.78, 0], 0.04, 0.04), col], [beamG([-0.52, 0.33, 0], [-0.2, 0.82, 0], 0.03, 0.03), col], [beamG([0.52, 0.33, 0], [0.4, 0.86, 0], 0.035, 0.035), col]);
     parts.push([bx(0.06, 0.03, 0.5, 0.38, 0.9, 0), '#1b1b1b'], [bx(0.24, 0.05, 0.1, -0.22, 0.86, 0), '#1b1b1b']);
-    const m = new THREE.Matrix4().makeRotationX(lean).premultiply(new THREE.Matrix4().makeRotationY(-ang)).setPosition(x, 0, z);
+    const m = new THREE.Matrix4().makeRotationX(lean).premultiply(new THREE.Matrix4().makeRotationY(-ang)).setPosition(x, y, z);
     for (const [g, c] of parts) put('paint', g.applyMatrix4(m), c);
     stats.bikes++;
   }
@@ -590,12 +591,12 @@ export function* build(kit) {
       for (let s = 0; s <= L + 0.01; s += 0.9) if (!spotOK(x + dx * s, z + dz * s, 1.0, { ...opt, tag: 'rack', pts: false })) return false;
       for (let s = 0; s <= L + 0.01; s += 0.9) if (!clearOfPts(x + dx * s, z + dz * s, 0.5)) { log.push('rack pts ' + (x + dx * s).toFixed(1) + ',' + (z + dz * s).toFixed(1)); return false; }
     }
-    pad(c0x, c0z, L + 1.6, 2.6, -ang, C.concLt, 0.03);
+    const PAD = 0.03; pad(c0x, c0z, L + 1.6, 2.6, -ang, C.concLt, PAD);
     for (const o of [-0.25, 0.25]) put('paint', xf(bx(L + 0.4, 0.04, 0.05, 0, 0.02, o), c0x, 0, c0z, -ang), C.galv);
     for (let k = 0; k < n; k++) {
       const s = k * 0.9, px = x + dx * s, pz = z + dz * s;
       const m = new THREE.Matrix4().makeRotationY(-ang).setPosition(px, 0, pz);
-      // hoop: two legs and a rounded top, across the row
+      // hoop: two legs (set in the pad) and a rounded top, across the row
       put('paint', bx(0.045, 0.82, 0.045, 0, 0, -0.25).applyMatrix4(m), C.galv);
       put('paint', bx(0.045, 0.82, 0.045, 0, 0, 0.25).applyMatrix4(m), C.galv);
       put('paint', beamG([0, 0.82, -0.25], [0, 0.9, -0.12], 0.045, 0.045).applyMatrix4(m), C.galv);
@@ -604,10 +605,10 @@ export function* build(kit) {
       for (const side of [-1, 1]) if (rnd() < fill) {
         const bxp = px + dx * side * 0.2, bzp = pz + dz * side * 0.2;
         const flip = rnd() < 0.5 ? 0 : Math.PI;
-        bike(bxp, bzp, ang + Math.PI / 2 + flip + (rnd() - 0.5) * 0.12, BIKE_COLS[Math.floor(rnd() * BIKE_COLS.length)], (rnd() - 0.5) * 0.08);
+        bike(bxp, PAD, bzp, ang + Math.PI / 2 + flip + (rnd() - 0.5) * 0.12, BIKE_COLS[Math.floor(rnd() * BIKE_COLS.length)], (rnd() - 0.5) * 0.08);
       }
     }
-    kit.collideBox(c0x, c0z, L + 0.6, 2.0, ang, 1.0);
+    kit.bare(kit.collideBox(c0x, c0z, L + 0.6, 2.0, ang, 1.0));
     claim(c0x, c0z, L / 2 + 0.8); stats.racks++;
     return true;
   }
@@ -921,7 +922,7 @@ export function* build(kit) {
       put('stone', kit.extrude([[xa, z + 1.1], [xb, z + 1.1], [xb, z + 1.35], [xa, z + 1.35]], 0, 0.16), C.concLt);
       put('paint', bx(xb - xa - 0.6, 0.05, 0.05, (xa + xb) / 2, 0.85, z), C.galv); put('paint', bx(xb - xa - 0.6, 0.05, 0.05, (xa + xb) / 2, 0.15, z), C.galv);
       for (let x = xa + 0.4; x <= xb - 0.3; x += 0.38) put('paint', bx(0.03, 0.72, 0.03, x, 0.15, z), C.galv);
-      for (let x = xa + 1; x < xb - 0.5; x += 0.76) if (rnd() < 0.45) bike(x, z + (rnd() < 0.5 ? 0.7 : -0.7), Math.PI / 2 + (rnd() - 0.5) * 0.1, BIKE_COLS[Math.floor(rnd() * BIKE_COLS.length)]);
+      for (let x = xa + 1; x < xb - 0.5; x += 0.76) if (rnd() < 0.45) bike(x, 0.038, z + (rnd() < 0.5 ? 0.7 : -0.7), Math.PI / 2 + (rnd() - 0.5) * 0.1, BIKE_COLS[Math.floor(rnd() * BIKE_COLS.length)]);
       kit.collideBox((xa + xb) / 2, z, xb - xa, 2.2, 0, 0.9); claim((xa + xb) / 2, z, 3);
       for (const x of [-822, -790]) planter(x, 610.5, { force: true });
     }

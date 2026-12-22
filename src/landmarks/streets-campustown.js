@@ -22,7 +22,8 @@
 // Cost: seven materials (painted metal; concrete and wood; signs + ground decals over one canvas atlas; sidewalks; brick
 // street; lot cars; wires), split per 240 m cell by the loader.
 import { fogify } from '../env.js';
-import { parkedCars } from './car-kit.js';
+import { parkedCars, parkedBike } from './car-kit.js';
+import { RIBBON } from '../layers.js';
 import { sitePolys, insideRing } from './construction-sites.js';
 
 export const meta = { name: 'Campustown side streets', osm: [], detail: true };
@@ -699,21 +700,6 @@ export function* build(kit) {
   // ---------------------------------------------------------------- templates (local: x along, +z out / forward)
   const T = {};
   const BLACK = '#1c1e20', GALV = '#9ea3a6', WOOD = '#6b5843';
-  // staple rack (black, inverted U) across local x
-  T.staple = mergeT([tube(-0.3, 0, 0, -0.3, 0.72, 0, 0.03, '#202224', 5), tube(0.3, 0, 0, 0.3, 0.72, 0, 0.03, '#202224', 5), tube(-0.3, 0.72, 0, -0.22, 0.82, 0, 0.03, '#202224', 4), tube(-0.22, 0.82, 0, 0.22, 0.82, 0, 0.03, '#202224', 4), tube(0.22, 0.82, 0, 0.3, 0.72, 0, 0.03, '#202224', 4)]);
-  // low-poly city bike along local z
-  const bikeG = (hex) => {
-    const p = [], r = 0.33, wb = 0.52;
-    for (const z of [-wb, wb]) { const t = col(new THREE.TorusGeometry(r, 0.024, 2, 8), '#141516'); t.rotateY(Math.PI / 2); t.translate(0, r, z); p.push(t); }
-    const BB = [0, 0.3, 0.02], ST = [0, 0.86, -0.18], HT = [0, 0.86, 0.36], RA = [0, r, -wb], FA = [0, r, wb];
-    const T2 = (a, b, rr = 0.022) => p.push(tube(a[0], a[1], a[2], b[0], b[1], b[2], rr, hex, 3));
-    T2(BB, ST); T2(BB, HT); T2(ST, HT); T2(BB, RA); T2(ST, RA, 0.016); T2(HT, FA, 0.02);
-    p.push(tube(0, 0.86, 0.36, 0, 1.0, 0.33, 0.02, '#2a2c2e', 3), tube(-0.27, 1.02, 0.3, 0.27, 1.02, 0.3, 0.016, '#1b1b1b', 3));
-    p.push(bx(0.13, 0.05, 0.25, 0, 0.92, -0.22, '#1b1b1b'), tube(0, 0.86, -0.18, 0, 0.92, -0.22, 0.015, '#7c8287', 3));
-    return mergeT(p);
-  };
-  const BIKE_COLS = ['#1d4f8f', '#b23a2e', '#2e6b46', '#d8d4c8', '#222426', '#6b4aa0', '#c9a227', '#3d8fb0', '#8c8f92', '#e07a2e'];
-  const bikes = BIKE_COLS.map(bikeG);
   // e-scooter (generic) along local z
   const scooterG = (hex) => mergeT([
     bx(0.17, 0.05, 0.78, 0, 0.1, 0, '#222527'),
@@ -937,26 +923,14 @@ export function* build(kit) {
     const [fx, fz] = at(x, z, yaw + Math.PI / 2, -0.37, 0.305); addTex('recyc', fx, 0.62, fz, yaw + Math.PI / 2, 0.42, 0.13, { up: true });
     kit.collideBox(x, z, 0.7, 1.45, -yaw, 1.05);
   });
-  // bike racks: staples in a row along local x, bikes locked to them (perpendicular to the row)
-  yield* each('rack', (x, z, yaw, n) => {
-    const len = n * 0.95;
-    for (let k = 0; k < n; k++) {
-      const off = (k - (n - 1) / 2) * 0.95, [cx, cz] = at(x, z, yaw, 0, off);
-      // yaw: local +z along the row; staple spans local x -> rotate so it spans across the row
-      L.paint.push(place(T.staple, cx, cz, yaw));
-      for (const sd of [-1, 1]) {
-        if (rnd() < 0.45) continue;
-        const [bx2, bz2] = at(x, z, yaw, (rnd() - 0.5) * 0.12, off + sd * 0.17);
-        L.paint.push(place(bikes[Math.floor(rnd() * bikes.length)], bx2, bz2, yaw + Math.PI / 2 + (rnd() < 0.5 ? 0 : Math.PI) + (rnd() - 0.5) * 0.1));
-      }
-    }
-    // the pad: local x across the row (2.2 m), local z along it
-    addTex('pad', x, 0.05, z, yaw + Math.PI / 2, len + 0.6, 2.3);
-    kit.collideBox(x, z, 1.8, len + 0.2, -yaw, 1.0);
-  });
+  // the pads under four rows of staples (bike-racks.js draws those): local x across the row (2.2 m), local z along it
+  yield* each('rack', (x, z, yaw, n) => addTex('pad', x, 0.05, z, yaw + Math.PI / 2, n * 0.95 + 0.6, 2.3));
   yield* each('scoot', (x, z, yaw, n) => {
-    for (let k = 0; k < n; k++) { const [cx, cz] = at(x, z, yaw, (rnd() - 0.5) * 0.3, -0.9 + k * 0.62); L.paint.push(place(scooters[(k + n) % scooters.length], cx, cz, yaw + Math.PI / 2 + (rnd() - 0.5) * 0.3)); }
-    kit.collideBox(x, z, 1.0, n * 0.62 + 0.4, -yaw, 1.0);
+    for (let k = 0; k < n; k++) {
+      const [cx, cz] = at(x, z, yaw, (rnd() - 0.5) * 0.3, -0.9 + k * 0.62), ry = yaw + Math.PI / 2 + (rnd() - 0.5) * 0.3;
+      L.paint.push(place(scooters[(k + n) % scooters.length], cx, cz, ry, RIBBON.footway)); parkedBike(cx, RIBBON.footway, cz, Math.PI / 2 - ry, 0.62);
+    }
+    kit.bare(kit.collideBox(x, z, 1.0, n * 0.62 + 0.4, -yaw, 1.0));
   });
   yield* each('aframe', (x, z, yaw, v) => {
     L.paint.push(place(T.aframe, x, z, yaw));
