@@ -1227,7 +1227,7 @@ export class AvatarRig {
   // ---- handles -> bones (every frame, just before the scene's matrices are updated)
   drive(dt) {
     const d = this.d, ch = this.ch, P = d.parent, N = d.N, W = this.W, bones = this.bones, ex = this.extra, map = this.map;
-    const H = this.H, hq = ch.hips.quaternion, cq = ch.chest.quaternion;
+    const H = this.H, hq = ch.hips.quaternion, cq = ch.chest.quaternion, fix = this.fix;   // (fix: bones held in a pose of their own, by bone, in the person's space: hands on the handlebars)
     H[0].copy(hq);
     H[3].copy(hq).multiply(cq);
     H[1].copy(hq).multiply(_q.identity().slerp(cq, 1 / 3));
@@ -1242,6 +1242,7 @@ export class AvatarRig {
       const p = P[b], k = map[b], bone = bones[b];
       if (p < 0) { W[b].copy(d.WQ[b]); bone.quaternion.copy(d.Q[b]); bone.position.copy(ch.hips.position); continue; }
       if (k >= 0) { W[b].copy(H[k]).multiply(N[b]); bone.quaternion.copy(W[p]).invert().multiply(W[b]); }
+      else if (fix && fix[b]) { W[b].copy(fix[b]); bone.quaternion.copy(W[p]).invert().multiply(W[b]); }
       else { bone.quaternion.copy(ex[b]); W[b].copy(W[p]).multiply(ex[b]); }
     }
     // blinks: every few seconds the lids close for a moment (the lid bones drop a few millimetres)

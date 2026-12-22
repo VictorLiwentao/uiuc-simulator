@@ -60,13 +60,15 @@ export class Leaner {
 }
 
 // An arm's two bones, so that its wrist comes to (x, y, z) in the space the character sits in, the elbow out and down
+// (pole: which way it points in the chest's space, outward, up and ahead)
+const POLE = [0.5, -1, -0.1];
 const _rA = new THREE.Vector3(), _rN = new THREE.Vector3(), _rX = new THREE.Vector3(), _rY = new THREE.Vector3(), _rZ = new THREE.Vector3(), _rM = new THREE.Matrix4();
-function reach(char, a, x, y, z) {
+export function reach(char, a, x, y, z, pole = POLE) {
   const C = char.chest, up = char.root.parent, l1 = -a.el.position.y, l2 = a.fore; C.updateWorldMatrix(true, false);
   _rA.set(x, y, z); if (up) _rA.applyMatrix4(up.matrixWorld);
   _rA.applyMatrix4(_rM.copy(C.matrixWorld).invert()).sub(a.sh.position);
   const d = clamp(_rA.length(), Math.abs(l1 - l2) + 1e-3, l1 + l2 - 1e-3), c = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1); _rA.normalize();
-  _rN.set(a.s * 0.5, -1, -0.1); _rN.addScaledVector(_rA, -_rN.dot(_rA)).normalize();
+  _rN.set(a.s * pole[0], pole[1], pole[2]); _rN.addScaledVector(_rA, -_rN.dot(_rA)).normalize();
   _rY.copy(_rA).multiplyScalar(c).addScaledVector(_rN, Math.sqrt(1 - c * c));                     // the upper arm's way
   _rZ.copy(_rA).addScaledVector(_rY, -_rA.dot(_rY)); if (_rZ.lengthSq() < 1e-6) _rZ.set(0, 0, 1);   // the side it bends to
   _rZ.normalize(); _rY.negate(); _rX.crossVectors(_rY, _rZ);
@@ -79,10 +81,11 @@ function reach(char, a, x, y, z) {
 // towards the front wheel and back along the bottom. ridePhase is the wheels' roll angle. Shared by the player and other
 // players; the bike is found beside the character (both sit in the same lean group).
 const CRANK = { r: 0.165, y: 0.3, z: -0.05, x: 0.115 };
-export function poseRider(char, ridePhase, t, standing = false) {
-  const R = char.root;
-  R.position.set(0, standing ? 0.36 : 0.24, standing ? -0.18 : -0.1);
-  R.rotation.set(standing ? 0.22 : 0, 0, 0);
+// standing: 0 on the saddle .. 1 up on the pedals
+export function poseRider(char, ridePhase, t, standing = 0) {
+  const R = char.root; standing = +standing;
+  R.position.set(0, 0.24 + 0.12 * standing, -0.1 - 0.08 * standing);
+  R.rotation.set(0.22 * standing, 0, 0);
   char.pose(ridePhase * 0.5, 0, t, 0, 0.62);
   if (char.isAvatar) char.hips.quaternion.identity();   // the sit clip leans back as in a chair: on a saddle the hips stay level
   char.chest.rotation.set(0.42, 0, 0); char.head.rotation.set(-0.3, 0, 0);
@@ -613,7 +616,8 @@ export class Player {
     this.t += dt;
     if (this.boarding) return this.updateBoard(dt, input, camYaw, extForce);
     if (input.setBoarding) input.setBoarding(false);
-    const [ax, ay] = this.stun > 0 ? [0, 0] : input.axis();
+    let [ax, ay] = this.stun > 0 ? [0, 0] : input.axis();
+    if (this.steerBy && this.riding) { ay = this.steerBy(dt, ax, ay); ax = 0; camYaw = this.facing; }   // (over the handlebars: handlebar.js)
     const sprint = input.isSprint();
     const walk = 3.0 * this.boost, run = 7.0 * this.boost, ride = 11 * this.boost;
     let target = this.riding ? ride * (sprint ? 1.35 : 1) : sprint ? run : walk;
@@ -679,7 +683,8 @@ export class Player {
     if (this.riding) {
       this.ridePhase = (this.ridePhase || 0) + moved / 0.34;
       for (const w of this.bike.userData.wheels) w.rotation.x = this.ridePhase;
-      poseRider(this.char, this.ridePhase, this.t, this.speed > 11.5); // lean in, standing on the pedals when sprinting
+      this.standK = clamp((this.standK || 0) + (this.speed > 11.5 ? dt : -dt) * 4, 0, 1);
+      poseRider(this.char, this.ridePhase, this.t, sm(this.standK) * (this.steerBy ? 0.2 : 1)); // lean in, standing on the pedals when sprinting (hardly, seen from their own eyes: the shoulders would be in the picture)
       this.obj.rotation.z = 0;
     } else {
       this.char.root.position.set(0, 0, 0); this.char.root.rotation.x = 0;

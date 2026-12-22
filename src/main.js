@@ -11,6 +11,7 @@ import { Collision } from './collision.js';
 import { Input } from './input.js';
 import { Player } from './player.js';
 import { CameraRig } from './camera.js';
+import { HandlebarView } from './handlebar.js';
 import { initialQuality, AutoScaler, PRESETS, phoneRules, afterContextLoss } from './quality.js';
 import { setPeopleQuality, peopleIndex } from './avatars.js';
 import { SPAWN, isTouch, params, proj, unproj } from './config.js';
@@ -339,6 +340,7 @@ async function boot() {
   trees.update(player.pos, true);
 
   const game = { THREE, renderer, post, scene, camera, env, world, terrain, ground, buildings, collision, trees, props, landmarks, input, player, rig, quality, scaler, state: 'title', t: 0 };
+  const handlebar = game.handlebar = new HandlebarView(game);   // (the bike from its rider's eyes)
   // Compile shaders for exactly what the frame will draw. On High the scene is drawn into the post-processing buffer
   // (linear colour, tone mapped later), so a compile aimed at the screen builds different shader variants that are never
   // used, and the first real frame then compiles everything again, all at once (a 1.5 s freeze on the title).
@@ -359,7 +361,7 @@ async function boot() {
   const acts = game.activities = new Activities(game);
   const weather = game.weather = new Weather(game);
   const mp = game.mp = new Multiplayer(game);
-  player.onBell = () => { acts.audio.bikeBell(); mp.bell(); };
+  player.onBell = () => { acts.audio.bikeBell(); mp.bell(); handlebar.bell(); };
   const music = game.music = new Music(game);
   const chatter = game.chatter = new Chatter(game);
   chatter.onHeard = () => {
@@ -532,6 +534,7 @@ async function boot() {
     // the picture after it drew the new number of trees at the old places (some gone for a frame). A number of its own.
     renderer.info.render.frame++;
     blockShops.update(dt); blockProbe.update();
+    handlebar.settle();
     rig.guardNear();   // (a camera moved after the rig placed it draws with the default near plane)
     post.render(dt);
   }
