@@ -32,7 +32,7 @@ export const CHAT_CSS = `
 #soc-chat .ln.sys { color: #bfe8ff; font-style: italic; }
 #soc-chat .ln.gone { opacity: 0; }
 #soc-chat .box { display: none; }
-#soc-chat.open .log { max-height: min(42vh, calc(310px * var(--s))); overflow-y: auto; pointer-events: auto; background: rgba(8,14,28,.62); border: 1px solid rgba(244,234,216,.14); border-bottom: 0; border-radius: 14px 14px 0 0; padding: 10px 14px 8px; scrollbar-width: thin; }
+#soc-chat.open .log { justify-content: flex-start; max-height: min(42vh, calc(310px * var(--s))); overflow-y: auto; pointer-events: auto; background: rgba(8,14,28,.62); border: 1px solid rgba(244,234,216,.14); border-bottom: 0; border-radius: 14px 14px 0 0; padding: 10px 14px 8px; scrollbar-width: thin; }
 #soc-chat.open .log:empty { display: none; }
 #soc-chat.open .ln { opacity: 1 !important; }
 #soc-chat.open .ln .nm:not(.self) { cursor: pointer; text-decoration: underline dotted rgba(244,234,216,.35); text-underline-offset: 3px; }
@@ -49,12 +49,15 @@ export const CHAT_CSS = `
 #soc-wheel.grid .mid { top: calc(50% - 266px); }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
   #soc-chat .ln { font-size: calc(13px * var(--s)); }
-  #soc-chat.open { position: fixed; left: calc(8px + var(--sal)); right: calc(8px + var(--sar)); top: calc(8px + var(--sat)); width: auto; z-index: 40; display: flex; flex-direction: column; }
+  #soc-chat.open { position: fixed; left: calc(8px + var(--sal)); right: calc(8px + var(--sar)); top: calc(8px + var(--sat)); bottom: auto; width: auto; z-index: 40; display: flex; flex-direction: column; }
   #soc-chat.open .box { order: -1; border-radius: 14px; flex-wrap: wrap; }
   #soc-chat.open .log:not(:empty) + .box { border-radius: 14px 14px 0 0; }
   #soc-chat.open .log { max-height: 34vh; border-radius: 0 0 14px 14px; border: 1px solid rgba(244,234,216,.14); border-top: 0; }
   #soc-chat .who { order: 5; width: 100%; padding: 0 0 2px; }
   #soc-chat .x { display: inline-block; }
+}
+@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {   /* (a phone on its side: one row, and a short log) */
+  #soc-chat.open .box { flex-wrap: nowrap; } #soc-chat.open .who { order: 0; width: auto; padding: 0; } #soc-chat.open .log { max-height: 22vh; }
 }
 `;
 
