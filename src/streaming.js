@@ -20,8 +20,8 @@ import { nextTask } from './frame.js';
 // start); the background builds the rest, nearest to you first, all of them in the end.
 export const ARRIVE_R = 120;
 // Pacing (ms of building before the page is handed back): behind the title, in play (a phone has less to spare), and
-// while "Getting ready…" covers the screen.
-const SLICE = { title: 14, play: isTouch ? 5 : 8, ready: 80 };
+// while "Getting ready…" covers the screen (each time a whole picture is drawn that nobody waits for, so not too often).
+const SLICE = { title: 14, play: isTouch ? 5 : 8, ready: 160 };
 // how much building (ms at desktop speed, areas.js) the background takes on as one batch
 const GROUP_MS = 150;
 // how long a trip or a door waits for landmark code still on its way (ms): then it goes on with the plain stand-ins,
@@ -184,7 +184,7 @@ export class Streaming {
     // 5. shaders compiled before the first frame that draws them (compile only sees what is visible)
     try {
       const ps = [];
-      for (const o of roots) { o.visible = true; ps.push(g.warmCompile(o), g.warmCompile(o, g.scene, true)); o.visible = false; }
+      for (const o of roots) { o.visible = true; ps.push(g.warmCompile(o)); o.visible = false; }
       lap('compileSync');
       await Promise.race([Promise.all(ps), new Promise(r => setTimeout(r, 3000))]);
     } catch (e) { /* the first frame compiles what is left */ }
