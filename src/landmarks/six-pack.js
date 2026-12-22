@@ -51,7 +51,7 @@ export function build(kit) {
   // open ground floor under a ribbon zone: soffit, round columns on the face line, recessed brick/glass wall
   function pilotis(F, u0, u1, name, rec = 2.6) {
     H.hq(TR, C.soffit, F, u0, u1, Y.g1, -0.18, rec, -1);
-    const n = Math.max(2, Math.round((u1 - u0) / 4.6)), st = (u1 - u0) / n;
+    const n = Math.max(1, Math.round(((u1 - u0) / 4.6 - 1) / 2)) * 2 + 1, st = (u1 - u0) / n;
     for (let i = 0; i <= n; i++) { const u = u0 + i * st; if (i === 0 || i === n) continue; H.fcyl(TR, C.col, F, u, 0.25, 0.22, 0, Y.g1, 12); }
     // back wall: brick with glass panels and a pair of door sets in the middle
     const mid = (u0 + u1) / 2, holes = [];

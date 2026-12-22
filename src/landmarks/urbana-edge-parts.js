@@ -390,7 +390,7 @@ export function makeParts(F, kit) {
         }
       }
       // bands and cornice
-      for (const bd of s.bands || []) if (bd.y1 <= top + 0.01) F.fbox(bd.p, fr, -(bd.out ?? 0.05), L + (bd.out ?? 0.05), bd.y0, bd.y1, -(bd.out ?? 0.05), 0.02);
+      for (const bd of s.bands || []) if (bd.y1 <= top + 0.01) for (const [a, b] of F.beside(L, isDoor && { u: door.u, w: door.w, y0: yb, y1: yb + 2.5 }, bd.y0, bd.y1, bd.out ?? 0.05)) F.fbox(bd.p, fr, a, b, bd.y0, bd.y1, -(bd.out ?? 0.05), 0.02);
       if (s.cornice && top >= E - 0.01) F.fbox(s.cornice.p, fr, -(s.cornice.out ?? 0.2), L + (s.cornice.out ?? 0.2), top - s.cornice.h, top, -(s.cornice.out ?? 0.2), 0.02);
       if (s.base) for (const [a, b] of F.beside(L, isDoor && { u: door.u, w: door.w, y0: yb, y1: yb + 2.5 }, 0, s.base.h, 0.05)) F.fbox(s.base.p, fr, a, b, 0, s.base.h, -0.05, 0.02);
       // entrance
@@ -476,7 +476,7 @@ export function makeParts(F, kit) {
       F.fbox(trim, fr, -0.1, L + 0.1, E - 0.32, E, -0.16, 0.02);
       if (s.quoins) for (const u of [0.25, L - 0.25]) for (let y = yb + 0.1, k = 0; y < E - 0.6; y += 0.55, k++) F.fbox(s.quoins, fr, u - (k % 2 ? 0.32 : 0.22), u + (k % 2 ? 0.32 : 0.22), y, y + 0.48, -0.04, 0.02);
       if (isF) {
-        F.fq(C.door, fr, fu - dw / 2, fu + dw / 2, yb, yb + 2.6, 0.16);
+        F.noteDoor(fr, fu, yb); F.fq(C.door, fr, fu - dw / 2, fu + dw / 2, yb, yb + 2.6, 0.16);
         F.fq(GL, fr, fu - dw / 2 + 0.15, fu + dw / 2 - 0.15, yb + 2.0, yb + 2.5, 0.15);
         F.fbox(trim, fr, fu - dw / 2 - 0.25, fu + dw / 2 + 0.25, yb + 2.6, yb + 2.85, -0.08, 0.02);
         let foot = -0.3;

@@ -523,6 +523,7 @@ export function makeParts(F, kit) {
             if (s.skip && s.skip(e, k, f, u, nb)) continue;
             if (gal && f >= (gal.from ?? 0)) {
               // a unit door off the walkway plus a small window
+              if (f === 0) F.noteDoor(fr, u - b * 0.25, y);
               F.fq(gal.doorP || C.door, fr, u - b * 0.25 - 0.45, u - b * 0.25 + 0.45, y + 0.02, y + 2.1, -0.02);
               G.fw(fr, u + b * 0.18, y + 1.0, y + 2.0, Math.min(1.2, b * 0.3), { frame: Wf.frame, lite: true });
               continue;
@@ -566,7 +567,7 @@ export function makeParts(F, kit) {
         G.fcol(fr, 0.3, L - 0.3, -dg - 1.3, 0, E);
       }
       // bands and cornice
-      for (const bd of s.bands || []) if (bd.y1 <= top + 0.01 && bd.y0 >= oh - 0.01) G.fb(bd.p, fr, -(bd.out ?? 0.05), L + (bd.out ?? 0.05), bd.y0, bd.y1, -(bd.out ?? 0.05), 0.02);
+      for (const bd of s.bands || []) if (bd.y1 <= top + 0.01 && bd.y0 >= oh - 0.01) for (const [a, b] of F.beside(L, isDoor && { u: door.u, w: door.w, y0: yb, y1: yb + 2.5 }, bd.y0, bd.y1, bd.out ?? 0.05)) G.fb(bd.p, fr, a, b, bd.y0, bd.y1, -(bd.out ?? 0.05), 0.02);
       if (s.cornice && top >= E - 0.01) G.fb(s.cornice.p, fr, -(s.cornice.out ?? 0.2), L + (s.cornice.out ?? 0.2), top - s.cornice.h, top, -(s.cornice.out ?? 0.2), 0.02);
       if (s.base && !open) for (const [a, b] of F.beside(L, isDoor && { u: door.u, w: door.w, y0: yb, y1: yb + 2.5 }, 0, s.base.h, 0.05)) G.fb(s.base.p, fr, a, b, 0, s.base.h, -0.05, 0.02);
       // entrance

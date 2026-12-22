@@ -13,8 +13,37 @@
 // The pieces of one role never lie in one plane with another's: glass 0, leaf 3 cm, frame 6 cm, handles 9 to 12 cm.
 // drawDoor(o, u, dep, put) hands a module's own wall helpers each piece in its wall's coordinates: put(role, u0, u1, y0, y1,
 // d0, d1), the opening's middle at u and its glass at depth dep (a flat pane has d0 === d1).
+// doorAt(o, { x, z, nx, nz }, put) is for a module without wall helpers: put(role, geometry), standing with its glass at x, z.
+import * as THREE from 'three';
+
 const J = 0.07, LEAF = -0.03, FRAME = -0.06;
+
+// Where the wall kits and part files drew a doorway (world x, z, the way it looks, its threshold's height): a building's
+// generated door (interiors/home-doors.js) stands at the one drawn on its wall, instead of a second door over it.
+const DRAWN = new Map(), CELL = 16, cellOf = (x, z) => Math.floor(x / CELL) * 65536 + Math.floor(z / CELL);
+export function noteDoorway(x, z, nx, nz, y = 0) { const k = cellOf(x, z); let a = DRAWN.get(k); if (!a) DRAWN.set(k, a = []); a.push({ x, z, nx, nz, y }); }
+export function doorwayNear(x, z, nx, nz, r) {   // the nearest one that looks the same way, at most r metres (and less than a cell) off
+  let best = null, bd = r;
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const s of DRAWN.get(cellOf(x + i * CELL, z + j * CELL)) || []) {
+    const d = Math.hypot(s.x - x, s.z - z); if (d < bd && s.nx * nx + s.nz * nz > 0.9 && s.y < 1.8) { bd = d; best = s; }
+  }
+  return best;
+}
+
+// The posts of a porch (their places along the wall), none in the way of someone going in at u: one that would stand within
+// 'half' of it steps aside, one right before the door becomes a pair.
+export function clearPosts(us, u, half) {
+  return us.flatMap((p) => (Math.abs(p - u) >= half ? [p] : Math.abs(p - u) < half * 0.4 ? [u - half, u + half] : [p < u ? u - half : u + half]));
+}
+
 export function drawDoor(o, u, dep, put) { for (const [role, u0, u1, y0, y1, d0, d1] of doorParts(o)) put(role, u + u0, u + u1, y0, y1, dep + d0 * (o.flat || 1), dep + (o.flat ? d0 * o.flat : d1)); }
+export function doorAt(o, at, put) {
+  const ry = Math.atan2(at.nx, at.nz);
+  drawDoor(o, 0, 0, (role, u0, u1, y0, y1, d0, d1) => {
+    const g = d0 === d1 ? new THREE.PlaneGeometry(u1 - u0, y1 - y0) : new THREE.BoxGeometry(u1 - u0, y1 - y0, d1 - d0);
+    put(role, g.translate((u0 + u1) / 2, (y0 + y1) / 2, -(d0 + d1) / 2).rotateY(ry).translate(at.x, 0, at.z));
+  });
+}
 export function doorParts(o) {
   const { w, h, y0 = 0, wood = false } = o, out = [], hl = Math.min(o.leaf ?? 2.25, h - J), a = w / 2;
   const put = (role, u0, u1, ya, yb, d0, d1 = d0) => { if (u1 - u0 > 0.004 && yb - ya > 0.004) out.push([role, u0, u1, y0 + ya, y0 + yb, d0, d1]); };

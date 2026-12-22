@@ -397,6 +397,10 @@ export function* build(kit) {
     // ---- twelve-storey tower with black-glass corner bays and recessed slots
     const TX0 = -38.1, TX1 = -23.4, TZ0 = -13.7, TZ1 = 5.85, GF = 3.6, FH = 2.9, NFL = 11, TT = GF + NFL * FH, TH = TT + 0.95;
     const t = faces(TX0, TX1, TZ0, TZ1);
+    const doors = (fr, u, dep, w, h) => drawDoor({ w, h, leaf: 2.2, pull: 'bar' }, u, dep, (role, u0, u1, y0, y1, d0, d1) => {
+      if (role === 'glass') return face(GL, fr, u0, u1, y0, y1, d0);
+      paint(MT, role === 'pull' ? '#c6cacc' : '#2b2826'); dbox(MT, fr, (u0 + u1) / 2, y0, u1 - u0, y1 - y0, d0, d1);
+    });
     // plain brick faces; a small dark louvre high on the west and south faces (photo)
     for (const k of ['S', 'N', 'E', 'W']) {
       const holes = (k === 'W' || k === 'S') ? [{ u: k === 'W' ? 8.2 : 6.0, w: 1.4, y0: TT - 2.6, y1: TT - 1.2, D: 0.12 }] : [];
@@ -421,7 +425,7 @@ export function* build(kit) {
     solid(rr(TX0 - 0.9, TX1, TZ0 - 0.9, TZ1), TH);
     // brick podium in front of the tower base
     { const p = faces(TX0 + 3.9, TX1, TZ1, TZ1 + 2.6), ph = [{ u: p.S.L / 2, w: 3.4, y0: 0, y1: 2.6, D: 0.3 }];
-      paint(MT, '#2b2826'); for (const du of [-1.7, -0.6, 0.6, 1.7]) dbox(MT, p.S.fr, p.S.L / 2 + du, 0, 0.07, 2.6, 0.24, 0.3);
+      doors(p.S.fr, p.S.L / 2, 0.29, 3.4, 2.6);
       paint(BR, OR); wall(p.S.fr, 0, p.S.L, 0, 3.0, ph); wall(p.W.fr, 0, p.W.L, 0, 3.0, []); wall(p.E.fr, 0, p.E.L, 0, 3.0, []);
       paint(TR, '#d8d2c4'); bx(TR, TX0 + 3.8, TX1, 3.0, 3.18, TZ1 - 0.1, TZ1 + 2.7); }
 
@@ -493,7 +497,7 @@ export function* build(kit) {
     letters(MT, P.S.fr, 'HENDRICK', 4.6, PH - 3.2, 0.95, 0.98, -0.03);
     letters(MT, P.S.fr, 'HOUSE', 4.6 - 1.47, PH - 4.55, 0.95, 0.98, -0.03);
     // ground floor: dark storefront glass behind the piers on the south face, an entrance
-    paint(MT, '#2b2826'); dbox(MT, b.S.fr, 10, 0.0, 1.9, 2.7, 0.22, 0.29);
+    doors(b.S.fr, 10, 0.27, 1.9, 2.7);
     // rooftop penthouse and antenna
     { const p = faces(10, 19, -8.5, -1.5); paint(BR, OR); for (const k of ['S', 'N', 'E', 'W']) wall(p[k].fr, 0, p[k].L, BH - 0.3, BH + 2.6, []);
       roof(rr(10, 19, -8.5, -1.5), BH + 2.6, '#e4e2dc');

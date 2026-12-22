@@ -69,7 +69,7 @@ export function* build(kit) {
   // a door at u on facade F. styles: classic (panelled pair under a fanlight, white pilasters, optional pediment),
   // glass (storefront door with a frame and optional canopy), arch / tudor (wood door in a stone round or pointed arch)
   function door(F, u, d = {}) {
-    const st = d.style || 'classic', w = d.w ?? 1.2, h = d.h ?? 2.35, y0 = d.y0 ?? 0;
+    const st = d.style || 'classic', w = d.w ?? 1.2, y0 = d.y0 ?? (d.steps === false ? 0 : 0.32), h = (d.h ?? 2.35) - (d.y0 === undefined ? y0 * 0.6 : 0);   // on its two steps
     if (st === 'classic') {
       H.door(F, u, -0.02, { w, h, y0, leaf: h, wood: true, flat: 0.4, frame: d.c || '#2d4536', pullC: '#b08d4a' });
       if (d.fan !== false) Q.win(F, u, y0 + h + 0.02, w, 0.04, { arch: true, mull: 0, tr: [], sill: false });
@@ -863,7 +863,7 @@ export function* build(kit) {
     for (const k of ['N', 'S', 'E', 'W']) { const [F, L] = H.rectFrames(335.6, 338.8, 782.2, 785.4)[k]; for (const s of [-1, 1]) H.fq(GL, C.glass, F, L / 2 + s * 0.65 - 0.4, L / 2 + s * 0.65 + 0.4, 9.2, 10.0, -0.02); }
     // the porch round the corner (east face of the main block and the south face of the wing)
     { const [Fs] = H.rectFrames(341.9, 345.8, 777.5, 787).S;
-      Q.porch(Fs, 0, 3.9, 3.5, { post: C.white, round: 0.11, h: 3.0, roof: RFc, beamC: MR, railC: MR, brackets: true, posts: 3, deck: 0.7, step: 2.6 }); }
+      Q.porch(Fs, 0, 3.9, 3.5, { post: C.white, round: 0.11, h: 3.0, roof: RFc, beamC: MR, railC: MR, brackets: true, posts: 3, deck: 0.7, step: 2.6 }); door(Fs, 2.6, { w: 1.0, h: 2.1, fan: false, c: '#2d4536', y0: 0.7, steps: false }); }
     // bay window on the south
     { const [F, L] = H.rectFrames(332.5, 341.9, 777.1, 790.5).S, u = L / 2, a = F.P(u - 1.4, 0, 0), b = F.P(u - 0.8, 0, -0.9), c = F.P(u + 0.8, 0, -0.9), d = F.P(u + 1.4, 0, 0), r = [[a[0], a[2]], [b[0], b[2]], [c[0], c[2]], [d[0], d[2]]];
       H.ext(TR, CR, r, 0.7, 3.6); H.ext(TR, '#8a4a3c', r, 0, 0.7); H.ext(RF, RFc, kit.offset(r, 0.15), 3.6, 3.8); Q.win(H.frame(b[0], b[2], F.n[0], F.n[2]), uOf(H.frame(b[0], b[2], F.n[0], F.n[2]), (b[0] + c[0]) / 2, (b[2] + c[2]) / 2), 1.2, 1.3, 2.0, { mull: 0, tr: [0.5], sill: false }); }

@@ -10,7 +10,7 @@
 // normal is (nx, nz); u runs along the wall to the right, y up, and a depth 'dep' is measured inward from the face
 // (negative = proud of it).
 import { FACE } from '../layers.js';
-import { drawDoor } from './door-kit.js';
+import { drawDoor, noteDoorway } from './door-kit.js';
 export function makeFacadeKit(kit) {
   const { THREE } = kit;
   const V3 = THREE.Vector3;
@@ -104,7 +104,10 @@ export function makeFacadeKit(kit) {
 
   // a doorway: the shared door set (door-kit.js: frame, leaves, handles) in an opening w x h round u, its glass at depth
   // dep. o: door-kit's own options, and the paints: frame, leaf (the frame's when left out), pull, glass
+  // (noteDoor alone: for a door drawn some other way)
+  F.noteDoor = (fr, u, y0) => { const p = fr.P(u, 0), [x, z] = F.W(p[0], p[2]), [x1, z1] = F.W(p[0] + fr.n[0], p[2] + fr.n[2]); noteDoorway(x, z, x1 - x, z1 - z, y0); };
   F.door = (fr, u, dep, o = {}) => {
+    F.noteDoor(fr, u, o.y0);
     const fp = o.frameP || P('stone', '#2c3033'), Q = { frame: fp, leaf: o.leafP || fp, pull: o.pullP || P('stone', '#c6cacc') };
     drawDoor(o, u, dep, (role, ...r) => { if (r[4] === r[5]) F.fq(Q[role] || o.glassP || GL, fr, ...r.slice(0, 5)); else F.fbox(Q[role], fr, ...r); });
   };

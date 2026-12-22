@@ -151,7 +151,7 @@ export function* build(kit) {
     const addP = (k, v) => { if (v) paints[k] = [BK[v[0]] || TR, v[1]]; };
     addP('a', s.w || ['br', '#7b4433']); addP('b', s.w2); addP('c', s.acc); addP('d', s.base); addP('t', s.top); addP('e', s.w3); addP('g', s.gEnd); addP('f', s.dk);
     if (R === 'mtop') paints.m = [RF, s.roofC || '#4a3d33'];
-    const entU = s.entU ?? (s.ent === 'l' ? se.L * 0.18 : s.ent === 'r' ? se.L * 0.82 : se.L / 2);
+    let entU = s.entU ?? (s.ent === 'l' ? se.L * 0.18 : s.ent === 'r' ? se.L * 0.82 : se.L / 2);
     const frC = s.fr || '#ecebe6', doorC = s.door || '#3b3f42';
     const stripeAt = (k, nb) => {
       if (!s.w2) return false;
@@ -191,7 +191,8 @@ export function* build(kit) {
         if (entry && s.stw) return { p, t: 'n' };
         // entry: a door on the ground storey (and the glazed stair stack above it)
         if (entry) {
-          if (fl === 0) return { p, t: 'd', w: s.ent === 'stair' ? 1.9 : 1.5, dw: 1.0, head: Math.max(0.4, Y[1] - 2.55), name: null };
+          entU = um;   // the stoop, the walk and the hood stand at the door, in the middle of its bay
+          if (fl === 0) return { p, t: 'd', sill: s.stoopH || (s.ent === 'stair' ? 0.45 : 0), w: s.ent === 'stair' ? 1.9 : 1.5, dw: 1.0, head: Math.max(0.4, Y[1] - 2.55), name: null };
           if (s.ent === 'stair') return { p, t: 'w', w: 1.25, sill: 0.25, head: 0.2, lo: true };
         }
         if (back && fl === 0 && Math.abs(um - e.L / 2) < cw / 2 + 0.01 && !s.tuck) return { p, t: 'd', w: 1.2, dw: 1.0, head: Math.max(0.4, Y[1] - 2.4), name: null };
@@ -266,7 +267,7 @@ export function* build(kit) {
     // stoop and entry walk on the street face
     if (s.ent !== 'none') {
       H.slab(TR, C.conc, se.F, entU - 1.3, entU + 1.3, 0, 0.16, -1.5, 0);
-      if (s.ent === 'stair' || s.stoopH) { const sh = s.stoopH || 0.45; H.slab(TR, C.conc, se.F, entU - 1.1, entU + 1.1, 0, sh + 0.02, -1.2, 0); }   // (a hair over the landing it may share a height with)
+      if (s.ent === 'stair' || s.stoopH) { const sh = s.stoopH || 0.45; H.slab(TR, C.conc, se.F, entU - 1.1, entU + 1.1, 0, sh + 0.02, -1.2, 0.29); }   // (a hair over the landing it may share a height with)
       entryWalk(se, entU, streetDist(se) - 4);
     }
     const F = se.F, dy = Y[1] - 2.55;
@@ -401,7 +402,7 @@ export function* build(kit) {
       onEdge(e, F, L, rows, bw) {
         if (e.court) return;
         // precast base, the band over the shop storey, the band under the panel storey, the metal coping
-        H.slab(TR, '#d3cab7', F, -0.03, L + 0.03, 0, 0.9, -0.05, 0);
+        T.plinth(TR, '#d3cab7', F, L, rows, 0.9, 0.05, 0.03);
         H.slab(TR, '#d3cab7', F, -0.04, L + 0.04, Y[1] - 0.3, Y[1] + 0.05, -0.1, 0);
         H.slab(TR, '#c9c4b9', F, -0.03, L + 0.03, Y[n - 1] - 0.12, Y[n - 1] + 0.06, -0.06, 0);
         H.slab(MT, '#8e979b', F, -0.15, L + 0.15, top - 0.05, top + 0.12, -0.25, 0.3);
@@ -514,7 +515,7 @@ export function* build(kit) {
         if (k % 4 === 1) return { p: 'bf', t: 'bp', w: 1.7, bw: 2.6 };
         return { p: 'bf', t: 'w', w: 1.3 };
       },
-      onEdge(e, F, L) {
+      onEdge(e, F, L, rows) {
         const c = same(e, front) ? '#e4e1d8' : '#d6cfbf';
         for (let fl = 1; fl < n; fl++) H.slab(TR, c, F, -0.03, L + 0.03, Y[fl] - 0.18, Y[fl] + 0.12, -0.07, 0);
         H.slab(TR, '#e4e1d8', F, -0.1, L + 0.1, top - 0.3, top + 0.12, -0.2, 0.3);
@@ -533,7 +534,7 @@ export function* build(kit) {
         }
         half(top - 0.2, top + 0.55, r + 0.3, '#e8e6df');
         // stone-clad ground floor piers
-        H.slab(TR, '#bdb6a6', F, 0, L, 0, 0.8, -0.05, 0);
+        T.plinth(TR, '#bdb6a6', F, L, rows, 0.8, 0.05);
       },
     });
     const ob = T.obb(ring); T.overrun(ob, 0, 0, 4, 5, Y[n] + 0.1, 2.8, '#c8b48f'); T.roofClutter(ring, Y[n] + 0.12, 3, rnd, ob);
@@ -851,7 +852,7 @@ export function* build(kit) {
     const s = simple('w284332675', {
       Y: [0, 3.4, 6.4], par: 0, p0: 'bk', paints: { bk: [BR, '#7d3a2e'], sd: [TR, '#d6c9a8'] }, frame: '#2a2c2e', doorW: 2.0,
       cell: (fl, e, k) => ({ p: fl === 0 ? 'bk' : 'sd', t: 'w2', w: 1.6, sill: fl === 0 ? 1.0 : 0.9, fr: '#2a2c2e' }),
-      onEdge: (e, F, L) => { H.slab(TR, '#c9b48e', F, -0.05, L + 0.05, 0, 0.7, -0.06, 0); },
+      onEdge: (e, F, L, rows) => T.plinth(TR, '#c9b48e', F, L, rows, 0.7, 0.06, 0.05),
     });
     if (s) { const o = T.obb(s.ring); H.hip(RF, '#5a5550', o.cx - o.hu, o.cx + o.hu, o.cz - o.hv, o.cz + o.hv, 6.4, 2.2, 1.0); }
   });

@@ -105,8 +105,8 @@ export function makeParts(kit, H) {
   function inFrame(fr, fn) {
     const Ms = [BR, TR, GL, MT, RF, GW, ST, SD];
     const g0 = Ms.map(M => M.g.length), t0 = Ms.map(M => { const o = {}; for (const k in M.t) o[k] = M.t[k].length; return o; });
-    const prev = cur; cur = fr;
-    try { fn(); } finally { cur = prev; }
+    const prev = cur; cur = H.place = fr;
+    try { fn(); } finally { cur = H.place = prev; }
     const m = new THREE.Matrix4().makeRotationY(-fr.ang).setPosition(fr.cx, 0, fr.cz), c = fr.c, s = fr.s;
     Ms.forEach((M, k) => {
       for (let i = g0[k]; i < M.g.length; i++) M.g[i].applyMatrix4(m);

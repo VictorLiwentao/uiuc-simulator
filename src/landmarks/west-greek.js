@@ -406,6 +406,7 @@ export function* build(kit) {
         } else if (entry === 'porch') {
           pw = 3.6;
           entryPorch(F, du, { w: 3.6, d: 2.2, eave: 3.0, stone: o.porchC || brick, M: o.porchC ? TR : BR, roof: roofC, timber: true, tym: stucco, arch: 'round', letters: o.lAt === 'porch' ? letters : '' });
+          H.door(F, du, -0.02, { w: 1.6, h: 2.45, y0: 0.18, leaf: 2.1, wood: true, flat: 0.4, frame: o.doorC || '#4a2f22', pullC: '#b08d4a', glass: C.glass });
           if (letters && o.lAt === 'wall') P.text(MT, o.lc || wood, F, letters, du, fh + 0.85, 0.7, -0.04, 0.05);
         } else if (entry === 'arch') {
           // a limestone surround with a Tudor arch around a plank door, a lantern, letters over it unless a gable has them
@@ -414,6 +415,7 @@ export function* build(kit) {
           P.pwall(TR, sc, F, du - 1.45, du + 1.45, 0, 3.55, [{ pts: P.archPts(du, 1.7, 0.02, 2.0, 'pointed', 1.1, 6), D: 0.3, g: null, rc: sc, rM: TR }], -0.3);
           H.fq(TR, sc, F, du - 1.45, du + 1.45, 3.55, 3.75, -0.32);
           H.fq(MT, o.doorC || '#4a2f22', F, du - 0.9, du + 0.9, 0.02, 3.0, -0.02);
+          H.door(F, du, -0.025, { w: 1.62, h: 2.0, y0: 0.18, leaf: 1.95, wood: true, flat: 0.4, frame: o.doorC || '#4a2f22', pullC: '#b08d4a' });
           for (const s of [-1, 1]) { const uu = du + s * 1.9; H.fbx(MT, C.black, F, uu - 0.12, uu + 0.12, 2.3, 2.8, -0.24, 0); H.fbx(GW, '#ffe2a8', F, uu - 0.09, uu + 0.09, 2.35, 2.71, -0.25, -0.02); }
           H.slab(TR, C.conc, F, du - 2.0, du + 2.0, 0, 0.17, -1.4, 0);
           if (letters && (o.lg === undefined || !o.gables) && o.lAt !== 'none') P.text(MT, o.lc || (timber ? wood : '#ece6d6'), F, letters, du, 4.1, 0.62, -0.04, 0.05);
@@ -499,7 +501,8 @@ export function* build(kit) {
           for (let f = 0; f < nF; f++) {
             const y = floors[f];
             if (f > 0) { H.slab(TR, tc, F, du - 2.3, du + 2.3, y - 0.25, y, -1.6, 0); H.fq(MT, '#1f2224', F, du - 2.3, du + 2.3, y + 0.95, y + 1.02, -1.58); for (let u = du - 2.2; u < du + 2.3; u += 0.3) H.fq(MT, '#1f2224', F, u - 0.02, u + 0.02, y, y + 1.0, -1.57); }
-            H.fq(MT, '#3b2a20', F, du - 0.55, du + 0.55, y + 0.02, y + 2.3, -0.02); H.fq(GL, C.glass, F, du - 1.9, du - 0.9, y + 0.6, y + 2.3, -0.02); H.fq(GL, C.glass, F, du + 0.9, du + 1.9, y + 0.6, y + 2.3, -0.02);
+            if (!f) H.door(F, du, -0.02, { w: 1.5, h: 2.35, y0: 0.5, leaf: 2.1, wood: true, flat: 0.4, frame: '#3b2a20', pullC: '#b08d4a', glass: C.glass });   // on the porch floor
+            else H.fq(MT, '#3b2a20', F, du - 0.55, du + 0.55, y + 0.02, y + 2.3, -0.02); H.fq(GL, C.glass, F, du - 1.9, du - 0.9, y + 0.6, y + 2.3, -0.02); H.fq(GL, C.glass, F, du + 0.9, du + 1.9, y + 0.6, y + 2.3, -0.02);
           }
           for (const s2 of [-1, 1]) H.slab(TR, tc, F, du + s2 * 2.45 - 0.2, du + s2 * 2.45 + 0.2, 0, top - 0.9, -1.7, 0);
           H.slab(TR, C.conc, F, du - 2.8, du + 2.8, 0, 0.5, -2.4, 0);

@@ -463,7 +463,7 @@ export function* build(kit) {
     X.roofFit(C.shingDk, f.outer, 9.6, { type: 'gable', pitch: 0.55, ov: 0.45, gableP: side, fascia: trim, axis: 'x' }, q, { x0: b.x0, x1: b.x1, z0: b.z0, z1: zMain });
     X.roofFit(C.shingDk, f.outer, 9.6, { type: 'gable', pitch: 0.55, ov: 0.45, gableP: side, fascia: trim, axis: 'z' }, q, { x0: (b.x0 + b.x1) / 2 - 3.0, x1: (b.x0 + b.x1) / 2 + 3.0, z0: (b.z0 + zMain) / 2, z1: b.z1 });
     const { e, u } = X.edgeAt(info, ...q.W((b.x0 + b.x1) / 2, b.z1 + 1));
-    if (e) X.porch(e.fr, u, 4.6, 2.3, 3.2, { sign: 'STRATFORD HOUSE', signP: S('#2f2a24'), colP: trim, deckP: S('#bfb9ab') });
+    if (e) F.flushDoor(e.fr, u, 0.45, 1.8, 2.35, { frame: trim, leaf: S('#3b2a20'), wood: true }); if (e) X.porch(e.fr, u, 4.6, 2.3, 3.2, { sign: 'STRATFORD HOUSE', signP: S('#2f2a24'), colP: trim, deckP: S('#bfb9ab') });
     plant(info, 4.5);
   });
   run('w562404766', (f) => {
@@ -474,7 +474,7 @@ export function* build(kit) {
     });
     X.roofFit(C.shingDk, f.outer, 9.2, { pitch: 0.45, ov: 0.5, fascia: trim }, q, { x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1 - 3.0 });
     const { e, u } = X.edgeAt(info, ...q.W((b.x0 + b.x1) / 2, b.z1 + 1));
-    if (e) X.porch(e.fr, u, 3.4, 1.9, 2.9, { gable: true, colP: trim, roofP: C.shingDk, deckP: S('#bfb9ab'), cols: 2 });
+    if (e) F.flushDoor(e.fr, u, 0.45, 1.8, 2.35, { frame: trim, leaf: S('#3b2a20'), wood: true }); if (e) X.porch(e.fr, u, 3.4, 1.9, 2.9, { gable: true, colP: trim, roofP: C.shingDk, deckP: S('#bfb9ab'), cols: 2 });
     plant(info, 4.5);
   });
   yield;

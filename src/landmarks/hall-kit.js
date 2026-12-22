@@ -2,7 +2,7 @@
 // far-par.js, athletics.js, campus-south.js). Not a landmark itself: it is never listed in index.js MODULES.
 // Everything is built in world coordinates (x east, z south, metres) into five vertex-tinted buckets that each module
 // merges into one mesh apiece: brick (BR), trim stone/concrete (TR), glass (GL), metal (MT) and roofing (RF).
-import { drawDoor } from './door-kit.js';
+import { drawDoor, noteDoorway } from './door-kit.js';
 export function makeHall(kit) {
   const { THREE } = kit;
   const V3 = THREE.Vector3, V2 = THREE.Vector2;
@@ -91,7 +91,10 @@ export function makeHall(kit) {
   }
   // a doorway: the shared door set (door-kit.js: frame, leaves, handles) in an opening w x h round u, its glass at depth
   // dep. o: door-kit's own options, and the paints: frame, door (the leaves; the frame's when left out), pull, glass
+  // (noteDoor alone: for a door drawn some other way; place: the { toW, dirW } of a module that draws in a turned frame)
+  function noteDoor(F, u, y0) { const p = F.P(u, 0), q = K.place; noteDoorway(...(q ? q.toW(p[0], p[2]) : [p[0], p[2]]), ...(q ? q.dirW(F.n[0], F.n[2]) : [F.n[0], F.n[2]]), y0); }
   function door(F, u, dep, o = {}) {
+    noteDoor(F, u, o.y0);
     const fr = o.frame || '#4b4f52', P = { frame: [MT, fr], leaf: [MT, o.door || fr], pull: [MT, o.pullC || '#c6cacc'] };
     drawDoor(o, u, dep, (role, ...r) => { if (r[4] === r[5]) fq(...(P[role] || [GL, o.glass || '#1d262b']), F, ...r.slice(0, 5)); else slab(...P[role], F, ...r); });
   }
@@ -356,5 +359,6 @@ export function makeHall(kit) {
     return group;
   }
 
-  return { THREE, BR, TR, GL, MT, RF, HC, hall, mkRnd, add, tri, quad, bx, cyl, ext, beam, hpave, rr, frame, rectFrames, ringFrames, gable, fbx, fcyl, fq, hq, sq, slab, wall, sash, door, hip, flatRoof, rtu, sign, letters, finish, finishSteps };
+  const K = { place: null, noteDoor, THREE, BR, TR, GL, MT, RF, HC, hall, mkRnd, add, tri, quad, bx, cyl, ext, beam, hpave, rr, frame, rectFrames, ringFrames, gable, fbx, fcyl, fq, hq, sq, slab, wall, sash, door, hip, flatRoof, rtu, sign, letters, finish, finishSteps };
+  return K;
 }

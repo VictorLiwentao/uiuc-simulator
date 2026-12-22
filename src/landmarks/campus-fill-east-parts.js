@@ -363,7 +363,7 @@ export function makeParts(F, kit) {
       for (const d of dHere) {
         const dy = d.yb ?? yb;
         if (!d.arch) G.doorDress(e.fr, d.u, d.w, d.h, dy, d.style || 'plain', d);
-        else { F.fq(d.leaf || C.door, e.fr, d.u - d.w / 2, d.u + d.w / 2, dy, dy + d.h + d.w / 2, 0.3); }
+        else { F.noteDoor(e.fr, d.u, dy); F.fq(d.leaf || C.door, e.fr, d.u - d.w / 2, d.u + d.w / 2, dy, dy + d.h + d.w / 2, 0.3); }
         let foot = 0;
         if (dy > 0.05 && d.steps !== false) { const n = Math.max(1, Math.round(dy / 0.16)); const sw = d.sw ?? d.w + 1.4; F.steps(C.ls, e.fr, d.u - sw / 2, d.u + sw / 2, dy, n, 0.32, 0); foot = -n * 0.32 - (d.land ?? 0); }
         if (d.walk !== false) G.walk(e.fr, d.u, d.walkW ?? Math.max(2.0, d.w + 0.4), foot, d.maxLen ?? 16);
@@ -651,7 +651,7 @@ export function makeParts(F, kit) {
     // the front door: a panelled door with a glazed upper half, a casing, a transom and steps
     {
       const fr = front.fr, u = du;
-      F.fq(o.doorP || C.door, fr, u - dw / 2, u + dw / 2, yb, yb + dh, 0.16);
+      F.noteDoor(fr, u, yb); F.fq(o.doorP || C.door, fr, u - dw / 2, u + dw / 2, yb, yb + dh, 0.16);
       F.fq(GL, fr, u - dw / 2 + 0.15, u + dw / 2 - 0.15, yb + dh * 0.5, yb + dh - 0.15, 0.15);
       for (const s of [-1, 1]) F.fbox(trim || C.white, fr, u + s * (dw / 2 + 0.06) - 0.07, u + s * (dw / 2 + 0.06) + 0.07, yb, yb + dh + 0.1, -0.06, 0.02);
       F.fbox(trim || C.white, fr, u - dw / 2 - 0.15, u + dw / 2 + 0.15, yb + dh + 0.05, yb + dh + 0.22, -0.08, 0.02);
