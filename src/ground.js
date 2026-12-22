@@ -620,8 +620,9 @@ function buildAreaMeshes(world, scene, TR) {
 // nowhere more than 1.2 cm (`under`) under it, stays whole (areas lie 2 cm up: bare ground showed in patches through a plaza's paving, an
 // eighth of it all). The rest is cut into squares of the ground grid, 8 x 8 cells, then 4, 2 and 1, and a cell along its
 // own fold (gridH): there it lies on the drawn ground exactly, with no more triangles than the ground itself. Hands
-// convex polygons [x, z, ...], wound like the triangle, to emit.
-export function drape(TR, ax, az, bx, bz, cx, cz, emit, under = 0.012, over = 0.05) {
+// convex polygons [x, z, ...], wound like the triangle, to emit. (`fine`: down to quarter cells, for what must also hide a
+// walk. In a saddle the land the picture is warped by stands over the drawn grid, and the walks' corners stand on it.)
+export function drape(TR, ax, az, bx, bz, cx, cz, emit, under = 0.012, over = 0.05, fine = false) {
   const D = TR.dx, X0 = TR.x0 + D / 2, Z0 = TR.z0 + D / 2, H = TR.h, NX = TR.nx, NZ = TR.nz;
   // the higher of the drawn grid (gridH) and the land the picture is warped by (TR.height), from the same four samples
   const h = (x, z) => {
@@ -660,7 +661,8 @@ export function drape(TR, ax, az, bx, bz, cx, cz, emit, under = 0.012, over = 0.
   const go = (q, m) => {   // m cells to the square q was cut to
     if (m <= 8 && flat(q)) { fan(q); return; }
     const X = [], Z = []; m /= 2;
-    if (m < 1) { slice(q, 1 / D, 1 / D, -(X0 + Z0) / D, Z); Z.forEach(fan); return; }
+    if (m === 0.5) { slice(q, 1 / D, 1 / D, -(X0 + Z0) / D, Z); if (!fine) { Z.forEach(fan); return; } for (const p of Z) { if (flat(p)) { fan(p); continue; } const X = [], Y = []; slice(p, 2 / D, 0, -2 * X0 / D, X); for (const r of X) slice(r, 0, 2 / D, -2 * Z0 / D, Y); for (const r of Y) go(r, 0.5); } return; }
+    if (m < 0.25) { fan(q); return; }
     slice(q, 1 / D / m, 0, -X0 / D / m, X); for (const p of X) slice(p, 0, 1 / D / m, -Z0 / D / m, Z);
     for (const p of Z) go(p, m);
   };

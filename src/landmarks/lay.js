@@ -4,9 +4,14 @@
 // facing up) is cut along the folds of the drawn ground (ground.js drape) and lifted by however far that grid stands
 // over the land, as the streets, walks and areas are; what stood level with a face's corner (the side of a slab) goes
 // up with it. Small faces are only lifted.
+// A face within 6 mm of the walks' height fights with them wherever it meets one: from there up to the next layer all go
+// one step up (layers.js: the ribbon band is full), which keeps what a module lays on its own paving above it; one at
+// the height of the pavements by the shops goes just under them.
 import { drape, gridH } from '../ground.js';
+import { GROUND, RIBBON } from '../layers.js';
 
-const LOW = 0.012, HIGH = 0.2, TOL = 0.004;
+const LOW = 0.012, HIGH = 0.2, TOL = 0.004, BAND0 = RIBBON.footway - 0.006, BAND1 = GROUND.over - 0.005;
+const step = (y) => (y > BAND0 && y < BAND1 ? GROUND.step : y > RIBBON.apron - 0.006 && y <= BAND0 ? -0.005 : 0);
 export function layOnGround(THREE, root, TR) {
   if (!TR || !TR.k) return 0;
   let made = 0; const k = TR.k, uses = new Map(), up = (x, z) => Math.max(0, gridH(TR, x, z) - TR.height(x, z)) * k;
@@ -30,7 +35,7 @@ export function layOnGround(THREE, root, TR) {
     for (const t of flat) {
       const a = I ? I[t] : t, b = I ? I[t + 1] : t + 1, c = I ? I[t + 2] : t + 2, ax = X(a), az = Z(a), bx = X(b), bz = Z(b), cx = X(c), cz = Z(c);
       if (Math.max(Math.abs(bx - ax), Math.abs(cx - bx), Math.abs(ax - cx), Math.abs(bz - az), Math.abs(cz - bz), Math.abs(az - cz)) < 1.5) continue;
-      const D = (bx - ax) * (cz - az) - (cx - ax) * (bz - az), out = []; drape(TR, ax, az, bx, bz, cx, cz, (q) => out.push(q), TOL, TOL);
+      const D = (bx - ax) * (cz - az) - (cx - ax) * (bz - az), out = []; drape(TR, ax, az, bx, bz, cx, cz, (q) => out.push(q), TOL, TOL * 2, true);
       if (!out.length || (out.length === 1 && out[0].length === 6)) continue;
       gone.add(t);
       for (const q of out) for (let i = 4; i < q.length; i += 2) {
@@ -39,7 +44,7 @@ export function layOnGround(THREE, root, TR) {
       }
     }
     // lift: every vertex at a flat face's corner, in place
-    for (let i = 0; i < pos.count; i++) { const y = P[3 * i + 1] + ty; if (y > LOW && y < HIGH && corners.has(key(i))) flat.lift = (flat.lift || []), flat.lift.push(i, up(X(i), Z(i))); }
+    for (let i = 0; i < pos.count; i++) { const y = P[3 * i + 1] + ty; if (y > LOW && y < HIGH && corners.has(key(i))) flat.lift = (flat.lift || []), flat.lift.push(i, up(X(i), Z(i)) + step(y)); }
     const m = add.length / 8;
     if (gone.size) {
       const keep = I ? pos.count : pos.count - gone.size * 3, src = I ? null : new Uint32Array(keep);
@@ -51,7 +56,7 @@ export function layOnGround(THREE, root, TR) {
         for (let i = 0; i < m; i++) for (let s = 0, r = 8 * i; s < S; s++) N[(keep + i) * S + s] = F[add[r] * S + s] * add[r + 3] + F[add[r + 1] * S + s] * add[r + 4] + F[add[r + 2] * S + s] * add[r + 5];
         if (name === 'position') {
           for (let i = 0; i < keep; i++) N[3 * i + 1] += lifted[I ? i : src[i]];
-          for (let i = 0; i < m; i++) N[3 * (keep + i) + 1] += up(add[8 * i + 6], add[8 * i + 7]);
+          for (let i = 0; i < m; i++) { const j = 3 * (keep + i) + 1; N[j] += up(add[8 * i + 6], add[8 * i + 7]) + step(N[j] + ty); }
         }
         g.setAttribute(name, new THREE.BufferAttribute(N, S, A.normalized));
       }
