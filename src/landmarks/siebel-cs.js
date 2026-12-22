@@ -665,31 +665,13 @@ export function build(kit) {
   // steel outrigger brackets under the eave at every pilaster
   for (const [e, u] of outriggers) rod(Mt, P(e, u, 14.85, -REV + 0.15), P(e, u, EAVE - 0.03, OV - 0.35), 0.06, C.galv, 4);
 
-  function hip(cx, cz, L, W, ang, y, rise, sp = 1.05) {   // ridge along local x; ang = rotation about y (kit.box sense)
+  function hip(cx, cz, L, W, ang, y, rise) {   // ridge along local x; ang = rotation about y (kit.box sense)
     const c = Math.cos(ang), s = Math.sin(ang), Pp = (lx, lz, yy) => [cx + lx * c + lz * s, yy, cz - lx * s + lz * c];
     const hl = L / 2, hw = W / 2, r = Math.max(0, hl - hw), Y = y + rise;
     const c0 = Pp(-hl, -hw, y), c1 = Pp(hl, -hw, y), c2 = Pp(hl, hw, y), c3 = Pp(-hl, hw, y), e0 = Pp(-r, 0, Y), e1 = Pp(r, 0, Y);
     const U = [0, 1, 0];
     tri(Mt, c0, e1, c1, U, C.roof); tri(Mt, c0, e0, e1, U, C.roof); tri(Mt, c2, e1, e0, U, C.roof); tri(Mt, c2, e0, c3, U, C.roof);
     tri(Mt, c1, e1, c2, U, C.roof); tri(Mt, c3, e0, c0, U, C.roof);
-    // standing seams: low ribs running down the slope, perpendicular to each eave
-    const rib = (pa, pb, side) => {   // pa, pb: [lx, lz, y] on the roof plane; side: unit [dx, dz] across the rib (local)
-      const w = 0.035, hgt = 0.05;
-      const A = (p, k, up) => Pp(p[0] + side[0] * w * k, p[1] + side[1] * w * k, p[2] + 0.012 + up);
-      quad(Mt, A(pa, -1, 0), A(pb, -1, 0), A(pb, 0, hgt), A(pa, 0, hgt), U, C.seam);
-      quad(Mt, A(pa, 0, hgt), A(pb, 0, hgt), A(pb, 1, 0), A(pa, 1, 0), U, C.seam);
-    };
-    const yz = (az) => y + rise * (1 - az / hw), yx = (ax) => y + rise * (hl - ax) / Math.max(1e-3, hl - r);
-    for (let lx = -hl + sp / 2; lx < hl - 0.2; lx += sp) {
-      const ax = Math.abs(lx), zE = ax <= r ? 0 : hw * (ax - r) / (hl - r);
-      if (hw - zE < 0.4) continue;
-      for (const k of [-1, 1]) rib([lx, k * hw, y], [lx, k * (zE + 0.05), yz(zE + 0.05)], [1, 0]);
-    }
-    for (let lz = -hw + sp / 2; lz < hw - 0.2; lz += sp) {
-      const az = Math.abs(lz), xE = r + (hl - r) * az / hw;
-      if (hl - xE < 0.4) continue;
-      for (const k of [-1, 1]) rib([k * hl, lz, y], [k * (xE + 0.05), lz, yx(xE + 0.05)], [0, 1]);
-    }
   }
   const hipR = (x0, x1, z0, z1, along, cap = 4.0) => {
     const L = along === 'x' ? x1 - x0 : z1 - z0, W = along === 'x' ? z1 - z0 : x1 - x0;
@@ -790,7 +772,7 @@ export function build(kit) {
   const brick = kit.material({ color: '#ffffff', kind: 0, top: '#f3ebe6', y0: 2, y1: 14, vertexColors: true });
   const stone = kit.material({ color: '#ffffff', kind: 2, vertexColors: true });   // smooth precast and limestone panels
   const glass = kit.material({ color: '#ffffff', kind: 4, vertexColors: true });
-  const metal = kit.material({ color: '#ffffff', kind: 5, rough: 0.64, metal: 0.32, vertexColors: true });
+  const metal = kit.material({ color: '#ffffff', kind: 5, rough: 0.64, metal: 0.32, vertexColors: true, seams: { pitch: 1.05, colour: C.seam } });
   group.add(kit.merge(fin(Bk), brick), kit.merge(fin(St), stone), kit.merge(fin(Gl), glass), kit.merge(fin(Mt), metal));
   if (letterMat && TX.pos.length) {
     const g = new THREE.BufferGeometry();

@@ -84,7 +84,7 @@ vec3 surfacePattern(vec3 base, vec2 uv, float kind, float seed, out float rough)
     float fy = fract(uv.y / ch), fx = fract((uv.x + off) / bl);
     float fade = 1.0 - smoothstep(0.03, 0.08, fw);
     float var = nz(vec2(bx * 5.0 + seed * 17.0, row * 9.0));
-    c *= 0.95 + 0.09 * var;
+    c *= mix(0.995, 0.95 + 0.09 * var, 1.0 - smoothstep(0.12, 0.4, fw));
     float joint = max(1.0 - smoothstep(0.015, 0.04, fy), 1.0 - smoothstep(0.008, 0.02, fx));
     c = mix(c, c * 0.72, joint * fade);
     rough = 0.82;
@@ -147,6 +147,49 @@ vec2 occupancy(vec2 p) {     // x: busy (evening-use) building, y: lecture or of
   return vec2(bz, hz * (1.0 - bz));
 }`;
 
+// A level roof, p metres along and across it, fw metres to the pixel: a membrane in sheets 3 m wide, each its own shade
+// by a hair, taped seams between them and (staggered) across, and a broad, faint tide of dust. The seams are laid on by
+// the share of the pixel they cover, so they thin out and sink into the roof from the air instead of breaking up.
+// sunCap: nothing on a roof stays paper white out of doors; a pale one is held back, or the sun makes it glow.
+export const GLSL_ROOF = `
+float lineOf(float d, float h, float w) { return clamp((h - d) / w + 0.5, 0.0, 1.0) - clamp((-h - d) / w + 0.5, 0.0, 1.0); }
+float membrane(vec2 p, float fw) {
+  float row = floor(p.y / 3.05), h = hash12(vec2(row, 4.7)); fw = max(fw, 1e-4);
+  float a = abs(fract(p.y / 3.05 + 0.5) - 0.5) * 3.05, b = abs(fract(p.x / 15.2 + h) - 0.5) * 15.2;
+  return (1.0 + 0.05 * (h - 0.5) * (1.0 - smoothstep(0.5, 2.0, fw))) * (1.0 + 0.1 * max(lineOf(a, 0.06, fw), lineOf(b, 0.06, fw)))
+    * (0.94 + 0.12 * fbm3(p * 0.06 + 7.0));
+}
+float sunCap(vec3 c) { float l = dot(c, vec3(0.3, 0.6, 0.1)); return l > 0.4 ? (0.4 + (l - 0.4) * 0.35) / l : 1.0; }`;
+
+// Kind 6, slates and tiles: courses every 20 cm of height, a tone for each slate. Both give way to their average before
+// they are finer than two pixels: at full strength they beat against the pixels in curved zebra bands on every far roof.
+// So do the courses where a roof levels out (a vault, a dome's top) and each would be metres wide; a level one is a membrane.
+const GLSL_SLATES = `
+float slates(vec2 p) {
+  vec2 d = fwidth(p); float fw = max(d.x, d.y), n = length(normalize(vLN).xz);
+  float course = (1.0 - smoothstep(0.15, 0.45, fwidth(vLW.y) * 5.0)) * smoothstep(0.12, 0.35, n);
+  float r = fract(vLW.y * 5.0 + nz(p * vec2(4.0, 1.0)) * 0.3), flat_ = 1.0 - smoothstep(0.02, 0.1, n);
+  float s = mix(0.979, 0.86 + 0.14 * smoothstep(0.0, 0.3, r), course) * mix(0.98, 0.92 + 0.12 * nz(p * 6.0), 1.0 - smoothstep(0.05, 0.15, fw))
+    * (0.95 + 0.1 * nzs(p * 0.9));
+  return flat_ > 0.0 ? mix(s, 0.96 * membrane(p, fw), flat_) : s;
+}`;
+
+// Standing seams (opts.seams: { pitch, w, colour, arc }): ribs w wide every pitch metres, straight down each sloping face,
+// painted rather than built. As geometry a rib is thinner than a pixel from 40 m on and breaks into dots; here its two
+// flanks tilt the light by the share of the pixel they cover, so the roof goes over into plain metal.
+// arc: (centre x, z, radius): a range on a curve, whose seams fan out from the centre.
+const GLSL_SEAMS = `
+uniform vec4 uSeam; uniform vec3 uSeamC, uSeamA; vec3 gRib = vec3(0.0);
+vec3 seams(vec3 c, vec3 n, vec3 p) {
+  if (n.y < 0.3 || n.y > 0.997) return c;
+  vec2 h = normalize(n.xz), t = vec2(-h.y, h.x), q = p.xz - uSeamA.xy; float r = length(q), u = dot(p.xz, t);
+  if (uSeamA.z > 0.0 && abs(r - uSeamA.z) < 15.0 && abs(dot(q, t)) < 0.02 * r) { u = atan(q.x, q.y) * uSeamA.z; t = vec2(q.y, -q.x) / r; }
+  float d = (fract(u / uSeam.x) - 0.5) * uSeam.x, w = max(length(vec2(dFdx(dot(p.xz, t)), dFdy(dot(p.xz, t)))), 1e-4), k = 0.25 * uSeam.y;
+  float a = lineOf(abs(d + k), k, w), b = lineOf(abs(d - k), k, w);
+  gRib = vec3(t.x, 0.0, t.y) * (b - a) * 0.9;
+  return mix(c, uSeamC, a + b);
+}`;
+
 const cache = new Map();
 
 // A world-space procedural material for hand-built landmark parts.
@@ -168,8 +211,9 @@ vec3 rockFaced(vec3 base, vec2 uv) {
   float bx = floor((uv.x + off) / bl), fx = fract((uv.x + off) / bl);
   float v1 = hash12(vec2(bx, row) + 0.37), v2 = hash12(vec2(bx * 1.7, row * 2.3) + 5.1);
   float fade = 1.0 - smoothstep(0.03, 0.1, fw);
-  vec3 c = base * mix(1.0, 0.8 + 0.38 * v1, 0.4 + 0.6 * fade);
-  c = mix(c, c * vec3(1.08, 0.99, 0.86), v2 * 0.8);
+  float far = 1.0 - smoothstep(0.1, 0.35, fw);            // (no tone per block once a block is about a pixel)
+  vec3 c = base * mix(1.0, 0.8 + 0.38 * v1, (0.4 + 0.6 * fade) * far);
+  c = mix(c, c * vec3(1.08, 0.99, 0.86), mix(0.5, v2, far) * 0.8);
   float e = min(min(fx, 1.0 - fx) * bl, min(fy, 1.0 - fy) * ch);
   c *= mix(1.0, 0.8 + 0.2 * smoothstep(0.0, 0.11, e), fade);
   c *= mix(1.0, 0.84 + 0.26 * nzs(uv * 11.0 + v1 * 57.0), fade);
@@ -188,11 +232,13 @@ export function landmarkMaterial(opts = {}) {
     side: opts.side ?? THREE.FrontSide,
     vertexColors: !!opts.vertexColors,
   });
+  const sm = opts.seams;
   const top = new THREE.Color(opts.top ?? opts.color ?? '#b0a898');
   fogify(m, (shader) => {
     shader.uniforms.uNoise = U.uNoise; shader.uniforms.uNight = U.uNight;
     shader.uniforms.uTop = { value: top };
     shader.uniforms.uGY = { value: new THREE.Vector2(opts.y0 ?? 0, opts.y1 ?? 20) };
+    if (sm) { shader.uniforms.uSeam = { value: new THREE.Vector4(sm.pitch, sm.w ?? 0.08, 0, 0) }; shader.uniforms.uSeamC = { value: new THREE.Color(sm.colour) }; shader.uniforms.uSeamA = { value: new THREE.Vector3(...(sm.arc || [0, 0, 0])) }; }
     shader.uniforms.uKind = { value: kind }; shader.uniforms.uBSun = U.uSunDir; texUniforms(shader);
     shader.uniforms.uOcc = U.uOcc; shader.uniforms.uBusyZ = { value: BUSY }; shader.uniforms.uHallZ = { value: HALLS };
     shader.vertexShader = shader.vertexShader
@@ -220,6 +266,9 @@ export function landmarkMaterial(opts = {}) {
         ${GLSL_ROOMS}
         ${GLSL_SURFACE}
         ${GLSL_ROCK}
+        ${GLSL_ROOF}
+        ${sm ? GLSL_SEAMS : ''}
+        ${GLSL_SLATES}
         ${GLSL_OCC}
         ${GLSL_WEATHER}`)
       .replace('#include <map_fragment>', `
@@ -231,10 +280,11 @@ export function landmarkMaterial(opts = {}) {
         float pr = 0.9;
         if (uKind < 3.5) baseC = surfacePattern(baseC, fuv, uKind, 0.0, pr);
         else if (uKind > 6.5) baseC = rockFaced(baseC, fuv);
-        else if (uKind > 5.5) { float r = fract(vLW.y * 5.0 + nz(fuv * vec2(4.0, 1.0)) * 0.3); baseC *= 0.86 + 0.14 * smoothstep(0.0, 0.3, r); baseC *= 0.92 + 0.12 * nz(fuv * 6.0); }
+        else if (uKind > 5.5) baseC *= slates(fuv);
         else if (uKind > 4.5) baseC *= 0.9 + 0.15 * fbm3(fuv * 0.8);
         if (an.y < 0.8) baseC *= mix(0.74, 1.0, smoothstep(0.0, 1.6, vLW.y)); // contact shading at the wall base
-        float wR = roughness;
+        float wR = roughness, wM = metalness;
+        if (uKind > 4.5 && uKind < 5.5 && vLW.y > 3.0) { float up = smoothstep(0.3, 0.6, vLN.y); wR = mix(wR, max(wR, 0.7), up); wM *= 1.0 - 0.7 * up; }   // roof metal is painted and weathered: no mirror for the sun
         baseC = weatherSurface(baseC, wR, vLW.xz, normalize(vLN).y, uKind > 3.5 && uKind < 4.5 ? 0.5 : 1.0);
         diffuseColor.rgb = baseC;
         vec3 wGlow = vec3(0.0);
@@ -300,8 +350,11 @@ export function landmarkMaterial(opts = {}) {
           }
         }
         #endif`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n        if (vLN.y > 0.3 && vLW.y > 3.0) diffuseColor.rgb *= mix(1.0, sunCap(diffuseColor.rgb), smoothstep(0.3, 0.6, vLN.y));' + (sm ? '\n        diffuseColor.rgb = seams(diffuseColor.rgb, normalize(vLN), vLW);' : ''))
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = wR;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = wM;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        ${sm ? 'normal = normalize(normal + mat3(viewMatrix) * gRib);' : ''}
         if (gTexN.z < 0.9999) {     // photo relief: tangent along the facade coordinate, bitangent up (or z on flat tops)
           vec3 N0 = normalize(vLN);
           vec3 T = an.y > 0.8 ? vec3(1.0, 0.0, 0.0) : an.x > an.z ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
@@ -312,6 +365,7 @@ export function landmarkMaterial(opts = {}) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += wGlow * (0.96 - 0.96 * pow(1.0 - saturate(abs(dot(normal, normalize(vViewPosition)))), 5.0));`);
   });
+  if (sm) { const k0 = m.customProgramCacheKey(); m.customProgramCacheKey = () => k0 + ':seams'; }
   m.defaultAttributeValues = { aWin: [-1, 0, 0], aRoom: [0, 0, 0, 0] };
   if (opts.shops) { const k0 = m.customProgramCacheKey(); m.customProgramCacheKey = () => k0 + ':shops'; }   // SHOPS is compiled in   // geometry without window tags never glows
   if (kind === 4) m.onBeforeRender = (r, s, c, geo) => { if (!geo.attributes.aWin) tagWindowGeometry(geo); };

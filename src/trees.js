@@ -139,7 +139,7 @@ function shellPoint(S, r) {
 
 // leaf cards of one clump at C (crown normal cn)
 function clumpCards(P, S, r, C, cn, cells, scale = 1, count = S.per) {
-  const cr = S.clumpR * scale;
+  const cr = S.clumpR * scale, E = C.clone().addScaledVector(cn, -cr * 0.3);     // (about where the twig ends)
   for (let k = 0; k < count; k++) {
     const o = randUnit(r).multiplyScalar(Math.cbrt(r()) * cr);
     if (o.dot(cn) < -0.3 * cr) o.addScaledVector(cn, cr * 0.6);
@@ -150,12 +150,13 @@ function clumpCards(P, S, r, C, cn, cells, scale = 1, count = S.per) {
     // hanging sprays (elm) stand more upright, so they are seen from below too
     if (S.hang) { fn.y *= 1 - S.hang; fn.normalize(); }
     const up0 = out.clone().multiplyScalar(0.6).add(V(0, 0.55 - S.droop * 1.4, 0)).normalize();
+    up0.addScaledVector(p.clone().sub(E).multiplyScalar(1 / cr), 0.7);
     let ay = perpTo(up0, fn);
     ay.applyAxisAngle(fn, (r() - 0.5) * 1.3);
     const ax = new THREE.Vector3().crossVectors(ay, fn).normalize();
     const s = (S.card[0] + r() * (S.card[1] - S.card[0])) * scale;
-    // the twig end of the spray at p, its tips outward
-    const c = p.clone().addScaledVector(ay, s * 0.32);
+    // the spray sits on the twig: its stalk reaches back toward the twig's end, its tips point outward
+    const c = p.clone().lerp(E, 0.3).addScaledVector(ay, s * 0.36);
     const nrm = cn.clone().multiplyScalar(0.6).addScaledVector(ln, 0.4).add(V(0, 0.12, 0)).normalize();
     // ambient occlusion: deep in the crown and under a clump is darker; sunny outer tips a little yellower
     const rel = V(p.x / S.rx, (p.y - S.cc.y) / S.ry, p.z / S.rx).length();
@@ -355,7 +356,7 @@ attribute vec3 aFace; attribute vec3 aBark; attribute vec4 aTint;
 varying vec3 vFace; varying vec4 vTint;   // vTint.x < 0 marks bark
 float vLeaf;
 #ifndef TREE_FAR
-varying vec3 vBark; varying float vInFront;
+varying vec3 vBark; varying float vGone;
 #endif
 #ifdef TREE_FAR
 attribute vec3 aSph; attribute vec4 aShape;
@@ -401,8 +402,15 @@ const BEGIN = /* glsl */`
   vTint = vLeaf > 0.5 ? aTint : vec4(-1.0);
   #ifndef TREE_FAR
   vBark = vec3(aBark.x, aBark.y * length(instanceMatrix[1].xyz), aBark.z * length(instanceMatrix[0].xyz));
-  // 1 when this tree's trunk stands across the view axis (between the camera and the player), 0 when off to one side
-  vInFront = 1.0 - smoothstep(0.9, 1.1, abs((modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).x));
+  // how far this tree's trunk has gone from the camera's way: sooner when it stands across the view (between the camera
+  // and the player), at arm's length when off to one side
+  float footD = distance((modelMatrix * instanceMatrix[3]).xz, cameraPosition.xz);
+  vGone = max(smoothstep(1.9, 1.1, footD), smoothstep(4.5, 3.2, footD) * (1.0 - smoothstep(0.9, 1.1, abs((modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).x))));
+  // twigs stay about a pixel wide (up to four times their girth): thinner they vanish, and their leaves hang in the air
+  if (vLeaf < 0.5) {
+    float sc = length(instanceMatrix[0].xyz), rad = aBark.z * 0.159 * sc;
+    transformed += normal * clamp(0.0015 * length((modelViewMatrix * instanceMatrix * vec4(position, 1.0)).xyz) / projectionMatrix[1][1] - rad, 0.0, rad * 3.0) / sc;
+  }
   #endif
   vFace = (modelViewMatrix * instanceMatrix * vec4(aFace, 0.0)).xyz;
   {
@@ -431,29 +439,44 @@ const DEPTH_BEGIN = /* glsl */`
     if (lf > 0.5) transformed += aFace * sin(uTime * 4.3 + transformed.x * 37.0 + transformed.z * 23.0 + ph) * 0.0022 * hgt * (0.6 + length(uWind));
   }
 `;
-// alpha: thicken with distance (mip levels average the alpha away) and fade cards seen edge-on
+// alpha: cards seen edge-on fade out, sooner close by, where one is a smear across the view. The cut itself is ours, not
+// three.js's: with MSAA the edge's half-way line stays where it was drawn (three.js starts its ramp there, which takes
+// half a pixel off every leaf all round: thin leaves turned to beads and hedges to flecks on phones).
 const ALPHA = /* glsl */`
   {
+    #ifndef TREE_DEPTH
+    float fl0 = length(vViewPosition);
+    #endif
     if (vLeaf > 0.5) {
-      vec2 aw = fwidth(vMapUv * ${ATLAS}.0);
-      diffuseColor.a *= 1.0 + max(log2(max(aw.x, aw.y)), 0.0) * 0.2;
       #ifndef TREE_DEPTH
       float fl = length(vFace);
-      if (fl > 0.1) diffuseColor.a *= smoothstep(0.02, 0.2, abs(dot(vFace / fl, normalize(vViewPosition)))) * 1.06;
+      float nearC = 1.0 - smoothstep(9.0, 32.0, fl0);
+      if (fl > 0.1) diffuseColor.a *= smoothstep(0.02 + 0.13 * nearC, 0.2 + 0.24 * nearC, abs(dot(vFace / fl, normalize(vViewPosition)))) * 1.06;
       #endif
     } else diffuseColor.a = 1.0;
-    #if !defined(TREE_DEPTH) && !defined(TREE_FAR)
-    // a camera that ends up inside a crown (swinging under it, a tight corner) sees through it: a dithered fade
-    // over the last few metres. Bark fades that far out only on a tree standing between the camera and the player, and
-    // is gone by 3.2 m; a trunk the camera passes beside stays solid to its last metre or so. (Dithered down to a
-    // sliver, a trunk 2-3 m off read as a dark see-through patch on the road.)
-    float cd = length(vViewPosition);
-    if (cd < 4.5) {
-      float dz = fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25)) + fract(gl_FragCoord.y * 0.5) * 0.5);
-      float fade = smoothstep(4.5, 1.8, cd);
-      if (vLeaf < 0.5) fade = max(smoothstep(1.9, 1.1, cd), smoothstep(4.5, 3.2, cd) * vInFront);
-      if (fade > dz + 0.01) discard;
+    #ifdef TREE_DEPTH
+    if (diffuseColor.a < 0.5) discard;
+    #else
+    #ifdef ALPHA_TO_COVERAGE
+    if (vLeaf > 0.5) diffuseColor.a = clamp((diffuseColor.a - 0.5) / max(fwidth(diffuseColor.a), 1e-4) + 0.5, 0.0, 1.0);
+    #else
+    diffuseColor.a = step(0.5, diffuseColor.a);
+    #endif
+    #ifndef TREE_FAR
+    // A camera that ends up inside a crown (swinging under it, a tight corner) sees through it: leaves and twigs thin out
+    // over the last few metres. The trunk goes as one piece (vGone, by how near its foot is), so no dark stump of it is
+    // left standing in the picture. Through MSAA's samples where there are any, with a fine grain either way.
+    if (fl0 < 7.0 || vGone > 0.0) {
+      float fade = vLeaf > 0.5 ? smoothstep(7.0, 2.6, fl0) : max(vGone, smoothstep(1.8, 0.9, fl0));
+      float grain = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
+      #ifdef ALPHA_TO_COVERAGE
+      diffuseColor.a *= clamp(1.0 - fade + (grain - 0.5) * 0.25 * step(0.001, fade) * step(fade, 0.999), 0.0, 1.0);
+      #else
+      if (fade > grain) discard;
+      #endif
     }
+    #endif
+    if (diffuseColor.a <= 0.0) discard;
     #endif
   }
 `;
@@ -463,7 +486,7 @@ uniform float uSnow; uniform float uWet;
 varying vec3 vFace; varying vec4 vTint;
 #define vLeaf (vTint.x < 0.0 ? 0.0 : 1.0)
 #ifndef TREE_FAR
-varying vec3 vBark; varying float vInFront;
+varying vec3 vBark; varying float vGone;
 #endif
 ${GLSL_TEX}
 `;
@@ -566,7 +589,7 @@ function treeMaterial(atlas, far, a2c) {
       .replace('#include <common>', '#include <common>\n' + FRAG_PARS)
       .replace('#include <map_fragment>', MAP)
       .replace('#include <color_fragment>', COLOR)
-      .replace('#include <alphatest_fragment>', ALPHA + '#include <alphatest_fragment>')
+      .replace('#include <alphatest_fragment>', ALPHA)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  if (vLeaf < 0.5) roughnessFactor = gRough;')
       .replace('#include <normal_fragment_begin>', NORMAL)
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + DIRECT)
@@ -583,7 +606,7 @@ function depthMaterial(atlas) {
       .replace('#include <begin_vertex>', DEPTH_BEGIN + '\n  vLeaf = aBark.z > 0.0 ? 0.0 : 1.0;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n#define TREE_DEPTH\nvarying float vLeaf;')
-      .replace('#include <alphatest_fragment>', ALPHA + '#include <alphatest_fragment>');
+      .replace('#include <alphatest_fragment>', ALPHA);
   };
   m.customProgramCacheKey = () => 'tree-depth';
   return m;

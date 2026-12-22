@@ -153,8 +153,8 @@ export function checkpointRing(radius, color = '#ff7a2a') {
   return g;
 }
 // a flat ground ring marking an arena (tag) or a start pad
-export function groundRing(radius, color = '#ff7a2a', width = 0.5) {
-  const m = new THREE.Mesh(new THREE.RingGeometry(radius - width, radius, Math.max(48, radius * 2 | 0)), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true }));
+export function groundRing(radius, color = '#ff7a2a', width = 0.5, perM = 2) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(radius - width, radius, Math.max(48, radius * perM | 0)), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true }));
   m.rotation.x = -Math.PI / 2; m.position.y = 0.06; m.renderOrder = 2; m.name = 'social-arena';
   return m;
 }

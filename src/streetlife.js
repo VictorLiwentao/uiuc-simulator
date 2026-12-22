@@ -749,7 +749,7 @@ export class StreetLife {
     this.strips.receiveShadow = true; this.strips.name = 'street:strips'; this.strips.frustumCulled = false;
     this.glow = new THREE.Mesh(new THREE.BufferGeometry(), glowMaterial());
     this.glow.name = 'street:glow'; this.glow.frustumCulled = false; this.glow.renderOrder = 2;
-    this.wires = new THREE.LineSegments(new THREE.BufferGeometry(), fogify(new THREE.LineBasicMaterial({ color: 0x17191b })));
+    this.wires = new THREE.LineSegments(new THREE.BufferGeometry(), wireMaterial(this.R));
     this.wires.name = 'street:wires'; this.wires.frustumCulled = false;
     const grp = this.group = new THREE.Group(); grp.name = 'street';
     grp.add(this.bm, this.dress, this.glass, this.strips, this.glow, this.wires);
@@ -1435,6 +1435,20 @@ export class StreetLife {
       }
     });
   }
+}
+
+// Overhead wires, 2.5 cm thick. A line is never drawn thinner than a pixel, so past a few steps it is laid on by the share
+// of the pixel a wire that thick covers; it is gone before the poles are (they stand within R of the player).
+function wireMaterial(R) {
+  const m = new THREE.LineBasicMaterial({ color: 0x17191b, transparent: true, depthWrite: false });
+  return fogify(m, (shader) => {
+    shader.uniforms.uReach = { value: R };
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nuniform float uReach; varying float vThin;')
+      .replace('#include <fog_vertex>', `#include <fog_vertex>
+        vThin = min(1.0, 0.025 / (0.0026 * length(mvPosition.xyz) / projectionMatrix[1][1])) * (1.0 - smoothstep(0.6, 0.93, length((modelMatrix * vec4(position, 1.0)).xz - cameraPosition.xz) / uReach));`);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vThin;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.a *= vThin; if (diffuseColor.a < 0.02) discard;');
+  });
 }
 
 // ---------------------------------------------------------------- road polyline helpers (decimetre world roads)

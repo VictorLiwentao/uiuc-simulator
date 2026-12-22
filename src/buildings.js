@@ -6,7 +6,7 @@
 // per chunk and tier behind a distance LOD, so they cost a handful of draw calls and nothing far away.
 import * as THREE from 'three';
 import { U, fogify } from './env.js';
-import { GLSL_NOISE, GLSL_SURFACE, GLSL_WEATHER } from './materials.js';
+import { GLSL_NOISE, GLSL_ROOF, GLSL_SURFACE, GLSL_WEATHER } from './materials.js';
 import { texUniforms } from './textures.js';
 import { ring } from './data.js';
 import { initialQuality } from './quality.js';
@@ -36,7 +36,8 @@ const TRAD = { campus_brick: 1, campus_brick_arched: 1, tan_brick: 1, limestone:
 const HOUSE_BRICK = ['#8e4a37', '#9b5b45', '#7f4a3b', '#a56b52', '#86503f', '#b07a5a'];
 // detail colours (sRGB bytes) and codes for the detail shader
 const C_UNIT = [170, 172, 170], C_UNIT2 = [138, 144, 148], C_VENT = [70, 72, 74], C_CONC = [172, 167, 158], C_CAP = [104, 102, 98],
-  C_WHITE = [236, 234, 228], C_DARKM = [52, 55, 58], C_GUTTER = [84, 80, 74], C_DECK = [128, 104, 80];
+  C_WHITE = [236, 234, 228], C_DARKM = [52, 55, 58], C_GUTTER = [84, 80, 74], C_DECK = [128, 104, 80],
+  C_DOME = [196, 206, 208], C_PAD = [112, 111, 107];
 const K_STONE = 1, K_UNIT = 2, K_BRICK = 3, K_PAINT = 4, K_ROOF = 5, K_CONC = 6, K_DECK = 7, K_DARK = 8;
 const NODOOR = [0, 0];
 
@@ -135,6 +136,15 @@ function parapetInner(B, r, y0, y1, s, seed) {
   }
 }
 
+// the direction of a footprint's longest edge
+function mainAxis(outer) {
+  let best = 0, ax = 1, az = 0;
+  for (let i = 0; i < outer.length; i++) { const a = outer[i], b = outer[(i + 1) % outer.length]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > best) { best = L; ax = (b[0] - a[0]) / L; az = (b[1] - a[1]) / L; } }
+  return [ax, az];
+}
+
+// A level roof; uv runs along and across the building. code: -1 a dark membrane, GRAVEL stone ballast, PALE a white membrane gone grey.
+const GRAVEL = -0.75, PALE = -1.25;
 function flatRoof(B, outer, holes, y, s, code = -1) {
   const contour = outer.map(p => new THREE.Vector2(p[0], p[1]));
   const hs = holes.map(h => h.map(p => new THREE.Vector2(p[0], p[1])));
@@ -142,10 +152,10 @@ function flatRoof(B, outer, holes, y, s, code = -1) {
   try { tris = THREE.ShapeUtils.triangulateShape(contour, hs); } catch (e) { return; }
   const all = contour.concat(...hs);
   const st = { wall: s.wall, trim: s.trim, roof: s.roof, win: s.win, info: [0, y, 0, code], door: NODOOR };
-  const up = [0, 1, 0];
+  const up = [0, 1, 0], [ax, az] = mainAxis(outer), uv = (p) => [p.x * ax + p.y * az, p.y * ax - p.x * az];
   for (const t of tris) {
     const a = all[t[0]], b = all[t[1]], c = all[t[2]];
-    B.tri([a.x, y, a.y], [b.x, y, b.y], [c.x, y, c.y], up, [a.x, a.y], [b.x, b.y], [c.x, c.y], st);
+    B.tri([a.x, y, a.y], [b.x, y, b.y], [c.x, y, c.y], up, uv(a), uv(b), uv(c), st);
   }
 }
 
@@ -377,9 +387,7 @@ function flatRoofDetails(D, outer, holes, h, ph, area, opt, rnd) {
     }
   }
   if (area < 200 || h < 7) return;
-  // dominant direction: the longest outer edge
-  let best = 0, ax = 1, az = 0;
-  for (let i = 0; i < outer.length; i++) { const a = outer[i], b = outer[(i + 1) % outer.length]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > best) { best = L; ax = (b[0] - a[0]) / L; az = (b[1] - a[1]) / L; } }
+  const [ax, az] = mainAxis(outer);
   let minx = Infinity, maxx = -Infinity, minz = Infinity, maxz = -Infinity;
   for (const p of outer) { minx = Math.min(minx, p[0]); maxx = Math.max(maxx, p[0]); minz = Math.min(minz, p[1]); maxz = Math.max(maxz, p[1]); }
   const y = h - ph, placed = [];
@@ -414,6 +422,35 @@ function flatRoofDetails(D, outer, holes, h, ph, area, opt, rnd) {
   for (let i = 0; i < nV; i++) {
     const s = 0.3 + rnd() * 0.35, p = tryPlace(s, s, 0.8);
     if (p) far.up(p[0], y, p[1], ax, az, s, 0.4 + rnd() * 0.9, s, C_VENT, K_DARK);
+  }
+  if (area > 1500) bigRoof(D, outer, holes, y, [ax, az], placed, area, opt, rnd);
+}
+
+// A big flat roof is furnished in rows along the building: at each bay of a loose grid a rooftop unit, a skylight, a
+// vent pipe or (mostly) nothing, a hatch, and a walkway of pale pads down the middle. All from the building's own seed.
+function bigRoof(D, outer, holes, y, [ax, az], placed, area, opt, rnd) {
+  const { far, near } = D;
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+  for (const p of outer) { const u = p[0] * ax + p[1] * az, v = p[1] * ax - p[0] * az; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+  const at = (u, v) => [u * ax - v * az, u * az + v * ax], bay = Math.max(13, Math.sqrt(area / 60));
+  const nu = Math.max(1, Math.round((u1 - u0) / bay)), nv = Math.max(1, Math.round((v1 - v0) / bay)), du = (u1 - u0) / nu, dv = (v1 - v0) / nv;
+  const lights = rnd() < 0.45, free = (x, z, r) => !placed.some(q => Math.hypot(q[0] - x, q[1] - z) < q[2] + r + 0.6);
+  let hatch = false;
+  for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
+    const k = rnd(), off = rnd() - 0.5, [x, z] = at(u0 + (i + 0.5) * du + off * 2, v0 + (j + 0.5) * dv);
+    const [sx, sz, sy] = k < 0.2 ? [2.6 + off * 1.2, 1.7, 1.3 + off * 0.5] : k < 0.5 ? (lights ? [2.5, 1.3, 0.35] : [0.35, 0.35, 0.8 + off * 0.6]) : hatch ? [0, 0, 0] : [0.9, 0.9, 0.4];
+    if (!sx || !free(x, z, Math.hypot(sx, sz) / 2) || !rectInside(x, z, ax, az, sx / 2 + 1.2, sz / 2 + 1.2, outer, holes)) continue;
+    placed.push([x, z, Math.hypot(sx, sz) / 2]);
+    if (k < 0.2) { far.up(x, y, z, ax, az, sx, sy, sz, off > 0 ? C_UNIT : C_UNIT2, K_UNIT); near.up(x, y, z, ax, az, sx + 0.3, 0.18, sz + 0.3, C_CONC, K_CONC); }
+    else if (k < 0.5 && lights) { far.up(x, y, z, ax, az, sx, 0.25, sz, C_CAP, K_STONE); far.up(x, y + 0.25, z, ax, az, sx - 0.16, 0.16, sz - 0.16, C_DOME, K_PAINT); }
+    else if (k < 0.5) far.up(x, y, z, ax, az, sx, sy, sz, C_VENT, K_DARK);
+    else { hatch = true; far.up(x, y, z, ax, az, sx, sy, sz, C_UNIT, K_DARK); }
+  }
+  // the walkway: pads end to end along the middle of the row nearest the centre, as far as the roof goes
+  const vm = v0 + (Math.floor(nv / 2) + (nv % 2 ? 1 : 0)) * dv, L = 3;
+  for (let u = u0 + 3; u + L < u1 - 2.5; u += L) {
+    const [x, z] = at(u + L / 2, vm);
+    if (free(x, z, L / 2) && rectInside(x, z, ax, az, L / 2 + 1, 1.2, outer, holes)) near.up(x, y, z, ax, az, L - 0.15, 0.035, 0.75, C_PAD, K_CONC);
   }
 }
 
@@ -811,7 +848,9 @@ export function buildBuildings(world, scene, hiddenIds = new Set(), standIn = nu
     if (flat) {
       const small = isHouse || A.name === 'garage' || h <= 6;
       const ph = h <= 6 ? 0.1 : small ? 0.45 : area > 600 ? 0.85 : 0.6;
-      flatRoof(B, outer, holes, h - ph, s);
+      // (campus roofs are what their record says; in the city some are gravelled, some newer ones white gone grey)
+      const kr = hash(id + 'rf');
+      flatRoof(B, outer, holes, h - ph, s, (ov && ov.roofc) || small ? -1 : kr < 0.3 ? GRAVEL : kr < 0.5 ? PALE : -1);
       if (ph >= 0.4) {
         parapetInner(B, outer, h - ph, h, s, seed);
         for (const hr of holes) parapetInner(B, hr, h - ph, h, s, seed);
@@ -977,12 +1016,10 @@ void roofSurface(vec3 n, float code, float fw, out vec3 alb, out float rough) {
     }
     return;
   }
-  // flat: membrane or ballast with seams and ponding stains
-  vec2 w = vBW.xz;
-  alb *= 0.86 + 0.2 * fbm3(w * 0.12 + 7.0);
-  float sd = abs(fract(w.x / 1.83 + 0.5) - 0.5) * 1.83;
-  alb *= 1.0 - 0.08 * (1.0 - smoothstep(0.01, 0.03 + fw, sd)) * (1.0 - smoothstep(0.03, 0.12, fw));
-  alb *= 1.0 - 0.14 * smoothstep(0.62, 0.85, nzs(w * 0.35));
+  // flat: a membrane in taped sheets, black or pale, or river gravel over it (its stones show close up)
+  if (code > -0.9) alb = mix(alb, vec3(0.27, 0.26, 0.24), 0.55) * (0.93 + 0.14 * fbm3(vFac.xy * 0.09)) * (0.8 + 0.4 * nzs(vFac.xy * 23.0));
+  else alb = (code < -1.1 ? mix(alb, vec3(0.42, 0.42, 0.41), 0.75) : alb) * 0.96 * membrane(vFac.xy, fw);
+  alb *= sunCap(alb);
   rough = 0.85;
 }
 
@@ -1304,6 +1341,7 @@ export function makeFacadeMaterial() {
         uniform sampler2D uNoise; uniform float uNight; uniform vec3 uBSun;
         varying vec3 vWall; varying vec3 vTrim; varying vec3 vRoof; varying vec4 vWin; varying vec4 vInfo; varying vec4 vFac; varying vec3 vBN; varying vec3 vBW;
         ${GLSL_NOISE}
+        ${GLSL_ROOF}
         ${GLSL_SURFACE}
         ${GLSL_WEATHER}
         ${GLSL_FACADE}`)
@@ -1329,16 +1367,18 @@ export function makeDetailMaterial() {
     shader.uniforms.uNoise = U.uNoise; texUniforms(shader);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec4 aDet; varying vec4 vDet; varying vec3 vDW; varying vec3 vDN;`)
+        attribute vec4 aDet; varying vec4 vDet; varying vec3 vDW; varying vec3 vDN; varying vec4 vDT;`)
       .replace('#include <fog_vertex>', `#include <fog_vertex>
         vDet = aDet;
         mat3 dIM = mat3(instanceMatrix);
+        vDT.zw = vec2(length(dIM[0]), length(dIM[2])); vDT.xy = (position.xz + 0.5) * vDT.zw;   // metres across the box's top, and its size
         vDN = mat3(modelMatrix) * (dIM * (normal / vec3(dot(dIM[0], dIM[0]), dot(dIM[1], dIM[1]), dot(dIM[2], dIM[2]))));
         vDW = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xyz;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform sampler2D uNoise; varying vec4 vDet; varying vec3 vDW; varying vec3 vDN;
+        uniform sampler2D uNoise; varying vec4 vDet; varying vec3 vDW; varying vec3 vDN; varying vec4 vDT;
         ${GLSL_NOISE}
+        ${GLSL_ROOF}
         ${GLSL_SURFACE}
         ${GLSL_WEATHER}`)
       .replace('#include <map_fragment>', `
@@ -1346,18 +1386,21 @@ export function makeDetailMaterial() {
         vec3 dc = pow(vDet.rgb, vec3(2.2));
         float dcode = floor(vDet.a * 255.0 + 0.5);
         vec2 duv = abs(dn.y) > 0.7 ? vDW.xz : vec2(dot(vDW.xz, normalize(vec2(-dn.z, dn.x) + 1e-5)), vDW.y);
-        float dR = 0.8, dM = 0.0;
+        float dR = 0.8, dM = 0.0, dfw = max(max(fwidth(duv.x), fwidth(duv.y)), 1e-4);
         if (dcode < 1.5) { dc = surfacePattern(dc, duv, 2.0, 0.0, dR); dc *= 0.94 + 0.1 * fbm3(duv * 1.3); dR = 0.78; }
         else if (dcode < 2.5) {                       // rooftop units: panel seams, fan grilles on top
-          dc *= 0.92 + 0.08 * step(0.04, fract(duv.x / 1.1));
-          if (dn.y > 0.7) { vec2 fc = fract(duv / 1.3) - 0.5; float r = length(fc); dc *= mix(1.0, 0.3 + 0.25 * step(0.5, fract(r * 22.0)), step(r, 0.4)); }
+          if (dn.y > 0.7) {
+            vec2 cell = vDT.zw / max(floor(vDT.zw / 1.3), 1.0), fc = (fract(vDT.xy / cell) - 0.5) * cell;
+            float r = length(fc), R = 0.4 * min(min(cell.x, cell.y), 1.6);
+            dc *= mix(1.0, mix(0.425, 0.3 + 0.25 * step(0.5, fract(r * 17.0)), 1.0 - smoothstep(0.008, 0.03, dfw)), clamp((R - r) / dfw + 0.5, 0.0, 1.0));
+          } else dc *= 1.0 - 0.08 * lineOf(abs(fract(duv.x / 1.1 + 0.5) - 0.5) * 1.1, 0.022, dfw);
           dc *= 0.9 + 0.12 * fbm3(duv * 0.9 + 4.0); dR = 0.5; dM = 0.35;
         }
         else if (dcode < 3.5) { dc = surfacePattern(dc, duv + vec2(0.37, 0.0), 0.0, 1.0, dR); }
         else if (dcode < 4.5) { dc *= 0.96 + 0.06 * nzs(duv * 5.0); dR = 0.55; }
         else if (dcode < 5.5) { dc *= 0.84 + 0.22 * fbm3(duv * 3.0); dR = 0.82; }
         else if (dcode < 6.5) { dc *= 0.88 + 0.16 * fbm3(duv * 2.2); dR = 0.9; }
-        else if (dcode < 7.5) { dc *= mix(1.0, 0.86 + 0.14 * step(0.08, fract(duv.x / 0.14)), dn.y > 0.7 ? 1.0 : 0.0) * (0.9 + 0.15 * nzs(duv * vec2(0.5, 6.0))); dR = 0.7; }
+        else if (dcode < 7.5) { dc *= (dn.y > 0.7 ? 1.0 - 0.14 * lineOf(abs(fract(duv.x / 0.14 + 0.5) - 0.5) * 0.14, 0.0056, dfw) : 1.0) * (0.9 + 0.15 * nzs(duv * vec2(0.5, 6.0))); dR = 0.7; }
         else { dc *= 0.9 + 0.1 * nzs(duv * 3.0); dR = 0.45; dM = 0.5; }
         if (abs(dn.y) < 0.7) dc *= mix(0.75, 1.0, smoothstep(0.0, 0.6, vDW.y));
         dc = weatherSurface(dc, dR, vDW.xz, dn.y, 1.0);
