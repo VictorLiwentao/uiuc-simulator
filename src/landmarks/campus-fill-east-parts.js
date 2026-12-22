@@ -438,8 +438,9 @@ export function makeParts(F, kit) {
       if (!n) continue;
       const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), cl = B.vc ? new Float32Array(n * 3) : null;
       let o = 0;
-      for (const [c, T] of B.t) {
-        if (!T.length) continue;
+      for (const [c, list] of B.t) {
+        if (!list.length) continue;
+        const T = list.done();
         if (cl) col.set(c);
         for (let i = 0; i < T.length; i += 9, o += 9) {
           const ax = T[i], ay = T[i + 1], az = T[i + 2], ux = T[i + 3] - ax, uy = T[i + 4] - ay, uz = T[i + 5] - az, vx = T[i + 6] - ax, vy = T[i + 7] - ay, vz = T[i + 8] - az;

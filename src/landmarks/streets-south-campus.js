@@ -944,7 +944,7 @@ export function* build(kit) {
     const finM = function* (M) {
       for (const [c, T] of Object.entries(M.t)) {
         if (!T.length) continue;
-        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals();
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(T.done(), 3)); g.computeVertexNormals();
         kit.tint(g, c); M.g.push(g);
         yield;
       }

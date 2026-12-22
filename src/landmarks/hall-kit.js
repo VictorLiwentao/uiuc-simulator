@@ -2,6 +2,7 @@
 // far-par.js, athletics.js, campus-south.js). Not a landmark itself: it is never listed in index.js MODULES.
 // Everything is built in world coordinates (x east, z south, metres) into five vertex-tinted buckets that each module
 // merges into one mesh apiece: brick (BR), trim stone/concrete (TR), glass (GL), metal (MT) and roofing (RF).
+import { corners } from '../nums.js';
 import { drawDoor, noteDoorway } from './door-kit.js';
 export function makeHall(kit) {
   const { THREE } = kit;
@@ -13,8 +14,8 @@ export function makeHall(kit) {
   const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   function tri(M, c, a, b, d, hint) {
-    const T = M.t[c] || (M.t[c] = []);
-    if (hint && dot(crs(sub(b, a), sub(d, a)), hint) < 0) T.push(...a, ...d, ...b); else T.push(...a, ...b, ...d);
+    const T = M.t[c] || (M.t[c] = corners());
+    if (hint && dot(crs(sub(b, a), sub(d, a)), hint) < 0) T.tri(a, d, b); else T.tri(a, b, d);
   }
   const quad = (M, c, a, b, d, e, hint) => { tri(M, c, a, b, d, hint); tri(M, c, a, d, e, hint); };
   // a thin part seen from both sides (an overhanging roof, a canopy, a solar panel): the face, and its back t metres behind it
@@ -358,7 +359,7 @@ export function makeHall(kit) {
     const fin = function* (M) {
       for (const [c, T] of Object.entries(M.t)) {
         if (!T.length) continue;
-        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals();
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(T.done(), 3)); g.computeVertexNormals();
         kit.tint(g, c); M.g.push(g);
         yield;
       }

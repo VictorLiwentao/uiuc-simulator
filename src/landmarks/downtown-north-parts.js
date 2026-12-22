@@ -328,7 +328,7 @@ export function makeBlocks(kit, F) {
     flushStrips();
     const Bk = F.BK.emis; delete F.BK.emis;
     const gs = Bk.g.slice();
-    for (const [c, T] of Bk.t) { if (!T.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals(); kit.tint(g, c); gs.push(g); }
+    for (const [c, T] of Bk.t) { if (!T.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(T.done(), 3)); g.computeVertexNormals(); kit.tint(g, c); gs.push(g); }
     if (!gs.length) return null;
     const mat = fogify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.05 }), EMIS_PATCH);
     const mesh = kit.merge(gs, mat, { shadow: false });

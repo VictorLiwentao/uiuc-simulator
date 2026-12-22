@@ -29,6 +29,7 @@
 //    903 S 4th).
 // Meshes: hall-kit's five vertex-tinted buckets, one glow mesh (lanterns, lobby and deck lights), one instanced car
 // mesh: 7 draw calls.
+import { corners } from '../nums.js';
 import { makeHall } from './hall-kit.js';
 import { makeParts, rectsOf, pip } from './west-greek-parts.js';
 import { parkedCars } from './car-kit.js';
@@ -172,7 +173,7 @@ export function* build(kit) {
     H.letters = (M, c, ...rest) => {
       c = c || M.col || '#ffffff';
       const tmp = { g: [], t: {}, col: c }; letters0(tmp, c, ...rest);
-      const T = M.t[c] || (M.t[c] = []);
+      const T = M.t[c] || (M.t[c] = corners());
       for (const g of tmp.g) { const p = g.attributes.position.array, ix = g.index ? g.index.array : null, n = ix ? ix.length : p.length / 3; for (let i = 0; i < n; i++) { const j = (ix ? ix[i] : i) * 3; T.push(p[j], p[j + 1], p[j + 2]); } }
     };
     H.bx = (M, c, x0, x1, y0, y1, z0, z1) => {

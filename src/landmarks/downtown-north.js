@@ -1168,7 +1168,7 @@ export function* build(kit) {
   yield;
   {
     const gs = rockBk.g.slice();
-    for (const [c, T2] of rockBk.t) { if (!T2.length) continue; const g = new kit.THREE.BufferGeometry(); g.setAttribute("position", new kit.THREE.Float32BufferAttribute(T2, 3)); g.computeVertexNormals(); kit.tint(g, c); gs.push(g); }
+    for (const [c, T2] of rockBk.t) { if (!T2.length) continue; const g = new kit.THREE.BufferGeometry(); g.setAttribute("position", new kit.THREE.BufferAttribute(T2.done(), 3)); g.computeVertexNormals(); kit.tint(g, c); gs.push(g); }
     if (gs.length) group.add(kit.merge(gs, kit.material({ color: '#ffffff', kind: 7, rough: 0.9, vertexColors: true })));
   }
   yield;

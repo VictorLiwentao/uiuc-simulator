@@ -520,11 +520,11 @@ export function* makeRP(kit, tag, opts = {}) {
     const hs = []; for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length], m = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]))); for (let k = 0; k < m; k++) hs.push(relief(a[0] + (b[0] - a[0]) * k / m, a[1] + (b[1] - a[1]) * k / m)); }
     hs.sort((a, b) => a - b); const pad = padY ?? hs[hs.length >> 1];
     if (padY == null && hs[hs.length - 1] - hs[0] <= 0.1) return false;
-    const lev = (A, i0) => { for (let i = i0; i < A.length; i += 3) A[i + 1] -= relief(A[i], A[i + 2]) - pad; };
+    const lev = (A, i0, n) => { for (let i = i0; i < n; i += 3) A[i + 1] -= relief(A[i], A[i + 2]) - pad; };
     for (const k of ['BR', 'TR', 'GL', 'MT', 'RF']) {
       const M = H[k], s0 = sn[k];
-      for (const c in M.t) lev(M.t[c], s0.t[c] || 0);
-      for (let j = s0.g; j < M.g.length; j++) { const P = M.g[j].attributes.position; lev(P.array, 0); P.needsUpdate = true; }
+      for (const c in M.t) lev(M.t[c].a, s0.t[c] || 0, M.t[c].length);
+      for (let j = s0.g; j < M.g.length; j++) { const P = M.g[j].attributes.position; lev(P.array, 0, P.array.length); P.needsUpdate = true; }
     }
     return true;
   }
@@ -668,7 +668,7 @@ export function* makeRP(kit, tag, opts = {}) {
     const object = new THREE.Group(); object.name = name;
     const fin = (gs) => gs.map(g => { if (!g.attributes.normal) g.computeVertexNormals(); return g; });
     const finM = function* (Mb) {
-      for (const [c, T] of Object.entries(Mb.t)) { if (!T.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals(); kit.tint(g, c); Mb.g.push(g); yield; }
+      for (const [c, T] of Object.entries(Mb.t)) { if (!T.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(T.done(), 3)); g.computeVertexNormals(); kit.tint(g, c); Mb.g.push(g); yield; }
       Mb.t = {}; return fin(Mb.g);
     };
     const mats = {

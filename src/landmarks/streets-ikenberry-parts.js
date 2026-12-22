@@ -185,7 +185,7 @@ export function* buildParts(kit) {
   // ---------------------------------------------------------------- meshes: hall-kit buckets plus siding
   const group = yield* H.finishSteps();
   {
-    for (const [c, T] of Object.entries(SD.t)) { if (!T.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals(); kit.tint(g, c); SD.g.push(g); }
+    for (const [c, T] of Object.entries(SD.t)) { if (!T.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(T.done(), 3)); g.computeVertexNormals(); kit.tint(g, c); SD.g.push(g); }
     if (SD.g.length) {
       SD.g.forEach(g => { if (!g.attributes.normal) g.computeVertexNormals(); });
       const mesh = kit.merge(SD.g, kit.material({ color: '#ffffff', kind: 3, rough: 0.8, vertexColors: true }));

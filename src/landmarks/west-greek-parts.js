@@ -111,8 +111,8 @@ export function makeParts(kit, H) {
     Ms.forEach((M, k) => {
       for (let i = g0[k]; i < M.g.length; i++) M.g[i].applyMatrix4(m);
       for (const key in M.t) {
-        const T = M.t[key];
-        for (let i = t0[k][key] || 0; i < T.length; i += 3) { const x = T[i], z = T[i + 2]; T[i] = fr.cx + x * c - z * s; T[i + 2] = fr.cz + x * s + z * c; }
+        const T = M.t[key].a, n = M.t[key].length;
+        for (let i = t0[k][key] || 0; i < n; i += 3) { const x = T[i], z = T[i + 2]; T[i] = fr.cx + x * c - z * s; T[i + 2] = fr.cz + x * s + z * c; }
       }
     });
   }
@@ -595,7 +595,7 @@ export function makeParts(kit, H) {
   function* finishExtra(group) {
     let tris = 0;
     for (const [M, kind, name] of [[ST, 7, 'west-greek-stone'], [SD, 3, 'west-greek-siding']]) {
-      for (const [c, T] of Object.entries(M.t)) { if (!T.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals(); kit.tint(g, c); M.g.push(g); yield; }
+      for (const [c, T] of Object.entries(M.t)) { if (!T.length) continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(T.done(), 3)); g.computeVertexNormals(); kit.tint(g, c); M.g.push(g); yield; }
       M.t = {};
       if (!M.g.length) continue;
       for (const g of M.g) if (!g.attributes.normal) g.computeVertexNormals();
@@ -609,7 +609,7 @@ export function makeParts(kit, H) {
   function* finishGW(group) {
     for (const [c, T] of Object.entries(GW.t)) {
       if (!T.length) continue;
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals(); kit.tint(g, c); GW.g.push(g);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(T.done(), 3)); g.computeVertexNormals(); kit.tint(g, c); GW.g.push(g);
       yield;
     }
     GW.t = {};

@@ -427,7 +427,7 @@ export function makeParts(kit, H) {
   function* finishGH(group) {
     for (const [c, T] of Object.entries(GH.t)) {
       if (!T.length) continue;
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals(); kit.tint(g, c); GH.g.push(g);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(T.done(), 3)); g.computeVertexNormals(); kit.tint(g, c); GH.g.push(g);
       yield;
     }
     GH.t = {};

@@ -48,7 +48,8 @@ function hashWorld() {
     for (const k of ['color', 'emissive', 'specular']) if (m[k] && m[k].isColor) { num(h, m[k].r); num(h, m[k].g); num(h, m[k].b); }
     for (const k of ['map', 'normalMap', 'emissiveMap', 'roughnessMap', 'alphaMap', 'bumpMap', 'aoMap']) { const t = m[k]; if (t) { str(h, k); const im = t.image; num(h, (im && (im.width || im.videoWidth)) || 0); num(h, (im && im.height) || 0); num(h, t.repeat.x); num(h, t.repeat.y); num(h, t.offset.x); num(h, t.offset.y); } }
     if (m.defines) str(h, JSON.stringify(m.defines));
-    if (m.customProgramCacheKey) str(h, m.customProgramCacheKey());
+    // (three's default key is the text of the shader hook, whose short names change with every build: only its strings count)
+    if (m.customProgramCacheKey) str(h, (String(m.customProgramCacheKey()).match(/`[^`]*`|'[^'\n]*'|"[^"\n]*"/g) || []).join('|').replace(/\$\{[^}]*\}/g, '$'));
   };
   const meshHash = (o) => {
     const h = H(), geo = o.geometry; let tris = 0;

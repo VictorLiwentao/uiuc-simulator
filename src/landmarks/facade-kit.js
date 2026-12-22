@@ -9,6 +9,7 @@
 // Wall frames: frame(px, pz, nx, nz) is a wall plane whose left end seen from outside is (px, pz) and whose outward
 // normal is (nx, nz); u runs along the wall to the right, y up, and a depth 'dep' is measured inward from the face
 // (negative = proud of it).
+import { corners } from '../nums.js';
 import { FACE } from '../layers.js';
 import { drawDoor, noteDoorway } from './door-kit.js';
 
@@ -68,10 +69,10 @@ export function makeFacadeKit(kit) {
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const xf = (p) => [S.ox + p[0] * S.c + p[2] * S.s, p[1], S.oz - p[0] * S.s + p[2] * S.c];
   function tri(p, a, b, c, hint) {
-    const B = BK[p.m]; let T = B.t.get(B.vc ? p.c : '-'); if (!T) B.t.set(B.vc ? p.c : '-', T = []);
+    const B = BK[p.m]; let T = B.t.get(B.vc ? p.c : '-'); if (!T) B.t.set(B.vc ? p.c : '-', T = corners());
     const A = xf(a), Bv = xf(b), C = xf(c);
-    if (hint) { const h = [hint[0] * S.c + hint[2] * S.s, hint[1], -hint[0] * S.s + hint[2] * S.c]; if (dot(crs(sub(Bv, A), sub(C, A)), h) < 0) { T.push(...A, ...C, ...Bv); return; } }
-    T.push(...A, ...Bv, ...C);
+    if (hint) { const h = [hint[0] * S.c + hint[2] * S.s, hint[1], -hint[0] * S.s + hint[2] * S.c]; if (dot(crs(sub(Bv, A), sub(C, A)), h) < 0) { T.tri(A, C, Bv); return; } }
+    T.tri(A, Bv, C);
   }
   const quad = (p, a, b, c, d, hint) => { tri(p, a, b, c, hint); tri(p, a, c, d, hint); };
   const geo = (p, g) => { g.applyMatrix4(S.M); if (BK[p.m].vc) kit.tint(g, p.c); BK[p.m].g.push(g); return g; };
@@ -447,7 +448,7 @@ export function makeFacadeKit(kit) {
       const gs = B.g.slice();
       for (const [c, T] of B.t) {
         if (!T.length) continue;
-        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(T, 3)); g.computeVertexNormals();
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(T.done(), 3)); g.computeVertexNormals();
         if (B.vc) kit.tint(g, c); gs.push(g);
         yield;
       }
