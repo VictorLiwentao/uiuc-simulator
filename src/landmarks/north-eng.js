@@ -896,7 +896,7 @@ export function* build(kit) {
       // copper lanterns
       for (const u of [0.45, 4.15]) {
         fb(SM, F, u - 0.04, u + 0.04, 3.3, 3.4, 0, 0.32, CU); fb(SM, F, u - 0.03, u + 0.03, 3.4, 4.4, 0, 0.05, '#7d8a86');
-        const p = F.P(u, 0, 0.34); cyl(SM, 0.13, 0.13, 1.25, p[0], 2.05, p[2], 6, '#d7dcd6'); for (const y of [2.0, 3.25]) cyl(SM, 0.16, 0.16, 0.08, p[0], y, p[2], 6, CU);
+        const p = F.P(u, 0, 0.34); cyl(SM, 0.13, 0.13, 1.25, p[0], 2.05, p[2], 6, '#d7dcd6'); { const [lx, lz] = W(p[0], p[2]); kit.lamp(lx, 2.68, lz, 0.36, 20); } for (const y of [2.0, 3.25]) cyl(SM, 0.16, 0.16, 0.08, p[0], y, p[2], 6, CU);
         cyl(SM, 0.02, 0.16, 0.25, p[0], 3.33, p[2], 6, CU); cyl(SM, 0.12, 0.01, 0.4, p[0], 1.6, p[2], 6, CU);
       }
       // white piers flanking the brick bay

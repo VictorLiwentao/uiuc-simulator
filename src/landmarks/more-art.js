@@ -285,7 +285,7 @@ export function build(kit) {
       const LX = -342.3, LZ = 618.0, S = [], B = [];
       // the light post: an octagonal concrete base stepping in twice, a dark pole and a frosted globe
       { const g = lathe([[0.25, 0], [0.25, 0.3], [0.2, 0.37], [0.2, 0.56], [0.15, 0.62], [0.15, 0.74], [0.07, 0.76]], { seg: 8, smooth: 1 }).toNonIndexed(); g.computeVertexNormals(); S.push(col(g, '#97958e')); }   // faceted
-      S.push(col(ball(V(0, 4.15, 0), 0.24, 14, 10), '#e8e6df'));
+      S.push(col(ball(V(0, 4.15, 0), 0.24, 14, 10), '#e8e6df')); kit.lamp(LX, 4.15, LZ, 0.48, 48);
       L.stone.push(...apply(S, TR(LX, 0, LZ, Math.PI / 8)));
       B.push(col(cyl(0.065, 0.075, 3.25, 0, 0.72, 0, 10), '#1f2226'), col(cyl(0.09, 0.07, 0.18, 0, 3.92, 0, 10), '#1f2226'));
       // the saw goes through the base at shin height; a man on his knees at each end

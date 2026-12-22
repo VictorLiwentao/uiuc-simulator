@@ -28,7 +28,7 @@ export function* build(kit) {
   yield;
   bif(F, P);
   yield;
-  yield* wohlers(F, P);
+  yield* wohlers(F, P, kit);
   yield;
   education(F, P);
   yield;
@@ -185,7 +185,7 @@ function bif(F, P) {
 }
 
 // ================================================================================== Wohlers Hall
-function* wohlers(F, P) {
+function* wohlers(F, P, kit) {
   F.site(-216, 414, 0.01316);
   const BR = P('brick', '#7a3a2c'), LS = P('stone', '#d9d0bd'), LSd = P('stone', '#c8bea9'), WT = P('stone', '#f1efe9');
   const SL = P('roof', '#59606a'), DK = P('stone', '#2b2e31'), MEM = P('roof', '#a7a8a6'), PAVE = P('stone', '#c3bcb0');
@@ -242,6 +242,7 @@ function* wohlers(F, P) {
     F.fbox(LS, fr, uc - 1.95, uc + 1.95, BASE + 3.65, BASE + 3.85, -0.45, 0.02);
     for (const s of [-1, 1]) F.beam(LS, fr.P(uc + s * 2.0, BASE + 3.95, -0.32), fr.P(uc + s * 0.75, BASE + 4.6, -0.32), 0.24, 0.5, fr.n);   // broken pediment
     F.fbox(DK, fr, uc - 0.16, uc + 0.16, BASE + 4.0, BASE + 4.6, -0.55, -0.25);           // lantern
+    kit.lamp(...fr.P(uc, BASE + 4.3, -0.42), 0.34, 34);
     // a terrace before the door, granite steps down to the walk between cheek walls with urns, and two quadrant
     // limestone colonnades (Tuscan columns under a curved entablature) springing from the wall either side
     const SG = P('stone', '#b9b5ae'), TY = BASE - 0.2;

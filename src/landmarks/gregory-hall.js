@@ -262,7 +262,7 @@ export function build(kit) {
       // hanging lantern in the vestibule
       const lp = fr.P(u, 0, DD * 0.35);
       beam(Gl, [lp[0], ys + r - 0.02, lp[2]], [lp[0], ys + 0.35, lp[2]], 0.025, 0.025);
-      addG(Gl, kit.cyl(0.15, 0.11, 0.42, lp[0], ys - 0.1, lp[2], 6));
+      addG(Gl, kit.cyl(0.15, 0.11, 0.42, lp[0], ys - 0.1, lp[2], 6)); kit.lamp(lp[0], ys + 0.11, lp[2], 0.3, 30);
       addG(Gl, kit.cyl(0.02, 0.19, 0.16, lp[0], ys + 0.32, lp[2], 6));
       // limestone ledge on the cornice, and the stone-framed window above it
       tint(Tr, LIME);

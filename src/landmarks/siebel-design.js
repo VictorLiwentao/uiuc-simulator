@@ -596,7 +596,7 @@ export function build(kit) {
     line([-497.5, 508.9], [-510.5, 508.9], 3);
     for (const [x, z] of pts) {
       geo(Mt, kit.cyl(0.1, 0.1, 0.95, x, 0, z, 8, false), C.bollard);
-      geo(Mt, kit.cyl(0.095, 0.095, 0.1, x, 0.78, z, 8, true), C.lamp);
+      geo(Mt, kit.cyl(0.095, 0.095, 0.1, x, 0.78, z, 8, true), C.lamp); kit.lamp(x, 0.83, z, 0.16, 7);
     }
   }
 

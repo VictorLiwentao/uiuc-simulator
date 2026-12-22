@@ -998,7 +998,7 @@ export function* build(kit) {
     H.bx(MT, '#e9e8e2', st[0] - 0.04, st[0] + 0.04, y0 + 10.1, y0 + 11.3, st[2] - 0.04, st[2] + 0.04); H.bx(MT, '#e9e8e2', st[0] - 0.35, st[0] + 0.35, y0 + 10.8, y0 + 10.88, st[2] - 0.04, st[2] + 0.04);
     // a monument sign on the lawn between the two entrances
     const ms = [-385, -1114.5]; H.bx(BR, RB, ms[0] - 1.7, ms[0] + 1.7, 0, 1.3, ms[1] - 0.25, ms[1] + 0.25); H.bx(TR, '#e6e1d4', ms[0] - 1.8, ms[0] + 1.8, 1.3, 1.42, ms[1] - 0.3, ms[1] + 0.3); kit.collideBox(ms[0], ms[1], 3.4, 0.5, 0, 1.3);
-    T.sign(H.frame(ms[0] - 1.7, ms[1] + 0.26, 0, 1), 'SALEM BAPTIST', 1.7, 0.6, 0.24, '#f3efe4', -0.01);
+    T.sign(H.frame(ms[0] - 1.7, ms[1] + 0.26, 0, 1), 'SALEM BAPTIST', 1.7, 0.6, 0.24, '#f3efe4', -0.01); kit.signLight(ms[0], ms[1], 0, 1);
     const fe = { F, L: ex1 - ex0, nx: 0, nz: 1, mx: (ex0 + ex1) / 2, mz: ez1 }; entryWalk(fe, ue, streetDist(fe) - 4 - pd);
     const fs = { F: H.frame(sx0, sz1, 0, 1), L: sx1 - sx0, nx: 0, nz: 1, mx: (sx0 + sx1) / 2, mz: sz1 }; entryWalk(fs, (sx1 - sx0) / 2, streetDist(fs) - 5);
     built.add(id);

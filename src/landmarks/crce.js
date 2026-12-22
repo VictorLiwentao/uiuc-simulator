@@ -204,7 +204,7 @@ export function build(kit) {
     curC = null;
   };
   // small wall-mounted globe light
-  const wallGlobe = (fr, u, y) => { const p = fr.P(u, y, 0.32); add(LG, new T.SphereGeometry(0.17, 8, 6).translate(p[0], p[1], p[2])); const b = fr.P(u, y - 0.28, 0.12); box(TR, b[0] - 0.04, b[0] + 0.04, y - 0.28, y - 0.12, b[2] - 0.04, b[2] + 0.04, COL.black); rod(TR, fr.P(u, y - 0.2, 0.0), fr.P(u, y - 0.12, 0.3), 0.025, COL.black); };
+  const wallGlobe = (fr, u, y) => { const p = fr.P(u, y, 0.32); add(LG, new T.SphereGeometry(0.17, 8, 6).translate(p[0], p[1], p[2])); kit.lamp(p[0], p[1], p[2], 0.3, 14); const b = fr.P(u, y - 0.28, 0.12); box(TR, b[0] - 0.04, b[0] + 0.04, y - 0.28, y - 0.12, b[2] - 0.04, b[2] + 0.04, COL.black); rod(TR, fr.P(u, y - 0.2, 0.0), fr.P(u, y - 0.12, 0.3), 0.025, COL.black); };
   const spread = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
 
   // ---------------------------------------------------------------- blocks (world metres)
@@ -421,7 +421,7 @@ export function build(kit) {
       curC = COL.black;
       add(TR, kit.cyl(0.16, 0.2, 0.55, x, 0, z, 10)); add(TR, kit.cyl(0.07, 0.09, h - 0.55, x, 0.55, z, 8)); add(TR, kit.cyl(0.13, 0.08, 0.22, x, h - 0.05, z, 10));
       add(LG, new T.SphereGeometry(0.3, 10, 7).translate(x, h + 0.42, z));
-      kit.collideCircle(x, z, 0.22, h);
+      kit.collideCircle(x, z, 0.22, h); kit.lamp(x, h + 0.42, z, 0.5, 60);
       SITE.push([x, h + 0.42, z]);
     };
     lamp(436.4, 339.6); lamp(461.6, 339.6); lamp(431.0, 339.6); lamp(467.5, 339.6);
@@ -438,7 +438,7 @@ export function build(kit) {
     fbox(TR, fr, 0.12, W2 - 0.12, y0, y1, -0.06, 0.06);
     fbox(TR, fr, -0.02, W2 + 0.02, y1, y1 + 0.06, -0.1, 0.1);
     SIGNQ.push([fr.P(0.14, y0 + 0.02, 0.065), fr.P(W2 - 0.14, y0 + 0.02, 0.065), fr.P(W2 - 0.14, y1 - 0.02, 0.065), fr.P(0.14, y1 - 0.02, 0.065)]);
-    const back = fr.P(W2 / 2, 0, 0); kit.collideBox(back[0], back[2], W2, 0.25, -ry, y1);
+    const back = fr.P(W2 / 2, 0, 0); kit.collideBox(back[0], back[2], W2, 0.25, -ry, y1); kit.signLight(back[0], back[2], Math.sin(ry), Math.cos(ry));
     curC = null;
   }
 

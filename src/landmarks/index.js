@@ -11,7 +11,7 @@
 // Modules are built nearest the player first, some after the title is up (see createLandmarks); whatever needs a
 // module's result listens with landmarks.onBuilt(batch => ...): told once a batch is finished (streaming.js) and shown.
 // Budget per landmark: <= ~20k triangles, <= 3 draw calls (merge parts with kit.merge, share kit.material()).
-import { makeKit, lmTrees } from './kit.js';
+import { makeKit, lmTrees, lmLamps } from './kit.js';
 import { importRetry, moduleUrl } from '../net.js';
 import { nextFrame } from '../frame.js';
 import { AREAS, CELL as AREA_CELL, META, TREES } from './areas.js';
@@ -512,6 +512,7 @@ export function createLandmarks(ctx) {
     const nT0 = ctx.world ? lmTrees(ctx.world).length : 0, nP0 = ctx.collision ? ctx.collision.polys.length : 0;
     try {
       if (ctx.collision) ctx.collision.tag = m.meta.name;
+      kit.hung.length = 0;
       let res = m.build(kit);
       if (res && typeof res.next === 'function') {   // export function* build(kit): yield where it may pause
         let r = res.next();
@@ -522,6 +523,8 @@ export function createLandmarks(ctx) {
       res.object.visible = false;   // (shown once finished: main.js onBatch)
       ctx.scene.add(res.object);
       res.object.updateMatrixWorld(true);
+      // the lamps it hung (kit.lamp), out of its own frame into the campus's, for lamps.js to light after dark
+      if (ctx.world) for (const l of kit.hung) { const p = new ctx.THREE.Vector3(l[0], l[1], l[2]).applyMatrix4(res.object.matrixWorld); lmLamps(ctx.world).push([p.x, p.y, p.z, l[3], l[4]]); }
       // A building's window glass stops the sun like the wall it sits in: there are rooms behind it. Where a module leaves
       // it out of the shadows, the sun shone in on one side and out on the other, and the building's shadow was full of
       // bright window shapes. (Not the glass one sees through, nor what stands in the street.)

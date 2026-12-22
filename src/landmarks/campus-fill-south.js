@@ -148,8 +148,8 @@ export function* build(kit) {
       for (let i = -Math.floor(half / sq); i < Math.floor(half / sq); i++) if ((i + r) % 2 === 0) H.fq(TR, c, F, m + i * sq, m + (i + 1) * sq, y, y + sq, -0.03);
     }
   }
-  // a globe lamp on a black post (Bromley's entry walk), no light of its own
-  function globeLamp(x, z) { H.cyl(MT, '#1e2023', 0.07, 0.09, 3.6, x, 0, z, 6); H.cyl(MT, '#f3f1ea', 0.24, 0.24, 0.42, x, 3.6, z, 8); kit.collideCircle(x, z, 0.15, 3.8); }
+  // a globe lamp on a black post (Bromley's entry walk)
+  function globeLamp(x, z) { H.cyl(MT, '#1e2023', 0.07, 0.09, 3.6, x, 0, z, 6); H.cyl(MT, '#f3f1ea', 0.24, 0.24, 0.42, x, 3.6, z, 8); kit.lamp(x, 3.81, z, 0.46, 42); kit.collideCircle(x, z, 0.15, 3.8); }
   // a flagpole with a stars-and-stripes flag (red and white stripes, a navy canton), flying toward +x of dir
   function flagpole(x, z, h, dx = 1, dz = 0) {
     H.cyl(MT, '#d9dbdc', 0.06, 0.09, h, x, 0, z, 6); H.cyl(MT, '#d6b25a', 0.12, 0.12, 0.2, x, h, z, 6);
@@ -284,7 +284,7 @@ export function* build(kit) {
           const u = (h.u0 + h.u1) / 2;
           H.fq(MT, '#3a3f43', F, h.u0, h.u1, 0, 2.6, 1.39); H.fq(GL, C.glassT, F, h.u0 + 0.1, h.u1 - 0.1, 2.65, 2.95, 1.38);
           H.fq(MT, '#2b2f32', F, u - 0.02, u + 0.02, 0, 2.6, 1.38);
-          for (const s of [-1, 1]) H.fbx(MT, '#d9dad6', F, u + s * 1.45 - 0.08, u + s * 1.45 + 0.08, 1.9, 2.3, -0.12, 0);   // wall lamps
+          for (const s of [-1, 1]) H.fbx(MT, '#d9dad6', F, u + s * 1.45 - 0.08, u + s * 1.45 + 0.08, 1.9, 2.3, -0.12, 0), kit.lamp(...F.P(u + s * 1.45, 2.1, -0.14), 0.24, 9);   // wall lamps
         }
       }
     }

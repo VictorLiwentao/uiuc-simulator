@@ -373,7 +373,7 @@ export function build(kit) {
       add('stone', kit.box(1.0, 1.3, 1.0, x, 0, z), GRANITE);
       add('stone', kit.box(1.1, 0.12, 1.1, x, 1.3, z));
       add('metal', kit.box(0.42, 0.85, 0.42, x, 1.42, z), FRAME);
-      add('stone', kit.box(0.34, 0.6, 0.44, x, 1.55, z));
+      kit.lamp(x, 1.85, z, 0.4, 16); add('stone', kit.box(0.34, 0.6, 0.44, x, 1.55, z));
       add('metal', kit.cyl(0.05, 0.3, 0.28, x, 2.27, z, 8), FRAME);
       kit.collideCircle(...W(x, z), 0.7, 2.6);
     }

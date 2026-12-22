@@ -69,6 +69,8 @@ if (!triangulate0.splitsTJ) {
 // world._lmTrees (to keep paths and furniture clear of them); landmarks/index.js notes which do, so they are built
 // after the earlier modules they overlap.
 export const lmTrees = (w) => w.__lmt || (w.__lmt = []);
+// the lamps landmarks hang on their walls, porches and piers (kit.lamp): lamps.js lights them after dark
+export const lmLamps = (w) => w.__lml || (w.__lml = []);
 
 // A piece merged into a mesh (kit.merge) is used up: its vertices go at once. A module's update() keeps everything its
 // build made alive (a closure holds the build's whole scope), so pieces still in a module's lists stayed in memory for
@@ -189,6 +191,18 @@ export function makeKit(ctx) {
     // a leafy garden shrub (real leaf cards, same lighting and wind as the trees): h tall, w across, tint an optional
     // [r, g, b] multiplier (e.g. [0.8, 0.9, 0.85] for a dark yew, [1.1, 1.08, 0.85] for a golden one). Not solid.
     shrub: (x, y, z, h, w = h * 1.2, tint = null) => { lmTrees(world).push({ x, y, z, h, kind: 'shrub', sx: w / h, tint }); },
+    // the glass of a lamp the module has modelled (a lantern by a door, a globe on a pier), its middle at (x, y, z) and
+    // about d metres across: after dark it glows and lights what is round it (lamps.js; no draw calls, nothing by day).
+    // I: candela, 0 for a glow alone (a pair of lanterns: light from one of them is enough); d 0: light alone, no glow.
+    // (In the module's own frame, like its geometry: buildOne in index.js turns them with the group it hands back.)
+    hung: [],
+    lamp: (x, y, z, d = 0.35, I = 26) => { kit.hung.push([x, y, z, d, I]); },
+    // the light over a door the module draws: (x, z) in the wall and (nx, nz) the way it faces, in campus coordinates.
+    // (lamps.js hangs one over every door the player can use as well, and leaves it out beside another lamp.)
+    entrance: (x, z, nx, nz) => { lmLamps(world).push([x + nx * 1.4, 3, z + nz * 1.4, 0, 23, 1]); },
+    // the ground light that picks a free-standing sign out of the dark: (x, z) the middle of its face and (nx, nz) the way
+    // it faces, both in campus coordinates (what kit.collideBox takes)
+    signLight: (x, z, nx, nz) => { lmLamps(world).push([x + nx * 1.4, 1.6, z + nz * 1.4, 0, 5]); },
     collideBox: (cx, cz, w, d, ang, h) => collision.addBox(cx, cz, w, d, ang, h),
     collidePoly: (r, h) => collision.addPoly(r, h),
     // drop the map footprint's own collision for an OSM id (when its outline is a roof/canopy that people walk under);

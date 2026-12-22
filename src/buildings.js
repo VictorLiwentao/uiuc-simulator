@@ -730,6 +730,7 @@ export function buildBuildings(world, scene, hiddenIds = new Set(), standIn = nu
     const stand = hiddenIds.has(id) ? (standIn && standIn.get(id)) : null;
     if (hiddenIds.has(id) && !stand) continue;
     const A = arch[archIdx];
+    if (A.name === 'commercial' && !stand) rec.shops = true;   // its ground floor is shop windows all round
     const k = hash(id);
     const rnd = rng(hash(id + 'd'));
     const isHouse = A.name === 'house';
@@ -767,6 +768,7 @@ export function buildBuildings(world, scene, hiddenIds = new Set(), standIn = nu
         const dk = dk0 === 4 && door.L >= 6.2 ? 5 : dk0;
         doorEdge = door.i; doorAttr = [Math.round(door.u * 10) + 1, dk];
         rec.door = [+door.x.toFixed(2), +door.z.toFixed(2), +door.nx.toFixed(3), +door.nz.toFixed(3)];
+        rec.lantern = dk === 3 ? 0 : dk === 2 || (seed * 17.3) % 1 >= 0.25 ? dk : 0;   // the lamp the shader draws by it is lit after dark (0: none, or dark): lamps.js
         const yb = Math.min(base, 0.6);
         const wopt = { RI, walks };
         if (dk === 1 || dk === 3) leadWalk(D, door, door.u, dk === 1 ? 0.6 : 0.05, dk === 1 ? 1.1 : 1.8, wopt);
@@ -1045,7 +1047,7 @@ void facadeCore(float fw, float fwY, float fwr, out vec3 alb, out float rough, o
       float side = fract(seed * 5.7) < 0.5 ? -1.0 : 1.0;
       vec2 L1 = dk < 1.5 ? vec2(side * (dw * 0.5 + sw + 0.24), 1.85) : dk < 2.5 ? vec2(dw * 0.5 + sw + 0.35, 2.3) : vec2(0.0, dh + 0.35);
       vec2 q = vec2(dk > 1.5 && dk < 2.5 ? abs(dx) : dx, dy) - L1;
-      float on = step(0.25, fract(seed * 17.3)) * smoothstep(0.35, 0.8, uNight);
+      float on = (dk > 1.5 && dk < 2.5 ? 1.0 : step(0.25, fract(seed * 17.3))) * smoothstep(0.35, 0.8, uNight);   // (some homes are dark, no hall's entrance is)
       gGlow = on * 1.8 * exp(-dot(q, q) / 1.4);
       if (abs(q.x) < 0.09 && abs(q.y) < 0.15) {
         fBump = vec3(0.0); rough = 0.5; alb = vec3(0.03);
@@ -1236,8 +1238,11 @@ void facadeCore(float fw, float fwY, float fwr, out vec3 alb, out float rough, o
   vec3 shopLamp = warmShop ? vec3(1.0, 0.7, 0.4) * (scat > 2.5 && scat < 3.5 ? 0.8 : 1.1) : vec3(1.0, 0.95, 0.88) * 1.25;
   vec3 lamp = (rk ? mix(vec3(1.0, 0.58, 0.28), vec3(1.0, 0.76, 0.5), h3.y) : sk ? shopLamp : mix(vec3(0.82, 0.9, 1.0), vec3(1.0, 0.9, 0.76), h3.y))
             * mix(sk ? 0.4 : 0.14, 1.6, uNight) * (0.8 + 0.4 * h3.z);
-  // seen from afar: the room's average, varied per window (some brighter, some darker, curtains tinting it)
-  vec3 inside = (rk ? mix(vec3(0.42), vec3(0.6, 0.5, 0.36), h3.x) : vec3(0.38)) * dayL * (0.3 + 0.7 * h3.z) + lamp * lit * (sk ? 0.32 : 0.45);
+  // seen from afar (and on phones): the room's average, varied per window (some brighter, some darker, curtains tinting
+  // it); after dark lighter toward its ceiling, a shop's with its counters and shelves standing against the light
+  float up = sat((g.y - op.z) / max(op.w - op.z, 0.1)), dusk = 0.55 + 0.6 * up;
+  if (sk && fw < 0.2) dusk *= 1.0 - 0.4 * step(up, 0.18 + 0.25 * hash12(vec2(floor(g.x / 0.8), rid)));
+  vec3 inside = (rk ? mix(vec3(0.42), vec3(0.6, 0.5, 0.36), h3.x) : vec3(0.38)) * dayL * (0.3 + 0.7 * h3.z) + lamp * lit * (sk ? 0.32 : 0.45) * mix(1.0, dusk, uNight);
 #if FQ >= 1
   if (nearK > 0.01) {
     vec3 ins; bool cover = false;

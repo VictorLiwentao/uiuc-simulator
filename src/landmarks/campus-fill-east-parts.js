@@ -185,7 +185,7 @@ export function makeParts(F, kit) {
     lines.forEach((t, i) => F.letters(C.white, g, t, W / 2, h - 0.3 - i * 0.28, cap, pitch, -0.015, 0.13));
     const back = F.frame(...(() => { const p = g.P(W, 0, 0.3); return [p[0], p[2]]; })(), -fr.n[0], -fr.n[2]);
     lines.forEach((t, i) => F.letters(C.white, back, t, W / 2, h - 0.3 - i * 0.28, cap, pitch, -0.015, 0.13));
-    const c = g.P(W / 2, 0, 0.15); G.col(c[0], c[2], fr.d[0], fr.d[2], W + 0.2, 0.45, h);
+    const c = g.P(W / 2, 0, 0.15); G.col(c[0], c[2], fr.d[0], fr.d[2], W + 0.2, 0.45, h); kit.signLight(...F.W(c[0], c[2]), ...G.wn(fr.n));
     return true;
   };
   // collision box at local (x, z), its w side along local direction (ux, uz)
@@ -275,7 +275,7 @@ export function makeParts(F, kit) {
   G.spans = spans;
   // door dressing styles on frame fr at u: the opening is (u ± w/2, yb .. yb + h)
   G.doorDress = (fr, u, w, h, yb, style, o = {}) => {
-    const y1 = yb + h;
+    const y1 = yb + h; F.entrance(fr, u);
     // door leaves: glazed pair with a transom in a dark frame
     F.fq(o.leaf || C.dark, fr, u - w / 2, u + w / 2, yb, y1, 0.3);
     F.fq(GL, fr, u - w / 2 + 0.12, u - 0.06, yb + 0.12, y1 - 0.62, 0.28); F.fq(GL, fr, u + 0.06, u + w / 2 - 0.12, yb + 0.12, y1 - 0.62, 0.28);
@@ -533,7 +533,7 @@ export function makeParts(F, kit) {
       G.text(C.white, f, 'UNIVERSITY OF ILLINOIS', W / 2, y0 + H - 0.3, 0.09, 0.095, dep, 0.15);
       lines.forEach((t, i) => G.text(C.white, f, t, W / 2, y0 + H - 0.56 - i * cap * 1.6, cap, pitch, dep, 0.14));
     }
-    const c = g.P(W / 2, 0, 0.09); G.col(c[0], c[2], fr.d[0], fr.d[2], W + 0.3, 0.3, y0 + H);
+    const c = g.P(W / 2, 0, 0.09); G.col(c[0], c[2], fr.d[0], fr.d[2], W + 0.3, 0.3, y0 + H); kit.signLight(...F.W(c[0], c[2]), ...G.wn(fr.n));
     return true;
   };
 

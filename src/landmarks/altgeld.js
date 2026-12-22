@@ -254,7 +254,7 @@ export function* build(kit) {
     // the hanging lantern (the class of 1905's) on its chain under the arch
     G.stone.push(kit.box(0.03, 0.75, 0.03, cx, 5.0, -245.2 + 0.1));
     G.stone.push(kit.box(0.36, 0.06, 0.36, cx, 4.98, -245.2 + 0.1), kit.box(0.3, 0.05, 0.3, cx, 4.45, -245.2 + 0.1));
-    G.glass.push(kit.box(0.26, 0.48, 0.26, cx, 4.5, -245.2 + 0.1));
+    G.glass.push(kit.box(0.26, 0.48, 0.26, cx, 4.5, -245.2 + 0.1)); kit.lamp(cx, 4.74, -245.1, 0.32, 40);
     G.stone.push(new THREE.CylinderGeometry(0.0, 0.24, 0.2, 4).rotateY(Math.PI / 4).translate(cx, 5.14, -245.2 + 0.1));
   }
   yield;

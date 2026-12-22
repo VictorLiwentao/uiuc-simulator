@@ -409,7 +409,7 @@ export function build(kit) {
     ] });
     for (const y of [6.3, 7.1]) fq(Bk, R.groove, fr, 0.1, 19.6, y - 0.04, y + 0.04, -0.025);
     // wall lamp over the doors
-    fbx(Mt, K.dark, fr, 12.7, 13.1, 2.7, 2.95, -0.25, 0); }
+    fbx(Mt, K.dark, fr, 12.7, 13.1, 2.7, 2.95, -0.25, 0); kit.lamp(...fr.P(12.9, 2.74, -0.2), 0.26, 16); }
   // walls of the taller blocks where they rise above the lower roofs
   plainFace(frame(-115.2, -743.7, 0, 1), 20.9, { base: LSLAB, pt: APT, slab: ASLAB, grey: AGREY, e1: 0.32,
     holes: [{ u0: 6.0, u1: 15.0, y0: 12.6, y1: 15.2, D: 0.3, kind: 'band' }] });

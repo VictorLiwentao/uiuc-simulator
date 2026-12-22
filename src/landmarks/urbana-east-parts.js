@@ -479,7 +479,7 @@ export function makeParts(F, kit) {
       }
       if (u != null) door = { e: front, u: Math.max(1.6, Math.min(front.L - 1.6, u)), w: d.w ?? 1.9, style: d.style || 'canopy', name: d.name, sign: d.sign, open: isOpen(front) };
     }
-    ctx.door = door;
+    ctx.door = door; if (door) F.entrance(door.e.fr, door.u);
     const wallOf = (e, y) => (s.upper && y >= s.upper.y ? (s.upper.pOf ? s.upper.pOf(e) : s.upper.p) : (s.wallOf ? s.wallOf(e) : s.wall || C.brick));
     const allEdges = edges.concat(holes.flatMap(h => G.edges(h.slice().reverse()).map(e => ({ ...e, court: true }))));
     for (const e of allEdges) {

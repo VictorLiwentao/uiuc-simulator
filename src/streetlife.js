@@ -1068,10 +1068,11 @@ export class StreetLife {
     G.quad(P(g0, 0), P(g1, 0), P(g1, H), P(g0, H), [nrm[0], 0, nrm[1]], fc, 0, 0, [0, 0, gw, 0, gw, H, 0, H]);
     const seed = h2(i, 17) * 0.98;
     for (let k = 0; k < 4; k++) { G.extra[0][1].push(gw, H, doorU, cat + seed); G.extra[1][1].push(t[0], 0, t[1]); G.extra[2][1].push(fc.r, fc.g, fc.b); }
-    // night light pool on the pavement in front of the window
+    // night light pool on the pavement right in front of the window (the shop's light in the lamp map reaches further
+    // out and up: lamps.js)
     {
       const closed = (cat === 4 || cat === 6) && (seed * 13.7) % 1 > 0.55;
-      const k = closed ? 0.06 : cat <= 3 ? 0.55 : 0.45;
+      const k = closed ? 0.04 : cat <= 3 ? 0.28 : 0.24;
       const gc = cat === 5 ? new THREE.Color(0.75, 0.85, 1.0).multiplyScalar(k) : new THREE.Color(1.0, 0.68, 0.38).multiplyScalar(k);
       const depth = clamp(front, 1.5, 4.5);
       const Q = (u, w) => [o[0] + t[0] * u + nrm[0] * w, 0.085, o[1] + t[1] * u + nrm[1] * w];

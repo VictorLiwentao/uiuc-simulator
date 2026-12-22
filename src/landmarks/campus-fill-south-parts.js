@@ -416,7 +416,7 @@ export function makeParts(kit, H) {
     H.fbx(MT, o.col || '#13294b', F, u - w / 2, u + w / 2, y0, y0 + h, dep - 0.06, dep + 0.06);
     H.fbx(MT, o.band || '#e84a27', F, u - w / 2, u + w / 2, y0 + h - 0.12, y0 + h, dep - 0.07, dep + 0.07);
     lines.forEach((t, i) => text(MT, '#f2f2ee', F, t, u, y0 + h - 0.32 - (i + 1) * ch * 1.55 + ch * 0.5, ch, dep - 0.06, 0.02));
-    const p = F.P(u, 0, dep); kit.collideBox(p[0], p[2], Math.abs(F.d[0]) > 0.5 ? w : 0.3, Math.abs(F.d[0]) > 0.5 ? 0.3 : w, 0, y0 + h);
+    const p = F.P(u, 0, dep); kit.collideBox(p[0], p[2], Math.abs(F.d[0]) > 0.5 ? w : 0.3, Math.abs(F.d[0]) > 0.5 ? 0.3 : w, 0, y0 + h); kit.signLight(p[0], p[2], F.n[0], F.n[2]);
   }
 
   // ---------------------------------------------------------------- finishing: the greenhouse glass mesh

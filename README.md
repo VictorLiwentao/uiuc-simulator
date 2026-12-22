@@ -33,8 +33,9 @@ After dark: your light comes on at dusk (a clip-on lamp on foot, a headlight on 
 Light button turns it off and on), a soft light keeps you visible, and about 9,000 lamp posts light the town: acorn
 lamps along the Quad and campus paths, cobra-head street lights along the streets, plus the lamps mapped in
 OpenStreetMap. They are placed from the road and path network at load (`src/lamps.js`) and light the ground, walls and
-people around them through a light map, on every quality setting. Settings › After dark › Night visibility: Natural
-(darkest, moodiest), Balanced or Bright; "Your light" can wait for L instead of coming on by itself.
+people around them through a light map, on every quality setting. So do the entrances (a light over every door, the
+lanterns and globes that landmark modules hang with `kit.lamp`) and shop windows. Settings › After dark › Night
+visibility: Natural (darkest, moodiest), Balanced or Bright; "Your light" can wait for L instead of coming on by itself.
 
 Player counts ("N playing now", all-time totals) come from a small Cloudflare Worker in `workers/stats/`
 (stats page: https://stats.illinoissimulator.com). It stores only a random per-browser ID and counters.

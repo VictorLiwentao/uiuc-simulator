@@ -107,7 +107,7 @@ export function build(kit) {
       const cx = (i % 2) * CW, cy = (i >> 1) * CH, u0 = (cx + 0.5) / 512, u1 = (cx + CW - 0.5) / 512, vT = 1 - (cy + 0.5) / 512, vB = 1 - (cy + CH - 0.5) / 512;
       quad(W(-hw, Y0, 0.037), W(hw, Y0, 0.037), W(hw, y1, 0.037), W(-hw, y1, 0.037), WH, [[u0, vB], [u1, vB], [u1, vT], [u0, vT]]);
       quad(W(hw, Y0, -0.037), W(-hw, Y0, -0.037), W(-hw, y1, -0.037), W(hw, y1, -0.037), WH, [[u0, vB], [u1, vB], [u1, vT], [u0, vT]]);
-      kit.collideBox(x, z, PW + 0.35, 0.3, -yaw, y1);
+      kit.collideBox(x, z, PW + 0.35, 0.3, -yaw, y1); kit.signLight(x, z, sn, c);
     });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));

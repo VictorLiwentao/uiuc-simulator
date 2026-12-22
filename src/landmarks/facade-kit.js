@@ -27,6 +27,8 @@ export function makeFacadeKit(kit) {
     return F;
   };
   F.W = (x, z) => [S.ox + x * S.c + z * S.s, S.oz - x * S.s + z * S.c];
+  // the light over a door drawn on wall frame fr at u (kit.entrance)
+  F.entrance = (fr, u) => { const p = fr.P(u, 0, 0), n = fr.n; kit.entrance(...F.W(p[0], p[2]), n[0] * S.c + n[2] * S.s, n[2] * S.c - n[0] * S.s); };
   F.L = (x, z) => { const dx = x - S.ox, dz = z - S.oz; return [dx * S.c - dz * S.s, dx * S.s + dz * S.c]; };
   F.ringL = (r) => r.map(([x, z]) => F.L(x, z));
   // OSM outline in the local frame (walls want it clockwise in screen terms; see ringWalls)

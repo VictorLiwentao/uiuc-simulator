@@ -215,7 +215,7 @@ export function build(kit) {
     M.push(kit.cyl(0.08, 0.11, 4.7, x, PL, z, 8, true));
     M.push(kit.box(1.0, 0.06, 0.06, x, PL + 4.25, z)); M.push(kit.box(0.06, 0.06, 1.0, x, PL + 4.25, z));
     for (const [dx, dz, dy] of [[0, 0, 4.95], [0.5, 0, 4.5], [-0.5, 0, 4.5], [0, 0.5, 4.5], [0, -0.5, 4.5]])
-      C.push(new THREE.SphereGeometry(0.24, 8, 6).translate(x + dx, PL + dy, z + dz));
+      C.push(new THREE.SphereGeometry(0.24, 8, 6).translate(x + dx, PL + dy, z + dz)), kit.lamp(x + dx, PL + dy, z + dz, 0.46, dx || dz ? 0 : 90);
   }
   for (const x of [318.5, 321.5]) { C.push(kit.cyl(0.05, 0.09, 13.5, x, PL, -48.2, 8, true)); C.push(kit.cyl(0.11, 0.11, 0.18, x, PL + 13.5, -48.2, 8)); }
 

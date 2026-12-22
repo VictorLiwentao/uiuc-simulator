@@ -295,7 +295,7 @@ export function* makeParts(F, kit) {
     lines.forEach((t, i) => F.letters(C.white, g, t, W / 2, h - 0.3 - i * 0.28, cap, pitch, -0.015, 0.13));
     const p1 = g.P(W, 0, 0.3), back = F.frame(p1[0], p1[2], -fr.n[0], -fr.n[2]);
     lines.forEach((t, i) => F.letters(C.white, back, t, W / 2, h - 0.3 - i * 0.28, cap, pitch, -0.015, 0.13));
-    const c = g.P(W / 2, 0, 0.15); G.col(c[0], c[2], fr.d[0], fr.d[2], W + 0.2, 0.45, h);
+    const c = g.P(W / 2, 0, 0.15); G.col(c[0], c[2], fr.d[0], fr.d[2], W + 0.2, 0.45, h); kit.signLight(...F.W(c[0], c[2]), ...G.wn(fr));
     return true;
   };
 
@@ -359,7 +359,7 @@ export function* makeParts(F, kit) {
       }
       if (u != null) door = { e: front, u: Math.max(1.6, Math.min(front.L - 1.6, u)), w: d.w ?? 1.9, style: d.style || 'canopy', name: d.name, sign: d.sign };
     }
-    ctx.door = door;
+    ctx.door = door; if (door) F.entrance(door.e.fr, door.u);
     const wallOf = (e, y) => (s.upper && y >= s.upper.y ? (s.upper.pOf ? s.upper.pOf(e) : s.upper.p) : (s.wallOf ? s.wallOf(e) : s.wall || C.brick));
     const allEdges = edges.concat(holes.flatMap(h => G.edges(h.slice().reverse()).map(e => ({ ...e, court: true }))));
     for (const e of allEdges) {

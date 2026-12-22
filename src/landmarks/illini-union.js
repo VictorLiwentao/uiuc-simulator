@@ -450,7 +450,7 @@ export function build(kit) {
     for (const c of PAVC) {   // a lantern hanging in each bay
       addT(kit.box(0.03, 1.0, 0.03, c, 4.15, -46.6), BLACK);
       addT(kit.cyl(0.2, 0.15, 0.5, c, 3.65, -46.6, 6), BLACK);
-      G.geos.push(kit.cyl(0.16, 0.12, 0.36, c, 3.72, -46.6, 6, true));
+      G.geos.push(kit.cyl(0.16, 0.12, 0.36, c, 3.72, -46.6, 6, true)); kit.lamp(c, 3.9, -46.6, 0.32, 22);
       addT(kit.cyl(0.02, 0.24, 0.18, c, 4.15, -46.6, 6), BLACK);
     }
   }
@@ -485,7 +485,7 @@ export function build(kit) {
       });
       for (let k = 0; k < n; k++) if (doorsAt.includes(k)) {   // a lantern beside each pair of doors
         const s = cs[k] + 1.2;
-        addT(new THREE.BoxGeometry(0.16, 0.42, 0.16).translate(...(F.axis === 'u' ? [F.at + F.out * 0.18, 2.75, s] : [s, 2.75, F.at + F.out * 0.18])), BLACK);
+        addT(new THREE.BoxGeometry(0.16, 0.42, 0.16).translate(...(F.axis === 'u' ? [F.at + F.out * 0.18, 2.75, s] : [s, 2.75, F.at + F.out * 0.18])), BLACK); kit.lamp(...(F.axis === 'u' ? [F.at + F.out * 0.24, 2.76, s] : [s, 2.76, F.at + F.out * 0.24]), 0.2, 12);
       }
     };
     const AW = FR('u', -25.9, -1, -13.4, 16.5), AE = FR('u', 26.5, 1, -14.2, 20.8);
@@ -583,7 +583,7 @@ export function build(kit) {
   // wall lanterns between the bows and the doors, and at the ends
   for (const s of [UC - 10.7, UC + 10.7, UC - 22.3, UC + 22.3]) {
     addT(kit.box(0.08, 0.08, 0.32, s, 3.1, 46.56), BLACK);
-    addT(kit.cyl(0.15, 0.11, 0.42, s, 2.75, 46.75, 6), BLACK);
+    addT(kit.cyl(0.15, 0.11, 0.42, s, 2.75, 46.75, 6), BLACK); kit.lamp(s, 2.96, 46.77, 0.28, 16);
     addT(kit.cyl(0.02, 0.19, 0.16, s, 3.17, 46.75, 6), BLACK);
   }
 

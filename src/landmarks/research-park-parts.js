@@ -427,7 +427,7 @@ export function* makeRP(kit, tag, opts = {}) {
     H.sq(M, c, F, u0, 0, gTop, 0, Dg, 1); H.sq(M, c, F, u1, 0, gTop, 0, Dg, -1); H.hq(M, c, F, u0, u1, gTop, 0, Dg, -1);
     if (yTop > gTop + 0.01) H.fq(M, c, F, u0, u1, gTop, yTop, 0);
     const ang = Math.atan2(F.n[0], F.n[2]);
-    const [px, , pz] = F.P(uc, 0, -1.8);
+    const [px, , pz] = F.P(uc, 0, -1.8); kit.entrance(px + F.n[0] * -1.8, pz + F.n[2] * -1.8, F.n[0], F.n[2]);
     if (z.kind === 'shop') {
       stats.storefronts++;
       // fascia sign band with the name, a slim awning on some

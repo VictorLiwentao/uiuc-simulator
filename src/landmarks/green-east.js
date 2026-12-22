@@ -776,7 +776,7 @@ export function build(kit) {
       // lantern on a bracket and the hanging yellow Etc sign
       const lp = fr.P(ue - 1.35, 3.6, -0.5);
       beam(Mt, '#1f2021', fr.P(ue - 1.35, 3.9, 0), fr.P(ue - 1.35, 3.9, -0.6), 0.04, 0.04);
-      bx(Mt, '#1f2021', lp[0] - 0.13, lp[0] + 0.13, lp[1] - 0.35, lp[1] + 0.05, lp[2] - 0.13, lp[2] + 0.13);
+      bx(Mt, '#1f2021', lp[0] - 0.13, lp[0] + 0.13, lp[1] - 0.35, lp[1] + 0.05, lp[2] - 0.13, lp[2] + 0.13); kit.lamp(lp[0], lp[1] - 0.15, lp[2], 0.26, 16);
       fw(Mt, '#e3c24a', fr, ue - 0.75, ue + 0.35, 2.55, 3.2, -0.14, -0.18, 'ftblr');
       fw(Mt, '#2a2622', fr, ue - 0.57, ue + 0.17, 2.7, 3.02, -0.185, -0.19, 'f');
       // the oriel: three canted faces, two storeys, a crenellated parapet, a lead flat

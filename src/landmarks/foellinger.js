@@ -269,7 +269,7 @@ export function build(kit) {
     M.push(kit.cyl(0.07, 0.1, 3.0, lx, 2.1, lz, 8, true));
     M.push(kit.box(1.0, 0.06, 0.06, lx, 4.65, lz)); M.push(kit.box(0.06, 0.06, 1.0, lx, 4.65, lz));
     for (const [dx, dz, dy] of [[0, 0, 5.25], [0.5, 0, 4.85], [-0.5, 0, 4.85], [0, 0.5, 4.85], [0, -0.5, 4.85]])
-      S.push(new THREE.IcosahedronGeometry(0.19, 1).translate(lx + dx, dy, lz + dz));
+      S.push(new THREE.IcosahedronGeometry(0.19, 1).translate(lx + dx, dy, lz + dz)), kit.lamp(lx + dx, dy, lz + dz, 0.38, dx || dz ? 0 : 90);
   }
   // handrails down the steps: rising with the flight towards the doors, on posts set on the treads every 1.2 m
   for (const u of [-4.6, 4.6]) {

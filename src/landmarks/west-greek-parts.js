@@ -575,7 +575,8 @@ export function makeParts(kit, H) {
       }
       // classic door: a panelled pair under a fanlight, white pilasters and a pediment, steps
       for (const d of doors) {
-        const h = { u0: d - 1.6, u1: d + 1.6 }, dc = o.doorC || C.green;
+        const h = { u0: d - 1.6, u1: d + 1.6 }, dc = o.doorC || C.green, at = F.P(d, 0, 0);
+        kit.entrance(at[0], at[2], F.n[0], F.n[2]);
         H.fq(MT, dc, F, h.u0, h.u1, 0, 2.4, 0.35); H.fq(GL, C.glass, F, h.u0 + 0.1, h.u1 - 0.1, 2.5, 2.95, 0.34);
         H.sash(MT, frm, F, { u0: h.u0, u1: h.u1, y0: 2.4, y1: 3.0 }, 0.33, 0.07, [d - 0.8, d, d + 0.8], [], 0.04);
         H.fq(MT, '#1e2a22', F, d - 0.03, d + 0.03, 0, 2.4, 0.34);

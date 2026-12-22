@@ -117,7 +117,7 @@ export function build(kit) {
     }
     // steps down to the drive, hanging lanterns, shrubs along the deck
     for (let k = 0; k < 3; k++) H.fbx(TR, C.conc, F, stepU - 1.8, stepU + 1.8, 0, 0.45 - k * 0.15, -0.35 * (k + 1), -0.35 * k + 0.01);
-    for (const u of [L * 0.25, L * 0.75]) { H.fbx(MT, '#2a2a28', F, u - 0.12, u + 0.12, VY - 0.85, VY - 0.45, 1.6, 1.84); H.fq(GL, '#3a3420', F, u - 0.1, u + 0.1, VY - 0.8, VY - 0.5, 1.59); }
+    for (const u of [L * 0.25, L * 0.75]) { H.fbx(MT, '#2a2a28', F, u - 0.12, u + 0.12, VY - 0.85, VY - 0.45, 1.6, 1.84); H.fq(GL, '#3a3420', F, u - 0.1, u + 0.1, VY - 0.8, VY - 0.5, 1.59); kit.lamp(...F.P(u, VY - 0.65, 1.56), 0.26, 20); }
     for (let u = 1.2; u < L - 1; u += 1.6) if (Math.abs(u - stepU) > 2.6) kit.shrub(VX1 + 0.9, 0, VZ1 - u, 0.9, 1.3, [0.85, 0.95, 0.8]);
   }
 

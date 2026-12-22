@@ -669,7 +669,7 @@ export function build(kit) {
     for (const lx of [-W / 2 - 0.1, W / 2 + 0.1]) { const q = Lp(lx, 0, 0); add(RF, kit.box(0.1, Y0 + H + 0.12, 0.1, q[0], 0, q[2], ry), K.bronze); }
     TX.pos.push(...Lp(-W / 2, Y0, 0.052), ...Lp(W / 2, Y0, 0.052), ...Lp(W / 2, Y0 + H, 0.052), ...Lp(-W / 2, Y0, 0.052), ...Lp(W / 2, Y0 + H, 0.052), ...Lp(-W / 2, Y0 + H, 0.052));
     TX.uv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1);
-    kit.collideBox(sx, sz, W + 0.4, 0.3, ry, 2.4);
+    kit.collideBox(sx, sz, W + 0.4, 0.3, ry, 2.4); kit.signLight(sx, sz, sn, c);
   }
 
   // collision for the crescent range

@@ -529,7 +529,7 @@ export function build(kit) {
     tree(46.5, -15.5, 10, 'maple'); tree(5, -22, 11, 'maple'); tree(-24, -18, 12, 'oak'); tree(-4, -14, 7, 'orn'); tree(66, -7, 9, 'conifer');
     for (const [x, z] of [[1, -13.5], [33, -16], [-30, -19]]) {
       Mt.col = M.black; cyl(Mt, 0.09, 0.13, 3.6, x, 0, z, 8); cyl(Mt, 0.17, 0.17, 0.25, x, 3.6, z, 8);
-      Cn.col = C.white; add(Cn, new THREE.SphereGeometry(0.28, 10, 7).scale(1, 1.25, 1).translate(x, 4.1, z));
+      Cn.col = C.white; add(Cn, new THREE.SphereGeometry(0.28, 10, 7).scale(1, 1.25, 1).translate(x, 4.1, z)); kit.lamp(x, 4.1, z, 0.56, 50);
       Mt.col = M.black; cyl(Mt, 0.04, 0.12, 0.22, x, 4.42, z, 8);
       colBox(x - 0.15, x + 0.15, z - 0.15, z + 0.15, 3.6);
     }

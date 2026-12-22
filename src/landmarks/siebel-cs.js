@@ -769,7 +769,7 @@ export function build(kit) {
       for (const lx of [-W / 2 - 0.1, W / 2 + 0.1]) { const p = L(lx, 0, 0); geo(Mt, kit.box(0.1, Y0 + H + 0.12, 0.1, p[0], 0, p[2], ry), C.bronze); }
       geo(St, kit.box(W + 0.7, 0.08, 0.6, sx, 0, sz, ry), C.conc);
       tquad(L(-W / 2, Y0, 0.052), L(W / 2, Y0, 0.052), L(W / 2, Y0 + H, 0.052), L(-W / 2, Y0 + H, 0.052), SR);
-      kit.collideBox(sx, sz, W + 0.4, 0.3, ry, 2.4);
+      kit.collideBox(sx, sz, W + 0.4, 0.3, ry, 2.4); kit.lamp(sx + 1.4 * s, 1.6, sz + 1.4 * c, 0, 5);   // (its ground light)
     }
     const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter;

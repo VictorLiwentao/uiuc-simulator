@@ -238,8 +238,16 @@ export function landmarkMaterial(opts = {}) {
         baseC = weatherSurface(baseC, wR, vLW.xz, normalize(vLN).y, uKind > 3.5 && uKind < 4.5 ? 0.5 : 1.0);
         diffuseColor.rgb = baseC;
         vec3 wGlow = vec3(0.0);
-        vec2 occ = vec2(0.0); float lateH = 0.0, lateB = 0.0;
-        if (uKind > 3.5 && uKind < 4.5 && vWin.x > -0.5 && an.y < 0.6) { occ = occupancy(vLW.xz); lateH = uOcc.x * occ.y; lateB = uOcc.y * occ.x; }
+        vec2 occ = vec2(0.0); float lateH = 0.0, lateB = 0.0, lobby = 0.0;
+        if (uKind > 3.5 && uKind < 4.5 && vWin.x > -0.5 && an.y < 0.6) {
+          occ = occupancy(vLW.xz); lateH = uOcc.x * occ.y; lateB = uOcc.y * occ.x;
+          #ifdef USE_FOG
+          if (uLampK > 0.0 && vLW.y < 7.0) {   // behind an entrance (its light hangs lower than any street lamp's: lamps.js) the lobby's lights stay on
+            vec4 lm = textureLod(uLampMap, ((vWin.x > 0.0005 ? vRoom.xz : vLW.xz) - uLampWin.xy) * uLampWin.z + 0.5, 0.0);
+            lobby = uLampK * smoothstep(0.7, 1.3, lm.r) * (1.0 - smoothstep(3.15, 3.6, lm.g / max(lm.r, 1e-3)));
+          }
+          #endif
+        }
         if (uKind > 3.5 && uKind < 4.5 && uNight > 0.02 && vWin.x > -0.5 && an.y < 0.6) {   // windows lit after dark
           float wid = vWin.x, wy = vWin.y;
           if (wid < 0.0005) {          // a big glass wall: lit room by room, one bay and floor at a time
@@ -250,13 +258,14 @@ export function landmarkMaterial(opts = {}) {
           float h1 = hash12(vec2(wid * 91.7, 3.1)), h2 = hash12(vec2(wid * 37.1, 8.2)), h3 = hash12(vec2(wid * 13.7, 1.9)), h4 = hash12(vec2(wid * 7.3, 5.5));
           float t0 = 0.1 + 0.55 * h2;   // lights come on one by one through dusk
           float pOn = mix(mix(0.45, 0.12, lateH), mix(0.88, 0.5, lateB), occ.x);   // the share of rooms in use (see BUSY)
-          float on = step(h1, pOn) * smoothstep(t0, t0 + 0.12, uNight);
+          float on = max(step(h1, pOn), step(0.5, lobby)) * smoothstep(t0, t0 + 0.12, uNight);
           if (on > 0.0) {
             vec3 lc = h3 < 0.55 ? vec3(1.0, 0.64, 0.34) : h3 < 0.85 ? vec3(1.0, 0.78, 0.52) : vec3(0.7, 0.78, 0.9);
             float b = (0.5 + 0.5 * h4) * (0.55 + 0.55 * wy);                 // as bright as the city's windows, more so toward the ceiling
             if (fract(h3 * 5.3) < 0.35 && wy > 0.88 - 0.55 * fract(h4 * 7.7)) { b *= 0.42; lc *= vec3(1.0, 0.86, 0.7); } // a blind drawn part way
             lc = mix(lc, vec3(1.0, 0.9, 0.76), 0.65 * occ.x); b = mix(b, 0.75 + 0.35 * wy, 0.6 * occ.x) * (1.0 + 0.75 * occ.x);   // study rooms and gyms: even, whiter, brighter
             wGlow = lc * b * on * (0.82 + 0.36 * nzs(fuv * 2.3 + wid * 97.0)) * 0.85;
+            wGlow /= 1.0 + 0.4 * max(wGlow.r, max(wGlow.g, wGlow.b));   // bright, not burnt out
           }
         }
         #if FQ >= 1
@@ -290,7 +299,7 @@ export function landmarkMaterial(opts = {}) {
             float dayL = (1.0 - uNight) * 0.17 * (0.45 + 0.55 * sat(uBSun.y * 4.0));
             float litP = shop ? (h3.z < 0.12 ? 0.0 : 0.95) : rk > 0.5 ? mix(0.05, 0.6, uNight) : mix(0.55, 0.35, uNight);
             if (!shop) litP = mix(mix(litP, 0.1, lateH), mix(0.92, 0.6, lateB), occ.x * uNight);
-            float lit = step(1.0 - litP, hash12(vec2(rid * 91.7, 3.3)));
+            float lit = max(step(1.0 - litP, hash12(vec2(rid * 91.7, 3.3))), step(0.5, lobby));
             bool warmShop = sc < 1.5 || sc > 2.5 && sc < 3.5 || sc > 6.5;
             vec3 shopLamp = warmShop ? vec3(1.0, 0.7, 0.4) * (sc > 2.5 && sc < 3.5 ? 0.8 : 1.1) : vec3(1.0, 0.95, 0.88) * 1.25;
             vec3 lamp = (rk > 0.5 && rk < 1.5 ? mix(vec3(1.0, 0.58, 0.28), vec3(1.0, 0.76, 0.5), h3.y) : shop ? shopLamp : mix(vec3(0.82, 0.9, 1.0), vec3(1.0, 0.9, 0.76), h3.y))
