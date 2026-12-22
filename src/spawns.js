@@ -105,6 +105,10 @@ const SPOTS = {
   'Art and Design Building': [-412, 633, 0, 2],                     // the Peabody Drive walk up to its own entrance (its record also holds the Art Museum's door)
   'Round Barns': [240, 1492, 1.9, 2],                               // the farm lane, facing the big barn (its record holds a shop's door)
   'Virginia Theatre': [-1562, -1108, Math.PI, 1.5],                  // the walk across Park Avenue, the whole marquee in view
+  'Green Street': [-400, -314.5, -Math.PI / 2, 1.5],                // the south walk east of Sixth, looking along the shops
+  'Downtown Champaign': [-1382.2, -1102, -0.08, 1.5],               // the east walk of Neil Street, looking north along the shops
+  'Downtown Urbana': [1621, -572.8, -1.55, 1.5],                    // the north walk of Main Street, looking west
+  'Crystal Lake Park': [1253, -1386, 0.65, 2],                      // the west shore, the island and the lake in view
   'University of Illinois Arboretum': [880, 1248, Math.PI, 2],     // on the garden walks, looking south over the beds (the middle of the lawn is under trees)
 };
 const PLACE_BY_NAME = new Map(PLACES.map(p => [p.n, p]));
