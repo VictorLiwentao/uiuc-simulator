@@ -68,9 +68,22 @@ export function makeHall(kit) {
   function wall(M, c, F, u0, u1, y0, y1, dep = 0, holes = []) {
     if (u1 - u0 < 0.01 || y1 - y0 < 0.01) return;
     if (!holes.length) { fq(M, c, F, u0, u1, y0, y1, dep); return; }
-    const sh = new THREE.Shape([new V2(u0, y0), new V2(u1, y0), new V2(u1, y1), new V2(u0, y1)]);
-    for (const h of holes) sh.holes.push(new THREE.Path([new V2(h.u0, Math.max(h.y0, y0 + 0.002)), new V2(h.u1, Math.max(h.y0, y0 + 0.002)), new V2(h.u1, h.y1), new V2(h.u0, h.y1)]));
-    const g = new THREE.ShapeGeometry(sh); g.translate(0, 0, -dep); g.applyMatrix4(F.m); add(M, g, c);
+    // (an opening that starts at the wall's foot is a notch in its outline, one from foot to top parts the wall: as holes
+    // they left a hairline of wall across every door where the brick stands on a stone base)
+    const E = 0.002, within = (h, a) => a.some((f) => f !== h && h.u0 > f.u0 - 0.01 && h.u1 < f.u1 + 0.01 && h.y1 < f.y1 + 0.01);   // (a door in a glass zone)
+    const foot = holes.filter((h) => h.y0 < y0 + E && h.u1 > u0 && h.u0 < u1).sort((a, b) => a.u0 - b.u0 || b.u1 - a.u1).filter((h, i, a) => !within(h, a.slice(0, i)));
+    const full = foot.filter((h) => h.y1 > y1 - E);
+    let a = u0;
+    for (const b of [...full, null]) {
+      const e = b ? Math.min(b.u0, u1) : u1;
+      if (e - a > 0.002) {
+        const inn = (h) => h.u0 >= a - 0.001 && h.u1 <= e + 0.001, nt = foot.filter((h) => !full.includes(h) && inn(h));
+        const sh = new THREE.Shape([new V2(a, y0), ...nt.flatMap((h) => [new V2(h.u0, y0), new V2(h.u0, h.y1), new V2(h.u1, h.y1), new V2(h.u1, y0)]), new V2(e, y0), new V2(e, y1), new V2(a, y1)]);
+        for (const h of holes) if (!foot.includes(h) && !within(h, foot) && inn(h)) sh.holes.push(new THREE.Path([new V2(h.u0, Math.max(h.y0, y0 + E)), new V2(h.u1, Math.max(h.y0, y0 + E)), new V2(h.u1, h.y1), new V2(h.u0, h.y1)]));
+        const g = new THREE.ShapeGeometry(sh); g.translate(0, 0, -dep); g.applyMatrix4(F.m); add(M, g, c);
+      }
+      if (b) a = Math.max(a, b.u1);
+    }
     for (const h of holes) {
       const D = h.D ?? 0.22, rc = h.rc || c, RM = h.rM || M;
       const p = [[h.u0, h.y0], [h.u1, h.y0], [h.u1, h.y1], [h.u0, h.y1]], cu = (h.u0 + h.u1) / 2, cy = (h.y0 + h.y1) / 2;
@@ -237,7 +250,7 @@ export function makeHall(kit) {
         const len = s1 - s0, n = Math.floor((len - 1.2) / (o.bay || 3.3));
         if (n < 1) continue;
         const st = (len - 0.4) / n;
-        for (let k = 0; k < n; k++) { const u = s0 + 0.2 + st * (k + 0.5); if (doors.every(d => Math.abs(d - u) > 2.4)) { const w = Math.min(st - 0.5, (o.pairEvery && k % o.pairEvery === o.pairEvery - 1) ? (o.ww || 1.3) * 1.9 : (o.ww || 1.3)); wins.push({ u, w, wg: Math.min(st - 0.4, w * (o.gw ?? 1.25)) }); } }
+        for (let k = 0; k < n; k++) { const u = s0 + 0.2 + st * (k + 0.5); if (doors.every(d => Math.abs(d - u) > 2.4)) { const w = Math.min(st - 0.5, (o.pairEvery && k % o.pairEvery === o.pairEvery - 1) ? (o.ww || 1.3) * 1.9 : (o.ww || 1.3)); wins.push({ u, w, wg: Math.min(st - 0.4, w * (o.gw ?? 1.25), ...doors.map(d => 2 * (Math.abs(d - u) - 1.8))) }); } }
       }
       const holesFor = (y0, y1) => {
         const hs = [];

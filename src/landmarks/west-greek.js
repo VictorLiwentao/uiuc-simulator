@@ -971,6 +971,7 @@ export function* build(kit) {
       H.bx(BR, brick, K[0], K[1], 0, 7.2, K[2], K[3]); H.bx(TR, '#c9c2b2', K[0] - 0.1, K[1] + 0.1, 7.2, 7.5, K[2], K[3]);
       H.bx(GL, C.glassT, Pv[0] + 2, Pv[1] - 2, 0, 3.6, Pv[2] + 2, Pv[3] - 2);
       for (const [F, L] of Object.values(H.rectFrames(Pv[0] + 2, Pv[1] - 2, Pv[2] + 2, Pv[3] - 2))) for (let u = 0; u <= L; u += L / Math.round(L / 2.4)) H.fbx(MT, '#4a3a30', F, u - 0.06, u + 0.06, 0, 3.6, -0.06, 0.02);
+      { const [F, L] = H.rectFrames(Pv[0] + 2, Pv[1] - 2, Pv[2] + 2, Pv[3] - 2).E, s = L / Math.round(L / 2.4); H.door(F, s * 4.5, -0.03, { w: s - 0.1, h: 3.2, leaf: 2.25, y0: 0.02, pull: 'bar', flat: 0.4, frame: '#4a3a30', glass: C.glassT }); }
       H.bx(TR, '#b6b0a6', Pv[0] - 0.4, Pv[1] + 0.4, 3.6, 4.6, Pv[2] - 0.4, Pv[3] + 0.4);
       H.bx(TR, '#a29d94', Pv[0] - 0.42, Pv[1] + 0.42, 3.55, 3.62, Pv[2] - 0.42, Pv[3] + 0.42);
       for (const [cx, cz] of [[Pv[0] + 0.4, Pv[2] + 0.4], [Pv[1] - 0.4, Pv[2] + 0.4], [Pv[0] + 0.4, Pv[3] - 0.4], [Pv[1] - 0.4, Pv[3] - 0.4], [(Pv[0] + Pv[1]) / 2, Pv[3] - 0.4]]) { H.bx(TR, '#b6b0a6', cx - 0.25, cx + 0.25, 0, 3.6, cz - 0.25, cz + 0.25); P.cCirc(cx, cz, 0.3, 3.6); }

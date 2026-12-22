@@ -116,6 +116,11 @@ export function* build(kit) {
     if (o.transom) dbox(MT, fr, u, o.transom, w, 0.06, D - 0.06, D - 0.005);
     if (o.sill !== false) { paint(TR, o.sillCol ?? '#cfc8b8'); dbox(TR, fr, u, y0 - 0.1, w + 0.12, 0.1, -0.06, 0.02); }
   }
+  // the shared door set, w x h round u, its glass 'dep' behind the wall plane
+  const doors = (fr, u, dep, w, h, y = 0) => drawDoor({ w, h, y0: y, leaf: 2.2, pull: 'bar' }, u, dep, (role, u0, u1, y0, y1, d0, d1) => {
+    if (role === 'glass') return face(GL, fr, u0, u1, y0, y1, d0);
+    paint(MT, role === 'pull' ? '#c6cacc' : '#2b2826'); dbox(MT, fr, (u0 + u1) / 2, y0, u1 - u0, y1 - y0, d0, d1);
+  });
   // Daniels-wing unit: one opening, a cream panel below and a 2 x 2 window above
   function unit(fr, holes, u, y0, ym, y1, w, panel) {
     const D = 0.2;
@@ -283,9 +288,8 @@ export function* build(kit) {
       // recessed glazed entrance: two pairs of doors and sidelights
       const eh = { u: (ENT0 + ENT1) / 2, w: ENT1 - ENT0, y0: 0.6, y1: 3.15, D: 1.2 }; holes.push(eh);
       paint(MT, '#2b2826');
-      for (let k = 0; k <= 6; k++) dbox(MT, w.W.fr, ENT0 + k * (ENT1 - ENT0) / 6, 0.6, 0.08, 2.55, 1.12, 1.2);
-      dbox(MT, w.W.fr, eh.u, 2.85, ENT1 - ENT0, 0.08, 1.12, 1.2);
-      for (const s of [-1, 1]) dbox(MT, w.W.fr, eh.u + s * 1.4, 1.5, 0.05, 0.3, 1.05, 1.12);    // door pulls
+      for (const s of [-1, 1]) { dbox(MT, w.W.fr, eh.u + s * 3.96, 0.6, 0.08, 2.55, 1.12, 1.2); dbox(MT, w.W.fr, eh.u + s * 3.12, 2.85, 1.6, 0.08, 1.12, 1.2); }
+      doors(w.W.fr, eh.u, 1.18, 4.7, 2.55, 0.6);
       paint(BR, LT); wall(w.W.fr, 0, w.W.L, 0, HW, holes); }
     { const holes = [];       // courtyard face: glass ground floor between concrete piers, units above
       for (let i = 0; ; i++) {
@@ -338,7 +342,7 @@ export function* build(kit) {
     yield;
     // Green Street door: a small flat canopy over the middle bay
     { const uc = g.S.L / 2; paint(TR, '#e9e6de'); dbox(TR, g.S.fr, uc, 3.0, 4.6, 0.35, -1.8, 0.0);
-      paint(MT, '#2b2826'); for (const du of [-0.9, 0, 0.9]) dbox(MT, g.S.fr, uc + du, 0.0, 0.07, 2.6, 0.2, 0.3); dbox(MT, g.S.fr, uc, 2.2, 1.9, 0.07, 0.2, 0.3); }
+      doors(g.S.fr, uc, 0.03, g.S.L / 11 - 0.9, 2.9); }
     roof(rr(GX0, GX1, GZ0, GZ1), HG);
     hvac(4, 20.6, 2.6, 2.0, 1.2, HG - 0.12); hvac(-10, 20.6, 1.8, 1.8, 1.0, HG - 0.12);
     solid(rr(GX0, GX1, GZ0, GZ1), HG);
@@ -397,10 +401,6 @@ export function* build(kit) {
     // ---- twelve-storey tower with black-glass corner bays and recessed slots
     const TX0 = -38.1, TX1 = -23.4, TZ0 = -13.7, TZ1 = 5.85, GF = 3.6, FH = 2.9, NFL = 11, TT = GF + NFL * FH, TH = TT + 0.95;
     const t = faces(TX0, TX1, TZ0, TZ1);
-    const doors = (fr, u, dep, w, h) => drawDoor({ w, h, leaf: 2.2, pull: 'bar' }, u, dep, (role, u0, u1, y0, y1, d0, d1) => {
-      if (role === 'glass') return face(GL, fr, u0, u1, y0, y1, d0);
-      paint(MT, role === 'pull' ? '#c6cacc' : '#2b2826'); dbox(MT, fr, (u0 + u1) / 2, y0, u1 - u0, y1 - y0, d0, d1);
-    });
     // plain brick faces; a small dark louvre high on the west and south faces (photo)
     for (const k of ['S', 'N', 'E', 'W']) {
       const holes = (k === 'W' || k === 'S') ? [{ u: k === 'W' ? 8.2 : 6.0, w: 1.4, y0: TT - 2.6, y1: TT - 1.2, D: 0.12 }] : [];

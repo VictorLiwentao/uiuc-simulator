@@ -65,6 +65,11 @@ const KNOWN = {
   // houses and halls whose modelled front door is not on the wall their outline and street would suggest
   w265351154: { at: [591.2, -379.6] },    // Hendrick House: the podium under its tower
   w275079819: { at: [-426.8, -93.0] },    // Presby Hall, on Fourth
+  w142439010: { door: [469.1, -376.9, 0.0175, 1], drawn: true },   // Daniels Hall, on Green Street
+  w265726376: { at: [-812.0, 393.9] },    // Nugent Hall, from the walk along its south side
+  w265723529: { at: [-928.3, 575.0] },    // Bousfield Hall, from its court
+  w526844623: { at: [-928.3, 466.0] },    // Wassaja Hall, east side
+  w175628223: { at: [327.9, 175.8] },     // Evans Hall, on Nevada
   w387281101: { at: [719.7, 766.0] },     // FarmHouse
   w401517081: { at: [402.5, 787.0] },     // Alpha Tau Omega, under the portico
   w626446449: { at: [344.5, 787.0] },     // Taft House, on its porch
