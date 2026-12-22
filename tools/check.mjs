@@ -1,13 +1,15 @@
 // Headless boot check: serve dist/, open the game, start playing, fail on any console error or GL error. Then build
 // every landmark still to come (they stream in after the title) and check that src/landmarks/areas.js is right about
 // each: where it draws, its meta, the trees it looks at (the game goes by that table until it has the code). Meanwhile every object's matrices are
-// audited against what stock three.js would compute (src/matrices.js skips the work for what did not move).
+// audited against what stock three.js would compute (src/matrices.js skips the work for what did not move). Last, the
+// walking crowd is tried out at every place you can arrive at (crowd-lib.mjs): nobody inside anybody, no pile-ups.
 // Usage: node tools/check.mjs [dir=dist]
 import puppeteer from 'puppeteer-core';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
 import { measureAreas, compareAreas } from './areas-lib.mjs';
 import { ALONE } from './page-prelude.mjs';
+import { VISITS, visitPlaces, judge } from './crowd-lib.mjs';
 import * as TABLES from '../src/landmarks/areas.js';
 const dir = process.argv[2] || 'dist';
 // any free port, so checks in two worktrees can run at the same time
@@ -70,6 +72,11 @@ try {
   await page.evaluate(() => window.sim.matrixAudit(false));
   const sl = await page.evaluate(() => window.game.buildings.standIns.size);
   if (sl) errors.push(`${sl} stand-in(s) still standing after every landmark was built`);
+  // the crowd (every door you can arrive at is known by now)
+  const crowd = judge(await page.evaluate(visitPlaces, VISITS));
+  console.log(crowd.line);
+  for (const b of crowd.bad.slice(0, 8)) errors.push(b);
+  if (crowd.bad.length) errors.push('(npm run crowd prints the worst places)');
 } catch (e) { errors.push(String(e)); }
 await browser.close(); srv.kill();
 if (errors.length) { console.error('BOOT CHECK FAILED'); for (const e of errors) console.error(' -', e); process.exit(1); }
