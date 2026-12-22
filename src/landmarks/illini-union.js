@@ -702,7 +702,7 @@ export function build(kit) {
         abox(T, a, b, 0, 0.5, 55.2, 61.4, 'xXYzZ'); cbox(a, b, 55.2, 61.4, 0.5);
       }
     });
-    withCol(BRICKP, () => abox(T, -9.4, 11.4, 0, GROUND.on(GROUND.over, 1.5), 53.6, 63.0, 'Y'));   // (laid across the paved apron of streets-union-quad.js: over its panels, under the games' rings)
+    withCol(BRICKP, () => abox(T, -9.4, 11.4, 0, GROUND.on(GROUND.over, 2), 53.6, 63.0, 'Y'));   // (laid across the paved apron of streets-union-quad.js: over its panels, under the games' rings)
     for (const [a, b] of [[-17.6, -9.6], [11.6, 19.6]]) for (const u of lin(a + 1.3, b - 1.3, 3)) for (const v of [56.8, 59.8]) {
       const [wx, wz] = toW(u, v); kit.shrub(wx, 0.5, wz, 0.8, 1.6, [0.85, 0.95, 0.85]);
     }
