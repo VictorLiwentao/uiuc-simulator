@@ -175,7 +175,7 @@ THREE.ShaderChunk.lights_fragment_end = `
 #endif
 ` + THREE.ShaderChunk.lights_fragment_end + `
 #if defined( RE_IndirectDiffuse )
-	reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, vec3( dot( reflectedLight.indirectDiffuse, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.28 * uIblGrey );   // (colours are a little quieter in the shade)
+	reflectedLight.indirectDiffuse = mix( reflectedLight.indirectDiffuse, vec3( dot( reflectedLight.indirectDiffuse, vec3( 0.2126, 0.7152, 0.0722 ) ) ), 0.4 * uIblGrey );   // (colours are a little quieter in the shade)
 #endif
 `;
 
