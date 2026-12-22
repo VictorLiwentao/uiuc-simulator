@@ -208,15 +208,21 @@ export function makeFacadeKit(kit) {
     quad(p, M(s1, tA[1] + ov, yE), M(s0, tA[1] + ov, yE), M(r0, tc, yR), M(r1, tc, yR), nrm(0, 1, 1));
     if (type === 'gable') {
       for (const [s, sd] of [[sA[0], -1], [sA[1], 1]]) tri(o.gableP || p, M(s, tA[0], y), M(s, tA[1], y), M(s, tc, yR), nrm(sd, 0, 0));
-      // verge boards: thin end faces of the roof slab
-      for (const [s, sd] of [[s0, -1], [s1, 1]]) { quad(p, M(s, tA[0] - ov, yE - 0.18), M(s, tc, yR - 0.18), M(s, tc, yR), M(s, tA[0] - ov, yE), nrm(sd, 0, 0)); quad(p, M(s, tc, yR - 0.18), M(s, tA[1] + ov, yE - 0.18), M(s, tA[1] + ov, yE), M(s, tc, yR), nrm(sd, 0, 0)); }
+      // the overhang past the gable: a verge board 18 cm deep, cut level with the eave, and the slab's underside behind it
+      const bt = Math.min(0.18, rise * 0.5), tb = half - bt / pitch;      // (tb: how far out the slanted underside reaches)
+      for (const [s, si, sd] of [[s0, sA[0], -1], [s1, sA[1], 1]]) for (const k of [-1, 1]) {
+        quad(p, M(s, tc + k * half, yE), M(s, tc + k * tb, yE), M(s, tc, yR - bt), M(s, tc, yR), nrm(sd, 0, 0));
+        if (soffit !== false && ov > 0) quad(soffit || fascia || p, M(s, tc + k * tb, yE), M(si, tc + k * tb, yE), M(si, tc, yR - bt), M(s, tc, yR - bt), nrm(0, k, -1));
+      }
     } else {
       tri(p, M(s0, tA[1] + ov, yE), M(s0, tA[0] - ov, yE), M(r0, tc, yR), nrm(-1, 0, 1));
       tri(p, M(s1, tA[0] - ov, yE), M(s1, tA[1] + ov, yE), M(r1, tc, yR), nrm(1, 0, 1));
     }
     // soffit and fascia
     const ring = axis === 'x' ? F.rr(x0 - ov, x1 + ov, z0 - ov, z1 + ov) : F.rr(x0 - ov, x1 + ov, z0 - ov, z1 + ov);
-    if (soffit !== false) F.flatPoly(soffit || fascia || p, ring, yE, -1, [F.rr(x0, x1, z0, z1)]);
+    if (soffit !== false && type === 'gable') {       // under the eaves only: the gable ends have their own, above
+      for (const k of [-1, 1]) quad(soffit || fascia || p, M(s0, tc + k * half, yE), M(s1, tc + k * half, yE), M(s1, tc + k * (half - Math.max(ov, Math.min(0.18 / pitch, half / 2))), yE), M(s0, tc + k * (half - Math.max(ov, Math.min(0.18 / pitch, half / 2))), yE), [0, -1, 0]);
+    } else if (soffit !== false) F.flatPoly(soffit || fascia || p, ring, yE, -1, [F.rr(x0, x1, z0, z1)]);
     if (fascia) F.ext(fascia, ring, yE - fh, yE);
     return { yE, yR, rise, half, axis, tc, y, pitch, ov };
   };

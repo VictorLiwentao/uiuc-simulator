@@ -272,7 +272,7 @@ export function buildFlame(game) {
   const H0 = Math.PI / 2, H1 = Math.PI * 1.5;                       // the west half circle
   const band = (r0, r1, y0, y1, n = 20) => slab([...arc(r1, H0, H1, n), ...arc(r0, H1, H0, n)], y0, y1);
   const dee = (r, xe, y0, y1, n = 20) => slab([[xe, r], ...arc(r, H0, H1, n), [xe, -r]], y0, y1);
-  const S = [], LS = '#d8cfba', LS2 = '#cdc3ab', LS3 = '#c2b89f', MUL = '#5b4331';
+  const S = [], LS = '#d8cfba', LS2 = '#cdc3ab', LS3 = '#c2b89f', MUL = '#8a6a50';
   // ground: a mulched bed round the back and sides, the pale apron in front, two steps up to the floor
   S.push(tint(dee(3.7, 1.0, 0, 0.035, 24), MUL));
   S.push(tint(dee(2.55, 0.95, 0, 0.05, 24), '#b9b3a6'));
