@@ -145,8 +145,8 @@ function* bevier(F, P) {
     const L = fr.L;
     if (L < 3) { F.wall(BR, fr, 0, L, 0, Y5); return; }
     const east = a[0] > 19 && b[0] > 19;
-    F.punch(BR, fr, 0, L, G, Y5, { bay: 3.05, rows, margin: 0.6, skipBay: east ? (k, u) => Math.abs(u - (L / 2)) < 2.2 : null });
-    F.punch(ST, fr, 0, L, 0, G, { bay: 3.05 * 2, rows: grow, margin: 0.6 });
+    F.punch(BR, fr, 0, L, G, Y5, { bay: 3.05, rows, margin: 0.6, skipBay: east ? (k, u) => Math.abs(fr.P(u, 0)[2]) < 3.1 : null });
+    F.punch(ST, fr, 0, L, 0, G, { bay: 3.05 * 2, rows: grow, margin: 0.6, skipBay: east ? (k, u) => Math.abs(fr.P(u, 0)[2]) < 4.2 : null });
     F.fbox(STd, fr, -0.02, L + 0.02, G - 0.2, G + 0.12, -0.1, 0.02);
     F.fbox(ST, fr, -0.04, L + 0.04, Y5 - 0.15, Y5 + 0.15, -0.12, 0.02);
     // the set-back sixth floor: a continuous ribbon of windows
@@ -175,7 +175,9 @@ function* bevier(F, P) {
     F.fbox(ST, fr, uc - 2.3, uc + 2.3, G + 0.3, G + 2 * FL - 0.2, -0.08, 0.02);
     for (let y = G + 0.5; y < G + 2 * FL - 0.4; y += 0.48) for (let u = uc - 2.05; u < uc + 2.1; u += 0.48) F.fq(DK, fr, u - 0.15, u + 0.15, y, y + 0.3, -0.1);
     for (let i = 0; i < 3; i++) F.fbox(ST, fr, uc - 3.2 - i * 0.3, uc + 3.2 + i * 0.3, 0, 0.45 - i * 0.15, -4.2 - i * 0.35, -0.01);
-    F.fbox(DK, fr, uc + 6.2, uc + 7.7, 0.3, 1.1, -3.6, -3.5);                          // the black lawn sign
+    // the black lawn sign
+    F.fbox(DK, fr, uc + 5.9, uc + 8.0, 0.35, 1.15, -3.6, -3.5); for (const u of [6.1, 7.8]) F.fbox(DK, fr, uc + u - 0.05, uc + u + 0.05, -0.1, 0.35, -3.59, -3.51);
+    F.letters(WT, fr, 'BEVIER HALL', uc + 6.95, 0.65, 0.2, 0.17, -3.61, 0.16);
   }
   for (let z = -46; z <= 46; z += 10) if (Math.abs(z) > 8) F.tree(27, 0, z, 9, z % 20 ? 'maple' : 'oak');
   for (let z = -45; z < 46; z += 2.0) if (Math.abs(z) > 5) F.shrub(20.4, 0, z, 0.9, 1.3, [0.85, 0.95, 0.85]);
@@ -346,15 +348,18 @@ function turner(F, P) {
   const SX0 = -16, SX1 = 24.3, SZ0 = -12.8, SZ1 = 30.2;      // the slab
   const G = 4.6, TOP = 22.6, PH = 26.2;
   // podium: brick ground floor recessed behind a buff concrete fascia, round the slab on the west and south
-  const pod = F.fp('w137480094');
-  F.ringWalls(pod, (fr) => {
-    const L = fr.L;
+  const pod = F.fp('w137480094'), pr = F.wind(pod);
+  const out = (i) => { const n = pr.length, a = pr[(i + n - 1) % n], b = pr[i % n], c = pr[(i + 1) % n]; return (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) < 0; };   // an outer corner?
+  F.ringWalls(pod, (fr, i) => {
+    const L = fr.L, e0 = out(i) ? 1.5 : 0, e1 = out(i + 1) ? 1.5 : 0;   // (the recessed walls of two sides meet 1.5 m in from an outer corner)
     F.fbox(CN, fr, 0, L, G - 1.1, G + 0.03, -0.05, 0.6);   // a lip 3 cm over the membrane (level with it, they fought)
     const n = Math.max(1, Math.round(L / 6));
     for (let k = 0; k < n; k++) {
-      const u0 = L * k / n + 0.2, u1 = L * (k + 1) / n - 0.2;
+      const u0 = Math.max(e0, L * k / n + 0.2), u1 = Math.min(L - e1, L * (k + 1) / n - 0.2);
+      if (u1 - u0 < 0.3) continue;
       if (k % 2) F.fbox(BR, fr, u0, u1, 0, G - 1.1, 1.2, 1.6); else { F.fq(F.GL, fr, u0, u1, 0, G - 1.1, 1.5); F.fbox(MUL, fr, (u0 + u1) / 2 - 0.04, (u0 + u1) / 2 + 0.04, 0, G - 1.1, 1.4, 1.5); }
-      F.fbox(CNd, fr, L * k / n - 0.25, L * k / n + 0.25, 0, G - 1.1, 0.9, 1.4);
+      const uc = k || !e0 ? L * k / n : 1.15;
+      F.fbox(CNd, fr, uc - 0.25, uc + 0.25, 0, G - 1.1, 0.9, 1.4);
     }
     F.hq(CNd, fr, 0, L, G - 1.1, 0, 1.6, -1);
   });

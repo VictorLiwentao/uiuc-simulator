@@ -169,8 +169,8 @@ export function build(kit) {
     frames(fr, h, { col: K.door, t: 0.09, mull: 1, tr: [h.y1 - 0.65] });
     Mt.col = K.door; fbx(Mt, fr, (h.u0 + h.u1) / 2 - 0.02, (h.u0 + h.u1) / 2 + 0.02, 0.02, h.y1 - 0.7, h.D - 0.12, h.D - 0.03);
     // white cantilevered canopy
-    Tr.col = C.white; fbx(Tr, fr, h.u0 - 0.7, h.u1 + 0.7, h.y1 + 0.35, h.y1 + 0.7, -1.7, 0.05);
-    Mt.col = K.dark; fbx(Mt, fr, h.u0 - 0.65, h.u1 + 0.65, h.y1 + 0.3, h.y1 + 0.35, -1.65, -0.02);
+    Tr.col = C.white; fbx(Tr, fr, h.u0 - 0.7, h.u1 + 0.7, Y.sc0 + 0.01, Y.sc1 - 0.01, -1.7, 0.05);   // (it carries the string course on)
+    Mt.col = K.dark; fbx(Mt, fr, h.u0 - 0.65, h.u1 + 0.65, Y.sc0 - 0.04, Y.sc0 + 0.01, -1.65, -0.02);
     Mt.col = K.frame; Tr.col = C.white;
   }
   function labFacade(e) {
@@ -344,9 +344,9 @@ export function build(kit) {
   {
     const faces = [frame(XS, 24.5, 1, 0), frame(258.0, 18.2, -1, 0)];
     for (const f of faces) {
-      const L = 6.3;
-      Tr.col = C.lime; fbx(Tr, f, 0, L, -0.3, 0.45, -0.06, 0.3);
-      curtain(Gg, f, 0, L, 0.45, Y.sbTop, 0.06, { mw: 1.55, rows: [1.9, 3.3, 4.7, 6.1, 7.5, 8.9, 10.3, 11.7, 13.1, 14.5, 15.9, 17.3, 18.7, 20.1, 21.5, 22.9, 24.3, 25.6], md: 0.12, edge: 0.14 });
+      const L = 6.3, a = f === faces[0] ? 0.02 : 0, b = f === faces[0] ? L : L - 0.02;   // (2 cm in from the south wall's plane)
+      Tr.col = C.lime; fbx(Tr, f, a, b, -0.3, 0.45, -0.06, 0.3);
+      curtain(Gg, f, a, b, 0.45, Y.sbTop, 0.06, { mw: 1.55, rows: [1.9, 3.3, 4.7, 6.1, 7.5, 8.9, 10.3, 11.7, 13.1, 14.5, 15.9, 17.3, 18.7, 20.1, 21.5, 22.9, 24.3, 25.6], md: 0.12, edge: 0.14 });
       // stair flights and landings seen through the glass: pale diagonal strips just in front of the glass
       Tr.col = C.stair;
       for (let k = 0; k < 6; k++) {

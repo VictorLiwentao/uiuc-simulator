@@ -234,7 +234,7 @@ export function build(kit) {
       fq(Mt, '#2e2a26', bf, 1.65, 4.15, 0.15, 3.3, 0.33);                                            // doors
       fq(Mt, C.frame, bf, 2.88, 2.92, 0.15, 3.3, 0.32);
       // brick plaza and steps on the centre walk
-      slab(Sm, '#9c6a55', [[BU0 - 1.2, 0.45], [BU1 + 1.2, 0.45], [BU1 + 1.2, 7.4], [BU0 - 1.2, 7.4]], -0.2, 0.12);
+      slab(Bk, '#9c6a55', [[BU0 - 1.2, 0.45], [BU1 + 1.2, 0.45], [BU1 + 1.2, 7.4], [BU0 - 1.2, 7.4]], -0.2, 0.12);
       fw(Sm, C.conc, fr, BU0 + 0.6, BU1 - 0.6, 0.0, 0.15, -0.45, -1.4, 'ftlr');
     }
     // east return of the old front (in front of the addition) and the rest of the old outline
