@@ -9,6 +9,7 @@
 // the height of the pavements by the shops goes just under them.
 import { drape, gridH } from '../ground.js';
 import { GROUND, RIBBON } from '../layers.js';
+import { lieFlat } from '../terrain.js';
 
 const LOW = 0.012, HIGH = 0.2, TOL = 0.004, BAND0 = RIBBON.footway - 0.006, BAND1 = GROUND.over - 0.0065;
 const step = (y) => (y > BAND0 && y < BAND1 ? GROUND.step : y > RIBBON.apron - 0.006 && y <= BAND0 ? -0.004 : 0);
@@ -17,6 +18,9 @@ export function layOnGround(THREE, root, TR) {
   let made = 0; const k = TR.k, uses = new Map(), up = (x, z) => Math.max(0, gridH(TR, x, z) - TR.height(x, z)) * k;
   const todo = []; root.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.visible && o.geometry.attributes.position && !Array.isArray(o.material)) { todo.push(o); uses.set(o.geometry, (uses.get(o.geometry) || 0) + 1); } });
   for (const o of todo) {
+    // ground paint with a slope-scaled offset of its own: by the streets' rule (terrain.js lieFlat)
+    const mt = o.material;
+    if (mt.polygonOffset && mt.polygonOffsetFactor < 0) { const b = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox); if (b.max.y + o.matrixWorld.elements[13] < 0.5) lieFlat(mt, Math.min(-8, mt.polygonOffsetUnits * 2 - 2)); }
     let g = o.geometry, pos = g.attributes.position, P = pos.array; const I = g.index && g.index.array, e = o.matrixWorld.elements;
     if (pos.isInterleavedBufferAttribute || pos.itemSize !== 3 || Math.abs(e[1]) + Math.abs(e[4]) + Math.abs(e[6]) + Math.abs(e[9]) + Math.abs(e[5] - 1) > 1e-6 || Object.keys(g.morphAttributes).length || g.groups.length > 1) continue;
     const n = I ? I.length : pos.count, ty = e[13], flat = [], corners = new Set();

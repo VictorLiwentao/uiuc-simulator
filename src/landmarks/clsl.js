@@ -420,8 +420,8 @@ export function build(kit) {
     }
     // brick paving under the bridge and out to the sidewalk, limestone edging
     Bk.col = C.paver; bx(Bk, 258.4, 272.0, -0.3, GROUND.over, -80.6, -66.0);
-    Tr.col = C.conc; for (const z of [-80.75, -65.85]) bx(Tr, 258.4, 272.0, -0.3, GROUND.on(GROUND.over, 2), z - 0.15, z + 0.15);
-    for (let x = 260; x < 272; x += 3) bx(Tr, x - 0.12, x + 0.12, -0.3, GROUND.on(GROUND.over), -80.6, -66.0);
+    Tr.col = C.conc; for (const z of [-80.75, -65.85]) bx(Tr, 258.4, 272.0, -0.26, GROUND.on(GROUND.over, 2), z - 0.15, z + 0.15);
+    for (let x = 260; x < 272; x += 3) bx(Tr, x - 0.12, x + 0.12, -0.28, GROUND.on(GROUND.over), -80.6, -66.0);
     // limestone cheek walls flanking the walk to the street
     Tr.col = C.cheek;
     for (const z of [-66.6, -80.0]) { bx(Tr, 266.3, 271.0, -0.3, 0.75, z - 0.22, z + 0.22); bx(Tr, 266.2, 271.1, 0.75, 0.85, z - 0.28, z + 0.28); kit.collideBox(268.65, z, 4.8, 0.5, 0, 0.85); }

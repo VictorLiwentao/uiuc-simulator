@@ -5,6 +5,7 @@ import { U, fogify } from './env.js';
 import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
 import { ring } from './data.js';
 import { creekChannel, creekMask, creekCuts, creekCutMask } from './creek.js';
+import { lieFlat } from './terrain.js';
 import { RIBBON, ROAD_LIFT, GROUND } from './layers.js';
 import { GLSL_TEX, texUniforms } from './textures.js';
 import { streetIndex, subLine, cutWalks, strips, triangles, trimKerbs, runStrips, roadLine, onto, hull, Cells, box, area } from './paving.js';
@@ -541,7 +542,7 @@ function buildAreaMeshes(world, scene, TR) {
     geo.setAttribute('aCls', new THREE.Float32BufferAttribute(aCls, 1));
     const nrm = new Int8Array(aCls.length * 4); for (let i = 1; i < nrm.length; i += 4) nrm[i] = 127;
     geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 4, true)); geo.setIndex(index);
-    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }); lieFlat(mat, -4, 1);
     fogify(mat, (shader) => {
       shader.uniforms.uNoise = U.uNoise; texUniforms(shader);
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCls; varying float vCls; varying vec3 vAW;')
@@ -1496,7 +1497,7 @@ function brickLane(c, pts, s0, hw, side, TR) {
 }
 
 function roadMaterial() {
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const mat = lieFlat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide }));
   fogify(mat, (shader) => {
     shader.uniforms.uNoise = U.uNoise; texUniforms(shader);
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aRoad; attribute vec3 aLane; attribute vec2 aKerb; varying vec4 vRoad; varying vec3 vLane; varying vec2 vKerb; varying vec3 vRW;')
