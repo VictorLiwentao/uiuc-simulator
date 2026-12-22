@@ -22,8 +22,14 @@ const freePort = () => new Promise((res) => { const s = net.createServer().liste
 // ------------------------------------------------------------------ in the page
 function tools() {
   const g = window.game, T = g.THREE, HI = 0.4;
-  // everything solid that is drawn in one piece: instanced things stand on the ground, they are not it
-  const solid = (o) => o.isMesh && !o.isInstancedMesh && !o.isBatchedMesh && !o.isSkinnedMesh && o.geometry.attributes.position && !(Array.isArray(o.material) ? o.material[0] : o.material).transparent;
+  // everything solid that is drawn in one piece: instanced things stand on the ground, they are not it, nor are leaves (a
+  // cut-out that leans towards the camera is a pad or a grate)
+  const solid = (o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isBatchedMesh || o.isSkinnedMesh || !o.geometry.attributes.position) return false;
+    const m = Array.isArray(o.material) ? o.material[0] : o.material; return !m.transparent && !(m.alphaTest > 0 && !m.polygonOffset);
+  };
+  // the mesh on top at a point, by the names above it (0: the lawn)
+  const names = ['lawn'], nameOf = (o) => { const n = []; for (let p = o; p && p !== g.scene; p = p.parent) if (p.name) n.unshift(p.name); return n.join(' > ') || o.geometry.type; };
   // (what landmarks/index.js hides because the camera is far off is there all the same)
   const meshes = (root, out = [], cut = new Set((g.landmarks.cull || []).filter(c => c.hidden).map(c => c.m))) => { if (!root.visible && !cut.has(root)) return out; if (solid(root)) out.push(root); for (const k of root.children) meshes(k, out, cut); return out; };
   const GROUND = /^(areas|courts|roads|landmark:)/;
@@ -35,7 +41,7 @@ function tools() {
     const c = (p, q) => TR.height(TR.x0 + (i + p + 0.5) * D, TR.z0 + (j + q + 0.5) * D), b = c(1, 0), d = c(0, 1), a = c(0, 0), e = c(1, 1);
     return ((u + w <= 1 ? a + (b - a) * u + (d - a) * w : e + (d - e) * (1 - u) + (b - e) * (1 - w)) - TR.height(x, z)) * TR.k;
   };
-  const under = (pts, list, H = Float32Array.from({ length: pts.length / 2 }, (_, i) => lawn(pts[i * 2], pts[i * 2 + 1]))) => {
+  const under = (pts, list, H = Float32Array.from({ length: pts.length / 2 }, (_, i) => lawn(pts[i * 2], pts[i * 2 + 1])), who = new Uint16Array(H.length)) => {
     const n = pts.length / 2, grid = new Map(), bb = [1e9, 1e9, -1e9, -1e9], v = new T.Vector3();
     for (let i = 0; i < n; i++) {
       const x = pts[i * 2], z = pts[i * 2 + 1], k = Math.floor(x) * 65536 + Math.floor(z); let c = grid.get(k); if (!c) grid.set(k, c = []); c.push(i);
@@ -46,12 +52,13 @@ function tools() {
       const x = pts[i * 2], z = pts[i * 2 + 1], ax = P[0] - x, az = P[2] - z, bx = P[3] - x, bz = P[5] - z, cx = P[6] - x, cz = P[8] - z;
       const a = bx * cz - bz * cx, b = cx * az - cz * ax, c = ax * bz - az * bx, s = a + b + c; if (Math.abs(s) < 1e-9 || a * s < 0 || b * s < 0 || c * s < 0) return;
       if (!upOk) { upOk = true; for (let k = 0; k < 3; k++) up[k] = P[k * 3 + 1] + land(P[k * 3], P[k * 3 + 2]); }
-      const y = (a * up[0] + b * up[1] + c * up[2]) / s - land(x, z); if (y < HI && y > H[i]) H[i] = y;
-    };
+      const y = (a * up[0] + b * up[1] + c * up[2]) / s - land(x, z); if (y < HI && y > H[i]) { H[i] = y; who[i] = id; }
+    }; let id = 0;
     for (const o of list) {
       const geo = o.geometry, p = geo.attributes.position, ix = geo.index, s = geo.boundingSphere || (geo.computeBoundingSphere(), geo.boundingSphere); o.updateWorldMatrix(true, false);
       const c = v.copy(s.center).applyMatrix4(o.matrixWorld), r = s.radius * o.matrixWorld.getMaxScaleOnAxis(); if (c.x + r < bb[0] || c.x - r > bb[2] || c.z + r < bb[1] || c.z - r > bb[3]) continue;
-      if (!(ix ? ix.array.length : p.array ? p.array.length : p.data.array.length)) { window.__gone = (window.__gone || 0) + 1; continue; }
+      if (!(ix ? ix.array.length : p.array ? p.array.length : p.data.array.length)) { (window.__gone = window.__gone || new Set()).add(nameOf(o)); continue; }
+      id = names.length; names.push(nameOf(o));
       const cnt = ix ? ix.count : p.count, a0 = geo.drawRange.start, a1 = Math.min(cnt, a0 + geo.drawRange.count);
       for (let t = a0; t + 2 < a1; t += 3) {
         let lo = 1e9; upOk = false;
@@ -76,32 +83,33 @@ function tools() {
     F.t = 0; for (let i = 0; i < 400; i++) { F.update(1, x, z); if (!F.job && !F.sync && F.ok && Math.hypot(F.cx - x, F.cz - z) < 4 && F.street === st.center) break; }
     g.landmarks.update(0, g);
   };
-  window.__gc = { under, still, street, visit };
+  window.__gc = { under, still, street, visit, names };
 }
 // every parked bike: { n, off: [x, z, rear gap, front gap], at0: how many would sink in if they stood on the plane }
 async function bikes() {
   const g = window.game, C = window.__gc, tick = () => new Promise(r => setTimeout(r)); C.visit(0, 0);
   // (the rack module's, and those that street modules draw themselves: as matrices of the same kind)
-  const R = g.bikeRacks.src, O = g.contact.list.bikes, n0 = R.length / 16, n = n0 + O.length / 6, E = new Float32Array(n * 16);
+  const R = g.bikeRacks.src, O = g.contact.list.bikes, n0 = R.length / 16, n = n0 + O.length / 6, E = new Float32Array(n * 16); E.set(R);
   for (let i = n0, o = 0; i < n; i++, o += 6) E.set([O[o + 3] * O[o + 5], 0, O[o + 4] * O[o + 5], 0, 0, 1, 0, 0, 0, 0, 0, 0, O[o], O[o + 1], O[o + 2], 1], i * 16);
   const pts = new Float32Array(n * 4), of = (i, s, k) => E[i * 16 + 12 + k] + s * 0.52 * E[i * 16 + k];
   for (let i = 0; i < n; i++) { pts[i * 4] = of(i, -1, 0); pts[i * 4 + 1] = of(i, -1, 2); pts[i * 4 + 2] = of(i, 1, 0); pts[i * 4 + 3] = of(i, 1, 2); }
-  const top = C.under(pts, C.still()), cells = new Map(), W = 40, off = [], gaps = []; await tick();
+  const what = new Uint16Array(n * 2), top = C.under(pts, C.still(), undefined, what), cells = new Map(), W = 40, off = [], gaps = []; await tick();
   for (let i = 0; i < n; i++) { const k = Math.floor(E[i * 16 + 12] / W) + ',' + Math.floor(E[i * 16 + 14] / W); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(i); }
   let at0 = 0, done = 0;
   for (const [k, ids] of cells) {
     const [a, b] = k.split(',').map(Number); C.visit((a + 0.5) * W, (b + 0.5) * W);
-    const q = new Float32Array(ids.length * 4), h = new Float32Array(ids.length * 2); ids.forEach((i, j) => { for (let m = 0; m < 4; m++) q[j * 4 + m] = pts[i * 4 + m]; h[j * 2] = top[i * 2]; h[j * 2 + 1] = top[i * 2 + 1]; });
-    C.under(q, C.street(), h);
+    const q = new Float32Array(ids.length * 4), h = new Float32Array(ids.length * 2), w = new Uint16Array(ids.length * 2);
+    ids.forEach((i, j) => { for (let m = 0; m < 4; m++) q[j * 4 + m] = pts[i * 4 + m]; for (let m = 0; m < 2; m++) { h[j * 2 + m] = top[i * 2 + m]; w[j * 2 + m] = what[i * 2 + m]; } });
+    C.under(q, C.street(), h, w);
     E.set(R);   // (set on the ground as they came near)
     ids.forEach((i, j) => {
       const y = (s) => E[i * 16 + 13] + s * 0.52 * E[i * 16 + 1], r = y(-1) - h[j * 2], f = y(1) - h[j * 2 + 1];
-      if (Math.max(h[j * 2], h[j * 2 + 1]) > 0.015) at0++; gaps.push(Math.abs(r), Math.abs(f)); if (Math.max(Math.abs(r), Math.abs(f)) > 0.015) off.push([E[i * 16 + 12], E[i * 16 + 14], r, f, h[j * 2], h[j * 2 + 1]].map(v => +v.toFixed(3)));
+      if (Math.max(h[j * 2], h[j * 2 + 1]) > 0.015) at0++; gaps.push(Math.abs(r), Math.abs(f)); if (Math.max(Math.abs(r), Math.abs(f)) > 0.015) off.push([...[E[i * 16 + 12], E[i * 16 + 14], r, f, h[j * 2], h[j * 2 + 1]].map(v => +v.toFixed(3)), i < n0 ? 'rack' : 'street', C.names[w[j * 2]], C.names[w[j * 2 + 1]]]);
     });
     if (++done % 20 === 0) await tick();
   }
   gaps.sort((a, b) => a - b);
-  return { n, cells: cells.size, at0, off, mean: +(gaps.reduce((a, b) => a + b, 0) / gaps.length).toFixed(4), worst: +(gaps.at(-1) || 0).toFixed(4), gone: window.__gone || 0 };
+  return { n, cells: cells.size, at0, off, mean: +(gaps.reduce((a, b) => a + b, 0) / gaps.length).toFixed(4), worst: +(gaps.at(-1) || 0).toFixed(4), gone: [...(window.__gone || [])] };
 }
 // one place: the player's soles, the crowd's lower sole and its bikes within 25 m, in metres over what is drawn (-: sunk in)
 async function feet(x, z, yaw) {
@@ -119,8 +127,8 @@ async function feet(x, z, yaw) {
     const m = s[0][1] < s[1][1] ? s[0] : s[1]; pts.push(m[0], m[2]); who.push(['crowd', m[1]]);
   }
   const bk = tr.kinds.bike.m; for (let i = 0; i < bk.count; i++) { const e = bk.instanceMatrix.array, o = i * 16; if (Math.hypot(e[o + 12] - x, e[o + 14] - z) > 25) continue; for (const s of [-0.52, 0.52]) { pts.push(e[o + 12] + e[o + 8] * s, e[o + 14] + e[o + 10] * s); who.push(['bike', e[o + 13]]); } }
-  const h = C.under(pts, [...C.still(), ...C.street()]), out = {};
-  who.forEach(([k, y], i) => (out[k] = out[k] || []).push(+(y - h[i]).toFixed(3)));
+  const w = new Uint16Array(pts.length / 2), h = C.under(pts, [...C.still(), ...C.street()], undefined, w), out = {}, odd = out.odd = [];
+  who.forEach(([k, y], i) => { const d = +(y - h[i]).toFixed(3); (out[k] = out[k] || []).push(d); if (d < -0.015 || (k === 'you' && d > 0.03)) odd.push(`${k} ${d} at ${pts[i * 2].toFixed(1)}, ${pts[i * 2 + 1].toFixed(1)} on ${C.names[w[i]]} (${h[i].toFixed(3)})`); });
   return out;
 }
 
@@ -141,13 +149,14 @@ try {
   await page.evaluate(() => { game.hud.startPlay(); game.state = 'play'; }); await page.evaluate(tools);
   if (ONLY !== 'feet') {
     const r = await page.evaluate(bikes), show = ALL ? r.off : r.off.slice(0, 12);
-    console.log(`parked bikes (${Q}): ${r.n} in ${r.cells} squares; on the plane itself ${r.at0} would sink in more than 1.5 cm; now ${r.off.length} are off by more (mean ${r.mean} m, worst ${r.worst} m)${r.gone ? `; ${r.gone} meshes had no CPU copy` : ''}`);
-    for (const o of show) console.log('  x, z, rear gap, front gap, ground under each:', o.join(', ')); if (r.off.length) bad = 1;
+    console.log(`parked bikes (${Q}): ${r.n} in ${r.cells} squares; on the plane itself ${r.at0} would sink in more than 1.5 cm; now ${r.off.length} are off by more (mean ${r.mean} m, worst ${r.worst} m)${r.gone.length ? `; no CPU copy of ${r.gone.join(', ')}` : ''}`);
+    for (const o of show) console.log('  x, z, rear gap, front gap, ground under each, whose, on what:', o.join(', ')); if (r.off.length) bad = 1;
   }
   if (ONLY !== 'bikes') for (const [x, z, yaw] of AT) {
     if (ONLY === 'feet') await page.evaluate((x, z) => game.landmarks.buildNear(x, z, 120), x, z);
     const r = await page.evaluate(feet, x, z, yaw || 0), low = (a) => (a && a.length ? Math.min(...a) : null), sunk = (a) => (a || []).filter(v => v < -0.015).length;
     console.log(`feet at ${x}, ${z}: you ${JSON.stringify(r.you)}; crowd ${(r.crowd || []).length}, lowest ${low(r.crowd)}, ${sunk(r.crowd)} sunk; bikes ${(r.bike || []).length / 2}, lowest ${low(r.bike)}, ${sunk(r.bike)} wheels sunk`);
+    if (r.odd.length) console.log('  ' + (ALL ? r.odd : r.odd.slice(0, 4)).join('\n  '));
     if (sunk(r.you)) bad = 1;
   }
 } catch (e) { console.error('feet-check could not run:', e.message); bad = 2; } finally { if (browser) await browser.close(); srv.kill(); }
