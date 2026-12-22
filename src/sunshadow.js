@@ -257,7 +257,7 @@ export class FarSun {
     g.setAttribute('aTree', new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4)); g.setAttribute('aKind', new THREE.InstancedBufferAttribute(new Float32Array(max), 1));
     g.instanceCount = 0;
     this.uCrown = { uShape: { value: shape.map(s => new THREE.Vector4(...s)) }, uX: { value: new THREE.Vector3() }, uY: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3() }, uTrunk: { value: 0.45 * 2 * (this.reach + MARGIN) / this.size } };
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: CROWN_VS, fragmentShader: CROWN_FS, uniforms: this.uCrown, side: THREE.DoubleSide, colorWrite: false }));
+    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: CROWN_VS.replace('uShape[7]', `uShape[${shape.length}]`), fragmentShader: CROWN_FS, uniforms: this.uCrown, side: THREE.DoubleSide, colorWrite: false }));
     m.frustumCulled = false; m.matrixAutoUpdate = false; m.name = 'far-crowns';
     this.crownN = 0; this.extraN = -1;
     return m;

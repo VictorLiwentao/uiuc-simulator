@@ -24,8 +24,8 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const BARK_UV = [0.875, 0.5];
 
 // Geometry assembly helpers -----------------------------------------------------------
-class Proto {
-  constructor() { this.pos = []; this.nor = []; this.uv = []; this.col = []; this.idx = []; this.face = []; this.bark = []; this.sph = []; }
+export class Proto {
+  constructor() { this.id = 0; this.pos = []; this.nor = []; this.uv = []; this.col = []; this.idx = []; this.face = []; this.bark = []; this.sph = []; }
   get n() { return this.pos.length / 3; }
   // tapered cylinder from a to b, radii r0 -> r1 (ring orientation as squirrels.js expects)
   limb(a, b, r0, r1, sides = 6, tone = 1) {
@@ -60,7 +60,7 @@ class Proto {
   // a leaf card: centre c, half extents ax (sprite x) and ay (sprite up), shading normal nrm, colour, atlas cell
   card(c, ax, ay, nrm, col, cell, flip, sph) {
     const base = this.n;
-    const [u0, v0, u1, v1] = cellUV(cell);
+    const [u0, v0, u1, v1] = (this.uvOf || cellUV)(cell);
     const fn = new THREE.Vector3().crossVectors(ax, ay).normalize();
     const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
     for (const [i, j] of corners) {
@@ -72,7 +72,7 @@ class Proto {
       const k = j < 0 ? 0.86 : 1.0;
       this.col.push(col[0] * k, col[1] * k, col[2] * k);
       this.face.push(fn.x, fn.y, fn.z);
-      this.bark.push(0, 0, 0);
+      this.bark.push(this.id || 0, 0, 0);
       if (sph) this.sph.push(sph.x, sph.y, sph.z); else this.sph.push(0, 0, 0);
     }
     this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
@@ -93,8 +93,8 @@ class Proto {
 }
 
 const UP = V(0, 1, 0);
-function randUnit(r) { const a = r() * 6.2832, z = 2 * r() - 1, s = Math.sqrt(1 - z * z); return V(Math.cos(a) * s, z, Math.sin(a) * s); }
-function perpTo(v, n) { const p = v.clone().addScaledVector(n, -v.dot(n)); return p.lengthSq() < 1e-6 ? new THREE.Vector3().crossVectors(n, Math.abs(n.x) < 0.9 ? V(1, 0, 0) : V(0, 0, 1)).normalize() : p.normalize(); }
+export function randUnit(r) { const a = r() * 6.2832, z = 2 * r() - 1, s = Math.sqrt(1 - z * z); return V(Math.cos(a) * s, z, Math.sin(a) * s); }
+export function perpTo(v, n) { const p = v.clone().addScaledVector(n, -v.dot(n)); return p.lengthSq() < 1e-6 ? new THREE.Vector3().crossVectors(n, Math.abs(n.x) < 0.9 ? V(1, 0, 0) : V(0, 0, 1)).normalize() : p.normalize(); }
 function closestOnSeg(p, a, b, tMin = 0, tMax = 1) {
   const ab = new THREE.Vector3().subVectors(b, a); const t = Math.min(tMax, Math.max(tMin, new THREE.Vector3().subVectors(p, a).dot(ab) / Math.max(ab.lengthSq(), 1e-9)));
   return { t, p: a.clone().addScaledVector(ab, t) };
@@ -402,6 +402,9 @@ const BEGIN = /* glsl */`
     vPosition = vec3( position );
   #endif
   vTint = vLeaf > 0.5 ? aTint : vec4(-1.0);
+  #ifdef TREE_PHOTO
+  if (vLeaf > 0.5 && aBark.x > aTint.w) transformed = vec3(0.0);   // fallen already
+  #endif
   #ifndef TREE_FAR
   vBark = vec3(aBark.x, aBark.y * length(instanceMatrix[1].xyz), aBark.z * length(instanceMatrix[0].xyz));
   // how far this tree's trunk has gone from the camera's way: sooner when it stands across the view (between the camera
@@ -431,6 +434,9 @@ const DEPTH_BEGIN = /* glsl */`
   vec3 transformed = vec3( position );
   {
     float lf = aBark.z > 0.0 ? 0.0 : 1.0;
+    #ifdef TREE_PHOTO
+    if (lf > 0.5 && aBark.x > aTint.w) transformed = vec3(0.0);
+    #endif
     vec3 ip = instanceMatrix[3].xyz;
     float ph = ip.x * 0.11 + ip.z * 0.07;
     float gust = 0.6 + 0.4 * sin(uTime * 0.35 + ip.x * 0.01);
@@ -469,7 +475,12 @@ const ALPHA = /* glsl */`
     // over the last few metres. The trunk goes as one piece (vGone, by how near its foot is), so no dark stump of it is
     // left standing in the picture. Through MSAA's samples where there are any, with a fine grain either way.
     if (fl0 < 7.0 || vGone > 0.0) {
-      float fade = vLeaf > 0.5 ? smoothstep(7.0, 2.6, fl0) : max(vGone, smoothstep(1.8, 0.9, fl0));
+      #ifdef TREE_PHOTO
+      float fade = vLeaf > 0.5 ? smoothstep(2.6, 1.1, fl0)
+      #else
+      float fade = vLeaf > 0.5 ? smoothstep(7.0, 2.6, fl0)
+      #endif
+        : max(vGone, smoothstep(1.8, 0.9, fl0));
       float grain = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
       #ifdef ALPHA_TO_COVERAGE
       diffuseColor.a *= clamp(1.0 - fade + (grain - 0.5) * 0.25 * step(0.001, fade) * step(fade, 0.999), 0.0, 1.0);
@@ -516,16 +527,23 @@ const MAP = /* glsl */`
       gBarkN = mix(vec3(0.0, 0.0, 1.0), vec3(n2 * 1.3, sqrt(max(0.0, 1.0 - dot(n2, n2)))), uTexOn);
       gRough = mix(0.9, tn.z, uTexOn);
     }
+    #ifdef TREE_PHOTO
+    bc *= vec3(0.62, 0.58, 0.55);
+    #endif
     sampledDiffuseColor = vec4(bc, 1.0);
     #endif
   } else {
     // foliage colour: the instance tints the leaf (summer greens) or turns it (autumn: aTint.w), leaves that are
     // already yellower turning first
     vec3 a = sampledDiffuseColor.rgb;
+    #ifdef TREE_PHOTO
+    sampledDiffuseColor.rgb = a * mix(vec3(1.06, 0.97, 0.85), vTint.rgb / max(dot(vTint.rgb, vec3(0.3, 0.59, 0.11)), 1e-3), 0.24);
+    #else
     if (vTint.w > 0.0) {
       float turn = vTint.w * clamp(0.55 + 3.0 * (a.r / max(a.g, 1e-3) - 0.55), 0.0, 1.0);
       sampledDiffuseColor.rgb = mix(a, dot(a, vec3(0.3, 0.59, 0.11)) * vTint.rgb, turn);
     } else sampledDiffuseColor.rgb = a * vTint.rgb;
+    #endif
     #ifdef TREE_FAR
     // the far card is a whole crown in one texture: as dark as the near crown's mix of lit and shaded leaves
     sampledDiffuseColor.rgb *= vec3(0.66, 0.67, 0.76);
@@ -564,7 +582,11 @@ void treeDirect(const in IncidentLight dl, const in vec3 gp, const in vec3 gn, c
     rl.directDiffuse += dl.color * (max(nl, 0.0) * RECIPROCAL_PI) * mat.diffuseColor;
     float bl = pow(max(dot(-gv, dl.direction), 0.0), 3.0);
     float ao = clamp(dot(vColor.rgb, vec3(0.333)), 0.0, 1.0);
+    #ifdef TREE_PHOTO
+    rl.directDiffuse += mat.diffuseColor * vec3(1.15, 0.95, 0.4) * dl.color * (bl * 1.5 + max(-nl, 0.0) * 0.5) * ao;
+    #else
     rl.directDiffuse += mat.diffuseColor * vec3(0.9, 1.1, 0.42) * dl.color * (bl * 1.1 + max(-nl, 0.0) * 0.3) * ao * ao;
+    #endif
   } else RE_Direct_Physical(dl, gp, gn, gv, gc, mat, rl);
 }
 `;
@@ -573,10 +595,12 @@ function lightsChunk() {
   return lf.replaceAll('RE_Direct( directLight,', 'treeDirect( directLight,');
 }
 
-function treeMaterial(atlas, far, a2c) {
+// photo: the rich street's trees (block-trees.js), whose leaves are photographs in their autumn colours. aTint then is a
+// slight shift of colour and, in w, how much of the crown still hangs (each card has a number of its own in aBark.x).
+export function treeMaterial(atlas, far, a2c, photo = false) {
   const m = new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.72, metalness: 0 });
   m.alphaToCoverage = a2c;   // soft leaf edges wherever there is MSAA
-  Object.assign(m.defines, { SHADOW_ONE_TAP: '' }, far ? { TREE_FAR: '' } : {});   // (sunshadow.js)
+  Object.assign(m.defines, { SHADOW_ONE_TAP: '' }, far ? { TREE_FAR: '' } : {}, photo ? { TREE_PHOTO: '' } : {});   // (sunshadow.js)
   fogify(m, (shader) => {
     shader.uniforms.uTime = U.uTime; shader.uniforms.uWind = U.uWind;
     texUniforms(shader);
@@ -596,23 +620,24 @@ function treeMaterial(atlas, far, a2c) {
       .replace('#include <normal_fragment_begin>', NORMAL)
       .replace('#include <lights_physical_pars_fragment>', '#include <lights_physical_pars_fragment>\n' + DIRECT)
       // light goes from leaf to leaf inside a crown: its shaded side is a deep green, not the grey-black of a wall
-      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n  if (vLeaf > 0.5) reflectedLight.indirectDiffuse *= vec3(1.45, 1.6, 1.0);')
+      .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n  #ifdef TREE_PHOTO\n  if (vLeaf > 0.5) reflectedLight.indirectDiffuse *= vec3(1.6, 1.45, 1.0);\n  #else\n  if (vLeaf > 0.5) reflectedLight.indirectDiffuse *= vec3(1.45, 1.6, 1.0);\n  #endif')
       .replace('#include <lights_fragment_begin>', lightsChunk());
   });
   return m;
 }
-function depthMaterial(atlas) {
+export function depthMaterial(atlas, photo = false) {
   const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: atlas, alphaTest: 0.5, side: THREE.DoubleSide });
+  if (photo) m.defines = { TREE_PHOTO: '' };
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = U.uTime; shader.uniforms.uWind = U.uWind;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec2 uWind; attribute vec3 aFace; attribute vec3 aBark; varying float vLeaf;')
+      .replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec2 uWind; attribute vec3 aFace; attribute vec3 aBark; varying float vLeaf;\n#ifdef TREE_PHOTO\nattribute vec4 aTint;\n#endif')
       .replace('#include <begin_vertex>', DEPTH_BEGIN + '\n  vLeaf = aBark.z > 0.0 ? 0.0 : 1.0;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n#define TREE_DEPTH\nvarying float vLeaf;')
       .replace('#include <alphatest_fragment>', ALPHA);
   };
-  m.customProgramCacheKey = () => 'tree-depth';
+  m.customProgramCacheKey = () => 'tree-depth' + (photo ? 'p' : '');
   return m;
 }
 
@@ -700,7 +725,7 @@ export class Trees {
     const nearR = this.quality.treeNear, farR = this.quality.treeFar;
     const nr2 = nearR * nearR, fr2 = farR * farR;
     const counts = this.near.map(() => 0); let fc = 0;
-    const cap = this.quality.treeNearCap;
+    const cap = this.near.map(m => Math.min(this.quality.treeNearCap, m.instanceMatrix.count));
     const n = this.x.length;
     const ft = this.far.geometry.attributes.aTint, fs = this.far.geometry.attributes.aShape;
     const nt = this.near.map(m => m.geometry.attributes.aTint.array);
@@ -713,7 +738,7 @@ export class Trees {
       this.p.set(this.x[i], 0, this.z[i]);
       this.m4.compose(this.p, this.q, this.s);
       const v = this.v[i];
-      if (d2 < nr2 && counts[v] < cap) {
+      if (d2 < nr2 && counts[v] < cap[v]) {
         const m = this.near[v]; const j = counts[v]++;
         m.setMatrixAt(j, this.m4);
         for (let c = 0; c < 4; c++) nt[v][j * 4 + c] = this.col[i * 4 + c];
@@ -730,7 +755,7 @@ export class Trees {
       if (d2 > fr2 || (e.v === SHRUB && d2 > shrub2)) continue;
       this.q.setFromAxisAngle(this.up, e.rot); this.s.set(e.h * e.sx, e.h, e.h * e.sx); this.p.set(e.x, e.y, e.z);
       this.m4.compose(this.p, this.q, this.s);
-      if (d2 < nr2 && counts[e.v] < cap) {
+      if (d2 < nr2 && counts[e.v] < cap[e.v]) {
         const j = counts[e.v]++; this.near[e.v].setMatrixAt(j, this.m4);
         for (let c = 0; c < 4; c++) nt[e.v][j * 4 + c] = e.col[c];
       } else if (fc < n + EXTRA_MAX) {

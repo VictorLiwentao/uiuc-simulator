@@ -13,6 +13,7 @@
 // comes closer in stop-and-go hops, takes it in its mouth, then eats it sitting up with the nut in both paws or runs
 // off to bury it. How many are out follows the campus rhythm (rhythm.js): none at night, almost none in rain, snow or
 // hard cold (they sit it out in their dreys up in the trees), and the most on mild, dry mornings and afternoons.
+import { SLIM } from '../slimtree.js';
 import * as THREE from 'three';
 import { U, fogify } from '../env.js';
 import { Collision } from '../collision.js';
@@ -89,6 +90,7 @@ const SPECIES = [
   { n: 7, r0: 0.03, r1: 0.024, top: 0.30, fork: 0.28, limbs: limbsOf(1) }, // elm
   { n: 6, r0: 0.025, r1: 0.004, top: 1.0, fork: 0.12, limbs: [] },          // conifer (foliage from 0.12 h)
   { n: 6, r0: 0.04, r1: 0.03, top: 0.35, fork: 0.32, limbs: limbsOf(3) },  // ornamental
+  SLIM,                                                                     // the rich street's slim trees (k = SLIM_K)
 ];
 
 // ------------------------------------------------------------------------------------------- geometry
