@@ -768,7 +768,7 @@ const BUILD = {
     const rows = [{ y0: 1.5, y1: 3.0, w: 1.3 }, { y0: 4.2, y1: 5.6, w: 1.2 }];
     const m = H.mass({
       x0: 831.3, x1: 857.6, z0: 423.1, z1: 434.4, E, yb, wall: ST, base: LS, rows, winO: wo, bay: 3.4, attic: true, atticW: 1.0,
-      roof: { type: 'gable', axis: 'x', pitch: 1.05, ov: 0.3, p: SL, soffit: LS, gableP: ST },
+      roof: { type: 'gable', axis: 'x', pitch: 1.05, ov: 0.32, p: SL, soffit: LS, gableP: ST },
       sides: { n: { gaps: [[8.5, 15.5]], us: [15.0, 17.4, 25.4], fn: (fr, L) => {
         // the white door in a Tudor-arch stone surround
         const u = 12.0;

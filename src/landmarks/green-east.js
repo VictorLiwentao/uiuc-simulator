@@ -558,7 +558,7 @@ export function build(kit) {
         const L = fr.L, um = L / 2;
         fq(Sm, C.st, fr, 0, L, -0.4, Y1, 0);
         // channels either side of the central pier, and near the corners
-        for (const u of [um - 1.25, um + 1.1, 0.75, L - 0.9]) fw(Sm, C.stD, fr, u, u + 0.15, 6.5, Y1 - 0.4, 0.12, 0.0, 'f');
+        for (const u of [um - 1.25, um + 1.1, 0.75, L - 0.9]) fw(Sm, C.stD, fr, u, u + 0.15, 6.5, Y1 - 0.4, 0.12, -0.008, 'f');
         // central pier, rising through the crown
         fw(Sm, C.st, fr, um - 0.8, um + 0.8, 6.0, Y2 + 0.8, 0, -0.35, 'flr');
         fw(Sm, C.st, fr, um - 0.55, um + 0.55, Y2 + 0.8, YT - 0.6, 0.8, -0.2, 'flr');
@@ -665,7 +665,7 @@ export function build(kit) {
       for (const u of [3.2, 6.3, 9.4]) for (const [y0, y1] of [[1.1, 3.3], [4.8, 7.0]]) he.push({ u0: u - 0.85, u1: u + 0.85, y0, y1, glass: '#39434a', rev: [Sm, C.stD] });
       swall(fe, 0, fe.L, -0.4, EH, he);
       for (const f of [fn, fs, fe]) { capT(f, 0, f.L, EH, 0.4); fw(Sm, C.stL, f, -0.05, f.L + 0.05, -0.4, 0.6, 0, -0.06, 'ft'); }
-      slab(Sm, '#7d7a74', [[EX0, EZ0], [EX1, EZ0], [EX1, EZ1], [EX0, EZ1]], EH - 0.4, EH - 0.15);
+      slab(Sm, '#7d7a74', [[EX0 + 0.1, EZ0 + 0.1], [EX1 - 0.1, EZ0 + 0.1], [EX1 - 0.1, EZ1 - 0.1], [EX0 + 0.1, EZ1 - 0.1]], EH - 0.4, EH - 0.15);
       bx(Mt, '#9da1a3', 200, 203.4, EH - 0.15, EH + 1.3, -291, -288.6);
       // north door into the wing, under a flat canopy
       fw(Sm, C.stL, fn, fn.L - 3.2, fn.L - 0.8, 0, 3.0, 0.3, -0.05, 'f'); doorway(fn, fn.L - 2.0, -0.07, { w: 1.8, h: 2.5, y0: 0.1, wood: true }, C.door);

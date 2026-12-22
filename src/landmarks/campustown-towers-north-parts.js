@@ -194,7 +194,7 @@ export function makeTowerParts(kit, H) {
       if (par > 0.05) {
         // the roof side of the parapet (seen from the roof, and from higher neighbours): the roofing turned up it
         upstand(RF, S.roofC || C.roof, outer, Y[n] + 0.1, top, 0.26); for (const h of holes || []) upstand(RF, S.roofC || C.roof, h, Y[n] + 0.1, top, 0.26, true);
-        H.ext(TR, S.copeC || C.cope, kit.offset(outer, S.copeOut ?? 0.06), top, top + 0.12, [kit.offset(outer, -0.3)]);
+        H.ext(TR, S.copeC || C.cope, kit.offset(outer, S.copeOut ?? 0.06), top, top + 0.12, [kit.offset(outer, -0.29)]);   // (a tower's own coping slab reaches 0.3)
         for (const h of holes || []) H.ext(TR, S.copeC || C.cope, kit.offset(h, 0.3), top, top + 0.12, [kit.offset(h, -0.06)]);
       }
     }

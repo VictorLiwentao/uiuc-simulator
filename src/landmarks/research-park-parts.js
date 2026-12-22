@@ -371,7 +371,7 @@ export function* makeRP(kit, tag, opts = {}) {
         if (b < u1 - 0.01) H.sq(PM, pc, F, b, ys, yh, 0, Dp, 1);
       }
       H.fq(H.GL, glass, F, u0 + 0.01, u1 - 0.01, ys, yh, Dp);
-      { const sc = st.sillC || (st.mat === 'BR' ? '#cfc6b2' : c); H.hq(H.TR, sc, F, u0, u1, ys, -0.04, Dp, 1); H.fq(H.TR, sc, F, u0, u1, ys - 0.07, ys, -0.04); H.hq(H.TR, sc, F, u0, u1, ys - 0.07, -0.04, 0, -1); }
+      { const sc = st.sillC || (st.mat === 'BR' ? '#cfc6b2' : c); H.hq(H.TR, sc, F, u0, u1, ys, -0.05, Dp, 1); H.fq(H.TR, sc, F, u0, u1, ys - 0.07, ys, -0.05); H.hq(H.TR, sc, F, u0, u1, ys - 0.07, -0.05, 0, -1); }   // (1 cm proud of the bands, 1 cm behind the pilasters)
       H.hq(PM, pc, F, u0, u1, yh, 0, Dp, -1);
       // mullions and a transom
       const ms = st.mull ?? (st.ribbon ? 0 : 1.5);

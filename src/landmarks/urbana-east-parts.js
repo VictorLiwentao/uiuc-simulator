@@ -493,7 +493,7 @@ export function makeParts(F, kit) {
           if (accent) {   // over the laps; what stands above the roof is a panel with a back
             const wa = s.accent.w ? s.accent.w / 2 : b / 2 - 0.15, ta = top - (s.accent.top ?? 0.6);
             F.fq(s.accent.p, fr, u - wa, u + wa, s.accent.y0 ?? (yb + gh), Math.min(ta, top), FACE.accent);
-            if (ta > top) G.fb(s.accent.p, fr, u - wa, u + wa, top, ta, FACE.accent, 0.25, true);
+            if (ta > top) G.fb(s.accent.p, fr, u - wa, u + wa, top - 0.012, ta + 0.012, FACE.accent, 0.25, true);   // (clear of the coping's own top and foot)
           }
           for (let f = 0; f < n; f++) {
             const y = f === 0 ? yb : yb + gh + (f - 1) * fh;

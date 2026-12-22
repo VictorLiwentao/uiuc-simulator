@@ -97,7 +97,7 @@ function chapel(F, P) {
     // the main roof, gable over the nave with the front pediment roof
     F.roof(SL, PX0, PX1, Z1 - 1, PZ, E + 0.15, { pitch: rise / (L / 2), ov: 0.3, type: 'gable', axis: 'z', gableP: BR, soffit: LS });
   }
-  F.roof(SL, X0, X1, Z0, Z1, E, { pitch: 0.55, ov: 0.45, type: 'gable', axis: 'z', gableP: BR, soffit: LS });
+  F.roof(SL, X0, X1, Z0, Z1, E, { pitch: 0.55, ov: 0.47, type: 'gable', axis: 'z', gableP: BR, soffit: LS });
   F.wall(BR, F.frame(X1, Z0, 0, -1), 0, X1 - X0, 0, E);
   // the rear tower: square brick shaft, stone belt, clock faces, balustrade, octagonal copper lantern and dome
   {

@@ -1038,7 +1038,7 @@ function stPatrick(F, G, C, kit) {
     const ov = 0.35, half = (nx1 - nx0) / 2, xc = (nx0 + nx1) / 2, yE = E - ov, yR = E + half;
     for (const s of [-1, 1]) {
       const xe = s < 0 ? nx0 - ov : nx1 + ov;
-      F.sheet(SL, [xe, yE, nz0 - ov], [xe, yE, nz1 + ov], [xc, yR, nz1 + ov], [xc, yR, nz0 - ov], [s, 1, 0], 0.14);
+      F.sheet(SL, [xe, yE, nz0 - ov], [xe, yE, nz1 + ov], [xc, yR, nz1 + ov], [xc, yR, nz0 - ov], [s, 1, 0], 0.15);
       F.quad(SL, [xe, yE - 0.2, nz0 - ov], [xe, yE - 0.2, nz1 + ov], [xe, yE, nz1 + ov], [xe, yE, nz0 - ov], [s, 0, 0]);
       for (const z of [nz0 - ov, nz1 + ov]) F.quad(SL, [xe, yE - 0.2, z], [xc, yR - 0.2, z], [xc, yR, z], [xe, yE, z], [0, 0, z < nz0 ? -1 : 1]);
     }
