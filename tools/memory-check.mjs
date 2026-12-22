@@ -9,7 +9,8 @@
 //   --runs N (default 3)  --play S (seconds of play after loading, default 25)
 //
 // macOS only (the footprint tool). Measured on an Apple M1 Pro, Chrome, ANGLE Metal: Chrome's collector decides when the
-// garbage goes, so single runs scatter (the page peak by ~200 MB before this check's round): the median is compared.
+// garbage goes, so the peaks of single runs scatter (the page peak by ~200 MB before this check's round): the median is
+// compared. The figures after play are read right after a collection, so they are what the game holds on to.
 // A phone's browser keeps less (it collects sooner); the numbers here are for comparing one build with another.
 import puppeteer from 'puppeteer-core';
 import { spawn, execFile } from 'node:child_process';
@@ -64,7 +65,9 @@ async function measure(port) {
     await p.evaluate(() => game.hud.startPlay());
     await new Promise(r => setTimeout(r, PLAY * 1000));
     live = false; await loop;
-    const P = await kids(), gpu = Math.max(0, ...(await Promise.all(P.gpu.map(fp)))), end = S[S.length - 1];
+    await cdp.send('HeapProfiler.enable'); for (let i = 0; i < 3; i++) { await cdp.send('HeapProfiler.collectGarbage'); await new Promise(r => setTimeout(r, 700)); }
+    const P = await kids(), gpu = Math.max(0, ...(await Promise.all(P.gpu.map(fp)))), h = await cdp.send('Runtime.getHeapUsage');
+    const end = { page: Math.max(0, ...(await Promise.all(P.renderers.map(fp)))), js: Math.round((h.usedSize + (h.backingStorageSize || 0)) / 1e6) };
     if (errors.length) throw new Error('page errors: ' + [...new Set(errors)].slice(0, 3).join(' | '));
     return { pagePeak: Math.max(...S.map(s => s.page)), pageEnd: end.page, jsPeak: Math.max(...S.map(s => s.js)), jsEnd: end.js, gpuEnd: gpu };
   } finally { await b.close(); }
