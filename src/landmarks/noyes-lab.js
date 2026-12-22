@@ -253,12 +253,12 @@ export function build(kit) {
   range(F(XE, -111.0, 1, 0), 20.9, spread(20.9, 6, 2.2), { e1: 1 });
   range(F(XE, -139.2, 1, 0), -139.2 - ZN, spread(-139.2 - ZN, 4, 2.9), { e1: 1 });
   for (const [z0, z1, xb, nb] of [[-111.0, -100.3, 121.4, 3], [-139.2, -131.9, 120.8, 2]]) {
-    const tb = yE(xb) + 0.15, te = yE(XE) + 0.15, to = yE(O[1]) + 0.15, Ls = XE - xb, ys = WTOP + 0.4;
+    const tb = yE(xb), te = yE(XE), to = yE(O[1]), Ls = XE - xb, ys = WTOP + 0.4;
     { const fr = F(xb, z1, 1, 0); range(fr, z1 - z0, spread(z1 - z0, nb, nb === 3 ? 2.15 : 2.05), { top: tb, corbel: false, e0: -1 });
-      fb(St, fr, -0.2, z1 - z0 + 0.2, tb, tb + 0.12, 0.08, 0.3); }
+      paint(Rf, CAP, () => fb(Rf, fr, -0.18, z1 - z0 + 0.18, tb - 0.1, tb + 0.1, 0.08, 0.3)); }
     range(F(XE, z1, 0, -1), Ls, [Ls / 2], { outline: [[0, BC - 0.05], [Ls, BC - 0.05], [Ls, tb], [0, te], [-OV, to], [-OV, ys], [0, ys]], corbel: false });
     range(F(xb, z0, 0, 1), Ls, [Ls / 2], { outline: [[0, BC - 0.05], [Ls, BC - 0.05], [Ls, ys], [Ls + OV, ys], [Ls + OV, to], [0, tb]], corbel: false, e0: -1, e1: 1 });
-    for (const z of [z0, z1]) beam(St, [xb, tb + 0.06, z], [O[1], to + 0.06, z], 0.36, 0.12);
+    for (const z of [z0, z1]) paint(Rf, CAP, () => beam(Rf, [xb, tb, z], [O[1], to, z], 0.36, 0.18));   // metal flashing, sunk in the slates
   }
   // north
   range(F(XE, ZN, 0, -1), XE - NX1, spread(XE - NX1, 15, 2.1));
