@@ -76,11 +76,10 @@ export const TRAVEL_CSS = `
 #ttravel.call, #tbtns .tb.call { animation: trCallT 1s ease-in-out infinite; }
 @keyframes trCallT { 50% { box-shadow: 0 0 0 5px rgba(255,210,138,.6), 0 0 18px rgba(255,210,138,.8); } }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  #travel { left: calc(10px + var(--sal)); right: calc(92px + var(--sar)); transform: none; bottom: calc(238px + var(--sab)); align-items: flex-start; z-index: 18; }
+  #travel { transform: none; align-items: flex-start; z-index: 18; }   /* (where: hudlayout.js) */
   #travel .dock, #travel .ctx { display: none; }
   #travel .coach { font-size: calc(14px * var(--s)); margin-right: 0; }
-  #hud #prompt { bottom: calc(252px + var(--sab)); }
-  #hud:has(#prompt.on) #travel { bottom: calc(330px + var(--sab)); }
+  #travel .coach.narrow { width: min(calc(186px * var(--s)), calc(100vw - 184px)); padding: 8px 12px 8px 9px; gap: 8px; font-size: calc(13.5px * var(--s)); line-height: 1.32; }
 }
 `;
 
@@ -221,7 +220,7 @@ export class Travel {
       if (I.isSprint() && P.speed > 12) this.learn('boost');
     } else this.walked += (P.vNow || 0) * dt;
     // tips: one at a time, a breather between them
-    if (this.tip) { this.tipLeft -= dt; if (this.tipLeft <= 0) this.hideTip(); }
+    if (this.tip) { if (!g.hud.layout.waiting(this.coachEl) && (this.tipLeft -= dt) <= 0) this.hideTip(); }
     else {
       this.tipT += dt;
       if (this.tipT > 6) {

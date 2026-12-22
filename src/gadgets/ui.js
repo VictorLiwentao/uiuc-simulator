@@ -75,7 +75,11 @@ export class GadgetUI {
       const v = this.v.copy(tgt.edge).project(g.camera);
       const vis = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
       this.tg.classList.toggle('on', vis);
-      if (vis) this.tg.style.transform = `translate(${(v.x * 0.5 + 0.5) * innerWidth}px, ${(-v.y * 0.5 + 0.5) * innerHeight}px)`;
+      if (vis) {
+        const x = (v.x * 0.5 + 0.5) * innerWidth, y = (-v.y * 0.5 + 0.5) * innerHeight;
+        this.tg.style.transform = `translate(${x}px, ${y}px)`;
+        this.tg.classList.toggle('bare', !g.hud.layout.free(x - 50, y + 16, x + 50, y + 38));   // (its word only where nothing else is)
+      }
     } else this.tg.classList.remove('on');
     this.ret.classList.toggle('hot', !!tgt);
     if (this.laBtn) this.laBtn.disabled = !tgt;
@@ -86,8 +90,9 @@ export class GadgetUI {
     else if (m === 'air' && A.chute && !H.suit.on && A.vel.y < 4) cue = `${K} open the glider`;
     else if (m === 'para') cue = isTouch ? `Steer with the stick · ${K} let go` : `<kbd>WASD</kbd> steer · <kbd>C</kbd> speed bar · ${K} let go`;
     if (cue !== this.cueTxt) { this.cueTxt = cue; if (cue) this.cue.innerHTML = cue; this.cue.classList.toggle('on', !!cue); }
-    if (this.hintT > 0) { this.hintT -= dt; if (this.hintT <= 0) this.hintEl.classList.remove('on'); }
-    if (this.cardT > 0) { this.cardT -= dt; if (this.cardT <= 0 || !H.suit.on) { this.cardT = 0; this.card.classList.remove('on'); } }
+    const L = g.hud.layout;
+    if (this.hintT > 0) { if (!L.waiting(this.hintEl)) this.hintT -= dt; if (this.hintT <= 0 || !H.suit.on) { this.hintT = 0; this.hintEl.classList.remove('on'); } }
+    if (this.cardT > 0) { if (!L.waiting(this.card)) this.cardT -= dt; if (this.cardT <= 0 || !H.suit.on) { this.cardT = 0; this.card.classList.remove('on'); } }
   }
 }
 
@@ -102,7 +107,7 @@ const CSS = `
 #web-ui .wu-tg.on { opacity: 1; }
 #web-ui .wu-dia { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border: 3px solid #ffd28a; transform: rotate(45deg); box-shadow: 0 0 12px rgba(255,200,120,.8), inset 0 0 8px rgba(255,200,120,.5); animation: wuPulse 1s ease-in-out infinite; }
 #web-ui .wu-lbl { position: absolute; left: 0; top: 18px; transform: translateX(-50%); white-space: nowrap; font: 800 calc(12.5px * var(--s)) var(--ui); letter-spacing: .06em; text-shadow: 0 1px 6px rgba(0,0,0,.9); }
-#web-ui .wu-lbl kbd { font-size: .8em !important; }
+#web-ui .wu-lbl kbd { font-size: .8em !important; } #web-ui .wu-tg.bare .wu-lbl { visibility: hidden; }
 @keyframes wuPulse { 50% { transform: rotate(45deg) scale(1.18); } }
 #web-ui .wu-pop { position: absolute; left: 50%; top: 30%; transform: translate(-50%, 0); font: 900 italic calc(30px * var(--s)) var(--ui); letter-spacing: .04em; color: #ffd28a; text-shadow: 0 2px 0 #7a3d00, 0 0 18px rgba(255,170,60,.7); opacity: 0; }
 #web-ui .wu-pop.go { animation: wuPop .9s cubic-bezier(.2,1.4,.4,1) forwards; }
@@ -123,20 +128,13 @@ const CSS = `
 #web-ui .wu-card li span { opacity: .85; }
 @media (max-width: 700px), (pointer: coarse) { #web-ui .wu-hint { top: calc(208px + var(--sat)); } #web-ui .wu-cue { bottom: auto; top: calc(206px + var(--sat)); font-size: 13px; padding: 6px 14px; } }   /* below the minimap and goal, above the toasts */
 @media (max-width: 700px) { #web-ui .wu-card { top: calc(80px + var(--sat)); left: auto; right: 50%; transform: translate(50%, -10px); } #web-ui .wu-card.on { transform: translate(50%, 0); } }
-/* desktops and tablets: centred on the left edge, but never down over the minimap below it (#mini, hud.js: 16px from the
+/* (what makes way for what, and the places on a phone: hudlayout.js)
+   desktops and tablets: centred on the left edge, but never down over the minimap below it (#mini, hud.js: 16px from the
    bottom, about 280px tall with its labels) on a shorter window */
 @media (min-width: 701px) and (min-height: 501px) { #web-ui .wu-card { top: auto; bottom: max(calc(50% - 135px), calc(312px + var(--sab, 0px))); transform: translate(-16px, 0); } #web-ui .wu-card.on { transform: none; } }
 #tweb { position: fixed; right: calc(92px + var(--sar)); bottom: calc(236px + var(--sab));   /* (one column in: the edge column holds Join / Chat / Snow) */ display: none; align-items: flex-end; gap: 10px; z-index: 17; }
 #tweb.on { display: flex; }
-/* On a phone the HUD stacks up from the controls: the interaction prompt (252px: travel.js), then the toasts (318px: hud.js).
-   The Swing button reaches 328px, so while these buttons are up the prompt and toasts step up past it, in the same order. */
-@media (max-width: 700px) {
-  body:has(#tweb.on) #hud #prompt, body:has(#tweb.on) #hud #toasts { bottom: calc(340px + var(--sab)); }
-  body:has(#tweb.on) #hud:has(#prompt.on) #toasts, body:has(#tweb.on) #hud:has(#prompt.on) #travel { bottom: calc(412px + var(--sab)); }
-}
-@media (pointer: coarse) and (max-height: 500px) and (min-width: 701px) {
-  body:has(#tweb.on) #hud #prompt { max-width: calc(100vw - 2 * (270px + var(--sar))); }
-}
+@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) { #tweb { right: calc(14px + var(--sar)); } }   /* (over the travel switch) */
 #tweb button { border-radius: 50%; border: 1px solid rgba(201,163,92,.75); background: rgba(12,22,40,.62); color: #f4ead8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: 800 11.5px var(--ui); letter-spacing: .04em; pointer-events: auto; padding: 0; touch-action: none; }
 #tweb button svg { width: 24px; height: 24px; }
 #tweb .tw-swing { width: 92px; height: 92px; font-size: 13px; border-width: 2px; border-color: #ffd28a; background: radial-gradient(circle at 50% 35%, rgba(255,140,60,.55), rgba(12,22,40,.75) 70%); box-shadow: 0 0 16px rgba(255,150,70,.35); }

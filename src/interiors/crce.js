@@ -22,6 +22,7 @@
 // Things to do (see "THINGS TO DO" near the end): free throws with a shot meter, a timed lap, bench press, a treadmill
 // sprint, the spa, table tennis in the Social Corridor, the Blue Tube.
 import * as THREE from 'three';
+import { touchWords } from '../input.js';
 
 export const meta = {
   id: 'crce', name: 'Campus Recreation Center East', osm: 'w137918168',
@@ -1632,7 +1633,7 @@ function playHud() {
     document.body.appendChild(el);
   };
   return {
-    show(title, sub) { if (!el) make(); el.style.display = 'block'; if (title !== lt) T.textContent = lt = title; if (sub !== ls) S.textContent = ls = sub; },
+    show(title, sub) { if (!el) make(); el.style.display = 'block'; if (title !== lt) T.textContent = lt = title; if (sub !== ls) { ls = sub; S.textContent = touchWords(sub); } },
     bar(v, z0 = 0, z1 = 0) { if (!el) return; if (v === null) { B.style.display = 'none'; return; } B.style.display = 'block'; Z.style.left = (z0 * 100) + '%'; Z.style.width = ((z1 - z0) * 100) + '%'; M.style.left = (Math.max(0, Math.min(1, v)) * 100) + '%'; },
     hide() { if (el) el.style.display = 'none'; },
     kill() { if (el) { el.remove(); el = null; } },

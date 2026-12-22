@@ -54,10 +54,7 @@ export function semLabel(n) { const S = SEMESTERS[n - 1]; if (!S) return ''; ret
 // commencement: on the Main Quad lawn, far enough back from Foellinger Auditorium (facing it, +z) to see the dome and
 // the fireworks over it
 const SPOT = { x: -0.5, z: 84, yaw: Math.PI, name: 'Main Quad' }, STAGE = { x: -1.6, z: 145 }, NEAR = 32;
-const TOUCH = '#touch button, #soc-tb button, #ttravel';   // phones' touch controls (a moment never covers them)
-// what sits at the top of a phone screen (a moment goes below it): goal line, compass, minimap, the guided start's card,
-// the Illini Suit's hints, a live event's panel
-const TOPS = '#goal, #compass, #mini, #guide.vis .gc, #web-ui .wu-hint, #web-ui .wu-card, #soc-panel, #soc-card.on';
+
 const FW_AT = [0.2, 0.6, 1.1, 1.6, 2.1, 2.7, 3.2, 3.8, 4.4, 5.0, 5.6, 6.1, 6.6, 7.0];   // seconds into the ceremony, a shell each
 const FW = ['#ffb000', '#ff4a1c', '#3d7bff', '#ff3d9a', '#3ddc7a', '#b45cff'];   // firework colours (saturated: it may be daylight)
 
@@ -129,27 +126,28 @@ const CSS = `
 #sem-up.grad .su-t { white-space: pre-line; font-size: clamp(32px, 4vw, 52px); }
 #sem-up.grad .su-t { background: linear-gradient(100deg, #f8e3a8 20%, #fff8e0 40%, #e0b866 55%, #f8e3a8 75%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 2px 14px rgba(0,0,0,.6)); }
 #sem-up.grad.on .su-t { animation: suFoil 3.2s ease-in-out .6s both; }
-#sem-up.on.out { animation: suOut .35s ease both; }
+
 body:has(#sem-up.grad.on) #prompt { opacity: 0; }   /* (the ceremony sits low: the "E" hint waits under it; E still works) */
-@keyframes suOut { from { opacity: 1; } to { opacity: 0; } }
+
 @keyframes suIn { 0% { opacity: 0; transform: translateY(-12px); } 7% { opacity: 1; transform: none; } 90% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes suMedal { 0% { transform: scale(.2) rotate(-50deg); opacity: 0; } 55% { opacity: 1; } 100% { transform: none; } }
 @keyframes suChip { from { opacity: 0; transform: translateY(14px) scale(.9); } to { opacity: 1; transform: none; } }
 @keyframes suFoil { from { background-position: 100% 0; } to { background-position: 0 0; } }
+/* smaller looks for a screen with little room (hudlayout.js): no flavour line and a small medal, then no medal */
+#sem-up.tight .su { padding: 8px 14px 12px; }
+#sem-up.tight .su-m, #sem-up.tight.grad .su-m { width: calc(52px * var(--s)); height: calc(52px * var(--s)); } #sem-up.tight .su-m b { font-size: calc(18px * var(--s)); }
+#sem-up.tight .su-r, #sem-up.tight .su-s { display: none; } #sem-up.tight .su-t { font-size: calc(27px * var(--s)); } #sem-up.tight .su-u { margin-top: 8px; }
+#sem-up.tight .su-c { min-height: 40px; padding: 4px 12px 4px 6px; } #sem-up.bare .su-m { display: none; } #sem-up.bare .su-k { margin-top: 0; } #sem-up.bare .su { padding: 4px 14px 6px; } #sem-up.bare .su-u { margin-top: 5px; } #sem-up.tight .su-k span { display: none; }
 @media (max-width: 700px) {
-  #sem-up { top: 25%; } #sem-up .su { padding: 8px 14px 14px; }
-  #sem-up .su-m { width: calc(78px * var(--s)); height: calc(78px * var(--s)); } #sem-up .su-m b { font-size: calc(27px * var(--s)); }
-  #sem-up.grad { top: 38%; } #sem-up.grad .su-m { width: calc(84px * var(--s)); height: calc(84px * var(--s)); }
-  #sem-up .su-k { font-size: calc(11px * var(--s)); letter-spacing: .2em; } #sem-up .su-t { font-size: calc(32px * var(--s)); }
+  #sem-up:not(.tight) .su { padding: 8px 14px 14px; }
+  #sem-up:not(.tight) .su-m { width: calc(78px * var(--s)); height: calc(78px * var(--s)); } #sem-up:not(.tight) .su-m b { font-size: calc(27px * var(--s)); }
+  #sem-up.grad:not(.tight) .su-m { width: calc(84px * var(--s)); height: calc(84px * var(--s)); }
+  #sem-up .su-k { font-size: calc(11px * var(--s)); letter-spacing: .2em; } #sem-up:not(.tight) .su-t { font-size: calc(32px * var(--s)); }
   #sem-up .su-s { font-size: calc(14px * var(--s)); } #sem-up .su-c b { font-size: calc(15px * var(--s)); }
-  #sem-up.grad .su-t { font-size: calc(30px * var(--s)); }
-  #sem-up.tight .su-m, #sem-up.tight.grad .su-m { width: calc(52px * var(--s)); height: calc(52px * var(--s)); } #sem-up.tight .su-m b { font-size: calc(18px * var(--s)); }
-  #sem-up.tight .su-r, #sem-up.tight .su-s { display: none; } #sem-up.tight .su-t { font-size: calc(27px * var(--s)); } #sem-up.tight .su-u { margin-top: 8px; }
-  #sem-up.tight .su-c { min-height: 40px; padding: 4px 12px 4px 6px; } #sem-up.bare .su-m { display: none; } #sem-up.bare .su-k { margin-top: 0; } #sem-up.tight .su-k span { display: none; }
+  #sem-up.grad:not(.tight) .su-t { font-size: calc(30px * var(--s)); }
 }
-@media (pointer: coarse) and (max-height: 500px) {   /* landscape phones: compact, below the compass, between the minimap and the controls */
-  #sem-up, #sem-up.grad { top: calc(88px + var(--sat)); left: calc(130px + var(--sal)); right: auto; width: calc(100vw - 450px - var(--sal)); }
-  #sem-up .su { padding: 2px 10px 8px; }
+@media (pointer: coarse) and (max-height: 500px) {   /* landscape phones: compact */
+  #sem-up .su { padding: 2px 10px 8px !important; }
   #sem-up .su-m, #sem-up.grad .su-m { width: calc(46px * var(--s)); height: calc(46px * var(--s)); } #sem-up .su-m b { font-size: calc(16px * var(--s)); }
   #sem-up .su-k { font-size: calc(10.5px * var(--s)); letter-spacing: .18em; }
   #sem-up .su-t, #sem-up.grad .su-t { font-size: calc(26px * var(--s)); }
@@ -201,14 +199,12 @@ body:has(#sem-up.grad.on) #prompt { opacity: 0; }   /* (the ceremony sits low: t
 
 // phones: the compass strip starts under the Menu button (on wide screens it sits beside the acorn counter)
 const under = (cmp, mb) => !!(cmp && mb && cmp.top > mb.top + 10);
-// on screen: displayed, visible and not faded out (it and what it sits in)
-function shown(e) { for (let x = e; x && x !== document.body; x = x.parentElement) { const cs = getComputedStyle(x); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.08) return false; } return true; }
 const fmtD = (d) => { if (!d) return ''; const p = d.split('-'); return `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+p[1] - 1] || ''} ${+p[2]}, ${p[0]}`; };
 
 export class Progress {
   constructor(game) {
     this.g = game; this.q = null; this.cool = 0; this.fitT = 0; this.pollT = 0; this.nearT = 0; this.fw = null; this.mode = 0; this.ladderAll = false;
-    this.lastF = -1; this.lastN = 0; this.lastCH = -1; this.key = ''; this.playT = 0; this.endAt = 0; this.retryT = 0; this.ovT = 0;
+    this.lastF = -1; this.lastN = 0; this.lastCH = -1; this.key = ''; this.playT = 0; this.endAt = 0;
     const F = game.fun; if (!F || !F.s) { this.off = true; return; }
     try { const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); } catch { /* no styles */ }
     const e = F.s.earned || 0;
@@ -293,7 +289,8 @@ export class Progress {
       if (!hits()) break;
     }
     // wide screens: the "+25 Quest" beside the number widens the counter to the left; cap it at the room there is
-    const r = pill.getBoundingClientRect(), side = cmp && !under(cmp, mb) && r.top < cmp.bottom ? cmp.right + 8 : 8, room = Math.round(r.left - side);
+    // (phones: to the minimap's edge)
+    const r = pill.getBoundingClientRect(), side = cmp && !under(cmp, mb) && r.top < cmp.bottom ? cmp.right + 8 : mini && r.top < mini.bottom && r.left > mini.right ? mini.right + 12 : 8, room = Math.round(r.left - side);
     pill.style.setProperty('--room', Math.max(0, room) + 'px');
     pill.classList.toggle('narrow', room < 130); pill.classList.toggle('nogain', room < 48);   // (130: "+25 Quest"; 48: "+25")
   }
@@ -311,8 +308,8 @@ export class Progress {
     }
     if (this.fw) this.fireworks(dt);
     if (this.cer && (this.cer.t -= dt) <= 0) { const o = this.cer.o; this.cer = null; this.show(o); }
+    if (this.endAt && g.hud.layout.waiting(this.el)) { this.endAt += dt * 1000; F.ui.splashUntil = this.endAt; }   // (no room for it yet: its time hasn't begun)
     if (this.endAt && performance.now() > this.endAt) this.endMoment();
-    else if (this.endAt && innerWidth <= 700 && (this.ovT -= dt) <= 0) { this.ovT = 0.25; this.clash(); }
     if (g.state !== 'play') return;
     this.playT += dt;
     // layout: when the window, the text size or the semester changes (and once the HUD has shown)
@@ -327,7 +324,7 @@ export class Progress {
     // a moment waiting: once the screen is free (never during a race, a song or a results card)
     if (this.q) {
       const q = this.q; q.w += dt;
-      if ((this.retryT -= dt) <= 0 && this.playT > 2 && q.w > 0.9 && this.free(q.w)) { this.q = null; if (!this.moment(q.from, q.to, q.w)) { this.q = q; this.retryT = 0.5; } }
+      if (this.playT > 2 && q.w > 0.9 && this.free(q.w)) { this.q = null; this.moment(q.from, q.to); }
       return;
     }
     if (!this.s.told && this.playT > 6 && this.free(0)) this.tell();
@@ -345,8 +342,7 @@ export class Progress {
     const g = this.g, F = g.fun, A = g.activities, ui = F.ui;
     if (g.hud.root.classList.contains('hidden') || g.hud.modalOpen || document.querySelector('.fun-card') || A.chimeUI || A.pp) return false;
     if (F.busy() || (F.dlg && F.dlg.on)) return false;
-    // phones: after the guided start and an invite or event card (both sit mid-screen there), not beside them
-    const gd = g.guide; if (innerWidth <= 700 && w < 25 && ((gd && gd.run) || document.querySelector('#soc-card.on'))) return false;
+    if (document.querySelector('#soc-card.on') && w < 25) return false;   // (an invite first: it can't wait)
     if (performance.now() < (ui.splashUntil || 0)) return false;
     return !(g.hud.bannerTimer > 0) || w > 6;
   }
@@ -375,15 +371,14 @@ export class Progress {
   }
 
   // ------------------------------------------------------------------ the semester-up moment
-  // false: no room on screen yet (it waits)
-  moment(from, to, w) {
-    if (from < GRAD && to >= GRAD) return this.graduate(from, to, w);
+  moment(from, to) {
+    if (from < GRAD && to >= GRAD) { this.graduate(from, to); return; }
     const S = SEMESTERS[to - 1], items = [];
     for (let k = from + 1; k <= to; k++) for (const id of SEMESTERS[k - 1].unlock || []) items.push(id);
     const ch = PER * (to - 1), G = grp(to);
     const kick = G === 'under' ? [`Semester ${to} of 8`, `${ch} credit hours`] : G === 'grad' ? ['Graduate school', `${ch} credit hours`] : ['Campus honors'];
     const changed = SEMESTERS[from - 1].title !== S.title && G === 'under';
-    if (!this.show({ cls: '', medal: medal('suF' + to, ''), num: G === 'honors' ? '★' : String(to), kick, title: S.name, line: (changed ? `You're ${an(S.title)} ${S.title} now. ` : '') + (S.line || ''), items, dur: 5.2 }, w)) return false;
+    this.show({ cls: '', medal: medal('suF' + to, ''), num: G === 'honors' ? '★' : String(to), kick, title: S.name, line: (changed ? `You're ${an(S.title)} ${S.title} now. ` : '') + (S.line || ''), items, dur: 5.2 });
     this.chime(false);
     const P = this.g.player.pos, fx = this.g.fun.fx, fall = to % 2 === 1;
     // fall semesters bring leaves, spring ones blossom-pink confetti, grad school and honors gold stars
@@ -391,13 +386,12 @@ export class Progress {
     else if (fall) fx.burst('leaf', P.x, P.y + 2.6, P.z, 34, { speed: 3, up: 1, spread: 1.2 });
     else fx.burst('confetti', P.x, P.y + 2.4, P.z, 40, { speed: 3.4, up: 1.1, colors: ['#ffc2d6', '#ffd8e6', '#fff0f5', '#ff9cc0', '#ffffff'] });
     fx.burst('spark', P.x, P.y + 1.6, P.z, 18, { speed: 3, up: 0.9 });
-    return true;
   }
   // eight semesters: the degree is done; the ceremony is on the Main Quad, in front of Foellinger
-  graduate(from, to, w) {
+  graduate(from, to) {
     // (graduation's own gifts come at the ceremony; anything else crossed on the way is here)
     const items = []; for (let k = from + 1; k <= to; k++) if (k !== GRAD) for (const id of SEMESTERS[k - 1].unlock || []) items.push(id);
-    if (!this.show({ cls: '', medal: medal('suFg', SCROLL('suFg')), num: '', kick: ['Eight semesters', `${PER * (GRAD - 1)} credit hours`], title: 'Degree complete', line: 'Commencement is on the Main Quad, in front of Foellinger Auditorium. Your diploma is waiting.', items, dur: 5.4 }, w)) return false;
+    this.show({ cls: '', medal: medal('suFg', SCROLL('suFg')), num: '', kick: ['Eight semesters', `${PER * (GRAD - 1)} credit hours`], title: 'Degree complete', line: 'Commencement is on the Main Quad, in front of Foellinger Auditorium. Your diploma is waiting.', items, dur: 5.4 });
     this.chime(true); this.g.fun.sfx.fanfare('gold');
     const P = this.g.player.pos; this.g.fun.fx.confetti(P.x, P.y + 2, P.z, 90);
     const T = this.g.tracker; if (T) { T.sel = 'commence'; T.t = 0; }
@@ -408,7 +402,6 @@ export class Progress {
       let shown = false; try { shown = !!(S && S.card && S.card(card)); } catch { /* no cards */ }
       if (!shown) this.g.hud.toast('Commencement', 'Your class is lining up on the Main Quad, in front of Foellinger. Follow the compass.', 6000);
     };
-    return true;
   }
   goCommence() {
     const sp = this.g.spawns; if (!sp || !sp.travel) return;
@@ -468,10 +461,9 @@ export class Progress {
       S.sparkle();
     } catch { /* quiet */ }
   }
-  // the moment on screen; w: how long it has waited (false: no room on this phone screen yet; after 45 s of that, a
-  // toast says it instead)
-  show(o, w = 99) {
-    const el = this.el, shop = this.g.fun.shop, ui = this.g.fun.ui; if (!el) return true;
+  // the moment on screen
+  show(o) {
+    const el = this.el, shop = this.g.fun.shop, ui = this.g.fun.ui; if (!el) return;
     el.className = o.cls;
     el.querySelector('.su-m').innerHTML = o.medal + (o.num ? `<b>${o.num}</b>` : '');
     el.querySelector('.su-k').innerHTML = `${esc(o.kick[0])}${o.kick[1] ? `<span> · ${esc(o.kick[1])}</span>` : ''}`;   // (compact: the first half only)
@@ -484,51 +476,13 @@ export class Progress {
     if (ids.length > cut) chips += `<button class="su-c" data-id="${ids[cut]}" style="${delay(cut)}"><i>+${ids.length - cut}</i><span><small>And more</small><b>In the Shop</b></span></button>`;
     el.querySelector('.su-u').innerHTML = chips;
     el.style.setProperty('--d', o.dur + 's');
-    el.style.top = '';
-    if (innerWidth <= 700 && !this.placePhone(o.cls === 'grad')) {
-      el.className = ''; if (w < 45) return false;
-      const names = (o.items || []).map(id => shop && shop.item(id) && shop.item(id).name).filter(Boolean);
-      this.g.hud.toast(o.title.replace('\n', ' '), `${o.kick.join(' · ')}.${names.length ? ` New: ${names.join(' and ')}.` : ''} Tap your acorns for your transcript.`, 7000);
-      this.showing = true; this.endAt = performance.now() + 50;   // (so what follows a moment, like the Commencement card, still comes)
-      return true;
-    }
     void el.offsetWidth; el.classList.add('on');
     this.showing = true; this.endAt = performance.now() + o.dur * 1000;
-    ui.splashUntil = this.endAt;   // (news toasts and place banners wait for it, like the fun layer's own splashes)
-    // toasts already up step aside and come back after it, as they do for those splashes (on phones they sit mid-screen)
-    const box = this.g.hud.$('#toasts');
-    if (box) for (const t of [...box.children]) {
-      const tt = t.querySelector('.tt'), tx = t.children[1], fading = t.style.opacity === '0';
-      t.remove(); if (tt && tx && !fading) this.g.hud.toast(tt.innerHTML, tx.innerHTML, 5200, { ambient: true });
-    }
-    return true;
-  }
-  // phones held upright: in the band between what sits at the top (goal line, minimap, the guided start's card) and
-  // the touch controls, compact (no flavour line, a smaller medal) when that band is short; false if it still won't fit
-  placePhone(grad) {
-    const el = this.el, su = el.firstChild, H = innerHeight;
-    let top = 0;
-    for (const e of document.querySelectorAll(TOPS)) { const r = e.getBoundingClientRect(); if (r.height && r.top < H * 0.5 && r.bottom > top && shown(e)) top = r.bottom; }
-    top += 6;
-    let lim = H;
-    for (const e of document.querySelectorAll(TOUCH)) { const r = e.getBoundingClientRect(); if (r.height && r.bottom > top + 80) lim = Math.min(lim, r.top); }
-    const room = lim - 6 - top;
-    if (su.offsetHeight > room) el.classList.add('tight');
-    if (su.offsetHeight > room) el.classList.add('bare');   // (large text on a small phone: no medal either)
-    const h = su.offsetHeight;
-    if (grad && h < room) top = Math.min(Math.max(top, H * 0.34), lim - 6 - h);   // (the ceremony: lower, under the fireworks)
-    el.style.top = Math.round(top) + 'px';
-    return h <= room;
-  }
-  // phones: an invite or event card that arrives on top of the moment (they sit mid-screen there) ends it early
-  clash() {
-    const c = document.querySelector('#soc-card.on'), el = this.el; if (!c || el.classList.contains('out')) return;
-    const a = c.getBoundingClientRect(), b = el.firstChild.getBoundingClientRect();
-    if (a.bottom > b.top && a.top < b.bottom) { el.classList.add('out'); this.endAt = Math.min(this.endAt, performance.now() + 380); }
+    ui.splashUntil = this.endAt;   // (cards wait for it, like the fun layer's own splashes; the news does too, hudlayout.js)
   }
   endMoment() {
     this.endAt = 0; this.showing = false; this.cool = 1.2;
-    if (this.el) this.el.classList.remove('on', 'out');
+    if (this.el) this.el.classList.remove('on');
     const f = this.after; this.after = null; if (f) { try { f(); } catch (err) { console.warn('progress after', err); } }
   }
   // an unlock chip: the shop, on that item

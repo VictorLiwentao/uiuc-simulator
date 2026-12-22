@@ -46,7 +46,6 @@ export const CHAT_CSS = `
 #soc-wheel .mid .ty { margin-top: 12px; min-height: 36px; padding: 6px 14px; pointer-events: auto; white-space: nowrap; }
 #soc-wheel.grid .mid { top: calc(50% - 266px); }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  #soc-chat { left: calc(10px + var(--sal)); bottom: auto; top: var(--chat-top, calc(232px + var(--sat))); width: min(66vw, 300px); transition: top .25s; }
   #soc-chat .ln { font-size: calc(13px * var(--s)); }
   #soc-chat.open { position: fixed; left: calc(8px + var(--sal)); right: calc(8px + var(--sar)); top: calc(8px + var(--sat)); width: auto; z-index: 40; display: flex; flex-direction: column; }
   #soc-chat.open .box { order: -1; border-radius: 14px; flex-wrap: wrap; }
@@ -194,11 +193,5 @@ export class TextChat {
     this.t -= dt; if (this.t > 0) return; this.t = 0.4;
     if (this.isOpen) this.updateWho();
     this.render(false);
-    // phones: keep the log below the event panel / invite card on the left
-    if (matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 500px)').matches) {
-      let top = 0;
-      for (const s of ['#soc-panel.on', '#soc-card.on']) { const e = this.S.$(s); if (e) { const b = e.getBoundingClientRect(); if (b.left < innerWidth * 0.5) top = Math.max(top, b.bottom + 8); } }
-      const v = top > 232 ? Math.round(top) + 'px' : ''; if (this._top !== v) { this._top = v; if (v) this.el.style.setProperty('--chat-top', v); else this.el.style.removeProperty('--chat-top'); }
-    }
   }
 }

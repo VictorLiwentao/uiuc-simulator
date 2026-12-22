@@ -15,6 +15,7 @@
 // challenge, the I-L-L / I-N-I chant with the Orange Krush (answer on the beat), the T-shirt launcher, the halftime
 // light show, a courtside seat, a lucky sign in the locker room, and a ball drop from the catwalk.
 import * as THREE from 'three';
+import { touchWords } from '../input.js';
 import { mergeGeometries } from './kit.js';
 
 const PI = Math.PI, D2R = PI / 180;
@@ -504,7 +505,7 @@ export function build(ik, ctx) {
     }
     if (!meterEl) return;
     meterEl.style.display = show ? 'block' : 'none';
-    if (show && zone) { zoneEl.style.left = (zone[0] - zone[1]) * 100 + '%'; zoneEl.style.width = zone[1] * 200 + '%'; capEl.textContent = cap || 'Press E to release in the green'; }
+    if (show && zone) { zoneEl.style.left = (zone[0] - zone[1]) * 100 + '%'; zoneEl.style.width = zone[1] * 200 + '%'; capEl.textContent = touchWords(cap || 'Press E to release in the green'); }
   };
   const killMeter = () => { if (meterEl) { meterEl.remove(); meterEl = markEl = zoneEl = capEl = null; } };
   const ballM = new THREE.MeshStandardMaterial({ color: '#d0641e', roughness: 0.75 });

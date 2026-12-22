@@ -142,18 +142,12 @@ export class Social {
   panel(html, acts = '') {
     const p = this.$('#soc-panel');
     if (!p.firstChild) p.innerHTML = '<div class="pc"></div><div class="acts"></div>';
-    if (html !== this.panelHTML) {
-      const was = !!this.panelHTML; this.panelHTML = html;
-      if (html) { p.firstChild.innerHTML = html; p.classList.add('on'); } else p.classList.remove('on');
-      if (!!html !== was || !this.feedPlaced) { this.feedPlaced = true; requestAnimationFrame(() => this.placeFeed()); }
-    }
-    if (html && acts !== this.panelActs) { this.panelActs = acts; p.lastChild.innerHTML = acts; this.placeFeed(); }
+    if (html !== this.panelHTML) { this.panelHTML = html; if (html) { p.firstChild.innerHTML = html; p.classList.add('on'); } else p.classList.remove('on'); }
+    if (html && acts !== this.panelActs) { this.panelActs = acts; p.lastChild.innerHTML = acts; }
   }
-  placeFeed() { const p = this.$('#soc-panel'), f = this.$('#soc-feed'); const top = this.panelHTML ? p.offsetTop + p.offsetHeight + 10 : null; f.style.top = top && !matchMedia('(max-width: 700px)').matches ? top + 'px' : ''; }
   feed(html, ms = 5000) {
-    const f = this.$('#soc-feed'), d = document.createElement('div'); d.className = 'f'; d.innerHTML = html; f.appendChild(d);
+    const f = this.$('#soc-feed'), d = document.createElement('div'); d.className = 'f'; d.innerHTML = html; d._left = ms / 1000; f.appendChild(d);
     while (f.children.length > 5) f.firstChild.remove();
-    setTimeout(() => { d.style.transition = 'opacity .5s'; d.style.opacity = 0; setTimeout(() => d.remove(), 520); }, ms);
   }
   // one invite / event card at a time: { id, kicker, title, text, yes, no, onYes, onNo, ttl, prio }
   // a big moment is on screen (fun splashing()), or a new semester's is due to show (progress.js q: it goes first,
@@ -264,13 +258,11 @@ export class Social {
       let el = this.markEls[i]; if (!el) { el = document.createElement('div'); el.className = 'soc-mk'; el.innerHTML = '<div class="dot"><span></span></div><div class="l"></div>'; layer.appendChild(el); this.markEls[i] = el; }
       const d = Math.hypot(m.x - P.x, m.z - P.z), key = `${m.label}|${m.icon}|${m.color}|${Math.round(d / 5)}|${edge}`;
       if (el._k !== key) { el._k = key; el.querySelector('.dot').style.background = m.color; el.querySelector('span').textContent = m.icon || ''; el.querySelector('.l').textContent = m.label ? `${m.label} · ${fmtD(d)}` : fmtD(d); el.classList.toggle('edge', edge); }
-      // pinned at a side edge: align the label inward so it never runs off the screen
-      const side = edge ? (x > W - 140 ? 1 : x < 140 ? -1 : 0) : 0;
-      if (el._side !== side) { el._side = side; el.classList.toggle('sr', side === 1); el.classList.toggle('sl', side === -1); }
-      el.style.transform = `translate(${(x + side * 13).toFixed(1)}px, ${y.toFixed(1)}px) translate(${side === 1 ? -100 : side === -1 ? 0 : -50}%, -100%)`; el.style.display = '';
+      if (el._k !== el._wk || !el._w) { el._wk = el._k; el.classList.remove('bare'); el._bare = false; el._w = el.offsetWidth; el._h = el.offsetHeight; }
+      g.hud.layout.pin(el, x, y, el._w, el._h);
       i++;
     }
-    for (; i < this.markEls.length; i++) this.markEls[i].style.display = 'none';
+    for (; i < this.markEls.length; i++) g.hud.layout.unpin(this.markEls[i]);
     // the same markers on the minimap
     const c = this.miniCtx;
     if (c) {
@@ -294,9 +286,10 @@ export class Social {
     if (!this.comp) { const el = document.getElementById('compass'); if (el) { this.comp = document.createElement('canvas'); this.comp.width = 920; this.comp.height = 80; this.comp.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:40px;pointer-events:none'; el.style.position = el.style.position || 'absolute'; el.appendChild(this.comp); this.compCtx = this.comp.getContext('2d'); } }
     const cc = this.compCtx;
     if (cc) {
-      cc.clearRect(0, 0, 920, 80);
+      const T = g.tracker, W = T ? T.W : 920; if (this.comp.width !== W) this.comp.width = W;   // (as wide as the strip it lies on: tracker.js)
+      cc.clearRect(0, 0, W, 80);
       if (show) {
-        const mid = 460, span = Math.PI * 0.62, yaw = g.rig.yaw;
+        const mid = W / 2, span = Math.PI * 0.62, yaw = g.rig.yaw;
         for (const m of this.marks) {
           let r = Math.atan2(m.x - P.x, -(m.z - P.z)) - yaw; r = Math.atan2(Math.sin(r), Math.cos(r)); if (Math.abs(r) > span) continue;
           const x = mid + r / span * mid, a = 0.45 + 0.55 * (1 - Math.abs(r) / span);
@@ -333,7 +326,8 @@ export class Social {
     const g = this.g, I = g.input; this.t += dt;
     if (this.cardHeld && !this.holdCards()) { const c = this.cardHeld; this.cardHeld = null; this.card(c); }
     if (this.roomNoteEl && g.state === 'play') { this.roomNoteEl.remove(); this.roomNoteEl = null; if (!this.mp.enabled) this.mp.setEnabled(true); }
-    if (this.cardCur) { this.cardCur.left -= dt; const bar = this.$('#soc-card .bar i'); if (bar) bar.style.width = clamp(this.cardCur.left / (this.cardCur.ttl || 14), 0, 1) * 100 + '%'; if (this.cardCur.left <= 0) this.closeCard(true); }
+    g.hud.layout.clock(this.$('#soc-feed'), dt);
+    if (this.cardCur) { if (!g.hud.layout.waiting(this.$('#soc-card'))) this.cardCur.left -= dt; const bar = this.$('#soc-card .bar i'); if (bar) bar.style.width = clamp(this.cardCur.left / (this.cardCur.ttl || 14), 0, 1) * 100 + '%'; if (this.cardCur.left <= 0) this.closeCard(true); }
     if (this.playing()) {
       if (I.wasPressed('KeyG')) { if (this.jobs.wantsThrow()) this.jobs.throw(); else this.snow.tryThrow(); }
       if (I.wasPressed('KeyX')) this.chat.toggleWheel();

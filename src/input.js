@@ -1,6 +1,25 @@
 // Keyboard, mouse (pointer lock) and touch input, merged into one state object read by the game each frame.
 import { isTouch } from './config.js';
 
+// Phones have no E key: the button that does the same shows a hand, and a word for what it would do right now (Sit,
+// Enter, Talk; "Use" when the prompt doesn't start with a plain verb). The prompt's chip shows the same hand.
+export const HAND = '<svg class="hand-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14V4.6a1.7 1.7 0 0 1 3.4 0V11M12.4 10.4a1.6 1.6 0 0 1 3.2 0V12M15.6 11.2a1.6 1.6 0 0 1 3.2 0v4.1c0 3.6-2.4 6.2-5.8 6.2-2.6 0-4.2-1-5.5-3l-2.8-4.4a1.6 1.6 0 0 1 2.6-1.9L9 14.4"/></svg>';
+const VERBS = new Set('Answer Board Buy Call Catch Check Cheer Clap Climb Cook Dance Deliver Draw Drink Eat Enter Feed Fill Flip Get Give Go Grab Hang Hit Hold Join Kick Kiss Knock Leave Lie Lift Light Listen Look Meet Move Offer Open Order Pet Pick Pitch Play Pose Pull Push Put Race Read Reshelve Rest Return Ride Ring Rub Run Scan Search Sell Serve Shoot Shop Sign Sit Skate Sleep Spin Stand Start Step Stop Swim Switch Take Talk Throw Toss Touch Try Turn Vote Walk Wash Watch Water Wave Write'.split(' '));
+const SHORT = { Photograph: 'Photo', Head: 'Go' };
+export function verbOf(label) {
+  const m = /^\s*([A-Z][a-z]+)(?: (up|in|on|off|down|out)\b)?/.exec(String(label).replace(/<[^>]*>/g, ''));
+  if (!m) return 'Use';
+  if (SHORT[m[1]]) return SHORT[m[1]];
+  if (!VERBS.has(m[1])) return 'Use';
+  const two = m[2] && m[1].length + m[2].length < 7 && (/^(up|off|down|out)$/.test(m[2]) || /^(Get|Hop|Turn|Put)$/.test(m[1]));   // (Pick up, Get on; but Sit, on the lawn)
+  return two ? `${m[1]} ${m[2]}` : m[1];
+}
+// Texts can say "press E" everywhere: on a phone it reads "tap the hand". Toasts, prompts, dialogues and painted signs
+// go through here by themselves; anything else that names the key should too.
+export const touchWords = (s) => (isTouch && typeof s === 'string' && s.includes('E') ? s
+  .replace(/\b(Press|press|Tap|tap) (?:<kbd>)?E(?:<\/kbd>)?(?![\w'])/g, (_, v) => (v < 'a' ? 'Tap the hand' : 'tap the hand'))
+  .replace(/(\(|^|then )E(?=\)| (?:on|when|to|at|again|right|for|as)\b)/g, '$1the hand') : s);   // (a line of a sign that breaks between the two, "(E on every beat)")
+
 export class Input {
   constructor(canvas) {
     this.canvas = canvas;
@@ -37,11 +56,14 @@ export class Input {
         <button data-k="KeyH" class="tb">Wave</button>
         <button data-k="Space" class="tb" data-role="jump">Jump</button>
         <button data-k="KeyL" class="tb" data-role="light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v5l-1.5 2.5V20a1.5 1.5 0 0 1-3 0v-9.5L9 8z"/><path d="M12 13.2v1.6"/></svg><span>Light</span></button>
-        <button data-k="KeyE" class="tb big">E</button>
+        <button data-k="KeyE" class="tb act" data-role="act">${HAND}<span>Use</span></button>
         <button data-k="KeyF" class="tb" data-role="throw">Throw</button>
       </div>`;
     document.body.appendChild(root);
-    this.touchRoot = root;
+    this.touchRoot = root; this.actBtn = root.querySelector('[data-role="act"]');
+    // (the signs painted in the rooms name the key too)
+    const C = CanvasRenderingContext2D.prototype;
+    for (const f of ['fillText', 'strokeText', 'measureText']) { const o = C[f]; C[f] = function (t, ...a) { return o.call(this, touchWords(t), ...a); }; }
     const stick = root.querySelector('#stick'), knob = root.querySelector('#stick-knob');
     const sz = root.querySelector('#stick-zone'), lz = root.querySelector('#look-zone');
     let sid = null, sx = 0, sy = 0; const R = 56;
@@ -80,6 +102,11 @@ export class Input {
       const rel = () => { if (b._k) this.keys.delete(b._k); b._k = null; };
       b.addEventListener('pointerup', rel); b.addEventListener('pointercancel', rel); b.addEventListener('lostpointercapture', rel);
     });
+  }
+  // what the button with the hand would do right now ('': nothing), lit while there is something
+  setAction(word) {
+    const b = this.actBtn; if (!b || b._w === word) return; b._w = word;
+    b.classList.toggle('lit', !!word); b.lastChild.textContent = word || 'Use';
   }
   // Called by the player every frame; relabels the touch buttons while on the hoverboard (hold Up / Down to climb / drop).
   setBoarding(on) {
