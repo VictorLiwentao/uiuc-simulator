@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import { measureAreas, compareAreas } from './areas-lib.mjs';
 import { ALONE } from './page-prelude.mjs';
 import * as TABLES from '../src/landmarks/areas.js';
+import { VIEWS } from '../src/landmarks/views.js';
 const dir = process.argv[2] || 'dist';
 // any free port, so checks in two worktrees can run at the same time
 const port = await new Promise((res) => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => res(p)); }); });
@@ -92,6 +93,10 @@ try {
   const left = await page.evaluate(async () => { const L = window.game.landmarks, n = L.left(); await L.buildAll(); return n; });
   if (!left) errors.push('every landmark was built before the title (nothing streamed in after it)');
   for (const pr of compareAreas(await page.evaluate(measureAreas), TABLES)) errors.push(pr);
+  // what the title's camera shows (views.js) was measured with these stops and these landmarks
+  const stops = await page.evaluate(() => window.game.landmarks.flyover.map(f => [f.name, ...[f.x, f.z, f.r, f.h, f.y ?? 8, f.a0 ?? 0].map(v => +(+v).toFixed(3))].join())), known = new Set(VIEWS.stops.map(v => [v.name, ...v.at].join())), built = await page.evaluate(() => window.game.landmarks.list.map(l => l.meta.name));
+  const old = [...stops.filter(f => !known.has(f)).map(f => `title stop ${f}`), ...built.filter(n => !VIEWS.modules.includes(n))];
+  if (old.length) errors.push(`src/landmarks/views.js is out of date (npm run views): ${old.join(' | ')}`);
   await new Promise(r => setTimeout(r, 1000));   // (a few frames of play with everything built)
   const audit = await page.evaluate(() => window.sim.matrixAudit());
   if (!audit || !audit.updates) errors.push('the matrix audit did not run');
