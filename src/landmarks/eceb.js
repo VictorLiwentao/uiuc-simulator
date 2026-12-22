@@ -28,8 +28,8 @@ export const meta = {
 export function build(kit) {
   const T = kit.THREE;
   const MAT = {
-    terra: kit.material({ color: '#cc7442', kind: 1, rough: 0.78 }),   // orange terracotta rainscreen (office bar)
-    red: kit.material({ color: '#b4532f', kind: 1, rough: 0.78 }),     // deeper red-orange terracotta (lab bar, louvers)
+    terra: kit.material({ color: '#cc7442', kind: 3, rough: 0.78 }),   // orange terracotta rainscreen (office bar): long planks, 16 cm a course
+    red: kit.material({ color: '#b4532f', kind: 3, rough: 0.78 }),     // deeper red-orange terracotta (lab bar, louvers)
     glass: kit.material({ color: '#24364a', kind: 4 }),                // windows and PV modules
     grey: kit.material({ color: '#a2a7aa', kind: 5, rough: 0.5, metal: 0.5 }), // aluminium frames, canopy, roofs
     stone: kit.material({ color: '#c6c6c0', kind: 1, rough: 0.85 }),  // pale concrete: entrance floors, canopy, landing
@@ -116,7 +116,7 @@ export function build(kit) {
     }
     if (!frame) return;
     const n = Math.max(1, Math.round(L / post));
-    for (let k = 0; k <= n; k++) { const u = u0 + L * k / n; fbox('grey', f, u - 0.035, u + 0.035, y0, y1 + 0.1, d - bw / 2 - 0.05, d + bw / 2 - 0.05); }
+    for (let k = 0; k <= n; k++) { const u = u0 + L * k / n; fbox('grey', f, u - 0.035, u + 0.035, y0, y1 + 0.1, d - bw / 2 - 0.12, d - bw / 2 + 0.01); }   // (behind the blades, not through them)
     fbox('grey', f, u0 - 0.05, u1 + 0.05, y1, y1 + 0.16, 0.0, d + bw / 2 + 0.05);
   }
   // tilted box: rotate X then Z then Y, centred at (x, y, z)
@@ -355,9 +355,10 @@ export function build(kit) {
     gridWall('grey', N(PX1, PZ0), 0, PX1 - PX0, 0, HP, []);
     G.grey.push(kit.extrude([[PX0, PZ0], [PX1, PZ0], [PX1, PZ1], [PX0, PZ1]], HP, HP + 0.12));
     // "Electrical and / Computer / Engineering / Building" in white on the glass beside each door pair (the
-    // Grainger Engineering photo shows it, mirrored, from inside); double-sided like the real film
+    // Grainger Engineering photo shows it, from inside too), here on a dark pane: white on the bare glass was gone
+    // once the lobby behind it was lit, and letters cut out of the film broke up on a phone's screen
     for (const [ua, ub] of [[DB[0][1] + 0.12, 5.42], [9.98 + 0.12, DB[1][0]]]) {
-      const pa = pf(ua), pb = pf(ub), d = -GD + 0.015, y0 = 1.0, y1 = 1.0 + (ub - ua) * 0.5;
+      const pa = pf(ua), pb = pf(ub), d = -GD + 0.02, y0 = 1.0, y1 = 1.0 + (ub - ua) * 0.5;
       LQ.push([[pa.x + pa.nx * d, y0, pa.z], [pb.x + pb.nx * d, y0, pb.z], [pb.x + pb.nx * d, y1, pb.z], [pa.x + pa.nx * d, y1, pa.z]]);
     }
     // the two sculptures in front: tall stainless slabs with wavy edges on black plinths, coloured glass ovals set
@@ -438,17 +439,17 @@ export function build(kit) {
   const group = new T.Group();
   for (const m of Object.keys(G)) if (G[m].length) group.add(kit.merge(G[m], MAT[m]));
   if (ART.length) group.add(kit.merge(ART.map(([g, c]) => kit.tint(g, c)), MAT.art));
-  // the name on the portal glass: one canvas, white letters cut out with alphaTest, seen mirrored from inside
+  // the name on the portal glass: one canvas, white on a dark pane
   const cv = typeof document !== 'undefined' && LQ.length ? document.createElement('canvas') : null;
   if (cv) {
     cv.width = 1024; cv.height = 512;
     const g2 = cv.getContext('2d');
-    g2.fillStyle = '#ffffff'; g2.textBaseline = 'top'; g2.textAlign = 'left';
-    g2.font = '500 100px "Helvetica Neue", Helvetica, Arial, sans-serif';
-    ['Electrical and', 'Computer', 'Engineering', 'Building'].forEach((t, i) => g2.fillText(t, 24, 14 + i * 122));
+    g2.fillStyle = '#1b2733'; g2.fillRect(0, 0, 1024, 512); g2.fillStyle = '#ffffff'; g2.textBaseline = 'top'; g2.textAlign = 'left';
+    g2.font = '600 104px "Helvetica Neue", Helvetica, Arial, sans-serif';
+    ['Electrical and', 'Computer', 'Engineering', 'Building'].forEach((t, i) => g2.fillText(t, 44, 20 + i * 122));
     const tex = new T.CanvasTexture(cv);
     tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
-    const mat = fogify(new T.MeshStandardMaterial({ map: tex, roughness: 0.6, metalness: 0, alphaTest: 0.4, side: T.DoubleSide }));
+    const mat = fogify(new T.MeshStandardMaterial({ map: tex, roughness: 0.6, metalness: 0, side: T.DoubleSide, emissive: new T.Color('#ffffff'), emissiveMap: tex, emissiveIntensity: 0.12 }));
     const pos = [], uv = [];
     for (const [a, b, c, d] of LQ) { pos.push(...a, ...b, ...c, ...a, ...c, ...d); uv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); }
     const g = new T.BufferGeometry();

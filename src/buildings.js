@@ -12,6 +12,7 @@ import { ring } from './data.js';
 import { initialQuality } from './quality.js';
 import { GLSL_ROOMS } from './rooms-glsl.js';
 import { GLSL_EDGES } from './edges-glsl.js';
+import { isHallsOwnShop } from './interiors/hall-doors.js';
 
 const CHUNK = 250;
 let QKEY = 'high'; try { QKEY = initialQuality().key; } catch (e) { /* keep high */ }
@@ -106,7 +107,45 @@ class Boxes {
   up(x, y0, z, ax, az, sx, sy, sz, col, code) { this.add(x, y0 + sy / 2, z, [ax * sx, 0, az * sx], [0, sy, 0], sz, col, code); }
 }
 
-function wallsForRing(B, r, y0, y1, s, seed, doorEdge = -1, doorAttr = NODOOR) {
+// ---- storefronts on a plain building (streetlife.js draws them on its walls)
+// Building number -> [[ax, az, bx, bz]]: the fronts on its walls, in metres; own: building number -> its name, where the
+// shop list holds the whole building (a library, a clinic): that one has no shopfront but its own entrance with its name.
+function shopFronts(world) {
+  const on = new Map(), own = new Map(), S = world.street;
+  for (const s of (S && S.shops) || []) {
+    const b = world.b[s[9]], name = S.names[s[5]]; if (!b) continue;
+    if (isHallsOwnShop(b[7], name)) { own.set(s[9], name); continue; }
+    if (!on.has(s[9])) on.set(s[9], []);
+    on.get(s[9]).push([s[0] / 10, s[1] / 10, s[2] / 10, s[3] / 10]);
+  }
+  return { on, own };
+}
+// the stretches [u0, u1] of the wall a -> b that storefronts take up
+function shopSpans(fronts, a, b) {
+  const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz), out = [];
+  for (const [ax, az, bx, bz] of fronts || []) {
+    const u = [[ax, az], [bx, bz]].map(([x, z]) => [((x - a[0]) * dx + (z - a[1]) * dz) / L, Math.abs((x - a[0]) * dz - (z - a[1]) * dx) / L]);
+    if (u[0][1] > 0.8 || u[1][1] > 0.8 || Math.min(u[0][0], u[1][0]) < -0.8 || Math.max(u[0][0], u[1][0]) > L + 0.8) continue;
+    out.push([Math.min(u[0][0], u[1][0]), Math.max(u[0][0], u[1][0])]);
+  }
+  return out.sort((p, q) => p[0] - q[0]);
+}
+// The ground-floor windows a storefront covers, or would cut in two, are left out: the strips of the wall (whole window
+// bays) drawn with door kind BLANK. du: the wall's door, whose own bay the shader leaves blank already.
+const BLANK = 8;
+function blankBays(spans, L, win, du) {
+  const type = win[3] % 10, sp = win[2] / 20, half = win[1] / 40 + 0.14, out = [];
+  if (!spans.length || type > 4.5) return out;           // (blank walls, and shop floors: all glass, fronts and all)
+  const add = (u0, u1) => { const p = out[out.length - 1]; if (p && u0 < p[1] + 0.01) p[1] = Math.max(p[1], u1); else out.push([u0, u1]); };
+  if (type > 1.5 && type < 3.5) for (const [u0, u1] of spans) add(Math.max(0, u0 - 0.3), Math.min(L, u1 + 0.3));
+  else {
+    const nb = Math.floor(L / sp), off = (L - nb * sp) / 2;
+    for (let k = 0; k < nb; k++) { const c = off + (k + 0.5) * sp; if (spans.some(([u0, u1]) => c + half > u0 - 0.1 && c - half < u1 + 0.1)) add(c - sp / 2, c + sp / 2); }
+  }
+  return du < 0 ? out : out.flatMap(([u0, u1]) => [[u0, Math.min(u1, du - 1.9)], [Math.max(u0, du + 1.9), u1]]).filter(([u0, u1]) => u1 - u0 > 0.02);
+}
+
+function wallsForRing(B, r, y0, y1, s, seed, doorEdge = -1, doorAttr = NODOOR, fronts = null) {
   const n = r.length;
   const inf = [s.info[0], s.info[1], 0, seed];
   const st = { wall: s.wall, trim: s.trim, roof: s.roof, win: s.win, info: inf, door: NODOOR };
@@ -116,9 +155,16 @@ function wallsForRing(B, r, y0, y1, s, seed, doorEdge = -1, doorAttr = NODOOR) {
     const L = Math.hypot(dx, dz); if (L < 0.05) continue;
     const nrm = [dz / L, 0, -dx / L];
     inf[2] = L; st.door = i === doorEdge ? doorAttr : NODOOR;
-    const p1 = [a[0], y0, a[1]], p2 = [b[0], y0, b[1]], p3 = [b[0], y1, b[1]], p4 = [a[0], y1, a[1]];
-    B.tri(p1, p2, p3, nrm, [0, y0], [L, y0], [L, y1], st);
-    B.tri(p1, p3, p4, nrm, [0, y0], [L, y1], [0, y1], st);
+    const own = st.door;
+    const strip = (u0, u1, door) => {
+      if (u1 - u0 < 0.01) return;
+      const P = (u, y) => [a[0] + dx * u / L, y, a[1] + dz * u / L]; st.door = door;
+      B.tri(P(u0, y0), P(u1, y0), P(u1, y1), nrm, [u0, y0], [u1, y0], [u1, y1], st);
+      B.tri(P(u0, y0), P(u1, y1), P(u0, y1), nrm, [u0, y0], [u1, y1], [u0, y1], st);
+    };
+    let u = 0;
+    for (const [u0, u1] of fronts ? blankBays(shopSpans(fronts, a, b), L, s.win, i === doorEdge ? doorAttr[0] / 10 - 0.1 : -1) : []) { strip(u, u0, own); strip(u0, u1, [0, BLANK]); u = u1; }
+    strip(u, L, own);
   }
 }
 
@@ -530,6 +576,21 @@ function pickDoor(outer, dk, RI, rnd) {
   return { i: best, u, L, a, ax, az, nx: az, nz: -ax, x: a[0] + ax * u, z: a[1] + az * u };
 }
 
+// The door moves along its wall to where no storefront stands (half: the room its steps and canopy need to each side);
+// d.lo, d.hi: how far the wall is free beside it, for the ramp. Where there is no room it stays: behind the shop.
+function clearOfShops(d, spans, half) {
+  d.lo = 0; d.hi = d.L; if (!spans.length) return d;
+  let best = null, p = 0;
+  for (const [u0, u1] of [...spans, [d.L, d.L]]) {
+    if (u0 - p >= 2 * half) { const u = Math.min(u0 - half, Math.max(p + half, d.u)); if (!best || Math.abs(u - d.u) < Math.abs(best[0] - d.u)) best = [u, p, u0]; }
+    p = Math.max(p, u1);
+  }
+  if (!best) return d;
+  [d.u, d.lo, d.hi] = best;
+  d.x = d.a[0] + d.ax * d.u; d.z = d.a[1] + d.az * d.u;
+  return d;
+}
+
 function porch(D, d, rnd, roofCol, eave) {
   const { a, ax, az, nx, nz, L, u: du } = d;
   const pw = Math.min(5.2, Math.max(2.4, L * (0.38 + rnd() * 0.3)));
@@ -559,6 +620,7 @@ function entrance(D, d, yb, opt) {
   const cd = opt.resid ? 1.3 : 1.8, cwid = dw + (opt.resid ? 0.9 : 1.6);
   let c = at(cd / 2);
   D.far.up(c[0], yb + 3.18, c[1], ax, az, cwid, 0.28, cd, opt.canopy, opt.canopyK);
+  d.name = [yb + 3.45, 0.5, cwid + 0.8, cd - 0.25];                                    // the building's name stands on the canopy
   // steps up to the door: a landing plus one deeper slab per riser
   const n = Math.round(yb / 0.15);
   const sw = dw + 1.3;
@@ -575,7 +637,7 @@ function entrance(D, d, yb, opt) {
   let rampSide = 0;
   if (!opt.resid && yb >= 0.24) {
     const rl = Math.min(7.2, yb * 12) + 0.4, need = sw / 2 + 0.25 + rl + 0.6;
-    if (u + need < d.L) rampSide = 1; else if (u - need > 0) rampSide = -1;
+    if (u + need < d.hi) rampSide = 1; else if (u - need > d.lo) rampSide = -1;
     if (rampSide) ramp(D, d, rampSide, sw / 2 + 0.25, rl, yb, opt);
   }
   stairSides(D, d, u, sw, yb, n, rise, foot, opt.stepK === K_STONE ? opt.step : null, rampSide);
@@ -691,10 +753,10 @@ function leadWalk(D, d, uu, off, width, opt) {
 // framing the door, or (on long fronts) a pedimented portico on four columns with a stone platform and steps. It is kept
 // under the second-floor sills (top); the facade shader leaves the bays beside the door blank (door kind 6).
 function frontispiece(D, d, yb, o) {
-  const { a, ax, az, nx, nz, u, L } = d;
+  const { a, ax, az, nx, nz, u } = d;
   const at = (uu, off) => [a[0] + ax * uu + nx * off, a[1] + az * uu + nz * off];
   const portico = o.portico, half = portico ? 3.5 : 2.05, pw = portico ? 0.62 : 0.45, pd = portico ? 0.62 : 0.24;
-  if (u - half - 1.2 < 0 || u + half + 1.2 > L) return false;
+  if (u - half - 1.2 < d.lo || u + half + 1.2 > d.hi) return false;
   const yE = Math.min(o.top - 1.55, yb + (portico ? 4.4 : 3.95));      // underside of the entablature
   if (yE < yb + 3.3) return false;
   const S = o.stone, S2 = jitter(o.stone, 0.62, 0.1), off = portico ? 2.6 : pd / 2;
@@ -705,6 +767,7 @@ function frontispiece(D, d, yb, o) {
     D.near.up(c[0], yE - 0.26, c[1], ax, az, pw + 0.2, 0.26, pd + 0.2, S2, K_STONE);    // capital
   }
   const W = 2 * half + pw + 0.5, dep = portico ? off + pd / 2 + 0.25 : 0.5;
+  d.name = [yE + 0.05, 0.52, W - 0.3, dep];                                           // where the building's name goes (streetlife.js): on the frieze
   let c = at(u, dep / 2);
   D.far.up(c[0], yE, c[1], ax, az, W, 0.62, dep, S, K_STONE);                          // architrave + frieze
   c = at(u, (dep + 0.16) / 2);
@@ -745,7 +808,7 @@ function frontispiece(D, d, yb, o) {
   let rampSide = 0;
   if (yb >= 0.24) {
     const rl = Math.min(7.2, yb * 12) + 0.4, need = sw / 2 + 0.25 + rl + 0.6;
-    if (u + need < L) rampSide = 1; else if (u - need > 0) rampSide = -1;
+    if (u + need < d.hi) rampSide = 1; else if (u - need > d.lo) rampSide = -1;
     if (rampSide) ramp(D, d, rampSide, sw / 2 + 0.25, rl, yb, { step: o.step, stepK: K_STONE, walks: o.walks, ramps: o.ramps, RI: o.RI });
   }
   if (!portico) stairSides(D, d, u, sw, yb, n, rise, foot, o.step, rampSide);
@@ -761,6 +824,7 @@ export function buildBuildings(world, scene, hiddenIds = new Set(), standIn = nu
   const chunks = new Map(), details = new Map(), stands = new Map();
   const records = [];
   const RI = roadIndex(world);
+  const fronts = shopFronts(world);
   const walks = [], ramps = [];   // entrance walks and aprons (decimetre rings), kept free of grass; ramp centres
   for (const b of world.b) {
     const [oFlat, hFlat, hdm, mhdm, roofCode, archIdx, nameIdx, id, obb, ov] = b;
@@ -808,6 +872,8 @@ export function buildBuildings(world, scene, hiddenIds = new Set(), standIn = nu
     if (dk0 && mh < 0.5 && h > 2.4) {
       door = pickDoor(outer, dk0, RI, rnd);
       if (door) {
+        const own = fronts.own.get(records.length - 1), spans = shopSpans(fronts.on.get(records.length - 1), door.a, outer[(door.i + 1) % outer.length]);
+        if (dk0 !== 3 || own) clearOfShops(door, spans, dk0 === 1 ? 1.2 : dk0 === 2 ? 2.7 : 1.6); else { door.lo = 0; door.hi = door.L; }
         const dk = dk0 === 4 && door.L >= 6.2 ? 5 : dk0;
         doorEdge = door.i; doorAttr = [Math.round(door.u * 10) + 1, dk];
         rec.door = [+door.x.toFixed(2), +door.z.toFixed(2), +door.nx.toFixed(3), +door.nz.toFixed(3)];
@@ -831,10 +897,11 @@ export function buildBuildings(world, scene, hiddenIds = new Set(), standIn = nu
             canopy: masonry && !modern ? trim : C_DARKM, canopyK: masonry && !modern ? K_STONE : K_DARK,
             step: masonry ? jitter(trim, 0.4, 0.1) : C_CONC, stepK: masonry ? K_STONE : K_CONC, RI, walks, ramps });
         }
+        if (own && dk > 1.5) rec.sign = { name: own, at: dk === 3 ? [3.2, 0.5, Math.min(5.5, door.L - 0.8), 0] : door.name, bg: dk === 3 || matCode > 1.5 ? '#2a2f33' : (ov && ov.trim) || A.trim };
       }
     }
     const y0 = mh;
-    wallsForRing(B, outer, y0, eave, s, seed, doorEdge, doorAttr);
+    wallsForRing(B, outer, y0, eave, s, seed, doorEdge, doorAttr, stand ? null : fronts.on.get(records.length - 1));
     for (const hr of holes) wallsForRing(B, hr, y0, eave, s, seed);
     const area = Math.abs(ringArea(outer));
     const fascia = isHouse || A.name === 'farm' || A.name === 'garage' ? jitter(trim, 0.5, 0.05) : C_GUTTER;
@@ -1049,6 +1116,7 @@ void facadeCore(float fw, float fwr) {
   float matk = floor(vWin.w / 10.0 + 0.001), type = vWin.w - matk * 10.0;
   float base = vInfo.x, eave = vInfo.y, segL = vInfo.z, seed = vInfo.w;
   float dk = vFac.w, du = vFac.z;
+  bool cut = dk > 7.5 && dk < 8.5; if (cut) dk = 0.0;     // a storefront stands here: no ground-floor windows (blankBays)
   bool fronti = dk > 5.5 && dk < 6.5;     // institutional door inside a stone frontispiece or portico (instanced)
   if (fronti) dk = 2.0;
   bool gable = eave > 500.0;
@@ -1148,7 +1216,7 @@ void facadeCore(float fw, float fwr) {
     bool resid = house || fh < 3.5;
     fh = avail / nfl;
     float fy = y - base, fl = floor(fy / fh), ly = fy - fl * fh;
-    bool shop = type > 5.5 && fl < 0.5 && base < 2.0, ribbon = type > 1.5 && type < 2.5, bays = false, none = false;
+    bool shop = type > 5.5 && fl < 0.5 && base < 2.0, ribbon = type > 1.5 && type < 2.5, bays = false, none = cut && fl < 0.5;
     float hw = ww * 0.5, sill = max(0.85, fh * 0.22), hh = fh * 0.84;
     if (house) hh = min(hh, sill + 1.55);
     vec4 op; float ar = 0.0, px = u, bu = u, nb = 1.0, bp = 1.6, roomI, rcx, rw, rd, rH = fh - 0.3, ry0 = 0.0, recess, kind, scat = -1.0;   // bp: from bar to bar in wide glass
@@ -1169,7 +1237,7 @@ void facadeCore(float fw, float fwr) {
     } else {                              // punched windows in bays
       bays = true; nb = floor(segL / sp);
       float off = (segL - nb * sp) * 0.5; bu = u - off; roomI = floor(bu / sp);
-      none = nb < 0.5 || roomI < 0.0 || roomI >= nb || (dk > 0.5 && fl < 0.5 && abs(off + (roomI + 0.5) * sp - du) < hw + dw * 0.5 + sw + 0.25 + (fronti ? 1.25 : 0.0));
+      none = none || nb < 0.5 || roomI < 0.0 || roomI >= nb || (dk > 0.5 && fl < 0.5 && abs(off + (roomI + 0.5) * sp - du) < hw + dw * 0.5 + sw + 0.25 + (fronti ? 1.25 : 0.0));
       px = bu - (roomI + 0.5) * sp; op = vec4(-hw, hw, sill, hh); rcx = 0.0; rw = sp * 0.5;
       rd = resid ? 4.0 : 6.0; recess = masonry ? 0.2 : 0.1; kind = resid ? 1.0 : 0.0;
       if (type > 0.5 && type < 1.5) ar = hw;
