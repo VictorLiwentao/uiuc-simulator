@@ -13,7 +13,7 @@ import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
 import { GLSL_EDGES } from './edges-glsl.js';
 import { LANDMARK_IDS } from './landmarks/index.js';
 import { onLandmarks } from './lmwatch.js';
-import { GLSL_TERRAIN, TU } from './terrain.js';
+import { GLSL_TERRAIN, TU, lieFlat } from './terrain.js';
 import { carParts, CAR_KINDS, CAR_SIZE, carPaint } from './vehicles.js';
 
 // ---------------------------------------------------------------- small helpers
@@ -487,7 +487,7 @@ function dressMaterial(atlas, regions) {
 
 // flat strips over the road ribbons: parking lanes (asphalt + white line + stall ticks) and concrete gutters
 function stripMaterial() {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -7 });
+  const m = lieFlat(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), -12);
   return fogify(m, (sh) => {
     sh.uniforms.uNoise = U.uNoise; texUniforms(sh);
     sh.vertexShader = sh.vertexShader

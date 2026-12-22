@@ -85,6 +85,7 @@ python3 tools/fetch_osm.py      # one Overpass request, cached to data/osm.json 
 python3 tools/fetch_osm.py pois # shops and amenities for the storefronts, cached to data/pois.json
 python3 tools/fetch_dem.py      # USGS 3DEP 2 m elevation for the map box, data/dem/ (~25 MB, not committed)
 npm run bake                    # build_world.py -> world.json, bake_terrain.py -> terrain.bin, -> data/pack/*.gz
+python3 tools/restore_loops.py  # only the closed walks, into the pack as it is (a full bake also rerolls cars and trees)
 ```
 
 Coordinates are local metres (+x east, +z south) around the Main Quad (40.10735, -88.22720); see

@@ -6,6 +6,7 @@ import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
 import { ring } from './data.js';
 import { plainLots } from './lots.js';
 import { creekChannel, creekMask, creekCuts, creekCutMask } from './creek.js';
+import { lieFlat } from './terrain.js';
 import { RIBBON, ROAD_LIFT, GROUND } from './layers.js';
 import { GLSL_TEX, texUniforms } from './textures.js';
 import { streetIndex, subLine, cutWalks, strips, triangles, trimKerbs, runStrips, roadLine, onto, hull, Cells, box, area } from './paving.js';
@@ -219,18 +220,10 @@ function dropMeters(world, dropped) {
   S.meters = keep;
 }
 
-// Sidewalks the map leaves out, as unnamed footways in the bake's own shape ([4, 22, flat dm, -1, 0, 0]), appended to
-// the END of world.roads once per world (curb runs and traffic lines are index-aligned with the roads, so no existing
-// index moves). Their ends sit exactly on the stubs they join, so walkers carry on along them. Runs before anything
-// else reads the roads (traffic, grass, spawns, StreetLife).
-//  - Wright Street's west side from Daniel to Chalmers (only stubs at each end), 2.2 m outside the parking-lane kerb
-//  - Armory Avenue's north side from the Fifth Street crossing to the drive by Armory House (stubs at z 203)
-const MISSING_WALKS = [
-  [[-152.3, -61.6], [-148.6, -55.6], [-147.9, -50.5], [-147.4, -22.4], [-147.1, 6.0], [-146.8, 38.0], [-147.4, 43.0], [-149.2, 46.5]],
-  [[-397.5, 203.1], [-372.0, 203.3], [-345.7, 203.6], [-331.6, 203.5], [-317.0, 203.4]],
-];
 // Walks the map draws through a building, reshaped: [first point, last point (to find the way), new points, width (dm)],
-// then extra pieces [points, width] appended to the roads like the missing walks above.
+// then extra pieces [points, width], unnamed footways in the bake's own shape ([4, 22, flat dm, -1, 0, 0]) appended to
+// the END of world.roads once per world (curb runs and traffic lines are index-aligned with the roads, so no existing
+// index moves). Runs before anything else reads the roads (traffic, grass, spawns, StreetLife).
 //  - Gregory Drive's south sidewalk past Irwin Doctoral Study Hall (the 1905 Surveying Building): the map's line runs
 //    along the building's north face, so a 1.8 m walk went half into the hall. The hall really does stand at the
 //    street: a renovation photo of its north gable end (Shive-Hattery project page) shows the stone base behind a
@@ -247,11 +240,11 @@ const RESHAPED_WALKS = [
 const RESHAPED_EXTRA = [
   [[[-184.0, 358.4], [-197.3, 358.38]], 5],
   [[[-197.3, 358.38], [-198.6, 359.3], [-205.1, 359.35], [-208.9, 359.6]], 18],
+  [[[61.0, -839.5], [57.0, -838.6], [52.6, -838.5]], 22],   // past the end of the drive to the Coordinated Science Laboratory's door
 ];
 export function addMissingWalks(world) {
   if (world._walksAdded) return; world._walksAdded = true;
   const dm = (pts) => pts.flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]);
-  for (const pts of MISSING_WALKS) world.roads.push([4, 22, dm(pts), -1, 0, 0]);
   let found = 0;
   for (const [a, b, pts, w] of RESHAPED_WALKS) {
     const A = dm([a, b]);
@@ -550,8 +543,8 @@ function buildAreaMeshes(world, scene, TR, drawn) {
     geo.setAttribute('aCls', new THREE.Float32BufferAttribute(aCls, 1));
     const nrm = new Int8Array(aCls.length * 4); for (let i = 1; i < nrm.length; i += 4) nrm[i] = 127;
     geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 4, true)); geo.setIndex(index);
-    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -0.06, polygonOffsetUnits: -2 });
-    // (a factor of -1 lifts it by a pixel's height, 30 cm at 230 m: enough to hide every bay line laid 3 cm above it from the air)
+    const mat = lieFlat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), -4, 0.06);
+    // (pulled by a whole pixel it stood 30 cm higher at 230 m: enough to hide every bay line laid 3 cm above it from the air)
     fogify(mat, (shader) => {
       shader.uniforms.uNoise = U.uNoise; texUniforms(shader);
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float aCls; varying float vCls; varying vec3 vAW;')
@@ -622,8 +615,9 @@ function buildAreaMeshes(world, scene, TR, drawn) {
 // nowhere more than 1.2 cm (`under`) under it, stays whole (areas lie 2 cm up: bare ground showed in patches through a plaza's paving, an
 // eighth of it all). The rest is cut into squares of the ground grid, 8 x 8 cells, then 4, 2 and 1, and a cell along its
 // own fold (gridH): there it lies on the drawn ground exactly, with no more triangles than the ground itself. Hands
-// convex polygons [x, z, ...], wound like the triangle, to emit.
-export function drape(TR, ax, az, bx, bz, cx, cz, emit, under = 0.012, over = 0.05) {
+// convex polygons [x, z, ...], wound like the triangle, to emit. (`fine`: down to quarter cells, for what must also hide a
+// walk. In a saddle the land the picture is warped by stands over the drawn grid, and the walks' corners stand on it.)
+export function drape(TR, ax, az, bx, bz, cx, cz, emit, under = 0.012, over = 0.05, fine = false) {
   const D = TR.dx, X0 = TR.x0 + D / 2, Z0 = TR.z0 + D / 2, H = TR.h, NX = TR.nx, NZ = TR.nz;
   // the higher of the drawn grid (gridH) and the land the picture is warped by (TR.height), from the same four samples
   const h = (x, z) => {
@@ -662,7 +656,8 @@ export function drape(TR, ax, az, bx, bz, cx, cz, emit, under = 0.012, over = 0.
   const go = (q, m) => {   // m cells to the square q was cut to
     if (m <= 8 && flat(q)) { fan(q); return; }
     const X = [], Z = []; m /= 2;
-    if (m < 1) { slice(q, 1 / D, 1 / D, -(X0 + Z0) / D, Z); Z.forEach(fan); return; }
+    if (m === 0.5) { slice(q, 1 / D, 1 / D, -(X0 + Z0) / D, Z); if (!fine) { Z.forEach(fan); return; } for (const p of Z) { if (flat(p)) { fan(p); continue; } const X = [], Y = []; slice(p, 2 / D, 0, -2 * X0 / D, X); for (const r of X) slice(r, 0, 2 / D, -2 * Z0 / D, Y); for (const r of Y) go(r, 0.5); } return; }
+    if (m < 0.25) { fan(q); return; }
     slice(q, 1 / D / m, 0, -X0 / D / m, X); for (const p of X) slice(p, 0, 1 / D / m, -Z0 / D / m, Z);
     for (const p of Z) go(p, m);
   };
@@ -1514,7 +1509,7 @@ function brickLane(c, pts, s0, hw, side, TR) {
 }
 
 function roadMaterial() {
-  const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const mat = lieFlat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, side: THREE.DoubleSide }));
   fogify(mat, (shader) => {
     shader.uniforms.uNoise = U.uNoise; texUniforms(shader);
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aRoad; attribute vec3 aLane; attribute vec2 aKerb; varying vec4 vRoad; varying vec3 vLane; varying vec2 vKerb; varying vec3 vRW;')
