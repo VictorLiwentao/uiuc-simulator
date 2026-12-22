@@ -593,7 +593,7 @@ export function build(kit) {
     {
       const L = HX1 - WX1, fr = frame(HX1, HZ0, 0, -1), holes = [];
       for (let k = 0; k < 7; k++) high(fr, holes, 2.4 + k * 4.6, 1.5, 5.2, 7.3);
-      wall(fr, 0, L, 3.9, KE, holes, K_BRK);
+      wall(fr, 0, L, 3.9, KE, holes, K_BRK); wall(fr, 0, 3, -0.2, 3.9, [], K_BRK);   // (down to the ground past the annex's end)
       band(Bk, K_BRK, fr, L, KE - 0.62, KE - 0.4, 0.1);
     }
     // hall, east gable facing the Ceramics Building: stepped parapet with stone coping and kneelers, oculus, louvre

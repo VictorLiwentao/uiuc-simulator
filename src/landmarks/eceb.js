@@ -127,6 +127,7 @@ export function build(kit) {
   const roofCap = (ring, y) => {
     G.grey.push(kit.extrude(kit.offset(ring, -0.05), y - 0.75, y - 0.6));                // membrane, below the parapet
     G.grey.push(kit.extrude(kit.offset(ring, 0.06), y, y + 0.12, [kit.offset(ring, -0.38)])); // metal coping
+    G.grey.push(kit.extrude(kit.offset(ring, -0.1), y - 0.62, y, [kit.offset(ring, -0.35)]));   // the parapet's back, seen from the roof
   };
 
   // ---------------------------------------------------------------- plan (local metres)

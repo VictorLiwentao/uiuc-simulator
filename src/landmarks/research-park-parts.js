@@ -292,7 +292,7 @@ export function* makeRP(kit, tag, opts = {}) {
   // patio table with an umbrella (plazas, restaurant patios)
   pre('umbrella', (A) => {
     A('paint', cy(0.45, 0.45, 0.04, 0, 0.72, 0, 10), '#33363a'); A('paint', cy(0.04, 0.04, 2.3, 0, 0, 0, 6), '#d8d8d4');
-    A('paint', new THREE.ConeGeometry(1.4, 0.45, 8, 1, true).translate(0, 2.35, 0), '#2f4f5f');
+    A('paint', kit.canopy(1.4, 0.45, 0, 2.13, 0), '#2f4f5f');
     for (const a of [0, 1.57, 3.14, 4.71]) A('paint', bx(0.4, 0.45, 0.4, Math.cos(a) * 0.75, 0, Math.sin(a) * 0.75), '#3a3d40');
   });
   pre('planter', (A) => { A('TR', cy(0.7, 0.62, 0.55, 0, 0, 0, 10), C.concLt); A('paint', cy(0.62, 0.62, 0.03, 0, 0.53, 0, 10), '#3f3328'); });
@@ -371,7 +371,7 @@ export function* makeRP(kit, tag, opts = {}) {
         if (b < u1 - 0.01) H.sq(PM, pc, F, b, ys, yh, 0, Dp, 1);
       }
       H.fq(H.GL, glass, F, u0 + 0.01, u1 - 0.01, ys, yh, Dp);
-      H.hq(H.TR, st.sillC || (st.mat === 'BR' ? '#cfc6b2' : c), F, u0, u1, ys, -0.04, Dp, 1);
+      { const sc = st.sillC || (st.mat === 'BR' ? '#cfc6b2' : c); H.hq(H.TR, sc, F, u0, u1, ys, -0.05, Dp, 1); H.fq(H.TR, sc, F, u0, u1, ys - 0.07, ys, -0.05); H.hq(H.TR, sc, F, u0, u1, ys - 0.07, -0.05, 0, -1); }   // (1 cm proud of the bands, 1 cm behind the pilasters)
       H.hq(PM, pc, F, u0, u1, yh, 0, Dp, -1);
       // mullions and a transom
       const ms = st.mull ?? (st.ribbon ? 0 : 1.5);
@@ -496,18 +496,19 @@ export function* makeRP(kit, tag, opts = {}) {
     const Q = (s, t, y) => (alongU ? P(s, y, t) : P(t, y, s));
     const Nn = (ds, dt, dy) => (alongU ? N(ds, dy, dt) : N(dt, dy, ds));
     const r0 = S0 + inset, r1 = S1 - inset;
-    H.quad(H.RF, rc, Q(S0, ta, yE), Q(S1, ta, yE), Q(r1, tc, yR), Q(r0, tc, yR), Nn(0, -1, 1));
-    H.quad(H.RF, rc, Q(S1, tb, yE), Q(S0, tb, yE), Q(r0, tc, yR), Q(r1, tc, yR), Nn(0, 1, 1));
+    const tr = st.trimC || '#e8e6e0', slope = rt === 'hip' ? H.quad : (...a) => H.sheet(...a, 0.04, tr);   // (a gable's roof is seen from below past its ends)
+    slope(H.RF, rc, Q(S0, ta, yE), Q(S1, ta, yE), Q(r1, tc, yR), Q(r0, tc, yR), Nn(0, -1, 1));
+    slope(H.RF, rc, Q(S1, tb, yE), Q(S0, tb, yE), Q(r0, tc, yR), Q(r1, tc, yR), Nn(0, 1, 1));
     if (rt === 'hip') { H.tri(H.RF, rc, Q(S0, tb, yE), Q(S0, ta, yE), Q(r0, tc, yR), Nn(-1, 0, 1)); H.tri(H.RF, rc, Q(S1, ta, yE), Q(S1, tb, yE), Q(r1, tc, yR), Nn(1, 0, 1)); }
     else {
       // gable ends: wall-coloured triangles at the box ends (just inside the eaves), thin verge boards
       const gc = st.gableC || st.c, GM = st.gableM ? H[st.gableM] : H[st.mat || 'BR'];
       for (const [s, sd] of [[S0 + ov, -1], [S1 - ov, 1]]) H.tri(GM, gc, Q(s, ta + ov, top), Q(s, tb - ov, top), Q(s, tc, yR - ov * pitch * 0 - 0.02), Nn(sd, 0, 0));
-      for (const [s, sd] of [[S0, -1], [S1, 1]]) { H.quad(H.TR, st.trimC || '#e8e6e0', Q(s, ta, yE - 0.2), Q(s, tc, yR - 0.2), Q(s, tc, yR), Q(s, ta, yE), Nn(sd, 0, 0)); H.quad(H.TR, st.trimC || '#e8e6e0', Q(s, tc, yR - 0.2), Q(s, tb, yE - 0.2), Q(s, tb, yE), Q(s, tc, yR), Nn(sd, 0, 0)); }
+      for (const [s, sd] of [[S0, -1], [S1, 1]]) { H.sheet(H.TR, tr, Q(s, ta, yE - 0.2), Q(s, tc, yR - 0.2), Q(s, tc, yR), Q(s, ta, yE), Nn(sd, 0, 0)); H.sheet(H.TR, tr, Q(s, tc, yR - 0.2), Q(s, tb, yE - 0.2), Q(s, tb, yE), Q(s, tc, yR), Nn(sd, 0, 0)); }
     }
-    // soffit under the eaves
-    const so = [Q(S0, ta, yE), Q(S1, ta, yE), Q(S1, tb, yE), Q(S0, tb, yE)];
-    H.quad(H.TR, st.trimC || '#e8e6e0', so[0], so[3], so[2], so[1], [0, -1, 0]);
+    // soffit under the eaves (from gable to gable)
+    const s0 = rt === 'hip' ? S0 : S0 + ov, s1 = rt === 'hip' ? S1 : S1 - ov;
+    H.quad(H.TR, tr, Q(s0, ta, yE), Q(s0, tb, yE), Q(s1, tb, yE), Q(s1, ta, yE), [0, -1, 0]);
     return yR;
   }
   // terrain levelling (see reliefAt): snapB() marks the buckets, levelOn(snap, ring) lifts or drops everything added
@@ -868,7 +869,7 @@ export function* buildParts(kit) {
     const h = id === 'w138383870' ? 15 : 11;
     H.add(H.MT, kit.cyl(r, r, h, f.cx, 0, f.cz, 18), '#c9cccc');
     for (let y = 1.2; y < h; y += 1.2) H.add(H.MT, kit.cyl(r + 0.04, r + 0.04, 0.08, f.cx, y, f.cz, 18), '#a9adae');
-    H.add(H.MT, THREE_Cone(kit, r, h).translate(f.cx, 0, f.cz), '#dcdedd');
+    H.add(H.MT, kit.canopy(r * 1.02, r * 0.5, f.cx, h, f.cz, 18), '#dcdedd');
     done.add(id);
   }
   yield;
@@ -964,7 +965,6 @@ export function* buildParts(kit) {
 
 // small helpers kept out of the toolkit
 function txt2(c, s, x, y, px, col) { c.font = `800 ${px}px "Helvetica Neue", Helvetica, Arial, sans-serif`; c.fillStyle = col; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(s, x, y); }
-function THREE_Cone(kit, r, h) { return new kit.THREE.ConeGeometry(r * 1.02, r * 0.5, 18, 1, true).translate(0, h + r * 0.25, 0); }
 
 // ================================================================================================ the I Hotel
 // I Hotel and Illinois Conference Center, 1900 South First Street: just east of the box, handed over in round 12 with
@@ -1029,8 +1029,8 @@ function* buildHotel(R, kit) {
       if (run && (!best || run[1] - run[0] > best[1] - best[0])) best = run;
       if (!best || best[1] - best[0] < 6) continue;
       const P = (u, vv, y) => { const [x, z] = ob.W(u, vv); return [x, y, z]; };
-      H.quad(H.MT, '#1f2c46', P(best[0], v, yT + 0.35), P(best[1], v, yT + 0.35), P(best[1], v + 1.9, yT + 0.95), P(best[0], v + 1.9, yT + 0.95), [0, 1, 0]);
-      H.quad(H.MT, '#9aa0a3', P(best[0], v, yT), P(best[1], v, yT), P(best[1], v, yT + 0.35), P(best[0], v, yT + 0.35), [ob.s, 0, -ob.c]);
+      H.sheet(H.MT, '#1f2c46', P(best[0], v, yT + 0.35), P(best[1], v, yT + 0.35), P(best[1], v + 1.9, yT + 0.95), P(best[0], v + 1.9, yT + 0.95), [0, 1, 0]);
+      H.sheet(H.MT, '#9aa0a3', P(best[0], v, yT), P(best[1], v, yT), P(best[1], v, yT + 0.35), P(best[0], v, yT + 0.35), [ob.s, 0, -ob.c]);
     }
     R.levelOn(sn, fp.outer, padY);
   }

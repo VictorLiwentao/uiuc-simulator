@@ -561,7 +561,7 @@ export function build(kit) {
   });
   facade(FQ, [R3[1], R3[2]], 13.0, { cs: QCOL, y0: 4.65, win: (ri, i) => (ri === 0 && i >= 3 && i <= 8) ? { sill: 5.3 } : null });
   edges(SWB).forEach((F) => {
-    if (isE(F, 'u', -25.0)) facade({ ...F, s0: 46.4 }, R3, 13.0, { n: 2 });
+    if (isE(F, 'u', -25.0)) { facade({ ...F, s0: 46.4 }, R3, 13.0, { n: 2 }); facade({ ...F, s1: 20.8 }, [R3[2]], 13.0, { y0: CAFE - 0.1, n: 1 }); }   // (and its corner above the cafe roof)
     else facade(F, R3, 13.0, { n: isE(F, 'u', -43.4) ? 10 : 5 });
   });
   bands(SB, F => isE(F, 'v', 46.4) ? QS.flatMap(o => [[UC - o - 0.78, UC - o + 0.78], [UC + o - 0.78, UC + o + 0.78]]) : []); bands(SWB);

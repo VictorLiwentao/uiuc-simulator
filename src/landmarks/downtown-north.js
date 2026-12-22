@@ -388,13 +388,7 @@ export function* build(kit) {
       F.fbox(S('#a7a399'), fr, 0.15, L - 0.15, 3.75, 4.95, -0.24, 0.02);
       X.text(S('#2b2b2b'), fr, 'JOS. KUHN & CO.', L / 2, 3.98, 0.78, 0.8, -0.26);
       const y = 3.7, out = 1.7, drop = 0.75;
-      for (let uu = 0.4, k = 0; uu < L - 0.4; uu += 0.55, k++) {
-        const ub = Math.min(L - 0.4, uu + 0.55), pc = k % 2 ? S('#ece8dc') : S('#2f5a3a');
-        F.quad(pc, fr.P(uu, y, -0.24), fr.P(ub, y, -0.24), fr.P(ub, y - drop, -out), fr.P(uu, y - drop, -out), [fr.n[0], 1.5, fr.n[2]]);
-        F.fq(pc, fr, uu, ub, y - drop - 0.32, y - drop, -out);
-      }
-      F.quad(S('#2f5a3a'), fr.P(0.4, y, -0.24), fr.P(0.4, y - drop, -out), fr.P(0.4, y - drop - 0.32, -out), fr.P(0.4, y - 0.3, -0.24), [-fr.d[0], 0, -fr.d[2]]);
-      F.quad(S('#2f5a3a'), fr.P(L - 0.4, y, -0.24), fr.P(L - 0.4, y - 0.3, -0.24), fr.P(L - 0.4, y - drop - 0.32, -out), fr.P(L - 0.4, y - drop, -out), fr.d);
+      F.awning(S('#2f5a3a'), fr, 0.4, L - 0.4, y, drop, out, 0.32, S('#ece8dc'));
     }
   } catch (err) { log('kuhn', err); }
   yield;
@@ -724,7 +718,7 @@ export function* build(kit) {
       // floor slabs (visible through the openings), a dark core, the roof deck
       for (let i = 1; i < levels.length; i++) F.flatPoly(slab, kit.offset(ring, -0.2), levels[i] - 0.02, 1);
       for (let i = 1; i < levels.length; i++) F.flatPoly(S('#3a3b3d'), kit.offset(ring, -0.2), levels[i] - 0.3, -1);
-      F.ext(core, kit.offset(ring, -9), 0, levels[levels.length - 1] - 0.05);
+      for (const q of kit.inset(ring, 9)) F.ext(core, q, 0, levels[levels.length - 1] - 0.05);
       for (const e of edges) {
         const fr = e.fr, n = Math.max(1, Math.round(e.L / 9));
         for (let i = 1; i < levels.length; i++) { F.fbox(spand, fr, 0, e.L, levels[i] - 0.3, levels[i] + 1.05, -0.05, 0.25); F.fq(S('#2b2c2e'), fr, 0.3, e.L - 0.3, levels[i] + 1.1, levels[i] + 1.14, 0.1); }
@@ -733,15 +727,13 @@ export function* build(kit) {
         // the ground floor: glazed office corner at the Neil end, open bays elsewhere with a low wall
         F.fbox(spand, fr, 0, e.L, 0, 0.9, -0.02, 0.2);
         if (e.nx > 0.9) { F.fq(GL, fr, 0.6, e.L - 0.6, 0.9, 2.9, 0.05); F.fq(S('#26292c'), fr, 0.6, e.L - 0.6, 2.85, 3.0, 0.04); }
-        // inner face of the open floors (so the openings show the deck inside, not the sky)
-        F.quad(core, fr.P(0, 0, 9), fr.P(e.L, 0, 9), fr.P(e.L, levels[levels.length - 1], 9), fr.P(0, levels[levels.length - 1], 9), [-e.nx, 0, -e.nz]);
       }
       F.flatPoly(S('#7d7e7d'), kit.offset(ring, -0.2), top - 1.05, 1);
       // stair and lift tower at the west end, a sign on Hill
       const bb = X.bbox(ring);
       F.boxr(B('#8a4636'), bb.x0 + 4, bb.z0 + 4, 6, 6, 0, top + 3.2);
       F.boxr(P.ls, bb.x0 + 4, bb.z0 + 4, 6.3, 6.3, top + 3.2, top + 3.45);
-      F.fq(GL, F.frame(bb.x0 + 1, bb.z0 + 0.98, 0, -1), 0, 6 - 0.0, 1, top + 2.6, -0.01);
+      F.fq(GL, F.frame(bb.x0 + 7, bb.z0 + 0.98, 0, -1), 0.8, 5.2, 1, top + 2.6, -0.01);
       const he = edges.find(e => e.nz < -0.9 && e.L > 40);
       if (he) { const fr = he.fr; F.fbox(S('#1d3f72'), fr, 5, 13, 3.6, 4.6, -0.4, -0.25); X.text(S('#f1f1f1'), fr, 'PUBLIC PARKING', 9, 3.88, 0.45, 0.48, -0.42); }
       // light poles and cars on the roof, cars on the levels

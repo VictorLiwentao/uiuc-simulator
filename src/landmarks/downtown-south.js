@@ -173,8 +173,8 @@ function virginia(fab, kit) {
       const a0 = i / n * Math.PI, a1 = (i + 1) / n * Math.PI, xa = (x0 + x1) / 2 - Math.cos(a0) * (x1 - x0) / 2, xb = (x0 + x1) / 2 - Math.cos(a1) * (x1 - x0) / 2;
       const ya = 15.4 + Math.sin(a0) * 2.2, yb = 15.4 + Math.sin(a1) * 2.2;
       F.quad(C.roof, [xa, ya, z0], [xb, yb, z0], [xb, yb, z1], [xa, ya, z1], [0, 1, 0]);
+      for (const [z, s] of [[z0 + 0.02, -1], [z1 - 0.02, 1]]) F.quad(TAN, [xa, 15.4, z], [xb, 15.4, z], [xb, yb, z], [xa, ya, z], [0, 0, s]);   // its two round ends
     }
-    F.quad(TAN, [x0, 15.4, z1], [x1, 15.4, z1], [(x0 + x1) / 2, 17.6, z1], [(x0 + x1) / 2, 17.6, z1], [0, 0, 1]);
   }
   F.chimney(TAN, TC2, -1543.6, -1049.8, 2.4, 2.4, 0, 22.5);
   // street block volume: wings to 7.6, the pavilion to 11
@@ -282,7 +282,8 @@ function virginia(fab, kit) {
   }
   // collision: the street block, pavilion and auditorium separately
   kit.uncollideFootprint('w275860063');
-  kit.collidePoly(rect(xW, xE, zF, zB), 8.6); kit.collidePoly(rect(-1569.1, -1554.4, zF - 0.1, zB), 11.9);   // the door bank: keep the game's door point reachable kit.collidePoly(aud, 17.8);
+  kit.collidePoly(rect(xW, xE, zF, zB), 8.6); kit.collidePoly(rect(-1569.1, -1554.4, zF - 0.1, zB), 11.9);   // the door bank: keep the game's door point reachable
+  kit.collidePoly(aud, 17.8);
   kit.collideBox(-1543.6, -1049.8, 2.6, 2.6, 0, 22.5);
   return null;
 }
@@ -752,7 +753,9 @@ function emmanuel(fab, kit, env) {
     if (u1 - u0 > 6) for (let u = u0 + 2; u < u1 - 1.5; u += 3.2) { holes.push({ u, w: 0.8, y0: 1.6, y1: 4.0, arch: true, D: 0.25, rev: LS }); F.sash(P('stone', '#5b4a3a'), fr, { u, w: 0.8, y0: 1.6, y1: 4.0, arch: true }, 0.25, { cols: 1, rows: 3, meet: false }); }
     F.wall(RB, fr, u0, u1, 0, 6.2, holes, 0.25);
     fab.fb(LS, fr, u0 - 0.05, u1 + 0.05, 0, 0.5, -0.06, 0);
-    F.quad(SL, fr.P(u0 - 0.3, 6.2, -0.4), fr.P(u1 + 0.3, 6.2, -0.4), fr.P(u1 + 0.3, 7.4, 1.2), fr.P(u0 - 0.3, 7.4, 1.2), [fr.n[0], 1, fr.n[2]]);
+    F.sheet(SL, fr.P(u0 - 0.3, 6.2, -0.4), fr.P(u1 + 0.3, 6.2, -0.4), fr.P(u1 + 0.3, 7.4, 1.2), fr.P(u0 - 0.3, 7.4, 1.2), [fr.n[0], 1, fr.n[2]]);
+    for (const [u, s] of [[u0, -1], [u1, 1]]) F.tri(RB, fr.P(u, 6.2, 0), fr.P(u, 6.2, 1.15), fr.P(u, 7.36, 1.15), [fr.d[0] * s, 0, fr.d[2] * s]);   // the shed roof's ends
+    F.hq(LS, fr, u0 - 0.3, u1 + 0.3, 6.19, -0.4, 0.02, -1);
     for (const q of [u0 + 0.3, u1 - 0.3]) for (let y = 0.6; y < 6; y += 1.1) fab.fb(LS, fr, q - 0.35, q + 0.35, y, y + 0.5, -0.04, 0);
   });
   F.flatPoly(C.roof, F.wind(kit.offset(rec.r, -1.1)), 7.3);
@@ -779,8 +782,8 @@ function emmanuel(fab, kit, env) {
     fab.fb(LS, f, -0.1, f.L + 0.1, eave - 0.3, eave, -0.12, 0);
     if (east) for (let u = 1; u < f.L; u += 4.2) fab.fb(RB, f, u - 0.35, u + 0.35, 0, eave - 1.2, -0.45, 0);   // buttresses
   });
-  F.quad(SL, [x0 - 0.5, eave - 0.45, zN - 0.3], [xm, ridge, zN - 0.3], [xm, ridge, zS + 0.3], [x0 - 0.5, eave - 0.45, zS + 0.3], [-1, 1, 0]);
-  F.quad(SL, [xm, ridge, zN - 0.3], [x1 + 0.5, eave - 0.45, zN - 0.3], [x1 + 0.5, eave - 0.45, zS + 0.3], [xm, ridge, zS + 0.3], [1, 1, 0]);
+  F.sheet(SL, [x0 - 0.5, eave - 0.45, zN - 0.3], [xm, ridge, zN - 0.3], [xm, ridge, zS + 0.3], [x0 - 0.5, eave - 0.45, zS + 0.3], [-1, 1, 0]);
+  F.sheet(SL, [xm, ridge, zN - 0.3], [x1 + 0.5, eave - 0.45, zN - 0.3], [x1 + 0.5, eave - 0.45, zS + 0.3], [xm, ridge, zS + 0.3], [1, 1, 0]);
   // tower: set back left of the gable, crenellated, louvred pointed belfry openings, thin lancets lower down
   F.ringWalls(rect(tx0, tx1, tz0, tz1), (f) => {
     const Lt = f.L, h = [];

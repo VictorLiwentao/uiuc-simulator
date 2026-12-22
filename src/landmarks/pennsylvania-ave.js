@@ -59,7 +59,7 @@ function law(F, P) {
       F.door(fr, um, 0.24, { w: 2 * dw, h: 2.8, leaf: 2.3, frameP: DK, pull: 'bar' });
       return;
     }
-    if (L < 4) { F.wall(BR, fr, 0, L, 0, YP); return; }
+    if (L < 4) { F.wall(BR, fr, 0, L, 0, YP); F.bq(BR, fr, 0, L, YT + 0.2, YP, 0.3); return; }
     // bays: brick pier, then a cream panel with a tall window strip through the two upper floors
     const n = Math.max(1, Math.round(L / 3.8)), bw = L / n, loggia = north(a, b) && L > 15;
     for (let k = 0; k < n; k++) {

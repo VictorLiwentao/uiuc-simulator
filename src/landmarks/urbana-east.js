@@ -229,7 +229,7 @@ function specs(F, G, C, kit) {
       after: (c) => {
         const fe = c.front, fr = fe.fr, u = fe.L / 2, E = c.E;
         // the navy box over the portal, standing proud, with the two-storey amenity window
-        G.fb(K.navy, fr, u - 8.2, u + 8.2, 4.4, E + 1.4, -0.6, 0.02);
+        G.fb(K.navy, fr, u - 8.2, u + 8.2, 4.4, E + 1.4, -0.6, 0.35, true);
         G.fb(C.black, fr, u - 5.4, u + 5.4, 4.7, 10.8, -2.0, -0.6);                      // the glazed lounge box, standing out
         F.fq(P('stone', '#f3dfae'), fr, u - 5.1, u + 5.1, 4.95, 7.6, -2.0 - FACE.step);   // warm lit room behind the glass
         F.fq(F.GL, fr, u - 5.2, u + 5.2, 4.9, 10.6, -2.0 - 2 * FACE.step);
@@ -249,8 +249,8 @@ function specs(F, G, C, kit) {
         for (const e of c.edges) {
           if (e.L < 30 || e.court) continue;
           for (const ua of [3.0, e.L - 3.0]) {
-            G.fb(C.metal, e.fr, ua - 2.8, ua + 2.8, E + 0.9, E + 1.05, -2.4, 0);
-            for (let k = 0; k < 9; k++) G.fb(C.metal, e.fr, ua - 2.8 + k * 0.7, ua - 2.6 + k * 0.7, E + 1.05, E + 1.25, -2.4, 0);
+            G.fb(C.metal, e.fr, ua - 2.8, ua + 2.8, E + 0.9, E + 1.05, -2.4, 0, true);
+            for (let k = 0; k < 9; k++) G.fb(C.metal, e.fr, ua - 2.8 + k * 0.7, ua - 2.6 + k * 0.7, E + 1.05, E + 1.25, -2.4, 0, true);
           }
         }
         // the pool court: deck, L-shaped pool, a white cabana
@@ -435,7 +435,7 @@ function specs(F, G, C, kit) {
     bands: [{ y0: 2.55, y1: 2.75, p: C.white, out: 0.35 }],
     after: (c) => {
       const fr = c.front.fr, L = c.front.L;
-      for (const t of [0.18, 0.82]) { const u = L * t, hw = 1.6, y2 = 2.75; F.fq(C.door, fr, u - 0.5, u + 0.5, 0.05, 2.2, -0.02); F.fpoly(C.white, fr, [[u - hw, y2], [u + hw, y2], [u, y2 + 0.9]], -1.4); for (const sd of [-1, 1]) F.quad(C.shingle, fr.P(u + sd * (hw + 0.1), y2, -1.5), fr.P(u + sd * (hw + 0.1), y2, 0.1), fr.P(u, y2 + 0.95, 0.1), fr.P(u, y2 + 0.95, -1.5), [fr.d[0] * sd, 1, fr.d[2] * sd]); for (const sd of [-1, 1]) { const q = fr.P(u + sd * (hw - 0.15), 0, -1.3); F.cyl(C.white, 0.08, 0.08, y2, q[0], 0, q[2], 6); } G.walk(fr, u, 1.6, 0, 12); }
+      for (const t of [0.18, 0.82]) { const u = L * t, hw = 1.6, y2 = 2.75; F.fq(C.door, fr, u - 0.5, u + 0.5, 0.05, 2.2, -0.02); F.fpoly(C.white, fr, [[u - hw, y2], [u + hw, y2], [u, y2 + 0.9]], -1.4); for (const sd of [-1, 1]) F.sheet(C.shingle, fr.P(u + sd * (hw + 0.1), y2, -1.5), fr.P(u + sd * (hw + 0.1), y2, 0.1), fr.P(u, y2 + 0.95, 0.1), fr.P(u, y2 + 0.95, -1.5), [fr.d[0] * sd, 1, fr.d[2] * sd]); for (const sd of [-1, 1]) { const q = fr.P(u + sd * (hw - 0.15), 0, -1.3); F.cyl(C.white, 0.08, 0.08, y2, q[0], 0, q[2], 6); } G.walk(fr, u, 1.6, 0, 12); }
     },
   });
   // 1004-1008 W Main (University Group): buff brick street faces, grey siding in the court, stacked balcony towers with
@@ -679,7 +679,7 @@ function specs(F, G, C, kit) {
     roof: { type: 'flat', par: 0.6, cope: C.white, wallP: K.eifsTan }, door: false,
     after: (c) => {
       const fr = c.front.fr, u = c.front.L * 0.25;
-      G.fb(K.dqRed, fr, u - 2.2, u + 2.2, 3.5, c.E + 2.2, -0.3, 2.0); G.fb(C.white, fr, u - 2.3, u + 2.3, c.E + 2.2, c.E + 2.4, -0.4, 2.1);
+      G.fb(K.dqRed, fr, u - 2.2, u + 2.2, 3.5, c.E + 2.2, -0.3, 2.0, true); G.fb(C.white, fr, u - 2.3, u + 2.3, c.E + 2.2, c.E + 2.4, -0.4, 2.1, true);
       F.letters(C.white, fr, 'DQ', u, c.E + 0.2, 1.3, 1.25, -0.32, 0.17); F.letters(C.white, fr, 'GRILL & CHILL', c.front.L * 0.65, 3.95, 0.4, 0.42, -0.02, 0.14);
     },
   });
@@ -878,6 +878,8 @@ function* houses(F, G, C, kit) {
     if (!h.front) return;
     const fr = h.front.fr, L = h.front.L, br = P('brick', '#8c3b30'), dp = 3.0;
     G.fb(br, fr, 0.8, L - 0.8, 0, 0.7, -dp, 0.02); F.hq(C.slateDk, fr, 0.6, L - 0.6, 3.75, -dp - 0.2, 0.05, 1); G.fb(br, fr, 0.6, L - 0.6, 3.3, 3.75, -dp - 0.1, -dp + 0.35);
+    F.hq(C.white, fr, 0.6, L - 0.6, 3.3, -dp + 0.35, 0.05, -1); F.hq(C.slateDk, fr, 0.6, L - 0.6, 3.72, -dp - 0.2, -dp - 0.1, -1);   // the porch ceiling, the roof's edge
+    for (const [u, s] of [[0.6, -1], [L - 0.6, 1]]) F.sq(br, fr, u, 3.3, 3.75, -dp + 0.35, 0.05, s);
     const arcEnd = L * 0.62;
     for (let u = 0.8; u <= arcEnd + 0.01; u += (arcEnd - 0.8) / 4) { G.fb(br, fr, u - 0.4, u + 0.4, 0.7, 3.3, -dp, -dp + 0.5); const p = fr.P(u, 0, -dp + 0.25), [wx, wz] = F.W(p[0], p[2]); kit.collideCircle(wx, wz, 0.45, 3.3); }
     for (let k = 0; k < 4; k++) { const u = 0.8 + (k + 0.5) * (arcEnd - 0.8) / 4; F.archBand(br, fr, u, 2.2, (arcEnd - 0.8) / 8 - 0.4, (arcEnd - 0.8) / 8 + 0.05, 0.5); }
@@ -919,7 +921,7 @@ function gregoryPlace(F, G, C, kit) {
       for (let u = 9; u < e.L - 6; u += 22) {
         const gw = 6.4, rise = gw / 2 * 1.0, fr = e.fr, back = rise / pitch + 1.2;
         F.fpoly(C.brickRd, fr, [[u - gw / 2, E], [u + gw / 2, E], [u, E + rise]], FACE.accent);   // under the gable window
-        for (const s of [-1, 1]) F.quad(C.shingle, fr.P(u + s * (gw / 2 + 0.35), E - 0.25, -0.35), fr.P(u + s * (gw / 2 + 0.35), E - 0.25 + back * 0.0, back), fr.P(u, E + rise + 0.15, back), fr.P(u, E + rise + 0.15, -0.35), [fr.d[0] * s, 1, fr.d[2] * s]);
+        for (const s of [-1, 1]) F.sheet(C.shingle, fr.P(u + s * (gw / 2 + 0.35), E - 0.25, -0.35), fr.P(u + s * (gw / 2 + 0.35), E - 0.25 + back * 0.0, back), fr.P(u, E + rise + 0.15, back), fr.P(u, E + rise + 0.15, -0.35), [fr.d[0] * s, 1, fr.d[2] * s]);
         for (const s of [-1, 1]) F.beam(C.white, fr.P(u + s * (gw / 2 + 0.3), E - 0.15, -0.3), fr.P(u, E + rise + 0.05, -0.3), 0.32, 0.22, fr.n);
         G.fw(fr, u, E + 0.3, E + 1.9, 1.0, { frame: C.white, sill: C.cream, rail: 0.6 });
         F.fpoly(C.cream, fr, [[u - 0.5, E + 2.25], [u + 0.5, E + 2.25], [u, E + 2.6]], -0.03);
@@ -942,7 +944,7 @@ function goodwinRow(F, G, C, kit) {
     win: { w: 1.3, h: 1.6, s: 1.0, bay: 3.0, frame: C.red }, shopOpt: { band: C.dark, letter: C.white, frame: C.red, awning: C.black, y1: 3.0 },
     roof: { type: 'flat', par: 0.5, cope: C.stuccoW, wallP: C.stuccoW },
     after: (ctx) => {
-      for (const e of ctx.edges) { if (e.L < 6) continue; for (let u = 0.3; u < e.L - 0.5; u += 1.2) G.fb(C.stuccoW, e.fr, u, u + 0.55, 6.1, 6.4, 0, 0.3); }
+      for (const e of ctx.edges) { if (e.L < 6) continue; for (let u = 0.3; u < e.L - 0.5; u += 1.2) G.fb(C.stuccoW, e.fr, u, u + 0.55, 6.1, 6.4, 0, 0.3, true); }
       // patio tables on the Goodwin sidewalk, clear of the door at z 73.7
       F.site(0, 0, 0);
       for (const z of [65.6, 68.9, 79.6]) { const x = 292.3; F.cyl(C.dark, 0.45, 0.45, 0.05, x, 0.72, z, 8); F.cyl(C.dark, 0.04, 0.04, 0.72, x, 0, z, 6); for (const s of [-1, 1]) G.bx(C.wood, x, z + s * 0.75, 0.42, 0.42, 0.44, 0.48); kit.collideCircle(x, z, 0.5, 0.8); }
@@ -1036,7 +1038,7 @@ function stPatrick(F, G, C, kit) {
     const ov = 0.35, half = (nx1 - nx0) / 2, xc = (nx0 + nx1) / 2, yE = E - ov, yR = E + half;
     for (const s of [-1, 1]) {
       const xe = s < 0 ? nx0 - ov : nx1 + ov;
-      F.quad(SL, [xe, yE, nz0 - ov], [xe, yE, nz1 + ov], [xc, yR, nz1 + ov], [xc, yR, nz0 - ov], [s, 1, 0]);
+      F.sheet(SL, [xe, yE, nz0 - ov], [xe, yE, nz1 + ov], [xc, yR, nz1 + ov], [xc, yR, nz0 - ov], [s, 1, 0], 0.15);
       F.quad(SL, [xe, yE - 0.2, nz0 - ov], [xe, yE - 0.2, nz1 + ov], [xe, yE, nz1 + ov], [xe, yE, nz0 - ov], [s, 0, 0]);
       for (const z of [nz0 - ov, nz1 + ov]) F.quad(SL, [xe, yE - 0.2, z], [xc, yR - 0.2, z], [xc, yR, z], [xe, yE, z], [0, 0, z < nz0 ? -1 : 1]);
     }
@@ -1050,7 +1052,7 @@ function stPatrick(F, G, C, kit) {
       F.wall(BR, fr, 0, L, 0, Et, h, 0.3);
       G.fb(LS, fr, -0.05, L + 0.05, 0, 0.9, -0.12, 0.02); G.fb(LS, fr, -0.05, L + 0.05, Et - 0.3, Et, -0.18, 0.02);
     }
-    F.roof(SL, x0 - 0.5, x1, z0, z1, Et, { pitch: 0.95, ov: 0.3, type: 'gable', axis: 'x', gableP: BR, soffit: LS });
+    F.roof(SL, x0 - 7.6, x1, z0, z1, Et, { pitch: 0.95, ov: 0.3, type: 'gable', axis: 'x', gableP: BR, soffit: LS });   // (runs on into the nave's roof)
   }
   // the parish wing x 879..900.7: low, rock-faced stone and buff brick, a grey hipped roof (the modern addition)
   {
@@ -1118,7 +1120,7 @@ function mosque(F, G, C, kit) {
     }
     F.wall(ST, fr, 0, L, 0, E1, h, 0.18);
     G.fb(P('stone', '#d5ccb7'), fr, -0.04, L + 0.04, 0, 0.6, -0.05, 0.02);
-    G.fb(P('stone', '#d5ccb7'), fr, -0.12, L + 0.12, E1 - 0.3, E1, -0.15, 0.02);
+    G.fb(P('stone', '#d5ccb7'), fr, -0.12, L + 0.12, E1 - 0.3, E1, -0.15, 0.02, true);
     if (L > 3) for (let u = 2.4; u < L - 1.6; u += 4.4) { const q = fr.P(u, 0, 0); if (west && q[2] > -483 && q[2] < -474) continue; G.fb(P('stone', '#d5ccb7'), fr, u - 1.05, u + 1.05, 1.1, 1.3, -0.06, 0.02); }
   }
   F.flatPoly(C.memb, ring, E1 - 0.05);
@@ -1130,7 +1132,7 @@ function mosque(F, G, C, kit) {
       const fr = e.fr, L = e.L, h = [];
       for (let u = 2.2; u < L - 1.5; u += 3.6) for (const s of [-0.42, 0.42]) F.win(h, fr, u + s, 5.9, 7.4, 0.62, arched);
       F.wall(ST, fr, 0, L, E1 - 0.3, E2, h.map(q => q), 0.18);
-      G.fb(P('stone', '#d5ccb7'), fr, -0.12, L + 0.12, E2 - 0.3, E2, -0.15, 0.02);
+      G.fb(P('stone', '#d5ccb7'), fr, -0.12, L + 0.12, E2 - 0.3, E2, -0.15, 0.02, true);
     }
     F.flatPoly(C.memb, r, E2 - 0.05);
     for (let k = 0; k < 2; k++) G.plant(x0 + 5 + k * 6, (z0 + z1) / 2, E2, 2.2, 1.6, 1.0);
@@ -1138,9 +1140,9 @@ function mosque(F, G, C, kit) {
   // the rock-faced entrance tower on Lincoln Avenue, with a tiled panel and a crescent finial
   {
     const fr = F.frame(684.1, -482.0, -1, 0), u0 = 0, u1 = 7.2, H = 9.6;   // u runs south from z -482
-    G.fb(RF, fr, u0, u1, 0, H, -1.4, 0.3);
+    G.fb(RF, fr, u0, u1, 0, H, -1.4, 0.3, true);
     for (let y = 0.5; y < H - 0.4; y += 0.55) F.fq(P('stone', '#b8946c'), fr, u0, u1, y, y + 0.05, -1.41);
-    G.fb(ST, fr, u0 - 0.1, u1 + 0.1, H - 0.4, H, -1.55, 0.3);
+    G.fb(ST, fr, u0 - 0.1, u1 + 0.1, H - 0.4, H, -1.55, 0.32, true);
     const um = (u0 + u1) / 2;
     F.fq(C.dark, fr, um - 1.0, um + 1.0, 0.45, 3.0, -1.42); F.fq(GLp(F), fr, um - 0.85, um + 0.85, 0.5, 2.8, -1.43); F.fq(C.dark, fr, um - 0.03, um + 0.03, 0.5, 2.8, -1.44);
     G.fb(C.metal, fr, um - 1.6, um + 1.6, 3.1, 3.3, -2.8, -1.4);
@@ -1169,11 +1171,11 @@ function christopher(F, G, C, kit) {
       // the glass entrance bay on Nevada Street: a full-height curtain wall with a metal canopy and the name
       const fe = ctx.edges.filter(e => e.mz > 3).reduce((a, e) => (e.L > a.L ? e : a));   // the Nevada Street (south) front
       const fr = fe.fr, u = fe.L * 0.5, w = 6.0;
-      G.fb(C.brickRd, fr, u - w / 2 - 0.4, u + w / 2 + 0.4, 0, 9.4, -1.2, 0.02);
+      G.fb(C.brickRd, fr, u - w / 2 - 0.4, u + w / 2 + 0.4, 0, 9.4, -1.2, 0.35, true);
       F.fq(GLp(F), fr, u - w / 2, u + w / 2, 0.5, 9.0, -1.21);
       for (let k = 0; k <= 5; k++) G.fb(C.dark, fr, u - w / 2 + k * w / 5 - 0.05, u - w / 2 + k * w / 5 + 0.05, 0.5, 9.0, -1.32, -1.2);
       for (const y of [2.9, 4.4, 7.0]) G.fb(C.dark, fr, u - w / 2, u + w / 2, y - 0.05, y + 0.05, -1.3, -1.2);
-      G.fb(LS, fr, u - w / 2 - 0.5, u + w / 2 + 0.5, 9.4, 9.8, -1.4, 0.02);
+      G.fb(LS, fr, u - w / 2 - 0.5, u + w / 2 + 0.5, 9.4, 9.8, -1.4, 0.4, true);
       G.fb(C.metal, fr, u - 2.6, u + 2.6, 3.0, 3.2, -3.4, -1.2);
       F.letters(C.dark, fr, 'CHRISTOPHER HALL', u, 9.47, 0.26, 0.3, -1.41, 0.14);
       F.steps(LS, fr, u - 2.4, u + 2.4, 0.5, 3, 0.32, -1.2);
@@ -1326,8 +1328,8 @@ function deck(F, G, C, kit, id, levels, cars, name) {
   const CO = P('stone', '#bdb8ad'), COd = P('stone', '#9d988e'), IN = P('stone', '#3b3d3f');
   const ring = F.wind(F.fp(id)), lh = 3.05;
   const top = levels * lh - lh;   // the roof deck level
-  const inner = F.offset(ring, -5.5);
-  F.ext(IN, inner, 0, top - 0.3);   // the shadowed interior seen through the open sides
+  const cores = kit.inset(ring, 5.5), inner = cores[0] || F.offset(ring, -3);
+  for (const q of cores) F.ext(IN, q, 0, top - 0.3);   // the shadowed interior seen through the open sides
   for (let k = 0; k < levels; k++) {
     const y = k * lh;
     if (k > 0) F.ext(CO, F.offset(ring, -0.02), y - 0.32, y);
@@ -1339,7 +1341,7 @@ function deck(F, G, C, kit, id, levels, cars, name) {
   // columns round the edge
   for (const e of G.edges(ring)) {
     const nC = Math.max(1, Math.round(e.L / 8.5));
-    for (let k = 0; k <= nC; k++) { const u = Math.min(e.L - 0.4, Math.max(0.4, e.L * k / nC)); G.fb(CO, e.fr, u - 0.3, u + 0.3, 0, top, 0.25, 0.85); }   // 10 cm in from the corner: flush there, a side fought the next edge's wall
+    for (let k = 0; k <= nC; k++) { const u = Math.min(e.L - 0.4, Math.max(0.4, e.L * k / nC)); G.fb(CO, e.fr, u - 0.3, u + 0.3, 0, top, 0.25, 0.85, true); }   // 10 cm in from the corner: flush there, a side fought the next edge's wall
     // cars nose-in along the inside of each edge, on every level
     if (e.L > 10) for (let k = 0; k < levels; k++) for (let u = 3; u < e.L - 3; u += 2.7) {
       if (hash(id + k + ':' + e.i + ':' + Math.round(u)) > (k === levels - 1 ? 0.45 : 0.68)) continue;
@@ -1354,7 +1356,7 @@ function deck(F, G, C, kit, id, levels, cars, name) {
   const edges = G.edges(ring), fe = G.front(edges);
   if (fe) {
     const fr = fe.fr;
-    G.fb(CO, fr, 0.8, 6.2, 0, top + 3.6, -1.5, 3.5);
+    G.fb(CO, fr, 0.8, 6.2, 0, top + 3.6, -1.5, 3.5, true);
     F.fq(GLp(F), fr, 1.4, 5.6, 0.4, top + 2.8, -1.51);
     for (let y = lh; y < top + 3; y += lh) F.fq(CO, fr, 1.4, 5.6, y - 0.15, y + 0.15, -1.52);
     G.fcol(fr, 0.8, 6.2, -1.5, 3.5, top + 3.6);

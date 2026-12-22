@@ -101,6 +101,7 @@ npm run check        # headless boot check against dist/, fails on console error
 npm run crowd        # who is about at every place you can arrive at, the worst places first; fails if people stand inside
                      # each other or pile up on one stretch of path (npm run check runs it too)
 npm run flicker      # fails on new overlapping faces < 5.5 mm apart (z-fighting), naming the source lines; --update
+npm run holes        # fails on new see-through walls and roofs (one-sided faces seen from behind), with pictures; --update
 npm run ground       # checks walks, kerbs, street trees and hydrants from the map data, no browser (loose ends, slivers, a kerb on
                      # another street); fails on what tools/ground-baseline.json doesn't have; -- --write renews it
 npm run loading      # breaks the load of dist/ the ways a phone's breaks (dropped line, old page, no memory...) and checks

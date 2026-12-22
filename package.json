@@ -11,6 +11,7 @@
     "crowd": "node tools/crowd-check.mjs",
     "check": "node tools/words-check.mjs && node tools/check.mjs",
     "flicker": "node tools/flicker-check.mjs",
+    "holes": "node tools/build.mjs && node tools/holes-check.mjs",
     "doors": "node tools/doors-check.mjs",
     "ground": "node tools/ground-check.mjs",
     "hud": "node tools/hud-check.mjs",

@@ -203,7 +203,8 @@ function pitchedRoof(B, obb, eave, rh, kind, s, seed, DX) {
   // soffit underside so the overhang reads from below
   const sof = { wall: s.wall, trim: s.trim, roof: s.roof, win: s.win, info: [0, ye, 0, -1], door: NODOOR };
   const dn = [0, -1, 0];
-  const c1 = P(-hl, -hw, ye - 0.02), c2 = P(hl, -hw, ye - 0.02), c3 = P(hl, hw, ye - 0.02), c4 = P(-hl, hw, ye - 0.02);
+  const hs = kind === 1 ? L / 2 : hl;   // (under a gable's overhang the rake boards close it)
+  const c1 = P(-hs, -hw, ye - 0.02), c2 = P(hs, -hw, ye - 0.02), c3 = P(hs, hw, ye - 0.02), c4 = P(-hs, hw, ye - 0.02);
   B.tri(c1, c2, c3, dn, [0, 0], [1, 0], [1, 1], sof); B.tri(c1, c3, c4, dn, [0, 0], [1, 1], [0, 1], sof);
   if (!DX) return;
   const { far, near } = DX.D, fc = DX.fascia;
@@ -211,15 +212,16 @@ function pitchedRoof(B, obb, eave, rh, kind, s, seed, DX) {
   for (const sv of [-1, 1]) { const p = P(0, sv * (hw + 0.03), 0); far.up(p[0], ye - 0.2, p[2], ca, sa, 2 * hl + 0.06, 0.2, 0.15, fc, K_PAINT); }
   if (kind !== 1) for (const su of [-1, 1]) { const p = P(su * (hl + 0.03), 0, 0); far.up(p[0], ye - 0.2, p[2], -sa, ca, 2 * hw + 0.06, 0.2, 0.15, fc, K_PAINT); }
   else {
-    // rake boards up the gable edges
+    // rake boards up the gable edges, as deep as the overhang: their undersides are its soffit. They lean a little, so
+    // that the top stands proud of the tiles at the edge and runs under them further in
+    const lean = 0.12, mid = (o + 0.05 - 0.02) / 2, deep = o + 0.05 + 0.02;
     for (const su of [-1, 1]) for (const sv of [-1, 1]) {
-      const s0 = P(su * (hl + 0.02), sv * hw, ye), s1 = P(su * (hl + 0.02), 0, yr);
-      const X = [s1[0] - s0[0], s1[1] - s0[1], s1[2] - s0[2]], lx = Math.hypot(...X);
-      const xn = X.map(v => v / lx), d = xn[1];
+      const s0 = P(su * (L / 2 + mid), sv * hw, ye), s1 = P(su * (L / 2 + mid), 0, yr);
+      const X = [s1[0] - s0[0], s1[1] - s0[1], s1[2] - s0[2]], lx = Math.hypot(...X), xn = X.map(v => v / lx), d = xn[1];
       let Y = [-d * xn[0], 1 - d * xn[1], -d * xn[2]]; const ly = Math.hypot(...Y) || 1; Y = Y.map(v => v / ly);
-      const k = (lx + 0.12) / lx;
-      far.add((s0[0] + s1[0]) / 2 - Y[0] * 0.1, (s0[1] + s1[1]) / 2 - Y[1] * 0.1, (s0[2] + s1[2]) / 2 - Y[2] * 0.1,
-        [X[0] * k, X[1] * k, X[2] * k], [Y[0] * 0.22, Y[1] * 0.22, Y[2] * 0.22], 0.06, fc, K_PAINT);
+      const dy = 0.1 + deep / 2 * lean, k = (lx + 0.06) / lx, e = -0.03;   // (6 cm past the eave, up to the ridge and no further)
+      far.add((s0[0] + s1[0]) / 2 - Y[0] * dy + xn[0] * e, (s0[1] + s1[1]) / 2 - Y[1] * dy + xn[1] * e, (s0[2] + s1[2]) / 2 - Y[2] * dy + xn[2] * e,
+        [X[0] * k, X[1] * k, X[2] * k], [(Y[0] - ca * su * lean) * 0.22, Y[1] * 0.22, (Y[2] - sa * su * lean) * 0.22], deep, fc, K_PAINT);
     }
   }
   if (DX.house) {

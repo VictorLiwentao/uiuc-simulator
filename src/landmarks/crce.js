@@ -496,8 +496,7 @@ export function build(kit) {
     }
     for (const [x, z] of [[415.5, 326.2], [426.0, 325.8]]) {
       curC = COL.white; add(TR, kit.cyl(0.04, 0.04, 2.6, x, 0, z, 6));
-      curC = '#13294b'; add(TR, new T.ConeGeometry(1.6, 0.55, 8, 1, true).translate(x, 2.55, z));
-      curC = '#0f2140'; add(TR, new T.ConeGeometry(1.6, 0.55, 8, 1, true).rotateX(Math.PI).translate(x, 2.55, z));
+      curC = '#13294b'; add(TR, kit.canopy(1.6, 0.55, x, 2.27, z));
       kit.collideCircle(x, z, 0.15, 2.6);
     }
     curC = null;

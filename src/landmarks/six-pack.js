@@ -69,7 +69,7 @@ export function build(kit) {
     }
   }
   // plain brick zone on face F
-  const brick = (F, u0, u1, y1 = Y.par, holes = []) => H.wall(BR, C.brick, F, u0, u1, 0, y1, 0, holes);
+  const brick = (F, u0, u1, y1 = Y.par, holes = []) => { H.wall(BR, C.brick, F, u0, u1, 0, y1, 0, holes); H.bq(BR, C.brick, F, u0, u1, Y.par - 0.5, y1, 0.28); };   // (and the parapet's back)
   const coping = (F, u0, u1, y) => H.slab(MT, C.cope, F, u0 - 0.06, u1 + 0.06, y, y + 0.16, -0.08, 0.3);
 
   function hall(o) {
@@ -107,6 +107,8 @@ export function build(kit) {
         H.wall(BR, C.brick, F, s0, s1, 0, yt, -d, sl);
         H.fbx(MT, C.door, F, um - 0.55, um + 0.55, 0, 2.25, -d + 0.1, -d + 0.14);
         H.sq(BR, C.brick, F, s0, 0, yt, -d, 0.3, -1); H.sq(BR, C.brick, F, s1, 0, yt, -d, 0.3, 1);
+        for (const [s, e] of [[s0, -1], [s1, 1]]) H.sq(BR, C.brick, F, s, Y.par - 0.5, yt, 0.3, 2.5, e);   // over the roof: its sides and back
+        H.bq(BR, C.brick, F, s0, s1, Y.par - 0.5, yt, 2.5);
         H.hq(BR, C.brick, F, s0, s1, yt, -d, 2.5, 1);
         H.slab(MT, C.cope, F, s0 - 0.06, s1 + 0.06, yt, yt + 0.15, -d - 0.06, 2.6);
       }
