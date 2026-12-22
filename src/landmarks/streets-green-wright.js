@@ -449,7 +449,7 @@ export function* build(kit) {
     const n = 2 + (p % 3);
     for (let k = 0; k < n; k++) {
       const [cx, cz] = at(x, z, yaw, -1.0 + k * 0.62 + rnd() * 0.08, 0), ry = yaw + Math.PI + (rnd() - 0.5) * 0.18;
-      L.paint.push(place(scooters[(p + k) % scooters.length], cx, cz, ry, ON)); parkedBike(cx, ON, cz, Math.PI / 2 - ry, 0.62);
+      L.paint.push(place(scooters[(p + k) % scooters.length], cx, cz, ry, ON)); parkedBike(cx, ON, cz, Math.PI / 2 - ry, 0.79);
     }
     kit.bare(kit.collideBox(x, z, 2.8, 1.0, -yaw, 1.0));
   });

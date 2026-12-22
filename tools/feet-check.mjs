@@ -26,19 +26,27 @@ function tools() {
   const solid = (o) => o.isMesh && !o.isInstancedMesh && !o.isBatchedMesh && !o.isSkinnedMesh && o.geometry.attributes.position && !(Array.isArray(o.material) ? o.material[0] : o.material).transparent;
   // (what landmarks/index.js hides because the camera is far off is there all the same)
   const meshes = (root, out = [], cut = new Set((g.landmarks.cull || []).filter(c => c.hidden).map(c => c.m))) => { if (!root.visible && !cut.has(root)) return out; if (solid(root)) out.push(root); for (const k of root.children) meshes(k, out, cut); return out; };
-  const GROUND = /^(areas|roads|landmark:)/;
-  // the highest drawn surface up to 40 cm over the plane at each point (x, z pairs); the lawn's plane is 0
-  const under = (pts, list, H = new Float32Array(pts.length / 2)) => {
+  const GROUND = /^(areas|courts|roads|landmark:)/;
+  // The highest drawn surface up to 40 cm over the plane at each point (x, z pairs). The graphics card lifts every corner by
+  // the land under it and draws straight on between them, so a long triangle's middle, and the lawn's, lies a little off.
+  const TR = g.terrain, land = (x, z) => (TR && TR.k ? TR.warp(x, z) : 0);
+  const lawn = (x, z) => {   // (its grid's triangles: ground.js gridH)
+    if (!(TR && TR.k)) return 0; const D = TR.dx, fx = (x - TR.x0) / D - 0.5, fz = (z - TR.z0) / D - 0.5, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, w = fz - j;
+    const c = (p, q) => TR.height(TR.x0 + (i + p + 0.5) * D, TR.z0 + (j + q + 0.5) * D), b = c(1, 0), d = c(0, 1), a = c(0, 0), e = c(1, 1);
+    return ((u + w <= 1 ? a + (b - a) * u + (d - a) * w : e + (d - e) * (1 - u) + (b - e) * (1 - w)) - TR.height(x, z)) * TR.k;
+  };
+  const under = (pts, list, H = Float32Array.from({ length: pts.length / 2 }, (_, i) => lawn(pts[i * 2], pts[i * 2 + 1]))) => {
     const n = pts.length / 2, grid = new Map(), bb = [1e9, 1e9, -1e9, -1e9], v = new T.Vector3();
     for (let i = 0; i < n; i++) {
       const x = pts[i * 2], z = pts[i * 2 + 1], k = Math.floor(x) * 65536 + Math.floor(z); let c = grid.get(k); if (!c) grid.set(k, c = []); c.push(i);
       bb[0] = Math.min(bb[0], x); bb[1] = Math.min(bb[1], z); bb[2] = Math.max(bb[2], x); bb[3] = Math.max(bb[3], z);
     }
-    const P = new Float64Array(9);
+    const P = new Float64Array(9), up = new Float64Array(3); let upOk = false;
     const test = (i) => {
       const x = pts[i * 2], z = pts[i * 2 + 1], ax = P[0] - x, az = P[2] - z, bx = P[3] - x, bz = P[5] - z, cx = P[6] - x, cz = P[8] - z;
       const a = bx * cz - bz * cx, b = cx * az - cz * ax, c = ax * bz - az * bx, s = a + b + c; if (Math.abs(s) < 1e-9 || a * s < 0 || b * s < 0 || c * s < 0) return;
-      const y = (a * P[1] + b * P[4] + c * P[7]) / s; if (y < HI && y > H[i]) H[i] = y;
+      if (!upOk) { upOk = true; for (let k = 0; k < 3; k++) up[k] = P[k * 3 + 1] + land(P[k * 3], P[k * 3 + 2]); }
+      const y = (a * up[0] + b * up[1] + c * up[2]) / s - land(x, z); if (y < HI && y > H[i]) H[i] = y;
     };
     for (const o of list) {
       const geo = o.geometry, p = geo.attributes.position, ix = geo.index, s = geo.boundingSphere || (geo.computeBoundingSphere(), geo.boundingSphere); o.updateWorldMatrix(true, false);
@@ -46,7 +54,7 @@ function tools() {
       if (!(ix ? ix.array.length : p.array ? p.array.length : p.data.array.length)) { window.__gone = (window.__gone || 0) + 1; continue; }
       const cnt = ix ? ix.count : p.count, a0 = geo.drawRange.start, a1 = Math.min(cnt, a0 + geo.drawRange.count);
       for (let t = a0; t + 2 < a1; t += 3) {
-        let lo = 1e9;
+        let lo = 1e9; upOk = false;
         for (let k = 0; k < 3; k++) { v.fromBufferAttribute(p, ix ? ix.getX(t + k) : t + k).applyMatrix4(o.matrixWorld); P[k * 3] = v.x; P[k * 3 + 1] = v.y; P[k * 3 + 2] = v.z; if (v.y < lo) lo = v.y; }
         if (lo >= HI) continue;
         const x0 = Math.max(bb[0], Math.min(P[0], P[3], P[6])), x1 = Math.min(bb[2], Math.max(P[0], P[3], P[6])), z0 = Math.max(bb[1], Math.min(P[2], P[5], P[8])), z1 = Math.min(bb[3], Math.max(P[2], P[5], P[8]));

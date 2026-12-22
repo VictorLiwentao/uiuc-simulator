@@ -928,7 +928,7 @@ export function* build(kit) {
   yield* each('scoot', (x, z, yaw, n) => {
     for (let k = 0; k < n; k++) {
       const [cx, cz] = at(x, z, yaw, (rnd() - 0.5) * 0.3, -0.9 + k * 0.62), ry = yaw + Math.PI / 2 + (rnd() - 0.5) * 0.3;
-      L.paint.push(place(scooters[(k + n) % scooters.length], cx, cz, ry, RIBBON.footway)); parkedBike(cx, RIBBON.footway, cz, Math.PI / 2 - ry, 0.62);
+      L.paint.push(place(scooters[(k + n) % scooters.length], cx, cz, ry, RIBBON.footway)); parkedBike(cx, RIBBON.footway, cz, Math.PI / 2 - ry, 0.79);
     }
     kit.bare(kit.collideBox(x, z, 1.0, n * 0.62 + 0.4, -yaw, 1.0));
   });
