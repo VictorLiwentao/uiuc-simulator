@@ -242,7 +242,7 @@ export function build(kit) {
     // brick: the half-round plus a strip back to the walk along the hall
     const half = arcPts(CX, CZ, R - 0.25, Math.PI, TAU, 40);
     const ringB = [[CX + R - 0.25, CZ + 0.9], ...half.slice().reverse(), [CX - R + 0.25, CZ + 0.9]];
-    L.brick.push(flat(ringB.slice().reverse(), 0.075));
+    L.brick.push(flat(ringB.slice().reverse(), 0.0785));
     // limestone soldier band round the half-round
     for (let i = 0; i < 40; i++) {
       const a0 = Math.PI + Math.PI * i / 40, a1 = Math.PI + Math.PI * (i + 1) / 40;
@@ -314,7 +314,7 @@ export function build(kit) {
     // brick forecourt from the walk to the porch (Grainger's crescent is centred at about (29.15, -488.1))
     const GX = 29.15, zW = BC[1] - RW - 1.1, zP = -554.25;
     const fc = [[GX - 5.4, zW], [GX + 5.4, zW], [GX + 3.5, zP], [GX - 3.5, zP]];
-    L.brick.push(flat(fc.slice().reverse(), 0.075));
+    L.brick.push(flat(fc.slice().reverse(), 0.0785));
     // limestone edging and a cross band halfway
     bar(L.stone, fc[0][0], fc[0][1], fc[3][0], fc[3][1], 0.3, 0.045, 0.06, LIME2);
     bar(L.stone, fc[1][0], fc[1][1], fc[2][0], fc[2][1], 0.3, 0.045, 0.06, LIME2);

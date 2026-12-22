@@ -10,8 +10,8 @@
 import { drape, gridH } from '../ground.js';
 import { GROUND, RIBBON } from '../layers.js';
 
-const LOW = 0.012, HIGH = 0.2, TOL = 0.004, BAND0 = RIBBON.footway - 0.006, BAND1 = GROUND.over - 0.005;
-const step = (y) => (y > BAND0 && y < BAND1 ? GROUND.step : y > RIBBON.apron - 0.006 && y <= BAND0 ? -0.005 : 0);
+const LOW = 0.012, HIGH = 0.2, TOL = 0.004, BAND0 = RIBBON.footway - 0.006, BAND1 = GROUND.over - 0.0065;
+const step = (y) => (y > BAND0 && y < BAND1 ? GROUND.step : y > RIBBON.apron - 0.006 && y <= BAND0 ? -0.004 : 0);
 export function layOnGround(THREE, root, TR) {
   if (!TR || !TR.k) return 0;
   let made = 0; const k = TR.k, uses = new Map(), up = (x, z) => Math.max(0, gridH(TR, x, z) - TR.height(x, z)) * k;
