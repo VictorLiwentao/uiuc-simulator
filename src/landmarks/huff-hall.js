@@ -13,6 +13,7 @@
 // Not photographed, continued in the same language: the wing ends to the east (gabled like the front), the long
 // north side, the south side with a projecting bay of tall arched windows, and the gymnasium: a plain brick east wall
 // with high multi-pane windows under a low-pitched roof with a glazed monitor along its ridge.
+import { drawDoor } from './door-kit.js';
 export const meta = { name: 'Huff Hall', osm: ['w137367434'] };
 
 export function build(kit) {
@@ -215,14 +216,11 @@ export function build(kit) {
     if (o.panel) pr(Tr, fr, u - 0.875, u + 0.875, PANEL[0], PANEL[1], 0.06, 0, 'ftblr');
     return h;
   }
-  // dark door leaves (two leaves, rails) over glass, between y0 and ys at depth dep
+  // dark panelled door leaves (door-kit.js) over glass, between y0 and ys at depth dep
   function doors(fr, u, r, y0, ys, dep) {
     flat(Gl, fr, holePts({ u, w: 2 * r, y0, y1: ys }), dep);
+    drawDoor({ w: 2 * r, h: ys - y0, y0, leaf: 2.25, wood: true }, u, dep, (role, u0, u1, v0, v1, d0, d1) => { if (role !== 'glass') { tint(Tr, role === 'pull' ? '#a88a4e' : DOOR); pr(Tr, fr, u0, u1, v0, v1, -d0, d1); } });
     tint(Tr, DOOR);
-    const d = dep - 0.03, q = (u0, u1, v0, v1) => quad(Tr, fr.P(u0, v0, d), fr.P(u1, v0, d), fr.P(u1, v1, d), fr.P(u0, v1, d), fr.n);
-    q(u - r, u - r + 0.1, y0, ys); q(u + r - 0.1, u + r, y0, ys); q(u - r, u + r, ys - 0.1, ys + 0.04);
-    q(u - 0.05, u + 0.05, y0, ys); q(u - r, u + r, y0, y0 + 0.9);
-    for (const s of [-1, 1]) q(u + s * r * 0.5 - 0.03, u + s * r * 0.5 + 0.03, y0 + 0.9, ys - 0.1);
   }
   // a doorway: opening (no brick reveal), stone intrados back to the doors, floor, doors and a transom or tympanum
   function portal(fr, holes, u, w, y0, y1, dep, arch, o = {}) {

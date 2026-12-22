@@ -71,8 +71,7 @@ export function* build(kit) {
   function door(F, u, d = {}) {
     const st = d.style || 'classic', w = d.w ?? 1.2, h = d.h ?? 2.35, y0 = d.y0 ?? 0;
     if (st === 'classic') {
-      H.fq(MT, d.c || '#2d4536', F, u - w / 2, u + w / 2, y0, y0 + h, -0.02);
-      H.fq(MT, '#1c2a22', F, u - 0.02, u + 0.02, y0, y0 + h, -0.03);
+      H.door(F, u, -0.02, { w, h, y0, leaf: h, wood: true, flat: 0.4, frame: d.c || '#2d4536', pullC: '#b08d4a' });
       if (d.fan !== false) Q.win(F, u, y0 + h + 0.02, w, 0.04, { arch: true, mull: 0, tr: [], sill: false });
       const yt = y0 + h + (d.fan !== false ? w / 2 + 0.15 : 0.15);
       for (const s of [-1, 1]) H.slab(TR, C.white, F, u + s * (w / 2 + 0.16) - 0.14, u + s * (w / 2 + 0.16) + 0.14, y0, yt, -0.12, 0);
@@ -84,12 +83,12 @@ export function* build(kit) {
         H.quad(TR, C.white, m, b, F.P(u + e, yt + 0.26, 0), F.P(u, yt + 0.26 + e * 0.42, 0), [F.d[0], 1, F.d[2]]);
       }
     } else if (st === 'glass') {
-      H.fq(GL, C.glassT, F, u - w / 2, u + w / 2, y0, y0 + h, -0.02);
-      H.sash(MT, d.frame || '#3a3f43', F, { u0: u - w / 2, u1: u + w / 2, y0, y1: y0 + h }, -0.04, 0.08, [u], [y0 + h - 0.45], 0.06);
+      H.door(F, u, -0.02, { w, h, y0, flat: 0.4, pull: 'bar', frame: d.frame || '#3a3f43', glass: C.glassT });
       if (d.canopy) { H.slab(MT, d.canopy, F, u - w / 2 - 0.7, u + w / 2 + 0.7, y0 + h + 0.25, y0 + h + 0.45, -(d.cd ?? 1.6), 0); }
     } else {
       const ys = y0 + h - (st === 'arch' ? w / 2 : w * 0.45), pts = Q.archPts(u, w, y0, ys, st === 'arch' ? 'round' : 'pointed', 0.85, 8);
       fpoly(MT, d.c || '#4a3326', F, pts, -0.03);
+      H.door(F, u, -0.035, { w: w - 0.36, h: ys - y0, y0, leaf: Math.min(2.25, ys - y0 - 0.08), wood: true, flat: 0.4, frame: d.c || '#4a3326', pullC: '#b08d4a' });   // the leaves, up to the spring of the arch
       const sc = d.stone || '#cfc3a6';
       for (let i = 1; i < pts.length; i++) if (!(pts[i - 1][1] === y0 && pts[i][1] === y0)) Q.strip(TR, sc, F.P(pts[i - 1][0], pts[i - 1][1], -0.06), F.P(pts[i][0], pts[i][1], -0.06), 0.34, F.n, 0.02);
       Q.strip(TR, sc, F.P(pts[pts.length - 1][0], pts[pts.length - 1][1], -0.06), F.P(pts[0][0], pts[0][1], -0.06), 0.34, F.n, 0.02);
@@ -563,8 +562,8 @@ export function* build(kit) {
       else if (L > 3) { const n = Math.max(1, Math.floor((L - 1) / 2.8)); for (let i = 0; i < n; i++) { const u = L * (i + 0.5) / n; gh.push({ pts: [[u - 0.55, 0.9], [u + 0.55, 0.9], [u + 0.55, 2.7], [u - 0.55, 2.7]], D: 0.2, g: C.glass, rc: '#c9b897', rM: TR, w: [u - 0.55, u + 0.55, 0.9, 2.7] }); } }
       Q.pwall(BR, BUF, F, 0, L, 0, Y1, gh);
       for (const h of gh) if (h.w) { H.sash(MT, C.white, F, { u0: h.w[0], u1: h.w[1], y0: h.w[2], y1: h.w[3] }, 0.17, 0.06, [(h.w[0] + h.w[1]) / 2], [h.w[2] + 1.2], 0.04); H.slab(TR, '#c9b897', F, h.w[0] - 0.08, h.w[1] + 0.08, 0.78, 0.9, -0.05, 0.1); }
-      if (loggia) for (const h of gh) { const u = (h.pts[0][0] + h.pts[1][0]) / 2; H.fbx(MT, C.white, F, u - 0.95, u + 0.95, 0.95, 1.0, -0.05, 0.05); for (let k = -3; k <= 3; k++) H.fbx(MT, C.white, F, u + k * 0.28 - 0.02, u + k * 0.28 + 0.02, 0, 0.95, -0.03, 0.03); }
-      H.slab(TR, '#c9b897', F, 0, L, 0, 0.45, -0.04, 0);
+      if (loggia) for (const h of gh) { const u = (h.pts[0][0] + h.pts[1][0]) / 2; if (u > L - 3) { H.door(F, u, 0.53, { w: 2.0, h: 2.2, y0: 0.02, wood: true, frame: '#5a3b25', door: '#6a4629', pullC: '#b08d4a' }); continue; } H.fbx(MT, C.white, F, u - 0.95, u + 0.95, 0.95, 1.0, -0.05, 0.05); for (let k = -3; k <= 3; k++) H.fbx(MT, C.white, F, u + k * 0.28 - 0.02, u + k * 0.28 + 0.02, 0, 0.95, -0.03, 0.03); }
+      for (const [a, b] of loggia ? [[0, L - 2.95], [L - 0.85, L]] : [[0, L]]) H.slab(TR, '#c9b897', F, a, b, 0, 0.45, -0.04, 0);   // (open at the door, the loggia's east arch: the walk from Armory Avenue ends there)
       // upper storey: jettied half-timber on the south fronts, buff brick elsewhere
       const uh = []; if (L > 3) { const n = Math.max(1, Math.floor((L - 0.8) / 3.0)); for (let i = 0; i < n; i++) { const u = L * (i + 0.5) / n; uh.push({ u0: u - 0.75, u1: u + 0.75, y0: 4.35, y1: 5.85, D: 0.12, rc: C.white, rM: MT, g: C.glass }); } }
       if (south) {
@@ -619,7 +618,6 @@ export function* build(kit) {
       H.hpave(TR, '#9c5d4b', -512, -495.5, 197.6, 201.5, 0.04);
       for (let x = -511.5; x < -499; x += 1.5) kit.shrub(x + 0.7, 0, 196.1, 0.8, 1.0, [0.8, 0.95, 0.8]);
     }
-    Q.walkAB([-502.7, 186.0], [-502.7, 196.5], 2.6);
     kit.tree(-486, 0, 194, 7, 'orn');
   });
 
@@ -656,9 +654,10 @@ export function* build(kit) {
         // the north front: a full-height glass atrium at the east end, limestone with the college's name to the west
         const UA = 11;
         H.fq(GL, '#3a5566', F, 0, UA, 0, 14.0, 0.15);
-        for (let u = 0; u <= UA + 0.01; u += UA / 6) H.fbx(MT, SPN, F, Math.max(0, u - 0.06), Math.min(UA, u + 0.06), 0, 14.0, -0.05, 0.15);
-        for (const y of [0.05, 2.9, 4.8, 9.2, 13.6, 13.95]) H.fbx(MT, SPN, F, 0, UA, y - 0.06, y + 0.06, -0.05, 0.15);
-        H.fbx(MT, SPN, F, 3.5, 7.5, 0, 2.8, 0.05, 0.12); H.fq(GL, '#2a3c47', F, 3.6, 7.4, 0.05, 2.7, 0.04);
+        for (let i = 0; i <= 6; i++) { const u = i * UA / 6; H.fbx(MT, SPN, F, Math.max(0, u - 0.06), Math.min(UA, u + 0.06), i === 3 ? 2.84 : 0, 14.0, -0.05, 0.15); }
+        for (const y of [2.9, 4.8, 9.2, 13.6, 13.95]) H.fbx(MT, SPN, F, 0, UA, y - 0.06, y + 0.06, -0.05, 0.15);
+        for (const [a, b] of [[0, UA / 3], [2 * UA / 3, UA]]) H.fbx(MT, SPN, F, a, b, 0, 0.11, -0.05, 0.15);
+        H.door(F, UA / 2, 0.12, { w: UA / 3 - 0.12, h: 2.84, frame: SPN, pull: 'bar', glass: '#2a3c47' });   // the doors take the middle two bays
         H.slab(MT, '#23272b', F, 2.6, 8.4, 3.2, 3.85, -3.2, 0);
         Q.text(MT, '#e9e8e3', F, 'STEVEN S. WYMER HALL', 5.5, 3.33, 0.36, -3.2, 0.02);
         H.fbx(MT, SPN, F, 0, UA, 14.0, top, -0.02, 0.02);
@@ -1158,7 +1157,7 @@ export function* build(kit) {
     { const ap = half(uc, ys, hw - 0.05, 10); for (let i = 0; i < ap.length - 1; i++) Q.strip(TR, '#ecebe6', F.P(ap[i][0], ap[i][1], -P - 0.05), F.P(ap[i + 1][0], ap[i + 1][1], -P - 0.05), 0.35, F.n, 0.02); }
     barrel(RF, SIL, F, uc, ys, hw + 0.15, -P - 0.15, 1.6, 8);
     { const hp = half(uc, ys, hw + 0.15, 8); fpoly(RF, SIL, F, hp, 1.6); }
-    H.fq(GL, C.glassT, F, uc - 1.3, uc + 1.3, yl, yl + 2.6, -P - 0.03); H.sash(MT, '#2f3336', F, { u0: uc - 1.3, u1: uc + 1.3, y0: yl, y1: yl + 2.6 }, -P - 0.05, 0.08, [uc], [yl + 2.1], 0.06);
+    H.door(F, uc, -P - 0.03, { w: 2.6, h: 2.6, y0: yl, pull: 'bar', frame: '#2f3336', glass: C.glassT });
     // landing, steps, rails, the brick piers with urns and shields
     const sw = hw + 2.4, nS = 5, tr = 0.38, dL = -P - 2.0;
     H.fbx(TR, C.conc, F, uc - sw, uc + sw, 0, yl, dL, -P);
@@ -1279,7 +1278,7 @@ export function* build(kit) {
     for (const k of ['N', 'S', 'E', 'W']) {
       const [F, L] = R[k];
       H.fq(BR, BRK, F, 0, L, 0, TOPW, 0);
-      H.slab(TR, STN, F, -0.06, L + 0.06, 1.55, 1.8, -0.1, 0);
+      for (const [a, b] of k === 'S' ? [[-0.06, L / 2 - 0.97], [L / 2 + 0.97, L + 0.06]] : [[-0.06, L + 0.06]]) H.slab(TR, STN, F, a, b, 1.55, 1.8, -0.1, 0);   // (open at the back door)
       for (const [y, h] of [[2.55, 0.16], [4.95, 0.22], [6.25, 0.16], [8.65, 0.22]]) H.slab(TR, STN, F, -0.04, L + 0.04, y, y + h, -0.06, 0);
       // the frieze: a buff band of diamonds between two buff lines
       H.fq(TR, BUF, F, 0, L, 9.05, 9.15, -0.01); H.fq(TR, BUF, F, 0, L, 9.75, 9.85, -0.01);
@@ -1308,7 +1307,7 @@ export function* build(kit) {
     const [FN, LN] = R.N, uc = LN / 2, Fb = fOut(FN, 0.6);
     H.fbx(BR, BRK, FN, uc - 3.6, uc + 3.6, 0, TOPW, -0.6, 0);
     for (const s of [-1, 1]) quoins(Fb, uc + s * 3.6, 0, 9.0, STN, -s);
-    H.slab(TR, STN, Fb, uc - 3.6, uc + 3.6, 1.55, 1.8, -0.1, 0);
+    for (const s of [-1, 1]) H.slab(TR, STN, Fb, uc + (s < 0 ? -3.6 : 1.12), uc + (s < 0 ? -1.12 : 3.6), 1.55, 1.8, -0.1, 0);
     door(Fb, uc, { style: 'arch', w: 1.9, h: 3.9, c: '#6b4a32', stone: STN });
     H.fq(TR, STN, Fb, uc - 2.7, uc + 2.7, 4.9, 5.45, -0.04); Q.text(MT, '#5b4a3a', Fb, 'COLONEL WOLFE SCHOOL', uc, 5.02, 0.3, -0.05, 0.02);
     H.fbx(TR, STN, Fb, uc - 1.8, uc + 1.8, 5.55, 5.75, -0.9, 0);

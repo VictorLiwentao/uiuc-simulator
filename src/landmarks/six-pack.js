@@ -58,7 +58,7 @@ export function build(kit) {
     for (let u = u0 + 1.2; u + 2.4 < u1 - 1.0; u += 4.6) if (Math.abs(u + 1.2 - mid) > 3.4) holes.push({ u0: u, u1: u + 2.4, y0: 0.9, y1: 2.6, D: 0.1 });
     holes.push({ u0: mid - 2.6, u1: mid + 2.6, y0: 0, y1: 2.75, D: 0.12 });
     H.wall(BR, C.brickD, F, u0, u1, 0, Y.g1, rec, holes);
-    for (const h of holes) if (h.y0 === 0) { H.sash(MT, C.door, F, h, rec + 0.1, 0.08, [mid - 1.3, mid, mid + 1.3], [2.3]); H.fbx(MT, C.door, F, mid - 0.9, mid - 0.86, 0.9, 1.1, rec + 0.02, rec + 0.08); }
+    for (const h of holes) if (h.y0 === 0) { H.door(F, mid, rec + 0.11, { w: 5.2, h: 2.75, leaf: 2.2, frame: C.door, pull: 'bar' }); }
     else H.sash(MT, C.mull, F, h, rec + 0.08, 0.06, [h.u0 + 1.2]);
     // end returns of the recess
     H.sq(BR, C.brick, F, u0, 0, Y.g1, -0.02, rec, 1); H.sq(BR, C.brick, F, u1, 0, Y.g1, -0.02, rec, -1);

@@ -1061,9 +1061,10 @@ export function* build(kit) {
       // the entrance gable on Fifth near the north end, a pointed doorway under it; a slender fleche on the ridge
       {
         const [F] = Ff, ue = 5.4, w = 6.4, d = 2.6, ey = 6.2, et = ey + w / 2 * 1.1;
-        H.fbx(BR, NAVE, F, ue - w / 2, ue + w / 2, 0, ey, -d, 0);
+        H.fbx(BR, NAVE, F, ue - w / 2, ue + w / 2, 0, ey, -d + 0.5, 0); for (const s of [-1, 1]) H.sq(BR, NAVE, F, ue + s * w / 2, 0, ey, -d - 0.01, -d + 0.5, s);   // (the front is the wall below, with the doorway in it)
         P.pwall(BR, NAVE, F, ue - w / 2, ue + w / 2, 0, ey, [{ pts: P.archPts(ue, 2.2, 0.02, 2.6, 'pointed', 0.9, 6), D: 0.5, g: null, rc: C.lime, rM: TR }], -d - 0.01);
-        H.fq(MT, '#5a3a26', F, ue - 1.1, ue + 1.1, 0.02, 3.4, -d + 0.48);
+        H.fq(MT, '#5a3a26', F, ue - 1.1, ue + 1.1, 0.02, 3.4, -d + 0.48); H.fbx(TR, C.conc, F, ue - 1.1, ue + 1.1, 0, 0.68, -d - 0.02, -d + 0.48);
+        H.door(F, ue, -d + 0.46, { w: 2.2, h: 2.2, y0: 0.68, wood: true, frame: '#4a2f1f', door: '#5a3a26', pullC: '#2c2a28' });
         P.gwall(BR, NAVE, F, ue - w / 2, ue + w / 2, ey, et, [lancet(F, ue, 1.0, ey + 0.4, ey + 1.6, TR, C.lime)], -d - 0.01);
         const a = F.P(ue - w / 2 - 0.3, ey - 0.3, -d - 0.3), b = F.P(ue, et + 0.15, -d - 0.3), c = F.P(ue + w / 2 + 0.3, ey - 0.3, -d - 0.3), a2 = F.P(ue - w / 2 - 0.3, ey - 0.3, 1), b2 = F.P(ue, et + 0.15, 1.2), c2 = F.P(ue + w / 2 + 0.3, ey - 0.3, 1);
         H.quad(RF, '#5a5f63', a, b, b2, a2, [-F.d[0], 1, -F.d[2]]); H.quad(RF, '#5a5f63', b, c, c2, b2, [F.d[0], 1, F.d[2]]);
@@ -1116,7 +1117,7 @@ export function* build(kit) {
       H.bx(RF, '#5b5550', tx0 + 0.3, tx1 - 0.3, th - 0.2, th + 0.1, tz0 + 0.3, tz1 - 0.3);
       // the pointed entrance arch in the tower's street face, steps
       const [Fe] = H.rectFrames(tx0, tx1, tz0, tz1).E;
-      H.fq(TR, '#2c2722', Fe, 1.8, 4.6, 0.6, 3.6, -0.02);
+      H.door(Fe, 3.2, -0.03, { w: 2.8, h: 3.0, y0: 0.6, leaf: 2.35, wood: true, frame: '#4a3222', door: '#5b3b27', pullC: '#2c2a28' });
       for (const s of [-1, 1]) H.slab(TR, stone, Fe, s < 0 ? 1.4 : 4.6, s < 0 ? 1.8 : 5.0, 0.6, 3.6, -0.2, 0);
       { const pts = P.archPts(3.2, 3.6, 3.6, 3.6, 'pointed', 0.85, 6).slice(2); for (let i = 0; i + 1 < pts.length; i++) H.beam(TR, stone, Fe.P(pts[i][0], pts[i][1], -0.15), Fe.P(pts[i + 1][0], pts[i + 1][1], -0.15), 0.3, 0.35, Fe.n); }
       for (let k = 0; k < 4; k++) H.slab(TR, C.conc, Fe, 1.0 - k * 0.2, 5.4 + k * 0.2, 0.15 * (4 - k) - 0.15, 0.15 * (4 - k), -0.5 - k * 0.35, 0);
@@ -1144,8 +1145,8 @@ export function* build(kit) {
       }
       const [Ff, Lf] = RR[front], [Fb, Lb] = RR[front === 'S' ? 'N' : 'S'];
       P.pwall(BR, '#7f3b2c', Ff, 0, Lf, plinth, eave, [{ pts: P.archPts(Lf / 2, 2.4, plinth, plinth + 3.0, 'round', 0, 8), D: 0.5, g: null, rc: '#e9e5da', rM: TR }, { pts: [[Lf / 2 - 3.6, plinth + 4.6], [Lf / 2 - 2.4, plinth + 4.6], [Lf / 2 - 2.4, plinth + 7.0], [Lf / 2 - 3.6, plinth + 7.0]], D: 0.3, g: '#2c3a46', rc: '#e9e5da', rM: TR }, { pts: [[Lf / 2 + 2.4, plinth + 4.6], [Lf / 2 + 3.6, plinth + 4.6], [Lf / 2 + 3.6, plinth + 7.0], [Lf / 2 + 2.4, plinth + 7.0]], D: 0.3, g: '#2c3a46', rc: '#e9e5da', rM: TR }]);
-      H.fq(MT, '#f2f0ea', Ff, Lf / 2 - 1.2, Lf / 2 + 1.2, plinth, plinth + 3.0, 0.48);
-      H.fq(MT, '#3e3328', Ff, Lf / 2 - 1.05, Lf / 2 + 1.05, plinth, plinth + 2.7, 0.47);
+      H.fq(MT, '#f2f0ea', Ff, Lf / 2 - 1.2, Lf / 2 + 1.2, plinth, plinth + 4.3, 0.49);
+      H.door(Ff, Lf / 2, 0.47, { w: 2.4, h: 2.75, y0: plinth, leaf: 2.55, wood: true, frame: '#f2f0ea', door: '#5a4030', pullC: '#b08d4a' });
       P.pwall(BR, '#7f3b2c', Fb, 0, Lb, plinth, eave, []);
       // the roof, a white entablature all round, the pedimented portico of six columns
       const yt = P.gableRoof(x0, x1, z0, z1, eave + 0.9, pitch, false, { roof: '#55595c', noEnds: true, ov: 0.5, rake: 0.0 });
@@ -1190,8 +1191,8 @@ export function* build(kit) {
       for (const y of [3.2, 6.4]) { const hwid = (W2 / 2) * (1 - (y - ye) / (yt - 0.4 - ye)); H.fbx(MT, '#8a6e4e', Fs, W2 / 2 - hwid + 0.2, W2 / 2 + hwid - 0.2, y - 0.07, y + 0.07, -0.06, 0.02); }
       H.beam(TR, '#8a6e4e', Fs.P(-0.3, ye - 0.6, -0.15), Fs.P(W2 / 2, yt + 0.15, -0.15), 0.55, 0.45, Fs.n); H.beam(TR, '#8a6e4e', Fs.P(W2 + 0.3, ye - 0.6, -0.15), Fs.P(W2 / 2, yt + 0.15, -0.15), 0.55, 0.45, Fs.n);
       H.fbx(MT, '#e8e2d0', Fs, W2 / 2 - 0.12, W2 / 2 + 0.12, 3.6, 8.4, -0.1, 0); H.fbx(MT, '#e8e2d0', Fs, W2 / 2 - 1.1, W2 / 2 + 1.1, 6.9, 7.15, -0.1, 0);
-      H.fq(MT, '#2c2f31', Fs, W2 / 2 - 1.6, W2 / 2 + 1.6, 0.0, 2.7, -0.03);
-      H.fq(GL, C.glassT, Fs, W2 / 2 - 1.45, W2 / 2 + 1.45, 0.05, 2.6, -0.05);
+      H.fq(MT, '#2c2f31', Fs, W2 / 2 - 1.6, W2 / 2 + 1.6, 0.0, 2.7, -0.075);
+      H.door(Fs, W2 / 2, -0.085, { w: 3.0, h: 2.6, y0: 0.02, pull: 'bar', flat: 0.4, frame: '#2c2f31', door: '#4a3f33', glass: C.glassT });
       H.slab(TR, '#c9a273', Fs, W2 / 2 - 2.6, W2 / 2 + 2.6, 2.7, 3.0, -1.6, 0);
       H.fbx(GW, '#fff2d8', Fs, W2 / 2 - 2.0, W2 / 2 + 2.0, 2.66, 2.7, -1.4, -0.2);
       // the slender bell tower beside it: buff brick with slots, a cross on top

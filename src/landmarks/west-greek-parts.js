@@ -576,9 +576,7 @@ export function makeParts(kit, H) {
       // classic door: a panelled pair under a fanlight, white pilasters and a pediment, steps
       for (const d of doors) {
         const h = { u0: d - 1.6, u1: d + 1.6 }, dc = o.doorC || C.green;
-        H.fq(MT, dc, F, h.u0, h.u1, 0, 2.4, 0.35); H.fq(GL, C.glass, F, h.u0 + 0.1, h.u1 - 0.1, 2.5, 2.95, 0.34);
-        H.sash(MT, frm, F, { u0: h.u0, u1: h.u1, y0: 2.4, y1: 3.0 }, 0.33, 0.07, [d - 0.8, d, d + 0.8], [], 0.04);
-        H.fq(MT, '#1e2a22', F, d - 0.03, d + 0.03, 0, 2.4, 0.34);
+        H.door(F, d, 0.35, { w: 3.2, h: 2.66, y0: 0.34, leaf: 2.1, wood: true, frame: frm, door: dc, pullC: '#b08d4a', glass: C.glass }); H.slab(TR, C.conc, F, h.u0, h.u1, 0, 0.34, 0, 0.36);
         for (const u of [h.u0 - 0.55, h.u1 + 0.05]) H.slab(MT, frm, F, u, u + 0.5, 0, 3.3, -0.14, 0);
         H.slab(MT, frm, F, h.u0 - 0.7, h.u1 + 0.7, 3.3, 3.65, -0.24, 0);
         const p0 = F.P(h.u0 - 0.7, 3.65, -0.24), p1 = F.P(h.u1 + 0.7, 3.65, -0.24), pm = F.P(d, 4.35, -0.24);

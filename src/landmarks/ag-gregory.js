@@ -61,9 +61,8 @@ function igb(F, P) {
     const x0 = -29.1, x1 = 12.6, z0 = 30.6, z1 = 51.8;
     // west end (toward the Morrow Plots): brick piers framing a three-storey window bay over a buff ground floor
     const fr = F.frame(x0, z0, -1, 0), L = z1 - z0, uc = L / 2;
-    F.fq(PC, fr, 0, L, 0, 4.4); F.fbox(PCd, fr, 0, L, 4.25, 4.6, -0.12, 0.02);
-    for (const du of [-6.2, 6.2]) { F.fq(F.GL, fr, uc + du - 1.4, uc + du + 1.4, 0.6, 3.9, 0.15); }
-    F.fq(F.GL, fr, uc - 3.4, uc + 3.4, 0.4, 4.1, 0.15); F.fbox(DK, fr, uc - 1.4, uc + 1.4, 0, 2.6, 0.02, 0.16);
+    F.wall(PC, fr, 0, L, 0, 4.4, [-6.2, 6.2].map((du) => ({ u: uc + du, w: 2.8, y0: 0.6, y1: 3.9 })).concat({ u: uc, w: 6.8, y0: 0, y1: 4.1, noGlass: true })); F.fbox(PCd, fr, 0, L, 4.25, 4.6, -0.12, 0.02);
+    F.door(fr, uc, 0.2, { w: 6.8, h: 4.1, leaf: 2.3, frameP: MUL, pull: 'bar' });
     const holes = [{ u: uc, w: 5.8, y0: 4.6, y1: E1 - 1.1, noGlass: false, D: 0.35 }];
     for (const du of [-6.2, 6.2]) for (const [y0, y1] of ROWS.slice(1)) F.win(holes, fr, uc + du, y0, y1, 1.6, { ...winO, lintel: { p: PC, h: 0.3 } });
     F.wall(BR, fr, 0, L, 4.4, E1, holes);
@@ -93,8 +92,10 @@ function igb(F, P) {
   // ---- the atrium: x -9.2, z -20..30.6, and the main block behind it (flat roofs)
   {
     const fr = F.frame(-9.2, -20.0, -1, 0), L = 50.6;
-    F.fq(PC, fr, 0, L, 0, 0.5);
-    F.fq(F.GL, fr, 0, L, 0.5, 4.1, 1.6);                                  // recessed ground floor
+    F.fq(F.GL, fr, 0, L, 0.5, 4.1, 1.6);                                  // recessed ground floor, over a low wall
+    const bays = [L / 2 - 2.3, L / 2 + 2.3]; let u0 = 0;                  // but for the doors, in the two bays under the canopy
+    for (const u of [...bays, L + 1.9]) { F.fq(PC, fr, u0, u - 1.9, 0, 0.5); F.hq(PC, fr, u0, u - 1.9, 0.5, 0, 1.6, 1); u0 = u + 1.9; }
+    for (const u of bays) { F.door(fr, u, 1.54, { w: 3.8, h: 2.9, leaf: 2.3, frameP: MUL, pull: 'bar' }); F.hq(PCd, fr, u - 1.9, u + 1.9, 0.03, 0, 1.6, 1); }
     for (let u = 2.3; u < L; u += 4.6) F.fbox(PC, fr, u - 0.4, u + 0.4, 0, 4.3, -0.05, 1.6);
     F.hq(PCd, fr, 0, L, 4.1, -0.05, 1.6, -1);
     F.fbox(PC, fr, 0, L, 4.1, 4.6, -0.12, 0.3);
@@ -167,9 +168,8 @@ function* bevier(F, P) {
   // Goodwin Avenue entrance (east, middle): slim canopy on square posts, pierced-block grille panel above
   {
     const fr = F.frame(19.31, 0, 1, 0), uc = 0;
-    F.fbox(DK, fr, uc - 2.4, uc + 2.4, 0, 3.0, -0.02, 0.3);
-    F.fq(F.GL, fr, uc - 2.3, uc + 2.3, 0.05, 2.9, -0.04);
-    for (const du of [-1.15, 0, 1.15]) F.fbox(MUL, fr, uc + du - 0.04, uc + du + 0.04, 0, 2.9, -0.08, -0.02);
+    F.fbox(DK, fr, uc - 2.5, uc + 2.5, 0, 3.2, -0.1, 0.3);
+    F.door(fr, uc, -0.11, { w: 4.8, h: 2.65, y0: 0.45, leaf: 2.2, frameP: MUL, pullP: DK, pull: 'bar' });
     F.fbox(WT, fr, uc - 4.2, uc + 4.2, 3.3, 3.55, -4.0, 0.02);
     for (const du of [-3.8, -1.3, 1.3, 3.8]) F.fbox(WT, fr, uc + du - 0.14, uc + du + 0.14, 0, 3.3, -3.8, -3.5);
     F.fbox(ST, fr, uc - 2.3, uc + 2.3, G + 0.3, G + 2 * FL - 0.2, -0.08, 0.02);
@@ -211,10 +211,9 @@ function freer(F, P) {
     F.wall(BR, fr, 0, L, 0, E, holes);
     F.fbox(LS, fr, -0.05, L + 0.05, 0, 0.9, -0.08, 0.02);
     F.fbox(LS, fr, -0.05, L + 0.05, E - 0.45, E, -0.3, 0.02);
-    F.fbox(LS, fr, uc - 1.75, uc + 1.75, 0, 4.4, -0.35, 0.02);
-    F.fbox(DK, fr, uc - 1.0, uc + 1.0, 0.6, 3.4, -0.36, -0.2);
-    F.fq(F.GL, fr, uc - 0.85, uc + 0.85, 1.6, 3.2, -0.37);
-    for (const du of [-0.45, 0, 0.45]) F.fq(WT, fr, uc + du - 0.03, uc + du + 0.03, 0.6, 3.4, -0.38);
+    for (const s of [-1, 1]) F.fbox(LS, fr, uc + s * 1.375 - 0.375, uc + s * 1.375 + 0.375, 0, 4.4, -0.35, 0.02);
+    F.fbox(LS, fr, uc - 1.0, uc + 1.0, 3.4, 4.4, -0.35, 0.02); F.fbox(LS, fr, uc - 1.0, uc + 1.0, 0, 0.6, -0.35, 0.1);
+    F.door(fr, uc, 0.05, { w: 2.0, h: 2.8, y0: 0.6, wood: true, frameP: WT, pullP: DK });
     F.fbox(LS, fr, uc - 1.95, uc + 1.95, 4.4, 4.75, -0.45, 0.02);
     F.fbox(LS, fr, uc - 1.2, uc + 1.2, 4.75, 5.15, -0.3, 0.02);                       // carved panel under the window
     F.fbox(P('stone', '#c4b89e'), fr, uc - 0.9, uc + 0.9, 4.8, 5.1, -0.33, -0.28);
@@ -331,7 +330,9 @@ function* madigan(F, P) {
     for (let i = 0; i < segs; i++) { const [ax, az] = pt(i / segs, R + 0.6), [bx, bz] = pt((i + 1) / segs, R + 0.6); F.beam(RL, [ax, 8.6, az], [bx, 8.6, bz], 0.06, 0.06); for (let t = 0; t < 1; t += 0.2) F.cyl(RL, 0.018, 0.018, 1.0, ax + (bx - ax) * t, 7.6, az + (bz - az) * t, 4); }
     for (const sx of [-1, 1]) F.box(BR, sx * 9.4 - 0.8, sx * 9.4 + 0.8, 7.6, 8.8, z0 - 1.0, z0);
     // the doors in the middle of the bay, steps, planters with spheres
-    F.boxr(DK, 0, pt(0.5)[1] - 0.05, 2.6, 0.12, 0, 2.8, 0);
+    const fd = F.frame(1.22, pt(0.5)[1] - 0.12, 0, -1);
+    F.door(fd, 1.22, 0, { w: 2.44, h: 2.7, y0: 0.45, leaf: 2.25, frameP: DK, pull: 'bar' }); F.fbox(DK, fd, 0, 2.44, 3.15, 3.25, -0.06, 0.2);
+    F.box(LS, -9, 9, 0, 0.45, pt(0.5)[1] - 0.6, pt(0.5)[1] + 0.05);
     for (let i = 0; i < 3; i++) F.box(LS, -9 - i * 0.4, 9 + i * 0.4, 0, 0.45 - i * 0.15, pt(0.5)[1] - 1.4 - i * 0.4, pt(0.5)[1] - 0.6 - i * 0.4);
     for (const x of [-16, 16]) { F.box(LS, x - 0.6, x + 0.6, 0, 1.3, -14.5, -13.3); F.sphere(LS, 0.45, x, 1.75, -13.9); }
   }
@@ -397,8 +398,9 @@ function turner(F, P) {
     const fr = F.frame(-26.1, 2, -1, 0), uc = 6;
     F.fbox(MUL, fr, uc - 3.2, uc + 3.2, 0, 6.2, -3.2, 1.0);
     F.fq(F.GL, fr, uc - 3.1, uc + 3.1, 0.02, 6.1, -3.22);
-    for (const du of [-2.1, -1.0, 0, 1.0, 2.1]) F.fbox(WT, fr, uc + du - 0.04, uc + du + 0.04, 0, 6.1, -3.3, -3.18);
-    F.fbox(WT, fr, uc - 3.2, uc + 3.2, 2.6, 2.7, -3.3, -3.18);
+    for (const du of [-2.1, -1.0, 0, 1.0, 2.1]) F.fbox(WT, fr, uc + du - 0.04, uc + du + 0.04, du ? 0 : 3.05, 6.1, -3.3, -3.18);
+    F.fbox(WT, fr, uc - 3.2, uc + 3.2, 2.95, 3.05, -3.3, -3.18);
+    F.door(fr, uc, -3.23, { w: 1.92, h: 2.35, y0: 0.6, leaf: 2.25, frameP: WT, pullP: DK, pull: 'bar' });
     F.quad(WT, fr.P(uc - 4.0, 6.2, -4.6), fr.P(uc + 4.0, 6.2, -4.6), fr.P(uc + 4.0, 7.3, 1.5), fr.P(uc - 4.0, 7.3, 1.5), [0, 1, 0]);
     F.quad(WT, fr.P(uc - 4.0, 6.2, -4.6), fr.P(uc - 4.0, 7.3, 1.5), fr.P(uc + 4.0, 7.3, 1.5), fr.P(uc + 4.0, 6.2, -4.6), [0, -1, 0]);
     F.fbox(WT, fr, uc - 4.0, uc + 4.0, 5.95, 6.25, -4.7, -4.4);

@@ -67,7 +67,7 @@ function chapel(F, P) {
     F.wall(BR, fr, 0, L, 0, E, holes);
     for (const du of [-2.9, 0, 2.9]) {
       const u = uc + du;
-      F.fq(P('stone', '#3a2c25'), fr, u - 0.68, u + 0.68, BASE, BASE + 2.2, 0.3);
+      F.door(fr, u, 0.3, { w: 1.36, h: 2.2, y0: BASE + 0.05, leaf: 2.1, wood: true, frameP: P('stone', '#4a352a'), leafP: P('stone', '#5d4231'), pullP: P('stone', '#b08d4a') });
       F.fpoly(F.GL, fr, Array.from({ length: 9 }, (_, i) => [u + Math.cos(i / 8 * Math.PI) * 0.62, BASE + 2.2 + Math.sin(i / 8 * Math.PI) * 0.62]), 0.28);
       F.archBand(LS, fr, u, BASE + 2.2, 0.68, 1.05, 0.12);
       for (const s of [-1, 1]) F.fbox(LS, fr, u + s * 0.86 - 0.18, u + s * 0.86 + 0.18, BASE, BASE + 2.2, -0.12, 0.02);

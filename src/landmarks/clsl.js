@@ -17,6 +17,7 @@
 // The north, west and courtyard fronts of B & C and the west front of A were not photographed: they continue the same
 // facade system (inferred), as do the entrances and canopies there. "The Landing" in the north courtyard belongs to
 // north-east-art.js and is left untouched.
+import { drawDoor } from './door-kit.js';
 export const meta = { name: 'Chemical and Life Sciences Laboratory', osm: ['w137759341', 'w137759340'] };
 
 export function build(kit) {
@@ -165,9 +166,15 @@ export function build(kit) {
     const h = { u0: u - w / 2, u1: u + w / 2, y0: 0.02, y1: top, D: 0.3 };
     return h;
   }
+  // the leaves, frame and handles of glass doors (door-kit.js) before the glass at depth dep
+  function doorSet(fr, u, dep, o) {
+    drawDoor({ pull: 'bar', ...o }, u, dep, (role, u0, u1, y0, y1, d0, d1) => {
+      if (role === 'glass') return fquad(Gg, fr, u0, u1, y0, y1, d0);
+      Mt.col = role === 'pull' ? '#c6cacc' : K.door; fbx(Mt, fr, u0, u1, y0, y1, d0, d1);
+    });
+  }
   function doorTrim(fr, h) {
-    frames(fr, h, { col: K.door, t: 0.09, mull: 1, tr: [h.y1 - 0.65] });
-    Mt.col = K.door; fbx(Mt, fr, (h.u0 + h.u1) / 2 - 0.02, (h.u0 + h.u1) / 2 + 0.02, 0.02, h.y1 - 0.7, h.D - 0.12, h.D - 0.03);
+    doorSet(fr, (h.u0 + h.u1) / 2, h.D - 0.01, { w: h.u1 - h.u0, h: h.y1 - h.y0, y0: h.y0 });
     // white cantilevered canopy
     Tr.col = C.white; fbx(Tr, fr, h.u0 - 0.7, h.u1 + 0.7, h.y1 + 0.35, h.y1 + 0.7, -1.7, 0.05);
     Mt.col = K.dark; fbx(Mt, fr, h.u0 - 0.65, h.u1 + 0.65, h.y1 + 0.3, h.y1 + 0.35, -1.65, -0.02);
@@ -369,14 +376,11 @@ export function build(kit) {
     for (const [f, L] of faces) {
       curtain(Gg, f, 0, L, 0.3, top - 0.42, 0, { mw: 1.5, rows: [1.15, 2.35, 5.3, 6.6, 7.9, 9.2, 10.45], md: 0.12, edge: 0.15 });
     }
-    // doors: dark frames in the glass with a push bar
-    Mt.col = K.door;
+    // doors: dark frames standing just before the glass and its plinth, down to the paving
     for (const [f, u, n] of doorsOn) {
-      for (let i = 0; i < n; i++) {
-        const a = u + i * 1.0;
-        fbx(Mt, f, a - 0.05, a + 0.05, 0.3, 2.5, -0.16, 0); fbx(Mt, f, a + 0.95, a + 1.05, 0.3, 2.5, -0.16, 0);
-        fbx(Mt, f, a, a + 1.0, 2.42, 2.52, -0.16, 0); fbx(Mt, f, a + 0.15, a + 0.85, 1.0, 1.05, -0.2, -0.12);
-      }
+      const w = n > 1 ? 2.2 : 1.2, m = u + n / 2, a = m - w / 2, b = m + w / 2;
+      doorSet(f, m, -0.13, { w, h: 2.5, y0: 0.05 });
+      Mt.col = K.door; fbx(Mt, f, a - 0.06, a, 0.05, 2.61, -0.2, 0); fbx(Mt, f, b, b + 0.06, 0.05, 2.61, -0.2, 0); fbx(Mt, f, a, b, 2.55, 2.61, -0.2, 0);
     }
     Mt.col = K.frame;
   }

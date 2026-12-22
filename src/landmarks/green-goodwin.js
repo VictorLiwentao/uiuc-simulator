@@ -15,6 +15,7 @@
 // Building - Northeast: no usable photos were found; massing, roof forms and heights follow aerial imagery (a brick
 // block under a mansard roof with dormers; a two-storey brick block under a grey gable roof; a one-storey high-bay
 // service shed with overhead doors), detailed in the same campus brick language.
+import { drawDoor } from './door-kit.js';
 export const meta = { name: 'Green and Goodwin halls', osm: ['w142439010', 'w142439014', 'w265351154', 'w274712210', 'w1318799335'] };
 
 export function* build(kit) {
@@ -545,8 +546,13 @@ export function* build(kit) {
     // entrance bay toward Green Street: tall recessed glazing, a flat concrete canopy, steps
     { const e = faces(EB0, EB1, AZ1, EZ), holes = [{ u: e.S.L / 2, w: 4.6, y0: 0.15, y1: 6.9, D: 0.8 }];
       paint(MT, '#2a2725');
-      for (let k = 0; k <= 4; k++) dbox(MT, e.S.fr, e.S.L / 2 - 2.3 + k * 1.15, 0.15, 0.08, 6.75, 0.72, 0.8);
-      for (const y of [2.45, 4.0, 5.5]) dbox(MT, e.S.fr, e.S.L / 2, y, 4.6, 0.08, 0.72, 0.8);
+      for (let k = 0; k <= 4; k++) dbox(MT, e.S.fr, e.S.L / 2 - 2.3 + k * 1.15, 2.53, 0.08, 4.37, 0.72, 0.8);
+      drawDoor({ w: 4.6, h: 2.38, y0: 0.15, pull: 'bar' }, e.S.L / 2, 0.79, (role, u0, u1, y0, y1, d0, d1) => {
+        if (role === 'glass') return face(GL, e.S.fr, u0, u1, y0, y1, d0);
+        paint(MT, role === 'pull' ? '#c6cacc' : '#2a2725'); dbox(MT, e.S.fr, (u0 + u1) / 2, y0, u1 - u0, y1 - y0, d0, d1);
+      });
+      paint(MT, '#2a2725');
+      for (const y of [4.0, 5.5]) dbox(MT, e.S.fr, e.S.L / 2, y, 4.6, 0.08, 0.72, 0.8);
       paint(BR, BRN); wall(e.S.fr, 0, e.S.L, 0, H2, holes);
       wall(e.E.fr, 0, e.E.L, 0, H2, []); wall(e.W.fr, 0, e.W.L, 0, H2, []);
       paint(TR, '#cdc8bc'); bx(TR, EB0 - 0.3, EB1 + 0.3, H2, BAND, AZ1 + 0.3, EZ + 0.3);
@@ -612,11 +618,14 @@ export function* build(kit) {
       for (const s of [-1, 1]) beam(TR, fr.P(L / 2 + s * (half + OV), EV - OV * pitch, -0.12), fr.P(L / 2, RG + 0.05, -0.12), 0.3, 0.12, fr.n);
     }
     // east door: glazed pair with a small flat hood on brackets
-    paint(MT, '#33302c'); dbox(MT, e.E.fr, e.E.L / 2, 0.15, 0.06, 2.5, 0.22, 0.3);
+    drawDoor({ w: 1.9, h: 2.5, y0: 0.15, pull: 'bar' }, e.E.L / 2, 0.29, (role, u0, u1, y0, y1, d0, d1) => {
+      if (role === 'glass') return face(GL, e.E.fr, u0, u1, y0, y1, d0);
+      paint(MT, role === 'pull' ? '#c6cacc' : '#33302c'); dbox(MT, e.E.fr, (u0 + u1) / 2, y0, u1 - u0, y1 - y0, d0, d1);
+    });
     paint(TR, '#d8d3c7'); dbox(TR, e.E.fr, e.E.L / 2, 2.9, 2.8, 0.18, -1.2, 0.0);
     paint(TR, '#bdb7aa'); dbox(TR, e.E.fr, e.E.L / 2, 0, 3.2, 0.16, -1.6, 0.0);
     // limestone-coloured base course and sills band
-    paint(TR, '#c3bcae'); ext(TR, rr(X0, X1, Z0, Z1), 0, 0.55, 0.04);
+    paint(TR, '#c3bcae'); ext(TR, [[X0, Z0], [X1, Z0], [X1, zc - 1.1], [X1 - 0.4, zc - 1.1], [X1 - 0.4, zc + 1.1], [X1, zc + 1.1], [X1, Z1], [X0, Z1]], 0, 0.55, 0.04);   // open at the door
     // grey asphalt-shingle gable roof, ridge east-west, with soffits and fascia
     { const xa = X0 - 0.35, xb = X1 + 0.35, ye = EV - OV * pitch;
       paint(RF, '#5f5f5c');

@@ -739,9 +739,9 @@ export function* build(kit) {
         if (fl === 0) { const dn = doorOn(e, ctx.u0, ctx.u1); if (dn) return { p: o.doorP || o.p0, t: 'd', name: o.noName ? null : dn, w: o.doorW || 3.0 }; }
         return o.cell(fl, e, k, nb, ctx);
       },
-      onEdge(e, F, L, rows) {
+      onEdge(e, F, L, rows, bw) {
         if (o.band) H.slab(o.band[0], o.band[1], F, -0.08, L + 0.08, top - (o.band[2] ?? 0.9), top + 0.06, -(o.band[3] ?? 0.12), 0);
-        if (o.onEdge) o.onEdge(e, F, L, rows);
+        if (o.onEdge) o.onEdge(e, F, L, rows, bw);
       },
     });
     built.add(id);
@@ -885,7 +885,7 @@ export function* build(kit) {
       H.tri(TR, '#efece4', F.P(um - w / 2, 3.6, -d), F.P(um + w / 2, 3.6, -d), F.P(um, yt, -d), F.n);
       H.quad(RF, '#6a6a68', F.P(um - w / 2 - 0.3, 3.4, -d - 0.3), F.P(um, yt + 0.1, -d - 0.3), F.P(um, yt + 0.1, 0.5), F.P(um - w / 2 - 0.3, 3.4, 0.5), [-F.d[0], 1, -F.d[2]]);
       H.quad(RF, '#6a6a68', F.P(um, yt + 0.1, -d - 0.3), F.P(um + w / 2 + 0.3, 3.4, -d - 0.3), F.P(um + w / 2 + 0.3, 3.4, 0.5), F.P(um, yt + 0.1, 0.5), [F.d[0], 1, F.d[2]]);
-      H.fq(MT, '#6b3a26', F, um - 0.9, um + 0.9, 0, 2.4, -d - 0.01);
+      H.fq(MT, '#efece4', F, um - 1.05, um + 1.05, 0.18, 2.6, -d - 0.01); H.door(F, um, -d - 0.02, { w: 1.8, h: 2.27, y0: 0.18, wood: true, flat: 0.4, frame: '#6b3a26', pullC: '#b08d4a' });
       T.sign(F, 'BETHEL A.M.E. CHURCH', um, 2.75, 0.22, '#f4f0e6', -d - 0.03);
       H.slab(TR, C.conc, F, um - 1.6, um + 1.6, 0, 0.18, -d - 1.2, -d);
       for (const s of [-1, 1]) { const p = F.P(um + s * (w / 2 - 0.2), 0, -d / 2); void p; }
@@ -1018,7 +1018,7 @@ export function* build(kit) {
     if (front) {
       const F = front.F, um = front.L / 2; T.hood(F, um, 3.3, 3.4, 2.4, '#55575a', '#f2f1ec');
       for (const du of [-1.5, 1.5]) { const q = F.P(um + du, 0, -2.2); H.bx(TR, '#f2f1ec', q[0] - 0.12, q[0] + 0.12, 0, 3.15, q[2] - 0.12, q[2] + 0.12); kit.collideCircle(q[0], q[2], 0.18, 3); }
-      H.slab(TR, C.conc, F, um - 2.0, um + 2.0, 0, 0.25, -2.6, 0);
+      H.slab(TR, C.conc, F, um - 2.0, um + 2.0, 0, 0.08, -2.6, 0);   // (the doors stand on the ground)
       T.sign(F, 'SEVENTH-DAY ADVENTIST CHURCH', um, 3.75, 0.2, '#4a3a2e', -0.02);
       entryWalk(front, um, streetDist(front) - 6);
     }
@@ -1040,8 +1040,12 @@ export function* build(kit) {
   // ================================================================ east of Wright: Medical Office, ImpactLife, Perkins, Hampton Inn, Durst
   safe('Medical Office Building', () => simple('w286198559', {
     Y: [0, 4.2, 8.4, 12.0], par: 0.9, p0: 'bk', paints: { bk: [BR, '#8e3f2f'] }, frame: '#2f3235', sill: '#d3c9b4',
-    cell: (fl, e, k, nb) => (fl < 2 ? (fl === 0 ? { p: 'bk', t: 'w', w: 1.25, sill: 0.9, head: 0.15, fr: '#2f3235' } : { p: 'bk', t: 'w', w: 1.25, sill: 0.0, head: 0.6, fr: '#2f3235' }) : { p: 'bk', t: 'w', w: 1.3, sill: 0.9, head: 0.8 }),
-    onEdge: (e, F, L) => { H.slab(TR, '#d6ccb6', F, -0.1, L + 0.1, 12.0, 12.9, -0.25, 0.3); H.slab(TR, '#d6ccb6', F, -0.05, L + 0.05, 8.25, 8.45, -0.08, 0); H.slab(TR, '#cfc6b3', F, -0.03, L + 0.03, 0, 0.8, -0.06, 0); },
+    cell: (fl, e, k, nb) => (fl < 2 ? (fl === 0 ? (facing(e, 'N') && nb > 9 && k === nb >> 1 ? { p: 'bk', t: 'd', w: 2.6, head: 0.9 } : { p: 'bk', t: 'w', w: 1.25, sill: 0.9, head: 0.15, fr: '#2f3235' }) : { p: 'bk', t: 'w', w: 1.25, sill: 0.0, head: 0.6, fr: '#2f3235' }) : { p: 'bk', t: 'w', w: 1.3, sill: 0.9, head: 0.8 }),
+    onEdge: (e, F, L, rows, bw) => {
+      H.slab(TR, '#d6ccb6', F, -0.1, L + 0.1, 12.0, 12.9, -0.25, 0.3); H.slab(TR, '#d6ccb6', F, -0.05, L + 0.05, 8.25, 8.45, -0.08, 0);
+      const nb = Math.round(L / bw), ud = (nb >> 1) * bw + bw / 2;   // the plinth stops at the University Avenue door
+      for (const [a, b] of facing(e, 'N') && nb > 9 ? [[-0.03, ud - 1.3], [ud + 1.3, L + 0.03]] : [[-0.03, L + 0.03]]) H.slab(TR, '#cfc6b3', F, a, b, 0, 0.8, -0.06, 0);
+    },
   }));
   yield;
   safe('ImpactLife', () => simple('w286198549', {

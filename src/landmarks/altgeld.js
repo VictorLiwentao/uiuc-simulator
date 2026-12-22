@@ -101,8 +101,20 @@ export function* build(kit) {
     if (!o.keepBack) g = dropBack(g);
     g.translate(0, 0, -T); put(g);
     for (const r of rows.values()) put(new THREE.PlaneGeometry(r.b - r.a + 0.2, r.y1 - r.y0 + 0.1).translate((r.a + r.b) / 2, (r.y0 + r.y1) / 2, -gd), 'glass');
-    // horizontal bands: [y, h, depth, mat]
-    for (const b of o.bands || []) put(new THREE.BoxGeometry(L + 2 * b[2], b[1], b[2]).translate(L / 2, b[0] + b[1] / 2, b[2] / 2), b[3] || 'tan');
+    // horizontal bands: [y, h, depth, mat], stopped at every opening they meet (as wide as it is at the band's foot)
+    for (const b of o.bands || []) {
+      const cut = [];
+      for (const op of ops) {
+        if (op.type === 'circle' || op.y >= b[0] + b[1] - 0.01 || op.y + op.h <= b[0] + 0.01) continue;
+        const hw = op.w / 2, up = b[0] - (op.y + op.h - hw), g = op.type === 'arch' && up > 0 ? Math.sqrt(Math.max(0, hw * hw - up * up)) : hw;
+        cut.push([U(op.c) - g, U(op.c) + g]);
+      }
+      let a = -b[2];
+      for (const [g0, g1] of [...cut.sort((p, q) => p[0] - q[0]), [L + b[2], 1e9]]) {
+        if (g0 - a > 0.02) put(new THREE.BoxGeometry(g0 - a, b[1], b[2]).translate((a + g0) / 2, b[0] + b[1] / 2, b[2] / 2), b[3] || 'tan');
+        a = Math.max(a, g1);
+      }
+    }
     return { put, L, U };
   }
   // evenly spaced bay centres between a and b

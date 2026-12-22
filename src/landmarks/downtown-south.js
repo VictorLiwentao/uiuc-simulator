@@ -474,12 +474,12 @@ function cityBuilding(fab, kit, env) {
   const H = 14.1;
   // wings (the whole footprint): vertical strips of paired windows between brick piers
   F.ringWalls(rec.r, (fr, i, a, b) => {
-    const L = fr.L, gh = 4.4, holes = [];
+    const L = fr.L, gh = 4.4, holes = [], ua = fr.n[2] > 0.9 ? 11.5 : 0, ub = fr.n[0] < -0.9 ? L - 11.5 : L;   // not where the corner tower stands: its walls are its own
     const cl = fab.classify(rec, a, b, fr);
     if (cl.kind === 'party') { F.wall(BUF, fr, 0, L, 0, H, []); return; }
     const n = Math.max(1, Math.round((L - 1) / 3.0)), bw = (L - 1) / n;
     for (let k = 0; k < n; k++) {
-      const u = 0.5 + bw * (k + 0.5);
+      const u = 0.5 + bw * (k + 0.5); if (u - bw / 2 < ua - 0.6 || u + bw / 2 > ub + 0.6) continue;
       for (let f = 0; f < 3; f++) {
         const y0 = f === 0 ? 1.1 : gh + (f - 1) * 3.6 + 0.8, y1 = f === 0 ? 3.5 : y0 + 2.3;
         holes.push({ u, w: Math.min(1.7, bw * 0.6), y0, y1, D: 0.25, rev: LIM });
@@ -488,8 +488,8 @@ function cityBuilding(fab, kit, env) {
       }
       fab.fb(BUF, fr, u + bw / 2 - 0.25, u + bw / 2 + 0.25, 0, H - 0.6, -0.15, 0);
     }
-    F.wall(BUF, fr, 0, L, 0, H, holes, 0.25);
-    fab.fb(LIM, fr, 0, L, 0, 0.9, -0.08, 0); fab.fb(LIM, fr, 0, L, H - 0.9, H - 0.6, -0.12, 0); fab.fb(LIM, fr, -0.05, L + 0.05, H - 0.15, H, -0.1, 0.3);
+    F.wall(BUF, fr, ua, ub, 0, H, holes, 0.25);
+    fab.fb(LIM, fr, ua, ub, 0, 0.9, -0.08, 0); fab.fb(LIM, fr, ua, ub, H - 0.9, H - 0.6, -0.12, 0); fab.fb(LIM, fr, ua ? ua : -0.05, ub < L ? ub : L + 0.05, H - 0.15, H, -0.1, 0.3);
   });
   F.flatRoof(rec.r, H - 0.7, H, { roofP: C.roof, copeP: LIM, wallP: BUF, t: 0.3 });
   // tower on the Neil / University corner
@@ -507,12 +507,13 @@ function cityBuilding(fab, kit, env) {
         }
         if (fr.n[0] < -0.9) {   // Neil front: stone door surround, balcony slab, CITY BUILDING
           holes.push({ u: L / 2, w: 2.0, y0: 0.05, y1: 3.0, D: 0.45, rev: LIM, noGlass: true });
-          F.fq(P('stone', '#2e2a24'), fr, L / 2 - 1.0, L / 2 + 1.0, 0.05, 3.0, 0.44); F.fq(GLp(F), fr, L / 2 - 0.85, L / 2 + 0.85, 0.3, 2.85, 0.43);
-          fab.fb(LIM, fr, L / 2 - 1.8, L / 2 + 1.8, 0, 4.2, -0.35, 0);
+          F.door(fr, L / 2, 0.44, { w: 2.0, h: 2.95, y0: 0.05, frameP: P('stone', '#2e2a24'), pull: 'bar' });
+          for (const s of [-1, 1]) fab.fb(LIM, fr, L / 2 + s * 1.4 - 0.4, L / 2 + s * 1.4 + 0.4, 0, 3.0, -0.35, 0);
+          fab.fb(LIM, fr, L / 2 - 1.8, L / 2 + 1.8, 3.0, 4.2, -0.35, 0);
           fab.fb(LIM, fr, L / 2 - 1.6, L / 2 + 1.6, 4.2, 4.45, -0.9, 0);
           F.letters(P('stone', '#5f574a'), fr, 'CITY BUILDING', L / 2, 3.35, 0.38, 0.27, -0.37, 0.14);
         } else for (const u of [L * 0.28, L * 0.5, L * 0.72]) { holes.push({ u, w: 1.3, y0: 1.1, y1: 3.4, D: 0.3, rev: LIM }); }
-        fab.fb(LIM, fr, -0.1, L + 0.1, 0, 0.9, -0.1, 0);
+        for (const [a, b] of F.beside(L, fr.n[0] < -0.9 && { u: L / 2, w: 2.0, y0: 0, y1: 3 }, 0, 0.9, 0.1)) fab.fb(LIM, fr, a, b, 0, 0.9, -0.1, 0);
       } else for (const u of [L * 0.35, L * 0.65]) { holes.push({ u, w: 0.9, y0: y0 + 0.6, y1: y1 - 0.5, D: 0.25, rev: LIM }); F.sash(FRM, fr, { u, w: 0.9, y0: y0 + 0.6, y1: y1 - 0.5 }, 0.25, { cols: 1, rows: 2 }); }
       // stepping corner piers
       F.wall(BUF, fr, 0, L, y0, y1, holes, 0.3);
@@ -760,7 +761,7 @@ function emmanuel(fab, kit, env) {
   const wh = [{ u: L / 2, w: 4.4, y0: 5.6, y1: 10.6, arch: true, D: 0.4, rev: LS }, { u: L / 2, w: 2.0, y0: 0.05, y1: 2.6, arch: true, D: 0.5, rev: LS, noGlass: true }];
   F.wall(RB, g, 0, L, 0, ridge, wh, 0.4, 0, [[0, 0], [L, 0], [L, eave], [L / 2, ridge], [0, eave]]);
   F.sash(LS, g, wh[0], 0.4, { cols: 3, rows: 4, t: 0.14, bar: 0.1, meet: false });
-  F.fq(RED, g, L / 2 - 1.0, L / 2 + 1.0, 0.05, 3.6, 0.49);
+  F.fq(RED, g, L / 2 - 1.0, L / 2 + 1.0, 0.05, 3.6, 0.49); F.door(g, L / 2, 0.47, { w: 2.0, h: 2.6, y0: 0.05, leaf: 2.45, wood: true, frameP: RED, pullP: P('stone', '#2a2a2a') });
   F.archBand(LS, g, L / 2, 10.6, 2.2, 2.65, 0.1, 10); F.archBand(LS, g, L / 2, 2.6, 1.0, 1.45, 0.12, 8);
   fab.fb(LS, g, L / 2 - 1.6, L / 2 + 1.6, 4.1, 5.2, -0.06, 0);
   for (const u of [L / 2 - 1.85, L / 2 + 1.85]) { const p = g.P(u, 2.2, -0.15); fab.glowBox('#ffd98a', kit.box(0.22, 0.32, 0.22, p[0], p[1], p[2])); fab.fb(P('stone', '#1c1c1c'), g, u - 0.14, u + 0.14, 2.52, 2.6, -0.3, 0); }

@@ -255,8 +255,7 @@ export function makeTowerParts(kit, H) {
         H.fq(GL, ST.glass || C.glassS, F, h.u0, h.u1, h.y0, h.y1, D);
         const yt = Math.min(h.y1 - 0.25, 2.45 + h.y0);
         H.fq(MT, fc, F, h.u0, h.u1, yt - 0.05, yt + 0.05, D - 0.02);
-        for (const u of [um - dw / 2, um, um + dw / 2]) H.fq(MT, fc, F, u - 0.045, u + 0.045, h.y0, yt, D - 0.02);
-        for (const u of [um - dw / 2 + 0.25, um + 0.25]) H.fq(MT, '#b9bcbd', F, u - 0.02, u + 0.02, h.y0 + 0.9, h.y0 + 1.5, D - 0.04);  // pulls
+        H.door(F, um, D - 0.01, { w: dw + 0.09, h: yt + 0.05 - h.y0, y0: h.y0, frame: fc, pull: 'bar', glass: ST.glass || C.glassS });
         const w = h.u1 - h.u0, nm = Math.max(1, Math.round(w / 1.6));
         for (let i = 1; i < nm; i++) { const u = h.u0 + w * i / nm; if (Math.abs(u - um) > dw / 2 + 0.1) H.fq(MT, fc, F, u - 0.04, u + 0.04, h.y0, h.y1, D - 0.02); }
         if (ST.canopy !== false) {
