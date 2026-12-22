@@ -69,7 +69,7 @@ export class GadgetAudio {
   suitOff() { this.noise(0, 0.35, 3000, 500, 0.08, 'bandpass', 1.4); this.tone(0, 0.25, 900, 400, 0.03, 'triangle'); }
   // rushing air: a looped low noise whose level and brightness follow speed (0..1)
   wind(level) {
-    const c = this.c; if (!c) { this.windLvl = 0; return; }
+    const c = this.a.ctx || level > 0.01 ? this.c : null; if (!c) { this.windLvl = 0; return; }   // (nothing to hush before the sound engine has started: the title's first picture does not wait for that)
     if (!this.wSrc) {
       const n = c.sampleRate * 2, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
       let a = 0; for (let i = 0; i < n; i++) { a = a * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = a * 5; }

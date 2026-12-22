@@ -41,10 +41,8 @@ TU.uFarXf = { value: new THREE.Matrix4() };        // near map coordinates -> fa
 TU.uFarP = { value: new THREE.Vector4(0, 1024, 0, 500) };   // strength (0: no far map), size, depth bias, reach
 TU.uFarC = { value: new THREE.Vector4(0, 0, 100, 0.1) };   // the player (x, z): the reach is measured from here; how far out the near map counts; metres off a one-sided surface it is asked
 
-const C = THREE.ShaderChunk;
-C.shadowmap_pars_fragment += /* glsl */`
-#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-  // one blended read: how much of the 2 x 2 texels around c.xy lies no nearer to the sun than c.z
+// reading a map: the comparison, blended, and the soft filter
+const SUN_READ = /* glsl */`  // one blended read: how much of the 2 x 2 texels around c.xy lies no nearer to the sun than c.z
   #ifdef SUN_PLAIN
     #define SUN_MAP highp sampler2D
     float sunRead( SUN_MAP m, vec3 c ) {
@@ -59,8 +57,7 @@ C.shadowmap_pars_fragment += /* glsl */`
     // so it read both maps for every pixel)
     float sunRead( SUN_MAP m, vec3 c ) { return textureLod( m, c, 0.0 ); }
   #endif
-  uniform SUN_MAP uSunMap; uniform SUN_MAP uFarMap;
-  uniform mat4 uFarXf; uniform vec4 uFarP, uFarC;
+  uniform SUN_MAP uSunMap;
   // 3 x 3 box filter from four blended reads: each sits between two texels, where the card's own blend gives their weights
   float shadowBox( SUN_MAP m, float size, vec3 c ) {
     vec2 p = c.xy * size + 0.5, f = fract( p ), i = p - f, w0 = 2.0 - f, w1 = 1.0 + f;
@@ -68,6 +65,15 @@ C.shadowmap_pars_fragment += /* glsl */`
     return ( w0.y * ( w0.x * sunRead( m, vec3( a, c.z ) ) + w1.x * sunRead( m, vec3( b.x, a.y, c.z ) ) )
            + w1.y * ( w0.x * sunRead( m, vec3( a.x, b.y, c.z ) ) + w1.x * sunRead( m, vec3( b, c.z ) ) ) ) / 9.0;
   }
+`;
+// ... for a shader of one's own (contact.js); uSunMap is among the uniforms every material gets (TU)
+export const sunReadGLSL = () => (byHand ? '#define SUN_PLAIN\n' : '') + SUN_READ;
+
+const C = THREE.ShaderChunk;
+C.shadowmap_pars_fragment += /* glsl */`
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+${SUN_READ}  uniform SUN_MAP uFarMap;
+  uniform mat4 uFarXf; uniform vec4 uFarP, uFarC;
   float farShadow( vec3 c ) {
     float k = 1.0;
     #ifdef USE_FOG

@@ -172,6 +172,13 @@ export function makeFabric(kit, env) {
     return out;
   }
   F.classify = classify;
+  // a shared ("party") wall: drawn only above the neighbour, and full height wherever the neighbour stops short of it
+  function sharedWall(p, rec, a, b, fr, H) {
+    const L = fr.L, n = Math.max(2, Math.ceil(L / 0.4));
+    const hAt = (k) => { const t = (k + 0.5) / n, N = env.bldAt(a[0] + (b[0] - a[0]) * t + fr.n[0] * 0.6, a[1] + (b[1] - a[1]) * t + fr.n[2] * 0.6, rec.id); return N ? N.h : 0; };
+    let k0 = 0, h0 = hAt(0);
+    for (let k = 1; k <= n; k++) { const h = k < n ? hAt(k) : -1; if (h === h0) continue; if (H > h0 + 0.25) F.wall(p, fr, k0 / n * L, k / n * L, Math.max(0, h0 - 0.05), H, []); k0 = k; h0 = h; }
+  }
 
   // shop spans on an edge, as [u0, u1, name, cat]
   function spansOn(rec, a, b, fr) {
@@ -230,17 +237,7 @@ export function makeFabric(kit, env) {
     // awning
     if (o.awnP) {
       const y = top + 0.12, dep = Math.min(1.5, o.awnDep ?? 1.25), drop = 0.62;
-      F.quad(o.awnP, fr.P(a, y, -0.02), fr.P(b, y, -0.02), fr.P(b, y - drop, -dep), fr.P(a, y - drop, -dep), [fr.n[0], 1.6, fr.n[2]]);
-      F.quad(o.awnP, fr.P(a, y - drop, -dep), fr.P(b, y - drop, -dep), fr.P(b, y - drop - 0.28, -dep), fr.P(a, y - drop - 0.28, -dep), fr.n);
-      F.tri(o.awnP, fr.P(a, y, -0.02), fr.P(a, y - drop, -dep), fr.P(a, y - drop - 0.28, -dep), [-fr.d[0], 0, -fr.d[2]]);
-      F.tri(o.awnP, fr.P(b, y, -0.02), fr.P(b, y - drop - 0.28, -dep), fr.P(b, y - drop, -dep), [fr.d[0], 0, fr.d[2]]);
-      if (o.stripeP) for (let u = a + 0.3; u < b - 0.05; u += 0.6) {
-        const u2 = Math.min(b, u + 0.3);
-        F.quad(o.stripeP, fr.P(u, y + 0.004, -0.02 - 0.004), fr.P(u2, y + 0.004, -0.02 - 0.004), fr.P(u2, y - drop + 0.004, -dep - 0.004), fr.P(u, y - drop + 0.004, -dep - 0.004), [fr.n[0], 1.6, fr.n[2]]);
-        F.fq(o.stripeP, fr, u, u2, y - drop - 0.28, y - drop, -dep - 0.006);
-      }
-      // underside
-      F.quad(o.awnP, fr.P(b, y - 0.02, -0.02), fr.P(a, y - 0.02, -0.02), fr.P(a, y - drop - 0.02, -dep), fr.P(b, y - drop - 0.02, -dep), [0, -1, 0]);
+      F.awning(o.awnP, fr, a, b, y, drop, dep, 0.28, o.stripeP, 0.3);
     }
   }
   F.storefront = storefront;
@@ -264,10 +261,7 @@ export function makeFabric(kit, env) {
       const L = fr.L;
       if (L < 0.4) return;
       const cl = classify(rec, a, b, fr);
-      if (cl.kind === 'party') {
-        if (H > cl.nh + 0.25) F.wall(brick, fr, 0, L, Math.max(0, cl.nh - 0.05), H, []);
-        return;
-      }
+      if (cl.kind === 'party') { sharedWall(brick, rec, a, b, fr, H); return; }
       const sideFront = sp.sideWin && cl.kind === 'side' && L >= 4;
       if ((cl.kind === 'front' || sideFront) && L >= 2.2) {
         frontLen += L;
@@ -420,7 +414,7 @@ export function makeFabric(kit, env) {
     F.ringWalls(rec.r, (fr, i, a, b) => {
       const L = fr.L; if (L < 0.4) return;
       const cl = classify(rec, a, b, fr);
-      if (cl.kind === 'party') { if (H > cl.nh + 0.25) F.wall(wallP, fr, 0, L, Math.max(0, cl.nh - 0.05), H, []); return; }
+      if (cl.kind === 'party') { sharedWall(wallP, rec, a, b, fr, H); return; }
       const front = cl.kind === 'front';
       if (L < 3) { F.wall(wallP, fr, 0, L, 0, H, []); return; }
       // ground floor: glass on fronts (with shop spans getting doors and names), punched on sides

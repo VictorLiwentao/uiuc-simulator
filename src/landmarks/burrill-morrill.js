@@ -19,6 +19,7 @@
 //    loading dock with a dark canopy on the east side. (The bronze hand on the lawn is in north-east-art.js.)
 // The north sides of Burrill and the east sides of the Medical Sciences Building were not well photographed and
 // continue the same language. Local frame: the three OSM outlines share a ~1 deg turn, so the group is rotated.
+import { drawDoor } from './door-kit.js';
 export const meta = { name: 'Burrill, Morrill and Medical Sciences', osm: ['w137759344', 'w137759342', 'w137759336'] };
 
 export function build(kit) {
@@ -105,6 +106,8 @@ export function build(kit) {
     if (o.mull) for (const um of o.mull) q(um - o.mw / 2, um + o.mw / 2, h.y0 + t, h.y1 - t);
     if (o.tr) for (const yt of o.tr) q(h.u0 + t, h.u1 - t, yt - 0.035, yt + 0.035);
   }
+  // aluminium doors (door-kit.js) round u, their glass at depth dep
+  const doorway = (fr, u, dep, o) => drawDoor(o, u, dep, (role, ...r) => { if (role === 'glass') { Gl.col = G.dark; fquad(Gl, fr, ...r.slice(0, 5)); } else { Mt.col = role === 'pull' ? M.louv : M.alu; fbx(Mt, fr, ...r); } });
   // pipe railing from p to q (local x,z) at height y0, top rail at y0 + h, posts every ~1.6 m
   function rail(p, q, y0 = 0, h = 0.95, y1 = y0) {
     Mt.col = M.rail;
@@ -158,10 +161,11 @@ export function build(kit) {
       // entrance recess: storefront at the back, a black sign panel over the doors, concrete soffit
       const d = 2.3;
       Gl.col = G.dark; fquad(Gl, fr, ent.u0, ent.u1, 0.75, 3.6, d);
-      Mt.col = M.alu; frameIn(Mt, fr, { u0: ent.u0, u1: ent.u1, y0: 0.75, y1: 3.6 }, d - 0.05, 0.1, { mull: [16.9, 18.0, 19.2, 20.3], mw: 0.08, tr: [2.95] });
+      Mt.col = M.alu; frameIn(Mt, fr, { u0: ent.u0, u1: ent.u1, y0: 0.75, y1: 3.6 }, d - 0.05, 0.1, { mull: [16.9, 20.3], mw: 0.08, tr: [2.95] });
+      doorway(fr, 18.6, d - 0.06, { w: 3.32, h: 2.18, y0: 0.75, leaf: 2.12, pull: 'bar' });
       Mt.col = M.black; fquad(Mt, fr, 16.5, 20.7, 3.0, 3.5, d - 0.09);
       Cn.col = C.soffit; hquad(Cn, fr, ent.u0, ent.u1, 3.58, 0, d, -1);
-      Mt.col = M.alu; frameIn(Mt, fr, door, 0.45, 0.09, { mull: [63.9], mw: 0.08, tr: [2.3] });
+      doorway(fr, 63.9, 0.44, { w: 4.0, h: 2.9, leaf: 2.3, pull: 'bar' });
       // stepped landing, ramp east along the front, pipe rails, concrete planter
       const x0 = -42.4 + 13.2, x1 = -42.4 + 25.0, zf = -32.2;
       Cn.col = C.conc; bx(Cn, x0, x1, 0, 0.75, zf, zf + 3.4);
@@ -229,14 +233,14 @@ export function build(kit) {
   {
     const FL = [0, 4.0, 7.2, 10.4, 13.6, 16.8, 20.0], TOP = 23.2, LV = 26.2;
     // silver-mullioned curtain wall between brick returns: navy spandrels, grey glass, concrete base
-    function curtain(fr, u0, u1, dep = 0.24, yb = 0.75) {
+    function curtain(fr, u0, u1, dep = 0.24, yb = 0.75, door = null) {   // door: { u, w, y1 }, no bars across it
       Bk.col = BR.morIn; squad(Bk, fr, u0, 0, TOP, 0, dep, 1); squad(Bk, fr, u1, 0, TOP, 0, dep, -1);
       Cn.col = C.conc; fquad(Cn, fr, u0, u1, 0, yb, dep - 0.08); hquad(Cn, fr, u0, u1, yb, dep - 0.08, dep, 1);
       Gl.col = G.mor; fquad(Gl, fr, u0, u1, yb, TOP, dep);
       Mt.col = M.navy; for (const f of FL) if (f > 0) fquad(Mt, fr, u0, u1, f - 0.55, f + 0.9, dep - 0.03);
       Mt.col = M.alu;
       const n = Math.max(1, Math.round((u1 - u0) / 1.2));
-      for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0) * i / n; ufin(Mt, fr, Math.max(u0, u - 0.05), Math.min(u1, u + 0.05), yb, TOP, dep - 0.17, dep); }
+      for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0) * i / n; ufin(Mt, fr, Math.max(u0, u - 0.05), Math.min(u1, u + 0.05), door && Math.abs(u - door.u) < door.w / 2 + 0.06 ? door.y1 : yb, TOP, dep - 0.17, dep); }
       for (const f of FL.concat([TOP - 0.05])) if (f > 0) hfin(Mt, fr, u0, u1, f - 0.05, f + 0.05, dep - 0.11, dep);
       hfin(Mt, fr, u0, u1, yb, yb + 0.08, dep - 0.11, dep);
     }
@@ -244,7 +248,7 @@ export function build(kit) {
     function face(fr, L, secs) {
       for (const s of secs) {
         if (s[0] === 'b') { Bk.col = BR.mor; wallAt(fr, s[1], s[2], 0, TOP, 0, s[3] || []); }
-        else if (s[0] === 'c') curtain(fr, s[1], s[2]);
+        else if (s[0] === 'c') curtain(fr, s[1], s[2], undefined, undefined, s[3]);
       }
       // the louvred mechanical band, alu sill, white coping
       Mt.col = M.louv; fquad(Mt, fr, -0.05, L + 0.05, TOP, LV, 0.06);
@@ -279,7 +283,8 @@ export function build(kit) {
     // Goodwin front: brick, the projecting glass stair tower, narrow glazed strips, entrance podium
     {
       const fr = frame(62.2, 17, 1, 0);
-      face(fr, 27.3, [['b', 0, 8.7], ['c', 8.7, 10.9], ['t', 10.9, 16.4], ['c', 16.4, 18.6], ['b', 18.6, 27.3]]);
+      const DT = { u: 13.65, w: 2.6, y1: 3.4 }, DS = [{ u: 9.8, w: 1.9, y1: 3.4 }, { u: 17.5, w: 1.9, y1: 3.4 }];   // the ways in: through the stair tower and both glazed strips
+      face(fr, 27.3, [['b', 0, 8.7], ['c', 8.7, 10.9, DS[0]], ['t', 10.9, 16.4], ['c', 16.4, 18.6, DS[1]], ['b', 18.6, 27.3]]);
       const t0 = 10.9, t1 = 16.4, pj = 0.95;
       Bk.col = BR.morIn; squad(Bk, fr, t0, 0, TOP, 0, 0.4, 1); squad(Bk, fr, t1, 0, TOP, 0, 0.4, -1);
       Cn.col = C.conc; fquad(Cn, fr, t0, t1, 0, 0.9, -pj); hquad(Cn, fr, t0, t1, 0.9, -pj, 0.4, 1);
@@ -288,7 +293,7 @@ export function build(kit) {
       Mt.col = M.alu;
       for (const f of FL.slice(1).concat([TOP])) fbx(Mt, fr, t0 - 0.08, t1 + 0.08, f - 0.12, f + 0.14, -pj - 0.1, 0);
       fbx(Mt, fr, t0 - 0.08, t1 + 0.08, 0.75, 0.95, -pj - 0.1, 0);
-      for (const u of [t0, t0 + 1.375, t0 + 2.75, t0 + 4.125, t1]) ufin(Mt, fr, u - 0.06, u + 0.06, 0.9, TOP, -pj - 0.12, -pj + 0.02);
+      for (const u of [t0, t0 + 1.375, t0 + 2.75, t0 + 4.125, t1]) ufin(Mt, fr, u - 0.06, u + 0.06, Math.abs(u - DT.u) < DT.w / 2 ? DT.y1 : 0.9, TOP, -pj - 0.12, -pj + 0.02);
       for (const d of [-pj + 0.45]) for (const s of [0, 1]) ufin(Mt, fr, s ? t1 - 0.06 : t0, s ? t1 : t0 + 0.06, 0.9, TOP, d - 0.06, d + 0.06);
       Mt.col = M.black;                                               // the stair flights seen through the glass
       for (let k = 1; k < FL.length; k++) {
@@ -297,7 +302,8 @@ export function build(kit) {
         beam(Mt, fr.P(t1 - 1.4, ym, -0.1), fr.P(t0 + 0.6, yb, -0.1), 0.16, 1.2);
       }
       // doors: centre of the tower and both glazed strips
-      Mt.col = M.alu; for (const [a, b] of [[12.4, 14.9], [8.9, 10.7], [16.6, 18.4]]) { const dep = a > 12 ? -pj - 0.02 : 0.2; frameIn(Mt, fr, { u0: a, u1: b, y0: 0.9, y1: 3.4 }, dep, 0.08, { mull: [(a + b) / 2], mw: 0.06, tr: [3.0] }); }
+      doorway(fr, DT.u, -pj - 0.03, { w: DT.w, h: DT.y1 - 0.9, y0: 0.9, leaf: 2.2, pull: 'bar' });
+      for (const d of DS) doorway(fr, d.u, 0.2, { w: d.w, h: d.y1 - 0.9, y0: 0.9, leaf: 2.2, pull: 'bar' });
       // podium: platform, central steps, rails, planter walls with hedges
       const X = 62.2;
       Cn.col = C.conc; bx(Cn, X, X + 3.6, 0, 0.9, 17 - 21.0, 17 - 6.3);
@@ -529,7 +535,7 @@ export function build(kit) {
     tree(46.5, -15.5, 10, 'maple'); tree(5, -22, 11, 'maple'); tree(-24, -18, 12, 'oak'); tree(-4, -14, 7, 'orn'); tree(66, -7, 9, 'conifer');
     for (const [x, z] of [[1, -13.5], [33, -16], [-30, -19]]) {
       Mt.col = M.black; cyl(Mt, 0.09, 0.13, 3.6, x, 0, z, 8); cyl(Mt, 0.17, 0.17, 0.25, x, 3.6, z, 8);
-      Cn.col = C.white; add(Cn, new THREE.SphereGeometry(0.28, 10, 7).scale(1, 1.25, 1).translate(x, 4.1, z));
+      Cn.col = C.white; add(Cn, new THREE.SphereGeometry(0.28, 10, 7).scale(1, 1.25, 1).translate(x, 4.1, z)); kit.lamp(x, 4.1, z, 0.56, 50);
       Mt.col = M.black; cyl(Mt, 0.04, 0.12, 0.22, x, 4.42, z, 8);
       colBox(x - 0.15, x + 0.15, z - 0.15, z + 0.15, 3.6);
     }

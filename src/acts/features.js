@@ -1,10 +1,14 @@
 // World features that activities hang off: Morrow Plots corn, Japan House koi, the Eternal Flame, the frisbee,
 // the passing-period rings, and confetti caps for the Alma Mater photo.
 import * as THREE from 'three';
+import { cutoutCanvas } from '../foliage.js';
+import { GROUND } from '../layers.js';
+import { layOnGround } from '../landmarks/lay.js';
 import { U, fogify } from '../env.js';
 import { Collision } from '../collision.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { landmarkMaterial } from '../materials.js';
+import { lmLamps } from '../landmarks/kit.js';
 import { GLSL_TEX, texUniforms } from '../textures.js';
 
 const ringOf = (flat) => { const r = []; for (let i = 0; i < flat.length; i += 2) r.push([flat[i] / 10, flat[i + 1] / 10]); return r; };
@@ -13,19 +17,20 @@ function bbox(poly) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [
 // ------------------------------------------------------------------------------------------- corn
 function cornTexture() {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 512; const g = cv.getContext('2d');
+  let h = 11; const r = () => (h = (h * 16807) % 2147483647) / 2147483647;
   g.clearRect(0, 0, 128, 512);
   // stalk
   g.fillStyle = '#b39a5a'; g.fillRect(60, 40, 8, 472);
   // drying late-September leaves: gold/tan with a few green
   for (let i = 0; i < 16; i++) {
-    const y = 470 - i * 27, s = i % 2 ? 1 : -1, len = 50 + Math.random() * 20;
-    g.strokeStyle = Math.random() < 0.25 ? '#8c9a4a' : (Math.random() < 0.5 ? '#c8ae6a' : '#b5975a'); g.lineWidth = 7;
-    g.beginPath(); g.moveTo(64, y); g.quadraticCurveTo(64 + s * len * 0.6, y - 30, 64 + s * len, y + 10 + Math.random() * 20); g.stroke();
+    const y = 470 - i * 27, s = i % 2 ? 1 : -1, len = 50 + r() * 20;
+    g.strokeStyle = r() < 0.25 ? '#8c9a4a' : (r() < 0.5 ? '#c8ae6a' : '#b5975a'); g.lineWidth = 7;
+    g.beginPath(); g.moveTo(64, y); g.quadraticCurveTo(64 + s * len * 0.6, y - 30, 64 + s * len, y + 10 + r() * 20); g.stroke();
   }
   // tassel and ear
-  g.strokeStyle = '#d8c28a'; g.lineWidth = 3; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(64, 45); g.lineTo(50 + i * 5, 5 + Math.random() * 10); g.stroke(); }
+  g.strokeStyle = '#d8c28a'; g.lineWidth = 3; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(64, 45); g.lineTo(50 + i * 5, 5 + r() * 10); g.stroke(); }
   g.fillStyle = '#c9a65c'; g.beginPath(); g.ellipse(76, 260, 9, 30, 0.3, 0, 6.28); g.fill();
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+  return cutoutCanvas(cv);
 }
 // The Morrow Plots (round 15: laid out as they are, instead of one uniform field). Three plots survive, stacked north
 // to south inside a lawn border (the satellite view, Esri World Imagery: the cultivated block is about 44 x 72 m in the
@@ -48,7 +53,7 @@ function soyTexture() {
     g.fillStyle = LEAF[Math.floor(r() * LEAF.length)]; g.beginPath(); g.ellipse(x, y, 5 + r() * 4, 3 + r() * 3, r() * 3, 0, 6.28); g.fill();
   }
   g.fillStyle = '#6e5430'; for (let i = 0; i < 26; i++) { const x = 34 + r() * 60, y = 40 + r() * 70; g.beginPath(); g.ellipse(x, y, 1.6, 4, r() * 3, 0, 6.28); g.fill(); }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+  return cutoutCanvas(cv);
 }
 function crossPlanes(w, hgt, segY) {
   const plane = new THREE.PlaneGeometry(w, hgt, 1, segY); plane.translate(0, hgt / 2, 0);
@@ -140,20 +145,20 @@ export function buildCorn(game) {
   };
   const GR = rgb('#789a45');   // the map's lawn green (the shader cools it as the ground's lawns are)
   // grass: the border round the block, the alleys between plots, the paths between subplots
-  flat(b.x0, b.z0, b.x1, C.z0, 0.03, GR); flat(b.x0, C.z1, b.x1, b.z1, 0.03, GR);
-  flat(b.x0, C.z0, C.x0, C.z1, 0.03, GR); flat(C.x1, C.z0, b.x1, C.z1, 0.03, GR);
-  for (let k = 1; k < 3; k++) { const z = C.z0 + k * plotH + (k - 1) * ALLEY; flat(C.x0, z, C.x1, z + ALLEY, 0.03, GR); }
+  flat(b.x0, b.z0, b.x1, C.z0, 0.042, GR); flat(b.x0, C.z1, b.x1, b.z1, 0.042, GR);
+  flat(b.x0, C.z0, C.x0, C.z1, 0.042, GR); flat(C.x1, C.z0, b.x1, C.z1, 0.042, GR);
+  for (let k = 1; k < 3; k++) { const z = C.z0 + k * plotH + (k - 1) * ALLEY; flat(C.x0, z, C.x1, z + ALLEY, 0.042, GR); }
   for (let k = 0; k < 3; k++) {
     const pz0 = C.z0 + k * (plotH + ALLEY), halfH = (plotH - PATH) / 2;
-    flat(C.x0, pz0 + halfH, C.x1, pz0 + halfH + PATH, 0.03, mul3(GR, 1.06));
-    for (let c = 1; c < NCOL; c++) { const x = C.x0 + c * colW + (c - 1) * PATH; flat(x, pz0, x + PATH, pz0 + halfH, 0.03, mul3(GR, 1.06)); flat(x, pz0 + halfH + PATH, x + PATH, pz0 + plotH, 0.03, mul3(GR, 1.06)); }
+    flat(C.x0, pz0 + halfH, C.x1, pz0 + halfH + PATH, 0.042, mul3(GR, 1.06));
+    for (let c = 1; c < NCOL; c++) { const x = C.x0 + c * colW + (c - 1) * PATH; flat(x, pz0, x + PATH, pz0 + halfH, 0.042, mul3(GR, 1.06)); flat(x, pz0 + halfH + PATH, x + PATH, pz0 + plotH, 0.042, mul3(GR, 1.06)); }
   }
   // under the corn the ground is strewn with dry leaves (tan from the air, paler under the starved stands); under the
   // soybeans it is dark tilled soil, as in the satellite view
   const LITTER = [rgb('#7a6646'), rgb('#857050'), rgb('#6e5b3e')], SOIL = [rgb('#4a3b28'), rgb('#54432e'), rgb('#433524')];
   for (const sp of subs) {
     const c = sp.crop === 'soy' ? SOIL[Math.floor(rnd() * 3)] : mul3(LITTER[Math.floor(rnd() * 3)], 1 + 0.25 * Math.max(0, 0.9 - sp.h));
-    flat(sp.x0, sp.z0, sp.x1, sp.z1, 0.02, c);
+    flat(sp.x0, sp.z0, sp.x1, sp.z1, 0.03, c);
   }
   // low rail fence and posts on the outline
   const STEEL = rgb('#2a2b2d');
@@ -167,6 +172,7 @@ export function buildCorn(game) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3));
   g.computeBoundingSphere();
   const fence = new THREE.Mesh(g, plotMaterial()); fence.receiveShadow = true; fence.castShadow = false; fence.name = 'morrow-fence';
+  layOnGround(THREE, fence, game.terrain);   // (or the bare field under it came through the lawn)
   game.scene.add(fence);
   return { poly, mesh: m };
 }
@@ -272,7 +278,7 @@ export function buildFlame(game) {
   const H0 = Math.PI / 2, H1 = Math.PI * 1.5;                       // the west half circle
   const band = (r0, r1, y0, y1, n = 20) => slab([...arc(r1, H0, H1, n), ...arc(r0, H1, H0, n)], y0, y1);
   const dee = (r, xe, y0, y1, n = 20) => slab([[xe, r], ...arc(r, H0, H1, n), [xe, -r]], y0, y1);
-  const S = [], LS = '#d8cfba', LS2 = '#cdc3ab', LS3 = '#c2b89f', MUL = '#5b4331';
+  const S = [], LS = '#d8cfba', LS2 = '#cdc3ab', LS3 = '#c2b89f', MUL = '#8a6a50';
   // ground: a mulched bed round the back and sides, the pale apron in front, two steps up to the floor
   S.push(tint(dee(3.7, 1.0, 0, 0.035, 24), MUL));
   S.push(tint(dee(2.55, 0.95, 0, 0.05, 24), '#b9b3a6'));
@@ -346,7 +352,15 @@ export function buildFlame(game) {
       }
     }
   }
-  const stone = landmarkMaterial({ color: '#ffffff', kind: 2, rough: 0.86, vertexColors: true });
+  // after dark the lamp shines down its own column: a warm light worked into the stone's shader, strongest on the top
+  // block and gone a few metres down (its light on the ground is in the lamps' map: lmLamps below)
+  const plain = landmarkMaterial({ color: '#ffffff', kind: 2, rough: 0.86, vertexColors: true }), stone = plain.clone(), key = plain.customProgramCacheKey();
+  stone.onBeforeCompile = (sh, r) => {
+    plain.onBeforeCompile(sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.62, 0.27) * uNight * (0.6 * exp(min(0.0, vLW.y - 3.6) * 0.75) + 0.07);`);
+  };
+  stone.customProgramCacheKey = () => key + ':flame';
   const gs = S.map(q => { const q2 = q.index ? q.toNonIndexed() : q; for (const k of Object.keys(q2.attributes)) if (!['position', 'normal', 'color'].includes(k)) q2.deleteAttribute(k); return q2; });
   for (const q of gs) q.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q.attributes.position.count * 2), 2));
   const body = new THREE.Mesh(mergeGeometries(gs), stone);
@@ -369,12 +383,13 @@ export function buildFlame(game) {
   }
   for (const s of [-1, 1]) { game.collision.addBox(x + 0.21, z + s * 2.1, 0.42, 0.3, 0, 1.3); game.collision.addBox(x + 0.1, z + s * 1.74, 0.5, 0.42, 0, 0.9); }
   game.collision.addCircle(x, z, 0.36, 4.4);
+  lmLamps(game.world).push([x, 4.15, z, 0.42, 30]);
   return { x, z, group: g, flame };
 }
 
 // ------------------------------------------------------------------------------------------- rings and markers
 export function marker(game, x, z, color = '#ff5f05', label) {
-  const g = new THREE.Group(); g.position.set(x, 0.05, z);
+  const g = new THREE.Group(); g.position.set(x, GROUND.mark, z);
   const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false, fog: false, toneMapped: false });
   const ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.0, 48), m); ring.rotation.x = -Math.PI / 2; g.add(ring);
   // a slim beacon that fades toward the top, so it reads from across the quad without walling off the view

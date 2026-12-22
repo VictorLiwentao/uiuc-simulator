@@ -23,6 +23,7 @@
 // Springfield front (only the second-floor terrace doors). The stair towers fill the ends of the south half.
 // The photos show the north front and the ends; the south front, the stair towers' south faces and the roof are
 // inferred. The outline is square to the axes, so everything is built in world coordinates.
+import { GROUND } from '../layers.js';
 import { raisedStrip } from '../surface.js';
 
 export const meta = { name: 'Campus Instructional Facility', osm: ['w886109954'] };
@@ -218,11 +219,13 @@ export function build(kit) {
     curtain(W2, 0, UE, [[S2t, B3b]], 0.15, 1.3, [], true);
     St.col = K.steel; fbx(St, W2, 0, UE, S2b, S2t, 0, 0.3);
     Cn.col = C.form; fbx(Cn, W2, -0.02, UC, 0, S2b, -0.05, 1.0);   // its north end 2 cm proud of the ground-floor glass it meets (it lay in the glass plane)
+    const B = [2.1, 13.7, 2.26, 2.91];                            // the lettered band: the wall's joints and tie holes stop at it
+    const onB = (u, y, m) => u > B[0] - m && u < B[1] + m && y > B[2] - m && y < B[3] + m;
     Cn.col = C.tie;
-    for (let u = 0.6; u < UC - 0.3; u += 0.8) for (let y = 0.45; y < S2b - 0.2; y += 0.6) fquad(Cn, W2, u - 0.025, u + 0.025, y - 0.025, y + 0.025, -0.068);
-    for (let y = 1.2; y < S2b - 0.2; y += 1.2) fquad(Cn, W2, 0, UC, y - 0.008, y + 0.008, -0.062);
-    for (let u = 2.4; u < UC - 0.2; u += 2.4) fquad(Cn, W2, u - 0.008, u + 0.008, 0, S2b, -0.054);
-    St.col = K.band; fquad(St, W2, 2.1, 13.7, 2.26, 2.91, -0.058);
+    for (let u = 0.6; u < UC - 0.3; u += 0.8) for (let y = 0.45; y < S2b - 0.2; y += 0.6) if (!onB(u, y, 0.05)) fquad(Cn, W2, u - 0.025, u + 0.025, y - 0.025, y + 0.025, -0.068);
+    for (let y = 1.2; y < S2b - 0.2; y += 1.2) for (const [a, b] of onB(3, y, 0.03) ? [[0, B[0]], [B[1], UC]] : [[0, UC]]) fquad(Cn, W2, a, b, y - 0.008, y + 0.008, -0.062);
+    for (let u = 2.4; u < UC - 0.2; u += 2.4) for (const [a, b] of onB(u, 2.5, 0.03) ? [[0, B[2]], [B[3], S2b]] : [[0, S2b]]) fquad(Cn, W2, u - 0.008, u + 0.008, a, b, -0.054);
+    St.col = K.band; fquad(St, W2, B[0], B[1], B[2], B[3], -0.058);
     St.col = K.letter; letters(St, W2, 'UNIVERSITY OF ILLINOIS', 2.3, 13.5, 2.34, 0.48, -0.07, 0.52);
     curtain(W2, UC, UE, [[0, S2b]], 0.9, 1.0, [2.75]);
     doors(W2, 578.95 - 562.72, 1.93, 0.9); doors(W2, 578.95 - 559.64, 1.93, 0.9);
@@ -366,7 +369,7 @@ export function build(kit) {
 
   // ---------------------------------------------------------------- paving under the porch, arcades and canopy
   Cn.col = C.pave;
-  slab(Cn, [[XW - 0.5, ZN - 2.0], [XE + 0.6, ZN - 2.0], [XE + 0.6, ZM], [XE2, ZM], [XE2, ZS], [XW2, ZS], [XW2, ZM], [XW - 0.5, ZM]], -0.3, 0.04);
+  slab(Cn, [[XW - 0.5, ZN - 2.0], [XE + 0.6, ZN - 2.0], [XE + 0.6, ZM], [XE2, ZM], [XE2, ZS], [XW2, ZS], [XW2, ZM], [XW - 0.5, ZM]], -0.3, GROUND.over);
 
   // ---------------------------------------------------------------- collision: the glazed ground floor and towers
   // The map footprint is the roof canopy, which would wall off the cantilevers: drop it and collide with the real

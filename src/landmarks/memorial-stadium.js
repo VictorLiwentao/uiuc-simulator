@@ -8,6 +8,7 @@
 // with limestone pilasters, roundels and urns; west side carries the glass-and-white suites/press box block with
 // the "ILLINI" frame; east side has a steep upper deck; 2008 white-framed north structure; single-deck south
 // horseshoe; video board on concrete legs south of the horseshoe; turf field with orange end zones.
+import { doorAt } from './door-kit.js';
 import { raisedStrip } from '../surface.js';
 
 export const meta = {
@@ -77,10 +78,13 @@ export function* build(kit) {
   }
   // arched gate on a wall whose face is at o = ob
   function gate(F, s, ob = 0) {
-    fbox('glass', F, s - 1.2, s + 1.2, ob - 0.02, ob + 0.04, 0.3, 4.4);           // doors + transom
+    // a pair of glazed doors down to the ground, 2 to 5 cm in front of the stone base that runs along behind them
+    const [dx, dz] = at(F, s, ob + 0.17);
+    doorAt({ w: 2.4, h: 3.3, leaf: 2.35, pull: 'bar' }, { x: dx, z: dz, nx: F.n[0], nz: F.n[1] }, (role, g) => G[role === 'glass' ? 'glass' : role === 'pull' ? 'brick' : 'conc'].push(g));
+    fbox('glass', F, s - 1.2, s + 1.2, ob - 0.02, ob + 0.04, 3.3, 4.4);           // the light over them
     fbox('lime', F, s - 1.75, s - 1.2, ob, ob + 0.32, 0, 4.4);                    // jambs
     fbox('lime', F, s + 1.2, s + 1.75, ob, ob + 0.32, 0, 4.4);
-    fbox('lime', F, s - 1.2, s + 1.2, ob, ob + 0.12, 3.25, 3.5);                  // transom bar
+    fbox('lime', F, s - 1.2, s + 1.2, ob, ob + 0.28, 3.25, 3.5);                  // transom bar
     fbox('lime', F, s - 2.05, s + 2.05, ob, ob + 0.55, 4.4, 4.85);                // hood
     fbox('lime', F, s - 1.9, s + 1.9, ob, ob + 0.4, 4.25, 4.4);
     fbox('glass', F, s - 1.1, s + 1.1, ob - 0.02, ob + 0.04, 4.85, 6.3);          // fanlight
@@ -90,9 +94,19 @@ export function* build(kit) {
     G.lime.push(placeFlat(archRing(1.1, 1.45, 0.22), F, s, ob, 6.3));
     fbox('lime', F, s - 0.25, s + 0.25, ob, ob + 0.3, 7.25, 7.85);                // keystone
   }
+  const SASH = {};
   function windowAt(F, s, y0 = 1.8, y1 = 4.3, w = 0.9, ob = 0) {
     fbox('glass', F, s - w / 2, s + w / 2, ob - 0.02, ob + 0.05, y0, y1);
     fbox('lime', F, s - w / 2 - 0.15, s + w / 2 + 0.15, ob, ob + 0.16, y0 - 0.18, y0);
+    // a light sash 2 cm in front of the glass: frame, middle bar and one rail
+    const k = `${w} ${(y1 - y0).toFixed(3)}`, H = y1 - y0, m = H * 0.62, a = w / 2 + 0.01;
+    if (!SASH[k]) {
+      const r = (S, u0, v0, u1, v1) => { S.moveTo(u0, v0); S.lineTo(u1, v0); S.lineTo(u1, v1); S.lineTo(u0, v1); S.closePath(); return S; };
+      const sh = r(new T.Shape(), -a, 0, a, H + 0.01);
+      for (const [u0, u1] of [[0.07 - a, -0.03], [0.03, a - 0.07]]) for (const [v0, v1] of [[0.07, m - 0.035], [m + 0.035, H - 0.07]]) sh.holes.push(r(new T.Path(), u0, v0, u1, v1));
+      SASH[k] = new T.ShapeGeometry(sh);
+    }
+    G.conc.push(placeFlat(SASH[k].clone(), F, s, ob + 0.07, y0));
   }
 
   const FC = [-745.2, 890]; // field centre (reference for outward normals)
@@ -463,7 +477,12 @@ export function* build(kit) {
 
   // ---------------------------------------------------------------- field
   {
-    G.field.push(kit.extrude(inner, 0.0, 0.2));
+    // The turf leaves out what is painted (end zones, border, midfield I): laid 3 cm over it, they sank into it from afar
+    const TF = { ax: -745.2, az: 889.5, u: W.u, n: [W.u[1], -W.u[0]] }, turf = (r) => r.map(([s, o]) => at(TF, s, o));
+    const PX = 54.86 + 1.83, PY = 24.38 + 1.83, GL = 45.72, SY = 24.38;
+    G.field.push(kit.extrude(inner, 0.0, 0.2, [turf([[-PX, -PY], [PX, -PY], [PX, PY], [-PX, PY]])]));
+    G.field.push(kit.extrude(turf([[-GL, -SY], [GL, -SY], [GL, SY], [-GL, SY]]), 0.0, 0.2,
+      [turf([[-3.4, -4.3], [3.4, -4.3], [3.4, -3], [1.2, -3], [1.2, 3], [3.4, 3], [3.4, 4.3], [-3.4, 4.3], [-3.4, 3], [-1.2, 3], [-1.2, -3], [-3.4, -3]])]));
     // the turf is 20 cm deep: tell the ground under it, so shoes and bike wheels rest on the grass instead of in it
     // (rows of strips across the opening, each spanning it wall to wall)
     for (let z = 823.4; z < 973.4; z += 1.6) {
@@ -485,7 +504,7 @@ export function* build(kit) {
       const a = Math.min(s0 + hw, (s0 + s1) / 2), b = Math.max(s1 - hw, (s0 + s1) / 2);
       for (let i = 0; i < n; i++) { const o = o0 + (i + 0.5) * sp, [ax, az] = at(F, a, o), [bx, bz] = at(F, b, o); raisedStrip(ax, az, bx, bz, hw, h); }
     };
-    const raised = (m, s0, s1, o0, o1, y1) => { fbox(m, F, s0, s1, o0, o1, LY, y1); fstrips(s0, s1, o0, o1, y1); };
+    const raised = (m, s0, s1, o0, o1, y1) => { fbox(m, F, s0, s1, o0, o1, 0, y1); fstrips(s0, s1, o0, o1, y1); };
     raised('field', EZ, HL, -HW, HW, LZ);
     raised('field', -HL, -EZ, -HW, HW, LZ);
     // midfield block "I"

@@ -89,11 +89,10 @@ export function playYard(F, kit, D, o) {
         bxL(C.grn, A, du - 0.75, du + 0.75, h + 0.15, h + 0.85, 0.74, 0.78, r);
         // pitched roof
         const y0 = h + 1.9, y1 = h + 2.5;
-        const p = (u, y, v) => { const [x, z] = A(du + u, v); return [x, y, z]; };
-        F.quad(C[rc], p(-0.95, y0, -0.95), p(0.95, y0, -0.95), p(0.95, y1, 0), p(-0.95, y1, 0), [0, 1, -1]);
-        F.quad(C[rc], p(0.95, y0, 0.95), p(-0.95, y0, 0.95), p(-0.95, y1, 0), p(0.95, y1, 0), [0, 1, 1]);
-        F.tri(C[rc], p(-0.95, y0, 0.95), p(-0.95, y0, -0.95), p(-0.95, y1, 0), [-1, 0, 0]);
-        F.tri(C[rc], p(0.95, y0, -0.95), p(0.95, y0, 0.95), p(0.95, y1, 0), [1, 0, 0]);
+        const p = (u, y, v) => { const [x, z] = A(du + u, v); return [x, y, z]; }, to = (u, y, v) => [u * Math.cos(r) - v * Math.sin(r), y, u * Math.sin(r) + v * Math.cos(r)];
+        F.sheet(C[rc], p(-0.95, y0, -0.95), p(0.95, y0, -0.95), p(0.95, y1, 0), p(-0.95, y1, 0), to(0, 1, -1));
+        F.sheet(C[rc], p(0.95, y0, 0.95), p(-0.95, y0, 0.95), p(-0.95, y1, 0), p(0.95, y1, 0), to(0, 1, 1));
+        for (const s of [-1, 1]) for (const [u, k] of [[0.95, s], [0.92, -s]]) F.tri(C[rc], p(u * s, y0, 0.95), p(u * s, y0, -0.95), p(u * s, y1, 0), to(k, 0, 0));   // the gables, from outside and from the deck
       }
       // bridge with rails
       bxL(C.deck, A, -0.8, 0.8, 1.15, 1.2, -0.5, 0.5, r);

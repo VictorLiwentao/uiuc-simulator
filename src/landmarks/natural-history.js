@@ -8,13 +8,14 @@
 // with paired or triple windows, and tall brick chimneys with stone caps. The Mathews Avenue entrance bay has a
 // limestone ground storey with a deep round-arched portal, and a limestone parapet gable with copings, corner
 // pinnacles, the carved crest and the words NATURAL HISTORY. The court is roofed over with a glass ridge.
+import { drawDoor } from './door-kit.js';
 export const meta = { name: 'Natural History Building', osm: ['w137475347'] };
 
 export function build(kit) {
   const { THREE } = kit;
   const V3 = THREE.Vector3;
   const mk = () => ({ g: [], t: [] });
-  const Bk = mk(), Tr = mk(), Gl = mk(), Rf = mk();   // brick, limestone + white frames, glass, slate + dark cornice
+  const Bk = mk(), Tr = mk(), Gl = mk(), Rf = mk(), St = mk(), Jn = mk();   // (St, Jn: the portal's dressed stones and their joints) brick, limestone + white frames, glass, slate + dark cornice
 
   // ---------------------------------------------------------------- low-level helpers
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -49,7 +50,7 @@ export function build(kit) {
     const a = h.u - h.w / 2, b = h.u + h.w / 2;
     if (!h.arch) return [[a, h.y0], [b, h.y0], [b, h.y1], [a, h.y1]];
     const r = h.w / 2, p = [[a, h.y0], [b, h.y0]];
-    for (let i = 0; i <= ARC; i++) { const t = i / ARC * Math.PI; p.push([h.u + Math.cos(t) * r, h.y1 + Math.sin(t) * r]); }
+    const n = h.arc || ARC; for (let i = 0; i <= n; i++) { const t = i / n * Math.PI; p.push([h.u + Math.cos(t) * r, h.y1 + Math.sin(t) * r]); }
     return p;
   }
   const shapeOf = (pts) => new THREE.Shape(pts.map(([u, y]) => new THREE.Vector2(u, y)));
@@ -180,7 +181,11 @@ export function build(kit) {
     const dPrev = [a[0] - pd[0], a[1] - pd[1]], dNext = [nx[0] - b[0], nx[1] - b[1]];
     faces.push({ fr: frame(b[0], b[1], n[0], n[1]), L, outerB: d[0] * dNext[1] - d[1] * dNext[0] > 0, outerA: dPrev[0] * d[1] - dPrev[1] * d[0] > 0 });
   }
-  const basement = (fr, u, w = 0.85) => flat(Gl, fr, [[u - w / 2, 0.62], [u + w / 2, 0.62], [u + w / 2, 1.36], [u - w / 2, 1.36]], -0.135);
+  const basement = (fr, u, w = 0.85) => {               // two lights in a white frame
+    const a = u - w / 2, b = u + w / 2, t = 0.06, d = -0.15;
+    flat(Gl, fr, [[a, 0.62], [b, 0.62], [b, 1.36], [a, 1.36]], -0.135);
+    fq(Tr, fr, a, a + t, 0.62, 1.36, d); fq(Tr, fr, b - t, b, 0.62, 1.36, d); fq(Tr, fr, a + t, b - t, 0.62, 0.62 + t, d); fq(Tr, fr, a + t, b - t, 1.36 - t, 1.36, d); fq(Tr, fr, u - 0.025, u + 0.025, 0.62 + t, 1.36 - t, d);
+  };
   function bay(fr, holes, t, u) {
     if (t === 's') { rectWin(fr, holes, u, ...W1, 1.1); archWin(fr, holes, u, ...W2, 1.1); basement(fr, u); }
     else if (t === 'p') for (const k of [-1, 1]) { rectWin(fr, holes, u + k * 0.78, ...W1, 1.05); archWin(fr, holes, u + k * 0.78, ...W2, 1.05); basement(fr, u + k * 0.78, 0.8); }
@@ -280,16 +285,21 @@ export function build(kit) {
     const S = faces[13], fr = S.fr, L = S.L, uc = L / 2, LS = 6.95;   // limestone ground storey up to the sill course
     const holesL = [], holesU = [];
     // deep round-arched portal
-    const door = { u: uc, w: 2.4, y0: 0.45, y1: 3.9, arch: true, D: 0.65 }; holesL.push(door);
+    const door = { u: uc, w: 2.4, y0: 0.45, y1: 3.9, arch: true, arc: 24, D: 0.65 }; holesL.push(door);
     fq(Tr, fr, uc - 1.2, uc + 1.2, 3.84, 3.98, 0.62);                       // transom bar
-    fq(Tr, fr, uc - 0.05, uc + 0.05, 0.45, 3.84, 0.62);                      // door meeting stiles
-    for (const k of [-1, 1]) { fq(Tr, fr, uc + k * 0.6 - 0.04, uc + k * 0.6 + 0.04, 0.45, 3.84, 0.61); fq(Tr, fr, uc + (k < 0 ? -1.2 : 0.05), uc + (k < 0 ? -0.05 : 1.2), 1.6, 1.7, 0.61); }
-    archRing(fr, uc, 3.9, 1.2, 1.62, 0.16);                                  // voussoirs
-    archRing(fr, uc, 3.9, 1.62, 1.8, 0.24);                                  // hood moulding
-    fbox(Tr, fr, uc, 4.95, 0.42, 0.62, 0.3);                                 // keystone
+    drawDoor({ w: 2.4, h: 3.39, y0: 0.45, leaf: 2.3 }, uc, 0.63, (role, u0, u1, y0, y1, d0, d1) => { if (role !== 'glass') fbox(role === 'pull' ? Rf : Tr, fr, (u0 + u1) / 2, y0, u1 - u0, y1 - y0, -d0, d1); });   // the doors, on the opening's glass
+    // the portal's dressed stones, each cut to its place, over a bed whose edges show as the joints between them (the
+    // wall's block pattern runs level: on an arch and its jambs its joints met the stones' edges in steps)
+    const J = 0.007, seg = (r0, r1, t0, t1, n) => [...Array.from({ length: n + 1 }, (_, i) => { const t = t0 + (t1 - t0) * i / n; return [uc + Math.cos(t) * r1, 3.9 + Math.sin(t) * r1]; }), ...Array.from({ length: n + 1 }, (_, i) => { const t = t1 + (t0 - t1) * i / n; return [uc + Math.cos(t) * r0, 3.9 + Math.sin(t) * r0]; })];
+    const block = (M, pts, out) => { const g = new THREE.ExtrudeGeometry(shapeOf(pts), { depth: out, bevelEnabled: false }); g.applyMatrix4(fr.m); M.g.push(g); };
+    block(Jn, seg(1.2, 1.7, 0, Math.PI, 24), 0.145);
+    for (let k = 0; k < 11; k++) if (k !== 5) block(St, seg(1.2, 1.62, Math.PI * k / 11 + J, Math.PI * (k + 1) / 11 - J, 2), 0.165);   // voussoirs
+    block(St, seg(1.62, 1.82, 0, Math.PI, 24), 0.24);                        // hood moulding
+    { const a = 0.155, b = 0.2; block(St, [[uc - a, 5.02], [uc + a, 5.02], [uc + b, 5.86], [uc - b, 5.86]], 0.3); }   // keystone
     for (const k of [-1, 1]) {
-      fbox(Tr, fr, uc + k * 1.42, 0.45, 0.46, 3.45, 0.16);                   // jambs
-      fbox(Tr, fr, uc + k * 1.42, 3.62, 0.62, 0.28, 0.22);                   // impost blocks
+      fbox(Jn, fr, uc + k * 1.42, 0.45, 0.42, 3.17, 0.145);                  // jambs, five stones each
+      for (let q = 0; q < 5; q++) fbox(St, fr, uc + k * 1.42, 0.45 + q * 0.634 + 0.006, 0.46, 0.622, 0.165);
+      fbox(St, fr, uc + k * 1.44, 3.62, 0.66, 0.28, 0.22);                   // impost blocks
       rectWin(fr, holesL, uc + k * 2.6, ...W1, 0.85);
     }
     wall(fr, 0, L, 0.45, LS, holesL, Tr);
@@ -434,7 +444,9 @@ export function build(kit) {
     for (const g of M.g) if (!g.attributes.normal) g.computeVertexNormals();
     return M.g;
   };
+  const dressed = [];   // (the material the facade-kit buildings use for smooth stone)
+  for (const [M, c] of [[St, '#d9cfb8'], [Jn, '#8f8673']]) for (const g of fin(M)) dressed.push(kit.tint(g, c) || g);
   const group = new THREE.Group();
-  group.add(kit.merge(fin(Bk), brick), kit.merge(fin(Tr), trim), kit.merge(fin(Gl), glass), kit.merge(fin(Rf), slate));
+  group.add(kit.merge(dressed, kit.material({ color: '#ffffff', kind: 2, rough: 0.8, vertexColors: true })), kit.merge(fin(Bk), brick), kit.merge(fin(Tr), trim), kit.merge(fin(Gl), glass), kit.merge(fin(Rf), slate));
   return { object: group };
 }

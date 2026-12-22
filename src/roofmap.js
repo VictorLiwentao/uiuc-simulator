@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 
 export const CELL = 1.5;
-const TILE_MAX = 1024, B = 32, LIFT = 20;   // heights stored in cm above -20 m; 0 = nothing there
+const TILE_MAX = 1024, BLOCK = 32, LIFT = 20;   // heights stored in cm above -20 m; 0 = nothing there
 
 const VS = `varying float vY;
 void main() { vec4 w = modelMatrix * vec4(position, 1.0); vY = w.y; gl_Position = projectionMatrix * viewMatrix * w; }`;
@@ -20,20 +20,21 @@ export class RoofMap {
   constructor() { this.blocks = new Map(); this.bytes = 0; }
   // height at grid point (gx, gz), i.e. world (gx * CELL, gz * CELL); null where no landmark is
   at(gx, gz) {
-    const b = this.blocks.get(Math.floor(gx / B) * 65536 + Math.floor(gz / B)); if (!b) return null;
-    const v = b[((gz % B + B) % B) * B + ((gx % B + B) % B)];
+    const bx = Math.floor(gx / BLOCK), bz = Math.floor(gz / BLOCK), k = bx * 65536 + bz;
+    if (k !== this.k) { this.k = k; this.b = this.blocks.get(k); }   // (asked point by point across a roof: mostly the same block)
+    const v = this.b ? this.b[(gz - bz * BLOCK) * BLOCK + gx - bx * BLOCK] : 0;
     return v ? v / 100 - LIFT : null;
   }
-  set(gx, gz, v) {
-    const k = Math.floor(gx / B) * 65536 + Math.floor(gz / B);
-    let b = this.blocks.get(k); if (!b) { b = new Uint16Array(B * B); this.blocks.set(k, b); this.bytes += B * B * 2; }
-    const i = ((gz % B + B) % B) * B + ((gx % B + B) % B);
-    if (v > b[i]) b[i] = v;
+  block(bx, bz) {
+    const k = bx * 65536 + bz; let b = this.blocks.get(k);
+    if (!b) { b = new Uint16Array(BLOCK * BLOCK); this.blocks.set(k, b); this.bytes += BLOCK * BLOCK * 2; this.k = undefined; }
+    return b;
   }
   // take another map's heights too (a landmark built later: the highest surface wins, as in one bake)
   merge(o) {
+    this.k = undefined;
     for (const [k, ob] of o.blocks) {
-      let b = this.blocks.get(k); if (!b) { this.blocks.set(k, ob); this.bytes += B * B * 2; continue; }
+      let b = this.blocks.get(k); if (!b) { this.blocks.set(k, ob); this.bytes += BLOCK * BLOCK * 2; continue; }
       for (let i = 0; i < ob.length; i++) if (ob[i] > b[i]) b[i] = ob[i];
     }
     this.tiles = (this.tiles || 0) + (o.tiles || 0);
@@ -41,9 +42,10 @@ export class RoofMap {
 }
 
 // targets: [{ m: mesh, x0, x1, z0, z1 }] (world-space ground bounds); roots: the landmark groups they live in.
-// Returns a RoofMap, or null if the bake could not run (the caller then keeps casting rays).
+// Returns a RoofMap (an empty one if there is nothing to bake yet), or null if the bake could not run (the caller then
+// keeps casting rays).
 export function bakeRoofMap(renderer, scene, roots, targets) {
-  const B = baker(renderer, scene, roots, targets); if (!B) return null;
+  const B = baker(renderer, scene, roots, targets); if (!B) return new RoofMap();
   try { for (const t of B.tiles) { B.draw(t); B.readSync(t); B.store(t, 0, B.TILE); } }
   catch (e) { console.warn('roof map bake failed', e); B.ok = false; }
   finally { B.dispose(); }
@@ -122,12 +124,19 @@ function baker(renderer, scene, roots, targets) {
     }
   };
   B.readSync = (t) => { t.px = px || (px = new Uint8Array(TILE * TILE * 4)); renderer.readRenderTargetPixels(rt, 0, 0, TILE, TILE, t.px); };
-  // pixel rows j0..j1 of a tile into the map
+  // pixel rows j0..j1 of a tile into the map (a pixel nothing was drawn on is 0 all through: most of them)
   B.store = (t, j0, j1) => {
-    const p = t.px;
+    const p = t.px, any = new Uint32Array(p.buffer);
     for (let j = j0; j < j1; j++) {
-      const gz = t.tz + TILE - 1 - j, row = j * TILE * 4;
-      for (let i = 0; i < TILE; i++) { const k = row + i * 4; if (p[k + 2]) map.set(t.tx + i, gz, p[k] * 256 + p[k + 1]); }
+      const gz = t.tz + TILE - 1 - j, bz = Math.floor(gz / BLOCK), row = (gz - bz * BLOCK) * BLOCK;
+      let b = null, bx = 0;
+      for (let i = 0, n = j * TILE; i < TILE; i++, n++) {
+        if (any[n] === 0) continue;
+        const gx = t.tx + i;
+        if (!b || gx >= (bx + 1) * BLOCK) { bx = Math.floor(gx / BLOCK); b = map.block(bx, bz); }
+        const v = p[n * 4] * 256 + p[n * 4 + 1], at = row + gx - bx * BLOCK;
+        if (v > b[at]) b[at] = v;
+      }
     }
     if (j1 >= TILE) t.px = null;
   };

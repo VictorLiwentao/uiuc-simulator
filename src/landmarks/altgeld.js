@@ -8,6 +8,7 @@
 // on the jamb, and the bronze memorial plaque to John Peter Altgeld beside the arch. Doors that work inside: the north
 // arch (Green St), the accessible entrance in the stair turret on the north-west courtyard corner, and the east doors
 // up a flight of steps on the south wing (the Quad side), from the facility floor plans.
+import { doorAt } from './door-kit.js';
 import { fogify } from '../env.js';
 import { raisedStrip } from '../surface.js';
 const ID = 'w220347991';
@@ -34,7 +35,7 @@ export function* build(kit) {
   // ------------------------------------------------------------ helpers
   // A wall skin along a straight footprint edge. n = outward normal ([nx, nz]); the outer face sits on the line,
   // the skin is T thick inward, openings are real holes with dark glass set `gd` behind the face.
-  // ops: { c (world x for N/S walls, z for E/W walls), w, y, h, type: 'rect'|'arch'|'circle', glass?: bool }
+  // ops: { c (world x for N/S walls, z for E/W walls), w, y, h, type: 'rect'|'arch'|'circle', glass?: bool, gd?, sill?, lintel? }
   // ExtrudeGeometry puts the back lid first in group 0; drop it where it is hidden against the building
   function dropBack(g) {
     const gr = g.groups[0], cut = gr.count / 2, out = new THREE.BufferGeometry();
@@ -45,7 +46,7 @@ export function* build(kit) {
     return out;
   }
   function facade(p0, p1, n, y0, y1, ops = [], o = {}) {
-    const mat = o.mat || 'stone', T = o.T ?? 0.45, gd = o.gd ?? 0.28;
+    const mat = o.mat || 'stone', T = o.T ?? 0.45, gd0 = o.gd ?? 0.28;
     const nv = new THREE.Vector3(n[0], 0, n[1]);
     const dir = new THREE.Vector3().crossVectors(UP, nv);           // so that dir x up = n (right-handed)
     let A = new THREE.Vector3(p0[0], 0, p0[1]), B = new THREE.Vector3(p1[0], 0, p1[1]);
@@ -61,7 +62,7 @@ export function* build(kit) {
     shape.lineTo(0, y1); shape.lineTo(0, y0);
     const rows = new Map();
     for (const op of ops) {
-      const u = U(op.c), w = op.w, hw = w / 2, p = new THREE.Path();
+      const u = U(op.c), w = op.w, hw = w / 2, p = new THREE.Path(), gd = op.gd ?? gd0;
       if (op.type === 'circle') { p.absarc(u, op.y, hw, 0, Math.PI * 2, false); }
       else if (op.type === 'arch') {
         const ys = op.y + op.h - hw;
@@ -69,7 +70,7 @@ export function* build(kit) {
       } else { p.moveTo(u - hw, op.y); p.lineTo(u + hw, op.y); p.lineTo(u + hw, op.y + op.h); p.lineTo(u - hw, op.y + op.h); p.lineTo(u - hw, op.y); }
       shape.holes.push(p);
       const yb = op.type === 'circle' ? op.y - hw : op.y, yt = op.type === 'circle' ? op.y + hw : op.y + op.h;
-      if (op.glass !== false) { const k = yb.toFixed(2); const r = rows.get(k) || { a: 1e9, b: -1e9, y0: yb, y1: yt }; r.a = Math.min(r.a, u - hw); r.b = Math.max(r.b, u + hw); r.y1 = Math.max(r.y1, yt); rows.set(k, r); }
+      if (op.glass !== false) { const k = yb.toFixed(2) + '/' + gd; const r = rows.get(k) || { a: 1e9, b: -1e9, y0: yb, y1: yt, gd }; r.a = Math.min(r.a, u - hw); r.b = Math.max(r.b, u + hw); r.y1 = Math.max(r.y1, yt); rows.set(k, r); }
       // voussoir ring around arches (lighter stone), sill under windows
       if (op.ring && op.type === 'arch') {
         const ys = op.y + op.h - hw, R0 = hw, R1 = hw + op.ring, rs = new THREE.Shape();
@@ -82,6 +83,7 @@ export function* build(kit) {
         put(dropBack(new THREE.ExtrudeGeometry(rs, { depth: 0.08, bevelEnabled: false, curveSegments: 10 })), 'tan');
       }
       if (op.sill) put(new THREE.BoxGeometry(w + 0.3, 0.16, 0.14).translate(u, op.y - 0.08, 0.07), 'tan');
+      if (op.lintel) put(new THREE.BoxGeometry(w + 0.5, 0.34, 0.1).translate(u, op.y + op.h + 0.17, 0.05), 'tan');
       // white sash frame just in front of the glass: jambs, sill rail, a transom (at the springing line of arches)
       // and a centre bar on wide lights
       if (op.glass !== false && op.type !== 'circle' && w > 0.45) {
@@ -100,9 +102,21 @@ export function* build(kit) {
     let g = new THREE.ExtrudeGeometry(shape, { depth: T, bevelEnabled: false, curveSegments: o.seg ?? 6 });
     if (!o.keepBack) g = dropBack(g);
     g.translate(0, 0, -T); put(g);
-    for (const r of rows.values()) put(new THREE.PlaneGeometry(r.b - r.a + 0.2, r.y1 - r.y0 + 0.1).translate((r.a + r.b) / 2, (r.y0 + r.y1) / 2, -gd), 'glass');
-    // horizontal bands: [y, h, depth, mat]
-    for (const b of o.bands || []) put(new THREE.BoxGeometry(L + 2 * b[2], b[1], b[2]).translate(L / 2, b[0] + b[1] / 2, b[2] / 2), b[3] || 'tan');
+    for (const r of rows.values()) put(new THREE.PlaneGeometry(r.b - r.a + 0.2, r.y1 - r.y0 + 0.1).translate((r.a + r.b) / 2, (r.y0 + r.y1) / 2, -r.gd), 'glass');
+    // horizontal bands: [y, h, depth, mat], stopped at every opening they meet (as wide as it is at the band's foot)
+    for (const b of o.bands || []) {
+      const cut = [];
+      for (const op of ops) {
+        if (op.type === 'circle' || op.y >= b[0] + b[1] - 0.01 || op.y + op.h <= b[0] + 0.01) continue;
+        const hw = op.w / 2, up = b[0] - (op.y + op.h - hw), g = op.type === 'arch' && up > 0 ? Math.sqrt(Math.max(0, hw * hw - up * up)) : hw;
+        cut.push([U(op.c) - g, U(op.c) + g]);
+      }
+      let a = -b[2];
+      for (const [g0, g1] of [...cut.sort((p, q) => p[0] - q[0]), [L + b[2], 1e9]]) {
+        if (g0 - a > 0.02) put(new THREE.BoxGeometry(g0 - a, b[1], b[2]).translate((a + g0) / 2, b[0] + b[1] / 2, b[2] / 2), b[3] || 'tan');
+        a = Math.max(a, g1);
+      }
+    }
     return { put, L, U };
   }
   // evenly spaced bay centres between a and b
@@ -204,7 +218,7 @@ export function* build(kit) {
   const gOps = [
     { c: -100.9, y: 0, h: 5.6, w: 2.7, type: 'arch', ring: 0.95, glass: false },   // entrance (doors and fanlight below)
     { c: -104.95, y: 2.9, h: 2.2, w: 1.1, type: 'arch', ring: 0.5 },          // the small arched window, the plaque under it
-    { c: -97.4, y: 1.9, h: 2.2, w: 1.0, type: 'rect' },
+    { c: -97.4, y: 1.9, h: 2.2, w: 1.0, type: 'rect', gd: 0.2, sill: 1, lintel: 1 },
     { c: -97.45, y: 8.3, h: 3.9, w: 2.35, type: 'arch', ring: 0.5, mullion: 1 },
     { c: gcx, y: 8.3, h: 3.9, w: 2.35, type: 'arch', ring: 0.5, mullion: 1 },
     { c: -105.15, y: 8.3, h: 3.9, w: 2.35, type: 'arch', ring: 0.5, mullion: 1 },
@@ -252,12 +266,26 @@ export function* build(kit) {
     }
     G.stone.push(kit.box(0.04, 0.2, 0.04, cx - 0.12, 1.3, zd - 0.1), kit.box(0.04, 0.2, 0.04, cx + 0.12, 1.3, zd - 0.1));   // pulls
     // the hanging lantern (the class of 1905's) on its chain under the arch
-    G.stone.push(kit.box(0.03, 0.75, 0.03, cx, 5.0, -245.2 + 0.1));
-    G.stone.push(kit.box(0.36, 0.06, 0.36, cx, 4.98, -245.2 + 0.1), kit.box(0.3, 0.05, 0.3, cx, 4.45, -245.2 + 0.1));
-    G.glass.push(kit.box(0.26, 0.48, 0.26, cx, 4.5, -245.2 + 0.1));
-    G.stone.push(new THREE.CylinderGeometry(0.0, 0.24, 0.2, 4).rotateY(Math.PI / 4).translate(cx, 5.14, -245.2 + 0.1));
+    // (low enough for the word on the fanlight to be read over it)
+    const ly = 3.72, lz = -245.1;
+    G.stone.push(kit.box(0.02, 5.75 - ly - 0.7, 0.02, cx, ly + 0.7, lz));
+    G.stone.push(kit.box(0.36, 0.06, 0.36, cx, ly + 0.53, lz), kit.box(0.3, 0.05, 0.3, cx, ly, lz));
+    G.glass.push(kit.box(0.26, 0.48, 0.26, cx, ly + 0.05, lz)); kit.lamp(cx, ly + 0.29, lz, 0.32, 40);
+    G.stone.push(new THREE.CylinderGeometry(0.0, 0.24, 0.2, 4).rotateY(Math.PI / 4).translate(cx, ly + 0.69, lz));
   }
   yield;
+
+  // a window on a flat face of a turret (its body is solid, so all of it stands on the face): the pane, the white sash,
+  // stone jambs, sill and lintel. a = the way the face looks, apo = its distance from the turret's middle
+  function turretWin(cx, cz, apo, a, y, w, h, jw = 0.15) {
+    const put = (g, u, v, d, list) => G[list].push(g.translate(u, v, apo + d).rotateY(a).translate(cx, 0, cz));
+    const t = Math.min(0.08, w * 0.09), bar = (u, v, bw, bh) => put(new THREE.PlaneGeometry(bw, bh), u, v, 0.05, 'sash');
+    put(new THREE.PlaneGeometry(w, h), 0, y + h / 2, 0.02, 'glass');
+    for (const s of [-1, 1]) { bar(s * (w - t) / 2, y + h / 2, t, h); put(new THREE.BoxGeometry(jw, h, 0.16), s * (w + jw) / 2, y + h / 2, 0.05, 'tan'); }
+    bar(0, y + t / 2, w, t); bar(0, y + h - t / 2, w, t); bar(0, y + h * 0.62, w, t * 0.8);
+    put(new THREE.BoxGeometry(w + 2 * jw + 0.1, 0.16, 0.24), 0, y - 0.08, 0.05, 'tan');
+    put(new THREE.BoxGeometry(w + 2 * jw + 0.1, 0.3, 0.2), 0, y + h + 0.15, 0.05, 'tan');
+  }
 
   // ------------------------------------------------------------ north-west polygonal turret (slate cap)
   {
@@ -276,11 +304,7 @@ export function* build(kit) {
       if (dx > 0.5 && dz > -0.2) continue;                   // faces buried in the building
       if (dz > 0.5) continue;
       const fw = 2 * r * Math.sin(Math.PI / 8);
-      for (const [y, h] of [[2.0, 2.3], [5.7, 2.3], [9.3, 2.6]]) {
-        G.glass.push(new THREE.PlaneGeometry(fw * 0.42, h).rotateY(a).translate(cx + dx * (apo + 0.02), y + h / 2, cz + dz * (apo + 0.02)));
-        G.tan.push(new THREE.BoxGeometry(fw * 0.42 + 0.3, 0.16, 0.2).rotateY(a).translate(cx + dx * (apo + 0.05), y - 0.08, cz + dz * (apo + 0.05)));
-        G.tan.push(new THREE.BoxGeometry(fw * 0.42 + 0.3, 0.3, 0.16).rotateY(a).translate(cx + dx * (apo + 0.05), y + h + 0.15, cz + dz * (apo + 0.05)));
-      }
+      for (const [y, h] of [[2.0, 2.3], [5.7, 2.3], [9.3, 2.6]]) turretWin(cx, cz, apo, a, y, fw * 0.42, h);
     }
   }
 
@@ -293,15 +317,12 @@ export function* build(kit) {
     G.stone.push(new THREE.CylinderGeometry(r + 0.12, r + 0.12, 0.3, 8).rotateY(Math.PI / 8).translate(cx, 10.4, cz));
     G.tile.push(new THREE.CylinderGeometry(0.04, r + 0.45, 5.0, 8).rotateY(Math.PI / 8).translate(cx, top + 0.15 + 2.5, cz));
     const apo = r * Math.cos(Math.PI / 8);
-    for (const [a, y, h] of [[-Math.PI * 0.75, 3.2, 1.6], [-Math.PI * 0.5, 6.8, 1.6], [-Math.PI * 0.25, 11.2, 1.4], [-Math.PI * 0.75, 11.2, 1.4], [Math.PI, 6.8, 1.6]]) {
-      G.glass.push(new THREE.PlaneGeometry(0.55, h).rotateY(a).translate(cx + Math.sin(a) * (apo + 0.02), y + h / 2, cz + Math.cos(a) * (apo + 0.02)));
-    }
+    for (const [a, y, h] of [[-Math.PI * 0.75, 3.2, 1.6], [-Math.PI * 0.5, 6.8, 1.6], [-Math.PI * 0.25, 11.2, 1.4], [-Math.PI * 0.75, 11.2, 1.4], [Math.PI, 6.8, 1.6]]) turretWin(cx, cz, apo, a, y, 0.55, h, 0.12);
     // the doorway: a stone surround, a dark recess, the aluminium frame of the sliding glass doors
     const xf = cx - apo - 0.02, dw = 1.4, dh = 2.45;
     G.tan.push(kit.box(0.2, 0.3, dw + 0.5, xf - 0.05, dh, cz), kit.box(0.2, dh, 0.22, xf - 0.05, 0, cz - dw / 2 - 0.11), kit.box(0.2, dh, 0.22, xf - 0.05, 0, cz + dw / 2 + 0.11));
     G.stone.push(kit.box(0.04, dh, dw, xf + 0.02, 0, cz));
-    G.sash.push(kit.box(0.06, 0.1, dw, xf - 0.02, dh - 0.1, cz), kit.box(0.06, dh, 0.06, xf - 0.02, 0, cz), kit.box(0.06, dh, 0.06, xf - 0.02, 0, cz - dw / 2 + 0.03), kit.box(0.06, dh, 0.06, xf - 0.02, 0, cz + dw / 2 - 0.03));
-    G.glass.push(new THREE.PlaneGeometry(dw - 0.1, dh - 0.15).rotateY(-Math.PI / 2).translate(xf - 0.03, (dh - 0.15) / 2, cz));
+    doorAt({ w: dw + 0.06, h: dh, leaf: 2.1 }, { x: xf - 0.03, z: cz, nx: -1, nz: 0 }, (role, g) => G[role === 'glass' ? 'glass' : role === 'pull' ? 'oak' : 'sash'].push(g));
     G.stone.push(kit.box(1.4, 0.04, 2.0, xf - 0.7, 0, cz));
     kit.collideBox(cx, cz - 1.55, 4.6, 1.5, 0, top); kit.collideBox(cx, cz + 1.55, 4.6, 1.5, 0, top);
     kit.collideBox(cx + 0.9, cz, 2.8, 1.7, 0, top);
@@ -321,9 +342,7 @@ export function* build(kit) {
     }
     // oak double doors with glass, an arched fanlight over them, recessed in the reveal
     const xd = x - 0.36;
-    G.oak.push(kit.box(0.12, 2.5, 1.66, xd, YD, z));
-    G.glass.push(new THREE.PlaneGeometry(0.5, 1.5).rotateY(Math.PI / 2).translate(xd + 0.07, YD + 1.35, z - 0.38), new THREE.PlaneGeometry(0.5, 1.5).rotateY(Math.PI / 2).translate(xd + 0.07, YD + 1.35, z + 0.38));
-    G.oak.push(kit.box(0.14, 0.12, 1.7, xd + 0.02, YD + 2.5, z));
+    doorAt({ w: 1.7, h: 2.6, y0: YD, leaf: 2.45, wood: true }, { x: xd + 0.07, z, nx: 1, nz: 0 }, (role, g) => G[role === 'glass' ? 'glass' : role === 'pull' ? 'sash' : 'oak'].push(g));
     G.glass.push(new THREE.CircleGeometry(0.85, 12, 0, Math.PI).rotateY(Math.PI / 2).translate(xd + 0.05, YD + 2.25, z));
   }
 

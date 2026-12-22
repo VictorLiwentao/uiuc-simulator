@@ -68,7 +68,7 @@ export function autoPick(d) {
 }
 const nav = typeof navigator === 'undefined' ? {} : navigator;
 const signals = (gpu) => ({ name: gpu.name, touch: isTouch, ua: nav.userAgent || '', touchPoints: nav.maxTouchPoints || 0, memGB: nav.deviceMemory || 0,
-  lowmem: isTouch && !!localStorage.getItem('uiuc.lowmem') });
+  lowmem: isTouch && !!localStorage.getItem('uiuc.lowmem'), aaSlowAt: +localStorage.getItem('uiuc.aaslow') || 0 });
 // phone rules (Low on Auto, and Low after a lost context): a touch device that isn't a touch-screen computer
 export const phoneRules = () => !autoPick(signals(gpuInfo())).computer;
 
@@ -83,7 +83,8 @@ export const shadowsSafe = (name, struckAt = 0) => !NO_SHADOWS.test(name) && !(D
 // picture in small tiles, where the samples cost little time, but the picture being drawn is kept four times over: some
 // 25 MB on Low. So on Low, phones and tablets have them unless memory or graphics are short (the smallest graphics, under
 // 4 GB, or a game once killed for memory), and a computer goes without: it is on Low for speed.
-export const smoothEdges = (key, d) => PRESETS[key].aa && !NO_SHADOWS.test(d.name || '') && (key !== 'low' || (!autoPick(d).computer && gpuTier(d.name || '') !== 'low' && !d.lowmem && !(d.memGB && d.memGB < 4)));
+// A phone that could not keep up with them even at its lowest sharpness (AutoScaler notes when) goes without for a month.
+export const smoothEdges = (key, d) => PRESETS[key].aa && !(key === 'low' && Date.now() - (d.aaSlowAt || 0) < 30 * 864e5) && !NO_SHADOWS.test(d.name || '') && (key !== 'low' || (!autoPick(d).computer && gpuTier(d.name || '') !== 'low' && !d.lowmem && !(d.memGB && d.memGB < 4)));
 
 export function initialQuality() {
   const q = params.get('q') || localStorage.getItem('uiuc.quality') || 'auto';
@@ -182,6 +183,7 @@ export class AutoScaler {
       else {
         changed = this.down() || changed;
         if (med > 30) changed = this.down() || changed;
+        if (this.scale <= 0.62 && this.q.aa && this.q.key === 'low') localStorage.setItem('uiuc.aaslow', String(Date.now()));   // (smoothEdges: the next visit)
       }
       this.slowN = 0; this.cool = 1.2;
       localStorage.setItem(this.key, String(this.level));

@@ -23,7 +23,7 @@ const SIGNS = [
   [['Noyes Laboratory'], 54.2, -115.0, -1571],
   [['Davenport Hall'], 43.7, 19.9, -1571],
   [['Natural History', 'Building'], 70.8, -258.6, -1571],
-  [['Harker Hall'], 40.1, -180.1, 0],
+  [['Harker Hall'], 38.4, -170.1, 0],
   [['Smith Memorial Hall'], 134.0, 175.8, 1571],
   [['Foellinger Auditorium'], 4.5, 115.7, 3142],
   [['Talbot Laboratory'], -47.8, -505.7, 1571],
@@ -107,7 +107,7 @@ export function build(kit) {
       const cx = (i % 2) * CW, cy = (i >> 1) * CH, u0 = (cx + 0.5) / 512, u1 = (cx + CW - 0.5) / 512, vT = 1 - (cy + 0.5) / 512, vB = 1 - (cy + CH - 0.5) / 512;
       quad(W(-hw, Y0, 0.037), W(hw, Y0, 0.037), W(hw, y1, 0.037), W(-hw, y1, 0.037), WH, [[u0, vB], [u1, vB], [u1, vT], [u0, vT]]);
       quad(W(hw, Y0, -0.037), W(-hw, Y0, -0.037), W(-hw, y1, -0.037), W(hw, y1, -0.037), WH, [[u0, vB], [u1, vB], [u1, vT], [u0, vT]]);
-      kit.collideBox(x, z, PW + 0.35, 0.3, -yaw, y1);
+      kit.collideBox(x, z, PW + 0.35, 0.3, -yaw, y1); kit.signLight(x, z, sn, c);
     });
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));

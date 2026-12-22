@@ -5,6 +5,7 @@ import { Environment, U } from './env.js';
 import { loadWorld } from './data.js';
 import { buildBuildings } from './buildings.js';
 import { buildGround } from './ground.js';
+import { planCourts, buildCourts, solidCourts } from './courts.js';
 import { Trees, FAR_SHAPE } from './trees.js';
 import { Collision } from './collision.js';
 import { Input } from './input.js';
@@ -25,7 +26,10 @@ import { Chatter } from './chatter.js';
 import { Grass } from './grass.js';
 import { Spawns } from './spawns.js';
 import { Surface } from './surface.js';
+import { Footing } from './footing.js';
+import { Contact } from './contact.js';
 import { PostFX } from './postfx.js';
+import { Eyes } from './eyes.js';
 import { loadTextures } from './textures.js';
 import { Collectibles } from './collectibles.js';
 import { Stats } from './stats.js';
@@ -67,9 +71,9 @@ import { nextFrame } from './frame.js';
 markBoot();   // (as early as possible: the play stats count how far a load gets)
 startWebAnalytics();   // (the same: Cloudflare counts a visit even if it ends before the game is ready)
 
-// real ground relief (?flat turns it off); the shader patch must be in place before anything compiles
+// real ground relief (?flat leaves it at 0); the shader patch must be in place before anything compiles
 const TERRAIN = !params.has('flat');
-if (TERRAIN) installTerrainShaders();
+installTerrainShaders();
 // matrices and culling bounds are worked out again only for what moved (matrices.js); ?allmatrices: stock three.js
 if (!params.has('allmatrices')) installMatrixSkips(THREE);
 if (params.has('matrixaudit')) matrixAudit(THREE, true);   // and every object found wrong is logged as an error
@@ -206,15 +210,18 @@ function shrinkLandmarkCanvases(scene) {
 async function boot() {
   // Crash recovery. While you play, a note sits in this tab's session storage; a normal leave or reload removes it. If it
   // is still there now, the browser killed the page (phones do this when memory runs short, or to a tab left in the
-  // background) and reloaded it: put the player back where they were, and on a phone start lighter (Low) from now on.
+  // background) and reloaded it: put the player back where they were, and on a phone start lighter (Low) from now on;
+  // not if it was out of sight (away), which happens to any big page and says nothing about this one.
   let crashed = null;
   try { crashed = JSON.parse(sessionStorage.getItem('uiuc.live') || 'null'); sessionStorage.removeItem('uiuc.live'); } catch (e) { crashed = null; }
   if (crashed && !(Date.now() - crashed.t < 20 * 60e3)) crashed = null;
   // (the same when it was stopped while loading, or lost its graphics there: start.js knows what ended the last try)
-  const B = window.__boot, ended = crashed || B.why === 'killed' || B.why === 'gpu';
+  const B = window.__boot, ended = (crashed && !crashed.away) || B.why === 'killed' || B.why === 'gpu';
   const lighter = !!ended && phoneRules() && !localStorage.getItem('uiuc.lowmem');   // (not a touch-screen laptop: quality.js)
-  if (lighter) localStorage.setItem('uiuc.lowmem', '1');
-  else if (ended && phoneRules()) localStorage.setItem('uiuc.noshadows', Date.now());   // (already on the lightest: quality.js)
+  const keep = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage full: not worth the visit */ } };
+  if (lighter) keep('uiuc.lowmem', '1');
+  else if (ended && phoneRules() && ['auto', 'low'].includes(localStorage.getItem('uiuc.quality') || 'auto')) keep('uiuc.noshadows', Date.now());   // (already on the lightest: quality.js)
+  document.addEventListener('visibilitychange', () => { try { const n = JSON.parse(sessionStorage.getItem('uiuc.live') || 'null'); if (n) sessionStorage.setItem('uiuc.live', JSON.stringify({ ...n, away: document.hidden || undefined })); } catch (e) { /* private mode */ } });
   addEventListener('pagehide', () => { try { sessionStorage.removeItem('uiuc.live'); } catch (e) { /* private mode */ } });
   const canvas = document.getElementById('gl');
   const quality = initialQuality();
@@ -245,21 +252,23 @@ async function boot() {
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     if (hudReady) hud.contextLost();
-    else if (!B.again('gpu')) { localStorage.setItem('uiuc.quality', afterContextLoss(quality.key)); B.fail('gpu'); }   // (twice: the next try is lighter)
+    else if (!B.again('gpu')) { keep('uiuc.quality', afterContextLoss(quality.key)); B.fail('gpu'); }   // (twice: the next try is lighter)
   });
 
   // (each step's share of the bar is about its share of the time on a phone; the downloads' is B.DL: start.js)
   setLoad(0, 'Fetching the campus map…');
   const world = await loadWorld((f) => setLoad(f * B.DL));
   setLoad(B.DL, 'Lighting the golden hour…'); await yieldFrame();
-  const env = new Environment(renderer, scene);
+  const env = new Environment(renderer, scene); post.env = env;
   env.sun.shadow.mapSize.set(quality.shadow, quality.shadow);
   if (params.has('t')) env.setHour(+params.get('t'));
   else env.setClock(localStorage.getItem('uiuc.clock') || 'real'); // Champaign's real time unless the player chose otherwise
 
   setLoad(0.35, 'Laying the lawns and sidewalks…'); await yieldFrame();
   const terrain = new Terrain(TERRAIN ? world.terrain : null); terrain.setEnabled(TERRAIN);
-  const ground = buildGround(world, scene, quality, terrain);
+  const courts = planCourts(world);
+  const ground = buildGround(world, scene, quality, terrain, courts.drawn);
+  buildCourts(courts, scene, terrain);
   setLoad(0.47, 'Raising ten thousand buildings…'); await yieldFrame();
   // dev only: tag landmark faces with the source lines that made them (tools/flicker-check.mjs names them)
   if ((typeof __DEV__ === 'undefined' || __DEV__) && params.has('trace')) await import('./dev/trace.js');
@@ -271,6 +280,7 @@ async function boot() {
   if (bootSet) for (const [id, names] of lmOf) if (!names.some(n => bootSet.has(n))) standIn.set(id, names.join(' | '));
   const buildings = buildBuildings(world, scene, new Set(hiddenIds), standIn);
   const collision = new Collision(buildings.records);
+  solidCourts(courts, collision);
   // ponds and lakes block walking (rings in decimetres)
   for (const [cls, f] of world.areas) if (cls === 'water') { const r = []; for (let i = 0; i < f.length; i += 2) r.push([f[i] / 10, f[i + 1] / 10]); if (r.length >= 3) collision.polys[collision.addPoly(r, 0.4)].water = true; }
   setLoad(0.53, 'Planting the elms and oaks…'); await yieldFrame();
@@ -299,7 +309,7 @@ async function boot() {
   // each module's vertices are repacked as soon as it is built (pack.js): unread uvs dropped, normals in 4 bytes. The
   // same picture from far fewer GPU bytes, which phones need. ?nopack turns it off.
   const PACK = !params.has('nopack');
-  const landmarks = createLandmarks({ THREE, scene, world, buildings, collision, U, pack: PACK ? (obj) => packObject(obj, planPack([{ object: obj }])) : null, onBuilt: weldBuilt });
+  const landmarks = createLandmarks({ THREE, scene, world, terrain, buildings, collision, U, pack: PACK ? (obj) => packObject(obj, planPack([{ object: obj }])) : null, onBuilt: weldBuilt });
   const carving = (f) => setLoad(0.58 + f * 0.24, `Carving the landmarks… ${Math.round(f * 100)}%`);
   const bootBatch = bootSet ? await landmarks.buildNear(start.x, start.z, BOOT_R, { onProgress: carving }) : await landmarks.buildAll({ onProgress: carving });
   for (const r of bootBatch) r.object.visible = true;   // (each module stays hidden until it is finished)
@@ -339,7 +349,7 @@ async function boot() {
     try { return renderer.compileAsync ? renderer.compileAsync(obj, camera, target) : (renderer.compile(obj, camera, target), Promise.resolve()); }
     finally { renderer.setRenderTarget(prev); target.fog = fog; }
   };
-  game.bus = bus; game.returning = !!localStorage.getItem('uiuc.sid');   // (Stats writes uiuc.sid on every visit)
+  game.bus = bus; game.returning = !!localStorage.getItem('uiuc.sid') && !window.__boot.first;   // (Stats writes uiuc.sid on every visit)
   if (typeof __DEV__ === 'undefined' || __DEV__ || params.has('debug')) window.game = game;
   const hud = game.hud = new HUD(game);
   hudReady = true;
@@ -390,6 +400,7 @@ async function boot() {
   const spawns = game.spawns = new Spawns(game);
   game.surface = new Surface(game);
   player.surface = game.surface;   // rest on the drawn ground height
+  const footing = game.footing = game.surface.footing = new Footing(game);   // ... as it is drawn around the player
   collision.passable = (x, z) => game.surface.road(x, z) >= 0; // bridges
   const collect = game.collect = new Collectibles(game);
   const stats = game.stats = new Stats(game);
@@ -403,6 +414,7 @@ async function boot() {
   const interiors = game.interiors = new Interiors(game);   // enterable buildings and shops
   const title = game.title = new Title(game);               // the title menu and the start / travel picker
   const gadgets = game.gadgets = new Gadgets(game);         // the Illini Suit and the human cannon
+  const eyes = params.has('noeyes') ? null : (env.eyes = game.eyes = new Eyes(game));   // the picture brightens as you get used to the shade
   const passport = game.passport = new Passport(game);      // everything you have done, and the daily challenge
   const share = game.share = new Share(game);               // shared race challenges and places
   const guide = game.guide = new Guide(game);               // the guided start for first-time players
@@ -411,6 +423,7 @@ async function boot() {
   const progress = game.progress = new Progress(game);      // credit hours, semesters and what they unlock
   const streak = game.streak = new SkyStreak(game);         // Sky Streak combos in the Illini Suit
   const compete = game.compete = new Compete(game);         // weekly race boards and the Hall Cup
+  const contact = game.contact = new Contact(game);         // the soft shade right under shoes, tyres and posts
   // the landmarks not built yet: behind the title, during play, and wherever you arrive (streaming.js)
   const streaming = game.streaming = new Streaming(game, { landmarks, weldPool, takeTrees, standIns: buildings.standIns, countOwners,
     releaseLandmarkArrays, releaseCanvasTextures, shrinkLandmarkCanvases, hiddenIds, PACK, home: start });
@@ -472,6 +485,7 @@ async function boot() {
     else if (game.state === 'custom') hud.customCamera(dt);
     gadgets.update(dt);   // after the player and camera moved
     weather.update(dt);
+    if (eyes) eyes.update(dt);
     env.update(dt, focus, camera.position);
     interiors.update(dt);
     nightLight.update(dt);
@@ -481,6 +495,7 @@ async function boot() {
     props.update && props.update(dt, focus);
     landmarks.update && landmarks.update(dt, game);
     acts.update(dt);
+    footing.settle();   // everyone in the streets on the ground that is drawn under them
     mp.update(dt);
     chatter.update(dt);
     spawns.update(dt);
@@ -495,6 +510,7 @@ async function boot() {
     social.update(dt);
     travel.update(dt);
     music.update(dt);
+    contact.update(dt);   // (once everyone stands where they will be drawn)
     hud.update(dt);
   }
   function draw(dt, focus) {
@@ -507,6 +523,7 @@ async function boot() {
     if (farSun) farSun.range(camera.position.y - terrain.warp(camera.position.x, camera.position.z));
     env.placeSun(focus);
     if (farSun && !game.indoors) farSun.update(dt, focus, every > 1 && renderer.shadowMap.needsUpdate);
+    if (focus === player.pos) footing.update(dt, focus.x, focus.z);
     rig.guardNear();   // (a camera moved after the rig placed it draws with the default near plane)
     post.render(dt);
   }

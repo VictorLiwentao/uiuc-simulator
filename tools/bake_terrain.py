@@ -124,11 +124,46 @@ for k in np.nonzero(np.isnan(pad))[0][1:]:
     m = BID == k
     if m.any(): pad[k] = float(np.median(F[m]))
 pad = np.nan_to_num(pad, nan=float(np.median(F)))
+# Neighbours closer than the grid can ramp between share one level, or the slope between their pads shears
+# their walls: joined nearest first, as long as no building ends up more than PAD_SHIFT from the ground around it
+PAD_GAP, PAD_FAR, PAD_STEP, PAD_SHIFT = 5.0, 8.0, 0.25, 1.5     # (from PAD_GAP to PAD_FAR only where the step between them would show)
+own = pad.copy(); size = np.array([0.0] + [abs(sum(f[i] * f[(i + 3) % len(f)] - f[(i + 2) % len(f)] * f[i + 1] for i in range(0, len(f), 2))) / 200 for f in (b[0] for b in world["b"])])
+def edges(f):
+    p = [(f[i] / 10, f[i + 1] / 10) for i in range(0, len(f), 2)]
+    return np.array([(*p[i], *p[(i + 1) % len(p)]) for i in range(len(p))])
+def gap(A, B):                                          # least distance between two outlines (every corner to every wall)
+    def one(P, E):
+        d = E[:, 2:] - E[:, :2]; L = np.maximum((d * d).sum(1), 1e-6)
+        v = P[:, None, :] - E[None, :, :2]; t = np.clip((v * d[None]).sum(2) / L[None], 0, 1)
+        return float(np.sqrt(((v - t[..., None] * d[None]) ** 2).sum(2)).min())
+    return min(one(A[:, :2], B), one(B[:, :2], A))
+E_ = [None] + [edges(b[0]) for b in world["b"]]
+cells = {}
+for k in range(1, nb):
+    a, b_ = E_[k][:, :2].min(0) - PAD_FAR / 2, E_[k][:, :2].max(0) + PAD_FAR / 2
+    for i in range(int(a[0] // 40), int(b_[0] // 40) + 1):
+        for j in range(int(a[1] // 40), int(b_[1] // 40) + 1): cells.setdefault((i, j), []).append(k)
+pairs = {(min(p, q), max(p, q)) for c in cells.values() for i, p in enumerate(c) for q in c[i + 1:]}
+pairs = sorted((g, p, q) for p, q in pairs if abs(own[p] - own[q]) <= 2 * PAD_SHIFT and (g := gap(E_[p], E_[q])) < (PAD_FAR if abs(own[p] - own[q]) > PAD_STEP else PAD_GAP))
+root = list(range(nb)); group = {k: [k] for k in range(1, nb)}
+def find(k):
+    while root[k] != k: root[k] = root[root[k]]; k = root[k]
+    return k
+joined = 0
+for g, p, q in pairs:
+    p, q = find(p), find(q)
+    if p == q: continue
+    m = group[p] + group[q]; lv = float(np.average(own[m], weights=np.sqrt(size[m]) + 1))
+    if max(abs(own[k] - lv) for k in m) > PAD_SHIFT: continue
+    root[q] = p; group[p] = m; del group[q]; joined += 1
+    pad[m] = lv
+print(f"pads joined: {joined} of {len(pairs)} close pairs")
 padzone = dist <= PAD_R
 G = F.copy()
 G[padzone] = pad[near[padzone]]
 G = ndimage.gaussian_filter(G, 6 / DX)                  # feather the pads into the ground around them
-keep = dist <= 4 / DX
+# (a wall reads the four samples round it, up to 1.41 texels off: those are level too, or it tilts; steep banks and water stay as they are)
+keep = (dist <= 4 / DX) | ((dist <= 1.42) & ~WATER & (np.abs(F - pad[near]) < 2.0))
 G[keep] = pad[near[keep]]
 
 # ---- 3. bridges over water: roads, paths and rails

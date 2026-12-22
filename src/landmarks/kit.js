@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { landmarkMaterial, PALETTE } from '../materials.js';
 import { ring } from '../data.js';
+import { roadIndex, roadAt } from '../surface.js';
+import { gridH } from '../ground.js';
+import { RIBBON, ROAD_LIFT } from '../layers.js';
 
 // three.js's ExtrudeGeometry turns a shape's holes round only when it has to turn the outline itself: an outline that
 // already runs clockwise (every map footprint does, as (x, -z)) keeps holes that run the same way, and their walls then
@@ -69,6 +72,8 @@ if (!triangulate0.splitsTJ) {
 // world._lmTrees (to keep paths and furniture clear of them); landmarks/index.js notes which do, so they are built
 // after the earlier modules they overlap.
 export const lmTrees = (w) => w.__lmt || (w.__lmt = []);
+// the lamps landmarks hang on their walls, porches and piers (kit.lamp): lamps.js lights them after dark
+export const lmLamps = (w) => w.__lml || (w.__lml = []);
 
 // A piece merged into a mesh (kit.merge) is used up: its vertices go at once. A module's update() keeps everything its
 // build made alive (a closure holds the build's whole scope), so pieces still in a module's lists stayed in memory for
@@ -120,6 +125,15 @@ function* mergeDirect(geos, keepColor) {
   for (const k of names) merged.setAttribute(k, new THREE.BufferAttribute(out[k], size(k)));
   return merged;
 }
+// A tree set by hand against photos can end up with its trunk on one of the map's walks: move it to the nearest spot
+// beside the walk, up to 1.5 m away, else leave it. (Downtown Champaign's trees stand in pits in wide sidewalks.)
+function offWalk(world, x, z) {
+  const R = roadIndex(world), on = (u, v) => { const c = roadAt(R, u, v, -0.15); return c >= 0 && c !== 7; };
+  if (x < -1100 || !(roadAt(R, x, z) >= 3)) return [x, z];
+  for (let d = 0.3; d <= 1.5; d += 0.3) for (let a = 0; a < 12; a++) { const u = x + Math.cos(a * Math.PI / 6) * d, v = z + Math.sin(a * Math.PI / 6) * d; if (!on(u, v)) return [u, v]; }
+  return [x, z];
+}
+
 export function makeKit(ctx) {
   const { world, buildings, collision } = ctx;
   if (world && !Object.getOwnPropertyDescriptor(world, '_lmTrees')) Object.defineProperty(world, '_lmTrees', { configurable: true, get: () => lmTrees(world) });
@@ -162,6 +176,15 @@ export function makeKit(ctx) {
     // a box from (x,z) centre, size, rotation about y; returns a geometry
     box(w, h, d, x = 0, y = 0, z = 0, ry = 0) { const g = new THREE.BoxGeometry(w, h, d); if (ry) g.rotateY(ry); return g.translate(x, y + h / 2, z); },
     cyl(rTop, rBot, h, x = 0, y = 0, z = 0, seg = 12, open = false) { return new THREE.CylinderGeometry(rTop, rBot, h, seg, 1, open).translate(x, y + h / 2, z); },
+    // a cloth canopy (a parasol, the roof of a tent): an open cone, r across at its edge (at height y) and h tall, seen
+    // from above and from below
+    canopy(r, h, x = 0, y = 0, z = 0, seg = 8, turn = 0) {
+      const top = new THREE.ConeGeometry(r, h, seg, 1, true), under = top.clone(), I = under.index.array, N = under.attributes.normal.array;
+      for (let i = 0; i < I.length; i += 3) { const k = I[i + 1]; I[i + 1] = I[i + 2]; I[i + 2] = k; }
+      for (let i = 0; i < N.length; i++) N[i] = -N[i];
+      const g = mergeGeometries([top, under.translate(0, -0.02, 0)]); if (turn) g.rotateY(turn);
+      return g.translate(x, y + h / 2, z);
+    },
     // extrude a 2D ring ([[x,z]]) from y0 to y1 (walls + top cap)
     extrude(r, y0, y1, holes = []) {
       const shape = new THREE.Shape(r.map(([x, z]) => new THREE.Vector2(x, -z)));
@@ -182,18 +205,81 @@ export function makeKit(ctx) {
       }
       return out;
     },
+    // is (x, z) inside a ring?
+    inside(r, x, z) { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; },
+    // A ring moved inwards by d metres, with whatever folds over itself left out: offset() with a big d turns narrow
+    // parts and small steps of an outline inside out, and a dark core made that way sticks out through the walls. Keeps
+    // what is at least d from the whole outline; returns the rings that are left (none where nothing is that wide).
+    inset(r, d) {
+      const n = r.length, S = [];
+      let A = 0; for (let i = 0; i < n; i++) { const a = r[i], b = r[(i + 1) % n]; A += a[0] * b[1] - b[0] * a[1]; }
+      const s = A > 0 ? 1 : -1, E = r.map((a, i) => { const b = r[(i + 1) % n], t = norm([b[0] - a[0], b[1] - a[1]]); return { a, b, t, m: [-t[1] * s, t[0] * s] }; }).filter(e => Math.hypot(e.b[0] - e.a[0], e.b[1] - e.a[1]) > 0.02);
+      const N = E.length, P = E.map((e, i) => {   // the corner between edge i-1 and edge i, moved in
+        const p = E[(i - 1 + N) % N], c = p.m[0] * e.m[0] + p.m[1] * e.m[1], k = d / Math.max(0.02, 1 + c); return [e.a[0] + (p.m[0] + e.m[0]) * k, e.a[1] + (p.m[1] + e.m[1]) * k];
+      });
+      const ok = (x, z) => {
+        let c = false;
+        for (const { a, b } of E) {
+          if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c;
+          const ex = b[0] - a[0], ez = b[1] - a[1], f = Math.min(1, Math.max(0, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez)));
+          if (Math.hypot(x - a[0] - ex * f, z - a[1] - ez * f) < d - 0.003) return false;
+        }
+        return c;
+      };
+      for (let i = 0; i < N; i++) { const a = P[i], b = P[(i + 1) % N], v = [b[0] - a[0], b[1] - a[1]]; if (v[0] * E[i].t[0] + v[1] * E[i].t[1] > 1e-6) S.push({ a, v, at: [[0, a], [1, b]] }); }
+      for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) {   // cut the moved edges where they cross
+        const p = S[i], q = S[j], D = p.v[0] * q.v[1] - p.v[1] * q.v[0], lie = (o, e) => { const w = e.v[0] ** 2 + e.v[1] ** 2, f = ((o[0] - e.a[0]) * e.v[0] + (o[1] - e.a[1]) * e.v[1]) / w; if (f > 0 && f < 1 && Math.hypot(e.a[0] + e.v[0] * f - o[0], e.a[1] + e.v[1] * f - o[1]) < 0.04) e.at.push([f, o]); };
+        for (const [, o] of p.at.slice(0, 2)) lie(o, q); for (const [, o] of q.at.slice(0, 2)) lie(o, p);   // (two sides in one line, a bay between them)
+        if (Math.abs(D) < 1e-9) continue;
+        const x = q.a[0] - p.a[0], z = q.a[1] - p.a[1], f = (x * q.v[1] - z * q.v[0]) / D, g = (x * p.v[1] - z * p.v[0]) / D;
+        if (f > 1e-6 && f < 1 - 1e-6 && g > 1e-6 && g < 1 - 1e-6) { const o = [p.a[0] + p.v[0] * f, p.a[1] + p.v[1] * f]; p.at.push([f, o]); q.at.push([g, o]); }
+      }
+      const bits = []; for (const { at } of S) { at.sort((a, b) => a[0] - b[0]); for (let k = 0; k + 1 < at.length; k++) { const a = at[k][1], b = at[k + 1][1]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-3 && !bits.some(([p, q]) => Math.hypot(p[0] - a[0], p[1] - a[1]) + Math.hypot(q[0] - b[0], q[1] - b[1]) < 0.08) && ok((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) bits.push([a, b]); } }
+      const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.05, out = [];
+      for (let k = bits.length; k > 0;) { k = 0; for (let i = bits.length - 1; i >= 0; i--) { const [a, b] = bits[i]; if (!bits.some((q, j) => j !== i && near(q[1], a)) || !bits.some((q, j) => j !== i && near(q[0], b))) { bits.splice(i, 1); k++; } } }   // (loose ends)
+      while (bits.length) {   // and join up what is left
+        const g = [bits.pop()];
+        for (;;) { const e = g[g.length - 1][1]; let k = -1, w = 0.05; bits.forEach(([a], i) => { const l = Math.hypot(a[0] - e[0], a[1] - e[1]); if (l < w) { w = l; k = i; } }); if (k < 0) break; g.push(bits.splice(k, 1)[0]); }
+        const a = g[0][0], b = g[g.length - 1][1]; if (g.length > 2 && Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.05) out.push(g.map(q => q[0]));
+      }
+      return out;
+    },
     collideCircle: (x, z, r, h) => collision.addCircle(x, z, r, h),
     // a real tree (trees.js prototypes and leaves) standing at (x, y, z), h metres tall; kind 'orn' (small ornamental),
     // 'maple', 'oak', 'locust', 'elm' or 'conifer'
-    tree: (x, y, z, h, kind = 'orn') => { lmTrees(world).push({ x, y, z, h, kind }); collision.addCircle(x, z, 0.2, y + 3); },
+    tree: (x, y, z, h, kind = 'orn') => { if (y < 0.1) [x, z] = offWalk(world, x, z); lmTrees(world).push({ x, y, z, h, kind }); collision.addCircle(x, z, 0.2, y + 3); },
     // a leafy garden shrub (real leaf cards, same lighting and wind as the trees): h tall, w across, tint an optional
     // [r, g, b] multiplier (e.g. [0.8, 0.9, 0.85] for a dark yew, [1.1, 1.08, 0.85] for a golden one). Not solid.
     shrub: (x, y, z, h, w = h * 1.2, tint = null) => { lmTrees(world).push({ x, y, z, h, kind: 'shrub', sx: w / h, tint }); },
+    // the glass of a lamp the module has modelled (a lantern by a door, a globe on a pier), its middle at (x, y, z) and
+    // about d metres across: after dark it glows and lights what is round it (lamps.js; no draw calls, nothing by day).
+    // I: candela, 0 for a glow alone (a pair of lanterns: light from one of them is enough); d 0: light alone, no glow.
+    // (In the module's own frame, like its geometry: buildOne in index.js turns them with the group it hands back.)
+    hung: [],
+    lamp: (x, y, z, d = 0.35, I = 26) => { kit.hung.push([x, y, z, d, I]); },
+    // the light over a door the module draws: (x, z) in the wall and (nx, nz) the way it faces, in campus coordinates.
+    // (lamps.js hangs one over every door the player can use as well, and leaves it out beside another lamp.)
+    entrance: (x, z, nx, nz) => { lmLamps(world).push([x + nx * 1.4, 3, z + nz * 1.4, 0, 23, 1]); },
+    // the ground light that picks a free-standing sign out of the dark: (x, z) the middle of its face and (nx, nz) the way
+    // it faces, both in campus coordinates (what kit.collideBox takes)
+    signLight: (x, z, nx, nz) => { lmLamps(world).push([x + nx * 1.4, 1.6, z + nz * 1.4, 0, 5]); },
     collideBox: (cx, cz, w, d, ang, h) => collision.addBox(cx, cz, w, d, ang, h),
     collidePoly: (r, h) => collision.addPoly(r, h),
+    // The height for something drawn into a landmark's own mesh that stands at (x, z): on paving laid at y, or (no y) on the
+    // map's walk or street there, or the lawn; with the fold of the relief, onto which lay.js lifts the paving itself.
+    standing: (x, z, y = null) => {
+      const T = ctx.terrain, r = y === null ? roadAt(roadIndex(world), x, z, 0.2) : 0, up = T && T.k ? (gridH(T, x, z) - T.height(x, z)) * T.k : 0;
+      return y === null && r < 0 ? up : Math.max(0, up) + (y !== null ? y : ROAD_LIFT[r] || RIBBON.road);
+    },
+    // ... that blocks, but gets no contact shade at its foot (contact.js): it brings its own, or nothing stands there
+    bare: (id) => { collision.polys[id].bare = true; return id; },
     // drop the map footprint's own collision for an OSM id (when its outline is a roof/canopy that people walk under);
     // then add the real walls with collidePoly/collideBox. Returns how many footprint blockers were removed.
     uncollideFootprint: (osm) => { let n = 0; collision.polys.forEach((p, id) => { if (p.rec && p.rec.id === osm && !p.removed) { collision.remove(id); n++; } }); return n; },
+    // redraw where people can walk at a map footprint's foot, where the model is open there (a porch, an arch, a passage
+    // under a bridge) and the outline is not: edit(ring) gets the outline's corners and returns the new ones. The roof
+    // shape (rec.hf) stays as it is. Solid things in the opened part (columns, piers) need colliders of their own.
+    reshapeFootprint: (osm, edit) => { for (const p of collision.polys) if (p.rec && p.rec.id === osm && !p.removed) p.outer = edit(p.outer.slice()); },
     // water: blocks walking except where a road or path runs over it (a bridge)
     collideWater: (r) => { const id = collision.addPoly(r, 0.4); collision.polys[id].water = true; return id; },
   };

@@ -103,6 +103,12 @@ const SPOTS = {
   'Boneyard Creek': [12, -437, 0.45, 2],                            // the lawn on the Engineering Hall bank, looking over the terraces
   'Loomis Laboratory': [328, -362, Math.PI, 2],                     // the Green Street walk, facing the glass front entrance (not the west annex)
   'Art and Design Building': [-412, 633, 0, 2],                     // the Peabody Drive walk up to its own entrance (its record also holds the Art Museum's door)
+  'Round Barns': [240, 1492, 1.9, 2],                               // the farm lane, facing the big barn (its record holds a shop's door)
+  'Virginia Theatre': [-1562, -1108, Math.PI, 1.5],                  // the walk across Park Avenue, the whole marquee in view
+  'Green Street': [-400, -314.5, -Math.PI / 2, 1.5],                // the south walk east of Sixth, looking along the shops
+  'Downtown Champaign': [-1382.2, -1102, -0.08, 1.5],               // the east walk of Neil Street, looking north along the shops
+  'Downtown Urbana': [1621, -572.8, -1.55, 1.5],                    // the north walk of Main Street, looking west
+  'Crystal Lake Park': [1253, -1386, 0.65, 2],                      // the west shore, the island and the lake in view
   'University of Illinois Arboretum': [880, 1248, Math.PI, 2],     // on the garden walks, looking south over the beds (the middle of the lawn is under trees)
 };
 const PLACE_BY_NAME = new Map(PLACES.map(p => [p.n, p]));
@@ -191,17 +197,26 @@ export class Spawns {
       if (s && Math.hypot(s.x - h.s.x, s.z - h.s.z) > 0.3 && g.sim) g.sim.tp(s.x, s.z, s.yaw);
     }
   }
-  // the campus hall door of a place's building (by name, else the door of the building the place stands in)
+  // the campus hall door of a place's building (by name, else the door of the building the place stands in, else one that
+  // opens out of the place's outline; a town building's door by its name alone)
   hallDoor(P, doors) {
     const recs = this.g.buildings && this.g.buildings.records;
-    let best = null;
+    let best = null, out = null, town = null, like = null, own = null, dorm = null, dd = 1e9;
+    const words = P.name.toLowerCase().match(/[a-z]{5,}/g) || [];
     for (const d of doors) {
+      if (d.kind === 'shop' && d.name === P.name) town = town || d;
+      if (d.kind === 'home' && Math.abs(d.x - P.x) < 150 && Math.abs(d.z - P.z) < 150) {   // (residence halls: the door with the hall's name, else the nearest one of the group)
+        if (d.name === P.name || String(d.name).startsWith(P.name + ' (')) own = own || d;
+        else if (P.poly && /Residence Halls|\bHall$/.test(P.name)) { const q = Math.hypot(d.x - P.x, d.z - P.z); if (q < dd && this.pip(d.x - d.nx * 1.5, d.z - d.nz * 1.5, P.poly)) { dd = q; dorm = d; } }
+      }
       if (d.kind !== 'hall') continue;
       if (d.name === P.name || (d.hall && d.hall.name === P.name)) return d;
       if (best || !recs || !d.hall || Math.abs(d.x - P.x) > 150 || Math.abs(d.z - P.z) > 150) continue;
+      if (!like && words.length > 1 && words.every((w) => String(d.name).toLowerCase().includes(w))) like = d;   // (the same building under its longer name)
       const r = recs[d.hall.bi]; if (r && this.pip(P.x, P.z, r.outer)) best = d;
+      else if (!out && P.poly && P.area < 40000 && this.pip(d.x - d.nx * 1.5, d.z - d.nz * 1.5, P.poly)) out = d;
     }
-    return best;
+    return town || own || best || out || like || dorm;
   }
   // What the camera sees of someone put here: it stands 4.6 m behind their right shoulder (camera.js). A cost on top of
   // the spot's own: nothing may stand between the two (a post, a rail, a parapet, a wall), and the camera should not
@@ -210,16 +225,37 @@ export class Spawns {
     const col = this.g.collision, s = Math.sin(yaw), c = Math.cos(yaw); let f = 0;
     for (let t = 0.6; t < 5.3 && !f; t += 0.22) for (const k of [-0.28, 0, 0.28]) { const r = 0.1 * t + k; if (col.inside(x - s * t + c * r, z + c * t + s * r, 0.7)) { f = 12; break; } }
     for (const t of [2.4, 3.6, 4.8]) if (this.under(x - s * t, z + c * t) > 6) f += 3;
-    return f;
+    // (a post close before the lens, anywhere across a phone's wide picture)
+    const X = x - s * 4.5 + c * 0.45, Z = z + c * 4.5 + s * 0.45; let post = 0;
+    for (let q = 0.7; q < 4.4; q += 0.2) for (let l = -1.2 * q; l <= 1.2 * q; l += 0.2) if (col.inside(X + s * q + c * l, Z - c * q + s * l, 1.5)) post = Math.max(post, 9 - 5 * Math.abs(l) / q);   // (the nearer the middle, the worse)
+    return f + post;
   }
-  // out along the walk in front of a door, 8-21 m from it, facing the door
+  // is a street in the way between here and there? (across the street is not at the building, and traffic hides it)
+  across(x, z, fx, fz) {
+    const l = Math.hypot(fx - x, fz - z), n = Math.ceil(l / 2);
+    for (let i = 1; i < n; i++) if (this.under(x + (fx - x) * i / n, z + (fz - z) * i / n) >= 99) return 10;
+    return 0;
+  }
+  // inside a start ring (a race's pad, the frat-to-lab dash's marker): the ring and its beam fill the view
+  pad(x, z) {
+    const g = this.g, R = g.fun && g.fun.races, A = g.activities, near = (m) => m && Math.hypot(m.position.x - x, m.position.z - z) < 7;
+    return (R && R.pads && R.pads.some(near)) || (A && near(A.ppMarker)) ? 9 : 0;
+  }
+  // a trunk or a post between here and there: it fills the middle of the view the nearer it stands
+  post(x, z, fx, fz) {
+    const col = this.g.collision, l = Math.hypot(fx - x, fz - z) || 1, ux = (fx - x) / l, uz = (fz - z) / l;
+    for (let t = 0.7; t < l - 2; t += 0.3) for (const k of [-0.45, 0, 0.45]) if (col.inside(x + ux * t - uz * k, z + uz * t + ux * k, 1.8)) return t < 6 ? 9 : 4;
+    return 0;
+  }
+  // out along the walk in front of a door, 8-21 m from it, facing the door (nearer or further aside where a drive runs up to it)
   doorSpot(d, name) {
     let best = null, bs = 1e9;
-    for (const t of [8, 10, 12, 14, 16, 18, 21]) for (const u of [0, -3, 3]) {
+    for (const t of [8, 10, 12, 14, 16, 18, 21, 6.5, 5]) for (const u of [0, -3, 3, -5.5, 5.5]) {
       const x = d.x + d.nx * t - d.nz * u, z = d.z + d.nz * t + d.nx * u;
       const s0 = Math.abs(t - 13) * 0.35 + Math.abs(u) * 0.5 + this.under(x, z); if (s0 >= bs) continue;
-      if (!this.ok(x, z) || this.boxed(x, z) >= 3 || !this.clearLine(x, z, d.x + d.nx * 1.6, d.z + d.nz * 1.6)) continue;
-      const yaw = Math.atan2(d.x - x, -(d.z - z)), s1 = s0 + this.behind(x, z, yaw); if (s1 >= bs) continue;
+      if (!this.ok(x, z) || this.boxed(x, z) >= 3 || !this.clearLine(x, z, d.x + d.nx * 1.6, d.z + d.nz * 1.6, 99)) continue;
+      const low = this.clearLine(x, z, d.x + d.nx * 1.6, d.z + d.nz * 1.6, 5) ? 0 : 6;   // (a bench or a hedge on the way: rather not, but still the door)
+      const yaw = Math.atan2(d.x - x, -(d.z - z)), s1 = s0 + low + this.post(x, z, d.x, d.z) + this.pad(x, z) + this.across(x, z, d.x, d.z) + this.behind(x, z, yaw); if (s1 >= bs) continue;
       bs = s1; best = { x, z, yaw, name, how: 'door' };
     }
     return best;
@@ -253,13 +289,15 @@ export class Spawns {
           }
         }
         cand.sort((a, b) => a.s - b.s);
-        let tries = 0, best = null, bs = 1e9;
+        let tries = 0, best = null, bs = 1e9, first = null;
         for (const c of cand) {
           if (c.s > 90 || c.s >= bs || ++tries > 400) break;
           if (!this.ok(c.x, c.z) || (P.poly && this.pip(c.x, c.z, P.poly)) || this.boxed(c.x, c.z) >= 3) continue;
           const l = Math.hypot(c.fx - c.x, c.fz - c.z) || 1;
           if (!this.clearLine(c.x, c.z, c.fx - (c.fx - c.x) / l * 1.2, c.fz - (c.fz - c.z) / l * 1.2)) continue;
-          const yaw = Math.atan2(c.fx - c.x, -(c.fz - c.z)), s = c.s + (plain ? 0 : this.behind(c.x, c.z, yaw)); if (s >= bs) continue;
+          const yaw = Math.atan2(c.fx - c.x, -(c.fz - c.z)), a = plain ? 0 : this.across(c.x, c.z, c.fx, c.fz) * 0.3; if (!first) first = c;
+          // (near the spot that is best by the ground: a clear view behind is worth a few steps aside, not the back of the building)
+          const s = c.s + a + (plain ? 0 : this.behind(c.x, c.z, yaw) + (first ? 0.25 * Math.hypot(c.x - first.x, c.z - first.z) : 0)); if (s >= bs) continue;
           bs = s; best = { x: c.x, z: c.z, yaw, name, how: 'bldg' };
         }
         if (best) return best;
@@ -275,7 +313,7 @@ export class Spawns {
       const n = Math.max(8, Math.round(r * 0.9));
       for (let k = 0; k < n; k++) {
         const a = k / n * Math.PI * 2 + r * 0.37, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
-        const s0 = r * 0.35 + this.under(x, z); if (s0 >= bestS || s0 > 90) continue;
+        const s0 = r * 0.35 + this.under(x, z) + (plain ? 0 : this.pad(x, z)); if (s0 >= bestS || s0 > 90) continue;
         if (!this.ok(x, z) || this.boxed(x, z) >= 3) continue;
         // facing the middle, or a little beside it if that keeps the way to the camera clear
         const yaw = facing(x, z);
@@ -370,6 +408,7 @@ export class Spawns {
     if (col.inside(x, z, 0.1)) return false;
     for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; if (col.inside(x + Math.cos(a) * 0.9, z + Math.sin(a) * 0.9, 0.1)) return false; }
     if (this.inStreet(x, z, 1.6)) return false;
+    const st = this.g.street; if (st && st.parkLane && st.parkLane(x, z)) return false;   // (a parked car's place)
     let inB = false; if (this.g.buildings) this.recsNear(x, z, 0, (r) => { if (!inB && this.pip(x, z, r.outer)) inB = true; });
     return !inB;
   }
@@ -379,9 +418,10 @@ export class Spawns {
     for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, c = Math.cos(a), s = Math.sin(a); for (let t = 1; t <= 6; t++) if (col.inside(x + c * t, z + s * t, 0.1)) { n++; break; } }
     return n;
   }
-  clearLine(x0, z0, x1, z1) {
+  // (steps: over the last so many metres only what stands higher than a door's own steps is in the way)
+  clearLine(x0, z0, x1, z1, steps = 0) {
     const col = this.g.collision, L = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(L);
-    for (let i = 1; i < n; i++) { const t = i / n; if (col.inside(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, 0.6)) return false; }
+    for (let i = 1; i < n; i++) { const t = i / n; if (col.inside(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t, L * (1 - t) < steps ? 1.8 : 0.6)) return false; }
     return true;
   }
   // a hand-placed spot settled onto the nearest free walk within rad (or the nearest free point; or as given), clear
@@ -420,7 +460,8 @@ export class Spawns {
     let s = null, bs = 1e9;
     [7, 5.5, 8.5, 4.5, 10, 3.2].forEach((t, i) => {   // (best first; a step to the side where a post or a rail stands behind)
       for (const u of [0, 1.3, -1.3]) {
-        const x = d.x + d.nx * t - d.nz * u, z = d.z + d.nz * t + d.nx * u, s0 = i + Math.abs(u); if (s0 >= bs || !free(x, z) || this.inStreet(x, z)) continue;
+        const x = d.x + d.nx * t - d.nz * u, z = d.z + d.nz * t + d.nx * u, S = this.g.surface, s0 = i + Math.abs(u) + (S && (S.steps(x, z) || S.steps(x + d.nx * 1.2, z + d.nz * 1.2) || S.steps(x + d.nx * 2.4, z + d.nz * 2.4)) ? 9 : 0);   // (nor on its steps, or at their top with their rail behind you)
+        if (s0 >= bs || !free(x, z) || this.inStreet(x, z)) continue;
         const c = s0 + this.behind(x, z, yaw); if (c < bs) { bs = c; s = { x, z, yaw, name }; }
       }
     });

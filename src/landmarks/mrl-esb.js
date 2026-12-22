@@ -21,6 +21,7 @@
 //    with punched windows, an entrance canopy and flagpoles on Springfield, garage doors for the patrol cars behind,
 //    and a lattice radio mast on the roof (one shows over the ESB in the photo).
 // Each building is built axis-aligned in its own local frame (x east, z south) and turned to its OSM outline.
+import { drawDoor } from './door-kit.js';
 export const meta = { name: 'MRL, Engineering Sciences and Advanced Computation', osm: ['w142439016', 'w142439023', 'w142439013', 'w142439009', 'w243732569'] };
 
 export function build(kit) {
@@ -131,17 +132,24 @@ export function build(kit) {
   }
   // a doorway (glass doors and transom under a concrete head) with a flat canopy and a landing
   function door(fr, holes, u, w, h, o = {}) {
-    const d = { u0: u - w / 2, u1: u + w / 2, y0: 0.02, y1: h, D: o.D ?? 0.35, kind: 'door', rev: { M: Cn, col: C.conc } };
+    const d = { u0: u - w / 2, u1: u + w / 2, y0: 0.02, y1: h, D: o.D ?? 0.35, kind: 'door', noGlass: true, rev: { M: Cn, col: C.conc } };
     holes.push(d); d.post = () => {
-      frames(fr, d, 0, { col: o.fcol || K.bronze, mull: w / (o.leaves || 4), tr: [Math.min(2.4, h - 0.5)] });
+      doorSet(fr, u, d.D, { w, h: h - 0.1, y0: 0.1 }, o.fcol);
       if (o.canopy !== false) {
         const cw = o.cw ?? w + 2.4, cd = o.cd ?? 2.4, cy = h + 0.25;
         Cn.col = C.conc; fbx(Cn, fr, u - cw / 2, u + cw / 2, cy, cy + 0.32, -cd, 0);
         Mt.col = K.cap; fbx(Mt, fr, u - cw / 2 - 0.02, u + cw / 2 + 0.02, cy + 0.32, cy + 0.4, -cd - 0.02, 0);
       }
-      Cn.col = C.step; fbx(Cn, fr, u - w / 2 - 1.0, u + w / 2 + 1.0, -0.25, 0.1, -2.2, 0);
+      Cn.col = C.step; fbx(Cn, fr, u - w / 2 - 1.0, u + w / 2 + 1.0, -0.25, 0.1, -2.2, d.D);
     };
     return d;
+  }
+  // glass doors (door-kit.js) with their pane at depth dep
+  function doorSet(fr, u, dep, o, col = K.bronze) {
+    drawDoor({ pull: 'bar', ...o }, u, dep, (role, u0, u1, y0, y1, d0, d1) => {
+      if (role === 'glass') return fquad(Gl, fr, u0, u1, y0, y1, d0);
+      Mt.col = role === 'pull' ? '#c6cacc' : col; fbx(Mt, fr, u0, u1, y0, y1, d0, d1);
+    });
   }
 
   // ---------------------------------------------------------------- polygon parts with their own heights
@@ -321,16 +329,16 @@ export function build(kit) {
       post(fr, sg) {
         if (sg.side !== 'W' || sg.P.name !== 'front') return;
         // back wall of the loggia: glass entrance wall with a pair of doors
-        const back = [{ u0: 18.6, u1: 23.4, y0: 0.6, y1: 3.4, D: 0.12 }, { u0: 24.4, u1: 27.6, y0: 0.47, y1: 3.0, D: 0.12 }, { u0: 28.6, u1: 34.6, y0: 0.6, y1: 3.4, D: 0.12 }, { u0: 35.6, u1: 40.4, y0: 0.6, y1: 3.4, D: 0.12 }];
+        const back = [{ u0: 18.6, u1: 23.4, y0: 0.6, y1: 3.4, D: 0.12 }, { u0: 24.4, u1: 27.6, y0: 0.47, y1: 3.0, D: 0.12 }, { u0: 30.2, u1: 34.9, y0: TR, y1: 3.4, D: 0.12, noGlass: true }, { u0: 35.6, u1: 40.4, y0: 0.6, y1: 3.4, D: 0.12 }];
         wallAt(fr, PO[0], PO[1], 0.05, 4.0, 3.4, back, R.mrl);
-        for (const h of back) frames(fr, h, 3.4, { col: K.bronze, mull: 1.2, tr: [h.y1 - 0.6] });
+        for (const h of back) if (h.noGlass) doorSet(fr, (h.u0 + h.u1) / 2, 3.4 + h.D, { w: h.u1 - h.u0, h: h.y1 - h.y0, y0: h.y0 }); else frames(fr, h, 3.4, { col: K.bronze, mull: 1.2, tr: [h.y1 - 0.6] });
         // raised floor and terrace
         Cn.col = C.pave; fbx(Cn, fr, PO[0], PO[1], -0.3, TR, -1.8, 3.4);
         Cn.col = C.step; for (let i = 1; i <= 3; i++) fbx(Cn, fr, 29.6, 37.6, -0.3, TR - i * 0.15, -1.8 - i * 0.35, -1.8);
         // square concrete piers (some paired) under a deep concrete fascia
         Cn.col = C.conc;
         for (const u of [18.05, 23.1, 23.85, 29.15, 29.9, 35.2, 35.95, 40.95]) fbx(Cn, fr, u - 0.27, u + 0.27, TR, 3.95, 0.05, 0.6);
-        fbx(Cn, fr, PO[0] - 0.3, PO[1] + 0.3, 3.85, 5.2, -0.18, 0.4);
+        fbx(Cn, fr, PO[0] - 0.3, PO[1] + 0.3, 3.85, 5.24, -0.18, 0.4);   // (4 cm up over the string course: no brick shows between)
         // long ramp along the front up to the terrace, steel railings
         const ra = 4.0, rb = PO[0], d0 = -1.8, d1 = -0.4;
         const P = (u, y, d) => fr.P(u, y, d);
@@ -477,7 +485,9 @@ export function build(kit) {
         const h = { u0: sg.ta + 0.5, u1: sg.tb - 0.5, y0: 0.05, y1: 8.0, D: 0.25, kind: 'cw', rev: { M: Mt, col: K.alum } }; holes.push(h);
         wallAt(fr, sg.ta, sg.tb, sg.y0, sg.y1, 0, holes, sg.P.col);
         frames(fr, h, 0, { col: K.alum, mull: 1.5, tr: [2.9, 3.6, 5.8] });
-        const u = (sg.ta + sg.tb) / 2; Mt.col = K.alum; fbx(Mt, fr, u - 3.5, u + 3.5, 3.6, 3.9, -2.6, 0);
+        const u = (sg.ta + sg.tb) / 2, bay = (h.u1 - h.u0) / Math.round((h.u1 - h.u0) / 1.5);   // the doors take the middle three bays
+        doorSet(fr, u, h.D - 0.04, { w: 3 * bay + 0.07, h: 2.85, y0: 0.08 }, K.alum);
+        Mt.col = K.alum; fbx(Mt, fr, u - 3.5, u + 3.5, 3.6, 3.9, -2.6, 0);
         Cn.col = C.step; fbx(Cn, fr, u - 4, u + 4, -0.25, 0.08, -3.0, 0);
       } else {
         if (sg.tb - sg.ta > 4) holes.push({ u0: sg.ta + 1.5, u1: sg.tb - 1.5, y0: 1.0, y1: 7.6, D: 0.25 });

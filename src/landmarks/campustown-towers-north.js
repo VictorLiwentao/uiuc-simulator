@@ -151,7 +151,7 @@ export function* build(kit) {
     const addP = (k, v) => { if (v) paints[k] = [BK[v[0]] || TR, v[1]]; };
     addP('a', s.w || ['br', '#7b4433']); addP('b', s.w2); addP('c', s.acc); addP('d', s.base); addP('t', s.top); addP('e', s.w3); addP('g', s.gEnd); addP('f', s.dk);
     if (R === 'mtop') paints.m = [RF, s.roofC || '#4a3d33'];
-    const entU = s.entU ?? (s.ent === 'l' ? se.L * 0.18 : s.ent === 'r' ? se.L * 0.82 : se.L / 2);
+    let entU = s.entU ?? (s.ent === 'l' ? se.L * 0.18 : s.ent === 'r' ? se.L * 0.82 : se.L / 2);
     const frC = s.fr || '#ecebe6', doorC = s.door || '#3b3f42';
     const stripeAt = (k, nb) => {
       if (!s.w2) return false;
@@ -191,7 +191,8 @@ export function* build(kit) {
         if (entry && s.stw) return { p, t: 'n' };
         // entry: a door on the ground storey (and the glazed stair stack above it)
         if (entry) {
-          if (fl === 0) return { p, t: 'd', w: s.ent === 'stair' ? 1.9 : 1.5, dw: 1.0, head: Math.max(0.4, Y[1] - 2.55), name: null };
+          entU = um;   // the stoop, the walk and the hood stand at the door, in the middle of its bay
+          if (fl === 0) return { p, t: 'd', sill: s.stoopH || (s.ent === 'stair' ? 0.45 : 0), w: s.ent === 'stair' ? 1.9 : 1.5, dw: 1.0, head: Math.max(0.4, Y[1] - 2.55), name: null };
           if (s.ent === 'stair') return { p, t: 'w', w: 1.25, sill: 0.25, head: 0.2, lo: true };
         }
         if (back && fl === 0 && Math.abs(um - e.L / 2) < cw / 2 + 0.01 && !s.tuck) return { p, t: 'd', w: 1.2, dw: 1.0, head: Math.max(0.4, Y[1] - 2.4), name: null };
@@ -222,7 +223,7 @@ export function* build(kit) {
         const front = frontish(e);
         if (s.band) for (const yb of s.band) H.slab(TR, s.bandC || '#d7d0c2', F, -0.03, L + 0.03, Y[yb] - 0.1, Y[yb] + 0.08, -0.06, 0);
         if (par > 0.1 && s.coping !== false) H.slab(MT, s.cope || '#a7a49c', F, -0.06, L + 0.06, Y[n] + par - 0.06, Y[n] + par + 0.08, -0.1, 0.25);
-        if (R === 'mtop') H.quad(RF, s.roofC || '#4a3d33', F.P(-0.35, Y[n - 1] - 0.05, -0.55), F.P(L + 0.35, Y[n - 1] - 0.05, -0.55), F.P(L + 0.35, Y[n - 1] + 0.55, 0), F.P(-0.35, Y[n - 1] + 0.55, 0), [F.n[0], 1, F.n[2]]);
+        if (R === 'mtop') H.quad(RF, s.roofC || '#4a3d33', F.P(-0.35, Y[n - 1] - 0.05, -0.55), F.P(L + 0.35, Y[n - 1] - 0.05, -0.55), F.P(L + 0.35, Y[n - 1] + 0.55, 0), F.P(-0.35, Y[n - 1] + 0.55, 0), [F.n[0], 1, F.n[2]]), H.hq(TR, '#dedbd3', F, -0.35, L + 0.35, Y[n - 1] - 0.05, -0.55, 0, -1);
         if (front && s.ac) for (let fl = 1; fl < n; fl++) for (const c of rows[fl]) if (c.t === 'w' && c.k % 2 === 0) T.acUnit(F, (c.u0 + c.u1) / 2, Y[fl] + 0.25);
         if (front && s.gal) { const a = Array.isArray(s.gal) ? s.gal[0] * L : rows[0][0].u0 + 0.2, b = Array.isArray(s.gal) ? s.gal[1] * L : rows[0][rows[0].length - 1].u1 - 0.2; T.gallery(F, a, b, Y, n, 1.6, s.slab || '#c9c4b8', s.balcC || '#2f3f6b', s.balcC || '#2f3f6b'); }
         if (front && s.balc === 'wood') for (const c of rows[1]) if (c.t === 'bp') { const um = (c.u0 + c.u1) / 2, bw = Math.min(c.u1 - c.u0 - 0.3, 2.9); for (const u of [um - bw / 2 + 0.1, um + bw / 2 - 0.1]) { H.fbx(TR, s.slab || '#b99a6e', F, u - 0.1, u + 0.1, 0, Y[n - 1] + 1.1, -1.35, -1.15); const q = F.P(u, 0, -1.25); kit.collideCircle(q[0], q[2], 0.15, 3); } }
@@ -266,7 +267,7 @@ export function* build(kit) {
     // stoop and entry walk on the street face
     if (s.ent !== 'none') {
       H.slab(TR, C.conc, se.F, entU - 1.3, entU + 1.3, 0, 0.16, -1.5, 0);
-      if (s.ent === 'stair' || s.stoopH) { const sh = s.stoopH || 0.45; H.slab(TR, C.conc, se.F, entU - 1.1, entU + 1.1, 0, sh + 0.02, -1.2, 0); }   // (a hair over the landing it may share a height with)
+      if (s.ent === 'stair' || s.stoopH) { const sh = s.stoopH || 0.45; H.slab(TR, C.conc, se.F, entU - 1.1, entU + 1.1, 0, sh + 0.02, -1.2, 0.29); }   // (a hair over the landing it may share a height with)
       entryWalk(se, entU, streetDist(se) - 4);
     }
     const F = se.F, dy = Y[1] - 2.55;
@@ -401,7 +402,7 @@ export function* build(kit) {
       onEdge(e, F, L, rows, bw) {
         if (e.court) return;
         // precast base, the band over the shop storey, the band under the panel storey, the metal coping
-        H.slab(TR, '#d3cab7', F, -0.03, L + 0.03, 0, 0.9, -0.05, 0);
+        T.plinth(TR, '#d3cab7', F, L, rows, 0.9, 0.05, 0.03);
         H.slab(TR, '#d3cab7', F, -0.04, L + 0.04, Y[1] - 0.3, Y[1] + 0.05, -0.1, 0);
         H.slab(TR, '#c9c4b9', F, -0.03, L + 0.03, Y[n - 1] - 0.12, Y[n - 1] + 0.06, -0.06, 0);
         H.slab(MT, '#8e979b', F, -0.15, L + 0.15, top - 0.05, top + 0.12, -0.25, 0.3);
@@ -514,7 +515,7 @@ export function* build(kit) {
         if (k % 4 === 1) return { p: 'bf', t: 'bp', w: 1.7, bw: 2.6 };
         return { p: 'bf', t: 'w', w: 1.3 };
       },
-      onEdge(e, F, L) {
+      onEdge(e, F, L, rows) {
         const c = same(e, front) ? '#e4e1d8' : '#d6cfbf';
         for (let fl = 1; fl < n; fl++) H.slab(TR, c, F, -0.03, L + 0.03, Y[fl] - 0.18, Y[fl] + 0.12, -0.07, 0);
         H.slab(TR, '#e4e1d8', F, -0.1, L + 0.1, top - 0.3, top + 0.12, -0.2, 0.3);
@@ -533,7 +534,7 @@ export function* build(kit) {
         }
         half(top - 0.2, top + 0.55, r + 0.3, '#e8e6df');
         // stone-clad ground floor piers
-        H.slab(TR, '#bdb6a6', F, 0, L, 0, 0.8, -0.05, 0);
+        T.plinth(TR, '#bdb6a6', F, L, rows, 0.8, 0.05);
       },
     });
     const ob = T.obb(ring); T.overrun(ob, 0, 0, 4, 5, Y[n] + 0.1, 2.8, '#c8b48f'); T.roofClutter(ring, Y[n] + 0.12, 3, rnd, ob);
@@ -739,9 +740,9 @@ export function* build(kit) {
         if (fl === 0) { const dn = doorOn(e, ctx.u0, ctx.u1); if (dn) return { p: o.doorP || o.p0, t: 'd', name: o.noName ? null : dn, w: o.doorW || 3.0 }; }
         return o.cell(fl, e, k, nb, ctx);
       },
-      onEdge(e, F, L, rows) {
+      onEdge(e, F, L, rows, bw) {
         if (o.band) H.slab(o.band[0], o.band[1], F, -0.08, L + 0.08, top - (o.band[2] ?? 0.9), top + 0.06, -(o.band[3] ?? 0.12), 0);
-        if (o.onEdge) o.onEdge(e, F, L, rows);
+        if (o.onEdge) o.onEdge(e, F, L, rows, bw);
       },
     });
     built.add(id);
@@ -851,7 +852,7 @@ export function* build(kit) {
     const s = simple('w284332675', {
       Y: [0, 3.4, 6.4], par: 0, p0: 'bk', paints: { bk: [BR, '#7d3a2e'], sd: [TR, '#d6c9a8'] }, frame: '#2a2c2e', doorW: 2.0,
       cell: (fl, e, k) => ({ p: fl === 0 ? 'bk' : 'sd', t: 'w2', w: 1.6, sill: fl === 0 ? 1.0 : 0.9, fr: '#2a2c2e' }),
-      onEdge: (e, F, L) => { H.slab(TR, '#c9b48e', F, -0.05, L + 0.05, 0, 0.7, -0.06, 0); },
+      onEdge: (e, F, L, rows) => T.plinth(TR, '#c9b48e', F, L, rows, 0.7, 0.06, 0.05),
     });
     if (s) { const o = T.obb(s.ring); H.hip(RF, '#5a5550', o.cx - o.hu, o.cx + o.hu, o.cz - o.hv, o.cz + o.hv, 6.4, 2.2, 1.0); }
   });
@@ -885,7 +886,7 @@ export function* build(kit) {
       H.tri(TR, '#efece4', F.P(um - w / 2, 3.6, -d), F.P(um + w / 2, 3.6, -d), F.P(um, yt, -d), F.n);
       H.quad(RF, '#6a6a68', F.P(um - w / 2 - 0.3, 3.4, -d - 0.3), F.P(um, yt + 0.1, -d - 0.3), F.P(um, yt + 0.1, 0.5), F.P(um - w / 2 - 0.3, 3.4, 0.5), [-F.d[0], 1, -F.d[2]]);
       H.quad(RF, '#6a6a68', F.P(um, yt + 0.1, -d - 0.3), F.P(um + w / 2 + 0.3, 3.4, -d - 0.3), F.P(um + w / 2 + 0.3, 3.4, 0.5), F.P(um, yt + 0.1, 0.5), [F.d[0], 1, F.d[2]]);
-      H.fq(MT, '#6b3a26', F, um - 0.9, um + 0.9, 0, 2.4, -d - 0.01);
+      H.fq(MT, '#efece4', F, um - 1.05, um + 1.05, 0.18, 2.6, -d - 0.01); H.door(F, um, -d - 0.02, { w: 1.8, h: 2.27, y0: 0.18, wood: true, flat: 0.4, frame: '#6b3a26', pullC: '#b08d4a' });
       T.sign(F, 'BETHEL A.M.E. CHURCH', um, 2.75, 0.22, '#f4f0e6', -d - 0.03);
       H.slab(TR, C.conc, F, um - 1.6, um + 1.6, 0, 0.18, -d - 1.2, -d);
       for (const s of [-1, 1]) { const p = F.P(um + s * (w / 2 - 0.2), 0, -d / 2); void p; }
@@ -998,7 +999,7 @@ export function* build(kit) {
     H.bx(MT, '#e9e8e2', st[0] - 0.04, st[0] + 0.04, y0 + 10.1, y0 + 11.3, st[2] - 0.04, st[2] + 0.04); H.bx(MT, '#e9e8e2', st[0] - 0.35, st[0] + 0.35, y0 + 10.8, y0 + 10.88, st[2] - 0.04, st[2] + 0.04);
     // a monument sign on the lawn between the two entrances
     const ms = [-385, -1114.5]; H.bx(BR, RB, ms[0] - 1.7, ms[0] + 1.7, 0, 1.3, ms[1] - 0.25, ms[1] + 0.25); H.bx(TR, '#e6e1d4', ms[0] - 1.8, ms[0] + 1.8, 1.3, 1.42, ms[1] - 0.3, ms[1] + 0.3); kit.collideBox(ms[0], ms[1], 3.4, 0.5, 0, 1.3);
-    T.sign(H.frame(ms[0] - 1.7, ms[1] + 0.26, 0, 1), 'SALEM BAPTIST', 1.7, 0.6, 0.24, '#f3efe4', -0.01);
+    T.sign(H.frame(ms[0] - 1.7, ms[1] + 0.26, 0, 1), 'SALEM BAPTIST', 1.7, 0.6, 0.24, '#f3efe4', -0.01); kit.signLight(ms[0], ms[1], 0, 1);
     const fe = { F, L: ex1 - ex0, nx: 0, nz: 1, mx: (ex0 + ex1) / 2, mz: ez1 }; entryWalk(fe, ue, streetDist(fe) - 4 - pd);
     const fs = { F: H.frame(sx0, sz1, 0, 1), L: sx1 - sx0, nx: 0, nz: 1, mx: (sx0 + sx1) / 2, mz: sz1 }; entryWalk(fs, (sx1 - sx0) / 2, streetDist(fs) - 5);
     built.add(id);
@@ -1018,7 +1019,7 @@ export function* build(kit) {
     if (front) {
       const F = front.F, um = front.L / 2; T.hood(F, um, 3.3, 3.4, 2.4, '#55575a', '#f2f1ec');
       for (const du of [-1.5, 1.5]) { const q = F.P(um + du, 0, -2.2); H.bx(TR, '#f2f1ec', q[0] - 0.12, q[0] + 0.12, 0, 3.15, q[2] - 0.12, q[2] + 0.12); kit.collideCircle(q[0], q[2], 0.18, 3); }
-      H.slab(TR, C.conc, F, um - 2.0, um + 2.0, 0, 0.25, -2.6, 0);
+      H.slab(TR, C.conc, F, um - 2.0, um + 2.0, 0, 0.08, -2.6, 0);   // (the doors stand on the ground)
       T.sign(F, 'SEVENTH-DAY ADVENTIST CHURCH', um, 3.75, 0.2, '#4a3a2e', -0.02);
       entryWalk(front, um, streetDist(front) - 6);
     }
@@ -1040,8 +1041,12 @@ export function* build(kit) {
   // ================================================================ east of Wright: Medical Office, ImpactLife, Perkins, Hampton Inn, Durst
   safe('Medical Office Building', () => simple('w286198559', {
     Y: [0, 4.2, 8.4, 12.0], par: 0.9, p0: 'bk', paints: { bk: [BR, '#8e3f2f'] }, frame: '#2f3235', sill: '#d3c9b4',
-    cell: (fl, e, k, nb) => (fl < 2 ? (fl === 0 ? { p: 'bk', t: 'w', w: 1.25, sill: 0.9, head: 0.15, fr: '#2f3235' } : { p: 'bk', t: 'w', w: 1.25, sill: 0.0, head: 0.6, fr: '#2f3235' }) : { p: 'bk', t: 'w', w: 1.3, sill: 0.9, head: 0.8 }),
-    onEdge: (e, F, L) => { H.slab(TR, '#d6ccb6', F, -0.1, L + 0.1, 12.0, 12.9, -0.25, 0.3); H.slab(TR, '#d6ccb6', F, -0.05, L + 0.05, 8.25, 8.45, -0.08, 0); H.slab(TR, '#cfc6b3', F, -0.03, L + 0.03, 0, 0.8, -0.06, 0); },
+    cell: (fl, e, k, nb) => (fl < 2 ? (fl === 0 ? (facing(e, 'N') && nb > 9 && k === nb >> 1 ? { p: 'bk', t: 'd', w: 2.6, head: 0.9 } : { p: 'bk', t: 'w', w: 1.25, sill: 0.9, head: 0.15, fr: '#2f3235' }) : { p: 'bk', t: 'w', w: 1.25, sill: 0.0, head: 0.6, fr: '#2f3235' }) : { p: 'bk', t: 'w', w: 1.3, sill: 0.9, head: 0.8 }),
+    onEdge: (e, F, L, rows, bw) => {
+      H.slab(TR, '#d6ccb6', F, -0.1, L + 0.1, 12.0, 12.9, -0.25, 0.3); H.slab(TR, '#d6ccb6', F, -0.05, L + 0.05, 8.25, 8.45, -0.08, 0);
+      const nb = Math.round(L / bw), ud = (nb >> 1) * bw + bw / 2;   // the plinth stops at the University Avenue door
+      for (const [a, b] of facing(e, 'N') && nb > 9 ? [[-0.03, ud - 1.3], [ud + 1.3, L + 0.03]] : [[-0.03, L + 0.03]]) H.slab(TR, '#cfc6b3', F, a, b, 0, 0.8, -0.06, 0);
+    },
   }));
   yield;
   safe('ImpactLife', () => simple('w286198549', {

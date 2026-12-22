@@ -3,7 +3,7 @@
 // grid), then seven floors of an "egg-crate" window grid (3 m bays, each window sunk in a splayed concrete reveal
 // with a projecting sill) and a plain parapet band. The Daniel (north) front is nine bays wide, the Sixth (west)
 // front eight; at the north-west corner a plain end block and a full-height slot with tall stair windows step the
-// west front. Two plain dark brown brick service towers rise ~5 m above the roof: one at the south-west corner
+// west front. Two plain red-brown brick service towers rise ~5 m above the roof: one at the south-west corner
 // (a full-height groove on its west face, slit stair windows by its north-west corner, louvres at the base) and
 // one set back on the east end. Low brick garden wall with a black railing along both streets, globe lamps,
 // radio masts on the roof and a mechanical penthouse set back out of sight from the street.
@@ -347,7 +347,7 @@ export function build(kit) {
   for (const [x, z] of [[-12.6, GZ + 1.8], [-1.2, GZ + 1.8], [8.6, GZ + 1.8], [GX + 1.7, 1.8]]) {
     MET.g.push(kit.cyl(0.05, 0.08, 3.6, x, 0, z, 6, true));
     MET.g.push(kit.cyl(0.09, 0.09, 0.12, x, 3.56, z, 6));
-    LMP.g.push(new THREE.SphereGeometry(0.23, 10, 7).translate(x, 3.88, z));
+    LMP.g.push(new THREE.SphereGeometry(0.23, 10, 7).translate(x, 3.88, z)); kit.lamp(x, 3.88, z, 0.46, 45);
     colBox(x - 0.1, x + 0.1, z - 0.1, z + 0.1, 3.6);
   }
 
@@ -362,7 +362,7 @@ export function build(kit) {
 
   // ---------------------------------------------------------------- materials and meshes
   const concrete = kit.material({ color: '#ffffff', kind: 2, vertexColors: true, y0: 900, y1: 1000, rough: 0.92 });
-  const brick = kit.material({ color: '#664639', kind: 0, top: '#5e4135', y0: 2, y1: 36 });
+  const brick = kit.material({ color: '#83493a', kind: 0, top: '#7a4436', y0: 2, y1: 36 });
   const glass = kit.material({ color: '#1a2227', kind: 4 });
   const metal = kit.material({ color: '#2a2c2e', kind: 5, rough: 0.55, metal: 0.6 });
   const fin = (M, colored) => {

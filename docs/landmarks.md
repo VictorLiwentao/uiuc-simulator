@@ -52,6 +52,12 @@ export function build(kit) {
   it) or `GROUND.over` (it covers them), and paint, soil or grates on it `GROUND.on(y)`. Facades: `FACE` depths
   (frame, glass, bars, sill...) or `F.window` from the facade kit. Two overlapping faces 4 mm apart flicker from
   ~75 m, 2 cm apart from ~170 m (`fightsFrom`).
+- Standing on it: people, bikes and cars find the drawn ground by themselves (src/footing.js looks at everything plain and
+  solid that lies up to 34 cm high), so lay paving where it belongs and tell nobody. Whatever small thing has a collider
+  (up to 6.4 m long) gets soft shade round its foot (src/contact.js): give benches, planters and posts one, and wrap it in
+  `kit.bare(...)` when nothing touches the ground there. Parked bikes are rows in bike-racks.js; a module that draws its
+  own bikes, scooters or cars puts them at its pad's height and reports them (car-kit.js `parkedBike`, `parkedAt`).
+  `npm run feet` measures tyres and soles.
 - Keep any two overlapping faces at least 6 mm apart. Before handing over, run `npm run flicker`
   (tools/flicker-check.mjs): it fails on new overlapping faces under 5.5 mm apart and names the two source lines.
 - Windows: thin dark glass panes (kind 4) set 0.15-0.3 m into the wall, with stone surrounds/sills where the real

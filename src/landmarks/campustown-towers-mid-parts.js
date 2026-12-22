@@ -177,14 +177,10 @@ export function makeBlocks(kit, F) {
             const isL = k >= lob0 && k <= lob1;
             const ua = u0 + (isL && k > lob0 ? 0 : 0.3), ub = u1 - (isL && k < lob1 ? 0 : 0.3);
             const yb = Math.min(y1 - 0.75, 3.6);
-            opening(fr, u0, u1, y0, y1, ua, ub, 0.32, yb, wp, s.shopFrame || S('#26282b'), 0.25, { transom: yb - 0.6, mull: Math.max(1, Math.round((ub - ua) / 1.6) - 1), bar: 0.07, baseP: s.baseP, baseTop: 0.32 });
-            if (isL && k === Math.floor((lob0 + lob1) / 2)) {
-              const uc = lob1 > lob0 && (lob1 - lob0) % 2 === 1 ? u1 : (u0 + u1) / 2;
-              // double door: darker leaves with push bars
-              F.fq(S('#1d2023'), fr, uc - 1.0, uc + 1.0, 0.32, 2.45, 0.2);
-              F.fq(GL, fr, uc - 0.9, uc - 0.06, 0.4, 2.35, 0.19); F.fq(GL, fr, uc + 0.06, uc + 0.9, 0.4, 2.35, 0.19);
-              F.fq(S('#b9bcbf'), fr, uc - 0.75, uc - 0.15, 1.0, 1.05, 0.17); F.fq(S('#b9bcbf'), fr, uc + 0.15, uc + 0.75, 1.0, 1.05, 0.17);
-            }
+            // the lobby's double door: in the middle bay, or between the middle two; the glass runs down to the floor there
+            const kd = Math.floor((lob0 + lob1) / 2), two = (lob1 - lob0) % 2 === 1, foot = isL && (k === kd || (two && k === kd + 1)) ? 0.02 : 0.32;
+            opening(fr, u0, u1, y0, y1, ua, ub, foot, yb, wp, s.shopFrame || S('#26282b'), 0.25, { transom: yb - 0.6, mull: Math.max(1, Math.round((ub - ua) / 1.6) - 1), bar: 0.07, baseP: foot > 0.1 ? s.baseP : null, baseTop: 0.32 });
+            if (isL && k === kd) F.door(fr, two ? u1 : (u0 + u1) / 2, 0.19, { w: 2.1, h: 2.45, y0: 0.02, frameP: S('#1d2023'), pull: 'bar' });
             continue;
           }
           let type = s.cell ? s.cell(e, k, f, nf) : 'win';
@@ -237,6 +233,8 @@ export function makeBlocks(kit, F) {
       for (const h of holes) for (const e of edgesOf(kit.offset(F.wind(h), 0.3), true)) F.quad(s.wall(e, 0, nf - 1, nf), e.fr.P(0, roofY, 0), e.fr.P(e.L, roofY, 0), e.fr.P(e.L, wallTop, 0), e.fr.P(0, wallTop, 0), [-e.nx, 0, -e.nz]);
     } else {
       // mansard: a sloped shingle band from the wall top in to the flat roof
+      if (!holes.length) F.slopeRoof(rr, wallTop, { ov: 0, inset: mans.inset, pitch: (H - wallTop) / mans.inset, p: mans.p, deck: s.roofP || R('#8d8c88') });
+      else {
       const inR = kit.offset(rr, -mans.inset);
       const n = rr.length;
       for (let i = 0; i < n; i++) {
@@ -247,9 +245,10 @@ export function makeBlocks(kit, F) {
       }
       F.flatPoly(s.roofP || R('#8d8c88'), inR, H - 0.02, 1, holes.map(h => kit.offset(F.wind(h), mans.inset)));
       for (const h of holes) { const hr = F.wind(h), hi = kit.offset(hr, mans.inset); for (let i = 0; i < hr.length; i++) { const a = hr[i], b = hr[(i + 1) % hr.length], a2 = hi[i], b2 = hi[(i + 1) % hr.length]; F.quad(mans.p, [a[0], wallTop, a[1]], [b[0], wallTop, b[1]], [b2[0], H, b2[1]], [a2[0], H, a2[1]], [0, 1, 0]); } }
+      }
     }
     // dark core behind every wall, so no crack ever shows the sky
-    F.ext(s.coreP || S('#2a2b2c'), kit.offset(rr, -0.45), 0, roofY - 0.05, holes.map(h => kit.offset(F.wind(h), 0.45)));
+    for (const q of kit.inset(rr, 0.45)) F.ext(s.coreP || S('#2a2b2c'), q, 0, roofY - 0.05, holes.filter(h => X.inside(q, h[0][0], h[0][1])).map(h => kit.offset(F.wind(h), 0.45)));
     if (!mans) F.flatPoly(s.roofP || S('#8f8e8a'), kit.offset(rr, -0.29), roofY, 1, holes.map(h => kit.offset(F.wind(h), 0.29)));
     // rooftop: stair/lift penthouse and mechanical units, placed inside the outline
     const bb = X.bbox(ring), seed = Math.floor(Math.abs(bb.x0 * 7 + bb.z0 * 13));

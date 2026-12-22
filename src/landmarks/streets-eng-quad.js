@@ -182,10 +182,7 @@ export function build(kit) {
       }
       if (umb) {
         cyl(L.metal, 0.022, 0.022, 2.35, x, 0.74, z, 6, '#d8d8d4');
-        const g = new THREE.ConeGeometry(1.25, 0.42, 8, 1, true); g.translate(x, 2.85, z);
-        L.fabric.push(col(g, umb));
-        const g2 = new THREE.ConeGeometry(1.25, 0.06, 8, 1, true); g2.rotateX(Math.PI); g2.translate(x, 2.61, z);
-        L.fabric.push(col(g2, umb));
+        L.fabric.push(col(kit.canopy(1.25, 0.42, x, 2.64, z), umb));
       }
       kit.collideCircle(x, z, 0.5, 0.75);
       mine.push([x, z, 1.1]);
@@ -242,7 +239,7 @@ export function build(kit) {
     // brick: the half-round plus a strip back to the walk along the hall
     const half = arcPts(CX, CZ, R - 0.25, Math.PI, TAU, 40);
     const ringB = [[CX + R - 0.25, CZ + 0.9], ...half.slice().reverse(), [CX - R + 0.25, CZ + 0.9]];
-    L.brick.push(flat(ringB.slice().reverse(), 0.075));
+    L.brick.push(flat(ringB.slice().reverse(), 0.0785));
     // limestone soldier band round the half-round
     for (let i = 0; i < 40; i++) {
       const a0 = Math.PI + Math.PI * i / 40, a1 = Math.PI + Math.PI * (i + 1) / 40;
@@ -314,7 +311,7 @@ export function build(kit) {
     // brick forecourt from the walk to the porch (Grainger's crescent is centred at about (29.15, -488.1))
     const GX = 29.15, zW = BC[1] - RW - 1.1, zP = -554.25;
     const fc = [[GX - 5.4, zW], [GX + 5.4, zW], [GX + 3.5, zP], [GX - 3.5, zP]];
-    L.brick.push(flat(fc.slice().reverse(), 0.075));
+    L.brick.push(flat(fc.slice().reverse(), 0.0785));
     // limestone edging and a cross band halfway
     bar(L.stone, fc[0][0], fc[0][1], fc[3][0], fc[3][1], 0.3, 0.045, 0.06, LIME2);
     bar(L.stone, fc[1][0], fc[1][1], fc[2][0], fc[2][1], 0.3, 0.045, 0.06, LIME2);
@@ -356,7 +353,7 @@ export function build(kit) {
     const P = (u, v) => [x + u * c - v * s, z + u * s + v * c];
     const H = 2.25, S = 1.45;
     for (const [u, v] of [[-S, -S], [S, -S], [-S, S], [S, S]]) { const [px, pz] = P(u, v); box(L.metal, 0.05, H, 0.05, px, 0, pz, -ry, '#c9cbcd'); kit.collideCircle(px, pz, 0.12, 2.2); }
-    const g = new THREE.ConeGeometry(S * Math.SQRT2 + 0.05, 0.75, 4, 1, true); g.rotateY(Math.PI / 4 - ry); g.translate(x, H + 0.37, z); L.fabric.push(col(g, hex));
+    L.fabric.push(col(kit.canopy(S * Math.SQRT2 + 0.05, 0.75, x, H, z, 4, Math.PI / 4 - ry), hex));
     for (const [u0, v0, u1, v1] of [[-S, -S, S, -S], [S, -S, S, S], [S, S, -S, S], [-S, S, -S, -S]]) {
       const [ax, az] = P(u0, v0), [bx, bz] = P(u1, v1); bar(L.fabric, ax, az, bx, bz, 0.02, 0.24, H - 0.24, hex);
     }

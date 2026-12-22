@@ -13,7 +13,7 @@ import { isTouch } from './config.js';
 import { setOccupancyHour } from './materials.js';
 
 const BEAM = new THREE.Color('#fff1dc');   // a warm-white LED
-const FILL = new THREE.Color('#dfe6ff');   // a cool, soft fill
+const FILL = new THREE.Color('#f1ede6');   // a neutral, soft fill
 // the phone button (it sits in the touch-button grid, see input.js): shown once it gets dark, lit while the light is on
 const CSS = `
 #tbtns .tb[data-role="light"] { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; font-size: 11.5px; letter-spacing: .02em; color: #f4ead8; transition: opacity .5s, background .2s, color .2s, border-color .2s, box-shadow .2s; }
@@ -24,12 +24,14 @@ const CSS = `
 const ss = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // per way of travelling: how far ahead the beam's centre lands (m), cone half-angle, penumbra, falloff, strength, reach.
+// (env.js shapes the cone: brightest at its middle and gone at its edge, so the angle is wider than the pool looks; the
+// falloff is gentle because the eye gets used to what is near and still sees what is far.)
 // A light carried low meets the ground ahead at a grazing angle (little light lands there), so the cone's core aims well
 // ahead and the ground at your feet only gets its soft edge; walls, people and trees facing you catch it fully.
 export const MOUNT = {
-  foot: { aim: 11, angle: 0.52, pen: 0.6, decay: 1, I: 55, reach: 34 },
-  bike: { aim: 15, angle: 0.44, pen: 0.6, decay: 1, I: 110, reach: 46 },
-  board: { aim: 15, angle: 0.48, pen: 0.6, decay: 1, I: 110, reach: 46 },
+  foot: { aim: 11, angle: 0.72, pen: 1, decay: 0.5, I: 14, reach: 38 },
+  bike: { aim: 15, angle: 0.62, pen: 1, decay: 0.5, I: 23, reach: 50 },
+  board: { aim: 15, angle: 0.66, pen: 1, decay: 0.5, I: 23, reach: 50 },
 };
 
 // A faint shaft of light from the lens (additive, fades along its length, at its edges and near the ground). Barely
@@ -150,15 +152,15 @@ export class NightLight {
     this.beam.visible = bi > 0.002;
     if (this.beam.visible) {
       this.beam.position.copy(o); this.beam.lookAt(o.x + d.x, o.y + d.y, o.z + d.z);
-      const r = Math.tan(M.angle * 0.72); this.beam.scale.set(r, r, 1);
+      const r = Math.tan(M.angle * 0.5); this.beam.scale.set(r, r, 1);
       const bm = this.beam.material.uniforms; bm.uI.value = bi; bm.uGround.value = ground;
     }
 
-    // ---- the soft light: above and a little behind the player (towards the camera), always on after dark, brighter
-    // with the light on (its spill)
+    // ---- the soft light: above and behind the player (towards the camera), always on after dark, hardly brighter with
+    // the light on (more made a pale ghost of the player)
     const cam = g.camera.position;
     let bx = cam.x - P.pos.x, bz = cam.z - P.pos.z; const bl = Math.hypot(bx, bz) || 1; bx /= bl; bz /= bl;
-    this.fill.position.set(P.pos.x + bx * 0.9, P.pos.y + 3.2, P.pos.z + bz * 0.9);
-    this.fill.intensity = g.state === 'title' ? 0 : ss(night, 0.25, 0.85) * (2.2 + 2.4 * k) * nv.fill;
+    this.fill.position.set(P.pos.x + bx * 1.4, P.pos.y + 2.9, P.pos.z + bz * 1.4);
+    this.fill.intensity = g.state === 'title' ? 0 : ss(night, 0.25, 0.85) * (2.2 + 0.3 * k) * nv.fill;
   }
 }

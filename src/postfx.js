@@ -175,7 +175,7 @@ export class PostFX {
     if (this.available) THREE.ShaderChunk.common += '#define SKY_SHARE\n';   // (env.js; before anything is compiled)
     this.enabled = this.available && localStorage.getItem('uiuc.fx') !== '0';
     if (!this.available) return;
-    const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: renderer.getContext().getParameter(renderer.getContext().MAX_SAMPLES) >= 4 ? 4 : 0 });
+    const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: quality.aa && renderer.getContext().getParameter(renderer.getContext().MAX_SAMPLES) >= 4 ? 4 : 0 });
     rt.depthTexture = new THREE.DepthTexture(4, 4); rt.depthTexture.type = THREE.UnsignedIntType;
     this.composer = new EffectComposer(renderer, rt);
     this.composer.addPass(new RenderPass(scene, camera));
@@ -206,7 +206,7 @@ export class PostFX {
   // draw another scene (an interior) instead of the campus
   setScene(s) { this.scene = s; if (this.composer) for (const p of this.composer.passes) if (p.scene !== undefined && p.camera === this.camera) p.scene = s; }
   render(dt = 0) {
-    U.uSkyAlpha.value = this.enabled ? 0 : 1; TU.uSkyShare.value = this.enabled ? 1 : 0;   // (alpha as the final pass reads it)
+    U.uSkyAlpha.value = this.enabled ? 0 : 1; TU.uSkyShare.value = this.enabled ? 1 : 0; TU.uFogHdr.value = this.enabled ? 1 / (this.env ? this.env.lift || 1 : 1) : 0;   // (alpha as the final pass reads it; the haze as env.js says)
     if (!this.enabled) { this.r.render(this.scene, this.camera); return; }
     this.final.uniforms.uExposure.value = this.r.toneMappingExposure;
     this.final.uniforms.uTime.value += dt;
@@ -214,6 +214,6 @@ export class PostFX {
     this.bloom.threshold = 1.25 - 0.2 * U.uNight.value;   // (by day white trim in full sun must not glow over its windows; by night lamps and lit windows should)
     this.composer.readBuffer.resolveDepthBuffer = this.composer.writeBuffer.resolveDepthBuffer = this.aoOn;   // (only AO reads the depth)
     this.composer.render(dt);
-    U.uSkyAlpha.value = 1; TU.uSkyShare.value = 0;   // (whatever else draws the scene, the shop's previews among them, draws it straight)
+    U.uSkyAlpha.value = 1; TU.uSkyShare.value = 0; TU.uFogHdr.value = 0;   // (whatever else draws the scene, the shop's previews among them, draws it straight)
   }
 }

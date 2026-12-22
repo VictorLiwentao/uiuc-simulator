@@ -10,6 +10,27 @@
 // normal is (nx, nz); u runs along the wall to the right, y up, and a depth 'dep' is measured inward from the face
 // (negative = proud of it).
 import { FACE } from '../layers.js';
+import { drawDoor, noteDoorway } from './door-kit.js';
+
+// block capitals as strokes [x0, y0, x1, y1] in a unit cell (siebel-design.js uses them too)
+export const FONT = {
+  A: [[0, 0, 0.5, 1], [0.5, 1, 1, 0], [0.22, 0.4, 0.78, 0.4]], B: [[0, 0, 0, 1], [0, 1, 0.75, 1], [0.75, 1, 0.9, 0.85], [0.9, 0.85, 0.9, 0.62], [0.9, 0.62, 0.75, 0.5], [0, 0.5, 0.75, 0.5], [0.75, 0.5, 1, 0.35], [1, 0.35, 1, 0.15], [1, 0.15, 0.82, 0], [0, 0, 0.82, 0]],
+  C: [[1, 1, 0.2, 1], [0.2, 1, 0, 0.8], [0, 0.8, 0, 0.2], [0, 0.2, 0.2, 0], [0.2, 0, 1, 0]], D: [[0, 0, 0, 1], [0, 1, 0.7, 1], [0.7, 1, 1, 0.7], [1, 0.7, 1, 0.3], [1, 0.3, 0.7, 0], [0.7, 0, 0, 0]],
+  E: [[0, 0, 0, 1], [0, 1, 1, 1], [0, 0.5, 0.75, 0.5], [0, 0, 1, 0]], F: [[0, 0, 0, 1], [0, 1, 1, 1], [0, 0.5, 0.75, 0.5]],
+  G: [[1, 0.85, 0.85, 1], [0.85, 1, 0.15, 1], [0.15, 1, 0, 0.8], [0, 0.8, 0, 0.2], [0, 0.2, 0.2, 0], [0.2, 0, 1, 0], [1, 0, 1, 0.45], [1, 0.45, 0.55, 0.45]],
+  H: [[0, 0, 0, 1], [1, 0, 1, 1], [0, 0.5, 1, 0.5]], I: [[0.5, 0, 0.5, 1], [0.2, 1, 0.8, 1], [0.2, 0, 0.8, 0]], J: [[1, 1, 1, 0.2], [1, 0.2, 0.8, 0], [0.8, 0, 0.2, 0], [0.2, 0, 0, 0.25]],
+  K: [[0, 0, 0, 1], [0, 0.42, 1, 1], [0.32, 0.6, 1, 0]], L: [[0, 1, 0, 0], [0, 0, 1, 0]], M: [[0, 0, 0, 1], [0, 1, 0.5, 0.4], [0.5, 0.4, 1, 1], [1, 1, 1, 0]],
+  N: [[0, 0, 0, 1], [0, 1, 1, 0], [1, 0, 1, 1]], O: [[0.2, 0, 0.8, 0], [0.8, 0, 1, 0.2], [1, 0.2, 1, 0.8], [1, 0.8, 0.8, 1], [0.8, 1, 0.2, 1], [0.2, 1, 0, 0.8], [0, 0.8, 0, 0.2], [0, 0.2, 0.2, 0]],
+  P: [[0, 0, 0, 1], [0, 1, 0.85, 1], [0.85, 1, 1, 0.85], [1, 0.85, 1, 0.6], [1, 0.6, 0.85, 0.45], [0.85, 0.45, 0, 0.45]],
+  Q: [[0.2, 0, 0.8, 0], [0.8, 0, 1, 0.2], [1, 0.2, 1, 0.8], [1, 0.8, 0.8, 1], [0.8, 1, 0.2, 1], [0.2, 1, 0, 0.8], [0, 0.8, 0, 0.2], [0, 0.2, 0.2, 0], [0.6, 0.3, 1.05, -0.08]],
+  R: [[0, 0, 0, 1], [0, 1, 0.85, 1], [0.85, 1, 1, 0.85], [1, 0.85, 1, 0.65], [1, 0.65, 0.85, 0.5], [0.85, 0.5, 0, 0.5], [0.4, 0.5, 1, 0]],
+  S: [[1, 0.85, 0.85, 1], [0.85, 1, 0.15, 1], [0.15, 1, 0, 0.85], [0, 0.85, 0, 0.65], [0, 0.65, 0.15, 0.5], [0.15, 0.5, 0.85, 0.5], [0.85, 0.5, 1, 0.35], [1, 0.35, 1, 0.15], [1, 0.15, 0.85, 0], [0.85, 0, 0.15, 0], [0.15, 0, 0, 0.15]],
+  T: [[0, 1, 1, 1], [0.5, 1, 0.5, 0]], U: [[0, 1, 0, 0.2], [0, 0.2, 0.2, 0], [0.2, 0, 0.8, 0], [0.8, 0, 1, 0.2], [1, 0.2, 1, 1]], V: [[0, 1, 0.5, 0], [0.5, 0, 1, 1]],
+  W: [[0, 1, 0.22, 0], [0.22, 0, 0.5, 0.6], [0.5, 0.6, 0.78, 0], [0.78, 0, 1, 1]], X: [[0, 0, 1, 1], [0, 1, 1, 0]], Y: [[0, 1, 0.5, 0.5], [1, 1, 0.5, 0.5], [0.5, 0.5, 0.5, 0]], Z: [[0, 1, 1, 1], [1, 1, 0, 0], [0, 0, 1, 0]],
+  "'": [[0.5, 1, 0.45, 0.75]], '.': [[0.45, 0, 0.55, 0]], '&': [[1, 0, 0.2, 0.75], [0.2, 0.75, 0.35, 1], [0.35, 1, 0.6, 0.8], [0.6, 0.8, 0, 0.25], [0, 0.25, 0.2, 0], [0.2, 0, 0.6, 0], [0.6, 0, 1, 0.4]],
+  '1': [[0.3, 0.8, 0.55, 1], [0.55, 1, 0.55, 0], [0.25, 0, 0.85, 0]], '0': [[0, 0, 1, 0], [1, 0, 1, 1], [1, 1, 0, 1], [0, 1, 0, 0]],
+};
+
 export function makeFacadeKit(kit) {
   const { THREE } = kit;
   const V3 = THREE.Vector3;
@@ -27,6 +48,8 @@ export function makeFacadeKit(kit) {
     return F;
   };
   F.W = (x, z) => [S.ox + x * S.c + z * S.s, S.oz - x * S.s + z * S.c];
+  // the light over a door drawn on wall frame fr at u (kit.entrance)
+  F.entrance = (fr, u) => { const p = fr.P(u, 0, 0), n = fr.n; kit.entrance(...F.W(p[0], p[2]), n[0] * S.c + n[2] * S.s, n[2] * S.c - n[0] * S.s); };
   F.L = (x, z) => { const dx = x - S.ox, dz = z - S.oz; return [dx * S.c - dz * S.s, dx * S.s + dz * S.c]; };
   F.ringL = (r) => r.map(([x, z]) => F.L(x, z));
   // OSM outline in the local frame (walls want it clockwise in screen terms; see ringWalls)
@@ -86,6 +109,12 @@ export function makeFacadeKit(kit) {
   F.edge = (a, b) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L; const fr = F.frame(a[0], a[1], -dz, dx); fr.L = L; return fr; };
   F.area = (r) => { let A = 0; for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; A += a[0] * b[1] - b[0] * a[1]; } return A / 2; };
   F.wind = (r) => (F.area(r) > 0 ? r.slice().reverse() : r.slice());
+  // where a wall set back s behind edge i of a ring (as F.wind returns it) starts and ends: how far short of the edge's
+  // two ends (s at an outer corner, where it meets the next side's; -s at an inner one, where it runs on; 0 in line)
+  F.setback = (r, i, s) => {
+    const n = r.length, at = (k) => { const a = r[(k + n - 1) % n], b = r[k % n], c = r[(k + 1) % n], x = b[0] - a[0], z = b[1] - a[1], X = c[0] - b[0], Z = c[1] - b[1], t = (x * Z - z * X) / (Math.hypot(x, z) * Math.hypot(X, Z)); return Math.abs(t) < 0.3 ? 0 : t < 0 ? s : -s; };
+    return [at(i), at(i + 1)];
+  };
   // call fn(fr, i, a, b) for every edge of a ring, with frames facing out
   // (ringWallsSteps: the same as a generator, pausing after each wall, for a build that yields; ringWalls runs it straight through)
   F.ringWalls = (ring, fn) => { const it = F.ringWallsSteps(ring, fn); let r = it.next(); while (!r.done) r = it.next(); return r.value; };
@@ -95,11 +124,64 @@ export function makeFacadeKit(kit) {
     const g = new THREE.BoxGeometry(u1 - u0, y1 - y0, d1 - d0); g.translate((u0 + u1) / 2, (y0 + y1) / 2, -(d0 + d1) / 2); g.applyMatrix4(fr.m); return geo(p, g);
   };
   F.fq = (p, fr, u0, u1, y0, y1, dep = 0) => quad(p, fr.P(u0, y0, dep), fr.P(u1, y0, dep), fr.P(u1, y1, dep), fr.P(u0, y1, dep), fr.n);
+  // the same face seen from behind (the roof side of a parapet, the inside of a screen)
+  F.bq = (p, fr, u0, u1, y0, y1, dep = 0) => quad(p, fr.P(u0, y0, dep), fr.P(u1, y0, dep), fr.P(u1, y1, dep), fr.P(u0, y1, dep), [-fr.n[0], 0, -fr.n[2]]);
   // side quad at u between depths, facing -u (s = -1) or +u (s = 1)
   F.sq = (p, fr, u, y0, y1, d0, d1, s) => quad(p, fr.P(u, y0, d0), fr.P(u, y0, d1), fr.P(u, y1, d1), fr.P(u, y1, d0), [fr.d[0] * s, 0, fr.d[2] * s]);
   F.hq = (p, fr, u0, u1, y, d0, d1, dir) => quad(p, fr.P(u0, y, d0), fr.P(u1, y, d0), fr.P(u1, y, d1), fr.P(u0, y, d1), [0, dir, 0]);
+  // thin parts that can be seen from both sides, each as a face and its back t metres behind it (never one two-sided face:
+  // the two sides are lit differently): a sheet (any quad: a canopy, an overhanging roof slope), a panel in the plane of
+  // the wall (a railing, a sign), a cheek across it at u (the end of a balcony), and a flight of stairs or a ramp from
+  // (ua, ya) up to (ub, yb) over the depths d0..d1, t thick
+  F.sheet = (p, a, b, c, d, hint, t = 0.03) => {
+    const n = crs(sub(b, a), sub(c, a)), k = t / (Math.hypot(...n) || 1) * (dot(n, hint) < 0 ? 1 : -1), off = (q) => [q[0] + n[0] * k, q[1] + n[1] * k, q[2] + n[2] * k];
+    quad(p, a, b, c, d, hint); quad(p, off(a), off(b), off(c), off(d), [-hint[0], -hint[1], -hint[2]]);
+  };
+  F.panel = (p, fr, u0, u1, y0, y1, dep = 0, t = 0.03) => { F.fq(p, fr, u0, u1, y0, y1, dep); F.bq(p, fr, u0, u1, y0, y1, dep + t); };
+  F.cheek = (p, fr, u, y0, y1, d0, d1, s, t = 0.03) => { F.sq(p, fr, u, y0, y1, d0, d1, s); F.sq(p, fr, u - s * t, y0, y1, d0, d1, -s); };
+  F.flight = (p, fr, ua, ya, ub, yb, d0, d1, t = 0.16) => {
+    for (const [e, s] of [[0, 1], [t, -1]]) quad(p, fr.P(ua, ya - e, d0), fr.P(ub, yb - e, d0), fr.P(ub, yb - e, d1), fr.P(ua, ya - e, d1), [0, s, 0]);
+    for (const [d, s] of [[d0, 1], [d1, -1]]) quad(p, fr.P(ua, ya, d), fr.P(ub, yb, d), fr.P(ub, yb - t, d), fr.P(ua, ya - t, d), [fr.n[0] * s, 0, fr.n[2] * s]);
+  };
+  // a cloth awning over u0..u1: from height y on the wall it falls by drop to out metres in front of it, with a valance
+  // val deep along the front and closed ends. People stand under it: every face has its back 2 cm behind it.
+  // (p2: a second colour for every other stripe, sw wide)
+  F.awning = (p, fr, u0, u1, y, drop, out, val = 0.3, p2 = null, sw = 0.55) => {
+    const n = fr.n, d = fr.d, yf = y - drop;
+    for (const [s, e] of [[1, 0], [-1, 0.02]]) {
+      const a = u0 + e, b = u1 - e, o = -out + e;
+      const k = p2 && !e ? Math.max(1, Math.round((b - a) / sw)) : 1;
+      for (let i = 0; i < k; i++) {
+        const q = i % 2 ? p2 : p, ua = a + (b - a) * i / k, ub = a + (b - a) * (i + 1) / k;
+        quad(q, fr.P(ua, y - e, 0), fr.P(ub, y - e, 0), fr.P(ub, yf - e, o), fr.P(ua, yf - e, o), [n[0] * s, s, n[2] * s]);
+        quad(q, fr.P(ua, yf - val, o), fr.P(ub, yf - val, o), fr.P(ub, yf - e, o), fr.P(ua, yf - e, o), [n[0] * s, 0, n[2] * s]);
+      }
+      for (const [u, t] of [[a, -s], [b, s]]) tri(p, fr.P(u, y - e, 0), fr.P(u, yf - e, o), fr.P(u, yf - val, o), [d[0] * t, 0, d[2] * t]);
+    }
+  };
   // flat polygon in wall space [[u, y]] at depth dep
   F.fpoly = (p, fr, pts, dep = 0) => { const g = new THREE.ShapeGeometry(new THREE.Shape(pts.map(([u, y]) => new THREE.Vector2(u, y)))); g.translate(0, 0, -dep); g.applyMatrix4(fr.m); return geo(p, g); };
+
+  // a doorway: the shared door set (door-kit.js: frame, leaves, handles) in an opening w x h round u, its glass at depth
+  // dep. o: door-kit's own options, and the paints: frame, leaf (the frame's when left out), pull, glass
+  // (noteDoor alone: for a door drawn some other way)
+  F.noteDoor = (fr, u, y0) => { const p = fr.P(u, 0), [x, z] = F.W(p[0], p[2]), [x1, z1] = F.W(p[0] + fr.n[0], p[2] + fr.n[2]); noteDoorway(x, z, x1 - x, z1 - z, y0); };
+  F.door = (fr, u, dep, o = {}) => {
+    F.noteDoor(fr, u, o.y0);
+    const fp = o.frameP || P('stone', '#2c3033'), Q = { frame: fp, leaf: o.leafP || fp, pull: o.pullP || P('stone', '#c6cacc') };
+    drawDoor(o, u, dep, (role, ...r) => { if (r[4] === r[5]) F.fq(Q[role] || o.glassP || GL, fr, ...r.slice(0, 5)); else F.fbox(Q[role], fr, ...r); });
+  };
+
+  // glass doors drawn flush on a wall that has no opening there: a casing, and the door set as flat panes in the windows'
+  // layers (layers.js FACE). u: the middle, from y0, h tall, w wide; o.frame, o.leaf: paints
+  F.flushDoor = (fr, u, y0, w, h, o = {}) => {
+    const fp = o.frame || P('stone', '#2c3033');
+    F.fq(fp, fr, u - w / 2 - 0.1, u + w / 2 + 0.1, y0, y0 + h + 0.1, FACE.frame);
+    F.door(fr, u, FACE.glass, { w, h, y0, leaf: 2.2, pull: 'bar', flat: 0.4, ...o, frameP: fp, leafP: o.leaf || fp });
+  };
+
+  // the parts of 0..L that a band y0..y1 runs along when a door { u, w, y0, y1 } on that wall is left free (o: how far it runs past the ends)
+  F.beside = (L, door, y0, y1, o = 0) => (door && y1 > door.y0 + 0.01 && y0 < door.y1 ? [[-o, door.u - door.w / 2 - 0.1], [door.u + door.w / 2 + 0.1, L + o]] : [[-o, L + o]]);
 
   // ---------------------------------------------------------------- walls with openings
   // hole: { u, w, y0, y1, arch?: true (semicircular head above y1), seg?: rise (segmental head), circle?: {r} at (u, y) }
@@ -208,17 +290,64 @@ export function makeFacadeKit(kit) {
     quad(p, M(s1, tA[1] + ov, yE), M(s0, tA[1] + ov, yE), M(r0, tc, yR), M(r1, tc, yR), nrm(0, 1, 1));
     if (type === 'gable') {
       for (const [s, sd] of [[sA[0], -1], [sA[1], 1]]) tri(o.gableP || p, M(s, tA[0], y), M(s, tA[1], y), M(s, tc, yR), nrm(sd, 0, 0));
-      // verge boards: thin end faces of the roof slab
-      for (const [s, sd] of [[s0, -1], [s1, 1]]) { quad(p, M(s, tA[0] - ov, yE - 0.18), M(s, tc, yR - 0.18), M(s, tc, yR), M(s, tA[0] - ov, yE), nrm(sd, 0, 0)); quad(p, M(s, tc, yR - 0.18), M(s, tA[1] + ov, yE - 0.18), M(s, tA[1] + ov, yE), M(s, tc, yR), nrm(sd, 0, 0)); }
+      // the overhang past the gable: a verge board 18 cm deep, cut level with the eave, and the slab's underside behind it
+      const bt = Math.min(0.18, rise * 0.5), tb = half - bt / pitch;      // (tb: how far out the slanted underside reaches)
+      for (const [s, si, sd] of [[s0, sA[0], -1], [s1, sA[1], 1]]) for (const k of [-1, 1]) {
+        quad(p, M(s, tc + k * half, yE), M(s, tc + k * tb, yE), M(s, tc, yR - bt), M(s, tc, yR), nrm(sd, 0, 0));
+        if (soffit !== false && ov > 0) quad(soffit || fascia || p, M(s, tc + k * tb, yE), M(si, tc + k * tb, yE), M(si, tc, yR - bt), M(s, tc, yR - bt), nrm(0, k, -1));
+      }
     } else {
       tri(p, M(s0, tA[1] + ov, yE), M(s0, tA[0] - ov, yE), M(r0, tc, yR), nrm(-1, 0, 1));
       tri(p, M(s1, tA[0] - ov, yE), M(s1, tA[1] + ov, yE), M(r1, tc, yR), nrm(1, 0, 1));
     }
     // soffit and fascia
     const ring = axis === 'x' ? F.rr(x0 - ov, x1 + ov, z0 - ov, z1 + ov) : F.rr(x0 - ov, x1 + ov, z0 - ov, z1 + ov);
-    if (soffit !== false) F.flatPoly(soffit || fascia || p, ring, yE, -1, [F.rr(x0, x1, z0, z1)]);
+    const sofP = soffit || fascia || p, vb = 0.18;   // (vb: how deep the verge boards are)
+    if (type === 'gable') {   // boxed eaves as deep as the verge boards, and a sloping soffit along the verges at their foot
+      if (!fascia) for (const [a, b, e, td] of [[tA[0] - ov, tA[0], tA[0] - ov, -1], [tA[1], tA[1] + ov, tA[1] + ov, 1]]) {
+        quad(sofP, M(s0, a, yE - vb), M(s1, a, yE - vb), M(s1, b, yE - vb), M(s0, b, yE - vb), [0, -1, 0]);
+        quad(p, M(s0, e, yE - vb), M(s1, e, yE - vb), M(s1, e, yE), M(s0, e, yE), nrm(0, td, 0));
+      }
+      for (const [a, b] of [[s0, sA[0]], [sA[1], s1]]) for (const t of [tA[0] - ov, tA[1] + ov]) quad(sofP, M(a, t, yE - vb), M(b, t, yE - vb), M(b, tc, yR - vb), M(a, tc, yR - vb), [0, -1, 0]);
+    } else if (soffit !== false) F.flatPoly(sofP, ring, yE, -1, [F.rr(x0, x1, z0, z1)]);
     if (fascia) F.ext(fascia, ring, yE - fh, yE);
     return { yE, yR, rise, half, axis, tc, y, pitch, ov };
+  };
+  // hipped roof on any (wound) outline: eaves on an outward offset 'ov' at the wall top y, slopes rising 'pitch' per
+  // metre to a flat deck inset 'inset' metres. Soffit under the overhang, fascia round it.
+  F.slopeRoof = (ring, y, { ov = 0.45, inset = 4, pitch = 0.6, p, soffit = null, deck = null, fascia = null } = {}) => {
+    const r = F.wind(ring), n = r.length, out = kit.offset(r, ov), yE = y - ov * pitch;
+    const inn = kit.offset(r, -inset), away = (q) => { let m = 1e9; for (let i = 0; i < n; i++) { const a = r[i], b = r[(i + 1) % n], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dz)); } return m; };
+    let d = inset, yT = y + d * pitch;
+    if (inn.every(q => kit.inside(r, q[0], q[1]) && away(q) > inset - 0.05)) {
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n, a = r[i], b = r[j], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-3) continue;
+        quad(p, [out[i][0], yE, out[i][1]], [out[j][0], yE, out[j][1]], [inn[j][0], yT, inn[j][1]], [inn[i][0], yT, inn[i][1]], [-(b[1] - a[1]) / L, 1, (b[0] - a[0]) / L]);
+      }
+      F.flatPoly(deck || p, inn, yT);
+    } else {
+      // wings joined by a neck, notches narrower than the slopes: the inset sides cross over and the roof would turn
+      // inside out. The decks are what is really that far from every wall, the slopes the band between them and the eaves.
+      let decks = kit.inset(r, d); while (!decks.length && d > 0.6) decks = kit.inset(r, d *= 0.8);
+      yT = y + d * pitch;
+      const g = new THREE.ShapeGeometry(Object.assign(new THREE.Shape(out.map(([x, z]) => new THREE.Vector2(x, -z))), { holes: decks.map(h => new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, -z)))) }));
+      const v = g.attributes.position; for (let i = 0; i < v.count; i++) v.setXYZ(i, v.getX(i), i < n ? yE : yT, -v.getY(i));
+      const flat = g.toNonIndexed(); flat.computeVertexNormals(); geo(p, flat);
+      for (const q of decks) F.flatPoly(deck || p, q, yT);
+    }
+    if (soffit && ov > 0.05) F.flatPoly(soffit, out, yE, -1, [kit.offset(r, -0.02)]);
+    if (fascia && ov > 0.05) F.ext(fascia, out, yE - 0.22, yE, [kit.offset(r, ov - 0.06)]);
+    return { yE, yT, pitch, y, inset: d };
+  };
+  // the largest safe hip inset for a ring: under half its narrowest width (probed along each edge's inward normal)
+  F.safeInset = (ring, cap = 6) => {
+    const r = F.wind(ring); let m = cap;
+    for (let i = 0; i < r.length; i++) {
+      const a = r[i], b = r[(i + 1) % r.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 2.5) continue;
+      const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L;   // inward
+      for (let d = 0.5; d < cap * 2; d += 0.5) if (!kit.inside(r, mx + nx * d, mz + nz * d)) { m = Math.min(m, d * 0.45); break; }
+    }
+    return Math.max(0.6, m);
   };
   // height of a roof built by F.roof at horizontal inward distance s from the eave wall line (for dormers/chimneys)
   F.roofY = (r, s) => r.y + s * r.pitch;
@@ -262,29 +391,13 @@ export function makeFacadeKit(kit) {
     const r = F.wind(ring);
     F.flatPoly(roofP, kit.offset(r, -t * 0.5), y);
     if (wallP && yTop - 0.1 > y) F.ext(wallP, kit.offset(r, -0.001), y, yTop - 0.1, [kit.offset(r, -t)]);
+    else if (yTop - 0.1 > y + 0.02) F.ringWalls(kit.offset(r, -t), (fr) => F.bq(copeP, fr, 0, fr.L, y, yTop - 0.1));   // the parapet's back, seen from the roof
     F.ext(copeP, kit.offset(r, out), yTop - 0.1, yTop, [kit.offset(r, -t - 0.02)]);
   };
   // rooftop box (mechanical unit / penthouse) in local coords
   F.rtu = (p, x, z, w, d, y, h, ry = 0) => { F.boxr(p, x, z, w, d, y, y + h, ry); };
 
-  // ---------------------------------------------------------------- lettering (stroke font, unit cell 1 x 1)
-  const FONT = {
-    A: [[0, 0, 0.5, 1], [0.5, 1, 1, 0], [0.22, 0.4, 0.78, 0.4]], B: [[0, 0, 0, 1], [0, 1, 0.75, 1], [0.75, 1, 0.9, 0.85], [0.9, 0.85, 0.9, 0.62], [0.9, 0.62, 0.75, 0.5], [0, 0.5, 0.75, 0.5], [0.75, 0.5, 1, 0.35], [1, 0.35, 1, 0.15], [1, 0.15, 0.82, 0], [0, 0, 0.82, 0]],
-    C: [[1, 1, 0.2, 1], [0.2, 1, 0, 0.8], [0, 0.8, 0, 0.2], [0, 0.2, 0.2, 0], [0.2, 0, 1, 0]], D: [[0, 0, 0, 1], [0, 1, 0.7, 1], [0.7, 1, 1, 0.7], [1, 0.7, 1, 0.3], [1, 0.3, 0.7, 0], [0.7, 0, 0, 0]],
-    E: [[0, 0, 0, 1], [0, 1, 1, 1], [0, 0.5, 0.75, 0.5], [0, 0, 1, 0]], F: [[0, 0, 0, 1], [0, 1, 1, 1], [0, 0.5, 0.75, 0.5]],
-    G: [[1, 0.85, 0.85, 1], [0.85, 1, 0.15, 1], [0.15, 1, 0, 0.8], [0, 0.8, 0, 0.2], [0, 0.2, 0.2, 0], [0.2, 0, 1, 0], [1, 0, 1, 0.45], [1, 0.45, 0.55, 0.45]],
-    H: [[0, 0, 0, 1], [1, 0, 1, 1], [0, 0.5, 1, 0.5]], I: [[0.5, 0, 0.5, 1], [0.2, 1, 0.8, 1], [0.2, 0, 0.8, 0]], J: [[1, 1, 1, 0.2], [1, 0.2, 0.8, 0], [0.8, 0, 0.2, 0], [0.2, 0, 0, 0.25]],
-    K: [[0, 0, 0, 1], [0, 0.42, 1, 1], [0.32, 0.6, 1, 0]], L: [[0, 1, 0, 0], [0, 0, 1, 0]], M: [[0, 0, 0, 1], [0, 1, 0.5, 0.4], [0.5, 0.4, 1, 1], [1, 1, 1, 0]],
-    N: [[0, 0, 0, 1], [0, 1, 1, 0], [1, 0, 1, 1]], O: [[0.2, 0, 0.8, 0], [0.8, 0, 1, 0.2], [1, 0.2, 1, 0.8], [1, 0.8, 0.8, 1], [0.8, 1, 0.2, 1], [0.2, 1, 0, 0.8], [0, 0.8, 0, 0.2], [0, 0.2, 0.2, 0]],
-    P: [[0, 0, 0, 1], [0, 1, 0.85, 1], [0.85, 1, 1, 0.85], [1, 0.85, 1, 0.6], [1, 0.6, 0.85, 0.45], [0.85, 0.45, 0, 0.45]],
-    Q: [[0.2, 0, 0.8, 0], [0.8, 0, 1, 0.2], [1, 0.2, 1, 0.8], [1, 0.8, 0.8, 1], [0.8, 1, 0.2, 1], [0.2, 1, 0, 0.8], [0, 0.8, 0, 0.2], [0, 0.2, 0.2, 0], [0.6, 0.3, 1.05, -0.08]],
-    R: [[0, 0, 0, 1], [0, 1, 0.85, 1], [0.85, 1, 1, 0.85], [1, 0.85, 1, 0.65], [1, 0.65, 0.85, 0.5], [0.85, 0.5, 0, 0.5], [0.4, 0.5, 1, 0]],
-    S: [[1, 0.85, 0.85, 1], [0.85, 1, 0.15, 1], [0.15, 1, 0, 0.85], [0, 0.85, 0, 0.65], [0, 0.65, 0.15, 0.5], [0.15, 0.5, 0.85, 0.5], [0.85, 0.5, 1, 0.35], [1, 0.35, 1, 0.15], [1, 0.15, 0.85, 0], [0.85, 0, 0.15, 0], [0.15, 0, 0, 0.15]],
-    T: [[0, 1, 1, 1], [0.5, 1, 0.5, 0]], U: [[0, 1, 0, 0.2], [0, 0.2, 0.2, 0], [0.2, 0, 0.8, 0], [0.8, 0, 1, 0.2], [1, 0.2, 1, 1]], V: [[0, 1, 0.5, 0], [0.5, 0, 1, 1]],
-    W: [[0, 1, 0.22, 0], [0.22, 0, 0.5, 0.6], [0.5, 0.6, 0.78, 0], [0.78, 0, 1, 1]], X: [[0, 0, 1, 1], [0, 1, 1, 0]], Y: [[0, 1, 0.5, 0.5], [1, 1, 0.5, 0.5], [0.5, 0.5, 0.5, 0]], Z: [[0, 1, 1, 1], [1, 1, 0, 0], [0, 0, 1, 0]],
-    "'": [[0.5, 1, 0.45, 0.75]], '.': [[0.45, 0, 0.55, 0]], '&': [[1, 0, 0.2, 0.75], [0.2, 0.75, 0.35, 1], [0.35, 1, 0.6, 0.8], [0.6, 0.8, 0, 0.25], [0, 0.25, 0.2, 0], [0.2, 0, 0.6, 0], [0.6, 0, 1, 0.4]],
-    '1': [[0.3, 0.8, 0.55, 1], [0.55, 1, 0.55, 0], [0.25, 0, 0.85, 0]], '0': [[0, 0, 1, 0], [1, 0, 1, 1], [1, 1, 0, 1], [0, 1, 0, 0]],
-  };
+  // ---------------------------------------------------------------- lettering (the stroke font above)
   // text centred on uc, baseline yb, cap height hgt, letter pitch, at depth dep (negative = proud)
   F.letters = (p, fr, text, uc, yb, hgt, pitch, dep = -0.02, stroke = 0.14) => {
     const lw = Math.min(pitch * 0.78, hgt * 0.72), t = hgt * stroke;

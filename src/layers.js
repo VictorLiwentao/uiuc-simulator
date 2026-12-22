@@ -18,7 +18,7 @@ export const fightsFrom = (gap, near = 0.25) => Math.sqrt(gap * near / 1.75e-7);
 // Heights in metres over the terrain. Road and path ribbons (ground.js) are one mesh that handles its own overlaps;
 // surface.js reads ROAD_LIFT so shoes and wheels ride on top. They take every 5 mm from 3 to 7 cm.
 export const RIBBON = {
-  water: 0.026, road: 0.03, service: 0.035, lot: 0.04, rail: 0.04, apron: 0.045, pedestrian: 0.05, track: 0.05,
+  water: 0.026, road: 0.03, service: 0.035, lot: 0.04, rail: 0.04, apron: 0.0535, pedestrian: 0.05, track: 0.05,
   cycleway: 0.055, footway: 0.06, steps: 0.06, landing: 0.065, crossing: 0.07,
 };
 // by OSM class: 0 major, 1 residential, 2 service, 3 pedestrian, 4 footway, 5 cycleway, 6 steps, 7 gravel track, 8 crossing
@@ -28,15 +28,23 @@ export const ROAD_LIFT = [RIBBON.road, RIBBON.road, RIBBON.service, RIBBON.pedes
 // job puts it, not between two ribbons:
 //   under   ribbons run across it: lawn edging, beds, dirt, gravel, paving that paths and drives cross
 //   over    it covers every ribbon: a plaza, forecourt or terrace laid across paths and crossings
+//   mark    a game's ring on the ground (pickups, race pads, search rings): over all of it, wherever it happens to lie
+//           (brick laid across a paved apron is two steps over `over`)
 //   on(y)   something laid on a surface at height y (paint, inlay, soil, a grate): one step above it, on(y, 2) two
+// (Once a landmark is built, landmarks/lay.js fits all of these to the relief, as the ribbons are: no need to cut them
+// up. It also moves what lies within 6 mm of the walks' own height one step up.)
 // A surface that overlaps no ribbon at all can take `under`. If one has to sit between two ribbons (the old downtown
 // sidewalks once sat at 0.038, 2-3 mm from the drives and parking rows), it must not run along the ribbon closest to it.
 export const GROUND = {
   under: 0.02,
   over: 0.085,
+  mark: 0.122,
   step: 0.012,
   on: (y, n = 1) => y + n * 0.012,
 };
+// Contact shade (contact.js) lies on whatever is drawn there (footing.js): this much over it, and amid the blades where a
+// lawn has them, which hide what lies lower. It writes no depth and leans towards the camera further than the ribbons do.
+export const SHADE = { over: 0.006, blades: 0.045 };
 
 // ---------------------------------------------------------------------------------------------------- facades
 // Depths in metres in front of a wall face (negative = out from the wall), for the layers laid flat on it, in the order

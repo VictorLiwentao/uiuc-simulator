@@ -1,6 +1,7 @@
 // Side quests from students around campus, Zelda style: walk up to someone with a bouncing "!", press E, talk,
 // take the job, do it, come back for a "?" (or finish on the spot), collect acorns. One quest at a time.
 import * as THREE from 'three';
+import { GROUND } from '../layers.js';
 import { NPC, look } from './npc.js';
 import { ACORN, fmtDist } from './ui.js';
 import { isTouch } from '../config.js';
@@ -488,7 +489,7 @@ export class Quests {
   disposeMesh(m) { if (!m) return; this.g.scene.remove(m); m.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
   searchRing(x, z, r) {
     const m = new THREE.Mesh(new THREE.RingGeometry(r - 0.5, r, 72).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffb347', transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false }));
-    m.position.set(x, 0.07, z); m.renderOrder = 2; this.g.scene.add(m); return m;
+    m.position.set(x, GROUND.mark, z); m.renderOrder = 2; this.g.scene.add(m); return m;
   }
   roofY(x, z) { const P = this.g.player; const [f] = P.floorAt(x, z, 200); return f || 16; }
   // a landmark was just built: items on a roof (o.roof: how far above it) sit on the roof as it's drawn now

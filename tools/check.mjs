@@ -1,7 +1,8 @@
 // Headless boot check: serve dist/, open the game, start playing, fail on any console error or GL error. Then build
 // every landmark still to come (they stream in after the title) and check that src/landmarks/areas.js is right about
 // each: where it draws, its meta, the trees it looks at (the game goes by that table until it has the code). Meanwhile every object's matrices are
-// audited against what stock three.js would compute (src/matrices.js skips the work for what did not move).
+// audited against what stock three.js would compute (src/matrices.js skips the work for what did not move). Last, the
+// walking crowd is tried out at every place you can arrive at (crowd-lib.mjs): nobody inside anybody, no pile-ups.
 // Usage: node tools/check.mjs [dir=dist]
 import puppeteer from 'puppeteer-core';
 import { spawn } from 'node:child_process';
@@ -9,7 +10,9 @@ import net from 'node:net';
 import fs from 'node:fs';
 import { measureAreas, compareAreas } from './areas-lib.mjs';
 import { ALONE } from './page-prelude.mjs';
+import { VISITS, visitPlaces, judge } from './crowd-lib.mjs';
 import * as TABLES from '../src/landmarks/areas.js';
+import { VIEWS } from '../src/landmarks/views.js';
 const dir = process.argv[2] || 'dist';
 // any free port, so checks in two worktrees can run at the same time
 const port = await new Promise((res) => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => res(p)); }); });
@@ -92,6 +95,10 @@ try {
   const left = await page.evaluate(async () => { const L = window.game.landmarks, n = L.left(); await L.buildAll(); return n; });
   if (!left) errors.push('every landmark was built before the title (nothing streamed in after it)');
   for (const pr of compareAreas(await page.evaluate(measureAreas), TABLES)) errors.push(pr);
+  // what the title's camera shows (views.js) was measured with these stops and these landmarks
+  const stops = await page.evaluate(() => window.game.landmarks.flyover.map(f => [f.name, ...[f.x, f.z, f.r, f.h, f.y ?? 8, f.a0 ?? 0].map(v => +(+v).toFixed(3))].join())), known = new Set(VIEWS.stops.map(v => [v.name, ...v.at].join())), built = await page.evaluate(() => window.game.landmarks.list.map(l => l.meta.name));
+  const old = [...stops.filter(f => !known.has(f)).map(f => `title stop ${f}`), ...built.filter(n => !VIEWS.modules.includes(n))];
+  if (old.length) errors.push(`src/landmarks/views.js is out of date (npm run views): ${old.join(' | ')}`);
   await new Promise(r => setTimeout(r, 1000));   // (a few frames of play with everything built)
   const audit = await page.evaluate(() => window.sim.matrixAudit());
   if (!audit || !audit.updates) errors.push('the matrix audit did not run');
@@ -99,6 +106,11 @@ try {
   await page.evaluate(() => window.sim.matrixAudit(false));
   const sl = await page.evaluate(() => window.game.buildings.standIns.size);
   if (sl) errors.push(`${sl} stand-in(s) still standing after every landmark was built`);
+  // the crowd (every door you can arrive at is known by now)
+  const crowd = judge(await page.evaluate(visitPlaces, VISITS));
+  console.log(crowd.line);
+  for (const b of crowd.bad.slice(0, 8)) errors.push(b);
+  if (crowd.bad.length) errors.push('(npm run crowd prints the worst places)');
 } catch (e) { errors.push(String(e)); }
 await source; await browser.close(); srv.kill();
 if (errors.length) { console.error('BOOT CHECK FAILED'); for (const e of errors) console.error(' -', e); process.exit(1); }

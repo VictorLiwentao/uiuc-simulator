@@ -106,7 +106,7 @@ export function* build(kit) {
   // ---------------------------------------------------------------- textured parts: lettering, lattice, copper and oak
   // (one canvas atlas, one extra mesh): every quad or box pushed here gets its uv from an atlas cell
   const TX = { pos: [], uv: [] }, AW = 1024, AH = 512;
-  const CELL = { name: [0, 0, 1024, 96], ad1: [0, 96, 128, 128], ad2: [128, 96, 128, 128], lattice: [256, 96, 256, 96], key: [512, 96, 256, 32], copper: [776, 100, 24, 24], oak: [808, 100, 24, 24], oakD: [840, 100, 24, 24], medal: [872, 96, 64, 80], fan: [0, 256, 512, 256], carve: [512, 256, 96, 256], egg: [640, 256, 256, 48], console: [640, 320, 64, 160], white: [912, 260, 24, 24], bronzeG: [944, 260, 24, 24] };
+  const CELL = { name: [0, 0, 1024, 96], ad1: [0, 96, 128, 128], ad2: [128, 96, 128, 128], lattice: [256, 96, 256, 96], key: [512, 96, 256, 32], copper: [776, 100, 24, 24], oak: [808, 100, 24, 24], oakD: [840, 100, 24, 24], medal: [872, 96, 64, 80], red: [944, 100, 24, 24], fan: [0, 256, 512, 256], carve: [512, 256, 96, 256], egg: [640, 256, 256, 48], console: [640, 320, 64, 160], white: [912, 260, 24, 24], bronzeG: [944, 260, 24, 24] };
   const cuv = ([x, y, w, h], fu, fv) => [(x + w * fu) / AW, 1 - (y + h * (1 - fv)) / AH];
   // a quad in frame F (u, y, w): u0..u1, y0..y1 at depth w, the whole cell on it
   const tq = (F, u0, u1, y0, y1, w, cell) => {
@@ -164,10 +164,10 @@ export function* build(kit) {
     for (const k of [-1, 1]) s(roundel(0.32, 0.1, u + k * (WW / 2 + 0.17), (W2[1] + W3[0]) / 2, 0.16));
   }
   function groundBay(F, u) {
-    const s = L_(F, S), g = L_(F, G), b = L_(F, B);
+    const s = L_(F, S), g = L_(F, G), b = L_(F, B), r = (geo) => tg(F, geo, CELL.red);
     g(fbox(3.0, 2.65, 0.04, u, 1.85, -SK + 0.05));
-    for (const k of [-1, 1]) b(fbox(0.13, 2.65, 0.08, u + k * 0.5, 1.85, -SK + 0.1));        // red-painted frames
-    b(fbox(3.0, 0.1, 0.08, u, 3.7, -SK + 0.1));
+    for (const k of [-1, 1]) { r(fbox(0.13, 2.65, 0.08, u + k * 0.5, 1.85, -SK + 0.1)); r(fbox(0.09, 2.65, 0.08, u + k * 1.455, 1.85, -SK + 0.1)); }   // red-painted frames
+    for (const [y, h] of [[1.85, 0.09], [3.7, 0.1], [4.41, 0.09]]) r(fbox(3.0, h, 0.078, u, y, -SK + 0.099));
     s(fbox(3.45, 0.15, 0.26, u, 1.7, 0.12));                                                // sill
     b(fbox(3.3, 0.3, 0.07, u, 4.5, 0.035));                                                 // soldier-course head
   }
@@ -253,6 +253,7 @@ export function* build(kit) {
       bz(kit.cyl(0.13, 0.05, 0.2, ul, 3.55, wl, 8));
       wh(new THREE.SphereGeometry(0.2, 10, 7).scale(1, 1.15, 1).translate(ul, 3.96, wl));
       bz(kit.cyl(0.02, 0.06, 0.14, ul, 4.18, wl, 6));
+      { const p = F.P(ul, wl); kit.lamp(p[0], 3.96, p[1], 0.4, 34); for (let j = 0; j < 4; j++) { const a = Math.PI / 4 + j * Math.PI / 2, q = F.P(ul + Math.cos(a) * 0.42, wl + Math.sin(a) * 0.42); kit.lamp(q[0], 3.43, q[1], 0.19, 0); } }
     }
     upperBay(F, uc, true);
     const ex = (sh, w0, d) => { const geo = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false, curveSegments: 12 }); geo.translate(0, 0, w0); return geo; };
@@ -293,7 +294,7 @@ export function* build(kit) {
       for (const [u0, u1] of [[uc - 2.2, uc - 1.12], [uc - 1.0, uc + 1.0], [uc + 1.12, uc + 2.2]]) {
         const dbl = u1 - u0 > 1.5, leaves = dbl ? [[u0, (u0 + u1) / 2], [(u0 + u1) / 2, u1]] : [[u0, u1]];
         for (const [a2, b2] of leaves) {
-          g(fbox(b2 - a2 - 0.2, DH - FL - 0.75, 0.03, (a2 + b2) / 2, FL + 0.55, wd - 0.02));
+          g(fbox(b2 - a2 - 0.2, DH - FL - 0.6, 0.03, (a2 + b2) / 2, FL + 0.4, wd - 0.02));   // (down behind the bottom rail)
           tg(F, fbox(0.1, DH - FL, 0.07, a2 + 0.05, FL, wd), CELL.copper); tg(F, fbox(0.1, DH - FL, 0.07, b2 - 0.05, FL, wd), CELL.copper);
           tg(F, fbox(b2 - a2 - 0.2, 0.42, 0.07, (a2 + b2) / 2, FL, wd), CELL.copper);
           tg(F, fbox(b2 - a2 - 0.2, 0.22, 0.07, (a2 + b2) / 2, DH - 0.22, wd), CELL.copper);
@@ -379,6 +380,7 @@ export function* build(kit) {
     for (const k of [-1, 1]) g(fbox(0.36, yH - yT1 - 0.1, 0.03, u + k * 1.105, yT1, wf - 0.01));
     if (!porch) { c(fbox(OW + 0.1, 0.14, 0.12, u, OH - 0.04, wf), CELL.copper); for (const k of [-1, 1]) c(fbox(0.14, OH - TH, 0.12, u + k * (OW / 2), TH, wf), CELL.copper); return; }
     tg(F, new THREE.SphereGeometry(0.16, 9, 6).translate(u, OH - 0.42, D * 0.5), CELL.white);         // the white globe pendant
+    { const p = F.P(u, D * 0.5); kit.lamp(p[0], OH - 0.42, p[1], 0.32, 20); }
     tg(F, kit.cyl(0.05, 0.03, 0.06, u, OH - 0.27, D * 0.5, 6), CELL.bronzeG);
     tg(F, kit.cyl(0.012, 0.012, 0.22, u, OH - 0.22, D * 0.5, 4), CELL.bronzeG);
     // colliders: the jambs (the landing and the step are walked up)
@@ -497,7 +499,7 @@ export function* build(kit) {
     for (const [cell, yr] of [[CELL.ad1, '1809'], [CELL.ad2, '1865']]) { const [x, y, w, h] = cell; cut('AD', x + 30, y + h * 0.33, w - 60, 34); cut(yr, x + 14, y + h * 0.66, w - 28, 36); }
     { const [x, y, w, h] = CELL.lattice; g2.save(); g2.beginPath(); g2.rect(x, y, w, h); g2.clip(); g2.fillStyle = '#15191b'; g2.fillRect(x, y, w, h); g2.strokeStyle = '#c4927c'; g2.lineWidth = 3; for (let k = -h; k < w; k += 16) { g2.beginPath(); g2.moveTo(x + k, y); g2.lineTo(x + k + h, y + h); g2.moveTo(x + k + h, y); g2.lineTo(x + k, y + h); g2.stroke(); } g2.lineWidth = 6; g2.strokeRect(x + 3, y + 3, w - 6, h - 6); g2.restore(); }
     { const [x, y, w, h] = CELL.key; g2.fillStyle = '#ded6c3'; g2.fillRect(x, y, w, h); g2.strokeStyle = '#8f8676'; g2.lineWidth = 3; for (let k = 0; k < w; k += 24) { g2.beginPath(); g2.moveTo(x + k, y + h - 6); g2.lineTo(x + k, y + 6); g2.lineTo(x + k + 16, y + 6); g2.lineTo(x + k + 16, y + h - 12); g2.lineTo(x + k + 8, y + h - 12); g2.lineTo(x + k + 8, y + 13); g2.stroke(); } }
-    for (const [cell, col] of [[CELL.copper, '#c4927c'], [CELL.oak, '#9a6a3c'], [CELL.oakD, '#5e3c24']]) { g2.fillStyle = col; g2.fillRect(...cell); }
+    for (const [cell, col] of [[CELL.copper, '#c4927c'], [CELL.oak, '#9a6a3c'], [CELL.oakD, '#5e3c24'], [CELL.red, '#74382c']]) { g2.fillStyle = col; g2.fillRect(...cell); }
     { const [x, y, w, h] = CELL.medal; g2.fillStyle = '#c4927c'; g2.beginPath(); g2.ellipse(x + w / 2, y + h / 2, w / 2 - 2, h / 2 - 2, 0, 0, Math.PI * 2); g2.fill(); g2.fillStyle = '#9c6a57'; g2.beginPath(); g2.ellipse(x + w / 2, y + h / 2, w / 2 - 10, h / 2 - 12, 0, 0, Math.PI * 2); g2.fill(); g2.fillStyle = '#d8ab96'; g2.beginPath(); g2.ellipse(x + w / 2 - 3, y + h / 2 - 4, w / 4, h / 4, 0, 0, Math.PI * 2); g2.fill(); }
     { // the fanlight: dark panes in a diamond lattice of light leading
       const [x, y, w, h] = CELL.fan; const gr = g2.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#2a3539'); gr.addColorStop(1, '#161d21'); g2.fillStyle = gr; g2.fillRect(x, y, w, h);

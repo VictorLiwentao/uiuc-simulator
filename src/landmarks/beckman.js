@@ -12,6 +12,7 @@
 //    the east (Mathews Ave parking) side. Roofs are pale grey-green standing-seam metal.
 // The building sits ~1 degree off the grid; everything is built in a local frame (x east along the building,
 // z south, origin on the tower axis at the south face) and the group is rotated into place.
+import { drawDoor } from './door-kit.js';
 
 export const meta = {
   name: 'Beckman Institute',
@@ -307,7 +308,10 @@ export function build(kit) {
   const TX = 5.2, TZ0 = -10.4, TTOP = 32.5;
   {
     // front: entrance under the faceted glass bay
-    facade('S', 0, -TX, TX, 0, TTOP, [{ a: 0, w: 4.4, y0: 0, y1: 3.9, v: 3, h: 1, depth: 0.5, sill: false }]);
+    facade('S', 0, -TX, TX, 0, TTOP, [{ a: 0, w: 4.4, y0: 0, y1: 3.9, v: 0, depth: 0.5, sill: false }]);
+    drawDoor({ w: 4.4, h: 3.76, y0: 0.14, leaf: 2.35, pull: 'bar' }, toU('S', 0), 0.49, (role, u0, u1, y0, y1, d0, d1) => {
+      if (role !== 'glass') fbox('metal', PATH.S(0)(0), u0, u1, y0, y1, -d1, -d0, role === 'pull' ? '#c6cacc' : FRAME);
+    });
     for (const s of ['E', 'W']) {
       const c = s === 'E' ? TX : -TX;
       facade(s, c, TZ0, 0, 0, TTOP, [{ a: -1.05, w: 1.5, y0: 4.2, y1: TTOP - 2.0, v: 0, h: 0, depth: 0.18, sill: false }]);
@@ -315,7 +319,7 @@ export function build(kit) {
     facade('N', TZ0, -TX, TX, 22.2, TTOP);
     const r = rect(-TX, TX, TZ0, 0);
     for (let y = 4.0; y < TTOP - 0.5; y += 1.15) ringBand(r, 0.05, y, y + 0.2);
-    ringBand(r, 0.08, 0, 0.6);
+    ringBand([[-TX, TZ0], [TX, TZ0], [TX, 0], [2.3, 0], [2.3, -0.6], [-2.3, -0.6], [-2.3, 0], [-TX, 0]], 0.08, 0, 0.6);   // open at the doors
     ringBand(r, 0.12, TTOP - 0.3, TTOP);
     // corbelled stepped top, each step capped by a stone course
     for (let k = 1; k <= 4; k++) {
@@ -364,7 +368,7 @@ export function build(kit) {
     // seal medallion
     add('metal', new T.CylinderGeometry(0.42, 0.42, 0.1, 14).rotateX(Math.PI / 2).translate(0, 5.25, gz1 + 0.05), BRONZE);
     // covered link back to the tower door
-    add('stone', kit.box(4.2, 0.55, gz0 - 1.4, 0, 4.0, (gz0 + 1.4) / 2));
+    add('stone', kit.box(4.2, 0.35, gz0 - 1.4, 0, 4.2, (gz0 + 1.4) / 2));
     add('stone', kit.box(4.3, 0.2, gz0 - 1.4, 0, 4.0, (gz0 + 1.4) / 2), GRANITE);
     for (const sx of [-1.8, 1.8]) for (const z of [3.2, 6.6]) add('stone', kit.box(0.5, 4.0, 0.5, sx, 0, z));
     // lanterns on granite pedestals and terrace
@@ -373,9 +377,15 @@ export function build(kit) {
       add('stone', kit.box(1.0, 1.3, 1.0, x, 0, z), GRANITE);
       add('stone', kit.box(1.1, 0.12, 1.1, x, 1.3, z));
       add('metal', kit.box(0.42, 0.85, 0.42, x, 1.42, z), FRAME);
-      add('stone', kit.box(0.34, 0.6, 0.44, x, 1.55, z));
+      kit.lamp(x, 1.85, z, 0.4, 16); add('stone', kit.box(0.34, 0.6, 0.44, x, 1.55, z));
       add('metal', kit.cyl(0.05, 0.3, 0.28, x, 2.27, z, 8), FRAME);
       kit.collideCircle(...W(x, z), 0.7, 2.6);
+    }
+    // the way in: under the arch and along the link to the doors, between the piers (the outline has it all solid)
+    kit.reshapeFootprint(meta.osm[0], (r) => r.filter(([x, z]) => !(z > -905 && x > -20 && x < -5)));
+    for (const sx of [-1, 1]) {
+      colBox(Math.min(sx * aw, sx * (gx + 1)), Math.max(sx * aw, sx * (gx + 1)), gz0, gz1 + 0.3, gh);
+      for (const z of [3.2, 6.6]) colBox(sx * 1.8 - 0.25, sx * 1.8 + 0.25, z - 0.25, z + 0.25, 4);
     }
     add('stone', kit.box(15.0, 0.12, 4.0, 0, 0, gz1 + 1.6));
     add('stone', kit.box(10.0, 0.14, 16.5, 0, 0, 9.3));

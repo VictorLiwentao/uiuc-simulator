@@ -32,10 +32,11 @@ export function build(kit) {
   const TR = new Map(), GL = new Map(), RF = new Map();
   const get = (map, hex) => { let b = map.get(hex); if (!b) map.set(hex, b = mk()); return b; };
   const Bk = mk();                                                       // red brick
-  const Ls = get(TR, '#d4cbb3'), Wp = get(TR, '#e4e2da'), Sf = get(TR, '#f4f3ee');   // limestone, white paint, soffit
+  const Ls = get(TR, '#d4cbb3'), Wp = get(TR, '#e4e2da'), Sf = get(TR, '#f4f3ee'), Lj = get(TR, '#a59c86');   // limestone, white paint, soffit, stone joints
   const Lv = get(TR, '#8c9192'), Lvd = get(TR, '#5f6465'), Wd = get(TR, '#5a3d2b'), Wdd = get(TR, '#3f2b1f');   // louvres, doors
-  const Gw = get(GL, '#1d262b'), Gx = get(GL, '#76858d'), Fe = get(GL, '#26292a'), Lg = get(GL, '#8d9a8c');  // glass, lunette glass, iron, lantern glass
+  const Gw = get(GL, '#1d262b'), Gx = get(GL, '#76858d'), Lg = get(GL, '#8d9a8c');  // glass, lunette glass, lantern glass
   const Mt = get(RF, '#b6bbbd'), Sm = get(RF, '#9ea4a7'), Rb = get(RF, '#adb2b4'), Ed = get(RF, '#557687'), Fl = get(RF, '#55524e'), Gt = get(RF, '#868c8f');
+  const Fe = get(RF, '#26292a');                                         // iron (not glass: slanted panes are drawn see-through)
 
   // ---------------------------------------------------------------- low-level helpers
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -188,25 +189,25 @@ export function build(kit) {
     q4(Wd, fr, a, b, doorTop, doorTop + 0.2, dep - 0.03);
     // fanlight: iron frame, radial bars and an inner ring
     const yf = doorTop + 0.2, fr0 = Math.max(0.3, r * 0.35);
-    q4(Fe, fr, a, b, yf, Math.min(h.y1, yf + 0.06), dep - 0.02);
+    for (const y of [yf, h.y1 - 0.03]) q4(Fe, fr, a, b, y, y + 0.06, dep - 0.02);
     for (let i = 1; i < 6; i++) { const th = i / 6 * Math.PI; bar(Fe, fr, [h.u + Math.cos(th) * fr0, h.y1 + Math.sin(th) * fr0], [h.u + Math.cos(th) * r, h.y1 + Math.sin(th) * r], 0.05, dep - 0.02); }
     ringFlat(Fe, fr, h.u, h.y1, fr0 - 0.05, fr0 + 0.02, 0, 6, 0, Math.PI, dep - 0.02);
     if (h.y1 > yf + 0.1) for (const s of [-1, 1]) bar(Fe, fr, [h.u + s * r * 0.5, yf], [h.u + s * r * 0.5, h.y1], 0.05, dep - 0.02);
   }
-  // rusticated limestone arch: alternating long/short blocks up to the springing, impost blocks, stepped voussoirs
+  // rusticated limestone arch: alternating long/short blocks up to the springing, impost blocks, stepped wedge-shaped
+  // voussoirs; the joints between them are sunk stone
   function rustArch(fr, u, y0, ys, r, o = {}) {
     const nC = o.courses || 4, ch = (ys - y0) / nC, pr = o.proud || 0.13;
     for (let i = 0; i < nC; i++) {
       const bw = i % 2 ? 0.8 : 1.2;
       for (const s of [-1, 1]) fbox(Ls, fr, u + s * (r + bw / 2), y0 + i * ch + 0.03, bw, ch - 0.06, pr);
     }
-    for (const s of [-1, 1]) fbox(Ls, fr, u + s * (r + 0.62), ys - 0.26, 1.24, 0.26, pr + 0.05);
-    const nV = o.vous || 9;
+    for (const s of [-1, 1]) { fbox(Lj, fr, u + s * (r + 0.4), y0, 0.8, ys - y0, pr * 0.6); fbox(Ls, fr, u + s * (r + 0.62), ys - 0.26, 1.24, 0.26, pr + 0.05); }
+    const nV = o.vous || 9, half = Math.PI / nV / 2, at = (q, a) => [u + Math.cos(a) * q, ys + Math.sin(a) * q];
+    ringFlat(Lj, fr, u, ys, r, r + 0.85, pr * 0.6, 8, 0, Math.PI);
     for (let i = 0; i < nV; i++) {
-      const th = (i + 0.5) / nV * Math.PI, key = i === (nV - 1) / 2;
-      const L = key ? 1.5 : (i % 2 ? 0.85 : 1.2), c = Math.cos(th), s = Math.sin(th);
-      const tw = (r + L / 2) * Math.PI / nV - 0.07;
-      beam(Ls, fr.P(u + c * r, ys + s * r, -pr / 2 - (key ? 0.04 : 0)), fr.P(u + c * (r + L), ys + s * (r + L), -pr / 2 - (key ? 0.04 : 0)), tw, pr + (key ? 0.08 : 0), fr.n);
+      const th = (2 * i + 1) * half, key = i === (nV - 1) / 2, R = r + (key ? 1.5 : i % 2 ? 0.85 : 1.2), a = half - 0.03 / r, b = half - 0.03 / R;
+      slab(Ls, fr, [at(r, th - a), at(R, th - b), at(R, th + b), at(r, th + a)], 0, pr + (key ? 0.08 : 0));
     }
   }
   // stone-ringed oculus with four key blocks and a glazing cross
@@ -225,14 +226,16 @@ export function build(kit) {
     holes.push({ u, w: 0.78, y0: 0.3, y1: 1.05, arch: true, seg: 6, G: Fe, D: 0.3 });
     for (const s of [-1, 1]) fbox(Ls, fr, u + s * 0.58, -0.2, 0.32, 1.72, 0.14);
     fbox(Ls, fr, u, 1.5, 1.62, 0.16, 0.18);
-    ringFlat(Ls, fr, u, 1.05, 0.39, 0.55, 0.1, 6, 0, Math.PI);
+    const arc = []; for (let i = 6; i >= 0; i--) arc.push([u + Math.cos(i / 6 * Math.PI) * 0.39, 1.05 + Math.sin(i / 6 * Math.PI) * 0.39]);
+    slab(Ls, fr, [[u + 0.43, 1.05], [u + 0.43, 1.52], [u - 0.43, 1.52], [u - 0.43, 1.05], ...arc], 0, 0.1);   // the arch, filled out to the posts and the lintel
+    fbox(Ls, fr, u, 0.18, 0.84, 0.12, 0.1);
     flat(Ls, fr, [[u - 0.86, 1.66], [u + 0.86, 1.66], [u, 2.3]], -0.12);
     for (const s of [-1, 1]) beam(Ls, fr.P(u + s * 0.95, 1.6, -0.12), fr.P(u - s * 0.04, 2.38, -0.12), 0.14, 0.26, fr.n);
   }
   // iron wall lantern on a bracket
   function lantern(fr, u, y) {
     fbox(Fe, fr, u, y + 0.62, 0.07, 0.07, 0.5);
-    fbox(Lg, fr, u, y, 0.32, 0.5, 0.66, -0.34);
+    fbox(Lg, fr, u, y, 0.32, 0.5, 0.66, -0.34); kit.lamp(...fr.P(u, y + 0.25, -0.52), 0.34);
     fbox(Fe, fr, u, y + 0.5, 0.44, 0.14, 0.72, -0.28);
   }
   // stone band along a whole face (extends `ext` past both ends to wrap corners)

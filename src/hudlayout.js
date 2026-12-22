@@ -276,7 +276,7 @@ export class HudLayout {
   // go it is the oldest line that goes: the ones behind it have their own chance
   clock(el, dt) {
     const p = this.of(el), n = el.children.length; if (p) p.ends = true;
-    if (!n) return;
+    if (!n || this.hud.root.classList.contains('hidden')) return;   // (the title is up: they wait for the game)
     if (p && p.let) { el.children[0].remove(); p.let = false; p.wait = 0; return; }
     if (this.waiting(el)) {   // (no room for the oldest, not even over you: it lets the others go ahead, once)
       const t = el.children[0]; if (p.st === WAIT && p.wait > PATIENCE * 2 + 1 && n > 1 && !t._back) { t._back = true; el.appendChild(t); }

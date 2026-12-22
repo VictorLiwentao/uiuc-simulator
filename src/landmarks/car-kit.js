@@ -124,13 +124,14 @@ export function carGeometry(THREE, kind = 'sedan', { light = false } = {}) {
     if (kind === 'suv') pil(B.gh[1][0] + (B.gh[2][0] - B.gh[1][0]) * 0.82, 0.07, null);
     // roof rails
     if (B.rails && !light) { const y = B.gh[1][1] + 0.005, z = H * B.gt * 0.8; const [cc, pa] = paintC(COL.trim); quad(m([B.gh[1][0] - 0.1, y, z]), m([B.gh[2][0] + 0.1, y, z]), m([B.gh[2][0] + 0.1, y + 0.05, z]), m([B.gh[1][0] - 0.1, y + 0.05, z]), cc, pa, 0, [0, 0, sd]); }
-    // mirror: a small wedge at the foot of the A pillar
-    { const x = B.gh[0][0] - 0.18, y = beltAt(x) + 0.03, z0 = H * B.gb, z1 = H + 0.16;
-      const [cc, pa] = paintC(null);
-      quad(m([x, y, z0]), m([x, y, z1]), m([x, y + 0.13, z1]), m([x, y + 0.13, z0 + 0.02]), cc, pa, 0, [1, 0, 0]);
-      quad(m([x - 0.1, y, z0]), m([x - 0.1, y, z1 - 0.02]), m([x - 0.1, y + 0.13, z1 - 0.02]), m([x - 0.1, y + 0.13, z0 + 0.02]), rgb(COL.mirror), 0, 0, [-1, 0, 0]);
-      quad(m([x, y + 0.13, z0 + 0.02]), m([x, y + 0.13, z1]), m([x - 0.1, y + 0.13, z1 - 0.02]), m([x - 0.1, y + 0.13, z0 + 0.02]), cc, pa, 0, [0, 1, 0]);
-      if (!light) quad(m([x, y, z1]), m([x - 0.1, y, z1 - 0.02]), m([x - 0.1, y + 0.13, z1 - 0.02]), m([x, y + 0.13, z1]), cc, pa, 0, [0, 0, sd]); }
+    // mirror: a wedge that grows out of the door's shoulder at the foot of the A pillar
+    { const x = B.gh[0][0] - 0.18, y = beltAt(x), z0 = H * B.gb - 0.02, z1 = H + 0.16;
+      const [cc, pa] = paintC(null), f = [[x, y - 0.012, z0], [x, y + 0.05, z1], [x - 0.02, y + 0.15, z1 - 0.02], [x - 0.02, y + 0.16, z0]], k = f.map(p => [x - 0.1, p[1], p[2]]);
+      quad(m(f[0]), m(f[1]), m(f[2]), m(f[3]), cc, pa, 0, [1, 0, 0]);
+      quad(m(k[0]), m(k[1]), m(k[2]), m(k[3]), rgb(COL.mirror), 0, 0, [-1, 0, 0]);
+      quad(m(f[3]), m(f[2]), m(k[2]), m(k[3]), cc, pa, 0, [0, 1, 0]);
+      quad(m(f[0]), m(f[1]), m(k[1]), m(k[0]), rgb(COL.trim), 0, 0, [0, -1, 0]);
+      if (!light) quad(m(f[1]), m(k[1]), m(k[2]), m(f[2]), cc, pa, 0, [0, 0, sd]); }
   }
 
   // ---- the end faces' details: lamps, grille, plates, bumper strips (flat plates a few mm proud)
@@ -197,6 +198,15 @@ function carMaterial(THREE) {
   return MAT;
 }
 
+// What stands parked so far: x, y, z, the way it points (x, z) and its length to a usual one's, for the shade under it
+// (contact.js) and tools/feet-check.mjs. The cars of the lots, whose colliders then need none; and the bicycles and
+// scooters that street modules draw themselves (bike-racks.js, which has nearly all of them, keeps its own).
+export const PARKED = { cars: [], bikes: [] };
+export const parkedAt = (kit, s, id) => { PARKED.cars.push(s.x, s.y || 0, s.z, Math.cos(s.ang), Math.sin(s.ang), 1); if (id !== undefined) kit.bare(id); };
+export const parkedBike = (x, y, z, ang, size = 1) => { PARKED.bikes.push(x, y, z, Math.cos(ang), Math.sin(ang), size); };
+
+const LOT = 0.02;   // the map's lots lie this high (ground.js)
+
 export function parkedCars(kit, spots, { seed = 7, collide = true } = {}) {
   const { THREE } = kit;
   if (!spots.length) return null;
@@ -215,10 +225,10 @@ export function parkedCars(kit, spots, { seed = 7, collide = true } = {}) {
       Q.setFromAxisAngle(Y, -s.ang + flip + (r() - 0.5) * 0.05);
       const sc = 0.95 + r() * 0.08;
       S.set(sc, 0.97 + r() * 0.06, 0.97 + r() * 0.05);
-      P.set(s.x, s.y || 0, s.z);
+      if (!s.y || Math.abs(s.y) <= 0.03) s.y = kit.standing(s.x, s.z, LOT); P.set(s.x, s.y, s.z);
       M.compose(P, Q, S); mesh.setMatrixAt(k, M);
       mesh.setColorAt(k, C.set(PAINT[Math.floor(r() * PAINT.length)]));
-      if (collide) kit.collideBox(s.x, s.z, 4.6 * sc, 1.9, s.ang, (s.y || 0) + 1.5);
+      parkedAt(kit, s, collide ? kit.collideBox(s.x, s.z, 4.6 * sc, 1.9, s.ang, (s.y || 0) + 1.5) : undefined);
     });
     mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.castShadow = true; mesh.receiveShadow = true;

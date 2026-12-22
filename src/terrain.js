@@ -27,6 +27,15 @@ float terrainWarp(vec2 p) { return uTerrainK * (terrainH(p) - uTerrainRef); }
 vec4 terrainLift(vec4 w) { w.y += terrainWarp(w.xz); return w; }
 `;
 
+// What lies on what. Everything flat on the ground is a few centimetres above it, less than a pixel's height once it is ten
+// metres away, and big faces sag a little between their corners. So the land and the areas on it (lots, plazas) are drawn a
+// pixel or two further away than they are (underAll), and lose to whatever lies on them. Streets, walks, paint and
+// landmarks' paving are all drawn where they are, with a few depth steps at most (lieFlat), and their heights decide
+// (layers.js). It was the other way round, streets and walks drawn nearer: a walk won over the forecourt laid
+// 2.5 cm above it, in patches, all over the campus.
+export function underAll(mat, px = 2, units = 4) { mat.polygonOffset = true; mat.polygonOffsetFactor = px; mat.polygonOffsetUnits = units; return mat; }
+export function lieFlat(mat, units = -4) { return underAll(mat, 0, units); }
+
 let installed = false;
 export function installTerrainShaders() {
   if (installed) return; installed = true;

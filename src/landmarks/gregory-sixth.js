@@ -28,7 +28,7 @@ export function* build(kit) {
   yield;
   bif(F, P);
   yield;
-  yield* wohlers(F, P);
+  yield* wohlers(F, P, kit);
   yield;
   education(F, P);
   yield;
@@ -62,12 +62,12 @@ function bif(F, P) {
     }
     if (isCommons(a, b)) {    // four-storey glass Commons facing the court
       F.fq(F.GL, fr, 0, L, 0, YA - 0.2, 0.25);
-      const n = Math.round(L / 1.9);
-      for (let k = 0; k <= n; k++) { const u = L * k / n; F.fbox(MUL, fr, u - 0.06, u + 0.06, 0, YA - 0.2, -0.12, 0.25); }
-      for (const y of [0.05, 4.5, 8.8, 13.1, YA - 0.35]) F.fbox(MUL, fr, 0, L, y, y + 0.12, -0.1, 0.25);
-      for (let k = 0; k < n; k++) { const u = L * (k + 0.5) / n; F.fbox(MUL, fr, u - 0.02, u + 0.02, 0, YA - 0.2, 0.15, 0.25); }
-      // entrance doors into the Commons from the court
-      F.fbox(DK, fr, L / 2 - 2.2, L / 2 + 2.2, 0, 2.7, 0.05, 0.25);
+      // the doors into the Commons from the court fill the middle bays up to DH: no mullion or foot rail runs through them
+      const n = Math.round(L / 1.9), nd = n % 2 ? 3 : 2, da = L * (n - nd) / 2 / n, db = L * (n + nd) / 2 / n, DH = 2.8, foot = (u) => (u > da + 0.1 && u < db - 0.1 ? DH : 0);
+      for (let k = 0; k <= n; k++) { const u = L * k / n; F.fbox(MUL, fr, u - 0.06, u + 0.06, foot(u), YA - 0.2, -0.12, 0.25); }
+      for (const [a, b, y] of [[0, da, 0.05], [db, L, 0.05], [da, db, DH], [0, L, 4.5], [0, L, 8.8], [0, L, 13.1], [0, L, YA - 0.35]]) F.fbox(MUL, fr, a, b, y, y + 0.12, -0.1, 0.25);
+      for (let k = 0; k < n; k++) { const u = L * (k + 0.5) / n; F.fbox(MUL, fr, u - 0.02, u + 0.02, foot(u), YA - 0.2, 0.15, 0.25); }
+      F.door(fr, L / 2, 0.23, { w: db - da - 0.12, h: DH, leaf: 2.25, pull: 'bar', frameP: DK, leafP: DK });
       F.fbox(LS, fr, -0.3, L + 0.3, YA - 0.2, YA + 0.25, -0.35, 0.3);
       return;
     }
@@ -134,12 +134,15 @@ function bif(F, P) {
     for (let k = 0; k < 2; k++) { const u = (x1 - x0) * (k + 0.5) / 2; F.fq(F.GL, fr, u - 1.0, u + 1.0, YC + 0.9, YA + 0.6, -0.02); F.fbox(WF, fr, u - 1.08, u + 1.08, YC + 0.82, YC + 0.9, -0.1, 0); }
     for (let u = 0.6; u < x1 - x0; u += 1.2) F.fbox(P('stone', '#666d72'), fr, u - 0.03, u + 0.03, YC, YA + 2.6, -0.04, 0);
   }
-  // auditorium roof: flat with low ribbed zinc steps
+  // auditorium roof: flat, planted (the building's green roof lies partly over the auditorium)
   {
-    const aud = ring.filter(([x, z]) => z > 7 && x < -16);
-    const hull = [[-17.0, 7.4], ...aud.filter(([x, z]) => z > 7.6), [-36.2, 7.5]];
-    F.flatPoly(MEM, hull, 12.6);
-    for (let k = 0; k < 5; k++) { const z = 12 + k * 6; F.box(ZN, -39.5 + Math.abs(k - 2) * 0.8, -18.5 - Math.abs(k - 2) * 0.6, 12.6, 13.1 + (4 - k) * 0.25, z, z + 4.6); }
+    const hull = ring.filter(([x, z]) => z > 7 && x < -16).slice(1, -1), a = hull[hull.length - 1], b = hull[0];
+    F.flatPoly(MEM, hull, 12.5);
+    F.ext(P('roof', '#6f7a4c'), F.offset(F.wind(hull), -1.5), 12.4, 12.72);
+    // the west bar's south wall above the drum (the outline has no edge there), with its attic windows
+    const fr = F.frame(a[0], (a[1] + b[1]) / 2, 0, 1), L = b[0] - a[0], n = 4, holes = [];
+    for (let k = 0; k < n; k++) F.win(holes, fr, L * (k + 0.5) / n, YC + 0.6, YA - 0.55, 1.25, { trim: WF, sill: false, sashOpt: { cols: 2, rows: 1 } });
+    F.wall(BR, fr, 0, L, 12.0, YA, holes); F.fbox(LS, fr, 0, L, YB, YC, -0.18, 0.02);
   }
 
   // ---------------------------------------------------------------- entrances
@@ -148,21 +151,19 @@ function bif(F, P) {
     const fr = F.frame(11, -44.15, 0, -1), u = 10;
     F.fbox(LS, fr, u - 4.2, u + 4.2, 0, 9.0, -0.6, 0.02);
     F.fbox(DK, fr, u - 3.0, u + 3.0, 0, 3.4, -0.62, -0.5);
-    F.fq(F.GL, fr, u - 2.9, u + 2.9, 0.05, 3.3, -0.64);
-    for (const du of [-1.45, 0, 1.45]) F.fbox(MUL, fr, u + du - 0.04, u + du + 0.04, 0, 3.3, -0.7, -0.6);
+    F.door(fr, u, -0.64, { w: 5.8, h: 3.3, leaf: 2.35, pull: 'bar', frameP: DK, leafP: DK });
     F.fq(F.GL, fr, u - 3.0, u + 3.0, 4.6, 8.3, -0.64);
     for (const du of [-1.5, 0, 1.5]) F.fbox(MUL, fr, u + du - 0.05, u + du + 0.05, 4.6, 8.3, -0.72, -0.6);
-    F.fbox(ZNd, fr, u - 4.6, u + 4.6, 3.75, 3.95, -2.6, -0.6);
-    F.letters(DK, fr, 'BUSINESS INSTRUCTIONAL FACILITY', u, 4.15, 0.26, 0.24, -0.63, 0.16);
+    F.fbox(ZNd, fr, u - 4.6, u + 4.6, 3.58, 4.02, -2.6, -0.6);
+    F.letters(WF, fr, 'BUSINESS INSTRUCTIONAL FACILITY', u, 3.67, 0.26, 0.28, -2.62, 0.16);   // (on the canopy's edge: on the wall over it the canopy hid it)
     F.fbox(PAVE, fr, u - 5.5, u + 5.5, -0.15, 0.06, -6, 0);
   }
   // Sixth Street (east): limestone entrance bay
   {
     const fr = F.frame(40.2, 4.0, 1, 0), u = 4.0;
     F.fbox(LS, fr, u - 3.4, u + 3.4, 0, 13.55, -0.45, 0.02);
-    F.fq(F.GL, fr, u - 2.4, u + 2.4, 0.05, 3.2, -0.47);
+    F.door(fr, u, -0.47, { w: 4.85, h: 3.2, leaf: 2.3, pull: 'bar', frameP: DK, leafP: DK });
     F.fbox(DK, fr, u - 2.5, u + 2.5, 3.2, 3.32, -0.5, -0.4);
-    for (const du of [-1.2, 0, 1.2]) F.fbox(MUL, fr, u + du - 0.04, u + du + 0.04, 0, 3.2, -0.52, -0.45);
     for (const y of [4.6, 8.6]) { F.fq(F.GL, fr, u - 1.9, u + 1.9, y + 0.6, y + 3.6, -0.47); F.fbox(MUL, fr, u - 0.04, u + 0.04, y + 0.6, y + 3.6, -0.52, -0.45); }
     F.fbox(ZNd, fr, u - 3.0, u + 3.0, 3.5, 3.7, -2.2, -0.45);
     F.fbox(PAVE, fr, u - 4, u + 4, -0.15, 0.06, -5, 0);
@@ -185,7 +186,7 @@ function bif(F, P) {
 }
 
 // ================================================================================== Wohlers Hall
-function* wohlers(F, P) {
+function* wohlers(F, P, kit) {
   F.site(-216, 414, 0.01316);
   const BR = P('brick', '#7a3a2c'), LS = P('stone', '#d9d0bd'), LSd = P('stone', '#c8bea9'), WT = P('stone', '#f1efe9');
   const SL = P('roof', '#59606a'), DK = P('stone', '#2b2e31'), MEM = P('roof', '#a7a8a6'), PAVE = P('stone', '#c3bcb0');
@@ -202,8 +203,8 @@ function* wohlers(F, P) {
       for (const [y0, y1] of ROWS) F.win(holes, fr, u, y0, y1, 1.35, opt);
       F.win(holes, fr, u, 0.35, 1.05, 1.1, bsm);                                         // basement windows in the base
     }
-    F.wall(BR, fr, u0, u1, 0, top, holes.filter(h => h.y0 > BASE));
-    F.wall(LS, fr, u0, u1, 0, BASE, holes.filter(h => h.y0 < BASE), 0.2, -0.08);
+    F.wall(BR, fr, u0, u1, BASE - 0.05, top, holes.filter(h => h.y0 > BASE));
+    F.wall(LS, fr, u0, u1, 0, BASE, holes.filter(h => h.y0 < BASE), 0.3, -0.08);        // (its panes at 0.22, behind their sashes)
     F.fbox(LS, fr, u0 - 0.08, u1 + 0.08, BASE - 0.05, BASE + 0.22, -0.16, 0.02);          // water table
     F.fbox(LS, fr, u0 - 0.04, u1 + 0.04, 4.6, 4.85, -0.08, 0.02);                          // belt course over the ground floor
     return holes;
@@ -242,6 +243,7 @@ function* wohlers(F, P) {
     F.fbox(LS, fr, uc - 1.95, uc + 1.95, BASE + 3.65, BASE + 3.85, -0.45, 0.02);
     for (const s of [-1, 1]) F.beam(LS, fr.P(uc + s * 2.0, BASE + 3.95, -0.32), fr.P(uc + s * 0.75, BASE + 4.6, -0.32), 0.24, 0.5, fr.n);   // broken pediment
     F.fbox(DK, fr, uc - 0.16, uc + 0.16, BASE + 4.0, BASE + 4.6, -0.55, -0.25);           // lantern
+    kit.lamp(...fr.P(uc, BASE + 4.3, -0.42), 0.34, 34);
     // a terrace before the door, granite steps down to the walk between cheek walls with urns, and two quadrant
     // limestone colonnades (Tuscan columns under a curved entablature) springing from the wall either side
     const SG = P('stone', '#b9b5ae'), TY = BASE - 0.2;

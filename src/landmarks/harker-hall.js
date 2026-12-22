@@ -10,6 +10,7 @@
 // curved brick walls capped in limestone, two brick piers with stone caps, ball finials and brass plaques, a raised
 // planting bed, and a black iron fence along the front lawns. The plan follows OSM (front block, a slightly
 // narrower middle, a rear block and a small rear wing); the sides and rear repeat the front's window rhythm.
+import { FONT } from './facade-kit.js';
 export const meta = { name: 'Harker Hall', osm: ['w60921443'] };
 
 export function build(kit) {
@@ -25,7 +26,7 @@ export function build(kit) {
   const rb = (hex) => { let b = RF.get(hex); if (!b) RF.set(hex, b = mk()); return b; };
   const Bk = kb('#83503f'), Pv = kb('#a39589');      // facing brick; brick-pattern pavers in the plaza
   const Cr = tb('#d6cba8'), Wh = tb('#e4ddcb'), Ls = tb('#bdb298'), Jt = tb('#857b68'), St = tb('#b9b1a3');
-  const Wd = tb('#7f4728'), WdL = tb('#9a5c35'), Zn = tb('#868d90'), Brs = tb('#9b8549');
+  const Wd = tb('#7f4728'), WdL = tb('#9a5c35'), Zn = tb('#868d90'), Brs = tb('#9b8549'), Jd = tb('#3a3020');
   const Sl = rb('#545e6c'), Dl = rb('#9fa4a6'), Dr = rb('#8a4a40');
   const RK = { p: [], c: [] };                        // rock-faced basement blocks (own per-vertex colours)
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -58,6 +59,13 @@ export function build(kit) {
     const g = new THREE.BoxGeometry(w, h, zOut + zIn); g.translate(u, y0 + h / 2, (zOut - zIn) / 2); g.applyMatrix4(fr.m); M.g.push(g);
   }
   // raw box in wall space with only the listed faces (f front, b bottom, t top, l left, r right); z measured outward
+  // small engraved capitals on a south-facing plaque at z, centred at x
+  function plaque(text, x, y, h, pitch, z) {
+    [...text].forEach((ch, i) => { for (const [x0, y0, x1, y1] of FONT[ch] || []) {
+      const w = pitch * 0.74, ox = x + (i - text.length / 2) * pitch + pitch * 0.13, a = [ox + x0 * w, y + y0 * h], b = [ox + x1 * w, y + y1 * h], L = Math.hypot(b[0] - a[0], b[1] - a[1]), t = h * 0.07, px = -(b[1] - a[1]) / L * t, py = (b[0] - a[0]) / L * t;
+      quad(Jd, [a[0] + px, a[1] + py, z], [a[0] - px, a[1] - py, z], [b[0] - px, b[1] - py, z], [b[0] + px, b[1] + py, z], [0, 0, 1]);
+    } });
+  }
   function wb(M, fr, u0, u1, y0, y1, zb, zf, faces) {
     const P = (u, y, z) => fr.P(u, y, -z), n = fr.n, d = fr.d;
     if (faces.includes('f')) quad(M, P(u0, y0, zf), P(u1, y0, zf), P(u1, y1, zf), P(u0, y1, zf), n);
@@ -436,7 +444,8 @@ export function build(kit) {
       Ls.g.push(new THREE.CylinderGeometry(0.2, 0.58 * Math.SQRT2 * 0.98, 0.2, 4, 1).rotateY(Math.PI / 4).translate(x, 2.4, zP));
       Ls.g.push(kit.cyl(0.13, 0.17, 0.12, x, 2.5, zP, 8));
       Ls.g.push(new THREE.SphereGeometry(0.31, 10, 7).translate(x, 2.92, zP));
-      bx(Brs, x - 0.3, x + 0.3, 1.15, 1.72, zP + pw - 0.03, zP + pw + 0.0);
+      bx(Brs, x - 0.31, x + 0.31, 1.13, 1.72, zP + pw - 0.05, zP + pw - 0.01);
+      for (const [text, y, h, p] of [['UNIVERSITY OF ILLINOIS', 1.58, 0.042, 0.0255], ['FOUNDATION', 1.5, 0.042, 0.03], ['HARKER HALL', 1.28, 0.07, 0.048]]) plaque(text, x, y, h, p, zP + pw - 0.004);
       kit.collideBox(x, zP, 1.2, 1.2, 0, 2.6);
       // low curved wall sweeping out and forward, brick with a limestone coping
       const n = 9, ax = 5.4, az = 3.2, pts = [];
