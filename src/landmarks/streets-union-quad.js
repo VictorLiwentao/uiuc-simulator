@@ -511,7 +511,7 @@ export function* build(kit) {
   const chalk = (x, z, panel, w = 2.0, len = 4.0, flip = false) => {
     const at = pathAt(x, z); if (!at || at.d > 0.2) return;
     // lying flat along the walk, read from the middle of the Quad: the text's "up" points away from it
-    const c = V(at.px, z < -150 ? GROUND.on(GROUND.over) : 0.072, at.pz);   // (on the Union's forecourt, or on the walks)
+    const c = V(at.px, z < -150 ? GROUND.on(GROUND.over, 2) : 0.072, at.pz);   // (on the Union's forecourt, or on the walks)
     let u = V(-at.dz, 0, at.dx); if (u.x * (at.px - 0) + u.z * (at.pz + 20) < 0) u.negate();
     if (flip) u.negate();
     const r = new THREE.Vector3().crossVectors(u, V(0, 1, 0));   // so that r x u points up
