@@ -67,6 +67,8 @@ for (const [what, key, d, want] of [
   ['Android phone, 2 GB', 'low', { name: 'ANGLE (ARM, Mali-G76, OpenGL ES 3.2)', touch: true, memGB: 2 }, false],
   ['Android phone, small graphics', 'low', { name: 'ANGLE (Qualcomm, Adreno (TM) 610, OpenGL ES 3.2)', touch: true, memGB: 4 }, false],
   ['iPhone, once out of memory', 'low', { name: 'Apple GPU', touch: true, lowmem: true }, false],
+  ['iPhone, too slow last week', 'low', { name: 'Apple GPU', touch: true, aaSlowAt: Date.now() - 7 * 864e5 }, false],
+  ['iPhone, too slow in the spring', 'low', { name: 'Apple GPU', touch: true, aaSlowAt: Date.now() - 90 * 864e5 }, true],
   ['computer on Low', 'low', { name: 'ANGLE (Intel, Intel(R) UHD Graphics 620, D3D11)', touch: false, memGB: 8 }, false],
   ['computer on Medium', 'medium', { name: 'ANGLE (Intel, Intel(R) UHD Graphics 620, D3D11)', touch: false, memGB: 8 }, true],
 ]) { const r = !!smoothEdges(key, d); if (r !== want) bad++; console.log(`${r === want ? '  ' : 'X '}${what.padEnd(32)} smooth edges ${r ? 'on' : 'off'}`); }
