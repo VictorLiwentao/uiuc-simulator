@@ -75,7 +75,8 @@ export function build(kit) {
       const B = H.rectFrames(-601.1, -587.2, 683.5, 687.6);
       for (const k of ['N', 'E', 'W']) { const [Fb, L] = B[k]; H.wall(BR, C.brick, Fb, 0, L, 0, 7.5, 0, k === 'N' ? [{ u0: 4.2, u1: 9.7, y0: 0, y1: 3.2, D: 0.3, g: C.glassT }] : []); H.slab(TR, C.lime, Fb, -0.1, L + 0.1, 7.5, 7.85, -0.12, 0.3); }
       H.ext(RF, '#9a9c9b', H.rr(-601, -587.3, 683.6, 687.6), 7.2, 7.6);
-      const [Fn] = B.N; H.sash(MT, '#2f3336', Fn, { u0: 4.2, u1: 9.7, y0: 0, y1: 3.2 }, 0.28, 0.08, [5.6, 6.95, 8.3], [2.5]);
+      const [Fn] = B.N; H.sash(MT, '#2f3336', Fn, { u0: 4.2, u1: 9.7, y0: 0, y1: 3.2 }, 0.28, 0.08, [5.6, 8.3], [2.5]);
+      H.door(Fn, 6.95, 0.2, { w: 2.6, h: 2.46, leaf: 2.36, flat: 0.4, pull: 'bar', frame: '#2f3336', glass: C.glassT });
       H.slab(MT, C.white, Fn, 3.4, 10.5, 3.4, 3.7, -2.2, 0);
       // a big orange block I
       const I = [[0, 0], [1.9, 0], [1.9, 0.55], [1.25, 0.55], [1.25, 1.85], [1.9, 1.85], [1.9, 2.4], [0, 2.4], [0, 1.85], [0.65, 1.85], [0.65, 0.55], [0, 0.55]];
@@ -113,6 +114,7 @@ export function build(kit) {
       // the glazed north pavilion rises above the wings, under a thin white roof slab
       const pav = [[-364, 1256.2], [-358.8, 1255.7], [-347, 1256.3], [-347, 1266], [-364, 1266]];
       for (const e of H.ringFrames(pav)) { H.fq(GL, C.glassT, e.F, 0, e.L, 7.6, 11.2, -0.05); for (let u = 0; u <= e.L + 0.01; u += e.L / Math.max(1, Math.round(e.L / 1.6))) H.fbx(MT, '#c9cdcf', e.F, u - 0.06, u + 0.06, 0.1, 11.2, -0.12, 0.02); H.fbx(MT, '#c9cdcf', e.F, 0, e.L, 3.9, 4.0, -0.12, 0.02); H.fbx(MT, '#c9cdcf', e.F, 0, e.L, 7.55, 7.65, -0.12, 0.02); }
+      { const e = H.ringFrames(pav)[1]; H.door(e.F, e.L / 2, -0.38, { w: 3.0, h: 2.7, leaf: 2.3, flat: 0.4, pull: 'bar', frame: '#5d6266', glass: C.glassT }); }   // the way in
       H.ext(MT, C.white, kit.offset(pav, 2.4), 11.2, 11.75);
       H.ext(MT, '#d9dad6', kit.offset(pav, 2.45), 11.75, 11.85);
       H.ext(TR, C.brick, kit.offset(pav, -0.4), 7.6, 11.1);

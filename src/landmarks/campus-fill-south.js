@@ -1402,7 +1402,8 @@ export function* build(kit) {
       collideF(FN, a, b, -3.2, 0, 4.9);
     }
     H.fq(BR, BRK, FN, u - 2.6, u + 2.6, 3.6, 4.6, -0.01);
-    H.fq(GL, C.glassT, FN, u - 2.2, u + 2.2, 0, 3.2, -0.03); H.sash(MT, '#2d3236', FN, { u0: u - 2.2, u1: u + 2.2, y0: 0, y1: 3.2 }, -0.05, 0.09, [u - 1.1, u, u + 1.1], [2.5], 0.06);
+    H.fq(GL, C.glassT, FN, u - 2.2, u + 2.2, 0, 3.2, -0.03); H.sash(MT, '#2d3236', FN, { u0: u - 2.2, u1: u + 2.2, y0: 0, y1: 3.2 }, -0.05, 0.09, [u - 1.1, u + 1.1], [2.5], 0.06);
+    H.door(FN, u, -0.12, { w: 2.1, h: 2.46, leaf: 2.36, flat: 0.4, pull: 'bar', frame: '#2d3236', glass: C.glassT });
     H.slab(MT, '#2d3236', FN, u - 2.6, u + 2.6, 3.6, 3.95, -4.6, 0); H.hq(TR, '#cfd2d4', FN, u - 2.6, u + 2.6, 3.6, -4.6, 0, -1);
     H.hq(TR, C.conc, FN, u - 2.6, u + 2.6, 0.04, -4.6, 0, 1);
     Q.text(MT, '#e6e9eb', FN, 'SUSAN AND CLINT ATKINS', u - 15.5, 7.0, 0.55, -0.04, 0.05);

@@ -27,6 +27,7 @@ import { U } from '../env.js';
 import { importRetry } from '../net.js';
 import { bus } from '../bus.js';
 import { onLandmarks, settled } from '../lmwatch.js';
+import { isHallsOwnShop } from './hall-doors.js';
 const _SKYW = new THREE.Color('#dfeaf5'), _NIGHTW = new THREE.Color('#0b1322');   // window tints (see update)
 const _NPCW = new THREE.Vector3();
 
@@ -133,11 +134,13 @@ export class Interiors {
     this.g.lamps?.clearAround(this.doors.map(d => [d.x + d.nx * 2.5, d.z + d.nz * 2.5]), 4.5);
     // storefronts
     const S = W.street;
+    const selfB = new Set();   // buildings the shop list holds under their own name: they get their hall door (hall-doors.js)
     if (S) S.shops.forEach((s, i) => {
       const bi = s[9]; if (heroB.has(bi)) return;
       const ax = s[0] / 10, az = s[1] / 10, bx = s[2] / 10, bz = s[3] / 10, L = Math.hypot(bx - ax, bz - az); if (L < 2.4) return;
       const nx = (bz - az) / L, nz = -(bx - ax) / L;              // outward (ring order a -> b, see build_world.py)
       const name = (s[6] & 2) ? TRADE[s[4]] : (S.names[s[5]] || TRADE[s[4]]);
+      if (W.b[bi] && isHallsOwnShop(W.b[bi][7], name)) { selfB.add(bi); return; }
       // depth: how far the building runs back from this wall (capped)
       let depth = 8; if (W.b[bi]) { depth = 0; for (const [x, z] of ring(bi)) depth = Math.max(depth, -((x - (ax + bx) / 2) * nx + (z - (az + bz) / 2) * nz)); }
       this.addDoor({ x: (ax + bx) / 2, z: (az + bz) / 2, nx, nz, half: L / 2 - 0.2, label: `Go into ${name}`, name, kind: 'shop', key: 'shop:' + i,
@@ -152,7 +155,7 @@ export class Interiors {
       try {
         const m = await importRetry(f, import.meta.url);
         this.providers.push(m);
-        for (const d of m.doors(W, { heroB, shopB, gone, byId, ring, snapToRing, doors: this.doors, game: this.g, interiors: this }) || []) this.addDoor(d);
+        for (const d of m.doors(W, { heroB, shopB, selfB, gone, byId, ring, snapToRing, doors: this.doors, game: this.g, interiors: this }) || []) this.addDoor(d);
       } catch (e) { console.warn('interior doors failed to load', e); }
     }
     // nor one in the line of sight to a building's main door, where it hides the door and the name over it
