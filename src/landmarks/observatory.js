@@ -480,7 +480,7 @@ export function build(kit) {
       for (let i = 0; i <= n; i++) {
         if (!end && i === n) continue;
         const t = i / n, x = p[0] + (q[0] - p[0]) * t, z = p[1] + (q[1] - p[1]) * t, y = ya + (yb - ya) * t;
-        bx(Tr, x - 0.05, x + 0.05, 0, y + 1.0, z - 0.05, z + 0.05);
+        bx(Tr, x - 0.05, x + 0.05, y - 0.01, y + 1.0, z - 0.05, z + 0.05);   // (they stand on the deck, whose sides are in their plane)
       }
       for (const h of [0.95, 0.5, 0.12]) beam(Tr, [p[0], ya + h, p[1]], [q[0], yb + h, q[1]], 0.05, h > 0.9 ? 0.1 : 0.08);
     };

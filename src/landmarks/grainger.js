@@ -175,7 +175,7 @@ export function build(kit) {
     q(u0, u0 + t, y0, y1, fd); q(u1 - t, u1, y0, y1, fd); q(u0 + t, u1 - t, y0, y0 + t, fd); q(u0 + t, u1 - t, y1 - t, y1, fd);
     for (let k = 1; k <= v; k++) { const u = u0 + w * k / (v + 1); q(u - m / 2, u + m / 2, y0 + t, y1 - t, bd); }
     for (const y of rails || Array.from({ length: h }, (_, k) => y0 + (y1 - y0) * (k + 1) / (h + 1))) q(u0 + t, u1 - t, y - m / 2, y + m / 2, bd);
-    if (sill) fb(TR, path, u0 - 0.1, u1 + 0.1, y0 - 0.12, y0, -0.06, 0.08, K.lime);
+    if (sill) fb(TR, path, u0 - 0.1, u1 + 0.1, y0 - 0.12, y0 + 0.008, -0.06, 0.08, K.lime);
   }
   // glazing bars, transom and sill for a glazed segmental arch on a straight path
   function archDress(path, a, b, y0, spring, rise, D, nv = 3) {

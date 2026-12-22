@@ -10,7 +10,8 @@
 // normal is (nx, nz); u runs along the wall to the right, y up, and a depth 'dep' is measured inward from the face
 // (negative = proud of it).
 import { FACE } from '../layers.js';
-// lettering: strokes in a unit cell 1 x 1
+
+// block capitals as strokes [x0, y0, x1, y1] in a unit cell (siebel-design.js uses them too)
 export const FONT = {
   A: [[0, 0, 0.5, 1], [0.5, 1, 1, 0], [0.22, 0.4, 0.78, 0.4]], B: [[0, 0, 0, 1], [0, 1, 0.75, 1], [0.75, 1, 0.9, 0.85], [0.9, 0.85, 0.9, 0.62], [0.9, 0.62, 0.75, 0.5], [0, 0.5, 0.75, 0.5], [0.75, 0.5, 1, 0.35], [1, 0.35, 1, 0.15], [1, 0.15, 0.82, 0], [0, 0, 0.82, 0]],
   C: [[1, 1, 0.2, 1], [0.2, 1, 0, 0.8], [0, 0.8, 0, 0.2], [0, 0.2, 0.2, 0], [0.2, 0, 1, 0]], D: [[0, 0, 0, 1], [0, 1, 0.7, 1], [0.7, 1, 1, 0.7], [1, 0.7, 1, 0.3], [1, 0.3, 0.7, 0], [0.7, 0, 0, 0]],
@@ -298,7 +299,7 @@ export function makeFacadeKit(kit) {
   // rooftop box (mechanical unit / penthouse) in local coords
   F.rtu = (p, x, z, w, d, y, h, ry = 0) => { F.boxr(p, x, z, w, d, y, y + h, ry); };
 
-  // ---------------------------------------------------------------- lettering (FONT)
+  // ---------------------------------------------------------------- lettering (the stroke font above)
   // text centred on uc, baseline yb, cap height hgt, letter pitch, at depth dep (negative = proud)
   F.letters = (p, fr, text, uc, yb, hgt, pitch, dep = -0.02, stroke = 0.14) => {
     const lw = Math.min(pitch * 0.78, hgt * 0.72), t = hgt * stroke;

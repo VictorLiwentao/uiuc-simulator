@@ -135,7 +135,7 @@ export function build(kit) {
     const sh = new THREE.Shape(), ro = DR2 + 0.32;
     sh.moveTo(X(u) - ro, DS); sh.absarc(X(u), DS, ro, Math.PI, 0, true); sh.lineTo(X(u) + DR2, DS);
     sh.absarc(X(u), DS, DR2, 0, Math.PI, false); sh.lineTo(X(u) - ro, DS);
-    const ag = new THREE.ExtrudeGeometry(sh, { depth: 0.12, bevelEnabled: false, curveSegments: 10 });
+    const ag = new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: false, curveSegments: 10 });
     ag.translate(0, 0, ZL - 0.1); S.push(ag);
     S.push(box(0.5, 0.75, 0.3, u, DS + DR2 - 0.1, ZL - 0.22));
     // limestone panel with roundel above
@@ -147,8 +147,8 @@ export function build(kit) {
   // columns: 1-2-2-1 giant Ionic order
   const ZC = 129.3;
   for (const u of [-8.6, -3.9, -2.3, 2.3, 3.9, 8.6]) {
-    S.push(box(1.5, 0.22, 1.5, u, FLOOR, ZC));
-    S.push(kit.cyl(0.74, 0.76, 0.32, X(u), FLOOR + 0.22, ZC, 14));
+    S.push(box(1.6, 0.22, 1.5, u, FLOOR, ZC));                 // (the pairs' plinths meet: and the round bases on them: a gap showed a spike of brick)
+    S.push(kit.cyl(0.79, 0.81, 0.32, X(u), FLOOR + 0.22, ZC, 14));
     S.push(kit.cyl(0.52, 0.6, 8.1, X(u), FLOOR + 0.54, ZC, 16, true));
     S.push(kit.cyl(0.66, 0.55, 0.25, X(u), 9.95, ZC, 14));
     S.push(box(1.35, 0.32, 1.05, u, 10.1, ZC));
@@ -255,7 +255,7 @@ export function build(kit) {
   // pavilion base course
   for (const s of [-1, 1]) {
     const r = rectRing(s < 0 ? -15.1 : 9.5, s < 0 ? -9.5 : 15.1, ZF - 0.1, ZB);
-    S.push(kit.extrude(r, 0, FLOOR)); S.push(kit.extrude(rectRing(s < 0 ? -15.05 : 9.5, s < 0 ? -9.5 : 15.05, ZF - 0.05, ZB), FLOOR, FLOOR + 0.25));
+    S.push(kit.extrude(r, 0, FLOOR)); S.push(kit.extrude(rectRing(s < 0 ? -15.05 : 9.46, s < 0 ? -9.46 : 15.05, ZF - 0.05, ZB), FLOOR, FLOOR + 0.25));
   }
   kit.collidePoly(rectRing(-15.1, 15.1, ZF - 0.1, ZB), 16);
 

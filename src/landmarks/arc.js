@@ -243,9 +243,10 @@ export function build(kit) {
     fz(AX - RV, AX + RV, FL + 3.05, FL + 4.15, C.whiteU, -0.012);   // the white band 12 mm in front of the mullions it crosses
     // the doors: two pairs of dark-framed glass doors in the middle, a vestibule behind
     for (const xc of [AX - 1.6, AX + 1.6]) {
-      fz(xc - 1.5, xc + 1.5, FL, FL + 0.08, C.mullD); fz(xc - 1.5, xc - 1.42, FL, FL + 2.7, C.mullD); fz(xc + 1.42, xc + 1.5, FL, FL + 2.7, C.mullD);
-      fz(xc - 0.04, xc + 0.04, FL, FL + 2.7, C.mullD); fz(xc - 1.5, xc + 1.5, FL + 2.62, FL + 2.72, C.mullD);
-      for (const s of [-1, 1]) fz(xc + s * 0.16 - 0.02, xc + s * 0.16 + 0.02, FL + 0.9, FL + 1.6, C.steel);
+      const dz = -0.012;   // (in front of the white mullion behind the meeting stiles)
+      fz(xc - 1.5, xc + 1.5, FL, FL + 0.08, C.mullD, dz); fz(xc - 1.5, xc - 1.42, FL, FL + 2.7, C.mullD, dz); fz(xc + 1.42, xc + 1.5, FL, FL + 2.7, C.mullD, dz);
+      fz(xc - 0.075, xc + 0.075, FL, FL + 2.7, C.mullD, dz); fz(xc - 1.5, xc + 1.5, FL + 2.62, FL + 2.72, C.mullD, dz);
+      for (const s of [-1, 1]) fz(xc + s * 0.16 - 0.02, xc + s * 0.16 + 0.02, FL + 0.9, FL + 1.6, C.steel, -0.03);
     }
     // the arch's white edge beam against the towers
     for (let i = 0; i < n; i++) {

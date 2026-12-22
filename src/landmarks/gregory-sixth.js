@@ -155,8 +155,8 @@ function bif(F, P) {
     for (const du of [-1.45, 0, 1.45]) F.fbox(MUL, fr, u + du - 0.04, u + du + 0.04, 0, 3.3, -0.7, -0.6);
     F.fq(F.GL, fr, u - 3.0, u + 3.0, 4.6, 8.3, -0.64);
     for (const du of [-1.5, 0, 1.5]) F.fbox(MUL, fr, u + du - 0.05, u + du + 0.05, 4.6, 8.3, -0.72, -0.6);
-    F.fbox(ZNd, fr, u - 4.6, u + 4.6, 3.75, 3.95, -2.6, -0.6);
-    F.letters(DK, fr, 'BUSINESS INSTRUCTIONAL FACILITY', u, 4.15, 0.26, 0.24, -0.63, 0.16);
+    F.fbox(ZNd, fr, u - 4.6, u + 4.6, 3.58, 4.02, -2.6, -0.6);
+    F.letters(WF, fr, 'BUSINESS INSTRUCTIONAL FACILITY', u, 3.67, 0.26, 0.28, -2.62, 0.16);   // (on the canopy's edge: on the wall over it the canopy hid it)
     F.fbox(PAVE, fr, u - 5.5, u + 5.5, -0.15, 0.06, -6, 0);
   }
   // Sixth Street (east): limestone entrance bay
