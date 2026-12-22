@@ -739,14 +739,15 @@ function* moderns(F, G, C, kit) {
   yield;
 
   // Admissions and Records on Illinois Street: a big dark brown brick mass with almost no windows on its long sides,
-  // tall slot windows in groups, a deep glazed entrance on Illinois Street.
+  // tall slot windows in groups of three between flat brick piers, a deep glazed entrance on Illinois Street.
   {
-    const BR = P('brick', '#5c3b33');
+    const BR = P('brick', '#74483c'), ST = P('stone', '#b5aa98');
     G.hall({
-      id: 'w175637438', E: 14.4, yb: 0.2, wall: BR, bay: 6.5, margin: 2.2, D: 0.35,
-      rows: [{ y0: 1.0, y1: 12.6, w: 0.7, o: sp({ c: 1, r: 4, f: C.dark }) }],
+      id: 'w175637438', E: 14.4, yb: 0.2, wall: BR, bay: 1.72, margin: 1.6, D: 0.35, skipBay: (e, k) => k % 4 === 3, base: { p: ST, h: 0.75 }, bands: [{ y0: 13.05, y1: 13.4, p: ST }],
+      post: (e, us) => us.forEach((u, k) => { if (k % 4 === 3) F.fbox(BR, e.fr, u - 0.55, u + 0.55, 0.75, 13.05, -0.16, 0.02); }),
+      rows: [{ y0: 1.3, y1: 12.4, w: 0.8, o: sp({ c: 1, r: 4, f: C.dark }) }],
       doors: [{ atW: [555.5, -138.2], w: 4.2, h: 3.0, style: 'canopy', dp: 2.6, name: 'ADMISSIONS AND RECORDS', canP: P('stone', '#4a4440') }],
-      roof: { type: 'flat', par: 0.6, cope: P('stone', '#4a4440'), wallP: BR, plant: [[0, -6, 6, 4, 2.0], [0, 10, 4, 4, 1.4]] },
+      roof: { type: 'flat', par: 0.6, cope: ST, wallP: BR, plant: [[0, -6, 6, 4, 2.0], [0, 10, 4, 4, 1.4]] },
       after: () => tree([[-20, -30, 10, 'maple'], [20, -30, 10, 'maple'], [-20, 14, 9, 'oak']]),
     });
   }
