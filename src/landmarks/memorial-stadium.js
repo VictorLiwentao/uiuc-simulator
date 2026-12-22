@@ -8,6 +8,7 @@
 // with limestone pilasters, roundels and urns; west side carries the glass-and-white suites/press box block with
 // the "ILLINI" frame; east side has a steep upper deck; 2008 white-framed north structure; single-deck south
 // horseshoe; video board on concrete legs south of the horseshoe; turf field with orange end zones.
+import { doorAt } from './door-kit.js';
 import { raisedStrip } from '../surface.js';
 
 export const meta = {
@@ -77,10 +78,13 @@ export function* build(kit) {
   }
   // arched gate on a wall whose face is at o = ob
   function gate(F, s, ob = 0) {
-    fbox('glass', F, s - 1.2, s + 1.2, ob - 0.02, ob + 0.04, 0.3, 4.4);           // doors + transom
+    // a pair of glazed doors down to the ground, 2 to 5 cm in front of the stone base that runs along behind them
+    const [dx, dz] = at(F, s, ob + 0.17);
+    doorAt({ w: 2.4, h: 3.3, leaf: 2.35, pull: 'bar' }, { x: dx, z: dz, nx: F.n[0], nz: F.n[1] }, (role, g) => G[role === 'glass' ? 'glass' : role === 'pull' ? 'brick' : 'conc'].push(g));
+    fbox('glass', F, s - 1.2, s + 1.2, ob - 0.02, ob + 0.04, 3.3, 4.4);           // the light over them
     fbox('lime', F, s - 1.75, s - 1.2, ob, ob + 0.32, 0, 4.4);                    // jambs
     fbox('lime', F, s + 1.2, s + 1.75, ob, ob + 0.32, 0, 4.4);
-    fbox('lime', F, s - 1.2, s + 1.2, ob, ob + 0.12, 3.25, 3.5);                  // transom bar
+    fbox('lime', F, s - 1.2, s + 1.2, ob, ob + 0.28, 3.25, 3.5);                  // transom bar
     fbox('lime', F, s - 2.05, s + 2.05, ob, ob + 0.55, 4.4, 4.85);                // hood
     fbox('lime', F, s - 1.9, s + 1.9, ob, ob + 0.4, 4.25, 4.4);
     fbox('glass', F, s - 1.1, s + 1.1, ob - 0.02, ob + 0.04, 4.85, 6.3);          // fanlight

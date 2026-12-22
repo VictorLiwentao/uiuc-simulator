@@ -8,6 +8,7 @@
 // on the jamb, and the bronze memorial plaque to John Peter Altgeld beside the arch. Doors that work inside: the north
 // arch (Green St), the accessible entrance in the stair turret on the north-west courtyard corner, and the east doors
 // up a flight of steps on the south wing (the Quad side), from the facility floor plans.
+import { doorAt } from './door-kit.js';
 import { fogify } from '../env.js';
 import { raisedStrip } from '../surface.js';
 const ID = 'w220347991';
@@ -312,8 +313,7 @@ export function* build(kit) {
     const xf = cx - apo - 0.02, dw = 1.4, dh = 2.45;
     G.tan.push(kit.box(0.2, 0.3, dw + 0.5, xf - 0.05, dh, cz), kit.box(0.2, dh, 0.22, xf - 0.05, 0, cz - dw / 2 - 0.11), kit.box(0.2, dh, 0.22, xf - 0.05, 0, cz + dw / 2 + 0.11));
     G.stone.push(kit.box(0.04, dh, dw, xf + 0.02, 0, cz));
-    G.sash.push(kit.box(0.06, 0.1, dw, xf - 0.02, dh - 0.1, cz), kit.box(0.06, dh, 0.06, xf - 0.02, 0, cz), kit.box(0.06, dh, 0.06, xf - 0.02, 0, cz - dw / 2 + 0.03), kit.box(0.06, dh, 0.06, xf - 0.02, 0, cz + dw / 2 - 0.03));
-    G.glass.push(new THREE.PlaneGeometry(dw - 0.1, dh - 0.15).rotateY(-Math.PI / 2).translate(xf - 0.03, (dh - 0.15) / 2, cz));
+    doorAt({ w: dw + 0.06, h: dh, leaf: 2.1 }, { x: xf - 0.03, z: cz, nx: -1, nz: 0 }, (role, g) => G[role === 'glass' ? 'glass' : role === 'pull' ? 'oak' : 'sash'].push(g));
     G.stone.push(kit.box(1.4, 0.04, 2.0, xf - 0.7, 0, cz));
     kit.collideBox(cx, cz - 1.55, 4.6, 1.5, 0, top); kit.collideBox(cx, cz + 1.55, 4.6, 1.5, 0, top);
     kit.collideBox(cx + 0.9, cz, 2.8, 1.7, 0, top);
@@ -333,9 +333,7 @@ export function* build(kit) {
     }
     // oak double doors with glass, an arched fanlight over them, recessed in the reveal
     const xd = x - 0.36;
-    G.oak.push(kit.box(0.12, 2.5, 1.66, xd, YD, z));
-    G.glass.push(new THREE.PlaneGeometry(0.5, 1.5).rotateY(Math.PI / 2).translate(xd + 0.07, YD + 1.35, z - 0.38), new THREE.PlaneGeometry(0.5, 1.5).rotateY(Math.PI / 2).translate(xd + 0.07, YD + 1.35, z + 0.38));
-    G.oak.push(kit.box(0.14, 0.12, 1.7, xd + 0.02, YD + 2.5, z));
+    doorAt({ w: 1.7, h: 2.6, y0: YD, leaf: 2.45, wood: true }, { x: xd + 0.07, z, nx: 1, nz: 0 }, (role, g) => G[role === 'glass' ? 'glass' : role === 'pull' ? 'sash' : 'oak'].push(g));
     G.glass.push(new THREE.CircleGeometry(0.85, 12, 0, Math.PI).rotateY(Math.PI / 2).translate(xd + 0.05, YD + 2.25, z));
   }
 
