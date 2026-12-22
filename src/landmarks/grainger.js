@@ -1,3 +1,4 @@
+import { GROUND } from '../layers.js';
 import { fogify } from '../env.js';
 
 // Grainger Engineering Library Information Center (opened 1994), closing the north side of the John Bardeen
@@ -174,7 +175,7 @@ export function build(kit) {
     q(u0, u0 + t, y0, y1, fd); q(u1 - t, u1, y0, y1, fd); q(u0 + t, u1 - t, y0, y0 + t, fd); q(u0 + t, u1 - t, y1 - t, y1, fd);
     for (let k = 1; k <= v; k++) { const u = u0 + w * k / (v + 1); q(u - m / 2, u + m / 2, y0 + t, y1 - t, bd); }
     for (const y of rails || Array.from({ length: h }, (_, k) => y0 + (y1 - y0) * (k + 1) / (h + 1))) q(u0 + t, u1 - t, y - m / 2, y + m / 2, bd);
-    if (sill) fb(TR, path, u0 - 0.1, u1 + 0.1, y0 - 0.12, y0, -0.06, 0.08, K.lime);
+    if (sill) fb(TR, path, u0 - 0.1, u1 + 0.1, y0 - 0.12, y0 + 0.008, -0.06, 0.08, K.lime);
   }
   // glazing bars, transom and sill for a glazed segmental arch on a straight path
   function archDress(path, a, b, y0, spring, rise, D, nv = 3) {
@@ -394,7 +395,7 @@ export function build(kit) {
     face(back, LT - 0.02, W - LT + 0.02, 0, LC + 0.02, shop.map(s => ({ pts: rect(s.u0, s.u1, s.y0, s.y1), depth: 0.12 })));
     shop.forEach(s => dress(back, s.u0, s.u1, s.y0, s.y1, 0.12, 3, 0, false, RF, K.bronze, [2.15]));
     quad(TR, [x0 + LT, LC, zb], [x1 - LT, LC, zb], [x1 - LT, LC, z1 - LT], [x0 + LT, LC, z1 - LT], K.shade, [0, -1, 0]);
-    box(TR, W - 0.1, 0.03, LD - 0.05, x0 + uc, 0, z1 - LD / 2, K.shade);
+    box(TR, W - 0.1, GROUND.over, LD - 0.05, x0 + uc, 0, z1 - LD / 2, K.shade);
     if (ent === null) kit.collideBox(x0 + uc, (z0 + zb) / 2, W, zb - z0, 0, 14);
     else {
       const xa = x1 - ent - ER, xb = x1 - ent + ER, xm = x1 - ent;      // N runs west from x1

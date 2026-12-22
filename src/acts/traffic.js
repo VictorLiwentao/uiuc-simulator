@@ -1,12 +1,16 @@
 // Campus life: students walking the sidewalks, bikes and scooters, cars and MTD-style buses on the streets.
-// Agents follow the real OSM polylines and hop to connected ones at their ends. Instanced, near the player only.
+// Agents follow the real OSM polylines and hop to connected ones at their ends (network.js). Instanced, near the player
+// only. How many people and bikes there are, where, and how they keep out of each other's way: walkers.js.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fogify } from '../env.js';
 import { Crowd } from '../crowd.js';
+import { outfitOf } from '../avatars.js';
 import { buildBike } from '../player.js';
 import { carParts, CAR_KINDS, CAR_SIZE, carPaint } from '../vehicles.js';
 import { rhythm } from '../rhythm.js';
+import { Network, WAYS } from './network.js';
+import { Walkers } from './walkers.js';
 
 function colored(g, hex, leg = 0) {
   g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv');
@@ -155,23 +159,7 @@ const carKind = () => { const r = Math.random(); return r < 0.4 ? 0 : r < 0.65 ?
 export class Traffic {
   constructor(game, acts) {
     this.g = game; this.acts = acts;
-    const W = game.world;
-    // ow: a one-way street (lane code bits 0-1): 1 traffic runs along the points, 2 against them. Cars and buses keep to
-    // it; bikes may ride either way.
-    this.lines = W.roads.map(([cls, w, flat, , code]) => { const p = []; for (let i = 0; i < flat.length; i += 2) p.push([flat[i] / 10, flat[i + 1] / 10]); const L = [0]; for (let i = 1; i < p.length; i++) L.push(L[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return { cls, w: w / 10, p, L, len: L[L.length - 1], ow: cls <= 1 ? (code || 0) & 3 : 0 }; });
-    // endpoints → lines for continuation; spatial grid of line ids by class group
-    this.grid = new Map(); const C = 80;
-    // a 3 m cell as one small integer (string keys cost ~40 bytes each, over ~100,000 vertices)
-    const key3 = (p) => (Math.round(p[0] / 3) + 8192) * 16384 + Math.round(p[1] / 3) + 8192;
-    this.lines.forEach((l, i) => {
-      // node-level junctions too (OSM ways share nodes mid-line)
-      const g = Math.floor(l.p[0][0] / C) + ',' + Math.floor(l.p[0][1] / C); let a = this.grid.get(g); if (!a) this.grid.set(g, a = []); a.push(i);
-    });
-    this.key3 = key3; this.C = C;
-    // every vertex, so a path that ends on the middle of another (OSM ways share nodes mid-line) joins it there
-    this.nodes = new Map();
-    this.lines.forEach((l, i) => l.p.forEach((q, vi) => { const k = key3(q); let a = this.nodes.get(k); if (!a) this.nodes.set(k, a = []); a.push(i, vi); }));
-    this.markIndoor(W);
+    this.net = new Network(game.world); this.lines = this.net.lines;
     this.mat = agentMaterial();
     const make = (geo, cap, shadow) => {
       const ph = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1); geo.setAttribute('aPhase', ph);
@@ -182,22 +170,24 @@ export class Traffic {
     // walkers: realistic people (crowd.js), the full mesh near you, lighter ones past PED_NEAR and PED_MID metres
     const pedCap = 160; this.crowd = game.crowd = new Crowd(game.scene, game.quality); if (game.warmCompile) { this.crowd.warm = (o, shadow) => game.warmCompile(o, game.scene, shadow); this.crowd.warmTex = (t) => game.renderer.initTexture(t); } this.pedNear = q < 0.6 ? 7 : PED_NEAR; this.pedMid = q < 0.6 ? 24 : PED_MID;
     this.kinds = {
-      ped: { crowd: true, cap: pedCap, agents: [], cls: [3, 4, 6, 8], speed: [1.1, 1.6], n: Math.round(120 * q), radius: 220, offset: 0.5 },
-      bike: { ...make(bikeGeo(), 50, true), cls: [5, 4, 1, 3], speed: [4.5, 6.5], n: Math.round(26 * q), radius: 260, offset: 0.6 },
-      car: { ...this.makeCars(60), cls: [0, 1], speed: [8, 12], n: Math.round(36 * q), radius: 420, offset: 1.0 },
-      bus: { ...make(busGeo(), 10, true), cls: [0], speed: [7, 9], n: Math.max(2, Math.round(6 * q)), radius: 600, offset: 1.0 },
+      ped: { crowd: true, cap: pedCap, agents: [], speed: [1.1, 1.6], n: Math.round(120 * q), radius: 220 },
+      bike: { ...make(bikeGeo(), 50, true), speed: [4.5, 6.5], n: Math.round(26 * q), radius: 260 },
+      car: { ...this.makeCars(60), speed: [8, 12], n: Math.round(36 * q), radius: 420 },
+      bus: { ...make(busGeo(), 10, true), speed: [7, 9], n: Math.max(2, Math.round(6 * q)), radius: 600 },
     };
     // umbrellas over the walkers who have one open (only drawn in rain)
     const uGeo = umbrellaGeo(), um = new THREE.InstancedMesh(uGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0, side: THREE.DoubleSide }), pedCap);
     um.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(pedCap * 3), 3);
     um.castShadow = true; um.receiveShadow = true; um.frustumCulled = false; um.count = 0; um.visible = false; um.name = 'walker-umbrellas';
     game.scene.add(um); this.umb = um;
-    this.o = new THREE.Object3D(); this.c = new THREE.Color(); this.fwd = new THREE.Vector3();
+    this.o = new THREE.Object3D();
     this.um4 = new THREE.Matrix4(); this.uq = new THREE.Quaternion(); this.uh = new THREE.Vector3(); this.ua = new THREE.Vector3(); this.us = new THREE.Vector3(); this.UP = new THREE.Vector3(0, 1, 0);
     this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); this.sph = new THREE.Sphere(new THREE.Vector3(), 1.5);
     this.sphC = new THREE.Sphere(new THREE.Vector3(), 5); // a person and their shadow, with room for a quick turn
     this.dropT = 0;
     this.boost = 0;
+    this.walkers = new Walkers(this.net, this.kinds, { cast: this.crowd.cast, dress: (a) => this.dress(a), sees: (x, z) => this.fr.intersectsSphere((this.sph.center.set(x, 1, z), this.sph)) });
+    this.askFor = (kind) => this.wantOf(kind, this.kinds[kind], rhythm(game)); this.hurryOf = (a) => 1 + (rhythm(game).hurry - 1) * a.hk;
   }
   // the cars: one BatchedMesh holding every body type near and far, an instance per car slot
   makeCars(cap) {
@@ -219,153 +209,85 @@ export class Traffic {
     if (i >= B.shown) bm.setVisibleAt(i, true);
   }
   carsShown(B, n) { for (let i = n; i < B.shown; i++) B.bm.setVisibleAt(i, false); B.shown = n; }
-  // Paths that run through a building (OSM corridors, arcades, a footway drawn into a shop) are not walked or ridden:
-  // agents would pass through walls. A line is indoor when any point more than 1.5 m from its ends lies inside a
-  // building footprint.
-  markIndoor(W) {
-    const t0 = performance.now(), G = 24, bg = new Map(), polys = [];
-    W.b.forEach((b, bi) => {
-      const f = b[0]; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; const r = [];
-      for (let i = 0; i < f.length; i += 2) { const x = f[i] / 10, z = f[i + 1] / 10; r.push(x, z); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-      polys.push(Float32Array.from(r));   // kept for insideB below: a typed array is a third of a plain one
-      for (let gx = Math.floor(x0 / G); gx <= Math.floor(x1 / G); gx++) for (let gz = Math.floor(z0 / G); gz <= Math.floor(z1 / G); gz++) {
-        const k = gx + ',' + gz; let a = bg.get(k); if (!a) bg.set(k, a = []); a.push(bi);
-      }
-    });
-    const inside = (x, z) => {
-      const ids = bg.get(Math.floor(x / G) + ',' + Math.floor(z / G)); if (!ids) return false;
-      for (const bi of ids) {
-        const r = polys[bi]; let c = false;
-        for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if ((r[i + 1] > z) !== (r[j + 1] > z) && x < (r[j] - r[i]) * (z - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) c = !c;
-        if (c) return true;
-      }
-      return false;
-    };
-    let n = 0;
-    for (const L of this.lines) {
-      L.indoor = false;
-      if (L.cls === 0 || L.cls === 1 || L.len < 3) continue;          // streets never run indoors
-      for (let s = 1.5; s <= L.len - 1.5 && !L.indoor; s += 2) {
-        let i = 1; while (i < L.L.length - 1 && L.L[i] < s) i++;
-        const t = (s - L.L[i - 1]) / Math.max(1e-6, L.L[i] - L.L[i - 1]), p0 = L.p[i - 1], p1 = L.p[i];
-        if (inside(p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t)) L.indoor = true;
-      }
-      if (L.indoor) n++;
-    }
-    this.indoorN = n; this.indoorMs = performance.now() - t0; this.insideB = inside;
-  }
-  // may a vehicle of this kind enter line i at vertex vi? Cars and buses never go the wrong way up a one-way street:
-  // not in at the far end of a one-way-along line (vertex last), nor at the start of a one-way-against one (vertex 0).
-  // A mid-line join takes the legal direction.
-  canEnter(kind, i, vi) {
-    if (kind !== 'car' && kind !== 'bus') return true;
-    const N = this.lines[i];
-    return !(N.ow === 1 && vi === N.p.length - 1 || N.ow === 2 && vi === 0);
-  }
-  // ways out of point p for a kind, other than line `not`: [line, vertex] pairs (vertex 0 or last = its end)
-  exitsAt(kind, p, not) {
-    const K = this.kinds[kind], a = this.nodes.get(this.key3(p)) || [], out = [];
-    for (let j = 0; j < a.length; j += 2) { const i = a[j], L = this.lines[i]; if (i !== not && !L.indoor && K.cls.includes(L.cls) && this.canEnter(kind, i, a[j + 1])) out.push([i, a[j + 1]]); }
-    return out;
-  }
-  linesAt(kind, p, not) { return this.exitsAt(kind, p, not).map(e => e[0]); }
-  // the direction a car or bus must take on line i (one-way streets), 0 when either is fine
-  owDir(kind, i) { const ow = kind === 'car' || kind === 'bus' ? this.lines[i].ow : 0; return ow === 1 ? 1 : ow === 2 ? -1 : 0; }
-  // does entering line i at vertex vi lead anywhere beyond it? (a mid-line join always does on a two-way line: two
-  // directions; on a one-way street only the end it runs to counts)
-  leadsOn(kind, i, vi) {
-    const N = this.lines[i], last = N.p.length - 1, od = this.owDir(kind, i);
-    if (vi > 0 && vi < last && !od) return true;
-    const out = od ? (od > 0 ? N.p[last] : N.p[0]) : vi === 0 ? N.p[last] : N.p[0];
-    return this.linesAt(kind, out, i).length > 0;
-  }
-  pickLine(kind, near, minD = 40, maxD = 0) {
-    const K = this.kinds[kind]; const C = this.C, cam = this.g.camera;
-    // a close spawn has to be out of sight: behind the camera
-    if (maxD) cam.getWorldDirection(this.fwd);
+  // where a car or bus starts out: a street that begins some way off, in a random direction
+  pickLine(kind, near, minD) {
+    const K = this.kinds[kind], N = this.net;
     for (let tries = 0; tries < 30; tries++) {
-      const a = Math.random() * 6.28, r = minD + Math.random() * ((maxD || K.radius) - minD);
-      const x = near.x + Math.cos(a) * r, z = near.z + Math.sin(a) * r;
-      if (maxD && (x - cam.position.x) * this.fwd.x + (z - cam.position.z) * this.fwd.z > -6) continue;
-      const ids = this.grid.get(Math.floor(x / C) + ',' + Math.floor(z / C)); if (!ids) continue;
-      // start on lines that go somewhere: outdoors, and joined to the network at both ends (no dead-end stubs)
+      const a = Math.random() * 6.28, r = minD + Math.random() * (K.radius - minD);
+      const ids = N.streets.get(N.cell(near.x + Math.cos(a) * r, near.z + Math.sin(a) * r)); if (!ids) continue;
+      // start on lines that go somewhere: joined to the network at both ends (no dead-end stubs)
       // (a one-way street needs a legal way on only at the end it runs to)
       const cand = ids.filter(i => {
-        const l = this.lines[i]; if (!K.cls.includes(l.cls) || l.len <= 15 || l.indoor) return false;
-        const od = this.owDir(kind, i);
-        return (od > 0 || this.linesAt(kind, l.p[0], i).length) && (od < 0 || this.linesAt(kind, l.p[l.p.length - 1], i).length);
+        const l = this.lines[i]; if (!WAYS[kind].includes(l.cls) || l.len <= 15) return false;
+        const od = N.owDir(kind, i);
+        return (od > 0 || N.linesAt(kind, l.p[0], i).length) && (od < 0 || N.linesAt(kind, l.p[l.p.length - 1], i).length);
       });
       if (!cand.length) continue;
       return cand[Math.floor(Math.random() * cand.length)];
     }
     return -1;
   }
-  spawn(kind, near, minD, maxD) {
-    const av = kind === 'ped' || kind === 'bike' ? this.crowd.pick() : null;
-    if ((kind === 'ped' || kind === 'bike') && !av) return null;   // nobody loaded yet
-    const li = this.pickLine(kind, near, minD, maxD); if (li < 0) return null;
+  spawn(kind, near, minD) {
+    const li = this.pickLine(kind, near, minD); if (li < 0) return null;
     const K = this.kinds[kind], L = this.lines[li];
-    const shirt = kind === 'car' ? carPaint(Math.random()) : kind === 'bus' ? '#f2f2ee' : SHIRTS[Math.floor(Math.random() * SHIRTS.length)];
-    const a = { kind, li, s: Math.random() * L.len, dir: this.owDir(kind, li) || (Math.random() < 0.5 ? 1 : -1), v: K.speed[0] + Math.random() * (K.speed[1] - K.speed[0]), phase: Math.random() * 6, col: new THREE.Color(shirt), lane: (Math.random() - 0.5) * 0.8, x: 0, z: 0, yaw: 0, stop: 0 };
-    if (kind === 'bike') { a.av = av; a.cr = Math.random(); }
+    const a = { kind, li, s: Math.random() * L.len, dir: this.net.owDir(kind, li) || (Math.random() < 0.5 ? 1 : -1), v: K.speed[0] + Math.random() * (K.speed[1] - K.speed[0]), phase: 0, col: new THREE.Color(kind === 'car' ? carPaint(Math.random()) : '#f2f2ee'), x: 0, z: 0, yaw: 0, stop: 0 };
     if (kind === 'car') a.body = carKind();
-    if (kind === 'ped') {
-      // who they are, how they walk, where in their stride and idle they are; a touch of height either way
-      a.av = av; a.style = pick(WALKS); a.cyc = Math.random(); a.it = Math.random() * 30; a.mv = 1;
-      a.h = 0.97 + Math.random() * 0.06;
-      // rain: who carries an umbrella (ur below the share that do), how open it is, how much they hurry
-      a.ur = Math.random(); a.uo = 0; a.hk = 0.7 + Math.random() * 0.6; a.uc = new THREE.Color(pick(UMBRELLAS));
-      const R = rhythm(this.g); if (a.ur < R.umbrella) a.uo = 1;
-    }
     return a;
   }
+  // a new walker's or rider's looks and ways (walkers.js says who they are and where)
+  dress(a) {
+    const K = this.kinds[a.kind]; a.v = K.speed[0] + Math.random() * (K.speed[1] - K.speed[0]); a.cyc = Math.random(); a.h = 1;
+    a.col = new THREE.Color(pick(SHIRTS));   // (a bike's paint; the dot on a walker's speech bubble: chatter.js)
+    if (a.bike) { a.cr = Math.random(); return; }
+    // how they walk, where in their stride and idle they are; a touch of height either way
+    a.style = pick(WALKS); a.it = Math.random() * 30; a.mv = 1; a.h = 0.97 + Math.random() * 0.06;
+    // rain: who carries an umbrella (ur below the share that do), how open it is, how much they hurry
+    a.ur = Math.random(); a.uo = a.ur < rhythm(this.g).umbrella ? 1 : 0; a.hk = 0.7 + Math.random() * 0.6; a.uc = new THREE.Color(pick(UMBRELLAS)); a.sp = this.hurryOf(a);
+  }
+  // a car or bus: where it is on its line, and on along it
   posOn(a) {
     const L = this.lines[a.li]; const s = Math.max(0, Math.min(L.len, a.s));
     let i = 1; while (i < L.L.length - 1 && L.L[i] < s) i++;
     const t = (s - L.L[i - 1]) / Math.max(1e-6, L.L[i] - L.L[i - 1]);
     const p0 = L.p[i - 1], p1 = L.p[i];
     const dx = (p1[0] - p0[0]) * a.dir, dz = (p1[1] - p0[1]) * a.dir; const d = Math.hypot(dx, dz) || 1;
-    const K = this.kinds[a.kind];
     // keep right: offset to the right of travel direction. x is east and z is south, so (-dz, dx) is the right-hand
     // normal (heading north (0, -1) gives east (1, 0)); it was subtracted, which kept everyone left.
-    const side = a.kind === 'ped' ? a.lane * L.w * 0.4 : (L.w * 0.25 + 0.0) * (a.kind === 'bike' && L.cls >= 3 ? 0.5 : 1);
-    const rx = -dz / d, rz = dx / d;
+    const side = L.w * 0.25, rx = -dz / d, rz = dx / d;
     a.x = p0[0] + (p1[0] - p0[0]) * t + rx * side; a.z = p0[1] + (p1[1] - p0[1]) * t + rz * side;
     a.yaw = Math.atan2(dx, dz);
   }
   advance(a, dt) {
-    const L = this.lines[a.li];
+    const N = this.net, L = this.lines[a.li];
     if (a.parked) return;
     a.s += a.v * dt * a.dir * (a.stop > 0 ? 0 : 1);
     if (a.s < 0 || a.s > L.len) {
       const endP = a.s < 0 ? L.p[0] : L.p[L.p.length - 1];
-      let cands = this.exitsAt(a.kind, endP, a.li);
-      // avoid turning into a dead-end stub (a path to one door) when the network goes on elsewhere
-      const onward = cands.filter(([i, vi]) => this.leadsOn(a.kind, i, vi) || this.lines[i].len > 60);
+      let cands = N.exitsAt(a.kind, endP, a.li);
+      // avoid turning into a dead-end stub when the network goes on elsewhere
+      const onward = cands.filter(([i, vi]) => N.leadsOn(a.kind, i, vi) || this.lines[i].len > 60);
       if (onward.length) cands = onward;
       if (cands.length) {
-        const [ni, vi] = cands[Math.floor(Math.random() * cands.length)], N = this.lines[ni], last = N.p.length - 1;
-        a.li = ni; a.s = N.L[vi];
-        // at its start go forward, at its end go back, mid-line either way (but not straight into a dead-end stub); a car
-        // or bus on a one-way street goes its way
-        const od = this.owDir(a.kind, ni);
+        const [ni, vi] = cands[Math.floor(Math.random() * cands.length)], M = this.lines[ni], last = M.p.length - 1;
+        a.li = ni; a.s = M.L[vi];
+        // at its start go forward, at its end go back, mid-line either way (but not straight into a dead-end stub); on a
+        // one-way street, its way
+        const od = N.owDir(a.kind, ni);
         if (od) a.dir = od;
         else if (vi === 0) a.dir = 1; else if (vi === last) a.dir = -1;
         else {
-          const fw = this.linesAt(a.kind, N.p[last], ni).length > 0 || N.len - N.L[vi] > 60, bk = this.linesAt(a.kind, N.p[0], ni).length > 0 || N.L[vi] > 60;
+          const fw = N.linesAt(a.kind, M.p[last], ni).length > 0 || M.len - M.L[vi] > 60, bk = N.linesAt(a.kind, M.p[0], ni).length > 0 || M.L[vi] > 60;
           a.dir = fw && !bk ? 1 : bk && !fw ? -1 : Math.random() < 0.5 ? 1 : -1;
         }
       } else {
-        // a dead end (a door, the end of a drive): turn back once; at the next one this agent is done and leaves
-        // (recycled out of sight) instead of pacing back and forth
+        // a dead end (the end of a drive): turn back once; at the next one this agent is done and leaves (recycled out of
+        // sight) instead of pacing back and forth
         a.ends = (a.ends || 0) + 1;
         a.s = Math.max(0, Math.min(L.len, a.s));
         // no U-turn on a one-way street: a car or bus with no legal way on is done there and leaves unseen
-        if (this.owDir(a.kind, a.li)) a.ends = 2;
+        if (N.owDir(a.kind, a.li)) a.ends = 2;
         if (a.ends >= 2) { a.done = true; a.parked = true; }   // waits there (no pacing) until it can leave unseen
         else a.dir *= -1;
-        // a walker whose path ends at a building has arrived: in through the door
-        if (a.kind === 'ped' && [[2, 0], [-2, 0], [0, 2], [0, -2]].some(([ox, oz]) => this.insideB(endP[0] + ox, endP[1] + oz))) { a.done = true; a.atDoor = true; a.dir *= -1; a.s = a.s < 1 ? 0 : L.len; }
       }
     }
   }
@@ -378,18 +300,21 @@ export class Traffic {
   lodAt(d) { return d < this.pedNear ? 0 : d < this.pedMid ? 1 : 2; }
   // people are skinned on the graphics card, every one sent to it costs as much on screen or off: send only those in view
   seen(x, z, d) { if (d < 12) return true; this.sphC.center.set(x, 1, z); return this.fr.intersectsSphere(this.sphC); }
-  // One walker this frame: their stride (locked to how fast they go), the umbrella arm coming up in rain, an idle when
-  // they wait; then their instance, and their umbrella in their hand. Returns the umbrella count.
+  // the matrix of someone at (x, z) facing yaw, h as tall as they come
+  pose(x, z, yaw, h) { const e = this.o.matrix.elements, c = Math.cos(yaw) * h, s = Math.sin(yaw) * h; e[0] = e[10] = c; e[2] = -s; e[8] = s; e[5] = h; e[12] = x; e[13] = 0; e[14] = z; }
+  // One walker this frame: their stride (locked to how fast they really go), the umbrella arm coming up in rain, an idle
+  // when they wait; then their instance, and their umbrella in their hand. Returns the umbrella count.
   walker(a, dt, dp, wantU, nu) {
     const B = this.crowd.bank(a.av); if (!B) return nu;
-    const C = B.bake.clips, moving = !(a.stop > 0 || a.parked);
-    a.mv = Math.max(0, Math.min(1, a.mv + (moving ? dt : -dt) * 3));
+    const C = B.bake.clips;
+    a.mv = Math.max(0, Math.min(1, a.mv + (a.go > 0.35 ? dt : -dt) * 3));
     const loco = C[a.style], umb = C.umb;
-    a.cyc = (a.cyc + dt * a.mv * a.v / (loco.stride * a.h)) % 1; a.it += dt;
+    a.cyc = (a.cyc + dt * a.mv * a.go / (loco.stride * a.h)) % 1; a.it += dt;
     // umbrellas open (and fold) over half a second; the arm comes up to hold it
     const uT = a.ur < wantU ? 1 : 0; a.uo += Math.sign(uT - a.uo) * Math.min(Math.abs(uT - a.uo), dt * 2.2);
     const uw = a.uo * a.uo * (3 - 2 * a.uo);
     if (!this.seen(a.x, a.z, dp)) return nu;
+    this.pose(a.x, a.z, a.yaw, a.h);
     let A = loco, fa = a.cyc * loco.n, Bc = umb, fb = a.cyc * umb.n, w = uw;
     if (a.mv < 1 && uw < 0.5) { A = C.idle; fa = a.it * C.idle.fps; Bc = loco; fb = a.cyc * loco.n; w = a.mv; }
     this.crowd.put(B, this.lodAt(dp), this.o.matrix, A.row, A.n, fa, Bc.row, Bc.n, fb, w);
@@ -424,71 +349,72 @@ export class Traffic {
     if (pl.speed > 1.5) pl.speed = 1.5;
   }
   update(dt) {
-    const P = this.g.player.pos, low = P.y < 1.5; // traffic ignores you overhead (the board, the suit, a roof)
+    const P = this.g.player.pos, low = Math.abs(P.y) < 1.5; // traffic ignores you overhead (the board, the suit, a roof) and underground
     const R = rhythm(this.g), cam = this.g.camera;
     cam.updateMatrixWorld(); this.pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); this.fr.setFromProjectionMatrix(this.pm);
     // when fewer should be out, the extras leave only where nobody sees it (out of frame, or far off), a few a second
     this.dropT += dt; const drops = Math.floor(this.dropT / 0.15); this.dropT -= drops * 0.15;
+    // (which of the people about is dressed like you, so that you don't run into yourself)
+    const cast = this.crowd.cast, wear = this.g.player.char.outfit;
+    if (wear !== this.wear || cast.length !== this.wearN) { this.wear = wear; this.wearN = cast.length; this.walkers.mine = cast.findIndex(id => outfitOf(id.split('~').pop()) === wear); }
+    this.walkers.update(dt, P, this.askFor, { title: this.g.state === 'title' || this.g.state === 'pick', hurry: this.hurryOf });
     let nu = 0; const um = this.umb, wantU = R.umbrella;
     this.crowd.begin();
-    for (const kind in this.kinds) {
-      const K = this.kinds[kind];
-      const want = this.wantOf(kind, K, R);
+    for (const a of this.kinds.ped.agents) nu = this.walker(a, dt, Math.sqrt((a.x - P.x) ** 2 + (a.z - P.z) ** 2), wantU, nu);
+    um.count = nu; um.visible = nu > 0; if (nu) { um.instanceMatrix.needsUpdate = true; um.instanceColor.needsUpdate = true; }
+    this.riders(dt, P, low);
+    for (const kind of ['car', 'bus']) {
+      const K = this.kinds[kind], want = this.wantOf(kind, K, R);
       // recycle far agents (in place: no per-frame arrays)
       let n = 0, extra = K.agents.length - want - (want > 8 ? 1 : 0), dropped = 0; // a little slack so a count on the edge doesn't churn
       for (let k = 0; k < K.agents.length; k++) {
         const a = K.agents[k], d = Math.hypot(a.x - P.x, a.z - P.z);
         if (d >= K.radius * 1.25) { extra--; continue; }
-        // finished agents (stuck between dead ends) leave where nobody sees it; a walker at a door just goes in
-        if (a.done && (d > 60 || !this.fr.intersectsSphere((this.sph.center.set(a.x, 1, a.z), this.sph)) || (kind === 'ped' && a.atDoor))) { extra--; continue; }
-        if (extra > 0 && dropped < drops && (d > 170 || !this.fr.intersectsSphere((this.sph.center.set(a.x, 1, a.z), this.sph)))) { extra--; dropped++; continue; }
+        // finished agents (stuck between dead ends) leave where nobody sees it
+        if (a.done && (d > 60 || !this.walkers.sees(a.x, a.z))) { extra--; continue; }
+        if (extra > 0 && dropped < drops && (d > 170 || !this.walkers.sees(a.x, a.z))) { extra--; dropped++; continue; }
         K.agents[n++] = a;
       }
       K.agents.length = n;
       let guard = 0;
-      while (K.agents.length < want && guard++ < 6) {
-        // walkers often turn up nearby (behind you), so the paths around you feel busy
-        const close = kind === 'ped' && Math.random() < 0.45;
-        const a = this.spawn(kind, P, close ? 14 : K.agents.length < 3 ? 15 : 60, close ? 70 : 0); if (a) { this.posOn(a); K.agents.push(a); }
-      }
+      while (K.agents.length < want && guard++ < 6) { const a = this.spawn(kind, P, K.agents.length < 3 ? 15 : 60); if (a) { this.posOn(a); K.agents.push(a); } }
       let i = 0;
       for (const a of K.agents) {
         // vehicles brake for the player
-        const dpx = P.x - a.x, dpz = P.z - a.z, dp = Math.hypot(dpx, dpz);
-        const ahead = (dpx * Math.sin(a.yaw) + dpz * Math.cos(a.yaw));
-        a.stop = low && (kind === 'car' || kind === 'bus') && dp < 9 && ahead > 0 && ahead < 9 ? 0.5 : Math.max(0, a.stop - dt);
-        if (kind === 'car' || kind === 'bus') {
-          const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw);
-          if (this.g.street && this.g.street.redAt && this.g.street.redAt(a.x, a.z, fx, fz)) a.stop = Math.max(a.stop, 0.1); // red light
-          // keep a gap behind the vehicle ahead in the same lane
-          for (const K2 of [this.kinds.car, this.kinds.bus]) for (const b of K2.agents) {
-            if (b === a) continue; const dx = b.x - a.x, dz = b.z - a.z, fwd = dx * fx + dz * fz;
-            if (fwd > 0 && fwd < (kind === 'bus' || b.kind === 'bus' ? 13 : 7.5) && Math.abs(dx * fz - dz * fx) < 1.6 && (fx * Math.sin(b.yaw) + fz * Math.cos(b.yaw)) > 0.7) { a.stop = Math.max(a.stop, 0.1); break; }
-          }
+        const dpx = P.x - a.x, dpz = P.z - a.z, dp = Math.hypot(dpx, dpz), fx = Math.sin(a.yaw), fz = Math.cos(a.yaw), ahead = dpx * fx + dpz * fz;
+        a.stop = low && dp < 9 && ahead > 0 && ahead < 9 ? 0.5 : Math.max(0, a.stop - dt);
+        if (this.g.street && this.g.street.redAt && this.g.street.redAt(a.x, a.z, fx, fz)) a.stop = Math.max(a.stop, 0.1); // red light
+        // keep a gap behind the vehicle ahead in the same lane
+        for (const K2 of [this.kinds.car, this.kinds.bus]) for (const b of K2.agents) {
+          if (b === a) continue; const dx = b.x - a.x, dz = b.z - a.z, fwd = dx * fx + dz * fz;
+          if (fwd > 0 && fwd < (kind === 'bus' || b.kind === 'bus' ? 13 : 7.5) && Math.abs(dx * fz - dz * fx) < 1.6 && (fx * Math.sin(b.yaw) + fz * Math.cos(b.yaw)) > 0.7) { a.stop = Math.max(a.stop, 0.1); break; }
         }
-        const sp = kind === 'ped' ? 1 + (R.hurry - 1) * a.hk : 1; // brisk in the rain
-        this.advance(a, dt * sp); this.posOn(a);
-        if (low && dp < (kind === 'ped' ? 0.6 : kind === 'bike' ? 1.0 : kind === 'car' ? 2.2 : 3.2) && a.stop <= 0 && !a.parked && kind !== 'ped') this.acts.hitBy(kind, a);
+        this.advance(a, dt); this.posOn(a);
+        if (low && dp < (kind === 'car' ? 2.2 : 3.2) && a.stop <= 0 && !a.parked) this.acts.hitBy(kind, a);
         // a car or bus standing still (at a light, braking for you, or parked at the end of a drive) is solid
-        if (low && (kind === 'car' || kind === 'bus') && (a.stop > 0 || a.parked) && dp < (kind === 'bus' ? 7.5 : 3.8)) this.block(a, kind);
-        this.o.position.set(a.x, 0, a.z); this.o.rotation.set(0, a.yaw, 0); this.o.scale.setScalar(a.h || 1); this.o.updateMatrix();
-        if (K.crowd) { nu = this.walker(a, dt * sp, dp, wantU, nu); continue; }
+        if (low && (a.stop > 0 || a.parked) && dp < (kind === 'bus' ? 7.5 : 3.8)) this.block(a, kind);
+        this.pose(a.x, a.z, a.yaw, 1);
         if (K.batch) this.carAt(K.batch, i, a, dp);
-        else { K.m.setMatrixAt(i, this.o.matrix); K.m.setColorAt(i, a.col); K.ph.setX(i, a.phase); }
+        else { K.m.setMatrixAt(i, this.o.matrix); K.m.setColorAt(i, a.col); }
         i++;
-        if (kind === 'bike') {
-          // the rider: one turn of the cranks for every two of the wheels (0.32 m)
-          const B = this.crowd.bank(a.av), ride = B && B.bake.clips.ride;
-          if (ride) { a.cr = (a.cr + dt * a.v / (4 * Math.PI * 0.32)) % 1; if (this.seen(a.x, a.z, dp)) this.crowd.put(B, this.lodAt(dp), this.o.matrix, ride.row, ride.n, a.cr * ride.n, ride.row, ride.n, 0, 0); }
-        }
-      }
-      if (K.crowd) {
-        um.count = nu; um.visible = nu > 0; if (nu) { um.instanceMatrix.needsUpdate = true; um.instanceColor.needsUpdate = true; }
-        continue;
       }
       if (K.batch) { this.carsShown(K.batch, i); continue; }
-      K.m.count = i; K.m.instanceMatrix.needsUpdate = true; if (K.m.instanceColor) K.m.instanceColor.needsUpdate = true; K.ph.needsUpdate = true;
+      K.m.count = i; K.m.instanceMatrix.needsUpdate = true; K.m.instanceColor.needsUpdate = true;
     }
     this.crowd.end();
+  }
+  // the bikes in the picture and their riders; one that runs into you knocks you back
+  riders(dt, P, low) {
+    const M = this.kinds.bike.m; let i = 0;
+    for (const a of this.kinds.bike.agents) {
+      const dx = P.x - a.x, dz = P.z - a.z, dp = Math.sqrt(dx * dx + dz * dz);
+      if (low && dp < 1.1 && a.go > 1 && Math.abs(dx * a.fz - dz * a.fx) < 0.5) this.acts.hitBy('bike', a);
+      a.cr = (a.cr + dt * a.go / (4 * Math.PI * 0.32)) % 1;   // (one turn of the cranks for every two of the wheels: 0.32 m)
+      if (!this.seen(a.x, a.z, dp)) continue;
+      this.pose(a.x, a.z, a.yaw, 1); M.setMatrixAt(i, this.o.matrix); M.setColorAt(i, a.col); i++;
+      const B = this.crowd.bank(a.av), ride = B && B.bake.clips.ride;
+      if (ride) this.crowd.put(B, this.lodAt(dp), this.o.matrix, ride.row, ride.n, a.cr * ride.n, ride.row, ride.n, 0, 0);
+    }
+    M.count = i; if (i) { M.instanceMatrix.needsUpdate = true; M.instanceColor.needsUpdate = true; }
   }
 }

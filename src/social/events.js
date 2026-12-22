@@ -8,6 +8,7 @@ import { groundRing, disposeObj, buildSnowman, buildMound } from './fx.js';
 import { esc, fmtT, fmtD, ord, rng, num } from './util.js';
 import { Race, Tag, RALLY } from './jobs.js';
 import { bus } from '../bus.js';
+import { GROUND } from '../layers.js';
 
 export const SLOT = 15 * 60e3, LIVE = 3 * 60e3, WARN = 120e3;
 export const EVENTS = [
@@ -72,7 +73,7 @@ export class Events {
     // the zone ring, on the ground, when it's soon or live
     const nx = this.schedule(1)[0], soon = (nx.start - I.now) <= WARN, zev = I.live ? ev : soon ? nx.ev : null;
     if (this.zone && this.zone.userData.k !== (zev && zev.k)) { this.g.scene.remove(this.zone); disposeObj(this.zone); this.zone = null; }
-    if (zev && !this.zone) { this.zone = groundRing(zev.r, '#ffd25a', 0.22, 4); this.zone.userData.k = zev.k; this.zone.position.set(zev.c[0], 0.07, zev.c[1]); this.g.scene.add(this.zone); }   // (a hand's breadth wide whatever its radius)
+    if (zev && !this.zone) { this.zone = groundRing(zev.r, '#ffd25a', 0.22, 4); this.zone.userData.k = zev.k; this.zone.position.set(zev.c[0], GROUND.mark, zev.c[1]); this.g.scene.add(this.zone); }   // (a hand's breadth wide whatever its radius)
     if (this.zone) this.zone.visible = S.playing();
     if (zev) {
       this.zone.material.opacity = 0.3 + 0.15 * Math.sin(S.t * 2.5);

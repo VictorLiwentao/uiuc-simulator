@@ -10,8 +10,10 @@ import * as THREE from 'three';
 import { U, fogify } from './env.js';
 import { GLSL_NOISE, GLSL_ROOF, GLSL_WEATHER } from './materials.js';
 import { ring } from './data.js';
+import { drape, gridH } from './ground.js';
+import { GROUND } from './layers.js';
 
-const TENNIS = [23.77 / 2, 10.97 / 2], Y = 0.02, FENCE = 3.05, BAY = 3;
+const TENNIS = [23.77 / 2, 10.97 / 2], Y = GROUND.on(GROUND.under), FENCE = 3.05, BAY = 3;   // (a step above the other areas: some lie on a mapped lot or pitch)
 const DRAWN = [[-772, -556]];                                   // Scott Park's (green-street-edge.js)
 const inRing = (x, z, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
 
@@ -92,6 +94,8 @@ export function planCourts(world) {
     groups.push(g);
   }
   const drawn = new Set(all.map(c => c.i));
+  // what the map has within a group (service boxes, mini courts) goes with it
+  world.areas.forEach((a, i) => { const f = a[1], x = f[0] / 10, z = f[1] / 10; for (const g of groups) if (Math.abs(x - g.x) < 90 && Math.abs(z - g.z) < 90) { let all = true; for (let k = 0; k < f.length && all; k += 2) { const dx = f[k] / 10 - g.x, dz = f[k + 1] / 10 - g.z, u = dx * g.ux + dz * g.uz, v = dz * g.ux - dx * g.uz; all = u > g.u0 && u < g.u1 && v > g.v0 && v < g.v1; } if (all) drawn.add(i); } });
   for (const g of groups) world.areas.push(['court', [[g.u0, g.v0], [g.u1, g.v0], [g.u1, g.v1], [g.u0, g.v1]].flatMap(([u, v]) => g.at(u, v).map(k => Math.round(k * 10))), [], -1]), drawn.add(world.areas.length - 1);
   return { groups, drawn };
 }
@@ -99,7 +103,8 @@ export function planCourts(world) {
 // a hoop's pole stands 60 cm behind the end line, or as far as the paving goes (not on a path)
 const poleAt = (g, c, s) => Math.min(c.hl + 0.6, (s > 0 ? g.u1 : -g.u0) - 0.12);
 
-export function buildCourts({ groups }, scene) {
+export function buildCourts({ groups }, scene, terrain) {
+  const TR = terrain && terrain.on && terrain.k ? terrain : null;
   const P = [], N = [], C = [], A = [];               // solid parts: position, normal, colour, aCourt (0 0 0 0 = plain paint)
   const VP = [], VA = [];                                     // see-through: position; along, up, kind (0 fence, 1 net)
   const lin = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
@@ -120,11 +125,12 @@ export function buildCourts({ groups }, scene) {
     const { row, at, ux, uz } = g;
     row.forEach((c, k) => {
       const v0 = k ? (row[k - 1].v + c.v) / 2 : g.v0, v1 = k < row.length - 1 ? (row[k + 1].v + c.v) / 2 : g.v1;
-      const nu = Math.ceil((g.u1 - g.u0) / 4), nv = Math.ceil((v1 - v0) / 4), hl = c.tennis || c.full ? c.hl : -c.hl;
-      const p = (i, j) => { const u = g.u0 + (g.u1 - g.u0) * i / nu, v = v0 + (v1 - v0) * j / nv; return [u, v]; };
-      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) for (const [u, v] of [p(i, j), p(i, j + 1), p(i + 1, j + 1), p(i, j), p(i + 1, j + 1), p(i + 1, j)]) {
-        const [x, z] = at(u, v); P.push(x, Y, z); N.push(0, 1, 0); C.push(1, 1, 1); A.push(u, v - c.v, hl, c.hw);
-      }
+      const nu = TR ? 1 : 8, nv = TR ? 1 : 5, hl = c.tennis || c.full ? c.hl : -c.hl;
+      // (on the drawn land, as the other paved areas)
+      const put = (x, z) => { const dx = x - g.x, dz = z - g.z; P.push(x, Y + (TR ? Math.max(0, gridH(TR, x, z) - TR.height(x, z)) : 0), z); N.push(0, 1, 0); C.push(1, 1, 1); A.push(dx * ux + dz * uz, dz * ux - dx * uz - c.v, hl, c.hw); };
+      const emit = (q) => { for (let i = 2; i < q.length / 2; i++) { put(q[0], q[1]); put(q[2 * i - 2], q[2 * i - 1]); put(q[2 * i], q[2 * i + 1]); } };
+      const p = (i, j) => at(g.u0 + (g.u1 - g.u0) * i / nu, v0 + (v1 - v0) * j / nv);
+      for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) for (const q of [[p(i, j), p(i, j + 1), p(i + 1, j + 1)], [p(i, j), p(i + 1, j + 1), p(i + 1, j)]]) if (TR) drape(TR, ...q.flat(), emit); else emit(q.flat());
       if (c.tennis) {      // the net: posts a metre outside the court, 1.07 m high there and 0.91 m in the middle
         const w = Math.min(6.4, c.v - v0 - 0.2, v1 - c.v - 0.2), h = (s) => 0.914 + 0.156 * Math.abs(s);
         for (const s of [-1, 1]) { const [x, z] = at(0, c.v + s * w); bar(x, Y, z, ux, uz, 0.08, 0.08, 1.07, STEEL); }

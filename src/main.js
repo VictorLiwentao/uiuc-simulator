@@ -262,7 +262,7 @@ async function boot() {
   const terrain = new Terrain(TERRAIN ? world.terrain : null); terrain.setEnabled(TERRAIN);
   const courts = planCourts(world);
   const ground = buildGround(world, scene, quality, terrain, courts.drawn);
-  buildCourts(courts, scene);
+  buildCourts(courts, scene, terrain);
   setLoad(0.47, 'Raising ten thousand buildings…'); await yieldFrame();
   // dev only: tag landmark faces with the source lines that made them (tools/flicker-check.mjs names them)
   if ((typeof __DEV__ === 'undefined' || __DEV__) && params.has('trace')) await import('./dev/trace.js');

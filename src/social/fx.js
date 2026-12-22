@@ -1,6 +1,7 @@
 // Social visuals: snow puffs (one Points draw), snow splats on the ground and walls (one instanced draw), checkpoint
 // rings, speech bubbles and labels as sprites, ground rings for arenas, and the snowmen of the Snowball Showdown.
 import * as THREE from 'three';
+import { GROUND } from '../layers.js';
 import { fogify } from '../env.js';
 
 const N_PUFF = 420, N_SPLAT = 40;
@@ -155,7 +156,7 @@ export function checkpointRing(radius, color = '#ff7a2a') {
 // a flat ground ring marking an arena (tag) or a start pad
 export function groundRing(radius, color = '#ff7a2a', width = 0.5, perM = 2) {
   const m = new THREE.Mesh(new THREE.RingGeometry(radius - width, radius, Math.max(48, radius * perM | 0)), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true }));
-  m.rotation.x = -Math.PI / 2; m.position.y = 0.06; m.renderOrder = 2; m.name = 'social-arena';
+  m.rotation.x = -Math.PI / 2; m.position.y = GROUND.mark; m.renderOrder = 2; m.name = 'social-arena';
   return m;
 }
 // a soft light column (pings, lobby pads)
@@ -168,7 +169,7 @@ export function beam(color = '#ff7a2a', h = 30, r = 0.45) {
   m.position.y = h / 2; m.name = 'social-beam';
   const g = new THREE.Group(); g.add(m);
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.4, 36), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true }));
-  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.07; g.add(ring); g.userData.ring = ring;
+  ring.rotation.x = -Math.PI / 2; ring.position.y = GROUND.mark; g.add(ring); g.userData.ring = ring;
   return g;
 }
 
