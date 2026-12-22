@@ -2,7 +2,7 @@
 // player's shoes, the crowd's and its bikes: how far each tyre or sole lies above or below the highest thing drawn under
 // it, found by testing the drawn triangles themselves (not the picture src/footing.js reads its heights from).
 //
-//   node tools/feet-check.mjs [dir, default dist] [--q high|low] [--only bikes|feet] [--at "x,z,yaw;..."] [--all 1]
+//   node tools/feet-check.mjs [dir, default dist] [--q high|low] [--only bikes|feet|cars] [--at "x,z,yaw;..."] [--all 1]
 // Allowed: 1.5 cm for a parked bike's tyre and for a shoe or a ridden bike that sinks in. --all 1 lists every one that is
 // further off, not just the first few. Exit code 0 good, 1 something sinks or floats, 2 could not run.
 import puppeteer from 'puppeteer-core';
@@ -78,6 +78,7 @@ function tools() {
   // stand the player there and let the street's dressing and the picture of the ground catch up, without playing on
   const visit = (x, z) => {
     const P = g.player, F = g.footing, st = g.street; P.pos.set(x, 0, z); g.camera.position.set(x, 2, z);
+    if (g.ground.update) g.ground.update(x, z);   // (the lawn's fine grid goes with the camera)
     for (let i = 0; i < 4000; i++) { st.update(0.016, P.pos); if (!st.job && st.center && Math.hypot(st.center[0] - x, st.center[1] - z) <= st.R * 0.28) break; }
     g.landmarks.update(0, g);
     F.t = 0; for (let i = 0; i < 400; i++) { F.update(1, x, z); if (!F.job && !F.sync && F.ok && Math.hypot(F.cx - x, F.cz - z) < 4 && F.street === st.center) break; }
@@ -91,7 +92,7 @@ async function bikes() {
   // (the rack module's, and those that street modules draw themselves: as matrices of the same kind)
   const R = g.bikeRacks.src, O = g.contact.list.bikes, n0 = R.length / 16, n = n0 + O.length / 6, E = new Float32Array(n * 16); E.set(R);
   for (let i = n0, o = 0; i < n; i++, o += 6) E.set([O[o + 3] * O[o + 5], 0, O[o + 4] * O[o + 5], 0, 0, 1, 0, 0, 0, 0, 0, 0, O[o], O[o + 1], O[o + 2], 1], i * 16);
-  const pts = new Float32Array(n * 4), of = (i, s, k) => E[i * 16 + 12 + k] + s * 0.52 * E[i * 16 + k];
+  const pts = new Float32Array(n * 4), of = (i, s, k) => E[i * 16 + 12 + k] + s * 0.52 * E[i * 16 + k] + (i < n0 ? 0 : 0.16 * (k ? E[i * 16] : -E[i * 16 + 2]));   // (beside those drawn in one piece with their street: they would find themselves)
   for (let i = 0; i < n; i++) { pts[i * 4] = of(i, -1, 0); pts[i * 4 + 1] = of(i, -1, 2); pts[i * 4 + 2] = of(i, 1, 0); pts[i * 4 + 3] = of(i, 1, 2); }
   const what = new Uint16Array(n * 2), top = C.under(pts, C.still(), undefined, what), cells = new Map(), W = 40, off = [], gaps = []; await tick();
   for (let i = 0; i < n; i++) { const k = Math.floor(E[i * 16 + 12] / W) + ',' + Math.floor(E[i * 16 + 14] / W); let c = cells.get(k); if (!c) cells.set(k, c = []); c.push(i); }
@@ -110,6 +111,19 @@ async function bikes() {
   }
   gaps.sort((a, b) => a - b);
   return { n, cells: cells.size, at0, off, mean: +(gaps.reduce((a, b) => a + b, 0) / gaps.length).toFixed(4), worst: +(gaps.at(-1) || 0).toFixed(4), gone: [...(window.__gone || [])] };
+}
+// every car parked in a lot (car-kit.js): how far its tyres lie above what is drawn there, by 60 m square: [x, z, cars, the
+// mean gap, the worst, what they stand on]
+async function cars() {
+  const g = window.game, C = window.__gc, A = g.contact.list.cars, n = A.length / 6, pts = new Float32Array(n * 8), w = new Uint16Array(n * 4), by = new Map();
+  for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { const o = i * 6, a = k < 2 ? 1.35 : -1.35, b = k % 2 ? 0.75 : -0.75; pts[i * 8 + k * 2] = A[o] + A[o + 3] * a - A[o + 4] * b; pts[i * 8 + k * 2 + 1] = A[o + 2] + A[o + 4] * a + A[o + 3] * b; }
+  const low = [...Array(n).keys()].filter(i => A[i * 6 + 1] < 0.35), h = C.under(pts, C.still(), undefined, w);   // (not those up on a deck)
+  for (const i of low) {
+    const y = A[i * 6 + 1], d = [0, 1, 2, 3].map(k => y - h[i * 4 + k]), m = d.reduce((a, b) => a + b, 0) / 4, k = Math.floor(A[i * 6] / 60) + ',' + Math.floor(A[i * 6 + 2] / 60);
+    const e = by.get(k) || { x: A[i * 6], z: A[i * 6 + 2], n: 0, sum: 0, worst: 0, on: {} }; if (!by.has(k)) by.set(k, e);
+    e.n++; e.sum += m; if (Math.abs(m) > Math.abs(e.worst)) e.worst = m; const t = C.names[w[i * 4]]; e.on[t] = (e.on[t] || 0) + 1;
+  }
+  return { n: low.length, lots: [...by.values()].map(e => [+e.x.toFixed(0), +e.z.toFixed(0), e.n, +(e.sum / e.n).toFixed(3), +e.worst.toFixed(3), Object.entries(e.on).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => k + ' x' + v).join(' / ')]) };
 }
 // one place: the player's soles, the crowd's lower sole and its bikes within 25 m, in metres over what is drawn (-: sunk in)
 async function feet(x, z, yaw) {
@@ -147,12 +161,13 @@ try {
   await page.goto(`http://localhost:${port}/?debug&snap${ONLY === 'feet' ? '=near' : ''}&keepcpu&q=${Q}&wx=clear&t=13`, { waitUntil: 'load', timeout: 0 });
   await page.waitForFunction('window.__ready === true || !!document.querySelector("#loaderr:not(.hidden)")', { timeout: 900000, polling: 500 });
   await page.evaluate(() => { game.hud.startPlay(); game.state = 'play'; }); await page.evaluate(tools);
-  if (ONLY !== 'feet') {
+  if (ONLY === 'cars' || ALL) { const r = await page.evaluate(cars); console.log(`cars in lots: ${r.n}; x, z, cars, mean gap, worst, on what:`); for (const l of r.lots) console.log('  ' + l.join(', ')); }
+  if (ONLY !== 'feet' && ONLY !== 'cars') {
     const r = await page.evaluate(bikes), show = ALL ? r.off : r.off.slice(0, 12);
     console.log(`parked bikes (${Q}): ${r.n} in ${r.cells} squares; on the plane itself ${r.at0} would sink in more than 1.5 cm; now ${r.off.length} are off by more (mean ${r.mean} m, worst ${r.worst} m)${r.gone.length ? `; no CPU copy of ${r.gone.join(', ')}` : ''}`);
     for (const o of show) console.log('  x, z, rear gap, front gap, ground under each, whose, on what:', o.join(', ')); if (r.off.length) bad = 1;
   }
-  if (ONLY !== 'bikes') for (const [x, z, yaw] of AT) {
+  if (ONLY !== 'bikes' && ONLY !== 'cars') for (const [x, z, yaw] of AT) {
     if (ONLY === 'feet') await page.evaluate((x, z) => game.landmarks.buildNear(x, z, 120), x, z);
     const r = await page.evaluate(feet, x, z, yaw || 0), low = (a) => (a && a.length ? Math.min(...a) : null), sunk = (a) => (a || []).filter(v => v < -0.015).length;
     console.log(`feet at ${x}, ${z}: you ${JSON.stringify(r.you)}; crowd ${(r.crowd || []).length}, lowest ${low(r.crowd)}, ${sunk(r.crowd)} sunk; bikes ${(r.bike || []).length / 2}, lowest ${low(r.bike)}, ${sunk(r.bike)} wheels sunk`);

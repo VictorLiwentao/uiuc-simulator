@@ -519,8 +519,11 @@ export function build(kit) {
     let moved = false;
     for (const G of groups) around(G, F.cx, F.cz, F.W * 0.7, (i) => {
       const o = i * 16, s = G.src, x = G.xs[i], z = G.zs[i];
-      const h = G === gBike ? (F.at(x + 0.52 * s[o], z + 0.52 * s[o + 2]) + F.at(x - 0.52 * s[o], z - 0.52 * s[o + 2])) / 2 : F.at(x, z);
-      if (h === h && Math.abs(s[o + 13] - G.ys[i] - h) > 1e-3) { s[o + 13] = G.ys[i] + h; moved = true; }
+      let h, tilt = 0;
+      if (G === gBike) {   // (one wheel on a path's edge or a kerb: it leans up to it)
+        const a = F.at(x + 0.52 * s[o], z + 0.52 * s[o + 2]), b = F.at(x - 0.52 * s[o], z - 0.52 * s[o + 2]); h = (a + b) / 2; tilt = Math.max(-0.2, Math.min(0.2, (a - b) / 1.04));
+      } else h = F.at(x, z);
+      if (h === h && (Math.abs(s[o + 13] - G.ys[i] - h) > 1e-3 || (G === gBike && Math.abs(s[o + 1] - tilt) > 1e-3))) { s[o + 13] = G.ys[i] + h; if (G === gBike) s[o + 1] = tilt; moved = true; }
     });
     return moved;
   };

@@ -205,6 +205,8 @@ export const PARKED = { cars: [], bikes: [] };
 export const parkedAt = (kit, s, id) => { PARKED.cars.push(s.x, s.y || 0, s.z, Math.cos(s.ang), Math.sin(s.ang), 1); if (id !== undefined) kit.bare(id); };
 export const parkedBike = (x, y, z, ang, size = 1) => { PARKED.bikes.push(x, y, z, Math.cos(ang), Math.sin(ang), size); };
 
+const LOT = 0.02;   // the map's lots lie this high (ground.js)
+
 export function parkedCars(kit, spots, { seed = 7, collide = true } = {}) {
   const { THREE } = kit;
   if (!spots.length) return null;
@@ -223,7 +225,7 @@ export function parkedCars(kit, spots, { seed = 7, collide = true } = {}) {
       Q.setFromAxisAngle(Y, -s.ang + flip + (r() - 0.5) * 0.05);
       const sc = 0.95 + r() * 0.08;
       S.set(sc, 0.97 + r() * 0.06, 0.97 + r() * 0.05);
-      P.set(s.x, s.y || 0, s.z);
+      s.y = s.y || LOT; P.set(s.x, s.y, s.z);
       M.compose(P, Q, S); mesh.setMatrixAt(k, M);
       mesh.setColorAt(k, C.set(PAINT[Math.floor(r() * PAINT.length)]));
       parkedAt(kit, s, collide ? kit.collideBox(s.x, s.z, 4.6 * sc, 1.9, s.ang, (s.y || 0) + 1.5) : undefined);
