@@ -331,8 +331,13 @@ export function makeFacadeKit(kit) {
       // inside out. The decks are what is really that far from every wall, the slopes the band between them and the eaves.
       let decks = kit.inset(r, d); while (!decks.length && d > 0.6) decks = kit.inset(r, d *= 0.8);
       yT = y + d * pitch;
-      const g = new THREE.ShapeGeometry(Object.assign(new THREE.Shape(out.map(([x, z]) => new THREE.Vector2(x, -z))), { holes: decks.map(h => new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, -z)))) }));
-      const v = g.attributes.position; for (let i = 0; i < v.count; i++) v.setXYZ(i, v.getX(i), i < n ? yE : yT, -v.getY(i));
+      // (the eaves are a strip of their own down from the wall's top: a slope drawn straight from deck to eaves cut below it)
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n, a = r[i], b = r[j], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1e-3 || ov < 0.01) continue;
+        quad(p, [out[i][0], yE, out[i][1]], [out[j][0], yE, out[j][1]], [b[0], y, b[1]], [a[0], y, a[1]], [-(b[1] - a[1]) / L, 1, (b[0] - a[0]) / L]);
+      }
+      const g = new THREE.ShapeGeometry(Object.assign(new THREE.Shape(r.map(([x, z]) => new THREE.Vector2(x, -z))), { holes: decks.map(h => new THREE.Path(h.map(([x, z]) => new THREE.Vector2(x, -z)))) }));
+      const v = g.attributes.position; for (let i = 0; i < v.count; i++) v.setXYZ(i, v.getX(i), i < n ? y : yT, -v.getY(i));
       const flat = g.toNonIndexed(); flat.computeVertexNormals(); geo(p, flat);
       for (const q of decks) F.flatPoly(deck || p, q, yT);
     }
