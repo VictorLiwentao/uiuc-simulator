@@ -212,6 +212,12 @@ export class Spawns {
     for (const t of [2.4, 3.6, 4.8]) if (this.under(x - s * t, z + c * t) > 6) f += 3;
     return f;
   }
+  // is a street in the way between here and there? (across the street is not at the building, and traffic hides it)
+  across(x, z, fx, fz) {
+    const l = Math.hypot(fx - x, fz - z), n = Math.ceil(l / 2);
+    for (let i = 1; i < n; i++) if (this.under(x + (fx - x) * i / n, z + (fz - z) * i / n) >= 99) return 10;
+    return 0;
+  }
   // out along the walk in front of a door, 8-21 m from it, facing the door
   doorSpot(d, name) {
     let best = null, bs = 1e9;
@@ -219,7 +225,7 @@ export class Spawns {
       const x = d.x + d.nx * t - d.nz * u, z = d.z + d.nz * t + d.nx * u;
       const s0 = Math.abs(t - 13) * 0.35 + Math.abs(u) * 0.5 + this.under(x, z); if (s0 >= bs) continue;
       if (!this.ok(x, z) || this.boxed(x, z) >= 3 || !this.clearLine(x, z, d.x + d.nx * 1.6, d.z + d.nz * 1.6)) continue;
-      const yaw = Math.atan2(d.x - x, -(d.z - z)), s1 = s0 + this.behind(x, z, yaw); if (s1 >= bs) continue;
+      const yaw = Math.atan2(d.x - x, -(d.z - z)), s1 = s0 + this.across(x, z, d.x, d.z) + this.behind(x, z, yaw); if (s1 >= bs) continue;
       bs = s1; best = { x, z, yaw, name, how: 'door' };
     }
     return best;
@@ -253,13 +259,15 @@ export class Spawns {
           }
         }
         cand.sort((a, b) => a.s - b.s);
-        let tries = 0, best = null, bs = 1e9;
+        let tries = 0, best = null, bs = 1e9, first = null;
         for (const c of cand) {
           if (c.s > 90 || c.s >= bs || ++tries > 400) break;
           if (!this.ok(c.x, c.z) || (P.poly && this.pip(c.x, c.z, P.poly)) || this.boxed(c.x, c.z) >= 3) continue;
           const l = Math.hypot(c.fx - c.x, c.fz - c.z) || 1;
           if (!this.clearLine(c.x, c.z, c.fx - (c.fx - c.x) / l * 1.2, c.fz - (c.fz - c.z) / l * 1.2)) continue;
-          const yaw = Math.atan2(c.fx - c.x, -(c.fz - c.z)), s = c.s + (plain ? 0 : this.behind(c.x, c.z, yaw)); if (s >= bs) continue;
+          const yaw = Math.atan2(c.fx - c.x, -(c.fz - c.z)), a = plain ? 0 : this.across(c.x, c.z, c.fx, c.fz); if (!first && !a) first = c;
+          // (near the spot that is best by the ground: a clear view behind is worth a few steps aside, not the back of the building)
+          const s = c.s + a + (plain ? 0 : this.behind(c.x, c.z, yaw) + (first ? 0.25 * Math.hypot(c.x - first.x, c.z - first.z) : 0)); if (s >= bs) continue;
           bs = s; best = { x: c.x, z: c.z, yaw, name, how: 'bldg' };
         }
         if (best) return best;
