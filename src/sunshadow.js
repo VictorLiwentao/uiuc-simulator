@@ -14,7 +14,9 @@
 // Any scene works: the first shadow-casting directional light of the scene being drawn is "the sun" (interiors have a
 // key light of their own), and the far map only counts for the scene it was made for.
 import * as THREE from 'three';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { TU, GLSL_TERRAIN } from './terrain.js';
+import { params } from './config.js';
 
 // By graphics preset: how far the near map goes (metres each way: the shorter, the finer the shadows by your feet), how
 // far shadows reach in all, how fine the far map is, and how much of it may be drawn in one frame.
@@ -40,14 +42,27 @@ TU.uFarC = { value: new THREE.Vector2() };         // the player (x, z): the rea
 const C = THREE.ShaderChunk;
 C.shadowmap_pars_fragment += /* glsl */`
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-  uniform highp sampler2DShadow uSunMap; uniform highp sampler2DShadow uFarMap;
+  // one blended read: how much of the 2 x 2 texels around c.xy lies no nearer to the sun than c.z
+  #ifdef SUN_PLAIN
+    #define SUN_MAP highp sampler2D
+    float sunRead( SUN_MAP m, vec3 c ) {
+      ivec2 o = ivec2( 0 ), hi = textureSize( m, 0 ) - 1; vec2 t = c.xy * vec2( hi + 1 ) - 0.5, f = fract( t ); ivec2 i = ivec2( t - f );
+      vec4 s = step( c.z, vec4( texelFetch( m, clamp( i, o, hi ), 0 ).x, texelFetch( m, clamp( i + ivec2( 1, 0 ), o, hi ), 0 ).x,
+        texelFetch( m, clamp( i + ivec2( 0, 1 ), o, hi ), 0 ).x, texelFetch( m, clamp( i + 1, o, hi ), 0 ).x ) );
+      return mix( mix( s.x, s.y, f.x ), mix( s.z, s.w, f.x ), f.y );
+    }
+  #else
+    #define SUN_MAP highp sampler2DShadow
+    float sunRead( SUN_MAP m, vec3 c ) { return texture( m, c ); }
+  #endif
+  uniform SUN_MAP uSunMap; uniform SUN_MAP uFarMap;
   uniform mat4 uFarXf; uniform vec4 uFarP; uniform vec2 uFarC;
   // 3 x 3 box filter from four blended reads: each sits between two texels, where the card's own blend gives their weights
-  float shadowBox( highp sampler2DShadow m, float size, vec3 c ) {
+  float shadowBox( SUN_MAP m, float size, vec3 c ) {
     vec2 p = c.xy * size + 0.5, f = fract( p ), i = p - f, w0 = 2.0 - f, w1 = 1.0 + f;
     vec2 a = ( i - 1.5 + 1.0 / w0 ) / size, b = ( i + 0.5 + f / w1 ) / size;
-    return ( w0.y * ( w0.x * texture( m, vec3( a, c.z ) ) + w1.x * texture( m, vec3( b.x, a.y, c.z ) ) )
-           + w1.y * ( w0.x * texture( m, vec3( a.x, b.y, c.z ) ) + w1.x * texture( m, vec3( b, c.z ) ) ) ) / 9.0;
+    return ( w0.y * ( w0.x * sunRead( m, vec3( a, c.z ) ) + w1.x * sunRead( m, vec3( b.x, a.y, c.z ) ) )
+           + w1.y * ( w0.x * sunRead( m, vec3( a.x, b.y, c.z ) ) + w1.x * sunRead( m, vec3( b, c.z ) ) ) ) / 9.0;
   }
   float farShadow( vec3 c ) {
     float k = 1.0;
@@ -59,7 +74,7 @@ C.shadowmap_pars_fragment += /* glsl */`
     vec2 e = min( q.xy, 1.0 - q.xy );
     if ( min( e.x, e.y ) < 0.002 || q.z > 1.0 ) return 1.0;
     #ifdef SHADOW_ONE_TAP
-      float s = texture( uFarMap, q );
+      float s = sunRead( uFarMap, q );
     #else
       float s = shadowBox( uFarMap, uFarP.y, q );
     #endif
@@ -71,7 +86,7 @@ C.shadowmap_pars_fragment += /* glsl */`
     vec2 e = abs( p.xy * 2.0 - 1.0 ); float m = max( e.x, e.y );
     if ( m < 1.0 && p.z + bias <= 1.0 ) {
       #ifdef SHADOW_ONE_TAP
-        s = texture( uSunMap, vec3( p.xy, p.z + bias ) );
+        s = sunRead( uSunMap, vec3( p.xy, p.z + bias ) );
       #else
         s = shadowBox( uSunMap, size.x, vec3( p.xy, p.z + bias ) );
       #endif
@@ -89,16 +104,36 @@ C.shadowmap_pars_fragment += /* glsl */`
 
 // a shadow map as a depth texture for comparing samplers (16 bits a texel: 1.4 cm over the near camera's 900 m). three.js
 // needs a colour texture on every target, so it gets the smallest there is.
+let byHand = false;
 function depthMap(w, h = w) {
   const d = new THREE.DepthTexture(w, h, THREE.UnsignedShortType);
-  d.minFilter = d.magFilter = THREE.LinearFilter; d.compareFunction = THREE.LessEqualCompare;
+  if (!byHand) { d.minFilter = d.magFilter = THREE.LinearFilter; d.compareFunction = THREE.LessEqualCompare; }   // (three.js's own: nearest texel, no comparing)
   return new THREE.WebGLRenderTarget(w, h, { format: THREE.RedFormat, type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, depthTexture: d });
+}
+
+// Can the graphics card's own comparison be trusted? Asked once, with a map of two halves, depth 0.5 and 1: the first
+// must shade a surface at 0.7 and not one at 0.3, and halfway between the two a surface at 0.7 is half shaded. The iPhone
+// simulator says "in shade" to everything (it stands for a chip older than any iPhone's that is still around), so the
+// whole campus lay in the dark there; iOS 15 compared, but did not blend. Where the answers are wrong the maps are read as
+// plain depth and compared by hand (SUN_PLAIN): the same picture, for four times the reads.
+function comparesRight(renderer) {
+  const map = depthMap(2), out = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false }), px = new Uint8Array(4), clear = renderer.state.buffers.depth;
+  const quad = new FullScreenQuad(new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { m: { value: map.depthTexture } },
+    vertexShader: 'void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
+    fragmentShader: 'uniform highp sampler2DShadow m; void main() { gl_FragColor = vec4( texture( m, vec3( 0.2, 0.5, 0.3 ) ), 1.0 - texture( m, vec3( 0.2, 0.5, 0.7 ) ), texture( m, vec3( 0.5, 0.5, 0.7 ) ), 1.0 ); }' }));
+  renderer.setRenderTarget(map); renderer.clear();
+  map.scissor.set(0, 0, 1, 2); map.scissorTest = true; clear.setClear(0.5); renderer.setRenderTarget(map); renderer.clear(); clear.setClear(1);
+  renderer.setRenderTarget(out); quad.render(renderer); renderer.readRenderTargetPixels(out, 0, 0, 1, 1, px); renderer.setRenderTarget(null);
+  map.dispose(); out.dispose(); quad.material.dispose(); quad.dispose();
+  return px[0] > 200 && px[1] > 200 && Math.abs(px[2] - 128) < 40;   // (some browsers blur what a page reads back a little)
 }
 
 // Every scene's first shadow-casting directional light gets such a map. (Set a light's shadow.map to null, as the auto
 // graphics ladder does to change the size, and the next draw makes a new one.)
 export function installSunShadows(renderer) {
   const sm = renderer.shadowMap, draw = sm.render, max = renderer.capabilities.maxTextureSize;
+  byHand = params.has('plainshadows') || !comparesRight(renderer);
+  if (byHand) C.shadowmap_pars_fragment = '#define SUN_PLAIN\n' + C.shadowmap_pars_fragment;
   // A comparing sampler needs a depth texture behind it whether it is read or not (else the card refuses the draw), and
   // three.js has nothing to give it for a map not drawn yet: every map starts out cleared (all lit), and an empty one
   // stands in until there are any.
