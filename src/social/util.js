@@ -63,11 +63,12 @@ export const CSS = `
 #soc { position: absolute; inset: 0; pointer-events: none; font-family: var(--ui); color: var(--ink); }
 #soc .panel { pointer-events: auto; }
 #soc kbd { font-family: var(--ui); font-weight: 700; font-size: 0.82em; display: inline-block; min-width: 1.5em; text-align: center; background: rgba(244,234,216,0.14); border: 1px solid rgba(244,234,216,0.32); border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; line-height: 1.35; }
+/* (these are the places on a wide screen. Phones, and who makes way for whom: hudlayout.js) */
 /* status panel for the current game or event (top right, under the goal) */
 #soc-panel { position: absolute; right: calc(18px + var(--sar)); top: calc(196px + var(--sat)); width: calc(270px * var(--s)); padding: 12px 16px 12px; opacity: 0; transform: translateX(12px); transition: opacity .25s, transform .25s; }
 #soc-panel.on { opacity: 1; transform: none; }
-/* a first-timer's guided start is up in the same column (guide.js publishes its card's bottom as --guide-b) */
-body.guide-up #soc-panel, body.guide-up #soc-feed { top: max(calc(196px + var(--sat)), calc(var(--guide-b, 0px) + 12px)); }
+/* slim, when there isn't room for all of it: the event's name, clock and buttons */
+#soc-panel.slim { width: calc(146px * var(--s)) !important; padding: 9px 11px; } #soc-panel.slim .d, #soc-panel.slim ol, #soc-panel.slim .keys { display: none; } #soc-panel.slim .k { letter-spacing: .14em; }
 #soc-panel .k { font-size: calc(11.5px * var(--s)); font-weight: 800; letter-spacing: .24em; text-transform: uppercase; color: #ffb27a; display: flex; justify-content: space-between; gap: 8px; }
 #soc-panel .k .live { color: #ff6a5a; } #soc-panel .k .live::before { content: '● '; }
 #soc-panel .t { font-family: var(--font); font-size: calc(21px * var(--s)); margin: 3px 0 2px; line-height: 1.15; }
@@ -81,7 +82,7 @@ body.guide-up #soc-panel, body.guide-up #soc-feed { top: max(calc(196px + var(--
 #soc-panel .acts .soc-btn { min-height: 32px; padding: 5px 14px; }
 #soc-panel .keys { font-size: calc(12.5px * var(--s)); opacity: .8; margin-top: 8px; }
 /* kill feed (friendly) */
-#soc-feed { position: absolute; right: calc(18px + var(--sar)); top: calc(196px + var(--sat)); display: flex; flex-direction: column; align-items: flex-end; gap: 5px; transition: top .25s; }
+#soc-feed { position: absolute; right: calc(18px + var(--sar)); top: calc(196px + var(--sat)); display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
 #soc-feed .f { font-size: calc(14px * var(--s)); font-weight: 600; padding: 5px 12px; border-radius: 999px; background: rgba(12,22,40,.72); border: 1px solid rgba(244,234,216,.14); text-shadow: 0 1px 4px rgba(0,0,0,.5); animation: socIn .3s cubic-bezier(.2,.8,.2,1); white-space: nowrap; }
 #soc-feed .f b { font-weight: 800; } #soc-feed .f .me { color: #ffd28a; } #soc-feed .f .ic { margin: 0 6px; color: #bfe8ff; }
 @keyframes socIn { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
@@ -90,7 +91,7 @@ body.guide-up #soc-panel, body.guide-up #soc-feed { top: max(calc(196px + var(--
 #soc-card.on { opacity: 1; transform: none; pointer-events: auto; }
 #soc-card .k { font-size: calc(11.5px * var(--s)); font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: #ffb27a; }
 #soc-card .t { font-family: var(--font); font-size: calc(20px * var(--s)); margin: 4px 0 2px; line-height: 1.2; }
-#soc-card .d { font-size: calc(14px * var(--s)); opacity: .88; line-height: 1.4; }
+#soc-card .d { font-size: calc(14px * var(--s)); opacity: .88; line-height: 1.4; } #soc-card.slim .d, #soc-card.slim .k, #soc-card.slim .bar { display: none; } #soc-card.slim { padding: 9px 14px 11px; } #soc-card.slim .t { font-size: calc(17px * var(--s)); margin: 0; } #soc-card.slim .b { margin-top: 8px; }
 #soc-card .b { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 #soc-card .bar { height: 3px; border-radius: 3px; background: rgba(244,234,216,.15); margin-top: 12px; overflow: hidden; } #soc-card .bar i { display: block; height: 100%; background: var(--gold); }
 .soc-btn { font-family: var(--ui); font-weight: 700; font-size: calc(13.5px * var(--s)); letter-spacing: .06em; padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(244,234,216,.28); background: rgba(244,234,216,.07); color: #f4ead8; min-height: 38px; cursor: pointer; }
@@ -137,7 +138,7 @@ body.guide-up #soc-panel, body.guide-up #soc-feed { top: max(calc(196px + var(--
 .soc-mk { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); text-align: center; white-space: nowrap; font-weight: 700; font-size: calc(12.5px * var(--s)); text-shadow: 0 1px 6px rgba(0,0,0,.9); will-change: transform; }
 .soc-mk .dot { width: 22px; height: 22px; margin: 0 auto 2px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); border: 2px solid #f4ead8; box-shadow: 0 0 12px rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; }
 .soc-mk .dot span { transform: rotate(45deg); font-size: 11px; color: #0d1a30; font-weight: 900; }
-.soc-mk .l { background: rgba(12,22,40,.7); border-radius: 999px; padding: 1px 8px; display: inline-block; }
+.soc-mk .l { background: rgba(12,22,40,.7); border-radius: 999px; padding: 1px 8px; display: inline-block; } .soc-mk.bare .l { display: none; }
 .soc-mk.edge .dot { border-radius: 50%; transform: none; } .soc-mk.edge .dot span { transform: none; }
 .soc-mk.sr { text-align: right; } .soc-mk.sr .dot { margin-right: 2px; margin-left: auto; }
 .soc-mk.sl { text-align: left; } .soc-mk.sl .dot { margin-left: 2px; margin-right: auto; }
@@ -181,23 +182,13 @@ body.guide-up #soc-panel, body.guide-up #soc-feed { top: max(calc(196px + var(--
 .soc-opts { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0; }
 .soc-empty { opacity: .8; font-size: calc(14.5px * var(--s)); line-height: 1.5; padding: 6px 0; }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  /* a first-timer's guided start (guide.js) is up: the panel keeps the event's name, clock and buttons, narrow enough
-     to sit left of the guide's card, and the card keeps its instructions */
-  body.guide-up #soc-panel { width: calc(146px * var(--s)); padding: 9px 11px; top: calc(196px + var(--sat)); }
-  body.guide-up #soc-feed { top: max(calc(150px + var(--sat)), calc(var(--guide-b, 0px) + 8px)); }
-  body.guide-up #soc-panel .d, body.guide-up #soc-panel ol, body.guide-up #soc-panel .keys { display: none; }
-  body.guide-up #soc-panel .k { letter-spacing: .14em; }
-  #soc-panel { right: auto; left: calc(10px + var(--sal)); top: calc(196px + var(--sat)); width: min(calc(240px * var(--s)), 54vw); padding: 9px 12px; }
+  #soc-panel { width: min(calc(240px * var(--s)), 54vw); padding: 9px 12px; }
   #soc-panel .t { font-size: calc(17px * var(--s)); } #soc-panel .big { font-size: calc(24px * var(--s)); } #soc-panel ol { font-size: calc(13px * var(--s)); } #soc-panel .keys { display: none; }
-  #soc-feed { top: calc(150px + var(--sat)); right: calc(10px + var(--sar)); } #soc-feed .f { font-size: calc(12.5px * var(--s)); padding: 4px 10px; }
-  #soc-card { right: calc(90px + var(--sar)); left: 10px; width: auto; bottom: auto; top: calc(186px + var(--sat)); padding: 11px 14px; }
+  #soc-feed .f { font-size: calc(12.5px * var(--s)); padding: 4px 10px; }
+  #soc-card { padding: 11px 14px; }
   #soc-card .t { font-size: calc(17px * var(--s)); } #soc-card .d { font-size: calc(13px * var(--s)); }
   #soc-wheel .it { width: 92px; height: 64px; margin: -32px 0 0 -46px; font-size: 12.5px; }
-  #soc-moves { bottom: calc(260px + var(--sab)); } #soc-moves .mv { width: 74px; height: 74px; }
+  #soc-moves .mv { width: 74px; height: 74px; }
 }
-/* phones on their side: 260px up is the top of the screen (over the compass), and the right-hand third is buttons, so
-   the dance moves go along the bottom, left of centre */
-@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
-  #soc-moves { bottom: calc(12px + var(--sab)); left: calc(50% - 80px); gap: 10px; } #soc-moves .mv { width: 62px; height: 62px; }
-}
+@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) { #soc-moves { gap: 10px; } #soc-moves .mv { width: 62px; height: 62px; } }
 `;

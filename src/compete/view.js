@@ -114,11 +114,9 @@ export const CSS = `
 #hc-pad .f { margin-top: 7px; font-size: calc(12px * var(--s)); opacity: .66; }
 #hc-pad .none { font-size: calc(13.5px * var(--s)); opacity: .8; line-height: 1.35; }
 @media (max-width: 700px) {
-  #hc-pad { left: calc(10px + var(--sal)); right: auto; top: calc(196px + var(--sat)); transform: none; width: min(calc(220px * var(--s)), 56vw); padding: 9px 11px; }
+  #hc-pad { transform: none; width: min(calc(220px * var(--s)), 56vw); padding: 9px 11px; }
   #hc-pad h4 { font-size: calc(14.5px * var(--s)); } #hc-pad li { font-size: calc(12.5px * var(--s)); }
 }
-body:has(#soc-card.on) #hc-pad { opacity: 0; visibility: hidden; }
-@media (max-width: 700px) { body:has(#toasts > .toast) #hc-pad { opacity: 0; visibility: hidden; } }   /* (a phone's toasts share its left column) */
 @media (max-height: 520px) and (orientation: landscape) { #hc-pad { display: none; } }   /* (a phone on its side has no room: the Games tab has the boards) */
 /* ---- the title screen */
 #hc-title { position: absolute; right: calc(4vw + var(--sar)); bottom: calc(44px + var(--sab)); width: min(310px, 34vw); z-index: 2; padding: 14px 16px 12px; border-radius: 16px; text-align: left;

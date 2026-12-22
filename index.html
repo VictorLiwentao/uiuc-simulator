@@ -124,19 +124,24 @@
   #tmenu .tm-keys { font-size: 13px; opacity: 0.6; margin-top: 4px; padding-left: 4px; letter-spacing: 0.02em; }
   #tmenu .tm-keys kbd { font-size: 12px; padding: 0 6px; margin: 0 2px; }
   #tmenu .tm-k, #tmenu .tm-s, #tmenu .tm-small, #tmenu .tm-keys { text-shadow: 0 1px 10px rgba(8,14,28,0.7); }
+  #tmenu .tm-primary .tm-s { text-shadow: 0 1px 3px rgba(120,30,0,0.45); }   /* (a dark one shows as a box on the orange) */
   body.picking #curtain { opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
   body.picking #flylabel { opacity: 0 !important; }
   @media (max-width: 700px) {
-    #curtain.live { padding-left: calc(20px + var(--sal)); padding-right: calc(20px + var(--sar)); background: linear-gradient(90deg, rgba(8,14,28,0.88), rgba(8,14,28,0.5)), linear-gradient(0deg, rgba(8,14,28,0.6), rgba(8,14,28,0) 40%); }
+    /* the campus shows through: darkest behind the words, light above and below them; --shade: lighter after dark, when
+       the view is dark by itself (hud.js nowLine) */
+    #curtain.live { padding-left: calc(20px + var(--sal)); padding-right: calc(20px + var(--sar));
+      background: linear-gradient(90deg, rgba(8,14,28,calc(0.4 * var(--shade, 1))), rgba(8,14,28,0) 85%),
+        linear-gradient(180deg, rgba(8,14,28,calc(0.2 * var(--shade, 1))) 0%, rgba(8,14,28,calc(0.58 * var(--shade, 1))) 26%, rgba(8,14,28,calc(0.6 * var(--shade, 1))) 60%, rgba(8,14,28,calc(0.32 * var(--shade, 1))) 80%, rgba(8,14,28,calc(0.6 * var(--shade, 1))) 100%); }
     #tmenu { width: 100%; margin-top: 26px; }
     #tmenu .tm-primary { padding: 16px 16px 16px 18px; }
     #tmenu .tm-primary .tm-k { font-size: calc(19px * var(--s)); }
     #tmenu .tm-keys { display: none; }
-    #tmenu .tm-s { white-space: normal; }
+    #tmenu .tm-s { white-space: normal; text-wrap: balance; }
+    #curtain.live .crest, #curtain.live .tagline, #curtain.live #madeby { text-shadow: 0 0 3px rgba(8,14,28,.95), 0 0 9px rgba(8,14,28,.9), 0 0 20px rgba(8,14,28,.8); }   /* (small words over lit windows) */
   }
   @media (max-height: 520px) and (orientation: landscape) {
     #curtain.live { justify-content: center; } .crest { display: none; } #curtain.live h1.title { font-size: 40px; } .tagline { display: none; }
-    #flylabel { display: none; }   /* it would sit on the menu */
     #tmenu { margin-top: 14px; gap: 6px; } #tmenu .tm-primary { padding: 11px 18px; } #tmenu .tm-second { padding: 9px 18px; } #tmenu .tm-keys { display: none; }
   }
   #credit { position: fixed; right: calc(10px + var(--sar)); bottom: calc(8px + var(--sab)); font-size: 11px; opacity: 0.62; z-index: 45; }

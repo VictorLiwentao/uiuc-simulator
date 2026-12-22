@@ -87,7 +87,8 @@ const STEPS = [
 ];
 
 const CSS = `
-#guide { display: none; width: calc(320px * var(--s)); max-width: 100%; margin: 0 0 12px auto; text-align: left; font-family: var(--ui); color: #f4ead8; text-shadow: none; pointer-events: none; }
+/* (where it sits and what makes way for what: hudlayout.js; on a wide screen it has the goal's corner and the goal goes under it) */
+#guide { display: none; position: absolute; right: calc(18px + var(--sar)); top: calc(70px + var(--sat)); width: calc(320px * var(--s)); text-align: left; font-family: var(--ui); color: #f4ead8; text-shadow: none; pointer-events: none; }
 #guide.on { display: block; }
 #guide .gc { position: relative; overflow: hidden; padding: 11px 14px 13px; border-radius: 16px; background: linear-gradient(180deg, rgba(18,33,60,.92), rgba(10,18,34,.9));
   border: 1px solid rgba(244,234,216,.16); box-shadow: 0 14px 36px rgba(0,0,0,.38); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
@@ -110,7 +111,8 @@ const CSS = `
 #guide .skip { pointer-events: none; margin: -7px -8px -7px auto; padding: 7px 10px; border-radius: 999px; font: 700 calc(11.5px * var(--s)) var(--ui); letter-spacing: .1em; text-transform: uppercase; color: rgba(244,234,216,.72); transition: background .15s, color .15s; }
 #guide .skip:hover { color: #f4ead8; background: rgba(244,234,216,.1); }
 #guide.fin .skip { visibility: hidden; }
-/* mini: just the step's title, while a live event's panel shares the column */
+/* smaller looks, when there isn't room for all of it (hudlayout.js): slim leaves out the heading, mini is just the step's title */
+#guide.slim:not(.fin) .gk { display: none; } #guide.slim .gb { margin-top: 0; }
 #guide.mini .gk, #guide.mini .hw, #guide.mini .pg, #guide.mini .to, #guide.mini .opts, #guide.mini .acts { display: none !important; }
 #guide.mini .gc { padding: 8px 12px; } #guide.mini .gb { margin-top: 0; align-items: center; }
 #guide.mini .tt { font-size: calc(15.5px * var(--s)); } #guide.mini .ck { width: calc(22px * var(--s)); height: calc(22px * var(--s)); font-size: calc(12px * var(--s)); margin-top: 0; }
@@ -166,9 +168,9 @@ body.guide-goal #goal > .gk, body.guide-goal #goal > .gt, body.guide-goal #goal 
 body.guide-p-suit #travel .md[data-m="suit"], body.guide-p-suit #ttravel button[data-m="suit"] { animation: gdCall 1.2s ease-in-out infinite; opacity: 1; }
 body.guide-p-swing #tweb .tw-swing { animation: gdCall 1.2s ease-in-out infinite; }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  /* 36px: clear of the speed pill beside the minimap. A little wider than the goal column (54vw) where the phone is
-     wide enough, reaching left to just past the place name's column (160px) */
-  #guide { --gw: max(54vw, min(calc(100vw - 176px), 280px)); width: var(--gw); max-width: none; margin-top: 36px; margin-left: calc(54vw - var(--gw)); }
+  /* a little wider than the goal column (54vw) where the phone is wide enough, reaching left to just past the place
+     name's column (160px) */
+  #guide { width: max(54vw, min(calc(100vw - 176px), 280px)); }
   #guide .gc { padding: 9px 11px 11px; border-radius: 14px; }
   #guide .gk { font-size: calc(9.5px * var(--s)); letter-spacing: .13em; gap: 6px; flex-wrap: wrap; row-gap: 2px; }
   #guide .gk > span:first-child { white-space: nowrap; }
@@ -184,13 +186,13 @@ body.guide-p-swing #tweb .tw-swing { animation: gdCall 1.2s ease-in-out infinite
   #guide .opt .oi { width: calc(19px * var(--s)); height: calc(19px * var(--s)); font-size: calc(10.5px * var(--s)); }
   #guide .opt .on2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #guide.big .opt .oi { display: none; } #guide.big .opt { padding: 5px 9px; }
+  #guide .opt { padding: 5px 6px; gap: 5px; } #guide .opt .oi { width: calc(16px * var(--s)); height: calc(16px * var(--s)); border-width: 1.5px; }
   #guide .acts { margin-top: 8px; }
   #guide .acts button { min-height: 38px; padding: 6px 13px; }
 }
-/* phones on their side: the right-hand third is all buttons and the compass runs along the top, so the card sits
-   between the minimap and its speed pill (200px) and the buttons (310px from the right), under the compass */
+@media (max-width: 380px) { #guide .gk { letter-spacing: .04em; gap: 4px; } #guide .dots { gap: 2px; } #guide .skip { letter-spacing: .02em; padding: 7px 6px; } }   /* (its head on one line) */
+/* phones on their side: under the compass, between the minimap with its speed pill and the buttons */
 @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
-  #guide { position: fixed; left: calc(204px + var(--sal)); top: calc(84px + var(--sat)); width: min(380px, calc(100vw - 518px - var(--sal) - var(--sar))); margin: 0; }
   #guide .opt { min-height: 34px; padding: 3px 7px; }
 }
 `;
@@ -212,10 +214,9 @@ export class Guide {
   // ------------------------------------------------------------------ the card
   build() {
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-    const goal = this.g.hud.$('#goal'); if (!goal) return;
     const el = this.el = document.createElement('div'); el.id = 'guide'; el.setAttribute('aria-live', 'polite');
     el.innerHTML = `<div class="gc"><div class="gk"><span>Guided start</span><span class="dots">${STEPS.map(() => '<i></i>').join('')}</span><button class="skip">Skip</button></div><div class="gb"></div></div>`;
-    goal.insertBefore(el, goal.firstChild);   // (in the goal column's flow: a quest's lines go under it, never over)
+    this.g.hud.root.appendChild(el);
     this.$ = (s) => el.querySelector(s);
     this.$('.skip').addEventListener('click', (e) => { e.stopPropagation(); this.skip(); });
     // (a tap on the card's buttons mustn't also look around or walk: the touch zones are underneath)
@@ -245,7 +246,7 @@ export class Guide {
     } else this.flyBtn = null;
     this.txt = {}; this.dots(); this.textSize();
     this.refresh();
-    if (this.vis) { const c = this.$('.gc'), r = c && c.getBoundingClientRect(); if (r && r.width) this.publishBottom(r); }
+    this.g.hud.layout.keep(this.el);   // (something new to read: all of it for a few seconds, whoever else wants the room)
   }
   // write only what changed (this runs a few times a second)
   set(sel, html, prop = 'innerHTML') {
@@ -505,7 +506,7 @@ export class Guide {
       this.lastPos = { x: P.x, z: P.z };
     }
     if (this.startT > 0) { if (!busy) this.startT -= dt; busy = true; }   // (a breath after you start playing)
-    if (busy !== this.wasBusy) { this.wasBusy = busy; this.el.classList.toggle('on', !busy); this.yieldT = 0; this.ovT = 0; }
+    if (busy !== this.wasBusy) { this.wasBusy = busy; this.el.classList.toggle('on', !busy); }
     // targets, a few times a second (and step 5's options)
     if ((this.tgtT -= dt) <= 0) {
       this.tgtT = 0.3;
@@ -521,11 +522,8 @@ export class Guide {
       this.tgt = t;
       if (t && !busy) this.takeCompass(); else if (!t) this.giveCompass();
     }
-    // step aside for anything showing where the card is (a banner, a toast, the suit's hints)
-    if (!busy && (this.ovT = (this.ovT || 0) - dt) <= 0) { this.ovT = 0.15; this.yielding = this.overlapped(); }
-    this.yieldT = !busy && this.yielding ? (this.yieldT || 0) + dt : 0;
-    const vis = !busy && (!this.yielding || (this.yielding < 2 && this.yieldT > HOLD));
-    this.setVis(vis);
+    this.setVis(!busy);
+    const vis = !busy && !g.hud.layout.waiting(this.el);   // (can you see it, or is it waiting for something to pass?)
     this.bodyClass(S, !busy);
     if ((this.refT = (this.refT || 0) - dt) <= 0) { this.refT = 0.2; this.refresh(); }
     if (this.phase === 'finish') {   // the splash and acorns once the screen is clear; the card a while longer
@@ -562,53 +560,8 @@ export class Guide {
     const B = document.body.classList, f = this.g.fun;
     const goal = on && this.run && !(f && f.quests.active), pulse = on && this.vis && this.phase === 'step' && S && S.pulse;
     if (goal !== this._goal) { this._goal = goal; B.toggle('guide-goal', goal); }
-    // guide-up: other panels make room (social/util.js), whenever it's running, not only while shown, since their
-    // moving out of the way is what lets it show
-    const up = !!(on && this.run); if (up !== this._up) { this._up = up; B.toggle('guide-up', up); }
     const p = pulse && !(S.pulse === 'swing' && !this.suitOn()) ? S.pulse : null;
     if (p !== this._pulse) { if (this._pulse) B.remove('guide-p-' + this._pulse); if (p) B.add('guide-p-' + p); this._pulse = p; }
     const ab = this.el && this.el.querySelector('.acts button.gold'); if (ab) ab.classList.toggle('call', !!(pulse && S.pulse === 'travel'));
   }
-  // the card's bottom edge as --guide-b on <body>: the event panel and the players' feed (social/util.js) start below it
-  publishBottom(r) {
-    const gb = Math.round(r.bottom); if (gb === this._gb) return;
-    this._gb = gb; document.body.style.setProperty('--guide-b', gb + 'px');
-    const S = this.g.social; if (S && S.panelHTML && S.placeFeed) S.placeFeed();
-  }
-  // anything else on screen over the card right now? 0 no, 1 yes, 2 yes and wait it out (centred text is measured by
-  // its glyphs, not its full-width box)
-  overlapped() {
-    const c = this.$('.gc'); if (!c) return 0;
-    const r = c.getBoundingClientRect(); if (!r.width) return 0;
-    this.publishBottom(r);
-    const phoneUI = matchMedia(PHONE_UI).matches;
-    const range = this.range || (this.range = document.createRange());
-    let hit = 0, mini = false;
-    for (const [sel, text, kind] of YIELD) {
-      for (const e of document.querySelectorAll(sel)) {
-        if (e.closest('#guide') || !showing(e)) continue;
-        // a live event's panel: on a wide screen it sits below the card (social/util.js); on a phone it goes compact
-        // beside it, and the card shrinks to its title only if the two still share a column
-        if (kind === 'mini' && phoneUI) { const g = this.el.getBoundingClientRect(), pb = e.getBoundingClientRect(); if (pb.left < g.right + 4 && pb.right > g.left - 4) mini = true; else continue; }
-        let b;
-        if (text) { range.selectNodeContents(e); b = range.getBoundingClientRect(); } else b = e.getBoundingClientRect();
-        if (!b.width || !b.height) continue;
-        if (b.left < r.right + 4 && b.right > r.left - 4 && b.top < r.bottom + 4 && b.bottom > r.top - 4) hit = Math.max(hit, kind ? 2 : 1);
-      }
-    }
-    if (mini !== !!this.mini) { this.mini = mini; this.el.classList.toggle('mini', mini); this.ovT = 0.03; return this.yielding || 0; }   // (measure again at the new size)
-    return hit;
-  }
 }
-// on screen: it and everything it sits in are displayed, visible and not faded out
-function showing(e) {
-  for (let x = e; x && x !== document.body; x = x.parentElement) { const cs = getComputedStyle(x); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.08) return false; }
-  return true;
-}
-// what the card makes way for: [selector, measure its text rather than its box, kind]. Most things pass in seconds, so
-// the card waits up to HOLD seconds for them. A live event's panel can stay for minutes: while it's up the card shrinks
-// to its title line ('mini'), and only waits it out if even that is in the way.
-const PHONE_UI = '(max-width: 700px), (pointer: coarse) and (max-height: 500px)';
-const YIELD = [['#banner .bk', true], ['#banner .bt', true], ['#banner .bs', true], ['#celebrate .band'], ['#fun-splash .band'], ['#fun-call', true], ['#fun-count', true],
-  ['#web-ui .wu-hint'], ['#web-ui .wu-card'], ['#web-ui .wu-cue'], ['#soc-card'], ['#soc-panel', false, 'mini'], ['#toasts .toast'], ['#fun-polaroid'], ['#chimes']];
-const HOLD = 20;   // (never hidden for good behind something that stays: a stuck toast, say)

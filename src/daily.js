@@ -12,6 +12,7 @@ import { shortName } from './spawns.js';
 import { FEEDER_DAILY } from './sill-data.js';   // (offered only to players with a squirrel feeder)
 import { rhythm } from './rhythm.js';
 import { isTouch } from './config.js';
+import { touchWords } from './input.js';
 
 const KEY = 'uiuc.daily';
 const DEV = typeof __DEV__ === 'undefined' || __DEV__;
@@ -107,7 +108,7 @@ export const TEMPLATES = [
   } },
   { id: 'feed', w: 2, reward: 120, make(R, C) {
     const q = C.place('Main Quad'); if (!q || !C.g.activities.squirrels) return null;
-    return { key: 'feed', kick: 'Squirrel snacks', title: 'Feed three squirrels', text: `Walk up slowly, stand still and ${isTouch ? 'tap E' : 'press E'} to offer a pecan. The Main Quad is full of them.`, need: 3,
+    return { key: 'feed', kick: 'Squirrel snacks', title: 'Feed three squirrels', text: touchWords('Walk up slowly, stand still and press E to offer a pecan. The Main Quad is full of them.'), need: 3,
       where: () => ({ x: q.x, z: q.z, label: 'Main Quad squirrels' }), go: () => C.g.spawns.find('Main Quad'),
       on: { feed: () => true },
       hint: () => { let r = 1, wet = 0; try { r = rhythm(C.g).squirrel; const k = C.g.weather.cur; wet = k ? Math.max(k.snow || 0, k.rain || 0) : 0; } catch { /* no rhythm yet */ }
@@ -168,7 +169,7 @@ export const TEMPLATES = [
   { id: 'enter', w: 3, reward: 100, make(R, C) {
     const [id, name] = R.pick(ENTER);
     const door = () => C.door(id), at = () => { const d = door(); if (d) return { x: d.x + d.nx * 3, z: d.z + d.nz * 3 }; const p = C.place(name); return p ? { x: p.x, z: p.z } : null; };
-    return { key: 'enter:' + id, kick: 'Step inside', title: short(name).replace(/^the /, 'The '), text: `Go inside ${short(name)} and look around. Walk up to the door and ${isTouch ? 'tap E' : 'press E'}.`,
+    return { key: 'enter:' + id, kick: 'Step inside', title: short(name).replace(/^the /, 'The '), text: touchWords(`Go inside ${short(name)} and look around. Walk up to the door and press E.`),
       where: () => { const p = at(); return p ? { ...p, label: `the door of ${short(name)}` } : null; },
       go: () => { const d = door(); return d ? { x: d.x + d.nx * 5, z: d.z + d.nz * 5, yaw: Math.atan2(-d.nx, d.nz), name } : C.place(name) ? C.g.spawns.find(name) : null; },
       on: { interior: (d) => d.on && d.key === id } };

@@ -15,7 +15,7 @@ export class NPC {
     this.obj = new THREE.Group(); this.obj.name = 'npc'; this.obj.visible = false;
     this.obj.position.set(this.x, 0, this.z);
     this.char = null; // built the first time the player comes near
-    this.marker = fun.fx.marker('!'); this.marker.position.set(this.x, 2.45, this.z); this.marker.visible = false; fun.g.scene.add(this.marker); // shown once play starts (not in the title flyover)
+    this.marker = fun.fx.marker('!'); this.marker.position.set(this.x, 2.05, this.z); this.marker.visible = false; fun.g.scene.add(this.marker); // shown once play starts (not in the title flyover)
     fun.g.scene.add(this.obj);
     this.t = Math.random() * 10; this.waveT = 0; this.greeted = false; this.shadow = null; this.mark = '!';
     fun.g.collision.addCircle && fun.g.collision.addCircle(this.x, this.z, 0.32, 1.8);
@@ -33,7 +33,7 @@ export class NPC {
     this.obj.visible = vis; this.dist = d;
     // markers read from much further away than the body
     this.marker.visible = !!this.mark && d < 260 && !this.hidden;
-    this.marker.position.y = 2.45 + Math.abs(Math.sin(this.fun.t * 3.2 + this.x)) * 0.18; // a Nintendo bounce
+    this.marker.position.y = 2.05 + Math.abs(Math.sin(this.fun.t * 3.2 + this.x)) * 0.18; // a Nintendo bounce
     if (!vis) return d;
     if (!this.char) {
       this.build();
