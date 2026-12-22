@@ -21,7 +21,7 @@ import { nextTask } from './frame.js';
 export const ARRIVE_R = 120;
 // Pacing (ms of building before the page is handed back): behind the title, in play (a phone has less to spare), and
 // while "Getting ready…" covers the screen (each time a whole picture is drawn that nobody waits for, so not too often).
-const SLICE = { title: 14, play: isTouch ? 5 : 8, ready: 160 };
+const SLICE = { title: 14, play: isTouch ? 5 : 8, ready: 120 };
 // how much building (ms at desktop speed, areas.js) the background takes on as one batch
 const GROUP_MS = 150;
 // how long a trip or a door waits for landmark code still on its way (ms): then it goes on with the plain stand-ins,
