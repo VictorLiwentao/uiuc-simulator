@@ -7,6 +7,7 @@ import { U, fogify } from '../env.js';
 import { Collision } from '../collision.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { landmarkMaterial } from '../materials.js';
+import { lmLamps } from '../landmarks/kit.js';
 import { GLSL_TEX, texUniforms } from '../textures.js';
 
 const ringOf = (flat) => { const r = []; for (let i = 0; i < flat.length; i += 2) r.push([flat[i] / 10, flat[i + 1] / 10]); return r; };
@@ -349,7 +350,15 @@ export function buildFlame(game) {
       }
     }
   }
-  const stone = landmarkMaterial({ color: '#ffffff', kind: 2, rough: 0.86, vertexColors: true });
+  // after dark the lamp shines down its own column: a warm light worked into the stone's shader, strongest on the top
+  // block and gone a few metres down (its light on the ground is in the lamps' map: lmLamps below)
+  const plain = landmarkMaterial({ color: '#ffffff', kind: 2, rough: 0.86, vertexColors: true }), stone = plain.clone(), key = plain.customProgramCacheKey();
+  stone.onBeforeCompile = (sh, r) => {
+    plain.onBeforeCompile(sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.62, 0.27) * uNight * (0.6 * exp(min(0.0, vLW.y - 3.6) * 0.75) + 0.07);`);
+  };
+  stone.customProgramCacheKey = () => key + ':flame';
   const gs = S.map(q => { const q2 = q.index ? q.toNonIndexed() : q; for (const k of Object.keys(q2.attributes)) if (!['position', 'normal', 'color'].includes(k)) q2.deleteAttribute(k); return q2; });
   for (const q of gs) q.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(q.attributes.position.count * 2), 2));
   const body = new THREE.Mesh(mergeGeometries(gs), stone);
@@ -372,6 +381,7 @@ export function buildFlame(game) {
   }
   for (const s of [-1, 1]) { game.collision.addBox(x + 0.21, z + s * 2.1, 0.42, 0.3, 0, 1.3); game.collision.addBox(x + 0.1, z + s * 1.74, 0.5, 0.42, 0, 0.9); }
   game.collision.addCircle(x, z, 0.36, 4.4);
+  lmLamps(game.world).push([x, 4.15, z, 0.42, 30]);
   return { x, z, group: g, flame };
 }
 

@@ -14,7 +14,7 @@ export function wayfindFace(g, b, title, rows) {
   head.forEach((t, i) => put(t, mid, b.y + 41 + (i - (head.length - 1) / 2) * 30, 800, head.length > 1 ? 26 : 33, '#ffffff', 'center', 240));
   // the places: the largest type at which no word is wider than its line and all the rows end above the foot; what
   // room is left over is shared out between them (at a fixed size, three long names ran into the foot)
-  const X = 62, W = b.w - X - 12, top = b.y + 88, room = b.y + b.h - 62 - top;
+  const X = 62, W = b.w - X - 26, top = b.y + 88, room = b.y + b.h - 62 - top;
   let px = 25, lines, lh;
   for (; ; px--) {
     g.font = font(700, px); lines = rows.map(r => wrap(r.n, W)); lh = Math.round(px * 1.12);

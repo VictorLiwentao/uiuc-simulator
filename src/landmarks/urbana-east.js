@@ -4,7 +4,7 @@
 // notes are kept with the round's references):
 //  - Gregory Place West and East (JSM, 701 and 700 S Gregory St): four storeys of red brick over cream cast-stone
 //    storefronts, paired white windows, cream bands, a grey shingle roof broken by white-trimmed brick gables.
-//  - The Goodwin Avenue row: The Bread Company, the old Timpone's and the Canopy Club's marquee and hall.
+//  - The Goodwin Avenue row: The Bread Company, 710 Mart and the Canopy Club (its shingled front, marquee and hall).
 //  - St. Patrick Catholic Church, the Central Illinois Mosque, Doris Kelley Christopher Hall, the Early Child
 //    Development Laboratory, the churches, Yugo Urbana and the F29 and University Avenue decks (round 10).
 //  - Campus Circle (1010 W University): a five-storey perimeter block of light grey panels and navy bays over red brick,
@@ -33,9 +33,11 @@ import { parkedCars } from './car-kit.js';
 import { playYard } from './play-yard.js';
 import { makeDecals } from './ground-decal.js';
 import { FACE } from '../layers.js';
+import * as THREE from 'three';
+import { U, fogify } from '../env.js';
 
 const HOUSES = ['w406509765', 'w402039739', 'w406509763', 'r18933808', 'w406509766', 'w175621712', 'w387284196', 'w387284200', 'w175628240'];
-const SPECIAL = ['w137480117', 'w713544481', 'w1172331580', 'r19645296', 'w175621720', 'w175628227', 'r8636142', 'w175621724', 'w643166264', 'w175621688',
+const SPECIAL = ['w137480117', 'w713544481', 'w1172331580', 'r19645296', 'w175621720', 'w175628227', 'r8636142', 'w175621724', 'w643166264', 'w643166263', 'w175621688',
   'w358727577', 'w138383866', 'r18885570', 'w742732549', 'w507635518', 'w361073577'];
 // every other id is built by a spec in specs() below
 const GENERIC = ['r9918015', 'w616022090', 'r7950437', 'w849292769', 'r7950438', 'w651220235', 'r17691263', 'w245375043', 'w1455284410', 'r7963484',
@@ -102,6 +104,7 @@ export function* build(kit) {
   yield;
   const pc = parkedCars(kit, cars, { seed: 29, collide: false });
   if (pc) group.add(pc.mesh);
+  const lit = goodwinRow.lit; goodwinRow.lit = null; if (lit) group.add(lit);
   if (ecdl.ground) { group.add(ecdl.ground); ecdl.ground = null; }
   if (dbgOn) {
     dbg.total = Math.round(cnt()); dbg.shopF = G.nShopF || 0; dbg.trees = G.nTree; dbg.shrubs = G.nShrub; dbg.cars = cars.length;
@@ -113,7 +116,7 @@ export function* build(kit) {
     for (const k of Object.keys(dbg)) if (k.startsWith('g:')) delete dbg[k];
     window.__ueStats = dbg;
   }
-  return { object: group };
+  return { object: group, update: lit ? () => { lit.material.emissiveIntensity = 0.03 + 0.85 * U.uNight.value; } : undefined };
 }
 
 // ================================================================================== building specs
@@ -934,10 +937,9 @@ function gregoryPlace(F, G, C, kit) {
   }
 }
 
-// ================================================================================== Goodwin Avenue: Bread Company, Timpone's, Canopy Club
+// ================================================================================== Goodwin Avenue: Bread Company, 710 Mart, Canopy Club
 function goodwinRow(F, G, C, kit) {
   const P = F.P;
-  const paint = P('brick', '#c9b89a');
   // The Bread Company: white stucco, crenellated parapet, dark awning, red doors, a patio of tables on Goodwin
   G.block({
     id: 'w175621688', n: 1, fh: 4.4, yb: 0.1, gh: 4.4, E: 5.6, wall: C.stuccoW, phi: 0, door: false, grounds: false,
@@ -950,38 +952,107 @@ function goodwinRow(F, G, C, kit) {
       for (const z of [65.6, 68.9, 79.6]) { const x = 292.3; F.cyl(C.dark, 0.45, 0.45, 0.05, x, 0.72, z, 8); F.cyl(C.dark, 0.04, 0.04, 0.72, x, 0, z, 6); for (const s of [-1, 1]) G.bx(C.wood, x, z + s * 0.75, 0.42, 0.42, 0.44, 0.48); kit.collideCircle(x, z, 0.5, 0.8); }
     },
   });
-  // The Canopy Club's front on Goodwin (the old Timpone's outline): cream painted brick under a wood-shake mansard, the
-  // white marquee board with red bands across the front, a dark recessed entry with red doors
-  const cream = P('brick', '#d8cab0');
+  // The Canopy Club and 710 Mart (Commons photo "Thunderbird Theatre, Urbana", 2026): one long front on Goodwin of brown
+  // brick under a deep wood-shake mansard. The marquee stands out of the mansard over the gap between the two outlines,
+  // where the way in to the hall behind lies back from the pavement; to its south a big dark window wall under a triangular
+  // dormer, to its north the shop's windows.
+  const brown = P('brick', '#8f6a4c'), SH = P('roof', '#857c70'), BOARD = P('stone', '#4a2a22'), RED = P('stone', '#6b2226');
+  const front = (e) => e.L > 9 && Math.abs(e.fr.n[0] + 1) < 0.1;
+  const mans = { type: 'mansard', pitch: 2.6, inset: 1.3, ov: 0.3, p: SH, deck: C.membDk, soffit: C.wood };
   G.block({
-    id: 'w643166264', n: 1, fh: 3.8, yb: 0.1, gh: 3.8, E: 4.2, wall: cream, phi: 0, grounds: false, door: false,
-    win: { w: 1.6, h: 1.4, s: 1.0, bay: 3.4, frame: C.dark, mull: true },
-    roof: { type: 'mansard', pitch: 2.6, inset: 1.3, ov: 0.3, p: C.shake, deck: C.membDk, soffit: C.dark },
+    id: 'w643166263', n: 1, fh: 3.8, yb: 0.1, gh: 3.8, E: 4.2, wall: brown, phi: 0, grounds: false, door: false,
+    win: { w: 1.4, h: 1.2, s: 1.2, bay: 4.5, frame: C.dark }, roof: mans,
     edge: (e) => {
-      if (e.L < 15 || Math.abs(e.fr.n[0] + 1) > 0.1) return false;
-      const fr = e.fr, L = e.L, a = 6.0, b = 14.5;      // u runs south along Goodwin
-      F.fq(C.black, fr, a, b, 0, 3.7, -0.01);
-      for (const u of [8.2, 12.3]) { F.fq(C.red, fr, u - 0.9, u + 0.9, 0.05, 2.4, -0.02); F.fq(F.GL, fr, u - 0.35, u + 0.35, 1.2, 2.0, -0.03); }
-      G.fb(C.black, fr, a - 0.3, b + 0.3, 3.5, 3.75, -1.6, 0);
-      G.fw(fr, 2.8, 1.0, 2.7, 2.8, { frame: C.dark, mull: true, sill: C.conc });
-      G.fw(fr, 17.6, 1.0, 2.7, 2.8, { frame: C.dark, mull: true, sill: C.conc });
-      // the marquee
-      G.fb(C.white, fr, 1.2, L - 1.2, 3.9, 7.2, -0.75, -0.2);
-      F.fq(C.red, fr, 1.2, L - 1.2, 3.9, 4.35, -0.76); F.fq(C.red, fr, 1.2, L - 1.2, 6.7, 7.2, -0.76);
-      F.letters(C.red, fr, 'THE CANOPY CLUB', L / 2, 6.0, 0.5, 0.62, -0.77, 0.14);
-      F.letters(C.black, fr, 'LIVE MUSIC', L / 2, 4.75, 0.72, 0.95, -0.77, 0.15);
-      F.letters(C.white, fr, 'TONIGHT', L / 2, 4.02, 0.22, 0.3, -0.77, 0.13);
-      for (const u of [1.2, L - 1.2]) F.sq(C.white, fr, u, 3.9, 7.2, -0.75, -0.2, u < L / 2 ? -1 : 1);
-      F.hq(C.white, fr, 1.2, L - 1.2, 7.2, -0.75, -0.2, 1); F.hq(C.white, fr, 1.2, L - 1.2, 3.9, -0.75, -0.2, -1);
-      G.pad(C.paveDk, fr, a, b, 0, -1.6, 0.045);
+      if (!front(e)) return false;
+      const fr = e.fr;                                  // u runs south along Goodwin, 10 m to the club's way in
+      for (const u of [1.7, 3.9]) G.fw(fr, u, 0.9, 2.75, 1.8, { frame: C.dark, mull: true, sill: C.conc });
+      G.fdoor(fr, 6.1, 0.1, 1.2, 2.5, { frame: C.dark });
+      G.fb(C.black, fr, 1.0, 4.6, 2.95, 3.45, -0.1, 0);
+      F.letters(C.white, fr, ' 10 MART', 2.8, 3.06, 0.28, 0.32, -0.11, 0.17);
+      F.fpoly(C.white, fr, [[1.555, 3.316], [1.73, 3.316], [1.63, 3.05], [1.68, 3.03], [1.805, 3.33], [1.805, 3.364], [1.555, 3.364]], -0.11);   // (the stroke font has no 7)
       return true;
     },
   });
-  // the Canopy Club's hall behind: painted brick, a few small windows, rooftop plant
   G.block({
-    id: 'w175621724', n: 2, fh: 4.0, yb: 0.1, gh: 4.0, E: 8.6, wall: P('brick', '#8a8378'), phi: 0, door: false, grounds: false,
-    win: { w: 1.0, h: 1.0, s: 2.2, bay: 9.0, frame: C.dark },
-    roof: { type: 'flat', par: 0.6, cope: C.dark, wallP: P('brick', '#8a8378') },
+    id: 'w643166264', n: 1, fh: 3.8, yb: 0.1, gh: 3.8, E: 4.2, wall: brown, phi: 0, grounds: false, door: false,
+    win: { w: 1.6, h: 1.4, s: 1.0, bay: 3.4, frame: C.dark, mull: true }, roof: mans,
+    edge: (e) => {
+      if (!front(e)) return false;
+      const fr = e.fr, ud = 12.6;
+      // the window wall: dark glass in a dark grid, a low brick sill
+      G.fb(C.dark, fr, ud - 4.2, ud + 4.2, 0.35, 3.45, -0.05, 0);
+      for (let k = 0; k < 6; k++) for (const [y0, y1] of [[0.45, 2.3], [2.4, 3.35]]) F.fq(F.GL, fr, ud - 4.1 + k * 1.375, ud - 2.8 + k * 1.375, y0, y1, -0.06);
+      G.fw(fr, 18.9, 1.0, 2.7, 1.8, { frame: C.dark, sill: C.conc });
+      // the dormer: a dark glazed triangle upright in the slope, shingled cheeks running back to it
+      const hw = 3.0, y0 = 4.35, y1 = 7.2, dv = -0.34, at = (y) => (y - 4.2) / 2.6 + 0.12;
+      F.fpoly(C.dark, fr, [[ud - hw, y0], [ud + hw, y0], [ud, y1]], dv); F.fpoly(F.GL, fr, [[ud - hw + 0.5, y0 + 0.16], [ud + hw - 0.5, y0 + 0.16], [ud, y1 - 0.36]], dv - 0.01);
+      for (const u of [-1, 0, 1]) F.fq(C.dark, fr, ud + u - 0.04, ud + u + 0.04, y0 + 0.16, y0 + (u ? 1.6 : 2.4), dv - 0.02);
+      for (const s of [-1, 1]) F.tri(SH, fr.P(ud + s * (hw + 0.12), y0 - 0.1, dv - 0.12), fr.P(ud, y1 + 0.12, dv - 0.12), fr.P(ud, y1 + 0.12, at(y1 + 0.12)), [fr.d[0] * s, 1, fr.d[2] * s]);
+      return true;
+    },
+  });
+  // the way in: u runs south from z 91 along the pavement's edge of the two fronts
+  F.site(0, 0, 0);
+  {
+    const fr = F.frame(295.05, 91.0, -1, 0), U0 = 0.2, U1 = 6.8, Y0 = 3.75, Y1 = 6.75, D0 = -1.1, uc = 3.32, BD = 2.3;
+    // the recess: a brick wall 2.3 m back with the glass doors, red leaves under the marquee's soffit
+    F.wall(brown, fr, 2.05, 4.62, 0, Y0, [{ u: uc, w: 1.9, y0: 0.05, y1: 2.75, D: 0.16, noGlass: true }], 0.16, BD);
+    F.door(fr, uc, BD + 0.14, { w: 1.9, h: 2.7, y0: 0.05, leaf: 2.2, frameP: C.dark, leafP: P('stone', '#8f2a2c'), pull: 'bar' });
+    G.pad(C.paveDk, fr, 2.1, 4.5, BD, -1.5, 0.045);
+    { const c = fr.P(uc, 0, BD + 0.5); kit.collideBox(c[0], c[2], 0.8, 2.6, 0, 3.7); }
+    { const p = fr.P(uc, 0, 0.4); kit.entrance(p[0], p[2], -1, 0); }
+    // the marquee: a brown-boarded box run back into both mansards, its shingled hood, and the sign on its face
+    F.fbox(BOARD, fr, U0, U1, Y0, Y1, D0, 4.0);
+    const yh = 7.65, dh = 1.5, tilt = [fr.n[0], 2, fr.n[2]];
+    F.quad(SH, fr.P(U0 - 0.12, Y1, D0 - 0.15), fr.P(U1 + 0.12, Y1, D0 - 0.15), fr.P(U1 + 0.12, yh, dh), fr.P(U0 - 0.12, yh, dh), tilt);
+    for (const [u, s] of [[U0 - 0.12, -1], [U1 + 0.12, 1]]) F.tri(BOARD, fr.P(u, Y1, D0 - 0.15), fr.P(u, yh, dh), fr.P(u, Y1, dh), [fr.d[0] * s, 0, fr.d[2] * s]);
+    F.quad(BOARD, fr.P(U0 - 0.12, Y1, dh), fr.P(U1 + 0.12, Y1, dh), fr.P(U1 + 0.12, yh, dh), fr.P(U0 - 0.12, yh, dh), [-fr.n[0], 0, -fr.n[2]]);
+    F.hq(BOARD, fr, U0 - 0.12, U1 + 0.12, Y1 - 0.01, D0 - 0.15, D0, -1);
+    G.fb(C.black, fr, U0, U1, Y0, Y1 - 0.02, D0 - 0.06, D0);
+    F.fq(RED, fr, U0 + 0.12, U1 - 0.12, Y0 + 0.1, Y0 + 0.4, D0 - 0.07);
+    const um = (U0 + U1) / 2, d = D0 - 0.07;
+    F.letters(RED, fr, 'THE CANOPY CLUB', um, 5.93, 0.46, 0.41, d - 0.01, 0.18);
+    F.letters(C.black, fr, 'LIVE MUSIC', um, 4.72, 0.5, 0.46, d - 0.01, 0.17);
+    for (const y of [4.52, 5.42]) F.fq(P('stone', '#a9a88a'), fr, U0 + 0.12, U1 - 0.12, y - 0.012, y + 0.012, d - 0.006);
+    // the boards and the two poster cases beside the way in are lit from behind after dark: one small mesh of their own
+    const pane = [], lite = (hex, u0, u1, y0, y1, dd) => {
+      const g = new THREE.BufferGeometry(), q = [fr.P(u0, y0, dd), fr.P(u1, y0, dd), fr.P(u1, y1, dd), fr.P(u0, y1, dd)];
+      g.setAttribute('position', new THREE.Float32BufferAttribute([0, 1, 2, 0, 2, 3].flatMap(i => q[i]), 3)); g.computeVertexNormals(); kit.tint(g, hex); pane.push(g);
+    };
+    lite('#e9ebe6', U0 + 0.12, U1 - 0.12, 5.7, Y1 - 0.14, d); lite('#dcdfb0', U0 + 0.12, U1 - 0.12, Y0 + 0.5, 5.6, d);
+    for (const u of [1.1, 5.5]) {
+      F.fbox(C.black, fr, u - 0.62, u + 0.62, 0.75, 2.55, -0.07, 0.06); lite('#d9d2c2', u - 0.52, u + 0.52, 0.85, 2.45, -0.08);
+      for (const [a, b, y0, y1, c] of [[-0.42, 0.42, 1.75, 2.33, '#3b5a78'], [-0.42, -0.05, 1.0, 1.62, '#9a4a35'], [0.05, 0.42, 1.0, 1.62, '#4a5a3a']]) F.fq(P('stone', c), fr, u + a, u + b, y0, y1, -0.09);
+    }
+    const mat = fogify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.03 }), (sh) => { sh.fragmentShader = sh.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = emissive * vColor.rgb;'); });
+    goodwinRow.lit = kit.merge(pane, mat, { shadow: false });
+  }
+  // the hall behind them: dark brown brick between piers, a band under the coping, high windows, steel doors out to
+  // Nevada Street and the yard behind, plant on the roof
+  const hall = P('brick', '#76503f'), pierP = P('brick', '#694536');
+  G.block({
+    id: 'w175621724', n: 2, fh: 4.2, yb: 0.1, gh: 4.2, E: 9.2, wall: hall, phi: 0, door: false, grounds: false,
+    win: { w: 1.6, h: 1.0, s: 2.0, bay: 4.6, frame: C.dark, mull: true, sill: C.conc }, skip: (e, k, f) => f === 0,
+    base: { p: C.concDk, h: 0.5 }, cornice: { p: pierP, h: 0.5, out: 0.12 },
+    roof: { type: 'flat', par: 0.6, cope: C.dark, wallP: hall },
+    edge: (e) => {
+      const fr = e.fr, L = e.L; if (L < 8) return false;
+      const nb = Math.max(1, Math.round((L - 2) / 4.6)), b = (L - 2) / nb;
+      for (let k = 0; k <= nb; k++) G.fb(pierP, fr, 1 + b * k - 0.3, 1 + b * k + 0.3, 0.5, 8.7, -0.12, 0);
+      if (fr.n[0] < -0.5) return false;                 // (the shops stand before it on that side)
+      for (const k of L > 30 ? [1, nb - 2] : [Math.floor(nb / 2)]) {
+        const u = 1 + b * (k + 0.5);
+        F.fbox(C.concDk, fr, u - 1.2, u + 1.2, 0, 0.12, -1.3, 0);
+        G.fdoor(fr, u, 0.12, 1.9, 2.2, { frame: C.dark, wood: true, leaf: 2.13 });
+        F.fbox(C.dark, fr, u - 1.3, u + 1.3, 2.75, 2.9, -1.1, 0.02);
+        { const p = fr.P(u, 2.6, -0.5), [x, z] = F.W(p[0], p[2]); kit.lamp(x, 2.6, z, 0.18, 14); }
+      }
+      if (L > 30) {                                     // the yard side: the club's name over the stage door
+        const u = 1 + b * 1.5; G.fb(C.black, fr, u - 1.7, u + 1.7, 3.15, 3.95, -0.14, 0);
+        F.letters(C.white, fr, 'CANOPY CLUB', u, 3.58, 0.26, 0.27, -0.15, 0.17); F.letters(C.white, fr, 'STAGE DOOR', u, 3.24, 0.18, 0.2, -0.15, 0.17);
+      }
+      return false;
+    },
   });
 }
 const GLp = (F) => F.GL;
