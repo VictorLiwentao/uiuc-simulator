@@ -533,9 +533,10 @@ export function build(kit) {
       copedGable(Sm, C.st, face(RX1, ZNF, RX0, ZNF), -0.1, RX1 - RX0 + 0.1, EAVE, RIDGE + 0.15, 0.6, 0.6, false, false, C.cope);
       for (const [x0, x1] of [[167.2, 169.4], [183.2, 186.2]]) {
         const pf = face(x1, ZNF, x0, ZNF);
-        fw(Sm, C.st, pf, 0, pf.L, -0.4, 16.2, 0.3, -1.0, 'flrtk');
-        fw(Sm, C.st, pf, 0.3, pf.L - 0.3, 16.2, 17.4, 0.1, -0.8, 'flrtk');
-        fw(Sm, C.cope, pf, 0.5, pf.L - 0.5, 17.4, 17.7, 0, -0.7, 'ftlrk');
+        // (whole blocks: they stand out past the nave's sides, so their backs show from the south)
+        bx(Sm, C.st, x0, x1, -0.4, 16.2, ZNF - 1.0, ZNF + 0.5);
+        bx(Sm, C.st, x0 + 0.3, x1 - 0.3, 16.2, 17.4, ZNF - 0.8, ZNF + 0.3);
+        bx(Sm, C.cope, x0 + 0.5, x1 - 0.5, 17.4, 17.7, ZNF - 0.7, ZNF + 0.1);
         for (let k = 0; k < 2; k++) fq(Sm, C.stD, pf, 0.7 + k * 0.6, 0.76 + k * 0.6, 2.0, 15.8, -1.005);
       }
     }
