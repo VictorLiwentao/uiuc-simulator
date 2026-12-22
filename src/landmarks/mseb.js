@@ -302,10 +302,10 @@ export function build(kit) {
 
   // ---------------------------------------------------------------- stone bands and cornices
   const ext = (ring, y0, y1, hex = STONE) => { tint(Tr, hex); addG(Tr, kit.extrude(ring, y0, y1)); };
-  { // water table, stopped either side of the entrance surround
+  { // water table, stopped either side of the entrance surround (behind the glass of the doors, which stand back from the wall)
     const wt = kit.offset(FULL, 0.1), i = wt.findIndex(([x, z]) => x > PX0 - 0.5 && x < PX0 + 0.5 && z < ZR + 0.2 && z > ZR);
     const xc = PX0 + DOOR, e = 2.09;
-    wt.splice(i + 1, 0, [xc - e, ZR + 0.1], [xc - e, ZR - 0.05], [xc + e, ZR - 0.05], [xc + e, ZR + 0.1]);
+    wt.splice(i + 1, 0, [xc - e, ZR + 0.1], [xc - e, ZR - 0.8], [xc + e, ZR - 0.8], [xc + e, ZR + 0.1]);
     ext(wt, WT[0], WT[1]);
   }
   ext(kit.offset(FULL, 0.08), BELT[0], BELT[1]);              // belt course at the second-floor sills

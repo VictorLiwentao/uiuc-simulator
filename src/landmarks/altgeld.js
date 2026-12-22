@@ -8,6 +8,7 @@
 // on the jamb, and the bronze memorial plaque to John Peter Altgeld beside the arch. Doors that work inside: the north
 // arch (Green St), the accessible entrance in the stair turret on the north-west courtyard corner, and the east doors
 // up a flight of steps on the south wing (the Quad side), from the facility floor plans.
+import { doorAt } from './door-kit.js';
 import { fogify } from '../env.js';
 import { raisedStrip } from '../surface.js';
 const ID = 'w220347991';
@@ -102,8 +103,20 @@ export function* build(kit) {
     if (!o.keepBack) g = dropBack(g);
     g.translate(0, 0, -T); put(g);
     for (const r of rows.values()) put(new THREE.PlaneGeometry(r.b - r.a + 0.2, r.y1 - r.y0 + 0.1).translate((r.a + r.b) / 2, (r.y0 + r.y1) / 2, -r.gd), 'glass');
-    // horizontal bands: [y, h, depth, mat]
-    for (const b of o.bands || []) put(new THREE.BoxGeometry(L + 2 * b[2], b[1], b[2]).translate(L / 2, b[0] + b[1] / 2, b[2] / 2), b[3] || 'tan');
+    // horizontal bands: [y, h, depth, mat], stopped at every opening they meet (as wide as it is at the band's foot)
+    for (const b of o.bands || []) {
+      const cut = [];
+      for (const op of ops) {
+        if (op.type === 'circle' || op.y >= b[0] + b[1] - 0.01 || op.y + op.h <= b[0] + 0.01) continue;
+        const hw = op.w / 2, up = b[0] - (op.y + op.h - hw), g = op.type === 'arch' && up > 0 ? Math.sqrt(Math.max(0, hw * hw - up * up)) : hw;
+        cut.push([U(op.c) - g, U(op.c) + g]);
+      }
+      let a = -b[2];
+      for (const [g0, g1] of [...cut.sort((p, q) => p[0] - q[0]), [L + b[2], 1e9]]) {
+        if (g0 - a > 0.02) put(new THREE.BoxGeometry(g0 - a, b[1], b[2]).translate((a + g0) / 2, b[0] + b[1] / 2, b[2] / 2), b[3] || 'tan');
+        a = Math.max(a, g1);
+      }
+    }
     return { put, L, U };
   }
   // evenly spaced bay centres between a and b
@@ -307,8 +320,7 @@ export function* build(kit) {
     const xf = cx - apo - 0.02, dw = 1.4, dh = 2.45;
     G.tan.push(kit.box(0.2, 0.3, dw + 0.5, xf - 0.05, dh, cz), kit.box(0.2, dh, 0.22, xf - 0.05, 0, cz - dw / 2 - 0.11), kit.box(0.2, dh, 0.22, xf - 0.05, 0, cz + dw / 2 + 0.11));
     G.stone.push(kit.box(0.04, dh, dw, xf + 0.02, 0, cz));
-    G.sash.push(kit.box(0.06, 0.1, dw, xf - 0.02, dh - 0.1, cz), kit.box(0.06, dh, 0.06, xf - 0.02, 0, cz), kit.box(0.06, dh, 0.06, xf - 0.02, 0, cz - dw / 2 + 0.03), kit.box(0.06, dh, 0.06, xf - 0.02, 0, cz + dw / 2 - 0.03));
-    G.glass.push(new THREE.PlaneGeometry(dw - 0.1, dh - 0.15).rotateY(-Math.PI / 2).translate(xf - 0.03, (dh - 0.15) / 2, cz));
+    doorAt({ w: dw + 0.06, h: dh, leaf: 2.1 }, { x: xf - 0.03, z: cz, nx: -1, nz: 0 }, (role, g) => G[role === 'glass' ? 'glass' : role === 'pull' ? 'oak' : 'sash'].push(g));
     G.stone.push(kit.box(1.4, 0.04, 2.0, xf - 0.7, 0, cz));
     kit.collideBox(cx, cz - 1.55, 4.6, 1.5, 0, top); kit.collideBox(cx, cz + 1.55, 4.6, 1.5, 0, top);
     kit.collideBox(cx + 0.9, cz, 2.8, 1.7, 0, top);
@@ -328,9 +340,7 @@ export function* build(kit) {
     }
     // oak double doors with glass, an arched fanlight over them, recessed in the reveal
     const xd = x - 0.36;
-    G.oak.push(kit.box(0.12, 2.5, 1.66, xd, YD, z));
-    G.glass.push(new THREE.PlaneGeometry(0.5, 1.5).rotateY(Math.PI / 2).translate(xd + 0.07, YD + 1.35, z - 0.38), new THREE.PlaneGeometry(0.5, 1.5).rotateY(Math.PI / 2).translate(xd + 0.07, YD + 1.35, z + 0.38));
-    G.oak.push(kit.box(0.14, 0.12, 1.7, xd + 0.02, YD + 2.5, z));
+    doorAt({ w: 1.7, h: 2.6, y0: YD, leaf: 2.45, wood: true }, { x: xd + 0.07, z, nx: 1, nz: 0 }, (role, g) => G[role === 'glass' ? 'glass' : role === 'pull' ? 'sash' : 'oak'].push(g));
     G.glass.push(new THREE.CircleGeometry(0.85, 12, 0, Math.PI).rotateY(Math.PI / 2).translate(xd + 0.05, YD + 2.25, z));
   }
 

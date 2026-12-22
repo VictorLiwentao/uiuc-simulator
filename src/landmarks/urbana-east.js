@@ -1285,13 +1285,13 @@ function churches(F, G, C, kit) {
     const ring = F.wind(F.fp(id)); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of ring) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
     const edges = G.edges(ring), front = G.front(edges, 4);
     for (const e of edges) {
-      const h = [];
-      if (e.L > 4) for (let u = 2; u < e.L - 1.5; u += 3.4) F.win(h, e.fr, u, 1.2, E - 1.4, 1.1, { trim: C.ls, sash: false, lintel: null, arch: true, D: 0.2 });
-      if (e === front) { const u = e.L / 2; h.splice(0, h.length, ...h.filter(q => Math.abs(q.u - u) > 2.2)); h.push({ u, w: 2.2, y0: 0.3, y1: 2.8, noGlass: true }); }
+      const h = [], door = e === front && { u: e.L / 2, w: 2.2, y0: 0.3, y1: 2.8, noGlass: true };
+      if (e.L > 4) for (let u = 2; u < e.L - 1.5; u += 3.4) if (!door || Math.abs(u - door.u) > 2.2) F.win(h, e.fr, u, 1.2, E - 1.4, 1.1, { trim: C.ls, sash: false, lintel: null, arch: true, D: 0.2 });
+      if (door) h.push(door);
       F.wall(wall, e.fr, 0, e.L, 0, E, h, 0.2);
-      G.fb(C.ls, e.fr, -0.05, e.L + 0.05, 0, 0.6, -0.08, 0.02);
+      for (const [a, b] of F.beside(e.L, door, 0, 0.6, 0.05)) G.fb(C.ls, e.fr, a, b, 0, 0.6, -0.08, 0.02);
       if (e === front) {
-        const u = e.L / 2; F.fq(C.door, e.fr, u - 1.1, u + 1.1, 0.3, 2.8, 0.2); G.fb(C.white, e.fr, u - 1.8, u + 1.8, 2.9, 3.15, -1.6, 0.02);
+        const u = e.L / 2; F.door(e.fr, u, 0.18, { w: 2.2, h: 2.5, y0: 0.3, wood: true, frameP: C.door }); G.fb(C.white, e.fr, u - 1.8, u + 1.8, 2.9, 3.15, -1.6, 0.02);
         G.walk(e.fr, u, 2.4, -0.3, 16); G.hedge(e.fr, 1, e.L - 1, [[u - 3, u + 3]]);
         if (name) G.sign(e.fr, u + 5, -3.5, name);
       }

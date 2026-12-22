@@ -618,12 +618,12 @@ function buildAreaMeshes(world, scene, TR, drawn) {
   return out;
 }
 
-// Split a flat triangle until it follows the land. A big one that is less than 5 cm over the drawn ground, and nowhere
-// more than 1.2 cm under it, stays whole (areas lie 2 cm up: bare ground showed in patches through a plaza's paving, an
+// Split a flat triangle until it follows the land. A big one that is less than 5 cm (`over`) over the drawn ground, and
+// nowhere more than 1.2 cm (`under`) under it, stays whole (areas lie 2 cm up: bare ground showed in patches through a plaza's paving, an
 // eighth of it all). The rest is cut into squares of the ground grid, 8 x 8 cells, then 4, 2 and 1, and a cell along its
 // own fold (gridH): there it lies on the drawn ground exactly, with no more triangles than the ground itself. Hands
 // convex polygons [x, z, ...], wound like the triangle, to emit.
-export function drape(TR, ax, az, bx, bz, cx, cz, emit) {
+export function drape(TR, ax, az, bx, bz, cx, cz, emit, under = 0.012, over = 0.05) {
   const D = TR.dx, X0 = TR.x0 + D / 2, Z0 = TR.z0 + D / 2, H = TR.h, NX = TR.nx, NZ = TR.nz;
   // the higher of the drawn grid (gridH) and the land the picture is warped by (TR.height), from the same four samples
   const h = (x, z) => {
@@ -655,7 +655,7 @@ export function drape(TR, ax, az, bx, bz, cx, cz, emit) {
     const x0 = q[0], z0 = q[1], h0 = h(x0, z0);
     for (let i = 4; i < q.length; i += 2) {
       const bx = q[i - 2], bz = q[i - 1], cx = q[i], cz = q[i + 1], hb = h(bx, bz), hc = h(cx, cz), n = Math.max(2, Math.ceil(Math.max(Math.hypot(bx - x0, bz - z0), Math.hypot(cx - bx, cz - bz), Math.hypot(x0 - cx, z0 - cz)) / D * 2));
-      for (let j = 0; j <= n; j++) for (let k = 0; k <= n - j; k++) { const u = j / n, v = k / n, w = 1 - u - v, d = h(x0 * w + bx * u + cx * v, z0 * w + bz * u + cz * v) - (h0 * w + hb * u + hc * v); if (d > 0.012 || d < -0.05) return false; }
+      for (let j = 0; j <= n; j++) for (let k = 0; k <= n - j; k++) { const u = j / n, v = k / n, w = 1 - u - v, d = h(x0 * w + bx * u + cx * v, z0 * w + bz * u + cz * v) - (h0 * w + hb * u + hc * v); if (d > under || d < -over) return false; }
     }
     return true;
   };
@@ -670,14 +670,15 @@ export function drape(TR, ax, az, bx, bz, cx, cz, emit) {
 }
 // Extra points along a line wherever the land between two points is not straight (so ribbons don't cut into it):
 // halve a segment while its midpoint or quarter points are more than 6 cm off the straight line.
-function densify(TR, pts) {
+// (`fine`: 2 cm, against the drawn ground, for the walks: one in eight metres of them stood 2 cm clear of it or sank)
+function densify(TR, pts, fine = false) {
   if (!TR) return pts;
-  const H = (x, z) => TR.height(x, z), out = [pts[0]];
+  const H = fine ? (x, z) => Math.max(gridH(TR, x, z), TR.height(x, z)) : (x, z) => TR.height(x, z), out = [pts[0]], tol = fine ? 0.02 : 0.06, min = fine ? 3 : 6;
   const split = (ax, az, bx, bz, ha, hb, d) => {
-    if (d > 6 || Math.hypot(bx - ax, bz - az) < 6) return;
+    if (d > 7 || Math.hypot(bx - ax, bz - az) < min) return;
     const mx = (ax + bx) / 2, mz = (az + bz) / 2, hm = H(mx, mz);
-    if (Math.abs(hm - (ha + hb) / 2) < 0.06 && Math.abs(H(ax + (bx - ax) * 0.25, az + (bz - az) * 0.25) - (ha * 0.75 + hb * 0.25)) < 0.06 &&
-        Math.abs(H(ax + (bx - ax) * 0.75, az + (bz - az) * 0.75) - (ha * 0.25 + hb * 0.75)) < 0.06) return;
+    if (Math.abs(hm - (ha + hb) / 2) < tol && Math.abs(H(ax + (bx - ax) * 0.25, az + (bz - az) * 0.25) - (ha * 0.75 + hb * 0.25)) < tol &&
+        Math.abs(H(ax + (bx - ax) * 0.75, az + (bz - az) * 0.75) - (ha * 0.25 + hb * 0.75)) < tol) return;
     split(ax, az, mx, mz, ha, hm, d + 1); out.push([mx, mz]); split(mx, mz, bx, bz, hm, hb, d + 1);
   };
   for (let i = 1; i < pts.length; i++) {
@@ -1101,7 +1102,11 @@ export function walkTiles(world) {
   const W = world._walks = cutWalks(lines, blocks, stops, footprints(world));
   // a street corner with a landing to each side is concrete out to the kerb between them (it left a scrap of lawn there)
   const by = new Map(), near = (x, z) => { const o = []; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const l of by.get(`${Math.floor(x / 4) + i},${Math.floor(z / 4) + j}`) || []) if (Math.hypot(l[0][0] - x, l[0][1] - z) < 3.5) o.push(l); return o; };
-  const fills = [], fill = (P, s) => { const b = box(P); for (const q of onto(P, fills.filter(f => f.b[0] < b[2] && f.b[2] > b[0] && f.b[1] < b[3] && f.b[3] > b[1]).map(f => f.P), true)) { fills.push({ P: q, b: box(q) }); aprons.push({ s, P: q }); } };
+  const fills = new Map(), fill = (P, s) => {   // (they may overlap: each only where none lies yet)
+    const b = box(P), K = []; for (let i = Math.floor(b[0] / 16); i <= Math.floor(b[2] / 16); i++) for (let j = Math.floor(b[1] / 16); j <= Math.floor(b[3] / 16); j++) K.push(i * 65536 + j);
+    const on = new Set(K.flatMap(k => fills.get(k) || []));
+    for (const q of on.size ? onto(P, [...on], true) : [P]) { aprons.push({ s, P: q }); for (const k of K) { const a = fills.get(k); if (a) a.push(q); else fills.set(k, [q]); } }
+  };
   // a pocket of lawn under 2.2 m wide between the side of a landing (or the end of a shop pavement) and the next paving
   // is paved too: from (x, z) d metres along (tx, tz) and `on` further (to a slanting kerb), out along (nx, nz)
   const pocket = (x, z, tx, tz, d, nx, nz, on) => {
@@ -1209,7 +1214,7 @@ function drawWalks(world, add, CH, TR) {
   for (const t of [...tiles, ...aprons]) {
     const s = t.s || segs[t.g], o = s.ax * s.tx + s.az * s.tz, cols = TR && s.hw > 1.6 ? Math.ceil(s.hw * 2 / 2.5) : 1, lift = WALK_LIFT[s.cls], seed = (s.c * 0.618034) % 1;
     let cuts = bends.get(t.s || t.g);
-    if (!cuts) { let a = 0, b = s.d; if (t.s) { a = Infinity; b = -Infinity; for (let i = 0; i < t.P.length; i += 2) { const v = t.P[i] * s.tx + t.P[i + 1] * s.tz - o; a = Math.min(a, v); b = Math.max(b, v); } } bends.set(t.s ? t : t.g, cuts = TR ? (cols > 1 ? rowsFor(TR, densify(TR, [[s.ax + s.tx * a, s.az + s.tz * a], [s.ax + s.tx * b, s.az + s.tz * b]]), s.hw, cols, lift) : densify(TR, [[s.ax + s.tx * a, s.az + s.tz * a], [s.ax + s.tx * b, s.az + s.tz * b]])).slice(1, -1).map(([x, z]) => x * s.tx + z * s.tz - o) : []); }
+    if (!cuts) { let a = 0, b = s.d; if (t.s) { a = Infinity; b = -Infinity; for (let i = 0; i < t.P.length; i += 2) { const v = t.P[i] * s.tx + t.P[i + 1] * s.tz - o; a = Math.min(a, v); b = Math.max(b, v); } } bends.set(t.s ? t : t.g, cuts = TR ? (cols > 1 ? rowsFor(TR, densify(TR, [[s.ax + s.tx * a, s.az + s.tz * a], [s.ax + s.tx * b, s.az + s.tz * b]], true), s.hw, cols, lift) : densify(TR, [[s.ax + s.tx * a, s.az + s.tz * a], [s.ax + s.tx * b, s.az + s.tz * b]], true)).slice(1, -1).map(([x, z]) => x * s.tx + z * s.tz - o) : []); }
     const c = add(`${Math.floor(s.ax / CH)},${Math.floor(s.az / CH)}`);   // (by where the walk's straight starts)
     const put = (P) => {
       const base = c.pos.length / 3, n = P.length / 2;

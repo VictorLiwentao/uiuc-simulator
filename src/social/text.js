@@ -16,6 +16,7 @@ import { esc, peerColor, fmtD } from './util.js';
 const HEAR = 100;        // m, public campus
 const KEEP = 40;         // lines kept in the log
 const FADE = 14;         // s a line stays on screen while the box is closed
+const HELD = 12000;      // ms it is kept, at most, while there is no room for the log
 const SHOWN = 6;         // lines on screen while the box is closed
 const MUTE_DAYS = 3;
 const RATE = 0.8, BURST = 3;  // messages per second (token bucket), both ways
@@ -26,6 +27,7 @@ export const CHAT_CSS = `
 #soc-chat .ln { font-size: calc(15px * var(--s)); line-height: 1.38; color: #f4ead8; text-shadow: 0 1px 3px rgba(0,0,0,.95), 0 0 10px rgba(0,0,0,.55); overflow-wrap: anywhere; transition: opacity .9s; }
 #soc-chat .ln .nm { font: inherit; font-weight: 800; background: none; border: 0; padding: 0; margin: 0 7px 0 0; color: inherit; cursor: default; text-shadow: inherit; }
 #soc-chat .ln .d { opacity: .6; font-size: .84em; margin-left: 7px; white-space: nowrap; }
+#soc-chat.slim:not(.open) .ln:not(:last-child) { display: none; }
 #soc-chat .ln.me .nm { color: #ffd28a; }
 #soc-chat .ln.sys { color: #bfe8ff; font-style: italic; }
 #soc-chat .ln.gone { opacity: 0; }
@@ -174,14 +176,15 @@ export class TextChat {
   system(text) { this.lines.push({ sys: true, text, t: performance.now() }); if (this.lines.length > KEEP) this.lines.shift(); this.render(true); }
   render(force) {
     const now = performance.now(), open = this.isOpen;
+    const age = (l) => now - l.t - (l.held || 0);
     const vis = this.lines.filter(l => l.sys || l.me || !this.isMuted(l.id));
-    const show = open ? vis : vis.filter(l => now - l.t < FADE * 1000).slice(-SHOWN);
+    const show = open ? vis : vis.filter(l => age(l) < FADE * 1000).slice(-SHOWN);
     // re-render only when the set of lines (or which are fading) changes
-    const key = open + '|' + show.map(l => l.t + (now - l.t > (FADE - 1.2) * 1000 ? 'g' : '')).join(',');
+    const key = open + '|' + show.map(l => l.t + (age(l) > (FADE - 1.2) * 1000 ? 'g' : '')).join(',');
     if (!force && key === this.renderKey) return; this.renderKey = key;
     this.log.innerHTML = show.map(l => {
       if (l.sys) return `<div class="ln sys">${esc(l.text)}</div>`;
-      const gone = !open && now - l.t > (FADE - 1.2) * 1000 ? ' gone' : '';
+      const gone = !open && age(l) > (FADE - 1.2) * 1000 ? ' gone' : '';
       if (l.me) return `<div class="ln me${gone}"><span class="nm self">${esc(l.name)}</span>${esc(l.text)}</div>`;
       return `<div class="ln${gone}"><button class="nm" data-id="${esc(l.id)}" style="color:${peerColor(l.id)}" title="Mute or unmute">${esc(l.name)}</button>${esc(l.text)}${l.d > 40 ? `<span class="d">${fmtD(l.d)}</span>` : ''}</div>`;
     }).join('');
@@ -191,6 +194,8 @@ export class TextChat {
   tick(dt) {
     if (this.isOpen && this.g.state !== 'play') this.close(false);
     this.t -= dt; if (this.t > 0) return; this.t = 0.4;
+    // (a line's time stands still while the log waits for room, for a while: then it is old news)
+    if (!this.isOpen && this.g.hud.layout.waiting(this.el)) for (const l of this.lines) if ((l.held || 0) < HELD) l.held = (l.held || 0) + 400;
     if (this.isOpen) this.updateWho();
     this.render(false);
   }

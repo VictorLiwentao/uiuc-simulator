@@ -7,6 +7,7 @@
 //     pressed C: "Hold C to fly down"), with the key pulsing. Each tip stops for good once you've used that control, and
 //     shows at most three times. What you've learned is remembered on this device.
 import { isTouch } from './config.js';
+import { say } from './input.js';
 
 const ICON = {
   foot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.2" cy="4.2" r="2.1"/><path d="M12.6 7.4 11 13.4M11 13.4 8.6 21M11 13.4l3 3.2.9 4.4M12.3 8.8 8.6 11.6M12.3 8.8l3.8 2.6"/></svg>',
@@ -26,7 +27,7 @@ const CTX = {
   suit: [['Shift', 'Swing', 'swing'], ['Space', 'Jump · zip', 'jump'], ['Click', 'Launch', 'launch'], ['C', 'Dive', 'dive'], ['R', 'Boosted', 'off']],
   cannon: [['Mouse', 'Aim', 'aim'], ['W S', 'Power', 'power'], ['Space', 'Fire', 'fire'], ['K', 'Pack up', 'off']],
 };
-// tips: id -> [desktop text, phone text, control to pulse, phone button to pulse]
+// tips: id -> [text with keys, text by hand, control to pulse, phone button to pulse] (words-check: say)
 const TIP = {
   descend: ['Hold <kbd>C</kbd> to fly down', 'Hold <b>▼ Down</b> to fly down', 'descend', 'throw'],
   climb: ['Hold <kbd>Space</kbd> to fly higher', 'Hold <b>▲ Up</b> to fly higher', 'climb', 'jump'],
@@ -131,7 +132,7 @@ export class Travel {
     this.tip = id; this.tipLeft = id === 'boardIntro' || id === 'bike' ? 9 : 8; this.tipT = 0;
     this.shown[id] = (this.shown[id] || 0) + 1; try { localStorage.setItem('uiuc.tips', JSON.stringify(this.shown)); } catch {}
     const T = TIP[id];
-    this.coachEl.querySelector('.tx').innerHTML = isTouch ? T[1] : T[0];
+    this.coachEl.querySelector('.tx').innerHTML = say(T[0], T[1]);
     this.coachEl.querySelector('.ic').textContent = '!';
     this.coachEl.classList.remove('done'); this.coachEl.classList.add('on');
     this.pulse(T[2], T[3]);
@@ -220,7 +221,7 @@ export class Travel {
       if (I.isSprint() && P.speed > 12) this.learn('boost');
     } else this.walked += (P.vNow || 0) * dt;
     // tips: one at a time, a breather between them
-    if (this.tip) { if (!g.hud.layout.waiting(this.coachEl) && (this.tipLeft -= dt) <= 0) this.hideTip(); }
+    if (this.tip) { if ((this.tipLeft = g.hud.layout.tick(this.coachEl, this.tipLeft, dt)) <= 0) this.hideTip(); }
     else {
       this.tipT += dt;
       if (this.tipT > 6) {

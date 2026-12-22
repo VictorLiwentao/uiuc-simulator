@@ -1,19 +1,27 @@
 // What shows where on the screen, and in what order. Every message, card, prompt, banner, pin and panel goes through this
 // one rule, so nothing the game puts over the picture covers anything else, or your character:
 //   · SEATS lists the pieces, most important first. Each has a home: where its own CSS puts it (on phones, the seating
-//     plan in CSS below). Everything is measured, never assumed: long names, large text and notches just work.
+//     plan in STYLE below). Everything is measured, never assumed: long names, large text and notches just work.
 //   · What is on screen is seated in that order. A piece whose home is taken (by a control, by your character's head and
 //     shoulders, by something more important) goes to the nearest free spot; with none free it tries its smaller looks
 //     (less); a card that can take less room (gives) then does; and with still no room the piece waits its turn: not
 //     drawn, its clock stopped, back as soon as there is a place for it.
-//   · Within a group (but the first) what is already up keeps its spot; only something more important moves it. A big moment (a medal, a
-//     new semester) has the screen: news waits until it is over, and whatever is in its way steps out for that long.
+//   · Waiting has an end, whatever the screen's size, the text's size and the mix of messages: after PATIENCE (at once, if
+//     it wouldn't fit with the screen to itself either) it needs to be clear of your head only; after twice that it may
+//     stand over you, and goes before the cards that stay; and what has found no place after LET_GO is let go, so it never
+//     holds up what comes behind it.
+//   · Nothing goes back and forth. What is up stays where it is until something more important needs the spot, or you
+//     walk under it and there is a clear one; by itself it moves only to a place that nothing else has (better()).
+//   · A big moment (a medal, a new semester) has the screen: news waits until it is over, and whatever is in its way
+//     steps out for that long.
+//   · What can't be seen takes no room, and what you opened yourself (the chat box) is a control, at its own place.
 //   · New messages need nothing: a new child of #hud (as news) or a small fixed panel on <body> (as what you are doing)
 //     is found and seated by itself. To rank it, or give it smaller looks or a phone home, add a line to SEATS.
-//   · A message that counts down stops while it waits: ask waiting(el), or let clock() run it. CSS animations stop by
-//     themselves. Things that follow a place in the world (pins, speech bubbles) step round the rest: pin(), taken().
+//   · A message's time runs only while it can be read. Whoever shows one counts it down with tick() (a stack of lines:
+//     clock(); an end on the clock: until()); CSS animations stop by themselves. Things that follow a place in the world
+//     (pins, speech bubbles) step round the rest: pin(), taken().
 // Cheap: a look eight times a second and whenever a piece changes, new places only when something has moved.
-// tools/hud-check.mjs (npm run hud) plays a first visit at four phone sizes and fails on any overlap.
+// tools/hud-check.mjs (npm run hud) plays a first visit at eight phone sizes and fails on any overlap, and on anything asked for that is never seen.
 import * as THREE from 'three';
 
 export const PHONE = '(max-width: 700px), (pointer: coarse) and (max-height: 500px)';
@@ -58,22 +66,22 @@ const SEATS = [
   { q: '#prompt', g: NOW, must: true, less: ['slim', 'slimmer'], toll: (l) => [0, 50, 260][l] },   // (two lines are fine; four only if there is nowhere else)
   { q: '#fun-call', g: NOW, anim: true, ink: 'text', flash: true },
   { q: '#soc-call', g: NOW, anim: true, ink: 'text', flash: true },
-  { q: '#web-ui .wu-pop', g: NOW, on: '.go', flash: true },
+  { q: '#web-ui .wu-pop', g: NOW, on: '.go', anim: true, ink: 'text', flash: true },
   { q: '#sem-up', g: CARD, anim: true, ink: '.su', stay: true, moment: true, less: ['tight', 'bare'] },
   { q: '#fun-splash', g: CARD, anim: true, ink: '.band', stay: true, moment: true, less: ['slim'] },
   { q: '#celebrate', g: CARD, anim: true, ink: '.band', stay: true, moment: true, less: ['slim'] },
-  { q: '#soc-card', g: CARD, less: ['slim'] },
+  { q: '#soc-card', g: CARD, must: true, busy: true, less: ['slim', 'row'] },
   { q: '#guide', g: CARD, on: '.vis', stay: true, less: ['slim', 'mini'], gives: true },
   { q: '#goal', g: HELP, on: '', ink: 'text', stay: true, less: ['slim'] },
   { q: '#web-ui .wu-hint', g: HELP },
   { q: '#web-ui .wu-card', g: HELP },
-  { q: '#soc-panel', g: HELP, less: ['slim'], gives: true },
+  { q: '#soc-panel', g: HELP, less: ['slim'], gives: true, busy: true },
   { q: '#sky-streak', g: HELP, ink: '.ss-card, .ss-note', busy: true },
   { q: '#travel .coach', g: NEWS, less: ['narrow'] },
-  { q: '#banner', g: NEWS, on: '.show', ink: 'text', stay: true, less: ['slim'] },
+  { q: '#banner', g: NEWS, on: '.show', ink: 'text', stay: true, less: ['slim', 'mini'] },
   { q: '#toasts', g: NEWS, on: ':not(:empty)', less: stack, toll: stackToll, grow: true },
   { q: '#share-toast', g: NEWS, on: '' },
-  { q: '#soc-chat', g: EXTRA, on: ':not(.open)', ink: '.ln:not(.gone)' },
+  { q: '#soc-chat', g: EXTRA, on: ':not(.open)', ink: '.ln:not(.gone)', less: ['slim'] },   // (slim: the newest line only)
   { q: '#soc-feed', g: EXTRA, on: ':not(:empty)' },
   { q: '#fun-polaroid', g: EXTRA },
   { q: '#hc-pad', g: EXTRA },
@@ -90,11 +98,12 @@ const TITLE = ['#tmenu button', '#curtain > *:not(#tmenu), #tmenu > *, #unoffici
 const LAYERS = '#hud, #soc, #travel, #web-ui, #cannon-ui, #touch, #mini, #soc-tb, #tweb, #journal, #gl, #curtain, #title, .modal, .fun-card, .fun-spark, canvas, script, style, link, noscript, template, #hl-safe';
 
 // the toasts are a stack: all of them; set tighter; in a narrow column (there is room beside you when there is none
-// above or below); and then the same with the newest waiting for the ones before them
+// above or below); the same with only two or one of them, the newer ones waiting for the ones before; and at the very last
+// one in small type, whatever the text size (a long message on a very small phone)
 function stack(el, l) {
-  const n = el.children.length, late = l ? (l - 1) >> 1 : 0; if (late >= Math.max(1, n)) return false;
-  el.classList.toggle('tight', l > 0); el.classList.toggle('narrow', l > 0 && !(l & 1));
-  for (let i = 0; i < n; i++) el.children[i].classList.toggle('later', i >= n - late);
+  const n = el.children.length, few = n > 2 ? [n, 2, 1] : n > 1 ? [n, 1] : [n], small = l > few.length * 2, shown = small ? 1 : few[l ? (l - 1) >> 1 : 0]; if (l > few.length * 2 + 1) return false;
+  el.classList.toggle('tight', l > 0); el.classList.toggle('narrow', !small && l > 0 && !(l & 1)); el.classList.toggle('small', small);
+  for (let i = 0; i < n; i++) el.children[i].classList.toggle('later', i >= shown);
   return true;
 }
 function stackToll(l) { return l ? ((l - 1) >> 1) * 150 + (l & 1 ? 30 : 60) : 0; }   // (used in the table above, so a function: a const would not be there yet)
@@ -103,14 +112,19 @@ const GAP = 8, EDGE = 8, SKIN = 3;   // px between pieces, to the edge of the sc
 const LESS = 50;                     // px it would rather move than take the next smaller look
 const LEGS = 150;                    // ... and than stand over your character's legs, when it has to leave home
 const LOOK = 0.12, AGAIN = 0.5;      // s between looks; between tries for whatever waits or is away from home
-const PATIENCE = 5;                  // s it waits, at most, for a place clear of all of you; then clear of your head will do (a very small screen)
+const PATIENCE = 3;                  // s it waits, at most, for a place clear of all of you; then clear of your head will do (a very small screen)
+const LET_GO = 12;                   // s after which a message that has found no place at all is let go
 const FADE = 0.4;                    // s a piece that is fading out keeps its place; then whatever waits for it may have it
-const SMALL = 1.5;                   // s a card that made way stays small, so it doesn't grow and shrink between two messages
+const GONE = 2;                      // s no fade takes longer than: what can be seen after that has another reason to be there
+const BETTER = 0.4;                  // s a better place has to have been free before what is up moves there
+const SMALL = 1.5;                   // ... and before a card that made way is whole again, so it doesn't grow and shrink between two messages
+const CAN_MOVE = typeof CSS === 'undefined' || !CSS.supports || CSS.supports('translate', '1px');   // (not in a browser from before mid-2022: everything stays at home, or waits)
 const OFF = 0, UP = 1, WAIT = 2;
 
-const CSS = `
+const STYLE = `
 #hl-safe { position: fixed; left: var(--sal); top: var(--sat); right: var(--sar); bottom: var(--sab); visibility: hidden; pointer-events: none; }
-/* waiting its turn: not drawn and it takes no taps, but still there, so its size is known and its animations hold */
+/* waiting its turn: not drawn and it takes no taps, but still there, so its size is known and its animations hold
+   (hl-skip: they don't: a second's effect that found no room, or a message that was let go) */
 .hl-wait, .hl-skip, #toasts .toast.later { clip-path: inset(50%) !important; pointer-events: none !important; }
 .hl-wait *, .hl-skip * { pointer-events: none !important; }
 .hl-wait, .hl-wait *, #toasts .toast.later { animation-play-state: paused !important; }
@@ -175,14 +189,16 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const hit = (a, b, m) => a.x0 < b.x1 + m && a.x1 > b.x0 - m && a.y0 < b.y1 + m && a.y1 > b.y0 - m;
 const far = (x, y) => Math.hypot(x * 1.15, y) + (Math.abs(x) > 1 ? 14 : 0);
 const near = (a, b) => Math.abs(a.x0 - b.x0) < 0.6 && Math.abs(a.x1 - b.x1) < 0.6 && Math.abs(a.y0 - b.y0) < 0.6 && Math.abs(a.y1 - b.y1) < 0.6;
-// how visible e is, with everything it sits in; soon: once whatever is fading in or out has done so
+// how visible e is, with everything it sits in; soon: once whatever is fading in or out has done so. (Asked of some forty
+// elements a look, most of them in the same few boxes: what was found out is kept until the next one)
+const known = [new Map(), new Map()];
 function seen(e, soon) {
-  let op = 1;
-  for (let q = e; q && q !== document.body && op > 0.01; q = q.parentElement) {
-    const t = soon && q.getAnimations().find(a => a.transitionProperty === 'opacity');
-    op *= t ? +t.effect.getKeyframes().at(-1).opacity : +getComputedStyle(q).opacity;
-  }
-  return op;
+  if (!e || e === document.body) return 1;
+  const M = known[soon ? 1 : 0]; let op = M.get(e); if (op !== undefined) return op;
+  const t = soon && e.getAnimations().find(a => a.transitionProperty === 'opacity');
+  op = t ? +t.effect.getKeyframes().at(-1).opacity : +getComputedStyle(e).opacity;
+  if (op > 0.01) op *= seen(e.parentElement, soon);
+  M.set(e, op); return op;
 }
 // the box of the words, buttons and bars in e
 function words(e) {
@@ -195,7 +211,7 @@ function words(e) {
 export class HudLayout {
   constructor(hud) {
     this.hud = hud; this.g = hud.g;
-    const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    const st = document.createElement('style'); st.textContent = STYLE; document.head.appendChild(st);
     this.safe = document.createElement('div'); this.safe.id = 'hl-safe'; document.body.appendChild(this.safe);
     this.pieces = SEATS.map((s, i) => this.piece(s, i));
     this.walls = [];     // what is taken: the controls, then each piece as it is seated
@@ -203,7 +219,7 @@ export class HudLayout {
     this.me = null;      // your character on screen, head to hips
     this.head = this.legs = null;   // ... the part above the shoulders, and the part below the hips
     this.guard = null;   // what of it the piece being seated keeps clear of
-    this.on = false; this.t = 0; this.lookT = 0; this.againT = 0; this.gave = 0; this.gaveT = 0; this.sig = 0; this.dirty = true; this.found = false; this.all = null;
+    this.on = false; this.t = 0; this.lookT = 0; this.againT = 0; this.big = false; this.fails = 0; this.failT = 0; this.sig = 0; this.dirty = true; this.found = false; this.all = null;
     this.v = new THREE.Vector3();
     this.mo = new MutationObserver((r) => this.heard(r));
     this.ro = new ResizeObserver(() => { this.dirty = true; });
@@ -211,26 +227,45 @@ export class HudLayout {
     fit(); addEventListener('resize', fit);
   }
   piece(s, rank) {
-    return { on: '.on', el: null, ...s, rank, st: OFF, up: false, going: false, cut: false, over: false, dark: 0, wait: 0, gone: 0, freeT: 0, fresh: 0, to: null, box: null,
+    return { on: '.on', el: null, ...s, rank, st: OFF, going: false, cut: false, to: null, box: null,
+      over: 0,                                   // 0 it is clear of you; 1 of your head; 2 it isn't
+      late: 0,                                   // how much of that it may do by now
+      ends: !!s.anim, let: false, first: false,  // a message with an end: it can be let go; it has waited long enough to go first
+      told: false, run: null,                    // ... its owner knows; the animation it was (another one: another message)
+      dark: 0, wait: 0, gone: 0, freeT: 0, fresh: 0, left: 0,
       x: 0, y: 0, tx: 0, ty: 0,                  // where it is drawn and where it is going, from home
       home: null, lvl: 0, dom: 0, look: 0, sizes: [] };   // its box at home, at the look (lvl) it is measured for; the look its classes have now; the one it was given; every look measured so far
   }
 
   // ------------------------------------------------------------------ for the rest of the game
   of(el) { return this.pieces.find(p => p.el === el) || null; }
-  // is it waiting its turn? (then its own clock should stand still; so it does behind "Getting ready…")
-  waiting(el) { const p = this.of(el); return !!p && (p.st === WAIT || (!p.anim && !!this.g.arriving)); }
+  // can't it be read right now, though it will be? It waits its turn, or its owner has it hidden, or something covers the
+  // whole screen: "Getting ready…", a menu, a results card, photo mode (a CSS animation runs on behind those)
+  waiting(el) { const p = this.of(el); return !!p && !p.let && this.fails < 3 && (p.st === WAIT || (!p.anim && (!this.on || !!this.g.arriving || p.dark >= 0.5))); }
+  // the time a message has left: it runs while it can be read, and there is none left once it is let go
+  tick(el, left, dt) { const p = this.of(el); if (p) p.ends = true; return p && p.let ? (p.told = true, 0) : this.waiting(el) ? left : left - dt; }
+  // the same for one that ends at a time on the clock (performance.now())
+  until(el, end) {
+    const p = this.of(el), now = performance.now(); if (!p) return end;
+    if (p.let) { p.told = true; return now - 1; }
+    if (!this.waiting(el)) { p.left = 0; return end; }
+    if (!p.left) p.left = Math.max(1, end - now);
+    return now + p.left;
+  }
   // it has just said something new: all of it for a few seconds, whoever else wants the room
   keep(el, sec = 4) { const p = this.of(el); if (p) p.fresh = this.t + sec; }
   // The clocks of a stack of lines (toasts, the players' feed): each one's time (el._left, seconds) runs only while it
-  // can be seen, and is cut to three seconds when others are waiting for its place; then it fades
+  // can be seen, and is cut to three seconds when others are waiting for its place; then it fades. When the stack is let
+  // go it is the oldest line that goes: the ones behind it have their own chance
   clock(el, dt) {
-    const n = el.children.length; if (!n || this.waiting(el) || this.covered()) return;
+    const p = this.of(el), n = el.children.length; if (p) p.ends = true;
+    if (!n || this.waiting(el)) return;
+    if (p && p.let) { el.children[0].remove(); p.let = p.first = false; p.wait = 0; return; }
     const queue = !!el.querySelector('.later');
     for (let i = n - 1; i >= 0; i--) {
       const t = el.children[i]; if (t.classList.contains('later')) continue;
       t._up = (t._up || 0) + dt;
-      if (t._out) { if (t._up > t._out) t.remove(); }
+      if (t._out) { if (t._up > t._out) { t.remove(); if (p) p.first = false; } }
       else if (t._up > t._left || (queue && t._up > 3)) { t._out = t._up + 0.6; t.style.transition = 'opacity .5s'; t.style.opacity = 0; }
     }
   }
@@ -304,13 +339,16 @@ export class HudLayout {
     const e = p.el, gone = p.gone; p.going = false; p.gone = 0;
     if (!e || !e.isConnected) return false;
     let on = !p.on || e.matches(p.on);
-    if ((!on && p.st === OFF) || !e.getClientRects().length) return false;
+    if (!on && (p.st === OFF || (p.q && e.matches(FIXED)))) { p.dark = 0; return false; }   // (or you opened it: a control now, not a piece)
+    if (!e.getClientRects().length) return false;
     const cs = getComputedStyle(e); if (cs.visibility === 'hidden') return false;
     const op = seen(e);
-    if (p.anim) return on && e.getAnimations().some(a => a.playState !== 'finished');
+    const run = p.anim && on ? e.getAnimations().find(a => a.playState !== 'finished') : null;
+    if (on && p.let && (p.told || gone || (p.anim && run !== p.run))) { p.let = p.first = p.told = false; p.wait = 0; e.classList.remove('hl-skip'); e.classList.add('hl-wait'); }   // (up again: that is another message)
+    if (p.anim) { p.run = run; return !!run; }
     if (!p.on) return op > 0.05;
-    if (!on) { p.gone = gone + dt; return p.going = op > 0.05; }
-    p.dark = op < 0.05 && p.st !== WAIT ? p.dark + dt : 0;   // (it is up, but whatever it sits in has it hidden)
+    if (!on) { p.dark = 0; p.gone = gone + dt; return p.going = op > 0.05 && p.gone < GONE; }
+    p.dark = op >= 0.05 ? 0 : p.st === WAIT ? p.dark : p.dark + dt;   // (its owner has it up, but it can't be seen: it takes no room until it can)
     return p.dark < 0.5;
   }
   // the box of what it paints, without our own shift
@@ -354,7 +392,7 @@ export class HudLayout {
     for (const w of this.walls) if (hit(b, w, m)) return false;
     return !(this.guard && hit(b, this.guard, mm));
   }
-  onMe(p) { return !!this.me && p.st === UP && !p.going && !p.over && !p.aboard && !!p.box && hit(p.box, this.me, 0); }   // (you walked under it)
+  onMe(p) { return !!this.me && p.st === UP && !p.going && p.over < 2 && !p.aboard && !!p.box && hit(p.box, p.over ? this.head : this.me, 0); }   // (you walked under it)
   inside(b) { const s = this.safeBox; return b.x0 > s.x0 - 3 && b.x1 < s.x1 + 3 && b.y0 > s.y0 - 3 && b.y1 < s.y1 + 3; }
   at(p, x, y) { const h = p.home; return { x0: h.x0 + x, y0: h.y0 + y, x1: h.x1 + x, y1: h.y1 + y }; }
   // put the piece in its look l (0: all of it); false when it hasn't got that many
@@ -372,20 +410,21 @@ export class HudLayout {
   spot(p) {
     const h = p.home;
     if (this.inside(h) && this.clear(h, 1, 2)) return [0, 0, 0];
-    if (p.still) return null;
+    if (p.still || !CAN_MOVE) return null;
     // the free corners between everything that is taken; up or down rather than across
     const s = this.safeBox, w = h.x1 - h.x0, t = h.y1 - h.y0, x0 = s.x0 + EDGE, x1 = s.x1 - EDGE - w, y0 = s.y0 + EDGE, y1 = s.y1 - EDGE - t;
     if (x1 < x0 - 6 || y1 < y0) return null;
-    const X = [clamp(h.x0, x0, Math.max(x0, x1)), x0, x1], Y = [clamp(h.y0, y0, y1), y0, y1];
-    const edges = (q, m) => { X.push(q.x1 + m, q.x0 - m - w); Y.push(q.y1 + m, q.y0 - m - t); };
+    const X = new Set([clamp(h.x0, x0, Math.max(x0, x1)), x0, x1]), Y = new Set([clamp(h.y0, y0, y1), y0, y1]), first = clamp(h.x0, x0, Math.max(x0, x1));
+    const edges = (q, m) => { X.add(q.x1 + m).add(q.x0 - m - w); Y.add(q.y1 + m).add(q.y0 - m - t); };
     for (const q of this.walls) edges(q, GAP);
     if (this.guard) edges(this.guard, SKIN);
     const legs = this.legs && !hit(h, this.legs, 0) ? this.legs : null; let best = null, bc = 1e9;
     for (const y of Y) {
       if (y < y0 - 0.5 || y > y1 + 0.5) continue;
       for (const x of X) {
-        if (x !== X[0] && (x < x0 - 0.5 || x > x1 + 0.5)) continue;
-        const b = this.at(p, x - h.x0, y - h.y0), c = far(x - h.x0, y - h.y0) + (legs && hit(b, legs, 0) ? LEGS : 0);
+        if (x !== first && (x < x0 - 0.5 || x > x1 + 0.5)) continue;
+        let c = far(x - h.x0, y - h.y0); if (c >= bc) continue;
+        const b = this.at(p, x - h.x0, y - h.y0); if (legs && hit(b, legs, 0)) c += LEGS;
         if (c < bc && this.clear(b, GAP - 0.6, SKIN - 0.6)) { bc = c; best = [Math.round(x - h.x0), Math.round(y - h.y0), c]; }
       }
     }
@@ -401,25 +440,30 @@ export class HudLayout {
     return best;
   }
   toll(p, l) { return p.toll ? p.toll(l) : l * LESS; }
+  // How much of you a piece may cover by now (0 nothing, 1 all but your head, 2 whatever it has to). What waits earns it:
+  // the head after PATIENCE, the rest after twice that. What is up has it at once (it isn't taken away because you
+  // walked under it), so nothing comes and goes with the time it has waited. Only a message with an end ever covers your head
+  due(p) {
+    p.most = p.must ? 2 : p.still ? 0 : p.ends && p.g < EXTRA ? 2 : 1;
+    return p.must || p.st === UP ? p.most : Math.min(p.most, p.wait > PATIENCE * 2 ? 2 : p.wait > PATIENCE ? 1 : 0);
+  }
+  // would it find no place with the screen to itself either? (then waiting is no use)
+  hopeless(p) { const w = this.walls; this.walls = w.slice(0, this.nFixed); const b = this.best(p, 0); this.walls = w; return !b; }
   // a place and a look for p among what is seated already ([x, y] from home; null: it waits). give: the look a card that
-  // makes way starts from
+  // makes way starts from. (Tried out several times a look: all it leaves behind is p.over, p.lvl and p.home, set anew each time)
   seat(p, give) {
-    const from = p.gives && this.t > p.fresh ? Math.min(give, p.less.length) : 0, fits = (l) => { if (!this.size(p, l)) return false; const b = this.at(p, p.tx, p.ty); return this.inside(b) && this.clear(b, 1, 0); };
-    const late = p.over || p.wait > PATIENCE; p.over = false;
-    if (p.st === UP) {
-      if (p.grow) for (let l = from; this.size(p, l); l++) if (fits(l)) return [p.tx, p.ty];   // (it grows where it is)
-      const l = p.look;   // (not dom: measuring its other looks changes that)
-      if (l >= from && fits(l)) {   // it stays where it is, until a clearly better place has been free for a moment
-        const now = this.toll(p, l) + (p.tx || p.ty ? far(p.tx, p.ty) * (p.stay ? 3 : 1) : 0); if (now <= this.toll(p, from) + 30) return [p.tx, p.ty];
-        const b = this.best(p, from);
-        if (!b || b[2] > now - 30) p.freeT = 0; else if (!p.freeT) p.freeT = this.t; else if (this.t - p.freeT > 0.7) { this.size(p, b[3]); return b; }
-        this.size(p, l); return [p.tx, p.ty];
-      }
+    const fresh = this.t < p.fresh, from = p.gives && !fresh ? Math.min(give, p.less.length) : 0, keep = p.st === UP && (p.grow || (p.look >= from && !(fresh && p.look)));
+    const fits = (l) => { if (!this.size(p, l)) return false; const b = this.at(p, p.tx, p.ty); return this.inside(b) && this.clear(b, 1, 0); };
+    for (p.over = 0; p.over <= p.late; p.over++) {
+      if (!p.aboard) this.guard = p.over > 1 ? null : p.over ? this.head : this.me;
+      if (keep && p.grow) { for (let l = from; this.size(p, l); l++) if (fits(l)) return [p.tx, p.ty]; }   // (it grows where it is)
+      else if (keep && fits(p.look)) return [p.tx, p.ty];
+      const b = this.best(p, from); if (b) { this.size(p, b[3]); return b; }
+      if (!this.me || p.aboard) break;
+      if (p.over === p.late && p.late < p.most && this.hopeless(p)) p.late++;
     }
-    let b = this.best(p, from);
-    if (!b && (p.must || late) && this.me) { this.guard = this.head; b = this.best(p, from); if (!b && p.must) { this.guard = null; b = this.best(p, 0); } this.guard = this.me; p.over = !!b; }
-    if (!b && p.must) b = [0, 0, 0, 0];
-    return b && this.size(p, b[3]) ? b : null;
+    p.over = 2;
+    return p.must && this.size(p, 0) ? [0, 0] : null;
   }
   // everything that is up, in order of importance. What is left without a place, by weight: something more important
   // counts for more, and most of all something that could be read until now
@@ -430,21 +474,38 @@ export class HudLayout {
       this.guard = p.aboard ? null : this.me;
       if (p.going) { p.to = p.box && this.clear(p.box, 1, 0) ? [p.tx, p.ty] : null; if (p.to) walls.push(p.box); continue; }   // (fading out; cut short if something needs the place)
       p.to = null;
+      if (p.let || (p.flash && p.st === WAIT)) continue;
       if (big && !p.moment && p.g > NOW) {   // (it stays only if it isn't in the way)
         const b = p.st === UP && p.g < NEWS && this.size(p, p.look) && this.at(p, p.tx, p.ty);
         if (b && this.clear(b, 1, 0)) p.to = [p.tx, p.ty];
-      } else if (!(p.flash && p.st === WAIT)) { p.to = this.seat(p, give); if (!p.to && !p.flash) left += (EXTRA - p.g) * (p.st === UP ? 3 : 1); }
+      } else { p.to = this.seat(p, give); if (!p.to && !p.flash) left += (EXTRA - p.g) * (p.st === UP ? 3 : 1); }
       if (p.to) { walls.push(this.at(p, p.to[0], p.to[1])); if (p.moment) big = true; }
     }
+    this.big = big;
     return left;
+  }
+  // Whoever had to leave home, or to take less room, goes back once a clearly better place has been free for a moment:
+  // free of everything that is up, so it never sends anyone else away
+  better(up) {
+    const walls = this.walls;
+    walls.length = this.nFixed; for (const p of up) if (p.box) walls.push(p.box);
+    for (const p of up) {
+      if (p.st !== UP || p.going || !(p.tx || p.ty || p.look) || this.big) { p.freeT = 0; continue; }
+      const i = walls.indexOf(p.box); walls.splice(i, 1); this.guard = p.aboard ? null : this.me;
+      const now = this.toll(p, p.look) + (p.tx || p.ty ? far(p.tx, p.ty) * (p.stay ? 3 : 1) : 0), b = this.best(p, 0);
+      if (!b || b[2] > now - 30) p.freeT = 0; else if (!p.freeT) p.freeT = this.t; else if (this.t - p.freeT > (p.gives ? SMALL : BETTER)) { this.size(p, b[3]); p.to = b; p.over = p.freeT = 0; this.settle(p); }
+      this.size(p, p.look); if (p.dom !== p.look) this.wear(p, p.look);
+      walls.push(p.box);
+    }
   }
   settle(p) {
     const e = p.el, was = p.st;
     if (!p.to) {
-      p.box = null; p.over = false;
+      p.box = null; p.over = 0;
       if (p.going) { if (!p.cut) { p.cut = true; e.classList.add('hl-skip'); } return; }
-      if (was === WAIT) return;
-      p.st = WAIT; p.tx = p.ty = 0; this.move(p, 0, 0); e.classList.add(p.flash ? 'hl-skip' : 'hl-wait');
+      if (p.lvl !== p.dom && p.sizes[p.dom]) this.size(p, p.dom);   // (it is measured as it is dressed, or it would look changed every time)
+      if (was !== WAIT) { p.st = WAIT; p.tx = p.ty = 0; this.move(p, 0, 0); e.classList.add(p.flash ? 'hl-skip' : 'hl-wait'); }
+      if (p.let) { e.classList.remove('hl-wait'); e.classList.add('hl-skip'); }
       return;
     }
     if (p.going) return;
@@ -462,7 +523,7 @@ export class HudLayout {
   drop(p) {   // gone: left as its owner made it
     if (p.st === OFF) return;
     if (p.el) { p.el.classList.remove('hl-wait', 'hl-skip'); this.move(p, 0, 0); if (p.dom) this.wear(p, 0); }
-    p.st = OFF; p.box = null; p.tx = p.ty = p.dark = p.freeT = p.lvl = p.dom = p.look = 0; p.going = p.cut = p.over = false; p.sizes.length = 0;
+    p.st = OFF; p.box = null; p.tx = p.ty = p.freeT = p.lvl = p.dom = p.look = p.over = p.wait = p.left = 0; p.going = p.cut = p.let = p.first = p.told = false; p.sizes.length = 0;   // (not p.dark: look1 knows when it can be seen again)
   }
 
   // ------------------------------------------------------------------ a look at the screen
@@ -470,6 +531,7 @@ export class HudLayout {
   mark(b, k) { return Math.imul(Math.round(b.x0) * 7 + Math.round(b.y0) * 8191 + Math.round(b.x1) * 131 + Math.round(b.y1) * 524287 + k * 31, 1103515245) >> 3; }
   sum(up) { let s = this.fixSum; for (const p of up) s = (s + (p.home ? this.mark(p.home, (p.rank * 16 + p.lvl) * 8 + p.st * 2 + (p.going ? 1 : 0)) : 1)) | 0; return s; }
   look(dt) {
+    known[0].clear(); known[1].clear();
     if (!this.found) this.scan();
     this.safeBox = box(this.safe.getBoundingClientRect()); this.W = innerWidth; this.H = innerHeight;
     const walls = this.walls; walls.length = 0; this.fixSum = this.W * 31 + this.H;
@@ -490,8 +552,10 @@ export class HudLayout {
         if (!p.sizes[p.dom] || !near(p.sizes[p.dom], h)) p.sizes.length = 0;   // (it says something else now)
         p.sizes[p.dom] = p.home = h; p.lvl = p.dom; if (p.st === UP) p.box = this.at(p, p.tx, p.ty);
       }
-      p.wait = p.st === WAIT ? p.wait + dt : 0;
-      if (p.st === WAIT || p.over || p.dom || p.tx || p.ty) restless = true;
+      p.wait = p.st !== WAIT ? 0 : this.big && !p.moment ? p.wait : p.wait + dt;   // (while a big moment has the screen, nobody's patience is tried)
+      if (p.ends && p.st === WAIT && !p.let) { if (p.wait > LET_GO) p.let = touched = true; else if (p.wait > PATIENCE * 2 && p.g < EXTRA) p.first = true; }
+      p.late = this.due(p);
+      if ((p.st === WAIT && !p.let) || p.over || p.dom || p.tx || p.ty) restless = true;
       if (p.going && p.gone >= FADE && p.gone - dt < FADE) touched = true;
       if (this.onMe(p)) touched = true;
       up.push(p);
@@ -499,19 +563,28 @@ export class HudLayout {
     this.againT -= dt;
     if (this.sum(up) === this.sig && !touched && !(restless && this.againT <= 0)) { for (const p of up) if (p.box) walls.push(p.box); return; }
     this.againT = AGAIN;
-    const turn = (p) => (p.going ? (p.gone < FADE ? NOW + 0.5 : 9) : p.g);
+    const turn = (p) => (p.going ? (p.gone < FADE ? 0.5 : 9) : p.g > NOW && p.g < EXTRA && (p.must || p.first) ? (p.must ? 0.6 : 0.7) : p.g);
     up.sort((a, b) => turn(a) - turn(b) || !!b.moment - !!a.moment || (a.g > NOW && (b.st === UP) - (a.st === UP)) || a.rank - b.rank);
     // something is left without a place: the cards that can make way take less room, as far as that helps
     let most = 0, give = 0, last = 0, left = this.seatAll(up, 0); for (const p of up) if (p.gives && !p.going) most = Math.max(most, p.less.length);
     for (let k = 1; left && k <= most; k++) { const n = this.seatAll(up, last = k); if (n < left) { left = n; give = k; } }
-    if (give >= this.gave || this.t - this.gaveT > SMALL) { this.gave = give; if (give) this.gaveT = this.t; } else give = this.gave;
     if (last !== give) this.seatAll(up, give);
     for (const p of up) this.settle(p);
+    this.better(up);
     this.sig = this.sum(up);
   }
 
   // ------------------------------------------------------------------ per frame, after everything else has had its say
+  // (an error here must not cost the game: the pieces go back to where their owners put them, and it tries again; after
+  // the third within a minute they stay there)
   step(dt) {
+    if (this.fails > 2) return;
+    try { this.run(dt); } catch (e) {
+      console.error('hud layout', e); this.fails = this.t - this.failT > 60 ? 1 : this.fails + 1; this.failT = this.t; this.on = false; this.walls.length = this.claims.length = 0; this.me = this.all = null; this.dirty = true;
+      for (const p of this.pieces) try { this.drop(p); } catch { p.st = OFF; }
+    }
+  }
+  run(dt) {
     const s = this.g.state;
     this.t += dt; this.all = null; this.claims.length = 0;
     this.on = (s === 'title' || (!this.hud.root.classList.contains('hidden') && (s === 'play' || s === 'paused' || s === 'chimes'))) && !this.covered();

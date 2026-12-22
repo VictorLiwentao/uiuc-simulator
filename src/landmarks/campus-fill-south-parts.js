@@ -1,6 +1,7 @@
 // Helpers for campus-fill-south.js (not a landmark itself; never listed in index.js MODULES).
 // Built on hall-kit's five vertex-tinted buckets (BR brick, TR trim/stone/concrete, GL glass, MT metal/white frames,
 // RF roofing) plus one more of its own: GH, the translucent glazing of the greenhouses.
+import { clearPosts } from './door-kit.js';
 import { fogify } from '../env.js';
 
 export function makeParts(kit, H) {
@@ -339,7 +340,7 @@ export function makeParts(kit, H) {
     const yd = o.deck ?? 0.55, yr = o.h ?? 2.9, pc = o.post || C.white, n = o.posts ?? Math.max(2, Math.round((u1 - u0) / 2.6) + 1);
     H.fbx(TR, o.deckC || '#bdb6a8', F, u0, u1, 0, yd, -d, 0);
     { const p = F.P((u0 + u1) / 2, 0, -d / 2); const ax = Math.abs(F.d[0]) > 0.5; kit.collideBox(p[0], p[2], ax ? u1 - u0 : d, ax ? d : u1 - u0, 0, yd); }
-    const us = []; for (let i = 0; i < n; i++) us.push(u0 + 0.2 + (u1 - u0 - 0.4) * i / (n - 1));
+    let us = Array.from({ length: n }, (_, i) => u0 + 0.2 + (u1 - u0 - 0.4) * i / (n - 1)); if (o.step !== undefined) us = clearPosts(us, o.step, 0.85);
     for (const u of us) {
       if (o.round) H.fcyl(TR, pc, F, u, -d + 0.25, o.round, yd, yr, 8); else H.fbx(TR, pc, F, u - 0.1, u + 0.1, yd, yr, -d + 0.12, -d + 0.34);
       if (o.brackets) for (const s of [-1, 1]) strip(TR, pc, F.P(u, yr - 0.5, -d + 0.2), F.P(u + s * 0.5, yr, -d + 0.2), 0.08, F.n, 0.0);
