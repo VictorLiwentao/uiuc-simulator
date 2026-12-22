@@ -163,7 +163,7 @@ const SCENES = {
   card: { ms: 2200, sees: ['Snowball Showdown on the Main Quad'], run: () => { game.guide.begin(1); __hud.card(); } },
   names: { ms: 9000, tiny: true, sees: ['Krannert Center for the Performing Arts'], run: () => { const g = game; g.guide.begin(1); g.hud.showBanner('Krannert Center for the Performing Arts', 'University of Illinois', 'Discovered'); } },
   long: { ms: 21000, tiny: true, sees: ['Lost and found', 'Next goal'], run: () => { game.guide.begin(1); __hud.long(); game.hud.toast('Next goal', 'Pose with the Alma Mater', 4000); } },
-  worst: { ms: 16000, tiny: true, sees: ['Snowball Showdown on the Main Quad', 'Lost and found'], run: () => { game.guide.begin(1); __hud.card(); __hud.long(); } },
+  worst: { ms: 21000, tiny: true, sees: ['Snowball Showdown on the Main Quad', 'Lost and found'], run: () => { game.guide.begin(1); __hud.card(); __hud.long(); } },
   flipA: { ms: 9000, tiny: true, run: () => { const g = game; window.__prompt = 'Sit on the lawn and read for a while'; g.guide.begin(1); g.hud.showBanner('Main Quad', 'University of Illinois', 'Discovered'); g.hud.toast('New place', 'Main Quad', 9000); } },
   flipB: { ms: 9000, tiny: true, run: () => { const g = game; g.guide.begin(1); g.travel.coach('travel', true); g.hud.showBanner('Main Quad', 'University of Illinois', 'Discovered'); g.hud.toast('New place', 'Main Quad', 9000); } },
   photo: { ms: 1700, run: () => { const g = game, c = document.createElement('canvas'); c.width = 320; c.height = 240; const x = c.getContext('2d'); x.fillStyle = '#7a4'; x.fillRect(0, 0, 320, 240); g.fun.ui.polaroid(c.toDataURL(), 'Alma Mater'); g.hud.toast('Saved', 'Your photo is in the Journal.', 4000); g.guide.begin(4); } },
@@ -235,6 +235,7 @@ try {
       await size(s); await page.evaluate(QUIET); await wait(350);
       for (let k = 0; k < AGAIN; k++) for (const [name, S] of Object.entries(SCENES)) {
         if (ONLY.length ? !ONLY.includes(name) : (time === 'night' && !S.night) || (S.tiny && Math.max(...s) > 700)) continue;   // (by night: the moments that differ then; tiny: small phones only)
+        await page.evaluate(() => __hud.go(''));   // (the last scene is over: what putting it away brings back, a prompt after a conversation, isn't its doing)
         if (name !== 'fly') { await page.evaluate(CLEAR); if (S.sees || S.tiny) await page.evaluate(() => { sim.tp(2, 60, 0); sim.look(0, 0.12, 4.6); window.__prompt = ''; }); await wait(120); }   // (on the open lawn, and no squirrel asks for anything)
         const tag = `${at(s)} ${time} ${name}`;
         await page.evaluate((t) => __hud.go(t), tag);
