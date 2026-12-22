@@ -146,8 +146,8 @@ export function build(kit) {
   // columns: 1-2-2-1 giant Ionic order
   const ZC = 129.3;
   for (const u of [-8.6, -3.9, -2.3, 2.3, 3.9, 8.6]) {
-    S.push(box(1.6, 0.22, 1.5, u, FLOOR, ZC));                 // (the pairs' plinths meet: a gap showed a spike of brick)
-    S.push(kit.cyl(0.74, 0.76, 0.32, X(u), FLOOR + 0.22, ZC, 14));
+    S.push(box(1.6, 0.22, 1.5, u, FLOOR, ZC));                 // (the pairs' plinths meet: and the round bases on them: a gap showed a spike of brick)
+    S.push(kit.cyl(0.79, 0.81, 0.32, X(u), FLOOR + 0.22, ZC, 14));
     S.push(kit.cyl(0.52, 0.6, 8.1, X(u), FLOOR + 0.54, ZC, 16, true));
     S.push(kit.cyl(0.66, 0.55, 0.25, X(u), 9.95, ZC, 14));
     S.push(box(1.35, 0.32, 1.05, u, 10.1, ZC));
