@@ -433,7 +433,7 @@ export class Spawns {
     let s = null, bs = 1e9;
     [7, 5.5, 8.5, 4.5, 10, 3.2].forEach((t, i) => {   // (best first; a step to the side where a post or a rail stands behind)
       for (const u of [0, 1.3, -1.3]) {
-        const x = d.x + d.nx * t - d.nz * u, z = d.z + d.nz * t + d.nx * u, S = this.g.surface, s0 = i + Math.abs(u) + (S && (S.steps(x, z) || S.steps(x + d.nx * 1.2, z + d.nz * 1.2)) ? 9 : 0);   // (nor on its steps, or at their top with their rail behind you)
+        const x = d.x + d.nx * t - d.nz * u, z = d.z + d.nz * t + d.nx * u, S = this.g.surface, s0 = i + Math.abs(u) + (S && (S.steps(x, z) || S.steps(x + d.nx * 1.2, z + d.nz * 1.2) || S.steps(x + d.nx * 2.4, z + d.nz * 2.4)) ? 9 : 0);   // (nor on its steps, or at their top with their rail behind you)
         if (s0 >= bs || !free(x, z) || this.inStreet(x, z)) continue;
         const c = s0 + this.behind(x, z, yaw); if (c < bs) { bs = c; s = { x, z, yaw, name }; }
       }
