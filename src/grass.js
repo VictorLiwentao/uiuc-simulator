@@ -11,9 +11,8 @@
 import * as THREE from 'three';
 import { U, fogify } from './env.js';
 import { GLSL_NOISE, GLSL_WEATHER } from './materials.js';
-import { parkingStrips } from './streetlife.js';
 import { creekChannel } from './creek.js';
-import { storefrontAprons, sandKind } from './ground.js';
+import { sandKind } from './ground.js';
 
 const PRESETS = {
   high: {
@@ -28,9 +27,10 @@ const PRESETS = {
   },
 };
 
-// Mask texel = R (lawn allowed 0..255) | G << 8 (0 lawn, 128 short lawn on stadium land, 255 sports pitch).
-const LAWN = 0x00ff, SHORT = 0x80ff, PITCH = 0xffff;
-const AREA_VAL = { grass: LAWN, wood: LAWN, pitch: PITCH, stadium: SHORT };
+// Mask texel = R (lawn allowed 0..255) | G << 8 (0 lawn, 128 short lawn on stadium land). A sports pitch
+// is its own flat turf, 2 cm up (ground.js): blades only put their tips through it, like confetti.
+const LAWN = 0x00ff, SHORT = 0x80ff;
+const AREA_VAL = { grass: LAWN, wood: LAWN, pitch: 0, stadium: SHORT };
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
@@ -93,7 +93,7 @@ vec3 gPos; vec3 objectNormal;
   vec3 toCam = cameraPosition - vec3(root.x, 0.0, root.y);
   float d = length(toCam);
 
-  // lawn mask: allowed, short (stadium), sports pitch
+  // lawn mask: allowed, short (stadium)
   vec2 mk = texture2D(uMask, (root - uMaskXf.xy) * uMaskXf.z).rg;
   float allow = smoothstep(0.3, 0.7, mk.r);
   float shortK = clamp(mk.g * 2.0, 0.0, 1.0);
@@ -258,7 +258,7 @@ function grassMaterial(far, shared, own) {
 }
 
 // ------------------------------------------------------------------ spatial index of everything that blocks or shapes lawn
-const T_AREA = 0, T_ROAD = 1, T_BLDG = 2, T_WATER = 3, T_RAIL = 4, T_TRI = 5, T_PARK = 6, T_CUT = 7, T_LTRI = 8;
+const T_AREA = 0, T_PAVED = 1, T_BLDG = 2, T_WATER = 3, T_RAIL = 4, T_TRI = 5, T_CUT = 7, T_LTRI = 8;
 class FeatureIndex {
   constructor(world, tris) {
     this.w = world; this.G = 100; this.cells = new Map();
@@ -275,12 +275,12 @@ class FeatureIndex {
     };
     this.add = add;
     world.areas.forEach((a, i) => add(T_AREA, i, a[1], 0));
-    world.roads.forEach((r, i) => add(T_ROAD, i, r[2], r[1] / 20 + 1));
+    // streets, parking lanes, walks and shop pavements just as they are drawn (ground.js packPaved), so no bare edge and no blade on them
+    const V = world._paved; if (V) for (let i = 0; i + 1 < V.from.length; i++) add(T_PAVED, i, V.xz.subarray(2 * V.from[i], 2 * V.from[i + 1]).map(v => v * 10), 0.1);
     world.b.forEach((b, i) => add(T_BLDG, i, b[0], 0));
     (world.water || []).forEach((w, i) => add(T_WATER, i, w[1], Math.max(1.5, w[0] / 20) + 1));
     (world.rail || []).forEach((f, i) => add(T_RAIL, i, f, 3));
     for (let i = 0; i < tris.n; i++) add(T_TRI, i, tris.get(i), 0);
-    this.park = parkingStrips(world); this.park.forEach(([f, hw], i) => add(T_PARK, i, f, hw + 1)); // no grass in parking lanes
   }
   query(x0, z0, x1, z1) {
     const G = this.G, set = new Set();
@@ -333,6 +333,22 @@ class MaskRaster {
         if (i1 > i0) buf.fill(val, j * N + i0, j * N + i1);
       }
       r.length = 0;
+    }
+  }
+  // a counter-clockwise convex polygon (points a to b of xz, metres), grown by g
+  convex(xz, a, b, g, val) {
+    const { N, res, x0, z0, buf } = this; let zl = Infinity, zh = -Infinity;
+    for (let k = a; k < b; k++) { const z = xz[2 * k + 1]; if (z < zl) zl = z; if (z > zh) zh = z; }
+    const j0 = Math.max(0, Math.ceil((zl - g - z0) / res - 0.5)), j1 = Math.min(N - 1, Math.floor((zh + g - z0) / res - 0.5));
+    for (let j = j0; j <= j1; j++) {
+      const z = z0 + (j + 0.5) * res; let lo = -Infinity, hi = Infinity;
+      for (let k = a, p = b - 1; k < b; p = k++) {
+        const px = xz[2 * p], pz = xz[2 * p + 1], dx = xz[2 * k] - px, dz = xz[2 * k + 1] - pz, l = Math.hypot(dx, dz); if (l < 1e-4) continue;
+        const nx = dz / l, r = nx * px + dx / l * (z - pz) + g;   // inside: nx x <= r
+        if (Math.abs(nx) < 1e-6) { if (r < 0) { hi = -Infinity; break; } } else if (nx > 0) hi = Math.min(hi, r / nx); else lo = Math.max(lo, r / nx);
+      }
+      const i0 = Math.max(0, Math.ceil((lo - x0) / res - 0.5)), i1 = Math.min(N, Math.floor((hi - x0) / res - 0.5) + 1);
+      if (i1 > i0) buf.fill(val, j * N + i0, j * N + i1);
     }
   }
   // capsule (thick segment with round ends) of radius r
@@ -414,9 +430,9 @@ function landmarkFootprints(game) {
   const pack = () => { const nE = out.length, P = T.slice(0, nT * 6); T = null; return { n: nE + nT, get: (i) => i < nE ? out[i] : P.subarray((i - nE) * 6, (i - nE) * 6 + 6) }; };
   const creek = creekChannel(game.world); if (creek) out.push(creek.flat);   // the sunken creek channel
   if (game.buildings && game.buildings.walks) out.push(...game.buildings.walks);   // entrance steps, ramps and walks
-  for (const ap of storefrontAprons(game.world)) out.push(ap.flat);                // paved shop fronts out to the kerb
   if (!L) return pack();
-  landmarkTris(L, (F) => {
+  const flame = game.activities && game.activities.flame;   // (the Eternal Flame's bed is not a landmark's)
+  landmarkTris(flame ? [...L, { object: flame.group }] : L, (F) => {
     if ((nT + 1) * 6 > T.length) { const T2 = new Float64Array(T.length * 2); T2.set(T); T = T2; }
     T.set(F, nT * 6); nT++;
   });
@@ -502,12 +518,11 @@ export class Grass {
     while (job.k < refs.length) {
       const ref = refs[job.k++], type = Math.floor(ref / 16777216), i = ref % 16777216;
       if (type === T_AREA) { const a = w.areas[i]; R.poly([a[1], ...a[2]], sandKind(w, a) === 'lawn' ? LAWN : AREA_VAL[a[0]] || 0); }   // (the lawn round Altgeld Hall, filed as a site)
-      else if (type === T_ROAD) { const r = w.roads[i]; R.polyline(r[2], r[1] / 20 + 0.06, 0); }
+      else if (type === T_PAVED) { const V = w._paved; R.convex(V.xz, V.from[i], V.from[i + 1], 0.05, 0); }
       else if (type === T_BLDG) R.poly([w.b[i][0]], 0);
       else if (type === T_WATER) { const r = w.water[i]; R.polyline(r[1], Math.max(1.5, r[0] / 20) + 0.1, 0); }
       else if (type === T_RAIL) R.polyline(w.rail[i], 1.7, 0);
       else if (type === T_TRI) R.poly([this.tris.get(i)], 0);
-      else if (type === T_PARK) { const [f, hw] = this.index.park[i]; R.polyline(f, hw, 0); }
       else if (type === T_CUT) R.poly([this.cuts[i]], 0);
       else if (type === T_LTRI) R.poly([this.lt.subarray(i * 6, i * 6 + 6)], 0);
       if ((job.k & 15) === 0 && performance.now() - t0 > budget) break;

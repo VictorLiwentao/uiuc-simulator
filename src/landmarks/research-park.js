@@ -153,13 +153,13 @@ export function* build(kit) {
   yield;
   B('biocon', PARK.biocon, brickOffice('#a07150', { n: 1, gf: 4.6, top: 5.2, bay: 3.4, wr: 0.45, band: ['#7d5a42', 0.25], cope: '#d8d2c4', entries: autoEntry(PARK.biocon, { w: 4.5, canopy: 1.8 }) }));
   yield;
-  B('brl', PARK.brl, { mat: 'MT', c: '#d8d6cf', n: 1, gf: 5.4, top: 5.6, bay: 4.0, wr: 0.35, gSill: 2.6, head: 0.8, glass: '#33434c', roof: 'lowgable', roofC: '#7b8186', entries: autoEntry(PARK.brl, { w: 4, canopy: 0 }) });
+  B('brl', PARK.brl, { mat: 'MT', c: '#d8d6cf', n: 1, gf: 5.4, top: 5.6, bay: 4.0, wr: 0.35, gSill: 2.6, head: 0.8, glass: '#33434c', frame: '#50565a', plinth: ['#8b8982', 0.9], pil: ['#b3b2aa', 0.22, 1], roof: 'lowgable', roofC: '#7b8186', entries: autoEntry(PARK.brl, { w: 4, canopy: 0 }) });
   yield;
-  B('core', PARK.core, { mat: 'MT', c: '#cfcbc1', n: 1, gf: 5.6, top: 5.8, blank: true, roof: 'lowgable', roofC: '#8a8f93', entries: [] });
+  B('core', PARK.core, { mat: 'MT', c: '#cfcbc1', n: 1, gf: 5.6, top: 5.8, blank: true, plinth: ['#8b8982', 0.9], pil: ['#adaba3', 0.22, 1], roof: 'lowgable', roofC: '#8a8f93', entries: [] });
   yield;
   B('lab1', PARK.lab1, brickOffice('#a26a4d', { n: 1, gf: 4.4, top: 4.8, bay: 3.0, wr: 0.5, band: null, entries: autoEntry(PARK.lab1, { w: 4, canopy: 1.6 }) }));
   yield;
-  B('lab2', PARK.lab2, { mat: 'MT', c: '#c4c8c6', n: 1, gf: 5.0, top: 5.2, bay: 3.6, wr: 0.4, gSill: 1.6, head: 0.8, roof: 'lowgable', roofC: '#4f6f8a', entries: autoEntry(PARK.lab2, { w: 4, canopy: 0 }) });
+  B('lab2', PARK.lab2, { mat: 'MT', c: '#c4c8c6', n: 1, gf: 5.0, top: 5.2, bay: 3.6, wr: 0.4, gSill: 1.6, head: 0.8, frame: '#50565a', plinth: ['#85837d', 0.9], pil: ['#a3a8a6', 0.22, 1], roof: 'lowgable', roofC: '#4f6f8a', entries: autoEntry(PARK.lab2, { w: 4, canopy: 0 }) });
   yield;
   B('lab3', PARK.lab3, brickOffice('#8f5b44', { n: 1, gf: 4.4, top: 4.8, bay: 3.0, wr: 0.5, band: null, entries: autoEntry(PARK.lab3, { w: 4, canopy: 1.6 }) }));
   yield;
@@ -168,7 +168,7 @@ export function* build(kit) {
   // white metal storage sheds and greenhouse service buildings (low gables, an overhead door each)
   for (const id of SHEDS) {
     const doors = autoEntry(id, { w: 3.6, minL: 6 }).map(d => ({ ...d, kind: 'garage', dh: 3.4 }));
-    B('shed:' + id, id, { mat: 'MT', c: R.pick(['#e6e6e1', '#dcdcd6', '#e9e7e0']), n: 1, gf: 4.2, top: 4.4, bay: 4, wr: 0.3, gSill: 2.0, head: 0.8, glass: '#3a4a52', roof: 'lowgable', roofC: R.pick(['#9da3a6', '#8c9296', '#a9aeb0']), entries: doors });
+    B('shed:' + id, id, { mat: 'MT', c: R.pick(['#e6e6e1', '#dcdcd6', '#e9e7e0']), n: 1, gf: 4.2, top: 4.4, bay: 4, wr: 0.3, gSill: 2.0, head: 0.8, glass: '#3a4a52', frame: '#5b6166', plinth: ['#8b8982', 0.9], pil: ['#b9bbb6', 0.22, 1], roof: 'lowgable', roofC: R.pick(['#9da3a6', '#8c9296', '#a9aeb0']), entries: doors });
     yield;
   }
   // the School of Art and Design south studios and storage: pre-engineered metal buildings, clerestory bands

@@ -155,6 +155,8 @@ export class Interiors {
         for (const d of m.doors(W, { heroB, shopB, gone, byId, ring, snapToRing, doors: this.doors, game: this.g, interiors: this }) || []) this.addDoor(d);
       } catch (e) { console.warn('interior doors failed to load', e); }
     }
+    // nor one in the line of sight to a building's main door, where it hides the door and the name over it
+    this.g.lamps?.clearAround(this.doors.filter(d => d.kind === 'hero' || d.kind === 'hall').flatMap(d => [5.5, 8].map(o => [d.x + d.nx * o, d.z + d.nz * o])), 1.7);
     for (const d of this.doors) if (this.bOf(d) !== undefined && (d.kind === 'home' || d.kind === 'hall') && !this.bSettled(this.bOf(d))) this.pending.add(d);
     this.inited = true;
     this.catchUp(null);   // (and whatever was built while the doors were being made)

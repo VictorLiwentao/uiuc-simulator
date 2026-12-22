@@ -253,7 +253,6 @@ export class Crowd {
     if (this.warmTex) for (const t of new Set(b.texs)) if (t) try { this.warmTex(t); } catch (e) { /* uploads when drawn */ }
     return Promise.all([this.warm(mesh), this.warm(twin, true)]);
   }
-  pick() { return this.cast.length ? this.cast[Math.floor(Math.random() * this.cast.length)] : null; }
   bank(id) { return this.banks.get(id); }
   begin() { for (const b of this.banks.values()) for (const L of b.lods) L.n = 0; }
   // one walker this frame. lod 0 near, 2 far; clip A (first row, frames, frame) and clip B mixed in by w

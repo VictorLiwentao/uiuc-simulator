@@ -61,6 +61,8 @@ const KNOWN = {
   // Europa House (603 S Busey, urbana-edge.js): the pavilion stands on stone terraces; the way in is the railed stair
   // up from the Busey walk at their south end (the terraces themselves are solid), so the door is at its foot
   w264252195: { door: [798.0, -55.85, 1, 0], drawn: true },
+  // Busey and Evans Halls (campus-fill-east.js): the pedimented doorway on Nevada Street, up its own steps
+  w175628220: { at: [386.8, 175.4], drawn: true }, w175628223: { at: [328, 175.9], drawn: true },
   // residence halls whose record has no name of its own
   w227830853: { name: 'Florida Avenue Residence Halls (FAR)', kind: 'dorm', sub: 'university' },
   w151319707: { name: 'Pennsylvania Avenue Residence Halls (PAR)', kind: 'dorm', sub: 'university' },

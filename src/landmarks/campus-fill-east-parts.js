@@ -262,8 +262,11 @@ export function makeParts(F, kit) {
       top += rise;
     } else {
       F.fbox(entP, fr, u0, u1, H + 0.85, H + 0.97, -dp, 0.05);
-      F.fbox(entP, fr, u0, u1, H + 1.7, H + 1.82, -dp, 0.05);
+      // the rail runs round the three open sides (one slab over the whole balcony read as a lid across the windows)
+      F.fbox(entP, fr, u0, u1, H + 1.7, H + 1.82, -dp, -dp + 0.2);
+      for (const a of [u0, u1 - 0.2]) F.fbox(entP, fr, a, a + 0.2, H + 1.7, H + 1.82, -dp + 0.2, 0.05);
       for (let uu = u0 + 0.2; uu < u1 - 0.1; uu += 0.4) F.fbox(entP, fr, uu - 0.06, uu + 0.06, H + 0.97, H + 1.7, -dp + 0.04, -dp + 0.16);
+      for (const a of [u0 + 0.04, u1 - 0.16]) for (let d = -dp + 0.5; d < -0.1; d += 0.4) F.fbox(entP, fr, a, a + 0.12, H + 0.97, H + 1.7, d - 0.06, d + 0.06);
     }
     if (steps && yb > 0.05) { const ns = Math.max(1, Math.round(yb / 0.16)); F.steps(deckP, fr, u - Math.min(w / 2, 2.4), u + Math.min(w / 2, 2.4), yb, ns, 0.32, -dp - 0.3); return -dp - 0.3 - ns * 0.32; }
     return -dp - 0.3;
@@ -297,7 +300,7 @@ export function makeParts(F, kit) {
     } else if (style === 'canopy') {
       const dp = o.dp || 1.8, hw = Math.max(w / 2 + 0.8, o.name ? o.name.length * 0.085 + 0.35 : 0);
       F.fbox(o.canP || C.metal, fr, u - hw, u + hw, y1 + 0.25, y1 + 0.5, -dp, 0.02);
-      if (o.name) F.letters(C.white, fr, o.name, u, y1 + 0.29, 0.17, 0.17, -dp - 0.01, 0.13);
+      if (o.name) F.letters(o.nameP || C.white, fr, o.name, u, y1 + 0.29, 0.17, 0.17, -dp - 0.01, 0.13);
       F.fq(C.alu, fr, u - w / 2 - 0.1, u - w / 2, yb, y1, -0.01); F.fq(C.alu, fr, u + w / 2, u + w / 2 + 0.1, yb, y1, -0.01); F.fq(C.alu, fr, u - w / 2 - 0.1, u + w / 2 + 0.1, y1, y1 + 0.1, -0.01);
     } else {   // plain: a thin metal frame
       F.fq(C.alu, fr, u - w / 2 - 0.1, u - w / 2, yb, y1, -0.01); F.fq(C.alu, fr, u + w / 2, u + w / 2 + 0.1, yb, y1, -0.01); F.fq(C.alu, fr, u - w / 2 - 0.1, u + w / 2 + 0.1, y1, y1 + 0.1, -0.01);
@@ -528,9 +531,10 @@ export function makeParts(F, kit) {
     F.fbox(C.navy, g, 0, W, y0, y0 + H, 0.04, 0.14);
     F.fbox(C.orange, g, 0, W, y0 + H - 0.13, y0 + H, 0.035, 0.145);
     const p1 = g.P(W, 0, 0.18), back = F.frame(p1[0], p1[2], -fr.n[0], -fr.n[2]);
+    const hp = Math.min(0.125, (W - 0.2) / 22);       // the heading, as large as the panel is wide
     for (const f of [g, back]) {
       const dep = f === g ? 0.03 : 0.03;
-      G.text(C.white, f, 'UNIVERSITY OF ILLINOIS', W / 2, y0 + H - 0.3, 0.09, 0.095, dep, 0.15);
+      G.text(C.white, f, 'UNIVERSITY OF ILLINOIS', W / 2, y0 + H - 0.31, hp * 0.95, hp, dep, 0.15);
       lines.forEach((t, i) => G.text(C.white, f, t, W / 2, y0 + H - 0.56 - i * cap * 1.6, cap, pitch, dep, 0.14));
     }
     const c = g.P(W / 2, 0, 0.09); G.col(c[0], c[2], fr.d[0], fr.d[2], W + 0.3, 0.3, y0 + H);
@@ -544,8 +548,10 @@ export function makeParts(F, kit) {
     F.fbox(deckP, fr, u0, u1, 0, yb, -dp, 0.02);
     F.hq(C.paveDk, fr, u0, u1, yb + 0.002, -dp + 0.02, 0, 1);
     const yt = yb + h;
-    for (let k = 0; k < n; k++) {
-      const u = u0 + 0.2 + k * (W - 0.4) / Math.max(1, n - 1), q = fr.P(u, 0, -dp + 0.22);
+    const clear = sw / 2 + 0.2;        // no post before the steps and the door: one that would stand there makes way for a pair
+    const posts = Array.from({ length: n }, (_, k) => u0 + 0.2 + k * (W - 0.4) / Math.max(1, n - 1)).flatMap(u => (Math.abs(u - su) >= clear ? [u] : [su - clear, su + clear].filter(v => v > u0 + 0.7 && v < u1 - 0.7)));
+    for (const u of posts) {
+      const q = fr.P(u, 0, -dp + 0.22);
       if (round) F.cyl(colP, 0.13, 0.15, h, q[0], yb, q[2], 8); else F.fbox(colP, fr, u - 0.12, u + 0.12, yb, yt, -dp + 0.1, -dp + 0.34);
       const [wx, wz] = F.W(q[0], q[2]); kit.collideCircle(wx, wz, 0.22, yt);
     }
@@ -554,6 +560,7 @@ export function makeParts(F, kit) {
     const ov = 0.35, y2 = roofY ?? yt + 0.32 + (dp + ov) * pitch;
     if (type === 'shed') {
       F.quad(roofP, fr.P(u0 - ov, yt + 0.32, -dp - ov), fr.P(u1 + ov, yt + 0.32, -dp - ov), fr.P(u1 + ov, y2, 0.2), fr.P(u0 - ov, y2, 0.2), [-fr.n[0], 1, -fr.n[2]]);
+      F.hq(colP, fr, u0 - ov, u1 + ov, yt + 0.32, -dp - ov, 0, -1);     // the overhang's underside
       for (const [u, s] of [[u0 - ov, -1], [u1 + ov, 1]]) F.tri(colP, fr.P(u, yt + 0.32, -dp - ov), fr.P(u, y2, 0.2), fr.P(u, yt + 0.32, 0.2), [fr.d[0] * s, 0, fr.d[2] * s]);
     } else if (type === 'hip') {
       const hr = Math.min(W / 2, dp) * 0.9, ya = yt + 0.32, yr = ya + (dp + ov) * pitch;
@@ -704,7 +711,9 @@ export function makeParts(F, kit) {
     }
     for (const [s, d, w = 0.9, dd = 0.6, top = null] of o.chim || []) {
       const [x, z] = rel(s, d);
-      F.chimney(o.chimP || C.brickDk, C.lsd, x, z, w, dd, E - 1.0, top ?? (ctx.roof ? (ctx.roof.yR ?? ctx.roof.yT ?? E) + 1.2 : E + 1.2));
+      // (one that stands proud of the walls runs down to the ground; the rest start inside, under the eave)
+      const out = Math.min(x - w / 2 - X0, X1 - x - w / 2, z - dd / 2 - Z0, Z1 - z - dd / 2) < 0.01;
+      F.chimney(o.chimP || C.brickDk, C.lsd, x, z, w, dd, out ? 0 : E - 1.0, top ?? (ctx.roof ? (ctx.roof.yR ?? ctx.roof.yT ?? E) + 1.2 : E + 1.2));
     }
     // grounds: the walk to the street, foundation shrubs, the sign and trees
     if (o.walk !== false) G.walk(front.fr, du, o.walkW ?? 1.5, ctx.porchFoot ?? 0, o.walkLen ?? 30);

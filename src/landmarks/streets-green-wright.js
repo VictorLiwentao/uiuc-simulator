@@ -25,6 +25,7 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fogify } from '../env.js';
 import { sheetTexture } from '../sheet.js';
+import { GROUND, RIBBON } from '../layers.js';
 
 export const meta = { name: 'Wright Street and Green Street streetscape', osm: [], detail: true };
 
@@ -420,27 +421,28 @@ export function* build(kit) {
   };
 
   // ---------------------------------------------------------------- instancing
-  const decal = (name, x, z, yaw, w, d, y = 0.035, sub = null) => { const g = quadTex(name, x, y, z, yaw, w, d, { sub }); if (g) L.tex.push(g); };
+  const ON = GROUND.on(RIBBON.crossing);   // laid on the walks and landings (0.035 was under them: they showed only where they stuck out over the grass)
+  const decal = (name, x, z, yaw, w, d, y = ON, sub = null) => { const g = quadTex(name, x, y, z, yaw, w, d, { sub }); if (g) L.tex.push(g); };
   // tree grates (existing trees: p 0; new young trees get theirs with p 1)
-  yield* each('grate', (x, z, yaw) => decal('grate', x, z, yaw, 1.5, 1.5, 0.038));
+  yield* each('grate', (x, z, yaw) => decal('grate', x, z, yaw, 1.5, 1.5, ON));
   yield* each('tree', (x, z, yaw, p) => kit.tree(x, 0, z, 5.2 + (p % 4) * 0.6, p % 3 === 0 ? 'locust' : 'orn'));
-  // dome panels at the crossing landings
-  yield* each('dome', (x, z, yaw, p) => decal('dome', x, z, yaw, p / 10 || 2, 0.6, 0.04));
+  // dome panels at the crossing landings, a little narrower than the landing (2.5 m)
+  yield* each('dome', (x, z, yaw, p) => decal('dome', x, z, yaw, Math.min(2.3, p / 10 || 2), 0.6, ON));
   yield;
   // MTD platform strips: 3 m tiles along the kerb
   yield* each('platform', (x, z, yaw, p) => {
     const len = p, n = Math.max(1, Math.round(len / 3)), tl = len / n;
-    for (let k = 0; k < n; k++) { const [px, pz] = at(x, z, yaw, 0, -len / 2 + tl * (k + 0.5)); decal('platform', px, pz, yaw + Math.PI / 2, tl, 0.9, 0.036); }
+    for (let k = 0; k < n; k++) { const [px, pz] = at(x, z, yaw, 0, -len / 2 + tl * (k + 0.5)); decal('platform', px, pz, yaw + Math.PI / 2, tl, 0.9, GROUND.on(ON)); }
   });
   yield* each('bench', (x, z, yaw, p) => {
     L.paint.push(place(T.bench, x, z, yaw));
-    if (p >= 8) decal('pad', x, z, yaw, 2.5, 1.4, 0.03);
+    if (p >= 8) decal('pad', x, z, yaw, 2.5, 1.4, ON);
     kit.collideBox(x, z, 1.9, 0.6, -yaw, 0.8);
   });
   yield;
   yield* each('bins', (x, z, yaw, p) => {
     L.paint.push(place(T.bins, x, z, yaw));
-    if (p === 1) decal('pad', x, z, yaw, 1.8, 1.0, 0.03);
+    if (p === 1) decal('pad', x, z, yaw, 1.8, 1.0, ON);
     for (const s of [-1, 1]) { const [cx, cz] = at(x, z, yaw, 0.38 * s, 0); kit.collideCircle(cx, cz, 0.3, 1.0); }
   });
   yield* each('pot', (x, z, yaw, p) => {
@@ -463,7 +465,7 @@ export function* build(kit) {
   });
   yield* each('scoot', (x, z, yaw, p) => {
     // the painted box across the strip, scooters standing in it, nose to the street
-    decal('scoot', x, z, yaw, 2.8, 1.05, 0.04);
+    decal('scoot', x, z, yaw, 2.8, 1.05, ON);
     const n = 2 + (p % 3);
     for (let k = 0; k < n; k++) { const [cx, cz] = at(x, z, yaw, -1.0 + k * 0.62 + rnd() * 0.08, 0); L.paint.push(place(scooters[(p + k) % scooters.length], cx, cz, yaw + Math.PI + (rnd() - 0.5) * 0.18)); }
     kit.collideBox(x, z, 2.8, 1.0, -yaw, 1.0);
