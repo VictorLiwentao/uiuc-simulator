@@ -300,7 +300,7 @@ async function boot() {
   // each module's vertices are repacked as soon as it is built (pack.js): unread uvs dropped, normals in 4 bytes. The
   // same picture from far fewer GPU bytes, which phones need. ?nopack turns it off.
   const PACK = !params.has('nopack');
-  const landmarks = createLandmarks({ THREE, scene, world, buildings, collision, U, pack: PACK ? (obj) => packObject(obj, planPack([{ object: obj }])) : null, onBuilt: weldBuilt });
+  const landmarks = createLandmarks({ THREE, scene, world, terrain, buildings, collision, U, pack: PACK ? (obj) => packObject(obj, planPack([{ object: obj }])) : null, onBuilt: weldBuilt });
   const carving = (f) => setLoad(0.58 + f * 0.24, `Carving the landmarks… ${Math.round(f * 100)}%`);
   const bootBatch = bootSet ? await landmarks.buildNear(start.x, start.z, BOOT_R, { onProgress: carving }) : await landmarks.buildAll({ onProgress: carving });
   for (const r of bootBatch) r.object.visible = true;   // (each module stays hidden until it is finished)
