@@ -381,6 +381,12 @@ export function build(kit) {
       add('metal', kit.cyl(0.05, 0.3, 0.28, x, 2.27, z, 8), FRAME);
       kit.collideCircle(...W(x, z), 0.7, 2.6);
     }
+    // the way in: under the arch and along the link to the doors, between the piers (the outline has it all solid)
+    kit.reshapeFootprint(meta.osm[0], (r) => r.filter(([x, z]) => !(z > -905 && x > -20 && x < -5)));
+    for (const sx of [-1, 1]) {
+      colBox(Math.min(sx * aw, sx * (gx + 1)), Math.max(sx * aw, sx * (gx + 1)), gz0, gz1 + 0.3, gh);
+      for (const z of [3.2, 6.6]) colBox(sx * 1.8 - 0.25, sx * 1.8 + 0.25, z - 0.25, z + 0.25, 4);
+    }
     add('stone', kit.box(15.0, 0.12, 4.0, 0, 0, gz1 + 1.6));
     add('stone', kit.box(10.0, 0.14, 16.5, 0, 0, 9.3));
   }

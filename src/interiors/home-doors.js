@@ -500,15 +500,12 @@ function kitOf(d) {
 export function atDoorway(d) {
   if (d.kind !== 'home' || d.own) return null;
   const s = doorwayNear(d.ox ?? d.x, d.oz ?? d.z, d.nx, d.nz, 4.5);
-  if (s && !d.drawn) {
-    d.sill = s.y;
-    d.drawn = true;
-    if (d.sign) {   // its lawn sign keeps clear of the way to the door it really has
-      const tx = -d.nz, tz = d.nx, a = (s.x - (d.ox ?? d.x)) * tx + (s.z - (d.oz ?? d.z)) * tz, b = (d.sign[0] - (d.ox ?? d.x)) * tx + (d.sign[1] - (d.oz ?? d.z)) * tz, m = a + (b < a ? -2.6 : 2.6) - b;
-      if (Math.abs(b - a) < 2.2) { d.sign = [d.sign[0] + tx * m, d.sign[1] + tz * m]; redrawSigns(); }
-    }
-    redrawHomeDoor(d);
+  if (!s) return s;
+  if (d.sign) {   // its lawn sign keeps clear of the way to the door it really has (each time: describeHome may have put it back)
+    const tx = -d.nz, tz = d.nx, b = (d.sign[0] - s.x) * tx + (d.sign[1] - s.z) * tz, m = (b < 0 ? -2.6 : 2.6) - b;
+    if (Math.abs(b) < 2.2) { d.sign = [d.sign[0] + tx * m, d.sign[1] + tz * m]; redrawSigns(); }
   }
+  if (!d.drawn) { d.sill = s.y; d.drawn = true; redrawHomeDoor(d); }
   return s;
 }
 // a home door drawn again (its description changed, or its building is gone)

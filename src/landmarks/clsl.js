@@ -402,6 +402,8 @@ export function build(kit) {
   kit.collideBox(261.95, -83.2, 6.1, 5.0, 0, 12);
 
   // ================================================================ the bridge over the passage
+  // (you walk under it: the outline of B & C ends at its lobby box, not at A's)
+  kit.reshapeFootprint('w137759340', (r) => r.map(([x, z]) => (z > -70 ? [x, -81] : [x, z])));
   {
     const yb = 12.0;
     for (const [f, ws] of [[frame(XE, ZA, 1, 0), [1.4, 4.4, 7.4, 10.4, 13.4, 16.4, 19.4]], [frame(258.4, -85.6, -1, 0), [1.6, 4.6, 7.6, 10.6, 13.6, 16.6, 19.6]]]) {

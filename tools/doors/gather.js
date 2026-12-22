@@ -12,7 +12,7 @@ window.__doorGather = async function (o = {}) {
     if (d.r) continue;                                   // (a hatch in the ground)
     const bi = I.bOf(d), x = d.ox ?? d.x, z = d.oz ?? d.z, r = bi !== undefined ? recs[bi] : null; if (!near({ x, z })) continue;
     if (o.only && !`${d.name} ${d.key} ${r ? r.id : ''}`.toLowerCase().includes(o.only)) continue;
-    doors.push({ key: d.key + (d.kind === 'hero' && d.door ? ':' + d.door : ''), kind: d.kind, name: d.name, x, z, nx: d.nx, nz: d.nz, half: d.half,
+    doors.push({ door: d, key: d.key + (d.kind === 'hero' && d.door ? ':' + d.door : ''), kind: d.kind, name: d.name, x, z, nx: d.nx, nz: d.nz, half: d.half,
       own: !!(d.own || (r && r.door && Math.hypot(r.door[0] - x, r.door[1] - z) < 1.6)), at: r && r.door ? r.door : null,
       osm: r ? r.id : null, step: d.kind === 'hall' && !d.noStep, leaf: d.leaf || null, walled: !!d.walled, back: d.back || 0, sub: d.home ? d.home.kind : d.shop ? d.shop.cat : d.hall ? d.hall.type : '',
       noPrompt: !!(d.when && !d.when(I.flags)) });
@@ -126,4 +126,15 @@ window.__doorArrivals = function (doors) {
     out.push({ name: P.name, x: s.x, z: s.z, yaw: s.yaw, how: s.how || '', text: 'no door of it in view' + (b ? `: the nearest is ${best.L.toFixed(0)} m off, ${best.off.toFixed(0)} degrees aside${best.face < 0.2 ? ', on another wall' : ''}${best.clear ? '' : ', behind something'}; to face it stand at ${(b.x + b.nx * 11).toFixed(1)}, ${(b.z + b.nz * 11).toFixed(1)}, yaw ${Math.atan2(-b.nx, b.nz).toFixed(2)}` : ', and the game has none there') });
   }
   return out;
+};
+
+// can a player walk up to it? floods the walkable ground from just outside the door until it is some 19 m away
+window.__doorReach = function (d) {
+  const C = game.collision, S = 0.45, D = d.door; if (!D) return '';
+  if (D.walled) return 'switched off: solid ground right outside (settleDoor in src/interiors/index.js)';
+  const at = (i, j) => [D.x + D.nx * (1.2 + j * S) - D.nz * i * S, D.z + D.nz * (1.2 + j * S) + D.nx * i * S], seen = new Set(), q = [];
+  const go = (i, j) => { const k = i * 4096 + j; if (seen.has(k)) return; seen.add(k); const [x, z] = at(i, j); if (!C.inside(x, z, 0.6)) q.push([i, j]); };
+  for (const j of [0, 1, 2]) for (const i of [-1, 0, 1]) go(i, j);
+  for (let k = 0; k < q.length && k < 9000; k++) { const [i, j] = q[k]; if (Math.hypot(i, j) > 42) return ''; go(i + 1, j); go(i - 1, j); go(i, j + 1); go(i, j - 1); }
+  return 'nobody can walk up to it: closed in on every side';
 };
