@@ -23,7 +23,7 @@ const SIGNS = [
   [['Noyes Laboratory'], 54.2, -115.0, -1571],
   [['Davenport Hall'], 43.7, 19.9, -1571],
   [['Natural History', 'Building'], 70.8, -258.6, -1571],
-  [['Harker Hall'], 37.8, -168.6, 0],
+  [['Harker Hall'], 38.4, -170.1, 0],
   [['Smith Memorial Hall'], 134.0, 175.8, 1571],
   [['Foellinger Auditorium'], 4.5, 115.7, 3142],
   [['Talbot Laboratory'], -47.8, -505.7, 1571],
