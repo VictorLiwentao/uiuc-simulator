@@ -32,6 +32,7 @@
 // Left out on purpose: Taft's "The Pioneers" (the bronzed plaster stands inside the Main Library), the Bevier bust
 // (inside Bevier Hall), and the unnamed memorials at the Armory and Mumford Hall (not identifiable).
 // Everything is merged into one mesh per material (stone, bronze, paint, weathering steel): four draw calls in all.
+import { GROUND } from '../layers.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export const meta = { name: 'South campus and stadium art', osm: [] };
 
@@ -71,6 +72,16 @@ export function* build(kit) {
     const g = new THREE.SphereGeometry(1, seg, 5).scale(rw, len / 2, rd);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize()));
     return g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+  };
+  // a lock of long hair from a to b: ra wide at the top, rb at its blunt foot, d times as deep, combed into n strands
+  const lock = (a, b, ra, rb, d, n = 5) => {
+    const v = new THREE.Vector3().subVectors(b, a), len = v.length(), S = n * 4;
+    const g = lathe([[0.001, 0], [ra * 0.7, 0.03], [ra, 0.14], [(ra + rb) / 2, 0.5], [rb, 0.86], [rb * 0.8, 0.97], [0.001, 1]].map(([r, t]) => [r, t * len]), { seg: S, sz: d, smooth: 1 });
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { const k = 1 + 0.09 * Math.cos((i % (S + 1)) / S * TAU * n + p.getY(i) / len * 1.6); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
+    g.computeVertexNormals();
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), v.normalize()));
+    return g.translate(a.x, a.y, a.z);
   };
   const lathe = (prof, { seg = 18, sx = 1, sz = 1, smooth = 2 } = {}) => {
     let pts = prof.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.001), y));
@@ -192,8 +203,8 @@ export function* build(kit) {
   // paver joints: thin strips a hair above the paving
   const joints = (x0, z0, x1, z1, h, step, hex) => {
     const out = [];
-    for (let x = x0 + step; x < x1 - 0.1; x += step) out.push(col(new THREE.PlaneGeometry(0.03, z1 - z0, 1, Math.ceil((z1 - z0) / 2.5)).rotateX(-Math.PI / 2).translate(x, h + 0.004, (z0 + z1) / 2), hex));
-    for (let z = z0 + step; z < z1 - 0.1; z += step) out.push(col(new THREE.PlaneGeometry(x1 - x0, 0.03, Math.ceil((x1 - x0) / 2.5), 1).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, h + 0.004, z), hex));
+    for (let x = x0 + step; x < x1 - 0.1; x += step) out.push(col(new THREE.PlaneGeometry(0.03, z1 - z0, 1, Math.ceil((z1 - z0) / 2.5)).rotateX(-Math.PI / 2).translate(x, GROUND.on(h), (z0 + z1) / 2), hex));
+    for (let z = z0 + step; z < z1 - 0.1; z += step) out.push(col(new THREE.PlaneGeometry(x1 - x0, 0.03, Math.ceil((x1 - x0) / 2.5), 1).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, GROUND.on(h), z), hex));
     return out;
   };
 
@@ -321,15 +332,15 @@ export function* build(kit) {
     } else if (kind === 'dauA') {
       F.push(ell(0.1, 0.102, 0.112, 0, 0.02, -0.015, 12, 8).applyMatrix4(MH));
       // long hair: one broad sheet streaming from under her chin over her body to the lap, side locks, and the back
-      F.push(pod(V(0, 0.87, 0.14), V(0, 0.36, 0.27), 0.11, 0.05, 10));
-      for (const s of [-1, 1]) F.push(pod(V(s * 0.08, 0.9, 0.08), V(s * 0.2, 0.36, 0.23), 0.07, 0.045, 8));
-      F.push(pod(V(0, 0.94, -0.04), V(0, 0.42, -0.2), 0.17, 0.06, 8));
+      F.push(lock(V(0, 0.9, 0.09), V(0, 0.22, 0.2), 0.12, 0.16, 0.5, 9));
+      for (const s of [-1, 1]) F.push(lock(V(s * 0.08, 0.96, 0.04), V(s * 0.17, 0.3, 0.14), 0.06, 0.08, 0.9));
+      F.push(lock(V(0, 1.0, -0.04), V(0, 0.3, -0.17), 0.12, 0.18, 0.5, 9));
     } else {
       // a hood of hair over her bowed head, draped down her left side to the knee and falling past her face
       F.push(ell(0.115, 0.11, 0.14, 0, 0.035, -0.015, 12, 8).applyMatrix4(MH));
-      F.push(pod(at(MH, 0.06, 0.08, -0.02), V(0.27, 0.2, 0.28), 0.16, 0.08, 10));
-      F.push(pod(at(MH, -0.04, 0.02, 0.06), V(-0.06, 0.3, 0.45), 0.1, 0.05, 8));
-      F.push(pod(at(MH, 0.02, 0.0, 0.1), V(0.08, 0.28, 0.46), 0.09, 0.05, 8));
+      F.push(lock(at(MH, 0.04, 0.09, -0.03), V(0.25, 0.14, 0.26), 0.12, 0.13, 0.7, 7));
+      F.push(lock(at(MH, -0.05, 0.05, 0.04), V(-0.09, 0.2, 0.4), 0.08, 0.09, 0.7));
+      F.push(lock(at(MH, 0.03, 0.03, 0.08), V(0.07, 0.17, 0.42), 0.09, 0.1, 0.7));
       for (const s of [-1, 1]) F.push(ell(0.08, 0.075, 0.08, s * 0.08, 0.52, 0.3, 8, 6));
     }
     const mf = mul(new THREE.Matrix4().makeTranslation(0, y0 - 0.08, 0), SC(scale));
@@ -382,7 +393,7 @@ export function* build(kit) {
   {
     const L = S('igb');
     // the plaza: light square pavers between the walks (x 162.2 and the building), raised brick planters
-    L.stone.push(pave(162.3, 266.3, 188.9, 310.9, 0.06, '#c4c1b9'), ...joints(162.3, 266.3, 188.9, 310.9, 0.06, 1.8, '#a9a69e'));
+    L.stone.push(pave(162.3, 266.3, 188.9, 310.9, GROUND.over, '#c4c1b9'), ...joints(162.3, 266.3, 188.9, 310.9, GROUND.over, 1.8, '#a9a69e'));
     srand(5);
     for (const [x0, x1, z0, z1] of [[164.2, 168.5, 272.3, 282.7], [164.4, 168.7, 296.7, 307.2], [164.4, 169.3, 318.8, 330.7]]) {
       const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0, t = 0.3;

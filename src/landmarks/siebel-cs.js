@@ -40,6 +40,7 @@
 // -728.45), courtyard pergola (230.4, -754.4), courtyard colonnade (182.3, -726.85), north ends (246.6, -746.9) and
 // (167.2, -767.4), loading dock (249.6, -707.7). Mission hooks: the carved name and the campus sign are where
 // players meet ("by the Siebel sign"); the porch bench; the Goodwin steps.
+import { GROUND } from '../layers.js';
 import { fogify } from '../env.js';
 
 export const meta = {
@@ -68,7 +69,7 @@ export function build(kit) {
     roof: '#596067', seam: '#6c737a', fascia: '#4a5056', soffit: '#7d8388',
     alu: '#c2c7ca', doorf: '#7a6a52', span: '#b4babd', galv: '#a3aaae', bronze: '#3c3a35', rail: '#c8cccd',
     spout: '#2a2c2e', redst: '#5a3a33', joint: '#bcb4a4', white: '#e6e3dc', canopy: '#c7cbce', soff2: '#d6d3cc', colcore: '#57534c',
-    ivy: '#3e5a2d', mulch: '#3b3027', paver: '#8a5446', conc: '#c3bdb0', dock: '#8a9095', block: '#d2cdc2', cwB: '#485b68', porchc: '#9f9c95', limeS: '#c9c1b0', pjoint: '#aaa294',
+    ivy: '#3e5a2d', mulch: '#5a4534', paver: '#8a5446', conc: '#c3bdb0', dock: '#8a9095', block: '#d2cdc2', cwB: '#485b68', porchc: '#9f9c95', limeS: '#c9c1b0', pjoint: '#aaa294',
   };
   const rgbC = new Map();
   const rgb = (h) => { let v = rgbC.get(h); if (!v) { const c = new THREE.Color(h); v = [c.r, c.g, c.b]; rgbC.set(h, v); } return v; };
@@ -346,8 +347,8 @@ export function build(kit) {
     eb(St, e, -4.5, 0, 0, 3.9, -0.45, 0, C.white, 'fktl');
     kit.collideBox(...at(e, -2.25, -0.22), 4.5, 0.45, e.ry, 3.9);
     // red brick pavers out to the Mathews walk, a light concrete band at the step foot and at the walk
-    eb(Bk, e, -7.0, LB0, -0.3, 0.035, PO + 0.36, 9.6, C.paver, 't');
-    for (const [o0, o1] of [[PO + 0.36, PO + 0.7], [9.3, 9.6]]) eb(St, e, -7.0, LB0, -0.3, 0.04, o0, o1, C.conc, 't');
+    eb(Bk, e, -7.0, LB0, -0.3, GROUND.over, PO + 0.36, 9.6, C.paver, 't');
+    for (const [o0, o1] of [[PO + 0.36, PO + 0.7], [9.3, 9.6]]) eb(St, e, -7.0, LB0, -0.3, GROUND.on(GROUND.over), o0, o1, C.conc, 't');
     // round concrete planters on the plaza
     for (const [u, o] of [[3.4, 7.3], [-3.2, 7.0]]) {
       const [x, z] = at(e, u, o);
@@ -358,6 +359,7 @@ export function build(kit) {
     // mulch bed and a tree north of the bay, with the campus building sign
     eb(Bk, e, LB0, 27.0, -0.3, 0.045, BO + 0.1, 5.4, C.mulch, 't');
     eb(Bk, e, BAY1, 27.0, -0.3, 0.045, 0, BO + 0.1, C.mulch, 't');
+    for (let k = 0; k < 17; k++) { const u = 17.9 + (k % 6) * 1.6 + (k > 11 ? 0.2 : k > 5 ? 0.8 : 0), o = 0.9 + Math.floor(k / 6) * 1.75; if (Math.abs(u - 23.5) < 0.9 && Math.abs(o - 2.4) < 0.9) continue; const [x, z] = at(e, u, o); kit.shrub(x, 0.02, z, 0.55 + (k * 7 % 5) * 0.07, 1.15); }   // low planting over it
     { const [x, z] = at(e, 23.5, 2.4); kit.tree(x, 0, z, 7.5, 'orn'); }
     // bike racks along the south side of the corner
     for (let k = 0; k < 6; k++) {
@@ -574,11 +576,12 @@ export function build(kit) {
     for (let b = 0; b < NB; b++) {
       const ua = b * bw, ub = (b + 1) * bw - RT, y0 = b === 2 ? KH + 0.3 : PL.top + 0.25;
       const s = seg(at(e, ua, 0.05), at(e, ub, KOb));
-      curtain(s, { y0, y1: EAVE + 0.2, glass: true, mod: 1.45, fins: b !== 1 });
-      eb(St, e, ub, ub + RT, PL.top + 0.25, EAVE + 0.75, -0.1, KOb + 0.3, C.lime, 'flrt');            // limestone return
-      eb(St, e, ua, ub, EAVE + 0.2, EAVE + 0.75, -0.1, 0.05, C.lime, 'f');
+      curtain(s, { y0, y1: EAVE - 0.4, glass: true, mod: 1.45, fins: b !== 1 });
+      // (all of it ends under the eave: the bays reach further out than the roof slab does)
+      eb(St, e, ub, ub + RT, PL.top + 0.25, EAVE - 0.02, -0.1, KOb + 0.3, C.lime, 'flrt');            // limestone return
+      eb(St, e, ua, ub, EAVE - 0.4, EAVE - 0.02, -0.1, 0.05, C.lime, 'f');
       const capT = (y0c, y1c, col) => { const r = [at(e, ua - 0.05, 0.05), at(e, ub, KOb + 0.12), at(e, ub, -0.1)]; geo(St, kit.extrude(r, y0c, y1c), col); };
-      capT(EAVE + 0.2, EAVE + 0.75, C.lime);
+      capT(EAVE - 0.4, EAVE - 0.02, C.lime);
       capT(y0 - 0.2, y0, C.cope);
     }
     // galvanised-steel pergola: columns, two girders out from the facade, crossing beams on top
@@ -654,7 +657,7 @@ export function build(kit) {
   // (the south range's roof splits in two over the terrace notch)
   const roofRing = [[241.4, -702.3], [205.5, -700.9], [205.5, -704.8], [200.2, -704.8], [200.2, -700.8], [182.8, -700.6], [161.8, -701.3], [161.6, -706.0], [148.3, -705.6],
     [147.9, -770.4], [182.3, -771.6], [179.4, -750.7], [177.9, -726.8], [187.6, -726.9], [200.7, -732.2], [201.6, -729.2],
-    [218.9, -734.4], [214.5, -745.8], [238.0, -758.5], [244.0, -747.0], [253.0, -747.5], [253.4, -726.7], [253.7, -707.8],
+    [218.9, -734.4], [214.5, -745.8], [238.0, -758.5], [244.0, -747.0], [249.6, -746.9], [249.6, -751.7], [253.0, -751.8], [253.4, -726.7], [253.7, -707.8],
     [245.1, -707.6]];
   {
     let g = kit.extrude(kit.offset(roofRing, OV), EAVE, SLAB); if (g.index) g = g.toNonIndexed(); g.computeVertexNormals();
@@ -699,6 +702,7 @@ export function build(kit) {
   hipR(NOTCH[1] - OV, 253.7 + OV, -727.6 - OV, -700.6 + OV, 'x');         // and east of it
   hipR(147.9 - OV, 177.9 + OV, -770.5 - OV, -714.0, 'z');                  // west wing
   hipR(244.0 - OV, 253.4 + OV, -747.2 - OV, -714.0, 'z');                  // Goodwin range
+  hipR(249.6 - OV, 253.0 + OV, -751.8 - OV, -744.0, 'z');                  // and its north end block
   { // the wedge, aligned with its courtyard face
     const u0 = -1.3, u1 = UT - 0.2, o0 = -13.0, o1 = OV;
     const [cx, cz] = at(eA, (u0 + u1) / 2, (o0 + o1) / 2);
