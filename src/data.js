@@ -15,17 +15,16 @@ export async function loadWorld(onProgress) {
       else out[f.name.replace('.json.gz', '')] = JSON.parse(await body.text());
     }
     if (out.terrain) out.world.terrain = out.terrain;
-    dropTrees(out.world);
+    tidy(out.world);
     return out.world;
   } catch (e) { e.why = 'map'; throw e; }   // (what the loading screen says: start.js)
 }
-// Trees of the map's that stand in the entrance walk a landmark lays (the map has no such walk), in decimetres: they
-// never reach the game, so nothing else (blockers, shade, mulch, squirrels) knows them either.
-const IN_WALK = [[3343, 1357]];   // the Music Building's south door
-function dropTrees(w) {
-  const T = w.trees, out = [];
-  for (let i = 0; i + 3 < T.length; i += 4) if (!IN_WALK.some(([x, z]) => Math.abs(T[i] - x) < 5 && Math.abs(T[i + 1] - z) < 5)) out.push(T[i], T[i + 1], T[i + 2], T[i + 3]);
-  w.trees = out;
+// What the map has wrong, put right before anything reads it (x, z in decimetres):
+const IN_WALK = [[3343, 1357]];   // trees in the entrance walk a landmark lays: the Music Building's south door
+const TWICE = [[711, 5253]];      // hydrants mapped twice, a step apart: Agricultural Engineering Sciences Building
+function tidy(w) {
+  const drop = (flat, n, bad) => { for (let i = flat.length - n; i >= 0; i -= n) if (bad.some(([x, z]) => Math.abs(flat[i] - x) < 5 && Math.abs(flat[i + 1] - z) < 5)) flat.splice(i, n); };
+  drop(w.trees, 4, IN_WALK); drop(w.street.hydrants, 3, TWICE);
 }
 // (Safari before 16.4 can't unpack a gzip by itself)
 async function gunzip(bytes) {
