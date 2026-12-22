@@ -11,13 +11,16 @@
 // It loads the whole campus with everything kept in memory and walks it in 240 m tiles; allow 5-10 minutes.
 import puppeteer from 'puppeteer-core';
 import { spawn } from 'node:child_process';
+import net from 'node:net';
 import fs from 'node:fs';
 import { ALONE } from './page-prelude.mjs';
 
 const argv = process.argv.slice(2);
 const DIST = argv.includes('--dist'), UPDATE = argv.includes('--update');
 const ONLY = argv.includes('--only') ? argv[argv.indexOf('--only') + 1].toLowerCase() : '';
-const SEP = 0.0055, MIN_AREA = 0.25, TILE = 240, PORT = 8197;
+const SEP = 0.0055, MIN_AREA = 0.25, TILE = 240;
+// any free port, so checks in two worktrees can run at the same time
+const PORT = await new Promise((res) => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => res(p)); }); });
 const BASE = argv.includes('--baseline') ? new URL(argv[argv.indexOf('--baseline') + 1], 'file://' + process.cwd() + '/') : new URL('./flicker-baseline.json', import.meta.url);
 const t0 = Date.now(), secs = () => ((Date.now() - t0) / 1000).toFixed(0) + ' s';
 

@@ -22,8 +22,9 @@ const AO_FADE = 60, AO_FAR = 140;   // metres: contact shading fades out here, s
 //    a low angle came out as small steps, and the steps as dark stripes.
 //  - the surface's slope is taken from the side where the depth runs on in a straight line (the depth buffer is linear
 //    along any plane), so an edge next to a texel does not tilt it, and the smoothing follows the plane as well.
-//  - it only dims sky light. Every lit surface writes its share of sky light into alpha (env.js, opaque_fragment), so
-//    sunlit walls keep their sun, and glass, leaves and glowing things, which write 1, take none of it.
+//  - it only dims light that throws no shadow of its own: the sky's, and in part the lamps'. Every lit surface writes the
+//    share of it into alpha (env.js, opaque_fragment), so sunlit walls keep their sun, and glass, leaves and glowing
+//    things, which write 1, take none of it.
 const AO_DEPTH = `
   uniform highp sampler2D tDepth; uniform vec2 uZ;             // uZ: eye distance = x / (y - depth)
   ivec2 SZ;
@@ -51,11 +52,12 @@ const AO_FS = `${AO_DEPTH}
     const int NS = 12;
     for (int i = 0; i < NS; i++) {
       float a = (float(i) + 0.5) / float(NS), ang = a * 43.98 + rnd;      // 7 turns of a spiral
+      a *= sqrt(a);                                                     // (closer together near the middle)
       ivec2 t = c + ivec2(vec2(cos(ang), sin(ang)) * a * ssR);
       if (any(lessThan(t, ivec2(0))) || any(greaterThanEqual(t, SZ))) continue;   // off screen: no data, not a wall
       vec3 v = pos(t, texelFetch(tDepth, t, 0).x) - P;
       float vv = dot(v, v), up = (dot(v, N) - 0.03) * inversesqrt(vv + 1e-5) - 0.1;   // how far it rises over the surface
-      sum += max(up, 0.0) * max(1.0 - vv * k, 0.0);            // (steps of 3 cm and slopes under 6 degrees do not count)
+      sum += max(up, 0.0) * max(1.0 - vv * k, 0.0) * (0.5 + 0.28 / (sqrt(vv) + 0.1));   // (steps of 3 cm and slopes under 6 degrees do not count; what is close counts most)
     }
     float ao = clamp(1.0 - uIntensity * sum / float(NS), 0.0, 1.0);
     gl_FragColor.r = mix(ao, 1.0, smoothstep(${AO_FADE}.0, ${AO_FAR}.0, z));
@@ -85,7 +87,7 @@ class AOPass extends Pass {
     const mk = () => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RGFormat, depthBuffer: false });
     this.a = mk(); this.b = mk();
     const mat = (fs, uniforms) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, depthTest: false, depthWrite: false, uniforms });
-    this.ao = mat(AO_FS, { tDepth: { value: null }, uZ: { value: new THREE.Vector2() }, uProj: { value: new THREE.Vector4() }, uRadius: { value: 1.4 }, uScale: { value: 1 }, uIntensity: { value: 2.6 } });
+    this.ao = mat(AO_FS, { tDepth: { value: null }, uZ: { value: new THREE.Vector2() }, uProj: { value: new THREE.Vector4() }, uRadius: { value: 1.4 }, uScale: { value: 1 }, uIntensity: { value: 3 } });
     this.blur = mat(AO_BLUR, { tAO: { value: null }, uDir: { value: new THREE.Vector2(1, 0) } });
     this.quad = new FullScreenQuad(this.ao);
   }
@@ -147,9 +149,9 @@ const FinalShader = {
     float pfxHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
     void main() {
       vec4 s = texture2D(tDiffuse, vUv);
-      // alpha: 0 the sky, 0.5 a surface lit by nothing but the sky ... 1 no sky light in it (see AO above)
+      // alpha: 0 the sky, 0.5 a surface lit by shadowless light alone ... 1 none of it (see AO above)
       float scene = clamp(s.a * 2.0, 0.0, 1.0);
-      s.rgb *= mix(1.0, texture2D(tAO, vUv).r, uAO * clamp(2.0 - 2.0 * s.a, 0.0, 1.0));
+      s.rgb *= mix(1.0, texture2D(tAO, vUv).r, uAO * scene * clamp(2.0 - 2.0 * s.a, 0.0, 1.0));   // (scene: not onto the sky beside an edge)
       s.rgb += uBloom * texture2D(tBloom, vUv).rgb;
       vec3 c = mix(clamp(s.rgb, 0.0, 1.0), pfxAces(s.rgb), scene);
       // gentle filmic grade: natural saturation (greens held back a little), warm mids, slightly lifted blacks
@@ -170,6 +172,7 @@ export class PostFX {
   constructor(renderer, scene, camera, quality) {
     this.r = renderer; this.scene = scene; this.camera = camera;
     this.available = quality.key === 'high';
+    if (this.available) THREE.ShaderChunk.common += '#define SKY_SHARE\n';   // (env.js; before anything is compiled)
     this.enabled = this.available && localStorage.getItem('uiuc.fx') !== '0';
     if (!this.available) return;
     const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: renderer.getContext().getParameter(renderer.getContext().MAX_SAMPLES) >= 4 ? 4 : 0 });
@@ -208,7 +211,9 @@ export class PostFX {
     this.final.uniforms.uExposure.value = this.r.toneMappingExposure;
     this.final.uniforms.uTime.value += dt;
     this.final.uniforms.uBloom.value = this.bloom.enabled ? 1 : 0;
+    this.bloom.threshold = 1.25 - 0.2 * U.uNight.value;   // (by day white trim in full sun must not glow over its windows; by night lamps and lit windows should)
     this.composer.readBuffer.resolveDepthBuffer = this.composer.writeBuffer.resolveDepthBuffer = this.aoOn;   // (only AO reads the depth)
     this.composer.render(dt);
+    U.uSkyAlpha.value = 1; TU.uSkyShare.value = 0;   // (whatever else draws the scene, the shop's previews among them, draws it straight)
   }
 }
