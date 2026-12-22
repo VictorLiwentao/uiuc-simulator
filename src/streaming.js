@@ -13,6 +13,7 @@ import { poolMeshes } from './pool.js';
 import { bakeRoofMapSliced } from './roofmap.js';
 import { fillHeights } from './solids.js';
 import { isTouch, params } from './config.js';
+import { bus } from './bus.js';
 import { nextTask } from './frame.js';
 
 // How far ahead landmarks are wanted: arriving somewhere waits for those within ARRIVE_R (as the boot does around the
@@ -23,6 +24,9 @@ export const ARRIVE_R = 120;
 const SLICE = { title: 14, play: isTouch ? 5 : 8, ready: 80 };
 // how much building (ms at desktop speed, areas.js) the background takes on as one batch
 const GROUP_MS = 150;
+// how long a trip or a door waits for landmark code still on its way (ms): then it goes on with the plain stand-ins,
+// and the buildings go up when their code comes
+const CODE_WAIT = 8000;
 
 const CSS = `
 #lm-ready { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; pointer-events: auto;
@@ -54,6 +58,8 @@ export class Streaming {
     // a tab in the background draws no frames, so nothing calls update(): from the first update on (the title is up),
     // building goes on from behind() while the tab is away, and the campus is all there when the player comes back
     this.started = false; this.pumping = false;
+    // (only what the title shows was built before it: whoever presses Play at once waits for the rest of the start)
+    bus.on('play', () => { if (!this.arriving) this.arrive(game.player.pos.x, game.player.pos.z); });
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.started) this.behind(); });
   }
 
@@ -68,11 +74,14 @@ export class Streaming {
     const g = this.g, L = this.L;
     // (no frames to keep smooth in a background tab: the longer slices of an arrival)
     L.pace.sliceMs = this.arriving || document.hidden ? SLICE.ready : g.state === 'play' ? SLICE.play : SLICE.title;
-    if (this.off || L.busy() || !L.due()) return null;
+    if (this.off || L.busy()) return null;
+    if (!L.left()) { this.close(); return null; }
     // a few modules at a time (finishing a batch has costs of its own), nearest to where you are, or to where the
     // title camera is; a trip somewhere waits behind one such group at most
     // (wantAt: the place picked in the start / travel picker, title.js; home: where this visit most likely starts)
     const f = this.wantAt || (g.state === 'play' || g.state === 'paused' ? g.player.pos : this.home || g.camera.position);
+    L.ask(f.x, f.z);
+    if (!L.due()) return null;   // (their code is still on its way)
     return L.buildNear(f.x, f.z, Infinity, { limitMs: GROUP_MS }).catch(e => console.error('landmark build failed', e));
   }
   // group after group while the tab is in the background (back in front, the frame loop's update() takes over)
@@ -91,7 +100,7 @@ export class Streaming {
   // ---------------------------------------------------------------- arriving somewhere
   // You were moved to (x, z) (main.js sim.tp: every start, trip and teleport comes through it). If landmarks there are
   // still missing, cover the screen with "Getting ready…" and hold the player until they are built (a few seconds at
-  // most). Resolves when they are.
+  // most; CODE_WAIT longer on a line that has gone quiet). Resolves when they are.
   arrive(x, z, R = ARRIVE_R) {
     const L = this.L;
     if (L.ready(x, z, R)) return Promise.resolve();
@@ -100,7 +109,7 @@ export class Streaming {
     this.g.arriving = true;
     clearTimeout(this.showT);
     this.showT = setTimeout(() => this.overlay(true), 120);   // (a short wait shows nothing)
-    const p = L.buildNear(x, z, R, { onProgress: (f) => this.progress(f) });
+    const p = L.buildNear(x, z, R, { wait: CODE_WAIT, onProgress: (f) => this.progress(f) });
     return p.catch(e => console.error('arrival build failed', e)).then(() => {
       this.stats.waitMs += performance.now() - t0;
       if (--this.arriving === 0) { this.g.arriving = false; clearTimeout(this.showT); this.overlay(false); }
@@ -109,7 +118,7 @@ export class Streaming {
   // somewhere you are about to be (a cannon's landing, a race course): build it first, without holding anything
   prefetch(x, z, R = ARRIVE_R) {
     if (this.L.ready(x, z, R)) return Promise.resolve();
-    return this.L.buildNear(x, z, R).catch(e => console.error('landmark prefetch failed', e));
+    return this.L.buildNear(x, z, R, { wait: CODE_WAIT }).catch(e => console.error('landmark prefetch failed', e));
   }
   overlay(on) {
     if (on && !this.el) {
@@ -191,14 +200,18 @@ export class Streaming {
         d.standIns.delete(k); m.removeFromParent(); m.geometry.dispose();
       }
     }
-    if (!L.left() && !this.allDone) {   // all built: the weld workers stop; canvases only landmarks drew from go
-      this.allDone = true;
-      if (d.weldPool && !d.weldPool.done) { d.weldPool.done = true; d.weldPool.finish(); }
-      if (!params.has('keepcpu')) try { g.canvasShrunk = d.shrinkLandmarkCanvases(g.scene); } catch (e) { console.warn('canvas shrink failed', e); }
-    }
+    if (!L.left()) this.close();
     lap('show');
     this.stats.batches++; this.stats.modules += batch.length; this.stats.finishMs += performance.now() - t0;
     this.stage = 'shown'; this.shownAt = performance.now();
+  }
+  // all built: the weld workers stop; canvases only landmarks drew from go
+  close() {
+    if (this.allDone) return;
+    this.allDone = true;
+    const g = this.g, d = this.d;
+    if (d.weldPool && !d.weldPool.done) { d.weldPool.done = true; d.weldPool.finish(); }
+    if (!params.has('keepcpu')) try { g.canvasShrunk = d.shrinkLandmarkCanvases(g.scene); } catch (e) { console.warn('canvas shrink failed', e); }
   }
 }
 

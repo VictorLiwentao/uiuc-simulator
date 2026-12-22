@@ -14,7 +14,8 @@
     "memory": "node tools/memory-check.mjs",
     "loading": "node tools/loading-check.mjs",
     "og-image": "node tools/build.mjs && node tools/og-image.mjs",
-    "areas": "node tools/build.mjs && node tools/landmark-areas.mjs"
+    "areas": "node tools/build.mjs && node tools/landmark-areas.mjs",
+    "views": "node tools/build.mjs && node tools/title-views.mjs"
   },
   "dependencies": {
     "three": "0.170.0",
