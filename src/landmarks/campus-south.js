@@ -74,7 +74,7 @@ export function* build(kit) {
         const nf = Math.round((y1 - y0) / 3.05), fh = (y1 - y0) / nf, nb = Math.max(1, Math.round(L / 2.9)), bw = L / nb, holes = [];
         for (let f = 0; f < nf; f++) for (let b = 0; b < nb; b++) holes.push({ u0: b * bw + 0.45, u1: (b + 1) * bw - 0.45, y0: y0 + f * fh + 0.75, y1: y0 + f * fh + 2.75, D: 0.15, rc: '#2f3236', g: C.glass });
         H.wall(MT, C.dark, F, 0, L, y0, y1, 0, holes);
-        for (const h of holes) H.sash(MT, '#8d9296', F, h, h.D - 0.02, 0.05, [h.u0 + (h.u1 - h.u0) * 0.4], [], 0.04);
+        for (const h of holes) H.sash(MT, '#4d5256', F, h, h.D - 0.02, 0.05, [h.u0 + (h.u1 - h.u0) * 0.4], [], 0.04);   // (dark: light bars this thin break into dashes from the air)
         for (let b = 0; b <= nb; b += 3) { const u = Math.min(L, b * bw); H.fbx(MT, C.white, F, Math.max(0, u - 0.35), Math.min(L, u + 0.35), y0, y1, -0.25, 0); }
         for (let f = 0; f <= nf; f += 1) H.fbx(MT, C.darkP, F, 0, L, y0 + f * fh - 0.05, y0 + f * fh + 0.08, -0.08, 0);
         H.slab(MT, C.white, F, -0.1, L + 0.1, y1, y1 + 0.6, -0.3, 0.4);

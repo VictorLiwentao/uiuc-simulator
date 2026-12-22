@@ -262,8 +262,11 @@ export function makeParts(F, kit) {
       top += rise;
     } else {
       F.fbox(entP, fr, u0, u1, H + 0.85, H + 0.97, -dp, 0.05);
-      F.fbox(entP, fr, u0, u1, H + 1.7, H + 1.82, -dp, 0.05);
+      // the rail runs round the three open sides (one slab over the whole balcony read as a lid across the windows)
+      F.fbox(entP, fr, u0, u1, H + 1.7, H + 1.82, -dp, -dp + 0.2);
+      for (const a of [u0, u1 - 0.2]) F.fbox(entP, fr, a, a + 0.2, H + 1.7, H + 1.82, -dp + 0.2, 0.05);
       for (let uu = u0 + 0.2; uu < u1 - 0.1; uu += 0.4) F.fbox(entP, fr, uu - 0.06, uu + 0.06, H + 0.97, H + 1.7, -dp + 0.04, -dp + 0.16);
+      for (const a of [u0 + 0.04, u1 - 0.16]) for (let d = -dp + 0.5; d < -0.1; d += 0.4) F.fbox(entP, fr, a, a + 0.12, H + 0.97, H + 1.7, d - 0.06, d + 0.06);
     }
     if (steps && yb > 0.05) { const ns = Math.max(1, Math.round(yb / 0.16)); F.steps(deckP, fr, u - Math.min(w / 2, 2.4), u + Math.min(w / 2, 2.4), yb, ns, 0.32, -dp - 0.3); return -dp - 0.3 - ns * 0.32; }
     return -dp - 0.3;
