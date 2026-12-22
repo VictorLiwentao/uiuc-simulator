@@ -903,7 +903,8 @@ export function* build(kit) {
       put('stone', kit.extrude([[xa, z + 1.1], [xb, z + 1.1], [xb, z + 1.35], [xa, z + 1.35]], 0, 0.16), C.concLt);
       put('paint', bx(xb - xa - 0.6, 0.05, 0.05, (xa + xb) / 2, 0.85, z), C.galv); put('paint', bx(xb - xa - 0.6, 0.05, 0.05, (xa + xb) / 2, 0.15, z), C.galv);
       for (let x = xa + 0.4; x <= xb - 0.3; x += 0.38) put('paint', bx(0.03, 0.72, 0.03, x, 0.15, z), C.galv);
-      for (let x = xa + 1; x < xb - 0.5; x += 0.76) if (rnd() < 0.45) bike(x, 0.038, z + (rnd() < 0.5 ? 0.5 : -0.5), Math.PI / 2 + (rnd() - 0.5) * 0.1, BIKE_COLS[Math.floor(rnd() * BIKE_COLS.length)]);
+      const walk = (x) => kit.standing(x, z + 1.05) > kit.standing(x, z + 1.05, 0) + 0.01;   // (the map's walk cuts into the strip there)
+      for (let x = xa + 1; x < xb - 0.5; x += 0.76) if (rnd() < 0.45) bike(x, 0.038, z + (rnd() < 0.5 && !walk(x) ? 0.5 : -0.5), Math.PI / 2 + (rnd() - 0.5) * 0.1, BIKE_COLS[Math.floor(rnd() * BIKE_COLS.length)]);
       kit.collideBox((xa + xb) / 2, z, xb - xa, 2.2, 0, 0.9); claim((xa + xb) / 2, z, 3);
       for (const x of [-822, -790]) planter(x, 610.5, { force: true });
     }
