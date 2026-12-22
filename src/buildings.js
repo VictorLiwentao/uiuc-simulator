@@ -11,6 +11,7 @@ import { texUniforms } from './textures.js';
 import { ring } from './data.js';
 import { initialQuality } from './quality.js';
 import { GLSL_ROOMS } from './rooms-glsl.js';
+import { GLSL_EDGES } from './edges-glsl.js';
 
 const CHUNK = 250;
 let QKEY = 'high'; try { QKEY = initialQuality().key; } catch (e) { /* keep high */ }
@@ -903,16 +904,7 @@ vec2 gPx;                                   // the pixel on the wall: its width 
 vec3 pAlb, pEms; float pRgh, pMet;          // what is painted so far
 void lay(float k, vec3 a, float r, float m, vec3 e, vec3 b) { pAlb = mix(pAlb, a, k); pRgh = mix(pRgh, r, k); pMet = mix(pMet, m, k); pEms = mix(pEms, e, k); fBump = mix(fBump, b, k); }
 void lay(float k, vec3 a, float r, float m) { lay(k, a, r, m, vec3(0.0), vec3(0.0)); }
-// How much of a pixel w wide, centred on x, lies past an edge at 0 / between a and b / under bars reaching h to either
-// side of every multiple of p / in a..b of the cells of a row (n cells, each p long, from 0 on; two kinds at once).
-float past(float x, float w) { return sat(x / w + 0.5); }
-float span(float x, float w, float a, float b) { return max(min(x + 0.5 * w, b) - max(x - 0.5 * w, a), 0.0) / w; }
-float bars(float x, float w, float p, float h) { vec2 e = (x + h + vec2(-0.5, 0.5) * w) / p, c = floor(e), f = c * 2.0 * h + min((e - c) * p, 2.0 * h); return (f.y - f.x) / w; }
-vec2 comb(float x, float w, float p, float n, vec2 a, vec2 b) {
-  float e0 = clamp(x - 0.5 * w, 0.0, n * p) / p, e1 = clamp(x + 0.5 * w, 0.0, n * p) / p, c0 = floor(e0), c1 = floor(e1);
-  a = max(a, 0.0); vec2 d = max(min(b, p) - a, 0.0);
-  return ((c1 - c0) * d + min(max((e1 - c1) * p - a, 0.0), d) - min(max((e0 - c0) * p - a, 0.0), d)) / w;
-}
+${GLSL_EDGES}
 // ... and inside opening o = (x0, x1, y0, y1); ar > 0 rounds the head into a semicircular arch
 float inOpen(vec2 p, vec4 o, float ar) {
   float k = span(p.x, gPx.x, o.x, o.y) * span(p.y, gPx.y, o.z, o.w);
