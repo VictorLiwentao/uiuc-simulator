@@ -19,6 +19,7 @@
 //    planting beds and boulders along the south wing, and bollard lights along the walks.
 // Inferred (no photo): the north (Huff Hall) side, modelled as limestone with tall windows under the roof wedge,
 // and the south face's details beyond the overhang and clerestory glazing seen in the section.
+import { GROUND } from '../layers.js';
 export const meta = {
   name: 'Siebel Center for Design',
   osm: ['w900185291'],
@@ -377,7 +378,7 @@ export function build(kit) {
     // entrance landing, a step, and the walk out to the street
     const land = [at(v, -1.4, -0.2), at(v, v.L + 1.4, -0.2), at(v, v.L + 1.4, 6.2), at(v, -1.4, 6.2)];
     prism(Sm, land, 0, 0.14, C.paveL);
-    prism(Sm, [at(v, 0.2, 6.2), at(v, v.L - 0.2, 6.2), at(v, v.L - 0.2, 22.5), at(v, 0.2, 22.5)], 0, 0.05, C.conc);
+    prism(Sm, [at(v, 0.2, 6.2), at(v, v.L - 0.2, 6.2), at(v, v.L - 0.2, 22.5), at(v, 0.2, 22.5)], 0, GROUND.over, C.conc);
     // the monument sign on the lawn: a dark slab on a plinth
     const ms = at(v, -3.6, 10.5);
     bx(Sm, ms[0] - 0.7, ms[0] + 0.7, 0, 0.25, ms[1] - 0.3, ms[1] + 0.3, C.curb);

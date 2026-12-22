@@ -22,6 +22,7 @@
 // Five meshes: stone and concrete (vertex colours), painted metal (vertex colours), wood (vertex colours), fabric
 // (vertex colours, two-sided) and one canvas atlas (signs, flyers, banners, posters, chalk). Trees and shrubs through
 // kit.tree / kit.shrub.
+import { GROUND } from '../layers.js';
 import { fogify } from '../env.js';
 
 // (treesIn: the area this module looks at, X0 Z0 X1 Z1 below)
@@ -277,11 +278,11 @@ export function* build(kit) {
     const nx = 20, nz = 4, w = (xb - xa) / nx, d = (zb - za) / nz;
     const shades = ['#b9b5ac', '#b3afa6', '#bdb9b0', '#aeaaa1', '#b6b2a8'];
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-      const g = kit.box(w - 0.03, 0.036, d - 0.03, xa + (i + 0.5) * w, 0, za + (j + 0.5) * d);
+      const g = kit.box(w - 0.03, GROUND.on(GROUND.over), d - 0.03, xa + (i + 0.5) * w, 0, za + (j + 0.5) * d);
       L.stone.push(col(g, shades[Math.floor(rnd() * shades.length)]));
     }
     // joints: a darker underlay that shows in the hairline gaps between the panels
-    L.stone.push(col(kit.box(xb - xa, 0.03, zb - za, (xa + xb) / 2, 0, (za + zb) / 2), '#7f7b74'));
+    L.stone.push(col(kit.box(xb - xa, GROUND.over, zb - za, (xa + xb) / 2, 0, (za + zb) / 2), '#7f7b74'));
     items.push(['apron', (xa + xb) / 2, (za + zb) / 2]);
   }
 
