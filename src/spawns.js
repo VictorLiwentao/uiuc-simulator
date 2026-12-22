@@ -191,17 +191,20 @@ export class Spawns {
       if (s && Math.hypot(s.x - h.s.x, s.z - h.s.z) > 0.3 && g.sim) g.sim.tp(s.x, s.z, s.yaw);
     }
   }
-  // the campus hall door of a place's building (by name, else the door of the building the place stands in)
+  // the campus hall door of a place's building (by name, else the door of the building the place stands in, else one that
+  // opens out of the place's outline; a town building's door by its name alone)
   hallDoor(P, doors) {
     const recs = this.g.buildings && this.g.buildings.records;
-    let best = null;
+    let best = null, out = null, town = null;
     for (const d of doors) {
+      if (d.kind === 'shop' && d.name === P.name) town = town || d;
       if (d.kind !== 'hall') continue;
       if (d.name === P.name || (d.hall && d.hall.name === P.name)) return d;
       if (best || !recs || !d.hall || Math.abs(d.x - P.x) > 150 || Math.abs(d.z - P.z) > 150) continue;
       const r = recs[d.hall.bi]; if (r && this.pip(P.x, P.z, r.outer)) best = d;
+      else if (!out && P.poly && P.area < 40000 && this.pip(d.x - d.nx * 1.5, d.z - d.nz * 1.5, P.poly)) out = d;
     }
-    return best;
+    return town || best || out;
   }
   // What the camera sees of someone put here: it stands 4.6 m behind their right shoulder (camera.js). A cost on top of
   // the spot's own: nothing may stand between the two (a post, a rail, a parapet, a wall), and the camera should not
@@ -218,10 +221,10 @@ export class Spawns {
     for (let i = 1; i < n; i++) if (this.under(x + (fx - x) * i / n, z + (fz - z) * i / n) >= 99) return 10;
     return 0;
   }
-  // out along the walk in front of a door, 8-21 m from it, facing the door
+  // out along the walk in front of a door, 8-21 m from it, facing the door (nearer or further aside where a drive runs up to it)
   doorSpot(d, name) {
     let best = null, bs = 1e9;
-    for (const t of [8, 10, 12, 14, 16, 18, 21]) for (const u of [0, -3, 3]) {
+    for (const t of [8, 10, 12, 14, 16, 18, 21, 6.5, 5]) for (const u of [0, -3, 3, -5.5, 5.5]) {
       const x = d.x + d.nx * t - d.nz * u, z = d.z + d.nz * t + d.nx * u;
       const s0 = Math.abs(t - 13) * 0.35 + Math.abs(u) * 0.5 + this.under(x, z); if (s0 >= bs) continue;
       if (!this.ok(x, z) || this.boxed(x, z) >= 3 || !this.clearLine(x, z, d.x + d.nx * 1.6, d.z + d.nz * 1.6, 99)) continue;
@@ -430,7 +433,8 @@ export class Spawns {
     let s = null, bs = 1e9;
     [7, 5.5, 8.5, 4.5, 10, 3.2].forEach((t, i) => {   // (best first; a step to the side where a post or a rail stands behind)
       for (const u of [0, 1.3, -1.3]) {
-        const x = d.x + d.nx * t - d.nz * u, z = d.z + d.nz * t + d.nx * u, s0 = i + Math.abs(u); if (s0 >= bs || !free(x, z) || this.inStreet(x, z)) continue;
+        const x = d.x + d.nx * t - d.nz * u, z = d.z + d.nz * t + d.nx * u, S = this.g.surface, s0 = i + Math.abs(u) + (S && (S.steps(x, z) || S.steps(x + d.nx * 1.2, z + d.nz * 1.2)) ? 9 : 0);   // (nor on its steps, or at their top with their rail behind you)
+        if (s0 >= bs || !free(x, z) || this.inStreet(x, z)) continue;
         const c = s0 + this.behind(x, z, yaw); if (c < bs) { bs = c; s = { x, z, yaw, name }; }
       }
     });

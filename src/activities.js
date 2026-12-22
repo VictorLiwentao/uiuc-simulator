@@ -265,7 +265,10 @@ export class Activities {
     bar.querySelector('#ph-toss').onclick = () => { this.caps.toss(it.x, it.z); this.audio.success(); };
     bar.querySelector('#ph-save').onclick = () => {
       g.post.render(0);
-      const url = g.renderer.domElement.toDataURL('image/png');
+      // (on black: leaves drawn straight to the screen leave their edges a little see-through)
+      const src = g.renderer.domElement, cv = document.createElement('canvas'); cv.width = src.width; cv.height = src.height;
+      const c2 = cv.getContext('2d', { alpha: false }); c2.drawImage(src, 0, 0);
+      const url = cv.toDataURL('image/png');
       const a = document.createElement('a'); a.href = url; a.download = 'uiuc-simulator-alma-mater.png'; a.click(); flash();
     };
     bar.querySelector('#ph-done').onclick = () => close();

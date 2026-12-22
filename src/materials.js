@@ -293,8 +293,9 @@ export function landmarkMaterial(opts = {}) {
           occ = occupancy(vLW.xz); lateH = uOcc.x * occ.y; lateB = uOcc.y * occ.x;
           #ifdef USE_FOG
           if (uLampK > 0.0 && vLW.y < 7.0) {   // behind an entrance (its light hangs lower than any street lamp's: lamps.js) the lobby's lights stay on
-            vec4 lm = textureLod(uLampMap, ((vWin.x > 0.0005 ? vRoom.xz : vLW.xz) - uLampWin.xy) * uLampWin.z + 0.5, 0.0);
-            lobby = uLampK * smoothstep(0.7, 1.3, lm.r) * (1.0 - smoothstep(3.15, 3.6, lm.g / max(lm.r, 1e-3)));
+            vec2 lq = ((FQ >= 1 && vWin.x > 0.0005 ? vRoom.xz : vLW.xz) - uLampWin.xy) * uLampWin.z;   // (Low has no aRoom)
+            vec4 lm = textureLod(uLampMap, lq + 0.5, 0.0);
+            lobby = step(max(abs(lq.x), abs(lq.y)), 0.49) * uLampK * smoothstep(0.7, 1.3, lm.r) * (1.0 - smoothstep(3.15, 3.6, lm.g / max(lm.r, 1e-3)));
           }
           #endif
         }

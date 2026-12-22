@@ -71,9 +71,9 @@ import { nextFrame } from './frame.js';
 markBoot();   // (as early as possible: the play stats count how far a load gets)
 startWebAnalytics();   // (the same: Cloudflare counts a visit even if it ends before the game is ready)
 
-// real ground relief (?flat turns it off); the shader patch must be in place before anything compiles
+// real ground relief (?flat leaves it at 0); the shader patch must be in place before anything compiles
 const TERRAIN = !params.has('flat');
-if (TERRAIN) installTerrainShaders();
+installTerrainShaders();
 // matrices and culling bounds are worked out again only for what moved (matrices.js); ?allmatrices: stock three.js
 if (!params.has('allmatrices')) installMatrixSkips(THREE);
 if (params.has('matrixaudit')) matrixAudit(THREE, true);   // and every object found wrong is logged as an error
@@ -210,15 +210,18 @@ function shrinkLandmarkCanvases(scene) {
 async function boot() {
   // Crash recovery. While you play, a note sits in this tab's session storage; a normal leave or reload removes it. If it
   // is still there now, the browser killed the page (phones do this when memory runs short, or to a tab left in the
-  // background) and reloaded it: put the player back where they were, and on a phone start lighter (Low) from now on.
+  // background) and reloaded it: put the player back where they were, and on a phone start lighter (Low) from now on;
+  // not if it was out of sight (away), which happens to any big page and says nothing about this one.
   let crashed = null;
   try { crashed = JSON.parse(sessionStorage.getItem('uiuc.live') || 'null'); sessionStorage.removeItem('uiuc.live'); } catch (e) { crashed = null; }
   if (crashed && !(Date.now() - crashed.t < 20 * 60e3)) crashed = null;
   // (the same when it was stopped while loading, or lost its graphics there: start.js knows what ended the last try)
-  const B = window.__boot, ended = crashed || B.why === 'killed' || B.why === 'gpu';
+  const B = window.__boot, ended = (crashed && !crashed.away) || B.why === 'killed' || B.why === 'gpu';
   const lighter = !!ended && phoneRules() && !localStorage.getItem('uiuc.lowmem');   // (not a touch-screen laptop: quality.js)
-  if (lighter) localStorage.setItem('uiuc.lowmem', '1');
-  else if (ended && phoneRules()) localStorage.setItem('uiuc.noshadows', Date.now());   // (already on the lightest: quality.js)
+  const keep = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage full: not worth the visit */ } };
+  if (lighter) keep('uiuc.lowmem', '1');
+  else if (ended && phoneRules() && ['auto', 'low'].includes(localStorage.getItem('uiuc.quality') || 'auto')) keep('uiuc.noshadows', Date.now());   // (already on the lightest: quality.js)
+  document.addEventListener('visibilitychange', () => { try { const n = JSON.parse(sessionStorage.getItem('uiuc.live') || 'null'); if (n) sessionStorage.setItem('uiuc.live', JSON.stringify({ ...n, away: document.hidden || undefined })); } catch (e) { /* private mode */ } });
   addEventListener('pagehide', () => { try { sessionStorage.removeItem('uiuc.live'); } catch (e) { /* private mode */ } });
   const canvas = document.getElementById('gl');
   const quality = initialQuality();
@@ -249,7 +252,7 @@ async function boot() {
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
     if (hudReady) hud.contextLost();
-    else if (!B.again('gpu')) { localStorage.setItem('uiuc.quality', afterContextLoss(quality.key)); B.fail('gpu'); }   // (twice: the next try is lighter)
+    else if (!B.again('gpu')) { keep('uiuc.quality', afterContextLoss(quality.key)); B.fail('gpu'); }   // (twice: the next try is lighter)
   });
 
   // (each step's share of the bar is about its share of the time on a phone; the downloads' is B.DL: start.js)
@@ -346,7 +349,7 @@ async function boot() {
     try { return renderer.compileAsync ? renderer.compileAsync(obj, camera, target) : (renderer.compile(obj, camera, target), Promise.resolve()); }
     finally { renderer.setRenderTarget(prev); target.fog = fog; }
   };
-  game.bus = bus; game.returning = !!localStorage.getItem('uiuc.sid');   // (Stats writes uiuc.sid on every visit)
+  game.bus = bus; game.returning = !!localStorage.getItem('uiuc.sid') && !window.__boot.first;   // (Stats writes uiuc.sid on every visit)
   if (typeof __DEV__ === 'undefined' || __DEV__ || params.has('debug')) window.game = game;
   const hud = game.hud = new HUD(game);
   hudReady = true;
