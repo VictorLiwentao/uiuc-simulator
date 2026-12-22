@@ -276,7 +276,7 @@ export function trimKerbs(world) {
 // block, the kerb runs along both of them from there to the first thing that crosses the edge (a crosswalk, walk or drive)
 // or to a parking bay, taking in the pieces that were there; only within 9 m, and only where there was a kerb or a
 // crosswalk already. world._corners: these legs, as in street.curbs, for the paving behind them (ground.js walkTiles).
-const TURN = 9;
+const TURN = 9, GUTTER = 0.4;
 function closeCorners(world, of, S, streets) {
   const C = world.street.curbs, runs = new Map(), legs = world._corners = [], X = [], got = new Map();
   for (let i = 0; i < C.length; i += 5) { const k = C[i] * 2 + (C[i + 1] > 0), a = runs.get(k); if (a) a.push(i); else runs.set(k, [i]); }
@@ -323,19 +323,23 @@ function closeCorners(world, of, S, streets) {
     to = Math.min(to, end); if (to === Infinity || (to > room + 0.05 && !take.length)) to = Math.min(to, room);   // (round a bend only along a kerb that was there)
     return to > 0.3 ? { ri: e[5], side: e[6], s, sd, to, take: take.map(t => t[0]) } : null;
   };
+  const turns = [];   // [kerb run, the piece of gutter round the corner in front of it]
   for (const [e, f, m] of X) {
-    const A = leg(e, m[0], f), B = leg(f, m[1], e), one = A && B ? null : A || B; if (!A && !B) continue;
+    const put = []; const A = leg(e, m[0], f), B = leg(f, m[1], e), one = A && B ? null : A || B; if (!A && !B) continue;
     if (one && one.to < 2.5) continue;   // (a crosswalk takes the other side: a block on its own)
     [A, B].forEach((g, k) => {
       if (!g) return; const from = k && A ? KERB : 0; if (g.to - from < 0.3) return;   // (one of the two goes round the outside)
       const a = g.s + g.sd * from, b = g.s + g.sd * g.to, c = g.s + g.sd * Math.min(g.to, TURN), key = g.ri * 2 + (g.side > 0), l = runs.get(key), lo = Math.min(a, b) * 10, hi = Math.max(a, b) * 10;
       if (l && l.some(i => !g.take.includes(i) && C[i + 2] >= 0 && C[i + 2] < hi - 2 && C[i + 3] > lo + 2)) return;   // (another kerb is there)
       for (const i of g.take) C[i + 2] = C[i + 3] = -1;
-      const n = C.length; C.push(g.ri, g.side, lo, hi, 0); legs.push(g.ri, g.side, Math.min(a, c) * 10, Math.max(a, c) * 10, 0); if (l) l.push(n); else runs.set(key, [n]);
+      const n = C.length; C.push(g.ri, g.side, lo, hi, 0); legs.push(g.ri, g.side, Math.min(a, c) * 10, Math.max(a, c) * 10, 0); if (l) l.push(n); else runs.set(key, [n]); put.push(n);
     });
+    if (put.length < 2) continue;
+    const x = e[0] + e[2] * m[0], z = e[1] + e[3] * m[0], D = (e[8] * f[9] - e[9] * f[8]) / -GUTTER, bx = f[2] * B.sd * KERB, bz = f[3] * B.sd * KERB;
+    turns.push([put[0], [x, z, x - e[8] * GUTTER, z - e[9] * GUTTER, x + (f[9] - e[9]) / D, z + (e[8] - f[8]) / D, x + bx - f[8] * GUTTER, z + bz - f[9] * GUTTER, x + bx, z + bz]]);
   }
-  const keep = []; for (let i = 0; i < C.length; i += 5) if (C[i + 2] >= 0) keep.push(...C.slice(i, i + 5));
-  world.street.curbs = keep;
+  const keep = [], now = new Map(); for (let i = 0; i < C.length; i += 5) if (C[i + 2] >= 0) { now.set(i, keep.length); keep.push(...C.slice(i, i + 5)); }
+  world.street.curbs = keep; world.street.turns = new Map(turns.filter(t => now.has(t[0])).map(([i, P]) => [now.get(i), P]));
 }
 
 // A strip of paving under 14 cm wide and over 60 cm long with none of `parts` (its own walk) beside it: the rim of a walk
