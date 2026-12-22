@@ -619,6 +619,25 @@ function buildAreaMeshes(world, scene, TR, drawn) {
   return out;
 }
 
+// The land under a triangle, kept per terrain (asked millions of times while the ground is laid).
+//   h     the higher of the drawn grid (gridH) and the land the picture is warped by (TR.height), from the same four samples
+//   lies  whether a flat triangle stays within `under` below it and `over` above it
+function landOf(TR) {
+  if (TR.land) return TR.land;
+  const D = TR.dx, X0 = TR.x0 + D / 2, Z0 = TR.z0 + D / 2, H = TR.h, NX = TR.nx, NZ = TR.nz;
+  const h = (x, z) => {
+    let u = (x - X0) / D, v = (z - Z0) / D; u = u < 0 ? 0 : u > NX - 1.001 ? NX - 1.001 : u; v = v < 0 ? 0 : v > NZ - 1.001 ? NZ - 1.001 : v;
+    const c = u | 0, r = v | 0, i = r * NX + c, a = H[i], b = H[i + 1], e = H[i + NX], f = H[i + NX + 1]; u -= c; v -= r;
+    return Math.max(u + v <= 1 ? a + (b - a) * u + (e - a) * v : f + (e - f) * (1 - u) + (b - f) * (1 - v), a + (b - a) * u + (e - a) * v + (a - b - e + f) * u * v);
+  };
+  const lies = (x0, z0, bx, bz, cx, cz, under, over) => {
+    const h0 = h(x0, z0), hb = h(bx, bz), hc = h(cx, cz), n = Math.max(2, Math.ceil(Math.max(Math.hypot(bx - x0, bz - z0), Math.hypot(cx - bx, cz - bz), Math.hypot(x0 - cx, z0 - cz)) / D * 2));
+    for (let j = 0; j <= n; j++) for (let k = 0; k <= n - j; k++) { const u = j / n, v = k / n, w = 1 - u - v, d = h(x0 * w + bx * u + cx * v, z0 * w + bz * u + cz * v) - (h0 * w + hb * u + hc * v); if (d > under || d < -over) return false; }
+    return true;
+  };
+  return TR.land = { h, lies };
+}
+
 // Split a flat triangle until it follows the land. A big one that is less than 5 cm (`over`) over the drawn ground, and
 // nowhere more than 1.2 cm (`under`) under it, stays whole (areas lie 2 cm up: bare ground showed in patches through a plaza's paving, an
 // eighth of it all). The rest is cut into squares of the ground grid, 8 x 8 cells, then 4, 2 and 1, and a cell along its
@@ -626,13 +645,7 @@ function buildAreaMeshes(world, scene, TR, drawn) {
 // convex polygons [x, z, ...], wound like the triangle, to emit. (`fine`: down to quarter cells, for what must also hide a
 // walk. In a saddle the land the picture is warped by stands over the drawn grid, and the walks' corners stand on it.)
 export function drape(TR, ax, az, bx, bz, cx, cz, emit, under = 0.012, over = 0.05, fine = false) {
-  const D = TR.dx, X0 = TR.x0 + D / 2, Z0 = TR.z0 + D / 2, H = TR.h, NX = TR.nx, NZ = TR.nz;
-  // the higher of the drawn grid (gridH) and the land the picture is warped by (TR.height), from the same four samples
-  const h = (x, z) => {
-    let u = (x - X0) / D, v = (z - Z0) / D; u = u < 0 ? 0 : u > NX - 1.001 ? NX - 1.001 : u; v = v < 0 ? 0 : v > NZ - 1.001 ? NZ - 1.001 : v;
-    const c = u | 0, r = v | 0, i = r * NX + c, a = H[i], b = H[i + 1], e = H[i + NX], f = H[i + NX + 1]; u -= c; v -= r;
-    return Math.max(u + v <= 1 ? a + (b - a) * u + (e - a) * v : f + (e - f) * (1 - u) + (b - f) * (1 - v), a + (b - a) * u + (e - a) * v + (a - b - e + f) * u * v);
-  };
+  const D = TR.dx, X0 = TR.x0 + D / 2, Z0 = TR.z0 + D / 2, { lies } = landOf(TR);
   // the convex polygon P cut into the strips between the lines nx x + nz z = whole numbers
   const slice = (P, nx, nz, c, out) => {
     const n = P.length / 2, v = []; let lo = Infinity, hi = -Infinity;
@@ -654,11 +667,7 @@ export function drape(TR, ax, az, bx, bz, cx, cz, emit, under = 0.012, over = 0.
   };
   const fan = (q) => { if (Math.abs(area(q)) > 2e-3) emit(q); };
   const flat = (q) => {
-    const x0 = q[0], z0 = q[1], h0 = h(x0, z0);
-    for (let i = 4; i < q.length; i += 2) {
-      const bx = q[i - 2], bz = q[i - 1], cx = q[i], cz = q[i + 1], hb = h(bx, bz), hc = h(cx, cz), n = Math.max(2, Math.ceil(Math.max(Math.hypot(bx - x0, bz - z0), Math.hypot(cx - bx, cz - bz), Math.hypot(x0 - cx, z0 - cz)) / D * 2));
-      for (let j = 0; j <= n; j++) for (let k = 0; k <= n - j; k++) { const u = j / n, v = k / n, w = 1 - u - v, d = h(x0 * w + bx * u + cx * v, z0 * w + bz * u + cz * v) - (h0 * w + hb * u + hc * v); if (d > under || d < -over) return false; }
-    }
+    for (let i = 4; i < q.length; i += 2) if (!lies(q[0], q[1], q[i - 2], q[i - 1], q[i], q[i + 1], under, over)) return false;
     return true;
   };
   const go = (q, m) => {   // m cells to the square q was cut to
@@ -1424,7 +1433,7 @@ export function buildRoads(world, scene, TR) {   // (exported for tools/ground-c
 // or that stands more than 6 cm clear of it, is cut along the folds (drape). So no lawn shows through a street, and
 // next to no street through a crosswalk. Most of the campus is so even that a look at its folds is enough (foldsOf).
 function settle(c, TR) {
-  const k = TR.k || 1, D = TR.dx, F = foldsOf(TR), NX = TR.nx, NZ = TR.nz, X0 = TR.x0 + D / 2, Z0 = TR.z0 + D / 2, { pos, road, lane, kerb, idx } = c, n = idx.length, out = [];
+  const k = TR.k || 1, D = TR.dx, F = foldsOf(TR), { lies } = landOf(TR), NX = TR.nx, NZ = TR.nz, X0 = TR.x0 + D / 2, Z0 = TR.z0 + D / 2, { pos, road, lane, kerb, idx } = c, n = idx.length, out = [];
   let cut = 0;
   for (let t = 0; t < n; t += 3) {
     const a = idx[t], b = idx[t + 1], e = idx[t + 2], ax = pos[3 * a], az = pos[3 * a + 2], bx = pos[3 * b], bz = pos[3 * b + 2], ex = pos[3 * e], ez = pos[3 * e + 2];
@@ -1435,6 +1444,7 @@ function settle(c, TR) {
     // (a line of length L over a fold is off by at most a quarter of L times the change of slope; it can meet a few of them)
     if (f * k * L / (4 * D) * (1 + i1 - i0 + j1 - j0) * 1.5 < Math.min(dip, 0.02)) { out.push(a, b, e); continue; }
     const det = (bx - ax) * (ez - az) - (ex - ax) * (bz - az); if (Math.abs(det) < 4e-3) { out.push(a, b, e); continue; }
+    if (L <= D * 8 && lies(ax, az, bx, bz, ex, ez, dip / k, 0.06 / k)) { out.push(a, b, e); continue; }   // (nine in ten: drape's own first question, without its lists)
     const P = []; drape(TR, ax, az, bx, bz, ex, ez, (q) => P.push(q), dip / k, 0.06 / k);
     if (P.length < 2) { out.push(a, b, e); continue; }
     cut++;
@@ -1444,7 +1454,9 @@ function settle(c, TR) {
       for (let i = 0; i < q.length; i += 2) {
         const x = q[i], z = q[i + 1], v = ((x - ax) * (ez - az) - (ex - ax) * (z - az)) / det, w = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / det, u = 1 - v - w;
         pos.push(x, la * u + lb * v + le * w + lifted(TR, x, z), z);
-        for (const [A, S] of [[road, 4], [lane, 3], [kerb, 2]]) for (let s = 0; s < S; s++) A.push(A[S * a + s] * u + A[S * b + s] * v + A[S * e + s] * w);
+        for (let s = 0; s < 4; s++) road.push(road[4 * a + s] * u + road[4 * b + s] * v + road[4 * e + s] * w);
+        for (let s = 0; s < 3; s++) lane.push(lane[3 * a + s] * u + lane[3 * b + s] * v + lane[3 * e + s] * w);
+        for (let s = 0; s < 2; s++) kerb.push(kerb[2 * a + s] * u + kerb[2 * b + s] * v + kerb[2 * e + s] * w);
       }
       for (let i = 4; i < q.length; i += 2) out.push(base, base + i / 2 - 1, base + i / 2);
     }
@@ -1453,7 +1465,11 @@ function settle(c, TR) {
   // leave out the corners no triangle has any more
   const m = pos.length / 3, to = new Int32Array(m).fill(-1); let w = 0;
   for (let i = 0; i < out.length; i++) to[out[i]] = 0;
-  for (let i = 0; i < m; i++) if (!to[i]) { to[i] = w; for (const [A, S] of [[pos, 3], [road, 4], [lane, 3], [kerb, 2]]) for (let s = 0; s < S; s++) A[S * w + s] = A[S * i + s]; w++; }
+  for (let i = 0; i < m; i++) if (!to[i]) {
+    to[i] = w;
+    if (w < i) { for (let s = 0; s < 3; s++) { pos[3 * w + s] = pos[3 * i + s]; lane[3 * w + s] = lane[3 * i + s]; } for (let s = 0; s < 4; s++) road[4 * w + s] = road[4 * i + s]; kerb[2 * w] = kerb[2 * i]; kerb[2 * w + 1] = kerb[2 * i + 1]; }
+    w++;
+  }
   pos.length = 3 * w; road.length = 4 * w; lane.length = 3 * w; kerb.length = 2 * w;
   for (let i = 0; i < out.length; i++) out[i] = to[out[i]];
   c.idx = out;
