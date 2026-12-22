@@ -1,6 +1,7 @@
 // World features that activities hang off: Morrow Plots corn, Japan House koi, the Eternal Flame, the frisbee,
 // the passing-period rings, and confetti caps for the Alma Mater photo.
 import * as THREE from 'three';
+import { cutoutCanvas } from '../foliage.js';
 import { GROUND } from '../layers.js';
 import { U, fogify } from '../env.js';
 import { Collision } from '../collision.js';
@@ -14,19 +15,20 @@ function bbox(poly) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [
 // ------------------------------------------------------------------------------------------- corn
 function cornTexture() {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 512; const g = cv.getContext('2d');
+  let h = 11; const r = () => (h = (h * 16807) % 2147483647) / 2147483647;
   g.clearRect(0, 0, 128, 512);
   // stalk
   g.fillStyle = '#b39a5a'; g.fillRect(60, 40, 8, 472);
   // drying late-September leaves: gold/tan with a few green
   for (let i = 0; i < 16; i++) {
-    const y = 470 - i * 27, s = i % 2 ? 1 : -1, len = 50 + Math.random() * 20;
-    g.strokeStyle = Math.random() < 0.25 ? '#8c9a4a' : (Math.random() < 0.5 ? '#c8ae6a' : '#b5975a'); g.lineWidth = 7;
-    g.beginPath(); g.moveTo(64, y); g.quadraticCurveTo(64 + s * len * 0.6, y - 30, 64 + s * len, y + 10 + Math.random() * 20); g.stroke();
+    const y = 470 - i * 27, s = i % 2 ? 1 : -1, len = 50 + r() * 20;
+    g.strokeStyle = r() < 0.25 ? '#8c9a4a' : (r() < 0.5 ? '#c8ae6a' : '#b5975a'); g.lineWidth = 7;
+    g.beginPath(); g.moveTo(64, y); g.quadraticCurveTo(64 + s * len * 0.6, y - 30, 64 + s * len, y + 10 + r() * 20); g.stroke();
   }
   // tassel and ear
-  g.strokeStyle = '#d8c28a'; g.lineWidth = 3; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(64, 45); g.lineTo(50 + i * 5, 5 + Math.random() * 10); g.stroke(); }
+  g.strokeStyle = '#d8c28a'; g.lineWidth = 3; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(64, 45); g.lineTo(50 + i * 5, 5 + r() * 10); g.stroke(); }
   g.fillStyle = '#c9a65c'; g.beginPath(); g.ellipse(76, 260, 9, 30, 0.3, 0, 6.28); g.fill();
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+  return cutoutCanvas(cv);
 }
 // The Morrow Plots (round 15: laid out as they are, instead of one uniform field). Three plots survive, stacked north
 // to south inside a lawn border (the satellite view, Esri World Imagery: the cultivated block is about 44 x 72 m in the
@@ -49,7 +51,7 @@ function soyTexture() {
     g.fillStyle = LEAF[Math.floor(r() * LEAF.length)]; g.beginPath(); g.ellipse(x, y, 5 + r() * 4, 3 + r() * 3, r() * 3, 0, 6.28); g.fill();
   }
   g.fillStyle = '#6e5430'; for (let i = 0; i < 26; i++) { const x = 34 + r() * 60, y = 40 + r() * 70; g.beginPath(); g.ellipse(x, y, 1.6, 4, r() * 3, 0, 6.28); g.fill(); }
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+  return cutoutCanvas(cv);
 }
 function crossPlanes(w, hgt, segY) {
   const plane = new THREE.PlaneGeometry(w, hgt, 1, segY); plane.translate(0, hgt / 2, 0);

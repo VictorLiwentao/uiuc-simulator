@@ -5,6 +5,7 @@ import { Environment, U } from './env.js';
 import { loadWorld } from './data.js';
 import { buildBuildings } from './buildings.js';
 import { buildGround } from './ground.js';
+import { planCourts, buildCourts, solidCourts } from './courts.js';
 import { Trees, FAR_SHAPE } from './trees.js';
 import { Collision } from './collision.js';
 import { Input } from './input.js';
@@ -260,7 +261,9 @@ async function boot() {
 
   setLoad(0.35, 'Laying the lawns and sidewalks…'); await yieldFrame();
   const terrain = new Terrain(TERRAIN ? world.terrain : null); terrain.setEnabled(TERRAIN);
-  const ground = buildGround(world, scene, quality, terrain);
+  const courts = planCourts(world);
+  const ground = buildGround(world, scene, quality, terrain, courts.drawn);
+  buildCourts(courts, scene, terrain);
   setLoad(0.47, 'Raising ten thousand buildings…'); await yieldFrame();
   // dev only: tag landmark faces with the source lines that made them (tools/flicker-check.mjs names them)
   if ((typeof __DEV__ === 'undefined' || __DEV__) && params.has('trace')) await import('./dev/trace.js');
@@ -272,6 +275,7 @@ async function boot() {
   if (bootSet) for (const [id, names] of lmOf) if (!names.some(n => bootSet.has(n))) standIn.set(id, names.join(' | '));
   const buildings = buildBuildings(world, scene, new Set(hiddenIds), standIn);
   const collision = new Collision(buildings.records);
+  solidCourts(courts, collision);
   // ponds and lakes block walking (rings in decimetres)
   for (const [cls, f] of world.areas) if (cls === 'water') { const r = []; for (let i = 0; i < f.length; i += 2) r.push([f[i] / 10, f[i + 1] / 10]); if (r.length >= 3) collision.polys[collision.addPoly(r, 0.4)].water = true; }
   setLoad(0.53, 'Planting the elms and oaks…'); await yieldFrame();

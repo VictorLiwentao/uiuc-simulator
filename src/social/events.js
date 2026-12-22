@@ -4,10 +4,11 @@
 // before (and when it goes live) lets players gather; the zone shows on the compass, minimap and ground.
 // Message: ['es', slot, score] each player's own event score (snowball points, flash-mob moves), on change.
 import { isTouch } from '../config.js';
-import { groundRing, buildSnowman, buildMound } from './fx.js';
+import { groundRing, disposeObj, buildSnowman, buildMound } from './fx.js';
 import { esc, fmtT, fmtD, ord, rng, num } from './util.js';
 import { Race, Tag, RALLY } from './jobs.js';
 import { bus } from '../bus.js';
+import { GROUND } from '../layers.js';
 
 export const SLOT = 15 * 60e3, LIVE = 3 * 60e3, WARN = 120e3;
 export const EVENTS = [
@@ -24,7 +25,7 @@ export class Events {
   constructor(S) {
     this.S = S; this.g = S.g; this.slot = null; this.joined = false; this.score = 0; this.sentScore = -1; this.esT = 0;
     this.cards = new Set(); this.hudOwner = false; this.snowmen = []; this.mounds = [];
-    this.zone = groundRing(1, '#ffd25a', 0.05); this.zone.visible = false; this.g.scene.add(this.zone);
+    this.zone = null;
     S.mp.on('es', (a, id) => {
       const slot = num(a[0], 0, 1e9), sc = num(a[1], 0, 999); if (slot === null || sc === null || !S.snow.allow(id, 's', 3)) return;
       const d = S.peerData(id); d.es = Math.round(sc); d.esSlot = slot;
@@ -71,9 +72,11 @@ export class Events {
     this.hudOwner = false;
     // the zone ring, on the ground, when it's soon or live
     const nx = this.schedule(1)[0], soon = (nx.start - I.now) <= WARN, zev = I.live ? ev : soon ? nx.ev : null;
-    this.zone.visible = !!zev && S.playing();
+    if (this.zone && this.zone.userData.k !== (zev && zev.k)) { this.g.scene.remove(this.zone); disposeObj(this.zone); this.zone = null; }
+    if (zev && !this.zone) { this.zone = groundRing(zev.r, '#ffd25a', 0.22, 4); this.zone.userData.k = zev.k; this.zone.position.set(zev.c[0], GROUND.mark, zev.c[1]); this.g.scene.add(this.zone); }   // (a hand's breadth wide whatever its radius)
+    if (this.zone) this.zone.visible = S.playing();
     if (zev) {
-      this.zone.position.set(zev.c[0], 0.07, zev.c[1]); this.zone.scale.setScalar(zev.r); this.zone.material.opacity = 0.3 + 0.15 * Math.sin(S.t * 2.5);
+      this.zone.material.opacity = 0.3 + 0.15 * Math.sin(S.t * 2.5);
       const d = Math.hypot(P.x - zev.c[0], P.z - zev.c[1]);
       if (d > zev.r && !(I.live && this.joined && ev.k === 'rally')) S.mark({ x: zev.c[0], y: 4, z: zev.c[1], label: zev.name, color: '#ffd25a', icon: zev.icon, shape: 'diamond' });
     }

@@ -212,6 +212,42 @@ function bark(g, X, Y, W, H, r) {
   g.restore();
 }
 
+// A cut-out picture as a texture whose smaller copies keep each cell's share of leaf. Plain mipmaps average the alpha
+// away, so thin leaves and stalks shrink and then vanish with distance; here every level's alpha is scaled until as many
+// of its texels pass the 0.5 cut as in the full picture. cells: [x, y, w, h] boxes; everything else is left as it is.
+export function cutoutTexture(data, W, H, cells) {
+  const levels = [{ data, width: W, height: H }], want = cells.map(([x, y, w, h]) => { let n = 0; for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) n += data[(j * W + i) * 4 + 3] > 127; return n / (w * h); });
+  for (let k = 1, src = data, w0 = W, h0 = H; w0 > 1 || h0 > 1; k++) {
+    const w = Math.max(1, w0 >> 1), h = Math.max(1, h0 >> 1), d = new Uint8Array(w * h * 4), out = new Uint8Array(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 4; c++) {
+      const x0 = Math.min(w0 - 1, x * 2), x1 = Math.min(w0 - 1, x * 2 + 1), y0 = Math.min(h0 - 1, y * 2) * w0, y1 = Math.min(h0 - 1, y * 2 + 1) * w0;
+      const p = src[(y0 + x0) * 4 + c], q = src[(y0 + x1) * 4 + c], r = src[(y1 + x0) * 4 + c], s = src[(y1 + x1) * 4 + c];
+      d[(y * w + x) * 4 + c] = c < 3 ? Math.sqrt((p * p + q * q + r * r + s * s) / 4) : (p + q + r + s + 2) >> 2;   // (colours averaged as light)
+    }
+    out.set(d);
+    cells.forEach(([cx, cy, cw, ch], i) => {
+      const x0 = cx >> k, y0 = cy >> k, x1 = Math.max(x0 + 1, (cx + cw) >> k), y1 = Math.max(y0 + 1, (cy + ch) >> k), hist = new Uint32Array(256);
+      if (x1 > w || y1 > h) return;
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) hist[d[(y * w + x) * 4 + 3]]++;
+      let t = 255, n = hist[255]; const goal = want[i] * (x1 - x0) * (y1 - y0); while (t > 24 && n < goal) n += hist[--t];
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const o = (y * w + x) * 4 + 3; out[o] = Math.min(255, d[o] * 128 / t); }
+    });
+    levels.push({ data: out, width: w, height: h }); src = d; w0 = w; h0 = h;
+  }
+  const t = new THREE.DataTexture(data, W, H, THREE.RGBAFormat, THREE.UnsignedByteType);
+  t.mipmaps = levels; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.flipY = false;
+  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4; t.needsUpdate = true;
+  return t;
+}
+// the same from a canvas whose clear texels should take the plant's own mean colour (no dark fringes)
+export function cutoutCanvas(cv) {
+  const W = cv.width, H = cv.height, d = cv.getContext('2d').getImageData(0, 0, W, H).data, m = [0, 0, 0]; let n = 0;
+  for (let o = 0; o < d.length; o += 4) if (d[o + 3] > 200) { for (let c = 0; c < 3; c++) m[c] += d[o + c]; n++; }
+  for (let o = 0; n && o < d.length; o += 4) { const a = d[o + 3] / 255; if (a < 1) for (let c = 0; c < 3; c++) d[o + c] = d[o + c] * a + m[c] / n * (1 - a); }
+  const t = cutoutTexture(new Uint8Array(d.buffer), W, H, [[0, 0, W, H]]); t.flipY = true;
+  return t;
+}
+
 export function paintAtlas() {
   const cv = document.createElement('canvas'); cv.width = cv.height = ATLAS;
   const g = cv.getContext('2d', { willReadFrequently: true });
@@ -254,10 +290,6 @@ export function paintAtlas() {
       if (a < 1) { d[o] = d[o] * a + sr * (1 - a); d[o + 1] = d[o + 1] * a + sg * (1 - a); d[o + 2] = d[o + 2] * a + sb * (1 - a); }
     }
   }
-  const t = new THREE.DataTexture(new Uint8Array(d.buffer.slice(0)), ATLAS, ATLAS, THREE.RGBAFormat, THREE.UnsignedByteType);
-  t.colorSpace = THREE.SRGBColorSpace; t.flipY = false;
-  t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 4;
-  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-  t.needsUpdate = true;
-  return t;
+  const cells = []; for (let i = 0; i < 12; i++) cells.push([...at(i), 256, 256]);
+  return cutoutTexture(new Uint8Array(d.buffer.slice(0)), ATLAS, ATLAS, cells);
 }

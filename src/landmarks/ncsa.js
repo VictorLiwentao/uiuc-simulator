@@ -278,27 +278,6 @@ export function build(kit) {
     const P = (x, z, dy = 0) => [x, hgt(x, z) + dy, z];
     const tris = THREE.ShapeUtils.triangulateShape(f.poly.map(([x, z]) => new V2(x, z)), []);
     for (const [i, j, k] of tris) tri(Mt, P(...f.poly[i]), P(...f.poly[j]), P(...f.poly[k]), [0, 1, 0], C.roof);
-    // standing seams: ribs up the slope from the fascia to the hip / ridge / valley
-    const L = Math.hypot(f.b[0] - f.a[0], f.b[1] - f.a[1]), e = [(f.b[0] - f.a[0]) / L, (f.b[1] - f.a[1]) / L], up = f.up;
-    const n = f.poly.length;
-    for (let s = 0.6; s < L - 0.3; s += 0.9) {
-      const o = [f.a[0] + e[0] * s, f.a[1] + e[1] * s];
-      let th = 1e9;
-      for (let i = 0; i < n; i++) {
-        const p = f.poly[i], q = f.poly[(i + 1) % n];
-        if ((p === f.a && q === f.b)) continue;
-        const ex = q[0] - p[0], ez = q[1] - p[1], den = up[0] * ez - up[1] * ex;
-        if (Math.abs(den) < 1e-9) continue;
-        const wx = p[0] - o[0], wz = p[1] - o[1];
-        const t = (wx * ez - wz * ex) / den, v = (wx * up[1] - wz * up[0]) / den;
-        if (t > 0.01 && v >= -1e-6 && v <= 1 + 1e-6) th = Math.min(th, t);
-      }
-      const t0 = 0.18, t1 = th - 0.12;
-      if (!(t1 - t0 > 0.3)) continue;
-      const at = (t, dl, dy) => P(o[0] + up[0] * t + e[0] * dl, o[1] + up[1] * t + e[1] * dl, dy);
-      quad(Mt, at(t0, -0.04, 0.005), at(t1, -0.04, 0.005), at(t1, 0, 0.055), at(t0, 0, 0.055), [-e[0], 1, -e[1]], C.rib);
-      quad(Mt, at(t0, 0, 0.055), at(t1, 0, 0.055), at(t1, 0.04, 0.005), at(t0, 0.04, 0.005), [e[0], 1, e[1]], C.rib);
-    }
   }
   // ridge and hip caps
   {
@@ -318,7 +297,7 @@ export function build(kit) {
   const brick = kit.material({ color: '#664534', kind: 0, top: '#6b4838', y0: 4, y1: 18 });
   const trim = kit.material({ color: '#ffffff', kind: 2, rough: 0.8, vertexColors: true });
   const glass = kit.material({ color: '#ffffff', kind: 4, vertexColors: true });
-  const metal = kit.material({ color: '#ffffff', kind: 5, rough: 0.62, metal: 0.3, vertexColors: true });
+  const metal = kit.material({ color: '#ffffff', kind: 5, rough: 0.62, metal: 0.3, vertexColors: true, seams: { pitch: 0.9, colour: C.rib } });
   const fin = (M) => {
     for (const [col, T] of Object.entries(M.t)) {
       if (!T.length) continue;
