@@ -14,6 +14,7 @@
     "doors": "node tools/doors-check.mjs",
     "ground": "node tools/ground-check.mjs",
     "hud": "node tools/hud-check.mjs",
+    "feet": "node tools/feet-check.mjs",
     "words": "node tools/words-check.mjs",
     "quality": "node tools/quality-check.mjs",
     "memory": "node tools/memory-check.mjs",

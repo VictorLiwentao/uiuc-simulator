@@ -6,7 +6,7 @@
 //  - Campustown (Champaign side): a 5-6 m concrete walk with the brick-paver strip along the kerb (ground.js). The
 //    street trees stand in black cast-iron grates; black slatted benches with their backs to the street, black
 //    trash cans paired with blue-lidded recycling cans, round concrete bowls of flowers, a few newspaper boxes in
-//    a row, scooter-parking boxes painted on the strip, bike corrals with locked city bikes, loading-zone signs,
+//    a row, scooter-parking boxes painted on the strip, bike corrals (bike-racks.js draws them), loading-zone signs,
 //    and kerbside cafe tables inside black railings in front of the restaurants.
 //  - Campus side (Urbana, Wright south of Green): a lawn strip between kerb and walk; benches and bins sit on
 //    concrete pads in it, the lamps fly orange and navy ILLINOIS banners.
@@ -23,6 +23,7 @@
 // Campustown leave at least 2 m of walk along the shop fronts.
 // Cost: five meshes (painted metal, concrete, glass, signs + ground decals over one canvas atlas, lit screens).
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { parkedBike } from './car-kit.js';
 import { U, fogify } from '../env.js';
 import { sheetTexture } from '../sheet.js';
 import { GROUND, RIBBON } from '../layers.js';
@@ -106,10 +107,6 @@ const DATA = /*DATA*/{
   cafe: [
     -4373,-3170,14,5,-3790,-3156,2,2,-2082,-3200,20,1,-3585,-3309,-3139,2,-3170,-3310,-3139,7,-2945,-3310,-3139,6,
   ],
-  lbike: [
-    -3900,-3183,2,5,-5035,-3285,-3127,1,-1302,1970,1517,0,-1382,-3942,1641,3,-1452,-778,-1556,1,-1485,-2287,-1562,1,-1501,-2347,-1562,5,-1515,-3451,-1550,0,-1096,-3211,213,2,3032,-3420,23,1,
-    1647,-3562,-3112,0,2121,-3569,-3131,7,
-  ],
   load: [
     -2324,-3317,-3121,3,-2109,-3319,-3121,3,-1584,-3330,-3123,1,
   ],
@@ -139,7 +136,6 @@ export function* build(kit) {
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
     return col(g.translate((ax + bx2) / 2, (ay + by) / 2, (az + bz) / 2), hex);
   };
-  const ring = (r, t, x, y, z, hex, seg = 12) => col(new THREE.TorusGeometry(r, t, 3, seg).translate(x, y, z), hex);   // in the XY plane
   const place = (g, x, z, yaw, y = 0) => { const q = g.clone(); if (yaw) q.rotateY(yaw); return q.translate(x, y, z); };
   const mergeT = (parts) => mergeGeometries(parts.map(g => {
     const q = g.index ? g.toNonIndexed() : g;
@@ -339,24 +335,8 @@ export function* build(kit) {
     tube(0, 0.12, 0.42, 0, 1.0, 0.47, 0.03, hex, 6), tube(-0.24, 1.0, 0.47, 0.24, 1.0, 0.47, 0.018, '#1b1b1b', 5),
     bx(0.12, 0.07, 0.07, 0, 0.93, 0.47, hex), bx(0.17, 0.04, 0.22, 0, 0.17, -0.42, hex),
   ]);
-  // city bike (low poly) along local z, upright; rims in the YZ plane
-  const bikeG = (hex) => {
-    const p = [], r = 0.33, wb = 0.52;
-    for (const z of [-wb, wb]) { const t = ring(r, 0.022, 0, 0, 0, '#141516', 12); t.rotateY(Math.PI / 2); t.translate(0, r, z); p.push(t); p.push(tube(0, r, z - 0.02, 0, r, z + 0.02, 0.04, '#7c8287', 6)); }
-    const BB = [0, 0.3, 0.02], ST = [0, 0.86, -0.18], HT = [0, 0.86, 0.36], RA = [0, r, -wb], FA = [0, r, wb];
-    const T2 = (a, b, rr = 0.022) => p.push(tube(a[0], a[1], a[2], b[0], b[1], b[2], rr, hex, 5));
-    T2(BB, ST); T2(BB, HT); T2(ST, HT); T2(BB, RA); T2(ST, RA, 0.016); T2(HT, FA, 0.02); T2([0, 0.86, 0.36], [0, 1.0, 0.33]);
-    p.push(tube(-0.27, 1.02, 0.3, 0.27, 1.02, 0.3, 0.016, '#1b1b1b', 5));
-    p.push(bx(0.13, 0.05, 0.25, 0, 0.92, -0.22, '#1b1b1b'), tube(0, 0.86, -0.18, 0, 0.92, -0.22, 0.015, '#7c8287', 4));
-    p.push(bx(0.16, 0.02, 0.4, 0, 0.66, -0.36, '#2a2c2e'));   // rear rack
-    return mergeT(p);
-  };
-  const BIKE_COLS = ['#1d4f8f', '#b23a2e', '#2e6b46', '#d8d4c8', '#222426', '#6b4aa0', '#c9a227', '#3d8fb0', '#8c8f92', '#a8322e'];
-  const bikes = BIKE_COLS.map(bikeG);
   const SCOOT_COLS = ['#1aa39a', '#1aa39a', '#2a7fd4', '#1aa39a'];
   const scooters = SCOOT_COLS.map(scooterG);
-  // staple (inverted U), galvanised, along local x
-  T.staple = mergeT([tube(-0.3, 0, 0, -0.3, 0.72, 0, 0.03, '#202224', 6), tube(0.3, 0, 0, 0.3, 0.72, 0, 0.03, '#202224', 6), tube(-0.3, 0.72, 0, -0.22, 0.82, 0, 0.03, '#202224', 5), tube(-0.22, 0.82, 0, 0.22, 0.82, 0, 0.03, '#202224', 5), tube(0.22, 0.82, 0, 0.3, 0.72, 0, 0.03, '#202224', 5)]);
   // cafe table (round metal top) and two chairs
   const chair = () => mergeT([bx(0.4, 0.035, 0.4, 0, 0.44, 0, BLACK), col(new THREE.BoxGeometry(0.4, 0.36, 0.025).rotateX(-0.1).translate(0, 0.67, -0.2), BLACK),
     ...[[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]].map(([x, z]) => bx(0.025, 0.44, 0.025, x, 0, z, BLACK))]);
@@ -467,28 +447,18 @@ export function* build(kit) {
     // the painted box across the strip, scooters standing in it, nose to the street
     decal('scoot', x, z, yaw, 2.8, 1.05, ON);
     const n = 2 + (p % 3);
-    for (let k = 0; k < n; k++) { const [cx, cz] = at(x, z, yaw, -1.0 + k * 0.62 + rnd() * 0.08, 0); L.paint.push(place(scooters[(p + k) % scooters.length], cx, cz, yaw + Math.PI + (rnd() - 0.5) * 0.18)); }
-    kit.collideBox(x, z, 2.8, 1.0, -yaw, 1.0);
+    for (let k = 0; k < n; k++) {
+      const [cx, cz] = at(x, z, yaw, -1.0 + k * 0.62 + rnd() * 0.08, 0), ry = yaw + Math.PI + (rnd() - 0.5) * 0.18;
+      const h = kit.standing(cx, cz, ON);
+      L.paint.push(place(scooters[(p + k) % scooters.length], cx, cz, ry, h)); parkedBike(cx, h, cz, Math.PI / 2 - ry, 0.79);
+    }
+    kit.bare(kit.collideBox(x, z, 2.8, 1.0, -yaw, 1.0));
   });
   yield* each('load', (x, z, yaw) => {
     L.paint.push(place(T.load, x, z, yaw));
     const [fx, fz] = at(x, z, yaw, 0, 0.045);
     for (const s of [0, Math.PI]) { const g = quadTex('load', fx, 2.15, fz, yaw + s, 0.45, 0.68, { up: true, flip: false }); if (g) L.tex.push(g); }
     kit.collideCircle(x, z, 0.06, 2.6);
-  });
-  // bike corrals: 2-3 staples across the strip, city bikes locked to them
-  yield* each('lbike', (x, z, yaw, p) => {
-    const n = 2 + (p % 2);
-    for (let k = 0; k < n; k++) {
-      const off = (k - (n - 1) / 2) * 0.95, [cx, cz] = at(x, z, yaw, off, 0);
-      L.paint.push(place(T.staple, cx, cz, yaw + Math.PI / 2));
-      for (const sd of [-1, 1]) {
-        if (rnd() < 0.3) continue;
-        const [bx2, bz2] = at(x, z, yaw, off + sd * 0.18, (rnd() - 0.5) * 0.15);
-        L.paint.push(place(bikes[Math.floor(rnd() * bikes.length)], bx2, bz2, yaw + (rnd() < 0.5 ? 0 : Math.PI) + (rnd() - 0.5) * 0.12));
-      }
-    }
-    kit.collideBox(x, z, n * 0.95 + 0.2, 1.9, -yaw, 1.0);
   });
   yield;
   // kerbside cafe: a railed patio with tables, a parasol on some, a planter at each kerb corner

@@ -974,6 +974,8 @@ export class StreetLife {
     }
     for (let k = cnt; k < this.nInst; k++) bm.setVisibleAt(k, false);
     bm._visibilityChanged = true;
+    // what stands where (piece, x, y, z, yaw), for the shade at its foot (contact.js)
+    const at = this.stood = new Float32Array(cnt * 5); for (let k = 0; k < cnt; k++) for (let j = 0; j < 5; j++) at[k * 5 + j] = inst[k * 9 + j];
     this.dress.geometry = D.geometry(this.dress.geometry);
     this.glass.geometry = G.geometry(this.glass.geometry);
     this.strips.geometry = ST.geometry(this.strips.geometry);

@@ -1294,7 +1294,7 @@ export function bakeCrowd(d, ride = null) {
   for (const p of plan) {
     if (p.data) { p.row = rows; rows += p.n; p.stride = 0; continue; }
     p.fps = p.fps || p.c.fps; p.n = p.fps === p.c.fps ? p.c.n : Math.max(2, Math.round(p.c.dur * p.fps)); p.row = rows; rows += p.n; p.stride = p.c.stride * k; }
-  const W = nb * 3, data = new Uint16Array(W * rows * 4), handAt = new Float32Array(rows * 3), H = THREE.DataUtils.toHalfFloat;
+  const W = nb * 3, data = new Uint16Array(W * rows * 4), handAt = new Float32Array(rows * 3), feetAt = new Float32Array(rows * 6), H = THREE.DataUtils.toHalfFloat;
   for (const p of plan) for (let j = 0; j < p.n; j++) {
     if (p.data) { const o = (p.row + j) * W * 4, src = j * nb * 12; for (let k = 0; k < nb * 12; k++) data[o + k] = H(p.data[src + k]); continue; }
     sample(ix, p.c, j / p.fps, out, R, 1, true);
@@ -1309,11 +1309,13 @@ export function bakeCrowd(d, ride = null) {
     // the grip: a little past the wrist, towards the fingers
     _v.set(0.07, 0, 0).applyQuaternion(WQ[hand]).add(WP[hand]);
     handAt[row * 3] = _v.x; handAt[row * 3 + 1] = _v.y; handAt[row * 3 + 2] = _v.z;
+    // the middle of each sole (contact.js), about as far ahead of the ankle as when standing
+    for (let i = 0; i < 2; i++) { const a = WP[d.ix.ft[i]], o = row * 6 + i * 3; feetAt[o] = a.x; feetAt[o + 1] = a.y - d.foot.drop; feetAt[o + 2] = a.z + d.foot.fwd; }
   }
   const tex = new THREE.DataTexture(data, W, rows, THREE.RGBAFormat, THREE.HalfFloatType);
   tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.generateMipmaps = false; tex.needsUpdate = true;
   const clips = {}; for (const p of plan) clips[p.id] = { row: p.row, n: p.n, fps: p.fps, stride: p.stride };
-  return (d.bake = { tex, clips, handAt, side, rows, h: d.meta.h });
+  return (d.bake = { tex, clips, handAt, feetAt, side, rows, h: d.meta.h });
 }
 const _one = new THREE.Vector3(1, 1, 1);
 // the crowd's index for a level of detail: hair drawn from both sides by repeating its triangles turned round

@@ -2,7 +2,8 @@
 // available) or "?" (come back to me) marker. They idle in motion capture and do their own thing (a call, music, a
 // chat) until you come close; then they turn to face you, and wave once a quest is done. Hidden when far away.
 import * as THREE from 'three';
-import { Character, waveArm } from '../player.js';
+import { Character, waveArm, footDims } from '../player.js';
+import { plantFeet } from '../footing.js';
 
 const NEAR = 30;    // the full mesh within this distance
 const FAR = 110;    // lighter ones out to here, the lightest past 60 m (the marker carries further still)
@@ -18,7 +19,7 @@ export class NPC {
     this.marker = fun.fx.marker('!'); this.marker.position.set(this.x, 2.05, this.z); this.marker.visible = false; fun.g.scene.add(this.marker); // shown once play starts (not in the title flyover)
     fun.g.scene.add(this.obj);
     this.t = Math.random() * 10; this.waveT = 0; this.greeted = false; this.shadow = null; this.mark = '!';
-    fun.g.collision.addCircle && fun.g.collision.addCircle(this.x, this.z, 0.32, 1.8);
+    { const C = fun.g.collision; if (C.addCircle) C.polys[C.addCircle(this.x, this.z, 0.32, 1.8)].bare = true; }   // (bare: contact.js shades the shoes)
   }
   build() {
     this.char = new Character(this.def.look);
@@ -50,6 +51,7 @@ export class NPC {
     const want = d < 7 ? Math.atan2(P.x - this.x, P.z - this.z) : this.yaw0;
     let dy = want - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.yaw += dy * Math.min(1, dt * 4);
     this.obj.rotation.y = this.yaw;
+    const S = this.fun.g.surface; if (S) this.obj.position.y = S.stand(this.x, this.z, Math.sin(this.yaw), Math.cos(this.yaw));   // on the ground as drawn
     // their own thing while nobody is near; full attention (and their idle) when you walk up
     if (this.char.isAvatar) this.char.setAct(d > 8 && !this.waveT ? this.def.act : null);
     this.char.pose(0, 0, this.t + this.id.length);
@@ -64,6 +66,7 @@ export class NPC {
     }
     if (this.def.idle) this.def.idle(this.char, this.t);
     if (this.waveT > 0) { this.waveT -= dt; waveArm(this.char, Math.max(0, this.waveT)); }
+    if (S && near) plantFeet(this.char, footDims(this.char), S, this.feet || (this.feet = new Float32Array(2)));
     // wave hello the first time you come near after their quest is done
     if (doneHere && d < 9 && !this.greeted) { this.greeted = true; this.waveT = 2; }
     if (d > 20) this.greeted = false;

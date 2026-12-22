@@ -107,6 +107,8 @@ npm run loading      # breaks the load of dist/ the ways a phone's breaks (dropp
                      # that the title still comes up or the page says what is wrong, and what the play stats count
 npm run hud          # plays a first visit at eight phone sizes; fails if any message, card or button covers another, or you, or is never seen
 npm run words        # fails on any text that would still name a key on a phone
+npm run feet         # measures every parked bike's tyres, and at ten places people's soles, against the drawn ground under them;
+                     # fails when one is more than 1.5 cm off (2.5 cm for a sole)
 ```
 
 `.github/workflows/pages.yml` deploys `dist/` to GitHub Pages on every push to `main`.
