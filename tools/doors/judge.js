@@ -20,7 +20,7 @@ globalThis.__doorJudge = function (d, meshes) {
     const ax = t[o + 3] - t[o], ay = t[o + 4] - t[o + 1], aw = t[o + 5] - t[o + 2], bx = t[o + 6] - t[o], by = t[o + 7] - t[o + 1], bw = t[o + 8] - t[o + 2];
     const x = ay * bw - aw * by, y = aw * bx - ax * bw, w = ax * by - ay * bx, L = Math.hypot(x, y, w) || 1; return [x / L, y / L, w / L];
   };
-  const bare = d.own || d.kind === 'shop', SIDE = bare ? 0.5 : 2.7, MID = bare ? 0.4 : 0.65;   // (only what stands before it matters there: see below)
+  const bare = d.own || d.kind === 'shop', SIDE = d.kind === 'shop' ? 3.5 : bare ? 0.5 : 2.7, MID = bare ? 0.4 : 0.65;   // (only what stands before it matters there: see below)
   const raster = (x1, y1, x2, y2, x3, y3, z1, z2, z3, X0, Y0_, NX, NYY, R, put) => {
     const a = Math.min(x1, x2, x3), b = Math.max(x1, x2, x3); if (a > R || b < -R) return;
     const ar = (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1); if (Math.abs(ar) < 1e-7) return;
@@ -80,6 +80,17 @@ globalThis.__doorJudge = function (d, meshes) {
     for (const [u, w, h, k] of d.trees || []) if (Math.abs(u) < 0.45 && w > D + 0.3 && w < D + 5) bad('a', `a ${k === 3 ? 'shrub' : 'tree'} (${h} m) stands ${(w - D).toFixed(1)} m in front of it`);
     // a trunk or a post the triangles leave out: from the walls people bump into
     for (const c of d.cols || []) { const us = c.r.map(p => p[0]), ws = c.r.map(p => p[1]), a = Math.min(...us), b = Math.max(...us), g = Math.min(...ws), h = Math.max(...ws); if (c.n >= 8 && b - a < 1.3 && h - g < 1.3 && a < 0.4 && b > -0.4 && g > D + 0.4 && g < D + 5) bad('a', `a post or a trunk stands ${(g - D).toFixed(1)} m in front of it`); }
+  }
+  // a shop's door on a hand-built wall (its prompt takes the whole frontage): is there any glass or door leaf from the
+  // knee up, or does one wall run along all of it?
+  if (d.kind === 'shop') {
+    const H = Math.min(3.5, d.half || 1.3), R = [], n = new Map(); let gen = 0;
+    for (let i = iu(-H); i <= iu(H - 1e-6); i++) { const q = first(i, jy(f + 0.7), D + 0.6); const k = q === null ? '' : what(ht[q]); if (/buildings/.test(k)) gen++; R.push(q !== null && kind(ht[q]) !== 4 ? k : ''); }
+    for (const k of R) if (k) n.set(k, (n.get(k) || 0) + 1);
+    const wall = [...n].sort((x, y) => y[1] - x[1])[0]; let run = 0, best = 0;
+    for (const k of R) { run = wall && k === wall[0] ? 0 : run + 1; best = Math.max(best, run); }
+    let turns = 0; for (let i = 1; i < R.length; i++) if (!R[i] !== !R[i - 1] || R[i] !== R[i - 1]) turns++;      // (six and more: the mullions of a shop window whose panes are painted)
+    if (wall && !gen && turns < 6 && best * C < 0.7) bad('b', `no door drawn: ${wall[0]} runs along the whole front`);
   }
   if (bare) return out;                      // (drawn by the wall's shader, or a shop window: nothing more to see in triangles)
   // ---------------------------------------------------------------- row by row: does the wall (or a band on it) run on across the door?

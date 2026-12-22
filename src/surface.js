@@ -20,6 +20,13 @@ const segD2 = (x, z, ax, az, bx, bz) => {
   const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
   const ex = x - ax - dx * t, ez = z - az - dz * t; return ex * ex + ez * ez;
 };
+// the highest of them at (x, z), or -9 where there is none
+function raisedAt(x, z) {
+  let h = -9; const c = RAISED.get(Math.floor(x / RC) * 65536 + Math.floor(z / RC));
+  if (c) for (const s of c) if (s[5] > h && segD2(x, z, s[0], s[1], s[2], s[3]) <= s[4] * s[4]) h = s[5];
+  return h;
+}
+const TALL = 0.3, STEPS_AT = new Float64Array(5);   // (from here up footing.js no longer sees it: its HI)
 
 // The map's streets and walks in a 16 m grid, made once per world: whoever asks first pays (kit.js, while landmarks are
 // built; Surface). Six numbers per segment in one typed array, each with its half width and class; the grid's cells
@@ -75,22 +82,29 @@ export class Surface {
   // between their samples, so the lawn sits a few cm above or below the bilinear height that props (and the player) are
   // warped by.
   height(x, z) {
-    const f = this.footing ? this.footing.at(x, z) : NaN;
-    return f === f ? f : this.guess(x, z);
+    const f = this.footing ? this.footing.at(x, z) : NaN; if (f !== f) return this.guess(x, z);
+    const s = raisedAt(x, z); return s > TALL && s > f ? s : f;
   }
   // ... for a body walking along (fx, fz): both feet's ground, and a ramp up and down a step (footing.js)
   stand(x, z, fx, fz) {
-    const f = this.footing ? this.footing.walk(x, z, fx, fz) : NaN;
-    return f === f ? f : this.guess(x, z);
+    const f = this.footing ? this.footing.walk(x, z, fx, fz) : NaN; if (f !== f) return this.guess(x, z);
+    // a flight of steps higher than the picture reaches: the same ramp, over the heights its builder gave
+    let tall = false; const h = STEPS_AT;
+    for (let i = 0; i < 5; i++) { const t = (i - 2) * 0.2, s = raisedAt(x + t * fx, z + t * fz); if (s > TALL) tall = true; h[i] = s; }
+    if (!tall) return f;
+    for (let i = 0; i < 5; i++) { const t = (i - 2) * 0.2, q = this.height(x + t * fx, z + t * fz); if (q > h[i]) h[i] = q; }
+    const up = h[2] + 0.25; for (let i = 0; i < 5; i++) if (h[i] > up) h[i] = h[2];   // (a wall's top beside the steps is no step)
+    const m = Math.max(h[2], h[1]), n = Math.max(h[2], h[3]);
+    return (Math.max(h[0], m) + Math.max(m, h[3]) + Math.max(n, h[4])) / 3;
   }
+  // halfway up a flight of steps
+  steps(x, z) { const at = (x, z) => Math.max(0, raisedAt(x, z)), h = at(x, z); for (let k = 0; k < 4; k++) if (Math.abs(at(x + (k - 1) % 2 * 0.55, z + (k - 2) % 2 * 0.55) - h) > 0.08) return true; return false; }
   guess(x, z) {
     const T = this.T, g = T && T.k ? (gridH(T, x, z) - T.height(x, z)) * T.k : 0;
     let h = g;
     const r = this.road(x, z, 0.2);
     if (r >= 0 && r < ROAD_LIFT.length) h = Math.max(h, (r > 2 && r < 8 && this.plaza(x, z) ? 0.02 : ROAD_LIFT[r]) + Math.max(0, g));
-    const c = RAISED.get(Math.floor(x / RC) * 65536 + Math.floor(z / RC));
-    if (c) for (const s of c) if (s[5] > h && segD2(x, z, s[0], s[1], s[2], s[3]) <= s[4] * s[4]) h = s[5];
-    return h;
+    return Math.max(h, raisedAt(x, z));
   }
   // on one of the map's plazas (walks stop at their edge: ground.js walkTiles)
   plaza(x, z) {

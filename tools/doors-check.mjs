@@ -2,7 +2,7 @@
 // one that is not in tools/doors-baseline.json. The entrances are the ones the game knows: every door a player can open
 // (hand-built interiors, halls with their mats, homes, shops) and the arrival spots of src/spawns.js. It finds
 //   a  something crossing the opening between 0.1 and 2.0 m above its floor (a band, a sill, a bar, a post, a tree)
-//   b  a mat, a step or a prompt at a wall with no door in it
+//   b  a mat, a step or a prompt at a wall with no door in it (a shop: nothing but one wall along its whole front)
 //   c  a door that hangs above its step, or stands sunk behind it
 //   d  open leaves on both sides of a closed wall
 //   e  a bare pane of glass from the floor up, with no leaf and no handle
