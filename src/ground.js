@@ -218,18 +218,10 @@ function dropMeters(world, dropped) {
   S.meters = keep;
 }
 
-// Sidewalks the map leaves out, as unnamed footways in the bake's own shape ([4, 22, flat dm, -1, 0, 0]), appended to
-// the END of world.roads once per world (curb runs and traffic lines are index-aligned with the roads, so no existing
-// index moves). Their ends sit exactly on the stubs they join, so walkers carry on along them. Runs before anything
-// else reads the roads (traffic, grass, spawns, StreetLife).
-//  - Wright Street's west side from Daniel to Chalmers (only stubs at each end), 2.2 m outside the parking-lane kerb
-//  - Armory Avenue's north side from the Fifth Street crossing to the drive by Armory House (stubs at z 203)
-const MISSING_WALKS = [
-  [[-152.3, -61.6], [-148.6, -55.6], [-147.9, -50.5], [-147.4, -22.4], [-147.1, 6.0], [-146.8, 38.0], [-147.4, 43.0], [-149.2, 46.5]],
-  [[-397.5, 203.1], [-372.0, 203.3], [-345.7, 203.6], [-331.6, 203.5], [-317.0, 203.4]],
-];
 // Walks the map draws through a building, reshaped: [first point, last point (to find the way), new points, width (dm)],
-// then extra pieces [points, width] appended to the roads like the missing walks above.
+// then extra pieces [points, width], unnamed footways in the bake's own shape ([4, 22, flat dm, -1, 0, 0]) appended to
+// the END of world.roads once per world (curb runs and traffic lines are index-aligned with the roads, so no existing
+// index moves). Runs before anything else reads the roads (traffic, grass, spawns, StreetLife).
 //  - Gregory Drive's south sidewalk past Irwin Doctoral Study Hall (the 1905 Surveying Building): the map's line runs
 //    along the building's north face, so a 1.8 m walk went half into the hall. The hall really does stand at the
 //    street: a renovation photo of its north gable end (Shive-Hattery project page) shows the stone base behind a
@@ -246,11 +238,11 @@ const RESHAPED_WALKS = [
 const RESHAPED_EXTRA = [
   [[[-184.0, 358.4], [-197.3, 358.38]], 5],
   [[[-197.3, 358.38], [-198.6, 359.3], [-205.1, 359.35], [-208.9, 359.6]], 18],
+  [[[61.0, -839.5], [57.0, -838.6], [52.6, -838.5]], 22],   // past the end of the drive to the Coordinated Science Laboratory's door
 ];
 export function addMissingWalks(world) {
   if (world._walksAdded) return; world._walksAdded = true;
   const dm = (pts) => pts.flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]);
-  for (const pts of MISSING_WALKS) world.roads.push([4, 22, dm(pts), -1, 0, 0]);
   let found = 0;
   for (const [a, b, pts, w] of RESHAPED_WALKS) {
     const A = dm([a, b]);

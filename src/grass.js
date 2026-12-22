@@ -30,6 +30,9 @@ const PRESETS = {
 // Mask texel = R (lawn allowed 0..255) | G << 8 (0 lawn, 128 short lawn on stadium land). A sports pitch
 // is its own flat turf, 2 cm up (ground.js): blades only put their tips through it, like confetti.
 const LAWN = 0x00ff, SHORT = 0x80ff;
+// (do the boxes of two rings meet? A stadium's land is painted after the pitch in it, and its short lawn came up through the turf)
+const box = (r) => { const b = [Infinity, Infinity, -Infinity, -Infinity]; for (let i = 0; i < r.length; i += 2) { b[0] = Math.min(b[0], r[i]); b[1] = Math.min(b[1], r[i + 1]); b[2] = Math.max(b[2], r[i]); b[3] = Math.max(b[3], r[i + 1]); } return b; };
+const meets = (p, q) => { const a = box(p), b = box(q); return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]; };
 const AREA_VAL = { grass: LAWN, wood: LAWN, pitch: 0, stadium: SHORT };
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
@@ -517,7 +520,7 @@ export class Grass {
     const t0 = performance.now(), job = this.job, R = this.raster, w = this.g.world, refs = job.refs;
     while (job.k < refs.length) {
       const ref = refs[job.k++], type = Math.floor(ref / 16777216), i = ref % 16777216;
-      if (type === T_AREA) { const a = w.areas[i]; R.poly([a[1], ...a[2]], sandKind(w, a) === 'lawn' ? LAWN : AREA_VAL[a[0]] || 0); }   // (the lawn round Altgeld Hall, filed as a site)
+      if (type === T_AREA) { const a = w.areas[i]; R.poly([a[1], ...a[2]], sandKind(w, a) === 'lawn' ? LAWN : AREA_VAL[a[0]] || 0); if (a[0] === 'stadium') for (const b of w.areas) if (b[0] === 'pitch' && meets(a[1], b[1])) R.poly([b[1]], 0); }   // (the lawn round Altgeld Hall, filed as a site)
       else if (type === T_PAVED) { const V = w._paved; R.convex(V.xz, V.from[i], V.from[i + 1], 0.05, 0); }
       else if (type === T_BLDG) R.poly([w.b[i][0]], 0);
       else if (type === T_WATER) { const r = w.water[i]; R.polyline(r[1], Math.max(1.5, r[0] / 20) + 0.1, 0); }
