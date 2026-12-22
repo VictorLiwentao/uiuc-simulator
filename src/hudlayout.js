@@ -44,6 +44,7 @@ const EXTRA = 4;   // nice to have: a snapshot, a board, the feed
 //   must   never waits: with no room left it covers the character rather than not be there
 //   stay   rather smaller at home than whole somewhere else (moving costs it three times as much)
 //   still  at home or not at all
+//   shy    never over you, however long it waits (it says nothing the compass doesn't)
 //   aboard you are in it, so it needn't keep clear of you
 //   flash  a second's effect: now or not at all
 //   moment it has the screen: news waits until it is over
@@ -74,7 +75,7 @@ const SEATS = [
   { q: '#celebrate', g: CARD, anim: true, ink: '.band', stay: true, moment: true, less: ['slim'] },
   { q: '#soc-card', g: CARD, must: true, busy: true, less: ['slim', 'row'] },
   { q: '#guide', g: CARD, on: '.vis', stay: true, less: ['slim', 'mini'], gives: true },
-  { q: '#goal', g: HELP, on: '', ink: 'text', stay: true, less: ['slim'] },
+  { q: '#goal', g: HELP, on: '', ink: 'text', stay: true, shy: true, less: ['slim'] },
   { q: '#web-ui .wu-hint', g: HELP },
   { q: '#web-ui .wu-card', g: HELP },
   { q: '#soc-panel', g: HELP, less: ['slim'], gives: true, busy: true },
@@ -85,7 +86,7 @@ const SEATS = [
   { q: '#share-toast', g: NEWS, on: '' },
   { q: '#soc-chat', g: EXTRA, on: ':not(.open)', ink: '.ln:not(.gone)', less: ['slim'] },   // (slim: the newest line only)
   { q: '#soc-feed', g: EXTRA, on: ':not(:empty)' },
-  { q: '#fun-polaroid', g: EXTRA },
+  { q: '#fun-polaroid', g: EXTRA, shy: true },
   { q: '#hc-pad', g: EXTRA },
   { q: '#lockhint', g: EXTRA, on: '' },
   { q: '#flylabel', g: EXTRA, on: '', ink: 'text' },   // (the title: the name of the place the camera is over)
@@ -187,10 +188,12 @@ const STYLE = `
    screen's foot moves over, clear of the map */
 @media ${SMALL_WINDOW} {
   body #mini, body #mini .mapbox, body #mini canvas { width: 150px; } body #mini .mapbox, body #mini canvas { height: 150px; } body #mini #speedo { left: 0; right: auto; bottom: calc(100% + 6px); }
-  body #soc-chat { bottom: calc(250px + var(--sab)); } body #soc-chat .log { max-height: calc(100vh - 320px); }
+  body #soc-chat { bottom: calc(250px + var(--sab)); } body #soc-chat .log, body #soc-chat.open .log { max-height: calc(100vh - 342px); }
 }
+@media (max-width: 340px) { #flylabel { display: none; } }   /* (the title's own lines need all of it) */
 @media ${NARROW_WINDOW} {
-  body #compass { width: clamp(160px, calc(100vw - 560px), 460px); }
+  body #compass { left: min(50%, calc(100vw - 385px)); width: clamp(140px, calc(100vw - 600px), 460px); }
+  body #soc-chat { width: calc(50vw - 102px); } body #soc-chat .box { flex-wrap: wrap; } body #soc-chat .who { order: 9; flex-basis: 100%; padding-bottom: 3px; }
   body #travel, body #fun-dlg, body #cannon-ui .cu-aim, body #cannon-ui .cu-fly { left: calc(50% + 83px); }
   body #fun-dlg, body #cannon-ui .cu-aim { width: min(calc(720px * var(--s)), calc(100vw - 206px)); } body #cannon-ui .cu-aim { max-width: 560px; }
 }
@@ -462,7 +465,7 @@ export class HudLayout {
   // the head after PATIENCE, the rest after twice that. What is up has it at once (it isn't taken away because you
   // walked under it), so nothing comes and goes with the time it has waited. Only a message with an end ever covers your head
   due(p) {
-    p.most = p.must ? 2 : p.still ? 0 : p.ends && p.g < EXTRA ? 2 : 1;
+    p.most = p.must ? 2 : p.still || p.shy ? 0 : p.ends && p.g < EXTRA ? 2 : 1;
     return p.must || p.st === UP ? p.most : Math.min(p.most, p.wait > PATIENCE * 2 ? 2 : p.wait > PATIENCE ? 1 : 0);
   }
   // would it find no place with the screen to itself either? (then waiting is no use)

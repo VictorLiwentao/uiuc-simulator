@@ -140,6 +140,10 @@
     #tmenu .tm-s { white-space: normal; text-wrap: balance; }
     #curtain.live .crest, #curtain.live .tagline, #curtain.live #madeby { text-shadow: 0 0 3px rgba(8,14,28,.95), 0 0 9px rgba(8,14,28,.9), 0 0 20px rgba(8,14,28,.8); }   /* (small words over lit windows) */
   }
+  @media (max-width: 340px) {   /* the smallest phones: every line of the menu on one line, clear of the small print */
+    #tmenu { margin-top: 14px; gap: 8px; } #tmenu .tm-primary { padding: 12px 14px 12px 16px; } #tmenu .tm-second { padding: 10px 14px 10px 16px; }
+    #tmenu .tm-second .tm-k { letter-spacing: 0.06em; } #tmenu .tm-small { padding: 10px 8px; letter-spacing: 0.06em; }
+  }
   @media (max-height: 520px) and (orientation: landscape) {
     #curtain.live { justify-content: center; } .crest { display: none; } #curtain.live h1.title { font-size: 40px; } .tagline { display: none; }
     #tmenu { margin-top: 14px; gap: 6px; } #tmenu .tm-primary { padding: 11px 18px; } #tmenu .tm-second { padding: 9px 18px; } #tmenu .tm-keys { display: none; }

@@ -52,10 +52,12 @@ const PAGE = (HOLD, WHY) => {
     for (const n of e.children) boxesOf(n, op, p);
   };
   const words = (e, cs, p) => {
+    const list = e.closest('#soc-chat.open .log'), L = list && list.getBoundingClientRect();   // (what has scrolled out of the open chat's list isn't on the screen, nor meant to be)
     for (const n of e.childNodes) {
       if (n.nodeType !== 3 || !n.data.trim()) continue;
       range.selectNodeContents(n);
       for (const q of range.getClientRects()) {
+        if (L && (q.top < L.top - 1 || q.bottom > L.bottom + 1)) continue;
         const b = clip(q); if (b) p.b.push(b);
         if (q.width > 2 && (q.left < -2 || q.right > W() + 2 || q.top < -2 || q.bottom > H() + 2)) p.off = n.data.trim().slice(0, 40);
       }
@@ -181,6 +183,7 @@ const CLEAR = () => {
 const QUIET = () => game.social.events.debugJump('snow', -500);
 // what the scenes hold up as long as they last: a prompt, a goal, pins, an event's panel
 const HOOKS = () => {
+  game.progress.reach = () => {};   // (the acorns these scenes earn must not start a real new semester in the middle of another one)
   const g = game, h = g.hud, sp = h.setPrompt.bind(h), S = g.social, up = S.update.bind(S), pn = S.panel.bind(S);
   h.setPrompt = (t) => sp(window.__prompt ?? t);
   S.update = (dt) => { if (window.__marks) for (const m of window.__marks) S.mark(m); up(dt); if (window.__panel) pn(...window.__panel); };
@@ -205,7 +208,7 @@ try {
   // tests never reach the real stats server or Cloudflare's analytics, and never join the campus other people are on
   await page.setRequestInterception(true);
   page.on('request', r => (/^https?:\/\/([a-z0-9-]+\.)*(illinoissimulator\.com|cloudflareinsights\.com)\//.test(r.url()) ? r.abort() : r.continue()));
-  await page.evaluateOnNewDocument(() => { try { localStorage.setItem('uiuc.mp', '0'); localStorage.setItem('uiuc.clock', 'golden'); } catch { /* storage off */ } });
+  await page.evaluateOnNewDocument(() => { try { localStorage.setItem('uiuc.mp', '0'); localStorage.setItem('uiuc.clock', 'golden'); localStorage.setItem('uiuc.install', JSON.stringify({ v: 1, yes: true })); /* (the Home Screen card would cover it all after three minutes) */ } catch { /* storage off */ } });
   page.on('pageerror', e => fail('page error: ' + e.message));
   await page.goto(`${base}?debug&wx=clear`, { waitUntil: 'load', timeout: 180000 });
   await page.waitForFunction('window.__ready === true || !!document.querySelector("#loaderr:not(.hidden)")', { timeout: 180000, polling: 200 });
