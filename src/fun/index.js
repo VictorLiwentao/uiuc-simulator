@@ -96,11 +96,13 @@ export class Fun {
     // something you just did ("Busy", "Not now") always shows at once. (A splash and a toast at the same time: the
     // toast waits, hudlayout.js)
     const t0 = g.hud.toast.bind(g.hud), held = this.heldToasts = [];
-    g.hud.holdNews = () => !!(this.room || this.races.run || this.golf.hole || this.tag.on || this.chime.on || this.stages.some(m => m.on));
+    g.hud.holdNews = () => !!(this.hands() || this.chime.on || this.stages.some(m => m.on));
     g.hud.toast = (title, text, ms = 4800, opt) => {
       if (opt && opt.ambient && g.hud.holdNews()) { if (!held.some(h => h[0] === title && h[1] === text)) held.push([title, text, ms, opt]); if (held.length > 3) held.shift(); return; }
       t0(title, text, ms);
     };
+    // (and the big "Goal complete")
+    const c0 = g.hud.celebrate.bind(g.hud), waits = this.heldGoals = []; this.goalT = 0; g.hud.celebrate = (a, b) => { if (g.hud.holdNews() || this.goalT > 0) waits.push([a, b]); else { this.goalT = 4.5; this.lastGoal = [a, b]; c0(a, b); } };
     // discovering a new named place
     const sb = g.hud.showBanner.bind(g.hud);
     g.hud.showBanner = (title, sub, kicker) => {
@@ -146,6 +148,14 @@ export class Fun {
     return best;
   }
   busy() { return !!(this.room || this.races.run || this.golf.round || this.tag.on || this.chime.on || this.stages.some(m => m.on) || this.quests.timed()); }
+  // which game has your hands this moment, if any: 'room' (one inside a building), 'race bike' (or board, suit), 'golf', 'tag'.
+  // The screen goes quiet for it (body class in-game + g-room, g-race ...: what that hides is one list, gamehud.js) and
+  // whatever wants to say something waits (holdNews)
+  hands() { const r = this.races; return this.room ? 'room' : r.run ? `race ${r.run.mode}` : r.finale ? 'race' : this.golf.hole ? 'golf' : this.tag.on || this.tag.ending > 0 ? 'tag' : ''; }
+  quiet() {
+    const h = this.hands(); if (h === this.had) return; const was = this.had; this.had = h;
+    const C = document.body.classList; for (const c of [...C]) if (c === 'in-game' || c.startsWith('g-')) C.remove(c); if (h) C.add('in-game', ...h.split(' ').map(x => 'g-' + x)); if (h && !was) this.ui.clear();
+  }
   // a big moment (a medal, a semester, graduation: ui.splashUntil) is on screen: cards wait for it (social card())
   splashing() { return performance.now() < ((this.ui && this.ui.splashUntil) || 0); }
 
@@ -168,7 +178,8 @@ export class Fun {
     this.shop.update(dt);
     this.fx.update(dt);
     if (this.heldToasts.length && !g.hud.holdNews()) for (const h of this.heldToasts.splice(0)) g.hud.toast(...h);
-    this.hudLine();
+    if (this.goalT > 0) this.goalT -= dt; else if (this.heldGoals.length && !g.hud.holdNews() && !this.splashing()) g.hud.celebrate(...this.heldGoals.shift());
+    this.quiet(); this.hudLine();
   }
   // the objective panel under the goal line: disc golf and races draw their own, quests and hints go here
   hudLine() {

@@ -152,7 +152,7 @@ export class Social {
   // one invite / event card at a time: { id, kicker, title, text, yes, no, onYes, onNo, ttl, prio }
   // a big moment is on screen (fun splashing()), or a new semester's is due to show (progress.js q: it goes first,
   // right when it was earned, unless a race or other timed game is holding it back)
-  holdCards() { const g = this.g, F = g.fun, P = g.progress; return !!(F && F.splashing && F.splashing()) || !!(P && P.q && !(F && F.busy())); }
+  holdCards() { const g = this.g, F = g.fun, P = g.progress; return !!(F && F.splashing && (F.splashing() || F.hands())) || !!(P && P.q && !(F && F.busy())); }
   card(c) {
     if (this.holdCards()) {   // the card shows once the moment is over (update)
       const h = this.cardHeld; if (!h || h.id === c.id || (c.prio || 0) >= (h.prio || 0)) this.cardHeld = c;

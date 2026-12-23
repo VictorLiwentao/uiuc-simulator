@@ -1008,7 +1008,7 @@ export function build(ik0, ctx) {
   const PZ = 1.7, FZ = PZ + 0.85 + 18.3, AZ = FZ + 4.6;          // pin deck, foul line, end of approach
   const PIN_FINE = [[0, 0], [0.026, 0], [0.034, 0.03], [0.052, 0.08], [0.0605, 0.12], [0.056, 0.17], [0.038, 0.225], [0.0245, 0.265], [0.024, 0.285], [0.03, 0.32], [0.0325, 0.345], [0.027, 0.37], [0.014, 0.383], [0, 0.386]].map(([a, b]) => new THREE.Vector2(a, b));
   const BOWL_LANE = 12, POOL_T = [17.5, 23.6];
-  const laneX = [], PIN = [[0.035, 0], [0.06, 0.13], [0.028, 0.29], [0, 0.385]].map(([a, b]) => new THREE.Vector2(a, b));
+  const laneX = [], restPins = [];
   for (let p = 0; p < 7; p++) {
     const x0 = -18.2 + p * PW + DW;
     const lanes = [x0 + GW + LW / 2, x0 + 2 * GW + LW + RW + GW + LW / 2];
@@ -1022,7 +1022,7 @@ export function build(ik0, ctx) {
       for (let r = 0; r < 4; r++) for (let k = 0; k <= r; k++) {
         if (laneX.length - 1 === BOWL_LANE) continue;                 // (the lane you can bowl on: live pins, see THINGS TO DO)
         const px = lx + (k - r / 2) * 0.305, pz = PZ + 0.8 - r * 0.264;
-        ik.geo('plastic', new THREE.LatheGeometry(PIN, 5), px, YB + 0.03, pz, { color: '#f4f1ea' });
+        restPins.push(px, pz);   // (drawn with the live ones: bowling.js)
       }
     }
     // ball return between the pair: a channel down the lane and the white hood on the approach
@@ -1720,7 +1720,7 @@ export function build(ik0, ctx) {
     ik.box('plastic', lx - 1.16, YB + 1.9, FZ - 7.08, lx + 1.16, YB + 3.1, FZ - 7.01, { color: '#121214' });
     for (const s of [-1, 1]) ik.tube('metal', [lx + s * 0.9, YB + 3.1, FZ - 7.05], [lx + s * 0.9, YBC, FZ - 7.05], 0.02);
     ik.text('OPEN LANE 13 · PRESS E TO BOWL', lx + 0.5, YBC - 1.1, AZ - 0.2, { w: 1.9, h: 0.18, bg: '#ff5f05', fg: '#ffffff', glow: 1.5, size: 0.6 });
-    FUN.bowl = bowling(ik, { dyn, lx, FZ, YB, DX, F, setF, rest: [rx, YB + 1.02, FZ + 1.2], pinGeo: new THREE.LatheGeometry(PIN_FINE, 16), screen: liveScreen(lx, YB + 2.5, FZ - 7.0, 2.2, 1.1, 0, 512, 256, 1.25) });
+    FUN.bowl = bowling(ik, { dyn, lx, FZ, YB, DX, F, setF, rest: [rx, YB + 1.02, FZ + 1.2], pinGeo: new THREE.LatheGeometry(PIN_FINE, 16), farPin: new THREE.LatheGeometry(PIN_FINE, 8), restPins, screen: liveScreen(lx, YB + 2.5, FZ - 7.0, 2.2, 1.1, 0, 512, 256, 1.25) });
   }
 
   // ---- BILLIARDS, the table by the Rec Room desk: E to line up (the cue line sweeps), E to shoot. The line turns green

@@ -71,7 +71,7 @@ export function slapshot(ik, k) {
       if (G.t > (G.r === 'goal' || G.r === 'mark' ? 1.7 : 1.15)) { if (G.n >= SHOTS) card(); else next(); return; }
     }
     // over the shoulder with the net big enough to aim at; after the puck when it flies
-    const near = G.st === 'fly' || G.st === 'after'; if (near && G.big !== false) M.shot(0.75, 1.05, GS + 4.6, S.gx * 0.2 + (s.x || 0) * 0.35, 0.62, GS, tall ? 32 : 38, 9, dt); else M.shot(tall ? 0.7 : 0.95, 1.95, Z0 + 4.5, tall ? 0 : 0.05, 0.72, GS, tall ? 11 : 20, 7, dt);
+    const near = G.st === 'fly' || G.st === 'after'; if (near && G.big !== false) M.shot(0.75, 1.05, GS + 4.6, S.gx * 0.2 + (s.x || 0) * 0.35, 0.86, GS, tall ? 32 : 38, 9, dt); else M.shot(tall ? 0.7 : 0.95, 1.95, Z0 + 4.5, tall ? 0 : 0.05, 0.72, GS, tall ? 11 : 20, 7, dt);
   };
   // the goalie's arms and legs for the shot on its way (called after their usual stance)
   G.pose = (ch) => { if (!M.on || (G.st !== 'fly' && G.st !== 'after')) return; const go = clamp((G.st === 'after' ? 1 : (G.fl - goalie.k[1]) / 0.16), 0, 1); if (go <= 0) return; const side = Math.sign(s.x - goalie.x) || 1, hi = s.y > 0.6;   // (they face you: their left hand is on your right)

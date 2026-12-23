@@ -435,15 +435,22 @@ export function build(ik, ctx) {
   const stickG = (() => { const a = new THREE.BoxGeometry(0.03, 0.03, 1.45); a.rotateX(0.72); a.translate(0.22, 0.52, 0.72); const b = new THREE.BoxGeometry(0.26, 0.07, 0.025); b.translate(0.1, 0.045, 1.26); return mergeGeometries([a, b]); })();
   const stickM = [new THREE.MeshStandardMaterial({ color: '#1f4fa8', roughness: 0.6 }), new THREE.MeshStandardMaterial({ color: '#e0661a', roughness: 0.6 })];
   const padG = (() => { const l = new THREE.BoxGeometry(0.27, 0.86, 0.11); l.translate(-0.16, 0.43, 0.15); const r = new THREE.BoxGeometry(0.27, 0.86, 0.11); r.translate(0.16, 0.43, 0.15); return mergeGeometries([l, r], false); })();
-  const mittG = (() => { const bl = new THREE.BoxGeometry(0.2, 0.36, 0.07); bl.translate(-0.56, 0.98, 0.16); const gl = new THREE.SphereGeometry(0.13, 10, 8); gl.scale(1.1, 1.15, 0.55); gl.translate(0.56, 1.0, 0.16); const s1 = new THREE.BoxGeometry(0.28, 0.07, 0.115); s1.translate(-0.16, 0.6, 0.15); const s2 = new THREE.BoxGeometry(0.28, 0.07, 0.115); s2.translate(0.16, 0.6, 0.15); return mergeGeometries([bl, gl, s1, s2], false); })();
+  const strapG = (() => { const a = new THREE.BoxGeometry(0.28, 0.07, 0.115); a.translate(-0.16, 0.6, 0.15); const b = a.clone(); b.translate(0.32, 0, 0); return mergeGeometries([a, b], false); })();
   // what makes them a goalie from across the rink: a mask with a cage, a wide jersey and its sleeves
   const maskG = new THREE.SphereGeometry(0.155, 20, 14, 0, PI * 2, 0, PI * 0.72), cageG = (() => { const G = []; for (let i = -2; i <= 2; i++) { const a = new THREE.TorusGeometry(0.15, 0.005, 5, 14, PI * 0.8); a.rotateZ(-PI * 0.4 + PI / 2 - PI / 2); a.rotateY(-PI / 2 + i * 0.3); a.translate(0, 0, 0.02); G.push(a); } for (const y of [-0.05, 0.01, 0.07]) { const a = new THREE.TorusGeometry(Math.sqrt(0.0256 - y * y), 0.005, 5, 14, PI * 0.7); a.rotateX(PI / 2); a.rotateY(-PI * 0.15 + 0); a.translate(0, y, 0.02); G.push(a); } return mergeGeometries(G, false); })();
-  const jerseyG = (() => { const a = new THREE.CylinderGeometry(0.25, 0.27, 0.5, 18); a.scale(1, 1, 0.68); return a; })(), sleeveG = new THREE.CylinderGeometry(0.095, 0.085, 0.27, 12), bandG = (() => { const a = new THREE.CylinderGeometry(0.271, 0.274, 0.07, 18, 1, true); a.scale(1, 1, 0.69); return a; })();
-  const dress = (ch) => {
-    const navy = new THREE.MeshStandardMaterial({ color: '#13294b', roughness: 0.85 }), org = new THREE.MeshStandardMaterial({ color: '#ff5f05', roughness: 0.8 }), shell = new THREE.MeshStandardMaterial({ color: '#f1f3f5', roughness: 0.35, side: THREE.DoubleSide }), wire = new THREE.MeshStandardMaterial({ color: '#8d98a5', roughness: 0.4, metalness: 0.6 });
-    const put = (on, geo, m, x, y, z, rx = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.x = rx; me.castShadow = true; on.add(me); };
-    put(ch.head, maskG, shell, 0, 0.1, 0.0, -0.75); put(ch.head, cageG, wire, 0, 0.07, 0.02); put(ch.chest, jerseyG, navy, 0, 0.1, 0.01); put(ch.chest, bandG, org, 0, -0.04, 0.01); for (const a of ch.arms) put(a.sh, sleeveG, navy, 0, -0.1, 0);
+  // (the jersey turned on a lathe with sloping shoulders; gloves on the real hands; the stick runs from the hand down to the ice)
+  const lathe = (pts) => { const a = new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 22); a.scale(1, 1, 0.74); return a; };
+  const jerseyG = lathe([[0.205, -0.33], [0.222, -0.3], [0.216, -0.12], [0.226, 0.06], [0.224, 0.14], [0.19, 0.2], [0.12, 0.245], [0.075, 0.262]]), bandG = lathe([[0.223, -0.24], [0.2205, -0.16]]), sleeveG = new THREE.CapsuleGeometry(0.075, 0.2, 4, 12), cuffG = new THREE.CylinderGeometry(0.07, 0.062, 0.17, 12);
+  const blockG = (() => { const a = new THREE.BoxGeometry(0.2, 0.36, 0.06); a.translate(0, 0, 0.07); return a; })(), catchG = (() => { const a = new THREE.SphereGeometry(0.135, 14, 10); a.scale(1, 1.15, 0.5); a.translate(0, -0.05, 0.05); const b = new THREE.TorusGeometry(0.11, 0.022, 6, 18); b.scale(1, 1.15, 1); b.translate(0, -0.05, 0.1); return mergeGeometries([a, b], false); })();
+  const shaftG = new THREE.BoxGeometry(0.03, 1, 0.022).translate(0, -0.5, 0), bladeG = new THREE.BoxGeometry(0.34, 0.075, 0.028).translate(0.12, 0.04, 0), DOWN = new THREE.Vector3(0, -1, 0), hV = new THREE.Vector3(), tV = new THREE.Vector3();
+  const dress = (p, ch) => {
+    const M = (color, roughness, o) => new THREE.MeshStandardMaterial({ color, roughness, ...o }), blue = M('#1f4fa8', 0.85), org = M('#ff5f05', 0.8), shell = M('#f1f3f5', 0.35, { side: THREE.DoubleSide }), wire = M('#8d98a5', 0.4, { metalness: 0.6 }), dark = M('#1b2a44', 0.8);
+    const put = (on, geo, m, x, y, z, rx = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.x = rx; me.castShadow = true; on.add(me); return me; };
+    put(ch.head, maskG, shell, 0, 0.1, 0.0, -0.75); put(ch.head, cageG, wire, 0, 0.07, 0.02); put(ch.chest, jerseyG, blue, 0, 0.02, 0.01); put(ch.chest, bandG, org, 0, 0.02, 0.01);
+    for (const a of ch.arms) { put(a.sh, sleeveG, blue, 0, -0.12, 0); put(a.el, cuffG, blue, 0, -0.07, 0); put(a.el, a.s < 0 ? blockG : catchG, a.s < 0 ? shell : dark, 0, -a.fore - 0.03, 0); }
+    if (!p.gear) { p.gear = put(p.holder, padG, padM, 0, 0, 0); put(p.holder, strapG, mittM, 0, 0, 0); p.shaft = put(p.holder, shaftG, stickM[0], 0, 0, 0); p.blade = put(p.holder, bladeG, stickM[0], -0.2, 0, 0.5); }
   };
+  const holdStick = (p, ch) => { const a = ch.arms.find(a => a.s < 0); a.el.updateWorldMatrix(true, false); p.holder.worldToLocal(a.el.localToWorld(hV.set(0, -a.fore, 0.05))); p.shaft.position.copy(hV); tV.copy(p.blade.position).setY(0.05).sub(hV); p.shaft.scale.y = tV.length(); p.shaft.quaternion.setFromUnitVectors(DOWN, tV.normalize()); };
   const mittM = new THREE.MeshStandardMaterial({ color: '#1f4fa8', roughness: 0.7 });
   const padM = new THREE.MeshStandardMaterial({ color: '#f1f3f5', roughness: 0.7 });
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 12), new THREE.MeshStandardMaterial({ color: '#ff7a1a', roughness: 0.55 })); ball.visible = false; ball.castShadow = true; ik.root.add(ball);
@@ -644,10 +651,10 @@ export function build(ik, ctx) {
     for (const p of it.npcs) {
       const A = p.def.anim; if (!A) continue; const ch = p.ch;
       if (A === 'goalie') {
-        if (!p.gear) { dress(ch); p.gear = new THREE.Mesh(padG, padM); p.holder.add(p.gear); p.holder.add(new THREE.Mesh(mittG, mittM)); const st = new THREE.Mesh(stickG, stickM[0]); st.position.set(-0.75, 0, -0.1); st.rotation.y = 0.5; p.holder.add(st); }
+        if (p.dressed !== ch.head) { p.dressed = ch.head; dress(p, ch); }   // (again when their real body has loaded: it comes with new arms)
         p.holder.position.x = S.gx; p.holder.position.z = GS + 0.85; p.holder.rotation.y = 0;
         ch.pose(0, 0, t + p.ph); for (const a of ch.arms) { a.sh.rotation.x = -0.35; a.sh.rotation.z = a.s * 0.75; a.el.rotation.x = -0.5; } ch.chest.rotation.x = 0.22;
-        SLAP.pose(ch);
+        SLAP.pose(ch); holdStick(p, ch);
       } else if (A === 'fan') {
         if (S.cheer > 0) for (const a of ch.arms) { a.sh.rotation.x = -2.8 + Math.sin(t * 11 + p.ph + a.s) * 0.3; a.sh.rotation.z = a.s * 0.3; a.el.rotation.x = -0.3; }
       } else if (A === 'zam') {

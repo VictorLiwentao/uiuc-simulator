@@ -201,7 +201,7 @@ export class UI {
     }
     if (this.polaLeft > 0 && (this.polaLeft = L.tick(this.pola, this.polaLeft, dt)) <= 0) this.pola.classList.remove('on');
     if (play && !this.g.hud.root.classList.contains('hidden')) {
-      if (this.splashQ.length && !this.fun.splashing() && !this.g.hud.holdNews()) this.showSplash(...this.splashQ.shift());
+      if (this.splashQ.length && !(this.fun.goalT > 0) && !this.fun.splashing() && !this.g.hud.holdNews()) this.showSplash(...this.splashQ.shift());
       else if (this.pending && this.pending.length && !(this.popT > 0)) { const [n, why] = this.pending.shift(); this.pop(n, why); this.popT = 0.5; }
     }
     if (this.popT > 0) this.popT -= dt;
@@ -210,7 +210,7 @@ export class UI {
   // or a hole that is starting doesn't wait; one it cuts short comes back afterwards)
   showSplash(kicker, title, text, icon = '', now = false) {
     const me = [kicker, title, text, icon];
-    if (this.g.hud.root.classList.contains('hidden') || (this.fun.splashing() && !now)) { this.splashQ.push(me); return; }
+    if (this.g.hud.root.classList.contains('hidden') || (!now && (this.fun.splashing() || this.g.hud.holdNews()))) { this.splashQ.push(me); return; }
     if (this.cur && !this.cur.now && this.splashUntil - performance.now() > 1500 && this.fun.splashing()) this.splashQ.unshift(this.cur.a);
     this.cur = { a: me, now };
     const s = this.splash;
@@ -219,6 +219,11 @@ export class UI {
     s.querySelector('.k').textContent = kicker; s.querySelector('.t').innerHTML = title; s.querySelector('.s').textContent = text || '';
     s.classList.remove('on'); void s.offsetWidth; s.classList.add('on');
     this.splashUntil = performance.now() + 4000;
+  }
+  // a game begins: a splash about something else comes back when it is over
+  clear() {
+    const F = this.fun, S = this.g.progress; if (F.goalT > 1 && F.lastGoal) { F.heldGoals.unshift(F.lastGoal); F.goalT = 0; } if (S && S.again) S.again();
+    if (this.cur && !this.cur.now && this.fun.splashing()) { this.splashQ.unshift(this.cur.a); this.splash.classList.remove('on'); this.splashUntil = 0; }
   }
   countdown(txt, go = false) {
     const c = this.count; c.textContent = txt; c.classList.toggle('go', go);

@@ -325,7 +325,7 @@ export class Progress {
     // a moment waiting: once the screen is free (never during a race, a song or a results card)
     if (this.q) {
       const q = this.q; q.w += dt;
-      if (this.playT > 2 && q.w > 0.9 && this.free(q.w)) { this.q = null; this.moment(q.from, q.to); }
+      if (this.playT > 2 && q.w > 0.9 && this.free(q.w)) { this.q = null; this.last = { ...q, at: performance.now() }; this.moment(q.from, q.to); }
       return;
     }
     if (!this.s.told && this.playT > 6 && this.free(0)) this.tell();
@@ -370,6 +370,9 @@ export class Progress {
       : `Your acorns so far are ${ch} credit hours: you're in ${S.name}. ${k} reward${k > 1 ? 's are' : ' is'} yours in the Shop. ${how} for your transcript.`;
     this.g.hud.toast('Credit hours', text, 9000, { ambient: true });
   }
+
+  // a game began while it was up: it comes again afterwards (fun/ui.js clear())
+  again() { const l = this.last; if (l && !this.q && performance.now() - l.at < 3500) this.q = { from: l.from, to: l.to, w: 0 }; }
 
   // ------------------------------------------------------------------ the semester-up moment
   moment(from, to) {

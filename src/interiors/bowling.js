@@ -17,6 +17,8 @@ export function bowling(ik, k) {
   const X = (u) => lx + u, Z = (s) => FZ - s, q0 = new THREE.Quaternion(), ax = new THREE.Vector3(), mat = new THREE.Matrix4(), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   const inst = (geo, m, n) => { const me = k.dyn(new THREE.InstancedMesh(geo, m, n), 0, 0, 0); me.frustumCulled = false; me.castShadow = true; return me; };
   const pinI = inst(k.pinGeo, pinM, 10), bandI = inst(band, stripe, 10); bandI.castShadow = false;
+  // the pins of the other lanes: the same ones, standing (two draws for all of them)
+  if (k.restPins && k.restPins.length) { const n = k.restPins.length / 2; for (const [geo, m] of [[k.farPin, pinM], [band, stripe]]) { const me = k.dyn(new THREE.InstancedMesh(geo, m, n), 0, 0, 0); for (let i = 0; i < n; i++) me.setMatrixAt(i, mat.makeTranslation(k.restPins[i * 2], YB + 0.03, k.restPins[i * 2 + 1])); me.computeBoundingSphere(); } }
   const ballM = std(COLORS[0], 0.16), ball = k.dyn(new THREE.Mesh(new THREE.SphereGeometry(0.108, 24, 16), ballM), ...k.rest); ball.castShadow = true;
   // (finger holes, so you see it turn)
   const hole = new THREE.CircleGeometry(0.013, 10), dark = new THREE.MeshBasicMaterial({ color: '#0b0b0d' }); for (const [a, b] of [[-0.18, 0.1], [0.18, 0.1], [0, -0.26]]) { const h = new THREE.Mesh(hole, dark), d = new THREE.Vector3(Math.sin(a), Math.sin(b), 1).normalize(); h.position.copy(d).multiplyScalar(0.1085); h.lookAt(d.multiplyScalar(2)); ball.add(h); }
@@ -39,7 +41,7 @@ export function bowling(ik, k) {
     c.textAlign = 'left'; c.fillStyle = '#fff'; c.font = '800 46px system-ui, sans-serif'; c.fillText(String(S.total), 14, 212); c.textAlign = 'right'; c.fillStyle = '#9fb6e8'; c.font = '700 26px system-ui, sans-serif'; c.fillText(`BEST ${F('union:bowl' + n) || 0}`, W - 14, 212); k.screen.tex.needsUpdate = true;
   };
   // over the bowling arm: you on the left, the lane and the pins clear of you
-  const view = () => [X(G.u * 0.7) + 0.72, YB + 1.95, FZ + 2.9, X(G.u * 0.35 + G.a * 6) + 0.02, YB + 0.12, Z(9), 36];
+  const view = () => { const tall = innerHeight > innerWidth; return [X(G.u * 0.7) + (tall ? 0.5 : 0.72), YB + (tall ? 2.25 : 1.95), FZ + (tall ? 4.1 : 2.9), X(G.u * 0.35 + G.a * 6) + 0.02, YB + 0.12, Z(9), tall ? 32 : 36]; };   // (a phone held upright: further back, or you and the ball are off its side)
   const sfx = () => g.fun.sfx;
   const ready = () => { G.st = 'aim'; G.t = 0; G.q = G.c = 0; G.a = clamp(G.a, -0.05, 0.05); ballM.color.set(COLORS[G.rnd % COLORS.length]); G.tip = G.rolls.length ? '' : say('Look to aim, A / D to step across, hold F for power', 'Drag to aim, the stick steps across, hold Bowl for power'); };
   const start = (N = G.N) => { G.N = N; G.rolls = []; G.said = false; rack(P, true); G.lift = 0; pose(); G.rnd++; G.u = 0.12; G.a = 0; if (!M.on) M.open(g, it, { off: DX, leave: stop, again: () => start(), act: 'Bowl' }); ready(); board(); bus.emit('bowl', { phase: 'start' }); };
