@@ -67,7 +67,7 @@ export class Air {
     this.com = new THREE.Vector3(); this.vel = new THREE.Vector3();
     this.q = new THREE.Quaternion(); this.qT = new THREE.Quaternion(); this.extra = new THREE.Quaternion();
     this.flip = null; this.tumble = { axis: new THREE.Vector3(1, 0, 0), a: 0, w: 0 };
-    this.anchor = new THREE.Vector3(); this.pivot = new THREE.Vector3(); this.lie = 0; this.anchorKind = ''; this.L = 0; this.arm = 0; this.side = 1;
+    this.anchor = new THREE.Vector3(); this.pivot = new THREE.Vector3(); this.lie = this.pinT = 0; this.pinP = new THREE.Vector3(); this.anchorKind = ''; this.L = 0; this.arm = 0; this.side = 1;
     this.wallN = new THREE.Vector3(); this.wallTop = 0; this.runUp = 0; this.ph = 0; this.stepPh = 0;
     this.zipA = new THREE.Vector3(); this.zipB = new THREE.Vector3(); this.zipRoof = false; this.zipCd = 0; this.missCd = 0; this.jumpBuf = 0;
     this.diving = false; this.drop = 0; this.dropT = 0; this.facing = 0; this.speedG = 0;
@@ -340,10 +340,10 @@ export class Air {
         if (opt.slide && vn < 0) { v.x -= r[2] * vn; v.z -= r[3] * vn; }
       }
       if (feet < 3.2) { const w = this.bump(feet); if (w && !wall) { wall = w; into = Math.max(into, w[6]); } }
-      const [fl, b] = this.floorAt(this.com.x, this.com.z, feet);
-      if (feet <= fl && v.y <= 0.01) { this.com.y = fl + COM; land = [fl, b]; break; }
+      const at = this.com.y - COM, [fl, b] = this.floorAt(this.com.x, this.com.z, at);   // (a bump may have lifted you)
+      if (at <= fl && v.y <= 0.01) { this.com.y = fl + COM; land = [fl, b]; break; }
       if (wall && !opt.slide) break;
-      if (feet < fl) { const y = this.com.y; this.com.y = fl + COM; if (fl - feet > 0.15) this.hop(this.com.x, y, this.com.z); }   // rising into a sloped roof: ride up over it
+      if (at < fl) { const y = this.com.y; this.com.y = fl + COM; if (fl - at > 0.15) this.hop(this.com.x, y, this.com.z); }   // rising into a sloped roof: ride up over it
       if (this.com.y > 420) { this.com.y = 420; if (v.y > 0) v.y = 0; }
     }
     return { land, wall, into };
@@ -359,7 +359,7 @@ export class Air {
       if (p.water || p.h <= feet || x < p.minx - 0.36 || x > p.maxx + 0.36 || z < p.minz - 0.36 || z > p.maxz + 0.36) return;
       top = Math.max(top, p.rec && p.rec.hf ? p.rec.top : p.h); size = Math.max(size, p.maxx - p.minx, p.maxz - p.minz);
     });
-    if (suit && top - feet < 2.4 && this.sky.floor(x, z, top + 3)[0] <= top + 0.1) { this.com.y = top + COM + 0.05; this.hop(x, feet + COM, z); v.y = Math.max(v.y, 2.5); return null; }
+    if (suit && top - feet < (Math.hypot(v.x, v.z) > 9 ? 2.4 : 1.2) && this.sky.floor(x, z, top + 3)[0] <= top + 0.1) { this.com.y = top + COM + 0.05; this.hop(x, feet + COM, z); v.y = Math.max(v.y, 2.5); return null; }
     const dx = c[0] - x, dz = c[1] - z, l = Math.hypot(dx, dz); this.com.x = c[0]; this.com.z = c[1]; if (l > 0.5) this.hop(x, this.com.y, z);
     if (l < 1e-4) return null;
     const nx = dx / l, nz = dz / l, vn = v.x * nx + v.z * nz; if (vn >= 0) return null;
@@ -394,6 +394,7 @@ export class Air {
     const r = this.move(dt);
     if (r.land) return this.touchDown(r.land);
     if (r.wall) return this.hitWall(r.wall);
+    if (suit) this.unpin(dt, ctl);
     // pose + facing
     const hd = this.heading(_h);
     if (this.flip) this.poser.tuck();
@@ -427,6 +428,7 @@ export class Air {
     if (wall && (into > (this.mt > 0.2 ? 3 : 8) || (this.mt > 0.3 && v.length() < 3 && -(ctl.wish.x * wall[2] + ctl.wish.z * wall[3]) > 0.3))) {
       line.release(); return this.enterWall([wall[2], wall[3]], wall[5], Math.max(Math.hypot(into, v.x, v.z), v.y));
     }
+    this.unpin(dt, ctl);
     _r.subVectors(this.com, A); const dist = _r.length();
     if (dist < 1.5) return this.release(ctl);
     if (engaged && !this.clearLine(this.com.distanceTo(this.anchor))) return this.release(ctl);
@@ -509,6 +511,21 @@ export class Air {
     if (y - hit.p.y > 5 || y < this.com.y + 2.5 || hit.t < 3) return false;
     A.set(hit.p.x + hit.n.x * 0.12, y, hit.p.z + hit.n.z * 0.12); this.anchorKind = 'edge'; this.pivot.copy(A); this.L = this.com.distanceTo(A); this.lines[0].bend(A);
     return true;
+  }
+  // Wedged between things on the ground (café tables, a tree and its bench) and going nowhere: a hop out through the
+  // nearest gap to the way you are steering.
+  unpin(dt, ctl) {
+    const v = this.vel, C = this.g.collision, x = this.com.x, z = this.com.z, feet = this.com.y - COM, w = ctl.wish, O = this.pinP;
+    if (feet > 3 || (x - O.x) ** 2 + (z - O.z) ** 2 > 0.36 || Math.hypot(w.x, w.z) < 0.3) { O.set(x, 0, z); this.pinT = 0; return; }
+    if (C.resolve(x, z, 0.4, Math.max(0, feet))[2]) this.pinT += dt;
+    if (this.pinT < 0.3) return; this.pinT = 0;
+    const a0 = Math.atan2(w.x, w.z);
+    for (let i = 0; i < 16; i++) {
+      const a = a0 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 8, sx = Math.sin(a), sz = Math.cos(a); let free = true;
+      for (const d of [0.5, 1, 1.5, 2.1]) if (C.resolve(x + sx * d, z + sz * d, 0.3, feet + 0.6)[2]) { free = false; break; }
+      if (free) { v.x = sx * 8; v.z = sz * 8; v.y = Math.max(v.y, 5); return; }
+    }
+    v.y = Math.max(v.y, 15);   // (shut in all round: over it)
   }
   // which way you face on the line: along the swing, and still that way as it takes you back
   swingHeading(dt, out) {
