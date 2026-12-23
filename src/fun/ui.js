@@ -124,6 +124,11 @@ const CSS = `
   #fun-polaroid { width: 140px; }
   #fun-qhud { margin-top: 8px; }
 }
+@media (max-height: 520px) {   /* (a phone on its side: the medal beside the words, and never taller than the screen) */
+  .fun-card { padding: 14px 22px 12px; max-height: calc(100vh - 12px); overflow-y: auto; box-sizing: border-box; width: min(460px, 92vw); }
+  .fun-card h2 { font-size: 23px; margin: 2px 0; } .fun-card .big { font-size: 30px; } .fun-card .rows { margin: 6px 0 2px; font-size: 13.5px; } .fun-card .rows div { padding: 3px 2px; }
+  .fun-card .medal { position: absolute; left: 20px; top: 30px; width: 58px; height: 58px; margin: 0; font-size: 22px; } .fun-card .rew { margin-top: 6px; font-size: 15px; } .fun-card .btns { margin-top: 8px; }
+}
 @media (pointer: coarse) and (max-height: 500px) { #fun-dlg { bottom: calc(4px + var(--sab)); } #fun-splash .band { padding: 6px 30px 10px; } #fun-splash .k { letter-spacing: .3em; } #fun-splash .t { font-size: 25px; margin-top: 2px; } #fun-splash .s { font-size: calc(13px * var(--s)); margin-top: 3px; line-height: 1.35; } }
 `;
 
