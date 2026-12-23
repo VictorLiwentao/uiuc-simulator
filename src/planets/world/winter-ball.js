@@ -30,7 +30,7 @@ export class Balls {
       else { b.h = f; b.vy = 0; }
       const kind = b.kind = b.air ? '' : b.wet ? 'water' : on ? on.surf || 'stone' : L.kind(b.p), speed = b.v.length();
       if (!b.air && !b.wet) { if (!on) L.slope(b.p, g); else if (on.k === 'ramp') g.copy(on.e2).multiplyScalar((on.h0 - on.h1) / (2 * on.l)); else g.set(0, 0, 0); const k = g.length(); if (k > 0.12 || (speed > 0.8 && k > 0.03)) b.v.addScaledVector(g, 9.5 * s / Math.sqrt(1 + k * k)); if (on && on.belt) b.v.addScaledVector(on.e2, on.belt * 2.5 * s); }
-      if (!b.air && !b.rider) { const drag = b.wet ? 1.1 : kind === 'ice' ? 0.12 : 0.5; b.v.multiplyScalar(Math.exp(-drag * s)); const q = b.v.length(), stop = (kind === 'ice' ? 0.2 : 0.7) * s; if (q > 0 && b.pushT !== this.w.t) b.v.multiplyScalar(Math.max(0, 1 - stop / q)); }
+      if (!b.air && !b.rider) { const steep = !on && kind !== 'ice' ? g.length() : 1, drag = b.wet ? 1.1 : kind === 'ice' ? 0.12 : steep < 0.1 ? 1.5 : 0.45; b.v.multiplyScalar(Math.exp(-drag * s)); const q = b.v.length(), stop = (kind === 'ice' ? 0.2 : steep < 0.1 ? 1.6 : 0.5) * s; if (q > 0 && b.pushT !== this.w.t) b.v.multiplyScalar(Math.max(0, 1 - stop / q)); }
       b.v.clampLength(0, 17); const go = b.v.length() * s;
       if (go > 1e-6) {
         own.copy(b.p); b.p.addScaledVector(b.v, s).setLength(L.R + b.h); const gr = L.ground(b.p.x, b.p.y, b.p.z);

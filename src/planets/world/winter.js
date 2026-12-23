@@ -37,8 +37,8 @@ export function height(d) {
   { const [a, u] = gully.near(d), w = 4.4, y = GH(u) - 0.3 * (1 - Math.min(1, (a / w) ** 2)); if (a < 15) { const bank = y + 4.6 * smooth(w, w + 3.2, a); h = a < w + 3.2 ? bank : bank + (h - bank) * smooth(w + 3.2, 15, a); } }
   calm(dir(-16, 326), 5.5, 6, 0.1);
   // water and ice
-  { const [a, u] = creek.near(d); if (a < 15) { h = (h) * smooth(4.6, 13, a) + 0; const deep = 0.55 + 2.4 * smooth(FROZEN, FROZEN + 0.012, u); h -= deep * smooth(4.9, 3.7, a); } }
   { const a = away(d, AT.lake); if (a < 27) { h = 0.2 + (h - 0.2) * smooth(18, 27, a); h -= 3.4 * smooth(17.6, 14.5, a); } }
+  { const [a, u] = creek.near(d); if (a < 15) { h = (h) * smooth(4.6, 13, a) + 0; const deep = 0.55 + 2.4 * smooth(FROZEN, FROZEN + 0.012, u); h -= deep * smooth(4.9, 3.7, a); } }
   // the blue canyon, and the round cave at its end
   { const [a, u] = canyon.near(d); if (a < 15) { const w = 4 + 0.7 * Math.sin(u * 15), deep = 8.5 * smooth(0, 0.2, u); h = 1.6 + (h - 1.6) * smooth(8, 15, a); h -= deep * smooth(w + 2.3, w, a); } }
   { const a = away(d, AT.cave); if (a < 22) { const [q, u] = canyon.near(d), mouth = q < 4.6 && u < 0.97; h = 1.6 + (h - 1.6) * smooth(14, 22, a); if (!mouth || a < 11.5) h = Math.min(h, 1.6 - 8.5 * smooth(13.2, 11.6, a)); } }
@@ -55,7 +55,7 @@ export function paint(d) {
   { const [a, u2] = canyon.near(d); if (a < 5.5 && u2 > 0.05) { sh = 0.12; for (const k of [0.47, 0.66]) st = Math.min(st, Math.max(a - 6, Math.abs(u2 - k) * canyon.len - 1.1)); } } { const a = away(d, AT.cave); if (a < 13) { ice = Math.min(ice, 3.2 - a > 0 ? a - 3.2 : 9); sh = 0.25; } }
   return [cl(ice, -9, 9), cl(st, -9, 9), sh];
 }
-export const water = (d) => { const [c, u] = creek.near(d); if (u > FROZEN && c < 5.4 && away(d, AT.lake) > 14) return -1.0; if (away(d, AT.lake) < 17.8) return -0.8; const p = away(d, AT.palace); return p > 11.8 && p < 20 ? 1.4 : -1e9; };
+export const water = (d) => { const [c, u] = creek.near(d); if (u > FROZEN && c < 5.4 && away(d, AT.lake) > 14) return -0.9; if (away(d, AT.lake) < 17.8) return -0.9; const p = away(d, AT.palace); return p > 11.8 && p < 20 ? 1.4 : -1e9; };
 
 export const rules = {
   id: 'winter', name: 'Winter World', R, bpm: 96, drop: 9, height, paint, water, ground: { base: { kind: 'snow' }, path: { kind: 'ice' }, second: { kind: 'stone' } },
@@ -90,7 +90,7 @@ export const rules = {
 
     // ================================================================ the warm springs
     const H = X.springs = w.siteOn(AT.springs, V(0, 1, 0)); press('springs', H.at(-15, 6)); H.cyl(0, 0, 2.1, 17, { look: 'sinter' }); X.vents = new Vents(w, [0, 120, 240].map(a => H.at(S(a) * 5.4, Co(a) * 5.4)), { goal: 'steam' });
-    w.goal({ id: 'steam', name: 'Under Pressure', hint: 'Three steam holes, one tall rock. Put a cork in two of them.', p: H.p(0, 18.5, 0) }); for (let i = 0; i < 6; i++) { const a = i * 60 + 30; H.cyl(S(a) * 9.6, Co(a) * 9.6, 1.5, 0.35 + (i % 3) * 0.35, { look: 'terrace' }); }
+    w.goal({ id: 'steam', name: 'Under Pressure', hint: 'Three steam holes, one tall rock. Put a cork in two of them.', p: H.p(0, 18.5, 0) }); for (let i = 0; i < 6; i++) { const a = i * 60 + 30; H.at(S(a) * 9.6, Co(a) * 9.6).cyl(0, 0, 1.5, 0.35 + (i % 3) * 0.35, { look: 'terrace' }); }
     // the big scale
     const W = X.scale = w.siteOn(AT.scale, V(0.2, 0, 1)); X.balance = new Balance(w, W, { need: 1.1 }); press('scale', W.at(-19, 7)); for (const [x, z] of [[-9.8, -5.2], [-9.8, 5.2], [-4, 6.2]]) { const f = W.at(x, z); f.cyl(0, 0, 0.45, 1.2, { look: 'brazier' }); B.fire(f.p(0, 0.6, 0), 3.0); }
     w.goal({ id: 'scale', name: 'The Tipping Point', hint: 'A scale the size of a barn. The stone round it is warm, so bring more snow than you need.', p: X.balance.goalP });
@@ -109,7 +109,7 @@ export const rules = {
 
     // ================================================================ the blue canyon: three doors of ice, then the cave
     press('canyon', along(canyon, 0.2)); X.doors = [[0.4, 0.8], [0.585, 1.05], [0.77, 1.3]].map(([u, r], i) => wall(w, along(canyon, u), { w: 11.5, h: 8.2, l: 0.7 + i * 0.35, need: r, i })); { const s = along(canyon, 0.86, -3.1); X.vault = s; w.goal({ id: 'knock', name: 'Knock, Then Knock Harder', hint: 'Three doors of ice in the blue canyon. The snowball has to grow up on the way.', p: along(canyon, 0.86).p(0, 1.3, 0) }); }
-    const Cv = X.cave = w.siteOn(AT.cave, V(0, 1, 0)); X.crystals = new Crystals(w, Cv, { goal: 'crystals' }); w.goal({ id: 'crystals', kind: 'custom', name: 'One Good Tone After Another', hint: 'In the cave at the end of the canyon one crystal shines. Touch it, and see who answers.', p: Cv.p(0, 1.6, 0) });
+    const Cv = X.cave = w.siteOn(AT.cave, V(0, 1, 0)); X.crystals = new Crystals(w, Cv, { goal: 'crystals' }); w.goal({ id: 'crystals', kind: 'custom', name: 'One Good Tone After Another', hint: 'In the cave at the end of the canyon one crystal shines. Touch it, and see who answers.', p: Cv.p(0, 7.5, 0) });
 
     // ================================================================ the lantern wood
     const N = X.wood = w.siteOn(AT.wood, V(0, 1, 0)); X.geese = new FatGeese(w); press('wood', N.at(0, -2)); for (let i = 0; i < 5; i++) { const a = i * 72 + 20, r = 9 + (i % 2) * 3; w.goose(N.d(S(a) * r, Co(a) * r).multiplyScalar(R + 0.9), { flock: 'snow', r: 8, look: 'fat', scale: 1.15, fast: 5.6 }); } w.goal({ id: 'geese', kind: 'flock', flock: 'snow', name: 'Five of These Are Not Snowballs', hint: 'In the lantern wood lie round white things. Five of them bite.', p: N.p(0, 1.6, 2) });

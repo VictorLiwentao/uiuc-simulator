@@ -104,7 +104,7 @@ export class Vents {
 export class Balance {
   constructor(w, site, o) {
     Object.assign(this, o); this.w = w; const s = this.site = site, me = this, Y = 3.6, A = 3.5, Bq = 10.5; this.g = -0.23; this.to = -0.23; this.beam = site.ramp(3.5, 0, 1.7, 14, 0, 0, { turn: 90, lo: 0, nosafe: true, range: 0.1, move(q) { const g = me.g; q.h0 = q.y0 + Y - A * g; q.h1 = q.y0 + Y + Bq * g; q.lo = Math.min(q.h0, q.h1) - 0.5; q.lo = q.y0 + Y - 9; q.thinlo = true; } }); this.beam.see = true; this.beam.soft = true;
-    this.pan = site.cyl(-3.5, 0, 1.55, 2.4, { lo: 2.2, nosafe: true, look: 'pan', range: 0.1, move(q) { q.h = q.y0 + Y - A * me.g - 2; q.lo = q.h - 0.2; } }); s.box(-6.55, 0, 2.6, 4.4, 2.4, { look: 'dock' }); s.ramp(-11.2, 0, 4.4, 6.8, 0, 2.4, { turn: 90, look: 'dockramp' }); s.cyl(0, 1.7, 0.45, 5.4, { look: 'post' }); s.cyl(0, -1.7, 0.45, 5.4, { look: 'post' }); s.cyl(13, 0, 1.7, 9.2, { look: 'sinter' }); this.goalP = s.p(13, 10.7, 0); w.leaves(s.p(1, 5, 0), s.p(9.6, 8.6, 0), 6); this.Y = Y; w.thing(this);
+    this.pan = site.cyl(-3.5, 0, 1.55, 2.4, { lo: 2.2, nosafe: true, look: 'pan', range: 0.1, move(q) { q.h = q.y0 + Y - A * me.g - 2; q.lo = q.h - 0.2; } }); s.box(-6.55, 0, 2.6, 4.4, 2.4, { look: 'dock' }); s.at(-11.2, 0, 90).ramp(0, 0, 4.4, 7, 0, 2.95, { look: 'dockramp' }); s.cyl(0, 1.7, 0.45, 5.4, { look: 'post' }); s.cyl(0, -1.7, 0.45, 5.4, { look: 'post' }); const far = s.at(13, 0); far.cyl(0, 0, 1.7, 9.8, { look: 'sinter' }); this.goalP = far.p(0, 11.3, 0); w.leaves(s.p(1, 5, 0), s.p(9.6, 8.6, 0), 6); this.Y = Y; w.thing(this);
   }
   reset() { this.g = this.to = -0.23; this.ball = null; this.t = 0; this.light = 0; }
   step(dt, w) {
@@ -118,7 +118,7 @@ export class Balance {
 // ---------------------------------------------------------------- one crystal lights the next
 export class Crystals {
   constructor(w, site, o) {
-    Object.assign(this, o); this.w = w; this.site = site; const at = (a, r, y, h) => { const x = S(a) * r, z = Co(a) * r; if (h) site.cyl(x, z, h, y, { look: 'column' }); return { p: site.p(x * (h ? 1.0 : 1), y + 0.05, z), n: site.n, k: 0 }; }; this.c = [at(0, 5.5, 0), at(-72, 8.4, 2.2, 1.7), at(-112, 9, 3.8, 1.5), at(-152, 8.8, 5.3, 1.4), at(160, 9, 3.6, 1.5), at(112, 8.6, 4.8, 1.4), at(0, 0, 5.8, 1.7)]; this.time = [9e9, 6.5, 5.5, 5.5, 6, 6, 6.5]; w.thing(this); site.cyl(0, 9.8, 1.5, 0.35, { launch: { to: site.p(3, 11, 17), high: 6 } });
+    Object.assign(this, o); this.w = w; this.site = site; const at = (a, r, y, h) => { const q = site.at(S(a) * r, Co(a) * r); if (h) q.cyl(0, 0, h, y, { look: 'column' }); return { p: q.p(0, y + 0.05, 0), n: q.n, k: 0 }; }; this.c = [at(0, 5.5, 0), at(-72, 8.4, 2.2, 1.7), at(-112, 9, 3.8, 1.5), at(-152, 8.8, 5.3, 1.4), at(160, 9, 3.6, 1.5), at(112, 8.6, 4.8, 1.4), at(0, 0, 5.8, 1.7)]; this.time = [9e9, 6.5, 5.5, 5.5, 6, 6, 6.5]; w.thing(this); site.cyl(0, 9.8, 1.5, 0.35, { launch: { to: site.p(3, 11, 17), high: 6 } });
     for (let i = 0; i < 14; i++) { const a = (i + 0.5) / 14 * 360; site.put('box', S(a) * 9.6, Co(a) * 9.6, { w: 2.35, l: 4.6, h: 9.7, lo: 9.0, turn: a, look: 'iceroof', i }); } site.cyl(0, 5.5, 0.01, 0.01, { thin: true, off: true });
   }
   reset() { this.k = 0; this.t = 0; for (const c of this.c) c.k = 0; }
