@@ -101,9 +101,9 @@ export function auraMaterial() {
       }`,
     fragmentShader: `varying vec3 vN, vV; varying float vY; uniform float uBT, uBK; uniform vec3 uBCol;
       void main() {
-        float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+        float c = abs(dot(normalize(vN), normalize(vV))), u = sqrt(1.0 - c * c);   // u: how far out towards its edge, 0..1
         float ring = smoothstep(0.965, 1.0, sin(vY * 5.0 - uBT * 5.0));   // (in step with the suit's own: suitbody.js)
-        float soft = pow(f, 2.2) * (1.0 - smoothstep(0.70, 1.0, f));       // (brightest just inside its edge, and nothing at the edge: a glow, not a shell)
+        float soft = smoothstep(0.30, 0.85, u) * c * 1.15;                // (brightest along the body's outline, gone at its own edge: a glow, not a shell)
         float k = soft * (1.5 + 0.8 * ring) * uBK * (0.88 + 0.12 * sin(uBT * 11.0));
         if (k < 0.004) discard;
         gl_FragColor = vec4(mix(uBCol, vec3(1.0, 0.86, 0.55), soft * 0.5) * k, 1.0);

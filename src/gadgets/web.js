@@ -14,12 +14,22 @@ import * as THREE from 'three';
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
 
+// the line is a twisted cord: strands across it, round in the light, soft at its edges
+let _cord = null;
+function cordTexture() {
+  if (_cord) return _cord;
+  const c = document.createElement('canvas'); c.width = 16; c.height = 32; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 16, 0); g.addColorStop(0, '#93a9c6'); g.addColorStop(0.35, '#ffffff'); g.addColorStop(0.65, '#f4f8ff'); g.addColorStop(1, '#8198b8'); x.fillStyle = g; x.fillRect(0, 0, 16, 32);
+  x.strokeStyle = 'rgba(80,102,140,0.55)'; x.lineWidth = 2.4; for (let y = -32; y < 64; y += 16) { x.beginPath(); x.moveTo(-2, y + 18); x.lineTo(18, y); x.stroke(); }
+  _cord = new THREE.CanvasTexture(c); _cord.wrapT = THREE.RepeatWrapping; _cord.colorSpace = THREE.SRGBColorSpace; _cord.anisotropy = 4; return _cord;
+}
 export class WebLine {
   constructor(scene, n = 22) {
     this.n = n; this.P = new Float32Array(n * 2 * 3);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.P, 3).setUsage(THREE.DynamicDrawUsage));
+    this.U = new Float32Array(n * 4); for (let i = 0; i < n; i++) this.U[i * 4 + 2] = 1; g.setAttribute('uv', new THREE.BufferAttribute(this.U, 2).setUsage(THREE.DynamicDrawUsage));
     const idx = []; for (let i = 0; i < n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(idx);
-    this.mat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#f2f7ff'), transparent: true, opacity: 1, side: THREE.DoubleSide, depthWrite: false, fog: false, forceSinglePass: true });
+    this.mat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffffff'), map: cordTexture(), transparent: true, opacity: 1, side: THREE.DoubleSide, depthWrite: false, fog: false, forceSinglePass: true });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 4; this.mesh.name = 'web-line';
     scene.add(this.mesh);
     this.S = new THREE.Vector3(); this.E = new THREE.Vector3(); this.state = 'off'; this.t = 0; this.p = 0; this.wave = 0; this.fade = 1; this.dur = 0.1;
@@ -60,12 +70,12 @@ export class WebLine {
       // ribbon: perpendicular to the line and the view, width growing with distance so it never vanishes
       this.view.subVectors(cam0, pt); const dist = this.view.length();
       this.side.crossVectors(this.dir, this.view); const sl = this.side.length() || 1;
-      const width = Math.max(0.022, dist * 0.0021) * (0.85 + 0.3 * (1 - u));
-      this.side.multiplyScalar(width / sl);
+      const width = Math.max(0.015, dist * 0.0019) * (0.85 + 0.3 * (1 - u));
+      this.side.multiplyScalar(width / sl); this.U[i * 4 + 1] = this.U[i * 4 + 3] = u * L / Math.max(0.16, dist * 0.02);
       P[i * 6] = pt.x + this.side.x; P[i * 6 + 1] = pt.y + this.side.y; P[i * 6 + 2] = pt.z + this.side.z;
       P[i * 6 + 3] = pt.x - this.side.x; P[i * 6 + 4] = pt.y - this.side.y; P[i * 6 + 5] = pt.z - this.side.z;
     }
-    this.mesh.geometry.attributes.position.needsUpdate = true;
+    this.mesh.geometry.attributes.position.needsUpdate = this.mesh.geometry.attributes.uv.needsUpdate = true;
     this.mat.opacity = 0.95 * this.fade;
   }
 }

@@ -108,7 +108,8 @@ SuitPaint suitPaint(vec3 b, vec3 n) {
     org = sIn(st); pipe = sLine(st - 0.0045, 0.0014);
     if (arm) {
       // ---- arms: a ribbed elbow and inner side, gloves
-      float inner = p.y - yc + 0.010 + 0.022 * cos(clamp((ut - 0.5) * 3.0, -1.5, 1.5)); inner = max(inner, (ft - 0.42) * 0.27);
+      float inner = p.y - yc + 0.010 + 0.022 * cos(clamp((ut - 0.5) * 3.0, -1.5, 1.5)); inner = max(max(inner, (ft - 0.42) * 0.27), (0.42 - ut) * 0.12);   // (it runs to a point under the arm)
+     
       deep = sIn(inner); seam = sLine(inner, 0.0010);
       float g = (0.42 - ft) * length(fd); float gl = sIn(g); org = mix(org, 1.0, gl); deep *= 1.0 - gl; pipe *= 1.0 - gl; pipe = max(pipe, sLine(g + 0.0035, 0.0016));
       float fl = length(fd); float cuff = abs((ft - 0.52) * fl) - 0.0016; seam = max(seam, sIn(cuff) * 0.8);
@@ -139,7 +140,8 @@ SuitPaint suitPaint(vec3 b, vec3 n) {
       // ---- legs: a stripe down the outside, dark inside, boots
       float lt = (uJhip.y - p.y) / (uJhip.y - uJan.y), lz = mix(uJhip.z, uJkn.z, clamp(lt * 1.95, 0.0, 1.0)), ax = mix(uJhip.x, uJan.x, clamp(lt, 0.0, 1.0)); lz = mix(lz, uJan.z, clamp(lt * 1.95 - 1.0, 0.0, 1.0)); lz += 0.018 * (1.0 - clamp(lt, 0.0, 1.0));
       float lw = mix(0.034, 0.012, clamp(lt * 1.9, 0.0, 1.0)); float ls = max(abs(p.z - lz) - lw, ax + 0.01 - p.x); org = max(org * step(p.y, 0.0), sIn(ls)); pipe = sLine(ls - 0.0045, 0.0014);
-      float inl = p.x - (ax - mix(0.026, 0.070, smoothstep(0.0, 0.52, lt)) - 0.008 * front); deep = sIn(inl) * (1.0 - org); seam = sLine(inl, 0.0010) * (1.0 - org);
+      float inl = p.x - (ax - mix(0.026, 0.070, smoothstep(0.0, 0.52, lt)) - 0.008 * front) + 0.9 * max(0.0, p.y - uJhip.y + 0.01);   // (and to a point below the belt)
+      deep = sIn(inl) * (1.0 - org); seam = sLine(inl, 0.0010) * (1.0 - org);
       float kn = p.y - uJkn.y - 0.035; seam = max(seam, max(sLine(kn - 0.35 * abs(p.x - ax) , 0.0009), sLine(kn + 0.055 + 0.35 * abs(p.x - ax), 0.0009)) * front * (1.0 - org));   // (above and below the knee)
       float bt = p.y - 0.335 - 0.02 * clamp(-(p.z - uJan.z) / 0.06, -1.0, 1.0), bo = sIn(bt); org = mix(org, 1.0, bo); deep *= 1.0 - bo; seam *= 1.0 - bo; pipe = mix(pipe, 0.0, bo); pipe = max(pipe, sLine(bt + 0.009, 0.0016));
       seam = max(seam, sLine(p.y - uJan.y - 0.030 - 0.25 * (p.z - uJan.z), 0.0010) * bo); seam = max(seam, sLine(bt + 0.030, 0.0009) * bo);

@@ -7,7 +7,7 @@
 // thigh forward, knee.x > 0 bends the knee back, hip.z (times s) spreads the legs.
 import * as THREE from 'three';
 
-const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _m = new THREE.Matrix4();
+const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _p = new THREE.Vector3(), _m = new THREE.Matrix4();
 const DOWN = new THREE.Vector3(0, -1, 0);
 
 export class Poser {
@@ -75,6 +75,14 @@ export class Poser {
     this.set(C.chest, -0.1); this.set(C.head, -0.75);
     for (const a of C.arms) { this.set(a.sh, 0.35, 0, a.s * 0.28); this.set(a.el, -0.15); }
     for (const l of C.legs) { this.set(l.hip, 0.08, 0, l.s * 0.04); this.set(l.knee, 0.12); this.set(l.foot, 0.6); }
+  }
+  // the lowest point of the body (its matrices are up to date)
+  low() {
+    const C = this.char; let y = 1e9; const at = (o, r, dy = 0, dz = 0) => { y = Math.min(y, _p.set(0, dy, dz).applyMatrix4(o.matrixWorld).y - r); };
+    at(C.hips, 0.12); at(C.chest, 0.13); at(C.head, 0.11, 0.1);
+    for (const a of C.arms) { at(a.sh, 0.06); at(a.el, 0.045); }
+    for (const l of C.legs) { at(l.knee, 0.055); at(l.foot, 0.02, -0.06, -0.03); at(l.foot, 0.02, -0.06, 0.15); }
+    return y;
   }
   tuck() {
     const C = this.char; this.base(); this.hyT = 0.1;

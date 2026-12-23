@@ -67,7 +67,7 @@ export class Air {
     this.com = new THREE.Vector3(); this.vel = new THREE.Vector3();
     this.q = new THREE.Quaternion(); this.qT = new THREE.Quaternion(); this.extra = new THREE.Quaternion();
     this.flip = null; this.tumble = { axis: new THREE.Vector3(1, 0, 0), a: 0, w: 0 };
-    this.anchor = new THREE.Vector3(); this.pivot = new THREE.Vector3(); this.anchorKind = ''; this.L = 0; this.arm = 0; this.side = 1;
+    this.anchor = new THREE.Vector3(); this.pivot = new THREE.Vector3(); this.lie = 0; this.anchorKind = ''; this.L = 0; this.arm = 0; this.side = 1;
     this.wallN = new THREE.Vector3(); this.wallTop = 0; this.runUp = 0; this.ph = 0; this.stepPh = 0;
     this.zipA = new THREE.Vector3(); this.zipB = new THREE.Vector3(); this.zipRoof = false; this.zipCd = 0; this.missCd = 0; this.jumpBuf = 0;
     this.diving = false; this.drop = 0; this.dropT = 0; this.facing = 0; this.speedG = 0;
@@ -182,7 +182,7 @@ export class Air {
     this.side = -a.side; this.arm = Math.max(0, arm(a.side));
     this.L = this.com.distanceTo(this.anchor); this.pivot.copy(this.anchor);
     this.lines[0].shoot(this.poser.hand(this.arm, _b), this.anchor, 280);
-    this.setMode('swing'); this.stuck = false; this.below = this.com.y < this.anchor.y - 1.5; this.backT = 0; this.risen = false;
+    this.setMode('swing'); this.flip = null; this.stuck = false; this.below = this.com.y < this.anchor.y - 1.5; this.backT = 0; this.risen = false;
     H.audio.thwip(); H.ui.learn('swing'); this.tell('swing');
     return true;
   }
@@ -241,6 +241,7 @@ export class Air {
     this.runUp = clamp(speed * 0.85, 0, 17); this.wallCd = 0; this.vel.set(0, 0, 0);
     this.setMode('wall'); this.H.audio.land(0); this.H.ui.learn('wall'); this.tell('wall', speed);
   }
+  room() { return this.com.y - COM - this.floorAt(this.com.x, this.com.z, this.com.y - COM)[0]; }   // metres under your feet
   tell(kind, arg) { const f = this.H.onMove; if (f) f(kind, arg); }
   // ------------------------------------------------------------------ per frame
   update(dt, ctl) {
@@ -272,7 +273,7 @@ export class Air {
     } else if (this.tumble.w > 0 && (this.mode === 'ball' || this.mode === 'guided')) {
       this.tumble.a += this.tumble.w * dt; this.extra.setFromAxisAngle(this.tumble.axis, this.tumble.a);
     } else if (this.mode !== 'land') this.extra.slerp(_q.identity(), 1 - Math.exp(-dt * 12));
-    this.q.slerp(this.qT, 1 - Math.exp(-dt * (this.mode === 'swing' ? 9 : this.mode === 'roof' ? 16 : 8)));
+    this.q.slerp(this.qT, 1 - Math.exp(-dt * (this.mode === 'swing' ? 9 : this.mode === 'roof' || this.mode === 'land' ? 16 : 8)));
     _q2.copy(this.q).multiply(this.extra);
     this.drop += (this.dropT - this.drop) * Math.min(1, dt * 10);
     this.slip.multiplyScalar(Math.exp(-dt * 13));
@@ -281,6 +282,8 @@ export class Air {
     P.obj.rotation.set(0, 0, 0);
     P.leanG.quaternion.copy(_q2); P.leanG.position.copy(PIV).sub(_a.copy(PIV).applyQuaternion(_q2));
     this.poser.apply(dt, this.mode === 'roof' ? 22 : this.mode === 'land' ? 16 : 13);
+    if (this.lie > 0 && this.mode === 'land') { P.obj.updateMatrixWorld(true); P.obj.position.y -= (this.poser.low() - P.pos.y) * this.lie; }   // (rolling: whatever is lowest touches the ground)
+    this.lie = 0;
     if (this.mode === 'swing' && this.lines[0].state !== 'off') { P.obj.updateMatrixWorld(true); this.poser.pointArm(this.arm, this.anchor); }
     if (this.mode === 'zip') { P.obj.updateMatrixWorld(true); this.poser.pointArm(0, this.zipA); this.poser.pointArm(1, this.zipA); }
     // ---- what the rest of the game reads
@@ -395,10 +398,13 @@ export class Air {
     const hd = this.heading(_h);
     if (this.flip) this.poser.tuck();
     else if (this.zipVis > 0) { this.zipVis -= dt; this.poser.zip(this.t); }
-    else if (this.diving) this.poser.dive();
+    else if (this.diving && this.room() > -v.y * 0.4) this.poser.dive();
     else this.poser.air(clamp(v.y / 9, -1, 1), this.t, suit ? 0 : 0.7);
     const hs = Math.hypot(v.x, v.z);
-    if (this.diving) { _a.copy(v).normalize(); _b.copy(UP).lerp(_a.negate(), 0.85); this.orient(_b.lengthSq() > 0.01 ? _b : UP, hd, this.qT); }
+    if (this.diving && this.room() > -v.y * 0.4) {   // head first, along the way you fall; feet down again in time for the ground
+      const th = Math.min(2.7, Math.atan2(hs, v.y)), c = Math.cos(th), s = Math.sin(th);
+      _a.copy(UP).multiplyScalar(c).addScaledVector(hd, s); _b.copy(hd).multiplyScalar(c).addScaledVector(UP, -s); this.orient(_a, _b, this.qT);
+    }
     else { _a.copy(UP).addScaledVector(hd, clamp(hs * 0.012, 0, 0.45) - (v.y < -8 ? 0.15 : 0)); this.orient(_a, hd, this.qT); }
   }
   updSwing(dt, ctl) {
@@ -655,7 +661,7 @@ export class Air {
     const k = L.kind;
     if (k === 'soft') { this.poser.crouch(Math.sin(Math.PI * u) * clamp(L.vy / 14, 0.35, 1)); this.dropT = 0; }
     else if (k === 'roll') {
-      this.poser.tuck(); this.dropT = 0.35 * Math.sin(Math.PI * u);
+      this.poser.tuck(); this.dropT = 0; this.lie = Math.min(1, 6 * Math.min(u, 1 - u));
       this.extra.setFromAxisAngle(XA, Math.PI * 2 * (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2));
       if (u > 0.85) this.poser.crouch(0.4);
     } else if (k === 'hero') {
@@ -664,7 +670,7 @@ export class Air {
     } else if (k === 'face' || k === 'tumble') {
       const down = k === 'face' ? smooth(0, 0.18, u) : 1, up = smooth(0.72, 0.95, u);
       if (k === 'tumble' && u < 0.45) {   // two cartwheeling rolls along the ground
-        const w = u / 0.45; this.poser.tuck(); this.dropT = 0.4;
+        const w = u / 0.45; this.poser.tuck(); this.dropT = 0; this.lie = 1;
         this.extra.setFromAxisAngle(XA, Math.PI * 4 * (1 - Math.pow(1 - w, 2)));
       } else if (u < 0.72) {
         this.poser.splayed(this.t); this.extra.setFromAxisAngle(XA, Math.PI / 2 * down); this.dropT = 0.78 * down;
