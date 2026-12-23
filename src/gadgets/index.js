@@ -300,6 +300,7 @@ export class Gadgets {
         this.fx.puff('spark', v.x, v.y, v.z, { speed: 0.4, up: 0.1, life: 0.45, size: 0.22, rise: -1, color: Math.random() < 0.7 ? '#ff8a2a' : '#ffd28a' });
       }
     }
+    this.suit.tidy();
     this.tf.update(dt);
     const sp = air.active && air.mode !== 'hidden' && air.mode !== 'puppet' ? air.speedG : 0;
     const runK = bk && !air.mode && Pl.onGround ? smooth(12, 20, Pl.speed) * 0.7 : 0;   // (speed lines at a Boosted run too)

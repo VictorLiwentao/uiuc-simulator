@@ -86,12 +86,13 @@ let _aura = null;
 export function auraMaterial() {
   if (_aura) return _aura;
   return (_aura = new THREE.ShaderMaterial({
-    uniforms: BOOST, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false,
+    uniforms: BOOST, side: THREE.BackSide, transparent: true, depthWrite: false,   // (its far side: the body hides all of it but the rim, so the glow is round the suit, not over it)
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false, fog: false,
     vertexShader: `#include <common>
       #include <skinning_pars_vertex>
       varying vec3 vN, vV; varying float vY; uniform float uBT;
       void main() {
-        vec3 objectNormal = normal, transformed = position + normal * 0.03;
+        vec3 objectNormal = normal, transformed = position + normal * 0.026;
         #include <skinbase_vertex>
         #include <skinnormal_vertex>
         #include <skinning_vertex>
@@ -103,10 +104,10 @@ export function auraMaterial() {
       void main() {
         float c = abs(dot(normalize(vN), normalize(vV))), u = sqrt(1.0 - c * c);   // u: how far out towards its edge, 0..1
         float ring = smoothstep(0.965, 1.0, sin(vY * 5.0 - uBT * 5.0));   // (in step with the suit's own: suitbody.js)
-        float soft = smoothstep(0.30, 0.85, u) * c * 1.15;                // (brightest along the body's outline, gone at its own edge: a glow, not a shell)
+        float soft = smoothstep(0.30, 0.85, u) * c * 1.4;                 // (brightest along the body's outline, gone at its own edge: a glow, not a shell)
         float k = soft * (1.5 + 0.8 * ring) * uBK * (0.88 + 0.12 * sin(uBT * 11.0));
         if (k < 0.004) discard;
-        gl_FragColor = vec4(mix(uBCol, vec3(1.0, 0.86, 0.55), soft * 0.5) * k, 1.0);
+        gl_FragColor = vec4(mix(uBCol, vec3(1.0, 0.80, 0.42), soft * 0.3) * k, min(0.75, k * 0.7));   // (partly over what is behind it: orange in daylight too)
       }`,
   }));
 }
@@ -248,10 +249,15 @@ export class Suit {
   }
   // the body under the suit was rebuilt (new clothes): what was put away went with it
   forget() { this.saved = []; this.added = []; this.auras = []; this.char = this.worn = this.aura = null; }
+  // a hat bought or put on while in the suit waits under the mask (called every frame)
+  tidy() {
+    if (!this.worn || !this.char.head) return;
+    for (const o of this.char.head.children) if (o.visible) { this.saved.push([o, o.material, true]); o.visible = false; }
+  }
   undress() {
     for (const a of this.auras) a.parent && a.parent.remove(a);   // (they share the body's geometry: nothing to free)
     this.auras = [];
-    for (const [o, m, v] of this.saved) { o.material = m; o.visible = v; }
+    for (const [o, m, v] of this.saved) { if (m) o.material = m; o.visible = v; }
     for (const m of this.added) { m.parent && m.parent.remove(m); m.geometry.dispose(); }
     if (this.worn) { const m = this.worn.rig.mesh; m.geometry = this.worn.geo; m.material = this.worn.mat; }
     if (this.aura && this.aura.parent) this.aura.parent.remove(this.aura);
