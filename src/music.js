@@ -4,7 +4,7 @@
 //
 // Moods, crossfaded: title; day, night, hush (rain, snow, fog) when you walk about, with long rests in between; ride
 // (bike, board); soar (the Illini Suit in the air, the board high up); race (the passing period, a race); band (by the
-// stadium). Stingers are short rewards in the key of the music, on the effects bus. Ambience: birds by day (recordings
+// stadium); space (on the little planets). Stingers are short rewards in the key of the music, on the effects bus. Ambience: birds by day (recordings
 // and a few synthesised kinds), crickets and katydids at night, quiet under rain and snow; effects bus too, so the
 // music slider moves only the score.
 //
@@ -33,13 +33,13 @@ const PLAYERS = {
   tamb: ['perc', 0.35, -25, 0, 0.2, 'shaker'], shakeA: ['perc', -0.35, -27, 0, 0.1, 'shaker'], shakeB: ['perc', -0.35, -28, 0, 0.1, 'shaker'], crash: ['perc', 0.2, -20, 0, 0.8, 'crash'], swell: ['perc', 0.1, -20, 0, 0.6, null],
 };
 const LEVEL = 7;   // the whole orchestra, times
-const TRIM = { title: 0.95, day: 0.9, ride: 0.95, soar: 0.72, race: 0.85, night: 1.05, hush: 0.95, band: 0.95 };   // (evened out by measuring: npm run sound)
+const TRIM = { title: 0.95, day: 0.9, ride: 0.95, soar: 0.72, race: 0.85, night: 1.05, hush: 0.95, band: 0.95, space: 1 };   // (evened out by measuring: npm run sound)
 const FAMS = ['pad', 'keys', 'low', 'perc', 'brass'];
-const FX = { title: [7500, 0.9], day: [7000, 0.85], ride: [8000, 0.6], soar: [9000, 0.9], race: [8000, 0.5], night: [4500, 1.1], hush: [3800, 1.1], band: [7000, 0.6] }; // strings lowpass, reverb return
+const FX = { title: [7500, 0.9], day: [7000, 0.85], ride: [8000, 0.6], soar: [9000, 0.9], race: [8000, 0.5], night: [4500, 1.1], hush: [3800, 1.1], band: [7000, 0.6], space: [8000, 1.2] }; // strings lowpass, reverb return
 const PRI = { discover: 1, fail: 2, start: 3, achieve: 3, rare: 4 };
 const DUCK = { discover: 0.75, fail: 0.6, start: 0.55, achieve: 0.5, rare: 0.4 };
 const VENUES = ['Memorial Stadium', 'State Farm Center'];
-const QUICK = { title: 0, race: 0.5, soar: 0.75, ride: 1.5, band: 0.75 };   // seconds a new mood must last before the music follows
+const QUICK = { title: 0, space: 0, race: 0.5, soar: 0.75, ride: 1.5, band: 0.75 };   // seconds a new mood must last before the music follows
 const HOLD = { ride: 7, soar: 6, race: 1.5 };                               // and how long these stay after what called them
 
 // one mood's music: writes bars ahead of time and hands the notes to the orchestra
@@ -197,29 +197,32 @@ export class Music {
   think(now) {
     const g = this.g, s = g.state, acts = g.activities, pp = acts && acts.pp;
     this.urgency = pp ? (pp.t < 25 ? 2 : pp.t < 70 ? 1 : 0) : 0; this.nowT = now;
-    const sd = s === 'chimes' ? 0.15 : s === 'paused' || s === 'custom' ? 0.6 : 1;
+    const away = g.space && g.space.on, own = away || (g.fun && g.fun.stages && g.fun.stages.some((x) => x.on));   // (a game that takes the whole screen: its own music, or the planets' mood)
+    if (this.track && this.track.piece) this.track.piece.level = away ? g.space.level : 0;
+    const sd = away ? 1 : own ? 0 : s === 'chimes' ? 0.15 : s === 'paused' || s === 'custom' ? 0.6 : 1;
     if (sd !== this.sdv) { this.sdv = sd; this.sduck.gain.setTargetAtTime(sd, now, 0.3); }
     if (this.useMusic) {
       const want = this.forced || this.pickMood();
       if (want !== this.mood) {
         if (want !== this.want) { this.want = want; this.wantT = 0; } else this.wantT += 0.25;
-        const need = !this.mood || this.mood === 'title' ? 0 : Math.max(QUICK[want] ?? 2, want in QUICK && want !== 'ride' ? 0 : HOLD[this.mood] || 0);
-        if (this.wantT >= need && (this.moodAge > 6 || want === 'race' || want === 'title' || this.mood === 'title')) this.setMood(want, now);
+        const need = !this.mood || this.mood === 'title' || this.mood === 'space' ? 0 : Math.max(QUICK[want] ?? 2, want in QUICK && want !== 'ride' ? 0 : HOLD[this.mood] || 0);
+        if (this.wantT >= need && (this.moodAge > 6 || want === 'race' || want === 'title' || want === 'space' || this.mood === 'title' || this.mood === 'space')) this.setMood(want, now);
       } else this.want = null;
     }
     // ambience
     const env = g.env || {}, el = env.state ? env.state.el : 10, h = env.hour ?? 17.9, W = (g.weather && g.weather.cur) || {};
     const wet = clamp(1 - ((W.rain || 0) * 1.8 + (W.snow || 0) * 1.6 + (W.storm || 0)), 0, 1) * (1 - 0.4 * clamp(W.wind || 0, 0, 1));
-    const sf = s === 'title' ? 0.5 : s === 'chimes' ? 0.3 : pp ? 0.5 : 1;
+    const sf = own ? 0 : s === 'title' ? 0.5 : s === 'chimes' ? 0.3 : pp ? 0.5 : 1;
     const hf = h >= 5 && h < 9.5 ? 1 : h < 12 ? 0.65 : h < 16 ? 0.4 : 0.55;
     const K = this.ambK;
     K.birds = clamp((el + 1) / 5, 0, 1) * hf * wet * sf;
-    K.bugs = clamp((3 - el) / 7, 0, 1) * ((W.snow || 0) > 0.05 ? 0 : 1) * clamp(1 - (W.rain || 0) * 2, 0, 1) * (s === 'chimes' ? 0.5 : 1);
+    K.bugs = clamp((3 - el) / 7, 0, 1) * ((W.snow || 0) > 0.05 ? 0 : 1) * clamp(1 - (W.rain || 0) * 2, 0, 1) * (own ? 0 : s === 'chimes' ? 0.5 : 1);
     K.phase = h < 10 ? 0 : el < 5 && h > 12 ? 2 : 1;
   }
   pickMood() {
     const g = this.g;
     if (g.state === 'title') return 'title';
+    if (g.space && g.space.on) return 'space';
     const F = g.fun, P = g.player, A = g.gadgets && g.gadgets.air, E = g.social && g.social.events && g.social.events.inside() && g.social.events.cur();
     if ((g.activities && g.activities.pp) || (F && F.races && F.races.run && F.races.run.t > -3.2)) return 'race';
     if (E) return E.k === 'tag' || E.k === 'snow' ? 'race' : 'ride';   // a live event you joined

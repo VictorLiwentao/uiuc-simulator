@@ -95,6 +95,12 @@ const S = {
   hA: { n: 8, th: 'D', mel: [['str', -1, 0.9]], comp: ['piano', 0.7], pad: ['str', 0.4], v: [0.7, 0.75] },
   hB: { n: 8, th: 'B', mel: [['piano', 0, 0.9]], arp: ['harp', 0.55], pad: ['str', 0.6], v: [0.65, 0.75] },
   hC: { n: 8, ch: ['vi', 'iii', 'IV', 'I', 'ii', 'vi', 'IV', 'Vs|V'], arp: ['harp', 0.8], pad: ['str', 0.6], glk: 0.3, v: [0.6, 0.6] },
+  // on the little planets (src/planets): a music box among the stars, then more players for every piece of glass
+  pBox: { n: 4, ch: LYD, arp: ['harp', 0.85], pad: ['str', 0.55], glk: 0.9, v: [0.65, 0.75] },
+  pTune: { n: 8, th: 'A', mel: [['glock', 1, 0.7], ['harp', 0, 0.5]], arp: ['harp', 0.5], pizz: ['pizz', 0.45], bass: ['pizz', 'half', 0.8], pad: ['str', 0.45], v: [0.75, 0.85] },
+  pFlute: { n: 8, th: 'A', mel: [['flute', 0, 0.95], ['glock', 1, 0.4]], pizz: ['pizz', 0.7], arp: ['harp', 0.6], bass: ['pizz', 'bounce', 0.8], pad: ['str', 0.35], v: [0.8, 0.9] },
+  pStr: { n: 8, th: 'B', mel: [['str', 0, 0.9], ['flute', 0, 0.6]], cnt: ['horn', 0.5], ost: ['spic', 'eights', 0.55], arp: ['harp', 0.5], bass: ['pizz', 'bounce', 0.9], beat: 'ride', v: [0.85, 1], swell: 0.5 },
+  pAll: { n: 8, th: 'A', mel: [['str', 0, 1], ['tpt', 0, 0.55], ['horn', -1, 0.7], ['glock', 1, 0.4]], ost: ['spic', 'gallop', 0.55], bass: ['low', 'half', 0.7], bass2: ['pizz', 'bounce', 0.8], beat: 'ride2', hit: 0.7, v: [0.95, 1.05], swell: 0.6 },
   // the band by the stadium
   bCad: { n: 4, line: 'cad', v: [0.9, 1] },
   bM: { n: 8, th: 'M', line: 'march', mel: [['tpt', 0, 1], ['horn', -1, 0.7], ['glock', 1, 0.3]], oom: 1, hit: 0.7, v: [0.95, 1] },
@@ -110,15 +116,17 @@ export const MOODS = {
   race: { bpm: 138, keys: [60, 62, 65], list: ['cGo', 'cA', 'cB', 'cBrk', 'cA', 'cB'] },
   night: { bpm: 63, keys: [65, 60, 62], list: ['nB', 'nA', R(20, 36), 'nD', 'nB', R(24, 40)] },
   hush: { bpm: 66, keys: [67, 64, 62], list: ['hC', 'hA', R(16, 28), 'hB', 'hC', R(18, 30)] },
+  space: { bpm: 100, keys: [62, 64, 60], levels: [['pBox', 'pTune'], ['pFlute', 'pBox', 'pTune'], ['pStr', 'pFlute'], ['pAll', 'pStr']] },   // (levels: a list for each, moved on from at the next half section: Piece.level)
   band: { bpm: 112, keys: [58], list: ['bCad', 'bM', 'bCad', 'bM', 'bT', R(5, 8)] },
 };
 // who may play how low and high (the recorded range, a little stretched)
 export const SPAN = { str: [34, 90], horn: [41, 74], tpt: [55, 84], low: [29, 50], flute: [67, 93], spic: [38, 82], pizz: [36, 81], harp: [33, 86], glock: [76, 100], piano: [38, 90], timp: [40, 55] };
 
 export class Piece {
-  constructor(mood) { this.mood = mood; this.M = MOODS[mood]; this.i = 0; this.b = 0; this.round = 0; this.key = pick(this.M.keys); this.bpm = this.M.bpm; this.sec = null; this.urgency = 0; this.pv = null; this.cv = null; this.begin(); }
+  constructor(mood) { this.mood = mood; this.M = MOODS[mood]; this.i = 0; this.b = 0; this.round = 0; this.key = pick(this.M.keys); this.bpm = this.M.bpm; this.sec = null; this.urgency = 0; this.level = 0; this.pv = null; this.cv = null; this.begin(); }
   begin() {
-    const L = this.M.list; if (this.i >= L.length) { this.i = 0; this.round++; const K = this.M.keys; if (K.length > 1) { const k = this.key; while (this.key === k) this.key = pick(K); } }
+    if (this.M.levels && this.lv !== this.level) { this.lv = this.level; this.i = 0; }
+    const L = this.M.levels ? this.M.levels[Math.min(this.level, this.M.levels.length - 1)] : this.M.list; if (this.i >= L.length) { this.i = 0; this.round++; const K = this.M.keys; if (K.length > 1) { const k = this.key; while (this.key === k) this.key = pick(K); } }
     const x = L[this.i++], s = typeof x === 'string' ? S[x] : x; this.b = 0; this.name = typeof x === 'string' ? x : 'rest'; this.sec = s; this.restS = s.rest ? range(...s.rest) : 0;
     if (s.rest) { this.n = 1; return; }
     this.n = s.n; const T = s.th && THEME[s.th], k = s.slow || 1; let ch = s.ch || (T ? T.ch : null);
@@ -139,7 +147,7 @@ export class Piece {
   }
   // writes the next bar from time t: emit(instrument, time, midi, loudness 0..1.2, seconds); returns the bar's length
   next(t, emit) {
-    if (this.b >= this.n) this.begin();
+    if (this.b >= this.n || (this.M.levels && this.lv !== this.level && this.b % 4 === 0)) this.begin();
     const s = this.sec, dur = this.barDur, b = this.b++, st = dur / 16; this.cur = null;
     if (s.rest) return dur;
     const V = (s.v[0] + (s.v[1] - s.v[0]) * (b / Math.max(1, this.n - 1))) * [1, 0.97, 1.03, 0.96][b & 3], seg = this.bar(b), tune = this.tune(b), last = b === this.n - 1;

@@ -19,8 +19,8 @@ const fail = (...a) => { bad++; console.log('  FAIL', ...a); };
 
 // ---------------------------------------------------------------- the notes
 console.log('notes against their harmony (30 min of each mood)');
-for (const mood in MOODS) {
-  const P = new Piece(mood); let t = 0, n = 0, out = 0, long = 0, off = 0, clash = 0, pairs = 0, rest = 0;
+for (const [mood, level] of Object.keys(MOODS).flatMap(m => (MOODS[m].levels || [0]).map((_, i) => [m, i]))) {
+  const P = new Piece(mood); P.level = level; let t = 0, n = 0, out = 0, long = 0, off = 0, clash = 0, pairs = 0, rest = 0;
   while (t < 1800) {
     const ev = [], d = P.next(t, (i, at, m, v, dur) => { if (!Number.isFinite(at + m + v + dur)) throw new Error(`${P.name}: a broken note from ${i}`); if (m) ev.push({ i, at, m, dur }); });
     if (P.sec.rest) rest += d;
@@ -33,7 +33,7 @@ for (const mood in MOODS) {
     for (let a = 0; a < H.length; a++) for (let b = a + 1; b < H.length; b++) if (Math.min(H[a].at + H[a].dur, H[b].at + H[b].dur) - Math.max(H[a].at, H[b].at) > P.st * 1.5) { pairs++; const x = Math.abs(H[a].m - H[b].m); if (x === 1 || x === 13) clash++; }
     t += d;
   }
-  console.log(`  ${mood.padEnd(6)} ${String(n).padStart(6)} notes, ${out} outside the scale, ${off} of ${long} long ones off the chord, ${clash} of ${pairs} pairs a semitone apart, silent ${Math.round(rest / t * 100)} % of the time`);
+  console.log(`  ${(mood + (level || '')).padEnd(6)} ${String(n).padStart(6)} notes, ${out} outside the scale, ${off} of ${long} long ones off the chord, ${clash} of ${pairs} pairs a semitone apart, silent ${Math.round(rest / t * 100)} % of the time`);
   if (out || off > long * 0.01 || clash > pairs * 0.002) fail(mood, 'has notes that do not fit');
 }
 if (process.argv.includes('--notes')) process.exit(bad ? 1 : 0);

@@ -36,6 +36,7 @@ body.offworld #ttravel, body.offworld #tbtns .tb:not([data-role="jump"]):not([da
 `;
 
 export class Planets {
+  get level() { return this.play ? this.play.pieces : 0; }   // (the music adds players: music.js)
   constructor(fun) { this.fun = fun; this.g = fun.g; this.on = false; this.t = 0; this.pose = new FootPose(); this.v = V(); this.v2 = V(); this.v3 = V(); this.scope(); }
   rec() { const s = this.fun.s; s.planets = s.planets || {}; return s.planets.quad || (s.planets.quad = {}); }
   // the public telescope: brass on an iron stand, on a round of paving, looking up
@@ -69,17 +70,17 @@ export class Planets {
     g.space = this; P.foot.away = true; P.foot.pose.reset(); P.leanG.rotation.x = 0; this.view.scene.add(P.obj); this.pose.bind(P.char); g.post.setScene(this.view.scene); if (g.post.setAORadius) g.post.setAORadius(0.8);
     g.hud.root.classList.add('hidden'); g.input.showTouch(true); this.el.classList.add('on'); this.el.classList.toggle('touch', byHand()); document.body.classList.add('offworld'); addEventListener('keydown', this.onKey, true); bus.emit('space', { on: true }); this.again(true); this.update(1 / 60);
     try { await g.renderer.compileAsync(this.view.scene, g.camera); } catch { /* older drivers: compile on first draw */ }
-    this.mode = 'run'; this.sound.start(); fun.bump('planets'); bus.emit('planet', { level: 'quad', what: 'start' }); this.busy = false; await this.wipe(0, 1, 0.9);
+    this.mode = 'run'; fun.bump('planets'); bus.emit('planet', { level: 'quad', what: 'start' }); this.busy = false; await this.wipe(0, 1, 0.9);
   }
   async leave() {
-    if (!this.on || this.busy) return; const g = this.g, P = g.player; this.busy = true; this.sound.stop(); await this.wipe(1, 0, 0.6); const s = this.saved;
+    if (!this.on || this.busy) return; const g = this.g, P = g.player; this.busy = true; await this.wipe(1, 0, 0.6); const s = this.saved;
     this.on = false; g.space = null; removeEventListener('keydown', this.onKey, true); this.el.classList.remove('on', 'end'); document.body.classList.remove('offworld', 'off-end'); this.pose.reset(); g.scene.add(P.obj); P.obj.quaternion.identity(); P.obj.rotation.set(0, Math.PI - P.facing, 0); P.obj.position.copy(P.pos); P.obj.scale.setScalar(1); P.foot.away = true; P.foot.m.reset(); P.vy = 0; P.speed = 0;
     if (s.terrain) g.terrain.setEnabled(true); U.uSnow.value = s.snow; U.uWet.value = s.wet; if (TU.uIblGrey) TU.uIblGrey.value = s.grey; g.renderer.toneMappingExposure = s.exp; g.post.setScene(g.scene); if (g.post.setAORadius) g.post.setAORadius(1.4);
     g.rig.hasHead = false; g.camera.up.set(0, 1, 0); g.camera.fov = g.rig.fovBase; g.camera.updateProjectionMatrix(); g.hud.root.classList.remove('hidden'); if (g.input.setMove) g.input.setMove(''); bus.emit('space', { on: false }); if (g.state === 'chimes') g.state = this.prev || 'play'; g.renderer.shadowMap.needsUpdate = true;
     await this.wipe(0, 1, 0.7); this.busy = false;
   }
   again(first) {
-    this.play.reset(); this.el.classList.remove('end'); document.body.classList.remove('off-end'); this.mode = first ? 'in' : 'run'; const b = this.play.body; this.up = b.up.clone(); this.cf = b.fwd.clone(); this.pitch = 0.5; this.dist = this.dist || 8.2; this.cur = 14; this.look = b.pos.clone(); this.shake = 0; this.phase = 0; this.landA = 0; this.chain = 0; this.chainT = 0; this.shown = false; this.camT = 0; this.air = 0; this.ui.n.textContent = '0'; for (const s of this.ui.gl.children) s.classList.remove('got'); this.ui.tip.classList.remove('on'); this.tipT = 0; this.pose.reset(); this.lastBall = null; if (!first && !this.sound.on) this.sound.start();
+    this.play.reset(); this.el.classList.remove('end'); document.body.classList.remove('off-end'); this.mode = first ? 'in' : 'run'; const b = this.play.body; this.up = b.up.clone(); this.cf = b.fwd.clone(); this.pitch = 0.5; this.dist = this.dist || 8.2; this.cur = 14; this.look = b.pos.clone(); this.shake = 0; this.phase = 0; this.landA = 0; this.chain = 0; this.chainT = 0; this.shown = false; this.camT = 0; this.air = 0; this.ui.n.textContent = '0'; for (const s of this.ui.gl.children) s.classList.remove('got'); this.ui.tip.classList.remove('on'); this.tipT = 0; this.pose.reset(); this.lastBall = null;
   }
   tip(h, sec = 6) { this.ui.tip.innerHTML = h; this.ui.tip.classList.add('on'); this.tipT = sec; }
   bump(e) { e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
@@ -99,7 +100,7 @@ export class Planets {
   finish() {
     const p = this.play, R = this.rec(), L = p.L, m = L.medals, t = p.clock, medal = t <= m[0] ? 'gold' : t <= m[1] ? 'silver' : t <= m[2] ? 'bronze' : 'none', order = ['none', 'bronze', 'silver', 'gold'], full = p.got === p.leaves.length, first = !R.done, old = R.time, best = !old || t < old, up = order.indexOf(medal) > order.indexOf(R.medal || 'none');
     let pts = 20; if (first) pts += 120; if (up) pts += { gold: 120, silver: 70, bronze: 40, none: 0 }[medal]; if (full && !R.full) pts += 150; R.done = true; if (best) R.time = +t.toFixed(2); if (up) R.medal = medal; R.full = R.full || full; R.leaves = Math.max(R.leaves || 0, p.got); this.fun.save(); bus.emit('planet', { level: 'quad', what: 'done', t: R.time });
-    this.result = { t, medal, full, best: best && !!old, pts }; this.mode = 'end'; this.mt = 0; this.el.classList.add('end'); document.body.classList.add('off-end'); this.sound.stop(); this.fun.sfx.fanfare('gold'); this.endUp = p.body.up.clone(); const g = this.view.glow, at = p.body.pos.clone(); for (let i = 0; i < 120; i++) g.put(at, { v: this.v.copy(this.endUp).multiplyScalar(5), sp: 18, life: 1.8, s: 0.34, c: ['#ff8a3c', '#fff3dc', '#8fe6ff', '#ffd06a'][i % 4], drag: 1.6, up: this.endUp, g: 4 });
+    this.result = { t, medal, full, best: best && !!old, pts }; this.mode = 'end'; this.mt = 0; this.el.classList.add('end'); document.body.classList.add('off-end'); this.fun.sfx.fanfare('gold'); this.endUp = p.body.up.clone(); const g = this.view.glow, at = p.body.pos.clone(); for (let i = 0; i < 120; i++) g.put(at, { v: this.v.copy(this.endUp).multiplyScalar(5), sp: 18, life: 1.8, s: 0.34, c: ['#ff8a3c', '#fff3dc', '#8fe6ff', '#ffd06a'][i % 4], drag: 1.6, up: this.endUp, g: 4 });
   }
   card() {
     const p = this.play, r = this.result, m = p.L.medals, next = r.medal === 'gold' ? null : r.medal === 'silver' ? ['Gold', m[0]] : r.medal === 'bronze' ? ['Silver', m[1]] : ['Bronze', m[2]];
@@ -117,7 +118,7 @@ export class Planets {
   update(dt) {
     this.t += dt; const g = this.g;
     if (!this.on) { const P = g.player.pos, d = Math.hypot(P.x - SPOT.x, P.z - SPOT.z); this.mark.visible = d < 130 && g.state === 'play' && !g.indoors; if (this.mark.visible) this.mark.position.y = 2.55 + Math.abs(Math.sin(this.t * 2.6)) * 0.14; return; }
-    const p = this.play, b = p.body; if (this.mode === 'run') { let left = Math.min(dt, 0.1); const inp = this.bot ? this.bot(left) : this.input(dt); for (let first = true; left > 1e-5 && !p.done; first = false) { const h = Math.min(left, 1 / 50); p.step(h, first ? inp : { ...inp, press: false, duckPress: false }); left -= h; } const s = p.clock, m = Math.floor(s / 60); this.ui.time.textContent = `${m}:${(s - m * 60).toFixed(1).padStart(4, '0')}`; this.sound.update(p.pieces); }
+    const p = this.play, b = p.body; if (this.mode === 'run') { let left = Math.min(dt, 0.1); const inp = this.bot ? this.bot(left) : this.input(dt); for (let first = true; left > 1e-5 && !p.done; first = false) { const h = Math.min(left, 1 / 50); p.step(h, first ? inp : { ...inp, press: false, duckPress: false }); left -= h; } const s = p.clock, m = Math.floor(s / 60); this.ui.time.textContent = `${m}:${(s - m * 60).toFixed(1).padStart(4, '0')}`; }
     if (this.mode === 'end') { this.mt += dt; b.pos.addScaledVector(this.endUp, dt * (5 + this.mt * 9) * (this.mt < 2.4 ? 1 : 0)); b.fwd.applyAxisAngle(this.endUp, dt * 5); if (this.mt > 3.2 && !this.shown) { this.shown = true; this.card(); } }
     this.chainT -= dt; if (this.tipT > 0 && (this.tipT -= dt) <= 0) this.ui.tip.classList.remove('on'); if (this.nameT > 0 && (this.nameT -= dt) <= 0) this.ui.name.classList.remove('on');
     this.person(dt); this.camera(dt); this.view.update(dt, g.camera); g.renderer.toneMappingExposure = 1.02;
