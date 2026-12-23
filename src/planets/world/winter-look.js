@@ -170,7 +170,7 @@ const t9 = V(), clampc = (x) => Math.max(-1, Math.min(1, x));
 const M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4();
 
 export default {
-  ...rules, looks, picture: { lat: 27, lon: 133, d: 2.75, fov: 54 }, exposure: 0.92, haze: 0.0034, windSpeck: '#eaf4ff',
+  ...rules, looks, picture: { lat: 27, lon: 133, d: 3.5, fov: 54 }, exposure: 0.92, haze: 0.0034, windSpeck: '#eaf4ff',
   sky: { top: '#2a5cb4', mid: '#9dbbea', low: '#ffcdb4', sun: '#ffe0b4', stars: 0.08, clouds: 0.85, aurora: 0, glow: 1, cloud: '#fff0ea', haze: '#d9cbe2' },
   light: { sun: '#ffd6a6', power: 2.75, above: '#bcd2ff', below: '#a4b6dc', fill: 0.85, env: 0.5, at: sunAt },
   waterLook: { color: '#1f5f94' },
