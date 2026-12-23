@@ -34,7 +34,7 @@ export class GadgetAudio {
   }
   // ------------------------------------------------------------------ Illini Suit
   thwip(k = 1) {
-    if (this.hit('snap', -23, { rate: 1.15 })) { this.hit('whoosh', -25, { rate: 1.5 }); this.noise(0.01, 0.12, 6200, 2400, 0.09 * k, 'bandpass', 1.4); return; }
+    if (this.hit('snap', -21, { rate: 1.15 })) { this.hit('whoosh', -23.5, { rate: 1.5 }); this.noise(0.01, 0.12, 6200, 2400, 0.09 * k, 'bandpass', 1.4); return; }
     const p = 0.9 + Math.random() * 0.2;
     this.noise(0, 0.16, 5200 * p, 1400 * p, 0.2 * k, 'bandpass', 1.6);
     this.tone(0, 0.09, 2300 * p, 700 * p, 0.05 * k, 'triangle');
@@ -87,7 +87,7 @@ export class GadgetAudio {
     if (this.a.bank.has('move')) {   // recorded air: louder and brighter with speed, and it breathes a little
       const L = this.windL || (this.windL = new Loop(this.a.bank, 'air', this.out)), t = c.currentTime, w = 0.5 + 0.5 * Math.sin(t * 1.7) * Math.sin(t * 0.63 + 1);
       if (this.wSrc && this.windLvl > 0) { this.windLvl = 0; this.wG.gain.setTargetAtTime(0, t, 0.3); }
-      L.set(level > 0.02 ? -46 + 25 * Math.pow(level, 0.45) + (w - 0.5) * 2.5 : null, 0.72 + 0.6 * level + 0.05 * w, 700 + 7500 * level, 0, 0.1);
+      L.set(level > 0.02 ? -45 + 25 * Math.pow(level, 0.45) + (w - 0.5) * 2.5 : null, 0.72 + 0.6 * level + 0.05 * w, 700 + 7500 * level, 0, 0.1);
       return;
     }
     if (level < 0.01 && !this.wSrc) return;

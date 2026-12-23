@@ -60,7 +60,8 @@ export class Audio {
     const c = this.ctx; if (!c || c.state !== 'running') return;
     const play = game.state === 'play', W = (game.weather && game.weather.cur) || {}, B = this.bank, title = game.state === 'title' && window.__ready && !B.phone;
     if (play || title) this.ran = (this.ran || 0) + dt;
-    if (!B.busy && this.ran > 1.5) for (const p of play ? ['move', 'orch', 'keys', 'world', ...(W.rain > 0.02 || W.snow > 0.02 || this.foley.wantWet ? ['wet'] : [])] : ['keys', 'orch']) if (!B.state[p]) { B.want(p); break; }
+    const Mu = game.music, score = Mu && !Mu.off && Mu.volume > 0 ? ['orch', 'keys'] : [];   // (no music wanted: not fetched)
+    if (!B.busy && this.ran > 1.5) for (const p of play ? ['move', ...score, 'world', ...(W.rain > 0.02 || W.snow > 0.02 || this.foley.wantWet ? ['wet'] : [])] : score) if (!B.state[p]) { B.want(p); break; }
     this.foley.read(game, dt); this.foley.update(dt);
   }
   // Sound off: the whole audio engine (effects, music, ambience) is suspended, which also saves battery and, on
@@ -196,7 +197,7 @@ export class Audio {
     this.hvNG.gain.setTargetAtTime(on ? 0.15 + sp * 1.1 : 0, t, 0.2);
     const g = this.hvG.gain;
     g.cancelScheduledValues(t);
-    g.setTargetAtTime(on ? 0.06 + sp * 0.06 : 0, t, on ? 0.12 : 0.3);
+    g.setTargetAtTime(on ? 0.085 + sp * 0.06 : 0, t, on ? 0.12 : 0.3);
     if (on) g.setTargetAtTime(0, t + 0.3, 0.2); // watchdog: fades out unless the next frame refreshes it
     if (on && boost && !this.hvBoost && sp > 0.25) this.whoosh();
     this.hvBoost = on && boost; this.hvOn = on;

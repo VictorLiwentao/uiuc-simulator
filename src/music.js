@@ -33,7 +33,7 @@ const PLAYERS = {
   tamb: ['perc', 0.35, -25, 0, 0.2, 'shaker'], shakeA: ['perc', -0.35, -27, 0, 0.1, 'shaker'], shakeB: ['perc', -0.35, -28, 0, 0.1, 'shaker'], crash: ['perc', 0.2, -20, 0, 0.8, 'crash'], swell: ['perc', 0.1, -20, 0, 0.6, null],
 };
 const LEVEL = 7;   // the whole orchestra, times
-const TRIM = { title: 0.95, day: 1.1, ride: 0.95, soar: 0.72, race: 0.85, night: 1.15, hush: 1.05, band: 0.95 };   // (evened out by measuring: npm run sound)
+const TRIM = { title: 0.95, day: 0.9, ride: 0.95, soar: 0.72, race: 0.85, night: 1.05, hush: 0.95, band: 0.95 };   // (evened out by measuring: npm run sound)
 const FAMS = ['pad', 'keys', 'low', 'perc', 'brass'];
 const FX = { title: [7500, 0.9], day: [7000, 0.85], ride: [8000, 0.6], soar: [9000, 0.9], race: [8000, 0.5], night: [4500, 1.1], hush: [3800, 1.1], band: [7000, 0.6] }; // strings lowpass, reverb return
 const PRI = { discover: 1, fail: 2, start: 3, achieve: 3, rare: 4 };

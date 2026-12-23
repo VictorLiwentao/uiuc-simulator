@@ -9,7 +9,7 @@ import { Loop } from './bank.js';
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), lerp = (a, b, u) => a + (b - a) * clamp(u, 0, 1), rnd = Math.random;
 const HARD = { street: 1, path: 1, paved: 1, hall: 1, wood: 1, tunnel: 1 };
 const WHEEL = 2 * Math.PI * 0.34, PAWLS = 18;        // metres a turn, clicks a turn of the rear hub
-const TICKS = [6, 11, 20, 36, 65, 117];              // clicks a second in each prepared loop: the rate then stays near 1
+const TICKS = Array.from({ length: 13 }, (_, i) => 5 * Math.pow(1.32, i));   // clicks a second in each prepared loop: close enough that a click hardly changes pitch
 const STEP = { paved: 'paved', path: 'paved', tunnel: 'paved', street: 'street', grass: 'grass', snow: 'snow', wood: 'wood', hall: 'hall', gravel: 'gravel' };
 const CARS = 3, HEAR = 60;                           // cars heard at once, metres
 
@@ -69,18 +69,18 @@ export class Foley {
     const dv = (S.v - this.v0) / Math.max(step, 1e-3); this.v0 = S.v;
     this.vMax = Math.max(S.v, this.vMax - step * 3);
     // the bike: tyres by speed and surface, the chain while pedalling, the hub's clicks while rolling free
-    const roll = bike && S.v > 0.4, tyre = -39 + 15 * Math.pow(clamp(k, 0, 1.4), 0.7);
+    const roll = bike && S.v > 0.4, tyre = -33 + 8 * Math.pow(clamp(k, 0, 1.4), 0.7);
     L.tyre.set(roll && hard ? tyre + (S.surf === 'street' ? 1 : 0) : null, 0.72 + 0.34 * k, 1400 + 5200 * k);
-    L.soft.set(roll && !hard ? tyre + 1 : on && S.belly ? -30 + clamp(S.v, 0, 14) * 0.5 : null, 0.7 + 0.35 * k, 1200 + 4200 * k);
-    L.chain.set(roll && S.pedal ? -33 + 4 * k : null, 0.78 + 0.3 * k, 7000);
-    this.freewheel(roll && !S.pedal ? S.v / WHEEL * PAWLS : 0, -29 + 2 * k);
+    L.soft.set(roll && !hard ? tyre + 1 : on && S.belly ? -27.5 + clamp(S.v, 0, 14) * 0.45 : null, 0.7 + 0.35 * k, 1200 + 4200 * k);
+    L.chain.set(roll && S.pedal ? -29 + 0.5 * k : null, 0.78 + 0.3 * k, 7000);
+    this.freewheel(roll && !S.pedal ? S.v / WHEEL * PAWLS : 0, -27.5 + 2 * k);
     if (bike && dv < -4 && !S.pedal && this.vMax > 6 && S.v < this.vMax * 0.62 && S.v > 1.5 && now - this.brakeT > 2) { this.brakeT = now; B.hit('brake', M.move, hard ? -29 : -34, { rate: 0.9 + 0.2 * k, dur: S.v / 6 }); }
     // the wind of your own speed, over the bike, the board, a run, a fall
     const wv = !on || S.inside ? 0 : S.mode === 'bike' ? S.v : S.mode === 'board' ? S.v * 0.8 : S.mode === 'air' ? 0 : S.ground ? S.v * 0.5 : Math.abs(S.vy);
     const windy = on && !S.inside ? Math.max(S.wind > 0.25 ? S.wind : 0, this.gust || 0) : 0;
     L.wind.set(wv > 4 || windy > 0.3 ? Math.max(wv > 4 ? -47 + 19 * Math.pow(clamp(wv / 22, 0, 1.3), 0.6) : -99, windy > 0.3 ? -44 + 12 * windy : -99) : null, 0.8 + clamp(wv / 40, 0, 0.6), 500 + wv * 160 + windy * 700);
     const fly = on && S.mode === 'air' ? clamp(S.air / 50, 0, 1.2) : 0;     // (the suit's own wind comes from gadgets/audio.js; this is its cloth)
-    L.cloth.set(fly > 0.15 ? -41 + 14 * fly : on && S.belly ? -33 : on && S.scrape ? -29 : null, 0.9 + fly * 0.5, 4000);
+    L.cloth.set(fly > 0.15 ? -41 + 14 * fly : on && S.belly ? -30 : on && S.scrape ? -29 : null, 0.9 + fly * 0.5, 4000);
     this.traffic(step, on);
     // the campus around you: indoors only through the walls
     const out = !S.inside && !S.under, far = S.inside ? 900 : 0, high = clamp(1 - S.y / 60, 0, 1);
@@ -105,11 +105,12 @@ export class Foley {
     const B = this.bank; if (this.tickB[d]) return this.tickB[d]; if (!B.has('move')) return null;
     const c = B.c, sr = B.get('tick0').buf.sampleRate, n = Math.max(8, Math.round(d * 0.8)), len = Math.floor(sr * n / d), b = c.createBuffer(1, len, sr), x = b.getChannelData(0);
     for (let i = 0; i < n; i++) { const s = B.take('tick').buf.getChannelData(0), at = Math.floor((i + (rnd() - 0.5) * 0.06 + 1) * sr / d), g = 0.75 + rnd() * 0.25; for (let k = 0; k < s.length; k++) x[(at + k) % len] += s[k] * g; }
-    return (this.tickB[d] = { buf: b, ls: 0, le: len / sr, lufs: -26 + 10 * Math.log10(d / 22 + 0.35) });
+    let e = 0; for (let k = 0; k < len; k++) e += x[k] * x[k];
+    return (this.tickB[d] = { buf: b, ls: 0, le: len / sr, lufs: 3.3 + 10 * Math.log10(2 * e / len + 1e-9) });   // (so bright a sound weighs 4 dB more)
   }
   freewheel(rate, lufs) {
     let i = 0; while (i < TICKS.length - 1 && rate > Math.sqrt(TICKS[i] * TICKS[i + 1])) i++;
-    this.wheel.forEach((L, k) => L.set(rate > 2 && k === i ? lufs : null, clamp(rate / TICKS[k], 0.5, 2), 0, 0, 0.03));
+    this.wheel.forEach((L, k) => L.set(rate > 2 && k === i ? lufs : null, clamp(rate / TICKS[k], 0.5, 2), 11000, 0, 0.03));
   }
   // kerbs, and the joints between the slabs of a walk
   bikeHits(dt) {
@@ -137,7 +138,7 @@ export class Foley {
   step(kind, gain = 1, soft = 0) {
     const n = STEP[kind] || 'paved', M = this.a.mix; if (!this.bank) return false; this.foot ^= 1;
     const run = gain > 1.1; if (n === 'snow' && !this.bank.has('wet')) { this.wantWet = true; return false; }
-    return this.bank.hit(n, M.move, (run ? -25.5 : -29) + 6 * Math.log2(clamp(gain, 0.3, 1.6) / (run ? 1.3 : 0.9)) + soft, { rate: run ? 1.06 : 0.97, pan: this.foot ? 0.1 : -0.1, vary: 0.1, soft: 2.5, verb: kind === 'tunnel' ? [this.a.verb, 0.5] : null });
+    return this.bank.hit(n, M.move, (run ? -25.5 : -26.5) + 6 * Math.log2(clamp(gain, 0.3, 1.6) / (run ? 1.3 : 0.9)) + soft, { rate: run ? 1.06 : 0.97, pan: this.foot ? 0.1 : -0.1, vary: 0.1, soft: 2.5, verb: kind === 'tunnel' ? [this.a.verb, 0.5] : null });
   }
   // main.js says "landed" the frame it happens; a move of its own (bus 'move') may say so too, with the speed
   touch() { this.dueLand = Math.max(2, -this.vyMin || 4); }

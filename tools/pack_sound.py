@@ -160,6 +160,11 @@ os.makedirs(OUT, exist_ok=True); bank = {}; total = 0
 for file, L in S.items():
     parts, t = [np.zeros(int(HEAD * SR))], HEAD; parts[0][int(.12 * SR):int(.12 * SR) + 3] = [.9, -.9, .5]; info = {}
     for name, d, k in L:
+        if file in ('move', 'wet') and 'xf' not in k:   # a step's click is far louder than the step: round it off until the step can be heard
+            for _ in range(6):
+                short = REF + 1.5 + db(np.abs(d).max()) - loudness(d)
+                if short < .5: break
+                p = np.abs(d).max(); w = 10 ** (-min(short, 9) / 28) * p; a = np.abs(d); d = np.sign(d) * np.where(a < w * .7, a, w * .7 + w * .3 * np.tanh((a - w * .7) / (w * .3)))
         g = REF - loudness(d); pk = db(np.abs(d).max()); g = min(g, -1.5 - pk); d = d * 10 ** (g / 20)
         info[name] = [round(t, 4), round(len(d) / SR, 4), round(loudness(d), 1)] + ([k.get('xf', 0), round(k.get('ls', 0), 4), k.get('eq', 0), k.get('m', 0)] if 'xf' in k else [0, 0, 0, k['m']] if 'm' in k else [])
         n = int(np.ceil((len(d) + GAP * SR))); parts.append(np.pad(d, (0, n - len(d)))); t += n / SR

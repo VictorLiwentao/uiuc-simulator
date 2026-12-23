@@ -8,7 +8,7 @@
 // The score steps back while you do something that has a sound of its own: DIP says by how many dB, foley.js says when.
 // It moves slowly (IN, OUT), so it reads as the music making room, not as pumping; and it gives way most in the band
 // where tyres, steps and wind live (the peaking filter). `npm run sound` measures that it is enough (ABOVE).
-export const DIP = { still: 0, walk: 2, run: 5, bike: 8, board: 7, air: 5.5, belly: 5, inside: 3 };   // dB
+export const DIP = { still: 0, walk: 4.5, run: 6.5, bike: 8, board: 8, air: 7, belly: 7.5, inside: 3 };   // dB
 export const ABOVE = { steady: 5, hit: 3 };   // LU over the score: a sound that goes on, a single one (loudest 0.4 s)
 export const IN = 0.45, OUT = 1.3;            // seconds (time constants)
 export const SLIDER = 0.7;                    // where the effects slider starts: levels below are LUFS at that setting
