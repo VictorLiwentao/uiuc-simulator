@@ -8,15 +8,15 @@ import { treeMaterial } from '../trees.js';
 import { acornGeo } from '../fun/secrets.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), YUP = V(0, 1, 0), C = (c) => new THREE.Color(c);
-const ADD = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };   // (light added on top; whether a pixel is sky, its alpha, stays)
+export const ADD = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };   // (light added on top; whether a pixel is sky, its alpha, stays)
 const rng = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 const L = LAYER;
 export const COLORS = { stone: '#d9d0bd', stone2: '#c6bca6', brick: '#9c4a31', wood: '#8a5a34', iron: '#23282e', brass: '#d9a441', orange: '#e8590c', blue: '#13294b', cream: '#f4ead6', copper: '#6fa08c', leaf: '#ffb52e', glass: '#a9ecff' };
 
 // ---- pieces of scenery: any geometry with a colour and one of the photographed surfaces, joined into one mesh a ball
 const tmpM = new THREE.Matrix4();
-function piece(geo, color, layer = -1, m = null, o = {}) {
-  const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position, n = g.attributes.normal, N = p.count, uv = new Float32Array(N * 2), col = new Float32Array(N * 3), lay = new Float32Array(N).fill(layer), c = C(color), k = o.shade;
+export function piece(geo, color, layer = -1, m = null, o = {}) {
+  const g = geo.index ? geo.toNonIndexed() : geo, p = g.attributes.position, n = g.attributes.normal, N = p.count, uv = new Float32Array(N * 2), col = new Float32Array(N * 3), lay = new Float32Array(N).fill(o.glow ? -2 - 0.5 * Math.min(1, +o.glow) : o.metal ? -4 : layer), c = C(color), k = o.shade;
   if (o.uv) { for (let i = 0; i < N * 2; i += 2) { uv[i] = g.attributes.uv.array[i] * o.uv[0]; uv[i + 1] = g.attributes.uv.array[i + 1] * o.uv[1]; } }
   else for (let i = 0; i < N; i++) { const t = i - i % 3, ax = Math.abs(n.getX(t) + n.getX(t + 1) + n.getX(t + 2)), ay = Math.abs(n.getY(t) + n.getY(t + 1) + n.getY(t + 2)), az = Math.abs(n.getZ(t) + n.getZ(t + 1) + n.getZ(t + 2)), x = p.getX(i), y = p.getY(i), z = p.getZ(i); if (ay >= ax && ay >= az) { uv[i * 2] = x; uv[i * 2 + 1] = z; } else if (ax > az) { uv[i * 2] = z; uv[i * 2 + 1] = y; } else { uv[i * 2] = x; uv[i * 2 + 1] = y; } }
   for (let i = 0; i < N; i++) { const s = k ? k(p.getX(i), p.getY(i), p.getZ(i)) : 1; col[i * 3] = c.r * s; col[i * 3 + 1] = c.g * s; col[i * 3 + 2] = c.b * s; }
@@ -33,6 +33,8 @@ export function matter(extra) {
     texUniforms(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aL; varying float vL; varying vec2 vM;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vL = aL; vM = uv;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vL; varying vec2 vM;\n' + GLSL_TEX)
       .replace('#include <color_fragment>', '#include <color_fragment>\n if (vL > -0.5) diffuseColor.rgb *= mix(vec3(1.0), texDetail(vM, int(vL + 0.5)), 0.85);')
+      // (glow: it shines by itself; metal: brass)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vL < -3.5 ? 0.3 : roughness;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vL < -3.5 ? 0.85 : metalness;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (vL < -1.5 && vL > -3.0) totalEmissiveRadiance += vColor.rgb * (-vL - 2.0) * 2.6; else if (vL < -3.5) totalEmissiveRadiance += vColor.rgb * 0.16;')
       .replace('#include <normal_fragment_maps>', `if (vL > -0.5) { vec3 n1 = texNR(vM, int(vL + 0.5)).xyz, dp1 = dFdx(-vViewPosition), dp2 = dFdy(-vViewPosition); vec2 d1 = dFdx(vM), d2 = dFdy(vM);
         vec3 a = cross(dp2, normal), b = cross(normal, dp1), T = a * d1.x + b * d2.x, B = a * d1.y + b * d2.y; float q = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-12)); normal = normalize(T * q * n1.x * uTexOn + B * q * n1.y * uTexOn + normal * n1.z); }`);
   };
@@ -92,7 +94,7 @@ function sky() {
   const s = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), m); s.frustumCulled = false; s.renderOrder = -10; s.name = 'planet-sky'; return s;
 }
 // the light all round, for reflections and the shade
-function envOf(renderer) {
+export function envOf(renderer) {
   const sc = new THREE.Scene(); sc.add(new THREE.Mesh(new THREE.SphereGeometry(10, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec3 d; void main() { vec3 v = normalize(d); float s = pow(max(0.0, dot(v, normalize(vec3(0.4, 0.75, 0.5)))), 6.0); gl_FragColor = vec4(vec3(0.34, 0.42, 0.62) + vec3(0.12, 0.13, 0.14) * v.y + vec3(2.2, 1.7, 1.1) * s, 1.0); }' })));
   const g = new THREE.PMREMGenerator(renderer), rt = g.fromScene(sc, 0.03); g.dispose(); return rt.texture;
 }
@@ -126,7 +128,7 @@ const LOOK = {
     add(new THREE.CylinderGeometry(1.56, 1.5, 0.2, 48), COLORS.stone, L.concrete, m, 0, b + 1.72, 0); add(new THREE.SphereGeometry(1.42, 48, 18, 0, 7, 0, Math.PI / 2).scale(1, 0.86, 1), COLORS.copper, L.slate, m, 0, b + 1.8, 0, { shade: (x, y, z) => 0.82 + 0.25 * Math.abs(Math.sin(Math.atan2(z, x) * 10)) }); add(new THREE.CylinderGeometry(0.24, 0.28, 0.4, 16), COLORS.stone, -1, m, 0, b + 3.15, 0); add(new THREE.SphereGeometry(0.26, 16, 8, 0, 7, 0, Math.PI / 2), COLORS.copper, -1, m, 0, b + 3.35, 0); add(new THREE.ConeGeometry(0.03, 0.7, 6), COLORS.brass, -1, m, 0, b + 3.9, 0);
   },
 };
-function drumMesh(s, R, ink) {   // the band's big drum, lying down: a skin you can see give
+export function drumMesh(s, R, ink) {   // the band's big drum, lying down: a skin you can see give
   const g = new THREE.Group(), r = s.r, h = s.h; g.matrixAutoUpdate = false; g.matrix.copy(stand(s, R)); const add = [], p = (geo, c, x = 0, y = 0, z = 0, l = -1) => add.push(piece(geo, c, l, tmpM.makeTranslation(x, y, z)));
   p(new THREE.CylinderGeometry(r - 0.04, r - 0.04, h + 0.4, 48, 1, true), COLORS.blue, 0, h / 2 - 0.2, 0); for (const y of [0.05, h - 0.05]) p(new THREE.TorusGeometry(r, 0.075, 8, 56).rotateX(Math.PI / 2), COLORS.orange, 0, y, 0);
   for (let i = 0; i < 12; i++) { const t = i / 12 * Math.PI * 2; p(new THREE.CylinderGeometry(0.028, 0.028, h, 6), COLORS.brass, Math.cos(t) * (r + 0.06), h / 2, Math.sin(t) * (r + 0.06)); }
@@ -135,12 +137,12 @@ function drumMesh(s, R, ink) {   // the band's big drum, lying down: a skin you 
   c.fillStyle = COLORS.orange; for (let i = 0; i < 4; i++) { c.save(); c.rotate(i * Math.PI / 2); c.beginPath(); c.moveTo(0, -78); c.lineTo(26, -44); c.lineTo(10, -44); c.lineTo(10, -20); c.lineTo(-10, -20); c.lineTo(-10, -44); c.lineTo(-26, -44); c.closePath(); c.fill(); c.restore(); } const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const skin = new THREE.Mesh(new THREE.CircleGeometry(r - 0.03, 48, 0, Math.PI * 2).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, emissive: '#fff2d6', emissiveMap: tex, emissiveIntensity: 0 })); skin.geometry = (() => { const q = new THREE.RingGeometry(0.001, r - 0.03, 48, 8).rotateX(-Math.PI / 2); return q; })(); skin.position.y = h; skin.receiveShadow = true; g.add(skin); g.skin = skin; g.updateMatrix = () => {}; return g;
 }
-function leafGeo() {   // an elm leaf, a little cupped
+export function leafGeo() {   // an elm leaf, a little cupped
   const s = new THREE.Shape(); s.moveTo(0, -0.3); s.bezierCurveTo(0.2, -0.24, 0.24, 0.06, 0, 0.36); s.bezierCurveTo(-0.24, 0.06, -0.2, -0.24, 0, -0.3); const g = new THREE.ExtrudeGeometry(s, { depth: 0.035, bevelEnabled: true, bevelSize: 0.018, bevelThickness: 0.018, bevelSegments: 2, curveSegments: 8 }), st = new THREE.CylinderGeometry(0.014, 0.018, 0.16, 6).translate(0, -0.38, 0.017), m = mergeGeometries([g, st.toNonIndexed()].map(q => { for (const k of Object.keys(q.attributes)) if (!/position|normal/.test(k)) q.deleteAttribute(k); return q; }));
   const p = m.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) - 0.017 + p.getX(i) ** 2 * 1.1); m.computeVertexNormals(); return m;
 }
 // specks: dust, sparks and the glitter behind things. Each has its own way down
-class Specks {
+export class Specks {
   constructor(n, add) {
     this.n = n; this.i = 0; this.p = Array.from({ length: n }, () => ({ t: 1, life: 0, p: V(), v: V(), g: V(), drag: 1, s: 0.1, c: C('#fff'), a: 1 })); const g = this.geo = new THREE.BufferGeometry(); this.P = new Float32Array(n * 3); this.C = new Float32Array(n * 4); this.S = new Float32Array(n);
     g.setAttribute('position', new THREE.BufferAttribute(this.P, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aC', new THREE.BufferAttribute(this.C, 4).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aS', new THREE.BufferAttribute(this.S, 1).setUsage(THREE.DynamicDrawUsage)); this.u = { uH: { value: 600 } };

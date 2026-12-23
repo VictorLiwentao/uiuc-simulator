@@ -391,7 +391,7 @@ function mul3(o, oi, A, ai, B) {
   for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) o[oi + r * 3 + c] = A[ai + r * 3] * B[c] + A[ai + r * 3 + 1] * B[3 + c] + A[ai + r * 3 + 2] * B[6 + c];
 }
 
-const MAXN = 44, MAXF = 64, CAST = 4, BW = NB * 3;   // (CAST: rows for squirrels that act somewhere else: troupe)
+const MAXN = 44, MAXF = 64, CAST = 10, BW = NB * 3;   // (CAST: rows for squirrels that act somewhere else: troupe)
 const MAXP = 120, MAXB = 72;
 
 export class Squirrels {

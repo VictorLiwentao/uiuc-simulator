@@ -1,4 +1,4 @@
-// Through the Observatory's telescope: small round worlds you run all the way round. body.js has the walking on a ball,
+// Through the Observatory's telescope: a star map, four big round worlds (world/), and the Four Moons: small round worlds you run all the way round. body.js has the walking on a ball,
 // play.js what happens, quad.js the first world, draw.js how it looks. This file is the telescope on the lawn, the way in
 // and out, the camera, the words on screen and the result. While you are up there the campus stands still (main.js:
 // game.space), and you stand by the telescope on it.
@@ -14,6 +14,8 @@ import { Play } from './play.js';
 import { quadPlanet } from './quad.js';
 import { PlanetScene, chamfer } from './draw.js';
 import { PlanetSound } from './sound.js';
+import { Stage, starMap } from './world/stage.js';
+import { WORLDS } from './world/list.js';
 
 export const SPOT = { x: 71.5, z: 236.5, yaw: 0.9 };   // (the telescope, on the lawn by the Observatory)
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, V = () => new THREE.Vector3();
@@ -48,7 +50,14 @@ export class Planets {
     G.position.set(SPOT.x, 0, SPOT.z); G.rotation.y = -SPOT.yaw; g.scene.add(G);
     this.mark = this.fun.fx.marker('★', 0.045); this.mark.position.set(SPOT.x, 2.6, SPOT.z); this.mark.visible = false; g.scene.add(this.mark);
   }
-  prompt(P) { if (this.on || this.g.indoors) return null; const d = Math.hypot(P.x - SPOT.x, P.z - SPOT.z); return d < 2.4 && P.y < 1.5 ? { d: d - 0.2, label: 'Look into the telescope', onInteract: () => this.enter() } : null; }
+  prompt(P) { if (this.on || this.g.indoors) return null; const d = Math.hypot(P.x - SPOT.x, P.z - SPOT.z); return d < 2.4 && P.y < 1.5 ? { d: d - 0.2, label: 'Look into the telescope', onInteract: () => this.choose() } : null; }
+  // where to? Then there
+  async choose() {
+    const g = this.g, fun = this.fun; if (this.on || this.busy || this.choosing) return; if (fun.races.run || fun.golf.round) { g.hud.toast('Busy', 'Finish what you\'re doing first.', 2500); return; }
+    this.choosing = true; const was = g.state; g.state = 'chimes'; if (document.pointerLockElement && !document.pointerLockElement.id) document.exitPointerLock(); fun.sfx.secret(); const r = this.rec(), id = await starMap(fun, r.time ? fmtTime(r.time) : ''); this.choosing = false; g.state = was === 'chimes' ? 'play' : was; if (id) this.enter(id);
+  }
+  // a big world: built the first time, let go when you go to another one
+  async world(id) { if (this.stage && this.stage.id === id) return this.stage; if (this.stage) { if (this.stage.view) this.stage.view.dispose(); this.stage = null; } const s = new Stage(this, WORLDS.find(w => w.id === id)); await s.build(); return (this.stage = s); }
 
   // ------------------------------------------------------------------ in and out
   // the screen parts (the lens closes before the world is built)
@@ -57,7 +66,7 @@ export class Planets {
     el.innerHTML = `<div class="tl"><div class="chip lf">${LEAF}<span>0</span><small></small></div><div class="chip gl">${SHARD.repeat(3)}</div><div class="chip time">0:00.0</div></div><div class="name"></div><div class="tip"></div><button class="x">Leave${isTouch ? '' : '<kbd>Esc</kbd>'}</button>`;
     document.body.append(el); const q = (s) => el.querySelector(s); this.ui = { lf: q('.lf'), n: q('.lf span'), of: q('.lf small'), gl: q('.gl'), time: q('.time'), tip: q('.tip'), name: q('.name') }; q('.x').onclick = () => this.leave();
     this.lens = document.createElement('div'); this.lens.id = 'lens'; document.body.append(this.lens);
-    this.onKey = (e) => { if (document.querySelector('.fun-card')) return; if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.leave(); } else if (e.code === 'KeyR' && !e.repeat && this.mode === 'run') { e.preventDefault(); this.again(); } };
+    this.onKey = (e) => { if (this.W) { this.W.key(e); return; } if (document.querySelector('.fun-card')) return; if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.leave(); } else if (e.code === 'KeyR' && !e.repeat && this.mode === 'run') { e.preventDefault(); this.again(); } };
   }
   build() {
     this.play = new Play(quadPlanet()); this.view = new PlanetScene(this.g, this.play); this.sound = new PlanetSound(this.fun.sfx); this.wire(); this.ui.of.textContent = '/ ' + this.play.leaves.length;
@@ -65,19 +74,19 @@ export class Planets {
   // the round of the telescope closing (k 1 to 0) and opening again
   iris(k) { const s = this.lens.style; if (k >= 1) { s.display = 'none'; return; } const r = Math.max(0, k) ** 1.6 * 72; s.display = 'block'; s.background = `radial-gradient(circle at 50% 50%, transparent ${Math.max(0, r - 0.4)}vmax, #b98a3c ${r}vmax, #3a2a14 ${r + (r > 0 ? 0.7 : 0)}vmax, #04060c ${r + (r > 0 ? 1.6 : 0)}vmax)`; }
   wipe(from, to, sec) { return new Promise((ok) => { const t0 = performance.now(), f = () => { const u = Math.min(1, (performance.now() - t0) / 1000 / sec); this.iris(from + (to - from) * u); if (u < 1) requestAnimationFrame(f); else ok(); }; f(); }); }
-  async enter() {
+  async enter(id = 'moons') {
     const g = this.g, fun = this.fun, P = g.player; if (this.on || this.busy) return; if (fun.races.run || fun.golf.round) { g.hud.toast('Busy', 'Finish what you\'re doing first.', 2500); return; }
     if (P.boarding) P.dismount(true); if (P.riding) P.setBike(false); this.busy = true; this.prev = g.state === 'chimes' ? 'play' : g.state; g.state = 'chimes'; if (document.pointerLockElement && !document.pointerLockElement.id) document.exitPointerLock();
     fun.sfx.secret(); if (!this.lens) this.dress(); await this.wipe(1, 0, 0.7);
-    try { if (!this.view) this.build(); } catch (e) { console.error(e); this.view = null; this.busy = false; g.state = this.prev; this.iris(1); g.hud.toast('The Observatory', 'Clouds in the way. Try again in a moment.', 3500); return; }   // (built in the dark; never leaves you stuck)
-    this.on = true; this.saved = { terrain: g.terrain.k, snow: U.uSnow.value, wet: U.uWet.value, grey: TU.uIblGrey ? TU.uIblGrey.value : 0, exp: g.renderer.toneMappingExposure, pos: P.obj.position.clone(), rot: P.obj.rotation.clone() }; if (g.terrain.k) g.terrain.setEnabled(false); U.uSnow.value = U.uWet.value = 0; if (TU.uIblGrey) TU.uIblGrey.value = 0;
-    g.space = this; P.foot.away = true; P.foot.pose.reset(); P.leanG.rotation.x = 0; this.view.scene.add(P.obj); this.pose.bind(P.char); g.post.setScene(this.view.scene); if (g.post.setAORadius) g.post.setAORadius(0.8);
-    g.hud.root.classList.add('hidden'); g.input.showTouch(true); this.el.classList.add('on'); this.el.classList.toggle('touch', byHand()); document.body.classList.add('offworld'); addEventListener('keydown', this.onKey, true); bus.emit('space', { on: true }); this.again(true); this.update(1 / 60);
-    try { await g.renderer.compileAsync(this.view.scene, g.camera); } catch { /* older drivers: compile on first draw */ }
-    this.mode = 'run'; fun.bump('planets'); bus.emit('planet', { level: 'quad', what: 'start' }); this.busy = false; await this.wipe(0, 1, 0.9);
+    let W = null; try { if (id !== 'moons') W = await this.world(id); else if (!this.view) this.build(); } catch (e) { console.error(e); if (id === 'moons') this.view = null; else this.stage = null; this.busy = false; g.state = this.prev; this.iris(1); g.hud.toast('The Observatory', 'Clouds in the way. Try again in a moment.', 3500); return; }   // (built in the dark; never leaves you stuck)
+    this.W = W; const view = W ? W.view : this.view; this.on = true; this.saved = { terrain: g.terrain.k, snow: U.uSnow.value, wet: U.uWet.value, grey: TU.uIblGrey ? TU.uIblGrey.value : 0, exp: g.renderer.toneMappingExposure, pos: P.obj.position.clone(), rot: P.obj.rotation.clone() }; if (g.terrain.k) g.terrain.setEnabled(false); U.uSnow.value = U.uWet.value = 0; if (TU.uIblGrey) TU.uIblGrey.value = 0;
+    g.space = this; P.foot.away = true; P.foot.pose.reset(); P.leanG.rotation.x = 0; view.scene.add(P.obj); this.pose.bind(P.char); g.post.setScene(view.scene); if (g.post.setAORadius) g.post.setAORadius(0.8);
+    g.hud.root.classList.add('hidden'); g.input.showTouch(true); const el = W ? W.el : this.el; el.classList.add('on'); el.classList.toggle('touch', byHand()); document.body.classList.add('offworld'); addEventListener('keydown', this.onKey, true); bus.emit('space', W ? { on: true, world: W.id } : { on: true }); if (W) W.begin(); else this.again(true); this.update(1 / 60);
+    try { await g.renderer.compileAsync(view.scene, g.camera); } catch { /* older drivers: compile on first draw */ }
+    if (W) W.mode = 'run'; else this.mode = 'run'; fun.bump('planets'); bus.emit('planet', { level: W ? 'w-' + W.id : 'quad', what: 'start' }); this.busy = false; await this.wipe(0, 1, 0.9);
   }
   async leave() {
-    if (!this.on || this.busy) return; const g = this.g, P = g.player; this.busy = true; await this.wipe(1, 0, 0.6); const s = this.saved;
+    if (!this.on || this.busy) return; const g = this.g, P = g.player; this.busy = true; await this.wipe(1, 0, 0.6); const s = this.saved; if (this.W) { this.W.gone(); this.W.el.classList.remove('on'); }
     this.on = false; g.space = null; removeEventListener('keydown', this.onKey, true); this.el.classList.remove('on', 'end'); document.body.classList.remove('offworld', 'off-end'); this.pose.reset(); g.scene.add(P.obj); P.obj.quaternion.identity(); P.obj.rotation.set(0, Math.PI - P.facing, 0); P.obj.position.copy(P.pos); P.obj.scale.setScalar(1); P.foot.away = true; P.foot.m.reset(); P.vy = 0; P.speed = 0;
     if (s.terrain) g.terrain.setEnabled(true); U.uSnow.value = s.snow; U.uWet.value = s.wet; if (TU.uIblGrey) TU.uIblGrey.value = s.grey; g.renderer.toneMappingExposure = s.exp; g.post.setScene(g.scene); if (g.post.setAORadius) g.post.setAORadius(1.4);
     g.rig.hasHead = false; g.camera.up.set(0, 1, 0); g.camera.fov = g.rig.fovBase; g.camera.updateProjectionMatrix(); g.hud.root.classList.remove('hidden'); if (g.input.setMove) g.input.setMove(''); bus.emit('space', { on: false }); if (g.state === 'chimes') g.state = this.prev || 'play'; g.renderer.shadowMap.needsUpdate = true;
@@ -122,6 +131,7 @@ export class Planets {
   update(dt) {
     this.t += dt; const g = this.g;
     if (!this.on) { const P = g.player.pos, d = Math.hypot(P.x - SPOT.x, P.z - SPOT.z); this.mark.visible = d < 130 && g.state === 'play' && !g.indoors; if (this.mark.visible) this.mark.position.y = 2.55 + Math.abs(Math.sin(this.t * 2.6)) * 0.14; return; }
+    if (this.W) { this.W.update(dt); return; }
     const p = this.play, b = p.body; if (this.mode === 'run') { let left = Math.min(dt, 0.1); const inp = this.bot ? this.bot(left) : this.input(dt); for (let first = true; left > 1e-5 && !p.done; first = false) { const h = Math.min(left, 1 / 50); p.step(h, first ? inp : { ...inp, press: false, duckPress: false }); left -= h; } const s = p.clock, m = Math.floor(s / 60); this.ui.time.textContent = `${m}:${(s - m * 60).toFixed(1).padStart(4, '0')}`; }
     if (this.mode === 'end') { this.mt += dt; b.pos.addScaledVector(this.endUp, dt * (5 + this.mt * 9) * (this.mt < 2.4 ? 1 : 0)); b.fwd.applyAxisAngle(this.endUp, dt * 5); if (this.mt > 3.2 && !this.shown) { this.shown = true; this.card(); } }
     this.chainT -= dt; if (this.tipT > 0 && (this.tipT -= dt) <= 0) this.ui.tip.classList.remove('on'); if (this.nameT > 0 && (this.nameT -= dt) <= 0) this.ui.name.classList.remove('on');
