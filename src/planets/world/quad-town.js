@@ -10,7 +10,7 @@ export function town(w) {
     for (let i = 0; i < 4; i++) w.leaf(s.p(i < 2 ? -3.6 + i * 1.6 : 0.6 + i * 1, 6.1, 0)); w.leaf(s.p(0, 10.6, 0)); return s;
   });
   // the piles: [site, x, z]
-  const E = S.elms, L = S.lawn, at = [[E, -6, -14], [E, 8, 4], [E, -8, 3], [E, 6, -16], [L, 11, -11], [L, -12, 11], [L, 11, 12]]; for (const i of [0, 1, 3, 4]) at.push([S.halls[i], i % 2 ? 7.2 : -7.2, 2.4]);
+  const E = S.elms, L = S.lawn, at = [[E, -6, -14], [E, 8, 4], [E, -8, 3], [E, -3, 17], [L, 11, -11], [L, -12, 11], [L, 11, 12]]; for (const i of [0, 1, 3, 4]) at.push([S.halls[i], i % 2 ? 7.2 : -7.2, 2.4]);
   S.piles = at.map(([s, x, z], i) => { const q = s.at(x, z, i * 50); q.cyl(0, 0, 1.45, 0.7, { look: 'none', bounce: 13.5, nosafe: true, onland(W, o) { W.fx('burst', q.p(0, 1, 0), { n: 34, c: LEAVES, sp: 5 }); void o; } }); return q; });
   for (const q of S.piles) for (const h of [2.8, 4.2]) w.leaf(q.p(0, h, 0));
 }
