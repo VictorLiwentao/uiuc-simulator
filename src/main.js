@@ -8,6 +8,7 @@ import { buildBuildings } from './buildings.js';
 import { buildGround } from './ground.js';
 import { planCourts, buildCourts, solidCourts } from './courts.js';
 import { Trees, FAR_SHAPE } from './trees.js';
+import { MoveFx } from './movefx.js';
 import { Collision } from './collision.js';
 import { Input } from './input.js';
 import { Player } from './player.js';
@@ -425,9 +426,11 @@ async function boot() {
   const lamps = game.lamps = new Lamps(game);
   const interiors = game.interiors = new Interiors(game);   // enterable buildings and shops
   const title = game.title = new Title(game);               // the title menu and the start / travel picker
+  const moveFx = game.moveFx = new MoveFx(game);
   const gadgets = game.gadgets = new Gadgets(game);         // the Illini Suit and the human cannon
   const eyes = params.has('noeyes') ? null : (env.eyes = game.eyes = new Eyes(game));   // the picture brightens as you get used to the shade
   const passport = game.passport = new Passport(game);      // everything you have done, and the daily challenge
+  passport.add(moveFx.section());
   const share = game.share = new Share(game);               // shared race challenges and places
   const guide = game.guide = new Guide(game);               // the guided start for first-time players
   const install = game.install = new Install(game);         // the Home Screen app: install card, offline cache
@@ -497,6 +500,7 @@ async function boot() {
     else if (game.state === 'pick') title.camera(dt);
     else if (game.state === 'custom') hud.customCamera(dt);
     gadgets.update(dt);   // after the player and camera moved
+    moveFx.update(dt);
     weather.update(dt);
     if (eyes) eyes.update(dt);
     env.update(dt, focus, camera.position);

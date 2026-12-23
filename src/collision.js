@@ -56,6 +56,7 @@ export class Collision {
     return inside;
   }
   // water is crossable wherever a road or path runs over it (a bridge); set by main once the surface index exists
+  top(rec, x, z) { return topAt(rec, x, z); }
   blocks(p, x, z) { return !(p.water && this.passable && this.passable(x, z)); }
   inside(x, z, y = 0) {
     let hit = null;

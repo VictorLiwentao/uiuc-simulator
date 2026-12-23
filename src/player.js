@@ -7,6 +7,7 @@ import { Character, loadLook } from './people.js';
 import { makeBike } from './vehicles.js';
 import { bus } from './bus.js';
 import { plantFeet } from './footing.js';
+import { OnFoot } from './onfoot.js';
 // The people themselves (looks, the Character rig, the crowd) live in people.js; re-exported for older imports.
 export { Character, LOOKS, loadLook, saveLook } from './people.js';
 
@@ -402,7 +403,7 @@ export class Player {
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.yaw = 0; this.facing = 0;
     this.phase = 0; this.vy = 0; this.onGround = true; this.collision = collision;
     this.riding = false; this.speed = 0; this.t = 0; this.stun = 0; this.sitting = false;
-    this.radius = 0.35; this.boost = 1;
+    this.radius = 0.35; this.boost = 1; this.foot = new OnFoot(this);   // (the moves outdoors)
     // hoverboard
     this.scene = scene;
     this.board = buildBoard(); this.board.visible = false; this.leanG.add(this.board);
@@ -612,10 +613,13 @@ export class Player {
     this._last.copy(this.pos);
     return Math.hypot(moved / Math.max(dt, 1e-4), this.vy);
   }
+  waveArm(t) { waveArm(this.char, t); }
   update(dt, input, camYaw, extForce) {
     this.t += dt;
-    if (this.boarding) return this.updateBoard(dt, input, camYaw, extForce);
+    if (this.boarding) { this.foot.away = true; this.camY = undefined; return this.updateBoard(dt, input, camYaw, extForce); }
     if (input.setBoarding) input.setBoarding(false);
+    if (!this.riding && this.surface && !this.surface.solid) return this.foot.update(dt, input, camYaw, extForce);
+    this.foot.away = true; this.camY = undefined;
     let [ax, ay] = this.stun > 0 ? [0, 0] : input.axis();
     if (this.steerBy && this.riding) { ay = this.steerBy(dt, ax, ay); ax = 0; camYaw = this.facing; }   // (over the handlebars: handlebar.js)
     const sprint = input.isSprint();
@@ -646,7 +650,7 @@ export class Player {
     const wasAir = !this.onGround;
     this.vy -= 12 * dt; this.pos.y += this.vy * dt;
     // indoors the floor has real heights (stairs, a mezzanine): stand on it, and stay on it walking down steps
-    const solid = this.surface && this.surface.solid, fl = solid ? this.surface.height(this.pos.x, this.pos.z) : 0;
+    const solid = this.surface && this.surface.solid, fl = solid ? this.surface.height(this.pos.x, this.pos.z) : this.pos.y > 0.3 ? this.foot.floor(this.pos.x, this.pos.z, this.pos.y) : 0;   // (a bike taken out on a roof stays up there)
     const vyHit = this.vy;
     if (this.pos.y <= fl || (solid && this.onGround && this.vy <= 0 && this.pos.y - fl < 0.4)) { this.pos.y = fl; this.vy = 0; this.onGround = true; }
     else if (solid) this.onGround = false;
