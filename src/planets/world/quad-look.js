@@ -54,6 +54,8 @@ export const looks = {
   top(s, add) { const [h, lo] = at(s); add(cyl(s.r, s.r - 1.6, h - lo, 64), K.cream, L.concrete, 0, (h + lo) / 2, 0); add(cyl(s.r - 0.5, s.r - 0.5, 0.02, 64), K.brick, L.brick, 0, h + 0.006, 0); add(new THREE.RingGeometry(2.4, 2.8, 48).rotateX(-Math.PI / 2), K.cream, L.concrete, 0, h + 0.02, 0); add(new THREE.RingGeometry(6.3, 6.6, 64).rotateX(-Math.PI / 2), K.cream, L.concrete, 0, h + 0.02, 0); for (let i = 0; i < 24; i++) { const a = i / 24 * T; add(chamfer(1.1, 0.5, 0.45, 0.06).rotateY(a), K.cream, L.concrete, Math.sin(a) * (s.r - 0.24), h - 0.02, Math.cos(a) * (s.r - 0.24)); } },
 };
 
+// a fallen leaf with five points
+const maple = () => { const s = new THREE.Shape(), l = [[0, -0.13], [0.018, -0.05], [0.1, -0.055], [0.07, -0.01], [0.13, 0.05], [0.055, 0.045], [0, 0.14], [-0.055, 0.045], [-0.13, 0.05], [-0.07, -0.01], [-0.1, -0.055], [-0.018, -0.05]]; l.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); return new THREE.ShapeGeometry(s); };
 export default {
   ...rules, looks,
   sky: { top: '#1b559c', mid: '#8fbfe2', low: '#ffd9a8', sun: '#ffe2b0', stars: 0.12, clouds: 0.95, glow: 1, cloud: '#fff0dc', haze: '#efc9a6' }, haze: 0.0042,
@@ -71,7 +73,7 @@ export default {
   dress(view, w) {
     const J = (l) => mergeGeometries(l), m = new THREE.Matrix4(), t = (x, y, z) => m.makeTranslation(x, y, z).clone(), far = (d, c) => Math.acos(Math.min(1, d.dot(c))) * R;
     // fallen leaves: thick under the trees, a few everywhere
-    const leaf = (c, x, z, a) => piece(new THREE.CircleGeometry(0.1, 5, 0.3).scale(1, 0.62, 1).rotateX(-1.45).rotateY(a), c, -1, t(x, 0.03, z)), near = (d) => { const e = far(d, AT.elms); return e < 24 ? 0.9 : 0.3; };
+    const leaf = (c, x, z, a) => piece(maple().rotateX(-1.45).rotateY(a), c, -1, t(x, 0.03, z)), near = (d) => { const e = far(d, AT.elms); return e < 24 ? 0.9 : 0.3; };
     view.scatter({ geo: J([leaf('#d9691c', 0, 0, 0), leaf('#e8a02a', 0.34, 0.12, 2), leaf('#b8421a', -0.2, 0.31, 4), leaf('#e0b43a', 0.08, -0.36, 1)]), n: 0.55, s: [0.8, 1.5], up: 0.03, far: 26, where: (d, p) => (p[1] < 0 || p[2] < 0.3 ? 0 : near(d)) });
     // asters and black-eyed Susans, in drifts
     const flower = (c, x, z, h, k) => [piece(new THREE.CylinderGeometry(0.012, 0.014, h, 4), '#5f7a2c', -1, t(x, h / 2, z)), piece(new THREE.ConeGeometry(0.1 * k, 0.05, 7).rotateX(Math.PI), c, -1, t(x, h, z)), piece(new THREE.SphereGeometry(0.032 * k, 6, 4), c === '#f2b51d' ? '#3a2413' : '#f2c84a', -1, t(x, h + 0.03, z))], drift = (d, s) => smooth(0.6, 0.72, noise(d.x * 9 + s, d.y * 9, d.z * 9));
