@@ -188,7 +188,7 @@ export function boardRows(B, n = 10) {
 export function sideRow(r, mine, rankLabel) {
   const s = SIDE[r.id];
   return `<div class="hc-row${r.id === mine ? ' me' : ''}${r.rank === 1 ? ' first' : ''}${r.n ? '' : ' zero'}" title="${esc(s.name)}"><span class="rk">${r.n ? rankLabel : '–'}</span>${disc(r.id)}
-    <span class="nm"><b class="full">${esc(s.name)}</b><b class="short">${esc(s.short)}</b><span>${r.n ? `${ch1(r.pts)} credit hours · ${r.n} player${r.n > 1 ? 's' : ''}` : 'No credit hours yet this week'}</span></span>
+    <span class="nm"><b class="full">${esc(s.name)}</b><b class="short">${esc(s.short)}</b><span>${r.n ? `${ch1(r.pts)} study hours · ${r.n} player${r.n > 1 ? 's' : ''}` : 'No study hours yet this week'}</span></span>
     ${r.n ? `<span class="sc"><b>${ch1(r.score)}</b><span>per player</span></span>` : '<span></span>'}</div>`;
 }
 export function pickGrid(cur, sel) {
@@ -199,6 +199,6 @@ export const lastWeek = (L, title) => {
   return `<div class="hc-last">${CUP_ICON}<div><small>${esc(title || 'Last week\'s cup')}</small><b>${esc(s.short)}</b></div></div>`;
 };
 export const nameNote = () => `Your best time this week on each course goes on a public board with your player name: the same name other players see over your head. Nothing else about you is shown. Choose to appear as "A visitor" instead, or change your name here or in Dress for class.`;
-export const cupNote = () => `Credit hours you earn while playing count for your side, up to ${CUP.dayCap} a day. Sides are ranked by credit hours per player, so small colleges compete on equal terms (a side with only a few players is weighed toward the campus average until more join). A new week starts Monday at midnight, Champaign time.`;
+export const cupNote = () => `Study hours you earn while playing count for your side, up to ${CUP.dayCap} a day. Sides are ranked by study hours per player, so small colleges compete on equal terms (a side with only a few players is weighed toward the campus average until more join). A new week starts Monday at midnight, Champaign time.`;
 export const padHint = () => (isTouch ? 'Tap for every board' : 'Click for every board');
 export { FLAG };

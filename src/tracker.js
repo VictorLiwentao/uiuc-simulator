@@ -49,20 +49,24 @@ export class Tracker {
       ['blocki', () => `Find a Block I token (${game.collect ? game.collect.count() : 0}/16)`, () => game.collect && game.collect.nearest()],
       ['gameday', () => (A.state.stadium ? 'Visit State Farm Center' : 'Visit Memorial Stadium'), () => at(A.state.stadium ? 'State Farm Center' : 'Memorial Stadium')],
     ];
+    for (const d of this.defs) d.journal = true;
+    // what the adviser suggests (src/degree) comes before the journal's own goals: the first of them is on the compass until
+    // you pick another (T), and T goes through those three before the rest
+    this.defs.unshift(...[0, 1, 2].map(i => { const at = () => { const D = game.degree, o = D && D.next()[i]; return o && o.spot ? o : null; }; const d = ['next' + i, () => { const o = at(); return o ? o.spot.label : ''; }, () => { const o = at(); return o && o.spot; }]; d.next = i; d.info = at; return d; }));
     this.cur = null; this.t = 0;
   }
   pos(t) { const p = t && t(); if (!p) return null; return Array.isArray(p) ? { x: p[0], z: p[1] } : { x: p.x, z: p.z }; }
-  goals() {
+  goals(journal) {   // (journal: only its own goals, for the adviser)
     const A = this.g.activities, P = this.g.player.pos, out = [];
-    for (const [id, label, target] of this.defs) {
-      if (A.isDone(id)) continue;
+    for (const def of this.defs) {
+      const [id, label, target] = def; if (A.isDone(id) || (journal && !def.journal)) continue;
       const p = this.pos(target); if (!p) continue;
-      out.push({ id, label: typeof label === 'function' ? label() : label, x: p.x, z: p.z, d: Math.hypot(p.x - P.x, p.z - P.z) });
+      out.push({ id, label: typeof label === 'function' ? label() : label, x: p.x, z: p.z, d: Math.hypot(p.x - P.x, p.z - P.z), journal: !!def.journal, next: def.next, info: def.info && def.info() });
     }
     return out;
   }
   cycle() {
-    const gs = this.goals().sort((a, b) => a.d - b.d); if (!gs.length) return;
+    const gs = this.goals().sort(order); if (!gs.length) return;
     const i = gs.findIndex(g => g.id === (this.cur && this.cur.id));
     const next = gs[(i + 1) % gs.length]; this.sel = next.id; localStorage.setItem('uiuc.track', next.id);
     this.g.hud.toast('Next goal', `${next.label} · ${fmt(next.d)}`, 2600);
@@ -77,7 +81,7 @@ export class Tracker {
       this.t = 0.25;
       const gs = this.goals();
       let c = gs.find(x => x.id === this.sel);
-      if (!c) { c = gs.sort((a, b) => a.d - b.d)[0] || null; if (this.cur && c && this.cur.id !== c.id && this.g.activities.isDone(this.cur.id)) this.g.hud.toast('Next goal', `${c.label} · ${fmt(c.d)}`, 3200); }
+      if (!c) { c = gs.sort(order)[0] || null; if (this.cur && c && this.cur.id !== c.id && this.g.activities.isDone(this.cur.id)) this.g.hud.toast('Next goal', `${c.label} · ${fmt(c.d)}`, 3200); }
       this.cur = c;
       const gt = c ? c.label : 'Every goal done. Enjoy campus!', gd = c ? `${fmt(c.d)} away${isTouch ? '' : ' · <kbd>T</kbd> next'}` : '';
       if (gt !== this._gt) { this._gt = gt; this.goalEl.querySelector('.gt').textContent = gt; }   // (DOM writes only on change)
@@ -168,5 +172,6 @@ const COMPASS = ['Illini Union', 'Main Library', 'Foellinger Auditorium', 'Activ
   'Downtown Champaign', 'Downtown Urbana', 'Illinois Terminal', 'Carle Foundation Hospital', 'Crystal Lake Park'];
 // the strip's fading colours, in 1% alpha steps (built once, not a new string per tick per frame)
 const ramp = (rgb) => Array.from({ length: 101 }, (_, q) => `rgba(${rgb},${q / 100})`), CREAM = ramp('244,234,216'), GOLD = ramp('201,163,92');
+const order = (a, b) => (a.next ?? 9) - (b.next ?? 9) || a.d - b.d;
 function fmt(d) { return d > 950 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 5) * 5 + ' m'; }
 function shortLabel(n) { return ({ 'Electrical and Computer Engineering Building': 'ECEB', 'Krannert Center for the Performing Arts': 'Krannert Center', 'Activities and Recreation Center': 'ARC', 'Campus Recreation Center East': 'CRCE', 'Business Instructional Facility': 'BIF', 'Campus Instructional Facility': 'CIF', 'Lincoln Avenue Residence Halls': 'Lincoln Ave Halls', 'Pennsylvania Avenue Residence Halls': 'PAR', 'Florida Avenue Residence Halls': 'FAR', 'Illinois Street Residence Halls': 'ISR', 'Grainger Engineering Library': 'Grainger', 'Foellinger Auditorium': 'Foellinger', 'University of Illinois Arboretum': 'Arboretum', 'Memorial Stadium': 'Stadium' })[n] || n; }

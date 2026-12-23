@@ -69,6 +69,7 @@ import { Share, linkedSpot } from './share.js';
 import { Install } from './install.js';
 import { Sill } from './sill.js';
 import { Progress } from './progress.js';
+import { Degree } from './degree/index.js';
 import { Compete } from './compete/index.js';
 import { SkyStreak } from './skystreak.js';
 import { Streaming } from './streaming.js';
@@ -435,6 +436,7 @@ async function boot() {
   const guide = game.guide = new Guide(game);               // the guided start for first-time players
   const install = game.install = new Install(game);         // the Home Screen app: install card, offline cache
   const sill = game.sill = new Sill(game);                  // your squirrel feeder, and who visited while you were away
+  const degree = game.degree = new Degree(game);            // the classes you have passed, and what to take next
   const progress = game.progress = new Progress(game);      // credit hours, semesters and what they unlock
   const streak = game.streak = new SkyStreak(game);         // Sky Streak combos in the Illini Suit
   const compete = game.compete = new Compete(game);         // weekly race boards and the Hall Cup
@@ -525,7 +527,7 @@ async function boot() {
     street.update(dt, focus);
     fun.update(dt);
     passport.update(dt); share.update(dt); guide.update(dt);
-    install.update(dt); sill.update(dt); progress.update(dt); streak.update(dt);
+    install.update(dt); sill.update(dt); degree.update(dt); progress.update(dt); streak.update(dt);
     compete.update(dt);
     social.update(dt);
     travel.update(dt);

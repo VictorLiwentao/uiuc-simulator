@@ -19,13 +19,9 @@ import { WallRun } from '../wall/index.js';
 import { Planets } from '../planets/index.js';
 import { TowerGame } from '../tower/index.js';
 import { bus } from '../bus.js';
-import { SEMESTERS } from '../progress.js';
+import { LADDER } from '../degree/ladder.js';
 
 const KEY = 'uiuc.fun';
-// where you stand by lifetime acorns earned: the semesters of the credit-hour ladder (src/progress.js, which also runs
-// the semester-up moment), so the shop, the quests tab and the passport all say the same thing
-export const RANKS = SEMESTERS.map(S => [S.at, S.name]);
-
 export class Fun {
   constructor(game) {
     this.g = game; this.t = 0; this.ready = false;
@@ -55,8 +51,8 @@ export class Fun {
     try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); return { ...d, ...s, golf: { ...d.golf, ...(s.golf || {}) } }; } catch { return d; }
   }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.s)); } catch { /* private mode / full */ } }
-  rank(e = this.s.earned) { let r = RANKS[0]; for (const k of RANKS) if (e >= k[0]) r = k; return r; }
-  nextRank(e = this.s.earned) { return RANKS.find(k => k[0] > e) || null; }
+  // where you stand on the way to your degree (src/degree), so the shop, the quests tab and the passport all say the same
+  standing() { return this.g.degree ? this.g.degree.stand() : { n: 1, S: LADDER[0], next: LADDER[1], left: LADDER[1].h, k: 0 }; }
   // add acorns with the counter pop; why is a short label shown under the "+N"
   award(n, why = '', opts = {}) {
     if (!n) return;
@@ -65,7 +61,6 @@ export class Fun {
     if (!opts.quiet) this.sfx.coin(n);
     const P = this.g.player.pos;
     if (n >= 25 && !opts.noFx) this.fx.burst('spark', P.x, P.y + 1.2, P.z, Math.min(40, 8 + n / 10), { speed: 3, up: 0.9 });
-    // (a new semester is noticed and celebrated by src/progress.js, which watches s.earned)
   }
   spend(n) { if (this.s.pts < n) return false; this.s.pts -= n; this.save(); this.ui.setPoints(this.s.pts, true); return true; }
   on(ev, fn) { (this.listeners[ev] || (this.listeners[ev] = [])).push(fn); }

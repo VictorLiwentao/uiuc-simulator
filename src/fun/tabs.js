@@ -55,7 +55,7 @@ export class Tabs {
   }
   go(x, z, name) { const g = this.g; g.hud.menu.close(); g.spawns.travel({ x, z, yaw: 0, name }); }
   quests(root) {
-    const fun = this.fun, Q = fun.quests, S = fun.s, P = this.g.player.pos, [, rank] = fun.rank();
+    const fun = this.fun, Q = fun.quests, S = fun.s, P = this.g.player.pos, rank = fun.standing().S.name;
     const st = (k) => S.stats[k] || 0;
     const rows = Q.defs.filter(d => !d.hidden || Q.isDone(d.id)).map(d => {
       const n = Q.npcs[d.giver], done = Q.isDone(d.id), act = Q.active && Q.active.def === d, dist = Math.hypot(n.x - P.x, n.z - P.z);

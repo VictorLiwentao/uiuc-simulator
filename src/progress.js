@@ -1,55 +1,18 @@
-// Credit hours: everything you do on campus counts toward a degree. Lifetime acorns (fun.s.earned) become credit hours,
-// 15 a semester: eight semesters to graduation (semester 9, walked on the Main Quad in front of Foellinger), then grad
-// school and campus honors. SEMESTERS is the whole ladder in one table: where each semester starts (lifetime acorns), its
-// name, the class standing it gives and what it unlocks (shop item ids: the shop shows them as "Earned in semester N",
-// not for sale, and they are yours from that semester on). The bar under the acorn counter, the semester-up moment, the
-// Passport's transcript, the shop and the bus 'semester' event all read it, so tuning is this table alone.
+// Where your degree shows: the bar under the acorn counter, the semester-up moment, Commencement, the transcript in the
+// Passport and the bus 'semester' event. The hours come from the classes you pass (src/degree: classes.js is the catalogue,
+// ladder.js the semesters and what each unlocks); this file only shows them.
 //
-// Saved in localStorage 'uiuc.progress' (only what nothing else keeps): the highest semester already celebrated (an old
-// save starts at the semester it already has, quietly: no flood of moments or events), the day each was reached, and
-// the diploma. Spending acorns never costs credit hours, and a title never goes down: every old rank's threshold
-// (Sophomore 600, Junior 1800, Senior 3600, Grad Student 6000, Professor Emeritus 9000, Campus Legend 13000) is at or
-// above the semester that now gives it.
+// Saved in localStorage 'uiuc.progress' (only what nothing else keeps): the highest semester already celebrated, the day
+// each was reached, and the diploma. A title never goes down.
 import { bus } from './bus.js';
+import { LADDER as SEMESTERS, PER, GRAD, stand } from './degree/ladder.js';
 import { esc } from './fun/ui.js';
 import { isTouch } from './config.js';
 
 const KEY = 'uiuc.progress';
-export const PER = 15;     // credit hours a semester (eight make the 120 of a bachelor's degree)
-export const GRAD = 9;     // the semester that is graduation
-
-// at: lifetime acorns where it starts. Front-loaded (the guided start alone nearly reaches semester 2), then each step a
-// little longer: graduation (4,400) is a few hours of real play. short: the HUD label when the full name has no room.
-export const SEMESTERS = [
-  { at: 0, name: 'Freshman Fall', short: 'Fr Fall', title: 'Freshman' },
-  { at: 200, name: 'Freshman Spring', short: 'Fr Spring', title: 'Freshman', unlock: ['prairie'], line: 'One semester down. Campus is starting to feel like yours.' },
-  { at: 500, name: 'Sophomore Fall', short: 'So Fall', title: 'Sophomore', unlock: ['leaves'], line: 'Sophomore year. You know every shortcut across the Quad.' },
-  { at: 900, name: 'Sophomore Spring', short: 'So Spring', title: 'Sophomore', unlock: ['flowers'], line: 'Halfway through year two, and the Quad is in bloom.' },
-  { at: 1400, name: 'Junior Fall', short: 'Jr Fall', title: 'Junior', unlock: ['lamplight'], line: 'Junior year: upper-level courses and late walks home under the Quad lamps.' },
-  { at: 2000, name: 'Junior Spring', short: 'Jr Spring', title: 'Junior', unlock: ['crabapple'], line: 'The crabapples are out on the Quad.' },
-  { at: 2700, name: 'Senior Fall', short: 'Sr Fall', title: 'Senior', unlock: ['homecoming'], line: 'Senior year. Homecoming weekend, and the stands are loud.' },
-  { at: 3500, name: 'Senior Spring', short: 'Sr Spring', title: 'Senior', unlock: ['brickivy'], line: 'Your last semester of undergrad. Go see the places you haven\'t yet.' },
-  { at: 4400, name: 'Graduate', short: 'Graduate', title: 'Graduate', unlock: ['laude', 'streamers'] },
-  { at: 5400, name: 'Grad Student', short: 'Grad Student', title: 'Grad Student', unlock: ['midnightoil'], line: 'Grad school. Your office has no windows and excellent coffee.' },
-  { at: 6500, name: 'PhD Candidate', short: 'PhD Cand.', title: 'PhD Candidate', unlock: ['chalk'], line: 'You passed your qualifying exams.' },
-  { at: 7700, name: 'Professor', short: 'Professor', title: 'Professor', unlock: ['tenure'], line: 'You defended your dissertation, and the department hired you on the spot.' },
-  { at: 9000, name: 'Professor Emeritus', short: 'Emeritus', title: 'Professor Emeritus', unlock: ['ivory'], line: 'Decades of office hours later, campus thanks you.' },
-  { at: 10300, name: 'Campus Icon', short: 'Icon', title: 'Campus Icon', unlock: ['spotlight'], line: 'Tour guides point you out to the freshmen.' },
-  { at: 11650, name: 'Living Landmark', short: 'Landmark', title: 'Living Landmark', unlock: ['bronze'], line: 'There is talk of a statue.' },
-  { at: 13000, name: 'Campus Legend', short: 'Legend', title: 'Campus Legend', unlock: ['legend'], line: 'The squirrels tell stories about you. This is the top of the ladder.' },
-];
-const L = SEMESTERS.length;
-
-export function semesterOf(e) { for (let i = L - 1; i > 0; i--) if (e >= SEMESTERS[i].at) return i + 1; return 1; }
-// credit hours (not rounded): PER per semester, spread evenly over its acorns; past the top, one per 100 acorns
-export function creditHours(e) {
-  const i = semesterOf(e) - 1, a = SEMESTERS[i].at, b = i + 1 < L ? SEMESTERS[i + 1].at : a + PER * 100;
-  return PER * i + PER * Math.max(0, e - a) / (b - a);
-}
+const L = SEMESTERS.length, semesterOf = (h) => stand(h).n;
 const grp = (n) => (n <= GRAD ? 'under' : n <= 12 ? 'grad' : 'honors');
 const an = (w) => (/^[AEIOU]/.test(w) ? 'an' : 'a');
-// how the shop says where an item comes from: "in semester 5, Junior Fall", "at graduation", "as a Grad Student"
-export function semLabel(n) { const S = SEMESTERS[n - 1]; if (!S) return ''; return n < GRAD ? `in semester ${n}, ${S.name}` : n === GRAD ? 'at graduation' : `as ${an(S.title)} ${S.title}`; }
 
 // commencement: on the Main Quad lawn, far enough back from Foellinger Auditorium (facing it, +z) to see the dome and
 // the fireworks over it
@@ -206,9 +169,9 @@ export class Progress {
   constructor(game) {
     this.g = game; this.q = null; this.cool = 0; this.fitT = 0; this.pollT = 0; this.nearT = 0; this.fw = null; this.mode = 0; this.ladderAll = false;
     this.lastF = -1; this.lastN = 0; this.lastCH = -1; this.key = ''; this.playT = 0; this.endAt = 0;
-    const F = game.fun; if (!F || !F.s) { this.off = true; return; }
+    const F = game.fun; if (!F || !F.s || !game.degree) { this.off = true; return; }
     try { const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); } catch { /* no styles */ }
-    const e = F.s.earned || 0;
+    const e = game.degree.hours();
     this.s = this.load(e);
     this.de = e; this.lastE = e;
     try { this.mount(); } catch (err) { console.warn('progress hud', err); }
@@ -255,7 +218,7 @@ export class Progress {
   // the fill for a displayed amount (eased toward the real one, so the bar runs up as acorns arrive and rolls over into
   // a new semester); DOM writes only when something visible changes
   paint(e, force) {
-    const n = semesterOf(e), i = n - 1, a = SEMESTERS[i].at, b = i + 1 < L ? SEMESTERS[i + 1].at : 0;
+    const n = semesterOf(e), i = n - 1, a = SEMESTERS[i].h, b = i + 1 < L ? SEMESTERS[i + 1].h : 0;
     const f = b ? Math.min(1, Math.max(0, (e - a) / (b - a))) : 1;
     if (n !== this.lastN || force) {
       const up = !force && n > this.lastN && this.lastN > 0;
@@ -263,11 +226,11 @@ export class Progress {
       if (up) { this.cr.classList.remove('up'); void this.cr.offsetWidth; this.cr.classList.add('up'); this.fitT = 0.1; }
     }
     if (Math.abs(f - this.lastF) > 0.002 || force) { this.lastF = f; this.fill.style.transform = `scaleX(${f.toFixed(3)})`; }
-    const ch = Math.floor(creditHours(e));
+    const ch = Math.floor(e + 0.01);
     if (ch !== this.lastCH || force) {
       this.lastCH = ch;
       const S = SEMESTERS[i], nx = SEMESTERS[i + 1];
-      this.cr.title = `${S.name} · ${ch} credit hours${nx ? ` (${PER * (i + 1)} for ${nx.name})` : ''}. ${isTouch ? 'Tap' : 'Click'} for your transcript`;
+      this.cr.title = `${S.name} · ${ch} credit hours${nx ? ` (${nx.h} for ${nx.name})` : ''}. ${isTouch ? 'Tap' : 'Click'} for your transcript`;
     }
   }
   // the label in full, short, or not at all: whatever keeps the counter clear of the minimap, and no lower than the
@@ -299,11 +262,11 @@ export class Progress {
   // ------------------------------------------------------------------ every frame
   update(dt) {
     if (this.off) return;
-    const g = this.g, F = g.fun, e = F.s.earned || 0;
+    const g = this.g, F = g.fun, e = g.degree.hours();
     if (e !== this.lastE) { this.lastE = e; this.reach(e); }
     if (this.de !== e) {   // the bar catches up over about a second, a semester at a time
       const d = e - this.de;
-      this.de = d < 0 ? e : Math.min(e, this.de + Math.max(d * Math.min(1, dt * 2.2), dt * 40));
+      this.de = d < 0 ? e : Math.min(e, this.de + Math.max(d * Math.min(1, dt * 2.2), dt * 1.5));
       this.cr.classList.toggle('fill', this.de !== e);
       this.paint(this.de);
     }
@@ -363,11 +326,11 @@ export class Progress {
   // an old save's first visit with credit hours: one note about where it stands
   tell() {
     this.s.told = true; this.save();
-    const n = this.s.seen, S = SEMESTERS[n - 1], ch = Math.floor(creditHours(this.g.fun.s.earned)), k = SEMESTERS.slice(1, n).reduce((a, x) => a + (x.unlock ? x.unlock.length : 0), 0);
-    const how = isTouch ? 'Tap your acorns' : 'Open the Passport (J)';
+    const n = this.s.seen, S = SEMESTERS[n - 1], ch = Math.floor(this.g.degree.hours()), k = SEMESTERS.slice(1, n).reduce((a, x) => a + (x.unlock ? x.unlock.length : 0), 0);
+    const how = isTouch ? 'Tap your acorns' : 'Open the menu';
     const text = n >= GRAD
-      ? `Your acorns so far are ${ch} credit hours: you have graduated, and you're ${an(S.title)} ${S.title}. ${k} rewards are yours in the Shop. Walk at Commencement on the Main Quad whenever you like.`
-      : `Your acorns so far are ${ch} credit hours: you're in ${S.name}. ${k} reward${k > 1 ? 's are' : ' is'} yours in the Shop. ${how} for your transcript.`;
+      ? `What you have done so far is worth ${ch} credit hours: you have graduated, and you're ${an(S.title)} ${S.title}. ${k} rewards are yours in the Shop. Walk at Commencement on the Main Quad whenever you like.`
+      : `What you have done so far is worth ${ch} credit hours: you're in ${S.name}. ${k} reward${k > 1 ? 's are' : ' is'} yours in the Shop. ${how} for your transcript.`;
     this.g.hud.toast('Credit hours', text, 9000, { ambient: true });
   }
 
@@ -379,7 +342,7 @@ export class Progress {
     if (from < GRAD && to >= GRAD) { this.graduate(from, to); return; }
     const S = SEMESTERS[to - 1], items = [];
     for (let k = from + 1; k <= to; k++) for (const id of SEMESTERS[k - 1].unlock || []) items.push(id);
-    const ch = PER * (to - 1), G = grp(to);
+    const ch = S.h, G = grp(to);
     const kick = G === 'under' ? [`Semester ${to} of 8`, `${ch} credit hours`] : G === 'grad' ? ['Graduate school', `${ch} credit hours`] : ['Campus honors'];
     const changed = SEMESTERS[from - 1].title !== S.title && G === 'under';
     this.show({ cls: '', medal: medal('suF' + to, ''), num: G === 'honors' ? '★' : String(to), kick, title: S.name, line: (changed ? `You're ${an(S.title)} ${S.title} now. ` : '') + (S.line || ''), items, dur: 5.2 });
@@ -506,20 +469,20 @@ export class Progress {
   }
   // the cover's Class field
   classLine() {
-    const n = semesterOf(this.g.fun.s.earned), S = SEMESTERS[n - 1], G = this.s && this.s.grad;
+    const n = semesterOf(this.g.degree.hours()), S = SEMESTERS[n - 1], G = this.s && this.s.grad;
     return n >= GRAD && G && G.year ? `${S.title} · Class of ${G.year}` : S.name;
   }
   // the page: where you are, how far to the next semester and what it brings, the diploma, the ladder
   page(pp, act) {
-    const F = this.g.fun, shop = F.shop, e = F.s.earned, n = semesterOf(e), S = SEMESTERS[n - 1], nx = SEMESTERS[n], ch = creditHours(e);
+    const F = this.g.fun, shop = F.shop, ch = this.g.degree.hours(), n = semesterOf(ch), S = SEMESTERS[n - 1], nx = SEMESTERS[n];
     const icon = (id) => { const it = shop && shop.item(id); return it ? `<span class="tr-it ${shop.owned(id) ? 'have' : ''}">${shop.catIcon(it.cat)}${esc(it.name)}</span>` : ''; };
     const G = grp(n), where = n === GRAD ? 'Degree complete' : G === 'under' ? `Semester ${n} of 8` : G === 'grad' ? 'Graduate school' : 'Campus honors';
-    const f = nx ? Math.min(1, (e - S.at) / (nx.at - S.at)) : 1;
+    const f = nx ? Math.min(1, (ch - S.h) / (nx.h - S.h)) : 1;
     const chT = n <= GRAD ? `${Math.min(120, Math.floor(ch))}<em> / 120</em>` : `${Math.floor(ch)}`;
-    let next = 'The top of the ladder. Every acorn from here is a victory lap.';
+    let next = 'The top of the ladder. Every class from here is a victory lap.';
     if (nx) {
-      const left = nx.at - e, hrs = Math.max(1, Math.ceil(PER * n - ch));
-      next = `<b>${hrs} credit hour${hrs > 1 ? 's' : ''}</b> to ${n + 1 === GRAD ? 'graduation' : esc(nx.name)} · about ${left.toLocaleString()} acorns.${nx.unlock ? ` Next: ${nx.unlock.map(icon).join(' and ')}` : ''}`;
+      const hrs = Math.max(1, Math.ceil(nx.h - ch));
+      next = `<b>${hrs} credit hour${hrs > 1 ? 's' : ''}</b> to ${n + 1 === GRAD ? 'graduation' : esc(nx.name)}.${nx.unlock ? ` Next: ${nx.unlock.map(icon).join(' and ')}` : ''}`;
     }
     // the diploma, once you have the degree
     let dip = '';
@@ -539,7 +502,7 @@ export class Progress {
       if (gk !== grpWas) { grpWas = gk; rows += `<li class="grp">${gk === 'under' ? 'Undergraduate' : gk === 'grad' ? 'Graduate school' : 'Campus honors'}</li>`; }
       const first = k === 1 || grp(k - 1) !== gk, last = k === lim || grp(k + 1) !== gk;
       const day = this.s.days[k] ? ` · ${fmtD(this.s.days[k]).replace(/, \d+$/, '')}` : '';
-      rows += `<li class="${done ? 'done' : ''} ${cur ? 'cur' : ''} ${first ? 'first' : ''} ${last ? 'last' : ''}"><i class="nd"></i><span class="nm">${k === GRAD ? 'Graduation' : esc(R.name)}</span><span class="hr">${PER * (k - 1)} h${day}</span>
+      rows += `<li class="${done ? 'done' : ''} ${cur ? 'cur' : ''} ${first ? 'first' : ''} ${last ? 'last' : ''}"><i class="nd"></i><span class="nm">${k === GRAD ? 'Graduation' : esc(R.name)}</span><span class="hr">${R.h} h${day}</span>
         ${R.unlock ? `<span></span><span class="un">${R.unlock.map(icon).join('')}</span>` : ''}</li>`;
     }
     const more = lim < L || this.ladderAll ? `<button class="pp-more" data-act="${act(() => { this.ladderAll = !this.ladderAll; pp.repage('rank'); })}">${this.ladderAll ? 'Show less' : 'Grad school and beyond'}</button>` : '';
@@ -547,8 +510,8 @@ export class Progress {
     return { html: `<div class="tr-now"><div><small>${where}</small><b>${esc(n === GRAD ? 'Graduate' : S.name)}</b><span>Class standing: ${esc(S.title)}</span></div><div class="tr-ch"><small>Credit hours</small><b>${chT}</b></div></div>
       <div class="tr-bar"><i style="width:${(f * 100).toFixed(1)}%"></i></div><div class="tr-next">${next}</div>${dip}
       <ol class="tr-lad">${rows}</ol>${more ? `<div style="margin-top:4px">${more}</div>` : ''}
-      <div class="pp-stats"><div class="pp-stat"><b>${F.s.pts.toLocaleString()}</b><span>Acorns in your pocket</span></div><div class="pp-stat"><b>${e.toLocaleString()}</b><span>Earned</span></div><div class="pp-stat"><b>${st('golden')}</b><span>Golden acorns</span></div></div>
-      <div class="pp-p">Every acorn you earn counts toward your degree, and spending them never costs credit hours.</div>`,
+      <div class="pp-stats"><div class="pp-stat"><b>${F.s.pts.toLocaleString()}</b><span>Acorns in your pocket</span></div><div class="pp-stat"><b>${F.s.earned.toLocaleString()}</b><span>Earned</span></div><div class="pp-stat"><b>${st('golden')}</b><span>Golden acorns</span></div></div>
+      <div class="pp-p">Credit hours come from the classes you pass. Acorns are for the Shop.</div>`,
     actions: [{ label: 'Shop', gold: true, run: (q) => q.menuTab('shop') }] };
   }
 }

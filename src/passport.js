@@ -8,7 +8,7 @@
 // list of doors you have walked through, kept by src/interiors.)
 import { bus } from './bus.js';
 import { Daily, dayParts, streakBonus, addDays } from './daily.js';
-import { SEMESTERS, semesterOf } from './progress.js';
+import { CLASSES } from './degree/classes.js';
 import { COURSES, MODES, modeOf } from './fun/races.js';
 import { SONGS } from './fun/chimehero.js';
 import { HOLES, PAR } from './fun/discgolf.js';
@@ -324,11 +324,11 @@ export const SECTIONS = [
     } },
   // the degree: semesters and credit hours (src/progress.js keeps the ladder and draws the page)
   { id: 'rank', title: 'Transcript', short: 'Degree', icon: ICON.cap, ink: '#9a7420',
-    total: () => SEMESTERS.length - 1, done: (pp) => semesterOf(pp.fun().s.earned) - 1,
+    total: () => CLASSES.length, done: (pp) => (pp.g.degree ? CLASSES.filter(c => pp.g.degree.has(c.id)).length : 0),
     view(pp, act) {
       const P = pp.g.progress;
       if (P && P.page && !P.off) return P.page(pp, act);
-      const F = pp.fun(), S = SEMESTERS[semesterOf(F.s.earned) - 1];
+      const S = pp.fun().standing().S;
       return { html: `<div class="pp-rk"><b>${esc(S.name)}</b></div>`, actions: [{ label: 'Shop', gold: true, run: () => pp.menuTab('shop') }] };
     } },
 ];
@@ -435,7 +435,7 @@ export class Passport {
     const r = 48, C = 2 * Math.PI * r;
     return `<div class="pp-cover">${SEAL}
       <div class="pp-id"><div class="pp-kick">Campus passport</div><div class="pp-name">${esc(name || 'Visitor')}</div></div>
-      <div class="pp-meta"><span><small>Class</small><b>${esc(this.g.progress && this.g.progress.classLine ? this.g.progress.classLine() : F.rank()[1])}</b></span><span><small>Acorns</small><b>${F.s.pts.toLocaleString()}</b></span>
+      <div class="pp-meta"><span><small>Class</small><b>${esc(this.g.progress && this.g.progress.classLine ? this.g.progress.classLine() : F.standing().S.name)}</b></span><span><small>Acorns</small><b>${F.s.pts.toLocaleString()}</b></span>
         <span><small>Daily streak</small><b>${sk ? `${sk} day${sk > 1 ? 's' : ''}` : D.s.best > 1 ? 'None' : '–'}${D.s.best > 1 ? ` <span style="opacity:.6;font-weight:600;display:inline">· best ${D.s.best}</span>` : ''}</b></span>
         <span><small>Issued</small><b>${this.book.since ? fmtDay(this.book.since).toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) : 'Today'}</b></span>
         ${st && st.online ? `<span><small>On campus now</small><b class="live">● ${st.online} playing</b></span>` : ''}</div>

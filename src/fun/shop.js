@@ -13,7 +13,7 @@ import { buildHat as makeHat } from './hats.js';
 import { TrailFX } from './trails.js';
 import { ShopPreview } from './shoppreview.js';
 import { bus } from '../bus.js';
-import { SEMESTERS, semesterOf, creditHours, semLabel, PER } from '../progress.js';
+import { LADDER as SEMESTERS, semLabel } from '../degree/ladder.js';
 
 export const CATS = [['deck', 'Decks'], ['glow', 'Glows'], ['trail', 'Trails'], ['bike', 'Bike paint'], ['hat', 'Hats']];
 export const RARITIES = { common: 'Common', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
@@ -294,7 +294,7 @@ export class Shop {
     const A = g.activities; if (A && A.isDone) for (const [j, id] of Object.entries(EARN)) if (A.isDone(j)) this.unlock(id, true);
   }
   item(id) { return BY[id]; }
-  owned(id) { const it = BY[id]; return !!it && (it.price === 0 || this.s.owned.includes(id) || this.s.unlocked.includes(id) || (it.sem > 0 && semesterOf(this.s.earned) >= it.sem) || (id === 'lucky' && this.s.unlocked.includes('chainmail'))); }
+  owned(id) { const it = BY[id]; return !!it && (it.price === 0 || this.s.owned.includes(id) || this.s.unlocked.includes(id) || (it.sem > 0 && this.fun.standing().n >= it.sem) || (id === 'lucky' && this.s.unlocked.includes('chainmail'))); }
   // earned only (by a semester, or a hint saying how): never for sale
   earnedOnly(it) { return it.price < 0 || it.sem > 0; }
   // for other modules' messages: the category's icon and what one of it is called ("bike paint")
@@ -445,7 +445,7 @@ export class Shop {
   // ---------------------------------------------------------------- the menu tab
   selected(cat = this.cat) { const id = this.sel[cat]; return id && BY[id] ? id : this.s.eq[cat]; }
   render(root) {
-    const fun = this.fun, s = this.s, [, rank] = fun.rank(), nx = fun.nextRank(), cat = this.cat;
+    const fun = this.fun, s = this.s, at = fun.standing(), cat = this.cat;
     this.root = root; this.open = true;
     const items = ITEMS.filter(i => i.cat === cat);
     let fresh = false;
@@ -453,7 +453,7 @@ export class Shop {
     if (fresh) fun.save();
     const unseen = (c) => ITEMS.filter(i => i.cat === c && !s.seen.includes(i.id)).length;
     root.innerHTML = `<div class="sh"><div class="sh-head"><div><h2 class="gm-h">Campus Shop</h2><div class="gm-sub">Spend acorns on decks, glows, trails, bike paint and hats. Tap anything to try it on.</div></div>
-      <div class="sh-wallet">${ACORN}<div><b>${s.pts.toLocaleString()}</b><small>${rank}${nx ? ` · ${(nx[0] - s.earned).toLocaleString()} to ${nx[1]}` : ''}</small></div></div></div>
+      <div class="sh-wallet">${ACORN}<div><b>${s.pts.toLocaleString()}</b><small>${at.S.name}</small></div></div></div>
       <div class="sh-cats">${CATS.map(([id, l]) => { const n = unseen(id); return `<button class="sh-cat ${id === cat ? 'on' : ''}" data-c="${id}">${ICON[id]}${l}${n ? `<em>${n}</em>` : ''}</button>`; }).join('')}</div>
       <div class="sh-main"><div class="sh-stage"><div class="sh-view"><div class="sh-drag">Drag to spin</div></div><div class="sh-info"></div></div>
       <div class="sh-grid">${items.map(i => this.card(i)).join('')}</div></div></div>`;
@@ -523,7 +523,7 @@ export class Shop {
   }
   progress(it) {
     const g = this.g, A = g.activities;
-    if (it.sem) { const left = Math.max(1, Math.ceil(PER * (it.sem - 1) - creditHours(this.s.earned))); return `${left} credit hour${left > 1 ? 's' : ''} to go`; }
+    if (it.sem) { const left = Math.max(1, Math.ceil(SEMESTERS[it.sem - 1].h - this.g.degree.hours())); return `${left} credit hour${left > 1 ? 's' : ''} to go`; }
     if (it.prog === 'pinto') return `${Math.min(10, this.s.pinto || 0)} of 10 pecans shared`;
     if (it.prog === 'feed5' && A && A.state) return `${Math.min(5, (A.state.fed || []).filter(k => k !== 'pinto').length)} of 5 befriended`;
     if (it.prog === 'blocki' && g.collect) return `${g.collect.count()} of ${g.collect.total} found`;

@@ -75,3 +75,9 @@ export const prevWeek = (w) => addDays(w, -7);
 export function chicagoMidnight(d) { const t = utcOf(d) + 5 * 3600e3; return chicagoDay(t) === d ? t : t + 3600e3; }
 // when the week a moment falls in ends (the next Monday's midnight)
 export const weekEnds = (ms) => chicagoMidnight(addDays(weekOf(ms), 7));
+
+// Study hours: what the Hall Cup counts. Everything that earns acorns earns them, again and again (a degree's credit hours,
+// src/degree, are for doing something new; the cup is for turning up). This table is what lifetime acorns were worth when
+// the cup began, 15 hours a step, so nobody's tally jumps.
+const STEPS = [0, 200, 500, 900, 1400, 2000, 2700, 3500, 4400, 5400, 6500, 7700, 9000, 10300, 11650, 13000];
+export function studyHours(e) { let i = STEPS.length - 1; while (i > 0 && e < STEPS[i]) i--; const a = STEPS[i], b = i + 1 < STEPS.length ? STEPS[i + 1] : a + 1500; return 15 * i + 15 * Math.max(0, e - a) / (b - a); }
