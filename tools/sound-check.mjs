@@ -157,7 +157,7 @@ async function worlds(st) {
     const d = e - base, n = f.replace(/\(.*/, ''); (add[n] || (add[n] = [])).push(T[f] - d); console.log(`  ${f.padEnd(22)} ${d.toFixed(1).padStart(6)}   ${T[f]}${on ? `   0.7 s after the last call ${tail < -90 ? 'silent' : tail.toFixed(0) + ' LUFS'}` : ''}`);
     if (Math.abs(T[f] - d) > 2.5) fail(f, 'is not as loud as it should be'); if (on && tail > -65) fail(f, 'does not stop');
   }
-  if (process.argv.includes('--level')) { const { LEVEL } = await import('../src/planets/world-sound.js'); console.log('export const LEVEL = { ' + Object.entries(add).map(([n, a]) => `${n}: ${((LEVEL[n] || 0) + a.reduce((x, y) => x + y, 0) / a.length).toFixed(1).replace(/\.0$/, '')}`).join(', ') + ' };'); }
+  if (process.argv.includes('--level')) { const { LEVEL } = await import('../src/planets/world-sound.js'); console.log('export const LEVEL = { ' + Object.entries(add).filter(([n]) => n in LEVEL).map(([n, a]) => `${n}: ${((LEVEL[n] || 0) + a.reduce((x, y) => x + y, 0) / a.length).toFixed(1).replace(/\.0$/, '')}`).join(', ') + ' };'); }
 }
 // the quietest half second
 const quiet = ([L, R], from) => { let q = 0; for (let i = from * 48000; i + 24000 <= L.length; i += 12000) { const l = loud([L.subarray(i, i + 24000), R.subarray(i, i + 24000)]).max; if (l < q) q = l; } return q; };

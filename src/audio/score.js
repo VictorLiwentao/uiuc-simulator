@@ -148,7 +148,7 @@ export class Piece {
     if (this.M.levels && this.lv !== this.level) { this.lv = this.level; this.i = 0; }
     if (this.M.boss && this.bs !== this.boss) { this.bs = this.boss; this.i = 0; this.bpm = pace(this.M, this.boss); }
     const L = this.M.levels ? this.M.levels[Math.min(this.level, this.M.levels.length - 1)] : this.bs ? this.M.boss.list : this.M.list; if (this.i >= L.length) { this.i = 0; this.round++; const K = this.M.keys; if (K.length > 1) { const k = this.key; while (this.key === k) this.key = pick(K); } }
-    const x = L[this.i++], s = typeof x === 'string' ? S[x] : x; this.b = 0; this.name = typeof x === 'string' ? x : 'rest'; this.sec = s; this.restS = s.rest ? range(...s.rest) : 0;
+    this.other = this.round > 0 && !!this.M.world && rnd() < 0.5; const x = L[this.i++], s = typeof x === 'string' ? S[x] : x; this.b = 0; this.name = typeof x === 'string' ? x : 'rest'; this.sec = s; this.restS = s.rest ? range(...s.rest) : 0;
     if (s.rest) { this.n = 1; return; }
     this.n = s.n; const T = s.th && THEME[s.th], k = s.slow || 1; let ch = s.ch || (T ? T.ch : null);
     if (!ch) { const a = pick(LOOSE), b = pick(LOOSE.filter((q) => q !== a)); ch = [...a, ...b]; }
@@ -157,8 +157,8 @@ export class Piece {
   get barDur() { return this.sec.rest ? this.restS : this.W * 15 / this.bpmNow; }
   // who plays now, in the big worlds: the section, more players for every level (all of them in a fight), and the colour of the place
   players() {
-    const s = this.sec, k = `${this.bs ? 3 : this.level} ${this.place}`; if (this.ps === s && this.pk === k) return this.pl;
-    this.ps = s; this.pk = k; const o = { ...s }; for (const x of (s.more || []).slice(0, this.bs ? 3 : this.level)) join(o, x); const c = NEAR[nearKind(this.place)]; if (c) join(o, c[this.W] || c); return (this.pl = o);
+    const s = this.sec, k = `${this.bs ? 3 : this.level} ${this.place} ${this.other}`; if (this.ps === s && this.pk === k) return this.pl;
+    this.ps = s; this.pk = k; const o = { ...s }; if (this.other && s.swap) o.mel = s.swap; for (const x of (s.more || []).slice(0, this.bs ? 3 : this.level)) join(o, x); const c = NEAR[nearKind(this.place)]; if (c) join(o, c[this.W] || c); return (this.pl = o);
   }
   // the chords of bar b: [{ ch, name, a, z }] in sixteenths
   bar(b) {
@@ -174,11 +174,11 @@ export class Piece {
   // writes the next bar from time t: emit(instrument, time, midi, loudness 0..1.2, seconds); returns the bar's length
   next(t, emit) {
     if (this.b >= this.n || (this.M.levels && this.lv !== this.level && this.b % 4 === 0) || (this.M.boss && this.bs !== this.boss)) this.begin();
-    const s = this.M.world ? this.players() : this.sec, dur = this.barDur, b = this.b++, W = this.W, st = dur / W, loose = this.M.tight ? 0.3 : 1; this.cur = null;
+    const s = this.M.world ? this.players() : this.sec, dur = this.barDur, b = this.b++, W = this.W, st = dur / W, loose = this.M.tight ? 0.3 : 1, swing = this.M.swing || 0; this.cur = null;
     if (s.rest) return dur;
     const V = (s.v[0] + (s.v[1] - s.v[0]) * (b / Math.max(1, this.n - 1))) * [1, 0.97, 1.03, 0.96][b & 3], seg = this.bar(b), tune = this.tune(b), last = b === this.n - 1;
     this.seg = seg; this.t0 = t; this.st = st;
-    const E = (i, k, m, v, len, h = 0.006) => { const [lo, hi] = (this.M.world ? WSPAN : SPAN)[i] || [0, 127]; while (m && m < lo) m += 12; while (m > hi) m -= 12; emit(i, Math.max(0, t + k * st + (rnd() - 0.5) * h * loose), m, v * V * range(0.94, 1.04), len * st); };
+    const E = (i, k, m, v, len, h = 0.006) => { const [lo, hi] = (this.M.world ? WSPAN : SPAN)[i] || [0, 127]; while (m && m < lo) m += 12; while (m > hi) m -= 12; emit(i, Math.max(0, t + (k & 1 ? k + swing : k) * st + (rnd() - 0.5) * h * loose), m, v * V * range(0.94, 1.04), len * st); };
     for (const [i, oct, v] of s.mel || []) for (const [k, len, m] of tune) E(i, k, m + 12 * oct, LEAD * v * (k % 8 ? 0.92 : 1), len * (i === 'str' || i === 'horn' ? 1.02 : 0.96), 0.01);
     // the tune again a third to a sixth lower, on notes of the chord
     if (s.harm) for (const [k, len, m] of tune) { const g = seg.find((q) => k < q.z) || seg[0], F = g.ch.ct.map((x) => pc(this.tk + g.ch.r + x)); let p = m - 3; while (!F.includes(pc(p))) p--; E(s.harm[0], k, p + 12 * s.harm[1], s.harm[2], len * 0.96, 0.012); }

@@ -420,8 +420,8 @@ for (const t of this.tracks) if (t.world) t.join(this.wm); this.wall(now);
   // a note of the score: the recording nearest in pitch, or the synthesised stand-in
   play(i, dest, t, m, v, dur, real) {
     const [, , db, att, rel, alt] = PLAYERS[i];
-    if (alt && alt[0] === '=' && !this.audio.bank?.has('worlds')) { this.play(alt.slice(1), dest, t, m, v, dur, real); return; }
-    if (!real || (WORLD_ONLY.has(i) && !this.audio.bank.has('worlds'))) {
+    if (WORLD_ONLY.has(i)) { const K = this.audio && this.audio.bank; real = !!K && K.has('worlds'); if (!real && alt && alt[0] === '=') { this.play(alt.slice(1), dest, t, m, v, dur, this.real()); return; } }
+    if (!real) {
       if (alt === 'pad') { if (dur > 0.7) this.pad(dest, t, m, v * 1.3, dur, 0.25, 0.6); else this.pluck(dest, t, m, v, dur); }
       else if (alt === 'brass') this.brass(dest, t, [m], v * 0.6, dur, 0.5); else if (alt === 'bass') this.bass(dest, t, m, v * 0.8, dur); else if (alt === 'ep') this.ep(dest, t, m, v, dur); else if (alt === 'pluck') this.pluck(dest, t, m, v, Math.max(dur, 0.25)); else if (alt === 'bell') this.bell(dest, t, m, v, 0, 1); else if (alt) this.hit(dest, t, alt, v * 0.3, 1);
       return;

@@ -171,8 +171,8 @@ def orchestra():
 # ------------------------------------------------------------------ the big worlds
 def worlds():
     # the fiddle: bowed notes to hold, short strokes for a reel
-    for m, f, l in [(57, 'A3', 1.9), (64, 'E4', 1.5), (69, 'A4', 1.5), (76, 'E5', 1.9), (81, 'A5', 1.5)]: held('fiddle', m, f'LLVln_ArcoVib_{f}_f', .02, l, .2, .45, file='worlds')
-    for m, f in [(55, 'G2'), (60, 'C3'), (64, 'E3'), (69, 'A3'), (72, 'C4'), (76, 'E4'), (81, 'A4')]: struck('worlds', 'fid', m, f'LLVln_spic_{f}_v2_rr1', .38, 0, .1)
+    for m, f, l in [(57, 'A3', 1.9), (64, 'E4', 1.5), (69, 'A4', 1.5), (76, 'E5', 1.9), (81, 'A5', 1.5)]: held('fiddle', m, f'LLVln_ArcoVib_{f}_f', .05, l, .2, .45, file='worlds')
+    for m, f, t in [(55, 'G2', .02), (60, 'C3', .035), (64, 'E3', .035), (69, 'A3', .035), (72, 'C4', .025), (76, 'E4', .005), (81, 'A4', .015)]: struck('worlds', 'fid', m, f'LLVln_spic_{f}_v2_rr1', .38 - t, t, .1)   # (into the stroke: a slow bow would drag behind the beat)
     for m, f in [(50, '1_Main_D2_vl2_rr1'), (57, '2_Main_A2_vl2_rr1'), (64, '3_Main_E3_vl2_rr1'), (69, '3_Main_A3_vl2_rr1'), (74, '3_Main_D4_vl2_rr1'), (79, '3_Main_G4_vl2_rr2')]: struck('worlds', 'banjo', m, f'Strumstick_Finger_Str{f}', 1.1, 0, .35)
     for m, f in [(60, 'C3'), (64, 'E3'), (72, 'C4'), (79, 'G4')]: held('harm', m, f'Hohner-Special20_Normal_{f}', .1, 1.4, .2, .4, file='worlds')
     for m, f in [(60, 'C4'), (65, 'F4'), (69, 'A4'), (74, 'D5')]: struck('worlds', 'tub', m, f'TB_hit_{f}_v4_1', 2.1, 0, .9)

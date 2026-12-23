@@ -63,6 +63,7 @@ export class Audio {
     if (play || title) this.ran = (this.ran || 0) + dt;
     const Mu = game.music, score = Mu && !Mu.off && Mu.volume > 0 ? ['orch', 'keys'] : [];   // (no music wanted: not fetched)
     const up = Mu && Mu.world ? ['move', ...score, ...(BANK.worlds ? ['worlds'] : []), ...(Mu.world === 'winter' ? ['wet'] : [])] : null;   // in a big world: its own instruments
+    if (!up && B.phone && B.has('worlds') && !Mu.tracks.some((t) => t.world)) B.drop('worlds');
     if (!B.busy && (this.ran > 1.5 || up)) for (const p of up || (play ? ['move', ...score, 'world', ...(W.rain > 0.02 || W.snow > 0.02 || this.foley.wantWet ? ['wet'] : [])] : score)) if (!B.state[p]) { B.want(p); break; }
     this.foley.read(game, dt); this.foley.update(dt);
   }

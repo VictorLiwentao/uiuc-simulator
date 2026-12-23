@@ -12,7 +12,7 @@ const HOLD = 0.2;   // seconds a sound that goes on lasts after the last call
 
 // how much louder (dB) each one is than it was first made, so that it is heard over the music as it should be: WANT in
 // tools/sound-check.mjs says how loud that is, and `node tools/sound-check.mjs --level` works these out
-export const LEVEL = { leaf: 7, piece: 0.2, checkpoint: 3.6, buy: 6.1, denied: 11.3, open: -0.2, trailStart: 4, trailNote: 6, trailTick: 12, trailWin: 3.8, trailLose: 2.4, plate: 2.7, launch: -0.6, whoosh: 3.3, bounce: 6.9, vine: -2, pop: 0, gooseHonk: 1.1, gooseHit: -3.4, crumble: 0.9, splash: -2.7, bell: 9.9, tick: 6.9, kingLaugh: 8.5, kingHit: 0.1, kingDown: -0.3, snowBreak: -0.2, wind: 3.1, rail: 5.1, gear: 2.4, snowRoll: 2.4, ice: 0.5, sled: -2.4 };
+export const LEVEL = { leaf: 6.9, checkpoint: 3.4, buy: 6.1, denied: 12, trailStart: 3.9, trailNote: 5.9, trailTick: 9.7, trailWin: 3.7, trailLose: 2.3, plate: 3.5, launch: -1.1, whoosh: 2.8, bounce: 7.4, vine: -3, pop: -1, gooseHonk: 0.2, gooseHit: -4.3, crumble: 0.9, splash: -3.6, bell: 9.9, tick: 6.9, kingLaugh: 8.4, kingHit: -0.1, kingDown: -0.4, snowBreak: -0.5, wind: 3.2, rail: 5.1, gear: 2.5, snowRoll: 2.3, ice: 0.5, sled: -2.5 };
 
 export class WorldSound {
   constructor(sfx) {
@@ -103,7 +103,7 @@ export class WorldSound {
 
   // ------------------------------------------------------------------ what goes on
   // k 0 a breeze, 1 a column of wind that lifts you
-  wind(k = 0) { this.go('wind', 'world', 0.02 + 0.3 * clamp(k, 0, 1) ** 1.3, (c, h) => { h.f = this.band(c, h, 'noise', 'bandpass', 0.7); h.w = this.band(c, h, 'noise', 'bandpass', 14, 0.35); }, (t, h) => { this.to(h.f.frequency, 260 + 700 * k, t); this.to(h.w.frequency, 520 + 620 * k + 60 * Math.sin(t * 1.7), t); }, k > 0.01); }
+  wind(k = 0) { this.go('wind', 'world', 0.045 + 0.13 * clamp(k, 0, 1), (c, h) => { h.f = this.band(c, h, 'noise', 'bandpass', 0.7); h.w = this.band(c, h, 'noise', 'bandpass', 14, 0.35); }, (t, h) => { this.to(h.f.frequency, 260 + 700 * k, t); this.to(h.w.frequency, 520 + 620 * k + 60 * Math.sin(t * 1.7), t); }, k > 0.01); }
   // a rail under your feet, faster and higher with speed (m/s); rail(false) lets go
   rail(on, speed = 0) {
     if (on && !this.railed) { this.tone(1900, 0, 0.12, 'triangle', 0.09, 0.001, null, 1500); this.noise(0, 0.06, 4200, 3000, 0.16); } else if (!on && this.railed) this.whoosh(true); this.railed = !!on; const v = clamp(speed / 22, 0, 1);
