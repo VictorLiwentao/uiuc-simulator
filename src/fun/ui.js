@@ -196,7 +196,7 @@ export class UI {
     this.pts.style.opacity = play || this.g.state === 'paused' ? 1 : 0;
     const until = this.splash.classList.contains('on') && this.splashUntil > performance.now() ? L.until(this.splash, this.splashUntil) : this.splashUntil;
     if (until !== this.splashUntil) {   // no room for it yet: its four seconds haven't begun (the name of a race that is starting is news for a moment only)
-      this.splashUntil = until; if (until < performance.now()) this.splash.classList.remove('on');
+      this.splashUntil = until; if (until < performance.now()) { this.splash.classList.remove('on'); const c = this.cur; if (c && !c.now && !c.said) { c.said = true; this.g.hud.toast(c.a[1].replace(/<[^>]*>/g, ''), c.a[2] || c.a[0], 4000); } }   // (a small screen never had room for it: then a small message says it, so nothing is lost)
       if (this.cur && this.cur.now && (this.cur.t = (this.cur.t || 0) + dt) > 1.5) { this.splash.classList.remove('on'); this.splashUntil = 0; }
     }
     if (this.polaLeft > 0 && (this.polaLeft = L.tick(this.pola, this.polaLeft, dt)) <= 0) this.pola.classList.remove('on');

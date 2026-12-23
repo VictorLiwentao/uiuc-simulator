@@ -256,7 +256,7 @@ try {
       h.showBanner('Morrow Plots', 'University of Illinois', 'Discovered'); g.fun.ui.showSplash('Quest started', 'Squirrel Census', 'Count the squirrels on the Main Quad.');
       return ['Message one', 'Message two', 'Message three', 'Message four', 'Message five', 'Morrow Plots', 'Squirrel Census'];
     });
-    let seen = {}; for (let i = 0; i < 60 && sent.some(m => !(seen[m] > 1.8)); i++) { await wait(500); seen = Object.fromEntries(await page.evaluate(() => [...__hud.seen])); }
+    let seen = {}; for (let i = 0; i < 90 && sent.some(m => !(seen[m] > 1.8)); i++) { await wait(500); seen = Object.fromEntries(await page.evaluate(() => [...__hud.seen])); }
     for (const m of sent) if (!(seen[m] > 1.8)) fail(`queue: "${m}" was sent and could be read for ${(seen[m] || 0).toFixed(1)} s only`);
     for (const [k, d] of await page.evaluate(() => [...__hud.bad])) if (k.startsWith('queue|')) fail(`queue: ${k.slice(6)} ${d}`);
   }
