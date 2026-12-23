@@ -10,15 +10,13 @@ export class PlayMode {
   constructor() { this.on = false; this.o = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 55 }; this.x = this.y = this.lx = this.ly = 0; this.held = this.tap = this.up = false; }
   open(g, it, { off = 0, leave, again, act = 'Throw' }) {
     if (g.fun.room && g.fun.room !== this) g.fun.room.close();
-    this.g = g; this.it = it; this.off = off; this.on = true; this.cut = true; this.armed = false; this.held = this.tap = this.up = false; this.leave = leave; g.fun.room = this; this.shake = 0; document.body.classList.add('in-room');
-    // (what was being said before is not about this game)
-    const U = g.fun.ui; U.splash.classList.remove('on'); U.splashUntil = 0; for (const e of [...document.querySelectorAll('#toasts > *')]) e.remove();
+    this.g = g; this.it = it; this.off = off; this.on = true; this.cut = true; this.armed = false; this.held = this.tap = this.up = false; this.leave = leave; g.fun.room = this; this.shake = 0;
     const b = g.input.touchRoot && g.input.touchRoot.querySelector('[data-role="throw"]'); if (b) { this.btn = b; this.was = b.textContent; b.textContent = act; }
     const B = []; if (again) B.push({ id: 'retry', label: 'Restart', key: 'R', code: 'KeyR', fn: again }); B.push({ id: 'quit', label: 'Quit', key: 'Backspace', code: 'Backspace', fn: () => { this.close(); if (leave) leave(); } });
     g.fun.gameHud.open(this, B);
   }
   close() {
-    if (!this.on) return; this.on = false; const g = this.g; if (g.fun.room === this) { g.fun.room = null; document.body.classList.remove('in-room'); } g.fun.gameHud.close(this); this.meter(null);
+    if (!this.on) return; this.on = false; const g = this.g; if (g.fun.room === this) g.fun.room = null; g.fun.gameHud.close(this); this.meter(null);
     if (this.btn) { this.btn.textContent = this.was; this.btn = null; }
     if (g.rig.ext && g.rig.ext.override === this.o) g.rig.ext.override = null; g.rig.hasHead = false; g.player.stun = 0;
   }

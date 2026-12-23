@@ -14,6 +14,7 @@ import { buildBike } from '../player.js';
 import { bus } from '../bus.js';
 import { API, REPORT, READ } from '../api.js';
 import { prefetch } from '../gadgets/built.js';
+import { say } from '../input.js';
 import { racingLine, clearLine, bendLine, onLine, progress, paces, along, racerClock, newFlow, flowOn, flowHit, flowTick, MIDDLE } from './race-rules.js';
 
 const COURSE_R = 120;   // landmarks built around each stretch of a course as a race starts (streaming.js ARRIVE_R)
@@ -272,6 +273,7 @@ export class Races {
     this.fun.gameHud.open(this, [{ id: 'retry', label: 'Retry', key: 'R', code: 'KeyR', fn: () => this.restart() }, { id: 'quit', label: 'Quit', key: 'Backspace', code: 'Backspace', fn: () => this.quit() }]);
     const small = (beat ? `<span class="bt">Beat ${fmtTime(beat)}</span> · ` : '') + (R.best ? `Best ${fmtTime(R.best)}${beat ? '' : ` · Gold ${fmtTime(c.medals[0])}`}` : beat ? `Gold ${fmtTime(c.medals[0])}` : `Gold ${fmtTime(c.medals[0])} · Silver ${fmtTime(c.medals[1])} · Bronze ${fmtTime(c.medals[2])}`);
     this.fun.gameHud.set(fmtTime(0), `${c.rings.length} rings`, small);
+    const how = R.best || again ? '' : { board: say('Look to steer · Space climbs · C drops · Shift boosts', 'Drag to steer · Up climbs · Down drops'), bike: say('Look to steer · Shift goes faster', 'Drag to steer · push the stick to the rim to go faster'), suit: '' }[mode]; if (how) this.fun.gameHud.set(null, null, `${small}<br><span class="how">${how}</span>`);
     const go = mode === 'suit' ? 'to leap off the pad' : 'for a rocket start';
     if (!again) fun.ui.showSplash(mode === 'board' ? 'Ring race' : MODES[mode].kick, c.name, (beat ? `Beat your friend's ${fmtTime(beat)}. ` : '') + (isTouch ? `Push the stick to the rim right at GO ${go}` : `Hold Shift right at GO ${go}`), '', true);
     fun.track();
@@ -392,7 +394,9 @@ export class Races {
           fun.fx.burst('spark', P.pos.x, P.pos.y, P.pos.z, 30, { speed: 4 });
         }
         r.t = 0; r.prev.copy(P.pos); r.pf = this.pose(); if (r.rocket === true) flowOn(r.flow, 'start');
-        if (r.mode === 'bike') bendLine(c.line, (x, z) => g.collision.resolve(x, z, 1.1, 0)); else clearLine(c.line, (x, z, y) => { const w = g.collision.inside(x, z, y); return w ? w.h || 12 : 0; });   // (over any roof the smooth line would cut)
+      }
+      if (!r.clear && r.t > -1.4) {   // (before GO, so no frame of the start is a long one)
+        r.clear = true; if (r.mode === 'bike') bendLine(c.line, (x, z) => g.collision.resolve(x, z, 1.1, 0)); else clearLine(c.line, (x, z, y) => { const w = g.collision.inside(x, z, y); return w ? w.h || 12 : 0; });   // (over any roof the smooth line would cut)
       }
       this.moveRivals(dt, r); this.guide(r); this.drawRings(dt); this.fun.gameHud.set(fmtTime(0));
       return;

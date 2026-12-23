@@ -10,16 +10,26 @@ const CSS = `
 #fun-race .sp { font-weight: 800; margin-left: 6px; }
 #fun-race .m { font-size: calc(12.5px * var(--s)); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .8; margin-top: 2px; }
 #fun-race .m.say { letter-spacing: .02em; text-transform: none; font-size: calc(14px * var(--s)); opacity: 1; color: #ffe2b0; }
+#fun-race .m .how { letter-spacing: .02em; text-transform: none; font-size: calc(14px * var(--s)); color: #ffe2b0; }
 #fun-race .m .bt { color: #ffb27a; opacity: 1; }
 #fun-race .b { margin-top: 8px; display: inline-flex; gap: 8px; pointer-events: auto; }
 #fun-race .b button { font-family: var(--ui); font-weight: 800; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; padding: 7px 13px; border-radius: 999px; border: 1px solid rgba(244,234,216,.3); background: rgba(12,22,40,.62); color: #f4ead8; min-height: 34px; }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {   /* (its place on a phone: hudlayout.js) */
   #fun-race { width: max-content; max-width: 92vw; } #fun-race::before { content: ''; position: absolute; inset: -16px -34px -10px; z-index: -1; background: radial-gradient(closest-side, rgba(8,14,28,.58), rgba(8,14,28,.42) 55%, rgba(8,14,28,0)); } #fun-race .t { font-size: calc(30px * var(--s)); line-height: 1.1; } #fun-race .m { font-size: calc(11.5px * var(--s)); letter-spacing: .04em; text-wrap: balance; } #fun-race .m.say { font-size: calc(13px * var(--s)); }
 }
-/* in a game inside a building (interiors/playmode.js) nobody rides anywhere */
-body.in-room :is(#travel, #ttravel, #speedo, #goal, #hint, #soc-tb, #mini, #banner), body.in-room #tbtns .tb:not([data-role="throw"]) { display: none !important; }
-body.in-room #fun-race::before { content: ''; position: absolute; inset: -14px -40px -10px; z-index: -1; background: radial-gradient(closest-side, rgba(8,14,28,.62), rgba(8,14,28,.45) 55%, rgba(8,14,28,0)); }
-@media (min-width: 701px) and (min-height: 501px) { body.in-room #fun-meter { bottom: calc(38px + var(--sab)); } }
+/* The quiet screen: while a game has your hands (fun.hands() puts these classes on <body>) only that game is on it, with the menu,
+   your acorns and the map. Messages fade rather than go: one that is up but can't be seen keeps its time (hudlayout.js waiting()) and is back after */
+body.in-game :is(#guide, #banner, #toasts, #celebrate, #sem-up, #soc-panel, #soc-card, #soc-feed, #sky-streak, #fun-polaroid, #chatter) { opacity: 0 !important; }
+body.in-game :is(#guide, #toasts, #soc-panel, #soc-card, #sky-streak), body.in-game :is(#guide, #toasts, #soc-panel, #soc-card, #sky-streak) * { pointer-events: none !important; }
+body.in-game :is(#travel, #ttravel, #hint, #goal, #fun-qhud, #soc-tb),
+body.g-room :is(#mini, #compass, #speedo) { display: none !important; }
+/* the round buttons on a phone: the ones this game uses */
+body.in-game #tbtns .tb:is(:not([data-role]), [data-role="act"], [data-role="light"], [data-role="wave"]), body:is(.g-tag, .g-bike, .g-suit) #tbtns [data-role="throw"], body.g-room #tbtns [data-role="jump"] { display: none !important; }
+body.in-game #tbtns { display: flex; justify-content: flex-end; } body.g-room #tbtns .tb { width: 84px; height: 84px; font-size: 16px; }
+body.in-game #fun-race::before { content: ''; position: absolute; inset: -14px -48px -10px; z-index: -1; background: radial-gradient(closest-side, rgba(8,14,28,.62), rgba(8,14,28,.45) 55%, rgba(8,14,28,0)); }
+@media (min-width: 701px) and (min-height: 501px) { body.in-game #fun-meter { bottom: calc(38px + var(--sab)); } body.g-room #fun-race { top: calc(18px + var(--sat)); } }
+@media (max-width: 700px) and (orientation: portrait) { body.g-room #fun-race { top: calc(66px + var(--sat)) !important; } }   /* (the map is away: its place) */
+@media (pointer: coarse) and (max-height: 500px) { body.g-room #fun-race { top: calc(8px + var(--sat)) !important; } }
 /* with little room: no small line, but always a friend's time to beat */
 #fun-race.slim .m { font-size: 0; } #fun-race.slim .m .bt { font-size: calc(12px * var(--s)); } #fun-race.slim .b { margin-top: 5px; }
 `;
@@ -37,7 +47,7 @@ export class GameHud {
     });
   }
   open(owner, btns) {
-    this.owner = owner; this.btns = btns; this.last = ['', '', '']; for (let i = 0; i < 3; i++) this.parts[i].textContent = ''; this.parts[2].className = 'm';
+    this.owner = owner; this.btns = btns; this.last = ['', '', '']; for (let i = 0; i < 3; i++) this.parts[i].textContent = ''; this.parts[2].className = 'm'; this.say = false;
     this.parts[3].innerHTML = btns.map(b => `<button data-a="${b.id}">${b.label}${isTouch || !b.key ? '' : ` <kbd>${b.key}</kbd>`}</button>`).join('');
     this.el.style.display = 'block';
   }
