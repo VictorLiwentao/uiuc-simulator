@@ -98,7 +98,7 @@ const FIXED = '#mini .mapbox, #mini #speedo, #menubtn, #fun-pts, #compass, #trav
 const WORDS = '#mini .loc, #mini .clock, #mini .peers, #travel .ctx';
 const TITLE = ['#tmenu button', '#curtain > *:not(#tmenu), #tmenu > *, #unofficial'];   // (the same two for the title)
 // not pieces: layers (their children are), full screens, sparks
-const LAYERS = '#hud, #soc, #travel, #web-ui, #cannon-ui, #touch, #mini, #soc-tb, #tweb, #journal, #gl, #curtain, #title, .modal, .fun-card, .fun-spark, canvas, script, style, link, noscript, template, #hl-safe';
+const LAYERS = '#hud, #soc, #signs-ui, #travel, #web-ui, #cannon-ui, #touch, #mini, #soc-tb, #tweb, #journal, #gl, #curtain, #title, .modal, .fun-card, .fun-spark, canvas, script, style, link, noscript, template, #hl-safe';
 
 // the toasts are a stack: all of them; set tighter; in a narrow column (there is room beside you when there is none
 // above or below); the same with only two or one of them, the newer ones waiting for the ones before; and at the very last
