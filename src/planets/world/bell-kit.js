@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { V } from './land.js';
 import { piece, chamfer, L } from './draw.js';
 export const T = Math.PI * 2, D = Math.PI / 180, R = 60;
-export const C = { brass: '#e0a840', gold: '#ffcf5c', copper: '#c4683a', green: '#4f9f8c', iron: '#2c3350', dark: '#171c33', blue: '#2f57c4', sky: '#7fb4ff', cream: '#f3e6c8', wood: '#7a4a2a', wood2: '#5a331d', red: '#b23a2c', win: '#ffb950', steel: '#8f9dc0', night: '#27305c' };
+export const C = { brass: '#d49a35', gold: '#f7c04a', copper: '#a8542f', green: '#4f9f8c', iron: '#2c3350', dark: '#171c33', blue: '#2f57c4', sky: '#7fb4ff', cream: '#f3e6c8', wood: '#7a4a2a', wood2: '#5a331d', red: '#b23a2c', win: '#ffb950', steel: '#8f9dc0', night: '#27305c' };
 export const cyl = (a, b, h, n = 24, open = false) => new THREE.CylinderGeometry(a, b, h, n, 1, open), box = (w, h, l) => new THREE.BoxGeometry(w, h, l), ball = (r, n = 16) => new THREE.SphereGeometry(r, n, Math.max(6, n * 0.7 | 0)), torus = (r, t, n = 32, m = 8) => new THREE.TorusGeometry(r, t, m, n).rotateX(Math.PI / 2), lathe = (l, n = 24) => new THREE.LatheGeometry(l.map(([r, y]) => new THREE.Vector2(r, y)), n);
 export const M4 = { brass: { metal: 1 } }, shine = (k) => ({ glow: k });
 export const beam = (a, b, r0, r1 = r0, n = 8) => { const d = b.clone().sub(a), l = d.length(); return cyl(r1, r0, l, n).translate(0, l / 2, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), d.normalize())).translate(a.x, a.y, a.z); };
@@ -17,7 +17,7 @@ export function gear(r, n, h, d = 0.24, holes = 0) {
   return new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 6 }).rotateX(-Math.PI / 2);
 }
 // the outline of a bell: r at the lip, h high, crown at y = 0
-export const bellShape = (r, h, n = 28) => lathe([[0.001, 0], [r * 0.30, -0.01 * h], [r * 0.46, -0.07 * h], [r * 0.54, -0.18 * h], [r * 0.58, -0.4 * h], [r * 0.66, -0.62 * h], [r * 0.8, -0.8 * h], [r * 0.97, -0.93 * h], [r, -h], [r * 0.88, -h], [r * 0.6, -0.7 * h], [r * 0.4, -0.2 * h]], n);
+export const bellShape = (r, h, n = 28) => lathe([[0.001, 0], [r * 0.30, -0.01 * h], [r * 0.46, -0.07 * h], [r * 0.54, -0.18 * h], [r * 0.58, -0.4 * h], [r * 0.66, -0.62 * h], [r * 0.8, -0.8 * h], [r * 0.97, -0.93 * h], [r, -h], [r * 0.88, -h], [r * 0.6, -0.7 * h], [r * 0.4, -0.2 * h]].reverse(), n);
 // a lit window with its frame, on a wall that faces -z at z
 export function windowAt(add, x, y, z, w = 0.7, h = 1.2, k = 0.7, c = C.win) { add(arch(w + 0.2, h + 0.14, 0.05), C.cream, L.concrete, x, y - 0.06, z - 0.05); add(arch(w, h, 0.03), c, -1, x, y, z - 0.09, { glow: k }); add(box(0.05, h - 0.06, 0.05), C.wood2, -1, x, y + h / 2, z - 0.1); add(box(w, 0.05, 0.05), C.wood2, -1, x, y + h * 0.5, z - 0.1); add(box(w + 0.34, 0.09, 0.24), C.cream, L.concrete, x, y - 0.1, z - 0.08); }
 
@@ -33,8 +33,15 @@ export function faceTexture(size = 1024, o = {}) {
 }
 // a round sheet that follows the ground of a building place: r0 to r1. uv: a clock face
 export function sheet(site, r0, r1, up, o = {}) {
-  const n = o.n || 72, m = o.m || 8, pos = [], uv = [], ix = [], nor = [], land = site.land; for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const r = r0 + (r1 - r0) * j / m, a = i / n * T, d = site.d(Math.sin(a) * r, Math.cos(a) * r), h = land.R + (o.flat ? site.y0 : land.gd(d)) + up; pos.push(d.x * h, d.y * h, d.z * h); nor.push(d.x, d.y, d.z); uv.push(0.5 + Math.sin(a) * r / r1 / 2 * (o.flip || 1), 0.5 + Math.cos(a) * r / r1 / 2); } for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const q = j * (n + 1) + i; ix.push(q, q + n + 1, q + 1, q + 1, q + n + 1, q + n + 2); }
+  const n = o.n || 72, m = o.m || 8, pos = [], uv = [], ix = [], nor = [], land = site.land; for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const r = r0 + (r1 - r0) * j / m, a = i / n * T, d = site.d(Math.sin(a) * r, Math.cos(a) * r), h = land.R + (o.flat ? site.y0 : land.gd(d)) + up; pos.push(d.x * h, d.y * h, d.z * h); nor.push(d.x, d.y, d.z); uv.push(0.5 + Math.sin(a) * r / r1 / 2 * (o.flip || 1), 0.5 + Math.cos(a) * r / r1 / 2); } for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const q = j * (n + 1) + i; ix.push(q, q + 1, q + n + 1, q + 1, q + n + 2, q + n + 1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); return g;
+}
+
+// what the brass reflects: a dark room with a few warm windows and one cool one
+export function windowsAround(renderer) {
+  const sc = new THREE.Scene(), add = (g, c, k, x, y, z) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); sc.add(m); }; sc.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 d; void main() { d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec3 d; void main() { float y = normalize(d).y; gl_FragColor = vec4(mix(vec3(0.16, 0.10, 0.07), vec3(0.05, 0.09, 0.30), smoothstep(-0.3, 0.35, y)) + vec3(0.62, 0.30, 0.10) * exp(-y * y * 30.0), 1.0); }' })));
+  for (const [a, y, w, h, c, k] of [[0.3, 5, 5, 8, '#ffd9a0', 5], [1.7, 3, 4, 6, '#ffb060', 4], [2.9, 6, 6, 5, '#bcd2ff', 5], [4.1, 2, 3, 7, '#ffc070', 4], [5.3, 7, 5, 6, '#dfe8ff', 4], [3.5, 14, 7, 7, '#cfdcff', 3.5]]) add(new THREE.PlaneGeometry(w, h), c, k, Math.sin(a) * 13, y, Math.cos(a) * 13);
+  const g = new THREE.PMREMGenerator(renderer), rt = g.fromScene(sc, 0.02); g.dispose(); sc.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } }); return rt.texture;
 }
 
 // ---------------------------------------------------------------- Crew: put(key, matrix, colour) every frame; each key is one instanced mesh
@@ -43,9 +50,9 @@ export class Crew {
   constructor(view) { this.view = view; this.K = new Map(); this.eye = V(); this.dip = 0; this.at = V(); }
   // make(add) fills a geometry the first time
   kind(key, make, cap = 32, mat = null, o = {}) { let k = this.K.get(key); if (k) return k; let g; if (make.isBufferGeometry) g = make; else { const l = [], add = (geo, col, layer = -1, x = 0, y = 0, z = 0, q) => { l.push(piece(geo, col, layer, m0.makeTranslation(x, y, z), q)); }; make(add); g = mergeGeometries(l); } const m = new THREE.InstancedMesh(g, mat || this.view.mat, cap); m.count = 0; m.frustumCulled = false; m.castShadow = o.shadow !== false && !mat; m.receiveShadow = !mat; m.name = 'bell-' + key; m.renderOrder = o.order || 0; m.setColorAt(0, HIDE); this.view.add(m); k = { m, n: 0, cap, over: 0 }; this.K.set(key, k); return k; }
-  begin(cam, body) { for (const k of this.K.values()) k.n = 0; this.eye.copy(cam).normalize(); const l = cam.length(); this.dip = Math.acos(Math.min(1, (R - 3) / l)); this.at.copy(body); }
+  begin(cam, body) { for (const k of this.K.values()) k.n = 0; this.eye.copy(cam).normalize(); const l = cam.length(); this.dip = Math.acos(Math.min(1, (R - 3) / l)); this.at.copy(body); this.wide = l > R + 32; }
   // is a place in sight? n: its up, H: how high it reaches, far: metres
-  see(n, H = 6, far = 90) { const c = Math.min(1, this.eye.dot(n)); if (c < 0) return false; if (Math.acos(c) > this.dip + Math.acos((R - 3) / (R + H)) + 0.03) return false; const d = Math.acos(Math.min(1, n.dot(a0.copy(this.at).normalize()))) * R; return d < far; }
+  see(n, H = 6, far = 90) { const c = Math.min(1, this.eye.dot(n)); if (c < 0) return false; if (Math.acos(c) > this.dip + Math.acos((R - 3) / (R + H)) + 0.03) return false; const d = Math.acos(Math.min(1, n.dot(a0.copy(this.at).normalize()))) * R; return this.wide || d < far; }
   put(key, m, c) { const k = this.K.get(key); if (!k) return; if (k.n >= k.cap) { k.over++; return; } k.m.setMatrixAt(k.n, m); k.m.setColorAt(k.n, c || HIDE); k.n++; }
   end() { for (const k of this.K.values()) { const m = k.m, was = m.count; m.count = k.n; m.visible = k.n > 0; if (k.n || was) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } } }
   // a rod from a to b, r thick (kind: a cylinder of 1 x 1 standing on 0)
