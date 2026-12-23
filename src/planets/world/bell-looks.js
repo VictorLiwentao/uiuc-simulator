@@ -10,6 +10,8 @@ const rail = (add, w, l, y, c = C.brass) => { for (const z of [-1, 1]) add(box(w
 const pane = (add, x, y, z, w, h, k, c) => { add(arch(w + 0.2, h + 0.14, 0.05), C.cream, L.concrete, x, y - 0.06, z - 0.05); add(arch(w, h, 0.03), c, -1, x, y, z - 0.09, shine(k)); };
 const turned = (add, a) => (g, c, l, x, y, z, o) => add(g.translate(x, y, z).rotateY(a), c, l, 0, 0, 0, o);
 
+export const glassBar = (h) => (add) => add(box(0.07, h, 0.09), C.brass, -1, 0, h / 2, 0, B);
+export const glassColumn = (add) => { const p = [[0.42, 0], [0.42, 0.3], [0.24, 0.6], [0.3, 1.4], [0.2, 3], [0.2, 11], [0.34, 12.4], [0.34, 13.2], [0.2, 14.6], [0.2, 22], [0.3, 24], [0.24, 25], [0.42, 25.4]]; add(lathe(p, 14), C.brass, -1, 0, 0, 0, B); };
 export const looks = {
   ...LOOKS,
   // ---- the Dial and its neighbours
@@ -51,9 +53,8 @@ export const looks = {
   cheek(s, add) { const [h, lo] = at(s), l = s.l * 2; add(chamfer(s.w * 2, h - lo, l, 0.1), C.brass, -1, 0, lo, 0, B); add(cyl(0.5, 0.5, s.w * 2 + 0.16, 24).rotateZ(Math.PI / 2), C.copper, -1, 0, 2.7, 0, B); },
   // ---- the Hourglass
   glassfoot(s, add) { add(cyl(s.r, s.r + 0.3, 0.75, 56), C.wood, L.bark, 0, -0.03, 0); add(torus(s.r + 0.02, 0.12, 56, 6), C.brass, -1, 0, 0.26, 0, B); },
-  pane(s, add) { const h = s.h - s.y0, lo = s.lo - s.y0; add(box(0.07, h - lo, 0.09), C.brass, -1, -s.w, (h + lo) / 2, 0, B); },
+  pane() {}, column() {},   // (they thin out before the lens: glassBar and glassColumn below, put there by bell-look.js)
   rod(s, add) { const [h] = at(s); add(cyl(0.16, 0.16, h, 12), C.steel, -1, 0, h / 2, 0, B); add(ball(0.42, 16), C.brass, -1, 0, h, 0, B); },
-  column(s, add) { const n = 25.4, p = [[0.42, 0], [0.42, 0.3], [0.24, 0.6], [0.3, 1.4], [0.2, 3], [0.2, 11], [0.34, 12.4], [0.34, 13.2], [0.2, 14.6], [0.2, 22], [0.3, 24], [0.24, 25], [0.42, n]]; add(lathe(p, 14), C.brass, -1, 0, 0, 0, B); },
   // ---- the Cuckoo House
   chalet(s, add) { const w = s.w * 2, l = s.l * 2, [h] = at(s), z = -l / 2; add(box(w, h, l), '#8a5534', L.bark, 0, h / 2, 0); add(box(w + 0.2, 0.8, l + 0.2), '#6b7290', L.ashlar, 0, 0.0, 0); for (let i = 0; i < 9; i++) for (const k of [-1, 1]) add(cyl(0.2, 0.2, l + 0.8, 10).rotateX(Math.PI / 2), i % 2 ? '#74452a' : '#915c38', L.bark, k * (w / 2), 0.9 + i * 0.9, 0); for (const y of [2.05, 7.5]) add(box(w + 0.1, 0.18, 0.16), C.wood2, L.bark, 0, y, z); windowAt(add, -2.9, 2.8, z, 1.0, 1.4, 0.8); windowAt(add, 2.9, 4.6, z, 1.0, 1.4, 0.8); add(arch(1.5, 2.3, 0.1), C.wood2, L.bark, -0.2, 0.4, z - 0.06); add(arch(1.2, 2.1, 0.08), C.red, L.bark, -0.2, 0.4, z - 0.12); for (const a of [Math.PI / 2, -Math.PI / 2]) for (const x of [-1.4, 1.4]) windowAt(turned(add, a), x, 3.4, -w / 2 - 0.16, 1.0, 1.4, 0.7); { const b = turned(add, Math.PI); for (const x of [-2.4, 0, 2.4]) for (const y of [1.7, 5.0]) windowAt(b, x, y, z, 1.1, 1.6, (x + y) % 2 > 0.8 ? 0.3 : 0.75); for (const y of [0.9, 4.2, 7.6]) b(box(w + 0.1, 0.18, 0.16), C.wood2, L.bark, 0, y, z); windowAt(b, 0, 9.0, z - 0.02, 1.2, 1.9, 0.8); b(gear(0.8, 12, 0.08, 0.12).rotateX(Math.PI / 2), C.gold, -1, 0, 11.7, z - 0.04, B); } },
   gable(s, add) { const l = s.l * 2, z = -l / 2, g = new THREE.Shape(); g.moveTo(-3.9, 8.45); g.lineTo(3.9, 8.45); g.lineTo(0, 13.0); g.closePath(); add(new THREE.ExtrudeGeometry(g, { depth: l - 0.1, bevelEnabled: false }), '#9a6238', L.bark, 0, 0, z + 0.05); add(chamfer(2.7, 2.7, 0.2, 0.06), C.wood2, L.bark, 0, 8.25, z - 0.02); for (const x of [-1, 1]) for (let i = 0; i < 6; i++) add(ball(0.26, 10).scale(1, 0.7, 0.6), ['#3f8f5a', '#c8322a'][i % 2], -1, x * (0.8 + i * 0.54), 11.9 - i * 0.62, z - 0.16); add(ball(0.55, 16), C.gold, -1, 0, 11.75, z - 0.1, B); for (const x of [-1, 1]) add(beam(V(0, 11.8, 0), V(x * 1.0, 12.7, 0), 0.16, 0.05), C.gold, -1, 0, 0, z - 0.1, B); },
