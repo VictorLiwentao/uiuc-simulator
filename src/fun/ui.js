@@ -222,7 +222,7 @@ export class UI {
   }
   // a game begins: a splash about something else comes back when it is over
   clear() {
-    const F = this.fun, S = this.g.progress; if (F.goalT > 1 && F.lastGoal) { F.heldGoals.unshift(F.lastGoal); F.goalT = 0; } if (S && S.again) S.again();
+    const F = this.fun, S = this.g.progress; if (F.goalT > 1 && F.lastGoal) { F.heldGoals.unshift(F.lastGoal); F.goalT = 0; } this.g.hud.$('#celebrate').classList.remove('on'); if (S && S.again) S.again();
     if (this.cur && !this.cur.now && this.fun.splashing()) { this.splashQ.unshift(this.cur.a); this.splash.classList.remove('on'); this.splashUntil = 0; }
   }
   countdown(txt, go = false) {

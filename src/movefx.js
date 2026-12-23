@@ -46,7 +46,7 @@ export class MoveFx {
     }
     // the phone's Wave button is the move you could do right now while you run or are in the air
     const suit = this.g.gadgets && this.g.gadgets.suit.on, mag = P.foot.input.mag, w = !on || suit ? '' : m.airborne ? (m.mode === 'dive' || m.mode === 'stomp' ? 'Dive' : mag > 0.25 ? 'Dive' : 'Stomp') : m.mode === 'crouch' ? 'Crouch' : P.speed > m.k.leapMin ? 'Leap' : '';
-    if (this.g.input.setMove) this.g.input.setMove(w);
+    if (this.g.input.setMove) this.g.input.setMove(w); if (this.g.input.setBike) this.g.input.setBike(!!P.riding);
   }
   section() {
     const self = this; return { id: 'moves', title: 'Moves', short: 'Moves', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19c3-9 6-9 8 0 2-13 7-15 10-13"/><path d="M17.5 3.5 21 6l-2.6 3.4"/></svg>', ink: '#c1440e',
