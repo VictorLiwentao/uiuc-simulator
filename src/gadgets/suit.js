@@ -104,7 +104,7 @@ export function auraMaterial() {
       void main() {
         float c = abs(dot(normalize(vN), normalize(vV))), u = sqrt(1.0 - c * c);   // u: how far out towards its edge, 0..1
         float ring = smoothstep(0.965, 1.0, sin(vY * 5.0 - uBT * 5.0));   // (in step with the suit's own: suitbody.js)
-        float soft = smoothstep(0.30, 0.85, u) * c * 1.4;                 // (brightest along the body's outline, gone at its own edge: a glow, not a shell)
+        float soft = smoothstep(0.30, 0.85, u) * c * sqrt(c) * 1.6;                // (brightest along the body's outline, gone at its own edge: a glow, not a shell)
         float k = soft * (1.5 + 0.8 * ring) * uBK * (0.88 + 0.12 * sin(uBT * 11.0));
         if (k < 0.004) discard;
         gl_FragColor = vec4(mix(uBCol, vec3(1.0, 0.80, 0.42), soft * 0.3) * k, min(0.75, k * 0.7));   // (partly over what is behind it: orange in daylight too)
