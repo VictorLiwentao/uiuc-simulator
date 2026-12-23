@@ -372,7 +372,7 @@ export class Progress {
   }
 
   // a game began while it was up: it comes again afterwards (fun/ui.js clear())
-  again() { const l = this.last; if (l && !this.q && performance.now() - l.at < 3500) this.q = { from: l.from, to: l.to, w: 0 }; }
+  again() { const l = this.last; if (l && !this.q && performance.now() - l.at < 3500) { this.q = { from: l.from, to: l.to, w: 0 }; this.after = null; if (this.showing) this.endMoment(); } }
 
   // ------------------------------------------------------------------ the semester-up moment
   moment(from, to) {

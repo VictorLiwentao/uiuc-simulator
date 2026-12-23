@@ -23,15 +23,15 @@ body.in-game :is(#guide, #banner, #toasts, #celebrate, #sem-up, #soc-panel, #soc
 body.in-game :is(#guide, #toasts, #soc-panel, #soc-card, #sky-streak), body.in-game :is(#guide, #toasts, #soc-panel, #soc-card, #sky-streak) * { pointer-events: none !important; }
 body.in-game :is(#travel, #ttravel, #hint, #goal, #fun-qhud, #soc-tb),
 body.g-room :is(#mini, #compass, #speedo) { display: none !important; }
-/* the round buttons on a phone: the ones this game uses */
-body.in-game #tbtns .tb:is(:not([data-role]), [data-role="act"], [data-role="light"], [data-role="wave"]), body:is(.g-tag, .g-bike, .g-suit) #tbtns [data-role="throw"], body.g-room #tbtns [data-role="jump"] { display: none !important; }
+/* the round buttons on a phone: the ones this game uses (tag: Leap, on the Wave button while you run, is how you get away) */
+body.in-game #tbtns .tb:is(:not([data-role]), [data-role="act"], [data-role="light"]), body.in-game:not(.g-tag) #tbtns [data-role="wave"], body:is(.g-tag, .g-bike, .g-suit) #tbtns [data-role="throw"], body.g-room #tbtns [data-role="jump"] { display: none !important; }
 body.in-game #tbtns { display: flex; justify-content: flex-end; } body.g-room #tbtns .tb { width: 84px; height: 84px; font-size: 16px; }
 body.in-game #fun-race::before { content: ''; position: absolute; inset: -14px -48px -10px; z-index: -1; background: radial-gradient(closest-side, rgba(8,14,28,.62), rgba(8,14,28,.45) 55%, rgba(8,14,28,0)); }
 @media (min-width: 701px) and (min-height: 501px) { body.in-game #fun-meter { bottom: calc(38px + var(--sab)); } body.g-room #fun-race { top: calc(18px + var(--sat)); } }
 @media (max-width: 700px) and (orientation: portrait) { body.g-room #fun-race { top: calc(66px + var(--sat)) !important; } }   /* (the map is away: its place) */
 @media (pointer: coarse) and (max-height: 500px) { body.g-room #fun-race { top: calc(8px + var(--sat)) !important; } }
 /* with little room: no small line, but always a friend's time to beat */
-#fun-race.slim .m { font-size: 0; } #fun-race.slim .m .bt { font-size: calc(12px * var(--s)); } #fun-race.slim .b { margin-top: 5px; }
+#fun-race.slim .m { font-size: 0; } #fun-race.slim .m br { display: none; } #fun-race.slim .m .how { font-size: calc(12px * var(--s)); } #fun-race.slim .m .bt { font-size: calc(12px * var(--s)); } #fun-race.slim .b { margin-top: 5px; }
 `;
 
 export class GameHud {

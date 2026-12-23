@@ -103,7 +103,7 @@ export const HOLES = [
   { tee: [-34, 100], bk: [-36, 20], par: 3, name: 'West Walk', tip: 'Long and narrow: full power' },
   { tee: [-36, 8], bk: [-10, -62], par: 3, name: 'English Corridor', hoop: [-25.2, 2.4, -17.5, 1.7, 0.95], tip: 'Through the gold hoop for a bonus' },
   { tee: [-30, -72], bk: [36, -100], par: 3, name: 'Noyes Diagonal', move: [0, -10, 12], tip: 'Across the Quad to a basket on the move' },
-  { tee: [30, -112], bk: [4, -162], par: 3, name: 'Homeward', y: 1.2, tip: 'Past the elms and home' },
+  { tee: [30, -110], bk: [4, -162], par: 3, name: 'Homeward', y: 1.2, tip: 'Past the elms and home' },
 ];
 export const PAR = HOLES.reduce((a, h) => a + h.par, 0);
 for (const h of HOLES) { h.yaw = Math.atan2(h.bk[0] - h.tee[0], -(h.bk[1] - h.tee[1])); h.len = Math.hypot(h.bk[0] - h.tee[0], h.bk[1] - h.tee[1]); }

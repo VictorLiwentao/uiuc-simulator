@@ -40,6 +40,12 @@ await part('disc golf', async () => {
 
 // ---- races: the racing line goes through every ring, the computer racers keep to their times, and flow can't outrun the limits
 // the ghost server believes (workers/stats/src/ghosts.js)
+await part('starts', async () => {   // nothing stands on, beside or behind a place a game starts from
+  const { startFaults } = await import('../src/fun/start-rules.js'), { HOLES } = await import('../src/fun/disc-flight.js'), D = new Map(JSON.parse(fs.readFileSync(new URL('./games/starts.json', import.meta.url))).starts.map(s => [s.id, s]));
+  const C = JSON.parse(fs.readFileSync(new URL('../workers/stats/src/courses.json', import.meta.url))).courses, pad = fs.readFileSync(new URL('../src/fun/quadtag.js', import.meta.url), 'utf8').match(/PAD = \[([-\d.]+), ([-\d.]+)\]/);
+  const all = [...Object.entries(C).map(([id, c]) => ['race ' + id, ...c.pad, 3]), ...HOLES.map((h, i) => ['tee ' + (i + 1), ...h.tee, 0]), ['tag', +pad[1], +pad[2], 0]]; ok(all.length > 10, 'every start is looked at');
+  for (const [id, x, z, n] of all) { const s = D.get(id); ok(s && Math.hypot(s.x - x, s.z - z) < 0.05, `${id}: tools/games/starts.json knows this place (moved or new? node tools/games/dump-starts.mjs)`); if (s) { const f = startFaults(s, n); ok(!f.length, `${id}: a clear start (${f.join('; ')})`); } }
+});
 await part('races', async () => {
   const R = await import('../src/fun/race-rules.js'), C = JSON.parse(fs.readFileSync(new URL('../workers/stats/src/courses.json', import.meta.url))).courses, G = fs.readFileSync(new URL('../workers/stats/src/ghosts.js', import.meta.url), 'utf8');
   const vmax = (m) => +G.match(new RegExp(`${m}: ([\\d.]+)`, 'g')).pop().split(': ')[1];

@@ -15,6 +15,7 @@ import { bus } from '../bus.js';
 import { API, REPORT, READ } from '../api.js';
 import { prefetch } from '../gadgets/built.js';
 import { say } from '../input.js';
+import { GRID } from './start-rules.js';
 import { racingLine, clearLine, bendLine, onLine, progress, paces, along, racerClock, newFlow, flowOn, flowHit, flowTick, MIDDLE } from './race-rules.js';
 
 const COURSE_R = 120;   // landmarks built around each stretch of a course as a race starts (streaming.js ARRIVE_R)
@@ -33,7 +34,7 @@ export const modeOf = (c) => c.mode || 'board';
 
 // rings: [x, y, z, radius?]; pad: [x, z]; medals: [gold, silver, bronze] seconds
 export const COURSES = [
-  { id: 'quad', name: 'Quad Loop', blurb: 'Down the Main Quad, over Foellinger\'s dome, back up the west side and round the Altgeld tower.', diff: 1, pad: [-62, -300],
+  { id: 'quad', name: 'Quad Loop', blurb: 'Down the Main Quad, over Foellinger\'s dome, back up the west side and round the Altgeld tower.', diff: 1, pad: [-63, -299.5],
     rings: [[-62, 7, -262], [-60, 9, -198], [-40, 8, -150], [0, 7, -87], [0, 6, -20], [0, 14, 60], [-2, 35, 150, 6], [-62, 29, 85], [-80, 27, 15], [-84, 30, -105], [-70, 30, -238], [-95, 24, -268], [-40, 10, -300, 6]],
     medals: [44, 54, 70] },
   { id: 'cork', name: 'Altgeld Corkscrew', blurb: 'Spiral up round the chime tower, thread the crown ring over its roof, then glide down to the Alma Mater.', diff: 2, pad: [-131, -263],
@@ -45,11 +46,11 @@ export const COURSES = [
     rings: [[-30, 10, 240], [-142, 36, 287], [-340, 34, 430], [-460, 32, 515], [-600, 16, 600], [-745, 30, 725], [-745, 26, 805], [-745, 9, 880, 6], [-745, 31, 995], [-751, 42, 1100], [-751, 48, 1222, 7]],
     medals: [55, 68, 88] },
   // ---- Illini Suit
-  { id: 'greenswing', mode: 'suit', name: 'Green Street Swing', blurb: 'Swing the length of Campustown, past 309 Green and Skyline Tower, and stick the landing by the Alma Mater.', diff: 2, pad: [-866, -327],
+  { id: 'greenswing', mode: 'suit', name: 'Green Street Swing', blurb: 'Swing the length of Campustown, past 309 Green and Skyline Tower, and stick the landing by the Alma Mater.', diff: 2, pad: [-865.5, -322],
     rings: [[-800, 11, -320], [-730, 13, -320], [-660, 15, -320], [-600, 20, -321, 8], [-530, 16, -322], [-450, 12, -323], [-370, 12, -324], [-300, 17, -325], [-240, 17, -326], [-175, 11, -326], [-124, 6, -308, 6]],
     medals: [27, 35, 48] },
   // ---- bike
-  { id: 'crit', mode: 'bike', name: 'Campustown Crit', blurb: 'A street circuit: John, Fourth, the length of Green Street and down Wright. Mind the buses.', diff: 1, pad: [-243, -206],
+  { id: 'crit', mode: 'bike', name: 'Campustown Crit', blurb: 'A street circuit: John, Fourth, the length of Green Street and down Wright. Mind the buses.', diff: 1, pad: [-245, -201],
     rings: [[-300, 2.3, -189], [-412, 2.3, -190], [-534, 2.3, -197], [-540, 2.3, -260], [-534, 2.3, -315], [-470, 2.3, -322.5], [-412, 2.3, -323.5], [-330, 2.3, -324.5], [-272, 2.3, -325], [-200, 2.3, -326], [-150, 2.3, -319], [-143, 2.3, -250], [-149, 2.3, -195], [-215, 2.3, -189, 4.2]],
     medals: [70, 84, 105] },
 ];
@@ -273,7 +274,7 @@ export class Races {
     this.fun.gameHud.open(this, [{ id: 'retry', label: 'Retry', key: 'R', code: 'KeyR', fn: () => this.restart() }, { id: 'quit', label: 'Quit', key: 'Backspace', code: 'Backspace', fn: () => this.quit() }]);
     const small = (beat ? `<span class="bt">Beat ${fmtTime(beat)}</span> · ` : '') + (R.best ? `Best ${fmtTime(R.best)}${beat ? '' : ` · Gold ${fmtTime(c.medals[0])}`}` : beat ? `Gold ${fmtTime(c.medals[0])}` : `Gold ${fmtTime(c.medals[0])} · Silver ${fmtTime(c.medals[1])} · Bronze ${fmtTime(c.medals[2])}`);
     this.fun.gameHud.set(fmtTime(0), `${c.rings.length} rings`, small);
-    const how = R.best || again ? '' : { board: say('Look to steer · Space climbs · C drops · Shift boosts', 'Drag to steer · Up climbs · Down drops'), bike: say('Look to steer · Shift goes faster', 'Drag to steer · push the stick to the rim to go faster'), suit: '' }[mode]; if (how) this.fun.gameHud.set(null, null, `${small}<br><span class="how">${how}</span>`);
+    const how = R.best || again ? '' : { board: say('Look to steer · Space climbs · C drops · Shift boosts', 'Drag to steer · Up climbs · Down drops'), bike: say('Look to steer · Shift sprints · let go of W to brake', 'Drag to steer · stick to the rim sprints · let go to brake'), suit: '' }[mode]; if (how) this.fun.gameHud.set(null, null, `${small}<br><span class="how">${how}</span>`);
     const go = mode === 'suit' ? 'to leap off the pad' : 'for a rocket start';
     if (!again) fun.ui.showSplash(mode === 'board' ? 'Ring race' : MODES[mode].kick, c.name, (beat ? `Beat your friend's ${fmtTime(beat)}. ` : '') + (isTouch ? `Push the stick to the rim right at GO ${go}` : `Hold Shift right at GO ${go}`), '', true);
     fun.track();
@@ -310,7 +311,7 @@ export class Races {
     const g = this.g, L = c.line = racingLine(c.pad, c.rings, mode === 'bike' ? 0 : 1); if (mode === 'bike') L.y.fill(0);
     const T = paces(c.medals, best), n = g.quality && g.quality.props < 0.6 ? 2 : 3, R = MODES[mode].R, lanes = [-0.34, 0.36, -0.1];
     for (const v of this.rivals) v.a.hide();
-    this.rivals = Array.from({ length: n }, (_, i) => ({ a: g.fun.actors.get(i), T: T[i], clock: 0, s: 0, lat: 0, lane: lanes[i] * R, grid: [-2.9, 2.9, -5.2][i], p: {}, done: false, f: null }));
+    this.rivals = Array.from({ length: n }, (_, i) => ({ a: g.fun.actors.get(i), T: T[i], clock: 0, s: 0, lat: 0, lane: lanes[i] * R, grid: GRID[i], p: {}, done: false, f: null }));
     for (const v of this.rivals) { v.a.show(mode === 'suit' ? null : mode); v.a.tagFar = 90; v.a.drawTag(); }
   }
   // near a pad the racers get ready, so nothing is built (or compiled) while the countdown runs
@@ -396,7 +397,7 @@ export class Races {
         r.t = 0; r.prev.copy(P.pos); r.pf = this.pose(); if (r.rocket === true) flowOn(r.flow, 'start');
       }
       if (!r.clear && r.t > -1.4) {   // (before GO, so no frame of the start is a long one)
-        r.clear = true; if (r.mode === 'bike') bendLine(c.line, (x, z) => g.collision.resolve(x, z, 1.1, 0)); else clearLine(c.line, (x, z, y) => { const w = g.collision.inside(x, z, y); return w ? w.h || 12 : 0; });   // (over any roof the smooth line would cut)
+        r.clear = true; if (r.mode === 'bike') bendLine(c.line, (x, z) => { g.trees.forEachNear(x, z, 1.5, (tx, tz) => { const dx = x - tx, dz = z - tz, d = Math.hypot(dx, dz) || 0.01; if (d < 1.4) { x = tx + dx / d * 1.4; z = tz + dz / d * 1.4; } }); return g.collision.resolve(x, z, 1.1, 0); }); else clearLine(c.line, (x, z, y) => { const w = g.collision.inside(x, z, y); return w ? w.h || 12 : 0; });   // (over any roof the smooth line would cut)
       }
       this.moveRivals(dt, r); this.guide(r); this.drawRings(dt); this.fun.gameHud.set(fmtTime(0));
       return;
