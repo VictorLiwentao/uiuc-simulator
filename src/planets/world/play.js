@@ -68,7 +68,7 @@ export class World {
 
   // ---------------------------------------------------------------- playing
   reset() {
-    this.t = 0; this.stun = 0; this.safeT = 0; this.fell = 0; this.pause = 0; this.wallet = this.save.leaves || 0; this.found = this.save.got || (this.save.got = {}); this.land.T.t = 0; this.chain = 0;
+    this.t = 0; this.stun = 0; this.safeT = 0; this.fell = 0; this.pause = 0; this.wallet = this.save.leaves || 0; this.found = this.save.got || (this.save.got = {}); this.land.T.t = 0; this.land.T.beat = 0; this.chain = 0;
     for (const l of this.leafs) l.got = false; for (const s of this.fallers) { s.off = false; s.ft = 0; s.fy = 0; } for (const g of this.goals) this.wind0(g); for (const g of this.geese) this.gooseHome(g); for (const o of this.things) if (o.reset) o.reset(this);
     this.body.past.length = 0; this.homeT = -99; this.body.place(this.start.n, this.start.e2, this.def.drop || 0); this.body.safe.p.copy(this.start.p(0, 0, 0)); this.body.safe.fwd.copy(this.start.e2);
   }
@@ -81,6 +81,7 @@ export class World {
   // onto something, or off a wall: what the body does, and what the world does about it
   moved(k, d) {
     const b = this.body; if (k === 'land' || k === 'stompland' || k === 'slide') { const s = b.fellOn; b.fellOn = null; if (s) this.touch(s, k === 'stompland', d); if (this.def.landed) this.def.landed(this, s, k, d); }
+    if (this.def.moved) this.def.moved(this, k, d);
     if (k === 'stompland') for (const g of this.geese) if (!g.out && g.w.pos.distanceTo(b.pos) < 2.2) this.gooseOut(g); this.emit('move', k, d);
   }
   touch(s, stomp, d) {
@@ -96,7 +97,7 @@ export class World {
 
   step(dt, inp) {
     this.t += dt; const b = this.body, L = this.land, T = L.T; if (this.pause > 0) { this.pause -= dt; return; } if (this.still) inp = { ...inp, dir: null, mag: 0, press: false, duckPress: false };
-    T.beat = this.beatAt ? this.beatAt() : T.t * this.bpm / 60; b.world(dt); this.stun = Math.max(0, this.stun - dt);
+    this.follow(T, dt); b.world(dt); this.stun = Math.max(0, this.stun - dt);
     // wind
     b.lift = 0; b.gust.set(0, 0, 0); for (const w of this.winds) if (w.on) { const d = b.up.dot(w.d); if (d < 0.9) continue; const r = Math.acos(Math.min(1, d)) * L.R; if (r < w.r && b.h > w.h0 - 0.5 && b.h < w.h1) { b.lift = w.up * (b.h > w.h1 - 3 ? Math.max(0.05, (w.h1 - b.h) / 3) : 1); if (w.along) b.gust.addScaledVector(w.along, w.push || 6); w.used = this.t; } }
     b.step(dt, this.stun > 0 ? { ...inp, dir: null, mag: 0, press: false, duckPress: false } : inp); if (this.after) { const f = this.after; this.after = null; f(); }
@@ -110,6 +111,9 @@ export class World {
     if (!b.ride && L.water(b.up) > b.h + 0.7) { this.fell++; this.emit('splash', this.mid.clone()); this.home(); } if (b.airT > 9) this.home();
     for (const s of this.signs) { const near = s.p.distanceToSquared(b.pos) < 9; if (near && !s.on && !this.goals.some(g => g.state === 'go' || (g.notes && g.run > 0))) this.emit('tip', s.text, s.touch, 4); s.on = near; }
   }
+  // The beat for everything that moves: it goes on by itself at the pace (so a pause of the world never makes a platform jump) and
+  // runs up to a third faster or slower until its place in the bar is the music's again
+  follow(T, dt) { const k = this.bpm / 60; T.beat = (T.beat || 0) + dt * k; if (!this.beatAt) return; const e = (((this.beatAt() - T.beat) % 4) + 6) % 4 - 2, m = dt * k / 3; T.beat += clamp(e, -m, m); }
   // back to the last firm ground
   // (again and again at one place: further back each time, and in the end to the start)
   home() { const b = this.body; this.again = this.t - (this.homeT || -99) < 3.5 ? (this.again || 0) + 1 : 0; this.homeT = this.t; if (this.again) { const q = b.past.pop(); b.safe.p.copy(q && this.again < 5 ? q : this.start.p(0, 0, 0)); } b.back(b.safe.p, b.safe.fwd, 1.6); this.emit('back'); }
