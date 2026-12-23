@@ -101,7 +101,8 @@ export class Events {
     const busy = g.fun && g.fun.busy();   // (in the middle of another game: this one waits until it's over)
     if (busy && this.cards.has('live' + I.slot) && !this.joined) { S.closeCard(false, 'ev-live'); }
     const solo = ev.k === 'tag' && !S.othersCount();   // (tag with nobody else online: the computer students play, any time you like, ../fun/quadtag.js)
-    if (!this.joined && inZone && S.playing() && !S.jobs.game && !busy && !solo) this.join(I);
+    const G = this.g.gadgets, flying = !!(G && G.air.active);   // (passing over on a line, a wing or from the cannon is not turning up: the rally used to pull you out of the air)
+    if (!this.joined && inZone && !flying && S.playing() && !S.jobs.game && !busy && !solo) this.join(I);
     if (this.joined && ev.k === 'tag' && d > ev.r + 25) { this.joined = false; if (S.jobs.game && S.jobs.game.event) S.jobs.finish(true); }
     if (!this.joined && S.playing() && !this.cards.has('live' + I.slot) && !S.jobs.busy() && !busy && left > 30) {
       this.cards.add('live' + I.slot);
