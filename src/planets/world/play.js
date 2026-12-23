@@ -67,11 +67,11 @@ export class World {
 
   // ---------------------------------------------------------------- playing
   reset() {
-    this.t = 0; this.stun = 0; this.fell = 0; this.pause = 0; this.wallet = this.save.leaves || 0; this.found = this.save.got || (this.save.got = {}); this.land.T.t = 0; this.chain = 0;
+    this.t = 0; this.stun = 0; this.fell = 0; this.pause = 0; this.wallet = this.save.leaves || 0; this.found = this.save.got || (this.save.got = {}); this.land.T.t = 0; this.chain = 0; this.safeT = 0;
     for (const l of this.leafs) l.got = false; for (const s of this.fallers) { s.off = false; s.ft = 0; s.fy = 0; } for (const g of this.goals) this.wind0(g); for (const g of this.geese) this.gooseHome(g); for (const o of this.things) if (o.reset) o.reset(this);
     this.body.place(this.start.n, this.start.e2, this.def.drop || 0); this.body.safe.p.copy(this.start.p(0, 0, 0)); this.body.safe.fwd.copy(this.start.e2);
   }
-  wind0(g) { g.got = false; g.prog = 0; g.run = 0; g.out = g.kind === 'spot'; g.slow = 0; if (g.who) { if (g.kind === 'chase') { g.who.reset(); g.slips0 = g.slips ?? 1; g.tired = 0; g.free = 0; g.juke = 0; g.scared = false; } else this.runner(g, 0); } if (g.plates) for (const s of g.plates) { s.lit = 0; s.goal = g; } if (g.bells) for (const s of g.bells) s.goal = g; }
+  wind0(g) { g.got = false; g.state = ''; g.cool = 0; g.prog = 0; g.run = 0; g.out = g.kind === 'spot'; g.slow = 0; if (g.who) { if (g.kind === 'chase') { g.who.reset(); g.slips0 = g.slips ?? 1; g.tired = 0; g.free = 0; g.juke = 0; g.scared = false; } else this.runner(g, 0); } if (g.plates) for (const s of g.plates) { s.lit = 0; s.goal = g; } if (g.bells) for (const s of g.bells) s.goal = g; }
   have(id) { return !!this.found[id]; }
   get count() { let n = 0; for (const g of this.goals) if (this.found[g.id]) n++; return n; }
   // a piece comes out (into the open)
