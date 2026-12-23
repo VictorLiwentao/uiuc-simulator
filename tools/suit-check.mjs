@@ -25,6 +25,7 @@ function town() {
     const x = i * 60 + 30, z = j * 30, h = 8 + Math.floor(rnd() * 5) * 3.6, w = 17 + rnd() * 3; recs.push({ id: recs.length, outer: box(x - w, z - 13, x + w, z + 13), holes: [], h, mh: 0, name: 'block ' + i + ',' + j });
   }
   const C = new Collision(recs);
+  for (const [x, z] of [[-0.9, 80], [0.9, 80], [0, 78.8]]) C.addCircle(x, z, 0.6, 4);   // a pocket between tables and a tree, behind the start
   for (let k = 0; k < 120; k++) { const x = -5 + rnd() * 10, z = -rnd() * 1300; if (k % 3 === 0) C.addBox(x, z, 3.5, 1, 0, 0.9); else if (k % 3 === 1) C.addCircle(x < 0 ? -7 : 7, z, 0.15, 4.5); else C.addBox(x, z, 2.4, 0.3, 0.4, 1.7); }
   return { recs, sky: new Skyline(recs), C };
 }
@@ -94,6 +95,11 @@ function body(sex) {
 
 if (process.argv.includes('--trace')) { TRACE = true; fly(process.argv[3] || 'hold', process.argv[4] === 'b', +process.argv[5] || 60, 30); process.exit(0); }
 let failed = 0;
+{ // wedged in that pocket with the button held: out of it, not stuck there
+  const { P, A } = game(false), wish = new THREE.Vector3(0, 0, -1), C = { wish, camFwd: new THREE.Vector3(0, -0.1, -1), ax: 0, ay: 1, camYaw: 0, sprint: true, jump: false, jumpHeld: false, swingHeld: true, swingPress: false, launch: false, dive: false };
+  P.pos.set(0, 0, 79.95); A.take(); A.com.set(0, COM + 0.4, 79.95); A.setMode('air'); let t = 0; for (; t < 5 && Math.abs(P.pos.z - 79.95) < 4; t += 1 / 60) { A.update(1 / 60, C); A.lateUpdate(1 / 60); if (!A.mode) { A.take(); A.setMode('air'); } }
+  if (t > 2.5) failed++; console.log(`${t > 2.5 ? 'BAD ' : 'ok  '} out of a pocket between obstacles in ${t.toFixed(1)} s`);
+}
 const LEAST = { timed: [28, 38], hold: [14, 20], tap: [14, 20] };   // m/s down the street, regular and Boosted
 for (const boosted of [false, true]) for (const who of ['timed', 'hold', 'tap']) for (const fps of [20, 30, 60, 120]) {
   const r = fly(who, boosted, fps), n = Object.values(r.bad).reduce((a, b) => a + b, 0), slow = r.avg < LEAST[who][+boosted];
