@@ -49,6 +49,11 @@ export class Bank {
       else if (/\d$/.test(name)) { const z = name.replace(/\d$/, ''); this.last[z] = -1; this.zones[z] = (this.zones[z] || []).concat(e); }
     }
   }
+  // a pack that is not needed for now gives its memory back (what still sounds plays on)
+  drop(pack) {
+    if (!this.has(pack)) return; const P = BANK[pack].s; for (const n in P) { const e = this.s[n]; if (!e) continue; this.bytes -= e.buf.length * 4; delete this.s[n]; for (const z in this.zones) if (this.zones[z].includes(e)) { const L = this.zones[z] = this.zones[z].filter((x) => x !== e); if (!L.length) delete this.zones[z]; } }
+    delete this.state[pack];
+  }
   get(name) { return this.s[name] || null; }
   // one of several takes of the same sound, never the one just heard
   take(name) {

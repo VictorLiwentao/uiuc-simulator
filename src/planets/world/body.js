@@ -15,7 +15,7 @@ export const TUNE = { g: 17, gCut: 38, gFall: 23, maxFall: 27, leapSpeed: 13, st
 export class Body {
   constructor(land) {
     this.land = land; this.m = new Moves(TUNE); this.pos = V(); this.up = V().set(0, 1, 0); this.fwd = V().set(0, 0, -1); this.speed = 0; this.h = 0; this.airT = 0; this.wall = null; this.on = null; this.ride = null; this.lift = 0; this.gust = V(); this.push = V(); this.carry = V(); this.vh = V(); this.grip = 1; this.vel = V(); this.moved = 0;
-    this.a = V(); this.b = V(); this.w = V(); this.n = V(); this.q = V(); this.rider = { p: this.pos, fwd: this.fwd, s: null }; this.safe = { p: V(), fwd: V() }; this.keep = { p: V(), fwd: V(), t: 0 }; this.no = new Map(); this.t = 0;
+    this.a = V(); this.b = V(); this.w = V(); this.n = V(); this.q = V(); this.rider = { p: this.pos, fwd: this.fwd, s: null }; this.safe = { p: V(), fwd: V() }; this.keep = { p: V(), fwd: V(), t: 0 }; this.no = new Map(); this.past = []; this.t = 0;
   }
   place(d, fwd, h = 0) { this.up.copy(d).normalize(); this.pos.copy(this.up).multiplyScalar(this.land.R + this.land.gd(this.up) + h); if (h <= 0.05) { const f = this.land.floor(this.pos, this.pos.length() - this.land.R, 1.2); this.pos.setLength(this.land.R + f); } this.stand(fwd, h > 0.05); }
   back(p, fwd, h = 2) { this.pos.copy(p); this.up.copy(p).normalize(); this.pos.addScaledVector(this.up, h); this.stand(fwd, h > 0.05); }
@@ -39,13 +39,13 @@ export class Body {
     if (W && was) {
       this.n.copy(W.n); this.flat(this.n); const to = mag ? -w.dot(this.n) * mag : 0; wall = { n: W, toward: Math.max(to, m.mode === 'leap' ? -this.fwd.dot(this.n) : 0) };
       this.a.copy(p).addScaledVector(this.n, -(RAD + (W.s ? 0.4 : 0.8))); const top = L.floor(this.a, h, m.k.ledgeHi), on = L.on, up = top - h;
-      if (up < 0.9) wall = null; if ((to > 0.3 || m.mode === 'leap' || m.mode === 'dive') && up > m.k.ledgeLo && up < m.k.ledgeHi && !(on && on.slick)) { this.b.copy(this.a).setLength(L.R + top); if (!L.blocked(this.b, top + 0.1) && L.ceil(p, h) - h > up + 1 && (on || L.slope(this.b, this.q).length() < STEEP)) ledge = { up, top, at: this.b.clone() }; }
+      { const o = this.o3 || (this.o3 = [0, 0, 0]), tall = W.s ? (L.local(W.s, this.a, o), L.top(W.s, o)) - h : L.ground(this.a.x, this.a.y, this.a.z) - h; if (tall < 0.9) wall = null; } if ((to > 0.3 || m.mode === 'leap' || m.mode === 'dive') && up > m.k.ledgeLo && up < m.k.ledgeHi && !(on && on.slick)) { this.b.copy(this.a).setLength(L.R + top); if (!L.blocked(this.b, top + 0.1) && L.ceil(p, h) - h > up + 1 && (on || L.slope(this.b, this.q).length() < STEEP)) ledge = { up, top, at: this.b.clone() }; }
       if (W.s && W.s.slick) wall = null;
     }
     // ---- feet
     const f0 = L.floor(p, h, was ? 0.12 : 0.45), on0 = L.on; let grd = was ? h <= f0 + 0.002 && m.vy <= 0 : h - f0 < 0.45; if (grd && !on0 && L.slope(p, this.q).length() > STEEP) grd = false;
     if (grd && was) { this.on = on0; this.fellOn = on0; } const pw = this.wall;
-    m.on.any = (k, d) => { if (k === 'wall') { this.fwd.copy(pw.n); this.flat(this.fwd); this.wall = null; this.push.multiplyScalar(0.2); } if (k === 'ledge') this.from = { p: p.clone(), h }; this.emit(k, d); };
+    m.on.any = (k, d) => { if (k === 'wall') { this.fwd.copy((pw || d.n).n); this.flat(this.fwd); this.wall = null; this.push.multiplyScalar(0.2); } if (k === 'ledge') this.from = { p: p.clone(), h }; this.emit(k, d); };
     this.speed = m.step(dt, { press: inp.press, held: inp.held, duckPress: inp.duckPress, duck: inp.duck, mag, sprint: inp.sprint }, { ground: grd, speed: this.speed, wall, ledge }); if (this.ride) return;   // (landing on something may have thrown you)
     if (!was && m.airborne && this.carry.lengthSq() > 0.01) { const u = this.carry.dot(this.up); this.push.add(this.drop(this.b.copy(this.carry)).clampLength(0, 11)); if (m.vy > 0) m.vy += clamp(u, 0, 7) * 0.8; this.carry.set(0, 0, 0); }
     if (m.mode === 'ledge') { const E = m.ledge, u = Math.min(1, m.t / m.k.ledgeT); this.a.copy(this.from.p).normalize().lerp(this.b.copy(E.at).normalize(), sm((u - 0.5) / 0.5)).normalize(); this.h = this.from.h + (E.top - this.from.h) * sm(u / 0.72); p.copy(this.a).multiplyScalar(L.R + this.h); this.wall = null; this.push.set(0, 0, 0); this.up.copy(this.a); this.airT = 0; return; }
@@ -69,7 +69,7 @@ export class Body {
     else { const f = L.floor(p, h, 0.45); if (h - f < 0.45) { h = f; this.on = L.on; } }
     p.setLength(L.R + h); this.h = h; this.moved = Math.hypot(p.x - this.x0, p.y - this.y0, p.z - this.z0); this.airT = m.airborne ? this.airT + dt : 0;
     // the last firm ground, half a second old at least (so never the edge you slipped off)
-    if (!m.airborne && !hit && (!this.on || (!this.on.move && !this.on.falls && !this.on.nosafe)) && surf !== 'ice' && L.water(this.up) < h - 0.05) { const k = this.keep; if ((k.t += dt) > 0.5) { this.safe.p.copy(k.p); this.safe.fwd.copy(k.fwd); k.p.copy(p); k.fwd.copy(this.fwd); k.t = 0; } } else this.keep.t = Math.min(this.keep.t, 0.2);
+    if (!m.airborne && !hit && (!this.on || (!this.on.move && !this.on.falls && !this.on.nosafe && this.on.k !== 'log' && Math.min(this.on.r || 9, this.on.w || 9, this.on.l || 9) > 0.6)) && surf !== 'ice' && L.water(this.up) < h - 0.05) { const k = this.keep; if ((k.t += dt) > 0.5) { this.safe.p.copy(k.p); this.safe.fwd.copy(k.fwd); const o = this.past; if (!o.length || o.at(-1).distanceTo(k.p) > 5) { o.push(k.p.clone()); if (o.length > 5) o.shift(); } k.p.copy(p); k.fwd.copy(this.fwd); k.t = 0; } } else this.keep.t = Math.min(this.keep.t, 0.2);
   }
   can(o) { return !((this.no.get(o) || 0) > this.t); }
   // let go of whatever holds you, with this velocity
@@ -100,7 +100,7 @@ export class Vine {
   step(dt) { if (this.busy) { this.busy = false; return; } this.v.addScaledVector(this.down, 20 * dt).multiplyScalar(1 - 0.55 * dt); this.end.addScaledVector(this.v, dt); this.fix(this.len); }
   fix(l) { const a = this.a.subVectors(this.end, this.top), k = a.length() || 1; a.multiplyScalar(1 / k); this.end.copy(this.top).addScaledVector(a, l); const r = this.v.dot(a); this.v.addScaledVector(a, -r); }
   catch(b) {
-    const m = b.m; if (b.ride || !m.airborne || m.mode === 'ledge' || !b.can(this)) return false; const h = b.q.copy(b.pos).addScaledVector(b.up, 1.35).sub(this.top), a = this.a.subVectors(this.end, this.top).normalize(), l = h.dot(a); if (l < this.len * 0.35 || l > this.len + 0.5) return false; if (h.addScaledVector(a, -l).lengthSq() > 0.8) return false;
+    const m = b.m; if (b.ride || !m.airborne || m.mode === 'ledge' || !b.can(this)) return false; const h = b.q.copy(b.pos).addScaledVector(b.up, 1.35).sub(this.top), a = this.a.subVectors(this.end, this.top).normalize(), l = h.dot(a); if (l < this.len * 0.35 || l > this.len + 0.5) return false; if (h.addScaledVector(a, -l).lengthSq() > 1.15) return false;
     this.l = Math.min(l, this.len - 0.1); this.end.copy(this.top).addScaledVector(a, this.l); this.v.copy(b.velocity(V())).multiplyScalar(1.05); this.fix(this.l); b.ride = { k: 'vine', o: this, t: 0, step: Vine.ride }; m.stage = 0; m.vy = 0; b.emit('vine', { v: this }); return true;
   }
   static ride(b, dt, inp) {
