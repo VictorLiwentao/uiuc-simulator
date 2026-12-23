@@ -29,7 +29,7 @@ export function paint(d) { let e = 9; for (const w of walks) e = Math.min(e, w.n
 export const water = (d) => { if (creek.near(d)[0] < 5.5) return -1.15; return away(d, AT.pond) < 9 ? -0.75 : -1e9; };
 
 export const rules = {
-  id: 'quad', name: 'Quad Kingdom', R, bpm: 104, drop: 9, height, paint, water, ground: { base: { kind: 'grass' }, path: { kind: 'brick' }, second: { kind: 'dirt' } },
+  id: 'quad', picture: { lat: 34, lon: 112, d: 3.5, fov: 52 }, name: 'Quad Kingdom', R, bpm: 104, drop: 9, height, paint, water, ground: { base: { kind: 'grass' }, path: { kind: 'brick' }, second: { kind: 'dirt' } },
   build(w) {
     const land = w.land, pt = (d, h = 0) => d.clone().multiplyScalar(R + land.gd(d) + h);
     // ================================================================ the Great Lawn

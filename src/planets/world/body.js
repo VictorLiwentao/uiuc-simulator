@@ -3,7 +3,8 @@
 // from, wind to hang in, long flights from a launcher, and ground that is slippery. Rules only, no drawing.
 //
 // ride: what has hold of you instead of your own feet. { k: 'rail' | 'vine' | 'fly' | anything, step(body, dt, inp) -> false when
-// it is over }. A world can bring its own (a snowball, a cart).
+// it is over }. A world can bring its own (a snowball, a cart). For the picture (stage.js) a ride may have: legs: they go on
+// running; lean: a vector, which way is up for the person; cam: { auto, dist, fov }; pose(char, t, obj): turns their joints.
 import * as THREE from 'three';
 import { Moves } from '../../moves.js';
 import { TALL } from './land.js';
@@ -39,16 +40,17 @@ export class Body {
     if (W && was) {
       this.n.copy(W.n); this.flat(this.n); const to = mag ? -w.dot(this.n) * mag : 0; wall = { n: W, toward: Math.max(to, m.mode === 'leap' ? -this.fwd.dot(this.n) : 0) };
       this.a.copy(p).addScaledVector(this.n, -(RAD + (W.s ? 0.4 : 0.8))); const top = L.floor(this.a, h, m.k.ledgeHi), on = L.on, up = top - h;
-      { const o = this.o3 || (this.o3 = [0, 0, 0]), tall = W.s ? (L.local(W.s, this.a, o), L.top(W.s, o)) - h : L.ground(this.a.x, this.a.y, this.a.z) - h; if (tall < 0.9) wall = null; } if ((to > 0.3 || m.mode === 'leap' || m.mode === 'dive') && up > m.k.ledgeLo && up < m.k.ledgeHi && !(on && on.slick)) { this.b.copy(this.a).setLength(L.R + top); if (!L.blocked(this.b, top + 0.1) && L.ceil(p, h) - h > up + 1 && (on || L.slope(this.b, this.q).length() < STEEP)) ledge = { up, top, at: this.b.clone() }; }
+      { const o = this.o3 || (this.o3 = [0, 0, 0]), tall = W.s ? (L.local(W.s, this.a, o), L.top(W.s, o)) - h : L.ground(this.a.x, this.a.y, this.a.z) - h; if (tall < 0.9) wall = null; } if ((to > 0.3 || m.mode === 'leap' || m.mode === 'dive') && up > m.k.ledgeLo && up < m.k.ledgeHi && !(on && on.slick)) { this.b.copy(this.a).setLength(L.R + top); if (!L.blocked(this.b, top + 0.1) && L.ceil(p, h) - h > up + 1 && (on || L.slope(this.b, this.q).length() < STEEP)) { ledge = { up, top, at: this.b.clone() }; if (on && on.move) { ledge.s = on; ledge.o = L.local(on, this.b, [0, 0, 0]); } } }
       if (W.s && W.s.slick) wall = null;
     }
     // ---- feet
-    const f0 = L.floor(p, h, was ? 0.12 : 0.45), on0 = L.on; let grd = was ? h <= f0 + 0.002 && m.vy <= 0 : h - f0 < 0.45; if (grd && !on0 && L.slope(p, this.q).length() > STEEP) grd = false;
+    const f0 = L.floor(p, h, was ? 0.12 : 0.45), on0 = L.on; let grd = was ? h <= f0 + (on0 && on0.move && on0 === this.on ? 0.25 : 0.002) && m.vy <= 0 : h - f0 < 0.45;   // (what goes down under you as you touch it still catches you)
+     if (grd && !on0 && L.slope(p, this.q).length() > STEEP) grd = false;
     if (grd && was) { this.on = on0; this.fellOn = on0; } const pw = this.wall;
     m.on.any = (k, d) => { if (k === 'wall') { this.fwd.copy((pw || d.n).n); this.flat(this.fwd); this.wall = null; this.push.multiplyScalar(0.2); } if (k === 'ledge') this.from = { p: p.clone(), h }; this.emit(k, d); };
     this.speed = m.step(dt, { press: inp.press, held: inp.held, duckPress: inp.duckPress, duck: inp.duck, mag, sprint: inp.sprint }, { ground: grd, speed: this.speed, wall, ledge }); if (this.ride) return;   // (landing on something may have thrown you)
     if (!was && m.airborne && this.carry.lengthSq() > 0.01) { const u = this.carry.dot(this.up); this.push.add(this.drop(this.b.copy(this.carry)).clampLength(0, 11)); if (m.vy > 0) m.vy += clamp(u, 0, 7) * 0.8; this.carry.set(0, 0, 0); }
-    if (m.mode === 'ledge') { const E = m.ledge, u = Math.min(1, m.t / m.k.ledgeT); this.a.copy(this.from.p).normalize().lerp(this.b.copy(E.at).normalize(), sm((u - 0.5) / 0.5)).normalize(); this.h = this.from.h + (E.top - this.from.h) * sm(u / 0.72); p.copy(this.a).multiplyScalar(L.R + this.h); this.wall = null; this.push.set(0, 0, 0); this.up.copy(this.a); this.airT = 0; return; }
+    if (m.mode === 'ledge') { const E = m.ledge, u = Math.min(1, m.t / m.k.ledgeT); if (E.s) { const s = E.s; if (s.off) { m.mode = 'fall'; m.t = 0; m.air = 1; return; } E.at.copy(s.n).multiplyScalar(L.R + L.top(s, E.o)).addScaledVector(s.e1, s.ox + E.o[0]).addScaledVector(s.e2, s.oz + E.o[1]); E.top = E.at.length() - L.R; } this.a.copy(this.from.p).normalize().lerp(this.b.copy(E.at).normalize(), sm((u - 0.5) / 0.5)).normalize(); this.h = this.from.h + (E.top - this.from.h) * sm(u / 0.72); p.copy(this.a).multiplyScalar(L.R + this.h); this.wall = null; this.push.set(0, 0, 0); this.up.copy(this.a); this.airT = 0; return; }
     // ---- wind
     if (this.lift > 0 && m.airborne && m.mode !== 'stomp') { m.vy += (this.lift - m.vy) * Math.min(1, dt * 3.4); if (m.mode === 'dive' || m.mode === 'leap') m.mode = 'fall'; m.stage = 0; }
     // ---- over the ground: your own steps, and whatever pushes you
