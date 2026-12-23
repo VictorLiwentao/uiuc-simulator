@@ -25,7 +25,7 @@ export function height(d) {
   { const a = away(d, AT.tower); if (a < 26) h = 7 + (h - 7) * smooth(12, 24, a); }
   return h;
 }
-export function paint(d) { let e = 9; for (const w of walks) e = Math.min(e, w.near(d)[0] - 1.25); const a = away(d, AT.lawn); if (a < 26) { e = Math.min(e, Math.abs(a - 19.5) - 1.0); for (const n of [[1, 0], [0, 1]]) e = Math.min(e, a < 21 ? Math.abs(d.x * n[0] + d.z * n[1]) * R - 1.0 : 9); } for (const [c, r] of plaza) e = Math.min(e, away(d, c) - r); const [c, u] = canyon.near(d); let s = c - 7.6 - 0.8 * Math.sin(u * 30); s = Math.min(s, creek.near(d)[0] - 4.1, away(d, AT.pond) - 8.2); return [Math.min(9, e), Math.min(9, s), 0]; }
+export function paint(d) { let e = 9; for (const w of walks) e = Math.min(e, w.near(d)[0] - 1.25); const a = away(d, AT.lawn); if (a < 26) { e = Math.min(e, Math.abs(a - 19.5) - 1.0); for (const n of [[1, 0], [0, 1]]) e = Math.min(e, a < 21 ? Math.abs(d.x * n[0] + d.z * n[1]) * R - 1.0 : 9); } for (const [c, r] of plaza) e = Math.min(e, away(d, c) - r); const [c, u] = canyon.near(d); let s = c - 5.3 - 1.2 * Math.sin(u * 17); s = Math.min(s, creek.near(d)[0] - 4.1, away(d, AT.pond) - 8.2); const cw = 5.2 + 1.2 * Math.sin(u * 17), open = smooth(0.0, 0.05, u); return [Math.min(9, e), Math.min(9, s), open > 0 ? c - cw - 2.7 * open : 9]; }
 export const water = (d) => { if (creek.near(d)[0] < 5.5) return -1.15; return away(d, AT.pond) < 9 ? -0.75 : -1e9; };
 
 export const rules = {
