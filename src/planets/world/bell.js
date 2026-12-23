@@ -33,7 +33,7 @@ export const walks = [walk([76, 0], [64, 2], [52, 0]), walk([76, 60], [62, 60], 
   walk([26, 0], [12, 6], [-4, 10], [-11, 12]), walk([30, 62], [14, 66], [0, 66], [-15, 62]), walk([33, 133], [14, 140], [-4, 156], [-13, 168]), walk([32, 210], [12, 222], [-6, 234], [-10, 238]), walk([30, 288], [10, 296], [-6, 302], [-12, 304]), walk([-36, 14], [-52, 20], [-75, 20]), walk([-44, 172], [-58, 176], [-75, 180]), walk([-39, 238], [-56, 244], [-75, 250]), walk([-37, 80], [-55, 90], [-75, 90])];
 const FLOOR2 = [[AT.gear, 11.5], [AT.organ, 10.5], [AT.box, 9.8], [AT.glass, 7], [AT.cuckoo, 9.5], [AT.bells, 12.5], [AT.spring, 15.6], [AT.engine, 14], [AT.wheel, 7.2], [AT.marble, 4], [AT.spire, 14]];
 export function paint(d) {
-  let e = 9; for (const l of walks) e = Math.min(e, l.near(d)[0] - 1.2); const a = away(d, AT.dial); if (a < 26) { e = Math.min(e, Math.abs(a - 19) - 1.0, Math.abs(a - 13.2) - 1.25, a - 2.2); }
+  let e = 9; for (const l of walks) e = Math.min(e, l.near(d)[0] - 1.2); const a = away(d, AT.dial); if (a < 26) { e = Math.min(e, Math.abs(a - 19) - 1.0, a - 14.45); }   // (all of the dial is stone: no grass grows on enamel)
   let s = 9; for (const [c, r] of FLOOR2) s = Math.min(s, away(d, c) - r); s = Math.min(s, Math.abs(Math.asin(cl(d.y, -1, 1)) / D - TRACK) * D * R - 1.9); e = Math.max(e, -(s - 0.4)); return [Math.min(9, e), Math.min(9, s), 0];
 }
 export const water = (d) => (lake.near(d)[0] < 9.3 ? -0.95 : -1e9);
