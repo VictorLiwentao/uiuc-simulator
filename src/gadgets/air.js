@@ -38,7 +38,7 @@ const GRAV = 24, MAXV = 54;
 // The swing. step: the longest physics step (the same swing at 30 and 120 frames a second); pull: how hard the line may
 // stop a fall (m/s2, more when it runs out of room); keep: the share of a stopped fall that comes back as speed along the
 // swing; skim: feet above the ground (or roof) at the lowest; brake: how hard the fall is turned forwards above it
-const SWING = { step: 1 / 90, pull: 130, stretch: 3, keep: 0.8, skim: 0.7, brake: 70, tug: 3.5, end: 5, sidle: 0.75, steep: 1.5, chain: [30, 42] };
+const SWING = { step: 1 / 90, pull: 130, stretch: 3, keep: 0.8, skim: 0.7, brake: 70, tug: 3.5, end: 5, sidle: 0.75, steep: 1.5, chain: [26, 38] };
 const VAULT = 0.5;            // seconds after a vault in which a ledge is climbed over instead of caught again
 const UP = new THREE.Vector3(0, 1, 0), PIV = new THREE.Vector3(0, COM, 0), XA = new THREE.Vector3(1, 0, 0), YA = new THREE.Vector3(0, 1, 0), ZA = new THREE.Vector3(0, 0, 1);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -217,7 +217,7 @@ export class Air {
     // the regular suit keeps a chain low and quick among the buildings; Boosted throws you high and far
     const B = this.boosted;
     if (good) {
-      const sp = v.length(), g = B ? 1 : clamp((SWING.chain[1] - sp) / (SWING.chain[1] - SWING.chain[0]), 0, 1);   // (the regular suit's chain stops gaining at some 150 km/h)
+      const sp = v.length(), g = B ? 1 : clamp((SWING.chain[1] - sp) / (SWING.chain[1] - SWING.chain[0]), 0, 1);   // (the regular suit's chain stops gaining at some 135 km/h)
       v.multiplyScalar(1 + g * (perfect ? (B ? 0.24 : 0.11) : (B ? 0.1 : 0.05))); v.y += perfect ? (B ? 7.5 : 2.6) : (B ? 3 : 1);
       if (!B) { const hz = Math.hypot(v.x, v.z); if (hz > 1) { const k = g * (perfect ? 2.6 : 1.4) / hz; v.x += v.x * k; v.z += v.z * k; } }   // the boost goes forward
     }
@@ -461,7 +461,7 @@ export class Air {
       if (tug) this.L = Math.max(3.5, this.L - tug * h);
       // pump along the swing (more holding forward), and steer the swing plane with the stick
       _a.copy(v).addScaledVector(rn, -v.dot(rn)); let vt = _a.length();
-      if (vt > 1) v.addScaledVector(_a.divideScalar(vt), (3.5 + 6 * Math.max(0, ctl.ay)) * (this.boosted ? 1.45 : 1) * h * (vt < (this.boosted ? 44 : 34) ? 1 : 0.3));
+      if (vt > 1) v.addScaledVector(_a.divideScalar(vt), (3.5 + 6 * Math.max(0, ctl.ay)) * (this.boosted ? 1.45 : 1) * h * (vt < (this.boosted ? 44 : 30) ? 1 : 0.3));
       const w = ctl.wish;
       if (Math.hypot(w.x, w.z) > 0.05) { _b.set(w.x, 0, w.z).addScaledVector(rn, -(w.x * rn.x + w.z * rn.z)); v.addScaledVector(_b, 9 * h); }
       // the line: pulls only. It brings the speed away from the anchor to nothing within its stretch; most of what it
