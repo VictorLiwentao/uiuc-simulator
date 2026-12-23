@@ -187,6 +187,40 @@ const HATS = {
       const lf = mesh(leaf, leafM, Math.sin(a + 0.3) * 0.002, -0.01, 0); lf.scale.set(1.6, 0.5, 0.4); lf.rotation.z = 0.5; f.add(lf);
     }
   },
+  // ---- what the four big worlds behind the telescope give you (src/planets/world)
+  kingcrown(g) {  // the Squirrel King's crown: far too big, worn at a tilt, with an acorn for an orb
+    const gold = M('#ffc83d', { metalness: 0.9, roughness: 0.24, side: THREE.DoubleSide }), c = new THREE.Group(); c.position.set(0.012, 0.1, 0); c.rotation.set(-0.08, 0, -0.16); g.add(c);
+    c.add(mesh(new THREE.CylinderGeometry(0.136, 0.124, 0.05, 36, 1, true), gold)); c.add(rot(mesh(new THREE.TorusGeometry(0.125, 0.008, 8, 36), gold, 0, -0.025, 0), Math.PI / 2)); c.add(mesh(new THREE.CylinderGeometry(0.119, 0.112, 0.07, 28), M('#a8321c', { roughness: 0.95 }), 0, 0.0, 0));
+    for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2, x = Math.sin(a) * 0.138, z = Math.cos(a) * 0.138; const t = mesh(new THREE.ConeGeometry(0.026, 0.07, 4), gold, x, 0.055, z); t.rotation.y = a; c.add(t); c.add(mesh(new THREE.SphereGeometry(0.012, 10, 8), M(k % 2 ? '#e8380c' : '#2f9e5b', { roughness: 0.15, metalness: 0.2 }), Math.sin(a) * 0.142, 0.097, Math.cos(a) * 0.142)); }
+    const nut = new THREE.Group(); nut.position.y = 0.075; c.add(nut); nut.add(mesh(new THREE.SphereGeometry(0.034, 16, 12), M('#c98a3c', { roughness: 0.4 }))); nut.add(mesh(new THREE.SphereGeometry(0.038, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.45), M('#5f3b1d', { roughness: 0.9 }), 0, 0.004, 0)); nut.add(mesh(new THREE.CylinderGeometry(0.004, 0.006, 0.022, 6), M('#5f3b1d'), 0, 0.048, 0));
+    animate(g, c.children[0], (t) => { c.rotation.z = -0.16 + Math.sin(t * 1.9) * 0.03; nut.rotation.y = t * 0.8; });
+  },
+  popcorn(g) {    // a striped paper bucket that keeps on popping
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 8; const x = cv.getContext('2d'); for (let k = 0; k < 16; k++) { x.fillStyle = k % 2 ? '#fff6e2' : '#e0481c'; x.fillRect(k * 8, 0, 8, 8); } const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace;
+    const b = new THREE.Group(); b.position.y = 0.155; b.rotation.z = 0.07; g.add(b); b.add(mesh(new THREE.CylinderGeometry(0.124, 0.098, 0.15, 32, 1, true), M('#ffffff', { map: tx, roughness: 0.7, side: THREE.DoubleSide }))); b.add(mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.01, 28), M('#f2d489'), 0, 0.05, 0));
+    const pg = new THREE.SphereGeometry(0.024, 7, 5), pm = [M('#fff3d0', { roughness: 0.95 }), M('#ffe3a1', { roughness: 0.95 })], at = (i, r) => [Math.sin(i * 2.4) * r, Math.cos(i * 2.4) * r]; for (let i = 0; i < 26; i++) { const r = 0.108 * Math.sqrt((i + 0.5) / 26), [px, pz] = at(i, r), k = mesh(pg, pm[i % 2], px, 0.075 + 0.045 * (1 - r / 0.11), pz); k.scale.set(1, 0.8 + (i % 3) * 0.15, 1.1); k.rotation.set(i, i * 2, 0); b.add(k); }
+    const fly = [0, 1, 2, 3].map(i => { const k = mesh(pg, pm[i % 2]); b.add(k); return k; });
+    animate(g, b.children[0], (t) => { fly.forEach((k, i) => { const T = 1.3, q = t / T + i * 0.27, n = Math.floor(q), u = q - n, a = (n * 2.399 + i * 1.7), r = 0.03 + 0.08 * u; k.position.set(Math.sin(a) * r, 0.09 + 0.62 * u - 0.6 * u * u, Math.cos(a) * r); k.scale.setScalar(u < 0.06 ? u / 0.06 : 1); k.rotation.set(t * 5 + i, t * 3, 0); }); });
+  },
+  topper(g) {     // a tall hat with a clock on the front that is right, and wheels that turn
+    const felt = M('#1d2a52', { roughness: 0.85 }), brass = M('#d6a03c', { metalness: 0.9, roughness: 0.25 }), copper = M('#b8683a', { metalness: 0.9, roughness: 0.3 });
+    g.add(mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.012, 40), felt, 0, 0.075, 0)); g.add(mesh(new THREE.CylinderGeometry(0.132, 0.116, 0.2, 36), felt, 0, 0.18, 0)); g.add(mesh(new THREE.CylinderGeometry(0.121, 0.119, 0.035, 36), copper, 0, 0.1, 0));
+    const face = new THREE.Group(); face.position.set(0, 0.19, 0.127); face.rotation.x = 0.08; g.add(face); face.add(rot(mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.012, 28), M('#fff6e2', { roughness: 0.5 })), Math.PI / 2)); face.add(mesh(new THREE.TorusGeometry(0.05, 0.007, 8, 32), brass, 0, 0, 0.006));
+    const hand = (l, w) => { const h = new THREE.Group(); h.position.z = 0.011; h.add(mesh(new THREE.BoxGeometry(w, l, 0.004), M('#13294b'), 0, l * 0.42, 0)); face.add(h); return h; }, H = hand(0.026, 0.007), N = hand(0.04, 0.005);
+    const wheel = (r, n, m, px, py, pz) => { const w = new THREE.Group(); w.position.set(px, py, pz); w.add(rot(mesh(new THREE.CylinderGeometry(r, r, 0.012, 24), m), Math.PI / 2)); for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2, t = mesh(new THREE.BoxGeometry(0.012, 0.014, 0.012), m, Math.sin(a) * (r + 0.004), Math.cos(a) * (r + 0.004), 0); t.rotation.z = -a; w.add(t); } g.add(w); return w; };
+    const A = wheel(0.042, 10, brass, 0.105, 0.225, 0.095), C = wheel(0.028, 7, copper, 0.14, 0.165, 0.07); for (const w of [A, C]) { w.rotation.order = 'YXZ'; w.rotation.y = 0.75; }
+    animate(g, g.children[0], (t) => { const d = new Date(), m = d.getMinutes() + d.getSeconds() / 60; N.rotation.z = -m / 60 * Math.PI * 2; H.rotation.z = -((d.getHours() % 12) + m / 60) / 12 * Math.PI * 2; const q = Math.floor(t * 2) + Math.min(1, (t * 2 % 1) * 4); A.rotation.z = q * 0.314; C.rotation.z = -q * 0.449; });
+  },
+  snowpal(g) {    // a small snowman who came along for the ride
+    const snow = M('#f4f9ff', { roughness: 0.9 }), coal = M('#23262e'), p = new THREE.Group(); p.position.y = 0.115; g.add(p); p.add(mesh(new THREE.SphereGeometry(0.08, 22, 16), snow, 0, 0.055, 0)); const top = new THREE.Group(); top.position.y = 0.155; p.add(top); top.add(mesh(new THREE.SphereGeometry(0.055, 20, 14), snow));
+    for (const s of [-1, 1]) { top.add(mesh(new THREE.SphereGeometry(0.007, 8, 6), coal, s * 0.02, 0.014, 0.05)); const a = mesh(new THREE.CylinderGeometry(0.003, 0.004, 0.09, 5), M('#6b4524'), s * 0.1, 0.09, 0); a.rotation.z = -s * 0.9; p.add(a); } top.add(rot(mesh(new THREE.ConeGeometry(0.009, 0.045, 8), M('#ff7a1a'), 0, 0, 0.072), Math.PI / 2)); for (const y of [0.04, 0.07]) p.add(mesh(new THREE.SphereGeometry(0.007, 8, 6), coal, 0, y, 0.079 - (y - 0.055) ** 2));
+    p.add(rot(mesh(new THREE.TorusGeometry(0.05, 0.014, 8, 26), M('#ff5f05', { roughness: 0.95 }), 0, 0.117, 0), Math.PI / 2)); const tail = mesh(new THREE.BoxGeometry(0.024, 0.07, 0.012), M('#13294b', { roughness: 0.95 }), 0.034, 0.085, 0.066); tail.rotation.z = 0.12; p.add(tail);
+    animate(g, p.children[0], (t) => { top.rotation.y = Math.sin(t * 0.7) * 0.7; top.rotation.z = Math.sin(t * 1.9) * 0.08; p.rotation.z = Math.sin(t * 1.9) * 0.04; });
+  },
+  glassring(g) {  // every piece of the lens, going round your head
+    const G = new THREE.OctahedronGeometry(0.021, 0).scale(0.7, 1.5, 0.7), m = [0, 1, 2].map(k => fogify(new THREE.MeshStandardMaterial({ color: ['#7fe3ff', '#c4f3ff', '#ffcf7a'][k], emissive: ['#1f9fd0', '#4fc3ea', '#e08a1a'][k], emissiveIntensity: 1.1, roughness: 0.08, metalness: 0.1 }))), l = []; const base = mesh(new THREE.TorusGeometry(0.19, 0.0022, 6, 60), B('#9fecff', 1.4)); const r = new THREE.Group(); r.position.y = 0.2; r.rotation.x = 0.2; g.add(r); base.rotation.x = Math.PI / 2; r.add(base);
+    for (let k = 0; k < 9; k++) { const q = mesh(G, m[k % 3]); r.add(q); l.push(q); } animate(g, base, (t) => { l.forEach((q, k) => { const a = k / 9 * Math.PI * 2 + t * 0.9; q.position.set(Math.sin(a) * 0.19, Math.sin(t * 2.2 + k * 1.4) * 0.018, Math.cos(a) * 0.19); q.rotation.y = t * 2 + k; }); r.rotation.z = Math.sin(t * 0.8) * 0.1; });
+  },
   cloud(g) {      // a personal storm cloud: puffs, falling rain and the odd flash of lightning
     const cl = new THREE.Group(); cl.position.y = 0.33; g.add(cl);
     const cm = fogify(new THREE.MeshStandardMaterial({ color: '#d8dde6', roughness: 1, emissive: '#000000' }));
