@@ -103,7 +103,8 @@ SuitPaint suitPaint(vec3 b, vec3 n) {
     // ---- the stripe from the neck over the shoulder and down the outside of the arm
     vec4 kx = vec4(uJneck.x + 0.05, uJsh.x, uJel.x, uJha.x);
     float zc = sPl(p.x, kx, vec4(uJneck.z - 0.004, uJsh.z, uJel.z, uJha.z)), yc = sPl(p.x, kx, vec4(uJneck.y - 0.09, uJsh.y, uJel.y, uJha.y)), sw = sPl(p.x, kx, vec4(0.016, 0.040, 0.021, 0.010));
-    sw *= 1.0 - 0.27 * uSF; float st = abs(p.z - zc) - sw; st = max(st, yc - p.y - 0.012 + (arm ? 0.0 : 0.03)); st = max(st, uJneck.x + 0.035 - p.x);
+    sw *= 1.0 - 0.27 * uSF; float st = (abs(p.z - zc) - sw) / max(0.2, sqrt(max(0.0, 1.0 - n.z * n.z)));   // (along the cloth: where it faces front, z hardly changes)
+    st = max(st, yc - p.y - 0.012 + (arm ? 0.0 : 0.03)); st = max(st, uJneck.x + 0.035 - p.x);
     if (p.y < uJha.y - 0.02 && p.x < uJsh.x) st = 1.0;
     org = sIn(st); pipe = sLine(st - 0.0045, 0.0014);
     if (arm) {
