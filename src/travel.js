@@ -234,7 +234,7 @@ export class Travel {
           else if (!L.has('climb') && this.modeT > 7 && P.alt < 3) this.coach('climb');
           else if (!L.has('boost') && this.modeT > 14 && P.speed > 10) this.coach('boost');
           else if (!L.has('land') && this.modeT > 45) this.coach('land');
-        } else if (m === 'foot' && !L.has('bike') && !L.has('board') && this.walked > 160 && this.t > 40) this.coach('travel');
+        } else if (m === 'foot' && !L.has('bike') && !L.has('board') && this.walked > 160 && this.t > 40 && !(this.g.fun && this.g.fun.busy())) this.coach('travel');
       }
     }
     // the control line lights up after a switch or a tip, then settles

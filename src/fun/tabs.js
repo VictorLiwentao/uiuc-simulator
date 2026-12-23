@@ -5,6 +5,7 @@ import { SONGS } from './chimehero.js';
 import { HOLES, PAR } from './discgolf.js';
 import { SECRETS } from './secrets.js';
 import { isTouch } from '../config.js';
+import { drawBadge } from './games.js';
 
 const CSS = `
 .fq-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
@@ -33,6 +34,11 @@ const CSS = `
 .fg-holes { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; text-align: center; font-variant-numeric: tabular-nums; }
 .fg-holes div { background: rgba(244,234,216,.06); border-radius: 8px; padding: 6px 0; font-size: calc(12px * var(--s)); }
 .fg-holes b { display: block; font-size: calc(17px * var(--s)); }
+
+.fg-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; margin-bottom: 20px; }
+.fg-c { display: flex; gap: 14px; align-items: center; background: rgba(244,234,216,.06); border: 1px solid rgba(244,234,216,.14); border-radius: 16px; padding: 12px 14px 12px 12px; }
+.fg-c canvas { width: 62px; height: 62px; flex: none; } .fg-c .tx { flex: 1; min-width: 0; } .fg-c h4 { margin: 0; font-size: calc(16.5px * var(--s)); line-height: 1.2; } .fg-c .pl { font-size: calc(12px * var(--s)); opacity: .7; font-weight: 600; } .fg-c p { margin: 3px 0 4px; font-size: calc(13px * var(--s)); line-height: 1.35; opacity: .85; }
+.fg-c .bst { font-size: calc(12.5px * var(--s)); font-weight: 800; color: #ffd28a; } .fg-c .bst.no { color: inherit; opacity: .5; font-weight: 600; } .fg-c .gm-btn { padding: 9px 15px; min-height: 40px; }
 .fg-song { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid rgba(244,234,216,.07); font-size: calc(14px * var(--s)); }
 .fg-song .g { font-weight: 900; width: 26px; text-align: center; color: #ffcf5a; }
 `;
@@ -76,7 +82,9 @@ export class Tabs {
   games(root) {
     const fun = this.fun, S = fun.s, G = S.golf;
     const medal = (m) => m ? `<span class="fg-medal" style="background:${MC[m]}"></span>${m[0].toUpperCase() + m.slice(1)}` : '<span style="opacity:.6">No medal yet</span>';
-    root.innerHTML = `<h2 class="gm-h">Games</h2><div class="gm-sub">Ring races by board, suit and bike, the Altgeld chimes and Quad disc golf. Records save on this device.</div>
+    const P = this.g.player.pos, GM = fun.games, L = GM.list.filter(e => GM.spots(e).length), far = (e) => { const p = GM.spots(e)[0], d = Math.hypot(p[0] - P.x, p[1] - P.z); return d > 950 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 10) * 10 + ' m'; };
+    root.innerHTML = `<h2 class="gm-h">Games</h2><div class="gm-sub">Look for these badges on the map. Go takes you there.</div>
+      <div class="fg-cards">${L.map(e => { const r = e.record ? e.record() : ''; return `<div class="fg-c"><canvas width="124" height="124" data-ic="${e.id}"></canvas><div class="tx"><h4>${esc(e.name)}</h4><div class="pl">${esc(e.place)} · ${far(e)}</div><p>${esc(e.blurb)}</p><div class="bst${r ? '' : ' no'}">${r ? esc(r) : 'Not played yet'}</div></div><button class="gm-btn gold" data-game="${e.id}">Go</button></div>`; }).join('')}</div>
       ${[['board', 'Hoverboard ring races'], ['suit', 'Illini Suit races'], ['bike', 'Bike races']].map(([m, h]) => `<div class="gm-card" style="margin-bottom:16px"><h3>${h}</h3><div class="fg-races">${COURSES.filter(c => modeOf(c) === m).map(c => { const R = S.races[c.id] || {}; return `<div class="fg-race"><h4>${c.name} <span style="opacity:.6;font-size:.75em">${'●'.repeat(c.diff)}${'○'.repeat(3 - c.diff)}</span></h4><p>${c.blurb}</p>
         <div class="rw"><span>Best</span><b>${R.best ? fmtTime(R.best) : '–'}</b></div><div class="rw"><span>Medal</span><span>${medal(R.medal)}</span></div><div class="rw"><span>Gold / silver / bronze</span><span>${c.medals.map(m => Math.round(m) + 's').join(' / ')}</span></div>
         ${this.g.compete ? this.g.compete.raceRow(c) : ''}
@@ -86,28 +94,30 @@ export class Tabs {
         <div style="margin-top:12px"><button class="gm-btn" data-go="-80.5,-246" data-n="Altgeld Hall">Go to Altgeld</button></div></div>
       <div class="gm-card"><h3>Quad disc golf · par ${PAR}</h3><div style="display:flex;gap:16px;margin:6px 0 12px"><div><div class="gm-big">${G.best ?? '–'}</div><div class="gm-note" style="margin:0">Course record</div></div><div><div class="gm-big">${G.rounds || 0}</div><div class="gm-note" style="margin:0">Rounds</div></div></div>
         <div class="fg-holes">${HOLES.map((h, i) => `<div><span>${i + 1}</span><b>${G.holes[i + 1] ?? '–'}</b><span style="opacity:.6">par ${h.par}</span></div>`).join('')}</div>
-        <div class="gm-note">${isTouch ? 'Hold Throw' : 'Hold F'} to wind up, let go at the white tick. ${isTouch ? 'Push the stick sideways' : 'A / D'} while winding to bend the flight. The elms are not your friends.</div>
+        <div class="gm-note">${isTouch ? 'Hold Throw' : 'Hold F'} for power, let go to throw. ${isTouch ? 'Push the stick sideways' : 'A / D'} meanwhile to bend the flight. The elms are not your friends.</div>
         <div style="margin-top:12px"><button class="gm-btn" data-go="${HOLES[0].tee[0] + 2},${HOLES[0].tee[1] - 3}" data-n="Main Quad">Go to Hole 1</button></div>
         ${S.stats.bikeBest ? `<div class="gm-note" style="margin-top:14px">Coach Bea's bike trial best: <b>${S.stats.bikeBest.toFixed(2)} s</b></div>` : ''}</div></div>`;
+    root.querySelectorAll('[data-ic]').forEach(cv => { const e = GM.get(cv.dataset.ic); drawBadge(cv.getContext('2d'), e.icon, 62, 62, 3.9, e.color); });
+    root.querySelectorAll('[data-game]').forEach(b => b.onclick = () => GM.go(b.dataset.game));
     root.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const [x, z] = b.dataset.go.split(',').map(Number); this.go(x, z + 3, b.dataset.n); });
     root.querySelectorAll('[data-wk]').forEach(b => b.onclick = () => this.g.compete.openBoard(b.dataset.wk));   // this week's board (src/compete)
   }
   // ------------------------------------------------------------------ map icons
   icons() {
-    const fun = this.fun, out = [];
-    for (const n of Object.values(fun.quests.npcs)) if (n.mark) out.push({ x: n.x, z: n.z, k: n.mark });
-    for (const c of COURSES) out.push({ x: c.pad[0], z: c.pad[1], k: 'race' });
-    out.push({ x: -81.5, z: -244.9, k: 'bell' });
-    out.push({ x: HOLES[0].tee[0], z: HOLES[0].tee[1], k: 'golf' });
-    const goal = fun.goal(); if (goal) out.push({ x: goal.x, z: goal.z, k: 'goal' });
+    const fun = this.fun, now = performance.now(); let out = this._icons;   // (asked for every frame by the minimap: people and games are looked up twice a second)
+    if (!out || now > this._iconsT) {
+      out = this._icons = []; this._iconsT = now + 500; this._goal = { x: 0, z: 0, k: 'goal' };
+      for (const e of fun.games.list) if (e.map !== false) for (const p of fun.games.spots(e)) out.push({ x: p[0], z: p[1], k: 'game', e });
+      for (const n of Object.values(fun.quests.npcs)) if (n.mark) out.push({ x: n.x, z: n.z, k: n.mark });
+      this._n = out.length;
+    }
+    out.length = this._n; const goal = fun.goal(); if (goal) { this._goal.x = goal.x; this._goal.z = goal.z; out.push(this._goal); }
     return out;
   }
-  drawIcon(c, k, X, Y, s = 1) {
+  drawIcon(c, k, X, Y, s = 1, e = null) {
+    if (k === 'game') { drawBadge(c, e.icon, X, Y, s * 0.95, e.color); return; }
     c.save(); c.translate(X, Y); c.scale(s, s);
-    if (k === 'race') { c.fillStyle = '#0d1a30'; c.strokeStyle = '#5fe0ff'; c.lineWidth = 3; c.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; c.lineTo(Math.cos(a) * 12, Math.sin(a) * 12); } c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#5fe0ff'; c.beginPath(); c.arc(0, 0, 4, 0, 7); c.fill(); }
-    else if (k === 'bell') { c.fillStyle = '#0d1a30'; c.beginPath(); c.arc(0, 0, 13, 0, 7); c.fill(); c.fillStyle = '#ffcf5a'; c.beginPath(); c.moveTo(-4, -7); c.quadraticCurveTo(0, -10, 4, -7); c.quadraticCurveTo(5, 1, 9, 5); c.lineTo(-9, 5); c.quadraticCurveTo(-5, 1, -4, -7); c.fill(); c.beginPath(); c.arc(0, 7, 2.4, 0, 7); c.fill(); }
-    else if (k === 'golf') { c.fillStyle = '#0d1a30'; c.beginPath(); c.arc(0, 0, 13, 0, 7); c.fill(); c.strokeStyle = '#ff8a3d'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(-7, -6); c.lineTo(7, -6); c.moveTo(0, -6); c.lineTo(0, 8); c.moveTo(-6, 2); c.quadraticCurveTo(0, 7, 6, 2); c.stroke(); }
-    else if (k === 'goal') { c.rotate(Math.PI / 4); c.fillStyle = '#ffcf5a'; c.strokeStyle = '#0d1a30'; c.lineWidth = 3; c.fillRect(-8, -8, 16, 16); c.strokeRect(-8, -8, 16, 16); }
+    if (k === 'goal') { c.rotate(Math.PI / 4); c.fillStyle = '#ffcf5a'; c.strokeStyle = '#0d1a30'; c.lineWidth = 3; c.fillRect(-8, -8, 16, 16); c.strokeRect(-8, -8, 16, 16); }
     else { c.fillStyle = '#0d1a30'; c.strokeStyle = k === '?' ? '#e8f0ff' : '#ffcf5a'; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, 13, 0, 7); c.fill(); c.stroke(); c.fillStyle = c.strokeStyle; c.font = '900 17px -apple-system, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(k, 0, 1); }
     c.restore();
   }
@@ -120,7 +130,7 @@ export class Tabs {
       let dx = ic.x - P.x, dz = ic.z - P.z; const d = Math.hypot(dx, dz);
       if (d > R) { if (ic.k !== 'goal') continue; dx *= R / d; dz *= R / d; }
       const px = dx * M.sx * scale, py = dz * M.sz * scale;
-      this.drawIcon(c, ic.k, H + px * cs - py * sn, H + px * sn + py * cs, ic.k === 'goal' ? 1 : 0.95);
+      this.drawIcon(c, ic.k, H + px * cs - py * sn, H + px * sn + py * cs, ic.k === 'goal' ? 1 : 0.95, ic.e);
     }
     c.restore();
   }
@@ -128,8 +138,8 @@ export class Tabs {
     const cv = root.querySelector('canvas'), V = menu.view; if (!cv || !V) return;
     const c = cv.getContext('2d'), half = V.span / 2, mpp = V.span / 1400;
     const s = V.span > 4000 ? 0.9 : 1.25;
-    for (const ic of this.icons()) { const X = (ic.x - (V.cx - half)) / mpp, Y = (ic.z - (V.cz - half)) / mpp; if (X < 0 || Y < 0 || X > 1400 || Y > 1400) continue; this.drawIcon(c, ic.k, X, Y, s); }
+    for (const ic of this.icons()) { const X = (ic.x - (V.cx - half)) / mpp, Y = (ic.z - (V.cz - half)) / mpp; if (X < 0 || Y < 0 || X > 1400 || Y > 1400) continue; this.drawIcon(c, ic.k, X, Y, s, ic.e); }
     const lg = root.querySelector('.gm-legend');
-    if (lg) lg.insertAdjacentHTML('beforeend', `<span><i style="background:#0d1a30;border:2px solid #ffcf5a"></i>Quest</span><span><i style="background:#0d1a30;border:2px solid #5fe0ff"></i>Ring race</span><span><i style="background:#ffcf5a"></i>Chimes</span><span><i style="background:#ff8a3d"></i>Disc golf</span>`);
+    if (lg) lg.insertAdjacentHTML('beforeend', `<span><i style="background:#0d1a30;border:2px solid #ffcf5a"></i>Quest</span><span><i style="background:#1590b8;border:2px solid #fff8ea;border-radius:4px"></i>Game (see the Games tab)</span>`);
   }
 }

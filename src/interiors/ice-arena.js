@@ -11,6 +11,7 @@
 // the snack bar, and a few corners worth finding.
 import * as THREE from 'three';
 import { InteriorKit, mergeGeometries } from './kit.js';
+import { slapshot } from './slapshot.js';
 
 export const meta = {
   id: 'ice-arena', name: 'University of Illinois Ice Arena', osm: 'w138183417',
@@ -343,7 +344,7 @@ export function build(ik, ctx) {
   ik.box('plastic', 34.6, 0, 11.2, 35.9, 0.8, 12.2, { color: '#2a4f86', collide: true }); for (let k = 0; k < 5; k++) ik.geo('fabric', new THREE.SphereGeometry(0.22, 8, 6), 34.85 + (k % 3) * 0.4, 0.85, 11.45 + (k % 2) * 0.45, { color: [ORANGE, '#f4f1e8', BLUE][k % 3], scale: [1, 0.6, 1] });
   for (let k = 0; k < 6; k++) ik.tube('wood', [21.5 + k * 0.14, 0.02, 20.9], [21.45 + k * 0.14, 1.5, 21.6], 0.016, 5, { color: k % 2 ? '#1c1d20' : '#c9a36d' });
   npc(30.3, 21.3, { ry: PI, pose: 'sit', name: 'Illini defenseman', say: ['Tape goes heel to toe. Anyone who says toe to heel is on the other team.', 'The Big Pond is wider than any rink we visit. Other teams run out of legs by the third.', 'Tap the sign on your way out. It has never once not worked.'] });
-  ik.spot('luck', 21.9, 16.0, 'Tap the sign for luck', (g) => { S.luck = true; g.hud.toast('PROTECT THE POND', flag('ice.luck') ? 'Tapped. The green zone on your slap shot just got a little wider.' : 'Tapped. Legend says the green zone on your slap shot gets a little wider.', 4200); if (!flag('ice.luck')) { setFlag('ice.luck'); g.fun.award(5, 'Tapped the sign'); } sfx('blip', 660); }, { r: 1.3 });
+  ik.spot('luck', 21.9, 16.0, 'Tap the sign for luck', (g) => { S.luck = true; g.hud.toast('PROTECT THE POND', flag('ice.luck') ? 'Tapped. The lit marks in the net just got a little easier to hit.' : 'Tapped. Legend says it makes the lit marks in the net a little easier to hit.', 4200); if (!flag('ice.luck')) { setFlag('ice.luck'); g.fun.award(5, 'Tapped the sign'); } sfx('blip', 660); }, { r: 1.3 });
   ik.spot('gearbag', 34.4, 12.6, 'Sniff the laundry cart', (g) => g.hud.toast('Laundry cart', ['A locker, a wet dog and a long winter walk into a cart.', 'Notes of rubber, ambition and eleven road trips.', 'You have smelled worse. You cannot remember when.'][gearN++ % 3], 3600), { r: 1.4 });
   ik.spot('gameplan', 35.9, 15.9, 'Read the game plan', (g) => g.hud.toast('Whiteboard', 'Somebody has added in small letters: "also please stop feeding the goalie nachos between periods."', 4600), { r: 1.6 });
   let gearN = 0;
@@ -435,6 +436,14 @@ export function build(ik, ctx) {
   const stickM = [new THREE.MeshStandardMaterial({ color: '#1f4fa8', roughness: 0.6 }), new THREE.MeshStandardMaterial({ color: '#e0661a', roughness: 0.6 })];
   const padG = (() => { const l = new THREE.BoxGeometry(0.27, 0.86, 0.11); l.translate(-0.16, 0.43, 0.15); const r = new THREE.BoxGeometry(0.27, 0.86, 0.11); r.translate(0.16, 0.43, 0.15); return mergeGeometries([l, r], false); })();
   const mittG = (() => { const bl = new THREE.BoxGeometry(0.2, 0.36, 0.07); bl.translate(-0.56, 0.98, 0.16); const gl = new THREE.SphereGeometry(0.13, 10, 8); gl.scale(1.1, 1.15, 0.55); gl.translate(0.56, 1.0, 0.16); const s1 = new THREE.BoxGeometry(0.28, 0.07, 0.115); s1.translate(-0.16, 0.6, 0.15); const s2 = new THREE.BoxGeometry(0.28, 0.07, 0.115); s2.translate(0.16, 0.6, 0.15); return mergeGeometries([bl, gl, s1, s2], false); })();
+  // what makes them a goalie from across the rink: a mask with a cage, a wide jersey and its sleeves
+  const maskG = new THREE.SphereGeometry(0.155, 20, 14, 0, PI * 2, 0, PI * 0.72), cageG = (() => { const G = []; for (let i = -2; i <= 2; i++) { const a = new THREE.TorusGeometry(0.15, 0.005, 5, 14, PI * 0.8); a.rotateZ(-PI * 0.4 + PI / 2 - PI / 2); a.rotateY(-PI / 2 + i * 0.3); a.translate(0, 0, 0.02); G.push(a); } for (const y of [-0.05, 0.01, 0.07]) { const a = new THREE.TorusGeometry(Math.sqrt(0.0256 - y * y), 0.005, 5, 14, PI * 0.7); a.rotateX(PI / 2); a.rotateY(-PI * 0.15 + 0); a.translate(0, y, 0.02); G.push(a); } return mergeGeometries(G, false); })();
+  const jerseyG = (() => { const a = new THREE.CylinderGeometry(0.25, 0.27, 0.5, 18); a.scale(1, 1, 0.68); return a; })(), sleeveG = new THREE.CylinderGeometry(0.095, 0.085, 0.27, 12), bandG = (() => { const a = new THREE.CylinderGeometry(0.271, 0.274, 0.07, 18, 1, true); a.scale(1, 1, 0.69); return a; })();
+  const dress = (ch) => {
+    const navy = new THREE.MeshStandardMaterial({ color: '#13294b', roughness: 0.85 }), org = new THREE.MeshStandardMaterial({ color: '#ff5f05', roughness: 0.8 }), shell = new THREE.MeshStandardMaterial({ color: '#f1f3f5', roughness: 0.35, side: THREE.DoubleSide }), wire = new THREE.MeshStandardMaterial({ color: '#8d98a5', roughness: 0.4, metalness: 0.6 });
+    const put = (on, geo, m, x, y, z, rx = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.x = rx; me.castShadow = true; on.add(me); };
+    put(ch.head, maskG, shell, 0, 0.1, 0.0, -0.75); put(ch.head, cageG, wire, 0, 0.07, 0.02); put(ch.chest, jerseyG, navy, 0, 0.1, 0.01); put(ch.chest, bandG, org, 0, -0.04, 0.01); for (const a of ch.arms) put(a.sh, sleeveG, navy, 0, -0.1, 0);
+  };
   const mittM = new THREE.MeshStandardMaterial({ color: '#1f4fa8', roughness: 0.7 });
   const padM = new THREE.MeshStandardMaterial({ color: '#f1f3f5', roughness: 0.7 });
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 12), new THREE.MeshStandardMaterial({ color: '#ff7a1a', roughness: 0.55 })); ball.visible = false; ball.castShadow = true; ik.root.add(ball);
@@ -442,7 +451,6 @@ export function build(ik, ctx) {
   // ================================================================== state and helpers for the games
   const S = { skates: false, luck: false, turbo: 0, cheer: 0, gx: 0, lampS: 0, lampN: 0, onIce: false, G: [0, 0], bonk: 0, hint: false };
   const Z = { st: 'park', t: 24, i: 0, x: PARK[0], z: PARK[1], h: -PI / 2, honk: 0, hit: false, near: false, runs: 0 };
-  const SL = { st: 0, t: 0, p: 0, aim: 0, shots: 0, goals: 0, x: 0, y: 0.03, z: SLAPZ, vx: 0, vy: 0, vz: 0, res: '', cool: 0, sweet: false };
   const BB = { on: false, x: 0, z: ICZ, vx: 0, vz: 0, pz: ICZ };
   const PEN = { t: 0 };
   const LAP = { a: null, sum: 0, t: 0, v: 0 };
@@ -451,28 +459,11 @@ export function build(ik, ctx) {
   const sfx = (kind, a, b, c, d) => { try { const A = audio(); if (A && A[kind]) A[kind](a, b, c, d); } catch { /* no sound */ } };
   const honk = () => { sfx('blip', 233, 0.32, 'sawtooth', 0.11); setTimeout(() => sfx('blip', 233, 0.42, 'sawtooth', 0.11), 380); };
   const horn = () => { sfx('blip', 147, 0.9, 'sawtooth', 0.13); sfx('blip', 196, 0.9, 'square', 0.06); };
-  // the shot meter: a small overlay (aim across the goal mouth with the goalie on it, and power)
-  let hud = null;
-  const meter = (on) => {
-    if (!on) { if (hud) hud.el.style.display = 'none'; return; }
-    if (!hud) {
-      const el = document.createElement('div');
-      el.style.cssText = 'position:fixed;left:50%;top:15%;transform:translateX(-50%);z-index:30;pointer-events:none;background:rgba(9,14,24,.82);border:2px solid #ff5f05;border-radius:14px;padding:10px 14px 12px;color:#fff;font:700 13px system-ui,sans-serif;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.4);max-width:86vw;box-sizing:border-box';
-      el.innerHTML = '<div style="letter-spacing:.08em;margin-bottom:6px">SLAP SHOT &nbsp;·&nbsp; press again to shoot</div>'
-        + '<div style="position:relative;width:280px;height:26px;background:#1b2a44;border-radius:6px;overflow:hidden"><div style="position:absolute;left:15%;width:70%;top:0;bottom:0;background:#2c4a7c;border-left:3px solid #e33;border-right:3px solid #e33"></div><div data-k="g" style="position:absolute;top:2px;bottom:2px;width:80px;margin-left:-40px;background:#f1f3f5;border-radius:5px;color:#13294b;font-size:10px;line-height:22px">GOALIE</div><div data-k="a" style="position:absolute;top:-2px;bottom:-2px;width:6px;margin-left:-3px;background:#ff5f05;border-radius:3px"></div></div>'
-        + '<div style="position:relative;width:280px;height:16px;margin-top:8px;background:#1b2a44;border-radius:6px;overflow:hidden"><div data-k="s" style="position:absolute;top:0;bottom:0;background:#2e9e5b"></div><div style="position:absolute;top:0;bottom:0;left:92%;right:0;background:#c8102e"></div><div data-k="p" style="position:absolute;top:0;bottom:0;left:0;width:0;background:rgba(255,255,255,.85)"></div></div>'
-        + '<div style="margin-top:5px;font-weight:600;opacity:.85">aim past the goalie · stop the power in the green</div>';
-      document.body.appendChild(el);
-      hud = { el, g: el.querySelector('[data-k=g]'), a: el.querySelector('[data-k=a]'), p: el.querySelector('[data-k=p]'), s: el.querySelector('[data-k=s]') };
-    }
-    hud.el.style.display = 'block';
-  };
-  const sweet = () => [S.luck ? 0.48 : 0.56, 0.92];
-  ik.iceDbg = { S, SL, Z, BB, LAP, SB };
+  ik.iceDbg = { S, Z, BB, LAP, SB };
   if (offExit) offExit();
   offExit = I && I.on ? I.on('exit', (e) => {
     if (!e || e.id !== 'ice-arena') return;
-    meter(false); S.G[0] = S.G[1] = 0; S.onIce = false; SL.st = 0; PEN.t = 0; SB.pen = 0;
+    SLAP.stop(); S.G[0] = S.G[1] = 0; S.onIce = false; PEN.t = 0; SB.pen = 0;
     S.skates = false; BB.on = false; ball.visible = false;
   }) : null;
 
@@ -501,43 +492,7 @@ export function build(ik, ctx) {
     if (PEN.t > 0) { g.hud.toast('Penalty box', 'You are already serving one. Watch the scoreboard clock.', 2600); return; }
     PEN.t = 20; g.hud.toast(`Two minutes for ${PENS[penN++ % PENS.length]}`, 'Stay in the box until the scoreboard clock runs out (rink minutes are short).', 4600); sfx('blip', 330, 0.3, 'square', 0.08);
   }, { r: 1.5 });
-  const slapSpot = ik.spot('slap', 0, SLAPZ, 'Take a slap shot', (g, sp) => {
-    if (SL.st === 0) { SL.st = 1; SL.t = 0; meter(true); sp.label = 'Shoot!'; if (!S.hint) { S.hint = true; g.hud.toast('Slap shot', 'Press again to shoot. Aim away from the goalie and stop the power in the green.', 4200); } }
-    else if (SL.st === 1) { fire(g); sp.label = 'Take a slap shot'; }
-  }, { r: 2.6 });
-  void slapSpot;
-  const GOALS = ['Top shelf, where the hot chocolate lives.', 'Bar down! The goalie is checking the net for holes.', 'He never saw it. Neither did the pigeon in truss six.', 'Clean. The balcony is on its feet.'];
-  const SAVES = ['Robbed! What a glove.', 'Kick save, and a beauty.', 'Swallowed up. He does this for fun.', 'Right in the logo. Pick a corner next time.'];
-  let lineN = 0;
-  const fire = (g) => {
-    const [lo, hi] = sweet(); SL.st = 2; SL.sweet = SL.p >= lo && SL.p <= hi; SL.res = '';
-    const sp = 12 + 22 * SL.p, tx = SL.aim, dz = GS - SLAPZ, L = Math.hypot(tx, dz);
-    SL.x = 0; SL.z = SLAPZ; SL.y = 0.03; SL.vx = tx / L * sp; SL.vz = dz / L * sp; SL.vy = SL.p > hi ? 7.5 : SL.sweet ? 3.4 : 0.4;
-    sfx('thud'); meter(false); SL.shots++;
-    void g;
-  };
-  const settle = (g, res) => {
-    SL.res = res; SL.st = 3; SL.cool = 1.6;
-    if (res === 'goal') {
-      SL.goals++; SB.you++; S.lampS = 2.2; S.cheer = 3; horn(); SL.vx = SL.vz = 0;
-      g.hud.toast('GOAL!', GOALS[lineN++ % GOALS.length], 3800);
-      if (!flag('ice.goal')) { setFlag('ice.goal'); g.fun.award(15, 'First goal at the Big Pond'); } else if (SB.you <= 12) g.fun.award(2, 'Goal', { quiet: true });
-    } else if (res === 'save') { SB.goalie++; SL.vz = Math.abs(SL.vz) * 0.25; SL.vx = (rnd() - 0.5) * 6; SL.vy = 1.5; sfx('thud'); g.hud.toast('Save!', SAVES[lineN++ % SAVES.length], 3200); }
-    else if (res === 'weak') { SB.goalie++; SL.vz = 0; SL.vx = 0; g.hud.toast('Save', 'A gentle one. The goalie stops it with a yawn: more power next time.', 3200); }
-    else if (res === 'wide') g.hud.toast('Wide!', 'Off the end boards. The glass says thank you.', 2800);
-    else if (res === 'over') g.hud.toast('Over the glass!', 'Too much power. Somebody in the lobby just caught a souvenir.', 3200);
-    else if (res === 'zam') { SL.vz = -SL.vz * 0.4; SL.vx = 4; g.hud.toast('CLANK', 'Off the Zamboni. That is a two-minute minor for delaying the resurfacing.', 3600); sfx('bell', 620, 0.2); }
-    SB.msg = `SHOTS ${SL.shots % 5 || 5}/5  ·  GOALS ${SL.goals}`;
-    if (SL.shots % 5 === 0) {
-      const n = SL.goals; SL.goals = 0;
-      setTimeout(() => {
-        if (n >= 5) { g.hud.toast('Five for five!', 'A perfect round. The goalie would like a word with whoever sharpened your skates.', 5200); if (!flag('ice.perfect')) { setFlag('ice.perfect'); g.fun.award(25, 'Perfect slap-shot round'); } }
-        else if (n >= 3) { g.hud.toast(`Hat trick: ${n} of 5`, 'Somebody throw a hat. Any hat.', 4600); if (!flag('ice.hat')) { setFlag('ice.hat'); g.fun.award(12, 'Slap-shot hat trick'); } }
-        else g.hud.toast(`Round over: ${n} of 5`, n ? 'Not bad. Three or more in a round is a hat trick.' : 'The goalie pitched a shutout. He will be insufferable.', 4200);
-        SB.msg = 'PUBLIC SKATE'; if (I && I.flags && (I.flags['ice.best'] || 0) < n) I.setFlag('ice.best', n);
-      }, 2200);
-    }
-  };
+  const SLAP = ik.slapGame = slapshot(ik, { GS, Z0: SLAPZ, puck: myPuck, stickG, stickM: stickM[1], flag, setFlag, S, SB, horn, zam: () => Z.st === 'run' });
 
   // ================================================================== every frame
   const T2 = { x: 0, z: 0 };
@@ -583,8 +538,8 @@ export function build(ik, ctx) {
       const sp = P.speed || 0, owx = Math.sin(P.facing) * sp, owz = -Math.cos(P.facing) * sp;
       const olx = owx * c - owz * s, olz = owx * s + owz * c;
       if (!S.onIce) { S.G[0] = olx; S.G[1] = olz; if (!S.skates && !S.shoeHint) { S.shoeHint = true; g.hud.toast('On the ice in shoes', 'Slippery! Skate rental is in the west wing off the lobby if you want to do this properly.', 4200); } }
-      const K = (S.skates ? 1.7 : 0.85) * (S.turbo > 0 ? 1.25 : 1), grip = SL.st === 1 ? 5 : S.skates ? 1.5 : 0.75;
-      if (SL.st === 1) { const f = Math.exp(-dt * 5); S.G[0] *= f; S.G[1] *= f; }
+      const K = (S.skates ? 1.7 : 0.85) * (S.turbo > 0 ? 1.25 : 1), grip = S.skates ? 1.5 : 0.75;
+      if (SLAP.M.on) S.G[0] = S.G[1] = 0;
       else if (sp > 0.4) { let tx = olx * K, tz = olz * K; const m = Math.hypot(tx, tz), cap = S.skates ? 10 : 5; if (m > cap) { tx *= cap / m; tz *= cap / m; } const a = 1 - Math.exp(-dt * grip); S.G[0] += (tx - S.G[0]) * a; S.G[1] += (tz - S.G[1]) * a; }
       else { const f = Math.exp(-dt * (S.skates ? 0.24 : 0.55)); S.G[0] *= f; S.G[1] *= f; }
       // take back this frame's walking step, then move by the glide in small steps, kept inside the boards
@@ -621,29 +576,9 @@ export function build(ik, ctx) {
       }
     } else { LAP.a = null; LAP.sum = 0; LAP.t = 0; LAP.v = 0; }
 
-    // ---- slap shot
-    if (SL.st !== 2) S.gt = (S.gt || 0) + dt;        // (the goalie holds his ground while a shot is in the air: what the meter showed is what counts)
-    S.gx = 0.62 * Math.sin(S.gt * 1.9) + 0.16 * Math.sin(S.gt * 3.3 + 1);
-    if (SL.st === 1) {
-      SL.t += dt; SL.p = 1 - Math.abs(((SL.t / 0.85) % 2) - 1); SL.aim = 1.22 * Math.sin(SL.t * 2.7 + 0.6);
-      if (hud) { const [lo, hi] = sweet(); hud.a.style.left = (50 + SL.aim / 0.87 * 35).toFixed(1) + '%'; hud.g.style.left = (50 + S.gx / 0.87 * 35).toFixed(1) + '%'; hud.p.style.width = (SL.p * 100).toFixed(1) + '%'; hud.s.style.left = (lo * 100) + '%'; hud.s.style.width = ((hi - lo) * 100) + '%'; }
-      if (Math.hypot(lx, lz - SLAPZ) > 3.4) { SL.st = 0; meter(false); const sp2 = it.spotsW.find(q => q.id === 'slap'); if (sp2) sp2.label = 'Take a slap shot'; g.hud.toast('Slap shot', 'You drifted off the orange dot. Plant your feet and try again.', 2600); }
-    } else if (SL.st === 2) {
-      const pz = SL.z; SL.x += SL.vx * dt; SL.z += SL.vz * dt; SL.vy -= 9.8 * dt; SL.y = Math.max(0.03, SL.y + SL.vy * dt);
-      const [, hi] = sweet();
-      if (Z.st === 'run' && Math.abs(SL.z - Z.z) < 1.3 && Math.abs(SL.x - Z.x) < 2.3 && SL.y < 2) settle(g, 'zam');
-      else if (pz > GS && SL.z <= GS) {
-        if (SL.p > hi) { SL.res = 'over'; }
-        else if (Math.abs(SL.aim) > 0.87) { SL.res = 'wide'; }
-        else if (Math.abs(SL.aim - S.gx) < (SL.sweet ? 0.36 : 0.8)) settle(g, SL.sweet ? 'save' : 'weak');
-        else { SL.z = GS - 0.45; settle(g, 'goal'); }
-      }
-      if (SL.st === 2 && SL.z <= IZ0 + 0.2) settle(g, SL.res || 'wide');
-    } else if (SL.st === 3) {
-      SL.x += SL.vx * dt; SL.z += SL.vz * dt; SL.vy -= 9.8 * dt; SL.y = Math.max(0.03, SL.y + SL.vy * dt); const f = Math.exp(-dt * 2.5); SL.vx *= f; SL.vz *= f;
-      SL.cool -= dt; if (SL.cool <= 0) { SL.st = 0; SL.x = 0; SL.z = SLAPZ; SL.y = 0.03; }
-    }
-    myPuck.position.set(SL.x, SL.y, SL.z);
+    // ---- slap shot (the Zamboni waits for you)
+    if (SLAP.M.on && Z.st === 'park') Z.t = Math.max(Z.t, 6);
+    SLAP.update(dt, t, g, it);
 
     // ---- broomball
     if (BB.on) {
@@ -709,10 +644,10 @@ export function build(ik, ctx) {
     for (const p of it.npcs) {
       const A = p.def.anim; if (!A) continue; const ch = p.ch;
       if (A === 'goalie') {
-        if (!p.gear) { p.gear = new THREE.Mesh(padG, padM); p.holder.add(p.gear); p.holder.add(new THREE.Mesh(mittG, mittM)); const st = new THREE.Mesh(stickG, stickM[0]); st.position.set(-0.75, 0, -0.1); st.rotation.y = 0.5; p.holder.add(st); }
+        if (!p.gear) { dress(ch); p.gear = new THREE.Mesh(padG, padM); p.holder.add(p.gear); p.holder.add(new THREE.Mesh(mittG, mittM)); const st = new THREE.Mesh(stickG, stickM[0]); st.position.set(-0.75, 0, -0.1); st.rotation.y = 0.5; p.holder.add(st); }
         p.holder.position.x = S.gx; p.holder.position.z = GS + 0.85; p.holder.rotation.y = 0;
         ch.pose(0, 0, t + p.ph); for (const a of ch.arms) { a.sh.rotation.x = -0.35; a.sh.rotation.z = a.s * 0.75; a.el.rotation.x = -0.5; } ch.chest.rotation.x = 0.22;
-        if (SL.st === 3 && (SL.res === 'save' || SL.res === 'weak') && SL.cool > 0.9) for (const a of ch.arms) { a.sh.rotation.x = -1.6; a.sh.rotation.z = a.s * 1.0; }
+        SLAP.pose(ch);
       } else if (A === 'fan') {
         if (S.cheer > 0) for (const a of ch.arms) { a.sh.rotation.x = -2.8 + Math.sin(t * 11 + p.ph + a.s) * 0.3; a.sh.rotation.z = a.s * 0.3; a.el.rotation.x = -0.3; }
       } else if (A === 'zam') {

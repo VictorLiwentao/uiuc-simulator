@@ -90,6 +90,7 @@
 //   union-hotel    the locked hotel door on each foyer stair's third-floor landing (visible, y 9.1; two spots, one id)
 import * as THREE from 'three';
 import { mergeGeometries } from './kit.js';
+import { bowling } from './bowling.js';
 
 // The building is authored in "frame O": metres, +x WEST, +z NORTH, origin on the Quad front (the OSM south edge) at
 // the axis of the stem (world (-0.9, -181.6)); the facility plans map onto it as x = -1.9 - planE, z = -181.9 - planS.
@@ -1005,6 +1006,7 @@ export function build(ik0, ctx) {
   // lanes: 7 pairs, each [gutter lane gutter] [ball return] [gutter lane gutter] [divider]
   const LW = 1.066, GW = 0.24, RW = 0.45, DW = 0.15, PW = 2 * (LW + 2 * GW) + RW + DW;
   const PZ = 1.7, FZ = PZ + 0.85 + 18.3, AZ = FZ + 4.6;          // pin deck, foul line, end of approach
+  const PIN_FINE = [[0, 0], [0.026, 0], [0.034, 0.03], [0.052, 0.08], [0.0605, 0.12], [0.056, 0.17], [0.038, 0.225], [0.0245, 0.265], [0.024, 0.285], [0.03, 0.32], [0.0325, 0.345], [0.027, 0.37], [0.014, 0.383], [0, 0.386]].map(([a, b]) => new THREE.Vector2(a, b));
   const BOWL_LANE = 12, POOL_T = [17.5, 23.6];
   const laneX = [], PIN = [[0.035, 0], [0.06, 0.13], [0.028, 0.29], [0, 0.385]].map(([a, b]) => new THREE.Vector2(a, b));
   for (let p = 0; p < 7; p++) {
@@ -1712,145 +1714,13 @@ export function build(ik0, ctx) {
   };
   const FUN = ik0.fun = {};   // (handles for tests)
 
-  // ---- BOWLING, lane 13: "Quick Five". E: start, lock the aim (the arrow slides across the foul line), lock the power
-  // (the strip grows down the lane), and the ball rolls. Five frames; a strike scores 20, a spare 15, otherwise the pins.
+  // ---- BOWLING, lane 13 (the game itself: bowling.js)
   {
     const lx = laneX[BOWL_LANE], rx = lx + LW / 2 + GW + RW / 2;
-    const pinGeo = new THREE.LatheGeometry(PIN, 9), pinMat = stdM('#f6f3ec', 0.35);
-    const pins = [];
-    for (let r = 0; r < 4; r++) for (let k = 0; k <= r; k++) {
-      const hx = lx + (k - r / 2) * 0.305, hz = PZ + 0.8 - r * 0.264;
-      const me = dyn(new THREE.Mesh(pinGeo, pinMat), hx, YB + 0.03, hz); me.castShadow = true;
-      pins.push({ me, hx, hz, x: hx, z: hz, vx: 0, vz: 0, r: 0.06, m: 1, down: false, gone: false, tilt: 0, fx: 0, fz: -1 });
-    }
-    const REST = [rx, YB + 1.02, FZ + 1.2];
-    const ball = { me: dyn(new THREE.Mesh(new THREE.SphereGeometry(0.108, 18, 12), stdM('#ff5f05', 0.18)), ...REST), x: lx, z: FZ, vx: 0, vz: 0, r: 0.108, m: 4.5, live: false, gut: 0, spin: 0 };
-    ball.me.castShadow = true;
-    const arrow = dyn(new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.36, 4), glowM('#ffd23f', 2.4)), lx, YB + 0.09, FZ - 0.55); arrow.rotation.x = -Math.PI / 2; arrow.visible = false;
-    const bar = dyn(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 1), glowM('#3fd0ff', 1.8)), lx, YB + 0.045, FZ - 1); bar.visible = false;
-    const board = liveScreen(lx, YB + 2.5, FZ - 7.0, 2.2, 1.1, 0, 256, 128, 1.25);
-    const B = FUN.bowl = { st: 'idle', t: 0, aim: 0, pw: 0, frame: 0, ballNo: 0, first: 0, marks: [], total: 0, crash: false, pins, ball };
-    const drawBoard = () => {
-      const g = board.g, W = board.W, H = board.H;
-      g.fillStyle = '#0b1f4a'; g.fillRect(0, 0, W, H); g.fillStyle = '#ff5f05'; g.fillRect(0, 0, W, 24);
-      g.fillStyle = '#ffffff'; g.textBaseline = 'middle'; g.textAlign = 'left'; g.font = '800 15px system-ui, sans-serif'; g.fillText('LANE 13 · QUICK FIVE', 8, 13);
-      for (let i = 0; i < 5; i++) {
-        const x = 8 + i * 48;
-        g.fillStyle = i === B.frame && B.st !== 'over' ? '#2a55b8' : '#18397c'; g.fillRect(x, 32, 44, 44);
-        g.fillStyle = '#9fb6e8'; g.font = '700 10px system-ui, sans-serif'; g.textAlign = 'left'; g.fillText(String(i + 1), x + 3, 39);
-        g.fillStyle = '#f1d16a'; g.font = '800 20px system-ui, sans-serif'; g.textAlign = 'center'; g.fillText(B.marks[i] || '', x + 22, 58);
-      }
-      g.textAlign = 'left'; g.fillStyle = '#ffffff'; g.font = '800 24px system-ui, sans-serif'; g.fillText(`SCORE ${B.total}`, 8, 104);
-      g.textAlign = 'right'; g.fillStyle = '#9fb6e8'; g.font = '700 14px system-ui, sans-serif'; g.fillText(`BEST ${F('union:bowlBest') || 0}`, W - 8, 106);
-      board.tex.needsUpdate = true;
-    };
     ik.box('plastic', lx - 1.16, YB + 1.9, FZ - 7.08, lx + 1.16, YB + 3.1, FZ - 7.01, { color: '#121214' });
     for (const s of [-1, 1]) ik.tube('metal', [lx + s * 0.9, YB + 3.1, FZ - 7.05], [lx + s * 0.9, YBC, FZ - 7.05], 0.02);
-    ik.text('OPEN LANE 13 · QUICK FIVE · PRESS E', lx + 0.5, YBC - 1.1, AZ - 0.2, { w: 1.9, h: 0.18, bg: '#ff5f05', fg: '#ffffff', glow: 1.5, size: 0.6 });
-    drawBoard();
-    const place = (p) => { p.me.position.set(p.x + DX, YB + 0.03 + 0.055 * p.tilt, p.z); };
-    const rack = (all) => {
-      for (const p of pins) {
-        if (all || !p.down) { p.x = p.hx; p.z = p.hz; p.vx = p.vz = 0; p.down = false; p.gone = false; p.tilt = 0; p.r = 0.06; p.me.visible = true; p.me.quaternion.identity(); place(p); }
-        else { p.gone = true; p.me.visible = false; }
-      }
-    };
-    const knock = (p, vx, vz) => { if (p.down) return; p.down = true; const L = Math.hypot(vx, vz) || 1; p.fx = vx / L; p.fz = vz / L; };
-    const AX = new THREE.Vector3();
-    const stepLane = (h, g) => {
-      if (ball.live) {
-        ball.x += ball.vx * h; ball.z += ball.vz * h;
-        if (!ball.gut && Math.abs(ball.x - lx) > LW / 2 - 0.01) { ball.gut = Math.sign(ball.x - lx); ball.vx = 0; ball.x = lx + ball.gut * (LW / 2 + GW / 2); }
-        if (ball.z < PZ - 0.3) { ball.live = false; ball.me.visible = false; }
-      }
-      for (const p of pins) {
-        if (p.gone) continue;
-        if (ball.live && !ball.gut) { const v = bump(ball, p, 0.7); if (v > 0.05) { knock(p, p.vx, p.vz); if (!B.crash) { B.crash = true; snd(g, 'crunch'); snd(g, 'thud'); } } }
-        if (!p.vx && !p.vz) continue;
-        p.x += p.vx * h; p.z += p.vz * h; const f = Math.max(0, 1 - 1.2 * h); p.vx *= f; p.vz *= f;
-        const lim = LW / 2 + GW - 0.07; if (Math.abs(p.x - lx) > lim) { p.x = lx + Math.sign(p.x - lx) * lim; p.vx *= -0.55; }
-        if (p.z < PZ - 0.04) { p.gone = true; p.down = true; p.me.visible = false; }
-        if (Math.abs(p.vx) + Math.abs(p.vz) < 0.02) p.vx = p.vz = 0;
-      }
-      for (let i = 0; i < 10; i++) for (let j = i + 1; j < 10; j++) {
-        const a = pins[i], b = pins[j]; if (a.gone || b.gone || (!a.vx && !a.vz && !b.vx && !b.vz)) continue;
-        const v = bump(a, b, 0.8); if (v > 0.1) { knock(a, a.vx, a.vz); knock(b, b.vx, b.vz); }
-      }
-    };
-    const frameDone = (g) => {
-      B.frame++; B.ballNo = 0; B.st = 'reset'; B.t = 0;
-      if (B.frame >= 5) {
-        const best = F('union:bowlBest') || 0, t = B.total;
-        if (t > best) setF('union:bowlBest', t);
-        const first = !F('union:bowled'); if (first) setF('union:bowled');
-        g.hud.toast('Quick Five: ' + t, t >= 100 ? 'A perfect hundred. Five strikes in a row. The desk is taking your picture for the wall.' : t >= 70 ? 'Sharp bowling. The league that meets here on Thursdays could use you.' : t >= 40 ? 'A solid game. ' + (t > best && best ? 'A new personal best!' : 'Pocket hits, just off the head pin, carry the most pins.') : 'The gutters were hungry today. Aim a little off centre and do not overthrow it.', 6500);
-        award(g, first ? 10 : t > best ? 3 : 1, 'Rec Room bowling');
-        if (t >= 70 && !F('union:bowl70')) { setF('union:bowl70'); award(g, 10, 'Quick Five, 70 or better'); }
-        B.st = 'over';
-      }
-      drawBoard();
-    };
-    const settle = (g) => {
-      const down = pins.filter(p => p.down).length;
-      if (B.ballNo === 0) {
-        if (down === 10) {
-          B.marks[B.frame] = 'X'; B.total += 20; snd(g, 'success');
-          g.hud.toast('STRIKE!', ['All ten. The pinsetter sounds almost impressed.', 'Ten down. Somebody on lane 12 says "okay, okay".', 'Strike. You try to look like you meant the last one too.'][B.frame % 3], 3600);
-          if (!F('union:strike')) { setF('union:strike'); award(g, 10, 'First strike at the Rec Room'); }
-          frameDone(g);
-        } else {
-          B.first = down; B.ballNo = 1; B.st = 'reset'; B.t = 0; B.marks[B.frame] = down ? String(down) : '-';
-          if (!down) g.hud.toast('Gutter ball', ball.gut ? 'Straight into the channel. It happens to everyone in the Rec Room at least once.' : 'It slipped past everything. One more ball.', 3200);
-          drawBoard();
-        }
-      } else {
-        const second = down - B.first;
-        if (down === 10) { B.marks[B.frame] = (B.first || '-') + ' /'; B.total += 15; snd(g, 'success'); g.hud.toast('Spare!', 'Cleaned up. Worth 15.', 2600); }
-        else { B.marks[B.frame] = (B.first || '-') + ' ' + (second || '-'); B.total += down; g.hud.toast(`${down} down`, down >= 8 ? 'So close. One stubborn pin wobbles and stays.' : 'On the board.', 2400); }
-        frameDone(g);
-      }
-    };
-    ik.spot('union-bowl', lx, FZ + 1.5, 'Bowl on lane 13', (g) => {
-      if (B.st === 'over') { B.frame = 0; B.total = 0; B.marks = []; B.ballNo = 0; rack(true); drawBoard(); B.st = 'idle'; }
-      if (B.st === 'idle') {
-        if (!F('union:bowlTip')) { setF('union:bowlTip'); g.hud.toast('Quick Five', 'Five frames. Press E to lock your aim as the arrow slides, then E again to set the power. Strike 20, spare 15.', 6000); }
-        B.st = 'aim'; B.t = 0; ball.me.visible = true; ball.gut = 0; ball.live = false;
-      } else if (B.st === 'aim') { B.st = 'power'; B.t = 0; snd(g, 'tick'); }
-      else if (B.st === 'power') {
-        const sp = 5.5 + 6.5 * B.pw;
-        ball.x = lx + B.aim; ball.z = FZ - 0.15; ball.vz = -sp; ball.vx = (B.pw > 0.9 ? (Math.random() - 0.5) * 1.0 : (Math.random() - 0.5) * 0.08) - B.aim * 0.1;
-        ball.live = true; ball.gut = 0; B.crash = false; B.st = 'roll'; B.t = 0; snd(g, 'thud');
-      }
-    }, { y: YB, r: 1.5 });
-    ik.onUpdate((dt, t, g, it) => {
-      if (B.st === 'idle' || B.st === 'over') { if (!near(lx, FZ, 14)) return; label(it, 'union-bowl', B.st === 'over' ? 'Bowl another Quick Five' : B.ballNo ? 'Bowl your second ball' : `Bowl on lane 13 (frame ${B.frame + 1} of 5)`); return; }
-      B.t += dt;
-      if (B.st === 'aim') {
-        B.aim = Math.sin(B.t * 2.3) * 0.47; arrow.position.x = lx + B.aim + DX; ball.me.position.set(lx + B.aim + DX, YB + 0.14, FZ + 0.1);
-        label(it, 'union-bowl', 'Lock your aim');
-        if (B.t > 12 && !near(lx, FZ + 1.5, 3)) { B.st = 'idle'; ball.me.position.set(REST[0] + DX, REST[1], REST[2]); }
-      } else if (B.st === 'power') {
-        B.pw = 0.5 - 0.5 * Math.cos(B.t * 3.3); const L = 0.5 + B.pw * 6.0;
-        bar.scale.z = L; bar.position.z = FZ - 0.9 - L / 2; bar.material.color.setRGB(0.4 + 2.4 * B.pw, 1.6 - 0.9 * B.pw, 1.9 - 1.8 * B.pw);
-        label(it, 'union-bowl', B.pw > 0.9 ? 'Throw! (wild)' : 'Throw!');
-      } else if (B.st === 'roll' || B.st === 'settle') {
-        const n = Math.min(16, Math.max(1, Math.ceil(Math.hypot(ball.vx, ball.vz) * dt / 0.03))), h = Math.min(dt, 0.05) / n;
-        for (let i = 0; i < n; i++) stepLane(h, g);
-        if (ball.live) { ball.me.position.set(ball.x + DX, YB + (ball.gut ? 0.1 : 0.14), ball.z); ball.spin += dt * Math.abs(ball.vz) / 0.108; ball.me.rotation.x = -ball.spin; }
-        for (const p of pins) {
-          if (p.gone) continue;
-          if (p.down && p.tilt < 1) { p.tilt = Math.min(1, p.tilt + dt * 5); p.r = 0.06 + 0.06 * p.tilt; p.me.quaternion.setFromAxisAngle(AX.set(p.fz, 0, -p.fx).normalize(), p.tilt * Math.PI / 2); }
-          place(p);
-        }
-        if (B.st === 'roll' && !ball.live) { B.st = 'settle'; B.t = 0; }
-        if (B.st === 'settle' && B.t > 1.5) settle(g);
-        label(it, 'union-bowl', 'Watch it roll…');
-      } else if (B.st === 'reset') {
-        label(it, 'union-bowl', 'The pinsetter resets…');
-        if (B.t > 1.3) { rack(B.ballNo === 0); ball.me.visible = true; ball.me.position.set(REST[0] + DX, REST[1], REST[2]); B.st = 'idle'; }
-      }
-      arrow.visible = B.st === 'aim' || B.st === 'power'; bar.visible = B.st === 'power';
-    });
+    ik.text('OPEN LANE 13 · PRESS E TO BOWL', lx + 0.5, YBC - 1.1, AZ - 0.2, { w: 1.9, h: 0.18, bg: '#ff5f05', fg: '#ffffff', glow: 1.5, size: 0.6 });
+    FUN.bowl = bowling(ik, { dyn, lx, FZ, YB, DX, F, setF, rest: [rx, YB + 1.02, FZ + 1.2], pinGeo: new THREE.LatheGeometry(PIN_FINE, 16), screen: liveScreen(lx, YB + 2.5, FZ - 7.0, 2.2, 1.1, 0, 512, 256, 1.25) });
   }
 
   // ---- BILLIARDS, the table by the Rec Room desk: E to line up (the cue line sweeps), E to shoot. The line turns green
@@ -2175,7 +2045,7 @@ export function build(ik0, ctx) {
     // bowlers and pool players
     const cx = (p) => -18.2 + p * PW + DW + PW / 2 - DW / 2;
     up([cx(5) + 1.25, SZ + 2.0], { y: YB + 0.23, ry: Math.PI, pose: 'sit', seed: 905 });
-    up([laneX[9] - 0.1, FZ + 1.3], { ry: Math.PI, pose: 'stand', seed: 933, name: 'League bowler', say: ['Lane 13 is open. Try a Quick Five: lock your aim, then your power.', 'Do not aim dead centre. A little off the head pin carries all ten.', 'Throw it at full power and it goes wild. Ask me how I know.'] });
+    up([laneX[9] - 0.1, FZ + 1.3], { ry: Math.PI, pose: 'stand', seed: 933, name: 'League bowler', say: ['Lane 13 is open. Step off centre, curve it, and let it find the gap beside the head pin.', 'Do not aim dead centre. A little off the head pin carries all ten.', 'Throw it at full power and it goes wild. Ask me how I know.'] });
     up([19.0, 22.9], { ry: -Math.PI / 2, pose: 'stand', seed: 951, name: 'Pool shark', say: ['Wait for the cue line to glow green. That is the whole secret.', 'Loser buys Moo of I. House rules.', 'I have a 9 a.m. tomorrow. I have had a 9 a.m. tomorrow all semester.'] });
     up([13.2, 4.2], { ry: Math.PI / 2, pose: 'stand', seed: 977, name: 'Arcade regular', say: ['Kernel Panic is all timing. Past five pops the pot gets tiny.', 'The air hockey table cheats. I respect it.'] });
     // the food court at lunch
