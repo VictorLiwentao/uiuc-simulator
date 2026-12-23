@@ -82,6 +82,14 @@ def level(d, tau=0.6):   # rides the gain so that a loop does not swell each tim
     e = np.sqrt(np.convolve(np.pad(d ** 2, int(tau * SR) // 2, mode='reflect'), np.ones(int(tau * SR)) / int(tau * SR), 'same'))
     e = e[int(tau * SR) // 2:][:len(d)]; return d * (np.median(e) / np.maximum(e, np.median(e) * .15))
 
+def tuned(d, m, inharmonic=False):
+    """the note's true pitch as a midi number: the strongest of its first partials, if it is within a quarter tone"""
+    x = d[int(.08 * SR):int(1.2 * SR)]; X = np.abs(np.fft.rfft(x * np.hanning(len(x)), 1 << 19)); F = np.fft.rfftfreq(1 << 19, 1 / SR); best = (0, 0)
+    for h in ([1] if inharmonic else [1, 2, 3]):
+        f0 = 440 * 2 ** ((m - 69) / 12) * h; a = (F > f0 * .975) & (F < f0 * 1.026); i = X[a].argmax()
+        if X[a][i] > best[0]: best = (X[a][i], 12 * np.log2(F[a][i] / f0))
+    return round(m + float(best[1]) if abs(best[1]) < .35 else m, 2)
+
 S = {}   # file -> [(name, samples, {xf: crossfade, ls: loop start, m: midi note})]
 def add(file, name, d, **k): S.setdefault(file, []).append((name, d, k))
 def loop(file, name, d, xf=0.35, **k): add(file, name, d, xf=xf, ls=xf, **k)
@@ -137,9 +145,9 @@ def held(name, midi, src, t0, sec, xf, att=None, pitched=True):
         for e in range(int(n * .8), min(len(d), n + SR // 5)):
             b = d[e - x:e]; c = np.dot(a[::3], b[::3]) / (np.linalg.norm(a[::3]) * np.linalg.norm(b[::3]) + 1e-9)
             if c > best[0]: best = (c, e)
-    print(f'  {name}{midi} loop fit {best[0]:.2f} {best[1] / SR:.2f} s'); add('orch' if name in ('str', 'horn', 'tpt', 'low', 'flute') else 'keys', f'{name}{midi}', d[:best[1]], xf=xf, ls=ls / SR, m=midi, eq=round(float(max(0, best[0])), 2))
+    print(f'  {name}{midi} loop fit {best[0]:.2f} {best[1] / SR:.2f} s'); add('orch' if name in ('str', 'horn', 'tpt', 'low', 'flute') else 'keys', f'{name}{midi}', d[:best[1]], xf=xf, ls=ls / SR, m=tuned(d, midi), eq=round(float(max(0, best[0])), 2))
 def struck(file, name, midi, src, sec, t0=0, rel=.25):
-    d = note(src); e = env(d); on = max(0, np.argmax(e > e.max() * .1) * .005 - .006); d = cut(d, on + t0, on + t0 + sec); add(file, f'{name}{midi}', fade(d, .001, rel), **({'m': midi} if midi > 9 else {}))
+    d = note(src); e = env(d); on = max(0, np.argmax(e > e.max() * .1) * .005 - .006); d = cut(d, on + t0, on + t0 + sec); add(file, f'{name}{midi}', fade(d, .001, rel), **({'m': tuned(d, midi, name == 'glock')} if midi > 9 else {}))
 for m, f, t in [(36, 'susvib_C1_v1_1', 3), (43, 'susvib_G1_v1_1', 1), (50, 'susvib_D2_v1_1', 2.6), (57, 'susvib_A2_v1_1', 1), (62, 'VlnEns_susVib_D3_v1', 3), (69, 'VlnEns_susVib_A3_v1', 2.4), (76, 'VlnEns_susVib_E4_v1', 2.6), (83, 'VlnEns_susVib_B4_v1', 2.6)]: held('str', m, f, t, 2.1, .35)
 for m, f, t in [(46, 'MOHorn_sus_A#1_v2_1', .06), (53, 'MOHorn_sus_F2_v2_1', 0), (60, 'MOHorn_sus_C3_v2_1', .02)]: held('horn', m, f, t, 1.7, .2, .5)
 for m, f in [(60, 'C3'), (67, 'G3'), (74, 'D4'), (81, 'A4')]: held('tpt', m, f'Sum_SHTrumpet_sus_{f}_v1_rr1', 0, 1.3, .15, .4)

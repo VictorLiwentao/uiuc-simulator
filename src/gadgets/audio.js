@@ -53,8 +53,8 @@ export class GadgetAudio {
   launch() { if (this.hit('whoosh', -22, { rate: 0.7 })) { this.hit('flap', -27, { when: 0.05 }); this.tone(0, 0.4, 90, 45, 0.14); return; } this.noise(0, 0.7, 250, 2800, 0.24, 'bandpass', 0.8); this.tone(0, 0.4, 90, 45, 0.14); }
   step(k = 1) { if (this.c && this.a.foley.step('street', k)) return; this.noise(0, 0.07, 1400, 700, 0.06 * k, 'bandpass', 1.2); }
   land(heavy = 0) {
-    if (this.hit('land', -25 + 8 * heavy, { rate: 1 - 0.3 * heavy, lp: 2200 + 4000 * heavy })) {
-      this.hit('street', -25 + 3 * heavy, { rate: 0.85 }); this.hit('flap', -29 + 3 * heavy, { when: 0.03, rate: 0.9 }); this.tone(0, 0.18 + heavy * 0.3, 110, 42, 0.08 + heavy * 0.28);
+    if (this.hit('land', -27 + 7 * heavy, { rate: 1 - 0.3 * heavy, lp: 2200 + 4000 * heavy })) {
+      this.hit('street', -25 + 3 * heavy, { rate: 0.85 }); this.hit('flap', -29 + 3 * heavy, { when: 0.03, rate: 0.9 }); this.tone(0, 0.18 + heavy * 0.3, 110, 42, 0.06 + heavy * 0.18);
       if (heavy > 0.5) { this.hit('bump', -24, { rate: 0.6 }); this.hit('gravel', -29, { rate: 0.8, when: 0.09 }); }
       return;
     }

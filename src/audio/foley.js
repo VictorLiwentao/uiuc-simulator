@@ -70,10 +70,10 @@ export class Foley {
     const dv = (S.v - this.v0) / Math.max(step, 1e-3); this.v0 = S.v;
     this.vMax = Math.max(S.v, this.vMax - step * 3);
     // the bike: tyres by speed and surface, the chain while pedalling, the hub's clicks while rolling free
-    const roll = bike && S.v > 0.4, tyre = -33 + 8 * Math.pow(clamp(k, 0, 1.4), 0.7);
+    const roll = bike && S.v > 0.4, tyre = -31.8 + 6.8 * Math.pow(clamp(k, 0, 1.4), 0.7);
     L.tyre.set(roll && hard ? tyre + (S.surf === 'street' ? 1 : 0) : null, 0.72 + 0.34 * k, 1400 + 5200 * k);
     L.soft.set(roll && !hard ? tyre + 1 : on && S.belly ? -27.5 + clamp(S.v, 0, 14) * 0.45 : null, 0.7 + 0.35 * k, 1200 + 4200 * k);
-    L.chain.set(roll && S.pedal ? -29 + 0.5 * k : null, 0.78 + 0.3 * k, 7000);
+    L.chain.set(roll && S.pedal ? -28 - 0.5 * k : null, 0.78 + 0.3 * k, 7000);
     this.freewheel(roll && !S.pedal ? S.v / WHEEL * PAWLS : 0, -27.5 + 2 * k);
     if (bike && dv < -4 && !S.pedal && this.vMax > 6 && S.v < this.vMax * 0.62 && S.v > 1.5 && now - this.brakeT > 2) { this.brakeT = now; B.hit('brake', M.move, hard ? -29 : -34, { rate: 0.9 + 0.2 * k, dur: S.v / 6 }); }
     // the wind of your own speed, over the bike, the board, a run, a fall
