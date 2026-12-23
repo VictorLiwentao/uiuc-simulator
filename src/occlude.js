@@ -15,7 +15,7 @@
 import { SEE_THROUGH } from './see-through.js';
 const CELL = 3, HF = 1.5, OFF = 40, COLS = 1024, REACH = 560, MAXB = 28, TAU = Math.PI * 2;
 export const OCC = { on: true, active: false, fr: null, tested: 0, hidden: 0, open: SEE_THROUGH, log: null };
-let G = null;                                   // { x0, z0, w, d, a: Uint8 (half metres above -OFF; 0: open) }
+let G = null;                                   // { x0, z0, w, d (cells), bw, bd (blocks of 8 x 8), at: each block's place in a (0: nothing solid there), a: Uint8 (half metres above -OFF; 0: open), b: each block's highest }
 let T = null;                                   // the terrain
 let cx = 0, cy = 0, cz = 0, stamp = 1, blind = false;
 const cs = new Float32Array(COLS), sn = new Float32Array(COLS);
@@ -28,8 +28,8 @@ export function occluders(records, terrain) {
   T = terrain; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (const r of records) { const b = boxOf(r); x0 = Math.min(x0, b[0]); z0 = Math.min(z0, b[1]); x1 = Math.max(x1, b[2]); z1 = Math.max(z1, b[3]); }
   x0 = Math.floor(x0 / CELL) - 1; z0 = Math.floor(z0 / CELL) - 1; const w = Math.ceil(x1 / CELL) + 2 - x0, d = Math.ceil(z1 / CELL) + 2 - z0;
-  const bw = (w >> 3) + 1, bd = (d >> 3) + 1; G = { x0, z0, w, d, a: new Uint8Array(w * d), bw, bd, b: new Uint8Array(bw * bd), recs: records };
-  fill(x0, z0, w, d); return G.a.byteLength;
+  const bw = (w >> 3) + 1, bd = (d >> 3) + 1; G = { x0, z0, w, d, bw, bd, at: new Uint32Array(bw * bd), a: new Uint8Array(64 * 4096), n: 1, b: new Uint8Array(bw * bd), recs: records };
+  fill(x0, z0, w, d); G.a = G.a.slice(0, 64 * G.n); return G.a.byteLength + G.at.byteLength + G.b.byteLength;
 }
 // some footprints' roofs changed (a landmark was built): the map round them again
 export function reoccluders(recs) {
@@ -42,25 +42,27 @@ const BAND = 64;
 function fill(gx0, gz0, w, d) {
   // roofs on their own 1.5 m grid first (the tallest wins where footprints overlap), a band of rows at a time, then the lowest of 7 x 7 for each cell: solids.js spreads a roof one point beyond
   // its outline, and the outline itself may run anywhere between two points
-  const X0 = gx0 * 2 - 3, W = w * 2 + 8;
+  const X0 = gx0 * 2 - 3, W = w * 2 + 8, HM = Math.min(BAND, d) * 2 + 8, p = new Float32Array(W * HM), q = new Float32Array(w * HM);      // (one working space for all the bands)
   for (let bz = gz0; bz < gz0 + d; bz += BAND) {
-    const D = Math.min(BAND, gz0 + d - bz), Z0 = bz * 2 - 3, H = D * 2 + 8, p = new Float32Array(W * H), wx0 = X0 * HF, wz0 = Z0 * HF, wx1 = wx0 + W * HF, wz1 = wz0 + H * HF;
+    const D = Math.min(BAND, gz0 + d - bz), Z0 = bz * 2 - 3, H = D * 2 + 8, wx0 = X0 * HF, wz0 = Z0 * HF, wx1 = wx0 + W * HF, wz1 = wz0 + H * HF;
+    p.fill(0);
     for (const r of G.recs) {
       const b = boxOf(r), h = r.hf; if (!h || r.mh > 0.5 || OCC.open.has(r.id) || b[2] < wx0 || b[0] > wx1 || b[3] < wz0 || b[1] > wz1) continue;
       for (let j = Math.max(0, Z0 - h.gz0); j < h.d; j++) { const zz = h.gz0 + j - Z0; if (zz >= H) break; for (let i = Math.max(0, X0 - h.gx0); i < h.w; i++) { const xx = h.gx0 + i - X0; if (xx >= W) break; const v = h.a[j * h.w + i]; if (v) { const t = v / 100 - 20, k = zz * W + xx; if (t > p[k]) p[k] = t; } } }
     }
     // lowest of 7 along x, then along z
-    const q = new Float32Array(w * H);
     for (let j = 0; j < H; j++) for (let i = 0; i < w; i++) { let m = 1e9; const k = j * W + i * 2 + 1; for (let n = 0; n < 7; n++) if (p[k + n] < m) m = p[k + n]; q[j * w + i] = m; }
     for (let j = 0; j < D; j++) for (let i = 0; i < w; i++) {
       let m = 1e9; for (let n = 0; n < 7; n++) { const v = q[(j * 2 + 1 + n) * w + i]; if (v < m) m = v; }
       let v = 0; if (m > 4.5) { const x = (gx0 + i) * CELL, z = (bz + j) * CELL, g = T ? Math.min(T.height(x, z), T.height(x + CELL, z), T.height(x, z + CELL), T.height(x + CELL, z + CELL)) : 0; v = Math.max(0, Math.min(255, Math.floor((m - 1 + g + OFF) * 2))); }
-      G.a[(bz + j - G.z0) * G.w + gx0 + i - G.x0] = v;
+      const X = gx0 + i - G.x0, Z = bz + j - G.z0, k = (Z >> 3) * G.bw + (X >> 3); let e = G.at[k];
+      if (e === 0) { if (v === 0) continue; e = G.at[k] = G.n++; if (64 * G.n > G.a.length) { const a = new Uint8Array(Math.ceil(G.n * 1.3) * 64); a.set(G.a); G.a = a; } }      // (most of the land is open: only blocks with something solid are kept)
+      G.a[e * 64 + (Z & 7) * 8 + (X & 7)] = v;
     }
   }
   // the highest of each 8 x 8 cells: a ray steps over a whole block that cannot raise its skyline
-  const { bw, a, b } = G, i0 = (gx0 - G.x0) >> 3, i1 = (gx0 + w - 1 - G.x0) >> 3, j0 = (gz0 - G.z0) >> 3, j1 = (gz0 + d - 1 - G.z0) >> 3;
-  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { let m = 0; for (let y = j * 8, ye = Math.min(G.d, y + 8); y < ye; y++) for (let x = i * 8, xe = Math.min(G.w, x + 8); x < xe; x++) { const v = a[y * G.w + x]; if (v > m) m = v; } b[j * bw + i] = m; }
+  const { bw, a, b, at } = G, i0 = (gx0 - G.x0) >> 3, i1 = (gx0 + w - 1 - G.x0) >> 3, j0 = (gz0 - G.z0) >> 3, j1 = (gz0 + d - 1 - G.z0) >> 3;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const e = at[j * bw + i] * 64; let m = 0; if (e) for (let q = e; q < e + 64; q++) if (a[q] > m) m = a[q]; b[j * bw + i] = m; }
   stamp++;
 }
 
@@ -77,7 +79,7 @@ function groundTop(x0, z0, x1, z1) {
 }
 
 // ------------------------------------------------------------------ a frame
-const cellAt = (x, z) => { const i = Math.floor(x / CELL) - G.x0, j = Math.floor(z / CELL) - G.z0; return i < 0 || j < 0 || i >= G.w || j >= G.d ? 0 : G.a[j * G.w + i]; };
+const cellAt = (x, z) => { const i = Math.floor(x / CELL) - G.x0, j = Math.floor(z / CELL) - G.z0; return i < 0 || j < 0 || i >= G.w || j >= G.d ? 0 : G.a[G.at[(j >> 3) * G.bw + (i >> 3)] * 64 + (j & 7) * 8 + (i & 7)]; };
 OCC.solidTo = (x, z) => { const v = G ? cellAt(x, z) : 0; return v ? v / 2 - OFF : -1e9; };      // (how high the map says it is solid there, in the land's own heights)
 // is the camera inside a building, or in the skin of one (the map's solid starts a few metres in from the walls)?
 let inX = 0, inZ = 0, inY = 0, inAt = 0, inIs = false;
@@ -106,14 +108,14 @@ export function beginOcclusion(camera) {
 export function endOcclusion() { OCC.active = false; OCC.fr = null; CAST.fr = null; wake(); }
 
 function march(c) {
-  colAt[c] = stamp; let n = 0, best = -1e9; const b = c * MAXB, dx = cs[c], dz = sn[c], { w, d, a, bw } = G, B = G.b, px = cx / CELL - G.x0, pz = cz / CELL - G.z0, ux = dx / CELL, uz = dz / CELL, ex = dx > 0 ? 8 : 0, ez = dz > 0 ? 8 : 0;      // (in cells of the map)
+  colAt[c] = stamp; let n = 0, best = -1e9; const b = c * MAXB, dx = cs[c], dz = sn[c], { w, d, a, at, bw } = G, B = G.b, px = cx / CELL - G.x0, pz = cz / CELL - G.z0, ux = dx / CELL, uz = dz / CELL, ex = dx > 0 ? 8 : 0, ez = dz > 0 ? 8 : 0;      // (in cells of the map)
   for (let s = 2; s < REACH; s += s < 80 ? 1.5 : 2.5) {
     const fx = px + ux * s, fz = pz + uz * s; if (fx < 0 || fz < 0 || fx >= w || fz >= d) { if ((fx < 0 && ux <= 0) || (fz < 0 && uz <= 0) || (fx >= w && ux >= 0) || (fz >= d && uz >= 0)) break; continue; }
-    const i = fx | 0, j = fz | 0, m = B[(j >> 3) * bw + (i >> 3)];
+    const i = fx | 0, j = fz | 0, k = (j >> 3) * bw + (i >> 3), m = B[k];
     if (m === 0 || (m / 2 - OFF - cy) / (m / 2 - OFF > cy ? s : s + 34) <= best) {      // (34 m: the longest way through a block)
       const qx = ((i & ~7) + ex - fx) / (ux || 1e-9), qz = ((j & ~7) + ez - fz) / (uz || 1e-9), q = qx < qz ? qx : qz; if (q > 1.5) s += q - (s < 80 ? 1.5 : 2.5) + 0.05; continue;
     }
-    const v = a[j * w + i]; if (v === 0) continue;
+    const v = a[at[k] * 64 + (j & 7) * 8 + (i & 7)]; if (v === 0) continue;
     const t = (v / 2 - OFF - cy) / s; if (t <= best + 0.004) continue;
     best = t; if (n < MAXB) { colD[b + n] = s; colT[b + n] = t; n++; } else break;
   }

@@ -1,7 +1,7 @@
 // Can one see through anything the skyline test (src/occlude.js) takes for solid? Every building is looked at straight on
 // from four sides, cut out of its surroundings, and wherever the map says "solid up to here" there must be something in
 // the way: open parking decks, breezeways and gates must not be in the map (src/see-through.js).
-// Under 2 % is not counted: hairline cracks where two pieces of a wall meet.
+// Under 0.8 % is not counted: hairline cracks where two pieces of a wall meet.
 //
 //   node tools/seethrough-check.mjs [--url http://...] [--q low] [--part 1/2, to run in halves]
 // Exit code 0 good, 1 found some, 2 could not run.
@@ -31,7 +31,7 @@ try {
         const um = (u0 + u1) / 2, hw = (u1 - u0) / 2 + 1, y0 = 1, y1 = 1 + hi; cam.left = -hw; cam.right = hw; cam.bottom = y0; cam.top = y1; cam.near = 0.01; cam.far = s1 - s0 + 6; cam.position.set(ux * um + dx * (s0 - 3), 0, uz * um + dz * (s0 - 3)); cam.up.set(0, 1, 0); cam.lookAt(cam.position.x + dx, 0, cam.position.z + dz); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
         R.setRenderTarget(rt); R.clear(); R.render(S, cam); R.readRenderTargetPixels(rt, 0, 0, W, H, px); const right = new T3.Vector3(1, 0, 0).transformDirection(cam.matrixWorld), sg = right.x * ux + right.z * uz > 0 ? 1 : -1; let bad = 0, all = 0;
         for (let i = 0; i < W; i++) { const u = um + sg * ((i + 0.5) / W * 2 - 1) * hw; let t = -1e9; for (let s = s0; s <= s1; s += 1.5) { const x = ux * u + dx * s, z = uz * u + dz * s; if (inside(r.outer, x, z)) t = Math.max(t, O.solidTo(x, z)); } t -= gy + 0.4; for (let j = 0; j < H; j++) { const y = y0 + (j + 0.5) / H * (y1 - y0); if (y > t || y < 1.2) continue; all++; const k = (j * W + i) * 4; if (px[k] > 250 && px[k + 1] < 5 && px[k + 2] > 250) bad++; } }
-        const f = all ? bad / all : 0; if (bad > 12 && f > 0.02 && (!worst || f > worst[0])) worst = [f, bad, q * 45];
+        const f = all ? bad / all : 0; if (bad > 12 && f > 0.008 && (!worst || f > worst[0])) worst = [f, bad, q * 45];
       }
       if (worst) out.push([r.id, r.name || '', Math.round(r.cx), Math.round(r.cz), +(worst[0] * 100).toFixed(1), worst[2]]);
     }

@@ -82,4 +82,27 @@ export const SEE_THROUGH = new Set([
   'w1550258071',
   'w899342494',
   'w260125649',   // St. John's Chapel
+  'w137475373',   // Agricultural Engineering Sciences
+  'w142439015',   // North Campus Parking Garage
+  'w402050784',
+  'w713544481',
+  'w910047732',
+  'w138183442',   // St John's Catholic Newman Center
+  'w143923785',
+  'w905259604',
+  'w524297874',
+  'w104338289',   // University of Illinois College of Law
+  'w904617863',
+  'w562917814',
+  'w904630279',
+  'w137759341',   // Chemical & Life Sciences Building A
+  'w899342492',
+  'w137367429',   // Activities and Recreation Center
+  'w899034633',   // State Farm Center
+  'w104433868',   // Art and Design Building
+  'w137490832',   // English Building
+  'w138520010',   // Newmark Civil Engineering Laboratory
+  'w585465867',   // New Covenant Fellowship
+  'w904618713',
+  'r17691263',
 ]);
