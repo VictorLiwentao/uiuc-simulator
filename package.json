@@ -20,6 +20,7 @@
     "world": "node tools/world-check.mjs",
     "moves": "node tools/moves-check.mjs",
     "degree": "node tools/degree-check.mjs",
+    "folk": "node tools/folk-check.mjs",
     "tops": "node tools/block-tops.mjs",
     "tower": "node tools/tower-check.mjs",
     "ground": "node tools/ground-check.mjs",

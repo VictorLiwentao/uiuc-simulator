@@ -52,7 +52,7 @@ export class NPC {
     this.t += dt; this.near = near;
     const sh = d < SHADOW; if (sh !== this.shadow) { this.shadow = sh; this.char.root.traverse(o => { if (o.isMesh) o.castShadow = sh; }); }
     // someone you have helped waves whenever you pass, however you travel
-    if (doneHere && d < WAVE && !this.greeted) { this.greeted = true; this.waveT = 2; }
+    if (doneHere && d < WAVE && !this.greeted && !this.fun.dlg.on) { this.greeted = true; this.waveT = 2; }
     if (d > WAVE + 12) this.greeted = false;
     this.animate(dt, d, P, doneHere);
     this.marker.material.opacity = Math.min(1, Math.max(0.3, (d - 1.8) / 2.5));

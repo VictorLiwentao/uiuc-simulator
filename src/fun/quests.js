@@ -426,7 +426,7 @@ export class Quests {
     if (this.hint === n.id) this.setHint(null);
     const offer = () => {
       const lines = q.intro.map(t => (typeof t === 'string' ? { text: t } : { ...t }));
-      lines[lines.length - 1].choices = [{ label: q.id === 'bike' ? 'Ready!' : 'Count me in', fn: () => this.accept(q, n) }, { label: 'Maybe later', fn: () => fun.dlg.open(sp, ['No worries. I\'ll be right here.']) }];
+      lines[lines.length - 1].choices = [{ label: q.id === 'bike' ? 'Ready!' : 'Count me in', fn: () => this.accept(q, n) }, { label: 'Maybe later', fn: () => fun.dlg.open(sp, [q.later || 'No worries. I\'ll be right here.']) }];
       fun.dlg.open(sp, lines);
     };
     // (a request that runs along while you help others, def.side, waits behind the new one: park)
@@ -483,7 +483,7 @@ export class Quests {
     };
     // timed quests finish where you are (the giver isn't there); the others are told face to face
     if (onSpot) { reward(); const L = typeof q.done === 'function' ? q.done(a.st) : q.done, t = typeof L[0] === 'string' ? L[0] : L[0].text; setTimeout(() => this.g.hud.toast(n.name, stripTags(t), 6000), 1800); }
-    else fun.dlg.open(sp, typeof q.done === 'function' ? q.done(a.st) : q.done, reward, { shot: q.shot });
+    else fun.dlg.open(sp, typeof q.done === 'function' ? q.done(a.st) : q.done, reward);
   }
   fail(msg) {
     const fun = this.fun, a = this.active; if (!a) return;

@@ -289,7 +289,7 @@ export class Dialogue {
       const C = g.camera, hf = Math.atan(Math.tan(C.fov * Math.PI / 360) * C.aspect), D = Math.max(3.1, (l / 2 + 1.1) / Math.tan(hf * 0.92));
       if (!this.shot || this.shot.n !== n) this.from = cam.clone();
       const up = (n.up || 0) + (n.obj ? n.obj.position.y : 0), alone = l > 5 || opts.alone, fy = n.yaw || 0, D1 = Math.max(2.5, 0.95 / Math.tan(hf));
-      const set = opts.shot && opts.shot();   // a scene of its own: [camera x, y, z, looking at x, y, z]
+      const set = n.shot && n.shot(D1);   // a scene of their own: [camera x, y, z, looking at x, y, z]
       if (set) this.shot = { n, k: this.shot && this.shot.n === n ? this.shot.k : 0, to: new cam.constructor(set[0], set[1], set[2]), look: new cam.constructor(set[3], set[4], set[5]) };
       else if (alone) this.shot = { n, k: this.shot && this.shot.n === n ? this.shot.k : 0, to: new cam.constructor(n.x + Math.sin(fy + 0.35) * D1, up + 1.6, n.z + Math.cos(fy + 0.35) * D1), look: new cam.constructor(n.x, up + 1.3, n.z) };
       else this.shot = { n, k: this.shot && this.shot.n === n ? this.shot.k : 0, to: new cam.constructor(mx - uz * side * D - ux * 1.1, 1.65 + up * 0.55 + D * 0.06, mz + ux * side * D - uz * 1.1), look: new cam.constructor(mx + ux * 0.4, 1.32 + up * 0.55 - (D - 3.1) * 0.04, mz + uz * 0.4) };

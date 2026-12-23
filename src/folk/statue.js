@@ -7,9 +7,9 @@ import { NPC, look } from '../fun/npc.js';
 import { reach } from '../player.js';
 import { say as K } from '../input.js';
 import { bus } from '../bus.js';
-import { U, fogify } from '../env.js';
+import { U } from '../env.js';
 import { pigeon, birdMaterial } from '../block-clutter.js';
-import { G, whole, mat, picture, sheet, repaint, footlight, clamp, ease, wrap } from './craft.js';
+import { G, whole, mat, picture, sheet, repaint, footlight, lantern, clamp, ease, wrap } from './craft.js';
 import { HOLD, Tickle, fright } from './rules.js';
 
 const UP = 0.86, BRONZE = '#a8743c', DARK = '#5c3a1c', N = 12;
@@ -67,6 +67,8 @@ function coo(fun) { fun.sfx.tone(420, 0, 0.16, 'sine', 0.03, 0.03, undefined, 52
 
 // ---------------------------------------------------------------- the man
 class Statue extends NPC {
+  // (talking: from in front and a little below, plinth, pointing arm and all)
+  shot() { const y = this.obj.position.y, a = AT.yaw + 0.42, wide = innerWidth > innerHeight, D = wide ? 3.1 : 4.6; return [AT.x + Math.sin(a) * D, y + UP + 1.35, AT.z + Math.cos(a) * D, AT.x, y + UP + (wide ? 1.35 : 1.1), AT.z]; }
   build() { this.stand(); super.build(); this.birds = new Birds(this); this.perch = this.perch || []; }
   dress(ch) {
     // everything he has on is paint: bronze where the light catches it, nearly black in the folds, a little green in between
@@ -90,8 +92,7 @@ class Statue extends NPC {
     const cap = [[G.lathe([[0.001, 0.01], [0.105, 0.01], [0.12, 0.1], [0.128, 0.104], [0.19, 0.098], [0.19, 0.106], [0.125, 0.114], [0.112, 0.1], [0.098, 0.022], [0.001, 0.02]]), '#3a3128'], [G.lathe([[0.122, 0.07], [0.1255, 0.072], [0.129, 0.1], [0.126, 0.1]]), '#8a2f22']];
     for (let i = 0; i < 9; i++) cap.push([G.cyl(0.017, 0.017, 0.004, 10).rotateX(Math.sin(i * 7) * 0.5).translate(Math.cos(i * 2.4) * 0.06, 0.028 + (i % 3) * 0.006, Math.sin(i * 2.4) * 0.06), i % 3 ? '#d9a441' : '#c9ccd2']);
     // two little lanterns for the evening show
-    const lan = [], glow = []; for (const x of [-0.36, 0.42]) { lan.push([G.cyl(0.05, 0.062, 0.03, 12).translate(x, 0.015, 0.74), DARK], [G.cone(0.062, 0.05, 12).translate(x, 0.155, 0.74), DARK], [G.ring(0.028, 0.005, 14, 6).translate(x, 0.2, 0.74), DARK]); for (let i = 0; i < 4; i++) lan.push([G.cyl(0.004, 0.004, 0.11, 6).translate(x + Math.cos(i * 1.571 + 0.8) * 0.045, 0.08, 0.74 + Math.sin(i * 1.571 + 0.8) * 0.045), DARK]); glow.push([G.cyl(0.032, 0.036, 0.1, 12).translate(x, 0.08, 0.74), '#ffe2b0']); }
-    this.obj.add(whole(lan, mat('metal'), 'npc-lantern')); const gl = this.glow = whole(glow, fogify(new THREE.MeshStandardMaterial({ vertexColors: true, emissive: '#ffb45e', emissiveIntensity: 0, roughness: 0.5 })), 'npc-lantern-glass'); gl.castShadow = false; this.obj.add(gl);
+    this.obj.add(lantern(-0.38, 0.74), lantern(0.44, 0.74));
     const cp = whole(cap, mat('gloss'), 'npc-coins'); cp.position.set(0.02, 0.02, 1.0); this.obj.add(cp); footlight(this.obj, this.yaw0, 0.8);
   }
   // the pose: one hand on his lapel, the other pointing out the future, chin up. Struck once; after that nothing moves
@@ -110,7 +111,6 @@ class Statue extends NPC {
   animate(dt, d, P, doneHere) {
     const ch = this.char, g = this.fun.g, S = g.surface; this.yaw = this.yaw0; this.obj.rotation.y = this.yaw0; this.waveT = 0;   // (he does not wave. He has thought about it)
     if (S) this.obj.position.y = S.height(this.x, this.z) || 0; ch.root.position.y = UP;
-    this.glow.material.emissiveIntensity = U.uNight.value * 2.2;
     if (!ch.isAvatar) ch.pose(0, 0, 0); else if (!this.posed) this.strike();
     const Q = this.fun.quests, a = Q.active, on = a && a.def.giver === this.id && !a.st.have, dark = U.uNight.value > 0.6 || U.uSnow.value > 0.3 || U.uWet.value > 0.6;
     if (this.posed) this.act(dt);
@@ -157,6 +157,7 @@ export default {
         'You are wondering how I talk without moving my lips. So am I. It is not going to last.',
         `The record is mine in <em>40 seconds</em>. But the pigeons think I am furniture, and my nose is ticklish. Run at them. Jump at them. ${K('A stomp', 'A <em>Stomp</em>')} clears the whole lawn.`],
       accept: `Here they come. ${K('Jump, then <kbd>C</kbd> without steering, is a stomp.', 'Tap Jump, let go of the stick, tap Stomp.')} Be terrible to them.`,
+      later: 'Fine. I am not going anywhere. Obviously.',
       remind: ['Why are you talking to a statue? PIGEONS.'],
       done: (st) => [
         { text: `Forty seconds! A world record! ${st.scared || 'No'} pigeons, and I felt nothing. I am marble. I am...`, on: () => { me().birds.allOff(); me().hush = 20; me().dropFeather(); } },
@@ -165,7 +166,6 @@ export default {
         { text: 'You saw nothing. Nobody saw anything. Day one starts now. Here, take the coins.' }],
       after: ['Still not moving. Ask me how I feel. Bronze.', 'Do the pigeons ask about me?', { when: 'rain', t: 'If it rains much longer I am going to be a man in a wet suit.' }, { when: 'night', t: 'Nobody has come by for six hours and I have still not moved. That is called art.' }, { when: 'hat', t: 'A pigeon would love that hat. Speaking from experience.' }],
       fail: 'He twitched. Everybody saw. Talk to him to go again.',
-      shot: () => { const y = me().obj.position.y, a = AT.yaw + 0.42; const wide = innerWidth > innerHeight; const D = wide ? 3.1 : 4.6; return [AT.x + Math.sin(a) * D, y + UP + 1.35, AT.z + Math.cos(a) * D, AT.x, y + UP + (wide ? 1.35 : 1.1), AT.z]; },
       begin(st) {
         st.t = HOLD; st.tk = new Tickle(); st.want = 0; st.scared = 0; const B = me().birds; if (B) { B.allOff(); B.onScare = () => { st.scared++; }; B.onSit = (s) => { fun.ui.callout(['On his hat!', 'On his arm!', 'On his hand!', 'On his arm!', 'On his shoulder!'][me().perch.indexOf(s)] || 'On him!', '#ff9a7a'); }; }
         st.off = bus.on('move', (e) => { if (e.planet || g.indoors) return; const B = me().birds; if (!B) return; if (e.k === 'stompland') { B.boom = { x: e.x, z: e.z, r: 7 }; } else if (e.k === 'land' && e.hard > 6) B.boom = { x: e.x, z: e.z, r: 3.4 }; });
