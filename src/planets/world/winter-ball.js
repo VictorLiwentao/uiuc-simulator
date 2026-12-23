@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { V, noise, TALL } from './land.js';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), YUP = V(0, 1, 0);
-export const SMALL = 0.5, BIG = 1.7, GROW = 0.034, MELT = 0.03, POOL = 14;
+export const SMALL = 0.5, BIG = 1.7, GROW = 0.034, MELT = 0.022, POOL = 14;
 
 export class Balls {
   constructor(w) { this.w = w; w.balls = this; this.presses = []; this.hot = []; this.t1 = V(); this.t2 = V(); this.t3 = V(); this.t4 = V(); this.q = new THREE.Quaternion(); this.list = Array.from({ length: POOL }, (_, i) => ({ i, on: false, held: false, r: SMALL, p: V(0, 1, 0), h: 0, v: V(), vy: 0, air: false, wet: false, up: V(0, 1, 0), q: new THREE.Quaternion(), from: null, idle: 0, show: 0, run: 0, last: V(), mark: 0 })); w.thing(this); }
@@ -30,7 +30,7 @@ export class Balls {
       else { b.h = f; b.vy = 0; }
       const kind = b.kind = b.air ? '' : b.wet ? 'water' : on ? on.surf || 'stone' : L.kind(b.p), speed = b.v.length();
       if (!b.air && !b.wet) { if (!on) L.slope(b.p, g); else if (on.k === 'ramp') g.copy(on.e2).multiplyScalar((on.h0 - on.h1) / (2 * on.l)); else g.set(0, 0, 0); const k = g.length(); if (k > 0.12 || (speed > 0.8 && k > 0.03)) b.v.addScaledVector(g, 9.5 * s / Math.sqrt(1 + k * k)); if (on && on.belt) b.v.addScaledVector(on.e2, on.belt * 2.5 * s); }
-      if (!b.air && !b.rider) { const drag = b.wet ? 1.1 : kind === 'ice' ? 0.12 : 0.5; b.v.multiplyScalar(Math.exp(-drag * s)); const q = b.v.length(), stop = (kind === 'ice' ? 0.2 : 0.7) * s; if (q > 0 && b.pushT !== this.w.t) b.v.multiplyScalar(Math.max(0, 1 - stop / q)); }
+      if (!b.air && !b.rider) { const steep = !on && kind !== 'ice' ? g.length() : 1, drag = b.wet ? 1.1 : kind === 'ice' ? 0.12 : steep < 0.1 ? 1.5 : 0.45; b.v.multiplyScalar(Math.exp(-drag * s)); const q = b.v.length(), stop = (kind === 'ice' ? 0.2 : steep < 0.1 ? 1.6 : 0.5) * s; if (q > 0 && b.pushT !== this.w.t) b.v.multiplyScalar(Math.max(0, 1 - stop / q)); }
       b.v.clampLength(0, 17); const go = b.v.length() * s;
       if (go > 1e-6) {
         own.copy(b.p); b.p.addScaledVector(b.v, s).setLength(L.R + b.h); const gr = L.ground(b.p.x, b.p.y, b.p.z);
@@ -51,7 +51,7 @@ export class Balls {
     for (const d of this.presses) { const far = d.p.distanceTo(at) > 70, b = d.ball; if (far) continue; const away = !b || !b.on || b.held || b.from !== d || b.p.distanceTo(d.p) > 6; if (away) { if (b && b.on && b.from === d) b.from = null; d.ball = null; if ((d.wait += dt) > 0.9 && !this.list.some(q => q.on && !q.held && q.p.distanceTo(d.p) < 1.6) && at.distanceTo(d.p) > 1.4) { d.wait = 0; this.spawn(d); w.emit('press', d); } } else d.wait = 0; }
     for (const b of this.list) {
       if (!b.on) continue; b.show = Math.min(1, b.show + dt * 3.2); if (b.held) continue; if (b.done === w.t) { b.done = -1; continue; } b.rider = false; if (b.p.distanceTo(at) > 60) { if (!b.from) this.kill(b, true); continue; } const pushed = this.meet(b, dt, w);
-      if (b.v.lengthSq() > 1e-5 || b.air || b.wet || pushed) { if (!this.roll(b, dt)) continue; if (!b.from || b.run > 0.4) this.lastMoved = b; } else { b.h = Math.max(b.h, 0) === b.h ? b.h : b.h; for (const q of this.hot) if (q.p.distanceToSquared(b.p) < q.r * q.r) b.r -= q.k * dt; const f = w.land.floor(b.p, b.h, 0.3); if (b.h > f + 0.1) b.air = true; else if (w.land.slope(b.p, this.t2).length() > 0.12 && !w.land.on) b.v.addScaledVector(this.t2, dt); if (b.r < 0.3) { this.kill(b); continue; } }
+      if (b.v.lengthSq() > 1e-5 || b.air || b.wet || pushed) { if (!this.roll(b, dt)) continue; if (!b.from || b.run > 0.4) this.lastMoved = b; } else { for (const q of this.hot) if (q.p.distanceToSquared(b.p) < q.r * q.r) b.r -= q.k * dt; const f = w.land.floor(b.p, b.h, 0.3); if (b.h > f + 0.1) b.air = true; else if (!b.from && w.land.slope(b.p, this.t2).length() > 0.2 && !w.land.on) b.v.addScaledVector(this.t2, dt); if (b.r < 0.3) { this.kill(b); continue; } }
       if (pushed) this.back(b, w);
       const sp = b.v.length(); if (sp > 2.5) for (const g of w.geese) if (!g.out && g.w.pos.distanceToSquared(b.p) < (b.r + 0.6) ** 2) w.gooseOut(g);
       if (sp > 0.8 && b.p.distanceTo(at) < 26) w.sfx('snowRoll', b.r / BIG, sp);
@@ -60,11 +60,11 @@ export class Balls {
   }
   // you and a ball: push, kick, mount
   meet(b, dt, w) {
-    const me = w.body, m = me.m; if (me.ride) return false; const d = this.t1.subVectors(me.pos, b.p), hh = d.dot(b.up), lat = d.addScaledVector(b.up, -hh), l = lat.length() || 1e-4; if (l > b.r + 0.9 || hh > b.r * 2 + 0.5 || hh < -1.7) return false; const rc = hh > b.r ? Math.sqrt(Math.max(0, b.r * b.r - (hh - b.r) ** 2)) : hh < 0 && hh > -TALL ? b.r * 0.9 : b.r; if (hh < 0 && !m.airborne) return this.shove(b, me, lat, l, dt);
+    const me = w.body, m = me.m; if (me.ride) return false; const d = this.t1.subVectors(me.pos, b.p), hh = d.dot(b.up), lat = d.addScaledVector(b.up, -hh), l = lat.length() || 1e-4; if (l > b.r + 0.9 || hh > b.r * 2 + 0.5 || hh < -1.7) return false; const rc = hh > b.r ? Math.sqrt(Math.max(0, b.r * b.r - (hh - b.r) ** 2)) : hh < 0 && hh > -TALL ? b.r * 0.9 : b.r; if (hh < -0.5 && !m.airborne) return this.shove(b, me, lat, l, dt);
     if (m.airborne || hh > b.r * 2 - 0.35) {
       if (m.mode === 'stomp') { if (l < b.r * 0.95 + 0.2 && hh > b.r * 1.3) { b.r = Math.max(0.42, b.r * 0.86); me.throwUp(12.4, 1); w.emit('bounce', b, true); w.fx('puff', b.p, { n: 14, k: 1 + b.r, c: '#f4faff' }); } return false; }
       if ((m.mode === 'dive' || m.mode === 'leap') && l < rc + 0.6 && hh < b.r * 1.5) return this.kick(b, me, w);
-      if (l < rc + 0.45 && m.vy < 4.2 && b.r * 2 - hh < 2.05 && me.can(b) && m.mode !== 'ledge') { this.mount(b, me, w); return false; }
+      if (l < rc + 0.45 && m.vy < 4.2 && (m.mode !== 'fall' || hh > b.r * 1.6 || (hh > b.r && me.airT > 0.14)) && b.r * 2 - hh < 2.05 && me.can(b) && m.mode !== 'ledge') { this.mount(b, me, w); return false; }
       if (l < rc + 0.3 && hh < b.r * 1.9) return this.shove(b, me, lat, l, dt, 0.5); return false;
     }
     if (m.mode === 'slide' && l < rc + 0.6) return this.kick(b, me, w);
@@ -99,7 +99,7 @@ function rideBall(me, dt, inp) {
 
 // ---------------------------------------------------------------- the picture
 export function ballGeo(detail = 7) {
-  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, n = p.count, v = V(), col = new Float32Array(n * 3), a = new THREE.Color('#ffffff'), b = new THREE.Color('#a9c4ea'), c = new THREE.Color();
+  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, n = p.count, v = V(), col = new Float32Array(n * 3), a = new THREE.Color('#ffffff'), b = new THREE.Color('#c0d3f0'), c = new THREE.Color();
   for (let i = 0; i < n; i++) { v.fromBufferAttribute(p, i).normalize(); const k = noise(v.x * 2.2 + 9, v.y * 2.2, v.z * 2.2), q = noise(v.x * 6 + 3, v.y * 6, v.z * 6); c.copy(a).lerp(b, Math.max(0, Math.min(1, (0.62 - k) * 2.6 + (0.5 - q) * 0.9))); col.set([c.r, c.g, c.b], i * 3); const r = 0.945 + 0.07 * k + 0.05 * q; p.setXYZ(i, v.x * r, v.y * r, v.z * r); }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals(); const N = g.attributes.normal; for (let i = 0; i < n; i++) { v.fromBufferAttribute(p, i).normalize(); const w = V().fromBufferAttribute(N, i).lerp(v, 0.7).normalize(); N.setXYZ(i, w.x, w.y, w.z); } return g;
 }
@@ -109,7 +109,7 @@ Balls.prototype.build = function (view, w) {
   // tracks and footprints: one ring of patches on the ground, drawn as shade
   const g = this.trG = new THREE.BufferGeometry(), P = this.trP = new Float32Array(SEG * 12), A = this.trA = new Float32Array(SEG * 16).fill(-999), ix = new Uint16Array(SEG * 6); for (let i = 0; i < SEG; i++) ix.set([0, 1, 2, 1, 3, 2].map(k => k + i * 4), i * 6);
   g.setAttribute('position', new THREE.BufferAttribute(P, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('aA', new THREE.BufferAttribute(A, 4).setUsage(THREE.DynamicDrawUsage)); g.setIndex(new THREE.BufferAttribute(ix, 1)); this.trU = { t: { value: 0 } };
-  const m = new THREE.ShaderMaterial({ uniforms: this.trU, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.MultiplyBlending, premultipliedAlpha: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, vertexShader: 'attribute vec4 aA; varying vec4 q; void main() { q = aA; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: `varying vec4 q; uniform float t; void main() { float age = t - q.z, k = 0.0; if (q.w < 0.5) { float v = abs(q.x); k = (1.0 - smoothstep(0.5, 0.98, v)) * (0.8 + 0.2 * sin(q.y * 9.0)) * (1.0 - smoothstep(${(KEEP * 0.5).toFixed(1)}, ${KEEP.toFixed(1)}, age)); } else { float d = length(vec2(q.x, q.y)); k = (1.0 - smoothstep(0.55, 1.0, d)) * 1.15 * (1.0 - smoothstep(6.0, 14.0, age)); } if (k < 0.01) discard; gl_FragColor = vec4(mix(vec3(1.0), vec3(0.58, 0.71, 0.90), min(1.0, k)), 1.0); }` });
+  const m = new THREE.ShaderMaterial({ uniforms: this.trU, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.MultiplyBlending, premultipliedAlpha: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, vertexShader: 'attribute vec4 aA; varying vec4 q; void main() { q = aA; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: `varying vec4 q; uniform float t; void main() { float age = t - q.z, k = 0.0; if (q.w < 0.5) { float v = abs(q.x); k = (1.0 - smoothstep(0.5, 0.98, v)) * (0.8 + 0.2 * sin(q.y * 9.0)) * (1.0 - smoothstep(${(KEEP * 0.5).toFixed(1)}, ${KEEP.toFixed(1)}, age)); } else { float d = length(vec2(q.x, q.y)); k = (1.0 - smoothstep(0.55, 1.0, d)) * 1.15 * (1.0 - smoothstep(6.0, 14.0, age)); } if (k < 0.01) discard; gl_FragColor = vec4(mix(vec3(1.0), vec3(0.71, 0.81, 0.945), min(1.0, k)), 1.0); }` });
   const T = this.trM = new THREE.Mesh(g, m); T.frustumCulled = false; T.renderOrder = 1; T.name = 'winter-tracks'; view.add(T); this.trI = 0; this.foot = { last: V(), side: 1 }; void w;
 };
 const cv = [V(), V(), V(), V()], ta = V(), tb = V(), tc = V();
