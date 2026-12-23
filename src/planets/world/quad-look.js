@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { rules, height, water, AT, canyon, creek } from './quad.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { dir, V, noise, smooth } from './land.js';
+import { townLooks, FIELDS, gap, tint, townScenery, townLife } from './quad-dress.js';
 import { chamfer, piece, COLORS as K, L, LOOKS, rng } from './draw.js';
 const D = Math.PI / 180, R = rules.R, T = Math.PI * 2, cyl = (a, b, h, n = 24, open = false) => new THREE.CylinderGeometry(a, b, h, n, 1, open), box = (w, h, l) => new THREE.BoxGeometry(w, h, l), at = (s) => [s.h - s.y0, s.lo - s.y0];
 const LEAFY = ['#c8621b', '#d98a1f', '#a83f16', '#e0a62a'], BOOKS = ['#8e2f22', '#23406e', '#2f6148', '#b77a22', '#5c3566', '#a4552a', '#3a6b7d'];
@@ -14,7 +15,7 @@ const beam = (a, b, r0, r1, n = 8) => { const d = b.clone().sub(a), l = d.length
 const arch = (w, h, d) => { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h - w / 2); s.absarc(0, h - w / 2, w / 2, 0, Math.PI); s.lineTo(-w / 2, 0); return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 10 }); };
 
 export const looks = {
-  ...LOOKS,
+  ...LOOKS, ...townLooks,
   rose(s, add) { const [h, lo] = at(s); add(cyl(s.r, s.r + 0.05, h - lo - 0.22, 64), '#cbbfa8', L.ashlar, 0, (h + lo - 0.22) / 2, 0); add(cyl(s.r + 0.1, s.r + 0.1, 0.22, 64), K.cream, L.concrete, 0, h - 0.11, 0); for (let i = 0; i < 12 + s.step * -3; i++) { const a = i / (12 - s.step * 3) * T; add(box(0.5, 0.05, 0.06), K.orange, -1, Math.sin(a) * (s.r - 0.5), h + 0.012, Math.cos(a) * (s.r - 0.5)); } },
   hedge(s, add) { const w = s.w * 2, l = s.l * 2, [h] = at(s); add(box(w - 0.12, h - 0.05, l - 0.12), '#46581f', L.grass, 0, (h - 0.05) / 2, 0); const n = Math.round(w * 4); for (let i = 0; i < n; i++) for (const z of [-1, 1]) add(lump(0.3, i * 3 + z, 0.5), i % 3 ? '#56692a' : '#6d7a2e', L.grass, -w / 2 + (i + 0.5) * w / n, h - 0.24, z * (l / 2 - 0.26)); },
   bench(s, add) { const w = 1.9; for (let i = 0; i < 4; i++) add(chamfer(0.13, 0.05, w, 0.015), K.wood, L.bark, -0.24 + i * 0.16, 0.42, 0); for (const z of [-0.75, 0.75]) add(box(0.56, 0.42, 0.06), K.iron, -1, 0, 0.21, z); for (let i = 0; i < 3; i++) add(chamfer(0.05, 0.11, w, 0.015), K.wood, L.bark, -0.34 - i * 0.03, 0.55 + i * 0.16, 0); },
@@ -61,7 +62,7 @@ export default {
   sky: { top: '#1b559c', mid: '#8fbfe2', low: '#ffd9a8', sun: '#ffe2b0', stars: 0.12, clouds: 0.95, glow: 1, cloud: '#fff0dc', haze: '#efc9a6' }, haze: 0.0042,
   light: { sun: '#ffdca8', power: 3.5, above: '#bcd4f2', below: '#6a5a34', fill: 0.85, env: 0.55 },
   waterLook: { color: '#2f7d8c' }, exposure: 1.02,
-  ground: { base: { kind: 'grass', a: '#6f8a34', b: '#a59a3c', layer: L.grass, rough: 0.95, detail: 0.7 }, path: { kind: 'brick', a: '#a4553a', b: '#b8674a', layer: L.brick, rim: '#d9d0bd' }, second: { kind: 'dirt', a: '#a88a5c', b: '#c2a06a', layer: L.ground, soft: 0.5 }, cliff: { kind: 'brick', a: '#9c452c', b: '#cf8352', c: '#f0d3a6', layer: L.concrete, line: true }, grass: { a: '#5f7a2c', b: '#c0a848', h: 0.2, n: 9 } },
+  ground: { glsl: FIELDS, base: { kind: 'grass', a: '#6f8a34', b: '#a59a3c', layer: L.grass, rough: 0.95, detail: 0.7 }, path: { kind: 'brick', a: '#a4553a', b: '#b8674a', layer: L.brick, rim: '#d9d0bd' }, second: { kind: 'dirt', a: '#a88a5c', b: '#c2a06a', layer: L.ground, soft: 0.5 }, cliff: { kind: 'brick', a: '#9c452c', b: '#cf8352', c: '#f0d3a6', layer: L.concrete, line: true }, grass: { a: '#5f7a2c', b: '#c0a848', h: 0.2, n: 9, gap } },
   trees(w) {
     const l = [], r = rng(4711), up = V(), tints = [[6.6, 3.4, 0.35, 0.75], [4.6, 3.6, 0.6, 0.45], [7.5, 2.2, 0.3, 0.8], [1.6, 1.4, 0.7, 0.2]], put = (d, s, h = 0, lean = null, big = false) => { up.copy(lean || d).normalize(); l.push({ p: d.clone().multiplyScalar(h || R + w.land.gd(d) - 0.12), up: up.clone(), s, turn: r() * 6, tint: tints[big ? r() * 3 | 0 : r() * 4 | 0], kind: r() * 4 | 0 }); };
     // the crowns of the giants: whole trees up there, leaning out
@@ -72,6 +73,7 @@ export default {
   },
   dress(view, w) {
     const J = (l) => mergeGeometries(l), m = new THREE.Matrix4(), t = (x, y, z) => m.makeTranslation(x, y, z).clone(), far = (d, c) => Math.acos(Math.min(1, d.dot(c))) * R;
+    tint(view); townLife(view, w);
     // fallen leaves: thick under the trees, a few everywhere
     const leaf = (c, x, z, a) => piece(maple().rotateX(-1.45).rotateY(a), c, -1, t(x, 0.03, z)), near = (d) => { const e = far(d, AT.elms); return e < 24 ? 0.9 : 0.3; };
     view.scatter({ geo: J([leaf('#d9691c', 0, 0, 0), leaf('#e8a02a', 0.34, 0.12, 2), leaf('#b8421a', -0.2, 0.31, 4), leaf('#e0b43a', 0.08, -0.36, 1)]), n: 0.55, s: [0.8, 1.5], up: 0.03, far: 26, where: (d, p) => (p[1] < 0 || p[2] < 0.3 ? 0 : near(d)) });
@@ -83,6 +85,7 @@ export default {
     view.scatter({ geo: J([piece(lump(0.22, 2, 0.5, 0.7), '#b8765a', L.concrete, t(0, 0.06, 0)), piece(lump(0.13, 5, 0.5, 0.7), '#a4614a', L.concrete, t(0.33, 0.03, 0.1))]), n: 0.5, s: [0.6, 1.7], far: 40, shadow: true, where: (d, p) => (p[1] < 0.1 && p[1] > -9 ? 0.5 : 0) });
   },
   scenery(view, w) {
+    townScenery(view, w);
     const E = w.S.elms, r = rng(99); // the tallest elm goes on above its nest
     view.put(E, (add) => { add(cyl(1.0, 1.5, 7, 16), '#7a6654', L.bark, 0, 31, 0); for (let i = 0; i < 5; i++) { const a = i / 5 * T; add(beam(V(0, 30, 0), V(Math.sin(a) * 6, 34 + i % 2, Math.cos(a) * 6), 0.5, 0.2), '#7a6654', L.bark); } });
     // mushrooms and roots under the elms

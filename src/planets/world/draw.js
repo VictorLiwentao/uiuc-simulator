@@ -80,6 +80,11 @@ function groundMaterial(G) {
   };
   m.customProgramCacheKey = () => 'world-ground-' + JSON.stringify(G); return hazy(m);
 }
+// the grass takes a colour of its own from place to place. at(d, out: a Vector4 to fill: r, g, b, and how much of it 0..1)
+export function paintGrass(view, at) {
+  let mat = null; const d = V(), o = new THREE.Vector4(); for (const q of view.patches) if (q.grass) { const g = q.grass.geometry, T = g.attributes.aT, n = T.count, A = new Uint8Array(n * 4); mat = q.grass.material; for (let i = 0; i < n; i++) { d.set(T.getX(i), T.getY(i), T.getZ(i)).normalize(); at(d, o); A.set([o.x * 255, o.y * 255, o.z * 255, o.w * 255], i * 4); } g.setAttribute('aF', new THREE.InstancedBufferAttribute(A, 4, true)); }
+  if (!mat) return; const f = mat.onBeforeCompile; mat.onBeforeCompile = (s, r) => { f.call(mat, s, r); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aF; varying vec4 vF;').replace('gUp = normalize(aT.xyz);', 'gUp = normalize(aT.xyz); vF = vec4(aF.rgb * (0.55 + 0.75 * clamp(position.y * 3.0, 0.0, 1.0)), aF.a);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vF;').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vF.rgb, vF.a);'); }; const k = mat.customProgramCacheKey(); mat.customProgramCacheKey = () => k + '-painted';
+}
 function waterMaterial(o) {
   const m = new THREE.MeshStandardMaterial({ color: o.color || '#2b6f86', roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.86 }), t = m.t = { value: 0 }; m.onBeforeCompile = (s) => {
     s.uniforms.t = t; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aD; varying float vD; varying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vD = aD; vO = position;');

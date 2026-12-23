@@ -2,7 +2,7 @@
 // place looks different from the next, also from far away. The same rule colours the ground (a shader) and its grass (here).
 import * as THREE from 'three';
 import { V, dir } from './land.js';
-import { L as TL } from './draw.js';
+import { L as TL, paintGrass } from './draw.js';
 const R = 60, GOLD = 0, GREEN = 1, SOIL = 2, HAY = 3, TULIP = 4, CABBAGE = 5;
 // [lat, lon, crop, which way its rows run (degrees)]
 const FIELDS = [[90, 0, GOLD, 0], [30, 60, GOLD, 0], [35, 262, GOLD, 0], [66, 152, GREEN, 20], [60, 214, HAY, 70], [62, 306, SOIL, 35], [30, 16, HAY, 100], [30, 300, GREEN, 60], [14, 272, TULIP, 15], [-6, 326, GOLD, 0], [2, 6, GREEN, 130], [-4, 56, SOIL, 80], [14, 88, HAY, 40], [-14, 100, TULIP, 110], [18, 130, GREEN, 10], [10, 188, CABBAGE, 50], [34, 220, SOIL, 120], [-14, 226, HAY, 20], [-24, 140, GREEN, 75], [-30, 200, CABBAGE, 140], [-48, 62, HAY, 60], [-52, 16, GREEN, 0], [-32, 318, TULIP, 90], [-30, 268, SOIL, 45], [-58, 200, HAY, 100], [-80, 60, GOLD, 0]];
@@ -17,10 +17,7 @@ export const bare = (d, h) => { const f = fieldAt(d, h); if (f.e < EDGE || f.k =
 // wild flowers: along the hedges and in the fields without a crop
 export const wild = (d) => { const f = fieldAt(d); return f.k === GOLD || (f.e < EDGE + 0.15 && f.e > 0.1); };
 // the grass takes the colour of its field
-export function tintGrass(view, height) {
-  let mat = null; const c = new THREE.Color(), d = V(); for (const q of view.patches) if (q.grass) { const g = q.grass.geometry, T = g.attributes.aT, n = T.count, A = new Uint8Array(n * 4); mat = q.grass.material; for (let i = 0; i < n; i++) { d.set(T.getX(i), T.getY(i), T.getZ(i)).normalize(); const f = fieldAt(d, height(d)), t = f.e < EDGE ? TINT[GREEN] : TINT[f.k]; c.set('#ffffff'); if (t) c.copy(t); A.set([c.r * 255, c.g * 255, c.b * 255, t ? (f.e < EDGE ? 110 : 255) : 0], i * 4); } g.setAttribute('aF', new THREE.InstancedBufferAttribute(A, 4, true)); }
-  if (!mat) return; const f = mat.onBeforeCompile; mat.onBeforeCompile = (s, r) => { f.call(mat, s, r); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aF; varying vec4 vF;').replace('gUp = normalize(aT.xyz);', 'gUp = normalize(aT.xyz); vF = vec4(aF.rgb * (0.55 + 0.75 * clamp(position.y * 3.0, 0.0, 1.0)), aF.a);'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vF;').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, vF.rgb, vF.a);'); }; const k = mat.customProgramCacheKey(); mat.customProgramCacheKey = () => k + '-quilt';
-}
+export const tintGrass = (view, height) => paintGrass(view, (d, out) => { const f = fieldAt(d, height(d)), t = f.e < EDGE ? TINT[GREEN] : TINT[f.k]; if (t) out.set(t.r, t.g, t.b, f.e < EDGE ? 110 / 255 : 1); else out.set(1, 1, 1, 0); });
 // the same on the ground (runs last there: c is its colour so far, vP.x and vP.y the metres to a path and to bare earth)
 const N = L.length;
 export const QUILT = `{

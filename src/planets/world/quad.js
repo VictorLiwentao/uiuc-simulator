@@ -7,17 +7,19 @@
 import * as THREE from 'three';
 import { dir, V, smooth, noise, Line } from './land.js';
 import { King } from './king.js';
+import { town, HALLS } from './quad-town.js';
 const R = 64, D = Math.PI / 180, cl = (v, a, b) => (v < a ? a : v > b ? b : v);
 const away = (d, c) => Math.acos(cl(d.dot(c), -1, 1)) * R;
 
 // ---- the lie of the land
 export const AT = { lawn: dir(90, 0), elms: dir(20, 0), dome: dir(12, 185), pond: dir(0, 290), books: dir(-50, 240), tower: dir(-84, 20), shop: dir(66, 250), mast: dir(47, 247) };
 export const canyon = new Line([dir(47, 80), dir(36, 88), dir(24, 80), dir(10, 90), dir(-3, 84), dir(-13, 92)], R), creek = new Line([[-24, 0], [-31, 35], [-25, 75], [-33, 110], [-24, 150], [-30, 190], [-22, 225], [-27, 262], [-20, 295], [-29, 330]].map(a => dir(...a)), R, true);
-const walks = [new Line([dir(70, 0), dir(48, 4), dir(34, 0)], R), new Line([dir(70, 90), dir(57, 84), dir(49, 80)], R), new Line([dir(70, 185), dir(48, 182), dir(30, 185)], R), new Line([dir(70, 285), dir(45, 280), dir(20, 290)], R), new Line([dir(-7, 185), dir(-24, 178), dir(-45, 200), dir(-50, 224)], R), new Line([dir(0, 14), dir(-20, 30), dir(-45, 40), dir(-68, 30)], R), new Line([dir(-60, 262), dir(-70, 300), dir(-74, 350)], R)];
+const walks = [new Line([dir(70, 0), dir(48, 4), dir(34, 0)], R), new Line([dir(70, 90), dir(57, 84), dir(49, 80)], R), new Line([dir(70, 185), dir(48, 182), dir(30, 185)], R), new Line([dir(70, 285), dir(45, 280), dir(20, 290)], R), new Line([dir(-7, 185), dir(-24, 178), dir(-45, 200), dir(-50, 224)], R), new Line([dir(0, 14), dir(-20, 30), dir(-45, 40), dir(-68, 30)], R), new Line([dir(-60, 262), dir(-70, 300), dir(-74, 350)], R),
+  new Line([dir(21, 15), dir(14, 34), dir(17, 54), dir(20, 66)], R), new Line([dir(14, 163), dir(4, 142), dir(2, 120), dir(-6, 104)], R), new Line([dir(20, -16), dir(13, -36), dir(5, -58)], R), new Line([dir(17, 205), dir(22, 226), dir(36, 240)], R)];
 const plaza = [[AT.lawn, 5.4], [AT.dome, 19], [AT.shop, 3.4], [AT.tower, 12]];
 export function height(d) {
   let h = (noise(d.x * 3.1 + 5, d.y * 3.1, d.z * 3.1) - 0.5) * 5 + (noise(d.x * 7 + 1, d.y * 7 + 9, d.z * 7) - 0.5) * 1.8; const calm = (c, r, e, y = 0) => { const a = away(d, c); if (a < r + e) h = y + (h - y) * smooth(r, r + e, a); };
-  calm(AT.lawn, 24, 12); calm(AT.elms, 23, 9); calm(AT.books, 15, 8, 0.5); calm(AT.shop, 4, 5); calm(AT.mast, 5, 6, 1); calm(AT.pond, 13, 8, 0.4);
+  calm(AT.lawn, 24, 12); calm(AT.elms, 23, 9); calm(AT.books, 15, 8, 0.5); calm(AT.shop, 4, 5); calm(AT.mast, 5, 6, 1); for (const q of HALLS) calm(q.n, 9, 6, 0.6); calm(AT.pond, 13, 8, 0.4);
   { const a = away(d, AT.pond); h -= 2.6 * smooth(8.5, 5, a); }
   { const a = away(d, AT.dome); if (a < 30) h = 4 + (h - 4) * smooth(19.5, 25.5, a); }
   { const [a] = creek.near(d); if (a < 16) { h = -0.2 + (h + 0.2) * smooth(5, 15, a); h -= 3 * smooth(4.4, 2.2, a); } }
@@ -25,7 +27,7 @@ export function height(d) {
   { const a = away(d, AT.tower); if (a < 26) h = 7 + (h - 7) * smooth(12, 24, a); }
   return h;
 }
-export function paint(d) { let e = 9; for (const w of walks) e = Math.min(e, w.near(d)[0] - 1.25); const a = away(d, AT.lawn); if (a < 26) { e = Math.min(e, Math.abs(a - 19.5) - 1.0); for (const n of [[1, 0], [0, 1]]) e = Math.min(e, a < 21 ? Math.abs(d.x * n[0] + d.z * n[1]) * R - 1.0 : 9); } for (const [c, r] of plaza) e = Math.min(e, away(d, c) - r); const [c, u] = canyon.near(d); let s = c - 5.3 - 1.2 * Math.sin(u * 17); s = Math.min(s, creek.near(d)[0] - 4.1, away(d, AT.pond) - 8.2); const cw = 5.2 + 1.2 * Math.sin(u * 17), open = smooth(0.0, 0.05, u); return [Math.min(9, e), Math.min(9, s), open > 0 ? c - cw - 2.7 * open : 9]; }
+export function paint(d) { let e = 9; for (const w of walks) e = Math.min(e, w.near(d)[0] - 1.25); const a = away(d, AT.lawn); if (a < 26) { e = Math.min(e, Math.abs(a - 19.5) - 1.0); for (const n of [[1, 0], [0, 1], [0.7071, 0.7071], [0.7071, -0.7071]]) e = Math.min(e, a < 21 ? Math.abs(d.x * n[0] + d.z * n[1]) * R - 1.0 : 9); } for (const [c, r] of plaza) e = Math.min(e, away(d, c) - r); const [c, u] = canyon.near(d); let s = c - 5.3 - 1.2 * Math.sin(u * 17); s = Math.min(s, creek.near(d)[0] - 4.1, away(d, AT.pond) - 8.2); const cw = 5.2 + 1.2 * Math.sin(u * 17), open = smooth(0.0, 0.05, u); return [Math.min(9, e), Math.min(9, s), open > 0 ? c - cw - 2.7 * open : 9]; }
 export const water = (d) => { if (creek.near(d)[0] < 5.5) return -1.15; return away(d, AT.pond) < 9 ? -0.75 : -1e9; };
 
 export const rules = {
@@ -110,6 +112,7 @@ export const rules = {
     // the drums on the lawn, now that everything has its place
     post(0, E.at(-3, -17).p(0, 0.2, 0), 'the Giant Elms', 14); post(90, pt(canyon.at(0.2).applyAxisAngle(V(0, 1, 0), -9.5 / 45), 0.2), 'the Brick Canyon', 14); post(178, Dm.at(0, 18).p(0, 0.2, 0), 'the Copper Dome', 16); post(290, pt(dir(16, 290), 0.2), 'the Goose Pond', 16);
     { const s = w.site(5, 200); void s; const b = Dm.at(15, -10); b.cyl(0, 0, 1.4, 0.5, { launch: { to: pt(dir(-38, 226), 0.2), high: 16 } }); w.sign(b.at(2.4, 0).p(0, 0, 0), 'Stand on the drum: the Book Stacks'); const e = E.at(8, -20); e.cyl(0, 0, 1.4, 0.5, { launch: { to: pt(dir(-66, 30), 0.2), high: 22 } }); w.sign(e.at(2.4, 0).p(0, 0, 0), 'Stand on the drum: the King\'s Tower'); const back = [w.site(-68, 45), w.S.books.at(12, 12), w.S.pond.at(-15, 8), cs0(0.3, -13), Dm.at(-16, 8)]; for (const q of back) { q.cyl(0, 0, 1.4, 0.5, { launch: { to: lawn.d(0, -12).multiplyScalar(R + 0.2), high: 20 }, home: true }); } }
+    town(w);
     // golden leaves along the walks
     for (const l of walks.slice(0, 4)) w.leafLine(l, 6); w.leafLine(walks[4], 8); w.leafLine(walks[5], 9);
   },
