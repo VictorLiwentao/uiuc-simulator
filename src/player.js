@@ -466,7 +466,7 @@ export class Player {
     if (snap) { this.pos.y = this.floorY > BOARD.roof ? this.foot.floor(this.pos.x, this.pos.z, this.floorY, 0.6) : 0; this.vy = 0; this.onGround = true; this.speed = 0; this.obj.position.copy(this.pos); }
   }
   // Highest top under (x, z) that something at height y is above: the ground (0) or a roof / plinth.
-  floorAt(x, z, y) { return this.collision.floorAt(x, z, y); }
+  floorAt(x, z, y) { const f = this.collision.floorAt(x, z, y); return typeof f === 'number' ? [f, null] : f; }   // [height, block]; a building's inside knows only the height
   // The real rendered top at (x, z) (domes, hipped roofs and landmark roofs rise above the footprint height): a cached
   // top-down ray against building chunks and landmark meshes, 1.5 m cells, at most one new ray per frame (~1 ms).
   surfaceAt(x, z) {

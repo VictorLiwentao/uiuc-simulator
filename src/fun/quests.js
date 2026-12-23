@@ -491,7 +491,7 @@ export class Quests {
     const m = new THREE.Mesh(new THREE.RingGeometry(r - 0.5, r, 72).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffb347', transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false }));
     m.position.set(x, GROUND.mark, z); m.renderOrder = 2; this.g.scene.add(m); return m;
   }
-  roofY(x, z) { const P = this.g.player; const [f] = P.floorAt(x, z, 200); return f || 16; }
+  roofY(x, z) { return this.g.collision.floorAt(x, z, 200)[0] || 16; }   // (the campus, wherever you are)
   // a landmark was just built: items on a roof (o.roof: how far above it) sit on the roof as it's drawn now
   reroof() {
     for (const it of this.items) {

@@ -61,9 +61,12 @@ export class Games {
   }
   go(e) {
     if (typeof e === 'string') e = this.get(e); if (!e) return; const g = this.fun.g; if (e.go) { e.go(); return; } const p = this.spots(e)[0]; if (!p) return;
-    if (!e.door) { this.fun.tabs.go(p[0], p[1] + 2.4, e.name); return; }
+    if (!e.door) { this.fun.tabs.go(p[0], p[1] + 1.2, e.name); return; }
     const I = g.interiors, d = I.doors.find(d => d.key === e.door); g.hud.menu.close(); const there = (it) => { const s = it && it.spotsW && it.spotsW.find(s => s.id === e.spot); if (!s) return; const P = g.player; P.pos.set(s.x, s.y || 0, s.z); P.speed = 0; if (it.coll) it.coll.cur = s.y || 0; g.rig.hasHead = false; };
     if (I.inside && I.inside.it.key === e.door) { there(I.inside.it); return; }
-    g.spawns.travel({ x: p[0], z: p[1], yaw: Math.atan2(-(d.nx || 0), d.nz || 0), name: e.name }, () => { const r = I.enter(d); if (r && r.then) r.then(() => there(I.inside && I.inside.it)); });
+    g.spawns.travel({ x: p[0], z: p[1], yaw: Math.atan2(-(d.nx || 0), d.nz || 0), name: e.name }, async () => {
+      for (let i = 0; i < 60 && (I.inside || I.busy); i++) await new Promise(r => setTimeout(r, 100));   // (the building you were in lets you go first)
+      await I.enter(d); there(I.inside && I.inside.it);
+    });
   }
 }

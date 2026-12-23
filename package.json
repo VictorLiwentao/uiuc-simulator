@@ -13,6 +13,7 @@
     "flicker": "node tools/flicker-check.mjs",
     "holes": "node tools/build.mjs && node tools/holes-check.mjs",
     "doors": "node tools/doors-check.mjs",
+    "enter": "node tools/build.mjs && node tools/enter-check.mjs",
     "games": "node tools/games-check.mjs",
     "wall": "node tools/wall-check.mjs",
     "planet": "node tools/planet-check.mjs",
