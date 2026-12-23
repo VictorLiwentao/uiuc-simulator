@@ -58,6 +58,12 @@ await part('races', async () => {
     // everything going right all the way round is still a speed the server believes
     const top = { board: 28, bike: 11 * 1.35, suit: 54 }[c.mode], f = { v: 1, kick: 1, chain: 9 }; ok(top * (c.mode === 'suit' ? 1 : 1.12 * R.flowTick(f, 0)) < vmax(c.mode), `${id}: flat out in full flow is under the server's ${vmax(c.mode)} m/s`);
   }
+  { let sd = 5; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;   // the bike line goes round what stands on it, still through every ring, and not far out of its way
+    const c = C.crit, L = R.racingLine(c.pad, c.rings), n0 = L.L, pts = []; for (let i = 0; i < 26; i++) { const k = 5 + Math.floor(rnd() * (L.n - 10)); if (L.at.some(a => Math.abs(a - k) < 5)) continue; pts.push([L.x[k] + (rnd() - 0.5) * 1.4, L.z[k] + (rnd() - 0.5) * 1.4, 0.3 + rnd() * 0.5]); }
+    const push = (x, z) => { for (const q of pts) { const dx = x - q[0], dz = z - q[1], d = Math.hypot(dx, dz) || 1e-6, m = q[2] + 0.5; if (d < m) { x = q[0] + dx / d * m; z = q[1] + dz / d * m; } } return [x, z]; };
+    R.bendLine(L, push); let hit = 0; for (let i = 1; i < L.n - 1; i++) if (!L.at.includes(i)) { const q = push(L.x[i], L.z[i]); if (Math.hypot(q[0] - L.x[i], q[1] - L.z[i]) > 0.02) hit++; }
+    ok(hit === 0, `the bike line is clear of ${pts.length} posts (${hit} points in one)`); ok(L.L < n0 * 1.03, `and hardly longer (${n0.toFixed(0)} to ${L.L.toFixed(0)} m)`); c.rings.forEach((r, i) => ok(Math.hypot(L.x[L.at[i]] - r[0], L.z[L.at[i]] - r[2]) < 0.01, `and still through ring ${i + 1}`));
+  }
   // the pull towards you never decides a race by itself
   let t = 0; for (let i = 0; i < 6000; i++) t += R.racerClock(1 / 60, -500); ok(t < 100 * 1.051, 'a racer far behind gains at most 5 %'); t = 0; for (let i = 0; i < 6000; i++) t += R.racerClock(1 / 60, 500); ok(t > 100 * 0.905, '... and one far ahead gives back at most 9 %');
   const f = R.newFlow(); for (let i = 0; i < 6; i++) R.flowOn(f, 'perfect'); ok(f.v === 1 && f.chain === 6, 'six perfect rings fill the bar'); R.flowHit(f); ok(f.v < 0.4 && f.chain === 0, 'a wall empties most of it');

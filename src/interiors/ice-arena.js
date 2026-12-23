@@ -644,7 +644,8 @@ export function build(ik, ctx) {
     for (const p of it.npcs) {
       const A = p.def.anim; if (!A) continue; const ch = p.ch;
       if (A === 'goalie') {
-        if (!p.gear) { dress(ch); p.gear = new THREE.Mesh(padG, padM); p.holder.add(p.gear); p.holder.add(new THREE.Mesh(mittG, mittM)); const st = new THREE.Mesh(stickG, stickM[0]); st.position.set(-0.75, 0, -0.1); st.rotation.y = 0.5; p.holder.add(st); }
+        if (p.dressed !== ch.head) { p.dressed = ch.head; dress(ch); }   // (again when their real body has loaded: it comes with a new head)
+        if (!p.gear) { p.gear = new THREE.Mesh(padG, padM); p.holder.add(p.gear); p.holder.add(new THREE.Mesh(mittG, mittM)); const st = new THREE.Mesh(stickG, stickM[0]); st.position.set(-0.75, 0, -0.1); st.rotation.y = 0.5; p.holder.add(st); }
         p.holder.position.x = S.gx; p.holder.position.z = GS + 0.85; p.holder.rotation.y = 0;
         ch.pose(0, 0, t + p.ph); for (const a of ch.arms) { a.sh.rotation.x = -0.35; a.sh.rotation.z = a.s * 0.75; a.el.rotation.x = -0.5; } ch.chest.rotation.x = 0.22;
         SLAP.pose(ch);

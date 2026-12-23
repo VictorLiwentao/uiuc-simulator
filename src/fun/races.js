@@ -14,7 +14,7 @@ import { buildBike } from '../player.js';
 import { bus } from '../bus.js';
 import { API, REPORT, READ } from '../api.js';
 import { prefetch } from '../gadgets/built.js';
-import { racingLine, clearLine, onLine, progress, paces, along, racerClock, newFlow, flowOn, flowHit, flowTick, MIDDLE } from './race-rules.js';
+import { racingLine, clearLine, bendLine, onLine, progress, paces, along, racerClock, newFlow, flowOn, flowHit, flowTick, MIDDLE } from './race-rules.js';
 
 const COURSE_R = 120;   // landmarks built around each stretch of a course as a race starts (streaming.js ARRIVE_R)
 
@@ -392,7 +392,7 @@ export class Races {
           fun.fx.burst('spark', P.pos.x, P.pos.y, P.pos.z, 30, { speed: 4 });
         }
         r.t = 0; r.prev.copy(P.pos); r.pf = this.pose(); if (r.rocket === true) flowOn(r.flow, 'start');
-        if (r.mode !== 'bike') clearLine(c.line, (x, z, y) => { const w = g.collision.inside(x, z, y); return w ? w.h || 12 : 0; });   // (over any roof the smooth line would cut)
+        if (r.mode === 'bike') bendLine(c.line, (x, z) => g.collision.resolve(x, z, 1.1, 0)); else clearLine(c.line, (x, z, y) => { const w = g.collision.inside(x, z, y); return w ? w.h || 12 : 0; });   // (over any roof the smooth line would cut)
       }
       this.moveRivals(dt, r); this.guide(r); this.drawRings(dt); this.fun.gameHud.set(fmtTime(0));
       return;

@@ -32,6 +32,17 @@ export function clearLine(L, top) {
   for (let i = L.n - 2; i >= 0; i--) lift[i] = Math.max(lift[i], lift[i + 1] - slope * (L.s[i + 1] - L.s[i]));
   let m = 0; for (let i = 0; i < L.n; i++) { L.y[i] += lift[i]; m = Math.max(m, lift[i]); } measure(L); return m;
 }
+// round whatever stands on it (a bike has no way over): push(x, z) gives the nearest free place, and the bend is spread out along
+// the line. The middle of each ring stays where it is
+export function bendLine(L, push) {
+  const fixed = new Uint8Array(L.n); for (const i of L.at) fixed[i] = 1; fixed[0] = 1; let most = 0;
+  for (let k = 0; k < 14; k++) {
+    let any = false; for (let i = 1; i < L.n - 1; i++) { if (fixed[i]) continue; const q = push(L.x[i], L.z[i]), d = Math.hypot(q[0] - L.x[i], q[1] - L.z[i]); if (d > 0.02) { any = true; most = Math.max(most, d); L.x[i] = q[0]; L.z[i] = q[1]; } }
+    if (!any) break;
+    for (let j = 0; j < 3; j++) for (let i = 1; i < L.n - 1; i++) if (!fixed[i]) { L.x[i] += ((L.x[i - 1] + L.x[i + 1]) / 2 - L.x[i]) * 0.5; L.z[i] += ((L.z[i - 1] + L.z[i + 1]) / 2 - L.z[i]) * 0.5; }
+  }
+  if (most) { for (let i = 1; i < L.n - 1; i++) if (!fixed[i]) { const q = push(L.x[i], L.z[i]); L.x[i] = q[0]; L.z[i] = q[1]; } measure(L); } return most;
+}
 // where s metres along is (out: { x, y, z, i, dx, dz, dy } with the way it goes)
 export function onLine(L, s, out) {
   s = Math.max(0, Math.min(L.L - 0.01, s)); let i = out.i || 0; if (L.s[i] > s) i = 0; while (i < L.n - 2 && L.s[i + 1] <= s) i++;

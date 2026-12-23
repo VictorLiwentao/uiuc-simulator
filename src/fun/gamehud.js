@@ -17,7 +17,7 @@ const CSS = `
   #fun-race { width: max-content; max-width: 92vw; } #fun-race::before { content: ''; position: absolute; inset: -16px -34px -10px; z-index: -1; background: radial-gradient(closest-side, rgba(8,14,28,.58), rgba(8,14,28,.42) 55%, rgba(8,14,28,0)); } #fun-race .t { font-size: calc(30px * var(--s)); line-height: 1.1; } #fun-race .m { font-size: calc(11.5px * var(--s)); letter-spacing: .04em; text-wrap: balance; } #fun-race .m.say { font-size: calc(13px * var(--s)); }
 }
 /* in a game inside a building (interiors/playmode.js) nobody rides anywhere */
-body.in-room :is(#travel, #ttravel, #speedo, #goal, #hint, #soc-tb), body.in-room #tbtns .tb:not([data-role="throw"]) { display: none !important; }
+body.in-room :is(#travel, #ttravel, #speedo, #goal, #hint, #soc-tb, #mini, #banner), body.in-room #tbtns .tb:not([data-role="throw"]) { display: none !important; }
 body.in-room #fun-race::before { content: ''; position: absolute; inset: -14px -40px -10px; z-index: -1; background: radial-gradient(closest-side, rgba(8,14,28,.62), rgba(8,14,28,.45) 55%, rgba(8,14,28,0)); }
 @media (min-width: 701px) and (min-height: 501px) { body.in-room #fun-meter { bottom: calc(38px + var(--sab)); } }
 /* with little room: no small line, but always a friend's time to beat */
