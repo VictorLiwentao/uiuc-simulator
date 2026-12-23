@@ -14,7 +14,7 @@ export class IceKing extends King {
     for (let i = 0; i < 22; i++) { const a = i * 360 / 22; if (Math.abs(((a - seg * da % 360 + 540) % 360) - 180) < 24) continue; Q.put('box', S(a) * 9.75, C(a) * 9.75, { w: 1.2, l: 0.28, h: H + 0.75, lo: H - 0.2, turn: a, look: 'merlon', thin: true, see: true }); }
     this.stones = [0, 1].map(k => { const p = []; for (let i = seg - 0.6; i >= 0.4; i -= 1) p.push(at(i, rm(i) + (k ? 0.95 : -0.95), 0.02)); p.push(at(0.2, rm(0) + (k ? 1.5 : -0.5), -0.1), at(-1.4, 9.4 + k, -0.35)); return w.roller(p, { r: 0.85, v: 8, every: 5.2, phase: k * 2.6, look: 'snow' }); });
     // the bridge, the four corner spires
-    Q.box(0, 16.2, 3, 9.4, 0.12, { lo: -0.5, look: 'bridge' }); for (const a of [55, 135, 225, 305]) { const s = Q.at(S(a) * 13.6, C(a) * 13.6, a); void s; Q.cyl(S(a) * 13.9, C(a) * 13.9, 1.5, { 55: 27, 135: 33, 225: 30, 305: 25 }[a], { lo: -5, look: 'spike', a }); }
+    Q.box(0, 16.2, 3, 9.4, 0.12, { lo: -0.5, look: 'bridge' }); for (const a of [55, 135, 225, 305]) { const s = Q.at(S(a) * 13.6, C(a) * 13.6, a); void s; Q.cyl(S(a) * 17.2, C(a) * 17.2, 1.5, { 55: 27, 135: 33, 225: 30, 305: 25 }[a], { lo: -5, look: 'spike', a }); }
     for (let i = 0; i < 12; i++) if (i % 4 !== 3) w.leaf(at(2 + i * 1.7, rm(2 + i * 1.7) + (i % 2 ? 1 : -1) * 0.95, 1)); this.mine = [];
   }
   reset(w) { super.reset(w); this.mine = []; this.tired = 0; this.said = 0; this.bounces = 0; this.spin = 0; this.buried = 0; }
