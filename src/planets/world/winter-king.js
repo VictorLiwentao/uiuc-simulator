@@ -41,8 +41,17 @@ export class IceKing extends King {
     super.build(view); for (const m of this.nutM) { m.geometry = view.ballG; m.material = view.snowMat({ vertexColors: true }); } const R = this.rollM = new THREE.InstancedMesh(view.ballG, view.snowMat({ vertexColors: true }), 3); R.castShadow = true; R.frustumCulled = false; view.add(R);
     this.shell = new THREE.Mesh(new THREE.IcosahedronGeometry(1.55, 3), view.iceMat('#9fdcff', { transparent: true, opacity: 0.86 })); this.shell.castShadow = true; view.add(this.shell); this.heap = new THREE.Mesh(view.ballG, view.snowMat({ vertexColors: true })); this.heap.castShadow = this.heap.receiveShadow = true; view.add(this.heap);
   }
+  // his coat: blue-white ice with a cold edge while nothing hurts him, warm brown fur once he sits in the snow
+  coat(view, dt) {
+    const T = view.troupe; if (!T || !T.mesh) return; const G = T.mesh.geometry, i = (view.runners || []).length + (view.extra || []).indexOf(this); if (i >= T.list.length) return;
+    if (!this.dyed) {
+      this.dyed = true; this.warm = 0; const m = T.mesh.material, old = m.onBeforeCompile, key = m.customProgramCacheKey; m.onBeforeCompile = (s, r) => { old.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n { vec3 e = normalize(vViewPosition); float rim = pow(1.0 - clamp(dot(normalize(normal), e), 0.0, 1.0), 2.2), icy = smoothstep(0.03, 0.16, diffuseColor.b - diffuseColor.r); totalEmissiveRadiance += mix(diffuseColor.rgb * 0.38 + vec3(0.30, 0.17, 0.07) * rim, diffuseColor.rgb * vec3(0.30, 0.42, 0.55) + vec3(0.30, 0.72, 1.0) * rim * 0.85, icy); }'); }; m.customProgramCacheKey = () => key.call(m) + '-ice-king'; m.needsUpdate = true;
+      const C = (c) => new THREE.Color(c); this.ice = [C('#a9d8f8'), C('#f2fbff'), C('#dff4ff')]; this.fur = [C('#a8602a'), C('#ffe6c4'), C('#e09a50')]; this.mixC = C('#fff');
+    }
+    const w = /stuck|hit|flee/.test(this.state) || this.hidden && this.left <= 0 ? 1 : 0; if (this.warm === w && this.dyedOnce) return; this.dyedOnce = true; this.warm += Math.sign(w - this.warm) * Math.min(Math.abs(w - this.warm), dt * 5); ['iCoatA', 'iCoatB', 'iCoatC'].forEach((k, j) => { const a = G.attributes[k], c = this.mixC.copy(this.ice[j]).lerp(this.fur[j], this.warm); a.setXYZ(i, c.r, c.g, c.b); if (j < 2) a.setW(i, 0); a.needsUpdate = true; });
+  }
   draw(view, dt, t) {
-    super.draw(view, dt, t); const M = this.rollM, m = view.m4; let n = 0; for (const o of this.stones) { if (o.k < 0.03 || o.pos.distanceTo(view.w.body.pos) > 70) continue; this.t1.crossVectors(o.up, o.tan).normalize(); view.q.setFromAxisAngle(this.t1, o.spin); m.compose(o.pos, view.q, this.t2.setScalar(o.r * o.k)); M.setMatrixAt(n++, m); } M.count = n; M.visible = n > 0; M.instanceMatrix.needsUpdate = true;
+    super.draw(view, dt, t); this.coat(view, dt); const M = this.rollM, m = view.m4; let n = 0; for (const o of this.stones) { if (o.k < 0.03 || o.pos.distanceTo(view.w.body.pos) > 70) continue; this.t1.crossVectors(o.up, o.tan).normalize(); view.q.setFromAxisAngle(this.t1, o.spin); m.compose(o.pos, view.q, this.t2.setScalar(o.r * o.k)); M.setMatrixAt(n++, m); } M.count = n; M.visible = n > 0; M.instanceMatrix.needsUpdate = true;
     const s = this.shell, h = this.heap; s.visible = this.state === 'roll'; if (s.visible) { s.position.copy(this.pos).addScaledVector(this.up, 1.5); this.t1.crossVectors(this.up, this.go).normalize(); s.quaternion.setFromAxisAngle(this.t1, this.spin); } h.visible = this.buried > 0.02; if (h.visible) { h.position.copy(this.pos).addScaledVector(this.up, 0.35); h.scale.set(1.9, 1.25, 1.9).multiplyScalar(this.buried); h.quaternion.setFromUnitVectors(this.t1.set(0, 1, 0), this.up); }
   }
 }
