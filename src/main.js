@@ -1,4 +1,5 @@
 // Boot: renderer, world, player, loop, debug handles.
+import { installSkylight } from './skylight.js';
 import './compat.js';
 import * as THREE from 'three';
 import { Environment, U } from './env.js';
@@ -79,6 +80,7 @@ startWebAnalytics();   // (the same: Cloudflare counts a visit even if it ends b
 
 // real ground relief (?flat leaves it at 0); the shader patch must be in place before anything compiles
 const TERRAIN = !params.has('flat');
+if (!params.has('stocksky')) installSkylight();
 installTerrainShaders();
 // matrices and culling bounds are worked out again only for what moved (matrices.js); ?allmatrices: stock three.js
 keepBoxes(THREE); if (!params.has('allmatrices')) installMatrixSkips(THREE);
@@ -526,8 +528,12 @@ async function boot() {
     hud.update(dt);
   }
   const blockProbe = game.blockProbe = new BlockProbe(game), blockShops = game.blockShops = new BlockShops(game);
+  // (the campus is drawn: what comes after, the finishing passes' own full-screen shapes among it, is nobody's to skip)
+  scene.onAfterRender = () => { endOcclusion(); trees.aim(null); };
   const castDir = new THREE.Vector3(), view = new THREE.Frustum(), viewM = new THREE.Matrix4(), viewI = new THREE.Matrix4(); let rest = [], restN = -1;
+  let drawnAt = null;
   function draw(dt, focus) {
+    drawnAt = focus;
     const every = quality.shadowEvery || 1;
     renderer.shadowMap.autoUpdate = false;
     // (only what can throw its shadow into the view is drawn into it, occlude.js: one kept for some frames is made anew when the view turns away from what it was made for)
@@ -550,7 +556,7 @@ async function boot() {
       beginOcclusion(camera);
       if (renderer.shadowMap.needsUpdate) { castDir.set(vm[8], vm[9], vm[10]); beginCast(camera, env.sun.shadow.getFrustum(), env.shadowDir, every > 1 ? 18 : 0); }
       view.setFromProjectionMatrix(viewM.multiplyMatrices(camera.projectionMatrix, viewI.copy(camera.matrixWorld).invert()));
-      trees.aim(camera, castOn() ? castSeen : null, view);
+      if (OCC.on) trees.aim(camera, castOn() ? castSeen : null, view);
       if (restN !== scene.children.length) { restN = scene.children.length; standStill(...['buildings', 'lamps', 'roads', 'ground-mid', 'ground-far', 'props', 'home-doors'].map(n => scene.getObjectByName(n))); rest = scene.children.flatMap(o => o.name.startsWith('landmark:') ? [o] : o.name === 'roads' ? o.children.filter(k => k.isGroup) : []); }
       sleep(rest, view, camera, focus, env.sun, renderer.shadowMap.needsUpdate, performance.now() - (landmarks.workedAt || 0) > 1500);
     }
@@ -581,6 +587,7 @@ async function boot() {
     gfx() { return { preset: quality.key, auto: quality.auto, gpu: quality.gpu, ...scaler.status() }; },
     play() { hud.startPlay(); },
     step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) step(dt); },
+    still() { draw(0, drawnAt); },   // (the same moment again: tools/occlusion-check.mjs, picture comparisons)
     snap() { step(1 / 60); return renderer.domElement.toDataURL('image/png'); },
     bench(n = 120) {
       const gl = renderer.getContext(); const px = new Uint8Array(4);

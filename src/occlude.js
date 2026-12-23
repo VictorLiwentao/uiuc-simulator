@@ -11,8 +11,9 @@
 // It hangs on the frustum test (matrices.js), so everything that test sees is covered, moving things too. Shadows are
 // drawn from the sun's side and never ask. npm run occlusion compares it with what the graphics card really finds visible.
 
+import { SEE_THROUGH } from './see-through.js';
 const CELL = 3, HF = 1.5, OFF = 40, COLS = 1024, REACH = 560, MAXB = 28, TAU = Math.PI * 2;
-export const OCC = { on: true, active: false, fr: null, tested: 0, hidden: 0, open: new Set(), log: null };
+export const OCC = { on: true, active: false, fr: null, tested: 0, hidden: 0, open: SEE_THROUGH, log: null };
 let G = null;                                   // { x0, z0, w, d, a: Uint8 (half metres above -OFF; 0: open) }
 let T = null;                                   // the terrain
 let cx = 0, cy = 0, cz = 0, stamp = 1, blind = false;
@@ -52,7 +53,7 @@ function fill(gx0, gz0, w, d) {
     for (let j = 0; j < H; j++) for (let i = 0; i < w; i++) { let m = 1e9; const k = j * W + i * 2 + 1; for (let n = 0; n < 7; n++) if (p[k + n] < m) m = p[k + n]; q[j * w + i] = m; }
     for (let j = 0; j < D; j++) for (let i = 0; i < w; i++) {
       let m = 1e9; for (let n = 0; n < 7; n++) { const v = q[(j * 2 + 1 + n) * w + i]; if (v < m) m = v; }
-      let v = 0; if (m > 2.5) { const x = (gx0 + i) * CELL, z = (bz + j) * CELL, g = T ? Math.min(T.height(x, z), T.height(x + CELL, z), T.height(x, z + CELL), T.height(x + CELL, z + CELL)) : 0; v = Math.max(0, Math.min(255, Math.floor((m - 0.3 + g + OFF) * 2))); }
+      let v = 0; if (m > 2.5) { const x = (gx0 + i) * CELL, z = (bz + j) * CELL, g = T ? Math.min(T.height(x, z), T.height(x + CELL, z), T.height(x, z + CELL), T.height(x + CELL, z + CELL)) : 0; v = Math.max(0, Math.min(255, Math.floor((m - 1 + g + OFF) * 2))); }
       G.a[(bz + j - G.z0) * G.w + gx0 + i - G.x0] = v;
     }
   }
@@ -76,6 +77,7 @@ function groundTop(x0, z0, x1, z1) {
 
 // ------------------------------------------------------------------ a frame
 const cellAt = (x, z) => { const i = Math.floor(x / CELL) - G.x0, j = Math.floor(z / CELL) - G.z0; return i < 0 || j < 0 || i >= G.w || j >= G.d ? 0 : G.a[j * G.w + i]; };
+OCC.solidTo = (x, z) => { const v = G ? cellAt(x, z) : 0; return v ? v / 2 - OFF : -1e9; };      // (how high the map says it is solid there, in the land's own heights)
 // (the camera where the picture will be drawn from; end() once it is)
 export function beginOcclusion(camera) {
   OCC.active = false; if (!OCC.on || !G || !T || !T.k) return;
