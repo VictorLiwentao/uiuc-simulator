@@ -19,8 +19,9 @@ const fail = (...a) => { bad++; console.log('  FAIL', ...a); };
 
 // ---------------------------------------------------------------- the notes
 console.log('notes against their harmony (30 min of each mood)');
-for (const [mood, level] of Object.keys(MOODS).flatMap(m => (MOODS[m].levels || [0]).map((_, i) => [m, i]))) {
-  const P = new Piece(mood); P.level = level; let t = 0, n = 0, out = 0, long = 0, off = 0, clash = 0, pairs = 0, rest = 0;
+const GRID = 0.02;   // seconds a note may lie beside the beat where things move to it (w-bell)
+for (const [mood, level] of Object.keys(MOODS).flatMap(m => (MOODS[m].world ? [0, 1, 2, 3, 'boss'] : MOODS[m].levels ? MOODS[m].levels.map((_, i) => i) : [0]).map(x => [m, x]))) {
+  const P = new Piece(mood); P.level = +level || 0; P.boss = level === 'boss'; let t = 0, n = 0, out = 0, long = 0, off = 0, clash = 0, pairs = 0, rest = 0;
   while (t < 1800) {
     const ev = [], d = P.next(t, (i, at, m, v, dur) => { if (!Number.isFinite(at + m + v + dur)) throw new Error(`${P.name}: a broken note from ${i}`); if (m) ev.push({ i, at, m, dur }); });
     if (P.sec.rest) rest += d;
@@ -33,7 +34,7 @@ for (const [mood, level] of Object.keys(MOODS).flatMap(m => (MOODS[m].levels || 
     for (let a = 0; a < H.length; a++) for (let b = a + 1; b < H.length; b++) if (Math.min(H[a].at + H[a].dur, H[b].at + H[b].dur) - Math.max(H[a].at, H[b].at) > P.st * 1.5) { pairs++; const x = Math.abs(H[a].m - H[b].m); if (x === 1 || x === 13) clash++; }
     t += d;
   }
-  console.log(`  ${(mood + (level || '')).padEnd(6)} ${String(n).padStart(6)} notes, ${out} outside the scale, ${off} of ${long} long ones off the chord, ${clash} of ${pairs} pairs a semitone apart, silent ${Math.round(rest / t * 100)} % of the time`);
+  console.log(`  ${(mood + (level || '')).padEnd(13)} ${String(n).padStart(6)} notes, ${out} outside the scale, ${off} of ${long} long ones off the chord, ${clash} of ${pairs} pairs a semitone apart, silent ${Math.round(rest / t * 100)} % of the time`);
   if (out || off > long * 0.01 || clash > pairs * 0.002) fail(mood, 'has notes that do not fit');
 }
 if (process.argv.includes('--notes')) process.exit(bad ? 1 : 0);
@@ -91,25 +92,25 @@ export async function studio(port = PORT) {
 }
 // runs in the page
 async function setup() {
-  const [{ Audio }, { Music }, { GadgetAudio }, { Bank }, { blank }, { bus }] = await Promise.all(['/src/acts/audio.js', '/src/music.js', '/src/gadgets/audio.js', '/src/audio/bank.js', '/src/audio/foley.js', '/src/bus.js'].map(f => import(f)));
+  const [{ Audio }, { Music }, { GadgetAudio }, { Bank }, { blank }, { bus }, { Sfx }, { WorldSound }, { BANK }] = await Promise.all(['/src/acts/audio.js', '/src/music.js', '/src/gadgets/audio.js', '/src/audio/bank.js', '/src/audio/foley.js', '/src/bus.js', '/src/fun/sfx.js', '/src/planets/world-sound.js', '/src/audio/bank-data.js'].map(f => import(f)));
   let packs = null;
   const seed = (n) => { let a = n >>> 0; Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
-  // o: { sec, mood, f, music, fx: which are heard, volume, score, stem: 'tune' or 'rest' of the score, dip: false keeps it from stepping back, synth: without the recordings, skip: seconds of the piece already played }
+  // o: { sec, mood, f, music, fx: which are heard, volume, score, stem: 'tune' or 'rest' of the score, dip: false keeps it from stepping back, synth: without the recordings, skip: seconds of the piece already played, world and wm: one of the big worlds, by the bus events }
   window.render = async (o) => {
     seed(o.seed || 7); const c = new OfflineAudioContext(2, Math.ceil(o.sec * 48000), 48000), go = c.resume.bind(c); Object.defineProperty(c, 'state', { get: () => 'running' });
     const a = Object.create(Audio.prototype); a.volume = o.volume ?? 0.7; a.muted = false; const { Foley } = await import('/src/audio/foley.js'); a.foley = new Foley(a); a.open(c, { base: '/data/snd/', phone: !!o.phone }); a.ensure = () => c;
-    if (!o.synth) { if (!packs || packs.phone !== !!o.phone) { packs = new Bank(c, { base: '/data/snd/', phone: !!o.phone }); packs.phone = !!o.phone; for (const k of ['move', 'world', 'wet', 'orch', 'keys']) if (!(await packs.want(k))) throw new Error(`the ${k} pack did not load`); } const B = a.bank; B.s = packs.s; B.zones = packs.zones; B.last = packs.last; B.state = packs.state; }
+    if (!o.synth) { if (!packs || packs.phone !== !!o.phone) { packs = new Bank(c, { base: '/data/snd/', phone: !!o.phone }); packs.phone = !!o.phone; for (const k of Object.keys(BANK)) if (!(await packs.want(k))) throw new Error(`the ${k} pack did not load`); } const B = a.bank; B.s = packs.s; B.zones = packs.zones; B.last = packs.last; B.state = packs.state; }
     if (o.fx === false) a.mix.fx.gain.value = 0; if (o.dip === false) a.mix.focus = () => {};
     const el = o.mood === 'night' ? -20 : 40, W = { rain: 0, snow: 0 }, g = { state: o.mood === 'title' ? 'title' : 'play', activities: { audio: a }, env: { hour: el < 0 ? 22 : 13, state: { el } }, weather: { cur: W }, player: { pos: { x: 0, y: 0, z: 0 } } };
-    const m = new Music(g, { ctx: c, volume: o.score ?? 0.5, ambience: !!o.ambience }); m.forced = o.mood || 'day'; const G = new GadgetAudio(g), S = a.foley.S = blank(); S.v = 0;
+    const m = g.music = new Music(g, { ctx: c, volume: o.score ?? 0.5, ambience: !!o.ambience, now: () => c.currentTime }); m.forced = o.mood || 'day'; if (o.world) { bus.emit('space', { on: true, world: o.world }); bus.emit('worldmusic', o.wm || {}); m.forced = null; } const G = new GadgetAudio(g), S = a.foley.S = blank(); S.v = 0;
     const done = new Set(), last = {}; let T = 0, key = 0, d = 128 / 48000, peak = 0, nodes = 0;
-    const x = { a, G, bus, S, W, m, g, once: (at, fn) => { const k = ++key; if (T >= at && !done.has(k)) { done.add(k); fn(); } }, every: (s, fn) => { const k = ++key; if (last[k] === undefined || T >= last[k] + s - 1e-6) { last[k] = last[k] === undefined ? T : last[k] + s; fn(); } }, at: (per, o, fn) => { const k = ++key, n = Math.floor((T - o) / per); if (n >= 0 && n !== last[k]) { last[k] = n; fn(); } } };
+    const x = { WS: new WorldSound(new Sfx({ g })), a, G, bus, S, W, m, g, once: (at, fn) => { const k = ++key; if (T >= at && !done.has(k)) { done.add(k); fn(); } }, every: (s, fn) => { const k = ++key; if (last[k] === undefined || T >= last[k] + s - 1e-6) { last[k] = last[k] === undefined ? T : last[k] + s; fn(); } }, at: (per, o, fn) => { const k = ++key, n = Math.floor((T - o) / per); if (n >= 0 && n !== last[k]) { last[k] = n; fn(); } } };
     if (o.music === false) m.useMusic = false;
     if (o.stem) { const mk = m.make.bind(m); m.make = (k) => { const t = mk(k), P = t.piece, bg = P.begin.bind(P), cut = () => { const s = { ...P.sec }; if (o.stem === 'tune') for (const q of ['pad', 'bass', 'bass2', 'ost', 'arp', 'cnt', 'beat', 'comp', 'pizz', 'glk', 'oom', 'line', 'hit', 'swell']) delete s[q]; else delete s.mel; if (!s.rest) P.sec = s; }; P.begin = () => { bg(); cut(); }; cut(); return t; }; }
     if (o.skip) { const mk = m.make.bind(m); m.make = (k) => { const t = mk(k); if (o.skip) { let s = 0; while (s < o.skip) s += t.piece.next(0, () => {}); while (t.piece.b < t.piece.n) t.piece.next(0, () => {}); while (o.start && t.piece.name !== o.start) { t.piece.begin(); } if (!o.start && t.piece.sec.rest) t.piece.begin(); } return t; }; }
     const frame = () => { key = 0; if (o.f) o.f(S, T, x); a.foley.update(d); m.update(d); const n = m.live + a.bank.live; if (n > nodes) nodes = n; };
     d = 1 / 60; frame(); for (let t = d; t < o.sec; t += d) { const q = Math.ceil(t * 375) / 375; c.suspend(q).then(() => { T = q; try { frame(); } catch (e) { console.error(e.stack); } go(); }).catch(() => {}); }
-    const t0 = performance.now(), r = await c.startRendering(); window.__o = [r.getChannelData(0), r.getChannelData(1)]; a.foley.dispose(); window.__info = { ms: performance.now() - t0, nodes, bytes: packs ? packs.bytes : 0, liveEnd: m.live, tracks: m.tracks.length };
+    const t0 = performance.now(), r = await c.startRendering(); window.__o = [r.getChannelData(0), r.getChannelData(1)]; a.foley.dispose(); m.dispose(); window.__info = { ms: performance.now() - t0, nodes, bytes: packs ? packs.bytes : 0, liveEnd: m.live, tracks: m.tracks.length };
   };
 }
 

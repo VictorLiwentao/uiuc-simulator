@@ -3,6 +3,7 @@
 // chirps, and a stand-in for every recording until it has arrived.
 import { Mixer } from '../audio/mixer.js';
 import { Bank, Loop } from '../audio/bank.js';
+import { BANK } from '../audio/bank-data.js';
 import { Foley } from '../audio/foley.js';
 
 export class Audio {
@@ -61,7 +62,8 @@ export class Audio {
     const play = game.state === 'play', W = (game.weather && game.weather.cur) || {}, B = this.bank, title = game.state === 'title' && window.__ready && !B.phone;
     if (play || title) this.ran = (this.ran || 0) + dt;
     const Mu = game.music, score = Mu && !Mu.off && Mu.volume > 0 ? ['orch', 'keys'] : [];   // (no music wanted: not fetched)
-    if (!B.busy && this.ran > 1.5) for (const p of play ? ['move', ...score, 'world', ...(W.rain > 0.02 || W.snow > 0.02 || this.foley.wantWet ? ['wet'] : [])] : score) if (!B.state[p]) { B.want(p); break; }
+    const up = Mu && Mu.world ? ['move', ...score, ...(BANK.worlds ? ['worlds'] : []), ...(Mu.world === 'winter' ? ['wet'] : [])] : null;   // in a big world: its own instruments
+    if (!B.busy && (this.ran > 1.5 || up)) for (const p of up || (play ? ['move', ...score, 'world', ...(W.rain > 0.02 || W.snow > 0.02 || this.foley.wantWet ? ['wet'] : [])] : score)) if (!B.state[p]) { B.want(p); break; }
     this.foley.read(game, dt); this.foley.update(dt);
   }
   // Sound off: the whole audio engine (effects, music, ambience) is suspended, which also saves battery and, on

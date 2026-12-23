@@ -38,6 +38,9 @@ export const EVENTS = {
   semester: '{ n, name }          a new semester reached (credit hours); n 9 is graduation',
   streak: '{ phase, score, mult }  a Sky Streak in the Illini Suit: "bank" (landed on a roof), "drop" (touched the ground), "best" (a new personal best)',
   move: '{ k, hard, x, y, z, planet }  a move on foot: k "jump1" "jump2" "jump3" "leap" "flip" "dive" "slide" "roll" "stomp" "stompland" "stompjump" "wall" "ledge" "bonk" "land" (hard: landing speed, m/s)',
+  space: '{ on, world }           off to another world through the telescope (on: true) or back; world "quad", "corn", "bell" or "winter": one of the big ones, none: the little planets',
+  planet: '{ level, what, t }     a level up there: what "start" or "done" (t seconds)',
+  worldmusic: '{ level, boss, near }   the music of a big world: level 0..3 how many play, boss: the hard version for a fight, near: the name of a place whose colour is heard (or null); a field left out stays as it was',
   error: '{ kind }                 something went wrong that the player saw: kind "context-lost", "load", "crash"',
 };
 

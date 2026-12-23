@@ -6,6 +6,8 @@
 // it on a flute, a harp or a piano, the bike gives it a beat, swinging and flying let it soar on strings and brass, a
 // race turns it to the minor, night plays it at half speed on a piano. Between statements there are rests, long ones
 // when you only walk about: the campus itself is heard then.
+import { WORLD_THEME, WORLD_SEC, WORLD_BEAT, WORLD_OST, WORLD_MOODS, NEAR, nearKind } from './worlds.js';
+
 const rnd = Math.random;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 export const pc = (m) => ((m % 12) + 12) % 12;
@@ -20,6 +22,7 @@ export const CH = {
   ii: C(2, [0, 3, 7], [10, 14], [0, 2, 3, 5, 7, 9, 10]), IV: C(5, [0, 4, 7], [14, 9, 11], [0, 2, 4, 6, 7, 9, 11]),
   V: C(7, [0, 4, 7], [10, 14], [0, 2, 4, 5, 7, 9, 10]), Vs: C(7, [0, 5, 7], [14, 10], [0, 2, 5, 7, 9, 10]), vi: C(9, [0, 3, 7], [10, 14], [0, 2, 3, 5, 7, 8, 10]),
   iv: C(5, [0, 3, 7], [9], [0, 2, 3, 7, 9]), II: C(2, [0, 4, 7], [14], [0, 2, 4, 5, 7, 9]), bVII: C(10, [0, 4, 7], [14], [0, 2, 4, 6, 7, 9]), bVI: C(8, [0, 4, 7], [14, 11], [0, 2, 4, 6, 7, 11]),
+  III: C(4, [0, 4, 7], [10], [0, 1, 4, 5, 7, 8, 10]),   // (the way back into the minor)
 };
 // melodies: [bar, 16th, length in 16ths, semitones above the tonic], with their chords ('ii|V': half a bar each)
 export const THEME = {
@@ -37,12 +40,19 @@ export const THEME = {
   M: { ch: ['I', 'IV', 'I', 'V', 'I', 'ii', 'V', 'I'], n: [[0, 0, 3, -5], [0, 3, 1, 0], [0, 4, 4, 4], [0, 8, 6, 7], [1, 0, 4, 9], [1, 4, 2, 7], [1, 6, 2, 5], [1, 8, 4, 4], [1, 12, 4, 0], [2, 0, 3, 4], [2, 3, 1, 4], [2, 4, 4, 7], [2, 8, 4, 0], [2, 12, 4, 4], [3, 0, 12, 2],
     [4, 0, 3, -5], [4, 3, 1, 0], [4, 4, 4, 4], [4, 8, 6, 7], [5, 0, 4, 9], [5, 4, 4, 14], [5, 8, 2, 12], [5, 10, 2, 9], [5, 12, 4, 7], [6, 0, 4, 5], [6, 4, 4, 2], [6, 8, 4, 2], [6, 12, 4, -1], [7, 0, 8, 0]] },
 };
+// the big worlds' notes come from worlds.js; a name may be used once only
+const add = (to, more) => { for (const k in more) { if (k in to) throw new Error(`score: ${k} is there twice`); to[k] = more[k]; } };
+add(THEME, WORLD_THEME);
 const LEAD = 1.5;   // the tune over everything else
 const LOOSE = [['I', 'IV', 'vi', 'Vs|V'], ['IV', 'I', 'ii', 'vi'], ['I', 'iii', 'IV', 'Vs'], ['vi', 'IV', 'I', 'Vs|V'], ['I', 'bVII', 'IV', 'I'], ['IV', 'iv', 'I', 'I']];
 const LYD = ['I', 'II', 'I', 'II', 'IV', 'I', 'bVI', 'bVII'];
 
 // Patterns over the notes of the chord, low to high (null: a rest). ost: sixteenths or eighths for short strings.
 const OST = { eights: [0, 2, 1, 2, 3, 2, 1, 2], gallop: [0, null, 0, 2, 1, null, 2, 1, 3, null, 2, 1, 2, null, 1, 2], run: [0, 1, 2, 1, 3, 2, 1, 2, 0, 1, 2, 1, 3, 2, 3, 2], drive: [0, 0, 2, 0, 0, 3, 0, 2, 0, 0, 2, 0, 3, 2, 1, 2] };
+add(OST, WORLD_OST);
+// the bass: [sixteenth, 0 root / 3 third / 5 fifth / 8 octave, how hard, length]
+const BASS = { bounce: [[0, 0, 1, 3], [6, 5, 0.7, 3], [8, 0, 0.9, 3], [14, 8, 0.7, 3]], two: [[0, 0, 1, 3], [8, 5, 0.85, 3]], walk: [[0, 0, 1, 3.6], [4, 3, 0.8, 3.6], [8, 5, 0.9, 3.6], [12, 8, 0.8, 3.6]], roll: [[0, 0, 1, 3], [3, 0, 0.7, 2], [6, 8, 0.85, 2], [8, 5, 0.9, 3], [11, 5, 0.7, 2], [14, 8, 0.8, 2]],
+  waltz: [[0, 0, 1, 7]], glide: [[0, 0, 1, 5], [8, 5, 0.7, 4]] };
 const ARP = [[0, 1, 2, 3, 4, 3, 2, 1], [0, 2, 1, 3, 2, 4, 3, 2], [0, 1, 2, 4, 3, 2, 3, 1]];
 const X = (s) => [...s].map((c) => ({ X: 1, x: 0.7, o: 0.45 }[c] || 0));
 const BEAT = {
@@ -54,6 +64,7 @@ const BEAT = {
   race2: { timp: X('X..x..x.X..x..xx'), bigdrum: X('X.......X.....x.'), snrA: X('....X..o....X.ox'), snrC: X('o.o.o.o.o.o.o.o.') },
   brk: { timp: X('X.......x.......'), shakeA: X('o.o.o.o.o.o.o.o.') },
 };
+add(BEAT, Object.fromEntries(Object.entries(WORLD_BEAT).map(([k, B]) => [k, Object.fromEntries(Object.entries(B).map(([i, p]) => [i, X(p)]))])));
 // the marching line: A accent, x tap, g ghost, f flam, d double, r roll (held through '-')
 const LINE = { cad: ['A.g.x.gxA.g.x.gg', 'f.gxg.x.f.gxA.x.', 'A.dgA.dgr---A...', 'x.xgA.gxx.xgA.r-', 'AgxgAgxgx.d.A...', 'f..f..f.d.d.A.A.'], end: ['A.A.AAA.A...A...', 'r-------A...A.A.', 'f.f.f.f.A.d.A...'], march: ['x.g.A.g.x.g.A.gg', 'x.gxA.g.x.gxA.r-', 'g.g.A.ggg.g.A.d.', 'x.g.A.g.d.g.A.g.'] };
 
@@ -106,6 +117,7 @@ const S = {
   bM: { n: 8, th: 'M', line: 'march', mel: [['tpt', 0, 1], ['horn', -1, 0.7], ['glock', 1, 0.3]], oom: 1, hit: 0.7, v: [0.95, 1] },
   bT: { n: 8, th: 'D', line: 'march', up: 5, mel: [['horn', 0, 1], ['flute', 1, 0.5]], oom: 0.8, v: [0.75, 0.9] },
 };
+add(S, WORLD_SEC);
 const R = (a, b) => ({ rest: [a, b] });
 // bpm, keys (tonics near middle C), and the order of the sections; the list goes round, in another key each time
 export const MOODS = {
@@ -117,43 +129,58 @@ export const MOODS = {
   night: { bpm: 63, keys: [65, 60, 62], list: ['nB', 'nA', R(20, 36), 'nD', 'nB', R(24, 40)] },
   hush: { bpm: 66, keys: [67, 64, 62], list: ['hC', 'hA', R(16, 28), 'hB', 'hC', R(18, 30)] },
   space: { bpm: 100, keys: [62, 64, 60], levels: [['pBox', 'pTune'], ['pFlute', 'pBox', 'pTune'], ['pStr', 'pFlute'], ['pAll', 'pStr']] },   // (levels: a list for each, moved on from at the next half section: Piece.level)
+  ...WORLD_MOODS,
   band: { bpm: 112, keys: [58], list: ['bCad', 'bM', 'bCad', 'bM', 'bT', R(5, 8)] },
 };
 // who may play how low and high (the recorded range, a little stretched)
-export const SPAN = { str: [34, 90], horn: [41, 74], tpt: [55, 84], low: [29, 50], flute: [67, 93], spic: [38, 82], pizz: [36, 81], harp: [33, 86], glock: [76, 100], piano: [38, 90], timp: [40, 55] };
+export const SPAN = { str: [34, 90], horn: [41, 74], tpt: [55, 84], low: [29, 50], flute: [67, 93], spic: [38, 82], pizz: [36, 81], harp: [33, 86], glock: [76, 100], piano: [38, 90], timp: [40, 55], fiddle: [54, 88], banjo: [48, 81], harm: [58, 84], tub: [58, 80], vibe: [52, 86] };
+// beats a minute of a mood, or of its hard version
+export const pace = (M, boss) => (boss && M.boss ? M.boss.bpm : M.bpm);
+// a section with more players: tunes and drums are added, everything else takes the place of what was there
+const join = (o, x) => { for (const k in x) o[k] = (k === 'mel' || k === 'beat') && o[k] ? [...o[k], ...x[k]] : x[k]; return o; };
 
 export class Piece {
-  constructor(mood) { this.mood = mood; this.M = MOODS[mood]; this.i = 0; this.b = 0; this.round = 0; this.key = pick(this.M.keys); this.bpm = this.M.bpm; this.sec = null; this.urgency = 0; this.level = 0; this.pv = null; this.cv = null; this.begin(); }
+  constructor(mood) { this.mood = mood; this.M = MOODS[mood]; this.i = 0; this.b = 0; this.round = 0; this.key = pick(this.M.keys); this.bpm = this.M.bpm; this.sec = null; this.urgency = 0; this.level = 0; this.boss = false; this.place = null; this.bs = false; this.W = this.M.w || 16; this.pv = null; this.cv = null; this.begin(); }
+  get beats() { return this.W / 4; }
+  get bpmNow() { return this.bpm * (this.mood === 'race' ? 1 + 0.03 * this.urgency : 1); }
   begin() {
     if (this.M.levels && this.lv !== this.level) { this.lv = this.level; this.i = 0; }
-    const L = this.M.levels ? this.M.levels[Math.min(this.level, this.M.levels.length - 1)] : this.M.list; if (this.i >= L.length) { this.i = 0; this.round++; const K = this.M.keys; if (K.length > 1) { const k = this.key; while (this.key === k) this.key = pick(K); } }
+    if (this.M.boss && this.bs !== this.boss) { this.bs = this.boss; this.i = 0; this.bpm = pace(this.M, this.boss); }
+    const L = this.M.levels ? this.M.levels[Math.min(this.level, this.M.levels.length - 1)] : this.bs ? this.M.boss.list : this.M.list; if (this.i >= L.length) { this.i = 0; this.round++; const K = this.M.keys; if (K.length > 1) { const k = this.key; while (this.key === k) this.key = pick(K); } }
     const x = L[this.i++], s = typeof x === 'string' ? S[x] : x; this.b = 0; this.name = typeof x === 'string' ? x : 'rest'; this.sec = s; this.restS = s.rest ? range(...s.rest) : 0;
     if (s.rest) { this.n = 1; return; }
     this.n = s.n; const T = s.th && THEME[s.th], k = s.slow || 1; let ch = s.ch || (T ? T.ch : null);
     if (!ch) { const a = pick(LOOSE), b = pick(LOOSE.filter((q) => q !== a)); ch = [...a, ...b]; }
     this.ch = ch; this.k = k; this.tk = this.key + (s.up || 0); this.arp = pick(ARP); this.pv = null; this.cv = null; this.cnt = null;
   }
-  get barDur() { return this.sec.rest ? this.restS : 240 / (this.bpm * (this.mood === 'race' ? 1 + 0.03 * this.urgency : 1)); }
+  get barDur() { return this.sec.rest ? this.restS : this.W * 15 / this.bpmNow; }
+  // who plays now, in the big worlds: the section, more players for every level (all of them in a fight), and the colour of the place
+  players() {
+    const s = this.sec, k = `${this.bs ? 3 : this.level} ${this.place}`; if (this.ps === s && this.pk === k) return this.pl;
+    this.ps = s; this.pk = k; const o = { ...s }; for (const x of (s.more || []).slice(0, this.bs ? 3 : this.level)) join(o, x); const c = NEAR[nearKind(this.place)]; if (c) join(o, c[this.W] || c); return (this.pl = o);
+  }
   // the chords of bar b: [{ ch, name, a, z }] in sixteenths
   bar(b) {
-    if (this.k > 1) { const half = b % this.k, name = this.ch[(b / this.k) | 0].split('|'), n = name.length > 1 ? name[half] : name[0]; return [{ name: n, ch: CH[n], a: 0, z: 16 }]; }
-    const p = this.ch[b].split('|'); return p.map((n, i) => ({ name: n, ch: CH[n], a: i * 16 / p.length, z: (i + 1) * 16 / p.length }));
+    const W = this.W; if (this.k > 1) { const half = b % this.k, name = this.ch[(b / this.k) | 0].split('|'), n = name.length > 1 ? name[half] : name[0]; return [{ name: n, ch: CH[n], a: 0, z: W }]; }
+    const p = this.ch[b].split('|'); return p.map((n, i) => ({ name: n, ch: CH[n], a: i * W / p.length, z: (i + 1) * W / p.length }));
   }
   // the melody's notes in bar b: [sixteenth, length, midi]
   tune(b) {
-    const s = this.sec; if (!s.th) return []; const o = [], k = this.k;
-    for (const [bar, at, len, x] of THEME[s.th].n) { const t = (bar * 16 + at) * k; if (t >= b * 16 && t < (b + 1) * 16) o.push([t - b * 16, len * k, this.tk + x]); }
+    const s = this.sec; if (!s.th) return []; const o = [], k = this.k, W = this.W;
+    for (const [bar, at, len, x] of THEME[s.th].n) { const t = (bar * W + at) * k; if (t >= b * W && t < (b + 1) * W) o.push([t - b * W, len * k, this.tk + x]); }
     return o;
   }
   // writes the next bar from time t: emit(instrument, time, midi, loudness 0..1.2, seconds); returns the bar's length
   next(t, emit) {
-    if (this.b >= this.n || (this.M.levels && this.lv !== this.level && this.b % 4 === 0)) this.begin();
-    const s = this.sec, dur = this.barDur, b = this.b++, st = dur / 16; this.cur = null;
+    if (this.b >= this.n || (this.M.levels && this.lv !== this.level && this.b % 4 === 0) || (this.M.boss && this.bs !== this.boss)) this.begin();
+    const s = this.M.world ? this.players() : this.sec, dur = this.barDur, b = this.b++, W = this.W, st = dur / W, loose = this.M.tight ? 0.3 : 1; this.cur = null;
     if (s.rest) return dur;
     const V = (s.v[0] + (s.v[1] - s.v[0]) * (b / Math.max(1, this.n - 1))) * [1, 0.97, 1.03, 0.96][b & 3], seg = this.bar(b), tune = this.tune(b), last = b === this.n - 1;
     this.seg = seg; this.t0 = t; this.st = st;
-    const E = (i, k, m, v, len, h = 0.006) => { const [lo, hi] = SPAN[i] || [0, 127]; while (m && m < lo) m += 12; while (m > hi) m -= 12; emit(i, Math.max(0, t + k * st + (rnd() - 0.5) * h), m, v * V * range(0.94, 1.04), len * st); };
+    const E = (i, k, m, v, len, h = 0.006) => { const [lo, hi] = SPAN[i] || [0, 127]; while (m && m < lo) m += 12; while (m > hi) m -= 12; emit(i, Math.max(0, t + k * st + (rnd() - 0.5) * h * loose), m, v * V * range(0.94, 1.04), len * st); };
     for (const [i, oct, v] of s.mel || []) for (const [k, len, m] of tune) E(i, k, m + 12 * oct, LEAD * v * (k % 8 ? 0.92 : 1), len * (i === 'str' || i === 'horn' ? 1.02 : 0.96), 0.01);
+    // the tune again a third to a sixth lower, on notes of the chord
+    if (s.harm) for (const [k, len, m] of tune) { const g = seg.find((q) => k < q.z) || seg[0], F = g.ch.ct.map((x) => pc(this.tk + g.ch.r + x)); let p = m - 3; while (!F.includes(pc(p))) p--; E(s.harm[0], k, p + 12 * s.harm[1], s.harm[2], len * 0.96, 0.012); }
     // notes of the melody that are held: colours a semitone away are left out of the chord
     const held = (a, z) => tune.filter(([k, len]) => len >= 4 && k < z && k + len > a).map(([, , m]) => pc(m)), okay = (p, H) => !H.some((h) => { const d = pc(p - h); return d === 1 || d === 11; });
     for (const g of seg) {
@@ -164,14 +191,16 @@ export class Piece {
         if (how === 'whole') E(i, g.a, r, v, len * 1.02);
         else if (how === 'half') { E(i, g.a, r, v, Math.min(8, len) * 0.95); if (len > 8) E(i, g.a + 8, g.ch.ct[2] === 7 ? five : r, v * 0.8, 7.6); }
         else if (how === 'pulse') for (let k = g.a; k < g.z; k += 2) E(i, k, r, v * (k % 8 ? 0.75 : 1), 1.8);
-        else for (const [k, m, w] of [[0, r, 1], [6, five, 0.7], [8, r, 0.9], [14, r + 12, 0.7]]) if (k >= g.a && k < g.z) E(i, k, m, v * w, 3);
+        else for (const [k, d, w, l] of BASS[how]) if (k >= g.a && k < g.z) E(i, k, how === 'waltz' && b & 1 ? five - (five > (i === 'low' ? 43 : 48) ? 12 : 0) : d === 5 ? five : d === 8 ? r + 12 : d === 3 ? r + g.ch.ct[1] : r, v * w, l);
       }
       if (s.pad) { const [i, v] = s.pad, P = this.voices(T.length > 2 || !col.length ? T : [...T, col[0]], i === 'horn' ? 50 : 55, i === 'horn' ? 69 : 74, 'pv'); for (const m of P) E(i, g.a, m, v * 0.62, len * 1.06, 0.02); if (col.length && i === 'str' && len > 8) E(i, g.a + 4, this.near(P[P.length - 1] + 2, [col[0]]), v * 0.45, len - 3, 0.02); }
       if (s.comp) { const [i, v] = s.comp, P = this.voices(T, 52, 66, 'cv'); E(i, g.a, low(40), v * 0.8, len); P.forEach((m, k) => E(i, g.a + (len > 8 ? 4 : 2) + k * 0.12, m, v * 0.6, len - 4)); if (len > 8) E(i, g.a + 10, P[P.length - 1], v * 0.45, 5); }
       const ladder = (lo) => { const o = []; for (let m = lo; o.length < 6; m++) if (full.includes(pc(m)) && okay(m, H)) o.push(m); return o; };
-      if (s.ost) { const [i, name, v] = s.ost, p = OST[name], L = ladder(55), w = p.length === 8 ? 2 : 1; for (let k = g.a; k < g.z; k += w) { const x = p[(k / w) % p.length]; if (x != null) E(i, k, L[x], v * (k % 4 ? 0.72 : 1), w * 0.9, 0.003); } }
-      if (s.pizz) { const [i, v] = s.pizz, L = ladder(59); for (const k of [2, 6, 10, 14]) if (k >= g.a && k < g.z) { E(i, k, L[k % 8 === 2 ? 1 : 2], v * 0.7, 2); E(i, k, L[3], v * 0.55, 2); } }
+      for (const q of [s.ost, s.ost2]) { if (!q) continue; const [i, name, v, ring = 0.9, lo = 55] = q, p = OST[name], L = ladder(lo), w = W / p.length; for (let k = g.a; k < g.z; k += w) { const x = p[(k / w) % p.length]; if (x != null) E(i, k, L[x], v * (k % 4 ? 0.72 : 1), w * ring, 0.003); } }
+      if (s.pizz) { const [i, v] = s.pizz, L = ladder(59); for (const k of W === 12 ? [4, 8] : [2, 6, 10, 14]) if (k >= g.a && k < g.z) { E(i, k, L[k % 8 === 2 ? 1 : 2], v * 0.7, 2); E(i, k, L[3], v * 0.55, 2); } }
       if (s.arp) { const [i, v] = s.arp, L = ladder(50); L.push(...ladder(L[4] + 1)); for (let k = g.a; k < g.z; k += 2) E(i, k, L[this.arp[(k / 2) % 8]], v * (k % 8 ? 0.7 : 0.95), Math.min(6, g.z - k), 0.012); }
+      if (s.chop) { const [i, at, v, len2 = 1.5, lo = 57] = s.chop; for (const m of this.voices(T, lo, lo + 17, 'hv')) for (const k of at) if (k >= g.a && k < g.z) E(i, k, m, v, len2, 0.008); }   // short chords, off the beat
+      if (s.toll) { const [i, at, v, lo = 60] = s.toll; for (const [j, k] of at.entries()) if (k >= g.a && k < g.z) E(i, k, j & 1 ? low(lo) + 7 : low(lo), v, 8, 0.002); }          // a big bell on the notes of the bass
       if (s.oom) { const r = low(31); if (!g.a) { E('low', 0, r, 0.9 * s.oom, 3); E('low', 8, r + (r + 7 > 46 ? -5 : 7), 0.8 * s.oom, 3); } for (const m of this.voices(T, 53, 67, 'pv')) for (const k of [4, 12]) if (k >= g.a && k < g.z) E('horn', k, m, 0.45 * s.oom, 2.2); }
       // a slow line under the melody: chord notes, moving little, never a semitone from it
       if (s.cnt) { const [i, v] = s.cnt, set = full.filter((p) => okay(p, H)), m = this.near(this.cnt == null ? 57 : this.cnt + pick([-2, 2, 3]), set.length ? set : full); this.cnt = clamp(m, 50, 67) === m ? m : this.near(58, set.length ? set : full); E(i, g.a, this.cnt, v, len * 1.02, 0.02); }
@@ -179,7 +208,8 @@ export class Piece {
     }
     if (s.hit && b === 0) emit('crash', t, 0, 0.7 * s.hit, 2);
     if (s.swell && last) emit('swell', t + Math.max(0, dur - 1.45), 0, 0.6 * s.swell, 2);
-    const beat = s.beat && BEAT[s.beat], drum = (k) => { const g = seg.find((q) => k < q.z) || seg[0]; return 42 + pc(this.tk + g.ch.r - 42); };
+    if (this.M.world) for (const name of [...(s.beat || []), ...(last && s.fill ? [s.fill] : [])]) { const B = BEAT[name]; for (const i in B) B[i].forEach((v, k) => { if (v) E(i, k, i === 'timp' ? 42 + pc(this.tk + (seg.find((q) => k < q.z) || seg[0]).ch.r - 42) : 0, v, 1, 0.004); }); }
+    const beat = !this.M.world && s.beat && BEAT[s.beat], drum = (k) => { const g = seg.find((q) => k < q.z) || seg[0]; return 42 + pc(this.tk + g.ch.r - 42); };
     if (beat) for (const i in beat) beat[i].forEach((v, k) => { if (v) E(i, k, i === 'timp' ? drum(k) : 0, v * (s.beat === 'brk' ? 0.8 : 1), 1, 0.004); });
     if (beat && last && s.beat !== 'ride' && s.beat !== 'brk') [10, 12, 13, 14, 15].forEach((k, j) => E(this.mood === 'ride' ? 'tamb' : 'snrA', k, 0, 0.4 + j * 0.12, 1, 0.003));
     if (s.line) this.line(b, last, E);
