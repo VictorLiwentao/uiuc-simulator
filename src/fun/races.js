@@ -103,12 +103,6 @@ export function pickGhost(data, c, best, beat) {
 const whose = (o) => o.friend ? 'Your friend' : o.today ? 'Today\'s fastest' : o.ever ? 'Fastest ever' : 'Another player';
 
 const CSS = `
-#fun-race { position: absolute; left: 50%; top: calc(66px + var(--sat)); transform: translateX(-50%); text-align: center; font-family: var(--ui); text-shadow: 0 1px 10px rgba(0,0,0,.75); pointer-events: none; display: none; }
-#fun-race .t { font-size: calc(40px * var(--s)); font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-#fun-race .r { font-size: calc(15px * var(--s)); font-weight: 600; opacity: .95; }
-#fun-race .sp { font-weight: 800; margin-left: 6px; }
-#fun-race .m { font-size: calc(12.5px * var(--s)); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .8; margin-top: 2px; }
-#fun-race .m .bt { color: #ffb27a; opacity: 1; }
 .fun-card .vs { margin-top: 8px; font-weight: 700; font-size: calc(15px * var(--s)); line-height: 1.35; color: #ffd28a; }
 .fun-card .vs.win { color: #7dffa8; }
 .fun-card .rc-share { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(244,234,216,.1); }
@@ -117,24 +111,12 @@ const CSS = `
 .fun-card .rc-share button:hover { background: rgba(201,163,92,.26); }
 .fun-card .rc-share svg { width: 18px; height: 18px; flex: none; }
 .fun-card .vs i { font-style: normal; display: inline-block; width: .7em; height: .7em; border-radius: 50%; margin-right: 7px; vertical-align: 0; box-shadow: 0 0 8px currentColor; }
-#fun-race .b { margin-top: 8px; display: inline-flex; gap: 8px; pointer-events: auto; }
-#fun-race .b button { font-family: var(--ui); font-weight: 800; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; padding: 7px 13px; border-radius: 999px; border: 1px solid rgba(244,234,216,.3); background: rgba(12,22,40,.62); color: #f4ead8; min-height: 34px; }
-@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {   /* (its place on a phone: hudlayout.js) */
-  #fun-race { width: max-content; } #fun-race::before { content: ''; position: absolute; inset: -16px -34px -10px; z-index: -1; background: radial-gradient(closest-side, rgba(8,14,28,.58), rgba(8,14,28,.42) 55%, rgba(8,14,28,0)); } #fun-race .t { font-size: calc(30px * var(--s)); line-height: 1.1; } #fun-race .m { font-size: calc(11.5px * var(--s)); letter-spacing: .04em; text-wrap: balance; }
-}
-/* with little room: no medal times (the pad and the finish card have them), but always the friend's time to beat */
-#fun-race.slim .m { font-size: 0; } #fun-race.slim .m .bt { font-size: calc(12px * var(--s)); } #fun-race.slim .b { margin-top: 5px; }
 `;
 
 export class Races {
   constructor(fun) {
     this.fun = fun; const g = this.g = fun.g;
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
-    this.hud = document.createElement('div'); this.hud.id = 'fun-race';
-    this.hud.innerHTML = `<div class="t">0:00.00</div><div class="r"></div><div class="m"></div><div class="b"><button data-a="retry">Retry${isTouch ? '' : ' <kbd>R</kbd>'}</button><button data-a="quit">Quit${isTouch ? '' : ' <kbd>Backspace</kbd>'}</button></div>`;
-    g.hud.root.appendChild(this.hud);
-    this.hud.addEventListener('pointerdown', (e) => { const a = e.target.closest('[data-a]'); if (!a) return; e.stopPropagation(); if (a.dataset.a === 'retry') this.restart(); else this.quit(); });
-    this.$ = (s) => this.hud.querySelector(s);
     // rings: one instanced draw call for the active course, plus a soft "portal" in the next ring
     const MAXR = 24;
     this.rings = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.075, 10, 56), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }), MAXR);
@@ -155,7 +137,6 @@ export class Races {
     this.pads = COURSES.map(c => this.buildPad(c));
     for (const c of COURSES) this.orient(c);
     this.run = null; this.o = new THREE.Object3D(); this.col = new THREE.Color(); this.tmp = new THREE.Vector3(); this.tmp2 = new THREE.Vector3();
-    addEventListener('keydown', (e) => { if (!this.run || g.state !== 'play') return; if (e.code === 'KeyR' && !e.repeat) this.restart(); else if (e.code === 'Backspace') { e.preventDefault(); this.quit(); } });
   }
   rec(id) { return this.fun.s.races[id] || (this.fun.s.races[id] = {}); }
   // each ring faces along the line from the previous ring to the next one
@@ -275,9 +256,9 @@ export class Races {
     const beat = this.target(c);
     const run = this.run = { c, mode, t: -3.4, next: 0, splits: [], rec: [], pf: P.facing, prev: P.pos.clone(), ghost, best: R.best, bestSplits: R.splits || null, rocket: null, last: null, passT: [], cd: 4, beat, other: null };
     this.rings.count = c.rings.length;
-    this.hud.style.display = 'block';
-    this.$('.m').innerHTML = (beat ? `<span class="bt">Beat ${fmtTime(beat)}</span> · ` : '') + (R.best ? `Best ${fmtTime(R.best)}${beat ? '' : ` · Gold ${fmtTime(c.medals[0])}`}` : beat ? `Gold ${fmtTime(c.medals[0])}` : `Gold ${fmtTime(c.medals[0])} · Silver ${fmtTime(c.medals[1])} · Bronze ${fmtTime(c.medals[2])}`);
-    this.$('.r').textContent = `${c.rings.length} rings`;
+    this.fun.gameHud.open(this, [{ id: 'retry', label: 'Retry', key: 'R', code: 'KeyR', fn: () => this.restart() }, { id: 'quit', label: 'Quit', key: 'Backspace', code: 'Backspace', fn: () => this.quit() }]);
+    const small = (beat ? `<span class="bt">Beat ${fmtTime(beat)}</span> · ` : '') + (R.best ? `Best ${fmtTime(R.best)}${beat ? '' : ` · Gold ${fmtTime(c.medals[0])}`}` : beat ? `Gold ${fmtTime(c.medals[0])}` : `Gold ${fmtTime(c.medals[0])} · Silver ${fmtTime(c.medals[1])} · Bronze ${fmtTime(c.medals[2])}`);
+    this.fun.gameHud.set(fmtTime(0), `${c.rings.length} rings`, small);
     const go = mode === 'suit' ? 'to leap off the pad' : 'for a rocket start';
     fun.ui.showSplash(mode === 'board' ? 'Ring race' : MODES[mode].kick, c.name, (beat ? `Beat your friend's ${fmtTime(beat)}. ` : '') + (isTouch ? `Push the stick to the rim right at GO ${go}` : `Hold Shift right at GO ${go}`), '', true);
     fun.track();
@@ -305,7 +286,7 @@ export class Races {
   quit() { if (!this.run) return; bus.emit('race', { id: this.run.c.id, phase: 'quit' }); this.stop(); this.g.hud.toast('Race', 'Race abandoned. The pad is always there.', 2600); }
   stop() {
     this.run = null; this.rings.count = 0; this.portal.visible = false; this.arrow.visible = false; this.ghost.visible = false; this.other.visible = false;
-    this.hud.style.display = 'none';
+    this.fun.gameHud.close(this);
   }
   update(dt) {
     const g = this.g, fun = this.fun, P = g.player, t = fun.t;
@@ -342,7 +323,7 @@ export class Races {
         }
         r.t = 0; r.prev.copy(P.pos); r.pf = this.pose();
       }
-      this.drawRings(dt); this.$('.t').textContent = fmtTime(0);
+      this.drawRings(dt); this.fun.gameHud.set(fmtTime(0));
       return;
     }
     // ----- racing (on what the race is run on, or it's over)
@@ -387,9 +368,9 @@ export class Races {
     if (passed) this.pass(r);
     if (!this.run) return;
     // HUD
-    this.$('.t').textContent = fmtTime(r.t);
+    this.fun.gameHud.set(fmtTime(r.t));
     const last = r.last && r.t - r.last.at < 2.5 ? r.last : null;
-    this.$('.r').innerHTML = `Ring ${Math.min(r.next + 1, c.rings.length)} / ${c.rings.length}${last && last.delta != null ? `<span class="sp" style="color:${last.delta <= 0 ? '#7dffa8' : '#ff8a7a'}">${last.delta <= 0 ? '−' : '+'}${Math.abs(last.delta).toFixed(2)}</span>` : ''}`;
+    this.fun.gameHud.set(null, `Ring ${Math.min(r.next + 1, c.rings.length)} / ${c.rings.length}${last && last.delta != null ? `<span class="sp" style="color:${last.delta <= 0 ? '#7dffa8' : '#ff8a7a'}">${last.delta <= 0 ? '−' : '+'}${Math.abs(last.delta).toFixed(2)}</span>` : ''}`);
     // pointer to the next ring
     const nr = c.rings[Math.min(r.next, c.rings.length - 1)];
     const A = this.arrow; A.visible = true;

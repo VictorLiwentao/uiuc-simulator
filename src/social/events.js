@@ -85,7 +85,7 @@ export class Events {
       if (soon && S.playing()) {
         const d = Math.hypot(P.x - nx.ev.c[0], P.z - nx.ev.c[1]);
         // two minutes out (only when others are online: alone, the "live now" card is enough)
-        if (d > nx.ev.r && !this.cards.has('soon' + nx.slot) && !S.jobs.busy() && S.othersCount()) {
+        if (d > nx.ev.r && !this.cards.has('soon' + nx.slot) && !S.jobs.busy() && !(g.fun && g.fun.busy()) && S.othersCount()) {
           this.cards.add('soon' + nx.slot);
           S.card({ id: 'ev-soon', kicker: `Campus event · in ${fmtT(left)}`, title: `${nx.ev.icon} ${nx.ev.name}`, text: `${nx.ev.where} · ${fmtD(d)} away. ${nx.ev.blurb}`, yes: 'Go there', onYes: () => this.goThere(nx.ev), ttl: 18, prio: 1 });
         }
@@ -98,9 +98,10 @@ export class Events {
     }
     // ---- live
     const left = (I.end - I.now) / 1000, d = Math.hypot(P.x - ev.c[0], P.z - ev.c[1]), inZone = d < ev.r;
-    if (!this.joined && inZone && S.playing() && !S.jobs.game) this.join(I);
+    const busy = g.fun && g.fun.busy();   // (in the middle of another game: this one waits until it's over)
+    if (!this.joined && inZone && S.playing() && !S.jobs.game && !busy) this.join(I);
     if (this.joined && ev.k === 'tag' && d > ev.r + 25) { this.joined = false; if (S.jobs.game && S.jobs.game.event) S.jobs.finish(true); }
-    if (!this.joined && S.playing() && !this.cards.has('live' + I.slot) && !S.jobs.busy() && (ev.k !== 'tag' || S.othersCount()) && left > 30) {
+    if (!this.joined && S.playing() && !this.cards.has('live' + I.slot) && !S.jobs.busy() && !busy && (ev.k !== 'tag' || S.othersCount()) && left > 30) {
       this.cards.add('live' + I.slot);
       S.card({ id: 'ev-live', kicker: `Live now · ${fmtT(left)} left`, title: `${ev.icon} ${ev.name}`, text: `${ev.where} · ${fmtD(d)} away. ${ev.blurb}`, yes: 'Join', onYes: () => this.goThere(ev), ttl: 18, prio: 1 });
     }

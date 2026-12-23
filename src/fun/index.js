@@ -1,6 +1,7 @@
 // Fun: the joy layer. Acorns (the campus currency) earned from everything, quest-giving students, hoverboard ring
 // races, Chime Hero at Altgeld, Quad disc golf, a cosmetics shop, secrets and small surprises.
 // Everything is procedural (geometry, canvas textures, WebAudio) and saved to localStorage ('uiuc.fun').
+import { GameHud } from './gamehud.js';
 import { UI, Dialogue } from './ui.js';
 import { Sfx } from './sfx.js';
 import { FX } from './fx.js';
@@ -24,7 +25,7 @@ export class Fun {
   constructor(game) {
     this.g = game; this.t = 0; this.ready = false;
     this.s = this.load();
-    this.ui = new UI(this);
+    this.ui = new UI(this); this.gameHud = new GameHud(this.g);
     this.sfx = new Sfx(this);
     this.fx = new FX(this);
     this.dlg = new Dialogue(this);
@@ -87,7 +88,7 @@ export class Fun {
     // something you just did ("Busy", "Not now") always shows at once. (A splash and a toast at the same time: the
     // toast waits, hudlayout.js)
     const t0 = g.hud.toast.bind(g.hud), held = this.heldToasts = [];
-    g.hud.holdNews = () => !!(this.races.run || this.chime.on || this.wall.on);
+    g.hud.holdNews = () => !!(this.races.run || this.golf.hole || this.chime.on || this.wall.on);
     g.hud.toast = (title, text, ms = 4800, opt) => {
       if (opt && opt.ambient && g.hud.holdNews()) { if (!held.some(h => h[0] === title && h[1] === text)) held.push([title, text, ms, opt]); if (held.length > 3) held.shift(); return; }
       t0(title, text, ms);
@@ -163,9 +164,8 @@ export class Fun {
   // the objective panel under the goal line: disc golf and races draw their own, quests and hints go here
   hudLine() {
     const Q = this.quests, a = Q.active;
-    if (this.golf.hole) return;
+    if (this.golf.hole) { this.ui.setQuestHUD('', '', ''); return; }
     if (this.races.run) { this.ui.setQuestHUD('', '', ''); return; }
-    if (this.golf.round) { this.ui.setQuestHUD('Disc golf · round ' + this.golf.score(), '', '', null); return; }
     const T = this.g.tracker, onCompass = T && T.cur && T.cur.id === 'fun'; // the goal line already says it
     if (a) { const o = Q.goal(); this.ui.setQuestHUD('Quest · ' + a.def.title, onCompass ? '' : o ? o.label : a.def.brief, o && o.progress, o && o.frac); return; }
     const h = Q.goal();
