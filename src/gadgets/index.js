@@ -95,6 +95,8 @@ export class Gadgets {
       const grp = new THREE.Group(), geo = new THREE.SphereGeometry(0.1, 8, 6);
       const mesh = (m) => { if (!body) return new THREE.Mesh(geo, m); const o = new THREE.SkinnedMesh(body.geo, m); o.bind(skel, new THREE.Matrix4()); return o; };
       for (const m of ms) { const o = mesh(m); o.castShadow = true; o.receiveShadow = true; grp.add(o); for (const t of [m.map, m.bumpMap, m.emissiveMap]) if (t) R.initTexture(t); }
+      // the web line and the wings too: they are first drawn in the middle of a flight (the wings alone stopped it for 0.4 s)
+      for (const o of [this.air.lines[0].mesh, this.air.wings.mesh]) { const m = new THREE.Mesh(geo, o.material); m.castShadow = o.castShadow; m.receiveShadow = o.receiveShadow; m.frustumCulled = false; grp.add(m); if (o.material.map) R.initTexture(o.material.map); }
       grp.add(mesh(auraMaterial())); if (body) R.initTexture(suitUniforms().tMarks.value);
       g.warmCompile(grp, g.scene).then(done, done).then(() => geo.dispose());
     } catch (e) { done(); console.warn('suit warm-up skipped', e); }
