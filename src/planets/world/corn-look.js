@@ -1,11 +1,12 @@
 // How Harvest World looks. By day gold, barn red and cream under a big low sun; by night ink blue with lanterns and a harvest
 // moon. The rules are corn.js; corn-draw.js has what moves, corn-field.js the corn, corn-sky.js the sky and its light.
+import { QUILT, bare, tintGrass, wild } from './corn-quilt.js';
 import * as THREE from 'three';
 import { rules, AT, creek, fuse, chute, race, day, away, laneD } from './corn.js';
 import { dir, V, noise, smooth } from './land.js';
 import { chamfer, piece, COLORS as K, L, LOOKS, rng } from './draw.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { T, cyl, box, sph, tor, at, beam, plank, lathe, poly, lump, popcornGeo, pumpkin, cob, bale, tint } from './corn-geo.js';
+import { T, cyl, box, sph, tor, at, beam, plank, lathe, poly, lump, popcornGeo, pumpkin, cob, bale, tint, LOD } from './corn-geo.js';
 import { DAY, dressSky, lightAt } from './corn-sky.js';
 import { movers, camera } from './corn-draw.js';
 import { CornFields } from './corn-field.js';
@@ -94,18 +95,18 @@ export const looks = {
   pan(s, add) { const [h] = at(s), r = s.r; add(lathe([[r * 0.7, 0.02], [r * 0.86, h - 0.24], [r * 1.02, h - 0.02], [r * 1.0, h + 0.03], [r * 0.9, h - 0.04], [r * 0.78, h - 0.1], [0.01, h - 0.1]], 36), '#3b3a42', -1, 0, 0, 0, { metal: 1 }); add(tor(r * 0.99, 0.08, 8, 40), '#ffb52e', -1, 0, h, 0, { glow: 0.5 }); add(chamfer(0.34, 0.2, 1.7, 0.07), RED, -1, 0, h - 0.24, r + 0.75); add(cyl(r * 0.6, r * 0.7, 0.3, 24), IRON, -1, 0, -0.05, 0); for (let i = 0; i < 6; i++) { const a = i / 6 * T; add(cyl(0.05, 0.16, 0.34, 6), '#ff8a1e', -1, Math.sin(a) * r * 0.62, 0.12, Math.cos(a) * r * 0.62, { glow: 1 }); } for (const [x, z] of [[0, 0], [0.55, 0.3], [-0.5, 0.35], [0.2, -0.6], [-0.4, -0.45]]) heap(add, Math.round(x * 9 + 9), 0.2, x, h - 0.12, z); },
 };
 
-for (const k in looks) { const f = looks[k]; looks[k] = (s, ...a) => { NOW = s; f(s, ...a); NOW = null; }; }
+for (const k in looks) { const f = looks[k]; looks[k] = (s, add, view) => { NOW = s; LOD.k = view && view.low ? 0.5 : 1; f(s, add, view); NOW = null; }; }
 const Y0 = V(0, 1, 0), WELLS = [V(), V()], front = (d) => away(d, AT.yard) < 17 && d.dot(START) > -0.03 && Math.abs(d.dot(SIDE)) * R < 6, START = V(-0.766, 0, -0.643), SIDE = V(0.643, 0, -0.766); void Y0;
 const def = {
-  ...rules, looks, haze: 0.0040, sky: { ...DAY, stars: 0, clouds: 0.8, glow: 1 },
+  ...rules, looks, picture: { lat: 27, lon: 346, d: 3.5, fov: 52 }, haze: 0.0040, sky: { ...DAY, stars: 0, clouds: 0.8, glow: 1 },
   light: { sun: DAY.sun, power: 3.8, above: DAY.above, below: DAY.below, fill: 0.95, env: 0.5, at: (b, want) => lightAt(b, want) },
   waterLook: { color: '#2d6f9c' }, exposure: 1.02, camera,
-  ground: { base: { kind: 'grass', a: '#94781f', b: '#d79a34', layer: L.grass, rough: 0.95, detail: 0.75 }, path: { kind: 'dirt', a: '#c3a273', b: '#dcc094', layer: L.ground, rough: 0.95 }, second: { kind: 'corn', a: '#74492a', b: '#986238', layer: L.ground, soft: 0.5 }, cliff: { kind: 'dirt', a: '#8c4418', b: '#d9822c', layer: L.concrete, detail: 0.7, rough: 0.6 }, grass: { a: '#8f7a1e', b: '#f0bd50', h: 0.30, n: 9, gap: (d) => Math.abs(d.y) > 0.95 && WELLS.some(q => away(d, q) < 3.4) } },
+  ground: { glsl: QUILT, base: { kind: 'grass', a: '#94781f', b: '#d79a34', layer: L.grass, rough: 0.95, detail: 0.75 }, path: { kind: 'dirt', a: '#c3a273', b: '#dcc094', layer: L.ground, rough: 0.95, rim: '#f1e2bd' }, second: { kind: 'corn', a: '#74492a', b: '#986238', layer: L.ground, soft: 0.5 }, cliff: { kind: 'dirt', a: '#8c4418', b: '#d9822c', layer: L.concrete, detail: 0.7, rough: 0.6 }, grass: { a: '#8f7a1e', b: '#f0bd50', h: 0.30, n: 9, gap: (d) => bare(d, rules.height(d)) || (Math.abs(d.y) > 0.95 && WELLS.some(q => away(d, q) < 3.4)) } },
   trees(w) {
     const l = [], r = rng(4711), d = V(), day0 = [[6.6, 3.4, 0.35, 0.75], [5.6, 4.0, 0.5, 0.6], [7.2, 2.4, 0.3, 0.8]], nite = [[1.1, 1.5, 1.9, 0.35], [0.9, 1.3, 2.2, 0.4]]; let tries = 0; while (l.length < 74 && tries++ < 4000) { d.set(r() - 0.5, r() - 0.5, r() - 0.5); if (d.lengthSq() > 0.25) continue; d.normalize(); if ([[AT.yard, 27], [AT.barn, 22], [AT.popper, 33], [AT.tall, 19], [AT.field, 30], [AT.maze, 23], [AT.mill, 16], [AT.silo, 17], [AT.balloons, 17], [AT.scare, 20], [AT.down, 14]].some(([c, a]) => away(d, c) < a)) continue; if (creek.near(d)[0] < 7 || fuse.near(d)[0] < 7 || chute.near(d)[0] < 9 || race.near(d)[0] < 6) continue; const q = w.land.painted(d); if (q[0] < 1.6 || q[1] < 1.8) continue; if (w.free && !w.free(d, 2.2)) continue; if (l.some(t => t.p.distanceTo(d.clone().multiplyScalar(R)) < 6)) continue; const n = day(d) < 0.5, S = n ? nite : day0; l.push({ p: d.clone().multiplyScalar(R + w.land.gd(d) - 0.12), up: d.clone(), s: 5.6 + r() * 3.6, turn: r() * 6, tint: S[r() * S.length | 0], kind: r() * 4 | 0 }); } return l;
   },
   scenery(view, w) {
-    const put0 = view.put; view.put = function (site, f) { NOW = { e1: site.e1, e2: site.e2, n: site.n, ox: 0, oz: 0, y0: site.y0 }; put0.call(this, site, f); NOW = null; };
+    LOD.k = view.low ? 0.5 : 1; const put0 = view.put; view.put = function (site, f) { NOW = { e1: site.e1, e2: site.e2, n: site.n, ox: 0, oz: 0, y0: site.y0 }; put0.call(this, site, f); NOW = null; };
     const S = w.S, r = rng(99); WELLS[0].copy(S.well.n); WELLS[1].copy(S.down.n); // a cock on the barn, and what lies about in the yard
     view.put(S.barn, (add) => { add(cyl(0.05, 0.05, 2.6, 6), IRON, -1, 0, 16.4, 9.6); add(box(1.4, 0.05, 0.05), IRON, -1, 0, 16.7, 9.6); const c = [[-0.8, 0], [-0.62, 0.5], [-0.95, 0.82], [-0.35, 0.55], [0.1, 0.35], [0.35, 0.75], [0.42, 1.05], [0.62, 1.12], [0.95, 0.88], [0.68, 0.82], [0.62, 0.3], [0.3, -0.05], [0.08, -0.12], [0.05, -0.35], [-0.05, -0.35], [-0.1, -0.12]]; add(poly(c, 0.06), K.brass, -1, 0, 17.6, 9.57, { metal: 1 }); for (const [x, z] of [[-9.6, -9], [-8.9, -7.6], [9.4, 2]]) pumpkin(add, 0.5 + r() * 0.3, x, 0.4, z); });
     // the winch and the roof over the well: high enough to fall through
@@ -120,7 +121,7 @@ const def = {
     void e0;
   },
   dress(view, w) {
-    dressSky(view); const J = (l) => mergeGeometries(l), m = new THREE.Matrix4(), t = (x, y, z) => m.makeTranslation(x, y, z).clone(), stem = (x, z, h) => piece(cyl(0.012, 0.016, h, 4), '#7d7a30', -1, t(x, h / 2, z)), sun1 = (x, z, h, k) => [stem(x, z, h), piece(cyl(0.17 * k, 0.03, 0.05, 11).rotateX(0.9), '#ffbf1f', -1, t(x, h, z)), piece(sph(0.085 * k, 8, 6).scale(1, 0.6, 1).rotateX(0.9), '#4a2a12', -1, t(x, h + 0.025, z + 0.03))], drift = (d, s) => smooth(0.58, 0.7, noise(d.x * 9 + s, d.y * 9, d.z * 9)), open = (d, p) => p[0] > 0.5 && p[1] > 0.7 && !front(d) && w.free(d, 0.2);
+    dressSky(view); tintGrass(view, rules.height); const J = (l) => mergeGeometries(l), m = new THREE.Matrix4(), t = (x, y, z) => m.makeTranslation(x, y, z).clone(), stem = (x, z, h) => piece(cyl(0.012, 0.016, h, 4), '#7d7a30', -1, t(x, h / 2, z)), sun1 = (x, z, h, k) => [stem(x, z, h), piece(cyl(0.17 * k, 0.03, 0.05, 11).rotateX(0.9), '#ffbf1f', -1, t(x, h, z)), piece(sph(0.085 * k, 8, 6).scale(1, 0.6, 1).rotateX(0.9), '#4a2a12', -1, t(x, h + 0.025, z + 0.03))], drift = (d, s) => smooth(0.58, 0.7, noise(d.x * 9 + s, d.y * 9, d.z * 9)), open = (d, p) => p[0] > 0.5 && p[1] > 0.7 && wild(d) && !front(d) && w.free(d, 0.2);
     view.scatter({ geo: J([...sun1(0, 0, 0.95, 1.3), ...sun1(0.3, 0.16, 0.75, 1.1), ...sun1(-0.24, 0.22, 0.85, 1.2)]), n: 0.5, s: [0.8, 1.35], far: 34, where: (d, p) => (day(d) < 0.45 || !open(d, p) ? 0 : drift(d, 0)) });
     const poppy = (x, z, h, c) => [stem(x, z, h), piece(cyl(0.1, 0.03, 0.07, 7), c, -1, t(x, h, z))]; view.scatter({ geo: J([...poppy(0, 0, 0.42, '#e2431e'), ...poppy(0.2, 0.1, 0.34, '#ef5a26'), ...poppy(-0.17, 0.19, 0.38, '#d63515')]), n: 0.7, s: [0.8, 1.3], far: 30, where: (d, p) => (day(d) < 0.45 || !open(d, p) ? 0 : drift(d, 31)) });
     const bell = (x, z, h) => [stem(x, z, h), piece(cyl(0.03, 0.075, 0.1, 7), '#7fa8ff', -1, t(x, h, z), { glow: 0.6 })]; view.scatter({ geo: J([...bell(0, 0, 0.4), ...bell(0.22, 0.1, 0.3), ...bell(-0.15, 0.2, 0.34)]), n: 0.6, s: [0.8, 1.4], far: 34, where: (d, p) => (day(d) > 0.3 || !open(d, p) ? 0 : drift(d, 12)) });

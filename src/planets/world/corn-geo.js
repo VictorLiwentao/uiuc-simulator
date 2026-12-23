@@ -2,11 +2,13 @@
 import * as THREE from 'three';
 import { V, noise } from './land.js';
 import { chamfer, L } from './draw.js';
-export const T = Math.PI * 2, cyl = (a, b, h, n = 24, open = false) => new THREE.CylinderGeometry(a, b, h, n, 1, open), box = (w, h, l) => new THREE.BoxGeometry(w, h, l), sph = (r, a = 18, b = 12) => new THREE.SphereGeometry(r, a, b), tor = (r, t, a = 8, b = 40) => new THREE.TorusGeometry(r, t, a, b).rotateX(Math.PI / 2), at = (s) => [s.h - s.y0, s.lo - s.y0];
+// (on Low everything round has fewer corners: LOD.k)
+export const LOD = { k: 1 }, few = (n) => (n <= 8 ? n : Math.max(8, Math.round(n * LOD.k)));
+export const T = Math.PI * 2, cyl = (a, b, h, n = 24, open = false) => new THREE.CylinderGeometry(a, b, h, few(n), 1, open), box = (w, h, l) => new THREE.BoxGeometry(w, h, l), sph = (r, a = 18, b = 12) => new THREE.SphereGeometry(r, few(a), Math.max(5, few(b))), tor = (r, t, a = 8, b = 40) => new THREE.TorusGeometry(r, t, LOD.k < 1 ? Math.max(4, a >> 1) : a, few(b)).rotateX(Math.PI / 2), at = (s) => [s.h - s.y0, s.lo - s.y0];
 const UP = V(0, 1, 0), along = (g, a, d) => g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.normalize())).translate(a.x, a.y, a.z);
 export const beam = (a, b, r0, r1 = r0, n = 8) => { const d = b.clone().sub(a), l = d.length(); return along(cyl(r1, r0, l, n).translate(0, l / 2, 0), a, d); };
 export const plank = (a, b, w, t) => { const d = b.clone().sub(a), l = d.length(); return along(box(w, l, t).translate(0, l / 2, 0), a, d); };
-export const lathe = (pts, n = 32) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), n);
+export const lathe = (pts, n = 32) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), few(n));
 export const flat = (shape, d) => new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: false, curveSegments: 14 });
 export function poly(pts, d) { const s = new THREE.Shape(); pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); s.closePath(); return flat(s, d); }
 export function lump(r, seed, k = 0.28, sq = 0.8, d = 2) { const g = new THREE.IcosahedronGeometry(r, d), p = g.attributes.position, v = V(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = noise(v.x * 1.9 / r + seed, v.y * 1.9 / r, v.z * 1.9 / r); v.multiplyScalar(1 - k / 2 + k * n); p.setXYZ(i, v.x, v.y * sq, v.z); } g.computeVertexNormals(); return g; }
@@ -37,7 +39,7 @@ export function cornGeo(near) {
 }
 // ---- a pumpkin, radius about r, its middle at x, y, z. face: cut out, with a light in it
 export function pumpkin(add, r = 1, x = 0, y = 0, z = 0, face = false, col = '#ee7414') {
-  const g = new THREE.SphereGeometry(1, 40, 18), p = g.attributes.position, rib = (a) => Math.abs(Math.sin(a * 5)) ** 0.7; for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), k = Math.hypot(X, Z), q = 1 - 0.11 * (1 - rib(Math.atan2(Z, X))) * k; p.setXYZ(i, X * q, Y * 0.86 - 0.12 * Math.exp(-((k / 0.3) ** 2)) * Math.sign(Y), Z * q); } g.computeVertexNormals(); add(g.scale(r, r, r), col, -1, x, y, z, { shade: (a, b, c) => 0.62 + 0.45 * rib(Math.atan2(c, a)) }); add(cyl(0.07 * r, 0.13 * r, 0.36 * r, 7).rotateZ(0.25), '#6b7a2c', L.bark, x, y + 0.86 * r, z);
+  const g = new THREE.SphereGeometry(1, few(40), few(18)), p = g.attributes.position, rib = (a) => Math.abs(Math.sin(a * 5)) ** 0.7; for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), k = Math.hypot(X, Z), q = 1 - 0.11 * (1 - rib(Math.atan2(Z, X))) * k; p.setXYZ(i, X * q, Y * 0.86 - 0.12 * Math.exp(-((k / 0.3) ** 2)) * Math.sign(Y), Z * q); } g.computeVertexNormals(); add(g.scale(r, r, r), col, -1, x, y, z, { shade: (a, b, c) => 0.62 + 0.45 * rib(Math.atan2(c, a)) }); add(cyl(0.07 * r, 0.13 * r, 0.36 * r, 7).rotateZ(0.25), '#6b7a2c', L.bark, x, y + 0.86 * r, z);
   if (face) { const f = (pts) => add(poly(pts.map(([a, b]) => [a * r, b * r]), 0.05).translate(0, 0, 0.93 * r), '#ffc33a', -1, x, y, z, { glow: 1 }); f([[-0.46, 0.12], [-0.14, 0.12], [-0.3, 0.42]]); f([[0.14, 0.12], [0.46, 0.12], [0.3, 0.42]]); f([[-0.5, -0.12], [-0.3, -0.18], [-0.2, -0.08], [-0.08, -0.2], [0.08, -0.1], [0.2, -0.2], [0.3, -0.1], [0.5, -0.12], [0.3, -0.38], [0, -0.46], [-0.3, -0.38]]); }
 }
 // ---- a cob, h high: rows of kernels, and the husk pulled down round it

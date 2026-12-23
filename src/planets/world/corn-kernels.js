@@ -11,6 +11,9 @@
 import { V } from './land.js';
 const cl = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (x) => 1 - (1 - cl(x, 0, 1)) ** 3;
 export const GROW = 0.26, SPRING = 3.0, HOT = 1.6;
+const teach = (w) => { const say = (keys, hand) => w.tip(keys, hand, 5);
+  say('Jump, then <kbd>C</kbd> in the air: stomp it', 'Jump, then Stomp in the air');   // (one for keys, one for a phone)
+};
 export class Kernels {
   constructor(w) {
     this.w = w; this.list = []; this.ears = []; w.kernels = this; w.thing(this); this.m = V(); this.o = [0, 0, 0]; this.n = 0;
@@ -31,7 +34,7 @@ export class Kernels {
   }
   // a cloud on the water goes with it
   float(k, s) { const q = k.raft, u = q.u0 + Math.max(0, k.t - 0.6) * q.v / q.line.len; const c = q.line.at(Math.min(q.u1, u)), t = this.m.copy(q.line.at(Math.min(1, u + 0.012))).sub(q.line.at(Math.max(0, u - 0.004))); s.n.copy(c); s.ox = 0; s.oz = 0; s.e2.copy(t).addScaledVector(c, -t.dot(c)).normalize(); s.e1.crossVectors(s.e2, c).normalize(); k.u = u; k.lift = (q.y - k.base) * ease(k.t / 0.9); if (u >= q.u1 && k.t < k.stay - 2.4) k.t = k.stay - 2.4; }
-  land(k, stomp) { const w = this.w; k.hit = w.t; if (k.st === 'cloud') { k.sq = 1; if (stomp) { w.after = () => { w.body.push.multiplyScalar(0.4); w.body.throwUp(12.6); }; w.sfx('boing', 1); } else w.sfx('boing', 0.35); return; } if (stomp) this.pop(k, 'stomp'); else { k.wob = 1; if (!w.taughtPop) { w.taughtPop = true; w.tip('Jump, then <kbd>C</kbd> in the air: stomp it', 'Jump, then Stomp in the air', 5); } } }
+  land(k, stomp) { const w = this.w; k.hit = w.t; if (k.st === 'cloud') { k.sq = 1; if (stomp) { w.after = () => { w.body.push.multiplyScalar(0.4); w.body.throwUp(12.6); }; w.sfx('boing', 1); } else w.sfx('boing', 0.35); return; } if (stomp) this.pop(k, 'stomp'); else { k.wob = 1; if (!w.taughtPop) { w.taughtPop = true; teach(w); } } }
   pound() { const b = this.w.body; for (const k of this.list) if (k.st === 'raw' && !k.s.off && b.on !== k.s && this.beside(k) < k.r + 1.0 && Math.abs(b.h - k.base) < 1.6) { this.pop(k, 'stomp'); return; } }
   // how far the body's middle is from its middle, across
   beside(k) { const o = this.w.land.local(k.s, this.w.body.pos, this.o); return o[2] < 0 && o[2] < -20 ? 1e9 : Math.hypot(o[0], o[1]); }
