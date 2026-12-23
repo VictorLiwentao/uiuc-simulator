@@ -485,7 +485,7 @@ async function boot() {
     try { update(dt, focus); } finally { input.endFrame(); draw(dt, focus); }
   }
   // up on a planet (planets/index.js) the campus stands still: only what is up there, the people online and the clock go on
-  function away(dt) { game.space.update(dt); acts.audio.update(dt, game); fun.ui.update(dt); fun.fx.update(dt); mp.update(dt); stats.update(dt); passport.update(dt); music.update(dt); }
+  function away(dt) { game.space.update(dt); acts.audio.update(dt, game); acts.audio.rain(0); fun.ui.update(dt); fun.fx.update(dt); mp.update(dt); stats.update(dt); passport.update(dt); music.update(dt); }
   function update(dt, focus) {
     if (game.space) { away(dt); return; }
     streaming.update();
