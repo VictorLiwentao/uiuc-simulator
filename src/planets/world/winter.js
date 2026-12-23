@@ -41,7 +41,7 @@ export function height(d) {
   { const [a, u] = creek.near(d); if (a < 15) { h = (h) * smooth(4.6, 13, a) + 0; const deep = 0.55 + 2.4 * smooth(FROZEN, FROZEN + 0.012, u); h -= deep * smooth(4.9, 3.7, a); } }
   // the blue canyon, and the round cave at its end
   { const [a, u] = canyon.near(d); if (a < 15) { const w = 4 + 0.7 * Math.sin(u * 15), deep = 8.5 * smooth(0, 0.2, u); h = 1.6 + (h - 1.6) * smooth(8, 15, a); h -= deep * smooth(w + 2.3, w, a); } }
-  { const a = away(d, AT.cave); if (a < 22) { const [q, u] = canyon.near(d), mouth = q < 4.6 && u < 0.97; h = 1.6 + (h - 1.6) * smooth(14, 22, a); if (!mouth || a < 11.5) h = Math.min(h, 1.6 - 8.5 * smooth(13.2, 11.6, a)); } }
+  { const a = away(d, AT.cave); if (a < 22) { const [q, u] = canyon.near(d), mouth = q < 7 && u < 0.97, rim = 1.6 + (h - 1.6) * smooth(14, 22, a); h = mouth ? Math.min(h, rim) : rim; if (!mouth || a < 11.5) h = Math.min(h, 1.6 - 8.5 * smooth(13.2, 11.6, a)); } }
   // the palace stands on a hill, with a moat
   { const a = away(d, AT.palace); if (a < 32) { h = 3 + (h - 3) * smooth(21, 32, a); h -= 3.6 * smooth(12.2, 13.6, a) * smooth(19.6, 18.2, a); } }
   return h;
@@ -51,7 +51,7 @@ const stone = [[AT.springs, 9.5], [AT.scale, 7.5], [AT.palace, 11.8]];
 export function paint(d) {
   let ice = 9, st = 9, sh = 0; const [c, u] = creek.near(d); if (u < FROZEN + 0.02) ice = Math.min(ice, Math.max(c - 3.7, (0.05 - u) * creek.len));
   for (const w of walks) st = Math.min(st, w.near(d)[0] - 1.05); for (const [p, r] of stone) st = Math.min(st, away(d, p) - r);
-  const g = away(d, AT.green); st = Math.min(st, Math.abs(g - 12.2) - 0.9, g < 13 ? Math.min(Math.abs(d.x), 9) * R - 0.9 : 9, g - 3.6);
+  const g = away(d, AT.green); st = Math.min(st, Math.abs(g - 14.2) - 0.9, g - 3.3);
   { const [a, u2] = canyon.near(d); if (a < 5.5 && u2 > 0.05) { sh = 0.12; for (const k of [0.47, 0.66]) st = Math.min(st, Math.max(a - 6, Math.abs(u2 - k) * canyon.len - 1.1)); } } { const a = away(d, AT.cave); if (a < 13) { ice = Math.min(ice, 3.2 - a > 0 ? a - 3.2 : 9); sh = 0.25; } }
   return [cl(ice, -9, 9), cl(st, -9, 9), sh];
 }
@@ -97,7 +97,7 @@ export const rules = {
 
     // ================================================================ the frozen creek and the lake
     { const path = [], talk = 'Skates are for the slow. To the orange flag!'; for (let i = 0; i <= 14; i++) path.push(pt(creek.at(0.03 + (FROZEN - 0.06) * i / 14), 0.04)); w.goal({ id: 'race', kind: 'race', name: 'Figure Eight to Ten', hint: 'Where the creek begins, a squirrel is warming up. Leap; ice remembers speed.', path, speed: 8.7, talk, near: 3.2 }); }
-    X.thaw = new Thaw(w, creek, FROZEN); { const e = along(creek, 0.955, 0); e.cyl(0, 0, 2, 0.1, { lo: -4, look: 'rock' }); X.thinEnd = e; }
+    X.thaw = new Thaw(w, creek, FROZEN); { const e = along(creek, 0.955, 0); e.y0 = -0.9; e.cyl(0, 0, 2, 0.55, { lo: -3, look: 'rock' }); w.find('thin').p.copy(e.p(0, 1.8, 0)); X.thinEnd = e; }
     const K = X.lake = w.siteOn(AT.lake, V(0, 1, 0), 0); K.cyl(0, 0, 3, 0.7, { lo: -4, look: 'isle' }); K.cyl(0.4, 0.6, 1.4, 2.6, { lo: 0, look: 'rock' }); press('lake', K.at(-8, 18)); w.goal({ id: 'raft', name: 'Meltwater', hint: 'An island in the lake, and no boat. Something round floats very well. For a while.', p: K.p(0.4, 4, 0.6) }); w.leaves(K.p(-13, 1.6, 2.6), K.p(-5, 1.6, 1), 5);
 
     // ================================================================ the big icicle

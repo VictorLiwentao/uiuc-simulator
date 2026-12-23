@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { V, noise, TALL } from './land.js';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), YUP = V(0, 1, 0);
-export const SMALL = 0.5, BIG = 1.7, GROW = 0.034, MELT = 0.03, POOL = 14;
+export const SMALL = 0.5, BIG = 1.7, GROW = 0.034, MELT = 0.022, POOL = 14;
 
 export class Balls {
   constructor(w) { this.w = w; w.balls = this; this.presses = []; this.hot = []; this.t1 = V(); this.t2 = V(); this.t3 = V(); this.t4 = V(); this.q = new THREE.Quaternion(); this.list = Array.from({ length: POOL }, (_, i) => ({ i, on: false, held: false, r: SMALL, p: V(0, 1, 0), h: 0, v: V(), vy: 0, air: false, wet: false, up: V(0, 1, 0), q: new THREE.Quaternion(), from: null, idle: 0, show: 0, run: 0, last: V(), mark: 0 })); w.thing(this); }
@@ -60,11 +60,11 @@ export class Balls {
   }
   // you and a ball: push, kick, mount
   meet(b, dt, w) {
-    const me = w.body, m = me.m; if (me.ride) return false; const d = this.t1.subVectors(me.pos, b.p), hh = d.dot(b.up), lat = d.addScaledVector(b.up, -hh), l = lat.length() || 1e-4; if (l > b.r + 0.9 || hh > b.r * 2 + 0.5 || hh < -1.7) return false; const rc = hh > b.r ? Math.sqrt(Math.max(0, b.r * b.r - (hh - b.r) ** 2)) : hh < 0 && hh > -TALL ? b.r * 0.9 : b.r; if (hh < 0 && !m.airborne) return this.shove(b, me, lat, l, dt);
+    const me = w.body, m = me.m; if (me.ride) return false; const d = this.t1.subVectors(me.pos, b.p), hh = d.dot(b.up), lat = d.addScaledVector(b.up, -hh), l = lat.length() || 1e-4; if (l > b.r + 0.9 || hh > b.r * 2 + 0.5 || hh < -1.7) return false; const rc = hh > b.r ? Math.sqrt(Math.max(0, b.r * b.r - (hh - b.r) ** 2)) : hh < 0 && hh > -TALL ? b.r * 0.9 : b.r; if (hh < -0.5 && !m.airborne) return this.shove(b, me, lat, l, dt);
     if (m.airborne || hh > b.r * 2 - 0.35) {
       if (m.mode === 'stomp') { if (l < b.r * 0.95 + 0.2 && hh > b.r * 1.3) { b.r = Math.max(0.42, b.r * 0.86); me.throwUp(12.4, 1); w.emit('bounce', b, true); w.fx('puff', b.p, { n: 14, k: 1 + b.r, c: '#f4faff' }); } return false; }
       if ((m.mode === 'dive' || m.mode === 'leap') && l < rc + 0.6 && hh < b.r * 1.5) return this.kick(b, me, w);
-      if (l < rc + 0.45 && m.vy < 4.2 && (m.mode !== 'fall' || hh > b.r * 1.6) && b.r * 2 - hh < 2.05 && me.can(b) && m.mode !== 'ledge') { this.mount(b, me, w); return false; }
+      if (l < rc + 0.45 && m.vy < 4.2 && (m.mode !== 'fall' || hh > b.r * 1.6 || (hh > b.r && me.airT > 0.14)) && b.r * 2 - hh < 2.05 && me.can(b) && m.mode !== 'ledge') { this.mount(b, me, w); return false; }
       if (l < rc + 0.3 && hh < b.r * 1.9) return this.shove(b, me, lat, l, dt, 0.5); return false;
     }
     if (m.mode === 'slide' && l < rc + 0.6) return this.kick(b, me, w);
