@@ -21,6 +21,7 @@
 // ?debug) checks, after every scene update, that each object's matrices are exactly what stock three.js would have
 // computed, and logs each object it finds wrong as an error.
 
+import { OCC, occluded } from './occlude.js';
 let serial = 1;   // world matrix versions (each recompute takes the next number)
 let gen = 1;      // what objects keep counts only if made in this generation (a new one each time the skips come back on)
 let swap = null;
@@ -40,6 +41,7 @@ export function installMatrixSkips(THREE) {
     this.v = 0;        // version of the world matrix
     this.parent = null; this.pv = 0;   // the parent and the version of its world matrix it was made from
     this.sphere = undefined;           // the culling sphere in world space (intersectsObject)
+    this.box = undefined; this.occ = undefined;   // ... and the box, and where it was last seen (occlude.js)
   }
   const kept = (o) => { let k = o._kept; if (k === undefined) k = o._kept = new Kept(); return k; };
 
@@ -116,7 +118,11 @@ export function installMatrixSkips(THREE) {
       w.sphere.copy(s).applyMatrix4(object.matrixWorld);
       w.v = k.v; w.src = s; w.x = c.x; w.y = c.y; w.z = c.z; w.r = s.radius;
     }
-    return this.intersectsSphere(w.sphere);
+    if (!this.intersectsSphere(w.sphere)) return false;
+    // behind a building? (the camera's own frustum only: it asks first, the sun's asks later with another)
+    if (!OCC.active) return true;
+    if (OCC.fr === null) OCC.fr = this; else if (OCC.fr !== this) return true;
+    return !occluded(object, k, w.sphere, s);
   };
   const mine = { updateMatrix: P.updateMatrix, updateMatrixWorld: P.updateMatrixWorld, updateWorldMatrix: P.updateWorldMatrix, intersectsObject: F.intersectsObject };
   swap = (on) => {

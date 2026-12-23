@@ -12,6 +12,7 @@ import { packColors, checkPacked } from './pack.js';
 import { poolMeshes } from './pool.js';
 import { bakeRoofMapSliced } from './roofmap.js';
 import { fillHeights } from './solids.js';
+import { reoccluders } from './occlude.js';
 import { isTouch, params } from './config.js';
 import { bus } from './bus.js';
 import { nextTask } from './frame.js';
@@ -174,6 +175,7 @@ export class Streaming {
           const recs = [];
           for (const r of batch) for (const id of r.meta.osm || []) for (const rec of this.records.get(id) || []) recs.push(rec);
           g.solidBytes = (g.solidBytes || 0) + fillHeights(recs, () => g.roof);
+          await pause(); reoccluders(recs);
         }
       }
     } catch (e) { console.warn('roof bake skipped', e); }

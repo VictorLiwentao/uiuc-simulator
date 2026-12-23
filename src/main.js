@@ -17,6 +17,7 @@ import { setPeopleQuality, peopleIndex } from './avatars.js';
 import { SPAWN, isTouch, params, proj, unproj } from './config.js';
 import { bakeRoofMap } from './roofmap.js';
 import { fillHeights } from './solids.js';
+import { OCC, keepBoxes, occluders, beginOcclusion, endOcclusion } from './occlude.js';
 import { buildProps } from './props.js';
 import { HUD } from './hud.js';
 import { Activities } from './activities.js';
@@ -80,7 +81,8 @@ startWebAnalytics();   // (the same: Cloudflare counts a visit even if it ends b
 const TERRAIN = !params.has('flat');
 installTerrainShaders();
 // matrices and culling bounds are worked out again only for what moved (matrices.js); ?allmatrices: stock three.js
-if (!params.has('allmatrices')) installMatrixSkips(THREE);
+keepBoxes(THREE); if (!params.has('allmatrices')) installMatrixSkips(THREE);
+if (params.has('debug')) window.__occ = Object.assign(OCC, { begin: beginOcclusion, end: endOcclusion });
 if (params.has('matrixaudit')) matrixAudit(THREE, true);   // and every object found wrong is logged as an error
 
 const setLoad = (f, m) => window.__setLoad && window.__setLoad(f, m);
@@ -399,6 +401,7 @@ async function boot() {
       // a footprint a landmark not yet built draws stays a plain block (its stand-in) until that landmark is finished
       const hidden = new Set(hiddenIds), built = new Set(landmarks.list.flatMap(l => l.meta.osm || []));
       game.solidBytes = fillHeights(buildings.records, r => (hidden.has(r.id) ? (built.has(r.id) ? roof : null) : city));
+      if (!params.has('noocc')) occluders(buildings.records, terrain);
       player.noRays = true; held.drop = true; for (const a of held.list) dropArray.call(a);
     }
   } catch (e) { console.warn('roof map skipped', e); }
@@ -540,7 +543,8 @@ async function boot() {
     blockShops.update(dt); blockProbe.update();
     handlebar.settle();
     rig.guardNear();   // (a camera moved after the rig placed it draws with the default near plane)
-    post.render(dt);
+    camera.updateMatrixWorld(); if (!game.indoors) beginOcclusion(camera);
+    try { post.render(dt); } finally { endOcclusion(); }
   }
   function loop() {
     if (B.failed) return;
