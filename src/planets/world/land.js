@@ -6,7 +6,7 @@
 // grid (draw.js), so what you see is what you stand on.
 //
 // A solid has its own axes (n up, e1, e2) and stands with its middle at (ox, oz) across them:
-//   box  { w, l: half sizes, h: top, lo: bottom }      cyl { r, h, lo }        ramp { w, l, h0, h1: top at -e2 and at +e2, lo }
+//   box  { w, l: half sizes, h: top, lo: bottom }      cyl { r, h, lo }        ramp { w, l, h0, h1: top at -e2 and at +e2, lo, or thick: a plank }
 //   sph  { r, y: middle }  (you can stand on its top)  log { r, l, y } (a cylinder lying along e2)
 // Heights are above R along n. thin: you can bump into it but not stand on it. soft: you can stand on it but pass through from
 // below and the side. off: not there now. move(s, T): called every step for things that move; it changes h, lo, ox, oz, y or turn().
@@ -76,7 +76,7 @@ export class Land {
   local(s, p, o = this._o) { o[0] = p.x * s.e1.x + p.y * s.e1.y + p.z * s.e1.z - s.ox; o[1] = p.x * s.e2.x + p.y * s.e2.y + p.z * s.e2.z - s.oz; o[2] = p.x * s.n.x + p.y * s.n.y + p.z * s.n.z - this.R; return o; }
   over(s, o, g = 0) { switch (s.k) { case 'box': case 'ramp': return Math.abs(o[0]) < s.w + g && Math.abs(o[1]) < s.l + g; case 'log': return Math.abs(o[0]) < s.r + g && Math.abs(o[1]) < s.l + g; default: return o[0] * o[0] + o[1] * o[1] < (s.r + g) * (s.r + g); } }
   top(s, o) { switch (s.k) { case 'ramp': return s.h0 + (s.h1 - s.h0) * clamp((o[1] / s.l + 1) / 2, 0, 1); case 'sph': return s.y + Math.sqrt(Math.max(0, s.r * s.r - o[0] * o[0] - o[1] * o[1])); case 'log': return s.y + Math.sqrt(Math.max(0, s.r * s.r - o[0] * o[0])); default: return s.h; } }
-  bottom(s, o) { switch (s.k) { case 'sph': return s.y - Math.sqrt(Math.max(0, s.r * s.r - o[0] * o[0] - o[1] * o[1])); case 'log': return s.y - Math.sqrt(Math.max(0, s.r * s.r - o[0] * o[0])); default: return s.lo; } }
+  bottom(s, o) { switch (s.k) { case 'ramp': return s.thick ? this.top(s, o) - s.thick : s.lo; case 'sph': return s.y - Math.sqrt(Math.max(0, s.r * s.r - o[0] * o[0] - o[1] * o[1])); case 'log': return s.y - Math.sqrt(Math.max(0, s.r * s.r - o[0] * o[0])); default: return s.lo; } }
   // the highest thing to stand on under feet at p (which is at height h), a step of `up` allowed. this.on: the solid, or null for the ground
   floor(p, h, up = 0.3) {
     let best = this.ground(p.x, p.y, p.z); this.on = null; const L = this.R + h, o = this._o;
@@ -91,7 +91,7 @@ export class Land {
   resolve(p, h, rad = 0.35, tall = TALL, step = 0.3) {
     let hit = false; const o = this._o; this.hit = null; this.n = this.n || V();
     this.each(p, (s) => {
-      if (s.soft) return; this.local(s, p, o); if (o[2] < -this.R * 0.5 || !this.over(s, o, rad)) return; const t = s.k === 'sph' || s.k === 'log' ? s.h : this.top(s, o); if (o[2] > t - step || o[2] + tall < s.lo) return;
+      if (s.soft) return; this.local(s, p, o); if (o[2] < -this.R * 0.5 || !this.over(s, o, rad)) return; const t = s.k === 'sph' || s.k === 'log' ? s.h : this.top(s, o); if (o[2] > t - step || o[2] + tall < (s.k === 'ramp' && s.thick ? t - s.thick : s.lo)) return;
       let dx = 0, dy = 0;
       if (s.k === 'sph') { const m = clamp(s.y - o[2], 0, tall), y = o[2] + m - s.y, r = Math.sqrt(Math.max(0, s.r * s.r - y * y)), d = Math.hypot(o[0], o[1]) || 1e-6, k = r + rad - d; if (k <= 0 || o[2] > s.y + s.r * 0.5) return; dx = o[0] / d * k; dy = o[1] / d * k; }
       else if (s.k === 'log') { const m = clamp(s.y - o[2], 0, tall), y = o[2] + m - s.y, r = Math.sqrt(Math.max(0, s.r * s.r - y * y)), ex = r + rad - Math.abs(o[0]), ey = s.l + rad - Math.abs(o[1]); if (ex <= 0 || o[2] > s.y + s.r * 0.6) return; if (ex < ey) dx = ex * Math.sign(o[0] || 1); else dy = ey * Math.sign(o[1] || 1); }

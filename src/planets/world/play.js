@@ -30,7 +30,7 @@ export class Walker {
 export class World {
   constructor(def, save = {}) {
     this.def = def; this.id = def.id; this.on = {}; this.land = new Land(def); this.body = new Body(this.land); this.save = save; this.solids = this.land.solids; this.leafs = []; this.goals = []; this.things = []; this.rails = []; this.vines = []; this.winds = []; this.geese = []; this.rollers = []; this.plates = []; this.fallers = []; this.signs = []; this.mid = V(); this.t1 = V(); this.t2 = V(); this.beatAt = null; this.bpm = def.bpm || 100;
-    this.body.onMove = (k, d) => this.moved(k, d); def.build(this); if (!this.start) this.start = this.site(90, 0); for (const s of this.solids) { if (s.falls) this.fallers.push(s); if (s.plate) this.plates.push(s); } this.land.index(); this.reset();
+    this.body.onMove = (k, d) => this.moved(k, d); def.build(this); if (!this.start) this.start = this.site(90, 0); for (const s of this.solids) { if (s.falls) this.fallers.push(s); if (s.plate) this.plates.push(s); if ((s.plate || s.launch || s.drum) && s.k === 'cyl' && !s.move && s.h - s.y0 < 0.8) { let g = -99; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, p = this.t1.copy(s.n).multiplyScalar(this.land.R).addScaledVector(s.e1, s.ox + Math.cos(a) * s.r).addScaledVector(s.e2, s.oz + Math.sin(a) * s.r); g = Math.max(g, this.land.ground(p.x, p.y, p.z)); } s.h = Math.max(s.h, g + (s.plate ? 0.12 : 0.35)); } }   // (on a slope: high enough to stand clear of the grass all round) this.land.index(); this.reset();
   }
   emit(k, ...a) { if (this.on[k]) this.on[k](...a); }
   fx(kind, p, o = {}) { this.emit('fx', kind, p, o); }                 // 'burst' { n, c: [colours], sp } | 'puff' { n, k } | 'ring' { r }
@@ -67,11 +67,11 @@ export class World {
 
   // ---------------------------------------------------------------- playing
   reset() {
-    this.t = 0; this.stun = 0; this.fell = 0; this.pause = 0; this.wallet = this.save.leaves || 0; this.found = this.save.got || (this.save.got = {}); this.land.T.t = 0; this.chain = 0;
+    this.t = 0; this.stun = 0; this.safeT = 0; this.fell = 0; this.pause = 0; this.wallet = this.save.leaves || 0; this.found = this.save.got || (this.save.got = {}); this.land.T.t = 0; this.chain = 0;
     for (const l of this.leafs) l.got = false; for (const s of this.fallers) { s.off = false; s.ft = 0; s.fy = 0; } for (const g of this.goals) this.wind0(g); for (const g of this.geese) this.gooseHome(g); for (const o of this.things) if (o.reset) o.reset(this);
-    this.body.place(this.start.n, this.start.e2, this.def.drop || 0); this.body.safe.p.copy(this.start.p(0, 0, 0)); this.body.safe.fwd.copy(this.start.e2);
+    this.body.past.length = 0; this.homeT = -99; this.body.place(this.start.n, this.start.e2, this.def.drop || 0); this.body.safe.p.copy(this.start.p(0, 0, 0)); this.body.safe.fwd.copy(this.start.e2);
   }
-  wind0(g) { g.got = false; g.prog = 0; g.run = 0; g.out = g.kind === 'spot'; g.slow = 0; if (g.who) { if (g.kind === 'chase') { g.who.reset(); g.slips0 = g.slips ?? 1; g.tired = 0; g.free = 0; g.juke = 0; g.scared = false; } else this.runner(g, 0); } if (g.plates) for (const s of g.plates) { s.lit = 0; s.goal = g; } if (g.bells) for (const s of g.bells) s.goal = g; }
+  wind0(g) { g.state = ''; g.cool = 0; g.said = 0; g.away = false; g.outT = 0; g.got = false; g.prog = 0; g.run = 0; g.out = g.kind === 'spot'; g.slow = 0; if (g.who) { if (g.kind === 'chase') { g.who.reset(); g.slips0 = g.slips ?? 1; g.tired = 0; g.free = 0; g.juke = 0; g.scared = false; } else this.runner(g, 0); } if (g.plates) for (const s of g.plates) { s.lit = 0; s.goal = g; } if (g.bells) for (const s of g.bells) s.goal = g; }
   have(id) { return !!this.found[id]; }
   get count() { let n = 0; for (const g of this.goals) if (this.found[g.id]) n++; return n; }
   // a piece comes out (into the open)
@@ -110,7 +110,8 @@ export class World {
     for (const s of this.signs) { const near = s.p.distanceToSquared(b.pos) < 9; if (near && !s.on) this.emit('tip', s.text, s.touch, 6); s.on = near; }
   }
   // back to the last firm ground
-  home() { const b = this.body; b.back(b.safe.p, b.safe.fwd, 1.6); this.emit('back'); }
+  // (again and again at one place: further back each time, and in the end to the start)
+  home() { const b = this.body; this.again = this.t - (this.homeT || -99) < 3.5 ? (this.again || 0) + 1 : 0; this.homeT = this.t; if (this.again) { const q = b.past.pop(); b.safe.p.copy(q && this.again < 5 ? q : this.start.p(0, 0, 0)); } b.back(b.safe.p, b.safe.fwd, 1.6); this.emit('back'); }
   hurt(from, k = 1) { if (this.stun > 0 || (this.safeT || 0) > this.t) return false; if (!this.body.knock(from, k)) return false; this.stun = 0.45; this.safeT = this.t + 1.3; this.emit('hurt', from); return true; }
 
   // ---------------------------------------------------------------- the pieces of glass
