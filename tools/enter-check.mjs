@@ -29,6 +29,7 @@ try {
     const door = await p.evaluate((id) => !!game.fun.games.get(id).door, id); at = await until(s => s.prompt && s.state === 'play' && (!door || s.inside) && !/^(Leave|Enter) /.test(s.prompt), 14000); if (!at) why.push(`no prompt where Go takes you (${JSON.stringify(await st())})`);
     if (at) {
       await wait(500); if (PHONE) await p.evaluate(() => { const q = game.activities.prompt; q && q.onInteract && q.onInteract(); }); else await p.keyboard.press('KeyE');
+      if (id === 'planet') { await p.waitForSelector('#stars.on', { timeout: 6000 }).then(() => p.evaluate(() => document.querySelector('#stars .w').click())).catch(() => why.push('no star map')); }
       on = await until(s => (s.hands || s.stage || s.card) && !s.planetBusy, 12000); if (!on) why.push(`"${at.prompt}" does not start it (${JSON.stringify(await st())})`);
       await wait(1600);
       for (let i = 0; i < 3; i++) { const s = await st(); if (!s.busy && !s.hands && !s.stage && !s.card) break; await p.keyboard.press(s.hands && !s.card ? 'Backspace' : 'Escape'); await wait(1300); }
