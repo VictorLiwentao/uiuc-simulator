@@ -6,7 +6,7 @@
 // it on a flute, a harp or a piano, the bike gives it a beat, swinging and flying let it soar on strings and brass, a
 // race turns it to the minor, night plays it at half speed on a piano. Between statements there are rests, long ones
 // when you only walk about: the campus itself is heard then.
-import { WORLD_THEME, WORLD_SEC, WORLD_BEAT, WORLD_OST, WORLD_MOODS, NEAR, nearKind } from './worlds.js';
+import { WORLD_THEME, WORLD_SEC, WORLD_BEAT, WORLD_OST, WORLD_MOODS, WORLD_SPAN, NEAR, nearKind } from './worlds.js';
 
 const rnd = Math.random;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
@@ -133,7 +133,8 @@ export const MOODS = {
   band: { bpm: 112, keys: [58], list: ['bCad', 'bM', 'bCad', 'bM', 'bT', R(5, 8)] },
 };
 // who may play how low and high (the recorded range, a little stretched)
-export const SPAN = { str: [34, 90], horn: [41, 74], tpt: [55, 84], low: [29, 50], flute: [67, 93], spic: [38, 82], pizz: [36, 81], harp: [33, 86], glock: [76, 100], piano: [38, 90], timp: [40, 55], fiddle: [54, 88], banjo: [48, 81], harm: [58, 84], tub: [58, 80], vibe: [52, 86] };
+export const SPAN = { str: [34, 90], horn: [41, 74], tpt: [55, 84], low: [29, 50], flute: [67, 93], spic: [38, 82], pizz: [36, 81], harp: [33, 86], glock: [76, 100], piano: [38, 90], timp: [40, 55] };
+const WSPAN = { ...SPAN, ...WORLD_SPAN };
 // beats a minute of a mood, or of its hard version
 export const pace = (M, boss) => (boss && M.boss ? M.boss.bpm : M.bpm);
 // a section with more players: tunes and drums are added, everything else takes the place of what was there
@@ -177,7 +178,7 @@ export class Piece {
     if (s.rest) return dur;
     const V = (s.v[0] + (s.v[1] - s.v[0]) * (b / Math.max(1, this.n - 1))) * [1, 0.97, 1.03, 0.96][b & 3], seg = this.bar(b), tune = this.tune(b), last = b === this.n - 1;
     this.seg = seg; this.t0 = t; this.st = st;
-    const E = (i, k, m, v, len, h = 0.006) => { const [lo, hi] = SPAN[i] || [0, 127]; while (m && m < lo) m += 12; while (m > hi) m -= 12; emit(i, Math.max(0, t + k * st + (rnd() - 0.5) * h * loose), m, v * V * range(0.94, 1.04), len * st); };
+    const E = (i, k, m, v, len, h = 0.006) => { const [lo, hi] = (this.M.world ? WSPAN : SPAN)[i] || [0, 127]; while (m && m < lo) m += 12; while (m > hi) m -= 12; emit(i, Math.max(0, t + k * st + (rnd() - 0.5) * h * loose), m, v * V * range(0.94, 1.04), len * st); };
     for (const [i, oct, v] of s.mel || []) for (const [k, len, m] of tune) E(i, k, m + 12 * oct, LEAD * v * (k % 8 ? 0.92 : 1), len * (i === 'str' || i === 'horn' ? 1.02 : 0.96), 0.01);
     // the tune again a third to a sixth lower, on notes of the chord
     if (s.harm) for (const [k, len, m] of tune) { const g = seg.find((q) => k < q.z) || seg[0], F = g.ch.ct.map((x) => pc(this.tk + g.ch.r + x)); let p = m - 3; while (!F.includes(pc(p))) p--; E(s.harm[0], k, p + 12 * s.harm[1], s.harm[2], len * 0.96, 0.012); }

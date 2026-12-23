@@ -57,16 +57,16 @@ export const WORLD_BEAT = {
   qBig: { timp: 'X.....x.X.....xx', bigdrum: 'X.......x.......', tamb: '..o.o.o...o.o.oo' },
   qFill: { snrA: '........o.x.xxXX', timp: '............x.X.' },
   qBoss: { timp: 'X..x..x.X..x..xx', bigdrum: 'X.......X.......', snrA: '....X.......X..o', snrC: 'o.oo..oo.oo.o.oo', stomp: 'X..x..X...x.x...' },
-  cFoot: { stomp: 'x.......x.......', wood: '....o.......o...' },
+  cFoot: { stomp: 'x.......x.......', blockA: '....o.......o...' },
   cBoots: { stomp: 'X.....x.X...x...', clap: '....x.......x...' },
   cHands: { clap: '....X..o....X.o.', tamb: '..o...o...o...o.', shakeA: 'o.o.o.o.o.o.o.o.' },
   cTrain: { snrC: 'x.xox.oox.xox.oo', snrB: '....x.......x...', cow: 'x.......x.....o.' },
-  cCall: { clap: '........x.x.X...', stomp: 'x.......X...x...', wood: '..........o..o..' },
+  cCall: { clap: '........x.x.X...', stomp: 'x.......X...x...', blockA: '..........o..o..' },
   cFill: { snrB: '........x.oox.xx', clap: '............X.X.' },
   cBoss: { timp: 'X..x..X.X..x..X.', stomp: 'X.x.X.x.X.x.X.xx', clap: '....X.......X...', snrC: 'xooxooxoxooxooxo', bigdrum: 'X.......X.......' },
   // the clock: tick on the beat, tock between, every bar the same
-  tick: { wood: 'X.......X.......', wood2: '....X.......X...' },
-  tick2: { wood: '..o...o...o...o.', shakeB: 'o.o.o.o.o.o.o.o.' },
+  tick: { blockA: 'X.......X.......', blockB: '....X.......X...' },
+  tick2: { blockA: '..o...o...o...o.', shakeB: 'o.o.o.o.o.o.o.o.' },
   bPulse: { stomp: 'X...x...X...x...', tamb: '..o...o...o...o.' },
   bWork: { bigdrum: 'X.......X.......', anvil: '....x.......x...', ratchet: '..............x.', snrC: '..o...oo..o...oo' },
   bDrive: { timp: 'X...x...X...x.x.', snrA: '....x.......x...', shakeA: 'x.x.x.x.x.x.x.x.' },
@@ -74,7 +74,7 @@ export const WORLD_BEAT = {
   bBoss: { bigdrum: 'X...X...X...X...', timp: 'X..xX..xX..xX.xx', snrA: '....X.......X...', snrC: 'o.oo..oo.ooo.ooo', anvil: 'x.......x.......' },
   wBell: { sleigh: 'x...o...o...' },
   wBells: { sleigh: 'x.o.x.o.x.o.', shakeB: '....o...o...' },
-  wSkate: { sleigh: 'X.o.x.o.x.oo', bigdrum: 'x...........', snrC: '....o...o...', wood2: '......o...o.' },
+  wSkate: { sleigh: 'X.o.x.o.x.oo', bigdrum: 'x...........', snrC: '....o...o...', blockB: '......o...o.' },
   wBig: { timp: 'X.......x...', tamb: '....x...x...', snrC: '....o.o.o.oo' },
   wFill: { timp: 'X...x.x.X.X.', snrC: 'o.o.o.x.x.xx' },
   wBoss: { timp: 'X.x.X.x.X.x.', bigdrum: 'X.....X.....', snrA: '......X.....', snrC: 'o.oo.oo.oo.o', sleigh: 'X.x.x.X.x.x.' },
@@ -102,7 +102,7 @@ export const WORLD_SEC = {
   kA: { n: 8, th: 'C1', mel: [['fiddle', 0, 0.95]], ost: ['banjo', 'pick', 0.7, 3, 50], bass: ['pizz', 'two', 0.95], beat: ['cFoot'], v: [0.85, 0.92],
     more: [{ ost: ['banjo', 'roll', 0.68, 3, 50], beat: ['cBoots'] }, { harm: ['fiddle', 0, 0.5], chop: ['spic', [2, 6, 10, 14], 0.45, 1], beat: ['cHands'], bass: ['pizz', 'walk', 0.95] }, { mel: [['tpt', 0, 0.4]], bass2: ['low', 'two', 0.6], beat: ['cTrain'], fill: 'cFill' }] },
   kB: { n: 8, th: 'C2', mel: [['fiddle', 0, 0.95]], ost: ['banjo', 'pick', 0.7, 3, 50], bass: ['pizz', 'two', 0.95], pad: ['harm', 0.3], beat: ['cFoot'], v: [0.88, 0.96],
-    more: [{ ost: ['banjo', 'roll', 0.68, 3, 50], beat: ['cBoots'] }, { harm: ['fiddle', 0, 0.55], chop: ['spic', [2, 6, 10, 14], 0.45, 1], beat: ['cHands'], bass: ['pizz', 'walk', 0.95] }, { mel: [['flute', 1, 0.35], ['tpt', 0, 0.4]], bass2: ['low', 'two', 0.6], beat: ['cTrain'], fill: 'cFill', hit: 0.4 }] },
+    more: [{ ost: ['banjo', 'roll', 0.68, 3, 50], beat: ['cBoots'] }, { harm: ['fiddle', 0, 0.55], chop: ['spic', [2, 6, 10, 14], 0.45, 1], beat: ['cHands'], bass: ['pizz', 'walk', 0.95] }, { mel: [['flute', 0, 0.35], ['tpt', 0, 0.4]], bass2: ['low', 'two', 0.6], beat: ['cTrain'], fill: 'cFill', hit: 0.4 }] },
   kHarp: { n: 8, th: 'C1', mel: [['harm', 0, 0.9]], ost: ['banjo', 'pick', 0.75, 3, 50], bass: ['pizz', 'two', 0.95], beat: ['cFoot'], v: [0.85, 0.92],
     more: [{ ost: ['banjo', 'roll', 0.65, 3, 50], beat: ['cBoots'] }, { mel: [['fiddle', 0, 0.55]], chop: ['spic', [2, 6, 10, 14], 0.45, 1], beat: ['cHands'], bass: ['pizz', 'walk', 0.95] }, { harm: ['fiddle', 1, 0.4], bass2: ['low', 'two', 0.6], beat: ['cTrain'], fill: 'cFill' }] },
   kEve: { n: 8, th: 'C3', mel: [['harm', 0, 0.95]], ost: ['banjo', 'pick', 0.8, 5, 50], bass: ['pizz', 'half', 0.85], pad: ['str', 0.4], beat: [], v: [0.8, 0.9],
@@ -111,29 +111,29 @@ export const WORLD_SEC = {
     more: [{ chop: ['harm', [8, 11], 0.4, 2] }, { chop: ['fiddle', [8, 11, 14], 0.45, 1.4], beat: ['cHands'] }, { ost: ['banjo', 'saw', 0.5, 2, 50], bass2: ['low', 'two', 0.6], beat: ['cTrain'], fill: 'cFill' }] },
   kxGo: { n: 4, ch: C('vi vi IV III'), ost: ['spic', 'saw', 0.9], ost2: ['banjo', 'roll', 0.7, 2, 50], bass: ['pizz', 'roll', 0.9], bass2: ['low', 'two', 0.7], beat: ['cBoss'], fill: 'cFill', v: [0.8, 1], swell: 0.6 },
   kxA: { n: 8, th: 'CX', mel: [['fiddle', 0, 1], ['str', 0, 0.45]], harm: ['fiddle', 0, 0.5], ost: ['banjo', 'roll', 0.65, 2, 50], ost2: ['spic', 'saw', 0.5], bass: ['low', 'pulse', 0.65], bass2: ['pizz', 'roll', 0.9], beat: ['cBoss'], fill: 'cFill', hit: 0.6, v: [0.95, 1.02] },
-  kxB: { n: 8, th: 'CY', mel: [['fiddle', 0, 1], ['tpt', 0, 0.5], ['horn', -1, 0.6]], ost: ['banjo', 'roll', 0.65, 2, 50], ost2: ['spic', 'saw', 0.55], bass: ['low', 'pulse', 0.7], bass2: ['pizz', 'roll', 0.9], beat: ['cBoss'], fill: 'cFill', hit: 0.7, v: [0.98, 1.05] },
+  kxB: { n: 8, th: 'CY', mel: [['fiddle', 0, 1], ['tpt', -1, 0.5], ['horn', -1, 0.6]], ost: ['banjo', 'roll', 0.65, 2, 50], ost2: ['spic', 'saw', 0.55], bass: ['low', 'pulse', 0.7], bass2: ['pizz', 'roll', 0.9], beat: ['cBoss'], fill: 'cFill', hit: 0.7, v: [0.98, 1.05] },
   // ---------------------------------------------------------------- the clockwork
   bIn: { n: 4, ch: C('vi IV vi V'), ost: ['pizz', 'clock', 0.75], arp: ['harp', 0.4], pad: ['str', 0.45], toll: ['tub', [0], 0.8], beat: ['tick', 'tick2'], v: [0.75, 0.85], more: [{ beat: ['bPulse'] }, { ost2: ['spic', 'gears', 0.45] }, { beat: ['bDrive'], fill: 'bFill', swell: 0.6 }] },
-  bA: { n: 8, th: 'E1', mel: [['glock', 0, 0.8], ['vibe', 0, 0.8]], ost: ['pizz', 'clock', 0.6], bass: ['pizz', 'two', 0.8], pad: ['str', 0.42], toll: ['tub', [0], 0.6], beat: ['tick', 'tick2'], v: [0.82, 0.9],
+  bA: { n: 8, th: 'E1', mel: [['glock', 1, 0.8], ['vibe', 0, 0.8]], ost: ['pizz', 'clock', 0.6], bass: ['pizz', 'two', 0.8], pad: ['str', 0.42], toll: ['tub', [0], 0.6], beat: ['tick', 'tick2'], v: [0.82, 0.9],
     more: [{ beat: ['bPulse'], mel: [['harp', 0, 0.5]] }, { mel: [['str', 0, 0.75]], ost2: ['spic', 'gears', 0.42], beat: ['bWork'], bass: ['pizz', 'walk', 0.85] }, { mel: [['horn', -1, 0.75], ['tpt', 0, 0.35]], bass2: ['low', 'half', 0.7], beat: ['bDrive'], fill: 'bFill', hit: 0.4 }] },
-  bToll: { n: 8, th: 'E2', mel: [['tub', 0, 0.95]], ost: ['vibe', 'clock', 0.6, 3, 57], bass: ['pizz', 'half', 0.8], pad: ['str', 0.55], beat: ['tick', 'tick2'], v: [0.82, 0.92],
+  bToll: { n: 8, th: 'E2', mel: [['tub', -1, 0.95]], ost: ['vibe', 'clock', 0.6, 3, 57], bass: ['pizz', 'half', 0.8], pad: ['str', 0.55], beat: ['tick', 'tick2'], v: [0.82, 0.92],
     more: [{ mel: [['horn', -1, 0.6]], beat: ['bPulse'] }, { ost2: ['spic', 'gears', 0.5], beat: ['bWork'], cnt: ['str', 0.5] }, { mel: [['str', 0, 0.7], ['tpt', 0, 0.35]], bass2: ['low', 'half', 0.7], beat: ['bDrive'], fill: 'bFill', swell: 0.6 }] },
-  bBox: { n: 8, th: 'E3', mel: [['vibe', 0, 0.9], ['glock', 0, 0.5]], ost: ['pizz', 'tock', 0.7], bass: ['pizz', 'two', 0.85], pad: ['str', 0.4], beat: ['tick', 'tick2'], v: [0.82, 0.92],
+  bBox: { n: 8, th: 'E3', mel: [['vibe', 0, 0.9], ['glock', 1, 0.5]], ost: ['pizz', 'tock', 0.7], bass: ['pizz', 'two', 0.85], pad: ['str', 0.4], beat: ['tick', 'tick2'], v: [0.82, 0.92],
     more: [{ mel: [['flute', 0, 0.55]], beat: ['bPulse'] }, { ost2: ['spic', 'eights', 0.5], cnt: ['horn', 0.5], beat: ['bWork'], bass: ['pizz', 'walk', 0.85] }, { mel: [['str', 0, 0.8]], bass2: ['low', 'half', 0.7], toll: ['tub', [0, 8], 0.6], beat: ['bDrive'], fill: 'bFill', hit: 0.5 }] },
   bxGo: { n: 4, ch: C('vi vi ii III'), ost: ['spic', 'drive', 0.9], toll: ['tub', [0, 8], 1], bass: ['str', 'pulse', 0.8], bass2: ['low', 'half', 0.7], beat: ['tick', 'bBoss'], fill: 'bFill', v: [0.85, 1], swell: 0.6 },
-  bxA: { n: 8, th: 'EX', mel: [['horn', -1, 0.95], ['str', 0, 0.8], ['glock', 0, 0.4]], ost: ['spic', 'drive', 0.7], ost2: ['pizz', 'gears', 0.5], toll: ['tub', [0], 0.8], bass: ['low', 'pulse', 0.65], bass2: ['str', 'pulse', 0.6], beat: ['tick', 'bBoss'], fill: 'bFill', hit: 0.6, v: [0.95, 1.03] },
+  bxA: { n: 8, th: 'EX', mel: [['horn', -1, 0.95], ['str', 0, 0.8], ['glock', 1, 0.4]], ost: ['spic', 'drive', 0.7], ost2: ['pizz', 'gears', 0.5], toll: ['tub', [0], 0.8], bass: ['low', 'pulse', 0.65], bass2: ['str', 'pulse', 0.6], beat: ['tick', 'bBoss'], fill: 'bFill', hit: 0.6, v: [0.95, 1.03] },
   bxB: { n: 8, th: 'EY', mel: [['tpt', 0, 0.7], ['horn', -1, 0.8], ['str', 0, 0.75]], harm: ['str', 0, 0.4], ost: ['spic', 'drive', 0.7], ost2: ['vibe', 'gears', 0.4, 2, 57], toll: ['tub', [0, 8], 0.8], bass: ['low', 'pulse', 0.7], bass2: ['str', 'pulse', 0.6], beat: ['tick', 'bBoss'], fill: 'bFill', hit: 0.7, v: [0.98, 1.05] },
   // ---------------------------------------------------------------- the winter
-  wIn: { n: 8, th: 'W3', mel: [['vibe', 0, 0.95], ['glock', 0, 0.35]], ost: ['harp', 'snow', 0.6, 4, 57], pad: ['str', 0.55], beat: [], v: [0.7, 0.85], more: [{ bass: ['pizz', 'waltz', 0.8], beat: ['wBell'] }, { cnt: ['horn', 0.5], beat: ['wBells'] }, { beat: ['wSkate'], fill: 'wFill', swell: 0.6 }] },
-  wA: { n: 16, th: 'W1', mel: [['flute', 0, 0.9], ['glock', 0, 0.3]], arp: ['harp', 0.55], pad: ['str', 0.42], bass: ['pizz', 'waltz', 0.9], beat: ['wBell'], v: [0.8, 0.92],
+  wIn: { n: 8, th: 'W3', mel: [['vibe', 0, 0.95], ['glock', 1, 0.35]], ost: ['harp', 'snow', 0.6, 4, 57], pad: ['str', 0.55], beat: [], v: [0.7, 0.85], more: [{ bass: ['pizz', 'waltz', 0.8], beat: ['wBell'] }, { cnt: ['horn', 0.5], beat: ['wBells'] }, { beat: ['wSkate'], fill: 'wFill', swell: 0.6 }] },
+  wA: { n: 16, th: 'W1', mel: [['flute', 0, 0.9], ['glock', 1, 0.3]], arp: ['harp', 0.55], pad: ['str', 0.42], bass: ['pizz', 'waltz', 0.9], beat: ['wBell'], v: [0.8, 0.92],
     more: [{ mel: [['vibe', 0, 0.45]], chop: ['pizz', [4, 8], 0.55, 2], beat: ['wBells'] }, { mel: [['str', 0, 0.8]], cnt: ['horn', 0.5], beat: ['wSkate'] }, { mel: [['tpt', 0, 0.4]], harm: ['str', 0, 0.45], bass2: ['low', 'waltz', 0.8], beat: ['wBig'], fill: 'wFill', hit: 0.5, swell: 0.6 }] },
   wB: { n: 16, th: 'W2', mel: [['str', 0, 0.9]], ost: ['harp', 'swirl', 0.6, 2.5, 55], pad: ['str', 0.35], bass: ['pizz', 'waltz', 0.9], glk: 0.4, beat: ['wBell'], v: [0.82, 0.95],
-    more: [{ mel: [['flute', 1, 0.35]], chop: ['pizz', [4, 8], 0.5, 2], beat: ['wBells'] }, { cnt: ['horn', 0.55], ost2: ['spic', 'skate', 0.45], beat: ['wSkate'] }, { mel: [['horn', -1, 0.6], ['tpt', 0, 0.35]], bass2: ['low', 'waltz', 0.8], beat: ['wBig'], fill: 'wFill', hit: 0.5, swell: 0.6 }] },
+    more: [{ mel: [['flute', 0, 0.35]], chop: ['pizz', [4, 8], 0.5, 2], beat: ['wBells'] }, { cnt: ['horn', 0.55], ost2: ['spic', 'skate', 0.45], beat: ['wSkate'] }, { mel: [['horn', -1, 0.6], ['tpt', 0, 0.35]], bass2: ['low', 'waltz', 0.8], beat: ['wBig'], fill: 'wFill', hit: 0.5, swell: 0.6 }] },
   wHorn: { n: 16, th: 'W1', mel: [['horn', -1, 0.95]], ost: ['vibe', 'snow', 0.5, 4, 57], pad: ['str', 0.5], bass: ['pizz', 'waltz', 0.85], glk: 0.5, beat: ['wBell'], v: [0.78, 0.9],
     more: [{ chop: ['harp', [4, 8], 0.5, 3], beat: ['wBells'] }, { mel: [['str', 0, 0.75]], ost2: ['spic', 'skate', 0.42], beat: ['wSkate'] }, { mel: [['tpt', 0, 0.45]], bass2: ['low', 'waltz', 0.8], beat: ['wBig'], fill: 'wFill', swell: 0.5 }] },
   wxGo: { n: 8, ch: C('vi vi IV IV ii ii III III'), ost: ['spic', 'chase', 0.9], bass: ['str', 'pulse', 0.75], bass2: ['low', 'waltz', 0.8], beat: ['wBoss'], fill: 'wFill', v: [0.8, 1], swell: 0.8 },
   wxA: { n: 16, th: 'WX', mel: [['str', 0, 0.9], ['horn', -1, 0.85]], ost: ['spic', 'chase', 0.7], arp: ['harp', 0.4], bass: ['low', 'pulse', 0.6], bass2: ['str', 'pulse', 0.6], glk: 0.4, beat: ['wBoss'], fill: 'wFill', hit: 0.6, v: [0.95, 1.03] },
-  wxB: { n: 16, th: 'WY', mel: [['tpt', 0, 0.7], ['str', 0, 0.85], ['flute', 1, 0.35]], harm: ['horn', -1, 0.6], ost: ['spic', 'chase', 0.7], bass: ['low', 'pulse', 0.65], bass2: ['str', 'pulse', 0.6], beat: ['wBoss'], fill: 'wFill', hit: 0.7, v: [0.98, 1.05] },
+  wxB: { n: 16, th: 'WY', mel: [['tpt', 0, 0.7], ['str', 0, 0.85], ['flute', 0, 0.35]], harm: ['horn', -1, 0.6], ost: ['spic', 'chase', 0.7], bass: ['low', 'pulse', 0.65], bass2: ['str', 'pulse', 0.6], beat: ['wBoss'], fill: 'wFill', hit: 0.7, v: [0.98, 1.05] },
 };
 
 // w: sixteenths a bar (12: a waltz); tight: hardly any looseness in the playing; boss: the hard version
@@ -143,6 +143,9 @@ export const WORLD_MOODS = {
   'w-bell': { world: 1, tight: 1, bpm: 120, keys: [62, 60, 64], list: ['bIn', 'bA', 'bBox', 'bToll', 'bA', 'bBox', 'bToll'], boss: { bpm: 120, list: ['bxGo', 'bxA', 'bxB', 'bxGo', 'bxB', 'bxA'] } },
   'w-winter': { world: 1, w: 12, beats: 3, bpm: 138, keys: [62, 60, 65], list: ['wIn', 'wA', 'wB', 'wIn', 'wHorn', 'wB'], boss: { bpm: 176, list: ['wxGo', 'wxA', 'wxB', 'wxGo', 'wxB', 'wxA'] } },
 };
+
+// how low and high they may play here (a little further than in SPAN, so that no tune has to jump an octave in the middle)
+export const WORLD_SPAN = { flute: [63, 95], tpt: [55, 88], horn: [41, 78], harm: [57, 84], tub: [55, 80], fiddle: [54, 90], banjo: [48, 84], vibe: [52, 88] };
 
 // the colour a place lends, by a word in its name: water a harp, heights a horn far off, the king's own places a heartbeat;
 // under a roof the whole music sounds as through a wall (src/music.js)

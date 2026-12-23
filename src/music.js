@@ -35,12 +35,12 @@ const PLAYERS = {
   timp: ['low', 0.05, -15, 0, 0.5, 'bdm'], bigdrum: ['low', -0.05, -17, 0, 0.5, 'bdm'], snrA: ['perc', -0.08, -20, 0, 0.2, 'snr'], snrB: ['perc', -0.08, -20, 0, 0.2, 'snr'], snrC: ['perc', -0.08, -22, 0, 0.2, 'snr'], rim: ['perc', -0.15, -24, 0, 0.2, 'tap'],
   tamb: ['perc', 0.35, -25, 0, 0.2, 'shaker'], shakeA: ['perc', -0.35, -27, 0, 0.1, 'shaker'], shakeB: ['perc', -0.35, -28, 0, 0.1, 'shaker'], crash: ['perc', 0.2, -20, 0, 0.8, 'crash'], swell: ['perc', 0.1, -20, 0, 0.6, null],
   // the big worlds' own instruments (the pack 'worlds'); the stand-in may be another player
-  fiddle: ['pad', -0.18, -16, 0.012, 0.07, '=str'], banjo: ['keys', 0.28, -17, 0, 0.22, '=harp'], harm: ['pad', 0.22, -18, 0.03, 0.1, '=flute'], tub: ['keys', 0.12, -18, 0, 0.9, 'bell'], vibe: ['keys', -0.22, -18, 0, 0.6, '=harp'],
-  stomp: ['low', 0, -16, 0, 0.2, 'bdm'], clap: ['perc', 0.15, -22, 0, 0.15, 'snr'], wood: ['perc', -0.25, -23, 0, 0.1, 'tap'], wood2: ['perc', 0.25, -24, 0, 0.1, 'tap'], ratchet: ['perc', -0.3, -27, 0, 0.2, 'shaker'], sleigh: ['perc', 0.3, -25, 0, 0.2, 'shaker'], cow: ['perc', -0.4, -26, 0, 0.2, 'tap'], tree: ['perc', -0.2, -25, 0, 0.8, null], anvil: ['perc', 0.35, -26, 0, 0.3, 'tap'],
+  fiddle: ['pad', -0.18, -17.5, 0.012, 0.07, '=str'], banjo: ['keys', 0.28, -15.5, 0, 0.22, '=harp'], harm: ['pad', 0.22, -18, 0.03, 0.1, '=flute'], tub: ['keys', 0.12, -18, 0, 0.9, 'bell'], vibe: ['keys', -0.22, -18, 0, 0.6, '=harp'],
+  stomp: ['low', 0, -16, 0, 0.2, 'bdm'], clap: ['perc', 0.15, -22, 0, 0.15, 'snr'], blockA: ['perc', -0.25, -23, 0, 0.1, 'tap'], blockB: ['perc', 0.25, -24, 0, 0.1, 'tap'], ratchet: ['perc', -0.3, -27, 0, 0.2, 'shaker'], sleigh: ['perc', 0.3, -25, 0, 0.2, 'shaker'], cow: ['perc', -0.4, -26, 0, 0.2, 'tap'], tree: ['perc', -0.2, -25, 0, 0.8, null], anvil: ['perc', 0.35, -26, 0, 0.3, 'tap'],
 };
-const WORLD_ONLY = new Set(['fiddle', 'banjo', 'harm', 'tub', 'vibe', 'stomp', 'clap', 'wood', 'wood2', 'ratchet', 'sleigh', 'cow', 'tree', 'anvil']);
+const WORLD_ONLY = new Set(['fiddle', 'banjo', 'harm', 'tub', 'vibe', 'stomp', 'clap', 'blockA', 'blockB', 'ratchet', 'sleigh', 'cow', 'tree', 'anvil']);
 const LEVEL = 7;   // the whole orchestra, times
-const TRIM = { title: 0.95, day: 0.9, ride: 0.95, soar: 0.72, race: 0.85, night: 1.05, hush: 0.95, band: 0.95, space: 1, 'w-quad': 1, 'w-corn': 1, 'w-bell': 1, 'w-winter': 1 };   // (evened out by measuring: npm run sound)
+const TRIM = { title: 0.95, day: 0.9, ride: 0.95, soar: 0.72, race: 0.85, night: 1.05, hush: 0.95, band: 0.95, space: 1, 'w-quad': 0.84, 'w-corn': 0.7, 'w-bell': 0.84, 'w-winter': 0.84 };   // (evened out by measuring: npm run sound)
 const FAMS = ['pad', 'keys', 'low', 'perc', 'brass'];
 const FX = { title: [7500, 0.9], day: [7000, 0.85], ride: [8000, 0.6], soar: [9000, 0.9], race: [8000, 0.5], night: [4500, 1.1], hush: [3800, 1.1], band: [7000, 0.6], space: [8000, 1.2], 'w-quad': [8000, 0.95], 'w-corn': [9000, 0.5], 'w-bell': [8000, 0.9], 'w-winter': [9000, 1.25] }; // strings lowpass, reverb return
 const PRI = { discover: 1, fail: 2, start: 3, achieve: 3, rare: 4, piece: 5, world: 6, king: 6 };
@@ -327,7 +327,7 @@ for (const t of this.tracks) if (t.world) t.join(this.wm); this.wall(now);
     if (kind === 'discover' && now - S.lastDiscover < 6) return;
     if (now < S.until && pri <= S.pri) return;
     if (kind === 'discover') S.lastDiscover = now;
-    const t = now + 0.03, d = this.stBus, T = 58 + pc((this.track ? this.track.key : 62) - 58);
+    const t = now + 0.03, d = pri > 4 ? this.stBig : this.stBus, T = 58 + pc((this.track ? this.track.key : 62) - 58);
     const real = this.real(), N = (i, at, m, v, dur) => this.play(i, d, t + at, m, v, dur, real);
     let len = 2;
     if (kind === 'discover') { // two soft chimes over a harp
@@ -410,8 +410,8 @@ for (const t of this.tracks) if (t.world) t.join(this.wm); this.wall(now);
     this.wBrass = wave((k) => (k <= 5 ? 1.2 : 1) / k, 28);
     this.buf = {}; this.jobs.push(...makeDrums(c, this.buf)); // generated over the next frames
     const fx = a.mix ? a.mix.ui : a.master || c.destination, wd = a.mix ? a.mix.world : fx;
-    this.stBus = G(1.6); this.stBus.connect(fx);
-    if (a.verb) { const sv = G(0.3); this.stBus.connect(sv); sv.connect(a.verb); }
+    this.stBus = G(1.6); this.stBus.connect(fx); this.stBig = G(4.2); this.stBig.connect(fx);
+    if (a.verb) { const sv = G(0.3); this.stBus.connect(sv); this.stBig.connect(sv); sv.connect(a.verb); }
     if (this.useAmb) this.amb = new Ambience(this, wd, a.verb);
     if (this.offline) while (this.jobs.length) this.jobs.shift()();
   }
@@ -426,7 +426,7 @@ for (const t of this.tracks) if (t.world) t.join(this.wm); this.wall(now);
       else if (alt === 'brass') this.brass(dest, t, [m], v * 0.6, dur, 0.5); else if (alt === 'bass') this.bass(dest, t, m, v * 0.8, dur); else if (alt === 'ep') this.ep(dest, t, m, v, dur); else if (alt === 'pluck') this.pluck(dest, t, m, v, Math.max(dur, 0.25)); else if (alt === 'bell') this.bell(dest, t, m, v, 0, 1); else if (alt) this.hit(dest, t, alt, v * 0.3, 1);
       return;
     }
-    const B = this.audio.bank, e = i === 'timp' ? B.zones[m > 49 ? 'timpB' : 'timpA'][0] : m ? B.zone(i, m) : B.get(i + '0'); if (!e) return;
+    const B = this.audio.bank, e = i === 'timp' ? B.zones[m > 49 ? 'timpB' : 'timpA'][0] : m ? B.zone(i === 'fiddle' && dur < 0.32 ? 'fid' : i, m) : WORLD_ONLY.has(i) ? B.take(i) : B.get(i + '0'); if (!e) return;   // (the fiddle has short strokes of its own)
     const c = this.ctx, s = c.createBufferSource(), g = c.createGain(), a = Math.pow(10, db / 20) * v; let last = s, fl = null;
     s.buffer = e.buf; if (m) s.playbackRate.value = Math.pow(2, (m - (i === 'timp' ? (m > 49 ? 52.4 : 46.8) : e.midi)) / 12);
     if (i === 'horn' || i === 'tpt') { fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.Q.value = 0.3; fl.frequency.setValueAtTime(700 + 900 * v, t); fl.frequency.linearRampToValueAtTime(1100 + 3600 * v * v, t + 0.12); s.connect(fl); last = fl; }   // played harder: brighter

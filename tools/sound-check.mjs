@@ -1,6 +1,6 @@
 // npm run sound: is what you do heard over the music, does anything clip, does every note fit its harmony?
 //
-//   node tools/sound-check.mjs [--only <text>] [--out <folder>] [--notes] [--port 8390]
+//   node tools/sound-check.mjs [--only <text>] [--out <folder>] [--notes] [--worlds] [--level] [--port 8390]
 //
 // 1. The notes (plain node): half an hour of every mood from src/audio/score.js, each note held against its chord.
 // 2. The mix: the real graph (src/acts/audio.js, src/audio/*, src/music.js, src/gadgets/audio.js) in an
@@ -8,10 +8,15 @@
 //    score making room as it does in the game, and measured as LUFS (ITU-R BS.1770). A sound that goes on must be
 //    ABOVE.steady LU over the score, a single one ABOVE.hit at its loudest 0.4 s (src/audio/mixer.js). A third render
 //    with everything at full volume must stay under full scale.
+// 3. The big worlds (--worlds: only this, and the notes): the beat as a clock (src/audio/beat.js: never back, never a jump,
+//    on what is heard), every mood at every level and in a fight (as loud as the others, no hole, no clipping), the
+//    clockwork at exactly 120 beats a minute in what comes out of the speaker, and every sound of
+//    src/planets/world-sound.js against the music it is heard over (WANT). --level prints the table LEVEL for that file.
 // --out also writes each scene, mixed, as a WAV.
 import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process';
 import { Piece, MOODS, CH, pc } from '../src/audio/score.js';
 import { ABOVE } from '../src/audio/mixer.js';
+import { BeatClock } from '../src/audio/beat.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i < 0 ? d : process.argv[i + 1]; };
 const only = arg('--only', ''), out = arg('--out', ''), PORT = +arg('--port', 8390); let bad = 0;
@@ -36,6 +41,20 @@ for (const [mood, level] of Object.keys(MOODS).flatMap(m => (MOODS[m].world ? [0
   }
   console.log(`  ${(mood + (level || '')).padEnd(13)} ${String(n).padStart(6)} notes, ${out} outside the scale, ${off} of ${long} long ones off the chord, ${clash} of ${pairs} pairs a semitone apart, silent ${Math.round(rest / t * 100)} % of the time`);
   if (out || off > long * 0.01 || clash > pairs * 0.002) fail(mood, 'has notes that do not fit');
+  if (MOODS[mood].world && !level) { const M = MOODS[mood], bar = (M.w || 16) * 15 / M.bpm, Q = new Piece(mood); let s = 0, k = 0; do { s += Q.next(0, () => {}); k++; } while (Q.round === 0 || Q.b < Q.n); s -= Q.n * bar; if (s < 60) fail(mood, `comes round after ${s.toFixed(0)} s already`); }
+}
+// what moves to the clockwork needs its beat where it says: bars of exactly two seconds, drums within GRID of the sixteenth
+for (const boss of [false, true]) { const P = new Piece('w-bell'); P.boss = boss; let t = 0, worst = 0; for (let i = 0; i < 300; i++) { const d = P.next(t, (n, at, m) => { if (!m && n !== 'swell') { const k = at / 0.125; worst = Math.max(worst, Math.abs(k - Math.round(k)) * 0.125); } }); if (d !== 2) fail('w-bell', 'a bar of', d, 's'); t += d; } console.log(`  w-bell${boss ? ' (boss)' : ''}: 300 bars of 2 s, drums at most ${(worst * 1000).toFixed(1)} ms off the beat`); if (worst > GRID) fail('w-bell is loose'); }
+// the clock (Music.beat), by itself: a speaker with a delay, sound that starts late, a stall, sound off again
+{
+  let now = 0; const C = new BeatClock(() => now), M = MOODS['w-bell'], late = 0.12; C.begin(M); let bars = [], next = null, last = 0, back = 0, fast = 0, off = 0, sure = 0;
+  for (let i = 0; i < 60 * 60; i++) {
+    const dt = i === 1500 ? 0.9 : 1 / 60 + (i % 7 ? 0 : 0.004); now += dt; const on = now > 7.3 && now < 48, a = now;   // (a frame of 0.9 s in the middle)
+    if (on) { if (next == null || next < a - 0.3) next = C.barAt(a, late); while (next < a + 0.23) { bars.push({ t: next, d: 2, b: bars.length * 4, n: 4 }); next += 2; } } else { bars = []; next = null; }
+    C.tick(on && bars.length ? bars.slice(-6) : null, a - late); const r = (C.t - last) / dt / 2; last = C.t; if (r < 0) back++; if (i && dt < 0.1 && (r > 1.36 || r < 0.64)) fast++;
+    if (on && now > 10 && !(now > 25 && now < 29)) { off = Math.max(off, Math.abs(C.off) * 500); sure++; }
+  }
+  console.log(`  the clock over a minute, sound late and with a stall: ${back} steps back, ${fast} jumps, at most ${off.toFixed(1)} ms beside the beat that is heard`); if (back || fast || off > 12 || !sure) fail('the beat clock');
 }
 if (process.argv.includes('--notes')) process.exit(bad ? 1 : 0);
 
@@ -106,17 +125,55 @@ async function setup() {
     const done = new Set(), last = {}; let T = 0, key = 0, d = 128 / 48000, peak = 0, nodes = 0;
     const x = { WS: new WorldSound(new Sfx({ g })), a, G, bus, S, W, m, g, once: (at, fn) => { const k = ++key; if (T >= at && !done.has(k)) { done.add(k); fn(); } }, every: (s, fn) => { const k = ++key; if (last[k] === undefined || T >= last[k] + s - 1e-6) { last[k] = last[k] === undefined ? T : last[k] + s; fn(); } }, at: (per, o, fn) => { const k = ++key, n = Math.floor((T - o) / per); if (n >= 0 && n !== last[k]) { last[k] = n; fn(); } } };
     if (o.music === false) m.useMusic = false;
-    if (o.stem) { const mk = m.make.bind(m); m.make = (k) => { const t = mk(k), P = t.piece, bg = P.begin.bind(P), cut = () => { const s = { ...P.sec }; if (o.stem === 'tune') for (const q of ['pad', 'bass', 'bass2', 'ost', 'arp', 'cnt', 'beat', 'comp', 'pizz', 'glk', 'oom', 'line', 'hit', 'swell']) delete s[q]; else delete s.mel; if (!s.rest) P.sec = s; }; P.begin = () => { bg(); cut(); }; cut(); return t; }; }
-    if (o.skip) { const mk = m.make.bind(m); m.make = (k) => { const t = mk(k); if (o.skip) { let s = 0; while (s < o.skip) s += t.piece.next(0, () => {}); while (t.piece.b < t.piece.n) t.piece.next(0, () => {}); while (o.start && t.piece.name !== o.start) { t.piece.begin(); } if (!o.start && t.piece.sec.rest) t.piece.begin(); } return t; }; }
+    if (o.stem) { const mk = m.make.bind(m); m.make = (k) => { const t = mk(k), P = t.piece, bg = P.begin.bind(P), cut = () => { const strip = (s) => { s = { ...s }; if (o.stem === 'tune') for (const q of ['pad', 'bass', 'bass2', 'ost', 'ost2', 'arp', 'cnt', 'beat', 'comp', 'pizz', 'glk', 'oom', 'chop', 'toll', 'line', 'hit', 'swell', 'fill']) delete s[q]; else for (const q of ['mel', 'harm']) delete s[q]; if (s.more) s.more = s.more.map(strip); return s; }; if (!P.sec.rest) P.sec = strip(P.sec); }; P.begin = () => { bg(); cut(); }; cut(); return t; }; }
+    if (o.skip) { const mk = m.make.bind(m); m.make = (k) => { const t = mk(k); if (o.skip) { let s = 0; while (s < o.skip) s += t.piece.next(0, () => {}); while (t.piece.b < t.piece.n) t.piece.next(0, () => {}); t.join(m.wm); while (o.start && t.piece.name !== o.start) { t.piece.begin(); } if (!o.start && t.piece.sec.rest) t.piece.begin(); } return t; }; }
     const frame = () => { key = 0; if (o.f) o.f(S, T, x); a.foley.update(d); m.update(d); const n = m.live + a.bank.live; if (n > nodes) nodes = n; };
     d = 1 / 60; frame(); for (let t = d; t < o.sec; t += d) { const q = Math.ceil(t * 375) / 375; c.suspend(q).then(() => { T = q; try { frame(); } catch (e) { console.error(e.stack); } go(); }).catch(() => {}); }
     const t0 = performance.now(), r = await c.startRendering(); window.__o = [r.getChannelData(0), r.getChannelData(1)]; a.foley.dispose(); m.dispose(); window.__info = { ms: performance.now() - t0, nodes, bytes: packs ? packs.bytes : 0, liveEnd: m.live, tracks: m.tracks.length };
   };
 }
 
+// ---------------------------------------------------------------- the big worlds
+// how loud each sound of WorldSound is at its loudest 0.4 s (or while it goes on), LU over the music at level 2; a tick is short, so less is enough
+const WANT = { 'leaf(3)': -1, 'piece()': 5, 'checkpoint()': 1, 'buy()': 2, 'denied()': 1, 'open()': 6, 'trailStart()': 3, 'trailNote(2,8)': -1, 'trailTick(9)': -4, 'trailWin()': 4, 'trailLose()': 2, 'plate(1,4)': 3, 'launch(1)': 4, 'whoosh(true)': 1, 'bounce(0.5)': 1, 'vine(0.6)': 0, 'pop()': 0,
+  'gooseHonk()': 4, 'gooseHit()': 4, 'crumble()': 3, 'splash()': 2, 'bell(72)': 4, 'tick(true)': -3, 'kingLaugh()': 4, 'kingHit(1)': 5, 'kingDown()': 7, 'snowBreak()': 3 };
+const ON = { 'wind(0.2)': -9, 'wind(1)': 1, 'rail(true,4)': -4, 'rail(true,20)': 2, 'gear(0.2)': -6, 'gear(1)': -2, 'snowRoll(0.2,4)': -3, 'snowRoll(1,6)': 0, 'ice(5)': -5, 'ice(14)': -1, 'sled(8)': -3, 'sled(22)': 3 };   // (between two of the same name: louder with speed)
+async function worlds(st) {
+  console.log('\nthe big worlds                level 0        1        2        3     fight   (LUFS, peak dBFS)'); const at2 = {};
+  for (const m of Object.keys(MOODS).filter(k => MOODS[k].world)) {
+    const w = m.slice(2), row = []; for (const wm of [0, 1, 2, 3, 'boss'].map(l => (l === 'boss' ? { boss: true } : { level: l }))) {
+      const sec = 76, o = { sec, world: w, wm }, r = await st.render({ ...o, fx: false }), l = loud(r, 2), q = quiet(r, 2), what = `${m} ${JSON.stringify(wm)}`; row.push(l); if (wm.level === 2) at2[w] = l.I; if (out) wav(`${out}/${m}${wm.boss ? '-boss' : '-' + wm.level}.wav`, r);
+      if (q < -48) fail(what, `nearly silent for half a second (${q.toFixed(1)} LUFS)`); if (l.I < -28 || l.I > -19) fail(what, 'is not as loud as the other music'); if (l.peak > -1) fail(what, 'peaks too high');
+      if (w === 'bell') { const b = tempo(r); console.log(`  heard: ${b.bpm.toFixed(3)} beats a minute, ${b.ms.toFixed(1)} ms beside the clock's beat`); if (Math.abs(b.bpm - 120) > 0.02 || Math.abs(b.ms) > 20) fail(what, 'is not on the beat'); }
+    }
+    for (let i = 1; i < 5; i++) if (row[i].I < row[i - 1].I - 0.2) fail(m, `level ${i} is quieter than ${i - 1}`);
+    console.log(m.padEnd(26) + row.map(l => `${l.I.toFixed(1)}/${l.peak.toFixed(0)}`.padStart(9)).join(''));
+  }
+  for (const w in at2) { const r = await st.render({ sec: 12, world: w, wm: { boss: true }, volume: 1, score: 1, f: `(S,t,x)=>{ x.every(0.9,()=>x.WS.kingHit(2)); x.every(2.3,()=>x.WS.kingDown()); x.every(1.7,()=>x.WS.piece()); x.WS.wind(1); x.WS.sled(22); }` }), l = loud(r); console.log(`everything at once, full volume, ${w}: peak ${l.peak.toFixed(1)} dBFS`); if (l.peak > -0.2) fail('it clips'); }
+  const base = Object.values(at2).reduce((a, b) => a + b, 0) / 4, add = {}; console.log(`\nsounds over the music (${base.toFixed(1)} LUFS)   above   wanted`);
+  for (const [T, on] of [[WANT, 0], [ON, 1]]) for (const f in T) {
+    const o = { sec: on ? 4.5 : 6, world: f.startsWith('ice') || f.startsWith('s') ? 'winter' : 'quad', music: false, f: on ? `(S,t,x)=>{S.on=false;if(t>0.5&&t<2.5)x.WS.${f};}` : `(S,t,x)=>{S.on=false;x.once(0.5,()=>x.WS.${f});}` };
+    let e = 0, tail = -99; for (const seed of [7, 8, 9]) { const r = await st.render({ ...o, seed }), l = loud(r, on ? 1 : 0.4, on ? 2.4 : 6); e += (on ? l.I : l.max) / 3; if (on) tail = Math.max(tail, loud([r[0].subarray(3.4 * 48000), r[1].subarray(3.4 * 48000)]).max); }
+    const d = e - base, n = f.replace(/\(.*/, ''); (add[n] || (add[n] = [])).push(T[f] - d); console.log(`  ${f.padEnd(22)} ${d.toFixed(1).padStart(6)}   ${T[f]}${on ? `   0.7 s after the last call ${tail < -90 ? 'silent' : tail.toFixed(0) + ' LUFS'}` : ''}`);
+    if (Math.abs(T[f] - d) > 2.5) fail(f, 'is not as loud as it should be'); if (on && tail > -65) fail(f, 'does not stop');
+  }
+  if (process.argv.includes('--level')) { const { LEVEL } = await import('../src/planets/world-sound.js'); console.log('export const LEVEL = { ' + Object.entries(add).map(([n, a]) => `${n}: ${((LEVEL[n] || 0) + a.reduce((x, y) => x + y, 0) / a.length).toFixed(1).replace(/\.0$/, '')}`).join(', ') + ' };'); }
+}
+// the quietest half second
+const quiet = ([L, R], from) => { let q = 0; for (let i = from * 48000; i + 24000 <= L.length; i += 12000) { const l = loud([L.subarray(i, i + 24000), R.subarray(i, i + 24000)]).max; if (l < q) q = l; } return q; };
+// the pulse in the sound itself: how strongly each 5 ms gets louder, laid against combs of every tempo near 120; ms: where the beats lie against the bars' own time (a tick's start; the first bar begins at 0.06 s)
+function tempo([L, R]) {
+  const h = 240, n = Math.floor(L.length / h), E = new Float32Array(n); let y = 0; for (let i = 0; i < n; i++) { let s = 0; for (let k = i * h; k < (i + 1) * h; k++) { const x = L[k] + R[k], d = x - y; y = x; s += d * d; } E[i] = Math.log(s + 1e-6); } const F = E.map((e, i) => Math.max(0, e - (E[i - 1] ?? e)));
+  const score = (per, ph) => { let s = 0; for (let t = ph; t < n - 2; t += per) { const i = Math.floor(t), u = t - i; s += F[i] * (1 - u) + F[i + 1] * u; } return s / (n / per); }; let best = [0, 0, 0];
+  for (let bpm = 119.5; bpm <= 120.5; bpm += 0.005) { const per = 60 / bpm * 200; for (let ph = 0; ph < per; ph += 0.5) { const s = score(per, ph); if (s > best[0]) best = [s, bpm, ph]; } }
+  const ph = best[2] * 5 - 60; return { bpm: best[1], ms: ((ph + 250) % 500 + 500) % 500 - 250 };
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
   const st = await studio(); if (out) fs.mkdirSync(out, { recursive: true });
   try {
+    if (!only) await worlds(st);
+    if (process.argv.includes('--worlds')) { await st.close(); console.log(bad ? `\n${bad} problem(s)` : '\nall good'); process.exit(bad ? 1 : 0); }
     console.log('\nscene                     score   effects   above   wanted     (LUFS, both sliders where they start; the score stepping back)');
     for (const k in SCENES) {
       if (only && !k.includes(only)) continue; const [sec, mood, kind, f, a, b] = SCENES[k], o = { sec, mood, f, skip: 20 };
