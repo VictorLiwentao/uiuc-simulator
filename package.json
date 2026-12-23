@@ -27,6 +27,7 @@
     "words": "node tools/words-check.mjs",
     "quality": "node tools/quality-check.mjs",
     "memory": "node tools/memory-check.mjs",
+    "sound": "node tools/sound-check.mjs",
     "loading": "node tools/loading-check.mjs",
     "og-image": "node tools/build.mjs && node tools/og-image.mjs",
     "areas": "node tools/build.mjs && node tools/landmark-areas.mjs",

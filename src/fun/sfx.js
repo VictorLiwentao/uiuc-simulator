@@ -13,7 +13,7 @@ export class Sfx {
     const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t);
     if (glide) o.frequency.exponentialRampToValueAtTime(glide, t + dur);
     const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(dest || this.a.master); o.start(t); o.stop(t + dur + 0.05);
+    o.connect(g); g.connect(dest || this.a.mix.ui); o.start(t); o.stop(t + dur + 0.05);
   }
   noise(t0, dur, f0, f1, gain = 0.2, type = 'bandpass', q = 1) {
     const c = this.ctx; if (!c) return;
@@ -22,7 +22,7 @@ export class Sfx {
     const s = c.createBufferSource(); s.buffer = this._nb;
     const f = c.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); if (f1 !== f0) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
     const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + Math.min(0.05, dur * 0.2)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f); f.connect(g); g.connect(this.a.master); s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
+    s.connect(f); f.connect(g); g.connect(this.a.mix.ui); s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
   }
   bell(f, gain = 0.2, when = 0) { if (this.ctx) this.a.bell(f, gain, when); }
   tick() { this.tone(1600, 0, 0.04, 'sine', 0.035); }
@@ -68,14 +68,17 @@ export class Sfx {
   thunk() { this.tone(140, 0, 0.18, 'sine', 0.16, 0.002, null, 70); this.noise(0, 0.12, 900, 400, 0.12, 'lowpass'); this.noise(0.05, 0.4, 3000, 2000, 0.03, 'bandpass', 0.5); }
   thud() { this.tone(110, 0, 0.2, 'sine', 0.14, 0.002, null, 60); this.noise(0, 0.1, 500, 300, 0.08, 'lowpass'); }
   whoosh() { this.a.whoosh && this.a.whoosh(); }
-  throw() { this.noise(0, 0.35, 600, 2400, 0.09, 'bandpass', 1.2); }
+  throw() {
+    if (this.ctx && this.a.bank.hit('whoosh', this.a.mix.ui, -28, { rate: 1.1 })) return;
+    this.noise(0, 0.35, 600, 2400, 0.09, 'bandpass', 1.2); }
   shutter() { this.noise(0, 0.03, 4000, 4000, 0.2, 'highpass'); this.noise(0.07, 0.05, 2500, 2500, 0.16, 'bandpass', 2); this.tone(1800, 0.12, 0.05, 'square', 0.015); }
   crowd(sec = 3) {
+    if (this.ctx && this.a.bank.hit('cheer', this.a.mix.world, -22, { dur: Math.min(4, sec) })) return;
     this.noise(0, sec, 700, 1100, 0.18, 'bandpass', 0.6); this.noise(0.1, sec * 0.9, 1800, 2600, 0.06, 'bandpass', 0.8);
     for (let i = 0; i < 6; i++) this.tone(900 + Math.random() * 900, 0.2 + Math.random() * sec * 0.5, 0.4, 'triangle', 0.01, 0.05, null, 1400 + Math.random() * 600); // whistles
   }
   // dialogue: soft, slightly pitched "voice" per character
-  voice(v = 1) { const f = [0, 520, 380, 660, 300, 740, 450][v] || 500; this.tone(f * (0.92 + Math.random() * 0.16), 0, 0.05, 'triangle', 0.022, 0.004); }
+  voice(v = 1) { const f = [0, 520, 380, 660, 300, 740, 450][v] || 500; this.tone(f * (0.92 + Math.random() * 0.16), 0, 0.05, 'triangle', 0.022, 0.004, this.ctx && this.a.mix.voice); }
   pickup() { this.tone(hz(79), 0, 0.12, 'triangle', 0.07); this.tone(hz(86), 0.06, 0.2, 'triangle', 0.07); }
   tok() { this.tone(900, 0, 0.06, 'sine', 0.06, 0.002, null, 500); this.noise(0, 0.05, 2000, 1500, 0.04); }
   sparkle() { for (let i = 0; i < 5; i++) this.tone(2400 + Math.random() * 2400, i * 0.05, 0.12, 'sine', 0.02); }
