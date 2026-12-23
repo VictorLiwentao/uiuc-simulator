@@ -82,10 +82,11 @@ function groundTop(x0, z0, x1, z1) {
 const cellAt = (x, z) => { const i = Math.floor(x / CELL) - G.x0, j = Math.floor(z / CELL) - G.z0; return i < 0 || j < 0 || i >= G.w || j >= G.d ? 0 : G.a[G.at[(j >> 3) * G.bw + (i >> 3)] * 64 + (j & 7) * 8 + (i & 7)]; };
 OCC.solidTo = (x, z) => { const v = G ? cellAt(x, z) : 0; return v ? v / 2 - OFF : -1e9; };      // (how high the map says it is solid there, in the land's own heights)
 // is the camera inside a building, or in the skin of one (the map's solid starts a few metres in from the walls)?
+const SKIN = 5;   // (cells: a glass front or a porch can be this deep before the solid part starts)
 let inX = 0, inZ = 0, inY = 0, inAt = 0, inIs = false;
 function within(x, z) {
   if (inAt === stamp && inX === x && inZ === z && inY === cy) return inIs; inX = x; inZ = z; inY = cy; inAt = stamp; inIs = false; let close = false;
-  for (let j = -1; j <= 1 && !close; j++) for (let i = -1; i <= 1; i++) { const v = cellAt(x + i * CELL, z + j * CELL); if (v > 0 && v / 2 - OFF > cy - 3) { close = true; break; } }
+  for (let j = -SKIN; j <= SKIN && !close; j++) for (let i = -SKIN; i <= SKIN; i++) { const v = cellAt(x + i * CELL, z + j * CELL); if (v > 0 && v / 2 - OFF > cy - 3) { close = true; break; } }
   if (!close) return false;
   for (const r of G.recs) {
     const b = boxOf(r); if (x < b[0] - 0.6 || x > b[2] + 0.6 || z < b[1] - 0.6 || z > b[3] + 0.6) continue; const P = r.outer; let c = false;
