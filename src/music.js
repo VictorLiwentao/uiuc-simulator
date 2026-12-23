@@ -40,6 +40,7 @@ const PLAYERS = {
 };
 const WORLD_ONLY = new Set(['fiddle', 'banjo', 'harm', 'tub', 'vibe', 'stomp', 'clap', 'blockA', 'blockB', 'ratchet', 'sleigh', 'cow', 'tree', 'anvil']);
 const LEVEL = 7;   // the whole orchestra, times
+const STAND = 0.33;   // the synthesised stand-ins are about 10 dB louder than the recordings: in the big worlds they play that much softer (drums softer still)
 const TRIM = { title: 0.95, day: 0.9, ride: 0.95, soar: 0.72, race: 0.85, night: 1.05, hush: 0.95, band: 0.95, space: 1, 'w-quad': 0.84, 'w-corn': 0.7, 'w-bell': 0.84, 'w-winter': 0.84 };   // (evened out by measuring: npm run sound)
 const FAMS = ['pad', 'keys', 'low', 'perc', 'brass'];
 const FX = { title: [7500, 0.9], day: [7000, 0.85], ride: [8000, 0.6], soar: [9000, 0.9], race: [8000, 0.5], night: [4500, 1.1], hush: [3800, 1.1], band: [7000, 0.6], space: [8000, 1.2], 'w-quad': [8000, 0.95], 'w-corn': [9000, 0.5], 'w-bell': [8000, 0.9], 'w-winter': [9000, 1.25] }; // strings lowpass, reverb return
@@ -72,7 +73,7 @@ class Track {
     let wrote = false;
     while (this.nextBar < hz + 0.05) { const P = this.piece; P.urgency = this.m.urgency; if (P.b >= P.n) this.real = this.m.real(); const t = this.nextBar, d = P.next(t, this.emit), bpm = P.bpmNow; this.bars.push({ t, d, b: this.beat, n: d * bpm / 60 }); this.beat += d * bpm / 60; if (this.bars.length > 6) this.bars.shift(); this.nextBar += d; wrote = true; }
     if (wrote) this.q.sort((a, b) => a.t - b.t);
-    const q = this.q; let k = 0; while (k < q.length && q[k].t < hz) { const e = q[k++]; if (e.t > now - 0.04) this.m.play(e.i, this.role(e.i), Math.max(e.t, now + 0.005), e.n, e.v, e.d, e.real); }
+    const q = this.q; let k = 0; while (k < q.length && q[k].t < hz) { const e = q[k++]; if (e.t > now - 0.04) this.m.play(e.i, this.role(e.i), Math.max(e.t, now + 0.005), e.n, e.real || !this.piece.M.world ? e.v : e.v * (e.n ? STAND : STAND * 0.4), e.d, e.real); }
     if (k) q.splice(0, k);
   }
   dispose() { this.dead = true; this.q.length = 0; for (const k in this.R) this.R[k].disconnect(); for (const f of FAMS) this.F[f].disconnect(); }
@@ -328,7 +329,7 @@ for (const t of this.tracks) if (t.world) t.join(this.wm); this.wall(now);
     if (now < S.until && pri <= S.pri) return;
     if (kind === 'discover') S.lastDiscover = now;
     const t = now + 0.03, d = pri > 4 ? this.stBig : this.stBus, T = 58 + pc((this.track ? this.track.key : 62) - 58);
-    const real = this.real(), N = (i, at, m, v, dur) => this.play(i, d, t + at, m, v, dur, real);
+    const real = this.real(), soft = !real && this.world ? STAND : 1, N = (i, at, m, v, dur) => this.play(i, d, t + at, m, v * soft, dur, real);
     let len = 2;
     if (kind === 'discover') { // two soft chimes over a harp
       N('glock', 0, T + 19, 0.7, 1); N('glock', 0.17, T + 24, 0.9, 1.4); N('harp', 0, T + 7, 0.6, 1); N('harp', 0.17, T + 12, 0.6, 1.2);
