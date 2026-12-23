@@ -214,7 +214,7 @@ export class Progress {
     this.g.hud.root.appendChild(el);
     el.addEventListener('click', (ev) => { const b = ev.target.closest('.su-c'); if (b) { ev.stopPropagation(); this.showItem(b.dataset.id); } });
   }
-  label(n) { const S = SEMESTERS[n - 1]; return this.mode === 0 ? S.name : this.mode === 1 ? S.short : ''; }
+  label(n) { const S = SEMESTERS[n - 1]; const nx = SEMESTERS[n], h = nx ? ` ${Math.floor(this.de + 0.01)}/${nx.h}h` : ''; return this.mode === 0 ? S.name + h : this.mode === 1 ? S.short : ''; }
   // the fill for a displayed amount (eased toward the real one, so the bar runs up as acorns arrive and rolls over into
   // a new semester); DOM writes only when something visible changes
   paint(e, force) {
@@ -228,9 +228,9 @@ export class Progress {
     if (Math.abs(f - this.lastF) > 0.002 || force) { this.lastF = f; this.fill.style.transform = `scaleX(${f.toFixed(3)})`; }
     const ch = Math.floor(e + 0.01);
     if (ch !== this.lastCH || force) {
-      this.lastCH = ch;
+      this.lastCH = ch; this.lab.textContent = this.label(n);
       const S = SEMESTERS[i], nx = SEMESTERS[i + 1];
-      this.cr.title = `${S.name} · ${ch} credit hours${nx ? ` (${nx.h} for ${nx.name})` : ''}. ${isTouch ? 'Tap' : 'Click'} for your transcript`;
+      this.cr.title = `${S.name} · ${ch} credit hours${nx ? ` (${nx.h} for ${nx.name})` : ''}. ${isTouch ? 'Tap' : 'Click'} for your degree`;
     }
   }
   // the label in full, short, or not at all: whatever keeps the counter clear of the minimap, and no lower than the
@@ -288,7 +288,7 @@ export class Progress {
     // a moment waiting: once the screen is free (never during a race, a song or a results card)
     if (this.q) {
       const q = this.q; q.w += dt;
-      if (this.playT > 2 && q.w > 0.9 && this.free(q.w)) { this.q = null; this.last = { ...q, at: performance.now() }; this.moment(q.from, q.to); }
+      if (this.playT > 2 && q.w > 0.9 && !g.degree.ui.pending && this.free(q.w)) { this.q = null; this.last = { ...q, at: performance.now() }; this.moment(q.from, q.to); }
       return;
     }
     if (!this.s.told && this.playT > 6 && this.free(0)) this.tell();

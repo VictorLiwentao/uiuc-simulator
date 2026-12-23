@@ -83,7 +83,7 @@ export class Tracker {
       let c = gs.find(x => x.id === this.sel);
       if (!c) { c = gs.sort(order)[0] || null; if (this.cur && c && this.cur.id !== c.id && this.g.activities.isDone(this.cur.id)) this.g.hud.toast('Next goal', `${c.label} · ${fmt(c.d)}`, 3200); }
       this.cur = c;
-      const gt = c ? c.label : 'Every goal done. Enjoy campus!', gd = c ? `${fmt(c.d)} away${isTouch ? '' : ' · <kbd>T</kbd> next'}` : '';
+      const gt = c ? c.label : 'Every goal done. Enjoy campus!', gd = c ? `${fmt(c.d)} away${c.info ? ` · ${c.info.c.hours} h credit` : ''}${isTouch ? '' : ' · <kbd>T</kbd> next'}` : '';
       if (gt !== this._gt) { this._gt = gt; this.goalEl.querySelector('.gt').textContent = gt; }   // (DOM writes only on change)
       if (gd !== this._gd) { this._gd = gd; this.goalEl.querySelector('.gd').innerHTML = gd; }
       this.beacon.visible = !!c && c.d > 12;

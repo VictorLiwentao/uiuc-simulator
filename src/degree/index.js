@@ -4,6 +4,7 @@
 //   game.degree.has(id)        a class is passed                           .game(id) a game: 0 not won, 1 won, 2 with honors
 //   game.degree.next()         the adviser's three, [{ c, spot }]          .spot(c)  { x, z, y?, label } or null
 //   game.degree.go(c)          take me there                               .other()  "Something else": three different ones
+//   game.degree.ui             the slip and the Degree tab (ui.js)       .keep(id) this one on the compass
 //   game.degree.check(true)    look at the saves now (it looks by itself about once a second)
 // bus 'class' { id, code, name, hours, total } when one is passed. Saved in 'uiuc.degree': { v, got: { id: day }, xfer }.
 // A class once passed stays passed, whatever happens to the save it was read from.
@@ -12,6 +13,7 @@ import { CLASSES, BY, advise, passed, hoursOf } from './classes.js';
 import { stand, transfer } from './ladder.js';
 import { pieces } from '../planets/world/list.js';
 import { shortName } from '../spawns.js';
+import { DegreeUI } from './ui.js';
 
 const KEY = 'uiuc.degree';
 
@@ -24,8 +26,12 @@ export class Degree {
       this.s = { v: 1, got: Object.fromEntries(now.map(c => [c.id, ''])), xfer: transfer((game.fun.s.earned || 0), hoursOf(now)) }; this.save();
     }
     if (!(this.s.xfer >= 0)) this.s.xfer = 0;
-    this.sum();
+    this.sum(); this.ui = new DegreeUI(game, this);
+    // a class you chose yourself (Show the way) stays on the compass until it is passed
+    const T = game.tracker, at = () => { const c = this.mine && !this.has(this.mine) && BY[this.mine], p = c && this.spot(c); return p && { c, spot: p }; };
+    if (T) { const d = ['class', () => { const o = at(); return o ? o.spot.label : ''; }, () => { const o = at(); return o && o.spot; }]; d.info = at; T.defs.unshift(d); }
   }
+  keep(id) { this.mine = id; }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.s)); } catch { /* private mode / full */ } }
   sum() { this.h = this.s.xfer + CLASSES.reduce((a, c) => a + (c.id in this.s.got ? c.hours : 0), 0); }
   // the saves, as the catalogue reads them
@@ -44,7 +50,7 @@ export class Degree {
     for (const c of passed(this.x())) if (!(c.id in this.s.got)) { this.s.got[c.id] = day(); any = true; this.sum(); this.heard.push(c); this.skip.delete(c.id); bus.emit('class', { id: c.id, code: c.code, name: c.name, hours: c.hours, total: this.h }); }
     if (any) { this.save(); this._next = null; }
   }
-  update(dt) { this.t -= dt; this.nextT -= dt; if (this.g.state === 'play') this.check(false); }
+  update(dt) { this.t -= dt; this.nextT -= dt; if (this.g.state === 'play') this.check(false); this.ui.update(dt); }
 
   // ------------------------------------------------------------------ what next, and where
   open(c) {

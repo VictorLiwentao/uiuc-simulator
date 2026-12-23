@@ -143,7 +143,7 @@ export class UI {
     // a tap anywhere on a touch screen opens the transcript (it has the Shop button: the two halves are too small to aim at)
     this.pts.addEventListener('click', (e) => {
       if (g.state !== 'play') return;
-      const T = g.progress; if (T && T.openTranscript && (isTouch || e.target.closest('.cr'))) T.openTranscript(); else hud.menu.open('shop');
+      hud.menu.open(isTouch || e.target.closest('.cr') ? 'degree' : 'shop');
     });
     this.ptsN = this.pts.querySelector('span');
     this.splash = mk('fun-splash', '', `<div class="band"><div class="ic"></div><div class="k"></div><div class="t"></div><div class="s"></div></div>`);

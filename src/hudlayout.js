@@ -71,6 +71,7 @@ const SEATS = [
   { q: '#soc-call', g: NOW, anim: true, ink: 'text', flash: true },
   { q: '#web-ui .wu-pop', g: NOW, on: '.go', anim: true, ink: 'text', flash: true },
   { q: '#sem-up', g: CARD, anim: true, ink: '.su', stay: true, moment: true, less: ['tight', 'bare'] },
+  { q: '#class-up', g: CARD, anim: true, stay: true, less: ['slim'] },
   { q: '#fun-splash', g: CARD, anim: true, ink: '.band', stay: true, moment: true, less: ['slim'] },
   { q: '#celebrate', g: CARD, anim: true, ink: '.band', stay: true, moment: true, less: ['slim'] },
   { q: '#soc-card', g: CARD, must: true, busy: true, less: ['slim', 'row'] },
