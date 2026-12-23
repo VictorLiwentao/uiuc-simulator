@@ -35,6 +35,7 @@ export async function loadTextures(renderer, instant = false, base = window.__TE
     const cv = document.createElement('canvas'); cv.width = cv.height = S;
     const g = cv.getContext('2d', { willReadFrequently: true });
     const img = async (url) => createImageBitmap(await fetchBlob(url));
+    const means = [], bind = (tc, tn) => { means.forEach((c, i) => U.uTexMean.value[i].set(c.r, c.g, c.b)); U.uTexC.value = tc; U.uTexN.value = tn; };   // (the means together with the photos: the grey placeholder divided by a dark photo's mean was white)
     for (let i = 0; i < N; i++) {
       const L = man.layers[i];
       for (const [suffix, dst] of [['_c.jpg', col], ['_n.jpg', nrm]]) {
@@ -43,7 +44,7 @@ export async function loadTextures(renderer, instant = false, base = window.__TE
         dst.set(g.getImageData(0, 0, S, S).data, i * S * S * 4);
       }
       const c = new THREE.Color().setRGB(L.mean[0] / 255, L.mean[1] / 255, L.mean[2] / 255, THREE.SRGBColorSpace);
-      U.uTexMean.value[i].set(c.r, c.g, c.b);
+      means[i] = c;
       U.uTexM.value[i] = L.metres;
       await nextTask();     // keep frames flowing while decoding (frame.js: on in a background tab too)
     }
@@ -59,7 +60,7 @@ export async function loadTextures(renderer, instant = false, base = window.__TE
     // once on the GPU nothing reads the pixels again (a lost GL context reloads the page): let the CPU copy go
     const free = (t) => { t.onUpdate = () => { t.image = { data: null, width: S, height: S, depth: N }; t.onUpdate = null; }; };
     const tc = mk(col, true), tn = mk(nrm, false);
-    if (instant) { for (const t of [tc, tn]) { free(t); t.needsUpdate = true; } U.uTexC.value = tc; U.uTexN.value = tn; U.uTexOn.value = 1; return; }
+    if (instant) { for (const t of [tc, tn]) { free(t); t.needsUpdate = true; } bind(tc, tn); U.uTexOn.value = 1; return; }
     // Up to the GPU ~1 MB of each a frame: all of it in one frame stalled that frame (~85 ms on a fast computer, at the
     // start of play). (Mipmaps are remade after each: generateMipmaps is part of three.js's key for the GPU texture,
     // so turning it off in between would upload those layers into another texture.)
@@ -73,7 +74,7 @@ export async function loadTextures(renderer, instant = false, base = window.__TE
       }
       if (!last) await nextFrame();
     }
-    U.uTexC.value = tc; U.uTexN.value = tn;
+    bind(tc, tn);
     // fade in over a second so nothing pops
     const t0 = performance.now();
     const fade = () => { U.uTexOn.value = Math.min(1, (performance.now() - t0) / 1000); if (U.uTexOn.value < 1) requestAnimationFrame(fade); };

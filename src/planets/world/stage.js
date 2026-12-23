@@ -8,7 +8,7 @@ import { World } from './play.js';
 import { WorldScene } from './draw.js';
 import { WORLDS, pieces } from './list.js';
 import { PlanetSound } from '../sound.js';
-import PICTURES from './pictures.js';
+let PICTURES = {}; export const loadPictures = () => import('./pictures.js').then((m) => { PICTURES = m.default; }, () => {});   // (64 kB nobody needs before the telescope)
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, V = () => new THREE.Vector3(), Q = new THREE.Quaternion(), ZERO = V(), YUP = new THREE.Vector3(0, 1, 0);
 const LEAF = '<svg viewBox="0 0 24 24"><path d="M12 2c6 4 7 11 0 17C5 13 6 6 12 2z" fill="#ffb52e" stroke="#b8620c" stroke-width="1.4"/><path d="M12 7v15" stroke="#b8620c" stroke-width="1.6" stroke-linecap="round"/></svg>';
@@ -106,7 +106,7 @@ export class Stage {
     o.race = (g, k, n) => { if (k === 'meet') this.tip(g.talk || 'A race? To the orange flag!', null, 3); else if (k === 'count') { this.clock(n); s.step('wood', 5); } else if (k === 'go') { this.clock('Go!', '', true); this.snd('trailStart') || s.hop(); } else if (k === 'win') { this.clock('You win!', '', true); this.snd('trailWin') || s.ready(); } else { this.clock('Too slow', 'Try again', true); this.snd('trailLose') || s.dull(); } };
   }
   // a new piece: kept at once
-  keep(g, n) { const f = this.fun, before = pieces(f.s) - 1; this.rec().leaves = this.w.wallet; const opened = WORLDS.find(x => x.need === before + 1); f.save(); bus.emit('planet', { level: 'w-' + this.id, what: 'piece', id: g.id, n }); setTimeout(() => f.award(g.kind === 'boss' ? 150 : 40, g.name, { noFx: true }), 700); if (opened) setTimeout(() => { this.tip(`<b>${opened.name}</b> is open. Leave, and look into the telescope again`, null, 8); this.snd('open'); }, 3200); if (g.kind === 'boss' && f.shop) { f.shop.unlock(this.info.prize); setTimeout(() => this.tip('You won a hat. Back on campus, put it on in the Shop tab', null, 7), 5200); } if (pieces(f.s) === WORLDS.reduce((k, x) => k + x.total, 0) && f.shop) f.shop.unlock('glassring'); if (n === this.w.goals.length) setTimeout(() => { f.award(400, `All of ${this.info.name}`); this.tip('That is every piece of glass in this world', null, 8); }, 3400); }
+  keep(g, n) { const f = this.fun, before = pieces(f.s) - 1; this.rec().leaves = this.w.wallet; if (g.kind === 'boss') this.rec().king = 1; const opened = WORLDS.find(x => x.need === before + 1); f.save(); bus.emit('planet', { level: 'w-' + this.id, what: 'piece', id: g.id, n }); setTimeout(() => f.award(g.kind === 'boss' ? 150 : 40, g.name, { noFx: true }), 700); if (opened) setTimeout(() => { this.tip(`<b>${opened.name}</b> is open. Leave, and look into the telescope again`, null, 8); this.snd('open'); }, 3200); if (g.kind === 'boss' && f.shop) { f.shop.unlock(this.info.prize); setTimeout(() => this.tip('You won a hat. Back on campus, put it on in the Shop tab', null, 7), 5200); } if (pieces(f.s) === WORLDS.reduce((k, x) => k + x.total, 0) && f.shop) f.shop.unlock('glassring'); if (n === this.w.goals.length) setTimeout(() => { f.award(400, `All of ${this.info.name}`); this.tip('That is every piece of glass in this world', null, 8); }, 3400); }
 
   // ------------------------------------------------------------------ each frame
   input() {

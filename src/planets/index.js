@@ -14,7 +14,8 @@ import { Play } from './play.js';
 import { quadPlanet } from './quad.js';
 import { PlanetScene, chamfer } from './draw.js';
 import { PlanetSound } from './sound.js';
-import { Stage, starMap } from './world/stage.js';
+import { Stage, starMap, loadPictures } from './world/stage.js';
+import { SkyWorlds } from './skyworlds.js';
 import { WORLDS } from './world/list.js';
 
 export const SPOT = { x: 71.5, z: 236.5, yaw: 0.9 };   // (the telescope, on the lawn by the Observatory)
@@ -39,7 +40,7 @@ body.offworld #ttravel, body.offworld #tbtns .tb:not([data-role="jump"]):not([da
 
 export class Planets {
   get level() { return this.play ? this.play.pieces : 0; }   // (the music adds players: music.js)
-  constructor(fun) { this.fun = fun; this.g = fun.g; this.on = false; this.t = 0; this.pose = new FootPose(); this.v = V(); this.v2 = V(); this.v3 = V(); this.scope(); }
+  constructor(fun) { this.fun = fun; this.g = fun.g; this.on = false; this.t = 0; this.pose = new FootPose(); this.v = V(); this.v2 = V(); this.v3 = V(); this.scope(); this.high = new SkyWorlds(fun); }
   rec() { const s = this.fun.s; s.planets = s.planets || {}; return s.planets.quad || (s.planets.quad = {}); }
   // the public telescope: brass on an iron stand, on a round of paving, looking up
   scope() {
@@ -54,7 +55,7 @@ export class Planets {
   // where to? Then there
   async choose() {
     const g = this.g, fun = this.fun; if (this.on || this.busy || this.choosing) return; if (fun.races.run || fun.golf.round) { g.hud.toast('Busy', 'Finish what you\'re doing first.', 2500); return; }
-    this.choosing = true; const was = g.state; g.state = 'chimes'; if (document.pointerLockElement && !document.pointerLockElement.id) document.exitPointerLock(); fun.sfx.secret(); const r = this.rec(), id = await starMap(fun, r.time ? fmtTime(r.time) : ''); this.choosing = false; g.state = was === 'chimes' ? 'play' : was; if (id) this.enter(id);
+    this.choosing = true; const was = g.state; g.state = 'chimes'; if (document.pointerLockElement && !document.pointerLockElement.id) document.exitPointerLock(); fun.sfx.secret(); const r = this.rec(), id = await loadPictures().then(() => starMap(fun, r.time ? fmtTime(r.time) : '')); this.choosing = false; g.state = was === 'chimes' ? 'play' : was; if (id) this.enter(id);
   }
   // a big world: built the first time, let go when you go to another one
   async world(id) { if (this.stage && this.stage.id === id) return this.stage; if (this.stage) { if (this.stage.view) this.stage.view.dispose(); this.stage = null; } const s = new Stage(this, WORLDS.find(w => w.id === id)); await s.build(); return (this.stage = s); }
@@ -129,6 +130,7 @@ export class Planets {
     return { dir, mag: dir ? Math.min(1, mag) : 0, press: I.wasPressed('Space'), held: I.keys.has('Space'), duckPress: I.wasPressed('KeyC') || I.wasPressed('ControlLeft'), duck: I.keys.has('KeyC') || I.keys.has('ControlLeft'), sprint: true };
   }
   update(dt) {
+    this.high.update(dt);
     this.t += dt; const g = this.g;
     if (!this.on) { const P = g.player.pos, d = Math.hypot(P.x - SPOT.x, P.z - SPOT.z); this.mark.visible = d < 130 && g.state === 'play' && !g.indoors; if (this.mark.visible) this.mark.position.y = 2.55 + Math.abs(Math.sin(this.t * 2.6)) * 0.14; return; }
     if (this.W) { this.W.update(dt); return; }
