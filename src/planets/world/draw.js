@@ -50,6 +50,7 @@ export const HAZE = { c: { value: C('#ffffff') }, k: { value: 0.0035 } };
 export function hazy(m) { const f = m.onBeforeCompile, key = m.customProgramCacheKey(); m.onBeforeCompile = (s, r) => { f.call(m, s, r); s.uniforms.uHazeC = HAZE.c; s.uniforms.uHazeK = HAZE.k; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uHazeC; uniform float uHazeK;').replace('#include <opaque_fragment>', 'float hz = length(vViewPosition) * uHazeK; outgoingLight = mix(outgoingLight, uHazeC, 1.0 - exp(-hz * hz));\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => key + '-hazy'; return m; }
 
 // ---------------------------------------------------------------- the ground's own stuff
+// ground.glsl: a world's own lines, run last (c: the colour, gN, gR; vO: the point; vP: the paint; w, n, up, nz, flatness)
 // ground: { base, path, second, cliff } each { kind, a, b: two colours it varies between, layer: a photographed surface, rough, rim: colour of a stone edge }
 function groundMaterial(G) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 }), n = G.base, q = G.path || G.base, s2 = G.second || G.base, cl = G.cliff || G.base, col = (c) => { const k = C(c); return `vec3(${k.r.toFixed(4)}, ${k.g.toFixed(4)}, ${k.b.toFixed(4)})`; }, st = (o) => `mix(${col(o.a)}, ${col(o.b || o.a)}, nz) * mix(vec3(1.0), tri(vO, w, ${o.layer ?? 7}), ${(o.detail ?? 0.85).toFixed(2)})`;
@@ -67,7 +68,7 @@ function groundMaterial(G) {
         ${G.second ? `{ float e = vP.y + wob, px = fwidth(e) + 0.02, k = 1.0 - smoothstep(-px, px + ${(s2.soft ?? 0.3).toFixed(2)}, e); c = mix(c, ${st(s2)}, k); if (k > 0.5) { gN = triN(vO, w, n, ${s2.layer ?? 7}); gR = ${(s2.rough ?? 0.9).toFixed(2)}; } }` : ''}
         ${G.path ? `{ float e = vP.x${q.rim ? '' : ' + wob'}, px = fwidth(e) * 0.75 + 0.006, k = 1.0 - smoothstep(-px, px${q.rim ? '' : ' + 0.2'}, e); c *= 1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.45, e)) * (1.0 - k); vec3 pc = ${st(q)}; ${q.rim ? `float r = smoothstep(-0.34 - px, -0.34 + px, e); pc = mix(pc, ${col(q.rim)} * tri(vO, w, 4), r);` : ''} c = mix(c, pc, k); if (k > 0.5) { gN = triN(vO, w, n, ${q.layer ?? 0}); gR = ${(q.rough ?? 0.85).toFixed(2)}; } }` : ''}
         { float k = 1.0 - smoothstep(0.60, 0.74, flatness + wob * 0.3); float band = 0.86 + 0.24 * vn(vec3(hgt * 1.7, hgt * 0.6, 3.0)) + 0.10 * step(0.86, fract(hgt * 0.42 + 0.06 * vn(vO * 0.5))); vec3 cc = ${st(cl)} * band; cc *= 0.78 + 0.3 * smoothstep(-0.2, 0.6, flatness); c = mix(c, cc, k); if (k > 0.5) { gN = triN(vO, w, n, ${cl.layer ?? 2}); gR = ${(cl.rough ?? 0.9).toFixed(2)}; } }
-        c *= 1.0 - clamp(vP.z, 0.0, 0.8); diffuseColor.rgb = c;
+        c *= 1.0 - clamp(vP.z, 0.0, 0.8); ${G.glsl || ''} diffuseColor.rgb = c;
       }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;')
       .replace('#include <normal_fragment_maps>', 'if (uTexOn > 0.01) normal = normalize(mix(normal, normalize((viewMatrix * vec4(gN, 0.0)).xyz), 0.8 * uTexOn));');
