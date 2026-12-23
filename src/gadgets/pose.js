@@ -7,14 +7,14 @@
 // thigh forward, knee.x > 0 bends the knee back, hip.z (times s) spreads the legs.
 import * as THREE from 'three';
 
-const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _m = new THREE.Matrix4();
+const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _p = new THREE.Vector3(), _m = new THREE.Matrix4();
 const DOWN = new THREE.Vector3(0, -1, 0);
 
 export class Poser {
   constructor() { this.char = null; this.T = new Map(); this.hy = 0; this.hyT = 0; this.hips0 = 0.95; }
   bind(char) {
     if (this.char === char && this.hips === char.hips) return;   // (a rebuilt body has new bones)
-    this.char = char; this.hips = char.hips; this.T.clear(); this.hips0 = 0.95; this.hy = 0;
+    this.char = char; this.hips = char.hips; this.T.clear(); this.hips0 = char.rig ? char.rig.d.rig.hips.y : 0.95; this.hy = 0;   // (how high this body's hips stand)
     const all = [char.hips, char.chest, char.head];
     for (const a of char.arms) all.push(a.sh, a.el);
     for (const l of char.legs) all.push(l.hip, l.knee, l.foot);
@@ -75,6 +75,14 @@ export class Poser {
     this.set(C.chest, -0.1); this.set(C.head, -0.75);
     for (const a of C.arms) { this.set(a.sh, 0.35, 0, a.s * 0.28); this.set(a.el, -0.15); }
     for (const l of C.legs) { this.set(l.hip, 0.08, 0, l.s * 0.04); this.set(l.knee, 0.12); this.set(l.foot, 0.6); }
+  }
+  // the lowest point of the body (its matrices are up to date)
+  low() {
+    const C = this.char; let y = 1e9; const at = (o, r, dy = 0, dz = 0) => { y = Math.min(y, _p.set(0, dy, dz).applyMatrix4(o.matrixWorld).y - r); };
+    at(C.hips, 0.12); at(C.chest, 0.13); at(C.head, 0.11, 0.1);
+    for (const a of C.arms) { at(a.sh, 0.06); at(a.el, 0.045); }
+    for (const l of C.legs) { at(l.knee, 0.055); at(l.foot, 0.02, -0.06, -0.03); at(l.foot, 0.02, -0.06, 0.15); }
+    return y;
   }
   tuck() {
     const C = this.char; this.base(); this.hyT = 0.1;
@@ -170,5 +178,5 @@ export class Poser {
     a.el.quaternion.identity(); this.T.get(a.el).identity();
   }
   // where a hand is (world)
-  hand(i, out) { const a = this.char.arms[i]; a.el.updateWorldMatrix(true, false); return out.set(0, -0.27, 0.02).applyMatrix4(a.el.matrixWorld); }
+  hand(i, out) { const a = this.char.arms[i]; a.el.updateWorldMatrix(true, false); return out.set(0, this.char.rig ? -a.fore - 0.065 : -0.27, 0.02).applyMatrix4(a.el.matrixWorld); }
 }

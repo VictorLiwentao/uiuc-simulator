@@ -23,6 +23,7 @@
     "occlusion": "node tools/occlusion-check.mjs",
     "seethrough": "node tools/seethrough-check.mjs",
     "feet": "node tools/feet-check.mjs",
+    "suit": "node tools/suit-check.mjs",
     "words": "node tools/words-check.mjs",
     "quality": "node tools/quality-check.mjs",
     "memory": "node tools/memory-check.mjs",

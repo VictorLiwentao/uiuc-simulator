@@ -14,6 +14,7 @@ import { Skyline } from './skyline.js';
 import { GadgetAudio } from './audio.js';
 import { GadgetFX } from './fx.js';
 import { Suit, BOOST, auraMaterial } from './suit.js';
+import { suitUniforms } from './suitbody.js';
 import { Air, COM } from './air.js';
 import { Cannons } from './cannon.js';
 import { GadgetUI } from './ui.js';
@@ -53,7 +54,10 @@ export class Gadgets {
     const ob = P.char.onBuild;
     P.char.onBuild = (c) => {
       ob && ob(c);
-      if (this.suit.on && !this.suit.rebuilding) { this.suit.saved = []; this.suit.added = []; this.suit.char = null; this.suit.dress(c, () => P.chestLens); }
+      if (this.suit.on && !this.suit.rebuilding) {
+        const S = this.suit; S.forget();
+        if (S.ready(c)) S.dress(c, () => P.chestLens); else S.prepare(c).then(() => { if (S.on && !S.char) { S.dress(P.char, () => P.chestLens); if (this.air.mode) { this.air.poser.bind(P.char); this.air.poser.sync(); } } });
+      }
       if (this.air.mode) { this.air.poser.bind(c); this.air.poser.sync(); }   // new bones mid-flight
     };
     // ---- fast travel by cannon
@@ -82,12 +86,16 @@ export class Gadgets {
   // the first suit-up used to compile four shader programs mid-game (a 0.1-0.2 s hitch, longer on phones): make the suit's
   // materials ahead, patched exactly as the transform will patch them, and compile them in the background
   warm() {
-    const g = this.g, R = g.renderer, done = () => { this.warmed = true; };
+    const c = this.g.player.char; if (this.suit.ready(c)) this.warmNow(c); else this.suit.prepare(c).then(() => this.warmNow(c));
+  }
+  warmNow(char) {
+    const g = this.g, R = g.renderer, done = () => { this.warmed = true; }, body = this.suit.bodyFor(char), skel = body && char.rig.skel;
     try {
-      const ms = this.suit.warm(); for (const m of ms) patchReveal(m, this.tf.SU, false);
+      const ms = this.suit.warm(char); for (const m of ms) patchReveal(m, this.tf.SU, false);
       const grp = new THREE.Group(), geo = new THREE.SphereGeometry(0.1, 8, 6);
-      for (const m of ms) { const o = new THREE.Mesh(geo, m); o.castShadow = true; o.receiveShadow = true; grp.add(o); for (const t of [m.map, m.bumpMap, m.emissiveMap]) if (t) R.initTexture(t); }
-      grp.add(new THREE.Mesh(geo, auraMaterial()));
+      const mesh = (m) => { if (!body) return new THREE.Mesh(geo, m); const o = new THREE.SkinnedMesh(body.geo, m); o.bind(skel, new THREE.Matrix4()); return o; };
+      for (const m of ms) { const o = mesh(m); o.castShadow = true; o.receiveShadow = true; grp.add(o); for (const t of [m.map, m.bumpMap, m.emissiveMap]) if (t) R.initTexture(t); }
+      grp.add(mesh(auraMaterial())); if (body) R.initTexture(suitUniforms().tMarks.value);
       g.warmCompile(grp, g.scene).then(done, done).then(() => geo.dispose());
     } catch (e) { done(); console.warn('suit warm-up skipped', e); }
   }
@@ -153,6 +161,7 @@ export class Gadgets {
   setSuit(on, boosted = false) {
     const P = this.g.player;
     if (on === this.suit.on) return;
+    if (on && !this.suit.ready(P.char)) { if (!this.suitWait) { this.suitWait = true; this.suit.prepare(P.char).then(() => { this.suitWait = false; if (!this.suit.on && this.canAct()) this.setSuit(true, boosted); }); } return; }
     if (on) {
       if (P.boarding) { const r = P.setBoard(false, true); if (r !== 'off') return; }
       if (P.riding) P.setBike(false);
@@ -192,6 +201,7 @@ export class Gadgets {
     const P = this.g.player, air = this.air;
     const can = this.suit.on && this.canAct();
     const C = this.ctl(input, camYaw);
+    air.easeCam(dt);
     if (!can) { C.swingPress = C.launch = false; if (!this.cannon.busy) C.swingHeld = false; }
     // up on a roof the suit walks its own way; without the suit it is the ordinary moves on foot (onfoot.js), and back
     if (air.mode === 'roof' && !this.suit.on && !this.tf.busy && !this.cannon.busy && !P.boarding) this.toFeet();
@@ -245,7 +255,7 @@ export class Gadgets {
     for (const l of air.lines) l.release();
     P.pos.set(air.com.x, air.com.y - COM, air.com.z); P.vy = air.vel.y; P.bvel.set(air.vel.x, 0, air.vel.z); P.speed = Math.hypot(air.vel.x, air.vel.z);
     P.facing = air.facing; P.obj.rotation.set(0, Math.PI - P.facing, 0); P.leanG.quaternion.identity(); P.leanG.position.set(0, 0, 0);
-    air.mode = null; air.flip = null; air.landing = null; air.cam.dist = air.cam.fov = air.cam.pitch = 0; air.cam.follow = 1;
+    air.mode = null; air.flip = null; air.landing = null; air.cam.follow = 1; air.slip.set(0, 0, 0);
   }
   // after the player and camera moved
   update(dt) {
@@ -297,6 +307,7 @@ export class Gadgets {
         this.fx.puff('spark', v.x, v.y, v.z, { speed: 0.4, up: 0.1, life: 0.45, size: 0.22, rise: -1, color: Math.random() < 0.7 ? '#ff8a2a' : '#ffd28a' });
       }
     }
+    this.suit.tidy();
     this.tf.update(dt);
     const sp = air.active && air.mode !== 'hidden' && air.mode !== 'puppet' ? air.speedG : 0;
     const runK = bk && !air.mode && Pl.onGround ? smooth(12, 20, Pl.speed) * 0.7 : 0;   // (speed lines at a Boosted run too)

@@ -30,7 +30,7 @@ export function patchReveal(m, U, axis) {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vRevW;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRevW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <project_vertex>', 'vRevW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#include <project_vertex>');   // (after the skinning)
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vRevW; uniform float uRev, uRevK, uRevB, uRevH; uniform vec3 uRevO, uRevD, uRevCol;`)
@@ -150,7 +150,7 @@ export class Transforms {
   // ---------------------------------------------------------------- suit
   // after the suit (or Boosted) went on: patch its materials and sweep it out from the chest
   suitIn(boosted, kind = 'on') {
-    const S = this.H.suit, M = boosted ? S.MB : S.M; if (!M) return;
+    const S = this.H.suit, M = S.M; if (!M) return;
     for (const m of Object.values(M)) patchReveal(m, this.SU, false);
     this.SU.uRevCol.value.set(boosted ? '#ff8a2a' : '#58e0ff');
     this.st = { kind, t: 0 };
@@ -158,7 +158,7 @@ export class Transforms {
   }
   // taking it off: pull the suit back into the chest, then fin() (puts the clothes back)
   suitOff(fin) {
-    const S = this.H.suit, M = S.boosted ? S.MB : S.M;
+    const S = this.H.suit, M = S.M;
     if (M) for (const m of Object.values(M)) patchReveal(m, this.SU, false);
     this.SU.uRevCol.value.set(S.boosted ? '#ff8a2a' : '#58e0ff');
     this.st = { kind: 'off', t: 0, fin };
