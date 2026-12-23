@@ -436,7 +436,7 @@ export class Player {
     return true;
   }
   // Board on/off. Returns 'on', 'off' (stepped off), 'landing' (high up: the board comes down first, then you step off)
-  // or 'roof' (refused: you can't step off onto a roof, the walking physics only knows the ground).
+  // or 'roof' (refused: nothing solid to stand on right here, such as a roof's thin edge).
   setBoard(on, snap = false) {
     if (on) {
       if (this.boarding) { this.landTo = null; return 'on'; }
@@ -451,17 +451,19 @@ export class Player {
       return 'on';
     }
     if (!this.boarding) return 'off';
-    if (this.floorY > BOARD.roof) return 'roof';
+    if (!this.canStep()) return 'roof';
     if (this.pos.y - this.floorY > BOARD.ge + 0.3) { this.landTo = 'foot'; return 'landing'; }
     this.dismount(snap); return 'off';
   }
+  // the walking moves find the same roof under us as the board does (within a step)
+  canStep() { return this.floorY <= BOARD.roof || Math.abs(this.foot.floor(this.pos.x, this.pos.z, this.floorY, 0.6) - this.floorY) < 0.6; }
   // snap: straight onto the ground (stepping off to interact with something); otherwise a little hop down
   dismount(snap = false) {
     if (this.boarding) bus.emit('ride', { what: 'board', on: false });
     this.boarding = false; this.board.visible = false; this.glow.visible = false; this.landTo = null;
     this.leanG.rotation.x = 0; resetBoardPose(this.char); this.trail.reset();
     this.vy = 1.0; this.onGround = false; this.speed = Math.min(this.speed, 6);
-    if (snap) { this.pos.y = 0; this.vy = 0; this.onGround = true; this.speed = 0; this.obj.position.copy(this.pos); }
+    if (snap) { this.pos.y = this.floorY > BOARD.roof ? this.foot.floor(this.pos.x, this.pos.z, this.floorY, 0.6) : 0; this.vy = 0; this.onGround = true; this.speed = 0; this.obj.position.copy(this.pos); }
   }
   // Highest top under (x, z) that something at height y is above: the ground (0) or a roof / plinth.
   floorAt(x, z, y) { return this.collision.floorAt(x, z, y); }
@@ -576,7 +578,7 @@ export class Player {
     if (this.stun > 0) this.stun -= dt;
     // ---- auto-landing (V or B up in the air) finishes once settled
     if (this.landTo && this.alt < B.hover + 0.35 && Math.abs(this.vy) < 1.5) {
-      if (floor > B.roof) { this.landTo = null; this.notice = ['Rooftop', "You can't step off up here. Fly down to the ground first."]; }
+      if (!this.canStep()) { this.landTo = null; this.notice = ['Rooftop', 'Nothing to stand on right here. Move in from the edge.']; }
       else {
         const to = this.landTo; this.dismount();
         if (to === 'bike') this.setBike(true);

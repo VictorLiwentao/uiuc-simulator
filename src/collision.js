@@ -2,6 +2,8 @@
 // Up off the ground (the board, the camera) a footprint whose drawn roof was measured at load (solids.js: rec.hf) is that
 // shape, not a flat block of its tagged height: you can fly over a pitched roof's eaves, onto a podium under a tower, and
 // not through the tower. At walking height every footprint still blocks as a whole.
+// A landmark's own boxes (walls to walk into, as tall as somebody's guess) give way up there too: once the drawn roof of the
+// footprint they stand in is known, that is the shape (covered()).
 import { topAt, pushOut } from './solids.js';
 const HIGH = 1.5;
 export class Collision {
@@ -47,6 +49,21 @@ export class Collision {
       for (let k = 0; k < a.length; k++) { const id = a[k], p = this.polys[id]; if (p._q === q) continue; p._q = q; fn(p, id); }
     }
   }
+  // is this plain box part of a building whose drawn shape is known? (asked up off the ground only)
+  covered(p) {
+    if (p.rec || p.h <= 2.5 || p.water) return false;
+    let o = p.over; if (o === undefined) o = p.over = this.footprintOf(p);
+    return !!(o && !o.removed && o.rec.hf);
+  }
+  footprintOf(p) {
+    let x = 0, z = 0; const n = p.outer.length; for (const v of p.outer) { x += v[0] / n; z += v[1] / n; }
+    for (const id of this.grid.get(Math.floor(x / this.cell) * 100003 + Math.floor(z / this.cell)) || []) {
+      const q = this.polys[id]; if (!q.rec) continue;
+      let k = 0; for (const v of p.outer) if (Collision.pip(x + (v[0] - x) * 0.8, z + (v[1] - z) * 0.8, q.outer)) k++;
+      if (k >= n * 0.5) return q;
+    }
+    return null;
+  }
   static pip(x, z, ring) {
     let inside = false;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -62,7 +79,7 @@ export class Collision {
     let hit = null;
     this.near(x, z, (p) => {
       const hf = y >= HIGH && p.rec && p.rec.hf;
-      if (hit || y > (hf ? p.rec.top : p.h) || !this.blocks(p, x, z) || x < p.minx || x > p.maxx || z < p.minz || z > p.maxz) return;
+      if (hit || y > (hf ? p.rec.top : p.h) || !this.blocks(p, x, z) || x < p.minx || x > p.maxx || z < p.minz || z > p.maxz || (y >= HIGH && this.covered(p))) return;
       if (Collision.pip(x, z, p.outer) && !p.holes.some(h => Collision.pip(x, z, h)) && (!hf || y < topAt(p.rec, x, z))) hit = p;
     });
     return hit;
@@ -74,7 +91,7 @@ export class Collision {
       if (p.water || x < p.minx || x > p.maxx || z < p.minz || z > p.maxz) return;
       const hf = p.rec && p.rec.hf;
       if ((hf ? p.rec.top : p.h) <= top) return;
-      if (!hf && p.h > y + 0.2) return;
+      if (!hf && (p.h > y + 0.2 || this.covered(p))) return;
       if (!(Collision.pip(x, z, p.outer) && !p.holes.some(h => Collision.pip(x, z, h)))) return;
       const t = hf ? topAt(p.rec, x, z) : p.h;
       if (t > top && t <= y + 0.2) { top = t; poly = p; }
@@ -88,7 +105,7 @@ export class Collision {
       let moved = false;
       this.near(x, z, (p) => {
         const hf = y >= HIGH && p.rec && p.rec.hf;
-        if (y > (hf ? p.rec.top : p.h) - 0.2 || !this.blocks(p, x, z) || x < p.minx - r || x > p.maxx + r || z < p.minz - r || z > p.maxz + r) return;
+        if (y > (hf ? p.rec.top : p.h) - 0.2 || !this.blocks(p, x, z) || x < p.minx - r || x > p.maxx + r || z < p.minz - r || z > p.maxz + r || (y >= HIGH && this.covered(p))) return;
         if (hf) {
           const o = pushOut(p.rec, x, z, r, y + 0.2);
           if (o) { x = o[0]; z = o[1]; moved = hit = true; }

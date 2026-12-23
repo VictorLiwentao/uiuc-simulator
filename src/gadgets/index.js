@@ -193,6 +193,9 @@ export class Gadgets {
     const can = this.suit.on && this.canAct();
     const C = this.ctl(input, camYaw);
     if (!can) { C.swingPress = C.launch = false; if (!this.cannon.busy) C.swingHeld = false; }
+    // up on a roof the suit walks its own way; without the suit it is the ordinary moves on foot (onfoot.js), and back
+    if (air.mode === 'roof' && !this.suit.on && !this.tf.busy && !this.cannon.busy && !P.boarding) this.toFeet();
+    else if (can && !air.mode && !P.boarding && !P.riding && P.onGround && P.pos.y > 2.5 && !(this.g.interiors && this.g.interiors.inside)) { air.take(); air.setMode('roof'); this.last.copy(P.pos); }
     if (air.mode) {
       // someone moved the player (a teleport, a quest, a door), or the hoverboard came out: hand back
       if (air.mode !== 'hidden' && air.mode !== 'puppet' && P.pos.distanceToSquared(this.last) > 4) { air.com.set(P.pos.x, COM, P.pos.z); air.vel.set(0, 0, 0); air.toGround(); }
@@ -221,7 +224,7 @@ export class Gadgets {
     P.boost = b;
     // sprinting into a building in the suit: run up the wall
     if (can && !P.boarding && !P.riding && !(P.stun > 0) && C.sprint && P.speed > 5 && Math.hypot(this.wish.x, this.wish.z) > 0.5) {
-      const d = new THREE.Vector3(Math.sin(P.facing), 0, -Math.cos(P.facing)), o = new THREE.Vector3(P.pos.x, 1.0, P.pos.z);
+      const d = new THREE.Vector3(Math.sin(P.facing), 0, -Math.cos(P.facing)), o = new THREE.Vector3(P.pos.x, P.pos.y + 1.0, P.pos.z);
       const hit = this.sky.ray(o, d, 0.85);
       if (hit && Math.abs(hit.n.y) < 0.3 && hit.top > 3.5 && -(hit.n.x * d.x + hit.n.z * d.z) > 0.6) air.wallRun([hit.n.x, hit.n.z], hit.top, P.speed + 4);
     }
@@ -231,6 +234,10 @@ export class Gadgets {
     }
     this.last.copy(P.pos);
     return r;
+  }
+  toFeet() {
+    const P = this.g.player, A = this.air, y = A.com.y - COM, f = P.foot.floor(A.com.x, A.com.z, y, 0.6); if (Math.abs(f - y) > 0.6) return false;
+    A.toGround(); P.pos.y = f; P.obj.position.copy(P.pos); P.foot.sync(); this.last.copy(P.pos); return true;
   }
   // the hoverboard came out in mid-air: it takes over where you are
   toBoard() {

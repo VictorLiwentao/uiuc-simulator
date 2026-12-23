@@ -411,14 +411,14 @@ export class Activities {
     else if (g.input.wasPressed('KeyV')) {
       const r = P.setBoard(!P.boarding);
       // switching itself shows on the travel dock (src/travel.js), which also teaches the board's controls
-      const T = { landing: ['Coming down', 'Bringing the board down so you can step off.'], roof: ['Rooftop', "You can't step off up here. Fly down to the ground first."] }[r];
+      const T = { landing: ['Coming down', 'Bringing the board down so you can step off.'], roof: ['Rooftop', 'Nothing to stand on right here. Move in from the edge.'] }[r];
       if (T) this.hud.toast(T[0], T[1], r === 'on' ? 3600 : 2200);
     }
     if (g.input.wasPressed('KeyB')) {
       if (P.boarding) {
         if (P.setBike(true)) { /* shown on the travel dock */ }
         else if (P.landTo === 'bike') this.hud.toast('Coming down', 'Landing first, then onto the bike.', 2200);
-        else this.hud.toast('Rooftop', "You can't get on the bike up here. Fly down to the ground first.", 2200);
+        else this.hud.toast('Rooftop', 'Nothing to stand on right here. Move in from the edge.', 2200);
       } else P.setBike(!P.riding);
     }
     if (P.notice) { this.hud.toast(P.notice[0], P.notice[1], 2200); P.notice = null; }

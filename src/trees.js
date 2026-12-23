@@ -415,6 +415,10 @@ const BEGIN = /* glsl */`
   float footD = distance((modelMatrix * instanceMatrix[3]).xz, cameraPosition.xz);
   #endif
   vGone = max(smoothstep(1.9, 1.1, footD), smoothstep(4.5, 3.2, footD) * (1.0 - smoothstep(0.9, 1.1, abs((modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).x))));
+  #ifdef TREE_ROUND
+  { vec3 crown = (modelViewMatrix * instanceMatrix * vec4(0.0, 0.62, 0.0, 1.0)).xyz;   // (planets: a crown the camera flies through, or that fills the way to the player, goes as a whole)
+    vGone = max(vGone, (1.0 - smoothstep(2.6, 4.2, length(crown.xy))) * smoothstep(-4.5, -3.0, -crown.z) * (1.0 - smoothstep(4.2, 6.0, -crown.z))); }
+  #endif
   // twigs stay about a pixel wide (up to four times their girth): thinner they vanish, and their leaves hang in the air
   if (vLeaf < 0.5) {
     float sc = length(instanceMatrix[0].xyz), rad = aBark.z * 0.159 * sc;
@@ -482,7 +486,11 @@ const ALPHA = /* glsl */`
       #ifdef TREE_PHOTO
       float fade = vLeaf > 0.5 ? smoothstep(2.6, 1.1, fl0)
       #else
+      #ifdef TREE_ROUND
+      float fade = vLeaf > 0.5 ? max(vGone, smoothstep(5.0, 2.0, fl0))
+      #else
       float fade = vLeaf > 0.5 ? smoothstep(7.0, 2.6, fl0)
+      #endif
       #endif
         : max(vGone, smoothstep(1.8, 0.9, fl0));
       float grain = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));

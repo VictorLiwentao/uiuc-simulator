@@ -36,6 +36,7 @@ export class CameraRig {
     C.near(x, z, (p) => {
       if (best <= 0) return;
       if ((p.rec && p.rec.hf ? p.rec.top : p.h) < y - 0.5) return;   // under the camera: floorAt has it
+      if (y >= 1.5 && C.covered(p)) return;
       if (x < p.minx - best || x > p.maxx + best || z < p.minz - best || z > p.maxz + best) return;
       if (Collision.pip(x, z, p.outer) && !p.holes.some(h => Collision.pip(x, z, h))) { best = 0; return; }
       best = Math.min(best, ringDist(x, z, p.outer)); for (const h of p.holes) best = Math.min(best, ringDist(x, z, h));

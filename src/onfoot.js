@@ -25,6 +25,7 @@ export class OnFoot {
     C.near(x, z, (p) => {
       if (p.water || p.bare || x < p.minx || x > p.maxx || z < p.minz || z > p.maxz) return;
       const hf = p.rec && p.rec.hf, h = p.rec ? p.h : topOf(p); if ((hf ? p.rec.top : h) <= top || (!hf && (h > y + up || Math.min(p.maxx - p.minx, p.maxz - p.minz) < THIN))) return;
+      if (!hf && C.covered(p)) return;
       if (!Collision.pip(x, z, p.outer) || p.holes.some(h => Collision.pip(x, z, h))) return;
       const t = hf ? C.top(p.rec, x, z) : h; if (t > top && t <= y + up) top = t;
     });
