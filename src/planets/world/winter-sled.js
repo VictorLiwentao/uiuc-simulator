@@ -38,7 +38,7 @@ export class Sled {
 function ride(b, dt, inp) {
   const S = this.S, w = S.w; this.t += dt; const n = Math.ceil(dt / 0.009), h = dt / n; let steer = 0; const A0 = S.axes(this.s); if (inp.dir) steer = clamp(inp.dir.dot(A0.r) * 1.35, -1, 1) * inp.mag; if (inp.press && this.y <= 0.02) { this.vy = 5.6; this.y = 0.03; b.emit('jump1'); }
   for (let i = 0; i < n; i++) {
-    const A = S.axes(this.s), air = this.s > S.air[0] && this.s < S.air[1], down = -A.t.dot(b.up.copy(A.p).normalize()), k = S.k[clamp(Math.round(this.s / S.ds), 0, S.n)]; this.v = clamp(this.v + (down * 15.5 + (this.v < 11 ? 2.6 : 0) - 0.0125 * this.v * this.v) * h, 6, 25); this.s += this.v * h * (1 + 0 * k);
+    const A = S.axes(this.s), air = this.s > S.air[0] && this.s < S.air[1], down = -A.t.dot(b.up.copy(A.p).normalize()), k = S.k[clamp(Math.round(this.s / S.ds), 0, S.n)]; this.v = clamp(this.v + (down * 15.5 + (this.v < 14 ? 4.2 : 0) - 0.0085 * this.v * this.v) * h, 6, 25); this.s += this.v * h * (1 + 0 * k);
     const f = this.f, c = this.y > 0.02 || air ? 0.25 : 1; this.w += ((-G * Math.sin(f) * c - k * this.v * this.v * Math.cos(f) * c + steer * 27) / RHO - this.w * 2.1) * h; this.f += this.w * h; if (Math.abs(this.f) > EDGE) { this.f = EDGE * Math.sign(this.f); if (this.w * this.f > 0) this.w *= -0.2; }
     if (this.y > 0 || this.vy > 0) { this.vy -= 17 * h; this.y += this.vy * h; if (this.y <= 0) { this.y = 0; this.vy = 0; if (!air) w.fx('puff', b.pos, { n: 5, k: 0.8, c: '#eaf6ff' }); } }
   }

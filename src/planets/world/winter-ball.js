@@ -51,7 +51,7 @@ export class Balls {
     for (const d of this.presses) { const far = d.p.distanceTo(at) > 70, b = d.ball; if (far) continue; const away = !b || !b.on || b.held || b.from !== d || b.p.distanceTo(d.p) > 6; if (away) { if (b && b.on && b.from === d) b.from = null; d.ball = null; if ((d.wait += dt) > 0.9 && !this.list.some(q => q.on && !q.held && q.p.distanceTo(d.p) < 1.6) && at.distanceTo(d.p) > 1.4) { d.wait = 0; this.spawn(d); w.emit('press', d); } } else d.wait = 0; }
     for (const b of this.list) {
       if (!b.on) continue; b.show = Math.min(1, b.show + dt * 3.2); if (b.held) continue; if (b.done === w.t) { b.done = -1; continue; } b.rider = false; if (b.p.distanceTo(at) > 60) { if (!b.from) this.kill(b, true); continue; } const pushed = this.meet(b, dt, w);
-      if (b.v.lengthSq() > 1e-5 || b.air || b.wet || pushed) { if (!this.roll(b, dt)) continue; if (!b.from || b.run > 0.4) this.lastMoved = b; } else { b.h = Math.max(b.h, 0) === b.h ? b.h : b.h; for (const q of this.hot) if (q.p.distanceToSquared(b.p) < q.r * q.r) b.r -= q.k * dt; const f = w.land.floor(b.p, b.h, 0.3); if (b.h > f + 0.1) b.air = true; else if (w.land.slope(b.p, this.t2).length() > 0.12 && !w.land.on) b.v.addScaledVector(this.t2, dt); if (b.r < 0.3) { this.kill(b); continue; } }
+      if (b.v.lengthSq() > 1e-5 || b.air || b.wet || pushed) { if (!this.roll(b, dt)) continue; if (!b.from || b.run > 0.4) this.lastMoved = b; } else { for (const q of this.hot) if (q.p.distanceToSquared(b.p) < q.r * q.r) b.r -= q.k * dt; const f = w.land.floor(b.p, b.h, 0.3); if (b.h > f + 0.1) b.air = true; else if (!b.from && w.land.slope(b.p, this.t2).length() > 0.2 && !w.land.on) b.v.addScaledVector(this.t2, dt); if (b.r < 0.3) { this.kill(b); continue; } }
       if (pushed) this.back(b, w);
       const sp = b.v.length(); if (sp > 2.5) for (const g of w.geese) if (!g.out && g.w.pos.distanceToSquared(b.p) < (b.r + 0.6) ** 2) w.gooseOut(g);
       if (sp > 0.8 && b.p.distanceTo(at) < 26) w.sfx('snowRoll', b.r / BIG, sp);
@@ -64,7 +64,7 @@ export class Balls {
     if (m.airborne || hh > b.r * 2 - 0.35) {
       if (m.mode === 'stomp') { if (l < b.r * 0.95 + 0.2 && hh > b.r * 1.3) { b.r = Math.max(0.42, b.r * 0.86); me.throwUp(12.4, 1); w.emit('bounce', b, true); w.fx('puff', b.p, { n: 14, k: 1 + b.r, c: '#f4faff' }); } return false; }
       if ((m.mode === 'dive' || m.mode === 'leap') && l < rc + 0.6 && hh < b.r * 1.5) return this.kick(b, me, w);
-      if (l < rc + 0.45 && m.vy < 4.2 && b.r * 2 - hh < 2.05 && me.can(b) && m.mode !== 'ledge') { this.mount(b, me, w); return false; }
+      if (l < rc + 0.45 && m.vy < 4.2 && (m.mode !== 'fall' || hh > b.r * 1.6) && b.r * 2 - hh < 2.05 && me.can(b) && m.mode !== 'ledge') { this.mount(b, me, w); return false; }
       if (l < rc + 0.3 && hh < b.r * 1.9) return this.shove(b, me, lat, l, dt, 0.5); return false;
     }
     if (m.mode === 'slide' && l < rc + 0.6) return this.kick(b, me, w);
