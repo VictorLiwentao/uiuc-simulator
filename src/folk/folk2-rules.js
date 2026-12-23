@@ -107,7 +107,7 @@ export const STOPS = [
     { t: 'There are fifteen bells in the tower', ok: true, say: 'Fifteen! I have been saying "a bunch". Fifteen is so much more than a bunch.' } ] },
 ];
 // his walk, backwards: along the wide path at the north end of the Quad, from Harker Hall to the corner by Altgeld, and into a lamp
-export const WALK = { from: [41, -160.9], stops: [[41, -160.9], [-3, -160.8], [-44, -160.9]], lamp: [-52, -163.5], speed: 2.3 };
+export const WALK = { from: [39, -162.2], stops: [[39, -162.2], [1, -160.8], [-44, -160.9]], lamp: [-52, -163.5], speed: 2.3 };
 export const scoreLine = (n) => (n >= 3 ? 'Three out of three' : n === 2 ? 'Two out of three' : n === 1 ? 'One out of three' : 'None. Magnificent');
 
 // ---------------------------------------------------------------- the book that wants to float off

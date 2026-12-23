@@ -55,6 +55,7 @@ export class Folk extends NPC {
   solid(on) {
     const C = this.fun.g.collision; if (!C.addCircle) return;
     if (this.ring == null) { this.ring = C.polys.length - 1; const p = C.polys[this.ring]; if (!p || !p.bare) { this.ring = -1; return; } }   // (NPC's own constructor just made it)
+    if (on && this.def.thin) on = false;   // (you can walk through a ghost)
     if (on && this.ring < 0) { this.ring = C.addCircle(this.x, this.z, HOLD, 1.8); C.polys[this.ring].bare = true; } else if (!on && this.ring >= 0) { C.remove(this.ring); this.ring = -1; }
   }
   build() {

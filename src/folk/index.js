@@ -9,8 +9,11 @@
 // Each is a class in the catalogue too (degree/classes.js FOLK, by id). A new character: its file, a line here, a line there.
 import tilly from './tilly.js';
 import ollie from './ollie.js';
+import bram from './bram.js';
+import ghost from './ghost.js';
+import duck from './duck.js';
 
-const ALL = [tilly, ollie];
+const ALL = [tilly, ollie, bram, ghost, duck];
 
 export const FOLK_CAST = Object.fromEntries(ALL.map(f => [f.id, f.cast]));
 export const folkDefs = (Q) => ALL.map(f => ({ id: f.id, giver: f.id, folk: true, ...f.def(Q) }));
