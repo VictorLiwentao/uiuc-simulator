@@ -17,6 +17,7 @@
     "games": "node tools/games-check.mjs",
     "wall": "node tools/wall-check.mjs",
     "planet": "node tools/planet-check.mjs",
+    "world": "node tools/world-check.mjs",
     "moves": "node tools/moves-check.mjs",
     "tops": "node tools/block-tops.mjs",
     "tower": "node tools/tower-check.mjs",
