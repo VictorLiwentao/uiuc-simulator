@@ -1,0 +1,13 @@
+// The campus characters: people (and one squirrel) you remember, each with one small, odd request of its own. They run on the
+// same engine as the students' quests (fun/quests.js: talk, take it, do it, be thanked), one file each:
+//   export default { id, cast, def }
+//   cast   who they are and where they stand, as in CAST (fun/quests.js), and any of:
+//            dress(ch, THREE)    called once on their Character: costume, props in the hand
+//            make(fun, d)        returns your own stand-in for NPC (same x, z, name, role, voice, setMark, update(dt, P, done))
+//   def    (Q) => the request, as in DEFS (fun/quests.js): title, where, reward, brief, intro, accept, remind, done, after,
+//          begin, tick, prompt, objective, events, cleanup ...
+// Each is a class in the catalogue too (degree/classes.js FOLK, by id). A new character: its file, a line here, a line there.
+const ALL = [];
+
+export const FOLK_CAST = Object.fromEntries(ALL.map(f => [f.id, f.cast]));
+export const folkDefs = (Q) => ALL.map(f => ({ id: f.id, giver: f.id, folk: true, ...f.def(Q) }));

@@ -50,7 +50,6 @@ export class Degree {
   open(c) {
     const g = this.g; if (c.need && pieces(g.fun.s) < c.need) return false;
     if (c.at && c.at.quest) { const Q = g.fun.quests, d = Q.byId[c.at.quest]; return !!d && !!Q.npcs[d.giver]; }
-    if (c.at && c.at.folk) return !!(g.folk && g.folk.spot(c.at.folk));
     if (c.at && c.at.find === 'stash') return !!g.finds;
     return true;
   }
@@ -60,7 +59,6 @@ export class Degree {
     try {
       if (a.game) { const G = g.fun.games, e = G.get(a.game), p = e && this.near(G.spots(e).map(p => ({ x: p[0], z: p[1] }))); return p && { x: p.x, z: p.z, label: a.world ? `${c.how}` : c.how, name: e.name }; }
       if (a.quest) { const Q = g.fun.quests, d = Q.byId[a.quest], q = Q.npcs[d.giver]; return { x: q.x, z: q.z, label: `Meet ${q.name} at ${q.def.place}`, name: q.name }; }
-      if (a.folk) { const p = g.folk && g.folk.spot(a.folk); return p && { x: p.x, z: p.z, label: c.how, name: p.name }; }
       if (a.find === 'stash') { const p = g.finds && g.finds.nearest(); return p && { x: p.x, z: p.z, y: p.y, label: 'Find a squirrel stash' }; }
       if (a.find === 'blocki') { const p = g.collect && g.collect.nearest(); return p && { x: p.x, z: p.z, label: `Find the Block I at ${shortName(p.id)}` }; }
       if (a.find === 'place') { const B = g.passport.book.places, p = this.near(g.hud.places.filter(p => p.rank <= 60 && !B[p.name])); return p && { x: p.x, z: p.z, label: `Discover ${shortName(p.name)}` }; }

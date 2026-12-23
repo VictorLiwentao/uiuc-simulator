@@ -9,6 +9,7 @@ import { say as K } from '../input.js';
 import { fogify } from '../env.js';
 import { bus } from '../bus.js';
 import { onBuilt, prefetch } from '../gadgets/built.js';
+import { FOLK_CAST, folkDefs } from '../folk/index.js';
 
 const kb = (k) => isTouch ? '' : `<kbd>${k}</kbd>`;
 
@@ -344,9 +345,10 @@ export class Quests {
   constructor(fun) {
     this.fun = fun; const g = this.g = fun.g;
     this.v = new THREE.Vector3();
-    this.defs = DEFS(this); this.byId = Object.fromEntries(this.defs.map(d => [d.id, d]));
+    this.defs = DEFS(this); this.defs.splice(this.defs.findIndex(d => d.hidden), 0, ...folkDefs(this));   // (the campus characters, src/folk)
+    this.byId = Object.fromEntries(this.defs.map(d => [d.id, d]));
     this.npcs = {};
-    for (const [id, c] of Object.entries(CAST)) this.npcs[id] = new NPC(fun, { id, ...c, prop: c.prop ? (ch) => addProp(ch, c.prop) : null, idle: c.prop === 'pizza' ? holdBox : null });
+    for (const [id, c] of Object.entries({ ...CAST, ...FOLK_CAST })) this.npcs[id] = c.make ? c.make(fun, { id, ...c }) : new NPC(fun, { id, ...c, prop: c.dress || (c.prop ? (ch) => addProp(ch, c.prop) : null), idle: c.prop === 'pizza' ? holdBox : null });
     this.active = null; this.items = []; this.carried = null;
     this.hint = fun.s.questHint || (this.state('icard') ? null : 'wren');
     for (const ev of ['chime-pass', 'golf-hole', 'race-finish', 'feed']) fun.on(ev, (d) => { const a = this.active; if (a && a.def.events && a.def.events[ev]) a.def.events[ev](a.st, d); });

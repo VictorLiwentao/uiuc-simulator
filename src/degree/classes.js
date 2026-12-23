@@ -7,8 +7,8 @@
 //   code   what the transcript prints: 'WALL 101'          how   what to do, one short line, as an instruction
 //   kind   start | game | master | world | folk | find | explore   (KINDS: the catalogue's chapters, in order)
 //   done   true once it is passed, prog [n, of] on the way there; both read x, the saves as plain data (see Degree.x):
-//          { s: fun.s, flag(k), journal: Set, blocki, places, doors, friends, guide, folk: fun.s.folk, stash: a count }
-//   at     where it is, by name, for the compass and the signs: { game: id } (fun.games), { quest: id }, { folk: id },
+//          { s: fun.s, flag(k), journal: Set, blocki, places, doors, friends, guide, stash: a count }
+//   at     where it is, by name, for the compass and the signs: { game: id } (fun.games), { quest: id },
 //          { find: 'stash' | 'blocki' | 'place' | 'door' | 'squirrel' } (the nearest one not found yet), or null
 //   after  id of a class that comes first (it is not suggested before that one is passed)
 //   ease   0 (a minute) to 3 (practice): what the adviser suggests first
@@ -60,7 +60,7 @@ const GAMES = {
 const got = (x, w) => n(((x.s.worlds || {})[w] || {}).got);
 const ABROAD = { quad: ['ABRD 201', 'ABRD 202', 'ABRD 203'], corn: ['ABRD 211', 'ABRD 212', 'ABRD 213'], bell: ['ABRD 221', 'ABRD 222', 'ABRD 223'], winter: ['ABRD 231', 'ABRD 232', 'ABRD 233'] };
 
-// the people: the quests (fun/quests.js) and the campus characters (src/folk), by id
+// the people: the students (fun/quests.js) and the campus characters (src/folk), by the id of what they ask
 const QUEST = [['icard', 'HELP 101', 'The Lost i-card', 0], ['chimes', 'HELP 102', 'Ring It Out', 1], ['golf1', 'HELP 103', 'Fore! Quad Edition', 1], ['race1', 'HELP 104', 'Ring Rookie', 1], ['census', 'HELP 105', 'Squirrel Census', 0], ['flyers', 'HELP 106', 'Flyers in the Wind', 1],
   ['photos', 'HELP 201', 'Golden Hour Portfolio', 0], ['calc', 'HELP 202', 'Calculator Crisis', 0], ['drone', 'HELP 203', 'Drone on the Roof', 1], ['pizza', 'HELP 204', 'Hot Slice Express', 1], ['bike', 'HELP 205', 'Wheels of Fire', 2], ['leaves', 'HELP 206', 'Golden Ginkgo', 1]];
 export const FOLK = [
@@ -89,7 +89,7 @@ export const CLASSES = [
       { id: 'w2:' + w.id, ...C(K[1], `${w.name}: Fluency`, 3, `Find ${half} pieces of glass in ${w.name}`, (x) => got(x, w.id) >= half, { kind: 'world', ease: 2, at, world: w.id, need: w.need, after: 'w1:' + w.id, prog: steps((x) => got(x, w.id), half) }) },
       { id: 'w3:' + w.id, ...C(K[2], `${w.name}: Royal Audience`, 4, `Beat the Squirrel King in ${w.name}`, (x) => !!(((x.s.worlds || {})[w.id] || {}).got || {}).king, { kind: 'world', ease: 2, at, world: w.id, need: w.need, after: 'w1:' + w.id }) }]; }),
   ...QUEST.map(([id, code, name, ease]) => ({ id: 'q:' + id, ...C(code, name, 2, '', (x) => (x.s.quests || {})[id] === 'done', { kind: 'folk', ease, at: { quest: id } }) })),
-  ...FOLK.map(([id, code, name, how]) => ({ id: 'f:' + id, ...C(code, name, 3, how, (x) => (x.s.folk || {})[id] === 'done', { kind: 'folk', ease: 1, at: { folk: id } }) })),
+  ...FOLK.map(([id, code, name, how]) => ({ id: 'f:' + id, ...C(code, name, 3, how, (x) => (x.s.quests || {})[id] === 'done', { kind: 'folk', ease: 1, at: { quest: id } }) })),
   ...FINDS,
   ...[4, 8, 16].map((k, i) => ({ id: 'blocki' + k, ...C(`ORNG ${100 * (i + 1)}`, ['Seeing Orange', 'Block Party', 'The Whole Alphabet of One Letter'][i], [1, 2, 3][i], `Find ${k} Block I tokens`, (x) => x.blocki >= k, { kind: 'find', ease: i ? 2 : 1, after: i ? 'blocki' + [4, 8][i - 1] : null, at: { find: 'blocki' }, prog: steps((x) => x.blocki, k) }) })),
   ...[3, 8].map((k, i) => ({ id: 'secret' + k, ...C(`MYST ${200 + i * 200}`, ['Rumors', 'It Was All True'][i], [2, 4][i], `Uncover ${k} campus secrets`, (x) => n(x.s.secrets) >= k, { kind: 'find', ease: 3, after: i ? 'secret3' : null, at: null, prog: steps((x) => n(x.s.secrets), k) }) })),
