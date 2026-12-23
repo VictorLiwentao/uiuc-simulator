@@ -1,4 +1,5 @@
 // Street furniture from OSM nodes: benches, lamps (glow at night), fountains, bike racks. Instanced.
+import { geometryView } from './pool.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fogify } from './env.js';
@@ -42,10 +43,13 @@ export function buildProps(world, scene, quality, collision) {
   const group = new THREE.Group(); group.name = 'props';
   const place = (geo, pts, rotFn, shadow = true) => {
     if (!pts.length) return null;
-    const m = new THREE.InstancedMesh(geo, mat, pts.length);
-    const o = new THREE.Object3D();
-    pts.forEach((p, i) => { o.position.set(p[0] / 10, 0, p[1] / 10); o.rotation.y = rotFn ? rotFn(p, i) : 0; o.updateMatrix(); m.setMatrixAt(i, o.matrix); });
-    m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); group.add(m); return m;
+    // a mesh for each square of the map, so those out of sight are not drawn (occlude.js)
+    const by = new Map(), o = new THREE.Object3D(); pts.forEach((p, i) => { const k = Math.floor(p[0] / 4000) + ',' + Math.floor(p[1] / 4000); let l = by.get(k); if (!l) by.set(k, l = []); l.push(i); });
+    for (const l of by.values()) {
+      const m = new THREE.InstancedMesh(by.size > 1 ? geometryView(THREE, geo) : geo, mat, l.length);
+      l.forEach((i, n) => { const p = pts[i]; o.position.set(p[0] / 10, 0, p[1] / 10); o.rotation.y = rotFn ? rotFn(p, i) : 0; o.updateMatrix(); m.setMatrixAt(n, o.matrix); });
+      m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); group.add(m);
+    }
   };
   const benchYaw = benchYaws(world);
   place(benchGeo(), world.props.bench, (p, i) => benchYaw[i]);

@@ -141,7 +141,7 @@ export function creekMask(world, THREE, res = 0.2) {
   g.beginPath(); c.outline.forEach(([x, z], i) => { const u = (x - x0 + pad) / res, v = (z - z0 + pad) / res; i ? g.lineTo(u, v) : g.moveTo(u, v); }); g.closePath(); g.fill();
   const tex = new THREE.CanvasTexture(cv); tex.generateMipmaps = false; tex.minFilter = tex.magFilter = THREE.LinearFilter;
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.flipY = false;
-  return { texture: tex, box: new THREE.Vector4(x0 - pad, z0 - pad, W * res, H * res) };
+  return { texture: tex, rings: [c.outline], box: new THREE.Vector4(x0 - pad, z0 - pad, W * res, H * res) };
 }
 
 // ---------------------------------------------------------------- the Urbana stretches east of Goodwin (round 15)
@@ -203,5 +203,5 @@ export function creekCutMask(world, THREE, res = 0.12) {
   for (const c of cuts) { g.beginPath(); c.ring.forEach(([x, z], i) => { const u = (x - x0 + pad) / res, v = (z - z0 + pad) / res; i ? g.lineTo(u, v) : g.moveTo(u, v); }); g.closePath(); g.fill(); }
   const tex = new THREE.CanvasTexture(cv); tex.generateMipmaps = false; tex.minFilter = tex.magFilter = THREE.LinearFilter;
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping; tex.flipY = false;
-  return { texture: tex, box: new THREE.Vector4(x0 - pad, z0 - pad, W * res, H * res) };
+  return { texture: tex, rings: cuts.map(c => c.ring), box: new THREE.Vector4(x0 - pad, z0 - pad, W * res, H * res) };
 }

@@ -84,7 +84,7 @@ export function beginOcclusion(camera) {
   const v = cellAt(cx, cz); blind = (v > 0 && v / 2 - OFF > cy - 0.5) || cy < T.height(cx, cz) - 0.5;      // (inside a building or underground: no telling)
   OCC.active = !blind;
 }
-export function endOcclusion() { OCC.active = false; OCC.fr = null; }
+export function endOcclusion() { OCC.active = false; OCC.fr = null; CAST.fr = null; wake(); }
 
 function march(c) {
   colAt[c] = stamp; let n = 0, best = -1e9; const b = c * MAXB, dx = cs[c], dz = sn[c], { w, d, a, bw } = G, B = G.b, px = cx / CELL - G.x0, pz = cz / CELL - G.z0, ux = dx / CELL, uz = dz / CELL, ex = dx > 0 ? 8 : 0, ez = dz > 0 ? 8 : 0;      // (in cells of the map)
@@ -141,6 +141,78 @@ export function occluded(o, k, s, src) {
 }
 // (tools/occlusion-check.mjs: where the buildings stand that hide it, as x, z pairs)
 function blockers(b) { const out = [], a0 = Math.atan2((b.z0 + b.z1) / 2 - cz, (b.x0 + b.x1) / 2 - cx), d = Math.hypot((b.x0 + b.x1) / 2 - cx, (b.z0 + b.z1) / 2 - cz), w = Math.atan2(Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2, d); for (let q = -6; q <= 6; q++) { const c = ((Math.floor((a0 + w * q / 6 + Math.PI) / TAU * COLS) % COLS) + COLS) % COLS; if (colAt[c] !== stamp) continue; for (let i = 0; i < colN[c]; i++) { const s = colD[c * MAXB + i]; if (s < d) out.push(cx + cs[c] * s, cz + sn[c] * s); } } return out; }
+
+// The near sun shadow is drawn from the sun's side: what stands behind the player may well throw its shadow into view, so
+// all of it was drawn again each frame. Only what can: a thing's shadow lies along the sun's way down from it, and where
+// that stretch (its sphere drawn out down to under the lowest land about) misses the view on one side, it cannot be seen.
+// wide: the shadow is kept for a few frames (Medium, Low), so the view it is made for is that much wider.
+const CAST = { fr: null, on: true, dx: 0, dy: 1, dz: 0, p: new Float32Array(20), wide: 0, tested: 0, skipped: 0 };
+OCC.cast = CAST;
+const LOW = 30, PAD = 6;      // (metres of land under the caster's foot; how far the land lifts things from where they say they are)
+export function beginCast(camera, frustum, dir, wide) {
+  CAST.fr = null; if (!OCC.on || !CAST.on || dir.y < 0.02) return;
+  const e = camera.matrixWorld.elements, P = camera.projectionMatrix.elements, W = wide * Math.PI / 180, p = CAST.p;
+  const ax = Math.min(1.45, Math.atan((1 + Math.abs(P[8])) / P[0]) + W), ay = Math.min(1.45, Math.atan((1 + Math.abs(P[9])) / P[5]) + W);
+  // left, right, bottom, top (normals into the view), then behind the camera
+  const side = (k, x, y, z) => { const nx = e[0] * x + e[4] * y + e[8] * z, ny = e[1] * x + e[5] * y + e[9] * z, nz = e[2] * x + e[6] * y + e[10] * z; p[k * 4] = nx; p[k * 4 + 1] = ny; p[k * 4 + 2] = nz; p[k * 4 + 3] = -(nx * e[12] + ny * e[13] + nz * e[14]); };
+  side(0, Math.cos(ax), 0, -Math.sin(ax)); side(1, -Math.cos(ax), 0, -Math.sin(ax)); side(2, 0, Math.cos(ay), -Math.sin(ay)); side(3, 0, -Math.cos(ay), -Math.sin(ay)); side(4, 0, 0, -1);
+  CAST.dx = dir.x; CAST.dy = dir.y; CAST.dz = dir.z; CAST.fr = frustum; CAST.wide = wide; CAST.tested = CAST.skipped = 0;
+}
+export function castSeen(x, y, z, r) {
+  const t = (Math.max(0, y) + r + LOW) / CAST.dy, bx = x - CAST.dx * t, by = y - CAST.dy * t, bz = z - CAST.dz * t, p = CAST.p, R = -(r + PAD + (CAST.wide ? 4 : 0));
+  for (let k = 0; k < 20; k += 4) { const a = p[k], b = p[k + 1], c = p[k + 2], d = p[k + 3]; if (a * x + b * y + c * z + d < R && a * bx + b * by + c * bz + d < R) return false; }
+  return true;
+}
+// matrices.js: another frustum than the camera's asks
+export function casts(fr, s) { if (CAST.fr !== fr) return true; CAST.tested++; if (castSeen(s.center.x, s.center.y, s.center.z, s.radius)) return true; CAST.skipped++; return false; }
+export const castOn = () => CAST.fr !== null;
+
+// ------------------------------------------------------------------ whole groups asleep
+// A landmark is up to a few hundred meshes, and three.js walks every one of them each frame: is its matrix still right, is
+// it in view, does it throw a shadow. Asked once for the whole of it instead: a group whose box is out of the camera's
+// view (or behind buildings), which no shadow in view can come from, sits the frame out (visible is false while the frame is
+// drawn, and only then; nothing else in the game sees it). Nothing in such a group moves or shines (npm run occlusion looks).
+// roots: the groups. quiet: false while they are still being built (a group's box is taken once it has everything).
+const SLEEP = { on: true, down: [], tested: 0, awake: 0, meshes: 0 }; OCC.sleep = SLEEP;
+const REST = 6;      // (metres round a group's box)
+function boxed(o) {
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9, n = 0, ok = true;
+  o.updateWorldMatrix(true, true);
+  o.traverse((q) => {
+    if (q.isLight || q.isSkinnedMesh || q.isLOD || (q.isMesh && !q.frustumCulled)) ok = false; if (!ok || !(q.isMesh || q.isPoints || q.isLine || q.isSprite)) return; n++;
+    const g = q.geometry; let s; if (q.boundingSphere !== undefined) { if (q.boundingSphere === null) q.computeBoundingSphere(); s = q.boundingSphere; } else { if (!g.boundingSphere) g.computeBoundingSphere(); s = g.boundingSphere; }
+    const e = q.matrixWorld.elements, c = s.center, X = e[0] * c.x + e[4] * c.y + e[8] * c.z + e[12], Y = e[1] * c.x + e[5] * c.y + e[9] * c.z + e[13], Z = e[2] * c.x + e[6] * c.y + e[10] * c.z + e[14], r = s.radius * q.matrixWorld.getMaxScaleOnAxis();
+    let a = X - r, b = X + r, h = Y + r, l = Y - r, u = Z - r, v = Z + r; const B = q.isInstancedMesh ? null : g.boundingBox;
+    if (B && isFinite(B.min.x)) { const hx = (B.max.x - B.min.x) / 2, hy = (B.max.y - B.min.y) / 2, hz = (B.max.z - B.min.z) / 2, mx = B.min.x + hx, my = B.min.y + hy, mz = B.min.z + hz, px = e[0] * mx + e[4] * my + e[8] * mz + e[12], py = e[1] * mx + e[5] * my + e[9] * mz + e[13], pz = e[2] * mx + e[6] * my + e[10] * mz + e[14], ex = Math.abs(e[0]) * hx + Math.abs(e[4]) * hy + Math.abs(e[8]) * hz, ey = Math.abs(e[1]) * hx + Math.abs(e[5]) * hy + Math.abs(e[9]) * hz, ez = Math.abs(e[2]) * hx + Math.abs(e[6]) * hy + Math.abs(e[10]) * hz;
+      a = Math.max(a, px - ex); b = Math.min(b, px + ex); l = Math.max(l, py - ey); h = Math.min(h, py + ey); u = Math.max(u, pz - ez); v = Math.min(v, pz + ez); }
+    if (!(b >= a)) { ok = false; return; }
+    if (a < x0) x0 = a; if (b > x1) x1 = b; if (l < y0) y0 = l; if (h > y1) y1 = h; if (u < z0) z0 = u; if (v > z1) z1 = v;
+  });
+  if (!ok || !n) return { ok: false, n: o.children.length };
+  x0 -= REST; x1 += REST; z0 -= REST; z1 += REST; y1 += REST;
+  return { ok: true, n: o.children.length, m: n, x0, x1, y0, y1, z0, z1, x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2, r: Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + 25, top: y1 + groundTop(x0, z0, x1, z1) + 0.25, k: { occ: undefined } };
+}
+let built = 0;
+export function sleep(roots, fr, camera, focus, sun, shadows, quiet) {
+  SLEEP.tested = SLEEP.awake = SLEEP.meshes = 0; if (!OCC.on || !SLEEP.on) return;
+  const e = camera.matrixWorld.elements, S = sun.shadow.camera, d = sun.position, t = sun.target.position; let sx = 0, sy = 0, sz = 0, ux = 0, uz = 0, vx = 0, vy = 0, vz = 0;
+  if (shadows) { sx = d.x - t.x; sy = d.y - t.y; sz = d.z - t.z; const l = Math.hypot(sx, sy, sz); sx /= l; sy /= l; sz /= l; const h = Math.hypot(sx, sz) || 1; ux = sz / h; uz = -sx / h; vx = sy * uz; vy = sz * ux - sx * uz; vz = -sy * ux; }      // (the map's own axes: env.placeSun)
+  const P = fr.planes; let work = 1;
+  for (const o of roots) {
+    if (!o.visible) continue; let b = o._rest;
+    if (b === undefined || b.n !== o.children.length) { if (!quiet || work-- <= 0) { if (b) o._rest = undefined; continue; } b = o._rest = boxed(o); built++; }      // (one a frame)
+    if (!b.ok) continue; SLEEP.tested++;
+    if (Math.abs(focus.x - b.x) < (b.x1 - b.x0) / 2 + 50 && Math.abs(focus.z - b.z) < (b.z1 - b.z0) / 2 + 50) { SLEEP.awake++; continue; }      // (close by: lamps' own shadows and all)
+    let inView = true; for (let k = 0; k < 6; k++) { const n = P[k].normal; if (n.x * b.x + n.y * b.y + n.z * b.z + P[k].constant < -b.r) { inView = false; break; } }
+    if (inView && !(OCC.active && behind(b.x0, b.z0, b.x1, b.z1, b.top, b.k))) { SLEEP.awake++; continue; }
+    if (shadows) {
+      const x = b.x - t.x, y = b.y - t.y, z = b.z - t.z, u = Math.abs(x * ux + z * uz), v = x * vx + y * vy + z * vz, r = b.r;
+      if (u < S.right + r && Math.abs(v) < Math.max(S.top, -S.bottom) + r && (CAST.fr === null || castSeen(b.x, b.y, b.z, r))) { SLEEP.awake++; continue; }
+    }
+    o.visible = false; SLEEP.down.push(o); SLEEP.meshes += b.m; if (OCC.log && inView) o.traverse(q => { if (q.isMesh) OCC.log.push([q, blockers(b)]); });
+  }
+}
+export function wake() { for (const o of SLEEP.down) o.visible = true; SLEEP.down.length = 0; }
 
 // The boxes: three.js works out a box on the way to every sphere and throws it away. Kept here instead (no second pass
 // over the vertices, which most meshes let go of once they are on the graphics card).

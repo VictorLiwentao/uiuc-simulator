@@ -17,7 +17,7 @@ import { setPeopleQuality, peopleIndex } from './avatars.js';
 import { SPAWN, isTouch, params, proj, unproj } from './config.js';
 import { bakeRoofMap } from './roofmap.js';
 import { fillHeights } from './solids.js';
-import { OCC, keepBoxes, occluders, beginOcclusion, endOcclusion } from './occlude.js';
+import { OCC, keepBoxes, occluders, beginOcclusion, endOcclusion, beginCast, castSeen, castOn, sleep } from './occlude.js';
 import { buildProps } from './props.js';
 import { HUD } from './hud.js';
 import { Activities } from './activities.js';
@@ -47,7 +47,7 @@ import { Tracker } from './tracker.js';
 import { NightLight } from './nightlight.js';
 import { Lamps } from './lamps.js';
 import { installTerrainShaders, Terrain } from './terrain.js';
-import { installMatrixSkips, setMatrixSkips, matrixAudit } from './matrices.js';
+import { installMatrixSkips, setMatrixSkips, matrixAudit, standStill } from './matrices.js';
 import { installShadowKinds } from './shadowkinds.js';
 import { installSunShadows, FarSun, FAR_SUN } from './sunshadow.js';
 import { createLandmarks, preload as preloadLandmarks, fetchAhead, planNear, landmarkOf } from './landmarks/index.js';
@@ -526,10 +526,12 @@ async function boot() {
     hud.update(dt);
   }
   const blockProbe = game.blockProbe = new BlockProbe(game), blockShops = game.blockShops = new BlockShops(game);
+  const castDir = new THREE.Vector3(), view = new THREE.Frustum(), viewM = new THREE.Matrix4(), viewI = new THREE.Matrix4(); let rest = [], restN = -1;
   function draw(dt, focus) {
     const every = quality.shadowEvery || 1;
     renderer.shadowMap.autoUpdate = false;
-    if (frame % every === 0) renderer.shadowMap.needsUpdate = true;
+    // (only what can throw its shadow into the view is drawn into it, occlude.js: one kept for some frames is made anew when the view turns away from what it was made for)
+    const vm = camera.matrixWorld.elements; if (frame % every === 0 || (every > 1 && vm[8] * castDir.x + vm[9] * castDir.y + vm[10] * castDir.z < 0.97)) renderer.shadowMap.needsUpdate = true;
     // the land is drawn relative to the player (or the title camera); keep the camera above the ground it sees
     terrain.update(focus.x, focus.z); ground.update(focus.x, focus.z);
     if (terrain.k) { const w = terrain.warp(camera.position.x, camera.position.z) + 0.45; if (camera.position.y < w) camera.position.y = w; }
@@ -543,8 +545,16 @@ async function boot() {
     blockShops.update(dt); blockProbe.update();
     handlebar.settle();
     rig.guardNear();   // (a camera moved after the rig placed it draws with the default near plane)
-    camera.updateMatrixWorld(); if (!game.indoors) beginOcclusion(camera);
-    try { post.render(dt); } finally { endOcclusion(); }
+    camera.updateMatrixWorld();
+    if (!game.indoors) {
+      beginOcclusion(camera);
+      if (renderer.shadowMap.needsUpdate) { castDir.set(vm[8], vm[9], vm[10]); beginCast(camera, env.sun.shadow.getFrustum(), env.shadowDir, every > 1 ? 18 : 0); }
+      view.setFromProjectionMatrix(viewM.multiplyMatrices(camera.projectionMatrix, viewI.copy(camera.matrixWorld).invert()));
+      trees.aim(camera, castOn() ? castSeen : null, view);
+      if (restN !== scene.children.length) { restN = scene.children.length; standStill(...['buildings', 'lamps', 'roads', 'ground-mid', 'ground-far', 'props', 'home-doors'].map(n => scene.getObjectByName(n))); rest = scene.children.flatMap(o => o.name.startsWith('landmark:') ? [o] : o.name === 'roads' ? o.children.filter(k => k.isGroup) : []); }
+      sleep(rest, view, camera, focus, env.sun, renderer.shadowMap.needsUpdate, performance.now() - (landmarks.workedAt || 0) > 1500);
+    }
+    try { post.render(dt); } finally { endOcclusion(); trees.aim(null); }
   }
   function loop() {
     if (B.failed) return;

@@ -644,6 +644,8 @@ export function depthMaterial(atlas, photo = false) {
 // Main Quad: lined with American elms (with the odd oak)
 const inQuad = (x, z) => Math.abs(x) < 72 && z > -215 && z < 125;
 // far-tier crown shapes per variant: centre y, radius xz, radius y, form (0 round, 1 cone, 2 vase)
+const NEAR_LIFT = 6;   // (metres the land may lift a tree from where it says it stands)
+const FAR_CELL = 400, FAR_WIDE = 1.1, FAR_TALL = 1.35;   // (metres a square; how far a crown may reach from its trunk and up, in its height)
 export const FAR_SHAPE = VARIANTS.map((n) => { const S = SPEC[n]; return [S.cc.y, S.rx, S.ry, S.form]; });
 
 // trees planted by landmark modules (kit.tree), across all of them
@@ -708,14 +710,10 @@ export class Trees {
       m.renderOrder = 2;
       scene.add(m); return m;
     });
-    const fg = farProto();
-    fg.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array((n + EXTRA_MAX) * 4), 4).setUsage(THREE.DynamicDrawUsage));
-    fg.setAttribute('aShape', new THREE.InstancedBufferAttribute(new Float32Array((n + EXTRA_MAX) * 4), 4).setUsage(THREE.DynamicDrawUsage));
-    this.extra = [];
-    this.far = new THREE.InstancedMesh(fg, this.farMat, n + EXTRA_MAX);
-    this.far.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    this.far.count = 0; this.far.renderOrder = 1; this.far.frustumCulled = false; this.far.receiveShadow = quality.key !== 'low'; this.far.castShadow = false; this.far.name = 'trees-far';
-    scene.add(this.far);
+    // the far tier: a mesh for each square of the map with every tree that stands in it (farCells), so those behind the
+    // player or behind a building are not drawn, and only squares where a tree changes tier are written anew
+    this.fg = farProto(); this.extra = []; this.far = []; this.farIn = 0;
+    this.tier = new Uint8Array(n + EXTRA_MAX); this.was = new Uint8Array(n + EXTRA_MAX);      // (0: not drawn, 1: near, 2: far)
     this.last = new THREE.Vector2(1e9, 1e9);
     this.m4 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.s = new THREE.Vector3(); this.p = new THREE.Vector3(); this.up = new THREE.Vector3(0, 1, 0);
   }
@@ -724,48 +722,98 @@ export class Trees {
     this.last.set(focus.x, focus.z);
     const nearR = this.quality.treeNear, farR = this.quality.treeFar;
     const nr2 = nearR * nearR, fr2 = farR * farR;
-    const counts = this.near.map(() => 0); let fc = 0;
+    const counts = this.near.map(() => 0), tier = this.tier;
     const cap = this.near.map(m => Math.min(this.quality.treeNearCap, m.instanceMatrix.count));
     const n = this.x.length;
-    const ft = this.far.geometry.attributes.aTint, fs = this.far.geometry.attributes.aShape;
     const nt = this.near.map(m => m.geometry.attributes.aTint.array);
     for (let i = 0; i < n; i++) {
       const dx = this.x[i] - focus.x, dz = this.z[i] - focus.z; const d2 = dx * dx + dz * dz;
-      if (d2 > fr2) continue;
-      const h = this.h[i];
-      this.q.setFromAxisAngle(this.up, this.rot[i]);
-      this.s.set(h * this.sx[i], h, h * this.sx[i]);
-      this.p.set(this.x[i], 0, this.z[i]);
-      this.m4.compose(this.p, this.q, this.s);
+      if (d2 > fr2) { tier[i] = 0; continue; }
       const v = this.v[i];
       if (d2 < nr2 && counts[v] < cap[v]) {
+        this.place(i); tier[i] = 1;
         const m = this.near[v]; const j = counts[v]++;
         m.setMatrixAt(j, this.m4);
         for (let c = 0; c < 4; c++) nt[v][j * 4 + c] = this.col[i * 4 + c];
-      } else {
-        this.far.setMatrixAt(fc, this.m4);
-        for (let c = 0; c < 4; c++) { ft.array[fc * 4 + c] = this.col[i * 4 + c]; fs.array[fc * 4 + c] = FAR_SHAPE[v][c]; }
-        fc++;
-      }
+      } else tier[i] = 2;
     }
     // trees a landmark planted (on planters and terraces, so with their own base height)
     const shR = Math.min(SHRUB_FAR, nearR * 0.55), shrub2 = shR * shR;
-    for (const e of this.extra) {
-      const dx = e.x - focus.x, dz = e.z - focus.z; const d2 = dx * dx + dz * dz;
-      if (d2 > fr2 || (e.v === SHRUB && d2 > shrub2)) continue;
-      this.q.setFromAxisAngle(this.up, e.rot); this.s.set(e.h * e.sx, e.h, e.h * e.sx); this.p.set(e.x, e.y, e.z);
-      this.m4.compose(this.p, this.q, this.s);
+    for (let k = 0; k < this.extra.length; k++) {
+      const e = this.extra[k], dx = e.x - focus.x, dz = e.z - focus.z; const d2 = dx * dx + dz * dz;
+      if (d2 > fr2 || (e.v === SHRUB && d2 > shrub2)) { tier[n + k] = 0; continue; }
       if (d2 < nr2 && counts[e.v] < cap[e.v]) {
+        this.place(n + k); tier[n + k] = 1;
         const j = counts[e.v]++; this.near[e.v].setMatrixAt(j, this.m4);
         for (let c = 0; c < 4; c++) nt[e.v][j * 4 + c] = e.col[c];
-      } else if (fc < n + EXTRA_MAX) {
-        this.far.setMatrixAt(fc, this.m4);
-        for (let c = 0; c < 4; c++) { ft.array[fc * 4 + c] = e.col[c]; fs.array[fc * 4 + c] = FAR_SHAPE[e.v][c]; }
-        fc++;
-      }
+      } else tier[n + k] = 2;
     }
-    this.near.forEach((m, s) => { m.count = counts[s]; m.instanceMatrix.needsUpdate = true; m.geometry.attributes.aTint.needsUpdate = true; });
-    this.far.count = fc; this.far.instanceMatrix.needsUpdate = true; ft.needsUpdate = true; fs.needsUpdate = true;
+    this.farCells();
+    this.near.forEach((m, s) => {
+      m.count = counts[s]; m.instanceMatrix.needsUpdate = true; m.geometry.attributes.aTint.needsUpdate = true;
+      // (aim: what each holds, in the order of the lists; how each was sorted last)
+      const n = m.count; m.all = { n, M: m.instanceMatrix.array.slice(0, n * 16), t: m.geometry.attributes.aTint.array.slice(0, n * 4), k: new Uint8Array(n), d: new Float32Array(n), o: [...Array(n).keys()], stale: true, seen: n, cast: n };
+      if (!m.aimed) { m.aimed = true; m.onBeforeRender = () => { if (m.all.on) m.count = m.all.seen; }; m.onBeforeShadow = () => { if (m.all.on) m.count = m.all.cast; }; }
+    });
+  }
+  // The near trees stand all round the player, and one mesh a kind draws them all. Before a frame: those in the camera's
+  // view first, nearest first (what they cover is not worked out again), then those only their shadow shows of, then the
+  // rest, and each pass draws as far down that list as it must. casts: occlude.js. aim(null): all of them, for whoever else draws the scene.
+  aim(camera, casts, fr) {
+    if (!camera) { for (const m of this.near) if (m.all) { m.all.on = false; m.count = m.all.n; } return; }
+    const ball = this._ball || (this._ball = new THREE.Sphere());
+    const cx = camera.matrixWorld.elements[12], cz = camera.matrixWorld.elements[14];
+    for (const m of this.near) {
+      const A = m.all; if (!A || !A.n) continue; const { n, M, k, d, o } = A; let stale = A.stale, seen = 0, cast = 0;
+      for (let i = 0; i < n; i++) {
+        const q = i * 16, h = M[q + 5], x = M[q + 12], y = M[q + 13], z = M[q + 14]; ball.center.set(x, y + h * 0.55, z); ball.radius = h * 0.85 + NEAR_LIFT;
+        const c = fr.intersectsSphere(ball) ? 0 : !casts || casts(x, y + h * 0.55, z, h * 0.85) ? 1 : 2; if (c === 0) seen++; if (c < 2) cast++;
+        if (k[i] !== c) { k[i] = c; stale = true; } if (c === 0) { const e = Math.hypot(x - cx, z - cz); if (Math.abs(e - d[i]) > 8) { d[i] = e; stale = true; } }
+      }
+      A.seen = seen; A.cast = cast; A.on = true; if (!stale) continue; A.stale = false;
+      o.sort((a, b) => k[a] - k[b] || (k[a] === 0 ? d[a] - d[b] : 0) || a - b);
+      const W = m.instanceMatrix, T = m.geometry.attributes.aTint;
+      for (let j = 0; j < n; j++) { const a = o[j] * 16, b = j * 16, c = o[j] * 4, e = j * 4; for (let q = 0; q < 16; q++) W.array[b + q] = M[a + q]; for (let q = 0; q < 4; q++) T.array[e + q] = A.t[c + q]; }
+      W.needsUpdate = T.needsUpdate = true;
+    }
+  }
+  // tree i's place (this.m4); from the map's trees on, the landmarks' own
+  place(i) {
+    const n = this.x.length, e = i < n ? null : this.extra[i - n], h = e ? e.h : this.h[i], sx = e ? e.sx : this.sx[i];
+    this.q.setFromAxisAngle(this.up, e ? e.rot : this.rot[i]); this.s.set(h * sx, h, h * sx);
+    if (e) this.p.set(e.x, e.y, e.z); else this.p.set(this.x[i], 0, this.z[i]);
+    this.m4.compose(this.p, this.q, this.s);
+  }
+  farCells() {
+    const n = this.x.length, N = n + this.extra.length, { tier, was } = this, at = (i) => i < n ? [this.x[i], this.z[i]] : [this.extra[i - n].x, this.extra[i - n].z];
+    if (this.farIn !== N) {      // (landmarks bring trees of their own: their squares get a larger mesh)
+      const by = this.cells || (this.cells = new Map());
+      for (let i = this.farIn; i < N; i++) { const [x, z] = at(i), k = Math.floor(x / FAR_CELL) * 4096 + Math.floor(z / FAR_CELL); let c = by.get(k); if (!c) by.set(k, c = { list: [], mesh: null }); c.list.push(i); }
+      this.farIn = N;
+      for (const c of by.values()) {
+        if (c.mesh && c.mesh.instanceMatrix.count >= c.list.length) continue;
+        if (c.mesh) { this.scene.remove(c.mesh); c.mesh.dispose(); c.mesh.geometry.dispose(); }
+        const g = this.fg.clone(), m = c.list.length; for (const k in this.fg.attributes) g.setAttribute(k, this.fg.attributes[k]); g.setIndex(this.fg.index);
+        g.setAttribute('aTint', new THREE.InstancedBufferAttribute(new Float32Array(m * 4), 4)); g.setAttribute('aShape', new THREE.InstancedBufferAttribute(new Float32Array(m * 4), 4));
+        const o = c.mesh = new THREE.InstancedMesh(g, this.farMat, m); o.count = 0; o.renderOrder = 1; o.receiveShadow = this.quality.key !== 'low'; o.castShadow = false; o.name = 'trees-far'; o.matrixAutoUpdate = false;
+        const lo = new THREE.Vector3(1e9, 1e9, 1e9), hi = lo.clone().negate();
+        for (const i of c.list) { const [x, z] = at(i), e = i < n ? null : this.extra[i - n], h = e ? e.h : this.h[i], y = e ? e.y : 0, w = h * FAR_WIDE; lo.x = Math.min(lo.x, x - w); hi.x = Math.max(hi.x, x + w); lo.z = Math.min(lo.z, z - w); hi.z = Math.max(hi.z, z + w); lo.y = Math.min(lo.y, y); hi.y = Math.max(hi.y, y + h * FAR_TALL); was[i] = 0; }
+        o.boundingSphere = new THREE.Box3(lo, hi).getBoundingSphere(new THREE.Sphere()); o.boundingSphere.radius += 25;      // (the land lifts them as they are drawn)
+        o._ext = { s: o.boundingSphere, r: o.boundingSphere.radius, min: lo, max: hi };      // (occlude.js)
+        this.scene.add(o); c.fresh = true;
+      }
+      this.far = [...by.values()].map((c) => c.mesh);
+    }
+    for (const c of this.cells.values()) {
+      let same = !c.fresh; for (const i of c.list) if ((tier[i] === 2) !== (was[i] === 2)) { same = false; break; } if (same) continue;
+      const o = c.mesh, M = o.instanceMatrix, t = o.geometry.attributes.aTint, s = o.geometry.attributes.aShape; let k = 0; c.fresh = false;
+      for (const i of c.list) {
+        was[i] = tier[i]; if (tier[i] !== 2) continue;
+        const e = i < n ? null : this.extra[i - n], F = FAR_SHAPE[e ? e.v : this.v[i]]; this.place(i); this.m4.toArray(M.array, k * 16);
+        for (let q = 0; q < 4; q++) { t.array[k * 4 + q] = e ? e.col[q] : this.col[i * 4 + q]; s.array[k * 4 + q] = F[q]; } k++;
+      }
+      o.count = k; o.visible = k > 0; M.needsUpdate = t.needsUpdate = s.needsUpdate = true;
+    }
   }
   // Landmarks plant their own trees through kit.tree(): { x, y, z, h, kind } with kind one of VARIANTS (default 'orn').
   // Up to EXTRA_MAX; drawn with the same prototypes, leaves and LOD as the map's trees.

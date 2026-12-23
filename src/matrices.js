@@ -21,7 +21,7 @@
 // ?debug) checks, after every scene update, that each object's matrices are exactly what stock three.js would have
 // computed, and logs each object it finds wrong as an error.
 
-import { OCC, occluded } from './occlude.js';
+import { OCC, occluded, casts } from './occlude.js';
 let serial = 1;   // world matrix versions (each recompute takes the next number)
 let gen = 1;      // what objects keep counts only if made in this generation (a new one each time the skips come back on)
 let swap = null;
@@ -69,7 +69,10 @@ export function installMatrixSkips(THREE) {
       this.matrixWorldNeedsUpdate = false;
       force = true;
     }
+    if (OCC.sleep.down.length > 0 && !this.visible && this._rest !== undefined && !force) return;      // (asleep for this frame, occlude.js: its parts are looked at when it wakes)
     const children = this.children;
+    // (standStill: nothing below it ever moves, so its parts are gone through again only when it moved itself or got new ones)
+    if (this._still !== undefined && !force) { if (this._still === children.length * 1e6 + gen) return; this._still = children.length * 1e6 + gen; }
     for (let i = 0, l = children.length; i < l; i++) children[i].updateMatrixWorld(force);
   };
 
@@ -120,8 +123,7 @@ export function installMatrixSkips(THREE) {
     }
     if (!this.intersectsSphere(w.sphere)) return false;
     // behind a building? (the camera's own frustum only: it asks first, the sun's asks later with another)
-    if (!OCC.active) return true;
-    if (OCC.fr === null) OCC.fr = this; else if (OCC.fr !== this) return true;
+    if (OCC.fr !== this) { if (OCC.fr !== null || !OCC.active) return casts(this, w.sphere); OCC.fr = this; }
     return !occluded(object, k, w.sphere, s);
   };
   const mine = { updateMatrix: P.updateMatrix, updateMatrixWorld: P.updateMatrixWorld, updateWorldMatrix: P.updateWorldMatrix, intersectsObject: F.intersectsObject };
@@ -138,6 +140,9 @@ export function setMatrixSkips(on) {
   swap(!!on);
   return true;
 }
+
+// groups of the campus that never move (matrixAudit would tell)
+export function standStill(...roots) { for (const o of roots) if (o) o._still = 0; }
 
 // Checks every object below root against what stock three.js would compute from the same inputs (local matrix from
 // position, rotation and scale; world matrix from the parent's), exactly. Returns the first few that differ.

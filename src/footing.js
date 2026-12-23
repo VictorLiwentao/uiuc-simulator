@@ -165,7 +165,8 @@ export class Footing {
     const out = [], R = this.W / 2;
     for (const o of this.scene.children) {
       if (!o.visible) continue;
-      if (o.name === 'ground' || o.name === 'areas' || o.name === 'courts') { o.updateWorldMatrix(false, false); out.push(o); }   // (the lawn's fine grid has only just followed the player: three.js works out where it is as it draws)
+      if (o.name === 'ground') { o.updateWorldMatrix(false, true); if (o.isMesh) out.push(o); else this.see(o, x, z, R, out); }
+      else if (o.name === 'areas' || o.name === 'courts') { o.updateWorldMatrix(false, false); out.push(o); }   // (the lawn's fine grid has only just followed the player: three.js works out where it is as it draws)
       else if (o.name === 'roads' || o.name === 'street') this.see(o, x, z, R, out);
       else if (o.name.startsWith('landmark:') && this.touches(o, x, z)) this.see(o, x, z, R, out);
     }

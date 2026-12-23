@@ -1,5 +1,6 @@
 // Ground: a painted land-cover canvas under everything, crisp polygon meshes for paved and water areas,
 // and ribbon meshes for every road and path.
+import { pieces, LAST } from './pieces.js';
 import { Nums, indexOf } from './nums.js';
 import * as THREE from 'three';
 import { U, fogify } from './env.js';
@@ -401,9 +402,11 @@ export function buildGround(world, scene, quality, terrain = null, drawn = new S
 
   // Ground mesh: land cover from the canvas inside the bounds, farmland outside.
   const cut = creekMask(world, THREE), cut2 = creekCutMask(world, THREE);
-  const groundMat = (hole = null) => {
+  // (solid: for the pieces nothing is cut from. The graphics cards of Macs and phones skip whatever ends up behind something
+  // else, but not under a material that may leave holes: that one is worked out in full)
+  const groundMat = (hole = null, solid = false) => {
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.96, metalness: 0 });
-  if (TR) mat.defines = { TERRAIN_NORMAL: '' };
+  mat.defines = { ...mat.defines, ...(TR ? { TERRAIN_NORMAL: '' } : {}), ...(solid ? { GROUND_SOLID: '' } : {}) };
   fogify(mat, (shader) => {
     shader.uniforms.uNoise = U.uNoise; shader.uniforms.uLand = { value: tex }; texUniforms(shader);
     shader.uniforms.uBounds = { value: new THREE.Vector4(bx0, bz0, W, H) };
@@ -421,6 +424,7 @@ export function buildGround(world, scene, quality, terrain = null, drawn = new S
         ${GLSL_NOISE}
         ${GLSL_WEATHER}`)
       .replace('#include <map_fragment>', `
+        #ifndef GROUND_SOLID
         // terrain grids: a finer grid covers this square (z > 0), or (z < -1.5) this mesh is only for outside the map box
         if (uHole.z > 0.0 && all(lessThan(abs(vGW.xz - uHole.xy), vec2(uHole.z)))) discard;
         // Boneyard Creek's sunken channel (the creek landmark fills it)
@@ -430,6 +434,7 @@ export function buildGround(world, scene, quality, terrain = null, drawn = new S
         vec2 cuv2 = (vGW.xz - uCutBox2.xy) / max(uCutBox2.zw, vec2(1e-3));
         if (uCutBox2.z > 0.0 && all(greaterThan(cuv2, vec2(0.0))) && all(lessThan(cuv2, vec2(1.0))) && texture2D(uCut2, cuv2).r > 0.5) discard;
         if (uHole.z < -1.5 && all(greaterThan(vGW.xz, uBounds.xy + 30.0)) && all(lessThan(vGW.xz, uBounds.xy + uBounds.zw - 30.0))) discard;
+        #endif
         vec2 luv = (vGW.xz - uBounds.xy) / uBounds.zw;
         vec3 land = texture2D(uLand, luv).rgb;
         // paved town blocks (AREA_COL.urban) against lawn: over a metre a texel, that edge was a smear; up close it is cut
@@ -489,16 +494,26 @@ export function buildGround(world, scene, quality, terrain = null, drawn = new S
     // and the old plane for the farmland outside the box. Grid points sit on elevation samples, so the ground is
     // exactly the land the GPU warps everything else onto.
     const D = TR.dx, N0 = quality.groundTex >= 4096 ? 240 : 160, S0 = N0 * D;       // 1440 m or 960 m across
-    const hole = { value: new THREE.Vector4(0, 0, -1, 0) };
+    const hole = { value: new THREE.Vector4(0, 0, -1, 0) }, isCut = cutsIn([cut, cut2]), inset = S0 / 2 - D * 3, BLOCK = 40;      // (samples along a piece)
+    const solid = underAll(groundMat(null, true)), holed = underAll(groundMat());
+    const grid = (name, g, size, y) => {
+      const o = new THREE.Group(); o.name = name; o.position.y = y;
+      o.pieces = pieces(g, size).map((p) => { const m = new THREE.Mesh(p.geo, solid); m.receiveShadow = true; m.name = name; m.matrixAutoUpdate = false; m.renderOrder = LAST.ground; o.add(m); return Object.assign(p, { m }); });
+      return o;
+    };
     const g0 = new THREE.PlaneGeometry(S0, S0, N0, N0); g0.rotateX(-Math.PI / 2);
-    ground = new THREE.Mesh(g0, groundMat()); ground.frustumCulled = false;
+    ground = grid('ground', g0, BLOCK * D, 0);
     const D1 = D * 4, n1x = Math.ceil(W / D1) + 2, n1z = Math.ceil(H / D1) + 2;
     const g1 = new THREE.PlaneGeometry(n1x * D1, n1z * D1, n1x, n1z); g1.rotateX(-Math.PI / 2);
-    const mid = new THREE.Mesh(g1, groundMat(hole)); mid.receiveShadow = true; mid.name = 'ground-mid'; mid.frustumCulled = false;
-    mid.position.set(TR.x0 + D / 2 + Math.round((W / 2) / D1) * D1, -0.08, TR.z0 + D / 2 + Math.round((H / 2) / D1) * D1);
-    underAll(ground.material); underAll(mid.material, 3, 6);
+    const mid = grid('ground-mid', g1, 32 * D1, -0.08), midSolid = underAll(groundMat(null, true), 3, 6), midHoled = underAll(groundMat(hole), 3, 6);
+    mid.position.x = TR.x0 + D / 2 + Math.round((W / 2) / D1) * D1; mid.position.z = TR.z0 + D / 2 + Math.round((H / 2) / D1) * D1;
+    for (const p of mid.pieces) { p.x0 += mid.position.x; p.x1 += mid.position.x; p.z0 += mid.position.z; p.z1 += mid.position.z; p.cut = isCut(p.x0, p.z0, p.x1, p.z1); }
     const g2 = new THREE.PlaneGeometry(40000, 40000, 160, 160); g2.rotateX(-Math.PI / 2);
-    const far = new THREE.Mesh(g2, groundMat({ value: new THREE.Vector4(0, 0, -2, 0) })); underAll(far.material); far.receiveShadow = true; far.name = 'ground-far'; far.position.y = -0.6;
+    const far = grid('ground-far', g2, 10000, -0.6), farHoled = underAll(groundMat({ value: new THREE.Vector4(0, 0, -2, 0) })), IN = 30;
+    for (const p of [...far.pieces]) {      // (only for outside the map's box)
+      if (p.x0 > bx0 + IN && p.x1 < bx0 + W - IN && p.z0 > bz0 + IN && p.z1 < bz0 + H - IN) far.remove(p.m);
+      else if (p.x1 > bx0 && p.x0 < bx0 + W && p.z1 > bz0 && p.z0 < bz0 + H) p.m.material = farHoled;
+    }
     scene.add(mid, far);
     let cx = NaN, cz = NaN;
     grids = {
@@ -506,11 +521,16 @@ export function buildGround(world, scene, quality, terrain = null, drawn = new S
         // snap to elevation samples (texel centres), in steps of 4 samples so the grid rarely moves
         const sx = TR.x0 + D / 2 + Math.round((x - TR.x0 - D / 2) / (D * 4)) * D * 4, sz = TR.z0 + D / 2 + Math.round((z - TR.z0 - D / 2) / (D * 4)) * D * 4;
         if (sx === cx && sz === cz) return;
-        cx = sx; cz = sz; ground.position.set(sx, 0, sz); hole.value.set(sx, sz, S0 / 2 - D * 3, 0);
+        cx = sx; cz = sz; ground.position.set(sx, 0, sz); hole.value.set(sx, sz, inset, 0);
+        for (const p of ground.pieces) p.m.material = isCut(p.x0 + sx, p.z0 + sz, p.x1 + sx, p.z1 + sz) ? holed : solid;
+        for (const p of mid.pieces) {
+          p.m.visible = !(p.x0 > sx - inset && p.x1 < sx + inset && p.z0 > sz - inset && p.z1 < sz + inset);      // (all of it under the fine grid)
+          p.m.material = p.cut || (p.x1 > sx - inset - 1 && p.x0 < sx + inset + 1 && p.z1 > sz - inset - 1 && p.z0 < sz + inset + 1) ? midHoled : midSolid;
+        }
       },
     };
   }
-  ground.receiveShadow = true; ground.name = 'ground';
+  ground.name = 'ground'; if (ground.isMesh) ground.receiveShadow = true;
   scene.add(ground);
 
   const areas = buildAreaMeshes(world, scene, TR, drawn);   // (drawn: areas another module draws, courts.js)
@@ -519,6 +539,30 @@ export function buildGround(world, scene, quality, terrain = null, drawn = new S
     world._walks = world._kerbRuns = world._streets = null;   // (only needed to build)
   });
   return { ground, canvas: cv, texture: tex, areas, roads, update: grids ? grids.update : () => {} };
+}
+
+// is anything cut out of the land in this box (creekMask, creekCutMask)? By squares: those the outlines pass, and those
+// whose middle lies inside one.
+function cutsIn(masks) {
+  const Q = 12, hit = new Set(), k = (i, j) => i * 65536 + j; let any = false, X0 = 1e9, X1 = -1e9, Z0 = 1e9, Z1 = -1e9;
+  for (const m of masks) for (const r of m ? m.rings : []) {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (let a = 0, b = r.length - 1; a < r.length; b = a++) {
+      const [ax, az] = r[a], [bx, bz] = r[b], n = Math.ceil(Math.hypot(bx - ax, bz - az)) + 1; any = true;
+      for (let s = 0; s <= n; s++) { const x = bx + (ax - bx) * s / n, z = bz + (az - bz) * s / n; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); for (const dx of [-1, 1]) for (const dz of [-1, 1]) hit.add(k(Math.floor((x + dx) / Q), Math.floor((z + dz) / Q))); }
+    }
+    for (let i = Math.floor(x0 / Q); i <= x1 / Q; i++) for (let j = Math.floor(z0 / Q); j <= z1 / Q; j++) {
+      const x = (i + 0.5) * Q, z = (j + 0.5) * Q; let c = false;
+      for (let a = 0, b = r.length - 1; a < r.length; b = a++) if ((r[a][1] > z) !== (r[b][1] > z) && x < (r[b][0] - r[a][0]) * (z - r[a][1]) / (r[b][1] - r[a][1]) + r[a][0]) c = !c;
+      if (c) hit.add(k(i, j));
+    }
+    X0 = Math.min(X0, x0); X1 = Math.max(X1, x1); Z0 = Math.min(Z0, z0); Z1 = Math.max(Z1, z1);
+  }
+  return (x0, z0, x1, z1) => {
+    if (!any || x1 < X0 - 1 || x0 > X1 + 1 || z1 < Z0 - 1 || z0 > Z1 + 1) return false;
+    for (let i = Math.floor(Math.max(x0, X0 - Q) / Q); i <= Math.min(x1, X1 + Q) / Q; i++) for (let j = Math.floor(Math.max(z0, Z0 - Q) / Q); j <= Math.min(z1, Z1 + Q) / Q; j++) if (hit.has(k(i, j))) return true;
+    return false;
+  };
 }
 
 // ---------------------------------------------------------------- polygon areas (paved / water / courts)
@@ -609,7 +653,7 @@ function buildAreaMeshes(world, scene, TR, drawn) {
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = rr;')
         .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(normal + mat3(viewMatrix) * rN);');
     });
-    const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.name = 'areas'; scene.add(m); out.paved = m;
+    const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.name = 'areas'; m.renderOrder = LAST.areas; scene.add(m); out.paved = m;
   }
   if (wpos.length) {
     const geo = new THREE.BufferGeometry();
@@ -1424,7 +1468,7 @@ function layRibbons(world, TR) {
 function roadShapes(chunks, TR) {
   const mat = roadMaterial();
   const wmat = waterMaterial();
-  const group = new THREE.Group(); group.name = 'roads';
+  const group = new THREE.Group(), KM = new Map(); group.name = 'roads';
   for (const key of [...chunks.keys()]) {
     const c = chunks.get(key); chunks.delete(key);
     if (TR) settle(c, TR);
@@ -1432,9 +1476,13 @@ function roadShapes(chunks, TR) {
     packStreet(c, geo);
     if (key === 'water') { const up = new Int8Array(geo.attributes.position.count * 4); for (let i = 1; i < up.length; i += 4) up[i] = 127; geo.setAttribute('normal', new THREE.BufferAttribute(up, 4, true)); }   // (its material asks)
     geo.computeBoundingSphere();
-    const m = new THREE.Mesh(geo, key === 'water' ? wmat : mat);
-    m.receiveShadow = true; m.name = 'roads:' + key;
-    group.add(m);
+    // (pieces of the same kilometre in a group, which can sit out a frame as one: occlude.js)
+    for (const p of key === 'water' ? [{ geo }] : pieces(geo, 250, 12000)) {
+      const m = new THREE.Mesh(p.geo, key === 'water' ? wmat : mat);
+      m.receiveShadow = true; m.name = 'roads:' + key; if (key !== 'water') m.renderOrder = LAST.roads;
+      const s = p.x0 === undefined ? '' : Math.floor((p.x0 + p.x1) / 2000) + ',' + Math.floor((p.z0 + p.z1) / 2000); if (!s) { group.add(m); continue; }
+      const k = KM.get(s); if (k) k.add(m); else { const q = new THREE.Group(); q.name = 'roads'; q.add(m); KM.set(s, q); group.add(q); }
+    }
   }
   return group;
 }
