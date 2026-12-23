@@ -103,7 +103,7 @@ SuitPaint suitPaint(vec3 b, vec3 n) {
     // ---- the stripe from the neck over the shoulder and down the outside of the arm
     vec4 kx = vec4(uJneck.x + 0.05, uJsh.x, uJel.x, uJha.x);
     float zc = sPl(p.x, kx, vec4(uJneck.z - 0.004, uJsh.z, uJel.z, uJha.z)), yc = sPl(p.x, kx, vec4(uJneck.y - 0.09, uJsh.y, uJel.y, uJha.y)), sw = sPl(p.x, kx, vec4(0.016, 0.040, 0.021, 0.010));
-    float st = abs(p.z - zc) - sw; st = max(st, yc - p.y - 0.012 + (arm ? 0.0 : 0.03)); st = max(st, uJneck.x + 0.035 - p.x);
+    sw *= 1.0 - 0.27 * uSF; float st = abs(p.z - zc) - sw; st = max(st, yc - p.y - 0.012 + (arm ? 0.0 : 0.03)); st = max(st, uJneck.x + 0.035 - p.x);
     if (p.y < uJha.y - 0.02 && p.x < uJsh.x) st = 1.0;
     org = sIn(st); pipe = sLine(st - 0.0045, 0.0014);
     if (arm) {
@@ -117,7 +117,7 @@ SuitPaint suitPaint(vec3 b, vec3 n) {
       org *= 1.0 - deep * gl;
       // the web shooter: a steel band with a lit line round it
       float bd = abs((ft - 0.80) * fl), band = sIn(bd - 0.0125); o.col = mix(o.col, vec3(0.42, 0.45, 0.50), band); o.metal = mix(o.metal, 0.85, band); o.rough = mix(o.rough, 0.30, band); org *= 1.0 - band; deep *= 1.0 - band; seam *= 1.0 - band; seam = max(seam, sLine(bd - 0.0085, 0.0008) * band); o.h += 0.0016 * band; o.shot = sLine(bd, 0.0024);
-    } else if (p.y > uJhip.y - 0.10 * step(p.x, 0.0) && p.y > uSBelt - 0.03) {
+    } else if (p.y > uJhip.y - 0.10 * step(p.x, 0.0) && p.y > uSBelt - 0.0175) {
       // ---- the torso: dark ribbed flanks behind a swept line, front and back
       float y0 = uSBelt, y1 = uJsh.y - 0.055, t = clamp((p.y - y0) / (y1 - y0), 0.0, 1.0);
       float line = mix(0.125 - 0.012 * uSF, 0.150 - 0.022 * uSF, t) - (0.040 - 0.004 * uSF) * sin(3.1416 * pow(t, 0.8)) + 0.075 * smoothstep(0.78, 1.0, t);
