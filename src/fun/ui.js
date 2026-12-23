@@ -46,7 +46,7 @@ const CSS = `
 #fun-splash .t { font-family: var(--font); font-size: clamp(30px, 4.4vw, 56px); margin-top: 6px; color: #f4ead8; text-shadow: 0 2px 20px rgba(0,0,0,.6); }
 #fun-splash .s { font-family: var(--ui); font-size: calc(16px * var(--s)); opacity: .92; margin: 6px auto 0; max-width: 620px; }
 #fun-splash .ic { font-size: 44px; line-height: 1; height: 50px; margin-bottom: 4px; filter: drop-shadow(0 0 16px rgba(255,200,110,.9)); }
-#fun-splash .ic .acorn { width: 50px; height: 50px; }
+#fun-splash .ic svg { width: 50px; height: 50px; }
 #fun-splash.on { animation: funSplash 4.2s ease both; }
 #fun-splash.hi { top: 12%; }
 #fun-splash.slim .ic, #fun-splash.slim .s { display: none; }   /* (a small screen with little room: hudlayout.js) */
@@ -199,6 +199,7 @@ export class UI {
       this.splashUntil = until; if (until < performance.now()) { this.splash.classList.remove('on'); const c = this.cur; if (c && !c.now && !c.said) { c.said = true; this.g.hud.toast(c.a[1].replace(/<[^>]*>/g, ''), c.a[2] || c.a[0], 4000); } }   // (a small screen never had room for it: then a small message says it, so nothing is lost)
       if (this.cur && this.cur.now && (this.cur.t = (this.cur.t || 0) + dt) > 1.5) { this.splash.classList.remove('on'); this.splashUntil = 0; }
     }
+    else if (this.splash.classList.contains('on') && performance.now() > this.splashUntil + 400) this.splash.classList.remove('on');   // (over: left on, it would play again each time the screen's parts come back from a game)
     if (this.polaLeft > 0 && (this.polaLeft = L.tick(this.pola, this.polaLeft, dt)) <= 0) this.pola.classList.remove('on');
     if (play && !this.g.hud.root.classList.contains('hidden')) {
       if (this.splashQ.length && !(this.fun.goalT > 0) && !this.fun.splashing() && !this.g.hud.holdNews()) this.showSplash(...this.splashQ.shift());

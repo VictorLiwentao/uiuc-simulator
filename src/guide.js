@@ -1,166 +1,106 @@
-// The guided start: a short, skippable tour that gets a first-time player to the fun in about four minutes. Five steps,
-// one at a time, on a card that takes the place of the goal line (top right): look around and walk, put on the Illini
-// Suit, swing, fast travel by pocket cannon (the paraglider brings you in), then pick your fun: a quest, a ring race, a
-// Block I token or the squirrels. Each step is one line with this device's controls, a compass target when there is
-// somewhere to go, then a check mark, a few acorns and a chime. The finish is a splash, acorns and the Passport (J).
-//   · It never blocks play. Ignore it and it waits. It steps aside (and comes back) for races, quests on a timer,
-//     dialogues, menus, interiors and cannon flights, and for anything that appears where it sits: a place banner, a
-//     toast, the suit's own hints. The suit's controls card and the travel dock's tips keep teaching the details; the
-//     guide sets the goal and points at the right button.
-//   · Who sees it: a first play on this browser with nothing done yet starts it. Returning players get one toast that
-//     points at Menu › Controls, where anyone can replay it. Progress is saved ('uiuc.guide'), so a reload resumes.
+// Orientation: UIUC 100, fifteen credit hours, the first ten minutes. June (orient/june.js) stands ahead of wherever you
+// start and waves you over; she gives you the Illini Suit; you climb a roof for a golden acorn and look out over campus; you
+// win one game; and then a light goes up from the Observatory, and through its telescope is a first piece of glass. That is
+// the first semester done (progress.js sees to that by itself), and the adviser and the compass take over from there.
+//   · Learning by doing: each step is one thing to do, with a line in this device's controls on a small card that reads
+//     like a text from June, and something for the compass to point at. Doing it any other way counts too (orient/rules.js).
+//   · It never blocks play. Ignore it and it waits. It steps aside (and comes back) for races, games, dialogues, menus,
+//     interiors and cannon flights, and for anything that appears where it sits. June only calls when you stand still.
+//   · Who sees it: a first play on this browser with nothing done yet starts it. Returning players get one toast. Skip it and
+//     June stays on the Main Quad and offers it again; so does Menu › Controls. Skipping earns no hours. Progress is saved
+//     ('uiuc.guide': { v, st: run | done | skip, step, f: facts, told }), so a reload goes on where you were.
 //   · Stats: bus 'guide' { step: 1-5, phase: 'show' | 'done' | 'skip' }, and { step: 0, phase: 'finish' } at the end.
-// New steps or new kinds of fun plug into STEPS and FUN below; nothing else needs to change.
+// The rules are in orient/rules.js (npm run guide), what June says in orient/talk.js.
+import * as THREE from 'three';
 import { bus } from './bus.js';
 import { isTouch } from './config.js';
+import { say as K } from './input.js';
 import { ACORN } from './fun/ui.js';
-import { COURSES, MODES, modeOf } from './fun/races.js';
 import { shortName } from './spawns.js';
+import { onBuilt } from './gadgets/built.js';
+import { SPOT } from './planets/index.js';
+import { STEPS, FINISH, EVENTS, FAR, STUCK, fact, stepDone, migrate, juneSpot } from './orient/rules.js';
+import { June } from './orient/june.js';
+import { Gift } from './orient/gift.js';
+import { GoldAcorn } from './orient/acorn.js';
+import { Beam } from './orient/beam.js';
+import { findRoof } from './orient/roof.js';
+import { Shot } from './orient/shot.js';
+import { FACE } from './orient/face.js';
+import * as SAY from './orient/talk.js';
 
 const KEY = 'uiuc.guide';
-const K = (desk, touch) => isTouch ? touch : desk;
 const kb = (...k) => k.map(x => `<kbd>${x}</kbd>`).join('');
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const fmt = (d) => d > 950 ? (d / 1000).toFixed(1) + ' km' : Math.max(5, Math.round(d / 5) * 5) + ' m';
 const NO_AUTO = /[?&](noguide|snap)\b/.test(location.search);   // (tools/snap.mjs and ?noguide: never on its own)
-
-// the cannon step flies somewhere big: the first of these at least 400 m from where you are
-const DEST = ['Memorial Stadium', 'Main Library', 'State Farm Center', 'Grainger Engineering Library'];
 const ICON = {
-  ring: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><ellipse cx="12" cy="12" rx="5.5" ry="8.5"/></svg>',
-  nut: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5.6 10.4h12.8c0 5.6-2.9 9.8-6.4 11.4-3.5-1.6-6.4-5.8-6.4-11.4zM3.6 9.4C3.6 6.2 7.4 4.2 12 4.2s8.4 2 8.4 5.2c0 .8-.6 1.4-1.4 1.4H5c-.8 0-1.4-.6-1.4-1.4z"/></svg>',
-  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12.5l4.2 4.2L18.8 7.4"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12.5l4.2 4.2L18.8 7.4"/></svg>',
   go: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M19 5h-8M19 5v8"/></svg>',
+  suit: '<svg viewBox="0 0 24 24"><path d="M12 2.2 20 5v6.6c0 5-3.4 8.6-8 10.2-4.6-1.6-8-5.2-8-10.2V5z" fill="#13294b" stroke="#ff5f05" stroke-width="1.8"/><path d="M8.4 7.2h7.2v2.6h-2.2v4.4h2.2v2.6H8.4v-2.6h2.2V9.8H8.4z" fill="#ff5f05"/></svg>',
 };
 
-// ------------------------------------------------------------------------------------------- step 5: pick your fun
-// id, chip name, icon, where it is now (G => { x, z, label, fly } or null), and the events that count as doing it
-const FUN = [
-  { id: 'quest', name: 'Quest', icon: '!', where: (G) => G.questSpot(), ev: [['quest']] },
-  { id: 'race', name: 'Race', icon: ICON.ring, where: (G) => G.raceSpot(), ev: [['race', (d) => d.phase === 'start']] },
-  { id: 'blocki', name: 'Block I', icon: 'I', where: (G) => G.blockSpot(), ev: [['collect']] },
-  { id: 'squirrel', name: 'Squirrels', icon: ICON.nut, where: (G) => G.squirrelSpot(), ev: [['feed']] },
-];
-// fun the card doesn't offer that still counts: the chimes, disc golf, a live campus event, a secret
-const ALSO = [['chime'], ['golf'], ['event'], ['secret']];
-
-// ------------------------------------------------------------------------------------------- the steps
-// title / how: text or G => text; check(G): done?; on: [[bus event, (G, data) => ...]] while the step is up;
-// target(G): { x, z, label } for the compass; prog(G): [n, of, text, text only?]; pulse: a body class that lights the button
-// to press; act: a button on the card; tip: shown with the check mark
-const STEPS = [
-  { id: 'walk', reward: 10,
-    title: 'Look around and take a walk',
-    how: K(`${kb('W', 'A', 'S', 'D')} walk · move the mouse to look`, 'Left thumb walks · drag the right side to look'),
-    prog: (G) => [Math.min(15, G.n.walked), 15, `${Math.floor(Math.min(15, G.n.walked))} of 15 m`],
-    check: (G) => G.n.walked >= 15,
-    tip: K(`Hold ${kb('Shift')} to run`, 'Push past the rim to run') },
-  { id: 'suit', reward: 15, pulse: 'suit',
-    title: 'Put on the Illini Suit',
-    how: K(`Press ${kb('R')}, or click the suit on the bar below`, 'Tap <b>Suit</b>, just above your buttons'),
-    check: (G) => G.suitOn(),
-    tip: 'Looking sharp' },
-  { id: 'swing', reward: 25, pulse: 'swing',
-    title: 'Swing three times',
-    how: (G) => !G.suitOn() ? K(`Suit up first: ${kb('R')}`, 'Suit up first: tap <b>Suit</b>')
-      : K(`Jump ${kb('Space')}, then hold ${kb('Shift')} near a building. Let go at the top of the arc`, 'Jump, then hold <b>Swing</b> near a building. Let go at the top'),
-    on: [['air', (G, d, n) => { if (d.mode === 'swing') n.swings++; else if (d.mode === 'roof') n.roof = true; }]],
-    prog: (G) => [Math.min(3, G.n.swings), 3, G.n.swings ? `${Math.min(3, G.n.swings)} of 3 swings` : 'Or land on a roof', !G.n.swings],
-    check: (G) => G.n.swings >= 3 || G.n.roof || G.airMode() === 'roof',
-    tip: K(`${kb('R')} again for Boosted: higher, faster swings`, 'Tap <b>Suit</b> again for Boosted: higher, faster swings') },
-  { id: 'cannon', reward: 25, pulse: 'travel',
-    title: (G) => `Fly to ${shortName(G.dest)}`,
-    how: (G) => K(`Press ${kb('M')}, then click ${shortName(G.dest)} on the map. Your pocket cannon fires you there`, 'Tap <b>Fly there</b>, then <b>Go here</b>. Your pocket cannon fires you there'),
-    // (desktop: the same thing as M, so the button and the key agree; phones: Travel with the place already picked)
-    act: K({ label: 'Map', key: 'M', fn: (G) => G.openMap() }, { label: 'Fly there', icon: ICON.go, fn: (G) => G.openTravel() }),
-    target: (G) => G.destSpot(),
-    on: [['travel', (G, d, n) => { n.arrived = true; }]],
-    check: (G) => G.n.arrived || G.near(G.destSpot(), 60),
-    tip: K(`${kb('K')} pulls out the pocket cannon any time`, 'Tap <b>Cannon</b> any time to aim it yourself') },
-  { id: 'fun', reward: 25,
-    title: 'Pick your fun',
-    how: K('Do any one. The compass points the way', 'Do any one. Tap to point the compass'),
-    fun: true,
-    target: (G) => G.funSpot(),
-    check: (G) => !!G.n.fun,
-    tip: (G) => ({ quest: 'Quest on. The compass knows the way', race: 'And you\'re off', blocki: 'One down, fifteen to find', squirrel: 'A new friend' })[G.n.fun] || 'Nice one' },
-];
+// ------------------------------------------------------------------------------------------- the steps on the card
+// how(G): one line with this device's controls (G.slow: they have been at it a while, so it is put another way);
+// target(G): { x, z, label } for the compass; fly(G): where the button takes you when it is far; pulse: the button to press;
+// intro(G): what June says as the step begins, { lines, look: a point to show, npc: said to your face }
+const CARD = {
+  hello: { how: () => K(`${kb('W', 'A', 'S', 'D')} walk · mouse looks`, 'Left thumb walks · drag the right side to look'), target: (G) => ({ x: G.june.x, z: G.june.z, label: 'Meet June' }) },
+  suit: { pulse: 'suit', how: () => K(`Press ${kb('R')}`, 'Tap <b>Suit</b>, just above your buttons') },
+  roof: { pulse: 'swing', target: (G) => (G.roof ? { x: G.roof.x, z: G.roof.z, label: 'Get the golden acorn' } : { ...G.quad(), label: 'Find a roof by the Main Quad' }),
+    fly: (G) => { const S = G.g.spawns, R = G.roof, p = R && S.settle(R.open[0], R.open[1], 12); S.travel(p ? { x: p[0], z: p[1], yaw: Math.atan2(R.x - p[0], p[1] - R.z), name: R.name ? shortName(R.name) : 'the golden acorn' } : S.find('Main Quad')); },
+    how: (G) => (!G.suitOn() ? K(`Suit up first: ${kb('R')}`, 'Suit up first: tap <b>Suit</b>')
+      : G.slow ? K(`Or jump ${kb('Space')} and hold ${kb('Shift')} to swing. Click a roof to fly at it`, 'Or tap <b>Jump</b> and hold <b>Swing</b>. <b>Launch</b> flies you at a roof')
+        : K(`Hold ${kb('Shift')} and run straight at the wall. You run right up it`, 'Push the stick all the way and run at the wall. You run right up it')),
+    intro: (G) => { const R = G.roof, n = R && R.name ? shortName(R.name) : '', here = G.june.dist < 14; return { lines: here ? SAY.ROOF(n) : SAY.ROOF_CALL(n), look: R && R.seen ? { x: R.x, y: R.y + 1.2, z: R.z, zoom: 0.62 } : null, here }; } },
+  game: { target: (G) => { const p = G.wallSpot(); return p && { ...p, label: 'Win the wall run at Lincoln Hall' }; }, fly: (G) => { G.g.fun.games.go('wall'); },
+    how: (G) => (G.near(G.wallSpot(), 14) ? K(`Stand by the wall and press ${kb('E')}`, 'Stand by the wall and tap the hand')
+      : G.farOff() ? K(`Your pocket cannon will get you there. ${kb('M')} opens the map`, 'Your pocket cannon will get you there') : 'Follow the compass. Any other game counts too'),
+    intro: (G) => ({ lines: G.s.f.won ? SAY.VIEW_WON(G.onRoof()) : SAY.VIEW(G.onRoof()), view: G.onRoof() }) },
+  glass: { target: (G) => ({ ...G.scopeSpot(), label: 'Follow the light to the telescope' }), fly: (G) => G.flyToScope(),
+    how: (G) => (G.near(G.scopeSpot(), 16) ? K(`Press ${kb('E')} at the telescope`, 'Tap the hand at the telescope')
+      : G.farOff() ? 'It\'s at the Observatory, south of the Quad. The cannon knows the way' : 'South, past Foellinger. The compass points right at it'),
+    intro: (G) => ({ lines: G.late ? SAY.LIGHT_WON() : SAY.LIGHT(), look: { x: SPOT.x + 14, y: 70, z: SPOT.z - 11, zoom: 0.9, lift: 24 } }) },
+};
 
 const CSS = `
-/* (where it sits and what makes way for what: hudlayout.js; on a wide screen it has the goal's corner and the goal goes under it) */
-#guide { display: none; position: absolute; right: calc(18px + var(--sar)); top: calc(70px + var(--sat)); width: calc(320px * var(--s)); text-align: left; font-family: var(--ui); color: #f4ead8; text-shadow: none; pointer-events: none; }
+/* a text from June: her face, what she says, one line on how, and the way there. (Where it sits and what makes way for what:
+   hudlayout.js; on a wide screen it has the goal's corner and the goal goes under it) */
+#guide { display: none; position: absolute; right: calc(18px + var(--sar)); top: calc(70px + var(--sat)); width: calc(322px * var(--s)); text-align: left; font-family: var(--ui); color: #f4ead8; text-shadow: none; pointer-events: none; }
 #guide.on { display: block; }
-#guide .gc { position: relative; overflow: hidden; padding: 11px 14px 13px; border-radius: 16px; background: linear-gradient(180deg, rgba(18,33,60,.92), rgba(10,18,34,.9));
-  border: 1px solid rgba(244,234,216,.16); box-shadow: 0 14px 36px rgba(0,0,0,.38); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-  opacity: 0; transform: translateX(28px) scale(.96); transition: opacity .28s ease, transform .5s cubic-bezier(.2,1.35,.4,1); }
+#guide .gc { position: relative; overflow: hidden; padding: 12px 14px 13px 12px; border-radius: 20px 6px 20px 20px; background: linear-gradient(180deg, rgba(20,37,67,.94), rgba(11,20,38,.92)); border: 1px solid rgba(244,234,216,.15); box-shadow: 0 14px 36px rgba(0,0,0,.36);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); opacity: 0; transform: translateX(28px) scale(.96); transform-origin: 100% 0; transition: opacity .28s ease, transform .5s cubic-bezier(.2,1.35,.4,1); }
 #guide.vis .gc { opacity: 1; transform: none; }
-#guide.vis .skip { pointer-events: auto; }   /* (only while the card can be seen: an invisible Skip would end the guide by accident) */
-#guide .gc::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: linear-gradient(90deg, #ff5f05, #ffb27a 55%, var(--gold)); }
-#guide .gc::after { content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 45%; pointer-events: none; opacity: 0;
-  background: linear-gradient(100deg, transparent, rgba(255,226,170,.28) 45%, rgba(255,255,255,.4) 50%, rgba(255,226,170,.28) 55%, transparent); }
+#guide .gc::after { content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 45%; pointer-events: none; opacity: 0; background: linear-gradient(100deg, transparent, rgba(255,226,170,.28) 45%, rgba(255,255,255,.4) 50%, rgba(255,226,170,.28) 55%, transparent); }
 #guide .gc.done::after { animation: gdShine .9s ease-out .08s; }
 @keyframes gdShine { 0% { left: -60%; opacity: 1; } 100% { left: 120%; opacity: 1; } }
-#guide .gk { display: flex; align-items: center; gap: 9px; font-size: calc(11px * var(--s)); font-weight: 800; letter-spacing: .24em; text-transform: uppercase; color: #ffb27a; }
-#guide .dots { display: flex; gap: 5px; }
-#guide .dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(244,234,216,.22); transition: background .35s, transform .35s, box-shadow .35s; }
-#guide .dots i.ok { background: var(--gold); }
-#guide .dots i.cur { background: #f4ead8; animation: gdDot 1.6s ease-in-out infinite; }
-#guide .dots i.pop { animation: gdDotPop .55s cubic-bezier(.2,1.8,.4,1); }
+#guide .gb { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 11px; align-items: start; }
+#guide .gc.in .tt, #guide .gc.in .hw { animation: gdIn .45s cubic-bezier(.2,.9,.3,1) both; } #guide .gc.in .hw { animation-delay: .08s; }
+@keyframes gdIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+#guide .ph { position: relative; width: calc(52px * var(--s)); height: calc(52px * var(--s)); border-radius: 50%; background: #ff5f05; box-shadow: 0 0 0 2px #ff7a2a; display: grid; place-items: center; font-size: 22px; }
+#guide .ph img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+#guide .ph i { position: absolute; right: -4px; bottom: -4px; width: 46%; height: 46%; border-radius: 50%; background: var(--gold); color: #0d1a30; display: grid; place-items: center; transform: scale(0); transition: transform .45s cubic-bezier(.2,1.9,.4,1); }
+#guide .ph svg { width: 74%; height: 74%; } #guide .gc.done .ph i { transform: scale(1); }
+#guide .gk { display: flex; align-items: center; gap: 9px; font-size: calc(13px * var(--s)); font-weight: 800; color: #ffb27a; line-height: 1; }
+#guide .dots { display: flex; gap: 4px; }
+#guide .dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(244,234,216,.24); transition: background .35s; }
+#guide .dots i.ok { background: var(--gold); } #guide .dots i.cur { background: #f4ead8; animation: gdDot 1.6s ease-in-out infinite; } #guide .dots i.pop { animation: gdDotPop .55s cubic-bezier(.2,1.8,.4,1); }
 @keyframes gdDot { 50% { box-shadow: 0 0 0 3px rgba(244,234,216,.2); } }
-@keyframes gdDotPop { 0% { transform: scale(1); } 40% { transform: scale(1.9); box-shadow: 0 0 10px rgba(255,210,138,.9); } 100% { transform: scale(1); } }
-#guide .skip { pointer-events: none; margin: -7px -8px -7px auto; padding: 7px 10px; border-radius: 999px; font: 700 calc(11.5px * var(--s)) var(--ui); letter-spacing: .1em; text-transform: uppercase; color: rgba(244,234,216,.72); transition: background .15s, color .15s; }
-#guide .skip:hover { color: #f4ead8; background: rgba(244,234,216,.1); }
-#guide.fin .skip { visibility: hidden; }
-/* smaller looks, when there isn't room for all of it (hudlayout.js): slim leaves out the heading, mini is just the step's title */
-#guide.slim:not(.fin) .gk { display: none; } #guide.slim .gb { margin-top: 0; }
-#guide.mini .gk, #guide.mini .hw, #guide.mini .pg, #guide.mini .to, #guide.mini .opts, #guide.mini .acts { display: none !important; }
-#guide.mini .gc { padding: 8px 12px; } #guide.mini .gb { margin-top: 0; align-items: center; }
-#guide.mini .tt { font-size: calc(15.5px * var(--s)); } #guide.mini .ck { width: calc(22px * var(--s)); height: calc(22px * var(--s)); font-size: calc(12px * var(--s)); margin-top: 0; }
-#guide .gc.done .opt:not(.on) { opacity: .35; }
-#guide .gb { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 11px; margin-top: 9px; }
-#guide .gb.in { animation: gdIn .45s cubic-bezier(.2,.9,.3,1) both; }
-@keyframes gdIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-#guide .ck { position: relative; width: calc(28px * var(--s)); height: calc(28px * var(--s)); border-radius: 50%; border: 2px solid rgba(255,178,122,.75); display: grid; place-items: center;
-  font: 800 calc(14px * var(--s)) var(--ui); color: #ffb27a; margin-top: 1px; transition: background .25s, border-color .25s, color .25s; }
-#guide .ck svg { position: absolute; inset: 18%; width: 64%; height: 64%; color: #0d1a30; stroke-dasharray: 22; stroke-dashoffset: 22; }
-#guide .gc.done .ck { background: var(--gold); border-color: var(--gold); color: transparent; animation: gdCk .5s cubic-bezier(.2,1.8,.4,1); box-shadow: 0 0 16px rgba(201,163,92,.65); }
-#guide .gc.done .ck svg { transition: stroke-dashoffset .35s ease .12s; stroke-dashoffset: 0; }
-@keyframes gdCk { 0% { transform: scale(.6); } 60% { transform: scale(1.22); } 100% { transform: scale(1); } }
-#guide .tt { font-family: var(--font); font-size: calc(20px * var(--s)); line-height: 1.18; letter-spacing: .005em; }
-#guide .gc.done .tt { color: #ffe2b0; }
-#guide .hw { font-size: calc(14px * var(--s)); line-height: 1.42; opacity: .92; margin-top: 4px; }
-#guide .hw b { color: #ffd28a; font-weight: 700; }
-#guide .hw .rw { display: inline-flex; align-items: center; gap: 3px; color: #ffd28a; font-weight: 800; margin-right: 6px; white-space: nowrap; }
-#guide .hw .rw .acorn { width: 1.15em; height: 1.15em; }
-#guide .pg { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: calc(12.5px * var(--s)); font-weight: 600; opacity: .85; }
-#guide .pg .bar { flex: 1; height: 5px; border-radius: 5px; background: rgba(244,234,216,.15); overflow: hidden; }
-#guide .pg .bar i { display: block; height: 100%; width: 0; border-radius: 5px; background: linear-gradient(90deg, #ff5f05, #ffd28a); transition: width .35s cubic-bezier(.2,.9,.3,1); }
-#guide .pg.text .bar { display: none; }
-#guide .to { margin-top: 7px; font-size: calc(13px * var(--s)); font-weight: 600; color: #ffb27a; }
-#guide .to::before { content: '◆ '; color: #ff5f05; }
-#guide .to span { color: #f4ead8; opacity: .75; font-weight: 500; }
-#guide .opts { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
-#guide .opt { pointer-events: auto; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 42px; padding: 6px 9px; border-radius: 12px; text-align: left;
-  border: 1px solid rgba(244,234,216,.16); background: rgba(244,234,216,.05); color: #f4ead8; font: 700 calc(13.5px * var(--s)) var(--ui); transition: background .15s, border-color .15s, transform .15s; }
-#guide .opt:hover { border-color: rgba(201,163,92,.8); }
-#guide .opt.on { border-color: var(--gold); background: rgba(201,163,92,.22); box-shadow: inset 0 0 0 1px rgba(201,163,92,.4); }
-#guide .opt.off { opacity: .4; }
-#guide .opt .oi { flex: none; width: calc(24px * var(--s)); height: calc(24px * var(--s)); border-radius: 50%; display: grid; place-items: center; background: #0d1a30; border: 2px solid #ffcf5a; color: #ffcf5a; font: 900 calc(13px * var(--s)) var(--ui); }
-#guide .opt .oi svg { width: 62%; height: 62%; }
-#guide .opt[data-f="race"] .oi { border-color: #5fe0ff; color: #5fe0ff; }
-#guide .opt[data-f="blocki"] .oi { border-color: #ff5f05; background: #ff5f05; color: #fff; }
-#guide .opt[data-f="squirrel"] .oi { border-color: #e0a25a; color: #e0a25a; }
-#guide .opt .on2 { min-width: 0; line-height: 1.15; }
-#guide .opt .on2 small { display: block; font-weight: 600; font-size: .82em; opacity: .72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#guide .acts { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-#guide .acts:empty { display: none; }
-#guide .acts button { pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 7px 15px; border-radius: 999px; border: 1px solid rgba(244,234,216,.28);
-  background: rgba(244,234,216,.07); color: #f4ead8; font: 800 calc(12.5px * var(--s)) var(--ui); letter-spacing: .1em; text-transform: uppercase; transition: filter .15s, transform .15s; }
-#guide .acts button svg { width: 15px; height: 15px; }
-#guide .acts button.gold { background: var(--gold); border-color: var(--gold); color: #0d1a30; box-shadow: 0 6px 18px rgba(201,163,92,.3); }
-#guide .acts button:hover { filter: brightness(1.1); transform: translateY(-1px); }
-#guide .acts button.call { animation: gdCall 1.2s ease-in-out infinite; }
-#guide .acts kbd { background: rgba(13,26,48,.15) !important; border-color: rgba(13,26,48,.3) !important; color: #0d1a30; }
+@keyframes gdDotPop { 40% { transform: scale(1.9); box-shadow: 0 0 10px rgba(255,210,138,.9); } }
+#guide .skip { pointer-events: none; margin: -9px -9px -9px auto; padding: 9px 10px; border-radius: 999px; font: 700 calc(12px * var(--s)) var(--ui); color: rgba(244,234,216,.66); transition: background .15s, color .15s; }
+#guide.vis .skip { pointer-events: auto; }   /* (only while the card can be seen: an invisible Skip would end it by accident) */
+#guide .skip:hover { color: #f4ead8; background: rgba(244,234,216,.1); } #guide.fin .skip { visibility: hidden; }
+#guide .tt { font-size: calc(16.5px * var(--s)); font-weight: 600; line-height: 1.28; margin-top: 7px; text-wrap: pretty; } #guide .gc.done .tt { color: #ffe2b0; }
+#guide .hw { font-size: calc(14px * var(--s)); line-height: 1.5; margin-top: 10px; padding-top: 9px; border-top: 1px solid rgba(244,234,216,.13); color: rgba(244,234,216,.9); } #guide .hw:empty { display: none; }
+#guide .hw b { color: #ffd28a; font-weight: 700; } #guide .hw .rw { display: inline-flex; align-items: center; gap: 4px; color: #ffd28a; font-weight: 800; } #guide .hw .rw .acorn { width: 1.15em; height: 1.15em; }
+#guide .to { margin-top: 4px; font-size: calc(13px * var(--s)); font-weight: 700; color: #ffb27a; } #guide .to:empty { display: none; }
+#guide .acts { display: flex; }
+#guide .acts button { pointer-events: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 42px; margin-top: 11px; padding: 8px 15px; border-radius: 999px; background: var(--gold); color: #0d1a30; font: 800 calc(14px * var(--s)) var(--ui); box-shadow: 0 6px 18px rgba(201,163,92,.3); transition: filter .15s; }
+#guide.vis .acts button { pointer-events: auto; } #guide .acts button svg { width: 16px; height: 16px; } #guide .acts button:hover { filter: brightness(1.1); }
+/* smaller looks, when there isn't room for all of it (hudlayout.js): slim is her words and the button, mini just her words */
+#guide.slim .gk, #guide.slim .to { display: none; } #guide.slim .tt { margin-top: 0; } #guide.slim .gb { align-items: center; }
+#guide.mini .gk, #guide.mini .hw, #guide.mini .to, #guide.mini .acts { display: none !important; }
+#guide.mini .gc { padding: 8px 12px 8px 9px; } #guide.mini .gb { align-items: center; } #guide.mini .tt { margin-top: 0; font-size: calc(14.5px * var(--s)); } #guide.mini .ph { width: calc(30px * var(--s)); height: calc(30px * var(--s)); }
 /* the card takes the place of the goal line and the next-quest hint while it's up (a quest you've taken keeps both) */
 body.guide-goal #goal > .gk, body.guide-goal #goal > .gt, body.guide-goal #goal > .gd, body.guide-goal #fun-qhud { display: none; }
 /* the button the step is about */
@@ -168,147 +108,81 @@ body.guide-goal #goal > .gk, body.guide-goal #goal > .gt, body.guide-goal #goal 
 body.guide-p-suit #travel .md[data-m="suit"], body.guide-p-suit #ttravel button[data-m="suit"] { animation: gdCall 1.2s ease-in-out infinite; opacity: 1; }
 body.guide-p-swing #tweb .tw-swing { animation: gdCall 1.2s ease-in-out infinite; }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
-  /* a little wider than the goal column (54vw) where the phone is wide enough, reaching left to just past the place
-     name's column (160px) */
+  /* a little wider than the goal column (54vw) where the phone is wide enough, reaching left to just past the place name's column (160px) */
   #guide { width: max(54vw, min(calc(100vw - 176px), 280px)); }
-  #guide .gc { padding: 9px 11px 11px; border-radius: 14px; }
-  #guide .gk { font-size: calc(9.5px * var(--s)); letter-spacing: .13em; gap: 6px; flex-wrap: wrap; row-gap: 2px; }
-  #guide .gk > span:first-child { white-space: nowrap; }
-  #guide .skip { font-size: calc(10.5px * var(--s)); letter-spacing: .06em; padding: 7px 9px; }
-  #guide .dots { gap: 3px; } #guide .dots i { width: 5px; height: 5px; }
-  #guide .gb { column-gap: 8px; margin-top: 7px; }
-  #guide .ck { width: calc(22px * var(--s)); height: calc(22px * var(--s)); font-size: calc(12px * var(--s)); }
-  #guide .tt { font-size: calc(16px * var(--s)); }
-  #guide .hw { font-size: calc(12.5px * var(--s)); line-height: 1.38; }
-  #guide .gb .tx { min-width: 0; }
-  #guide .opts { gap: 5px; margin-top: 8px; }
-  #guide .opt { padding: 5px 7px; gap: 6px; min-height: 40px; font-size: calc(12px * var(--s)); }
-  #guide .opt .oi { width: calc(19px * var(--s)); height: calc(19px * var(--s)); font-size: calc(10.5px * var(--s)); }
-  #guide .opt .on2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #guide.big .opt .oi { display: none; } #guide.big .opt { padding: 5px 9px; }
-  #guide .opt { padding: 5px 6px; gap: 5px; } #guide .opt .oi { width: calc(16px * var(--s)); height: calc(16px * var(--s)); border-width: 1.5px; }
-  #guide .acts { margin-top: 8px; }
-  #guide .acts button { min-height: 38px; padding: 6px 13px; }
+  #guide .gc { padding: 9px 10px 10px 9px; border-radius: 16px 5px 16px 16px; } #guide .gb { column-gap: 9px; }
+  #guide .ph { width: calc(36px * var(--s)); height: calc(36px * var(--s)); }
+  #guide .gk { font-size: calc(12px * var(--s)); gap: 6px; } #guide .dots { gap: 3px; } #guide .dots i { width: 5px; height: 5px; } #guide .skip { font-size: calc(11.5px * var(--s)); padding: 9px 7px; }
+  #guide .tt { font-size: calc(14px * var(--s)); margin-top: 6px; } #guide .hw { font-size: calc(12.5px * var(--s)); line-height: 1.42; margin-top: 8px; padding-top: 7px; } #guide .to { font-size: calc(12px * var(--s)); } #guide .acts button { min-height: 40px; margin-top: 9px; padding: 6px 13px; }
 }
-@media (max-width: 380px) { #guide .gk { letter-spacing: .04em; gap: 4px; } #guide .dots { gap: 2px; } #guide .skip { letter-spacing: .02em; padding: 7px 6px; } }   /* (its head on one line) */
-/* phones on their side: under the compass, between the minimap with its speed pill and the buttons */
-@media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) {
-  #guide .opt { min-height: 34px; padding: 3px 7px; }
-}
+@media (prefers-reduced-motion: reduce) { #guide .gc, #guide .gc.in .tt, #guide .gc.in .hw { animation: none; transition: opacity .2s; transform: none; } }
 `;
 
 export class Guide {
   constructor(game) {
-    this.g = game; this.run = false; this.i = 0; this.phase = 'step'; this.n = {}; this.vis = false; this.t = 0;
-    this.s = this.load();
+    this.g = game; this.run = false; this.i = 0; this.phase = 'step'; this.vis = false; this.t = 0; this.stepT = 0; this.slow = false;
+    this.s = migrate(this.load()); this.june = null; this.roof = null; this.calmT = 0;
+    this.gift = new Gift(game.fun); this.acorn = new GoldAcorn(game.fun); this.beam = new Beam(game.fun); this.shot = new Shot(game);
     try { this.build(); } catch (e) { console.warn('guide: no card', e); this.el = null; }
     bus.on('play', (d) => { try { this.onPlay(d); } catch (e) { console.warn('guide', e); } });
-    // every event any step or option listens for, routed to whatever is up right now
-    const evs = new Set([...STEPS.flatMap(s => (s.on || []).map(o => o[0])), ...FUN.flatMap(f => f.ev.map(e => e[0])), ...ALSO.map(e => e[0])]);
-    for (const ev of evs) bus.on(ev, (d) => this.onEvent(ev, d));
+    for (const ev of EVENTS) bus.on(ev, (d) => { const k = fact(ev, d); if (k) this.note(k); });
+    bus.on('air', (d) => { if (d && d.mode === 'roof') this.note('roof'); });
+    bus.on('travel', () => this.moved());
+    bus.on('space', (d) => { try { this.onSpace(d); } catch (e) { console.warn('guide', e); } });
+    onBuilt(game, () => { this.stale = true; });   // (roofs and walls near you may be others now)
+    game.activities.extra.push((P) => this.prompt(P));
     this.hookTracker();
   }
-  load() { try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); return s && typeof s === 'object' ? s : {}; } catch { return {}; } }
+  load() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.s)); } catch { /* private mode / full */ } }
+  get id() { return STEPS[this.i] ? STEPS[this.i].id : ''; }
 
   // ------------------------------------------------------------------ the card
   build() {
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     const el = this.el = document.createElement('div'); el.id = 'guide'; el.setAttribute('aria-live', 'polite');
-    el.innerHTML = `<div class="gc"><div class="gk"><span>Guided start</span><span class="dots">${STEPS.map(() => '<i></i>').join('')}</span><button class="skip">Skip</button></div><div class="gb"></div></div>`;
+    el.innerHTML = `<div class="gc"><div class="gb"><div class="ph">${FACE ? `<img alt="" src="${FACE}">` : '<b>J</b>'}<i>${ICON.check}</i></div><div class="tx"><div class="gk"><b>June</b><span class="dots">${STEPS.map(() => '<i></i>').join('')}</span><button class="skip">Skip</button></div>
+      <div class="tt"></div></div></div><div class="hw"></div><div class="to"></div><div class="acts"></div></div>`;
     this.g.hud.root.appendChild(el);
-    this.$ = (s) => el.querySelector(s);
+    this.$ = (s) => el.querySelector(s); this.txt = {};
     this.$('.skip').addEventListener('click', (e) => { e.stopPropagation(); this.skip(); });
     // (a tap on the card's buttons mustn't also look around or walk: the touch zones are underneath)
     el.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) e.stopPropagation(); });
   }
-  // the step's body: badge, title, the how line, progress, the compass target, options, a button
   render() {
-    if (!this.el) return;
-    const S = STEPS[this.i], fin = this.phase === 'finish';
-    const gb = this.$('.gb');
-    gb.innerHTML = `<div class="ck">${fin ? '★' : this.i + 1}${ICON.check}</div><div class="tx"><div class="tt"></div><div class="hw"></div>
-      <div class="pg"><div class="bar"><i></i></div><span></span></div><div class="to"></div></div>
-      ${S && S.fun && !fin ? `<div class="opts">${FUN.map(f => `<button class="opt" data-f="${f.id}"><span class="oi">${f.icon}</span><span class="on2">${f.name}<small></small></span></button>`).join('')}</div>` : ''}
-      <div class="acts"></div>`;
-    gb.classList.remove('in'); void gb.offsetWidth; gb.classList.add('in');
-    this.$('.gc').classList.remove('done');
-    gb.querySelectorAll('.opt').forEach(b => b.addEventListener('click', (e) => { e.stopPropagation(); this.choose(b.dataset.f, true); }));
-    const acts = gb.querySelector('.acts');
-    const act = fin ? { label: 'Passport', key: 'J', fn: () => this.openJournal() } : S.act;
-    if (act) {
-      const b = document.createElement('button'); b.className = 'gold'; b.innerHTML = `${act.icon || ''}${act.label}${act.key && !isTouch ? ` ${kb(act.key)}` : ''}`;
-      b.addEventListener('click', (e) => { e.stopPropagation(); act.fn(this); }); acts.appendChild(b);
-    }
-    if (S && S.fun && !fin) {   // (fly there: the chosen fun, when it's far)
-      const b = this.flyBtn = document.createElement('button'); b.innerHTML = `${ICON.go}Fly there`; b.style.display = 'none';
-      b.addEventListener('click', (e) => { e.stopPropagation(); this.flyToFun(); }); acts.appendChild(b);
-    } else this.flyBtn = null;
-    this.txt = {}; this.dots(); this.textSize();
-    this.refresh();
+    if (!this.el) return; const gc = this.$('.gc'), acts = this.$('.acts'), fin = this.phase === 'finish'; acts.innerHTML = '';
+    gc.classList.remove('done'); gc.classList.remove('in'); void gc.offsetWidth; gc.classList.add('in');
+    const b = this.flyBtn = document.createElement('button'); b.className = 'gold'; b.style.display = 'none';
+    b.innerHTML = fin ? `${ICON.go}Take me there` : `${ICON.go}Fly there`;
+    b.addEventListener('click', (e) => { e.stopPropagation(); this.press(); }); acts.appendChild(b);
+    this.txt = {}; this.dots(); this.refresh();
     this.g.hud.layout.keep(this.el);   // (something new to read: all of it for a few seconds, whoever else wants the room)
   }
   // write only what changed (this runs a few times a second)
-  set(sel, html, prop = 'innerHTML') {
-    if (this.txt[sel] === html) return; this.txt[sel] = html;
-    const e = this.$(sel); if (e) e[prop] = html;
-  }
+  set(sel, html) { if (this.txt[sel] === html) return; this.txt[sel] = html; const e = this.$(sel); if (e) e.innerHTML = html; }
   refresh() {
     if (!this.el || !this.run) return;
-    const S = STEPS[this.i], fin = this.phase === 'finish', done = this.phase === 'done';
-    const val = (v) => typeof v === 'function' ? v(this) : v;
-    if (fin) {
-      this.set('.tt', 'There\'s lots more');
-      this.set('.hw', `Quests, races, Chime Hero, disc golf and secrets are all in your Passport${isTouch ? '' : ` ${kb('J')}`}. Spend acorns in the Shop.`);
-    } else {
-      this.set('.tt', val(S.title));
-      this.set('.hw', done ? `<span class="rw">${ACORN}+${S.reward}</span>${val(S.tip) || ''}` : val(S.how));
-    }
-    // progress
-    const pg = this.$('.pg'), p = !fin && !done && S.prog ? S.prog(this) : null;
-    if (pg) {
-      pg.style.display = p ? '' : 'none';
-      if (p) { const w = Math.round(Math.max(0, Math.min(1, p[0] / p[1])) * 100) + '%'; if (this.txt.bar !== w) { this.txt.bar = w; pg.querySelector('.bar i').style.width = w; } this.set('.pg span', p[2], 'textContent'); pg.classList.toggle('text', !!p[3]); }
-    }
-    // where to go
-    const tg = !fin && !done ? this.tgt : null, P = this.g.player.pos;
-    const named = tg && String(this.txt['.tt'] || '').includes(shortName(tg.label)), dist = tg ? fmt(Math.hypot(tg.x - P.x, tg.z - P.z)) : '';
-    this.set('.to', !tg ? '' : named ? `${dist} away` : `${tg.label} <span>· ${dist}</span>`);   // (no need to name it twice)
-    const to = this.$('.to'); if (to) to.style.display = tg ? '' : 'none';
-    // the options
-    if (S && S.fun && !fin) {
-      for (const f of FUN) {
-        const b = this.el.querySelector(`.opt[data-f="${f.id}"]`); if (!b) continue;
-        const w = this.spots && this.spots[f.id];
-        b.classList.toggle('on', this.pick === f.id); b.classList.toggle('off', !w);
-        const sub = w ? fmt(Math.hypot(w.x - P.x, w.z - P.z)) : 'Not now';
-        if (b._sub !== sub) { b._sub = sub; b.querySelector('small').textContent = sub; }
-      }
-      if (this.flyBtn) { const w = this.spots && this.spots[this.pick], far = !done && !!w && w.fly && Math.hypot(w.x - P.x, w.z - P.z) > 300; this.flyBtn.style.display = far ? '' : 'none'; }
-    }
-    const acts = this.$('.acts'); if (acts) acts.style.display = done ? 'none' : '';
+    const fin = this.phase === 'finish', done = this.phase !== 'step' && !fin, C = CARD[this.id], tg = fin || done ? null : this.tgt, next = fin && this.nextUp;
+    this.set('.tt', done ? SAY.CHEER[this.id] : SAY.TEXT[fin ? 'fin' : this.id](this));
+    this.set('.hw', fin ? (next ? `<b>${next.c.code}</b> ${next.spot.label || next.c.how}` : '') : done ? `<span class="rw">${ACORN}+${STEPS[this.i].reward}</span>` : C.how(this));
+    const at = fin && next ? next.spot : tg, P = this.g.player.pos, far = at ? Math.hypot(at.x - P.x, at.z - P.z) : 0;
+    this.set('.to', at ? `${fmt(far)} away` : '');
+    if (this.flyBtn) this.flyBtn.style.display = !done && far > FAR && (fin || C.fly) ? '' : 'none';
   }
-  // Large and Extra large text (Settings): the phone card's option chips drop their icons to keep the names whole
-  textSize() {
-    let s = 1; try { s = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--s')) || 1; } catch (e) { /* default size */ }
-    this.el.classList.toggle('big', s > 1.05);
-  }
-  dots() {
-    if (!this.el) return;
-    this.el.querySelectorAll('.dots i').forEach((d, k) => { d.classList.toggle('ok', k < this.i || (k === this.i && (this.phase === 'done' || this.phase === 'finish')) || this.phase === 'finish'); d.classList.toggle('cur', k === this.i && this.phase === 'step'); });
-  }
+  dots() { if (this.el) this.el.querySelectorAll('.dots i').forEach((d, k) => { d.classList.toggle('ok', k < this.i || this.phase !== 'step' && k === this.i || this.phase === 'finish'); d.classList.toggle('cur', k === this.i && this.phase === 'step'); }); }
+  // (up on a roof there is no room for the cannon: down to the foot of the wall first)
+  down() { const g = this.g, P = g.player.pos; if (P.y < 2.5) return; const f = this.foot && this.near({ x: this.foot[0], z: this.foot[1] }, 45) ? this.foot : [P.x, P.z], p = g.spawns.settle(f[0], f[1], 40); g.sim.tp(p[0], p[1], g.rig.yaw); }
+  press() { this.down(); if (this.phase === 'finish') { const n = this.nextUp; this.finT = 0.2; if (n) this.g.degree.go(n.c); } else if (CARD[this.id].fly) CARD[this.id].fly(this); }
 
   // ------------------------------------------------------------------ who sees it
-  onPlay(d) {
-    if (this.run) return;
-    const s = this.s;
-    if (s.st === 'run') { this.begin(s.step || 0, 2.2); return; }   // a reload, or a replay chosen on the title
-    if (s.st) return;                                                // finished or skipped
-    // nothing done yet on this browser (a first play, or someone who once only saw the title): the full guided start
-    if (this.fresh() && !NO_AUTO) { this.begin(0, 2.8); return; }
+  onPlay() {
+    const s = this.s; if (!this.june) this.june = new June(this.g.fun); if (this.run) return;
+    if (s.st === 'run') { this.begin(s.step || 0, 1.6, true); return; }   // a reload, or a replay chosen on the title
+    if (s.st) return;                                                      // finished or skipped
+    if (this.fresh() && !NO_AUTO) { this.begin(0, 1.2); return; }          // nothing done yet on this browser
     if (!s.offered) {   // a returning player: one small offer
       s.offered = true; this.save();
-      if (!NO_AUTO) setTimeout(() => { if (!this.run && this.g.state === 'play') this.g.hud.toast('New: a guided start', `The Illini Suit, the pocket cannon and more in four minutes. It's in Menu › Controls.`, 7000, { ambient: true }); }, 7000);
+      if (!NO_AUTO) setTimeout(() => { if (!this.run && this.g.state === 'play') this.g.hud.toast('New: Orientation', 'Fifteen credit hours in ten minutes. Find June on the Main Quad, or start it from Menu › Controls.', 7000, { ambient: true }); }, 7000);
     }
   }
   // nothing done on this browser yet (a cleared stats id alone doesn't make an old hand new)
@@ -316,157 +190,140 @@ export class Guide {
     const g = this.g, f = g.fun, A = g.activities;
     return !(f && f.s && (f.s.earned > 0 || Object.keys(f.s.quests || {}).length)) && !(A && A.state && A.state.done && Object.keys(A.state.done).length) && !(g.collect && g.collect.count());
   }
-  begin(i, delay = 0) {
-    this.run = true; this.i = Math.max(0, Math.min(STEPS.length - 1, i | 0)); this.phase = 'step'; this.startT = delay; if (this.el) this.el.classList.remove('fin');
+  begin(i, delay = 0, again = false) {
+    if (!this.june) this.june = new June(this.g.fun);
+    if (!again) { this.s.f = {}; this.s.told = -1; for (let k = 0; k < i; k++) this.s.f[['met', 'suit', 'roof', 'won', 'glass'][k]] = 1; }
+    this.run = true; this.i = Math.max(0, Math.min(STEPS.length - 1, i | 0)); this.startT = delay; this.had = this.pieces();
     this.s.st = 'run'; this.s.step = this.i; this.save();
-    this.enter();
-    if (this.el) { this.el.classList.add('on'); this.render(); }
+    if (this.el) { this.el.classList.remove('fin'); this.el.classList.add('on'); }
+    this.enter(); if (stepDone(this.i, this.s.f)) { this.phase = 'done'; this.doneT = 0.2; this.shown = true; }   // (a reload just before June's goodbye)
+    this.render();
   }
-  // a step starts: its counters, its destination, the compass
+  // a step starts
   enter() {
-    const S = STEPS[this.i];
-    this.n = { walked: 0, swings: 0 }; this.shown = false; this.pick = null; this.picked = false; this.spots = null; this.tgt = null; this.tgtT = 0; this.took = false;
-    if (S.id === 'cannon') this.dest = this.pickDest();
-    this.lastPos = null;
+    this.phase = 'step'; this.shown = false; this.tgt = null; this.tgtT = 0; this.took = false; this.stepT = 0; this.slow = false; this.roof = null; this.acorn.hide();
+    if (this.id === 'hello') this.placed = false; else { this.june.setMark(null); this.june.calls = false; }
+    if (this.id === 'roof') this.findRoof();
+    this.beam.set(this.id === 'glass');
   }
-  // replay from Menu › Controls (or the title's Controls tab: it starts when you play)
+  // replay from Menu › Controls (or the title's Controls tab: it starts when you play), or from June herself
   replay() {
-    const g = this.g, h = g.hud;
-    if (this.run) this.stop();
-    this.s.st = 'run'; this.s.step = 0; this.s.offered = true; this.save();
+    const g = this.g, h = g.hud; if (this.run) this.stop();
+    Object.assign(this.s, { st: 'run', step: 0, f: {}, told: -1, offered: true }); this.save();
     if (h._menu && h._menu.isOpen) h._menu.close();
     if (g.state === 'title') { h.startPlay(); return; }   // (the play event starts it)
-    this.begin(0, 0.6);
+    this.begin(0, 0.4);
   }
   skip() {
     if (!this.run) return;
-    bus.emit('guide', { step: this.i + 1, phase: 'skip' });
-    this.s.st = 'skip'; this.save();
-    this.stop();
-    this.g.fun && this.g.fun.sfx.tick();
-    this.g.hud.toast('Guided start', 'Skipped. Replay it any time from Menu › Controls.', 4200);
+    bus.emit('guide', { step: this.i + 1, phase: 'skip' }); this.s.st = 'skip'; this.save(); this.stop();
+    this.g.fun.sfx.tick(); this.g.hud.toast('Orientation', 'Skipped. June will be on the Main Quad if you change your mind.', 4600);
   }
   stop() {
-    this.run = false; this.phase = 'step'; this.tgt = null; this.flyBtn = null;
-    this.setVis(false); if (this.el) this.el.classList.remove('on');
-    this.bodyClass(null, false);
-    this.giveCompass();
+    this.run = false; this.phase = 'step'; this.tgt = null; this.flyBtn = null; this.setVis(false); if (this.el) this.el.classList.remove('on');
+    this.acorn.hide(); this.beam.set(false); this.gift.gone(); if (this.june) { this.june.setMark(null); this.june.calls = false; }
+    this.bodyClass(false); this.giveCompass();
   }
 
   // ------------------------------------------------------------------ progress
-  onEvent(ev, d) {
-    if (!this.run || this.phase === 'finish') return;
-    // the step that's up, and the one after it while this one celebrates (a Block I picked up on landing counts)
-    const k = this.phase === 'done' ? this.i + 1 : this.i, S = STEPS[k]; if (!S) return;
-    const n = this.phase === 'done' ? (this.nNext || (this.nNext = { walked: 0, swings: 0 })) : this.n;
-    for (const [e, fn] of S.on || []) if (e === ev) fn(this, d, n);
-    if (S.fun) {
-      const f = FUN.find(f => f.ev.some(([e, ok]) => e === ev && (!ok || ok(d)))) || (ALSO.some(([e]) => e === ev) ? { id: ev } : null);
-      if (f && !n.fun) n.fun = f.id;
-    }
-  }
+  // something was done (rules.js says what counts): kept, whichever step is up
+  note(k) { if (!this.run || this.phase === 'finish' || this.s.f[k]) return; this.s.f[k] = 1; this.save(); }
   complete() {
-    const S = STEPS[this.i], g = this.g, f = g.fun;
-    if (!this.shown) this.showEvent();
-    this.phase = 'done'; this.doneT = 2.1;
-    bus.emit('guide', { step: this.i + 1, phase: 'done' });
-    this.s.step = this.i + 1; this.save();
-    if (S.fun && FUN.some(o => o.id === this.n.fun)) this.pick = this.n.fun;   // (light up what you actually did)
-    if (f) { f.award(S.reward, 'Guided start'); this.chime(); }
-    this.dots(); this.txt = {}; this.refresh();
-    if (this.vis) this.popDone(); else this.popLater = true;
+    const S = STEPS[this.i]; if (!this.shown) this.showEvent();
+    this.phase = 'done'; this.doneT = this.id === 'glass' ? 0.3 : this.id === 'hello' ? 1.5 : 1.9; bus.emit('guide', { step: this.i + 1, phase: 'done' });
+    this.s.step = this.i + 1; this.save(); this.tgt = null; this.giveCompass();
+    if (this.id === 'roof') this.acorn.take();
+    this.g.fun.award(S.reward, 'Orientation'); this.chime();
+    this.june.setMark(null); this.june.calls = false; this.beam.set(this.id === 'glass' && !this.s.f.glass);
+    this.dots(); this.refresh(); if (this.vis) this.popDone(); else this.popLater = true;
   }
   next() {
-    const carry = this.nNext; this.nNext = null;
-    if (this.i + 1 >= STEPS.length) { this.finish(); return; }
-    this.i++; this.phase = 'step'; this.enter();
-    if (carry) Object.assign(this.n, carry);
-    this.render();
+    if (this.i + 1 >= STEPS.length) { this.phase = 'bye'; return; }
+    this.i++; if (this.id === 'game') this.late = !!this.s.f.won;   // (won something on the way up: June still wants to show you the view)
+    this.enter(); this.render();
   }
   finish() {
-    const g = this.g, f = g.fun;
-    this.phase = 'finish'; this.finT = 11; this.tgt = null; if (this.el) this.el.classList.add('fin');
-    this.s.st = 'done'; this.s.step = STEPS.length; this.save();
+    const g = this.g, f = g.fun, P = g.player.pos;
+    this.phase = 'finish'; this.finT = 14; this.tgt = null; this.beam.set(false); if (this.el) this.el.classList.add('fin');
+    Object.assign(this.s, { st: 'done', step: STEPS.length }); this.save();
+    f.award(FINISH, 'Orientation'); f.sfx.fanfare('gold'); if (f.fx.confetti) f.fx.confetti(P.x, P.y + 1.5, P.z, 80);
     bus.emit('guide', { step: 0, phase: 'finish' });
-    this.giveCompass();
-    this.render();
-    this.splashT = 0.6;   // (the splash waits for a clear screen: see update)
+    // the adviser has the compass from here: his first suggestion, unless you were following something yourself
+    this.giveCompass(true); try { g.degree.check(true); this.nextUp = g.degree.next().find(o => o.spot) || null; } catch { this.nextUp = null; }
+    this.june.waveT = 2; this.render();
   }
-  // the check mark's moment: badge, shine and the step's dot
   popDone() {
-    this.popLater = false; if (!this.el) return;
-    const gc = this.$('.gc'); gc.classList.remove('done'); void gc.offsetWidth; gc.classList.add('done');
+    this.popLater = false; if (!this.el) return; const gc = this.$('.gc'); gc.classList.remove('done'); void gc.offsetWidth; gc.classList.add('done');
     const dot = this.el.querySelectorAll('.dots i')[this.i]; if (dot) { dot.classList.remove('pop'); void dot.offsetWidth; dot.classList.add('pop'); }
   }
   showEvent() { this.shown = true; bus.emit('guide', { step: this.i + 1, phase: 'show' }); }
-  // a bright three-note chime (the acorns add their clink)
-  chime() {
-    const x = this.g.fun && this.g.fun.sfx; if (!x) return;
-    [79, 84, 88].forEach((m, k) => x.tone(hz(m), k * 0.075, 0.3, 'triangle', 0.07));
-    x.tone(hz(91), 0.22, 0.6, 'sine', 0.035, 0.01);
+  // a bright three-note chime (the acorns add their clink), and a soft rising pop as a new text comes in
+  chime() { const x = this.g.fun.sfx; [79, 84, 88].forEach((m, k) => x.tone(hz(m), k * 0.075, 0.3, 'triangle', 0.07)); x.tone(hz(91), 0.22, 0.6, 'sine', 0.035, 0.01); }
+  ping() { const x = this.g.fun.sfx; x.tone(hz(76), 0, 0.12, 'sine', 0.04); x.tone(hz(83), 0.06, 0.16, 'sine', 0.035); }
+
+  // ------------------------------------------------------------------ June
+  // where she waits for you: ahead of you, on a walk, in plain sight (rules.js); a pace away if there is no better place
+  meet() {
+    const g = this.g, S = g.spawns, P = g.player.pos, yaw = g.rig.yaw; this.placed = true; this.metAt = { x: P.x, z: P.z }; this.stale = false;
+    const p = juneSpot(P, yaw, { can: (x, z) => S.ok(x, z) && S.under(x, z) < 90, under: (x, z) => S.under(x, z), clear: (x, z) => S.clearLine(P.x, P.z, x, z) }) || { x: P.x + Math.sin(yaw) * 3.4, z: P.z - Math.cos(yaw) * 3.4 };
+    this.june.place(p.x, p.z, Math.atan2(P.x - p.x, P.z - p.z)); this.june.setMark('!'); this.june.calls = true;
   }
-  // a soft rising pop as a new step slides in
-  whoosh() { const x = this.g.fun && this.g.fun.sfx; if (x) { x.tone(hz(76), 0, 0.12, 'sine', 0.04); x.tone(hz(83), 0.06, 0.16, 'sine', 0.035); } }
+  // the player went somewhere at once (cannon, map, a door): she is there already
+  moved() { if (this.run && this.id === 'hello' && this.phase === 'step') this.placed = false; else if (this.run && this.id === 'roof' && this.phase === 'step') this.stale = true; }
+  who(here) { return here ? { name: 'June', role: 'Orientation leader', voice: 5, npc: this.june } : { name: 'June', role: 'on the phone', voice: 5 }; }
+  hello() {
+    const suited = this.suitOn(); this.june.waveT = 0; this.june.calls = false;
+    this.g.fun.dlg.open(this.who(true), suited ? SAY.HELLO_SUITED() : SAY.HELLO(), () => {
+      if (!this.run) return; this.note('met'); if (suited) { this.note('suit'); return; }
+      this.gift.give(this.june, () => { this.g.fun.sfx.itemGet(); this.g.fun.ui.showSplash('June gave you', 'The Illini Suit', K('Press R to put it on', 'Tap Suit to put it on'), ICON.suit, true); });
+    });
+  }
+  prompt(P) {
+    const J = this.june, g = this.g; if (!J || g.state !== 'play' || g.indoors || P.y > 1.5 || J.obj.visible === false) return null;
+    const d = Math.hypot(P.x - J.x, P.z - J.z); return d < 2.7 ? { d, label: 'Talk to June', onInteract: () => this.talk() } : null;
+  }
+  talk() {
+    const D = this.g.fun.dlg, w = this.who(true);
+    if (this.run && this.phase === 'step') { if (this.id === 'hello') this.hello(); else D.open(w, SAY.REMIND[this.id]()); return; }
+    if (this.run) return;
+    if (this.s.st === 'done') { const n = this.said = ((this.said ?? -1) + 1) % SAY.AFTER.length; D.open(w, SAY.AFTER[n]); return; }
+    D.open(w, [{ text: SAY.OFFER(), choices: [{ label: 'Sign me up', fn: () => { this.replay(); this.placed = true; this.june.setMark('!'); this.startT = 0; setTimeout(() => this.run && this.hello(), 60); } }, { label: 'Maybe later', fn: () => D.open(w, SAY.LATER()) }] }]);
+  }
+  // what June says as a step begins, with something to look at while she says it
+  intro() {
+    const I = CARD[this.id].intro(this); this.s.told = this.i; this.save(); const D = this.g.fun.dlg;
+    if (!I.here && !I.look && !I.view) this.ping(); if (I.view) this.shot.view(this.wallSpot()); else if (I.look) this.shot.look(I.look);
+    D.open(this.shot.on ? { ...this.who(I.here), npc: undefined } : this.who(I.here), I.lines, () => this.shot.end());
+  }
+  bye() {
+    const J = this.june, here = Math.hypot(J.x - this.g.player.pos.x, J.z - this.g.player.pos.z) < 7;
+    this.g.fun.dlg.open(this.who(here), here ? SAY.BYE() : SAY.BYE_CALL(), () => { if (this.run) this.finish(); });
+  }
+  // through the telescope and back: she is standing there when you take your eye off it
+  onSpace(d) {
+    if (!this.run) return; const g = this.g, P = g.player.pos;
+    if (d.on) {
+      let b = null, bs = 1e9; for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, x = P.x + Math.sin(a) * 2.3, z = P.z - Math.cos(a) * 2.3, s = Math.abs(Math.hypot(x - SPOT.x, z - SPOT.z) - 2.6); if (s < bs && g.spawns.ok(x, z)) { bs = s; b = [x, z]; } }
+      if (b) this.june.place(b[0], b[1], Math.atan2(P.x - b[0], P.z - b[1]));
+      if (this.had && this.id === 'glass') this.note('glass');   // (a replay by someone who has pieces already: a look is enough)
+      if (d.world === 'quad' && !this.pieces()) setTimeout(() => { const W = g.fun.planets.W; if (g.space && W && !W.guide) W.show('morning'); }, 60);   // (the easiest one, if you haven't picked another)
+    } else if (this.phase === 'step' && this.id === 'glass') this.shown = true;
+  }
+  pieces() { const w = (this.g.fun.s.worlds || {}).quad; return Object.keys((w && w.got) || {}).length; }
 
   // ------------------------------------------------------------------ places
   suitOn() { const G = this.g.gadgets; return !!(G && G.suit.on); }
-  airMode() { const G = this.g.gadgets; return G && G.air ? G.air.mode : null; }
+  onRoof() { const g = this.g, P = g.player, A = g.gadgets && g.gadgets.air; return !!(A && A.mode === 'roof') || (P.onGround && P.pos.y > 5 && !g.indoors && !(g.interiors && g.interiors.inside)); }
   near(t, r) { if (!t) return false; const P = this.g.player.pos; return Math.hypot(t.x - P.x, t.z - P.z) < r; }
-  place(name) { const p = this.g.hud.places.find(q => q.name === name); return p ? { x: p.x, z: p.z } : null; }
-  pickDest() {
-    const P = this.g.player.pos, keep = this.s.dest;
-    if (keep && DEST.includes(keep)) { const p = this.place(keep); if (p && Math.hypot(p.x - P.x, p.z - P.z) > 150) return keep; }
-    const d = DEST.find(n => { const p = this.place(n); return p && Math.hypot(p.x - P.x, p.z - P.z) > 400; }) || DEST[0];
-    this.s.dest = d; this.save(); return d;
+  farOff() { return !!this.tgt && !this.near(this.tgt, FAR); }
+  wallSpot() { const d = this.g.fun.wall && this.g.fun.wall.doors[0]; return d ? { x: d.spot.x, z: d.spot.z } : null; }
+  quad() { const s = this.g.spawns.find('Main Quad'); return { x: s.x, z: s.z }; }
+  scopeSpot() { return { x: SPOT.x, z: SPOT.z }; }
+  flyToScope() { const S = this.g.spawns, p = S.settle(SPOT.x - 7, SPOT.z - 7, 9); S.travel({ x: p[0], z: p[1], yaw: Math.atan2(SPOT.x - p[0], p[1] - SPOT.z), name: 'the Observatory' }); }
+  findRoof() {
+    const g = this.g, P = g.player.pos; this.stale = false; this.roofAt = { x: P.x, z: P.z };
+    this.roof = findRoof(g, P, g.rig.yaw); this.foot = this.roof && this.roof.open; if (this.roof) this.acorn.show(this.roof); else this.acorn.hide(); this.took = false;
   }
-  destSpot() { const s = this.g.spawns.find(this.dest); return s ? { x: s.x, z: s.z, label: shortName(this.dest) } : null; }
-  // a landing spot near (x, z): the place's own arrival spot when it is close by, else just there
-  flySpot(x, z, name, yaw = 0) {
-    const s = name && this.g.hud.places.some(p => p.name === name) ? this.g.spawns.find(name) : null;
-    return s && Math.hypot(s.x - x, s.z - z) < 120 ? s : { x, z, yaw, name: name || '' };
-  }
-  questSpot() {
-    const f = this.g.fun, Q = f && f.quests; if (!Q) return null;
-    if (Q.active) { const o = Q.goal(); return o ? { x: o.x, z: o.z, label: o.label } : null; }
-    const id = Q.hint && Q.questFor(Q.hint) ? Q.hint : Q.nearestOpen(), n = id && Q.npcs[id]; if (!n) return null;
-    const pl = String(n.def.place || '').replace(/^the /, ''), yaw = n.def.yaw || 0;
-    return { x: n.x, z: n.z, label: `Meet ${n.name} at ${n.def.place}`, fly: this.flySpot(n.x + Math.sin(yaw) * 3, n.z - Math.cos(yaw) * 3, pl, yaw + Math.PI) };
-  }
-  raceSpot() {
-    const f = this.g.fun; if (!f || !f.races) return null;
-    const P = this.g.player.pos, easy = COURSES.filter(c => c.diff <= 1);
-    let best = null, bd = 1e9; for (const c of easy.length ? easy : COURSES) { const d = Math.hypot(c.pad[0] - P.x, c.pad[1] - P.z); if (d < bd) { bd = d; best = c; } }
-    if (!best) return null;
-    return { x: best.pad[0], z: best.pad[1], label: `${MODES[modeOf(best)].kick}: ${best.name}`, fly: { x: best.pad[0], z: best.pad[1] + 4, yaw: 0, name: best.name } };
-  }
-  blockSpot() {
-    const c = this.g.collect, it = c && c.nearest(); if (!it) return null;
-    return { x: it.x, z: it.z, label: `Block I at ${shortName(it.id)}`, fly: this.flySpot(it.x, it.z, it.id) };
-  }
-  squirrelSpot() {
-    const S = this.g.activities && this.g.activities.squirrels, P = this.g.player.pos; if (!S || !S.zones) return null;
-    let best = null, bd = 1e9; for (const z of S.zones) { const d = Math.hypot(z.cx - P.x, z.cz - P.z) * (z.name === 'Main Quad' ? 0.7 : 1); if (d < bd) { bd = d; best = z; } }   // (the Main Quad has the most)
-    if (!best) return null;
-    return { x: best.cx, z: best.cz, label: `Feed a squirrel: ${shortName(best.name)}`, fly: this.flySpot(best.cx, best.cz, best.name) };
-  }
-  funSpot() { const w = this.spots && this.spots[this.pick]; return w || null; }
-  choose(id, byHand) {
-    if (!this.spots || !this.spots[id]) return;
-    this.pick = id; if (byHand) { this.picked = true; this.took = false; this.g.fun && this.g.fun.sfx.tick(); }
-    this.tgtT = 0;
-  }
-  flyToFun() {
-    const w = this.spots && this.spots[this.pick]; if (!w || !w.fly) return;
-    this.g.spawns.travel(w.fly);
-  }
-  // Travel, with the step's destination already picked (the live camera flies there)
-  openTravel() {
-    const T = this.g.title; if (!T || T.isOpen) return;
-    T.openPicker({});
-    try { const e = T.entries && T.entries.find(e => e.kind === 'place' && e.p && e.p.n === this.dest); if (e) T.select(e, { scroll: true, center: true }); } catch (e) { /* the nearest place stays picked */ }
-  }
-  openMap() { const h = this.g.hud; if (h && h.menu) h.menu.open('map'); }
-  openJournal() { const h = this.g.hud; if (this.phase === 'finish') this.finT = Math.min(this.finT, 0.4); if (h && h.menu) h.menu.open('journal'); }
 
   // ------------------------------------------------------------------ the compass
   hookTracker() {
@@ -479,10 +336,9 @@ export class Guide {
     if (f && (f.quests.active || f.races.run || f.golf.round)) return;   // (what you're doing keeps the compass)
     this.prevSel = T.sel; T.sel = 'guide'; T.t = 0;
   }
-  giveCompass() {
-    const T = this.g.tracker, f = this.g.fun; if (!T || T.sel !== 'guide') return;
-    T.sel = this.prevSel && this.prevSel !== 'guide' ? this.prevSel : f && f.goal && f.goal() ? 'fun' : null;   // (new players: back to Wren)
-    T.t = 0;
+  giveCompass(over) {
+    const T = this.g.tracker, f = this.g.fun; if (!T || (T.sel !== 'guide' && !over)) return;
+    T.sel = f && f.goal && f.goal() && (f.quests.active || !over) ? 'fun' : over || this.prevSel === 'guide' ? null : this.prevSel; T.t = 0;
   }
 
   // ------------------------------------------------------------------ per frame
@@ -491,77 +347,68 @@ export class Guide {
     const g = this.g, h = g.hud, f = g.fun, G = g.gadgets, A = g.activities;
     if (g.state !== 'play' || h.root.classList.contains('hidden') || h.modalOpen || (h._menu && h._menu.isOpen) || (g.title && g.title.isOpen)) return true;
     if ((g.interiors && g.interiors.inside) || g.indoors || (G && G.cannon && G.cannon.busy)) return true;
-    if (f && (f.dlg.on || f.races.run || f.golf.round || f.chime.on || (f.quests.timed && f.quests.timed()))) return true;
+    if (f.dlg.on || f.busy() || f.hands()) return true;
     return !!(A && (A.chimeUI || A.pp)) || !!document.querySelector('.fun-card');
   }
+  // June talks only when it's a good moment: feet on something, nearly still (or running about up there for a while), and
+  // nothing else being said
+  calm(dt) {
+    const g = this.g, P = g.player, A = g.gadgets && g.gadgets.air, ok = P.onGround && !P.boarding && (!A || !A.mode || A.mode === 'roof') && !(g.gadgets && g.gadgets.tf && g.gadgets.tf.busy) && !g.fun.splashing() && !this.gift.m;
+    this.calmT = ok ? this.calmT + dt * (P.speed < 1.5 ? 1 : 0.12) : 0; return this.calmT > 0.55;
+  }
   update(dt) {
+    const g = this.g, J = this.june; if (J && g.state !== 'title' && g.state !== 'pick') this.stand(dt, J);
+    this.gift.update(dt); this.acorn.update(dt); this.beam.update(dt); this.shot.update(dt);
     if (!this.run || !this.el) return;
-    const g = this.g; this.t += dt;
-    let busy = false;
-    try { busy = this.busy(); } catch (e) { busy = true; }
-    const S = STEPS[this.i], P = g.player.pos;
-    // walking (teleports and flights don't count)
-    if (g.state === 'play') {
-      if (this.lastPos) { const d = Math.hypot(P.x - this.lastPos.x, P.z - this.lastPos.z); if (d < 1.5) { this.n.walked += d; if (this.nNext) this.nNext.walked += d; } }
-      this.lastPos = { x: P.x, z: P.z };
-    }
+    { const P = g.player, D = g.fun.dlg; if (D.on && D.speaker.npc === J && J && !g.gadgets.air.mode && !P.riding && !P.boarding) { P.speed = 0; P.char.pose(0, 0, this.t); } }   // (you walked up to her: stand still while she talks, not in mid stride)
+    this.t += dt; let busy = false; try { busy = this.busy(); } catch { busy = true; }
     if (this.startT > 0) { if (!busy) this.startT -= dt; busy = true; }   // (a breath after you start playing)
     if (busy !== this.wasBusy) { this.wasBusy = busy; this.el.classList.toggle('on', !busy); }
-    // targets, a few times a second (and step 5's options)
+    if (!busy && this.phase === 'step') { if (this.id === 'suit' && this.suitOn()) this.note('suit'); if (this.id === 'roof' && this.onRoof()) this.note('roof'); }
+    const step = this.phase === 'step';
     if ((this.tgtT -= dt) <= 0) {
-      this.tgtT = 0.3;
-      if (S && S.fun && this.phase !== 'finish') {
-        this.spots = {}; for (const f of FUN) { try { const w = f.where(this); if (w) this.spots[f.id] = w; } catch (e) { /* that one isn't on offer */ } }
-        if (this.phase === 'step' && (!this.picked || !this.spots[this.pick])) {   // the nearest, until you choose
-          let best = null, bd = 1e9; for (const f of FUN) { const w = this.spots[f.id]; if (!w) continue; const d = Math.hypot(w.x - P.x, w.z - P.z); if (d < bd) { bd = d; best = f.id; } }
-          if (best !== this.pick) this.took = false;
-          this.pick = best; this.picked = false;
-        }
-      }
-      const t = this.phase === 'step' && S && S.target ? S.target(this) : null;
-      this.tgt = t;
+      this.tgtT = 0.3; const C = CARD[this.id], P = g.player.pos;
+      if (step && this.id === 'roof' && !busy && !this.onRoof() && P.y < 2 && (this.stale || !this.roof || Math.hypot(P.x - this.roofAt.x, P.z - this.roofAt.z) > 150)) this.findRoof();
+      const t = this.tgt = step && C.target && (this.id !== 'hello' || this.placed) ? C.target(this) : null;
       if (t && !busy) this.takeCompass(); else if (!t) this.giveCompass();
     }
-    this.setVis(!busy);
+    this.setVis(!busy && this.phase !== 'bye');
     const vis = !busy && !g.hud.layout.waiting(this.el);   // (can you see it, or is it waiting for something to pass?)
-    this.bodyClass(S, !busy);
+    this.bodyClass(!busy);
     if ((this.refT = (this.refT || 0) - dt) <= 0) { this.refT = 0.2; this.refresh(); }
-    if (this.phase === 'finish') {   // the splash and acorns once the screen is clear; the card a while longer
-      if (!busy && this.splashT > 0 && (this.splashT -= dt) <= 0) this.celebrate();
-      if (this.splashT <= 0 && (this.finT -= vis ? dt : dt * 0.25) <= 0) this.end();
-      return;
-    }
-    // a step you've seen is done the moment you do it (acorns and chime then); its check mark waits to be seen
-    if (this.phase === 'step' && this.shown && !busy && S.check(this)) this.complete();
-    if (!vis) return;   // (steps appear and move on only where you can see them)
-    if (this.phase === 'step' && !this.shown) { this.showEvent(); this.whoosh(); }
-    else if (this.phase === 'done' && (this.doneT -= dt) <= 0) this.next();
+    if (this.phase === 'finish') { if ((this.finT -= vis ? dt : dt * 0.2) <= 0) this.end(); return; }
+    if (busy) { this.calmT = 0; return; }
+    const calm = this.calm(dt);
+    if (this.phase === 'bye') { if (calm) this.bye(); return; }
+    // done the moment you do it, seen or not
+    if (step && stepDone(this.i, this.s.f) && !(this.late && this.id === 'game' && this.s.told < this.i && (this.stepT += dt) < 6)) { this.complete(); return; }
+    if (step) {
+      const P = g.player; if (this.id === 'hello' && this.placed && J.dist < 3.3 && P.onGround && !P.boarding && !g.fun.splashing()) { this.hello(); return; }
+      if (CARD[this.id].intro && this.s.told < this.i && calm) { this.intro(); return; }
+      if (vis && !this.shown) { this.showEvent(); this.ping(); }
+      if (vis) { this.stepT += dt; if (!this.slow && this.stepT > (this.id === 'roof' ? 25 : STUCK)) this.slow = true; }
+    } else if ((this.doneT -= dt) <= 0) this.next();
   }
-  end() {
-    this.run = false; this.setVis(false); this.bodyClass(null, false);
-    setTimeout(() => { if (!this.run && this.el) this.el.classList.remove('on'); }, 400);
+  // June herself: at her place by the arrival spot, by the telescope, or home on the Main Quad once nobody can see her go
+  stand(dt, J) {
+    const g = this.g, P = g.player.pos;
+    if (this.run && this.id === 'hello' && this.phase === 'step') {
+      const out = !g.arriving && !g.indoors && !(g.interiors && g.interiors.inside) && P.y < 2 && g.state === 'play';
+      let again = !this.placed || Math.hypot(P.x - J.x, P.z - J.z) > 130;
+      if (out && !again && this.stale) { this.stale = false; again = !g.spawns.clearLine(P.x, P.z, J.x + (P.x - J.x) * 0.2, J.z + (P.z - J.z) * 0.2); }   // (a wall has been built between you)
+      if (out && again) this.meet();
+    } else if (!(this.run && (this.phase !== 'step' || this.id === 'glass' && this.near(this.scopeSpot(), 40))) && J.dist > 112 && !J.isHome()) J.home();
+    J.frame(dt, P);
   }
-  // the finish: once nothing else is celebrating
-  celebrate() {
-    const f = this.g.fun; if (!f) return;
-    if ((f.ui.splashUntil || 0) > performance.now()) { this.splashT = 0.4; return; }
-    f.ui.showSplash('Guided start complete', 'Campus is yours', '150 acorns · spend them in the Shop', ACORN);
-    f.sfx.fanfare('gold');
-    const P = this.g.player.pos; f.fx && f.fx.confetti && f.fx.confetti(P.x, P.y + 1.5, P.z, 70);
-    setTimeout(() => f.award(150, 'Guided start'), 2400);   // (late enough that a promotion splash follows this one rather than cutting it short)
-  }
+  end() { this.run = false; this.setVis(false); this.bodyClass(false); setTimeout(() => { if (!this.run && this.el) this.el.classList.remove('on'); }, 400); }
   setVis(v) {
-    if (v === this.vis || !this.el) return; this.vis = v;
-    if (v) { void this.el.offsetWidth; this.textSize(); }   // (it may have just been displayed: let it start from hidden, so it slides in)
-    this.el.classList.toggle('vis', v);
-    if (v && this.popLater && this.phase === 'done') setTimeout(() => this.popDone(), 250);   // (once it has slid back in)
+    if (v === this.vis || !this.el) return; this.vis = v; if (v) void this.el.offsetWidth;   // (it may have just been displayed: let it start from hidden, so it slides in)
+    this.el.classList.toggle('vis', v); if (v && this.popLater && this.phase === 'done') setTimeout(() => this.popDone(), 250);
   }
-  bodyClass(S, on) {
-    const B = document.body.classList, f = this.g.fun;
-    const goal = on && this.run && !(f && f.quests.active), pulse = on && this.vis && this.phase === 'step' && S && S.pulse;
+  bodyClass(on) {
+    const B = document.body.classList, f = this.g.fun, goal = on && this.run && !f.quests.active, p0 = on && this.vis && this.phase === 'step' ? (CARD[this.id] || {}).pulse : null;
     if (goal !== this._goal) { this._goal = goal; B.toggle('guide-goal', goal); }
-    const p = pulse && !(S.pulse === 'swing' && !this.suitOn()) ? S.pulse : null;
+    const p = p0 === 'swing' ? (this.suitOn() ? (this.slow ? 'swing' : null) : 'suit') : p0 || null;
     if (p !== this._pulse) { if (this._pulse) B.remove('guide-p-' + this._pulse); if (p) B.add('guide-p-' + p); this._pulse = p; }
-    const ab = this.el && this.el.querySelector('.acts button.gold'); if (ab) ab.classList.toggle('call', !!(pulse && S.pulse === 'travel'));
   }
 }

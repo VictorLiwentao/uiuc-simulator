@@ -31,7 +31,7 @@ export const EVENTS = {
   event: '{ kind }                 joined a live campus event (snow, rally, tag, mob)',
   shop: '{ id }                    bought something in the acorn shop',
   share: '{ kind }                 the player shared a link: kind "race" or "place"',
-  guide: '{ step, phase }          the guided start: phase "show", "done", "skip" or "finish"',
+  guide: '{ step, phase }          Orientation (guide.js): phase "show", "done", "skip" or "finish"',
   daily: '{ id, phase }            the daily challenge: phase "done"',
   install: '{ phase }              the Home Screen app: "offer" (its card shown), "yes" (added), "launch" (opened from the icon)',
   sill: '{ phase, n }             the squirrel feeder: "place", "refill", "visits" (n squirrels came while you were away), "collect" (n gifts)',

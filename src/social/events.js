@@ -64,7 +64,7 @@ export class Events {
   }
   // ------------------------------------------------------------------ per frame
   update(dt) {
-    const S = this.S, g = this.g, P = g.player.pos, I = this.info(), ev = I.ev;
+    const S = this.S, g = this.g, P = g.player.pos, I = this.info(), ev = I.ev, busy = (g.fun && g.fun.busy()) || (g.guide && g.guide.run);   // (in the middle of another game, or of Orientation: an event waits until it's over)
     // an event that was live has ended (its 3 minutes are up, or the clock moved on)
     if (this.liveSlot != null && (!I.live || this.liveSlot !== I.slot)) { const s = this.liveSlot; this.liveSlot = null; this.end(s); }
     if (this.slot !== I.slot) { this.slot = I.slot; this.reset(); }
@@ -78,18 +78,18 @@ export class Events {
     if (zev) {
       this.zone.material.opacity = 0.3 + 0.15 * Math.sin(S.t * 2.5);
       const d = Math.hypot(P.x - zev.c[0], P.z - zev.c[1]);
-      if (d > zev.r && !(g.fun && g.fun.busy()) && !(I.live && this.joined && ev.k === 'rally')) S.mark({ x: zev.c[0], y: 4, z: zev.c[1], label: zev.name, color: '#ffd25a', icon: zev.icon, shape: 'diamond' });
+      if (d > zev.r && !busy && !(I.live && this.joined && ev.k === 'rally')) S.mark({ x: zev.c[0], y: 4, z: zev.c[1], label: zev.name, color: '#ffd25a', icon: zev.icon, shape: 'diamond' });
     }
     if (!I.live) {
       const left = (nx.start - I.now) / 1000;
       if (soon && S.playing()) {
         const d = Math.hypot(P.x - nx.ev.c[0], P.z - nx.ev.c[1]);
         // two minutes out (only when others are online: alone, the "live now" card is enough)
-        if (d > nx.ev.r && !this.cards.has('soon' + nx.slot) && !S.jobs.busy() && !(g.fun && g.fun.busy()) && S.othersCount()) {
+        if (d > nx.ev.r && !this.cards.has('soon' + nx.slot) && !S.jobs.busy() && !busy && S.othersCount()) {
           this.cards.add('soon' + nx.slot);
           S.card({ id: 'ev-soon', kicker: `Campus event · in ${fmtT(left)}`, title: `${nx.ev.icon} ${nx.ev.name}`, text: `${nx.ev.where} · ${fmtD(d)} away. ${nx.ev.blurb}`, yes: 'Go there', onYes: () => this.goThere(nx.ev), ttl: 18, prio: 1 });
         }
-        if (d < nx.ev.r + 10 && !(g.fun && g.fun.busy())) {
+        if (d < nx.ev.r + 10 && !busy) {
           this.hudOwner = true; const here = this.here(nx.ev);
           S.panel(`<div class="k"><span>Campus event</span><span>${here} here</span></div><div class="t">${nx.ev.icon} ${nx.ev.name}</div><div class="big">${fmtT(left)}</div><div class="d">${nx.ev.blurb}</div>`);
         }
@@ -98,7 +98,6 @@ export class Events {
     }
     // ---- live
     const left = (I.end - I.now) / 1000, d = Math.hypot(P.x - ev.c[0], P.z - ev.c[1]), inZone = d < ev.r;
-    const busy = g.fun && g.fun.busy();   // (in the middle of another game: this one waits until it's over)
     if (busy && this.cards.has('live' + I.slot) && !this.joined) { S.closeCard(false, 'ev-live'); }
     const solo = ev.k === 'tag' && !S.othersCount();   // (tag with nobody else online: the computer students play, any time you like, ../fun/quadtag.js)
     const G = this.g.gadgets, flying = !!(G && G.air.active);   // (passing over on a line, a wing or from the cannon is not turning up: the rally used to pull you out of the air)

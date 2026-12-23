@@ -82,7 +82,7 @@ for (let i = 1; i <= 8; i++) FINDS.push({ id: 'stash' + i, ...C(`NUTS ${100 + i 
   `Find ${i * STASHES / 8} squirrel stashes`, (x) => x.stash >= i * STASHES / 8, { kind: 'find', ease: i < 3 ? 0 : 2, after: i > 1 ? 'stash' + (i - 1) : null, at: { find: 'stash' }, prog: steps((x) => x.stash, i * STASHES / 8) }) });
 
 export const CLASSES = [
-  { id: 'orient', ...C('UIUC 100', 'Orientation', 15, 'Finish the guided start', (x) => !!x.guide, { kind: 'start', ease: 0, at: null }) },
+  { id: 'orient', ...C('UIUC 100', 'Orientation', 15, 'Finish Orientation with June', (x) => !!x.guide, { kind: 'start', ease: 0, at: null }) },
   ...Object.entries(GAMES).flatMap(([g, [a, b]]) => [{ ...a, id: 'g:' + g, kind: 'game', at: { game: g } }, { ...b, id: 'g+:' + g, kind: 'master', ease: 3, after: 'g:' + g, at: { game: g } }]),
   ...WORLDS.flatMap((w) => { const half = Math.ceil(w.total / 2), K = ABROAD[w.id], at = { game: 'planet', world: w.id };
     return [{ id: 'w1:' + w.id, ...C(K[0], w.name, 3, `Find five pieces of glass in ${w.name}`, (x) => got(x, w.id) >= 5, { kind: 'world', ease: w.id === 'quad' ? 0 : 1, at, world: w.id, need: w.need, prog: steps((x) => got(x, w.id), 5) }) },
