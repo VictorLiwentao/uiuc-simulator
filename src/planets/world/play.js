@@ -77,6 +77,9 @@ export class World {
   get count() { let n = 0; for (const g of this.goals) if (this.found[g.id]) n++; return n; }
   // a piece comes out (into the open)
   show(id, p) { const g = typeof id === 'string' ? this.find(id) : id; if (g.out || g.got) return; if (p) { g.p = p.clone(); g.up = g.p.clone().normalize(); } g.out = true; g.outT = this.t; this.emit('show', g); }
+  // where a piece is, or what leads to it: the guide's arrow (stage.js) points there. A goal says it with `at` (a point, or a function)
+  // when nothing here can tell; world-check.mjs sees to it that every piece has a place
+  where(g) { const w = this, b = w.body.pos; if (g.at) return typeof g.at === 'function' ? g.at(w) : g.at; if (g.out || g.kind === 'spot') return g.p; if (g.kind === 'boss' && w.king) return w.king.pos; if (g.kind === 'chase' && g.who) return g.who.pos; if (g.plates && g.plates.length) { const s = g.plates.find(q => !q.lit) || g.plates[0]; return w.land.B ? w.land.B(s) : V().copy(s.n).multiplyScalar(w.land.R + s.h).addScaledVector(s.e1, s.ox).addScaledVector(s.e2, s.oz); } if (g.kind === 'flock') { let best = null, d = 1e9; for (const q of w.geese) if (!q.out && !q.done) { const k = q.w.pos.distanceToSquared(b); if (k < d) { d = k; best = q.w.pos; } } if (best) return best; } return g.from || g.p; }
   take(g) { g.got = true; g.out = false; const first = !this.found[g.id]; this.found[g.id] = 1; this.emit('piece', g, first, this.count); }
   // onto something, or off a wall: what the body does, and what the world does about it
   moved(k, d) {
