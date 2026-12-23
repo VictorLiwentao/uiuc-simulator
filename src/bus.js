@@ -32,6 +32,7 @@ export const EVENTS = {
   sill: '{ phase, n }             the squirrel feeder: "place", "refill", "visits" (n squirrels came while you were away), "collect" (n gifts)',
   semester: '{ n, name }          a new semester reached (credit hours); n 9 is graduation',
   streak: '{ phase, score, mult }  a Sky Streak in the Illini Suit: "bank" (landed on a roof), "drop" (touched the ground), "best" (a new personal best)',
+  move: '{ k, hard, x, y, z, planet }  a move on foot: k "jump1" "jump2" "jump3" "leap" "flip" "dive" "slide" "roll" "stomp" "stompland" "stompjump" "wall" "ledge" "bonk" "land" (hard: landing speed, m/s)',
   error: '{ kind }                 something went wrong that the player saw: kind "context-lost", "load", "crash"',
 };
 

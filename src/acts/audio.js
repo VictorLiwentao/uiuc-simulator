@@ -1,8 +1,14 @@
-// Tiny WebAudio synth: church-bell chimes, crunches, chirps, wind. No audio files.
+// The game's sound engine: starts Web Audio, owns the mixer (src/audio/mixer.js), the recordings (bank.js) and the
+// director that plays what is really happening (foley.js), and keeps a small synth: church-bell chimes, crunches,
+// chirps, and a stand-in for every recording until it has arrived.
+import { Mixer } from '../audio/mixer.js';
+import { Bank, Loop } from '../audio/bank.js';
+import { Foley } from '../audio/foley.js';
+
 export class Audio {
   constructor() {
     this.volume = +(localStorage.getItem('uiuc.vol') ?? 0.7);
-    this.ctx = null;
+    this.ctx = null; this.foley = new Foley(this);
     this.muted = localStorage.getItem('uiuc.mute') === '1';   // Settings > Audio > Sound: Off
     // Phones only let a page start sound inside a tap, and iOS counts the END of a tap (touchend/click), not
     // pointerdown. So every gesture tries until the context is really running (also after the phone suspends or
@@ -37,11 +43,25 @@ export class Audio {
     try { if (navigator.audioSession) navigator.audioSession.type = this.muted ? 'ambient' : 'playback'; } catch { /* older iOS */ }
     this.ctx = new AC();
     if (this.muted && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
-    this.master = this.ctx.createGain(); this.master.gain.value = this.volume; this.master.connect(this.ctx.destination);
+    this.open(this.ctx);
+    return this.ctx;
+  }
+  // the graph on a context (the page's own, or an offline one in tools/sound-check.mjs)
+  open(c, bank = {}) {
+    this.ctx = c; this.mix = new Mixer(c, this.volume); this.master = this.mix.fx;
+    this.bank = new Bank(c, bank);
     // a shared reverb-ish delay for the bells (open campus air)
     this.verb = this.ctx.createConvolver(); this.verb.buffer = this.impulse(2.8); const vg = this.ctx.createGain(); vg.gain.value = 0.35;
     this.verb.connect(vg); vg.connect(this.master);
-    return this.ctx;
+  }
+  // every frame: hear what goes on; the recordings come one pack at a time once the game is being played (on a laptop
+  // the orchestra already behind the title, for its theme)
+  update(dt, game) {
+    const c = this.ctx; if (!c || c.state !== 'running') return;
+    const play = game.state === 'play', W = (game.weather && game.weather.cur) || {}, B = this.bank, title = game.state === 'title' && window.__ready && !B.phone;
+    if (play || title) this.ran = (this.ran || 0) + dt;
+    if (!B.busy && this.ran > 1.5) for (const p of play ? ['move', 'orch', 'keys', 'world', ...(W.rain > 0.02 || W.snow > 0.02 || this.foley.wantWet ? ['wet'] : [])] : ['keys', 'orch']) if (!B.state[p]) { B.want(p); break; }
+    this.foley.read(game, dt); this.foley.update(dt);
   }
   // Sound off: the whole audio engine (effects, music, ambience) is suspended, which also saves battery and, on
   // phones, hands the speaker back to other apps. Remembered on this device.
@@ -91,13 +111,16 @@ export class Audio {
   // continuous wind noise; set level 0..1
   wind(level) {
     const c = this.ctx; if (!c) return;
+    this.foley.gust = level;
+    if (this.bank.has('move')) { if (this.windSrc && !this.windOff) { this.windOff = true; this.windG.gain.setTargetAtTime(0, c.currentTime, 0.4); this.windSrc.stop(c.currentTime + 3); } return; }   // (foley.js has the recorded air)
+    if (!this.windSrc && level < 0.01 && !this.windBase) return;
     if (!this.windSrc) {
       const n = c.sampleRate * 2, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
       let last = 0; for (let i = 0; i < n; i++) { last = last * 0.98 + (Math.random() * 2 - 1) * 0.02; d[i] = last * 6; }
       this.windSrc = c.createBufferSource(); this.windSrc.buffer = b; this.windSrc.loop = true;
       this.windF = c.createBiquadFilter(); this.windF.type = 'lowpass'; this.windF.frequency.value = 400;
       this.windG = c.createGain(); this.windG.gain.value = 0;
-      this.windSrc.connect(this.windF); this.windF.connect(this.windG); this.windG.connect(this.master); this.windSrc.start();
+      this.windSrc.connect(this.windF); this.windF.connect(this.windG); this.windG.connect(this.mix.world); this.windSrc.start();
     }
     level = Math.max(level, this.windBase || 0); // weather sets a floor under the gusts
     this.windG.gain.setTargetAtTime(level * 0.5, c.currentTime, 0.3);
@@ -106,25 +129,33 @@ export class Audio {
   // a footstep: a short filtered noise tap shaped by the surface
   step(kind = 'paved', gain = 1) {
     const c = this.ctx; if (!c || c.state !== 'running') return; const t = c.currentTime;
+    if (this.foley.step(kind, gain)) return;
     if (!this.stepBuf) { const n = Math.floor(c.sampleRate * 0.12); this.stepBuf = c.createBuffer(1, n, c.sampleRate); const d = this.stepBuf.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); }
-    const S = { grass: [700, 0.9, 0.05, 'lowpass'], paved: [1500, 1.2, 0.07, 'bandpass'], tunnel: [1250, 1.3, 0.075, 'bandpass'], path: [1300, 1.1, 0.07, 'bandpass'], street: [1100, 1.0, 0.06, 'bandpass'], snow: [2600, 0.7, 0.09, 'highpass'] }[kind] || [1200, 1, 0.06, 'bandpass'];
+    const S = { grass: [700, 0.9, 0.05, 'lowpass'], paved: [1500, 1.2, 0.07, 'bandpass'], tunnel: [1250, 1.3, 0.075, 'bandpass'], path: [1300, 1.1, 0.07, 'bandpass'], street: [1100, 1.0, 0.06, 'bandpass'], snow: [2600, 0.7, 0.09, 'highpass'], hall: [1400, 1.1, 0.07, 'bandpass'], wood: [800, 1.1, 0.09, 'bandpass'] }[kind] || [1200, 1, 0.06, 'bandpass'];
     const s = c.createBufferSource(); s.buffer = this.stepBuf; s.playbackRate.value = 0.85 + Math.random() * 0.3 * (kind === 'snow' ? 0.5 : 1);
     const f = c.createBiquadFilter(); f.type = S[3]; f.frequency.value = S[0] * (0.9 + Math.random() * 0.2); f.Q.value = S[1];
-    const g = c.createGain(); g.gain.value = S[2] * gain;
-    s.connect(f); f.connect(g); g.connect(this.master); s.start(t);
+    const g = c.createGain(); g.gain.value = S[2] * gain * 5;
+    s.connect(f); f.connect(g); g.connect(this.mix.move); s.start(t);
     if (kind === 'tunnel') for (const [dt, k] of [[0.085, 0.32], [0.2, 0.14]]) {   // concrete underground: the step comes back off the walls
       const s2 = c.createBufferSource(); s2.buffer = this.stepBuf; s2.playbackRate.value = s.playbackRate.value * 0.92;
       const f2 = c.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = f.frequency.value * 0.7; f2.Q.value = 0.9;
-      const g2 = c.createGain(); g2.gain.value = S[2] * gain * k; s2.connect(f2); f2.connect(g2); g2.connect(this.master); s2.start(t + dt);
+      const g2 = c.createGain(); g2.gain.value = S[2] * gain * k * 5; s2.connect(f2); f2.connect(g2); g2.connect(this.mix.move); s2.start(t + dt);
     }
-    if (kind === 'snow') { const s2 = c.createBufferSource(); s2.buffer = this.stepBuf; s2.playbackRate.value = 0.5; const g2 = c.createGain(); g2.gain.value = 0.04 * gain; s2.connect(g2); g2.connect(this.master); s2.start(t + 0.03); }
+    if (kind === 'snow') { const s2 = c.createBufferSource(); s2.buffer = this.stepBuf; s2.playbackRate.value = 0.5; const g2 = c.createGain(); g2.gain.value = 0.2 * gain; s2.connect(g2); g2.connect(this.mix.move); s2.start(t + 0.03); }
   }
-  land() { this.step('paved', 2.2); this.blip(90, 0.12, 'sine', 0.12); }
+  land() { this.foley.touch(); }          // (foley.js plays it, or the move that ended there, or oldLand)
+  oldLand() { this.step('paved', 1.6); this.thump(0.12, 0.12); }
+  thump(dur = 0.45, gain = 0.35) {         // a low push under a heavy landing
+    const c = this.ctx; if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain();
+    o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(42, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(this.mix.move); o.start(t); o.stop(t + dur + 0.02);
+  }
   // a soft UI tick for buttons
   tick() { const c = this.ctx; if (!c || c.state !== 'running') return; this.blip(1500, 0.035, 'sine', 0.04); }
   // a bicycle bell: two quick dings, bright inharmonic partials
   bikeBell(gain = 1) {
     const c = this.ensure(); if (!c) return;
+    if (this.bank.hit('bell', gain < 0.99 ? this.mix.world : this.mix.move, -21 + 20 * Math.log10(gain), { vary: 0.02 })) return;
     for (const [when, f0] of [[0, 2680], [0.14, 2680]]) {
       const t = c.currentTime + when, out = c.createGain(); out.gain.value = 0.11 * gain; out.connect(this.master);
       for (const [r, a, d] of [[1, 1, 0.9], [1.51, 0.45, 0.6], [2.43, 0.3, 0.4], [0.5, 0.25, 0.7]]) {
@@ -142,7 +173,7 @@ export class Audio {
     if (c.state !== 'running') return;
     const t = c.currentTime;
     if (!this.hvG) {
-      this.hvG = c.createGain(); this.hvG.gain.value = 0; this.hvG.connect(this.master);
+      this.hvG = c.createGain(); this.hvG.gain.value = 0; this.hvG.connect(this.mix.move);
       this.hvF = c.createBiquadFilter(); this.hvF.type = 'lowpass'; this.hvF.frequency.value = 400; this.hvF.Q.value = 2.5; this.hvF.connect(this.hvG);
       this.hvO = [['sawtooth', 1, 0.5], ['triangle', 2.005, 0.6], ['sine', 3.98, 0.18]].map(([type, r, a]) => {
         const o = c.createOscillator(); o.type = type; o.frequency.value = 30 * r; const g = c.createGain(); g.gain.value = a;
@@ -173,19 +204,27 @@ export class Audio {
   // a rushing whoosh: swept band of noise and a low push
   whoosh() {
     const c = this.ctx; if (!c || c.state !== 'running') return; const t = c.currentTime;
+    if (this.bank.hit('whoosh', this.mix.move, -22, { rate: 0.62 })) { this.thump(0.5, 0.12); return; }
     const n = Math.floor(c.sampleRate * 0.9), b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1);
     const s = c.createBufferSource(); s.buffer = b;
     const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.3; f.frequency.setValueAtTime(350, t); f.frequency.exponentialRampToValueAtTime(2600, t + 0.45); f.frequency.exponentialRampToValueAtTime(900, t + 0.85);
     const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.88);
-    s.connect(f); f.connect(g); g.connect(this.master); s.start(t); s.stop(t + 0.9);
+    s.connect(f); f.connect(g); g.connect(this.mix.move); s.start(t); s.stop(t + 0.9);
     const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(48, t + 0.5);
     const og = c.createGain(); og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.12, t + 0.05); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
-    o.connect(og); og.connect(this.master); o.start(t); o.stop(t + 0.6);
+    o.connect(og); og.connect(this.mix.move); o.start(t); o.stop(t + 0.6);
   }
   // continuous rain hiss; set level 0..1
   rain(level) {
     const c = this.ctx; if (!c) return;
+    if (this.bank.has('wet')) {   // the recording: outdoors all of it, indoors the low part through the roof
+      const L = this.rainL || (this.rainL = new Loop(this.bank, 'rain', this.mix.world)), In = this.foley.S.inside;
+      L.set(level > 0.02 && !this.foley.S.under ? -42 + 15 * Math.pow(level, 0.5) - (In ? 5 : 0) : null, 0.9 + 0.12 * level, In ? 900 : 4000 + 9000 * level, 0, 0.8);
+      if (this.rainSrc && !this.rainOff) { this.rainOff = true; this.rainG.gain.setTargetAtTime(0, c.currentTime, 0.8); this.rainSrc.stop(c.currentTime + 5); }
+      return;
+    }
+    if (level < 0.01 && !this.rainSrc) return;
     if (!this.rainSrc) {
       const n = c.sampleRate * 3, b = c.createBuffer(2, n, c.sampleRate);
       for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < 0.002 ? 3 : 0.5); }
@@ -193,7 +232,7 @@ export class Audio {
       const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 700;
       this.rainF = c.createBiquadFilter(); this.rainF.type = 'lowpass'; this.rainF.frequency.value = 5000;
       this.rainG = c.createGain(); this.rainG.gain.value = 0;
-      this.rainSrc.connect(hp); hp.connect(this.rainF); this.rainF.connect(this.rainG); this.rainG.connect(this.master); this.rainSrc.start();
+      this.rainSrc.connect(hp); hp.connect(this.rainF); this.rainF.connect(this.rainG); this.rainG.connect(this.mix.world); this.rainSrc.start();
     }
     this.rainG.gain.setTargetAtTime(level * 0.22, c.currentTime, 0.8);
     this.rainF.frequency.setTargetAtTime(2500 + level * 4000, c.currentTime, 0.8);

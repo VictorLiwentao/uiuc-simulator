@@ -1,0 +1,107 @@
+The sounds in this folder were cut from the recordings below by tools/pack_sound.py. Every one is dedicated to the public
+domain by its author (Creative Commons CC0 1.0 Universal); the names are here to say thank you.
+
+Real sounds (move.mp3, world.mp3, wet.mp3): recordings from Freesound.org, taken from the FSD50K data set
+(E. Fonseca, X. Favory, J. Pons, F. Font, X. Serra: FSD50K, an Open Dataset of Human-Labeled Sound Events,
+https://zenodo.org/records/4060432 ; the data set as a collection is CC BY 4.0, each clip used here is CC0):
+  3180  "PassingCar02.wav" by Pingel  https://freesound.org/s/3180/
+  54909  "Bus Motor/Engine Sound Loop" by qubodup  https://freesound.org/s/54909/
+  57906  "blue jay.wav" by cognito perceptu  https://freesound.org/s/57906/
+  60002  "Swoosh 15 Windy" by qubodup  https://freesound.org/s/60002/
+  60007  "Swipe Whoosh" by qubodup  https://freesound.org/s/60007/
+  60013  "Clean Whoosh Sound" by qubodup  https://freesound.org/s/60013/
+  79014  "Bike Tire Quick Double Stop.wav" by RoofDog  https://freesound.org/s/79014/
+  156969  "fountain" by martats  https://freesound.org/s/156969/
+  162417  "Jet Plane Wind Noise Loop of a KC-135 Stratotanker 1.flac" by qubodup  https://freesound.org/s/162417/
+  181137  "Foley Bike 2.wav" by jamesrodavidson  https://freesound.org/s/181137/
+  184870  "bird chirps5.wav" by keweldog  https://freesound.org/s/184870/
+  187136  "BodyFall.wav" by 000600  https://freesound.org/s/187136/
+  187381  "Foley Snow Footsteps .wav" by jamesrodavidson  https://freesound.org/s/187381/
+  199340  "small crowd outside hot weather" by s9ames  https://freesound.org/s/199340/
+  207824  "Thump.wav" by Macif  https://freesound.org/s/207824/
+  244978  "Wing Flap (Flag Flapping) 2a" by ani_music  https://freesound.org/s/244978/
+  262603  "Bike Tire on Cement.wav" by EricTuten  https://freesound.org/s/262603/
+  263033  "newdoorclosing.aif" by arlosims  https://freesound.org/s/263033/
+  263116  "Bus Pop" by lauramellis  https://freesound.org/s/263116/
+  267900  "bike_bell.wav" by ChemiCatz  https://freesound.org/s/267900/
+  267918  "bike_thumps_front.wav" by ChemiCatz  https://freesound.org/s/267918/
+  272554  "lino_10c_startassneakers_run.wav" by sturmankin  https://freesound.org/s/272554/
+  273115  "paving_11c_sneakers_run.wav" by sturmankin  https://freesound.org/s/273115/
+  273406  "wood_11c_sneakers_run.wav" by sturmankin  https://freesound.org/s/273406/
+  278925  "soil_11c_sneakers_run.wav" by sturmankin  https://freesound.org/s/278925/
+  321543  "Footsteps with Concrete and Gravel" by Alhoon  https://freesound.org/s/321543/
+  323427  "rainfall" by Sevin7  https://freesound.org/s/323427/
+  344678  "BirdCallBackyard2016Long.wav" by akooiman  https://freesound.org/s/344678/
+  371717  "F4_clothes in the wind.mp3" by Iamgiorgio  https://freesound.org/s/371717/
+  371719  "F8_wind leaves.mp3" by Iamgiorgio  https://freesound.org/s/371719/
+  389170  "Fabric Flap.wav" by akennedybrewer  https://freesound.org/s/389170/
+  391952  "swing" by ssierra1202  https://freesound.org/s/391952/
+  395564  "Running in forest/grass.MP3" by SoundsForHim  https://freesound.org/s/395564/
+  397434  "Crowd Cheer" by FoolBoyMedia  https://freesound.org/s/397434/
+  401346  "SFX_Steps_Gravel_Run.wav" by GiocoSound  https://freesound.org/s/401346/
+  402182  "Live Swoosh_02.wav" by s-cheremisinov  https://freesound.org/s/402182/
+  411148  "running in grass" by ETM654  https://freesound.org/s/411148/
+  429317  "25-pasos fuerte sobre concreto.wav" by Tomycatts  https://freesound.org/s/429317/
+
+Instruments (orch.mp3, keys.mp3): Versilian Studios, VSCO 2 Community Edition (https://github.com/sgossner/VSCO-2-CE)
+and the Versilian Community Sample Library (https://github.com/sgossner/VCSL), both CC0 1.0:
+  VSCO 2 CE: Brass/F Horn/sus/MOHorn_sus_A#1_v2_1.wav
+  VSCO 2 CE: Brass/F Horn/sus/MOHorn_sus_C3_v2_1.wav
+  VSCO 2 CE: Brass/F Horn/sus/MOHorn_sus_F2_v2_1.wav
+  VSCO 2 CE: Brass/Trumpet/sus/Sum_SHTrumpet_sus_A4_v1_rr1.wav
+  VSCO 2 CE: Brass/Trumpet/sus/Sum_SHTrumpet_sus_C3_v1_rr1.wav
+  VSCO 2 CE: Brass/Trumpet/sus/Sum_SHTrumpet_sus_D4_v1_rr1.wav
+  VSCO 2 CE: Brass/Trumpet/sus/Sum_SHTrumpet_sus_G3_v1_rr1.wav
+  VSCO 2 CE: Brass/Tuba/sus/Tuba3_sus_A#0_v1_rr1_Mid.wav
+  VSCO 2 CE: Brass/Tuba/sus/Tuba3_sus_F1_v1_rr1_Mid.wav
+  VSCO 2 CE: Percussion/BDrumNewhit_v5_rr1_Sum.wav
+  VSCO 2 CE: Percussion/Glock/glock_medium_C5.wav
+  VSCO 2 CE: Percussion/Glock/glock_medium_C6.wav
+  VSCO 2 CE: Percussion/Glock/glock_medium_G4.wav
+  VSCO 2 CE: Percussion/Glock/glock_medium_G5.wav
+  VSCO 2 CE: Percussion/Tamb1-Hit_v2_rr1_Sum.wav
+  VSCO 2 CE: Percussion/Timpani/Timpani2_Hit_v3_rr1_Sum.wav
+  VSCO 2 CE: Percussion/Timpani/Timpani4_Hit_v3_rr1_Sum.wav
+  VSCO 2 CE: Percussion/Triangle3-Hit_v1_rr1_Sum.wav
+  VSCO 2 CE: Percussion/cymbal-crash1_ff_rr1.wav
+  VSCO 2 CE: Percussion/susCymb1-cresc-Short_v1.wav
+  VSCO 2 CE: Strings/Cello Section/pizzT/pizzT_D2_v1_RR1.wav
+  VSCO 2 CE: Strings/Cello Section/pizzT/pizzT_G1_v1_RR1.wav
+  VSCO 2 CE: Strings/Cello Section/spic/spic_D2_v2_RR1.wav
+  VSCO 2 CE: Strings/Cello Section/spic/spic_G1_v2_RR1.wav
+  VSCO 2 CE: Strings/Cello Section/susvib/susvib_A2_v1_1.wav
+  VSCO 2 CE: Strings/Cello Section/susvib/susvib_C1_v1_1.wav
+  VSCO 2 CE: Strings/Cello Section/susvib/susvib_D2_v1_1.wav
+  VSCO 2 CE: Strings/Cello Section/susvib/susvib_G1_v1_1.wav
+  VSCO 2 CE: Strings/Harp/KSHarp_A2_mf.wav
+  VSCO 2 CE: Strings/Harp/KSHarp_B3_mf.wav
+  VSCO 2 CE: Strings/Harp/KSHarp_C5_mf.wav
+  VSCO 2 CE: Strings/Harp/KSHarp_D2_mf.wav
+  VSCO 2 CE: Strings/Harp/KSHarp_E3_mf.wav
+  VSCO 2 CE: Strings/Harp/KSHarp_F4_mf.wav
+  VSCO 2 CE: Strings/Viola Section/spic/Violas_spic_D3_v2_rr1.wav
+  VSCO 2 CE: Strings/Viola Section/spic/Violas_spic_G2_v2_rr1.wav
+  VSCO 2 CE: Strings/Violin Section/Pizz/VlnEns_Pizz_A3_v2_rr1.wav
+  VSCO 2 CE: Strings/Violin Section/Pizz/VlnEns_Pizz_D3_v2_rr1.wav
+  VSCO 2 CE: Strings/Violin Section/Pizz/VlnEns_Pizz_E4_v2_rr1.wav
+  VSCO 2 CE: Strings/Violin Section/Spic/VlnEns_Spic_A3_v2_rr1.wav
+  VSCO 2 CE: Strings/Violin Section/Spic/VlnEns_Spic_E4_v2_rr1.wav
+  VSCO 2 CE: Strings/Violin Section/susVib/VlnEns_susVib_A3_v1.wav
+  VSCO 2 CE: Strings/Violin Section/susVib/VlnEns_susVib_B4_v1.wav
+  VSCO 2 CE: Strings/Violin Section/susVib/VlnEns_susVib_D3_v1.wav
+  VSCO 2 CE: Strings/Violin Section/susVib/VlnEns_susVib_E4_v1.wav
+  VSCO 2 CE: VSCO 1 Percussion/drums/snare/drum3_marching/snare3_f_1.wav
+  VSCO 2 CE: VSCO 1 Percussion/drums/snare/drum3_marching/snare3_f_2.wav
+  VSCO 2 CE: VSCO 1 Percussion/drums/snare/drum3_marching/snare3_p_1.wav
+  VSCO 2 CE: VSCO 1 Percussion/drums/snare/drum3_marching/snare3_rimshot_f_1.wav
+  VSCO 2 CE: Woodwinds/Flute/susvib/LDFlute_susvib_A4_v1_1.wav
+  VSCO 2 CE: Woodwinds/Flute/susvib/LDFlute_susvib_E4_v1_1.wav
+  VCSL: Chordophones/Zithers/Grand Piano, Kawai - Legacy/Sustains/GrandPno_Main_Sus_A2_v3_rr1.wav
+  VCSL: Chordophones/Zithers/Grand Piano, Kawai - Legacy/Sustains/GrandPno_Main_Sus_B3_v3_rr1.wav
+  VCSL: Chordophones/Zithers/Grand Piano, Kawai - Legacy/Sustains/GrandPno_Main_Sus_C2_v3_rr1.wav
+  VCSL: Chordophones/Zithers/Grand Piano, Kawai - Legacy/Sustains/GrandPno_Main_Sus_C5_v3_rr1.wav
+  VCSL: Chordophones/Zithers/Grand Piano, Kawai - Legacy/Sustains/GrandPno_Main_Sus_E3_v3_rr1.wav
+  VCSL: Chordophones/Zithers/Grand Piano, Kawai - Legacy/Sustains/GrandPno_Main_Sus_F4_v3_rr1.wav
+  VCSL: Chordophones/Zithers/Grand Piano, Kawai - Legacy/Sustains/GrandPno_Main_Sus_G1_v3_rr1.wav
+  VCSL: Idiophones/Struck Idiophones/Shaker, Small/Mid_ShakerDouble_Down_rr1.wav
+  VCSL: Idiophones/Struck Idiophones/Shaker, Small/Mid_ShakerDouble_Up_rr1.wav

@@ -53,6 +53,14 @@ const itexDir = `data/itex-${hi.digest('hex').slice(0, 10)}`;
 fs.mkdirSync(`${out}/${itexDir}`, { recursive: true });
 for (const f of itexFiles) fs.copyFileSync(`data/itex/${f}`, `${out}/${itexDir}/${f}`);
 
+// recordings and instrument notes (data/snd, tools/pack_sound.py): src/audio/bank.js, once the game is being played
+const sndFiles = fs.readdirSync('data/snd').filter(f => /\.(mp3|txt)$/.test(f)).sort();
+const hs = crypto.createHash('sha256');
+for (const f of sndFiles) hs.update(fs.readFileSync(`data/snd/${f}`));
+const sndDir = `data/snd-${hs.digest('hex').slice(0, 10)}`;
+fs.mkdirSync(`${out}/${sndDir}`, { recursive: true });
+for (const f of sndFiles) fs.copyFileSync(`data/snd/${f}`, `${out}/${sndDir}/${f}`);
+
 // people (data/people: Rocketbox avatars, their motion capture and textures; see src/avatars.js), hashed the same way
 const pplFiles = fs.readdirSync('data/people').filter(f => /\.(bin|webp|json|txt)$/.test(f)).sort();
 const hp = crypto.createHash('sha256');
@@ -75,7 +83,7 @@ let html = fs.readFileSync('index.html', 'utf8');
 const swap = (from, to) => { if (!html.includes(from)) { console.error('index.html has lost', from); process.exit(1); } html = html.replace(from, () => to); };
 html = html.replace(/<script type="importmap">[\s\S]*?<\/script>\n?/, '');
 swap('<script type="module" src="./src/main.js"></script>\n', '');
-swap('<script type="module" src="./src/start.js"></script>', `<script>window.__PACK = './${packDir}/'; window.__TEX = './${texDir}/'; window.__ITEX = './${itexDir}/'; window.__BLOCK = './${blkDir}/'; window.__PEOPLE = './${pplDir}/'; window.__FILES = ${JSON.stringify(files)};</script>\n<script>${start.outputFiles[0].text.trim()}</script>`);
+swap('<script type="module" src="./src/start.js"></script>', `<script>window.__PACK = './${packDir}/'; window.__TEX = './${texDir}/'; window.__ITEX = './${itexDir}/'; window.__BLOCK = './${blkDir}/'; window.__PEOPLE = './${pplDir}/'; window.__SND = './${sndDir}/'; window.__FILES = ${JSON.stringify(files)};</script>\n<script>${start.outputFiles[0].text.trim()}</script>`);
 swap('</head>', Object.keys(files.parts).map(p => `<link rel="modulepreload" href="./${p}">`).join('\n') + '\n</head>');
 fs.writeFileSync(`${out}/index.html`, html);
 // The link-preview picture (index.html's og:image and twitter:image: what a link pasted into Discord, GroupMe, Slack or
@@ -99,7 +107,7 @@ for (const f of pwaFiles) fs.copyFileSync(`pwa/${f}`, `${out}/pwa/${f}`);
 const lost = JSON.parse(fs.readFileSync('pwa/manifest.webmanifest', 'utf8')).icons.map(i => i.src).filter(s => !pwaFiles.includes(s));
 if (lost.length) { console.error('The web app manifest names icons that are not in pwa/:', lost); process.exit(1); }
 const swFiles = {};
-for (const dir of ['assets', packDir, texDir, itexDir, blkDir, pplDir, 'pwa']) {
+for (const dir of ['assets', packDir, texDir, itexDir, blkDir, pplDir, sndDir, 'pwa']) {
   for (const f of fs.readdirSync(`${out}/${dir}`).sort()) {
     if (dir === 'pwa' && !f.endsWith('.png')) continue;   // (the browser fetches the manifest itself)
     swFiles[`${dir}/${f}`] = crypto.createHash('sha256').update(fs.readFileSync(`${out}/${dir}/${f}`)).digest('hex').slice(0, 16);
