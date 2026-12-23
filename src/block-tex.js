@@ -47,7 +47,7 @@ float shopAt(vec3 P, vec3 T, inout float ox, inout float hw) {
     if (q.x > s.x && q.x < s.y && abs(q.y - s.z) < 1.5 && (mod(floor(s.w / 16.0), 2.0) > 0.5) == ew) { ox = (q.x - 0.5 * (s.x + s.y)) * sign(ew ? T.z : T.x); hw = max(0.5 * (s.y - s.x), 3.0); return s.w - (ew ? 16.0 : 0.0); } }
   return -1.0;
 }
-const float FACE[${NR}] = float[${NR}](${ROOMS.map(r => r[1].toFixed(2)).join(', ')});
+float faceOf(int i) { return ${ROOMS.map((r, i) => i < ROOMS.length - 1 ? `i == ${i} ? ${r[1].toFixed(2)} : ` : r[1].toFixed(2)).join('')}; }      // (no list written out in a shader: Mali phones refuse it)
 // rec: shopAt's answer, -1 for a room by chance
 vec3 panoRoom(vec3 o, vec3 d, float hw, float H, float D, float rid, bool shop, float rec) {
   if (o.y > H || o.y < 0.0) return vec3(0.012);
@@ -56,7 +56,7 @@ vec3 panoRoom(vec3 o, vec3 d, float hw, float H, float D, float rid, bool shop, 
   vec3 q = normalize(o + d * t - vec3(0.0, min(1.5, H * 0.45), D * 0.5));
   float h = hash12(vec2(rid * 0.713, 4.7)), h2 = hash12(vec2(rid * 0.291, 9.1));
   int ri = rec >= 0.0 ? int(mod(rec, 16.0)) : shop ? int(h * ${ANY_SHOP}.0) : ${NR - HOMES} + int(h * ${HOMES}.0);
-  float turn = shop ? FACE[ri] - 0.25 : 0.25 * floor(h2 * 8.0);
+  float turn = shop ? faceOf(ri) - 0.25 : 0.25 * floor(h2 * 8.0);
   if (rec >= 0.0 ? rec > 31.0 : h2 < 0.5) q.x = -q.x;
   float lod = clamp(log2(max(length(fwidth(q)) * ${(1024 / 6.2832).toFixed(1)}, 1.0)), 0.0, 4.0);
   float u = fract(atan(q.z, q.x) / 6.28318 + turn) * 2.0, v = 0.5 - asin(clamp(q.y, -1.0, 1.0)) / 3.14159, e = exp2(lod) * 0.0006;
