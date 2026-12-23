@@ -120,7 +120,7 @@ export const rules = {
 
     // ================================================================ drums, trees, leaves
     const post = (s, to, name, high) => { s.cyl(0, 0, 1.4, 0.5, { launch: { to, high } }); w.sign(s.at(2.5, 0).p(0, 0, 0), `Stand on the drum: ${name}`); };
-    post(G.at(16.5, -5), H.at(-11, 11).p(0, 0.2, 0), 'the Warm Springs', 16); post(G.at(15.5, 3.5), pt(dir(62, 280).lerp(AT.icicle, 0.45).normalize(), 0.2), 'the Blue Canyon', 15); post(G.at(6.5, -16.5), K.at(-11.5, 18.5).p(0, 0.2, 0), 'the Lake', 20); post(G.at(-7, 14), M.at(-5, 4.5).p(0, 0.2, 0), 'the Mountain Top', 9);
+    post(G.at(16.5, -5), H.at(-11, 11).p(0, 0.2, 0), 'the Warm Springs', 16); post(G.at(15.5, 3.5), pt(dir(62, 280).lerp(AT.icicle, 0.45).normalize(), 0.2), 'the Blue Canyon', 15); post(G.at(6.5, -16.5), K.at(-11.5, 18.5).p(0, 0.2, 0), 'the Lake', 20); post(G.at(3.2, 16.8), M.at(-5, 4.5).p(0, 0.2, 0), 'the Mountain Top', 9);
     post(H.at(11, -13), N.at(-3, 13).p(0, 0.2, 0), 'the Lantern Wood', 16); post(N.at(-13, -6), Q.at(0, 24).p(0, 0.2, 0), 'the Ice Palace', 18); post(along(gully, 0.985, 5.5).at(3, 0), Q.at(3, 24).p(0, 0.2, 0), 'the Ice Palace', 12);
     X.home = [H.at(-10, -12), N.at(12, 6), K.at(-4, 20.5), w.site(-13, 247), Q.at(-6, 25), X.sled.end.at(4.5, 3)]; for (const q of X.home) q.cyl(0, 0, 1.4, 0.5, { launch: { to: G.p(0, 0.2, -14), high: 20 }, home: true }); { const s = X.sled.end.at(-4.5, 3); s.cyl(0, 0, 1.4, 0.5, { launch: { to: M.at(-5, 4.5).p(0, 0.2, 0), high: 16 } }); w.sign(s.at(2.5, 0).p(0, 0, 0), 'Stand on the drum: up again'); }
     for (const l of walks) w.leafLine(l, 6); w.leafLine(new Line([creek.at(0.08), creek.at(0.25), creek.at(0.45)], R), 9);
