@@ -22,7 +22,7 @@ export class ClockKing extends King {
   }
   // the seat: on the roof, on the far side of the bell from you
   seat(out = V()) { const p = this.w.body.pos, v = this.t2.subVectors(p, this.mid); v.addScaledVector(this.site.n, -v.dot(this.site.n)); if (v.lengthSq() < 0.1) v.copy(this.site.e2); v.normalize(); return out.copy(this.mid).addScaledVector(v, -6.6).setLength(this.R); }
-  reset(w) { super.reset(w); this.down = 0; this.call = null; this.bonk = 0; for (const l of this.lifts || []) l.off = true; }
+  reset(w) { super.reset(w); this.away = null; this.from2 = null; this.onSeat = null; this.sent = 0; this.aim = 0; this.stopped = -1; this.down = 0; this.call = null; this.bonk = 0; for (const l of this.lifts || []) l.off = true; }
   begin(w) { this.state = 'round'; this.b0 = Math.ceil(w.land.T.beat / 4) * 4; if (this.b0 - w.land.T.beat < 1) this.b0 += 4; this.done = -1; this.left = this.left || this.hits; this.fake = null; w.emit('music', { level: 3, boss: true }); w.sfx('kingLaugh'); w.emit('boss', this); if (!this.told) { this.told = true; w.tip('Listen: he beats it first, then he does it', null, 5); } }
   bong(w, k = 1) { this.bonk = 1; this.bonkT = w.t; w.sfx('bell', w.key() - 12); w.sfx('bell', w.key()); w.shake(0.25 + 0.4 * k); w.fx('burst', this.mid.clone().addScaledVector(this.site.n, 2.5), { n: 20 + 40 * k | 0, c: ['#ffe58a', '#ffffff', '#ffb52e'], sp: 6 + 6 * k }); }
   step(dt, w) {
