@@ -85,14 +85,14 @@ OCC.solidTo = (x, z) => { const v = G ? cellAt(x, z) : 0; return v ? v / 2 - OFF
 const SKIN = 5;   // (cells: a glass front or a porch can be this deep before the solid part starts)
 let inX = 0, inZ = 0, inY = 0, inAt = 0, inIs = false;
 function within(x, z) {
-  if (inAt === stamp && inX === x && inZ === z && inY === cy) return inIs; inX = x; inZ = z; inY = cy; inAt = stamp; inIs = false; let close = false;
-  for (let j = -SKIN; j <= SKIN && !close; j++) for (let i = -SKIN; i <= SKIN; i++) { const v = cellAt(x + i * CELL, z + j * CELL); if (v > 0 && v / 2 - OFF > cy - 3) { close = true; break; } }
+  if (inAt === stamp && inX === x && inZ === z && inY === cy) return inIs; inX = x; inZ = z; inY = cy; inAt = stamp; inIs = false; let close = false, skin = false;
+  for (let j = -SKIN; j <= SKIN && !skin; j++) for (let i = -SKIN; i <= SKIN; i++) { const v = cellAt(x + i * CELL, z + j * CELL); if (v > 0 && v / 2 - OFF > cy - 3) { close = true; if (i * i <= 1 && j * j <= 1) { skin = true; break; } } }
   if (!close) return false;
   for (const r of G.recs) {
     const b = boxOf(r); if (x < b[0] - 0.6 || x > b[2] + 0.6 || z < b[1] - 0.6 || z > b[3] + 0.6) continue; const P = r.outer; let c = false;
     for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
       const [ax, az] = P[i], [bx, bz] = P[j]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c;
-      const ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1))); if (Math.hypot(ax + ex * t - x, az + ez * t - z) < 0.6) return (inIs = true);
+      const ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1))); if (skin && Math.hypot(ax + ex * t - x, az + ez * t - z) < 0.6) return (inIs = true);
     }
     if (c) return (inIs = true);
   }
