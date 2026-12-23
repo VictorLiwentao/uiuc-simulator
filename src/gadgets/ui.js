@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { isTouch } from '../config.js';
 
 const CARD = isTouch
-  ? [['Swing', 'Hold to swing, let go at the top of the arc for a boost · nothing in reach: glide'], ['Jump', 'Jump · in the air: zip forward forward'], ['Launch', 'Zip to the marked roof edge · tap Jump as you arrive to fly'], ['▼ Dive', 'Dive head first'], ['Walls', 'Run into a wall to run up it']]
+  ? [['Swing', 'Hold to swing, let go at the top of the arc for a boost · nothing in reach: glide'], ['Jump', 'Jump · in the air: zip forward'], ['Launch', 'Zip to the marked roof edge · tap Jump as you arrive to fly'], ['▼ Dive', 'Dive head first'], ['Walls', 'Run into a wall to run up it']]
   : [['Shift / Right mouse', 'Hold to swing · let go at the top of the arc for a boost · nothing in reach: glide'], ['Space', 'Super jump · in the air: zip forward'], ['Left click', 'Point launch to the marked edge · Space as you arrive to fly'], ['C', 'Dive'], ['Run into a wall', 'Run up it · Space jumps off'], ['R', 'Boosted mode · again: suit off']];
 
 export class GadgetUI {
