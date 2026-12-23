@@ -7,7 +7,10 @@
 //   def    (Q) => the request, as in DEFS (fun/quests.js): title, where, reward, brief, intro, accept, remind, done, after,
 //          begin, tick, prompt, objective, events, cleanup ...
 // Each is a class in the catalogue too (degree/classes.js FOLK, by id). A new character: its file, a line here, a line there.
-const ALL = [];
+import tilly from './tilly.js';
+import ollie from './ollie.js';
+
+const ALL = [tilly, ollie];
 
 export const FOLK_CAST = Object.fromEntries(ALL.map(f => [f.id, f.cast]));
 export const folkDefs = (Q) => ALL.map(f => ({ id: f.id, giver: f.id, folk: true, ...f.def(Q) }));
