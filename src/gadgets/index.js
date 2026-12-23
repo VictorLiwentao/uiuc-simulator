@@ -198,6 +198,7 @@ export class Gadgets {
     return C;
   }
   playerUpdate(orig, dt, input, camYaw, ext) {
+    this.g.player.camY = undefined;   // (the walk's steady eye height, set again below if it is the walk that moves you: camera.js)
     const P = this.g.player, air = this.air;
     const can = this.suit.on && this.canAct();
     const C = this.ctl(input, camYaw);
