@@ -8,7 +8,7 @@ export class CornKing extends King {
     super(w, o); const K = w.kernels; this.seeds = Array.from({ length: 7 }, (_, i) => { const k = K.add(o.site, Math.sin(i) * 3, Math.cos(i) * 3, { y: o.y, r: 0.8, power: 14.5, stay: 5.5, again: 0.1, wait: () => false, range: 12 }); k.king = true; return k; });
     K.ears.push((k, by) => { if (k.king && by !== 'heat' && by !== 'chain' && this.fighting && this.state !== 'hit' && this.state !== 'home' && this.pos.distanceTo(K.mid(k)) < 3.5) this.boom(w); });
   }
-  get fighting() { return !/wait|leap|sit|gone/.test(this.state); }
+  get fighting() { return !/wait|leap|sit|gone|flee/.test(this.state); }
   reset(w) { super.reset(w); this.clear(); this.runs = 0; this.beaten = 0; }
   clear() { for (const k of this.seeds || []) { k.st = 'gone'; k.t = 0; k.s.off = true; k.fuse = -1; } }
   step(dt, w) {
@@ -36,7 +36,7 @@ export class CornKing extends King {
   boom(w) {
     this.left--; this.squash = 1; this.dizzy = 0; w.shake(0.5); w.sfx('kingHit', this.hits - this.left); w.fx('burst', this.pos.clone().addScaledVector(this.up, 1.5), { n: 60, c: ['#ffe58a', '#fff', '#ff8a3c'], sp: 10 }); this.t = 0; this.speed = 0;
     if (this.left > 0) { this.state = 'hit'; this.from = this.pos.clone(); const v = this.t2.subVectors(this.pos, w.body.pos); v.addScaledVector(this.site.n, -v.dot(this.site.n)); if (v.lengthSq() < 0.01) v.copy(this.fwd); this.to = this.pos.clone().addScaledVector(v.normalize(), 5).sub(this.mid); this.to.addScaledVector(this.site.n, -this.to.dot(this.site.n)).clampLength(0, this.r - 2).add(this.mid); return; }
-    this.state = 'gone'; this.fled = false; this.hidden = true; this.beaten = w.t || 1; this.clear(); this.wave = null; for (const n of this.nuts) n.on = false; w.sfx('kingDown'); w.sfx('pop', 0, 3, true); w.emit('music', { level: 1, boss: false }); w.show(this.goal, this.mid.clone().addScaledVector(this.site.n, 1.5)); if (w.corn) w.corn.erupt(10);
+this.state = 'flee'; this.beaten = w.t || 1; this.clear(); this.wave = null; for (const n of this.nuts) n.on = false; this.from = this.pos.clone(); this.level(this.fwd); this.f0 = this.fwd.clone(); w.sfx('kingDown'); w.sfx('pop', 0, 3, true); w.emit('music', { level: 1, boss: false }); if (w.corn) w.corn.erupt(10);
   }
 }
 void cl; void V;
