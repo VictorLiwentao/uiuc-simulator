@@ -3,7 +3,8 @@
 // from, wind to hang in, long flights from a launcher, and ground that is slippery. Rules only, no drawing.
 //
 // ride: what has hold of you instead of your own feet. { k: 'rail' | 'vine' | 'fly' | anything, step(body, dt, inp) -> false when
-// it is over }. A world can bring its own (a snowball, a cart).
+// it is over }. A world can bring its own (a snowball, a cart). For the picture (stage.js) a ride may have: legs: they go on
+// running; lean: a vector, which way is up for the person; cam: { auto, dist, fov }; pose(char, t, obj): turns their joints.
 import * as THREE from 'three';
 import { Moves } from '../../moves.js';
 import { TALL } from './land.js';
