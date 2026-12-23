@@ -51,12 +51,15 @@ export class Planets {
   prompt(P) { if (this.on || this.g.indoors) return null; const d = Math.hypot(P.x - SPOT.x, P.z - SPOT.z); return d < 2.4 && P.y < 1.5 ? { d: d - 0.2, label: 'Look into the telescope', onInteract: () => this.enter() } : null; }
 
   // ------------------------------------------------------------------ in and out
-  build() {
+  // the screen parts (the lens closes before the world is built)
+  dress() {
     const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); const el = this.el = document.createElement('div'); el.id = 'planet';
     el.innerHTML = `<div class="tl"><div class="chip lf">${LEAF}<span>0</span><small></small></div><div class="chip gl">${SHARD.repeat(3)}</div><div class="chip time">0:00.0</div></div><div class="name"></div><div class="tip"></div><button class="x">Leave${isTouch ? '' : '<kbd>Esc</kbd>'}</button>`;
     document.body.append(el); const q = (s) => el.querySelector(s); this.ui = { lf: q('.lf'), n: q('.lf span'), of: q('.lf small'), gl: q('.gl'), time: q('.time'), tip: q('.tip'), name: q('.name') }; q('.x').onclick = () => this.leave();
     this.lens = document.createElement('div'); this.lens.id = 'lens'; document.body.append(this.lens);
     this.onKey = (e) => { if (document.querySelector('.fun-card')) return; if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.leave(); } else if (e.code === 'KeyR' && !e.repeat && this.mode === 'run') { e.preventDefault(); this.again(); } };
+  }
+  build() {
     this.play = new Play(quadPlanet()); this.view = new PlanetScene(this.g, this.play); this.sound = new PlanetSound(this.fun.sfx); this.wire(); this.ui.of.textContent = '/ ' + this.play.leaves.length;
   }
   // the round of the telescope closing (k 1 to 0) and opening again
@@ -65,7 +68,8 @@ export class Planets {
   async enter() {
     const g = this.g, fun = this.fun, P = g.player; if (this.on || this.busy) return; if (fun.races.run || fun.golf.round) { g.hud.toast('Busy', 'Finish what you\'re doing first.', 2500); return; }
     if (P.boarding) P.dismount(true); if (P.riding) P.setBike(false); this.busy = true; this.prev = g.state === 'chimes' ? 'play' : g.state; g.state = 'chimes'; if (document.pointerLockElement && !document.pointerLockElement.id) document.exitPointerLock();
-    fun.sfx.secret(); await this.wipe(1, 0, 0.7); if (!this.view) this.build();   // (in the dark)
+    fun.sfx.secret(); if (!this.lens) this.dress(); await this.wipe(1, 0, 0.7);
+    try { if (!this.view) this.build(); } catch (e) { console.error(e); this.view = null; this.busy = false; g.state = this.prev; this.iris(1); g.hud.toast('The Observatory', 'Clouds in the way. Try again in a moment.', 3500); return; }   // (built in the dark; never leaves you stuck)
     this.on = true; this.saved = { terrain: g.terrain.k, snow: U.uSnow.value, wet: U.uWet.value, grey: TU.uIblGrey ? TU.uIblGrey.value : 0, exp: g.renderer.toneMappingExposure, pos: P.obj.position.clone(), rot: P.obj.rotation.clone() }; if (g.terrain.k) g.terrain.setEnabled(false); U.uSnow.value = U.uWet.value = 0; if (TU.uIblGrey) TU.uIblGrey.value = 0;
     g.space = this; P.foot.away = true; P.foot.pose.reset(); P.leanG.rotation.x = 0; this.view.scene.add(P.obj); this.pose.bind(P.char); g.post.setScene(this.view.scene); if (g.post.setAORadius) g.post.setAORadius(0.8);
     g.hud.root.classList.add('hidden'); g.input.showTouch(true); this.el.classList.add('on'); this.el.classList.toggle('touch', byHand()); document.body.classList.add('offworld'); addEventListener('keydown', this.onKey, true); bus.emit('space', { on: true }); this.again(true); this.update(1 / 60);
