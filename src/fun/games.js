@@ -9,6 +9,7 @@ import { HOLES, PAR } from './discgolf.js';
 import { PAD as TAG_PAD } from './quadtag.js';
 import { fmtTime } from './ui.js';
 import { SPOT } from '../planets/index.js';
+import { WORLDS, pieces } from '../planets/world/list.js';
 
 const T = Math.PI * 2, line = (c, ...p) => { c.beginPath(); for (let i = 0; i < p.length; i += 2) (i ? c.lineTo(p[i], p[i + 1]) : c.moveTo(p[0], p[1])); c.stroke(); }, disc = (c, x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, T); c.fill(); };
 export const ICONS = {
@@ -26,6 +27,7 @@ export const ICONS = {
   planet: (c) => { disc(c, 0, 0, 5.6); c.save(); c.rotate(-0.4); c.beginPath(); c.ellipse(0, 0, 10.5, 3.4, 0, 0, T); c.stroke(); c.restore(); },
   jump: (c) => { c.beginPath(); c.moveTo(0, -9); c.lineTo(6, -2); c.lineTo(2.4, -2); c.lineTo(2.4, 4); c.lineTo(-2.4, 4); c.lineTo(-2.4, -2); c.lineTo(-6, -2); c.closePath(); c.fill(); c.beginPath(); c.ellipse(0, 8, 8, 1.6, 0, 0, T); c.fill(); },
 };
+const GLASS = WORLDS.reduce((n, w) => n + w.total, 0);
 export const COLORS = { golf: '#e0641f', board: '#1590b8', bike: '#2c9a4b', suit: '#d2452b', tag: '#d9791b', bowl: '#3b62c9', slap: '#2779a7', climb: '#8a5a34', wall: '#a8562a', bell: '#b08a1c', blocks: '#7a4fc0', planet: '#6a4bb5', jump: '#c23f7c' };
 // the badge: a round square (people who need you are round), its colour, a white drawing
 export function drawBadge(c, icon, X, Y, s = 1, color) {
@@ -48,7 +50,7 @@ export class Games {
     this.add({ id: 'bowl', name: 'Bowling', place: 'Illini Union, Rec Room', blurb: 'Step off centre, curve it, find the gap beside the head pin.', icon: 'bowl', door: 'illini-union', spot: 'union-bowl', record: () => [fl('union:bowl3') && `${fl('union:bowl3')} of 90`, fl('union:bowl10') && `${fl('union:bowl10')} in ten frames`].filter(Boolean).join(' · ') });
     this.add({ id: 'slap', name: 'Slap shot', place: 'Ice Arena', blurb: 'Five shots at a goalie who watches your stick.', icon: 'slap', door: 'ice-arena', spot: 'slap', record: () => (fl('ice.points') ? `${fl('ice.points')} of 15 points` : fl('ice.best') ? `${fl('ice.best')} of 5 goals` : '') });
     this.add({ id: 'climb', name: 'Climbing wall', place: 'ARC', blurb: 'Hold by hold to the bell, before your grip gives out.', icon: 'climb', door: 'arc', spot: 'arc-climb', record: () => (fl('arc.wall.best') ? `Best ${fl('arc.wall.best').toFixed(1)} s` : '') });
-    this.add({ id: 'planet', name: 'The Quad planet', place: 'The Observatory', blurb: 'Look into the telescope, and run round worlds you can circle in ten seconds.', icon: 'planet', at: [SPOT.x, SPOT.z - 1], record: () => { const r = (s().planets || {}).quad; return r && r.time ? `Best ${fmtTime(r.time)} · ${r.leaves || 0} leaves` : ''; } });
+    this.add({ id: 'planet', name: 'Worlds in the telescope', place: 'The Observatory', blurb: `Four big round worlds to run, swing and jump around, with ${GLASS} pieces of glass to find.`, icon: 'planet', at: [SPOT.x, SPOT.z - 1], record: () => { const n = pieces(s()), r = (s().planets || {}).quad; return [n ? `${n} of ${GLASS} pieces` : '', r && r.time ? `Four Moons ${fmtTime(r.time)}` : ''].filter(Boolean).join(' · '); } });
     this.add({ id: 'tower', name: 'The Full Peal', place: 'McFarland Bell Tower, South Quad', blurb: 'Bricks fall from the bells. Fill the rows to ring them.', icon: 'blocks', at: () => [fun.tower.spot.x, fun.tower.spot.z], record: () => { const r = s().tower || {}; return r.best ? `Best ${r.best.toLocaleString()} · ${r.rows || 0} rows` : ''; } });
     this.add({ id: 'bell', name: 'Chime Hero', place: 'Altgeld Hall', blurb: 'Play the tower\'s bells over the whole campus.', icon: 'bell', at: [-81.5, -244.9], go: () => fun.tabs.go(-80.5, -243, 'Altgeld Hall'), record: () => { const n = Object.values(s().songs || {}).filter(x => x && x.best).length; return n ? `${n} song${n > 1 ? 's' : ''} played` : ''; } });
   }

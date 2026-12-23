@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U } from '../../env.js';
 import { GLSL_TEX, texUniforms, LAYER } from '../../textures.js';
-import { treeMaterial } from '../../trees.js';
+import { treeMaterial, treeSee } from '../../trees.js';
 import { acornGeo } from '../../fun/secrets.js';
 import { piece, chamfer, matter, Specks, leafGeo, drumMesh, COLORS, ADD } from '../draw.js';
 import { faceDir, V, noise } from './land.js';
@@ -198,6 +198,7 @@ export class WorldScene {
     const L = this.def.light, want = v2; if (L.at) L.at(b, want, this); else want.copy(L.dir || (L.dir = V(0.4, 0.75, 0.5).normalize())).multiplyScalar(0.8).addScaledVector(b.up, 0.85); if (want.lengthSq() < 0.05) want.copy(b.up); this.light.lerp(want.normalize(), 1 - Math.exp(-dt * 1.4)).normalize(); this.sky.material.uniforms.sun.value.copy(this.light); this.key.target.position.copy(b.pos); this.key.position.copy(b.pos).addScaledVector(this.light, 55); this.key.target.updateMatrixWorld(); this.hemi.position.copy(b.up);
     // what is over the horizon is not drawn. (A thing H above the ground shows from further away than the ground itself)
     const dip = Math.acos(Math.min(1, (R - 4) / el)); for (const q of this.patches) { const a = Math.acos(Math.max(-1, Math.min(1, eu.copy(eye).multiplyScalar(1 / el).dot(q.mid)))) - 0.42; q.m.visible = a < dip + 0.25; const far = q.far || q.m.geometry.boundingSphere, H = Math.max(2, far.center.length() + far.radius - R), see = a < dip + Math.acos((R - 4) / (R + H)); if (q.mesh) q.mesh.visible = see; if (q.more) for (const m of q.more) m.visible = a < dip + Math.acos((R - 4) / (R + 26)); if (q.grass) q.grass.visible = q.m.geometry.boundingSphere.center.distanceTo(b.pos) < q.m.geometry.boundingSphere.radius + this.grassU.far.value; }
+    { const v = this.v.copy(this.w.mid).applyMatrix4(cam.matrixWorldInverse); treeSee.value.set(v.x, v.y, v.z, 1); }
     if (this.strewn) for (const m of this.strewn) m.visible = m.boundingSphere.center.distanceTo(b.pos) < m.boundingSphere.radius + (this.low ? 0.5 : 1) * m.far;
     if (this.grassU) { this.grassU.eye.value.copy(b.pos); this.grassU.t.value = t; } if (this.waterM) this.waterM.t.value = t;
     // things that move

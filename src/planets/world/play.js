@@ -107,7 +107,7 @@ export class World {
     for (const g of this.goals) this.goalStep(g, dt); for (const g of this.geese) this.gooseStep(g, dt); for (const r of this.rollers) this.rollStep(r, dt); for (const o of this.things) if (o.step) o.step(dt, this);
     // water: a splash, and back to the bank
     if (!b.ride && L.water(b.up) > b.h + 0.7) { this.fell++; this.emit('splash', this.mid.clone()); this.home(); } if (b.airT > 9) this.home();
-    for (const s of this.signs) { const near = s.p.distanceToSquared(b.pos) < 9; if (near && !s.on) this.emit('tip', s.text, s.touch, 6); s.on = near; }
+    for (const s of this.signs) { const near = s.p.distanceToSquared(b.pos) < 9; if (near && !s.on && !this.goals.some(g => g.state === 'go' || (g.notes && g.run > 0))) this.emit('tip', s.text, s.touch, 4); s.on = near; }
   }
   // back to the last firm ground
   // (again and again at one place: further back each time, and in the end to the start)
