@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { V } from './land.js';
 import { chamfer, L, LOOKS, rng } from './draw.js';
-import { T, C, cyl, box, ball, torus, lathe, shine, M4, beam, arch, gear, windowAt } from './bell-kit.js';
+import { fine, T, C, cyl, box, ball, torus, lathe, shine, M4, beam, arch, gear, windowAt } from './bell-kit.js';
 const B = M4.brass, at = (s) => [s.h - s.y0, Math.max(s.lo - s.y0, -1.2)], WALLS = ['#a05a3c', '#c99a62', '#6f7fa8', '#b8765a', '#7d9a8c'], TILES = ['#2f3f78', '#3f5a8c', '#7a3a34', '#3c6a66'];
 const plankTop = (add, w, l, y, a = '#a86c3c', b = '#8d5730', t = 0.12) => { const n = Math.max(2, Math.round(l / 0.45)); for (let i = 0; i < n; i++) add(chamfer(w, t, l / n - 0.03, 0.02), i % 3 ? a : b, L.bark, 0, y - t, -l / 2 + (i + 0.5) * l / n); };
 const rail = (add, w, l, y, c = C.brass) => { for (const z of [-1, 1]) add(box(w + 0.08, 0.12, 0.12), c, -1, 0, y - 0.09, z * l / 2, B); for (const x of [-1, 1]) add(box(0.12, 0.12, l + 0.08), c, -1, x * w / 2, y - 0.1, 0, B); };
+const pane = (add, x, y, z, w, h, k, c) => { add(arch(w + 0.2, h + 0.14, 0.05), C.cream, L.concrete, x, y - 0.06, z - 0.05); add(arch(w, h, 0.03), c, -1, x, y, z - 0.09, shine(k)); };
 const turned = (add, a) => (g, c, l, x, y, z, o) => add(g.translate(x, y, z).rotateY(a), c, l, 0, 0, 0, o);
 
 export const looks = {
@@ -20,7 +21,7 @@ export const looks = {
   cornice(s, add) { const w = s.w * 2, l = s.l * 2, [h, lo] = at(s); add(chamfer(w, h - lo, l, 0.12), C.wood2, L.bark, 0, lo, 0); rail(add, w, l, h); for (const x of [-1, 1]) add(ball(0.32, 14), C.gold, -1, x * (w / 2 - 0.3), h + 0.3, l / 2 - 0.35, B); },
   counter(s, add) { const w = s.w * 2, l = s.l * 2, [h] = at(s); add(box(w - 0.1, h - 0.12, l - 0.1), C.red, L.bark, 0, (h - 0.12) / 2, 0); add(chamfer(w, 0.14, l, 0.05), C.wood, L.bark, 0, h - 0.14, 0); for (let i = 0; i < 5; i++) add(box(0.04, h - 0.2, 0.04), C.gold, -1, -w / 2 + 0.3 + i * (w - 0.6) / 4, h / 2, -l / 2, B); for (let i = 0; i < 4; i++) { add(cyl(0.16, 0.16, 0.07, 18).rotateX(1.2), C.gold, -1, -1.2 + i * 0.8, h + 0.16, 0.1, B); add(cyl(0.12, 0.12, 0.08, 18).rotateX(1.2), C.cream, -1, -1.2 + i * 0.8, h + 0.165, 0.09); } },
   // a town house: timber or brick, warm windows. Its roof is two ramps you can run over
-  house(s, add) {
+  house(s, add, view) {
     const w = s.w * 2, l = s.l * 2, [h] = at(s), c = WALLS[s.hue % 5], q = rng((s.seed || 3) * 77 + 5), z = -l / 2, brick = s.hue % 5 === 0 || s.hue % 5 === 3; add(box(w - 0.06, h + 1.2, l - 0.06), c, brick ? L.brick : L.concrete, 0, h / 2 - 0.6, 0); add(box(w + 0.08, 0.7, l + 0.08), '#59607e', L.ashlar, 0, 0, 0);
     if (s.town) {
       const rise = (w / 2 + 0.3) * 0.95 - 0.34, g = new THREE.Shape(); g.moveTo(-w / 2 + 0.05, -0.05); g.lineTo(w / 2 - 0.05, -0.05); g.lineTo(0, rise); for (const k of [-1, 1]) add(new THREE.ExtrudeGeometry(g, { depth: 0.14, bevelEnabled: false }).translate(0, 0, -0.07), c, brick ? L.brick : L.concrete, 0, h, k * (l / 2 - 0.1));
@@ -30,7 +31,7 @@ export const looks = {
     const lit = () => (q() < 0.8 ? 0.55 + 0.35 * q() : 0.02), wc = () => (q() < 0.75 ? C.win : '#ffd99a');
     if (s.door !== false) { const x = q() > 0.5 ? -w * 0.22 : w * 0.22; add(arch(0.98, 1.95, 0.08), C.wood2, L.bark, x, 0.1, z - 0.07); add(arch(0.78, 1.8, 0.05), s.hue % 2 ? '#2c6a5e' : '#a33a2c', L.bark, x, 0.12, z - 0.1); add(ball(0.05, 8), C.gold, -1, x + 0.25, 0.95, z - 0.12, B); add(ball(0.13, 10), '#ffd98a', -1, x, 2.3, z - 0.22, shine(1)); add(chamfer(1.3, 0.16, 0.6, 0.04), '#6b7290', L.concrete, x, 0, z - 0.28); windowAt(add, -x, 0.85, z, 0.85, 1.15, lit(), wc()); } else for (const x of [-1.2, 1.2]) windowAt(add, x, 1.7, z, 0.9, 1.3, 0.8);
     if (h > 4.2) for (const x of w > 3.8 ? [-w * 0.3, 0, w * 0.3] : [-w * 0.24, w * 0.24]) windowAt(add, x, 2.95, z, 0.62, 1.0, lit(), wc());
-    for (const a of [Math.PI / 2, -Math.PI / 2]) for (const y of h > 4.2 ? [0.9, 2.95] : [0.9]) windowAt(turned(add, a), 0, y, -w / 2, 0.7, 1.0, lit(), wc()); windowAt(turned(add, Math.PI), 0, h > 4.2 ? 2.9 : 0.9, z, 0.8, 1.0, lit(), wc());
+    for (const a of [Math.PI / 2, -Math.PI / 2]) for (const y of h > 4.2 ? [0.9, 2.95] : [0.9]) (view && view.low ? pane : windowAt)(turned(add, a), 0, y, -w / 2, 0.7, 1.0, lit(), wc()); (view && view.low ? pane : windowAt)(turned(add, Math.PI), 0, h > 4.2 ? 2.9 : 0.9, z, 0.8, 1.0, lit(), wc());
   },
   tiles(s, add) { const w = s.w * 2, l = s.l * 2, a = s.h0 - s.y0, b = s.h1 - s.y0, L2 = Math.hypot(l, b - a), k = Math.atan2(b - a, l), n = Math.max(4, Math.round(L2 / 0.5)), c = TILES[s.hue % 4], c2 = '#' + new THREE.Color(c).multiplyScalar(0.8).getHexString(); for (let i = 0; i < n; i++) add(box(w, 0.1, L2 / n + 0.05).rotateX(-0.09).translate(0, -0.055, L2 / 2 - (i + 0.5) * L2 / n).rotateX(k), i % 2 ? c : c2, L.slate, 0, (a + b) / 2, 0); add(box(w - 0.1, 0.12, L2).translate(0, -0.17, 0).rotateX(k), C.wood2, L.bark, 0, (a + b) / 2, 0); add(box(w + 0.02, 0.12, 0.14).translate(0, 0.0, L2 / 2).rotateX(k), C.brass, -1, 0, (a + b) / 2, 0, B); },
   thatch(s, add) { looks.tiles({ ...s, hue: 2 }, add); },
@@ -91,3 +92,5 @@ export const looks = {
   lamp(s, add) { add(cyl(0.17, 0.26, 0.4, 12), C.iron, -1, 0, 0.18, 0); add(cyl(0.055, 0.08, 3, 10), C.iron, -1, 0, 1.75, 0); add(torus(0.1, 0.04, 12, 6), C.brass, -1, 0, 1.4, 0, B); add(cyl(0.3, 0.2, 0.5, 6), '#ffdf9a', -1, 0, 3.45, 0, shine(1)); add(cyl(0.05, 0.4, 0.26, 6), C.copper, -1, 0, 3.83, 0, B); add(ball(0.08, 8), C.gold, -1, 0, 4.0, 0, B); for (const x of [-1, 1]) add(beam(V(0, 3.0, 0), V(x * 0.3, 3.25, 0), 0.03, 0.03, 6), C.brass, -1, 0, 0, 0, B); },
   stem(s, add) { const k = s.size; add(cyl(0.09 * k, 0.2 * k, 4.7 * k, 10), '#4a3a4c', L.bark, 0, 2.3 * k, 0); for (let i = 0; i < 4; i++) { const a = i / 4 * T + k * 5; add(beam(V(0, 0.4 * k, 0), V(Math.sin(a) * 0.5 * k, -0.1, Math.cos(a) * 0.5 * k), 0.09 * k, 0.05 * k, 6), '#4a3a4c', L.bark); } },
 };
+// (on a phone everything is rounder than it needs to be, so it is cut coarser there)
+for (const k in looks) if (!LOOKS[k] || looks[k] !== LOOKS[k]) { const f = looks[k]; looks[k] = (s, add, view) => { fine(!!view && view.low); f(s, add, view); }; }

@@ -6,7 +6,7 @@ import { rules, AT, TRACK, trainAt } from './bell.js';
 import { mod, tick, off } from './bell-beat.js';
 import { dir, V } from './land.js';
 import { piece, L } from './draw.js';
-import { T, D, R, C, cyl, box, ball, torus, lathe, shine, M4, beam, gear, faceTexture, sheet, windowsAround, Crew, topOf } from './bell-kit.js';
+import { T, D, R, C, cyl, box, ball, torus, lathe, shine, M4, beam, gear, faceTexture, sheet, fine, windowsAround, Crew, topOf } from './bell-kit.js';
 import { MAKE } from './bell-crew.js';
 import { looks } from './bell-looks.js';
 const ENAMEL = Math.cos(15.5 / R);
@@ -14,6 +14,7 @@ const B = M4.brass, YUP = V(0, 1, 0), NOTE = ['#7fb4ff', '#6fd6c0', '#9fe07a', '
 
 // ---------------------------------------------------------------- what stands still and belongs to no solid
 function scenery(view, w) {
+  fine(view.low);
   const S = w.S, low = view.low, none = new THREE.Matrix4();
   // the track, once round
   { const n = 72, len = T * R * Math.cos(TRACK * D) / n; for (let i = 0; i < n; i++) view.put(w.siteOn(dir(TRACK, (i + 0.5) / n * 360), V(0, 1, 0), 0.2), (add) => { for (const z of [-0.78, 0.78]) add(box(len + 0.03, 0.12, 0.1), C.steel, -1, 0, 0.03, z, B); for (let j = 0; j < 5; j++) add(box(0.34, 0.1, 2.3), C.wood2, L.bark, -len / 2 + (j + 0.5) * len / 5, -0.06, 0); }); }
@@ -40,7 +41,7 @@ function scenery(view, w) {
 
 // ---------------------------------------------------------------- everything that moves, and the light on the ground
 function dress(view, w) {
-  const S = w.S, low = view.low, K = new Crew(view), m = new THREE.Matrix4(), m2 = new THREE.Matrix4(), m3 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = V(), v2 = V(), v3 = V(), A = V(), up = V(), f = V(), col = new THREE.Color(), WHITE = new THREE.Color('#ffffff'), beat = () => w.land.T.beat, body = w.body;
+  fine(view.low); const S = w.S, low = view.low, K = new Crew(view), m = new THREE.Matrix4(), m2 = new THREE.Matrix4(), m3 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = V(), v2 = V(), v3 = V(), A = V(), up = V(), f = V(), col = new THREE.Color(), WHITE = new THREE.Color('#ffffff'), beat = () => w.land.T.beat, body = w.body;
   { const e = view.scene.environment; view.scene.environment = windowsAround(view.g.renderer); if (e) e.dispose(); }
   // the lake is quicksilver: a mirror that moves
   if (view.waterM) Object.assign(view.waterM, { metalness: 0.6, roughness: 0.14, envMapIntensity: 0.75, emissive: new THREE.Color('#1c3c8c'), emissiveIntensity: 0.55 });
@@ -50,7 +51,7 @@ function dress(view, w) {
   // light on the ground under every lamp and door. It makes what is there brighter, so the stones show
   {
     const pos = [], cc = [], ix = [], n = low ? 10 : 16, rings = [0, 0.45, 0.75, 1], fall = [1, 0.5, 0.16, 0], c = new THREE.Color(), pool = (site, x, z, r, hue = '#ffb45a', k = 1) => { c.set(hue); const b0 = pos.length / 3; rings.forEach((u, j) => { for (let i = 0; i < n; i++) { const a = i / n * T, d = site.d(x + Math.sin(a) * u * r, z + Math.cos(a) * u * r), h = R + w.land.gd(d) + 0.05; pos.push(d.x * h, d.y * h, d.z * h); cc.push(c.r * fall[j] * k, c.g * fall[j] * k, c.b * fall[j] * k); } }); for (let j = 0; j < 3; j++) for (let i = 0; i < n; i++) { const p = b0 + j * n + i, o = b0 + j * n + (i + 1) % n; ix.push(p, o, p + n, o, o + n, p + n); } };
-    for (const s of w.lamps) pool(s, 0, 0, 4.6); for (const s of w.town) pool(s, 0, s.size[1] / 2 + 0.6, 3.2, '#ff9d42', 0.85);
+    for (const s of w.lamps) pool(s, 0, 0, 7, '#ffb45a', 1.15); for (const s of w.town) pool(s, 0, s.size[1] / 2 + 0.8, 5, '#ff9d42', 1); pool(S.dial, 0, 0, 34, '#ffa850', 0.75);
     for (const [s, x, z, r, h, k] of [[S.shop, 0, -0.6, 4.5, '#ffb45a', 1], [S.organ, 0, 2, 9, '#ff9d42', 0.6], [S.box, 0, 6, 6, '#ff8f7a', 0.6], [S.glass, 0, 0, 9, '#ffc04a', 0.55], [S.cuckoo, 0, 4, 7, '#ff9d42', 0.8], [S.gear, 0, 10, 6, '#ffb45a', 0.5], [S.engine, 0, -8, 8, '#ff7a3a', 0.5], [S.engine, 5, 14, 6, '#ffb45a', 0.6], [S.fly, 0, 0, 7, '#8fb4ff', 0.5], [S.bells, 0, 0, 10, '#ffc86a', 0.55], [S.spire, 0, 0, 14, '#ff9d42', 0.6], [S.spring, 0, 0, 15, '#6f9cff', 0.5], [S.grand, 0, 3, 5, '#ffb45a', 0.7], [S.mtower, 0, 0, 5, '#9fb4ff', 0.5]]) pool(s, x, z, r, h, k);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3)); g.setIndex(ix); const e = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 })); e.renderOrder = 1; e.name = 'bell-pools'; view.add(e);
   }
