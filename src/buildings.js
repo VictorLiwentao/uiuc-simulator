@@ -1346,7 +1346,8 @@ void facadeCore(float fw, float fwr) {
             }
             #ifdef RICH
             if (!cover && gRich > 0.5) {
-              ins = panoRoom(vec3(g.x - rcx, g.y - ry0, 0.0), dl, rw, rH, rd, rid * 977.0, sk) * (sk ? mix(1.0, 1.5, uNight) : mix(0.62, 0.05 + 1.35 * lit, uNight)) * 0.5 * mix(vec3(1.0), vec3(1.12, 0.96, 0.78), uNight); cover = true;
+              float rec = -1.0, sox = g.x - rcx, shw = rw; if (sk) rec = shopAt(vBW, Tn, sox, shw);
+              ins = panoRoom(vec3(sox, g.y - ry0, 0.0), dl, shw, rH, rd, rid * 977.0, sk, rec) * (sk ? mix(1.0, 1.5, uNight) : mix(0.62, 0.05 + 1.35 * lit, uNight)) * 0.5 * mix(vec3(1.0), vec3(1.12, 0.96, 0.78), uNight); cover = true;
             }
             #endif
             if (!cover) ins = roomColor(vec3(g.x - rcx, g.y - ry0, 0.0), dl, rw, rH, rd, rid, kind, lit, lamp, dayL, scat);

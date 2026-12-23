@@ -419,8 +419,8 @@ export function landmarkMaterial(opts = {}) {
             vec3 ins;
             #ifdef RICH
             if (gRich > 0.5) {                     // a photographed room; a shop's runs on behind its neighbouring bays
-              if (shop) { float s = dot(vLW.xz, T.xz) / 13.0, f = floor(s); hw = 6.5; ox = (s - f - 0.5) * 13.0; rid = f + 40.0 * floor(dot(vLW.xz, N.xz) / 9.0); D = 10.0; H = max(H, 4.6); }
-              ins = panoRoom(vec3(ox, oy, 0.0), dl, hw, H, D, rid, shop) * (shop ? mix(0.78, 1.4, uNight) : mix(0.36, 0.05 + 1.35 * lit, uNight)) * mix(vec3(1.0), vec3(1.12, 0.96, 0.78), uNight);
+              float rec = -1.0; if (shop) { float s = dot(vLW.xz, T.xz) / 13.0, f = floor(s); rec = shopAt(vLW, T, ox, hw); if (rec < 0.0) { hw = 6.5; ox = (s - f - 0.5) * 13.0; rid = f + 40.0 * floor(dot(vLW.xz, N.xz) / 9.0); } D = 10.0; H = max(H, 4.6); }
+              ins = panoRoom(vec3(ox, oy, 0.0), dl, hw, H, D, rid, shop, rec) * (shop ? mix(0.78, 1.4, uNight) : mix(0.36, 0.05 + 1.35 * lit, uNight)) * mix(vec3(1.0), vec3(1.12, 0.96, 0.78), uNight);
               if (!shop && vWin.x > 0.0005) {      // curtains or a blind upstairs
                 float ch = h3.x, wh = max(vWin.z, 0.4), side = wh * (0.12 + 0.5 * h3.y * h3.y);
                 vec3 cc = (h3.z < 0.5 ? vec3(0.7, 0.66, 0.57) : h3.z < 0.75 ? vec3(0.56, 0.58, 0.6) : vec3(0.42, 0.3, 0.22)) * mix(0.3, 0.12 + 0.7 * lit, uNight);

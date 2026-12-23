@@ -30,7 +30,7 @@
 //    Cane's (red brick, a cream band, the logo mural, a black patio canopy), Potbelly, Forage Kitchen and Legends
 //    (grey stucco with Illini blue pilasters and blue-and-orange striped awnings).
 // Shop and building names are drawn into one sign atlas (channel letters cut out, boards opaque) that lights at night.
-import { noteFront, noteLetters } from '../block.js';
+import { noteFront, noteLetters, noteSign } from '../block.js';
 import { drawDoor } from './door-kit.js';
 import { U, fogify } from '../env.js';
 import { sheetTexture } from '../sheet.js';
@@ -242,7 +242,7 @@ export function* build(kit) {
   }
   // a sign quad on a facade; rot = text running up the facade
   function sign(fr, u0, u1, y0, y1, dep, key, rot = false) {
-    noteLetters(fr, u0, u1, y0);
+    noteLetters(fr, u0, u1, y0); noteSign(fr.P((u0 + u1) / 2, (y0 + y1) / 2, 0), fr.n, key);
     const qa = rot ? (y1 - y0) / (u1 - u0) : (u1 - u0) / (y1 - y0);
     const k = key + ':' + Math.round(qa * 4);
     let s = slotOf.get(k);

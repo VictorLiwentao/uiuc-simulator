@@ -7,6 +7,7 @@
 // builder gives brick-and-panel mixes, accent stripes, top-floor changes and so on. Everything is drawn through the
 // facade kit's vertex-coloured buckets (world coordinates, site at the origin), plus one emissive bucket for signs.
 import { U, fogify } from '../env.js';
+import { noteSign } from '../block.js';
 
 export function makeBlocks(kit, F) {
   const { THREE } = kit;
@@ -405,6 +406,7 @@ export function makeBlocks(kit, F) {
     const { e: be, u, d } = X.edgeAt(info, x, z);
     if (!be || d > 3) return;
     const fr = be.fr, dd = o.dep ?? 0.19;
+    noteSign(fr.P(u, 3, 0), fr.n, name);
     if (o.recess) {      // a framed entry: bronze jambs and head round the door, a transom light and a concrete step
       const lp = o.recessP || S('#3a3532');
       for (const sgn of [-1, 1]) F.fbox(lp, fr, u + sgn * 1.0 - 0.09, u + sgn * 1.0 + 0.09, 0.16, 2.9, -0.06, dd - 0.01);

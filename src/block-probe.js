@@ -3,8 +3,8 @@
 // their reflected ray meets the fronts across the way (block-tex.js blkReflect).
 import * as THREE from 'three';
 import { U } from './env.js';
-import { RICH, RICH_ZONE, inRich } from './block.js';
-import { blockTex } from './block-tex.js';
+import { RICH, RICH_ZONE, inRich, FRONTS, SIGNS } from './block.js';
+import { blockTex, putShops } from './block-tex.js';
 
 const SIZE = 256, STEP = 14, FAR = 120, MID_Z = -322.5, EYE = 3.2;   // px a side; metres along the street before a new one; the street's middle
 const DIR = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], UP = [[0, -1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0], [0, -1, 0]];
@@ -32,6 +32,7 @@ export class BlockProbe {
   }
   update() {
     if (!this.on || !blockTex.on) return; const g = this.g, p = g.player.pos;
+    putShops(FRONTS.length * 1000 + SIGNS.length);
     if (g.indoors || !inRich(p.x, p.z, 30)) return;
     const x = Math.min(RICH_ZONE[2] - 8, Math.max(RICH_ZONE[0] + 8, p.x)), S = U.uSunDir.value, n = U.uNight.value;
     if (this.face < 0) {

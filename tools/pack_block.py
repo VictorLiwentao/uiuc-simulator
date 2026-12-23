@@ -13,17 +13,16 @@ from PIL import Image, ImageFilter
 Image.MAX_IMAGE_PIXELS = None
 SURF = [('brickred', 'Bricks101', 1.22, .6), ('brickold', 'brick_wall_001', 1.9, 0), ('asphalt', 'Asphalt015', 1.6, 0),
         ('cracks', 'Asphalt027C', 4.2, .5), ('concrete', 'Concrete016', 2.6, 0), ('pavers', 'PavingStones129', 1.25, .6)]
-# order matters: src/block-tex.js ROOM
-ROOMS = ['comfy_cafe', 'billiard_hall', 'wooden_lounge', 'warm_bar', 'decor_shop', 'witsand_woolshop', 'entrance_hall', 'lythwood_lounge', 'hotel_room', 'small_empty_house']
+# order matters: src/block-rooms.js ROOMS
+ROOMS = ['comfy_cafe', 'billiard_hall', 'wooden_lounge', 'warm_bar', 'decor_shop', 'warm_restaurant', 'warm_reception_dinner', 'provence_studio', 'small_workshop', 'entrance_hall', 'lythwood_lounge', 'hotel_room', 'small_empty_house']
 # names, logos, slogans and cartoon characters in those photographs, smudged past reading (x0, y0, x1, y1 at 2048 x 1024).
 # Look at every new room at full size before adding it: no brands in the game.
 SMUDGE = {
     'warm_bar': [(1222, 576, 1384, 612), (1620, 560, 1738, 598), (1496, 468, 1540, 512)],
     'decor_shop': [(872, 520, 964, 578), (1128, 648, 1174, 702)],
-    'witsand_woolshop': [(1446, 414, 1522, 472), (1614, 394, 1702, 430), (1750, 262, 2000, 400)],
     'wooden_lounge': [(1396, 422, 1462, 452), (1768, 560, 1826, 616)],
 }
-WB = {'lythwood_lounge': .5, 'small_empty_house': .5, 'entrance_hall': .5, 'warm_bar': .3}; SAT = {'warm_bar': .55, 'lythwood_lounge': .75}
+WB = {'lythwood_lounge': .5, 'small_empty_house': .5, 'entrance_hall': .5, 'warm_bar': .3, 'warm_restaurant': .3, 'warm_reception_dinner': .3}; SAT = {'warm_bar': .55, 'warm_reception_dinner': .7, 'lythwood_lounge': .75}
 src, out = sys.argv[1], 'data/block'; os.makedirs(out, exist_ok=True)
 def load(a, suf, alt):
     for f in (f'{src}/{a}/{a}_1K-JPG_{suf}.jpg', f'{src}/{a}/{alt}.jpg'):

@@ -7,18 +7,21 @@ import { RICH, GLSL_RICH } from './block.js';
 import { fetchJSON, fetchBlob } from './net.js';
 import { nextFrame } from './frame.js';
 import { bc1All } from './bc1.js';
+import { ROOMS, ANY_SHOP, MAX_SHOPS, shopTable } from './block-rooms.js';
 
 export const BLK = { brickred: 0, brickold: 1, asphalt: 2, cracks: 3, concrete: 4, pavers: 5 };
-const NS = 6, NR = 10;                  // surfaces; rooms (the first ROOM_SHOPS are shops, the rest homes and lobbies)
-const ROOM_SHOPS = 6;
+const NS = 6, NR = ROOMS.length, HOMES = 4;                  // surfaces; rooms (the last HOMES are for homes and offices upstairs)
 const ph = (v) => { const t = new THREE.DataArrayTexture(new Uint8Array([v, v, v, 255]), 1, 1, 1); t.needsUpdate = true; return t; };
 U.uBlkC = { value: ph(128) }; U.uBlkN = { value: ph(128) }; U.uBlkOn = { value: 0 };
 U.uBlkMean = { value: Array.from({ length: NS }, () => new THREE.Vector3(0.5, 0.5, 0.5)) };
 U.uBlkM = { value: new Float32Array(NS).fill(1) };
+U.uShops = { value: Array.from({ length: MAX_SHOPS }, () => new THREE.Vector4()) }; U.uShopN = { value: 0 };      // block-rooms.js
+// (landmark modules load as one comes near: their fronts and signs with them)
+let shopKey = -1; export function putShops(n) { if (n === shopKey) return; shopKey = n; const t = shopTable(); t.forEach((s, i) => U.uShops.value[i].fromArray(s)); U.uShopN.value = t.length; }
 U.uBlkCube = { value: null }; U.uBlkCubeP = { value: new THREE.Vector4(0, 3, 0, 0) };   // the street as the windows see it (block-probe.js); w: 1 once drawn
 
-if (typeof location !== 'undefined' && /[?&]debug/.test(location.search)) { window.__blkOn = U.uBlkOn; window.__blkCubeP = U.uBlkCubeP; }   // (tools switch parts off to time them)
-export function blkUniforms(shader) { if (RICH) for (const k of ['uBlkC', 'uBlkN', 'uBlkOn', 'uBlkMean', 'uBlkM', 'uBlkCube', 'uBlkCubeP']) shader.uniforms[k] = U[k]; }
+if (typeof location !== 'undefined' && /[?&]debug/.test(location.search)) { window.__blkOn = U.uBlkOn; window.__blkCubeP = U.uBlkCubeP; window.__shops = () => shopTable().map(s => [...s.slice(0, 3).map(v => +v.toFixed(1)), ROOMS[s[3] % 16][0], s[3] >> 4]); }   // (tools switch parts off to time them)
+export function blkUniforms(shader) { if (RICH) for (const k of ['uBlkC', 'uBlkN', 'uBlkOn', 'uBlkMean', 'uBlkM', 'uBlkCube', 'uBlkCubeP', 'uShops', 'uShopN']) shader.uniforms[k] = U[k]; }
 
 // needs GLSL_NOISE (nzs, fbm3, hash12) and uNight before it
 export const GLSL_BLK = !RICH ? '' : `
@@ -36,16 +39,27 @@ vec3 blkD2(vec2 m, int L) { float k = smoothstep(0.4, 0.6, nzs(m * 0.37 + 11.0))
 // A photographed room behind a window: the view ray goes on to the walls of a box (hw half its width, H high, D deep) and
 // the panorama, taken from the middle of that box, says what is there. o, d as in roomColor (rooms-glsl.js).
 export const GLSL_PANO = !RICH ? '' : `
-vec3 panoRoom(vec3 o, vec3 d, float hw, float H, float D, float rid, bool shop) {
+uniform vec4 uShops[${MAX_SHOPS}]; uniform int uShopN;
+// the shop a pane at P (its wall runs along T) belongs to: its room + 32 when mirrored, or -1; o and hw become that room's own
+float shopAt(vec3 P, vec3 T, inout float ox, inout float hw) {
+  bool ew = abs(T.z) > abs(T.x); vec2 q = ew ? P.zx : P.xz;
+  for (int i = 0; i < uShopN; i++) { vec4 s = uShops[i];
+    if (q.x > s.x && q.x < s.y && abs(q.y - s.z) < 1.5 && (mod(floor(s.w / 16.0), 2.0) > 0.5) == ew) { ox = (q.x - 0.5 * (s.x + s.y)) * sign(ew ? T.z : T.x); hw = max(0.5 * (s.y - s.x), 3.0); return s.w - (ew ? 16.0 : 0.0); } }
+  return -1.0;
+}
+const float FACE[${NR}] = float[${NR}](${ROOMS.map(r => r[1].toFixed(2)).join(', ')});
+// rec: shopAt's answer, -1 for a room by chance
+vec3 panoRoom(vec3 o, vec3 d, float hw, float H, float D, float rid, bool shop, float rec) {
   if (o.y > H || o.y < 0.0) return vec3(0.012);
   d.x = abs(d.x) < 1e-3 ? 1e-3 : d.x; d.y = abs(d.y) < 1e-3 ? 1e-3 : d.y; d.z = max(d.z, 1e-3);
   float t = min((D - o.z) / d.z, min((sign(d.x) * hw - o.x) / d.x, ((d.y > 0.0 ? H : 0.0) - o.y) / d.y));
   vec3 q = normalize(o + d * t - vec3(0.0, min(1.5, H * 0.45), D * 0.5));
   float h = hash12(vec2(rid * 0.713, 4.7)), h2 = hash12(vec2(rid * 0.291, 9.1));
-  int ri = shop ? int(h * ${ROOM_SHOPS}.0) : ${ROOM_SHOPS} + int(h * ${NR - ROOM_SHOPS}.0);
-  if (h2 < 0.5) q.x = -q.x;
+  int ri = rec >= 0.0 ? int(mod(rec, 16.0)) : shop ? int(h * ${ANY_SHOP}.0) : ${NR - HOMES} + int(h * ${HOMES}.0);
+  float turn = shop ? FACE[ri] - 0.25 : 0.25 * floor(h2 * 8.0);
+  if (rec >= 0.0 ? rec > 31.0 : h2 < 0.5) q.x = -q.x;
   float lod = clamp(log2(max(length(fwidth(q)) * ${(1024 / 6.2832).toFixed(1)}, 1.0)), 0.0, 4.0);
-  float u = fract(atan(q.z, q.x) / 6.28318 + 0.25 * floor(h2 * 8.0)) * 2.0, v = 0.5 - asin(clamp(q.y, -1.0, 1.0)) / 3.14159, e = exp2(lod) * 0.0006;
+  float u = fract(atan(q.z, q.x) / 6.28318 + turn) * 2.0, v = 0.5 - asin(clamp(q.y, -1.0, 1.0)) / 3.14159, e = exp2(lod) * 0.0006;
   vec3 c = textureLod(uBlkC, vec3(clamp(fract(u), e, 1.0 - e), clamp(v, e, 1.0 - e), float(${NS} + ri * 2) + floor(u)), lod).rgb;
   c = mix(c, vec3(0.02, 0.027, 0.045), 0.8 * uNight * smoothstep(0.5, 0.72, min(c.r, min(c.g, c.b))));      // the day outside that room's own windows
   return c * mix(vec3(1.0), c, 0.35) * 1.2;      // (a camera's picture of a room is flatter than the room)
