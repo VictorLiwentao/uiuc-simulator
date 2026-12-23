@@ -14,7 +14,8 @@ const NOISE = `
   float wh(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
   float wn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(wh(i), wh(i + vec3(1,0,0)), f.x), mix(wh(i + vec3(0,1,0)), wh(i + vec3(1,1,0)), f.x), f.y), mix(mix(wh(i + vec3(0,0,1)), wh(i + vec3(1,0,1)), f.x), mix(wh(i + vec3(0,1,1)), wh(i + vec3(1,1,1)), f.x), f.y), f.z); }
   float glint(vec3 p, vec3 v, float far) { vec3 c = floor(p * 24.0); float h = wh(c); if (h < 0.90 || far > 30.0) return 0.0; vec3 r = normalize(vec3(wh(c + 1.7), wh(c + 5.1), wh(c + 9.3)) - 0.5); return pow(abs(dot(r, v)), 60.0) * (1.0 - smoothstep(9.0, 30.0, far)); }
-  vec3 iceCol(vec3 c, vec3 p, vec3 n, vec3 v, float night, out vec3 glow) { float f = pow(1.0 - clamp(abs(dot(n, v)), 0.0, 1.0), 3.0), a = wn(p * vec3(0.9)), b = wn(p * 2.7 + 4.0), k = 1.0 - smoothstep(0.0, 0.028, abs(wn(p * 1.15 + 9.0) - 0.5)); vec3 q = c * (0.55 + 0.6 * a + 0.25 * b); q = mix(q, vec3(0.86, 0.95, 1.0), 0.45 * k + 0.4 * f); glow = c * (0.07 + 0.10 * a) * (1.0 + 1.6 * night) + vec3(0.35, 0.75, 1.0) * f * (0.14 + 0.25 * night) + vec3(0.5, 0.8, 1.0) * k * 0.06; return q; }`;
+  float sh(vec3 p) { return 1.5 * wn(p * 0.42) + wn(p * 1.15) + 0.45 * wn(p * 3.7); }
+  vec3 iceCol(vec3 c, vec3 p, vec3 n, vec3 v, float night, out vec3 glow) { float f = pow(1.0 - clamp(abs(dot(n, v)), 0.0, 1.0), 3.0), a = wn(p * vec3(0.9)), b = wn(p * 2.7 + 4.0), k = (1.0 - smoothstep(0.0, 0.016, abs(wn(p * 0.8 + 9.0) - 0.5))) * smoothstep(0.45, 0.7, wn(p * 0.55 + 20.0)); vec3 q = c * (0.55 + 0.6 * a + 0.25 * b); q = mix(q, vec3(0.86, 0.95, 1.0), 0.32 * k + 0.4 * f); glow = c * (0.07 + 0.10 * a) * (1.0 + 1.6 * night) + vec3(0.35, 0.75, 1.0) * f * (0.14 + 0.25 * night) + vec3(0.5, 0.8, 1.0) * k * 0.06; return q; }`;
 export const NIGHT = { value: 0 };
 // what: 'mix' the joined things (snow settles on what faces up, layer -6 is ice, layer -8 is snow), 'snow', 'ice', 'fir'
 function dressed(m, what) {
@@ -27,10 +28,10 @@ function dressed(m, what) {
   }; m.customProgramCacheKey = () => key + '-winter-' + what; return m;
 }
 const GROUND = (low) => `{ ${low ? '' : ''} vec3 vd = normalize(cameraPosition - vO); float far = length(cameraPosition - vO), ki = 1.0 - smoothstep(-0.08, 0.08, vP.x + wob), ks = (1.0 - smoothstep(-0.05, 0.3, vP.y + wob)) * (1.0 - ki), kc = (1.0 - smoothstep(0.55, 0.72, flatness + wob * 0.35)), low1 = smoothstep(${(R + 0.4).toFixed(1)}, ${(R - 2.2).toFixed(1)}, hgt), kn = (1.0 - ki) * (1.0 - ks) * (1.0 - kc);
-  float big = wn(vO * 0.075 + 3.0); vec3 snow = mix(vec3(0.63, 0.735, 0.93), vec3(0.86, 0.905, 0.985), 0.35 + 0.65 * smoothstep(0.25, 0.75, big * 0.6 + wn(vO * 0.31) * 0.4));
-  ${low ? 'vec3 rN = n;' : 'float r0 = wn(vO * 1.15) + 0.45 * wn(vO * 3.7); vec3 rN = normalize(n - 0.34 * vec3(wn((vO + vec3(0.25, 0.0, 0.0)) * 1.15) + 0.45 * wn((vO + vec3(0.25, 0.0, 0.0)) * 3.7) - r0, wn((vO + vec3(0.0, 0.25, 0.0)) * 1.15) + 0.45 * wn((vO + vec3(0.0, 0.25, 0.0)) * 3.7) - r0, wn((vO + vec3(0.0, 0.0, 0.25)) * 1.15) + 0.45 * wn((vO + vec3(0.0, 0.0, 0.25)) * 3.7) - r0) * (1.0 - smoothstep(14.0, 45.0, far)));'}
+  float big = wn(vO * 0.075 + 3.0); vec3 snow = mix(vec3(0.56, 0.68, 0.91), vec3(0.85, 0.90, 0.985), 0.28 + 0.72 * smoothstep(0.25, 0.75, big * 0.6 + wn(vO * 0.31) * 0.4));
+  ${low ? 'vec3 rN = n;' : 'float r0 = sh(vO); vec3 rN = normalize(n - 0.55 * vec3(sh(vO + vec3(0.25, 0.0, 0.0)) - r0, sh(vO + vec3(0.0, 0.25, 0.0)) - r0, sh(vO + vec3(0.0, 0.0, 0.25)) - r0) * (1.0 - 0.7 * smoothstep(14.0, 60.0, far)));'}
   vec3 gl; vec3 ic = iceCol(mix(vec3(0.16, 0.45, 0.68), vec3(0.45, 0.74, 0.90), wn(vO * 0.35)), vO, n, vd, uNight, gl); float dust = smoothstep(0.55, 0.75, wn(vO * 0.6 + 2.0) + 0.2 * wn(vO * 3.0)) * 0.8; ic = mix(ic, snow, dust);
-  vec3 rock = mix(c * (0.75 + 0.35 * wn(vO * 1.3)), iceCol(vec3(0.25, 0.56, 0.80), vO * 0.8, n, vd, uNight, gl), low1); rock = mix(rock, snow, smoothstep(0.50, 0.66, wn(vec3(hgt * 1.4, 0.0, 0.0) + vO * 0.35) + 0.35 * (flatness - 0.45)) * (1.0 - 0.75 * low1));
+  vec3 rock = mix(mix(vec3(0.15, 0.17, 0.25), vec3(0.33, 0.35, 0.44), wn(vO * 0.45)) * (0.7 + 0.55 * wn(vec3(hgt * 2.3, 1.0, 2.0) + vO * 0.22)), iceCol(vec3(0.25, 0.56, 0.80), vO * 0.8, n, vd, uNight, gl), low1); rock = mix(rock, snow, smoothstep(0.50, 0.66, wn(vec3(hgt * 1.4, 0.0, 0.0) + vO * 0.35) + 0.35 * (flatness - 0.45)) * (1.0 - 0.75 * low1));
   c = mix(c, snow, (1.0 - kc) * (1.0 - ks)); c = mix(c, mix(c, snow, smoothstep(0.52, 0.70, wn(vO * 0.9 + 7.0) + 0.12 * wn(vO * 5.0)) * 0.85), ks); c = mix(c, rock, kc); c = mix(c, ic, ki * (1.0 - kc)); c *= 1.0 - vP.z * 0.8;
   gN = normalize(mix(gN, rN, kn)); if (ki > 0.5 || low1 * kc > 0.5) gN = n; gR = mix(gR, 0.93, kn); gR = mix(gR, mix(0.07, 0.8, dust), ki); gR = mix(gR, 0.22, low1 * kc);
   totalEmissiveRadiance += kn * (vec3(0.9, 0.95, 1.0) * glint(vO, vd, far) * 1.7 + c * vec3(0.018, 0.032, 0.075)) + gl * (1.0 - dust) * max(ki, low1 * kc); }`;
@@ -136,8 +137,8 @@ function init(view) {
 
 // ---------------------------------------------------------------- the sky, all the way from evening to night
 const KEYS = [   // night, dusk, evening
-  { top: '#040a22', mid: '#0f2358', low: '#2b5590', sun: '#bcd4ff', cloud: '#31518c', haze: '#24457f', k: [1, 0.12, 1.25, 0.35], key: '#a9c6ff', kp: 1.35, ab: '#5b80e0', be: '#27488c', fl: 1.05, env: 0.3 },
-  { top: '#16286a', mid: '#6a78c4', low: '#f09aa2', sun: '#ffb48c', cloud: '#e8a0b4', haze: '#a08cc0', k: [0.6, 0.6, 0.35, 0.9], key: '#ffac8e', kp: 2.0, ab: '#8ea6ee', be: '#6a78b4', fl: 0.95, env: 0.42 },
+  { top: '#040a22', mid: '#0f2358', low: '#2b5590', sun: '#bcd4ff', cloud: '#31518c', haze: '#24457f', k: [1, 0.12, 1.9, 0.35], key: '#a9c6ff', kp: 1.35, ab: '#5b80e0', be: '#27488c', fl: 1.05, env: 0.3 },
+  { top: '#16286a', mid: '#6a78c4', low: '#f09aa2', sun: '#ffb48c', cloud: '#e8a0b4', haze: '#a08cc0', k: [0.6, 0.6, 0.55, 0.9], key: '#ffac8e', kp: 2.0, ab: '#8ea6ee', be: '#6a78b4', fl: 0.95, env: 0.42 },
   { top: '#2a5cb4', mid: '#9dbbea', low: '#ffcdb4', sun: '#ffe0b4', cloud: '#fff0ea', haze: '#d9cbe2', k: [0.08, 0.85, 0, 1], key: '#ffd6a6', kp: 2.75, ab: '#bcd2ff', be: '#a4b6dc', fl: 0.85, env: 0.5 },
 ].map(q => { const o = { ...q }; for (const c of ['top', 'mid', 'low', 'sun', 'cloud', 'haze', 'key', 'ab', 'be']) o[c] = C(q[c]); return o; });
 class Heaven {
@@ -148,7 +149,7 @@ class Heaven {
   }
 }
 const MOON = dir(-10, 232), h0 = V();
-function sunAt(b, want) { const day = b.up.dot(SUN); if (day > -0.3) { h0.copy(SUN).addScaledVector(b.up, -day); if (h0.lengthSq() < 0.01) h0.set(1, 0, 0); h0.normalize(); const e = (17 + 30 * Math.max(0, day)) * D; want.copy(h0).multiplyScalar(Co(e)).addScaledVector(b.up, S(e)); } else { const m = b.up.dot(MOON); h0.copy(MOON).addScaledVector(b.up, -m); if (h0.lengthSq() < 0.01) h0.set(1, 0, 0); h0.normalize(); want.copy(h0).multiplyScalar(0.78).addScaledVector(b.up, 0.62); } }
+function sunAt(b, want) { const day = b.up.dot(SUN); if (day > -0.3) { h0.copy(SUN).addScaledVector(b.up, -day); if (h0.lengthSq() < 0.01) h0.set(1, 0, 0); h0.normalize(); const e = (14 + 25 * Math.max(0, day)) * D; want.copy(h0).multiplyScalar(Co(e)).addScaledVector(b.up, S(e)); } else { const m = b.up.dot(MOON); h0.copy(MOON).addScaledVector(b.up, -m); if (h0.lengthSq() < 0.01) h0.set(1, 0, 0); h0.normalize(); want.copy(h0).multiplyScalar(0.78).addScaledVector(b.up, 0.62); } }
 // snow in the air: a box of flakes that goes along with the camera, and stays where it is in the world
 class Flakes {
   constructor(view) { const n = view.low ? 380 : 900, r = rng(33), p = new Float32Array(n * 3), s = new Float32Array(n); for (let i = 0; i < n; i++) { p.set([r(), r(), r()], i * 3); s[i] = r(); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aS', new THREE.BufferAttribute(s, 1)); this.u = { o: { value: V() }, x: { value: V() }, y: { value: V(0, 1, 0) }, z: { value: V() }, t: { value: 0 }, px: { value: 600 } }; this.q = new THREE.Quaternion(); this.up = V(0, 1, 0); this.last = null;
@@ -164,6 +165,7 @@ class Firs {
     let live = false; for (const [f, t] of this.shake) { const q = t + dt; if (q > 5) this.shake.delete(f); else { this.shake.set(f, q); if (q < 0.8) live = true; } } if ((this.t -= dt) > 0 && !live) return; this.t = 0.25; const eye = view.g.camera.position, el = eye.length(), dip = Math.acos(Math.min(1, (R - 3) / el)); let n = 0; this.l.forEach((f, i) => { const a = Math.acos(Math.min(1, eye.dot(f.d) / el)); if (a > dip + Math.acos((R - 3) / (R + f.s + f.p.length() - R + 1))) return; const m = this.mat[i], s = this.shake.get(f); if (s !== undefined && s < 0.8) { M1.copy(m); M1.multiply(M2.makeRotationX(0.12 * S(s * 32) * (1 - s / 0.8))); this.M.setMatrixAt(n++, M1); } else this.M.setMatrixAt(n++, m); }); this.M.count = n; this.M.instanceMatrix.needsUpdate = true;
   }
 }
+const t9 = V(), clampc = (x) => Math.max(-1, Math.min(1, x));
 const M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4();
 
 export default {
@@ -189,5 +191,6 @@ export default {
     // a snow angel, and small snow people who watch
     for (const v of [X.lift.station]) view.put(v.at(-1.5, 0), (add) => { void add; });
   },
-  dress(view, w) { w.things.push(new Heaven(view)); w.things.push(new Flakes(view)); w.things.push(new Firs(view, w.S.firs)); },
+  dress(view, w) { const still = view.moving.filter(s => !s.move && !s.own && !s.falls && s.mesh); w.things.push({ draw() { const eye = view.g.camera.position, el = eye.length(), dip = Math.acos(Math.min(1, (R - 3) / el)), far = view.swoop && view.low ? 50 : 110; for (const s of still) s.mesh.visible = Math.acos(clampc(eye.dot(s.n) / el)) < dip + Math.acos((R - 3) / (R + s.h + 2)) && t9.setFromMatrixPosition(s.mesh.matrix).distanceTo(eye) < far; } });
+    w.things.push(new Heaven(view)); w.things.push(new Flakes(view)); w.things.push(new Firs(view, w.S.firs)); },
 };
