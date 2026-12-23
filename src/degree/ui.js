@@ -4,7 +4,7 @@
 //     one, and a new semester's big moment (progress.js) comes after it, not with it.
 //   · the Degree tab: menu.open('degree').
 import { bus } from '../bus.js';
-import { CLASSES, KINDS, frac } from './classes.js';
+import { CLASSES, KINDS, BY, frac } from './classes.js';
 import { GRAD, LADDER } from './ladder.js';
 import { drawBadge } from '../fun/games.js';
 import { esc } from '../fun/ui.js';
@@ -24,11 +24,12 @@ const fmtD = (d) => (d > 950 ? (d / 1000).toFixed(1) + ' km' : Math.max(10, Math
 const hrs = (n) => `${n} hour${n === 1 ? '' : 's'}`;
 
 const CSS = `
-#class-up { position: absolute; left: 50%; top: 15%; transform: translateX(-50%); width: min(calc(430px * var(--s)), calc(100vw - 28px)); box-sizing: border-box; pointer-events: none; z-index: 26; opacity: 0; visibility: hidden;
+#class-up { position: absolute; left: 0; right: 0; margin: 0 auto; top: 15%; width: min(calc(430px * var(--s)), calc(100vw - 28px)); box-sizing: border-box; pointer-events: none; z-index: 26; opacity: 0; visibility: hidden;
   display: grid; grid-template-columns: auto 1fr; column-gap: 15px; align-items: center; padding: 13px 18px 13px 14px; border-radius: 6px; color: #13294b; font-family: var(--ui);
   background: linear-gradient(180deg, #fbf4e4, #f1e5cb); box-shadow: 0 14px 40px rgba(0,0,0,.42), inset 0 0 0 1px rgba(154,116,32,.35), inset 0 0 0 4px #fbf4e4, inset 0 0 0 5px rgba(154,116,32,.28); }
 #class-up.on { visibility: visible; animation: cuIn var(--d, 4.4s) cubic-bezier(.2,.9,.25,1) both; }
-@keyframes cuIn { 0% { opacity: 0; translate: 0 -26px; } 7% { opacity: 1; translate: 0 4px; } 10%, 90% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -14px; } }
+/* (transform only: hudlayout.js moves it with translate) */
+@keyframes cuIn { 0% { opacity: 0; transform: translateY(-26px); } 7% { opacity: 1; transform: translateY(4px); } 10%, 90% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-14px); } }
 #class-up .h { grid-row: 1 / 3; width: calc(58px * var(--s)); height: calc(58px * var(--s)); border-radius: 50%; display: grid; place-content: center; text-align: center; color: #fff8e6; background: radial-gradient(circle at 35% 28%, #f6d892, #c9973a 58%, #93681d); box-shadow: 0 2px 6px rgba(90,60,10,.45), inset 0 0 0 2px rgba(255,248,224,.55); animation: cuStamp .5s .28s cubic-bezier(.2,1.6,.4,1) both; }
 @keyframes cuStamp { 0% { scale: 2.1; opacity: 0; rotate: -16deg; } 100% { scale: 1; opacity: 1; rotate: -6deg; } }
 #class-up .h b { font-size: calc(23px * var(--s)); font-weight: 900; line-height: .95; text-shadow: 0 1px 2px rgba(80,50,0,.6); } #class-up .h small { font-size: calc(9px * var(--s)); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
@@ -64,6 +65,7 @@ const CSS = `
 .dg-c b { font-size: calc(15px * var(--s)); line-height: 1.25; display: block; } .dg-c small { font-size: calc(12.5px * var(--s)); opacity: .72; line-height: 1.35; display: block; } .dg-c .cd { font-size: calc(10.5px * var(--s)); font-weight: 800; letter-spacing: .1em; opacity: .6; } .dg-c .pg { height: 4px; border-radius: 4px; background: rgba(244,234,216,.14); margin-top: 5px; max-width: 200px; overflow: hidden; } .dg-c .pg i { display: block; height: 100%; background: #ffb13d; }
 .dg-c .r { text-align: right; font-size: calc(12.5px * var(--s)); font-weight: 800; white-space: nowrap; color: #ffd28a; } .dg-c .r button { display: block; margin: 3px 0 0 auto; padding: 7px 13px; min-height: 36px; border-radius: 99px; border: 1px solid rgba(244,234,216,.32); color: var(--ink); font-weight: 700; font-size: calc(12.5px * var(--s)); }
 .dg-c.lock { opacity: .55; }
+.dg-cr { font-size: calc(12.5px * var(--s)); font-weight: 700; color: #ffd28a; line-height: 1.35; margin-top: 2px; } .dg-cr.ok { display: flex; align-items: center; gap: 5px; color: #a9dcb4; } .dg-cr svg { width: 1.15em; height: 1.15em; flex: none; }
 @media (max-width: 760px) { .dg-next { grid-template-columns: 1fr; } .dg-ch > button span { display: none; } .dg-ch > button b { flex: 1; } .dg-hr { text-align: left; } }
 `;
 
@@ -74,6 +76,11 @@ export class DegreeUI {
     const el = this.el = document.createElement('div'); el.id = 'class-up'; game.hud.root.appendChild(el);
     bus.on('class', (d) => { this.q.push(d); this.wait = 0; });
     game.hud.menu.addTab('degree', 'Degree', (root) => this.tab(root), { after: 'map' });
+  }
+  // how a game or a person stands with your degree: one short line for the other tabs
+  credit(...ids) {
+    const D = this.D, L = ids.map(i => BY[i]).filter(Boolean), c = L.find(c => !D.has(c.id)); if (!L.length) return '';
+    return c ? `<div class="dg-cr">${hrs(c.hours)} of credit${c.kind === 'master' ? ` for honors: ${esc(c.how)}` : ''}</div>` : `<div class="dg-cr ok">${TICK} ${hrs(L.reduce((a, c) => a + c.hours, 0))} of credit</div>`;
   }
   // something still to be said (the semester's moment waits for it)
   get pending() { return !!(this.q.length || this.on); }

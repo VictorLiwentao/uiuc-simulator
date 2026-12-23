@@ -110,7 +110,7 @@ const PAGE = (HOLD, WHY) => {
   // watching: what lasts longer than HOLD seconds is a fault; and how long each toast and place name could be read
   const since = new Map(), gone = new Map(), W8 = window.__hud = { bad: new Map(), seen: new Map(), back: true, scene: '', clashes, all: () => all().map(p => `${p.n} ${say(p.b.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]))}`) };
   // the words of every message on the screen, whether or not they can be seen; and whether they can
-  const MSG = '#toasts .toast .tt, #banner .bt, #fun-splash .t, #soc-card .t, #soc-chat .ln, #soc-chat .in, #prompt span, #travel .coach .tx, #sem-up .su-t, #celebrate .ct';
+  const MSG = '#toasts .toast .tt, #banner .bt, #fun-splash .t, #soc-card .t, #soc-chat .ln, #soc-chat .in, #prompt span, #travel .coach .tx, #class-up .n, #sem-up .su-t, #celebrate .ct';
   const canSee = (e) => { if (!e.getClientRects().length) return false; let o = 1; for (let q = e; q && q !== document.body; q = q.parentElement) { if (q.matches('.hl-wait, .hl-skip, .later')) return false; const c = getComputedStyle(q); if (c.visibility === 'hidden') return false; o *= +c.opacity; } return o > 0.6; };
   const text = (e) => (e.tagName === 'INPUT' ? 'the chat box' : e.textContent);
   let last = 0, prev = 0;
@@ -151,6 +151,7 @@ const SCENES = {
   talk: { ms: 2600, run: () => { const Q = game.fun.quests, n = Object.values(Q.npcs)[0]; sim.tp(n.x + 1.2, n.z + 1.4, -0.7); setTimeout(() => { Q.talk(n); game.fun.dlg.shown = 400; }, 500); } },
   quest: { ms: 2200, run: () => { const g = game; g.guide.begin(3); g.fun.ui.showSplash('Quest started', 'Squirrel Census', 'Count the squirrels on the Main Quad before the bell. Look up in the trees too.'); g.hud.toast('Quest', 'Follow the gold flag on the compass.', 5000); g.hud.showBanner('Main Quad', 'University of Illinois', 'Discovered'); } },
   race: { ms: 4300, run: () => { const g = game; g.guide.stop(); sim.tp(-62, -300, 0); const p = g.fun.races.prompt({ x: -62, z: -300 }); p.onInteract(); g.hud.toast('Next goal', 'Pose with the Alma Mater · 210 m', 4000); } },
+  credit: { ms: 1800, run: () => { const g = game; sim.tp(2, 60, 0); sim.look(0, 0.12, 4.6); g.guide.begin(1); g.hud.toast('New place', 'Main Quad', 4000); g.degree.ui.slip([{ code: 'KIN 470', name: 'The Goalie Watches You Back', hours: 3 }, { code: 'HIST 320', name: 'Keeper of Traditions', hours: 3 }, { code: 'X', name: 'X', hours: 2 }]); g.hud.showBanner('Main Quad', 'University of Illinois', 'Discovered'); } },
   semester: { ms: 2400, run: () => { const g = game; sim.tp(2, 60, 0); sim.look(0, 0.12, 4.6); g.guide.begin(1); g.hud.toast('New place', 'Main Quad', 4000); g.progress.moment(1, 2); g.hud.showBanner('Foellinger Auditorium', 'University of Illinois', 'Discovered'); } },
   degree: { ms: 2200, run: () => { const g = game; g.progress.moment(8, 9); g.travel.coach('travel', true); } },
   suit: { ms: 2600, run: () => { const g = game; g.guide.begin(5); g.gadgets.setSuit(true); g.hud.toast('Illini Suit', 'Hold the swing button near a tall building.', 5000); } },
@@ -172,7 +173,7 @@ const SCENES = {
 const CLEAR = () => {
   const g = game, F = g.fun, h = g.hud; window.__prompt = window.__goal = window.__marks = window.__panel = window.__streak = null;
   if (F.dlg.on) F.dlg.close(true); if (F.races.run) F.races.stop();
-  F.ui.splashQ.length = 0; F.ui.splash.classList.remove('on'); F.ui.splashUntil = 0; g.progress.after = null; g.progress.endMoment();
+  F.ui.splashQ.length = 0; F.ui.splash.classList.remove('on'); F.ui.splashUntil = 0; g.progress.after = null; g.progress.endMoment(); g.degree.ui.on = false; g.degree.ui.q.length = 0; g.degree.ui.el.classList.remove('on');
   h.$('#toasts').innerHTML = ''; if (h.banners) h.banners.length = 0; h.bannerTimer = h.bannerGap = 0; h.$('#banner').classList.remove('show'); h.$('#banner').style.opacity = 0;
   if (g.social.text.isOpen) g.social.text.close(false); g.social.text.lines.length = 0; g.social.text.render(true); g.gadgets.ui.pop.classList.remove('go');
   g.social.resCur = null; g.social.$('#soc-res').classList.remove('on');   // (the results of a campus event that was on, by the clock on the wall, when the page loaded)
