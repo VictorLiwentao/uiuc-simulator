@@ -79,7 +79,7 @@ export class GadgetFX {
   // a dust ring kicked out over the ground (a landing), r: how hard
   dust(x, y, z, k = 1, color) {
     const n = Math.round(10 + k * 18);
-    for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random() * 0.3, s = (3 + Math.random() * 3) * (0.6 + k * 0.7); this.puff('dust', x + Math.cos(a) * 0.4, y + 0.15, z + Math.sin(a) * 0.4, { vx: Math.cos(a) * s, vy: 0.4 + Math.random() * 1.2, vz: Math.sin(a) * s, speed: 0, size: 0.9 + k * 0.7, color }); }
+    for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random() * 0.3, s = (3.5 + Math.random() * 3.5) * (0.6 + k * 0.7); this.puff('dust', x + Math.cos(a) * 0.4, y + 0.15, z + Math.sin(a) * 0.4, { vx: Math.cos(a) * s, vy: 0.2 + Math.random() * 0.6, vz: Math.sin(a) * s, speed: 0, size: 0.6 + k * 0.3, alpha: 0.34, life: 0.9, color }); }   // (low and thin: the landing itself is what one looks at)
     if (k > 0.6) this.ring(x, y + 0.06, z, 3 + k * 6, 0.45, '#fff2d8');
   }
   // ---------------------------------------------------------------- rings

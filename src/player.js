@@ -7,6 +7,7 @@ import { Character, loadLook } from './people.js';
 import { makeBike } from './vehicles.js';
 import { bus } from './bus.js';
 import { plantFeet } from './footing.js';
+import { OnFoot } from './onfoot.js';
 // The people themselves (looks, the Character rig, the crowd) live in people.js; re-exported for older imports.
 export { Character, LOOKS, loadLook, saveLook } from './people.js';
 
@@ -402,7 +403,7 @@ export class Player {
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.yaw = 0; this.facing = 0;
     this.phase = 0; this.vy = 0; this.onGround = true; this.collision = collision;
     this.riding = false; this.speed = 0; this.t = 0; this.stun = 0; this.sitting = false;
-    this.radius = 0.35; this.boost = 1;
+    this.radius = 0.35; this.boost = 1; this.foot = new OnFoot(this);   // (the moves outdoors)
     // hoverboard
     this.scene = scene;
     this.board = buildBoard(); this.board.visible = false; this.leanG.add(this.board);
@@ -435,7 +436,7 @@ export class Player {
     return true;
   }
   // Board on/off. Returns 'on', 'off' (stepped off), 'landing' (high up: the board comes down first, then you step off)
-  // or 'roof' (refused: you can't step off onto a roof, the walking physics only knows the ground).
+  // or 'roof' (refused: nothing solid to stand on right here, such as a roof's thin edge).
   setBoard(on, snap = false) {
     if (on) {
       if (this.boarding) { this.landTo = null; return 'on'; }
@@ -450,17 +451,19 @@ export class Player {
       return 'on';
     }
     if (!this.boarding) return 'off';
-    if (this.floorY > BOARD.roof) return 'roof';
+    if (!this.canStep()) return 'roof';
     if (this.pos.y - this.floorY > BOARD.ge + 0.3) { this.landTo = 'foot'; return 'landing'; }
     this.dismount(snap); return 'off';
   }
+  // the walking moves find the same roof under us as the board does (within a step)
+  canStep() { return this.floorY <= BOARD.roof || Math.abs(this.foot.floor(this.pos.x, this.pos.z, this.floorY, 0.6) - this.floorY) < 0.6; }
   // snap: straight onto the ground (stepping off to interact with something); otherwise a little hop down
   dismount(snap = false) {
     if (this.boarding) bus.emit('ride', { what: 'board', on: false });
     this.boarding = false; this.board.visible = false; this.glow.visible = false; this.landTo = null;
     this.leanG.rotation.x = 0; resetBoardPose(this.char); this.trail.reset();
     this.vy = 1.0; this.onGround = false; this.speed = Math.min(this.speed, 6);
-    if (snap) { this.pos.y = 0; this.vy = 0; this.onGround = true; this.speed = 0; this.obj.position.copy(this.pos); }
+    if (snap) { this.pos.y = this.floorY > BOARD.roof ? this.foot.floor(this.pos.x, this.pos.z, this.floorY, 0.6) : 0; this.vy = 0; this.onGround = true; this.speed = 0; this.obj.position.copy(this.pos); }
   }
   // Highest top under (x, z) that something at height y is above: the ground (0) or a roof / plinth.
   floorAt(x, z, y) { return this.collision.floorAt(x, z, y); }
@@ -575,7 +578,7 @@ export class Player {
     if (this.stun > 0) this.stun -= dt;
     // ---- auto-landing (V or B up in the air) finishes once settled
     if (this.landTo && this.alt < B.hover + 0.35 && Math.abs(this.vy) < 1.5) {
-      if (floor > B.roof) { this.landTo = null; this.notice = ['Rooftop', "You can't step off up here. Fly down to the ground first."]; }
+      if (!this.canStep()) { this.landTo = null; this.notice = ['Rooftop', 'Nothing to stand on right here. Move in from the edge.']; }
       else {
         const to = this.landTo; this.dismount();
         if (to === 'bike') this.setBike(true);
@@ -612,10 +615,13 @@ export class Player {
     this._last.copy(this.pos);
     return Math.hypot(moved / Math.max(dt, 1e-4), this.vy);
   }
+  waveArm(t) { waveArm(this.char, t); }
   update(dt, input, camYaw, extForce) {
     this.t += dt;
-    if (this.boarding) return this.updateBoard(dt, input, camYaw, extForce);
+    if (this.boarding) { this.foot.away = true; this.camY = undefined; return this.updateBoard(dt, input, camYaw, extForce); }
     if (input.setBoarding) input.setBoarding(false);
+    if (!this.riding && this.surface && !this.surface.solid) return this.foot.update(dt, input, camYaw, extForce);
+    this.foot.away = true; this.camY = undefined;
     let [ax, ay] = this.stun > 0 ? [0, 0] : input.axis();
     if (this.steerBy && this.riding) { ay = this.steerBy(dt, ax, ay); ax = 0; camYaw = this.facing; }   // (over the handlebars: handlebar.js)
     const sprint = input.isSprint();
@@ -646,7 +652,7 @@ export class Player {
     const wasAir = !this.onGround;
     this.vy -= 12 * dt; this.pos.y += this.vy * dt;
     // indoors the floor has real heights (stairs, a mezzanine): stand on it, and stay on it walking down steps
-    const solid = this.surface && this.surface.solid, fl = solid ? this.surface.height(this.pos.x, this.pos.z) : 0;
+    const solid = this.surface && this.surface.solid, fl = solid ? this.surface.height(this.pos.x, this.pos.z) : this.pos.y > 0.3 ? this.foot.floor(this.pos.x, this.pos.z, this.pos.y) : 0;   // (a bike taken out on a roof stays up there)
     const vyHit = this.vy;
     if (this.pos.y <= fl || (solid && this.onGround && this.vy <= 0 && this.pos.y - fl < 0.4)) { this.pos.y = fl; this.vy = 0; this.onGround = true; }
     else if (solid) this.onGround = false;

@@ -5,21 +5,31 @@
 //   findAnchor: picks the swing point the way a good swinging game does: ahead of you (further at speed), above, a
 //     little to one side (sides alternate for a rhythm), on a real wall or roof edge of the campus, or high in a big
 //     tree where there are no buildings (the Quad's elms). Scored so the arc is long and the bottom clears the ground.
-//     Above the rooftops (Champaign is low: half the buildings are under 13 m) it catches what's AHEAD even when it's
-//     lower than you: a roof corner or a treetop. The line stays slack as you fall, then goes taut and swings you
-//     round that real point. Only the Boosted suit gets sky anchors (high and ahead, when nothing real is in reach).
+//     Above the rooftops (Champaign is low: half the buildings are under 13 m) it catches a roof corner or a treetop
+//     AHEAD even when it's lower than you, if you will have fallen under it by the time you get there: the line stays
+//     slack until then. Only the Boosted suit gets sky anchors (high and ahead, when nothing real is in reach).
 //   findTarget: what the crosshair is on, for a point launch: the top edge of the wall you aim at, or the roof.
 import * as THREE from 'three';
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
 
+// the line is a twisted cord: strands across it, round in the light, soft at its edges
+let _cord = null;
+function cordTexture() {
+  if (_cord) return _cord;
+  const c = document.createElement('canvas'); c.width = 16; c.height = 32; const x = c.getContext('2d');
+  const g = x.createLinearGradient(0, 0, 16, 0); g.addColorStop(0, '#93a9c6'); g.addColorStop(0.35, '#ffffff'); g.addColorStop(0.65, '#f4f8ff'); g.addColorStop(1, '#8198b8'); x.fillStyle = g; x.fillRect(0, 0, 16, 32);
+  x.strokeStyle = 'rgba(80,102,140,0.55)'; x.lineWidth = 2.4; for (let y = -32; y < 64; y += 16) { x.beginPath(); x.moveTo(-2, y + 18); x.lineTo(18, y); x.stroke(); }
+  _cord = new THREE.CanvasTexture(c); _cord.wrapT = THREE.RepeatWrapping; _cord.colorSpace = THREE.SRGBColorSpace; _cord.anisotropy = 4; return _cord;
+}
 export class WebLine {
   constructor(scene, n = 22) {
     this.n = n; this.P = new Float32Array(n * 2 * 3);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(this.P, 3).setUsage(THREE.DynamicDrawUsage));
+    this.U = new Float32Array(n * 4); for (let i = 0; i < n; i++) this.U[i * 4 + 2] = 1; g.setAttribute('uv', new THREE.BufferAttribute(this.U, 2).setUsage(THREE.DynamicDrawUsage));
     const idx = []; for (let i = 0; i < n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(idx);
-    this.mat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#f2f7ff'), transparent: true, opacity: 1, side: THREE.DoubleSide, depthWrite: false, fog: false, forceSinglePass: true });
+    this.mat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffffff'), map: cordTexture(), transparent: true, opacity: 1, side: THREE.DoubleSide, depthWrite: false, fog: false, forceSinglePass: true });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 4; this.mesh.name = 'web-line';
     scene.add(this.mesh);
     this.S = new THREE.Vector3(); this.E = new THREE.Vector3(); this.state = 'off'; this.t = 0; this.p = 0; this.wave = 0; this.fade = 1; this.dur = 0.1;
@@ -28,6 +38,7 @@ export class WebLine {
   shoot(from, to, speed = 240) { this.S.copy(from); this.E.copy(to); this.state = 'shoot'; this.t = 0; this.p = 0; this.wave = 0.35; this.fade = 1; this.dur = Math.max(0.05, from.distanceTo(to) / speed); this.mesh.visible = true; }
   // a miss: the line flies out and drops
   fizzle(from, dir, len = 30) { this.shoot(from, _a.copy(from).addScaledVector(dir, len)); this.state = 'miss'; }
+  bend(to) { this.E.copy(to); }   // (round a building's edge: the rest of it is out of sight behind)
   release() { if (this.state === 'off') return; this.state = 'snap'; this.t = 0; }
   off() { this.state = 'off'; this.mesh.visible = false; }
   get attached() { return this.state === 'shoot' && this.p >= 1 || this.state === 'hold'; }
@@ -59,12 +70,12 @@ export class WebLine {
       // ribbon: perpendicular to the line and the view, width growing with distance so it never vanishes
       this.view.subVectors(cam0, pt); const dist = this.view.length();
       this.side.crossVectors(this.dir, this.view); const sl = this.side.length() || 1;
-      const width = Math.max(0.022, dist * 0.0021) * (0.85 + 0.3 * (1 - u));
-      this.side.multiplyScalar(width / sl);
+      const width = Math.max(0.015, dist * 0.0019) * (0.85 + 0.3 * (1 - u));
+      this.side.multiplyScalar(width / sl); this.U[i * 4 + 1] = this.U[i * 4 + 3] = u * L / Math.max(0.16, dist * 0.02);
       P[i * 6] = pt.x + this.side.x; P[i * 6 + 1] = pt.y + this.side.y; P[i * 6 + 2] = pt.z + this.side.z;
       P[i * 6 + 3] = pt.x - this.side.x; P[i * 6 + 4] = pt.y - this.side.y; P[i * 6 + 5] = pt.z - this.side.z;
     }
-    this.mesh.geometry.attributes.position.needsUpdate = true;
+    this.mesh.geometry.attributes.position.needsUpdate = this.mesh.geometry.attributes.uv.needsUpdate = true;
     this.mat.opacity = 0.95 * this.fade;
   }
 }
@@ -83,9 +94,10 @@ export function treesNear(trees, x, z, r, out) {
 const _trees = [];
 
 // com: body centre; vel: velocity; fwd: camera forward (used when slow); side: preferred side (+1 right, -1 left)
-export function findAnchor(sky, trees, com, vel, fwd, side, ground = 0, boost = false) {
+export function findAnchor(sky, trees, com, vel, fwd, wish, side, ground = 0, boost = false) {
   const sp = Math.hypot(vel.x, vel.z);
   const h = sp > 4 ? _d.set(vel.x, 0, vel.z).normalize() : _d.set(fwd.x, 0, fwd.z).normalize();
+  if (sp > 4 && wish) { h.x += wish.x * 0.7; h.z += wish.z * 0.7; if (h.lengthSq() > 0.05) h.normalize(); else h.set(wish.x, 0, wish.z).normalize(); }   // (where you steer counts too)
   if (h.lengthSq() < 0.5) h.set(0, 0, -1);
   const right = _e.set(-h.z, 0, h.x);
   const f0 = Math.min(26, Math.max(9, 8 + sp * 0.45));
@@ -100,6 +112,7 @@ export function findAnchor(sky, trees, com, vel, fwd, side, ground = 0, boost = 
     let s = Math.abs(f - f0) + Math.abs(up - (12 + sp * 0.15)) * 0.45 + Math.abs(lat - side * 5) * 0.3;
     if (bottom < ground + 1.2) s += (ground + 1.2 - bottom) * 0.25;
     if (kind === 'tree') s += 3.5;
+    if (kind === 'wall') s += 7 * Math.max(0, -(n.x * h.x + n.z * h.z) - 0.55) * (Math.abs(lat) < 7 ? 1 : 0.4);   // (a wall you'd fly straight into: rather one beside the way)
     if (wide) s += 10;
     if (s < best.s) { best.s = s; best.p.copy(p); best.n.copy(n); best.kind = kind; best.L = L; best.side = lat >= 0 ? 1 : -1; }
   };
@@ -132,12 +145,15 @@ export function findAnchor(sky, trees, com, vel, fwd, side, ground = 0, boost = 
   }
   // high over low roofs, or nothing good above: catch a real roof corner or treetop ahead, even below you
   if (best.s > 6) {
+    const floor = sky.floor(com.x + h.x * f0, com.z + h.z * f0, com.y, 0)[0];
     const cx = com.x + h.x * f0 * 1.3, cz = com.z + h.z * f0 * 1.3, f1 = f0 * 1.3;
     const catchAt = (p, kind) => {
       _a.subVectors(p, com); const L = _a.length();
-      if (L < 8 || L > 62 || p.y < ground + 6 || p.y < com.y - 24) return;
+      if (L < 8 || L > 62 || p.y < floor + 6 || p.y < com.y - 24) return;
       const f = _a.x * h.x + _a.z * h.z, lat = _a.x * right.x + _a.z * right.z;
       if (f < 6 || f > 55 || Math.abs(lat) > 32) return;
+      const tf = f / Math.max(9, sp), fall = com.y + vel.y * tf - 12 * tf * tf;   // (how high you will be when you get there)
+      if (Math.max(floor + 1.7, fall) > p.y - 3) return;
       let s = 6 + Math.abs(f - f1) * 0.5 + Math.max(0, com.y - p.y) * 0.35 + Math.abs(lat - side * 6) * 0.25 + (kind === 'tree' ? 2 : 0);
       if (s >= best.s) return;
       _b.copy(_a).divideScalar(L);
@@ -146,12 +162,12 @@ export function findAnchor(sky, trees, com, vel, fwd, side, ground = 0, boost = 
     };
     const blocks = sky.near(cx, cz, 30).slice();
     for (const b of blocks) {
-      if (b.h < ground + 6) continue;
+      if (b.h < floor + 6) continue;
       const mx = (b.x0 + b.x1) / 2, mz = (b.z0 + b.z1) / 2, o = b.outer, st = Math.max(1, Math.floor(o.length / 24));
       for (let i = 0; i < o.length; i += st) {
         const [x, z] = o[i], dx = x - mx, dz = z - mz, dl = Math.hypot(dx, dz) || 1;
         const t = b.hf ? sky.topAt(b, x - dx / dl * 0.9, z - dz / dl * 0.9) : b.h;   // the roof just inside that corner
-        if (t < ground + 6) continue;
+        if (t < floor + 6) continue;
         catchAt(_c.set(x + dx / dl * 0.3, t + 0.1, z + dz / dl * 0.3), 'edge');   // just outside the corner, at the roofline
       }
     }
@@ -164,9 +180,12 @@ export function findAnchor(sky, trees, com, vel, fwd, side, ground = 0, boost = 
   const top = Math.min(ground + 44, Math.max(ground + 20, com.y + 13));   // a ceiling: ~40 m up you fall back into range
   if (top - com.y > 6 && (sky.near(com.x, com.z, 45).length || treesNear(trees, com.x, com.z, 55, _trees).length)) {
     const f = f0 * 1.15, up = top - com.y;
-    best.p.set(com.x + h.x * f + right.x * side * 4, com.y + up, com.z + h.z * f + right.z * side * 4);
-    best.n.copy(DOWN); best.kind = 'sky'; best.L = best.p.distanceTo(com); best.side = side; best.s = 50;
-    return best;
+    for (const o of [4, -4, 14, -14]) {   // (nothing between you and it, and nothing just beyond the swing)
+      best.p.set(com.x + h.x * f + right.x * side * o, com.y + up, com.z + h.z * f + right.z * side * o);
+      _b.subVectors(best.p, com); best.L = _b.length(); if (sky.ray(com, _b.divideScalar(best.L), best.L, hit)) continue;
+      best.n.copy(DOWN); best.kind = 'sky'; best.side = o > 0 ? side : -side; best.s = 50;
+      return best;
+    }
   }
   return null;
 }

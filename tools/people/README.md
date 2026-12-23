@@ -99,4 +99,7 @@ node tools/people/outfits.mjs 8127 $W/outfits
 python3 -I tools/people/faces.py $W/outfits data/people/people.json data/people/outfits.webp outfits
 ```
 
+The Illini Suit's two bodies (`data/people/suit_*.bin`) are shaped out of four of these people. After changing m22, m29,
+f17 or f22, or the bones, make them again: `sh tools/people/suit/make.sh $W/suit`, then `npm run suit`.
+
 The steps are deterministic: run on the same downloads, they give the files in `data/people/` byte for byte.

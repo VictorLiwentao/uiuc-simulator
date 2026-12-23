@@ -409,8 +409,16 @@ const BEGIN = /* glsl */`
   vBark = vec3(aBark.x, aBark.y * length(instanceMatrix[1].xyz), aBark.z * length(instanceMatrix[0].xyz));
   // how far this tree's trunk has gone from the camera's way: sooner when it stands across the view (between the camera
   // and the player), at arm's length when off to one side
+  #ifdef TREE_ROUND
+  float footD = distance((modelMatrix * instanceMatrix * vec4(0.0, 0.1, 0.0, 1.0)).xyz, cameraPosition);   // (planets: up is not y)
+  #else
   float footD = distance((modelMatrix * instanceMatrix[3]).xz, cameraPosition.xz);
+  #endif
   vGone = max(smoothstep(1.9, 1.1, footD), smoothstep(4.5, 3.2, footD) * (1.0 - smoothstep(0.9, 1.1, abs((modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).x))));
+  #ifdef TREE_ROUND
+  { vec3 crown = (modelViewMatrix * instanceMatrix * vec4(0.0, 0.62, 0.0, 1.0)).xyz;   // (planets: a crown the camera flies through, or that fills the way to the player, goes as a whole)
+    vGone = max(vGone, (1.0 - smoothstep(2.6, 4.2, length(crown.xy))) * smoothstep(-4.5, -3.0, -crown.z) * (1.0 - smoothstep(4.2, 6.0, -crown.z))); }
+  #endif
   // twigs stay about a pixel wide (up to four times their girth): thinner they vanish, and their leaves hang in the air
   if (vLeaf < 0.5) {
     float sc = length(instanceMatrix[0].xyz), rad = aBark.z * 0.159 * sc;
@@ -478,7 +486,11 @@ const ALPHA = /* glsl */`
       #ifdef TREE_PHOTO
       float fade = vLeaf > 0.5 ? smoothstep(2.6, 1.1, fl0)
       #else
+      #ifdef TREE_ROUND
+      float fade = vLeaf > 0.5 ? max(vGone, smoothstep(5.0, 2.0, fl0))
+      #else
       float fade = vLeaf > 0.5 ? smoothstep(7.0, 2.6, fl0)
+      #endif
       #endif
         : max(vGone, smoothstep(1.8, 0.9, fl0));
       float grain = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
@@ -597,10 +609,10 @@ function lightsChunk() {
 
 // photo: the rich street's trees (block-trees.js), whose leaves are photographs in their autumn colours. aTint then is a
 // slight shift of colour and, in w, how much of the crown still hangs (each card has a number of its own in aBark.x).
-export function treeMaterial(atlas, far, a2c, photo = false) {
+export function treeMaterial(atlas, far, a2c, photo = false, round = false) {
   const m = new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.72, metalness: 0 });
   m.alphaToCoverage = a2c;   // soft leaf edges wherever there is MSAA
-  Object.assign(m.defines, { SHADOW_ONE_TAP: '' }, far ? { TREE_FAR: '' } : {}, photo ? { TREE_PHOTO: '' } : {});   // (sunshadow.js)
+  Object.assign(m.defines, { SHADOW_ONE_TAP: '' }, far ? { TREE_FAR: '' } : {}, photo ? { TREE_PHOTO: '' } : {}, round ? { TREE_ROUND: '' } : {});   // (sunshadow.js)
   fogify(m, (shader) => {
     shader.uniforms.uTime = U.uTime; shader.uniforms.uWind = U.uWind;
     texUniforms(shader);

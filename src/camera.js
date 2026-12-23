@@ -36,6 +36,7 @@ export class CameraRig {
     C.near(x, z, (p) => {
       if (best <= 0) return;
       if ((p.rec && p.rec.hf ? p.rec.top : p.h) < y - 0.5) return;   // under the camera: floorAt has it
+      if (y >= 1.5 && C.covered(p)) return;
       if (x < p.minx - best || x > p.maxx + best || z < p.minz - best || z > p.maxz + best) return;
       if (Collision.pip(x, z, p.outer) && !p.holes.some(h => Collision.pip(x, z, h))) { best = 0; return; }
       best = Math.min(best, ringDist(x, z, p.outer)); for (const h of p.holes) best = Math.min(best, ringDist(x, z, h));
@@ -97,7 +98,7 @@ export class CameraRig {
       if (Math.abs(d) < 2.3) this.yaw += d * Math.min(1, dt * (player.riding || board ? 1.5 : 0.9) * (X && X.follow || 1) * Math.min(1, player.speed / 4));
     }
     this.headUp += ((board ? 1.45 : player.riding ? 1.75 : 1.6) - this.headUp) * Math.min(1, dt * 6);
-    const raw = this.tmp.set(player.pos.x, player.pos.y + this.headUp, player.pos.z);
+    const raw = this.tmp.set(player.pos.x, (player.camY !== undefined && !board && !player.riding && !(X && X.dist) ? player.camY : player.pos.y) + this.headUp, player.pos.z);
     if (!this.hasHead || this.headS.distanceTo(raw) > (board || (X && X.dist) ? 12 : 6)) { this.headS.copy(raw); this.hasHead = true; }
     else this.headS.lerp(raw, 1 - Math.exp(-dt * 16));
     const head = this.headS;

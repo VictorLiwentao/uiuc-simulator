@@ -8,6 +8,7 @@ import { buildBuildings } from './buildings.js';
 import { buildGround } from './ground.js';
 import { planCourts, buildCourts, solidCourts } from './courts.js';
 import { Trees, FAR_SHAPE } from './trees.js';
+import { MoveFx } from './movefx.js';
 import { Collision } from './collision.js';
 import { Input } from './input.js';
 import { Player } from './player.js';
@@ -425,9 +426,11 @@ async function boot() {
   const lamps = game.lamps = new Lamps(game);
   const interiors = game.interiors = new Interiors(game);   // enterable buildings and shops
   const title = game.title = new Title(game);               // the title menu and the start / travel picker
+  const moveFx = game.moveFx = new MoveFx(game);
   const gadgets = game.gadgets = new Gadgets(game);         // the Illini Suit and the human cannon
   const eyes = params.has('noeyes') ? null : (env.eyes = game.eyes = new Eyes(game));   // the picture brightens as you get used to the shade
   const passport = game.passport = new Passport(game);      // everything you have done, and the daily challenge
+  passport.add(moveFx.section());
   const share = game.share = new Share(game);               // shared race challenges and places
   const guide = game.guide = new Guide(game);               // the guided start for first-time players
   const install = game.install = new Install(game);         // the Home Screen app: install card, offline cache
@@ -481,14 +484,17 @@ async function boot() {
     const focus = (game.state === 'play' || game.state === 'custom' || game.state === 'paused') ? player.pos : camera.position;
     try { update(dt, focus); } finally { input.endFrame(); draw(dt, focus); }
   }
+  // up on a planet (planets/index.js) the campus stands still: only what is up there, the people online and the clock go on
+  function away(dt) { game.space.update(dt); acts.audio.update(dt, game); acts.audio.rain(0); fun.ui.update(dt); fun.fx.update(dt); mp.update(dt); stats.update(dt); passport.update(dt); music.update(dt); }
   function update(dt, focus) {
+    if (game.space) { away(dt); return; }
     streaming.update();
     if (game.state === 'play' && !game.arriving) {
       const force = acts.windForce ? acts.windForce(dt) : null;
       const vNow = player.update(dt, input, rig.yaw, force);
       player.vNow = (player.vNow || 0) + (vNow - (player.vNow || 0)) * Math.min(1, dt * 6);
       const ph = Math.floor(player.phase / Math.PI);
-      if (ph !== lastStep) { lastStep = ph; if (player.onGround && !player.riding && !player.boarding && player.speed > 0.6) acts.audio.step(game.indoors ? (game.indoors.ik.stepKind || 'paved') : game.surface.kind(player.pos.x, player.pos.z), player.speed > 5 ? 1.3 : 0.9); }
+      if (ph !== lastStep) { lastStep = ph; if (player.onGround && !player.riding && !player.boarding && player.speed > 0.6) acts.audio.step(game.indoors ? (game.indoors.ik.stepKind || 'hall') : game.surface.kind(player.pos.x, player.pos.z), player.speed > 5 ? 1.3 : 0.9); }
       if (!wasGround && player.onGround && !player.boarding) acts.audio.land();
       wasGround = player.onGround;
       acts.audio.hover(!!player.boarding, Math.min(1, player.speed / 28), player.boarding && input.isSprint() && player.speed > 8, player.vy); // hoverboard hum
@@ -497,6 +503,7 @@ async function boot() {
     else if (game.state === 'pick') title.camera(dt);
     else if (game.state === 'custom') hud.customCamera(dt);
     gadgets.update(dt);   // after the player and camera moved
+    moveFx.update(dt);
     weather.update(dt);
     if (eyes) eyes.update(dt);
     env.update(dt, focus, camera.position);
@@ -522,7 +529,7 @@ async function boot() {
     compete.update(dt);
     social.update(dt);
     travel.update(dt);
-    music.update(dt);
+    acts.audio.update(dt, game); music.update(dt);
     if (green) green.update(dt, focus);
     contact.update(dt);   // (once everyone stands where they will be drawn)
     hud.update(dt);
@@ -533,6 +540,7 @@ async function boot() {
   const castDir = new THREE.Vector3(), view = new THREE.Frustum(), viewM = new THREE.Matrix4(), viewI = new THREE.Matrix4(); let rest = [], restN = -1;
   let drawnAt = null;
   function draw(dt, focus) {
+    if (game.space) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; renderer.info.render.frame++; post.render(dt); return; }
     drawnAt = focus;
     const every = quality.shadowEvery || 1;
     renderer.shadowMap.autoUpdate = false;

@@ -67,7 +67,7 @@ export class Input {
       <div id="stick" class="hidden"><div id="stick-knob"></div></div>
       <div id="tbtns">
         <button data-k="KeyM" class="tb">Map</button>
-        <button data-k="KeyH" class="tb">Wave</button>
+        <button data-k="KeyH" class="tb" data-role="wave">Wave</button>
         <button data-k="Space" class="tb" data-role="jump">Jump</button>
         <button data-k="KeyL" class="tb" data-role="light"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v5l-1.5 2.5V20a1.5 1.5 0 0 1-3 0v-9.5L9 8z"/><path d="M12 13.2v1.6"/></svg><span>Light</span></button>
         <button data-k="KeyE" class="tb act" data-role="act">${HAND}<span>Use</span></button>
@@ -121,6 +121,11 @@ export class Input {
   setAction(word) {
     const b = this.actBtn; if (!b || b._w === word) return; b._w = word;
     b.classList.toggle('lit', !!word); b.lastChild.textContent = word || 'Use';
+  }
+  // the Wave button is the move you could do right now (movefx.js); '': Wave again
+  setMove(w) {
+    if (!this.touchRoot || this._mv === w) return; this._mv = w; const b = this._mb || (this._mb = this.touchRoot.querySelector('[data-role="wave"]'));
+    b.dataset.k = w ? 'KeyC' : 'KeyH'; b.textContent = w || 'Wave'; b.classList.toggle('mv', !!w);
   }
   // Called by the player every frame; relabels the touch buttons while on the hoverboard (hold Up / Down to climb / drop).
   setBoarding(on) {

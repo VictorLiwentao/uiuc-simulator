@@ -1,13 +1,18 @@
 // Sounds for the Illini Suit and the cannon, synthesized on the game's WebAudio context (game.activities.audio), so the
-// Sound switch and volume in Settings apply. Nothing is loaded from files.
+// Sound switch and volume in Settings apply. Where there is a recording (src/audio/bank.js) it is the body of the sound
+// and the synth adds its colour; without it the synth plays alone.
 //   web: the thwip of a line shooting out, a soft tick when it sticks, a rushing wind that rises with speed, the
 //        whoosh of a release, a flip, a zip pull, footfalls and landings (a heavy one shakes the ground).
 //   cannon: crank clicks as the barrel swings, the fuse hiss and crackle, the boom with its long tail, a comic "wheee"
 //        in flight, the splat of a wall and the squeak of sliding down it, a cartoon bounce.
+import { Loop } from '../audio/bank.js';
+
 export class GadgetAudio {
   constructor(game) { this.g = game; this.a = game.activities.audio; this.windLvl = 0; }
   get c() { const c = this.a.ensure && this.a.ensure(); return c && c.state === 'running' && !this.a.muted ? c : null; }
-  get out() { return this.a.master; }
+  get out() { return this.a.mix.move; }
+  // a recording at `lufs`; false when there is none yet
+  hit(name, lufs, o) { return !!this.c && this.a.bank.hit(name, this.out, lufs, o); }
   buf(c) {
     if (!this._nb) { const n = c.sampleRate * 3, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; this._nb = b; }
     return this._nb;
@@ -29,38 +34,47 @@ export class GadgetAudio {
   }
   // ------------------------------------------------------------------ Illini Suit
   thwip(k = 1) {
+    if (this.hit('snap', -21, { rate: 1.15 })) { this.hit('whoosh', -23.5, { rate: 1.5 }); this.noise(0.01, 0.12, 6200, 2400, 0.09 * k, 'bandpass', 1.4); return; }
     const p = 0.9 + Math.random() * 0.2;
     this.noise(0, 0.16, 5200 * p, 1400 * p, 0.2 * k, 'bandpass', 1.6);
     this.tone(0, 0.09, 2300 * p, 700 * p, 0.05 * k, 'triangle');
     this.noise(0.01, 0.07, 9000, 6000, 0.05 * k, 'highpass', 0.7);
   }
-  stick() { this.tone(0, 0.05, 420, 260, 0.06, 'sine'); this.noise(0, 0.05, 1800, 900, 0.05, 'bandpass', 2); }
+  stick() { this.hit('snap', -30, { rate: 0.6, lp: 2600 }); this.tone(0, 0.05, 420, 260, 0.06, 'sine'); this.noise(0, 0.05, 1800, 900, 0.05, 'bandpass', 2); }
   miss() { this.noise(0, 0.3, 2400, 500, 0.08, 'bandpass', 1.2); this.tone(0.02, 0.25, 600, 180, 0.03, 'triangle'); }
   release(perfect) {
+    const real = this.hit('whoosh', perfect ? -22 : -25, { rate: perfect ? 0.8 : 0.95 }); if (real) this.hit('flap', -30, { when: 0.1 });
+    if (!real)
     this.noise(0, perfect ? 0.6 : 0.4, 500, perfect ? 3200 : 2200, perfect ? 0.22 : 0.14, 'bandpass', 1.2);
     if (perfect) { this.tone(0.02, 0.35, 660, 1320, 0.035, 'triangle'); this.tone(0.1, 0.4, 990, 1980, 0.02, 'sine'); }
   }
-  flip() { this.noise(0, 0.32, 900, 2600, 0.1, 'bandpass', 2); }
+  flip() { if (this.hit('whoosh', -26, { rate: 1.15 })) { this.hit('flap', -29, { rate: 1.1, when: 0.12 }); this.hit('whoosh', -28, { rate: 1.35, when: 0.3 }); return; } this.noise(0, 0.32, 900, 2600, 0.1, 'bandpass', 2); }
   zip() { this.thwip(1.1); this.noise(0.05, 0.5, 300, 2400, 0.16, 'bandpass', 0.9); }
-  launch() { this.noise(0, 0.7, 250, 2800, 0.24, 'bandpass', 0.8); this.tone(0, 0.4, 90, 45, 0.14); }
-  step(k = 1) { this.noise(0, 0.07, 1400, 700, 0.06 * k, 'bandpass', 1.2); }
+  launch() { if (this.hit('whoosh', -22, { rate: 0.7 })) { this.hit('flap', -27, { when: 0.05 }); this.tone(0, 0.4, 90, 45, 0.14); return; } this.noise(0, 0.7, 250, 2800, 0.24, 'bandpass', 0.8); this.tone(0, 0.4, 90, 45, 0.14); }
+  step(k = 1) { if (this.c && this.a.foley.step('street', k)) return; this.noise(0, 0.07, 1400, 700, 0.06 * k, 'bandpass', 1.2); }
   land(heavy = 0) {
+    if (this.hit('land', -25 + 8 * heavy, { rate: 1 - 0.3 * heavy, lp: 2200 + 4000 * heavy })) {
+      this.hit('street', -25 + 3 * heavy, { rate: 0.85 }); this.hit('flap', -29 + 3 * heavy, { when: 0.03, rate: 0.9 }); this.tone(0, 0.18 + heavy * 0.3, 110, 42, 0.08 + heavy * 0.28);
+      if (heavy > 0.5) { this.hit('bump', -24, { rate: 0.6 }); this.hit('gravel', -29, { rate: 0.8, when: 0.09 }); }
+      return;
+    }
     this.tone(0, 0.18 + heavy * 0.3, 120, 45, 0.12 + heavy * 0.25);
     this.noise(0, 0.14 + heavy * 0.5, 900, 180, 0.1 + heavy * 0.25, 'lowpass', 0.8, heavy * 0.4);
     if (heavy > 0.5) this.noise(0.04, 0.9, 2600, 600, 0.06, 'bandpass', 0.6);   // grit settling
   }
-  roll() { this.noise(0, 0.38, 700, 350, 0.08, 'lowpass', 0.7); }
+  roll() { if (this.hit('street', -28, { rate: 0.85 })) { this.hit('flap', -28); this.hit('gravel', -30, { rate: 0.9, when: 0.12 }); this.hit('flap', -31, { rate: 0.85, when: 0.22 }); return; } this.noise(0, 0.38, 700, 350, 0.08, 'lowpass', 0.7); }
   suitOn() {
     this.noise(0, 0.5, 400, 4200, 0.12, 'bandpass', 1.4);
     [72, 79, 84, 91].forEach((m, i) => this.tone(0.06 + i * 0.06, 0.35, 440 * Math.pow(2, (m - 69) / 12), 440 * Math.pow(2, (m - 69) / 12), 0.04, 'triangle'));
   }
   // a canopy or wing panels snapping open (k: 1 the big paraglider, less for the suit's panels), and folding away
   open(k = 1) {
+    this.hit('flap', -26 + 5 * k, { rate: 0.75 }); this.hit('flap', -28 + 4 * k, { rate: 0.6, when: 0.07 });
     this.noise(0, 0.22 + 0.2 * k, 180, 900, 0.22 * k + 0.05, 'bandpass', 0.9);
     this.tone(0, 0.25 + 0.15 * k, 95, 55, 0.12 * k + 0.03);
     this.noise(0.03, 0.5, 1800, 600, 0.05 * k, 'bandpass', 1.4);
   }
-  fold() { this.noise(0, 0.35, 900, 260, 0.08, 'bandpass', 1.1); }
+  fold() { if (this.hit('flap', -26, { rate: 0.8 })) { this.hit('flap', -29, { when: 0.13 }); return; } this.noise(0, 0.35, 900, 260, 0.08, 'bandpass', 1.1); }
   boost() {   // the suit going Boosted: a rising charge and a bright chord
     this.noise(0, 0.6, 300, 6000, 0.12, 'bandpass', 1.6);
     [76, 83, 88, 95].forEach((m, i) => this.tone(0.1 + i * 0.05, 0.4, 440 * Math.pow(2, (m - 69) / 12), 440 * Math.pow(2, (m - 69) / 12), 0.04, 'sawtooth'));
@@ -70,6 +84,13 @@ export class GadgetAudio {
   // rushing air: a looped low noise whose level and brightness follow speed (0..1)
   wind(level) {
     const c = this.a.ctx || level > 0.01 ? this.c : null; if (!c) { this.windLvl = 0; return; }   // (nothing to hush before the sound engine has started: the title's first picture does not wait for that)
+    if (this.a.bank.has('move')) {   // recorded air: louder and brighter with speed, and it breathes a little
+      const L = this.windL || (this.windL = new Loop(this.a.bank, 'air', this.out)), t = c.currentTime, w = 0.5 + 0.5 * Math.sin(t * 1.7) * Math.sin(t * 0.63 + 1);
+      if (this.wSrc && this.windLvl > 0) { this.windLvl = 0; this.wG.gain.setTargetAtTime(0, t, 0.3); }
+      L.set(level > 0.02 ? -45 + 25 * Math.pow(level, 0.45) + (w - 0.5) * 2.5 : null, 0.72 + 0.6 * level + 0.05 * w, 700 + 7500 * level, 0, 0.1);
+      return;
+    }
+    if (level < 0.01 && !this.wSrc) return;
     if (!this.wSrc) {
       const n = c.sampleRate * 2, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
       let a = 0; for (let i = 0; i < n; i++) { a = a * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = a * 5; }
@@ -95,7 +116,7 @@ export class GadgetAudio {
   }
   // the pocket cannon: the capsule leaving your hand, its unfolding (servos, latches, sleeves snapping out, a power-up
   // chord as the lights come on, timed to launcher.js over dur s), the charge before it fires, and folding away
-  toss() { this.noise(0, 0.18, 900, 2600, 0.06, 'bandpass', 1.5); this.tone(0, 0.12, 700, 1100, 0.025, 'triangle'); }
+  toss() { this.hit('whoosh', -28, { rate: 1.3 }); this.noise(0, 0.18, 900, 2600, 0.06, 'bandpass', 1.5); this.tone(0, 0.12, 700, 1100, 0.025, 'triangle'); }
   transform(dur = 1.5) {
     const at = (u) => u * dur;
     this.tone(0, 0.12, 160, 90, 0.14); this.noise(0, 0.1, 2400, 1200, 0.07, 'bandpass', 2);                   // lands
@@ -134,6 +155,6 @@ export class GadgetAudio {
   splat() { this.noise(0, 0.25, 1200, 300, 0.25, 'lowpass', 1); this.tone(0, 0.2, 200, 70, 0.18); this.noise(0, 0.08, 4000, 2500, 0.08, 'bandpass', 1); }
   squeak(dur = 0.8) { this.tone(0, dur, 1900, 1100, 0.025, 'square', 0.03); this.tone(0, dur, 1950, 1150, 0.02, 'sine', 0.03); }
   boing() { this.tone(0, 0.45, 160, 520, 0.12, 'sine'); this.tone(0.02, 0.4, 320, 900, 0.03, 'triangle'); }
-  cheer() { this.noise(0, 1.6, 900, 1300, 0.08, 'bandpass', 0.6); for (let i = 0; i < 4; i++) this.tone(0.1 + Math.random() * 0.6, 0.35, 1000 + Math.random() * 600, 1500 + Math.random() * 500, 0.012, 'triangle', 0.04); }
+  cheer() { if (this.hit('cheer', -24, { dur: 1.8 })) return; this.noise(0, 1.6, 900, 1300, 0.08, 'bandpass', 0.6); for (let i = 0; i < 4; i++) this.tone(0.1 + Math.random() * 0.6, 0.35, 1000 + Math.random() * 600, 1500 + Math.random() * 500, 0.012, 'triangle', 0.04); }
   stars() { for (let i = 0; i < 6; i++) this.tone(i * 0.07, 0.18, 1800 + (i % 3) * 400, 1800 + (i % 3) * 400, 0.025, 'sine'); }
 }

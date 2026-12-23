@@ -16,6 +16,8 @@ import { Tabs } from './tabs.js';
 import { Games } from './games.js';
 import { QuadTag } from './quadtag.js';
 import { WallRun } from '../wall/index.js';
+import { Planets } from '../planets/index.js';
+import { TowerGame } from '../tower/index.js';
 import { bus } from '../bus.js';
 import { SEMESTERS } from '../progress.js';
 
@@ -41,7 +43,8 @@ export class Fun {
     this.golf = new DiscGolf(this);
     this.tag = new QuadTag(this); this.room = null;   // (room: the game inside a building that has your hands, ../interiors/playmode.js)
     this.secrets = new Secrets(this);
-    this.wall = new WallRun(this);
+    this.wall = new WallRun(this); this.tower = new TowerGame(this); this.planets = new Planets(this);
+    this.stages = [this.wall, this.tower, this.planets];   // games that take the whole screen: each has on, prompt(P), update(dt)
     this.games = new Games(this);   // (every game with its badge, record and way there: one entry each)
     this.tabs = new Tabs(this);
     this.hook();
@@ -93,7 +96,7 @@ export class Fun {
     // something you just did ("Busy", "Not now") always shows at once. (A splash and a toast at the same time: the
     // toast waits, hudlayout.js)
     const t0 = g.hud.toast.bind(g.hud), held = this.heldToasts = [];
-    g.hud.holdNews = () => !!(this.room || this.races.run || this.golf.hole || this.tag.on || this.chime.on || this.wall.on);
+    g.hud.holdNews = () => !!(this.room || this.races.run || this.golf.hole || this.tag.on || this.chime.on || this.stages.some(m => m.on));
     g.hud.toast = (title, text, ms = 4800, opt) => {
       if (opt && opt.ambient && g.hud.holdNews()) { if (!held.some(h => h[0] === title && h[1] === text)) held.push([title, text, ms, opt]); if (held.length > 3) held.shift(); return; }
       t0(title, text, ms);
@@ -137,12 +140,12 @@ export class Fun {
   prompt(P) {
     if (this.g.state !== 'play') return null;
     let best = null;
-    for (const m of [this.quests, this.races, this.golf, this.tag, this.chime, this.wall, this.secrets]) {
+    for (const m of [this.quests, this.races, this.golf, this.tag, this.chime, ...this.stages, this.secrets]) {
       const c = m.prompt && m.prompt(P); if (c && (!best || c.d < best.d)) best = c;
     }
     return best;
   }
-  busy() { return !!(this.room || this.races.run || this.golf.round || this.tag.on || this.chime.on || this.wall.on || this.quests.timed()); }
+  busy() { return !!(this.room || this.races.run || this.golf.round || this.tag.on || this.chime.on || this.stages.some(m => m.on) || this.quests.timed()); }
   // a big moment (a medal, a semester, graduation: ui.splashUntil) is on screen: cards wait for it (social card())
   splashing() { return performance.now() < ((this.ui && this.ui.splashUntil) || 0); }
 
@@ -158,7 +161,7 @@ export class Fun {
     this.quests.update(dt);
     this.races.update(dt);
     this.chime.update(dt);
-    this.wall.update(dt);
+    for (const m of this.stages) m.update(dt);
     this.golf.update(dt);
     this.tag.update(dt); this.tag.after(dt);
     this.secrets.update(dt);

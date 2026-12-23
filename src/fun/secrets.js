@@ -172,11 +172,11 @@ export class Secrets {
   }
 }
 
-function acornGeo() {
+export function acornGeo(fine = 1) {   // (fine: how many times rounder, for a giant one)
   const parts = [], col = (geo, c) => { const C = new THREE.Color(c), a = new Float32Array(geo.attributes.position.count * 3); for (let i = 0; i < a.length; i += 3) { a[i] = C.r; a[i + 1] = C.g; a[i + 2] = C.b; } geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); geo.deleteAttribute('uv'); return geo.index ? geo.toNonIndexed() : geo; };
-  parts.push(col(new THREE.SphereGeometry(0.06, 12, 10).scale(1, 1.25, 1).translate(0, 0.0, 0), '#c98a3c'));
-  parts.push(col(new THREE.SphereGeometry(0.066, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5).translate(0, 0.03, 0), '#6b4423'));
-  parts.push(col(new THREE.CylinderGeometry(0.008, 0.01, 0.04, 6).translate(0, 0.1, 0), '#5a3a1c'));
+  parts.push(col(new THREE.SphereGeometry(0.06, 12 * fine, 10 * fine).scale(1, 1.25, 1).translate(0, 0.0, 0), '#c98a3c'));
+  parts.push(col(new THREE.SphereGeometry(0.066, 12 * fine, 8 * fine, 0, Math.PI * 2, 0, Math.PI * 0.5).translate(0, 0.03, 0), '#6b4423'));
+  parts.push(col(new THREE.CylinderGeometry(0.008, 0.01, 0.04, 6 * fine).translate(0, 0.1, 0), '#5a3a1c'));
   let n = 0; for (const g of parts) n += g.attributes.position.count;
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), cl = new Float32Array(n * 3); let o = 0;
   for (const g of parts) { g.computeVertexNormals(); pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); cl.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; }

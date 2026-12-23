@@ -27,6 +27,7 @@ export const EVENTS = {
   secret: '{ id, n, total }        a secret was found',
   golf: '{ phase, strokes }        disc golf: phase "hole" or "round"',
   chime: '{ song }                 a Chime Hero song was played to the end',
+  tower: '{ phase, score, rows }   the bell tower\'s game: phase "start" or "done"',
   event: '{ kind }                 joined a live campus event (snow, rally, tag, mob)',
   shop: '{ id }                    bought something in the acorn shop',
   share: '{ kind }                 the player shared a link: kind "race" or "place"',
@@ -36,6 +37,7 @@ export const EVENTS = {
   sill: '{ phase, n }             the squirrel feeder: "place", "refill", "visits" (n squirrels came while you were away), "collect" (n gifts)',
   semester: '{ n, name }          a new semester reached (credit hours); n 9 is graduation',
   streak: '{ phase, score, mult }  a Sky Streak in the Illini Suit: "bank" (landed on a roof), "drop" (touched the ground), "best" (a new personal best)',
+  move: '{ k, hard, x, y, z, planet }  a move on foot: k "jump1" "jump2" "jump3" "leap" "flip" "dive" "slide" "roll" "stomp" "stompland" "stompjump" "wall" "ledge" "bonk" "land" (hard: landing speed, m/s)',
   error: '{ kind }                 something went wrong that the player saw: kind "context-lost", "load", "crash"',
 };
 
