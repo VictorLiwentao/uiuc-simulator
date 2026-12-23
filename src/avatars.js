@@ -1319,6 +1319,18 @@ export function bakeCrowd(d, ride = null) {
   return (d.bake = { tex, clips, handAt, feetAt, side, rows, h: d.meta.h });
 }
 const _one = new THREE.Vector3(1, 1, 1);
+// one still of a clip, as skin matrices (12 floats a bone, in the person's space): for people who never move out of a pose or
+// two and are built into one mesh (src/commence). drop: how far the pelvis sinks (a seat lower than the clip's chair)
+export function stillOf(d, clip, time, drop = 0) {
+  const ix = IX, nb = d.nb, P = d.parent, k = d.ratio, nc = ix.core.length, out = new Float32Array(nc * 4), R = new Float32Array(3), M = new Float32Array(nb * 12);
+  sample(ix, ix.clip.get(d.sex + '_' + clip), time, out, R, 1, true); const at = new Int16Array(nb).fill(-1), WQ = [], WP = []; ix.core.forEach((b, i) => at[b] = i);
+  for (let b = 0; b < nb; b++) {
+    const c = at[b] * 4, q = c >= 0 ? new THREE.Quaternion(out[c], out[c + 1], out[c + 2], out[c + 3]).normalize() : d.Q[b], p = P[b];
+    WQ.push(p < 0 ? q.clone() : WQ[p].clone().multiply(q)); WP.push(p < 0 ? new THREE.Vector3(R[0] * k, R[1] * k - drop, R[2] * k) : d.T[b].clone().applyQuaternion(WQ[p]).add(WP[p]));
+    const e = _m.compose(WP[b], WQ[b], _one).multiply(d.inv[b]).elements; for (let r = 0; r < 3; r++) for (let j = 0; j < 4; j++) M[b * 12 + r * 4 + j] = e[j * 4 + r];
+  }
+  return M;
+}
 // the crowd's index for a level of detail: hair drawn from both sides by repeating its triangles turned round
 export function crowdIndex(d, lod) {
   d.cIdx = d.cIdx || [];

@@ -8,6 +8,7 @@ import { bus } from './bus.js';
 import { LADDER as SEMESTERS, PER, GRAD, stand } from './degree/ladder.js';
 import { esc } from './fun/ui.js';
 import { isTouch } from './config.js';
+import { importRetry as lazy } from './net.js';
 
 const KEY = 'uiuc.progress';
 const L = SEMESTERS.length, semesterOf = (h) => stand(h).n;
@@ -16,7 +17,8 @@ const an = (w) => (/^[AEIOU]/.test(w) ? 'an' : 'a');
 
 // commencement: on the Main Quad lawn, far enough back from Foellinger Auditorium (facing it, +z) to see the dome and
 // the fireworks over it
-const SPOT = { x: -0.5, z: 84, yaw: Math.PI, name: 'Main Quad' }, STAGE = { x: -1.6, z: 145 }, NEAR = 32;
+const SPOT = { x: -0.5, z: 72, yaw: Math.PI, name: 'Main Quad' }, STAGE = { x: -1.6, z: 145 }, NEAR = 32;
+const RAISE = 150;   // metres from SPOT within which the ceremony (src/commence) is loaded and set up
 
 const FW_AT = [0.2, 0.6, 1.1, 1.6, 2.1, 2.7, 3.2, 3.8, 4.4, 5.0, 5.6, 6.1, 6.6, 7.0];   // seconds into the ceremony, a shell each
 const FW = ['#ffb000', '#ff4a1c', '#3d7bff', '#ff3d9a', '#3ddc7a', '#b45cff'];   // firework colours (saturated: it may be daylight)
@@ -177,7 +179,7 @@ export class Progress {
     try { this.mount(); } catch (err) { console.warn('progress hud', err); }
     // the compass: Commencement, until you have walked
     const T = game.tracker;
-    if (T && T.defs) T.defs.unshift(['commence', 'Walk at Commencement on the Main Quad', () => (this.s.grad && !this.s.grad.walked ? [SPOT.x, SPOT.z + 10] : null)]);
+    if (T && T.defs) T.defs.unshift(['commence', 'Walk at Commencement on the Main Quad', () => (this.s.grad && !this.s.grad.walked ? [SPOT.x, SPOT.z + 7] : null)]);
   }
   // ------------------------------------------------------------------ save
   day() { try { const P = this.g.passport; if (P && P.day) return P.day(); } catch { /* below */ } return new Date().toISOString().slice(0, 10); }
@@ -292,14 +294,18 @@ export class Progress {
       return;
     }
     if (!this.s.told && this.playT > 6 && this.free(0)) this.tell();
-    // Commencement: walk onto the Quad in front of Foellinger
+    // Commencement: it is set up on the Quad when you come near with your degree (src/commence)
     const G = this.s.grad;
-    if (G && !G.walked && !g.indoors && (this.nearT -= dt) <= 0) {
+    if (G && !this.cm && !g.indoors && (this.nearT -= dt) <= 0) {
       this.nearT = 0.3;
-      const P = g.player.pos, C = g.gadgets && g.gadgets.cannon;
-      // (on the ground: not while a cannon shot is still gliding you in)
-      if (Math.hypot(P.x - SPOT.x, P.z - (SPOT.z + 12)) < NEAR && g.player.onGround && !(C && C.busy) && performance.now() > (this.arriveAt || 0) && this.free(0)) this.commence();
+      const P = g.player.pos, C = g.gadgets && g.gadgets.cannon, d = Math.hypot(P.x - SPOT.x, P.z - SPOT.z);
+      if ((!G.walked || this.again) && d < RAISE && !this.cmFail) this.raise();
+      // (its files could not be had, offline say: the fireworks and the diploma come anyway, on the ground and not mid-flight)
+      else if (this.cmFail && !G.walked && Math.hypot(P.x - SPOT.x, P.z - (SPOT.z + 24)) < NEAR && g.player.onGround && !(C && C.busy) && performance.now() > (this.arriveAt || 0) && this.free(0)) this.commence();
+      // someone who walked before there was a stage is asked once
+      else if (G.walked && !G.gown && !G.asked && this.playT > 40 && this.free(0)) this.invite();
     }
+    if (G && G.gown && !this.stone && !g.indoors && (this.stoneT = (this.stoneT || 0) - dt) <= 0) { this.stoneT = 2; if (Math.hypot(g.player.pos.x - SPOT.x, g.player.pos.z - SPOT.z) < 120) this.layStone(); }
   }
   // the screen is free for a moment: nothing timed or modal running, no splash; a place banner gets 6 s at most
   free(w) {
@@ -370,11 +376,36 @@ export class Progress {
       if (!shown) this.g.hud.toast('Commencement', 'Your class is lining up on the Main Quad, in front of Foellinger. Follow the compass.', 6000);
     };
   }
+  // there: it is set up first (a couple of seconds at most), so that you arrive to it standing
   goCommence() {
-    const sp = this.g.spawns; if (!sp || !sp.travel) return;
-    this.arriveAt = performance.now() + 1400;   // (the fade, and a breath to look around)
-    sp.travel(SPOT);
+    const sp = this.g.spawns; if (!sp || !sp.travel || this.going) return; this.going = true;
+    this.expect = performance.now() + 9000; if (this.cm) this.cm.expect = this.expect;
+    Promise.race([this.raise(), new Promise(r => setTimeout(r, 3500))]).then(() => { this.going = false; this.arriveAt = performance.now() + 1400; sp.travel(SPOT); });
   }
+  raise() {
+    if (this.cm || this.cmFail) return Promise.resolve(); if (this.raising) return this.raising;
+    const G = this.s.grad, host = { year: G.year || new Date().getFullYear(), expect: this.expect || 0, done: () => this.conferred(), over: () => this.over(), gone: () => { this.cm = null; this.again = false; this.nearT = 3; } };
+    return this.raising = lazy(() => import('./commence/index.js'), import.meta.url).then(M => { this.cm = new M.Commence(this.g, host); return this.cm.building; }).catch((e) => { console.warn('commencement', e); this.cmFail = true; }).then(() => { this.raising = null; });
+  }
+  walkAgain() { this.g.hud.menu.close(); this.again = !!this.s.grad.walked; if (!this.again) { const T = this.g.tracker; if (T) { T.sel = 'commence'; T.t = 0; } } this.goCommence(); }
+  invite() {
+    const S = this.g.social, card = { id: 'commence', kicker: 'Commencement', title: 'The chairs are out again', text: 'You graduated before the Quad had a stage. There is a cap and gown in your size now, and everyone you helped is coming.', yes: 'Go now', no: 'Maybe later', onYes: () => this.walkAgain(), ttl: 24, prio: 0 };
+    let shown = false; try { shown = !!(S && S.card && S.card(card)); } catch { /* no cards */ } if (shown) { this.s.grad.asked = 1; this.save(); }
+  }
+  // the diploma is in your hand (the first day you walked is the one that counts)
+  conferred() {
+    const G = this.s.grad, T = this.g.tracker; this.first = !G.walked; if (!G.walked) G.walked = this.day(); G.gown = G.gown || this.day(); this.save(); if (T && T.sel === 'commence') { T.sel = null; T.t = 0; }
+  }
+  // after the picture: the degree itself, with what it brings
+  over() {
+    const G = this.s.grad, name = this.myName();
+    this.show({ cls: 'grad', medal: medal('suFc', SCROLL('suFc')), num: '', kick: ['Commencement', `Class of ${G.year || new Date().getFullYear()}`], title: 'Bachelor of\nCampus Exploration', line: `Conferred on ${name || 'you'}, with all the rights, privileges and squirrels pertaining thereto.`, items: this.first ? SEMESTERS[GRAD - 1].unlock : [], dur: this.first ? 8.5 : 6 });
+    try { this.g.fun.sfx.fanfare('gold'); } catch { /* quiet */ } this.layStone();
+    this.after = () => this.g.hud.toast(`Class of ${G.year}`, 'There is a stone with your year on it now, where the two long walks cross.', 6500);
+  }
+  myName() { try { return (localStorage.getItem('uiuc.name') || '').trim(); } catch { return ''; } }
+  // the stone with your year in the paving of the Main Quad (this browser's own)
+  layStone() { if (this.stone) return; this.stone = true; lazy(() => import('./commence/stone.js'), import.meta.url).then(M => M.lay(this.g, this.s.grad.year, this.myName())).catch(() => { this.stone = false; }); }
   // the ceremony: fireworks over Foellinger, confetti, the bells and the crowd, the diploma and the graduation gifts
   commence() {
     const g = this.g, G = this.s.grad, F = g.fun;
@@ -492,7 +523,7 @@ export class Progress {
       dip = `<div class="tr-dip"><div class="seal">${medal('trF', `<g transform="translate(43 43) scale(1.42)" fill="url(#trF)" stroke="url(#trF)">${ACORN_P}</g>`)}</div><small>Urbana-Champaign</small>
         <h4>Bachelor of Campus Exploration</h4><p>conferred on <b>${esc(name || 'you')}</b>, with all the rights, privileges and squirrels pertaining thereto</p>
         <div class="yr">Class of ${D.year || ''}${D.walked ? ` · Walked ${fmtD(D.walked)}` : ''}</div>
-        ${D.walked ? '' : `<button class="pp-btn sm gold" data-act="${act(() => { this.g.hud.menu.close(); const T = this.g.tracker; if (T) { T.sel = 'commence'; T.t = 0; } this.goCommence(); })}">Walk at Commencement</button>`}</div>`;
+        <button class="pp-btn sm ${D.walked ? '' : 'gold'}" data-act="${act(() => this.walkAgain())}">${D.walked ? 'Walk again' : 'Walk at Commencement'}</button></div>`;
     }
     // the ladder (undergrad and the next few; the rest on Show)
     const lim = this.ladderAll ? L : Math.min(L, Math.max(GRAD, n + 2));
