@@ -65,7 +65,7 @@ export class Planets {
   async enter() {
     const g = this.g, fun = this.fun, P = g.player; if (this.on || this.busy) return; if (fun.races.run || fun.golf.round) { g.hud.toast('Busy', 'Finish what you\'re doing first.', 2500); return; }
     if (P.boarding) P.dismount(true); if (P.riding) P.setBike(false); this.busy = true; this.prev = g.state === 'chimes' ? 'play' : g.state; g.state = 'chimes'; if (document.pointerLockElement && !document.pointerLockElement.id) document.exitPointerLock();
-    fun.sfx.secret(); if (!this.view) this.build(); await this.wipe(1, 0, 0.7);
+    fun.sfx.secret(); await this.wipe(1, 0, 0.7); if (!this.view) this.build();   // (in the dark)
     this.on = true; this.saved = { terrain: g.terrain.k, snow: U.uSnow.value, wet: U.uWet.value, grey: TU.uIblGrey ? TU.uIblGrey.value : 0, exp: g.renderer.toneMappingExposure, pos: P.obj.position.clone(), rot: P.obj.rotation.clone() }; if (g.terrain.k) g.terrain.setEnabled(false); U.uSnow.value = U.uWet.value = 0; if (TU.uIblGrey) TU.uIblGrey.value = 0;
     g.space = this; P.foot.away = true; P.foot.pose.reset(); P.leanG.rotation.x = 0; this.view.scene.add(P.obj); this.pose.bind(P.char); g.post.setScene(this.view.scene); if (g.post.setAORadius) g.post.setAORadius(0.8);
     g.hud.root.classList.add('hidden'); g.input.showTouch(true); this.el.classList.add('on'); this.el.classList.toggle('touch', byHand()); document.body.classList.add('offworld'); addEventListener('keydown', this.onKey, true); bus.emit('space', { on: true }); this.again(true); this.update(1 / 60);
