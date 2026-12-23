@@ -1,4 +1,5 @@
 // The small sounds of things up there. (The music is the 'space' mood of audio/score.js: more players with every piece of glass.)
+import { GROUND } from '../audio/foley.js';
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12), PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 export class PlanetSound {
   constructor(sfx) { this.s = sfx; }
@@ -14,5 +15,5 @@ export class PlanetSound {
   fly(on) { if (on) this.s.noise(0, 2.2, 300, 1500, 0.09, 'bandpass', 0.7); else this.s.noise(0, 0.5, 1200, 300, 0.07, 'bandpass', 0.8); }
   back() { this.s.noise(0, 0.5, 2400, 700, 0.06, 'bandpass', 1); this.s.tone(330, 0, 0.35, 'triangle', 0.06, 0.004, null, 660); }
   world() { this.s.tone(hz(62), 0, 0.9, 'triangle', 0.035, 0.05); this.s.tone(hz(69), 0.1, 0.9, 'triangle', 0.03, 0.05); this.s.bell(hz(86), 0.06, 0.2); }
-  step(kind, v) { const k = Math.min(1, v / 7) * 0.05 + 0.02; if (kind === 'grass') this.s.noise(0, 0.07, 1500, 900, k * 0.8, 'bandpass', 0.7); else if (kind === 'plastic') this.s.tone(180, 0, 0.05, 'triangle', k, 0.002, null, 120); else { this.s.noise(0, 0.035, 1100, 600, k * 1.3, 'bandpass', 0.9); this.s.noise(0.015, 0.03, 3200, 2400, k * 0.4, 'highpass'); } }
+  step(kind, v) { const a = this.s.a; if (a) a.step(GROUND[kind] || 'wood', v > 3.5 ? 1 : 0.7); }
 }

@@ -11,6 +11,7 @@ const HARD = { street: 1, path: 1, paved: 1, hall: 1, wood: 1, tunnel: 1 };
 const WHEEL = 2 * Math.PI * 0.34, PAWLS = 18;        // metres a turn, clicks a turn of the rear hub
 const TICKS = Array.from({ length: 13 }, (_, i) => 5 * Math.pow(1.32, i));   // clicks a second in each prepared loop: close enough that a click hardly changes pitch
 const STEP = { paved: 'paved', path: 'paved', tunnel: 'paved', street: 'street', grass: 'grass', snow: 'snow', wood: 'wood', hall: 'hall', gravel: 'gravel' };
+export const GROUND = { grass: 'grass', brick: 'paved', stone: 'hall', plastic: 'wood' };   // what the little planets are made of
 const CARS = 3, HEAR = 60;                           // cars heard at once, metres
 
 export const blank = () => ({ on: true, mode: 'foot', v: 0, vy: 0, pedal: false, ground: true, gy: 0, surf: 'path', inside: false, under: false, rain: 0, snow: 0, wind: 0, day: 1,
@@ -151,9 +152,9 @@ export class Foley {
   }
   door() { if (this.bank && this.a.ctx.state === 'running') this.bank.hit('door', this.a.mix.world, -29, { vary: 0.12 }); }
   // the moves on foot, on the campus and on the small planets (planet: softer and drier)
-  move({ k, hard = 0, planet } = {}) {
+  move({ k, hard = 0, planet, ground } = {}) {
     const B = this.bank, M = this.a.mix, c = this.a.ctx; if (!B || !M || !c || c.state !== 'running') return;
-    const q = planet ? -3.5 : 0, lp = planet ? 5000 : 0, surf = planet ? 'grass' : this.S.surf, scuff = (l, rate = 1, when = 0) => B.hit(STEP[surf] === 'snow' && !B.has('wet') ? 'grass' : STEP[surf] || 'paved', M.move, l + q, { rate, when, lp });
+    const q = planet ? -3.5 : 0, lp = planet ? 5000 : 0, surf = planet ? GROUND[ground] || 'grass' : this.S.surf, scuff = (l, rate = 1, when = 0) => B.hit(STEP[surf] === 'snow' && !B.has('wet') ? 'grass' : STEP[surf] || 'paved', M.move, l + q, { rate, when, lp });
     const h = (n, l, o = {}) => B.hit(n, M.move, l + q, { lp, ...o });
     if (k === 'land') { this.dueLand = 0; if (this.t - this.landed > 0.15) this.land(hard || 5, surf, q); return; }
     if (!B.has('move')) { if (k === 'stompland') this.a.oldLand(); else if (k === 'jump3' || k === 'stomp' || k === 'leap') this.a.whoosh(); return; }
