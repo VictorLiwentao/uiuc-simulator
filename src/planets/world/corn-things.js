@@ -41,7 +41,7 @@ export class Harvester {
     } else if (this.state === 'choke') { q.speed = Math.max(0, q.speed - dt * 5); q.go(q.speed * dt); this.jolt = 1; if (this.t > 1.5) this.burst(w); }
     else if (this.state === 'dead') { q.speed = 0; if (this.t > 34 && !(b.on && b.on.truck === this)) { this.state = 'mow'; this.t = 0; this.eaten = 0; this.ang = Math.atan2(...this.c0()) * (this.r * 0.62) / 3.4; } }
     // what is in front of it
-    if (this.awake || this.state === 'choke') for (const k of w.kernels.list) if (k.food === this && k.st === 'raw' && k.t > 0.4) { q.local(w.kernels.mid(k, this.p), o); if (Math.abs(o[0]) < 3.5 && o[1] > 3.2 && o[1] < 5.4) this.eat(k, w); }
+    if (this.state === 'hunt' || this.state === 'choke') for (const k of w.kernels.list) if (k.food === this && k.st === 'raw' && k.t > 0.4) { q.local(w.kernels.mid(k, this.p), o); if (Math.abs(o[0]) < 3.5 && o[1] > 3.2 && o[1] < 5.4) this.eat(k, w); }
     this.puff -= dt; this.place();
   }
   c0() { const v = this.rv.pos.clone().sub(this.c.p(0, 0, 0)); return [v.dot(this.c.e1), v.dot(this.c.e2)]; }
