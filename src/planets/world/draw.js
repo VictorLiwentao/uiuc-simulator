@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U } from '../../env.js';
 import { GLSL_TEX, texUniforms, LAYER } from '../../textures.js';
-import { treeMaterial } from '../../trees.js';
+import { treeMaterial, treeSee } from '../../trees.js';
 import { acornGeo } from '../../fun/secrets.js';
 import { piece, chamfer, matter, Specks, leafGeo, drumMesh, COLORS, ADD } from '../draw.js';
 import { faceDir, V, noise } from './land.js';
@@ -32,6 +32,8 @@ export function skyMesh(o) {
       vec3 stars(vec3 v, float s, float cut) { vec3 p = v * s, i = floor(p), q = fract(p) - 0.5; float r = h(i); if (r < cut) return vec3(0.0); vec3 o = (vec3(h(i + 3.0), h(i + 5.0), h(i + 9.0)) - 0.5) * 0.6; float l = length(q - o), b = (r - cut) / (1.0 - cut); return mix(vec3(1.0, 0.82, 0.62), vec3(0.72, 0.86, 1.0), h(i + 1.0)) * ((1.0 - smoothstep(0.0, 0.13, l)) * (0.35 + 1.4 * b * b) * (0.75 + 0.25 * sin(t * (1.5 + 3.0 * b) + r * 90.0))); }
       void main() { vec3 v = normalize(d); float y = dot(v, up), a = clamp(y * 1.05 + 0.22, 0.0, 1.0);
         vec3 c = mix(low, mid, smoothstep(0.0, 0.34, a)); c = mix(c, top, smoothstep(0.26, 0.95, a)); float s = max(0.0, dot(v, sun));
+        // below the round horizon: a sea of clouds, far down
+        if (y < 0.06) { float q = smoothstep(0.05, -0.45, y); c = mix(c, mix(mid, top, 0.35 + 0.4 * q), q); if (k.y > 0.01) { vec3 p = v * 4.6 + vec3(t * 0.006, 0.0, t * 0.004); float e = f4(p) + 0.35 * f4(p * 0.45 + 9.0), g = f4(p + sun * 0.2 + up * 0.1) + 0.35 * f4(p * 0.45 + 9.0); float a2 = smoothstep(0.56, 0.70, e) * smoothstep(0.02, -0.12, y) * k.y; float li = clamp((e - g) * 6.0 + 0.5, 0.0, 1.0); c = mix(c, mix(mix(mid, cloudC, 0.45) * 0.92, cloudC * mix(vec3(1.0), low * 1.1 + 0.1, 0.35) * 1.05, li), a2 * 0.94); } }
         c += sunC * (pow(s, 5.0) * 0.16 + pow(s, 40.0) * 0.35) * k.w * (1.0 - 0.6 * smoothstep(0.2, 0.9, a)); c += sunC * smoothstep(0.9988, 0.9993, s) * 5.0 * k.w;
         c += (stars(v, 62.0, 0.93) + stars(v, 118.0, 0.9) * 0.7 + stars(v, 24.0, 0.975) * 1.5) * k.x * smoothstep(0.30, 0.95, a);
         if (k.z > 0.01) { float w = n(v * 2.2 + vec3(0.0, t * 0.03, 0.0)) * 6.0, q = sin(dot(v, vec3(3.1, 1.3, 2.2)) * 3.0 + w + t * 0.06), r = pow(1.0 - abs(q), 7.0), z = n(vec3(v.x * 26.0 + w * 2.0, v.y * 3.0, v.z * 26.0 + t * 0.35)); c += mix(vec3(0.06, 0.75, 0.42), vec3(0.42, 0.2, 0.8), smoothstep(0.35, 0.85, a + 0.2 * z)) * r * (0.35 + 0.8 * z) * smoothstep(0.16, 0.42, a) * k.z; }
@@ -54,6 +56,8 @@ export function hazy(m) { const f = m.onBeforeCompile, key = m.customProgramCach
 // ground: { base, path, second, cliff } each { kind, a, b: two colours it varies between, layer: a photographed surface, rough, rim: colour of a stone edge }
 function groundMaterial(G) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 }), n = G.base, q = G.path || G.base, s2 = G.second || G.base, cl = G.cliff || G.base, col = (c) => { const k = C(c); return `vec3(${k.r.toFixed(4)}, ${k.g.toFixed(4)}, ${k.b.toFixed(4)})`; }, st = (o) => `mix(${col(o.a)}, ${col(o.b || o.a)}, nz) * mix(vec3(1.0), tri(vO, w, ${o.layer ?? 7}), ${(o.detail ?? 0.85).toFixed(2)})`;
+  // rock in bands, as in a canyon: { a, b: two colours, c: a pale band }
+  const strata = `(mix(${col(cl.a)}, ${col(cl.b || cl.a)}, clamp(vn(vec3(hgt * 2.3 + 0.5 * vn(vO * 0.35), 1.7, 3.0)) * 1.5 - 0.25, 0.0, 1.0)) * (0.82 + 0.3 * vn(vec3(hgt * 7.0, 0.3, vn(vO * 0.6)))) * mix(vec3(1.0), tri(vO, w, ${cl.layer ?? 2}), ${(cl.detail ?? 0.8).toFixed(2)}) * mix(vec3(1.0), ${col(cl.c || '#ffffff')} * 1.25, 0.65 * smoothstep(0.80, 0.86, vn(vec3(hgt * 1.15 + 0.35 * vn(vO * 0.3), 4.0, 8.0)))))`;
   m.onBeforeCompile = (s) => {
     texUniforms(s); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aP; varying vec3 vO, vP, vU;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vO = position; vP = aP; vU = normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
@@ -65,10 +69,11 @@ function groundMaterial(G) {
       .replace('#include <color_fragment>', `{
         vec3 up = normalize(vO), n = normalize(vU), w = pow(abs(n), vec3(5.0)); w /= w.x + w.y + w.z; float nz = clamp(vn(vO * 0.16) * 0.7 + vn(vO * 0.9 + 5.0) * 0.4 - 0.05, 0.0, 1.0), wob = (vn(vO * 2.1) - 0.5) * 0.35; float flatness = dot(n, up), hgt = length(vO);
         vec3 c = ${st(n)}; gN = triN(vO, w, n, ${n.layer ?? 6}); gR = ${(n.rough ?? 0.95).toFixed(2)}; c *= 0.9 + 0.22 * vn(vO * 6.0);
-        ${G.second ? `{ float e = vP.y + wob, px = fwidth(e) + 0.02, k = 1.0 - smoothstep(-px, px + ${(s2.soft ?? 0.3).toFixed(2)}, e); c = mix(c, ${st(s2)}, k); if (k > 0.5) { gN = triN(vO, w, n, ${s2.layer ?? 7}); gR = ${(s2.rough ?? 0.9).toFixed(2)}; } }` : ''}
+        ${cl.line ? `{ float px = fwidth(vP.z) + 0.02, k = 1.0 - smoothstep(-px, px + 0.1, vP.z + wob * 0.5); vec3 cc = CLIFF; c = mix(c * (1.0 - 0.25 * (1.0 - smoothstep(0.0, 0.5, vP.z))), cc, k); if (k > 0.5) { gN = triN(vO, w, n, ${cl.layer ?? 2}); gR = ${(cl.rough ?? 0.9).toFixed(2)}; } }`.replace('CLIFF', strata) : ''}
+        ${G.second ? `{ float e = vP.y + wob, px = fwidth(e) + 0.02, k = 1.0 - smoothstep(-px, px + ${(s2.soft ?? 0.3).toFixed(2)}, e); ${cl.line ? 'if (vP.z < 0.0) k *= smoothstep(0.62, 0.80, flatness + wob * 0.4);' : ''} c = mix(c, ${st(s2)}, k); if (k > 0.5) { gN = triN(vO, w, n, ${s2.layer ?? 7}); gR = ${(s2.rough ?? 0.9).toFixed(2)}; } }` : ''}
         ${G.path ? `{ float e = vP.x${q.rim ? '' : ' + wob'}, px = fwidth(e) * 0.75 + 0.006, k = 1.0 - smoothstep(-px, px${q.rim ? '' : ' + 0.2'}, e); c *= 1.0 - 0.3 * (1.0 - smoothstep(0.0, 0.45, e)) * (1.0 - k); vec3 pc = ${st(q)}; ${q.rim ? `float r = smoothstep(-0.34 - px, -0.34 + px, e); pc = mix(pc, ${col(q.rim)} * tri(vO, w, 4), r);` : ''} c = mix(c, pc, k); if (k > 0.5) { gN = triN(vO, w, n, ${q.layer ?? 0}); gR = ${(q.rough ?? 0.85).toFixed(2)}; } }` : ''}
-        { float k = 1.0 - smoothstep(0.60, 0.74, flatness + wob * 0.3); float band = 0.86 + 0.24 * vn(vec3(hgt * 1.7, hgt * 0.6, 3.0)) + 0.10 * step(0.86, fract(hgt * 0.42 + 0.06 * vn(vO * 0.5))); vec3 cc = ${st(cl)} * band; cc *= 0.78 + 0.3 * smoothstep(-0.2, 0.6, flatness); c = mix(c, cc, k); if (k > 0.5) { gN = triN(vO, w, n, ${cl.layer ?? 2}); gR = ${(cl.rough ?? 0.9).toFixed(2)}; } }
-        c *= 1.0 - clamp(vP.z, 0.0, 0.8); ${G.glsl || ''} diffuseColor.rgb = c;
+        ${cl.line ? '' : `{ float k = 1.0 - smoothstep(0.60, 0.74, flatness + wob * 0.3); float band = 0.86 + 0.24 * vn(vec3(hgt * 1.7, hgt * 0.6, 3.0)) + 0.10 * step(0.86, fract(hgt * 0.42 + 0.06 * vn(vO * 0.5))); vec3 cc = ${st(cl)} * band; cc *= 0.78 + 0.3 * smoothstep(-0.2, 0.6, flatness); c = mix(c, cc, k); if (k > 0.5) { gN = triN(vO, w, n, ${cl.layer ?? 2}); gR = ${(cl.rough ?? 0.9).toFixed(2)}; } }`}
+        ${cl.line ? '' : 'c *= 1.0 - clamp(vP.z, 0.0, 0.8);'} ${G.glsl || ''} diffuseColor.rgb = c;
       }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;')
       .replace('#include <normal_fragment_maps>', 'if (uTexOn > 0.01) normal = normalize(mix(normal, normalize((viewMatrix * vec4(gN, 0.0)).xyz), 0.8 * uTexOn));');
@@ -110,10 +115,20 @@ export class WorldScene {
     for (let f = 0; f < 6; f++) for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const k = f * M * M + j * M + i; faceDir(f, i / N * 2 - 1, j / N * 2 - 1, d); p.copy(d).multiplyScalar(R + L.H[k]); pos.set([p.x, p.y, p.z], k * 3); L.slope(p, g); g.add(d).normalize(); nor.set([g.x, g.y, g.z], k * 3); }
     for (let f = 0; f < 6; f++) for (let a = 0; a < PATCH; a++) for (let b = 0; b < PATCH; b++) {
       const n = S + 1, P = new Float32Array(n * n * 3), Q = new Float32Array(n * n * 3), A = new Float32Array(n * n * 3), ix = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = (f * M * M + (b * S + j) * M + a * S + i) * 3, o = (j * n + i) * 3; for (let e = 0; e < 3; e++) { P[o + e] = pos[k + e]; Q[o + e] = nor[k + e]; A[o + e] = L.P[k + e]; } }
+      const mid0 = faceDir(f, (a + 0.5) / PATCH * 2 - 1, (b + 0.5) / PATCH * 2 - 1), fine = this.fineness(mid0, A); if (fine > 1) { this.patch(f, a, b, S, P, Q, fine, mat); continue; }
       const flip = faceTurn(f); for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const q = j * n + i; if (flip) ix.push(q, q + 1, q + n, q + 1, q + n + 1, q + n); else ix.push(q, q + n, q + 1, q + 1, q + n, q + n + 1); }
-      const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.BufferAttribute(Q, 3)); G.setAttribute('aP', new THREE.BufferAttribute(A, 3)); G.setIndex(ix); G.computeBoundingSphere(); const m = new THREE.Mesh(G, mat); m.receiveShadow = true; m.castShadow = true; m.name = 'world-ground'; m.matrixAutoUpdate = false; const mid = faceDir(f, (a + 0.5) / PATCH * 2 - 1, (b + 0.5) / PATCH * 2 - 1); this.patches.push({ m, mid, top: Math.max(0, G.boundingSphere.center.length() + 2 - R), things: [] }); this.add(m);
+      this.ground1(f, a, b, P, Q, A, ix, mat);
     }
   }
+  // where paths are seen from close by (first of all where you arrive) their edges are drawn from more points
+  fineness(mid, A) { const s = this.w.start, near = s && mid.angleTo(s.n) < 0.42; let path = false; for (let i = 0; i < A.length; i += 3) if (A[i] < 0.6) { path = true; break; } return !path ? 1 : this.low ? (near ? 2 : 1) : near ? 4 : mid.angleTo(s ? s.n : mid) < 1 ? 2 : 1; }
+  patch(f, a, b, S, P0, Q0, K, mat) {
+    const R = this.R, L = this.w.land, S2 = S * K, n = S2 + 1, n0 = S + 1, P = new Float32Array(n * n * 3), Q = new Float32Array(n * n * 3), A = new Float32Array(n * n * 3), ix = [], d = V(), flip = faceTurn(f); void R; void L;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const i0 = Math.min(S - 1, i / K | 0), j0 = Math.min(S - 1, j / K | 0), u = i / K - i0, v = j / K - j0, o = (j * n + i) * 3, k = (j0 * n0 + i0) * 3, dn = n0 * 3; for (let e = 0; e < 3; e++) for (const [F, T] of [[P0, P], [Q0, Q]]) T[o + e] = u + v <= 1 ? F[k + e] * (1 - u - v) + F[k + 3 + e] * u + F[k + dn + e] * v : F[k + dn + 3 + e] * (u + v - 1) + F[k + dn + e] * (1 - u) + F[k + 3 + e] * (1 - v); d.set(P[o], P[o + 1], P[o + 2]).normalize(); const q = this.def.paint(d); A[o] = q[0]; A[o + 1] = q[1]; A[o + 2] = q[2] || 0; }
+    for (let j = 0; j < S2; j++) for (let i = 0; i < S2; i++) { const q = j * n + i; if (flip) ix.push(q, q + 1, q + n, q + 1, q + n + 1, q + n); else ix.push(q, q + n, q + 1, q + 1, q + n, q + n + 1); }
+    this.ground1(f, a, b, P, Q, A, ix, mat);
+  }
+  ground1(f, a, b, P, Q, A, ix, mat) { const R = this.R, G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.BufferAttribute(Q, 3)); G.setAttribute('aP', new THREE.BufferAttribute(A, 3)); G.setIndex(ix); G.computeBoundingSphere(); const m = new THREE.Mesh(G, mat); m.receiveShadow = true; m.castShadow = true; m.name = 'world-ground'; m.matrixAutoUpdate = false; const mid = faceDir(f, (a + 0.5) / PATCH * 2 - 1, (b + 0.5) / PATCH * 2 - 1); this.patches.push({ m, mid, top: Math.max(0, G.boundingSphere.center.length() + 2 - R), things: [] }); this.add(m); }
   patchOf(p) { let best = null, k = -2; const d = this.v3.copy(p).normalize(); for (const q of this.patches) { const c = q.mid.dot(d); if (c > k) { k = c; best = q; } } return best; }
   water() {
     const L = this.w.land; if (!this.def.waterLook) return; const N = L.N, M = N + 1, pos = [], dep = [], nor = [], ix = [], d = V(), at = new Map(), pt = (f, i, j) => { const k = f * M * M + j * M + i; let q = at.get(k); if (q === undefined) { faceDir(f, i / N * 2 - 1, j / N * 2 - 1, d); const h = L.water(d); q = pos.length / 3; pos.push(d.x * (L.R + Math.max(h, -9)), d.y * (L.R + Math.max(h, -9)), d.z * (L.R + Math.max(h, -9))); nor.push(d.x, d.y, d.z); dep.push(h - L.H[k]); at.set(k, q); } return q; };
@@ -153,6 +168,11 @@ export class WorldScene {
     for (const [k, l] of by) { const [kind, pi] = k.split('/').map(Number), from = T.near[kind].geometry, geo = new THREE.BufferGeometry(); for (const a in from.attributes) if (a !== 'aTint') geo.setAttribute(a, from.attributes[a]); geo.setIndex(from.index); const tint = new Float32Array(l.length * 4), m = new THREE.InstancedMesh(geo, this.treeM, l.length); l.forEach((t, i) => { this.q.setFromUnitVectors(YUP, t.up || this.v2.copy(t.p).normalize()); this.q.multiply(new THREE.Quaternion().setFromAxisAngle(YUP, t.turn || 0)); m.setMatrixAt(i, this.m4.compose(t.p, this.q, this.sc.setScalar(t.s))); tint.set(t.tint || [1, 1, 1, 0], i * 4); }); this.sc.set(1, 1, 1);
       geo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tint, 4)); m.customDepthMaterial = T.depthMat; m.castShadow = m.receiveShadow = true; m.name = 'world-trees'; m.computeBoundingSphere(); this.add(m); const q = this.patches[pi]; (q.more = q.more || []).push(m); }
   }
+  // small things strewn over the ground (flowers, fallen leaves, stones): o { geo: one piece, joined from piece(...)s, n: a square metre,
+  // where(d, painted, h) -> 0..1 how likely, s: [small, big], far: metres }
+  scatter(o) {
+    const L = this.w.land, r = this.r, d = V(), p = V(), area = 4 * Math.PI * this.R * this.R / this.patches.length, n = Math.round(area * o.n * (this.low ? 0.4 : 1)); this.strewn = this.strewn || []; for (const q of this.patches) { const k = this.patches.indexOf(q), f = k / (PATCH * PATCH) | 0, a = (k / PATCH | 0) % PATCH, b = k % PATCH, M = []; for (let i = 0; i < n; i++) { faceDir(f, (a + r()) / PATCH * 2 - 1, (b + r()) / PATCH * 2 - 1, d); const s = L.painted(d), h = L.gd(d); if (L.water(d) > h - 0.1 || r() > o.where(d, s, h)) continue; p.copy(d).multiplyScalar(this.R + h + (o.up || 0)); L.slope(p, this.v); if (this.v.lengthSq() > 0.8) continue; this.v2.copy(d).addScaledVector(this.v, 1).normalize(); this.q.setFromUnitVectors(YUP, this.v2).multiply(QY.setFromAxisAngle(YUP, r() * 6.283)); M.push(new THREE.Matrix4().compose(p, this.q, this.sc.setScalar(o.s[0] + (o.s[1] - o.s[0]) * r()))); } this.sc.set(1, 1, 1); if (!M.length) continue; const m = new THREE.InstancedMesh(o.geo, this.mat, M.length); M.forEach((x, i) => m.setMatrixAt(i, x)); m.receiveShadow = true; m.castShadow = !!o.shadow; m.computeBoundingSphere(); m.matrixAutoUpdate = false; m.name = 'world-strewn'; m.far = o.far || 34; m.visible = false; this.add(m); this.strewn.push(m); }
+  }
   goldLeaves() { const n = this.w.leafs.length || 1, m = this.leafM = new THREE.InstancedMesh(leafGeo(), hazy(new THREE.MeshStandardMaterial({ color: COLORS.leaf, emissive: '#ff8c12', emissiveIntensity: 0.55, roughness: 0.32, metalness: 0.25 })), Math.min(n, 120)); m.frustumCulled = false; m.castShadow = true; m.count = 0; this.add(m); }
   // ---- the glass
   goals() {
@@ -189,6 +209,8 @@ export class WorldScene {
     const L = this.def.light, want = v2; if (L.at) L.at(b, want, this); else want.copy(L.dir || (L.dir = V(0.4, 0.75, 0.5).normalize())).multiplyScalar(0.8).addScaledVector(b.up, 0.85); if (want.lengthSq() < 0.05) want.copy(b.up); this.light.lerp(want.normalize(), 1 - Math.exp(-dt * 1.4)).normalize(); this.sky.material.uniforms.sun.value.copy(this.light); this.key.target.position.copy(b.pos); this.key.position.copy(b.pos).addScaledVector(this.light, 55); this.key.target.updateMatrixWorld(); this.hemi.position.copy(b.up);
     // what is over the horizon is not drawn. (A thing H above the ground shows from further away than the ground itself)
     const dip = Math.acos(Math.min(1, (R - 4) / el)); for (const q of this.patches) { const a = Math.acos(Math.max(-1, Math.min(1, eu.copy(eye).multiplyScalar(1 / el).dot(q.mid)))) - 0.42; q.m.visible = a < dip + 0.25; const far = q.far || q.m.geometry.boundingSphere, H = Math.max(2, far.center.length() + far.radius - R), see = a < dip + Math.acos((R - 4) / (R + H)); if (q.mesh) q.mesh.visible = see; if (q.more) for (const m of q.more) m.visible = a < dip + Math.acos((R - 4) / (R + 26)); if (q.grass) q.grass.visible = q.m.geometry.boundingSphere.center.distanceTo(b.pos) < q.m.geometry.boundingSphere.radius + this.grassU.far.value; }
+    { const v = this.v.copy(this.w.mid).applyMatrix4(cam.matrixWorldInverse); treeSee.value.set(v.x, v.y, v.z, 1); }
+    if (this.strewn) for (const m of this.strewn) m.visible = m.boundingSphere.center.distanceTo(b.pos) < m.boundingSphere.radius + (this.low ? 0.5 : 1) * m.far;
     if (this.grassU) { this.grassU.eye.value.copy(b.pos); this.grassU.t.value = t; } if (this.waterM) this.waterM.t.value = t;
     // things that move
     for (const s of this.moving) {
