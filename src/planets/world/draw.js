@@ -209,6 +209,7 @@ export class WorldScene {
   // ------------------------------------------------------------------ each frame
   update(dt, cam) {
     const w = this.w, b = w.body, t = this.t += dt, v = this.v, v2 = this.v2, R = this.R, eye = cam.position, el = eye.length(), eu = v.copy(eye).multiplyScalar(1 / el);
+    HAZE.k.value = (this.def.haze ?? 0.0035) * Math.min(1, 34 / Math.max(34, el - R)); // (haze lies near the ground: from far away a world is clear)
     this.sky.material.uniforms.up.value.lerp(eu, 1 - Math.exp(-dt * 6)).normalize(); this.sky.material.uniforms.t.value = t;
     // the sun: a world says where it is (light.at), or it goes round with you
     const L = this.def.light, want = v2; if (L.at) L.at(b, want, this); else want.copy(L.dir || (L.dir = V(0.4, 0.75, 0.5).normalize())).multiplyScalar(0.8).addScaledVector(b.up, 0.85); if (want.lengthSq() < 0.05) want.copy(b.up); this.light.lerp(want.normalize(), 1 - Math.exp(-dt * 1.4)).normalize(); this.sky.material.uniforms.sun.value.copy(this.light); this.key.target.position.copy(b.pos); this.key.position.copy(b.pos).addScaledVector(this.light, 55); this.key.target.updateMatrixWorld(); this.hemi.position.copy(b.up);
