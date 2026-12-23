@@ -8,8 +8,9 @@
 // skyline of what stands nearer. No picture is read back from the graphics card, so nothing appears a frame late, and it
 // works from the air as from the street.
 //
-// It hangs on the frustum test (matrices.js), so everything that test sees is covered, moving things too. Shadows are
-// drawn from the sun's side and never ask. npm run occlusion compares it with what the graphics card really finds visible.
+// It hangs on the frustum test (matrices.js), so everything that test sees is covered, moving things too. The
+// shadow pass asks another question: can this thing's shadow fall into the view at all (castSeen)? npm run occlusion compares
+// all of it with what the graphics card really finds visible; npm run seethrough looks for buildings that are not solid.
 
 import { SEE_THROUGH } from './see-through.js';
 const CELL = 3, HF = 1.5, OFF = 40, COLS = 1024, REACH = 560, MAXB = 28, TAU = Math.PI * 2;
