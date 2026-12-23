@@ -40,7 +40,7 @@ export class Balls {
       if (L.resolve(b.p, b.h, b.r * 0.92, b.r * 1.9, 0.25 + 0.2 * b.r)) { const o = L.hit, m = this.t4.copy(L.n), into = -b.v.dot(m); b.p.setLength(L.R + b.h); if (o.ball && o.ball(b, into, m, this.w)) b.v.multiplyScalar(0.86); else if (into > 0) { b.v.addScaledVector(m, into * 1.25); bump = Math.max(bump, into); } b.blocked = this.w.t; }
       b.up.copy(b.p).normalize(); b.v.addScaledVector(b.up, -b.v.dot(b.up));
       // bigger, smaller
-      if (!b.air) { if (kind === 'snow') { const cap = b.cap || BIG; if (b.r < cap) b.r = Math.min(cap, b.r + go * GROW * (b.rider ? 0.6 : 1)); } else if (kind === 'stone') b.r -= go * MELT; else if (b.wet) b.r -= 0.03 * s; } for (const q of this.hot) if (q.p.distanceToSquared(b.p) < q.r * q.r) { b.r -= q.k * s; b.hotT = this.w.t; }
+      if (!b.air) { if (kind === 'snow') { const cap = b.cap || BIG; if (b.r < cap) b.r = Math.min(cap, b.r + go * GROW * (b.grow || 1) * (b.rider ? 0.6 : 1)); } else if (kind === 'stone') b.r -= go * MELT; else if (b.wet) b.r -= 0.03 * s; } for (const q of this.hot) if (q.p.distanceToSquared(b.p) < q.r * q.r) { b.r -= q.k * s; b.hotT = this.w.t; }
       b.run += go;
     }
     if (bump > 5) { this.w.fx('puff', b.p, { n: 5, k: 0.8, c: '#f4faff' }); this.w.sfx('plate', 0, 1); if (bump > 7) b.r -= 0.04; }
