@@ -72,4 +72,14 @@ export const SEE_THROUGH = new Set([
   'w904618256',
   'w232040020',   // Urbana Public Parking
   'w406509768',   // The Garvey House
+  'w556865777',
+  'w904616984',
+  'w899342493',
+  'w236498124',
+  'w245375019',
+  'w905259500',
+  'w556894860',
+  'w1550258071',
+  'w899342494',
+  'w260125649',   // St. John's Chapel
 ]);

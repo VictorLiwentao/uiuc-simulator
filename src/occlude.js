@@ -53,7 +53,7 @@ function fill(gx0, gz0, w, d) {
     for (let j = 0; j < H; j++) for (let i = 0; i < w; i++) { let m = 1e9; const k = j * W + i * 2 + 1; for (let n = 0; n < 7; n++) if (p[k + n] < m) m = p[k + n]; q[j * w + i] = m; }
     for (let j = 0; j < D; j++) for (let i = 0; i < w; i++) {
       let m = 1e9; for (let n = 0; n < 7; n++) { const v = q[(j * 2 + 1 + n) * w + i]; if (v < m) m = v; }
-      let v = 0; if (m > 2.5) { const x = (gx0 + i) * CELL, z = (bz + j) * CELL, g = T ? Math.min(T.height(x, z), T.height(x + CELL, z), T.height(x, z + CELL), T.height(x + CELL, z + CELL)) : 0; v = Math.max(0, Math.min(255, Math.floor((m - 1 + g + OFF) * 2))); }
+      let v = 0; if (m > 4.5) { const x = (gx0 + i) * CELL, z = (bz + j) * CELL, g = T ? Math.min(T.height(x, z), T.height(x + CELL, z), T.height(x, z + CELL), T.height(x + CELL, z + CELL)) : 0; v = Math.max(0, Math.min(255, Math.floor((m - 1 + g + OFF) * 2))); }
       G.a[(bz + j - G.z0) * G.w + gx0 + i - G.x0] = v;
     }
   }
@@ -78,12 +78,28 @@ function groundTop(x0, z0, x1, z1) {
 // ------------------------------------------------------------------ a frame
 const cellAt = (x, z) => { const i = Math.floor(x / CELL) - G.x0, j = Math.floor(z / CELL) - G.z0; return i < 0 || j < 0 || i >= G.w || j >= G.d ? 0 : G.a[j * G.w + i]; };
 OCC.solidTo = (x, z) => { const v = G ? cellAt(x, z) : 0; return v ? v / 2 - OFF : -1e9; };      // (how high the map says it is solid there, in the land's own heights)
+// is the camera inside a building, or in the skin of one (the map's solid starts a few metres in from the walls)?
+let inX = 0, inZ = 0, inY = 0, inAt = 0, inIs = false;
+function within(x, z) {
+  if (inAt === stamp && inX === x && inZ === z && inY === cy) return inIs; inX = x; inZ = z; inY = cy; inAt = stamp; inIs = false; let close = false;
+  for (let j = -1; j <= 1 && !close; j++) for (let i = -1; i <= 1; i++) { const v = cellAt(x + i * CELL, z + j * CELL); if (v > 0 && v / 2 - OFF > cy - 3) { close = true; break; } }
+  if (!close) return false;
+  for (const r of G.recs) {
+    const b = boxOf(r); if (x < b[0] - 0.6 || x > b[2] + 0.6 || z < b[1] - 0.6 || z > b[3] + 0.6) continue; const P = r.outer; let c = false;
+    for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+      const [ax, az] = P[i], [bx, bz] = P[j]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c;
+      const ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1))); if (Math.hypot(ax + ex * t - x, az + ez * t - z) < 0.6) return (inIs = true);
+    }
+    if (c) return (inIs = true);
+  }
+  return false;
+}
 // (the camera where the picture will be drawn from; end() once it is)
 export function beginOcclusion(camera) {
   OCC.active = false; if (!OCC.on || !G || !T || !T.k) return;
   const e = camera.matrixWorld.elements, nx = e[12], nz = e[14], ny = e[13] + T.ref; if (nx !== cx || ny !== cy || nz !== cz) { cx = nx; cy = ny; cz = nz; stamp++; }      // (standing still: the skyline of the frame before)
   OCC.tested = OCC.hidden = 0; OCC.fr = null;
-  const v = cellAt(cx, cz); blind = (v > 0 && v / 2 - OFF > cy - 0.5) || cy < T.height(cx, cz) - 0.5;      // (inside a building or underground: no telling)
+  blind = cy < T.height(cx, cz) - 0.5 || within(cx, cz);      // (inside a building or underground: no telling)
   OCC.active = !blind;
 }
 export function endOcclusion() { OCC.active = false; OCC.fr = null; CAST.fr = null; wake(); }
