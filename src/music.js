@@ -12,8 +12,11 @@
 // brass, each with a filter and a reverb send) -> sum -> lowpass -> stinger duck -> state duck -> tab hide -> volume ->
 // mixer.js (which makes room for what you are doing, and limits). Notes are written per bar and started LOOK seconds
 // ahead of ctx.currentTime, so frame timing never sets note timing. Every voice stops and disconnects itself.
-import { Piece } from './audio/score.js';
+import { Piece, MOODS, pace } from './audio/score.js';
+import { nearKind } from './audio/worlds.js';
 import { gainFor } from './audio/mixer.js';
+import { BeatClock } from './audio/beat.js';
+import { bus } from './bus.js';
 
 const LOOK = 0.18;
 const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -31,13 +34,18 @@ const PLAYERS = {
   flute: ['pad', 0.2, -16, 0.04, 0.12, 'ep'], spic: ['pad', -0.3, -19, 0, 0.1, 'pluck'], pizz: ['pad', 0.32, -16.5, 0, 0.2, 'pluck'], harp: ['keys', 0.4, -17, 0, 0.5, 'pluck'], glock: ['keys', -0.4, -23, 0, 0.6, 'bell'], piano: ['keys', 0, -14, 0, 0.35, 'ep'],
   timp: ['low', 0.05, -15, 0, 0.5, 'bdm'], bigdrum: ['low', -0.05, -17, 0, 0.5, 'bdm'], snrA: ['perc', -0.08, -20, 0, 0.2, 'snr'], snrB: ['perc', -0.08, -20, 0, 0.2, 'snr'], snrC: ['perc', -0.08, -22, 0, 0.2, 'snr'], rim: ['perc', -0.15, -24, 0, 0.2, 'tap'],
   tamb: ['perc', 0.35, -25, 0, 0.2, 'shaker'], shakeA: ['perc', -0.35, -27, 0, 0.1, 'shaker'], shakeB: ['perc', -0.35, -28, 0, 0.1, 'shaker'], crash: ['perc', 0.2, -20, 0, 0.8, 'crash'], swell: ['perc', 0.1, -20, 0, 0.6, null],
+  // the big worlds' own instruments (the pack 'worlds'); the stand-in may be another player
+  fiddle: ['pad', -0.18, -17.5, 0.012, 0.07, '=str'], banjo: ['keys', 0.28, -15.5, 0, 0.22, '=harp'], harm: ['pad', 0.22, -18, 0.03, 0.1, '=flute'], tub: ['keys', 0.12, -18, 0, 0.9, 'bell'], vibe: ['keys', -0.22, -18, 0, 0.6, '=harp'],
+  stomp: ['low', 0, -16, 0, 0.2, 'bdm'], clap: ['perc', 0.15, -22, 0, 0.15, 'snr'], blockA: ['perc', -0.25, -23, 0, 0.1, 'tap'], blockB: ['perc', 0.25, -24, 0, 0.1, 'tap'], ratchet: ['perc', -0.3, -27, 0, 0.2, 'shaker'], sleigh: ['perc', 0.3, -25, 0, 0.2, 'shaker'], cow: ['perc', -0.4, -26, 0, 0.2, 'tap'], tree: ['perc', -0.2, -25, 0, 0.8, null], anvil: ['perc', 0.35, -26, 0, 0.3, 'tap'],
 };
+const WORLD_ONLY = new Set(['fiddle', 'banjo', 'harm', 'tub', 'vibe', 'stomp', 'clap', 'blockA', 'blockB', 'ratchet', 'sleigh', 'cow', 'tree', 'anvil']);
 const LEVEL = 7;   // the whole orchestra, times
-const TRIM = { title: 0.95, day: 0.9, ride: 0.95, soar: 0.72, race: 0.85, night: 1.05, hush: 0.95, band: 0.95, space: 1 };   // (evened out by measuring: npm run sound)
+const TRIM = { title: 0.95, day: 0.9, ride: 0.95, soar: 0.72, race: 0.85, night: 1.05, hush: 0.95, band: 0.95, space: 1, 'w-quad': 0.84, 'w-corn': 0.7, 'w-bell': 0.84, 'w-winter': 0.84 };   // (evened out by measuring: npm run sound)
 const FAMS = ['pad', 'keys', 'low', 'perc', 'brass'];
-const FX = { title: [7500, 0.9], day: [7000, 0.85], ride: [8000, 0.6], soar: [9000, 0.9], race: [8000, 0.5], night: [4500, 1.1], hush: [3800, 1.1], band: [7000, 0.6], space: [8000, 1.2] }; // strings lowpass, reverb return
-const PRI = { discover: 1, fail: 2, start: 3, achieve: 3, rare: 4 };
-const DUCK = { discover: 0.75, fail: 0.6, start: 0.55, achieve: 0.5, rare: 0.4 };
+const FX = { title: [7500, 0.9], day: [7000, 0.85], ride: [8000, 0.6], soar: [9000, 0.9], race: [8000, 0.5], night: [4500, 1.1], hush: [3800, 1.1], band: [7000, 0.6], space: [8000, 1.2], 'w-quad': [8000, 0.95], 'w-corn': [9000, 0.5], 'w-bell': [8000, 0.9], 'w-winter': [9000, 1.25] }; // strings lowpass, reverb return
+const PRI = { discover: 1, fail: 2, start: 3, achieve: 3, rare: 4, piece: 5, world: 6, king: 6 };
+const DUCK = { discover: 0.75, fail: 0.6, start: 0.55, achieve: 0.5, rare: 0.4, piece: 0.22, world: 0.15, king: 0.15 };
+export const WORLDS = ['quad', 'corn', 'bell', 'winter'];                    // the four big worlds: mood 'w-' + name
 const VENUES = ['Memorial Stadium', 'State Farm Center'];
 const QUICK = { title: 0, space: 0, race: 0.5, soar: 0.75, ride: 1.5, band: 0.75 };   // seconds a new mood must last before the music follows
 const HOLD = { ride: 7, soar: 6, race: 1.5 };                               // and how long these stay after what called them
@@ -46,22 +54,23 @@ const HOLD = { ride: 7, soar: 6, race: 1.5 };                               // a
 class Track {
   constructor(m, mood) {
     this.m = m; this.c = m.ctx; this.mood = mood; this.piece = new Piece(mood); this.q = []; this.nextBar = 0; this.R = {}; this.F = {}; this.real = m.real();
-    this.target = 0; this.fadeAt = 0; this.tau = 1; this.dead = false; this.emit = (i, at, n, v, d) => this.q.push({ t: at, i, n, v, d, real: this.real });
+    this.bars = []; this.beat = 0; this.world = mood.startsWith('w-'); this.target = 0; this.fadeAt = 0; this.tau = 1; this.dead = false; this.emit = (i, at, n, v, d) => this.q.push({ t: at, i, n, v, d, real: this.real });
     for (const f of FAMS) { const g = this.c.createGain(); g.gain.value = 0; g.connect(m.fam[f]); this.F[f] = g; }
   }
+  join({ level, boss, near }) { const P = this.piece; P.level = level; P.boss = boss; P.place = near; }   // (a big world: heard from the next bar on)
   get key() { return this.piece.key; }
   get tempo() { return this.piece.bpm; }
   role(i) { let r = this.R[i]; if (!r) { r = this.R[i] = this.c.createStereoPanner(); r.pan.value = PLAYERS[i][1]; r.connect(this.F[PLAYERS[i][0]]); } return r; }
-  start(t) { this.nextBar = t; }
+  start(t) { this.nextBar = t; this.bars = []; this.beat = 0; }
   fadeTo(v, t, tau) { this.target = v; this.fadeAt = t; this.tau = tau; for (const f of FAMS) { const p = this.F[f].gain; p.cancelScheduledValues(t); p.setTargetAtTime(v * TRIM[this.mood], t, tau); } }
   tick(now, hz) {
     if (this.dead) return;
     if (this.target === 0 && now > this.fadeAt + this.tau * 1.6) { // fading out and nearly inaudible: let the tails ring out
       this.q.length = 0; if (now > this.fadeAt + this.tau * 7) this.dispose(); return;
     }
-    if (this.nextBar < now - 0.3) { this.q.length = 0; this.nextBar = now + 0.06; } // resync after a stall / hidden tab
+    if (this.nextBar < now - 0.3) { this.q.length = 0; this.nextBar = this.world ? this.m.clock.barAt(now, this.m.late) : now + 0.06; this.bars.length = 0; } // resync after a stall / hidden tab
     let wrote = false;
-    while (this.nextBar < hz + 0.05) { const P = this.piece; P.urgency = this.m.urgency; if (P.b >= P.n) this.real = this.m.real(); this.nextBar += P.next(this.nextBar, this.emit); wrote = true; }
+    while (this.nextBar < hz + 0.05) { const P = this.piece; P.urgency = this.m.urgency; if (P.b >= P.n) this.real = this.m.real(); const t = this.nextBar, d = P.next(t, this.emit), bpm = P.bpmNow; this.bars.push({ t, d, b: this.beat, n: d * bpm / 60 }); this.beat += d * bpm / 60; if (this.bars.length > 6) this.bars.shift(); this.nextBar += d; wrote = true; }
     if (wrote) this.q.sort((a, b) => a.t - b.t);
     const q = this.q; let k = 0; while (k < q.length && q[k].t < hz) { const e = q[k++]; if (e.t > now - 0.04) this.m.play(e.i, this.role(e.i), Math.max(e.t, now + 0.005), e.n, e.v, e.d, e.real); }
     if (k) q.splice(0, k);
@@ -162,6 +171,8 @@ export class Music {
     this.tracks = []; this.track = null; this.mood = null; this.want = null; this.wantT = 0; this.moodT = 0; this.moodAge = 99; this.forced = null;
     this.live = 0; this.peakLive = 0; this.urgency = 0; this.jobs = []; this.sdv = 1; this.ambK = { birds: 0, bugs: 0, phase: 1 };
     this.st = { until: 0, pri: 0, lastDiscover: -99 }; this.venues = null;
+    this.world = null; this.wm = { level: 0, boss: false, near: null }; this.clock = new BeatClock(opts.now); this.late = 0;
+    this.offs = [bus.on('space', (e) => this.onSpace(e || {})), bus.on('worldmusic', (e) => this.worldMusic(e || {}))];
     if (!this.offline && typeof document !== 'undefined') document.addEventListener('visibilitychange', () => this.onVisibility());
   }
   get audio() { const a = this.g && this.g.activities; return a && a.audio; }
@@ -179,8 +190,36 @@ export class Music {
     if (this.out) this.out.gain.setTargetAtTime(off ? 0 : this.volume, this.ctx.currentTime, off ? 0.25 : 0.4);
   }
 
+  // ------------------------------------------------------------------ the big worlds
+  // bus 'space' { on: true, world }: that world's own music, from its first bar, at once; without a world the music of
+  // the little planets, as ever
+  onSpace({ on, world }) {
+    this.world = on && WORLDS.includes(world) ? world : null; this.wm = { level: 0, boss: false, near: null };
+    if (this.world) { const M = 'w-' + this.world; for (const t of this.tracks) if (t.mood === M) t.dispose(); this.clock.begin(MOODS[M]); this.moodT = 0; }
+  }
+  // bus 'worldmusic' { level 0..3, boss, near }: more or fewer players from the next bar on; what is left out stays as it is
+  worldMusic({ level, boss, near }) {
+    const w = this.wm; if (level != null) w.level = clamp(Math.round(+level || 0), 0, 3); if (boss != null) w.boss = !!boss; if (near !== undefined) w.near = near || null; if (this.world) this.clock.pace(pace(MOODS['w-' + this.world], w.boss), this.clock.bar);
+  }
+  // under a roof (a cave, a dome, the silo) the music comes through the wall
+  wall(now) { const f = this.world && nearKind(this.wm.near) === 'inside' ? 1700 : 13000; if (f !== this.toneF) this.tone.frequency.setTargetAtTime(this.toneF = f, now, 0.5); }
+  // The beat, for anything that moves to the music: { t, bpm, playing, bar }. t: beats since the mood began, as a float,
+  // at the moment that is HEARD now (the speaker's delay taken off); bar: beats in a bar (t % bar < 1 is the strong
+  // one); playing: false when nothing can be heard and the clock only counts on at the mood's own pace. t never goes
+  // back and never jumps: when the music starts late or stalls it is the music that waits for the clock's next bar
+  // line, and what is left is made up by running a little faster or slower (src/audio/beat.js). It runs on while the
+  // game is paused, and never by more than half a second between two frames.
+  beat() { this.tickClock(); const k = this.clock; return { t: k.t, bpm: k.bpm, playing: k.playing, bar: k.bar }; }
+  tickClock() {
+    const c = this.ctx, x = this.track, tr = x && !(this.world && x.mood !== 'w-' + this.world) ? x : null, on = !!(this.ready && c.state === 'running' && this.volume > 0 && !this.off && !this.hidden() && tr && tr.bars.length);
+    if (c) { const l = clamp(c.outputLatency || c.baseLatency || 0, 0, 0.4); this.late += (l - this.late) * (this.late ? 0.05 : 1); }
+    if (tr) this.clock.pace(tr.piece.bpmNow, tr.piece.beats);
+    this.clock.tick(on ? tr.bars : null, on ? c.currentTime - this.late : 0);
+  }
+  dispose() { for (const f of this.offs) f(); }
+
   update(dt) {
-    const a = this.audio, c = this.opts.ctx || (a && a.ctx);
+    const a = this.audio, c = this.opts.ctx || (a && a.ctx); this.tickClock();
     if (!c) return;
     if (!this.ready) this.init(c);
     if (this.jobs.length) this.jobs.shift()();
@@ -197,16 +236,17 @@ export class Music {
   think(now) {
     const g = this.g, s = g.state, acts = g.activities, pp = acts && acts.pp;
     this.urgency = pp ? (pp.t < 25 ? 2 : pp.t < 70 ? 1 : 0) : 0; this.nowT = now;
-    const away = g.space && g.space.on, own = away || (g.fun && g.fun.stages && g.fun.stages.some((x) => x.on));   // (a game that takes the whole screen: its own music, or the planets' mood)
-    if (this.track && this.track.piece) this.track.piece.level = away ? g.space.level : 0;
+    const away = !!this.world || (g.space && g.space.on), own = away || (g.fun && g.fun.stages && g.fun.stages.some((x) => x.on));   // (a game that takes the whole screen: its own music, or the planets' mood)
+for (const t of this.tracks) if (t.world) t.join(this.wm); this.wall(now);
+    if (this.track && !this.track.world) this.track.piece.level = away && g.space ? g.space.level : 0;
     const sd = away ? 1 : own ? 0 : s === 'chimes' ? 0.15 : s === 'paused' || s === 'custom' ? 0.6 : 1;
     if (sd !== this.sdv) { this.sdv = sd; this.sduck.gain.setTargetAtTime(sd, now, 0.3); }
     if (this.useMusic) {
       const want = this.forced || this.pickMood();
       if (want !== this.mood) {
         if (want !== this.want) { this.want = want; this.wantT = 0; } else this.wantT += 0.25;
-        const need = !this.mood || this.mood === 'title' || this.mood === 'space' ? 0 : Math.max(QUICK[want] ?? 2, want in QUICK && want !== 'ride' ? 0 : HOLD[this.mood] || 0);
-        if (this.wantT >= need && (this.moodAge > 6 || want === 'race' || want === 'title' || want === 'space' || this.mood === 'title' || this.mood === 'space')) this.setMood(want, now);
+        const need = !this.mood || this.mood === 'title' || this.mood === 'space' || this.world || this.mood.startsWith('w-') ? 0 : Math.max(QUICK[want] ?? 2, want in QUICK && want !== 'ride' ? 0 : HOLD[this.mood] || 0);
+        if (this.wantT >= need && (this.moodAge > 6 || this.world || this.mood.startsWith('w-') || want === 'race' || want === 'title' || want === 'space' || this.mood === 'title' || this.mood === 'space')) this.setMood(want, now);
       } else this.want = null;
     }
     // ambience
@@ -222,6 +262,7 @@ export class Music {
   pickMood() {
     const g = this.g;
     if (g.state === 'title') return 'title';
+    if (this.world) return 'w-' + this.world;
     if (g.space && g.space.on) return 'space';
     const F = g.fun, P = g.player, A = g.gadgets && g.gadgets.air, E = g.social && g.social.events && g.social.events.inside() && g.social.events.cur();
     if ((g.activities && g.activities.pp) || (F && F.races && F.races.run && F.races.run.t > -3.2)) return 'race';
@@ -257,7 +298,8 @@ export class Music {
   setMood(mood, now) {
     const prev = this.track, fast = mood === 'race' || this.mood === 'race';
     let tr = this.tracks.find((x) => x.mood === mood && !x.dead);
-    if (!tr) { tr = this.make(mood); tr.start(now + 0.06); this.tracks.push(tr); }
+    if (!tr) { tr = this.make(mood); if (tr.world) tr.join(this.wm); tr.start(this.world ? this.clock.barAt(now, this.late) : now + 0.06); this.tracks.push(tr); }
+    if (!this.world) this.clock.begin(tr.piece.M);   // (a world's clock began when you came in)
     tr.fadeTo(1, now, mood === 'race' ? 0.3 : fast ? 0.8 : 1.1);
     if (prev && prev !== tr) prev.fadeTo(0, now, mood === 'race' ? 0.35 : 1);
     this.track = tr; this.mood = mood; this.moodAge = 0; this.want = null;
@@ -285,7 +327,7 @@ export class Music {
     if (kind === 'discover' && now - S.lastDiscover < 6) return;
     if (now < S.until && pri <= S.pri) return;
     if (kind === 'discover') S.lastDiscover = now;
-    const t = now + 0.03, d = this.stBus, T = 58 + pc((this.track ? this.track.key : 62) - 58);
+    const t = now + 0.03, d = pri > 4 ? this.stBig : this.stBus, T = 58 + pc((this.track ? this.track.key : 62) - 58);
     const real = this.real(), N = (i, at, m, v, dur) => this.play(i, d, t + at, m, v, dur, real);
     let len = 2;
     if (kind === 'discover') { // two soft chimes over a harp
@@ -300,6 +342,21 @@ export class Music {
       [19, 24, 28, 31].forEach((x, i) => N('glock', 0.58 + i * 0.05, T + x, 0.6, 1.6)); for (const x of [0, 7, 14, 18]) N('str', 0.4, T + x, 0.5, 2.2); for (const x of [-5, 4]) N('horn', 0.55, T + x, 0.5, 1.8);
       for (let i = 0; i < 3; i++) N('glock', 1.1 + i * range(0.22, 0.32), T + 24 + pick([4, 7, 12, 14]), 0.35, 0.7);
       len = 3.2;
+    } else if (kind === 'piece') { // a piece of glass: the head of the main theme as a fanfare, and up from there
+      const F = [[0, 4, 0.12], [0.13, 7, 0.12], [0.26, 14, 0.46], [0.78, 12, 0.12], [0.91, 16, 0.12], [1.04, 19, 1.25]];
+      for (const [at, x, d] of F) { N('tpt', at, T + x, 0.95, d); N('horn', at, T + x - 12, 0.9, d); N('glock', at, T + x + 12, 0.7, 0.8); }
+      for (const x of [-7, 0, 5]) N('str', 0.26, T + x, 0.7, 0.5); for (const x of [-12, 0, 4, 7, 12]) N('str', 1.04, T + x, 0.75, 1.3); for (const x of [-8, -5]) N('horn', 1.04, T + x, 0.7, 1.2);
+      for (let i = 0; i < 9; i++) N('harp', 0.72 + i * 0.036, T + [0, 4, 7, 12, 16, 19, 24, 28, 31][i] - 12, 0.6, 0.6);
+      N('timp', 0.26, 42 + pc(T + 5 - 42), 0.8, 0.5); N('timp', 1.04, 42 + pc(T - 42), 1, 1); N('crash', 1.04, 0, 0.5, 1.4); [24, 31, 28, 36].forEach((x, i) => N('glock', 1.3 + i * 0.13, T + x, 0.5, 0.8)); len = 2.5;
+    } else if (kind === 'world') { // a new world opens: low, then wider and wider, then the whole of it
+      N('swell', 0, 0, 0.9, 2); for (const [at, B, U] of [[0, -4, [3, 8, 12]], [0.7, -2, [5, 10, 14]], [1.4, 0, [7, 12, 16, 19]]]) { const d = at > 1 ? 2.2 : 0.72; N('low', at, T + B - 24, 1, d); N('str', at, T + B - 12, 0.8, d); for (const x of U) { N('str', at, T + x, 0.75, d); N('horn', at, T + x - 12, 0.8, d); } }
+      [[1.4, 7, 0.2], [1.62, 12, 0.2], [1.84, 14, 0.2], [2.06, 19, 1.5]].forEach(([at, x, d]) => { N('tpt', at, T + x, 0.95, d); N('glock', at, T + x + 12, 0.7, 1); });
+      for (let i = 0; i < 12; i++) N('harp', 1.05 + i * 0.034, T + [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 28][i] - 5, 0.6, 0.7); N('timp', 1.4, 42 + pc(T - 42), 1.1, 1.2); N('crash', 1.4, 0, 0.8, 1.8); N('tub', 1.4, T + 12, 0.8, 2); len = 3.6;
+    } else if (kind === 'king') { // the king is down (after his fall: WorldSound.kingDown): the band has been waiting for this
+      const o = 1.25, F = [[0, 12, 0.2], [0.24, 12, 0.1], [0.36, 12, 0.1], [0.48, 16, 0.3], [0.84, 14, 0.1], [0.96, 16, 0.1], [1.08, 19, 0.3], [1.44, 21, 0.1], [1.56, 23, 0.1], [1.68, 24, 1.3]];
+      for (const [at, x, d] of F) { N('tpt', o + at, T + x - 5 + 5, 0.95, d); N('horn', o + at, T + x - 12, 0.9, d); if (d > 0.15) N('glock', o + at, T + x + 12, 0.6, 0.8); }
+      for (const [at, B, U, d] of [[0, 0, [4, 7], 0.45], [0.48, 5, [9, 12], 0.55], [1.08, 7, [11, 14], 0.55], [1.68, 0, [4, 7, 12, 16], 1.4]]) { N('low', o + at, T + B - 24, 1, d); N('timp', o + at, 42 + pc(T + B - 42), 1, 0.6); for (const x of U) N('str', o + at, T + x, 0.8, d); }
+      for (let i = 0; i < 8; i++) N('snrA', o + 1.2 + i * 0.06, 0, 0.4 + i * 0.07, 0.2); N('crash', o + 1.68, 0, 0.9, 1.8); len = 4.4;
     } else if (kind === 'fail') { // gentle: 5 falls to the minor 3rd over a soft minor chord
       N('piano', 0, T + 7, 0.8, 0.45); N('piano', 0.42, T + 3, 0.75, 1.3); for (const x of [-5, 0, 3]) N('str', 0, T + x, 0.35, 1.6);
       len = 2;
@@ -325,7 +382,7 @@ export class Music {
     this.sduck = G(1); this.sduck.connect(this.hide);
     this.duck = G(1); this.duck.connect(this.sduck);
     const tone = F('lowpass', 13000, 0.5); const air = F('highshelf', 3200, 0.7); air.gain.value = 2.5; tone.connect(air); air.connect(this.duck);
-    this.sum = G(LEVEL); this.sum.connect(tone);
+    this.sum = G(LEVEL); this.sum.connect(tone); this.tone = tone; this.toneF = 13000;
     this.verb = c.createConvolver(); this.jobs.push(...makeIR(c, 2.6, this.verb));
     const vhp = F('highpass', 180, 0.5); this.verbOut = G(0.8);
     this.verb.connect(vhp); vhp.connect(this.verbOut); this.verbOut.connect(this.sum);
@@ -353,8 +410,8 @@ export class Music {
     this.wBrass = wave((k) => (k <= 5 ? 1.2 : 1) / k, 28);
     this.buf = {}; this.jobs.push(...makeDrums(c, this.buf)); // generated over the next frames
     const fx = a.mix ? a.mix.ui : a.master || c.destination, wd = a.mix ? a.mix.world : fx;
-    this.stBus = G(1.6); this.stBus.connect(fx);
-    if (a.verb) { const sv = G(0.3); this.stBus.connect(sv); sv.connect(a.verb); }
+    this.stBus = G(1.6); this.stBus.connect(fx); this.stBig = G(4.2); this.stBig.connect(fx);
+    if (a.verb) { const sv = G(0.3); this.stBus.connect(sv); this.stBig.connect(sv); sv.connect(a.verb); }
     if (this.useAmb) this.amb = new Ambience(this, wd, a.verb);
     if (this.offline) while (this.jobs.length) this.jobs.shift()();
   }
@@ -363,12 +420,13 @@ export class Music {
   // a note of the score: the recording nearest in pitch, or the synthesised stand-in
   play(i, dest, t, m, v, dur, real) {
     const [, , db, att, rel, alt] = PLAYERS[i];
+    if (WORLD_ONLY.has(i)) { const K = this.audio && this.audio.bank; real = !!K && K.has('worlds'); if (!real && alt && alt[0] === '=') { this.play(alt.slice(1), dest, t, m, v, dur, this.real()); return; } }
     if (!real) {
       if (alt === 'pad') { if (dur > 0.7) this.pad(dest, t, m, v * 1.3, dur, 0.25, 0.6); else this.pluck(dest, t, m, v, dur); }
       else if (alt === 'brass') this.brass(dest, t, [m], v * 0.6, dur, 0.5); else if (alt === 'bass') this.bass(dest, t, m, v * 0.8, dur); else if (alt === 'ep') this.ep(dest, t, m, v, dur); else if (alt === 'pluck') this.pluck(dest, t, m, v, Math.max(dur, 0.25)); else if (alt === 'bell') this.bell(dest, t, m, v, 0, 1); else if (alt) this.hit(dest, t, alt, v * 0.3, 1);
       return;
     }
-    const B = this.audio.bank, e = i === 'timp' ? B.zones[m > 49 ? 'timpB' : 'timpA'][0] : m ? B.zone(i, m) : B.get(i + '0'); if (!e) return;
+    const B = this.audio.bank, e = i === 'timp' ? B.zones[m > 49 ? 'timpB' : 'timpA'][0] : m ? B.zone(i === 'fiddle' && dur < 0.32 ? 'fid' : i, m) : WORLD_ONLY.has(i) ? B.take(i) : B.get(i + '0'); if (!e) return;   // (the fiddle has short strokes of its own)
     const c = this.ctx, s = c.createBufferSource(), g = c.createGain(), a = Math.pow(10, db / 20) * v; let last = s, fl = null;
     s.buffer = e.buf; if (m) s.playbackRate.value = Math.pow(2, (m - (i === 'timp' ? (m > 49 ? 52.4 : 46.8) : e.midi)) / 12);
     if (i === 'horn' || i === 'tpt') { fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.Q.value = 0.3; fl.frequency.setValueAtTime(700 + 900 * v, t); fl.frequency.linearRampToValueAtTime(1100 + 3600 * v * v, t + 0.12); s.connect(fl); last = fl; }   // played harder: brighter

@@ -1,7 +1,7 @@
 The sounds in this folder were cut from the recordings below by tools/pack_sound.py. Every one is dedicated to the public
 domain by its author (Creative Commons CC0 1.0 Universal); the names are here to say thank you.
 
-Real sounds (move.mp3, world.mp3, wet.mp3): recordings from Freesound.org, taken from the FSD50K data set
+Real sounds (move.mp3, world.mp3, wet.mp3, the last ones of worlds.mp3): recordings from Freesound.org, taken from the FSD50K data set
 (E. Fonseca, X. Favory, J. Pons, F. Font, X. Serra: FSD50K, an Open Dataset of Human-Labeled Sound Events,
 https://zenodo.org/records/4060432 ; the data set as a collection is CC BY 4.0, each clip used here is CC0):
   3180  "PassingCar02.wav" by Pingel  https://freesound.org/s/3180/
@@ -12,12 +12,14 @@ https://zenodo.org/records/4060432 ; the data set as a collection is CC BY 4.0, 
   60013  "Clean Whoosh Sound" by qubodup  https://freesound.org/s/60013/
   79014  "Bike Tire Quick Double Stop.wav" by RoofDog  https://freesound.org/s/79014/
   156969  "fountain" by martats  https://freesound.org/s/156969/
+  159645  "CHAIR,_WOODEN_SQUEAKS2.wav" by rightpurdy  https://freesound.org/s/159645/
   162417  "Jet Plane Wind Noise Loop of a KC-135 Stratotanker 1.flac" by qubodup  https://freesound.org/s/162417/
   181137  "Foley Bike 2.wav" by jamesrodavidson  https://freesound.org/s/181137/
   184870  "bird chirps5.wav" by keweldog  https://freesound.org/s/184870/
   187136  "BodyFall.wav" by 000600  https://freesound.org/s/187136/
   187381  "Foley Snow Footsteps .wav" by jamesrodavidson  https://freesound.org/s/187381/
   199340  "small crowd outside hot weather" by s9ames  https://freesound.org/s/199340/
+  204333  "cibolo_geese08.wav" by wjoojoo  https://freesound.org/s/204333/
   207824  "Thump.wav" by Macif  https://freesound.org/s/207824/
   244978  "Wing Flap (Flag Flapping) 2a" by ani_music  https://freesound.org/s/244978/
   262603  "Bike Tire on Cement.wav" by EricTuten  https://freesound.org/s/262603/
@@ -38,12 +40,14 @@ https://zenodo.org/records/4060432 ; the data set as a collection is CC BY 4.0, 
   391952  "swing" by ssierra1202  https://freesound.org/s/391952/
   395564  "Running in forest/grass.MP3" by SoundsForHim  https://freesound.org/s/395564/
   397434  "Crowd Cheer" by FoolBoyMedia  https://freesound.org/s/397434/
+  398038  "water splash 1" by swordofkings128  https://freesound.org/s/398038/
   401346  "SFX_Steps_Gravel_Run.wav" by GiocoSound  https://freesound.org/s/401346/
   402182  "Live Swoosh_02.wav" by s-cheremisinov  https://freesound.org/s/402182/
   411148  "running in grass" by ETM654  https://freesound.org/s/411148/
   429317  "25-pasos fuerte sobre concreto.wav" by Tomycatts  https://freesound.org/s/429317/
+  434143  "Cork pop.wav" by mfearnley  https://freesound.org/s/434143/
 
-Instruments (orch.mp3, keys.mp3): Versilian Studios, VSCO 2 Community Edition (https://github.com/sgossner/VSCO-2-CE)
+Instruments (orch.mp3, keys.mp3, worlds.mp3): Versilian Studios, VSCO 2 Community Edition (https://github.com/sgossner/VSCO-2-CE)
 and the Versilian Community Sample Library (https://github.com/sgossner/VCSL), both CC0 1.0:
   VSCO 2 CE: Brass/F Horn/sus/MOHorn_sus_A#1_v2_1.wav
   VSCO 2 CE: Brass/F Horn/sus/MOHorn_sus_C3_v2_1.wav
@@ -79,6 +83,18 @@ and the Versilian Community Sample Library (https://github.com/sgossner/VCSL), b
   VSCO 2 CE: Strings/Harp/KSHarp_D2_mf.wav
   VSCO 2 CE: Strings/Harp/KSHarp_E3_mf.wav
   VSCO 2 CE: Strings/Harp/KSHarp_F4_mf.wav
+  VSCO 2 CE: Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_A3_f.wav
+  VSCO 2 CE: Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_A4_f.wav
+  VSCO 2 CE: Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_A5_f.wav
+  VSCO 2 CE: Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_E4_f.wav
+  VSCO 2 CE: Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_E5_f.wav
+  VSCO 2 CE: Strings/Solo Violin/spic/LLVln_spic_A3_v2_rr1.wav
+  VSCO 2 CE: Strings/Solo Violin/spic/LLVln_spic_A4_v2_rr1.wav
+  VSCO 2 CE: Strings/Solo Violin/spic/LLVln_spic_C3_v2_rr1.wav
+  VSCO 2 CE: Strings/Solo Violin/spic/LLVln_spic_C4_v2_rr1.wav
+  VSCO 2 CE: Strings/Solo Violin/spic/LLVln_spic_E3_v2_rr1.wav
+  VSCO 2 CE: Strings/Solo Violin/spic/LLVln_spic_E4_v2_rr1.wav
+  VSCO 2 CE: Strings/Solo Violin/spic/LLVln_spic_G2_v2_rr1.wav
   VSCO 2 CE: Strings/Viola Section/spic/Violas_spic_D3_v2_rr1.wav
   VSCO 2 CE: Strings/Viola Section/spic/Violas_spic_G2_v2_rr1.wav
   VSCO 2 CE: Strings/Violin Section/Pizz/VlnEns_Pizz_A3_v2_rr1.wav
@@ -96,6 +112,16 @@ and the Versilian Community Sample Library (https://github.com/sgossner/VCSL), b
   VSCO 2 CE: VSCO 1 Percussion/drums/snare/drum3_marching/snare3_rimshot_f_1.wav
   VSCO 2 CE: Woodwinds/Flute/susvib/LDFlute_susvib_A4_v1_1.wav
   VSCO 2 CE: Woodwinds/Flute/susvib/LDFlute_susvib_E4_v1_1.wav
+  VCSL: Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains/Normal/Hohner-Special20_Normal_C3.wav
+  VCSL: Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains/Normal/Hohner-Special20_Normal_C4.wav
+  VCSL: Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains/Normal/Hohner-Special20_Normal_E3.wav
+  VCSL: Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains/Normal/Hohner-Special20_Normal_G4.wav
+  VCSL: Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str1_Main_D2_vl2_rr1.wav
+  VCSL: Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str2_Main_A2_vl2_rr1.wav
+  VCSL: Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_A3_vl2_rr1.wav
+  VCSL: Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_D4_vl2_rr1.wav
+  VCSL: Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_E3_vl2_rr1.wav
+  VCSL: Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_G4_vl2_rr2.wav
   VCSL: Chordophones/Zithers/Grand Piano, Kawai - Legacy/Sustains/GrandPno_Main_Sus_A2_v3_rr1.wav
   VCSL: Chordophones/Zithers/Grand Piano, Kawai - Legacy/Sustains/GrandPno_Main_Sus_B3_v3_rr1.wav
   VCSL: Chordophones/Zithers/Grand Piano, Kawai - Legacy/Sustains/GrandPno_Main_Sus_C2_v3_rr1.wav
@@ -103,5 +129,27 @@ and the Versilian Community Sample Library (https://github.com/sgossner/VCSL), b
   VCSL: Chordophones/Zithers/Grand Piano, Kawai - Legacy/Sustains/GrandPno_Main_Sus_E3_v3_rr1.wav
   VCSL: Chordophones/Zithers/Grand Piano, Kawai - Legacy/Sustains/GrandPno_Main_Sus_F4_v3_rr1.wav
   VCSL: Chordophones/Zithers/Grand Piano, Kawai - Legacy/Sustains/GrandPno_Main_Sus_G1_v3_rr1.wav
+  VCSL: Idiophones/Struck Idiophones/Anvil/Anvil_Hit2_v2_rr1_Mid.wav
+  VCSL: Idiophones/Struck Idiophones/Cajon/Cajon_hit1_f_rr1.wav
+  VCSL: Idiophones/Struck Idiophones/Cajon/Cajon_hit1_f_rr2.wav
+  VCSL: Idiophones/Struck Idiophones/Claps/Clap_rr1.wav
+  VCSL: Idiophones/Struck Idiophones/Claps/Clap_rr2.wav
+  VCSL: Idiophones/Struck Idiophones/Claps/Clap_rr3.wav
+  VCSL: Idiophones/Struck Idiophones/Cowbells/Cowbell2_Muted_v3_rr1_Mid.wav
+  VCSL: Idiophones/Struck Idiophones/Mark Trees/Legacy/windchimes_fastAsc1.wav
+  VCSL: Idiophones/Struck Idiophones/Ratchet/Ratchet2_Crank_v1_rr1_Mid.wav
   VCSL: Idiophones/Struck Idiophones/Shaker, Small/Mid_ShakerDouble_Down_rr1.wav
   VCSL: Idiophones/Struck Idiophones/Shaker, Small/Mid_ShakerDouble_Up_rr1.wav
+  VCSL: Idiophones/Struck Idiophones/Sleigh Bells/Sleighbells_Hit_rr1_Mid.wav
+  VCSL: Idiophones/Struck Idiophones/Sleigh Bells/Sleighbells_Hit_rr2_Mid.wav
+  VCSL: Idiophones/Struck Idiophones/Tubular Bells 2/TB_hit_A4_v4_1.wav
+  VCSL: Idiophones/Struck Idiophones/Tubular Bells 2/TB_hit_C4_v4_1.wav
+  VCSL: Idiophones/Struck Idiophones/Tubular Bells 2/TB_hit_D5_v4_1.wav
+  VCSL: Idiophones/Struck Idiophones/Tubular Bells 2/TB_hit_F4_v4_1.wav
+  VCSL: Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_A4_v2_rr1_Main.wav
+  VCSL: Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_C3_v2_rr1_Main.wav
+  VCSL: Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_D4_v2_rr1_Main.wav
+  VCSL: Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_F2_v2_rr1_Main.wav
+  VCSL: Idiophones/Struck Idiophones/Vibraphone/Soft Mallets/Vibes_soft_G3_v2_rr1_Main.wav
+  VCSL: Idiophones/Struck Idiophones/Woodblock/wood_click3_vl2.wav
+  VCSL: Idiophones/Struck Idiophones/Woodblock/wood_click_f_rr1.wav
