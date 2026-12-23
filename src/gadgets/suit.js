@@ -1,10 +1,12 @@
-// The Illini Suit's look, dressed over whatever character model the player has (it only uses the shared handles: hips,
-// chest, head, arms [{sh, el, s}], legs [{hip, knee, foot, s}]). Our own design: a navy weave body, Illini orange
-// gloves, boots, belt and side stripes, a full mask with white eye lenses and an orange crest, an acorn on the chest
-// (the campus currency), and a web shooter on each wrist with a cyan glow. Taking it off puts every original material
-// and mesh back. A rebuilt body (Dress for class) gets the suit again.
+// The Illini Suit's look. Our own design: a navy weave body, Illini orange gloves, boots, belt and stripes, a full mask
+// with white eye lenses and an orange crest, an acorn on the chest (the campus currency), a block I on the back, and a
+// web shooter on each wrist with a cyan glow. On the realistic people it is a skinned body of its own (suitbody.js) that
+// takes the place of the person's mesh. The stylised figure (only when the people data can't be had) is dressed part by
+// part instead (dressFigure, on the shared handles: hips, chest, head, arms [{sh, el, s}], legs [{hip, knee, foot, s}]).
+// Taking it off puts every original material and mesh back. A rebuilt body (Dress for class) gets the suit again.
 import * as THREE from 'three';
 import { fogify } from '../env.js';
+import { loadSuitBody, suitBodyNow, suitMaterial, wear } from './suitbody.js';
 
 let _tex = null;
 function textures() {
@@ -85,20 +87,26 @@ export function auraMaterial() {
   if (_aura) return _aura;
   return (_aura = new THREE.ShaderMaterial({
     uniforms: BOOST, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false,
-    vertexShader: `varying vec3 vN, vV; varying float vY; uniform float uBT;
+    vertexShader: `#include <common>
+      #include <skinning_pars_vertex>
+      varying vec3 vN, vV; varying float vY; uniform float uBT;
       void main() {
-        vec3 p = position + normal * 0.016;
-        vec4 mv = modelViewMatrix * vec4(p, 1.0);
-        vN = normalize(normalMatrix * normal); vV = -mv.xyz; vY = (modelMatrix * vec4(p, 1.0)).y;
+        vec3 objectNormal = normal, transformed = position + normal * 0.03;
+        #include <skinbase_vertex>
+        #include <skinnormal_vertex>
+        #include <skinning_vertex>
+        vec4 mv = modelViewMatrix * vec4(transformed, 1.0);
+        vN = normalize(normalMatrix * objectNormal); vV = -mv.xyz; vY = position.y;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `varying vec3 vN, vV; varying float vY; uniform float uBT, uBK; uniform vec3 uBCol;
       void main() {
         float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
-        float ring = smoothstep(0.94, 1.0, sin(vY * 6.0 - uBT * 6.5));
-        float k = (pow(f, 3.2) * 2.3 + ring * 0.5 * pow(f, 1.5)) * uBK * (0.85 + 0.15 * sin(uBT * 11.0));
+        float ring = smoothstep(0.965, 1.0, sin(vY * 5.0 - uBT * 5.0));   // (in step with the suit's own: suitbody.js)
+        float soft = pow(f, 2.2) * (1.0 - smoothstep(0.70, 1.0, f));       // (brightest just inside its edge, and nothing at the edge: a glow, not a shell)
+        float k = soft * (1.5 + 0.8 * ring) * uBK * (0.88 + 0.12 * sin(uBT * 11.0));
         if (k < 0.004) discard;
-        gl_FragColor = vec4(mix(uBCol, vec3(1.0, 0.86, 0.55), pow(f, 4.0) * 0.6) * k, 1.0);
+        gl_FragColor = vec4(mix(uBCol, vec3(1.0, 0.86, 0.55), soft * 0.5) * k, 1.0);
       }`,
   }));
 }
@@ -144,14 +152,39 @@ function ext(bone, y, axis, sign, def) {
 
 export class Suit {
   constructor() { this.on = false; this.saved = []; this.added = []; this.auras = []; this.M = null; this.char = null; }
+  // the skinned body this character would wear (null: not here yet, or the stylised figure)
+  bodyFor(char) { return char && char.rig ? suitBodyNow(char.rig.d.sex) : null; }
+  // everything needed to dress this character without a wait: at once, or once the body has come down
+  ready(char) { return !(char && char.rig) || this.failed || !!this.bodyFor(char); }
+  prepare(char) { return this.ready(char) ? Promise.resolve() : loadSuitBody(char.rig.d.sex).catch((e) => { this.failed = true; console.warn('suit body unavailable, using the stylised one', e); }); }
   // both looks' materials, made ahead (the game compiles their shaders while it loads; see Gadgets.warm)
-  warm() { this.M = this.M || mats(false); this.MB = this.MB || mats(true); return [...Object.values(this.M), ...Object.values(this.MB)]; }
+  materials(boost, body) {
+    const k = (body ? 'S' : 'F') + (boost ? 'B' : ''), C = this.cache || (this.cache = {});
+    return C[k] || (C[k] = body ? { body: suitMaterial(boost, BOOST) } : mats(boost));
+  }
+  warm(char) { const b = !!this.bodyFor(char); return [...Object.values(this.materials(false, b)), ...Object.values(this.materials(true, b))]; }
   under(o, root) { for (let p = o; p; p = p.parent) if (p === root) return true; return false; }
   dress(char, lamp, boosted = this.boosted) {
+    if (this.char === char && this.worn && char.rig && this.worn.rig === char.rig) return this.restyle(boosted);
     if (this.char) this.undress();
-    this.boosted = !!boosted;
-    const M = boosted ? (this.MB || (this.MB = mats(true))) : (this.M || (this.M = mats(false)));
-    this.char = char;
+    this.boosted = !!boosted; this.char = char;
+    const body = this.bodyFor(char); this.M = this.materials(boosted, body);
+    if (body) this.dressBody(char, body); else this.dressFigure(char, lamp, boosted, this.M);
+    this.on = true;
+  }
+  // the skinned suit in place of the person's own mesh, on the same bones; hats, bags and the like are put away
+  dressBody(char, body) {
+    const rig = char.rig, m = rig.mesh;   // (the clip-on light goes too: its beam still starts there, nightlight.js)
+    this.worn = { rig, geo: m.geometry, mat: m.material };
+    char.root.traverse(o => { if (o.isMesh && o !== m) { this.saved.push([o, o.material, o.visible]); o.visible = false; } });
+    wear(body); m.geometry = body.geo; m.material = this.M.body;
+    const a = this.aura = new THREE.SkinnedMesh(body.geo, auraMaterial()); a.bind(rig.skel, m.bindMatrix); a.name = 'suit-aura'; a.renderOrder = 6; a.visible = this.boosted; m.parent.add(a);
+  }
+  // Boosted on or off over a suit that is already worn
+  restyle(boosted) {
+    this.boosted = !!boosted; this.M = this.materials(this.boosted, true); this.worn.rig.mesh.material = this.M.body; this.aura.visible = this.boosted;
+  }
+  dressFigure(char, lamp, boosted, M) {
     // a body built for the suit: a plain tee and leggings, no bag, so no hood or backpack shows through. The saved look
     // (what the game stores and shares) stays as it is; taking the suit off builds it again.
     this.rebuilt = false;
@@ -199,7 +232,6 @@ export class Suit {
       const gv = add(a.el, new THREE.Mesh(new THREE.SphereGeometry(0.04, 14, 10), M.orange)); gv.scale.set(1, 1.28, 0.95); gv.position.set(0, -0.252, 0.006);
       const sh = add(a.el, new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.05, 0.065, 14), M.steel)); sh.position.y = -0.19;
       const gl = add(a.el, new THREE.Mesh(new THREE.TorusGeometry(0.053, 0.007, 5, 18), M.glow)); gl.rotation.x = Math.PI / 2; gl.position.y = -0.165; gl.castShadow = false;
-      a.shooter = sh;
     }
     if (boosted) {   // Boosted extras: a glowing ring round the emblem, side crests, shoulder caps
       const ring = add(char.chest, new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.006, 6, 32), M.glow)); ring.position.set(-0.015, 0.3, chestZ + 0.006); ring.rotation.x = -0.12; ring.castShadow = false;
@@ -213,21 +245,18 @@ export class Suit {
       body.push(mask);
       for (const o of body) { const a = new THREE.Mesh(o.geometry, A); a.castShadow = false; a.receiveShadow = false; a.renderOrder = 6; a.name = 'suit-aura'; o.add(a); this.auras.push(a); }
     }
-    this.on = true;
   }
+  // the body under the suit was rebuilt (new clothes): what was put away went with it
+  forget() { this.saved = []; this.added = []; this.auras = []; this.char = this.worn = this.aura = null; }
   undress() {
     for (const a of this.auras) a.parent && a.parent.remove(a);   // (they share the body's geometry: nothing to free)
     this.auras = [];
     for (const [o, m, v] of this.saved) { o.material = m; o.visible = v; }
     for (const m of this.added) { m.parent && m.parent.remove(m); m.geometry.dispose(); }
-    const ch = this.char, rebuilt = this.rebuilt;
-    if (ch) for (const a of ch.arms) delete a.shooter;
+    if (this.worn) { const m = this.worn.rig.mesh; m.geometry = this.worn.geo; m.material = this.worn.mat; }
+    if (this.aura && this.aura.parent) this.aura.parent.remove(this.aura);
+    const ch = this.char, rebuilt = this.rebuilt; this.worn = this.aura = null;
     this.saved = []; this.added = []; this.char = null; this.on = false; this.rebuilt = false;
     if (ch && rebuilt) ch.build();   // the real clothes again
-  }
-  // where a web line leaves the wrist (world space)
-  wrist(char, arm, out) {
-    const a = char.arms[arm];
-    return out.set(0, -0.26, 0.02).applyMatrix4(a.el.matrixWorld);
   }
 }

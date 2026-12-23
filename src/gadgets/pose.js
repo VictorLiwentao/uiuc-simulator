@@ -14,7 +14,7 @@ export class Poser {
   constructor() { this.char = null; this.T = new Map(); this.hy = 0; this.hyT = 0; this.hips0 = 0.95; }
   bind(char) {
     if (this.char === char && this.hips === char.hips) return;   // (a rebuilt body has new bones)
-    this.char = char; this.hips = char.hips; this.T.clear(); this.hips0 = 0.95; this.hy = 0;
+    this.char = char; this.hips = char.hips; this.T.clear(); this.hips0 = char.rig ? char.rig.d.rig.hips.y : 0.95; this.hy = 0;   // (how high this body's hips stand)
     const all = [char.hips, char.chest, char.head];
     for (const a of char.arms) all.push(a.sh, a.el);
     for (const l of char.legs) all.push(l.hip, l.knee, l.foot);
@@ -170,5 +170,5 @@ export class Poser {
     a.el.quaternion.identity(); this.T.get(a.el).identity();
   }
   // where a hand is (world)
-  hand(i, out) { const a = this.char.arms[i]; a.el.updateWorldMatrix(true, false); return out.set(0, -0.27, 0.02).applyMatrix4(a.el.matrixWorld); }
+  hand(i, out) { const a = this.char.arms[i]; a.el.updateWorldMatrix(true, false); return out.set(0, this.char.rig ? -a.fore - 0.065 : -0.27, 0.02).applyMatrix4(a.el.matrixWorld); }
 }

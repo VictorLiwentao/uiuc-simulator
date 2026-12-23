@@ -1,6 +1,7 @@
 // Gliding gear.
-//   Wings: the Illini Suit's glide panels: orange-and-navy membranes that open between each wrist and hip when you
-//     glide with nothing in reach to swing from. Rebuilt from the body's joints every frame so they follow the pose.
+//   Wings: the Illini Suit's glide panels: ribbed navy cloth with an orange edge, stretched from each arm to the side of
+//     the body and the leg when you glide with nothing in reach to swing from. Laid between the body's joints every frame
+//     so they follow the pose, and filled by the air.
 //   Canopy: the cannon's paraglider: a ram-air wing of eleven cells (navy tips and centre, Illini orange, white
 //     accents) on fine lines to the pilot's hands. It bursts open with an overshoot, banks into turns and folds away
 //     on landing. Used for the last stretch of a cannon trip, or opened yourself in a free-aimed shot.
@@ -12,42 +13,73 @@ const back = (u) => { const c = 1.9; return 1 + (c + 1) * Math.pow(u - 1, 3) + c
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _e = new THREE.Euler();
 
+// one wing panel: u from the body (0) to the arm (1), v from the armpit (0) out to the trailing edge (1)
+const WU = 9, WV = 9;
+function wingTexture() {
+  const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const e = c.getContext('2d');
+  e.fillStyle = '#14234a'; e.fillRect(0, 0, N, N);
+  const w = (v) => (1 - v) * N;                                  // (v runs up the picture)
+  e.fillStyle = '#ff6a10'; e.beginPath(); e.moveTo(0, w(0.80)); e.quadraticCurveTo(N / 2, w(0.70), N, w(0.80)); e.lineTo(N, 0); e.lineTo(0, 0); e.closePath(); e.fill();
+  e.strokeStyle = '#f4ead8'; e.lineWidth = 5; e.beginPath(); e.moveTo(0, w(0.79)); e.quadraticCurveTo(N / 2, w(0.69), N, w(0.79)); e.stroke();
+  e.strokeStyle = 'rgba(6,11,28,0.85)'; e.lineWidth = 4; for (const u of [0.25, 0.5, 0.75]) { e.beginPath(); e.moveTo(u * N, N); e.lineTo(u * N, 0); e.stroke(); }   // the ribs
+  e.fillStyle = '#0c1733'; e.fillRect(0, 0, N, 7);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
 export class Wings {
   constructor(scene) {
-    // per side: shoulder, wrist, sagging mid, hip, knee -> 3 triangles
-    this.P = new Float32Array(2 * 5 * 3); this.C = new Float32Array(2 * 5 * 3);
+    const n = 2 * WU * WV; this.P = new Float32Array(n * 3); this.N = new Float32Array(n * 3);
+    const uv = [], idx = [];
+    for (let s = 0; s < 2; s++) for (let j = 0; j < WV; j++) for (let i = 0; i < WU; i++) {
+      uv.push(i / (WU - 1), j / (WV - 1)); if (i === WU - 1 || j === WV - 1) continue;
+      const a = s * WU * WV + j * WU + i; idx.push(a, a + 1, a + WU, a + 1, a + WU + 1, a + WU);
+    }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.P, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('color', new THREE.BufferAttribute(this.C, 3));
-    const idx = []; for (let s = 0; s < 2; s++) { const o = s * 5; idx.push(o, o + 1, o + 2, o, o + 2, o + 3, o + 3, o + 2, o + 4); }
-    g.setIndex(idx);
-    const orange = new THREE.Color('#ff6a10'), navy = new THREE.Color('#1a2c58');
-    for (let s = 0; s < 2; s++) [navy, orange, orange, navy, navy].forEach((c, i) => c.toArray(this.C, (s * 5 + i) * 3));
-    this.mat = fogify(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.55, metalness: 0.05, transparent: true, opacity: 0.94, emissive: '#000000' }));
+    g.setAttribute('normal', new THREE.BufferAttribute(this.N, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    this.tex = wingTexture();
+    this.mat = fogify(new THREE.MeshStandardMaterial({ map: this.tex, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.02, emissive: '#000000', emissiveMap: this.tex }));
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.castShadow = true; this.mesh.name = 'suit-wings';
     scene.add(this.mesh);
-    this.k = 0; this.want = 0;
+    this.k = 0; this.want = 0; this.t = 0;
+    this.pt = Array.from({ length: 7 }, () => new THREE.Vector3());   // armpit, elbow, wrist, hip, knee, ankle, up
   }
-  set boosted(b) { this.mat.emissive.set(b ? '#ff5a00' : '#000000'); this.mat.emissiveIntensity = b ? 0.55 : 0; }
+  set boosted(b) { this.mat.emissive.set(b ? '#ff7a30' : '#000000'); this.mat.emissiveIntensity = b ? 0.8 : 0; }
   open() { this.want = 1; }
   close() { this.want = 0; }
+  // the step from one point of the grid to another (held to its edges)
+  diff(o, x1, y1, x0, y0, out) {
+    const P = this.P, a = o + (Math.min(WV - 1, y1) * WU + Math.min(WU - 1, x1)) * 3, b = o + (Math.max(0, y0) * WU + Math.max(0, x0)) * 3;
+    return out.set(P[a] - P[b], P[a + 1] - P[b + 1], P[a + 2] - P[b + 2]);
+  }
+  // a point part-way along armpit -> b -> c
+  along(a, b, c, v, out) { return v < 0.5 ? out.lerpVectors(a, b, v * 2) : out.lerpVectors(b, c, v * 2 - 1); }
   update(dt, char, poser) {
-    this.k += (this.want - this.k) * Math.min(1, dt * (this.want ? 9 : 12));
+    this.k += (this.want - this.k) * Math.min(1, dt * (this.want ? 9 : 12)); this.t += dt;
     if (this.k < 0.02 || !char) { this.mesh.visible = false; return; }
     this.mesh.visible = true;
-    const P = this.P;
-    char.arms.forEach((a, i) => {
-      const s = a.s > 0 ? 0 : 1, o = s * 5 * 3;
-      const leg = char.legs.find(l => Math.sign(l.s) === Math.sign(a.s)) || char.legs[s];
-      const sh = a.sh.getWorldPosition(_a), hip = leg.hip.getWorldPosition(_b), knee = leg.knee.getWorldPosition(_c);
-      const wr = poser.hand(i, _d);
-      // folded: the wrist point sits down by the hip
-      wr.lerp(_c.copy(sh).lerp(hip, 0.6), 1 - this.k);
-      knee.copy(leg.knee.getWorldPosition(new THREE.Vector3())).lerp(hip, 1 - this.k);
-      const mid = new THREE.Vector3().copy(wr).lerp(knee, 0.5).lerp(_a.clone().lerp(hip, 0.5), 0.16);
-      sh.toArray(P, o); wr.toArray(P, o + 3); mid.toArray(P, o + 6); hip.toArray(P, o + 9); knee.toArray(P, o + 12);
-    });
-    const g = this.mesh.geometry; g.attributes.position.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere();
+    const { P, N, k, t } = this, [A, E, W, H, K, F, UP] = this.pt;
+    for (let q = 0; q < 2; q++) {
+      const a = char.arms[q], leg = char.legs[Math.sign(char.legs[0].s) === Math.sign(a.s) ? 0 : 1], s = a.s, o = q * WU * WV * 3;
+      a.sh.updateWorldMatrix(true, true); leg.hip.updateWorldMatrix(true, true);
+      A.set(-s * 0.035, -0.075, -0.01).applyMatrix4(a.sh.matrixWorld); E.set(0, 0, -0.02).applyMatrix4(a.el.matrixWorld); W.set(0, -a.fore * 0.86, -0.01).applyMatrix4(a.el.matrixWorld);
+      H.set(s * 0.055, 0.02, -0.02).applyMatrix4(leg.hip.matrixWorld); K.set(s * 0.045, 0, -0.01).applyMatrix4(leg.knee.matrixWorld); F.set(s * 0.03, 0.10, -0.02).applyMatrix4(leg.foot.matrixWorld);
+      UP.set(0, 0, -1).transformDirection(char.chest.matrixWorld);   // out of the back: where the air pushes the cloth
+      for (let j = 0; j < WV; j++) for (let i = 0; i < WU; i++) {
+        const u = i / (WU - 1), v0 = j / (WV - 1), bow = Math.sin(Math.PI * u), v = v0 * (1 - 0.30 * bow);
+        this.along(A, H, _c.lerpVectors(K, F, 0.35), v, _a);          // the body's side
+        this.along(A, E, W, v, _b);                                   // the arm's
+        _a.lerp(_b, u * k + (1 - k) * u * 0.12);                      // (folded: lies along the body)
+        _a.addScaledVector(UP, bow * v0 * k * (0.075 + 0.014 * Math.sin(t * 17 + v0 * 6 + u * 3) * v0));
+        _a.toArray(P, o + (j * WU + i) * 3);
+      }
+      for (let j = 0; j < WV; j++) for (let i = 0; i < WU; i++) {   // normals from the neighbours
+        this.diff(o, i + 1, j, i - 1, j, _b); if (j === 0) this.diff(o, i, 2, i, 0, _d); else this.diff(o, i, j + 1, i, j - 1, _d);
+        _a.crossVectors(_b, _d); if (_a.lengthSq() < 1e-12) _a.copy(UP); _a.normalize().toArray(N, o + (j * WU + i) * 3);
+      }
+    }
+    const g = this.mesh.geometry; g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true;
+    void poser;
   }
   hide() { this.k = this.want = 0; this.mesh.visible = false; }
 }

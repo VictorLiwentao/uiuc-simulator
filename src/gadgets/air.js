@@ -3,9 +3,12 @@
 //
 // Modes
 //   air     free flight: gravity, steering in the air, dive (C), web zip (Space), point launch (left click)
-//   swing   hanging from a web line: a pendulum on an inelastic rope that reels in so the bottom of the arc clears the
-//           ground, pumped along the swing so speed builds, steered sideways by the stick. Let go at the right moment
-//           (past the bottom, rising) for a boost; the perfect window adds a flip
+//   swing   hanging from a web line (SWING below): a pendulum on a line that takes up its own slack, catches you over a
+//           few frames instead of in one, and turns the fall it stops into speed along the swing. Near the ground the
+//           fall is turned forwards too, so the arc skims it. Pumped along the swing so speed builds, steered sideways
+//           by the stick. A building that comes between bends the line round its edge. Let go at the right moment (past
+//           the bottom, rising) for a boost; the perfect window adds a flip. Holding on with the stick forward lets go
+//           by itself at the far end and looks for the next line, so holding one button keeps you going
 //   zip     point launch: pulled along two lines to a roof edge; press Space as you arrive to launch up and over
 //   wall    on a wall: crawl in any direction, run up it with the speed you hit it with, vault over the top, jump off
 //   roof    running on a roof (the walking code only knows the ground)
@@ -32,6 +35,11 @@ import { bus } from '../bus.js';
 export const COM = 1.0;          // body centre above the feet
 export const BALL_G = 25;        // cannon shots fall at this (the aim preview uses the same)
 const GRAV = 24, MAXV = 54;
+// The swing. step: the longest physics step (the same swing at 30 and 120 frames a second); pull: how hard the line may
+// stop a fall (m/s2, more when it runs out of room); keep: the share of a stopped fall that comes back as speed along the
+// swing; skim: feet above the ground (or roof) at the lowest; brake: how hard the fall is turned forwards above it
+const SWING = { step: 1 / 90, pull: 130, stretch: 3, keep: 0.8, skim: 0.7, brake: 70, tug: 3.5, end: 5, sidle: 0.75, steep: 1.5, chain: [30, 42] };
+const VAULT = 0.5;            // seconds after a vault in which a ledge is climbed over instead of caught again
 const UP = new THREE.Vector3(0, 1, 0), PIV = new THREE.Vector3(0, COM, 0), XA = new THREE.Vector3(1, 0, 0), YA = new THREE.Vector3(0, 1, 0), ZA = new THREE.Vector3(0, 0, 1);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -59,7 +67,7 @@ export class Air {
     this.com = new THREE.Vector3(); this.vel = new THREE.Vector3();
     this.q = new THREE.Quaternion(); this.qT = new THREE.Quaternion(); this.extra = new THREE.Quaternion();
     this.flip = null; this.tumble = { axis: new THREE.Vector3(1, 0, 0), a: 0, w: 0 };
-    this.anchor = new THREE.Vector3(); this.anchorKind = ''; this.L = 0; this.arm = 0; this.side = 1;
+    this.anchor = new THREE.Vector3(); this.pivot = new THREE.Vector3(); this.anchorKind = ''; this.L = 0; this.arm = 0; this.side = 1;
     this.wallN = new THREE.Vector3(); this.wallTop = 0; this.runUp = 0; this.ph = 0; this.stepPh = 0;
     this.zipA = new THREE.Vector3(); this.zipB = new THREE.Vector3(); this.zipRoof = false; this.zipCd = 0; this.missCd = 0; this.jumpBuf = 0;
     this.diving = false; this.drop = 0; this.dropT = 0; this.facing = 0; this.speedG = 0;
@@ -67,6 +75,9 @@ export class Air {
     this.lines = [new WebLine(H.g.scene), new WebLine(H.g.scene)];
     this.landing = null; this.onLand = null; this.guide = null;
     this.cam = { dist: 0, fov: 0, pitch: 0, shake: 0, follow: 1, override: null };
+    this.camT = { dist: 0, fov: 0, pitch: 0 };   // where the camera's feel is heading (easeCam)
+    this.slip = new THREE.Vector3();              // a jump in position still to be shown (hop)
+    this.vaultT = 0; this.vaultV = 0; this.wallCd = 0;
     this.punch = 0; this.trailT = 0; this.wheeT = 0;
     this.wings = new Wings(H.g.scene); this.canopy = new Canopy(H.g.scene); this.turnRate = 0; this.chute = false; this.pg = null;
   }
@@ -86,7 +97,16 @@ export class Air {
     resetBoardPose(P.char); this.poser.bind(P.char); this.poser.sync();
     P.obj.rotation.set(0, 0, 0); P.leanG.rotation.set(0, 0, 0);
     this.orient(UP, _a.set(Math.sin(P.facing), 0, -Math.cos(P.facing)), this.q); this.qT.copy(this.q); this.extra.identity();
-    this.drop = this.dropT = 0; this.flip = null; this.tumble.w = 0;
+    this.drop = this.dropT = 0; this.flip = null; this.tumble.w = 0; this.slip.set(0, 0, 0); this.vaultT = this.wallCd = 0;
+  }
+  // the physics had to move you further than you flew (out of a wall, up over a roof edge): what is drawn follows in a
+  // few frames instead of one
+  hop(x, y, z) { this.slip.set(x - this.com.x + this.slip.x, y - this.com.y + this.slip.y, z - this.com.z + this.slip.z); if (this.slip.lengthSq() > 16) this.slip.setLength(4); }
+  // the camera's extra distance, field of view and tilt ease in and out (they used to step at every catch and landing)
+  easeCam(dt) {
+    const C = this.cam, T = this.camT; if (!this.mode) T.dist = T.fov = T.pitch = 0;
+    const e = (k, up, dn) => { C[k] += (T[k] - C[k]) * (1 - Math.exp(-dt * (T[k] > C[k] ? up : dn))); if (Math.abs(C[k]) < 1e-3 && !T[k]) C[k] = 0; };
+    e('dist', 3.5, 2.6); e('fov', 8, 4); e('pitch', 4, 4);
   }
   setMode(m) {
     if (this.mode === m) return;
@@ -104,11 +124,11 @@ export class Air {
     if (sp > 0.3) P.facing = Math.atan2(this.vel.x, -this.vel.z); else P.facing = this.facing;
     P.obj.rotation.set(0, Math.PI - P.facing, 0); P.obj.visible = true;
     P.leanG.quaternion.identity(); P.leanG.position.set(0, 0, 0);
-    resetBoardPose(P.char); P.char.hips.position.y = 0.95;
+    resetBoardPose(P.char); P.char.hips.position.y = this.poser.hips0;
     P.obj.position.copy(P.pos);
     this.wings.close(); this.canopy.close(); this.chute = false; this.pg = null;
     this.mode = null; this.flip = null; this.landing = null; this.diving = false;
-    this.cam.dist = this.cam.fov = this.cam.pitch = 0; this.cam.follow = 1;
+    this.cam.follow = 1; this.slip.set(0, 0, 0);
     const f = this.onLand; this.onLand = null; if (f) f();
   }
   // model +Y along up, +Z along fwd
@@ -147,7 +167,7 @@ export class Air {
   // ------------------------------------------------------------------ web actions
   attach(ctl, loud = true) {
     const H = this.H, fl = this.floorAt(this.com.x, this.com.z, this.com.y - COM)[0];
-    const a = findAnchor(this.sky, this.g.trees, this.com, this.vel, ctl.camFwd, this.side, fl, this.boosted);
+    const a = findAnchor(this.sky, this.g.trees, this.com, this.vel, ctl.camFwd, ctl.wish, this.side, fl, this.boosted);
     const arm = (s) => this.P.char.arms.findIndex(x => (s > 0 ? x.s < 0 : x.s > 0));   // the arm on that side (s +1: right)
     if (!a) {
       if (!loud) { this.missCd = 0.3; return false; }   // a held button retrying: quietly
@@ -160,9 +180,9 @@ export class Air {
     }
     this.anchor.copy(a.p).addScaledVector(a.n, 0.05); this.anchorKind = a.kind;
     this.side = -a.side; this.arm = Math.max(0, arm(a.side));
-    this.L = this.com.distanceTo(this.anchor);
+    this.L = this.com.distanceTo(this.anchor); this.pivot.copy(this.anchor);
     this.lines[0].shoot(this.poser.hand(this.arm, _b), this.anchor, 280);
-    this.setMode('swing'); this.stuck = false; this.below = this.com.y < this.anchor.y - 1.5;
+    this.setMode('swing'); this.stuck = false; this.below = this.com.y < this.anchor.y - 1.5; this.backT = 0; this.risen = false;
     H.audio.thwip(); H.ui.learn('swing'); this.tell('swing');
     return true;
   }
@@ -187,17 +207,19 @@ export class Air {
     H.fx.splat(tg.edge, tg.n.y > 0.5 ? UP : tg.n);
     this.setMode('zip'); H.audio.zip(); H.ui.learn('launch'); this.tell('pull');
   }
-  release(ctl) {
+  // auto: the line let go by itself at the far end (no boost: that is for letting go yourself)
+  release(ctl, auto = false) {
     const H = this.H; this.lines[0].release();
-    const r = _r.subVectors(this.com, this.anchor), v = this.vel;
+    const r = _r.subVectors(this.com, this.pivot), v = this.vel;
     const hs = Math.hypot(v.x, v.z), climb = Math.atan2(v.y, hs);
-    const good = v.y > 0.5 && r.x * v.x + r.z * v.z > 0 && this.mt > 0.25;
+    const good = !auto && v.y > 0.5 && r.x * v.x + r.z * v.z > 0 && this.mt > 0.25;
     const perfect = good && climb > 0.22 && climb < 1.1 && v.length() > 11;
     // the regular suit keeps a chain low and quick among the buildings; Boosted throws you high and far
     const B = this.boosted;
     if (good) {
-      v.multiplyScalar(perfect ? (B ? 1.24 : 1.11) : (B ? 1.1 : 1.05)); v.y += perfect ? (B ? 7.5 : 2.6) : (B ? 3 : 1);
-      if (!B) { const hz = Math.hypot(v.x, v.z); if (hz > 1) { const k = (perfect ? 2.6 : 1.4) / hz; v.x += v.x * k; v.z += v.z * k; } }   // the boost goes forward
+      const sp = v.length(), g = B ? 1 : clamp((SWING.chain[1] - sp) / (SWING.chain[1] - SWING.chain[0]), 0, 1);   // (the regular suit's chain stops gaining at some 150 km/h)
+      v.multiplyScalar(1 + g * (perfect ? (B ? 0.24 : 0.11) : (B ? 0.1 : 0.05))); v.y += perfect ? (B ? 7.5 : 2.6) : (B ? 3 : 1);
+      if (!B) { const hz = Math.hypot(v.x, v.z); if (hz > 1) { const k = g * (perfect ? 2.6 : 1.4) / hz; v.x += v.x * k; v.z += v.z * k; } }   // the boost goes forward
     }
     if (v.length() > this.maxV) v.setLength(this.maxV);
     this.setMode('air');
@@ -214,8 +236,9 @@ export class Air {
   }
   enterWall(n, top, speed) {
     for (const l of this.lines) l.release();
+    this.vaultT = 0;
     this.wallN.set(n[0] ?? n.x, 0, n[1] ?? n.z).normalize(); this.wallTop = top;
-    this.runUp = clamp(speed * 0.85, 0, 17); this.vel.set(0, 0, 0);
+    this.runUp = clamp(speed * 0.85, 0, 17); this.wallCd = 0; this.vel.set(0, 0, 0);
     this.setMode('wall'); this.H.audio.land(0); this.H.ui.learn('wall'); this.tell('wall', speed);
   }
   tell(kind, arg) { const f = this.H.onMove; if (f) f(kind, arg); }
@@ -224,7 +247,7 @@ export class Air {
     const P = this.P, H = this.H;
     P.t += dt; this.mt += dt; this.t += dt;
     P._rayBudget = 1;
-    this.zipCd -= dt; this.missCd -= dt; this.jumpBuf = ctl.jump ? 0.3 : this.jumpBuf - dt;
+    this.zipCd -= dt; this.missCd -= dt; this.vaultT -= dt; this.wallCd -= dt; this.jumpBuf = ctl.jump ? 0.3 : this.jumpBuf - dt;
     const m = this.mode;
     if (m === 'hidden') { P.obj.visible = false; P.pos.copy(this.com).y -= COM; P.speed = 0; return 0; }
     if (m === 'puppet') { P.pos.copy(this.com).y -= COM; P.speed = 0; return 0; }   // the cannon is moving you
@@ -252,8 +275,9 @@ export class Air {
     this.q.slerp(this.qT, 1 - Math.exp(-dt * (this.mode === 'swing' ? 9 : this.mode === 'roof' ? 16 : 8)));
     _q2.copy(this.q).multiply(this.extra);
     this.drop += (this.dropT - this.drop) * Math.min(1, dt * 10);
-    P.pos.copy(this.com).y -= COM;
-    P.obj.position.set(this.com.x, this.com.y - COM - this.drop, this.com.z);
+    this.slip.multiplyScalar(Math.exp(-dt * 13));
+    P.pos.copy(this.com).add(this.slip).y -= COM;
+    P.obj.position.set(P.pos.x, P.pos.y - this.drop, P.pos.z);
     P.obj.rotation.set(0, 0, 0);
     P.leanG.quaternion.copy(_q2); P.leanG.position.copy(PIV).sub(_a.copy(PIV).applyQuaternion(_q2));
     this.poser.apply(dt, this.mode === 'roof' ? 22 : this.mode === 'land' ? 16 : 13);
@@ -264,13 +288,13 @@ export class Air {
     P.speed = hs; P.facing = this.facing; P.vy = this.vel.y; P.onGround = this.mode === 'roof' || this.mode === 'land';
     this.speedG = this.vel.length();
     // ---- camera feel
-    const sp = this.speedG, C = this.cam;
+    const sp = this.speedG, C = this.cam, T = this.camT;
     this.punch = Math.max(0, this.punch - dt * 14);
     const flying = this.mode !== 'roof' && this.mode !== 'land';
-    C.dist = flying ? 0.8 + smooth(8, 46, sp) * 4.8 + (this.mode === 'swing' ? 0.8 : 0) : 0;
-    C.fov = flying ? smooth(14, 50, sp) * 16 + this.punch : 0;
-    C.pitch = flying ? clamp(-this.vel.y * 0.006, -0.1, 0.22) : 0;
-    if (this.mode === 'para' || this.mode === 'paraG') { C.dist += 2.4; C.pitch = -0.07; C.fov = 6; }
+    T.dist = flying ? 0.8 + smooth(8, 46, sp) * 4.8 + (this.mode === 'swing' ? 0.8 : 0) : 0;
+    T.fov = flying ? smooth(14, 50, sp) * 16 + this.punch : 0;
+    T.pitch = flying ? clamp(-this.vel.y * 0.006, -0.1, 0.22) : 0;
+    if (this.mode === 'para' || this.mode === 'paraG') { T.dist += 2.4; T.pitch = -0.07; T.fov = 6; }
     C.follow = flying ? 2.4 : 1.4;
     C.shake = Math.max(0, C.shake - dt * 2.2);
     return sp;
@@ -292,22 +316,57 @@ export class Air {
     const ns = Math.hypot(v.x, v.z); if (ns > cap) { v.x *= cap / ns; v.z *= cap / ns; }
   }
   drag(dt, k = 0.0011) { const s = this.vel.length(), mx = this.maxV; if (s > 0) this.vel.multiplyScalar(Math.max(0, 1 - k * s * dt)); if (s > mx) this.vel.setLength(mx); }
-  // move with collisions; returns { land: [floor, block] | null, wall: push result | null }
+  // move with collisions; returns { land: [floor, block] | null, wall: push result | null, into: how fast you met it }
   move(dt, opt = {}) {
     const v = this.vel, steps = Math.max(1, Math.ceil(v.length() * dt / 0.4)), h = dt / steps;
-    let wall = null, land = null;
+    let wall = null, land = null, into = 0;
     for (let i = 0; i < steps; i++) {
       this.com.addScaledVector(v, h);
-      const feet = this.com.y - COM;
-      const r = this.sky.push(this.com.x, this.com.z, 0.36, feet + 0.08, this.com.y + 0.75);
-      if (r) { this.com.x = r[0]; this.com.z = r[1]; wall = r; if (!opt.slide) break; const vn = v.x * r[2] + v.z * r[3]; if (vn < 0) { v.x -= r[2] * vn; v.z -= r[3] * vn; } }
-      if (feet < 3.2) { const c = this.g.collision.resolve(this.com.x, this.com.z, 0.34, Math.max(0, feet)); if (c[2]) { this.com.x = c[0]; this.com.z = c[1]; } }
+      const x0 = this.com.x, y0 = this.com.y, z0 = this.com.z, feet = y0 - COM;
+      const r = this.sky.push(x0, z0, 0.36, feet + 0.08, y0 + 0.75);
+      if (r) {
+        const far = Math.hypot(r[0] - x0, r[1] - z0), over = r[5] - feet, vn = v.x * r[2] + v.z * r[3];
+        // just over the edge of a wall you vaulted, or caught low on a parapet: up over it, not back against it
+        if (over < 2.4 && (this.vaultT > 0 || (over < 1.1 && v.y > -12))) {
+          if (this.vaultT > 0 && over > 0.5) { this.com.x = r[0]; this.com.z = r[1]; v.y = Math.max(v.y, 6.5); if (far > 0.3) this.hop(x0, y0, z0); }
+          else { this.com.y = r[5] + COM + 0.02; this.hop(x0, y0, z0); if (v.y < 0) v.y = 0; }
+          continue;
+        }
+        this.com.x = r[0]; this.com.z = r[1]; wall = r; into = Math.max(into, -vn);
+        if (far > 0.6) this.hop(x0, y0, z0);
+        if (opt.slide && vn < 0) { v.x -= r[2] * vn; v.z -= r[3] * vn; }
+      }
+      if (feet < 3.2) { const w = this.bump(feet); if (w && !wall) { wall = w; into = Math.max(into, w[6]); } }
       const [fl, b] = this.floorAt(this.com.x, this.com.z, feet);
       if (feet <= fl && v.y <= 0.01) { this.com.y = fl + COM; land = [fl, b]; break; }
-      if (feet < fl) this.com.y = fl + COM;   // rising into a sloped roof: ride up over it
+      if (wall && !opt.slide) break;
+      if (feet < fl) { const y = this.com.y; this.com.y = fl + COM; if (fl - feet > 0.15) this.hop(this.com.x, y, this.com.z); }   // rising into a sloped roof: ride up over it
       if (this.com.y > 420) { this.com.y = 420; if (v.y > 0) v.y = 0; }
     }
-    return { land, wall };
+    return { land, wall, into };
+  }
+  // Things that stand on the ground (racks, signs, posts, trunks, small walls), met in flight. They used to take all the
+  // speed out of a swing. Now: what is low you skip over, round what is thin you slip, and only a real wall stops you
+  // (returned as a wall: the 7th entry is how fast you met it).
+  bump(feet) {
+    const x = this.com.x, z = this.com.z, v = this.vel, C = this.g.collision, c = C.resolve(x, z, 0.34, Math.max(0, feet)); if (!c[2]) return null;
+    const suit = this.H.suit.on && (this.mode === 'air' || this.mode === 'swing');
+    let top = 0, size = 0;
+    C.near(x, z, (p) => {
+      if (p.water || p.h <= feet || x < p.minx - 0.36 || x > p.maxx + 0.36 || z < p.minz - 0.36 || z > p.maxz + 0.36) return;
+      top = Math.max(top, p.rec && p.rec.hf ? p.rec.top : p.h); size = Math.max(size, p.maxx - p.minx, p.maxz - p.minz);
+    });
+    if (suit && top - feet < 2.4 && this.sky.floor(x, z, top + 3)[0] <= top + 0.1) { this.com.y = top + COM + 0.05; this.hop(x, feet + COM, z); v.y = Math.max(v.y, 2.5); return null; }
+    const dx = c[0] - x, dz = c[1] - z, l = Math.hypot(dx, dz); this.com.x = c[0]; this.com.z = c[1]; if (l > 0.5) this.hop(x, this.com.y, z);
+    if (l < 1e-4) return null;
+    const nx = dx / l, nz = dz / l, vn = v.x * nx + v.z * nz; if (vn >= 0) return null;
+    if (suit && size > 1.8 && vn < -3) {   // a wall you can run up?
+      const h = this.sky.ray(_a.set(c[0] + nx * 0.3, this.com.y, c[1] + nz * 0.3), _b.set(-nx, 0, -nz), 1.6, this._hit || (this._hit = {}));
+      if (h && Math.abs(h.n.y) < 0.3) { if (this.mode === 'swing') { v.x -= nx * vn; v.z -= nz * vn; } return [c[0], c[1], h.n.x, h.n.z, h.b, h.top, -vn]; }
+    }
+    const sp = Math.hypot(v.x, v.z); v.x -= nx * vn; v.z -= nz * vn;
+    if (suit && size <= 1.8) { let t = Math.hypot(v.x, v.z); if (t < 0.5) { v.x = -nz; v.z = nx; t = 1; } const k = sp * 0.95 / t; v.x *= k; v.z *= k; }
+    return null;
   }
   // ------------------------------------------------------------------ modes
   updAir(dt, ctl) {
@@ -343,53 +402,116 @@ export class Air {
     else { _a.copy(UP).addScaledVector(hd, clamp(hs * 0.012, 0, 0.45) - (v.y < -8 ? 0.15 : 0)); this.orient(_a, hd, this.qT); }
   }
   updSwing(dt, ctl) {
-    const H = this.H, v = this.vel, line = this.lines[0];
+    const H = this.H, v = this.vel, line = this.lines[0], A = this.pivot;
     if (!ctl.swingHeld && this.mt > 0.06) return this.release(ctl);
     if (dt <= 0) return;
-    v.y -= GRAV * dt;
-    const r = _r.subVectors(this.com, this.anchor); let dist = r.length(); const rn = r.divideScalar(dist || 1);
-    const engaged = line.attached || line.state === 'off';
-    if (engaged) {
-      // reel in so the bottom of the swing clears whatever is underneath, and a little at first for a tug
-      const fl = this.floorAt(this.com.x, this.com.z, this.com.y - COM)[0];
-      const Lmax = this.anchor.y - (fl + COM + 0.55);
-      if (this.L > Lmax) this.L = Math.max(3.5, this.L - Math.min(22, 6 + (this.L - Lmax) * 4) * dt);
-      if (this.mt < 0.4) this.L = Math.max(3.5, this.L - 2.5 * dt);
-      // pump along the swing (more holding forward), and steer the swing plane with the stick
-      _a.copy(v).addScaledVector(rn, -v.dot(rn)); const vt = _a.length();
-      if (vt > 1) v.addScaledVector(_a.divideScalar(vt), (3.5 + 6 * Math.max(0, ctl.ay)) * (this.boosted ? 1.45 : 1) * dt * (vt < (this.boosted ? 44 : 34) ? 1 : 0.3));
-      const w = ctl.wish, mag = Math.hypot(w.x, w.z);
-      if (mag > 0.05) { _b.set(w.x, 0, w.z).addScaledVector(rn, -(w.x * rn.x + w.z * rn.z)); v.addScaledVector(_b, 9 * dt); }
-      if (dist < 1.5) return this.release(ctl);
-    } else this.steer(dt, ctl, 1);
-    this.drag(dt, 0.0008);
-    const res = this.move(dt, { slide: true });
-    // the rope: inelastic, pulls only
-    _r.subVectors(this.com, this.anchor); dist = _r.length();
-    if (engaged && dist > this.L) {
-      _r.divideScalar(dist); this.com.copy(this.anchor).addScaledVector(_r, this.L);
-      const vr = v.dot(_r); if (vr > 0) v.addScaledVector(_r, -vr);
-      if (!this.stuck) { this.stuck = true; H.audio.stick(); }
+    const engaged = line.attached || line.state === 'off', n = Math.max(1, Math.ceil(dt / SWING.step));
+    let wall = null, into = 0, land = null;
+    for (let i = 0; i < n; i++) {
+      this.swingStep(dt / n, ctl, engaged);
+      const r = this.move(dt / n, { slide: true });
+      if (r.wall && r.into >= into) { wall = r.wall; into = r.into; }
+      if (r.land) land = r.land;
     }
-    if (res.land) {
-      if (res.land[0] > 0.5) return this.touchDown(res.land);
-      this.com.y = res.land[0] + COM; if (v.y < 0) v.y = 0;   // skimming the ground: run along it, still on the line
+    if (land) {
+      if (land[0] > 0.5 && v.length() < 9) return this.touchDown(land);   // set down on a roof
+      if (v.y < 0) v.y = 0;                                               // skimming: run along it, still on the line
     }
-    if (res.wall && Math.hypot(v.x, v.z) > 4 && this.mt > 0.2 && -(v.x * res.wall[2] + v.z * res.wall[3]) > 3) { line.release(); return this.hitWall(res.wall); }
-    // hanging dead against a wall and pushing into it: run up it instead
-    if (res.wall && this.mt > 0.3 && v.length() < 3 && -(ctl.wish.x * res.wall[2] + ctl.wish.z * res.wall[3]) > 0.3) { line.release(); return this.hitWall(res.wall); }
-    // over the top of the anchor: let go
-    if (this.com.y < this.anchor.y - 1.5) this.below = true;   // (a catch from above swings down first)
-    if (engaged && this.below && this.com.y > this.anchor.y - 0.6 && this.mt > 0.3) return this.release(ctl);
-    if (this.mt > 6) return this.release(ctl);
-    // pose: along the rope, facing the way you swing
-    const hd = this.heading(_h);
-    const fwd = clamp((v.y / Math.max(4, v.length())) * 1.6, -1, 1);
+    // into a wall: run up it (and so does hanging dead against one and pushing into it)
+    if (wall && (into > (this.mt > 0.2 ? 3 : 8) || (this.mt > 0.3 && v.length() < 3 && -(ctl.wish.x * wall[2] + ctl.wish.z * wall[3]) > 0.3))) {
+      line.release(); return this.enterWall([wall[2], wall[3]], wall[5], Math.max(Math.hypot(into, v.x, v.z), v.y));
+    }
+    _r.subVectors(this.com, A); const dist = _r.length();
+    if (dist < 1.5) return this.release(ctl);
+    if (engaged && !this.clearLine(this.com.distanceTo(this.anchor))) return this.release(ctl);
+    const away = _r.x * v.x + _r.z * v.z > 0, hs = Math.hypot(v.x, v.z);
+    // over the top of the anchor, or past one you never got below: let go
+    if (engaged && this.mt > 0.3 && away && (this.below ? this.com.y > A.y - 0.6 : dist > 6)) return this.release(ctl);
+    // the far end of the swing: with the stick forward the line lets go there and the next one is looked for, so just
+    // holding on works; without it you swing back and forth
+    if (away && v.y > 1.5) this.risen = true; else if (!away) this.risen = false;
+    this.backT = away && this.risen && this.below && (hs < SWING.end || v.y < 0 || v.y > SWING.steep * hs || v.x * ctl.wish.x + v.z * ctl.wish.z < 0) ? this.backT + dt : 0;
+    if (this.backT > 0.03 && this.mt > 0.45 && ctl.ay > 0.25) { v.y = Math.max(v.y, 4.5); this.missCd = 0.12; return this.release(ctl, true); }
+    if (this.mt > 12) return this.release(ctl);
+    // pose: along the rope, facing the way you swing (and still that way on the way back)
+    const hd = this.swingHeading(dt, _h);
+    const fwd = clamp(((v.x * hd.x + v.z * hd.z >= 0 ? v.y : -v.y) / Math.max(4, v.length())) * 1.6, -1, 1);
     this.poser.swing(fwd, this.t, this.arm);
     _a.subVectors(this.anchor, this.com).normalize();
-    const taut = engaged && _r.subVectors(this.com, this.anchor).length() > this.L - 0.4 ? 1 : 0.35;
-    _b.copy(UP).lerp(_a, (engaged ? 0.85 : 0.3) * taut * clamp((this.anchor.y - this.com.y + 1) / 3, 0.15, 1));
+    const taut = engaged && this.below && dist > this.L - 0.4 ? 1 : 0.35;
+    _b.copy(UP).lerp(_a, (engaged ? 0.85 : 0.3) * taut * clamp((A.y - this.com.y + 1) / 3, 0.15, 1));
     this.orient(_b, hd, this.qT);
+  }
+  // one short step of the pendulum: speeds only (move() does the moving, so nothing is ever pulled through a wall)
+  swingStep(h, ctl, engaged) {
+    const v = this.vel, A = this.pivot; v.y -= GRAV * h; if (engaged) this.sidle(h, ctl);
+    const rn = _r.subVectors(this.com, A), d = rn.length() || 1; rn.divideScalar(d);
+    if (!this.below && this.com.y < A.y - 1.5) { this.below = true; this.L = d; }   // (a catch from above: free until you are under it)
+    const on = engaged && this.below;
+    if (!on) this.steer(h, ctl, 1);
+    else {
+      if (d < this.L) this.L = Math.max(3.5, d);                      // the line takes up its own slack
+      const tug = this.mt < 0.4 ? SWING.tug : 0;
+      if (tug) this.L = Math.max(3.5, this.L - tug * h);
+      // pump along the swing (more holding forward), and steer the swing plane with the stick
+      _a.copy(v).addScaledVector(rn, -v.dot(rn)); let vt = _a.length();
+      if (vt > 1) v.addScaledVector(_a.divideScalar(vt), (3.5 + 6 * Math.max(0, ctl.ay)) * (this.boosted ? 1.45 : 1) * h * (vt < (this.boosted ? 44 : 34) ? 1 : 0.3));
+      const w = ctl.wish;
+      if (Math.hypot(w.x, w.z) > 0.05) { _b.set(w.x, 0, w.z).addScaledVector(rn, -(w.x * rn.x + w.z * rn.z)); v.addScaledVector(_b, 9 * h); }
+      // the line: pulls only. It brings the speed away from the anchor to nothing within its stretch; most of what it
+      // stops comes back along the swing, so a long fall turns into a fast swing instead of a dead stop
+      const over = d - this.L, vr = v.dot(rn), want = over > 0 ? -Math.min(14, over * 8) : 0;
+      if (over > -0.02 && vr > want) {
+        const room = Math.max(0.4, SWING.stretch - over), dv = Math.min(vr - want, Math.max(SWING.pull, vr > 0 ? vr * vr / (2 * room) : 0) * h);
+        v.addScaledVector(rn, -dv);
+        if (vr > 1.5) {
+          _a.copy(v).addScaledVector(rn, -v.dot(rn)); vt = _a.length();
+          if (vt < 1) { this.heading(_a); _a.addScaledVector(rn, -_a.dot(rn)); vt = 0; }
+          const v1 = Math.max(0, vr - dv), vt2 = Math.min(this.maxV, Math.sqrt(vt * vt + SWING.keep * (vr * vr - v1 * v1)));
+          v.addScaledVector(_a.normalize(), vt2 - vt);
+        }
+        if (!this.stuck) { this.stuck = true; this.H.audio.stick(); }
+      }
+    }
+    // the ground (or a roof) coming up: the fall is turned forwards above it
+    if (v.y < 0) {
+      const fl = this.floorAt(this.com.x + v.x * 0.06, this.com.z + v.z * 0.06, this.com.y - COM)[0], room = this.com.y - COM - fl - SWING.skim;
+      const lim = -Math.sqrt(2 * SWING.brake * Math.max(0, room)) - 0.4;
+      if (v.y < lim) {
+        const hs = Math.hypot(v.x, v.z), hs2 = Math.min(this.maxV, Math.sqrt(hs * hs + SWING.keep * (v.y * v.y - lim * lim)));
+        if (hs > 0.5) { v.x *= hs2 / hs; v.z *= hs2 / hs; } else { this.heading(_a); v.x += _a.x * hs2; v.z += _a.z * hs2; }
+        v.y = lim;
+      }
+    }
+    this.drag(h, 0.0008);
+  }
+  // A line off to one side would carry you round in a circle, away from where you are heading. So the point the swing
+  // turns about slides over towards the line you are steering along (most of the way, in about half a second): every
+  // swing goes where the stick points, whichever side of the street it hangs from.
+  sidle(h, ctl) {
+    const w = ctl.wish, wl = Math.hypot(w.x, w.z), A = this.anchor, B = this.pivot; if (wl < 0.3) return;
+    const x = -w.z / wl, z = w.x / wl, lat = (A.x - this.com.x) * x + (A.z - this.com.z) * z, now = (B.x - this.com.x) * x + (B.z - this.com.z) * z;
+    const d = (lat * (1 - SWING.sidle) - now) * (1 - Math.exp(-h * 3)); B.x += x * d; B.z += z * d;
+  }
+  // Is the line still free? A building between you and the anchor: the line bends round its edge, which is the new
+  // anchor (what lies beyond is behind the building). False when there is no edge to hang from.
+  clearLine(dist) {
+    const A = this.anchor; if (dist < 3) return true;
+    _a.subVectors(A, this.com).divideScalar(dist);
+    const hit = this.sky.ray(this.com, _a, dist - 1.1, this._hit || (this._hit = {})); if (!hit) return true;
+    const y = hit.top + 0.08; if (!this.below) return false;
+    if (y - hit.p.y > 5 || y < this.com.y + 2.5 || hit.t < 3) return false;
+    A.set(hit.p.x + hit.n.x * 0.12, y, hit.p.z + hit.n.z * 0.12); this.anchorKind = 'edge'; this.pivot.copy(A); this.L = this.com.distanceTo(A); this.lines[0].bend(A);
+    return true;
+  }
+  // which way you face on the line: along the swing, and still that way as it takes you back
+  swingHeading(dt, out) {
+    const v = this.vel, hs = Math.hypot(v.x, v.z);
+    if (hs > 1.5) {
+      const a = Math.atan2(v.x, -v.z), d = wrap(a - this.facing);
+      if (Math.abs(d) < 1.9 || this.mt < 0.1) this.facing = wrap(this.facing + d * (1 - Math.exp(-dt * 10)));
+    }
+    return out.set(Math.sin(this.facing), 0, -Math.cos(this.facing));
   }
   updZip(dt, ctl) {
     const H = this.H;
@@ -400,12 +522,13 @@ export class Air {
       for (const l of this.lines) l.release();
       if (this.jumpBuf > 0 || ctl.jumpHeld) {
         const hd = _h.set(d.x, 0, d.z); if (hd.lengthSq() < 0.01) this.heading(hd); hd.normalize();
-        this.com.copy(to); this.vel.copy(hd).multiplyScalar(17); this.vel.y = 17.5;
+        this.com.set(to.x, to.y + COM, to.z); this.hop(this.com.x, to.y, this.com.z); this.vaultT = VAULT; this.vel.copy(hd).multiplyScalar(17); this.vel.y = 17.5;
         this.setMode('air'); this.startFlip(); this.punch = 9; H.audio.launch(); H.ui.perfect('Launch!'); this.cam.shake = 0.15; this.tell('launch');
         return;
       }
+      const x0 = this.com.x, y0 = this.com.y, z0 = this.com.z;
       this.com.copy(this.zipB).y += COM; this.vel.set(d.x, 0, d.z).setLength(2);
-      const [fl] = this.floorAt(this.com.x, this.com.z, this.com.y - COM + 0.5); this.com.y = fl + COM;
+      const [fl] = this.floorAt(this.com.x, this.com.z, this.com.y - COM + 0.5); this.com.y = fl + COM; this.hop(x0, y0, z0);
       this.landing = { kind: 'soft', t: 0, dur: 0.22, roof: fl > 0.5, vy: 6, hs: 2 }; this.setMode('land'); H.audio.land(0.1);
       return;
     }
@@ -423,7 +546,7 @@ export class Air {
     v.set(t.x * vs, vu, t.z * vs);
     if (ctl.jump) {   // kick off the wall, up and away
       _a.set(Math.sin(ctl.camYaw), 0, -Math.cos(ctl.camYaw));
-      v.copy(n).multiplyScalar(9.5).addScaledVector(_a, 4); v.y = 8.5;
+      v.copy(n).multiplyScalar(9.5).addScaledVector(_a, 4); v.y = 8.5; this.wallCd = 0.2;
       this.setMode('air'); if (Math.random() < 0.6) this.startFlip(); H.audio.launch(); this.tell('kick'); return;
     }
     if (ctl.swingPress) { v.copy(n).multiplyScalar(6); v.y = 7; this.setMode('air'); this.attach(ctl); return; }
@@ -434,7 +557,7 @@ export class Air {
     const hit = this.sky.ray(_a, _b, 1.6);
     if (hit && Math.abs(hit.n.y) < 0.3) { n.copy(hit.n); n.y = 0; n.normalize(); this.com.x = hit.p.x + n.x * 0.42; this.com.z = hit.p.z + n.z * 0.42; this.wallTop = hit.top; }
     else if (this.com.y - COM > this.wallTop - 1.6) { this.vault(); return; }
-    else { this.vel.copy(n).multiplyScalar(1.5); this.setMode('air'); return; }
+    else { this.vel.copy(n).multiplyScalar(1.5); this.wallCd = 0.4; this.setMode('air'); return; }
     if (this.com.y + 0.5 > this.wallTop) { this.vault(); return; }   // over the top
     if (this.com.y - COM <= 0.02 && vu <= 0) { this.com.y = COM; v.set(0, 0, 0); this.toGround(); return; }
     this.ph += Math.hypot(vu, vs) * dt * 2.4;
@@ -444,7 +567,7 @@ export class Air {
     this.orient(_a, _b.copy(n).negate(), this.qT);
   }
   vault() {
-    const n = this.wallN; this.vel.copy(n).multiplyScalar(-4.5); this.vel.y = 6.5;
+    const n = this.wallN; this.vel.copy(n).multiplyScalar(-Math.max(4.5, this.runUp * 0.8)); this.vel.y = 6.5; this.vaultT = VAULT;
     this.com.addScaledVector(n, -0.2); this.setMode('air'); this.H.audio.launch(); this.tell('vault');
     if (Math.random() < 0.5) this.startFlip();
   }
@@ -490,7 +613,7 @@ export class Air {
     else if (suit) kind = vy > 17 ? 'hero' : hs > 8.5 ? 'roll' : 'soft';
     else kind = vy > 15 ? 'face' : 'soft';
     const dur = { hero: 0.8, roll: 0.5, soft: Math.min(0.3, 0.1 + vy * 0.012), face: 2.0, tumble: 2.1, dazed: 1.4 }[kind];
-    this.landing = { kind, t: 0, dur, roof, vy, hs };
+    this.landing = { kind, t: 0, dur, roof, vy, hs, from: this.extra.clone() };
     this.flip = null; this.tumble.w = 0;
     const heavy = clamp((vy - 8) / 22, 0, 1);
     H.fx.dust(this.com.x, land[0], this.com.z, kind === 'hero' ? 1.4 : 0.3 + heavy, roof ? '#bfb8ad' : undefined);
@@ -508,16 +631,23 @@ export class Air {
     const L = this.landing, H = this.H, v = this.vel; L.t += dt;
     const u = clamp(L.t / L.dur, 0, 1);
     // slide along whatever speed is left
-    const fr = L.kind === 'roll' ? 1.2 : L.kind === 'face' ? 5 : L.kind === 'tumble' ? 2.4 : 8;
+    const fr = L.kind === 'roll' ? Math.max(4.8, (L.hs - (H.suit.on ? 11 : 7)) / L.dur) / 4 : L.kind === 'face' ? 5 : L.kind === 'tumble' ? 2.4 : 8;
     const hs = Math.hypot(v.x, v.z); if (hs > 0) { const ns = Math.max(0, hs - fr * dt * (L.kind === 'roll' ? 4 : hs)); v.x *= ns / hs; v.z *= ns / hs; }
     const x0 = this.com.x, z0 = this.com.z;
     this.com.x += v.x * dt; this.com.z += v.z * dt;
     const r = this.sky.push(this.com.x, this.com.z, 0.36, this.com.y - COM + 0.3, this.com.y + 0.5);
-    if (r) { this.com.x = r[0]; this.com.z = r[1]; v.x = v.z = 0; }
-    if (this.com.y - COM < 3) { const c = this.g.collision.resolve(this.com.x, this.com.z, 0.34, 0); if (c[2]) { this.com.x = c[0]; this.com.z = c[1]; } }
+    if (r) {
+      const vn = -(v.x * r[2] + v.z * r[3]), x1 = this.com.x, z1 = this.com.z; this.com.x = r[0]; this.com.z = r[1];
+      if (Math.hypot(r[0] - x1, r[1] - z1) > 0.5) this.hop(x1, this.com.y, z1);
+      // rolled up to a wall still fast and pushing on: up it you go
+      if (H.suit.on && L.kind !== 'hero' && vn > 6 && ctl.ay > 0.3) { this.extra.identity(); this.dropT = this.drop = 0; this.landing = null; return this.enterWall([r[2], r[3]], r[5], vn); }
+      if (vn > 0) { v.x += r[2] * vn; v.z += r[3] * vn; }
+    }
+    if (this.com.y - COM < 3) { const c = this.g.collision.resolve(this.com.x, this.com.z, 0.34, 0); if (c[2]) { const x1 = this.com.x, z1 = this.com.z; this.com.x = c[0]; this.com.z = c[1]; if (Math.hypot(c[0] - x1, c[1] - z1) > 0.5) this.hop(x1, this.com.y, z1); } }
     if (L.roof) {   // slid off the roof edge
-      const [fl] = this.floorAt(this.com.x, this.com.z, this.com.y - COM + 0.3);
-      if (fl < this.com.y - COM - 0.4) { this.extra.identity(); this.dropT = 0; this.landing = null; this.setMode('air'); return; }
+      const y = this.com.y, [fl] = this.floorAt(this.com.x, this.com.z, y - COM + 0.3);
+      if (fl > y - COM - 0.4) { this.com.y = fl + COM; if (Math.abs(this.com.y - y) > 0.1) this.hop(this.com.x, y, this.com.z); }   // (up and down the slope of it)
+      else { this.extra.identity(); this.dropT = 0; this.landing = null; this.setMode('air'); return; }
     }
     void x0; void z0;
     const hd = this.heading(_h);
@@ -544,6 +674,10 @@ export class Air {
         if (u > 0.9) this.poser.crouch(0.3);
       }
     } else if (k === 'dazed') { this.poser.dazed(this.t); this.dropT = 0; if (u > 0.85) this.poser.crouch(0.3); }
+    if (L.from && k !== 'face' && k !== 'tumble') {   // (caught in the middle of a flip: out of it over a few frames)
+      if (k !== 'roll') this.extra.identity();
+      const w = smooth(0, 0.16, L.t); if (w < 1) { _q.copy(this.extra); this.extra.copy(L.from).slerp(_q, w); }
+    }
     if (u >= 1) {
       this.extra.identity(); this.dropT = 0; this.landing = null;
       if (L.roof) { this.setMode('roof'); return; }
@@ -553,9 +687,9 @@ export class Air {
   hitWall(w) {
     const H = this.H, v = this.vel, into = -(v.x * w[2] + v.z * w[3]);
     if (H.suit.on && this.mode !== 'guided') {
-      if (into > 0.5 || this.mode === 'ball' || this.mode === 'swing') return this.enterWall([w[2], w[3]], w[5], Math.max(Math.hypot(v.x, v.z), v.y));
+      if (into > (this.wallCd > 0 ? 6 : 0.5) || this.mode === 'ball') return this.enterWall([w[2], w[3]], w[5], Math.max(Math.hypot(v.x, v.z), v.y));
     }
-    if (into > 11 || this.mode === 'ball') return this.splat(w);
+    if (!H.suit.on && into > 11 || this.mode === 'ball') return this.splat(w);
     // a light bump: bounce off a little
     if (into > 0) { v.x += w[2] * into * 1.3; v.z += w[3] * into * 1.3; }
   }
