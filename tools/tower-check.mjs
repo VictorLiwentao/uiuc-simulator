@@ -11,6 +11,7 @@ const arg = (k, d) => { const i = process.argv.indexOf(k); return i < 0 ? d : +(
 export const PLAYERS = {
   careful: { think: 0.35, key: 0.1, slip: 0.25, song: 1.6, pull: 6, ahead: true },
   usual: { think: 0.6, key: 0.15, slip: 4, song: 1.6, pull: 5 },
+  singer: { think: 0.6, key: 0.15, slip: 4, song: 4, pull: 4 },
   new: { think: 1, key: 0.26, slip: 8, song: 1, pull: 9 },
   careless: { think: 0.3, key: 0.15, slip: 22, song: 0, pull: 99 },
 };
@@ -64,6 +65,8 @@ if (import.meta.url === 'file://' + process.argv[1]) {
   const T = (n) => mid(R[n], r => r.t);
   if (T('careful') < 240 || T('careful') > 1200) no('a careful round should last 4 to 20 minutes'); if (T('usual') < 120) no('a usual round should last 2 minutes'); if (T('careless') > 100 || T('careless') < 20) no('a careless round should be over in 20 to 100 seconds');
   if (!(T('careful') > T('usual') && T('usual') > T('new') && T('new') > T('careless'))) no('better players should last longer');
+  const deaf = []; for (let i = 0; i < N; i++) deaf.push(round({ ...PLAYERS.singer, song: 0 }, i + 1)); const a = mid(R.singer, r => r.score / r.rows), d = mid(deaf, r => r.score / r.rows);
+  console.log(`a row is worth ${a.toFixed(0)} to one who follows the songs, ${d.toFixed(0)} to one who does not`); if (a < d * 1.15) no('following the songs should pay'); if (T('singer') < 120) no('following the songs should not be the end of you');
   if (Math.min(...R.careful.map(r => r.t)) < 90) no('a careful player was out within 90 seconds'); if (R.usual.some(r => !r.early)) no('a usual player saw no row in 90 seconds');
   if (Object.values(R).flat().some(r => r.stuck)) no('a round never ended');
   console.log(bad ? `FAILED (${bad})` : 'ok'); process.exit(bad ? 1 : 0);

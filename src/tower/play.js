@@ -73,9 +73,9 @@ export class TowerPlay {
     // the little gold bell rings the big one above it; the right one, and the song goes on
     const g = put[0], hit = g.c === this.ask.c, note = this.ask; let whole = null;
     if (hit) {
-      this.notes++; this.streak++; this.score += Math.min(100, 10 + this.streak * 10); const L = SONGS[this.song].lines;
+      this.notes++; this.streak++; this.score += Math.min(200, 25 + this.streak * 25); const L = SONGS[this.song].lines;
       if (++this.note >= L[this.line].length) {
-        whole = { song: this.song, line: this.line }; this.note = 0; this.lines++; this.ropes = Math.min(P.ropes, this.ropes + 1); this.score += 250;
+        whole = { song: this.song, line: this.line }; this.note = 0; this.lines++; this.ropes = Math.min(P.ropes, this.ropes + 1); this.score += 600;
         if (++this.line >= L.length) { this.line = 0; this.song = (this.song + 1) % SONGS.length; }
       }
     } else this.streak = 0;

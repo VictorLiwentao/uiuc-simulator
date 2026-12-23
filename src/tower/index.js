@@ -15,7 +15,7 @@ import { TowerSound } from './sound.js';
 // where the gap is (src/landmarks/carillon.js: CX, CZ, PHI, the foot of the U, its width)
 const CX = 0.775, CZ = 499.725, PHI = 0.014, FOOT = 20.45, S = 4.7 / W, FACE = 1;             // (FACE: 1 the camera stands south of the tower, -1 north of it)
 const FOV = 30, TAN = Math.tan(FOV * Math.PI / 360), LOW = -0.85, HIGH = H + 2.15, SIDE = 6.35; // what has to be in the picture, in bricks: the foot, the headstock, the ropes and the next pieces
-export const MEDALS = [['gold', 20000], ['silver', 9000], ['bronze', 3000]], ORDER = ['none', 'bronze', 'silver', 'gold'];
+export const MEDALS = [['gold', 28000], ['silver', 12000], ['bronze', 4000]], ORDER = ['none', 'bronze', 'silver', 'gold'];
 const GOLD = lin('#ffc23c'), OAK = lin('#c9b48c'), CREAM = lin('#fff1d2'), ORANGE = lin('#ff6a14'), NAVY = lin('#28497f'), BRONZE = lin('#a8752e'), BLACK = [0, 0, 0], WARM = lin('#ffb14a'), DUST = lin('#cbb99a'), RED = lin('#ff5a2a');
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, near = (k, dt) => 1 - Math.exp(-k * dt);
 const JO = SHAPES.map(t => t.map(joins)), MID = KINDS.map(k => (k.n - 1) / 2), EXT = SHAPES.map(t => t.map(c => { const x = c.map(a => a[0]), y = c.map(a => a[1]); return [(Math.min(...x) + Math.max(...x)) / 2, (Math.min(...y) + Math.max(...y)) / 2, Math.max(...x) - Math.min(...x) + 1, Math.max(...y) - Math.min(...y) + 1]; }));
@@ -66,7 +66,7 @@ export class TowerGame {
   get rec() { const s = this.fun.s; return s.tower || (s.tower = {}); }
   prompt(P) {
     if (this.on || this.g.indoors || P.y > 1.5) return null; const d = Math.hypot(P.x - CX, P.z - CZ);
-    return d < 9 ? { d: Math.max(1.4, d - 5), label: 'Ring the bell tower: The Full Peal', onInteract: () => this.enter() } : null;
+    return d < 10 ? { d: Math.max(1.4, d - 5), label: 'Ring the bell tower: The Full Peal', onInteract: () => this.enter() } : null;
   }
 
   // ------------------------------------------------------------------ in and out
@@ -153,7 +153,7 @@ export class TowerGame {
       while (Math.abs(e.clientX - f.x) > px) { const d = Math.sign(e.clientX - f.x); p.move(d); f.x += d * px; f.slid = true; f.y = e.clientY; }
       p.soft = e.clientY - f.y > px * 1.3 && f.vy < 1.1;
     });
-    const up = (e) => { const f = this.finger, p = this.play; if (!f || e.pointerId !== f.id) return; this.finger = null; p.soft = false; if (e.type === 'pointercancel') return; const down = e.clientY - f.y0, now = performance.now(); if (now - f.lt > 80) f.vy = 0; if (f.far < 12 && now - f.t < 350) p.turn(1); else if (f.vy > 0.55 && down > 38 && down > Math.abs(e.clientX - f.x0) * 1.3) p.drop(); };
+    const up = (e) => { const f = this.finger, p = this.play; if (!f || e.pointerId !== f.id) return; this.finger = null; p.soft = false; if (e.type === 'pointercancel') return; const down = e.clientY - f.y0, now = performance.now(); if (now - f.lt > 130) f.vy = 0; if (f.far < 12 && now - f.t < 350) p.turn(1); else if (f.vy > 0.55 && down > 38 && down > Math.abs(e.clientX - f.x0) * 1.3) p.drop(); };
     grab.addEventListener('pointerup', up); grab.addEventListener('pointercancel', up);
     for (const b of btns) {
       const k = b.dataset.k; b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('dn'); if (this.mode !== 'run') return; if (k === 'l') this.go(-1); else if (k === 'r') this.go(1); else if (k === 't') this.play.turn(1); else this.play.drop(); });
@@ -254,10 +254,10 @@ export class TowerGame {
     const T = tall ? 112 : h < 500 ? 8 : 16, B = tall && hand ? 112 : h < 500 ? 8 : 16, room = (h - T - B) / h;
     let dist = Math.max((HIGH - LOW) * S / (2 * TAN * room), SIDE * S / (TAN * c.aspect)); this.px = h / (2 * TAN * dist / S);
     const mid = (HIGH + LOW) / 2 * S + FOOT, yc = (B - T) / h; let cy = mid - yc * TAN * dist, cx = 0, rise = -2.6;
-    this.away += ((this.mode === 'end' ? 1 : 0) - this.away) * near(this.mode === 'end' ? 1.5 : 6, dt); const a = ss(0, 1, this.away); dist *= 1 + a * 1.35; cy += ((tall ? 34 : 32) - cy) * a; rise += a * -8; cx = a * dist * 0.22;
+    this.away += ((this.mode === 'end' ? 1 : 0) - this.away) * near(this.mode === 'end' ? 1.5 : 6, dt); const a = ss(0, 1, this.away); dist *= 1 + a * 1.35; cy += ((tall ? 34 : 32) - cy) * a; rise += a * -8; cx = a * dist * 0.22; const aside = tall ? 0 : a * dist * TAN * c.aspect * 0.62;      // (at the end the tower stands beside the card)
     const V = this.vp, lean = V ? (V.x + MID[this.play.p ? this.play.p.k : 0] - 3) * 0.055 : 0; this.lean = (this.lean || 0) + (lean - (this.lean || 0)) * near(5, dt); this.shake = Math.max(0, this.shake - dt * 0.55);
     const sh = this.shake * 0.5, lift = g.terrain && g.terrain.k ? g.terrain.warp(CX, CZ) : 0, place = (x, y, z, out) => out.set(x * FACE, y, z * FACE).applyAxisAngle(THREE.Object3D.DEFAULT_UP, PHI).add(this.look.set(CX, lift, CZ));
-    const pos = place(cx + this.lean + (Math.random() - 0.5) * sh, cy + rise + Math.sin(this.t * 31) * sh, dist, this.v), px = pos.x, py = pos.y, pz = pos.z, look = place(this.lean * 0.3, cy + Math.sin(this.t * 31) * sh, 0, this.sun); let fov = FOV;
+    const pos = place(cx + aside + this.lean + (Math.random() - 0.5) * sh, cy + rise + Math.sin(this.t * 31) * sh, dist, this.v), px = pos.x, py = pos.y, pz = pos.z, look = place(this.lean * 0.3 + aside, cy + Math.sin(this.t * 31) * sh, 0, this.sun); let fov = FOV;
     c.position.set(px, py, pz); c.lookAt(look);
     if (this.mode === 'in') {                            // up from where you stood, out over the lawn and round to the gap
       const k = ss(0, 1.6, this.mt), o = this.cam0, e = 1 - k, mx = o.p.x + (px - o.p.x) * 0.75, my = o.p.y + (py - o.p.y) * 0.15, mz = pz + (pz - CZ) * 0.35; this.q.copy(c.quaternion);
