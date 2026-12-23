@@ -76,7 +76,9 @@ window.__zscan = function (Z) {
   const inTri = (q, t) => { const [a, b, c] = t; const d = (p1, p2, p3) => (p1[0] - p3[0]) * (p2[1] - p3[1]) - (p2[0] - p3[0]) * (p1[1] - p3[1]); const d1 = d(q, a, b), d2 = d(q, b, c), d3 = d(q, c, a); return !((d1 < -1e-6 || d2 < -1e-6 || d3 < -1e-6) && (d1 > 1e-6 || d2 > 1e-6 || d3 > 1e-6)); };
   for (const [k, list] of bins) {
     if (list.length < 2) continue;
-    const [X, Y] = basis(list[0].n), N0 = list[0].n, O = list[0].a;
+    // (the plane's own direction from all its faces, not from whichever came first: a bin is 1-2 degrees wide)
+    const N0 = k === 'up' ? [0, 1, 0] : k === 'down' ? [0, -1, 0] : (() => { const m = [0, 0, 0]; for (const t of list) for (let w = 0; w < 3; w++) m[w] += t.n[w] * t.A; const l = Math.hypot(...m); return m.map(v => v / l); })();
+    const [X, Y] = basis(N0), O = list[0].a;
     const opp = []; for (const ok of oppKeys(N0)) for (const t of bins.get(ok) || []) opp.push(t);
     const oppP = opp.map(t => ({ d: N0[0] * (t.a[0] - O[0]) + N0[1] * (t.a[1] - O[1]) + N0[2] * (t.a[2] - O[2]), p: [t.a, t.b, t.c].map(q => proj(q, X, Y)) })).sort((a, b) => a.d - b.d);
     const sealedAt = (dd, c2) => {
