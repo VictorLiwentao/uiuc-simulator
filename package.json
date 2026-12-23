@@ -14,6 +14,7 @@
     "holes": "node tools/build.mjs && node tools/holes-check.mjs",
     "doors": "node tools/doors-check.mjs",
     "wall": "node tools/wall-check.mjs",
+    "planet": "node tools/planet-check.mjs",
     "moves": "node tools/moves-check.mjs",
     "tops": "node tools/block-tops.mjs",
     "ground": "node tools/ground-check.mjs",

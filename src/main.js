@@ -484,7 +484,10 @@ async function boot() {
     const focus = (game.state === 'play' || game.state === 'custom' || game.state === 'paused') ? player.pos : camera.position;
     try { update(dt, focus); } finally { input.endFrame(); draw(dt, focus); }
   }
+  // up on a planet (planets/index.js) the campus stands still: only what is up there, the people online and the clock go on
+  function away(dt) { game.space.update(dt); fun.ui.update(dt); fun.fx.update(dt); mp.update(dt); stats.update(dt); passport.update(dt); music.update(dt); }
   function update(dt, focus) {
+    if (game.space) { away(dt); return; }
     streaming.update();
     if (game.state === 'play' && !game.arriving) {
       const force = acts.windForce ? acts.windForce(dt) : null;
@@ -537,6 +540,7 @@ async function boot() {
   const castDir = new THREE.Vector3(), view = new THREE.Frustum(), viewM = new THREE.Matrix4(), viewI = new THREE.Matrix4(); let rest = [], restN = -1;
   let drawnAt = null;
   function draw(dt, focus) {
+    if (game.space) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; renderer.info.render.frame++; post.render(dt); return; }
     drawnAt = focus;
     const every = quality.shadowEvery || 1;
     renderer.shadowMap.autoUpdate = false;

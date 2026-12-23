@@ -409,7 +409,11 @@ const BEGIN = /* glsl */`
   vBark = vec3(aBark.x, aBark.y * length(instanceMatrix[1].xyz), aBark.z * length(instanceMatrix[0].xyz));
   // how far this tree's trunk has gone from the camera's way: sooner when it stands across the view (between the camera
   // and the player), at arm's length when off to one side
+  #ifdef TREE_ROUND
+  float footD = distance((modelMatrix * instanceMatrix * vec4(0.0, 0.1, 0.0, 1.0)).xyz, cameraPosition);   // (planets: up is not y)
+  #else
   float footD = distance((modelMatrix * instanceMatrix[3]).xz, cameraPosition.xz);
+  #endif
   vGone = max(smoothstep(1.9, 1.1, footD), smoothstep(4.5, 3.2, footD) * (1.0 - smoothstep(0.9, 1.1, abs((modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).x))));
   // twigs stay about a pixel wide (up to four times their girth): thinner they vanish, and their leaves hang in the air
   if (vLeaf < 0.5) {
@@ -597,10 +601,10 @@ function lightsChunk() {
 
 // photo: the rich street's trees (block-trees.js), whose leaves are photographs in their autumn colours. aTint then is a
 // slight shift of colour and, in w, how much of the crown still hangs (each card has a number of its own in aBark.x).
-export function treeMaterial(atlas, far, a2c, photo = false) {
+export function treeMaterial(atlas, far, a2c, photo = false, round = false) {
   const m = new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.72, metalness: 0 });
   m.alphaToCoverage = a2c;   // soft leaf edges wherever there is MSAA
-  Object.assign(m.defines, { SHADOW_ONE_TAP: '' }, far ? { TREE_FAR: '' } : {}, photo ? { TREE_PHOTO: '' } : {});   // (sunshadow.js)
+  Object.assign(m.defines, { SHADOW_ONE_TAP: '' }, far ? { TREE_FAR: '' } : {}, photo ? { TREE_PHOTO: '' } : {}, round ? { TREE_ROUND: '' } : {});   // (sunshadow.js)
   fogify(m, (shader) => {
     shader.uniforms.uTime = U.uTime; shader.uniforms.uWind = U.uWind;
     texUniforms(shader);
