@@ -84,6 +84,9 @@ export class Tabs {
       <div class="gm-cols"><div class="gm-card"><h3>Chime Hero · the Altgeld Songbook</h3><div class="gm-note" style="margin-bottom:8px">Climb the Altgeld tower (or use the songbook stand by its door) and open the Songbook. ${isTouch ? 'Tap the lanes.' : 'Bells are 1–0, Q W R T Y.'}</div>
         ${SONGS.map(s => { const r = S.songs[s.id] || {}; return `<div class="fg-song"><span class="g">${r.grade || '·'}</span><span style="flex:1">${s.name}</span><span style="opacity:.7">${r.best ? r.best.toLocaleString() : ''}</span></div>`; }).join('')}
         <div style="margin-top:12px"><button class="gm-btn" data-go="-80.5,-246" data-n="Altgeld Hall">Go to Altgeld</button></div></div>
+      <div class="gm-card"><h3>The Full Peal · the bell tower</h3><div class="gm-note" style="margin-bottom:8px">Bricks fall from the bells into the gap of the tower on the South Quad. Fill rows to ring them, and land the little gold bells where the tower asks to keep its song going.</div>
+        <div class="fg-song"><span style="flex:1">Best score</span><b>${((S.tower || {}).best || 0).toLocaleString()}</b></div><div class="fg-song"><span style="flex:1">Most rows</span><b>${(S.tower || {}).rows || 0}</b></div><div class="fg-song"><span style="flex:1">Medal</span><span>${medal((S.tower || {}).medal)}</span></div>
+        <div style="margin-top:12px"><button class="gm-btn" data-go="${fun.tower.spot.x},${fun.tower.spot.z}" data-n="McFarland Bell Tower">Go to the bell tower</button></div></div>
       <div class="gm-card"><h3>Quad disc golf · par ${PAR}</h3><div style="display:flex;gap:16px;margin:6px 0 12px"><div><div class="gm-big">${G.best ?? '–'}</div><div class="gm-note" style="margin:0">Course record</div></div><div><div class="gm-big">${G.rounds || 0}</div><div class="gm-note" style="margin:0">Rounds</div></div></div>
         <div class="fg-holes">${HOLES.map((h, i) => `<div><span>${i + 1}</span><b>${G.holes[i + 1] ?? '–'}</b><span style="opacity:.6">par ${h.par}</span></div>`).join('')}</div>
         <div class="gm-note">${isTouch ? 'Hold Throw' : 'Hold F'} to wind up, let go at the white tick. ${isTouch ? 'Push the stick sideways' : 'A / D'} while winding to bend the flight. The elms are not your friends.</div>
@@ -97,7 +100,7 @@ export class Tabs {
     const fun = this.fun, out = [];
     for (const n of Object.values(fun.quests.npcs)) if (n.mark) out.push({ x: n.x, z: n.z, k: n.mark });
     for (const c of COURSES) out.push({ x: c.pad[0], z: c.pad[1], k: 'race' });
-    out.push({ x: -81.5, z: -244.9, k: 'bell' });
+    out.push({ x: -81.5, z: -244.9, k: 'bell' }, { x: fun.tower.spot.x, z: fun.tower.spot.z, k: 'bell' });
     out.push({ x: HOLES[0].tee[0], z: HOLES[0].tee[1], k: 'golf' });
     const goal = fun.goal(); if (goal) out.push({ x: goal.x, z: goal.z, k: 'goal' });
     return out;

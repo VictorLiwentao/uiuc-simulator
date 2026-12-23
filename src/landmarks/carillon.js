@@ -23,7 +23,8 @@ export function build(kit) {
   // ---------------------------------------------------------------- material buckets (vertex coloured)
   const rgb = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
   const mk = () => ({ g: [], t: [], c: [], col: [1, 1, 1] });
-  const Bk = mk(), Tr = mk(), St = mk(), Bz = mk();     // brick, precast, steel (cage, stairs, cap), bronze bells
+  const Bk = mk(), Tr = mk(), Bz = mk(), Cg = mk(), Gp = mk();     // brick, precast, bronze bells, steel (cage, stairs, cap), and the steel in the gap, which steps aside for the game there (src/tower)
+  let St = Cg;
   const tint = (M, hex) => { M.col = rgb(hex); };
   const BRICK = '#7d4f40', BRICK_IN = '#6c4538', LINE = '#cdc9bf', COPE = '#c6c2b8',
     CAGE = '#1d2125', STEEL = '#2b2f33', GALV = '#55595d', CAPC = '#202226', SEAM = '#2b2e32';
@@ -158,6 +159,7 @@ export function build(kit) {
   // central scissor stair in the slot, ground to the bottom of the U
   const FR = 2.05, ZR = 2.0, ZL = 2.75, SW = 0.36, NFL = 10;
   for (let k = 0; k < NFL; k++) {
+    if (k === NFL - 1) St = Gp;                                // (its handrails stand up into the gap)
     const y0 = k * FR, y1 = (k + 1) * FR, z0 = k % 2 ? ZR : -ZR, z1 = -z0;
     flight(-SW, SW, y0, y1, z0, z1, 10, true);
     if (k < NFL - 1) deck(-SW, SW, y1, Math.min(z1, z1 + Math.sign(z1) * (ZL - ZR)), Math.max(z1, z1 + Math.sign(z1) * (ZL - ZR)));
@@ -199,6 +201,7 @@ export function build(kit) {
       deck(SX0 + 0.04, SX1 - 0.04, lv[k + 1], z0 < 0 ? 1.3 : -SZ, z0 < 0 ? SZ : -1.3);
     }
   }
+  St = Cg;
   // steel gates closing the slot at both ends
   tint(St, STEEL);
   for (const z of [-4.35, 4.35]) {
@@ -300,7 +303,8 @@ export function build(kit) {
     return M.g;
   };
   const group = new THREE.Group();
-  group.add(kit.merge(fin(Bk), brick), kit.merge(fin(Tr), trim), kit.merge(fin(St), steel), kit.merge(fin(Bz, false), bronze));
+  group.add(kit.merge(fin(Bk), brick), kit.merge(fin(Tr), trim), kit.merge(fin(Cg), steel), kit.merge(fin(Bz, false), bronze));
+  const gap = new THREE.Group(); gap.name = 'carillon-gap'; gap.add(kit.merge(fin(Gp), steel)); group.add(gap);
   group.rotation.y = PHI; group.position.set(CX, 0, CZ);
   return { object: group };
 }

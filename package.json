@@ -17,6 +17,7 @@
     "planet": "node tools/planet-check.mjs",
     "moves": "node tools/moves-check.mjs",
     "tops": "node tools/block-tops.mjs",
+    "tower": "node tools/tower-check.mjs",
     "ground": "node tools/ground-check.mjs",
     "hud": "node tools/hud-check.mjs",
     "occlusion": "node tools/occlusion-check.mjs",
