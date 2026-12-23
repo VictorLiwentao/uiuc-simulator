@@ -23,6 +23,7 @@ export const EVENTS = {
   secret: '{ id, n, total }        a secret was found',
   golf: '{ phase, strokes }        disc golf: phase "hole" or "round"',
   chime: '{ song }                 a Chime Hero song was played to the end',
+  tower: '{ phase, score, rows }   the bell tower\'s game: phase "start" or "done"',
   event: '{ kind }                 joined a live campus event (snow, rally, tag, mob)',
   shop: '{ id }                    bought something in the acorn shop',
   share: '{ kind }                 the player shared a link: kind "race" or "place"',

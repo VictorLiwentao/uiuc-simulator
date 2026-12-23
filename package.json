@@ -14,6 +14,7 @@
     "holes": "node tools/build.mjs && node tools/holes-check.mjs",
     "doors": "node tools/doors-check.mjs",
     "wall": "node tools/wall-check.mjs",
+    "tower": "node tools/tower-check.mjs",
     "ground": "node tools/ground-check.mjs",
     "hud": "node tools/hud-check.mjs",
     "occlusion": "node tools/occlusion-check.mjs",
