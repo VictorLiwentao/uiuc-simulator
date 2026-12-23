@@ -1,6 +1,8 @@
 // Fun: the joy layer. Acorns (the campus currency) earned from everything, quest-giving students, hoverboard ring
 // races, Chime Hero at Altgeld, Quad disc golf, a cosmetics shop, secrets and small surprises.
 // Everything is procedural (geometry, canvas textures, WebAudio) and saved to localStorage ('uiuc.fun').
+import { GameHud } from './gamehud.js';
+import { Actors } from './actors.js';
 import { UI, Dialogue } from './ui.js';
 import { Sfx } from './sfx.js';
 import { FX } from './fx.js';
@@ -11,6 +13,8 @@ import { DiscGolf } from './discgolf.js';
 import { Shop } from './shop.js';
 import { Secrets } from './secrets.js';
 import { Tabs } from './tabs.js';
+import { Games } from './games.js';
+import { QuadTag } from './quadtag.js';
 import { WallRun } from '../wall/index.js';
 import { Planets } from '../planets/index.js';
 import { TowerGame } from '../tower/index.js';
@@ -26,7 +30,7 @@ export class Fun {
   constructor(game) {
     this.g = game; this.t = 0; this.ready = false;
     this.s = this.load();
-    this.ui = new UI(this);
+    this.ui = new UI(this); this.gameHud = new GameHud(this.g); this.actors = new Actors(this.g);
     this.sfx = new Sfx(this);
     this.fx = new FX(this);
     this.dlg = new Dialogue(this);
@@ -37,9 +41,11 @@ export class Fun {
     this.races = new Races(this);
     this.chime = new ChimeHero(this);
     this.golf = new DiscGolf(this);
+    this.tag = new QuadTag(this); this.room = null;   // (room: the game inside a building that has your hands, ../interiors/playmode.js)
     this.secrets = new Secrets(this);
     this.wall = new WallRun(this); this.tower = new TowerGame(this); this.planets = new Planets(this);
     this.stages = [this.wall, this.tower, this.planets];   // games that take the whole screen: each has on, prompt(P), update(dt)
+    this.games = new Games(this);   // (every game with its badge, record and way there: one entry each)
     this.tabs = new Tabs(this);
     this.hook();
     game.activities.extra.push((P) => this.prompt(P));
@@ -90,7 +96,7 @@ export class Fun {
     // something you just did ("Busy", "Not now") always shows at once. (A splash and a toast at the same time: the
     // toast waits, hudlayout.js)
     const t0 = g.hud.toast.bind(g.hud), held = this.heldToasts = [];
-    g.hud.holdNews = () => !!(this.races.run || this.chime.on || this.stages.some(m => m.on));
+    g.hud.holdNews = () => !!(this.room || this.races.run || this.golf.hole || this.tag.on || this.chime.on || this.stages.some(m => m.on));
     g.hud.toast = (title, text, ms = 4800, opt) => {
       if (opt && opt.ambient && g.hud.holdNews()) { if (!held.some(h => h[0] === title && h[1] === text)) held.push([title, text, ms, opt]); if (held.length > 3) held.shift(); return; }
       t0(title, text, ms);
@@ -127,19 +133,19 @@ export class Fun {
     T.defs.unshift(['fun', () => this.goal() ? this.goal().label : '', () => { const q = this.goal(); return q ? [q.x, q.z] : null; }]);
     if (this.s.earned === 0 && !Object.keys(this.s.quests).length) this.track(); // new players: the compass points at Wren first
   }
-  goal() { return this.golf.goal() || this.races.goal() || this.quests.goal(); }
+  goal() { return this.golf.goal() || this.races.goal() || this.tag.goal() || this.quests.goal(); }
   track() { const T = this.g.tracker; if (T) { T.sel = 'fun'; T.t = 0; } }
 
   // one "E" prompt for everything in the fun layer (the nearest wins inside activities)
   prompt(P) {
     if (this.g.state !== 'play') return null;
     let best = null;
-    for (const m of [this.quests, this.races, this.golf, this.chime, ...this.stages, this.secrets]) {
+    for (const m of [this.quests, this.races, this.golf, this.tag, this.chime, ...this.stages, this.secrets]) {
       const c = m.prompt && m.prompt(P); if (c && (!best || c.d < best.d)) best = c;
     }
     return best;
   }
-  busy() { return !!(this.races.run || this.golf.round || this.chime.on || this.stages.some(m => m.on) || this.quests.timed()); }
+  busy() { return !!(this.room || this.races.run || this.golf.round || this.tag.on || this.chime.on || this.stages.some(m => m.on) || this.quests.timed()); }
   // a big moment (a medal, a semester, graduation: ui.splashUntil) is on screen: cards wait for it (social card())
   splashing() { return performance.now() < ((this.ui && this.ui.splashUntil) || 0); }
 
@@ -157,6 +163,7 @@ export class Fun {
     this.chime.update(dt);
     for (const m of this.stages) m.update(dt);
     this.golf.update(dt);
+    this.tag.update(dt); this.tag.after(dt);
     this.secrets.update(dt);
     this.shop.update(dt);
     this.fx.update(dt);
@@ -166,9 +173,8 @@ export class Fun {
   // the objective panel under the goal line: disc golf and races draw their own, quests and hints go here
   hudLine() {
     const Q = this.quests, a = Q.active;
-    if (this.golf.hole) return;
-    if (this.races.run) { this.ui.setQuestHUD('', '', ''); return; }
-    if (this.golf.round) { this.ui.setQuestHUD('Disc golf · round ' + this.golf.score(), '', '', null); return; }
+    if (this.golf.hole) { this.ui.setQuestHUD('', '', ''); return; }
+    if (this.races.run || this.tag.on) { this.ui.setQuestHUD('', '', ''); return; }
     const T = this.g.tracker, onCompass = T && T.cur && T.cur.id === 'fun'; // the goal line already says it
     if (a) { const o = Q.goal(); this.ui.setQuestHUD('Quest · ' + a.def.title, onCompass ? '' : o ? o.label : a.def.brief, o && o.progress, o && o.frac); return; }
     const h = Q.goal();

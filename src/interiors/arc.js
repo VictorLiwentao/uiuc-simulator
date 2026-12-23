@@ -24,6 +24,7 @@
 // 'arc-bench' bench press, 'arc-dive' the 3 m board, 'arc-smoothie' the Recovery Bar.
 import * as THREE from 'three';
 import { touchWords } from '../input.js';
+import { climbing } from './climbing.js';
 
 export const meta = {
   id: 'arc', name: 'Activities and Recreation Center', osm: 'w137367429',
@@ -322,7 +323,7 @@ export function build(ik, ctx) {
 
   // ================================================================== the climbing wall at the semicircular south end
   const AP = { cz: ZS, r: W };                         // apse: centre (0, 88), radius 12, back at z = 100
-  const climb = { surf: null };
+  const climb = { surf: null }, CLIMB_A = 1.95;           // (the route you can climb goes up the wall here)
   {
     const H = 13.2, nA = 26, nY = 9, a0 = 0.0, a1 = PI;
     // floor (rubber), the shaft's white walls above the rock, a flat white ceiling at 14 with skylights
@@ -358,9 +359,10 @@ export function build(ik, ctx) {
     // holds: bright resin blobs in route colours
     const HOLD = ['#ff3b6b', '#2fd06b', '#ffd400', '#ff8a1c', '#2f8bff', '#a05cff', '#111111', '#ffffff'];
     for (let k = 0; k < 220; k++) {
-      const a = 0.12 + rnd() * (PI - 0.24), y = 0.4 + rnd() * (H - 1.2), p = climb.surf(a, y), s = 0.06 + rnd() * 0.1;
-      const g = new THREE.IcosahedronGeometry(s, 0); g.scale(1, 0.7 + rnd() * 0.5, 1);
-      ik.geo('plastic', g, p[0] - Math.cos(a) * 0.04, p[1], p[2] - Math.sin(a) * 0.04, { color: HOLD[k % HOLD.length] });
+      const a = 0.12 + rnd() * (PI - 0.24), y = 0.4 + rnd() * (H - 1.2), p = climb.surf(a, y), s = 0.06 + rnd() * 0.1, ry = 0.7 + rnd() * 0.5;
+      if (Math.abs(a - CLIMB_A) < 0.25 && y < 12.6) continue;   // (the game's own holds are here)
+      const g = new THREE.IcosahedronGeometry(s, 0); g.scale(1, ry, 1);
+      ik.geo('plastic', g, p[0] - Math.cos(a) * 0.04, p[1], p[2] - Math.sin(a) * 0.04, { color: Math.abs(a - CLIMB_A) < 0.62 ? HOLD[4 + k % 4] : HOLD[k % HOLD.length] });   // (none in the route's colours beside it)
     }
     // top anchors along the rim
     for (const a of [0.55, 0.95, 1.35, 1.75, 2.15, 2.55]) { const p = climb.surf(a, H - 0.3); ik.box('chrome', p[0] - 0.08, p[1], p[2] - 0.08, p[0] + 0.08, p[1] + 0.12, p[2] + 0.08, {}); }
@@ -893,67 +895,8 @@ export function build(ik, ctx) {
     });
   }
 
-  // ---------------------------------------------------------------- the climbing wall: tap E to climb, ring the bell at the top
-  {
-    const A = 1.95, TOP = 10.7, K = { on: false, y: 0, t: 0, idle: 0, down: 0, bell: 9 };
-    const at = (y) => { const s = climb.surf(A, Math.min(12.4, y + 1.0)); return [s[0] - Math.cos(A) * 0.42, s[2] - Math.sin(A) * 0.42]; };
-    const tp = climb.surf(A, 12.6), bx = tp[0] - Math.cos(A) * 0.35, bz = tp[2] - Math.sin(A) * 0.35;
-    const bell = new THREE.Group(); bell.position.set(bx, 12.95, bz);
-    const brass = new THREE.MeshStandardMaterial({ color: '#d9a441', metalness: 0.85, roughness: 0.28 });
-    const bm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.17, 0.26, 16), brass); bm.position.y = -0.16; bell.add(bm);
-    const cl = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), brass); cl.position.y = -0.31; bell.add(cl);
-    ik.root.add(bell);
-    ik.tube('steel', [tp[0], 12.95, tp[2]], [bx, 12.95, bz], 0.02, 6, { color: '#3a3d42' });
-    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 4, 1, true), ropeM); rope.visible = false; ik.root.add(rope);
-    const stop = (g) => { K.on = false; K.down = 0; rope.visible = false; unfollow('arc-climb'); HUD.hide(); if (g) { const a = at(0); release(g, a[0] - Math.cos(A) * 1.5, 0, a[1] - Math.sin(A) * 1.5, Math.cos(A), Math.sin(A)); } };
-    ik.spot('arc-climb', 0, 93.0, 'Climb the wall', (g, s, ints) => {
-      if (!live(ints)) return;
-      if (!K.on) {
-        K.on = true; K.y = 0.3; K.t = 0; K.idle = 0; K.down = 0; K.top = false; rope.visible = true;
-        const b = flag('arc.climb.best');
-        g.hud.toast('On belay!', `Tap E to climb, hand over hand. Stop and you slide. Ring the bell at the top${b ? ' (best ' + fmt(b) + ')' : ''}.`, 4200);
-        return;
-      }
-      if (K.down) return;
-      K.y = Math.min(TOP, K.y + 0.32); K.idle = 0; if (K.y >= TOP - 0.05) K.top = true; snd(g, a => a.tick());
-    }, { r: 2.6 });
-    GAMES.push({
-      reset: () => { K.on = false; K.down = 0; rope.visible = false; unfollow('arc-climb'); },
-      update(dt, t, g) {
-        if (K.bell < 4) { K.bell += dt; bell.rotation.z = Math.sin(K.bell * 15) * 0.7 * Math.exp(-K.bell * 1.6); }
-        if (!K.on) return;
-        const PL = g.player;
-        if (K.down) {
-          K.down += dt; K.y = TOP * Math.max(0, 1 - Math.max(0, K.down - 1.0) / 2.6);
-          if (K.y <= 0.02) { stop(g); return; }
-        } else {
-          K.t += dt; K.idle += dt; if (K.y > 0.3 && !K.top) K.y = Math.max(0.3, K.y - dt * 0.6);
-          if (K.idle > 5 && K.y <= 0.31) { stop(g); g.hud.toast('Off belay', 'You step off the wall. The pink route is not going anywhere.', 2800); return; }
-          if (K.top) {
-            K.top = false; K.y = TOP; K.down = 0.001; K.bell = 0; snd(g, a => { a.bell(1318, 0.5); a.bell(1760, 0.3, 0.16); });
-            const s = K.t, b = flag('arc.climb.best'), rec = !b || s < b;
-            if (rec) setFlag('arc.climb.best', Math.round(s * 100) / 100);
-            g.hud.toast(`DING! Top in ${fmt(s)}`, `${rec && b ? 'A new best (was ' + fmt(b) + '). ' : ''}Eleven metres up, the whole concourse below you, and somebody at the Block I just took your picture. Lowering!`, 5200);
-            if (!once(g, 'arc.climb.first', 15, 'Rang the bell on the ARC wall') && rec && b) award(g, 4, 'ARC wall record');
-            if (s < 9) once(g, 'arc.climb.fast', 8, 'Speed climber');
-          }
-        }
-        const a = at(K.y);
-        hold(g, a[0], K.y, a[1], Math.cos(A), Math.sin(A));
-        const ch = PL.char;
-        if (ch && ch.arms) {
-          ch.pose(0, 0, t);
-          const c = K.y * 8.5;
-          if (K.down > 1.0) { for (const m of ch.arms) { m.sh.rotation.x = -1.2; m.el.rotation.x = -1.0; } for (const l of ch.legs) { l.hip.rotation.x = -1.1; l.knee.rotation.x = 1.2; } }
-          else if (K.down) { for (const m of ch.arms) { m.sh.rotation.x = m.s > 0 ? -2.9 : -0.6; m.sh.rotation.z = m.s * 0.2; m.el.rotation.x = -0.2; } }
-          else { for (const m of ch.arms) { const q = c + (m.s > 0 ? PI : 0); m.sh.rotation.x = -2.5 - 0.35 * Math.sin(q); m.sh.rotation.z = m.s * 0.35; m.el.rotation.x = -0.4 - 0.3 * Math.max(0, Math.cos(q)); } for (const l of ch.legs) { const q = c + (l.s > 0 ? 0 : PI); l.hip.rotation.x = -0.7 - 0.4 * Math.max(0, Math.sin(q)); l.knee.rotation.x = 0.9 + 0.5 * Math.max(0, Math.sin(q)); } }
-        }
-        setRope(rope, [tp[0] - Math.cos(A) * 0.25, 13.0, tp[2] - Math.sin(A) * 0.25], [a[0], K.y + 1.05, a[1]]);
-        follow('arc-climb', g, K.down ? 'Lowering...' : 'Climb!');
-        HUD.show('Climbing wall', K.down ? 'Bell rung. Lowering: enjoy the view.' : `${K.y.toFixed(1)} m of ${TOP}  ·  ${fmt(K.t)}  ·  tap E to climb`); HUD.bar(K.y / TOP, 0.96, 1);
-      },
-    });
-  }
+  // ---------------------------------------------------------------- the climbing wall, hold by hold (climbing.js)
+  ik.climbGame = climbing(ik, { surf: climb.surf, A: CLIMB_A, rope: setRope, ropeM, flag, setFlag });
 
   // ---------------------------------------------------------------- bench press: press E as the bar touches your chest; the Trainer spots
   {

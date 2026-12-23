@@ -784,7 +784,7 @@ export class HUD {
       // flying over a place (cannon, paraglider, Illini Suit swings) doesn't count as arriving: the banner (and any
       // discovery) waits until you land or perch somewhere
       const am = g.gadgets && g.gadgets.air && g.gadgets.air.mode;
-      const flying = !!am && am !== 'roof' && am !== 'land' && am !== 'wall' && am !== 'hidden' && am !== 'puppet';
+      const flying = !!am && am !== 'roof' && am !== 'land' && am !== 'wall' && am !== 'hidden' && am !== 'puppet' || !!(g.fun && g.fun.busy());   // (nor does running through it in a game)
       if (p !== this.curPlace && !flying) {
         this.curPlace = p;
         if (p && (p.rank <= 60 || !this.seen.has(p.name))) {

@@ -372,7 +372,7 @@ export class Interiors {
   // ------------------------------------------------------------------ prompts (E)
   prompt(P) {
     const g = this.g, pl = g.player;
-    if (this.busy || g.state !== 'play') return null;
+    if (this.busy || g.state !== 'play' || (g.fun && g.fun.room)) return null;
     if (!this.inside) {
       if (pl.boarding || pl.pos.y > 0.6) return null;
       const n = this.nearDoor(P.x, P.z); if (!n) return null;

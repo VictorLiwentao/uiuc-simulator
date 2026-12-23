@@ -15,7 +15,7 @@ import { quadPlanet } from './quad.js';
 import { PlanetScene, chamfer } from './draw.js';
 import { PlanetSound } from './sound.js';
 
-const SPOT = { x: 71.5, z: 236.5, yaw: 0.9 };   // (the telescope, on the lawn by the Observatory)
+export const SPOT = { x: 71.5, z: 236.5, yaw: 0.9 };   // (the telescope, on the lawn by the Observatory)
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, V = () => new THREE.Vector3();
 const LEAF = '<svg viewBox="0 0 24 24"><path d="M12 2c6 4 7 11 0 17C5 13 6 6 12 2z" fill="#ffb52e" stroke="#b8620c" stroke-width="1.4"/><path d="M12 7v15" stroke="#b8620c" stroke-width="1.6" stroke-linecap="round"/></svg>', SHARD = '<svg viewBox="0 0 24 24"><path d="M12 2l6 8-6 12L6 10z" fill="currentColor" stroke="#dff8ff" stroke-width="1.4" stroke-linejoin="round"/></svg>';
 const CSS = `
