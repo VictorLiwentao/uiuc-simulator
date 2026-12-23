@@ -263,7 +263,8 @@ export class UI {
 }
 
 // ------------------------------------------------------------------------------------------- dialogue
-// lines: [{ who, text }] or strings (spoken by the default speaker). A line may carry choices: [{ label, fn }].
+// lines: [{ who, text }] or strings (spoken by the default speaker). A line may carry choices: [{ label, fn }], and on():
+// called as it comes up (a sound, a gesture).
 export class Dialogue {
   constructor(fun) { this.fun = fun; this.g = fun.g; this.el = fun.ui.dlg; this.on = false; }
   open(speaker, lines, onDone, opts = {}) {
@@ -283,10 +284,15 @@ export class Dialogue {
       P.facing = Math.atan2(dx, -dz); P.obj.rotation.y = Math.PI - P.facing;
       const mx = (n.x + P.pos.x) / 2, mz = (n.z + P.pos.z) / 2, cam = g.camera.position;
       const side = Math.sign((cam.x - mx) * -uz + (cam.z - mz) * ux) || 1;
-      // back off far enough that both fit across the screen (portrait phones are narrow)
+      // back off far enough that both fit across the screen (portrait phones are narrow); someone who talks to you from
+      // further off (you were busy with their request) is shown alone, from the front. up: how high they stand (a plinth)
       const C = g.camera, hf = Math.atan(Math.tan(C.fov * Math.PI / 360) * C.aspect), D = Math.max(3.1, (l / 2 + 1.1) / Math.tan(hf * 0.92));
       if (!this.shot || this.shot.n !== n) this.from = cam.clone();
-      this.shot = { n, k: this.shot && this.shot.n === n ? this.shot.k : 0, to: new cam.constructor(mx - uz * side * D - ux * 1.1, 1.65 + D * 0.06, mz + ux * side * D - uz * 1.1), look: new cam.constructor(mx + ux * 0.4, 1.32 - (D - 3.1) * 0.04, mz + uz * 0.4) };
+      const up = (n.up || 0) + (n.obj ? n.obj.position.y : 0), alone = l > 5 || opts.alone, fy = n.yaw || 0, D1 = Math.max(2.5, 0.95 / Math.tan(hf));
+      const set = opts.shot && opts.shot();   // a scene of its own: [camera x, y, z, looking at x, y, z]
+      if (set) this.shot = { n, k: this.shot && this.shot.n === n ? this.shot.k : 0, to: new cam.constructor(set[0], set[1], set[2]), look: new cam.constructor(set[3], set[4], set[5]) };
+      else if (alone) this.shot = { n, k: this.shot && this.shot.n === n ? this.shot.k : 0, to: new cam.constructor(n.x + Math.sin(fy + 0.35) * D1, up + 1.6, n.z + Math.cos(fy + 0.35) * D1), look: new cam.constructor(n.x, up + 1.3, n.z) };
+      else this.shot = { n, k: this.shot && this.shot.n === n ? this.shot.k : 0, to: new cam.constructor(mx - uz * side * D - ux * 1.1, 1.65 + up * 0.55 + D * 0.06, mz + ux * side * D - uz * 1.1), look: new cam.constructor(mx + ux * 0.4, 1.32 + up * 0.55 - (D - 3.1) * 0.04, mz + uz * 0.4) };
     } else this.shot = null;
     this.next();
   }
@@ -300,7 +306,7 @@ export class Dialogue {
     this.el.querySelector('.tx').innerHTML = '';
     const ch = this.el.querySelector('.ch'); ch.innerHTML = '';
     this.choices = L.choices || null;
-    this.blipT = 0;
+    this.blipT = 0; if (L.on) L.on();
   }
   renderChoices() {
     const ch = this.el.querySelector('.ch');

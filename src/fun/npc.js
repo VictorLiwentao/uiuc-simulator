@@ -1,6 +1,6 @@
 // Quest-giver students: a Character (one of the realistic people) standing on campus with a bobbing "!" (quest
 // available) or "?" (come back to me) marker. They idle in motion capture and do their own thing (a call, music, a
-// chat) until you come close; then they turn to face you, and wave once a quest is done. Hidden when far away.
+// chat) until you come close; then they turn to face you; whoever you have helped waves when you pass. Hidden when far away.
 import * as THREE from 'three';
 import { Character, waveArm, footDims } from '../player.js';
 import { plantFeet } from '../footing.js';
@@ -8,6 +8,7 @@ import { plantFeet } from '../footing.js';
 const NEAR = 30;    // the full mesh within this distance
 const FAR = 110;    // lighter ones out to here, the lightest past 60 m (the marker carries further still)
 const SHADOW = 20;  // cast shadows within this distance
+const WAVE = 14;    // see you coming, and wave, from here (once you have helped them)
 
 export class NPC {
   constructor(fun, def) {
@@ -19,13 +20,16 @@ export class NPC {
     this.marker = fun.fx.marker('!'); this.marker.position.set(this.x, 2.05, this.z); this.marker.visible = false; fun.g.scene.add(this.marker); // shown once play starts (not in the title flyover)
     fun.g.scene.add(this.obj);
     this.t = Math.random() * 10; this.waveT = 0; this.greeted = false; this.shadow = null; this.mark = '!';
-    { const C = fun.g.collision; if (C.addCircle) C.polys[C.addCircle(this.x, this.z, 0.32, 1.8)].bare = true; }   // (bare: contact.js shades the shoes)
+    this.up = def.up || 0; this.tall = def.tall || 2.05;   // (standing on something this high; the marker's height over the feet)
+    { const C = fun.g.collision; if (C.addCircle) C.polys[C.addCircle(this.x, this.z, def.r || 0.32, this.up || 1.8)].bare = !this.up; }   // (bare: contact.js shades the shoes)
   }
   build() {
     this.char = new Character(this.def.look);
     this.char.root.name = 'npc-body';
     this.obj.add(this.char.root);
-    if (this.def.prop) this.def.prop(this.char, THREE);
+    // (someone whose data is still on its way gets a new body when it comes: dressed then, or the costume would go with the old one)
+    const dress = () => { if (this.def.prop) this.def.prop(this.char, THREE); this.shadow = null; };
+    this.char.onBuild = dress; if (!this.char.wanting) dress();
   }
   setMark(k) { this.mark = k; if (k) this.marker.setKind(k); }
   update(dt, P, doneHere) {
@@ -34,7 +38,7 @@ export class NPC {
     this.obj.visible = vis; this.dist = d;
     // markers read from much further away than the body
     this.marker.visible = !!this.mark && d < 260 && !this.hidden;
-    this.marker.position.y = 2.05 + Math.abs(Math.sin(this.fun.t * 3.2 + this.x)) * 0.18; // a Nintendo bounce
+    this.marker.position.y = this.up + this.tall + Math.abs(Math.sin(this.fun.t * 3.2 + this.x)) * 0.18; // a Nintendo bounce
     if (!vis) return d;
     if (!this.char) {
       this.build();
@@ -45,8 +49,17 @@ export class NPC {
     }
     if (this.warming) { this.obj.visible = false; return d; }
     this.char.setLod(near ? 0 : d < 60 ? 1 : 2);
-    this.t += dt;
+    this.t += dt; this.near = near;
     const sh = d < SHADOW; if (sh !== this.shadow) { this.shadow = sh; this.char.root.traverse(o => { if (o.isMesh) o.castShadow = sh; }); }
+    // someone you have helped waves whenever you pass, however you travel
+    if (doneHere && d < WAVE && !this.greeted) { this.greeted = true; this.waveT = 2; }
+    if (d > WAVE + 12) this.greeted = false;
+    this.animate(dt, d, P, doneHere);
+    this.marker.material.opacity = Math.min(1, Math.max(0.3, (d - 1.8) / 2.5));
+    return d;
+  }
+  // how they stand and what they do, each frame they are in sight (a character of src/folk may have its own)
+  animate(dt, d, P) {
     // face the player when close, otherwise drift back to the home heading
     const want = d < 7 ? Math.atan2(P.x - this.x, P.z - this.z) : this.yaw0;
     let dy = want - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.yaw += dy * Math.min(1, dt * 4);
@@ -66,12 +79,7 @@ export class NPC {
     }
     if (this.def.idle) this.def.idle(this.char, this.t);
     if (this.waveT > 0) { this.waveT -= dt; waveArm(this.char, Math.max(0, this.waveT)); }
-    if (S && near) plantFeet(this.char, footDims(this.char), S, this.feet || (this.feet = new Float32Array(2)));
-    // wave hello the first time you come near after their quest is done
-    if (doneHere && d < 9 && !this.greeted) { this.greeted = true; this.waveT = 2; }
-    if (d > 20) this.greeted = false;
-    this.marker.material.opacity = Math.min(1, Math.max(0.3, (d - 1.8) / 2.5));
-    return d;
+    if (S && this.near && !this.up) plantFeet(this.char, footDims(this.char), S, this.feet || (this.feet = new Float32Array(2)));
   }
 }
 

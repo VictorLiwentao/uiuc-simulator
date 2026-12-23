@@ -92,8 +92,8 @@ function bag(r, hex, s) {
 function carton(w, h, d, hex) { return [box(w, h, d, 0, h / 2, 0, hex), box(w * 0.1, 0.002, d + 0.004, 0, h, 0, '#c2a878'), tint(new THREE.PlaneGeometry(w * 0.98, d * 0.45).rotateX(-Math.PI / 2 + 0.5).translate(0, h + 0.03, d * 0.62), hex)]; }
 
 // ---------------------------------------------------------------- pigeons
-const HUES = ['#6f757e', '#5c626c', '#868b92', '#7a716c', '#4b4f57'];
-function pigeon(flying) {
+export const HUES = ['#6f757e', '#5c626c', '#868b92', '#7a716c', '#4b4f57'];
+export function pigeon(flying) {
   const P = [], put = (g, hex, part = 0) => { g = tint(g, hex); g.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(part), 1)); P.push(g); };
   const ell = (rx, ry, rz, x, y, z, tilt, hex, n = 10, part = 0) => put(new THREE.SphereGeometry(1, n, Math.round(n * 0.7)).scale(rx, ry, rz).rotateX(tilt).translate(x, y, z), hex, part);
   const b = '#ffffff';   // (white: the bird's own grey comes from its instance colour)
@@ -110,7 +110,7 @@ function pigeon(flying) {
   }
   return mergeGeometries(P);
 }
-function birdMaterial(flying) {
+export function birdMaterial(flying) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.05, side: flying ? THREE.DoubleSide : THREE.FrontSide }); if (flying) m.defines.BIRD_FLY = '';
   return fogify(m, (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aPart; attribute vec3 aPose;   // how far the head is down, the step or the beat, how far it is walking')
