@@ -40,12 +40,12 @@ const arc = (p, s) => { let l = 0; for (let i = 1; i < p.length; i++) { const d 
 // the point most of them pass, every `gap` metres
 function common(f, way, runs, gap, N, dive) {
   const l = Math.hypot(way[0][0] - f[0], way[0][1] - f[2]), dx = (way[0][0] - f[0]) / l, dz = (way[0][1] - f[2]) / l, o = [];
-  for (let k = 0; k < N; k++) { const q = runs.map(p => (dive ? arc(p, 5 + k * gap) : at(p, 5 + k * gap, f, dx, dz))).filter(Boolean); if (q.length < runs.length * 0.75) break; let best = null, bn = -1; for (const c of q) { let n = 0; for (const e of q) n += Math.max(0, 1 - (Math.hypot(e[0] - c[0], e[2] - c[2]) ** 2 + (e[1] - c[1]) ** 2) / 22); if (n > bn) { bn = n; best = c; } } const w = W.sky.push(best[0], best[2], 0.7, best[1] - 0.6, best[1] + 0.6); if (w) { best[0] = w[0]; best[2] = w[1]; } o.push(...best.map(v => +v.toFixed(1))); }
+  for (let k = 0; k < N; k++) { const q = runs.map(p => (dive ? arc(p, 5 + k * gap) : at(p, 5 + k * gap, f, dx, dz))).filter(Boolean); if (q.length < runs.length * 0.75) break; let best = null, bn = -1; for (const c of q) { let n = 0; for (const e of q) n += Math.max(0, 1 - (Math.hypot(e[0] - c[0], e[2] - c[2]) ** 2 + (e[1] - c[1]) ** 2) / 22); if (n > bn) { bn = n; best = c; } } const w = W.sky.push(best[0], best[2], 0.7, best[1] - 0.6, best[1] + 0.6); if (w) { best[0] = w[0]; best[2] = w[1]; } const u = W.C.resolve(best[0], best[2], 0.6, Math.max(0, best[1] - 0.8)); if (u[2]) { best[0] = u[0]; best[2] = u[1]; } o.push(...best.map(v => +v.toFixed(1))); }
   return o;
 }
 const test = (f, way, line, w, few) => { const n = line.length / 3, r = (few || trials).map(t => fly(W, { from: f, way, line, ...T(t, w), secs: n * 0.45 + 6 }).got / n).sort((a, b) => a - b); return { min: r[0], low: r[few ? 1 : 3], mean: r.reduce((a, b) => a + b) / r.length }; };
-// how well it is followed, and how much of it is in the air: skimming the grass is no way to learn to fly
-const worth = (t) => { let up = 0; for (let i = 1; i < t.line.length; i += 3) if (t.line[i] > 3.6) up++; return Math.min(0.92, t.mean) + t.low * 0.4 + t.min * 0.3 + up / (t.line.length / 3) * 0.5; };
+// how well it is followed, and how much of it is in the air (a dive: how deep, but out of it with room to spare): skimming the grass is no way to learn to fly
+const worth = (t) => { let up = 0; for (let i = 1; i < t.line.length; i += 3) if (t.line[i] > 3.6) up++; if (t.d) { const y = t.line.filter((v, i) => i % 3 === 1), low = Math.min(...y.slice(0, 10)); return Math.min(0.95, t.mean) * 1.6 + t.min * 0.5 + (y[0] - low) / t.f[1] - Math.max(0, 13 - low) * 0.12; } return Math.min(0.95, t.mean) * 1.6 + t.low * 0.4 + t.min * 0.5 + up / (t.line.length / 3) * 0.35; };
 
 function suit(w) {
   const [cx, cz, R, lo, hi] = w.at, starts = [], N = 17, gaps = w.dive ? [9, 11] : [8.5, 10];
@@ -57,10 +57,10 @@ function suit(w) {
     if (!d) { let sw = 0; p.forEach((q, i) => { if (q[4] === 'swing' && (!i || p[i - 1][4] !== 'swing')) sw++; }); if (sw < 3 || p.filter(q => q[4] === 'glide').length > p.length * 0.12) return null; }
     const line = common(f, way, (few || trials).map(t => fly(W, { from: f, way, ...T(t, ww), secs: 10 }).path), gap, N, !!d); if (line.length < 13 * 3) return null; return { f, a, d, gap, line, way, w: ww, ...test(f, way, line, ww, few) };
   };
-  for (const f of starts) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = f[0] + Math.cos(a) * 4, z = f[2] + Math.sin(a) * 4; if (f[1] > 0.5 && W.sky.floor(x, z, f[1] + 5, 0.5)[0] > f[1] - 3) continue; const o = tryOne(f, a, w.dive ? Math.max(0.6, Math.sqrt(f[1] / 26)) : 0, gaps[0], QUICK); if (o) all.push(o); }
+  for (const f of starts) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = f[0] + Math.cos(a) * 4, z = f[2] + Math.sin(a) * 4; if (f[1] > 0.5 && W.sky.floor(x, z, f[1] + 5, 0.5)[0] > f[1] - 3) continue; const o = tryOne(f, a, w.dive ? Math.max(0.6, Math.sqrt(f[1] / 32)) : 0, gaps[0], QUICK); if (o) all.push(o); }
   const seen = all.length; all.sort((a, b) => worth(b) - worth(a)); all = all.slice(0, 9);
   const rough = all; all = [];
-  for (const o of rough) for (const da of [-0.12, 0, 0.12]) for (const gap of gaps) for (const dd of w.dive ? [-0.3, 0, 0.3] : [0]) { const q = tryOne(o.f, o.a + da, w.dive ? o.d + dd : 0, gap); if (q) all.push(q); }
+  for (const o of rough) for (const da of [-0.12, 0, 0.12]) for (const gap of gaps) for (const dd of w.dive ? [-0.35, -0.18, 0, 0.18] : [0]) { const q = tryOne(o.f, o.a + da, w.dive ? o.d + dd : 0, gap); if (q) all.push(q); }
   // ... and once more from the line itself: the acorns moved to where those who went after them passed
   for (const o of all.slice().sort((a, b) => worth(b) - worth(a)).slice(0, 8)) { let c = o; for (let k = 0; k < 3; k++) { const runs = trials.map(t => fly(W, { from: c.f, way: c.way, line: c.line, ...T(t, c.w), secs: 12 }).path), line = common(c.f, c.way, runs, c.gap, N, !!c.d); if (line.length < 13 * 3) break; c = { ...c, line, ...test(c.f, c.way, line, c.w) }; all.push(c); } }
   all.sort((a, b) => worth(b) - worth(a)); const b = all[0]; if (!b) return null; console.error(`  ${w.id}: ${starts.length} starts, ${seen} ways; from ${b.f.map(v => v.toFixed(1))} robots take ${(b.mean * 100).toFixed(0)}% (least ${(b.min * 100).toFixed(0)}%), ${b.line.length / 3} acorns`);

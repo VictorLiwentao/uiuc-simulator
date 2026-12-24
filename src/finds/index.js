@@ -83,7 +83,7 @@ export class Finds {
     o.t += dt; const s = o.s, u = o.t / 0.95, k = 1 + 0.35 * Math.exp(-o.t * 5) * Math.sin(o.t * 22); this.look.addNest(s.x, s.y, s.z, s.id * 1.7, 2 - Math.min(1.2, k), Math.max(0.62, 1 * k - 0.38 * smooth(o.t / 0.5)));
     if (u >= 1) { o.on = false; return; }
     const y = s.y + 0.05 + 1.65 * (1 - (1 - Math.min(1, u * 1.25)) ** 3), size = u < 0.72 ? 0.92 + 0.75 * smooth(u / 0.4) : 1.67 * (1 - smooth((u - 0.72) / 0.28));
-    this.look.addAcorn(s.x, y, s.z, s.id + o.t * (4 + 16 * u), size); this.look.addGlint(this.g.camera, s.x, y + 0.2, s.z, 1.2 + 2.2 * smooth(u), 0.35 + 0.6 * smooth((u - 0.45) / 0.3) * (1 - smooth((u - 0.85) / 0.15)), o.t * 2, 0.4);
+    this.look.addAcorn(s.x, y, s.z, s.id + o.t * (4 + 16 * u), size); this.look.addGlint(this.g.camera, s.x, y + 0.2, s.z, 1.1 + 1.3 * smooth(u), 0.35 + 0.6 * smooth((u - 0.45) / 0.3) * (1 - smooth((u - 0.85) / 0.15)), o.t * 2, 0.4);
     if (!o.lit && u > 0.72) { o.lit = true; this.fun.fx.burst('spark', s.x, y + 0.2, s.z, 14, { speed: 2.6, up: 0.4, size: 0.3 }); }
   }
   take(s) {
@@ -152,11 +152,11 @@ export class Finds {
     const R = this.run, o = R.on; if (!o) return; const F = this.fun, n = o.n, got = this.lastGot = R.got, well = got >= n * LINE.whole, S = F.sfx, best = F.s.lines[o.l.id] || 0; R.on = null; o.gone.fill(1); o.away = well ? LINE.back : 90;
     if (well) { const m = note(n - 1, n); [0, 4, 7, 12].forEach((d, i) => S.tone(hz(m - 12 + d), i * 0.07, 0.9, 'triangle', 0.045, 0.006)); S.bell(hz(m), 0.05, 0.28); const P = this.g.player.pos; F.fx.burst('star', P.x, P.y + 1.4, P.z, 16, { speed: 3.5 }); }
     if (got > best) { F.s.lines[o.l.id] = got; F.save(); }
-    if (got > 1) { F.ui.callout(got === n ? `All ${n}!` : `${got} of ${n}`, well ? '#ffd28a' : '#f4ead8'); F.award(lineWorth(got, n), 'Acorn line', { quiet: true, noFx: true }); if (well && best < n * LINE.whole && !this.off()) this.g.hud.toast(o.l.name, `Acorn line flown: ${got} of ${n}.`, 3000, { ambient: true }); } else F.award(1, '', { quiet: true, noFx: true });
+    if (got > 1) { F.ui.callout(got === n ? `All ${n}!` : `${got} of ${n}`, well ? '#ffd28a' : '#f4ead8'); F.award(lineWorth(got, n), 'Acorn line', { quiet: true, noFx: true }); if (well && best < n * LINE.whole && !this.off()) this.g.hud.toast(o.l.name, `An acorn line, ${got} of ${n}.`, 3000, { ambient: true }); } else F.award(1, '', { quiet: true, noFx: true });
     bus.emit('acorns', { id: o.l.id, got, of: n });
   }
   // the first line of each sort says what it is
-  tellLine(o, d) { const s = this.fun.s, k = o.l.how; if (d > 45 || (s.lineHint || {})[k] || this.g.hud.holdNews()) return; s.lineHint = { ...(s.lineHint || {}), [k]: 1 }; this.fun.save(); this.g.hud.toast('A line of acorns', HOW[k], 4200, { ambient: true }); }
+  tellLine(o, d) { const s = this.fun.s, k = o.l.how; if (d > 45 || (s.lineHint || {})[k] || (this.g.guide && this.g.guide.run) || this.g.hud.holdNews()) return; s.lineHint = { ...(s.lineHint || {}), [k]: 1 }; this.fun.save(); this.g.hud.toast('A line of acorns', HOW[k], 4200, { ambient: true }); }
 
   // ------------------------------------------------------------------ the passport's page: by area, and the great ones by name
   section() {
@@ -165,7 +165,7 @@ export class Finds {
         const sig = STASHES.filter(s => SIGNATURE[s.id] && this.got[s.id]), left = Object.keys(SIGNATURE).length - sig.length, lines = this.lines.filter(o => (this.fun.s.lines[o.l.id] || 0) >= o.n * LINE.whole).length;
         return { items: sig.map(s => ({ done: true, label: SIGNATURE[s.id].name, date: pp.book.d['stash:' + s.id] })),
           lead: `<div class="pp-chips" style="margin:0 0 14px">${this.areas().map(a => `<span class="pp-chip ${a.n ? 'on' : ''}">${a.name} ${a.n} of ${a.of}</span>`).join('')}</div>`,
-          extra: `<div class="pp-p">${this.count() ? '' : 'Look for a glint of gold on roofs, in corners and behind chimneys. '}${left ? `${left} of them have a name of their own.` : 'Every one with a name of its own is yours.'}</div><div class="pp-stats"><div class="pp-stat"><b>${lines}<small style="opacity:.55;font-size:.65em"> / ${this.lines.length}</small></b><span>Acorn lines flown</span></div></div>`,
+          extra: `<div class="pp-p">${this.count() ? '' : 'Look for a glint of gold on roofs, in corners and behind chimneys. '}${left ? `${left}${sig.length ? ' more' : ' of them'} ${left === 1 ? 'has a name of its' : 'have a name of their'} own.` : 'Every one with a name of its own is yours.'}</div><div class="pp-stats"><div class="pp-stat"><b>${lines}<small style="opacity:.55;font-size:.65em"> / ${this.lines.length}</small></b><span>Acorn lines followed</span></div></div>`,
           actions: [this.count() < this.total && { label: 'Track nearest', gold: true, run: () => { const n = this.nearest(); pp.trackTo('a squirrel stash', n.x, n.z); } }] };
       } };
   }

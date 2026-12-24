@@ -6,7 +6,7 @@ export const PICKS = [
   ['The Library Chimney', -93, 280.5, 26.6, 'p', 'Fourteen million books below, and not one about you doing this.'],
   ['The Union\'s Best Seat', -34.5, -262.5, 22.3, 'p', 'No reservation needed. No stairs either.'],
   ['Foellinger\'s Front Porch', 0, 129, 16.4, 'p', 'The whole Quad to look at, and one nut to look at it.'],
-  ['The Altgeld Ledge', -89.5, -238.5, 35.2, 'p', 'Best place to hear the bells. Also the loudest.', { seek: 1.8, over: 0.9 }],
+  ['Under the Altgeld Bells', -80.95, -224.65, 0, 'g', 'Best place to hear the bells. Also the loudest.', { seek: 0.5 }],
   ['The Press Box Roof', -831, 879, 43.6, 'p', 'Every game, fifty-yard line, no ticket.'],
   ['The State Farm Center Rim', -750, 1162.5, 16.4, 'p', 'The concert is inside. The view is out here.'],
   ['The Bell Tower', -3, 499.5, 56.5, 'p', 'Forty-nine bells and one nut.'],
