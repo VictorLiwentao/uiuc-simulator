@@ -20,7 +20,8 @@ class Hands {
     this.q.push({ t: this.t, inp }); const wait = h.late; let out = null; while (this.q.length && this.q[0].t <= this.t - wait) out = this.q.shift().inp; out = out || this.last || { ...inp, dir: null, mag: 0, press: false, held: false, duckPress: false, duck: false }; this.last = { ...out, press: false, duckPress: false };
     // presses come from what the robot wants now (people press ahead of what they see), but early or late
     if (inp.press) { this.p.push({ k: 'press', at: this.t + Math.abs(this.gauss()) * h.time }); this.hold = (0.32 + this.gauss() * h.let * 0.5); } if (inp.duckPress) this.p.push({ k: 'duckPress', at: this.t + Math.abs(this.gauss()) * h.time });
-    const o = { ...out, press: false, duckPress: false }; for (const x of this.p) if (x.at <= this.t) { o[x.k] = true; x.done = true; if (x.k === 'press') this.until = this.t + Math.max(0.05, this.hold); } this.p = this.p.filter(x => !x.done); o.held = this.t < (this.until || 0) || o.press; if (o.duckPress) o.duck = true;
+    const o = { ...out, press: false, duckPress: false }; for (const x of this.p) if (x.at <= this.t) { o[x.k] = true; x.done = true; if (x.k === 'press') this.until = this.t + Math.max(0.05, this.hold); } this.p = this.p.filter(x => !x.done); o.held = this.t < (this.until || 0) || o.press || (b.m.airborne && b.m.vy < 0 && !!out.held);   // (the tail: whoever wants to glide keeps it held)
+    if (o.duckPress) o.duck = true;
     { const up = !b.m.airborne && b.on && b.h > b.land.gd(b.up) + 1; if (up && this.air) this.stop = this.t + h.rest * (0.6 + 0.8 * this.r()); this.air = b.m.airborne; if (up && this.t < (this.stop || 0) && !b.on.move) { o.dir = null; o.mag = 0; o.press = false; if (this.p.length === 0 && out.press) this.p.push({ k: 'press', at: this.stop }); } }
     if (o.dir) o.dir = o.dir.clone().applyAxisAngle(b.up, this.a); return o;
   }

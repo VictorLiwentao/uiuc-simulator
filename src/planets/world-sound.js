@@ -12,7 +12,7 @@ const HOLD = 0.2;   // seconds a sound that goes on lasts after the last call
 
 // how much louder (dB) each one is than it was first made, so that it is heard over the music as it should be: WANT in
 // tools/sound-check.mjs says how loud that is, and `node tools/sound-check.mjs --level` works these out
-export const LEVEL = { leaf: 6.9, checkpoint: 3.4, buy: 6.1, denied: 12, trailStart: 3.9, trailNote: 5.9, trailTick: 9.7, trailWin: 3.7, trailLose: 2.3, plate: 3.5, launch: -1.1, whoosh: 2.8, bounce: 7.4, vine: -3, pop: -1, gooseHonk: 0.2, gooseHit: -4.3, crumble: 0.9, splash: -3.6, bell: 9.9, tick: 6.9, kingLaugh: 10.5, kingHit: 1.9, kingDown: 0.6, snowBreak: -0.5, wind: 3.2, rail: 5.1, gear: 2.5, snowRoll: 2.3, ice: 0.5, sled: -2.5 };
+export const LEVEL = { leaf: 6.9, checkpoint: 3.4, buy: 6.1, denied: 12, trailStart: 3.9, trailNote: 5.9, trailTick: 9.7, trailWin: 3.7, trailLose: 2.3, plate: 3.5, launch: -1.1, whoosh: 2.8, bounce: 7.4, vine: -3, pop: -1, gooseHonk: 0.2, gooseHit: -4.3, crumble: 0.9, splash: -3.6, bell: 9.9, tick: 6.9, kingLaugh: 10.5, kingHit: 1.9, kingDown: 0.6, snowBreak: -0.5, wind: 3.2, rail: 5.1, gear: 2.5, snowRoll: 2.3, ice: 0.5, sled: -2.5, burst: 6.5, flap: -0.7, ivy: 12.4, change: 9, swim: 0.4 };
 
 export class WorldSound {
   constructor(sfx) {
@@ -68,6 +68,12 @@ export class WorldSound {
   // a cork out of its bottle, small and quick, and the soft puff of what it turned into
   // through a heap of dry leaves
   heap() { this.noise(0, 0.2, 5200, 2100, 0.2, 'bandpass', 0.6); this.noise(0.05, 0.34, 3400, 1200, 0.13, 'bandpass', 0.5); this.noise(0.16, 0.3, 6200, 3000, 0.05, 'highpass', 0.5); }
+  // out of the leaves: a rush upwards, and a note that is higher each time in a row
+  burst(n = 0) { const m = this.key + step([0, 2, 4, 7][n] || 0); this.noise(0, 0.22, 900, 5200, 0.26, 'bandpass', 0.7); this.noise(0.06, 0.5, 5200, 2300, 0.13 + 0.03 * n, 'bandpass', 0.5); this.tone(hz(m - 12), 0, 0.2, 'triangle', 0.13, 0.002, null, hz(m)); this.note('harp', m + 12, 0.8, 0.4, 0.02); this.note('glock', m + 24, 0.45, 0.4, 0.05); if (n > 1) { this.note('harp', m + 16, 0.7, 0.4, 0.07); this.note('harp', m + 19, 0.7, 0.5, 0.12); this.noise(0.02, 0.7, 600, 2600, 0.12, 'bandpass', 0.8); } }
+  flap() { if (!this.hit('flap', -24, { rate: 1.1, vary: 0.1 })) this.noise(0, 0.12, 700, 2400, 0.2, 'bandpass', 0.9); this.noise(0.03, 0.22, 1200, 3200, 0.07, 'bandpass', 0.7); }
+  ivy() { for (let i = 0; i < 3; i++) this.noise(i * 0.045, 0.09, 3800 - i * 500, 1700, 0.17 - 0.03 * i, 'bandpass', 0.8); this.tone(210, 0, 0.08, 'triangle', 0.1, 0.002, null, 120); }
+  // a student goes in, a squirrel comes out
+  change() { const k = this.key; [0, 4, 7, 11, 14, 19].forEach((x, i) => this.note('glock', k + 12 + x, 0.55, 0.35, i * 0.045)); this.note('vibe', k + 24, 0.8, 0.9, 0.28); this.honk(0.3, 880, 0.08, 0.35); this.honk(0.42, 1050, 0.1, 0.35); }
   pop() { const f = 520 + rnd() * 260; if (!this.hit('cork', -21, { rate: 1.9, vary: 0.35 })) this.tone(f, 0, 0.09, 'sine', 0.24, 0.001, null, f * 2.4); this.noise(0, 0.03, 3200, 1500, 0.3, 'bandpass', 0.7); this.tone(f, 0.01, 0.07, 'sine', 0.1, 0.002, null, f * 2.2); this.noise(0.02, 0.16, 2400, 700, 0.1, 'bandpass', 0.6); }
   gooseHonk() { if (this.hit('goose', -20, { bus: 'world', vary: 0.12 })) { this.hit('goose', -23, { bus: 'world', rate: 1.08, vary: 0.08, when: 0.42 }); return; } this.honk(0, 330, 0.2, 1); this.honk(0.24, 300, 0.26, 0.85); }
   gooseHit() {
@@ -115,6 +121,8 @@ export class WorldSound {
   gear(k = 0.5) { const v = clamp(k, 0, 1); this.go('gear', 'world', 0.16 + 0.14 * v, (c, h) => { h.a = this.band(c, h, 'cog', 'lowpass', 0.6, 1); }, (t, h) => { this.to(h.src[0].playbackRate, 0.5 + 1.1 * v, t); this.to(h.a.frequency, 1500 + 2600 * v, t); }, k > 0); }
   // a snowball: size 0..1 (deeper), speed m/s
   snowRoll(size = 0.3, speed = 3) { const v = clamp(speed / 9, 0, 1), z = clamp(size, 0, 1); this.go('roll', 'move', (0.3 + 0.35 * z) * Math.sqrt(v), (c, h) => { h.a = this.band(c, h, 'crunch', 'lowpass', 0.5, 1); h.b = this.band(c, h, 'noise', 'lowpass', 0.6, 0.35); }, (t, h) => { this.to(h.src[0].playbackRate, (0.6 + 1.1 * v) * (1.2 - 0.6 * z), t); this.to(h.a.frequency, 3800 - 2500 * z, t); this.to(h.b.frequency, 420 - 260 * z, t); }, speed > 0.2); }
+  // under the leaves: they rustle all round you, quicker and brighter the quicker you are
+  swim(speed = 8) { const v = clamp(speed / 11.5, 0, 1); this.go('swim', 'move', 0.05 + 0.17 * v, (c, h) => { h.a = this.band(c, h, 'crunch', 'bandpass', 0.5, 1); h.b = this.band(c, h, 'noise', 'bandpass', 0.8, 0.5); }, (t, h) => { this.to(h.src[0].playbackRate, 0.9 + 0.7 * v, t); this.to(h.a.frequency, 2600 + 1700 * v, t); this.to(h.b.frequency, 3400 + 1500 * v + 700 * Math.sin(t * 9), t); }, speed > 0.8); }
   ice(speed = 5) { const v = clamp(speed / 16, 0, 1); this.go('ice', 'move', 0.05 + 0.15 * v, (c, h) => { h.a = this.band(c, h, 'noise', 'bandpass', 2.2, 1); h.b = this.band(c, h, 'crunch', 'highpass', 0.7, 0.35); }, (t, h) => { this.to(h.a.frequency, 2300 + 2300 * v + 300 * Math.sin(t * 5.1), t); this.to(h.b.frequency, 3500, t); this.to(h.src[1].playbackRate, 1 + v, t); }, speed > 0.5); }
   sled(speed = 8) { const v = clamp(speed / 24, 0, 1); this.go('sled', 'move', 0.1 + 0.25 * v, (c, h) => { h.a = this.band(c, h, 'noise', 'bandpass', 0.7, 1); h.b = this.band(c, h, 'crunch', 'lowpass', 0.6, 0.9); }, (t, h) => { this.to(h.a.frequency, 600 + 1500 * v, t); this.to(h.b.frequency, 500 + 900 * v, t); this.to(h.src[1].playbackRate, 0.4 + 0.9 * v, t); }, speed > 0.5); }
 

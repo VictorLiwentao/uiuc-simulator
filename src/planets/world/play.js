@@ -6,11 +6,13 @@
 //   w.leaf / w.leaves     golden leaves                w.goal({...})      a piece of glass and how to get it
 //   w.rail, w.vine, w.wind, w.goose, w.roller          things to use and to mind
 //   w.thing({ step(dt, w), reset(w), draw... })        anything of a world's own
+//   w.bed.strip / disc / on / wall / round             leaves to dive into (leaves.js), if the world says leaves: true
 // and these on any solid: bounce: m/s upwards   launch: { to, high } a throw to a place   drum: m/s upwards, a drum
 //   falls: seconds until it drops   plate: a stone to stomp   belt: m/s along e2   surf: 'ice' | 'wood' | ...  nosafe
 import * as THREE from 'three';
 import { Land, Site, dir, V, smooth, TALL } from './land.js';
 import { Body, Rail, Vine, flight } from './body.js';
+import { Leaves } from './leaves.js';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const LEAF_R = 1.15, PIECE_R = 1.5;
 
@@ -30,7 +32,7 @@ export class Walker {
 export class World {
   constructor(def, save = {}) {
     this.def = def; this.id = def.id; this.on = {}; this.land = new Land(def); this.body = new Body(this.land); this.save = save; this.solids = this.land.solids; this.leafs = []; this.goals = []; this.things = []; this.rails = []; this.vines = []; this.winds = []; this.geese = []; this.rollers = []; this.plates = []; this.fallers = []; this.signs = []; this.mid = V(); this.t1 = V(); this.t2 = V(); this.beatAt = null; this.bpm = def.bpm || 100;
-    this.body.onMove = (k, d) => this.moved(k, d); def.build(this); if (!this.start) this.start = this.site(90, 0); for (const s of this.solids) { if (s.falls) { s.falls *= 1.7; this.fallers.push(s); } if (s.plate) this.plates.push(s); if ((s.plate || s.launch || s.drum) && s.k === 'cyl' && !s.move && s.h - s.y0 < 0.8) { let g = -99; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, p = this.t1.copy(s.n).multiplyScalar(this.land.R).addScaledVector(s.e1, s.ox + Math.cos(a) * s.r).addScaledVector(s.e2, s.oz + Math.sin(a) * s.r); g = Math.max(g, this.land.ground(p.x, p.y, p.z)); } s.h = Math.max(s.h, g + (s.plate ? 0.12 : 0.35)); } }   // (on a slope: high enough to stand clear of the grass all round)
+    this.body.onMove = (k, d) => this.moved(k, d); if (def.leaves) this.bed = new Leaves(this); def.build(this); if (!this.start) this.start = this.site(90, 0); for (const s of this.solids) { if (s.falls) { s.falls *= 1.7; this.fallers.push(s); } if (s.plate) this.plates.push(s); if ((s.plate || s.launch || s.drum) && s.k === 'cyl' && !s.move && s.h - s.y0 < 0.8) { let g = -99; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, p = this.t1.copy(s.n).multiplyScalar(this.land.R).addScaledVector(s.e1, s.ox + Math.cos(a) * s.r).addScaledVector(s.e2, s.oz + Math.sin(a) * s.r); g = Math.max(g, this.land.ground(p.x, p.y, p.z)); } s.h = Math.max(s.h, g + (s.plate ? 0.12 : 0.35)); } }   // (on a slope: high enough to stand clear of the grass all round)
     this.land.index(); this.reset();
   }
   emit(k, ...a) { if (this.on[k]) this.on[k](...a); }
@@ -69,7 +71,7 @@ export class World {
 
   // ---------------------------------------------------------------- playing
   reset() {
-    this.t = 0; this.stun = 0; this.safeT = 0; this.fell = 0; this.pause = 0; this.wallet = this.save.leaves || 0; this.found = this.save.got || (this.save.got = {}); this.land.T.t = 0; this.land.T.beat = 0; this.chain = 0;
+    this.t = 0; this.stun = 0; this.safeT = 0; this.fell = 0; this.pause = 0; this.wallet = this.save.leaves || 0; this.found = this.save.got || (this.save.got = {}); this.land.T.t = 0; this.land.T.beat = 0; this.chain = 0; if (this.bed) this.bed.reset();
     this.perch = this.wind2 = null; for (const l of this.leafs) l.got = false; for (const s of this.fallers) { s.off = false; s.ft = 0; s.fy = 0; } for (const g of this.goals) this.wind0(g); for (const g of this.geese) this.gooseHome(g); for (const o of this.things) if (o.reset) o.reset(this);
     this.body.past.length = 0; this.homeT = -99; this.body.place(this.start.n, this.start.e2, this.def.drop || 0); this.body.safe.p.copy(this.start.p(0, 0, 0)); this.body.safe.fwd.copy(this.start.e2);
   }
@@ -120,7 +122,7 @@ export class World {
     this.follow(T, dt); b.world(dt); this.stun = Math.max(0, this.stun - dt);
     // wind
     b.lift = 0; b.gust.set(0, 0, 0); for (const w of this.winds) if (w.on) { const d = b.up.dot(w.d); if (d < 0.9) continue; const r = Math.acos(Math.min(1, d)) * L.R; if (r < w.r && b.h > w.h0 - 0.5 && b.h < w.h1) { b.lift = w.up * (b.h > w.h1 - 3 ? Math.max(0.05, (w.h1 - b.h) / 3) : 1); if (w.along) b.gust.addScaledVector(w.along, w.push || 6); w.used = this.t; } }
-    b.step(dt, this.stun > 0 ? { ...inp, dir: null, mag: 0, press: false, duckPress: false } : inp); if (this.after) { const f = this.after; this.after = null; f(); }
+    { const q = this.stun > 0 ? { ...inp, dir: null, mag: 0, press: false, duckPress: false, held: false } : inp, B = this.bed; b.step(dt, B ? B.before(dt, q) : q); if (B) B.after(dt, q); } if (this.after) { const f = this.after; this.after = null; f(); }
     if (!b.m.airborne && !b.ride && b.on && b.on.bounce && !this.after) { this.touch(b.on, false); const f = this.after; this.after = null; if (f) f(); }   // (walked onto it: it throws you all the same)
     if (!b.ride && b.m.airborne) { for (const r of this.rails) if (r.catch(b)) break; if (!b.ride) for (const v of this.vines) if (v.catch(b)) break; } for (const v of this.vines) v.step(dt);
     this.mid.copy(b.pos).addScaledVector(b.up, 0.85); this.second(dt);
@@ -138,7 +140,7 @@ export class World {
   // back to the last firm ground
   // (again and again at one place: further back each time, and in the end to the start)
   home() { const b = this.body; this.again = this.t - (this.homeT || -99) < 3.5 ? (this.again || 0) + 1 : 0; this.homeT = this.t; if (this.again) { const q = b.past.pop(); b.safe.p.copy(q && this.again < 5 ? q : this.start.p(0, 0, 0)); } b.back(b.safe.p, b.safe.fwd, 1.6); this.emit('back'); }
-  hurt(from, k = 1) { if (this.stun > 0 || (this.safeT || 0) > this.t) return false; if (!this.body.knock(from, k)) return false; this.stun = 0.45; this.safeT = this.t + 1.3; this.emit('hurt', from); return true; }
+  hurt(from, k = 1) { if (this.bed && this.bed.in) return false; if (this.stun > 0 || (this.safeT || 0) > this.t) return false; if (!this.body.knock(from, k)) return false; this.stun = 0.45; this.safeT = this.t + 1.3; this.emit('hurt', from); return true; }
 
   // ---------------------------------------------------------------- the pieces of glass
   goalStep(g, dt) {
@@ -147,7 +149,7 @@ export class World {
       { this.take(g); return; } if (g.out) return;
     if (g.kind === 'trail') {
       if (!g.run) { if (g.from.distanceToSquared(b.pos) < 2.6) { g.fill = Math.max(5, 3 * g.time / g.notes.length); g.run = Math.max(g.time, g.fill); g.prog = 0; for (const n of g.notes) n.got = false; this.emit('trail', g, 'start'); } return; } const w = Math.ceil(g.run); g.run -= dt; if (Math.ceil(g.run) !== w) this.emit('trail', g, 'tick', w - 1);
-      for (const n of g.notes) if (!n.got && n.distanceToSquared(this.mid) < 3.2) { n.got = true; g.prog++; g.run = Math.max(g.run, g.fill); this.emit('trail', g, 'note', g.prog, n); } if (g.prog >= (g.enough || g.notes.length)) { g.run = 0; this.emit('trail', g, 'win'); this.show(g); } else if (g.run <= 0) { g.run = 0; g.prog = 0; this.emit('trail', g, 'lose'); }
+      for (const n of g.notes) if (!n.got && n.distanceToSquared(this.mid) < (g.rings ? 5 : 3.2)) { n.got = true; g.prog++; g.run = Math.max(g.run, g.fill); this.emit('trail', g, 'note', g.prog, n); } if (g.prog >= (g.enough || g.notes.length)) { g.run = 0; this.emit('trail', g, 'win'); this.show(g); } else if (g.run <= 0) { g.run = 0; g.prog = 0; this.emit('trail', g, 'lose'); }
     } else if (g.kind === 'plates' && g.within && g.run > 0) { const w = Math.ceil(g.run); g.run -= dt; if (Math.ceil(g.run) !== w) this.emit('trail', g, 'tick', w - 1); if (g.run <= 0) { g.run = 0; g.prog = 0; for (const s of g.plates) s.lit = 0; this.emit('trail', g, 'lose'); } }
     else if (g.kind === 'touch') { for (const q of g.spots) if (!q.lit && !q.s) { const v = this.t1.subVectors(b.pos, q.p), h = v.dot(b.up); if (h < 7 && v.lengthSq() - h * h < (q.r || 2.2) ** 2) this.spot(g, q); } }
     else if (g.kind === 'chase') this.thief(g, dt);

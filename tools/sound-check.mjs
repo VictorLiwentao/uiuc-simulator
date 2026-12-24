@@ -137,8 +137,8 @@ async function setup() {
 // how loud each sound of WorldSound is at its loudest 0.4 s (or while it goes on), LU over the music at level 2; a tick is short, so less is enough;
 // the king is only heard over the music of a fight, which is about 3 LU louder still
 const WANT = { 'leaf(3)': -1, 'piece()': 5, 'checkpoint()': 1, 'buy()': 2, 'denied()': 1, 'open()': 6, 'trailStart()': 3, 'trailNote(2,8)': -1, 'trailTick(9)': -4, 'trailWin()': 4, 'trailLose()': 2, 'plate(1,4)': 3, 'launch(1)': 4, 'whoosh(true)': 1, 'bounce(0.5)': 1, 'vine(0.6)': 0, 'pop()': 0,
-  'gooseHonk()': 4, 'gooseHit()': 4, 'crumble()': 3, 'splash()': 2, 'bell(72)': 4, 'tick(true)': -3, 'kingLaugh()': 6, 'kingHit(1)': 7, 'kingDown()': 8, 'snowBreak()': 3 };
-const ON = { 'wind(0.2)': -9, 'wind(1)': 1, 'rail(true,4)': -4, 'rail(true,20)': 2, 'gear(0.2)': -6, 'gear(1)': -2, 'snowRoll(0.2,4)': -3, 'snowRoll(1,6)': 0, 'ice(5)': -5, 'ice(14)': -1, 'sled(8)': -3, 'sled(22)': 3 };   // (between two of the same name: louder with speed)
+  'gooseHonk()': 4, 'gooseHit()': 4, 'crumble()': 3, 'splash()': 2, 'bell(72)': 4, 'tick(true)': -3, 'kingLaugh()': 6, 'kingHit(1)': 7, 'kingDown()': 8, 'snowBreak()': 3, 'burst(0)': 2, 'burst(3)': 5, 'flap()': -1, 'ivy()': -2, 'change()': 5 };
+const ON = { 'wind(0.2)': -9, 'wind(1)': 1, 'rail(true,4)': -4, 'rail(true,20)': 2, 'gear(0.2)': -6, 'gear(1)': -2, 'snowRoll(0.2,4)': -3, 'snowRoll(1,6)': 0, 'ice(5)': -5, 'ice(14)': -1, 'sled(8)': -3, 'sled(22)': 3, 'swim(3)': -7, 'swim(11.5)': -1 };   // (between two of the same name: louder with speed)
 async function worlds(st) {
   console.log('\nthe big worlds                level 0        1        2        3     fight   (LUFS, peak dBFS)'); const at2 = {};
   for (const m of Object.keys(MOODS).filter(k => MOODS[k].world)) {
