@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { Collision } from './collision.js';
 
+const DODGE = [0.35, 0.7, 1.05, 1.4, 1.75, 2.2];   // rad to either side
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // distance from (x, z) to the nearest edge of a ring
 function ringDist(x, z, r) {
@@ -26,7 +27,28 @@ export class CameraRig {
     this.fovBase = 55; this.fovKick = 0; this.mode = 'follow'; this.pitchBias = 0; this.extra = 0; this.headUp = 1.6;
     this.tmp = new THREE.Vector3(); this.look = new THREE.Vector3(); this.headS = new THREE.Vector3(); this.hasHead = false;
     this.follow = localStorage.getItem('uiuc.follow') !== '0';
-    this.near0 = camera.near;
+    this.near0 = camera.near; this.swerve = 0; this.side = 0;   // (round a wall in the air: dodge)
+  }
+  // how far back the camera may go from (x, y, z), looking along yaw and pitch: up to max
+  free(x, y, z, yaw, pitch, max) {
+    const c = Math.cos(pitch), fx = Math.sin(yaw) * c, fy = -Math.sin(pitch), fz = -Math.cos(yaw) * c, gy = (this.groundY || 0) + 0.25;
+    for (let t = 0.4; t <= max; t += 0.4) if (y - fy * t < gy || this.collision.inside(x - fx * t, z - fz * t, y - fy * t)) return t - 0.4;
+    return max;
+  }
+  // In the Illini Suit a wall is often right behind you: you push off it, or swing past a tower. Instead of being squeezed
+  // against your back, the camera slides round to the nearest side with room, and back behind you once there is room there.
+  dodge(dt, on, h, pitch, want) {
+    let to = 0;
+    if (on) {
+      const back = this.free(h.x, h.y, h.z, this.yaw, pitch, want);
+      if (back < (this.side ? 0.8 : 0.55) * want) {
+        const ok = Math.min(want * 0.7, 5), s0 = this.side || 1; let best = -1, at = 0;
+        for (let i = 0; i < DODGE.length && best < ok; i++) for (const s of [s0, -s0]) { const f = this.free(h.x, h.y, h.z, this.yaw + s * DODGE[i], pitch, want) - i * 0.12; if (f > best + 0.2) { best = f; at = s * DODGE[i]; } if (best >= ok) break; }
+        if (best > back + 0.5) { to = at; this.side = Math.sign(at); }
+      } else this.side = 0;
+    } else this.side = 0;
+    const k = 1 - Math.exp(-dt * (to ? 9 : 2.6)), d = (to - this.swerve) * k, m = dt * 7; this.swerve += Math.max(-m, Math.min(m, d)); if (!to && Math.abs(this.swerve) < 1e-3) this.swerve = 0;
+    return this.yaw + this.swerve;
   }
   // Clear space round the camera: down to the ground or the roof under it, and across to the nearest footprint that
   // rises past its height (0 inside one). Capped at the 20 m the collision grid looks round.
@@ -102,24 +124,25 @@ export class CameraRig {
     if (!this.hasHead || this.headS.distanceTo(raw) > (board || (X && X.dist) ? 12 : 6)) { this.headS.copy(raw); this.hasHead = true; }
     else this.headS.lerp(raw, 1 - Math.exp(-dt * 16));
     const head = this.headS;
+    const air = !!(X && X.fly), yaw = air || this.swerve ? this.dodge(dt, air, head, pitch, want) : this.yaw;
     // shoulder offset to the right
-    const rx = Math.cos(this.yaw), rz = Math.sin(this.yaw);
+    const rx = Math.cos(yaw), rz = Math.sin(yaw);
     // ...pulled in when a wall is close on that side, so the camera (and its near plane) never sits in or past it
     let shW = 0.45;
     for (let s = 0.15; s <= 0.75; s += 0.15) if (this.collision.inside(head.x + rx * s, head.z + rz * s, head.y)) { shW = Math.max(0, s - 0.3); break; }
     if (this.shS === undefined) this.shS = shW;
     this.shS += (shW - this.shS) * Math.min(1, dt * (shW < this.shS ? 20 : 4));
     const sh = this.shS;
-    const fx = Math.sin(this.yaw) * Math.cos(pitch), fy = -Math.sin(pitch), fz = -Math.cos(this.yaw) * Math.cos(pitch);
+    const fx = Math.sin(yaw) * Math.cos(pitch), fy = -Math.sin(pitch), fz = -Math.cos(yaw) * Math.cos(pitch);
     // occlusion: march toward the desired position
     let d = want;
     const gy = this.groundY || 0;   // the floor the camera may not go under: the ground outdoors, the player's own floor indoors (interiors set it)
     for (let t = 0.6; t <= want; t += this.marchStep || 0.3) {   // finer steps indoors (thin walls)
       const x = head.x + rx * sh - fx * t, y = head.y - fy * t, z = head.z + rz * sh - fz * t;
-      if (this.collision.inside(x, z, y)) { d = Math.max(0.8, t - 0.4); break; }
+      if (this.collision.inside(x, z, y)) { d = Math.max(air ? 0.4 : 0.8, t - 0.4); break; }
       if (y < gy + 0.25) { d = Math.max(0.8, t - 0.1); break; }
     }
-    this.cur += (d - this.cur) * Math.min(1, dt * (d < this.cur ? 18 : 3));
+    this.cur += (d - this.cur) * Math.min(1, dt * (d < this.cur ? (air ? 30 : 18) : air ? 5 : 3)); if (air) this.cur = Math.min(this.cur, d + 0.15);
     const c = this.cur;
     this.cam.position.set(head.x + rx * sh - fx * c, Math.max(gy + 0.3, head.y - fy * c), head.z + rz * sh - fz * c);
     this.look.set(head.x + rx * sh + fx * 10, head.y + fy * 10 * 0.0 + -Math.sin(pitch) * 10, head.z + rz * sh + fz * 10);

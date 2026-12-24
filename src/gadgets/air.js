@@ -112,7 +112,7 @@ export class Air {
   easeCam(dt) {
     const C = this.cam, T = this.camT; if (!this.mode) { T.dist = T.fov = T.pitch = T.roll = 0; this.lastA = null; }
     const e = (k, up, dn) => { C[k] += (T[k] - C[k]) * (1 - Math.exp(-dt * (T[k] > C[k] ? up : dn))); if (Math.abs(C[k]) < 1e-3 && !T[k]) C[k] = 0; };
-    e('dist', 3.5, 2.6); e('fov', 8, 4); e('pitch', 4, 4); C.roll += (T.roll - C.roll) * (1 - Math.exp(-dt * 3.2)); if (Math.abs(C.roll) < 1e-4 && !T.roll) C.roll = 0;
+    e('dist', 3.5, 2.6); e('fov', 8, 4); e('pitch', 4, 4); C.fly = !!this.mode; C.roll += (T.roll - C.roll) * (1 - Math.exp(-dt * 3.2)); if (Math.abs(C.roll) < 1e-4 && !T.roll) C.roll = 0;
   }
   setMode(m) {
     if (this.mode === m) return;

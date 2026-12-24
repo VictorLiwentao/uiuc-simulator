@@ -24,7 +24,7 @@ export function play(W, { from, aim, each = null, secs = 40, fps = 60, go = 0.35
       const d = new THREE.Vector3(wish.x, 0, wish.z), hit = sp > 5 && W.sky.ray(new THREE.Vector3(nx, 1, nz), d, 0.95); if (hit && Math.abs(hit.n.y) < 0.3 && hit.top > 3.5) { A.wallRun([hit.n.x, hit.n.z], hit.top, sp + 4); foot = 0; }
       else if (foot > 0.55) { foot = 0; A.jump(10.5); A.vel.x = wish.x * sp; A.vel.z = wish.z * sp; }
     } else { A.update(dt, C); A.lateUpdate(dt); }
-    path.push([t, P.pos.x, P.pos.y + 1, P.pos.z, A.mode || 'ground']); if (each) each(dt, P.pos.x, P.pos.y + 1, P.pos.z);
+    path.push([t, P.pos.x, P.pos.y + 1, P.pos.z, A.mode || 'ground']); if (each) each(dt, P.pos.x, P.pos.y + 1, P.pos.z, P, A);
   }
   return { path, t: secs, end: 'late', swings };
 }

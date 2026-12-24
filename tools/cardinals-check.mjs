@@ -28,5 +28,7 @@ const { CAMPUS, load } = await import('./finds/campus.mjs');
 if (fs.existsSync(CAMPUS)) {
   const { chase, useAlong, HANDS } = await import('./cardinals/robot.mjs'); useAlong(along); const W = load();
   for (const r of ROUTES) { const T = HANDS.map(h => chase(W, Chase, r, h)), m = (f) => T.reduce((a, t) => a + f(t), 0) / T.length, c = m(t => +t.caught), g = m(t => t.got / t.of), t = m(q => q.t), slow = Math.max(...T.map(q => q.t)); console.log(`  ${r.id.padEnd(11)} ${(c * 100).toFixed(0)}% reach it, ${(g * 100).toFixed(0)}% of its feathers, ${t.toFixed(0)} s (the slowest ${slow.toFixed(0)})`); ok(c >= 0.9, `${r.id}: robots reach it (${(c * 100).toFixed(0)}%)`); ok(g > 0.6, `${r.id}: feathers within reach (${(g * 100).toFixed(0)}%)`); }
+  // and what they see: the camera is hardly ever squeezed against their back by a wall, or in one
+  const { lens } = await import('./cardinals/lens.mjs'), L = await lens(W, [{ go: 0.22 }, { go: 0.35, late: 0.1 }, { go: 0.5, off: 1.5 }]); console.log(`  the camera: squeezed ${(L.near * 100).toFixed(2)}% of the time in the air, in a wall ${(L.inside * 100).toFixed(2)}%`); ok(L.near < 0.007, 'the camera has room'); ok(L.inside < 0.003, 'the camera stays out of walls');
 } else console.log('  (no dumped campus: the robots stay on the ground; tools/finds/dump.mjs makes one)');
 console.log(bad ? `cardinals check FAILED: ${bad} of ${n}` : `cardinals check passed (${n})`); process.exit(bad ? 1 : 0);
