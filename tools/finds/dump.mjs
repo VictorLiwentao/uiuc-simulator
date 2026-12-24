@@ -31,4 +31,5 @@ try {
     });
   });
   const out = process.argv[3] || CAMPUS; fs.writeFileSync(out, zlib.gzipSync(s)); console.log(out, (fs.statSync(out).size / 1e6).toFixed(1), 'MB');
-} finally { await b.close(); }
+} finally { await Promise.race([b.close(), new Promise(r => setTimeout(r, 3000))]); }
+process.exit(0);   // (Chrome's close now and then never answers)

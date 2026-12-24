@@ -28,6 +28,7 @@
     "commence": "node tools/commence-check.mjs",
     "folk2": "node tools/folk2-check.mjs",
     "finds": "node tools/finds-check.mjs",
+    "cardinals": "node tools/cardinals-check.mjs",
     "tops": "node tools/block-tops.mjs",
     "lane": "node tools/lane-check.mjs",
     "tide": "node tools/tide-check.mjs",

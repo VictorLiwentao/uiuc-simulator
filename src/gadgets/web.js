@@ -32,7 +32,7 @@ export class WebLine {
     this.mat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffffff'), map: cordTexture(), transparent: true, opacity: 1, side: THREE.DoubleSide, depthWrite: false, fog: false, forceSinglePass: true });
     this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 4; this.mesh.name = 'web-line';
     scene.add(this.mesh);
-    this.S = new THREE.Vector3(); this.E = new THREE.Vector3(); this.state = 'off'; this.t = 0; this.p = 0; this.wave = 0; this.fade = 1; this.dur = 0.1;
+    this.gold = 0; this.S = new THREE.Vector3(); this.E = new THREE.Vector3(); this.state = 'off'; this.t = 0; this.p = 0; this.wave = 0; this.fade = 1; this.dur = 0.1;
     this.side = new THREE.Vector3(); this.dir = new THREE.Vector3(); this.view = new THREE.Vector3(); this.pt = new THREE.Vector3();
   }
   shoot(from, to, speed = 240) { this.S.copy(from); this.E.copy(to); this.state = 'shoot'; this.t = 0; this.p = 0; this.wave = 0.35; this.fade = 1; this.dur = Math.max(0.05, from.distanceTo(to) / speed); this.mesh.visible = true; }
@@ -42,8 +42,9 @@ export class WebLine {
   release() { if (this.state === 'off') return; this.state = 'snap'; this.t = 0; }
   off() { this.state = 'off'; this.mesh.visible = false; }
   get attached() { return this.state === 'shoot' && this.p >= 1 || this.state === 'hold'; }
-  update(dt, from, cam, time) {
-    if (this.state === 'off') return;
+  // gold: letting go right now would be perfect (the line says so)
+  update(dt, from, cam, time, gold = false) {
+    if (this.state === 'off') return; this.gold += ((gold || (this.state === 'snap' && this.gold > 0.6) ? 1 : 0) - this.gold) * Math.min(1, dt * (gold ? 26 : 12)); this.mat.color.setRGB(1, 1 - 0.36 * this.gold, 1 - 0.93 * this.gold);
     this.t += dt;
     if (from) this.S.copy(from);
     let tip = this.p, slack = 0, startU = 0;
@@ -70,7 +71,7 @@ export class WebLine {
       // ribbon: perpendicular to the line and the view, width growing with distance so it never vanishes
       this.view.subVectors(cam0, pt); const dist = this.view.length();
       this.side.crossVectors(this.dir, this.view); const sl = this.side.length() || 1;
-      const width = Math.max(0.015, dist * 0.0019) * (0.85 + 0.3 * (1 - u));
+      const width = Math.max(0.015, dist * 0.0019) * (1 + 0.9 * this.gold) * (0.85 + 0.3 * (1 - u));
       this.side.multiplyScalar(width / sl); this.U[i * 4 + 1] = this.U[i * 4 + 3] = u * L / Math.max(0.16, dist * 0.02);
       P[i * 6] = pt.x + this.side.x; P[i * 6 + 1] = pt.y + this.side.y; P[i * 6 + 2] = pt.z + this.side.z;
       P[i * 6 + 3] = pt.x - this.side.x; P[i * 6 + 4] = pt.y - this.side.y; P[i * 6 + 5] = pt.z - this.side.z;

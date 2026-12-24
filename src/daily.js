@@ -341,7 +341,7 @@ export class Daily {
   }
   busy() {
     const g = this.g, f = g.fun;
-    return g.hud.modalOpen || !!g.indoors || !!(f && (f.busy() || (f.dlg && f.dlg.on))) || !!g.activities.pp || !!g.activities.chimeUI || !!(g.sill && g.sill.busy && g.sill.busy());
+    return !!(this.g.hud.holdNews && this.g.hud.holdNews()) || g.hud.modalOpen || !!g.indoors || !!(f && (f.busy() || (f.dlg && f.dlg.on))) || !!g.activities.pp || !!g.activities.chimeUI || !!(g.sill && g.sill.busy && g.sill.busy());
   }
   showCard() {
     const g = this.g, c = this.cur; if (!c) return true;

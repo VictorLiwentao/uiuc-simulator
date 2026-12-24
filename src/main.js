@@ -78,6 +78,7 @@ import { Degree } from './degree/index.js';
 import { Finds } from './finds/index.js';
 import { Compete } from './compete/index.js';
 import { SkyStreak } from './skystreak.js';
+import { Cardinals } from './cardinals/index.js';
 import { Signs } from './signs/index.js';
 import { Streaming } from './streaming.js';
 import { markBoot } from './stats.js';
@@ -452,6 +453,7 @@ async function boot() {
   const passport = game.passport = new Passport(game);      // everything you have done, and the daily challenge
   passport.add(moveFx.section());
   const finds = game.finds = new Finds(game);               // squirrel stashes and lines of acorns, all over campus
+  const cardinals = game.cardinals = new Cardinals(game);   // the red birds you follow in the Illini Suit, and the flock they become
   const share = game.share = new Share(game);               // shared race challenges and places
   first.attach(game);
   const guide = game.guide = new Guide(game);               // Orientation with June: the first ten minutes
@@ -546,7 +548,7 @@ async function boot() {
     collect.update(dt);
     stats.update(dt);
     street.update(dt, focus);
-    fun.update(dt); finds.update(dt);
+    fun.update(dt); finds.update(dt); cardinals.update(dt);
     passport.update(dt); share.update(dt); guide.update(dt);
     install.update(dt); sill.update(dt); degree.update(dt); progress.update(dt); streak.update(dt);
     compete.update(dt);

@@ -42,11 +42,15 @@ export class GadgetAudio {
   }
   stick() { this.hit('snap', -30, { rate: 0.6, lp: 2600 }); this.tone(0, 0.05, 420, 260, 0.06, 'sine'); this.noise(0, 0.05, 1800, 900, 0.05, 'bandpass', 2); }
   miss() { this.noise(0, 0.3, 2400, 500, 0.08, 'bandpass', 1.2); this.tone(0.02, 0.25, 600, 180, 0.03, 'triangle'); }
-  release(perfect) {
+  // (row: how many perfect ones in a row: each a step higher up the scale)
+  release(perfect, row = 1) {
     const real = this.hit('whoosh', perfect ? -22 : -25, { rate: perfect ? 0.8 : 0.95 }); if (real) this.hit('flap', -30, { when: 0.1 });
     if (!real)
     this.noise(0, perfect ? 0.6 : 0.4, 500, perfect ? 3200 : 2200, perfect ? 0.22 : 0.14, 'bandpass', 1.2);
-    if (perfect) { this.tone(0.02, 0.35, 660, 1320, 0.035, 'triangle'); this.tone(0.1, 0.4, 990, 1980, 0.02, 'sine'); }
+    if (perfect) {
+      const i = Math.min(11, Math.max(0, row - 1)), f = 440 * Math.pow(2, (7 + 12 * Math.floor(i / 5) + [0, 2, 4, 7, 9][i % 5]) / 12);
+      this.tone(0.02, 0.5, f, f, 0.045, 'triangle'); this.tone(0.02, 0.4, f * 2, f * 2, 0.02, 'sine'); this.tone(0.11, 0.5, f * 1.5, f * 1.5, 0.032, 'triangle'); if (row > 2) this.tone(0.19, 0.55, f * 2, f * 2, 0.026, 'triangle');
+    }
   }
   flip() { if (this.hit('whoosh', -26, { rate: 1.15 })) { this.hit('flap', -29, { rate: 1.1, when: 0.12 }); this.hit('whoosh', -28, { rate: 1.35, when: 0.3 }); return; } this.noise(0, 0.32, 900, 2600, 0.1, 'bandpass', 2); }
   zip() { this.thwip(1.1); this.noise(0.05, 0.5, 300, 2400, 0.16, 'bandpass', 0.9); }

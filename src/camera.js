@@ -124,6 +124,7 @@ export class CameraRig {
     this.cam.position.set(head.x + rx * sh - fx * c, Math.max(gy + 0.3, head.y - fy * c), head.z + rz * sh - fz * c);
     this.look.set(head.x + rx * sh + fx * 10, head.y + fy * 10 * 0.0 + -Math.sin(pitch) * 10, head.z + rz * sh + fz * 10);
     this.cam.lookAt(this.look);
+    if (X && X.roll) this.cam.rotateZ(X.roll);   // (the suit leaning into a turn)
     if (X && X.shake > 0) { const k = X.shake * 0.35; this.cam.position.add(this.tmp.set((Math.random() - 0.5) * k, (Math.random() - 0.5) * k, (Math.random() - 0.5) * k)); this.cam.rotation.z += (Math.random() - 0.5) * X.shake * 0.04; }
     const portrait = innerHeight > innerWidth;
     const base = portrait ? 75 : this.fovBase;

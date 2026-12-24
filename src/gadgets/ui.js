@@ -51,11 +51,12 @@ export class GadgetUI {
   }
   hint(id) {
     const T = { noanchor: 'Nothing to swing from here. Get closer to buildings or big trees.', roof: 'You can walk on roofs. Jump off the edge to get down.', phone: 'Jump, then hold Swing. Let go at the top of the arc for a boost.' }[id];
-    if (!T || (this.hints[id] || 0) >= 3 || this.hintT > 0) return;
+    if (!T || (this.hints[id] || 0) >= 3 || this.hintT > 0 || (this.g.cardinals && this.g.cardinals.active)) return;
     this.hints[id] = (this.hints[id] || 0) + 1; try { localStorage.setItem('uiuc.web.hints', JSON.stringify(this.hints)); } catch {}
     this.hintEl.textContent = T; this.hintEl.classList.add('on'); this.hintT = id === 'phone' ? 6 : 3.2;
   }
   perfect(txt = 'Perfect!') {
+    if (this.g.cardinals && this.g.cardinals.active) return;   // (it would cover the bird you follow: the gold line and the note say it)
     this.pop.textContent = txt; this.pop.classList.remove('go'); void this.pop.offsetWidth; this.pop.classList.add('go');
   }
   showCard() {

@@ -94,7 +94,7 @@ export class Fun {
     // something you just did ("Busy", "Not now") always shows at once. (A splash and a toast at the same time: the
     // toast waits, hudlayout.js)
     const t0 = g.hud.toast.bind(g.hud), held = this.heldToasts = [];
-    g.hud.holdNews = () => !!(this.hands() || this.gameHud.owner || this.chime.on || this.stages.some(m => m.on));
+    g.hud.holdNews = () => !!(this.hands() || this.gameHud.owner || this.chime.on || this.stages.some(m => m.on) || (g.cardinals && g.cardinals.active));   // (and while you follow a cardinal)
     g.hud.toast = (title, text, ms = 4800, opt) => {
       if (opt && opt.ambient && g.hud.holdNews()) { if (!held.some(h => h[0] === title && h[1] === text)) held.push([title, text, ms, opt]); if (held.length > 3) held.shift(); return; }
       t0(title, text, ms);

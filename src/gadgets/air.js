@@ -39,7 +39,13 @@ const GRAV = 24, MAXV = 54;
 // stop a fall (m/s2, more when it runs out of room); keep: the share of a stopped fall that comes back as speed along the
 // swing; skim: feet above the ground (or roof) at the lowest; brake: how hard the fall is turned forwards above it
 const SWING = { step: 1 / 90, pull: 130, stretch: 3, keep: 0.8, skim: 0.7, brake: 70, tug: 3.5, end: 5, sidle: 0.75, steep: 1.5, chain: [26, 38] };
+// The feel. gold: let go now and it is a perfect release (climbing between these angles, rad, at this speed or more; the
+// line shows it); float: the share of gravity near the top of the arc after a release, while you rise or fall slower than
+// floatV; bank: how far the camera leans into a turn (rad, at most); skim: feet this near the ground at this speed
+// throw up leaves
+const FEEL = { gold: [0.22, 1.1, 11], float: 0.6, floatV: 5.5, bank: 0.075, skim: [1.9, 13] };
 const VAULT = 0.5;            // seconds after a vault in which a ledge is climbed over instead of caught again
+const CALM = !!(globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const UP = new THREE.Vector3(0, 1, 0), PIV = new THREE.Vector3(0, COM, 0), XA = new THREE.Vector3(1, 0, 0), YA = new THREE.Vector3(0, 1, 0), ZA = new THREE.Vector3(0, 0, 1);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -74,8 +80,8 @@ export class Air {
     this.poser = new Poser();
     this.lines = [new WebLine(H.g.scene), new WebLine(H.g.scene)];
     this.landing = null; this.onLand = null; this.guide = null;
-    this.cam = { dist: 0, fov: 0, pitch: 0, shake: 0, follow: 1, override: null };
-    this.camT = { dist: 0, fov: 0, pitch: 0 };   // where the camera's feel is heading (easeCam)
+    this.cam = { dist: 0, fov: 0, pitch: 0, roll: 0, shake: 0, follow: 1, override: null };
+    this.camT = { dist: 0, fov: 0, pitch: 0, roll: 0 }; this.turn = 0; this.lastA = null; this.row = 0; this.floatT = 0; this.skimT = 0; this.gold = false;   // where the camera's feel is heading (easeCam)
     this.slip = new THREE.Vector3();              // a jump in position still to be shown (hop)
     this.vaultT = 0; this.vaultV = 0; this.wallCd = 0;
     this.punch = 0; this.trailT = 0; this.wheeT = 0;
@@ -104,9 +110,9 @@ export class Air {
   hop(x, y, z) { this.slip.set(x - this.com.x + this.slip.x, y - this.com.y + this.slip.y, z - this.com.z + this.slip.z); if (this.slip.lengthSq() > 16) this.slip.setLength(4); }
   // the camera's extra distance, field of view and tilt ease in and out (they used to step at every catch and landing)
   easeCam(dt) {
-    const C = this.cam, T = this.camT; if (!this.mode) T.dist = T.fov = T.pitch = 0;
+    const C = this.cam, T = this.camT; if (!this.mode) { T.dist = T.fov = T.pitch = T.roll = 0; this.lastA = null; }
     const e = (k, up, dn) => { C[k] += (T[k] - C[k]) * (1 - Math.exp(-dt * (T[k] > C[k] ? up : dn))); if (Math.abs(C[k]) < 1e-3 && !T[k]) C[k] = 0; };
-    e('dist', 3.5, 2.6); e('fov', 8, 4); e('pitch', 4, 4);
+    e('dist', 3.5, 2.6); e('fov', 8, 4); e('pitch', 4, 4); C.roll += (T.roll - C.roll) * (1 - Math.exp(-dt * 3.2)); if (Math.abs(C.roll) < 1e-4 && !T.roll) C.roll = 0;
   }
   setMode(m) {
     if (this.mode === m) return;
@@ -208,12 +214,14 @@ export class Air {
     this.setMode('zip'); H.audio.zip(); H.ui.learn('launch'); this.tell('pull');
   }
   // auto: the line let go by itself at the far end (no boost: that is for letting go yourself)
+  // letting go now would be: 0 nothing, 1 a good release (past the bottom, rising), 2 a perfect one
+  timing() {
+    const v = this.vel, x = this.com.x - this.pivot.x, z = this.com.z - this.pivot.z; if (!(v.y > 0.5 && x * v.x + z * v.z > 0 && this.mt > 0.25)) return 0;
+    const climb = Math.atan2(v.y, Math.hypot(v.x, v.z)), G = FEEL.gold; return climb > G[0] && climb < G[1] && v.length() > G[2] ? 2 : 1;
+  }
   release(ctl, auto = false) {
     const H = this.H; this.lines[0].release();
-    const r = _r.subVectors(this.com, this.pivot), v = this.vel;
-    const hs = Math.hypot(v.x, v.z), climb = Math.atan2(v.y, hs);
-    const good = !auto && v.y > 0.5 && r.x * v.x + r.z * v.z > 0 && this.mt > 0.25;
-    const perfect = good && climb > 0.22 && climb < 1.1 && v.length() > 11;
+    const v = this.vel, how = auto ? 0 : this.timing(), good = how > 0, perfect = how > 1; this.gold = false; if (good) this.floatT = 1.1; this.row = perfect ? this.row + 1 : 0;
     // the regular suit keeps a chain low and quick among the buildings; Boosted throws you high and far
     const B = this.boosted;
     if (good) {
@@ -223,7 +231,7 @@ export class Air {
     }
     if (v.length() > this.maxV) v.setLength(this.maxV);
     this.setMode('air');
-    H.audio.release(perfect);
+    H.audio.release(perfect, this.row);
     if (good) this.tell(perfect ? 'perfect' : 'release');
     if (perfect) { this.startFlip(); this.punch = 7; H.ui.perfect(); }
     else if (good) this.punch = 3;
@@ -297,6 +305,9 @@ export class Air {
     T.dist = flying ? 0.8 + smooth(8, 46, sp) * 4.8 + (this.mode === 'swing' ? 0.8 : 0) : 0;
     T.fov = flying ? smooth(14, 50, sp) * 16 + this.punch : 0;
     T.pitch = flying ? clamp(-this.vel.y * 0.006, -0.1, 0.22) : 0;
+    // the camera leans into a turn, a little (not for those who asked their device for less motion)
+    const va = hs > 6 && dt > 0 ? Math.atan2(this.vel.x, -this.vel.z) : null; if (va !== null && this.lastA !== null) this.turn += (clamp(wrap(va - this.lastA) / dt, -3, 3) - this.turn) * Math.min(1, dt * 6); else this.turn *= Math.exp(-dt * 6); this.lastA = va;
+    T.roll = flying && !CALM ? clamp(this.turn * smooth(8, 26, hs) * -0.062, -FEEL.bank, FEEL.bank) : 0;
     if (this.mode === 'para' || this.mode === 'paraG') { T.dist += 2.4; T.pitch = -0.07; T.fov = 6; }
     C.follow = flying ? 2.4 : 1.4;
     C.shake = Math.max(0, C.shake - dt * 2.2);
@@ -375,7 +386,9 @@ export class Air {
   updAir(dt, ctl) {
     const H = this.H, suit = H.suit.on, v = this.vel;
     this.diving = suit && ctl.dive && v.y < 3;
-    v.y -= GRAV * dt * (this.diving ? 1.7 : 1);
+    // after a release you hang at the top a moment longer: time to look, and to choose the next line
+    this.floatT -= dt; const top = suit && this.floatT > 0 && !this.diving ? 1 - (1 - FEEL.float) * (1 - smooth(FEEL.floatV * 0.5, FEEL.floatV, Math.abs(v.y))) : 1;
+    v.y -= GRAV * dt * (this.diving ? 1.7 : top);
     if (this.diving) { const hs = Math.hypot(v.x, v.z); v.y = Math.max(v.y, -78); if (hs > 2) { v.x *= 1 - 0.3 * dt; v.z *= 1 - 0.3 * dt; } }
     else v.y = Math.max(v.y, -56);
     this.steer(dt, ctl, suit ? 1 : 0.3);
@@ -428,7 +441,7 @@ export class Air {
     if (wall && (into > (this.mt > 0.2 ? 3 : 8) || (this.mt > 0.3 && v.length() < 3 && -(ctl.wish.x * wall[2] + ctl.wish.z * wall[3]) > 0.3))) {
       line.release(); return this.enterWall([wall[2], wall[3]], wall[5], Math.max(Math.hypot(into, v.x, v.z), v.y));
     }
-    this.unpin(dt, ctl);
+    this.unpin(dt, ctl); this.gold = engaged && this.timing() > 1; this.skim(dt);
     _r.subVectors(this.com, A); const dist = _r.length();
     if (dist < 1.5) return this.release(ctl);
     if (engaged && !this.clearLine(this.com.distanceTo(this.anchor))) return this.release(ctl);
@@ -449,6 +462,12 @@ export class Air {
     const taut = engaged && this.below && dist > this.L - 0.4 ? 1 : 0.35;
     _b.copy(UP).lerp(_a, (engaged ? 0.85 : 0.3) * taut * clamp((A.y - this.com.y + 1) / 3, 0.15, 1));
     this.orient(_b, hd, this.qT);
+  }
+  // low and fast over the ground: leaves and dust fly up behind you
+  skim(dt) {
+    const v = this.vel, hs = Math.hypot(v.x, v.z); if (hs < FEEL.skim[1] || (this.skimT -= dt) > 0) return; const room = this.room(); if (room > FEEL.skim[0]) return; this.skimT = 0.05;
+    const y = this.com.y - COM - room, F = this.g.fun, back = 0.5 / hs, x = this.com.x - v.x * back, z = this.com.z - v.z * back; this.H.fx.puff('dust', x, y + 0.15, z, { speed: 1.6, up: 0.7, life: 0.7, size: 0.5, alpha: 0.3, color: '#cbbfa6' });
+    if (F && F.fx && y < 0.5 && this.g.surface && this.g.surface.kind(x, z) === 'grass') F.fx.burst('leaf', x, y + 0.2, z, 2, { speed: 2.4, up: 1.3 });
   }
   // one short step of the pendulum: speeds only (move() does the moving, so nothing is ever pulled through a wall)
   swingStep(h, ctl, engaged) {
@@ -909,7 +928,7 @@ export class Air {
     P.obj.updateMatrixWorld(true);
     const h0 = this.poser.char ? this.poser.hand(this.mode === 'zip' ? 0 : this.arm, _a) : null;
     const L0 = this.lines[0], L1 = this.lines[1];
-    if (L0.state !== 'off') L0.update(dt, L0.state === 'snap' || L0.state === 'miss' && L0.p >= 1 ? null : h0, cam, t);
+    if (L0.state !== 'off') L0.update(dt, L0.state === 'snap' || L0.state === 'miss' && L0.p >= 1 ? null : h0, cam, t, this.gold && this.mode === 'swing');
     if (L1.state !== 'off') { const h1 = this.poser.char ? this.poser.hand(this.mode === 'zip' ? 1 : this.P.char.arms.findIndex(x => x.s < 0), _b) : null; L1.update(dt, L1.state === 'snap' ? null : h1, cam, t); if (this.mode !== 'zip' && L1.state === 'hold' && L1.t > 0.08) L1.release(); }
     if (L0.state === 'hold' && this.mode !== 'swing' && this.mode !== 'zip') L0.release();
     if (this.poser.char) {

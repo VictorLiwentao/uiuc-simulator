@@ -52,6 +52,13 @@ function stashPill(c, a) {
   c.fillStyle = '#fff4dc'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(t, -w / 2 + 24, 1);
 }
 
+// a cardinal that has not joined your flock yet (src/cardinals): its crested head
+function birdDot(c) {
+  c.fillStyle = '#fff4ea'; c.strokeStyle = '#8f1720'; c.lineWidth = 2.5; c.beginPath(); c.arc(0, 0, 13, 0, 7); c.fill(); c.stroke();
+  c.fillStyle = '#d8202c'; c.beginPath(); c.moveTo(-8, -9); c.quadraticCurveTo(1, -8, 4, -2.5); c.quadraticCurveTo(5, 5, -1, 8); c.quadraticCurveTo(-8, 7, -7.5, 0); c.quadraticCurveTo(-7, -4, -8, -9); c.closePath(); c.fill();
+  c.fillStyle = '#1a1214'; c.beginPath(); c.arc(3, 0.5, 2.6, 0, 7); c.fill(); c.fillStyle = '#ff8a2a'; c.beginPath(); c.moveTo(4.5, -2); c.lineTo(10, 1); c.lineTo(4.5, 3.6); c.closePath(); c.fill();
+}
+
 export class Tabs {
   constructor(fun) {
     this.fun = fun; const g = this.g = fun.g;
@@ -120,6 +127,7 @@ export class Tabs {
     if (!out || now > this._iconsT) {
       out = this._icons = []; this._iconsT = now + 500; this._goal = { x: 0, z: 0, k: 'goal' };
       if (this.g.finds) for (const a of this.g.finds.areas()) out.push({ x: a.x, z: a.z, k: 'stash', e: a });   // (how many stashes are found in each part of campus)
+      if (this.g.cardinals) for (const b of this.g.cardinals.homes()) out.push(b);   // (the cardinals not followed yet)
       for (const e of fun.games.list) if (e.map !== false) for (const p of fun.games.spots(e)) out.push({ x: p[0], z: p[1], k: 'game', e });
       for (const n of Object.values(fun.quests.npcs)) if (n.mark) out.push({ x: n.x, z: n.z, k: n.mark });
       this._n = out.length;
@@ -130,6 +138,7 @@ export class Tabs {
   drawIcon(c, k, X, Y, s = 1, e = null) {
     if (k === 'game') { drawBadge(c, e.icon, X, Y, s * 0.95, e.color); return; }
     c.save(); c.translate(X, Y); c.scale(s, s);
+    if (k === 'bird') { birdDot(c); c.restore(); return; }
     if (k === 'stash') { stashPill(c, e); c.restore(); return; }
     if (k === 'goal') { c.rotate(Math.PI / 4); c.fillStyle = '#ffcf5a'; c.strokeStyle = '#0d1a30'; c.lineWidth = 3; c.fillRect(-8, -8, 16, 16); c.strokeRect(-8, -8, 16, 16); }
     else { c.fillStyle = '#0d1a30'; c.strokeStyle = k === '?' ? '#e8f0ff' : '#ffcf5a'; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, 13, 0, 7); c.fill(); c.stroke(); c.fillStyle = c.strokeStyle; c.font = '900 17px -apple-system, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(k, 0, 1); }
