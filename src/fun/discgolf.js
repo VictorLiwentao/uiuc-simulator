@@ -168,7 +168,7 @@ export class DiscGolf {
   update(dt) {
     const g = this.g, P = g.player, H = this.hole, nearQuad = Math.abs(P.pos.x) < 260 && P.pos.z > -330 && P.pos.z < 330;   // baskets and signs only matter near the Quad
     for (const m of [this.baskets, this.poles, this.chains, this.carts]) m.visible = nearQuad;
-    for (let i = 0; i < HOLES.length; i++) { const h = HOLES[i]; h.sign.visible = nearQuad && !H && Math.hypot(P.pos.x - h.tee[0], P.pos.z - h.tee[1]) < 40; }
+    for (let i = 0; i < HOLES.length; i++) { const h = HOLES[i]; h.sign.visible = nearQuad && !H && !(this.shut && this.shut(h.tee[0], h.tee[1])) && Math.hypot(P.pos.x - h.tee[0], P.pos.z - h.tee[1]) < 40; }
     if (!nearQuad) { if (H) this.end(); return; }
     const play = g.state === 'play', fast = H && (this.disc.state === 'fly' || this.disc.state === 'roll');
     if (play && !fast) { this.clock += dt; this.rollers(); }

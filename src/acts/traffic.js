@@ -334,7 +334,8 @@ export class Traffic {
   }
   lodAt(d) { return d < this.pedNear ? 0 : d < this.pedMid ? 1 : 2; }
   // people are skinned on the graphics card, every one sent to it costs as much on screen or off: send only those in view
-  seen(x, z, d) { if (d < 12) return true; this.sphC.center.set(x, 1, z); return this.fr.intersectsSphere(this.sphC); }
+  // (hush: a place where something is set up for a while and nobody walks or rides through, src/commence)
+  seen(x, z, d) { if (this.hush && this.hush(x, z)) return false; if (d < 12) return true; this.sphC.center.set(x, 1, z); return this.fr.intersectsSphere(this.sphC); }
   // the matrix of someone at (x, z) facing yaw, h as tall as they come
   pose(x, z, yaw, h) { const e = this.o.matrix.elements, c = Math.cos(yaw) * h, s = Math.sin(yaw) * h; e[0] = e[10] = c; e[2] = -s; e[8] = s; e[5] = h; e[12] = x; e[13] = 0; e[14] = z; }
   // One walker this frame: their stride (locked to how fast they really go), the umbrella arm coming up in rain, an idle

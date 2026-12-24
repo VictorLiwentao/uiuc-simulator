@@ -422,7 +422,7 @@ export class Player {
     const p = c.lampAt || { x: 0.075, y: 0.37, z: 0.112 };   // on the chest, left of centre
     const h = lampHousing(0.026, 0.036, this._lampM); h.position.set(p.x, p.y, p.z + 0.018); c.chest.add(h);
     const l = lampLens(0.021); l.position.set(p.x, p.y, p.z + 0.0365); c.chest.add(l);
-    this.chestLens = l;
+    this.chestLens = l; this.chestLamp = h;
   }
   // Returns false when the switch has to wait (still on the board up in the air: it lands first, then swaps).
   setBike(on) {

@@ -63,6 +63,7 @@ const mkPose = (o, base) => { const a = base ? Float32Array.from(base) : new Flo
 const STAND = mkPose({ hp: 0.12, t0: 0.75, t1: 0.45, t2: 0.25, t3: 0.0, t4: -0.3 });
 const MOVE = mkPose({ hp: 0.05, t0: 0.34, t1: 0.14, t2: 0.06, t3: 0.0, t4: 0.06 });
 const SIT = mkPose({ pitch: 1.12, lift: -0.004, spine: 0.28, hp: -1.0, aL: -0.35, aR: -0.35, fL: 1.75, fR: 1.75, aIn: 0.2, t0: 1.2, t1: 0.9, t2: 0.45, t3: 0.05, t4: -0.45 });
+export const SITTING = SIT;   // (for a troupe that sits somewhere else: src/commence)
 const EAT = mkPose({ hp: -1.1, aL: -0.12, aR: -0.12, fL: 2.1, fR: 2.1, aIn: 0.34 }, SIT);
 const GROOM = mkPose({ hp: -1.3, aL: 0.05, aR: 0.05, fL: 2.5, fR: 2.5, aIn: 0.38 }, SIT);
 const STRETCH = mkPose({ pitch: 1.34, lift: 0.022, spine: 0.12, hp: -0.7, aL: 0.7, aR: 0.7, fL: 0.85, fR: 0.85, aIn: 0.25 }, SIT);
