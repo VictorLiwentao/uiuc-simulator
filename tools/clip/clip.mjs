@@ -8,12 +8,11 @@ const EDL = JSON.parse(fs.readFileSync(path.join(dir, 'edl.json'), 'utf8'));
 let at = 0; for (const e of EDL) { e.at = at; e.sec = e.bars * BAR; at += e.sec; } const total = at;
 const run = (a) => { const r = spawnSync(FF, ['-y', '-loglevel', 'error', ...a], { stdio: ['ignore', 'inherit', 'inherit'] }); if (r.status) throw Error('ffmpeg'); };
 // ---- the words, as pictures with nothing behind them
-const css = fs.readFileSync(new URL('../../src/title.js', import.meta.url), 'utf8').includes('--font') ? '' : '';
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new' }), p = await b.newPage(); await p.setViewport({ width: +W, height: +H });
 const FONT = `"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif`, UI = `-apple-system, "Segoe UI", Roboto, Arial, sans-serif`, u = Math.min(+W, +H) / 100;
 for (const [i, e] of EDL.entries()) { if (!e.words && !e.card) continue;
-  await p.setContent(`<style>${css} * { margin: 0; box-sizing: border-box; } body { width: 100vw; height: 100vh; color: #f7efe0; -webkit-font-smoothing: antialiased; }
-    .w { position: absolute; left: 0; right: 0; bottom: ${tall ? 24 : 9}vh; text-align: center; font: 800 ${tall ? 6.6 : 5.4}${''}px ${UI}; font-size: ${(tall ? 6.4 : 5) * u}px; letter-spacing: -.01em; text-shadow: 0 ${0.3 * u}px ${2.4 * u}px rgba(6,12,26,.9), 0 0 ${0.6 * u}px rgba(6,12,26,.75); padding: 0 6vw; text-wrap: balance; }
+  await p.setContent(`<style>* { margin: 0; box-sizing: border-box; } body { width: 100vw; height: 100vh; color: #f7efe0; -webkit-font-smoothing: antialiased; }
+    .w { position: absolute; left: 0; right: 0; ${e.top ? 'top' : 'bottom'}: ${tall ? (e.top ? 15 : 24) : 8}vh; text-align: center; font: 800 ${(tall ? 7.4 : 6.2) * u}px ${UI}; letter-spacing: -.01em; text-shadow: 0 ${0.3 * u}px ${2.4 * u}px rgba(6,12,26,.9), 0 0 ${0.6 * u}px rgba(6,12,26,.75); padding: 0 6vw; text-wrap: balance; }
     .c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: ${tall ? 'center' : 'center'}; text-align: center; background: radial-gradient(ellipse ${tall ? '95% 42%' : '62% 62%'} at 50% 50%, rgba(8,14,28,.78) 0%, rgba(8,14,28,.5) 55%, rgba(8,14,28,0) 100%); }
     .c h1 { font: 400 ${(tall ? 15.5 : 15) * u}px/1 ${FONT}; letter-spacing: .01em; text-shadow: 0 ${0.4 * u}px ${3 * u}px rgba(6,12,26,.8); } .c h1 em { font-style: italic; opacity: .94; }
     .c .s { margin-top: ${3 * u}px; font: 600 ${(tall ? 4.3 : 3.7) * u}px ${UI}; color: #ffd3a4; } .c .l { margin-top: ${4 * u}px; font: 800 ${(tall ? 5.3 : 4.4) * u}px ${UI}; background: #ff5f05; color: #fff; padding: ${1.7 * u}px ${3.6 * u}px; border-radius: ${9 * u}px; }</style>

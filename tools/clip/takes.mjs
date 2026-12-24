@@ -5,7 +5,7 @@ import { build } from 'esbuild'; import path from 'node:path'; import fs from 'n
 const [url, out, W, H, which] = process.argv.slice(2), here = import.meta.dirname, t0 = Date.now(), log = (...a) => console.log(((Date.now() - t0) / 1000).toFixed(0) + ' s', ...a);
 // name: [what to set up, seconds that pass before the camera runs, seconds on film]
 export const TAKES = {
-  flockQuad: ['suit("foellinger", 9)', 0.6, 13], flockUnion: ['suit("union", 9)', 0.6, 13], flockAltgeld: ['suit("altgeld", 9)', 0.6, 13],
+  flockQuad: ['suit("foellinger", 9)', 0.6, 13], flockUnion: ['suit("union", 9)', 0.6, 16], flockAltgeld: ['suit("altgeld", 9)', 0.6, 13],
   heaps: ['world("loose")', 0.3, 9], vines: ['world("vines")', 2, 10], tower: ['tower()', 45, 9], lane: ['lane()', 3, 10], tide: ['tide()', 3, 8],
 };
 if (which) {
