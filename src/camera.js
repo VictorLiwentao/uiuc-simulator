@@ -122,7 +122,7 @@ export class CameraRig {
     this.headUp += ((board ? 1.45 : player.riding ? 1.75 : 1.6) - this.headUp) * Math.min(1, dt * 6);
     const raw = this.tmp.set(player.pos.x, (player.camY !== undefined && !board && !player.riding && !(X && X.dist) ? player.camY : player.pos.y) + this.headUp, player.pos.z);
     if (!this.hasHead || this.headS.distanceTo(raw) > (board || (X && X.dist) ? 12 : 6)) { this.headS.copy(raw); this.hasHead = true; }
-    else this.headS.lerp(raw, 1 - Math.exp(-dt * 16));
+    else this.headS.lerp(raw, 1 - Math.exp(-dt * (X && X.fly ? 24 : 16)));   // (at 40 m/s every bit of lag is metres)
     const head = this.headS;
     const air = !!(X && X.fly), yaw = air || this.swerve ? this.dodge(dt, air, head, pitch, want) : this.yaw;
     // shoulder offset to the right

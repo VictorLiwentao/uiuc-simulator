@@ -302,7 +302,7 @@ export class Air {
     const sp = this.speedG, C = this.cam, T = this.camT;
     this.punch = Math.max(0, this.punch - dt * 14);
     const flying = this.mode !== 'roof' && this.mode !== 'land';
-    T.dist = flying ? 0.8 + smooth(8, 46, sp) * 4.8 + (this.mode === 'swing' ? 0.8 : 0) : 0;
+    T.dist = flying ? 0.7 + smooth(8, 46, sp) * 2.5 + (this.mode === 'swing' ? 0.5 : 0) : 0;   // (not further: you are to stay large on the screen, the wide lens tells the speed)
     T.fov = flying ? smooth(14, 50, sp) * 16 + this.punch : 0;
     T.pitch = flying ? clamp(-this.vel.y * 0.006, -0.1, 0.22) : 0;
     // the camera leans into a turn, a little (not for those who asked their device for less motion)

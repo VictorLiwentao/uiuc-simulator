@@ -14,7 +14,7 @@ import { ROUTES } from './routes.js';
 import { Birds } from './look.js';
 import { BirdSound } from './sound.js';
 
-const SEE = 230, HEAR = 75, SIZE = { lead: 1.15, flock: 0.55, shoulder: 0.27 };   // m; m from beak to tail (a real one is 0.22: these are to be seen from behind at 20 m/s)
+const SEE = 230, HEAR = 75, SIZE = { lead: 1.15, flock: 0.78, shoulder: 0.27 };   // m; m from beak to tail (a real one is 0.22: these are to be seen from behind at 20 m/s)
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const FLY = { air: 1, swing: 1, glide: 1, zip: 1, wall: 1 };
 const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18.5c4.6 1 10-.4 12-5.5l3.5-1.8-3-1.4C15.8 6.900 13.500 5 11 3.500c.2 2-.4 3-1.500 4.500C7.500 11 6.500 14.500 4 18.500z"/><path d="M8 12.500c2 .2 3.600 1.300 4.600 3.300"/><circle cx="13.600" cy="8.900" r=".9" fill="currentColor" stroke="none"/></svg>';
@@ -130,7 +130,7 @@ export class Cardinals {
       }
       B.k += ((this.out > 0 ? 1 : 0) - B.k) * Math.min(1, dt * (up ? 3 : 1.4)); if (!up && this.out <= 0 && B.k < 0.03) { B.on = false; continue; }
       // beside you and a little ahead, wider and higher along each wing of the flock; close in where walls are near
-      const w = Math.sin(this.t * 1.3 + i * 1.9), fwd = 1.5 + r * 1.15 + hs * 0.09 + w * 0.4, rise = up ? 0.7 + r * 0.42 + 0.3 * Math.sin(this.t * 1.7 + i * 2.3) : 7 + r * 2 + (1 - this.out) * 14; let lat = s * (2.3 + r * 1.05 + 0.35 * w), tx = x + D.x * fwd + rx * lat, tz = z + D.z * fwd + rz * lat; const ty = y + rise;
+      const w = Math.sin(this.t * 1.3 + i * 1.9), fwd = 0.9 + r * 0.95 + hs * 0.035 + w * 0.3, rise = up ? 0.75 + r * 0.4 + 0.3 * Math.sin(this.t * 1.7 + i * 2.3) : 7 + r * 2 + (1 - this.out) * 14; let lat = s * (2.1 + r * 0.95 + 0.3 * w), tx = x + D.x * fwd + rx * lat, tz = z + D.z * fwd + rz * lat; const ty = y + rise;
       if (up && g.gadgets.sky.blockAt(tx, tz, ty)) { lat *= 0.25; tx = x + D.x * 0.6 + rx * lat; tz = z + D.z * 0.6 + rz * lat; }
       if (!B.on) { B.on = true; B.k = 0; B.p.set(tx + rx * s * 5, ty + 5, tz + rz * s * 5); B.fold = 0; }
       if (v) B.p.addScaledVector(v, dt * 0.92); B.fly(dt, tx, ty, tz, 3.4 - r * 0.25); if (v) B.aim(0, v.x, v.y * 0.8, v.z), B.v.lerp(_v.set(v.x, v.y * 0.8, v.z), Math.min(1, dt * 6));
