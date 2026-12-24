@@ -3,7 +3,7 @@
 // a script. All levels are LUFS with the effects slider where it starts (mixer.js); recordings come from bank.js, and
 // where one is not here yet the old synthesised sound in acts/audio.js or gadgets/audio.js is heard instead.
 import { bus } from '../bus.js';
-import { DIP } from './mixer.js';
+import { DIP, STEPS, ONE } from './mixer.js';
 import { Loop } from './bank.js';
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), lerp = (a, b, u) => a + (b - a) * clamp(u, 0, 1), rnd = Math.random;
@@ -12,6 +12,7 @@ const WHEEL = 2 * Math.PI * 0.34, PAWLS = 18;        // metres a turn, clicks a 
 const TICKS = Array.from({ length: 13 }, (_, i) => 5 * Math.pow(1.32, i));   // clicks a second in each prepared loop: close enough that a click hardly changes pitch
 const STEP = { paved: 'paved', path: 'paved', tunnel: 'paved', street: 'street', grass: 'grass', snow: 'snow', wood: 'wood', hall: 'hall', gravel: 'gravel' };
 export const GROUND = { grass: 'grass', brick: 'paved', stone: 'hall', plastic: 'wood' };   // what the little planets are made of
+const LIGHT = 3.2;                                   // m/s: a drop of half a metre
 const CARS = 3, HEAR = 60;                           // cars heard at once, metres
 
 export const blank = () => ({ on: true, mode: 'foot', v: 0, vy: 0, pedal: false, ground: true, gy: 0, surf: 'path', inside: false, under: false, rain: 0, snow: 0, wind: 0, day: 1,
@@ -138,16 +139,17 @@ export class Foley {
   // a step on this kind of ground; false: no recording yet
   step(kind, gain = 1, soft = 0) {
     const n = STEP[kind] || 'paved', M = this.a.mix; if (!this.bank) return false; this.foot ^= 1;
-    const run = gain > 1.1; if (n === 'snow' && !this.bank.has('wet')) { this.wantWet = true; return false; }
-    return this.bank.hit(n, M.move, (run ? -25.5 : -26.5) + 6 * Math.log2(clamp(gain, 0.3, 1.6) / (run ? 1.3 : 0.9)) + soft, { rate: run ? 1.06 : 0.97, pan: this.foot ? 0.1 : -0.1, vary: 0.1, soft: 2.5, verb: kind === 'tunnel' ? [this.a.verb, 0.5] : null });
+    const run = gain > 1.1, G = run ? STEPS.run : STEPS.walk; if (n === 'snow' && !this.bank.has('wet')) { this.wantWet = true; return false; }
+    return this.bank.hit(n, M.move, G.lufs + 6 * Math.log2(clamp(gain, 0.3, 1.6) / (run ? 1.3 : 0.9)) + soft, { rate: G.rate, lp: G.lp, att: G.att, dur: n === 'snow' ? 0 : ONE, rel: 0.014, pan: this.foot ? 0.08 : -0.08, vary: 0.12, soft: 3, verb: kind === 'tunnel' ? [this.a.verb, 0.5] : null });
   }
   // main.js says "landed" the frame it happens; a move of its own (bus 'move') may say so too, with the speed
-  touch() { this.dueLand = Math.max(2, -this.vyMin || 4); }
+  // (off a kerb or a stair is a step, not a landing: LIGHT m/s and less make no sound of their own)
+  touch() { const h = -this.vyMin || 0; if (h > LIGHT) this.dueLand = h; }
   land(h, surf, soft = 0) {
     this.landed = this.t; const B = this.bank, M = this.a.mix, k = clamp((h - 2) / 24, 0, 1), n = STEP[surf] || 'paved';
-    if (!B.hit(n === 'snow' && !B.has('wet') ? 'grass' : n, M.move, -25 + 5 * k + soft, { rate: 0.9 })) { this.a.oldLand(); return; }
-    B.hit(n === 'snow' && !B.has('wet') ? 'grass' : n, M.move, -28 + 5 * k + soft, { rate: 0.84, when: 0.035 });
-    B.hit('land', M.move, -30 + 11 * k + soft, { rate: 1 - 0.3 * k, lp: 1600 + 3000 * k });
+    if (!B.hit(n === 'snow' && !B.has('wet') ? 'grass' : n, M.move, -30 + 10 * k + soft, { rate: 0.9, lp: 3500 + 6000 * k })) { this.a.oldLand(); return; }
+    B.hit(n === 'snow' && !B.has('wet') ? 'grass' : n, M.move, -33 + 10 * k + soft, { rate: 0.84, when: 0.035, lp: 3500 + 6000 * k });
+    B.hit('land', M.move, -33 + 14 * k + soft, { rate: 1 - 0.3 * k, lp: 1600 + 3000 * k });
     if (k > 0.25) B.hit('flap', M.move, -33 + 6 * k + soft, { when: 0.02 });
   }
   door() { if (this.bank && this.a.ctx.state === 'running') this.bank.hit('door', this.a.mix.world, -29, { vary: 0.12 }); }

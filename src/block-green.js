@@ -11,7 +11,7 @@ import { U, fogify } from './env.js';
 import { RICH, RICH_ZONE, inRich } from './block.js';
 import { params } from './config.js';
 import { plantRich, RICH_KINDS } from './block-trees.js';
-import { Clutter } from './block-clutter.js';
+import { Clutter, warmChalk } from './block-clutter.js';
 
 export const GREEN = {
   tile: 1.5,              // metres, the litter picture
@@ -188,14 +188,14 @@ export function across(S, x, z, max = 30) {
 export class BlockGreen {
   constructor(game) {
     this.g = game; this.on = false; this.built = false; this.group = new THREE.Group(); this.group.name = 'block-green'; this.group.visible = false; game.scene.add(this.group);
-    this.v = -1; this.puff = 0; this.px = this.pz = 1e9; this.wait = [];
+    this.v = -1; this.puff = 0; this.px = this.pz = 1e9; this.wait = []; warmChalk();
   }
   near(p, m) { const Z = RICH_ZONE; return p.x > Z[0] - m && p.x < Z[2] + m && p.z > Z[1] - m && p.z < Z[3] + m; }
   update(dt, focus) {
     const g = this.g, on = !g.indoors && this.near(focus, 170); if (this.group.visible !== on) this.group.visible = on;
     if (!loading && this.near(focus, 420)) loadGreen(g.quality);
     if (!on) return;
-    if (!this.built && TEX.done && !g.arriving) { this.built = true; this.streets = richStreets(g.world); this.strew(); this.drifts(); this.fly(); }
+    if (!this.begun && TEX.done && !g.arriving) { this.begun = true; const me = this; g.chores.add(function* () { me.streets = richStreets(g.world); yield; yield* me.strew(); yield* me.drifts(); yield; me.fly(); me.built = true; }); }
     if (!this.built) return;
     // pots and boards once the houses along the street stand (before that a plain block is in each one's place); not for ever: one may never come
     if (!this.clutter && (g.landmarks.ready(ZONE_AT[0], ZONE_AT[1], ZONE_AT[2]) || (this.waited = (this.waited || 0) + dt) > 20)) this.clutter = new Clutter(g, this, TEX);
@@ -224,7 +224,7 @@ export class BlockGreen {
   }
   free(x, z) { return inRich(x, z) && !this.g.collision.inside(x, z); }
 
-  strew() {
+  *strew() {
     const g = this.g, T = g.trees, r = rng(4), S = g.surface, W = this.streets, P = [], trees = [];
     for (let i = 0; i < T.x.length; i++) if (T.v[i] >= T.rich && inRich(T.x[i], T.z[i], 4)) trees.push({ x: T.x[i], z: T.z[i], h: T.h[i], w: T.col[i * 4 + 3], of: OF[RICH_KINDS[T.v[i] - T.rich].name] });
     this.trees = trees;
@@ -236,17 +236,17 @@ export class BlockGreen {
       const set = r() < 0.14 ? DRY : t && r() < 0.8 ? t.of : r() < 0.5 ? MAPLE : r() < 0.6 ? POINT : SPRIG;
       P.push([x, z, ...set[Math.floor(r() * set.length)]]);
     };
-    for (const s of W) for (let i = 0, n = s.L * 2 * (s.hw + 5) * GREEN.strewn; i < n; i++) { const u = r() * s.L, v = (r() - 0.5) * 2 * (s.hw + 5), x = s.ax + s.tx * u, z = s.az + s.tz * u; if (inRich(x, z, 8) && noise(x * 0.23, v * 0.34 + z * 0.2) > 0.2 + 0.55 * r()) add(s.ax + s.tx * u - s.tz * v, s.az + s.tz * u + s.tx * v); }
-    for (const t of trees) {
+    for (const s of W) for (let i = 0, n = s.L * 2 * (s.hw + 5) * GREEN.strewn; i < n; i++) { if (!(i & 31)) yield; const u = r() * s.L, v = (r() - 0.5) * 2 * (s.hw + 5), x = s.ax + s.tx * u, z = s.az + s.tz * u; if (inRich(x, z, 8) && noise(x * 0.23, v * 0.34 + z * 0.2) > 0.2 + 0.55 * r()) add(s.ax + s.tx * u - s.tz * v, s.az + s.tz * u + s.tx * v); }
+    for (const t of trees) { yield;
       for (let i = 0; i < GREEN.perTree * (0.6 + 0.8 * r()); i++) { const a = r() * 6.283, d = Math.sqrt(-2 * Math.log(1 - r() * 0.985)) * t.h * 0.23; add(t.x + Math.cos(a) * d + 0.7, t.z + Math.sin(a) * d); }
       for (let i = 0; i < GREEN.perPit; i++) add(t.x + (r() - 0.5) * 1.9, t.z + (r() - 0.5) * 1.9, true);
     }
-    this.kerbs = this.kerbLines();
-    for (const K of this.kerbs) for (let i = 0; i < K.L * GREEN.perKerb; i++) { const u = r() * K.L, w = this.heap(K, u); if (r() > w + 0.12) continue; const v = -0.05 - Math.pow(r(), 1.7) * 1.1; add(K.x + K.tx * u + K.nx * v, K.z + K.tz * u + K.nz * v, true); }
+    yield; this.kerbs = this.kerbLines(); yield;
+    for (const K of this.kerbs) for (let i = 0; i < K.L * GREEN.perKerb; i++) { if (!(i & 31)) yield; const u = r() * K.L, w = this.heap(K, u); if (r() > w + 0.12) continue; const v = -0.05 - Math.pow(r(), 1.7) * 1.1; add(K.x + K.tx * u + K.nx * v, K.z + K.tz * u + K.nz * v, true); }
     // into patches that are drawn or not as a whole, in no order, so a part of one is an even thinning
     const C = 24, by = new Map(); for (const p of P) { const k = Math.floor(p[0] / C) + ',' + Math.floor(p[1] / C); let a = by.get(k); if (!a) by.set(k, a = []); a.push(p); }
     const geo = leafGeo(), mat = leafMaterial(false, !!g.quality.aa), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), s3 = new THREE.Vector3(); this.chunks = []; let total = 0;
-    for (const [key, a] of by) {
+    for (const [key, a] of by) { yield;
       const gg = geo.clone(), al = new Float32Array(a.length * 4), m = new THREE.InstancedMesh(gg, mat, a.length), arr = m.instanceMatrix, list = [];
       a.forEach(([x, z, cell, size], i) => {
         const s = size * GREEN.size * (0.75 + 0.45 * r()), e = (r() - 0.5) * 0.5, f = (r() - 0.5) * 0.5, lift = 0.007 + s * 0.22 * (Math.abs(e) + Math.abs(f)) + r() * 0.004;
@@ -279,7 +279,7 @@ export class BlockGreen {
     const x = K.x + K.tx * u, z = K.z + K.tz * u; let t = 0; for (const q of this.trees) { const d2 = (q.x - x) ** 2 + (q.z - z) ** 2; if (d2 < 200) t += Math.exp(-d2 / 42); }
     const n = noise(x * 0.31 + z * 0.17, z * 0.23 - x * 0.05), m = noise(x * 1.1 + 40, z * 1.1); return Math.min(1, (0.2 + 0.75 * Math.min(1.15, t)) * (0.35 + 0.95 * n) * (0.7 + 0.5 * m));
   }
-  drifts() {
+  *drifts() {
     const pos = [], aD = [], idx = [], list = [], g = this.g, S = g.surface; let attr = null;
     const vert = (x, z, d, up, hx = x, hz = z) => { const i = pos.length / 3; pos.push(x, S.guess(hx, hz) + up, z); aD.push(d); list.push({ x: hx, z: hz, i, up }); return i; };
     // a strip along something upright: from its foot (0) out into the open, the way (-nx, -nz)
@@ -293,11 +293,11 @@ export class BlockGreen {
         prev = first;
       }
     };
-    for (const K of this.kerbs) strip(K, [0, 0.14, 0.34, 0.7, 1.15], [1, 1, 0.72, 0.3, 0], [0.035, 0.03, 0.014, 0.004, 0.001], (u) => this.heap(K, u));
+    for (const K of this.kerbs) { yield; strip(K, [0, 0.14, 0.34, 0.7, 1.15], [1, 1, 0.72, 0.3, 0], [0.035, 0.03, 0.014, 0.004, 0.001], (u) => this.heap(K, u)); }
     // at the foot of the walls along the walks, in the odd corner
-    for (const K of this.walls()) strip(K, [0, 0.12, 0.3, 0.6], [1, 0.8, 0.35, 0], [0.02, 0.014, 0.005, 0.001], (u) => { const x = K.x + K.tx * u, z = K.z + K.tz * u, h = noise(x * 0.45 + 9, z * 0.45); return Math.max(0, h - 0.42) * 1.5; }, 0.5);
+    yield; const WL = this.walls(); for (const K of WL) { yield; strip(K, [0, 0.12, 0.3, 0.6], [1, 0.8, 0.35, 0], [0.02, 0.014, 0.005, 0.001], (u) => { const x = K.x + K.tx * u, z = K.z + K.tz * u, h = noise(x * 0.45 + 9, z * 0.45); return Math.max(0, h - 0.42) * 1.5; }, 0.5); }
     // the pits, and out over their edge
-    for (const t of this.trees) {
+    for (const t of this.trees) { yield;
       const R = [0.17, 0.45, 0.75, 1.15, 1.75], D = [0.95, 0.9, 0.72, 0.36, 0], n = 18, first = pos.length / 3, k = 0.75 + 0.4 * noise(t.x, t.z), ex = 0.85 + 0.4 * noise(t.z, t.x);
       for (let j = 0; j < R.length; j++) for (let i = 0; i < n; i++) { const a = i / n * 6.283, q = j > 1 ? ex * (0.85 + 0.35 * noise(t.x + Math.cos(a) * 2, t.z + Math.sin(a) * 2)) : 1; const x = t.x + Math.cos(a) * R[j] * q, z = t.z + Math.sin(a) * R[j] * q; vert(x, z, this.g.collision.inside(x, z) ? 0 : D[j] * k, 0.01 + 0.02 * D[j]); }
       for (let j = 0; j < R.length - 1; j++) for (let i = 0; i < n; i++) { const a = first + j * n + i, b = first + j * n + (i + 1) % n; idx.push(a, b + n, a + n, a, b, b + n); }

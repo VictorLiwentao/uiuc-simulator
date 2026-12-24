@@ -12,7 +12,7 @@ const TITLE_TABS = new Set(['travel', 'settings', 'controls']);
 
 const CSS = `
 #gmenu { position: fixed; inset: 0; z-index: 48; display: flex; flex-direction: column; font-family: var(--ui); color: var(--ink);
-  background: radial-gradient(ellipse at 50% -10%, rgba(25,52,92,0.82), rgba(8,14,28,0.94) 72%); -webkit-backdrop-filter: blur(14px) saturate(1.1); backdrop-filter: blur(14px) saturate(1.1);
+  background: radial-gradient(ellipse at 50% -10%, rgba(25,52,92,0.95), rgba(8,14,28,0.975) 72%);
   opacity: 0; pointer-events: none; transition: opacity 0.22s ease; }
 #gmenu.open { opacity: 1; pointer-events: auto; }
 .gm-top { display: flex; align-items: center; gap: 24px; padding: calc(18px + var(--sat)) 4vw 0; }
@@ -304,7 +304,7 @@ export class GameMenu {
         <div class="row"><span>Text size</span>${chips('s-text', [['1', 'Normal'], ['1.15', 'Large'], ['1.3', 'Extra large']], localStorage.getItem('uiuc.text') || '1')}</div>
         <div class="row"><span>Quality</span>${chips('s-q', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], q)}</div>
         ${g.quality && g.quality.auto && g.scaler ? `<div class="gm-note" id="s-auto">${autoNote(g)}</div>` : ''}
-        ${g.post && g.post.available ? `<div class="row"><span>Bloom and colour</span>${chips('s-fx', [[1, 'On'], [0, 'Off']], g.post.enabled ? 1 : 0)}</div>
+        ${g.post && g.post.available ? `<div class="row"><span>Bloom and colour</span>${chips('s-fx', [[1, 'On'], [0, 'Off']], g.post.fx ? 1 : 0)}</div>
         <div class="row"><span>Ambient shadows</span>${chips('s-ao', [[1, 'On'], [0, 'Off']], g.post.aoOn ? 1 : 0)}</div>` : ''}
         <div class="row"><span>Speed units</span>${chips('s-units', [['mph', 'mph'], ['kmh', 'km/h']], localStorage.getItem('uiuc.units') || 'mph')}</div>
         ${g.signs ? `<div class="row"><span>Signs over the games</span>${chips('s-signs', [[1, 'On'], [0, 'Off']], g.signs.on ? 1 : 0)}</div>` : ''}</div>

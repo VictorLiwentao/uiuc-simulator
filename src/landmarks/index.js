@@ -12,7 +12,7 @@
 // module's result listens with landmarks.onBuilt(batch => ...): told once a batch is finished (streaming.js) and shown.
 // Budget per landmark: <= ~20k triangles, <= 3 draw calls (merge parts with kit.merge, share kit.material()).
 import { makeKit, lmTrees, lmLamps } from './kit.js';
-import { layOnGround } from './lay.js';
+import { laySteps } from './lay.js';
 import { importRetry, moduleUrl, waitOr } from '../net.js';
 import { nextFrame } from '../frame.js';
 import { AREAS, CELL as AREA_CELL, META, TREES } from './areas.js';
@@ -263,7 +263,7 @@ function copyMeshProps(src, dst) {
   dst.userData = src.userData; dst.onBeforeRender = src.onBeforeRender; dst.onAfterRender = src.onAfterRender;
   dst.customDepthMaterial = src.customDepthMaterial; dst.customDistanceMaterial = src.customDistanceMaterial;
 }
-function splitMesh(THREE, o) {
+function* splitMesh(THREE, o) {      // (yields: where it may pause)
   const g0 = o.geometry;
   if (Array.isArray(o.material) || g0.groups.length > 1 || g0.morphAttributes.position) return null;
   if (!g0.boundingSphere) g0.computeBoundingSphere();
@@ -278,6 +278,7 @@ function splitMesh(THREE, o) {
   if (cells.size < 2) return null;
   const out = [];
   for (const tris of cells.values()) {
+    yield;
     const ng = new THREE.BufferGeometry();
     for (const [name, a] of Object.entries(g.attributes)) {
       const w = a.itemSize, src = a.array, dst = new src.constructor(tris.length * 3 * w);
@@ -315,7 +316,7 @@ async function splitObject(THREE, root, cull, detail, step = async () => {}) {
   const detail0 = detail, split = [];
   for (const o of todo) {
     detail = detail0 || /^parked-cars/.test(o.name);   // parked cars are street furniture wherever they stand
-    const parts = o.isInstancedMesh ? splitInstanced(THREE, o) : splitMesh(THREE, o);
+    let parts; if (o.isInstancedMesh) parts = splitInstanced(THREE, o); else { const it = splitMesh(THREE, o); let q = it.next(); while (!q.done) { await step(); q = it.next(); } parts = q.value; }
     if (!parts) { if (detail) cull.push({ m: o, detail, hidden: false }); continue; }
     const parent = o.parent, i = parent.children.indexOf(o);
     parent.remove(o);
@@ -598,7 +599,7 @@ export function createLandmarks(ctx) {
         // (its own walls only: other systems may add some while it pauses)
         ...(ctx.collision ? ctx.collision.polys.slice(nP0).filter(p => p.src === m.meta.name).map(p => [p.minx, p.minz, p.maxx, p.maxz]) : [])]) : null;
       await step();
-      try { out.laid = (out.laid || 0) + layOnGround(ctx.THREE, res.object, ctx.terrain); } catch (e) { console.error('landmark laying failed', m.meta.name, e); }
+      try { const it = laySteps(ctx.THREE, res.object, ctx.terrain); let q = it.next(); while (!q.done) { await step(); q = it.next(); } out.laid = (out.laid || 0) + q.value; } catch (e) { console.error('landmark laying failed', m.meta.name, e); }
       await step();
       await splitObject(ctx.THREE, res.object, cull, !!m.meta.detail, step);
       await step();

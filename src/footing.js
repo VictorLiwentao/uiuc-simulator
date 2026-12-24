@@ -12,11 +12,12 @@
 import * as THREE from 'three';
 import { TU } from './terrain.js';
 import { RIBBON } from './layers.js';
+import { Readback } from './readback.js';
 
 const TEXEL = 0.125;              // metres
 const LO = -0.3, HI = 0.34;       // the lowest and highest thing to stand on: from here up it is something to walk round
 const STEP = 0.2;                 // what one steps up: next to something higher (a bench's foot, a planter's rim) one stays down
-const MOVE = 0.13;                // made anew when the player is this share of the square away from its middle
+const MOVE = 0.19;                // made anew when the player is this share of the square away from its middle
 const NO_FLOOR = new Set([4, 6]);  // (materials.js's kinds: glass, roof tiles)
 
 const VS = /* glsl */`
@@ -145,10 +146,10 @@ export class Footing {
   // Once a frame, before the scene is drawn. (x, z): the player.
   update(dt, x, z) {
     this.t -= dt;
-    if (this.sync) this.fetch();
+    if (this.sync && !this.early) this.fetch();   // (early: main.js loop has asked at the start of the frame)
     const P = this.g.player, away = Math.max(Math.abs(x - this.cx), Math.abs(z - this.cz));
     if (this.job) { const J = this.job; if (Math.max(Math.abs(x - J.x), Math.abs(z - J.z)) > this.W * 0.3) this.job = null; else { this.slice(); return; } }
-    if (this.sync || this.g.indoors || this.t > 0 || P.pos.y > 12) return;
+    if (this.sync || this.away || this.g.indoors || this.t > 0 || P.pos.y > 12) return;
     const st = this.g.street, c = st && st.center;
     if (away < this.W * MOVE && c === this.street && this.count(this.cx, this.cz) === this.built) return;
     // a little ahead of someone moving fast
@@ -219,19 +220,30 @@ export class Footing {
   }
   // read back into a buffer on the graphics card's side, and fetched once it says that is done
   ask() {
+    if (this.early) {      // (the game running by itself: a worker does the waiting, readback.js)
+      const J = this.job, p = (this.reader = this.reader || new Readback(this.r)).read(this.rt, this.N);
+      if (p) { this.away = J; p.then((o) => { if (this.away !== J) return; this.away = null; if (o) this.take(J, o); else { this.cx = 1e9; this.t = 0; } }); return; }
+    }
     const gl = this.r.getContext(), n = this.data.length;
     if (!this.pbo) { this.pbo = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, n, gl.STREAM_READ); } else gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo);
     gl.readPixels(0, 0, this.N, this.N, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     this.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
   }
   fetch() {
-    const gl = this.r.getContext(), s = gl.clientWaitSync(this.sync, 0, 0);
+    const gl = this.r.getContext();
+    // (Chrome keeps a copy ready on this side once this says so, and only then; any other way the read waits for the card)
+    const said = this.early && gl.getSyncParameter(this.sync, gl.SYNC_STATUS) === gl.SIGNALED; if (this.early && !said && ++this.waited < 40) return;
+    const s = said ? gl.ALREADY_SIGNALED : gl.clientWaitSync(this.sync, 0, 0);
     if (s === gl.TIMEOUT_EXPIRED && ++this.waited < 12) return;   // (a dozen frames on it has long been done: a test's frames, run in one go, never hear so)
     gl.deleteSync(this.sync); this.sync = null;
     if (!this.next || s === gl.WAIT_FAILED) return;
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, this.data); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-    this.cx = this.next.x; this.cz = this.next.z; this.x0 = this.cx - this.W / 2; this.z0 = this.cz - this.W / 2;
-    this.next = null; this.ok = true; this.version++; this.stats.made++;
+    const J = this.next; this.next = null; this.take(J, this.data);
+  }
+  // in use from now on
+  take(J, data) {
+    this.data = data; this.cx = J.x; this.cz = J.z; this.x0 = this.cx - this.W / 2; this.z0 = this.cz - this.W / 2;
+    this.ok = true; this.version++; this.stats.made++;
   }
 }
 

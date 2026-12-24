@@ -398,19 +398,23 @@ class MaskRaster {
 // live packed in one Float64Array: as separate little arrays they held ~40 MB more and gave every major GC 0.3 M more
 // objects to trace. { n, get(i) } hands out ring i (the triangles as 6-number views).
 // every triangle of these landmarks that blocks lawn, as 6 decimetre numbers handed to sink (the same array each time)
-function landmarkTris(list, sink) {
+function landmarkTris(list, sink) { for (const _ of landmarkSteps(list, sink)) { /* all at once */ } }
+// (the same with places to pause: a big landmark takes 30 ms)
+function* landmarkSteps(list, sink) {
   const F = new Float64Array(6);
   for (const lm of list) {
     if (!lm.object) continue;
     lm.object.updateMatrixWorld(true);
-    lm.object.traverse((o) => {
-      if (!o.isMesh || o.isInstancedMesh || !o.geometry || !o.geometry.attributes.position) return;
+    const meshes = []; lm.object.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && o.geometry && o.geometry.attributes.position) meshes.push(o); });
+    for (const o of meshes) {
+      yield;
       const p = o.geometry.attributes.position, idx = o.geometry.index, e = o.matrixWorld.elements;
       const mat = Array.isArray(o.material) ? null : o.material;
       const mc = mat && mat.color, vc = mat && mat.vertexColors ? o.geometry.attributes.color : null;
       const cnt = idx ? idx.count : p.count;
       const wy = (k) => e[1] * p.getX(k) + e[5] * p.getY(k) + e[9] * p.getZ(k) + e[13];
       for (let i = 0; i + 2 < cnt; i += 3) {
+        if (i % 12288 === 12285) yield;
         const i0 = idx ? idx.getX(i) : i, i1 = idx ? idx.getX(i + 1) : i + 1, i2 = idx ? idx.getX(i + 2) : i + 2;
         const y0 = wy(i0), y1 = wy(i1), y2 = wy(i2);
         if (Math.max(y0, y1, y2) < 0.012 || Math.min(y0, y1, y2) > 1.5) continue;
@@ -424,7 +428,7 @@ function landmarkTris(list, sink) {
         if (Math.abs((F[2] - F[0]) * (F[5] - F[1]) - (F[4] - F[0]) * (F[3] - F[1])) < 0.1) continue;   // vertical: no footprint
         sink(F);
       }
-    });
+    }
   }
 }
 function landmarkFootprints(game) {
@@ -551,23 +555,26 @@ export class Grass {
 
   // landmarks built after load (streaming.js): their paving, steps and plinths keep the lawn out too. Their triangles
   // go into one growing packed array (not an array each); the mask repaints in the background if they are in view.
-  addLandmarks(batch) {
+  // (pause: a promise of when to go on; without it all is done at once. What is found is kept in step with the index, so
+  // the grass may be painted in between)
+  async addLandmarks(batch, pause = null) {
     if (!this.on) return;
-    let lt = this.lt || (this.lt = new Float64Array(6 * 16384)), n = this.nLt || 0;
-    const from = n;
-    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-    landmarkTris(batch, (F) => {
-      if ((n + 1) * 6 > lt.length) { const l2 = new Float64Array(lt.length * 2); l2.set(lt); lt = this.lt = l2; }
-      lt.set(F, n * 6); n++;
-      for (let q = 0; q < 6; q += 2) { const x = F[q] / 10, z = F[q + 1] / 10; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
-    });
-    this.nLt = n;
-    for (let i = from; i < n; i++) this.index.add(T_LTRI, i, lt.subarray(i * 6, i * 6 + 6), 0);
+    let T = new Float64Array(6 * 4096), m = 0; const box = [Infinity, Infinity, -Infinity, -Infinity];
+    const sink = (F) => { if ((m + 1) * 6 > T.length) { const t2 = new Float64Array(T.length * 2); t2.set(T); T = t2; } T.set(F, m * 6); m++; };
+    for (const _ of landmarkSteps(batch, sink)) if (pause) await pause();
+    for (let k = 0; k < m;) {
+      const z = pause ? Math.min(m, k + 1024) : m, from = this.nLt || 0, n = from + z - k; let lt = this.lt || (this.lt = new Float64Array(6 * 16384));
+      if (n * 6 > lt.length) { const l2 = new Float64Array(Math.max(lt.length * 2, n * 6)); l2.set(lt); lt = this.lt = l2; }
+      lt.set(T.subarray(k * 6, z * 6), from * 6); this.nLt = n; k = z;
+      for (let i = from; i < n; i++) {
+        const F = lt.subarray(i * 6, i * 6 + 6); this.index.add(T_LTRI, i, F, 0);
+        for (let q = 0; q < 6; q += 2) { const x = F[q] / 10, y = F[q + 1] / 10; if (x < box[0]) box[0] = x; if (x > box[2]) box[2] = x; if (y < box[1]) box[1] = y; if (y > box[3]) box[3] = y; }
+      }
+      if (pause) await pause();
+    }
     // in the window the lawn is drawn from (or the one being painted)? paint it again, a little each frame
     const w = this.job || { x0: this.mx0, z0: this.mz0 };
-    if (n > from && x1 >= w.x0 && x0 <= w.x0 + this.size && z1 >= w.z0 && z0 <= w.z0 + this.size) {
-      const c = this.g.camera.position; this.beginRepaint(c.x, c.z);
-    }
+    if (m && box[2] >= w.x0 && box[0] <= w.x0 + this.size && box[3] >= w.z0 && box[1] <= w.z0 + this.size) { const c = this.g.camera.position; this.beginRepaint(c.x, c.z); }
   }
 
   maskAt(x, z) {

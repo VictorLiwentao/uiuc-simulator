@@ -6,7 +6,7 @@
 // 2. The mix: the real graph (src/acts/audio.js, src/audio/*, src/music.js, src/gadgets/audio.js) in an
 //    OfflineAudioContext in Chrome. Each scene is rendered twice, the score alone and the effects alone, both with the
 //    score making room as it does in the game, and measured as LUFS (ITU-R BS.1770). A sound that goes on must be
-//    ABOVE.steady LU over the score, a single one ABOVE.hit at its loudest 0.4 s (src/audio/mixer.js). A third render
+//    ABOVE.steady LU over the score, a single one ABOVE.hit at its loudest 0.4 s (src/audio/mixer.js); your own steps lie UNDER it. A third render
 //    with everything at full volume must stay under full scale.
 // 3. The big worlds (--worlds: only this, and the notes): the beat as a clock (src/audio/beat.js: never back, never a jump,
 //    on what is heard), every mood at every level and in a fight (as loud as the others, no hole, no clipping), the
@@ -15,7 +15,7 @@
 // --out also writes each scene, mixed, as a WAV.
 import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process';
 import { Piece, MOODS, CH, pc } from '../src/audio/score.js';
-import { ABOVE } from '../src/audio/mixer.js';
+import { ABOVE, UNDER } from '../src/audio/mixer.js';
 import { BeatClock } from '../src/audio/beat.js';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i < 0 ? d : process.argv[i + 1]; };
@@ -69,11 +69,11 @@ const SCENES = {
   'bike rolling free': [14, 'ride', 'steady', `(S,t,x)=>{${ride(9)} S.pedal=false;}`],
   'bike bell': [8, 'ride', 'hit', `(S,t,x)=>{${ride(8)} x.once(3,()=>x.a.bikeBell());}`, 2.9, 4.2],
   'bike over a kerb': [8, 'ride', 'hit', `(S,t,x)=>{${ride(8)} S.gy=t>3?0.15:0;}`, 2.9, 3.6],
-  'walking': [16, 'day', 'hit', `(S,t,x)=>{S.v=3; x.every(0.5,()=>x.a.step('path',0.9));}`],
-  'walking on grass': [16, 'day', 'hit', `(S,t,x)=>{S.v=3;S.surf='grass'; x.every(0.5,()=>x.a.step('grass',0.9));}`],
-  'running': [16, 'day', 'hit', `(S,t,x)=>{S.v=7; x.every(0.33,()=>x.a.step('path',1.3));}`],
-  'running in snow': [16, 'hush', 'hit', `(S,t,x)=>{S.v=7;S.surf='snow'; x.every(0.33,()=>x.a.step('snow',1.3));}`],
-  'walking indoors': [16, 'day', 'hit', `(S,t,x)=>{S.v=3;S.inside=true;S.surf='hall'; x.every(0.5,()=>x.a.step('hall',0.9));}`],
+  'walking': [16, 'day', 'step', `(S,t,x)=>{S.v=3; x.every(0.5,()=>x.a.step('path',0.9));}`],
+  'walking on grass': [16, 'day', 'step', `(S,t,x)=>{S.v=3;S.surf='grass'; x.every(0.5,()=>x.a.step('grass',0.9));}`],
+  'running': [16, 'day', 'step', `(S,t,x)=>{S.v=7; x.every(0.33,()=>x.a.step('path',1.3));}`],
+  'running in snow': [16, 'hush', 'step', `(S,t,x)=>{S.v=7;S.surf='snow'; x.every(0.33,()=>x.a.step('snow',1.3));}`],
+  'walking indoors': [16, 'day', 'step', `(S,t,x)=>{S.v=3;S.inside=true;S.surf='hall'; x.every(0.5,()=>x.a.step('hall',0.9));}`],
   'jump and landing': [8, 'day', 'hit', `(S,t,x)=>{S.v=6; x.once(3,()=>x.bus.emit('move',{k:'jump3'})); x.once(4,()=>x.bus.emit('move',{k:'land',hard:9}));}`, 2.9, 4.7],
   'stomp': [8, 'day', 'hit', `(S,t,x)=>{S.v=1; x.once(3,()=>x.bus.emit('move',{k:'stomp'})); x.once(3.6,()=>x.bus.emit('move',{k:'stompland',hard:20}));}`, 2.9, 4.4],
   'belly slide': [10, 'day', 'steady', `(S,t,x)=>{S.v=9;S.belly=true;S.surf='grass';}`],
@@ -179,8 +179,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.met
     for (const k in SCENES) {
       if (only && !k.includes(only)) continue; const [sec, mood, kind, f, a, b] = SCENES[k], o = { sec, mood, f, skip: 20 };
       const mu = await st.render({ ...o, fx: false }), fx = await st.render({ ...o, music: false }), from = a ?? 4, L = loud(mu, 4), F = loud(fx, from, b ?? 1e9);
-      const e = kind === 'steady' ? F.I : a == null ? F.top : F.max, d = e - L.I; console.log(`${k.padEnd(24)} ${L.I.toFixed(1).padStart(6)}   ${e.toFixed(1).padStart(6)}   ${d.toFixed(1).padStart(6)}   ${ABOVE[kind]}`);
-      if (d < ABOVE[kind]) fail(k, 'is not clear of the music');
+      const e = kind === 'steady' ? F.I : a == null ? F.top : F.max, d = e - L.I; console.log(`${k.padEnd(24)} ${L.I.toFixed(1).padStart(6)}   ${e.toFixed(1).padStart(6)}   ${d.toFixed(1).padStart(6)}   ${kind === 'step' ? UNDER.step.join(' to ') : ABOVE[kind]}`);
+      if (kind === 'step') { if (d < UNDER.step[0]) fail(k, 'cannot be heard'); if (d > UNDER.step[1]) fail(k, 'stomps: louder than the music'); if (F.peak > UNDER.peak) fail(k, `stomps: a step peaks at ${F.peak.toFixed(1)} dBFS`); }
+      else if (d < ABOVE[kind]) fail(k, 'is not clear of the music');
       if (out) wav(`${out}/${k.replace(/\W+/g, '_')}.wav`, await st.render(o));
     }
     if (!only || 'full volume'.includes(only)) for (const mood of ['soar', 'race', 'band']) { const r = await st.render({ sec: 16, mood, skip: 20, volume: 1, score: 1, f: `(S,t,x)=>{S.mode='air';S.air=45;S.crowd=1;S.people=30; x.G.wind(1); x.every(1.5,()=>x.G.boom(1)); x.every(1.1,()=>x.G.land(1)); x.every(0.7,()=>x.a.bell(440,0.5));}` }), l = loud(r); console.log(`everything at once, full volume, ${mood}: peak ${l.peak.toFixed(1)} dBFS, ${l.I.toFixed(1)} LUFS`); if (l.peak > -0.2) fail('it clips'); }

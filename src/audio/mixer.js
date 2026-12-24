@@ -8,8 +8,14 @@
 // The score steps back while you do something that has a sound of its own: DIP says by how many dB, foley.js says when.
 // It moves slowly (IN, OUT), so it reads as the music making room, not as pumping; and it gives way most in the band
 // where tyres, steps and wind live (the peaking filter). `npm run sound` measures that it is enough (ABOVE).
-export const DIP = { still: 0, walk: 4.5, run: 6.5, bike: 8, board: 8, air: 7, belly: 7.5, inside: 3 };   // dB
+export const DIP = { still: 0, walk: 1, run: 2.5, bike: 8, board: 8, air: 7, belly: 7.5, inside: 3 };   // dB
 export const ABOVE = { steady: 5, hit: 3 };   // LU over the score: a sound that goes on, a single one (loudest 0.4 s)
+// Your own steps: four to six a second for as long as you walk, so they lie UNDER the score, soft and without a hard edge
+// (they were 3 LU over it once, like everything else you do: every walk was a stomp). lufs: how loud, lp: how bright, att: the first edge taken off.
+// The recorded steps are a heel and a toe 0.13 s apart: at this pace eight knocks a second, so only the first is played (ONE s).
+export const STEPS = { walk: { lufs: -36, lp: 1700, rate: 0.98, att: 0.018 }, run: { lufs: -36, lp: 2300, rate: 1.05, att: 0.012 } };
+export const ONE = 0.07;
+export const UNDER = { step: [-14, -3], peak: -12 };   // LU against the score: heard, never over it; dBFS of the loudest one
 export const IN = 0.45, OUT = 1.3;            // seconds (time constants)
 export const SLIDER = 0.7;                    // where the effects slider starts: levels below are LUFS at that setting
 const REF_DB = 20 * Math.log10(SLIDER);

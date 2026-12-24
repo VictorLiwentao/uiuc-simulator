@@ -22,7 +22,11 @@ export class BlockProbe {
   // over would cost more than the street itself).
   hidden() {
     const C = this.g.scene.children; if (this.farN !== C.length) { this.farN = C.length; this.far = new Set(C.filter(o => /^landmark:/.test(o.name) && !this.close(o))); }
-    return C.filter(o => o.visible && (o === this.g.player.obj || this.far.has(o) || /^(npc|fun-|social|walker|koi|corn|soybeans|shop-trail|player|crowd|remote|cannon|gadget|sill|contact|block-shops|block-green|grass|props|courts|water)|traffic|squirrel|pigeon|marks?$|ghost/i.test(o.name || '')));
+    const out = C.filter(o => o.visible && (o === this.g.player.obj || this.far.has(o) || /^(npc|fun-|social|walker|koi|corn|soybeans|shop-trail|player|crowd|remote|cannon|gadget|sill|contact|block-shops|block-green|grass|props|courts|water)|traffic|squirrel|pigeon|marks?$|ghost/i.test(o.name || '')));
+    // Lamps stay on, though: every shader is made for the number of lights there are, and with one fewer (the glow of the
+    // player's suit) three.js made a second one for all that stands along the street, half a minute's worth of freezes.
+    for (let i = out.length - 1; i >= 0; i--) { const o = out[i]; let lit = false; o.traverseVisible(q => { if (q.isLight) lit = true; }); if (lit) { out.splice(i, 1); o.traverseVisible(q => { if (q.isMesh || q.isSprite || q.isPoints || q.isLine) { let has = false; q.traverse(c => { if (c.isLight) has = true; }); if (!has) out.push(q); } }); } }
+    return out;
   }
   close(o) {
     const Z = RICH_ZONE, box = new THREE.Box3(), M = 70;
@@ -40,11 +44,12 @@ export class BlockProbe {
       this.next = new THREE.Vector3(Math.round(x / 4) * 4, EYE, MID_Z); this.sunN = S.clone(); this.nightN = n; this.face = 0;
       this.back = this.back || this.mk(); this.front = this.front || this.mk();
     }
-    if (this.shots && (this.beat ^= 1)) return;      // (a side every other frame: no frame does much more than its neighbours)
-    const all = !this.shots; do { this.shoot(this.face++); } while (all && this.face < 6);      // (the first one at once)
+    if (this.beat ^= 1) return;      // (a side every other frame: no frame does much more than its neighbours)
+    // (what was left out of a side because its shader is not ready yet (gate.js) is there in the picture after)
+    const G = g.renderer.gate, h = G ? G.held : 0; this.shoot(this.face++); if (G && G.held > h) this.miss = true;
     if (this.face < 6) return;
-    [this.back, this.front] = [this.front, this.back]; this.face = -1; this.shots++; this.at.copy(this.next); this.sun.copy(this.sunN); this.night = this.nightN;
-    U.uBlkCube.value = this.front.texture; U.uBlkCubeP.value.set(this.at.x, this.at.y, this.at.z, 1);
+    [this.back, this.front] = [this.front, this.back]; this.face = -1; this.shots++; this.at.copy(this.next); if (this.miss && (this.tries = (this.tries || 0) + 1) < 8) this.at.x = 1e9; else this.tries = 0; this.miss = false; this.sun.copy(this.sunN); this.night = this.nightN;
+    U.uBlkCube.value = this.front.texture; U.uBlkCubeP.value.set(this.next.x, this.next.y, this.next.z, 1);
   }
   shoot(i) {
     const g = this.g, r = g.renderer, c = this.cam, rt = r.getRenderTarget(), sm = r.shadowMap.needsUpdate, hid = this.hidden();

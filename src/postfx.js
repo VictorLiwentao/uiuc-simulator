@@ -135,10 +135,10 @@ class BloomPass extends UnrealBloomPass {
 }
 
 const FinalShader = {
-  uniforms: { tDiffuse: { value: null }, tAO: { value: null }, tBloom: { value: null }, uAO: { value: 1 }, uBloom: { value: 1 }, uExposure: { value: 0.95 }, uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 }, uVignette: { value: 0.18 } },
+  uniforms: { tDiffuse: { value: null }, tAO: { value: null }, tBloom: { value: null }, uAO: { value: 1 }, uBloom: { value: 1 }, uGrade: { value: 1 }, uExposure: { value: 0.95 }, uRes: { value: new THREE.Vector2(1, 1) }, uTime: { value: 0 }, uVignette: { value: 0.18 } },
   vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `
-    uniform sampler2D tDiffuse, tAO, tBloom; uniform float uAO, uBloom; uniform float uExposure, uTime, uVignette; uniform vec2 uRes; varying vec2 vUv;
+    uniform sampler2D tDiffuse, tAO, tBloom; uniform float uAO, uBloom, uGrade; uniform float uExposure, uTime, uVignette; uniform vec2 uRes; varying vec2 vUv;
     vec3 pfxRRT(vec3 v) { vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return a / b; }
     vec3 pfxAces(vec3 color) {
       const mat3 I = mat3(vec3(0.59719, 0.07600, 0.02840), vec3(0.35458, 0.90834, 0.13383), vec3(0.04823, 0.01566, 0.83777));
@@ -154,6 +154,7 @@ const FinalShader = {
       s.rgb *= mix(1.0, texture2D(tAO, vUv).r, uAO * scene * clamp(2.0 - 2.0 * s.a, 0.0, 1.0));   // (scene: not onto the sky beside an edge)
       s.rgb += uBloom * texture2D(tBloom, vUv).rgb;
       vec3 c = mix(clamp(s.rgb, 0.0, 1.0), pfxAces(s.rgb), scene);
+      vec3 plain = c;
       // gentle filmic grade: natural saturation (greens held back a little), warm mids, slightly lifted blacks
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       float gx = clamp((c.g - max(c.r, c.b)) * 4.0, 0.0, 1.0);
@@ -162,6 +163,7 @@ const FinalShader = {
       c = c * 0.985 + 0.006;
       vec2 q = vUv - 0.5; q.x *= uRes.x / uRes.y;
       c *= 1.0 - uVignette * smoothstep(0.35, 0.95, length(q));
+      c = mix(plain, c, uGrade);
       c = pfxSRGB(clamp(c, 0.0, 1.0));
       c += (pfxHash(gl_FragCoord.xy + fract(uTime) * 61.0) - 0.5) / 255.0;
       gl_FragColor = vec4(c, 1.0);
@@ -173,7 +175,9 @@ export class PostFX {
     this.r = renderer; this.scene = scene; this.camera = camera;
     this.available = quality.key === 'high';
     if (this.available) THREE.ShaderChunk.common += '#define SKY_SHARE\n';   // (env.js; before anything is compiled)
-    this.enabled = this.available && localStorage.getItem('uiuc.fx') !== '0';
+    // On High the picture is always made here, with the effects on or off (fx): so the canvas itself needs no smoothing of its
+    // own (main.js), which cost memory and a pass over all of it each frame for nothing.
+    this.enabled = this.available; this.fx = localStorage.getItem('uiuc.fx') !== '0';
     if (!this.available) return;
     const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: quality.aa && renderer.getContext().getParameter(renderer.getContext().MAX_SAMPLES) >= 4 ? 4 : 0 });
     rt.depthTexture = new THREE.DepthTexture(4, 4); rt.depthTexture.type = THREE.UnsignedIntType;
@@ -186,9 +190,10 @@ export class PostFX {
     this.composer.addPass(this.aoPass);
     this.bloom = new BloomPass(this.final, new THREE.Vector2(256, 256), 0.32, 0.6, 1.05);
     this.composer.addPass(this.bloom);
-    this.composer.addPass(this.final);
+    this.composer.addPass(this.final); this.setBloom(true);
   }
-  setEnabled(on) { this.enabled = this.available && on; localStorage.setItem('uiuc.fx', on ? '1' : '0'); }
+  setEnabled(on) { if (!this.available) return; this.fx = !!on; localStorage.setItem('uiuc.fx', on ? '1' : '0'); this.setBloom(this.glow); }
+  setBloom(on) { this.glow = on; this.bloom.enabled = on && this.fx; this.final.uniforms.uBloom.value = on && this.fx ? 1 : 0; this.final.uniforms.uGrade.value = this.fx ? 1 : 0; }
   // AO reach in metres: 1.4 suits buildings and trees outside; rooms and corridors need a short one, or walls a metre
   // apart darken each other (interiors/index.js sets it on the way in and back out)
   setAORadius(r) { if (this.aoPass) this.aoPass.ao.uniforms.uRadius.value = r; }
@@ -198,9 +203,10 @@ export class PostFX {
     this.aoOn = on; this.aoPass.enabled = on; this.final.uniforms.uAO.value = on ? 1 : 0;
     if (save) localStorage.setItem('uiuc.ao', on ? '1' : '0');
   }
-  setSize(w, h) {
+  // pr: pixels of the picture per pixel of the page (the canvas may have more: the last pass stretches it)
+  setSize(w, h, pr = this.r.getPixelRatio()) {
     if (!this.available) return;
-    this.composer.setPixelRatio(this.r.getPixelRatio()); this.composer.setSize(w, h);
+    this.composer._pixelRatio = pr; this.composer.setSize(w, h);
     this.final.uniforms.uRes.value.set(w, h);
   }
   // draw another scene (an interior) instead of the campus
@@ -210,7 +216,6 @@ export class PostFX {
     if (!this.enabled) { this.r.render(this.scene, this.camera); return; }
     this.final.uniforms.uExposure.value = this.r.toneMappingExposure;
     this.final.uniforms.uTime.value += dt;
-    this.final.uniforms.uBloom.value = this.bloom.enabled ? 1 : 0;
     this.bloom.threshold = 1.25 - 0.2 * U.uNight.value;   // (by day white trim in full sun must not glow over its windows; by night lamps and lit windows should)
     this.composer.readBuffer.resolveDepthBuffer = this.composer.writeBuffer.resolveDepthBuffer = this.aoOn;   // (only AO reads the depth)
     this.composer.render(dt);

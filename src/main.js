@@ -51,9 +51,12 @@ import { Lamps } from './lamps.js';
 import { installTerrainShaders, Terrain } from './terrain.js';
 import { installMatrixSkips, setMatrixSkips, matrixAudit, standStill } from './matrices.js';
 import { installShadowKinds } from './shadowkinds.js';
+import { installGate } from './gate.js';
+import { Pace, Backlog } from './pace.js';
+import { Chores } from './chores.js';
 import { installSunShadows, FarSun, FAR_SUN } from './sunshadow.js';
 import { createLandmarks, preload as preloadLandmarks, fetchAhead, planNear, landmarkOf } from './landmarks/index.js';
-import { tagWindows } from './materials.js';
+import { tagWindows, tagWindowsSliced } from './materials.js';
 import { WeldPool } from './weld.js';
 import { planPack, packObject, checkPacked, packColors } from './pack.js';
 import { poolMeshes } from './pool.js';
@@ -246,17 +249,26 @@ async function boot() {
   const nearCode = Promise.resolve(B.mapped).then(() => preloadLandmarks(start.x, start.z, bootAll ? Infinity : BOOT_R));
   nearCode.then(() => peopleIndex()).catch((e) => console.warn('people:', e)).then(() => fetchAhead(start.x, start.z));
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.aa, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('snap') }); }
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.aa && quality.key !== 'high', powerPreference: 'high-performance', preserveDrawingBuffer: params.has('snap') }); }
   catch (e) { e.why = 'gl'; throw e; }   // (what the loading screen says: start.js)
   { const gl = renderer.getContext(); for (const f of ['getShaderInfoLog', 'getProgramInfoLog']) { const ask = gl[f].bind(gl); gl[f] = (o) => ask(o) || ''; } }   // (null once the graphics have stopped: three.js trips over it, and the page said it cannot start rather than starting again)
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
   renderer.shadowMap.enabled = quality.shadows; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  for (const x of ['WEBGL_compressed_texture_s3tc', 'WEBGL_compressed_texture_s3tc_srgb']) renderer.extensions.has(x);   // (block-tex.js asks in play: the first time, the page waits for the graphics card)
+  const gate = installGate(renderer);
   if (!params.has('allshadowkinds')) installShadowKinds(THREE, renderer);   // a shadow depth material per kind of caster
   installSunShadows(renderer);
   const scaler = new AutoScaler(renderer, quality);
   let post = null;
-  const resize = () => { renderer.setPixelRatio(scaler.pixelRatioFor(innerWidth, innerHeight)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); if (post) post.setSize(innerWidth, innerHeight); };
+  // The canvas has the screen's sharpness; what the auto quality takes off it comes off the picture drawn inside it (post),
+  // which costs nothing to change. Only where there is no such picture does the canvas itself change, once and for all of it.
+  let sized = '';
+  const resize = () => {
+    const inside = !!(post && post.enabled), pr = scaler.pixelRatioFor(innerWidth, innerHeight), full = pr / scaler.scale, k = [innerWidth, innerHeight, inside ? full : pr].join();
+    if (k !== sized) { sized = k; renderer.setDrawingBufferSize(innerWidth, innerHeight, inside ? full : pr); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+    if (post) post.setSize(innerWidth, innerHeight, pr);
+  };
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.25, 12000);
   post = new PostFX(renderer, scene, camera, quality);
@@ -313,13 +325,13 @@ async function boot() {
     if (ground.paved) { noteViews(ground.paved); await weldPool.submit(ground.paved.geometry); }
   }
   const weldBuilt = async (obj) => {
-    tagWindows(obj);   // which glass is a window (materials.js)
+    await tagWindowsSliced(obj, () => landmarks.pause());   // which glass is a window (materials.js)
     if (!weldPool) return;
     noteViews(obj);
     // every static landmark mesh (animated ones keep their data in userData, e.g. Grasp's fins: left alone)
     const geos = [];
     obj.traverse(o => { if (o.isMesh && !o.isSkinnedMesh && !(o.userData && Object.keys(o.userData).length)) geos.push(o.geometry); });
-    for (const g of geos) await weldPool.submit(g);
+    for (const g of geos) { await weldPool.submit(g); await landmarks.pause(); }
   };
   // each module's vertices are repacked as soon as it is built (pack.js): unread uvs dropped, normals in 4 bytes. The
   // same picture from far fewer GPU bytes, which phones need. ?nopack turns it off.
@@ -413,6 +425,7 @@ async function boot() {
     }
   } catch (e) { console.warn('roof map skipped', e); }
   held.list.length = 0;
+  game.chores = new Chores();
   if (scaler.attach(game)) resize();
   const spawns = game.spawns = new Spawns(game);
   game.surface = new Surface(game);
@@ -482,12 +495,11 @@ async function boot() {
   }
 
   // ------------------------------------------------------------------ loop
-  const clock = new THREE.Clock();
   let frame = 0, fpsAcc = 0, fpsN = 0;
   // One frame. An error in the first half (one activity with a bug in it) must not take the picture away: it is drawn
   // all the same, the keys are let go, and the error goes on to be reported.
-  function step(dt) {
-    game.t += dt; frame++;
+  function step(dt, live = false) {
+    game.t += dt; frame++; if (!live) game.chores.run(Infinity);
     const focus = (game.state === 'play' || game.state === 'custom' || game.state === 'paused') ? player.pos : camera.position;
     try { update(dt, focus); } finally { input.endFrame(); draw(dt, focus); }
   }
@@ -577,13 +589,21 @@ async function boot() {
     }
     try { post.render(dt); } finally { endOcclusion(); trees.aim(null); }
   }
-  function loop() {
+  // the game by itself: a steady beat (pace.js), nothing that waits for the graphics card (gate.js)
+  const pace = game.pace = new Pace(), queue = game.queue = new Backlog(renderer.getContext());
+  function loop(now) {
     if (B.failed) return;
     requestAnimationFrame(loop);   // (asked for first: a frame that goes wrong must not be the last one)
-    const dt = Math.min(clock.getDelta(), 0.1);
-    step(dt);
-    // (a frame that also built landmarks says nothing about the GPU: the auto quality skips it)
-    if (performance.now() - (landmarks.workedAt || 0) > 60 && scaler.sample(dt * 1000)) resize();
+    if (!pace.tick(now)) return;
+    const t0 = performance.now(), dt = Math.min(pace.dt / 1000, 0.1);
+    queue.tick(); footing.early = true; if (footing.sync) footing.fetch();   // (now, while the graphics card has nothing of this frame yet)
+    gate.open(post.scene || scene);
+    try { step(dt, true); queue.mark(); } finally { gate.close(); footing.early = false; }
+    game.chores.run(pace.target - 3 - (performance.now() - t0));
+    const page = performance.now() - t0; streaming.room = streaming.room * 0.8 + 0.2 * (pace.target - 2.5 - page); pace.took(page, scaler.spare);
+    // (a frame that also built landmarks, or that the page itself was busy with, says nothing about the graphics card: the auto
+    // quality skips it; and a fast screen's full rate is only ever a bonus)
+    if (!pace.fast && page < pace.target * 0.9 && performance.now() - (landmarks.workedAt || 0) > 60 && scaler.sample(pace.dt, pace.target, queue.lag)) resize();
   }
 
   // ------------------------------------------------------------------ debug handles (console)
@@ -600,6 +620,7 @@ async function boot() {
     clock(m) { env.setClock(m); },
     mp,
     gfx() { return { preset: quality.key, auto: quality.auto, gpu: quality.gpu, ...scaler.status() }; },
+    scaler, resize,
     play() { hud.startPlay(); },
     step(n = 1, dt = 1 / 60) { for (let i = 0; i < n; i++) step(dt); },
     still() { draw(0, drawnAt); },   // (the same moment again: tools/occlusion-check.mjs, picture comparisons)
@@ -658,7 +679,7 @@ async function boot() {
   }
   else if (lighter && quality.key === 'low') setTimeout(() => hud.toast('Graphics set to Low', 'The game was stopped while it was loading last time, so graphics now start on Low to keep things steady (Settings can change that).', 8000), 1200);
   if (params.has('pos')) { const [x, z, yaw] = params.get('pos').split(',').map(Number); sim.tp(x, z, yaw || 0); }
-  if (!params.has('snap')) loop();
+  if (!params.has('snap')) requestAnimationFrame(loop);
   // Ready only now that the title is up and its first picture drawn: until here, whatever goes wrong still says so and
   // offers another try (start.js).
   window.__ready = true; stats.noteReady();

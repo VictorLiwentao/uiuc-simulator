@@ -68,11 +68,12 @@ export class Bank {
     const e = this.take(name); if (!e) return false;
     const c = this.c, s = c.createBufferSource(), g = c.createGain(), t = c.currentTime + (o.when || 0); let last = g; const nodes = [g];
     s.buffer = e.buf; s.playbackRate.value = (o.rate || 1) * (1 + (Math.random() - 0.5) * (o.vary ?? 0.08));
-    g.gain.value = gainFor(lufs + (Math.random() - 0.5) * (o.soft ?? 2), e.lufs) * (o.pan ? 1.414 : 1);
+    const v = gainFor(lufs + (Math.random() - 0.5) * (o.soft ?? 2), e.lufs) * (o.pan ? 1.414 : 1); g.gain.value = v;
+    if (o.att) { g.gain.setValueAtTime(v * 0.12, t); g.gain.linearRampToValueAtTime(v, t + o.att); }   // (its first edge taken off: att seconds)
     if (o.lp) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; f.Q.value = 0.5; last.connect(f); last = f; nodes.push(f); }
     if (o.pan) { const p = c.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, o.pan)); last.connect(p); last = p; nodes.push(p); }
     s.connect(g); last.connect(dest); if (o.verb) { const v = c.createGain(); v.gain.value = o.verb[1]; last.connect(v); v.connect(o.verb[0]); nodes.push(v); }
-    s.start(t); if (o.dur) { g.gain.setTargetAtTime(0, t + o.dur, 0.04); s.stop(t + o.dur + 0.25); }
+    s.start(t); if (o.dur) { g.gain.setTargetAtTime(0, t + o.dur, o.rel || 0.04); s.stop(t + o.dur + 0.25); }
     this.live++; s.onended = () => { this.live--; s.disconnect(); for (const n of nodes) n.disconnect(); };
     return true;
   }

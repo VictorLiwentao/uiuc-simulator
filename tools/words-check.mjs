@@ -56,5 +56,9 @@ for (const f of files) {
   }
 }
 if (ALL) for (const c of changed) console.log('  ', c);
+// And one about speed, as this check reads every file anyway: a blur of what lies behind (CSS) over the game's canvas has
+// the browser redraw it every frame, which halved the frame rate whenever a panel was up. Denser backgrounds instead.
+const blur = [...files, path.join(ROOT, '../index.html')].filter(f => /backdrop-?filter\s*[:=]/i.test(fs.readFileSync(f, 'utf8')));
+if (blur.length) { console.error('BLUR: backdrop-filter halves the frame rate, use a denser background in', blur.map(f => path.basename(f)).join(', ')); process.exit(1); }
 if (bad.length) { console.error(`WORDS CHECK FAILED: ${bad.length} texts name a key a phone hasn't got`); for (const b of bad) console.error(' -', b); process.exit(1); }
 console.log(`words check passed: ${n} texts, ${changed.length} reworded for phones`);

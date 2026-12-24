@@ -69,8 +69,7 @@ const CSS = `
    hudlayout.js; on a wide screen it has the goal's corner and the goal goes under it) */
 #guide { display: none; position: absolute; right: calc(18px + var(--sar)); top: calc(70px + var(--sat)); width: calc(322px * var(--s)); text-align: left; font-family: var(--ui); color: #f4ead8; text-shadow: none; pointer-events: none; }
 #guide.on { display: block; }
-#guide .gc { position: relative; overflow: hidden; padding: 12px 14px 13px 12px; border-radius: 20px 6px 20px 20px; background: linear-gradient(180deg, rgba(20,37,67,.94), rgba(11,20,38,.92)); border: 1px solid rgba(244,234,216,.15); box-shadow: 0 14px 36px rgba(0,0,0,.36);
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); opacity: 0; transform: translateX(28px) scale(.96); transform-origin: 100% 0; transition: opacity .28s ease, transform .5s cubic-bezier(.2,1.35,.4,1); }
+#guide .gc { position: relative; overflow: hidden; padding: 12px 14px 13px 12px; border-radius: 20px 6px 20px 20px; background: linear-gradient(180deg, rgba(20,37,67,.94), rgba(11,20,38,.92)); border: 1px solid rgba(244,234,216,.15); box-shadow: 0 14px 36px rgba(0,0,0,.36); opacity: 0; transform: translateX(28px) scale(.96); transform-origin: 100% 0; transition: opacity .28s ease, transform .5s cubic-bezier(.2,1.35,.4,1); }
 #guide.vis .gc { opacity: 1; transform: none; }
 #guide .gc::after { content: ''; position: absolute; top: 0; bottom: 0; left: -60%; width: 45%; pointer-events: none; opacity: 0; background: linear-gradient(100deg, transparent, rgba(255,226,170,.28) 45%, rgba(255,255,255,.4) 50%, rgba(255,226,170,.28) 55%, transparent); }
 #guide .gc.done::after { animation: gdShine .9s ease-out .08s; }

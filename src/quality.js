@@ -100,18 +100,24 @@ export function initialQuality() {
 // laptop: High -> Medium -> Low), not straight to Low for good.
 export const afterContextLoss = (key) => (phoneRules() || key === 'low' || key === 'medium' ? 'low' : 'medium');
 
-// Auto graphics. Watches frame times and walks a ladder of settings: each step down saves GPU time for the least loss
-// of picture (ambient occlusion, a little render scale, shadow refresh, far grass, bloom, shadow resolution, tree
-// distance, more scale...). It steps down when frames run under ~55 fps, and steps back up when frames sit at the
-// display's refresh rate, waiting longer each time a step up had to be undone, so it settles instead of flickering.
-// The level it settles on is remembered per GPU, so the next visit starts there.
+// Auto graphics. Watches which frames come late and walks a ladder of settings: each step down saves the graphics card time
+// for the least loss of picture (shadows made anew every second frame, a little sharpness, ambient occlusion, far grass,
+// ...). Late frames, not the average: an average hides them, and they are what one feels. (Nor the card's own clock,
+// EXT_disjoint_timer_query: it counts the time a picture waits behind the one before as well, 32 ms for one that keeps to
+// 16.) And how far behind the card is (pace.js Backlog): it falls behind before frames come late, and room for a step up shows
+// in it without a try. A few late ones in a couple of seconds are a step down, many at once are several; up again after some time with none,
+// waiting longer each time a step up did not hold, so it settles instead of flickering. The level it settles on is
+// remembered per graphics card, and the next visit starts there.
+const WINDOW = 36, SPAN = 3;          // frames looked at together, and how many such windows a step down goes by
+const MANY = 0.3, SOME = 0.045;       // the share of late ones: in one window, in the whole span
+const BEHIND = 4, CLOSE = 2;          // frames until a picture is done: the card has more to do than time; it has time to spare
 export class AutoScaler {
   constructor(renderer, quality) {
     this.r = renderer; this.q = quality; this.scale = 1;
-    this.win = []; this.cool = 2.5; this.slowN = 0; this.fastN = 0; this.backoff = 1; this.lastUp = -1e9; this.t = 0;
-    this.vsync = 16.7; this.capMs = 0; this.level = 0; this.steps = []; this.med = 0;
-    this.key = 'uiuc.autoLevel:' + quality.key + ':' + (quality.gpu ? quality.gpu.name : '');
-    addEventListener('visibilitychange', () => { this.win.length = 0; this.cool = Math.max(this.cool, 1.5); });
+    this.win = []; this.lag = []; this.behind = 0; this.lates = []; this.cool = 1; this.good = 0; this.backoff = 1; this.lastUp = -1e9; this.t = 0;
+    this.capMs = 0; this.level = 0; this.steps = []; this.med = 0; this.late = 0; this.lags = 0; this.byLag = 0; this.deaf = false;
+    this.key = 'uiuc.auto2:' + quality.key + ':' + (quality.gpu ? quality.gpu.name : '');
+    addEventListener('visibilitychange', () => { this.win.length = this.lag.length = this.lates.length = 0; this.cool = Math.max(this.cool, 1); });
   }
   pixelRatioFor(w, h) {
     const dpr = Math.min(devicePixelRatio || 1, this.q.dpr);
@@ -128,12 +134,12 @@ export class AutoScaler {
     let shadowNow = q.shadow;
     const shadowSize = (n) => { if (shadowNow > n) { const prev = shadowNow; shadowNow = n; S.push({ name: `shadow map ${n}`, on: () => setShadow(n), off: () => setShadow(prev) }); } };
     const setShadow = (n) => { sun.shadow.mapSize.set(n, n); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } g.renderer.shadowMap.needsUpdate = true; };   // (drawn in the very next frame: until then there would be no shadows)
-    if (post && post.available && post.aoOn) S.push({ name: 'ambient occlusion off', on: () => post.setAO(false, false), off: () => post.setAO(true, false) });
-    scale(0.9);
     if ((q.shadowEvery || 1) < 2) S.push({ name: 'shadows every 2nd frame', on: () => { q.shadowEvery = 2; }, off: () => { q.shadowEvery = 1; } });
+    scale(0.92); scale(0.85);
+    if (post && post.available && post.aoOn) S.push({ name: 'ambient occlusion off', on: () => post.setAO(false, false), off: () => post.setAO(true, false) });
     if (g.grass && g.grass.on) S.push({ name: 'far grass off', on: () => g.grass.setFar(false), off: () => g.grass.setFar(true) });
-    scale(0.8);
-    if (post && post.enabled) S.push({ name: 'bloom off', on: () => { post.enabled = false; }, off: () => { post.enabled = true; } });
+    scale(0.78);
+    if (post && post.enabled && post.fx) S.push({ name: 'bloom off', on: () => post.setBloom(false), off: () => post.setBloom(true) });
     shadowSize(2048);
     S.push({ name: 'shorter tree distance', on: () => this.trees(0.7), off: () => this.trees(1 / 0.7) });
     const far = g.renderer.farSun; if (far) S.push({ name: 'no shadows far off', on: () => { far.on = false; }, off: () => { far.on = true; } });
@@ -146,10 +152,10 @@ export class AutoScaler {
     let cur = 1;
     for (const st of S) if (st.scale) { const prev = cur; const v = st.scale; st.on = () => { this.scale = v; return true; }; st.off = () => { this.scale = prev; return true; }; cur = v; }
     this.steps = S;
-    // start where this GPU settled last time, one step up so it can check whether there is now room
+    // start where this graphics card settled last time
     const saved = this.q.auto ? +(localStorage.getItem(this.key) || 0) : 0;
     let resize = false;
-    for (let i = 0; i < Math.min(S.length, Math.max(0, saved - 1)); i++) resize = this.down() || resize;
+    for (let i = 0; i < Math.min(S.length, Math.max(0, saved)); i++) resize = this.down() || resize;
     return resize;
   }
   trees(f) {
@@ -158,38 +164,37 @@ export class AutoScaler {
   }
   down() { const st = this.steps[this.level]; if (!st) return false; this.level++; return !!st.on(); }
   up() { if (this.level <= 0) return false; this.level--; const st = this.steps[this.level]; return !!st.off(); }
-  status() { return { level: this.level, of: this.steps.length, active: this.steps.slice(0, this.level).map(s => s.name), frameMs: +this.med.toFixed(1), vsyncMs: +this.vsync.toFixed(1), scale: this.scale }; }
-  // feed one frame interval; returns true when the canvas must be resized
-  sample(dtMs) {
-    if (!this.q.auto || !this.steps.length) return false;
+  status() { return { level: this.level, of: this.steps.length, active: this.steps.slice(0, this.level).map(s => s.name), frameMs: +this.med.toFixed(1), late: +this.late.toFixed(2), behind: this.lags, scale: this.scale }; }
+  // everything on, and nothing late for a while?
+  get spare() { return this.level === 0 && this.good >= 4 && this.lags <= CLOSE; }
+  // feed one frame: the time since the last one and the time one has (ms). Returns true when the picture's size changed.
+  sample(dtMs, target = 16.67, lag = 0) {
+    if (!this.steps.length) return false;
     this.t += dtMs / 1000; this.cool -= dtMs / 1000;
-    this.win.push(dtMs);
-    if (this.win.length < 50) return false;
-    const w = this.win.sort((a, b) => a - b); this.win = [];
-    const med = w[w.length >> 1];
-    this.med = med;
-    // the display's frame period: the best median seen (a fast GPU sits right at it); a browser that caps the rate
-    // (battery saver at 30 fps) shows up as stepping down without getting faster, handled below
-    this.vsync = Math.min(this.vsync, Math.max(6.5, med));
-    if (this.cool > 0) return false;
+    this.win.push(dtMs); this.lag.push(lag); if (this.win.length < WINDOW) return false;
+    const w = this.win.sort((a, b) => a - b), med = this.med = w[w.length >> 1], T = Math.max(target, this.capMs); this.win = []; this.lags = this.lag.sort((a, b) => a - b)[this.lag.length >> 1]; this.lag = [];
+    let late = 0; for (const d of w) if (d > T * 1.4) late++; late /= w.length;
+    if (this.cool > 0) { this.lates.length = this.behind = 0; return false; }
+    this.behind = this.lags >= BEHIND && !this.deaf ? this.behind + 1 : 0;
+    this.lates.push(late); if (this.lates.length > SPAN) this.lates.shift(); this.late = this.lates.reduce((a, b) => a + b) / SPAN;
+    const slow = late > MANY || this.late > SOME || med > T * 1.09 || this.behind > 1;
+    if (!this.q.auto) { this.good = slow ? 0 : this.good + 1; return false; }
     let changed = false;
-    const slow = med > Math.max(18.2, this.capMs * 1.1);
-    if (slow) { this.fastN = 0; this.slowN++; } else if (med < Math.min(this.vsync * 1.1, 17.6) || (this.capMs && med < this.capMs * 1.1)) { this.slowN = 0; this.fastN++; } else { this.slowN = 0; this.fastN = 0; }
-    if (this.slowN >= 2 || (med > 30 && !this.capMs)) {
-      if (this.t - this.lastUp < 8) this.backoff = Math.min(16, this.backoff * 2);   // the last step up did not hold
-      // three steps down without any gain: the frame rate is capped by the browser, not by our drawing; undo them
-      if (this.downMed && med > this.downMed * 0.93) this.noGain = (this.noGain || 0) + 1; else { this.noGain = 0; this.downMed = med; }
-      if (this.noGain >= 3) { for (let i = 0; i < 3; i++) changed = this.up() || changed; this.capMs = med; this.noGain = 0; this.downMed = 0; }
+    if (slow) {
+      this.good = 0;
+      if (this.t - this.lastUp < 10) this.backoff = Math.min(64, this.backoff * 2);   // the last step up did not hold
+      // several steps down without any gain: the frame rate is capped by the browser, not by our drawing; undo them
+      if (late > 0.9 && this.downMed && med > this.downMed * 0.93) this.noGain = (this.noGain || 0) + 1; else { this.noGain = 0; this.downMed = med; }
+      if (this.noGain >= 3) { for (let i = 0; i < 6; i++) changed = this.up() || changed; this.capMs = med; this.noGain = 0; this.downMed = 0; }
       else {
-        changed = this.down() || changed;
-        if (med > 30) changed = this.down() || changed;
+        for (let i = late > 0.8 ? 3 : late > 0.45 ? 2 : 1; i > 0; i--) changed = this.down() || changed;   // (far off: several at once)
         if (this.scale <= 0.62 && this.q.aa && this.q.key === 'low') localStorage.setItem('uiuc.aaslow', String(Date.now()));   // (smoothEdges: the next visit)
       }
-      this.slowN = 0; this.cool = 1.2;
-      localStorage.setItem(this.key, String(this.level));
-    } else if (this.fastN >= 3 * this.backoff && this.level > 0) {
-      changed = this.up(); this.fastN = 0; this.lastUp = this.t; this.cool = 1.2;
-      localStorage.setItem(this.key, String(this.level));
+      // (a browser where every picture takes that long, however little there is to draw: then this says nothing)
+      if (this.behind > 1 && late < 0.03 && ++this.byLag >= 5) { this.deaf = true; for (let i = 0; i < 5; i++) changed = this.up() || changed; } else if (this.behind <= 1) this.byLag = 0;
+      this.lates.length = this.behind = 0; this.cool = 0.5; localStorage.setItem(this.key, String(this.level));
+    } else if (late < 0.03 && (this.good += this.lags && this.lags <= CLOSE ? 1 : 0.34) >= 8 * this.backoff && this.level > 0) {
+      changed = this.up(); this.good = 0; this.lastUp = this.t; this.cool = 1; localStorage.setItem(this.key, String(this.level));
     }
     return changed;
   }

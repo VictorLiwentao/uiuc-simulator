@@ -39,12 +39,16 @@ const POTS = [['square', '#3b3d3e', 0.51, 0.62], ['bowl', '#9a5236', 0.4, 0.68],
 // ---------------------------------------------------------------- chalk boards
 const BOARDS = [['LUNCH', 'SPECIAL', 'soup + half sandwich', '11 to 3'], ['OPEN', 'LATE', 'every night', 'till 2 am'], ['HOT', 'CIDER', 'fresh donuts', 'come get warm'], ['COFFEE', '& STUDY', 'free refills', 'plenty of outlets'], ['TODAY', 'chili bowl', 'corn bread', 'pumpkin pie'], ['STUDENTS', '10% OFF', 'just show', 'your ID']];
 const BW = 170, BH = 300;
+const CHALK = '"Chalkduster", "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive';
+// (the first word in a font the page has not used yet has the browser look for it: 70 ms, so behind the loading screen)
+export function warmChalk() { drawn = drawn || boardsTexture(); }
+let drawn = null;
 export function boardsTexture() {
   const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 320; const c = cv.getContext('2d'), r = rng(12); c.fillStyle = '#fff'; c.fillRect(0, 0, 1024, 320);
   BOARDS.forEach((T, i) => {
     const x = i * BW + 4, y = 14; c.save(); c.beginPath(); c.rect(x, y, BW - 6, BH); c.clip(); c.fillStyle = '#23282a'; c.fillRect(x, y, BW, BH);
     for (let k = 0; k < 26; k++) { const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(205,212,205,${0.03 + 0.05 * r()})`); g.addColorStop(1, 'rgba(205,212,205,0)'); c.save(); c.translate(x + r() * BW, y + r() * BH); c.rotate(-0.5 + r() * 0.4); c.scale(30 + r() * 70, 8 + r() * 16); c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore(); }   // wiped chalk
-    const F = '"Chalkduster", "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive', cols = ['#f2efe4', '#f3cf66', '#f0a58a', '#a9d8c8'], hot = cols[1 + i % 3], cx = x + BW / 2 - 3;
+    const F = CHALK, cols = ['#f2efe4', '#f3cf66', '#f0a58a', '#a9d8c8'], hot = cols[1 + i % 3], cx = x + BW / 2 - 3;
     const write = (t, yy, size, col, tilt = 0) => { c.save(); c.translate(cx, yy); c.rotate(tilt); c.textAlign = 'center'; c.fillStyle = col; let s = size; do { c.font = `${s--}px ${F}`; } while (c.measureText(t).width > BW - 24); c.globalAlpha = 0.92; c.fillText(t, 0, 0); c.restore(); };
     write(T[0], y + 62, 36, i % 2 ? hot : cols[0], -0.03); write(T[1], y + 108, 34, i % 2 ? cols[0] : hot, 0.02);
     c.strokeStyle = hot; c.lineWidth = 2.5; c.globalAlpha = 0.8; c.beginPath(); for (let k = 0; k <= 20; k++) c.lineTo(x + 24 + k * (BW - 54) / 20, y + 132 + Math.sin(k * 1.3) * 3); c.stroke(); c.globalAlpha = 1;
@@ -169,9 +173,10 @@ const LAWN = [[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]];
 export class Clutter {
   constructor(game, own, tex) {
     this.g = game; this.own = own; this.items = []; this.plants = { box: [], mums: [] }; this.said = [];
-    this.byDoors(); this.hoops(); this.binBags(); this.solid(); this.green(); this.iron(tex); this.pigeons = new Pigeons(game, own, this.flocks());
+    // (made a part a frame: chores.js)
+    const me = this; game.chores.add(function* () { me.byDoors(); yield; me.hoops(); yield; me.binBags(); yield; me.solid(drawn || boardsTexture()); drawn = null; yield; me.green(); yield; me.iron(tex); yield; me.pigeons = new Pigeons(game, own, me.flocks()); });
   }
-  update(dt) { this.pigeons.update(dt); }
+  update(dt) { if (this.pigeons) this.pigeons.update(dt); }
   // may something r metres round stand here: on a walk or paving, off its middle, clear of doors and of all that stands
   clear(x, z, r, door = null, walk = 0.3) {
     const g = this.g, S = g.surface; if (!inRich(x, z)) return false; const k = S.road(x, z, 0); if (k >= 0 && k !== 4 && k !== 3) return false; if (S.road(x, z, walk) === 4 || LAWN.every(([u, v]) => S.lawn(x + u, z + v))) return false;
@@ -217,11 +222,11 @@ export class Clutter {
       for (let i = 0, k = 1 + Math.floor(r() * 2.4); i < k; i++) { const a = r() * 6.283, q = 0.72 + 0.25 * r(), X = x + Math.cos(a) * q, Z = z + Math.sin(a) * q * 0.7; if (this.clear(X, Z, 0.24, null, -0.2)) this.put(r() < 0.7 ? [bag(r, r() < 0.75 ? '#17181a' : '#23282b', 0.8 + r() * 0.3)] : carton(0.42, 0.28, 0.32, '#9c7a4f'), X, Z, r() * 6.283, 0.26, 0.5, false); }
     }
   }
-  solid() {
+  solid(boards) {
     const off = [], g = mergeGeometries(this.items.map(i => i.g)); let o = 0; for (const it of this.items) { const n = it.g.attributes.position.count; off.push([o, n]); o += n; it.g.dispose(); }
     const attr = g.attributes.position, base = this.items.map(() => 0), S = this.g.surface, lift = (i, y) => { const [a, n] = off[i], d = y - base[i]; base[i] = y; for (let k = a; k < a + n; k++) attr.array[k * 3 + 1] += d; };
     this.items.forEach((it, i) => lift(i, S.guess(it.x, it.z))); g.computeBoundingSphere();
-    const m = this.mesh = new THREE.Mesh(g, fogify(new THREE.MeshStandardMaterial({ map: boardsTexture(), vertexColors: true, roughness: 0.68, metalness: 0.08 }))); m.castShadow = m.receiveShadow = true; m.name = 'block-clutter'; this.own.group.add(m);
+    const m = this.mesh = new THREE.Mesh(g, fogify(new THREE.MeshStandardMaterial({ map: boards, vertexColors: true, roughness: 0.68, metalness: 0.08 }))); m.castShadow = m.receiveShadow = true; m.name = 'block-clutter'; this.own.group.add(m);
     this.own.later(this.items.map((it, i) => ({ x: it.x, z: it.z, of: attr, put: (y) => lift(i, y) }))); this.count = this.items.length; this.items = null;
   }
   // what grows in the pots and pits: the trees' own leaf material

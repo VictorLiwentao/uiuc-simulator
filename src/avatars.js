@@ -556,9 +556,12 @@ function refsOf(d) {
     const px = g.getImageData(0, 0, W, W).data, lab = new Float32Array(W * W * 3);
     // (and their hair's colour: the median of its square's solid texels, for someone else's hair left on their clothes)
     g.clearRect(0, 0, W, W); g.drawImage(img, 514 * s, 258 * s, 252 * s, 252 * s, 0, 0, W, W); if (img.close) img.close();
+    t0 = await pause(t0, d.id);
     const hp = g.getImageData(0, 0, W, W).data, hl = [[], [], []], t3 = new Float32Array(3);
     for (let i = 0; i < W * W; i += 2) if (hp[i * 4 + 3] > 220) { toLab(hp[i * 4], hp[i * 4 + 1], hp[i * 4 + 2], t3, 0); for (let k = 0; k < 3; k++) hl[k].push(t3[k]); }
+    t0 = await pause(t0, d.id);
     let hair = hl[0].length > 40 ? hl.map(median) : null;
+    t0 = await pause(t0, d.id);
     for (let i = 0; i < W * W; i++) toLab(px[i * 4], px[i * 4 + 1], px[i * 4 + 2], lab, i * 3);
     t0 = await pause(t0, d.id);
     // (every other texel is plenty for a median, and half the time)
@@ -735,9 +738,10 @@ export function misfit(B) {
     const fr = neckFrame(B), f = { hood: hooded(B), bare: false };
     for (const L of B.lods.slice(0, 2)) {
       await idle(B.id); const t0 = performance.now();
-      const body = partOf(L, 'body'), own = partOf(L, 'head'), PO = toNeck(body, fr), PB = toNeck(own, fr);
+      const body = partOf(L, 'body'), PO = toNeck(body, fr); step(t0); await idle(B.id); const t1 = performance.now();
+      const own = partOf(L, 'head'), PB = toNeck(own, fr);
       f.bare ||= ownKeep(body, PO, own, PB, PB.filter((_, i) => i % 3 === 1).map(y => y - CUT), fr).bare;
-      step(t0);
+      step(t1);
     }
     f.why = f.hood ? 'a hood up' : f.bare ? 'open under long hair' : null;
     return f;
@@ -786,9 +790,9 @@ const CUT = 0.03, FADE = 0.022;
 // (in three steps with pauses between, as the crowd puts mixes together while you play)
 async function mixLod(LF, LB, li, fr, bare, k) {
   let t0 = performance.now();
-  const body = partOf(LB, 'body'), hair = partOf(LF, 'hair'), own0 = partOf(LB, 'head'), head0 = partOf(LF, 'head');
+  const body = partOf(LB, 'body'); t0 = await pause(t0, k); const hair = partOf(LF, 'hair'); t0 = await pause(t0, k); const own0 = partOf(LB, 'head'); t0 = await pause(t0, k); const head0 = partOf(LF, 'head'); t0 = await pause(t0, k);
   const PF = toNeck(head0, fr), PB = toNeck(own0, fr);
-  const E = neckEdge({ ...head0, pos: PF }, li ? 8 : 20, [0, 0]), cut = E ? E.ring(0.012, CUT) : () => CUT, edge = E ? E.ring(0) : () => -1;
+  const E = neckEdge({ ...head0, pos: PF }, li ? 8 : 20, [0, 0]), cut = E ? E.ring(0.012, CUT) : () => CUT, edge = E ? E.ring(0) : () => -1; t0 = await pause(t0, k);
   const hf = Float32Array.from({ length: head0.n }, (_, v) => PF[v * 3 + 1] - cut(PF[v * 3], PF[v * 3 + 2]));
   const hb = Float32Array.from({ length: own0.n }, (_, v) => PB[v * 3 + 1] - cut(PB[v * 3], PB[v * 3 + 2]));
   // (hair that hangs below the cut: the face's all goes on)
@@ -800,9 +804,10 @@ async function mixLod(LF, LB, li, fr, bare, k) {
   t0 = await pause(t0, k);
   const { keep, skin, hair: hairB } = ownKeep(body, toNeck(body, fr), own0, PB, hb, fr, bare);
   t0 = await pause(t0, k);
-  const surf = neckSurface(PF, top, head0.nrm), TOP = FADE + 0.003;
+  const surf = neckSurface(PF, top, head0.nrm), TOP = FADE + 0.003; t0 = await pause(t0, k);
   const head = partOf({ ...head0, groups: [{ mat: 'head', start: 0, count: top.length + hang.length }], idx: Uint32Array.from(top.concat(hang)) }, 'head');
   const own = partOf({ ...own0, groups: [{ mat: 'own', start: 0, count: keep.length }], idx: Uint32Array.from(keep) }, 'own');
+  t0 = await pause(t0, k);
   // the body's neck onto the face's, just inside it (out from the axis to the face's surface; below the cut, the
   // surface at the cut), and never past where the face's is opaque (a point on its jaw would make a triangle across
   // the hollow under the chin)
@@ -816,13 +821,16 @@ async function mixLod(LF, LB, li, fr, bare, k) {
     const n = [0, 1, 2].map(k => own.nrm[v * 3 + k] + w * (hit.n[k] - own.nrm[v * 3 + k])), l = Math.hypot(...n) || 1;
     for (let k = 0; k < 3; k++) own.nrm[v * 3 + k] = Math.round(n[k] / l * 127);
   }
+  t0 = await pause(t0, k);
   const nhF = Float32Array.from(head.from, s => hgF[s] ? 1 : hf[s]), nhB = Float32Array.from(own.from, s => Math.max(0, -hb[s]));
   // (the body's: which of it is skin, so only that takes the face's neck colour where it is far darker, OWN_GLSL; and
   // which is its own hair that stays, as minus how far it has faded out, from -0.001 to -1: keptHair)
   const fadeB = keptHair(own, own.from.map(s => hairB[s]), PB, hb);
   const nlB = Float32Array.from(own.from, (s, v) => hairB[s] ? -0.001 - 0.999 * fadeB[v] : skin[s]);
+  t0 = await pause(t0, k);
   // how much an old collar's shade is lifted: fully within 1.5 cm of the face's own neck edge, none past 4.5 cm (hair, none)
   const nlF = Float32Array.from(head.from, s => hgF[s] ? 0 : clamp((0.045 - (PF[s * 3 + 1] - edge(PF[s * 3], PF[s * 3 + 2]))) / 0.03, 0, 1));
+  t0 = await pause(t0, k);
   const n = body.n + head.n + own.n + hair.n;
   const L = { n, pos: new Float32Array(n * 3), nrm: new Int8Array(n * 3), uv: new Float32Array(n * 2), si: new Uint8Array(n * 4), sw: new Uint8Array(n * 4), nh: new Float32Array(n).fill(1), nl: new Float32Array(n), idx: new Uint32Array(body.idx.length + head.idx.length + own.idx.length + hair.idx.length), groups: [] };
   let vo = 0, io = 0;

@@ -470,6 +470,12 @@ export function tagWindows(root) {
   root.traverse(o => { if (o.isMesh && o.material && o.material.userData && o.material.userData.kind === 4) tagWindowGeometry(o.geometry); });
 }
 
+// (the same with a pause between meshes, for a landmark built in play)
+export async function tagWindowsSliced(root, pause) {
+  const L = []; root.traverse(o => { if (o.isMesh && o.material && o.material.userData && o.material.userData.kind === 4) L.push(o.geometry); });
+  for (const g of L) { if (g.attributes.aWin) continue; tagWindowGeometry(g); await pause(); }
+}
+
 function tagWindowGeometry(geo) {
   if (geo.attributes.aWin) return;
   const P = geo.attributes.position, nv = P.count, ix = geo.index;

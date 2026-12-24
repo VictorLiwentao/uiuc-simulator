@@ -418,7 +418,9 @@ export class Passport {
     if (wrap.dataset.n === String(n) && wrap.children.length === n) return;
     wrap.dataset.n = n; wrap.replaceChildren();
     const cols = Array.from({ length: n }, () => wrap.appendChild(Object.assign(document.createElement('div'), { className: 'pp-col' })));
-    for (const p of pages) cols.reduce((a, b) => (b.offsetHeight < a.offsetHeight ? b : a)).appendChild(p);
+    // (all measured at once, at a column's width: asked for between moves, each answer lays the whole page out again)
+    cols[0].append(...pages); const h = pages.map(p => p.offsetHeight), H = cols.map(() => 0);
+    pages.forEach((p, i) => { let k = 0; for (let j = 1; j < n; j++) if (H[j] < H[k]) k = j; H[k] += h[i] + 16; cols[k].appendChild(p); });
   }
   // one page again (Show all), without moving the scroll
   repage(id) {

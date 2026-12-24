@@ -99,7 +99,7 @@ export const CSS = `
 .fun-card .hc-fin button:hover { background: rgba(201,163,92,.28); }
 /* ---- the board by a start pad */
 #hc-pad { position: absolute; right: calc(18px + var(--sar)); top: 50%; transform: translateY(-38%); width: calc(260px * var(--s)); padding: 12px 14px 12px; border-radius: 16px; z-index: 6;
-  background: rgba(10,18,34,.8); border: 1px solid rgba(244,234,216,.16); box-shadow: 0 12px 34px rgba(0,0,0,.4); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  background: rgba(10,18,34,.9); border: 1px solid rgba(244,234,216,.16); box-shadow: 0 12px 34px rgba(0,0,0,.4);
   font-family: var(--ui); color: var(--ink); pointer-events: auto; cursor: pointer; opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s; }
 #hc-pad.on { opacity: 1; visibility: visible; }
 #hc-pad .k { font-size: calc(11px * var(--s)); font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: #ffd28a; display: flex; align-items: center; gap: 6px; }
@@ -120,7 +120,7 @@ export const CSS = `
 @media (max-height: 520px) and (orientation: landscape) { #hc-pad { display: none; } }   /* (a phone on its side has no room: the Games tab has the boards) */
 /* ---- the title screen */
 #hc-title { position: absolute; right: calc(4vw + var(--sar)); bottom: calc(44px + var(--sab)); width: min(310px, 34vw); z-index: 2; padding: 14px 16px 12px; border-radius: 16px; text-align: left;
-  background: rgba(8,14,28,.62); border: 1px solid rgba(201,163,92,.45); box-shadow: 0 14px 36px rgba(0,0,0,.35); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  background: rgba(8,14,28,.8); border: 1px solid rgba(201,163,92,.45); box-shadow: 0 14px 36px rgba(0,0,0,.35);
   font-family: var(--ui); color: var(--ink); cursor: pointer; animation: tmIn .7s cubic-bezier(.2,.8,.2,1) .3s both; transition: border-color .15s; }
 #hc-title:hover, #hc-title:focus-visible { border-color: var(--gold); outline: none; }
 #curtain:not(.live) #hc-title { display: none; }

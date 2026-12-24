@@ -43,7 +43,7 @@ const TIP = {
 export const TRAVEL_CSS = `
 #travel { position: absolute; left: 50%; bottom: calc(16px + var(--sab)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 9px; pointer-events: none; font-family: var(--ui); color: #f4ead8; transition: opacity .3s; }
 #travel.away { opacity: 0; } #travel.away * { pointer-events: none !important; }   /* (not there, not pressed) */
-#travel .dock { display: flex; gap: 3px; padding: 4px; border-radius: 999px; background: rgba(12,22,40,.8); border: 1px solid rgba(244,234,216,.2); box-shadow: 0 8px 26px rgba(0,0,0,.4); pointer-events: auto; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+#travel .dock { display: flex; gap: 3px; padding: 4px; border-radius: 999px; background: rgba(12,22,40,.88); border: 1px solid rgba(244,234,216,.2); box-shadow: 0 8px 26px rgba(0,0,0,.4); pointer-events: auto; }
 #travel .md { display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 10px; border-radius: 999px; border: 0; background: transparent; color: inherit; font: 700 calc(14px * var(--s)) var(--ui); letter-spacing: .02em; cursor: pointer; opacity: .72; transition: background .2s, color .2s, opacity .2s, transform .2s; }
 #travel .md:hover { opacity: 1; background: rgba(244,234,216,.08); }
 #travel .md svg { width: calc(22px * var(--s)); height: calc(22px * var(--s)); flex: none; }

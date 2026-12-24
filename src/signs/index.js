@@ -91,7 +91,7 @@ export class Signs {
 
   update(dt) {
     const g = this.g; this.t += dt; if (g.state === 'play') this.playT += dt;
-    if (!this.mesh) { if (!this.on || this.playT < SOON || g.indoors || g.space) return; this.place(); this.make(); return; }
+    if (!this.mesh) { if (!this.on || this.playT < SOON || g.indoors || g.space || this.making) return; this.making = true; const me = this; if (g.chores) g.chores.add(function* () { me.place(); yield; me.make(); }); else { this.place(); this.make(); } return; }
     const quiet = this.quiet(); this.k = cl(this.k + (quiet ? -dt / 0.45 : this.ready ? dt / 0.9 : 0));
     if (this.k <= 0 || g.indoors) { if (this.mesh.visible) { this.mesh.visible = this.halo.visible = false; } if (this.look.on || this.look.s) this.hush(); if (quiet) return; }
     if ((this.placeT -= dt) <= 0 || this.stale) { this.placeT = 1.5; this.place(); }

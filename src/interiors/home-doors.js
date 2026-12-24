@@ -523,7 +523,7 @@ function buildSigns() {
   const CW = 256, CH = 64, COLS = 4, rows = Math.ceil(signed.length / COLS);
   let TH = 64; while (TH < rows * CH) TH *= 2;
   const cv = document.createElement('canvas'); cv.width = COLS * CW; cv.height = TH;
-  const g = cv.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const g = cv.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
   const FONT = 'Georgia, "Times New Roman", serif', fit = (txt, px, wMax, weight) => { for (; px > 9; px--) { g.font = `${weight} ${px}px ${FONT}`; if (g.measureText(txt).width <= wMax) break; } };
   const parts = [], P = [], UV = [], I = [];
   signed.forEach((d, i) => {

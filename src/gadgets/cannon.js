@@ -736,7 +736,7 @@ const CSS = `
 #cannon-ui { position: fixed; inset: 0; pointer-events: none; z-index: 19; font-family: var(--ui); color: #f4ead8; }
 #cannon-ui .cu-aim, #cannon-ui .cu-fly { position: absolute; left: 50%; transform: translate(-50%, 16px); opacity: 0; transition: opacity .3s, transform .3s; pointer-events: none; }
 #cannon-ui.aim .cu-aim, #cannon-ui.fly .cu-fly { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
-#cannon-ui .cu-aim { bottom: calc(18px + var(--sab)); width: min(560px, 94vw); padding: 14px 18px 12px; border-radius: 18px; background: rgba(12,22,40,.86); border: 1px solid rgba(201,163,92,.7); box-shadow: 0 14px 40px rgba(0,0,0,.45); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+#cannon-ui .cu-aim { bottom: calc(18px + var(--sab)); width: min(560px, 94vw); padding: 14px 18px 12px; border-radius: 18px; background: rgba(12,22,40,.92); border: 1px solid rgba(201,163,92,.7); box-shadow: 0 14px 40px rgba(0,0,0,.45); }
 #cannon-ui .cu-kick { font: 800 calc(11.5px * var(--s)) var(--ui); letter-spacing: .3em; text-transform: uppercase; color: #ff9a52; }
 #cannon-ui .cu-where { font: 400 calc(21px * var(--s)) var(--font); margin: 4px 0 10px; min-height: 1.2em; }
 #cannon-ui .cu-where .bad { color: #ff7a66; font-weight: 700; font-family: var(--ui); }

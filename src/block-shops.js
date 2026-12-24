@@ -40,7 +40,7 @@ function atlas() {
 }
 
 export class BlockShops {
-  constructor(game) { this.g = game; this.n = 0; this.wait = 0; }
+  constructor(game) { this.g = game; this.n = 0; this.wait = 0; this.map = RICH ? atlas() : null; }
   // (built once the modules stopped adding bays for a second; again if more come)
   update(dt) {
     if (!RICH || !FRONTS.length || this.n === FRONTS.length) return;
@@ -82,7 +82,7 @@ export class BlockShops {
     });
     const mesh = (S, m) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(S.p, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(S.n, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(S.u, 2)); return new THREE.Mesh(q, m); };
     if (!this.mats) {
-      const map = atlas();
+      const map = this.map || (this.map = atlas());
       this.mats = [fogify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15 })), fogify(new THREE.MeshStandardMaterial({ map, color: 0xb9b9b9, roughness: 0.35, alphaTest: 0.4, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })),
         fogify(new THREE.MeshStandardMaterial({ map, color: 0x000000, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 1.6, transparent: true, depthWrite: false, roughness: 1 }))];
     }

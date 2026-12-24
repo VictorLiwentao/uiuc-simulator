@@ -13,11 +13,14 @@ import { lieFlat } from '../terrain.js';
 
 const LOW = 0.012, HIGH = 0.2, TOL = 0.004, BAND0 = RIBBON.footway - 0.006, BAND1 = GROUND.over - 0.0065;
 const step = (y) => (y > BAND0 && y < BAND1 ? GROUND.step : y > RIBBON.apron - 0.006 && y <= BAND0 ? -0.004 : 0);
-export function layOnGround(THREE, root, TR) {
+export function layOnGround(THREE, root, TR) { const it = laySteps(THREE, root, TR); let q = it.next(); while (!q.done) q = it.next(); return q.value; }
+// (the same, pausing between meshes and now and then within one: landmarks/index.js builds in play)
+export function* laySteps(THREE, root, TR) {
   if (!TR || !TR.k) return 0;
   let made = 0; const k = TR.k, uses = new Map(), up = (x, z) => Math.max(0, gridH(TR, x, z) - TR.height(x, z)) * k;
   const todo = []; root.traverse((o) => { if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && o.visible && o.geometry.attributes.position && !Array.isArray(o.material)) { todo.push(o); uses.set(o.geometry, (uses.get(o.geometry) || 0) + 1); } });
   for (const o of todo) {
+    yield;
     // ground paint with a slope-scaled offset of its own: by the streets' rule (terrain.js lieFlat)
     const mt = o.material;
     if (mt.polygonOffset && mt.polygonOffsetFactor < 0) { const b = o.geometry.boundingBox || (o.geometry.computeBoundingBox(), o.geometry.boundingBox); if (b.max.y + o.matrixWorld.elements[13] < 0.5) lieFlat(mt, mt.polygonOffsetUnits); }
@@ -27,6 +30,7 @@ export function layOnGround(THREE, root, TR) {
     const X = (i) => e[0] * P[3 * i] + e[8] * P[3 * i + 2] + e[12], Z = (i) => e[2] * P[3 * i] + e[10] * P[3 * i + 2] + e[14];
     const key = (i) => (Math.round(P[3 * i] * 50) + 262144) * 524288 * 256 + (Math.round(P[3 * i + 2] * 50) + 262144) * 256 + Math.round(P[3 * i + 1] * 1000 + ty * 1000);
     for (let t = 0; t < n; t += 3) {
+      if (t % 24576 === 24573) yield;
       const a = I ? I[t] : t, y = P[3 * a + 1] + ty; if (!(y > LOW && y < HIGH)) continue;
       const b = I ? I[t + 1] : t + 1, c = I ? I[t + 2] : t + 2; if (Math.abs(P[3 * b + 1] + ty - y) > 0.003 || Math.abs(P[3 * c + 1] + ty - y) > 0.003) continue;
       if ((P[3 * b + 2] - P[3 * a + 2]) * (P[3 * c] - P[3 * a]) - (P[3 * b] - P[3 * a]) * (P[3 * c + 2] - P[3 * a + 2]) <= 1e-6) continue;   // (facing down, or nothing)
@@ -34,9 +38,11 @@ export function layOnGround(THREE, root, TR) {
     }
     if (!flat.length) continue;
     if (uses.get(g) > 1) { uses.set(g, uses.get(g) - 1); g = o.geometry = g.clone(); pos = g.attributes.position; P = pos.array; }   // (shared with another mesh)
+    yield;
     // cut the big ones
-    const gone = new Set(), add = [];   // add: a vertex's three source vertices, its shares of them, x, z
+    let cut = 0; const gone = new Set(), add = [];   // add: a vertex's three source vertices, its shares of them, x, z
     for (const t of flat) {
+      if (!(++cut & 255)) yield;
       const a = I ? I[t] : t, b = I ? I[t + 1] : t + 1, c = I ? I[t + 2] : t + 2, ax = X(a), az = Z(a), bx = X(b), bz = Z(b), cx = X(c), cz = Z(c);
       if (Math.max(Math.abs(bx - ax), Math.abs(cx - bx), Math.abs(ax - cx), Math.abs(bz - az), Math.abs(cz - bz), Math.abs(az - cz)) < 1.5) continue;
       const D = (bx - ax) * (cz - az) - (cx - ax) * (bz - az), out = []; drape(TR, ax, az, bx, bz, cx, cz, (q) => out.push(q), TOL, TOL * 2, true);
@@ -47,15 +53,16 @@ export function layOnGround(THREE, root, TR) {
         for (const j of [0, i - 2, i]) { const x = q[j], z = q[j + 1], v = ((x - ax) * (cz - az) - (cx - ax) * (z - az)) / D, w = ((bx - ax) * (z - az) - (x - ax) * (bz - az)) / D; add.push(a, b, c, 1 - v - w, v, w, x, z); }
       }
     }
+    yield;
     // lift: every vertex at a flat face's corner, in place
-    for (let i = 0; i < pos.count; i++) { const y = P[3 * i + 1] + ty; if (y > LOW && y < HIGH && corners.has(key(i))) flat.lift = (flat.lift || []), flat.lift.push(i, up(X(i), Z(i)) + step(y)); }
+    for (let i = 0; i < pos.count; i++) { if ((i & 16383) === 16383) yield; const y = P[3 * i + 1] + ty; if (y > LOW && y < HIGH && corners.has(key(i))) flat.lift = (flat.lift || []), flat.lift.push(i, up(X(i), Z(i)) + step(y)); }
     const m = add.length / 8;
     if (gone.size) {
       const keep = I ? pos.count : pos.count - gone.size * 3, src = I ? null : new Uint32Array(keep);
       if (!I) for (let t = 0, w = 0; t < n; t += 3) if (!gone.has(t)) { src[w++] = t; src[w++] = t + 1; src[w++] = t + 2; }
       const lifted = new Float32Array(pos.count); for (let i = 0; i < flat.lift.length; i += 2) lifted[flat.lift[i]] = flat.lift[i + 1];
       for (const [name, A] of Object.entries(g.attributes)) {
-        const S = A.itemSize, F = A.array, N = new F.constructor((keep + m) * S);
+        yield; const S = A.itemSize, F = A.array, N = new F.constructor((keep + m) * S);
         if (I) N.set(F); else for (let i = 0; i < keep; i++) for (let s = 0; s < S; s++) N[i * S + s] = F[src[i] * S + s];
         for (let i = 0; i < m; i++) for (let s = 0, r = 8 * i; s < S; s++) N[(keep + i) * S + s] = F[add[r] * S + s] * add[r + 3] + F[add[r + 1] * S + s] * add[r + 4] + F[add[r + 2] * S + s] * add[r + 5];
         if (name === 'position') {

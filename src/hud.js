@@ -126,7 +126,7 @@ input[type=range] { accent-color: #c9a35c; width: 180px; }
 #menubtn { position: absolute; right: calc(16px + var(--sar)); top: calc(16px + var(--sat)); pointer-events: auto; font-size: 13px; letter-spacing: 0.2em; text-transform: uppercase; opacity: 0.7; padding: 6px 10px; text-shadow: 0 1px 8px rgba(0,0,0,0.7); }
 /* ---------------- UI v2: legible sans for UI text, bigger sizes (x --s, the Text size setting), softer panels */
 #hud, .modal { font-family: var(--ui); }
-.panel { background: rgba(12,22,40,0.84); border: 1px solid rgba(244,234,216,0.14); border-radius: 12px; box-shadow: 0 12px 40px rgba(0,0,0,0.35); backdrop-filter: blur(10px) saturate(1.15); -webkit-backdrop-filter: blur(10px) saturate(1.15); }
+.panel { background: rgba(12,22,40,0.91); border: 1px solid rgba(244,234,216,0.14); border-radius: 12px; box-shadow: 0 12px 40px rgba(0,0,0,0.35); }
 #banner .bt { font-family: var(--font); }
 #banner .bs { font-size: calc(13px * var(--s)); letter-spacing: 0.3em; font-weight: 600; opacity: 0.88; }
 #mini .loc { margin-top: 10px; font-size: calc(16px * var(--s)); font-weight: 600; }
@@ -394,7 +394,7 @@ export class HUD {
       <div class="row"><span>Text size</span>${chips('s-text', [['1', 'Normal'], ['1.15', 'Large'], ['1.3', 'Extra large']], localStorage.getItem('uiuc.text') || '1')}</div>
       <div class="row">Quality ${chips('s-q', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], q)}</div>
       <div class="row">Time of day <input type="range" id="s-time" min="5" max="22" step="0.05" value="${env.hour}"></div>
-      ${g.post && g.post.available ? `<div class="row"><span>Bloom and colour grading</span>${chips('s-fx', [[1, 'On'], [0, 'Off']], g.post.enabled ? 1 : 0)}</div>` : ''}
+      ${g.post && g.post.available ? `<div class="row"><span>Bloom and colour grading</span>${chips('s-fx', [[1, 'On'], [0, 'Off']], g.post.fx ? 1 : 0)}</div>` : ''}
       <div class="row"><span>Clock</span>${chips('s-clock', [['golden', 'Golden hour'], ['pass', 'Let it pass'], ['real', 'Champaign now']], env.clockMode())}</div>
       <div class="row"><span>Weather</span>${chips('s-wx', WX_MODES, g.weather.mode)}</div>
       <div class="row"><span>Winter wind</span>${chips('s-wind', [[1, 'On'], [0, 'Off']], g.activities.windOn ? 1 : 0)}</div>
