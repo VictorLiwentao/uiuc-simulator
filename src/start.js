@@ -12,7 +12,7 @@ import { S, mark, flush, reach, ID, rid } from './tally.js';
 import { download, waitOr, again as retry } from './net.js';
 import { API, TEST } from './api.js';
 
-const B = window.__boot, F = window.__FILES || null;   // F (tools/build.mjs): { code, parts: { path: bytes }, map: [{ name, bytes }] }
+const B = window.__boot, F = window.__FILES || null;   // F (tools/build.mjs): { code, parts: { path: bytes }, map: [{ name, bytes }], ground }
 const $ = (id) => document.getElementById(id), now = () => performance.now(), ua = navigator.userAgent;
 const hidden = () => document.visibilityState !== 'visible', offline = () => navigator.onLine === false;
 
@@ -198,7 +198,17 @@ function map() {
     let g = 0, best = 0;
     B.files[f.name] = download(window.__PACK + f.name, { size: f.bytes, priority: 'low', onState: line, onBytes: (n) => { mapGot += n - g; if (n > best) { best = n; show(window.__setLoad); } g = n; } });
   }
+  ground();
   B.mapped = Promise.all(Object.values(B.files)).then(() => reach('map'), (e) => noMap(e.message));
+}
+// The ground's own thread (ground-worker.js) gets the map the moment it is here, while this page is still reading the
+// game's code. What it answers waits in q until the game takes over (groundwork.js); if it can't work, the game does it.
+function ground() {
+  if (!F.ground || !window.Worker || typeof DecompressionStream !== 'function' || /[?&](flat|nogroundworker)\b/.test(location.search)) return;
+  const G = B.ground = { w: null, q: [], on: (d) => { G.q.push(d); }, dead: '' }, dead = (e) => { if (!G.dead) G.on({ dead: G.dead = (e && e.message) || 'it did not start' }); };
+  try { G.w = new Worker(F.ground); } catch (e) { return dead(e); }
+  G.w.onmessage = (e) => G.on(e.data); G.w.onerror = G.w.onmessageerror = dead;
+  Promise.all(F.map.map((f) => B.files[f.name])).then((files) => { if (!G.dead) G.w.postMessage({ files, list: F.map }); }).catch(() => { /* (no map: said below) */ });
 }
 // The code. Its shared parts are asked for by the page's head (modulepreload), so they come side by side. A host can
 // answer 503 for a moment (GitHub Pages does just after a deploy) and a phone can lose its line, so it is asked for

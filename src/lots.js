@@ -2,7 +2,7 @@
 // field. Rows run along both sides of the aisles the map draws through a lot, then along its own edges where an aisle's
 // width of lot lies in front of them (the same reading of the map as autoLots in corridors-goodwin-fourth-parts.js, but
 // painted on the ground: no geometry per stall, no cars). The layout is inferred; the map has only outlines and aisles.
-import { ring } from './data.js';
+import { ring } from './ring.js';
 
 const SW = 2.7, SD = 5.4, MIN = 600;            // a stall's width and depth; the smallest lot worth lines (m2)
 
@@ -25,7 +25,8 @@ const by = (x, z, s) => Math.min(s[0], s[2]) < x + 4 && Math.max(s[0], s[2]) > x
 
 // The rows, [x0, z0, x1, z1, depth] along each row's middle.
 export function plainLots(world) {
-  const lots = [], G = new Map(), CELL = 60, rows = [];
+  if (world._lots) return world._lots;
+  const lots = [], G = new Map(), CELL = 60, rows = world._lots = [];
   for (const a of world.areas) {
     if (a[0] !== 'parking') continue;
     const r = ring(a[1]); let A = 0, x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;

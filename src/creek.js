@@ -3,7 +3,7 @@
 // outline (ground.js), the lawn mask leaves it bare (grass.js), and the boneyard-creek landmark builds the stone
 // terraces, water and bridges inside it. Everything else stays on the flat map: the hole is only drawn, and the
 // channel is a water polygon for collision, so paths crossing it (the bridges) stay walkable.
-import { ring } from './data.js';
+import { ring } from './ring.js';
 
 const BOX = [-140, -470, 130, -410];        // the open stretch between the Wright St and Mathews Ave culverts
 const STEP = 1.0;                           // centreline sample spacing (m)
@@ -11,6 +11,9 @@ export const CREEK_DEPTH = 2.3;             // ground to water surface (m)
 const BANK_MIN = 1.1, BANK_MAX = 6.5;        // water's edge to the top of the terraces (m)
 
 const inBox = (x, z) => x > BOX[0] && x < BOX[2] && z > BOX[1] && z < BOX[3];
+
+// (tenths of a millimetre: the built game's map carries the result along, tools/lay.mjs)
+const fine = (o) => { for (const k in o) if (typeof o[k] === 'number') o[k] = Math.round(o[k] * 1e4) / 1e4; };
 
 export function creekChannel(world) {
   if (world._creek !== undefined) return world._creek;
@@ -127,6 +130,7 @@ export function creekChannel(world) {
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (const [x, z] of outline) { x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
   const flat = []; for (const [x, z] of outline) flat.push(Math.round(x * 10), Math.round(z * 10));
+  for (const p of pts) fine(p); for (const p of outline) fine(p); for (const b of bridges) fine(b);
   world._creek = { pts, outline, flat, bbox: [x0, z0, x1, z1], bridges, waterLine: wi, waterArea: ai, depth: CREEK_DEPTH };
   return world._creek;
 }
@@ -187,6 +191,7 @@ export function creekCuts(world) {
       const p = pts[i]; p.tx = dx / l; p.tz = dz / l; p.nx = dz / l; p.nz = -dx / l;   // n points north (left of an eastward flow)
       p.wl = p.wr = Math.max(1.8, Math.min(4.6, p.half * Math.abs(p.tx)));
     }
+    for (const p of pts) fine(p);
     out.push({ ai, wi: L[0], ring: r, pts, depth: EAST_DEPTH });
   });
   return out;

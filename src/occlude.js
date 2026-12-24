@@ -42,6 +42,7 @@ const BAND = 64;
 function fill(gx0, gz0, w, d) {
   // roofs on their own 1.5 m grid first (the tallest wins where footprints overlap), a band of rows at a time, then the lowest of 7 x 7 for each cell: solids.js spreads a roof one point beyond
   // its outline, and the outline itself may run anywhere between two points
+  // (most of the land has no roof on it, and the lowest of 7 with a zero among them is zero: those cells take one look)
   const X0 = gx0 * 2 - 3, W = w * 2 + 8, HM = Math.min(BAND, d) * 2 + 8, p = new Float32Array(W * HM), q = new Float32Array(w * HM);      // (one working space for all the bands)
   for (let bz = gz0; bz < gz0 + d; bz += BAND) {
     const D = Math.min(BAND, gz0 + d - bz), Z0 = bz * 2 - 3, H = D * 2 + 8, wx0 = X0 * HF, wz0 = Z0 * HF, wx1 = wx0 + W * HF, wz1 = wz0 + H * HF;
@@ -51,10 +52,10 @@ function fill(gx0, gz0, w, d) {
       for (let j = Math.max(0, Z0 - h.gz0); j < h.d; j++) { const zz = h.gz0 + j - Z0; if (zz >= H) break; for (let i = Math.max(0, X0 - h.gx0); i < h.w; i++) { const xx = h.gx0 + i - X0; if (xx >= W) break; const v = h.a[j * h.w + i]; if (v) { const t = v / 100 - 20, k = zz * W + xx; if (t > p[k]) p[k] = t; } } }
     }
     // lowest of 7 along x, then along z
-    for (let j = 0; j < H; j++) for (let i = 0; i < w; i++) { let m = 1e9; const k = j * W + i * 2 + 1; for (let n = 0; n < 7; n++) if (p[k + n] < m) m = p[k + n]; q[j * w + i] = m; }
+    for (let j = 0; j < H; j++) for (let i = 0; i < w; i++) { const k = j * W + i * 2 + 1; if (p[k + 3] === 0) { q[j * w + i] = 0; continue; } let m = 1e9; for (let n = 0; n < 7; n++) if (p[k + n] < m) m = p[k + n]; q[j * w + i] = m; }
     for (let j = 0; j < D; j++) for (let i = 0; i < w; i++) {
-      let m = 1e9; for (let n = 0; n < 7; n++) { const v = q[(j * 2 + 1 + n) * w + i]; if (v < m) m = v; }
-      let v = 0; if (m > 4.5) { const x = (gx0 + i) * CELL, z = (bz + j) * CELL, g = T ? Math.min(T.height(x, z), T.height(x + CELL, z), T.height(x, z + CELL), T.height(x + CELL, z + CELL)) : 0; v = Math.max(0, Math.min(255, Math.floor((m - 1 + g + OFF) * 2))); }
+      let m = q[(j * 2 + 4) * w + i], v = 0; if (m > 0) for (let n = 0; n < 7; n++) { const v = q[(j * 2 + 1 + n) * w + i]; if (v < m) m = v; }
+      if (m > 4.5) { const x = (gx0 + i) * CELL, z = (bz + j) * CELL, g = T ? Math.min(T.height(x, z), T.height(x + CELL, z), T.height(x, z + CELL), T.height(x + CELL, z + CELL)) : 0; v = Math.max(0, Math.min(255, Math.floor((m - 1 + g + OFF) * 2))); }
       const X = gx0 + i - G.x0, Z = bz + j - G.z0, k = (Z >> 3) * G.bw + (X >> 3); let e = G.at[k];
       if (e === 0) { if (v === 0) continue; e = G.at[k] = G.n++; if (64 * G.n > G.a.length) { const a = new Uint8Array(Math.ceil(G.n * 1.3) * 64); a.set(G.a); G.a = a; } }      // (most of the land is open: only blocks with something solid are kept)
       G.a[e * 64 + (Z & 7) * 8 + (X & 7)] = v;

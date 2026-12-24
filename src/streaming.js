@@ -24,7 +24,9 @@ export const ARRIVE_R = 120;
 // while "Getting ready…" covers the screen (each time a whole picture is drawn that nobody waits for, so not too often).
 // In play it gets what a frame has left over (room, main.js loop), between LEAST and play: more than that, and every frame
 // came late for as long as the campus was being built, the first quarter of a minute after Play.
-const SLICE = { title: 14, play: isTouch ? 5 : 8, ready: 120 }, LEAST = 4, NEAR = 250;
+// (behind the title a slow phone, whose every picture takes 50 ms or more, gets longer slices, or the start would still be half
+// built when Play is pressed: most, and the flyover keeps two thirds of its pictures)
+const SLICE = { title: 14, most: 45, play: isTouch ? 5 : 8, ready: 120 }, LEAST = 4, NEAR = 250;
 // (what is still missing within NEAR metres of you gets the whole of it: an unfinished hall in plain sight is worse than a late frame)
 // how much building (ms at desktop speed, areas.js) the background takes on as one batch
 const GROUP_MS = 150;
@@ -46,7 +48,7 @@ const CSS = `
 
 export class Streaming {
   // d: { landmarks, weldPool, takeTrees, standIns (Map key -> mesh), countOwners, releaseLandmarkArrays,
-  //      releaseCanvasTextures, hiddenIds, PACK }
+  //      releaseCanvasTextures, hiddenIds, PACK, laying (groundwork.js) }
   constructor(game, d) {
     this.g = game; this.d = d; this.L = d.landmarks;
     this.arriving = 0; this.el = null; this.showT = null; this.wantAt = null; this.home = d.home || null;
@@ -61,7 +63,7 @@ export class Streaming {
     this.off = params.has('nostream');   // (?nostream: no building in the background, only where you arrive; for tests)
     // a tab in the background draws no frames, so nothing calls update(): from the first update on (the title is up),
     // building goes on from behind() while the tab is away, and the campus is all there when the player comes back
-    this.started = false; this.pumping = false; this.room = SLICE.play;
+    this.started = false; this.pumping = false; this.room = SLICE.play; this.page = 0;
     // (only what the title shows was built before it: whoever presses Play at once waits for the rest of the start)
     bus.on('play', () => { if (!this.arriving) this.arrive(game.player.pos.x, game.player.pos.z); });
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.started) this.behind(); });
@@ -77,7 +79,7 @@ export class Streaming {
   build() {
     const g = this.g, L = this.L;
     // (no frames to keep smooth in a background tab: the longer slices of an arrival)
-    L.pace.sliceMs = this.arriving || document.hidden ? SLICE.ready : g.state !== 'play' ? SLICE.title : g.landmarks.ready(g.player.pos.x, g.player.pos.z, NEAR) ? Math.max(LEAST, Math.min(SLICE.play, this.room)) : SLICE.play;
+    L.pace.sliceMs = this.arriving || document.hidden ? SLICE.ready : g.state !== 'play' ? Math.max(SLICE.title, Math.min(SLICE.most, this.page * 0.6)) : g.landmarks.ready(g.player.pos.x, g.player.pos.z, NEAR) ? Math.max(LEAST, Math.min(SLICE.play, this.room)) : SLICE.play;
     if (this.off || L.busy()) return null;
     if (!L.left()) { this.close(); return null; }
     // a few modules at a time (finishing a batch has costs of its own), nearest to where you are, or to where the
@@ -106,15 +108,15 @@ export class Streaming {
   // still missing, cover the screen with "Getting ready…" and hold the player until they are built (a few seconds at
   // most; CODE_WAIT longer on a line that has gone quiet). Resolves when they are.
   arrive(x, z, R = ARRIVE_R) {
-    const L = this.L;
-    if (L.ready(x, z, R)) return Promise.resolve();
+    const L = this.L, W = this.d.laying, h = this.home, streets = !W || W.done || (h && Math.hypot(x - h.x, z - h.z) + R < W.reach);
+    if (L.ready(x, z, R) && streets) return Promise.resolve();
     this.arriving++; this.stats.arrivals++;
     const t0 = performance.now();
     this.g.arriving = true;
     clearTimeout(this.showT);
     this.showT = setTimeout(() => this.overlay(true), 120);   // (a short wait shows nothing)
     const p = L.buildNear(x, z, R, { wait: CODE_WAIT, onProgress: (f) => this.progress(f) });
-    return p.catch(e => console.error('arrival build failed', e)).then(() => {
+    return p.catch(e => console.error('arrival build failed', e)).then(() => (streets ? null : W.until(() => false))).then(() => {
       this.stats.waitMs += performance.now() - t0;
       if (--this.arriving === 0) { this.g.arriving = false; clearTimeout(this.showT); this.overlay(false); }
     });

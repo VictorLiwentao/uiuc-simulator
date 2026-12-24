@@ -675,7 +675,7 @@ export const FAR_SHAPE = VARIANTS.map((n) => { const S = SPEC[n]; return [S.cc.y
 const EXTRA_MAX = 8192;
 
 export class Trees {
-  constructor(world, scene, quality) {
+  constructor(world, scene, quality, leaves = null) {   // (leaves: their pictures, if the ground's thread has painted them: foliage.js)
     this.scene = scene; this.quality = quality;
     const T = world.trees;
     const n = T.length / 4;
@@ -715,7 +715,7 @@ export class Trees {
       const key = Math.floor(this.x[i] / this.cell) + ',' + Math.floor(this.z[i] / this.cell);
       let a = this.grid.get(key); if (!a) this.grid.set(key, a = []); a.push(i);
     }
-    const atlas = paintAtlas();
+    const atlas = paintAtlas(leaves);
     const a2c = !!quality.aa;
     this.mat = treeMaterial(atlas, false, a2c);
     this.farMat = treeMaterial(atlas, true, a2c);

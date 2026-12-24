@@ -12,6 +12,7 @@
 // warp; every material receives the terrain uniforms in onBeforeCompile. The few hand-written shaders call
 // terrainLift() themselves. Buildings stand on level pads baked into the data, so walls stay plumb.
 import * as THREE from 'three';
+import { Relief } from './relief.js';
 
 export const TU = {
   uTerrain: { value: null },
@@ -77,37 +78,17 @@ gl_Position = projectionMatrix * mvPosition;
   });
 }
 
-export class Terrain {
+export class Terrain extends Relief {
   constructor(data) {
-    this.on = false; this.ref = 0; this.k = 0;
-    if (!data || !data.grid) return;
-    const g = data.grid, nx = g.nx, nz = g.nz, res = new Int16Array(data.buf), u = g.unit;
-    // undo the planar predictor (see bake_terrain.py)
-    const q = new Int32Array(nx * nz);
-    for (let r = 0; r < nz; r++) for (let c = 0; c < nx; c++) {
-      const i = r * nx + c;
-      const p = r && c ? q[i - nx] + q[i - 1] - q[i - nx - 1] : c ? q[i - 1] : r ? q[i - nx] : 0;
-      q[i] = res[i] + p;
-    }
-    const h = this.h = new Float32Array(nx * nz), half = new Uint16Array(nx * nz);
-    for (let i = 0; i < h.length; i++) { h[i] = q[i] * u; half[i] = THREE.DataUtils.toHalfFloat(h[i]); }
-    Object.assign(this, { x0: g.x0, z0: g.z0, dx: g.dx, nx, nz, h0: g.h0 });
+    super(data); this.ref = 0;
+    if (!this.on) return;
+    const { nx, nz, h, x0, z0, dx } = this, half = new Uint16Array(nx * nz);
+    for (let i = 0; i < h.length; i++) half[i] = THREE.DataUtils.toHalfFloat(h[i]);
     const tex = this.tex = new THREE.DataTexture(half, nx, nz, THREE.RedFormat, THREE.HalfFloatType);
     tex.minFilter = tex.magFilter = THREE.LinearFilter; tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
     tex.generateMipmaps = false; tex.needsUpdate = true;
     TU.uTerrain.value = tex;
-    TU.uTerrainXf.value.set(g.x0, g.z0, 1 / (nx * g.dx), 1 / (nz * g.dx));
-    this.on = true;
-  }
-  // real height (m above the Main Quad), bilinear like the GPU
-  height(x, z) {
-    if (!this.on) return 0;
-    const { nx, nz, h } = this;
-    let fx = (x - this.x0) / this.dx - 0.5, fz = (z - this.z0) / this.dx - 0.5;
-    fx = Math.min(Math.max(fx, 0), nx - 1.001); fz = Math.min(Math.max(fz, 0), nz - 1.001);
-    const c = fx | 0, r = fz | 0, tx = fx - c, tz = fz - r, i = r * nx + c;
-    const a = h[i] + (h[i + 1] - h[i]) * tx, b = h[i + nx] + (h[i + nx + 1] - h[i + nx]) * tx;
-    return a + (b - a) * tz;
+    TU.uTerrainXf.value.set(x0, z0, 1 / (nx * dx), 1 / (nz * dx));
   }
   // how far a point is drawn above (or below) its flat-map position this frame
   warp(x, z) { return this.k * (this.height(x, z) - this.ref); }
