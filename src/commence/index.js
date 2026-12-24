@@ -50,6 +50,7 @@ export class Commence {
     // who came: everyone whose request is done, in the order you met them
     const Q = g.fun.quests, N = Q.npcs, ids = Object.keys(N).filter(id => { const d = Q.defs.find(d => d.giver === id && !d.hidden && Q.isDone(d.id)); return d && N[id]; });
     this.friends = ids.slice(0, P.MOST).map((id, i) => { const n = N[id], d = Q.defs.find(d => d.giver === id && Q.isDone(d.id)); return { id, n, name: n.name, line: P.cheer(id, d.title, d.cheer || n.def.cheer, i), said: false }; });
+    { const G = g.guide, J = G && G.june; if (J && G.s.st === 'done') this.friends.unshift({ id: 'june', n: J, name: J.name, line: P.cheer('june'), said: false }); this.friends.length = Math.min(this.friends.length, P.MOST); }   // (whoever took Orientation is June's own freshman: she stands first)
     this.helped = ids.length;
     const C = await buildCrowd({ seats, families: P.families(low), faculty: P.faculty().map(f => ({ ...f, up: STAGE.h })), low, alive }); if (!C || this.dead) { if (C) C.free(); return; } this.crowd = C; this.group.add(C.mesh);
     this.set = buildSet({ year: this.year, name: nameOf(), low, collision: g.collision }); this.group.add(this.set.group); for (const f of P.faculty()) this.set.extra(f.x, STAGE.h, f.z + 0.02, PI);
@@ -106,7 +107,7 @@ export class Commence {
   record() {
     const g = this.g, D = g.degree, got = new Set(CLASSES.filter(c => D.has(c.id)).map(c => c.id)), n = (p) => [...got].filter(id => id.startsWith(p)).length, since = g.passport && g.passport.book.since;
     let days = null; if (since) { const a = Date.parse(since), b = Date.parse(g.passport.day()); if (a && b) days = Math.max(0, Math.round((b - a) / 864e5)); }
-    return { hours: D.hours(), games: n('g:'), worlds: n('w1:'), places: g.passport ? Object.keys(g.passport.book.places || {}).length : 0, people: this.helped === this.friends.length ? this.friends.map(f => f.name) : Array(this.helped).fill(''), days, silly: P.silliest(got, BY) };
+    return { hours: D.hours(), games: n('g:'), worlds: n('w1:'), places: g.passport ? Object.keys(g.passport.book.places || {}).length : 0, people: ((L) => (this.helped === L.length ? L.map(f => f.name) : Array(this.helped).fill('')))(this.friends.filter(f => f.id !== 'june')), days, silly: P.silliest(got, BY) };
   }
   begin() {
     const g = this.g, Pl = g.player, F = g.fun; if (this.on || F.busy()) return; if (Pl.boarding) Pl.setBoard(false, true); if (Pl.riding) Pl.setBike(false); if (g.gadgets && g.gadgets.suit && g.gadgets.suit.on) g.gadgets.setSuit(false);

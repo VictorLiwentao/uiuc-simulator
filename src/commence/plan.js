@@ -47,7 +47,7 @@ export function families(low = false) {
 }
 // The people you helped, down the aisle, left and right by turns so that nobody talks over anybody: spot i of n. With few
 // friends there are still places set for more; squirrels take those (friends: how many came).
-export const SPOTS = 10, MOST = 18;
+export const SPOTS = 10, MOST = 23;   // (the twelve students, the ten characters, and June)
 export function aisle(friends) {
   const n = Math.max(SPOTS, Math.min(MOST, friends)), z0 = 84.6, z1 = 106.4, out = [];
   for (let i = 0; i < n; i++) { const side = i & 1 ? 1 : -1; let z = z0 + (z1 - z0) * i / (n - 1); if (!clear(AX + side * FRIEND_X, z, 0.3)) z += 0.9; out.push({ x: AX + side * FRIEND_X, z, side, yaw: side > 0 ? -Math.PI / 2 - 0.5 : Math.PI / 2 + 0.5 }); }
@@ -124,6 +124,7 @@ export const called = (name) => ({ line: 'And now, from the very last row...', n
 // What each of them calls out as you walk by: about the thing you did together. (A new character says something of its own with
 // `cheer` in its request, src/folk; without one, a line from the list below with the request's name in it.)
 export const CHEERS = {
+  june: 'I TRAINED them! That is MY freshman! I am not crying, it is coffee!',
   wren: 'I still have my i-card! I check every nine minutes!', theo: 'You counted to four in time. I was moved. I was visibly moved.', marty: 'FORE! Sorry. Habit. I meant BRAVO!',
   zip: 'Easy on the corners! No rocket start! Okay, a SMALL rocket start!', juniper: 'The squirrels voted. You are officially trusted!', margo: 'Now THAT is an entrance! Shoulders back! Find your light!',
   oona: 'Hold still. No, keep walking. Oh, that light. That LIGHT.', devika: 'I worked out the odds of this! On MY calculator!', felix: 'My drone says hi! It is on a very short leash!',
