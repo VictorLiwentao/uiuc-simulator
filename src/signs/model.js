@@ -5,7 +5,7 @@
 // beside the door, and lying flat it is a medallion in the paving. All of them are one instanced mesh: one draw.
 //
 // Colours, drawings and states are per instance: aCol the enamel, aIs { cell of the atlas, state 0 1 2, what (0 sign,
-// 1 on a post, 2 in the paving), lights 0..1 }. Which part a vertex belongs to is in aK.x, and parts an instance does
+// 1 on a post, 2 in the paving), lights: 0 steady, 1 running, 2 running fast, the enamel breathing: something is new }. Which part a vertex belongs to is in aK.x, and parts an instance does
 // not have fold up into a point.
 import * as THREE from 'three';
 import { U, fogify } from '../env.js';
@@ -108,16 +108,17 @@ export function badgeMaterial(atlas, uT) {
         if (field > 0.5) { vec2 lean = vK.yz * vK.yz * vK.yz * 0.22 - slope * 1.5; normal = normalize(normal + vAx * lean.x * (part < 1.5 ? 1.0 : -1.0) + vAy * lean.y); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         { // by day a little light of its own, so the side in the shade still shows its colours; by night the bulbs light the enamel
-          float night = uNight, on = vIs.w, e = max(abs(vK.y), abs(vK.z));
+          float night = uNight, on = min(vIs.w, 1.0), fresh = max(vIs.w - 1.0, 0.0), e = max(abs(vK.y), abs(vK.z));
           vec3 warm = vec3(1.0, 0.76, 0.45); float shade = 1.0 - smoothstep(-0.1, 0.5, dot(normal, normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz)));
-          if (field > 0.5) self = diffuseColor.rgb * mix(vec3(mix(0.3 * shade, 0.12 + 0.2 * draw, won)), warm * (0.34 + 0.55 * smoothstep(0.2, 1.05, e) + 0.3 * draw), night);
+          if (field > 0.5) self = diffuseColor.rgb * mix(vec3(mix(0.3 * shade, 0.12 + 0.2 * draw, won)), warm * (0.5 + 0.6 * smoothstep(0.2, 1.05, e) + 0.7 * draw), night);
           else if (part == ${PART.bulb}.0) {
             // the lights run round, three bulbs apart; too far away to tell them apart they shine evenly
-            float run = smoothstep(0.0, 0.25, 0.5 - abs(fract(vK.w * 8.0 - uT * 0.5) - 0.5) - 0.12), far = smoothstep(0.1, 0.04, vPx), steady = mix(run, 0.62, max(far, 1.0 - on));
+            float run = smoothstep(0.0, 0.25, 0.5 - abs(fract(vK.w * 8.0 - uT * (0.5 + fresh)) - 0.5) - 0.12), far = smoothstep(0.1, 0.04, vPx), steady = mix(run, 0.62, max(far, 1.0 - on));
             float lit = mix(mix(0.25, 1.7, steady), mix(0.9, 3.4, steady), night) * mix(0.55, 1.0, on);
             self = vec3(1.0, 0.72, 0.36) * lit;
           }
           else if (part != ${PART.post}.0) self = diffuseColor.rgb * mix(vec3(0.1), warm * 0.42, night);
+          if (field > 0.5) self += diffuseColor.rgb * fresh * (0.3 + 0.3 * sin(uT * 3.14159));
           totalEmissiveRadiance += self; }`);
   });
 }

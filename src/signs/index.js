@@ -14,11 +14,11 @@ import { WORLDS, pieces } from '../planets/world/list.js';
 import { SIGNS, DEFAULT, MARK, LABEL, size, foot, shown, turn, wideOf, spotOf, anchor, standAt, news, clear } from './rules.js';
 import { badgeGeometry, badgeMaterial, drawingAtlas, haloPoints, UNIT_POST, UNIT_FLAT, POST, HIGH } from './model.js';
 
-const KEY = 'uiuc.signs', SOON = 1.2;   // (SOON: s after play starts that they are made: nothing at load)
+const KEY = 'uiuc.signs', SOON = 1.2, ASIDE = 44;   // (SOON: s after play starts that they are made: nothing at load. ASIDE: px a name may stand off its sign)
 const NOTES = [72, 74, 76, 79, 81, 84, 86, 88, 91, 93, 96, 98];   // each game's own bell, a scale on which any two sound well together
 const CSS = `
 #signs-ui { position: fixed; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; font-family: var(--ui); color: #f4ead8; }
-#signs-ui .sg { position: absolute; left: 0; top: 0; visibility: hidden; opacity: 0; transition: opacity .28s; max-width: min(calc(300px * var(--s)), 74vw); box-sizing: border-box; padding: calc(8px * var(--s)) calc(15px * var(--s)) calc(9px * var(--s)); border-radius: 13px; background: linear-gradient(rgba(16,27,48,.9), rgba(11,20,37,.9)); border: 1px solid rgba(226,176,92,.75); box-shadow: 0 6px 22px rgba(4,10,24,.34), inset 0 0 0 2px rgba(11,20,37,.8), inset 0 0 0 3px rgba(226,176,92,.22); text-align: center; }
+#signs-ui .sg { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .28s; max-width: min(calc(300px * var(--s)), 74vw); box-sizing: border-box; padding: calc(8px * var(--s)) calc(15px * var(--s)) calc(9px * var(--s)); border-radius: 13px; background: linear-gradient(rgba(16,27,48,.9), rgba(11,20,37,.9)); border: 1px solid rgba(226,176,92,.75); box-shadow: 0 6px 22px rgba(4,10,24,.34), inset 0 0 0 2px rgba(11,20,37,.8), inset 0 0 0 3px rgba(226,176,92,.22); text-align: center; }
 #signs-ui .sg.on { opacity: 1; }
 #signs-ui .sg b { display: block; font-size: calc(16.5px * var(--s)); line-height: 1.2; font-weight: 800; letter-spacing: .005em; white-space: nowrap; }
 #signs-ui .sg p { margin: 2px 0 0; font-size: calc(13px * var(--s)); line-height: 1.3; font-weight: 500; opacity: .9; }
@@ -34,9 +34,10 @@ export class Signs {
     this.on = localStorage.getItem(KEY) !== '0'; this.stale = true;
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     const ui = this.ui = document.createElement('div'); ui.id = 'signs-ui'; ui.innerHTML = '<div class="sg" aria-hidden="true"><b></b><p></p><i></i></div>'; document.body.appendChild(ui);
-    this.tag = ui.firstChild; this.tag._off = true;
+    this.tag = ui.firstChild; this.tag._off = true; this.tag.style.visibility = 'hidden';
+    this.banner = document.querySelector('#banner') || ui;   // (a place's name has that part of the screen)
     bus.on('class', () => { this.stale = true; }); bus.on('space', () => { this.stale = true; this.hush(); }); bus.on('race', () => { this.stale = true; });
-    onLandmarks(game, (batch, ch) => { for (const s of this.list) if (ch.near(s.x, s.z, 40) || ch.near(s.spot[0], s.spot[1], 12)) { s.top = undefined; s.stand = undefined; } }, 50);
+    onLandmarks(game, (batch, ch) => { for (const s of this.list) if (ch.near(s.x, s.z, 40) || ch.near(s.spot[0], s.spot[1], 12)) { s.old = true; s.stand = undefined; } }, 50);
   }
   set(v) { this.on = !!v; try { localStorage.setItem(KEY, v ? '1' : '0'); } catch { /* private mode */ } if (!v) this.hush(); }
   hush() { this.look.on = null; this.look.s = null; this.tag.classList.remove('on'); this.g.hud.layout.unpin(this.tag); }
@@ -45,7 +46,7 @@ export class Signs {
   // the games as they stand now: their places (the next race's pad), and what is won. Now and then, and when something was won
   place() {
     this.stale = false; const g = this.g, G = g.fun.games, D = g.degree; let same = this.list.length === G.list.length;
-    if (!same) this.list = G.list.map((e, i) => ({ e, i, k: 0, spot: [0, 0], x: NaN, z: NaN, roof: 0, top: undefined, stand: undefined, won: -1, news: null, d: 1e9, ds: 1e9, y: 0, S: 0, near: false, far: true }));
+    if (!same) this.list = G.list.map((e, i) => ({ e, i, k: 0, lift: (SIGNS[e.id] || DEFAULT).lift, spot: [0, 0], x: NaN, z: NaN, roof: 0, top: undefined, stand: undefined, won: -1, news: null, d: 1e9, ds: 1e9, y: 0, S: 0 }));
     for (const s of this.list) {
       const p = spotOf(G.spots(s.e)); s.there = !!p; if (!p) continue;
       const a = anchor(s.e.id, p); if (a[0] !== s.x || a[1] !== s.z) { s.x = a[0]; s.z = a[1]; s.spot = p; s.top = undefined; s.stand = undefined; }
@@ -74,14 +75,14 @@ export class Signs {
     const M = this.mesh = new THREE.InstancedMesh(geo, badgeMaterial(drawingAtlas(icons), this.uT), n); M.name = 'game-signs'; M.frustumCulled = false; M.castShadow = M.receiveShadow = false; M.instanceMatrix.setUsage(THREE.DynamicDrawUsage); M.visible = false;
     for (let i = 0; i < n; i++) M.setMatrixAt(i, _m.makeScale(0, 0, 0));
     this.halo = haloPoints(n); this.n = n; g.scene.add(M, this.halo); this.dress();
-    this.ready = false; const go = () => { this.ready = true; }; M.visible = true; g.warmCompile(M).then(go, go); M.visible = false;   // (its shader is made ready in the background: no hitch when the first one shows)
+    this.ready = false; const go = () => { this.ready = true; }; M.visible = true; g.warmCompile(M).then(go, go); g.warmCompile(this.halo); M.visible = false;   // (its shader is made ready in the background: no hitch when the first one shows)
   }
   // colours and states into the instances
   dress() { for (const s of this.list) this.paint(s.i, s, 0); if (this.near) { this.paint(this.n - 2, this.near, 1); this.paint(this.n - 1, this.near, 2); } this.aCol.needsUpdate = this.aIs.needsUpdate = true; }
-  paint(i, s, what) { const w = s.news ? 0 : Math.max(0, s.won); _c.set(s.e.color || COLORS[s.e.icon] || '#c23f7c'); this.aCol.setXYZ(i, _c.r, _c.g, _c.b); this.aIs.setXYZW(i, this.icons.indexOf(s.e.icon), w, what, w ? 0 : 1); }
+  paint(i, s, what) { const w = s.news ? 0 : Math.max(0, s.won); _c.set(s.e.color || COLORS[s.e.icon] || '#c23f7c'); this.aCol.setXYZ(i, _c.r, _c.g, _c.b); this.aIs.setXYZW(i, this.icons.indexOf(s.e.icon), w, what, w ? 0 : s.news ? 2 : 1); }
 
   // nothing over your head while you play something, watch something or are not out on the campus
-  quiet() { const g = this.g, f = g.fun; return !this.on || g.state !== 'play' || !!g.indoors || !!g.space || !!g.arriving || f.busy() || !!f.hands() || f.splashing() || !!(g.gadgets && g.gadgets.air.mode === 'hidden'); }
+  quiet() { const g = this.g, f = g.fun; return !this.on || (g.state !== 'play' && g.state !== 'paused') || !!g.indoors || !!g.space || !!g.arriving || f.busy() || !!f.hands() || !!(g.activities && g.activities.pp) || f.splashing() || !!(g.gadgets && g.gadgets.air.mode === 'hidden'); }
 
   update(dt) {
     const g = this.g; this.t += dt; if (g.state === 'play') this.playT += dt;
@@ -93,7 +94,7 @@ export class Signs {
     this.uT.value = this.t % 1000; let any = false, near = null, nd = MARK.out, work = 1;
     for (const s of this.list) {
       if (!s.there) { M.setMatrixAt(s.i, _m.makeScale(0, 0, 0)); hs.setX(s.i, 0); continue; }
-      if (s.top === undefined && work-- > 0) { s.top = this.topUnder(s.x, s.z); if (!(s.k > 0)) s.roof = s.top; }
+      if ((s.top === undefined || s.old) && work-- > 0) { s.old = false; s.top = this.topUnder(s.x, s.z); if (!(s.k > 0)) s.roof = s.top; }
       if (s.top !== undefined) s.roof += (s.top - s.roof) * Math.min(1, dt * 1.5);
       const ds = dist(P.pos.x - s.spot[0], P.pos.z - s.spot[1]), da = dist(P.pos.x - s.x, P.pos.z - s.z), d = Math.min(ds, da); s.ds = ds; s.d = da;
       if (ds < nd) { nd = ds; near = s; }
@@ -102,19 +103,19 @@ export class Signs {
       if (k < 0.004) { s.S = 0; M.setMatrixAt(s.i, _m.makeScale(0, 0, 0)); hs.setX(s.i, 0); continue; }
       any = true;
       // up out of the way as it goes, a little beyond its size as it comes
-      const S = size(Math.max(da, 1), wide), pop = k + 0.16 * Math.sin(k * Math.PI) * k, up = foot(da, s.roof) + (1 - k) * 7, y = up + S * 0.56 + Math.sin(this.t * 0.8 + s.i) * S * 0.018;
+      const S = size(Math.max(da, 1), wide), pop = k + 0.16 * Math.sin(k * Math.PI) * k, up = foot(da, s.roof, s.lift) + (1 - k) * 7, y = up + S * 0.56 + Math.sin(this.t * 0.8 + s.i) * S * 0.018;
       s.y = y; s.S = S * pop; const cx = cam.position.x - s.x, cz = cam.position.z - s.z, l = dist(cx, cz), gy = g.terrain ? g.terrain.warp(s.x, s.z) : 0;
       _e.set(-Math.atan2(cam.position.y - gy - y, l) * 0.55 + Math.sin(this.t * 0.63 + s.i * 2) * 0.03, Math.atan2(cx, cz) + turn(this.t, s.i) + (1 - k) * 3 + (s.spin || 0), 0); if (s.spin) s.spin = Math.max(0, s.spin - dt * (2 + s.spin * 2.2));
       M.setMatrixAt(s.i, _m.compose(_p.set(s.x, y + S * 0.06, s.z), _q.setFromEuler(_e), _s.setScalar(S * pop / HIGH)));
       hp.setXYZ(s.i, s.x, y, s.z); hs.setXY(s.i, S * pop, s.won && !s.news ? 0.5 : 1);
     }
-    any = this.marks(near, dt, night, hp, hs) || any;
+    any = this.marks(near, dt, hp, hs) || any;
     M.visible = any && this.k > 0; M.instanceMatrix.needsUpdate = true;
     H.visible = M.visible && dark > 0.01; if (H.visible) { hp.needsUpdate = hs.needsUpdate = true; H.material.uniforms.uK.value = dark * 0.42 * this.k; H.material.uniforms.uScale.value = g.renderer.domElement.height * cam.projectionMatrix.elements[5] * 0.5; }
     this.name(dt);
   }
   // the standing sign and the medallion at the nearest game: one of each, they go where you go
-  marks(near, dt, night, hp, hs) {
+  marks(near, dt, hp, hs) {
     const M = this.mesh, a = this.n - 2, b = this.n - 1, g = this.g;
     if (near !== this.near && this.markK <= 0.01) { this.near = near; if (near) { if (near.stand === undefined) this.stand(near); this.paint(a, near, 1); this.paint(b, near, 2); this.aCol.needsUpdate = this.aIs.needsUpdate = true; } }
     const s = this.near; this.markK = cl(this.markK + (s && s === near && s.stand !== undefined && s.ds < MARK.in + (this.markK > 0 ? 10 : 0) ? dt / 0.5 : -dt / 0.35)); const k = this.markK * this.k;
@@ -142,7 +143,7 @@ export class Signs {
   seen(s) { const g = this.g, T = g.terrain, C = g.collision, c = g.camera.position, gh = (x, z) => (T ? T.warp(x, z) : 0); return clear([c.x, c.y, c.z], [s.x, gh(s.x, s.z) + s.y, s.z], gh, (x, z) => C.floorAt(x, z, 1e4)[0]); }
   name(dt) {
     const g = this.g, L = this.look, cam = g.camera, W = innerWidth, H = innerHeight, lay = g.hud.layout, A = g.gadgets && g.gadgets.air, fast = A && A.mode && A.mode !== 'roof' && A.vel && A.vel.lengthSq() > 900;
-    let best = null, bd = 1e9; const say = this.k > 0.9 && !g.hud.modalOpen && !g.hud.holdNews() && !lay.covered();
+    let best = null, bd = 1e9; const say = this.k > 0.9 && !g.hud.modalOpen && !g.hud.holdNews() && !lay.covered() && !this.banner.classList.contains('show');
     if (say) for (const s of this.list) {
       if (!s.S || s.k < 0.7 || s.d < LABEL.near || s.d > LABEL.far) continue;
       _v.set(s.x, s.y + (g.terrain ? g.terrain.warp(s.x, s.z) : 0), s.z).project(cam); if (_v.z > 1) continue;
@@ -154,9 +155,13 @@ export class Signs {
     const on = L.s && L.ok && (L.on === L.s || (L.t > LABEL.wait && !fast)) ? L.s : null, el = this.tag;
     if (on !== L.on) { L.on = on; if (on) { const c = SIGNS[on.e.id] || DEFAULT; el.children[0].textContent = on.e.name; el.children[1].textContent = on.news ? `New: ${on.news.name} is open` : c.say || on.e.blurb || ''; L.key = -1; el._d = 0; } el.classList.toggle('on', !!on); if (!on) L.out = 0.3; }
     if (!on) { if (el._off !== true && (L.out -= dt) <= 0) lay.unpin(el); return; }
-    const m = Math.round(on.d / 5) * 5; if (m !== L.key) { L.key = m; el.children[2].textContent = (on.won === 2 ? 'Won with honors · ' : on.won === 1 ? 'Won · ' : '') + `${m} m`; L.w = el.offsetWidth; L.h = el.offsetHeight; }
-    _v.set(on.x, on.y + on.S * 0.55 + (g.terrain ? g.terrain.warp(on.x, on.z) : 0), on.z).project(cam);
-    let y = (-_v.y * 0.5 + 0.5) * H - 10; const x = (_v.x * 0.5 + 0.5) * W; if (y - L.h < H * 0.13) { _v.set(on.x, on.y - on.S * 0.55 + (g.terrain ? g.terrain.warp(on.x, on.z) : 0), on.z).project(cam); y = (-_v.y * 0.5 + 0.5) * H + 10 + L.h; }   // (no room over it: under it)
-    lay.pin(el, x, y, L.w, L.h);
+    const m = Math.round(on.d / 5) * 5; if (m !== L.key) { L.key = m; el.children[2].textContent = (on.news ? '' : on.won === 2 ? 'Won with honors · ' : on.won === 1 ? 'Won · ' : '') + `${m} m`; L.w = el.offsetWidth; L.h = el.offsetHeight; }
+    // over its sign, or under it if something is in the way there: never on the sign itself, nor so far off that it names nothing
+    const at = (up) => { _v.set(on.x, on.y + on.S * 0.55 * up + (g.terrain ? g.terrain.warp(on.x, on.z) : 0), on.z).project(cam); return (-_v.y * 0.5 + 0.5) * H - 10 * up + (up < 0 ? L.h : 0); };
+    const fits = (up) => { const y = at(up), x = (_v.x * 0.5 + 0.5) * W; if (up > 0 && y - L.h < H * 0.13) return false; const d = lay.dodge({ x0: x - L.w / 2, y0: y - L.h, x1: x + L.w / 2, y1: y }, ASIDE, el._d); return d !== null && d * up <= 8; };
+    const was = L.side || 1, side = fits(was) ? was : fits(-was) ? -was : 0;
+    if (!side) { lay.unpin(el); return; }
+    if (side !== was) { L.side = side; lay.unpin(el); }   // (it fades in anew on the other side)
+    const y = at(side); lay.pin(el, (_v.x * 0.5 + 0.5) * W, y, L.w, L.h);
   }
 }

@@ -28,7 +28,7 @@ export const ICONS = {
   jump: (c) => { c.beginPath(); c.moveTo(0, -9); c.lineTo(6, -2); c.lineTo(2.4, -2); c.lineTo(2.4, 4); c.lineTo(-2.4, 4); c.lineTo(-2.4, -2); c.lineTo(-6, -2); c.closePath(); c.fill(); c.beginPath(); c.ellipse(0, 8, 8, 1.6, 0, 0, T); c.fill(); },
 };
 const GLASS = WORLDS.reduce((n, w) => n + w.total, 0);
-export const COLORS = { golf: '#e0641f', board: '#1590b8', bike: '#2c9a4b', suit: '#d2452b', tag: '#d9791b', bowl: '#3b62c9', slap: '#2779a7', climb: '#8a5a34', wall: '#a8562a', bell: '#b08a1c', blocks: '#7a4fc0', planet: '#6a4bb5', jump: '#c23f7c' };
+export const COLORS = { golf: '#e0641f', board: '#1590b8', bike: '#2c9a4b', suit: '#d2452b', tag: '#d9791b', bowl: '#3b62c9', slap: '#2779a7', climb: '#8a5a34', wall: '#a8562a', bell: '#95234a', blocks: '#7a4fc0', planet: '#6a4bb5', jump: '#c23f7c' };
 // the badge: a round square (people who need you are round), its colour, a white drawing
 export function drawBadge(c, icon, X, Y, s = 1, color) {
   const f = typeof icon === 'function' ? icon : ICONS[icon] || ICONS.jump, col = color || COLORS[icon] || '#c23f7c'; c.save(); c.translate(X, Y); c.scale(s, s); c.fillStyle = col; c.strokeStyle = '#fff8ea'; c.lineWidth = 2; c.beginPath(); c.roundRect(-14, -14, 28, 28, 8); c.fill(); c.stroke();

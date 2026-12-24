@@ -10,27 +10,29 @@
 //   turn    it faces you, sways, and now and then goes round once: a sign seen from its edge says nothing
 
 // Each game: over: metres [east, south] from the place it starts to the spot its sign hangs above (the middle of a roof);
+// lift: from afar it hangs at least this much x the distance high; each its own, so that far ones are strewn over the sky
+// and not strung up in a row;
 // say: what it promises, in one line; mark: what stands at the place itself: 'door' (a standing sign beside the door and a
 // medallion in the paving), 'spot' (the same, beside something that is already there), 'pad' (the standing sign only: the
 // start pad is on the ground already), 'own' (nothing: the wall has a medallion of its own, larger than a man).
 export const SIGNS = {
-  golf: { over: [-16, 6], say: 'Nine baskets among the elms', mark: 'pad' },
-  tag: { over: [10, 0], say: '75 seconds. Don\'t be IT.', mark: 'pad' },
-  board: { over: [0, 0], say: 'Through the rings, over the domes', mark: 'pad' },
-  bike: { over: [0, 0], say: 'Round Campustown, wheel to wheel', mark: 'pad' },
-  suit: { over: [0, 0], say: 'Swing from ring to ring', mark: 'pad' },
-  wall: { over: [-21, -10], say: 'Jump into the wall and run', mark: 'own' },
-  bowl: { over: [0, -25], say: 'Ten pins, one curve ball', mark: 'door' },
-  slap: { over: [0, -17], say: 'Five shots at a clever goalie', mark: 'door' },
-  climb: { over: [0, 20], say: 'Hold by hold up to the bell', mark: 'door' },
-  planet: { over: [25, 0], say: 'Four round worlds to run on', mark: 'pad' },
-  tower: { over: [0, -8], say: 'Fill the rows, ring the bells', mark: 'spot' },
-  bell: { over: [0, 0], say: 'Play the bells over campus', mark: 'spot' },
+  golf: { over: [-16, 6], lift: 0.1, say: 'Nine baskets among the elms', mark: 'pad' },
+  tag: { over: [10, 0], lift: 0.14, say: '75 seconds. Don\'t be IT.', mark: 'pad' },
+  board: { over: [0, 0], lift: 0.125, say: 'Through the rings, over the domes', mark: 'pad' },
+  bike: { over: [0, 0], lift: 0.095, say: 'Round Campustown, wheel to wheel', mark: 'pad' },
+  suit: { over: [0, 0], lift: 0.12, say: 'Swing from ring to ring', mark: 'pad' },
+  wall: { over: [-21, -10], lift: 0.11, say: 'Jump into the wall and run', mark: 'own' },
+  bowl: { over: [0, -25], lift: 0.15, say: 'Ten pins, one curve ball', mark: 'door' },
+  slap: { over: [0, -17], lift: 0.13, say: 'Five shots at a clever goalie', mark: 'door' },
+  climb: { over: [0, 20], lift: 0.105, say: 'Hold by hold up to the bell', mark: 'door' },
+  planet: { over: [25, 0], lift: 0.12, say: 'Four round worlds to run on', mark: 'pad' },
+  tower: { over: [0, -8], lift: 0.135, say: 'Fill the rows, ring the bells', mark: 'spot' },
+  bell: { over: [0, 0], lift: 0.165, say: 'Play the bells over campus', mark: 'spot' },
 };
-export const DEFAULT = { over: [0, 0], say: '', mark: 'pad' };   // (a game added later has a sign at once)
+export const DEFAULT = { over: [0, 0], lift: 0.12, say: '', mark: 'pad' };   // (a game added later has a sign at once)
 
 export const SIZE = { base: 6.2, from: 100, grow: 0.55, cap: 0.088 };   // m high up to 100 m away, then with distance ^ grow; never more than 5 degrees of the view
-export const HANG = { clear: 3, open: 24, rise: 0.16, lift: 0.12 };     // m over the roof; over open ground as high as the trees from afar, and lower as you come (rise x distance); from afar at least lift x distance
+export const HANG = { clear: 3, open: 24, rise: 0.16 };     // m over the roof; over open ground as high as the trees from afar, and lower as you come (rise x distance)
 export const FOLD = [36, 52];                                           // m from its place: gone, whole
 export const MARK = { in: 62, out: 78, r: 2.7 };                        // the standing sign comes up this near; how far from the start it stands
 export const FAR = { open: [1420, 1560], won: [430, 520] };             // m: whole to here, gone from there
@@ -42,7 +44,7 @@ const cl = (x) => (x < 0 ? 0 : x > 1 ? 1 : x), sm = (a, b, x) => { const t = cl(
 // wide: how much wider than on a laptop the picture is taken in (a phone held upright: everything in it is smaller)
 export const wideOf = (fov) => Math.min(1.45, Math.max(1, Math.tan(fov * Math.PI / 360) / Math.tan(55 * Math.PI / 360)));
 export const size = (d, wide = 1) => Math.min(SIZE.cap * d, SIZE.base * Math.max(1, d / SIZE.from) ** SIZE.grow) * wide;
-export const foot = (d, roof) => Math.max(roof + HANG.clear, Math.min(HANG.rise * d, HANG.open), HANG.lift * d);
+export const foot = (d, roof, lift = DEFAULT.lift) => Math.max(roof + HANG.clear, Math.min(HANG.rise * d, HANG.open), lift * d);
 // d: metres to the nearer of its place and its sign; won: 0, 1, 2 (game.degree.game); news: something new there
 export function shown(d, won = 0, news = false) { const F = won && !news ? FAR.won : FAR.open; return sm(FOLD[0], FOLD[1], d) * (1 - sm(F[0], F[1], d)); }
 // the angle it is turned away from you: a slow sway, and every ROUND s once all the way round. i: which sign (they don't move together)

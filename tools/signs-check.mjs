@@ -23,12 +23,12 @@ for (const m of D) for (const a of m.places) { const [x, z] = anchor(m.id, a.spo
 
 // ---- clear of each other, whichever pad is next, and over its own roof from any distance
 for (let i = 0; i < D.length; i++) for (let j = i + 1; j < D.length; j++) for (const a of D[i].places) for (const b of D[j].places) { const d = Math.hypot(a.sign[0] - b.sign[0], a.sign[1] - b.sign[1]); ok(d >= APART, `${D[i].id} and ${D[j].id}: ${APART} m apart (${d.toFixed(0)})`); }
-for (const m of D) for (const a of m.places) for (let d = FOLD[0]; d < FAR.open[1]; d *= 1.15) ok(foot(d, a.roof) >= a.roof + 2.5, `${m.id}: over its roof (${a.roof} m) from ${d.toFixed(0)} m`);
-{ let p = 0, was = 0; for (let d = 10; d < 1500; d += 5) { const h = foot(d, 0); ok(h >= p - 1e-9, `comes down as you come near, never up (${d} m)`); p = h; if (d > 60) ok(Math.abs(h - was) / 5 < 0.17, `and slowly (${d} m)`); was = h; } }
+for (const m of D) for (const a of m.places) for (let d = FOLD[0]; d < FAR.open[1]; d *= 1.15) ok(foot(d, a.roof, SIGNS[m.id].lift) >= a.roof + 2.5, `${m.id}: over its roof (${a.roof} m) from ${d.toFixed(0)} m`);
+{ let p = 0, was = 0; for (let d = 10; d < 1500; d += 5) { const h = foot(d, 0, 0.165); ok(h >= p - 1e-9, `comes down as you come near, never up (${d} m)`); p = h; if (d > 60) ok(Math.abs(h - was) / 5 < 0.175, `and slowly (${d} m)`); was = h; } }
 
 // ---- seen from where people stand
 for (const m of D) for (const [k, a] of m.places.entries()) {
-  const from = Object.entries(a.from).filter(([, L]) => L.some(([d, roofs, trees]) => shown(d) > 0.5 && foot(d, a.roof) + size(d) * 0.56 > Math.max(roofs, trees))).map(([v]) => v);
+  const from = Object.entries(a.from).filter(([, L]) => L.some(([d, roofs, trees]) => shown(d) > 0.5 && foot(d, a.roof, SIGNS[m.id].lift) + size(d) * 0.56 > Math.max(roofs, trees))).map(([v]) => v);
   ok(from.length >= 2, `${m.id}${m.places.length > 1 ? ' pad ' + (k + 1) : ''}: seen from two of the common places (${from.join(', ') || 'none'})`);
   if (say) console.log(`   ${(m.id + (k || '')).padEnd(8)} ${from.join(', ')}`);
 }
