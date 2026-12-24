@@ -191,12 +191,15 @@ body.tb-two:not(.in-game):not(.offworld) #tbtns [data-role="jump"] { grid-area: 
   body #goal { top: var(--hy); max-width: min(280px, calc(100vw - 226px - var(--hw) - var(--sal) - var(--sar))); }
   body #guide, body #banner, body #celebrate, body #fun-splash, body #sem-up, body #sem-up.grad, body #soc-card, body #toasts, body #travel {
     left: var(--hx); right: auto; width: var(--hw); top: var(--hy); bottom: auto; }
+  body.gd-alone #guide { left: calc(12px + var(--sal)); top: calc(12px + var(--sat)); }   /* (no map yet: in its corner, so that June, straight ahead, can be seen) */
   body #web-ui .wu-hint, body #web-ui .wu-cue, body #status, body #fun-race { left: calc(var(--hx) + var(--hw) / 2); top: var(--hy); max-width: var(--hw); }
   body #soc-panel, body #hc-pad, body #sky-streak, body #soc-chat:not(.open) { top: calc(188px + var(--sat)); }
   body #hud #prompt { bottom: calc(12px + var(--sab)); max-width: calc(100vw - 260px); }
   body #fun-meter { left: var(--hx); width: calc(100vw - 206px - 246px - var(--sal) - var(--sar)); bottom: calc(14px + var(--sab)); }
   body #soc-moves { bottom: calc(12px + var(--sab)); left: calc(50% - 80px); }
-  body #soc-tb { right: calc(232px + var(--sar)); bottom: calc(14px + var(--sab)); max-height: calc(2 * var(--tb) + var(--tbg) + var(--tvg) - 8px); gap: 7px; } body #soc-tb button { width: 46px; height: 46px; }   /* (beside the other buttons) */
+  body #soc-tb { right: calc(232px + var(--sar)); bottom: calc(14px + var(--sab)); max-height: calc(2 * var(--tb) + var(--tbg) + var(--tvg) - 8px); gap: 7px; } body #soc-tb button { width: 46px; height: 46px; }   /* (beside the other buttons, and out of the way while the switch shows all five) */
+  body.guide-p-suit #soc-tb { visibility: hidden; }
+  body:has(#ttravel:is(.open, .call)) #soc-tb { visibility: hidden; }
 }
 /* A small window on a laptop (or the page made larger, which is the same): a smaller map with the speed on top of it, the
    chat low enough to be seen; and in a narrow one the compass keeps off the acorns, and what sits in the middle of the

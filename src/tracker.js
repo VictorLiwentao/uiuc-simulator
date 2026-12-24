@@ -4,7 +4,7 @@ import { marker } from './acts/features.js';
 import { isTouch } from './config.js';
 
 const CSS = `
-#compass { position: absolute; left: 50%; top: calc(12px + var(--sat)); transform: translateX(-50%); width: 460px; max-width: 70vw; text-align: center; pointer-events: none; transition: opacity 0.4s; }
+#compass { position: absolute; left: 50%; top: calc(12px + var(--sat)); transform: translateX(-50%); width: clamp(min(300px, 70vw), 100vw - 840px, 460px); text-align: center; pointer-events: none; transition: opacity 0.4s; }
 #compass canvas { width: 100%; height: 40px; display: block; }
 #compass .obj { margin-top: 4px; font-family: var(--ui); font-weight: 500; font-size: calc(16px * var(--s)); letter-spacing: 0.01em; text-shadow: 0 1px 8px rgba(0,0,0,0.85); color: #f4ead8; }
 #compass .obj b { color: #ffb27a; font-weight: 400; }
