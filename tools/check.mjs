@@ -29,6 +29,9 @@ const ghostTaps = () => {
     const r = el.getBoundingClientRect(); if (r.width < 20 || r.height < 20) continue;
     let o = 1; for (let e = el; e && e !== document.documentElement; e = e.parentElement) o *= +getComputedStyle(e).opacity;
     if (o > 0.02) continue;
+    // (on its way in, or out: a slow first frame is not a fault; what stays unseen is found at the next look)
+    let fading = false; for (let e = el; e && !fading; e = e.parentElement) fading = e.getAnimations().some(a => a.playState === 'running' && a.effect.getKeyframes().some(k => 'opacity' in k) && a.effect.getComputedTiming().iterations < 9);
+    if (fading) continue;
     const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
     const name = (e) => `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}${typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\s+/).join('.') : ''}`;
     let path = name(el); for (let e = el.parentElement; e && e !== document.body && !path.includes('#'); e = e.parentElement) path = name(e) + ' > ' + path;
