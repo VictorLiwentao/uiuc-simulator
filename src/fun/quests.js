@@ -6,10 +6,11 @@ import { NPC, look } from './npc.js';
 import { ACORN, fmtDist } from './ui.js';
 import { isTouch } from '../config.js';
 import { say as K } from '../input.js';
-import { fogify } from '../env.js';
 import { bus } from '../bus.js';
 import { onBuilt, prefetch } from '../gadgets/built.js';
 import { FOLK_CAST, folkDefs } from '../folk/index.js';
+import { STUDENTS, facts, pickLine } from '../folk/lines.js';
+import { fogify, U } from '../env.js';
 
 const kb = (k) => isTouch ? '' : `<kbd>${k}</kbd>`;
 
@@ -349,7 +350,8 @@ export class Quests {
     this.byId = Object.fromEntries(this.defs.map(d => [d.id, d]));
     this.npcs = {};
     for (const [id, c] of Object.entries({ ...CAST, ...FOLK_CAST })) this.npcs[id] = c.make ? c.make(fun, { id, ...c }) : new NPC(fun, { id, ...c, prop: c.dress || (c.prop ? (ch) => addProp(ch, c.prop) : null), idle: c.prop === 'pizza' ? holdBox : null });
-    this.active = null; this.items = []; this.carried = null;
+    for (const id in STUDENTS) { const d = this.defs.find(d => d.giver === id); if (d) d.after = [...d.after, ...STUDENTS[id]]; }   // (what they say later depends on you and on the day: folk/lines.js)
+    this.active = null; this.parked = null; this.heard = {}; this.items = []; this.carried = null;
     this.hint = fun.s.questHint || (this.state('icard') ? null : 'wren');
     for (const ev of ['chime-pass', 'golf-hole', 'race-finish', 'feed']) fun.on(ev, (d) => { const a = this.active; if (a && a.def.events && a.def.events[ev]) a.def.events[ev](a.st, d); });
     this.photos = []; // this session's polaroids
@@ -369,7 +371,7 @@ export class Quests {
     for (const [id, n] of Object.entries(this.npcs)) {
       const q = this.questFor(id), a = this.active;
       let m = null;
-      if (a && a.def.giver === id) m = a.st.have ? '?' : null;
+      if (a && a.def.giver === id) m = a.st.have ? '?' : null; else if (this.parked && this.parked.def.giver === id) m = null;
       else if (q) m = q.id === 'legend' ? '★' : '!';
       n.setMark(m);
     }
@@ -401,6 +403,11 @@ export class Quests {
     if (a && a.def.prompt) { const c = a.def.prompt(a.st, P); if (c && (!best || c.d < best.d)) best = c; }
     return best;
   }
+  // what someone you have helped says next time
+  hello(n) {
+    const L = this.defs.filter(d => d.giver === n.id && this.isDone(d.id)).flatMap(d => d.after || []), G = this.g.gadgets, S = this.fun.standing();
+    return pickLine(L.length ? L : ['Hey again!'], facts(this.fun.s, { rain: U.uWet.value, snow: U.uSnow.value, night: U.uNight.value, sem: S.n || 1, suit: !!(G && G.suit && G.suit.on) }), this.heard[n.id] || (this.heard[n.id] = new Set()));
+  }
   talk(n) {
     const fun = this.fun, a = this.active, q = this.questFor(n.id);
     const sp = { name: n.name, role: n.role, voice: n.voice, npc: n };
@@ -408,18 +415,22 @@ export class Quests {
     // their own quest is running
     if (a && a.def.giver === n.id) {
       if (a.st.have) { this.complete(); return; }
-      fun.dlg.open(sp, [{ text: pick(a.def.remind), choices: [{ label: 'On it' }, { label: 'Give up for now', fn: () => this.abandon() }] }]);
+      fun.dlg.open(sp, [{ text: pick(typeof a.def.remind === 'function' ? a.def.remind(a.st) : a.def.remind), choices: [{ label: 'On it' }, { label: 'Give up for now', fn: () => this.abandon() }] }]);
       return;
     }
+    if (this.parked && this.parked.def.giver === n.id) { fun.dlg.open(sp, [pick(this.parked.def.remind)]); return; }
+    // a request that is about other people hears of everyone you talk to: meet(st, n) -> true when it had something to say
+    if (a && a.def.meet && a.def.meet(a.st, n, sp)) return;
     if (q && q.id === 'legend') { this.active = { def: q, st: {} }; this.complete(); return; }
-    if (!q) { fun.dlg.open(sp, [pick(this.defs.find(d => d.giver === n.id && this.isDone(d.id))?.after || ['Hey again!'])]); return; }
+    if (!q) { fun.dlg.open(sp, [this.hello(n)]); return; }
     if (this.hint === n.id) this.setHint(null);
     const offer = () => {
-      const lines = q.intro.map(t => ({ text: t }));
-      lines[lines.length - 1].choices = [{ label: q.id === 'bike' ? 'Ready!' : 'Count me in', fn: () => this.accept(q, n) }, { label: 'Maybe later', fn: () => fun.dlg.open(sp, ['No worries. I\'ll be right here.']) }];
+      const lines = q.intro.map(t => (typeof t === 'string' ? { text: t } : { ...t }));
+      lines[lines.length - 1].choices = [{ label: q.id === 'bike' ? 'Ready!' : 'Count me in', fn: () => this.accept(q, n) }, { label: 'Maybe later', fn: () => fun.dlg.open(sp, [q.later || 'No worries. I\'ll be right here.']) }];
       fun.dlg.open(sp, lines);
     };
-    if (a) fun.dlg.open(sp, [{ text: `You look busy with "${a.def.title}". Want to drop that and help me instead?`, choices: [{ label: 'Switch quests', fn: () => { this.abandon(true); offer(); } }, { label: 'Not now' }] }]);
+    // (a request that runs along while you help others, def.side, waits behind the new one: park)
+    if (a && !a.def.side) fun.dlg.open(sp, [{ text: `You look busy with "${a.def.title}". Want to drop that and help me instead?`, choices: [{ label: 'Switch quests', fn: () => { this.abandon(true); offer(); } }, { label: 'Not now' }] }]);
     else if (this.fun.races.run || this.fun.golf.round || this.g.activities.pp) fun.dlg.open(sp, ['Finish what you\'re doing first! I\'ll wait.']);
     else offer();
   }
@@ -427,6 +438,7 @@ export class Quests {
     const fun = this.fun, sp = { name: n.name, role: n.role, voice: n.voice, npc: n };
     if (q.already && q.already()) { this.active = { def: q, st: {} }; this.complete(); return; }
     if (q.canStart) { const ok = q.canStart(); if (ok !== true) { fun.dlg.open(sp, [ok]); return; } }
+    if (this.active) this.park();
     const st = {}; this.active = { def: q, st, t0: fun.t };
     bus.emit('quest', { id: q.id, phase: 'accept' });
     if (q.begin) q.begin(st); // (timers only tick in play, so nothing runs down while they finish talking)
@@ -438,12 +450,17 @@ export class Quests {
       this.refreshMarks(); fun.track();
     });
   }
+  park() { this.parked = this.active; this.active = null; }
+  // the one that waited goes on
+  unpark(n) { if (!this.parked || this.active) return; const a = this.active = this.parked; this.parked = null; this.refreshMarks(); this.g.hud.setStatus(''); if (n && a.def.helped) a.def.helped(a.st, n); }
+  // done, wherever you are: they tell you themselves if they can be seen from here, else a word on the spot
+  finish(extra = '') { const a = this.active; if (!a) return; const n = this.npcs[a.def.giver], P = this.g.player.pos; this.complete(!(n.char && n.obj.visible && Math.hypot(n.x - P.x, n.z - P.z) < 60), extra); }
   abandon(silent) {
     const a = this.active; if (!a) return;
     if (a.def.cleanup) a.def.cleanup(a.st);
     this.clearItems(); this.active = null; this.g.hud.setStatus('');
     if (!silent) this.g.hud.toast(a.def.title, 'Quest dropped. Talk to ' + this.npcs[a.def.giver].name + ' any time to start again.');
-    this.refreshMarks();
+    this.refreshMarks(); this.unpark();
   }
   complete(onSpot = false, extra = '') {
     const fun = this.fun, a = this.active; if (!a) return;
@@ -459,13 +476,14 @@ export class Quests {
       setTimeout(() => fun.award(q.reward, q.title), 700);
       if (q.id === 'legend') { fun.shop.unlock('crown'); }
       fun.emit('quest', q.id); bus.emit('quest', { id: q.id, phase: 'complete' });
+      this.unpark(n); if (this.active) return;
       // point at the next student
       const next = q.next && this.questFor(q.next) ? q.next : this.nearestOpen();
       this.setHint(next || null);
     };
     // timed quests finish where you are (the giver isn't there); the others are told face to face
-    if (onSpot) { reward(); setTimeout(() => this.g.hud.toast(n.name, stripTags(q.done[0]), 6000), 1800); }
-    else fun.dlg.open(sp, q.done, reward);
+    if (onSpot) { reward(); const L = typeof q.done === 'function' ? q.done(a.st) : q.done, t = typeof L[0] === 'string' ? L[0] : L[0].text; setTimeout(() => this.g.hud.toast(n.name, stripTags(t), 6000), 1800); }
+    else fun.dlg.open(sp, typeof q.done === 'function' ? q.done(a.st) : q.done, reward);
   }
   fail(msg) {
     const fun = this.fun, a = this.active; if (!a) return;
@@ -473,7 +491,7 @@ export class Quests {
     this.clearItems(); this.active = null; this.g.hud.setStatus('');
     fun.sfx.fail(); fun.ui.callout('Quest failed', '#ff9a7a');
     this.g.hud.toast(a.def.title, msg || a.def.fail || 'Talk to them again to retry.', 6000);
-    this.refreshMarks();
+    this.refreshMarks(); this.unpark();
   }
   nearestOpen() {
     const P = this.g.player.pos; let best = null, bd = 1e9;

@@ -73,6 +73,7 @@ const SCRATCH = mkPose({ pitch: 0.72, spine: 0.15, hp: -0.55, hr: 0.45, hy: 0.35
 const CLIMB = mkPose({ lift: -0.006, spread: 0.32, hp: 0.22, t0: 0.12, t1: 0.04, t2: 0.0, t3: 0.0, t4: 0.0 });
 const CLING = mkPose({ pitch: 0.04, lift: -0.006, spread: 0.42, hp: 0.45, aL: 0.25, aR: 0.25, lL: -0.2, lR: -0.2, t0: 0.35, t1: 0.15, t2: 0.1, t3: 0.05, t4: -0.1 });
 const LIE = mkPose({ lift: -0.016, spread: 0.55, aL: 0.4, aR: 0.4, lL: -0.7, lR: -0.7, hp: 0.15, t0: -0.25, t1: -0.3, t2: -0.2, t3: -0.1, t4: 0.0 });
+export const POSES = { STAND, MOVE, SIT, EAT, STRETCH };   // (for squirrels that act somewhere else: troupe)
 
 // ------------------------------------------------------------------------------------------- trees
 // Mirrors trees.js: unit-height prototypes scaled (h*sx, h, h*sx) and turned by rot; the limb directions come from
@@ -391,7 +392,7 @@ function mul3(o, oi, A, ai, B) {
   for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) o[oi + r * 3 + c] = A[ai + r * 3] * B[c] + A[ai + r * 3 + 1] * B[3 + c] + A[ai + r * 3 + 2] * B[6 + c];
 }
 
-const MAXN = 44, MAXF = 64, CAST = 10, BW = NB * 3;   // (CAST: rows for squirrels that act somewhere else: troupe)
+const MAXN = 44, MAXF = 64, CAST = 12, BW = NB * 3;   // (CAST: rows for squirrels that act somewhere else: troupe)
 const MAXP = 120, MAXB = 72;
 
 export class Squirrels {

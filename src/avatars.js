@@ -284,9 +284,9 @@ const noSelfShadow = (shader) => {
   vDirectionalShadowCoord[ 0 ].z -= 0.5 * length( vec3( directionalShadowMatrix[ 0 ][ 0 ][ 2 ], directionalShadowMatrix[ 0 ][ 1 ][ 2 ], directionalShadowMatrix[ 0 ][ 2 ][ 2 ] ) );
 #endif`);
 };
-const personMat = (o, extra = noSelfShadow) => fogify(new THREE.MeshStandardMaterial(o), extra);
+export const personMat = (o, extra = noSelfShadow) => fogify(new THREE.MeshStandardMaterial(o), extra);
 // (a card's back has the same normal as its front: smoothHair; and hair does not shine like a hard shell)
-const hairShade = (shader) => {
+export const hairShade = (shader) => {
   noSelfShadow(shader);
   shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize( vNormal ); nonPerturbedNormal = normal;')
     .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n  material.specularColor *= 0.5; material.specularF90 = 0.35;');
