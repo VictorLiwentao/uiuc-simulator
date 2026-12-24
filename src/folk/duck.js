@@ -163,7 +163,7 @@ const def = (Q) => {
         const X = g.rig.ext || (g.rig.ext = {}), tall = innerHeight > innerWidth; X.dist = tall ? 6 : 3.5; X.pitch = 0.16; X.follow = 0.001;
         if (performance.now() - g.input.lastLook > 1200 && !P.boarding && far < 26) {
           const y = g.rig.yaw, D = g.rig.targetDist + X.dist, cx = P.pos.x - Math.sin(y) * D, cz = P.pos.z + Math.cos(y) * D, ad = Math.atan2(q.x - cx, cz - q.z), ap = Math.atan2(P.pos.x - cx, cz - P.pos.z), al = Math.atan2(q.tx, -q.tz);
-          const want = al + clamp(wrap(ap + wrap(ad - ap) * (tall ? 0.55 : 0.5) - al), -0.75, 0.75); g.rig.yaw += wrap(want - y) * Math.min(1, dt * 1.6);
+          const want = al + clamp(wrap(ap + wrap(ad - ap) * (tall ? 0.68 : 0.55) - al), -1.05, 1.05); g.rig.yaw += wrap(want - y) * Math.min(1, dt * 1.6);
         }
         const pl = R.place(), ds = W().along(P.pos.x, P.pos.z) - d.s, run = R.t >= RACE.start; if (pl !== st.pl && run && R.t > RACE.start + 3) { if (st.pl && pl < st.pl) { fun.ui.callout(pl === 1 ? 'Into the lead!' : `Past ${RIVALS[R.ducks.slice(1).filter(o => o.s < d.s).sort((a, b) => b.s - a.s)[0].i - 1]}!`, '#ffd06a'); fun.sfx.ring(6 - pl); } } st.pl = pl;
         const stuck = d.u > 0.72; H.set(run ? `${PLACE[pl]}<span style="font-size:.5em;opacity:.8"> of 4</span>` : '', run ? `${Math.max(0, Math.round(RACE.len - d.s))} m to go` : '', !run ? K('<kbd>E</kbd> makes a wave. Stay a little behind your duck', 'Tap the hand to make a wave. Stay a little behind your duck') : far > RACE.reach ? 'Closer! Run along the bank' : ds > 1.5 ? 'You are ahead of it. Drop back and push' : stuck ? 'It is stuck by the bank. Push it out' : st.splashes < 3 ? 'Now! Make a wave behind it' : '', true);
@@ -171,6 +171,7 @@ const def = (Q) => {
         if (R.over) { calm(); st.phase = 'end'; st.t = 0; st.won = R.won; H.set(PLACE[R.mine.done], R.won ? 'by a beak' : '', '', true); const f = W().at(RACE.len, 0, {}); if (R.won) { fun.sfx.crowd(3); fun.fx.confetti(f.x, f.y + 1.2, f.z, 110); fun.ui.callout('Victory!', '#ffd06a'); for (let i = 0; i < 5; i++) sound.squeak(fun.sfx, 1 + i * 0.12, 0.05); } else { fun.sfx.wrong(); fun.ui.callout(`${PLACE[R.mine.done]} place`, '#9fb0c8'); } }
         return;
       }
+      if (st.phase === 'back') return;   // (the picture is dark: back to the start)
       // over the line: they drift on a little; she comes to you
       st.t += dt; if (st.t < 6) for (const o of R.ducks) o.s = Math.min(RACE.len + 5 - o.i * 0.6, o.s + dt * 0.9); F.draw(dt, R);
       if (st.t > 0.6 && !st.come) { st.come = true; const l = Math.hypot(P.pos.x - n.x, P.pos.z - n.z), k = Math.max(0, l - 1.9) / (l || 1); n.lock = true; n.walk([[n.x + (P.pos.x - n.x) * k, n.z + (P.pos.z - n.z) * k]], 5.5, {}); }

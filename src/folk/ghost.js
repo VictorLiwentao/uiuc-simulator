@@ -27,22 +27,28 @@ function mist(o = {}, cut = 0) {
     float band = 0.5 + 0.5 * sin(up * 26.0 - uTime * 1.7 + sin(up * 7.0 + uTime) * 2.0);
     vec3 pale = mix(vec3(0.30, 0.47, 0.62), vec3(0.88, 0.96, 1.0), clamp(smoothstep(0.02, 0.6, lum) * 0.8 + rim * 0.6, 0.0, 1.0));
     outgoingLight = mix(pale * (0.55 + 0.55 * dot(outgoingLight, vec3(0.333)) / max(lum, 0.08)), pale * 0.62, uShine) + vec3(0.55, 0.8, 1.0) * rim * (0.10 + 0.30 * uShine);
-    diffuseColor.a = (0.36 + 0.14 * uShine + 0.50 * rim + 0.07 * band) * smoothstep(0.03, 0.62, up) * (1.0 - uGone); if (diffuseColor.a < 0.01) discard; }
+    diffuseColor.a = (0.50 + 0.12 * uShine + 0.50 * rim + 0.07 * band) * smoothstep(0.03, 0.62, up) * (1.0 - uGone); if (diffuseColor.a < 0.01) discard; }
   #include <opaque_fragment>`);
   });
+}
+// Only the outside of her is drawn: first her depth without colour, then what lies on it. (Otherwise every layer shows through the
+// next: arms through sleeves, a skull through hair, and she is a stack of glasses.) From further off nobody can tell, so there it is left out.
+const SHELL = new Map();
+function shell(me) {
+  for (const o of me.pre || []) if (o.parent) o.parent.remove(o);
+  const of = (m) => { let q = SHELL.get(m); if (!q) { q = m.clone(); q.onBeforeCompile = m.onBeforeCompile; q.customProgramCacheKey = m.customProgramCacheKey; q.colorWrite = false; q.depthWrite = true; SHELL.set(m, q); } return q; };
+  me.pre = [...new Set(me.bare)].map((m) => { const q = m.isSkinnedMesh ? new THREE.SkinnedMesh(m.geometry, m.material.map(of)) : new THREE.Mesh(m.geometry, of(m.material)); if (m.isSkinnedMesh) q.bind(m.skeleton, m.bindMatrix); q.name = 'ghost'; q.renderOrder = 2.5; q.position.copy(m.position); q.quaternion.copy(m.quaternion); q.scale.copy(m.scale); q.frustumCulled = m.frustumCulled; m.parent.add(q); return q; });
 }
 // ---------------------------------------------------------------- how she looks: a high collar, sleeves like balloons, hair up, a skirt to the ground
 function dress(ch, T, me) {
   const M = me.mats || (me.mats = { cloth: mist({ vertexColors: true }), hem: mist({ vertexColors: true, depthWrite: true }) }), put = (s, o) => { const t = new THREE.Group(); s.into(t); for (const m of [...t.children]) { m.material = M.cloth; m.renderOrder = 3; m.name = 'ghost'; me.bare.push(m); o.add(m); } }; me.bare = [];
-  if (ch.rig) { const R = ch.rig.mesh; R.material = R.material.map((x) => { const k = 'av' + x.uuid; return me.mats[k] || (me.mats[k] = mist({ map: x.map, alphaTest: x.alphaTest || 0.4 }, 0.86)); }); R.material[1].visible = false;   // (her own hair is let down; the dress of the day wants it up)
-    R.renderOrder = 3; me.bare.push(R); }
+  if (ch.rig) { const R = ch.rig.mesh; R.material = R.material.map((x) => { const k = 'av' + x.uuid; return me.mats[k] || (me.mats[k] = mist({ map: x.map, alphaTest: x.alphaTest || 0.4 }, 0.86)); }); R.renderOrder = 3; me.bare.push(R); }
   const lace = '#ffffff', silk = '#8fa6b8', dark = '#5f7688';
   let s = new Sewn(); s.add('cloth', lace, lathe([[0.07, 0.27], [0.057, 0.3], [0.054, 0.335], [0.062, 0.35]], 24), -0.012, 0, -0.03, 0.1); s.add('cloth', dark, new THREE.SphereGeometry(0.02, 12, 8), -0.012, 0.3, 0.052, 0, 0, 0, [0.85, 1, 0.5]);
   s.add('cloth', silk, lathe([[0.108, -0.2], [0.112, -0.17], [0.128, -0.05], [0.15, 0.08], [0.146, 0.17], [0.11, 0.255], [0.07, 0.3]], 26), 0, 0, 0.002, 0, 0, 0, [1.08, 1, 0.98]); for (let i = 0; i < 5; i++) s.add('cloth', lace, new THREE.SphereGeometry(0.01, 8, 6), 0, 0.22 - i * 0.06, 0.13 + (i < 3 ? i * 0.009 : 0.018 - (i - 2) * 0.012));
   put(s, ch.chest);
   for (const a of ch.arms) { const p = new THREE.SphereGeometry(0.1, 18, 14), A = p.attributes.position; for (let i = 0; i < A.count; i++) { const y = A.getY(i), an = Math.atan2(A.getX(i), A.getZ(i)), k = 1 + 0.05 * Math.sin(an * 9) * (1 - Math.abs(y) / 0.1); A.setX(i, A.getX(i) * k); A.setZ(i, A.getZ(i) * k); } p.computeVertexNormals(); put(new Sewn().add('cloth', silk, p, a.s * 0.012, -0.062, 0, 0, 0, 0, [0.88, 1.18, 0.95]).add('cloth', lace, new THREE.TorusGeometry(0.05, 0.008, 6, 18).rotateX(Math.PI / 2), 0, -0.175, 0), a.sh); put(new Sewn().add('cloth', lace, lathe([[0.046, -0.13], [0.04, -0.2], [0.052, -0.225]], 16), 0, 0, 0), a.el); }
-  // hair up, in the fashion of the day (no hat: she lost it in 1931)
-  s = new Sewn(); s.add('cloth', dark, new THREE.TorusGeometry(0.076, 0.041, 14, 30).rotateX(Math.PI / 2), 0, 0.135, -0.014, -0.62, 0, 0, [1, 1, 1.18]); s.add('cloth', dark, new THREE.SphereGeometry(0.1, 20, 16), 0, 0.118, -0.034, 0, 0, 0, [0.92, 1.02, 0.98]); s.add('cloth', dark, new THREE.SphereGeometry(0.05, 18, 14), 0, 0.212, -0.075, 0, 0, 0, [1.05, 0.8, 1]); s.add('cloth', dark, new THREE.TorusGeometry(0.036, 0.013, 8, 20).rotateX(Math.PI / 2), 0, 0.232, -0.08, -0.35); s.add('cloth', lace, new THREE.CylinderGeometry(0.003, 0.003, 0.17, 6), 0, 0.222, -0.078, 0, 0.5, 1.4); put(s, ch.head);
+  // (her hair is up, as was the fashion; no hat: she lost it in 1931)
   if (!me.skirt) {
     const sk = new THREE.LatheGeometry([[0.11, 0], [0.128, -0.05], [0.17, -0.16], [0.225, -0.36], [0.29, -0.6], [0.37, -0.82], [0.455, -0.95]].map(p => new THREE.Vector2(...p)), 60), A = sk.attributes.position; for (let i = 0; i < A.count; i++) { const x = A.getX(i), z = A.getZ(i), y = A.getY(i), an = Math.atan2(x, z), k = 1 + 0.055 * sm(-y / 0.7) * Math.sin(an * 13), tr = sm(-y / 0.95) * Math.max(0, -Math.cos(an)) * 0.3; A.setX(i, x * k); A.setZ(i, z * k * 0.95 - tr); } sk.computeVertexNormals();
     const h = me.skirt = new THREE.Group(); me.obj.add(h); const sw = new Sewn().add('cloth', silk, sk); const t = new THREE.Group(); sw.into(t); const m = t.children[0]; m.material = M.hem; m.renderOrder = 3; m.name = 'ghost'; h.add(m); me.skirtMesh = m; me.rest = A.array.slice ? m.geometry.attributes.position.array.slice() : null; new Sewn().add('cloth', dark, new THREE.TorusGeometry(0.118, 0.018, 8, 26).rotateX(Math.PI / 2), 0, -0.012, 0).into(t); const belt = t.children[t.children.length - 1]; belt.material = M.cloth; belt.renderOrder = 3; h.add(belt); me.halo = glow('#9fd4ff', 2.6); me.halo.position.set(0, 1.0, 0); me.obj.add(me.halo);
@@ -50,7 +56,7 @@ function dress(ch, T, me) {
     const L = me.lantern = new THREE.Group(); new Sewn().add('shiny', '#6d5a3a', lathe([[0, 0], [0.06, 0], [0.066, 0.015], [0.05, 0.03]], 8)).add('shiny', '#6d5a3a', lathe([[0.052, 0.17], [0.066, 0.18], [0.04, 0.215], [0.014, 0.23], [0, 0.232]], 8)).add('shiny', '#6d5a3a', new THREE.TorusGeometry(0.035, 0.005, 6, 16), 0, 0.26, 0).into(L); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + 0.4; const b = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.15, 5), L.children[0].material); b.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(b.geometry.attributes.position.count * 3).fill(0.15), 3)); b.position.set(Math.cos(a) * 0.05, 0.1, Math.sin(a) * 0.05); L.add(b); }
     const fl = new THREE.Mesh(new THREE.SphereGeometry(0.026, 12, 10).scale(1, 1.7, 1), new THREE.MeshBasicMaterial({ color: '#ffd9a0', toneMapped: false })); fl.position.y = 0.095; L.add(fl); me.flame = fl; me.lglow = glow('#ffb765', 1.5); me.lglow.position.y = 0.1; L.add(me.lglow); me.obj.add(L);
   }
-  me.bare.push(me.skirtMesh); me.book = me.book || new Volume(me); me.box = me.box || null;
+  me.bare.push(me.skirtMesh); shell(me); me.book = me.book || new Volume(me); me.box = me.box || null;
 }
 let GLOW = null;
 export function glow(col, s) { GLOW = GLOW || painted(128, 128, (c) => { const g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,.42)'); g.addColorStop(0.6, 'rgba(255,255,255,.09)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); }); const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: col, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false })); m.scale.setScalar(s); m.renderOrder = 2; return m; }
@@ -59,6 +65,7 @@ function after(me, ch, dt) {
   const t = me.t, N = night(); me.up = 0.07 + Math.sin(t * 1.1) * 0.035; G.uTime.value = t; G.uShine.value = N;
   const v = me.v3 || (me.v3 = new THREE.Vector3()); ch.hips.getWorldPosition(v); me.obj.worldToLocal(v); me.skirt.position.set(v.x, 0.985, v.z); me.skirt.rotation.x = clamp(me.v * 0.05, 0, 0.12); me.skirt.rotation.z = Math.sin(t * 0.9) * 0.012;
   if (me.dist < 40) { const A = me.skirtMesh.geometry.attributes.position, R = me.rest; for (let i = 0; i < A.count; i++) { const y = R[i * 3 + 1], k = sm(-y / 0.95); A.setX(i, R[i * 3] + Math.sin(t * 1.5 + y * 5) * 0.022 * k); A.setZ(i, R[i * 3 + 2] + Math.cos(t * 1.2 + y * 4) * 0.03 * k); } A.needsUpdate = true; }
+  for (const o of me.pre) o.visible = me.dist < 34;
   const out = 1 - G.uGone.value; me.halo.material.opacity = (0.05 + 0.2 * N) * out; me.halo.visible = out > 0.02; me.lantern.visible = N > 0.05 && out > 0.05;
   if (me.lantern.visible) { me.hand(1, 0.3, 0.02, 0.24, [0.8, -1, -0.1]); const a = ch.arms[1]; a.el.updateWorldMatrix(true, false); v.set(0, -a.fore - 0.07, 0.02); a.el.localToWorld(v); me.obj.worldToLocal(v); me.lantern.position.set(v.x, v.y - 0.27, v.z); me.lantern.rotation.z = Math.sin(t * 1.4) * 0.06; const f = 0.9 + 0.1 * Math.sin(t * 13) * Math.sin(t * 7.3); me.flame.scale.set(f, f * f, f); me.lglow.material.opacity = 0.75 * N * f * out; }
   else if (me.mood === 'sorry') me.hand(1, 0.02, 0.1, 0.24);
@@ -159,6 +166,6 @@ const def = (Q) => {
 };
 export default {
   id: 'ghost',
-  cast: { name: 'Miss Quietly', role: 'Library member since 1908', place: 'the English Building', ...HOME, voice: 3, markUp: 0.12, thin: true, seed: 0.35, look: look(0, 0, 0, 0, 2, 1, false, { av: 'f15', body: 0, face: 0 }), dress, after, live, make: (fun, d) => new Folk(fun, d) },
+  cast: { name: 'Miss Quietly', role: 'Library member since 1908', place: 'the English Building', ...HOME, voice: 3, markUp: 0.12, thin: true, seed: 0.35, look: look(0, 0, 0, 0, 2, 1, false, { av: 'f17', body: 0, face: 0 }), dress, after, live, make: (fun, d) => new Folk(fun, d) },
   def,
 };
