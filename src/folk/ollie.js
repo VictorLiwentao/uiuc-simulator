@@ -72,7 +72,7 @@ class Cart {
     s.add('cloth', CREAM, new THREE.BoxGeometry(1.7, 0.62, 0.74), 0, 0.66, 0); s.add('cloth', ORANGE, new THREE.BoxGeometry(1.72, 0.09, 0.76), 0, 0.4, 0); s.add('cloth', wood, new THREE.BoxGeometry(1.86, 0.05, 0.88), 0, 0.995, 0);
     for (const x of [-0.8, 0.8]) for (const z of [-0.33, 0.33]) s.add('cloth', dark, new THREE.BoxGeometry(0.06, 0.62, 0.06), x, 0.66, z);
     // two big wheels at one end, a leg and a push bar at the other
-    for (const z of [-0.45, 0.45]) { s.add('cloth', dark, new THREE.TorusGeometry(0.33, 0.028, 8, 30), 0.42, 0.36, z); s.add('shiny', '#e0b050', new THREE.CylinderGeometry(0.05, 0.05, 0.08, 14).rotateX(Math.PI / 2), 0.42, 0.36, z); for (let i = 0; i < 5; i++) s.add('cloth', wood, new THREE.BoxGeometry(0.62, 0.022, 0.022), 0.42, 0.36, z, 0, 0, i * Math.PI / 5); }
+    for (const z of [-0.45, 0.45]) { s.add('cloth', dark, new THREE.TorusGeometry(0.24, 0.026, 8, 30), 0.6, 0.265, z); s.add('shiny', '#e0b050', new THREE.CylinderGeometry(0.05, 0.05, 0.08, 14).rotateX(Math.PI / 2), 0.6, 0.265, z); for (let i = 0; i < 5; i++) s.add('cloth', wood, new THREE.BoxGeometry(0.46, 0.022, 0.022), 0.6, 0.265, z, 0, 0, i * Math.PI / 5); }
     s.add('cloth', dark, new THREE.BoxGeometry(0.06, 0.4, 0.6), -0.72, 0.2, 0); s.add('shiny', '#c9ccd0', tube([[-0.86, 0.9, -0.34], [-1.08, 0.98, -0.32], [-1.1, 0.98, 0.32], [-0.86, 0.9, 0.34]], 0.016, 24, 8));
     // the urn, its tap, and the cups
     s.add('shiny', '#e2a94a', lathe([[0, 0], [0.14, 0], [0.15, 0.03], [0.125, 0.07], [0.155, 0.16], [0.16, 0.3], [0.13, 0.4], [0.06, 0.44], [0.055, 0.47], [0.02, 0.49], [0.028, 0.53], [0, 0.545]], 30), -0.42, 1.02, -0.06);
