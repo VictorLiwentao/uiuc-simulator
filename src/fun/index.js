@@ -97,7 +97,7 @@ export class Fun {
       t0(title, text, ms);
     };
     // (and the big "Goal complete")
-    const c0 = g.hud.celebrate.bind(g.hud), waits = this.heldGoals = []; this.goalT = 0; g.hud.celebrate = (a, b) => { if (g.hud.holdNews() || this.goalT > 0) waits.push([a, b]); else { this.goalT = 4.5; this.lastGoal = [a, b]; c0(a, b); } };
+    const c0 = g.hud.celebrate.bind(g.hud), waits = this.heldGoals = []; this.goalT = 0; g.hud.celebrate = (a, b) => { if (g.hud.holdNews() || this.goalT > 0 || this.splashing()) waits.push([a, b]); else { this.goalT = 4.5; this.lastGoal = [a, b]; c0(a, b); } };
     // discovering a new named place
     const sb = g.hud.showBanner.bind(g.hud);
     g.hud.showBanner = (title, sub, kicker) => {

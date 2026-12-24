@@ -210,7 +210,8 @@ export class UI {
   // or a hole that is starting doesn't wait; one it cuts short comes back afterwards)
   showSplash(kicker, title, text, icon = '', now = false) {
     const me = [kicker, title, text, icon];
-    if (this.g.hud.root.classList.contains('hidden') || (!now && (this.fun.splashing() || this.g.hud.holdNews()))) { this.splashQ.push(me); return; }
+    if (kicker === 'Quest complete') this.splashQ = this.splashQ.filter(q => q[0] !== 'Quest started' || q[1] !== title);   // (it waited so long that it is over: no news any more)
+    if (this.g.hud.root.classList.contains('hidden') || (!now && (this.fun.splashing() || this.fun.goalT > 0 || this.g.hud.holdNews()))) { this.splashQ.push(me); return; }   // (one big title at a time, a goal's too)
     if (this.cur && !this.cur.now && this.splashUntil - performance.now() > 1500 && this.fun.splashing()) this.splashQ.unshift(this.cur.a);
     this.cur = { a: me, now };
     const s = this.splash;
