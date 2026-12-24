@@ -162,7 +162,7 @@ export class Signs {
     if (L.s && (this.lookT -= dt) <= 0) { this.lookT = 0.4; L.ok = this.seen(L.s); }
     const on = L.s && L.ok && (L.on === L.s || (L.t > LABEL.wait && !fast)) ? L.s : null, el = this.tag;
     if (on !== L.on) { L.on = on; if (on) { const c = SIGNS[on.e.id] || DEFAULT; el.children[0].textContent = on.e.name; el.children[1].textContent = on.news ? `New: ${on.news.name} is open` : c.say || on.e.blurb || ''; L.key = -1; el._d = 0; } el.classList.toggle('on', !!on); if (!on) L.out = 0.3; }
-    if (!on) { if (el._off !== true && (L.out -= dt) <= 0) lay.unpin(el); return; }
+    if (!on) { if (el._off !== true && (L.out -= dt) <= 0) lay.unpin(el); lay.fading(el); return; }
     const m = Math.round(on.d / 5) * 5; if (m !== L.key) { L.key = m; el.children[2].textContent = (on.news ? '' : on.won === 2 ? 'Won with honors · ' : on.won === 1 ? 'Won · ' : '') + `${m} m`; L.w = el.offsetWidth; L.h = el.offsetHeight; }
     // over its sign, or under it if something is in the way there: never on the sign itself, nor so far off that it names nothing
     const at = (up) => { _v.set(on.x, on.y + on.S * 0.55 * up + (g.terrain ? g.terrain.warp(on.x, on.z) : 0), on.z).project(cam); return (-_v.y * 0.5 + 0.5) * H - 10 * up + (up < 0 ? L.h : 0); };

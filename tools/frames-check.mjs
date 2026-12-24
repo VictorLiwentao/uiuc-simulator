@@ -26,6 +26,15 @@ const SCENES = {
   menu: [8, [0, 40, 0], 'menu', [], 0],
   door: [14, null, 'door', [], 0],
   world: [18, null, 'world', [], 1],
+  lane: [20, null, 'game', [], 0],                                      // the full-screen games, played by the robots below
+  tide: [14, null, 'game', [], 0],
+  rink: [20, null, 'game', [], 0],
+};
+// name: [its id in the Games list, a player for it (in the page)]
+const PLAYERS = {
+  lane: ['bowl', `game.fun.lane.bot=(p)=>{const L=game.fun.lane,a=L.aim(p);p.x=Math.max(-1,Math.min(1,(a.u-p.b.u)*1.3));if(a.hop)p.jump()}`],
+  tide: ['climb', `(()=>{const T=game.fun.tide;let w=0.8,pl=null;T.bot=(p,dt)=>{w-=dt;if(p.at&&w<0.45&&!pl){pl=T.choose(p)}if(pl)T.show={...pl,q:Math.min(pl.q,pl.q*(1-Math.max(0,w)/0.45))};if(p.at&&w<=0){T.show=null;if(pl)p.leap(pl.dx,pl.dy,pl.q);pl=null;w=1.0}}})()`],
+  rink: ['slap', `(()=>{const R=game.fun.rink;let w=.4,q=null;R.bot=(p,dt)=>{w-=dt;if(p.pause>0||p.cool>0)return;const L=p.pieces.filter(q=>!q.gone&&!q.safe&&Math.abs(q.x)<7&&q.y<6);if(!L.length)return;if(!q||q.gone||q.safe)q=L.sort((a,b)=>a.y-b.y)[Math.floor(Math.random()*Math.min(3,L.length))];const v=R.world(q.x,q.y,q.d).project(game.camera);const X=(v.x+1)/2*innerWidth,Y=(1-v.y)/2*innerHeight;R.cx+=(X-R.cx)*Math.min(1,dt*9);R.cy+=(Y-R.cy)*Math.min(1,dt*9);if(!R.held&&w<.25){R.held=true;R.holdT=0;R.slapN=(R.slapN||0)+1}if(w<=(R.slapN%6===0?-.6:0)&&R.held){R.fire();q=null;w=.55}}})()`],
 };
 const freePort = () => new Promise((ok) => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => ok(p)); }); });
 let url = opt('--url', ''), srv = null; if (!url) { const port = await freePort(); srv = spawn('node', ['tools/serve.mjs', String(port), has('--src') ? '.' : 'dist'], { stdio: 'ignore' }); url = `http://localhost:${port}/`; await new Promise(r => setTimeout(r, 700)); }
@@ -71,6 +80,7 @@ try {
     if (k !== 'start') await p.evaluate(async () => { const t0 = performance.now(); while (game.landmarks.left() && performance.now() - t0 < 60000) await new Promise(r => setTimeout(r, 200)); });   // (all of the campus there)
     if (at && k !== 'start') { await p.evaluate(async (at, how) => { const P = game.player; if (P.boarding) P.setBoard(false, true); if (P.riding) P.setBike(false); await sim.tp(...at); if (how === 'bike') P.setBike(true); if (how === 'board') P.setBoard(true); }, at, how); await wait(1200); }
     if (how === 'world') { await p.evaluate(async () => { game.debugWorlds = true; await game.fun.planets.enter('quad'); }); await wait(2500); }
+    if (how === 'game') { const [id, player] = PLAYERS[k]; await p.evaluate((id) => { game.activities.prompt = null; game.fun.games.go(id); }, id); await p.waitForFunction(() => { const q = game.activities.prompt; return q && q.label && game.state === 'play' && !/^(Leave|Enter) /.test(q.label); }, { timeout: 30000, polling: 100 }); await wait(600); await p.keyboard.press('KeyE'); await p.waitForFunction((k) => game.fun[k].on && game.fun[k].mode === 'run', { timeout: 30000, polling: 100 }, k); await p.evaluate(player); }
     if (PROF) await cdp.send('Profiler.start');
     await p.evaluate(({ how, way, sprint, sec }) => {
       const W = window.__fr, K = game.input.keys, P = game.player, t0 = performance.now(); let i = 0; W.T = []; W.loaf = []; W.last = 0; W.on = true; W.fin = false;
@@ -83,7 +93,7 @@ try {
     if (how === 'door') { await wait(1500); await p.evaluate(() => { game.fun.games.go('wall'); }); await wait(9000); await p.evaluate(() => { if (game.interiors.inside) game.interiors.exit(); }); }
     await p.waitForFunction('window.__fr.fin', { timeout: 120000 }); const { T, loaf, x, z, gfx } = await p.evaluate(() => ({ T: window.__fr.T, loaf: window.__fr.loaf, x: Math.round(game.player.pos.x), z: Math.round(game.player.pos.z), gfx: sim.gfx() }));
     let P = null, off = 0; if (PROF) { off = await clock(); P = (await cdp.send('Profiler.stop')).profile; }
-    if (how === 'world') { await p.evaluate(() => { for (const m of game.fun.stages) { try { m.on && m.leave(); } catch { /* */ } } }); await wait(2500); }
+    if (how === 'world' || how === 'game') { await p.evaluate(() => { for (const m of game.fun.stages) { try { m.on && m.leave(); } catch { /* */ } } }); await wait(2500); }
     const s = res[k] = st(T.map(t => t[0])), f = (v, n, d = 0) => v.toFixed(d).padStart(n); s.slow = T.filter(t => t[0] > 25).length;
     const over = has('--budget') && k !== 'start' && (s.low1 < BUDGET.low1 || s.late50 > BUDGET.late50); if (over) bad++;
     console.log(`${k.padEnd(9)} ${f(s.n, 6)}  ${f(s.fps, 7, 1)}  ${f(s.low1, 6, 1)}  ${f(s.low01, 8, 1)}  ${f(s.max, 6, 0)}  ${f(s.late25, 6)}  ${f(s.late50, 6)}   at ${x},${z}  level ${gfx.level}${over ? '  OUTSIDE THE BUDGET' : ''}`);

@@ -121,6 +121,7 @@ const LOOK = 0.12, AGAIN = 0.5;      // s between looks; between tries for whate
 const PATIENCE = 3;                  // s it waits, at most, for a place clear of all of you; then clear of your head will do (a very small screen)
 const LET_GO = 20;                   // s after which a message that has found no place at all is let go (longer than any card stays)
 const FADE = 0.4;                    // s a piece that is fading out keeps its place; then whatever waits for it may have it
+const NEWBORN = 0.25;                // s a new message holds back, so that what comes up together is seated together
 const GONE = 2;                      // s no fade takes longer than: what can be seen after that has another reason to be there
 const BETTER = 0.4;                  // s a better place has to have been free before what is up moves there
 const SMALL = 1.5;                   // ... and before a card that made way is whole again, so it doesn't grow and shrink between two messages
@@ -344,8 +345,10 @@ export class HudLayout {
     if (el._off !== false) { el._off = false; el.style.visibility = ''; }
     el._d = d; el.style.transform = `translate(${x.toFixed(1)}px, ${(y + d).toFixed(1)}px) translate(${side * -100}%, -100%)`;
     if (jump) this.fade(el, 160);
-    this.claim(b.x0, b.y0 + d, b.x1, b.y1 + d);
+    el._box = [b.x0, b.y0 + d, b.x1, b.y1 + d]; this.claim(...el._box);
   }
+  // a label that is fading out where it last stood: gone at once when something comes there
+  fading(el) { if (el._off === false && el._box && !this.free(...el._box, 0)) this.unpin(el); }
   unpin(el) { if (el._off !== true) { el._off = true; el._d = 0; el.style.visibility = 'hidden'; } }
 
   // ------------------------------------------------------------------ what is there
@@ -515,6 +518,7 @@ export class HudLayout {
       if (p.going) { p.to = p.box && this.clear(p.box, 1, 0) ? [p.tx, p.ty] : null; if (p.to) walls.push(p.box); continue; }   // (fading out; cut short if something needs the place)
       p.to = null;
       if (p.let || (p.flash && p.st === WAIT)) continue;
+      if (p.grow && p.st !== UP && this.t - p.born < NEWBORN) continue;   // (what came in the same breath takes its place first: no message flashes up, gives way and comes back)
       if (big && !p.moment && p.g > NOW) {   // (it stays only if it isn't in the way)
         const b = p.st === UP && p.g < NEWS && this.size(p, p.look) && this.at(p, p.tx, p.ty);
         if (b && this.clear(b, 1, 0)) p.to = [p.tx, p.ty];
@@ -563,7 +567,7 @@ export class HudLayout {
   drop(p) {   // gone: left as its owner made it
     if (p.st === OFF) return;
     if (p.el) { p.el.classList.remove('hl-wait', 'hl-skip'); this.move(p, 0, 0); if (p.dom) this.wear(p, 0); }
-    p.st = OFF; p.box = null; p.tx = p.ty = p.freeT = p.lvl = p.dom = p.look = p.over = p.wait = p.left = 0; p.going = p.cut = p.let = p.first = p.told = false; p.sizes.length = 0;   // (not p.dark: look1 knows when it can be seen again)
+    p.st = OFF; p.box = null; p.tx = p.ty = p.freeT = p.lvl = p.dom = p.look = p.over = p.wait = p.left = 0; p.going = p.cut = p.let = p.first = p.told = false; p.sizes.length = 0; p.born = 0;   // (not p.dark: look1 knows when it can be seen again)
   }
 
   // ------------------------------------------------------------------ a look at the screen
@@ -586,6 +590,7 @@ export class HudLayout {
     const up = []; let restless = false, touched = false;
     for (const p of this.pieces) {
       if (!this.look1(p, dt)) { this.drop(p); continue; }
+      if (!p.born) p.born = this.t;
       const h = this.measure(p);
       if (!h || (!p.q && h.x1 - h.x0 > this.W * 0.97 && h.y1 - h.y0 > this.H * 0.6)) { this.drop(p); continue; }   // (nothing painted; or a screen of its own after all)
       if (!p.going) {
