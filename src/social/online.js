@@ -105,7 +105,7 @@ export class Online {
     }).join('') + `<div class="gm-note">Every 15 minutes a 3-minute event starts for everyone online at the same moment.</div>`;
   }
   bindEvents(root) {
-    root.querySelectorAll('[data-evgo]').forEach(b => b.onclick = () => { const s = this.S.events.schedule(4).find(x => String(x.slot) === b.dataset.evgo); if (s) { this.g.hud.menu.close(); this.S.events.goThere(s.ev); } });
+    root.querySelectorAll('[data-evgo]').forEach(b => b.onclick = () => { const s = this.S.events.schedule(4).find(x => String(x.slot) === b.dataset.evgo); if (s) { this.g.hud.menu.close(); this.S.events.goThere(s.ev, s.slot); } });
   }
   // ------------------------------------------------------------------ private rooms
   roomHTML() {
