@@ -48,11 +48,11 @@ export const COURSES = [
   // ---- Illini Suit
   { id: 'greenswing', mode: 'suit', name: 'Green Street Swing', blurb: 'Swing the length of Campustown, past 309 Green and Skyline Tower, and stick the landing by the Alma Mater.', diff: 2, pad: [-865.5, -322],
     rings: [[-800, 11, -320], [-730, 13, -320], [-660, 15, -320], [-600, 20, -321, 8], [-530, 16, -322], [-450, 12, -323], [-370, 12, -324], [-300, 17, -325], [-240, 17, -326], [-175, 11, -326], [-124, 6, -308, 6]],
-    medals: [25, 31, 43] },
+    medals: [27, 35, 48] },
   // ---- bike
   { id: 'crit', mode: 'bike', name: 'Campustown Crit', blurb: 'A street circuit: John, Fourth, the length of Green Street and down Wright. Mind the buses.', diff: 1, pad: [-245, -201],
     rings: [[-300, 2.3, -189], [-412, 2.3, -190], [-534, 2.3, -197], [-540, 2.3, -260], [-534, 2.3, -315], [-470, 2.3, -322.5], [-412, 2.3, -323.5], [-330, 2.3, -324.5], [-272, 2.3, -325], [-200, 2.3, -326], [-150, 2.3, -319], [-143, 2.3, -250], [-145, 2.3, -186], [-207, 2.3, -184, 4.2]],
-    medals: [66, 76, 95] },
+    medals: [70, 84, 105] },
 ];
 { // the corkscrew: eight rings spiralling up round the tower, a crown ring over its roof, a long glide down
   const cx = -90.7, cz = -240.9, R = 24, c = COURSES[1], r = [];
