@@ -317,7 +317,7 @@ export class Activities {
     const msg = P.riding
       ? (kind === 'bike' ? 'You clip another cyclist. "Sorry! On your left!"' : kind === 'bus' ? 'The bus driver leans on the horn. Give buses room!' : 'A car screeches to a stop. Eyes up on the road!')
       : kind === 'bike' ? 'A cyclist clips you. "On your left!" (a bit late)' : kind === 'bus' ? 'The bus driver leans on the horn. Look both ways on Green Street!' : 'A car screeches to a stop. Use the crosswalks!';
-    this.hud.toast('Watch out', msg, 3500);
+    if (!(this.g.fun && this.g.fun.had)) this.hud.toast('Watch out', msg, 3500);   // (in a game the bump says it: kept words would all come out over the result)
     if (this.pp) { this.pp.t -= 10; this.pp.hits++; }
   }
 

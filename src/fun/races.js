@@ -48,7 +48,7 @@ export const COURSES = [
   // ---- Illini Suit
   { id: 'greenswing', mode: 'suit', name: 'Green Street Swing', blurb: 'Swing the length of Campustown, past 309 Green and Skyline Tower, and stick the landing by the Alma Mater.', diff: 2, pad: [-865.5, -322],
     rings: [[-800, 11, -320], [-730, 13, -320], [-660, 15, -320], [-600, 20, -321, 8], [-530, 16, -322], [-450, 12, -323], [-370, 12, -324], [-300, 17, -325], [-240, 17, -326], [-175, 11, -326], [-124, 6, -308, 6]],
-    medals: [24, 30, 42] },
+    medals: [25, 31, 43] },
   // ---- bike
   { id: 'crit', mode: 'bike', name: 'Campustown Crit', blurb: 'A street circuit: John, Fourth, the length of Green Street and down Wright. Mind the buses.', diff: 1, pad: [-245, -201],
     rings: [[-300, 2.3, -189], [-412, 2.3, -190], [-534, 2.3, -197], [-540, 2.3, -260], [-534, 2.3, -315], [-470, 2.3, -322.5], [-412, 2.3, -323.5], [-330, 2.3, -324.5], [-272, 2.3, -325], [-200, 2.3, -326], [-150, 2.3, -319], [-143, 2.3, -250], [-145, 2.3, -186], [-207, 2.3, -184, 4.2]],
@@ -277,7 +277,7 @@ export class Races {
     this.fun.gameHud.open(this, [{ id: 'retry', label: 'Retry', key: 'R', code: 'KeyR', fn: () => this.restart() }, { id: 'quit', label: 'Quit', key: 'Backspace', code: 'Backspace', fn: () => this.quit() }]);
     const small = (R.best ? `Best ${fmtTime(R.best)} · Gold ${fmtTime(c.medals[0])}` : `Gold ${fmtTime(c.medals[0])} · Silver ${fmtTime(c.medals[1])} · Bronze ${fmtTime(c.medals[2])}`);
     this.fun.gameHud.set(fmtTime(0), `${c.rings.length} rings`, small);
-    const how = R.best || again ? '' : { board: say('Look to steer · Space climbs · C drops · Shift boosts', 'Drag to steer · Up climbs · Down drops'), bike: say('Look to steer · Shift sprints · let go of W to brake', 'Drag to steer · stick to the rim sprints · let go to brake'), suit: say('Jump, then hold <kbd>Space</kbd> to swing. Let go on the way up', 'Jump, then hold Swing. Let go on the way up') }[mode]; if (how) this.fun.gameHud.set(null, null, how, true);
+    const how = R.best || again ? '' : { board: say('Look to steer · Space climbs · C drops · Shift boosts', 'Drag to steer · Up climbs · Down drops'), bike: say('Look to steer · Shift sprints · let go of W to brake', 'Drag to steer · stick to the rim sprints · let go to brake'), suit: say('Jump, then hold <kbd>Space</kbd> to swing. Let go on the way up', 'Jump, then hold Swing. Let go on the way up') }[mode]; if (how) { this.fun.gameHud.set(null, null, how); run.how = how; }
     const go = mode === 'suit' ? 'to leap off the pad' : 'for a rocket start';
     if (!again) fun.ui.showSplash(mode === 'board' ? 'Ring race' : MODES[mode].kick, c.name, (beat ? `Beat your friend's ${fmtTime(beat)}. ` : '') + (isTouch ? `Push the stick to the rim right at GO ${go}` : `Hold Shift right at GO ${go}`), '', true);
     this.fun.gameHud.goal(beat ? `Beat ${fmtTime(beat)}` : this.next(c, R));
@@ -384,7 +384,7 @@ export class Races {
     // ----- countdown (board held on the pad)
     if (r.t < 0) {
       const before = r.t; r.t += dt;
-      P.pos.x = c.pad[0]; P.pos.z = c.pad[1]; P.stun = 0.12; P.speed = 0; P.bvel.set(0, 0, 0);
+      P.pos.x = c.pad[0]; P.pos.z = c.pad[1]; if (r.mode === 'board') P.pos.y = Math.min(P.pos.y, 0.9); P.stun = 0.12; P.speed = 0; P.bvel.set(0, 0, 0);
       const n = Math.ceil(-r.t), nb = Math.ceil(-before);
       if (n !== nb && n >= 1 && n <= 3) { fun.ui.countdown(String(n)); fun.sfx.beep(); }
       if (!I.isSprint()) r.rocket = null;                                    // not holding boost
@@ -457,7 +457,8 @@ export class Races {
     // HUD: the clock, where you lie, the ring, how you compare with your best; and the flow bar once you are away
     let rank = 1; for (const v of this.rivals) if (v.done || v.s > r.S) rank++; if (rank !== r.rank) { if (rank < r.rank && r.t > 4) { fun.sfx.tick(); if (rank === 1 && r.t > (r.said || 0)) { r.said = r.t + 8; fun.ui.callout('You lead!', '#7dffa8'); } } r.rank = rank; }
     this.fun.gameHud.set(fmtTime(r.t));
-    if (r.t > 5 || r.next > 0) { const w = Math.round(r.flow.v * 20) * 5, ch = r.flow.chain; this.fun.gameHud.set(null, null, `Flow<span class="fl${r.flow.kick > 0 ? ' go' : ''}"><i style="width:${w}%"></i></span>${ch > 1 ? `x${ch}` : ''}`); }
+    if (r.how && r.t > 1.2 && r.t < 8 && r.next < 2) this.fun.gameHud.set(null, null, r.how, true);   // (a big line at the foot of the picture, once the name of the race has gone)
+    else if (r.t > 1.2) { const w = Math.round(r.flow.v * 20) * 5, ch = r.flow.chain; this.fun.gameHud.set(null, null, `Flow<span class="fl${r.flow.kick > 0 ? ' go' : ''}"><i style="width:${w}%"></i></span>${ch > 1 ? `x${ch}` : ''}`); }
     const last = r.last && r.t - r.last.at < 2.5 ? r.last : null;
     this.fun.gameHud.set(null, `${this.rivals.length ? `<b class="rk" style="color:${r.rank === 1 ? '#7dffa8' : '#ffd28a'}">${ORD[r.rank - 1]}</b> of ${this.rivals.length + 1} · ` : ''}Ring ${Math.min(r.next + 1, c.rings.length)} / ${c.rings.length}${last && last.delta != null ? `<span class="sp" style="color:${last.delta <= 0 ? '#7dffa8' : '#ff8a7a'}">${last.delta <= 0 ? '−' : '+'}${Math.abs(last.delta).toFixed(2)}</span>` : ''}`);
     // pointer to the next ring

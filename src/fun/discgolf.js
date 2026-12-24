@@ -81,7 +81,7 @@ export class DiscGolf {
       h.sign = this.sign(i, h); h.sign.visible = false; g.scene.add(h.sign);
     });
     // a pennant over the basket you are playing, so it can be found from the tee, and the gold hoop
-    this.flagCv = document.createElement('canvas'); this.flagCv.width = 128; this.flagCv.height = 80; const tex = new THREE.CanvasTexture(this.flagCv); tex.colorSpace = THREE.SRGBColorSpace;
+    this.flagCv = document.createElement('canvas'); this.flagCv.width = 128; this.flagCv.height = 80; const tex = new THREE.CanvasTexture(this.flagCv); tex.colorSpace = THREE.SRGBColorSpace; tex.wrapS = THREE.RepeatWrapping;
     const cloth = new THREE.PlaneGeometry(1.7, 1.05, 10, 1).translate(0.85, 0, 0); this.cloth = cloth.attributes.position;
     this.flag = new THREE.Group(); this.flagCloth = new THREE.Mesh(cloth, fogify(new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.8 }))); this.flagCloth.position.y = 4.1; this.flagCloth.castShadow = true;
     const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 3.2, 6).translate(0, 3.05, 0), fogify(new THREE.MeshStandardMaterial({ color: '#f4ead8', roughness: 0.5 })));
@@ -200,12 +200,15 @@ export class DiscGolf {
     if (this.throwT > 0) { this.throwT -= dt; this.arm(1, 1 - this.throwT / 0.55); }
     const b = basketAt(h, this.clock, this.bk), dist = Math.hypot(b[0] - d.x, b[2] - d.z), R = this.round;
     this.flag.visible = true; this.flag.position.set(b[0], b[1], b[2]); this.flag.scale.setScalar(1 + clamp((dist - 25) / 60, 0, 1) * 1.1); this.wave();
-    const aim = d.state === 'rest' && !this.waiting, hint = aim ? (this.rides < 2 ? say('Hold <kbd>F</kbd> or the mouse button, then let go', 'Hold Throw, then let go') : H.strokes ? '' : h.tip) : d.state === 'fly' && this.rides < 4 && d.t < 4 ? (H.i || this.rides > 2 ? say('Steer with <kbd>A</kbd> <kbd>D</kbd>. Brush the elms to fly on', 'Steer with the stick. Brush the elms to fly on') : say('Steer with <kbd>A</kbd> <kbd>D</kbd>', 'Steer with the stick')) : '';
+    const aim = d.state === 'rest' && !this.waiting, hint = aim ? (this.rides < 2 ? say('Hold <kbd>F</kbd> or the mouse button, then let go', 'Hold Throw, then let go') : H.strokes ? '' : h.tip) : d.state === 'fly' && this.rides < 4 && d.t < 1.9 ? (H.i || this.rides > 2 ? say('Steer with <kbd>A</kbd> <kbd>D</kbd>. Brush the elms to fly on', 'Steer with the stick. Brush the elms to fly on') : say('Steer with <kbd>A</kbd> <kbd>D</kbd>', 'Steer with the stick')) : '';
     this.fun.gameHud.set(d.state === 'in' ? H.strokes === 1 ? 'Ace!' : NAMES[String(H.strokes - h.par)] || `+${H.strokes - h.par}` : `${dist < 10 ? dist.toFixed(1) : Math.round(dist)} m`, `Hole ${H.i + 1} · Throw ${Math.max(1, H.strokes + (aim ? 1 : 0))}`, hint, true);
     this.camera(dt, b);
   }
   rollers() { for (const i of this.movers) this.place(i, this.clock); }
-  wave() { const p = this.cloth, t = this.fun.t; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(x * 3.4 - t * 6) * 0.11 * x); } p.needsUpdate = true; this.flag.rotation.y = 0.5 + Math.sin(t * 0.7) * 0.15; }
+  wave() { const p = this.cloth, t = this.fun.t; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(x * 3.4 - t * 6) * 0.11 * x); } p.needsUpdate = true;
+    // it flies across your way from the tee, and the number reads right from whichever side you see it
+    const F = this.flag, h = HOLES[this.hole.i], c = this.g.camera.position, r = F.rotation.y = Math.atan2(h.tee[0] - F.position.x, h.tee[1] - F.position.z) + 0.3 + Math.sin(t * 0.7) * 0.15;
+    this.flagCloth.material.map.repeat.x = (c.x - F.position.x) * Math.sin(r) + (c.z - F.position.z) * Math.cos(r) < 0 ? -1 : 1; }
 
   aim(dt) {
     const g = this.g, fun = this.fun, I = g.input, P = g.player, H = this.hole, d = this.disc;
