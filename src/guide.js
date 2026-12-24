@@ -1,5 +1,5 @@
 // Orientation: UIUC 100, fifteen credit hours, the first ten minutes. June (orient/june.js) stands ahead of wherever you
-// start and waves you over; she gives you the Illini Suit; you climb a roof for a golden acorn and look out over campus; you
+// start and waves you over; she puts you in the Illini Suit; you swing, within half a minute of starting; you climb a roof for a golden acorn and look out over campus; you
 // win one game; and then a light goes up from the Observatory, and through its telescope is a first piece of glass. That is
 // the first semester done (progress.js sees to that by itself), and the adviser and the compass take over from there.
 //   · Learning by doing: each step is one thing to do, with a line in this device's controls on a small card that reads
@@ -38,7 +38,6 @@ const NO_AUTO = /[?&](noguide|snap)\b/.test(location.search);   // (tools/snap.m
 const ICON = {
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12.5l4.2 4.2L18.8 7.4"/></svg>',
   go: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M19 5h-8M19 5v8"/></svg>',
-  suit: '<svg viewBox="0 0 24 24"><path d="M12 2.2 20 5v6.6c0 5-3.4 8.6-8 10.2-4.6-1.6-8-5.2-8-10.2V5z" fill="#13294b" stroke="#ff5f05" stroke-width="1.8"/><path d="M8.4 7.2h7.2v2.6h-2.2v4.4h2.2v2.6H8.4v-2.6h2.2V9.8H8.4z" fill="#ff5f05"/></svg>',
 };
 
 // ------------------------------------------------------------------------------------------- the steps on the card
@@ -48,9 +47,10 @@ const ICON = {
 const CARD = {
   hello: { how: () => K(`${kb('W', 'A', 'S', 'D')} walk · mouse looks`, 'Left thumb walks · drag the right side to look'), target: (G) => ({ x: G.june.x, z: G.june.z, label: 'Meet June' }) },
   suit: { pulse: 'suit', how: () => K(`Press ${kb('R')}`, 'Tap <b>Suit</b>, just above your buttons') },
-  roof: { pulse: 'swing', target: (G) => (G.roof ? { x: G.roof.x, z: G.roof.z, label: 'Get the golden acorn' } : { ...G.quad(), label: 'Find a roof by the Main Quad' }),
+  roof: { pulse: 'swing', target: (G) => (!G.swung() ? null : G.roof ? { x: G.roof.x, z: G.roof.z, label: 'Get the golden acorn' } : { ...G.quad(), label: 'Find a roof by the Main Quad' }),
     fly: (G) => { const S = G.g.spawns, R = G.roof, p = R && S.settle(R.open[0], R.open[1], 12); S.travel(p ? { x: p[0], z: p[1], yaw: Math.atan2(R.x - p[0], p[1] - R.z), name: R.name ? shortName(R.name) : 'the golden acorn' } : S.find('Main Quad')); },
     how: (G) => (!G.suitOn() ? K(`Suit up first: ${kb('R')}`, 'Suit up first: tap <b>Suit</b>')
+      : !G.swung() ? K(`Jump with ${kb('Space')}, then hold ${kb('Shift')}. Let go at the top`, 'Hold <b>Swing</b>. Let go at the top')
       : G.slow ? K(`Or jump ${kb('Space')} and hold ${kb('Shift')} to swing. Click a roof to fly at it`, 'Or tap <b>Jump</b> and hold <b>Swing</b>. <b>Launch</b> flies you at a roof')
         : K(`Hold ${kb('Shift')} and run straight at the wall. You run right up it`, 'Push the stick all the way, at the wall. You run right up')),
     intro: (G) => { const R = G.roof, n = R && R.name ? shortName(R.name) : '', here = G.june.dist < 14; return { lines: here ? SAY.ROOF(n, R && R.seen) : SAY.ROOF_CALL(n), look: R && R.seen ? { x: R.x, y: R.y + 1.2, z: R.z, zoom: 0.62 } : null, here }; } },
@@ -103,6 +103,9 @@ const CSS = `
 #guide.mini .gc { padding: 8px 12px 8px 9px; } #guide.mini .gb { align-items: center; } #guide.mini .tt { margin-top: 0; font-size: calc(14.5px * var(--s)); } #guide.mini .ph { width: calc(30px * var(--s)); height: calc(30px * var(--s)); }
 /* the card takes the place of the goal line and the next-quest hint while it's up (a quest you've taken keeps both) */
 body.guide-goal #goal > .gk, body.guide-goal #goal > .gt, body.guide-goal #goal > .gd, body.guide-goal #fun-qhud { display: none; }
+/* a first visit's first minutes (quiet): what nobody needs yet */
+:is(#hint, #travel .ctx, #mini #speedo, #mini .clock, #mini .peers, #soc-tb, #mini, #compass, #fun-pts, #travel .dock, #ttravel, #tbtns .tb) { transition: opacity .6s, background .2s, color .2s, border-color .2s; }
+body.gd-quiet :is(#hint, #travel .ctx, #mini .clock, #mini .peers, #soc-tb), body.gd-alone :is(#mini, #compass, #fun-pts, #travel .dock, #ttravel, #tbtns .tb:not(.lit)) { opacity: 0 !important; pointer-events: none !important; }
 /* the button the step is about */
 @keyframes gdCall { 50% { box-shadow: 0 0 0 4px rgba(255,210,138,.55), 0 0 20px rgba(255,210,138,.85); } }
 body.guide-p-suit #travel .md[data-m="suit"], body.guide-p-suit #ttravel button[data-m="suit"] { animation: gdCall 1.2s ease-in-out infinite; opacity: 1; }
@@ -126,17 +129,21 @@ export class Guide {
     try { this.build(); } catch (e) { console.warn('guide: no card', e); this.el = null; }
     bus.on('play', (d) => { try { this.onPlay(d); } catch (e) { console.warn('guide', e); } });
     for (const ev of EVENTS) bus.on(ev, (d) => { const k = fact(ev, d); if (k) this.note(k); });
-    bus.on('air', (d) => { if (d && d.mode === 'roof') this.note('roof'); });
+    bus.on('air', (d) => { if (d && d.mode === 'roof') this.note('roof'); else if (d && d.mode === 'swing' && this.run && !this.s.f.swung) { this.note('swung'); if (this.id === 'roof') { this.stepT = 0; this.slow = false; this.tgtT = 0; } } });
     bus.on('travel', () => this.moved());
     bus.on('space', (d) => { try { this.onSpace(d); } catch (e) { console.warn('guide', e); } });
     onBuilt(game, () => { this.stale = true; });   // (roofs and walls near you may be others now)
     game.activities.extra.push((P) => this.prompt(P));
     this.hookTracker();
+    const held = game.hud.holdNews; game.hud.holdNews = () => this.quiet || !!(held && held());
   }
   load() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.s)); } catch { /* private mode / full */ } }
   get id() { return STEPS[this.i] ? STEPS[this.i].id : ''; }
   // the signs over the games wait for the first roof, where June shows them to you: until then there is one thing to do
+  // ... and on a first visit everything else waits as well: news, place names, tips, the other markers, half the buttons
+  get quiet() { return !!this.first && this.plain; }
+  swung() { return !!this.s.f.swung || this.i !== 2 || this.away; }   // (away: they went off without trying it. The acorn will do)
   get plain() { return this.run && (this.i < 3 || (this.i === 3 && !this.raised)); }
   raise() { if (this.raised) return; this.raised = true; this.g.signs.reveal(); }
 
@@ -183,9 +190,9 @@ export class Guide {
   // ------------------------------------------------------------------ who sees it
   onPlay() {
     const s = this.s; if (!this.june) this.june = new June(this.g.fun); if (this.run) return;
-    if (s.st === 'run') { this.begin(s.step || 0, 1.6, true); return; }   // a reload, or a replay chosen on the title
+    if (s.st === 'run') { this.begin(s.step || 0, 1.2, true, s.first); return; }   // a reload, or a replay chosen on the title
     if (s.st) return;                                                      // finished or skipped
-    if (this.fresh() && !NO_AUTO) { this.begin(0, 1.2); return; }          // nothing done yet on this browser
+    if (this.fresh() && !NO_AUTO) { this.begin(0, 0.5, false, 1); return; }          // nothing done yet on this browser
     if (!s.offered) {   // a returning player: one small offer
       s.offered = true; this.save();
       if (!NO_AUTO) setTimeout(() => { if (!this.run && this.g.state === 'play') this.g.hud.toast('New: Orientation', 'Fifteen credit hours in ten minutes. Find June on the Main Quad, or start it from Menu › Controls.', 7000, { ambient: true }); }, 7000);
@@ -196,7 +203,8 @@ export class Guide {
     const g = this.g, f = g.fun, A = g.activities;
     return !(f && f.s && (f.s.earned > 0 || Object.keys(f.s.quests || {}).length)) && !(A && A.state && A.state.done && Object.keys(A.state.done).length) && !(g.collect && g.collect.count());
   }
-  begin(i, delay = 0, again = false) {
+  begin(i, delay = 0, again = false, first = 0) {
+    this.first = first; if (first) this.s.first = 1; else delete this.s.first;
     if (!this.june) this.june = new June(this.g.fun);
     if (!again) { this.s.f = {}; this.s.told = i; for (let k = 0; k < i; k++) this.s.f[['met', 'suit', 'roof', 'won', 'glass'][k]] = 1; }
     this.raised = (this.s.told ?? -1) >= 3; this.run = true; this.i = Math.max(0, Math.min(STEPS.length - 1, i | 0)); this.startT = delay; this.had = this.pieces();
@@ -207,9 +215,9 @@ export class Guide {
   }
   // a step starts
   enter() {
-    this.phase = 'step'; this.shown = false; this.tgt = null; this.tgtT = 0; this.took = false; this.stepT = 0; this.slow = false; this.roof = null; this.acorn.hide();
+    this.phase = 'step'; this.shown = false; this.tgt = null; this.tgtT = 0; this.took = false; this.stepT = 0; this.slow = false; this.away = false; this.roof = null; this.acorn.hide();
     if (this.id === 'hello') this.placed = false; else { this.june.setMark(null); this.june.calls = false; }
-    if (this.id === 'roof') this.findRoof();
+    if (this.id === 'roof') { this.findRoof(); this.away = !this.swingable(); }
     this.beam.set(this.id === 'glass');
   }
   // replay from Menu › Controls (or the title's Controls tab: it starts when you play), or from June herself
@@ -236,7 +244,7 @@ export class Guide {
   note(k) { if (!this.run || this.phase === 'finish' || this.s.f[k]) return; this.s.f[k] = 1; this.save(); }
   complete() {
     const S = STEPS[this.i]; if (!this.shown) this.showEvent();
-    this.phase = 'done'; this.doneT = this.id === 'glass' ? 0.3 : this.id === 'hello' ? 1.5 : 1.9; bus.emit('guide', { step: this.i + 1, phase: 'done' });
+    this.phase = 'done'; this.doneT = { glass: 0.3, hello: 0.8, suit: 1.2 }[this.id] || 1.9; bus.emit('guide', { step: this.i + 1, phase: 'done' });
     this.s.step = this.i + 1; this.save(); this.tgt = null; this.giveCompass();
     if (this.id === 'roof') this.acorn.take();
     this.g.fun.award(S.reward, 'Orientation'); this.chime();
@@ -273,6 +281,7 @@ export class Guide {
     const g = this.g, S = g.spawns, P = g.player.pos, yaw = g.rig.yaw; this.placed = true; this.metAt = { x: P.x, z: P.z }; this.stale = false;
     const p = juneSpot(P, yaw, { can: (x, z) => S.ok(x, z) && S.under(x, z) < 90, under: (x, z) => S.under(x, z), clear: (x, z) => S.clearLine(P.x, P.z, x, z) }) || { x: P.x + Math.sin(yaw) * 3.4, z: P.z - Math.cos(yaw) * 3.4 };
     this.june.place(p.x, p.z, Math.atan2(P.x - p.x, P.z - p.z)); this.june.setMark('!'); this.june.calls = true;
+    const G = g.gadgets; if (G && !G.suit.on) G.suit.prepare(g.player.char);   // (it goes on in a few seconds)
   }
   // the player went somewhere at once (cannon, map, a door): she is there already
   moved() { if (this.run && this.id === 'hello' && this.phase === 'step') this.placed = false; else if (this.run && this.id === 'roof' && this.phase === 'step') this.stale = true; }
@@ -281,7 +290,7 @@ export class Guide {
     const suited = this.suitOn(); this.june.waveT = 0; this.june.calls = false;
     this.g.fun.dlg.open(this.who(true), suited ? SAY.HELLO_SUITED() : SAY.HELLO(), () => {
       if (!this.run) return; this.note('met'); if (suited) { this.note('suit'); return; }
-      this.gift.give(this.june, () => { this.g.fun.sfx.itemGet(); this.g.fun.ui.showSplash('June gave you', 'The Illini Suit', K('Press R to put it on', 'Tap Suit to put it on'), ICON.suit, true); });
+      this.gift.give(this.june, () => { this.g.fun.sfx.itemGet(); if (this.run && this.g.gadgets) this.g.gadgets.setSuit(true); });   // (straight on: the step after is only there for whoever is busy with something else)
     });
   }
   prompt(P) {
@@ -320,6 +329,12 @@ export class Guide {
   // ------------------------------------------------------------------ places
   suitOn() { const G = this.g.gadgets; return !!(G && G.suit.on); }
   onRoof() { const g = this.g, P = g.player, A = g.gadgets && g.gadgets.air; return !!(A && A.mode === 'roof') || (P.onGround && P.pos.y > 5 && !g.indoors && !(g.interiors && g.interiors.inside)); }
+  // is there anything here to swing from, some way round? (By the State Farm Center there is only parking)
+  swingable() {
+    const g = this.g, A = g.gadgets && g.gadgets.air; if (!A || !A.sky) return false; const P = g.player.pos, c = new THREE.Vector3(P.x, P.y + 4, P.z), v = new THREE.Vector3(), f = new THREE.Vector3();
+    for (let k = 0; k < 4; k++) { const a = g.rig.yaw + k * Math.PI / 2; if (g.gadgets.findAnchor(A.sky, g.trees, c, v, f.set(Math.sin(a), 0, -Math.cos(a)), null, 1, 0)) return true; }
+    return false;
+  }
   near(t, r) { if (!t) return false; const P = this.g.player.pos; return Math.hypot(t.x - P.x, t.z - P.z) < r; }
   farOff() { return !!this.tgt && !this.near(this.tgt, FAR); }
   wallSpot() { const d = this.g.fun.wall && this.g.fun.wall.doors[0]; return d ? { x: d.spot.x, z: d.spot.z } : null; }
@@ -364,6 +379,10 @@ export class Guide {
   }
   update(dt) {
     const g = this.g, J = this.june; if (J && g.state !== 'title' && g.state !== 'pick') this.stand(dt, J);
+    const quiet = this.quiet && g.state !== 'title'; this.hush(quiet && !!J);
+    if (quiet !== this._quiet) { this._quiet = quiet; document.body.classList.toggle('gd-quiet', quiet); }
+    // (before you have met her there is June, her card and the menu. The map and the rest are back if you go astray)
+    { const P = g.player, alone = quiet && this.id === 'hello' && this.phase === 'step' && !this.slow && (!this.placed || J.dist < 16) && !P.riding && !P.boarding && !this.suitOn() && !g.indoors; if (alone !== this._alone) { this._alone = alone; document.body.classList.toggle('gd-alone', alone); } }
     this.gift.update(dt); this.acorn.update(dt); this.beam.update(dt); this.shot.update(dt);
     if (!this.run || !this.el) return;
     { const P = g.player, D = g.fun.dlg; if (D.on && D.speaker.npc === J && J && !g.gadgets.air.mode && !P.riding && !P.boarding) { P.speed = 0; P.char.pose(0, 0, this.t); } }   // (you walked up to her: stand still while she talks, not in mid stride)
@@ -374,6 +393,7 @@ export class Guide {
     const step = this.phase === 'step';
     if ((this.tgtT -= dt) <= 0) {
       this.tgtT = 0.3; const C = CARD[this.id], P = g.player.pos, w = this.ways;
+      if (this.id === 'roof' && !this.s.f.swung && !this.away && (this.stepT > 25 || !busy && this.roofAt && Math.hypot(P.x - this.roofAt.x, P.z - this.roofAt.z) > 45)) this.away = true;
       if (!busy && P.y < 1 && g.player.onGround && Math.hypot(P.x - w[2], P.z - w[3]) > 10) { w[0] = Math.abs(w[2]) < 1e4 ? w[2] : P.x; w[1] = Math.abs(w[3]) < 1e4 ? w[3] : P.z; w[2] = P.x; w[3] = P.z; }
       if (step && this.id === 'roof' && !busy && !this.onRoof() && P.y < 2 && (this.stale || !this.roof || Math.hypot(P.x - this.roofAt.x, P.z - this.roofAt.z) > 150)) this.findRoof();
       const t = this.tgt = step && C.target && (this.id !== 'hello' || this.placed) ? C.target(this) : null;
@@ -391,7 +411,7 @@ export class Guide {
     if (step && stepDone(this.i, this.s.f) && !(this.late && this.id === 'game' && this.s.told < this.i && (this.stepT += dt) < 6)) { this.complete(); return; }
     if (step) {
       const P = g.player; if (this.id === 'hello' && this.placed && J.dist < 3.3 && P.onGround && !P.boarding && !g.fun.splashing()) { this.hello(); return; }
-      if (CARD[this.id].intro && this.s.told < this.i && calm) { this.intro(); return; }
+      if (CARD[this.id].intro && this.s.told < this.i && calm && this.swung()) { this.intro(); return; }
       if (vis && !this.shown) { this.showEvent(); this.ping(); }
       if (vis) { this.stepT += dt; if (!this.slow && this.stepT > (this.id === 'roof' ? 25 : STUCK)) this.slow = true; }
     } else if ((this.doneT -= dt) <= 0) this.next();
@@ -408,6 +428,13 @@ export class Guide {
     J.frame(dt, P);
   }
   end() { this.run = false; this.setVis(false); this.bodyClass(false); setTimeout(() => { if (!this.run && this.el) this.el.classList.remove('on'); }, 400); }
+  // the markers over other people and games, the race pads and the Block I tokens: out of sight while it is quiet
+  hush(on) {
+    const S = this.g.scene, C = this.g.collect; if (!on && !this.hid) return;
+    if (!on) { for (const o of this.hid) if (o._hushed) { o._hushed = false; o.visible = true; } this.hid = null; return; }
+    if (!this.hid || this.hidN !== S.children.length) { this.hidN = S.children.length; const was = this.hid || []; this.hid = S.children.filter(o => /^(fun-marker|fun-pad|blocki)$/.test(o.name) && o !== this.june.marker); if (C && C.rings) this.hid.push(C.rings); for (const o of was) if (!this.hid.includes(o)) this.hid.push(o); }
+    for (const o of this.hid) if (o.visible) { o.visible = false; o._hushed = true; }
+  }
   setVis(v) {
     if (v === this.vis || !this.el) return; this.vis = v; if (v) void this.el.offsetWidth;   // (it may have just been displayed: let it start from hidden, so it slides in)
     this.el.classList.toggle('vis', v); if (v && this.popLater && this.phase === 'done') setTimeout(() => this.popDone(), 250);

@@ -412,7 +412,7 @@ export class Environment {
     this.update(0, new THREE.Vector3());
   }
 
-  setHour(h) { this.hour = ((h % 24) + 24) % 24; this.lastEnvEl = 999; }
+  setHour(h) { this.hour = ((h % 24) + 24) % 24; this.lastEnvEl = 999; this.slide = null; }
   setNightVis(k, persist = true) {
     if (!NIGHT_VIS[k]) k = 'balanced';
     this.nightVis = k; this.nv = NIGHT_VIS[k]; this.lastEnvEl = 999;   // (its town glow is in the sky's light: make that again)
@@ -420,13 +420,24 @@ export class Environment {
   }
   // clock: 'golden' (held), 'pass' (runs at a minute a second), 'real' (Champaign time now)
   setClock(mode) {
-    this.real = mode === 'real'; this.hold = mode === 'golden';
+    this.real = mode === 'real'; this.hold = mode === 'golden'; this.slide = null;
     if (mode === 'golden') { this.setHour(17.92); this.doy = 268; this.utcOff = -5; }
     if (mode === 'pass') { this.doy = 268; this.utcOff = -5; }
     if (this.real) this.syncReal();
     this.lastEnvEl = 999;
   }
-  clockMode() { return this.real ? 'real' : this.hold ? 'golden' : 'pass'; }
+  clockMode() { return this.real || this.slide ? 'real' : this.hold ? 'golden' : 'pass'; }
+  // to Champaign's own time in so many seconds instead of at once: the sun goes over (or back) to where it is, by the way
+  // that has no night in it if there is one. The date and the offset go along, or the sun would jump at the end
+  glide(sec) {
+    const a = { hour: this.hour, doy: this.doy, off: this.utcOff }; this.syncReal(); const on = (this.hour - a.hour + 24) % 24;
+    this.slide = { ...a, t: 0, sec, back: this.hour > 5.5 && this.hour < a.hour, on }; this.hour = a.hour; this.doy = a.doy; this.utcOff = a.off;
+  }
+  slideOn(dt) {
+    const S = this.slide; S.t += dt; if (S.t >= S.sec) { this.setClock('real'); return; }
+    const u = S.t / S.sec, k = u * u * (3 - 2 * u); this.syncReal(); let dd = this.doy - S.doy; if (dd > 182) dd -= 365; else if (dd < -182) dd += 365;
+    this.hour = (S.hour + (S.back ? S.on - 24 : S.on) * k + 24) % 24; this.doy = (S.doy + dd * k + 365) % 365; this.utcOff = S.off + (this.utcOff - S.off) * k;
+  }
   syncReal() {
     const now = new Date();
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' })
@@ -438,7 +449,8 @@ export class Environment {
   }
 
   update(dt, focus, camPos) {
-    if (this.real) { this.realT -= dt; if (this.realT <= 0) { this.realT = 1; this.syncReal(); } }
+    if (this.slide) this.slideOn(dt);
+    else if (this.real) { this.realT -= dt; if (this.realT <= 0) { this.realT = 1; this.syncReal(); } }
     else if (!this.hold) this.hour = (this.hour + dt * this.clockSpeed) % 24;
     U.uTime.value += dt;
     const s = sunPosition(this.hour, this.doy, this.utcOff);

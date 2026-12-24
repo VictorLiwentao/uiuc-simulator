@@ -67,6 +67,7 @@ import { Title } from './title.js';
 import { Gadgets } from './gadgets/index.js';
 import { bus } from './bus.js';
 import { Guide } from './guide.js';
+import { first } from './firstlight.js';
 import { Passport } from './passport.js';
 import { Share, linkedSpot } from './share.js';
 import { Install } from './install.js';
@@ -288,6 +289,7 @@ async function boot() {
   const env = new Environment(renderer, scene); post.env = env;
   env.sun.shadow.mapSize.set(quality.shadow, quality.shadow);
   if (params.has('t')) env.setHour(+params.get('t'));
+  else if (first.on) first.start(env);   // (a first visit: the sun is out)
   else env.setClock(localStorage.getItem('uiuc.clock') || 'real'); // Champaign's real time unless the player chose otherwise
 
   setLoad(0.35, 'Laying the lawns and sidewalks…'); await yieldFrame();
@@ -450,6 +452,7 @@ async function boot() {
   passport.add(moveFx.section());
   const finds = game.finds = new Finds(game);               // squirrel stashes and lines of acorns, all over campus
   const share = game.share = new Share(game);               // shared race challenges and places
+  first.attach(game);
   const guide = game.guide = new Guide(game);               // Orientation with June: the first ten minutes
   const install = game.install = new Install(game);         // the Home Screen app: install card, offline cache
   const sill = game.sill = new Sill(game);                  // your squirrel feeder, and who visited while you were away

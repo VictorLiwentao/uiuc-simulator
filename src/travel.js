@@ -1,6 +1,7 @@
 // How you get around, as its own piece of the HUD:
-//   · the travel dock (bottom centre on desktop, a Walk / Bike / Board / Suit / Cannon switch above the buttons on phones): which mode
-//     you're in, the key for each, click or tap to switch. Altitude shows while you fly.
+//   · the travel dock (bottom centre on desktop; above the buttons on phones, where it shows only the way you are going
+//     now and a tap opens Walk / Bike / Board / Suit / Cannon): which mode you're in, the key for each, click or tap to
+//     switch. Altitude shows while you fly. On phones the dots beside it open the buttons you rarely need.
 //   · the control line above the dock: the keys for the mode you're in (Space climb, C descend, Shift boost, V land on
 //     the board; pedal, sprint, bell on the bike). It lights up when you switch, then settles.
 //   · coaching: short tips that appear only when someone hasn't found a control yet (high up on the board and never
@@ -58,6 +59,7 @@ export const TRAVEL_CSS = `
 @keyframes trCall { 50% { box-shadow: 0 0 0 4px rgba(255,210,138,.55); opacity: 1; } }
 #travel .alt { font-variant-numeric: tabular-nums; font-weight: 800; font-size: .86em; padding-left: 2px; }
 #travel .ctx { display: flex; gap: 16px; align-items: center; font-size: calc(13.5px * var(--s)); font-weight: 600; text-shadow: 0 1px 6px rgba(0,0,0,.9); opacity: .55; transition: opacity .6s, transform .4s; white-space: nowrap; }
+#travel .ctx.known:not(.hot) { opacity: 0; }
 #travel .ctx.hot { opacity: 1; transform: scale(1.06); }
 #travel .ctx .k { display: inline-flex; gap: 6px; align-items: center; }
 #travel .ctx .k.lit kbd { background: #ffe4b0 !important; color: #0d1a30; border-color: #ffe4b0 !important; box-shadow: 0 0 10px rgba(255,214,140,.55); }
@@ -75,6 +77,11 @@ export const TRAVEL_CSS = `
 #ttravel button svg { width: 22px; height: 22px; }
 #ttravel button.on { background: var(--gold); color: #0d1a30; }
 #ttravel button.on.boosted, #travel .md.on.boosted { background: linear-gradient(180deg, #ffb45a, #ff6a10); color: #1a0d00; box-shadow: 0 0 14px rgba(255,120,30,.65); }
+/* only the way you get about now, until it is tapped (or a tip is about it): then all five; and beside it the button for the rest */
+#ttravel button:not(.on):not(.more) { display: none; }
+#ttravel:is(.open, .call) button:not(.more), body.guide-p-suit #ttravel button:not(.more) { display: flex; }
+#ttravel:is(.open, .call) .more, body.guide-p-suit #ttravel .more { display: none; }
+#ttravel button.more { width: 46px; } #ttravel .more svg { width: 24px; height: 24px; transition: transform .25s; } body.tb-more #ttravel .more { background: rgba(244,234,216,.2); } body.tb-more #ttravel .more svg { transform: rotate(90deg); }
 #ttravel.call, #tbtns .tb.call { animation: trCallT 1s ease-in-out infinite; }
 @keyframes trCallT { 50% { box-shadow: 0 0 0 5px rgba(255,210,138,.6), 0 0 18px rgba(255,210,138,.8); } }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
@@ -102,11 +109,21 @@ export class Travel {
     const tr = game.input.touchRoot;
     if (tr) {
       const t = this.tEl = document.createElement('div'); t.id = 'ttravel';
-      t.innerHTML = `${MODES.map(m => `<button data-m="${m}">${ICON[m]}<span>${({ foot: 'Walk', bike: 'Bike', board: 'Board', suit: 'Suit', cannon: 'Cannon' })[m]}</span></button>`).join('')}`;
+      t.innerHTML = `<button class="more" aria-label="More buttons" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button>${MODES.map(m => `<button data-m="${m}">${ICON[m]}<span>${({ foot: 'Walk', bike: 'Bike', board: 'Board', suit: 'Suit', cannon: 'Cannon' })[m]}</span></button>`).join('')}`;
       tr.appendChild(t);
-      t.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.go(b.dataset.m); }));
+      // (the way you get about now, shut: a tap opens the five. Map, Wave, Throw and Light are behind the dots)
+      t.querySelectorAll('button[data-m]').forEach(b => b.addEventListener('pointerdown', (e) => {
+        e.stopPropagation(); e.preventDefault(); const shut = b.dataset.m === this.mode() && !t.matches('.open, .call') && !document.body.classList.contains('guide-p-suit');
+        if (shut) this.pick(true); else { this.pick(false); this.go(b.dataset.m); }
+      }));
+      this.moreBtn = t.querySelector('.more'); this.moreBtn.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); this.more(!this.moreT); });
+      tr.querySelectorAll('#tbtns .tb').forEach(b => b.addEventListener('pointerdown', () => { if (this.moreT) this.more(b.dataset.k === 'KeyM' ? 0 : 6); }));
+      for (const z of ['#stick-zone', '#look-zone']) tr.querySelector(z).addEventListener('pointerdown', () => { this.pick(false); if (this.moreT) this.more(false); });
     }
   }
+  // phones: all five ways, or the rest of the buttons, for a few seconds
+  pick(on, sec = 5) { if (!this.tEl) return; this.pickT = on ? sec : 0; this.tEl.classList.toggle('open', !!on); if (on && this.moreT) this.more(false); }
+  more(on) { if (!this.tEl) return; this.moreT = on === true ? 7 : +on || 0; document.body.classList.toggle('tb-more', this.moreT > 0); this.moreBtn.setAttribute('aria-expanded', this.moreT > 0); }
   mode() { const P = this.g.player, G = this.g.gadgets, cs = G && G.cannon.st; return cs && cs.kind === 'aim' && cs.c.port ? 'cannon' : P.boarding ? 'board' : P.riding ? 'bike' : G && G.suit.on ? 'suit' : 'foot'; }
   // switch by pressing the key the rest of the game already understands
   go(m) {
@@ -129,7 +146,7 @@ export class Travel {
   }
   // ------------------------------------------------------------------ coaching
   coach(id, force) {
-    if (!force && (this.shown[id] || 0) >= 3) return false;
+    if (!force && ((this.shown[id] || 0) >= 3 || (this.g.guide && this.g.guide.quiet))) return false;   // (a first visit's first minutes: June does the talking)
     this.tip = id; this.tipLeft = id === 'boardIntro' || id === 'bike' ? 9 : 8; this.tipT = 0;
     this.shown[id] = (this.shown[id] || 0) + 1; try { localStorage.setItem('uiuc.tips', JSON.stringify(this.shown)); } catch {}
     const T = TIP[id];
@@ -168,6 +185,15 @@ export class Travel {
     if (lk) rows = [...rows, ['L', lk === 2 ? 'Light on' : 'Light off', 'light']];
     this.ctxEl.innerHTML = rows.map(([k, v, id]) => `<span class="k${id === 'light' && lk === 2 ? ' lit' : ''}">${k ? k.split(' ').map(x => `<kbd class="${id === this.pulseCtl ? 'pulse' : ''}">${x}</kbd>`).join('') : ''} ${v}</span>`).join('');
   }
+  // phones: which of the round buttons are any use right now (the CSS is in hudlayout.js). Jump always; the hand when there
+  // is something to do; Down and Dive on the board and in the suit; Throw in a game of catch; and in a room, a game or a
+  // song the hand stays, since they are played with it
+  useful(m) {
+    const g = this.g, f = g.fun, A = g.activities, J = g.social && g.social.jobs, C = document.body.classList;
+    const two = m === 'board' || m === 'suit' || !!(J && J.game), hand = !!g.indoors || !!(g.interiors && g.interiors.inside) || !!(f && (f.busy() || f.hands())) || !!(A && (A.chimeUI || A.pp));
+    if (two !== this.two) { this.two = two; C.toggle('tb-two', two); }
+    if (hand !== this.hand) { this.hand = hand; C.toggle('tb-hand', hand); }
+  }
   // ------------------------------------------------------------------ per frame
   update(dt) {
     const g = this.g, P = g.player, I = g.input, play = g.state === 'play';
@@ -176,7 +202,10 @@ export class Travel {
     if (away !== this.away) { this.away = away; this.el.classList.toggle('away', away); }
     if (!play) return;
     this.t += dt;
+    if (this.pickT > 0 && (this.pickT -= dt) <= 0) this.pick(false);
+    if (this.moreT > 0 && (this.moreT = Math.max(0, this.moreT - dt)) === 0) this.more(false);
     const m = this.mode();
+    if (this.tEl) this.useful(m);
     if (m !== this.cur) {
       const first = this.cur === null; this.cur = m; this.modeT = 0;
       this.el.querySelectorAll('.md').forEach(b => { const on = b.dataset.m === m; b.classList.toggle('on', on); if (on && !first) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } });
@@ -239,6 +268,9 @@ export class Travel {
       }
     }
     // the control line lights up after a switch or a tip, then settles
+    // ... and once you have gone about that way for a while you know its keys: the line is there only while it is lit
+    if (!isTouch && P.speed > 0.5) { const k = 'keys-' + m; if (!this.learned.has(k) && (this.kept = (this.keptFor === m ? this.kept : 0) + dt) > 30) this.learn(k); this.keptFor = m; }
+    const known = this.learned.has('keys-' + m) && !this.pulseCtl && !P.landTo; if (known !== this.known) { this.known = known; this.ctxEl.classList.toggle('known', known); }
     this.hotT -= dt; const hot = this.hotT > 0;
     if (hot !== this.hot) { this.hot = hot; this.ctxEl.classList.toggle('hot', hot); }
     this.renderCtx(false);

@@ -11,6 +11,7 @@ import { ring } from './data.js';
 import { Collision } from './collision.js';
 import { bus } from './bus.js';
 import { HudLayout } from './hudlayout.js';
+import { first } from './firstlight.js';
 import { HAND, verbOf, touchWords, byHand } from './input.js';
 import { U } from './env.js';
 
@@ -294,10 +295,10 @@ export class HUD {
   // "Champaign now · 6:42 pm · Light snow, 28°F · 12 playing now" under the title
   nowLine() {
     const g = this.g, e = document.getElementById('nowline'); if (!e) return;
-    const parts = [g.env.real ? `Champaign now · ${g.env.timeLabel()}` : g.env.timeLabel()];
-    const wx = g.weather && g.weather.label(); if (wx) parts.push(wx.replace(/^./, c => c.toUpperCase()));
+    const parts = first.on ? [] : [g.env.real ? `Champaign now · ${g.env.timeLabel()}` : g.env.timeLabel()];   // (a first visit's afternoon isn't anyone's clock)
+    const wx = !first.on && g.weather && g.weather.label(); if (wx) parts.push(wx.replace(/^./, c => c.toUpperCase()));
     const st = g.stats && g.stats.data; if (st && st.online) parts.push(`● ${st.online} playing now`); if (st && st.total) parts.push(`${st.total.toLocaleString()} players so far`);
-    e.textContent = parts.join(' · ');
+    e.textContent = parts.join(' · '); e.style.visibility = parts.length ? '' : 'hidden';
     if (isTouch) document.documentElement.style.setProperty('--shade', (1 - 0.4 * U.uNight.value).toFixed(2));   // (phones: how dark the title lies over the view)
   }
   showMenu() {
@@ -610,7 +611,7 @@ export class HUD {
   // place names, one after the other. They wait out races and songs (holdNews: fun/index.js), a discovery for as long
   // as it takes, a place you have been to before only while you are still there
   showBanner(title, sub, kicker = '') {
-    const Q = this.banners || (this.banners = []);
+    const Q = this.banners || (this.banners = []); if (this.g.guide && this.g.guide.quiet) Q.length = 0;   // (June has the word: only the last place is worth saying afterwards)
     if (!kicker) for (let i = Q.length - 1; i >= 0; i--) if (!Q[i][2]) Q.splice(i, 1);
     Q.push([title, sub, kicker, this.curPlace && this.curPlace.name === title ? this.curPlace : null]); if (Q.length > 4) Q.splice(Math.max(0, Q.findIndex(b => !b[2])), 1);
     this.nextBanner();
@@ -807,14 +808,15 @@ export class HUD {
       this.$('#mini .peers').textContent = total > 1 || (g.stats && g.stats.data) ? `● ${total} playing now` : '';
       const wx = g.weather ? g.weather.label() : '', cur = g.weather && g.weather.cur;
       const glyph = !cur ? '' : cur.snow > 0.2 ? '❄ ' : cur.rain > 0.2 ? '☂ ' : cur.fog > 6 ? '≋ ' : cur.cover > 0.7 ? '☁ ' : g.env.state.el < -4 ? '☾ ' : '☀ ';
-      this.$('#mini .clock').textContent = glyph + g.env.timeLabel() + (g.env.hold && !wx && Math.abs(g.env.hour - 17.92) < 0.05 ? ' · golden hour' : '') + (wx ? ' · ' + wx : '');
+      this.$('#mini .clock').textContent = first.on ? '' : glyph + g.env.timeLabel() + (g.env.hold && !wx && Math.abs(g.env.hour - 17.92) < 0.05 ? ' · golden hour' : '') + (wx ? ' · ' + wx : '');
     }
-    this.playT = (this.playT || 0) + dt; if (this.playT > 60 && !this.hintDim) { this.hintDim = true; this.$('#hint').style.opacity = 0.28; }
+    // the keys in the corner: long enough to have been read (Menu › Controls has them all), and gone
+    if (!(g.guide && g.guide.quiet) && !this.hintDim && (this.playT = (this.playT || 0) + dt) > (g.returning ? 12 : 45)) { this.hintDim = true; this.$('#hint').style.opacity = 0; }
     if (!isTouch) { const free = !document.pointerLockElement && !g.input.dragging && !this.modalOpen; this.lockT = free ? (this.lockT || 0) + dt : 0; this.$('#lockhint').style.opacity = this.lockT > 2.5 && this.lockT < 14 ? 0.75 : 0; }
     this.drawMinimap();
     // speedometer
     const kmh = localStorage.getItem('uiuc.units') === 'kmh', v = (g.player.vNow || 0) * (kmh ? 3.6 : 2.23694);
     const sp = this.$('#speedo'); sp.firstChild.textContent = v < 0.5 ? '0' : v < 10 ? v.toFixed(1) : Math.round(v); sp.lastChild.textContent = kmh ? 'km/h' : 'mph';
-    sp.style.opacity = v < 0.5 ? 0.45 : 1;
+    const am = g.gadgets && g.gadgets.air.mode, ride = g.player.riding || g.player.boarding || (!!am && am !== 'roof'); sp.style.opacity = !ride ? 0 : v < 0.5 ? 0.45 : 1;   // (a speed is for whoever rides or flies)
   }
 }

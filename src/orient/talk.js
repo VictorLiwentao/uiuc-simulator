@@ -1,13 +1,11 @@
 // Everything June says. Two or three lines at a time, never more than three boxes in a row. (<em>: the words that matter)
 import { say as K } from '../input.js';
 
-export const HELLO = () => ['You made it! Hi! I\'m <em>June</em>, your orientation leader. I\'ve had four coffees and I am SO ready for this.',
-  'Welcome to <em>UIUC 100</em>. It\'s one class, it\'s ten minutes, and nobody has ever failed it. One guy fell asleep.',
-  'First things first. Everybody gets one of these. Hold still!'];
-export const HELLO_SUITED = () => ['You made it! Hi! I\'m <em>June</em>, your orientation leader, and you are already wearing the suit. I love you.',
-  'Welcome to <em>UIUC 100</em>. It\'s one class, it\'s ten minutes, and nobody has ever failed it. One guy fell asleep.'];
-export const ROOF = (name, seen) => [`Look at you! Okay. ${seen ? 'See the' : 'There\'s a'} <em>golden acorn</em>${name ? ` up on ${name}` : ' up on a roof'}${seen ? '?' : '.'} Go get it. The suit runs up walls. Nobody told the walls.`];
-export const ROOF_CALL = (name) => [`It fits! It's June, I got your number off a form. There's a <em>golden acorn</em>${name ? ` up on ${name}` : ' on a roof near you'}. The suit runs up walls. Go!`];
+// (one box, and the suit is on: everything else she has to say can wait until you have swung from something)
+export const HELLO = () => ['You made it! I\'m <em>June</em>, your orientation leader. Everybody gets one of these. Hold still!'];
+export const HELLO_SUITED = () => ['You made it! I\'m <em>June</em>, your orientation leader, and you are already wearing the suit. I love you.'];
+export const ROOF = (name, seen) => [`Look at you! Okay, this is <em>UIUC 100</em>. Nobody has ever failed it. ${seen ? 'See the' : 'There\'s a'} <em>golden acorn</em>${name ? ` up on ${name}` : ' up on a roof'}${seen ? '?' : '.'} Go get it. The suit runs up walls. Nobody told the walls.`];
+export const ROOF_CALL = (name) => [`You're FLYING! It's June, I got your number off a form. There's a <em>golden acorn</em>${name ? ` up on ${name}` : ' on a roof near you'}. The suit runs up walls. Go!`];
 const UP = (up) => (up ? 'You\'re UP there! I can see you from here! I\'m waving! That was me!' : 'You were UP there! I saw you! I waved! That was me!');
 // signs: the badges over the games come up as she says it (signs/index.js reveal), or null when they are switched off
 const ALL = (signs) => (signs ? [{ text: 'Now look out over campus. See the <em>signs</em>? There\'s a game under every single one.', on: signs }] : []);
@@ -35,7 +33,7 @@ export const AFTER = [['Look who it is! My favorite graduate of a ten minute cla
 export const TEXT = {
   hello: () => 'I see you! Orange shirt, waving. Come say hi!',
   suit: () => 'Put it on! It goes right over your clothes.',
-  roof: () => 'Go get the golden acorn. Any roof counts, honestly.',
+  roof: (G) => (G.suitOn() && !G.swung() ? 'It fits! Now SWING! It grabs onto anything tall.' : 'Go get the golden acorn. Any roof counts, honestly.'),
   game: () => 'Win one game. The wall run at Lincoln Hall is my favorite.',
   glass: (G) => (G.near(G.scopeSpot(), 16) ? 'Look in it! Pick Quad World. Bring me a piece of glass.' : 'Follow the light to the telescope!'),
   fin: () => 'Nice work, freshman. Your next class is on the compass.',

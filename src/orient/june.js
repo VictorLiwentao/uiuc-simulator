@@ -1,5 +1,5 @@
-// June, your orientation leader: the one person on campus who comes to you. She stands about ten metres ahead of wherever you
-// start and waves you over, hands you the Illini Suit, calls you when you are up on a roof, waits by the telescope while you
+// June, your orientation leader: the one person on campus who comes to you. She stands a few steps ahead of wherever you
+// start and waves you over, puts you in the Illini Suit, calls you when you are up on a roof, waits by the telescope while you
 // are up in the stars, and in between (and for good, afterwards) she stands on the Main Quad for anyone who wants to talk.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
