@@ -19,6 +19,8 @@ import { WallRun } from '../wall/index.js';
 import { Planets } from '../planets/index.js';
 import { TowerGame } from '../tower/index.js';
 import { LongLane } from '../lane/index.js';
+import { HighTide } from '../tide/index.js';
+import { BreakTheIce } from '../rink/index.js';
 import { bus } from '../bus.js';
 import { LADDER } from '../degree/ladder.js';
 
@@ -40,8 +42,8 @@ export class Fun {
     this.golf = new DiscGolf(this);
     this.tag = new QuadTag(this); this.room = null;   // (room: the game inside a building that has your hands, ../interiors/playmode.js)
     this.secrets = new Secrets(this);
-    this.wall = new WallRun(this); this.tower = new TowerGame(this); this.planets = new Planets(this); this.lane = new LongLane(this);
-    this.stages = [this.wall, this.tower, this.lane, this.planets];   // games that take the whole screen: each has on, prompt(P), update(dt)
+    this.wall = new WallRun(this); this.tower = new TowerGame(this); this.planets = new Planets(this); this.lane = new LongLane(this); this.tide = new HighTide(this); this.rink = new BreakTheIce(this);
+    this.stages = [this.wall, this.tower, this.lane, this.tide, this.rink, this.planets];   // games that take the whole screen: each has on, prompt(P), update(dt)
     this.games = new Games(this);   // (every game with its badge, record and way there: one entry each)
     this.tabs = new Tabs(this);
     this.hook();

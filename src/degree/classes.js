@@ -29,6 +29,7 @@ const C = (code, name, hours, how, done, o = {}) => ({ code, name, hours, how, d
 const medal = (x, ids, want) => ids.filter(i => { const m = (x.s.races[i] || {}).medal; return want ? m === want : !!m; }).length;
 const BOARD = ['quad', 'cork', 'eng', 'stad'];
 const n = (o) => Object.keys(o || {}).length;
+const best = (x, g) => (x.s[g] || {}).best || 0;
 const songs = (x, f) => Object.values(x.s.songs || {}).filter(r => r && f(r)).length;
 const steps = (get, list) => (x) => { const v = get(x), of = list; return [Math.min(v, of), of]; };
 
@@ -50,12 +51,13 @@ const GAMES = {
     C('MUS 440', 'Songbook Recital', 4, 'Get an A or better on five songs', (x) => songs(x, r => r.grade === 'A' || r.grade === 'S') >= 5, { prog: steps((x) => songs(x, r => r.grade === 'A' || r.grade === 'S'), 5) })],
   tower: [C('ARCH 150', 'Falling Bricks', 3, 'Fill ten rows in the bell tower', (x) => (x.s.tower || {}).rows >= 10, { ease: 1, prog: steps((x) => (x.s.tower || {}).rows || 0, 10) }),
     C('ARCH 450', 'Structural Euphoria', 3, 'Win gold in The Full Peal', (x) => (x.s.tower || {}).medal === 'gold')],
-  bowl: [C('KIN 160', 'Bowling, Seriously', 3, 'Score 30 in a short game at the Rec Room', (x) => x.flag('union:bowl3') >= 30 || x.flag('union:bowl10') >= 90, { ease: 1 }),
-    C('KIN 460', 'Applied Pins', 3, 'Score 60 in a short game, or 150 in a full one', (x) => x.flag('union:bowl3') >= 60 || x.flag('union:bowl10') >= 150)],
-  slap: [C('KIN 170', 'Five Shots, One Goalie', 3, 'Score three goals out of five at the Ice Arena', (x) => x.flag('ice.best') >= 3, { ease: 1, prog: steps((x) => x.flag('ice.best'), 3) }),
-    C('KIN 470', 'The Goalie Watches You Back', 3, 'Score 11 points in one round of slap shots', (x) => x.flag('ice.points') >= 11)],
-  climb: [C('KIN 180', 'Holding On', 3, 'Ring the bell on the ARC climbing wall', (x) => x.flag('arc.wall.best') > 0, { ease: 1 }),
-    C('KIN 480', 'Holding On, Quickly', 3, 'Climb the ARC wall in under 20 seconds', (x) => x.flag('arc.wall.best') > 0 && x.flag('arc.wall.best') < 20)],
+  // (what was won at the quiet versions of these three, on the Rec Room lanes, against the goalie and on the ARC's indoor wall, still counts)
+  bowl: [C('KIN 160', 'Bowling, Seriously', 3, 'Score 75 on The Long Lane over the Quad', (x) => best(x, 'lane') >= 75 || x.flag('union:bowl3') >= 30 || x.flag('union:bowl10') >= 90, { ease: 0, prog: (x) => [Math.min(75, best(x, 'lane')), 75] }),
+    C('KIN 460', 'Applied Pins', 3, 'Score 220 on The Long Lane', (x) => best(x, 'lane') >= 220 || x.flag('union:bowl3') >= 60 || x.flag('union:bowl10') >= 150)],
+  slap: [C('KIN 170', 'Structural Ice', 3, 'Score 2500 in Break the Ice at the Ice Arena', (x) => best(x, 'rink') >= 2500 || x.flag('ice.best') >= 3, { ease: 1, prog: (x) => [Math.min(2500, best(x, 'rink')), 2500] }),
+    C('KIN 470', 'Structural Ice, Removed', 3, 'Win gold in Break the Ice', (x) => (x.s.rink || {}).medal === 'gold' || x.flag('ice.points') >= 11)],
+  climb: [C('KIN 180', 'Holding On', 3, 'Climb 38 meters in High Tide at the ARC pool', (x) => best(x, 'tide') >= 38 || x.flag('arc.wall.best') > 0, { ease: 1, prog: (x) => [Math.min(38, Math.floor(best(x, 'tide'))), 38] }),
+    C('KIN 480', 'Holding On, Quickly', 3, 'Ring the bell at the top of High Tide', (x) => best(x, 'tide') >= 100 || (x.flag('arc.wall.best') > 0 && x.flag('arc.wall.best') < 20))],
 };
 const got = (x, w) => n(((x.s.worlds || {})[w] || {}).got);
 const ABROAD = { quad: ['ABRD 201', 'ABRD 202', 'ABRD 203'], corn: ['ABRD 211', 'ABRD 212', 'ABRD 213'], bell: ['ABRD 221', 'ABRD 222', 'ABRD 223'], winter: ['ABRD 231', 'ABRD 232', 'ABRD 233'] };

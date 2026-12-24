@@ -30,6 +30,8 @@
     "finds": "node tools/finds-check.mjs",
     "tops": "node tools/block-tops.mjs",
     "lane": "node tools/lane-check.mjs",
+    "tide": "node tools/tide-check.mjs",
+    "rink": "node tools/rink-check.mjs",
     "tower": "node tools/tower-check.mjs",
     "ground": "node tools/ground-check.mjs",
     "hud": "node tools/hud-check.mjs",

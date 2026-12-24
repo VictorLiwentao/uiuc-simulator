@@ -499,7 +499,7 @@ export function build(ik, ctx) {
     if (PEN.t > 0) { g.hud.toast('Penalty box', 'You are already serving one. Watch the scoreboard clock.', 2600); return; }
     PEN.t = 20; g.hud.toast(`Two minutes for ${PENS[penN++ % PENS.length]}`, 'Stay in the box until the scoreboard clock runs out (rink minutes are short).', 4600); sfx('blip', 330, 0.3, 'square', 0.08);
   }, { r: 1.5 });
-  const SLAP = ik.slapGame = slapshot(ik, { GS, Z0: SLAPZ, puck: myPuck, stickG, stickM: stickM[1], flag, setFlag, S, SB, horn, zam: () => Z.st === 'run' });
+  const SLAP = ik.slapGame = slapshot(ik, { Z0: SLAPZ, puck: myPuck, stickG, stickM: stickM[1], S, SB, horn, zam: () => Z.st === 'run' });
 
   // ================================================================== every frame
   const T2 = { x: 0, z: 0 };
@@ -546,7 +546,7 @@ export function build(ik, ctx) {
       const olx = owx * c - owz * s, olz = owx * s + owz * c;
       if (!S.onIce) { S.G[0] = olx; S.G[1] = olz; if (!S.skates && !S.shoeHint) { S.shoeHint = true; g.hud.toast('On the ice in shoes', 'Slippery! Skate rental is in the west wing off the lobby if you want to do this properly.', 4200); } }
       const K = (S.skates ? 1.7 : 0.85) * (S.turbo > 0 ? 1.25 : 1), grip = S.skates ? 1.5 : 0.75;
-      if (SLAP.M.on) S.G[0] = S.G[1] = 0;
+      if (SLAP.on) S.G[0] = S.G[1] = 0;
       else if (sp > 0.4) { let tx = olx * K, tz = olz * K; const m = Math.hypot(tx, tz), cap = S.skates ? 10 : 5; if (m > cap) { tx *= cap / m; tz *= cap / m; } const a = 1 - Math.exp(-dt * grip); S.G[0] += (tx - S.G[0]) * a; S.G[1] += (tz - S.G[1]) * a; }
       else { const f = Math.exp(-dt * (S.skates ? 0.24 : 0.55)); S.G[0] *= f; S.G[1] *= f; }
       // take back this frame's walking step, then move by the glide in small steps, kept inside the boards
@@ -584,7 +584,7 @@ export function build(ik, ctx) {
     } else { LAP.a = null; LAP.sum = 0; LAP.t = 0; LAP.v = 0; }
 
     // ---- slap shot (the Zamboni waits for you)
-    if (SLAP.M.on && Z.st === 'park') Z.t = Math.max(Z.t, 6);
+    if (SLAP.on && Z.st === 'park') Z.t = Math.max(Z.t, 6);
     SLAP.update(dt, t, g, it);
 
     // ---- broomball
@@ -649,12 +649,12 @@ export function build(ik, ctx) {
       return v;
     };
     for (const p of it.npcs) {
-      const A = p.def.anim; if (!A) continue; const ch = p.ch;
+      const A = p.def.anim; if (!A) continue; const ch = p.ch; if (SLAP.on !== p.off && (A.k === 'fig' || A.k === 'lap')) { p.off = SLAP.on; p.holder.visible = !p.off; }   // (nobody skates through the shots)
       if (A === 'goalie') {
         if (p.dressed !== ch.head) { p.dressed = ch.head; dress(p, ch); }   // (again when their real body has loaded: it comes with new arms)
         p.holder.position.x = S.gx; p.holder.position.z = GS + 0.85; p.holder.rotation.y = 0;
         ch.pose(0, 0, t + p.ph); for (const a of ch.arms) { a.sh.rotation.x = -0.35; a.sh.rotation.z = a.s * 0.75; a.el.rotation.x = -0.5; } ch.chest.rotation.x = 0.22;
-        SLAP.pose(ch); holdStick(p, ch);
+        holdStick(p, ch); p.holder.visible = !SLAP.on;
       } else if (A === 'fan') {
         if (S.cheer > 0) for (const a of ch.arms) { a.sh.rotation.x = -2.8 + Math.sin(t * 11 + p.ph + a.s) * 0.3; a.sh.rotation.z = a.s * 0.3; a.el.rotation.x = -0.3; }
       } else if (A === 'zam') {

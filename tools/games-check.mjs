@@ -135,16 +135,4 @@ await part('climbing', async () => {
   let stuck = 0; for (let k = 0; k < 300; k++) { const c = new C.Climb(); let s = k * 97 + 1; const R = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 6000 && !c.done; i++) { c.step(1 / 60, R() - 0.5, R() * 1.4 - 0.3, (i % 50) > 14); if (c.pick < 0 && !c.go && !(c.fall > 0)) stuck++; } } ok(stuck === 0, `never without a hold in reach (${stuck})`);
 });
 
-// ---- the slap shot: the goalie stops what they can see coming, a fake beats them, and it gets harder
-await part('slap shot', async () => {
-  const S = await import('../src/interiors/slap-rules.js'), LOG = process.argv.includes('--log'); let s0 = 7; const R = () => (s0 = (s0 * 16807) % 2147483647) / 2147483647 * 2 - 1;
-  const take = (n, ax, ay, p, from, turn) => { const G = new S.Goalie(n, 0), T = p * S.WIND; for (let t = 0; t < 1.1 + T; t += 1 / 60) G.watch(1 / 60, t < 1.1 + T - turn ? from : ax); const s = S.shot(ax, ay, p, R(), R()); for (let t = 0; t < s.T; t += 1 / 60) G.react(1 / 60, t, s.x); return S.judge(s, G, S.MARKS[n]); };
-  const rate = (n, f) => { let g = 0; for (let i = 0; i < 400; i++) { const r = f(n, i); if (r === 'goal' || r === 'mark') g++; } return g / 400; };
-  const plain = [], fake = [], mid = [], soft = [], high = [];
-  for (let n = 0; n < 5; n++) { plain.push(rate(n, (n, i) => take(n, (i % 2 ? 1 : -1) * 0.66, i % 4 < 2 ? 0.25 : 0.6, 0.8, (i % 2 ? 1 : -1) * 0.66, 9))); fake.push(rate(n, (n, i) => take(n, (i % 2 ? 1 : -1) * 0.7, i % 4 < 2 ? 0.25 : 0.95, 0.85, (i % 2 ? -1 : 1) * 0.8, 0.25))); mid.push(rate(n, (n, i) => take(n, 0, 0.5, 0.8, 0, 9))); soft.push(rate(n, (n, i) => take(n, (i % 2 ? 1 : -1) * 0.7, 0.4, 0.2, (i % 2 ? -1 : 1) * 0.7, 0.25))); high.push(rate(n, (n, i) => take(n, (i % 2 ? 1 : -1) * 0.78, 1.0, 0.88, (i % 2 ? 1 : -1) * 0.78, 9))); }
-  const f = (a) => a.map(x => (x * 100).toFixed(0)).join(' '); if (LOG) console.log(`   goals of 100, shot 1 to 5: aimed and shot ${f(plain)} | top corner ${f(high)} | with a fake ${f(fake)} | down the middle ${f(mid)} | soft ${f(soft)}`);
-  ok(mid.every(x => x < 0.05), 'the middle is always covered'); ok(plain[0] > 0.3 && plain[4] < 0.25, 'an honest shot works at first and not at the end'); ok(fake.every((x, i) => x > 0.45 && x >= plain[i]), 'a fake works at every level'); ok(soft[4] < fake[4], 'a soft shot is worse than a hard one');
-  let wild = 0; for (let i = 0; i < 400; i++) { const s = S.shot(0.6, 0.8, 1, R(), R()); if (Math.abs(s.x) > S.NET.half || s.y > S.NET.high) wild++; } ok(wild > 200, 'too much power misses the net more often than not'); ok(S.MARKS.length === S.SHOTS && S.MARKS.every(m => Math.abs(m[0]) + S.MARK_R < S.NET.half + 0.03 && m[1] < S.NET.high), 'a mark in the net for every shot');
-});
-
 console.log(bad ? `${bad} of ${n} checks failed` : `all ${n} checks passed`); process.exit(bad ? 1 : 0);
