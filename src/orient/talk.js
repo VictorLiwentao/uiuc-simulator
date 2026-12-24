@@ -6,7 +6,7 @@ export const HELLO = () => ['You made it! Hi! I\'m <em>June</em>, your orientati
   'First things first. Everybody gets one of these. Hold still!'];
 export const HELLO_SUITED = () => ['You made it! Hi! I\'m <em>June</em>, your orientation leader, and you are already wearing the suit. I love you.',
   'Welcome to <em>UIUC 100</em>. It\'s one class, it\'s ten minutes, and nobody has ever failed it. One guy fell asleep.'];
-export const ROOF = (name) => [`Look at you! Okay. See the <em>golden acorn</em>${name ? ` up on ${name}` : ' up on that roof'}? Go get it. The suit runs up walls. Nobody told the walls.`];
+export const ROOF = (name, seen) => [`Look at you! Okay. ${seen ? 'See the' : 'There\'s a'} <em>golden acorn</em>${name ? ` up on ${name}` : ' up on a roof'}${seen ? '?' : '.'} Go get it. The suit runs up walls. Nobody told the walls.`];
 export const ROOF_CALL = (name) => [`It fits! It's June, I got your number off a form. There's a <em>golden acorn</em>${name ? ` up on ${name}` : ' on a roof near you'}. The suit runs up walls. Go!`];
 const UP = (up) => (up ? 'You\'re UP there! I can see you from here! I\'m waving! That was me!' : 'You were UP there! I saw you! I waved! That was me!');
 export const VIEW = (up) => [UP(up),

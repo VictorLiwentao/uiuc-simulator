@@ -52,7 +52,7 @@ const CARD = {
     how: (G) => (!G.suitOn() ? K(`Suit up first: ${kb('R')}`, 'Suit up first: tap <b>Suit</b>')
       : G.slow ? K(`Or jump ${kb('Space')} and hold ${kb('Shift')} to swing. Click a roof to fly at it`, 'Or tap <b>Jump</b> and hold <b>Swing</b>. <b>Launch</b> flies you at a roof')
         : K(`Hold ${kb('Shift')} and run straight at the wall. You run right up it`, 'Push the stick all the way and run at the wall. You run right up it')),
-    intro: (G) => { const R = G.roof, n = R && R.name ? shortName(R.name) : '', here = G.june.dist < 14; return { lines: here ? SAY.ROOF(n) : SAY.ROOF_CALL(n), look: R && R.seen ? { x: R.x, y: R.y + 1.2, z: R.z, zoom: 0.62 } : null, here }; } },
+    intro: (G) => { const R = G.roof, n = R && R.name ? shortName(R.name) : '', here = G.june.dist < 14; return { lines: here ? SAY.ROOF(n, R && R.seen) : SAY.ROOF_CALL(n), look: R && R.seen ? { x: R.x, y: R.y + 1.2, z: R.z, zoom: 0.62 } : null, here }; } },
   game: { target: (G) => { const p = G.wallSpot(); return p && { ...p, label: 'Win the wall run at Lincoln Hall' }; }, fly: (G) => { G.g.fun.games.go('wall'); },
     how: (G) => (G.near(G.wallSpot(), 14) ? K(`Stand by the wall and press ${kb('E')}`, 'Stand by the wall and tap the hand')
       : G.farOff() ? K(`Your pocket cannon will get you there. ${kb('M')} opens the map`, 'Your pocket cannon will get you there') : 'Follow the compass. Any other game counts too'),
@@ -121,7 +121,7 @@ body.guide-p-swing #tweb .tw-swing { animation: gdCall 1.2s ease-in-out infinite
 export class Guide {
   constructor(game) {
     this.g = game; this.run = false; this.i = 0; this.phase = 'step'; this.vis = false; this.t = 0; this.stepT = 0; this.slow = false;
-    this.s = migrate(this.load()); this.june = null; this.roof = null; this.calmT = 0;
+    this.s = migrate(this.load()); this.june = null; this.roof = null; this.calmT = 0; this.ways = [1e9, 1e9, 1e9, 1e9];
     this.gift = new Gift(game.fun); this.acorn = new GoldAcorn(game.fun); this.beam = new Beam(game.fun); this.shot = new Shot(game);
     try { this.build(); } catch (e) { console.warn('guide: no card', e); this.el = null; }
     bus.on('play', (d) => { try { this.onPlay(d); } catch (e) { console.warn('guide', e); } });
@@ -170,8 +170,9 @@ export class Guide {
     if (this.flyBtn) this.flyBtn.style.display = !done && far > FAR && (fin || C.fly) ? '' : 'none';
   }
   dots() { if (this.el) this.el.querySelectorAll('.dots i').forEach((d, k) => { d.classList.toggle('ok', k < this.i || this.phase !== 'step' && k === this.i || this.phase === 'finish'); d.classList.toggle('cur', k === this.i && this.phase === 'step'); }); }
-  // (up on a roof there is no room for the cannon: down to the foot of the wall first)
-  down() { const g = this.g, P = g.player.pos; if (P.y < 2.5) return; const f = this.foot && this.near({ x: this.foot[0], z: this.foot[1] }, 45) ? this.foot : [P.x, P.z], p = g.spawns.settle(f[0], f[1], 40); g.sim.tp(p[0], p[1], g.rig.yaw); }
+  // (up on a roof there is no room for the cannon: down first, to where you last stood on open ground a few steps before the
+  // wall; ways: the last two such places, ten metres apart)
+  down() { const g = this.g, P = g.player.pos; if (P.y < 2.5) return; const w = this.ways, f = this.near({ x: w[0], z: w[1] }, 90) ? w : this.roof && this.near(this.roof, 45) ? this.roof.open : [P.x, P.z], p = g.spawns.settle(f[0], f[1], 40), y = g.rig.yaw; g.sim.tp(p[0], p[1], y); g.camera.position.set(p[0] - Math.sin(y) * 4, 2.4, p[1] + Math.cos(y) * 4); }   // (the camera too: it would come down through the building)
   press() { this.down(); if (this.phase === 'finish') { const n = this.nextUp; this.finT = 0.2; if (n) this.g.degree.go(n.c); } else if (CARD[this.id].fly) CARD[this.id].fly(this); }
 
   // ------------------------------------------------------------------ who sees it
@@ -192,7 +193,7 @@ export class Guide {
   }
   begin(i, delay = 0, again = false) {
     if (!this.june) this.june = new June(this.g.fun);
-    if (!again) { this.s.f = {}; this.s.told = -1; for (let k = 0; k < i; k++) this.s.f[['met', 'suit', 'roof', 'won', 'glass'][k]] = 1; }
+    if (!again) { this.s.f = {}; this.s.told = i; for (let k = 0; k < i; k++) this.s.f[['met', 'suit', 'roof', 'won', 'glass'][k]] = 1; }
     this.run = true; this.i = Math.max(0, Math.min(STEPS.length - 1, i | 0)); this.startT = delay; this.had = this.pieces();
     this.s.st = 'run'; this.s.step = this.i; this.save();
     if (this.el) { this.el.classList.remove('fin'); this.el.classList.add('on'); }
@@ -322,7 +323,7 @@ export class Guide {
   flyToScope() { const S = this.g.spawns, p = S.settle(SPOT.x - 7, SPOT.z - 7, 9); S.travel({ x: p[0], z: p[1], yaw: Math.atan2(SPOT.x - p[0], p[1] - SPOT.z), name: 'the Observatory' }); }
   findRoof() {
     const g = this.g, P = g.player.pos; this.stale = false; this.roofAt = { x: P.x, z: P.z };
-    this.roof = findRoof(g, P, g.rig.yaw); this.foot = this.roof && this.roof.open; if (this.roof) this.acorn.show(this.roof); else this.acorn.hide(); this.took = false;
+    this.roof = findRoof(g, P, g.rig.yaw); if (this.roof) this.acorn.show(this.roof); else this.acorn.hide(); this.took = false;
   }
 
   // ------------------------------------------------------------------ the compass
@@ -367,7 +368,8 @@ export class Guide {
     if (!busy && this.phase === 'step') { if (this.id === 'suit' && this.suitOn()) this.note('suit'); if (this.id === 'roof' && this.onRoof()) this.note('roof'); }
     const step = this.phase === 'step';
     if ((this.tgtT -= dt) <= 0) {
-      this.tgtT = 0.3; const C = CARD[this.id], P = g.player.pos;
+      this.tgtT = 0.3; const C = CARD[this.id], P = g.player.pos, w = this.ways;
+      if (!busy && P.y < 1 && g.player.onGround && Math.hypot(P.x - w[2], P.z - w[3]) > 10) { w[0] = Math.abs(w[2]) < 1e4 ? w[2] : P.x; w[1] = Math.abs(w[3]) < 1e4 ? w[3] : P.z; w[2] = P.x; w[3] = P.z; }
       if (step && this.id === 'roof' && !busy && !this.onRoof() && P.y < 2 && (this.stale || !this.roof || Math.hypot(P.x - this.roofAt.x, P.z - this.roofAt.z) > 150)) this.findRoof();
       const t = this.tgt = step && C.target && (this.id !== 'hello' || this.placed) ? C.target(this) : null;
       if (t && !busy) this.takeCompass(); else if (!t) this.giveCompass();
