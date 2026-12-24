@@ -87,7 +87,7 @@ async function visit(url, last, shot, count) {
     if (count) {
       const { result } = await c.send('Profiler.takePreciseCoverage'); let calls = 0;
       for (const f of result) if (f.url.startsWith(url)) for (const g of f.functions) calls += g.ranges[0].count;
-      return { calls, ...await p.evaluate(() => ({ built: window.game.landmarks.list.length, ground: window.game.laying.by })), errors };
+      return { calls, ...await p.evaluate(() => ({ built: window.game.landmarks.list.length, ground: window.game.laying ? window.game.laying.by : 'page' })), errors };
     }
     const M1 = await m(), before = got.slice();
     await sleep(300);
@@ -131,7 +131,7 @@ async function budget() {
     code: ['code the title waits for, packed (bytes)', sum(parts.map(gz))],
     codeRaw: ['the same to be read by the browser (bytes)', sum(parts.map(size))],
     codeFiles: ['in so many files', parts.length],
-    thread: ["the ground thread's code, packed (bytes)", gz(F.ground)],
+    thread: ["the ground thread's code, packed (bytes)", F.ground ? gz(F.ground) : 0],
     map: ['the campus map, packed (bytes)', sum(F.map.map(f => f.bytes))],
     mapRaw: ['the same to be read (bytes)', sum(F.map.map(f => f.raw))],
     landmarks: ['landmarks built before the title', med(runs.map(r => r.built))],
