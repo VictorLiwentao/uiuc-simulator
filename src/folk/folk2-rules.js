@@ -177,7 +177,7 @@ export class Regatta {
       if (!d.done && d.s >= RACE.len) { this.order.push(d.i); d.done = this.order.length; }
     }
     // rubber meets rubber
-    for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) { const A = this.ducks[a], B = this.ducks[b], ds = B.s - A.s, du = (B.u - A.u) * 2.6, l = Math.hypot(ds, du); if (l > 0.01 && l < 0.7) { const f = (0.7 - l) * 0.5; A.s -= ds / l * f; B.s += ds / l * f; A.u -= du / l * f / 2.6; B.u += du / l * f / 2.6; } }
+    for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) { const A = this.ducks[a], B = this.ducks[b], ds = B.s - A.s, du = (B.u - A.u) * 2.6, l = Math.hypot(ds, du); if (l > 0.01 && l < 1.1) { const f = (1.1 - l) * 0.5; A.s -= ds / l * f; B.s += ds / l * f; A.u -= du / l * f / 2.6; B.u += du / l * f / 2.6; } }
     if (this.mine.done) this.over = true;
   }
   get won() { return this.mine.done === 1; }

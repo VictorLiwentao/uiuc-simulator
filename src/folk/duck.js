@@ -11,7 +11,7 @@ import { glow } from './ghost.js';
 import { U } from '../env.js';
 import { Regatta, RACE, RIVALS, EDDIES } from './folk2-rules.js';
 
-const HOME = { x: -35.4, z: -446.2, yaw: 0.9 }, START = 98, BANK = 1.7, NEAR = 130;   // (START: where along the creek the line is; BANK: how far from the edge she runs)
+const HOME = { x: -35.4, z: -446.2, yaw: 0.9 }, START = 98, BANK = 1.7, NEAR = 130, SIZE = 1.75;   // (START: where along the creek the line is; BANK: how far from the edge she runs)
 const YELLOW = '#ffd21f', ORANGE = '#ff5f05', NAVY = '#13294b', CREAM = '#f4ead8', GOLD = '#ffd06a';
 const PLACE = ['', '1st', '2nd', '3rd', '4th'];
 
@@ -87,7 +87,7 @@ function duckling(o) {
 class Fleet {
   constructor(me) {
     this.me = me; const g = this.g = me.fun.g; this.w = new Water(g.world); this.inv = new THREE.Matrix4(); this.t = 0; const G = this.grp = new THREE.Group(); G.name = 'folk-ducks'; g.scene.add(G);
-    this.d = DUCKS.map((o) => { const m = duckling(o); G.add(m); return m; });
+    this.d = DUCKS.map((o) => { const m = duckling(o); m.scale.setScalar(SIZE); G.add(m); return m; });
     // yours: a pennant to find it by
     const f = this.flag = new THREE.Group(); new Sewn().add('gloss', '#ffffff', new THREE.CylinderGeometry(0.012, 0.012, 1.25, 8), 0, 0.72, -0.2).add('gloss', ORANGE, new THREE.ConeGeometry(0.17, 0.5, 3).rotateZ(-Math.PI / 2).scale(1, 1, 0.08), 0.26, 1.2, -0.2).into(f); this.d[0].add(f);
     this.lamp = glow('#ffd27a', 1.7); this.lamp.position.set(0, 0.7, 0); this.lamp.visible = false; this.d[0].add(this.lamp);   // (and a light by night)
@@ -109,7 +109,7 @@ class Fleet {
     this.d.forEach((m, i) => {
       const d = R ? R.ducks[i] : null, s = d ? d.s : -1.2 - i * 0.15, u = d ? d.u : 0.62 - i * 0.4, q = this.w.at(s, u, _w), b = Math.sin(t * 2.6 + i * 1.7) * 0.028, v = d ? d.vu : 0;
       m.position.set(q.x, q.y + b, q.z); const yaw = Math.atan2(q.tx + q.tz * v * 0.5, q.tz - q.tx * v * 0.5) + Math.sin(t * 1.3 + i * 2) * 0.14; m.rotation.set(Math.sin(t * 2.1 + i) * 0.05, m.userData.y = (m.userData.y ?? yaw) + wrap(yaw - (m.userData.y ?? yaw)) * Math.min(1, dt * 5), Math.sin(t * 1.9 + i * 3) * 0.08);
-      for (let k = 0; k < 2; k++) { const p = (t * 0.55 + k * 0.5 + i * 0.23) % 1, o = this.o; o.position.set(q.x - q.tx * p * 0.5, q.y + 0.02 + k * 0.004, q.z - q.tz * p * 0.5); o.rotation.set(0, 0, 0); o.scale.setScalar(0.24 + p * 0.55); if (p > 0.92) o.scale.setScalar(0.001); o.updateMatrix(); this.wake.setMatrixAt(n++, o.matrix); }
+      for (let k = 0; k < 2; k++) { const p = (t * 0.55 + k * 0.5 + i * 0.23) % 1, o = this.o; o.position.set(q.x - q.tx * p * 0.5, q.y + 0.02 + k * 0.004, q.z - q.tz * p * 0.5); o.rotation.set(0, 0, 0); o.scale.setScalar((0.24 + p * 0.55) * SIZE); if (p > 0.92) o.scale.setScalar(0.001); o.updateMatrix(); this.wake.setMatrixAt(n++, o.matrix); }
     }); this.wake.count = n; this.wake.instanceMatrix.needsUpdate = true;
     for (const e of this.ed) e.rotation.y += dt * 0.9 * e.userData.k; if (this.flag.visible) this.flag.rotation.y = Math.sin(t * 3) * 0.25; const N = U.uNight.value; this.lamp.visible = this.flag.visible && N > 0.1; this.lamp.material.opacity = 0.6 * N;
     this.wt += dt; const w = this.wave, k = this.wt / 0.75; w.visible = k < 1; if (k < 1) { w.scale.setScalar(0.4 + 2.4 * sm(k)); w.material.opacity = 0.85 * (1 - k); }
@@ -160,7 +160,7 @@ const def = (Q) => {
         // she keeps level with your duck
         const ns = W().along(n.x, n.z); n.pace = clamp(1.55 + (d.s + 1 - ns) * 0.35, 0.4, 4.5); n.lock = !!n.path;
         // the camera hangs back and looks between you and the duck, so that both are on the screen (a phone held upright sees little to the sides)
-        const X = g.rig.ext || (g.rig.ext = {}), tall = innerHeight > innerWidth; X.dist = tall ? 6 : 3.5; X.pitch = 0.16; X.follow = 0.001;
+        const X = g.rig.ext || (g.rig.ext = {}), tall = innerHeight > innerWidth; X.dist = tall ? 3.6 : 2.2; X.pitch = 0.16; X.follow = 0.001;
         if (performance.now() - g.input.lastLook > 1200 && !P.boarding && far < 26) {
           const y = g.rig.yaw, D = g.rig.targetDist + X.dist, cx = P.pos.x - Math.sin(y) * D, cz = P.pos.z + Math.cos(y) * D, ad = Math.atan2(q.x - cx, cz - q.z), ap = Math.atan2(P.pos.x - cx, cz - P.pos.z), al = Math.atan2(q.tx, -q.tz);
           const want = al + clamp(wrap(ap + wrap(ad - ap) * (tall ? 0.68 : 0.55) - al), -1.05, 1.05); g.rig.yaw += wrap(want - y) * Math.min(1, dt * 1.6);
