@@ -7,7 +7,7 @@
 //   · Everyone's clock is their own (nothing about the light goes over the wire), so people online are not touched by it.
 import { bus } from './bus.js';
 
-export const FIRST = { hour: 17.5, doy: 268, sky: 'fair' };   // a late September afternoon, a few clouds
+export const FIRST = { hour: 16.4, doy: 268, sky: 'fair' };   // a late September afternoon, a few clouds (after five the Union's shadow is over the Quad)
 const GLIDE = 75, SOFT = 60;   // s the sun takes to where it really is; s the weather changes slowly for
 const saved = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const passed = () => { try { return /^(done|skip)$/.test(JSON.parse(saved('uiuc.guide') || '{}').st); } catch { return false; } };

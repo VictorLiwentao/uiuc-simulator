@@ -84,6 +84,7 @@ export const TRAVEL_CSS = `
 #ttravel button.more { width: 46px; } #ttravel .more svg { width: 24px; height: 24px; transition: transform .25s; } body.tb-more #ttravel .more { background: rgba(244,234,216,.2); } body.tb-more #ttravel .more svg { transform: rotate(90deg); }
 #ttravel.call, #tbtns .tb.call { animation: trCallT 1s ease-in-out infinite; }
 @keyframes trCallT { 50% { box-shadow: 0 0 0 5px rgba(255,210,138,.6), 0 0 18px rgba(255,210,138,.8); } }
+#travel.hand .dock, #travel.hand .ctx { display: none; }   /* (a tablet has the switch above its buttons, and no keys) */
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
   #travel { transform: none; align-items: flex-start; z-index: 18; }   /* (where: hudlayout.js) */
   #travel .dock, #travel .ctx { display: none; }
@@ -108,7 +109,7 @@ export class Travel {
     // phones: the switch lives with the other touch buttons (shown and hidden with them)
     const tr = game.input.touchRoot;
     if (tr) {
-      const t = this.tEl = document.createElement('div'); t.id = 'ttravel';
+      el.classList.add('hand'); const t = this.tEl = document.createElement('div'); t.id = 'ttravel';
       t.innerHTML = `<button class="more" aria-label="More buttons" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg></button>${MODES.map(m => `<button data-m="${m}">${ICON[m]}<span>${({ foot: 'Walk', bike: 'Bike', board: 'Board', suit: 'Suit', cannon: 'Cannon' })[m]}</span></button>`).join('')}`;
       tr.appendChild(t);
       // (the way you get about now, shut: a tap opens the five. Map, Wave, Throw and Light are behind the dots)
