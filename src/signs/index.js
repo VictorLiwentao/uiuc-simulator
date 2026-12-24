@@ -81,8 +81,13 @@ export class Signs {
   dress() { for (const s of this.list) this.paint(s.i, s, 0); if (this.near) { this.paint(this.n - 2, this.near, 1); this.paint(this.n - 1, this.near, 2); } this.aCol.needsUpdate = this.aIs.needsUpdate = true; }
   paint(i, s, what) { const w = s.news ? 0 : Math.max(0, s.won); _c.set(s.e.color || COLORS[s.e.icon] || '#c23f7c'); this.aCol.setXYZ(i, _c.r, _c.g, _c.b); this.aIs.setXYZW(i, this.icons.indexOf(s.e.icon), w, what, w ? 0 : s.news ? 2 : 1); }
 
+  // all of them for the first time (Orientation, from a roof): one after another, the nearest first, each with its bell
+  reveal() {
+    if (!this.mesh) return; const P = this.g.player.pos, far = (s) => dist(P.x - s.x, P.z - s.z), L = this.list.filter(s => s.there).sort((a, b) => far(a) - far(b)), hz = (n) => 440 * Math.pow(2, (n - 69) / 12), f = this.g.fun.sfx; this.k = 1;
+    L.forEach((s, i) => { s.k = 0; s.wait = 0.25 + i * 0.15; f.bell(hz(NOTES[Math.min(i, NOTES.length - 1)]), 0.05, s.wait); });
+  }
   // nothing over your head while you play something, watch something or are not out on the campus
-  quiet() { const g = this.g, f = g.fun; return !this.on || (g.state !== 'play' && g.state !== 'paused') || !!g.indoors || !!g.space || !!g.arriving || f.busy() || !!f.hands() || !!(g.activities && g.activities.pp) || f.splashing() || !!(g.gadgets && g.gadgets.air.mode === 'hidden'); }
+  quiet() { const g = this.g, f = g.fun; return !this.on || !!(g.guide && g.guide.plain) || (g.state !== 'play' && g.state !== 'paused') || !!g.indoors || !!g.space || !!g.arriving || f.busy() || !!f.hands() || !!(g.activities && g.activities.pp) || f.splashing() || !!(g.gadgets && g.gadgets.air.mode === 'hidden'); }
 
   update(dt) {
     const g = this.g; this.t += dt; if (g.state === 'play') this.playT += dt;
@@ -98,7 +103,8 @@ export class Signs {
       if (s.top !== undefined) s.roof += (s.top - s.roof) * Math.min(1, dt * 1.5);
       const ds = dist(P.pos.x - s.spot[0], P.pos.z - s.spot[1]), da = dist(P.pos.x - s.x, P.pos.z - s.z), d = Math.min(ds, da); s.ds = ds; s.d = da;
       if (ds < nd) { nd = ds; near = s; }
-      const want = s.top === undefined ? 0 : shown(d, s.won, !!s.news); s.k += (want - s.k) * Math.min(1, dt * 5); const k = s.k * this.k;
+      if (s.wait > 0) s.wait -= dt;
+      const want = s.top === undefined || s.wait > 0 ? 0 : shown(d, s.won, !!s.news); s.k += (want - s.k) * Math.min(1, dt * 5); const k = s.k * this.k;
       this.arrive(s, d);
       if (k < 0.004) { s.S = 0; M.setMatrixAt(s.i, _m.makeScale(0, 0, 0)); hs.setX(s.i, 0); continue; }
       any = true;

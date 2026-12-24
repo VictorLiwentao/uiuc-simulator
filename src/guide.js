@@ -57,7 +57,7 @@ const CARD = {
   game: { target: (G) => { const p = G.wallSpot(); return p && { ...p, label: 'Win the wall run at Lincoln Hall' }; }, fly: (G) => { G.g.fun.games.go('wall'); },
     how: (G) => (G.near(G.wallSpot(), 14) ? K(`Stand by the wall and press ${kb('E')}`, 'Stand by the wall and tap the hand')
       : G.farOff() ? K(`Your pocket cannon will get you there. ${kb('M')} opens the map`, 'Your pocket cannon will get you there') : 'Follow the compass. Any other game counts too'),
-    intro: (G) => ({ lines: G.s.f.won ? SAY.VIEW_WON(G.onRoof()) : SAY.VIEW(G.onRoof()), view: G.onRoof() }) },
+    intro: (G) => ({ lines: (G.s.f.won ? SAY.VIEW_WON : SAY.VIEW)(G.onRoof(), G.g.signs && G.g.signs.on ? () => G.raise() : null), view: G.onRoof() }) },
   glass: { target: (G) => ({ ...G.scopeSpot(), label: 'Follow the light to the telescope' }), fly: (G) => G.flyToScope(),
     how: (G) => (G.near(G.scopeSpot(), 16) ? K(`Press ${kb('E')} at the telescope`, 'Tap the hand at the telescope')
       : G.farOff() ? 'It\'s at the Observatory, south of the Quad. The cannon knows the way' : 'South, past Foellinger. The compass points right at it'),
@@ -137,6 +137,9 @@ export class Guide {
   load() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.s)); } catch { /* private mode / full */ } }
   get id() { return STEPS[this.i] ? STEPS[this.i].id : ''; }
+  // the signs over the games wait for the first roof, where June shows them to you: until then there is one thing to do
+  get plain() { return this.run && (this.i < 3 || (this.i === 3 && !this.raised)); }
+  raise() { if (this.raised) return; this.raised = true; this.g.signs.reveal(); }
 
   // ------------------------------------------------------------------ the card
   build() {
@@ -197,7 +200,7 @@ export class Guide {
   begin(i, delay = 0, again = false) {
     if (!this.june) this.june = new June(this.g.fun);
     if (!again) { this.s.f = {}; this.s.told = i; for (let k = 0; k < i; k++) this.s.f[['met', 'suit', 'roof', 'won', 'glass'][k]] = 1; }
-    this.run = true; this.i = Math.max(0, Math.min(STEPS.length - 1, i | 0)); this.startT = delay; this.had = this.pieces();
+    this.raised = (this.s.told ?? -1) >= 3; this.run = true; this.i = Math.max(0, Math.min(STEPS.length - 1, i | 0)); this.startT = delay; this.had = this.pieces();
     this.s.st = 'run'; this.s.step = this.i; this.save();
     if (this.el) { this.el.classList.remove('fin'); this.el.classList.add('on'); }
     this.enter(); if (stepDone(this.i, this.s.f)) { this.phase = 'done'; this.doneT = 0.2; this.shown = true; }   // (a reload just before June's goodbye)
@@ -297,7 +300,7 @@ export class Guide {
   intro() {
     const I = CARD[this.id].intro(this); this.s.told = this.i; this.save(); const D = this.g.fun.dlg;
     if (!I.here && !I.look && !I.view) this.ping(); if (I.view) this.shot.view(this.wallSpot()); else if (I.look) this.shot.look(I.look);
-    D.open(this.shot.on ? { ...this.who(I.here), npc: undefined } : this.who(I.here), I.lines, () => this.shot.end());
+    D.open(this.shot.on ? { ...this.who(I.here), npc: undefined } : this.who(I.here), I.lines, () => { this.shot.end(); if (this.id === 'game') this.raised = true; });
   }
   bye() {
     const J = this.june, here = Math.hypot(J.x - this.g.player.pos.x, J.z - this.g.player.pos.z) < 7;
