@@ -72,6 +72,7 @@ import { Progress } from './progress.js';
 import { Degree } from './degree/index.js';
 import { Compete } from './compete/index.js';
 import { SkyStreak } from './skystreak.js';
+import { Signs } from './signs/index.js';
 import { Streaming } from './streaming.js';
 import { markBoot } from './stats.js';
 import { reach } from './tally.js';
@@ -440,6 +441,7 @@ async function boot() {
   const progress = game.progress = new Progress(game);      // credit hours, semesters and what they unlock
   const streak = game.streak = new SkyStreak(game);         // Sky Streak combos in the Illini Suit
   const compete = game.compete = new Compete(game);         // weekly race boards and the Hall Cup
+  const signs = game.signs = new Signs(game);               // the big badges hanging over the games
   const contact = game.contact = new Contact(game);         // the soft shade right under shoes, tyres and posts
   const green = GREEN_ON ? (game.green = new BlockGreen(game)) : null;   // the rich street's leaves, pots, covers and pigeons
   // the landmarks not built yet: behind the title, during play, and wherever you arrive (streaming.js)
@@ -529,7 +531,7 @@ async function boot() {
     passport.update(dt); share.update(dt); guide.update(dt);
     install.update(dt); sill.update(dt); degree.update(dt); progress.update(dt); streak.update(dt);
     compete.update(dt);
-    social.update(dt);
+    social.update(dt); signs.update(dt);
     travel.update(dt);
     acts.audio.update(dt, game); music.update(dt);
     if (green) green.update(dt, focus);
