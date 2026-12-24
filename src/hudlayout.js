@@ -41,6 +41,7 @@ const EXTRA = 4;   // nice to have: a snapshot, a board, the feed
 //   on     the selector it matches while it's up ('': any time it can be seen)
 //   anim   a CSS animation is its whole life
 //   ink    what of it is painted ('text': its words and buttons; a selector: those children)
+//   out    what of it stands out of its own box (the name on a conversation)
 //   must   never waits: with no room left it covers the character rather than not be there
 //   stay   rather smaller at home than whole somewhere else (moving costs it three times as much)
 //   still  at home or not at all
@@ -54,7 +55,7 @@ const EXTRA = 4;   // nice to have: a snapshot, a board, the feed
 //   grow   more of it comes in while it's up
 //   busy   its words change every frame
 const SEATS = [
-  { q: '#fun-dlg', g: NOW, must: true, busy: true },
+  { q: '#fun-dlg', g: NOW, out: '.nm', must: true, busy: true },
   { q: '#chimes', g: NOW, on: '', must: true },
   { q: '#cannon-ui .cu-aim', g: NOW, on: '.aim > *', must: true, busy: true, aboard: true },
   { q: '#cannon-ui .cu-fly', g: NOW, on: '.fly > *', must: true, busy: true },
@@ -379,6 +380,7 @@ export class HudLayout {
     if (p.ink === 'text') b = words(e);
     else if (p.ink) for (const k of e.querySelectorAll(p.ink)) b = join(b, k.getBoundingClientRect());
     else b = join(null, e.getBoundingClientRect());
+    if (p.out && b) for (const k of e.querySelectorAll(p.out)) b = join(b, k.getBoundingClientRect());
     if (!b || (!p.q && b.x1 - b.x0 < 60)) return null;   // (nothing there, or a spark)
     if (p.anim) {   // (it scales or slides as it comes and goes: where it is at rest)
       const r = e.getBoundingClientRect(), k = r.width / (e.offsetWidth || 1) || 1, o = e.offsetParent ? e.offsetParent.getBoundingClientRect() : { left: 0, top: 0 };

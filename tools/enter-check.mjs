@@ -16,7 +16,7 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
 try {
   b = await puppeteer.launch({ executablePath: process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--use-angle=metal', '--mute-audio'], protocolTimeout: 180000 });
   const p = await b.newPage(); await p.setViewport(PHONE ? { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { width: 1280, height: 720 });
-  await p.evaluateOnNewDocument(ALONE); await p.evaluateOnNewDocument((q) => { localStorage.setItem('uiuc.mp', '0'); localStorage.setItem('uiuc.quality', q); localStorage.setItem('uiuc.cannonTravel', '0'); localStorage.setItem('uiuc.guide', 'done'); }, PHONE ? 'low' : 'medium');
+  await p.evaluateOnNewDocument(ALONE); await p.evaluateOnNewDocument((q) => { localStorage.setItem('uiuc.mp', '0'); localStorage.setItem('uiuc.quality', q); localStorage.setItem('uiuc.cannonTravel', '0'); localStorage.setItem('uiuc.guide', '{"v":2,"st":"done","step":5}'); }, PHONE ? 'low' : 'medium');
   await p.setRequestInterception(true); p.on('request', (r) => (/stats\.illinoissimulator\.com|cloudflareinsights\.com/.test(r.url()) ? r.abort('blockedbyclient') : r.continue()));
   let errs = []; p.on('pageerror', (e) => errs.push((e.stack || e.message).split('\n').slice(0, 5).join(' | ')));
   await p.goto(`${url}?debug&wx=clear&t=15`, { waitUntil: 'load' }); await p.waitForFunction('window.__ready === true', { timeout: 120000, polling: 200 }); await p.evaluate(() => game.hud.startPlay()); await wait(800);

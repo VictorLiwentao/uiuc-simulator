@@ -16,7 +16,7 @@ const CSS = `
 #fun-pts .dl { max-width: 0; overflow: hidden; white-space: nowrap; color: #ffd28a; font-size: .82em; transition: max-width .35s ease, opacity .35s, margin .35s; opacity: 0; }
 #fun-pts .dl small { font-size: .78em; font-weight: 700; color: #f4ead8; opacity: .85; margin-left: 5px; }
 #fun-pts.gain .dl { max-width: 260px; opacity: 1; margin-left: 7px; }
-#fun-pts.pop { animation: funPop .55s cubic-bezier(.2,1.6,.4,1); }
+#fun-pts.pop { transform-origin: 100% 50%; animation: funPop .55s cubic-bezier(.2,1.6,.4,1); }
 #fun-pts.pop .acorn { animation: funSpin .55s ease-out; }
 @keyframes funPop { 0% { transform: scale(1); } 30% { transform: scale(1.32); box-shadow: 0 0 26px rgba(240,166,64,.85); border-color: #f0a640; } 100% { transform: scale(1); } }
 @keyframes funSpin { 0% { transform: rotate(0) scale(1); } 40% { transform: rotate(-25deg) scale(1.25); } 100% { transform: rotate(0) scale(1); } }
