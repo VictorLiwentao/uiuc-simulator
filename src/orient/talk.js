@@ -37,7 +37,7 @@ export const TEXT = {
   suit: () => 'Put it on! It goes right over your clothes.',
   roof: () => 'Go get the golden acorn. Any roof counts, honestly.',
   game: () => 'Win one game. The wall run at Lincoln Hall is my favorite.',
-  glass: (G) => (G.near(G.scopeSpot(), 16) ? 'Look in it! Pick Quad Kingdom. Bring me a piece of glass.' : 'Follow the light to the telescope!'),
+  glass: (G) => (G.near(G.scopeSpot(), 16) ? 'Look in it! Pick Quad World. Bring me a piece of glass.' : 'Follow the light to the telescope!'),
   fin: () => 'Nice work, freshman. Your next class is on the compass.',
 };
 export const CHEER = { hello: 'Hi!!', suit: 'Looking SHARP', roof: 'YOU\'RE SO HIGH UP', game: 'You won!!', glass: 'Is that GLASS?' };

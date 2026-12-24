@@ -1,4 +1,4 @@
-// How the campus of Quad Kingdom looks: the halls, the piles of leaves, the mown lawn, the colours of the fields, kites, and leaves
+// How the campus of Quad World looks: the halls, the piles of leaves, the mown lawn, the colours of the fields, kites, and leaves
 // that come down through the air. The rules are quad-town.js.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';

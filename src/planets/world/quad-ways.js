@@ -1,4 +1,4 @@
-// Ways the robot (bot.js) fetches every piece of glass of Quad Kingdom. Not part of the game
+// Ways the robot (bot.js) fetches every piece of glass of Quad World. Not part of the game
 import { dir, V } from './land.js';
 const D = Math.PI / 180;
 export default {

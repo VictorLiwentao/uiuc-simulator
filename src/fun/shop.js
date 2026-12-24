@@ -104,7 +104,7 @@ export const ITEMS = [
   H('halo', 'Halo', 'epic', 3000, 'For the angel who returns every library book on time.', { tags: ['Glows at night'] }),
   H('cloud', 'Storm Cloud', 'legendary', 5000, 'Your own tiny rain cloud, with the odd flash of lightning.', { tags: ['Animated'] }),
   H('goggles', 'Flight Goggles', 'epic', -1, 'Brass and amber, pushed up on the brow. For people who take Green Street from above.', { hint: 'Win gold on every Illini Suit race' }),
-  H('kingcrown', 'The King\'s Crown', 'epic', -1, 'It never quite fitted him either. The acorn on top is real.', { tags: ['Animated'], hint: 'Beat the Squirrel King in Quad Kingdom (the telescope at the Observatory)' }),
+  H('kingcrown', 'The King\'s Crown', 'epic', -1, 'It never quite fitted him either. The acorn on top is real.', { tags: ['Animated'], hint: 'Beat the Squirrel King in Quad World (the telescope at the Observatory)' }),
   H('popcorn', 'Popcorn Bucket', 'epic', -1, 'Still popping. Please don\'t ask how.', { tags: ['Animated'], hint: 'Find the last piece of Harvest World (the telescope at the Observatory)' }),
   H('topper', 'Clockwork Topper', 'legendary', -1, 'A tall hat with wheels that turn and a clock that is right.', { tags: ['Animated'], hint: 'Find the last piece of Clockwork World (the telescope at the Observatory)' }),
   H('snowpal', 'Snow Pal', 'legendary', -1, 'He wanted to see campus. He has opinions about the heating.', { tags: ['Animated'], hint: 'Find the last piece of Winter World (the telescope at the Observatory)' }),

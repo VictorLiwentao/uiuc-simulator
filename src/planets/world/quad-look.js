@@ -1,4 +1,4 @@
-// How Quad Kingdom looks: autumn, late sun, brick and copper. The rules are quad.js.
+// How Quad World looks: autumn, late sun, brick and copper. The rules are quad.js.
 import * as THREE from 'three';
 import { rules, height, water, AT, canyon, creek } from './quad.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';

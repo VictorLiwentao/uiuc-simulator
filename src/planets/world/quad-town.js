@@ -1,4 +1,4 @@
-// The campus of Quad Kingdom: small brick halls round the lawn, with roofs to walk on and a copper cupola to climb, and raked piles of
+// The campus of Quad World: small brick halls round the lawn, with roofs to walk on and a copper cupola to climb, and raked piles of
 // leaves that throw you up. Rules and places only; how they look is in quad-dress.js.
 import { dir, V } from './land.js';
 // [lat, lon, which brick]

@@ -1,4 +1,4 @@
-// Quad Kingdom: the first big world. Autumn, golden hour. What is new here: vines to swing on, and wind to hang in.
+// Quad World: the first big world. Autumn, golden hour. What is new here: vines to swing on, and wind to hang in.
 //   top      the Great Lawn, where you start: everything can be seen from it or over its edge
 //   south    the Giant Elms (lat 20, lon 0)       east  the Brick Canyon (lon 85)     north  the Copper Dome (lat 12, lon 185)
 //   west     the Goose Pond (lon 290)             below the Creek goes all the way round; the Book Stacks (lat -50, lon 240)
@@ -32,7 +32,7 @@ export function paint(d) { let e = 9; for (const w of walks) e = Math.min(e, w.n
 export const water = (d) => { if (creek.near(d)[0] < 5.5) return -1.15; return away(d, AT.pond) < 9 ? -0.75 : -1e9; };
 
 export const rules = {
-  id: 'quad', picture: { lat: 34, lon: 112, d: 3.5, fov: 52 }, name: 'Quad Kingdom', R, bpm: 104, drop: 9, height, paint, water, ground: { base: { kind: 'grass' }, path: { kind: 'brick' }, second: { kind: 'dirt' } },
+  id: 'quad', picture: { lat: 34, lon: 112, d: 3.5, fov: 52 }, name: 'Quad World', R, bpm: 104, drop: 9, height, paint, water, ground: { base: { kind: 'grass' }, path: { kind: 'brick' }, second: { kind: 'dirt' } },
   // in this order the arrow leads you: every place shows its idea where nothing can go wrong, then high up, then with a twist
   order: ['morning', 'loose', 'class', 'first', 'shop', 'vines', 'house', 'nest', 'race', 'dome', 'organ', 'alley', 'chimney', 'wind', 'geese', 'rails', 'pads', 'books', 'shelf', 'king'],
   build(w) {
