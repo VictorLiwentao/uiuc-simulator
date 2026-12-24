@@ -12,7 +12,8 @@ export class Folk extends NPC {
   update(dt, P, doneHere) {
     const d = super.update(dt, P, doneHere), g = this.fun.g, low = !!(g.quality && g.quality.props < 0.6), a = this.fun.quests.active, mine = !!a && a.def.giver === this.id;
     const on = !!this.char && !this.warming && (mine ? d < 400 : d < (low ? SEEN_LOW : SEEN)), T = this.things(); for (let i = 0; i < T.length; i++) if (T[i]) T[i].visible = on;
-    if (low && d < 130) { const c = d < CLOSE + (this.fine ? 2 : 0); if (c !== this.fine || (this.fineT = (this.fineT || 0) - dt) < 0) { this.fine = c; this.fineT = 1.5; const set = (o) => { if (FINE.has(o.name)) o.visible = c; }; this.obj.traverse(set); for (const o of T) if (o) o.traverse(set); } }
+    if (low && d < 130) { const D = this.fun.dlg, c = d < CLOSE + (this.fine ? 2 : 0) || !!(D.on && D.speaker && D.speaker.npc === this);   // (or the camera has gone to him: a talk may begin from across the lawn)
+       if (c !== this.fine || (this.fineT = (this.fineT || 0) - dt) < 0) { this.fine = c; this.fineT = 1.5; const set = (o) => { if (FINE.has(o.name)) o.visible = c; }; this.obj.traverse(set); for (const o of T) if (o) o.traverse(set); } }
     return d;
   }
 }
