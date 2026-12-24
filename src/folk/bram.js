@@ -25,7 +25,9 @@ function dress(ch, T, me) {
   }), { side: THREE.DoubleSide }))); card.position.set(0, -0.09, 0.192); card.rotation.x = 0.06; card.castShadow = true; ch.chest.add(card);
   if (!me.flag) {
     const F = me.flag = new THREE.Group(); me.obj.add(F); new Sewn().add('gloss', '#f0ece0', new THREE.CylinderGeometry(0.011, 0.013, 1.95, 10), 0, 0.72, 0).add('shiny', '#ffd06a', new THREE.SphereGeometry(0.03, 14, 10), 0, 1.71, 0).into(F);
-    const g = new THREE.PlaneGeometry(0.86, 0.5, 14, 3).translate(0.43, 0, 0), A = g.attributes.position; for (let i = 0; i < A.count; i++) { const u = A.getX(i) / 0.86; A.setY(i, A.getY(i) * (1 - 0.55 * u)); } me.cloth = new THREE.Mesh(g, paintedMat(painted(512, 300, (c, w, h) => { c.fillStyle = ORANGE; c.fillRect(0, 0, w, h); c.fillStyle = NAVY; c.fillRect(0, 0, 26, h); c.fillStyle = CREAM; c.textAlign = 'left'; c.textBaseline = 'middle'; c.font = `900 118px ${UI_FONT}`; c.fillText('FACTS', 52, h / 2 + 6, 330); }), { side: THREE.DoubleSide })); me.cloth.position.set(0, 1.42, 0); me.cloth.castShadow = true; F.add(me.cloth); me.rest = A.array.slice();
+    const g = new THREE.PlaneGeometry(0.86, 0.5, 14, 3).translate(0.43, 0, 0), A = g.attributes.position; for (let i = 0; i < A.count; i++) { const u = A.getX(i) / 0.86; A.setY(i, A.getY(i) * (1 - 0.55 * u)); } me.cloth = new THREE.Mesh(g, paintedMat(painted(512, 300, (c, w, h) => { c.fillStyle = ORANGE; c.fillRect(0, 0, w, h); c.fillStyle = NAVY; c.fillRect(0, 0, 20, h); c.fillRect(w - 20, 0, 20, h); c.fillStyle = CREAM; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `900 118px ${UI_FONT}`; c.fillText('FACTS', w / 2, h / 2 + 6, 400); }), { side: THREE.FrontSide })); me.cloth.position.set(0, 1.42, 0); me.cloth.castShadow = true; F.add(me.cloth);
+    // its other side, so that it reads from both
+    const b = g.clone(), U2 = b.attributes.uv, ix = b.index; b.setAttribute('position', A); for (let i = 0; i < U2.count; i++) U2.setX(i, 1 - U2.getX(i)); for (let i = 0; i < ix.count; i += 3) { const q = ix.getX(i); ix.setX(i, ix.getX(i + 2)); ix.setX(i + 2, q); } me.back = new THREE.Mesh(b, me.cloth.material); me.back.position.copy(me.cloth.position); F.add(me.back); me.rest = A.array.slice();
   }
   me.tour = me.tour || new Tour(me);
 }
@@ -34,7 +36,7 @@ function after(me, ch, dt) {
   const wob = me.wob || 0; if (wob > 0) { me.wob = Math.max(0, wob - dt * 0.45); ch.root.rotation.x = -Math.sin((1 - wob) * 46) * 0.17 * wob * wob; ch.root.rotation.z = Math.sin((1 - wob) * 31) * 0.1 * wob * wob; } else if (ch.root.rotation.x || ch.root.rotation.z) ch.root.rotation.set(0, 0, 0);
   me.hand(1, 0.27, 0.2, 0.2, [0.9, -0.8, -0.3]); const a = ch.arms[1], v = me.v3 || (me.v3 = new THREE.Vector3()); a.el.updateWorldMatrix(true, false); v.set(0, -a.fore - 0.07, 0.03); a.el.localToWorld(v); me.obj.worldToLocal(v); me.flag.position.copy(v); me.flag.rotation.set(0.04 + Math.sin(me.t * 1.3) * 0.03 + ch.root.rotation.x * 2, 0, -0.1 + ch.root.rotation.z * 2);
   if (me.v > 0.2 && Math.sin(me.t * 0.7) > 0.1) me.hand(0, -0.42, 0.17 + Math.sin(me.t * 3) * 0.04, 0.26, [0.4, -1, -0.2]);
-  if (me.dist < 60) { const A = me.cloth.geometry.attributes.position, R = me.rest, sp = 5 + me.v * 2; for (let i = 0; i < A.count; i++) { const u = R[i * 3] / 0.86; A.setZ(i, Math.sin(me.t * sp - u * 6) * 0.075 * u); A.setY(i, R[i * 3 + 1] - u * u * 0.05); } A.needsUpdate = true; me.cloth.geometry.computeVertexNormals(); }
+  if (me.dist < 60) { const A = me.cloth.geometry.attributes.position, R = me.rest, sp = 5 + me.v * 2; for (let i = 0; i < A.count; i++) { const u = R[i * 3] / 0.86; A.setZ(i, Math.sin(me.t * sp - u * 6) * 0.075 * u); A.setY(i, R[i * 3 + 1] - u * u * 0.05); } A.needsUpdate = true; me.cloth.geometry.computeVertexNormals(); me.back.geometry.computeVertexNormals(); }
 }
 
 // ---------------------------------------------------------------- the visitors, and the tour that never ends

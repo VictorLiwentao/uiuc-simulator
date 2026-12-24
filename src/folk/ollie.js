@@ -170,7 +170,7 @@ const def = (Q) => {
       if (cross(1.05)) {
         n.awake = true; n.k = 0.01; if (st.mug) { st.mug.free(); st.mug = null; } fun.ui.callout('AWAKE!', '#ffd06a'); fun.sfx.noise(0, 0.7, 300, 5200, 0.22, 'bandpass', 0.8); fun.sfx.fanfare('silver'); fun.sfx.tone(180, 0, 0.7, 'sawtooth', 0.05, 0.01, null, 1500); fun.sfx.tone(60, 0, 0.6, 'sine', 0.3, 0.002, null, 32);
         const V = new THREE.Vector3(0, 7, 0); for (let i = 0; i < 90; i++) fun.fx.emit('confetti', hx + 0.3, 1.2 + Math.random(), hz, { colors: ['#ffffff', '#f7f2e4', '#efe8d4', '#ffe14d'], size: 0.27, speed: 7, up: 0.9, spread: 1.2, vel: V, life: 4.5, grav: 2.6, drag: 1.1 });
-        fun.fx.burst('star', hx, 1.5, hz, 34, { speed: 9 }); st.ring.visible = true; g.rig.ext = { ...(g.rig.ext || {}), shake: 0.05 };
+        fun.fx.burst('star', hx, 1.5, hz, 34, { speed: 9 }); st.ring.visible = true; (g.rig.ext || (g.rig.ext = {})).shake = 0.05;
       }
       const u = t - 1.05; st.ring.scale.setScalar(0.5 + 16 * sm(u / 0.7)); st.ring.material.opacity = 0.8 * (1 - sm(u / 0.7)); if (u > 0.3 && g.rig.ext) g.rig.ext.shake = 0;
       // the mask and the blanket leave him, he leaves the ground

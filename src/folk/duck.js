@@ -125,6 +125,7 @@ function live(me, dt, P, done) {
 // ---------------------------------------------------------------- the request
 const def = (Q) => {
   const fun = Q.fun, g = Q.g, me = () => Q.npcs.duck, H = fun.gameHud, W = () => me().fleet.w, out = {};
+  const calm = () => { const X = g.rig.ext; if (X) { X.dist = X.pitch = 0; X.follow = 1; } };
   const cry = (st, t) => { const n = me(); if (st.cry > 0) return; st.cry = 3.4; n.shout = 1.1; mutter(g, n, t); };
   // everyone to the start line
   const line = (st) => {
@@ -155,12 +156,16 @@ const def = (Q) => {
         else if (t0 < RACE.start) { fun.ui.countdown('GO', true); fun.sfx.beep(true); for (let i = 0; i < 4; i++) sound.squeak(fun.sfx, 0.8 + i * 0.14, 0.05); n.walk(st.path, 1.7, {}); }
         // she keeps level with your duck
         const ns = W().along(n.x, n.z); n.pace = clamp(1.55 + (d.s + 1 - ns) * 0.35, 0.4, 4.5); n.lock = !!n.path;
-        // the camera leans over the bank a little, so that the ducks are on the screen while you run
-        if (performance.now() - g.input.lastLook > 1200 && !P.boarding && far < 26) { const ax = q.x + q.tx * 7 - P.pos.x, az = q.z + q.tz * 7 - P.pos.z; g.rig.yaw += wrap(Math.atan2(ax, -az) - g.rig.yaw) * Math.min(1, dt * 1.5); }
+        // the camera hangs back and looks between you and the duck, so that both are on the screen (a phone held upright sees little to the sides)
+        const X = g.rig.ext || (g.rig.ext = {}), tall = innerHeight > innerWidth; X.dist = tall ? 6 : 3.5; X.pitch = 0.16; X.follow = 0.001;
+        if (performance.now() - g.input.lastLook > 1200 && !P.boarding && far < 26) {
+          const y = g.rig.yaw, D = g.rig.targetDist + X.dist, cx = P.pos.x - Math.sin(y) * D, cz = P.pos.z + Math.cos(y) * D, ad = Math.atan2(q.x - cx, cz - q.z), ap = Math.atan2(P.pos.x - cx, cz - P.pos.z), al = Math.atan2(q.tx, -q.tz);
+          const want = al + clamp(wrap(ap + wrap(ad - ap) * (tall ? 0.55 : 0.5) - al), -0.75, 0.75); g.rig.yaw += wrap(want - y) * Math.min(1, dt * 1.6);
+        }
         const pl = R.place(), ds = W().along(P.pos.x, P.pos.z) - d.s, run = R.t >= RACE.start; if (pl !== st.pl && run && R.t > RACE.start + 3) { if (st.pl && pl < st.pl) { fun.ui.callout(pl === 1 ? 'Into the lead!' : `Past ${RIVALS[R.ducks.slice(1).filter(o => o.s < d.s).sort((a, b) => b.s - a.s)[0].i - 1]}!`, '#ffd06a'); fun.sfx.ring(6 - pl); } } st.pl = pl;
         const stuck = d.u > 0.72; H.set(run ? `${PLACE[pl]}<span style="font-size:.5em;opacity:.8"> of 4</span>` : '', run ? `${Math.max(0, Math.round(RACE.len - d.s))} m to go` : '', !run ? K('<kbd>E</kbd> makes a wave. Stay a little behind your duck', 'Tap the hand to make a wave. Stay a little behind your duck') : far > RACE.reach ? 'Closer! Run along the bank' : ds > 1.5 ? 'You are ahead of it. Drop back and push' : stuck ? 'It is stuck by the bank. Push it out' : st.splashes < 3 ? 'Now! Make a wave behind it' : '', true);
         if (run) { if (stuck) cry(st, 'It is RUN AGROUND, sailor!'); else if (pl > 1 && far > RACE.reach) cry(st, 'The duck is THAT way!'); else if (pl === 1) cry(st, ['Magnificent!', 'Look at it FLOAT!', 'History! Wet history!'][st.splashes % 3]); else cry(st, ['Waves! Bigger waves!', 'Gerald is LAUGHING at us!', 'From behind! From behind!'][st.splashes % 3]); if (Math.random() < dt * 0.35) sound.squeak(fun.sfx, 0.8 + Math.random() * 0.5, 0.05 * hear(far, 40)); }
-        if (R.over) { st.phase = 'end'; st.t = 0; st.won = R.won; H.set(PLACE[R.mine.done], R.won ? 'by a beak' : '', '', true); const f = W().at(RACE.len, 0, {}); if (R.won) { fun.sfx.crowd(3); fun.fx.confetti(f.x, f.y + 1.2, f.z, 110); fun.ui.callout('Victory!', '#ffd06a'); for (let i = 0; i < 5; i++) sound.squeak(fun.sfx, 1 + i * 0.12, 0.05); } else { fun.sfx.wrong(); fun.ui.callout(`${PLACE[R.mine.done]} place`, '#9fb0c8'); } }
+        if (R.over) { calm(); st.phase = 'end'; st.t = 0; st.won = R.won; H.set(PLACE[R.mine.done], R.won ? 'by a beak' : '', '', true); const f = W().at(RACE.len, 0, {}); if (R.won) { fun.sfx.crowd(3); fun.fx.confetti(f.x, f.y + 1.2, f.z, 110); fun.ui.callout('Victory!', '#ffd06a'); for (let i = 0; i < 5; i++) sound.squeak(fun.sfx, 1 + i * 0.12, 0.05); } else { fun.sfx.wrong(); fun.ui.callout(`${PLACE[R.mine.done]} place`, '#9fb0c8'); } }
         return;
       }
       // over the line: they drift on a little; she comes to you
@@ -174,7 +179,7 @@ const def = (Q) => {
     },
     prompt(st, P) { if (st.phase !== 'race' || st.R.t < RACE.start - 0.1 || st.R.mine.done) return null; const d = st.R.mine, q = W().at(d.s, d.u, out); return Math.hypot(q.x - P.x, q.z - P.z) < RACE.reach ? { d: -9, label: 'Push a wave at your duck', onInteract: () => D.splash(st) } : null; },
     objective(st) { const F = me().fleet; if (!F || !st.R || st.phase === 'line') return { label: 'The start line', x: HOME.x, z: HOME.z }; const q = W().at(st.R.mine.s, st.R.mine.u, {}); return { label: 'Keep up with your duck', x: q.x, z: q.z }; },
-    cleanup(st) { H.close(st); const n = me(), F = n.fleet; n.lock = false; n.shout = 0; if (F) F.rest(); if (st.fin) { n.away = true; if (n.path) n.halt(); } else n.goHome(); },
+    cleanup(st) { H.close(st); calm(); const n = me(), F = n.fleet; n.lock = false; n.shout = 0; if (F) F.rest(); if (st.fin) { n.away = true; if (n.path) n.halt(); } else n.goHome(); },
   };
   return D;
 };
