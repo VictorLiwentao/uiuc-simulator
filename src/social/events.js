@@ -108,6 +108,7 @@ export class Events {
       S.card({ id: 'ev-live', kicker: `Live now · ${fmtT(left)} left`, title: `${ev.icon} ${ev.name}`, text: `${ev.where} · ${fmtD(d)} away. ${ev.blurb}`, yes: solo ? 'Play' : 'Join', onYes: () => { if (solo) g.fun.tag.start(); else this.goThere(ev); }, ttl: 18, prio: 1 });
     }
     if (!this.joined) return;
+    if (busy && !S.jobs.game) { this.movesEl.classList.remove('on'); return; }   // (you started something else: the event keeps your place, and keeps quiet)
     if (ev.k === 'snow') this.updSnow(dt, I, left, inZone);
     else if (ev.k === 'mob') this.updMob(dt, I, left, inZone);
     else if (ev.k === 'rally') this.updRally(dt, I, left);

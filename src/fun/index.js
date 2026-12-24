@@ -179,9 +179,9 @@ export class Fun {
   // the objective panel under the goal line: disc golf and races draw their own, quests and hints go here
   hudLine() {
     const Q = this.quests, a = Q.active;
-    if (this.golf.hole) { this.ui.setQuestHUD('', '', ''); return; }
-    if (this.races.run || this.tag.on) { this.ui.setQuestHUD('', '', ''); return; }
     const T = this.g.tracker, onCompass = T && T.cur && T.cur.id === 'fun'; // the goal line already says it
+    if (this.golf.hole) { this.ui.setQuestHUD('', '', ''); return; }
+    if (this.races.run || this.tag.on || a && onCompass && this.gameHud.owner) { this.ui.setQuestHUD('', '', ''); return; }   // (a request with its own score on the screen says it there)
     if (a) { const o = Q.goal(); this.ui.setQuestHUD('Quest · ' + a.def.title, onCompass ? '' : o ? o.label : a.def.brief, o && o.progress, o && o.frac); return; }
     const h = Q.goal();
     if (h && !onCompass) this.ui.setQuestHUD('Next', h.label, '', null); else this.ui.setQuestHUD('', '', '');

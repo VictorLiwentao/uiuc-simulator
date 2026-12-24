@@ -224,6 +224,7 @@ export class Travel {
       if (!this.tip && !this.shown.view && !this.learned.has('view') && this.modeT > 2.5 && P.speed > 4) this.coach('view');
     } else this.walked += (P.vNow || 0) * dt;
     // tips: one at a time, a breather between them
+    const busy = !!(this.g.fun && this.g.fun.busy()); if (this.tip === 'travel' && busy) this.hideTip();   // (a tip from before you started a game is no help in it)
     if (this.tip) { if ((this.tipLeft = g.hud.layout.tick(this.coachEl, this.tipLeft, dt)) <= 0) this.hideTip(); }
     else {
       this.tipT += dt;
@@ -234,7 +235,7 @@ export class Travel {
           else if (!L.has('climb') && this.modeT > 7 && P.alt < 3) this.coach('climb');
           else if (!L.has('boost') && this.modeT > 14 && P.speed > 10) this.coach('boost');
           else if (!L.has('land') && this.modeT > 45) this.coach('land');
-        } else if (m === 'foot' && !L.has('bike') && !L.has('board') && this.walked > 160 && this.t > 40 && !(this.g.fun && this.g.fun.busy())) this.coach('travel');
+        } else if (m === 'foot' && !L.has('bike') && !L.has('board') && this.walked > 160 && this.t > 40 && !busy) this.coach('travel');
       }
     }
     // the control line lights up after a switch or a tip, then settles
