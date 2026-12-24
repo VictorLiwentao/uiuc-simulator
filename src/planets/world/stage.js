@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { isTouch } from '../../config.js';
 import { byHand } from '../../input.js';
 import { bus } from '../../bus.js';
+import { importRetry } from '../../net.js';
 import { World } from './play.js';
 import { WorldScene } from './draw.js';
 import { WORLDS, pieces } from './list.js';
@@ -57,7 +58,7 @@ export class Stage {
   constructor(home, info) { this.home = home; this.fun = home.fun; this.g = home.g; this.info = info; this.id = info.id; this.v = V(); this.v2 = V(); this.v3 = V(); this.v4 = V(); this.v5 = V(); this.t = 0; this.pose = home.pose; }
   rec() { const s = this.fun.s; s.worlds = s.worlds || {}; return s.worlds[this.id] || (s.worlds[this.id] = { got: {}, leaves: 0 }); }
   async build() {
-    dress(); const mod = await this.info.load(); this.def = mod.default; this.w = new World(this.def, this.rec()); const m = this.g.music; if (m && m.beat) this.w.beatAt = () => m.beat().t; this.view = new WorldScene(this.g, this.w); this.sound = new PlanetSound(this.fun.sfx); this.ws = null; try { const S = await import('../world-sound.js'); this.ws = new S.WorldSound(this.fun.sfx); } catch { /* (no sounds of its own yet) */ } if (this.def.hero) { this.hero = this.def.critter(this.def.hero, { low: this.view.low }); this.hero.root.visible = false; this.view.add(this.hero.root); } this.panel(); this.wire();
+    dress(); const mod = await importRetry(this.info.load, import.meta.url); this.def = mod.default; this.w = new World(this.def, this.rec()); const m = this.g.music; if (m && m.beat) this.w.beatAt = () => m.beat().t; this.view = new WorldScene(this.g, this.w); this.sound = new PlanetSound(this.fun.sfx); this.ws = null; try { const S = await import('../world-sound.js'); this.ws = new S.WorldSound(this.fun.sfx); } catch { /* (no sounds of its own yet) */ } if (this.def.hero) { this.hero = this.def.critter(this.def.hero, { low: this.view.low }); this.hero.root.visible = false; this.view.add(this.hero.root); } this.panel(); this.wire();
   }
   get scene() { return this.view.scene; }
   get running() { return this.mode === 'run'; }

@@ -76,6 +76,16 @@ const update = async (p) => {
   if (!asked.get(one) || left < 20) throw new Error(`a file the update changed was ${asked.get(one) ? 'asked for only when its turn came' : 'not fetched'} (${left} landmarks left to build)`);
 };
 
+// an update while somebody plays: a part that is fetched only now is gone; the page says so, once nothing is going on, and
+// its button brings the new version
+const playing = async (p) => {
+  await p.waitForFunction('window.__ready', { timeout: 60000 }); await p.evaluate(() => window.game.hud.startPlay()); await p.waitForFunction('window.game.state === "play" && !window.game.arriving', { timeout: 30000 }); await sleep(1500);
+  deploy = { get: (f) => (/^\/assets\//.test(f) ? null : undefined) }; await p.evaluate(() => { window.game.fun.planets.enter('quad'); });
+  await p.waitForFunction(() => /campus was updated/.test((document.querySelector('.modal h2') || {}).textContent), { timeout: 40000 }).catch(() => { throw new Error('nothing says that the campus was updated'); });
+  if (await p.evaluate(() => window.game.state !== 'play' || window.game.fun.planets.on)) throw new Error('left in between: not back on campus');
+  deploy = null; await Promise.all([p.waitForNavigation({ waitUntil: 'domcontentloaded' }), p.evaluate(() => document.querySelector('.modal .close').click())]);
+};
+
 // say: what the loading screen must read (none: the title must come up); loads: page loads it may take (1, or
 // a list), visits: how many of them are new visits (1); query: more for the address; keys: counted, not: never counted
 const CASES = {
@@ -98,6 +108,7 @@ const CASES = {
   tab: { what: 'opened in a background tab, looked at later', init: [outOfSight], then: async (p, had) => { await sleep(2500); if (!had('unseen') || had('open')) throw new Error('counted before it was looked at'); await p.evaluate(() => window.__look(true)); }, keys: 'unseen seen open new ready', not: 'err- fail- left-' },
   trip: { what: 'a trip and a door while a landmark\'s file does not come', query: '&debug', hook: hold, then: trip, keys: 'ready play', not: 'err- fail-' },
   cached: { what: 'a second visit after an update, with an offline cache', query: '&debug&sw', then: update, loads: [2, 3], visits: 2, keys: 'ready', not: 'err- fail-' },   // (the new version's cache asks for the page too)
+  playing: { what: 'an update while somebody plays', query: '&debug', then: playing, loads: 2, visits: 2, keys: 'ready play', not: 'err- fail-' },
   left: { what: 'left early', then: async (p) => { await barAt(p, 0.4); await p.goto('about:blank'); }, end: true, keys: 'open code left-5', not: 'ready err- fail-' },
   crawler: { what: 'a crawler', ua: UA + ' (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', keys: 'bot', not: 'open code ready unseen' },
 };

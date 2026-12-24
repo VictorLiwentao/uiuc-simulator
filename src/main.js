@@ -66,6 +66,7 @@ import { Interiors } from './interiors/index.js';
 import { Title } from './title.js';
 import { Gadgets } from './gadgets/index.js';
 import { bus } from './bus.js';
+import { onStale } from './net.js';
 import { Guide } from './guide.js';
 import { first } from './firstlight.js';
 import { Passport } from './passport.js';
@@ -382,7 +383,7 @@ async function boot() {
   game.bus = bus; game.returning = !!localStorage.getItem('uiuc.sid') && !window.__boot.first;   // (Stats writes uiuc.sid on every visit)
   if (typeof __DEV__ === 'undefined' || __DEV__ || params.has('debug')) window.game = game;
   const hud = game.hud = new HUD(game);
-  hudReady = true;
+  hudReady = true; onStale(() => hud.updated());
   const acts = game.activities = new Activities(game);
   const weather = game.weather = new Weather(game);
   const mp = game.mp = new Multiplayer(game);

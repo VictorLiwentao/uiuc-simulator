@@ -75,6 +75,15 @@ export function moduleUrl(load, base) { const m = /import\(\s*(["'`])([^"'`]+)\1
 // imports still resolve to the shared copies). A module that has not come after LATE ms counts as a failed try too (a
 // line that went quiet gives no error). An error thrown while there is no network has .offline set.
 const LATE = 90000;
+// A page from before the last update: the files it would still fetch went when the new ones came, so whatever loads from now
+// on fails until the page is loaded again. onStale(fn): told once, when a module did not come and the game's own code is gone.
+let old = false; const told = [];
+export const onStale = (fn) => { told.push(fn); if (old) fn(); };
+export async function stale() {
+  const F = typeof window !== 'undefined' && window.__FILES; if (old || !F) return old;   // (served from source there is no such list)
+  const s = await fetch(F.code, { method: 'HEAD', cache: 'no-store' }).then((r) => r.status, () => 0); if (old || (s !== 404 && s !== 410)) return old;
+  old = true; for (const fn of told) fn(); return true;
+}
 let turn = 0;
 export const again = (url) => url + '?retry=' + (++turn);
 export async function importRetry(load, base, tries = TRIES) {
@@ -92,7 +101,7 @@ export async function importRetry(load, base, tries = TRIES) {
       load.failed = true;   // (the plain name is spent: a later call starts with a fresh one)
     } finally { clearTimeout(timer); }
   }
-  if (err && navigator.onLine === false) err.offline = true;
+  if (err && navigator.onLine === false) err.offline = true; else if (load.failed) stale();
   throw err;
 }
 

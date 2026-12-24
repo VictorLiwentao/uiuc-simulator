@@ -562,6 +562,14 @@ export class HUD {
     p.char.pose(0, 0, this.custT);
     p.obj.position.copy(p.pos); p.obj.rotation.y = Math.PI - f;
   }
+  // the game was updated while this page was open (net.js onStale): said once, when nothing is going on
+  updated() {
+    const g = this.g, F = g.fun, t = setInterval(() => {
+      if (g.state !== 'play' || this.modalOpen || !F || F.busy() || F.splashing()) return; clearInterval(t);
+      const m = this.modal('<h2>The campus was updated</h2><p class="dim">A new version came out while you were playing, and parts of this one are gone. What you have found and won is saved. Reload to step into the new one.</p>', () => location.reload());
+      m.querySelector('.close').textContent = 'Reload';
+    }, 500);
+  }
   contextLost() {
     bus.emit('error', { kind: 'context-lost' });
     // the next start is lighter: Low on a phone, one step down on a computer (quality.js afterContextLoss)
