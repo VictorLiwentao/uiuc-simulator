@@ -2045,7 +2045,7 @@ export function build(ik0, ctx) {
     // bowlers and pool players
     const cx = (p) => -18.2 + p * PW + DW + PW / 2 - DW / 2;
     up([cx(5) + 1.25, SZ + 2.0], { y: YB + 0.23, ry: Math.PI, pose: 'sit', seed: 905 });
-    up([laneX[9] - 0.1, FZ + 1.3], { ry: Math.PI, pose: 'stand', seed: 933, name: 'League bowler', say: ['Lane 13 is open. Step off centre, curve it, and let it find the gap beside the head pin.', 'Do not aim dead centre. A little off the head pin carries all ten.', 'Throw it at full power and it goes wild. Ask me how I know.'] });
+    up([laneX[9] - 0.1, FZ + 1.3], { ry: Math.PI, pose: 'stand', seed: 933, name: 'League bowler', say: ['Lane 13 is open. Step off center, curve it, and let it find the gap beside the head pin.', 'Do not aim dead center. A little off the head pin carries all ten.', 'Throw it at full power and it goes wild. Ask me how I know.'] });
     up([19.0, 22.9], { ry: -Math.PI / 2, pose: 'stand', seed: 951, name: 'Pool shark', say: ['Wait for the cue line to glow green. That is the whole secret.', 'Loser buys Moo of I. House rules.', 'I have a 9 a.m. tomorrow. I have had a 9 a.m. tomorrow all semester.'] });
     up([13.2, 4.2], { ry: Math.PI / 2, pose: 'stand', seed: 977, name: 'Arcade regular', say: ['Kernel Panic is all timing. Past five pops the pot gets tiny.', 'The air hockey table cheats. I respect it.'] });
     // the food court at lunch

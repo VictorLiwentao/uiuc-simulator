@@ -783,7 +783,7 @@ export function build(ik, ctx) {
     ik.box('plastic', 8.38, 1.95, 1.35, 8.64, 2.15, 2.35, { color: C.orange });
     ik.text('', 29.6, 1.75, LZS + 0.03, { lines: ['Grainger', 'Auditorium'], w: 1.9, h: 0.62, px: 200, bg: null, fg: '#f6f6f4', weight: 500, ry: PI, size: 0.42 });
     ik.plant(11.2, 7.6, { s: 1.3 }); ik.plant(33.0, -6.0, { s: 1.2 });
-    ik.spot('eceb-atrium', 23.6, 0.2, 'The ECE lobby', (game) => game.hud.toast('ECE Building lobby', 'Two storeys of glass, long cherry study tables with power, the grand stair to the second floor. During the semester every seat is taken by noon.', 4800), { r: 2.2 });
+    ik.spot('eceb-atrium', 23.6, 0.2, 'The ECE lobby', (game) => game.hud.toast('ECE Building lobby', 'Two stories of glass, long cherry study tables with power, the grand stair to the second floor. During the semester every seat is taken by noon.', 4800), { r: 2.2 });
     ik.spot('eceb-nanofab', 8.0, -3.6, 'Look into the nanofab', (game) => game.hud.toast('Nanofabrication Lab (1003)', 'Undergraduates learn to make chips here, at a scale a thousand times smaller than the original Fab Lab. The amber light keeps the photoresist safe; the low-iron glass lets the lobby look in.', 5200), { r: 1.6 });
     ik.spot('eceb-ti-lab', 20.0, -6.0, 'Texas Instruments Electronics Design Lab', (game) => game.hud.toast('TI Electronics Design Lab (1001)', 'Every ECE freshman takes ECE 110 here: breadboards, oscilloscopes and the first circuit that actually works.', 4600), { r: 1.6 });
   }
@@ -1122,7 +1122,7 @@ export function build(ik, ctx) {
           const finish = (game, sp, I2) => {
             const k = J.heat, res = k < 0.55 ? 0 : k <= 0.8 ? 1 : 2; J.pads.push(res); J.heat = -1; sp.label = 'Solder the next joint';
             snd(game, res === 1 ? 990 : 240, 0.12, res === 1 ? 'triangle' : 'sawtooth', 0.08);
-            game.hud.toast('Soldering', res === 1 ? 'A shiny little cone. Textbook.' : res === 0 ? 'Cold joint: dull, grey and lumpy. It will work until the demo.' : 'Too long: you lifted the pad clean off the board. A moment of silence.', 3000);
+            game.hud.toast('Soldering', res === 1 ? 'A shiny little cone. Textbook.' : res === 0 ? 'Cold joint: dull, gray and lumpy. It will work until the demo.' : 'Too long: you lifted the pad clean off the board. A moment of silence.', 3000);
             if (J.pads.length >= 5) {
               const good = J.pads.filter(p => p === 1).length;
               if (good >= 4) { J.lit = 6; give(game, I2, 'eceb.solder', 12, 3, 'It blinks'); game.hud.toast('Soldering', good + ' of 5 good joints. The LED blinks. It is the most beautiful thing you have ever built.', 5200); snd(game, 1319, 0.25); }
@@ -1234,7 +1234,7 @@ export function build(ik, ctx) {
           const fail = (msg, label) => { B.run = 0; B.last = B.mode === 0 ? 'OFF THE TRACK at the first bend' : B.mode === 1 ? 'DOUGHNUTS (gain far too high)' : 'followed a shoelace instead'; board(); if (sp) sp.label = label; game.hud.toast('Line follower', msg, 4600); snd(game, 200, 0.25, 'sawtooth', 0.07); B.s = 0.6; B.off = 0; B.spin = 0; place(); };
           if (B.mode === 0) {   // too gentle: fine on the straight, sails off at the first bend
             B.s += dt * 0.9; if (B.s > LS - 0.1) B.off += dt * 0.5; place();
-            if (B.off > 0.5) fail('Kp too low: it notices the bend about a metre after the bend. It is now under a bench.', 'Retune and try again (Kp too low)');
+            if (B.off > 0.5) fail('Kp too low: it notices the bend about a meter after the bend. It is now under a bench.', 'Retune and try again (Kp too low)');
           } else if (B.mode === 1) {   // far too eager: the wobble grows until it spins on the spot
             B.s += dt * 0.8; B.off = Math.sin(B.t * 13) * Math.min(0.16, B.t * 0.05); B.spin = Math.sin(B.t * 13) * Math.min(1.2, B.t * 0.4); if (B.t > 3.2) B.spin += (B.t - 3.2) * 14; place();
             if (B.t > 4.4) fail('Kp too high: it shakes its head harder and harder, then does doughnuts. Priya is filming.', 'Retune and try again (Kp too high)');
@@ -1297,7 +1297,7 @@ export function build(ik, ctx) {
 
     // 6) the Daily Byte takes orders
     {
-      const MENU = [['Toasted bagel', 'It takes exactly one RC time constant. You count.'], ['Large coffee', 'Black, like the inside of a project box. Your lab report writes itself for nine minutes.'], ['Turkey wrap', 'You eat it over the keyboard. The keyboard now has a favourite food.'], ['Iced coffee', 'Technically a heat sink.'], ['Blueberry muffin', 'Fifty ohms of pure comfort. The units do not check out. You do not care.']];
+      const MENU = [['Toasted bagel', 'It takes exactly one RC time constant. You count.'], ['Large coffee', 'Black, like the inside of a project box. Your lab report writes itself for nine minutes.'], ['Turkey wrap', 'You eat it over the keyboard. The keyboard now has a favorite food.'], ['Iced coffee', 'Technically a heat sink.'], ['Blueberry muffin', 'Fifty ohms of pure comfort. The units do not check out. You do not care.']];
       let n = 0;
       const cafe = ik.spots.find(s2 => s2.id === 'eceb-cafe');
       if (cafe) { cafe.label = 'Order at the Daily Byte (2 acorns)'; cafe.onInteract = (game, sp, I2) => {

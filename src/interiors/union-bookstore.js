@@ -323,7 +323,7 @@ export function build(ik, ctx) {
   ik.screen('web', -14.25, 1.23, 2.565, 0.44, 0.34, { seed: 3 }); ik.box('metal', -13.88, 0.55, 2.45, -13.3, 0.6, 2.9, { color: '#b9bec4' });
   sign('SELF-CHECKOUT', -14.25, 1.62, 2.53, 0.8, 0.16, 0, { bg: OR, px: 64 });
   const SELF = [['Unexpected item in the bagging area', 'It is a foam finger. It is always a foam finger.'], ['Please scan your i-card', 'Declined. That was your bus pass.'],
-    ['Round up for the Quad squirrel fund?', 'You rounded up. Somewhere, a squirrel nods.'], ['Printing receipt...', 'It is four feet long and includes a coupon for more receipts.'], ['Please wait, help is on the way', 'Help is the cashier two metres away, waving.']];
+    ['Round up for the Quad squirrel fund?', 'You rounded up. Somewhere, a squirrel nods.'], ['Printing receipt...', 'It is four feet long and includes a coupon for more receipts.'], ['Please wait, help is on the way', 'Help is the cashier two meters away, waving.']];
   let selfN = 0;
   ik.spot('iub-self', -14.25, 3.9, 'Use the self-checkout', (g) => { const l = SELF[selfN++ % SELF.length]; g.hud.toast(l[0], l[1], 3400); }, { r: 1.2 });
   // gift gondolas and the front tables
@@ -448,7 +448,7 @@ export function build(ik, ctx) {
   sign('STAFF PICKS', -13, UL + 1.3, 20.4, 1.3, 0.3, 0, { bg: OR, px: 64 }); sign('STAFF PICKS', -13, UL + 1.3, 20.39, 1.3, 0.3, Math.PI, { bg: OR, px: 64 });
   const PICKS = [['"Corn: A Love Story"', 'Staff note: "I cried at the harvest."'], ['"The Squirrel Who Audited ECON 102"', 'Staff note: "He understood opportunity cost better than I did."'],
     ['"Where the Sidewalk Floods: The Quad in April"', 'Staff note: "Bring boots."'], ['"One Hundred Years of Construction on Green Street"', 'Staff note: "Magical realism. The cranes never leave."'],
-    ['"The Bus Will Come: Meditations"', 'Staff note: "Two minutes, it says. Two minutes."'], ['"Orange Is the Only Color"', 'Staff note: "It is a paint catalogue. Still gripping."']];
+    ['"The Bus Will Come: Meditations"', 'Staff note: "Two minutes, it says. Two minutes."'], ['"Orange Is the Only Color"', 'Staff note: "It is a paint catalog. Still gripping."']];
   let pickN = 0;
   ik.spot('iub-picks', -13, 19.2, 'Browse the staff picks', (g, s, I) => { const l = PICKS[pickN++ % PICKS.length]; g.hud.toast(l[0], l[1], 3600); if (!I.flags['iub-picks']) { I.setFlag('iub-picks'); give(g, 4, 'Well read'); } }, { r: 1.4, y: UL });
 

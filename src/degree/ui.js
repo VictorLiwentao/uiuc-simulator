@@ -114,7 +114,7 @@ export class DegreeUI {
       ${due ? '<div style="margin-top:14px"><button class="gm-btn gold" data-walk>Walk at Commencement</button></div>' : ''}
       ${L.length ? `<div class="dg-h"><h3>Your adviser suggests</h3><span></span><button data-other>Something else</button></div>
       <div class="dg-next">${L.map(({ c, spot }, i) => { const d = spot && Math.hypot(spot.x - P.x, spot.z - P.z); return `<div class="dg-n"><div class="top">${this.icon(c)}<div><div class="c">${esc(c.code)} · ${hrs(c.hours)}</div><h4>${esc(c.name)}</h4></div></div><p>${esc(this.how(c))}${this.prog(c, x)}${d != null ? ` <span>· ${fmtD(d)}</span>` : ''}</p><div class="go">${spot ? `<button data-track="${i}">Show the way</button>` : ''}<button class="a" data-go="${c.id}">Go now</button></div></div>`; }).join('')}</div>` : ''}
-      <div class="dg-h"><h3>The catalogue</h3><span>About half of it graduates you.</span><button data-tr>Transcript</button></div>
+      <div class="dg-h"><h3>The catalog</h3><span>About half of it graduates you.</span><button data-tr>Transcript</button></div>
       ${KINDS.map(k => this.chapter(k, x)).join('')}${D.s.xfer ? `<div class="gm-note">Your transcript also has ${hrs(D.s.xfer)} of transfer credit, for everything you did before there were classes.</div>` : ''}`;
     root.querySelectorAll('canvas[data-ic]').forEach(cv => { const e = g.fun.games.get(cv.dataset.ic); if (e) drawBadge(cv.getContext('2d'), e.icon, 48, 48, 3.05, e.color); });
     root.querySelectorAll('[data-go]').forEach(b => b.onclick = () => D.go(b.dataset.go));

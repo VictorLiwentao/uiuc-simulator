@@ -1144,7 +1144,7 @@ export function build(ik, ctx) {
     redColumn(213.6, -732.9, y2, 11.4);
     for (const [x, z] of [[201.3, -729.2], [218.0, -733.6]]) if (clearAt('02', x, z, 0.5)) squareSet(x, z, 0.28, y2);
     ik.plant(216.2, -733.2, { y: y2, s: 1.3 });
-    ik.spot('siebel-2nd-lounge', 210.0, -730.6, 'Second-floor lounge', (game) => game.hud.toast('Siebel Center for Computer Science: second floor', 'Leather chairs along the copper drum, the courtyard through two storeys of glass. Quiet enough to actually read the paper.', 4600), { y: y2, r: 1.8 });
+    ik.spot('siebel-2nd-lounge', 210.0, -730.6, 'Second-floor lounge', (game) => game.hud.toast('Siebel Center for Computer Science: second floor', 'Leather chairs along the copper drum, the courtyard through two stories of glass. Quiet enough to actually read the paper.', 4600), { y: y2, r: 1.8 });
     // the fourth-floor lounge: couches, tables, a whiteboard wall
     for (const [x, z, r] of [[205.0, -728.6, PI + 0.28], [209.0, -729.9, PI + 0.28], [213.0, -731.0, PI + 0.28]]) if (clearAt('04', x, z, 0.8)) ik.sofa(x, z, 1.9, r, { y: y4, color: '#4e5a68' });
     for (const [x, z] of [[205.4, -730.0], [209.4, -731.2]]) if (clearAt('04', x, z, 0.8)) { ik.table(x, z, 1.4, 0.8, { y: y4, top: 'wood', topColor: C.mapleL, leg: 'metal', legColor: '#2b2d30' }); ik.chair(x - 0.35, z - 0.65, 0, { y: y4, color: '#33373d' }); ik.chair(x + 0.35, z + 0.65, PI, { y: y4, color: '#33373d' }); }

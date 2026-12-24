@@ -210,17 +210,17 @@ const TALK = {
   hardware: ['Hardware clerk', ['Aisle four. It is always aisle four.', 'You will be back for the other size. Everyone is.'], ['I need one screw. They come in packs of fifty.']],
   florist: ['Florist', ['Roses are in the cooler. Corsages need a day.', 'Water it once a week. Less than you think.'], ['It is for my mom. And one for me.']],
   furniture: ['Salesperson', ['Go ahead, sit on it. That is what it is for.', 'Delivery is free. Stairs are extra.'], ['Will a futon fit in a studio? Asking for me.']],
-  jewelry: ['Jeweller', ['We can resize that while you wait.', 'Everything in this case is one of a kind.'], ['I am just looking. Looking is free.']],
+  jewelry: ['Jeweler', ['We can resize that while you wait.', 'Everything in this case is one of a kind.'], ['I am just looking. Looking is free.']],
   grocery: ['Cashier', ['Do you need a bag?', 'Instant noodles are two for three today.'], ['I made a list. I am ignoring the list.']],
   pharmacy: ['Pharmacist', ['Pickup is on the left. Flu shots are walk-in.', 'It will be about fifteen minutes.'], ['The receipt is longer than I am tall.']],
   liquor: ['Clerk', ['ID, please. Every time. Yes, even you.', 'Ice is by the door.'], ['Just sparkling cider for me. Big night in.']],
   salon: ['Stylist', ['Just a trim? They all say just a trim.', 'Who cut this last? Be honest. Was it you?'], ['I said "surprise me". I am now surprised.']],
-  nails: ['Nail tech', ['Pick a colour from the wall. Orange is popular. Obviously.', 'Gel or regular?'], ['I typed an entire lab report with these. Worth it.']],
+  nails: ['Nail tech', ['Pick a color from the wall. Orange is popular. Obviously.', 'Gel or regular?'], ['I typed an entire lab report with these. Worth it.']],
   spa: ['Therapist', ['Shoes off, phone off, worries off.', 'Your shoulders are carrying an entire semester.'], ['I fell asleep in there. Best nap of the term.']],
   tattoo: ['Artist', ['Got a design in mind? Flash is on the wall.', 'Walk-ins after four. Think about it first.'], ['It is a squirrel. It is meaningful to me.']],
   bank: ['Teller', ['How can I help you today?', 'Student accounts are no-fee. The pens are chained for a reason.'], ['I am depositing a birthday check from my grandma.']],
   clinic: ['Reception', ['Please fill out the form and have a seat.', 'Insurance card? The wait is about twenty minutes.'], ['I looked up my symptoms online. Big mistake.']],
-  dentist: ['Hygienist', ['Have you been flossing? Be honest.', 'The dentist will be right with you. Pick a toothbrush colour.'], ['I flossed this morning for the first time in a month. They will know.']],
+  dentist: ['Hygienist', ['Have you been flossing? Be honest.', 'The dentist will be right with you. Pick a toothbrush color.'], ['I flossed this morning for the first time in a month. They will know.']],
   vet: ['Vet tech', ['Who is a good patient? Oh, you are the human. Hello.', 'Squirrels are not pets. We get asked weekly.'], ['He is not scared. I am scared.']],
   law: ['Paralegal', ['Do you have an appointment?', 'First consultations are free. Advice about your landlord is our bestseller.'], ['It is about my security deposit. It is always about the deposit.']],
   insurance: ['Agent', ['Renters insurance? Smart. Twelve dollars a month.', 'Yes, it covers bike theft. No, not "emotional damage from finals".'], ['A squirrel got into my car. Is that covered?']],
@@ -243,7 +243,7 @@ const TALK = {
   gallery: ['Docent', ['Please do not touch the art. The art has been through enough.', 'This month\'s show is all local artists.'], ['I do not get it, but I like it.']],
   church: ['Volunteer', ['Welcome! There is coffee in the back.', 'Free dinner for students on Thursdays. Everyone is welcome.'], ['I came for the free dinner and stayed for the people.']],
 };
-const RESTROOM = ['"Occupied!"', 'Someone inside is practising a presentation. It is going badly.', 'The key is on a hubcap behind the counter. You decide you can wait.', 'Locked. From inside, a hand dryer roars for a full minute.', 'A voice: "Just a minute!" It has been said with the confidence of ten minutes.'];
+const RESTROOM = ['"Occupied!"', 'Someone inside is practicing a presentation. It is going badly.', 'The key is on a hubcap behind the counter. You decide you can wait.', 'Locked. From inside, a hand dryer roars for a full minute.', 'A voice: "Just a minute!" It has been said with the confidence of ten minutes.'];
 const BACK = {
   cafe: ['Sacks of beans, a mop, and a barista on break staring into the middle distance.', 'Forty boxes of oat milk. The demand is real.', 'A whiteboard reads: "Days since someone ordered a medium: 0".'],
   quick: ['A walk-in freezer hums. Someone has drawn a face on it.', 'Towers of to-go boxes, structurally load-bearing.', 'The fryer oil is being changed. You were never here.'],
@@ -251,7 +251,7 @@ const BACK = {
   bar: ['Kegs stacked to the ceiling and a broken neon sign that says "OPE".', 'The trivia host is rehearsing tonight\'s questions. You overhear two answers.', 'A lost-and-found box: nine single gloves and one calculator.'],
   store: ['Boxes labelled "FALL RUSH" from three years ago.', 'An employee is hiding from the back-to-school crowd. You nod. They nod.', 'The stockroom smells like cardboard and ambition.'],
   grocer: ['Pallets of instant noodles as far as the eye can see.', 'A pallet jack beeps at you, politely.', 'The legendary back stock. They did have it "in the back" all along.'],
-  salon: ['Towels. Towers of towels, warm from the dryer.', 'A shelf of colour tubes labelled only by number. 7.43 looks nice.', 'Someone is eating lunch standing up. Stylists never sit.'],
+  salon: ['Towels. Towers of towels, warm from the dryer.', 'A shelf of color tubes labelled only by number. 7.43 looks nice.', 'Someone is eating lunch standing up. Stylists never sit.'],
   service: ['A supply closet with one working stapler, guarded jealously.', 'The break-room microwave has a queue and a posted schedule.', 'Filing cabinets, and a plant that is thriving despite everything.'],
   venue: ['Stacked chairs, a ladder, and a fog machine that has seen things.', 'The green room: one couch, one mirror, forty signatures on the wall.', 'A storage room of lost umbrellas. They multiply in the dark.'],
 };
@@ -469,7 +469,7 @@ function cafe(ik, T) {
   if (big === 'claw') F.claw(ik, -m * (W / 2 - 0.62), 0.62, 0, { color: '#ff7eb6' });
   else if (big === 'photo') F.photoBooth(ik, -m * (W / 2 - 0.8), 0.72, 0, {});
   else if (fl !== 'boba') board(ik, m * (W / 2 - 0.04), 1.55, 1.25, m > 0 ? -PI / 2 : PI / 2, 'COMMUNITY BOARD', FLYERS, 'Read the flyer board');
-  if (fl === 'icecream') F.quip(ik, 'sample', side ? 0 : x0 + 1.3, side ? 2.0 : z1 - 3.4, 'Ask for a sample spoon', ['Morrow Plot Mint. It is very, very green.', 'Quad Cookie Dough. Suspiciously like regular cookie dough. Excellent.', 'Blue and Orange Sherbet. Your tongue is now school colours.', 'Sweet Corn. It is Illinois. Of course there is corn.', 'Altgeld Almond Chime. It rings a bell.'], { title: 'Sample spoon', first: 3, key: 'icecream', why: 'Taste test', r: 1.0 });
+  if (fl === 'icecream') F.quip(ik, 'sample', side ? 0 : x0 + 1.3, side ? 2.0 : z1 - 3.4, 'Ask for a sample spoon', ['Morrow Plot Mint. It is very, very green.', 'Quad Cookie Dough. Suspiciously like regular cookie dough. Excellent.', 'Blue and Orange Sherbet. Your tongue is now school colors.', 'Sweet Corn. It is Illinois. Of course there is corn.', 'Altgeld Almond Chime. It rings a bell.'], { title: 'Sample spoon', first: 3, key: 'icecream', why: 'Taste test', r: 1.0 });
 }
 
 // ---------------------------------------------------------------------------------------------- counter-service food
@@ -493,7 +493,7 @@ function quick(ik, T) {
   // a self-serve soda fountain on the left wall
   ik.box('steel', x1 - 0.6, 0, cz - 1.9, x1 - 0.05, 0.95, cz - 0.7, { color: '#b9bdc2', collide: true }); ik.box('plastic', x1 - 0.45, 0.95, cz - 1.8, x1 - 0.08, 1.6, cz - 0.8, { color: '#2b2d30' });
   for (let i = 0; i < 6; i++) { ik.boxC('glow', x1 - 0.46, 1.3, cz - 1.7 + i * 0.16, 0.02, 0.2, 0.11, { color: GLOW(['#c7252c', '#1f63c6', '#f6c343', '#3aa25a', '#ff7a1a', '#7a3fa0'][i], 1.4) }); ik.boxC('metal', x1 - 0.5, 1.12, cz - 1.7 + i * 0.16, 0.06, 0.1, 0.03, { color: '#555' }); }
-  F.quip(ik, 'soda', x1 - 1.2, cz - 1.3, 'Fill a cup at the soda fountain', ['You mix all six flavours. It tastes like victory and regret.', 'Half lemonade, half iced tea. A classic. You feel 45 years old.', 'Just water, in the tiny clear cup. The cashier respects it.', 'The ice dispenser gives you exactly one cube, then forty.', 'Orange soda and blue sports drink: school spirit, and a concerning colour.'], { title: 'Soda fountain', first: 3, key: 'soda', why: 'Mixologist', snd: ['blip', 500, 0.25, 'sawtooth', 0.03] });
+  F.quip(ik, 'soda', x1 - 1.2, cz - 1.3, 'Fill a cup at the soda fountain', ['You mix all six flavors. It tastes like victory and regret.', 'Half lemonade, half iced tea. A classic. You feel 45 years old.', 'Just water, in the tiny clear cup. The cashier respects it.', 'The ice dispenser gives you exactly one cube, then forty.', 'Orange soda and blue sports drink: school spirit, and a concerning color.'], { title: 'Soda fountain', first: 3, key: 'soda', why: 'Mixologist', snd: ['blip', 500, 0.25, 'sawtooth', 0.03] });
   const game = (fl === 'pizza' || T.q() < 0.5) && W >= 5.4;
   const zf = 3.0;
   if (v === 1 && W >= 5.4) {
@@ -587,7 +587,7 @@ function diner(ik, T) {
   }
   if (!barSeat && !buffet) ik.npc(0, kz - 1.0, { pose: 'walk', path: [[x0 + 1.4, kz - 0.9], [x1 - 1.2, kz - 0.9], [x1 - 1.2, 2.6], [x0 + 1.4, 2.6]], speed: 0.9, name: 'Server', say: ['I\'ll be right with you!', 'Can I get you started with something to drink?', ...tk.staff] });
   if (asianish) for (let x = x0 + 1; x < x1 - 0.5; x += 1.5) ik.pendant(x, H, 1.2, { shade: '#b5302a', r: 0.18, drop: 0.6, k: 3 });
-  if (fl === 'breakfast') F.quip(ik, 'coffeepot', 0, kz - 0.9, 'Ask for a coffee refill', [(g, n) => `Refill ${n}. Bottomless means bottomless.`, (g, n) => `Refill ${n}. Your hands have started to vibrate slightly.`, (g, n) => `Refill ${n}. You can hear colours now. The server tops you off anyway.`], { title: 'Bottomless coffee', first: 3, key: 'refill', why: 'Caffeinated', r: 1.0 });
+  if (fl === 'breakfast') F.quip(ik, 'coffeepot', 0, kz - 0.9, 'Ask for a coffee refill', [(g, n) => `Refill ${n}. Bottomless means bottomless.`, (g, n) => `Refill ${n}. Your hands have started to vibrate slightly.`, (g, n) => `Refill ${n}. You can hear colors now. The server tops you off anyway.`], { title: 'Bottomless coffee', first: 3, key: 'refill', why: 'Caffeinated', r: 1.0 });
   // restroom and kitchen doors: in the back corners of the dining room
   restroom(ik, T, x0, 1.3, PI / 2);
   if (barSeat) backroom(ik, T, x1, kz + 1.2, -PI / 2, x1 - 0.5, kz - 0.6, 'KITCHEN'); else F.quip(ik, 'backroom', x1 - 0.95, kz - 0.5, 'Peek into the kitchen', BACK.diner, { title: T.name, r: 0.9, first: 3, key: 'backroom', why: 'Nosy' });
@@ -808,7 +808,7 @@ function salon(ik, T) {
     for (let z = 3.2; z < zb - 0.4; z += 1.5) { ik.table(-0.2, z, 1.0, 0.5, { top: 'marble', h: 0.76 }); ik.boxC('glow', -0.2, 0.9, z, 0.2, 0.1, 0.2, { color: GLOW('#c9a0ff', 1.4) }); ik.chair(-0.2 - 0.0, z - 0.5, 0, { color: '#f6c9d8' }); ik.stool(-0.2, z + 0.5, { h: 0.5, color: '#2b2d30' }); if (r() < 0.6) { guest(ik, T, -0.2, z - 0.5, 0); ik.npc(-0.2, z + 0.55, { ry: PI, pose: 'sit' }); } }
     for (let z = 3.4; z < zb - 0.4; z += 1.3) { ik.boxC('leather', x0 + 0.6, 0.3, z, 0.9, 0.5, 0.8, { color: '#f4ead8', collide: [0, 1.2] }); ik.boxC('leather', x0 + 0.2, 0.8, z, 0.15, 0.7, 0.8, { color: '#f4ead8' }); ik.boxC('plastic', x0 + 1.3, 0, z, 0.5, 0.3, 0.6, { color: '#9cc4e4' }); }
     ik.text('', x1 - 0.04, 1.5, 4.4, { w: 1.8, h: 1.1, ry: -PI / 2, bg: '#f4f1ea', lines: [''], draw: (g, Wd, Hd) => { for (let i = 0; i < 60; i++) { g.fillStyle = `hsl(${(i * 37) % 360} ${55 + (i % 3) * 15}% ${45 + (i % 4) * 8}%)`; g.fillRect(Wd * (0.04 + (i % 12) * 0.078), Hd * (0.08 + Math.floor(i / 12) * 0.18), Wd * 0.05, Hd * 0.13); } } });
-    F.quip(ik, 'polish', x1 - 0.9, 4.4, 'Pick a polish colour', ['"Illini Orange", with "Blue It" tips. Obviously.', '"Grainger at 3 a.m.": a deep, sleepless navy.', '"Morrow Plot": corn yellow with a subtle shimmer.', '"South Farms Sunset": pink, with notes of something else.', '"I Passed": a triumphant gold. Aspirational.'], { title: 'Wall of polish', first: 3, key: 'polish', why: 'Colour theory' });
+    F.quip(ik, 'polish', x1 - 0.9, 4.4, 'Pick a polish color', ['"Illini Orange", with "Blue It" tips. Obviously.', '"Grainger at 3 a.m.": a deep, sleepless navy.', '"Morrow Plot": corn yellow with a subtle shimmer.', '"South Farms Sunset": pink, with notes of something else.', '"I Passed": a triumphant gold. Aspirational.'], { title: 'Wall of polish', first: 3, key: 'polish', why: 'Color theory' });
   } else {
     // stations with mirrors down one wall (or both)
     for (const sd of both ? [-1, 1] : [-1]) for (let z = sd > 0 ? 3.6 : 3.0; z < zb; z += 1.8) {
@@ -944,7 +944,7 @@ function counsel(ik, T, zb) {
   for (let z = zb + 0.9; z + 1.8 < z1 - 0.2; z += 1.9) ik.shelf(x1 - 0.25, z + 0.9, 1.8, -PI / 2, { kind: fl === 'law' ? 'books' : 'boxes', h: 2.1, frame: '#5b3a24' });
   for (let i = 0; i < 3; i++) ik.poster(x0 + 0.03, 1.7, zb + 1.2 + i * 0.9, 0.55, 0.45, PI / 2, { colors: ['#f4ead8', '#c9a35c', '#13294b'], title: ['J.D.', 'LICENSED', 'AWARD'][i] });
   const L = fl === 'law' ? ['"Your landlord kept the deposit for \'normal wear\'? Let us talk about what normal means."', '"Can you sue a squirrel? No. I checked. Twice."', '"Technically the group project contract you signed on a napkin is... a napkin."', '"My advice is free today. My parking is not. Validate at the desk."']
-    : fl === 'insurance' ? ['Quote: renters insurance, twelve acorns a month. Bike theft included. Squirrel theft, sadly, not.', 'Quote: "full coverage" for a ten-year-old car worth less than its tyres. The agent is very polite about it.', '"Does it cover laptops dropped in the Boneyard Creek?" "It does now. That will be extra."', 'You are quoted a discount for good grades. You mumble something about a curve.']
+    : fl === 'insurance' ? ['Quote: renters insurance, twelve acorns a month. Bike theft included. Squirrel theft, sadly, not.', 'Quote: "full coverage" for a ten-year-old car worth less than its tires. The agent is very polite about it.', '"Does it cover laptops dropped in the Boneyard Creek?" "It does now. That will be extra."', 'You are quoted a discount for good grades. You mumble something about a curve.']
       : ['"Step one: a budget. Step two: stick to it. Nobody gets to step two."', '"Compound interest is the eighth wonder of the world. Your savings account is not."', '"Have you considered buying fewer boba? ...I see. Then have you considered a second job?"', '"Diversify: some acorns in the ATM, some in the tip jar, some in the claw machine."'];
   F.quip(ik, 'consult', 0.2, dz - 1.2, fl === 'law' ? 'Get a free consultation' : fl === 'insurance' ? 'Ask for a quote' : 'Ask for financial advice', L, { title: T.name, first: 4, key: 'consult.' + fl, why: 'Sound advice' });
 }
@@ -1091,7 +1091,7 @@ function gym(ik, T) {
   ik.counter(x1 - 1.2, 1.7, 1.4, PI / 2, { body: 'wood', bodyColor: '#2b2d30', top: 'wood', topColor: '#c9b79a', register: false }); ik.npc(x1 - 0.55, 1.7, { ry: -PI / 2, pose: 'stand', name: tk.who, say: tk.staff });
   if (yoga) {
     for (let z = 3.4; z < z1 - 2.2; z += 1.4) for (let x = x0 + 1.2; x < x1 - 0.8; x += 1.3) { ik.boxC('fabric', x, 0.012, z, 0.62, 0.012, 1.75, { color: ['#7a3fa0', '#1f6f78', '#ff8a3a', '#2f5d3a'][Math.floor(r() * 4)] }); if (r() < 0.4) guest(ik, T, x, z, PI, 'stand'); }
-    ik.npc(0, z1 - 1.2, { ry: PI, pose: 'stand', name: 'Instructor', say: ['Breathe in... and let go of your midterm.', 'Find your balance. No, do not look at your neighbour. They are also wobbling.'] });
+    ik.npc(0, z1 - 1.2, { ry: PI, pose: 'stand', name: 'Instructor', say: ['Breathe in... and let go of your midterm.', 'Find your balance. No, do not look at your neighbor. They are also wobbling.'] });
     F.quip(ik, 'pose', 0, z1 - 2.4, 'Hold a tree pose', ['One breath. Two. You are a tree. A tree in a strong wind, but a tree.', 'You wobble, hop twice, and recover with dignity. Namaste.', 'Perfectly still for ten seconds. The instructor nods. You have peaked.', 'You fall over sideways in slow motion. The mat forgives you.'], { title: 'Tree pose', first: 5, key: 'pose', why: 'Inner peace' });
   } else {
     for (let i = 0; i < Math.min(4, Math.floor((W - 2) / 1.1)); i++) { const x = x0 + 1.0 + i * 1.1, z = z1 - 1.3; ik.boxC('metal', x, 0, z, 0.7, 0.22, 1.7, { color: '#2b2d30', collide: [0, 0.3] }); ik.boxC('matte', x, 0.22, z, 0.5, 0.01, 1.4, { color: '#111' }); for (const sx of [-0.3, 0.3]) ik.tube('metal', [x + sx, 0.2, z + 0.7], [x + sx, 1.25, z + 0.6], 0.02, 6); ik.boxC('plastic', x, 1.2, z + 0.62, 0.66, 0.3, 0.06, { color: '#1c1c1f' }); ik.screen('scores', x, 1.36, z + 0.585, 0.4, 0.2, { ry: PI }); if (i % 2 === 0 && r() < 0.8) ik.npc(x, z - 0.1, { ry: 0, pose: 'stand', y: 0.22 }); }
@@ -1121,7 +1121,7 @@ function arcadeHall(ik, T) {
   ik.counter(-0.6 - Math.max(0, (W - 6) / 4), z1 - 1.5, Math.min(2.2, W - 3.6), 0, { body: 'plastic', bodyColor: '#1c1c1f', top: 'glass' }); ik.npc(-0.6 - Math.max(0, (W - 6) / 4), z1 - 0.8, { ry: PI, pose: 'stand', name: tk.who, say: tk.staff });
   for (let i = 0; i < 6; i++) ik.geo('matte', new THREE.SphereGeometry(0.11, 8, 6), -1.3 - Math.max(0, (W - 6) / 4) + i * 0.28, 2.1, z1 - 0.3, { color: ['#c0703a', '#f2c94c', '#ff5f05', '#7a9a8a', '#3d7d3a', '#f6c9d8'][i] }); ik.box('wood', -1.6 - Math.max(0, (W - 6) / 4), 1.95, z1 - 0.45, 0.4 - Math.max(0, (W - 6) / 4), 1.99, z1 - 0.1, { color: '#2b2d30' });
   for (let i = 0; i < 5; i++) ik.box('glow', x0 + 0.02, H - 0.5, 1.5 + i * 2, x0 + 0.05, H - 0.44, 2.9 + i * 2, { color: GLOW(['#ff5fa2', '#7fd0ff', '#ffd24a'][i % 3], 2.2) });
-  F.quip(ik, 'prize', -0.6 - Math.max(0, (W - 6) / 4), z1 - 2.4, 'Trade tickets at the prize counter', ['4,000 tickets gets you a pencil topper. The big plush is 900,000. You do the maths and laugh.', 'You trade everything for a sticky hand. It sticks to the ceiling immediately. Worth it.', 'Two finger traps and a plastic spider ring. You are rich in the ways that matter.'], { title: 'Prize counter', first: 3, key: 'prize', why: 'Big winner' });
+  F.quip(ik, 'prize', -0.6 - Math.max(0, (W - 6) / 4), z1 - 2.4, 'Trade tickets at the prize counter', ['4,000 tickets gets you a pencil topper. The big plush is 900,000. You do the math and laugh.', 'You trade everything for a sticky hand. It sticks to the ceiling immediately. Worth it.', 'Two finger traps and a plastic spider ring. You are rich in the ways that matter.'], { title: 'Prize counter', first: 3, key: 'prize', why: 'Big winner' });
   restroom(ik, T, x1, 1.4, -PI / 2); backroom(ik, T, x1 - 0.85, z1 - 0.06, PI, x1 - 0.85, z1 - 0.8);
 }
 function gallery(ik, T) {
@@ -1157,7 +1157,7 @@ function church(ik, T) {
 const SIG_LORE = [
   [/^kams/, 'Read the wall of class photos', ['Decades of graduating classes grin back at you. Every one of them swears their year was the best year.', 'You find a booth carved with initials from before your parents were born. The booth has seen things.', 'The floor is a little sticky. It is always a little sticky. That is part of the charm.']],
   [/murphy/, 'Read the carved tabletops', ['Every table is carved with decades of names. You find a heart from 1987 and wonder if they made it.', 'Somebody carved "CS 225 broke me". Right under it, in other handwriting: "ECE 110 fixed me".', 'The booth creaks like it remembers every finals week since the seventies.']],
-  [/^legends/, 'Check the game on the screens', ['Twelve screens, one game, and a table of alumni with firm opinions about the defence.', 'A regular leans over: the trophies are nice, but the burger is the real trophy.', 'Somebody yells I-L-L. The whole room answers I-N-I without looking up from the fries.']],
+  [/^legends/, 'Check the game on the screens', ['Twelve screens, one game, and a table of alumni with firm opinions about the defense.', 'A regular leans over: the trophies are nice, but the burger is the real trophy.', 'Somebody yells I-L-L. The whole room answers I-N-I without looking up from the fries.']],
   [/joe'?s brew/, 'Step onto the dance floor', ['The booth is quiet but the floor remembers. You do a small shuffle. Respectable.', 'A flyer by the door: "Homecoming. The line starts early." It always does.', 'The beer garden heaters tick away outside, waiting for football weather.']],
   [/red lion/, 'Feel the bass', ['The speakers hum even when nothing is playing. Probably.', 'The neon paints everyone red. You look like a very cool tomato.', 'A stool stands guard by the door. It seems to nod. You nod back.']],
   [/fat sandwich/, 'Study the challenge board', ['The board lists sandwiches with an entire appetiser menu inside them. Science has not caught up.', 'A photo wall of people who finished the big one. They look proud and slightly haunted.', 'You read the ingredients out loud. A passing student whispers: "Respect."']],
@@ -1173,7 +1173,7 @@ const SIG_LORE = [
   [/mia za/, 'Read the build-your-own board', ['Pick a pasta, a sauce and a pile of toppings. The combinations outnumber the students.', 'Pizza, pasta, panini or salad: a group of four has never agreed faster.', 'The garlic bread smell has its own gravitational pull.']],
   [/potbelly/, 'Look for the little stage', ['A corner waits for somebody with a guitar. The sandwiches get toasted either way.', 'The oven conveyor rolls on like a tiny, delicious assembly line.', 'Somebody orders a shake just for the tiny cookie on the straw.']],
 ];
-const SIG_WINDOW = ['A bus sighs to a stop. Twelve people get off, fourteen get on. Green Street maths.', 'Someone on a scooter threads the gap between two delivery bikes. Nobody blinks.', 'A tour group goes by behind a guide walking backwards. It is the only way guides walk.', 'You count three orange hoodies, two blue ones and a squirrel carrying a whole bagel.', 'Somebody sprints past with a poster tube. Somewhere, a deadline is very close.'];
+const SIG_WINDOW = ['A bus sighs to a stop. Twelve people get off, fourteen get on. Green Street math.', 'Someone on a scooter threads the gap between two delivery bikes. Nobody blinks.', 'A tour group goes by behind a guide walking backwards. It is the only way guides walk.', 'You count three orange hoodies, two blue ones and a squirrel carrying a whole bagel.', 'Somebody sprints past with a poster tube. Somewhere, a deadline is very close.'];
 function sigFun(ik, T, S) {
   const nm = S.name.toLowerCase(), st = ik.npcs.find(n => n.pose === 'serve');
   const bar = T.fl === 'bar' || /kams|murphy|legends|joe'?s brew|red lion/.test(nm), store = /^target/.test(nm);
@@ -1186,7 +1186,7 @@ function sigFun(ik, T, S) {
       label: store ? 'Buy something at the register' : bar ? 'Order at the bar' : 'Order at the counter', r: 1.2 });
   }
   const lore = SIG_LORE.find(([re]) => re.test(nm));
-  if (lore) F.quip(ik, 'lore', 0, T.D * 0.5, lore[1], lore[2], { title: S.name, first: 5, key: 'lore.' + nm.replace(/[^a-z]+/g, ''), why: 'Local colour', r: 1.4 });
+  if (lore) F.quip(ik, 'lore', 0, T.D * 0.5, lore[1], lore[2], { title: S.name, first: 5, key: 'lore.' + nm.replace(/[^a-z]+/g, ''), why: 'Local color', r: 1.4 });
   F.quip(ik, 'window', T.x0 + 1.3, 1.1, 'People-watch out the window', SIG_WINDOW, { title: 'Green Street', r: 1.2 });
 }
 // the open ceiling: a big round supply duct down the room with branches and diffusers, a cable tray, track lights

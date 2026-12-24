@@ -107,7 +107,7 @@ const PLAYS = [
     r: [[[.5, .72], [.5, .8]], [[.5, .86], [.5, .76], [.53, .28]], [[.1, .62], [.1, .3]], [[.9, .62], [.9, .3]], [[.24, .66], [.18, .4]]] },
   { name: 'Double Nobel Flea Flicker', note: 'So good it wins twice.', say: 'Coach: "Hand it off, toss it back, throw it deep. Bardeen won two. We only need the one."',
     r: [[[.5, .86], [.5, .7], [.5, .8]], [[.9, .62], [.82, .36], [.62, .12]], [[.1, .62], [.2, .3]], [[.66, .62], [.72, .46]]] },
-  { name: 'The 22 Illini', note: 'Nothing for ten minutes, then all at once.', say: 'Coach: "Everybody runs the same loop. The defence waits. And waits. Then three of you show up together."',
+  { name: 'The 22 Illini', note: 'Nothing for ten minutes, then all at once.', say: 'Coach: "Everybody runs the same loop. The defense waits. And waits. Then three of you show up together."',
     r: [[[.1, .62], [.1, .34], [.5, .26], [.86, .34]], [[.24, .66], [.22, .4], [.5, .32], [.8, .4]], [[.66, .62], [.68, .46], [.5, .38], [.3, .46]], [[.5, .86], [.7, .8], [.84, .56]]] },
 ];
 function drawPlay(g, W, H, i) {
@@ -302,7 +302,7 @@ export function build(ik, ctx) {
     ik.spot('ms-grange', x0 + 2.6, 6, 'Read about Red Grange', () => { toast('Red Grange, No. 77', 'The Galloping Ghost. In the dedication game against Michigan on October 18, 1924, he scored four touchdowns in the first twelve minutes, on this field. The leather helmet in the case would not pass a modern equipment check.', 7000); once('ms.grange', 5, 'Hall of Fame: Red Grange'); }, { r: 2.0 });
     // Dick Butkus, on the back wall
     ik.text('', -23.2, 2.15, z1 - 0.02, { w: 5.4, h: 2.9, px: 320, ry: Math.PI, lines: [''], draw: (g, W, HH) => drawJersey(g, W, HH, { bg: '#f1e9d8', body: NAVY, trim: ORANGE, num: '50', fg: '#13294b', accent: '#c2410c', title: 'DICK BUTKUS', sub: 'CENTER AND LINEBACKER  ·  1962-64', lines: ['He played both ways here and helped', 'take Illinois to the 1964 Rose Bowl.', 'The award for the best linebacker in', 'college football carries his name.', 'His 50 is retired.'] }) });
-    ik.spot('ms-butkus', -23.2, z1 - 1.6, 'Read about Dick Butkus', () => { toast('Dick Butkus, No. 50', 'Center on offence, linebacker on defence, from 1962 to 1964, and a Rose Bowl winner with Illinois. Numbers 50 and 77 are retired. Nobody here asks to wear them.', 6500); once('ms.butkus', 5, 'Hall of Fame: Dick Butkus'); }, { r: 2.0 });
+    ik.spot('ms-butkus', -23.2, z1 - 1.6, 'Read about Dick Butkus', () => { toast('Dick Butkus, No. 50', 'Center on offense, linebacker on defense, from 1962 to 1964, and a Rose Bowl winner with Illinois. Numbers 50 and 77 are retired. Nobody here asks to wear them.', 6500); once('ms.butkus', 5, 'Hall of Fame: Dick Butkus'); }, { r: 2.0 });
     // trophy cases along the front wall
     [-19.4, -23.0, -26.6].forEach((x, k) => {
       vitrine(ik, x, 0.5, 2.4, 0.6);
@@ -592,7 +592,7 @@ export function build(ik, ctx) {
     scoreSign = dyn(ik, x1 - 0.02, Y + 1.75, 34.9, { w: 3.2, h: 1.5, px: 256, ry: -Math.PI / 2, glow: 1.25 }, drawScore);
     ik.screen('scores', 5.12, Y + 1.6, 35.6, 1.5, 0.88, { ry: Math.PI / 2 });
     ik.npc(7.2, 36.75, { y: Y, pose: 'sit', ry: 0, name: 'Play-by-play', say: ['The spare mic is the one in the middle. Lean in, press E, and mean it.', 'We have a rule up here: no cheering in the press box. The booth is technically not the press box.', 'I have called four hundred games in this booth and I still stand up for the tunnel run.'] });
-    ik.npc(11.8, 36.75, { y: Y, pose: 'sit', ry: 0, name: 'Colour Analyst', say: ['What you have to understand is that the team that scores more points usually wins. I have film on this.', 'When you call it, hold the "touchdown" for two full seconds. Any shorter and it does not count.'] });
+    ik.npc(11.8, 36.75, { y: Y, pose: 'sit', ry: 0, name: 'Color Analyst', say: ['What you have to understand is that the team that scores more points usually wins. I have film on this.', 'When you call it, hold the "touchdown" for two full seconds. Any shorter and it does not count.'] });
     ik.spot('ms-mic', 9.5, 36.6, 'Call a touchdown on the mic', (g) => {
       const calls = ['"He is at the 30... the 20... he is past the Morrow Plots... TOUCHDOWN, ILLINOIS!"', '"TOUCHDOWN ILLINI! Ring the bells in Altgeld, he walked in untouched!"', '"Oh my! Caught it, kept it, TOUCHDOWN! Somewhere on the Quad a squirrel just dropped its acorn!"', '"Nobody is going to catch him! He could run to Urbana! TOUCHDOWN, ILLINOIS!"', '"Flag? No flag! TOUCHDOWN! Somebody check on the visitors, they look like they have a midterm tomorrow!"', '"I-L-L!" (sixty thousand people: "I-N-I!") "TOUCHDOWN!"'];
       S.tdN++; S.score[0] += 7; if (S.tdN % 4 === 0) S.score[1] += 3;

@@ -112,7 +112,7 @@ export function build(ik, ctx) {
   for (let k = 0; k < 4; k++) ik.geo('matte', new THREE.TorusGeometry(0.07, 0.025, 6, 12), -20.2, 1.15 + (k % 2) * 0.16, 4.7 + k * 0.17, { color: '#a8763f', ry: PI / 2 });
   ik.fridge(-20.2, 7.25, 0.8, PI / 2);
   ik.menuBoard(-20.57, 2.45, 4.0, 3.8, 1.3, 'BIG POND SNACK BAR', [['Hot chocolate', '2'], ['Soft pretzel', '2'], ['Rink nachos', '3'], ['Blue slush', '2'], ['Popcorn', '1'], ['Coffee', '1']], PI / 2, { accent: '#ffb347' });
-  npc(-16.4, 4.0, { ry: PI / 2, pose: 'serve', name: 'Snack bar', say: ['Hot chocolate is the best seller in July and in January.', 'The pretzels are warm. The rink is not. That is the whole business model.', 'Blue slush turns your tongue the colour of the Zamboni.'] });
+  npc(-16.4, 4.0, { ry: PI / 2, pose: 'serve', name: 'Snack bar', say: ['Hot chocolate is the best seller in July and in January.', 'The pretzels are warm. The rink is not. That is the whole business model.', 'Blue slush turns your tongue the color of the Zamboni.'] });
   for (const [tx, tz] of [[-9, 2.3], [-9, 5.6]]) { ik.roundTable(tx, tz, 0.45, { topColor: '#d9d4c8' }); ik.chair(tx - 0.8, tz, PI / 2, { color: BLUE }); ik.chair(tx + 0.8, tz, -PI / 2, { color: ORANGE }); }
   npc(-9.8, 2.3, { ry: PI / 2, pose: 'sit', name: 'Skater on a break', say: ['My ankles need ten minutes and a pretzel.', 'They call it the Big Pond because the ice is wider than a regular rink. More room to fall.'] });
   // trophy case and notices on the street wall
@@ -479,7 +479,7 @@ export function build(ik, ctx) {
     if (S.skates) { g.hud.toast('Skates on', 'Laced up. On the ice you will glide: lean into turns early, and let it run.', 4200); sfx('blip', 880, 0.1); if (!flag('ice.skates')) { setFlag('ice.skates'); g.fun.award(5, 'Rented skates at the Ice Arena'); } }
     else g.hud.toast('Skates returned', 'Back in shoes. The ice is still open to you, it is just a lot less dignified.', 3600);
   }, { r: 2.0 });
-  const MENU = [['Hot chocolate', 2, 'Hands thawed, heart full. You skate faster for the next minute.'], ['Soft pretzel', 2, 'Warm, salty, shaped like a figure eight gone wrong.'], ['Rink nachos', 3, 'The cheese is a colour not found in nature. Perfect.'], ['Blue slush', 2, 'Your tongue is now Zamboni blue.']];
+  const MENU = [['Hot chocolate', 2, 'Hands thawed, heart full. You skate faster for the next minute.'], ['Soft pretzel', 2, 'Warm, salty, shaped like a figure eight gone wrong.'], ['Rink nachos', 3, 'The cheese is a color not found in nature. Perfect.'], ['Blue slush', 2, 'Your tongue is now Zamboni blue.']];
   let menuN = 0;
   ik.spot('snack', -13.2, 4.0, 'Order at the snack bar', (g) => {
     const [name, price, line] = MENU[menuN++ % MENU.length], F = g.fun;
@@ -490,7 +490,7 @@ export function build(ik, ctx) {
   }, { r: 1.7 });
   ik.spot('broom', -19.0, 59.7, 'Grab a broomball stick', (g, sp) => {
     BB.on = !BB.on; sp.label = BB.on ? 'Put the broomball stick back' : 'Grab a broomball stick'; ball.visible = BB.on;
-    if (BB.on) { BB.x = 0; BB.z = ICZ + 3; BB.vx = BB.vz = 0; g.hud.toast('Broomball!', 'The orange ball is at centre ice. Run or skate into it to knock it along, and put it in either net.', 5200); sfx('blip', 440, 0.15); }
+    if (BB.on) { BB.x = 0; BB.z = ICZ + 3; BB.vx = BB.vz = 0; g.hud.toast('Broomball!', 'The orange ball is at center ice. Run or skate into it to knock it along, and put it in either net.', 5200); sfx('blip', 440, 0.15); }
     else g.hud.toast('Broomball', 'Stick back in the corner. The ball rolls off to sulk.', 2800);
   }, { r: 1.7 });
   const PENS = ['skating like you own the place', 'excessive celebration', 'hooking, allegedly', 'too many snacks on the ice', 'looking at the Zamboni funny', 'unsportsmanlike puns'];

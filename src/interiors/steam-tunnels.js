@@ -942,7 +942,7 @@ function takeMap(R, game, I) {
   const sp = I.inside && I.inside.it.spotsW.find(s => s.id === 'tunnels-map'); if (sp) sp.r = -1;
   const F = game.fun;
   if (F) {
-    F.ui.showSplash('Found', 'The Tunnel Map', 'Hand-drawn in four colours of ink by students who came before you: every run, every ladder, and a note in the corner. Your minimap works down here now.', '<span style="font-size:44px">🗺</span>');
+    F.ui.showSplash('Found', 'The Tunnel Map', 'Hand-drawn in four colors of ink by students who came before you: every run, every ladder, and a note in the corner. Your minimap works down here now.', '<span style="font-size:44px">🗺</span>');
     F.sfx.itemGet(); setTimeout(() => F.award(150, 'The Tunnel Map'), 1400);
   } else game.hud.toast('The Tunnel Map', 'Hand-drawn by students who came before you. Your minimap works down here now.', 4000);
 }

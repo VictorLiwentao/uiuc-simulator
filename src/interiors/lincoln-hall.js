@@ -1164,7 +1164,7 @@ export function build(ik, ctx) {
   ];
   const lec = { on: false, set: 0, k: 0, t: 0, hi: 0, phase: 'idle', pick: -1 };
   const LSPOT = [26.7, 40.15, 0];
-  const lecIdle = () => slide(scr, { head: 'LINCOLN HALL THEATER', title: 'Next lecture starts when you sit down.', text: 'Stand front and centre, below the stage. Bring your clicker.', foot: 'Room 1053' });
+  const lecIdle = () => slide(scr, { head: 'LINCOLN HALL THEATER', title: 'Next lecture starts when you sit down.', text: 'Stand front and center, below the stage. Bring your clicker.', foot: 'Room 1053' });
   lecIdle();
   ik.spot('lincoln-lecture', LSPOT[0], LSPOT[1], 'Sit in on the lecture', (game) => FUN.lecture(game), { y: LSPOT[2], r: 1.5 });
   const lecShow = (game) => {

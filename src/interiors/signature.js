@@ -513,7 +513,7 @@ function froyo(ik, T) {
   ik.counter(x1 - 1.3, 2.6, 1.5, Math.PI / 2, { body: 'plastic', bodyColor: '#f4f4f2', top: 'wood', topColor: '#d8c8a8' });
   ik.boxC('steel', x1 - 1.38, 1.05, 2.2, 0.28, 0.04, 0.28, { color: '#cfd3d6' });
   ik.screen('web', x1 - 1.38, 1.22, 2.36, 0.2, 0.12, { ry: -Math.PI / 2, title: '0.42 lb' });
-  staff(ik, x1 - 0.6, 2.6, -Math.PI / 2, 'Cashier', ['Put it on the scale. It\'s by weight.', 'Taro\'s the favourite. Just saying.', 'More seats upstairs, by the windows.'], 2, 1);
+  staff(ik, x1 - 0.6, 2.6, -Math.PI / 2, 'Cashier', ['Put it on the scale. It\'s by weight.', 'Taro\'s the favorite. Just saying.', 'More seats upstairs, by the windows.'], 2, 1);
   ik.menuBoard(x1 - 0.04, 2.35, 2.6, 2.2, 1.05, 'COCOMERO', [['Frozen yogurt', 'by weight'], ['Bubble tea', 'taro!'], ['Mango waffle', ''], ['Taro pudding', ''], ['Cheesecake bites', ''], ['Fresh fruit + mochi', 'toppings']], -Math.PI / 2, { bg: '#1d1f21', accent: '#c6e86b', glow: 1.1 });
   // a big watermelon slice on the side wall (the name is Italian for watermelon)
   pic(ik, x0 + 0.03, 2.1, D * 0.42, Math.PI / 2, 2.4, 1.3, { frame: 0, bg: null, draw: (g, Wc, Hc) => {

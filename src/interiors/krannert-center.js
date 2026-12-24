@@ -191,7 +191,7 @@ export function build(ik0, ctx) {
   ik.text('TICKET OFFICE', -2, 3.3, LV - 0.02, { w: 5, h: 0.5, ry: PI, bg: '#2b2420', fg: '#e8c98a', px: 96, weight: 600 });
   npc(-3.6, 19.2, { ry: PI, pose: 'serve', name: 'Ticket Office', say: ['Student tickets are ten dollars. That is less than the parking.', 'Sold out means sold out. Unless you ask nicely at 7:25.', 'Will call is under your name. No, your real name.'] });
   npc(-0.4, 19.2, { ry: PI, pose: 'type' });
-  const SHOWS = [['Prairie Nocturnes', 'Great Hall, row J, seat 14. Dead centre: the conductor will see you yawn.'], ['A Midsummer Night\'s Midterm', 'Colwell Playhouse, row C. Close enough to catch the fake snow.'], ['Corn Belt Requiem (with real corn)', 'Great Hall, balcony, row A. Bring binoculars and a snack.'], ['The Marching Illini, Indoors, Somehow', 'Great Hall, row B. Earplugs are complimentary.'], ['Hamlet, but he just goes to office hours', 'Studio Theatre, general admission. It is forty minutes long.']];
+  const SHOWS = [['Prairie Nocturnes', 'Great Hall, row J, seat 14. Dead center: the conductor will see you yawn.'], ['A Midsummer Night\'s Midterm', 'Colwell Playhouse, row C. Close enough to catch the fake snow.'], ['Corn Belt Requiem (with real corn)', 'Great Hall, balcony, row A. Bring binoculars and a snack.'], ['The Marching Illini, Indoors, Somehow', 'Great Hall, row B. Earplugs are complimentary.'], ['Hamlet, but he just goes to office hours', 'Studio Theatre, general admission. It is forty minutes long.']];
   let tix = 0;
   ik.spot('krannert-tickets', -2, 17.3, 'Ask for a ticket', (game, s, I) => {
     const [show, seat] = SHOWS[tix++ % SHOWS.length];
@@ -420,7 +420,7 @@ export function build(ik0, ctx) {
   ik.text('STAGE DOOR', 19, 2.75, BSV1 - 0.02, { w: 1.6, h: 0.3, ry: PI, bg: '#7a1414', fg: '#fff', glow: 1.2, px: 64 });
   ik.text('', 22.6, SY + 1.7, BSV1 - 0.02, { w: 2.2, h: 1.3, ry: PI, bg: '#e9e2cf', fg: '#222', px: 160, lines: ['CALL BOARD', 'Half hour: 7:00   Places: 7:25', 'Orchestra: black, all of it', 'Whoever has the left timpani mallet:', 'we know. Bring it back.'], weight: 600 });
   for (let k = 0; k < 4; k++) for (const v of [76.2, 82]) ik.lightPanel(7 + k * 8, SY + 4.58, v, 1.2, 0.3, { k: 3.4, color: '#dfe8ff' });
-  npc(21.5, 76.0, { y: SY, ry: -PI / 2, name: 'Stage Manager', say: ['Quiet backstage, please. Loud backstage is called "onstage".', 'Mind the trap, upstage centre. It is the square that goes "thunk".', 'Line 7 is the backdrop. Call "heads" before you haul it or I will haul you.', 'If you find the old trunk under the stage, it stays under the stage.'] });
+  npc(21.5, 76.0, { y: SY, ry: -PI / 2, name: 'Stage Manager', say: ['Quiet backstage, please. Loud backstage is called "onstage".', 'Mind the trap, upstage center. It is the square that goes "thunk".', 'Line 7 is the backdrop. Call "heads" before you haul it or I will haul you.', 'If you find the old trunk under the stage, it stays under the stage.'] });
   // props corner
   ik.shelf(HU0 + 0.3, 82.2, 6.4, PI / 2, { kind: 'boxes', y: SY, h: 2.2, frame: '#55504a' });
   ik.table(8.2, 82.2, 1.1, 3.0, { y: SY, h: 0.9, topColor: '#d9d2bf' });
@@ -432,7 +432,7 @@ export function build(ik0, ctx) {
     ik.geo('plastic', new THREE.SphereGeometry(0.1, 10, 8), 8.05, y + 0.1, 83.3, { color: '#b3261e' }); }
   ik.text('PROPS', 8.2, SY + 2.6, 82.2, { w: 1.2, h: 0.3, ry: PI / 2, bg: '#f2e6c8', fg: '#7a1414', px: 64 });
   ik.text('', HU0 + 0.02, SY + 2.6, 79.4, { w: 2.4, h: 0.5, ry: PI / 2, bg: '#f2e6c8', fg: '#222', px: 96, lines: ['If it is not your prop,', 'it is not your prop.'], weight: 700 });
-  const PROPS = [['Yorick\'s skull', 'Alas. You knew him, briefly, just now.'], ['a crown', 'Heavy lies the head. Also it is cardboard.'], ['the rubber chicken', 'Every theatre has one. Nobody admits who bought it.'], ['a breakaway bottle', 'Sugar glass. You resist tasting it. Mostly.'], ['a birthday cake', 'Foam, glue and one real candle. Do not eat act two.'], ['a rapier', 'Blunted. You still strike a pose. Everyone does.'], ['a single red apple', 'Wax. It has been bitten by eleven different Snow Whites.'], ['a sealed letter', 'It says "ad lib until the phone rings".']];
+  const PROPS = [['Yorick\'s skull', 'Alas. You knew him, briefly, just now.'], ['a crown', 'Heavy lies the head. Also it is cardboard.'], ['the rubber chicken', 'Every theater has one. Nobody admits who bought it.'], ['a breakaway bottle', 'Sugar glass. You resist tasting it. Mostly.'], ['a birthday cake', 'Foam, glue and one real candle. Do not eat act two.'], ['a rapier', 'Blunted. You still strike a pose. Everyone does.'], ['a single red apple', 'Wax. It has been bitten by eleven different Snow Whites.'], ['a sealed letter', 'It says "ad lib until the phone rings".']];
   const got = new Set();
   ik.spot('krannert-props', 9.4, 82.2, 'Pick up a prop', (game, s, I) => {
     const left = PROPS.filter((p, i) => !got.has(i)), i = left.length ? PROPS.indexOf(left[Math.floor(Math.random() * left.length)]) : Math.floor(Math.random() * PROPS.length);
@@ -492,8 +492,8 @@ export function build(ik0, ctx) {
     names.forEach((n, i) => { g.save(); g.translate(W * (0.08 + r() * 0.72), H * (0.1 + (i % 6) * 0.15 + r() * 0.05)); g.rotate((r() - 0.5) * 0.25); g.fillStyle = ['#f1e8d8', '#f7c948', '#bcd4ff', '#ffb9a8', '#d7f2c0'][i % 5]; g.font = `${600} ${H * (0.045 + r() * 0.03)}px "Comic Sans MS", "Marker Felt", "Segoe Print", cursive`; g.textAlign = 'left'; g.fillText(n, 0, 0); g.restore(); });
   } });
   ik.spot('krannert-trunk', 15.65, 65.7, 'Open the old trunk', (game, s, I) => {
-    if (flag(I, 'krannert-trunk')) { game.hud.toast('The old trunk', 'Inside: the opening-night programme from April 1969, a moth-eaten conductor\'s tailcoat, and a note: "If found, play something. The hall likes it."', 6500); award(game, 15, 'Under the Great Hall stage'); }
-    else game.hud.toast('The old trunk', 'The 1969 programme is still here. You put it back exactly as it was. The stage manager would know.', 4200);
+    if (flag(I, 'krannert-trunk')) { game.hud.toast('The old trunk', 'Inside: the opening-night program from April 1969, a moth-eaten conductor\'s tailcoat, and a note: "If found, play something. The hall likes it."', 6500); award(game, 15, 'Under the Great Hall stage'); }
+    else game.hud.toast('The old trunk', 'The 1969 program is still here. You put it back exactly as it was. The stage manager would know.', 4200);
   }, { r: 1.4, y: TY });
   ik.spot('krannert-sign', 19, 64.2, 'Sign the wall', (game, s, I) => {
     if (flag(I, 'krannert-signed')) { game.hud.toast('The signature wall', 'Fifty-odd years of casts and crews have signed these bricks. You add your name, small, next to the tuba section.', 5200); award(game, 5, 'Signed the wall under the stage'); }
@@ -535,10 +535,10 @@ export function build(ik0, ctx) {
   for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) ik.lightPanel(49.5 + i * 4.3, CH - 0.02, 5 + j * 5.5, 0.7, 0.7, { k: 3, color: '#ffd9a0' });
   npc(59.8, 26.4, { y: CSY, ry: PI * 1.1, pose: 'read', name: 'Actor', say: ['"But soft! What light through yonder window breaks? It is the library, and it closes at two."', 'Line? ... Line? ... LINE.', 'I am off book. The book is just near me. For comfort.'] }, null);
   npc(57.6, 25.2, { y: CSY, ry: 0.9, pose: 'read' });
-  npc(55.6, cV(5) + 0.72, { y: cY(5), ry: 0, pose: 'sit', name: 'Director', say: ['Again, from "library". And this time, mean the library.', 'We open in nine days. That is plenty. That is not plenty.', 'Want to read? Stand centre, face out, and speak to the back row. There is nobody in the back row. Speak to them anyway.'] });
+  npc(55.6, cV(5) + 0.72, { y: cY(5), ry: 0, pose: 'sit', name: 'Director', say: ['Again, from "library". And this time, mean the library.', 'We open in nine days. That is plenty. That is not plenty.', 'Want to read? Stand center, face out, and speak to the back row. There is nobody in the back row. Speak to them anyway.'] });
   npc(52.8, cV(6) + 0.72, { y: cY(6), ry: 0, pose: 'type' });
   const LINES = ['"To drop, or not to drop: that is the deadline."', '"Friends, Romans, classmates: lend me your notes."', '"Now is the winter of our disk quota."', '"All the Quad\'s a stage, and all the squirrels merely players."', '"Once more unto the Grainger, dear friends, once more."'];
-  const VERDICT = ['The director writes something down. It is a long something.', 'Somebody in the dark says "huh." In theatre, that is a rave.', 'The stage manager hands you a script. You are Tree Number Two. There is no Tree Number One.', 'A pause. Then: "Can you do it again, but taller?"', 'You got the part. It is the understudy to the understudy. You are thrilled.'];
+  const VERDICT = ['The director writes something down. It is a long something.', 'Somebody in the dark says "huh." In theater, that is a rave.', 'The stage manager hands you a script. You are Tree Number Two. There is no Tree Number One.', 'A pause. Then: "Can you do it again, but taller?"', 'You got the part. It is the understudy to the understudy. You are thrilled.'];
   let aud = 0;
   ik.spot('krannert-audition', 56, 23.4, 'Read for a part', (game, s, I) => {
     const i = aud++ % LINES.length; game.hud.toast('Audition', `You plant your feet and read: ${LINES[i]} ${VERDICT[i]}`, 6000);
@@ -612,7 +612,7 @@ export function build(ik0, ctx) {
   }, { r: 0.95, y: SY });
   ik.spot('krannert-lift', TRAP[0], TRAP[1], 'Ride the trap lift up', (game, s, I) => {
     moveTo(game, I, TRAP[0], TRAP[1] + 1.4, SY); S.lift = 1.2; tone(game, 48, 0.5, { gain: 0.16, parts: [[1, 1, 'sine']] }); for (const [m, w] of [[72, 0.25], [76, 0.37], [79, 0.49], [84, 0.61]]) tone(game, m, 0.9, { ...PIANO, when: w, gain: 0.1 });
-    game.hud.toast('Ta-da!', 'You rise through the floor upstage centre. The timpanist drops a mallet.', 3600);
+    game.hud.toast('Ta-da!', 'You rise through the floor upstage center. The timpanist drops a mallet.', 3600);
   }, { r: 1.0, y: TY + 0.14 });
   ik.spot('krannert-trio', 28.9, 5.6, 'Sit in with the trio', (game, s, I) => {
     const lick = [[60, 0], [63, 0.16], [65, 0.32], [66, 0.48], [67, 0.64], [70, 0.96], [72, 1.12]]; for (const [m, w] of lick) tone(game, m, 0.5, { ...PIANO, when: w, gain: 0.14 });

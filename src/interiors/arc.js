@@ -184,7 +184,7 @@ export function build(ik, ctx) {
     o.translate(0, 0, -0.21); ik.geo({ preset: 'plastic', rough: 0.35 }, o, 0, 0.36, 26.0, { color: '#ffffff' });
     ik.box('concrete', -1.35, 0, 25.35, 1.35, 0.36, 26.65, { color: '#8f8c86', collide: true });
     ik.solidBox(-1.0, 25.7, 1.0, 26.3, 0.3, 3.0);
-    ik.spot('arc-blocki', 0, 24.2, 'Pose with the Block I', (game) => game.hud.toast('The Block I', 'Click. Orange, two and a half metres tall, and the most photographed thing in the building. Tag it #ARCLife.', 4600), { r: 2.2 });
+    ik.spot('arc-blocki', 0, 24.2, 'Pose with the Block I', (game) => game.hud.toast('The Block I', 'Click. Orange, two and a half meters tall, and the most photographed thing in the building. Tag it #ARCLife.', 4600), { r: 2.2 });
   }
   // the curved line of eight turnstiles (card readers glowing), glass gates out to the walls
   const GATE = { cx: 0, cz: 43.0, r: 10.0 };
@@ -580,7 +580,7 @@ export function build(ik, ctx) {
       ik.floorZone([[x0, 52.0], [PX1, 52.0], [PX1, 102.0], [x0, 102.0]], h);
     }
     ik.text('Indoor Pool', PX1 - 0.03, 4.4, 45.9, { w: 3.0, h: 0.6, ry: -PI / 2, bg: NAVY, fg: '#ffffff' });
-    ik.spot('arc-pool', GX + 1.0, 70.0, 'Watch the pool', (game) => game.hud.toast('ARC indoor pool', 'Fifty metres, eight lanes, a diving well with 1 m and 3 m boards. Lap swim is fast lane on the left, and the backstroke flags are five metres out.', 5200), { r: 2.4 });
+    ik.spot('arc-pool', GX + 1.0, 70.0, 'Watch the pool', (game) => game.hud.toast('ARC indoor pool', 'Fifty meters, eight lanes, a diving well with 1 m and 3 m boards. Lap swim is fast lane on the left, and the backstroke flags are five meters out.', 5200), { r: 2.4 });
     // the lifeguard's tall chair on the west deck
     { const x = -102.4, z = 70.0;
       for (const [dx, dz] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]]) ik.tube('paint', [x + dx * 1.3, PD, z + dz * 1.3], [x + dx, PD + 1.6, z + dz], 0.04, 6, { color: '#ffffff' });
@@ -1030,7 +1030,7 @@ export function build(ik, ctx) {
             const tot = sc[0] + sc[1] + sc[2], b = flag('arc.dive.best'), rec = tot > b;
             if (rec) setFlag('arc.dive.best', tot);
             setTimeout(() => {
-              g.hud.toast(`Judges: ${sc.map(v => v.toFixed(1)).join(' · ')}`, (D.q < 0.42 ? 'SMACK. A belly flop off the three metre. The Lifeguard winces; the Coach pretends to write something down. ' : D.q >= 0.8 ? 'One and a half somersaults and barely a ripple. The Coach asks if you have a free period at 6 am. ' : 'In clean, a bit short of height. Jump at the very top of the bounce. ') + `Total ${tot.toFixed(1)}${rec && b ? ', a new best' : ''}.`, 6000);
+              g.hud.toast(`Judges: ${sc.map(v => v.toFixed(1)).join(' · ')}`, (D.q < 0.42 ? 'SMACK. A belly flop off the three meter. The Lifeguard winces; the Coach pretends to write something down. ' : D.q >= 0.8 ? 'One and a half somersaults and barely a ripple. The Coach asks if you have a free period at 6 am. ' : 'In clean, a bit short of height. Jump at the very top of the bounce. ') + `Total ${tot.toFixed(1)}${rec && b ? ', a new best' : ''}.`, 6000);
               if (!once(g, 'arc.dive.first', 10, 'Off the 3 m board') && rec && b) award(g, 3, 'Diving best');
               if (tot >= 27) { once(g, 'arc.dive.27', 10, 'Three nines from the judges'); snd(g, a => a.success()); }
             }, 900);

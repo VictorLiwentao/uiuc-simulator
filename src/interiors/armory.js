@@ -496,7 +496,7 @@ export function build(ik, ctx) {
         for (let s = 0; s < 3; s++) ik.desk(X(HX + 3.2 + s * 2.8), a + 2.2, 0, { topColor: '#b99a6b' });
         ik.box('fabric', back - 0.02, 1.2, cz - 1.6, back + 0.02, 3.2, cz + 1.6, { color: c }); ik.box(PAINT, back - 0.03, 2.0, cz - 0.9, back + 0.03, 2.4, cz + 0.9, { color: '#d9b24c' });
         ik.tube('metal', [back - sx * 0.3, 0, b - 1.2], [back - sx * 0.3, 2.6, b - 1.2], 0.025, 6, { color: '#c9a84a' }); ik.box('fabric', back - sx * 0.3 - 0.01, 1.5, b - 1.2, back - sx * 0.3 + 0.01, 2.5, b - 0.2, { color: kind === 'army' ? '#b22234' : c });
-        const who = { army: ['Major Okafor', ['Land navigation lab is on the South Quad at dawn. Bring a compass, a protractor and a better attitude than last week.', 'This building was the largest unobstructed interior in the world when it opened. We still use every metre of it.']], navy: ['Lieutenant Park', ['The Navy has an office four hundred miles from the nearest ocean. We are aware. We have a very nice boat picture.', 'Drill is on the west end of the floor. Stay out of the formation unless you plan to march with it.']], air: ['Captain Lindqvist', ['Detachment 190. Aim high. Also, please stop asking if we fly the planes over the football games.', 'If you ever find a ladder behind a banner upstairs: you did not hear about it from me.']] }[kind];
+        const who = { army: ['Major Okafor', ['Land navigation lab is on the South Quad at dawn. Bring a compass, a protractor and a better attitude than last week.', 'This building was the largest unobstructed interior in the world when it opened. We still use every meter of it.']], navy: ['Lieutenant Park', ['The Navy has an office four hundred miles from the nearest ocean. We are aware. We have a very nice boat picture.', 'Drill is on the west end of the floor. Stay out of the formation unless you plan to march with it.']], air: ['Captain Lindqvist', ['Detachment 190. Aim high. Also, please stop asking if we fly the planes over the football games.', 'If you ever find a ladder behind a banner upstairs: you did not hear about it from me.']] }[kind];
         ik.npc(X(HX + 3.2), a + 1.75, { ry: 0, pose: 'type', name: who[0], seed: 500 + i, say: who[1] });
         ik.shelf(front + sx * 1.0, b - 0.5, 2.4, PI, { kind: 'books' });
         ik.table(cx, cz + 1.6, 3.4, 1.3, { topColor: '#8a6a45' }); for (const q of [-1.1, 0, 1.1]) { ik.chair(cx + q, cz + 0.7, 0, { color: c }); ik.chair(cx + q, cz + 2.5, PI, { color: c }); }
@@ -519,7 +519,7 @@ export function build(ik, ctx) {
       } else if (kind === 'lockers') {
         for (let s = 0; s < 9; s++) for (const zz of [a + 0.5, b - 0.5]) ik.box('metal', X(HX + 1.6 + s * 1.0) - 0.45, 0, zz - 0.28, X(HX + 1.6 + s * 1.0) + 0.45, 1.9, zz + 0.28, { color: s % 2 ? '#2a4a86' : '#27406f', collide: true });
         ik.box('wood', X(HX + 2.5), 0.4, cz - 0.2, X(XE - 2.5), 0.46, cz + 0.2, { color: '#c9a878' }); ik.solidBox(Math.min(X(HX + 2.5), X(XE - 2.5)), cz - 0.2, Math.max(X(HX + 2.5), X(XE - 2.5)), cz + 0.2, 0, 0.5);
-        ik.npc(cx, cz + 0.9, { ry: PI, seed: 550, name: 'Sprinter', say: ['Sixty metres is over before you have finished being nervous. Just react to the word GO.', 'I false-started once in 2023 and my relay team still brings it up at dinner.'] });
+        ik.npc(cx, cz + 0.9, { ry: PI, seed: 550, name: 'Sprinter', say: ['Sixty meters is over before you have finished being nervous. Just react to the word GO.', 'I false-started once in 2023 and my relay team still brings it up at dinner.'] });
       } else if (kind === 'weights') {
         rect(Math.min(front, back), a + 0.4, Math.max(front, back), b - 0.4, 0.05, '#222428', 'fabric');
         for (let s = 0; s < 3; s++) { const x = X(HX + 3 + s * 3), z = cz; ik.box('metal', x - 0.6, 0, z - 0.7, x + 0.6, 0.12, z + 0.7, { color: '#2a2c30' }); for (const q of [-1, 1]) ik.tube('metal', [x + q * 0.55, 0, z - 0.5], [x + q * 0.55, 2.2, z - 0.5], 0.035, 6, { color: ORANGE }); ik.tube('chrome', [x - 1.0, 1.35, z - 0.42], [x + 1.0, 1.35, z - 0.42], 0.016, 6); for (const q of [-1, 1]) ik.geo('matte', new THREE.CylinderGeometry(0.22, 0.22, 0.1, 14), x + q * 0.85, 1.35, z - 0.42, { rz: PI / 2, color: '#1c1c1f' }); ik.solidBox(x - 0.65, z - 0.75, x + 0.65, z + 0.2, 0, 2.2); }
@@ -580,8 +580,8 @@ export function build(ik, ctx) {
   const FX = -54, FCOL = [-1.3, 0, 1.3], FRANK = [-2.1, -0.7, 0.7, 2.1];
   { let n = 0; for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) { if (r === 0 && c === 2) continue; ik.npc(FX + FCOL[c], 24 + FRANK[r], { seed: 101 + n * 7, look: ATH(3) }); tag({ tag: 'cadet', ox: FCOL[c], oz: FRANK[r] }); n++; } }
   ik.npc(-49.6, CZ, { ry: -PI / 2, name: 'Drill Sergeant', seed: 99 }); tag({ tag: 'sgt' });
-  ik.npc(X_START + 3.4, CZ - RO - 1.6, { ry: PI * 0.9, name: 'Timekeeper', seed: 131, say: ['Two hundred metres, counter-clockwise, like every track on earth. White line to white line.', 'Bronze is forty-two, silver thirty-five, gold thirty-one. The building has seen faster, but not from someone in jeans.'] });
-  ik.npc(JX - 1.5, JZ - 2.4, { ry: 0, name: 'Jumps Coach', seed: 141, say: ['Start at the far end of the runway, sprint, and press E as close to the white board as you dare. Past the red plasticine is a foul.', 'Six metres gets you a nod. Seven gets you a scholarship conversation.'] });
+  ik.npc(X_START + 3.4, CZ - RO - 1.6, { ry: PI * 0.9, name: 'Timekeeper', seed: 131, say: ['Two hundred meters, counter-clockwise, like every track on earth. White line to white line.', 'Bronze is forty-two, silver thirty-five, gold thirty-one. The building has seen faster, but not from someone in jeans.'] });
+  ik.npc(JX - 1.5, JZ - 2.4, { ry: 0, name: 'Jumps Coach', seed: 141, say: ['Start at the far end of the runway, sprint, and press E as close to the white board as you dare. Past the red plasticine is a foul.', 'Six meters gets you a nod. Seven gets you a scholarship conversation.'] });
   for (const [x, row] of [[-40, 1], [-33, 2], [-27.5, 0], [-20, 3], [19, 2], [24, 1], [31, 3], [38.5, 0], [43, 2]]) { ik.npc(x, BLZ + row * ROW + 0.3, { y: 0.4 * (row + 1) - 0.45, ry: PI, pose: 'sit', seed: 201 + Math.round(x) }); tag({ tag: 'fan' }); }
 
   // ================================================================== things to do
@@ -640,7 +640,7 @@ export function build(ik, ctx) {
   }, { r: 1.9 });
   ik.spot('armory-view', 0, Z0 - 0.9, 'Lean on the balcony rail', (g) => {
     const first = award(g, 10, 'The Armory balcony', 'armory.view');
-    g.hud.toast('The balcony', 'A hundred and twenty metres of floor under one roof, no columns anywhere: when it opened in 1914 this was the largest unobstructed room in the world.' + (first ? '' : ' Somebody down there just false-started.'), 5600);
+    g.hud.toast('The balcony', 'A hundred and twenty meters of floor under one roof, no columns anywhere: when it opened in 1914 this was the largest unobstructed room in the world.' + (first ? '' : ' Somebody down there just false-started.'), 5600);
   }, { y: UY, r: 2.2 });
   ik.spot('armory-banner', -XB + 0.9, CZ, 'Look behind the banner', (g) => {
     put(g, -50.6, CZ, CAT, PI / 2);
@@ -723,7 +723,7 @@ export function build(ik, ctx) {
         else {
           const rec = best('armory.jump', dist, false), lost = JX - jump.x0;
           if (!award(g, 8, 'First long jump', 'armory.jumpDone')) { try { g.fun.award(1, 'Long jump', { quiet: true }); } catch { /* */ } }
-          if (dist >= 6) award(g, 12, 'Six metres in the Armory pit', 'armory.jump6');
+          if (dist >= 6) award(g, 12, 'Six meters in the Armory pit', 'armory.jump6');
           g.hud.toast(`Long jump: ${dist.toFixed(2)} m${dist >= 6 ? '  GOLD' : dist >= 5 ? '  SILVER' : ''}`, `You took off ${lost.toFixed(2)} m behind the board. ` + (rec ? 'Personal best, on the board.' : `Your best is ${fmt(I().flags['armory.jump'])} m.`) + (dist < 5 ? ' More speed on the runway.' : ''), 5200);
         }
       }

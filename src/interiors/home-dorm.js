@@ -148,7 +148,7 @@ const PALS = [
   { wall: '#ebe3e6', accent: '#f2b134', accent2: '#5d3a7a', carpet: '#5a4a63', carpet2: '#75647e', sofa: '#7a3fa0', door: '#a3845f', rug: '#4a3360' },
 ];
 const NAMES = ['Maya', 'Jordan', 'Priya', 'Diego', 'Hannah', 'Wei', 'Aaliyah', 'Noah', 'Sofia', 'Ethan', 'Mei', 'Lucas', 'Zoe', 'Arjun', 'Grace', 'Mateo', 'Chloe', 'Kwame', 'Emma', 'Jin', 'Nia', 'Owen', 'Camila', 'Raj', 'Ella', 'Tyler', 'Yuki', 'Ben', 'Lena', 'Sam', 'Ava', 'Marcus', 'Isha', 'Cole'];
-const NOTES = ['gone to Grainger. back never', 'late night snack run @ 10?', 'WHO took my tupperware', 'lab due 11:59. do not knock', 'knock if you have snacks', 'at the ARC. yes, really', 'floor dinner 6 pm!!', 'I-L-L ...', 'I-N-I !!!', 'squirrel got in again', 'nap in progress zzz', '8 ams attended:  ||', 'free ramen. ask inside', 'LOST: one grey sock', 'the 22 bus was full AGAIN', 'corn.', 'do NOT microwave fish', 'movie night: you pick', 'quiet hrs = quiet', 'be back after my exam (pray)'];
+const NOTES = ['gone to Grainger. back never', 'late night snack run @ 10?', 'WHO took my tupperware', 'lab due 11:59. do not knock', 'knock if you have snacks', 'at the ARC. yes, really', 'floor dinner 6 pm!!', 'I-L-L ...', 'I-N-I !!!', 'squirrel got in again', 'nap in progress zzz', '8 ams attended:  ||', 'free ramen. ask inside', 'LOST: one gray sock', 'the 22 bus was full AGAIN', 'corn.', 'do NOT microwave fish', 'movie night: you pick', 'quiet hrs = quiet', 'be back after my exam (pray)'];
 const THEMES = ['The Cornfield', 'Squirrel Sanctuary', 'Quad Squad', "Alma's Attic", 'The Morrow Plot', 'Late Night Crew', 'North of Green', 'Bus 22 Survivors', 'The Bell Tower'];
 const RA_DIAL = ['In class', 'On rounds', 'Napping', 'Dining hall', 'Studying', 'Right behind you'];
 
@@ -272,7 +272,7 @@ function dorm(ik, ctx, H) {
   // bulletin board between the stair door and the mail room
   panel(ik, 5.35, 1.6, LZ - 0.03, 1.5, 1.1, PI, (g, W, Hh) => {
     g.fillStyle = '#b98d5a'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#c9a36d'; g.fillRect(8, 8, W - 16, Hh - 16);
-    const fly = [['FLOOR MEETING', 'ask your RA', '#fff6c9'], ['LOST', 'one grey sock. beloved.', '#ffffff'], ['QUIET HOURS', '11 pm to 8 am', '#cfe6ff'], ['BROOMBALL', 'sign-ups at the desk', '#ffd9c4'], ['MOVIE NIGHT', 'floor lounge, Friday', '#dff5d0'], ['FREE', 'couch. you carry it.', '#f1dcff']];
+    const fly = [['FLOOR MEETING', 'ask your RA', '#fff6c9'], ['LOST', 'one gray sock. beloved.', '#ffffff'], ['QUIET HOURS', '11 pm to 8 am', '#cfe6ff'], ['BROOMBALL', 'sign-ups at the desk', '#ffd9c4'], ['MOVIE NIGHT', 'floor lounge, Friday', '#dff5d0'], ['FREE', 'couch. you carry it.', '#f1dcff']];
     fly.forEach(([t, s, c], i) => { const x = 18 + (i % 3) * (W - 36) / 3, y = 18 + Math.floor(i / 3) * (Hh - 36) / 2, w = (W - 36) / 3 - 10, h = (Hh - 36) / 2 - 10;
       g.save(); g.translate(x + w / 2, y + h / 2); g.rotate(((i * 37) % 7 - 3) * 0.012); g.fillStyle = c; g.fillRect(-w / 2, -h / 2, w, h);
       g.fillStyle = '#1d2733'; g.textAlign = 'center'; g.font = `800 ${Hh * 0.062}px ${SANS}`; g.fillText(t, 0, -h * 0.18); g.font = `500 ${Hh * 0.045}px ${SANS}`; wrapText(g, s, 0, h * 0.12, w * 0.9, Hh * 0.055);
@@ -298,7 +298,7 @@ function dorm(ik, ctx, H) {
   ik.solidBox(5.5, 17.2, 9.4, 17.8, 0, 2);
   sign(ik, 'PACKAGE LOCKERS', 7.4, 2.25, 17.78, 2.6, 0.26, PI, { bg: '#26282c' });
   ik.bin(5.7, 12.0, { color: '#2e6da4' });
-  const MAIL = ['A flyer from a club you signed up for on Quad Day and never attended. They have not given up on you.', 'A postcard from home. The dog signed it.', 'Empty. As is tradition.', 'A package slip! For your neighbour. Wrong box.', 'A credit card offer addressed to "Current Resident or Squirrel".', 'The receipt for your replacement i-card. You found the old one yesterday.'];
+  const MAIL = ['A flyer from a club you signed up for on Quad Day and never attended. They have not given up on you.', 'A postcard from home. The dog signed it.', 'Empty. As is tradition.', 'A package slip! For your neighbor. Wrong box.', 'A credit card offer addressed to "Current Resident or Squirrel".', 'The receipt for your replacement i-card. You found the old one yesterday.'];
   let mi = Math.floor(r() * MAIL.length);
   ik.spot('dorm-mail', 11.0, 14.5, 'Check your mailbox', (g) => { blip(g, 600, 0.05, 'square', 0.05); toast(g, 'Mailbox ' + (100 + (H.seed | 0) % 160), MAIL[mi++ % MAIL.length], 5200); once(g, I, 'dorm.mail', 5, 'Checked the mail'); }, { r: 1.3 });
 
@@ -469,7 +469,7 @@ function dorm(ik, ctx, H) {
   ik.poster(-1.45, Y1 + 1.6, 25.575, 0.6, 0.85, PI, { title: ps[3][0], sub: ps[3][1], colors: pc[Math.floor(r() * 4)] });
   const yL = Y1 + 2.5;
   const fairy = stringLights(ik, [[-1.97, yL, 21.2], [-1.97, yL, 25.57], [1.97, yL, 25.57], [1.97, yL, 21.2]]);
-  ik.spot('dorm-fairy', 0.55, 21.0, 'Flip the string lights', (g) => { fairy.set(!fairy.on); blip(g, fairy.on ? 1200 : 700, 0.05, 'square', 0.05); toast(g, 'String lights', fairy.on ? 'Cozy mode: on. This is technically a fire code grey area.' : 'Off. The room looks like a room again.', 2800); }, { r: 0.8, y: Y1 });
+  ik.spot('dorm-fairy', 0.55, 21.0, 'Flip the string lights', (g) => { fairy.set(!fairy.on); blip(g, fairy.on ? 1200 : 700, 0.05, 'square', 0.05); toast(g, 'String lights', fairy.on ? 'Cozy mode: on. This is technically a fire code gray area.' : 'Off. The room looks like a room again.', 2800); }, { r: 0.8, y: Y1 });
   const FRIDGE = ['Half a deep-dish pizza from Green Street. A treasure. Your roommate has written their name on the box.', 'Three energy drinks and one sad carrot.', 'A water filter jug with no filter in it. It is just a jug.', 'Dining hall cookies, wrapped in a napkin like contraband.', 'Milk. The date says last month. You close the fridge gently.'];
   let fi = Math.floor(r() * 5);
   ik.spot('dorm-fridge', 0.95, 21.6, 'Open the mini fridge', (g) => { blip(g, 240, 0.1, 'sine', 0.06); toast(g, 'Mini fridge', FRIDGE[fi++ % FRIDGE.length], 4600); }, { r: 0.75, y: Y1 });
@@ -478,7 +478,7 @@ function dorm(ik, ctx, H) {
     pokes++;
     if (pokes === 1) toast(g, 'Laundry pile', 'The pile shifts. Something in there is still damp.');
     else if (pokes === 2) toast(g, 'Laundry pile', 'You find a hoodie you thought you lost in September.');
-    else if (pokes === 3) { toast(g, 'Laundry pile', 'Under it all: the grey sock from the LOST flyer in the lobby. Reunited.', 5000); once(g, I, 'dorm.sock', 12, 'Found the lost sock'); }
+    else if (pokes === 3) { toast(g, 'Laundry pile', 'Under it all: the gray sock from the LOST flyer in the lobby. Reunited.', 5000); once(g, I, 'dorm.sock', 12, 'Found the lost sock'); }
     else toast(g, 'Laundry pile', 'The pile has reached structural maturity. Best not to disturb it.');
   }, { r: 0.8, y: Y1 });
   ik.spot('dorm-nap', 0, 23.4, 'Nap in your loft', (g) => { toast(g, 'Nap', any(['You nap for twenty minutes. It was three hours.', 'You lie down "just for a second". The ceiling has a glow-in-the-dark star someone left in 2011.', 'Power nap. You wake up not knowing what year it is.']), 4600); once(g, I, 'dorm.nap', 5, 'Loft nap'); }, { r: 0.8, y: Y1 });
@@ -609,7 +609,7 @@ function dorm(ik, ctx, H) {
   ik.spot('dorm-button', Lc - 0.9, 19.1, 'Press the button', (g) => { if (alarm.t >= 0) return; startAlarm(g, ALARM[Math.min(alarm.n, 2)]); alarm.n++; once(g, I, 'dorm.button', 5, 'Pressed the button'); }, { r: 1.0, y: Y1 });
   ik.spot('dorm-popcorn', -12.7, 16.8, 'Microwave some popcorn', (g) => {
     if (Math.random() < 0.3) startAlarm(g, 'You burnt the popcorn. The smoke detector has opinions. Everyone on the floor now knows your face.');
-    else { blip(g, 1900, 0.3, 'sine', 0.06); toast(g, 'Microwave', any(['Pop. Pop pop. Popopopop. Perfect. The lounge smells like a movie theatre.', 'Two minutes thirty. You stood guard the whole time, like a responsible adult.'])); give(g, 1, 'Popcorn'); }
+    else { blip(g, 1900, 0.3, 'sine', 0.06); toast(g, 'Microwave', any(['Pop. Pop pop. Popopopop. Perfect. The lounge smells like a movie theater.', 'Two minutes thirty. You stood guard the whole time, like a responsible adult.'])); give(g, 1, 'Popcorn'); }
   }, { r: 1.0, y: Y1 });
 
   // ================================================================== lights (a set per storey) and the per-frame life
@@ -945,7 +945,7 @@ function greek(ik, ctx, H) {
         let dg = 0;
         ik.spot('greek-boxes', 2.0, 15.0, 'Dig through the formal boxes', (g) => { const t = DIG[Math.min(dg, 2)]; dg++; toast(g, dg >= 3 ? 'The lost gavel!' : 'Formal boxes', dg > 3 ? 'Nothing but tinsel now. So much tinsel.' : t, 5200);
           if (dg === 3) { bell(g, 1180, 0.18); once(g, I, 'greek.oldgavel', 10, 'Found the lost gavel'); } }, { r: 1.0, y });
-        ik.spot('greek-oldcomp', 1.3, 14.3, 'Study the 1978 composite', (g) => { toast(g, `${LT.words}, 1978`, soro ? 'Feathered hair as far as the eye can see. One person is clearly wearing a sleeping bag as a dress.' : 'Every single person has the same moustache. Including, somehow, the house dog.'); once(g, I, 'greek.oldcomp', 3, 'Old composite'); }, { r: 0.9, y });
+        ik.spot('greek-oldcomp', 1.3, 14.3, 'Study the 1978 composite', (g) => { toast(g, `${LT.words}, 1978`, soro ? 'Feathered hair as far as the eye can see. One person is clearly wearing a sleeping bag as a dress.' : 'Every single person has the same mustache. Including, somehow, the house dog.'); once(g, I, 'greek.oldcomp', 3, 'Old composite'); }, { r: 0.9, y });
       }
     }
   }
@@ -1069,7 +1069,7 @@ function house(ik, ctx, H) {
   for (let k = 0; k < 3; k++) ik.boxC('matte', 2.6 + k * 0.35, 0.02, 1.9, 0.11, 0.1, 0.28, { ry: 0.2 * k, color: ['#2b2d30', '#f2efe8', '#7a4a3a'][k] });
   const porchL = stringLights(ik, [[-4.45, 2.4, 0.05], [4.45, 2.4, 0.05]], { colors: ['#ffd27a', '#fff1dc'], gap: 0.4 });
   let sits = 0;
-  ik.spot('house-couch', -2.9, 1.0, 'Sit on the porch couch', (g) => { sits++; toast(g, 'Porch couch', ['It has been outside since 2014. It has seen things. It is extremely comfortable.', 'A neighbour waves. A squirrel judges. A bus goes by. This is the good life.', 'You sink a little further. The couch has accepted you as one of its own.'][(sits - 1) % 3]); once(g, I, 'house.couch', 5, 'Porch sitter'); }, { r: 1.0 });
+  ik.spot('house-couch', -2.9, 1.0, 'Sit on the porch couch', (g) => { sits++; toast(g, 'Porch couch', ['It has been outside since 2014. It has seen things. It is extremely comfortable.', 'A neighbor waves. A squirrel judges. A bus goes by. This is the good life.', 'You sink a little further. The couch has accepted you as one of its own.'][(sits - 1) % 3]); once(g, I, 'house.couch', 5, 'Porch sitter'); }, { r: 1.0 });
   // ================================================================== living room and kitchen
   rm(ik, -4.5, 2.6, 1, 8.6, { h: GH, noWalls: 's', floor: 'oak', walls: 'plaster', wallColor: wallC, ceil: 'ceiling', doors: { w: [[4.2, 6.4, 2.2]] }, windows: { e: [[4.2, 6.6, 0.9, 2.2]] } });
   ik.box('fabric', -3.6, 0, 3.6, -0.2, 0.014, 7.4, { color: accent });
@@ -1145,7 +1145,7 @@ function house(ik, ctx, H) {
     for (const s of [-1, 1]) { ik.cyl('metal', cx + s * 0.85, SY, cz + 1.2, 0.012, 0.012, 1.1, {}); ik.cyl('chrome', cx + s * 0.85, SY + 1.1, cz + 1.2, 0.22, 0.22, 0.008, { color: '#d9b25a', seg: 16 }); }
     ik.stool(cx, cz + 2.0, { y: SY, h: 0.5 });
     ik.box('matte', sx1 - 1.0, SY, cz - 0.5, sx1 - 0.3, SY + 0.8, cz + 0.4, { color: '#17191d', collide: true });
-    ik.npc(sx1 - 1.5, cz - 1.5, { y: SY, ry: -PI / 2, name: mates[1], say: ['We are called "Bus 22". We have one song. It is eleven minutes long.', 'Hit the drums. Go on. The neighbours already hate us.'] });
+    ik.npc(sx1 - 1.5, cz - 1.5, { y: SY, ry: -PI / 2, name: mates[1], say: ['We are called "Bus 22". We have one song. It is eleven minutes long.', 'Hit the drums. Go on. The neighbors already hate us.'] });
     ik.poster(cx, SY + 1.5, sz1 - 0.02, 1.0, 1.3, PI, { title: 'BUS 22', sub: 'live in this basement. one night only. every night.', colors: ['#1d1f21', accent, '#ffffff'] });
     let hits = 0; const PAT = [70, 180, 70, 70, 180, 300, 70, 180];
     ik.spot('house-drums', cx, cz + 0.1, 'Hit the drums', (g) => { const f = PAT[hits % 8]; blip(g, f, f > 200 ? 0.05 : 0.14, f > 150 ? 'square' : 'sine', 0.16); hits++; if (hits === 16) { toast(g, 'House band', 'Sixteen bars, perfectly adequate. You are in the band now. Practice is Thursday.'); once(g, I, 'house.drums', 10, 'Joined the band'); } }, { r: 1.1, y: SY });
@@ -1164,7 +1164,7 @@ function house(ik, ctx, H) {
     sg.position.set(cx + 1, SY + 0.52, cz); ik.root.add(sg); squirrel = { sg, t: 0, mad: 0 };
     let took = 0;
     ik.spot('house-hoard', cx - 0.1, cz, 'Borrow an acorn', (g) => { took++; squirrel.mad = 1.2; for (let k = 0; k < 3; k++) setTimeout(() => blip(g, 2400 + k * 300, 0.05, 'square', 0.05), k * 70);
-      if (took <= 3) { give(g, 3, 'Borrowed acorn'); toast(g, 'The hoard', ['You take one acorn. The squirrel watches. The squirrel is doing maths.', 'A second acorn. The squirrel has stopped blinking.', 'A third. The squirrel makes a small sound like a kettle.'][took - 1]); }
+      if (took <= 3) { give(g, 3, 'Borrowed acorn'); toast(g, 'The hoard', ['You take one acorn. The squirrel watches. The squirrel is doing math.', 'A second acorn. The squirrel has stopped blinking.', 'A third. The squirrel makes a small sound like a kettle.'][took - 1]); }
       else { charge(g, 2); toast(g, 'The hoard', 'The squirrel takes two back, with interest. You have been audited.', 4600); once(g, I, 'house.audit', 8, 'Audited by a squirrel'); took = 0; } }, { r: 1.2, y: SY });
   }
   // ================================================================== lights and life
