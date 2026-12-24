@@ -38,7 +38,7 @@ export function fly(W, { from, way, how = 'swing', secs = 14, fps = 60, go = 0.3
     if (A.mode === 'swing' && !C.swingHeld && hold && prev) hold = true;
     wants.push(hold); const lag = Math.round(late / dt), h = wants[Math.max(0, wants.length - 1 - lag)]; C.swingHeld = h; C.swingPress = h && !prev; prev = h;
     A.easeCam(dt); if (!A.mode) {   // on your own feet: at the start a run and a jump; later the flight is over
-      if (path.length && !low || left) break; const sp = 9; P.pos.x += wish.x * sp * dt; P.pos.z += wish.z * sp * dt; P.speed = sp; P.facing = C.camYaw; if ((P.pos.x - from[0]) ** 2 + (P.pos.z - from[2]) ** 2 > hop * hop) { left = t || 1e-6; A.jump(10.5); A.vel.x = wish.x * sp; A.vel.z = wish.z * sp; }
+      if (path.length && !low || left) break; const sp = 10.9; P.pos.x += wish.x * sp * dt; P.pos.z += wish.z * sp * dt; P.speed = sp; P.facing = C.camYaw; if ((P.pos.x - from[0]) ** 2 + (P.pos.z - from[2]) ** 2 > hop * hop) { left = t || 1e-6; A.jump(10.5); A.vel.x = wish.x * sp; A.vel.z = wish.z * sp; }
     } else { A.update(dt, C); A.lateUpdate(dt); }
     const bx = P.pos.x, by = P.pos.y + 1, bz = P.pos.z; path.push([t, bx, by, bz, A.mode || 'ground']);
     if (line) { const vx = q.x - bx, vy = q.y - by, vz = q.z - bz, vl = vx * vx + vy * vy + vz * vz; for (let j = 0; j < n; j++) { if (taken[j]) continue; const ax = line[j * 3] - bx, ay = line[j * 3 + 1] - by, az = line[j * 3 + 2] - bz, u = vl > 1e-6 ? Math.min(1, Math.max(0, (ax * vx + ay * vy + az * vz) / vl)) : 0; if ((ax - vx * u) ** 2 + (az - vz * u) ** 2 < LINE.reach.suit ** 2 && Math.abs(ay - vy * u) < LINE.reach.suit) taken[j] = 1; } }

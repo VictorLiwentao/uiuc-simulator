@@ -29,7 +29,7 @@ export function glint(u) { return u < 0.05 ? u / 0.05 : u < 0.34 ? (1 - (u - 0.0
 export const fade = (d) => (d >= SEE.far ? 0 : d <= SEE.full ? 1 : (SEE.far - d) / (SEE.far - SEE.full));
 
 // ---- lines of acorns
-export const LINE = { reach: { suit: 4, bike: 2.4, board: 2.2, foot: 1.8 }, see: 210, idle: 5, back: 420, bonus: 15, whole: 0.8 };   // taken within reach (m; fast things reach further); over after idle s without one; back after `back` s
+export const LINE = { reach: { suit: 4, bike: 2.4, board: 2.6, foot: 1.8 }, see: 210, idle: 5, back: 420, bonus: 15, whole: 0.8 };   // taken within reach (m; fast things reach further); over after idle s without one; back after `back` s
 // one acorn each, and a bonus for the share you got, whole from LINE.whole of them on: 25 to 40 for a line well flown
 export const lineWorth = (got, n) => (got ? got + Math.round(LINE.bonus * Math.min(1, got / n / LINE.whole)) : 0);
 const SCALE = [0, 2, 4, 5, 7, 9, 11];

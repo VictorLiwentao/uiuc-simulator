@@ -25,7 +25,7 @@ export class Finds {
   constructor(game) {
     this.g = game; this.fun = game.fun; this.total = STASHES.length; const s = this.fun.s, low = game.quality.key === 'low';
     if (!s.stash || typeof s.stash !== 'object') s.stash = {}; if (!s.lines || typeof s.lines !== 'object') s.lines = {};
-    this.got = s.stash; this.look = new Look(game.scene, { nests: 24, acorns: 72, glints: 72, shadows: !low });
+    this.got = s.stash; this.look = new Look(game.scene, { nests: 24, acorns: 112, glints: 128, shadows: !low });
     this.t = 0; this.pickT = 0; this.near = new Int16Array(32); this.nearN = 0; this.firm = new Uint8Array(STASHES.length); this.pops = []; this.flies = [];
     for (let i = 0; i < 4; i++) this.pops.push({ on: false, t: 0, s: null }); for (let i = 0; i < 10; i++) this.flies.push({ on: false, t: 0, x: 0, y: 0, z: 0 });
     this.chimeS = null; this.chimeN = 0; this.chimeQ = 0; this.said = 0; this.last = SQUEAKS.length * Math.random() | 0; this.quick = 0;
