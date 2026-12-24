@@ -11,13 +11,13 @@ import { BALLOONS, BALLOON_R, POP_UP, SPARE, pops } from './rules.js';
 
 const AT = { x: 57.9, z: 290.5, yaw: -1.9 }, N = BALLOONS.length, SKY = ['#e2452f', '#2f6fd0', '#f0a51e'];
 const CORN = [64.6, 266.6, 109.6, 339.4];   // the rows themselves: x0, z0, x1, z1
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _d = new THREE.Vector3(), _c = new THREE.Color();
 
 // ---------------------------------------------------------------- the defendants
 class Balloons {
   constructor(g) {
     this.g = g; const P = [[0.001, -1.0], [0.05, -1.03], [0.075, -1.09], [0.03, -1.03], [0.045, -0.99], [0.2, -0.93], [0.42, -0.79], [0.66, -0.53], [0.86, -0.2], [0.95, 0.14], [0.93, 0.42], [0.79, 0.7], [0.55, 0.89], [0.28, 0.985], [0.001, 1.01]], ge = G.lathe(P, 36), U = ge.attributes.uv, V = ge.attributes.position; for (let i = 0; i < U.count; i++) U.setY(i, (V.getY(i) + 1.1) / 2.11);
-    const map = picture(1024, 512, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = '#1a2240'; c.textAlign = 'center'; for (const x of [0.25, 0.75]) { c.font = '900 62px "Trebuchet MS", sans-serif'; c.fillText('HAPPY', x * w, h * 0.38); c.fillText('BIRTHDAY', x * w, h * 0.51); c.font = '900 30px "Trebuchet MS", sans-serif'; c.fillText('★   ★   ★', x * w, h * 0.6); } });
+    const map = picture(1024, 512, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.fillStyle = '#1a2240'; c.textAlign = 'center'; for (const x of [0.25, 0.75]) { c.font = '900 47px "Trebuchet MS", sans-serif'; c.fillText('HAPPY', x * w, h * 0.41); c.fillText('BIRTHDAY', x * w, h * 0.51); c.font = '900 30px "Trebuchet MS", sans-serif'; c.fillText('★   ★   ★', x * w, h * 0.6); } });
     const B = this.b = new THREE.InstancedMesh(ge, fogify(new THREE.MeshPhysicalMaterial({ map, roughness: 0.24, clearcoat: 0.6, clearcoatRoughness: 0.2 })), N); B.name = 'npc-balloons'; B.castShadow = true; B.frustumCulled = false; for (let i = 0; i < N; i++) B.setColorAt(i, _c.set(SKY[i]));
     const S = this.s = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.007, 0.007, 1, 5, 1).translate(0, 0.5, 0), fogify(new THREE.MeshStandardMaterial({ color: '#f3efe4', roughness: 0.8 })), N); S.name = 'npc-strings'; S.frustumCulled = false;
     // each is tied to a present
@@ -32,7 +32,7 @@ class Balloons {
       if (this.wait[i] > 0) { this.wait[i] -= dt; this.k[i] = 0; } else if (this.k[i] < 1) this.k[i] = Math.min(1, this.k[i] + dt / 1.6);
       const [x, y, z] = BALLOONS[i], k = Math.max(1e-3, ease(this.k[i])), A = this.at[i].set(x + 0.22 * Math.sin(t * 0.7 + i * 2), this.y + y * (0.35 + 0.65 * k) + 0.12 * Math.sin(t * 1.1 + i), z + 0.22 * Math.cos(t * 0.6 + i * 1.7));
       this.b.setMatrixAt(i, _m.compose(A, _q.setFromEuler(_e.set(0.08 * Math.sin(t * 0.9 + i), i * 1.1 + 0.25 * Math.sin(t * 0.3 + i) - 1.57, 0.08 * Math.cos(t * 0.8 + i))), _s.setScalar(k * BALLOON_R / 0.95)));
-      const y0 = this.y + 0.47, dx = A.x - x, dy = A.y - 1.06 * k - y0, dz = A.z - z, l = Math.hypot(dx, dy, dz) || 1; this.s.setMatrixAt(i, _m.compose(_p.set(x, y0, z), _q.setFromUnitVectors(_s.set(0, 1, 0), new THREE.Vector3(dx / l, dy / l, dz / l)), _s.set(1, this.k[i] > 0 ? l : 1e-3, 1)));
+      const y0 = this.y + 0.47, dx = A.x - x, dy = A.y - 1.06 * k - y0, dz = A.z - z, l = Math.hypot(dx, dy, dz) || 1; this.s.setMatrixAt(i, _m.compose(_p.set(x, y0, z), _q.setFromUnitVectors(_s.set(0, 1, 0), _d.set(dx / l, dy / l, dz / l)), _s.set(1, this.k[i] > 0 ? l : 1e-3, 1)));
     }
     this.b.instanceMatrix.needsUpdate = this.s.instanceMatrix.needsUpdate = true;
   }
@@ -76,7 +76,7 @@ class Kernel extends NPC {
     for (let i = 0; i < 30; i++) { const a = i * 2.4, l = 0.16 + 0.12 * ((i * 5) % 7) / 6, r = 0.02 + 0.04 * ((i * 3) % 5) / 4, zt = Z(1); parts.push([G.tube([[Math.sin(a) * r * 0.5, y(0.97), Math.cos(a) * r * 0.5 + zt], [Math.sin(a) * r * 1.6, y(1) + 0.09, Math.cos(a) * r * 1.6 + zt], [Math.sin(a) * (r + l * 0.55), y(1) + 0.08 + 0.03 * (i % 3), Math.cos(a) * (r + l * 0.55) + zt], [Math.sin(a) * (r + l), y(1) - 0.06 - 0.05 * (i % 4), Math.cos(a) * (r + l) + zt]], 0.0042, 9, 4), i % 3 ? '#d9a55a' : '#8e4f24']); }
     // collar and tie
     const fz = (yy) => { const t = (yy - Y0) / H; return R(t) + Z(t) + 0.034; }, T0 = F - 0.205; for (const s of [-1, 1]) parts.push([G.strip([[s * 0.008, T0 + 0.012, fz(T0) + 0.006], [s * 0.05, T0 + 0.022, fz(T0) + 0.004], [s * 0.092, T0 + 0.012, fz(T0) - 0.016]], (u) => 0.03 * (1 - 0.75 * u), { side: [0, 1, 0], n: 6 }), '#fbfaf5']);
-    const tie = []; for (let i = 0; i <= 6; i++) { const yy = T0 - 0.012 - i * 0.072; tie.push([0, yy, fz(yy) + 0.008]); } parts.push([G.strip(tie, (u) => (u > 0.88 ? 0.052 * (1 - (u - 0.88) / 0.12) + 0.001 : 0.019 + 0.037 * u), { n: 34, side: [1, 0, 0], cup: 0.12 }), (x, yy) => (Math.floor((yy + x * 0.7) * 26) % 3 ? '#20345f' : '#e2602a')], [G.lathe([[0.001, -0.022], [0.016, -0.022], [0.027, 0.018], [0.001, 0.02]], 10).scale(1, 1, 0.6).translate(0, T0, fz(T0) + 0.012), '#20345f']);
+    const tie = []; for (let i = 0; i <= 6; i++) { const yy = T0 - 0.012 - i * 0.072; tie.push([0, yy, fz(yy) + 0.008]); } parts.push([G.strip(tie, (u) => (u > 0.88 ? 0.052 * (1 - (u - 0.88) / 0.12) + 0.001 : 0.019 + 0.037 * u), { n: 34, side: [1, 0, 0], cup: 0.12 }), (x, yy) => (yy > T0 - 0.4 ? '#d4512a' : '#b8421f')], [G.lathe([[0.001, -0.022], [0.016, -0.022], [0.027, 0.018], [0.001, 0.02]], 10).scale(1, 1, 0.6).translate(0, T0, fz(T0) + 0.012), '#b8421f']);
     const wrapM = whole(parts, mat('sheet'), 'npc-husk'); ch.chest.add(wrapM);
     // the briefcase
     const sh = new THREE.Shape(), bw = 0.19, bh = 0.13, br = 0.03; sh.moveTo(-bw + br, -bh); sh.lineTo(bw - br, -bh); sh.quadraticCurveTo(bw, -bh, bw, -bh + br); sh.lineTo(bw, bh - br); sh.quadraticCurveTo(bw, bh, bw - br, bh); sh.lineTo(-bw + br, bh); sh.quadraticCurveTo(-bw, bh, -bw, bh - br); sh.lineTo(-bw, -bh + br); sh.quadraticCurveTo(-bw, -bh, -bw + br, -bh);

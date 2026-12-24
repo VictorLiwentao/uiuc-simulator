@@ -128,7 +128,7 @@ class Gus extends NPC {
     if (d < 7 && !talk) ch.setAct(null);
     // blowing at one leaf, for hours
     const sw = Math.sin(this.t * 1.15); reach(ch, ch.arms[0], -0.3 + sw * 0.14, 1.02 + 0.02 * Math.sin(this.t * 31) * (d < 12 ? 0.3 : 0), 0.3, [1, -0.8, -0.5]);
-    if (d < 26 && !talk && (this.puff = (this.puff || 0) - dt) < 0) { this.puff = 0.34; const v = this.noz.localToWorld(_p.set(0, -0.85, 0)), a = this.yaw + sw * 0.3; f.fx.emit('leaf', v.x, Math.max(0.12, v.y - 0.25), v.z, { vel: new THREE.Vector3(Math.sin(a) * 4.2, 1.1, Math.cos(a) * 4.2), speed: 0.7, size: 0.09, life: 1.3, colors: COLS }); if (d < 13) f.sfx.noise(0, 0.36, 170, 210, 0.018 * (1 - d / 13), 'bandpass', 2); }
+    if (d < 26 && !talk && (this.puff = (this.puff || 0) - dt) < 0) { this.puff = 0.34; const v = this.noz.localToWorld(_p.set(0, -0.85, 0)), a = this.yaw + sw * 0.3; f.fx.emit('leaf', v.x, Math.max(0.12, v.y - 0.25), v.z, { vel: _s.set(Math.sin(a) * 4.2, 1.1, Math.cos(a) * 4.2), speed: 0.7, size: 0.09, life: 1.3, colors: COLS }); if (d < 13) f.sfx.noise(0, 0.36, 170, 210, 0.018 * (1 - d / 13), 'bandpass', 2); }
   }
   arms(ch, k) { for (const a of ch.arms) { const q0 = a.sh.quaternion.clone(), q1 = a.el.quaternion.clone(); reach(ch, a, a.s * 0.13, 1.83, 0.06, [1, 0.2, 0.3]); const s = a.sh.quaternion.clone(), e = a.el.quaternion.clone(); a.sh.quaternion.copy(q0).slerp(s, k); a.el.quaternion.copy(q1).slerp(e, k); } this.noz.visible = true; ch.head.rotateX(0.12 * k); }
   // does what you are doing now send a pile up? Its number, or -1. at: a stomp or a jump that came down there
@@ -176,7 +176,7 @@ export default {
           for (let j = 0; j < N; j++) { const A = n.L.at[j]; if (n.L.t[j] < 0 && Math.hypot(A.x - P.pos.x, A.z - P.pos.z) < 1 && P.pos.y < 0.3 && !(st.r > st.t)) { st.r = st.t + 4; fun.sfx.noise(0, 0.3, 2600, 1400, 0.08, 'bandpass', 0.8); g.hud.toast('Gus', K('Don\'t WALK! Jump, then press C!', 'Don\'t WALK! Jump, then tap Dive!'), 2600); } }
           return;
         }
-        n.send(i, k); st.n++; st.w = 0; n.shock = 1.5; n.zeal = 1.6; fun.ui.callout(st.n === N ? 'ALL EIGHT!' : ['FLUMP!', 'WHOOSH!', 'FWUMP!', 'KA-RUSTLE!'][st.n % 4], '#ffb347'); fun.sfx.coin(); g.hud.toast('Gus', SAYS[st.n - 1], 2800);
+        n.send(i, k); st.n++; st.w = 0; n.shock = 1.5; n.zeal = 1.6; fun.ui.callout(st.n === N ? 'ALL EIGHT!' : ['FLUMP!', 'WHOOSH!', 'FWUMP!', 'KA-RUSTLE!'][st.n % 4], '#ffb347'); fun.sfx.coin(); if (!(st.sd > st.t) && st.n < N) { st.sd = st.t + 3.4; g.hud.toast('Gus', SAYS[st.n - 1], 2800); }   // (one thing at a time: a quick player would get a column of him)
       },
       objective(st) { const n = me(), P = g.player.pos; let b = null, bd = 1e9; if (n.L) for (let i = 0; i < N; i++) if (n.L.t[i] < 0) { const A = n.L.at[i], d = Math.hypot(A.x - P.x, A.z - P.z); if (d < bd) { bd = d; b = A; } } return { label: 'Dive into a leaf pile', x: b ? b.x : AT.x, z: b ? b.z : AT.z, progress: `${st.n} / ${N} piles`, frac: st.n / N }; },
       cleanup() { const n = me(); n.zeal = 0; n.land = null; },

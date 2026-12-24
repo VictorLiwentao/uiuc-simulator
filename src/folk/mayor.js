@@ -54,11 +54,12 @@ class Mayor extends NPC {
   crowd() {
     const sq = this.g.activities && this.g.activities.squirrels; if (!sq || !sq.troupe || this.T) return; this.sq = sq; const T = this.T = sq.troupe(VOTERS + 1, { surf: 'ground' }); this.g.scene.add(T.mesh); T.mesh.castShadow = false; this.V = T.list.slice(0, VOTERS); this.M = T.list[VOTERS];
     this.V.forEach((s, i) => { const row = i < 5 ? 0 : 1, k = row ? i - 5 : i, n = row ? 6 : 5, a = (k - (n - 1) / 2) * (row ? 0.4 : 0.44) + 0.28, r = row ? 3.0 : 2.15; s.home = at(Math.sin(a) * r, Math.cos(a) * r); s.far = at(Math.sin(a * 1.5) * 15, Math.cos(a * 1.5) * 15); s.scale = 1.12 + (i % 4) * 0.09; s.fan = i === 1 || i === 3 || i === 7; const p = s.fan ? s.home : s.far; s.wp.set(p[0], this.y, p[1]); s.hidden = !s.fan; s.tgt = Float32Array.from(POSES.SIT); s.wait = i * 0.13; });
+    for (const k of ['iCoatA', 'iCoatB', 'iCoatC']) { const a = T.mesh.geometry.getAttribute(k); a.copyAt(VOTERS, a, 0); if (k === 'iCoatA') a.setXYZ(VOTERS, 0.36, 0.115, 0.035); a.needsUpdate = true; }   // (chestnut, as his name says)
     const M = this.M; M.scale = 2.75; M.tgt = Float32Array.from(POSES.SIT); M.wp.set(...[at(0.02, -0.03)].flatMap(([x, z]) => [x, this.y + TOP, z])); M.q.setFromAxisAngle(Y, STAGE.yaw); M.yaw = STAGE.yaw;
     // the hat and the sash of office, on his own bones
     const hat = whole([[G.lathe([[0.001, 0.046], [0.0215, 0.046], [0.0222, 0.044], [0.0195, 0.02], [0.0205, 0.002], [0.034, 0.0032], [0.036, 0.0045], [0.036, 0.0022], [0.034, 0.0], [0.001, -0.001]], 30), '#1c1d24'], [G.lathe([[0.0207, 0.0025], [0.0212, 0.003], [0.0206, 0.013], [0.0198, 0.013]], 30), '#e2602a'], [G.ball(0.0032, 8).translate(0.0205, 0.008, 0.004), '#d9a441']], mat('gloss'), 'npc-tophat');
     const pts = []; for (let i = 0; i <= 36; i++) { const a = i / 36 * 6.2832, z = 0.004 + 0.03 * Math.cos(a), r = 0.0455 - 0.0155 * clamp((z + 0.03) / 0.09); pts.push([r * Math.cos(a), 0.079 + 0.002 + (r + 0.0025) * Math.sin(a), z]); } const sash = G.strip(pts, () => 0.0085, { n: 60, side: [0.25, 0, 1], m: 4 });
-    const ro = [[sash, '#e2602a']]; for (let i = 0; i < 10; i++) { const a = i / 10 * 6.2832; ro.push([G.ball(0.0042, 6).scale(1, 0.45, 1).translate(0.02 + Math.cos(a) * 0.0082, 0.041, 0.018 + Math.sin(a) * 0.0082), i % 2 ? '#fbf3df' : '#20345f']); } ro.push([G.ball(0.0065, 10).scale(1, 0.5, 1).translate(0.02, 0.0398, 0.018), '#f1c542']);
+    const ro = [[sash, '#f6eed8']]; for (let i = 0; i < 10; i++) { const a = i / 10 * 6.2832; ro.push([G.ball(0.0042, 6).scale(1, 0.45, 1).translate(0.02 + Math.cos(a) * 0.0082, 0.041, 0.018 + Math.sin(a) * 0.0082), i % 2 ? '#e2602a' : '#20345f']); } ro.push([G.ball(0.0065, 10).scale(1, 0.5, 1).translate(0.02, 0.0398, 0.018), '#f1c542']);
     this.hat = hat; this.sash = whole(ro, mat('sheet'), 'npc-sash'); for (const o of [hat, this.sash]) { o.matrixAutoUpdate = false; o.frustumCulled = false; this.g.scene.add(o); } footlight(hat, STAGE.yaw, 0.6); footlight(this.sash, STAGE.yaw, 0.6);
   }
   dress(ch) {   // Priya: a headset, a lanyard, a clipboard with rather a lot on it
@@ -79,7 +80,7 @@ class Mayor extends NPC {
     const T = this.T; if (!T) { this.crowd(); return; } const t = this.t, M = this.M;
     // he turns to whoever comes, and makes his points with both paws
     let w = d < 9 ? Math.atan2(P.x - M.wp.x, P.z - M.wp.z) : STAGE.yaw + 0.5 * Math.sin(t * 0.35); w = STAGE.yaw + clamp(wrap(w - STAGE.yaw), -1.1, 1.1); M.yaw += wrap(w - M.yaw) * Math.min(1, dt * 5); M.q.setFromAxisAngle(Y, M.yaw); this.say = Math.max(0, this.say - dt); if (this.say <= 0 && d < 16 && !this.fun.dlg.on && Math.sin(t * 0.5) > 0.985 && this.g.state === 'play') this.speak(1.2);
-    const talk = this.say > 0, beat = Math.floor(t * 5.5) % 4; M.tgt.set(talk ? [POSES.STRETCH, POSES.EAT, POSES.STRETCH, POSES.SIT][beat] : POSES.SIT); M.prate = talk ? 20 : 9; if (M.flick <= 0 && (talk || Math.random() < dt * 0.4)) { M.flick = 0.7; M.flickDur = 0.7; }
+    const talk = this.say > 0, beat = Math.floor(t * 5.5) % 4; M.tgt.set(talk ? SPEECH[beat] : POSES.SIT); M.prate = talk ? 20 : 9; if (M.flick <= 0 && (talk || Math.random() < dt * 0.4)) { M.flick = 0.7; M.flickDur = 0.7; }
     // the voters
     const F = this.fest !== undefined; if (F) { this.fest += dt; if (this.fest > 26) this.fest = undefined; } const leave = F && this.fest > 20;
     this.V.forEach((s, i) => {
@@ -103,12 +104,12 @@ class Mayor extends NPC {
   }
 }
 
-const INTERN = 'Priya, intern';
+const INTERN = 'Priya, intern', SPEECH = [POSES.STRETCH, POSES.EAT, POSES.STRETCH, POSES.SIT];
 export default {
   id: 'mayor',
   cast: {
     name: 'Mayor Chestnut', role: 'Squirrel. Incumbent.', place: 'the Main Quad', x: PX, z: PZ, yaw: STAGE.yaw, voice: 1,
-    look: look(3, 0, 2, 2, 2, 1, false, { av: 'f13', body: 0 }),
+    look: look(3, 0, 2, 2, 2, 1, false, { av: 'f21', ot: 'f13', body: 0 }),
     make: (fun, d) => { const n = new Mayor(fun, { ...d, prop: (ch) => n.dress(ch) }); return n; },
   },
   def: (Q) => {

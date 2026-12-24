@@ -46,7 +46,8 @@ part('everybody stands free', () => {
   const want = [...R.PILES.map((q, i) => ['pile ' + (i + 1), q[0], q[1]]), ...R.BALLOONS.map((q, i) => ['balloon ' + (i + 1), q[0], q[2]]), ...R.PERCHES.map((q, i) => ['hat ' + (i + 1), q.x, q.z])];
   for (const [id, x, z] of want) { const d = by.get(id); ok(d && Math.hypot(d.x - x, d.z - z) < 0.05, `${id}: tools/games/folk.json knows this place (moved? node tools/games/dump-folk.mjs)`); }
   for (const id of ['statue', 'gus', 'quill', 'kernel', 'mayor']) ok(by.get('who ' + id), `${id} is in tools/games/folk.json`);
-  for (const d of D) { const r = rule[d.id.split(' ')[0]]; if (r) for (const k in r) ok(d[k] >= r[k], `${d.id}: ${d[k]} m to the nearest ${k === 'wall' ? 'solid thing' : k === 'who' ? 'other person' : k === 'pad' ? 'race pad or ring' : k} (at least ${r[k]})`); }
-  R.PERCHES.forEach((p, i) => { const d = by.get('hat ' + (i + 1)); if (d && p.roof) ok(d.top > 8, `hat ${i + 1}: there is a roof there (${d.top} m)`); if (d && p.on === 'lamp') ok(d.wall < 0.3, `hat ${i + 1}: there is a lamp post there (${d.wall} m off)`); if (d && p.last) ok(d.wall > 0.8, `hat ${i + 1}: free ground`); });
+  for (const d of D) { const r = d.id === 'who mayor' ? { ...rule.who, wall: 0.5 } : rule[d.id.split(' ')[0]];   // (his intern stands beside his own soapbox)
+    if (r) for (const k in r) ok(d[k] >= r[k], `${d.id}: ${d[k]} m to the nearest ${k === 'wall' ? 'solid thing' : k === 'who' ? 'other person' : k === 'pad' ? 'race pad or ring' : k} (at least ${r[k]})`); }
+  R.PERCHES.forEach((p, i) => { const d = by.get('hat ' + (i + 1)); if (d && p.roof) ok(d.top > 8, `hat ${i + 1}: there is a roof there (${d.top} m)`); if (d && p.on === 'lamp') ok(d.lamp < 0.15, `hat ${i + 1}: there is a lamp post there (${d.lamp} m off)`); if (d && p.last) ok(d.wall > 0.8, `hat ${i + 1}: free ground`); });
 });
 console.log(bad ? `\n${bad} of ${n} FAILED` : `\nall ${n} hold`); process.exit(bad ? 1 : 0);

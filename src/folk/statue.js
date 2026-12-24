@@ -20,7 +20,8 @@ const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _m = new THREE.Matrix
 // ---------------------------------------------------------------- the birds: on the grass, on him, or in the air
 class Birds {
   constructor(n) {
-    const g = this.g = n.fun.g; this.n = n; this.B = []; this.group = new THREE.Group(); this.group.name = 'npc-birds'; g.scene.add(this.group);
+    const g = this.g = n.fun.g; this.n = n; this.B = []; this.bold = 0;   // (bold: how many of ten do without the walk and come straight down onto him)
+    this.group = new THREE.Group(); this.group.name = 'npc-birds'; g.scene.add(this.group);
     const make = (fly) => { const m = new THREE.InstancedMesh(pigeon(fly), birdMaterial(fly), N); m.geometry.setAttribute('aPose', new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage)); m.setColorAt(0, _c.set('#fff')); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.name = 'npc-birds'; this.group.add(m); return m; };
     this.ground = make(false); this.air = make(true);
     for (let i = 0; i < N; i++) this.B.push({ i, mode: 'away', t: i * 0.7, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, ph: i * 1.7, peck: 0, walk: 0, hue: HUES[i % HUES.length], size: 1.62 + (i % 3) * 0.12, spot: null });
@@ -32,7 +33,7 @@ class Birds {
   floor(x, z) { const S = this.g.surface; return (S && S.height(x, z)) || 0; }   // (every height here is the world's)
   // from (x, y, z) to there, in T seconds, rising `top` on the way
   fly(b, x, y, z, T, top, then) { Object.assign(b, { mode: 'fly', x0: b.x, y0: b.y, z0: b.z, x1: x, y1: y, z1: z, u: 0, T, top, then }); }
-  arrive(b, a) { const r = 26 + Math.random() * 8, R = 7.6 + Math.random() * 1.6; b.x = AT.x + Math.sin(a) * r; b.z = AT.z + Math.cos(a) * r; b.y = 7 + Math.random() * 4; const x = AT.x + Math.sin(a) * R, z = AT.z + Math.cos(a) * R; this.fly(b, x, this.floor(x, z), z, 2.1, 0, 'walk'); }
+  arrive(b, a) { const r = 26 + Math.random() * 8, R = 7.6 + Math.random() * 1.6; b.x = AT.x + Math.sin(a) * r; b.z = AT.z + Math.cos(a) * r; b.y = 7 + Math.random() * 4; const p = Math.random() < this.bold && this.free(); if (p) { b.spot = p; this.fly(b, p.x, p.y, p.z, 2.8, 0, 'sit'); return; } const x = AT.x + Math.sin(a) * R, z = AT.z + Math.cos(a) * R; this.fly(b, x, this.floor(x, z), z, 2.1, 0, 'walk'); }
   scare(b, px, pz) { let dx = b.x - px, dz = b.z - pz; const l = Math.hypot(dx, dz) || 1, r = 24; b.spot = null; b.wait = 0; this.fly(b, b.x + dx / l * r + (Math.random() - 0.5) * 12, 8 + Math.random() * 5, b.z + dz / l * r + (Math.random() - 0.5) * 12, 2.3, 1.5, 'away'); b.t = 1.2 + Math.random() * 1.4; flap(this.n.fun, b, this.g); }
   // busy: the request is on (they keep coming: want of them at a time); else a few hang about by day
   update(dt, want, busy) {
@@ -173,14 +174,14 @@ export default {
       tick(st, dt) {
         const n = me(), P = g.player.pos, d = Math.hypot(P.x - n.x, P.z - n.z);
         if (d > 45 || g.indoors) { Q.fail('You left, and the pigeons called their friends. Talk to him to go again.'); return; }
-        st.t -= dt; const el = HOLD - st.t, on = n.birds ? n.birds.sitting() : 0; st.want = el < 1 ? 1 : Math.min(N - 1, 4 + Math.floor(el / 4)); st.on = on;
+        st.t -= dt; const el = HOLD - st.t, on = n.birds ? n.birds.sitting() : 0; if (n.birds) n.birds.bold = clamp((el - 6) / 30) * 0.7; st.want = el < 1 ? 1 : Math.min(N - 1, 4 + Math.floor(el / 4)); st.on = on;
         const was = st.tk.v; st.tk.step(dt, on); if (was < 0.6 && st.tk.v >= 0.6) { fun.ui.callout('His nose is twitching!', '#ff9a7a'); fun.sfx.wrong(); }
         if (st.tk.v >= 1) { n.sneeze(); Q.fail(); return; }
         const s = Math.ceil(st.t); if (s <= 5 && s !== st.s && s > 0) fun.sfx.beep(); st.s = s;
         if (st.t <= 0) Q.finish();
       },
       objective: (st) => ({ label: 'Keep the pigeons off him', x: AT.x, z: AT.z, progress: `${Math.max(0, Math.ceil(st.t))} s · ${st.on ? `${st.on} on him! Tickle ${Math.round((st.tk ? st.tk.v : 0) * 100)}%` : `Tickle ${Math.round((st.tk ? st.tk.v : 0) * 100)}%`}`, frac: st.t / HOLD }),
-      cleanup(st) { if (st.off) st.off(); const B = me().birds; if (B) B.onScare = B.onSit = null; },
+      cleanup(st) { if (st.off) st.off(); const B = me().birds; if (B) { B.onScare = B.onSit = null; B.bold = 0; } },
     };
   },
 };
