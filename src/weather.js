@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { U } from './env.js';
 import { LAT0, LON0 } from './config.js';
+import { first, FIRST } from './firstlight.js';
 
 // cover: cloud cover 0..1 · rain / snow: falling, 0..1 · fog: fog density multiplier · wind 0..1
 // storm: lightning · wet / ground: surfaces wet / snow lying (these change slowly)
@@ -126,7 +127,8 @@ export class Weather {
     this.live = null; this.liveT = 0; this.liveText = '';
     this.flash = 0; this.bolt = 6; this.audioT = 0;
     const url = new URLSearchParams(location.search).get('wx');
-    this.set(url || localStorage.getItem('uiuc.weather') || 'live', true, !url);
+    this.soft = 0;   // (s it goes on changing slowly for: firstlight.js)
+    if (first.on) this.set(FIRST.sky, true, false); else this.set(url || localStorage.getItem('uiuc.weather') || 'live', true, !url);
   }
 
   set(mode, instant = false, persist = true) {
@@ -143,15 +145,15 @@ export class Weather {
       const r = await fetch(LIVE_URL, { signal: ctl.signal }); clearTimeout(to);
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
-      const first = !this.live;
+      const news = !this.live;
       this.live = mapLive(j.current);
       if (this.mode !== 'live') return;
       this.target = { ...this.live.params }; this.liveText = this.live.text;
       this.windDir.set(...this.live.dir);
-      if (first && this.g.hud) this.g.hud.toast('Champaign right now', this.live.text);
+      if (news && this.g.hud) this.g.hud.toast('Champaign right now', this.soft > 0 ? `${this.live.text}. From here on, the campus keeps Champaign's real time and weather. Settings can change that.` : this.live.text, this.soft > 0 ? 7000 : undefined, { ambient: true });
     } catch (e) {
       this.liveText = 'live weather unavailable';
-      if (this.g.hud && !this.warned) { this.warned = true; this.g.hud.toast('Live weather', 'Could not reach the weather service. Showing fair weather.'); }
+      if (this.g.hud && !this.warned) { this.warned = true; this.g.hud.toast('Live weather', 'Could not reach the weather service. Showing fair weather.', undefined, { ambient: true }); }
       this.target = { ...PRESETS.fair };
     }
   }
@@ -165,7 +167,8 @@ export class Weather {
     const g = this.g, C = this.cur, T = this.target;
     if (this.mode === 'live') { this.liveT -= dt; if (this.liveT <= 0) { this.liveT = 600; this.fetchLive(); } }
     // sky, falling things and fog follow in a few seconds; wet and lying snow build and fade slowly
-    const k = 1 - Math.exp(-dt / 3);
+    if (this.soft > 0) this.soft -= dt;
+    const k = 1 - Math.exp(-dt / (this.soft > 0 ? 14 : 3));
     for (const p of ['cover', 'rain', 'snow', 'fog', 'wind', 'storm']) C[p] += (T[p] - C[p]) * k;
     const toward = (p, up, down) => { const d = T[p] - C[p]; C[p] += Math.sign(d) * Math.min(Math.abs(d), dt * (d > 0 ? up : down)); };
     toward('wet', 1 / 12, 1 / 45); toward('ground', 1 / 20, 1 / 60);

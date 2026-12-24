@@ -140,11 +140,23 @@ const STYLE = `
    Held upright: gauges along the top, the goal and the guided start under the compass on the right, an event under the
    map on the left, moments and place names over your head, what to press, tips and news in the gap over the travel
    switch (clear of the column of chat buttons on the right) */
+/* the round buttons, on anything played by hand: only what is useful now (travel.js useful()). Jump in the corner, or over
+   Down and Dive; the hand beside it; the move you could make (input.js setMove). Behind the dots: Map, Wave, Throw and,
+   after dark, the light. (A game, and a world in the telescope, have rows of their own: gamehud.js, planets/index.js) */
+body { --tb: 64px; --tbg: 10px; --tvg: 16px; --acts: var(--tb); } body:is(.tb-two, .tb-more) { --acts: calc(2 * var(--tb) + var(--tbg)); }   /* (one row, or two) */
+body #ttravel { bottom: calc(14px + var(--acts) + var(--tvg) + var(--sab)); }
+body:not(.in-game):not(.offworld) #tbtns { grid-template-columns: none; column-gap: 0; pointer-events: none; } body:not(.in-game):not(.offworld) #tbtns .tb { margin-left: var(--tbg); }
+body:not(.in-game):not(.offworld):not(.tb-more) #tbtns .tb:is([data-k="KeyM"], [data-role="light"], [data-role="wave"]:not(.mv)):not(.call),
+body:not(.in-game):not(.offworld):not(.tb-hand) #tbtns .tb.act:not(.lit),
+body:not(.in-game):not(.offworld):not(.tb-more):not(.tb-two) #tbtns .tb[data-role="throw"]:not(.call), body #tbtns .tb[data-role="light"].day { display: none; }
+body:not(.in-game):not(.offworld) #tbtns :is([data-role="jump"], [data-k="KeyM"]) { grid-area: 2 / 4; } body:not(.in-game):not(.offworld) #tbtns .act { grid-area: 2 / 3; } body:not(.in-game):not(.offworld) #tbtns [data-role="wave"] { grid-area: 2 / 2; } body:not(.in-game):not(.offworld) #tbtns [data-role="light"] { grid-area: 2 / 1; }
+body.tb-more:not(.in-game):not(.offworld) #tbtns [data-k="KeyM"] { grid-area: 1 / 4; } body.tb-more:not(.in-game):not(.offworld) #tbtns [data-role="throw"] { grid-area: 1 / 3; } body.tb-more:not(.in-game):not(.offworld) #tbtns [data-role="wave"] { grid-area: 1 / 2; } body.tb-more:not(.in-game):not(.offworld) #tbtns [data-role="light"] { grid-area: 1 / 1; }
+body.tb-two:not(.in-game):not(.offworld) #tbtns [data-role="jump"] { grid-area: 1 / 4; } body.tb-two:not(.in-game):not(.offworld) #tbtns .tb[data-role="throw"] { grid-area: 2 / 4; } body.tb-two.tb-more:not(.in-game):not(.offworld) #tbtns [data-k="KeyM"] { grid-area: 1 / 3; }
 @media ${PHONE} {
   /* the buttons; --low: how much of the screen's foot they take. They are smaller where the screen is short */
-  body { --tb: 64px; --tbg: 10px; --tvg: 16px; --tvh: 50px; --sw: 92px; --low: calc(24px + 2 * var(--tb) + var(--tbg) + var(--tvg) + var(--tvh) + var(--sab)); }
+  body { --tvh: 50px; --sw: 92px; --low: calc(24px + var(--acts) + var(--tvg) + var(--tvh) + var(--sab)); }
   body #tbtns { grid-template-columns: repeat(3, var(--tb)); gap: var(--tbg); } body #tbtns .tb { width: var(--tb); height: var(--tb); }
-  body #ttravel { bottom: calc(14px + 2 * var(--tb) + var(--tbg) + var(--tvg) + var(--sab)); } body #ttravel button { height: var(--tvh); }
+  body #ttravel button { height: var(--tvh); }
   body #tweb { bottom: calc(var(--low) + 8px); flex-direction: column; align-items: center; } body #tweb .tw-swing { width: var(--sw); height: var(--sw); } body #tweb .tw-launch { width: var(--tb); height: var(--tb); }
   body #soc-tb { bottom: calc(var(--low) + 22px); }
   body #compass { top: calc(52px + var(--sat)); }

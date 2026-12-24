@@ -142,6 +142,9 @@ const PAGE = (HOLD, WHY) => {
 // each sets the stage in the page; ms: how long it is watched
 const LONG = 'Siebel Center for Computer Science';
 const SCENES = {
+  first: { ms: 1900, run: () => { const g = game; sim.tp(-124, -284, 2.6); sim.look(2.6, 0.12, 4.6); g.guide.begin(0, 0, false, 1); } },   // (a first visit's first minute: June and her card)
+  more: { ms: 1700, run: () => { const g = game; g.guide.stop(); sim.tp(2, 60, 0); sim.look(0, 0.12, 4.6); window.__prompt = 'Sit on the lawn and read for a while'; if (g.travel.tEl) g.travel.more(true); } },
+  five: { ms: 1700, run: () => { const g = game; g.guide.stop(); window.__prompt = 'Sit on the lawn and read for a while'; if (g.travel.tEl) g.travel.pick(true); } },
   arrive: { ms: 1900, night: true, run: (n) => { const g = game, h = g.hud; sim.tp(-124, -284, 2.6); sim.look(2.6, 0.12, 4.6); g.guide.begin(0); h.seen.clear(); h.curPlace = null; h.placeTimer = 0; if (n) g.travel.coach('light', true); else g.travel.coach('travel', true); } },
   news: { ms: 1900, night: true, run: (n) => { const g = game, h = g.hud; g.guide.begin(1); h.toast('Credit hours', "Your acorns so far are 3 credit hours: you're in Freshman Fall. 1 reward is yours in the Shop. Tap your acorns for your transcript.", 9000); if (n) h.toast('No squirrels out', "They're asleep in their nests up in the trees. Come back in the morning.", 6000); h.toast('Next goal', 'Pose with the Alma Mater · 210 m', 4000); g.fun.award(25, 'New friend', { quiet: true, noFx: true }); } },
   prompt: { ms: 1700, run: (n, L) => { const g = game, h = g.hud; sim.tp(2, 60, 0); sim.look(0, 0.12, 4.6); g.guide.begin(2); window.__prompt = `Enter the ${L}`; h.showBanner(L, 'University of Illinois', 'Discovered'); g.travel.coach('bike', true); } },

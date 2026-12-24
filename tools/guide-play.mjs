@@ -56,6 +56,10 @@ function PLAYER(PHONE, SLOW) {
     const fly = [...document.querySelectorAll('#guide .acts button')].find(b => b.style.display !== 'none' && b.offsetParent);
     if (id === 'hello') walk(G.june.x, G.june.z, false, 2.6);
     else if (id === 'suit') { stop(); if (!g.gadgets.suit.on) { suit(); think = g.t + 2; } }
+    else if (id === 'roof' && !G.swung()) {   // (jump, hold, let go: on a phone the button does the jump as well)
+      if (g.gadgets.air.mode) return; const b = PHONE && g.gadgets.ui.touch; think = g.t + 3; say('   swing');
+      if (b) { b.swing = true; setTimeout(() => { b.swing = false; }, 1200); } else { press('Space'); setTimeout(() => I.keys.add('ShiftLeft'), 330); setTimeout(() => I.keys.delete('ShiftLeft'), 1500); }
+    }
     else if (id === 'roof') { const R = G.roof, air = g.gadgets.air.mode; if (!R) { if (!B.nr) { B.nr = 1; say('NO ROOF near', P.pos.x.toFixed(0), P.pos.z.toFixed(0)); } return; } if (!B.r) { B.r = 1; say(`   the acorn is on ${R.name || 'a building'}, ${R.y.toFixed(0)} m up, ${R.d.toFixed(0)} m away${R.seen ? '' : ', out of sight'}`); } if (air === 'roof') { stop(); return; }
       if (!B.foot && !air) { if (walk(R.foot[0] + (R.foot[0] - R.x) * 1.6, R.foot[1] + (R.foot[1] - R.z) * 1.6, true, 2.2)) B.foot = 1; if (Math.hypot(P.pos.x - R.foot[0], P.pos.z - R.foot[1]) < 2.5) B.foot = 1; } else { go(Math.atan2(R.x - P.pos.x, -(R.z - P.pos.z)), true); B.up = (B.up || 0) + 0.05; if (B.up > 14) { B.up = 0; B.foot = 0; say('   the wall was not run up: again'); } } }
     else if (id === 'game') { if (fly) { say('   Fly there'); fly.click(); think = g.t + 4; return; } const s = G.wallSpot(); if (walk(s.x, s.z, true, 1.3)) { act(); think = g.t + 1.5; } }

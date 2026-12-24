@@ -1,6 +1,7 @@
 // Orientation (UIUC 100, 15 credit hours): the rules of the first ten minutes. No three.js, no DOM, no imports, so
 // tools/guide-check.mjs can hold them in node. guide.js runs them; june.js, gift.js, acorn.js and beam.js show them.
-//   facts: what the player has done since Orientation began, kept in the save: { met, suit, roof, won, glass }
+//   facts: what the player has done since Orientation began, kept in the save: { met, suit, swung, roof, won, glass }
+//   (swung: the first swing. It is no step of its own: the roof's card asks for it before it talks about a roof)
 export const V = 2;   // the save's shape ('uiuc.guide'); without a v: the old five-step guided start
 // The five steps. The stats worker counts steps by number (g1-show, g1-done ...), so these keep the numbers 1 to 5.
 export const STEPS = [
@@ -54,7 +55,8 @@ export function migrate(raw) {
 }
 
 // ------------------------------------------------------------------ places
-// Where June waits: about ten metres ahead of you, a little to the side at most, on a walk, in plain sight. Yaw: 0 is north
+export const MEET = 7;   // m: near enough to be talking to her four seconds after you start
+// Where June waits: a few steps ahead of you, a little to the side at most, on a walk, in plain sight. Yaw: 0 is north
 // (toward -z). can(x, z): free to stand and off the street; under(x, z): what is underfoot, a walk 0 to a lawn 5; clear(x,
 // z): nothing between you and there. -> { x, z, off, d } or null
 export function juneSpot(P, yaw, { can, under, clear }) {
@@ -62,8 +64,8 @@ export function juneSpot(P, yaw, { can, under, clear }) {
   for (let k = 0; k <= 40; k++) {   // 0, 9, -9, 18 ... degrees off straight ahead, all the way round if need be
     const deg = (k + 1 >> 1) * 9 * (k % 2 ? 1 : -1), a = yaw + deg * Math.PI / 180, turn = Math.abs(deg);
     if (best && turn * 0.12 > bs) break;
-    for (const d of [10, 9, 11, 8, 12.5, 7, 14, 6]) {
-      const s = turn * 0.12 + Math.abs(d - 10) * 0.8; if (s >= bs) continue;
+    for (const d of [MEET, 6.2, 8, 5.4, 9.2, 10.6, 12.5]) {
+      const s = turn * 0.12 + Math.abs(d - MEET) * 0.8; if (s >= bs) continue;
       const x = P.x + Math.sin(a) * d, z = P.z - Math.cos(a) * d; if (!can(x, z) || !clear(x, z)) continue;
       const t = s + Math.min(6, under(x, z)) * 0.7; if (t < bs) { bs = t; best = { x, z, off: deg, d }; }
     }

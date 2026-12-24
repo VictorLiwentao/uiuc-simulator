@@ -616,7 +616,7 @@ export class Squirrels {
       : dark ? (hour > 3 && hour < 12 ? "They're still asleep in their nests up in the trees. Come back later this morning." : "They're asleep in their nests up in the trees. Come back in the morning.")
       : R.temp < 30 ? "It's too cold for them today: they're curled up in their nests. Try a milder day."
       : "They're tucked up in their nests right now. Come back on a dry morning.";
-    this.acts.hud.toast(this.out > 0.01 ? 'Hardly any squirrels out' : 'No squirrels out', why, 5200);
+    this.acts.hud.toast(this.out > 0.01 ? 'Hardly any squirrels out' : 'No squirrels out', why, 5200, { ambient: true });
   }
   nearestFeedable(px, pz) {
     if (this.offer) return null;

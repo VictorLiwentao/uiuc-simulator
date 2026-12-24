@@ -1,6 +1,6 @@
 // npm run guide: the rules of Orientation (src/orient/rules.js) held in node: the steps in order, every way a step can be
 // done, old saves, and where June and the first roof may be. The whole of it in the real game: tools/guide-play.mjs.
-import { STEPS, V, stepDone, allDone, fact, migrate, juneSpot, roofScore, ROOF, WIDE } from '../src/orient/rules.js';
+import { STEPS, V, stepDone, allDone, fact, migrate, juneSpot, roofScore, ROOF, WIDE, MEET } from '../src/orient/rules.js';
 let bad = 0, n = 0; const ok = (v, what) => { n++; if (!v) { bad++; console.log('BAD', what); } };
 const eq = (a, b, what) => ok(JSON.stringify(a) === JSON.stringify(b), `${what}: ${JSON.stringify(a)}, not ${JSON.stringify(b)}`);
 // play it: facts come in some order, the step moves on as far as they carry it
@@ -8,6 +8,7 @@ const play = (seq) => { const f = {}; let i = 0; const at = []; for (const k of 
 eq(play(['met', 'suit', 'roof', 'won', 'glass']), [1, 2, 3, 4, 5], 'the way it is meant');
 eq(play(['suit', 'met', 'roof', 'won', 'glass']), [0, 2, 3, 4, 5], 'the suit on before June');
 eq(play(['roof', 'won', 'glass']), [3, 4, 5], 'straight up a roof');
+eq(play(['met', 'suit', 'swung', 'roof', 'won', 'glass']), [1, 2, 2, 3, 4, 5], 'a swing on the way is no step of its own');
 eq(play(['won', 'suit', 'roof', 'glass']), [1, 2, 4, 5], 'a game before anything else');
 eq(play(['glass', 'suit', 'roof']), [1, 2, 5], 'the telescope first');
 ok(!allDone({ met: 1, suit: 1, won: 1, glass: 1 }) && allDone({ roof: 1, glass: 1 }), 'done only with a roof');
@@ -23,8 +24,8 @@ for (const [from, to] of [[0, 0], [1, 1], [2, 2], [3, 3], [4, 3], [5, 3], [99, 3
 eq(migrate({ v: V, st: 'run', step: 4, f: { won: 1 } }), { v: V, st: 'run', step: 4, f: { won: 1 } }, 'a save of today'); eq(migrate({ v: V, st: 'run', step: 5, f: { glass: 1 } }).step, 5, 'a reload just before the send-off');
 // June: straight ahead on open ground, past a wall, behind you when that is all there is, and nowhere in a sealed box
 const open = { can: () => true, under: () => 0, clear: () => true }, P = { x: 100, z: -50 };
-{ const s = juneSpot(P, 0, open); ok(Math.abs(s.x - 100) < 0.01 && Math.abs(s.z + 60) < 0.01, 'ten metres straight ahead'); }
-{ const s = juneSpot(P, Math.PI / 2, open); ok(s.x > 109, 'ahead when facing east'); }
+{ const s = juneSpot(P, 0, open); ok(Math.abs(s.x - 100) < 0.01 && Math.abs(s.z + 50 + MEET) < 0.01 && MEET <= 8, 'a few steps straight ahead'); }
+{ const s = juneSpot(P, Math.PI / 2, open); ok(s.x > 99 + MEET, 'ahead when facing east'); }
 { const s = juneSpot(P, 0, { ...open, can: (x, z) => z > -55 }); ok(s && s.z > -55 && Math.abs(s.off) <= 72, 'a wall ahead: to the side of it'); }
 { const s = juneSpot(P, 0, { ...open, can: (x, z) => z > -48 }); ok(s && Math.abs(s.off) > 90, 'only free behind you'); }
 { const s = juneSpot(P, 0, { ...open, under: (x) => (x > 101 && x < 104 ? 0 : 5) }); ok(s.x > 101 && s.x < 104, 'on the walk rather than the grass'); }
