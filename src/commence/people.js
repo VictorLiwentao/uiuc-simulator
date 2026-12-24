@@ -231,7 +231,7 @@ export class Caps {
     g.setAttribute('aV', new THREE.InstancedBufferAttribute(V, 4)); g.setAttribute('aS', new THREE.InstancedBufferAttribute(S, 2)); m.count = still;
   }
   set(i, m4) { this.mesh.setMatrixAt(i, m4); this.mesh.instanceMatrix.needsUpdate = true; }
-  fly(t) { this.mesh.count = this.mesh.instanceMatrix.count; this.u.uT.value = t; }
+  fly(t) { this.mesh.count = t < 0 ? this.still : this.mesh.instanceMatrix.count; this.u.uT.value = t; }
   free() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.mesh.dispose(); }
 }
 const FALL = '5.4';   // half of what pulls a cap down (they are light: less than a stone's 4.9 would look, with the air under the board, a little more)

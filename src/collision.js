@@ -105,7 +105,8 @@ export class Collision {
       let moved = false;
       this.near(x, z, (p) => {
         const hf = y >= HIGH && p.rec && p.rec.hf;
-        if (y > (hf ? p.rec.top : p.h) - 0.2 || !this.blocks(p, x, z) || x < p.minx - r || x > p.maxx + r || z < p.minz - r || z > p.maxz + r || (y >= HIGH && this.covered(p))) return;
+        // (rise: a stair says how far one steps up onto it without a jump)
+        if (y > (hf ? p.rec.top : p.h) - (p.rise || 0.2) || !this.blocks(p, x, z) || x < p.minx - r || x > p.maxx + r || z < p.minz - r || z > p.maxz + r || (y >= HIGH && this.covered(p))) return;
         if (hf) {
           const o = pushOut(p.rec, x, z, r, y + 0.2);
           if (o) { x = o[0]; z = o[1]; moved = hit = true; }

@@ -49,19 +49,22 @@ export class Commence {
     this.helped = ids.length;
     const C = await buildCrowd({ seats, families: P.families(low), faculty: P.faculty().map(f => ({ ...f, up: STAGE.h })), low, alive }); if (!C || this.dead) { if (C) C.free(); return; } this.crowd = C; this.group.add(C.mesh);
     this.set = buildSet({ year: this.year, name: nameOf(), low, collision: g.collision }); this.group.add(this.set.group); for (const f of P.faculty()) this.set.extra(f.x, STAGE.h, f.z + 0.02, PI);
+    // (no blades of grass through the carpet; the lawn is as it was when it is taken up again)
+    const R = g.grass; if (R && R.on && R.cut) { const x0 = (AX - 1.15) * 10, x1 = (AX + 1.15) * 10; R.cut([[x0, 807, x1, 807, x1, 1086, x0, 1086]]); const i = R.cuts.length - 1; this.mow = () => { R.cuts[i] = [0, 0, 0, 0, 0, 0]; R.job = null; R.mx0 = 1e9; }; }
     // the Dean
     const look = { av: 'f21' }; await preparePerson('f21').catch(() => {}); if (this.dead) { this.free(); return; }
     this.dean = new Character(look); this.deanO = new THREE.Group(); this.deanO.add(this.dean.root); this.group.add(this.deanO); this.deanDress = new Dress(this.dean, { stole: '#9c1f30', tone: 0.55 }); this.deanTo(DEAN.lectern);
     // the squirrels: in the places nobody took, and two on the stage. Caps on.
     const place = P.placeFriends(this.friends.length), S = g.activities && g.activities.squirrels; this.friends.forEach((f, i) => { f.spot = place.friends[i]; });
-    this.sq = []; const at = [...place.empty.slice(0, low ? 6 : 8).map(o => ({ ...o, y: 0.46, chair: true })), { x: AX - 1.9, z: STAGE.z0 + 0.5, y: STAGE.h, yaw: PI + 0.2 }, { x: DEAN.lectern.x - 0.12, z: DEAN.lectern.z - 0.47, y: STAGE.h + 1.13, yaw: 0.1, desk: true }].slice(0, 10);
+    this.sq = []; const at = [...place.empty.slice(0, low ? 6 : 8).map(o => ({ ...o, y: 0.46, chair: true })), { x: AX - 1.9, z: STAGE.z0 + 0.5, y: STAGE.h, yaw: PI + 0.2 }, { x: AX + 1.5, z: MARK.z + 0.9, y: STAGE.h + 0.74, yaw: PI - 0.3, desk: true }].slice(0, 10);
     for (const o of place.empty) this.set.extra(o.x, 0, o.z, o.yaw);
     if (S && S.troupe) { this.troupe = S.troupe(at.length, { surf: 'ground' }); this.troupe.mesh.name = 'commence-squirrels'; this.troupe.mesh.castShadow = false; this.group.add(this.troupe.mesh); at.forEach((o, i) => { const s = this.troupe.list[i]; s.scale = o.desk ? 1.25 : 1.75; s.wp.set(o.x, o.y, o.z); s.q.setFromAxisAngle(YUP, o.yaw); s.cur.set(SITTING); s.tgt.set(SITTING); s.hidden = false; this.sq.push({ ...o, s, name: '', line: P.SQUEAKS[i % P.SQUEAKS.length], said: !o.chair }); }); }
     this.caps = new Caps(C.caps, this.sq.length + 1); this.group.add(this.caps.mesh); this.sq.forEach((o, i) => this.capOn(i, o));
     this.scroll = this.roll(); this.scroll.visible = false; this.group.add(this.scroll);
     this.group.visible = false; g.scene.add(this.group); if (g.warmCompile) await Promise.race([g.warmCompile(this.group).catch(() => {}), new Promise(r => setTimeout(r, 4000))]); if (this.dead) return;
     this.group.visible = true; this.crowd.at(AX, 111, 0.25); this.arrive(); this.ui = new Screen(); this.ui.onSkip = () => this.skip();
-    const T = g.activities && g.activities.traffic; if (T) T.hush = (x, z) => Math.abs(x - AX) < 12.5 && z > 77.8 && z < 117.5; if (g.fun.stages && !g.fun.stages.includes(this)) g.fun.stages.push(this);
+    const T = g.activities && g.activities.traffic; const here = (x, z) => Math.abs(x - AX) < 12.5 && z > 77.8 && z < 117.5; if (T) T.hush = here; if (g.fun.golf) g.fun.golf.shut = here;   // (nobody strolls through it, and no sign of the disc golf stands among the chairs)
+    if (g.fun.stages && !g.fun.stages.includes(this)) g.fun.stages.push(this);
     if (g.renderer) g.renderer.shadowMap.needsUpdate = true; this.at = 'visit'; this.ready = true;
   }
   // a squirrel's cap: on top of its head as it sits
@@ -84,6 +87,12 @@ export class Commence {
   mood(f) { return this.at === 'sky' || this.at === 'photo' || (f.said && this.at === 'walk') ? 'cheer' : this.at === 'visit' || this.at === 'speech' || this.at === 'sit' ? 'wait' : 'clap'; }
   home() { for (const f of this.friends || []) { const n = f.n, h = f.was; if (!h) continue; if (h.own) n.update = h.own; else delete n.update; n.x = h.x; n.z = h.z; n.yaw0 = h.yaw0; n.yaw = h.yaw; if (n.obj) { n.obj.position.set(h.x, 0, h.z); n.obj.rotation.y = h.yaw; } if (n.char) { delete n.char.setAct; if (n.char.setAct) n.char.setAct(null); } f.was = null; } }
 
+  // everything as it was before it began (for the first time, and for "Walk again" while the caps still lie on the grass)
+  reset() {
+    const U = this.crowd.u; this.at = 'visit'; this.crowd.wave(-99); U.uStand.value = U.uCheer.value = U.uCaps.value = 0; this.crowd.at(AX, 111, 0.25); this.caps.t = -1; this.caps.fly(-1); this.fw.length = 0; this.scroll.visible = false; this.cap = null; this.cv3 = null; if (this.fly) { this.group.remove(this.fly); this.fly = null; }
+    if (this.dress && this.dress.cap) this.dress.cap.visible = true; this.deanTo(DEAN.lectern); for (const f of this.friends) { if (f.was) this.stand(f, f.spot.x, f.spot.z, f.spot.yaw); f.said = false; } for (const o of this.sq) o.said = !!o.desk || !o.chair;
+  }
+
   // ------------------------------------------------------------------ the fun layer's side (stages: prompt, update)
   prompt(Pl) {
     if (!this.ready || this.on || (this.at !== 'visit' && this.at !== 'after')) return null; const d = Math.min(Math.hypot(Pl.x - P.START.x, Pl.z - P.START.z) - P.START.r + 2.2, Math.hypot(Pl.x - SEAT.x, Pl.z - SEAT.z), Math.max(0, Math.abs(Pl.x - AX) - 1) + Math.max(0, 82 - Pl.z, Pl.z - 107) + 1.8);
@@ -97,13 +106,14 @@ export class Commence {
   begin() {
     const g = this.g, Pl = g.player, F = g.fun; if (this.on || F.busy()) return; if (Pl.boarding) Pl.setBoard(false, true); if (Pl.riding) Pl.setBike(false); if (g.gadgets && g.gadgets.suit && g.gadgets.suit.on) g.gadgets.setSuit(false);
     if (Pl.boarding || Pl.riding) { g.hud.toast('Almost', 'Step off first, then take your seat.', 2600); return; }
-    this.on = true; this.speech = P.speech(this.record()); this.said = 0; for (const f of [...this.friends, ...this.sq]) f.said = !!f.desk || (!f.n && !f.chair);
+    this.on = true; this.speech = P.speech(this.record()); this.said = 0;
     // held while it lasts, and given back exactly: the clock and the weather
     const E = g.env, W = g.weather; if (!this.was) this.was = { real: E.real, hold: E.hold, hour: E.hour, doy: E.doy, off: E.utcOff, wx: W ? W.mode : null }; if (document.pointerLockElement) document.exitPointerLock();
     this.ui.show(true); this.ui.dark(true); if (g.input.showTouch) g.input.showTouch(false); Pl.stun = 1; F.sfx.whoosh();
-    this.later = [0.4, () => { E.real = false; E.hold = true; E.doy = 268; E.utcOff = -5; E.setHour(HOUR.speech); this.hourTo = HOUR.speech; if (W) W.set('clear', true, false); g.hud.root.classList.add('hidden'); this.robe(); this.go('sit'); this.ui.dark(false); }];
+    this.later = [0.4, () => { E.real = false; E.hold = true; E.doy = 268; E.utcOff = -5; E.setHour(HOUR.speech); this.hourTo = HOUR.speech; if (W) W.set('clear', true, false); g.hud.root.classList.add('hidden'); this.reset(); this.robe(); this.go('sit'); this.ui.dark(false); }];
   }
-  robe() { const Pl = this.g.player; if (!this.dress) this.dress = new Dress(Pl.char, {}); const h = this.g.fun.shop && this.g.fun.shop.hat; if (h) h.visible = false; }
+  robe() { const Pl = this.g.player; if (!this.dress) this.dress = new Dress(Pl.char, { stole: '#f2b33d' });   // (gold: so that you find yourself in any picture)
+    const h = this.g.fun.shop && this.g.fun.shop.hat; if (h) h.visible = false; }
   unrobe() { if (this.dress) { this.dress.off(); this.dress = null; } const h = this.g.fun.shop && this.g.fun.shop.hat; if (h) h.visible = true; }
 
   go(at) { this.at = at; this.t = 0; this.step = -1; const Pt = PARTS[at]; this.ui.skip(false); this.ui.act(); this.ui.hint(); this.ui.say(); this.ui.big(); this.ui.film(!!Pt.film); if (at !== 'walk') this.g.input.showTouch && this.g.input.showTouch(false); this.cut = true; Pt.start.call(this); }
@@ -184,9 +194,9 @@ export class Commence {
   free() {
     if (this.dead) return; this.dead = true; const g = this.g, was = this.on; this.on = false; this.ready = false; removeEventListener('keydown', this.keys, true); for (const f of this.offs) if (typeof f === 'function') f();
     const L = g.fun.stages, i = L ? L.indexOf(this) : -1; if (i >= 0) L.splice(i, 1); this.sound.stop(1.5); this.back(); this.home(); this.unrobe(); this.restore(); if (this.ui) { this.ui.show(false); this.ui.free(); this.ui = null; }
-    if (was) { g.hud.root.classList.remove('hidden'); if (g.input.showTouch) g.input.showTouch(true); g.player.stun = 0; g.player.sitting = false; if (g.player.pos.y > 0.3) g.player.pos.y = 0; }
-    const T = g.activities && g.activities.traffic; if (T) T.hush = null; g.scene.remove(this.group); if (this.set) this.set.free(); if (this.crowd) this.crowd.free(); if (this.caps) this.caps.free(); if (this.deanDress) this.deanDress.off(); if (this.dean) this.dean.release && this.dean.release();
-    if (this.troupe) { this.troupe.mesh.geometry.dispose(); this.troupe.mesh.material.dispose(); this.troupe.mesh.dispose(); } if (this.scroll) this.scroll.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } }); if (this.cap && this.cap.parent) this.cap.parent.remove(this.cap); this.host.gone(this);
+    if (was) { g.hud.root.classList.remove('hidden'); if (g.input.showTouch) g.input.showTouch(true); g.player.stun = 0; g.player.sitting = false; }
+    const T = g.activities && g.activities.traffic; if (T) T.hush = null; if (g.fun.golf) g.fun.golf.shut = null; if (this.mow) this.mow(); g.scene.remove(this.group); if (this.set) this.set.free(); if (this.crowd) this.crowd.free(); if (this.caps) this.caps.free(); if (this.deanDress) this.deanDress.off(); if (this.dean) this.dean.release && this.dean.release();
+    if (this.troupe) { this.troupe.mesh.geometry.dispose(); this.troupe.mesh.material.dispose(); this.troupe.mesh.dispose(); } if (this.scroll) this.scroll.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } });  this.host.gone(this);
   }
 }
 
@@ -195,13 +205,13 @@ const DOOR = Math.PI;   // facing Foellinger
 const PARTS = {
   sit: { film: true, next: 'speech', start() { this.sound.start(0); this.crowd.u.uStand.value = 0; this.crowd.u.uCaps.value = 0; this.crowd.wave(-99); this.g.fun.sfx.bell(329.6, 0.14, 0.2); this.g.fun.sfx.bell(329.6, 0.12, 2.6); },
     tick() { const k = ss(0, LEN.sit, this.t); seated(this); this.crowd.at(AX, 111, 0.25); this.shot(mix(AX + 10, AX + 2.6, k), mix(8.5, 2.5, k), mix(70, 76.4, k), mix(AX, AX - 0.6, k), mix(3.6, 2.2, k), 104, mix(52, 46, k)); if (this.t > 1 && this.step < 0) { this.step = 0; this.ui.big('Main Quad', 'Commencement', `Class of ${this.year}`); } if (this.t > 4.7) this.ui.big(); return this.t > LEN.sit; } },
-  speech: { film: true, next: 'call', start() { this.line = -1; this.lt = 0; },
+  speech: { film: true, next: 'call', start() { this.line = -1; this.lt = 0; this.step = -1; },
     tick(dt) {
       seated(this); const L = this.speech; if (this.line < 0 || this.lt > P.beat(L[this.line])) { this.line++; this.lt = 0; this.cut = true; if (this.line >= L.length) return true; this.ui.say(this.line ? P.DEAN_NAME : `${P.DEAN_NAME}, ${P.DEAN_ROLE}`, L[this.line]); }
       this.lt += dt; if (this.ui.type(this.lt * 46) && Math.random() < 0.34) this.g.fun.sfx.voice(1); const k = this.lt / P.beat(L[this.line]), D = DEAN.lectern, last = this.line === L.length - 1, S = STAGE.h;
       if (last) { this.crowd.at(AX, 111, 0.15); this.hourTo = HOUR.speech + 0.12; this.shot(mix(AX + 0.2, AX, k), mix(1.5, 2.1, k), mix(76.8, 80.2, k), AX, mix(1.8, 2.0, k), 108, 44); }
-      else if (this.line === 0) { this.crowd.at(D.x, D.z, 0.5); this.shot(mix(D.x - 1.3, D.x - 1.0, k), S + 1.62, mix(D.z - 3.5, D.z - 3.0, k), D.x + 0.02, S + 1.5, D.z, 36); }
-      else if (this.line === 1) { this.crowd.at(SEAT.x, SEAT.z, ss(0.2, 0.45, k)); if (k < 0.42) this.shot(D.x + 1.5, S + 1.75, D.z - 2.3, D.x, S + 1.52, D.z, 34); else { if (this.step !== 1) { this.step = 1; this.cut = true; } this.shot(mix(AX - 0.5, AX - 0.9, k), 1.42, mix(85.4, 84.9, k), SEAT.x - 0.05, 1.13, SEAT.z, 38); } }   // (every head turns round to look at you)
+      else if (this.line === 0) { this.crowd.at(D.x, D.z, 0.5); const Q = this.sq.find(o => o.desk); if (k > 0.44 && Q) { if (this.step !== 0) { this.step = 0; this.cut = true; } this.shot(Q.x + mix(-0.35, -0.2, k), Q.y + 0.34, Q.z - 1.25, Q.x, Q.y + 0.2, Q.z, 30); } else this.shot(mix(D.x - 1.3, D.x - 1.0, k), S + 1.62, mix(D.z - 3.5, D.z - 3.0, k), D.x + 0.02, S + 1.5, D.z, 36); }
+      else if (this.line === 1) { this.crowd.at(SEAT.x, SEAT.z, ss(0.2, 0.45, k)); if (k < 0.42) this.shot(D.x + 1.5, S + 1.75, D.z - 2.3, D.x, S + 1.52, D.z, 34); else { if (this.step !== 1) { this.step = 1; this.cut = true; } this.shot(mix(AX - 0.15, AX - 0.5, k), 1.38, mix(84.1, 83.9, k), SEAT.x - 0.1, 1.0, SEAT.z, 34); } }   // (every head turns round to look at you)
       else { this.crowd.at(SEAT.x, SEAT.z, 1); if (k < 0.5) this.shot(mix(D.x + 1.5, D.x + 1.2, k), S + 2.0, D.z + 1.6, mix(AX - 0.5, AX - 1, k), 0.9, 92, 42); else { if (this.step !== 2) { this.step = 2; this.cut = true; } this.shot(D.x - 0.9, S + 1.6, mix(D.z - 2.2, D.z - 1.9, k), D.x, S + 1.53, D.z, 34); } }
       return false; } },
   call: { film: true, next: 'walk', start() { this.c = P.called(nameOf()); this.ui.say(P.DEAN_NAME, this.c.line); this.hourTo = HOUR.walk; },
@@ -209,12 +219,12 @@ const PARTS = {
       const D = DEAN.lectern, S = STAGE.h; if (this.t < 2) { seated(this); this.ui.type(this.t * 40); this.crowd.at(AX, 111, 0.3); this.shot(D.x - 1.1, S + 1.62, D.z - 2.6, D.x, S + 1.52, D.z, 34); return false; }
       if (this.step < 0) { this.step = 0; this.cut = true; this.ui.say(); this.ui.big('', this.c.name, this.c.sub, true); this.g.fun.sfx.crowd(3.5); this.g.fun.sfx.fanfare('silver'); this.sound.tune(1); } const k = ss(2, LEN.call, this.t); this.crowd.at(SEAT.x, SEAT.z, 1);
       const up = ss(2.5, 3.4, this.t); if (up <= 0) seated(this); else { this.g.player.sitting = up < 0.4; this.still(); this.put(mix(SEAT.x, AX - 1.35, up), 0, SEAT.z + 0.15, DOOR - 0.3 * (1 - up)); }
-      this.shot(mix(AX - 0.2, AX + 0.1, k), 1.55, mix(85.7, 85.9, k), mix(SEAT.x + 0.15, AX - 1.2, up), mix(1.15, 1.42, up), SEAT.z, 42); return this.t > LEN.call; } },
+      this.shot(mix(AX + 0.1, AX + 0.25, k), mix(1.4, 1.5, up), mix(84.2, 84.6, k), mix(SEAT.x + 0.15, AX - 1.2, up), mix(1.1, 1.42, up), SEAT.z, 38); return this.t > LEN.call; } },
   walk: { next: 'hand', start() {
       const g = this.g, Pl = g.player; Pl.sitting = false; Pl.stun = 0; this.put(AX, 0, SEAT.z + 0.6, DOOR); this.back(); g.rig.yaw = DOOR; g.rig.pitch = 0.1; g.rig.targetDist = 3.6; g.rig.cur = 3.6; if (g.input.showTouch) g.input.showTouch(true); this.moved = 0; this.sound.tune(1); this.hourTo = HOUR.stage; this.deanTo(DEAN.hand); this.crowd.u.uCheer.value = 0; },
     skip() { this.crowd.wave(200); this.sound.tune(2); this.put(MARK.x, STAGE.h, MARK.z, DOOR); this.go('hand'); },
     tick(dt) {
-      const g = this.g, Pl = g.player, p = Pl.pos; if (Pl.speed > P.WALK_SPEED) Pl.speed = P.WALK_SPEED; this.moved += Pl.speed * dt; this.crowd.wave(p.z + 0.6); this.crowd.at(p.x, p.z, 0.9);
+      const g = this.g, Pl = g.player, p = Pl.pos; if (Pl.speed > P.WALK_SPEED) Pl.speed = P.WALK_SPEED; this.moved += Pl.speed * dt; this.crowd.wave(p.z + 6); this.crowd.at(p.x, p.z, 0.9);
       // the aisle is yours and only the aisle; on the stage, the stage
       const lane = p.z < LANE.z1 ? LANE.half : p.z < STAGE.z0 ? STAGE.half - 0.3 : 5.5; p.x = clamp(p.x, AX - lane, AX + lane); p.z = clamp(p.z, 81.6, STAGE.z1 - 0.7); Pl.obj.position.x = p.x; Pl.obj.position.z = p.z; if (p.z > 95) this.sound.tune(2);
       for (const f of [...this.friends, ...this.sq]) { if (f.said) continue; const z = f.spot ? f.spot.z : f.z; if (z - p.z < 3.1 && z - p.z > -0.6) { f.said = true; f.at = f.n ? (o) => o.set(f.n.x, 1.98 + this.warp(f.n.x, f.n.z), f.n.z) : (o) => o.set(f.x, 1.12 + this.warp(f.x, f.z), f.z); this.ui.bubble(f, f.line, 3.2); if (f.n) { for (let i = 0; i < 4; i++) setTimeout(() => { if (!this.dead) g.fun.sfx.voice(f.n.voice); }, i * 85); if ((this.said++ & 3) === 0) g.fun.sfx.crowd(2); } else g.fun.sfx.tone(1500 + Math.random() * 500, 0, 0.07, 'triangle', 0.03, 0.003, null, 2300); } }

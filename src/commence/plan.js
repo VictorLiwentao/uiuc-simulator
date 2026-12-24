@@ -5,11 +5,11 @@
 
 export const AX = -0.5;                                     // the aisle's middle line (Foellinger's own)
 export const STAGE = { x0: AX - 7, x1: AX + 7, z0: 109.2, z1: 114.8, h: 0.96, half: 1.7,
-  steps: [[108.4, 108.8, 0.32], [108.8, 109.2, 0.64]] };    // [from z, to z, height]; one can climb 0.35 at a time (onfoot.js)
+  steps: [[108.2, 108.7, 0.32], [108.7, 109.2, 0.64]] };    // [from z, to z, height]; one can climb 0.35 at a time (onfoot.js)
 export const MARK = { x: AX, z: 111.5 };                    // where the diploma is handed over
 export const DEAN = { lectern: { x: AX + 3, z: 111.3, yaw: Math.PI }, hand: { x: AX + 0.95, z: 111.75, yaw: -Math.PI / 2 - 0.25 } };
 export const ROWS = { z0: 82, n: 17, pitch: 1.38, col0: 3.05, cols: { high: 8, low: 6 }, seat: 0.66 };
-export const LANE = { half: 1.3, z0: 80.5, z1: 108.4 };     // the part of the aisle that is yours; friends stand just outside it
+export const LANE = { half: 1.3, z0: 80.5, z1: 108.2 };     // the part of the aisle that is yours; friends stand just outside it
 export const FRIEND_X = 2.0;
 export const SEAT = { x: AX - ROWS.col0, z: ROWS.z0, row: 17, n: 1 };   // yours: the very last row, on the aisle
 export const PLAQUE = { x: AX, z: 79.0, w: 0.78, d: 0.46 }; // the stone with your year, where the Quad's two long walks cross (it stays)
@@ -68,7 +68,7 @@ export const faculty = () => [-5.9, -4.9, -3.9, 4.7, 5.7].map(dx => ({ x: AX + d
 export const HOUR = { visit: 17.92, speech: 18.0, walk: 18.42, stage: 18.62, throw: 18.98, end: 19.3 };
 
 // ------------------------------------------------------------------------------------------------ the running order
-export const SPEECH_CPS = 17, SPEECH_MIN = 3.4, SPEECH_PAD = 1.5;   // a line of the speech stays as long as it takes to read
+export const SPEECH_CPS = 20, SPEECH_MIN = 3.2, SPEECH_PAD = 1.4;   // a line of the speech stays as long as it takes to read
 export const beat = (s) => Math.max(SPEECH_MIN, SPEECH_PAD + s.length / SPEECH_CPS);
 export const LEN = { sit: 6.2, call: 4.6, hand: 4.2, turn: 3.4, hold: 5, sky: 17.5, photo: 4 };   // seconds
 export const WALK_SPEED = 1.75, SKIP_AFTER = 2;                 // metres a second down the aisle at most; when Skip shows
@@ -107,14 +107,14 @@ export function silliest(got, BY) { for (const [id, line] of SILLY) if (got.has(
 
 // r: { hours, games, worlds, people: [names], finds, places, days (since the first one, or null), silly }
 export function speech(r) {
-  const out = ['Good evening, graduates, families and squirrels. The squirrels asked me to keep it short, and there are more of them than there are of me.'];
+  const out = ['Good evening, graduates, families and squirrels. The squirrels asked me to keep it short, and there are more of them than of me.'];
   const did = []; if (r.games > 1) did.push(`won ${num(r.games)} games`); if (r.worlds) did.push(`visited ${r.worlds === 1 ? 'another planet' : num(r.worlds) + ' other planets'}`); if (!did.length && r.places > 5) did.push(`found ${r.places} places`);
   const when = r.days == null ? '' : r.days <= 0 ? ' Their first day was today. We have questions.' : r.days === 1 ? ' Their first day was yesterday. We have questions.' : r.days < 1000 ? ` It took ${num(r.days)} days. The usual is four years.` : ` It took ${r.days} days. Nobody is counting.`;
   out.push(`One of you earned ${Math.floor(r.hours)} credit hours${did.length ? `, ${did.join(' and ')},` : ''} and never once sat down in a lecture.${when}`);
   if (r.silly) out.push(`They passed ${r.silly.code}, "${r.silly.name}". ${r.silly.line}`);
   const p = r.people.length;
-  out.push(p >= 3 ? `But nobody comes out on a night like this for a transcript. Look down that aisle. ${cap(num(p))} people came because once, when they needed somebody, you stopped.`
-    : p ? `But nobody comes out on a night like this for a transcript. Look down that aisle. ${r.people.join(' and ')} came, because once, when they needed somebody, you stopped.`
+  out.push(p >= 3 ? `But nobody comes out tonight for a transcript. Look down that aisle. ${cap(num(p))} people came because once, when they needed somebody, you stopped.`
+    : p ? `But nobody comes out tonight for a transcript. Look down that aisle. ${r.people.join(' and ')} came, because once, when they needed somebody, you stopped.`
       : 'Most people cross this lawn to get to the other side. You kept stopping to look at things. Please, whatever they tell you out there, keep stopping.');
   return out;
 }

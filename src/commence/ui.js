@@ -6,6 +6,7 @@ const CSS = `
 #cmc { position: fixed; inset: 0; z-index: 38; pointer-events: none; font-family: var(--ui); color: #f7efdf; opacity: 0; transition: opacity .3s; }
 #cmc.on { opacity: 1; }
 body.cmc-on #tbtns button:not([data-role="jump"]), body.cmc-on #ttravel, body.cmc-on #tweb, body.cmc-on #soc-tb, body.cmc-on #soc, body.cmc-on #travel { visibility: hidden !important; pointer-events: none !important; }
+body.cmc-on #chatter { display: none !important; }
 #cmc .bar { position: absolute; left: 0; right: 0; height: 9vh; background: #070c18; transition: transform .7s cubic-bezier(.3,.8,.3,1); }
 #cmc .bar.t { top: 0; transform: translateY(-101%); } #cmc .bar.b { bottom: 0; transform: translateY(101%); }
 #cmc.film .bar { transform: none; }
@@ -17,7 +18,7 @@ body.cmc-on #tbtns button:not([data-role="jump"]), body.cmc-on #ttravel, body.cm
 #cmc .say small { display: block; font-weight: 800; font-size: calc(12px * var(--s)); letter-spacing: .14em; text-transform: uppercase; color: #ffd28a; margin-bottom: 5px; }
 #cmc .say p { margin: 0; font: 500 calc(21px * var(--s))/1.36 var(--font); text-wrap: balance; } #cmc .say p i { font-style: normal; opacity: 0; } 
 #cmc .big { position: absolute; left: 0; right: 0; top: 27%; text-align: center; opacity: 0; transform: scale(.94); transition: opacity .35s, transform .7s cubic-bezier(.2,1.2,.4,1); text-shadow: 0 3px 26px rgba(0,0,0,.75), 0 1px 3px rgba(0,0,0,.6); padding: 0 18px; }
-#cmc .big.on { opacity: 1; transform: none; } #cmc .big.low { top: 60%; }
+#cmc .big.on { opacity: 1; transform: none; } #cmc .big.low { top: 68%; }
 #cmc .big small { display: block; font-weight: 800; font-size: calc(15px * var(--s)); letter-spacing: .3em; text-transform: uppercase; color: #ffd28a; }
 #cmc .big b { display: block; font: 600 clamp(38px, 8vw, 92px)/1.08 var(--font); margin: 4px 0; overflow-wrap: anywhere; } #cmc .big span { font-size: calc(17px * var(--s)); }
 #cmc .skip { position: absolute; top: calc(14px + var(--sat, 0px)); right: calc(16px + var(--sar, 0px)); padding: 0 18px; height: 44px; border-radius: 999px; font: 700 calc(15px * var(--s)) var(--ui); color: #f7efdf; background: rgba(10,18,36,.72); border: 1px solid rgba(247,239,223,.4); opacity: 0; pointer-events: none; transition: opacity .3s; cursor: pointer; }

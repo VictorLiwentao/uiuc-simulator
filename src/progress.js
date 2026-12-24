@@ -383,6 +383,7 @@ export class Progress {
     Promise.race([this.raise(), new Promise(r => setTimeout(r, 3500))]).then(() => { this.going = false; this.arriveAt = performance.now() + 1400; sp.travel(SPOT); });
   }
   raise() {
+    if (this.cm && this.cm.at === 'after') this.cm.reset();   // (again, while they are all still there)
     if (this.cm || this.cmFail) return Promise.resolve(); if (this.raising) return this.raising;
     const G = this.s.grad, host = { year: G.year || new Date().getFullYear(), expect: this.expect || 0, done: () => this.conferred(), over: () => this.over(), gone: () => { this.cm = null; this.again = false; this.nearT = 3; } };
     return this.raising = lazy(() => import('./commence/index.js'), import.meta.url).then(M => { this.cm = new M.Commence(this.g, host); return this.cm.building; }).catch((e) => { console.warn('commencement', e); this.cmFail = true; }).then(() => { this.raising = null; });
