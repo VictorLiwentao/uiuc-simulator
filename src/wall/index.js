@@ -297,7 +297,7 @@ export class WallRun {
     if (ph === this.L.phrases.length - 1 && !p.done) { const E = this.L.finish, r = E.r * (1 + Math.sin(t * 4) * 0.04); B.put('rays', E.x, E.y, r * 5, r * 5, '#ffe08a', 0.75, t * 0.5); B.put('gold', E.x + 0.12, E.y - 0.15, r * 2, r * 2, '#000000', 0.3); B.put('gold', E.x, E.y, r * 2 * Math.max(0.3, Math.abs(Math.cos(t * 1.1))), r * 2); }
     // ---- the next word is out of the picture: it waits at the edge on that side
     if (N && this.calls > 0.6 && Math.abs(N.px - this.v3) > this.vw + N.hw * 0.4) {
-      const s = Math.sign(N.px - this.v3), k = pop(Math.min(1, (this.edge = (this.edge || 0) + dt * 4))), u = this.vh / 6.4, [ex, eb, et] = wordPad(N.h), W = (N.hw * 2 + ex * 2) * 0.62 * u * k, H1 = (N.h + eb + et) * 0.62 * u * k, x = this.v3 + s * (this.vw - W / 2 - 1.25 * u + Math.sin(t * 5) * 0.12), y = clamp(N.py - N.h / 2, this.vb + this.vh * 0.5, this.vb + this.vh * 1.5);
+      const s = Math.sign(N.px - this.v3), k = pop(Math.min(1, (this.edge = (this.edge || 0) + dt * 4))), [ex, eb, et] = wordPad(N.h), u = Math.min(this.vh / 6.4, this.vw * 0.62 / ((N.hw * 2 + ex * 2) * 0.62 + 1.25)), W = (N.hw * 2 + ex * 2) * 0.62 * u * k, H1 = (N.h + eb + et) * 0.62 * u * k, x = this.v3 + s * (this.vw - W / 2 - 1.25 * u + Math.sin(t * 5) * 0.12); let y = clamp(N.py - N.h / 2, this.vb + this.vh * 0.5, this.vb + this.vh * 1.5); if (Math.abs(x - p.x) < W / 2 + 0.9 && y < p.y + 3.2 && y > p.y - 0.8) y = p.y + 3.2;      // (never over you)
       F.put('w:' + N.s, x + 0.1, y - 0.13, W, H1, '#000000', 0.34); F.put('w:' + N.s, x, y, W, H1, '#ffd84a'); F.put('fulcrum', x + s * (W / 2 + 0.45 * u), y, 0.85 * u * k, 0.78 * u * k, '#ffffff', 1, -s * Math.PI / 2);
     } else this.edge = 0;
     // ---- you: the cut-out, or the plane
