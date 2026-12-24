@@ -119,7 +119,7 @@ const CASES = {
   memory: { what: 'the browser stops the page', then: stopped, loads: 2, keys: 'open fail-killed fail-ok ready', not: 'err-' },
   tab: { what: 'opened in a background tab, looked at later', init: [outOfSight], then: async (p, had) => { await sleep(2500); if (!had('unseen') || had('open')) throw new Error('counted before it was looked at'); await p.evaluate(() => window.__look(true)); }, keys: 'unseen seen open new ready', not: 'err- fail- left-' },
   trip: { what: 'a trip and a door while a landmark\'s file does not come', query: '&debug', hook: hold, then: trip, keys: 'ready play', not: 'err- fail-' },
-  cached: { what: 'a second visit after an update, with an offline cache', query: '&debug&sw', then: update, loads: [2, 3], visits: 2, keys: 'ready', not: 'err- fail-' },   // (the new version's cache asks for the page too)
+  cached: { what: 'a second visit after an update, with an offline cache', query: '&debug&sw', then: update, loads: [2, 3, 4], visits: 2, keys: 'ready', not: 'err- fail-' },   // (each version's cache asks for the page too, if it gets round to it in time)
   playing: { what: 'an update while somebody plays', query: '&debug', then: playing, loads: 2, visits: 2, keys: 'ready play', not: 'err- fail-' },
   left: { what: 'left early', then: async (p) => { await barAt(p, 0.4); await p.goto('about:blank'); }, end: true, keys: 'open code left-5', not: 'ready err- fail-' },
   crawler: { what: 'a crawler', ua: UA + ' (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', keys: 'bot', not: 'open code ready unseen' },
