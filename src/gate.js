@@ -16,11 +16,17 @@ const LOST = 25;                       // meshes gone from the picture at once b
 const SETTLE = 4;                      // frames after a change of scene drawn in full, behind its curtain
 
 export function installGate(renderer) {
-  const gate = renderer.gate = { on: false, scene: null, spent: 0, held: 0, taken: 0, note: null, pending: new Set(), stats: { held: 0, made: 0, taken: 0, kept: 0 }, open, close };
+  const gate = renderer.gate = { on: false, scene: null, spent: 0, held: 0, taken: 0, note: null, stats: { held: 0, made: 0, taken: 0, kept: 0 }, open, close };
   if (!renderer.getContext().getExtension('KHR_parallel_shader_compile')) { gate.open = gate.close = () => {}; return gate; }   // (no way to ask: as before)
   const now = () => performance.now(), info = renderer.info;
+  // Chrome asks after every program by itself while it is being made, and one thrown away before that (its material changed
+  // again before it was ever drawn) leaves a GL error behind: it goes once it is ready.
+  const gl = renderer.getContext(), DONE = 0x91B1, leaving = [], del = gl.deleteProgram;   // (COMPLETION_STATUS_KHR)
+  const gone = (q) => { if (!gl.isContextLost() && !gl.getProgramParameter(q, DONE)) return false; del.call(gl, q); return true; };
+  gl.deleteProgram = (q) => { if (q && !gone(q)) leaving.push(q); };
   let armed = false, last = null, fresh = 0, lost = 0, frame = 0;
   function open(scene) {
+    for (let i = leaving.length - 1; i >= 0; i--) if (gone(leaving[i])) leaving.splice(i, 1);
     if (scene !== last) { last = scene; fresh = SETTLE; } else if (lost > LOST) { fresh = 1; gate.stats.redone = (gate.stats.redone || 0) + 1; }
     lost = 0;
     gate.scene = scene; gate.on = fresh <= 0; if (fresh > 0) fresh--; gate.spent = gate.held = gate.taken = 0; frame++;
@@ -38,10 +44,10 @@ export function installGate(renderer) {
       p.getUniforms = function () {
         if (armed) {
           if (at === frame) throw WAIT;                      // (asked already, this frame)
-          if (gate.taken >= TAKE || gate.spent > SPEND || !p.isReady()) { at = frame; gate.pending.add(p); throw WAIT; }
+          if (gate.taken >= TAKE || gate.spent > SPEND || !p.isReady()) { at = frame; throw WAIT; }
         }
         const t = now(), r = get.call(p); if (armed) { gate.spent += now() - t; gate.taken++; gate.stats.taken++; if (gate.note) gate.note('use ' + p.name); }
-        gate.pending.delete(p); p.getUniforms = get; return r;
+        p.getUniforms = get; return r;
       };
     }
     return push.apply(this, a);
