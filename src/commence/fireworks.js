@@ -24,7 +24,7 @@ export class Fireworks {
             float b = max(0.0, t - ${UP}), k = b / ${LIFE}; float out1 = (1.0 - exp(-b * 2.1)) / 2.1; vec3 d = position; if (Q.y > 0.5 && Q.y < 1.5) d *= vec3(1.15, 0.28, 1.15);   // (0 a ball, 1 a ring, 2 a willow)
             p += d * Q.x * out1 * 2.0; p.y -= (Q.y > 1.5 ? 2.6 : 1.5) * b * b * (Q.y > 1.5 ? 0.9 : 0.7);
             f = (1.0 - smoothstep(0.5, 1.0, k + aS.z * 0.2)) * (1.0 - aS.y * 0.23); f *= mix(1.0, 0.35 + 0.65 * step(0.45, fract(P.w * 7.0 + aS.z * 13.0)), smoothstep(0.35, 0.6, k));   // (they twinkle as they go out)
-            float hot = exp(-b * 5.0); vC = mix(length(position) < 0.6 ? uB[s] : uA[s], vec3(1.0, 0.95, 0.85), hot) * f * (1.0 + hot * 2.0); size = (0.62 - aS.y * 0.1) * (1.0 + hot);
+            float hot = exp(-b * 5.0); vC = mix(length(position) < 0.6 ? uB[s] : uA[s], vec3(1.0, 0.95, 0.85), hot) * f * mix(1.0, 0.55, hot); size = (0.62 - aS.y * 0.1) * mix(1.0, 0.75, hot);
           }
           vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = f <= 0.004 ? 0.0 : clamp(size * uH * projectionMatrix[1][1] / max(1.0, -mv.z), 1.5, 40.0); if (f <= 0.004) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
         }`,

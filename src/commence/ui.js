@@ -32,8 +32,8 @@ body.cmc-on #chatter { display: none !important; }
 #cmc .bub.on { opacity: 1; } #cmc .bub small { display: block; font-weight: 800; font-size: calc(11.5px * var(--s)); letter-spacing: .06em; color: #c14a08; text-transform: uppercase; }
 #cmc .bub::after { content: ''; position: absolute; left: var(--tip, 50%); bottom: -7px; margin-left: -8px; border: 8px solid transparent; border-top-color: #fffaf0; border-bottom: 0; }
 #cmc .pic { position: absolute; inset: 0; display: none; place-items: center; pointer-events: auto; background: rgba(7,12,24,.5); } #cmc .pic.on { display: grid; }
-#cmc .pic .c { width: min(560px, calc(100vw - 40px), calc((100vh - 200px) * 1.15)); background: #fbf7ee; color: #1a2438; padding: 14px 14px 16px; border-radius: 6px; box-shadow: 0 26px 70px rgba(0,0,0,.55); transform: rotate(-1.4deg); animation: cmcPic .65s cubic-bezier(.2,1.3,.4,1); }
-#cmc .pic img { width: 100%; display: block; aspect-ratio: 1280 / 1110; background: #223; } #cmc .pic p { margin: 10px 4px 0; font-size: calc(15px * var(--s)); color: #4b5568; }
+#cmc .pic .c { width: min(560px, calc(100vw - 40px), calc((100vh - 200px) * var(--a, 1.15))); background: #fbf7ee; color: #1a2438; padding: 14px 14px 16px; border-radius: 6px; box-shadow: 0 26px 70px rgba(0,0,0,.55); transform: rotate(-1.4deg); animation: cmcPic .65s cubic-bezier(.2,1.3,.4,1); }
+#cmc .pic img { width: 100%; display: block; background: #223; } #cmc .pic p { margin: 10px 4px 0; font-size: calc(15px * var(--s)); color: #4b5568; }
 #cmc .pic .r { display: flex; gap: 10px; margin-top: 14px; } #cmc .pic button { flex: 1; min-height: 48px; border-radius: 12px; font: 700 calc(16px * var(--s)) var(--ui); border: 1px solid #13294b; background: transparent; color: #13294b; cursor: pointer; } #cmc .pic button.g { background: #13294b; color: #fff; }
 @keyframes cmcPic { from { transform: translateY(40px) rotate(4deg) scale(.86); opacity: 0; } }
 @media (max-width: 700px) { #cmc .say { padding: 12px 16px 14px; bottom: calc(10.5vh + var(--sab, 0px)); } #cmc .say p { font-size: calc(18.5px * var(--s)); } #cmc .do { bottom: calc(17vh + var(--sab, 0px)); } #cmc .big { top: 22%; } }
@@ -80,7 +80,7 @@ export class Screen {
   }
   picture(o) {
     const E = this.picE; E.classList.toggle('on', !!o); if (!o) { E.innerHTML = ''; return; }
-    E.innerHTML = `<div class="c"><img alt="You on the stage, caps in the air"><div><p>${esc(o.text)}</p><div class="r"><button data-a="save">${esc(o.save)}</button><button class="g" data-a="go">Continue</button></div></div></div>`; E.querySelector('img').src = o.url;
+    E.innerHTML = `<div class="c"><img alt="You on the stage, caps in the air"><div><p>${esc(o.text)}</p><div class="r"><button data-a="save">${esc(o.save)}</button><button class="g" data-a="go">Continue</button></div></div></div>`; E.querySelector('img').src = o.url; E.firstElementChild.style.setProperty('--a', o.aspect.toFixed(3));
     E.querySelector('[data-a="save"]').onclick = () => o.onSave(E.querySelector('[data-a="save"]')); E.querySelector('[data-a="go"]').onclick = () => o.onGo();
   }
   free() { this.el.remove(); this.st.remove(); document.body.classList.remove('cmc-on'); }

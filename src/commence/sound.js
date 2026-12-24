@@ -18,7 +18,7 @@ export class Processional {
   // level: 0 held strings only, 1 the tune, 2 everyone
   start(level = 0) { this.level = level; if (this.on) return; this.on = true; this.bar = 0; this.at = 0; this.end = 0; }
   stop(fade = 1.2) { this.on = false; const o = this.out; this.out = null; if (o) { const c = this.m.ctx; o.gain.setTargetAtTime(0, c.currentTime, fade / 3); setTimeout(() => o.disconnect(), fade * 1000 + 3500); } }
-  bus() { if (!this.out) { const m = this.m; this.out = m.ctx.createGain(); this.out.gain.value = 0.8 * Math.min(1, 0.4 + m.volume); this.out.connect(m.stBus); } return this.out; }
+  bus() { if (!this.out) { const m = this.m; this.out = m.ctx.createGain(); this.out.gain.value = 2 * Math.min(1, 0.4 + m.volume); this.out.connect(m.stBus); } return this.out; }
   n(i, t, midi, v, dur) { try { this.m.play(i, this.bus(), t, midi, v, dur, this.real); } catch { /* an instrument that isn't here */ } }
   update() {
     if (!this.on || !this.ok()) { return; } const now = this.m.ctx.currentTime, beat = 60 / BPM; this.real = this.m.real(); if (!this.at || this.at < now - 0.5) this.at = now + 0.12;

@@ -86,7 +86,7 @@ export class Commence {
   stand(f, x, z, yaw, y = 0) { const n = f.n; n.x = x; n.z = z; n.yaw0 = n.yaw = yaw; f.y = y; if (n.obj) { n.obj.position.set(x, y, z); n.obj.rotation.y = yaw; } f.act = null; }
   friend(f) {
     const n = f.n, ch = n.char; if (n.marker) n.marker.visible = false; if (!n.obj) return; if (f.y) n.obj.position.y = f.y;
-    if (this.low && this.on && n.dist > 17 && this.at !== 'sky' && this.at !== 'photo') n.obj.visible = false;   // (a phone draws the ones near you)
+    if (this.low && this.on && n.dist > 17 || this.low && this.at === 'sky' && !f.y) n.obj.visible = false;   // (a phone draws the ones near you)
     if (ch && ch.setAct && f.act !== this.mood(f)) { f.act = this.mood(f); delete ch.setAct; ch.setAct(f.act); ch.setAct = () => {}; }   // (what they do is the evening's to say, not the distance's)
   }
   mood(f) { return this.at === 'sky' || this.at === 'photo' || (f.said && this.at === 'walk') ? 'cheer' : this.at === 'visit' || this.at === 'speech' || this.at === 'sit' ? 'wait' : 'clap'; }
@@ -94,14 +94,14 @@ export class Commence {
 
   // everything as it was before it began (for the first time, and for "Walk again" while the caps still lie on the grass)
   reset() {
-    const U = this.crowd.u; this.at = 'visit'; this.crowd.wave(-99); U.uStand.value = U.uCheer.value = U.uCaps.value = 0; this.crowd.at(AX, 111, 0.25); this.caps.t = -1; this.caps.fly(-1); this.works.clear(); this.scroll.visible = false; this.cap = null; this.cv3 = null; if (this.fly) { this.group.remove(this.fly); this.fly = null; }
+    const U = this.crowd.u; this.at = 'visit'; this.crowd.wave(-99); U.uStand.value = U.uCheer.value = U.uCaps.value = 0; this.crowd.at(AX, 111, 0.25); this.up = 0; this.deanUp = false; this.caps.t = -1; this.caps.fly(-1); this.works.clear(); this.scroll.visible = false; this.cap = null; this.cv3 = null; if (this.fly) { this.group.remove(this.fly); this.fly = null; }
     if (this.dress && this.dress.cap) this.dress.cap.visible = true; this.deanTo(DEAN.lectern); for (const f of this.friends) { if (f.was) this.stand(f, f.spot.x, f.spot.z, f.spot.yaw); f.said = false; } for (const o of this.sq) o.said = !!o.desk || !o.chair;
   }
 
   // ------------------------------------------------------------------ the fun layer's side (stages: prompt, update)
   prompt(Pl) {
     if (!this.ready || this.on || (this.at !== 'visit' && this.at !== 'after')) return null; const d = Math.min(Math.hypot(Pl.x - P.START.x, Pl.z - P.START.z) - P.START.r + 2.2, Math.hypot(Pl.x - SEAT.x, Pl.z - SEAT.z), Math.max(0, Math.abs(Pl.x - AX) - 1) + Math.max(0, 82 - Pl.z, Pl.z - 107) + 1.8);
-    return d < 2.4 && this.at === 'visit' ? { d: Math.max(0.4, d), label: '<b>E</b> · Take your seat', onInteract: () => this.begin() } : null;
+    return d < 2.4 && this.at === 'visit' ? { d: Math.max(0.4, d), label: 'Take your seat', onInteract: () => this.begin() } : null;
   }
   record() {
     const g = this.g, D = g.degree, got = new Set(CLASSES.filter(c => D.has(c.id)).map(c => c.id)), n = (p) => [...got].filter(id => id.startsWith(p)).length, since = g.passport && g.passport.book.since;
@@ -171,11 +171,12 @@ export class Commence {
 
   // ------------------------------------------------------------------ the picture
   snap() {
-    const g = this.g, r = g.renderer; this.ui.el.style.visibility = 'hidden'; if (g.post && g.post.render) g.post.render(0); else r.render(g.scene, g.camera); const src = r.domElement, W = 1280, H = 960, cv = document.createElement('canvas'); cv.width = W; cv.height = H + 150; const e = cv.getContext('2d'), sw = src.width, sh = src.height, cw = Math.min(sw, sh * 4 / 3), ch = cw * 3 / 4;
-    e.fillStyle = '#fbf7ee'; e.fillRect(0, 0, W, H + 150); e.drawImage(src, (sw - cw) / 2, (sh - ch) * 0.5, cw, ch, 28, 28, W - 56, (W - 56) * 0.75); this.ui.el.style.visibility = '';
-    const font = (getComputedStyle(document.documentElement).getPropertyValue('--font') || 'Georgia').trim(), y = 28 + (W - 56) * 0.75; e.fillStyle = '#13294b'; e.textBaseline = 'middle'; e.textAlign = 'left'; let s = 60; const n = nameOf() || 'Graduate'; do { e.font = `600 ${s}px ${font}`; s -= 2; } while (e.measureText(n).width > W * 0.56 && s > 18); e.fillText(n, 44, y + 62);
+    const g = this.g, r = g.renderer; this.ui.el.style.visibility = 'hidden'; if (g.post && g.post.render) g.post.render(0); else r.render(g.scene, g.camera); // (a phone held upright gives an upright picture: everybody is in the middle of it)
+    const src = r.domElement, sw = src.width, sh = src.height, tall = sh > sw, A = tall ? 0.78 : 4 / 3, W = 1280, ph = Math.round((W - 56) / A), cv = document.createElement('canvas'); cv.width = W; cv.height = ph + 178; const e = cv.getContext('2d'), cw = Math.min(sw, sh * A), ch = cw / A;
+    e.fillStyle = '#fbf7ee'; e.fillRect(0, 0, W, cv.height); e.drawImage(src, (sw - cw) / 2, (sh - ch) * (tall ? 0.6 : 0.5), cw, ch, 28, 28, W - 56, ph); this.ui.el.style.visibility = '';
+    const font = (getComputedStyle(document.documentElement).getPropertyValue('--font') || 'Georgia').trim(), y = 28 + ph; e.fillStyle = '#13294b'; e.textBaseline = 'middle'; e.textAlign = 'left'; let s = 60; const n = nameOf() || 'Graduate'; do { e.font = `600 ${s}px ${font}`; s -= 2; } while (e.measureText(n).width > W * 0.56 && s > 18); e.fillText(n, 44, y + 62);
     e.textAlign = 'right'; e.font = `600 44px ${font}`; e.fillStyle = '#c14a08'; e.fillText(`Class of ${this.year}`, W - 44, y + 44); e.font = `500 26px ${font}`; e.fillStyle = '#5a6478'; e.fillText('Main Quad, illinoissimulator.com', W - 44, y + 86);
-    this.cv = cv; const small = document.createElement('canvas'); small.width = 240; small.height = 180; small.getContext('2d').drawImage(cv, 28, 28, W - 56, (W - 56) * 0.75, 0, 0, 240, 180);
+    this.cv = cv; const small = document.createElement('canvas'); small.width = 240; small.height = 180; small.getContext('2d').drawImage(cv, 28, 28 + (tall ? ph - (W - 56) * 0.75 : 0) * 0.8, W - 56, (W - 56) * 0.75, 0, 0, 240, 180);
     try { const al = JSON.parse(localStorage.getItem('uiuc.fun.album') || '[]').filter(a => a.name !== 'Commencement'); al.push({ url: small.toDataURL('image/jpeg', 0.72), name: 'Commencement' }); localStorage.setItem('uiuc.fun.album', JSON.stringify(al.slice(-6))); } catch { /* storage full */ }
     return cv.toDataURL('image/jpeg', 0.86);
   }
@@ -235,7 +236,7 @@ const PARTS = {
     tick() {
       const Pl = this.g.player, S = STAGE.h, k = this.t / LEN.hand; this.still(); this.put(MARK.x - 0.15, S, MARK.z, PI / 2 - 0.2); this.ui.type(this.t * 40); this.give = ss(0.1, 0.8, this.t) * (1 - ss(2.3, 3, this.t)); this.crowd.at(p0.x, p0.z, 0.8);
       const a = this.arm(1), up = ss(0.7, 1.4, this.t); reach(Pl.char, a, 0.16, 1.16, 0.18 + 0.2 * up); Pl.char.root.updateMatrixWorld(true); const d = this.dean.arms.find(a => a.s < 0); this.dean.root.updateMatrixWorld(true);
-      this.handAt(d, v); this.handAt(a, w); v.lerp(w, ss(1.5, 2.1, this.t)); this.scroll.position.copy(v); this.scroll.rotation.set(0, PI / 2, 0.2); this.shot(mix(AX - 0.5, AX + 0.1, k), S + 1.5, mix(108.7, 108.9, k), AX + 0.38, S + 1.33, MARK.z + 0.1, 38); return this.t > LEN.hand; } },
+      this.handAt(d, v); this.handAt(a, w); v.lerp(w, ss(1.5, 2.1, this.t)); this.scroll.position.copy(v); this.scroll.rotation.set(0, PI / 2, 0.2); const far = innerHeight > innerWidth ? 0.9 : 0; this.shot(mix(AX - 0.5, AX + 0.1, k), S + 1.5, mix(108.7, 108.9, k) - far, AX + 0.38, S + 1.33, MARK.z + 0.1, 38); return this.t > LEN.hand; } },
   turn: { film: true, next: 'hold', start() { this.sound.tune(2); this.hourTo = HOUR.throw; this.g.env.hour = Math.max(this.g.env.hour, HOUR.throw - 0.14); this.deanTo({ x: AX + 1.7, z: MARK.z + 0.35, yaw: PI + 0.35 }); this.ui.say(P.DEAN_NAME, 'Now turn around. All of that is for you.'); },
     tick() { const k = this.t / LEN.turn, S = STAGE.h; this.still(); this.carry(ss(0, 0.7, this.t)); this.put(MARK.x, S, MARK.z - 0.9, 0); this.ui.type(this.t * 40); this.crowd.at(AX, 111, 0.8); this.crowd.u.uCheer.value = 0.6; if (this.t < 1.5) this.shot(AX - 0.9, S + 1.15, mix(107.4, 107.2, k), AX, S + 1.5, 110.6, 42); else { if (this.step < 0) { this.step = 0; this.cut = true; } this.shot(mix(AX + 1.15, AX + 0.9, k), S + 1.95, mix(113.5, 113.2, k), AX - 0.5, 1.6, 98, 50); } return this.t > LEN.turn; } },
   hold: { film: true, next: 'sky', start() { this.pow = 0; this.act = false; this.ui.act('Throw it!', 'F', true); this.ui.hint(); this.g.fun.sfx.sparkle(); },
@@ -251,14 +252,14 @@ const PARTS = {
       const T = [1.1, 1.9, 2.6, 3.1, 3.9, 4.6, 5.0, 5.8, 6.5, 7.0, 7.8, 8.4, 8.9, 9.6, 10.2, 10.6, 11.2, 11.5, 11.8, 12.1, 13.2, 14.4, 15.6]; while (this.shells < T.length && t > T[this.shells]) { const i = this.shells++; this.shell(AX + (((i * 7) % 5) - 2) * 7.5 + (i % 2) * 2, 33 + ((i * 5) % 4) * 4.5, 170 + ((i * 3) % 3) * 6, i > 15 && i < 20 ? 1.3 : 1); }
       // your cap from where you stand, theirs after it over the whole Quad; then up over everybody
       const c = this.cap ? this.cap.position : v.set(AX, 6, 110); if (t < 0.22) this.shot(AX - 0.75, S + 0.8, 107.9, AX + 0.05, S + 1.95, 110.6, 40); else if (t < 3.5) { if (this.step < 1 && t > 0.6) this.step = 1; if (!this.behind) this.behind = this.cut = true; const u = ss(0.22, 1.5, t); this.shot(AX + 0.95, S + 1.15, 113.75, mix(c.x, AX, u), S + mix(2.3, 6.2, u) - ss(2.2, 3.5, t) * 2.2, 103, 62, 7); }
-      else { if (this.step < 2) { this.step = 2; this.cut = true; } sweep(this, clamp((t - 3.5) / (LEN.sky - 3.5), 0, 1)); } return t > LEN.sky; } },
+      else { if (this.step < 2) { this.step = 2; this.cut = true; } this.gather(Math.floor((t - 3.6) / 0.55)); sweep(this, clamp((t - 3.5) / (LEN.sky - 3.5), 0, 1)); } return t > LEN.sky; } },
   photo: { film: false, start() {
       if (document.pointerLockElement) document.exitPointerLock(); if (this.step < 0) { this.gather(); this.shell(AX - 9, 27, 150, 1.1); this.shell(AX + 9, 29, 152, 1.1); this.shell(AX + 1, 36, 156, 1.2); } this.shown = false; },
     skip() {}, tick(dt) {
       const S = STAGE.h, t = this.t; this.still(); this.put(MARK.x, S, MARK.z - 1.2, 0); this.carry(1); this.wind(0, 0, 0); this.capFly(dt); const a = this.arm(-1); reach(this.g.player.char, a, -0.34, 1.95 + Math.sin(this.clock * 5) * 0.03, 0.12); this.crowd.u.uCheer.value = 0.8; const wide = innerHeight > innerWidth;
       this.shot(AX - 0.3, S + (wide ? 0.55 : 0.75), wide ? 102.8 : 104.2, AX, S + (wide ? 3.3 : 2.75), 112, wide ? 44 : 50);
       if (t > 1.22 && !this.shown) { this.shown = true; let url = ''; try { url = this.snap(); } catch (e) { console.warn('photo', e); } this.g.fun.sfx.shutter(); this.ui.flash(); if (!url) { this.finish(); return false; } const n = nameOf();
-        this.later = [0.75, () => this.ui.picture({ url, text: P.GRAD_NOTE, save: isTouch && navigator.canShare ? 'Share picture' : 'Save picture', onSave: (b) => this.save(b), onGo: () => { this.ui.picture(null); this.finish(); } })]; }
+        this.later = [0.75, () => this.ui.picture({ url, aspect: this.cv.width / this.cv.height, text: P.GRAD_NOTE, save: isTouch && navigator.canShare ? 'Share picture' : 'Save picture', onSave: (b) => this.save(b), onGo: () => { this.ui.picture(null); this.finish(); } })]; }
       if (this.shown && this.ui.picE.classList.contains('on') && this.hit) { this.ui.picture(null); this.finish(); } return false; } },
 };
 const p0 = { x: MARK.x, z: MARK.z };
@@ -279,6 +280,10 @@ Object.assign(Commence.prototype, {
   },
   letGo() { const S = STAGE.h; if (this.dress) this.dress.cap.visible = false; if (!this.fly) { this.fly = oneCap(); this.group.add(this.fly); } this.cap = this.fly; this.fly.visible = true; this.fly.position.set(MARK.x + 0.24, S + 2.1, MARK.z - 1.1); this.cv3 = new THREE.Vector3(0.25, 11 + 5 * Math.max(0.3, this.pow || 0.7), -0.35); this.spin = 9; this.g.fun.sfx.throw(); this.g.fun.sfx.whoosh(); this.ui.act(); },
   capFly(dt) { const c = this.cap, V = this.cv3; if (!c || !V || c.userData.down) return; V.y -= 10.8 * dt; c.position.addScaledVector(V, dt); c.rotation.x += this.spin * dt; c.rotation.y += this.spin * 0.4 * dt; const f = c.position.z > STAGE.z0 ? STAGE.h : 0; if (V.y < 0 && c.position.y < f + 0.02) { c.position.y = f + 0.02; c.rotation.set(0, 0.6, 0.05); c.userData.down = true; } },
-  // everyone up on the stage for the picture: friends on both sides of you, the Dean, whoever fits
-  gather() { const S = STAGE.h, L = this.friends.slice(0, 10); L.forEach((f, i) => { const s = i & 1 ? 1 : -1, k = (i >> 1) + 1, row = k > 3 ? 1 : 0, kk = row ? k - 3.4 : k; this.stand(f, AX + s * (0.35 + kk * 0.78), MARK.z - 0.95 + row * 0.95 + (k % 2) * 0.12, PI - s * 0.12 * k, S); f.n.obj.visible = true; }); this.deanTo({ x: AX + (L.length > 1 ? 0.8 : 1.1), z: MARK.z + 0.05, yaw: PI + 0.1 }); },
+  // everyone up on the stage for the picture: friends on both sides of you, the Dean, whoever fits. One at a time (upto) while the
+  // camera is far off: all of them at once would be a hitch on a phone
+  gather(upto = 99) {
+    const S = STAGE.h, L = this.friends.slice(0, 10); while (this.up < Math.min(upto, L.length)) { const i = this.up++, f = L[i], s = i & 1 ? 1 : -1, k = (i >> 1) + 1, row = k > 3 ? 1 : 0, kk = row ? k - 3.4 : k; this.stand(f, AX + s * (0.35 + kk * 0.78), MARK.z - 0.95 + row * 0.95 + (k % 2) * 0.12, PI - s * 0.12 * k, S); f.n.obj.visible = true; }
+    if (upto > L.length && !this.deanUp) { this.deanUp = true; this.deanTo({ x: AX + (L.length > 1 ? 0.8 : 1.1), z: MARK.z + 0.05, yaw: PI + 0.1 }); }
+  },
 });
