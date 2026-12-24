@@ -111,7 +111,7 @@ class Stage {
 }
 // what she does when nothing is asked of her: before, she waits beside the drum; after, she marches
 function live(me, dt, P, done) {
-  const W = me.world, q = me.fun.quests; if (!W) return; const on = me.near(110); W.grp.visible = on; if (q && q.active && q.active.def.giver === 'tilly') return;
+  const W = me.world, q = me.fun.quests; if (!W) return; const on = me.within(110); W.grp.visible = on; if (q && q.active && q.active.def.giver === 'tilly') return;
   if (!done || !on || me.fun.g.state === 'title') { if (W.list.length || W.playing) { W.leave(); W.stop(); me.goHome(); hush(me.fun.g, false); } return; }
   if (me.fun.g.state !== 'play') { me.v = 0; return; }
   const close = me.dist < 3.4 && me.dist > 0; if (me.solidNow !== close) { me.solidNow = close; me.solid(close); }

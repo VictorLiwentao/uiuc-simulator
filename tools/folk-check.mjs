@@ -50,4 +50,11 @@ part('everybody stands free', () => {
     if (r) for (const k in r) ok(d[k] >= r[k], `${d.id}: ${d[k]} m to the nearest ${k === 'wall' ? 'solid thing' : k === 'who' ? 'other person' : k === 'pad' ? 'race pad or ring' : k} (at least ${r[k]})`); }
   R.PERCHES.forEach((p, i) => { const d = by.get('hat ' + (i + 1)); if (d && p.roof) ok(d.top > 8, `hat ${i + 1}: there is a roof there (${d.top} m)`); if (d && p.on === 'lamp') ok(d.lamp < 2.5, `hat ${i + 1}: there is a lamp post there (${d.lamp} m off; the hat finds its top)`); if (d && p.last) ok(d.wall > 0.8, `hat ${i + 1}: free ground`); });
 });
+part('no name is both a function and a value', () => {
+  // (a value set on the shared body, npc.js, hides a function of the same name in a class built on it: that broke Bram once)
+  const files = ['src/fun/npc.js', ...fs.readdirSync(new URL('../src/folk/', import.meta.url)).filter(f => f.endsWith('.js')).map(f => 'src/folk/' + f), 'src/orient/june.js'], people = files.filter(f => f === 'src/fun/npc.js' || /extends (NPC|Folk|Person)\b/.test(read(f)));
+  const fns = new Map(), vals = new Map(); for (const f of people) for (const c of read(f).split(/^(?=(?:export )?(?:default )?class )/m).filter(c => /class NPC\b|extends (NPC|Folk|Person)\b/.test(c.split('\n')[0]))) {
+    for (const m of c.matchAll(/^  (?:get |set )?([a-z]\w*)\([^\n]*\) \{/gm)) if (!/^(if|for|while|switch|constructor)$/.test(m[1])) fns.set(m[1], f); for (const m of c.matchAll(/\bthis\.(\w+) = /g)) vals.set(m[1], f); }
+  ok(people.length >= 3 && fns.size > 8, `the classes are found (${people.length} files, ${fns.size} functions)`); for (const [k, f] of fns) ok(!vals.has(k), `${k}: a function in ${f} and a value in ${vals.get(k)}`);
+});
 console.log(bad ? `\n${bad} of ${n} FAILED` : `\nall ${n} hold`); process.exit(bad ? 1 : 0);

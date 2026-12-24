@@ -98,7 +98,7 @@ export class Folk extends NPC {
   }
   // a hand to a place on the costume: (x, y, z) from the chest
   hand(i, x, y, z, pole) { const ch = this.char; ch.chest.updateWorldMatrix(true, false); _v.set(x, y, z).applyMatrix4(ch.chest.matrixWorld); this.obj.worldToLocal(_v); reach(ch, ch.arms[i], _v.x, _v.y, _v.z, pole); }
-  near(d) { return this.dist !== undefined && this.dist < d; }
+  within(d) { return this.dist !== undefined && this.dist < d; }
 }
 
 // ---------------------------------------------------------------- passers-by with a part

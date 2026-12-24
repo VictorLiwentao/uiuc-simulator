@@ -52,7 +52,7 @@ class Tour {
   talk(dt, leg) { if ((this.say -= dt) > 0) return; const L = CHAT[leg % 2], i = this.n = ((this.n ?? -1) + 1) % L.length; this.say = 4.6; mutter(this.g, i % 2 ? this.list[i % this.list.length] || this.me : this.me, L[i]); }
 }
 function live(me, dt, P, done) {
-  const T = me.tour, q = me.fun.quests; if (!T) return; const on = me.near(100), mine = q && q.active && q.active.def.giver === 'bram';
+  const T = me.tour, q = me.fun.quests; if (!T) return; const on = me.within(100), mine = q && q.active && q.active.def.giver === 'bram';
   if (mine) return; if (!on || me.fun.g.state === 'title') { if (T.list.length) { T.leave(); me.goHome(); T.leg = 0; } return; }
   T.come(); if (me.fun.g.state !== 'play') return;
   if (!done) { T.follow(dt); return; }
