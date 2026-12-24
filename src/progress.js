@@ -299,7 +299,7 @@ export class Progress {
     if (G && !this.cm && !g.indoors && (this.nearT -= dt) <= 0) {
       this.nearT = 0.3;
       const P = g.player.pos, C = g.gadgets && g.gadgets.cannon, d = Math.hypot(P.x - SPOT.x, P.z - SPOT.z);
-      if ((!G.walked || this.again) && d < RAISE && !this.cmFail) this.raise();
+      if ((!G.walked || this.anew) && d < RAISE && !this.cmFail) this.raise();
       // (its files could not be had, offline say: the fireworks and the diploma come anyway, on the ground and not mid-flight)
       else if (this.cmFail && !G.walked && Math.hypot(P.x - SPOT.x, P.z - (SPOT.z + 24)) < NEAR && g.player.onGround && !(C && C.busy) && performance.now() > (this.arriveAt || 0) && this.free(0)) this.commence();
       // someone who walked before there was a stage is asked once
@@ -385,10 +385,10 @@ export class Progress {
   raise() {
     if (this.cm && this.cm.at === 'after') this.cm.reset();   // (again, while they are all still there)
     if (this.cm || this.cmFail) return Promise.resolve(); if (this.raising) return this.raising;
-    const G = this.s.grad, host = { year: G.year || new Date().getFullYear(), expect: this.expect || 0, done: () => this.conferred(), over: () => this.over(), gone: () => { this.cm = null; this.again = false; this.nearT = 3; } };
+    const G = this.s.grad, host = { year: G.year || new Date().getFullYear(), expect: this.expect || 0, done: () => this.conferred(), over: () => this.over(), gone: () => { this.cm = null; this.anew = false; this.nearT = 3; } };
     return this.raising = lazy(() => import('./commence/index.js'), import.meta.url).then(M => { this.cm = new M.Commence(this.g, host); return this.cm.building; }).catch((e) => { console.warn('commencement', e); this.cmFail = true; }).then(() => { this.raising = null; });
   }
-  walkAgain() { this.g.hud.menu.close(); this.again = !!this.s.grad.walked; if (!this.again) { const T = this.g.tracker; if (T) { T.sel = 'commence'; T.t = 0; } } this.goCommence(); }
+  walkAgain() { this.g.hud.menu.close(); this.anew = !!this.s.grad.walked; if (!this.anew) { const T = this.g.tracker; if (T) { T.sel = 'commence'; T.t = 0; } } this.goCommence(); }
   invite() {
     const S = this.g.social, card = { id: 'commence', kicker: 'Commencement', title: 'The chairs are out again', text: 'You graduated before the Quad had a stage. There is a cap and gown in your size now, and everyone you helped is coming.', yes: 'Go now', no: 'Maybe later', onYes: () => this.walkAgain(), ttl: 24, prio: 0 };
     let shown = false; try { shown = !!(S && S.card && S.card(card)); } catch { /* no cards */ } if (shown) { this.s.grad.asked = 1; this.save(); }
