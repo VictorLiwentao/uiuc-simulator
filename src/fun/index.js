@@ -18,6 +18,7 @@ import { QuadTag } from './quadtag.js';
 import { WallRun } from '../wall/index.js';
 import { Planets } from '../planets/index.js';
 import { TowerGame } from '../tower/index.js';
+import { LongLane } from '../lane/index.js';
 import { bus } from '../bus.js';
 import { LADDER } from '../degree/ladder.js';
 
@@ -39,8 +40,8 @@ export class Fun {
     this.golf = new DiscGolf(this);
     this.tag = new QuadTag(this); this.room = null;   // (room: the game inside a building that has your hands, ../interiors/playmode.js)
     this.secrets = new Secrets(this);
-    this.wall = new WallRun(this); this.tower = new TowerGame(this); this.planets = new Planets(this);
-    this.stages = [this.wall, this.tower, this.planets];   // games that take the whole screen: each has on, prompt(P), update(dt)
+    this.wall = new WallRun(this); this.tower = new TowerGame(this); this.planets = new Planets(this); this.lane = new LongLane(this);
+    this.stages = [this.wall, this.tower, this.lane, this.planets];   // games that take the whole screen: each has on, prompt(P), update(dt)
     this.games = new Games(this);   // (every game with its badge, record and way there: one entry each)
     this.tabs = new Tabs(this);
     this.hook();
@@ -167,6 +168,7 @@ export class Fun {
     this.races.update(dt);
     this.chime.update(dt);
     for (const m of this.stages) m.update(dt);
+    this.fx.quiet(this.stages.some(m => m.on) || this.chime.on);   // (no "!" over campus behind a game that has the whole screen)
     this.golf.update(dt);
     this.tag.update(dt); this.tag.after(dt);
     this.secrets.update(dt);

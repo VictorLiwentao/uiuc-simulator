@@ -2,7 +2,7 @@
 // instanced draw calls, floating "!" / "?" quest markers, and small helpers for glowing pickups.
 import * as THREE from 'three';
 
-const MAX = 320;
+const MAX = 320, MARKS = 1;   // (MARKS: the camera layer the floating badges are on, so that all of them can go at once: quiet())
 const _o = new THREE.Object3D(), _c = new THREE.Color(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 
 function spriteTex(draw, w = 128, h = 128) {
@@ -84,12 +84,13 @@ export class FX {
     if (s) { S.instanceMatrix.needsUpdate = true; S.instanceColor.needsUpdate = true; }
     if (gl) { G.instanceMatrix.needsUpdate = true; G.instanceColor.needsUpdate = true; }
   }
+  quiet(on) { if (on !== this.hush) { this.hush = on; this.g.camera.layers[on ? 'disable' : 'enable'](MARKS); } }
   // a floating quest marker; sizeAttenuation off keeps it readable from across the quad: the further away, the bigger it
   // is in the world. So it stands on its spot (the badge's lower edge, not its middle): put it just over a head or a
   // thing, and it is whole from any distance and from the air, and still hidden by what stands in front of it
   marker(kind = '!', size = 0.055) {
     const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex[kind], transparent: true, depthWrite: false, toneMapped: false, fog: false, sizeAttenuation: false }));
-    m.scale.set(size, size, 1); m.center.set(0.5, 0.06); m.renderOrder = 7; m.name = 'fun-marker';
+    m.scale.set(size, size, 1); m.center.set(0.5, 0.06); m.renderOrder = 7; m.name = 'fun-marker'; m.layers.set(MARKS); this.g.camera.layers.enable(MARKS);
     m.setKind = (k) => { if (m.kind !== k) { m.kind = k; m.material.map = this.tex[k]; m.material.needsUpdate = true; } };
     m.kind = kind;
     return m;

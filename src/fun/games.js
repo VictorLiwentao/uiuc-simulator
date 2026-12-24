@@ -4,6 +4,7 @@
 // places ([[x, z], ...]) for a game played in several; the first is where Go takes you, unless `go` says otherwise.
 // door: 'interior key' and spot: 'spot id' for a game inside a building: Go walks you in and up to it.
 // map: false keeps it off the maps.
+import { SPOT as LANE } from '../lane/index.js';
 import { COURSES, modeOf } from './races.js';
 import { HOLES, PAR } from './discgolf.js';
 import { PAD as TAG_PAD } from './quadtag.js';
@@ -47,7 +48,7 @@ export class Games {
     this.add({ id: 'bike', name: 'Bike races', place: `${races('bike').length} course${races('bike').length > 1 ? 's' : ''}`, blurb: 'Round Campustown, wheel to wheel. Sit behind someone for a tow.', icon: 'bike', at: () => pad('bike'), record: () => won('bike') });
     this.add({ id: 'suit', name: 'Illini Suit races', place: `${races('suit').length} course${races('suit').length > 1 ? 's' : ''}`, blurb: 'Swing from ring to ring above the streets.', icon: 'suit', at: () => pad('suit'), record: () => won('suit') });
     this.add({ id: 'wall', name: 'Wall run', place: 'Lincoln Hall', blurb: 'Jump into the wall and run along its ledges.', icon: 'wall', at: () => { const w = fun.wall, d = w && w.doors && w.doors[0]; return d && d.spot ? [d.spot.x ?? d.spot[0], d.spot.z ?? d.spot[1]] : null; }, record: () => { const W = Object.values(s().walls || {})[0]; return W && W.time ? `Best ${fmtTime(W.time)}${W.medal && W.medal !== 'none' ? ` · ${W.medal}` : ''}` : ''; } });
-    this.add({ id: 'bowl', name: 'Bowling', place: 'Illini Union, Rec Room', blurb: 'Step off centre, curve it, find the gap beside the head pin.', icon: 'bowl', door: 'illini-union', spot: 'union-bowl', record: () => [fl('union:bowl3') && `${fl('union:bowl3')} of 90`, fl('union:bowl10') && `${fl('union:bowl10')} in ten frames`].filter(Boolean).join(' · ') });
+    this.add({ id: 'lane', name: 'The Long Lane', place: 'Illini Union, south lawn', blurb: 'You are the ball. One roll over the Quad, ten racks, one loop.', icon: 'bowl', at: [LANE.x, LANE.z + 2.4], record: () => { const r = s().lane || {}; return r.best ? `Best ${r.best} of 300${r.medal && r.medal !== 'none' ? ` · ${r.medal}` : ''}` : ''; } });
     this.add({ id: 'slap', name: 'Slap shot', place: 'Ice Arena', blurb: 'Five shots at a goalie who watches your stick.', icon: 'slap', door: 'ice-arena', spot: 'slap', record: () => (fl('ice.points') ? `${fl('ice.points')} of 15 points` : fl('ice.best') ? `${fl('ice.best')} of 5 goals` : '') });
     this.add({ id: 'climb', name: 'Climbing wall', place: 'ARC', blurb: 'Hold by hold to the bell, before your grip gives out.', icon: 'climb', door: 'arc', spot: 'arc-climb', record: () => (fl('arc.wall.best') ? `Best ${fl('arc.wall.best').toFixed(1)} s` : '') });
     this.add({ id: 'planet', name: 'Worlds in the telescope', place: 'The Observatory', blurb: `Four big round worlds to run, swing and jump around, with ${GLASS} pieces of glass to find.`, icon: 'planet', at: [SPOT.x, SPOT.z - 1], record: () => { const n = pieces(s()), r = (s().planets || {}).quad; return [n ? `${n} of ${GLASS} pieces` : '', r && r.time ? `Four Moons ${fmtTime(r.time)}` : ''].filter(Boolean).join(' · '); } });

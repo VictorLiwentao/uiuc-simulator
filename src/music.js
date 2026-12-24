@@ -237,13 +237,14 @@ export class Music {
   think(now) {
     const g = this.g, s = g.state, acts = g.activities, pp = acts && acts.pp;
     this.urgency = pp ? (pp.t < 25 ? 2 : pp.t < 70 ? 1 : 0) : 0; this.nowT = now;
-    const away = !!this.world || (g.space && g.space.on), own = away || (g.fun && g.fun.stages && g.fun.stages.some((x) => x.on));   // (a game that takes the whole screen: its own music, or the planets' mood)
+    const away = !!this.world || (g.space && g.space.on), own = away || (g.fun && g.fun.stages && g.fun.stages.some((x) => x.on && !x.mood));   // (a game that takes the whole screen: its own music, or the planets' mood)
 for (const t of this.tracks) if (t.world) t.join(this.wm); this.wall(now);
     if (this.track && !this.track.world) this.track.piece.level = away && g.space ? g.space.level : 0;
-    const sd = away ? 1 : own ? 0 : s === 'chimes' ? 0.15 : s === 'paused' || s === 'custom' ? 0.6 : 1;
+    const st = g.fun && g.fun.stages && g.fun.stages.find((x) => x.on && x.mood);   // (one that asks for a tune of the campus: its mood)
+    const sd = away || st ? 1 : own ? 0 : s === 'chimes' ? 0.15 : s === 'paused' || s === 'custom' ? 0.6 : 1;
     if (sd !== this.sdv) { this.sdv = sd; this.sduck.gain.setTargetAtTime(sd, now, 0.3); }
     if (this.useMusic) {
-      const want = this.forced || this.pickMood();
+      const want = this.forced || (st && st.mood) || this.pickMood();
       if (want !== this.mood) {
         if (want !== this.want) { this.want = want; this.wantT = 0; } else this.wantT += 0.25;
         const need = !this.mood || this.mood === 'title' || this.mood === 'space' || this.world || this.mood.startsWith('w-') ? 0 : Math.max(QUICK[want] ?? 2, want in QUICK && want !== 'ride' ? 0 : HOLD[this.mood] || 0);
