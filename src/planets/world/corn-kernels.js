@@ -1,4 +1,4 @@
-// The one new thing of Harvest World: kernels. A big golden kernel stands there like a stool. Stomp on it (or dive into it, or let
+// The one new thing of Harvest World: kernels. A big golden kernel stands there like a stool. Jump on it (or stomp, or dive into it, or let
 // something roll over it) and it POPS: it throws you high up, and stays for some seconds as a cloud of popcorn you can stand
 // on, with a spring in it. Rules only; corn-draw.js draws them.
 //
@@ -12,7 +12,7 @@ import { V } from './land.js';
 const cl = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (x) => 1 - (1 - cl(x, 0, 1)) ** 3;
 export const GROW = 0.26, SPRING = 3.0, HOT = 1.6;
 const teach = (w) => { const say = (keys, hand) => w.tip(keys, hand, 5);
-  say('Jump, then <kbd>C</kbd> in the air: stomp it', 'Jump, then Stomp in the air');   // (one for keys, one for a phone)
+  say('Even higher: jump, then <kbd>C</kbd> in the air to stomp it', 'Even higher: jump, then Stomp in the air');   // (one for keys, one for a phone)
 };
 export class Kernels {
   constructor(w) {
@@ -34,14 +34,14 @@ export class Kernels {
   }
   // a cloud on the water goes with it
   float(k, s) { const q = k.raft, u = q.u0 + Math.max(0, k.t - 0.6) * q.v / q.line.len; const c = q.line.at(Math.min(q.u1, u)), t = this.m.copy(q.line.at(Math.min(1, u + 0.012))).sub(q.line.at(Math.max(0, u - 0.004))); s.n.copy(c); s.ox = 0; s.oz = 0; s.e2.copy(t).addScaledVector(c, -t.dot(c)).normalize(); s.e1.crossVectors(s.e2, c).normalize(); k.u = u; k.lift = (q.y - k.base) * ease(k.t / 0.9); if (u >= q.u1 && k.t < k.stay - 2.4) k.t = k.stay - 2.4; }
-  land(k, stomp) { const w = this.w; k.hit = w.t; if (k.st === 'cloud') { k.sq = 1; if (stomp) { w.after = () => { w.body.push.multiplyScalar(0.4); w.body.throwUp(12.6); }; w.sfx('boing', 1); } else w.sfx('boing', 0.35); return; } if (stomp) this.pop(k, 'stomp'); else { k.wob = 1; if (!w.taughtPop) { w.taughtPop = true; teach(w); } } }
+  land(k, stomp) { const w = this.w; k.hit = w.t; if (k.st === 'cloud') { k.sq = 1; if (stomp) { w.after = () => { w.body.push.multiplyScalar(0.4); w.body.throwUp(12.6); }; w.sfx('boing', 1); } else w.sfx('boing', 0.35); return; } if (k.seat || k.needs && !k.needs()) { k.wob = 1; if (k.say) w.tip(k.say, null, 3); return; } this.pop(k, stomp ? 'stomp' : 'land'); if (!stomp && !w.taughtPop && w.wallet > 25) { w.taughtPop = true; teach(w); } }
   pound() { const b = this.w.body; for (const k of this.list) if (k.st === 'raw' && !k.s.off && b.on !== k.s && this.beside(k) < k.r + 1.0 && Math.abs(b.h - k.base) < 1.6) { this.pop(k, 'stomp'); return; } }
   // how far the body's middle is from its middle, across
   beside(k) { const o = this.w.land.local(k.s, this.w.body.pos, this.o); return o[2] < 0 && o[2] < -20 ? 1e9 : Math.hypot(o[0], o[1]); }
   mid(k, out = V()) { const s = k.s; return out.copy(s.n).multiplyScalar(this.w.land.R + (k.st === 'cloud' ? s.h - 1.1 : k.base + k.H * 0.5)).addScaledVector(s.e1, s.ox).addScaledVector(s.e2, s.oz); }
   pop(k, by = '') {
-    if (k.st !== 'raw' || k.t < 0.3) return false; const w = this.w, b = w.body, near = this.beside(k) < k.r + (by === 'stomp' ? 1.2 : 0.75) && b.h > k.base - 0.4 && b.h < k.base + k.H + 1.1; k.st = 'cloud'; k.t = 0; k.fuse = -1; k.heat = 0; k.lift = 0; k.sq = 0; this.n++;
-    if (near && !b.ride && !k.dud) { const go = () => { b.push.multiplyScalar(0.35); b.throwUp(k.power * (by === 'stomp' || k.even ? 1 : 0.92)); }; if (by === 'stomp') w.after = go; else go(); k.threw = w.t; }
+    if (k.st !== 'raw' || k.t < 0.3) return false; const w = this.w, b = w.body, near = this.beside(k) < k.r + (by === 'stomp' || by === 'land' ? 1.2 : 0.75) && b.h > k.base - 0.4 && b.h < k.base + k.H + 1.1; k.st = 'cloud'; k.t = 0; k.fuse = -1; k.heat = 0; k.lift = 0; k.sq = 0; this.n++;
+    if (near && !b.ride && !k.dud) { const go = () => { b.push.multiplyScalar(0.35); b.throwUp(k.power * (by === 'stomp' ? 1.06 : by === 'land' || k.even ? 1 : 0.92)); }; if (by === 'stomp' || by === 'land') w.after = go; else go(); k.threw = w.t; }
     const p = this.mid(k), d = p.distanceTo(b.pos); if (d < 60) { w.fx('burst', p, { n: k.r > 1 ? 34 : d < 14 ? 16 : 7, c: k.rise ? ['#bfe0ff', '#ffffff', '#7fb4ff'] : ['#fff6dc', '#ffe08a', '#ffffff'], sp: 5 + k.power * 0.15 }); w.sfx('pop', d, k.rise ? 1 : 0, near); if (near) w.shake(0.16); }
     if (k.row && k.lag !== undefined) { const q = k.row[k.at + 1]; if (q && q.st === 'raw') q.fuse = k.lag; } for (const f of this.ears) f(k, by); return true;
   }

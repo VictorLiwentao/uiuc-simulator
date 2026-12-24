@@ -123,7 +123,7 @@ export class Crows {
     for (const c of this.birds) {
       if (c.st === 'gone') { c.out += dt; c.p.addScaledVector(c.up, dt * 9).addScaledVector(this.posts[c.i].site.e1, dt * 7); continue; }
       if (c.t < 1) { c.t = Math.min(1, c.t + dt / c.T); const e = c.t * c.t * (3 - 2 * c.t), la = c.a.length(), lb = this.posts[c.i].top.length(); c.p.copy(c.a).lerp(this.posts[c.i].top, e).setLength(la + (lb - la) * e + 2.4 * Math.sin(Math.PI * e)); c.up.copy(c.p).normalize(); c.f.subVectors(this.posts[c.i].top, c.a); continue; }
-      const f = this.posts[c.i].site.p(0, 0, 0), d = f.distanceTo(b.pos); c.near = d < this.r && b.h < 7 + this.posts[c.i].site.y0 ? c.near + dt : Math.max(0, c.near - dt); if (c.near > 1.25) { const free = this.posts.map((q, i) => i).filter(i => !this.birds.some(q => q.st !== 'gone' && q.i === i)); if (free.length) { free.sort((x, y) => Math.abs(x - c.i) - Math.abs(y - c.i)); c.i = free[0]; c.a.copy(c.p); c.t = 0; c.T = 1.1; c.near = 0; w.sfx('caw', 1); } }
+      const f = this.posts[c.i].site.p(0, 0, 0), d = f.distanceTo(b.pos); c.near = d < this.r && b.h < 7 + this.posts[c.i].site.y0 ? c.near + dt : Math.max(0, c.near - dt); if (c.near > 2.6) { const free = this.posts.map((q, i) => i).filter(i => !this.birds.some(q => q.st !== 'gone' && q.i === i)); if (free.length) { free.sort((x, y) => Math.abs(x - c.i) - Math.abs(y - c.i)); c.i = free[0]; c.a.copy(c.p); c.t = 0; c.T = 1.1; c.near = 0; w.sfx('caw', 1); } }
       if (c.p.distanceTo(w.mid) < 1.3) this.off(c, w);
     }
   }
@@ -138,7 +138,7 @@ export class Silo {
   start(w) { if (this.state !== 'empty') return; this.state = 'fill'; this.t = 0; w.shake(0.3); w.sfx('open'); w.tip('It fills up. Mind the planks', null, 4); }
   step(dt, w) {
     const b = w.body, s = this.site, v = b.pos.clone().sub(s.p(0, 0, 0)), x = v.dot(s.e1), z = v.dot(s.e2), up = v.dot(s.n), here = Math.hypot(x, z) < this.rad + 0.4 && up > -1 && up < 32; this.t += dt; this.pour += ((this.state === 'fill' ? 1 : 0) - this.pour) * Math.min(1, dt * 4);
-    if (this.state === 'fill') { this.turn += dt * 0.85; if (this.y < this.top) { this.y = Math.min(this.top, this.y + this.up * dt); } if (here) { this.away = 0; const c = w.land.ceil(b.pos, b.h); if (!b.m.airborne && c - b.h < 1.62) { this.state = 'drain'; w.tip('Pinned! Stand where the hole is', null, 3); w.sfx('denied'); } } else if ((this.away = (this.away || 0) + dt) > 14) this.state = 'drain'; }
+    if (this.state === 'fill') { this.turn += dt * 0.85; if (this.y < this.top) { this.y = Math.min(this.top, this.y + this.up * dt * (this.stuck ? 0 : 1)); } if (here) { this.away = 0; const c = w.land.ceil(b.pos, b.h); const st = !b.m.airborne && c - b.h < 1.75; if (st && !this.stuck) { w.tip('Mind your head. Step to where the hole is', null, 3); w.sfx('denied'); } this.stuck = st; } else if ((this.stuck = false, this.away = (this.away || 0) + dt) > 14) this.state = 'drain'; }
     else if (this.state === 'drain') { this.y = Math.max(0.15, this.y - dt * 6.5); if (this.y <= 0.15) { this.state = 'empty'; this.t = 0; for (const p of this.plates || []) p.lit = 0; } }
     void noise;
   }

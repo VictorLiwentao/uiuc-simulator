@@ -56,9 +56,12 @@ export class Lift {
     for (let i = 0; i < this.n; i++) this.chairs.push(L.add({ k: 'box', n: A.clone(), w: 1.25, l: 0.7, h: 0, lo: -0.16, y0: 0, nosafe: true, i, lift: true, move(s, T) { const u = (T.t * self.v / self.len + i / self.n) % 1; at(u, p); at(u + 0.004, q); s.u = u; s.n.copy(p).normalize(); s.h = p.length() - R; s.lo = s.h - 0.16; s.y0 = s.h; s.e2.subVectors(q, p).addScaledVector(s.n, -s.e2.dot(s.n)); s.e2.addScaledVector(s.n, -s.e2.dot(s.n)).normalize(); s.e1.crossVectors(s.e2, s.n).normalize(); } }));
     this.posts = [[6, 1], [15.5, 1], [24.5, 1]].map(([m]) => { const d = A.clone().applyAxisAngle(ax, m / R).addScaledVector(ax, 3.3 / R).normalize(), s = w.siteOn(d, P(m + 3, 3.3, 0).sub(P(m, 3.3, 0))); s.top = 9.4; s.cyl(0, 0, 0.32, s.top, { look: 'pylon', thin: true }); return s; }); for (let i = 0; i < 9; i++) { const q = at(0.085 + i * 0.036, V()); w.leaf(q.addScaledVector(t0.copy(q).normalize(), i % 2 ? 1.0 : 1.7)); } w.thing(this); this.station = from;
   }
-  reset() { this.told = 0; }
+  reset() { this.told = 0; this.t9 = this.t9 || V(); }
   near(d) { let m = 1e9; for (let i = 0; i < 400; i += 6) { const p = this.p[i], l = p.length(); m = Math.min(m, Math.hypot(p.x / l - d.x, p.y / l - d.y, p.z / l - d.z) * this.w.land.R); } return m; }
-  step(dt, w) { const b = w.body; if (b.on && b.on.lift) { this.told += dt; if (this.told > 6 && this.told - dt <= 6) w.tip('Please remain seated until the mountain top. (Everybody does)', null, 5); } else this.told = 0; }
+  step(dt, w) { const b = w.body;
+    // stand at the start, and the next chair picks you up, as chairs do
+    if (!b.on?.lift && !b.ride && !b.m.airborne) for (const c of this.chairs) if (c.u > 0.004 && c.u < 0.05) { const top = this.t9.copy(c.n).multiplyScalar(w.land.R + c.h); if (top.distanceTo(b.pos) < 1.9) { b.pos.copy(top); b.h = c.h; b.up.copy(c.n); b.speed = 0; b.push.set(0, 0, 0); b.on = c; w.sfx('bounce', 0.4); break; } }
+    if (b.on && b.on.lift) { this.told += dt; if (this.told > 6 && this.told - dt <= 6) w.tip('Please remain seated until the mountain top. (Everybody does)', null, 5); } else this.told = 0; }
   build(view) {
     this.C = new Crowd(view, this.chairs, 'chair'); const up = this.p.map(p => p.clone().addScaledVector(t0.copy(p).normalize(), 3.2)), c = new THREE.CatmullRomCurve3(up.filter((_, i) => i % 5 === 0).slice(0, -1), true), m = new THREE.Mesh(new THREE.TubeGeometry(c, 260, 0.035, 5, true), new THREE.MeshStandardMaterial({ color: '#2b3140', roughness: 0.6 })); m.castShadow = true; m.name = 'winter-cable'; view.add(m);
   }

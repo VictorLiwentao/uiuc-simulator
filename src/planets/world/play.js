@@ -96,7 +96,7 @@ export class World {
   touch(s, stomp, d) {
     const b = this.body; s.hitT = this.t; if (s.drum || s.bounce) { if (s.needs && !s.needs(this)) { this.emit('dull', s); return; } this.after = () => { b.push.multiplyScalar(0.3); b.throwUp((s.drum || s.bounce) * (stomp ? 1.22 : 1)); this.emit('bounce', s, stomp); }; }
     else if (s.launch) { if (s.needs && !s.needs(this)) { this.emit('dull', s); return; } this.after = () => { this.emit('launch', s); flight(b, s.launch.to, s.launch); }; }
-    if (s.plate && (stomp || s.goal && s.goal.bells)) this.plate(s); if (s.spot) this.spot(...s.spot);   // (bells ring when you land on them; a stone wants a stomp)
+    if (s.plate) this.plate(s); if (s.spot) this.spot(...s.spot);   // (land on it, and it counts: no second button)
      if (s.onland) s.onland(this, s, stomp, d);
   }
   plate(s) {
