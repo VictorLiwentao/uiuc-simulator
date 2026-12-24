@@ -66,6 +66,8 @@ export class WorldSound {
 
   // ------------------------------------------------------------------ the corn
   // a cork out of its bottle, small and quick, and the soft puff of what it turned into
+  // through a heap of dry leaves
+  heap() { this.noise(0, 0.2, 5200, 2100, 0.2, 'bandpass', 0.6); this.noise(0.05, 0.34, 3400, 1200, 0.13, 'bandpass', 0.5); this.noise(0.16, 0.3, 6200, 3000, 0.05, 'highpass', 0.5); }
   pop() { const f = 520 + rnd() * 260; if (!this.hit('cork', -21, { rate: 1.9, vary: 0.35 })) this.tone(f, 0, 0.09, 'sine', 0.24, 0.001, null, f * 2.4); this.noise(0, 0.03, 3200, 1500, 0.3, 'bandpass', 0.7); this.tone(f, 0.01, 0.07, 'sine', 0.1, 0.002, null, f * 2.2); this.noise(0.02, 0.16, 2400, 700, 0.1, 'bandpass', 0.6); }
   gooseHonk() { if (this.hit('goose', -20, { bus: 'world', vary: 0.12 })) { this.hit('goose', -23, { bus: 'world', rate: 1.08, vary: 0.08, when: 0.42 }); return; } this.honk(0, 330, 0.2, 1); this.honk(0.24, 300, 0.26, 0.85); }
   gooseHit() {

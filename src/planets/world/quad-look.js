@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { rules, height, water, AT, canyon, creek } from './quad.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { dir, V, noise, smooth } from './land.js';
-import { townLooks, FIELDS, gap, tint, townScenery, townLife } from './quad-dress.js';
+import { townLooks, toyLooks, FIELDS, gap, tint, townScenery, townLife } from './quad-dress.js';
 import { chamfer, piece, COLORS as K, L, LOOKS, rng } from './draw.js';
 const D = Math.PI / 180, R = rules.R, T = Math.PI * 2, cyl = (a, b, h, n = 24, open = false) => new THREE.CylinderGeometry(a, b, h, n, 1, open), box = (w, h, l) => new THREE.BoxGeometry(w, h, l), at = (s) => [s.h - s.y0, s.lo - s.y0];
 const LEAFY = ['#c8621b', '#d98a1f', '#a83f16', '#e0a62a'], BOOKS = ['#8e2f22', '#23406e', '#2f6148', '#b77a22', '#5c3566', '#a4552a', '#3a6b7d'];
@@ -21,6 +21,11 @@ export const looks = {
   bench(s, add) { const w = 1.9; for (let i = 0; i < 4; i++) add(chamfer(0.13, 0.05, w, 0.015), K.wood, L.bark, -0.24 + i * 0.16, 0.42, 0); for (const z of [-0.75, 0.75]) add(box(0.56, 0.42, 0.06), K.iron, -1, 0, 0.21, z); for (let i = 0; i < 3; i++) add(chamfer(0.05, 0.11, w, 0.015), K.wood, L.bark, -0.34 - i * 0.03, 0.55 + i * 0.16, 0); },
   lamp(s, add) { add(cyl(0.16, 0.22, 0.4, 12), K.iron, -1, 0, 0.2, 0); add(cyl(0.05, 0.07, 3, 10), K.iron, -1, 0, 1.7, 0); add(new THREE.SphereGeometry(0.27, 18, 12), '#fff0c4', -1, 0, 3.4, 0, { glow: 1 }); add(cyl(0.05, 0.2, 0.16, 12), K.iron, -1, 0, 3.74, 0); },
   stall(s, add) { add(chamfer(3.2, 1.05, 1.2, 0.05), K.wood, L.bark, 0, 0, 0); for (const x of [-1.6, 1.6]) for (const z of [-0.7, -2.1]) add(cyl(0.06, 0.06, 2.9, 8), K.iron, -1, x, 1.45, z + 0.6); for (let i = 0; i < 9; i++) add(box(0.42, 0.06, 2.3).rotateX(0.32), i % 2 ? K.orange : K.cream, -1, -1.68 + i * 0.42, 2.85, -0.25); for (let i = 0; i < 5; i++) add(lump(0.17, i, 0.2, 1), LEAFY[i % 4], -1, -1.1 + i * 0.5, 1.2, 0.1); },
+  // a lamp that has gone out; its light is quad-dress.js's
+  lamp8(s, add) { add(cyl(0.2, 0.28, 0.44, 12), K.iron, -1, 0, 0.22, 0); add(cyl(0.06, 0.085, 2.9, 10), K.iron, -1, 0, 1.75, 0); add(cyl(0.05, 0.24, 0.2, 12), K.iron, -1, 0, 3.86, 0); add(cyl(0.17, 0.1, 0.12, 12), K.brass, -1, 0, 3.16, 0, { metal: 1 }); },
+  // a mushroom that throws you: a cap like a cushion, with pale spots
+  mush(s, add) { const h = s.h - s.y0, r = s.r, lo = s.tall ? h - 0.9 : -0.5, pr = []; for (let i = 0; i <= 9; i++) { const t = i / 9 * Math.PI / 2; pr.push(new THREE.Vector2(Math.max(0.01, r * 1.08 * Math.cos(t)), h - 0.42 + 0.5 * Math.sin(t))); } add(new THREE.LatheGeometry([new THREE.Vector2(r * 0.5, h - 0.5), new THREE.Vector2(r * 1.02, h - 0.5), ...pr], 40), '#d8361c', -1, 0, 0, 0); add(new THREE.TorusGeometry(r * 1.03, 0.09, 8, 40).rotateX(Math.PI / 2), '#fff0d2', -1, 0, h - 0.47, 0); const n = 9; for (let i = 0; i < n; i++) { const a = i / 8 * T + 0.3, q = i === 8 ? 0 : (i % 2 ? 0.46 : 0.76), y = h - 0.42 + 0.5 * Math.sqrt(Math.max(0, 1 - (q / 1.08) ** 2)); add(new THREE.SphereGeometry(i === 8 ? r * 0.2 : r * (i % 2 ? 0.12 : 0.15), 14, 8).scale(1, 0.3, 1).rotateX(0.75 * q).rotateY(a), '#fff4dc', -1, Math.sin(a) * r * q, y, Math.cos(a) * r * q); } add(cyl(r * 0.42, r * 0.55, h - 0.45 - lo, 20), '#f2e2c0', -1, 0, (h - 0.45 + lo) / 2, 0); if (s.tall) add(cyl(r * 0.75, r * 0.5, 0.7, 24), K.cream, L.concrete, 0, h - 1.2, 0); },
+  mushb(s, add) { const [h] = at(s); add(beam(V(0, h - 1.6, s.d - 1.9), V(0, h - 0.8, 0.3), 0.42, 0.3), '#7a6654', L.bark); looks.mush({ ...s, h: s.h, tall: 1 }, add); },
   scope(s, add) { add(cyl(1.5, 1.6, 0.35, 40), K.stone, L.concrete, 0, 0.17, 0); add(cyl(0.12, 0.26, 1.5, 12), K.iron, -1, 0, 1.0, 0); add(cyl(0.2, 0.26, 1.9, 20).rotateX(-0.75).rotateY(0.5), K.brass, -1, 0, 1.9, 0, { metal: 1 }); },
   // ---- the elms
   trunk(s, add) { const [h] = at(s); add(trunk(s.r * 0.97, h + 0.2, s.r * 9 + s.ox), '#7a6654', L.bark, 0, -0.3, 0); if (h < 26) add(lump(s.r * 0.75, 3, 0.2, 0.7), '#7a6654', L.bark, 0, h - 0.1, 0); },
@@ -59,7 +64,7 @@ export const looks = {
 const maple = () => { const s = new THREE.Shape(), l = [[0, -0.13], [0.018, -0.05], [0.1, -0.055], [0.07, -0.01], [0.13, 0.05], [0.055, 0.045], [0, 0.14], [-0.055, 0.045], [-0.13, 0.05], [-0.07, -0.01], [-0.1, -0.055], [-0.018, -0.05]]; l.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); return new THREE.ShapeGeometry(s); };
 export default {
   ...rules, looks,
-  sky: { top: '#1b559c', mid: '#8fbfe2', low: '#ffd9a8', sun: '#ffe2b0', stars: 0.12, clouds: 0.95, glow: 1, cloud: '#fff0dc', haze: '#efc9a6' }, haze: 0.0042,
+  toyLooks, sky: { top: '#1b559c', mid: '#8fbfe2', low: '#ffd9a8', sun: '#ffe2b0', stars: 0.12, clouds: 0.95, glow: 1, cloud: '#fff0dc', haze: '#efc9a6' }, haze: 0.0042,
   light: { sun: '#ffdca8', power: 3.5, above: '#bcd4f2', below: '#6a5a34', fill: 0.85, env: 0.55 },
   waterLook: { color: '#2f7d8c' }, exposure: 1.02,
   ground: { glsl: FIELDS, base: { kind: 'grass', a: '#6f8a34', b: '#a59a3c', layer: L.grass, rough: 0.95, detail: 0.7 }, path: { kind: 'brick', a: '#a4553a', b: '#b8674a', layer: L.brick, rim: '#d9d0bd' }, second: { kind: 'dirt', a: '#a88a5c', b: '#c2a06a', layer: L.ground, soft: 0.5 }, cliff: { kind: 'brick', a: '#9c452c', b: '#cf8352', c: '#f0d3a6', layer: L.concrete, line: true }, grass: { a: '#5f7a2c', b: '#c0a848', h: 0.2, n: 9, gap } },

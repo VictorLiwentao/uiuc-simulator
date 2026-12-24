@@ -11,7 +11,10 @@ import { TALL } from './land.js';
 
 const V = () => new THREE.Vector3(), clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sm = (x) => (x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x));
 export const RAD = 0.35, STEEP = 1.35;   // (steeper ground than this: a wall)
-export const TUNE = { g: 17, gCut: 38, gFall: 23, maxFall: 27, leapSpeed: 13, stompUp: 10.4 };
+// Kinder than on campus: a jump clears a step as high as you are, and a press a little early or late still counts
+export const TUNE = { g: 17, gCut: 34, gFall: 21, maxFall: 25, leapSpeed: 13, stompUp: 11, jump: [8.5, 9.8, 12.2], coyote: 0.18, buffer: 0.2, chain: 0.3, ledgeLo: 0.35, ledgeHi: 2.5, ledgeT: 0.3, airAcc: 24, airTurn: 6.5, wallGrace: 0.22, wallSlide: 1.9 };
+// A jump that nearly lands on something, lands on it: this far outside an edge [m] you are drawn in, this fast at most [m/s]
+export const AID = { reach: 1.5, speed: 4.2, far: 1.3 };
 
 export class Body {
   constructor(land) {
@@ -41,17 +44,18 @@ export class Body {
       this.n.copy(W.n); this.flat(this.n); const to = mag ? -w.dot(this.n) * mag : 0; wall = { n: W, toward: Math.max(to, m.mode === 'leap' ? -this.fwd.dot(this.n) : 0) };
       this.a.copy(p).addScaledVector(this.n, -(RAD + (W.s ? 0.4 : 0.8))); const top = L.floor(this.a, h, m.k.ledgeHi), on = L.on, up = top - h;
       { const o = this.o3 || (this.o3 = [0, 0, 0]), tall = W.s ? (L.local(W.s, this.a, o), L.top(W.s, o)) - h : L.ground(this.a.x, this.a.y, this.a.z) - h; if (tall < 0.9) wall = null; } if ((to > 0.3 || m.mode === 'leap' || m.mode === 'dive') && up > m.k.ledgeLo && up < m.k.ledgeHi && !(on && on.slick)) { this.b.copy(this.a).setLength(L.R + top); if (!L.blocked(this.b, top + 0.1) && L.ceil(p, h) - h > up + 1 && (on || L.slope(this.b, this.q).length() < STEEP)) { ledge = { up, top, at: this.b.clone() }; if (on && on.move) { ledge.s = on; ledge.o = L.local(on, this.b, [0, 0, 0]); } } }
-      if (W.s && W.s.slick) wall = null;
+      if (W.s && W.s.slick) wall = null; if (W.s && W.s.thin) { wall = null; ledge = null; }   // (a lamp post is not a wall)
     }
     // ---- feet
     const f0 = L.floor(p, h, was ? 0.12 : 0.45), on0 = L.on; let grd = was ? h <= f0 + (on0 && on0.move && on0 === this.on ? 0.25 : 0.002) && m.vy <= 0 : h - f0 < 0.45;   // (what goes down under you as you touch it still catches you)
      if (grd && !on0 && L.slope(p, this.q).length() > STEEP) grd = false;
     if (grd && was) { this.on = on0; this.fellOn = on0; } const pw = this.wall;
     m.on.any = (k, d) => { if (k === 'wall') { this.fwd.copy((pw || d.n).n); this.flat(this.fwd); this.wall = null; this.push.multiplyScalar(0.2); } if (k === 'ledge') this.from = { p: p.clone(), h }; this.emit(k, d); };
-    this.speed = m.step(dt, { press: inp.press, held: inp.held, duckPress: inp.duckPress, duck: inp.duck, mag, sprint: inp.sprint }, { ground: grd, speed: this.speed, wall, ledge }); if (this.ride) return;   // (landing on something may have thrown you)
+    this.speed = m.step(dt, { press: inp.press, held: inp.held || this.lift > 0, duckPress: inp.duckPress, duck: inp.duck, mag, sprint: inp.sprint }, { ground: grd, speed: this.speed, wall, ledge }); if (this.ride) return;   // (landing on something may have thrown you)
     if (!was && m.airborne && this.carry.lengthSq() > 0.01) { const u = this.carry.dot(this.up); this.push.add(this.drop(this.b.copy(this.carry)).clampLength(0, 11)); if (m.vy > 0) m.vy += clamp(u, 0, 7) * 0.8; this.carry.set(0, 0, 0); }
     if (m.mode === 'ledge') { const E = m.ledge, u = Math.min(1, m.t / m.k.ledgeT); if (E.s) { const s = E.s; if (s.off) { m.mode = 'fall'; m.t = 0; m.air = 1; return; } E.at.copy(s.n).multiplyScalar(L.R + L.top(s, E.o)).addScaledVector(s.e1, s.ox + E.o[0]).addScaledVector(s.e2, s.oz + E.o[1]); E.top = E.at.length() - L.R; } this.a.copy(this.from.p).normalize().lerp(this.b.copy(E.at).normalize(), sm((u - 0.5) / 0.5)).normalize(); this.h = this.from.h + (E.top - this.from.h) * sm(u / 0.72); p.copy(this.a).multiplyScalar(L.R + this.h); this.wall = null; this.push.set(0, 0, 0); this.up.copy(this.a); this.airT = 0; return; }
     // ---- wind
+    if (this.lift > 0) m.cut = false;   // (the wind carries you, whether you hold the jump or not)
     if (this.lift > 0 && m.airborne && m.mode !== 'stomp') { m.vy += (this.lift - m.vy) * Math.min(1, dt * 3.4); if (m.mode === 'dive' || m.mode === 'leap') m.mode = 'fall'; m.stage = 0; }
     // ---- over the ground: your own steps, and whatever pushes you
     const air = m.airborne, want = this.b.copy(this.fwd).multiplyScalar(this.speed), surf = air ? '' : this.on ? this.on.surf || '' : L.kind(p); this.surf = surf; const ice = surf === 'ice'; this.grip = ice ? 0.3 : 1;
@@ -64,14 +68,27 @@ export class Body {
       const g = L.ground(p.x, p.y, p.z); if (g > h + (air ? 0.12 : 0.4)) { const s = L.slope(p, this.q), k = s.length(); if (k > STEEP * 0.8 || air) { if (k > STEEP * 0.8) { hit = true; hitS = null; wn.copy(s).multiplyScalar(1 / k); } else if (g - h < 0.6) { h = g; continue; } p.set(bx, by, bz); const o = vx.dot(wn); if (o < 0) { this.a.copy(vx).addScaledVector(wn, -o * 1.05); p.addScaledVector(this.a, dt / st).setLength(L.R + h); if (L.ground(p.x, p.y, p.z) > h + 0.12) p.set(bx, by, bz); } } }
       else if (air && L.slope(p, this.q).length() > STEEP && g > h - 0.5) { wn.copy(this.q).normalize(); hit = true; hitS = null; p.addScaledVector(wn, 0.05).setLength(L.R + h); }
     }
+    // you let go of the stick: you stop at the edge, you don't slip over it
+    if (!air && !mag && !ice && this.on && !this.on.belt && m.mode === 'ground' && sp > 0.05 && L.floor(p, h, 0.45) < h - 1.2) { p.set(this.x0, this.y0, this.z0); this.speed = 0; this.vh.set(0, 0, 0); }
     this.up.copy(p).normalize(); this.flat(this.fwd); this.drop(this.vh); this.drop(this.push);
     if (hit) { this.wall = { n: wn.clone(), s: hitS }; this.wallAt = 0; const o = this.push.dot(wn); if (o < 0) this.push.addScaledVector(wn, -o); const q = this.vh.dot(wn); if (this.slid && q < 0) this.vh.addScaledVector(wn, -q * 1.4); if (m.mode === 'dive' && -this.fwd.dot(this.flat(this.a.copy(wn))) > 0.7) { this.speed = 0; m.mode = 'fall'; m.stage = 0; m.vy = Math.min(m.vy, 1); this.emit('bonk', { hard: 0, s: hitS }); } } else if (this.wall && (this.wallAt += dt) > 0.08) this.wall = null;
     // ---- up and down
     const h0 = h; if (m.airborne) { h += m.vy * dt; if (m.vy > 0) { const c = L.ceil(p, h0); if (h + TALL > c) { h = Math.max(h0 - 0.02, c - TALL); m.vy = Math.min(m.vy, 0); m.cut = true; this.emit('head'); } } const f = L.floor(p, Math.max(h, h0), 0.12), o = L.on; if (h <= f && m.vy <= 0) { if (o || L.slope(p, this.q).length() < STEEP || h < f - 0.6) { h = f; this.on = o; } else if (h < f) { this.a.copy(this.q).normalize(); p.addScaledVector(this.a, (f - h) / Math.max(1, this.q.length()) + 0.02); } } if (m.airborne && h > f + 0.05) this.on = null; }
     else { const f = L.floor(p, h, 0.45); if (h - f < 0.45) { h = f; this.on = L.on; } }
     p.setLength(L.R + h); this.h = h; this.moved = Math.hypot(p.x - this.x0, p.y - this.y0, p.z - this.z0); this.airT = m.airborne ? this.airT + dt : 0;
+    if (m.airborne) { this.aid(dt, mag ? w : null); this.up.copy(p).normalize(); }
     // the last firm ground, half a second old at least (so never the edge you slipped off)
     if (!m.airborne && !hit && (!this.on || (!this.on.move && !this.on.falls && !this.on.nosafe && this.on.k !== 'log' && Math.min(this.on.r || 9, this.on.w || 9, this.on.l || 9) > 0.6)) && surf !== 'ice' && L.water(this.up) < h - 0.05) { const k = this.keep; if ((k.t += dt) > 0.5) { this.safe.p.copy(k.p); this.safe.fwd.copy(k.fwd); const o = this.past; if (!o.length || o.at(-1).distanceTo(k.p) > 5) { o.push(k.p.clone()); if (o.length > 5) o.shift(); } k.p.copy(p); k.fwd.copy(this.fwd); k.t = 0; } } else this.keep.t = Math.min(this.keep.t, 0.2);
+  }
+  // Where will this jump come down? If that is just beside something to stand on, a gentle push so that it is on it. Never against your own stick
+  aid(dt, dir) {
+    const m = this.m, L = this.land; if (m.mode === 'stomp' || m.mode === 'ledge' || this.lift > 0) return; const vx = this.b.copy(this.vh).add(this.push); let vy = m.vy, h = this.h, o = this.o5 || (this.o5 = [0, 0, 0]); const q = this.a;
+    for (let t = 0.08; t < AID.far; t += 0.08) {
+      vy -= (vy > 0 ? m.k.g : m.k.gFall) * 0.08; const h1 = h; h += vy * 0.08; if (vy > 0) continue; q.copy(this.pos).addScaledVector(vx, t).setLength(L.R + h); if (L.ground(q.x, q.y, q.z) > h) return; let best = 1e9, bs = null, dx = 0, dy = 0, sure = false;
+      L.each(q, (s) => { if (sure || s.thin || s.k === 'ramp' || s.k === 'sph') return; L.local(s, q, o); const up = L.top(s, o) - o[2]; if (up < -0.02 || up > h1 - h + 0.05) return; if (!L.over(s, o, AID.reach)) return; if (L.over(s, o, -0.15)) { sure = true; return; } if (s.h - L.ground(q.x, q.y, q.z) < 0.9 && L.water(this.up) < -50) return;
+        let x = 0, y = 0; if (s.k === 'cyl') { const d = Math.hypot(o[0], o[1]) || 1e-6, k = Math.max(0, d - Math.max(0.1, s.r - 0.5)); x = -o[0] / d * k; y = -o[1] / d * k; } else { const w = Math.max(0.1, (s.k === 'log' ? s.r * 0.5 : s.w) - 0.5), l = Math.max(0.1, s.l - 0.5); x = clamp(o[0], -w, w) - o[0]; y = clamp(o[1], -l, l) - o[1]; } const d = Math.hypot(x, y); if (d < best) { best = d; bs = s; dx = x; dy = y; } });
+      if (sure) return; if (bs) { const c = q.copy(bs.e1).multiplyScalar(dx).addScaledVector(bs.e2, dy); this.drop(c); const k = c.length(); if (k < 0.02) return; if (dir && c.dot(dir) < -0.45 * k) return; c.multiplyScalar(Math.min(AID.speed, k / Math.max(0.1, t - 0.04)) / k); this.pos.addScaledVector(c, dt).setLength(L.R + this.h); if (L.resolve(this.pos, this.h)) this.pos.setLength(L.R + this.h); this.aided = this.t; return; }
+    }
   }
   can(o) { return !((this.no.get(o) || 0) > this.t); }
   // let go of whatever holds you, with this velocity
@@ -87,7 +104,7 @@ export class Rail {
   tan(s, out) { const i = Math.min(this.n - 1, clamp(s / this.len, 0, 1) * this.n | 0); return out.subVectors(this.p[i + 1], this.p[i]).normalize(); }
   // caught by the feet of a falling body?
   catch(b) {
-    const m = b.m; if (b.ride || !m.airborne || m.vy > 2.5 || m.mode === 'ledge' || !b.can(this) || b.pos.distanceToSquared(this.mid) > this.ext * this.ext) return false; let best = 1.0, at = -1; for (let i = 0; i <= this.n; i++) { const d = b.pos.distanceToSquared(this.p[i]); if (d < best) { best = d; at = i; } } if (at < 0 || (!this.loop && at >= this.n - 1 && !this.both)) return false;
+    const m = b.m; if (b.ride || !m.airborne || m.vy > 2.5 || m.mode === 'ledge' || !b.can(this) || b.pos.distanceToSquared(this.mid) > this.ext * this.ext) return false; let best = 2.4, at = -1; for (let i = 0; i <= this.n; i++) { const d = b.pos.distanceToSquared(this.p[i]); if (d < best) { best = d; at = i; } } if (at < 0 || (!this.loop && at >= this.n - 1 && !this.both)) return false;
     const t = this.tan(at / this.n * this.len, V()), v = b.velocity(V()).dot(t); this.s = at / this.n * this.len; const back = this.both && v < -1; b.ride = { k: 'rail', o: this, s: this.s, v: clamp(Math.abs(v), 7, 17), d: back ? -1 : 1, t: 0, step: Rail.ride }; m.stage = 0; m.vy = 0; b.emit('rail', { r: this }); return true;
   }
   static ride(b, dt, inp) {
@@ -102,13 +119,14 @@ export class Vine {
   step(dt) { if (this.busy) { this.busy = false; return; } this.v.addScaledVector(this.down, 20 * dt).multiplyScalar(1 - 0.55 * dt); this.end.addScaledVector(this.v, dt); this.fix(this.len); }
   fix(l) { const a = this.a.subVectors(this.end, this.top), k = a.length() || 1; a.multiplyScalar(1 / k); this.end.copy(this.top).addScaledVector(a, l); const r = this.v.dot(a); this.v.addScaledVector(a, -r); }
   catch(b) {
-    const m = b.m; if (b.ride || !m.airborne || m.mode === 'ledge' || !b.can(this)) return false; const h = b.q.copy(b.pos).addScaledVector(b.up, 1.35).sub(this.top), a = this.a.subVectors(this.end, this.top).normalize(), l = h.dot(a); if (l < this.len * 0.35 || l > this.len + 0.5) return false; if (h.addScaledVector(a, -l).lengthSq() > 1.15) return false;
+    const m = b.m; if (b.ride || !m.airborne || m.mode === 'ledge' || !b.can(this)) return false; const h = b.q.copy(b.pos).addScaledVector(b.up, 1.35).sub(this.top), a = this.a.subVectors(this.end, this.top).normalize(), l = h.dot(a); if (l < this.len * 0.35 || l > this.len + 0.5) return false; if (h.addScaledVector(a, -l).lengthSq() > 3) return false;
     this.l = Math.min(l, this.len - 0.1); this.end.copy(this.top).addScaledVector(a, this.l); this.v.copy(b.velocity(V())).multiplyScalar(1.05); this.fix(this.l); b.ride = { k: 'vine', o: this, t: 0, step: Vine.ride }; m.stage = 0; m.vy = 0; b.emit('vine', { v: this }); return true;
   }
   static ride(b, dt, inp) {
     const v = this.o; this.t += dt; v.busy = true; const k = Math.ceil(dt / 0.01); for (let i = 0; i < k; i++) { const d = dt / k; v.v.addScaledVector(v.down, 20 * d).multiplyScalar(1 - 0.05 * d); if (inp.dir) { const along = v.v.dot(inp.dir); v.v.addScaledVector(inp.dir, (along > -0.5 ? 6.2 : 2.2) * inp.mag * d); } v.v.clampLength(0, 15); v.end.addScaledVector(v.v, d); v.fix(v.l); }
     b.pos.copy(v.end).addScaledVector(b.up, -1.35); const f = b.b.copy(v.v); b.drop(f); if (inp.dir && f.lengthSq() < 4) f.copy(inp.dir); if (f.lengthSq() > 0.5) { f.normalize(); const s = b.a.crossVectors(b.fwd, f).dot(b.up), c = clamp(b.fwd.dot(f), -1, 1), a = Math.atan2(s, c); if (Math.abs(a) < 2.2 || inp.dir) b.fwd.applyAxisAngle(b.up, a * Math.min(1, dt * 7)); } b.speed = v.v.length(); b.m.mode = 'fall'; b.m.t = 0; b.m.vy = 0;
-    if (inp.press && this.t > 0.12) { b.free(b.b.copy(v.v).multiplyScalar(1.12), 7.6); b.emit('vinejump'); return false; } if (inp.duckPress) { b.free(v.v, 0); return false; } return true;
+    if (inp.press && this.t > 0.12) { b.b.copy(v.v).multiplyScalar(1.12); if (inp.dir) { const k = b.b.dot(inp.dir); if (k < 8) b.b.addScaledVector(inp.dir, 8 - k); }   // (let go at the wrong moment: you still fly where you meant to)
+      b.free(b.b, 8.4); b.emit('vinejump'); return false; } if (inp.duckPress) { b.free(v.v, 0); return false; } return true;
   }
 }
 // ---- a long flight to a place: a launcher throws you, and you land there whatever you do
