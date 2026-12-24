@@ -106,7 +106,7 @@ export class Tabs {
         <div style="margin-top:12px"><button class="gm-btn" data-go="${fun.tower.spot.x},${fun.tower.spot.z}" data-n="McFarland Bell Tower">Go to the bell tower</button></div></div>
       <div class="gm-card"><h3>Quad disc golf · par ${PAR}</h3><div style="display:flex;gap:16px;margin:6px 0 12px"><div><div class="gm-big">${G.best ?? '–'}</div><div class="gm-note" style="margin:0">Course record</div></div><div><div class="gm-big">${G.rounds || 0}</div><div class="gm-note" style="margin:0">Rounds</div></div></div>
         <div class="fg-holes">${HOLES.map((h, i) => `<div><span>${i + 1}</span><b>${G.holes[i + 1] ?? '–'}</b><span style="opacity:.6">par ${h.par}</span></div>`).join('')}</div>
-        <div class="gm-note">${isTouch ? 'Hold Throw' : 'Hold F'} for power, let go to throw. ${isTouch ? 'Push the stick sideways' : 'A / D'} meanwhile to bend the flight. The elms are not your friends.</div>
+        <div class="gm-note">Hold ${isTouch ? 'Throw' : 'F or the mouse button'}, let go, and ride the disc: ${isTouch ? 'the stick steers' : 'A / D steer'}. Brush the elms and it flies on.</div>
         <div style="margin-top:12px"><button class="gm-btn" data-go="${HOLES[0].tee[0] + 2},${HOLES[0].tee[1] - 3}" data-n="Main Quad">Go to Hole 1</button></div>
         ${S.stats.bikeBest ? `<div class="gm-note" style="margin-top:14px">Coach Bea's bike trial best: <b>${S.stats.bikeBest.toFixed(2)} s</b></div>` : ''}</div></div>`;
     root.querySelectorAll('[data-ic]').forEach(cv => { const e = GM.get(cv.dataset.ic); drawBadge(cv.getContext('2d'), e.icon, 62, 62, 3.9, e.color); });

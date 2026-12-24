@@ -17,7 +17,7 @@
 // start pad is on the ground already), 'own' (nothing: the wall has a medallion of its own, larger than a man).
 export const SIGNS = {
   golf: { over: [-16, 6], lift: 0.1, say: 'Nine baskets among the elms', mark: 'pad' },
-  tag: { over: [10, 0], lift: 0.14, say: '75 seconds. Don\'t be IT.', mark: 'pad' },
+  tag: { over: [10, 0], lift: 0.14, say: 'You are IT. Dive!', mark: 'pad' },
   board: { over: [0, 0], lift: 0.125, say: 'Through the rings, over the domes', mark: 'pad' },
   bike: { over: [0, 0], lift: 0.095, say: 'Round Campustown, wheel to wheel', mark: 'pad' },
   suit: { over: [0, 0], lift: 0.12, say: 'Swing from ring to ring', mark: 'pad' },

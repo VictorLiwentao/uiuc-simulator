@@ -59,6 +59,7 @@ export class GadgetUI {
     this.pop.textContent = txt; this.pop.classList.remove('go'); void this.pop.offsetWidth; this.pop.classList.add('go');
   }
   showCard() {
+    const R = this.g.fun && this.g.fun.races; if (R && (R.run || R.prep)) return;   // (a race has its own line of keys)
     if (this.g.guide && this.g.guide.run) return;   // (Orientation teaches it one thing at a time; the whole list comes the next time you suit up)
     const n = +(localStorage.getItem('uiuc.web.cards') || 0); if (n >= 3) return;
     try { localStorage.setItem('uiuc.web.cards', n + 1); } catch {}

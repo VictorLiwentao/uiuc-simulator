@@ -61,6 +61,7 @@ const SEATS = [
   { q: '#cannon-ui .cu-fly', g: NOW, on: '.fly > *', must: true, busy: true },
   { q: '#soc-res', g: NOW, must: true },
   { q: '#fun-race', g: NOW, on: '', ink: 'text', must: true, stay: true, busy: true, less: ['slim'] },
+  { q: '#fun-tip', g: NOW, on: '.on', must: true, stay: true },
   { q: '#fun-count', g: NOW, anim: true, ink: 'text', must: true },
   { q: '#soc-count', g: NOW, anim: true, ink: 'text', must: true },
   { q: '#status', g: NOW, on: '', ink: 'text', must: true, busy: true },

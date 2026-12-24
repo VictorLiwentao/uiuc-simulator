@@ -42,7 +42,7 @@ export class NPC {
     const vis = d < FAR, near = d < NEAR;
     this.obj.visible = vis; this.dist = d;
     // markers read from much further away than the body
-    this.marker.visible = !!this.mark && d < 260 && !this.hidden;
+    this.marker.visible = !!this.mark && d < 260 && !this.hidden && !this.fun.had;   // (not while a game has your hands)
     this.marker.position.y = this.up + this.tall + Math.abs(Math.sin(this.fun.t * 3.2 + this.x)) * 0.18; // a Nintendo bounce
     if (!vis) return d;
     if (!this.char) {

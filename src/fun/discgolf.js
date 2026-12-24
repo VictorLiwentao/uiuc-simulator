@@ -1,8 +1,8 @@
-// Quad disc golf: nine baskets on the Main Quad, each asking for something else (disc-flight.js has the course and the flight).
-// Hold F (Throw on touch): the power climbs, let go to throw. A / D bend the flight, looking up throws higher, W / S trim the
-// power. A line of dots shows the real flight, up to its last quarter: that part you judge yourself. Wait too long and your
-// arm starts to shake. The camera flies behind the disc, waits at the basket when it's close, and takes you straight
-// to your next throw or the next tee. Par, birdies, aces, a scorecard and course records, all saved.
+// Quad disc golf: nine baskets on the Main Quad (disc-flight.js has the course and the flight). You ride the throw: hold F (or the
+// mouse button, or Throw on touch) and let go, and the camera goes with the disc, right behind it. A / D, the mouse or the stick
+// turn it all the way. It slows down and comes to the ground, unless you brush an elm: every trunk with a gold ring that you
+// pass close by gives speed back, and pays. Hit one and it drops. Close to the chains time slows, the disc rings into them,
+// and the next tee is there at once. Par, birdies, aces, a scorecard and course records, all saved.
 import * as THREE from 'three';
 import { GROUND } from '../layers.js';
 import { fogify } from '../env.js';
@@ -10,14 +10,15 @@ import { ACORN } from './ui.js';
 import { say } from '../input.js';
 import { bus } from '../bus.js';
 import { reach } from '../player.js';
-import { HOLES, PAR, HAND, FAR, DT, powerFor, launch, step, fly, basketAt } from './disc-flight.js';
+import { HOLES, PAR, DT, RIDE, BRUSH, speedFor, launch, step, fly, basketAt } from './disc-flight.js';
 
 const NAMES = { '-3': 'Albatross!', '-2': 'Eagle!', '-1': 'Birdie!', '0': 'Par', '1': 'Bogey', '2': 'Double bogey', '3': 'Triple bogey' };
-const PTS = { ace: 150, '-2': 100, '-1': 50, '0': 25, '1': 10 };
+const PTS = { ace: 60, '-2': 60, '-1': 40, '0': 25, '1': 10 };
 const HOOP_PTS = 40, TAP = 1.8;          // acorns for the gold hoop; m from the basket that count as a tap-in
-const CLIMB = 1.35, STEADY = 2.1;        // s from nothing to full power; s before your arm starts to shake
-const SEEN = 0.74, DOTS = 44, GAP = 1.5; // how much of the flight the line shows; its dots, and the metres between them
-const PITCH = 0.1;                       // the camera's tilt that means a flat throw
+const BRUSH_PTS = [2, 5];                // acorns for an elm brushed, and one brushed very close: paid with the hole
+const WIND = 0.5;                        // s of holding on for a full throw (a tap is a good one too)
+const PITCH = 0.1;                       // the camera's tilt over the shoulder
+const TRAIL = 9, LINE = 26;             // points of the ribbon behind the disc; dots of the line that shows where you are throwing
 const LINKS = 12;                        // chains to a basket
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _y = new THREE.Vector3(0, 1, 0);
@@ -26,22 +27,29 @@ export class DiscGolf {
   constructor(fun) {
     this.fun = fun; const g = this.g = fun.g;
     this.round = null; this.hole = null; this.disc = null; this.charge = null; this.clock = 0; this.later = [];
-    this.L = { powerFor, launch, fly, HOLES };   // (the flight, for the tests)
+    this.L = { speedFor, launch, fly, HOLES };   // (the flight, for the tests)
     this.o = new THREE.Object3D(); this.bk = [0, 0, 0]; this.swing = null;
     this.buildCourse();
     // the disc
     const prof = [[0, 0.028], [0.06, 0.027], [0.095, 0.02], [0.108, 0.006], [0.105, -0.008], [0.09, -0.012], [0.08, -0.004], [0, -0.004]].map(([r, y]) => new THREE.Vector2(r, y));
     this.discMesh = new THREE.Mesh(new THREE.LatheGeometry(prof, 24), fogify(new THREE.MeshStandardMaterial({ color: '#ff5f05', roughness: 0.35, side: THREE.DoubleSide })));
     this.discMesh.castShadow = true; this.discMesh.visible = false; g.scene.add(this.discMesh);
-    // the lie marker, the aim line (dots in the air) and where it comes down (or what it hits)
+    // the lie marker, the line of dots you throw along, the ribbon behind the disc, and what you fly on: a gold ring on the grass and
+    // a band of light round the trunk of every elm (bright: brush it; it flashes and goes dark when you have)
     const glow = (c, k, o = 0.9) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k), transparent: true, opacity: o, depthWrite: false, toneMapped: false });
     this.lie = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.75, 32).rotateX(-Math.PI / 2), glow('#ff8a3d', 1.6));
-    this.dots = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), glow('#ffffff', 1.25, 0.95), DOTS);
-    this.dots.setColorAt(0, new THREE.Color()); this.dots.count = 0; this.dots.frustumCulled = false; this.col = new THREE.Color();
-    this.land = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 40).rotateX(-Math.PI / 2), glow('#fff2c8', 1.4, 0.85));
-    this.cross = new THREE.Mesh(new THREE.RingGeometry(0.62, 1, 24), glow('#ff5a4a', 1.7)); this.cross.material.depthTest = false;
-    for (const m of [this.lie, this.dots, this.land, this.cross]) { m.visible = false; m.renderOrder = 3; g.scene.add(m); }
-    this.path = new Float32Array((DOTS + 2) * 3); this.ghost = {};
+    this.dots = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), glow('#fff2d0', 1.25, 0.95), LINE); this.dots.frustumCulled = false;
+    this.trail = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false })); this.trail.frustumCulled = false; this.trail.name = 'fun-trail';
+    { const G = this.trail.geometry, I = []; G.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL * 6), 3)); G.setAttribute('color', new THREE.BufferAttribute(new Float32Array(TRAIL * 6), 3)); for (let i = 0; i < TRAIL - 1; i++) I.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); G.setIndex(I); }
+    const band = new THREE.CylinderGeometry(0.62, 0.62, 0.5, 20, 1, true).translate(0, RIDE.level, 0);
+    this.rings = new THREE.InstancedMesh(new THREE.RingGeometry(BRUSH.r - 0.16, BRUSH.r, 48).rotateX(-Math.PI / 2), glow('#ffffff', 1.3, 0.75), 64); this.bands = new THREE.InstancedMesh(band, glow('#ffffff', 1.5, 0.85), 64);
+    for (const m of [this.rings, this.bands]) { m.setColorAt(0, new THREE.Color()); m.frustumCulled = false; m.count = 0; }
+    for (const m of [this.lie, this.dots, this.trail, this.rings, this.bands]) { m.visible = false; m.renderOrder = 3; g.scene.add(m); } this.rings.renderOrder = 1;
+    this.col = new THREE.Color(); this.flash = new Map(); this.hand = 0; this.rate = 1; this.kickT = 0; this.shake = 0; this.rides = 0;
+    // the mouse button, or a tap on the picture, throws as F does
+    const D = this.down = { on: false, tap: false }, cv = g.renderer.domElement; let t0 = 0, x0 = 0, y0 = 0;
+    addEventListener('pointerdown', (e) => { if (!this.hole || g.state !== 'play') return; if (e.pointerType === 'touch') { if (e.target.id === 'look-zone') { t0 = performance.now(); x0 = e.clientX; y0 = e.clientY; } } else if (e.button === 0 && (e.target === cv || document.pointerLockElement === cv)) D.on = true; });
+    addEventListener('pointerup', (e) => { D.on = false; if (t0 && e.pointerType === 'touch') { if (performance.now() - t0 < 260 && Math.hypot(e.clientX - x0, e.clientY - y0) < 14) D.tap = true; t0 = 0; } });
     this.cam = new THREE.Vector3(); this.look = new THREE.Vector3(); this.cam0 = new THREE.Vector3(); this.look0 = new THREE.Vector3(); this.mix = 1; this.view = null;
     this.meter = fun.ui.meter;
   }
@@ -112,8 +120,8 @@ export class DiscGolf {
   }
   // what the flight can meet on this hole: the trees and walls anywhere near its line
   envOf(h) {
-    const g = this.g, T = [], mx = (h.tee[0] + h.bk[0]) / 2, mz = (h.tee[1] + h.bk[1]) / 2;
-    g.trees.forEachNear(mx, mz, 110, (x, z, th) => T.push([x, z, th]));
+    const g = this.g, T = this.elms = [], mx = (h.tee[0] + h.bk[0]) / 2, mz = (h.tee[1] + h.bk[1]) / 2;
+    g.trees.forEachNear(mx, mz, 100, (x, z, th) => T.push([x, z, th]));
     return { trees: T, hoop: h.hoop || null, wall: (x, z, y) => { const w = g.collision.inside(x, z, y); return w ? w.h || 12 : 0; }, basket: (t) => basketAt(h, this.t0 + t, this.bk) };
   }
 
@@ -130,35 +138,41 @@ export class DiscGolf {
     }
     return null;
   }
-  startHole(i) {
+  startHole(i, again = false) {
     const g = this.g, fun = this.fun, P = g.player, h = HOLES[i], first = !this.round;
     if (g.activities.pp) { g.hud.toast('Not now', 'Finish your passing period first!', 3000); return; }
     if (P.riding) P.setBike(false);
-    if (!this.round || this.round.next !== i) this.round = { start: i, next: i, cards: [], full: i === 0 };
-    this.later.length = 0; this.charge = null;
-    this.hole = { i, strokes: 0, prevX: h.tee[0], prevZ: h.tee[1], near: true, tree: false };
+    if (!this.round || (this.round.next !== i && !again)) this.round = { start: i, next: i, cards: [], full: i === 0 };
+    this.later.length = 0; this.charge = null; this.waiting = false; this.down.on = this.down.tap = false; this.hum(0);
+    this.hole = { i, strokes: 0, prevX: h.tee[0], prevZ: h.tee[1], purse: 0 };
     this.disc = { state: 'rest', x: h.tee[0], y: 0.03, z: h.tee[1] };
-    this.env = this.envOf(h); this.drawFlag(i); this.swing = null;
+    this.env = this.envOf(h); this.drawFlag(i); this.swing = null; this.flash.clear();
     if (h.hoop) { this.hoop.position.set(h.hoop[0], h.hoop[1], h.hoop[2]); this.hoop.scale.setScalar(h.hoop[3]); this.hoop.rotation.y = -h.hoop[4]; } this.hoop.visible = !!h.hoop;
     g.activities.frisbee.state = 'golf'; // keep F for the disc while playing
-    this.toLie(first ? 0.9 : 1.7, !first);
-    if (first) { fun.gameHud.open(this, [{ id: 'quit', label: 'Quit', key: 'Backspace', code: 'Backspace', fn: () => this.end() }]); fun.track(); }
-    this.hint = first ? say('Hold F for power, let go to throw. A / D bend it, look up for a high throw', 'Hold Throw for power, let go to throw. The stick bends it, look up for a high throw') : h.tip; fun.ui.callout(`Hole ${i + 1} · ${h.name}`, '#ffd28a'); this.pinned = false;
+    this.toLie(again ? 0.35 : first ? 0.9 : 1.3, !first && !again);
+    if (first) { fun.gameHud.open(this, [{ id: 'retry', label: 'Again', key: 'R', code: 'KeyR', fn: () => this.again() }, { id: 'quit', label: 'Quit', key: 'Backspace', code: 'Backspace', fn: () => this.end() }]); fun.track(); }
+    if (!again) fun.ui.callout(`Hole ${i + 1} · ${h.name}`, '#ffd28a');
+  }
+  // from the tee once more, at once. (A round with a hole played twice is practice: it sets no course record)
+  again() {
+    const H = this.hole; if (!H || this.disc.state === 'in' || (!H.strokes && this.disc.state === 'rest')) return;
+    this.round.full = false; this.fun.sfx.tick(); this.startHole(H.i, true);
   }
   // stand at the disc, facing the basket; the camera comes over from wherever it is in s seconds (over: high above the grass)
   toLie(s, over = false) {
     const g = this.g, P = g.player, d = this.disc, h = HOLES[this.hole.i], b = basketAt(h, this.clock, this.bk);
     P.pos.set(d.x, 0, d.z); P.speed = 0; P.facing = Math.atan2(b[0] - d.x, -(b[2] - d.z)); g.rig.yaw = P.facing; g.rig.pitch = PITCH; g.rig.hasHead = false;
     this.cam0.copy(g.camera.position); g.camera.getWorldDirection(_v); this.look0.copy(g.camera.position).addScaledVector(_v, 12);
-    this.mix = 0; this.mixT = s; this.over = over; this.view = 'aim'; this.pinned = false; this.hole.near = true; this.walk = 0;
+    this.mix = 0; this.mixT = s; this.over = over; this.view = 'aim'; this.trail.visible = false; this.armed = false; P.obj.visible = true;
   }
   drawFlag(i) {
     const x = this.flagCv.getContext('2d'); x.fillStyle = '#ff5f05'; x.fillRect(0, 0, 128, 80); x.fillStyle = '#fff'; x.fillRect(0, 0, 128, 7); x.fillRect(0, 73, 128, 7);
     x.font = '900 58px -apple-system, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(i + 1, 64, 42); this.flagCloth.material.map.needsUpdate = true;
   }
   end(quiet) {
+    if (this.disc && this.disc.state !== 'rest' || this.waiting) { const P = this.g.player, H = this.hole; if (H) { P.pos.x = H.prevX; P.pos.z = H.prevZ; } P.obj.visible = true; }
     this.hole = null; this.round = null; this.disc = null; this.charge = null; this.view = null; this.later.length = 0;
-    for (const m of [this.discMesh, this.lie, this.dots, this.land, this.cross, this.flag, this.hoop]) m.visible = false;
+    for (const m of [this.discMesh, this.lie, this.dots, this.trail, this.rings, this.bands, this.flag, this.hoop]) m.visible = false; this.waiting = false; this.hum(0);
     this.meter.classList.remove('on'); this.fun.gameHud.close(this); this.g.rig.hasHead = false;
     if (this.g.activities.frisbee.state === 'golf') this.g.activities.frisbee.state = 'held';
     if (!quiet) this.g.hud.toast('Disc golf', 'Round ended. Any tee starts a new one.', 2600);
@@ -168,82 +182,65 @@ export class DiscGolf {
   update(dt) {
     const g = this.g, P = g.player, H = this.hole, nearQuad = Math.abs(P.pos.x) < 260 && P.pos.z > -330 && P.pos.z < 330;   // baskets and signs only matter near the Quad
     for (const m of [this.baskets, this.poles, this.chains, this.carts]) m.visible = nearQuad;
-    for (let i = 0; i < HOLES.length; i++) { const h = HOLES[i]; h.sign.visible = nearQuad && !H && !(this.shut && this.shut(h.tee[0], h.tee[1])) && Math.hypot(P.pos.x - h.tee[0], P.pos.z - h.tee[1]) < 40; }
+    for (let i = 0; i < HOLES.length; i++) { const h = HOLES[i]; h.sign.visible = nearQuad && !H && !this.fun.had && !(this.shut && this.shut(h.tee[0], h.tee[1])) && Math.hypot(P.pos.x - h.tee[0], P.pos.z - h.tee[1]) < 40; }
     if (!nearQuad) { if (H) this.end(); return; }
-    const play = g.state === 'play', fast = H && (this.disc.state === 'fly' || this.disc.state === 'roll');
+    const play = g.state === 'play', moving = (d) => d.state === 'fly' || d.state === 'fall' || d.state === 'roll', fast = H && moving(this.disc);
     if (play && !fast) { this.clock += dt; this.rollers(); }
     if (this.swing) { this.swing.t += dt; const h = HOLES[this.swing.i]; this.hang(this.swing.i, basketAt(h, this.clock, this._b)); if (this.swing.t > 2.2) this.swing = null; }
     if (!H) return;
     g.activities.stillT = 0;   // no "sit on the lawn" prompt mid-round
-    if (!play) return;
+    if (!play) { this.hum(0); return; }
     for (let i = this.later.length - 1; i >= 0; i--) { const L = this.later[i]; L.t -= dt; if (L.t <= 0) { this.later.splice(i, 1); L.fn(); if (this.hole !== H) return; } }
     const d = this.disc, h = HOLES[H.i];
-    if (P.boarding || P.riding || (d.state === 'rest' && !this.waiting && Math.hypot(P.pos.x - d.x, P.pos.z - d.z) > 70)) { this.end(); return; }   // (you left)
-    if (d.state === 'fly' || d.state === 'roll') this.flight(dt); else if (d.state === 'in') this.dropped(dt); else if (d.state === 'rest') this.aim(dt);
+    if (P.boarding || P.riding || Math.min(Math.hypot(P.pos.x - d.x, P.pos.z - d.z), Math.hypot(P.pos.x - H.prevX, P.pos.z - H.prevZ)) > 40) { this.end(); return; }   // (you left)
+    P.stun = Math.max(P.stun, 0.1); if (g.tracker && g.tracker.beacon) g.tracker.beacon.visible = false;   // (the pennant shows the way)
+    if (moving(d)) this.flight(dt); else if (d.state === 'in') this.dropped(dt); else if (d.state === 'rest') this.aim(dt);
     if (this.hole !== H) return;
-    if (d.state === 'fly' || d.state === 'roll' || d.state === 'in' || this.waiting) P.stun = Math.max(P.stun, 0.1);
+    this.down.tap = false; this.elmLight(dt);
     if (this.throwT > 0) { this.throwT -= dt; this.arm(1, 1 - this.throwT / 0.55); }
-    const b = basketAt(h, this.clock, this.bk);
-    this.flag.visible = this.view !== 'pin'; this.flag.position.set(b[0], b[1], b[2]); this.wave();
-    const dist = Math.hypot(b[0] - d.x, b[2] - d.z), R = this.round;
-    this.fun.gameHud.set(d.state === 'in' ? '' : `${dist < 10 ? dist.toFixed(1) : Math.round(dist)} m`, `Hole ${H.i + 1} · Par ${h.par} · Throw ${H.strokes + (d.state === 'rest' && !this.waiting ? 1 : 0)}${R.cards.length ? ` · Round ${this.score()}` : ''}`, this.hint || '', true);
+    const b = basketAt(h, this.clock, this.bk), dist = Math.hypot(b[0] - d.x, b[2] - d.z), R = this.round;
+    this.flag.visible = true; this.flag.position.set(b[0], b[1], b[2]); this.flag.scale.setScalar(1 + clamp((dist - 25) / 60, 0, 1) * 1.1); this.wave();
+    const aim = d.state === 'rest' && !this.waiting, hint = aim ? (this.rides < 2 ? say('Hold <kbd>F</kbd> or the mouse button, then let go', 'Hold Throw, then let go') : H.strokes ? '' : h.tip) : d.state === 'fly' && this.rides < 4 && d.t < 4 ? (H.i || this.rides > 2 ? say('Steer with <kbd>A</kbd> <kbd>D</kbd>. Brush the elms to fly on', 'Steer with the stick. Brush the elms to fly on') : say('Steer with <kbd>A</kbd> <kbd>D</kbd>', 'Steer with the stick')) : '';
+    this.fun.gameHud.set(d.state === 'in' ? H.strokes === 1 ? 'Ace!' : NAMES[String(H.strokes - h.par)] || `+${H.strokes - h.par}` : `${dist < 10 ? dist.toFixed(1) : Math.round(dist)} m`, `Hole ${H.i + 1} · Throw ${Math.max(1, H.strokes + (aim ? 1 : 0))}`, hint, true);
     this.camera(dt, b);
   }
   rollers() { for (const i of this.movers) this.place(i, this.clock); }
   wave() { const p = this.cloth, t = this.fun.t; for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(x * 3.4 - t * 6) * 0.11 * x); } p.needsUpdate = true; this.flag.rotation.y = 0.5 + Math.sin(t * 0.7) * 0.15; }
 
   aim(dt) {
-    const g = this.g, fun = this.fun, I = g.input, P = g.player, H = this.hole, d = this.disc, C0 = this.charge;
+    const g = this.g, fun = this.fun, I = g.input, P = g.player, H = this.hole, d = this.disc;
     this.discMesh.scale.setScalar(2.1);
     if (this.waiting) return;
-    H.near = Math.hypot(P.pos.x - d.x, P.pos.z - d.z) < 2.6;
     this.lie.visible = true; this.lie.position.set(d.x, GROUND.mark, d.z); this.lie.scale.setScalar(1 + Math.sin(fun.t * 4) * 0.08);
-    const moving = !C0 && (I.axis()[0] || I.axis()[1]); this.walk = clamp(this.walk + (moving || !H.near ? dt * 3 : -dt * 3), 0, 1);
-    const held = I.keys.has('KeyF');
-    if (!H.near) { if (held && I.wasPressed('KeyF')) fun.ui.callout('Walk to your disc first', '#ffd28a'); this.discMesh.visible = true; this.discMesh.position.set(d.x, 0.04, d.z); this.discMesh.rotation.set(0, 0, 0); this.hideAim(); return; }
-    if (held && !C0 && I.wasPressed('KeyF')) {
-      const b = basketAt(HOLES[H.i], this.clock, this.bk), dist = Math.hypot(b[0] - d.x, b[2] - d.z);
-      this.charge = { t: 0, q: 0, auto: true, curve: 0, dist, max: clamp(dist * 1.45, 12, FAR), tick: false }; this.mix = Math.max(this.mix, 0.6); fun.sfx.whoosh && fun.sfx.whoosh();
-    }
-    const C = this.charge; if (!C) { this.arm(0.35, 0); this.hideAim(); return; }
-    C.t += dt; const [ax, ay] = I.axis();
-    if (ay) { C.auto = false; C.q += ay * dt * 0.55; } else if (C.auto) C.q += dt / CLIMB;
-    C.q = clamp(C.q, 0.02, 1); C.curve = clamp(C.curve + ax * dt * 1.5, -1, 1);
-    const b = basketAt(HOLES[H.i], this.clock, this.bk); C.dist = Math.hypot(b[0] - d.x, b[2] - d.z);
-    if (!C.tick && C.q * C.max >= C.dist) { C.tick = true; fun.sfx.tick && fun.sfx.tick(); }
-    P.stun = 0.1; P.speed = 0; P.pos.x += (d.x - P.pos.x) * Math.min(1, dt * 8); P.pos.z += (d.z - P.pos.z) * Math.min(1, dt * 8);
-    const sh = clamp((C.t - STEADY) / 2.5, 0, 1) * 0.045, yaw = g.rig.yaw + Math.sin(C.t * 2.3) * sh, loft = this.loft() + Math.sin(C.t * 3.1) * sh * 0.5;
-    P.facing = g.rig.yaw - 1.25; this.arm(Math.min(1, C.t * 6), 0);
-    C.p = powerFor(C.q * C.max); this.preview(d, C.p, C.curve, yaw, loft);
-    this.meter.classList.add('on');
-    this.meter.querySelector('.lb').textContent = `${Math.round(C.q * C.max)} m${Math.abs(C.curve) > 0.08 ? ` · bends ${C.curve > 0 ? 'right' : 'left'}` : ''}${loft > 0.08 ? ' · high' : ''}${sh > 0.01 ? ' · arm shaking' : ''}`;
-    this.meter.querySelector('i').style.width = (C.q * 100) + '%';
-    this.meter.querySelector('b').style.left = `calc(${(C.dist / C.max * 100).toFixed(1)}% - 1px)`;
-    if (!held) { if (C.q < 0.06) { this.charge = null; this.hideAim(); } else this.throw(C.p, C.curve, yaw, loft); }
+    const held = I.keys.has('KeyF') || I.keys.has('Space') || this.down.on; if (!held) this.armed = true;   // (a key still held from before starts nothing)
+    const b = basketAt(HOLES[H.i], this.clock, this.bk), dist = Math.hypot(b[0] - d.x, b[2] - d.z), [ax] = I.axis(); g.rig.yaw += ax * dt * 0.7; const yaw = g.rig.yaw;
+    if (this.down.tap && !this.charge) this.charge = { t: 0.16, dist }; else if (held && this.armed && !this.charge && this.mix > 0.5) { this.charge = { t: 0, dist }; fun.sfx.whoosh(); }
+    P.speed = 0; P.pos.x = d.x; P.pos.z = d.z; this.aimLine(d, yaw, dist);
+    const C = this.charge; if (!C) { P.facing = yaw - 0.5; this.arm(0.35, 0); return; }
+    const q0 = C.t / WIND; C.t += dt; const q = Math.min(1, C.t / WIND); if (q === 1 && q0 < 1) fun.sfx.tick();
+    P.facing = yaw - 0.5 - 0.75 * ease(q); this.arm(0.35 + 0.65 * ease(q), 0); this.spin(q, q === 1 ? 'Let go!' : 'Wind up');
+    if (!held) this.throw(speedFor(dist) * (0.84 + 0.16 * q), yaw);
   }
-  loft() { return clamp((PITCH - this.g.rig.pitch) * 0.9, -0.1, 0.6); }
-  hideAim() { this.dots.visible = this.land.visible = this.cross.visible = false; this.meter.classList.remove('on'); }
-  // the same flight the throw will have, drawn to its last quarter: a slow stream of dots, a ring about where it comes down,
-  // a red one on a tree or wall in its way
-  preview(d, p, curve, yaw, loft) {
-    const G = this.ghost, pts = this.path, env = this.env; this.t0 = this.clock;
-    launch(d.x, d.z, yaw, p, curve, loft, G);
-    let n = 0, acc = GAP - (this.fun.t * 2.4 % GAP), len = 0, hit = null, down = false;
-    fly(G, env, (e, ev) => {
-      const s = Math.hypot(e.vx, e.vy, e.vz) * DT; len += s; acc += s;
-      if (acc >= GAP && n < DOTS) { acc -= GAP; pts[n * 3] = e.x; pts[n * 3 + 1] = e.y; pts[n * 3 + 2] = e.z; n++; }
-      if (ev === 'trunk' || ev === 'leaves' || ev === 'wall' || ev === 'roof') { hit = ev; return false; }
-      if (ev === 'skip' || ev === 'land' || ev === 'chains') { down = true; return false; }
-    });
-    const cam = this.g.camera, show = hit ? n : Math.max(3, Math.min(n, Math.ceil(n * SEEN))), o = this.o, K = innerHeight > innerWidth ? 0.0085 : 0.0062; o.rotation.set(0, 0, 0);
-    for (let i = 0; i < show; i++) {
-      o.position.set(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]); const f = i / Math.max(1, show - 1), fade = hit ? 1 : 1 - 0.75 * ease((f - 0.6) / 0.4);
-      o.scale.setScalar(clamp(cam.position.distanceTo(o.position) * K, 0.03, 0.6) * fade); o.updateMatrix(); this.dots.setMatrixAt(i, o.matrix);
-      this.dots.setColorAt(i, this.col.setRGB(1, 0.55 + 0.45 * f, 0.12 + 0.88 * f));
+  // the bar at the bottom: how much flight is in the disc
+  spin(q, label) { const m = this.meter; m.classList.add('on'); m.querySelector('.lb').textContent = label; m.querySelector('i').style.width = (clamp(q, 0, 1) * 100).toFixed(1) + '%'; m.querySelector('b').style.display = 'none'; }
+  hideAim() { this.dots.visible = false; this.meter.classList.remove('on'); }
+  // a short stream of dots, straight along the way you are facing: it leaves the hand that way, the rest is steering
+  aimLine(d, yaw, dist) {
+    const o = this.o, s = Math.sin(yaw), c = -Math.cos(yaw), n = clamp(Math.round(dist / 1.4) - 1, 3, LINE); o.rotation.set(0, 0, 0);
+    for (let i = 0; i < n; i++) { const a = 1.6 + (i + this.fun.t * 2 % 1) * 1.4, f = i / n; o.position.set(d.x + s * a, 1.2, d.z + c * a); o.scale.setScalar((0.035 + a * 0.0032) * (1 - f * f)); o.updateMatrix(); this.dots.setMatrixAt(i, o.matrix); }
+    this.dots.count = n; this.dots.visible = true; this.dots.instanceMatrix.needsUpdate = true;
+  }
+  // the elms' rings and bands of light
+  elmLight(dt) {
+    const E = this.elms, o = this.o, d = this.disc, n = Math.min(64, E.length); let paid;
+    for (const [i, t] of this.flash) if (t < 9) this.flash.set(i, t + dt);
+    for (let i = 0; i < n; i++) {
+      const [x, z] = E[i], f = this.flash.get(i); paid = f !== undefined && !(f > 1.4 && Math.hypot(d.x - x, d.z - z) > 9);
+      const k = paid ? Math.max(0, 1 - f * 1.6) : 0.62 + 0.2 * Math.sin(this.fun.t * 3 - Math.hypot(d.x - x, d.z - z) * 0.35), grow = paid ? 1 + ease(f * 2) * 0.7 : 1;
+      o.rotation.set(0, 0, 0); o.position.set(x, GROUND.mark, z); o.scale.set(grow, 1, grow); o.updateMatrix(); this.rings.setMatrixAt(i, o.matrix); o.scale.set(paid ? 1 + f * 1.2 : 1, paid ? 1 + f * 2 : 1, paid ? 1 + f * 1.2 : 1); o.position.y = paid ? -f * 2.6 : 0; o.updateMatrix(); this.bands.setMatrixAt(i, o.matrix);
+      if (paid) this.col.setRGB(k, k, k); else this.col.setRGB(1 * k, 0.66 * k, 0.16 * k); this.rings.setColorAt(i, this.col); this.bands.setColorAt(i, this.col);
     }
-    this.dots.count = show; this.dots.visible = true; this.dots.instanceMatrix.needsUpdate = this.dots.instanceColor.needsUpdate = true;
-    this.land.visible = !hit && down; if (this.land.visible) { this.land.position.set(G.x, GROUND.mark, G.z); this.land.scale.setScalar(0.9 + len * 0.03); }
-    this.cross.visible = !!hit; if (hit) { this.cross.position.set(G.x, G.y, G.z); this.cross.quaternion.copy(cam.quaternion); this.cross.scale.setScalar(clamp(cam.position.distanceTo(this.cross.position) * 0.018, 0.2, 1.2)); }
+    for (const m of [this.rings, this.bands]) { m.count = n; m.visible = true; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
   }
   // the throwing arm and the disc in the hand: k 0..1 into the wind-up, f 0..1 through the follow-through
   arm(k, f) {
@@ -256,71 +253,96 @@ export class DiscGolf {
     this.discMesh.rotation.set(0.12, 0, 0.12); this.discMesh.scale.setScalar(1.35);
   }
 
-  throw(p, curve, yaw, loft) {
-    const fun = this.fun, H = this.hole, d = this.disc, env = this.env;
-    this.charge = null; this.hideAim(); this.lie.visible = false; this.hint = '';
-    H.strokes++; H.prevX = d.x; H.prevZ = d.z; H.tree = false; this.t0 = this.clock; this.acc = 0;
-    // how it will end is known the moment it leaves the hand: the camera uses it to be at the basket in time
-    const G = launch(d.x, d.z, yaw, p, curve, loft, this.ghost); let tn = 0, near = 99; fly(G, env, (e) => { if (e.near < near) { near = e.near; tn = e.t; } });
-    this.fate = { t: tn, near, in: G.state === 'in' };
-    launch(d.x, d.z, yaw, p, curve, loft, d); d.spin = 0;
+  throw(v, yaw) {
+    const fun = this.fun, H = this.hole, d = this.disc;
+    this.charge = null; this.hideAim(); this.lie.visible = false;
+    H.strokes++; H.prevX = d.x; H.prevZ = d.z; this.t0 = this.clock; this.acc = 0; this.rides++;
+    launch(d.x, d.z, yaw, v, d); d.spin = 0; this.hand = 0; this.rate = 1; this.kickT = 0.25; this.cyaw = yaw; this.yaw0 = this.g.rig.yaw; this.tn = 0;
     this.throwT = 0.55; this.discMesh.scale.setScalar(2.1);
-    fun.sfx.throw(); fun.bump('throws'); this.view = 'fly'; this.cam.copy(this.g.camera.position); this.look.set(d.x, d.y, d.z);
+    fun.sfx.throw(); fun.sfx.whoosh(); fun.bump('throws'); this.view = 'fly'; this.flyT = 0; this.gone = 0; this.cam.copy(this.g.camera.position); this.g.camera.getWorldDirection(this.look).multiplyScalar(8).add(this.cam);
   }
   flight(dt) {
-    const fun = this.fun, d = this.disc, F = this.fate;
-    // the last moment before the chains goes by slowly
-    const left = F.t - d.t, slow = F.near < 1.1 && left > 0 && left < 0.4 ? 0.38 : 1;
-    this.acc += dt * slow;
-    while (this.acc >= DT && (d.state === 'fly' || d.state === 'roll')) { this.acc -= DT; const ev = step(d, this.env); if (ev) this.event(ev); }
-    this.clock = this.t0 + d.t; this.rollers();
-    if (d.state === 'rest' || d.state === 'in' || d.state === 'roof') { if (this.discMesh.visible) this.discMesh.position.set(d.x, Math.max(d.y, 0.04), d.z); return; }
-    const m = this.discMesh; m.visible = true; m.position.set(d.x, d.y, d.z);
-    d.spin += dt * slow * 30; m.rotation.set(d.state === 'fly' ? -d.curve * 0.3 : 0, d.spin, d.state === 'fly' ? 0.08 : 0);
-    if (d.state === 'fly') fun.fx.emit('spark', d.x - d.vx * 0.05, d.y - d.vy * 0.05, d.z - d.vz * 0.05, SPARK);   // (a little behind it, so the disc itself stays clear)
+    const fun = this.fun, g = this.g, d = this.disc, rig = g.rig, b = basketAt(HOLES[this.hole.i], this.clock, this.bk);
+    // the stick or the keys, and the mouse (or a finger on the picture) as a hand on the disc that comes back to the middle
+    const turned = Math.atan2(Math.sin(rig.yaw - this.yaw0), Math.cos(rig.yaw - this.yaw0)); rig.yaw = this.yaw0; rig.pitch = PITCH;
+    this.hand = clamp(this.hand + turned * 5, -1, 1) * Math.exp(-dt * 3.2); d.steer = d.state === 'fly' ? clamp(g.input.axis()[0] + this.hand, -1, 1) : 0;
+    // the last metres before the chains go by slowly
+    const dx = b[0] - d.x, dz = b[2] - d.z, bd = Math.hypot(dx, dz), off = Math.atan2(dx, -dz) - d.yaw, on = d.state === 'fly' && bd < 6.5 && Math.abs(Math.sin(off)) * bd < 0.9 && Math.cos(off) > 0;
+    if (on && !this.slowed) { this.slowed = true; fun.sfx.bell(1318, 0.05); } else if (!on && bd > 8) this.slowed = false;
+    this.rate += ((on ? 0.36 : 1) - this.rate) * (1 - Math.exp(-dt * 12)); this.acc += dt * this.rate; this.kickT = Math.max(0, this.kickT - dt);
+    while (this.acc >= DT && d.state !== 'rest' && d.state !== 'in') { this.acc -= DT; const ev = step(d, this.env); if (ev) this.event(ev); }
+    this.clock = this.t0 + d.t; this.rollers(); if (this.hole === null) return;
+    const m = this.discMesh, fly = d.state === 'fly'; m.visible = true; m.position.set(d.x, Math.max(d.y, 0.04), d.z); d.spin += dt * this.rate * 30;
+    // (banked into the turn)
+    _q.setFromAxisAngle(_v.set(Math.sin(d.yaw), 0, -Math.cos(d.yaw)), fly ? d.w * 0.55 : 0); m.quaternion.setFromAxisAngle(_y, d.spin).premultiply(_q);
+    // you go with it: the grass, the people and the lie of the land are drawn round the player, so the player is where the disc is (unseen, once the arm has let go)
+    const P = g.player, k = this.throwT > 0.15 ? 0 : 1 - Math.exp(-dt * 14); this.gone = Math.min(1, (this.gone || 0) + (k ? dt * 4 : 0)); P.pos.x += (d.x - P.pos.x) * Math.max(k, this.gone >= 1 ? 1 : 0); P.pos.z += (d.z - P.pos.z) * Math.max(k, this.gone >= 1 ? 1 : 0); P.speed = 0; P.obj.visible = this.throwT > 0 && g.camera.position.distanceTo(_v.set(P.pos.x, 1.6, P.pos.z)) > 1.5;
+    if (fly) { this.spin((d.v - RIDE.low) / (RIDE.top - RIDE.low), 'Flight'); this.hum(d.v / RIDE.top, d.w); this.ribbon(d); } else { this.meter.classList.remove('on'); this.hum(0); this.trail.visible = false; }
+  }
+  // the ribbon of light behind the disc: thin at first, wide and bright after a brush
+  ribbon(d) {
+    const G = this.trail.geometry, P = G.attributes.position, C = G.attributes.color, B = this.back || (this.back = new Float32Array(TRAIL * 6)), roll = d.w * 0.5, cr = Math.cos(roll), p = [d.x, d.y, d.z, Math.cos(d.yaw) * cr, -Math.sin(roll), Math.sin(d.yaw) * cr];
+    if (!this.trail.visible) { for (let i = 0; i < TRAIL; i++) B.set(p, i * 6); this.trail.visible = true; }
+    B.copyWithin(6, 0, (TRAIL - 1) * 6); B.set(p, 0); const hot = Math.min(1, this.kickT * 2.5) * 0.5 + 0.35;   // (it narrows to nothing before it reaches the camera)
+    for (let i = 0; i < TRAIL; i++) { const l = 1 - i / (TRAIL - 1), w = 0.17 * l, k = hot * l * l, j = i * 6; for (const s of [0, 1]) { const q = s ? w : -w; P.setXYZ(i * 2 + s, B[j] + B[j + 3] * q, B[j + 1] + B[j + 4] * q, B[j + 2] + B[j + 5] * q); C.setXYZ(i * 2 + s, k, k * 0.55, k * 0.18); } }
+    P.needsUpdate = C.needsUpdate = true;
+  }
+  // the air it cuts: one soft hiss, higher and louder the faster it goes (0: silent)
+  hum(v, w = 0) {
+    const S = this.fun.sfx; if (!v && !this.air) return; const c = S.ctx; if (!c) return;
+    if (!this.air) {
+      const n = c.sampleRate * 2, buf = c.createBuffer(1, n, c.sampleRate), a = buf.getChannelData(0); let l = 0; for (let i = 0; i < n; i++) { l = l * 0.6 + (Math.random() * 2 - 1) * 0.4; a[i] = l; } for (let i = 0; i < 2000; i++) a[i] = a[i] * i / 2000 + a[n - 2000 + i] * (1 - i / 2000);
+      const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = buf; s.loop = true; s.loopEnd = 2 - 2000 / c.sampleRate; f.type = 'bandpass'; f.Q.value = 1.1; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(S.a.mix.ui); s.start(); this.air = { s, f, g };
+    }
+    const A = this.air, t = c.currentTime; A.g.gain.setTargetAtTime(v ? 0.03 + v * v * 0.13 + Math.abs(w) * 0.03 : 0, t, 0.07); if (v) A.f.frequency.setTargetAtTime(350 + v * 1300 + Math.abs(w) * 250, t, 0.06);
+    if (!v && !this.hole) { A.s.stop(t + 0.6); this.air = null; }
   }
   event(ev) {
-    const fun = this.fun, d = this.disc, H = this.hole;
+    const fun = this.fun, d = this.disc, H = this.hole, P = this.discMesh.position;
     if (ev === 'chains') this.holed();
-    else if (ev === 'spit' || ev === 'pole') { fun.sfx.clank(); fun.ui.callout('Off the rim!', '#9fd8ff'); this.kick(0.12); }
-    else if (ev === 'wall') fun.sfx.thud();
-    else if (ev === 'roof') { H.strokes++; Object.assign(d, { x: H.prevX, z: H.prevZ, y: 0.04 }); d.state = 'rest'; this.discMesh.visible = false; fun.sfx.fail(); fun.ui.callout('On the roof! +1', '#ff9a7a'); this.next(1.1); }
-    else if (ev === 'trunk' || ev === 'leaves') { fun.sfx.thunk(); fun.fx.burst('leaf', d.x, d.y, d.z, 12, { speed: 2 }); if (!H.tree) { H.tree = true; fun.ui.callout('Tree!', '#ffd28a'); } }
-    else if (ev === 'skip' || ev === 'land') { fun.sfx.tok(); fun.fx.burst('leaf', d.x, 0.1, d.z, 5, { speed: 1.4, up: 1.2, size: 0.12, life: 0.5, colors: ['#5d8f3a', '#7fae4e'] }); if (d.near < 1.1 && !H.close) { H.close = true; fun.ui.callout('So close!', '#ffd28a'); } }
-    else if (ev === 'hoop') { this.hoop.visible = false; fun.sfx.ring(6); fun.ui.callout(`Through the hoop! +${HOOP_PTS}`, '#ffd84d'); fun.fx.burst('star', this.hoop.position.x, this.hoop.position.y, this.hoop.position.z, 26, { speed: 4 }); fun.award(HOOP_PTS, 'Gold hoop', { quiet: true }); this.env.hoop = null; }
+    else if (ev === 'brush') {
+      const close = d.gap < BRUSH.close, n = d.chain, [x, z] = this.elms[d.tree]; H.purse += BRUSH_PTS[close ? 1 : 0]; this.kickT = close ? 0.6 : 0.4; this.flash.set(d.tree, 0); fun.bump('brushes');
+      fun.sfx.ring(Math.min(11, n - 1 + (close ? 2 : 0))); fun.sfx.whoosh(); fun.sfx.noise(0, 0.22, 2600, 5200, close ? 0.07 : 0.045, 'bandpass', 0.7);
+      fun.ui.callout(n > 1 ? `${close ? 'So close! ' : ''}×${n}` : close ? 'So close!' : 'Brushed it!', close ? '#ffd84d' : '#fff2d0');
+      fun.fx.burst('leaf', (d.x + x) / 2, d.y + 0.3, (d.z + z) / 2, close ? 22 : 12, { speed: 5, up: 0.7, life: 1, size: 0.13, vel: _v.set(Math.sin(d.yaw), 0, -Math.cos(d.yaw)).multiplyScalar(d.v * 0.55).clone() });
+      if (close) fun.fx.burst('spark', d.x, d.y, d.z, 8, { speed: 3, size: 0.25, life: 0.5, vel: _v.clone() });
+    }
+    else if (ev === 'trunk') { this.shake = 0.35; fun.sfx.thunk(); fun.sfx.clank(); fun.fx.burst('leaf', d.x, d.y + 1, d.z, 34, { speed: 3.4, up: 1 }); fun.ui.callout('Right into the elm', '#ffb08a'); }
+    else if (ev === 'wall') { this.shake = 0.25; fun.sfx.thud(); fun.ui.callout('Clonk', '#ffb08a'); }
+    else if (ev === 'land') { fun.sfx.tok(); fun.fx.burst('leaf', d.x, 0.1, d.z, 8, { speed: 1.6, up: 1.2, size: 0.12, life: 0.5, colors: ['#5d8f3a', '#7fae4e'] }); if (d.near < 1.6 && !H.close) { H.close = true; fun.ui.callout('So close!', '#ffd28a'); } }
+    else if (ev === 'hoop') { this.hoop.visible = false; this.kickT = 0.6; fun.sfx.ring(6); fun.sfx.whoosh(); fun.ui.callout(`Through the hoop! +${HOOP_PTS}`, '#ffd84d'); fun.fx.burst('star', this.hoop.position.x, this.hoop.position.y, this.hoop.position.z, 26, { speed: 4 }); fun.award(HOOP_PTS, 'Gold hoop', { quiet: true }); this.env.hoop = null; }
     else if (ev === 'stop') this.rest();
   }
-  kick(k) { const d = this.disc, s = Math.hypot(d.vx, d.vz) || 1; this.swing = { i: this.hole.i, t: 0, dx: d.vx / s, dz: d.vz / s, k }; }
+  kick(k) { const d = this.disc; this.swing = { i: this.hole.i, t: 0, dx: Math.sin(d.yaw), dz: -Math.cos(d.yaw), k }; }
   rest() {
     const H = this.hole, d = this.disc, h = HOLES[H.i], fun = this.fun, b = basketAt(h, this.clock, this.bk), bd = Math.hypot(d.x - b[0], d.z - b[2]);
-    if (bd > 150) { H.strokes++; Object.assign(d, { x: H.prevX, z: H.prevZ }); fun.ui.callout('Out of bounds! +1', '#ff9a7a'); this.next(1); return; }
-    if (bd < TAP) { H.strokes++; this.waiting = true; fun.ui.callout('Tap-in', '#ffd28a'); this.after(0.6, () => { this.waiting = false; d.y = 1.0; d.vx = b[0] - d.x; d.vz = b[2] - d.z; this.holed(true); }); return; }
-    if (!H.tree && !H.close) fun.ui.callout(`${bd < 10 ? bd.toFixed(1) : Math.round(bd)} m to go`, bd < 9 ? '#7dffa8' : '#f4ead8');
-    this.next(0.55);
+    if (bd < TAP) { H.strokes++; this.waiting = true; fun.ui.callout('Tap-in', '#ffd28a'); this.after(0.45, () => { this.waiting = false; d.y = 1.0; d.yaw = Math.atan2(b[0] - d.x, -(b[2] - d.z)); this.holed(true); }); return; }
+    if (bd < 40 && !H.close) fun.ui.callout(`${bd < 10 ? bd.toFixed(1) : Math.round(bd)} m to go`, bd < 12 ? '#7dffa8' : '#f4ead8');
+    this.next(0.3);
   }
   // after a beat, on to the disc for the next throw
   next(s) {
     this.waiting = true;
-    this.after(s, () => { const g = this.g, H = this.hole, d = this.disc; this.waiting = false; H.close = false; if (g.collision.inside(d.x, d.z, 0.5)) { d.x = H.prevX; d.z = H.prevZ; } this.toLie(0.7); });
+    this.after(s, () => { const g = this.g, H = this.hole, d = this.disc; this.waiting = false; H.close = false; if (g.collision.inside(d.x, d.z, 0.5)) { d.x = H.prevX; d.z = H.prevZ; } this.toLie(0.5); });
   }
   score() { const R = this.round; if (!R) return ''; const n = R.cards.reduce((a, c) => a + c.s - HOLES[c.i].par, 0); return n === 0 ? 'even' : (n > 0 ? '+' : '−') + Math.abs(n); }
   holed(tap) {
     const fun = this.fun, H = this.hole, h = HOLES[H.i], d = this.disc, R = this.rec(), key = H.i + 1, i = H.i;
-    d.state = 'in'; d.inT = 0; d.inY = d.y; this.kick(tap ? 0.1 : 0.26);
+    d.state = 'in'; d.inT = 0; d.inY = d.y; this.kick(tap ? 0.1 : 0.3); this.hum(0); this.meter.classList.remove('on'); this.view = 'pin'; this.pinT = 0; this.cam.copy(this.g.camera.position); if (!tap) this.shake = 0.12;
     const b = basketAt(h, this.clock, this.bk);
-    if (tap) { const P = this.g.player.pos, dx = b[0] - P.x, dz = b[2] - P.z, l = Math.hypot(dx, dz) || 1; this.view = 'pin'; this.side = [dx / l, dz / l]; } else if (this.view !== 'pin') { this.view = 'pin'; const s = Math.hypot(d.vx, d.vz) || 1; this.side = [d.vx / s, d.vz / s]; }
+    this.side = [Math.sin(d.yaw), -Math.cos(d.yaw)]; this.g.camera.getWorldDirection(this.look).multiplyScalar(6).add(this.cam);
     const rel = H.strokes - h.par, ace = H.strokes === 1, name = ace ? 'ACE!' : NAMES[String(rel)] || `+${rel}`;
-    fun.sfx.chains(); this.after(0.3, () => { fun.sfx.tok(); fun.ui.countdown(name, rel < 0); });
+    fun.sfx.chains(); fun.sfx.clank(); this.after(0.12, () => fun.sfx.chains()); this.after(0.22, () => { fun.sfx.tok(); fun.ui.countdown(name, rel < 0); });
     if (ace) { fun.fx.confetti(b[0], b[1] + 1.6, b[2], 180); this.after(0.45, () => { fun.sfx.fanfare('gold'); fun.sfx.crowd && fun.sfx.crowd(2.4); fun.fx.confetti(b[0], b[1] + 2.4, b[2], 120); }); }
     else if (rel < 0) { fun.fx.confetti(b[0], b[1] + 1.6, b[2], 80); this.after(0.35, () => fun.sfx.fanfare('silver')); }
     else fun.fx.burst('spark', b[0], b[1] + 1.2, b[2], 24, { speed: 3 });
-    const pts = ace ? PTS.ace : PTS[String(Math.max(-2, rel))] ?? 5; this.after(0.8, () => fun.award(pts, `Hole ${key}: ${name.replace('!', '')}`));
+    const pts = (ace ? PTS.ace : PTS[String(Math.max(-2, rel))] ?? 5) + H.purse; this.after(0.8, () => fun.award(pts, `Hole ${key}: ${name.replace('!', '')}`));
     if (R.holes[key] == null || H.strokes < R.holes[key]) R.holes[key] = H.strokes;
     if (ace) { fun.bump('aces'); fun.shop.unlock('chainmail'); }
     fun.save();
     fun.emit('golf-hole', { hole: key, strokes: H.strokes, par: h.par }); bus.emit('golf', { phase: 'hole', strokes: H.strokes });
     this.round.cards.push({ i, s: H.strokes });
-    this.after(ace ? 2.8 : 1.6, () => { if (i === HOLES.length - 1) { this.finishRound(); return; } this.round.next = i + 1; this.discMesh.visible = false; this.startHole(i + 1); });
+    this.after(ace ? 2.4 : 1.5, () => { if (i === HOLES.length - 1) { this.finishRound(); return; } this.round.next = i + 1; this.discMesh.visible = false; this.startHole(i + 1); });
   }
   // the disc drops out of the chains into the tray
   dropped(dt) {
@@ -332,36 +354,33 @@ export class DiscGolf {
   // ---------------------------------------------------------------- the camera
   camera(dt, b) {
     const g = this.g, cam = g.camera, d = this.disc, P = g.player, tall = innerHeight > innerWidth;
+    this.shake *= Math.exp(-dt * 7);
     if (this.view === 'aim') {
-      // over the shoulder, so the line to the basket is clear of you; while you walk about it is the ordinary camera
-      const y = g.rig.yaw, s = Math.sin(y), c = -Math.cos(y), rx = Math.cos(y), rz = Math.sin(y), pt = g.rig.pitch - PITCH, back = tall ? 3.5 : 3.1, side = tall ? 0.62 : 1.0;
-      _v.set(P.pos.x - s * back + rx * side, 1.95 + clamp(pt, -0.35, 0.8) * 2.2, P.pos.z - c * back + rz * side);
-      _w.set(P.pos.x + s * 12 + rx * side * 0.6, (tall ? 2.7 : 1.35) - pt * 11, P.pos.z + c * 12 + rz * side * 0.6);
-      if (this.walk > 0) { const k = ease(this.walk); _v.lerp(cam.position, k); cam.getWorldDirection(this.look); _w.lerp(this.look.multiplyScalar(12).add(cam.position), k); }
+      // over the shoulder, so the line to the basket is clear of you
+      const y = g.rig.yaw, s = Math.sin(y), c = -Math.cos(y), rx = Math.cos(y), rz = Math.sin(y), pt = g.rig.pitch - PITCH, q = this.charge ? ease(this.charge.t / WIND) : 0, back = (tall ? 3.5 : 3) - q * 0.35, side = tall ? 0.62 : 1.0;
+      _v.set(P.pos.x - s * back + rx * side, 1.8 + clamp(pt, -0.35, 0.8) * 2.2, P.pos.z - c * back + rz * side);
+      _w.set(P.pos.x + s * 12 + rx * side * 0.6, (tall ? 2.4 : 1.6) - pt * 11, P.pos.z + c * 12 + rz * side * 0.6);
       if (this.mix < 1) {
         this.mix = Math.min(1, this.mix + dt / this.mixT); const k = ease(this.mix);
         _v.lerpVectors(this.cam0, _v, k); _w.lerpVectors(this.look0, _w, ease(this.mix * 1.25)); if (this.over) _v.y += Math.sin(k * Math.PI) * 6;
       }
-      cam.position.copy(_v); cam.lookAt(_w); return;
+      cam.position.copy(_v); cam.lookAt(_w); this.lens(tall ? 72 : 55); return;
     }
-    if (this.view === 'fly') {
-      const sp = Math.hypot(d.vx, d.vz) || 1, F = this.fate; if (sp > 1.5) this.way = [d.vx / sp, d.vz / sp];
-      if (!this.waiting && d.state === 'fly' && F.near < 2.2 && F.t - d.t < 0.85 && F.t - d.t > 0) { this.view = 'pin'; this.side = [d.vx / sp, d.vz / sp]; }
-      else {
-        const [wx, wz] = this.way || [0, 1];   // (it stops: the camera settles behind it)
-        const k = 1 - Math.exp(-dt * 4.5); _v.set(d.x - wx * 4.6, Math.max(1.5, d.y + 1.35), d.z - wz * 4.6); _w.set(d.x + d.vx * 0.12, d.y * 0.92 + 0.2, d.z + d.vz * 0.12);
-        this.cam.lerp(_v, k); this.look.lerp(_w, 1 - Math.exp(-dt * 10));
-      }
-      cam.position.copy(this.cam); cam.lookAt(this.look); return;
+    if (this.view === 'fly') {   // right behind the disc, low, leaning into its turns
+      this.flyT += dt; const fly = d.state === 'fly', a = Math.atan2(Math.sin(d.yaw - this.cyaw), Math.cos(d.yaw - this.cyaw)); if (fly) this.cyaw += a * (1 - Math.exp(-dt * 7));
+      const s = Math.sin(this.cyaw), c = -Math.cos(this.cyaw), hot = Math.min(1, this.kickT * 2), back = 2.5 + (fly ? 0 : 1.6) + hot * 0.35, k = 1 - Math.exp(-dt * (6 + Math.min(1, this.flyT / 0.45) * 34));
+      _v.set(d.x - s * back, Math.max(0.75, d.y + 0.62 + (fly ? 0 : 0.8)), d.z - c * back); for (const t of this.elms) { const x = _v.x - t[0], z = _v.z - t[1], r = Math.hypot(x, z); if (r < 1) { _v.x += x / (r || 1) * (1 - r); _v.z += z / (r || 1) * (1 - r); } }   // (never inside a trunk)
+      _w.set(d.x + s * 7, d.y + (fly ? 0.25 : 0), d.z + c * 7); if (!fly) _w.set(d.x + s, 0.3, d.z + c);
+      this.cam.lerp(_v, fly ? k : 1 - Math.exp(-dt * 5)); this.look.lerp(_w, fly ? k : 1 - Math.exp(-dt * 6)); cam.position.copy(this.cam); cam.lookAt(this.look); if (fly) cam.rotateZ(-d.w * 0.14 * Math.min(1, this.flyT * 2));
+      this.lens((tall ? 74 : 58) + clamp(d.v - 9, 0, 13) * (fly ? 1.15 : 0) + hot * 7 - (this.rate < 0.8 ? 10 * (1 - this.rate) : 0)); this.jolt(); return;
     }
-    if (this.view === 'pin') {   // beside the basket, looking back at what is coming
-      const [x, z] = this.side, k = 1 - Math.exp(-dt * 7); _v.set(b[0] + x * 1.5 - z * 2.5, b[1] + 1.55, b[2] + z * 1.5 + x * 2.5);
-      const f = d.state === 'in' ? 0.1 : 0.35; _w.set(b[0] + (d.x - b[0]) * f, b[1] + 1.05 + (Math.min(d.y, b[1] + 4) - b[1] - 1.05) * f, b[2] + (d.z - b[2]) * f);
-      if (d.state !== 'in' && !this.waiting && d.t > this.fate.t + 0.3) { this.view = 'fly'; const s = Math.hypot(d.vx, d.vz) || 1; if (s > 1.5) this.way = [d.vx / s, d.vz / s]; }   // (it went by)
-      if (!this.pinned) { this.pinned = true; if (this.cam.distanceTo(_v) > 5) { this.cam.copy(_v); this.look.copy(_w); } }
-      this.cam.lerp(_v, k); this.look.lerp(_w, k); cam.position.copy(this.cam); cam.lookAt(this.look); return;
+    if (this.view === 'pin') {   // it's in: the camera swings round the basket while the chains ring
+      this.pinT += dt; const [x, z] = this.side, a = 0.5 + this.pinT * 0.55, e = 1 - Math.exp(-dt * 4.5), R = tall ? 3.6 : 2.9, cx = -x * Math.cos(a) - z * Math.sin(a), cz = -z * Math.cos(a) + x * Math.sin(a);
+      _v.set(b[0] + cx * R, b[1] + 1.35, b[2] + cz * R); _w.set(b[0], b[1] + 1.15, b[2]); this.cam.lerp(_v, e); this.look.lerp(_w, 1 - Math.exp(-dt * 9)); cam.position.copy(this.cam); cam.lookAt(this.look); this.lens(tall ? 66 : 50); this.jolt();
     }
   }
+  lens(f) { const c = this.g.camera; this.fov = this.fov ? this.fov + (f - this.fov) * 0.16 : f; if (Math.abs(c.fov - this.fov) > 0.01) { c.fov = this.fov; c.updateProjectionMatrix(); } }
+  jolt() { const p = this.g.camera.position, k = this.shake; if (k > 0.01) { p.x += (Math.random() - 0.5) * k; p.y += (Math.random() - 0.5) * k; } }
 
   finishRound() {
     const fun = this.fun, g = this.g, R = this.round, rec = this.rec();
@@ -385,7 +404,6 @@ export class DiscGolf {
     if (pts) setTimeout(() => fun.award(pts, 'Round of disc golf'), 600);
   }
 }
-const SPARK = { speed: 0.2, size: 0.2, life: 0.7, colors: ['#ffb27a', '#ffe2a0', '#ff8a3d'] };
 
 function mergeGeoms(list) {
   let n = 0; for (const g of list) n += g.attributes.position.count;
@@ -394,4 +412,4 @@ function mergeGeoms(list) {
   const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); out.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return out;
 }
-export { HOLES, PAR, powerFor };
+export { HOLES, PAR };
