@@ -89,12 +89,12 @@ const CSS = `
 @keyframes gdDotPop { 40% { transform: scale(1.9); box-shadow: 0 0 10px rgba(255,210,138,.9); } }
 #guide .skip { pointer-events: none; margin: -9px -9px -9px auto; padding: 9px 10px; border-radius: 999px; font: 700 calc(12px * var(--s)) var(--ui); color: rgba(244,234,216,.66); transition: background .15s, color .15s; }
 #guide.vis .skip { pointer-events: auto; }   /* (only while the card can be seen: an invisible Skip would end it by accident) */
-#guide .skip:hover { color: #f4ead8; background: rgba(244,234,216,.1); } #guide.fin .skip { visibility: hidden; }
+#guide .skip kbd { font-size: .82em; } #guide .skip:hover { color: #f4ead8; background: rgba(244,234,216,.1); } #guide.fin .skip { visibility: hidden; }
 #guide .tt { font-size: calc(16.5px * var(--s)); font-weight: 600; line-height: 1.28; margin-top: 7px; text-wrap: pretty; } #guide .gc.done .tt { color: #ffe2b0; }
 #guide .hw { font-size: calc(14px * var(--s)); line-height: 1.5; margin-top: 10px; padding-top: 9px; border-top: 1px solid rgba(244,234,216,.13); color: rgba(244,234,216,.9); } #guide .hw:empty { display: none; }
 #guide .hw b { color: #ffd28a; font-weight: 700; } #guide .hw .rw { display: inline-flex; align-items: center; gap: 4px; color: #ffd28a; font-weight: 800; } #guide .hw .rw .acorn { width: 1.15em; height: 1.15em; }
 #guide .to { margin-top: 4px; font-size: calc(13px * var(--s)); font-weight: 700; color: #ffb27a; } #guide .to:empty { display: none; }
-#guide .acts { display: flex; }
+#guide .acts { display: flex; } #guide .acts kbd { color: inherit; border-color: rgba(13,26,48,.45); background: rgba(13,26,48,.1); }
 #guide .acts button { pointer-events: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 42px; margin-top: 11px; padding: 8px 15px; border-radius: 999px; background: var(--gold); color: #0d1a30; font: 800 calc(14px * var(--s)) var(--ui); box-shadow: 0 6px 18px rgba(201,163,92,.3); transition: filter .15s; }
 #guide.vis .acts button { pointer-events: auto; } #guide .acts button svg { width: 16px; height: 16px; } #guide .acts button:hover { filter: brightness(1.1); }
 /* smaller looks, when there isn't room for all of it (hudlayout.js): slim is her words and the button, mini just her words */
@@ -151,7 +151,7 @@ export class Guide {
   build() {
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     const el = this.el = document.createElement('div'); el.id = 'guide'; el.setAttribute('aria-live', 'polite');
-    el.innerHTML = `<div class="gc"><div class="gb"><div class="ph">${FACE ? `<img alt="" src="${FACE}">` : '<b>J</b>'}<i>${ICON.check}</i></div><div class="tx"><div class="gk"><b>June</b><span class="dots">${STEPS.map(() => '<i></i>').join('')}</span><button class="skip">Skip</button></div>
+    el.innerHTML = `<div class="gc"><div class="gb"><div class="ph">${FACE ? `<img alt="" src="${FACE}">` : '<b>J</b>'}<i>${ICON.check}</i></div><div class="tx"><div class="gk"><b>June</b><span class="dots">${STEPS.map(() => '<i></i>').join('')}</span><button class="skip">Skip${K(' <kbd>Backspace</kbd>', '')}</button></div>
       <div class="tt"></div></div></div><div class="hw"></div><div class="to"></div><div class="acts"></div></div>`;
     this.g.hud.root.appendChild(el);
     this.$ = (s) => el.querySelector(s); this.txt = {};
@@ -163,7 +163,7 @@ export class Guide {
     if (!this.el) return; const gc = this.$('.gc'), acts = this.$('.acts'), fin = this.phase === 'finish'; acts.innerHTML = '';
     gc.classList.remove('done'); gc.classList.remove('in'); void gc.offsetWidth; gc.classList.add('in');
     const b = this.flyBtn = document.createElement('button'); b.className = 'gold'; b.style.display = 'none';
-    b.innerHTML = fin ? `${ICON.go}Take me there` : `${ICON.go}Fly there`;
+    b.innerHTML = `${ICON.go}${fin ? 'Take me there' : 'Fly there'}${K(` ${kb('Enter')}`, '')}`;
     b.addEventListener('click', (e) => { e.stopPropagation(); this.press(); }); acts.appendChild(b);
     this.txt = {}; this.dots(); this.refresh();
     this.g.hud.layout.keep(this.el);   // (something new to read: all of it for a few seconds, whoever else wants the room)
@@ -185,6 +185,9 @@ export class Guide {
   down() { const g = this.g, P = g.player.pos; if (P.y < 2.5) return; const w = this.ways, f = this.near({ x: w[0], z: w[1] }, 90) ? w : this.roof && this.near(this.roof, 45) ? this.roof.open : [P.x, P.z], p = g.spawns.settle(f[0], f[1], 40), y = g.rig.yaw, A = g.gadgets && g.gadgets.air;
     if (A && A.active) { A.com.set(p[0], COM, p[1]); A.vel.set(0, 0, 0); A.toGround(); }   // (up there the suit holds you, and would take you back)
     g.sim.tp(p[0], p[1], y); g.camera.position.set(p[0] - Math.sin(y) * 4, 2.4, p[1] + Math.cos(y) * 4); }   // (the camera too: it would come down through the building)
+  // the card's buttons by key: on a laptop the mouse is looking around while you play, so there is nothing to click with
+  // (Enter as on every card that asks: social/index.js asks here first; Backspace as in every game's Quit)
+  enterKey() { const b = this.flyBtn; if (!this.vis || !b || b.style.display === 'none' || this.g.hud.layout.waiting(this.el)) return false; this.press(); return true; }
   press() { this.down(); if (this.phase === 'finish') { const n = this.nextUp; this.finT = 0.2; if (n) this.g.degree.go(n.c); } else if (CARD[this.id].fly) CARD[this.id].fly(this); }
 
   // ------------------------------------------------------------------ who sees it
@@ -402,6 +405,7 @@ export class Guide {
     this.setVis(!busy && this.phase !== 'bye');
     const vis = !busy && !g.hud.layout.waiting(this.el);   // (can you see it, or is it waiting for something to pass?)
     this.bodyClass(!busy);
+    if (vis && this.vis && this.phase !== 'finish' && g.input.wasPressed('Backspace')) { this.skip(); return; }
     if ((this.refT = (this.refT || 0) - dt) <= 0) { this.refT = 0.2; this.refresh(); }
     if (this.phase === 'finish') { if ((this.finT -= vis ? dt : dt * 0.2) <= 0) this.end(); return; }
     if (busy) { this.calmT = 0; return; }
