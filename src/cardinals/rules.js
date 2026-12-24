@@ -28,6 +28,7 @@ export function along(T, s, out) {
   const { n, P, S } = T; s = clamp(s, 0, T.len); let a = 0, b = n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (S[m] <= s) a = m; else b = m; }
   const u = (s - S[a]) / Math.max(1e-6, S[b] - S[a]), z = Math.max(0, a - 1), d = Math.min(n - 1, b + 1), u2 = u * u, u3 = u2 * u;
   for (let k = 0; k < 3; k++) { const p0 = P[z * 3 + k], p1 = P[a * 3 + k], p2 = P[b * 3 + k], p3 = P[d * 3 + k]; out[k] = 0.5 * (2 * p1 + (p2 - p0) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 + (3 * p1 - p0 - 3 * p2 + p3) * u3); }
+  out[1] = Math.max(out[1], Math.min(P[a * 3 + 1], P[b * 3 + 1]) - 0.4);   // (a sharp dip does not swing the curve into the ground)
   return out;
 }
 export const feathersOf = (T) => { const o = []; for (let s = RULE.first; s < T.len - 3; s += RULE.gap) o.push(s); return o; };
