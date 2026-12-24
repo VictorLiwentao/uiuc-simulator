@@ -25,6 +25,7 @@ import { Gift } from './orient/gift.js';
 import { GoldAcorn } from './orient/acorn.js';
 import { Beam } from './orient/beam.js';
 import { findRoof } from './orient/roof.js';
+import { COM } from './gadgets/air.js';
 import { Shot } from './orient/shot.js';
 import { FACE } from './orient/face.js';
 import * as SAY from './orient/talk.js';
@@ -51,7 +52,7 @@ const CARD = {
     fly: (G) => { const S = G.g.spawns, R = G.roof, p = R && S.settle(R.open[0], R.open[1], 12); S.travel(p ? { x: p[0], z: p[1], yaw: Math.atan2(R.x - p[0], p[1] - R.z), name: R.name ? shortName(R.name) : 'the golden acorn' } : S.find('Main Quad')); },
     how: (G) => (!G.suitOn() ? K(`Suit up first: ${kb('R')}`, 'Suit up first: tap <b>Suit</b>')
       : G.slow ? K(`Or jump ${kb('Space')} and hold ${kb('Shift')} to swing. Click a roof to fly at it`, 'Or tap <b>Jump</b> and hold <b>Swing</b>. <b>Launch</b> flies you at a roof')
-        : K(`Hold ${kb('Shift')} and run straight at the wall. You run right up it`, 'Push the stick all the way and run at the wall. You run right up it')),
+        : K(`Hold ${kb('Shift')} and run straight at the wall. You run right up it`, 'Push the stick all the way, at the wall. You run right up')),
     intro: (G) => { const R = G.roof, n = R && R.name ? shortName(R.name) : '', here = G.june.dist < 14; return { lines: here ? SAY.ROOF(n, R && R.seen) : SAY.ROOF_CALL(n), look: R && R.seen ? { x: R.x, y: R.y + 1.2, z: R.z, zoom: 0.62 } : null, here }; } },
   game: { target: (G) => { const p = G.wallSpot(); return p && { ...p, label: 'Win the wall run at Lincoln Hall' }; }, fly: (G) => { G.g.fun.games.go('wall'); },
     how: (G) => (G.near(G.wallSpot(), 14) ? K(`Stand by the wall and press ${kb('E')}`, 'Stand by the wall and tap the hand')
@@ -172,7 +173,9 @@ export class Guide {
   dots() { if (this.el) this.el.querySelectorAll('.dots i').forEach((d, k) => { d.classList.toggle('ok', k < this.i || this.phase !== 'step' && k === this.i || this.phase === 'finish'); d.classList.toggle('cur', k === this.i && this.phase === 'step'); }); }
   // (up on a roof there is no room for the cannon: down first, to where you last stood on open ground a few steps before the
   // wall; ways: the last two such places, ten metres apart)
-  down() { const g = this.g, P = g.player.pos; if (P.y < 2.5) return; const w = this.ways, f = this.near({ x: w[0], z: w[1] }, 90) ? w : this.roof && this.near(this.roof, 45) ? this.roof.open : [P.x, P.z], p = g.spawns.settle(f[0], f[1], 40), y = g.rig.yaw; g.sim.tp(p[0], p[1], y); g.camera.position.set(p[0] - Math.sin(y) * 4, 2.4, p[1] + Math.cos(y) * 4); }   // (the camera too: it would come down through the building)
+  down() { const g = this.g, P = g.player.pos; if (P.y < 2.5) return; const w = this.ways, f = this.near({ x: w[0], z: w[1] }, 90) ? w : this.roof && this.near(this.roof, 45) ? this.roof.open : [P.x, P.z], p = g.spawns.settle(f[0], f[1], 40), y = g.rig.yaw, A = g.gadgets && g.gadgets.air;
+    if (A && A.active) { A.com.set(p[0], COM, p[1]); A.vel.set(0, 0, 0); A.toGround(); }   // (up there the suit holds you, and would take you back)
+    g.sim.tp(p[0], p[1], y); g.camera.position.set(p[0] - Math.sin(y) * 4, 2.4, p[1] + Math.cos(y) * 4); }   // (the camera too: it would come down through the building)
   press() { this.down(); if (this.phase === 'finish') { const n = this.nextUp; this.finT = 0.2; if (n) this.g.degree.go(n.c); } else if (CARD[this.id].fly) CARD[this.id].fly(this); }
 
   // ------------------------------------------------------------------ who sees it
