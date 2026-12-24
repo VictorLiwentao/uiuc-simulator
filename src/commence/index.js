@@ -87,7 +87,7 @@ export class Commence {
   stand(f, x, z, yaw, y = 0) { const n = f.n; n.x = x; n.z = z; n.yaw0 = n.yaw = yaw; f.y = y; if (n.obj) { n.obj.position.set(x, y, z); n.obj.rotation.y = yaw; } f.act = null; }
   friend(f) {
     const n = f.n, ch = n.char; if (n.marker) n.marker.visible = false; if (!n.obj) return; if (f.y) n.obj.position.y = f.y;
-    if (this.low && this.on && n.dist > 17 || this.low && this.at === 'sky' && !f.y) n.obj.visible = false;   // (a phone draws the ones near you)
+    if (this.low && (this.on || this.at === 'visit') && n.dist > (this.on ? 17 : 13) || this.low && this.at === 'sky' && !f.y) n.obj.visible = false;   // (a phone draws the ones near you)
     if (ch && ch.setAct && f.act !== this.mood(f)) { f.act = this.mood(f); delete ch.setAct; ch.setAct(f.act); ch.setAct = () => {}; }   // (what they do is the evening's to say, not the distance's)
   }
   mood(f) { return this.at === 'sky' || this.at === 'photo' || (f.said && this.at === 'walk') ? 'cheer' : this.at === 'visit' || this.at === 'speech' || this.at === 'sit' ? 'wait' : 'clap'; }
