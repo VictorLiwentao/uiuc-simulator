@@ -204,6 +204,7 @@ const CSS = `
   .pp-page { padding: 14px 14px 14px 18px; }
   .pp-grid { grid-template-columns: repeat(auto-fill, minmax(calc(92px * var(--s)), 1fr)); gap: 12px 8px; }
 }
+@media (max-width: 350px) { .pp-seal { display: none; } .pp-cover { grid-template-columns: 1fr auto; grid-template-areas: "id ring" "meta meta"; } }
 `;
 
 // ------------------------------------------------------------------ helpers

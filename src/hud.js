@@ -87,8 +87,10 @@ body:has(.modal.custom) #banner, body:has(.modal.custom) #toasts, body:has(.moda
 @media (max-width: 700px) and (orientation: portrait) { .modal.custom .faces { max-height: 21vh; gap: 6px; } .modal.custom .outfits { max-height: 25vh; gap: 6px; grid-template-columns: repeat(7, 1fr); } .modal.custom .ctabs { margin: 8px 0 4px; } .modal.custom .sexes { margin: 0 0 4px; } }
 /* whatever the height: the page of pictures takes the room that is left and scrolls in it, so Done is always in sight */
 .modal.custom .panel { display: flex; flex-direction: column; } .modal.custom .panel > * { flex: none; } .modal.custom .panel > .close { align-self: flex-start; }
-.modal.custom .panel > .cpage { flex: 0 1 auto; min-height: 88px; display: flex; flex-direction: column; overflow-y: auto; } .modal.custom .panel > .cpage[hidden] { display: none; }
+.modal.custom .panel > .cpage { flex: 0 1 auto; min-height: calc(76px + 36px * var(--s)); display: flex; flex-direction: column; overflow-y: auto; } .modal.custom .panel > .cpage[hidden] { display: none; }
 .modal.custom .cpage > * { flex: none; } .modal.custom .cpage > :is(.faces, .outfits) { flex: 0 1 auto; min-height: 70px; }
+@media (orientation: portrait) and (max-height: 700px) { .modal.custom .panel { max-height: 66vh; padding: 12px 16px; } .modal.custom .panel > .rule { display: none; } }
+@media (max-height: 500px) { .modal.custom .panel { width: min(430px, 52vw); max-height: calc(100vh - 16px); padding: 10px 16px; margin-right: calc(8px + var(--sar)) !important; } .modal.custom :is(h2, .rule, .cname-note) { display: none; } .modal.custom .cpage { min-height: 0; } .modal.custom .row { margin: 6px 0; } }   /* (a phone on its side: beside you, not over you) */
 input[type=range] { accent-color: #c9a35c; width: 180px; }
 .close { margin-top: 14px; font-size: 18px; opacity: 0.8; letter-spacing: 0.06em; }
 .close:hover { opacity: 1; }

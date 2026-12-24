@@ -73,7 +73,7 @@ const CSS = `
 .gm-spots { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .gm-spots .spot { padding: 14px 16px; }
 /* controls */
-.gm-keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 4px 28px; }
+.gm-keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 4px 28px; }
 .gm-key { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 0; border-bottom: 1px solid rgba(244,234,216,0.08); font-size: calc(15.5px * var(--s)); }
 .gm-key kbd { min-width: 30px; text-align: center; }
 @media (max-width: 1500px) {
@@ -93,7 +93,7 @@ const CSS = `
   .gm-tab { padding: 12px 11px 15px; letter-spacing: 0.12em; }
   .gm-body { padding: 16px 12px; }
   .gm-map { flex-direction: column; align-items: center; } .gm-places { width: 100%; }
-  .gm-cols { grid-template-columns: minmax(0, 1fr) !important; }   /* (0: a card is never wider than the phone, whatever is in it) */
+  .gm-cols { grid-template-columns: minmax(0, 1fr) !important; } .gm-card .gm-btn { white-space: normal; }   /* (0: a card is never wider than the phone, whatever is in it) */
   .gm-foot { flex-direction: column; gap: 4px; }
 }
 `;

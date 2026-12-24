@@ -251,7 +251,7 @@ const CSS = `
 @keyframes shBurst { from { transform: translate(-50%, -50%) rotate(0); opacity: 1; } to { transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)); opacity: 0; } }
 @keyframes shStamp { 0% { transform: translate(-50%, -50%) scale(.4); opacity: 0; } 18% { transform: translate(-50%, -50%) scale(1.12); opacity: 1; } 30% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -62%) scale(1); } }
 @media (max-width: 760px) {
-  .sh-head { align-items: center; margin-bottom: 10px; flex-wrap: nowrap; }
+  .sh-head { align-items: center; margin-bottom: 10px; }
   .sh-head .gm-sub, .sh-wallet small { display: none; }
   .sh-head .gm-h { font-size: calc(26px * var(--s)); white-space: nowrap; }
   .sh-wallet { padding: 6px 14px 6px 9px; flex: none; } .sh-wallet b { font-size: calc(22px * var(--s)); } .sh-wallet .acorn { width: calc(26px * var(--s)); height: calc(26px * var(--s)); }
