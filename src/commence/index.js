@@ -20,6 +20,7 @@ import { buildCrowd, Caps, Dress, oneCap } from './people.js';
 import { buildSet } from './set.js';
 import { Processional } from './sound.js';
 import { Screen } from './ui.js';
+import { Fireworks } from './fireworks.js';
 
 const { AX, STAGE, MARK, DEAN, SEAT, LANE, HOUR, LEN } = P, PI = Math.PI;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
@@ -32,7 +33,7 @@ const KEYS = /^(Key[WASDEF]|Arrow|Shift|Space|Enter|Escape|Tab)/;
 export class Commence {
   // host: progress.js ({ year, done() when the diploma is yours, over() after the picture, gone() when it is all put away })
   constructor(game, host) {
-    this.g = game; this.host = host; this.on = false; this.at = ''; this.t = 0; this.ready = false; this.dead = false; this.clock = 0; this.fw = []; this.expect = host.expect || 0; this.year = host.year; this.low = game.quality ? game.quality.props < 0.6 : false;
+    this.g = game; this.host = host; this.on = false; this.at = ''; this.t = 0; this.ready = false; this.dead = false; this.clock = 0; this.expect = host.expect || 0; this.year = host.year; this.low = game.quality ? game.quality.props < 0.6 : false;
     this.ov = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 50 }; this.sound = new Processional(game); this.group = new THREE.Group(); this.group.name = 'commence';
     this.offs = [bus.on('travel', () => { if (!this.expect || performance.now() > this.expect) this.free(); else this.expect = 0; })];
     this.keys = (e) => { if (this.on && this.g.state === 'play' && !KEYS.test(e.code)) { e.stopImmediatePropagation(); } }; addEventListener('keydown', this.keys, true);
@@ -60,6 +61,7 @@ export class Commence {
     for (const o of place.empty) this.set.extra(o.x, 0, o.z, o.yaw);
     if (S && S.troupe) { this.troupe = S.troupe(at.length, { surf: 'ground' }); this.troupe.mesh.name = 'commence-squirrels'; this.troupe.mesh.castShadow = false; this.group.add(this.troupe.mesh); at.forEach((o, i) => { const s = this.troupe.list[i]; s.scale = o.desk ? 1.25 : 1.75; s.wp.set(o.x, o.y, o.z); s.q.setFromAxisAngle(YUP, o.yaw); s.cur.set(SITTING); s.tgt.set(SITTING); s.hidden = false; this.sq.push({ ...o, s, name: '', line: P.SQUEAKS[i % P.SQUEAKS.length], said: !o.chair }); }); }
     this.caps = new Caps(C.caps, this.sq.length + 1); this.group.add(this.caps.mesh); this.sq.forEach((o, i) => this.capOn(i, o));
+    this.works = new Fireworks({ low, warp: (x, z) => this.warp(x, z), heard: (w, k, z) => this.heard(w, k, z) }); this.group.add(this.works.mesh);
     this.scroll = this.roll(); this.scroll.visible = false; this.group.add(this.scroll);
     this.group.visible = false; g.scene.add(this.group); if (g.warmCompile) await Promise.race([g.warmCompile(this.group).catch(() => {}), new Promise(r => setTimeout(r, 4000))]); if (this.dead) return;
     this.group.visible = true; this.crowd.at(AX, 111, 0.25); this.arrive(); this.ui = new Screen(); this.ui.onSkip = () => this.skip();
@@ -68,7 +70,7 @@ export class Commence {
     if (g.renderer) g.renderer.shadowMap.needsUpdate = true; this.at = 'visit'; this.ready = true;
   }
   // a squirrel's cap: on top of its head as it sits
-  capOn(i, o) { const k = o.s.scale; q4.setFromAxisAngle(YUP, o.yaw); v.set(0, 0.222 * k, 0.052 * k).applyQuaternion(q4).add(o.s.wp); this.caps.set(i, m4.compose(v, q4, w.setScalar(0.27 * k))); }
+  capOn(i, o) { const k = o.s.scale; q4.setFromAxisAngle(YUP, o.yaw); v.set(0, 0.214 * k, -0.004 * k).applyQuaternion(q4).add(o.s.wp); this.caps.set(i, m4.compose(v, q4, w.setScalar(0.3 * k))); }
   roll() { const g = new THREE.CylinderGeometry(0.032, 0.032, 0.36, 12).rotateZ(PI / 2), m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: '#f6eeda', roughness: 0.7 })), r = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.05, 12).rotateZ(PI / 2), new THREE.MeshStandardMaterial({ color: '#e8590c', roughness: 0.5 })); m.add(r); m.castShadow = true; return m; }
   deanTo(o) { this.deanAt = { ...o }; this.deanO.position.set(o.x, STAGE.h, o.z); this.deanO.rotation.y = o.yaw; }
   // the people you helped take their places (their own selves, moved here for the evening: npc.js); home() sends them back
@@ -89,7 +91,7 @@ export class Commence {
 
   // everything as it was before it began (for the first time, and for "Walk again" while the caps still lie on the grass)
   reset() {
-    const U = this.crowd.u; this.at = 'visit'; this.crowd.wave(-99); U.uStand.value = U.uCheer.value = U.uCaps.value = 0; this.crowd.at(AX, 111, 0.25); this.caps.t = -1; this.caps.fly(-1); this.fw.length = 0; this.scroll.visible = false; this.cap = null; this.cv3 = null; if (this.fly) { this.group.remove(this.fly); this.fly = null; }
+    const U = this.crowd.u; this.at = 'visit'; this.crowd.wave(-99); U.uStand.value = U.uCheer.value = U.uCaps.value = 0; this.crowd.at(AX, 111, 0.25); this.caps.t = -1; this.caps.fly(-1); this.works.clear(); this.scroll.visible = false; this.cap = null; this.cv3 = null; if (this.fly) { this.group.remove(this.fly); this.fly = null; }
     if (this.dress && this.dress.cap) this.dress.cap.visible = true; this.deanTo(DEAN.lectern); for (const f of this.friends) { if (f.was) this.stand(f, f.spot.x, f.spot.z, f.spot.yaw); f.said = false; } for (const o of this.sq) o.said = !!o.desk || !o.chair;
   }
 
@@ -134,7 +136,7 @@ export class Commence {
     if (this.dead || !this.ready) return; const g = this.g, Pl = g.player, U = this.crowd.u; if (g.state !== 'play') return;
     this.dt = dt; this.clock += dt; U.uT.value = this.clock; this.set.u.uT.value = this.clock; if (this.caps.t >= 0) { this.caps.t += dt; this.caps.fly(this.caps.t); }
     // everything that glows, by how dark it is
-    { const E = g.env, h = E.state ? E.state.el : 10, k = ss(5, -4, h); this.set.u.uGlow.value = k * 0.85; U.uWarm.value = k * 0.16; }
+    { const E = g.env, h = E.state ? E.state.el : 10, k = ss(5, -4, h); this.set.u.uGlow.value = k * 0.85; U.uWarm.value = k * (0.16 + this.works.flash * 0.35); this.lights(k); const B = g.tracker && g.tracker.beacon; if (B && this.on) B.visible = false; }
     this.life(dt); this.sound.update();
     if (this.later) { this.later[0] -= dt; if (this.on) this.still(); if (this.later[0] <= 0) { const f = this.later[1]; this.later = null; f(); } return; }
     if (this.on) {
@@ -144,7 +146,7 @@ export class Commence {
       if (Pt.tick.call(this, dt) && this.on && PARTS[this.at] === Pt) this.go(Pt.next);
       if (this.on) this.ui.bubbles(dt, g.camera, v);
     } else if (this.at === 'after') { if (this.dress) { this.dress.keep(); const h = g.fun.shop && g.fun.shop.hat; if (h) h.visible = false; if (Pl.riding || Pl.boarding || (g.gadgets && g.gadgets.suit && g.gadgets.suit.on)) this.unrobe(); } }
-    this.fire(dt);
+    this.works.update(dt, innerHeight * Math.min(2, devicePixelRatio || 1));
     // leaving: it is taken down out of sight, or at once when you go indoors
     if (!this.on && performance.now() > (this.expect || 0)) { const d = Math.hypot(Pl.pos.x - AX, Pl.pos.z - 95); if (g.indoors || d > (this.at === 'after' ? 75 : P.GONE)) this.leave(); }
   }
@@ -153,18 +155,14 @@ export class Commence {
     const D = this.dean, t = this.clock, talk = this.at === 'speech' || this.at === 'call'; if (D) { D.setAct(talk ? 'talk' : this.at === 'hand' ? null : 'clap'); D.pose(0, 0, t); if (this.at === 'hand' && this.give > 0) { const a = D.arms.find(a => a.s < 0); reach(D, a, -0.16, 1.16, 0.2 + 0.2 * this.give); } }
     if (this.troupe) { if (this.on && this.at === 'walk') for (const o of this.sq) if (o.said && Math.random() < dt * 0.9) o.s.flick = o.s.flickDur; this.troupe.draw(dt); }
   }
-  // ---- fireworks: a shell goes up, bursts, and is heard a moment later
-  shell(x, y, z, size = 1) { this.fw.push({ x, y, z, size, t: 0, c: FIRE[(this.shots = (this.shots || 0) + 1) % FIRE.length], c2: FIRE[(this.shots * 3 + 2) % FIRE.length], kind: this.shots % 3 }); }
-  fire(dt) {
-    if (!this.fw.length) return; const F = this.g.fun, X = F.fx, S = F.sfx, Pl = this.g.player.pos;
-    for (let i = this.fw.length - 1; i >= 0; i--) {
-      const s = this.fw[i], was = s.t; s.t += dt; const up = 0.95; if (s.t < up) { const k = s.t / up, y = mix(12, s.y, 1 - (1 - k) * (1 - k)); X.burst('spark', s.x + Math.sin(k * 9) * 0.3, y, s.z, 1, { speed: 0.4, up: -0.6, spread: 0.5, grav: 1, life: 0.55, size: 1.1, colors: ['#ffd99a'] }); if (!was) S.tone(500, 0, 0.8, 'sine', 0.012, 0.05, null, 1500); continue; }
-      const n = this.low ? 30 : 44, o = { spread: 3.2, up: 0, grav: 2.4, drag: 1.1 };
-      if (s.kind === 0) { X.burst('star', s.x, s.y, s.z, n, { ...o, speed: 14 * s.size, life: 1.9, size: 1.35, colors: [s.c, s.c, s.c2] }); X.burst('spark', s.x, s.y, s.z, 14, { ...o, speed: 7, life: 1.3, size: 1.3, colors: ['#fff4d6'] }); }
-      else if (s.kind === 1) { X.burst('spark', s.x, s.y, s.z, n, { ...o, speed: 16 * s.size, life: 2.2, size: 1.7, colors: [s.c, '#fff4d6'] }); X.burst('star', s.x, s.y, s.z, 16, { ...o, speed: 6, life: 1.6, size: 1.2, colors: [s.c2] }); }
-      else { X.burst('spark', s.x, s.y, s.z, n, { ...o, speed: 9 * s.size, grav: 5.5, drag: 0.7, life: 2.7, size: 1.5, colors: ['#ffcf6a', '#ffe9b0', s.c] }); }
-      const late = Math.min(0.45, Math.hypot(s.x - Pl.x, s.z - Pl.z) / 340); S.noise(late, 0.6, 240, 70, 0.17 * s.size, 'lowpass'); if (s.kind) S.noise(late + 0.15, 0.9, 5200, 2400, 0.03, 'highpass'); this.fw.splice(i, 1);
-    }
+  // ---- fireworks (fireworks.js), and what is heard of them
+  shell(x, y, z, size = 1) { const n = this.shots = (this.shots || 0) + 1; this.works.shell(x, y, z, size, FIRE[n % FIRE.length], FIRE[(n * 3 + 2) % FIRE.length]); }
+  heard(what, kind, size) { const S = this.g.fun.sfx; if (what === 'up') S.tone(500, 0, 0.8, 'sine', 0.012, 0.05, null, 1500); else { S.noise(0.16, 0.6, 240, 70, 0.17 * size, 'lowpass'); if (kind) S.noise(0.32, 0.9, 5200, 2400, 0.03, 'highpass'); } }
+  // after dark: the player's own two lights are the stage's for the evening (nightlight.js; no light is ever added), one from in
+  // front of the stage on it, one soft on your face
+  lights(k) {
+    const N = this.g.nightLight, p = this.g.player.pos; if (!N || k < 0.01 || (!this.on && p.y < 0.5)) return; const s = N.spot, f = N.fill; s.intensity = 30 * k; s.angle = 0.74; s.penumbra = 1; s.decay = 0.5; s.distance = 42; s.position.set(AX - 3, 6.4, 100.5); s.target.position.set(AX, 1.7, 111.6); s.target.updateMatrixWorld(); if (N.shadows) s.shadow.autoUpdate = true;
+    N.beam.visible = false; if (N.lens) for (const m in N.lens) if (N.lens[m]) N.lens[m].userData.lamp = 0; if (p.y > 0.5) { f.position.set(p.x - 0.5, p.y + 1.9, p.z - 2.3); f.intensity = 4.2 * k; }
   }
   bells() { const S = this.g.fun.sfx; [659.3, 830.6, 740, 493.9, 0, 493.9, 740, 830.6, 659.3].forEach((f, i) => { if (f) S.bell(f, 0.11, 1.2 + i * 0.5); }); for (let i = 0; i < 4; i++) S.bell(329.6, 0.13, 6.6 + i * 1.7); }   // (a tune of eight, then the hour)
 
@@ -195,7 +193,7 @@ export class Commence {
     if (this.dead) return; this.dead = true; const g = this.g, was = this.on; this.on = false; this.ready = false; removeEventListener('keydown', this.keys, true); for (const f of this.offs) if (typeof f === 'function') f();
     const L = g.fun.stages, i = L ? L.indexOf(this) : -1; if (i >= 0) L.splice(i, 1); this.sound.stop(1.5); this.back(); this.home(); this.unrobe(); this.restore(); if (this.ui) { this.ui.show(false); this.ui.free(); this.ui = null; }
     if (was) { g.hud.root.classList.remove('hidden'); if (g.input.showTouch) g.input.showTouch(true); g.player.stun = 0; g.player.sitting = false; }
-    const T = g.activities && g.activities.traffic; if (T) T.hush = null; if (g.fun.golf) g.fun.golf.shut = null; if (this.mow) this.mow(); g.scene.remove(this.group); if (this.set) this.set.free(); if (this.crowd) this.crowd.free(); if (this.caps) this.caps.free(); if (this.deanDress) this.deanDress.off(); if (this.dean) this.dean.release && this.dean.release();
+    const T = g.activities && g.activities.traffic; if (T) T.hush = null; if (g.fun.golf) g.fun.golf.shut = null; if (this.mow) this.mow(); g.scene.remove(this.group); if (this.set) this.set.free(); if (this.crowd) this.crowd.free(); if (this.caps) this.caps.free(); if (this.works) this.works.free(); if (this.deanDress) this.deanDress.off(); if (this.dean) this.dean.release && this.dean.release();
     if (this.troupe) { this.troupe.mesh.geometry.dispose(); this.troupe.mesh.material.dispose(); this.troupe.mesh.dispose(); } if (this.scroll) this.scroll.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } });  this.host.gone(this);
   }
 }
@@ -243,12 +241,14 @@ const PARTS = {
       const I = this.g.input, S = STAGE.h, held = this.ui.held || I.keys.has('KeyF') || I.keys.has('Space') || I.keys.has('KeyE') || I.keys.has('Enter'); this.still(); this.put(MARK.x, S, MARK.z - 0.9, 0); if (held && this.t > 0.25) { if (!this.act) { this.act = true; this.g.fun.sfx.tone(180, 0, 0.9, 'triangle', 0.04, 0.05, null, 420); } this.pow = Math.min(1, this.pow + dt * 0.95); }
       this.ui.power(this.pow); this.carry(1); const k = this.pow, take = ss(0, 0.22, k); this.wind(take, ss(0.2, 1, k)); this.crowd.at(AX, 111, 0.9); this.shot(AX - 0.75, S + mix(1.05, 0.8, k), mix(107.5, 107.9, k), AX + 0.05, S + mix(1.75, 1.95, k), 110.6, mix(44, 40, k), 5);
       return (this.act && !held && this.pow > 0.12) || this.t > 14; } },
-  sky: { film: true, next: 'photo', start() { this.letGo(); this.finLen = this.sound.finish(); this.crowd.u.uStand.value = 1; this.hourTo = HOUR.end; this.shells = 0; this.bells(); },
+  sky: { film: true, next: 'photo', start() { this.letGo(); this.finLen = this.sound.finish(); this.crowd.u.uStand.value = 1; this.hourTo = HOUR.end; this.shells = 0; this.behind = false; this.bells(); },
     tick(dt) {
       const S = STAGE.h, t = this.t, C = this.crowd.u; this.still(); this.put(MARK.x, S, MARK.z - 0.9, 0); this.carry(1); this.wind(1 - ss(0.3, 0.9, t), 0, ss(0, 0.14, t)); C.uCheer.value = 1; this.crowd.at(AX, 111, 0.6 * ss(5, 8, t)); this.capFly(dt);
-      if (t > 0.55 && this.step < 0) { this.step = 0; C.uCaps.value = 0.001; this.caps.t = 0; this.g.fun.sfx.crowd(4); this.g.fun.sfx.whoosh(); setTimeout(() => { if (!this.dead) this.g.fun.sfx.crowd(4); }, 4200); } if (this.step >= 0) C.uCaps.value = Math.min(1, C.uCaps.value + dt * 1.0);
-      const T = [1.1, 1.9, 2.6, 3.1, 3.9, 4.6, 5.0, 5.8, 6.5, 7.0, 7.8, 8.4, 8.9, 9.6, 10.2, 10.6, 11.2, 11.5, 11.8, 12.1, 13.2, 14.4, 15.6]; while (this.shells < T.length && t > T[this.shells]) { const i = this.shells++; this.shell(AX + (((i * 7) % 5) - 2) * 7.5 + (i % 2) * 2, 33 + ((i * 5) % 4) * 4.5, 158 + ((i * 3) % 3) * 6, i > 15 && i < 20 ? 1.3 : 1); }
-      const c = this.cap ? this.cap.position : v.set(AX, 6, 110); if (t < 1.75) this.shot(AX - 0.6, S + 0.78, 107.7, mix(AX, c.x, 0.7), Math.max(S + 1.9, Math.min(c.y - this.warp(c.x, c.z), 13)), 111.2, mix(42, 58, ss(0, 1.2, t)), 9); else { if (this.step < 1) { this.step = 1; this.cut = true; } sweep(this, clamp((t - 1.75) / (LEN.sky - 1.75), 0, 1)); } return t > LEN.sky; } },
+      if (t > 0.55 && this.step < 0) { this.step = 0; C.uCaps.value = 0.001; this.caps.t = 0; this.g.fun.sfx.crowd(4); this.g.fun.sfx.whoosh(); setTimeout(() => { if (!this.dead) this.g.fun.sfx.crowd(4); }, 4200); } if (this.caps.t >= 0) C.uCaps.value = Math.min(1, C.uCaps.value + dt * 1.0);
+      const T = [1.1, 1.9, 2.6, 3.1, 3.9, 4.6, 5.0, 5.8, 6.5, 7.0, 7.8, 8.4, 8.9, 9.6, 10.2, 10.6, 11.2, 11.5, 11.8, 12.1, 13.2, 14.4, 15.6]; while (this.shells < T.length && t > T[this.shells]) { const i = this.shells++; this.shell(AX + (((i * 7) % 5) - 2) * 7.5 + (i % 2) * 2, 33 + ((i * 5) % 4) * 4.5, 170 + ((i * 3) % 3) * 6, i > 15 && i < 20 ? 1.3 : 1); }
+      // your cap from where you stand, theirs after it over the whole Quad; then up over everybody
+      const c = this.cap ? this.cap.position : v.set(AX, 6, 110); if (t < 0.22) this.shot(AX - 0.75, S + 0.8, 107.9, AX + 0.05, S + 1.95, 110.6, 40); else if (t < 3.5) { if (this.step < 1 && t > 0.6) this.step = 1; if (!this.behind) this.behind = this.cut = true; const u = ss(0.22, 1.5, t); this.shot(AX + 0.95, S + 1.15, 113.75, mix(c.x, AX, u), S + mix(2.3, 6.2, u) - ss(2.2, 3.5, t) * 2.2, 103, 62, 7); }
+      else { if (this.step < 2) { this.step = 2; this.cut = true; } sweep(this, clamp((t - 3.5) / (LEN.sky - 3.5), 0, 1)); } return t > LEN.sky; } },
   photo: { film: false, start() {
       if (document.pointerLockElement) document.exitPointerLock(); if (this.step < 0) { this.gather(); this.shell(AX - 9, 27, 150, 1.1); this.shell(AX + 9, 29, 152, 1.1); this.shell(AX + 1, 36, 156, 1.2); } this.shown = false; },
     skip() {}, tick(dt) {
@@ -262,9 +262,9 @@ const p0 = { x: MARK.x, z: MARK.z };
 // on your folding chair in the last row
 function seated(c) { const Pl = c.g.player; Pl.sitting = true; c.still(); c.put(SEAT.x, 0.1, SEAT.z - 0.02, DOOR); }
 // once up over the Quad and back: over the last row, high above the lawn with the dome and the sky ahead, down the other side
-const PATH = [[AX + 7.5, 3.4, 97, AX - 1, 9, 118], [AX + 11.5, 9, 84, AX, 13, 128], [AX + 6, 17, 68, AX, 14, 130], [AX - 9, 21, 62, AX, 14, 130], [AX - 17, 16, 74, AX, 13, 128], [AX - 9, 7, 90, AX, 9, 120], [AX - 0.3, 2.2, 103, AX, 4.4, 113]].map(a => [new THREE.Vector3(...a.slice(0, 3)), new THREE.Vector3(...a.slice(3))]);
+const PATH = [[AX + 6.5, 3.0, 93, AX - 1, 7.5, 116], [AX + 11, 9, 80, AX, 9, 118], [AX + 7, 17, 65, AX, 9.5, 116], [AX - 7, 20, 59, AX, 9.5, 116], [AX - 14, 14, 72, AX, 9, 118], [AX - 6, 6, 90, AX, 7, 118], [AX - 0.3, 2.2, 101.5, AX, 4.6, 113]].map(a => [new THREE.Vector3(...a.slice(0, 3)), new THREE.Vector3(...a.slice(3))]);
 const CP = new THREE.CatmullRomCurve3(PATH.map(a => a[0]), false, 'centripetal'), CL = new THREE.CatmullRomCurve3(PATH.map(a => a[1]), false, 'centripetal'), sa = new THREE.Vector3(), sb = new THREE.Vector3();
-function sweep(c, k) { const u = k * k * (3 - 2 * k) * 0.55 + k * 0.45; CP.getPoint(u, sa); CL.getPoint(u, sb); c.shot(sa.x, sa.y, sa.z, sb.x, sb.y, sb.z, mix(58, 50, ss(0.75, 1, k))); }
+function sweep(c, k) { const u = k * k * (3 - 2 * k) * 0.55 + k * 0.45; CP.getPoint(u, sa); CL.getPoint(u, sb); c.shot(sa.x, sa.y, sa.z, sb.x, sb.y, sb.z, mix(64, 52, ss(0.75, 1, k))); }
 
 Object.assign(Commence.prototype, {
   // the diploma in your left hand, down at your side (k: how far it has come round from the handshake)
