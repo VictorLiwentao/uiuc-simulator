@@ -149,12 +149,10 @@ function releaseLandmarkArrays(list, T, roofs = false, positions = false) {
 }
 
 // The same for the plain city: building chunks hold their positions and index until their roofs are baked too (then
-// nothing reads them); roads and paved areas are never read.
+// nothing reads them).
 function releaseCityArrays(scene, T) {
   const bg = scene.getObjectByName('buildings');
   releaseLandmarkArrays([{ object: bg }], T, true);
-  // nothing reads the roads' or paved areas' vertices after they are drawn, positions included (~7 MB)
-  releaseLandmarkArrays(['roads', 'areas'].map(n => ({ object: scene.getObjectByName(n) })), T, false, true);
   // the buildings' instanced details (porches, chimneys, rooftop plant...) have static matrices, bounds already worked
   // out (buildings.js), and no raycasts: their matrices and colours can go once uploaded (~9 MB). The unit box they
   // share is tiny and stays.
@@ -164,6 +162,8 @@ function releaseCityArrays(scene, T) {
     for (const a of [o.instanceMatrix, o.geometry.attributes.aDet]) if (a && a.onUploadCallback === T.BufferAttribute.prototype.onUploadCallback) a.onUpload(dropArray);
   });
 }
+// nothing reads the roads' or paved areas' vertices after they are drawn, positions included (~7 MB)
+const releaseStreets = (scene, T) => releaseLandmarkArrays(['roads', 'areas'].map(n => ({ object: scene.getObjectByName(n) })), T, false, true);
 // Canvas-drawn textures (signs, facades, atlases) keep their full-size canvas in memory after it is on the GPU: ~100 MB on
 // a busy campus, enough to push a phone's browser over its limit (iOS then kills the page and reloads it). Upload them
 // all now, then let go of the canvas. A module that still draws on its canvas keeps it alive, and the WeakRef hands it
@@ -406,15 +406,14 @@ async function boot() {
   // The grass mask (just above) was the last reader of the landmarks' colours and normals: once each static mesh is on
   // the GPU, drop its CPU copy of everything but positions and the index (still used by the roof-height rays). ~250 MB
   // less JS memory, which phones need. (A lost GL context reloads the page, so nothing has to be re-uploaded.)
-  await laying.near(bootAll ? Infinity : STREETS_R);
   countViews(scene);
   if (PACK) try { landmarks.packColors = packColors(landmarks.list); } catch (e) { console.error('colour pack failed', e); }
   // static meshes with the same vertex layout share buffers (pool.js): ~13,800 small GPU buffers, each rounded up to whole
-  // pages on Apple's browsers, became a few hundred. Landmarks, plain buildings and the roads pool apart, as their
-  // vertices are let go at different times (just below).
+  // pages on Apple's browsers, became a few hundred. Landmarks, plain buildings and the roads (further down) pool apart, as
+  // their vertices are let go at different times.
   if (!params.has('nopool')) try {
     const by = (n) => scene.getObjectByName(n);
-    game.pool = [landmarks.list.map(l => l.object), [by('buildings')], [by('roads'), by('areas')]].map(r => poolMeshes(THREE, r.filter(Boolean), scene));
+    game.pool = [landmarks.list.map(l => l.object), [by('buildings')]].map(r => poolMeshes(THREE, r.filter(Boolean), scene));
   } catch (e) { console.error('buffer pooling failed', e); }
   countOwners(scene);
   if (!params.has('keepcpu')) { releaseLandmarkArrays(landmarks.list, THREE, true); releaseCityArrays(scene, THREE); }
@@ -437,13 +436,6 @@ async function boot() {
     }
   } catch (e) { console.warn('roof map skipped', e); }
   held.list.length = 0;
-  // the streets further out than that: into the scene as they come (the lawn's own picture has them drawn small meanwhile)
-  const letGo = function () { const a = this.array, b = a.buffer; this.array = new a.constructor(0); if (canTransfer && !b.detached) try { b.transfer(0); } catch (e) { /* left to the collector */ } };
-  laying.late = (made) => {
-    restN = -1; if (params.has('keepcpu')) return;
-    for (const m of made) for (const a of [...Object.values(m.geometry.attributes), m.geometry.index]) if (a.onUploadCallback !== letGo) a.onUpload(letGo);
-  };
-  laying.until(() => false).catch((e) => console.error('the ground further out', e));
   if (scaler.attach(game)) resize();
   const spawns = game.spawns = new Spawns(game);
   game.surface = new Surface(game);
@@ -677,6 +669,19 @@ async function boot() {
   };
   game.sim = sim;
   if (DEV) window.sim = sim;
+
+  // The streets around the start are there before the first picture (asked for here, as late as can be: their thread has
+  // been at it all the while). Their meshes share buffers as the rest do, and their vertices go once they are drawn.
+  await laying.near(bootAll ? Infinity : STREETS_R);
+  if (!params.has('nopool')) try { countViews(scene); (game.pool || (game.pool = [])).push(poolMeshes(THREE, ['roads', 'areas'].map(n => scene.getObjectByName(n)).filter(Boolean), scene)); } catch (e) { console.error('buffer pooling failed', e); }
+  countOwners(scene); if (!params.has('keepcpu')) releaseStreets(scene, THREE);
+  // the streets further out than that: into the scene as they come (the lawn's own picture has them drawn small meanwhile)
+  const letGo = function () { const a = this.array, b = a.buffer; this.array = new a.constructor(0); if (canTransfer && !b.detached) try { b.transfer(0); } catch (e) { /* left to the collector */ } };
+  laying.late = (made) => {
+    restN = -1; if (params.has('keepcpu')) return;
+    for (const m of made) for (const a of [...Object.values(m.geometry.attributes), m.geometry.index]) if (a.onUploadCallback !== letGo) a.onUpload(letGo);
+  };
+  laying.until(() => false).catch((e) => console.error('the ground further out', e));
 
   // compile every material's shader before the first frame (in parallel where the browser can): otherwise the first
   // frame does it all at once and the page freezes for a second or more just as the title appears

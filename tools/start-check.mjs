@@ -148,7 +148,7 @@ async function budget() {
 async function times() {
   for (let i = 0; i < RUNS; i++) for (const [k, u] of urls.entries()) {
     const v = await visit(u, i === RUNS - 1 && k === 0 && opt('--profile', ''), SHOTS && i === RUNS - 1 && `${SHOTS}/${k ? 'old' : 'new'}-${LAPTOP ? 'laptop' : 'phone'}`); all[k].push(v);
-    if (RUNS > 1) console.log(`${path.basename(path.dirname(DIRS[k]))} ${i + 1}/${RUNS}: title ${(v.r.title / 1000).toFixed(1)} s, ${v.r.lay ? `(ground by ${v.r.lay.by}, ${v.r.lay.parts} parts, waited ${v.r.lay.waited} ms) ` : ''}ready ${(v.r.ready / 1000).toFixed(1)} s, PLAY to walking ${(v.r.play / 1000).toFixed(1)} s, main thread ${v.cpu.toFixed(1)} s`);
+    console.log(`${path.basename(path.dirname(DIRS[k]))} ${i + 1}/${RUNS}: title ${(v.r.title / 1000).toFixed(1)} s, ${v.r.lay ? `(ground by ${v.r.lay.by}, ${v.r.lay.parts} parts, waited ${v.r.lay.waited} ms) ` : ''}ready ${(v.r.ready / 1000).toFixed(1)} s, PLAY to walking ${(v.r.play / 1000).toFixed(1)} s, main thread ${v.cpu.toFixed(1)} s`);
   }
   for (const [k, vs] of all.entries()) {
     const f = (g) => (med(vs.map(g)) / 1000).toFixed(2).padStart(6) + ' s';
