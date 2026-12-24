@@ -88,18 +88,26 @@ const def = (Q) => {
       if (st.phase === 'go') {
         const lag = why || d > 13; if (n.path) { if (lag && !n.wait) mutter(g, n, 'Do keep up! History waits for no one. I do.'); n.wait = !!lag; if (!lag) T.talk(dt, st.i - 1); H.set('', lag ? 'Bram is waiting for you' : `Next stop: ${STOPS[st.i].name}`, st.i ? score : '', true); }
         else { H.set('', d > 7 ? 'Come closer to the tour' : STOPS[st.i].name, st.i ? score : '', true); n.lock = d > 7; if (d < 7 && !why) D.ask(st); }
-      } else if (st.phase === 'last') { n.wait = !!why || d > 22; H.set('', 'The grand finale', score, true); }
+      } else if (st.phase === 'last') { n.wait = !!why || d > 22; H.set('', 'The grand finale', score, true); if (!n.wait && Math.hypot(n.x - WALK.lamp[0], n.z - WALK.lamp[1]) < 1.9) D.shot(st, true); }
       else if (st.phase === 'bonk') {
         const t0 = st.t; st.t += dt; const x = (k) => t0 <= k && st.t > k, hx = n.x - Math.sin(n.yaw) * 0.2, hz = n.z - Math.cos(n.yaw) * 0.2; H.set('', '', '');
         if (x(0)) { n.wob = 1; fun.ui.callout('BONK', '#ffd06a'); fun.sfx.clank(); fun.sfx.tone(392, 0, 1.6, 'sine', 0.12, 0.002, null, 380); fun.sfx.tone(1046, 0, 1.1, 'sine', 0.05); fun.fx.burst('star', hx, 1.9, hz, 26, { speed: 5 }); }
         const u = st.t; n.hat.position.y = n.hatAt.y + Math.max(0, u < 1.15 ? 4.6 * u - 4 * u * u : 0); n.hat.rotation.y = u < 1.15 ? u * 9 : 0; n.hat.rotation.z = u >= 1.15 ? 0.3 : 0; if (u >= 1.15) n.hat.position.y = n.hatAt.y - 0.035;
         if (u < 2.4 && Math.random() < dt * 14) { const a = u * 6; fun.fx.emit('star', n.x + Math.sin(a) * 0.35, 2.0, n.z + Math.cos(a) * 0.35, { speed: 0.2, life: 0.6, size: 0.26 }); }
         if (x(0.9)) mutter(g, T.list[1] || n, 'We did see it coming.'); if (x(1.15)) fun.sfx.tok();
+        if (u > 2.5 || why) D.shot(st, false);
         if (u > 2.7 && !why && !st.fin) { st.fin = true; n.lock = false; Q.byId.bram.done = ['That lamp post was NOT on the tour.', ['None right! Then I was right all along. No, wait.', 'One true fact. I\'ll frame it.', 'Two real facts! That\'s most of a history degree.', 'Three out of three! I could be a book.'][st.score], 'I\'ll keep the true ones. And the dragon.']; Q.complete(d > 14); }
       }
     },
     objective: (st) => { const n = me(); return { label: st.phase === 'go' && st.i < 3 ? `Walk with the tour to ${STOPS[st.i].name}` : 'Stay with the tour', x: n.x, z: n.z, progress: st.i ? scoreLine(st.score).replace(/ out of three|\. Magnificent/, '') + ' true so far' : null }; },
-    cleanup(st) { const n = me(); fun.gameHud.close(st); n.wait = false; n.lock = false; if (n.hat) { n.hat.position.copy(n.hatAt); n.hat.rotation.set(-0.1, 0, 0); } if (st.fin) { n.tour.rest = 9; n.tour.leg = 2; } else { n.wob = 0; n.goHome(); n.tour.leave(); n.tour.leg = 0; } },
+    // two seconds from the side, so that nobody misses the lamp post
+    shot(st, on) {
+      const X = g.rig.ext || (g.rig.ext = {}), [lx, lz] = WALK.lamp, air = g.gadgets && g.gadgets.air && g.gadgets.air.mode;
+      if (!on) { if (st.shot && X.override === st.shot) { X.override = null; g.rig.hasHead = false; } st.shot = null; st.shown = true; return; }
+      if (st.shot || st.shown || X.override || air) return;
+      st.shot = X.override = { pos: new THREE.Vector3(lx + 2.9, 1.75, lz + 4.1), look: new THREE.Vector3(lx + 0.7, 1.45, lz), fov: innerHeight > innerWidth ? 58 : 42 };
+    },
+    cleanup(st) { const n = me(); D.shot(st, false); fun.gameHud.close(st); n.wait = false; n.lock = false; if (n.hat) { n.hat.position.copy(n.hatAt); n.hat.rotation.set(-0.1, 0, 0); } if (st.fin) { n.tour.rest = 9; n.tour.leg = 2; } else { n.wob = 0; n.goHome(); n.tour.leave(); n.tour.leg = 0; } },
   };
   return D;
 };

@@ -20,14 +20,14 @@ const G = { uGone: { value: 0 }, uShine: { value: 0 }, uTime: { value: 0 } };
 function mist(o = {}, cut = 0) {
   const m = new THREE.MeshLambertMaterial({ transparent: true, side: THREE.FrontSide, ...o });
   return fogify(m, (sh) => {
-    Object.assign(sh.uniforms, G); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGone, uShine, uTime;')
+    Object.assign(sh.uniforms, G); sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uGone, uShine, uTime;\n#ifdef USE_MAP\n#define FROM 0.10\n#define TO 0.50\n#else\n#define FROM 0.02\n#define TO 0.60\n#endif`)
       .replace('#include <opaque_fragment>', `
   { float up = vFogWorld.y; ${cut ? `if (up < ${cut.toFixed(2)}) discard;` : ''}
     float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)), rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 1.7);
     float band = 0.5 + 0.5 * sin(up * 26.0 - uTime * 1.7 + sin(up * 7.0 + uTime) * 2.0);
-    vec3 pale = mix(vec3(0.30, 0.47, 0.62), vec3(0.88, 0.96, 1.0), clamp(smoothstep(0.02, 0.6, lum) * 0.8 + rim * 0.6, 0.0, 1.0));
+    vec3 pale = mix(vec3(0.17, 0.31, 0.47), vec3(0.88, 0.96, 1.0), clamp(smoothstep(FROM, TO, lum) * 0.85 + rim * 0.5, 0.0, 1.0));
     outgoingLight = mix(pale * (0.55 + 0.55 * dot(outgoingLight, vec3(0.333)) / max(lum, 0.08)), pale * 0.62, uShine) + vec3(0.55, 0.8, 1.0) * rim * (0.10 + 0.30 * uShine);
-    diffuseColor.a = (0.50 + 0.12 * uShine + 0.50 * rim + 0.07 * band) * smoothstep(0.03, 0.62, up) * (1.0 - uGone); if (diffuseColor.a < 0.01) discard; }
+    diffuseColor.a = (0.60 + 0.15 * uShine + 0.40 * rim + 0.07 * band) * smoothstep(0.03, 0.62, up) * (1.0 - uGone); if (diffuseColor.a < 0.01) discard; }
   #include <opaque_fragment>`);
   });
 }
@@ -65,7 +65,7 @@ function after(me, ch, dt) {
   const t = me.t, N = night(); me.up = 0.07 + Math.sin(t * 1.1) * 0.035; G.uTime.value = t; G.uShine.value = N;
   const v = me.v3 || (me.v3 = new THREE.Vector3()); ch.hips.getWorldPosition(v); me.obj.worldToLocal(v); me.skirt.position.set(v.x, 0.985, v.z); me.skirt.rotation.x = clamp(me.v * 0.05, 0, 0.12); me.skirt.rotation.z = Math.sin(t * 0.9) * 0.012;
   if (me.dist < 40) { const A = me.skirtMesh.geometry.attributes.position, R = me.rest; for (let i = 0; i < A.count; i++) { const y = R[i * 3 + 1], k = sm(-y / 0.95); A.setX(i, R[i * 3] + Math.sin(t * 1.5 + y * 5) * 0.022 * k); A.setZ(i, R[i * 3 + 2] + Math.cos(t * 1.2 + y * 4) * 0.03 * k); } A.needsUpdate = true; }
-  for (const o of me.pre) o.visible = me.dist < 34;
+  for (const o of me.pre) o.visible = me.dist < 14;
   const out = 1 - G.uGone.value; me.halo.material.opacity = (0.05 + 0.2 * N) * out; me.halo.visible = out > 0.02; me.lantern.visible = N > 0.05 && out > 0.05;
   if (me.lantern.visible) { me.hand(1, 0.3, 0.02, 0.24, [0.8, -1, -0.1]); const a = ch.arms[1]; a.el.updateWorldMatrix(true, false); v.set(0, -a.fore - 0.07, 0.02); a.el.localToWorld(v); me.obj.worldToLocal(v); me.lantern.position.set(v.x, v.y - 0.27, v.z); me.lantern.rotation.z = Math.sin(t * 1.4) * 0.06; const f = 0.9 + 0.1 * Math.sin(t * 13) * Math.sin(t * 7.3); me.flame.scale.set(f, f * f, f); me.lglow.material.opacity = 0.75 * N * f * out; }
   else if (me.mood === 'sorry') me.hand(1, 0.02, 0.1, 0.24);
