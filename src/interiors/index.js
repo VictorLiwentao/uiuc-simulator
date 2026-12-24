@@ -370,9 +370,10 @@ export class Interiors {
   }
 
   // ------------------------------------------------------------------ prompts (E)
+  arrived() { if (this.dawn) this.dawn = this.busy = false; }   // (once: what you used may have a fade of its own by now)
   prompt(P) {
     const g = this.g, pl = g.player;
-    if (this.busy || g.state !== 'play' || (g.fun && g.fun.room)) return null;
+    if ((this.busy && !this.dawn) || g.state !== 'play' || (g.fun && g.fun.room)) return null;
     if (!this.inside) {
       if (pl.boarding || pl.pos.y > 0.6) return null;
       const n = this.nearDoor(P.x, P.z); if (!n) return null;
@@ -384,9 +385,9 @@ export class Interiors {
       if (s.hidden && !this.flags['spot:' + s.id]) continue;
       if (Math.abs(s.y - y) > 1.2) continue;
       const d = Math.hypot(s.x - P.x, s.z - P.z); if (d > s.r) continue;
-      if (!best || d < best.d) best = { id: 'ispot', indoor: true, d, label: s.label, onInteract: () => { if (s.onInteract) s.onInteract(g, s, this); this.emit('spot:' + s.id, { spot: s, interior: it.key }); } };
+      if (!best || d < best.d) best = { id: 'ispot', indoor: true, d, label: s.label, onInteract: () => { this.arrived(); if (s.onInteract) s.onInteract(g, s, this); this.emit('spot:' + s.id, { spot: s, interior: it.key }); } };
     }
-    for (const e of it.exitsW) {
+    if (!this.busy) for (const e of it.exitsW) {
       if (Math.abs(e.y - y) > 1.2) continue;
       const d = Math.hypot(e.x - P.x, e.z - P.z); if (d > e.r + 0.5) continue;
       if (!best || d < best.d) best = { id: 'iexit', indoor: true, d: d + 0.2, label: e.label || `Leave ${it.name}`, onInteract: () => this.exit({ door: e.door }) };
@@ -517,9 +518,10 @@ export class Interiors {
     try { await g.renderer.compileAsync(this.scene, g.camera); } catch { /* older drivers: compile on first draw */ }
     this.emit('enter', { id: it.key, name: it.name, door: d });
     const stamp = this.stamp(d), leave = d.kind !== 'hero' ? 'Walk back out the door to leave.' : 'Walk back out the way you came to leave.';
-    g.hud.toast(it.name, d.hint || (stamp ? `Stamp ${stamp} in your passport. ${leave}` : leave), d.hint || stamp ? 3600 : 2400);
+    g.hud.toast(it.name, d.hint || (stamp ? `Stamp ${stamp} in your passport. ${leave}` : leave), d.hint || stamp ? 3600 : 2400, { here: () => !!this.inside && this.inside.it === it });
+    this.dawn = true;   // (the room can be seen coming up: E already works on what is in it, not on the door you came by)
     await this.fadeTo(0);
-    this.busy = false;
+    this.arrived();
   }
   async exit(opts = {}) {
     const g = this.g, P = g.player; if (!this.inside || this.busy) return;
