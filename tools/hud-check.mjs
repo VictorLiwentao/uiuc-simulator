@@ -251,6 +251,13 @@ try {
     }
   }
   for (const [k, d] of await page.evaluate(() => [...__hud.bad])) { const [tag, what] = k.split('|'); fail(`${tag}: ${what} ${d}`); }
+  // the fullest results card there is: all of it in the window, nothing to scroll for
+  if (!ONLY.length || ONLY.includes('card')) for (const s of SIZES) {
+    await size(s); await wait(250); await page.evaluate(() => { __hud.go(''); const U = game.fun.ui, row = (a, b) => `<div><span>${a}</span><b>${b}</b></div>`; window.__card = U.card(`<div class="k">McFarland Bell Tower</div><h2>You rang the bell!</h2><div class="medal" style="background:#ffd24a">G</div><div class="big">15.4 s</div><div class="nb">New best</div><div class="rows">${row('Your friend', '18.0 s')}${row('Leaps', 14)}${row('Acorns', '5 of 13')}${row('Fastest to the bell', '15.4 s')}</div><div class="rew">+243</div>`, [{ label: 'Climb again', key: 'R', gold: true }, { label: 'Try The Long Lane', key: 'N' }, { label: 'Leave', key: 'Esc' }]); U.dare(window.__card, () => {}); });
+    await wait(700); await shoot(`${at(s)} day card`);
+    const r = await page.evaluate(() => { const el = window.__card.el, q = el.getBoundingClientRect(), out = { top: Math.round(q.top), bottom: Math.round(innerHeight - q.bottom), more: el.scrollHeight - el.clientHeight, cls: el.className }; window.__card.close(); return out; });
+    if (r.top < 0 || r.bottom < 0 || r.more > 2) fail(`${at(s)}: a full results card does not fit the window (${JSON.stringify(r)})`);
+  }
   // nothing gets lost: seven messages at once on the smallest screen, with other players about, each one seen
   if (!ONLY.length || ONLY.includes('queue')) {
     await size(SIZES[Math.min(2, SIZES.length - 1)]); await wait(300);
@@ -274,3 +281,4 @@ try {
 await browser.close(); if (srv) srv.kill();
 if (errors.length) { console.error(`HUD CHECK FAILED (${errors.length})`); for (const e of errors) console.error(' -', e); process.exit(1); }
 console.log(`hud check passed: ${SIZES.map(s => s.join('x')).join(', ')}; ${TIMES.join(' and ')}`);
+process.exit(0);   // (a browser that is slow to close kept the check, and whatever waited for it, hanging)

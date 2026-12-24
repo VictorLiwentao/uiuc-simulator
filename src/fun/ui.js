@@ -129,13 +129,23 @@ const CSS = `
   #fun-polaroid { width: 140px; }
   #fun-qhud { margin-top: 8px; }
 }
-@media (max-height: 520px) {   /* (a phone on its side: the medal beside the words, and never taller than the screen) */
-  .fun-card { padding: 14px 22px 12px; max-height: calc(100vh - 12px); overflow-y: auto; box-sizing: border-box; width: min(460px, 92vw); }
-  .fun-card h2 { font-size: 23px; margin: 2px 0; } .fun-card .big { font-size: 30px; } .fun-card .rows { margin: 6px 0 2px; font-size: 13.5px; } .fun-card .rows div { padding: 3px 2px; }
-  .fun-card .medal { position: absolute; left: 20px; top: 30px; width: 58px; height: 58px; margin: 0; font-size: 22px; } .fun-card .rew { margin-top: 6px; font-size: 15px; } .fun-card .btns { margin-top: 8px; }
-}
+/* a card that would be taller than the window (fitCard below): the medal beside the words, less air, "Challenge a friend" among the
+   other buttons; what is still too tall scrolls */
+.fun-card.snug { padding: 14px 22px 12px; max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); overflow-y: auto; box-sizing: border-box; width: min(460px, 92vw); }
+.fun-card.snug h2 { font-size: 23px; margin: 2px 0; } .fun-card.snug .big { font-size: 30px; } .fun-card.snug .rows { margin: 6px 0 2px; font-size: 13.5px; } .fun-card.snug .rows div { padding: 3px 2px; }
+.fun-card.snug .medal { position: absolute; left: 20px; top: 30px; width: 58px; height: 58px; margin: 0; font-size: 22px; } .fun-card.snug .rew { margin-top: 6px; font-size: 15px; } .fun-card.snug .btns { margin-top: 8px; gap: 8px; }
+.fun-card.snug .btns button, .fun-card.snug .rc-share button { font-size: 12.5px; padding: 8px 14px; letter-spacing: .06em; } .fun-card.snug .rc-share { margin-top: 8px; padding-top: 0; border-top: 0; }
+.fun-card.snug.wide { width: min(620px, 94vw); }
+@media (max-width: 480px) { .fun-card.snug .medal { left: 18px; top: 66px; width: 48px; height: 48px; font-size: 19px; } }   /* (beside the score: the title is as wide as the card) */
 @media (pointer: coarse) and (max-height: 500px) { #fun-dlg { bottom: calc(4px + var(--sab)); } #fun-splash .band { padding: 6px 30px 10px; } #fun-splash .k { letter-spacing: .3em; } #fun-splash .t { font-size: 25px; margin-top: 2px; } #fun-splash .s { font-size: calc(13px * var(--s)); margin-top: 3px; line-height: 1.35; } }
 `;
+
+// A results card fits the window, whatever is on it: snug when it would be taller, and wide as well when that is not enough and there is
+// room to the side. Measured again when something is added to it or the window changes.
+function fitCard(el) {
+  const over = () => el.scrollHeight > innerHeight - 14, fit = () => { if (!el.isConnected) { off(); return; } el.classList.remove('snug', 'wide'); if (over()) el.classList.add('snug'); if (over() && innerWidth > innerHeight) el.classList.add('wide'); };
+  const mo = new MutationObserver(fit), off = () => { mo.disconnect(); removeEventListener('resize', fit); }; mo.observe(el, { childList: true, subtree: true }); addEventListener('resize', fit); fit();
+}
 
 export class UI {
   constructor(fun) {
@@ -259,7 +269,7 @@ export class UI {
     if (document.pointerLockElement) document.exitPointerLock();
     const el = document.createElement('div'); el.className = 'fun-card panel';
     el.innerHTML = html + `<div class="btns">${buttons.map((b, i) => `<button class="${b.gold ? 'gold' : ''}" data-i="${i}">${b.label}${b.key && !isTouch ? ` <kbd>${b.key}</kbd>` : ''}</button>`).join('')}</div>`;
-    document.body.appendChild(el);
+    document.body.appendChild(el); fitCard(el);
     const keys = (e) => { const b = buttons.find(b => b.code === e.code || (b.codes && b.codes.includes(e.code))); if (b) { e.preventDefault(); e.stopImmediatePropagation(); fire(b); } };
     const close = () => { el.remove(); removeEventListener('keydown', keys, true); onClose && onClose(); };
     const fire = (b) => { close(); b.fn && b.fn(); };
