@@ -124,7 +124,9 @@ export class Signs {
   marks(near, dt, hp, hs) {
     const M = this.mesh, a = this.n - 2, b = this.n - 1, g = this.g;
     if (near !== this.near && this.markK <= 0.01) { this.near = near; if (near) { if (near.stand === undefined) this.stand(near); this.paint(a, near, 1); this.paint(b, near, 2); this.aCol.needsUpdate = this.aIs.needsUpdate = true; } }
-    const s = this.near; this.markK = cl(this.markK + (s && s === near && s.stand !== undefined && s.ds < MARK.in + (this.markK > 0 ? 10 : 0) ? dt / 0.5 : -dt / 0.35)); const k = this.markK * this.k;
+    // (down while somebody talks to you, and when the camera is about to walk into it)
+    const s = this.near, cp = g.camera.position, shut = g.fun.dlg.on || (s && s.stand && dist(cp.x - s.stand[0], cp.z - s.stand[1]) < (this.markK > 0.5 ? 2 : 2.6));
+    this.markK = cl(this.markK + (s && s === near && !shut && s.stand !== undefined && s.ds < MARK.in + (this.markK > 0 ? 10 : 0) ? dt / 0.5 : -dt / 0.35)); const k = this.markK * this.k;
     if (s && s === near && s.stand === undefined) this.stand(s);
     if (!s || k <= 0.01) { M.setMatrixAt(a, _m.makeScale(0, 0, 0)); M.setMatrixAt(b, _m.makeScale(0, 0, 0)); hs.setX(a, 0); hs.setX(b, 0); return false; }
     const e = 1 - (1 - k) * (1 - k);
