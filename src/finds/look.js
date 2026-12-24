@@ -37,13 +37,13 @@ export function nestGeo() {
   return g;
 }
 // the golden acorn, turned on a lathe: a fat nut with a point, a cap with a knurled rim, a bent stem. 0.4 m tall, base at 0
-export function acornGeo() {
+export function acornGeo(low = false) {   // (low: half the triangles, the knurling only in the shape of its rim)
   const V = (l) => l.map(([x, y]) => new THREE.Vector2(x, y)), parts = [];
   const col = (g, c, f) => { const C = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const k = f ? f(g.attributes.position, i) : 1; a[i * 3] = C.r * k; a[i * 3 + 1] = C.g * k; a[i * 3 + 2] = C.b * k; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; };
-  parts.push(col(new THREE.LatheGeometry(V([[0, 0], [0.012, 0.012], [0.03, 0.03], [0.075, 0.06], [0.108, 0.11], [0.12, 0.165], [0.118, 0.215], [0.108, 0.245]]), 18), '#ffc13a'));
-  const cap = new THREE.LatheGeometry(V([[0.1, 0.226], [0.133, 0.222], [0.142, 0.238], [0.136, 0.268], [0.108, 0.3], [0.06, 0.321], [0, 0.327]]), 48);
+  parts.push(col(new THREE.LatheGeometry(V([[0, 0], [0.012, 0.012], [0.03, 0.03], [0.075, 0.06], [0.108, 0.11], [0.12, 0.165], [0.118, 0.215], [0.108, 0.245]]), low ? 12 : 18), '#ffc13a'));
+  const cap = new THREE.LatheGeometry(V([[0.1, 0.226], [0.133, 0.222], [0.142, 0.238], [0.136, 0.268], [0.108, 0.3], [0.06, 0.321], [0, 0.327]]), low ? 24 : 48);
   const P = cap.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i), a = Math.atan2(P.getZ(i), P.getX(i)), k = 1 + 0.03 * Math.sin(a * 12 + y * 160); P.setX(i, P.getX(i) * k); P.setZ(i, P.getZ(i) * k); } cap.computeVertexNormals();
-  parts.push(col(cap, '#a8661c', (p, i) => 0.62 + 0.6 * Math.max(0, Math.sin(Math.atan2(p.getZ(i), p.getX(i)) * 12 + p.getY(i) * 160))));
+  parts.push(col(cap, '#a8661c', (p, i) => low ? 0.85 : 0.62 + 0.6 * Math.max(0, Math.sin(Math.atan2(p.getZ(i), p.getX(i)) * 12 + p.getY(i) * 160))));
   const stem = new THREE.CylinderGeometry(0.011, 0.016, 0.075, 6, 2); stem.translate(0, 0.0375, 0); { const q = stem.attributes.position; for (let i = 0; i < q.count; i++) q.setX(i, q.getX(i) + q.getY(i) * q.getY(i) * 5.5); } stem.computeVertexNormals(); stem.translate(0, 0.32, 0); parts.push(col(stem, '#7d4a16'));
   let n = 0; for (const g of parts) n += g.attributes.position.count; const g = new THREE.BufferGeometry();
   for (const k of ['position', 'normal', 'color']) { const a = new Float32Array(n * 3); let o = 0; for (const p of parts) { a.set(p.attributes[k].array, o); o += p.attributes[k].array.length; } g.setAttribute(k, new THREE.BufferAttribute(a, 3)); }
@@ -59,11 +59,11 @@ function glintTex() {
 
 export class Look {
   // nests, acorns and glints: how many of each at once
-  constructor(scene, { nests, acorns, glints, shadows }) {
+  constructor(scene, { nests, acorns, glints, shadows, low = false }) {
     const mk = (geo, mat, n, name) => { const m = new THREE.InstancedMesh(geo, mat, n); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; m.visible = false; m.frustumCulled = false; m.name = name; scene.add(m); return m; };
     this.nest = mk(nestGeo(), fogify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide })), nests, 'finds-nests'); this.nest.receiveShadow = true;
     this.gold = fogify(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.8, roughness: 0.24, emissive: '#ff9a1c', emissiveIntensity: 0.16 }));
-    this.acorn = mk(acornGeo(), this.gold, acorns, 'finds-acorns'); this.nest.castShadow = this.acorn.castShadow = shadows;
+    this.acorn = mk(acornGeo(low), this.gold, acorns, 'finds-acorns'); this.nest.castShadow = this.acorn.castShadow = shadows;
     this.glint = mk(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: glintTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }), glints, 'finds-glints'); this.glint.renderOrder = 5; this.glint.setColorAt(0, new THREE.Color('#fff'));
     this.o = new THREE.Object3D(); this.c = new THREE.Color(); this.q = new THREE.Quaternion(); this.z = new THREE.Vector3(0, 0, 1); this.n = [0, 0, 0]; this.k = 0;
   }
