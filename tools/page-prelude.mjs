@@ -7,6 +7,11 @@ export const ALONE = () => {
   Object.assign(window.WebSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 });
 };
 
+// Somebody who has played before: Orientation is behind them. A new player gets June's phone call a few seconds in, and
+// the game waits while it rings: a tool that walks or steps through the campus would go on over a stopped world. For
+// every tool that calls startPlay() and isn't about the opening itself.
+export const SETTLED = () => { try { if (!localStorage.getItem('uiuc.guide')) localStorage.setItem('uiuc.guide', '{"v":2,"st":"done","step":5}'); } catch (e) { /* storage off */ } };
+
 // Two runs build and draw the same thing (pixel-compare.mjs, geo-hash.mjs): a seeded Math.random, a clock the tool
 // moves, no multiplayer.
 export const PRELUDE = () => {

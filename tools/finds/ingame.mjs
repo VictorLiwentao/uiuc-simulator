@@ -2,11 +2,12 @@
 // down beside it, as near as walls allow) and, up on roofs, coming down on it in the Illini Suit. Fails on one that is
 // not taken either way; says which hold you only one way.
 import puppeteer from 'puppeteer-core';
+import { SETTLED } from '../page-prelude.mjs';
 import { KINDS } from '../../src/finds/rules.js';
 import { STASHES } from '../../src/finds/stashes.js';
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'], protocolTimeout: 600000 }); let bad = 0;
 try {
-  const p = await b.newPage(); await p.setViewport({ width: 480, height: 320 }); await p.evaluateOnNewDocument(() => { localStorage.setItem('uiuc.mp', '0'); localStorage.setItem('uiuc.guide', '{"v":2,"st":"done","step":5}'); }); await p.goto((process.argv[2] || 'http://localhost:8123/') + '?debug&wx=clear&t=15', { waitUntil: 'domcontentloaded' }); await p.waitForFunction('window.__ready === true', { timeout: 120000, polling: 200 });
+  const p = await b.newPage(); await p.setViewport({ width: 480, height: 320 }); await p.evaluateOnNewDocument(SETTLED); await p.evaluateOnNewDocument(() => { localStorage.setItem('uiuc.mp', '0'); }); await p.goto((process.argv[2] || 'http://localhost:8123/') + '?debug&wx=clear&t=15', { waitUntil: 'domcontentloaded' }); await p.waitForFunction('window.__ready === true', { timeout: 120000, polling: 200 });
   await p.evaluate(async () => { game.hud.startPlay(); await game.landmarks.buildAll(); }); const all = STASHES.map(s => ({ ...s, up: KINDS[s.kind].level > 0 && s.y > 1 })), res = [];
   for (let i = 0; i < all.length; i += 20) res.push(...await p.evaluate(async (S) => {
     const out = [], P = game.player, G = game.gadgets, F = game.finds, A = G.air;

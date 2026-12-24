@@ -3,13 +3,14 @@
 // stashes (place.mjs) and tuning the acorn lines (fly.mjs) without a browser. Some 4 MB: it stays out of the repository
 // (default: finds-campus.json.gz in the system's temporary folder, or FINDS_CAMPUS). Run it again when buildings change.
 import puppeteer from 'puppeteer-core';
+import { SETTLED } from '../page-prelude.mjs';
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { CAMPUS } from './campus.mjs';
 
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'], protocolTimeout: 300000 });
 try {
-  const p = await b.newPage(); await p.evaluateOnNewDocument(() => localStorage.setItem('uiuc.mp', '0'));
+  const p = await b.newPage(); await p.evaluateOnNewDocument(SETTLED); await p.evaluateOnNewDocument(() => localStorage.setItem('uiuc.mp', '0'));
   await p.goto((process.argv[2] || 'http://localhost:8123/') + '?debug&wx=clear', { waitUntil: 'domcontentloaded' });
   await p.waitForFunction('window.__ready === true', { timeout: 120000, polling: 200 });
   const s = await p.evaluate(async () => {

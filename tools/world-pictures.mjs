@@ -1,11 +1,12 @@
 // The round pictures of the big worlds on the star map, and the same cut out for the campus sky (`<id>Sky`, skyworlds.js): goes to each world in the real game, looks at it from far away and
 // keeps the picture in src/planets/world/pictures.js.  node tools/world-pictures.mjs [quad,corn] [--url http://localhost:8080/]
-import puppeteer from 'puppeteer-core'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
+import puppeteer from 'puppeteer-core';
+import { SETTLED } from './page-prelude.mjs'; import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 import { WORLDS } from '../src/planets/world/list.js';
 const A = process.argv.slice(2), at = (k) => { const i = A.indexOf(k); return i < 0 ? null : A[i + 1]; }, url = at('--url') || 'http://localhost:8080/', only = A[0] && !A[0].startsWith('--') ? A[0].split(',') : WORLDS.map(w => w.id), out = path.join(path.dirname(fileURLToPath(import.meta.url)), '../src/planets/world/pictures.js'), PIC = fs.existsSync(out) ? { ...(await import(out)).default } : {};
 const b = await puppeteer.launch({ executablePath: process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--use-angle=metal', '--enable-gpu', '--mute-audio', '--window-size=760,760'] });
 try {
-  const p = await b.newPage(); await p.setViewport({ width: 720, height: 720, deviceScaleFactor: 1 }); await p.evaluateOnNewDocument(() => { localStorage.setItem('uiuc.mp', '0'); localStorage.setItem('uiuc.quality', 'high'); });
+  const p = await b.newPage(); await p.setViewport({ width: 720, height: 720, deviceScaleFactor: 1 }); await p.evaluateOnNewDocument(SETTLED); await p.evaluateOnNewDocument(() => { localStorage.setItem('uiuc.mp', '0'); localStorage.setItem('uiuc.quality', 'high'); });
   await p.setRequestInterception(true); p.on('request', (r) => (/stats\.illinoissimulator\.com|cloudflareinsights\.com/.test(r.url()) ? r.abort('blockedbyclient') : r.continue()));
   await p.goto(url + '?debug&wx=clear&t=17', { waitUntil: 'load' }); await p.waitForFunction('window.__ready === true', { timeout: 120000, polling: 200 }); await p.evaluate(() => game.hud.startPlay());
   for (const id of only) {

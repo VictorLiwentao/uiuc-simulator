@@ -4,11 +4,12 @@
 // choose the one that is really followed
 import fs from 'node:fs';
 import puppeteer from 'puppeteer-core';
+import { SETTLED } from '../page-prelude.mjs';
 import { LINES } from '../../src/finds/lines.js';
 const args = process.argv.slice(2), url = args.find(a => /^http/.test(a)) || 'http://localhost:8123/', LOG = args.includes('--log'), TRY = args.includes('--try') && args[args.indexOf('--try') + 1], only = args.filter(a => a !== url && a !== TRY && !a.startsWith('--')), lines = TRY ? JSON.parse(fs.readFileSync(TRY, 'utf8')) : LINES;
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'], protocolTimeout: 600000 }); let bad = 0;
 try {
-  const p = await b.newPage(); await p.setViewport({ width: 480, height: 320 }); await p.evaluateOnNewDocument(() => { localStorage.setItem('uiuc.mp', '0'); localStorage.setItem('uiuc.guide', '{"v":2,"st":"done","step":5}'); }); await p.goto(url + '?debug&wx=clear&t=15', { waitUntil: 'domcontentloaded' }); await p.waitForFunction('window.__ready === true', { timeout: 120000, polling: 200 });
+  const p = await b.newPage(); await p.setViewport({ width: 480, height: 320 }); await p.evaluateOnNewDocument(SETTLED); await p.evaluateOnNewDocument(() => { localStorage.setItem('uiuc.mp', '0'); }); await p.goto(url + '?debug&wx=clear&t=15', { waitUntil: 'domcontentloaded' }); await p.waitForFunction('window.__ready === true', { timeout: 120000, polling: 200 });
   await p.evaluate(async () => { game.hud.startPlay(); await game.landmarks.buildAll(); });
   for (const l of lines) {
     if (only.length && !only.some(o => l.id.includes(o))) continue;

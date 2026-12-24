@@ -79,7 +79,7 @@ const picks = PICKS.map(([name, x, z, y, kind, text, o]) => ({ name, text, x, z,
 console.log(short.length, 'to measure', by(short, c => c.kind));
 const { default: puppeteer } = await import('puppeteer-core'); const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'], protocolTimeout: 600000 }); let M;
 try {
-  const p = await b.newPage(); await p.evaluateOnNewDocument(() => localStorage.setItem('uiuc.mp', '0')); await p.goto(URL0 + '?debug&wx=clear', { waitUntil: 'domcontentloaded' }); await p.waitForFunction('window.__ready === true', { timeout: 120000, polling: 200 });
+  const p = await b.newPage(); await p.evaluateOnNewDocument(SETTLED); await p.evaluateOnNewDocument(() => localStorage.setItem('uiuc.mp', '0')); await p.goto(URL0 + '?debug&wx=clear', { waitUntil: 'domcontentloaded' }); await p.waitForFunction('window.__ready === true', { timeout: 120000, polling: 200 });
   await p.evaluate(async () => { game.hud.startPlay(); await game.landmarks.buildAll(); }); const L = [...picks, ...short]; M = [];
   for (let i = 0; i < L.length; i += 40) M.push(...await measure(p, L.slice(i, i + 40).map(c => ({ x: c.x, z: c.z, top: c.y + (c.over || 2), y: c.y, seek: c.seek || (LEVEL[c.kind] ? 1.5 : 0.45), high: c.high }))));
   L.forEach((c, i) => { c.m = M[i]; });
