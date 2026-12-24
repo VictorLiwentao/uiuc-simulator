@@ -30,12 +30,13 @@ export class FX {
     for (const m of [this.solid, this.glow]) { m.count = 0; m.frustumCulled = false; m.name = 'fun-fx'; m.setColorAt(0, _c.set('#fff')); m.renderOrder = 4; g.scene.add(m); }
     this.ps = []; this.pool = [];
     this.v = new THREE.Vector3();
-    // marker textures
+    // marker textures (painted behind the title: ★ sends a browser looking through its fonts, a sixth of a second on a phone)
+    const later = (draw) => { let paint; const t = spriteTex((c, w, h) => { paint = () => draw(c, w, h); }); g.chores.add(function* () { yield; paint(); t.needsUpdate = true; }); return t; };
     this.tex = {
-      '!': spriteTex((c, w, h) => badge(c, w, h, '!', '#ffcf5a', '#7a3d00')),
-      '?': spriteTex((c, w, h) => badge(c, w, h, '?', '#e8f0ff', '#13294b')),
-      '★': spriteTex((c, w, h) => badge(c, w, h, '★', '#ffcf5a', '#7a3d00', 70)),
-      '♪': spriteTex((c, w, h) => badge(c, w, h, '♪', '#ffcf5a', '#7a3d00', 76)),
+      '!': later((c, w, h) => badge(c, w, h, '!', '#ffcf5a', '#7a3d00')),
+      '?': later((c, w, h) => badge(c, w, h, '?', '#e8f0ff', '#13294b')),
+      '★': later((c, w, h) => badge(c, w, h, '★', '#ffcf5a', '#7a3d00', 70)),
+      '♪': later((c, w, h) => badge(c, w, h, '♪', '#ffcf5a', '#7a3d00', 76)),
     };
   }
   // kind: confetti | spark | leaf | note | bubble | star

@@ -42,6 +42,17 @@ const code = (f) => /^\/assets\/main-/.test(f), map = (f) => /world\.json/.test(
 const fileOf = (name) => fs.readdirSync(DIR + '/assets').find(f => f.endsWith('.js') && !/^main-/.test(f) && fs.readFileSync(`${DIR}/assets/${f}`, 'utf8').includes(`={name:"${name}",`));
 let held = null, release = null;
 const hold = (f) => { if (!held) held = new Promise(r => { release = r; }); return (hold.file || (hold.file = '/assets/' + fileOf('Mumford Hall'))) === f && { hold: held }; };
+// the ground's thread stops half way: the page has to lay what is missing, once
+const halfThread = () => { const Real = window.Worker; window.Worker = class extends Real { constructor(u, o) { super(u, o); if (!/ground-worker/.test(String(u))) return; let n = 0;
+  this.addEventListener('message', (e) => { if (e.data && ++n > 30) { e.stopImmediatePropagation(); this.terminate(); this.dispatchEvent(new ErrorEvent('error', { message: 'stopped half way' })); } }); } }; };
+// every street is there in the end, whoever laid it (by: 'thread' or 'page')
+let streets = 0;
+const laidBy = (by) => async (p) => {
+  await barAt(p, 0.99); await p.waitForFunction('window.__ready && window.game.laying.done', { timeout: 60000 });
+  const r = await p.evaluate(() => { const g = window.game; let n = 0; g.ground.roads.traverse(o => { const q = o.isMesh && o.geometry; if (q) n += q.drawRange.count < Infinity ? q.drawRange.count : (q.index || q.attributes.position).count; }); return { by: g.laying.by, parts: g.laying.parts, n }; });
+  if (r.by !== by) throw new Error(`the ground was laid by the ${r.by}, not the ${by}`);
+  const all = r.parts + ' parts, ' + r.n + ' corners'; if (streets && all !== streets) throw new Error(`the ground came out as ${all}, not ${streets}`); streets = streets || all;
+};
 // a trip to a building whose file does not come: it must not wait long, nor keep the others from being built, nor its door
 // shut; and the building must go up once the file is there
 const trip = async (p) => {
@@ -89,7 +100,7 @@ const playing = async (p) => {
 // say: what the loading screen must read (none: the title must come up); loads: page loads it may take (1, or
 // a list), visits: how many of them are new visits (1); query: more for the address; keys: counted, not: never counted
 const CASES = {
-  plain: { what: 'nothing wrong', keys: 'open new phone code map built ready open@phone ready@phone', not: 'err- fail- left- unseen bot' },
+  plain: { what: 'nothing wrong', query: '&debug', then: laidBy('thread'), keys: 'open new phone code map built ready open@phone ready@phone', not: 'err- fail- left- unseen bot' },
   webgl: { what: 'no WebGL 2', init: [noWebGL], say: /WebGL 2/, keys: 'open err-load fail-gl', not: 'ready' },
   line: { what: 'a busy host, then a line that keeps dropping', hook: (f, r) => map(f) && (r.n <= 2 ? { status: 503 } : r.n <= 5 && { cut: 300e3 }), keys: 'map ready', not: 'err- fail-' },
   quiet: { what: 'a download that goes quiet', hook: (f, r) => map(f) && r.n === 1 && { cut: 600e3, hang: true }, keys: 'map ready', not: 'err- fail-' },
@@ -99,8 +110,9 @@ const CASES = {
   busy: { what: 'the map only ever gets "busy"', init: [fastClock], hook: (f) => map(f) && { status: 503 }, then: saysSlow, end: true, keys: 'open code', not: 'ready' },
   piece: { what: 'a shared piece of the code fails once', hook: (f, r) => /^\/assets\/chunk-/.test(f) && r.n === 1 && (r.first = r.first || f) === f && { status: 503 }, loads: [1, 2], keys: 'open ready', not: 'err-' },
   late: { what: 'an error just as the title comes up', then: noTitle, say: /went wrong|error|reload|try again/i, keys: 'open built err-load fail-js', not: 'ready' },
-  refused: { what: 'no background threads', init: [noWorkers], keys: 'open built ready', not: 'err- fail-' },
-  mute: { what: 'background threads that never answer', init: [muteWorkers], keys: 'open built ready', not: 'err- fail-' },
+  refused: { what: 'no background threads', query: '&debug', init: [noWorkers], then: laidBy('page'), keys: 'open built ready', not: 'err- fail-' },
+  mute: { what: 'background threads that never answer', query: '&debug', init: [muteWorkers], then: laidBy('page'), keys: 'open built ready', not: 'err- fail-' },
+  half: { what: 'the thread that lays the ground stops half way', query: '&debug', init: [halfThread], then: laidBy('page'), keys: 'open built ready', not: 'err- fail-' },
   relic: { what: 'a browser the start script itself cannot run in', init: [() => Object.defineProperty(window, '__FILES', { get() { throw new Error('no'); }, set() {} })], say: /could not start in this browser/, keys: '', not: 'ready' },
   odd: { what: 'an odd browser: no storage, no unzipping, scripts of its own that fail', init: [noStorage, noUnzip, noRoundRect, badScript], keys: 'open ready', not: 'err- fail-' },
   graphics: { what: 'the graphics stop', then: loseGraphics, loads: 2, keys: 'open fail-gpu fail-ok ready', not: 'err-' },

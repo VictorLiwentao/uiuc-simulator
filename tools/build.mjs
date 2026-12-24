@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
+import { layMap } from './lay.mjs';
 
 (await import('node:child_process')).execFileSync(process.execPath, ['tools/export-courses.mjs', '--check'], { stdio: 'inherit' });   // the ghost server's courses match the races
 const out = 'dist';
@@ -16,20 +17,32 @@ const res = await esbuild.build({
   outdir: `${out}/assets`, entryNames: '[name]-[hash]', chunkNames: 'chunk-[hash]', target: 'es2020',
   define: { __DEV__: 'false' }, metafile: true, legalComments: 'none', sourcemap: false,
 });
+// the ground's background thread: a file of its own, started by src/start.js before the game's code is here
+const thread = await esbuild.build({
+  entryPoints: ['src/ground-worker.js'], bundle: true, minify: true, format: 'iife', outdir: `${out}/assets`, entryNames: '[name]-[hash]',
+  target: 'es2020', define: { __DEV__: 'false' }, metafile: true, legalComments: 'none', sourcemap: false,
+});
+if (Object.keys(thread.metafile.inputs).some(f => /three\.(module|core)/.test(f))) { console.error('src/ground-worker.js has all of three.js in it: it is to work with numbers only'); process.exit(1); }
 const inputs = Object.keys(res.metafile.inputs);
 const leaked = inputs.filter(f => f.startsWith('labs/') || f.startsWith('tools/'));
 if (leaked.length) { console.error('Local-only code leaked into the build:', leaked); process.exit(1); }
 const entry = Object.entries(res.metafile.outputs).find(([, o]) => o.entryPoint === 'src/main.js')[0];
 
 // data pack, content-hashed directory
-const man = JSON.parse(fs.readFileSync('data/pack/manifest.json', 'utf8'));
+const man = JSON.parse(fs.readFileSync('data/pack/manifest.json', 'utf8')), packed = {};
+for (const f of man.files) {
+  packed[f.name] = fs.readFileSync(`data/pack/${f.name}`);
+  if (packed[f.name].length !== f.bytes) { console.error(`data/pack/manifest.json has the wrong size for ${f.name}`); process.exit(1); }
+  if (f.name !== 'world.json.gz') continue;
+  const map = layMap(zlib.gunzipSync(packed[f.name]).toString());   // (with the ground worked out: tools/lay.mjs)
+  packed[f.name] = zlib.gzipSync(map, { level: 9 }); f.raw = Buffer.byteLength(map);
+}
 const h = crypto.createHash('sha256');
-for (const f of man.files) h.update(fs.readFileSync(`data/pack/${f.name}`));
+for (const f of man.files) { h.update(packed[f.name]); f.bytes = packed[f.name].length; }   // (the page goes on with a broken download until it has this many bytes: src/net.js)
 const packDir = `data/pack-${h.digest('hex').slice(0, 10)}`;
 fs.mkdirSync(`${out}/${packDir}`, { recursive: true });
-for (const f of [...man.files.map(f => f.name), 'manifest.json']) fs.copyFileSync(`data/pack/${f}`, `${out}/${packDir}/${f}`);
-// (the page goes on with a broken download until it has this many bytes: src/net.js)
-for (const f of man.files) if (fs.statSync(`data/pack/${f.name}`).size !== f.bytes) { console.error(`data/pack/manifest.json has the wrong size for ${f.name}`); process.exit(1); }
+for (const f of man.files) fs.writeFileSync(`${out}/${packDir}/${f.name}`, packed[f.name]);
+fs.writeFileSync(`${out}/${packDir}/manifest.json`, JSON.stringify(man));
 
 // photo material textures (data/tex, from tools/pack_textures.py), content-hashed the same way
 const texFiles = fs.readdirSync('data/tex').filter(f => /\.(jpg|json|txt)$/.test(f)).sort();
@@ -74,7 +87,7 @@ for (const f of pplFiles) fs.copyFileSync(`data/people/${f}`, `${out}/${pplDir}/
 // Naming those in the head (modulepreload) has them come side by side, not wave after wave as each is found to need more.
 const parts = new Set(), need = (o) => { if (!parts.has(o)) { parts.add(o); for (const i of res.metafile.outputs[o].imports) if (i.kind === 'import-statement') need(i.path); } };
 need(entry);
-const files = { code: './' + path.relative(out, entry), map: man.files, parts: Object.fromEntries([...parts].map(p => [path.relative(out, p), zlib.gzipSync(fs.readFileSync(p)).length])) };
+const files = { code: './' + path.relative(out, entry), map: man.files, ground: './' + path.relative(out, Object.keys(thread.metafile.outputs)[0]), parts: Object.fromEntries([...parts].map(p => [path.relative(out, p), zlib.gzipSync(fs.readFileSync(p)).length])) };
 const start = await esbuild.build({
   entryPoints: ['src/start.js'], bundle: true, minify: true, format: 'iife', write: false, legalComments: 'none',
   target: 'es2017', supported: { 'dynamic-import': true }, define: { __DEV__: 'false' },   // (old browsers get as far as being told)

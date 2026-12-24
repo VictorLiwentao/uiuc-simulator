@@ -7,8 +7,8 @@
 // ends on it, then the wider kind and the longer. So nothing is drawn twice, and a junction has no seam but a joint.
 // Pure map work (no scene, no terrain): ground.js draws the tiles, grass.js keeps the lawn off them, surface.js reads
 // where a walk really is, and tools/ground-check.mjs counts what is still wrong.
-import { ShapeUtils, Vector2 } from 'three';
-import { ring } from './data.js';
+import { triangulate } from './triangulate.js';
+import { ring } from './ring.js';
 
 const LAP = 0.02;              // a tile runs this far (m) under the edge that cuts it, so no hairline of lawn shows between
 const FLOW = Math.cos(1.05);   // two ways that meet at a junction are one walk if it turns less than 60 degrees there
@@ -339,7 +339,7 @@ function closeCorners(world, of, S, streets) {
     turns.push([put[0], [x, z, x - e[8] * GUTTER, z - e[9] * GUTTER, x + (f[9] - e[9]) / D, z + (e[8] - f[8]) / D, x + bx - f[8] * GUTTER, z + bz - f[9] * GUTTER, x + bx, z + bz]]);
   }
   const keep = [], now = new Map(); for (let i = 0; i < C.length; i += 5) if (C[i + 2] >= 0) { now.set(i, keep.length); keep.push(...C.slice(i, i + 5)); }
-  world.street.curbs = keep; world.street.turns = new Map(turns.filter(t => now.has(t[0])).map(([i, P]) => [now.get(i), P]));
+  world.street.curbs = keep; world.street.turns = Object.fromEntries(turns.filter(t => now.has(t[0])).map(([i, P]) => [now.get(i), P]));   // (by where the kerb run is in the list)
 }
 
 // A strip of paving under 14 cm wide and over 60 cm long with none of `parts` (its own walk) beside it: the rim of a walk
@@ -558,8 +558,11 @@ export function hull(pts) {
 }
 // a polygon with holes (decimetre rings) as triangles
 export function triangles(outer, holes = []) {
-  const v = (f) => ring(f).map(p => new Vector2(p[0], p[1])), o = v(outer), hs = holes.map(v); if (ShapeUtils.isClockWise(o)) o.reverse();
-  let T; try { T = ShapeUtils.triangulateShape(o, hs); } catch (e) { return []; }
-  const all = o.concat(...hs);
-  return T.map(t => { const P = t.flatMap(i => [all[i].x, all[i].y]); return area(P) < 0 ? [P[0], P[1], P[4], P[5], P[2], P[3]] : P; }).filter(P => area(P) > 1e-3);
+  let T; try { T = triangulate(ring(outer), holes.map(ring)); } catch (e) { return []; }
+  const out = [];
+  for (let i = 0; i < T.tris.length; i += 3) {
+    const a = T.all[T.tris[i]], b = T.all[T.tris[i + 1]], c = T.all[T.tris[i + 2]], P = [a[0], a[1], b[0], b[1], c[0], c[1]], Q = area(P) < 0 ? [P[0], P[1], P[4], P[5], P[2], P[3]] : P;
+    if (area(Q) > 1e-3) out.push(Q);
+  }
+  return out;
 }

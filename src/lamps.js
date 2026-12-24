@@ -382,9 +382,10 @@ export class Lamps {
   // take out the posts (and their glow and light) standing within r m of these spots, e.g. right in front of a
   // building's entrance; OSM lamps are props.js's and stay
   clearAround(pts, r = 6) {
-    const hit = [];
-    this.lamps.forEach((L, i) => { if (L.mesh && pts.some(([x, z]) => (L.x - x) ** 2 + (L.z - z) ** 2 < r * r)) hit.push(i); });
-    return this.takeOut(hit);
+    const hit = new Set();
+    for (const [x, z] of pts) for (let gx = Math.floor((x - r) / 16); gx <= Math.floor((x + r) / 16); gx++) for (let gz = Math.floor((z - r) / 16); gz <= Math.floor((z + r) / 16); gz++)
+      for (const i of this.LG.get(gx * 65536 + gz) || []) { const L = this.lamps[i]; if (L.mesh && (L.x - x) ** 2 + (L.z - z) ** 2 < r * r) hit.add(i); }
+    return this.takeOut([...hit]);
   }
   // lamps (by index) taken out: post, glow, light and the post's blocker
   takeOut(hit) {

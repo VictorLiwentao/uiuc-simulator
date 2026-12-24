@@ -17,7 +17,7 @@
 export const CELL = 1.5;
 const OPEN = 1.2, LIFT = 20;
 const CLIFF = 1.6;   // neighbouring cells further apart than this are a wall, not a slope (a 45° roof rises 1.5 m a cell)
-const enc = (v) => Math.max(1, Math.min(65535, Math.round((v + LIFT) * 100)));
+let LOW = 1; while (LOW / 100 - LIFT < OPEN) LOW++;   // (what counts as nothing drawn, as roofmap.js stores it: cm above -LIFT)
 
 const pipRings = (x, z, outer, holes) => {
   let ins = false;
@@ -60,14 +60,15 @@ export function fillHeights(records, pick) {
       if (xs.length < 2) continue;
       xs.sort((p, q) => p - q);
       for (let k = 0; k + 1 < xs.length; k += 2) {
-        for (let gx = Math.ceil(xs[k] / CELL); gx * CELL < xs[k + 1]; gx++) {
-          const i = j * w + gx - gx0; if (i < j * w || i >= j * w + w) continue;
-          ins[i] = 1; nIn++;
-          const v = map.at(gx, gz0 + j);
-          if (v !== null && v >= OPEN) { a[i] = enc(v); if (v > top) top = v; }
-        }
+        // (the grid points from one wall to the next, kept inside the box)
+        let g0 = Math.ceil(xs[k] / CELL), g1 = Math.ceil(xs[k + 1] / CELL); while (g1 * CELL >= xs[k + 1]) g1--;
+        if (g0 < gx0) g0 = gx0; if (g1 >= gx0 + w) g1 = gx0 + w - 1; if (g1 < g0) continue;
+        const i0 = j * w + g0 - gx0, i1 = i0 + g1 - g0;
+        map.row(gz0 + j, g0, g1, a, i0); nIn += g1 - g0 + 1;
+        for (let i = i0; i <= i1; i++) { ins[i] = 1; const v = a[i]; if (v < LOW) a[i] = 0; else if (v > top) top = v; }
       }
     }
+    top = top ? top / 100 - LIFT : 0;
     if (!nIn) continue;   // too small for a cell centre: stays a flat block
     // dilate: an outside cell next to the footprint takes its highest inside neighbour, so the outline's edge finds a roof
     for (let j = 0; j < d; j++) for (let i = 0; i < w; i++) {

@@ -6,6 +6,8 @@ import { Environment, U } from './env.js';
 import { loadWorld } from './data.js';
 import { buildBuildings } from './buildings.js';
 import { buildGround } from './ground.js';
+import { layBy } from './groundwork.js';
+import { prepareGround, STREETS_R } from './groundlay.js';
 import { planCourts, buildCourts, solidCourts } from './courts.js';
 import { Trees, FAR_SHAPE } from './trees.js';
 import { MoveFx } from './movefx.js';
@@ -19,7 +21,7 @@ import { setPeopleQuality, peopleIndex } from './avatars.js';
 import { SPAWN, isTouch, params, proj, unproj } from './config.js';
 import { bakeRoofMap } from './roofmap.js';
 import { fillHeights } from './solids.js';
-import { OCC, keepBoxes, occluders, beginOcclusion, endOcclusion, beginCast, castSeen, castOn, sleep } from './occlude.js';
+import { OCC, keepBoxes, occluding, beginOcclusion, endOcclusion, beginCast, castSeen, castOn, sleep } from './occlude.js';
 import { buildProps } from './props.js';
 import { HUD } from './hud.js';
 import { Activities } from './activities.js';
@@ -148,12 +150,10 @@ function releaseLandmarkArrays(list, T, roofs = false, positions = false) {
 }
 
 // The same for the plain city: building chunks hold their positions and index until their roofs are baked too (then
-// nothing reads them); roads and paved areas are never read.
+// nothing reads them).
 function releaseCityArrays(scene, T) {
   const bg = scene.getObjectByName('buildings');
   releaseLandmarkArrays([{ object: bg }], T, true);
-  // nothing reads the roads' or paved areas' vertices after they are drawn, positions included (~7 MB)
-  releaseLandmarkArrays(['roads', 'areas'].map(n => ({ object: scene.getObjectByName(n) })), T, false, true);
   // the buildings' instanced details (porches, chimneys, rooftop plant...) have static matrices, bounds already worked
   // out (buildings.js), and no raycasts: their matrices and colours can go once uploaded (~9 MB). The unit box they
   // share is tiny and stays.
@@ -163,6 +163,8 @@ function releaseCityArrays(scene, T) {
     for (const a of [o.instanceMatrix, o.geometry.attributes.aDet]) if (a && a.onUploadCallback === T.BufferAttribute.prototype.onUploadCallback) a.onUpload(dropArray);
   });
 }
+// nothing reads the roads' or paved areas' vertices after they are drawn, positions included (~7 MB)
+const releaseStreets = (scene, T) => releaseLandmarkArrays(['roads', 'areas'].map(n => ({ object: scene.getObjectByName(n) })), T, false, true);
 // Canvas-drawn textures (signs, facades, atlases) keep their full-size canvas in memory after it is on the GPU: ~100 MB on
 // a busy campus, enough to push a phone's browser over its limit (iOS then kills the page and reloads it). Upload them
 // all now, then let go of the canvas. A module that still draws on its canvas keeps it alive, and the WeakRef hands it
@@ -249,6 +251,8 @@ async function boot() {
   // code of the landmarks around where this visit most likely starts, then the people, then the other landmarks' code.
   // (?allnow, and ?snap for pictures, build every landmark before the title; ?snap=near leaves that to who takes the picture.)
   const start = startSpot(), bootAll = params.has('allnow') || params.get('snap') === '';
+  // (the thread that lays the ground is at work since the map came, start.js: it goes on with the streets around there)
+  const laying = layBy({ near: [start.x, start.z], paved: quality.key !== 'low' });   // (paved: for the grass blades, which Low has none of)
   const nearCode = Promise.resolve(B.mapped).then(() => preloadLandmarks(start.x, start.z, bootAll ? Infinity : BOOT_R));
   nearCode.then(() => peopleIndex()).catch((e) => console.warn('people:', e)).then(() => fetchAhead(start.x, start.z));
   let renderer;
@@ -296,8 +300,11 @@ async function boot() {
 
   setLoad(0.35, 'Laying the lawns and sidewalks…'); await yieldFrame();
   const terrain = new Terrain(TERRAIN ? world.terrain : null); terrain.setEnabled(TERRAIN);
+  prepareGround(world);   // (done already in the built game's map: tools/build.mjs)
   const courts = planCourts(world);
-  const ground = buildGround(world, scene, quality, terrain, courts.drawn);
+  const ground = buildGround(world, scene, quality, terrain);
+  let tLay = performance.now();
+  laying.into(ground, { world, terrain: terrain.k ? terrain : null, skip: courts.drawn, breathe: async () => { if (performance.now() - tLay > 80) { await yieldFrame(); tLay = performance.now(); } } });
   buildCourts(courts, scene, terrain);
   setLoad(0.47, 'Raising ten thousand buildings…'); await yieldFrame();
   // dev only: tag landmark faces with the source lines that made them (tools/flicker-check.mjs names them)
@@ -314,19 +321,18 @@ async function boot() {
   // ponds and lakes block walking (rings in decimetres)
   for (const [cls, f] of world.areas) if (cls === 'water') { const r = []; for (let i = 0; i < f.length; i += 2) r.push([f[i] / 10, f[i + 1] / 10]); if (r.length >= 3) collision.polys[collision.addPoly(r, 0.4)].water = true; }
   setLoad(0.53, 'Planting the elms and oaks…'); await yieldFrame();
-  const trees = new Trees(world, scene, quality);
+  const trees = new Trees(world, scene, quality, laying.leaves());
   richTrees(trees);   // the rich street's own (block.js)
   const farSun = params.has('nofarsun') || !quality.shadows ? null : new FarSun({ renderer, scene, env, trees, preset: FAR_SUN[quality.key], shape: FAR_SHAPE });   // shadows beyond the ones around the player
   setLoad(0.57, 'Setting out benches and lamps…'); await yieldFrame();
   const props = buildProps(world, scene, quality, collision);
   setLoad(0.58, 'Carving the landmarks…'); await yieldFrame();
-  // Welding (weld.js) runs in background threads while the landmarks are built: the plain city and the paving now, each
+  // Welding (weld.js) runs in background threads while the landmarks are built: the plain city now, each
   // landmark the moment it is built (after its windows are tagged, as the weld keeps every attribute). Same result as
   // welding them one after another afterwards; ?noweldworker welds on this thread, ?noweld not at all.
   const weldPool = params.has('noweld') ? null : new WeldPool(params.has('noweldworker') ? 0 : Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 1)));
   if (weldPool) {
     for (const m of buildings.group.children) if (m.isMesh && !m.isInstancedMesh) { noteViews(m); await weldPool.submit(m.geometry); }
-    if (ground.paved) { noteViews(ground.paved); await weldPool.submit(ground.paved.geometry); }
   }
   const weldBuilt = async (obj) => {
     await tagWindowsSliced(obj, () => landmarks.pause());   // which glass is a window (materials.js)
@@ -366,14 +372,14 @@ async function boot() {
   player.pos.set(SPAWN.x, 0, SPAWN.z); player.facing = SPAWN.yaw; rig.yaw = SPAWN.yaw;
   trees.update(player.pos, true);
 
-  const game = { THREE, renderer, post, scene, camera, env, world, terrain, ground, buildings, collision, trees, props, landmarks, input, player, rig, quality, scaler, state: 'title', t: 0 };
+  const game = { THREE, laying, renderer, post, scene, camera, env, world, terrain, ground, buildings, collision, trees, props, landmarks, input, player, rig, quality, scaler, state: 'title', t: 0 };
   const handlebar = game.handlebar = new HandlebarView(game);   // (the bike from its rider's eyes)
   // Compile shaders for exactly what the frame will draw. On High the scene is drawn into the post-processing buffer
   // (linear colour, tone mapped later), so a compile aimed at the screen builds different shader variants that are never
   // used, and the first real frame then compiles everything again, all at once (a 1.5 s freeze on the title).
   // (shadow: obj is drawn into the shadow map, as three.js's shadow pass draws: into a render target, so linear colour
   // and no tone mapping, and with no fog. The compile itself is synchronous; only the wait for the browser is not.)
-  let warmRT = null;
+  let warmRT = null, rest = [], restN = -1;   // (rest: what may sit out a frame, below; -1: look again)
   game.warmCompile = (obj, target = scene, shadow = false) => {
     const rt = shadow ? (warmRT || (warmRT = new THREE.WebGLRenderTarget(1, 1))) : post && post.enabled && post.composer ? post.composer.readBuffer : null, prev = renderer.getRenderTarget();
     const fog = target.fog; if (shadow) target.fog = null;
@@ -381,6 +387,7 @@ async function boot() {
     try { return renderer.compileAsync ? renderer.compileAsync(obj, camera, target) : (renderer.compile(obj, camera, target), Promise.resolve()); }
     finally { renderer.setRenderTarget(prev); target.fog = fog; }
   };
+  game.chores = new Chores();   // what the title can do without, and whatever else is too much for one frame
   game.bus = bus; game.returning = !!localStorage.getItem('uiuc.sid') && !window.__boot.first;   // (Stats writes uiuc.sid on every visit)
   if (typeof __DEV__ === 'undefined' || __DEV__ || params.has('debug')) window.game = game;
   const hud = game.hud = new HUD(game);
@@ -395,6 +402,7 @@ async function boot() {
     acts.state.heard = (acts.state.heard || 0) + 1; acts.save(); hud.refreshJournal();
     if (acts.state.heard >= 20 && !acts.isDone('overheard')) acts.done('overheard', 'Campus eavesdropper', 'Twenty overheard conversations: you now know more about CS 225 than some people taking it.');
   };
+  if (quality.key !== 'low') await laying.until((part, seen) => seen.has('paved'));   // (the paving, which the blades keep off)
   const grass = game.grass = new Grass(game);
   // The grass mask (just above) was the last reader of the landmarks' colours and normals: once each static mesh is on
   // the GPU, drop its CPU copy of everything but positions and the index (still used by the roof-height rays). ~250 MB
@@ -402,11 +410,11 @@ async function boot() {
   countViews(scene);
   if (PACK) try { landmarks.packColors = packColors(landmarks.list); } catch (e) { console.error('colour pack failed', e); }
   // static meshes with the same vertex layout share buffers (pool.js): ~13,800 small GPU buffers, each rounded up to whole
-  // pages on Apple's browsers, became a few hundred. Landmarks, plain buildings and the roads pool apart, as their
-  // vertices are let go at different times (just below).
+  // pages on Apple's browsers, became a few hundred. Landmarks, plain buildings and the roads (further down) pool apart, as
+  // their vertices are let go at different times.
   if (!params.has('nopool')) try {
     const by = (n) => scene.getObjectByName(n);
-    game.pool = [landmarks.list.map(l => l.object), [by('buildings')], [by('roads'), by('areas')]].map(r => poolMeshes(THREE, r.filter(Boolean), scene));
+    game.pool = [landmarks.list.map(l => l.object), [by('buildings')]].map(r => poolMeshes(THREE, r.filter(Boolean), scene));
   } catch (e) { console.error('buffer pooling failed', e); }
   countOwners(scene);
   if (!params.has('keepcpu')) { releaseLandmarkArrays(landmarks.list, THREE, true); releaseCityArrays(scene, THREE); }
@@ -424,12 +432,11 @@ async function boot() {
       // a footprint a landmark not yet built draws stays a plain block (its stand-in) until that landmark is finished
       const hidden = new Set(hiddenIds), built = new Set(landmarks.list.flatMap(l => l.meta.osm || []));
       game.solidBytes = fillHeights(buildings.records, r => (hidden.has(r.id) ? (built.has(r.id) ? roof : null) : city));
-      if (!params.has('noocc')) occluders(buildings.records, terrain);
+      if (!params.has('noocc')) game.chores.add(() => occluding(buildings.records, terrain), true);   // (behind the title: until then all of it is drawn)
       player.noRays = true; held.drop = true; for (const a of held.list) dropArray.call(a);
     }
   } catch (e) { console.warn('roof map skipped', e); }
   held.list.length = 0;
-  game.chores = new Chores();
   if (scaler.attach(game)) resize();
   const spawns = game.spawns = new Spawns(game);
   game.surface = new Surface(game);
@@ -468,7 +475,7 @@ async function boot() {
   const green = GREEN_ON ? (game.green = new BlockGreen(game)) : null;   // the rich street's leaves, pots, covers and pigeons
   // the landmarks not built yet: behind the title, during play, and wherever you arrive (streaming.js)
   const streaming = game.streaming = new Streaming(game, { landmarks, weldPool, takeTrees, standIns: buildings.standIns, countOwners,
-    releaseLandmarkArrays, releaseCanvasTextures, shrinkLandmarkCanvases, hiddenIds, PACK, home: start });
+    releaseLandmarkArrays, releaseCanvasTextures, shrinkLandmarkCanvases, hiddenIds, PACK, home: start, laying });
   let lastStep = 0, wasGround = true;
 
   // ------------------------------------------------------------------ title flyover
@@ -562,7 +569,7 @@ async function boot() {
   const blockProbe = game.blockProbe = new BlockProbe(game), blockShops = game.blockShops = new BlockShops(game);
   // (the campus is drawn: what comes after, the finishing passes' own full-screen shapes among it, is nobody's to skip)
   scene.onAfterRender = () => { endOcclusion(); trees.aim(null); };
-  const castDir = new THREE.Vector3(), view = new THREE.Frustum(), viewM = new THREE.Matrix4(), viewI = new THREE.Matrix4(); let rest = [], restN = -1;
+  const castDir = new THREE.Vector3(), view = new THREE.Frustum(), viewM = new THREE.Matrix4(), viewI = new THREE.Matrix4();
   let drawnAt = null;
   function draw(dt, focus) {
     if (game.space) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; renderer.info.render.frame++; post.render(dt); return; }
@@ -597,16 +604,21 @@ async function boot() {
   }
   // the game by itself: a steady beat (pace.js), nothing that waits for the graphics card (gate.js)
   const pace = game.pace = new Pace(), queue = game.queue = new Backlog(renderer.getContext());
+  let under = 0, drewAt = 0;
   function loop(now) {
     if (B.failed) return;
     requestAnimationFrame(loop);   // (asked for first: a frame that goes wrong must not be the last one)
     if (!pace.tick(now)) return;
     const t0 = performance.now(), dt = Math.min(pace.dt / 1000, 0.1);
+    // While "Getting ready…" covers the screen the picture under it holds still (two of the new place, then one a second):
+    // on a phone the pictures took as long as the building the player waits for. (Sooner while there is something to rehearse.)
+    if (!game.arriving) under = 0; else if (++under > 2 && t0 - drewAt < (gadgets.reh ? 250 : 1000)) return;
+    drewAt = t0;
     queue.tick(); footing.early = true; if (footing.sync) footing.fetch();   // (now, while the graphics card has nothing of this frame yet)
     gate.open(post.scene || scene);
     try { step(dt, true); queue.mark(); } finally { gate.close(); footing.early = false; }
     game.chores.run(pace.target - 3 - (performance.now() - t0));
-    const page = performance.now() - t0; streaming.room = streaming.room * 0.8 + 0.2 * (pace.target - 2.5 - page); pace.took(page, scaler.spare);
+    const page = performance.now() - t0; streaming.page = streaming.page * 0.8 + 0.2 * page; streaming.room = streaming.room * 0.8 + 0.2 * (pace.target - 2.5 - page); pace.took(page, scaler.spare);
     // (a frame that also built landmarks, or that the page itself was busy with, says nothing about the graphics card: the auto
     // quality skips it; and a fast screen's full rate is only ever a bonus)
     if (!pace.fast && page < pace.target * 0.9 && performance.now() - (landmarks.workedAt || 0) > 60 && scaler.sample(pace.dt, pace.target, queue.lag)) resize();
@@ -660,6 +672,19 @@ async function boot() {
   game.sim = sim;
   if (DEV) window.sim = sim;
 
+  // The streets around the start are there before the first picture (asked for here, as late as can be: their thread has
+  // been at it all the while). Their meshes share buffers as the rest do, and their vertices go once they are drawn.
+  await laying.near(bootAll ? Infinity : STREETS_R);
+  if (!params.has('nopool')) try { countViews(scene); (game.pool || (game.pool = [])).push(poolMeshes(THREE, ['roads', 'areas'].map(n => scene.getObjectByName(n)).filter(Boolean), scene)); } catch (e) { console.error('buffer pooling failed', e); }
+  countOwners(scene); if (!params.has('keepcpu')) releaseStreets(scene, THREE);
+  // the streets further out than that: into the scene as they come (the lawn's own picture has them drawn small meanwhile)
+  const letGo = function () { const a = this.array, b = a.buffer; this.array = new a.constructor(0); if (canTransfer && !b.detached) try { b.transfer(0); } catch (e) { /* left to the collector */ } };
+  laying.late = (made) => {
+    restN = -1; if (params.has('keepcpu')) return;
+    for (const m of made) for (const a of [...Object.values(m.geometry.attributes), m.geometry.index]) if (a.onUploadCallback !== letGo) a.onUpload(letGo);
+  };
+  laying.until(() => false).catch((e) => console.error('the ground further out', e));
+
   // compile every material's shader before the first frame (in parallel where the browser can): otherwise the first
   // frame does it all at once and the page freezes for a second or more just as the title appears
   setLoad(0.94, 'Warming up…'); await yieldFrame();
@@ -674,7 +699,7 @@ async function boot() {
   // photo textures: streamed after the start (tests and snapshots wait for them)
   if (params.has('snap')) await loadGreen(quality);
   if (params.has('snap')) { await loadTextures(renderer, true); await loadBlock(renderer, true); } else loadTextures(renderer, false, undefined, isTouch && quality.key === 'low' ? 256 : 0).then(() => loadBlock(renderer));
-  step(1 / 60);
+  step(1 / 60, !params.has('snap'));   // (live: the chores wait for the title)
   hud.showMenu(); title.show();
   if (params.has('play')) hud.startPlay();
   else if (crashed && !params.has('pos') && !params.has('snap')) {

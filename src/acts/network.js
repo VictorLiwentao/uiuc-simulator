@@ -12,6 +12,9 @@ const HOLDS = { ped: (L) => (L.cls === 3 ? 2 : L.cls === 6 ? 0 : 1), bike: (L) =
 const CELL = 80, STEP = 8, ROOMY = 150;
 const BUSY = 2, SQ = 10;   // (markBusy)
 
+// what the lines of a map come down to, worked out once (tools/lay.mjs): where side paths join, which run indoors
+export const planNet = (W) => { const N = new Network(W); return { joins: N.joins, indoor: N.lines.flatMap((l, i) => (l.indoor ? [i] : [])) }; };
+
 // is (x, z) inside the outline r (x, z, x, z ...)?
 const inRing = (r, x, z) => {
   let c = false;
@@ -24,7 +27,7 @@ export class Network {
     // ow: a one-way street (lane code bits 0-1): 1 traffic runs along the points, 2 against them. Cars and buses keep to
     // it; bikes may ride either way.
     this.lines = W.roads.map(([cls, w, flat, , code]) => { const p = []; for (let i = 0; i < flat.length; i += 2) p.push([flat[i] / 10, flat[i + 1] / 10]); const L = [0]; for (let i = 1; i < p.length; i++) L.push(L[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return { cls, w: w / 10, p, L, len: L[L.length - 1], ow: cls <= 1 ? (code || 0) & 3 : 0 }; });
-    this.joinUp();
+    if (W._net) this.join(W._net.joins); else this.joinUp();   // (the built game's map says both: tools/lay.mjs)
     // the streets by the 80 m square they start in (where cars and buses start out: traffic.js pickLine), and the ways people
     // and bikes take by every square they pass through
     this.C = CELL; this.streets = new Map(); this.cells = new Map();
@@ -42,7 +45,8 @@ export class Network {
     this.nodes = new Map();
     this.lines.forEach((l, i) => l.p.forEach((q, vi) => { const k = this.key3(q); let a = this.nodes.get(k); if (!a) this.nodes.set(k, a = []); a.push(i, vi); }));
     this.forks = this.lines.map(() => null);   // (forksOf)
-    this.markIndoor(W);
+    this.inside(W);
+    if (W._net) { for (const l of this.lines) l.indoor = false; for (const i of W._net.indoor) this.lines[i].indoor = true; } else this.markIndoor();
     this.markBusy(W);
     this.open = { ped: new Int8Array(this.lines.length), bike: new Int8Array(this.lines.length) }; this.stamp = 0;
   }
@@ -51,7 +55,7 @@ export class Network {
   // gives that path its corner back.
   joinUp() {
     const G = 16, at = (x, z) => (Math.floor(x / G) + 2048) * 4096 + Math.floor(z / G) + 2048;
-    const path = (l) => l.cls >= 3 && l.cls !== 7, here = new Map(), ends = new Map(); this.joined = 0;
+    const path = (l) => l.cls >= 3 && l.cls !== 7, here = new Map(), ends = new Map(); 
     for (const l of this.lines) if (path(l)) for (const q of l.p) { const k = this.key3(q); here.set(k, (here.get(k) || 0) + 1); }
     this.lines.forEach((l, i) => {
       if (path(l)) for (const q of [l.p[0], l.p[l.p.length - 1]]) if (here.get(this.key3(q)) === 1) {
@@ -74,12 +78,15 @@ export class Network {
         }
       }
     });
+    // line, corner, whose end it is, which end (0 or 1): four numbers each, from the far end of each line, so the places before it still count
     const by = new Map(); for (const e of found) { let a = by.get(e.li); if (!a) by.set(e.li, a = []); a.push(e); }
-    for (const [i, a] of by) {
-      const l = this.lines[i]; a.sort((b, c) => c.j - b.j || c.t - b.t);   // (from the far end, so the places before it still count)
-      for (const e of a) { l.p.splice(e.j, 0, [e.q[0], e.q[1]]); this.joined++; }
-      l.L = [0]; for (let k = 1; k < l.p.length; k++) l.L.push(l.L[k - 1] + Math.hypot(l.p[k][0] - l.p[k - 1][0], l.p[k][1] - l.p[k - 1][1])); l.len = l.L[l.L.length - 1];
-    }
+    this.join([...by.keys()].sort((a, b) => a - b).flatMap((k) => by.get(k).sort((b, c) => c.j - b.j || c.t - b.t).flatMap((e) => [e.li, e.j, e.i, e.q === this.lines[e.i].p[0] ? 0 : 1])));
+  }
+  join(joins) {
+    this.joins = joins; this.joined = joins.length / 4; const at = [], hit = new Set();
+    for (let k = 0; k < joins.length; k += 4) { const p = this.lines[joins[k + 2]].p; at.push(p[joins[k + 3] ? p.length - 1 : 0]); }
+    at.forEach((q, k) => { const l = this.lines[joins[k * 4]]; l.p.splice(joins[k * 4 + 1], 0, [q[0], q[1]]); hit.add(l); });
+    for (const l of hit) { l.L = [0]; for (let k = 1; k < l.p.length; k++) l.L.push(l.L[k - 1] + Math.hypot(l.p[k][0] - l.p[k - 1][0], l.p[k][1] - l.p[k - 1][1])); l.len = l.L[l.L.length - 1]; }
   }
   // at which of line i's points another way joins it: 1 for walkers, 2 for bikes, 3 for both (worked out when first asked)
   forksOf(i) {
@@ -102,19 +109,23 @@ export class Network {
   sq(x, z) { return (Math.floor(x / SQ) + 4096) * 8192 + Math.floor(z / SQ) + 4096; }
   cell(x, z) { return (Math.floor(x / CELL) + 512) * 1024 + Math.floor(z / CELL) + 512; }
   key3(p) { return (Math.round(p[0] / 3) + 8192) * 16384 + Math.round(p[1] / 3) + 8192; }
+  // is there a building at (x, z)? (its outlines are sorted into squares when first asked)
+  inside(W) {
+    const G = 24, at = (x, z) => (Math.floor(x / G) + 2048) * 4096 + Math.floor(z / G) + 2048, polys = []; let bg = null;
+    const sort = () => {
+      bg = new Map(); W.b.forEach((b, bi) => {
+        const r = Float32Array.from(b[0], v => v / 10); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;   // (kept: a typed array is a third of a plain one)
+        for (let i = 0; i < r.length; i += 2) { if (r[i] < x0) x0 = r[i]; if (r[i] > x1) x1 = r[i]; if (r[i + 1] < z0) z0 = r[i + 1]; if (r[i + 1] > z1) z1 = r[i + 1]; }
+        polys.push(r);
+        for (let x = Math.floor(x0 / G); x <= Math.floor(x1 / G); x++) for (let z = Math.floor(z0 / G); z <= Math.floor(z1 / G); z++) { const k = at(x * G + 1, z * G + 1), a = bg.get(k); if (a) a.push(bi); else bg.set(k, [bi]); }
+      });
+    };
+    this.insideB = (x, z) => { if (!bg) sort(); const ids = bg.get(at(x, z)); if (ids) for (const bi of ids) if (inRing(polys[bi], x, z)) return true; return false; };
+  }
   // Paths that run through a building (OSM corridors, arcades, a footway drawn into a shop) are not walked or ridden:
   // agents would pass through walls. A line is indoor when any point more than 1.5 m from its ends lies inside a
   // building footprint.
-  markIndoor(W) {
-    const G = 24, at = (x, z) => (Math.floor(x / G) + 2048) * 4096 + Math.floor(z / G) + 2048, bg = new Map(), polys = [];
-    W.b.forEach((b, bi) => {
-      const r = Float32Array.from(b[0], v => v / 10); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;   // (kept for insideB: a typed array is a third of a plain one)
-      for (let i = 0; i < r.length; i += 2) { if (r[i] < x0) x0 = r[i]; if (r[i] > x1) x1 = r[i]; if (r[i + 1] < z0) z0 = r[i + 1]; if (r[i + 1] > z1) z1 = r[i + 1]; }
-      polys.push(r);
-      for (let x = Math.floor(x0 / G); x <= Math.floor(x1 / G); x++) for (let z = Math.floor(z0 / G); z <= Math.floor(z1 / G); z++) { const k = at(x * G + 1, z * G + 1), a = bg.get(k); if (a) a.push(bi); else bg.set(k, [bi]); }
-    });
-    // is there a building at (x, z)?
-    this.insideB = (x, z) => { const ids = bg.get(at(x, z)); if (ids) for (const bi of ids) if (inRing(polys[bi], x, z)) return true; return false; };
+  markIndoor() {
     for (const L of this.lines) {
       L.indoor = false; if (L.cls <= 2 || L.cls === 7 || L.len < 3) continue;   // (streets and drives never are)
       for (let s = 1.5, i = 1; s <= L.len - 1.5; s += 2) {
