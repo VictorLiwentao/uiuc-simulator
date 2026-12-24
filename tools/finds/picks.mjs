@@ -1,0 +1,31 @@
+// The stashes chosen by hand: the best real places on campus, each with a name and a line of its own. x, z about where and
+// y about how high (place.mjs finds the evenest piece within `seek` metres and the exact height from the drawn building).
+//   [name, x, z, y, kind, text, { seek, high, over (metres free above it: something is over it) }]
+export const PICKS = [
+  ['Behind Alma Mater', -99.3, -281.2, 0, 'g', 'She has had her back to it since 1929. Arms open, eyes front.'],
+  ['The Library Chimney', -93, 280.5, 26.6, 'p', 'Fourteen million books below, and not one about you doing this.'],
+  ['The Union\'s Best Seat', -34.5, -262.5, 22.3, 'p', 'No reservation needed. No stairs either.'],
+  ['Foellinger\'s Front Porch', 0, 129, 16.4, 'p', 'The whole Quad to look at, and one nut to look at it.'],
+  ['The Altgeld Ledge', -89.5, -238.5, 35.2, 'p', 'Best place to hear the bells. Also the loudest.', { seek: 1.8, over: 0.9 }],
+  ['The Press Box Roof', -831, 879, 43.6, 'p', 'Every game, fifty-yard line, no ticket.'],
+  ['The State Farm Center Rim', -750, 1162.5, 16.4, 'p', 'The concert is inside. The view is out here.'],
+  ['The Bell Tower', -3, 499.5, 56.5, 'p', 'Forty-nine bells and one nut.'],
+  ['The Observatory Dome', 91.5, 231, 13.8, 'p', 'The nearest star turned out to be this one.'],
+  ['The Round Barn', 229.5, 1512, 12.1, 'p', 'No corners to hide it in. That was the hard part.'],
+  ['The Morrow Plots Corner', 112, 276, 0, 'g', 'The library went underground so this corn could have its sun. The acorn just moved in.'],
+  ['The Tea Garden', 781, 1625, 0, 'g', 'Take it slowly. Bow a little.', { seek: 1.6 }],
+  ['Top of Green Street', -597, -303, 84, 'p', 'From here every dorm room looks tidy.'],
+  ['The Other High One', -583.5, -349.5, 83, 'p', 'They looked at the tower across the street and said: us too.'],
+  ['The Old Gym Roof', -123, -637.5, 11.8, 'p', 'More than a hundred years of dodgeball, and nobody looked up.'],
+  ['The Armory Roof', -420, 286.5, 32.7, 'p', 'There is a whole running track under your feet.'],
+  ['The Beckman Roof', -51, -867, 27, 'p', 'A great deal of brain research is happening below. None of it on squirrels, sadly.'],
+  ['The Fly Tower at Krannert', 360, -7.5, 29.5, 'p', 'Above the stage, above the lights, above the drama.'],
+  ['Grainger\'s Corner Tower', -7.5, -561, 28.4, 'p', 'The best quiet study spot. No outlets.'],
+  ['Siebel Center\'s Roof', 237, -757.5, 25.4, 'p', 'It is stored in a tree, naturally.'],
+  ['The Natural History Roof', 96, -270, 22, 'p', 'Exhibit A: one acorn, golden, stolen.'],
+  ['The Engineering Hall Roof', 18, -382.5, 25.6, 'p', 'Load tested by one squirrel.'],
+  ['The Virginia\'s Roof', -1560, -1062, 17.6, 'p', 'Best show in town, and you are in it.'],
+  ['The Urbana Free Library', 1520, -453, 9.1, 'p', 'Free to borrow. It is not due back.'],
+  ['Next to the Mammoth', 88.6, -178, 0, 'g', 'He has been guarding it for about twelve thousand years.'],
+  ['The Creek Bridge', -38.2, -433.2, 0.09, 'g', 'Trip trap, trip trap.'],
+];
