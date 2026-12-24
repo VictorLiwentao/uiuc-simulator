@@ -312,7 +312,7 @@ export class Social {
   touchButtons() {
     if (!this.tb) return;
     const want = [];
-    if (this.playing()) {
+    if (this.playing() && !(this.text && this.text.isOpen)) {   // (not while you type: on a small phone the chat box needs their room)
       if (this.jobs.wantsThrow() || this.snow.available()) want.push(['KeyG', this.jobs.wantsThrow() ? 'Throw' : 'Snow', true]);
       if (this.othersCount() || this.jobs.game || this.events.inside()) want.push(['KeyX', 'Chat']);
       if (this.othersCount()) want.push(['KeyZ', 'Ping']);
