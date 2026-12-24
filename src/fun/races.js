@@ -552,7 +552,7 @@ export class Races {
     const S = g.share, share = S && S.race ? (b) => S.race(c, t, b) : null;
     let btn = null;
     const keyC = (e) => { if (e.code === 'KeyC' && !e.repeat && btn) { e.preventDefault(); e.stopImmediatePropagation(); share(btn); } };
-    const card = fun.ui.card(html, [{ label: 'Race again', key: 'R', code: 'KeyR', gold: true, fn: () => this.start(c, true) }, { label: 'Done', key: 'Esc', code: 'Escape' }], () => { removeEventListener('keydown', keyC, true); if (g.state === 'paused') g.state = prev === 'paused' ? 'play' : prev; });
+    const card = fun.ui.card(html, [{ label: 'Race again', key: 'R', code: 'KeyR', gold: true, fn: () => this.start(c, true) }, ...fun.games.onward(modeOf(c)), { label: 'Done', key: 'Esc', code: 'Escape' }], () => { removeEventListener('keydown', keyC, true); if (g.state === 'paused') g.state = prev === 'paused' ? 'play' : prev; });
     if (share) {   // on its own row under Race again / Done
       const row = document.createElement('div'); row.className = 'rc-share';
       row.innerHTML = `<button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5"/></svg>Challenge a friend${isTouch ? '' : ' <kbd>C</kbd>'}</button>`;

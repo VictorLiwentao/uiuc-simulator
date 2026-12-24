@@ -199,7 +199,7 @@ export class WallRun {
       ${r.medal === 'none' ? '' : `<div class="medal" style="background:${{ gold: 'linear-gradient(180deg,#ffe58a,#e0a92b)', silver: 'linear-gradient(180deg,#f2f4f7,#a9b6c6)', bronze: 'linear-gradient(180deg,#f0b98a,#a8652f)' }[r.medal]}">${r.medal[0].toUpperCase()}</div>`}
       <div class="big">${fmtTime(r.t)}</div>${r.best ? '<div class="nb">Best time</div>' : ''}
       <div class="rows"><div><span>Pennies</span><b>${p.got} of ${p.pennies.length}</b></div><div><span>Words</span><b>${r.words} of ${p.words.length}</b></div>${next ? `<div><span>${next[0]} medal</span><b>under ${fmtTime(next[1]).replace(/\.00$/, '')}</b></div>` : ''}</div><div class="rew">${ACORN}+${r.pts}</div>`,
-    [{ label: 'Play again', key: 'R', code: 'KeyR', gold: true, fn: () => this.again() }, { label: 'Leave', key: 'Esc', code: 'Escape', fn: () => this.leave() }]);
+    [{ label: 'Play again', key: 'R', code: 'KeyR', gold: true, fn: () => this.again() }, ...this.fun.games.onward('wall', () => this.leave()), { label: 'Leave', key: 'Esc', code: 'Escape', fn: () => this.leave() }]);
     setTimeout(() => this.fun.award(r.pts, L.name, { noFx: true }), 400);
   }
 

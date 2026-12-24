@@ -19,7 +19,7 @@ const CSS = `
 .stg kbd { font-family: var(--ui); font-weight: 800; font-size: .86em; border: 1.5px solid currentColor; border-bottom-width: 3px; border-radius: 6px; padding: 0 7px; margin: 0 2px; }
 .stg .shout { position: absolute; left: 0; right: 0; top: 23%; text-align: center; font-size: calc(78px * var(--s)); font-weight: 900; line-height: 1; opacity: 0; color: #fff6e2; text-shadow: 0 4px 0 #13294b, 0 0 30px rgba(12,22,40,.75); } .stg .shout small { display: block; font-size: .32em; font-weight: 800; color: #ffcf5a; margin-top: 8px; text-shadow: 0 2px 0 #13294b, 0 0 14px rgba(12,22,40,.8); }
 .stg .shout.go { animation: stgShout 1.25s ease-out; } .stg .shout.sm { font-size: calc(46px * var(--s)); } .stg .shout.hot { color: #ffcf5a; } @keyframes stgShout { 0% { opacity: 0; transform: scale(.5) rotate(-4deg); } 14% { opacity: 1; transform: scale(1.12) rotate(-2deg); } 24% { transform: scale(1) rotate(-2deg); } 74% { opacity: 1; transform: scale(1) rotate(-2deg); } 100% { opacity: 0; transform: translateY(-34px) rotate(-2deg); } }
-.stg .name { position: absolute; left: 0; right: 0; top: 30%; text-align: center; opacity: 0; transition: opacity .4s; text-shadow: 0 3px 24px rgba(0,0,0,.6); } .stg .name.on { opacity: 1; } .stg .name b { display: block; font-size: calc(64px * var(--s)); font-weight: 900; letter-spacing: -.01em; } .stg .name span { font-size: calc(19px * var(--s)); font-weight: 700; }
+.stg .name { padding: 0 18px; box-sizing: border-box; position: absolute; left: 0; right: 0; top: 30%; text-align: center; opacity: 0; transition: opacity .4s; text-shadow: 0 3px 24px rgba(0,0,0,.6); } .stg .name.on { opacity: 1; } .stg .name b { display: block; font-size: calc(64px * var(--s)); font-weight: 900; letter-spacing: -.01em; } .stg .name span { font-size: calc(19px * var(--s)); font-weight: 700; }
 .stg .tip { position: absolute; left: 50%; bottom: calc(34px + var(--sab)); transform: translate(-50%, 10px); padding: 13px 24px; border-radius: 16px; background: #fff6e2; color: #101d36; font-weight: 750; font-size: calc(18px * var(--s)); max-width: 86vw; text-align: center; opacity: 0; transition: opacity .25s, transform .25s; } .stg .tip.on { opacity: 1; transform: translate(-50%, 0); }
 .stg.end .top, .stg.end .x0, .stg.end .tip, .stg.in .top, .stg.in .tip { opacity: 0; visibility: hidden; }
 @media (max-height: 500px) { .stg .top { top: calc(8px + var(--sat)); gap: 6px; } .stg .sum { padding: 3px 14px 4px; min-width: 54px; border-radius: 14px; } .stg .sum b { font-size: 23px; } .stg .sum span { font-size: 11px; } .stg .x0 { top: calc(8px + var(--sat)); } .stg .shout { font-size: 50px; } .stg .shout.sm { font-size: 34px; } .stg .name b { font-size: 46px; } .stg .tip { bottom: calc(14px + var(--sab)); padding: 9px 18px; font-size: 15.5px; } }
@@ -30,8 +30,8 @@ const cap = (t) => t[0].toUpperCase() + t.slice(1);
 
 export class Stage {
   // mood: the campus tune it plays to (music.js); mouse: the mouse plays too (clicks and moves reach .grab)
-  constructor(fun, { id, name, line, css = '', html = '', mood = 'race', mouse = false }) {
-    this.fun = fun; this.g = fun.g; this.o = { id, name, line, css, html, mouse }; this.id = id; this.mood = mood; this.on = false; this.t = 0; this.tipT = 0; this.fov = 60; this.card = null;
+  constructor(fun, { id, name, line, css = '', html = '', mood = 'race', mouse = false, game = id }) {
+    this.fun = fun; this.g = fun.g; this.o = { id, name, line, css, html, mouse, game }; this.id = id; this.mood = mood; this.on = false; this.t = 0; this.tipT = 0; this.fov = 60; this.card = null;
     this.onKey = (e) => {
       if (document.querySelector('.fun-card') || e.metaKey || e.ctrlKey || e.altKey) return; const c = e.code;
       const mine = c === 'Escape' ? (this.leave(), true) : c === 'KeyR' && !e.repeat ? (this.again && this.again(), true) : this.key(c, true, e.repeat); if (mine) { e.preventDefault(); e.stopImmediatePropagation(); }
@@ -71,7 +71,7 @@ export class Stage {
   result(r, { title, big, small = '', rows = [], again = 'Again', fmt = String }) {
     this.el.classList.add('end'); this.hush(); const L = [...rows]; if (r.next) L.push([`${cap(r.next[0])} medal`, fmt(r.next[1])]);
     this.card = this.fun.ui.card(`<div class="k">${this.o.name}</div><h2>${title}</h2>${r.medal === 'none' ? '' : `<div class="medal" style="background:${MEDAL[r.medal]}">${r.medal[0].toUpperCase()}</div>`}<div class="big">${big}</div>${small ? `<div class="k" style="opacity:.8">${small}</div>` : ''}${r.best ? '<div class="nb">Best so far</div>' : ''}<div class="rows">${L.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div><div class="rew">${ACORN}+${r.pts}</div>`,
-      [{ label: again, key: 'R', code: 'KeyR', gold: true, fn: () => { this.card = null; if (this.on) this.again(); } }, { label: 'Leave', key: 'Esc', code: 'Escape', fn: () => { this.card = null; this.leave(); } }]); setTimeout(() => this.fun.award(r.pts, this.o.name, { noFx: true }), 400);
+      [{ label: again, key: 'R', code: 'KeyR', gold: true, fn: () => { this.card = null; if (this.on) this.again(); } }, ...this.fun.games.onward(this.o.game, () => { this.card = null; this.leave(); }), { label: 'Leave', key: 'Esc', code: 'Escape', fn: () => { this.card = null; this.leave(); } }]); setTimeout(() => this.fun.award(r.pts, this.o.name, { noFx: true }), 400);
   }
   update(dt) { this.t += dt; if (!this.on) { if (this.idle) this.idle(dt); return; } if (this.tipT > 0 && (this.tipT -= dt) <= 0) this.ui.tip.classList.remove('on'); this.each(dt); if (this.on) this.lens(dt); }
   // the camera: camera(dt, c) places it and says how wide it sees

@@ -51,13 +51,18 @@ export class Games {
     this.add({ id: 'wall', name: 'Wall run', place: 'Lincoln Hall', blurb: 'Jump into the wall and run along its ledges.', icon: 'wall', at: () => { const w = fun.wall, d = w && w.doors && w.doors[0]; return d && d.spot ? [d.spot.x ?? d.spot[0], d.spot.z ?? d.spot[1]] : null; }, record: () => { const W = Object.values(s().walls || {})[0]; return W && W.time ? `Best ${fmtTime(W.time)}${W.medal && W.medal !== 'none' ? ` · ${W.medal}` : ''}` : ''; } });
     this.add({ id: 'bowl', name: 'The Long Lane', place: 'Illini Union, south lawn', blurb: 'You are the ball. One roll over the Quad, ten racks, one loop.', icon: 'bowl', at: [LANE.x, LANE.z + 2.4], record: () => { const r = s().lane || {}; return r.best ? `Best ${r.best} of 300${r.medal && r.medal !== 'none' ? ` · ${r.medal}` : ''}` : ''; } });
     this.add({ id: 'slap', name: 'Break the Ice', place: 'Ice Arena', blurb: 'The game starts in a minute and the rink is full of ice. Shoot it to bits.', icon: 'slap', door: 'ice-arena', spot: 'slap', record: () => { const r = s().rink || {}; return r.best ? `Best ${r.best}${r.medal && r.medal !== 'none' ? ` · ${r.medal}` : ''}` : ''; } });
-    this.add({ id: 'climb', name: 'High Tide', place: 'ARC, outdoor pool', blurb: 'The pool will not stop filling. Leap from hold to hold, a hundred metres up.', icon: 'climb', at: [TIDE.x, TIDE.z], record: () => { const r = s().tide || {}; return r.time ? `Bell in ${r.time.toFixed(1)} s` : r.best ? `Best ${r.best} m` : ''; } });
+    this.add({ id: 'climb', name: 'High Tide', place: 'ARC, outdoor pool', blurb: 'The pool will not stop filling. Leap from hold to hold, a hundred meters up.', icon: 'climb', at: [TIDE.x, TIDE.z], record: () => { const r = s().tide || {}; return r.time ? `Bell in ${r.time.toFixed(1)} s` : r.best ? `Best ${r.best} m` : ''; } });
     this.add({ id: 'planet', name: 'Worlds in the telescope', place: 'The Observatory', blurb: `Four big round worlds to run, swing and jump around, with ${GLASS} pieces of glass to find.`, icon: 'planet', at: [SPOT.x, SPOT.z - 1], record: () => { const n = pieces(s()), r = (s().planets || {}).quad; return [n ? `${n} of ${GLASS} pieces` : '', r && r.time ? `Four Moons ${fmtTime(r.time)}` : ''].filter(Boolean).join(' · '); } });
     this.add({ id: 'tower', name: 'The Full Peal', place: 'McFarland Bell Tower, South Quad', blurb: 'Bricks fall from the bells. Fill the rows to ring them.', icon: 'blocks', at: () => [fun.tower.spot.x, fun.tower.spot.z], record: () => { const r = s().tower || {}; return r.best ? `Best ${r.best.toLocaleString()} · ${r.rows || 0} rows` : ''; } });
     this.add({ id: 'bell', name: 'Chime Hero', place: 'Altgeld Hall', blurb: 'Play the tower\'s bells over the whole campus.', icon: 'bell', at: [-81.5, -244.9], go: () => fun.tabs.go(-80.5, -243, 'Altgeld Hall'), record: () => { const n = Object.values(s().songs || {}).filter(x => x && x.best).length; return n ? `${n} song${n > 1 ? 's' : ''} played` : ''; } });
   }
   add(e) { const i = this.list.findIndex(x => x.id === e.id); if (i >= 0) this.list[i] = e; else this.list.push(e); return e; }
   get(id) { return this.list.find(x => x.id === id); }
+  // the button on a results card for the nearest game you have not played yet (none left: no button). leave: what to do first
+  onward(id, leave) {
+    const P = this.fun.g.player.pos, far = (e) => { const p = this.spots(e)[0]; return p ? Math.hypot(p[0] - P.x, p[1] - P.z) : 1e9; };
+    const e = this.list.filter(e => e.id !== id && !(e.record && e.record()) && far(e) < 1e9).sort((a, b) => far(a) - far(b))[0]; return e ? [{ label: `Try ${e.name}`, key: 'N', code: 'KeyN', fn: () => { if (leave) leave(); this.go(e); } }] : [];
+  }
   // where it is: a list of [x, z], none if it is not to be found
   spots(e) {
     if (e.door) { const I = this.fun.g.interiors, d = I && I.doors.find(d => d.key === e.door); return d ? [[d.x + (d.nx || 0) * 1.6, d.z + (d.nz || 0) * 1.6]] : []; }

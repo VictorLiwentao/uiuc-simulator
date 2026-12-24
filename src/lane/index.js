@@ -21,7 +21,7 @@ const RUN = ['', 'Strike!', 'Double!', 'Turkey!', 'Four in a row!', 'Five in a r
 
 export class LongLane extends Stage {
   constructor(fun) {
-    super(fun, { id: 'lane', name: 'The Long Lane', line: 'One roll. Ten racks. You are the ball.', css: CSS, mood: 'band', html: `<div class="sum"><span>Score</span><b>0</b></div><div class="fr">${'<i></i>'.repeat(10)}</div>` }); this.aim = aim; const g = this.g;   // (mood: the music it asks for, music.js; aim: for the checks' robot)
+    super(fun, { id: 'lane', game: 'bowl', name: 'The Long Lane', line: 'One roll. Ten racks. You are the ball.', css: CSS, mood: 'band', html: `<div class="sum"><span>Score</span><b>0</b></div><div class="fr">${'<i></i>'.repeat(10)}</div>` }); this.aim = aim; const g = this.g;   // (mood: the music it asks for, music.js; aim: for the checks' robot)
     this.v = new THREE.Vector3(); this.w = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.m = new THREE.Matrix4(); this.a = [0, 0, 0]; this.F = { p: [0, 0, 0], t: [0, 0, 0], n: [0, 0, 0], r: [0, 0, 0] };
     const mk = this.mark = fun.fx.marker('★', 0.045); mk.visible = false; mk.position.set(SPOT.x, 3.2, SPOT.z); g.scene.add(mk);
     // the way in: a ball as tall as you on the grass below the terrace, looking for company

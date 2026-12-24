@@ -400,7 +400,7 @@ export class DiscGolf {
       <div class="rows"><div><span>Par</span><b>${par}</b></div>${rec.best ? `<div><span>Your best round</span><b>${rec.best}</b></div>` : ''}</div>
       ${pts ? `<div class="rew">${ACORN}+${pts}</div>` : ''}`;
     const prev = g.state; g.state = 'paused'; const back = () => { if (g.state === 'paused') g.state = prev === 'paused' ? 'play' : prev; };
-    fun.ui.card(html, [{ label: 'Play again', key: 'R', code: 'KeyR', gold: true, fn: () => this.startHole(0) }, { label: 'Done', key: 'Esc', code: 'Escape' }], back);
+    fun.ui.card(html, [{ label: 'Play again', key: 'R', code: 'KeyR', gold: true, fn: () => this.startHole(0) }, ...fun.games.onward('golf'), { label: 'Done', key: 'Esc', code: 'Escape' }], back);
     if (pts) setTimeout(() => fun.award(pts, 'Round of disc golf'), 600);
   }
 }

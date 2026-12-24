@@ -21,7 +21,7 @@ const CSS = `
 
 export class HighTide extends Stage {
   constructor(fun) {
-    super(fun, { id: 'tide', name: 'High Tide', line: 'The pool will not stop filling. Climb.', css: CSS, mouse: true, html: `<div class="sum"><span>Height</span><b>0 m</b></div><div class="ducks">${DUCK.repeat(DUCKS)}</div>` });
+    super(fun, { id: 'tide', game: 'climb', name: 'High Tide', line: 'The pool will not stop filling. Climb.', css: CSS, mouse: true, html: `<div class="sum"><span>Height</span><b>0 m</b></div><div class="ducks">${DUCK.repeat(DUCKS)}</div>` });
     this.choose = choose; this.v = new THREE.Vector3(); this.w = new THREE.Vector3(); this.m = new THREE.Matrix4(); const mk = this.mark = fun.fx.marker('★', 0.045); mk.visible = false; mk.position.set(SPOT.x, 2.9, SPOT.z); this.g.scene.add(mk);
   }
   prompt(P) { if (this.on || this.g.indoors || P.y > 1.5) return null; const d = Math.hypot(P.x - SPOT.x, P.z - SPOT.z); return d < 3.4 ? { d: Math.max(0.5, d - 1), label: 'Climb: High Tide', onInteract: () => this.enter() } : null; }

@@ -137,7 +137,7 @@ export class QuadTag {
       this.stop(); const prev = g.state; g.state = 'paused';
       const html = `<div class="k">Quad Tag</div>${medal === 'none' ? '' : `<div class="medal" style="background:${{ gold: 'linear-gradient(180deg,#ffe58a,#e0a92b)', silver: 'linear-gradient(180deg,#f2f4f7,#a9b6c6)', bronze: 'linear-gradient(180deg,#f0b98a,#a8652f)' }[medal]}"></div>`}<h2>${medal === 'none' ? 'They got away' : `${medal[0].toUpperCase() + medal.slice(1)}!`}</h2><div class="big">${n}</div><div class="k" style="opacity:.8">caught</div>${best && rec.rounds > 1 ? '<div class="nb">New best</div>' : ''}
         <div class="rows"><div><span>Longest streak</span><b>×${R.best}</b></div>${best ? '' : `<div><span>Your best</span><b>${rec.top || n}</b></div>`}${next ? `<div><span>${next[0][0].toUpperCase() + next[0].slice(1)}</span><b>${next[1]}</b></div>` : ''}</div><div class="rew">${ACORN}+${pts}</div>`;
-      fun.ui.card(html, [{ label: 'Play again', key: 'R', code: 'KeyR', gold: true, fn: () => this.start(true) }, { label: 'Done', key: 'Esc', code: 'Escape' }], () => { if (g.state === 'paused') g.state = prev === 'paused' ? 'play' : prev; });
+      fun.ui.card(html, [{ label: 'Play again', key: 'R', code: 'KeyR', gold: true, fn: () => this.start(true) }, ...fun.games.onward('tag'), { label: 'Done', key: 'Esc', code: 'Escape' }], () => { if (g.state === 'paused') g.state = prev === 'paused' ? 'play' : prev; });
       setTimeout(() => fun.award(pts, 'Quad Tag'), 600);
     };
   }
