@@ -12,6 +12,7 @@
 //    on what is heard), every mood at every level and in a fight (as loud as the others, no hole, no clipping), the
 //    clockwork at exactly 120 beats a minute in what comes out of the speaker, and every sound of
 //    src/planets/world-sound.js against the music it is heard over (WANT). --level prints the table LEVEL for that file.
+// 4. The full-screen games (--games: only this, and the notes): every sound of src/lane, src/tide and src/rink against their music.
 // --out also writes each scene, mixed, as a WAV.
 import fs from 'node:fs'; import path from 'node:path'; import { spawn } from 'node:child_process';
 import { Piece, MOODS, CH, pc } from '../src/audio/score.js';
@@ -111,7 +112,7 @@ export async function studio(port = PORT) {
 }
 // runs in the page
 async function setup() {
-  const [{ Audio }, { Music }, { GadgetAudio }, { Bank }, { blank }, { bus }, { Sfx }, { WorldSound }, { BANK }] = await Promise.all(['/src/acts/audio.js', '/src/music.js', '/src/gadgets/audio.js', '/src/audio/bank.js', '/src/audio/foley.js', '/src/bus.js', '/src/fun/sfx.js', '/src/planets/world-sound.js', '/src/audio/bank-data.js'].map(f => import(f)));
+  const [{ Audio }, { Music }, { GadgetAudio }, { Bank }, { blank }, { bus }, { Sfx }, { WorldSound }, { BANK }, { LaneSound }, { TideSound }, { RinkSound }] = await Promise.all(['/src/acts/audio.js', '/src/music.js', '/src/gadgets/audio.js', '/src/audio/bank.js', '/src/audio/foley.js', '/src/bus.js', '/src/fun/sfx.js', '/src/planets/world-sound.js', '/src/audio/bank-data.js', '/src/lane/sound.js', '/src/tide/sound.js', '/src/rink/sound.js'].map(f => import(f)));
   let packs = null;
   const seed = (n) => { let a = n >>> 0; Math.random = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   // o: { sec, mood, f, music, fx: which are heard, volume, score, stem: 'tune' or 'rest' of the score, dip: false keeps it from stepping back, synth: without the recordings, skip: seconds of the piece already played, world and wm: one of the big worlds, by the bus events }
@@ -123,7 +124,7 @@ async function setup() {
     const el = o.mood === 'night' ? -20 : 40, W = { rain: 0, snow: 0 }, g = { state: o.mood === 'title' ? 'title' : 'play', activities: { audio: a }, env: { hour: el < 0 ? 22 : 13, state: { el } }, weather: { cur: W }, player: { pos: { x: 0, y: 0, z: 0 } } };
     const m = g.music = new Music(g, { ctx: c, volume: o.score ?? 0.5, ambience: !!o.ambience, now: () => c.currentTime }); m.forced = o.mood || 'day'; if (o.world) { bus.emit('space', { on: true, world: o.world }); bus.emit('worldmusic', o.wm || {}); m.forced = null; } const G = new GadgetAudio(g), S = a.foley.S = blank(); S.v = 0;
     const done = new Set(), last = {}; let T = 0, key = 0, d = 128 / 48000, peak = 0, nodes = 0;
-    const x = { WS: new WorldSound(new Sfx({ g })), a, G, bus, S, W, m, g, once: (at, fn) => { const k = ++key; if (T >= at && !done.has(k)) { done.add(k); fn(); } }, every: (s, fn) => { const k = ++key; if (last[k] === undefined || T >= last[k] + s - 1e-6) { last[k] = last[k] === undefined ? T : last[k] + s; fn(); } }, at: (per, o, fn) => { const k = ++key, n = Math.floor((T - o) / per); if (n >= 0 && n !== last[k]) { last[k] = n; fn(); } } };
+    const sfx = new Sfx({ g }), x = { WS: new WorldSound(sfx), lane: new LaneSound(sfx), tide: new TideSound(sfx), rink: new RinkSound(sfx), a, G, bus, S, W, m, g, once: (at, fn) => { const k = ++key; if (T >= at && !done.has(k)) { done.add(k); fn(); } }, every: (s, fn) => { const k = ++key; if (last[k] === undefined || T >= last[k] + s - 1e-6) { last[k] = last[k] === undefined ? T : last[k] + s; fn(); } }, at: (per, o, fn) => { const k = ++key, n = Math.floor((T - o) / per); if (n >= 0 && n !== last[k]) { last[k] = n; fn(); } } };
     if (o.music === false) m.useMusic = false;
     if (o.stem) { const mk = m.make.bind(m); m.make = (k) => { const t = mk(k), P = t.piece, bg = P.begin.bind(P), cut = () => { const strip = (s) => { s = { ...s }; if (o.stem === 'tune') for (const q of ['pad', 'bass', 'bass2', 'ost', 'ost2', 'arp', 'cnt', 'beat', 'comp', 'pizz', 'glk', 'oom', 'chop', 'toll', 'line', 'hit', 'swell', 'fill']) delete s[q]; else for (const q of ['mel', 'harm']) delete s[q]; if (s.more) s.more = s.more.map(strip); return s; }; if (!P.sec.rest) P.sec = strip(P.sec); }; P.begin = () => { bg(); cut(); }; cut(); return t; }; }
     if (o.skip) { const mk = m.make.bind(m); m.make = (k) => { const t = mk(k); if (o.skip) { let s = 0; while (s < o.skip) s += t.piece.next(0, () => {}); while (t.piece.b < t.piece.n) t.piece.next(0, () => {}); t.join(m.wm); while (o.start && t.piece.name !== o.start) { t.piece.begin(); } if (!o.start && t.piece.sec.rest) t.piece.begin(); } return t; }; }
@@ -133,6 +134,21 @@ async function setup() {
   };
 }
 
+// ---------------------------------------------------------------- the games
+// every sound of the full-screen games, LU over the music of that game: a single one at its loudest 0.4 s, one that goes on (from 0.5 s to 2.5 s)
+// while it does. What you do is heard, a tick is less, and the big moments are the loudest. A game added to src/fun/index.js gets its line here;
+// (short knocks run into the limiter: -4 is as loud as they get.) --level works out LEVEL for its sound.js (src/fun/loud.js)
+const GAMES = {
+  lane: ['band', { 'pin(false)': 0, 'crash(false)': 3, 'crash(true)': 6, 'strike(2)': 6, 'some(5)': 2, 'none()': 1, 'hop()': 1, 'down(8)': 1, 'gutter()': 2, 'leap()': 4, 'board(3)': -6, 'bells(5)': 7 }, { 'roll(12,true,false,t*12,1)': -5, 'roll(30,true,false,t*30,1)': 0 }],
+  tide: ['race', { 'leap(false,0.8)': 1, 'leap(true,0.8)': 2, 'catch(40,3)': 3, 'spring()': 4, 'crumble()': 2, 'splash()': 5, 'quack()': 0, 'nut(2)': 2, 'bell()': 8, 'pull(0.7)': -7 }, { 'water(12)': -14, 'water(1)': -1 }],
+  rink: ['race', { 'shot(false)': -4, 'shot(true)': 0, 'break(4,false)': 1, 'break(12,true)': 8, 'crack(9)': -1, 'miss()': -2, 'clear(3)': 4, 'horn()': 5, 'tick(3)': -3, 'wind(1)': -6 }, {}],
+};
+async function games(st) {
+  for (const id in GAMES) { const [mood, one, on] = GAMES[id], base = loud(await st.render({ sec: 14, mood, skip: 20, fx: false }), 4).I, add = {}; console.log(`\n${id}, over the ${mood} music (${base.toFixed(1)} LUFS)   above   wanted`);
+    for (const [T, go] of [[one, 0], [on, 1]]) for (const f in T) { const r = await st.render({ sec: go ? 3 : 3.2, mood, music: false, f: go ? `(S,t,x)=>{S.on=false;if(t>0.5)x.${id}.${f};}` : `(S,t,x)=>{S.on=false;x.once(0.5,()=>x.${id}.${f});}` }), F = loud(r, go ? 1.2 : 0.4, 3.2), d = (go ? F.I : F.max) - base, n = f.replace(/\(.*/, ''); (add[n] || (add[n] = [])).push(T[f] - d); console.log(`  ${f.padEnd(34)} ${d.toFixed(1).padStart(6)}   ${T[f]}`);
+      if (Math.abs(d - T[f]) > 3) fail(id, f, d < T[f] ? 'is lost under the music' : 'is too loud'); if (F.peak > -1) fail(id, f, `peaks too high (${F.peak.toFixed(1)} dBFS)`); }
+    if (process.argv.includes('--level')) { const { LEVEL } = await import(`../src/${id}/sound.js`); console.log('export const LEVEL = { ' + Object.entries(add).map(([n, a]) => `${n}: ${((LEVEL[n] || 0) + a.reduce((x, y) => x + y, 0) / a.length).toFixed(1).replace(/\.0$/, '')}`).join(', ') + ' };'); } }
+}
 // ---------------------------------------------------------------- the big worlds
 // how loud each sound of WorldSound is at its loudest 0.4 s (or while it goes on), LU over the music at level 2; a tick is short, so less is enough;
 // the king is only heard over the music of a fight, which is about 3 LU louder still
@@ -173,7 +189,8 @@ function tempo([L, R]) {
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
   const st = await studio(); if (out) fs.mkdirSync(out, { recursive: true });
   try {
-    if (!only) await worlds(st);
+    if (process.argv.includes('--games')) { await games(st); await st.close(); console.log(bad ? `\n${bad} problem(s)` : '\nall good'); process.exit(bad ? 1 : 0); }
+    if (!only) { await games(st); await worlds(st); }
     if (process.argv.includes('--worlds')) { await st.close(); console.log(bad ? `\n${bad} problem(s)` : '\nall good'); process.exit(bad ? 1 : 0); }
     console.log('\nscene                     score   effects   above   wanted     (LUFS, both sliders where they start; the score stepping back)');
     for (const k in SCENES) {

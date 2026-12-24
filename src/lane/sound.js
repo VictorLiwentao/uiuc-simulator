@@ -1,8 +1,10 @@
 // The Long Lane: what you hear. The roll of the ball (one low noise that follows its speed, with a knock at every joint of the
 // boards), pins that clatter, more of them the louder, the hop, the leap and the tower's bells at the end.
+import { loud } from '../fun/loud.js';
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12), clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+export const LEVEL = { pin: 15.3, crash: 6.8, strike: 5.5, some: 16.8, none: 12.4, hop: 13.8, down: 9, gutter: 12.2, leap: 10.2, board: 19, bells: 0.9, roll: -6.4 };   // dB, by method: tools/sound-check.mjs --games --level
 export class LaneSound {
-  constructor(sfx) { this.s = sfx; this.seam = 0; this.n = 0; }
+  constructor(sfx) { loud(this, sfx, LEVEL); this.seam = 0; this.n = 0; }
   get c() { return this.s.ctx; }
   start() {
     const c = this.c; if (!c || this.src) return; const n = c.sampleRate * 2, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); let q = 0; for (let i = 0; i < n; i++) { q = q * 0.97 + (Math.random() * 2 - 1) * 0.12; d[i] = q; } for (let i = 0; i < 2000; i++) { const k = i / 2000; d[i] = d[i] * k + d[n - 2000 + i] * (1 - k); }
@@ -11,7 +13,7 @@ export class LaneSound {
   stop() { const c = this.c; if (this.src) { try { this.g.gain.setTargetAtTime(0, c ? c.currentTime : 0, 0.05); this.src.stop((c ? c.currentTime : 0) + 0.3); } catch { /* it has stopped */ } this.src = null; } }
   // each frame: how fast, on the boards or not, in a gutter or not
   roll(v, on, gut, s, slow) {
-    const c = this.c; if (!c) return; if (!this.src) this.start(); const k = clamp(v / 30, 0, 1.2); this.g.gain.setTargetAtTime(on ? 0.12 + 0.34 * k : 0.0001, c.currentTime, 0.04); this.f.frequency.setTargetAtTime((gut ? 900 : 130 + 520 * k) * (0.5 + 0.5 * slow), c.currentTime, 0.05); this.src.playbackRate.setTargetAtTime((0.7 + 0.7 * k) * (0.4 + 0.6 * slow), c.currentTime, 0.05);
+    const c = this.c; if (!c) return; if (!this.src) this.start(); const k = clamp(v / 30, 0, 1.2); this.g.gain.setTargetAtTime(on ? (0.12 + 0.34 * k) * this.k : 0.0001, c.currentTime, 0.04); this.f.frequency.setTargetAtTime((gut ? 900 : 130 + 520 * k) * (0.5 + 0.5 * slow), c.currentTime, 0.05); this.src.playbackRate.setTargetAtTime((0.7 + 0.7 * k) * (0.4 + 0.6 * slow), c.currentTime, 0.05);
     const j = Math.floor(s / 4); if (on && !gut && j !== this.seam) { this.seam = j; this.s.tone(92 + 30 * k, 0, 0.07, 'sine', 0.05 + 0.05 * k, 0.002, null, 60); }
   }
   // a pin: hollow maple, two knocks close together
