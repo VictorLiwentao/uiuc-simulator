@@ -29,12 +29,20 @@ const CSS = `
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {   /* (its place on a phone: hudlayout.js) */
   #fun-race { width: max-content; max-width: 92vw; } #fun-race::before { content: ''; position: absolute; inset: -12px -30px -8px; z-index: -1; background: radial-gradient(closest-side, rgba(8,14,28,.58), rgba(8,14,28,.42) 55%, rgba(8,14,28,0)); } #fun-race .t { font-size: calc(34px * var(--s)); } #fun-race .r { font-size: calc(15.5px * var(--s)); } #fun-race .m { font-size: calc(13px * var(--s)); text-wrap: balance; } #fun-race .m.say, #fun-race .m .how { font-size: calc(14.5px * var(--s)); padding: 6px 14px; } #fun-race .m.say { margin-top: 6px; } #fun-race .b { margin-top: 6px; }
 }
+/* outside on a phone: beside the map, where the compass was, so the middle stays clear for where you are going; the hint low, over your thumbs */
+@media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
+  body.in-game:not(.g-room) #fun-race { left: calc(140px + var(--sal, 0px)); top: calc(54px + var(--sat)); transform: none; text-align: left; max-width: calc(100vw - 150px); } body.in-game:not(.g-room) #fun-race::before { inset: -8px -22px -8px -16px; background: radial-gradient(farthest-side, rgba(8,14,28,.5), rgba(8,14,28,.36) 60%, rgba(8,14,28,0)); }
+  body.in-game:not(.g-room) #fun-race .b { margin-top: 6px; } body.in-game:not(.g-room) #fun-race .m.say { display: none; } body.in-game:not(.g-room) #fun-tip.on { display: block; } body.in-game #speedo { display: none !important; }
+  #fun-tip { bottom: calc(var(--low, 120px) + 66px); max-width: 90vw; font-size: calc(16px * var(--s)); padding: 7px 16px; text-wrap: balance; }
+}
+@media (max-width: 700px) and (orientation: portrait) { body.in-game:not(.g-room, .g-suit) #fun-tip { bottom: calc(160px + var(--sab)); } body.in-game:not(.g-room, .g-suit) #fun-meter { bottom: calc(118px + var(--sab)); } }   /* (one row of buttons here) */
+@media (pointer: coarse) and (max-height: 500px) { body.in-game:not(.g-room) #fun-race { top: calc(8px + var(--sat)); max-width: calc(50vw - 170px); } #fun-tip { bottom: calc(60px + var(--sab)); max-width: 56vw; } }
 /* The quiet screen: while a game has your hands (fun.hands() puts these classes on <body>) only that game is on it, with the menu,
    your acorns and the map. Messages fade rather than go: one that is up but can't be seen keeps its time (hudlayout.js waiting()) and is back after */
 body.in-game :is(#guide, #banner, #toasts, #celebrate, #sem-up, #soc-panel, #soc-card, #soc-feed, #sky-streak, #fun-polaroid, #chatter) { opacity: 0 !important; }
 body.in-game :is(#guide, #toasts, #soc-panel, #soc-card, #sky-streak), body.in-game :is(#guide, #toasts, #soc-panel, #soc-card, #sky-streak) * { pointer-events: none !important; }
 body.in-game :is(#travel, #ttravel, #hint, #goal, #fun-qhud, #soc-tb), body:is(.g-golf, .g-race, .g-tag) #prompt,
-body.g-room :is(#mini, #compass, #speedo), body.g-golf #speedo, body.in-game #compass { display: none !important; }
+body.g-room :is(#mini, #compass, #speedo), body:is(.g-golf, .g-tag) #speedo, body.in-game #compass { display: none !important; }
 /* the round buttons on a phone: the ones this game uses (tag: Throw is your dive) */
 body.in-game #tbtns .tb:is(:not([data-role]), [data-role="act"], [data-role="light"]), body.in-game #tbtns [data-role="wave"], body:is(.g-bike, .g-suit) #tbtns [data-role="throw"], body:is(.g-golf, .g-tag) #tbtns [data-role="jump"], body.g-room #tbtns [data-role="jump"] { display: none !important; }
 body.in-game #tbtns { display: flex; justify-content: flex-end; } body.g-room #tbtns .tb { width: 84px; height: 84px; font-size: 16px; }
@@ -65,7 +73,7 @@ export class GameHud {
     this.el.style.display = 'block';
   }
   // (html; written only when it changes)
-  set(big, line, small, say = false) {
+  set(big, line, small, say = small == null && this.say) {
     const a = [big, line, small]; for (let i = 0; i < 3; i++) if (a[i] != null && a[i] !== this.last[i]) { this.last[i] = a[i]; this.parts[i].innerHTML = a[i]; if (i === 2) this.hint(say); }
     if (this.say !== say) { this.say = say; this.parts[2].classList.toggle('say', say); this.hint(say); }
   }

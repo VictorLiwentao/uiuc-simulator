@@ -53,7 +53,7 @@ export class QuadTag {
     this.act = R.p.map((_, i) => i ? fun.actors.get(i - 1).show(null) : null); for (const a of this.act) if (a) { a.tagFar = 60; a.tagCol = null; a.drawTag(); a.bub = 0; a.lean.rotation.x = 0; }
     const y = R.p[0]; P.pos.set(y.x, 0, y.z); P.speed = 0; P.facing = g.rig.yaw = 0; g.rig.pitch = 0.2; g.rig.hasHead = false; const m = this.me; m.x = y.x; m.z = y.z; m.vx = m.vz = 0; m.f = 0;
     this.on = true; this.count = again ? 1.2 : 2.4; this.cd = 9; this.calls = 0; this.stop0 = 0; this.tap = false; this.best0 = this.rec().top || 0; this.gone = false; this.dives = 0; this.dv = null;
-    this.edge.visible = true; this.pad.visible = false; 
+    this.edge.visible = true; this.pad.visible = false;
     fun.gameHud.open(this, [{ id: 'retry', label: 'Again', key: 'R', code: 'KeyR', fn: () => { this.stop(); this.start(true); } }, { id: 'quit', label: 'Quit', key: 'Backspace', code: 'Backspace', fn: () => { this.stop(); g.hud.toast('Quad Tag', 'The ring on the lawn starts a new round.', 2600); } }]);
     const B = g.input.touchRoot && g.input.touchRoot.querySelector('[data-role="throw"]'); if (B && !this.btn) { this.btn = B; this.word = B.textContent; B.textContent = 'Dive'; }
     fun.track(); bus.emit('tag', { phase: 'start' });
@@ -86,7 +86,7 @@ export class QuadTag {
     else for (const e of R.step(Math.min(dt, 0.05), m)) this.event(e);
     if (!this.on) return;
     const D = R.dive, F = P.foot.m; if (D) {   // the body: headlong, straight at them; a miss ends on the belly
-      if (this.dv !== D) { this.dv = D; F.up('leap', 3.4, 'leap'); F.mode = 'dive'; F.vy = 3; }
+      if (this.dv !== D) { this.dv = D; F.mode = 'dive'; F.vy = 3; F.t = 0; F.air = 1; F.buf = 0; F.stage = 0; F.cut = true; }   // (set by hand: it is the game's dive, not one of your moves to collect)
       P.facing = D.f; P.speed = this.stop0 > 0 ? 0 : DIVE.v; fun.fx.emit('spark', P.pos.x, P.pos.y + 0.7, P.pos.z, ZOOM);
     } else if (this.dv) { this.dv = null; }
     this.draw(dt); this.hud(dt);
@@ -101,7 +101,7 @@ export class QuadTag {
       const next = MEDALS.find(m => m[1] <= R.score && m[1] > R.score - e.pts); if (next) { fun.ui.countdown(`${next[0][0].toUpperCase() + next[0].slice(1)}!`, true); fun.sfx.fanfare(next[0]); }
       a[e.who].waveT = 0.8;
     } else if (e.k === 'dive') { fun.sfx.throw(); fun.sfx.whoosh(); this.dives++; if (g.rig.fovKick !== undefined) g.rig.fovKick += 5; }
-    else if (e.k === 'miss') { fun.sfx.thud(); if (e.who > 0) fun.ui.callout('Too far!', '#9fe8ff'); }
+    else if (e.k === 'miss') { g.player.speed = Math.min(g.player.speed, 7); fun.sfx.thud(); if (e.who > 0) fun.ui.callout('Too far!', '#9fe8ff'); }
     else if (e.k === 'gold') { fun.sfx.sparkle(); fun.ui.callout(`${a[e.who].name} is golden!`, '#ffd84d'); }
     else if (e.k === 'taunt') { const c = a[e.who]; if (c) { c.drawTag(TAUNTS[(this.calls++) % TAUNTS.length]); c.bub = 1.5; c.waveT = 1.5; } }
     else if (e.k === 'hurry') fun.sfx.beep(true);
@@ -122,11 +122,11 @@ export class QuadTag {
   hud() {
     const R = this.round, fun = this.fun, left = Math.ceil(R.left), M = fun.ui.meter, next = [...MEDALS].reverse().find(m => m[1] > R.score);
     if (left <= 5 && left !== this.lastS && left > 0) { this.lastS = left; fun.sfx.beep(); } else if (left > 5) this.lastS = 0;
-    M.classList.add('on'); M.querySelector('.lb').textContent = left <= 5 ? 'Hurry!' : 'Time'; M.querySelector('i').style.width = (R.left / MOST * 100).toFixed(1) + '%'; M.querySelector('b').style.display = 'none'; this.vig(left <= 5 && this.count <= 0);
-    fun.gameHud.set(`${R.score}`, `caught${R.chain > 1 ? ` · <span style="color:#ffcf5a">×${R.chain}</span>` : ''}`, this.tip(), true);
+    M.classList.toggle('on', this.count <= 0 && R.t > 0.9); M.querySelector('.lb').textContent = left <= 5 ? `Hurry! ${left}` : `Time ${left}`; M.querySelector('i').style.width = (R.left / MOST * 100).toFixed(1) + '%'; M.querySelector('b').style.display = 'none'; this.vig(left <= 5 && this.count <= 0);
+    fun.gameHud.set(`${R.score}`, `points${R.chain > 1 ? ` · <span style="color:#ffcf5a">×${R.chain}</span>` : ''}`, this.tip(), true);
     fun.gameHud.goal && fun.gameHud.goal(next ? `${next[0][0].toUpperCase() + next[0].slice(1)} at ${next[1]}` : this.best0 ? `Your best ${Math.max(this.best0, R.score)}` : '');
   }
-  tip() { const R = this.round; if (R.score >= 4 || (this.rec().rounds || 0) > 3) return ''; return this.dives && !R.score ? 'Wait for the gold ring, then dive' : say('Run up to someone. <kbd>F</kbd> or the mouse button dives', 'Run up to someone. Dive when the ring is gold'); }
+  tip() { const R = this.round; if (R.score >= 2 || (this.rec().rounds || 0) > 3) return ''; return this.dives && !R.score ? 'Wait for the gold ring, then dive' : say('Run up to someone. <kbd>F</kbd> or the mouse button dives', 'Run up to someone. Dive when the ring is gold'); }
   finish() {
     const fun = this.fun, g = this.g, R = this.round, rec = this.rec(), n = R.score, medal = (MEDALS.find(m => n >= m[1]) || ['none'])[0], win = medal === 'gold' || medal === 'silver', best = n > (rec.top || 0), had = rec.medal, order = ['none', 'bronze', 'silver', 'gold'];
     rec.rounds = (rec.rounds || 0) + 1; if (win) { rec.wins = (rec.wins || 0) + 1; fun.bump('tagWins'); } if (best) rec.top = n; const up = order.indexOf(medal) > order.indexOf(had || 'none'); if (up) rec.medal = medal;
@@ -135,7 +135,7 @@ export class QuadTag {
     const place = win ? 1 : medal === 'bronze' ? 2 : 3; bus.emit('tag', { phase: 'end', place, best }); fun.emit('tag-round', { place });
     for (const p of R.p) p.vx = p.vz = 0; for (const a of this.act) if (a) a.waveT = 2; this.on = false; g.input.sprint = false; g.player.boost = 1; fun.gameHud.close(this); fun.ui.meter.classList.remove('on'); this.vig(false); this.foot.visible = false; this.ending = 1.1; this.keep = () => {
       this.stop(); const prev = g.state; g.state = 'paused';
-      const html = `<div class="k">Quad Tag</div>${medal === 'none' ? '' : `<div class="medal" style="background:${{ gold: 'linear-gradient(180deg,#ffe58a,#e0a92b)', silver: 'linear-gradient(180deg,#f2f4f7,#a9b6c6)', bronze: 'linear-gradient(180deg,#f0b98a,#a8652f)' }[medal]}"></div>`}<h2>${medal === 'none' ? 'They got away' : `${medal[0].toUpperCase() + medal.slice(1)}!`}</h2><div class="big">${n}</div><div class="k" style="opacity:.8">caught</div>${best && rec.rounds > 1 ? '<div class="nb">New best</div>' : ''}
+      const html = `<div class="k">Quad Tag</div>${medal === 'none' ? '' : `<div class="medal" style="background:${{ gold: 'linear-gradient(180deg,#ffe58a,#e0a92b)', silver: 'linear-gradient(180deg,#f2f4f7,#a9b6c6)', bronze: 'linear-gradient(180deg,#f0b98a,#a8652f)' }[medal]}"></div>`}<h2>${medal === 'none' ? 'They got away' : `${medal[0].toUpperCase() + medal.slice(1)}!`}</h2><div class="big">${n}</div><div class="k" style="opacity:.8">points</div>${best && rec.rounds > 1 ? '<div class="nb">New best</div>' : ''}
         <div class="rows"><div><span>Longest streak</span><b>×${R.best}</b></div>${best ? '' : `<div><span>Your best</span><b>${rec.top || n}</b></div>`}${next ? `<div><span>${next[0][0].toUpperCase() + next[0].slice(1)}</span><b>${next[1]}</b></div>` : ''}</div><div class="rew">${ACORN}+${pts}</div>`;
       fun.ui.card(html, [{ label: 'Play again', key: 'R', code: 'KeyR', gold: true, fn: () => this.start(true) }, { label: 'Done', key: 'Esc', code: 'Escape' }], () => { if (g.state === 'paused') g.state = prev === 'paused' ? 'play' : prev; });
       setTimeout(() => fun.award(pts, 'Quad Tag'), 600);
