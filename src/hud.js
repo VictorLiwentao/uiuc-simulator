@@ -14,6 +14,7 @@ import { HudLayout } from './hudlayout.js';
 import { first } from './firstlight.js';
 import { HAND, verbOf, touchWords, byHand } from './input.js';
 import { U } from './env.js';
+import { freeMouse, takeMouse } from './mouse.js';
 
 const CSS = `
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 20; font-family: var(--font); color: var(--ink); }
@@ -65,7 +66,7 @@ const CSS = `
 body:has(.modal.custom) #banner, body:has(.modal.custom) #toasts, body:has(.modal.custom) #soc-card { visibility: hidden; } /* nothing over you while you dress */
 @media (max-width: 700px) and (orientation: portrait) {
   .modal.custom { align-items: flex-end; }
-  .modal.custom .panel { margin: 0 0 calc(8px + var(--sab)) 0 !important; max-height: 52vh; padding: 16px 18px; }
+  .modal.custom .panel { margin: 0 auto calc(8px + var(--sab)) !important; max-height: 52vh; padding: 16px 18px; }
   .modal.custom h2, .modal.custom h2 + .rule { display: none; }
   .modal.custom .cpage { min-height: 0; }
   .modal.custom .row { margin: 9px 0; gap: 10px; }
@@ -84,6 +85,10 @@ body:has(.modal.custom) #banner, body:has(.modal.custom) #toasts, body:has(.moda
 .custom .outfit:hover { transform: scale(1.04); border-color: rgba(244,234,216,0.5); }
 .custom .outfit.on { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(201,163,92,0.35); }
 @media (max-width: 700px) and (orientation: portrait) { .modal.custom .faces { max-height: 21vh; gap: 6px; } .modal.custom .outfits { max-height: 25vh; gap: 6px; grid-template-columns: repeat(7, 1fr); } .modal.custom .ctabs { margin: 8px 0 4px; } .modal.custom .sexes { margin: 0 0 4px; } }
+/* whatever the height: the page of pictures takes the room that is left and scrolls in it, so Done is always in sight */
+.modal.custom .panel { display: flex; flex-direction: column; } .modal.custom .panel > * { flex: none; } .modal.custom .panel > .close { align-self: flex-start; }
+.modal.custom .panel > .cpage { flex: 0 1 auto; min-height: 88px; display: flex; flex-direction: column; overflow-y: auto; } .modal.custom .panel > .cpage[hidden] { display: none; }
+.modal.custom .cpage > * { flex: none; } .modal.custom .cpage > :is(.faces, .outfits) { flex: 0 1 auto; min-height: 70px; }
 input[type=range] { accent-color: #c9a35c; width: 180px; }
 .close { margin-top: 14px; font-size: 18px; opacity: 0.8; letter-spacing: 0.06em; }
 .close:hover { opacity: 1; }
@@ -350,16 +355,17 @@ export class HUD {
     this.flyLabel.style.opacity = u > 0.08 && u < 0.9 ? 0.62 : 0;
   }
   modal(html, onClose) {
-    if (document.pointerLockElement) document.exitPointerLock();
+    freeMouse();
     const m = document.createElement('div'); m.className = 'modal';
     m.innerHTML = `<div class="panel">${html}<div class="rule"></div><button class="close">Done</button></div>`;
     document.body.appendChild(m);
     this.modalOpen = true;
-    const close = () => { m.remove(); this.modalOpen = false; onClose && onClose(); };
+    // (once, whichever way it is closed: Esc listened on after Done, and the next Esc in the game closed it again, which put you back on the title)
+    const close = () => { if (!m.isConnected) return; removeEventListener('keydown', esc); m.remove(); this.modalOpen = false; onClose && onClose(); };
     m.querySelector('.close').addEventListener('click', close);
     m.addEventListener('pointerdown', (e) => { if (e.target === m) close(); });
-    const esc = (e) => { if (e.code === 'Escape') { removeEventListener('keydown', esc); close(); } };
-    setTimeout(() => addEventListener('keydown', esc), 50);
+    const esc = (e) => { if (e.code === 'Escape') close(); };
+    setTimeout(() => { if (m.isConnected) addEventListener('keydown', esc); }, 50);
     return m;
   }
   openPause() { this.menu.open('map'); }
@@ -395,7 +401,7 @@ export class HUD {
       <div class="row"><span>Text size</span>${chips('s-text', [['1', 'Normal'], ['1.15', 'Large'], ['1.3', 'Extra large']], localStorage.getItem('uiuc.text') || '1')}</div>
       <div class="row">Quality ${chips('s-q', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], q)}</div>
       <div class="row">Time of day <input type="range" id="s-time" min="5" max="22" step="0.05" value="${env.hour}"></div>
-      ${g.post && g.post.available ? `<div class="row"><span>Bloom and colour grading</span>${chips('s-fx', [[1, 'On'], [0, 'Off']], g.post.fx ? 1 : 0)}</div>` : ''}
+      ${g.post && g.post.available ? `<div class="row"><span>Bloom and color grading</span>${chips('s-fx', [[1, 'On'], [0, 'Off']], g.post.fx ? 1 : 0)}</div>` : ''}
       <div class="row"><span>Clock</span>${chips('s-clock', [['golden', 'Golden hour'], ['pass', 'Let it pass'], ['real', 'Champaign now']], env.clockMode())}</div>
       <div class="row"><span>Weather</span>${chips('s-wx', WX_MODES, g.weather.mode)}</div>
       <div class="row"><span>Winter wind</span>${chips('s-wind', [[1, 'On'], [0, 'Off']], g.activities.windOn ? 1 : 0)}</div>
@@ -457,9 +463,9 @@ export class HUD {
       </div>
       <div class="cpage" data-p="clothes" hidden>
         <div class="row">Top ${ch2('style')}</div>
-        <div class="row">Colour ${sw('top')}</div>
+        <div class="row">Color ${sw('top')}</div>
         <div class="row">Bottoms ${ch2('lower')}</div>
-        <div class="row">Colour ${sw('bottom')}</div>
+        <div class="row">Color ${sw('bottom')}</div>
         <div class="row">Shoes ${sw('shoes')}</div>
       </div>
       <div class="cpage" data-p="extras" hidden>
@@ -644,11 +650,11 @@ export class HUD {
   }
   // opt.ambient: news, not the reply to something the player just did (someone arriving, a welcome, a goal or token
   // found in passing): it waits out races and Chime Hero songs (fun/index.js)
-  toast(title, text, ms = 4800) {   // (a 4th argument, opt, is read by that wrapper)
+  toast(title, text, ms = 4800, opt) {   // (opt.ambient is read by that wrapper; opt.here: only worth saying while this is true, a place you may have left before its turn came)
     if (this._celebrate) { this._celebrate = false; this.celebrate(title, text); return; }
     const t = document.createElement('div'); t.className = 'toast panel';
     t.innerHTML = `<div class="tt">${touchWords(title)}</div><div>${touchWords(text)}</div>`;
-    t._left = ms / 1000;   // (it runs while it can be seen: hudlayout.js clock())
+    t._here = opt && opt.here; t._left = ms / 1000;   // (it runs while it can be seen: hudlayout.js clock())
     this.$('#toasts').appendChild(t);
   }
   setPrompt(text) {
@@ -775,6 +781,7 @@ export class HUD {
 
   // ---------------------------------------------------------------- per frame
   update(dt) {
+    for (const t of [...this.$('#toasts').children]) if (t._here && !t._here()) t.remove();
     this.layout.clock(this.$('#toasts'), dt); this.bannerClock(dt);
     this.tick(dt);
     this.layout.step(dt);   // (last: everything has said what it wants to show)
@@ -820,6 +827,7 @@ export class HUD {
     }
     // the keys in the corner: long enough to have been read (Menu › Controls has them all), and gone
     if (!(g.guide && g.guide.quiet) && !this.hintDim && (this.playT = (this.playT || 0) + dt) > (g.returning ? 12 : 45)) { this.hintDim = true; this.$('#hint').style.opacity = 0; }
+    if (g.state === 'play' && !this.layout.covered() && !(g.social && g.social.wantsMouse())) takeMouse(g.renderer.domElement);
     if (!isTouch) { const free = !document.pointerLockElement && !g.input.dragging && !this.modalOpen; this.lockT = free ? (this.lockT || 0) + dt : 0; this.$('#lockhint').style.opacity = this.lockT > 2.5 && this.lockT < 14 ? 0.75 : 0; }
     this.drawMinimap();
     // speedometer

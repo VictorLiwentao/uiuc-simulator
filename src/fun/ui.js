@@ -2,6 +2,7 @@
 // "item get" / "secret found" splash, the countdown, result cards and the polaroid. Navy / cream / gold like the HUD.
 import { isTouch } from '../config.js';
 import { touchWords } from '../input.js';
+import { freeMouse } from '../mouse.js';
 
 export const ACORN = `<svg class="acorn" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.6 10.4h12.8c0 5.6-2.9 9.8-6.4 11.4-3.5-1.6-6.4-5.8-6.4-11.4z" fill="#f0a640"/><path d="M8.2 12.2c.2 3.2 1.4 5.8 3.1 7.3" stroke="#ffd28a" stroke-width="1.3" fill="none" stroke-linecap="round" opacity=".8"/><path d="M3.6 9.4C3.6 6.2 7.4 4.2 12 4.2s8.4 2 8.4 5.2c0 .8-.6 1.4-1.4 1.4H5c-.8 0-1.4-.6-1.4-1.4z" fill="#8a5a2b"/><path d="M6 8.2h12M7.5 6.4h9" stroke="#6b4423" stroke-width=".9" opacity=".7"/><path d="M12 4.4c0-1.5.6-2.6 1.8-3.1" stroke="#6b4423" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg>`;
 
@@ -266,7 +267,7 @@ export class UI {
   }
   // a centred card with rows and buttons; returns { el, close }
   card(html, buttons = [], onClose) {
-    if (document.pointerLockElement) document.exitPointerLock();
+    freeMouse();
     const el = document.createElement('div'); el.className = 'fun-card panel';
     el.innerHTML = html + `<div class="btns">${buttons.map((b, i) => `<button class="${b.gold ? 'gold' : ''}" data-i="${i}">${b.label}${b.key && !isTouch ? ` <kbd>${b.key}</kbd>` : ''}</button>`).join('')}</div>`;
     document.body.appendChild(el); fitCard(el);
@@ -274,7 +275,7 @@ export class UI {
     const close = () => { el.remove(); removeEventListener('keydown', keys, true); onClose && onClose(); };
     const fire = (b) => { close(); b.fn && b.fn(); };
     el.querySelectorAll('.btns button').forEach(btn => btn.onclick = (e) => { e.stopPropagation(); fire(buttons[+btn.dataset.i]); });
-    setTimeout(() => addEventListener('keydown', keys, true), 250);
+    setTimeout(() => { if (el.isConnected) addEventListener('keydown', keys, true); }, 250);   // (closed before then: no keys left behind for a card that is gone)
     return { el, close };
   }
   // "Challenge a friend" on a results card, on its own row under the buttons: share(button) makes the link; the card stays up
@@ -295,7 +296,7 @@ export class Dialogue {
     const g = this.g;
     this.speaker = speaker; this.lines = lines.map(l => typeof l === 'string' ? { text: l } : l); this.i = -1; this.onDone = onDone; this.opts = opts;
     this.prevState = g.state; g.state = 'paused'; this.on = true; this.skip = 2; this.sel = 0;
-    if (document.pointerLockElement) document.exitPointerLock();
+    freeMouse();
     if (g.input.showTouch) g.input.showTouch(false);
     g.hud.setPrompt('');
     this.el.classList.add('on');

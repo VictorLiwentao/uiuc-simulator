@@ -13,6 +13,7 @@ import { isTouch, params } from './config.js';
 import { Collision } from './collision.js';
 import { ACORN } from './fun/ui.js';
 import * as D from './sill-data.js';
+import { freeMouse } from './mouse.js';
 
 const DEV = typeof __DEV__ === 'undefined' || __DEV__ || params.has('debug');
 const TRAY = 1.08;                       // top of the tray (m), where visitors sit
@@ -374,7 +375,7 @@ export class Sill {
   // ------------------------------------------------------------------ the card: one gift at a time, then the food
   openCard(mode) {
     const g = this.g; if (this.card) return;
-    if (document.pointerLockElement) document.exitPointerLock();
+    freeMouse();
     const el = document.createElement('div'); el.className = 'fun-card panel sill-card'; el.setAttribute('role', 'dialog');
     document.body.appendChild(el);
     this.card = { el, mode, got: [], acorns: 0, trinkets: 0, items: 0, opened: false, modal: !g.hud.modalOpen };

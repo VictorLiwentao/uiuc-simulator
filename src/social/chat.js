@@ -6,6 +6,7 @@ import { isTouch } from '../config.js';
 import { bubbleSprite, drawBubble, disposeObj } from './fx.js';
 import * as THREE from 'three';
 import { esc } from './util.js';
+import { freeMouse } from '../mouse.js';
 
 export const QC = [
   { k: 'wave', ic: '👋', label: 'Wave', emote: true },
@@ -61,7 +62,7 @@ export class Chat {
       const a = -Math.PI / 2 + i / QC.length * Math.PI * 2; b.style.left = (Math.cos(a) * rx).toFixed(0) + 'px'; b.style.top = (Math.sin(a) * ry).toFixed(0) + 'px';
     });
     this.wheel.querySelectorAll('.it').forEach(b => { b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; });
-    if (document.pointerLockElement) document.exitPointerLock();
+    freeMouse();
   }
   closeWheel(relock) {
     if (!this.wheelOpen) return;

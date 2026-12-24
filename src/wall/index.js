@@ -11,6 +11,7 @@ import { WallPlay, P as RULES } from './play.js';
 import { LINCOLN } from './lincoln.js';
 import { makeAtlas, Quads, Cutout, wordPad } from './draw.js';
 import { WallSound } from './sound.js';
+import { freeMouse } from '../mouse.js';
 
 const LEVELS = [LINCOLN], FOV = 42, FAR = 14.4, BIG = 1.16, CLIP = 1.75, TAN = Math.tan(FOV * Math.PI / 360), OUT = 0.45;   // (OUT: how far in front of the wall the paper sits; BIG: you, a little larger than life; CLIP: nothing further out than this is drawn)
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -91,7 +92,7 @@ export class WallRun {
     if (fun.races.run || fun.golf.round) { g.hud.toast('Busy', 'Finish what you\'re doing first.', 2500); return; }
     if (g.player.boarding) g.player.dismount(true); if (g.player.riding) g.player.setBike(false);
     this.on = true; this.D = D; this.L = D.L; this.prev = g.state === 'chimes' ? 'play' : g.state; g.state = 'chimes';
-    if (document.pointerLockElement) document.exitPointerLock();
+    freeMouse();
     if (g.input.showTouch) g.input.showTouch(false);
     g.hud.root.classList.add('hidden'); D.mark.visible = false;
     if (!this.atlas) this.build(); this.make(D);

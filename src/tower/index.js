@@ -11,6 +11,7 @@ import { TowerPlay, W, H, P as RULES, SHAPES, KINDS, joins } from './play.js';
 import { SONGS } from './songs.js';
 import { Sprites, SP, LIN, lin, light, makeBricks, makeBells, makeRopes, makePane, makeFrame, lightLine } from './draw.js';
 import { TowerSound } from './sound.js';
+import { freeMouse } from '../mouse.js';
 
 // where the gap is (src/landmarks/carillon.js: CX, CZ, PHI, the foot of the U, its width)
 const CX = 0.775, CZ = 499.725, PHI = 0.014, FOOT = 20.45, S = 4.7 / W, FACE = 1;             // (FACE: 1 the camera stands south of the tower, -1 north of it)
@@ -76,7 +77,7 @@ export class TowerGame {
     if (fun.races.run || fun.golf.round) { g.hud.toast('Busy', 'Finish what you\'re doing first.', 2500); return; }
     if (g.player.boarding) g.player.dismount(true); if (g.player.riding) g.player.setBike(false);
     this.on = true; this.prev = g.state === 'chimes' ? 'play' : g.state; g.state = 'chimes';
-    if (document.pointerLockElement) document.exitPointerLock();
+    freeMouse();
     if (g.input.showTouch) g.input.showTouch(false);
     g.hud.root.classList.add('hidden'); this.mark.visible = false;
     if (!this.field) this.build(); this.gap = g.scene.getObjectByName('carillon-gap'); if (this.gap) this.gap.visible = false;

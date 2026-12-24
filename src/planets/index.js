@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { isTouch } from '../config.js';
 import { byHand } from '../input.js';
+import { freeMouse } from '../mouse.js';
 import { bus } from '../bus.js';
 import { U } from '../env.js';
 import { TU } from '../terrain.js';
@@ -56,7 +57,7 @@ export class Planets {
   // where to? Then there
   async choose() {
     const g = this.g, fun = this.fun; if (this.on || this.busy || this.choosing) return; if (fun.races.run || fun.golf.round) { g.hud.toast('Busy', 'Finish what you\'re doing first.', 2500); return; }
-    this.choosing = true; const was = g.state; g.state = 'chimes'; if (document.pointerLockElement && !document.pointerLockElement.id) document.exitPointerLock(); fun.sfx.secret(); const r = this.rec(), id = await loadPictures().then(() => starMap(fun, r.time ? fmtTime(r.time) : '')); this.choosing = false; g.state = was === 'chimes' ? 'play' : was; if (id) this.enter(id);
+    this.choosing = true; const was = g.state; g.state = 'chimes'; if (document.pointerLockElement && !document.pointerLockElement.id) freeMouse(); fun.sfx.secret(); const r = this.rec(), id = await loadPictures().then(() => starMap(fun, r.time ? fmtTime(r.time) : '')); this.choosing = false; g.state = was === 'chimes' ? 'play' : was; if (id) this.enter(id);
   }
   // a big world: built the first time, let go when you go to another one
   async world(id) { if (this.stage && this.stage.id === id) return this.stage; if (this.stage) { if (this.stage.view) this.stage.view.dispose(); this.stage = null; } const s = new Stage(this, WORLDS.find(w => w.id === id)); await s.build(); return (this.stage = s); }
@@ -78,7 +79,7 @@ export class Planets {
   wipe(from, to, sec) { return new Promise((ok) => { const t0 = performance.now(), f = () => { const u = Math.min(1, (performance.now() - t0) / 1000 / sec); this.iris(from + (to - from) * u); if (u < 1) requestAnimationFrame(f); else ok(); }; f(); }); }
   async enter(id = 'moons') {
     const g = this.g, fun = this.fun, P = g.player; if (this.on || this.busy) return; if (fun.races.run || fun.golf.round) { g.hud.toast('Busy', 'Finish what you\'re doing first.', 2500); return; }
-    if (P.boarding) P.dismount(true); if (P.riding) P.setBike(false); this.busy = true; this.prev = g.state === 'chimes' ? 'play' : g.state; g.state = 'chimes'; if (document.pointerLockElement && !document.pointerLockElement.id) document.exitPointerLock();
+    if (P.boarding) P.dismount(true); if (P.riding) P.setBike(false); this.busy = true; this.prev = g.state === 'chimes' ? 'play' : g.state; g.state = 'chimes'; if (document.pointerLockElement && !document.pointerLockElement.id) freeMouse();
     fun.sfx.secret(); if (!this.lens) this.dress(); await this.wipe(1, 0, 0.7);
     let W = null; try { if (id !== 'moons') W = await this.world(id); else if (!this.view) this.build(); } catch (e) { console.error(e); if (id === 'moons') this.view = null; else this.stage = null; this.busy = false; g.state = this.prev; this.iris(1); g.hud.toast('The Observatory', 'Clouds in the way. Try again in a moment.', 3500); return; }   // (built in the dark; never leaves you stuck)
     this.W = W; const view = W ? W.view : this.view; this.on = true; this.saved = { terrain: g.terrain.k, snow: U.uSnow.value, wet: U.uWet.value, grey: TU.uIblGrey ? TU.uIblGrey.value : 0, exp: g.renderer.toneMappingExposure, pos: P.obj.position.clone(), rot: P.obj.rotation.clone() }; if (g.terrain.k) g.terrain.setEnabled(false); U.uSnow.value = U.uWet.value = 0; if (TU.uIblGrey) TU.uIblGrey.value = 0;

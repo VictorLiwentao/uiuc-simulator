@@ -20,6 +20,7 @@
 // declined, how: times an iPhone player read the steps, yes: added }.
 import { bus } from './bus.js';
 import { isTouch } from './config.js';
+import { freeMouse } from './mouse.js';
 
 const KEY = 'uiuc.install';
 const DEV = typeof __DEV__ === 'undefined' || __DEV__ || /[?&]debug\b/.test(location.search);
@@ -358,7 +359,7 @@ export class Install {
     el.addEventListener('pointerdown', (e) => { if (e.target === el) this.act('no'); });   // (a tap outside the card)
     el.addEventListener('touchmove', (e) => { if (!e.target.closest('.ic-card')) e.preventDefault(); }, { passive: false });
     document.body.appendChild(el);
-    if (document.pointerLockElement) document.exitPointerLock();
+    freeMouse();
     if (from !== 'settings') {
       this.paused = g.state === 'play'; if (this.paused) g.state = 'paused';
       g.hud.modalOpen = true;
