@@ -78,8 +78,9 @@ function swayMaterial(map) {   // (one program for both crops: the sway grows wi
         #endif`);
   });
 }
-export function buildCorn(game) {
-  const p = game.world.places.find(q => q.n === 'Morrow Plots'); if (!p || !p.poly) return null;
+// (a chore: chores.js. done gets { poly, mesh })
+export function* buildCorn(game, done) {
+  const p = game.world.places.find(q => q.n === 'Morrow Plots'); if (!p || !p.poly) return;
   const poly = ringOf(p.poly);
   const b = bbox(poly);
   let hs = 1876; const rnd = () => (hs = (hs * 16807) % 2147483647) / 2147483647;
@@ -114,6 +115,7 @@ export function buildCorn(game) {
       for (let x = sp.x0 + 0.38; x < sp.x1 - 0.2; x += 0.76) for (let z = sp.z0 + 0.25; z < sp.z1 - 0.2; z += 0.36) soyPts.push([x + (rnd() - 0.5) * 0.1, z + (rnd() - 0.5) * 0.12, sp.h]);
     }
   }
+  yield;
   const ob = new THREE.Object3D(), col = new THREE.Color();
   // corn: the same plant as before; height and a little colour per subplot (starved stands paler and yellower)
   const m = new THREE.InstancedMesh(crossPlanes(0.9, 2.5, 3), swayMaterial(cornTexture()), cornPts.length);
@@ -124,6 +126,7 @@ export function buildCorn(game) {
   });
   m.castShadow = true; m.receiveShadow = true; m.computeBoundingSphere(); m.name = 'corn';
   game.scene.add(m);
+  yield;
   // soybeans: knee-high bushes turning gold
   if (soyPts.length) {
     const sm = new THREE.InstancedMesh(crossPlanes(0.8, 0.85, 1), swayMaterial(soyTexture()), soyPts.length);
@@ -132,6 +135,7 @@ export function buildCorn(game) {
     sm.castShadow = true; sm.receiveShadow = true; sm.computeBoundingSphere(); sm.name = 'soybeans';
     game.scene.add(sm);
   }
+  yield;
   // the ground: mown grass on the border, the alleys and the paths; tilled soil a shade apart per subplot; and the low
   // rail fence on the outline: one vertex-coloured mesh (flat pieces at most 4 m across, so they follow the land)
   const P = [], N = [], Cc = [];
@@ -168,13 +172,14 @@ export function buildCorn(game) {
     addGeo(new THREE.BoxGeometry(0.04, 0.04, L).rotateY(ang).translate((a[0] + c[0]) / 2, 0.75, (a[1] + c[1]) / 2));
     for (let s = 0; s < L; s += 3) addGeo(new THREE.BoxGeometry(0.06, 0.8, 0.06).translate(a[0] + (c[0] - a[0]) * s / L, 0.4, a[1] + (c[1] - a[1]) * s / L));
   }
+  yield;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3));
   g.computeBoundingSphere();
   const fence = new THREE.Mesh(g, plotMaterial()); fence.receiveShadow = true; fence.castShadow = false; fence.name = 'morrow-fence';
   layOnGround(THREE, fence, game.terrain);   // (or the bare field under it came through the lawn)
   game.scene.add(fence);
-  return { poly, mesh: m };
+  done({ poly, mesh: m });
 }
 const mul3 = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 // vertex-coloured, mottled in world space: mown grass shows fine blades and clumps, the tilled soil clods and furrows

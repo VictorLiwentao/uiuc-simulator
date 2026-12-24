@@ -24,42 +24,54 @@ const colAt = new Uint32Array(COLS), colN = new Uint8Array(COLS), colD = new Flo
 
 // ------------------------------------------------------------------ the height map
 const boxOf = (r) => { if (r.bb) return r.bb; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const [x, z] of r.outer) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; } return (r.bb = [x0, z0, x1, z1]); };
-export function occluders(records, terrain) {
+// (occluding: a piece at a time, so that it can go on behind the title; until its piece is there, nothing counts as hidden)
+export function occluders(records, terrain) { for (const _ of occluding(records, terrain)); return G.a.byteLength + G.at.byteLength + G.b.byteLength; }
+export function* occluding(records, terrain) {
   T = terrain; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (const r of records) { const b = boxOf(r); x0 = Math.min(x0, b[0]); z0 = Math.min(z0, b[1]); x1 = Math.max(x1, b[2]); z1 = Math.max(z1, b[3]); }
   x0 = Math.floor(x0 / CELL) - 1; z0 = Math.floor(z0 / CELL) - 1; const w = Math.ceil(x1 / CELL) + 2 - x0, d = Math.ceil(z1 / CELL) + 2 - z0;
   const bw = (w >> 3) + 1, bd = (d >> 3) + 1; G = { x0, z0, w, d, bw, bd, at: new Uint32Array(bw * bd), a: new Uint8Array(64 * 4096), n: 1, b: new Uint8Array(bw * bd), recs: records };
-  fill(x0, z0, w, d); G.a = G.a.slice(0, 64 * G.n); return G.a.byteLength + G.at.byteLength + G.b.byteLength;
+  yield; yield* fill(x0, z0, w, d); G.a = G.a.slice(0, 64 * G.n);
 }
 // some footprints' roofs changed (a landmark was built): the map round them again
 export function reoccluders(recs) {
   if (!G || !recs.length) return; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
   for (const r of recs) { const b = boxOf(r); x0 = Math.min(x0, b[0]); z0 = Math.min(z0, b[1]); x1 = Math.max(x1, b[2]); z1 = Math.max(z1, b[3]); }
   const a = Math.max(G.x0, Math.floor(x0 / CELL) - 2), b = Math.max(G.z0, Math.floor(z0 / CELL) - 2);
-  fill(a, b, Math.min(G.x0 + G.w, Math.ceil(x1 / CELL) + 3) - a, Math.min(G.z0 + G.d, Math.ceil(z1 / CELL) + 3) - b);
+  for (const _ of fill(a, b, Math.min(G.x0 + G.w, Math.ceil(x1 / CELL) + 3) - a, Math.min(G.z0 + G.d, Math.ceil(z1 / CELL) + 3) - b));
 }
 const BAND = 64;
-function fill(gx0, gz0, w, d) {
+function* fill(gx0, gz0, w, d) {
   // roofs on their own 1.5 m grid first (the tallest wins where footprints overlap), a band of rows at a time, then the lowest of 7 x 7 for each cell: solids.js spreads a roof one point beyond
   // its outline, and the outline itself may run anywhere between two points
-  // (most of the land has no roof on it, and the lowest of 7 with a zero among them is zero: those cells take one look)
+  // (most of the land has no roof on it: only the columns, eight cells wide, that a roof reaches in this band are gone
+  // through, and those with a block from before; and the lowest of 7 with a zero among them is zero: one look)
   const X0 = gx0 * 2 - 3, W = w * 2 + 8, HM = Math.min(BAND, d) * 2 + 8, p = new Float32Array(W * HM), q = new Float32Array(w * HM);      // (one working space for all the bands)
+  const col = new Uint8Array((w >> 3) + 1), nc = col.length, spans = [];
   for (let bz = gz0; bz < gz0 + d; bz += BAND) {
     const D = Math.min(BAND, gz0 + d - bz), Z0 = bz * 2 - 3, H = D * 2 + 8, wx0 = X0 * HF, wz0 = Z0 * HF, wx1 = wx0 + W * HF, wz1 = wz0 + H * HF;
-    p.fill(0);
+    p.fill(0); col.fill(0);
     for (const r of G.recs) {
       const b = boxOf(r), h = r.hf; if (!h || r.mh > 0.5 || OCC.open.has(r.id) || b[2] < wx0 || b[0] > wx1 || b[3] < wz0 || b[1] > wz1) continue;
-      for (let j = Math.max(0, Z0 - h.gz0); j < h.d; j++) { const zz = h.gz0 + j - Z0; if (zz >= H) break; for (let i = Math.max(0, X0 - h.gx0); i < h.w; i++) { const xx = h.gx0 + i - X0; if (xx >= W) break; const v = h.a[j * h.w + i]; if (v) { const t = v / 100 - 20, k = zz * W + xx; if (t > p[k]) p[k] = t; } } }
+      const xa = Math.max(0, h.gx0 - X0), xb = Math.min(W, h.gx0 + h.w - X0); if (xb <= xa) continue;
+      for (let k = Math.max(0, xa - 8 >> 4); k <= Math.min(nc - 1, xb >> 4); k++) col[k] = 1;
+      for (let j = Math.max(0, Z0 - h.gz0); j < h.d; j++) {
+        const zz = h.gz0 + j - Z0; if (zz >= H) break;
+        for (let xx = xa, k = zz * W + xa, n = j * h.w + xa + X0 - h.gx0; xx < xb; xx++, k++, n++) { const v = h.a[n]; if (v) { const t = v / 100 - 20; if (t > p[k]) p[k] = t; } }
+      }
     }
+    for (let k = 0; k < nc; k++) if (!col[k]) for (let Z = bz - G.z0 >> 3, e = bz + D - 1 - G.z0 >> 3, i0 = gx0 + k * 8 - G.x0 >> 3, i1 = Math.min(G.bw - 1, i0 + 1); Z <= e; Z++) if (G.at[Z * G.bw + i0] || G.at[Z * G.bw + i1]) { col[k] = 1; break; }
+    spans.length = 0; for (let k = 0; k < nc; k++) if (col[k]) { const i0 = k * 8, i1 = Math.min(w, i0 + 8), n = spans.length; if (n && spans[n - 1] === i0) spans[n - 1] = i1; else if (i1 > i0) spans.push(i0, i1); }
     // lowest of 7 along x, then along z
-    for (let j = 0; j < H; j++) for (let i = 0; i < w; i++) { const k = j * W + i * 2 + 1; if (p[k + 3] === 0) { q[j * w + i] = 0; continue; } let m = 1e9; for (let n = 0; n < 7; n++) if (p[k + n] < m) m = p[k + n]; q[j * w + i] = m; }
-    for (let j = 0; j < D; j++) for (let i = 0; i < w; i++) {
+    for (let j = 0; j < H; j++) for (let s = 0; s < spans.length; s += 2) for (let i = spans[s], e = spans[s + 1]; i < e; i++) { const k = j * W + i * 2 + 1; if (p[k + 3] === 0) { q[j * w + i] = 0; continue; } let m = 1e9; for (let n = 0; n < 7; n++) if (p[k + n] < m) m = p[k + n]; q[j * w + i] = m; }
+    for (let j = 0; j < D; j++) for (let s = 0; s < spans.length; s += 2) for (let i = spans[s], f = spans[s + 1]; i < f; i++) {
       let m = q[(j * 2 + 4) * w + i], v = 0; if (m > 0) for (let n = 0; n < 7; n++) { const v = q[(j * 2 + 1 + n) * w + i]; if (v < m) m = v; }
       if (m > 4.5) { const x = (gx0 + i) * CELL, z = (bz + j) * CELL, g = T ? Math.min(T.height(x, z), T.height(x + CELL, z), T.height(x, z + CELL), T.height(x + CELL, z + CELL)) : 0; v = Math.max(0, Math.min(255, Math.floor((m - 1 + g + OFF) * 2))); }
       const X = gx0 + i - G.x0, Z = bz + j - G.z0, k = (Z >> 3) * G.bw + (X >> 3); let e = G.at[k];
       if (e === 0) { if (v === 0) continue; e = G.at[k] = G.n++; if (64 * G.n > G.a.length) { const a = new Uint8Array(Math.ceil(G.n * 1.3) * 64); a.set(G.a); G.a = a; } }      // (most of the land is open: only blocks with something solid are kept)
       G.a[e * 64 + (Z & 7) * 8 + (X & 7)] = v;
     }
+    yield;
   }
   // the highest of each 8 x 8 cells: a ray steps over a whole block that cannot raise its skyline
   const { bw, a, b, at } = G, i0 = (gx0 - G.x0) >> 3, i1 = (gx0 + w - 1 - G.x0) >> 3, j0 = (gz0 - G.z0) >> 3, j1 = (gz0 + d - 1 - G.z0) >> 3;

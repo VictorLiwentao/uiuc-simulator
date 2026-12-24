@@ -30,13 +30,14 @@ export class FX {
     for (const m of [this.solid, this.glow]) { m.count = 0; m.frustumCulled = false; m.name = 'fun-fx'; m.setColorAt(0, _c.set('#fff')); m.renderOrder = 4; g.scene.add(m); }
     this.ps = []; this.pool = [];
     this.v = new THREE.Vector3();
-    // marker textures
-    this.tex = {
-      '!': spriteTex((c, w, h) => badge(c, w, h, '!', '#ffcf5a', '#7a3d00')),
-      '?': spriteTex((c, w, h) => badge(c, w, h, '?', '#e8f0ff', '#13294b')),
-      '★': spriteTex((c, w, h) => badge(c, w, h, '★', '#ffcf5a', '#7a3d00', 70)),
-      '♪': spriteTex((c, w, h) => badge(c, w, h, '♪', '#ffcf5a', '#7a3d00', 76)),
+    // marker textures (each drawn when first asked for)
+    const T = {
+      '!': () => spriteTex((c, w, h) => badge(c, w, h, '!', '#ffcf5a', '#7a3d00')),
+      '?': () => spriteTex((c, w, h) => badge(c, w, h, '?', '#e8f0ff', '#13294b')),
+      '★': () => spriteTex((c, w, h) => badge(c, w, h, '★', '#ffcf5a', '#7a3d00', 70)),
+      '♪': () => spriteTex((c, w, h) => badge(c, w, h, '♪', '#ffcf5a', '#7a3d00', 76)),
     };
+    const made = {}; this.tex = {}; for (const k in T) Object.defineProperty(this.tex, k, { enumerable: true, get: () => made[k] || (made[k] = T[k]()) });
   }
   // kind: confetti | spark | leaf | note | bubble | star
   emit(kind, x, y, z, o = {}) {

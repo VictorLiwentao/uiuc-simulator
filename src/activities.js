@@ -46,7 +46,7 @@ export class Activities {
     this.windOn = false; this.luck = 0; this.prompt = null;
     this.squirrels = new Squirrels(game, this);
     this.traffic = new Traffic(game, this);
-    this.corn = buildCorn(game);
+    this.corn = null; game.chores.add(() => buildCorn(game, (c) => { this.corn = c; }));   // (behind the title)
     this.koi = buildKoi(game);
     this.flame = buildFlame(game);
     this.frisbee = new Frisbee(game);

@@ -25,6 +25,15 @@ export class RoofMap {
     const v = this.b ? this.b[(gz - bz * BLOCK) * BLOCK + gx - bx * BLOCK] : 0;
     return v ? v / 100 - LIFT : null;
   }
+  // the stored heights (cm above -LIFT; 0: nothing) of a row's grid points g0 to g1 into out, from out[k] on
+  row(gz, g0, g1, out, k) {
+    const bz = Math.floor(gz / BLOCK), r = (gz - bz * BLOCK) * BLOCK;
+    for (let g = g0; g <= g1;) {
+      const bx = Math.floor(g / BLOCK), to = Math.min(g1, bx * BLOCK + BLOCK - 1), b = this.blocks.get(bx * 65536 + bz);
+      if (b) for (let i = r + g - bx * BLOCK, e = r + to - bx * BLOCK, o = k + g - g0; i <= e; i++, o++) out[o] = b[i];
+      g = to + 1;
+    }
+  }
   block(bx, bz) {
     const k = bx * 65536 + bz; let b = this.blocks.get(k);
     if (!b) { b = new Uint16Array(BLOCK * BLOCK); this.blocks.set(k, b); this.bytes += BLOCK * BLOCK * 2; this.k = undefined; }

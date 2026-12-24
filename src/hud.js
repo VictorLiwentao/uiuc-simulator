@@ -271,7 +271,7 @@ export class HUD {
     this.layout = new HudLayout(this);   // who sits where, and whose turn it is
     this.$('#menubtn').addEventListener('click', () => this.menu.open('map'));
     this.buildPlaces();
-    this.buildMinimap();
+    this._map = null; this.painting = this.paintMap(); this.painting.next(); this.g.chores.add(() => this.painting);   // (behind the title; whoever needs the map sooner finishes it: get map)
     this.placeTimer = 0; this.curPlace = null; this.bannerTimer = 0; this.seen = new Set();
     this.promptText = '';
     document.getElementById('btn-play').addEventListener('click', () => this.startPlay());
@@ -667,28 +667,32 @@ export class HUD {
   // loads, into an ImageBitmap (finished pixels, which drawing never rasters again) that takes the canvas's place in
   // map.cv, and the canvas is let go (the same 16 MB, not twice). The bitmap is drawn once into the minimap then too,
   // and read back, so its upload and the minimap canvas's own setup are done before play as well.
-  buildMinimap() {
+  get map() { const P = this.painting; if (P) { this.painting = null; for (const _ of P); } return this._map; }
+  *paintMap() {
     const W = this.g.world; const [x0, z0, x1, z1] = W.bounds.map(v => v / 10);
     const S = 2048; const cv = document.createElement('canvas'); cv.width = cv.height = S;
     const g = cv.getContext('2d'); const sx = S / (x1 - x0), sz = S / (z1 - z0);
-    const M = this.map = { cv, x0, z0, sx, sz, S };
+    const M = this._map = { cv, x0, z0, sx, sz, S };
+    this.mctx = this.$('#mini canvas').getContext('2d'); this.miniAt = null; this.miniKept = false;
+    yield; let n = 0;
     g.fillStyle = '#c9c2a8'; g.fillRect(0, 0, S, S);
     const poly = (flat) => { g.beginPath(); for (let i = 0; i < flat.length; i += 2) { const X = (flat[i] / 10 - x0) * sx, Y = (flat[i + 1] / 10 - z0) * sz; i ? g.lineTo(X, Y) : g.moveTo(X, Y); } g.closePath(); };
     const AC = { grass: '#a9ba84', wood: '#8ea474', pitch: '#9cbf7a', stadium: '#9cbf7a', farm: '#d7c48f', water: '#7fa3ad', parking: '#b8b3a6', plaza: '#ddd5c2', court: '#8fb09a', track: '#c08a70', urban: '#c6bea9', sand: '#dccfa8', playground: '#d0c09a', rail: '#b0a79a' };
-    for (const [cls, f] of W.areas) { g.fillStyle = AC[cls] || '#c9c2a8'; poly(f); g.fill(); }
+    for (const [cls, f] of W.areas) { g.fillStyle = AC[cls] || '#c9c2a8'; poly(f); g.fill(); if (!(++n & 255)) yield; }
     g.lineCap = 'round'; g.lineJoin = 'round';
     for (const [cls, w, f] of W.roads) {
       g.strokeStyle = cls <= 2 ? '#f6f1e4' : '#efe6d2'; g.lineWidth = Math.max(cls <= 2 ? 2 : 1, (w / 10) * sx * (cls <= 2 ? 1 : 0.8));
       g.beginPath(); for (let i = 0; i < f.length; i += 2) { const X = (f[i] / 10 - x0) * sx, Y = (f[i + 1] / 10 - z0) * sz; i ? g.lineTo(X, Y) : g.moveTo(X, Y); } g.stroke();
+      if (!(++n & 255)) yield;
     }
     g.fillStyle = '#7f5f4f';
-    for (const b of W.b) { poly(b[0]); g.fill(); }
+    for (const b of W.b) { poly(b[0]); g.fill(); if (!(++n & 255)) yield; }
     g.fillStyle = '#13294b';
     const imp = new Set(this.places.filter(p => p.rank <= 30).map(p => p.name));
     for (const b of W.b) { const n = b[6] >= 0 ? W.names[b[6]] : null; if (n && [...imp].some(q => n.includes(q) || q.includes(n))) { poly(b[0]); g.fill(); } }
-    this.mctx = this.$('#mini canvas').getContext('2d'); this.miniAt = null; this.miniKept = false;
+    this.painting = null;
     if (typeof createImageBitmap === 'function') createImageBitmap(cv).then((bm) => {
-      if (M.cv !== cv || this.map !== M) { bm.close(); return; }
+      if (M.cv !== cv || this._map !== M) { bm.close(); return; }
       M.cv = bm; cv.width = cv.height = 1; this.miniAt = null;
       const c = this.mctx; c.drawImage(bm, 0, 0, 8, 8, 0, 0, 2, 2); c.getImageData(0, 0, 1, 1); c.clearRect(0, 0, 2, 2);
     }, () => { /* (no bitmap: the canvas stays, rastered when first drawn) */ });

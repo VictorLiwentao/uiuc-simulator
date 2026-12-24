@@ -13,6 +13,20 @@ import { lieFlat } from '../terrain.js';
 
 const LOW = 0.012, HIGH = 0.2, TOL = 0.004, BAND0 = RIBBON.footway - 0.006, BAND1 = GROUND.over - 0.0065;
 const step = (y) => (y > BAND0 && y < BAND1 ? GROUND.step : y > RIBBON.apron - 0.006 && y <= BAND0 ? -0.004 : 0);
+// The loops over every triangle and vertex of a landmark (millions), as plain functions: inside the generator below a
+// browser runs them several times slower.
+// the flat faces at the level of the ground among triangles t0 to t1
+function flatFaces(P, I, t0, t1, ty, out) {
+  for (let t = t0; t < t1; t += 3) {
+    const a = I ? I[t] : t, y = P[3 * a + 1] + ty; if (!(y > LOW && y < HIGH)) continue;
+    const b = I ? I[t + 1] : t + 1, c = I ? I[t + 2] : t + 2; if (Math.abs(P[3 * b + 1] + ty - y) > 0.003 || Math.abs(P[3 * c + 1] + ty - y) > 0.003) continue;
+    if ((P[3 * b + 2] - P[3 * a + 2]) * (P[3 * c] - P[3 * a]) - (P[3 * b] - P[3 * a]) * (P[3 * c + 2] - P[3 * a + 2]) <= 1e-6) continue;   // (facing down, or nothing)
+    out.push(t);
+  }
+}
+// the vertices at that level among i0 to i1
+function lowOnes(P, i0, i1, ty, out) { for (let i = i0; i < i1; i++) { const y = P[3 * i + 1] + ty; if (y > LOW && y < HIGH) out.push(i); } }
+
 export function layOnGround(THREE, root, TR) { const it = laySteps(THREE, root, TR); let q = it.next(); while (!q.done) q = it.next(); return q.value; }
 // (the same, pausing between meshes and now and then within one: landmarks/index.js builds in play)
 export function* laySteps(THREE, root, TR) {
@@ -29,14 +43,9 @@ export function* laySteps(THREE, root, TR) {
     const n = I ? I.length : pos.count, ty = e[13], flat = [], corners = new Set();
     const X = (i) => e[0] * P[3 * i] + e[8] * P[3 * i + 2] + e[12], Z = (i) => e[2] * P[3 * i] + e[10] * P[3 * i + 2] + e[14];
     const key = (i) => (Math.round(P[3 * i] * 50) + 262144) * 524288 * 256 + (Math.round(P[3 * i + 2] * 50) + 262144) * 256 + Math.round(P[3 * i + 1] * 1000 + ty * 1000);
-    for (let t = 0; t < n; t += 3) {
-      if (t % 24576 === 24573) yield;
-      const a = I ? I[t] : t, y = P[3 * a + 1] + ty; if (!(y > LOW && y < HIGH)) continue;
-      const b = I ? I[t + 1] : t + 1, c = I ? I[t + 2] : t + 2; if (Math.abs(P[3 * b + 1] + ty - y) > 0.003 || Math.abs(P[3 * c + 1] + ty - y) > 0.003) continue;
-      if ((P[3 * b + 2] - P[3 * a + 2]) * (P[3 * c] - P[3 * a]) - (P[3 * b] - P[3 * a]) * (P[3 * c + 2] - P[3 * a + 2]) <= 1e-6) continue;   // (facing down, or nothing)
-      flat.push(t); corners.add(key(a)); corners.add(key(b)); corners.add(key(c));
-    }
+    for (let t = 0; t < n; t += 98304) { if (t) yield; flatFaces(P, I, t, Math.min(n, t + 98304), ty, flat); }
     if (!flat.length) continue;
+    for (const t of flat) for (let j = 0; j < 3; j++) corners.add(key(I ? I[t + j] : t + j));
     if (uses.get(g) > 1) { uses.set(g, uses.get(g) - 1); g = o.geometry = g.clone(); pos = g.attributes.position; P = pos.array; }   // (shared with another mesh)
     yield;
     // cut the big ones
@@ -55,7 +64,8 @@ export function* laySteps(THREE, root, TR) {
     }
     yield;
     // lift: every vertex at a flat face's corner, in place
-    for (let i = 0; i < pos.count; i++) { if ((i & 16383) === 16383) yield; const y = P[3 * i + 1] + ty; if (y > LOW && y < HIGH && corners.has(key(i))) flat.lift = (flat.lift || []), flat.lift.push(i, up(X(i), Z(i)) + step(y)); }
+    flat.lift = []; const low = []; for (let i = 0; i < pos.count; i += 65536) { if (i) yield; lowOnes(P, i, Math.min(pos.count, i + 65536), ty, low); }
+    for (let h = 0; h < low.length; h++) { if ((h & 4095) === 4095) yield; const i = low[h]; if (corners.has(key(i))) flat.lift.push(i, up(X(i), Z(i)) + step(P[3 * i + 1] + ty)); }
     const m = add.length / 8;
     if (gone.size) {
       const keep = I ? pos.count : pos.count - gone.size * 3, src = I ? null : new Uint32Array(keep);

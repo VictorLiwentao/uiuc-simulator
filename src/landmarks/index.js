@@ -263,6 +263,29 @@ function copyMeshProps(src, dst) {
   dst.userData = src.userData; dst.onBeforeRender = src.onBeforeRender; dst.onAfterRender = src.onAfterRender;
   dst.customDepthMaterial = src.customDepthMaterial; dst.customDistanceMaterial = src.customDistanceMaterial;
 }
+// (as plain functions, and every kind of vertex number copied as the same whole words: inside the generator below, over
+// arrays of four types, a browser took several times as long)
+// the triangles sorted by the cell they are in: { order, from: where each cell's begin (one more at the end) }, cells and
+// triangles in the order they are met
+function trisByCell(P, nt, C) {
+  const at = new Uint32Array(nt), n = [], ids = new Map(); let last = -1, li = 0;
+  for (let t = 0, i = 0; t < nt; t++, i += 9) {
+    const x = (P[i] + P[i + 3] + P[i + 6]) / 3, z = (P[i + 2] + P[i + 5] + P[i + 8]) / 3, k = (Math.floor(x / C) + 512) * 1024 + Math.floor(z / C) + 512;
+    if (k !== last) { last = k; li = ids.get(k); if (li === undefined) { ids.set(k, li = n.length); n.push(0); } }
+    at[t] = li; n[li]++;
+  }
+  const from = [0]; for (const c of n) from.push(from[from.length - 1] + c);
+  const to = from.slice(), order = new Uint32Array(nt); for (let t = 0; t < nt; t++) order[to[at[t]]++] = t;
+  return { order, from };
+}
+function copyTris(dst, src, order, i0, i1, w) { for (let i = i0, k = 0; i < i1; i++) for (let b = order[i] * w, e = b + w; b < e; b++) dst[k++] = src[b]; }
+// triangles i0 to i1 of `order` out of src, w numbers each
+function takeTris(src, order, i0, i1, w) {
+  const dst = new src.constructor((i1 - i0) * w), by = src.BYTES_PER_ELEMENT * w;
+  if (by % 4 || src.byteOffset % 4 || src.byteLength % 4) copyTris(dst, src, order, i0, i1, w);
+  else copyTris(new Uint32Array(dst.buffer), new Uint32Array(src.buffer, src.byteOffset, src.byteLength / 4), order, i0, i1, by / 4);
+  return dst;
+}
 function* splitMesh(THREE, o) {      // (yields: where it may pause)
   const g0 = o.geometry;
   if (Array.isArray(o.material) || g0.groups.length > 1 || g0.morphAttributes.position) return null;
@@ -270,22 +293,13 @@ function* splitMesh(THREE, o) {      // (yields: where it may pause)
   if (g0.boundingSphere.radius < SPLIT_R) return null;
   const g = g0.index ? g0.toNonIndexed() : g0, P = g.attributes.position, nt = P.count / 3;
   const pa = !P.isInterleavedBufferAttribute && P.itemSize === 3 && !P.normalized ? P.array : null;   // (read directly: same numbers, ~3x faster)
-  const X = pa ? (i) => pa[i * 3] : (i) => P.getX(i), Z = pa ? (i) => pa[i * 3 + 2] : (i) => P.getZ(i);
-  const cells = cellsOf(nt, t => {
-    const x = (X(t * 3) + X(t * 3 + 1) + X(t * 3 + 2)) / 3, z = (Z(t * 3) + Z(t * 3 + 1) + Z(t * 3 + 2)) / 3;
-    return (Math.floor(x / CELL) + 512) * 1024 + Math.floor(z / CELL) + 512;   // numeric cell key (no strings per triangle)
-  });
-  if (cells.size < 2) return null;
+  const at = pa || Float64Array.from({ length: P.count * 3 }, (_, i) => (i % 3 === 0 ? P.getX(i / 3) : i % 3 === 2 ? P.getZ((i - 2) / 3) : 0)), { order, from } = trisByCell(at, nt, CELL);
+  if (from.length < 3) return null;
   const out = [];
-  for (const tris of cells.values()) {
+  for (let c = 0; c + 1 < from.length; c++) {
     yield;
     const ng = new THREE.BufferGeometry();
-    for (const [name, a] of Object.entries(g.attributes)) {
-      const w = a.itemSize, src = a.array, dst = new src.constructor(tris.length * 3 * w);
-      let k = 0;
-      for (const t of tris) { const b = t * 3 * w; for (let j = 0; j < 3 * w; j++) dst[k++] = src[b + j]; }
-      ng.setAttribute(name, new THREE.BufferAttribute(dst, w, a.normalized));
-    }
+    for (const [name, a] of Object.entries(g.attributes)) ng.setAttribute(name, new THREE.BufferAttribute(takeTris(a.array, order, from[c], from[c + 1], a.itemSize * 3), a.itemSize, a.normalized));
     ng.computeBoundingSphere();
     const m = new THREE.Mesh(ng, o.material); copyMeshProps(o, m); out.push(m);
   }

@@ -21,7 +21,7 @@ import { setPeopleQuality, peopleIndex } from './avatars.js';
 import { SPAWN, isTouch, params, proj, unproj } from './config.js';
 import { bakeRoofMap } from './roofmap.js';
 import { fillHeights } from './solids.js';
-import { OCC, keepBoxes, occluders, beginOcclusion, endOcclusion, beginCast, castSeen, castOn, sleep } from './occlude.js';
+import { OCC, keepBoxes, occluding, beginOcclusion, endOcclusion, beginCast, castSeen, castOn, sleep } from './occlude.js';
 import { buildProps } from './props.js';
 import { HUD } from './hud.js';
 import { Activities } from './activities.js';
@@ -386,6 +386,7 @@ async function boot() {
     try { return renderer.compileAsync ? renderer.compileAsync(obj, camera, target) : (renderer.compile(obj, camera, target), Promise.resolve()); }
     finally { renderer.setRenderTarget(prev); target.fog = fog; }
   };
+  game.chores = new Chores();   // what the title can do without, and whatever else is too much for one frame
   game.bus = bus; game.returning = !!localStorage.getItem('uiuc.sid') && !window.__boot.first;   // (Stats writes uiuc.sid on every visit)
   if (typeof __DEV__ === 'undefined' || __DEV__ || params.has('debug')) window.game = game;
   const hud = game.hud = new HUD(game);
@@ -431,7 +432,7 @@ async function boot() {
       // a footprint a landmark not yet built draws stays a plain block (its stand-in) until that landmark is finished
       const hidden = new Set(hiddenIds), built = new Set(landmarks.list.flatMap(l => l.meta.osm || []));
       game.solidBytes = fillHeights(buildings.records, r => (hidden.has(r.id) ? (built.has(r.id) ? roof : null) : city));
-      if (!params.has('noocc')) occluders(buildings.records, terrain);
+      if (!params.has('noocc')) game.chores.add(() => occluding(buildings.records, terrain), true);   // (behind the title: until then all of it is drawn)
       player.noRays = true; held.drop = true; for (const a of held.list) dropArray.call(a);
     }
   } catch (e) { console.warn('roof map skipped', e); }
@@ -443,7 +444,6 @@ async function boot() {
     for (const m of made) for (const a of [...Object.values(m.geometry.attributes), m.geometry.index]) if (a.onUploadCallback !== letGo) a.onUpload(letGo);
   };
   laying.until(() => false).catch((e) => console.error('the ground further out', e));
-  game.chores = new Chores();
   if (scaler.attach(game)) resize();
   const spawns = game.spawns = new Spawns(game);
   game.surface = new Surface(game);
@@ -692,7 +692,7 @@ async function boot() {
   // photo textures: streamed after the start (tests and snapshots wait for them)
   if (params.has('snap')) await loadGreen(quality);
   if (params.has('snap')) { await loadTextures(renderer, true); await loadBlock(renderer, true); } else loadTextures(renderer, false, undefined, isTouch && quality.key === 'low' ? 256 : 0).then(() => loadBlock(renderer));
-  step(1 / 60);
+  step(1 / 60, !params.has('snap'));   // (live: the chores wait for the title)
   hud.showMenu(); title.show();
   if (params.has('play')) hud.startPlay();
   else if (crashed && !params.has('pos') && !params.has('snap')) {
