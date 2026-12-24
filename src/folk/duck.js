@@ -7,6 +7,8 @@ import { look } from '../fun/npc.js';
 import { creekChannel } from '../creek.js';
 import { say as K } from '../input.js';
 import { Folk, Sewn, lathe, tube, painted, paintedMat, mutter, trouble, quitBtn, hush, sound, hear, wrap, clamp, sm, UI_FONT } from './folk2-npc.js';
+import { glow } from './ghost.js';
+import { U } from '../env.js';
 import { Regatta, RACE, RIVALS, EDDIES } from './folk2-rules.js';
 
 const HOME = { x: -35.4, z: -446.2, yaw: 0.9 }, START = 98, BANK = 1.7, NEAR = 130;   // (START: where along the creek the line is; BANK: how far from the edge she runs)
@@ -88,6 +90,7 @@ class Fleet {
     this.d = DUCKS.map((o) => { const m = duckling(o); G.add(m); return m; });
     // yours: a pennant to find it by
     const f = this.flag = new THREE.Group(); new Sewn().add('gloss', '#ffffff', new THREE.CylinderGeometry(0.012, 0.012, 1.25, 8), 0, 0.72, -0.2).add('gloss', ORANGE, new THREE.ConeGeometry(0.17, 0.5, 3).rotateZ(-Math.PI / 2).scale(1, 1, 0.08), 0.26, 1.2, -0.2).into(f); this.d[0].add(f);
+    this.lamp = glow('#ffd27a', 1.7); this.lamp.position.set(0, 0.7, 0); this.lamp.visible = false; this.d[0].add(this.lamp);   // (and a light by night)
     // the two buoys and the line between them, at either end
     this.lines = [0, RACE.len].map((s, k) => { const a = new Sewn(), L = this.w.at(s, 1, {}), R = this.w.at(s, -1, {}), B = new THREE.Group(); for (const q of [L, R]) { a.add('gloss', k ? '#d43a2a' : ORANGE, new THREE.SphereGeometry(0.24, 18, 12), q.x, q.y + 0.08, q.z).add('gloss', CREAM, new THREE.CylinderGeometry(0.03, 0.03, 0.9, 10), q.x, q.y + 0.6, q.z).add('gloss', k ? '#d43a2a' : ORANGE, new THREE.SphereGeometry(0.06, 12, 8), q.x, q.y + 1.07, q.z); }
       const n = 14; for (let i = 1; i < n; i++) { const u = i / n, sag = Math.sin(u * Math.PI) * 0.16; a.add('cloth', k ? (i % 2 ? '#141418' : '#f8f8f4') : (i % 2 ? ORANGE : CREAM), new THREE.PlaneGeometry(0.2, 0.26), L.x + (R.x - L.x) * u, L.y + 0.86 - sag, L.z + (R.z - L.z) * u, 0, Math.atan2(L.tx, L.tz), 0); } a.into(B); G.add(B); return B; });
@@ -108,7 +111,7 @@ class Fleet {
       m.position.set(q.x, q.y + b, q.z); const yaw = Math.atan2(q.tx + q.tz * v * 0.5, q.tz - q.tx * v * 0.5) + Math.sin(t * 1.3 + i * 2) * 0.14; m.rotation.set(Math.sin(t * 2.1 + i) * 0.05, m.userData.y = (m.userData.y ?? yaw) + wrap(yaw - (m.userData.y ?? yaw)) * Math.min(1, dt * 5), Math.sin(t * 1.9 + i * 3) * 0.08);
       for (let k = 0; k < 2; k++) { const p = (t * 0.55 + k * 0.5 + i * 0.23) % 1, o = this.o; o.position.set(q.x - q.tx * p * 0.5, q.y + 0.02 + k * 0.004, q.z - q.tz * p * 0.5); o.rotation.set(0, 0, 0); o.scale.setScalar(0.24 + p * 0.55); if (p > 0.92) o.scale.setScalar(0.001); o.updateMatrix(); this.wake.setMatrixAt(n++, o.matrix); }
     }); this.wake.count = n; this.wake.instanceMatrix.needsUpdate = true;
-    for (const e of this.ed) e.rotation.y += dt * 0.9 * e.userData.k; if (this.flag.visible) this.flag.rotation.y = Math.sin(t * 3) * 0.25;
+    for (const e of this.ed) e.rotation.y += dt * 0.9 * e.userData.k; if (this.flag.visible) this.flag.rotation.y = Math.sin(t * 3) * 0.25; const N = U.uNight.value; this.lamp.visible = this.flag.visible && N > 0.1; this.lamp.material.opacity = 0.6 * N;
     this.wt += dt; const w = this.wave, k = this.wt / 0.75; w.visible = k < 1; if (k < 1) { w.scale.setScalar(0.4 + 2.4 * sm(k)); w.material.opacity = 0.85 * (1 - k); }
   }
   // a wave between you and the duck, running at it

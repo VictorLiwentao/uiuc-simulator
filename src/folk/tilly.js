@@ -142,7 +142,7 @@ const def = (Q) => {
       st.off = bus.on('move', (e) => {
         if (st.phase !== 'song' || !(e.k === 'stompland' || /^jump|^stompjump|^flip|^leap/.test(e.k)) || e.planet || Math.hypot(e.x - DRUM[0], e.z - DRUM[1]) > 3.2) return;
         const r = st.d.hit(); if (!r) { sound.rim(fun.sfx, 0, 0.03); return; }
-        sound.boom(fun.sfx, r === 'great'); W().glow = r === 'great' ? 1 : 0.6; fun.ui.callout(r === 'great' ? 'BOOM!' : 'Boom', r === 'great' ? '#ffd06a' : '#ffb27a');
+        sound.boom(fun.sfx, r === 'great'); W().glow = r === 'great' ? 1 : 0.6; st.word = r === 'great' ? 'BOOM!' : 'Boom'; st.wordT = 0.55;
         const P = g.player.pos; fun.fx.burst(r === 'great' ? 'star' : 'spark', P.x, 0.3, P.z, r === 'great' ? 16 : 8, { speed: 4, up: 0.5, spread: 0.4 });
       });
     },
@@ -164,9 +164,9 @@ const def = (Q) => {
       const b0 = Math.floor(w.beat + 1e-6); w.t += dt; const miss = st.d.step(dt), b = Math.floor(w.beat + 1e-6);
       if (b !== b0 && b < COUNT_IN) { sound.rim(fun.sfx, 0, 0.1); fun.ui.countdown(String(COUNT_IN - b)); } else if (b !== b0 && b % 2) sound.rim(fun.sfx, 0, 0.022);
       if (b0 < 0 || (b === 0 && !st.said)) { st.said = true; sound.rim(fun.sfx, 0, 0.1); fun.ui.countdown('4'); }
-      if (w.beat >= COUNT_IN - 0.4) w.tune(COUNT_IN, 1); if (miss) fun.ui.callout('...', '#9fb0c8');
+      if (w.beat >= COUNT_IN - 0.4) w.tune(COUNT_IN, 1); if (miss) { st.word = '...'; st.wordT = 0.55; } st.wordT = (st.wordT || 0) - dt;
       const i = st.d.next; w.show(i < 0 ? null : beatAt(i) - st.d.t, i < 0 || i + 1 >= BEATS ? null : beatAt(i + 1) - st.d.t, dt);
-      H.set(dots(st.d), K('<kbd>Space</kbd> when the ring meets the drum', 'Jump when the ring meets the drum'), st.d.hits >= NEED ? 'You are a drum' : '', true);
+      H.set(dots(st.d), K('<kbd>Space</kbd> when the ring meets the drum', 'Jump when the ring meets the drum'), st.wordT > 0 ? `<b style="font-size:1.7em;line-height:1">${st.word}</b>` : st.d.hits >= NEED ? 'You are a drum' : '&nbsp;', true);   // (under the dots, never over them)
       if (st.d.over) {
         w.stop(); st.said = false;
         if (st.d.won) { st.phase = 'parade'; st.t = 0; w.start(); w.a = 0; w.cheer = true; w.join(g.quality.props < 0.6 ? 4 : FOLLOW); n.solid(false); n.solidNow = false; H.set('Fall in!', 'The parade is on', '', true); fun.sfx.crowd(3); fun.fx.confetti(DRUM[0], 1.6, DRUM[1], 90); }
