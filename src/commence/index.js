@@ -119,7 +119,8 @@ export class Commence {
   }
   robe() { const Pl = this.g.player; if (!this.dress) this.dress = new Dress(Pl.char, { stole: '#f2b33d' });   // (gold: so that you find yourself in any picture)
     const h = this.g.fun.shop && this.g.fun.shop.hat; if (h) h.visible = false; }
-  unrobe() { if (this.dress) { this.dress.off(); this.dress = null; const l = this.g.player.chestLens; if (l) l.visible = true; } const h = this.g.fun.shop && this.g.fun.shop.hat; if (h) h.visible = true; }
+  lamp(on) { const P = this.g.player; if (P.chestLens) P.chestLens.visible = on; if (P.chestLamp) P.chestLamp.visible = on; }   // (the clip-on light would stick out of the gown)
+  unrobe() { if (this.dress) { this.dress.off(); this.dress = null; this.lamp(true); } const h = this.g.fun.shop && this.g.fun.shop.hat; if (h) h.visible = true; }
 
   go(at) { this.at = at; this.t = 0; this.step = -1; const Pt = PARTS[at]; this.ui.skip(false); this.ui.act(); this.ui.hint(); this.ui.say(); this.ui.big(); this.ui.film(!!Pt.film); if (at !== 'walk') this.g.input.showTouch && this.g.input.showTouch(false); this.cut = true; Pt.start.call(this); }
   skip() { if (!this.on || this.t < P.SKIP_AFTER || this.later) return; const Pt = PARTS[this.at]; if (Pt.skip) Pt.skip.call(this); else this.go(Pt.next); }
@@ -144,11 +145,11 @@ export class Commence {
     if (this.later) { this.later[0] -= dt; if (this.on) this.still(); if (this.later[0] <= 0) { const f = this.later[1]; this.later = null; f(); } return; }
     if (this.on) {
       this.t += dt; if (this.hourTo && g.env.hold) { const E = g.env, d = this.hourTo - E.hour; if (Math.abs(d) > 1e-4) E.hour += clamp(d, -dt * 0.045, dt * 0.045); }
-      if (this.dress) { this.dress.keep(); if (Pl.chestLens) Pl.chestLens.visible = false; } const h = g.fun.shop && g.fun.shop.hat; if (h) h.visible = false;
+      if (this.dress) { this.dress.keep(); this.lamp(false); } const h = g.fun.shop && g.fun.shop.hat; if (h) h.visible = false;
       if (Pl.riding) Pl.setBike(false); const Pt = PARTS[this.at]; if (this.at !== 'photo') this.ui.skip(this.t > P.SKIP_AFTER);
       if (Pt.tick.call(this, dt) && this.on && PARTS[this.at] === Pt) this.go(Pt.next);
       if (this.on) this.ui.bubbles(dt, g.camera, v); this.hit = false;
-    } else if (this.at === 'after') { if (this.dress) { this.dress.keep(); const h = g.fun.shop && g.fun.shop.hat; if (h) h.visible = false; if (Pl.riding || Pl.boarding || (g.gadgets && g.gadgets.suit && g.gadgets.suit.on)) this.unrobe(); } }
+    } else if (this.at === 'after') { if (this.dress) { this.dress.keep(); this.lamp(false); const h = g.fun.shop && g.fun.shop.hat; if (h) h.visible = false; if (Pl.riding || Pl.boarding || (g.gadgets && g.gadgets.suit && g.gadgets.suit.on)) this.unrobe(); } }
     this.works.update(dt, innerHeight * Math.min(2, devicePixelRatio || 1));
     // leaving: it is taken down out of sight, or at once when you go indoors
     if (!this.on && performance.now() > (this.expect || 0)) { const d = Math.hypot(Pl.pos.x - AX, Pl.pos.z - 95); if (g.indoors || d > (this.at === 'after' ? 75 : P.GONE)) this.leave(); }
