@@ -1,17 +1,19 @@
 // node tools/finds/lines-ingame.mjs [address] [part of an id ...]: a robot at the game's own controls follows every line of
 // acorns, in the real game with everything built, traffic and people about: keys, camera, suit, bike, board. 80 in 100.
-// --log: where the robot was
+// --log: where the robot was. --try file.json: these lines in place of the game's own (what fly.mjs --best id wrote), to
+// choose the one that is really followed
+import fs from 'node:fs';
 import puppeteer from 'puppeteer-core';
 import { LINES } from '../../src/finds/lines.js';
-const args = process.argv.slice(2), url = args.find(a => /^http/.test(a)) || 'http://localhost:8123/', LOG = args.includes('--log'), only = args.filter(a => a !== url && a !== '--log');
+const args = process.argv.slice(2), url = args.find(a => /^http/.test(a)) || 'http://localhost:8123/', LOG = args.includes('--log'), TRY = args.includes('--try') && args[args.indexOf('--try') + 1], only = args.filter(a => a !== url && a !== TRY && !a.startsWith('--')), lines = TRY ? JSON.parse(fs.readFileSync(TRY, 'utf8')) : LINES;
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: 'new', args: ['--use-angle=metal', '--ignore-gpu-blocklist', '--mute-audio'], protocolTimeout: 600000 }); let bad = 0;
 try {
   const p = await b.newPage(); await p.setViewport({ width: 480, height: 320 }); await p.evaluateOnNewDocument(() => localStorage.setItem('uiuc.mp', '0')); await p.goto(url + '?debug&wx=clear&t=15', { waitUntil: 'domcontentloaded' }); await p.waitForFunction('window.__ready === true', { timeout: 120000, polling: 200 });
   await p.evaluate(async () => { game.hud.startPlay(); await game.landmarks.buildAll(); });
-  for (const l of LINES) {
+  for (const l of lines) {
     if (only.length && !only.some(o => l.id.includes(o))) continue;
     const { r, log } = await p.evaluate(async (l) => {
-      const g = game, P = g.player, F = g.finds, o = F.lines.find(q => q.l.id === l.id), n = o.n, L = o.p, res = [], G = g.gadgets, A = G.air, I = g.input, log = [];
+      const g = game, P = g.player, F = g.finds, o = F.lines.find(q => q.l.id === l.id); if (o.l.p.join() !== l.p.join()) { const p = Float32Array.from(l.p, v => v / 10), n = p.length / 3; let x = 0, z = 0, r = 0; for (let i = 0; i < n; i++) { x += p[i * 3] / n; z += p[i * 3 + 2] / n; } for (let i = 0; i < n; i++) r = Math.max(r, Math.hypot(p[i * 3] - x, p[i * 3 + 2] - z)); Object.assign(o, { l, n, p, x, z, r, gone: new Uint8Array(n) }); } const n = o.n, L = o.p, res = [], G = g.gadgets, A = G.air, I = g.input, log = [];
       for (const fps of [30, 60]) for (const [go, late] of [[0.35, 0], [0.42, 0.07]]) {
         if (l.how !== 'suit' && late) continue; const dt = 1 / fps; let calls = 0; F.lastGot = undefined;
         if (A.mode) A.toGround(); if (P.boarding) P.dismount(true); P.setBike(false); G.setSuit(l.how === 'suit' || l.from[1] > 0.5); await sim.tp(l.from[0], l.from[2], 0); if (F.run.on) F.finish(); o.gone.fill(0); o.away = 0; F.pickT = 0; g.activities.sit && 0;

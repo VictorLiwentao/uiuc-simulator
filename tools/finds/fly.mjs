@@ -13,7 +13,7 @@ import { fly } from './robot.mjs';
 import { clear, road } from './reach.mjs';
 import { CELL, cellTop, insideRec } from '../../src/solids.js';
 
-const OUT = new URL('../../src/finds/lines.js', import.meta.url), W = process.argv[2] === '--one' ? load() : null, ONE = process.argv[2] === '--one' ? process.argv[3] : '', only = ONE ? [] : process.argv.slice(2);
+const OUT = new URL('../../src/finds/lines.js', import.meta.url), BEST = process.argv[2] === '--best' ? process.argv[3] : '', W = BEST || process.argv[2] === '--one' ? load() : null, ONE = process.argv[2] === '--one' ? process.argv[3] : '', only = ONE ? [] : process.argv.slice(2);
 // id, name, how, where: suit and dive [x, z, how far round to look, lowest and highest start], the rest a road (its number in
 // the map: r, from metre a, over `len`) or a roof edge (x, z, y to start from, look `r` round)
 const WANT = [
@@ -63,7 +63,8 @@ function suit(w) {
   for (const o of rough) for (const da of [-0.12, 0, 0.12]) for (const gap of gaps) for (const dd of w.dive ? [-0.35, -0.18, 0, 0.18] : [0]) { const q = tryOne(o.f, o.a + da, w.dive ? o.d + dd : 0, gap); if (q) all.push(q); }
   // ... and once more from the line itself: the acorns moved to where those who went after them passed
   for (const o of all.slice().sort((a, b) => worth(b) - worth(a)).slice(0, 8)) { let c = o; for (let k = 0; k < 3; k++) { const runs = trials.map(t => fly(W, { from: c.f, way: c.way, line: c.line, ...T(t, c.w), secs: 12 }).path), line = common(c.f, c.way, runs, c.gap, N, !!c.d); if (line.length < 13 * 3) break; c = { ...c, line, ...test(c.f, c.way, line, c.w) }; all.push(c); } }
-  all.sort((a, b) => worth(b) - worth(a)); const b = all[0]; if (!b) return null; console.error(`  ${w.id}: ${starts.length} starts, ${seen} ways; from ${b.f.map(v => v.toFixed(1))} robots take ${(b.mean * 100).toFixed(0)}% (least ${(b.min * 100).toFixed(0)}%), ${b.line.length / 3} acorns`);
+  all.sort((a, b) => worth(b) - worth(a)); const b = all[0]; if (!b) return null;
+  if (BEST) { const o = []; for (const c of all) if (o.length < 10 && !o.some(q => q.f === c.f && Math.abs(q.a - c.a) < 0.05)) o.push(c); return o.map(c => ({ p: c.line, from: c.f, dive: c.d || undefined, to: c.way[0] })); } console.error(`  ${w.id}: ${starts.length} starts, ${seen} ways; from ${b.f.map(v => v.toFixed(1))} robots take ${(b.mean * 100).toFixed(0)}% (least ${(b.min * 100).toFixed(0)}%), ${b.line.length / 3} acorns`);
   return { p: b.line, from: b.f, dive: b.d || undefined, to: b.way[0] };
 }
 // along the longest straight edge of a flat roof about there, a step in from it, then out over the end in a leap
@@ -87,6 +88,7 @@ function street(w) {
 const e0 = (x, z) => W.treesIn(x, z, 1.4) > 0;
 
 // each line is looked for by a process of its own, six at a time
+if (BEST) { const w = WANT.find(w => w.id === BEST); console.log(JSON.stringify(suit(w).map(l => ({ id: w.id, name: w.name, how: w.how, dive: l.dive && +l.dive.toFixed(2), from: l.from.map(v => +v.toFixed(2)), to: l.to.map(v => Math.round(v)), p: l.p.map(v => Math.round(v * 10)) })))); process.exit(0); }
 if (ONE) { const w = WANT.find(w => w.id === ONE), l = w.how === 'suit' ? suit(w) : w.how === 'foot' ? foot(w) : street(w); fs.writeSync(1, JSON.stringify(l)); process.exit(0); }
 const { LINES: was } = await import(OUT.href), done = new Array(WANT.length), todo = WANT.map((w, i) => i);
 await Promise.all(Array.from({ length: 6 }, async () => { for (let i; (i = todo.shift()) !== undefined;) {
