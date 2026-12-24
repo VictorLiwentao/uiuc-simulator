@@ -44,6 +44,14 @@ const CSS = `
 `;
 const MC = { gold: '#e0a92b', silver: '#b9c2cc', bronze: '#c07a46' };
 
+// squirrel stashes found in a part of campus (src/finds): an acorn and "7/12"
+function stashPill(c, a) {
+  const t = `${a.n}/${a.of}`, full = a.n === a.of; c.font = '800 16px -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; const w = c.measureText(t).width + 34;
+  c.fillStyle = full ? '#8a5a12' : 'rgba(58,36,14,.88)'; c.strokeStyle = '#ffd28a'; c.lineWidth = 2; c.beginPath(); c.roundRect(-w / 2, -13, w, 26, 13); c.fill(); c.stroke();
+  c.save(); c.translate(-w / 2 + 14, 1); c.fillStyle = '#ffc24a'; c.beginPath(); c.moveTo(-5, -1); c.quadraticCurveTo(-4.5, 6, 0, 8.5); c.quadraticCurveTo(4.5, 6, 5, -1); c.closePath(); c.fill(); c.fillStyle = '#c98a3c'; c.beginPath(); c.ellipse(0, -2.4, 6.4, 4, 0, Math.PI, 0); c.closePath(); c.fill(); c.fillRect(-0.9, -9, 1.8, 4); c.restore();
+  c.fillStyle = '#fff4dc'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(t, -w / 2 + 24, 1);
+}
+
 export class Tabs {
   constructor(fun) {
     this.fun = fun; const g = this.g = fun.g;
@@ -111,6 +119,7 @@ export class Tabs {
     const fun = this.fun, now = performance.now(); let out = this._icons;   // (asked for every frame by the minimap: people and games are looked up twice a second)
     if (!out || now > this._iconsT) {
       out = this._icons = []; this._iconsT = now + 500; this._goal = { x: 0, z: 0, k: 'goal' };
+      if (this.g.finds) for (const a of this.g.finds.areas()) out.push({ x: a.x, z: a.z, k: 'stash', e: a });   // (how many stashes are found in each part of campus)
       for (const e of fun.games.list) if (e.map !== false) for (const p of fun.games.spots(e)) out.push({ x: p[0], z: p[1], k: 'game', e });
       for (const n of Object.values(fun.quests.npcs)) if (n.mark) out.push({ x: n.x, z: n.z, k: n.mark });
       this._n = out.length;
@@ -121,6 +130,7 @@ export class Tabs {
   drawIcon(c, k, X, Y, s = 1, e = null) {
     if (k === 'game') { drawBadge(c, e.icon, X, Y, s * 0.95, e.color); return; }
     c.save(); c.translate(X, Y); c.scale(s, s);
+    if (k === 'stash') { stashPill(c, e); c.restore(); return; }
     if (k === 'goal') { c.rotate(Math.PI / 4); c.fillStyle = '#ffcf5a'; c.strokeStyle = '#0d1a30'; c.lineWidth = 3; c.fillRect(-8, -8, 16, 16); c.strokeRect(-8, -8, 16, 16); }
     else { c.fillStyle = '#0d1a30'; c.strokeStyle = k === '?' ? '#e8f0ff' : '#ffcf5a'; c.lineWidth = 3; c.beginPath(); c.arc(0, 0, 13, 0, 7); c.fill(); c.stroke(); c.fillStyle = c.strokeStyle; c.font = '900 17px -apple-system, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(k, 0, 1); }
     c.restore();
@@ -144,6 +154,6 @@ export class Tabs {
     const s = V.span > 4000 ? 0.9 : 1.25;
     for (const ic of this.icons()) { const X = (ic.x - (V.cx - half)) / mpp, Y = (ic.z - (V.cz - half)) / mpp; if (X < 0 || Y < 0 || X > 1400 || Y > 1400) continue; this.drawIcon(c, ic.k, X, Y, s, ic.e); }
     const lg = root.querySelector('.gm-legend');
-    if (lg) lg.insertAdjacentHTML('beforeend', `<span><i style="background:#0d1a30;border:2px solid #ffcf5a"></i>Quest</span><span><i style="background:#1590b8;border:2px solid #fff8ea;border-radius:4px"></i>Game (see the Games tab)</span>`);
+    if (lg) lg.insertAdjacentHTML('beforeend', `<span><i style="background:#0d1a30;border:2px solid #ffcf5a"></i>Quest</span><span><i style="background:#1590b8;border:2px solid #fff8ea;border-radius:4px"></i>Game (see the Games tab)</span><span><i style="background:#3a240e;border:2px solid #ffd28a"></i>Squirrel stashes found</span>`);
   }
 }

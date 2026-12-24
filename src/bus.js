@@ -23,6 +23,8 @@ export const EVENTS = {
   quest: '{ id, phase }            a quest: phase "accept" or "complete"',
   journal: '{ id, first }          a journal goal was done',
   collect: '{ id, n, total }       a Block I token picked up (n of total)',
+  stash: '{ id, n, total, area }  a squirrel stash was found (n of total)',
+  acorns: '{ id, got, of }         a line of floating acorns is over: got of its acorns taken',
   feed: '{ pinto, first }          a squirrel was fed (first: a new friend)',
   secret: '{ id, n, total }        a secret was found',
   golf: '{ phase, strokes }        disc golf: phase "hole" or "round"',

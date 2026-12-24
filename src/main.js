@@ -70,6 +70,7 @@ import { Install } from './install.js';
 import { Sill } from './sill.js';
 import { Progress } from './progress.js';
 import { Degree } from './degree/index.js';
+import { Finds } from './finds/index.js';
 import { Compete } from './compete/index.js';
 import { SkyStreak } from './skystreak.js';
 import { Signs } from './signs/index.js';
@@ -433,6 +434,7 @@ async function boot() {
   const eyes = params.has('noeyes') ? null : (env.eyes = game.eyes = new Eyes(game));   // the picture brightens as you get used to the shade
   const passport = game.passport = new Passport(game);      // everything you have done, and the daily challenge
   passport.add(moveFx.section());
+  const finds = game.finds = new Finds(game);               // squirrel stashes and lines of acorns, all over campus
   const share = game.share = new Share(game);               // shared race challenges and places
   const guide = game.guide = new Guide(game);               // Orientation with June: the first ten minutes
   const install = game.install = new Install(game);         // the Home Screen app: install card, offline cache
@@ -527,7 +529,7 @@ async function boot() {
     collect.update(dt);
     stats.update(dt);
     street.update(dt, focus);
-    fun.update(dt);
+    fun.update(dt); finds.update(dt);
     passport.update(dt); share.update(dt); guide.update(dt);
     install.update(dt); sill.update(dt); degree.update(dt); progress.update(dt); streak.update(dt);
     compete.update(dt);
