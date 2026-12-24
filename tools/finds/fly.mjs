@@ -32,7 +32,7 @@ const WANT = [
   { id: 'slalom', name: 'Quad Slalom', how: 'board', road: [-329, -685], a: 8, n: 17, gap: 6, sway: 2.4, wave: 54 },
   { id: 'gameday', name: 'Stadium Slalom', how: 'board', road: [-6420, 10130], a: 30, n: 20, gap: 6.5, sway: 2.8, wave: 58 },
 ];
-const trials = []; for (const fps of [30, 60, 120]) for (const go of [0.25, 0.35, 0.48]) for (const late of [0, 0.08]) trials.push({ fps, go, late, off: (trials.length % 3 - 1) * 1.2, hop: [4.5, 6, 7.5][(trials.length * 5 >> 1) % 3], dive: 0.15 * (trials.length % 3 - 1) });
+const trials = []; for (const fps of [30, 60, 120]) for (const go of [0.25, 0.35, 0.48]) for (const late of [0, 0.08]) trials.push({ fps, go, late, off: (trials.length % 3 - 1) * 1.2, hop: [4.5, 6, 7.5][(trials.length * 5 >> 1) % 3], run: [4, 7, 10][(trials.length * 5 >> 1) % 3], dive: 0.15 * (trials.length % 3 - 1) });
 const QUICK = [0, 3, 8, 10, 13, 17].map(i => trials[i]);
 const T = (t, w) => ({ ...t, dive: (w.dive || 0) + t.dive, how: w.dive ? 'dive' : 'swing' });
 const at = (p, s, f, dx, dz) => { for (let i = 1; i < p.length; i++) { const a = (p[i - 1][1] - f[0]) * dx + (p[i - 1][3] - f[2]) * dz, b = (p[i][1] - f[0]) * dx + (p[i][3] - f[2]) * dz; if (a <= s && b > s) { const k = (s - a) / (b - a); return [1, 2, 3].map(j => p[i - 1][j] + (p[i][j] - p[i - 1][j]) * k); } } return null; };

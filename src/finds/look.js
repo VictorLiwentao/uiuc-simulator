@@ -52,7 +52,7 @@ export function acornGeo() {
 // a long four-armed star with a round heart: the sun caught on gold
 function glintTex() {
   const N = 128, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'), m = N / 2;
-  const g = c.createRadialGradient(m, m, 0, m, m, m); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.09, 'rgba(255,250,225,.95)'); g.addColorStop(0.2, 'rgba(255,214,120,.36)'); g.addColorStop(0.5, 'rgba(255,176,60,.09)'); g.addColorStop(1, 'rgba(255,170,50,0)'); c.fillStyle = g; c.fillRect(0, 0, N, N);
+  const g = c.createRadialGradient(m, m, 0, m, m, m); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.11, 'rgba(255,250,225,.97)'); g.addColorStop(0.2, 'rgba(255,218,128,.45)'); g.addColorStop(0.5, 'rgba(255,176,60,.09)'); g.addColorStop(1, 'rgba(255,170,50,0)'); c.fillStyle = g; c.fillRect(0, 0, N, N);
   for (const [a, w] of [[0, 1], [Math.PI / 2, 1], [Math.PI / 4, 0.45], [-Math.PI / 4, 0.45]]) { c.save(); c.translate(m, m); c.rotate(a); c.scale(1, 0.05); const r = c.createRadialGradient(0, 0, 0, 0, 0, m * w); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,238,190,.75)'); r.addColorStop(1, 'rgba(255,200,100,0)'); c.fillStyle = r; c.fillRect(-m, -m, N, N); c.restore(); }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
@@ -78,6 +78,6 @@ export class Look {
   }
   end(night) {
     let i = 0; for (const m of [this.nest, this.acorn, this.glint]) { const n = this.n[i++]; m.count = n; m.visible = n > 0; if (n) m.instanceMatrix.needsUpdate = true; } if (this.n[2]) this.glint.instanceColor.needsUpdate = true;
-    this.gold.emissiveIntensity = 0.16 + 0.34 * night;
+    this.gold.emissiveIntensity = 0.16 + 0.12 * night;
   }
 }

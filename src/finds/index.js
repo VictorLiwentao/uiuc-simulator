@@ -68,7 +68,7 @@ export class Finds {
         const px = s.x - P.x, py = s.y - P.y, pz = s.z - P.z, pd = px * px + py * py + pz * pz; if (pd < cd) { cd = pd; close = s; }
         if (d < SEE.far) {
           const a = glint(phase(s.id, this.t)) * fade(d);
-          if (a > 0.01) L.addGlint(cam, s.x, s.y + 0.34, s.z, Math.min(6, 0.55 + d * 0.045) * (0.55 + 0.45 * a), a, s.id + this.t * 0.25, 0.6);
+          if (a > 0.01) L.addGlint(cam, s.x, s.y + 0.34, s.z, Math.min(10, 0.5 + d * 0.072) * (0.55 + 0.45 * a), a, s.id + this.t * 0.25, 0.6 + d * 0.03);
           if (d < 60) L.addGlint(cam, s.x, s.y + 0.27, s.z, 1.15, 0.13 * smooth((d - 1.5) / 4), 0.4, 0.3);   // (a soft shine about it, from near)
         }
       }
