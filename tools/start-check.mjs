@@ -54,6 +54,7 @@ const watch = () => {
 // The browser slows down the page's own thread only. Here every worker is slowed down as much: before each answer it does
 // nothing for (rate - 1) times as long as it was busy with it.
 const slowWorkers = (rate) => {
+  URL.revokeObjectURL = () => {};   // (a script made in the page is let go as soon as its worker is; here it is still to be read)
   const Real = window.Worker, pre = `{let t=performance.now();const R=${rate - 1},pm=self.postMessage.bind(self);addEventListener('message',()=>{t=performance.now()});self.postMessage=(m,x)=>{const n=performance.now(),e=n+(n-t)*R;while(performance.now()<e);t=performance.now();pm(m,x)};}\n`;
   window.Worker = class extends Real { constructor(u, o) { const at = new URL(u, location.href).href; super(URL.createObjectURL(new Blob([pre, o && o.type === 'module' ? `import(${JSON.stringify(at)});` : `importScripts(${JSON.stringify(at)});`], { type: 'text/javascript' })), o); } };
 };

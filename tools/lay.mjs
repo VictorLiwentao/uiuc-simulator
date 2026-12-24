@@ -15,7 +15,8 @@ export function layMap(json) {
   const world = JSON.parse(json); tidy(world); prepareGround(world);
   for (const k of ['_streets', '_walks', '_kerbRuns', '_joins']) delete world[k];   // (only what is small stays)
   world._courts = courtGroups(world); world._net = planNet(world);
-  const whole = JSON.stringify(world), out = JSON.stringify(shut(world));
+  // (a Map, a Set or a typed array would come out of the file as something else)
+  const whole = JSON.stringify(world, (k, v) => { if (v && typeof v === 'object' && v.constructor !== Object && !Array.isArray(v)) throw new Error(`the map cannot carry ${k}: it is a ${v.constructor.name}`); return v; }), out = JSON.stringify(shut(world));
   if (JSON.stringify(open(JSON.parse(out))) !== whole) throw new Error('src/mapcode.js does not give the map back as it was');
   return out;
 }

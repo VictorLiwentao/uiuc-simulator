@@ -339,7 +339,7 @@ function closeCorners(world, of, S, streets) {
     turns.push([put[0], [x, z, x - e[8] * GUTTER, z - e[9] * GUTTER, x + (f[9] - e[9]) / D, z + (e[8] - f[8]) / D, x + bx - f[8] * GUTTER, z + bz - f[9] * GUTTER, x + bx, z + bz]]);
   }
   const keep = [], now = new Map(); for (let i = 0; i < C.length; i += 5) if (C[i + 2] >= 0) { now.set(i, keep.length); keep.push(...C.slice(i, i + 5)); }
-  world.street.curbs = keep; world.street.turns = new Map(turns.filter(t => now.has(t[0])).map(([i, P]) => [now.get(i), P]));
+  world.street.curbs = keep; world.street.turns = Object.fromEntries(turns.filter(t => now.has(t[0])).map(([i, P]) => [now.get(i), P]));   // (by where the kerb run is in the list)
 }
 
 // A strip of paving under 14 cm wide and over 60 cm long with none of `parts` (its own walk) beside it: the rim of a walk

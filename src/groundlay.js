@@ -18,7 +18,8 @@ export function prepareGround(world) {
   if (world._laid) return;
   const S = world.street, mm = (list, q) => { for (let i = 0; list && i < list.length; i++) list[i] = Math.round(list[i] * q) / q; };   // (whole millimetres: a third of the bytes)
   addMissingWalks(world); fixKerbParking(world);
-  if (S) mm(S.curbs, 100); mm(world._corners, 100);   // (decimetres)
+  if (S) { mm(S.curbs, 100); for (const p of Object.values(S.turns || {})) mm(p, 1000); }
+  mm(world._corners, 100);   // (decimetres)
   settleTrees(world); creekChannel(world); creekCuts(world);
   for (const p of world._pits) mm(p, 1e4);
   for (const p of plainLots(world)) mm(p, 1000);

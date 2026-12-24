@@ -1373,7 +1373,7 @@ export class StreetLife {
       const at = (off, y) => [e.x + e.nx * side * off, y, e.z + e.nz * side * off], d = e === smp[0] ? -1 : 1;
       D.quad(at(o, 0), at(o + 0.17, 0), at(o + 0.17, 0.15), at(o, 0.15), [e.tx * d, 0, e.tz * d], cC, 23, 0, [0.3, 0, 0.47, 0, 0.47, 1, 0.3, 1]);
     }
-    const T = S.turns && S.turns.get(i);
+    const T = S.turns && S.turns[i];
     if (T) {
       const q = (j) => [T[j * 2], 0.036, T[j * 2 + 1]], up = [0, 1, 0], uv = [0.3, 0, 0.7, 0, 0.7, 0.4, 0.3, 0.4];
       ST.quad(q(0), q(1), q(2), q(3), up, cC, 25, 0, uv); ST.quad(q(0), q(3), q(4), q(4), up, cC, 25, 0, uv);

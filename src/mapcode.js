@@ -11,6 +11,7 @@ function* lines(w) {
   for (const b of w.b) { if (typeof b[0][0] === 'number') yield [b[0], b[0].length]; if (Array.isArray(b[8])) yield [b[8], 2]; }   // (b[8]: the rectangle round it, middle first)
   for (const l of w.water) yield [l[1], l[1].length];
   for (const l of w.rail) yield [l, l.length];
+  if (w.street) for (const p of Object.values(w.street.turns || {})) yield [p, p.length];
   for (const a of w._aprons || []) yield [a.flat, a.flat.length];
 }
 // the long lists of records: [whose, name, numbers a record, which of them each is written as a step from: 0 none (written
