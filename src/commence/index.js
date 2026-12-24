@@ -21,6 +21,7 @@ import { buildSet } from './set.js';
 import { Processional } from './sound.js';
 import { Screen } from './ui.js';
 import { Fireworks } from './fireworks.js';
+import { freeMouse } from '../mouse.js';
 
 const { AX, STAGE, MARK, DEAN, SEAT, LANE, HOUR, LEN } = P, PI = Math.PI;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
@@ -114,7 +115,7 @@ export class Commence {
     if (Pl.boarding || Pl.riding) { g.hud.toast('Almost', 'Step off first, then take your seat.', 2600); return; }
     this.on = true; this.speech = P.speech(this.record()); this.said = 0;
     // held while it lasts, and given back exactly: the clock and the weather
-    const E = g.env, W = g.weather; if (!this.was) this.was = { real: E.real, hold: E.hold, hour: E.hour, doy: E.doy, off: E.utcOff, wx: W ? W.mode : null }; if (document.pointerLockElement) document.exitPointerLock();
+    const E = g.env, W = g.weather; if (!this.was) this.was = { real: E.real, hold: E.hold, hour: E.hour, doy: E.doy, off: E.utcOff, wx: W ? W.mode : null }; freeMouse();
     this.ui.show(true); this.ui.dark(true); if (g.input.showTouch) g.input.showTouch(false); Pl.stun = 1; F.sfx.whoosh();
     this.later = [0.4, () => { E.real = false; E.hold = true; E.doy = 268; E.utcOff = -5; E.setHour(HOUR.speech); this.hourTo = HOUR.speech; if (W) W.set('clear', true, false); g.hud.root.classList.add('hidden'); this.reset(); this.robe(); this.go('sit'); this.ui.dark(false); }];
   }
@@ -256,7 +257,7 @@ const PARTS = {
       const c = this.cap ? this.cap.position : v.set(AX, 6, 110); if (t < 0.22) this.shot(AX - 0.75, S + 0.8, 107.9, AX + 0.05, S + 1.95, 110.6, 40); else if (t < 3.5) { if (this.step < 1 && t > 0.6) this.step = 1; if (!this.behind) this.behind = this.cut = true; const u = ss(0.22, 1.5, t); this.shot(AX + 0.95, S + 1.15, 113.75, mix(c.x, AX, u), S + mix(2.3, 6.2, u) - ss(2.2, 3.5, t) * 2.2, 103, 62, 7); }
       else { if (this.step < 2) { this.step = 2; this.cut = true; } this.gather(Math.floor((t - 3.6) / 0.55)); sweep(this, clamp((t - 3.5) / (LEN.sky - 3.5), 0, 1)); } return t > LEN.sky; } },
   photo: { film: false, start() {
-      if (document.pointerLockElement) document.exitPointerLock(); if (this.step < 0) { this.gather(); this.shell(AX - 9, 27, 150, 1.1); this.shell(AX + 9, 29, 152, 1.1); this.shell(AX + 1, 36, 156, 1.2); } this.shown = false; },
+      freeMouse(); if (this.step < 0) { this.gather(); this.shell(AX - 9, 27, 150, 1.1); this.shell(AX + 9, 29, 152, 1.1); this.shell(AX + 1, 36, 156, 1.2); } this.shown = false; },
     skip() {}, tick(dt) {
       const S = STAGE.h, t = this.t; this.still(); this.put(MARK.x, S, MARK.z - 1.2, 0); this.carry(1); this.wind(0, 0, 0); this.capFly(dt); const a = this.arm(-1); reach(this.g.player.char, a, -0.34, 1.95 + Math.sin(this.clock * 5) * 0.03, 0.12); this.crowd.u.uCheer.value = 0.8; const wide = innerHeight > innerWidth;
       this.shot(AX - 0.3, S + (wide ? 0.55 : 0.75), wide ? 102.8 : 104.2, AX, S + (wide ? 3.3 : 2.75), 112, wide ? 44 : 50);

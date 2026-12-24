@@ -507,7 +507,7 @@ export function build(ik, ctx) {
       if (foot) { g.fillStyle = '#7a8291'; g.font = '500 22px system-ui, sans-serif'; g.fillText(foot, W / 2, 408); }
       PT.scr.tex.needsUpdate = true; };
     drawPT('PITCH NIGHT', 'Open podium', 'Step up to the podium and press E', 'Tonight: you');
-    const REACT = ['Someone in row three writes "app" and underlines it twice.', 'A professor nods slowly. In this building that is a standing ovation.', 'Gasps at the hockey stick. One person is overcome by the growth rate.', 'A hand goes up. It is a stretch, not a question. You carry on.', 'A recruiter in the back whispers "synergy" to nobody.', 'Row five is doing the maths on a napkin. The napkin agrees with you.', 'The squirrel advisor gets a warm laugh. It always does.'];
+    const REACT = ['Someone in row three writes "app" and underlines it twice.', 'A professor nods slowly. In this building that is a standing ovation.', 'Gasps at the hockey stick. One person is overcome by the growth rate.', 'A hand goes up. It is a stretch, not a question. You carry on.', 'A recruiter in the back whispers "synergy" to nobody.', 'Row five is doing the math on a napkin. The napkin agrees with you.', 'The squirrel advisor gets a warm laugh. It always does.'];
     ik.spot('bif-pitch', -25.6, 76.3, 'Pitch at the podium: start / next slide', (g, s, I) => {
       const now = clock;
       if (!PT.on) { PT.on = true; PT.i = 0; PT.good = 0; PT.last = now; drawPT(...SL[0], 'slide 1 of 7'); sfx(g, a => a.blip(660, 0.1, 'sine', 0.08)); toast(g, 'Pitch night', 'The lights dim. Seven slides. Give each one three to seven seconds, then press E for the next.', 4200); return; }

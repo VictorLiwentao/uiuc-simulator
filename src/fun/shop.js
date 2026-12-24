@@ -47,7 +47,7 @@ export const ITEMS = [
   G('gold', 'Chime Gold', 'rare', 700, 'Breathes slowly in and out, like a bell fading.', { gm: 1, ca: '#ffc840', tags: ['Pulse'] }),
   G('violet', 'Ultraviolet', 'rare', 800, 'Thumps on a heartbeat: lub-dub, lub-dub.', { gm: 2, ca: '#a35cff', tags: ['Heartbeat'] }),
   G('split', 'Split Decision', 'rare', 1200, 'Orange on the left, blue on the right. Never choose.', { gm: 3, ca: '#ff6a10', cb: '#2f7bff', tags: ['Two-tone'] }),
-  G('rainbow', 'Rainbow Flow', 'epic', 2000, 'Every colour at once, flowing from nose to tail.', { gm: 5, ca: '#ffffff', tags: ['Colour cycle'] }),
+  G('rainbow', 'Rainbow Flow', 'epic', 2000, 'Every color at once, flowing from nose to tail.', { gm: 5, ca: '#ffffff', tags: ['Color cycle'] }),
   G('runway', 'Runway', 'epic', 2200, 'Landing lights chasing down the rails.', { gm: 4, ca: '#ffffff', cb: '#38d6ff', tags: ['Chase'] }),
   G('storm', 'Thunderstruck', 'legendary', 5000, 'A storm in a bottle: crackling rails and lightning flashes.', { gm: 7, ca: '#e6eeff', cb: '#5a3cff', tags: ['Lightning'] }),
   G('ember', 'Eternal Flame', 'epic', -1, 'Pads and rails that flicker like a live flame.', { gm: 6, ca: '#ffd040', cb: '#ff2a00', tags: ['Flicker'], hint: 'Kiss under the Eternal Flame (a journal goal)' }),
@@ -81,14 +81,14 @@ export const ITEMS = [
   K('bmint', 'Mint Pearl', 'rare', 800, 'Mint with a pearl sheen that blushes at the edges.', { pm: 2, a: '#8fe0c0', b: '#f4fff9', metal: 0.2, rough: 0.24, tags: ['Pearl'] }),
   K('bmaroon', 'Candy Maroon', 'rare', 900, 'Deep candy red over a sparkling flake.', { pm: 1, a: '#8a1024', metal: 0.55, rough: 0.2, tags: ['Flake'] }),
   K('bfade', 'Sunset Fade', 'epic', 2000, 'Orange melting into violet down the frame.', { pm: 3, a: '#ff5f05', b: '#7a2cff', metal: 0.45, rough: 0.28, tags: ['Two-tone', 'Flake'] }),
-  K('bopal', 'Opal', 'epic', 2400, 'Milky white that flashes every colour as it turns.', { pm: 2, a: '#f2f0f6', b: '#a8e4ff', metal: 0.2, rough: 0.16, tags: ['Pearl'] }),
+  K('bopal', 'Opal', 'epic', 2400, 'Milky white that flashes every color as it turns.', { pm: 2, a: '#f2f0f6', b: '#a8e4ff', metal: 0.2, rough: 0.16, tags: ['Pearl'] }),
   K('bchrome', 'Chrome', 'epic', 2600, 'Mirror-polished, head to tail.', { pm: 0, a: '#eef2f6', metal: 1, rough: 0.05, tags: ['Mirror'] }),
   K('bgold', 'Gold Leaf', 'epic', 3000, 'Hand-laid squares of gold leaf that glint in the sun.', { pm: 5, a: '#e3b14c', metal: 1, rough: 0.25, tags: ['Glitter'] }),
   K('bneon', 'Neon Rider', 'legendary', 5000, 'A black frame outlined in light, with a pulse running through it.', { pm: 4, col: '#17191e', a: '#38e0ff', metal: 0.5, rough: 0.3, tags: ['Glows at night', 'Animated'] }),
   K('bcrit', 'Crit Champion', 'epic', -1, 'Illini navy melting into orange, with a podium sparkle in the flake.', { pm: 3, a: '#13294b', b: '#ff5f05', metal: 0.55, rough: 0.2, tags: ['Two-tone', 'Flake'], hint: 'Win gold on every bike race' }),
-  K('crabapple', 'Crabapple Pearl', 'rare', -1, 'Pale pink pearl, the colour of the crabapple blossoms on the Quad in April.', { pm: 2, a: '#f3b3c4', b: '#fff2f5', metal: 0.2, rough: 0.24, tags: ['Pearl'] }),
+  K('crabapple', 'Crabapple Pearl', 'rare', -1, 'Pale pink pearl, the color of the crabapple blossoms on the Quad in April.', { pm: 2, a: '#f3b3c4', b: '#fff2f5', metal: 0.2, rough: 0.24, tags: ['Pearl'] }),
   K('brickivy', 'Brick and Ivy', 'epic', -1, 'Red brick fading into ivy green, like the walls you walked past for four years.', { pm: 3, a: '#9a3b2a', b: '#3d6b35', metal: 0.35, rough: 0.34, tags: ['Two-tone'] }),
-  K('chalk', 'Chalkboard', 'rare', -1, 'Matte slate green, the colour of every lecture hall\'s best board.', { pm: 0, a: '#2f4a40', metal: 0.02, rough: 0.95 }),
+  K('chalk', 'Chalkboard', 'rare', -1, 'Matte slate green, the color of every lecture hall\'s best board.', { pm: 0, a: '#2f4a40', metal: 0.02, rough: 0.95 }),
   K('ivory', 'Ivory Tower', 'epic', -1, 'Warm ivory pearl with a blush of gold. Very distinguished.', { pm: 2, a: '#f1ead6', b: '#ffe2a6', metal: 0.25, rough: 0.2, tags: ['Pearl'] }),
   K('bronze', 'Statue Bronze', 'legendary', -1, 'Cast bronze going green at the edges, like every statue on campus.', { pm: 3, a: '#8a5e2e', b: '#4f8f7a', metal: 0.85, rough: 0.36, tags: ['Two-tone', 'Patina'] }),
 
@@ -232,14 +232,14 @@ const CSS = `
 .sh-cbody { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 3px; border-top: 3px solid var(--rc); }
 .sh-cname { font-weight: 700; font-size: calc(15px * var(--s)); line-height: 1.2; }
 .sh-cfoot { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 800; font-size: calc(13px * var(--s)); min-height: 1.5em; }
-.sh-cr { color: var(--rc); letter-spacing: .12em; text-transform: uppercase; font-size: calc(10.5px * var(--s)); font-weight: 900; }
+.sh-cr { color: var(--rc); letter-spacing: .12em; text-transform: uppercase; font-size: calc(11px * var(--s)); font-weight: 900; }
 .sh-price { display: flex; gap: 4px; align-items: center; font-variant-numeric: tabular-nums; }
 .sh-price .acorn { width: 1.25em; height: 1.25em; }
 .sh-price.poor { opacity: .5; }
 .sh-own { color: #9fe8b0; display: flex; gap: 4px; align-items: center; }
 .sh-earn { color: #ffc08a; display: flex; gap: 4px; align-items: center; font-size: calc(11.5px * var(--s)); letter-spacing: .06em; text-transform: uppercase; }
-.sh-eqmark { position: absolute; top: 7px; left: 7px; display: flex; align-items: center; gap: 4px; background: #f4ead8; color: #0d1a30; font-weight: 900; font-size: calc(10.5px * var(--s)); letter-spacing: .1em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
-.sh-new { position: absolute; top: 7px; right: 7px; background: #ff4d6d; color: #fff; font-weight: 900; font-size: calc(10.5px * var(--s)); letter-spacing: .14em; padding: 3px 8px; border-radius: 999px; box-shadow: 0 0 12px rgba(255,77,109,.65); animation: shBob 1.6s ease-in-out infinite; }
+.sh-eqmark { position: absolute; top: 7px; left: 7px; display: flex; align-items: center; gap: 4px; background: #f4ead8; color: #0d1a30; font-weight: 900; font-size: calc(11px * var(--s)); letter-spacing: .1em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+.sh-new { position: absolute; top: 7px; right: 7px; background: #ff4d6d; color: #fff; font-weight: 900; font-size: calc(11px * var(--s)); letter-spacing: .14em; padding: 3px 8px; border-radius: 999px; box-shadow: 0 0 12px rgba(255,77,109,.65); animation: shBob 1.6s ease-in-out infinite; }
 .sh-burst { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .sh-burst i { position: absolute; left: 50%; top: 55%; width: 9px; height: 14px; border-radius: 2px; animation: shBurst 1.1s cubic-bezier(.15,.7,.3,1) forwards; }
 .sh-stamp { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); font-family: var(--font); font-size: calc(34px * var(--s)); color: #fff; text-shadow: 0 0 18px var(--rc), 0 3px 0 rgba(0,0,0,.5); white-space: nowrap; animation: shStamp 1.6s ease-out forwards; pointer-events: none; }
@@ -251,7 +251,7 @@ const CSS = `
 @keyframes shBurst { from { transform: translate(-50%, -50%) rotate(0); opacity: 1; } to { transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)); opacity: 0; } }
 @keyframes shStamp { 0% { transform: translate(-50%, -50%) scale(.4); opacity: 0; } 18% { transform: translate(-50%, -50%) scale(1.12); opacity: 1; } 30% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -62%) scale(1); } }
 @media (max-width: 760px) {
-  .sh-head { align-items: center; margin-bottom: 10px; flex-wrap: nowrap; }
+  .sh-head { align-items: center; margin-bottom: 10px; }
   .sh-head .gm-sub, .sh-wallet small { display: none; }
   .sh-head .gm-h { font-size: calc(26px * var(--s)); white-space: nowrap; }
   .sh-wallet { padding: 6px 14px 6px 9px; flex: none; } .sh-wallet b { font-size: calc(22px * var(--s)); } .sh-wallet .acorn { width: calc(26px * var(--s)); height: calc(26px * var(--s)); }

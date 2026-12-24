@@ -107,7 +107,7 @@ const FIELDS = {
   engineering: { course: 'TAM 211', slides: [['Statics', 'Sum of forces = 0', 'Sum of moments = 0', 'That is the whole course'], ['Stress and strain', 'Stress = force / area', 'Strain = stretch / length', 'Steel forgives, concrete does not'], ['Design project', 'Balsa bridge', 'Test day is Friday', 'Bring safety glasses']],
     lec: ['"Sum of forces. Sum of moments. Go home."', '"If your bridge holds, you over-built it. If it breaks, you learned something."', '"Clickers out, engineers."'],
     quiz: [['Stress is force divided by...', ['length', 'area', 'mass', 'time'], 1], ['The first practical visible LED was invented by which Illinois alumnus and professor?', ['Nick Holonyak Jr.', 'Thomas Edison', 'Nikola Tesla', 'Alexander Bell'], 0]],
-    board: ['ΣF = 0   ΣM = 0', 'σ = F / A', 'ε = ΔL / L', 'FS = 2 (trust issues)', 'V = IR', 'check units!'], cases: ['A cutaway engine with every part painted a different colour.', 'A concrete canoe paddle. The canoe is said to float. Mostly.'],
+    board: ['ΣF = 0   ΣM = 0', 'σ = F / A', 'ε = ΔL / L', 'FS = 2 (trust issues)', 'V = IR', 'check units!'], cases: ['A cutaway engine with every part painted a different color.', 'A concrete canoe paddle. The canoe is said to float. Mostly.'],
     chat: ['Our bridge held 40 pounds. Then it held zero pounds.', 'I can hear the difference between a 10 mm and a 12 mm wrench now.', 'Units. Always check the units.'] },
   math: { course: 'MATH 241', slides: [['Partial derivatives', 'Hold everything else still', '∂f/∂x, ∂f/∂y', 'The gradient points uphill'], ['Double integrals', 'Slice it, then slice it again', 'Order of integration matters', 'Draw the region'], ['Midterm 2', 'Thursday, 7 pm', 'One page of notes', 'Both sides. Small handwriting.']],
     lec: ['"The gradient points uphill. Like the walk to class in January."', '"Draw the region. Draw it. I will wait."', '"Clickers out."'],
@@ -587,7 +587,7 @@ function basement(ik, H, T, C, B) {
       for (let x = xa + 0.6; x < xb - 0.8; x += 0.75) { ik.box('metal', x, YB, far - 0.25 * q.dz - 0.35, x + 0.68, YB + 1.35, far - 0.25 * q.dz + 0.35, { color: old ? '#6b6f5a' : '#8a9098' }); for (let k = 0; k < 4; k++) ik.box('metal', x + 0.28, YB + 0.22 + k * 0.32, far - q.dz * 0.62, x + 0.4, YB + 0.25 + k * 0.32, far - q.dz * 0.6, { color: '#d9dcd8' }); }
       ik.solidBox(xa + 0.6, Math.min(far, far - q.dz * 0.65), xb - 0.8, Math.max(far, far - q.dz * 0.65), YB, YB + 1.35);
       ik.table(cx, cz, 2.4, 1.1, { y: YB, top: 'wood', topColor: '#b99a6e' }); for (let k = 0; k < 4; k++) ik.boxC('plastic', cx - 0.8 + k * 0.5, YB + 0.74, cz + (k % 2) * 0.2 - 0.1, 0.34, 0.05 + k * 0.02, 0.26, { ry: k * 0.3, color: ['#e8dcc0', '#c9b78a', '#f4f1ea', '#d9c49a'][k] });
-      const DRW = [`Blueprints of ${H.name}, every sheet stamped "SUPERSEDED". The basement on them is bigger than this one.`, 'A final exam from 1971. The answer to question 3 in the key is still wrong.', 'A photo of the department softball team, 1983. Everyone has the same moustache, including the coach\'s dog.', 'A memo: "Please stop feeding the basement squirrel." Dated 1988, 1994, 2006 and last Tuesday.'];
+      const DRW = [`Blueprints of ${H.name}, every sheet stamped "SUPERSEDED". The basement on them is bigger than this one.`, 'A final exam from 1971. The answer to question 3 in the key is still wrong.', 'A photo of the department softball team, 1983. Everyone has the same mustache, including the coach\'s dog.', 'A memo: "Please stop feeding the basement squirrel." Dated 1988, 1994, 2006 and last Tuesday.'];
       let di = 0;
       ik.spot(id, cx, cz + q.dz * -0.9, 'Open a drawer', (game) => { const t = DRW[di % DRW.length]; di++; say(game, 'Department archive', t, 5600); if (di === DRW.length) first(I, K + 'barch', game, 4, 'Archivist'); }, { r: 1.2, y: YB });
     } else if (q.f === 'darkroom') {
@@ -598,7 +598,7 @@ function basement(ik, H, T, C, B) {
       ik.tube('metal', [xa + 0.4, YB + 2.1, cz + q.dz * 0.4], [xb - 0.6, YB + 2.1, cz + q.dz * 0.4], 0.004, 4, { color: '#26221f' });
       for (let k = 0; k < 7; k++) ik.box('plastic', xa + 1 + k * (xb - xa - 2) / 7, YB + 1.82, cz + q.dz * 0.4 - 0.005, xa + 1.25 + k * (xb - xa - 2) / 7, YB + 2.08, cz + q.dz * 0.4 + 0.005, { color: ['#d8d4cc', '#bcb6aa', '#e6e2da'][k % 3] });
       ik.light(cx, yc - 0.5, cz, { color: '#ff3a22', k: 3.5, dist: 9 });
-      stay(ik, id, cx, far - q.dz * 1.0, 'Develop a photo', { y: YB, title: 'Darkroom', start: 'Paper into the developer. Count, rock the tray, do not breathe on it.', quit: 'You open the door. White light. The photo is now a very grey rectangle.',
+      stay(ik, id, cx, far - q.dz * 1.0, 'Develop a photo', { y: YB, title: 'Darkroom', start: 'Paper into the developer. Count, rock the tray, do not breathe on it.', quit: 'You open the door. White light. The photo is now a very gray rectangle.',
         steps: ['Shapes are coming up out of the white...', 'Into the stop bath. It smells like a pickle jar.', 'Into the fixer. Nearly there...'], secs: 9,
         done: (game, I2) => { const got = first(I2, K + 'bdark', game, 5, 'Developed a photo'); say(game, 'Your photo', got ? 'A squirrel, mid-leap, in perfect focus, staring straight at the camera. You will never take a better photograph.' : 'Another squirrel. They pose for anyone with film.', 5200); } });
     } else if (q.f === 'bikes') {
@@ -612,8 +612,8 @@ function basement(ik, H, T, C, B) {
       ik.solidBox(xa + 0.5, Math.min(far, far - q.dz * 2.0), xb - 0.5, Math.max(far, far - q.dz * 2.0), YB, YB + 1.0);
       ik.cyl('metal', xb - 0.7, YB, cz, 0.06, 0.08, 0.6, { color: '#c62828' });
       let pumps = 0;
-      ik.spot(id, xb - 1.3, cz, 'Pump up a tyre', (game) => { pumps++; blip(game, 300 + pumps * 40, 0.12, 'sawtooth', 0.03); if (pumps === 3) { first(I, K + 'bbike', game, 3, 'Pumped a tyre'); return say(game, 'Bike room', 'Pssht. Pssht. PSSHT. Somebody\'s orange bike now has a perfect front tyre. They will never know it was you.'); }
-        say(game, 'Bike room', pick(['Pssht. The tyre is a little firmer. Keep going.', 'A note on the pump: "PLEASE RETURN TO BIKE ROOM". It is in the bike room. Success.'])); }, { r: 1.1, y: YB });
+      ik.spot(id, xb - 1.3, cz, 'Pump up a tire', (game) => { pumps++; blip(game, 300 + pumps * 40, 0.12, 'sawtooth', 0.03); if (pumps === 3) { first(I, K + 'bbike', game, 3, 'Pumped a tire'); return say(game, 'Bike room', 'Pssht. Pssht. PSSHT. Somebody\'s orange bike now has a perfect front tire. They will never know it was you.'); }
+        say(game, 'Bike room', pick(['Pssht. The tire is a little firmer. Keep going.', 'A note on the pump: "PLEASE RETURN TO BIKE ROOM". It is in the bike room. Success.'])); }, { r: 1.1, y: YB });
     } else if (q.f === 'pingpong') {
       fl(xa, za, xb, zb, old ? 'oak' : 'carpet', old ? undefined : '#4f5966');
       ik.box('wood', cx - 1.37, YB + 0.72, cz - 0.76, cx + 1.37, YB + 0.76, cz + 0.76, { color: '#1f5e3a' }); ik.box('paint', cx - 0.005, YB + 0.76, cz - 0.76, cx + 0.005, YB + 0.92, cz + 0.76, { color: '#f2efe8' });
@@ -821,7 +821,7 @@ function stack(ik, H, T, C, G) {
       ik.spot(id, mx, at(d - 1.25), 'Brew a coffee (1 acorn)', (game) => {
         if (!pay(game, 1)) return say(game, 'Coffee machine', 'It wants one acorn. It does not take IOUs. It has been burned before.');
         cups++; blip(game, 180, 0.5, 'sawtooth', 0.03);
-        say(game, 'Coffee machine', ['Gurgle. Hiss. A cup of something dark and strong. Grad school in liquid form.', 'Second cup. You can now hear colours.', 'Third cup. You have answered emails from 2019.', 'Fourth cup. You are vibrating at a frequency only dogs can hear.'][Math.min(3, cups - 1)]);
+        say(game, 'Coffee machine', ['Gurgle. Hiss. A cup of something dark and strong. Grad school in liquid form.', 'Second cup. You can now hear colors.', 'Third cup. You have answered emails from 2019.', 'Fourth cup. You are vibrating at a frequency only dogs can hear.'][Math.min(3, cups - 1)]);
         if (cups === 4) first(I, K + 'cof' + k, game, 5, 'Fully caffeinated');
       }, { y, r: 1.1 });
       let don = 0;
@@ -847,7 +847,7 @@ function stack(ik, H, T, C, G) {
       });
       ik.boxC('plastic', xb - 0.45, y, at(1.25), 0.6, 0.95, 0.6, { color: '#d9d9d9', collide: true }); ik.boxC('glow', xb - 0.45, y + 0.96, at(1.25), 0.3, 0.01, 0.18, { color: new THREE.Color('#7fd0ff').multiplyScalar(1.4) });
       ik.text('PRINT', xb - 0.76, y + 0.75, at(1.25), { w: 0.4, h: 0.12, ry: -HP, bg: '#2b2d30', fg: '#ffffff' });
-      const pr = cyc(['Out of paper. In a computer lab. At 11:58 p.m.', 'It prints: 47 pages, single-sided, in colour. You needed one page.', 'Your job is stuck behind "FINAL_final_v7_REAL.pdf" (300 copies).', 'Paper jam. The printer makes a noise like a sad goose.', 'It worked. First try. Nobody will ever believe you.']); let n = 0;
+      const pr = cyc(['Out of paper. In a computer lab. At 11:58 p.m.', 'It prints: 47 pages, single-sided, in color. You needed one page.', 'Your job is stuck behind "FINAL_final_v7_REAL.pdf" (300 copies).', 'Paper jam. The printer makes a noise like a sad goose.', 'It worked. First try. Nobody will ever believe you.']); let n = 0;
       ik.spot(id, xb - 1.35, at(1.25), 'Print your paper', (game) => { n++; blip(game, 240, 0.3, 'square', 0.03); say(game, 'Printer', pr()); if (n % 5 === 0) first(I, K + 'prn' + k, game, 4, 'The printer worked'); }, { y, r: 1.1 });
       const xl = xs[xs.length - 1], em = cyc(['1 new message: "Reminder: the reminder about the reminder."', 'Inbox: 214 unread. You mark them all as read. Inner peace.', '"FREE PIZZA in the lounge!" Sent three hours ago. It is gone.', 'A professor replied "ok". Just "ok". What does it MEAN?']);
       if (xl !== undefined) ik.spot(id + 'e', xl, at(d - 1.5), 'Check your email', (game) => say(game, 'Email', em()), { y, r: 1.0 });
@@ -1027,7 +1027,7 @@ function labPhysics(ik, H, T, C, R) {
     const it = I.inside && I.inside.it;
     if (!las.on) { las.on = true; las.t = 0; beam1.visible = beam2.visible = dot.visible = true; blip(game, 1400, 0.08, 'square', 0.04); label(it, 'h-laser', 'Stop the mirror on the target'); return say(game, 'Optics bench', 'The beam runs down the rail and off a turning mirror. Press E when the red dot is on the bullseye.', 4600); }
     const off = Math.abs(dot.position.x - tx); las.on = false; label(it, 'h-laser', 'Fire the laser');
-    if (off < 0.2) { las.hit++; sfx(game, 'success'); if (!first(I, K + 'ls', game, 12, 'Bullseye on the optics bench')) give(game, 2, 'Bullseye'); say(game, 'Bullseye!', `Dead centre. ${las.hit > 1 ? `That is ${las.hit} today. ` : ''}Somewhere, a TA sheds a single proud tear.`); }
+    if (off < 0.2) { las.hit++; sfx(game, 'success'); if (!first(I, K + 'ls', game, 12, 'Bullseye on the optics bench')) give(game, 2, 'Bullseye'); say(game, 'Bullseye!', `Dead center. ${las.hit > 1 ? `That is ${las.hit} today. ` : ''}Somewhere, a TA sheds a single proud tear.`); }
     else say(game, 'Missed', `Off by ${(off * 100).toFixed(0)} cm. The beam is now warming a ceiling tile. Try again.`);
     setTimeout(() => { if (!las.on) beam1.visible = beam2.visible = dot.visible = false; }, 1500);
   }, { r: 1.3 });
@@ -1104,7 +1104,7 @@ function labChem(ik, H, T, C, R) {
     for (let rw = 7; rw < 9; rw++) for (let c = 3; c < 17; c++) { g.fillStyle = col(c, rw); g.fillRect(cw * (0.5 + c) + 1, h * 0.17 + rw * ch + 1, cw - 2, ch - 2); }
     g.fillStyle = '#ff5f05'; g.fillRect(cw * 6.5 + 1, h * 0.17 + 7 * ch + 1, cw - 2, ch - 2); g.fillStyle = '#fff'; g.font = `800 ${ch * 0.5}px system-ui`; g.fillText('Il', cw * 7, h * 0.17 + 7.55 * ch);
   }, { bg: '#f7f7f4', px: 384 });
-  ik.spot('h-ptable', R.wx, za + 1.1, 'Study the periodic table', (game) => say(game, 'Periodic table', 'Someone has coloured one square orange and written "Il: Illinium". It was a real claim made here in 1926 for element 61. It did not hold up. The sticker stays.', 6500), { r: 1.4 });
+  ik.spot('h-ptable', R.wx, za + 1.1, 'Study the periodic table', (game) => say(game, 'Periodic table', 'Someone has colored one square orange and written "Il: Illinium". It was a real claim made here in 1926 for element 61. It did not hold up. The sticker stays.', 6500), { r: 1.4 });
   ik.npc(B[0].x - 0.8, B[0].z - 0.85, { ry: 0, pose: 'stand', name: 'Lab TA', say: ['Goggles on. Hair tied back. No, coffee is not a reagent.', 'Add acid to water. Never the other way around.', 'If it turns pink, stop. If it turns green, come get me. If it glows, run.'] });
   ik.npc(B[1].x + 0.7, B[1].z + 0.85, { ry: Math.PI, pose: 'stand' }); ik.npc(B[1].x - 1.4, B[1].z - 0.85, { ry: 0, pose: 'read' });
   ik.onUpdate((dt, t) => {
@@ -1361,7 +1361,7 @@ function stay(ik, id, x, z, lbl, o) {
 }
 const ART = [
   ['Prairie, 6 a.m.', 'Corn to the horizon and a sun that has not decided yet. The artist grew up forty minutes from here and never quite left.'],
-  ['Composition in Orange and Blue', 'Two colours, argued over for a century, finally agreeing to share a rectangle.'],
+  ['Composition in Orange and Blue', 'Two colors, argued over for a century, finally agreeing to share a rectangle.'],
   ['Three Circles Who Are Not Speaking', 'The label says it is about communication. The circles decline to comment.'],
   ['The Quad at Night', 'A tower, a moon, one lit window. Someone is still studying in there.'],
   ['Untitled (Finals Week)', 'Mixed media: coffee, highlighter, despair. The artist received a B+.'],
@@ -1481,7 +1481,7 @@ function dining(ik, H, T, C) {
     if (!tray.on || !tray.items.length) return say(game, 'Empty-handed', tray.on ? 'You sit with an empty tray and watch other people eat. Bold. Go visit a station.' : 'You sit with nothing. People assume you are waiting for someone. Get a tray by the door.');
     if (tray.dirty) return say(game, 'Full', 'You are done. The tray is not going to return itself.');
     const k = tray.items.length, it = tray.items; tray.dirty = true; sfx(game, 'crunch');
-    const verdict = k >= 5 ? 'The full tour. You will need to be rolled to class.' : it.includes('a bowl of cereal') && it.some(x => x.includes('pizza')) ? 'Pizza AND cereal: the freshman special.' : it.length === 1 && it[0].includes('salad') ? 'Just the salad. Who are you trying to impress?' : k >= 3 ? 'A respectable plate. Your swipe has been honoured.' : 'A light meal. You will be back in an hour.';
+    const verdict = k >= 5 ? 'The full tour. You will need to be rolled to class.' : it.includes('a bowl of cereal') && it.some(x => x.includes('pizza')) ? 'Pizza AND cereal: the freshman special.' : it.length === 1 && it[0].includes('salad') ? 'Just the salad. Who are you trying to impress?' : k >= 3 ? 'A respectable plate. Your swipe has been honored.' : 'A light meal. You will be back in an hour.';
     if (!first(I, K + 'eat', game, 10, 'Dinner at the dining hall')) give(game, Math.min(4, k), 'A good meal');
     say(game, 'Nom', `You eat ${it.join(', ')}. ${verdict} Now return your tray.`, 6500);
   }, { r: 1.0 });
@@ -1784,7 +1784,7 @@ function chapel(ik, H, T, C) {
     ik.box('wood', x - 0.22, 0.4, za, x + 0.22, 0.46, zc, { color: T.wood }); ik.box('wood', x + 0.18, 0, za, x + 0.24, 0.95, zc, { color: T.wood }); ik.box('wood', x - 0.22, 0, za, x + 0.24, 0.4, za + 0.06, { color: T.wood }); ik.box('wood', x - 0.22, 0, zc - 0.06, x + 0.24, 0.4, zc, { color: T.wood }); ik.solidBox(x - 0.22, za, x + 0.26, zc, 0, 0.95);
     if (T.r() < 0.3 && n < 4) { n++; ik.npc(x, (za + zc) / 2 + (n % 2 ? 0.5 : -0.4), { ry: -HP, pose: 'sit', name: 'Visitor', say: n === 1 ? ['I come here before every exam. It is the quietest room on campus.', 'You do not have to believe anything to sit in a pew for five minutes.'] : undefined }); }
   }
-  stay(ik, 'h-pew', sx + 1.4, zm, 'Sit for a quiet minute', { title: 'Quiet', start: 'You sit. The room hums very faintly, the way big rooms do.', quit: 'You get up. The quiet stays where it was, for next time.', secs: 8, leave: 2.2, steps: ['Dust turns in the coloured light.', 'Somewhere far off, a door closes. Nothing else happens. It is lovely.'],
+  stay(ik, 'h-pew', sx + 1.4, zm, 'Sit for a quiet minute', { title: 'Quiet', start: 'You sit. The room hums very faintly, the way big rooms do.', quit: 'You get up. The quiet stays where it was, for next time.', secs: 8, leave: 2.2, steps: ['Dust turns in the colored light.', 'Somewhere far off, a door closes. Nothing else happens. It is lovely.'],
     done: (game, I) => { bell(game, 523, 0.12); if (!first(I, K + 'pw', game, 10, 'A quiet minute')) give(game, 2, 'Calm'); say(game, 'Quiet', 'A whole minute of nothing. Your shoulders come down from around your ears.', 4600); } });
   // candles
   const cxr = x1 - (two ? 3.4 : 1.2), cz = 3.4, flames = [];

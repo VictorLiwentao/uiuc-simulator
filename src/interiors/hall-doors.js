@@ -204,7 +204,7 @@ const HALLS = [
   ["w585465887", "health", "Christie Clinic", "Health Care", [-1426.6, -892.0], {"leaf": "steel"}],
   ["w585465888", "health", "Christie Clinic Radiation Oncology", "Health Care", [-1503.1, -975.6]],
   ["w593415958", "health", "Promise Healthcare", "Health Care", [-1392.9, 140.4]],
-  ["w605445344", "museum", "University of Illinois Pollinatarium", "Entomology", [1073.1, 2219.5], {"rooms": ["Observation Hive"], "facts": ["A science centre all about bees and other pollinators."], "step": false}],
+  ["w605445344", "museum", "University of Illinois Pollinatarium", "Entomology", [1073.1, 2219.5], {"rooms": ["Observation Hive"], "facts": ["A science center all about bees and other pollinators."], "step": false}],
   ["w609564422", "chapel", "Dublin Street Church of Christ", "Congregation", [-19.4, -1543.5], {"step": false}],
   ["w609564431", "chapel", "Greater Holy Temple Church", "Congregation", [-125.8, -1502.7], {"step": false}],
   ["w609564433", "chapel", "GHTC Fellowship Hall", "Congregation", [-59.4, -1518.6], {"step": false}],

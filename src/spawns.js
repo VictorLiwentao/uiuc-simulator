@@ -59,7 +59,7 @@ export const PLACES = [
   ['Ice Arena', 'Skating on Armory Avenue', 'sport', { inside: 'ice-arena', k: 'skate hockey' }],
   ['Illinois Field', 'Illini baseball', 'sport', { k: 'baseball' }],
   ['Morrow Plots', 'The oldest experimental field in the US', 'south'],
-  ['Krannert Center for the Performing Arts', 'Concerts and theatre on Goodwin', 'south', { s: 'Krannert Center', inside: 'krannert-center', k: 'music theater' }],
+  ['Krannert Center for the Performing Arts', 'Concerts and theater on Goodwin', 'south', { s: 'Krannert Center', inside: 'krannert-center', k: 'music theater' }],
   ['Krannert Art Museum', 'A free art museum on Peabody Drive', 'south', { s: 'Art Museum', k: 'kam' }],
   ['Japan House', 'Tea, gardens and the koi pond', 'south'],
   ['University of Illinois Arboretum', 'Gardens and trails on the south campus', 'south', { s: 'Arboretum' }],
@@ -489,8 +489,9 @@ export class Spawns {
   travel(s, then) {
     const g = this.g; let f = document.getElementById('fade');
     if (!f) { f = document.createElement('div'); f.id = 'fade'; f.style.cssText = 'position:fixed;inset:0;background:#0d1a30;opacity:0;pointer-events:none;transition:opacity 0.35s;z-index:40'; document.body.appendChild(f); }
-    f.style.opacity = 1;
+    f.style.opacity = 1; this.going = true;   // (nothing to press E at any more: a race started now would be taken away with you)
     setTimeout(() => {
+      this.going = false;
       g.sim.tp(s.x, s.z, s.yaw); g.player.setBike(false); g.player.speed = 0;
       g.hud.curPlace = null; g.hud.placeTimer = 0;
       bus.emit('travel', { name: s.name || '', x: s.x, z: s.z, via: 'fade' });

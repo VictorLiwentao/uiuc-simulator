@@ -33,7 +33,7 @@ const CSS = `
 #class-up .h { grid-row: 1 / 3; width: calc(58px * var(--s)); height: calc(58px * var(--s)); border-radius: 50%; display: grid; place-content: center; text-align: center; color: #fff8e6; background: radial-gradient(circle at 35% 28%, #f6d892, #c9973a 58%, #93681d); box-shadow: 0 2px 6px rgba(90,60,10,.45), inset 0 0 0 2px rgba(255,248,224,.55); animation: cuStamp .5s .28s cubic-bezier(.2,1.6,.4,1) both; }
 @keyframes cuStamp { 0% { scale: 2.1; opacity: 0; rotate: -16deg; } 100% { scale: 1; opacity: 1; rotate: -6deg; } }
 #class-up .h b { font-size: calc(23px * var(--s)); font-weight: 900; line-height: .95; text-shadow: 0 1px 2px rgba(80,50,0,.6); } #class-up .h small { font-size: calc(9px * var(--s)); font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-#class-up .k { font-size: calc(10.5px * var(--s)); font-weight: 800; letter-spacing: .17em; text-transform: uppercase; color: #9a7420; }
+#class-up .k { font-size: calc(11px * var(--s)); font-weight: 800; letter-spacing: .17em; text-transform: uppercase; color: #9a7420; }
 #class-up .n { font-family: var(--font); font-size: calc(22px * var(--s)); line-height: 1.12; margin-top: 1px; }
 #class-up .b { margin-top: 7px; display: flex; align-items: center; gap: 10px; font-size: calc(12px * var(--s)); font-weight: 700; font-variant-numeric: tabular-nums; }
 #class-up .b i { flex: 1; height: 7px; border-radius: 7px; background: rgba(19,41,75,.14); overflow: hidden; } #class-up .b u { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ff5f05, #ffb13d); transition: width 1.1s .75s cubic-bezier(.3,.8,.3,1); }
@@ -52,7 +52,7 @@ const CSS = `
 .dg-n { position: relative; display: flex; flex-direction: column; background: linear-gradient(180deg, #fbf4e4, #efe2c6); color: #13294b; border-radius: 8px; padding: 15px 17px 15px; box-shadow: 0 10px 26px rgba(0,0,0,.32); }
 .dg-n .top { display: flex; gap: 12px; align-items: center; } .dg-n .top > div { min-width: 0; }
 .dg-n h4 { margin: 0; font-family: var(--font); font-weight: 400; font-size: calc(21px * var(--s)); line-height: 1.12; }
-.dg-n .c { font-size: calc(10.5px * var(--s)); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #9a7420; }
+.dg-n .c { font-size: calc(11px * var(--s)); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #9a7420; }
 .dg-n p { margin: 9px 0 12px; font-size: calc(14.5px * var(--s)); line-height: 1.4; flex: 1; } .dg-n p span { opacity: .68; white-space: nowrap; }
 .dg-n .go { display: flex; gap: 8px; } .dg-n .go button { flex: 1; min-height: 44px; border-radius: 99px; font-weight: 800; font-size: calc(13px * var(--s)); letter-spacing: .06em; border: 1.5px solid rgba(19,41,75,.3); color: #13294b; } .dg-n .go button.a { background: #13294b; border-color: #13294b; color: #fff3da; }
 .dg-ic { flex: none; width: calc(46px * var(--s)); height: calc(46px * var(--s)); } canvas.dg-ic { display: block; } .dg-mk { border-radius: 50%; display: grid; place-items: center; color: #fff3da; background: #13294b; } .dg-mk svg { width: 62%; height: 62%; }
@@ -62,7 +62,7 @@ const CSS = `
 .dg-ls { display: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 0 26px; padding: 0 16px 10px; } .dg-ch.open .dg-ls { display: grid; }
 .dg-c { display: grid; grid-template-columns: calc(24px * var(--s)) 1fr auto; gap: 0 11px; align-items: center; padding: 9px 0; border-top: 1px solid rgba(244,234,216,.09); min-height: 48px; }
 .dg-c .t { width: calc(22px * var(--s)); height: calc(22px * var(--s)); border-radius: 50%; border: 2px solid rgba(244,234,216,.3); box-sizing: border-box; display: grid; place-items: center; } .dg-c .t svg { width: 78%; } .dg-c.done .t { background: #e0b866; border-color: #e0b866; color: #13294b; }
-.dg-c b { font-size: calc(15px * var(--s)); line-height: 1.25; display: block; } .dg-c small { font-size: calc(12.5px * var(--s)); opacity: .72; line-height: 1.35; display: block; } .dg-c .cd { font-size: calc(10.5px * var(--s)); font-weight: 800; letter-spacing: .1em; opacity: .6; } .dg-c .pg { height: 4px; border-radius: 4px; background: rgba(244,234,216,.14); margin-top: 5px; max-width: 200px; overflow: hidden; } .dg-c .pg i { display: block; height: 100%; background: #ffb13d; }
+.dg-c b { font-size: calc(15px * var(--s)); line-height: 1.25; display: block; } .dg-c small { font-size: calc(12.5px * var(--s)); opacity: .72; line-height: 1.35; display: block; } .dg-c .cd { font-size: calc(11px * var(--s)); font-weight: 800; letter-spacing: .1em; opacity: .6; } .dg-c .pg { height: 4px; border-radius: 4px; background: rgba(244,234,216,.14); margin-top: 5px; max-width: 200px; overflow: hidden; } .dg-c .pg i { display: block; height: 100%; background: #ffb13d; }
 .dg-c .r { text-align: right; font-size: calc(12.5px * var(--s)); font-weight: 800; white-space: nowrap; color: #ffd28a; } .dg-c .r button { display: block; margin: 3px 0 0 auto; padding: 7px 13px; min-height: 36px; border-radius: 99px; border: 1px solid rgba(244,234,216,.32); color: var(--ink); font-weight: 700; font-size: calc(12.5px * var(--s)); }
 .dg-c.lock { opacity: .55; }
 .dg-cr { font-size: calc(12.5px * var(--s)); font-weight: 700; color: #ffd28a; line-height: 1.35; margin-top: 2px; } .dg-cr.ok { display: flex; align-items: center; gap: 5px; color: #a9dcb4; } .dg-cr svg { width: 1.15em; height: 1.15em; flex: none; }
@@ -114,7 +114,7 @@ export class DegreeUI {
       ${due ? '<div style="margin-top:14px"><button class="gm-btn gold" data-walk>Walk at Commencement</button></div>' : ''}
       ${L.length ? `<div class="dg-h"><h3>Your adviser suggests</h3><span></span><button data-other>Something else</button></div>
       <div class="dg-next">${L.map(({ c, spot }, i) => { const d = spot && Math.hypot(spot.x - P.x, spot.z - P.z); return `<div class="dg-n"><div class="top">${this.icon(c)}<div><div class="c">${esc(c.code)} · ${hrs(c.hours)}</div><h4>${esc(c.name)}</h4></div></div><p>${esc(this.how(c))}${this.prog(c, x)}${d != null ? ` <span>· ${fmtD(d)}</span>` : ''}</p><div class="go">${spot ? `<button data-track="${i}">Show the way</button>` : ''}<button class="a" data-go="${c.id}">Go now</button></div></div>`; }).join('')}</div>` : ''}
-      <div class="dg-h"><h3>The catalogue</h3><span>About half of it graduates you.</span><button data-tr>Transcript</button></div>
+      <div class="dg-h"><h3>The catalog</h3><span>About half of it graduates you.</span><button data-tr>Transcript</button></div>
       ${KINDS.map(k => this.chapter(k, x)).join('')}${D.s.xfer ? `<div class="gm-note">Your transcript also has ${hrs(D.s.xfer)} of transfer credit, for everything you did before there were classes.</div>` : ''}`;
     root.querySelectorAll('canvas[data-ic]').forEach(cv => { const e = g.fun.games.get(cv.dataset.ic); if (e) drawBadge(cv.getContext('2d'), e.icon, 48, 48, 3.05, e.color); });
     root.querySelectorAll('[data-go]').forEach(b => b.onclick = () => D.go(b.dataset.go));

@@ -161,7 +161,7 @@ export class Events {
       else { const u = Math.min(1, (f.t - 5) / 0.5); s.obj.rotation.x = s.obj.rotation.z = 0; s.obj.position.y = 0; s.obj.scale.setScalar(Math.max(0.05, u)); if (u >= 1) { s.fall = null; s.t.alive = true; } }
     }
     this.hudOwner = !S.jobs.game && !S.jobs.lobby && this.near(I.ev);
-    if (this.hudOwner) S.panel(`<div class="k"><span>❄ Showdown</span><span class="${left < 30 ? 'live' : ''}">${fmtT(left)}</span></div><div class="big">${this.score} pts</div><div class="d">Splat players +2 · snowmen +1 · ${isTouch ? 'Snow' : '<kbd>G</kbd>'} to throw</div>${this.board(I)}${this.solo()}`);
+    if (this.hudOwner) S.panel(`<div class="k"><span>❄ Showdown</span><span class="${left < 30 ? 'live' : ''}">${fmtT(left)}</span></div><div class="big">${this.score} ${this.score === 1 ? 'pt' : 'pts'}</div><div class="d">Splat players +2 · snowmen +1 · ${isTouch ? 'Snow' : '<kbd>G</kbd>'} to throw</div>${this.board(I)}${this.solo()}`);
   }
   // scoreboard of everyone who reported a score in this event
   board(I, n = 6) {
@@ -246,14 +246,14 @@ export class Events {
     const J = S.jobs;
     if (J.game && J.game.event) { if (ev.k === 'rally' && J.game.done == null) J.game.endAt = performance.now(); J.finish(); return; }
     if (ev.k === 'snow' || ev.k === 'mob') {
-      const rows = this.rows(prev), unit = ev.k === 'snow' ? 'pts' : 'moves';
+      const rows = this.rows(prev), n1 = (n, w) => `${n} ${n === 1 ? w.slice(0, -1) : w}`, unit = ev.k === 'snow' ? 'pts' : 'moves';
       // places with ties: equal scores share a place
       rows.forEach((r, i) => { r.place = i && r.v === rows[i - 1].v ? rows[i - 1].place : i + 1; });
       const me = rows.find(r => r.me), tied = rows.filter(r => r.place === me.place).length > 1, mine = me.place;
-      const title = this.score === 0 ? (ev.k === 'snow' ? 'No splats this time' : 'Missed the beat') : rows.length < 2 ? `${this.score} ${ev.k === 'snow' ? 'points' : 'moves'}` : mine === 1 ? (tied ? 'Tied for 1st!' : 'You won!') : `${ord(mine)} of ${rows.length}`;
+      const title = this.score === 0 ? (ev.k === 'snow' ? 'No splats this time' : 'Missed the beat') : rows.length < 2 ? n1(this.score, ev.k === 'snow' ? 'points' : 'moves') : mine === 1 ? (tied ? 'Tied for 1st!' : 'You won!') : `${ord(mine)} of ${rows.length}`;
       S.results({ kicker: `${ev.icon} ${ev.name}`, title,
         sub: ev.k === 'snow' ? 'Thanks for coming out. The next showdown is in an hour.' : `You hit ${this.mobHits} of ${this.mobN} moves. The Alma Mater approves.`,
-        rows: rows.slice(0, 8).map(r => ({ p: ord(r.place), n: r.n, v: `${r.v} ${unit}`, me: r.me })), buttons: [{ label: 'Close', gold: true }] });
+        rows: rows.slice(0, 8).map(r => ({ p: ord(r.place), n: r.n, v: n1(r.v, unit), me: r.me })), buttons: [{ label: 'Close', gold: true }] });
       S.snd.fanfare(); S.award(Math.min(160, this.score * 4 + (rows.length > 1 && mine === 1 && this.score > 0 ? 50 : 0)), ev.name);
     }
   }

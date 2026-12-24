@@ -13,6 +13,7 @@ import { Pings } from './pings.js';
 import { Events } from './events.js';
 import { Jobs } from './jobs.js';
 import { Online } from './online.js';
+import { freeMouse } from '../mouse.js';
 
 export class Social {
   constructor(game) {
@@ -185,7 +186,7 @@ export class Social {
   call(html, color = '#f4ead8') { const el = this.$('#soc-call'); el.innerHTML = html; el.style.color = color; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
   // results card: { kicker, title, sub, rows: [{ p, n, v, me }], buttons: [{ label, fn, gold }] }
   results(r) {
-    if (document.pointerLockElement) document.exitPointerLock();
+    freeMouse();
     const el = this.$('#soc-res');
     el.innerHTML = `<div class="k">${r.kicker || 'Results'}</div><h2>${r.title}</h2><div class="sub">${r.sub || ''}</div>
       <ol>${(r.rows || []).map(x => `<li class="${x.me ? 'me' : ''}"><span class="p ${x.p === '1st' ? 'gold' : ''}">${x.p}</span><span class="n">${esc(x.n)}</span><span class="v">${x.v}</span></li>`).join('')}</ol>
@@ -196,6 +197,7 @@ export class Social {
     this.resCur = { ...r, enter: () => { this.closeResults(); if (gold && gold.fn) gold.fn(); } };
     el.classList.add('on');
   }
+  wantsMouse() { return !!(this.resCur || this.chat.wheelOpen || this.text.isOpen); }
   closeResults() { if (!this.resCur) return; this.resCur = null; this.$('#soc-res').classList.remove('on'); if (!isTouch && this.g.state === 'play') { const r = this.g.renderer.domElement.requestPointerLock?.(); if (r && r.catch) r.catch(() => {}); } }
   // packed snow on the lens: a few lumpy clumps with flung bits and drips, shaded and grainy; they slide down as they melt
   splatScreen() {
@@ -336,7 +338,7 @@ export class Social {
       if (I.wasPressed('KeyZ')) this.pings.ping();
       if (I.wasPressed('KeyN')) g.hud.menu.open('online');
       // Enter: accept the invite on screen, else start your lobby, else type a message ( / also opens the box)
-      if (I.wasPressed('Enter') || I.wasPressed('NumpadEnter')) { if (!this.acceptCard() && !this.jobs.enter()) this.text.open(); }
+      if (I.wasPressed('Enter') || I.wasPressed('NumpadEnter')) { if (!this.acceptCard() && !this.jobs.enter() && !(g.guide && g.guide.enterKey())) this.text.open(); }
       if (I.wasPressed('Slash')) this.text.open();
     }
     this.fx.update(dt);

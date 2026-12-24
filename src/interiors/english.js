@@ -624,7 +624,7 @@ export function build(ik, ctx) {
   K.npc(3.2 - 0.98 + 0.5, -26.92, { ry: PI / 2, y: 0.22, pose: 'sit', seed: 71 });
   K.npc(3.2 - 0.98 * 3 + 0.5, -23.62, { ry: PI / 2, y: 0.66, pose: 'read', seed: 83 });
   K.spot('english-160', 5.5, -21.0, 'Classroom 160', (g) => g.hud && g.hud.toast('English Building 160',
-    'The theatre-style classroom off the north hall: tiered seats with wooden arms, chalkboards and a projection screen. Rhetoric and English sections meet here all day.', 6000));
+    'The theater-style classroom off the north hall: tiered seats with wooden arms, chalkboards and a projection screen. Rhetoric and English sections meet here all day.', 6000));
 
   // ---- seminar room 113 ("English Building 113" photo): U of beige tables, cream caster chairs, taupe dado band
   K.floor('tile', -1.62, 8.27, 4.94, 14.14, F1, { color: '#e6e2d6' });

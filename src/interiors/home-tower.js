@@ -412,8 +412,8 @@ export function build(ik, ctx) {
       ik.spot('ht-knock' + k, kx, C0 + 0.75, `Knock on ${kn}`, () => {
         const A = aud(); if (A) { A.blip(140, 0.06, 'square', 0.08); setTimeout(() => A.blip(140, 0.06, 'square', 0.08), 140); }
         toast(`Apartment ${kn}`, cast[kc++ % cast.length], 4200);
-        if (kc === 1 && cast === NEI[3]) once('home.pizza:' + door.key, 3, 'A neighbour\'s pizza');
-        if (kc === cast.length) once('home.knock:' + door.key + ':' + k, 2, 'Met the neighbours');
+        if (kc === 1 && cast === NEI[3]) once('home.pizza:' + door.key, 3, 'A neighbor\'s pizza');
+        if (kc === cast.length) once('home.knock:' + door.key + ':' + k, 2, 'Met the neighbors');
       }, { y, r: 1.0 });
     }
     // the top floor: a railing where the stairs end, the roof hatch, and a little something for the climb
@@ -459,8 +459,8 @@ export function build(ik, ctx) {
     bx('fabric', c0 + 0.55, 0.05, 0.02, c0 + 0.85, 2.45, 0.12, { color: PAL.accent }); bx('fabric', c0 + 2.55, 0.05, 0.02, c0 + 2.85, 2.45, 0.12, { color: PAL.accent });
     ik.spot('ht-balc-' + role, X(c0 + 1.7), 0.7, 'Step out on the balcony', () => toast('Balcony', next('balc', [
       tower ? `Floor ${resN}. You can see the Quad from here if you lean. You do not lean.` : 'A folding chair, a dead basil plant and a view of the parking lot. Home.',
-      'The wind takes your napkin. It is in Urbana now.', (hour() >= 21 || hour() < 3) ? `Somebody in ${numB} has the bass turned all the way up.` : 'A bus sighs somewhere below. Someone practises trumpet, badly, with heart.',
-      'You wave at a stranger on the next balcony. They wave back. Neighbours.']), 3800), { y: Y, r: 0.9 });
+      'The wind takes your napkin. It is in Urbana now.', (hour() >= 21 || hour() < 3) ? `Somebody in ${numB} has the bass turned all the way up.` : 'A bus sighs somewhere below. Someone practices trumpet, badly, with heart.',
+      'You wave at a stranger on the next balcony. They wave back. Neighbors.']), 3800), { y: Y, r: 0.9 });
     // bathroom by the entry
     const b1 = c0 + 2.2, bz = zN - 2.5;
     { const [a, b] = xr(c0 - 0.02, b1 + 0.12); wallX(bz, a, b, Y, RH, [], { t: 0.12 }); }
@@ -682,10 +682,10 @@ export function build(ik, ctx) {
     }, { ...yS, r: 0.8 });
     if (U.laundry) ik.spot('ht-laundry', U.laundry[0], U.laundry[1], 'Do laundry', () => toast('Laundry', next('laundry', ['Somebody\'s socks have been in the dryer for three days. You fold them. You are a good person.', 'One sock goes in. No socks come out. Science cannot explain it.', 'Warm towels straight from the dryer. Peak living.']), 3600), { ...yS, r: 0.85 });
     // -- the neighbour who knocks
-    tagNpc(U.dx, C0 + 0.75, { y: Y, ry: PI, pose: 'stand', name: 'Neighbour' }, 'knock');
+    tagNpc(U.dx, C0 + 0.75, { y: Y, ry: PI, pose: 'stand', name: 'Neighbor' }, 'knock');
     ik.spot('ht-knock', U.dx, U.zN - 0.5, 'Answer the door', () => {
       if (knock.st !== 'wait') return; knock.st = 'talk'; knock.t = 5;
-      toast('Neighbour', knock.why || next('knock', KNOCKS), 4600); if (!once('home.knock', 5, 'Met the neighbours')) award(1, 'Neighbourly');
+      toast('Neighbor', knock.why || next('knock', KNOCKS), 4600); if (!once('home.knock', 5, 'Met the neighbors')) award(1, 'Neighborly');
     }, { ...yS, r: 1.3 });
 
     // ================================================================ the party (second unit, after 21:00)
@@ -767,7 +767,7 @@ export function build(ik, ctx) {
       }
       // the neighbour
       if (knock.st === 'none') { if (hm && inA) { knock.t -= dt; if (knock.t <= 0) { knock.st = 'wait'; knock.t = 25; show(it, 'ht-knock', true); toast('Knock knock', 'Somebody is at your door.', 2600); if (A) for (let i = 0; i < 3; i++) setTimeout(() => A.thud(), i * 190); } } else if (knock.why && inA) { knock.t -= dt; if (knock.t <= 0) { knock.st = 'wait'; knock.t = 25; show(it, 'ht-knock', true); toast('Knock knock', 'Somebody is at the door.', 2600); if (A) for (let i = 0; i < 3; i++) setTimeout(() => A.thud(), i * 190); } } }
-      else { knock.t -= dt; if (knock.t <= 0) { if (knock.st === 'wait') toast('Neighbour', 'They gave up and slid a note under the door: "never mind :)"', 3000); knock.st = 'none'; knock.why = ''; knock.t = 45 + Math.random() * 40; show(it, 'ht-knock', false); } }
+      else { knock.t -= dt; if (knock.t <= 0) { if (knock.st === 'wait') toast('Neighbor', 'They gave up and slid a note under the door: "never mind :)"', 3000); knock.st = 'none'; knock.why = ''; knock.t = 45 + Math.random() * 40; show(it, 'ht-knock', false); } }
       // the party
       const pl = I.pool && I.pool[partyLight];
       if (party) {

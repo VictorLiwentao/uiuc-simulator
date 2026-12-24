@@ -38,7 +38,7 @@ export const FOOD = Object.fromEntries(FOODS.map(f => [f.id, f]));
 // coats of the visitors (colours for the little portraits; the 3D coats live in squirrels.js)
 export const COATS = {
   fox: { label: 'fox squirrel', back: '#9a5f36', belly: '#e0954f', tail: '#c97c45' },
-  grey: { label: 'eastern grey squirrel', back: '#8a857e', belly: '#ece7dc', tail: '#b9b3a8' },
+  grey: { label: 'eastern gray squirrel', back: '#8a857e', belly: '#ece7dc', tail: '#b9b3a8' },
   black: { label: 'black squirrel', rare: true, back: '#2a2522', belly: '#3a322d', tail: '#5a4636', ink: '#2b2522' },
   flying: { label: 'southern flying squirrel', rare: true, back: '#85776a', belly: '#f2ede3', tail: '#a3937e', ink: '#34427a', night: true },
   pinto: { label: 'Pinto Bean', rare: true, back: '#f1ece2', belly: '#faf7f1', tail: '#e9dfcf', ink: '#9c7410', patch: '#94643a' },   // white, brown patches

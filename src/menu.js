@@ -6,6 +6,7 @@ import { STARTS, shortName } from './spawns.js';
 import { isTouch } from './config.js';
 import { say } from './input.js';
 import { NIGHT_VIS } from './env.js';
+import { freeMouse, resumeMouse } from './mouse.js';
 
 const TABS = [['map', 'Map'], ['journal', 'Passport'], ['travel', 'Travel'], ['settings', 'Settings'], ['controls', 'Controls']];
 const TITLE_TABS = new Set(['travel', 'settings', 'controls']);
@@ -72,7 +73,7 @@ const CSS = `
 .gm-spots { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .gm-spots .spot { padding: 14px 16px; }
 /* controls */
-.gm-keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 4px 28px; }
+.gm-keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 4px 28px; }
 .gm-key { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px 0; border-bottom: 1px solid rgba(244,234,216,0.08); font-size: calc(15.5px * var(--s)); }
 .gm-key kbd { min-width: 30px; text-align: center; }
 @media (max-width: 1500px) {
@@ -92,7 +93,7 @@ const CSS = `
   .gm-tab { padding: 12px 11px 15px; letter-spacing: 0.12em; }
   .gm-body { padding: 16px 12px; }
   .gm-map { flex-direction: column; align-items: center; } .gm-places { width: 100%; }
-  .gm-cols { grid-template-columns: 1fr !important; }
+  .gm-cols { grid-template-columns: minmax(0, 1fr) !important; } .gm-card .gm-btn { white-space: normal; }   /* (0: a card is never wider than the phone, whatever is in it) */
   .gm-foot { flex-direction: column; gap: 4px; }
 }
 `;
@@ -143,7 +144,7 @@ export class GameMenu {
     const g = this.g;
     this.title = g.state === 'title' || g.state === 'custom';
     if (!this.isOpen) {
-      if (document.pointerLockElement) document.exitPointerLock();
+      freeMouse();
       this.prev = g.state; if (g.state === 'play') g.state = 'paused';
       this.isOpen = true; g.hud.modalOpen = true; this.el.classList.add('open'); this.fresh = true;
       clearInterval(this.footT); this.footT = setInterval(() => this.foot(), 1000);
@@ -170,7 +171,7 @@ export class GameMenu {
   close() {
     if (!this.isOpen) return;
     this.isOpen = false; this.g.hud.modalOpen = false; this.el.classList.remove('open'); clearInterval(this.footT);
-    if (this.g.state === 'paused') this.g.state = 'play';
+    if (this.g.state === 'paused') { this.g.state = 'play'; resumeMouse(); }
   }
   show(tab) {
     this.from = this.fresh ? null : this.tab; this.fresh = false;   // the tab you came from (Travel returns to it)
@@ -304,7 +305,7 @@ export class GameMenu {
         <div class="row"><span>Text size</span>${chips('s-text', [['1', 'Normal'], ['1.15', 'Large'], ['1.3', 'Extra large']], localStorage.getItem('uiuc.text') || '1')}</div>
         <div class="row"><span>Quality</span>${chips('s-q', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']], q)}</div>
         ${g.quality && g.quality.auto && g.scaler ? `<div class="gm-note" id="s-auto">${autoNote(g)}</div>` : ''}
-        ${g.post && g.post.available ? `<div class="row"><span>Bloom and colour</span>${chips('s-fx', [[1, 'On'], [0, 'Off']], g.post.fx ? 1 : 0)}</div>
+        ${g.post && g.post.available ? `<div class="row"><span>Bloom and color</span>${chips('s-fx', [[1, 'On'], [0, 'Off']], g.post.fx ? 1 : 0)}</div>
         <div class="row"><span>Ambient shadows</span>${chips('s-ao', [[1, 'On'], [0, 'Off']], g.post.aoOn ? 1 : 0)}</div>` : ''}
         <div class="row"><span>Speed units</span>${chips('s-units', [['mph', 'mph'], ['kmh', 'km/h']], localStorage.getItem('uiuc.units') || 'mph')}</div>
         ${g.signs ? `<div class="row"><span>Signs over the games</span>${chips('s-signs', [[1, 'On'], [0, 'Off']], g.signs.on ? 1 : 0)}</div>` : ''}</div>

@@ -7,6 +7,7 @@ import { isTouch } from '../config.js';
 import { ACORN } from './ui.js';
 import { bus } from '../bus.js';
 import { BellRack } from './chimerack.js';
+import { freeMouse } from '../mouse.js';
 
 const BELLS = [392.0, 440.0, 493.9, 523.3, 587.3, 659.3, 740.0, 784.0, 880.0, 987.8, 1046.5, 1174.7, 1318.5, 1480.0, 1568.0];
 // a song's bells lie under your fingers from left to right, low to high: A S D F G H J K L (or 1 to 9)
@@ -161,7 +162,7 @@ export class ChimeHero {
     if (this.on) return;
     if (this.fun.races.run || this.fun.golf.round) { g.hud.toast('Busy', 'Finish what you\'re doing first.', 2500); return; }
     this.on = true; this.prev = g.state === 'chimes' ? 'play' : g.state; g.state = 'chimes';
-    if (document.pointerLockElement) document.exitPointerLock();
+    freeMouse();
     if (g.input.showTouch) g.input.showTouch(false);
     g.hud.root.classList.add('hidden');
     // on the lawn north of the tower: the belfry stands clear against the sky

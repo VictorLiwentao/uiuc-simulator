@@ -610,7 +610,7 @@ export function build(ik, ctx) {
     for (let x = -112.2; x < -95.33; x += 1.4) ik.ceilZone(rect(x, ZN, x + 1.4, ZS), CY(x + 1.4));
     polyFill('matte', rect(-95.33, ZN, XE, ZS), -0.6, C.plenum, true); ik.ceilZone(rect(-95.33, ZN, XE, ZS), -0.6);
     for (let x = XW + 2.2; x < XE - 0.5; x += 2.3) { const y = CY(x); ik.box(BLK, x - 0.12, y - 0.42, ZN, x + 0.12, y + 0.02, ZS, { color: C.beam, skip: 't' }); for (let z = ZN + 1.2; z < ZS - 0.8; z += 1.8) lamp(x + 1.15, CY(x + 1.15) - 0.02, z, 0.22, 0.22, 5.5); }
-    ik.spot('cif-auditorium', -91.2, -570.8, 'Auditorium 1025', (game) => game.hud.toast('CIF 1025 auditorium', 'Five hundred seats, two screens, one lecturer. The back rows are on the first floor; the front is a whole storey down.', 4600), { y: YF, r: 2.0 });
+    ik.spot('cif-auditorium', -91.2, -570.8, 'Auditorium 1025', (game) => game.hud.toast('CIF 1025 auditorium', 'Five hundred seats, two screens, one lecturer. The back rows are on the first floor; the front is a whole story down.', 4600), { y: YF, r: 2.0 });
   }
 
   // ------------------------------------------------------------------ the open "scissor" stairs STAIR1 and STAIR2, basement to fourth floor
@@ -795,7 +795,7 @@ export function build(ik, ctx) {
   ik.npc(-107.2, -569.1, { pose: 'read', ry: PI / 2, y: tierY(-107.2) });
   ik.npc(-82.0, -561.0, { pose: 'walk', path: [[-82.0, -561.0], [-60.5, -560.8], [-60.5, -560.0], [-82.0, -560.2]], speed: 1.15 });
   ik.npc(-110.0, -559.5, { pose: 'walk', path: [[-110.0, -559.5], [-80.0, -559.5], [-80.0, -558.9], [-110.0, -558.9]], speed: 1.05, y: 4.3 });
-  ik.npc(-77.6 + 1.0, -573.6 + 0.6, { pose: 'stand', ry: 2.2, y: 4.3, name: 'TA', say: ['Section is in the round room today. Sit anywhere: there is no back row.', 'Turn to your neighbour and explain recursion. Then have them explain it back.'] });
+  ik.npc(-77.6 + 1.0, -573.6 + 0.6, { pose: 'stand', ry: 2.2, y: 4.3, name: 'TA', say: ['Section is in the round room today. Sit anywhere: there is no back row.', 'Turn to your neighbor and explain recursion. Then have them explain it back.'] });
   ik.npc(-77.6 + 4.7 * Math.cos(1.2), -573.6 + 4.7 * Math.sin(1.2), { pose: 'sit', ry: Math.atan2(-Math.cos(1.2), -Math.sin(1.2)), y: 4.3 });
   ik.npc(-66.4, -574.8, { pose: 'read', ry: 0, y: 0, name: 'Marcus', say: ['Grainger is full, Siebel is full, so: CIF.', 'This lounge gets the morning sun. Also the morning freshmen.'] });
   ik.npc(-80.2, -570.0, { pose: 'sit', ry: PI, y: 0 });

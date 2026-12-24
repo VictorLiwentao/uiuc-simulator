@@ -320,7 +320,7 @@ export class Fris {
   }
   results() {
     const S = this.S, list = this.members().map(id => ({ id, c: this.reported.has(id) ? this.reported.get(id) : this.catches.get(id) || 0 })).sort((a, b) => b.c - a.c);
-    return { kicker: 'Frisbee', title: `Best streak ${this.best}`, sub: this.best >= 10 ? 'Ultimate team material.' : this.best >= 4 ? 'Nice passing!' : 'Keep practising on the Quad.', rows: list.map((x, i) => ({ p: ord(i + 1), n: S.isMe(x.id) ? 'You' : S.name(x.id), v: `${x.c} catches`, me: S.isMe(x.id) })) };
+    return { kicker: 'Frisbee', title: `Best streak ${this.best}`, sub: this.best >= 10 ? 'Ultimate team material.' : this.best >= 4 ? 'Nice passing!' : 'Keep practicing on the Quad.', rows: list.map((x, i) => ({ p: ord(i + 1), n: S.isMe(x.id) ? 'You' : S.name(x.id), v: `${x.c} catches`, me: S.isMe(x.id) })) };
   }
   dispose() { disposeObj(this.disc); disposeObj(this.ring); }
 }

@@ -44,12 +44,16 @@ const NAMES = [
 ];
 // what isn't about a key, or never reaches a phone
 const FINE = [/\bE = /, /\bgl_|vec[234]|uniform |float /, /^\s*(?:#|\.|@)[\w-]+[^{]*\{/, /class=\"pk-back\"/];
+// American spelling, as on the campus itself: in texts people read (a phrase, or a word with a capital), not in names in the code
+const BRITISH = /\b(?:colour\w*|favourite\w*|neighbour\w*|centred?|centres|(?-i:theatres?)|metres?|greys?|travell(?:ed|er|ers|ing)|cancell(?:ed|ing)|realis(?:e|es|ed|ing)|recognis\w+|organis(?:e|es|ed|er|ers|ing|ation)|apologise\w*|honour\w*|humour|flavour\w*|harbour|catalogue|programme|plough\w*|tyres?|kerbs?|whilst|licence|defence|offence|practis(?:e|es|ed|ing)|jeweller\w*|moustache|aeroplane|storeys?|cosy|mould\w*|maths|draughts?)\b/i;
+const PHRASE = /[A-Za-z][a-z']+[,.!?]? [a-z']+/;
 const files = []; (function walk(d) { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else if (f.name.endsWith('.js')) files.push(p); } })(ROOT);
-const bad = [], changed = []; let n = 0;
+const uk = [], bad = [], changed = []; let n = 0;
 for (const f of files) {
   const src = fs.readFileSync(f, 'utf8'), lines = src.split('\n'), at = path.relative(ROOT, f); let table = false;
   const chosen = lines.map(t => { if (t.includes('words-check: say')) table = true; else if (/^[}\]]/.test(t)) table = false; return table || /\b(?:isTouch|byHand|say\(|K\(|keys \?|hand \?)/.test(t); });
   for (const [s, l] of strings(src)) {
+    if (/[a-z]{2}/.test(s) && BRITISH.test(s) && (PHRASE.test(s) || /^[A-Z]/.test(s)) && !/pack failed|^import /.test(s) && !FINE.some(r => r.test(s))) uk.push(`src/${at}:${l}  "${BRITISH.exec(s)[0]}" in: ${s.slice(Math.max(0, BRITISH.exec(s).index - 50), BRITISH.exec(s).index + 60).replace(/\s+/g, ' ')}`);
     if (!/[a-z]{2}/.test(s) || FINE.some(r => r.test(s)) || chosen[l - 1]) continue;
     n++; const t = touchWords(s); if (t !== s) changed.push(`src/${at}:${l}  ${t.slice(0, 150)}`);
     const m = NAMES.map(r => r.exec(t)).find(Boolean); if (m) bad.push(`src/${at}:${l}  "${m[0].trim()}" in: ${t.slice(Math.max(0, m.index - 60), m.index + 90).replace(/\s+/g, ' ')}`);
@@ -61,4 +65,5 @@ if (ALL) for (const c of changed) console.log('  ', c);
 const blur = [...files, path.join(ROOT, '../index.html')].filter(f => /backdrop-?filter\s*[:=]/i.test(fs.readFileSync(f, 'utf8')));
 if (blur.length) { console.error('BLUR: backdrop-filter halves the frame rate, use a denser background in', blur.map(f => path.basename(f)).join(', ')); process.exit(1); }
 if (bad.length) { console.error(`WORDS CHECK FAILED: ${bad.length} texts name a key a phone hasn't got`); for (const b of bad) console.error(' -', b); process.exit(1); }
+if (uk.length) { console.error(`WORDS CHECK FAILED: ${uk.length} texts are not in American spelling`); for (const b of uk) console.error(' -', b); process.exit(1); }
 console.log(`words check passed: ${n} texts, ${changed.length} reworded for phones`);

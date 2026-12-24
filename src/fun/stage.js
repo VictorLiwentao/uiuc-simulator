@@ -8,6 +8,7 @@ import { isTouch } from '../config.js';
 import { byHand } from '../input.js';
 import { bus } from '../bus.js';
 import { ACORN } from './ui.js';
+import { freeMouse } from '../mouse.js';
 
 export const ORDER = ['none', 'bronze', 'silver', 'gold'], MEDAL = { gold: 'linear-gradient(180deg,#ffe58a,#e0a92b)', silver: 'linear-gradient(180deg,#f2f4f7,#a9b6c6)', bronze: 'linear-gradient(180deg,#f0b98a,#a8652f)' }, PRIZE = { gold: 150, silver: 80, bronze: 40 };
 const CSS = `
@@ -43,7 +44,7 @@ export class Stage {
   enter(...a) {
     const g = this.g, fun = this.fun; if (this.on) return false; if (fun.races.run || fun.golf.round) { g.hud.toast('Busy', 'Finish what you\'re doing first.', 2500); return false; }
     if (g.player.boarding) g.player.dismount(true); if (g.player.riding) g.player.setBike(false);
-    this.on = true; this.prev = g.state === 'chimes' ? 'play' : g.state; g.state = 'chimes'; if (document.pointerLockElement) document.exitPointerLock(); if (g.input.showTouch) g.input.showTouch(false); g.hud.root.classList.add('hidden'); if (this.mark) this.mark.visible = false;
+    this.on = true; this.prev = g.state === 'chimes' ? 'play' : g.state; g.state = 'chimes'; freeMouse(); if (g.input.showTouch) g.input.showTouch(false); g.hud.root.classList.add('hidden'); if (this.mark) this.mark.visible = false;
     if (!this.el) this.dom(); if (!this.made) { this.made = true; this.make(...a); }
     this.seen = g.player.obj.visible; this.cam0 = { p: g.camera.position.clone(), q: g.camera.quaternion.clone(), fov: g.camera.fov }; this.fov = g.camera.fov;
     this.el.classList.add('on'); this.el.classList.toggle('touch', byHand()); this.el.classList.toggle('mouse', this.opt.mouse && !byHand()); addEventListener('keydown', this.onKey, true); addEventListener('keyup', this.offKey, true); addEventListener('blur', this.blur);

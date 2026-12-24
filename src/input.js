@@ -49,7 +49,8 @@ export class Input {
       // Ctrl drops the hoverboard: keep Ctrl+S / D / A from opening browser dialogs while flying (Ctrl+W can't be stopped)
       if (this.enabled && this.boardMode && e.ctrlKey && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyC', 'KeyV', 'KeyE'].includes(e.code)) e.preventDefault();
     });
-    addEventListener('keyup', (e) => this.keys.delete(e.code));
+    // (first of all, before a text box keeps it to itself: W let go while the chat has the keys walked on for ever, and the Enter that opened it stayed down, so the next one did nothing)
+    addEventListener('keyup', (e) => this.keys.delete(e.code), true);
     addEventListener('blur', () => this.keys.clear());
     canvas.addEventListener('click', () => { if (this.enabled && !isTouch && document.pointerLockElement !== canvas) { const r = canvas.requestPointerLock?.(); if (r && r.catch) r.catch(() => {}); } });
     addEventListener('mousemove', (e) => {

@@ -34,7 +34,7 @@ const NAMES = ['Acorn', 'Hazel', 'Chester', 'Maple', 'Nutmeg', 'Pip', 'Juniper',
 // coats: back colour, belly, tail fringe, agouti grizzle amount, model scale
 const TYPES = [
   { key: 'fox', label: 'fox squirrel', p: 0.5, back: '#8f5b36', belly: '#d58b4c', fringe: '#e4a060', grizzle: 0.75, scale: 1.42 },
-  { key: 'grey', label: 'eastern grey squirrel', p: 0.45, back: '#827e78', belly: '#e6e1d6', fringe: '#efebe3', grizzle: 1.0, scale: 1.3 },
+  { key: 'gray', label: 'eastern gray squirrel', p: 0.45, back: '#827e78', belly: '#e6e1d6', fringe: '#efebe3', grizzle: 1.0, scale: 1.3 },
   { key: 'black', label: 'black squirrel (rare!)', p: 0.05, back: '#1e1b19', belly: '#2b2522', fringe: '#4d3d31', grizzle: 0.45, scale: 1.32 },
 ];
 const PINTO = { key: 'pinto', label: 'piebald squirrel', back: '#94643a', belly: '#f2eee6', fringe: '#c4925f', grizzle: 0.2, scale: 1.5 };

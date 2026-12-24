@@ -9,6 +9,7 @@ import { isTouch } from './config.js';
 import { say } from './input.js';
 import { bus } from './bus.js';
 import { onLandmarks } from './lmwatch.js';
+import { freeMouse } from './mouse.js';
 
 const JOURNAL = [
   ['pinto', 'Find and befriend Pinto Bean, the piebald squirrel'],
@@ -163,6 +164,7 @@ export class Activities {
       for (const f of this.extra) { const c = f(P); if (c && c.indoor) out.push(c); }
       out.sort((a, b) => a.d - b.d); return out[0] || null;
     }
+    const cn = this.g.gadgets && this.g.gadgets.cannon; if (cn && cn.busy) return cn.prompt(P);   // (in the cannon E is the way out of it, whoever stands beside it)
     for (const it of this.fixed) { const d = Math.hypot(it.x - P.x, it.z - P.z); if (d < it.r) out.push({ ...it, d }); }
     const sq = this.squirrels.nearestFeedable(P.x, P.z);
     if (sq) out.push({ id: 'squirrel', sq, d: Math.hypot(sq.x - P.x, sq.z - P.z) - 0.5, label: `Offer a pecan to ${sq.pinto ? 'Pinto Bean' : sq.name}` });
@@ -213,7 +215,7 @@ export class Activities {
   // ------------------------------------------------------------------ chimes
   openChimes() {
     const g = this.g; const prev = g.state; g.state = 'chimes';
-    if (document.pointerLockElement) document.exitPointerLock();
+    freeMouse();
     const d = document.createElement('div'); d.id = 'chimes'; d.className = 'panel';
     d.innerHTML = BELLS.map((f, i) => `<button data-i="${i}">${isTouch ? i + 1 : BELL_LABELS[i]}</button>`).join('') +
       `<div style="flex-basis:100%;height:0"></div><button class="wide" id="wm">Westminster Quarters</button><button class="wide" id="cl">Climb down${say(' (Esc)', '')}</button>
@@ -248,7 +250,7 @@ export class Activities {
   // ------------------------------------------------------------------ photo at the Alma Mater
   openPhoto(it) {
     const g = this.g; const prev = g.state; g.state = 'photo';
-    if (document.pointerLockElement) document.exitPointerLock();
+    freeMouse();
     const P = g.player;
     P.pos.x = it.x; P.pos.z = it.z;
     const cam = g.camera;
@@ -403,7 +405,7 @@ export class Activities {
     }
     // inputs
     this.stillT = P.speed < 0.3 ? (this.stillT || 0) + dt : 0;
-    const it = P.boarding && P.pos.y > 1.6 ? null : this.candidates(P.pos); // nothing to interact with up in the air
+    const it = (P.boarding && P.pos.y > 1.6) || (g.spawns && g.spawns.going) ? null : this.candidates(P.pos); // nothing to interact with up in the air
     this.prompt = it;
     this.hud.setPrompt(it ? it.label : '');
     if (g.input.wasPressed('KeyE') && it) { if (P.boarding) P.setBoard(false, true); this.interact(it); } // step off the board first

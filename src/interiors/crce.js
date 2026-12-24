@@ -1551,7 +1551,7 @@ export function build(ik, ctx) {
           if (op) { P.oswing = Math.max(0, P.oswing - dt); const k = P.oswing > 0 ? Math.sin((1 - P.oswing / 0.28) * PI) : 0; for (const m of op.ch.arms) { m.sh.rotation.x = m.s > 0 ? -0.9 - 0.9 * k : -0.5; m.sh.rotation.z = m.s * (0.25 + (m.s > 0 ? 0.5 * k : 0)); m.el.rotation.x = -1.2 + 0.6 * k; } }
           if (!P.on) return;
           const p = locP(g), PL = g.player;
-          if (Math.hypot(p.x - SX, p.z - SZ) > 3.2) { stop(); toast(g, 'Table tennis', 'You wander off mid-game. The club player shrugs and practises serves.', 3000); return; }
+          if (Math.hypot(p.x - SX, p.z - SZ) > 3.2) { stop(); toast(g, 'Table tennis', 'You wander off mid-game. The club player shrugs and practices serves.', 3000); return; }
           if (PL.speed < 0.4) PL.facing = faceW(0, -1);
           P.swing = Math.max(0, P.swing - dt);
           if (P.swing > 0 && PL.char && PL.char.arms) { const k = Math.sin((1 - P.swing / 0.28) * PI); for (const m of PL.char.arms) if (m.s > 0) { m.sh.rotation.x = -0.6 - 1.2 * k; m.sh.rotation.z = m.s * (0.2 + 0.6 * k); m.el.rotation.x = -1.3 + 0.7 * k; } }

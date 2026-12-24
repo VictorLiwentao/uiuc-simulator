@@ -34,7 +34,7 @@ const TIP = {
   climb: ['Hold <kbd>Space</kbd> to fly higher', 'Hold <b>▲ Up</b> to fly higher', 'climb', 'jump'],
   boost: ['Hold <kbd>Shift</kbd> to boost', 'Push the stick all the way out to boost', 'boost', null],
   land: ['Press <kbd>V</kbd> to land and step off', 'Tap <b>Walk</b> to land and step off', 'land', 'walk'],
-  bike: ['<kbd>Shift</kbd> to sprint · <kbd>Space</kbd> rings the bell · <kbd>B</kbd> to hop off', '<b>Jump</b> rings the bell · tap <b>Walk</b> to hop off', 'boost', null],
+  bike: ['<kbd>Shift</kbd> to sprint · <kbd>Space</kbd> rings the bell · <kbd>B</kbd> to hop off', 'Tap <b>Bell</b> to ring · tap <b>Walk</b> to hop off', 'boost', 'walk'],
   view: ['<kbd>C</kbd> to see over your handlebars', 'Spread two fingers to zoom in and see over your handlebars', 'view', null],
   travel: ['Going far? <kbd>B</kbd> for your bike, <kbd>V</kbd> for the hoverboard', 'Going far? Tap <b>Bike</b> or <b>Board</b> to ride', null, 'travel'],
   light: ['It\'s dark out, so your light came on. <kbd>L</kbd> turns it off and on', 'It\'s dark out, so your light came on. Tap <b>Light</b> to turn it off and on', 'light', 'light'],

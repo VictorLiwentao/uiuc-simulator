@@ -27,6 +27,9 @@ await part('disc golf', async () => {
     }
     return { n, brushes };
   };
+  // somebody who only ever throws straight at the basket and never steers: a trunk in the way costs a throw, not the whole afternoon
+  const straight = (h, lie) => { let x = h.tee[0], z = h.tee[1], n = 0, clock = 1.5; while (n < 25) { const c0 = clock, env = { trees: Q.trees, wall, hoop: h.hoop, basket: t => F.basketAt(h, c0 + t) }, b = env.basket(0).slice(), D = Math.hypot(b[0] - x, b[2] - z); if (D < 1.8) return n + 1; const d = F.fly(F.launch(x, z, Math.atan2(b[0] - x, -(b[2] - z)), F.speedFor(D)), env); n++; clock = c0 + d.t + 1.5; if (d.state === 'in') return n; [x, z] = lie ? F.lieBy(d.x, d.z, h, env.basket(d.t + 0.8), env) : [d.x, d.z]; } return n; };
+  { const S = F.HOLES.map(h => straight(h, true)); if (process.argv.includes('--log')) console.log(`   straight at it every time: ${S}   (from where it dropped: ${F.HOLES.map(h => straight(h, false))})`); ok(Math.max(...S) <= 9, `straight at the basket, every time, gets there too (${S})`); }
   let round = 0, selves = 0;
   for (const [i, h] of F.HOLES.entries()) {
     const at = `hole ${i + 1} (${h.name})`, alone = (yaw) => F.fly(F.launch(...h.tee, yaw, F.speedFor(h.len)), { trees: Q.trees, wall, basket: t => F.basketAt(h, 1.5 + t) });

@@ -468,7 +468,7 @@ export function build(ik, ctx) {
   // ================================================================== people
   const person = (x, z, o, extra) => { ik.npc(x, z, o); const d = ik.npcs[ik.npcs.length - 1]; if (extra) Object.assign(d, extra); return d; };
   person(5.2, 2.6, { ry: PI - 0.5, name: 'Usher', say: ['Welcome to State Farm Center. Up the big stair, straight through the portal, then down the aisle to the floor.', 'Shoot-around is open on the court today. Find an orange spot and press E twice: once to start, once to let go.', 'Locals still call it the Assembly Hall. You are allowed to as well.'] });
-  person(-7.6, 9.2, { pose: 'serve', ry: PI, name: 'Team store cashier', say: ['Everything is orange. That is the whole colour chart.', 'The foam fingers are two for one if you can prove you sat in the Krush.'] });
+  person(-7.6, 9.2, { pose: 'serve', ry: PI, name: 'Team store cashier', say: ['Everything is orange. That is the whole color chart.', 'The foam fingers are two for one if you can prove you sat in the Krush.'] });
   person(-9.6, 4.4, { ry: -PI / 2, pose: 'read' }); person(7.4, 7.6, { ry: 0.5 });
   for (let k = 0; k < 4; k++) { const a0 = PI / 2 + k * PI / 2 + 0.3, path = []; for (let q = 0; q <= 6; q++) path.push(pt(44 + (k % 2) * 3, a0 + q * 0.11)); for (let q = 6; q >= 0; q--) path.push(pt(47.5 - (k % 2) * 3, a0 + q * 0.11)); person(path[0][0], path[0][1], { pose: 'walk', y: YC, path, speed: 1.2 + k * 0.08 }); }
   person(1.9, CZ - 33.4, { ry: 0.4, y: YC, name: 'Section usher', say: ['Best view in the house is free: stand right here and look down.', 'The aisle goes all the way down to the floor. Nobody is checking tickets during shoot-around.', 'Every seat is orange and none of them is behind a pillar, because there are no pillars.'] });
@@ -488,7 +488,7 @@ export function build(ik, ctx) {
   // locker room and catwalk
   person(-48.6, CZ - 2.2, { ry: PI / 2, y: YF, name: 'Equipment manager', say: ['Forty jerseys, eighty shoes, one of me.', 'Tap the sign on your way out. Every Day Guys. It is good for three shots, I swear by it.', 'The yellow ladder in the tunnel? Crew only. I did not see you.'] });
   person(-44.8, CZ + 5.0, { pose: 'sit', ry: PI, y: YF }); person(-41.2, CZ - 5.0, { pose: 'sit', ry: 0, y: YF });
-  person(-6.5, CZ + 0.5, { ry: PI / 2, y: CY, name: 'Rigger', say: ['Mind your step. It is ten metres to the court and fifteen more up to the crown of the dome.', 'Both rims are straight under this walkway. People have tried the drop. People have mostly missed.', 'From up here the folds in the roof look like the inside of an umbrella.'] });
+  person(-6.5, CZ + 0.5, { ry: PI / 2, y: CY, name: 'Rigger', say: ['Mind your step. It is ten meters to the court and fifteen more up to the crown of the dome.', 'Both rims are straight under this walkway. People have tried the drop. People have mostly missed.', 'From up here the folds in the roof look like the inside of an umbrella.'] });
 
   // ================================================================== things to do
   // --- the shot meter (a small bar on screen; E starts it, E again releases)
@@ -544,13 +544,13 @@ export function build(ik, ctx) {
       S.dirty = true; return;
     }
     if (sh.kind === 'drop') {
-      if (made) { g.hud.toast('From the rafters!', 'Ten metres straight down and through the net. The rigger drops his wrench in respect.', 5200); say('RAFTER SWISH!', 5); if (!flag('sfc.drop')) { setFlag('sfc.drop'); award(20, 'Swish from the catwalk'); snd(a => a.success()); } else award(2, 'Catwalk drop', { quiet: true }); }
+      if (made) { g.hud.toast('From the rafters!', 'Ten meters straight down and through the net. The rigger drops his wrench in respect.', 5200); say('RAFTER SWISH!', 5); if (!flag('sfc.drop')) { setFlag('sfc.drop'); award(20, 'Swish from the catwalk'); snd(a => a.success()); } else award(2, 'Catwalk drop', { quiet: true }); }
       else g.hud.toast('Catwalk drop', 'It hits the back of the rim and bounces halfway to the tunnel. Somebody far below yells "HEY!"', 4200);
       S.dirty = true; return;
     }
     if (sh.kind === 'half') {
-      if (made) { say('FROM HALF COURT!', 5); cheer(1); S.pop[4] = 1; g.hud.toast('From half court!', 'Fourteen metres, nothing but net. The Krush storms an imaginary court. Somebody owes you free tuition.', 5600); if (!flag('sfc.half')) { setFlag('sfc.half'); award(15, 'Half-court heave'); snd(a => a.success()); } else award(2, 'Half-court heave', { quiet: true }); }
-      else { say('NO GOOD', 2); g.hud.toast('Half-court heave', pick(['Off the top of the backboard. The shot clock flinches.', 'Short by a metre. It was a long way, to be fair.', 'It lands in the second row. A fan throws it back, harder.']), 2600); }
+      if (made) { say('FROM HALF COURT!', 5); cheer(1); S.pop[4] = 1; g.hud.toast('From half court!', 'Fourteen meters, nothing but net. The Krush storms an imaginary court. Somebody owes you free tuition.', 5600); if (!flag('sfc.half')) { setFlag('sfc.half'); award(15, 'Half-court heave'); snd(a => a.success()); } else award(2, 'Half-court heave', { quiet: true }); }
+      else { say('NO GOOD', 2); g.hud.toast('Half-court heave', pick(['Off the top of the backboard. The shot clock flinches.', 'Short by a meter. It was a long way, to be fair.', 'It lands in the second row. A fan throws it back, harder.']), 2600); }
       S.dirty = true; return;
     }
     if (made) {
@@ -639,7 +639,7 @@ export function build(ik, ctx) {
   // --- a courtside seat
   ik.spot('sfc-seat', 2.56, CZ - 9.3, 'Sit courtside', (g, spot, It) => {
     tp(g, It, 2.56, CZ - 9.8, YF, 0); g.player.sitting = true;
-    g.hud.toast('Courtside', ['Row one, centre court. You can hear the sneakers squeak and the assistant coach muttering.', 'A loose ball rolls to your feet. You roll it back like you belong here.', 'From down here the scoreboard looks the size of a small house. It is roughly the size of a small house.'][(S.sit = ((S.sit ?? -1) + 1)) % 3], 5200);
+    g.hud.toast('Courtside', ['Row one, center court. You can hear the sneakers squeak and the assistant coach muttering.', 'A loose ball rolls to your feet. You roll it back like you belong here.', 'From down here the scoreboard looks the size of a small house. It is roughly the size of a small house.'][(S.sit = ((S.sit ?? -1) + 1)) % 3], 5200);
     if (!flag('sfc.seat')) { setFlag('sfc.seat'); award(5, 'Best seat in the house'); }
   }, { r: 1.3, y: YF });
   // --- locker room luck, the ladder and the catwalk

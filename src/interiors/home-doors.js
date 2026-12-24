@@ -350,7 +350,7 @@ function describe(W, roofMap, R, inp) {
   else if (PRIVATE_DORM.test(nm)) { kind = 'dorm'; sub = 'private dorm'; if (/newman/i.test(nm)) name = 'Newman Hall'; }
   else if (COOP.test(nm)) { kind = 'dorm'; sub = 'co-op'; }
   else if (arch === 'dorm_brick' || UNI_HALLS.test(nm)) { kind = 'dorm'; sub = UNI_HALLS.test(nm) ? 'university' : 'residence hall'; }
-  else if (house || /^president'?s house$/i.test(nm)) { kind = 'house'; sub = nm ? 'named house' : (floors > 1 ? 'two storeys' : 'bungalow'); floors = Math.min(floors, 3); }
+  else if (house || /^president'?s house$/i.test(nm)) { kind = 'house'; sub = nm ? 'named house' : (floors > 1 ? 'two stories' : 'bungalow'); floors = Math.min(floors, 3); }
   else if (floors >= 6) { kind = 'tower'; sub = kn.sub || (landmark ? 'modern' : 'standard'); }
   else { kind = 'walkup'; sub = kn.sub || (floors <= 3 ? 'older' : 'standard'); }
   let named = true;

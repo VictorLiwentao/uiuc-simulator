@@ -12,6 +12,7 @@
 import { isTouch } from '../config.js';
 import { check, WHY, MAX } from './filter.js';
 import { esc, peerColor, fmtD } from './util.js';
+import { freeMouse } from '../mouse.js';
 
 const HEAR = 100;        // m, public campus
 const KEEP = 40;         // lines kept in the log
@@ -94,7 +95,7 @@ export class TextChat {
     if (this.blocked()) { this.g.hud.toast('Private rooms only', 'Text chat is set to private rooms (Settings › Online). Quick chat (X) still works.', 3800); return; }
     if (this.S.chat.wheelOpen) this.S.chat.closeWheel(false);
     this.isOpen = true; this.el.classList.add('open');
-    if (document.pointerLockElement) document.exitPointerLock();
+    freeMouse();
     if (!localStorage.getItem('uiuc.chatRules')) { localStorage.setItem('uiuc.chatRules', '1'); this.system(`Chat is filtered${this.S.mp.code ? '' : ' and only players near you see it'}. Be kind, and never share personal info. ${isTouch ? 'Tap' : 'Click'} a name to mute someone.`); }
     this.updateWho(); this.render(true);
     this.input.focus({ preventScroll: true });
