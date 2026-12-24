@@ -55,6 +55,22 @@ export function step(d, env) {
 }
 function drop(d) { d.state = 'fall'; d.yaw += Math.PI; d.v *= 0.14; d.vy = 0.6; }
 function move(d, env) { const x = d.x + Math.sin(d.yaw) * d.v * DT, z = d.z - Math.cos(d.yaw) * d.v * DT; if (env.wall(x, z, 0.05)) d.v = 0; else { d.x = x; d.z = z; } }
+// where you throw from next: where it came to rest, unless a trunk or a wall stands right between there and the basket. Then
+// it is the nearest place with a clear start, a step or a few to the side, or else the middle of the fairway (or the same
+// throw would hit the same thing again, and again)
+export function lieBy(x, z, h, b, env, out = []) {
+  const room = BRUSH.hit + 0.35;
+  const clear = (x, z) => {
+    if (env.wall(x, z, 0.5) || env.trees.some(t => Math.hypot(t[0] - x, t[1] - z) < 1)) return false;
+    const dx = b[0] - x, dz = b[2] - z, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
+    for (let s = 0.5; s < Math.min(l - 0.6, 30); s += 0.5) if (env.wall(x + ux * s, z + uz * s, RIDE.level)) return false;
+    return !env.trees.some(t => { const ax = t[0] - x, az = t[1] - z, k = ax * ux + az * uz; return k > 0 && k < Math.min(l, 3.5) && Math.abs(ax * uz - az * ux) < room; });
+  };
+  out[0] = x; out[1] = z; if (clear(x, z)) return out;
+  const mx = h.bk[0] - h.tee[0], mz = h.bk[1] - h.tee[1], L = mx * mx + mz * mz, near = (X, Z, r) => { const a0 = Math.atan2(b[2] - Z, b[0] - X); for (; r < 6; r += 0.8) for (let i = 0; i < 12; i++) { const a = a0 + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * Math.PI / 6, px = X + Math.cos(a) * r, pz = Z + Math.sin(a) * r; if (clear(px, pz)) { out[0] = px; out[1] = pz; return true; } } return false; };
+  if (near(x, z, 0.8)) return out;
+  const t = clamp(((x - h.tee[0]) * mx + (z - h.tee[1]) * mz) / L, 0, 0.85); near(h.tee[0] + mx * t, h.tee[1] + mz * t, 0); return out;
+}
 // the whole flight at once: how it ends. each(d, event) is called every step (and may steer it)
 export function fly(d, env, each) {
   for (let i = 0; i < 40 / DT && d.state !== 'rest' && d.state !== 'in'; i++) { const ev = step(d, env); if (each && each(d, ev) === false) break; }

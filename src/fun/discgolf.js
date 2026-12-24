@@ -10,7 +10,7 @@ import { ACORN } from './ui.js';
 import { say } from '../input.js';
 import { bus } from '../bus.js';
 import { reach } from '../player.js';
-import { HOLES, PAR, DT, RIDE, BRUSH, speedFor, launch, step, fly, basketAt } from './disc-flight.js';
+import { HOLES, PAR, DT, RIDE, BRUSH, speedFor, launch, step, fly, lieBy, basketAt } from './disc-flight.js';
 
 const NAMES = { '-3': 'Albatross!', '-2': 'Eagle!', '-1': 'Birdie!', '0': 'Par', '1': 'Bogey', '2': 'Double bogey', '3': 'Triple bogey' };
 const PTS = { ace: 60, '-2': 60, '-1': 40, '0': 25, '1': 10 };
@@ -326,7 +326,7 @@ export class DiscGolf {
   // after a beat, on to the disc for the next throw
   next(s) {
     this.waiting = true;
-    this.after(s, () => { const g = this.g, H = this.hole, d = this.disc; this.waiting = false; H.close = false; if (g.collision.inside(d.x, d.z, 0.5)) { d.x = H.prevX; d.z = H.prevZ; } this.toLie(0.5); });
+    this.after(s, () => { const g = this.g, H = this.hole, d = this.disc; this.waiting = false; H.close = false; if (g.collision.inside(d.x, d.z, 0.5)) { d.x = H.prevX; d.z = H.prevZ; } const x = d.x, z = d.z; [d.x, d.z] = lieBy(d.x, d.z, HOLES[H.i], basketAt(HOLES[H.i], this.clock, this.bk), this.env); if (Math.hypot(d.x - x, d.z - z) > 8) this.fun.ui.callout('Back on the fairway', '#f4ead8'); this.toLie(0.5); });
   }
   score() { const R = this.round; if (!R) return ''; const n = R.cards.reduce((a, c) => a + c.s - HOLES[c.i].par, 0); return n === 0 ? 'even' : (n > 0 ? '+' : '−') + Math.abs(n); }
   holed(tap) {
