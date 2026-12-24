@@ -349,7 +349,8 @@ export class Cannons {
   muzzle(c, out) { c.o.updateMatrixWorld(true); return out.copy(c.o.userData.muzzle).applyMatrix4(c.o.userData.recoil.matrixWorld); }
   dir(out) { const ce = Math.cos(this.aimElev); return out.set(Math.sin(this.aimYaw) * ce, Math.sin(this.aimElev), Math.cos(this.aimYaw) * ce); }
   fire() {
-    const s = this.st; if (!s || s.phase !== 'aim') return;
+    const s = this.st; if (s && s.phase === 'hop') s.want = true;   // (pressed on the way in: it goes off once you are inside)
+    if (!s || s.phase !== 'aim') return;
     s.phase = 'fuse'; s.t = 0; this.fuseSnd(s.c, 0.55); this.hidePreview();
   }
   fuseSnd(c, sec) { if (c.o.userData.launcher) this.H.audio.charge(sec); else this.H.audio.fuse(sec); }
@@ -481,7 +482,7 @@ export class Cannons {
       const p = _b.copy(s.from).lerp(m, ease(u)); p.y += Math.sin(Math.PI * u) * 2.2 - COM * u * 0.3;
       P.obj.position.copy(p); P.obj.rotation.set(-Math.PI / 2 * u, this.aimYaw, 0); P.obj.scale.setScalar(1 - 0.3 * u);
       H.air.com.copy(p).y += COM;
-      this.aimCam(dt, c, null);
+      this.aimCam(dt, c, null); if (I.wasPressed('Space')) this.fire();
       if (u >= 1) { P.obj.scale.setScalar(1); P.obj.rotation.set(0, 0, 0); H.air.hide(H.air.com); H.audio.plunk(); s.phase = 'aim'; s.t = 0; H.ui.learn('cannon'); }
       return;
     }
@@ -506,7 +507,7 @@ export class Cannons {
         if (where._t !== txt) { where._t = txt; where.innerHTML = txt; }
       }
       this.aimCam(dt, c, sim.hit);
-      if (I.wasPressed('Space') || H.mouse.lPress) this.fire();
+      if (I.wasPressed('Space') || H.mouse.lPress || (s.want && s.t > 0.2)) this.fire();
       return;
     }
     if (s.phase === 'fuse') {
