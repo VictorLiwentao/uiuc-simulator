@@ -252,7 +252,7 @@ export class Contact {
     if (inn) this.folk(inn);
     else if (this.cy < this.P.far) {
       if (g.mp && g.mp.peers) g.mp.peers.forEach(this._peer);
-      const N = g.fun && g.fun.quests && g.fun.quests.npcs; if (N) for (const k in N) { const n = N[k]; if (n.obj.visible && n.char) this.person(n.char, NaN, n.x, n.z); }
+      const N = g.fun && g.fun.quests && g.fun.quests.npcs; if (N) for (const k in N) { const n = N[k]; if (n.obj.visible && n.char && !n.def.thin) this.person(n.char, NaN, n.x, n.z); }
       const T = g.activities && g.activities.traffic;
       if (T) {
         if (T.crowd) { T.crowd.banks.forEach(this._near); T.crowd.banks.forEach(this._rest); }   // (those near you first)

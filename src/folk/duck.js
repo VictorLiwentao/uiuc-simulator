@@ -34,8 +34,8 @@ const news = () => NEWS || (NEWS = paintedMat(painted(512, 256, (c, w, h) => {
 }), { side: THREE.DoubleSide, roughness: 0.95 }));
 // a folded paper boat of a hat: two faces leaning together, w wide, h high
 function paperHat(w, h, d) {
-  const g = new THREE.BufferGeometry(), P = [], uv = [], q = (...v) => { for (const [x, y, z, a, b] of v) { P.push(x, y, z); uv.push(a, b); } };
-  for (const s of [1, -1]) {   // the tall face, then the turned-up brim outside it
+  const g = new THREE.BufferGeometry(), P = [], uv = [], q = (...v) => { for (const [x, y, z, a, b] of v) { P.push(x, y, z); uv.push(side < 0 ? 1 - a : a, b); } }; let side = 1;
+  for (const s of [1, -1]) { side = s;   // the tall face, then the turned-up brim outside it
     const A = [-w * 0.36, 0, s * d, 0.12, 0.1], B = [w * 0.36, 0, s * d, 0.88, 0.1], C = [0, h, 0, 0.5, 1]; s > 0 ? q(A, B, C) : q(B, A, C);
     const L = [-w / 2, h * 0.3, s * 0.006, 0, 0.42], R = [w / 2, h * 0.3, s * 0.006, 1, 0.42], a = [-w * 0.4, -0.012, s * (d + 0.008), 0.08, 0], b = [w * 0.4, -0.012, s * (d + 0.008), 0.92, 0], l = [-w * 0.27, h * 0.36, s * (d * 0.62 + 0.012), 0.2, 0.42], r = [w * 0.27, h * 0.36, s * (d * 0.62 + 0.012), 0.8, 0.42];
     const T = [[a, b, r], [a, r, l], [a, l, L], [b, R, r]]; for (const t of T) s > 0 ? q(...t) : q(t[1], t[0], t[2]);

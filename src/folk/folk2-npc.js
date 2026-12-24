@@ -104,12 +104,13 @@ export class Folk extends NPC {
 // ---------------------------------------------------------------- passers-by with a part
 // People of the crowd (crowd.js draws them with the others: next to nothing extra) who go where a character wants them.
 //   const e = extras(g).add({ x, z, yaw }); e.go = speed [m/s]; extras(g).drop(e)
+const DOTS = ['#ff8a3c', '#7fc4ff', '#9be58a', '#ffd06a', '#ff9ec0', '#c79bff'];   // (the dot on what they say)
 let EX = null;
 export function extras(g) { return EX || (EX = new Extras(g)); }
 class Extras {
   constructor(g) { this.g = g; this.list = []; this.hooked = null; this.at = 0; }
   add(o) {
-    const a = { x: 0, z: 0, yaw: 0, go: 0, mv: 0, cyc: Math.random(), it: Math.random() * 9, h: 0.97 + Math.random() * 0.06, ur: 9, uo: 0, style: this.list.length % 2 ? 'walk2' : 'walk', n: this.list.length, ...o };
+    const a = { x: 0, z: 0, yaw: 0, go: 0, mv: 0, cyc: Math.random(), it: Math.random() * 9, h: 0.97 + Math.random() * 0.06, ur: 9, uo: 0, style: this.list.length % 2 ? 'walk2' : 'walk', n: this.list.length, col: new THREE.Color(DOTS[this.list.length % DOTS.length]), ...o };
     this.list.push(a); this.hook(); return a;
   }
   drop(a) { const i = this.list.indexOf(a); if (i >= 0) this.list.splice(i, 1); }
@@ -132,7 +133,7 @@ export function steer(a, x, z, v, dt, yaw = null) {
   const y = want > 0.4 && yaw === null ? Math.atan2(dx, dz) : yaw; if (y !== null) a.yaw += wrap(y - a.yaw) * Math.min(1, dt * 7); return d < 0.15;
 }
 // words over someone's head (chatter.js), if there is room for them
-export function mutter(g, who, text) { const C = g.chatter; return !!(C && C.say && C.say(who, text, false, true)); }
+export function mutter(g, who, text) { const C = g.chatter; if (!who.col) who.col = new THREE.Color(DOTS[0]); return !!(C && C.say && C.say(who, text, false, true)); }
 
 // ---------------------------------------------------------------- while a request runs
 // Why it cannot go on right now ('inside', 'away', 'riding') or ''. A door, a cannon or the planets do not end it at once: it waits.

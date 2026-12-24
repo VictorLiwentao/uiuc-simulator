@@ -93,7 +93,7 @@ const def = (Q) => {
         const u = st.t; n.hat.position.y = n.hatAt.y + Math.max(0, u < 1.15 ? 4.6 * u - 4 * u * u : 0); n.hat.rotation.y = u < 1.15 ? u * 9 : 0; n.hat.rotation.z = u >= 1.15 ? 0.3 : 0; if (u >= 1.15) n.hat.position.y = n.hatAt.y - 0.035;
         if (u < 2.4 && Math.random() < dt * 14) { const a = u * 6; fun.fx.emit('star', n.x + Math.sin(a) * 0.35, 2.0, n.z + Math.cos(a) * 0.35, { speed: 0.2, life: 0.6, size: 0.26 }); }
         if (x(0.9)) mutter(g, T.list[1] || n, 'We did see it coming.'); if (x(1.15)) fun.sfx.tok();
-        if (u > 2.7 && !why && !st.fin) { st.fin = true; n.lock = false; D.done = ['That lamp post was NOT on the tour.', ['None right! Then I was right all along. No, wait.', 'One true fact. I\'ll frame it.', 'Two real facts! That\'s most of a history degree.', 'Three out of three! I could be a book.'][st.score], 'I\'ll keep the true ones. And the dragon.']; Q.complete(d > 14); }
+        if (u > 2.7 && !why && !st.fin) { st.fin = true; n.lock = false; Q.byId.bram.done = ['That lamp post was NOT on the tour.', ['None right! Then I was right all along. No, wait.', 'One true fact. I\'ll frame it.', 'Two real facts! That\'s most of a history degree.', 'Three out of three! I could be a book.'][st.score], 'I\'ll keep the true ones. And the dragon.']; Q.complete(d > 14); }
       }
     },
     objective: (st) => { const n = me(); return { label: st.phase === 'go' && st.i < 3 ? `Walk with the tour to ${STOPS[st.i].name}` : 'Stay with the tour', x: n.x, z: n.z, progress: st.i ? scoreLine(st.score).replace(/ out of three|\. Magnificent/, '') + ' true so far' : null }; },

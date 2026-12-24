@@ -40,7 +40,7 @@ function dress(ch, T, me) {
     for (const x of [166, 346]) { c.fillStyle = '#fff'; c.beginPath(); c.ellipse(x, 82, 58, 60, 0, 0, 7); c.fill(); c.fillStyle = '#7a4a1c'; c.beginPath(); c.arc(x + 4, 84, 31, 0, 7); c.fill(); c.fillStyle = '#000'; c.beginPath(); c.arc(x + 4, 84, 18, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(x + 14, 70, 9, 0, 7); c.fill(); }
   }), { side: THREE.DoubleSide }));
   const mg = new THREE.CylinderGeometry(0.114, 0.114, 0.082, 26, 1, true, -1.12, 2.24); mask.add(new THREE.Mesh(mg, mt)); new Sewn().add('cloth', '#2b2f55', new THREE.TorusGeometry(0.112, 0.006, 6, 34).rotateX(Math.PI / 2)).into(mask);
-  mask.position.set(-0.002, 0.108, 0.018); mask.scale.set(0.8, 1, 1.06); me.maskAt = mask.position.clone();
+  mask.position.set(-0.002, 0.108, 0.018); mask.scale.set(0.81, 1, 1.14); me.maskAt = mask.position.clone();
   // the bubble at his nose
   const bub = me.bubble = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14).translate(0, -0.75, 0.75), me.bubMat || (me.bubMat = new THREE.MeshStandardMaterial({ color: '#cfeaff', transparent: true, opacity: 0.42, roughness: 0.05, metalness: 0.1, depthWrite: false }))); ch.head.add(bub); bub.position.set(0.008, 0.058, 0.128); me.bare = [bub];
   me.cartAt = me.cartAt || new Cart(me);
@@ -177,7 +177,7 @@ const def = (Q) => {
       if (u < 1.1) { n.mask.position.y = n.maskAt.y + u * 5; n.mask.rotation.x = u * 14; n.cloak.scale.setScalar(Math.max(0.01, 1 - u * 2.2)); n.cloak.position.set(0, u * 2, -u * 3); n.obj.position.x = hx + 0.5 * sm(u / 0.4); st.up = Math.max(0, 7.2 * u - 6.9 * u * u); n.lock = false; }
       if (cross(2.15)) { n.x = hx + 0.5; n.mask.visible = n.cloak.visible = false; n.wakeT = 0.01; n.stand(); st.up = 0; sound.boom(fun.sfx, false); const L = []; for (let i = 0; i <= 26; i++) { const a = Math.PI + i / 26 * Math.PI * 4; L.push([hx + 4.6 + Math.cos(a) * 3.9, hz + 0.4 + Math.sin(a) * 3.1]); } n.walk(L, 9.5, {}); n.v = 9; }
       if (u >= 1.1 && u < 5 && Math.random() < dt * 22) fun.fx.emit('confetti', n.x, 1.3, n.z, { colors: ['#ffffff', '#f7f2e4'], size: 0.24, speed: 1.5, up: 1, life: 2.4 });
-      n.up = st.up; if (u > 1.2 && !n.path && !st.fin) { st.fin = true; def.done = [`I can hear COLORS. ${st.sips >= 9 ? 'You brought it FULL. Nobody brings it full.' : st.sips <= 3 ? `${st.sips} sips! I felt every one.` : ''}`.trim(), 'Forty pages. Done. While I was running. Don\'t ask how, I wasn\'t there.', 'I won\'t blink until Thursday. Thank you.']; Q.complete(n.dist > 14); }
+      n.up = st.up; if (u > 1.2 && !n.path && !st.fin) { st.fin = true; Q.byId.ollie.done = [`I can hear COLORS. ${st.sips >= 9 ? 'You brought it FULL. Nobody brings it full.' : st.sips <= 3 ? `${st.sips} sips! I felt every one.` : ''}`.trim(), 'Forty pages. Done. While I was running. Don\'t ask how, I wasn\'t there.', 'I won\'t blink until Thursday. Thank you.']; Q.complete(n.dist > 14); }
     },
     prompt(st, P) {
       if (st.phase === 'fetch') { const d = Math.hypot(P.x - CART.x, P.z - CART.z); return d < 2.8 && P.y < 1.5 ? { d: -4, label: 'Take a very full cup', onInteract: () => { st.phase = 'carry'; st.cup = new Cup(); st.mug = new Mug(g); st.shake.reset(); st.at.copy(P); st.t = 0; st.lost = 0; fun.sfx.pickup(); sound.splash(fun.sfx, 0.25); fun.track(); } } : null; }
