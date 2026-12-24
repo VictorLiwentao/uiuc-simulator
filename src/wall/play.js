@@ -8,7 +8,7 @@ export const P = {
   coyote: 0.1, buffer: 0.13, w: 0.34, h: 1.62,                // (w: half the body's width, for standing)
   foldV: 12.6, foldCruise: 9.6, foldUp: 3.4, foldG: 11, sink: 2.5, foldT: 1.15,
   hat: 21.5, bird: 13.5, step: 0.62,
-  gustV: 21, drop: 0.55, gone: 2.1,
+  gustV: 21, drop: 0.55, gone: 2.1, lost: 0.55,               // (lost: this long on the lawn, and a hat comes up to throw you back)
 };
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const toward = (v, t, d) => (v < t ? Math.min(t, v + d) : Math.max(t, v - d));
@@ -36,10 +36,25 @@ export class WallPlay {
       for (const c of f.birds || []) this.birds.push({ x: c[0], a: c[0], b: c[1], y: c[2], p, dir: 1, off: 0, t: c[0] });
     });
     for (const w of this.words) if (w.with) w.pair = this.words.find(o => o.p === w.p && o.s === w.with);
-    this.cp = { x: this.x, y: this.y };
+    this.cp = { x: this.x, y: this.y }; this.low = 0; this.help = null;
     this.open(0);
   }
   open(p) { if (p <= this.phrase || p >= this.L.phrases.length) return; this.phrase = p; for (const w of this.words) if (w.p === p) { w.up = true; w.since = this.t; } this.emit('phrase', p); }
+  // the word that calls you: the next one of this line after the furthest you have said (never one you have passed)
+  get next() { let n = null; for (const w of this.words) if (w.p === this.phrase && w.up) { if (w.lit) n = null; else if (!n) n = w; } return n; }
+  // down on the lawn under a line you have begun: a top hat comes up out of the grass where a bounce leads back to a word
+  rescue(dt) {
+    const h = this.help, on = this.ground && this.ground[3] === -1;
+    if (h) { h.k = clamp(h.k + (h.off ? -4 : 5) * dt, 0, 1); if (!h.off && this.ground && this.y > 3) h.off = true; if (h.off && h.k <= 0) { this.hats.splice(this.hats.indexOf(h), 1); this.help = null; } }
+    this.low = on ? this.low + dt : this.y > 3 ? 0 : this.low;
+    if (this.low < P.lost || this.done || this.gust || (!this.said && this.x < 14)) return;
+    if (h && !h.off && Math.abs(h.x - this.x) < h.far) return;
+    const W = this.next; if (!W) return;
+    if (h) { h.off = true; return; }
+    // (a few steps towards the word, where a ledge or a word 3 to 7 m up catches you)
+    const good = (x) => x > 1 && x < this.L.w - 1 && !this.birds.some(b => b.p <= this.phrase && b.y > 3 && b.y < 8 && x > b.a - 1.5 && x < b.b + 1.5) && (this.L.ledges.some(l => l[3] <= this.phrase && l[2] > 3 && l[2] < 7 && x > l[0] + 0.6 && x < l[1] - 0.6) || this.words.some(w => w.up && !w.falls && w.py > 2.5 && w.py < 7 && Math.abs(x - w.px) < w.hw));
+    const to = Math.sign(W.px - this.x) || 1; for (const s of [to, -to]) for (let d = 3.6; d < 40; d += 0.4) { const x = this.x + s * d; if (!good(x)) continue; this.help = { x, y: 0, p: 0, sq: 0, k: 0, off: false, help: true, far: d + 7 }; this.hats.push(this.help); this.emit('help', this.help); return; }
+  }
   get floor() { return this.L.phrases[this.phrase].floor ?? 0; }
 
   // the platforms under (or over) you: [x0, x1, y, thing]
@@ -131,7 +146,7 @@ export class WallPlay {
       }
     }
     if (this.y < 0) { this.y = 0; }
-    this.touch(dt);
+    this.touch(dt); this.rescue(dt);
     // ---- off the wall's upper lines: back to the last word
     if (this.phrase > 0 && this.floor > 0 && this.y < this.floor - 0.2 && this.y < this.cp.y - 3 && !this.done && !(this.gust)) { this.falls++; this.back = { t: 0, x: this.x, y: this.y }; this.fold = 0; this.emit('fell'); }
     // ---- the wind that takes you back to the start of the next line
@@ -149,7 +164,9 @@ export class WallPlay {
     for (const c of this.pennies) if (!c.got && c.p <= ph) { const dx = c.x - x, dy = c.y - y; if (dx * dx / 0.72 + dy * dy / 1.35 < 1) { c.got = true; this.got++; this.emit('penny', c); } }
     if (this.done || riding) return;
     for (const w of this.words) if (w.up && !w.lit && w.k > 0.6 && Math.abs(x - w.px) < w.hw && this.y < w.py && this.y + P.h > w.py - w.h) this.light(w);     // (brushed on the way up)
-    if (this.vy <= 0 && !this.ground) for (const h of this.hats) if (h.p <= this.phrase && Math.abs(x - h.x) < 0.95 && this.y < h.y + 1.25 && this.y > h.y + 0.5) { this.jump(P.hat); this.jumped = false; this.canFold = true; h.sq = 1; this.emit('hat', h); }
+    if (this.vy <= 0 && !this.ground) for (const h of this.hats) if (h.p <= this.phrase && !h.help && Math.abs(x - h.x) < 0.95 && this.y < h.y + 1.25 && this.y > h.y + 0.5) { this.jump(P.hat); this.jumped = false; this.canFold = true; h.sq = 1; this.emit('hat', h); }
+    // (the one that comes to fetch you takes you as you run into it, too)
+    const H = this.help; if (H && !H.off && H.k > 0.6 && this.vy <= 0 && Math.abs(x - H.x) < 0.85 && this.y < 1.25) { this.jump(P.hat); this.jumped = false; this.canFold = true; H.sq = 1; this.emit('hat', H); }
     for (const b of this.birds) {
       if (b.p > this.phrase || b.off > 0 || this.safe > 0) continue;
       if (Math.abs(x - b.x) < 0.72 && this.y < b.y + 0.72 && this.y + P.h > b.y) {

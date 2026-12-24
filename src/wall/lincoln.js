@@ -44,7 +44,7 @@ export const LINCOLN = {
       pennies: [...arc(49.9, 14.6, 50.7, 13.8, 0.2, 2), ...arc(60.2, 16.2, 60.8, 16.7, 0.1, 2), ...arc(63.4, 15.2, 64.0, 14.4, 0.1, 2), ...arc(66.0, 14.2, 66.4, 15.0, 0.1, 2)],
       gust: { x: 4.5, lo: 16.3, hi: 21.6, cp: 16.02 } },
     // 5: over the copper eave, against the sky. The last two words hang on one beam
-    { floor: 0, tip: ['The last two words balance. Stand on one, and the other goes up.', 'The last two words balance. Stand on one, and the other goes up.'],
+    { floor: 12, tip: ['The last two words balance. Stand on one, and the other goes up.', 'The last two words balance. Stand on one, and the other goes up.'],
       words: [{ s: 'THAT', x: 10.2, y: 18.6 }, { s: 'ALL', x: 15.0, y: 20.4 }, { s: 'MEN', x: 20.4, y: 21.6, move: [0, 1.0, 1.5] }, { s: 'ARE', x: 26.0, y: 23.0 }, { s: 'CREATED', x: 33.0, y: 21.8, with: 'EQUAL' }, { s: 'EQUAL', x: 41.6, y: 21.8, with: 'CREATED' }],
       hats: [[23.4, 16.02], [37.4, 16.02], [46.6, 16.02]], birds: [[12.0, 19.0, 16.02], [27.0, 34.0, 16.02]],
       pennies: [...wave(60, 9, 19.6, 1.9, 2.5, 12), ...arc(23.4, 20.4, 23.4, 23.4, 0, 3), ...arc(28.0, 24.4, 29.4, 23.6, 0.3, 3), ...arc(36.6, 23.4, 38.6, 23.4, 0.8, 4)] },
