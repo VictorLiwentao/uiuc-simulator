@@ -75,15 +75,15 @@ export function gown(d, { fine = true, stole = CLOTH.orange, tone = 1 } = {}) {
     if (was) for (let i = 0; i < C; i++) { const j = (i + 1) % C; idx.push(was[i], was[j], row[j], was[i], row[j], row[i]); }
     was = row;
   }
-  // the sleeves: wide ones, open at the wrist
-  const SC = fine ? 14 : 7, ST = fine ? [[-0.05, 0.075], [0.1, 0.092], [0.4, 0.088], [0.62, 0.096], [0.85, 0.122], [1.02, 0.148]] : [[-0.05, 0.075], [0.3, 0.09], [0.65, 0.1], [1.02, 0.146]];
+  // the sleeves: wide ones, open at the wrist (flat over the shoulder, or they stand up in a peak when the arm comes down)
+  const SC = fine ? 14 : 7, ST = fine ? [[-0.06, 0.05], [0.03, 0.07], [0.14, 0.084], [0.4, 0.088], [0.62, 0.096], [0.85, 0.122], [1.02, 0.148]] : [[-0.05, 0.055], [0.3, 0.088], [0.65, 0.1], [1.02, 0.146]];
   for (let s = 0; s < 2; s++) {
     const A = W[ix.ua[s]], E = W[ix.fa[s]], H2 = W[ix.hand[s]], l1 = A.distanceTo(E), l2 = E.distanceTo(H2), all = l1 + l2; let last = null;
     const dir = new THREE.Vector3(), side = new THREE.Vector3(), up = new THREE.Vector3(), c = new THREE.Vector3(), ring = (t, r, colr, shade) => {
       const m = t * all; if (m < l1) c.copy(A).lerp(E, m / l1); else c.copy(E).lerp(H2, (m - l1) / l2);
       dir.subVectors(E, A).normalize().lerp(_v.subVectors(H2, E).normalize(), ss(l1 - 0.1, l1 + 0.1, m)).normalize(); side.set(0, 0, 1).addScaledVector(dir, -dir.z).normalize(); up.crossVectors(dir, side);
       const w = ss(l1 - 0.07, l1 + 0.07, m), row = [];
-      for (let i = 0; i < SC; i++) { const a = i / SC * TAU, fo = fine ? Math.cos(a * 5) * 0.045 * clamp(t, 0, 1) : 0, q = r * (1 + fo), x = c.x + (side.x * Math.cos(a) + up.x * Math.sin(a)) * q, y = c.y + (side.y * Math.cos(a) + up.y * Math.sin(a)) * q, z = c.z + (side.z * Math.cos(a) + up.z * Math.sin(a)) * q, k = shade * (1 + fo * 4);
+      for (let i = 0; i < SC; i++) { const a = i / SC * TAU, fo = fine ? Math.cos(a * 5) * 0.045 * clamp(t, 0, 1) : 0, q = r * (1 + fo), x = c.x + (side.x * Math.cos(a) + up.x * Math.sin(a)) * q, dy = (side.y * Math.cos(a) + up.y * Math.sin(a)) * q, y = c.y + (dy > 0 ? dy * Math.min(1, 0.3 + Math.max(0, t) * 2.6) : dy), z = c.z + (side.z * Math.cos(a) + up.z * Math.sin(a)) * q, k = shade * (1 + fo * 4);
         row.push(add(x, y, z, [colr[0] * k, colr[1] * k, colr[2] * k], t < 0.05 ? flesh(x, y, z) : norm(new Map([[ix.ua[s], 1 - w], [ix.fa[s], w]].filter(e => e[1] > 0.004))))); }
       return row; };
     const join = (a, b) => { for (let i = 0; i < SC; i++) { const j = (i + 1) % SC; idx.push(a[i], a[j], b[j], a[i], b[j], b[i]); } };

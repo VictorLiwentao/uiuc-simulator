@@ -28,7 +28,7 @@ const FIRE = ['#ffb000', '#ff4a1c', '#4d8bff', '#ff3d9a', '#3ddc7a', '#c06bff', 
 const nameOf = () => { try { return (localStorage.getItem('uiuc.name') || '').trim(); } catch { return ''; } };
 const v = new THREE.Vector3(), w = new THREE.Vector3(), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), YUP = new THREE.Vector3(0, 1, 0);
 // the keys that still do something while the ceremony has you: walking, looking, the one thing to do, the menu
-const KEYS = /^(Key[WASDEF]|Arrow|Shift|Space|Enter|Escape|Tab)/;
+const KEYS = /^(Key[WASD]|Arrow|Shift|Space|Escape|Tab)/, DO = /^(KeyE|KeyF|Enter|Space)$/;   // DO: any of these does the one thing there is to do
 
 export class Commence {
   // host: progress.js ({ year, done() when the diploma is yours, over() after the picture, gone() when it is all put away })
@@ -36,7 +36,10 @@ export class Commence {
     this.g = game; this.host = host; this.on = false; this.at = ''; this.t = 0; this.ready = false; this.dead = false; this.clock = 0; this.expect = host.expect || 0; this.year = host.year; this.low = game.quality ? game.quality.props < 0.6 : false;
     this.ov = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 50 }; this.sound = new Processional(game); this.group = new THREE.Group(); this.group.name = 'commence';
     this.offs = [bus.on('travel', () => { if (!this.expect || performance.now() > this.expect) this.free(); else this.expect = 0; })];
-    this.keys = (e) => { if (this.on && this.g.state === 'play' && !KEYS.test(e.code)) { e.stopImmediatePropagation(); } }; addEventListener('keydown', this.keys, true);
+    // while it lasts the keys are ours: F would throw a frisbee and Enter open the chat (KEYS go on to the game: walking, the menu)
+    this.down = new Set(); this.hit = false;
+    this.keys = (e) => { if (!this.on || this.g.state !== 'play') { this.down.clear(); return; } if (e.type === 'keyup') { this.down.delete(e.code); return; } if (DO.test(e.code)) { if (!e.repeat) this.hit = true; this.down.add(e.code); e.preventDefault(); } if (!KEYS.test(e.code) || (e.code === 'Space' && this.at !== 'walk')) e.stopImmediatePropagation(); };
+    addEventListener('keydown', this.keys, true); addEventListener('keyup', this.keys, true);
     this.building = this.build().catch((e) => { console.warn('commencement', e); this.free(); throw e; });
   }
   warp(x, z) { const T = this.g.terrain; return T ? T.warp(x, z) : 0; }
@@ -116,7 +119,7 @@ export class Commence {
   }
   robe() { const Pl = this.g.player; if (!this.dress) this.dress = new Dress(Pl.char, { stole: '#f2b33d' });   // (gold: so that you find yourself in any picture)
     const h = this.g.fun.shop && this.g.fun.shop.hat; if (h) h.visible = false; }
-  unrobe() { if (this.dress) { this.dress.off(); this.dress = null; } const h = this.g.fun.shop && this.g.fun.shop.hat; if (h) h.visible = true; }
+  unrobe() { if (this.dress) { this.dress.off(); this.dress = null; const l = this.g.player.chestLens; if (l) l.visible = true; } const h = this.g.fun.shop && this.g.fun.shop.hat; if (h) h.visible = true; }
 
   go(at) { this.at = at; this.t = 0; this.step = -1; const Pt = PARTS[at]; this.ui.skip(false); this.ui.act(); this.ui.hint(); this.ui.say(); this.ui.big(); this.ui.film(!!Pt.film); if (at !== 'walk') this.g.input.showTouch && this.g.input.showTouch(false); this.cut = true; Pt.start.call(this); }
   skip() { if (!this.on || this.t < P.SKIP_AFTER || this.later) return; const Pt = PARTS[this.at]; if (Pt.skip) Pt.skip.call(this); else this.go(Pt.next); }
@@ -141,10 +144,10 @@ export class Commence {
     if (this.later) { this.later[0] -= dt; if (this.on) this.still(); if (this.later[0] <= 0) { const f = this.later[1]; this.later = null; f(); } return; }
     if (this.on) {
       this.t += dt; if (this.hourTo && g.env.hold) { const E = g.env, d = this.hourTo - E.hour; if (Math.abs(d) > 1e-4) E.hour += clamp(d, -dt * 0.045, dt * 0.045); }
-      if (this.dress) this.dress.keep(); const h = g.fun.shop && g.fun.shop.hat; if (h) h.visible = false;
+      if (this.dress) { this.dress.keep(); if (Pl.chestLens) Pl.chestLens.visible = false; } const h = g.fun.shop && g.fun.shop.hat; if (h) h.visible = false;
       if (Pl.riding) Pl.setBike(false); const Pt = PARTS[this.at]; if (this.at !== 'photo') this.ui.skip(this.t > P.SKIP_AFTER);
       if (Pt.tick.call(this, dt) && this.on && PARTS[this.at] === Pt) this.go(Pt.next);
-      if (this.on) this.ui.bubbles(dt, g.camera, v);
+      if (this.on) this.ui.bubbles(dt, g.camera, v); this.hit = false;
     } else if (this.at === 'after') { if (this.dress) { this.dress.keep(); const h = g.fun.shop && g.fun.shop.hat; if (h) h.visible = false; if (Pl.riding || Pl.boarding || (g.gadgets && g.gadgets.suit && g.gadgets.suit.on)) this.unrobe(); } }
     this.works.update(dt, innerHeight * Math.min(2, devicePixelRatio || 1));
     // leaving: it is taken down out of sight, or at once when you go indoors
@@ -161,8 +164,8 @@ export class Commence {
   // after dark: the player's own two lights are the stage's for the evening (nightlight.js; no light is ever added), one from in
   // front of the stage on it, one soft on your face
   lights(k) {
-    const N = this.g.nightLight, p = this.g.player.pos; if (!N || k < 0.01 || (!this.on && p.y < 0.5)) return; const s = N.spot, f = N.fill; s.intensity = 30 * k; s.angle = 0.74; s.penumbra = 1; s.decay = 0.5; s.distance = 42; s.position.set(AX - 3, 6.4, 100.5); s.target.position.set(AX, 1.7, 111.6); s.target.updateMatrixWorld(); if (N.shadows) s.shadow.autoUpdate = true;
-    N.beam.visible = false; if (N.lens) for (const m in N.lens) if (N.lens[m]) N.lens[m].userData.lamp = 0; if (p.y > 0.5) { f.position.set(p.x - 0.5, p.y + 1.9, p.z - 2.3); f.intensity = 4.2 * k; }
+    const N = this.g.nightLight, p = this.g.player.pos; if (!N || k < 0.01 || (!this.on && p.y < 0.5)) return; const s = N.spot, f = N.fill; s.intensity = 19 * k; s.angle = 0.74; s.penumbra = 1; s.decay = 0.5; s.distance = 42; s.position.set(AX - 3, 6.4, 100.5); s.target.position.set(AX, 1.7, 111.6); s.target.updateMatrixWorld(); if (N.shadows) s.shadow.autoUpdate = true;
+    N.beam.visible = false; if (N.lens) for (const m in N.lens) if (N.lens[m]) N.lens[m].userData.lamp = 0; if (p.y > 0.5) { f.position.set(p.x - 0.5, p.y + 1.9, p.z - 2.3); f.intensity = 3 * k; }
   }
   bells() { const S = this.g.fun.sfx; [659.3, 830.6, 740, 493.9, 0, 493.9, 740, 830.6, 659.3].forEach((f, i) => { if (f) S.bell(f, 0.11, 1.2 + i * 0.5); }); for (let i = 0; i < 4; i++) S.bell(329.6, 0.13, 6.6 + i * 1.7); }   // (a tune of eight, then the hour)
 
@@ -190,7 +193,7 @@ export class Commence {
   leave() { if (this.left) return; this.left = true; if (!this.was) { this.free(); return; } this.ui.show(true); this.ui.dark(true); setTimeout(() => { const ui = this.ui; this.ui = null; this.free(); if (ui) { ui.dark(false); setTimeout(() => ui.free(), 450); } }, 380); }
   restore() { const W = this.was, g = this.g, E = g.env; if (!W) return; this.was = null; E.real = W.real; E.hold = W.hold; E.doy = W.doy; E.utcOff = W.off; E.setHour(W.hour); if (W.real) E.syncReal(); if (g.weather && W.wx) g.weather.set(W.wx, true, false); }
   free() {
-    if (this.dead) return; this.dead = true; const g = this.g, was = this.on; this.on = false; this.ready = false; removeEventListener('keydown', this.keys, true); for (const f of this.offs) if (typeof f === 'function') f();
+    if (this.dead) return; this.dead = true; const g = this.g, was = this.on; this.on = false; this.ready = false; removeEventListener('keydown', this.keys, true); removeEventListener('keyup', this.keys, true); for (const f of this.offs) if (typeof f === 'function') f();
     const L = g.fun.stages, i = L ? L.indexOf(this) : -1; if (i >= 0) L.splice(i, 1); this.sound.stop(1.5); this.back(); this.home(); this.unrobe(); this.restore(); if (this.ui) { this.ui.show(false); this.ui.free(); this.ui = null; }
     if (was) { g.hud.root.classList.remove('hidden'); if (g.input.showTouch) g.input.showTouch(true); g.player.stun = 0; g.player.sitting = false; }
     const T = g.activities && g.activities.traffic; if (T) T.hush = null; if (g.fun.golf) g.fun.golf.shut = null; if (this.mow) this.mow(); g.scene.remove(this.group); if (this.set) this.set.free(); if (this.crowd) this.crowd.free(); if (this.caps) this.caps.free(); if (this.works) this.works.free(); if (this.deanDress) this.deanDress.off(); if (this.dean) this.dean.release && this.dean.release();
@@ -227,7 +230,7 @@ const PARTS = {
       const lane = p.z < LANE.z1 ? LANE.half : p.z < STAGE.z0 ? STAGE.half - 0.3 : 5.5; p.x = clamp(p.x, AX - lane, AX + lane); p.z = clamp(p.z, 81.6, STAGE.z1 - 0.7); Pl.obj.position.x = p.x; Pl.obj.position.z = p.z; if (p.z > 95) this.sound.tune(2);
       for (const f of [...this.friends, ...this.sq]) { if (f.said) continue; const z = f.spot ? f.spot.z : f.z; if (z - p.z < 3.1 && z - p.z > -0.6) { f.said = true; f.at = f.n ? (o) => o.set(f.n.x, 1.98 + this.warp(f.n.x, f.n.z), f.n.z) : (o) => o.set(f.x, 1.12 + this.warp(f.x, f.z), f.z); this.ui.bubble(f, f.line, 3.2); if (f.n) { for (let i = 0; i < 4; i++) setTimeout(() => { if (!this.dead) g.fun.sfx.voice(f.n.voice); }, i * 85); if ((this.said++ & 3) === 0) g.fun.sfx.crowd(2); } else g.fun.sfx.tone(1500 + Math.random() * 500, 0, 0.07, 'triangle', 0.03, 0.003, null, 2300); } }
       const near = Math.hypot(p.x - MARK.x, p.z - MARK.z) < 1.25 && p.y > STAGE.h - 0.1; this.ui.hint(this.t > 1.2 && this.moved < 1.5 ? 'Walk up the aisle' : p.z > 104 && p.y < 0.2 ? 'Up the steps' : null);
-      if (near) { if (this.step < 0) { this.step = 0; this.ui.act('Take the diploma', 'E'); g.fun.sfx.sparkle(); } if (this.ui.take() || g.input.wasPressed('KeyE') || g.input.wasPressed('Enter')) return true; } else if (this.step === 0) { this.step = -1; this.ui.act(); } return false; } },
+      if (near) { if (this.step < 0) { this.step = 0; this.ui.act('Take the diploma', 'E'); g.fun.sfx.sparkle(); } if (this.ui.take() || (this.hit && !this.down.has('Space'))) return true; } else if (this.step === 0) { this.step = -1; this.ui.act(); } return false; } },
   hand: { film: true, next: 'turn', start() { this.host.done(); this.give = 0; this.crowd.wave(200); this.scroll.visible = true; this.ui.say(P.DEAN_NAME, 'Congratulations. It is a real one. I checked.'); this.g.fun.sfx.itemGet(); this.g.fun.sfx.crowd(3.5); },
     tick() {
       const Pl = this.g.player, S = STAGE.h, k = this.t / LEN.hand; this.still(); this.put(MARK.x - 0.15, S, MARK.z, PI / 2 - 0.2); this.ui.type(this.t * 40); this.give = ss(0.1, 0.8, this.t) * (1 - ss(2.3, 3, this.t)); this.crowd.at(p0.x, p0.z, 0.8);
@@ -238,7 +241,7 @@ const PARTS = {
   hold: { film: true, next: 'sky', start() { this.pow = 0; this.act = false; this.ui.act('Throw it!', 'F', true); this.ui.hint(); this.g.fun.sfx.sparkle(); },
     skip() { this.pow = Math.max(this.pow, 0.7); this.go('sky'); },
     tick(dt) {
-      const I = this.g.input, S = STAGE.h, held = this.ui.held || I.keys.has('KeyF') || I.keys.has('Space') || I.keys.has('KeyE') || I.keys.has('Enter'); this.still(); this.put(MARK.x, S, MARK.z - 0.9, 0); if (held && this.t > 0.25) { if (!this.act) { this.act = true; this.g.fun.sfx.tone(180, 0, 0.9, 'triangle', 0.04, 0.05, null, 420); } this.pow = Math.min(1, this.pow + dt * 0.95); }
+      const S = STAGE.h, held = this.ui.held || this.down.size > 0; this.still(); this.put(MARK.x, S, MARK.z - 0.9, 0); if (held && this.t > 0.25) { if (!this.act) { this.act = true; this.g.fun.sfx.tone(180, 0, 0.9, 'triangle', 0.04, 0.05, null, 420); } this.pow = Math.min(1, this.pow + dt * 0.95); }
       this.ui.power(this.pow); this.carry(1); const k = this.pow, take = ss(0, 0.22, k); this.wind(take, ss(0.2, 1, k)); this.crowd.at(AX, 111, 0.9); this.shot(AX - 0.75, S + mix(1.05, 0.8, k), mix(107.5, 107.9, k), AX + 0.05, S + mix(1.75, 1.95, k), 110.6, mix(44, 40, k), 5);
       return (this.act && !held && this.pow > 0.12) || this.t > 14; } },
   sky: { film: true, next: 'photo', start() { this.letGo(); this.finLen = this.sound.finish(); this.crowd.u.uStand.value = 1; this.hourTo = HOUR.end; this.shells = 0; this.behind = false; this.bells(); },
@@ -255,8 +258,8 @@ const PARTS = {
       const S = STAGE.h, t = this.t; this.still(); this.put(MARK.x, S, MARK.z - 1.2, 0); this.carry(1); this.wind(0, 0, 0); this.capFly(dt); const a = this.arm(-1); reach(this.g.player.char, a, -0.34, 1.95 + Math.sin(this.clock * 5) * 0.03, 0.12); this.crowd.u.uCheer.value = 0.8; const wide = innerHeight > innerWidth;
       this.shot(AX - 0.3, S + (wide ? 0.55 : 0.75), wide ? 102.8 : 104.2, AX, S + (wide ? 3.3 : 2.75), 112, wide ? 44 : 50);
       if (t > 1.22 && !this.shown) { this.shown = true; let url = ''; try { url = this.snap(); } catch (e) { console.warn('photo', e); } this.g.fun.sfx.shutter(); this.ui.flash(); if (!url) { this.finish(); return false; } const n = nameOf();
-        this.later = [0.75, () => this.ui.picture({ url, title: `${n ? n + ', c' : 'C'}lass of ${this.year}`, text: P.GRAD_NOTE, save: isTouch && navigator.canShare ? 'Share picture' : 'Save picture', onSave: (b) => this.save(b), onGo: () => { this.ui.picture(null); this.finish(); } })]; }
-      if (this.shown && this.ui.picE.classList.contains('on') && (this.g.input.wasPressed('Enter') || this.g.input.wasPressed('KeyE'))) { this.ui.picture(null); this.finish(); } return false; } },
+        this.later = [0.75, () => this.ui.picture({ url, text: P.GRAD_NOTE, save: isTouch && navigator.canShare ? 'Share picture' : 'Save picture', onSave: (b) => this.save(b), onGo: () => { this.ui.picture(null); this.finish(); } })]; }
+      if (this.shown && this.ui.picE.classList.contains('on') && this.hit) { this.ui.picture(null); this.finish(); } return false; } },
 };
 const p0 = { x: MARK.x, z: MARK.z };
 // on your folding chair in the last row
