@@ -92,7 +92,7 @@ export const rules = {
     const H = X.springs = w.siteOn(AT.springs, V(0, 1, 0)); press('springs', H.at(-15, 6)); H.cyl(0, 0, 2.1, 17, { look: 'sinter' }); X.vents = new Vents(w, [0, 120, 240].map(a => H.at(S(a) * 5.4, Co(a) * 5.4)), { goal: 'steam' });
     w.goal({ id: 'steam', name: 'Under Pressure', hint: 'Three steam holes, one tall rock. Put a cork in two of them.', p: H.p(0, 18.5, 0) }); for (let i = 0; i < 6; i++) { const a = i * 60 + 30; H.at(S(a) * 9.6, Co(a) * 9.6).cyl(0, 0, 1.5, 0.35 + (i % 3) * 0.35, { look: 'terrace' }); }
     // the big scale
-    const W = X.scale = w.siteOn(AT.scale, V(0.2, 0, 1)); X.balance = new Balance(w, W, { need: 1.1 }); press('scale', W.at(-19, 7)); for (const [x, z] of [[-9.8, -5.2], [-9.8, 5.2], [-4, 6.2]]) { const f = W.at(x, z); f.cyl(0, 0, 0.45, 1.2, { look: 'brazier' }); B.fire(f.p(0, 0.6, 0), 3.0); }
+    const W = X.scale = w.siteOn(AT.scale, V(0.2, 0, 1)); X.balance = new Balance(w, W, { need: 0.95 }); press('scale', W.at(-19, 7)); for (const [x, z] of [[-9.8, -5.2], [-9.8, 5.2], [-4, 6.2]]) { const f = W.at(x, z); f.cyl(0, 0, 0.45, 1.2, { look: 'brazier' }); B.fire(f.p(0, 0.6, 0), 2.4); }
     w.goal({ id: 'scale', name: 'The Tipping Point', hint: 'A scale the size of a barn. The stone round it is warm, so bring more snow than you need.', p: X.balance.goalP });
 
     // ================================================================ the frozen creek and the lake

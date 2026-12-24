@@ -18,6 +18,7 @@
     "wall": "node tools/wall-check.mjs",
     "planet": "node tools/planet-check.mjs",
     "world": "node tools/world-check.mjs",
+    "hands": "node tools/world-hands.mjs",
     "moves": "node tools/moves-check.mjs",
     "degree": "node tools/degree-check.mjs",
     "signs": "node tools/signs-check.mjs",
