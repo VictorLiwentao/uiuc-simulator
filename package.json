@@ -24,6 +24,7 @@
     "folk": "node tools/folk-check.mjs",
     "guide": "node tools/guide-check.mjs",
     "commence": "node tools/commence-check.mjs",
+    "folk2": "node tools/folk2-check.mjs",
     "tops": "node tools/block-tops.mjs",
     "tower": "node tools/tower-check.mjs",
     "ground": "node tools/ground-check.mjs",

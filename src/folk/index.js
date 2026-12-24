@@ -12,8 +12,13 @@ import gus from './gus.js';
 import quill from './quill.js';
 import kernel from './kernel.js';
 import mayor from './mayor.js';
+import tilly from './tilly.js';
+import ollie from './ollie.js';
+import bram from './bram.js';
+import ghost from './ghost.js';
+import duck from './duck.js';
 
-const ALL = [statue, gus, quill, kernel, mayor];
+const ALL = [statue, gus, quill, kernel, mayor, tilly, ollie, bram, ghost, duck];
 
 export const FOLK_CAST = Object.fromEntries(ALL.map(f => [f.id, f.cast]));
 export const folkDefs = (Q) => ALL.map(f => ({ id: f.id, giver: f.id, folk: true, ...f.def(Q) }));
