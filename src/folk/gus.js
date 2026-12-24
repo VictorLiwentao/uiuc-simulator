@@ -3,7 +3,8 @@
 // The leaves are one instanced mesh for all the piles: each knows where it lies in its pile and which way it will fly, and
 // the shader does the rest from the moment its pile went up (nothing per leaf in update()).
 import * as THREE from 'three';
-import { NPC, look } from '../fun/npc.js';
+import { look } from '../fun/npc.js';
+import { Folk } from './person.js';
 import { reach } from '../player.js';
 import { say as K } from '../input.js';
 import { bus } from '../bus.js';
@@ -57,7 +58,6 @@ void lfGo() {
   draw() { for (let i = 0; i < N; i++) { const A = this.at[i], k = this.t[i] < 0 ? this.full[i] : 0, e = Math.max(1e-3, k); this.mounds.setMatrixAt(i, _m.compose(_p.set(A.x, A.y - (1 - e) * 0.1, A.z), _q.setFromAxisAngle(_s.set(0, 1, 0), i * 1.3), _s.set(e, e, e))); this.uP.value[i].x = this.t[i]; this.uP.value[i].w = this.t[i] < 0 ? this.full[i] : 1; } this.mounds.instanceMatrix.needsUpdate = true; }
   up(i, dx, dz) { this.t[i] = 0; this.back[i] = 0; this.uP.value[i].y = dx; this.uP.value[i].z = dz; this.draw(); }
   fill(i) { if (this.t[i] >= 0) { this.t[i] = -1; this.full[i] = 0; } }
-  show(on) { this.leaves.visible = this.mounds.visible = on; }
   // refill: a pile that went up grows back after so many seconds (0: it does not)
   update(dt, refill) {
     let ch = false;
@@ -68,7 +68,8 @@ void lfGo() {
 const moundH = (r) => 0.6 * Math.pow(Math.max(0, 1 - (r / 1.22) ** 2), 0.8) + 0.04;
 
 // ---------------------------------------------------------------- the man
-class Gus extends NPC {
+class Gus extends Folk {
+  things() { return this.own || (this.own = this.can && this.L ? [this.L.leaves, this.L.mounds, this.can] : null) || super.things(); }
   build() { super.build(); const g = this.fun.g; this.L = new Leaves(g, !!(g.quality && g.quality.props < 0.6)); this.bin(); { const l = lantern(BIN[0] - 0.62, BIN[1] + 0.35, this.can.position.y); this.can.attach(l); } this.zeal = 0; this.shock = 0; }
   dress(ch) {
     ch.root.scale.set(1.13, 1.06, 1.13); const h = ch.hatFit || { y: 0, z: 0, s: 1 };
@@ -113,7 +114,7 @@ class Gus extends NPC {
   // the great tidying up: the leaves that lie about go in by themselves, once, in front of witnesses
   finale() { this.fin = 0; this.fun.sfx.noise(0, 2.6, 300, 1100, 0.14, 'bandpass', 0.8); }
   animate(dt, d, P, doneHere) {
-    super.animate(dt, d, P, doneHere); const ch = this.char, f = this.fun, g = f.g, talk = f.dlg.on, L = this.L; if (!L) return; const Q = f.quests, on = Q.active && Q.active.def.giver === this.id; L.show(d < 90); this.can.visible = d < 90;
+    super.animate(dt, d, P, doneHere); const ch = this.char, f = this.fun, g = f.g, talk = f.dlg.on, L = this.L; if (!L) return; const Q = f.quests, on = Q.active && Q.active.def.giver === this.id;
     L.update(dt, on || this.fin !== undefined ? 0 : 16); if (!on && this.fin === undefined && !g.indoors) this.play();
     if (this.fin !== undefined) {
       const s0 = this.fin, s = this.fin += dt; L.uBin.value.w = clamp(s / 3.2); this.lidAt(clamp((s - 3) / 0.55)); if (s0 < 3.55 && s >= 3.55) { f.sfx.tone(210, 0, 0.5, 'square', 0.09, 0.002, undefined, 180); f.sfx.thud(); this.zeal = 2; }

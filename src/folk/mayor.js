@@ -3,7 +3,8 @@
 // request runs along while you help somebody (def.side), so it is also the way to meet them. Turnout: eleven squirrels.
 // Afterwards his poster stays up on the lamp posts of the Quad.
 import * as THREE from 'three';
-import { NPC, look } from '../fun/npc.js';
+import { look } from '../fun/npc.js';
+import { Folk } from './person.js';
 import { reach } from '../player.js';
 import { G, whole, mat, picture, sheet, footlight, lantern, clamp, wrap } from './craft.js';
 import { POSES } from '../acts/squirrels.js';
@@ -25,7 +26,7 @@ function poster(c, w, h, won) {
   c.fillStyle = '#e2602a'; c.fillRect(0, H - 70, 256, 70); c.fillStyle = '#fff6dc'; c.font = '900 31px Georgia, serif'; c.fillText(won ? 'FOUR MORE' : 'CHESTNUT', 128, H - 39); c.font = '900 22px Georgia, serif'; c.fillText(won ? 'ACORNS' : 'A NUT YOU KNOW', 128, H - 13); c.restore();
 }
 
-class Mayor extends NPC {
+class Mayor extends Folk {
   constructor(fun, d) { super(fun, d); const C = fun.g.collision, [x, z] = at(0, 0); if (C.addCircle) C.addCircle(x, z, 0.5, 0.8); this.g = fun.g; this.say = 0; this.posted = false; }
   // the platform, once somebody comes near
   build() {
@@ -92,8 +93,9 @@ class Mayor extends NPC {
   }
   // a thing on one of his bones (2 the head, 1 the chest): draw() has just posed him, the last of the list
   worn(o, b, x, y, z, rx) { const R = this.sq._R, V = this.sq._T, r = b * 9, M = this.M; _m.compose(M.wp, M.q, _s.setScalar(M.scale)); _m2.set(R[r], R[r + 1], R[r + 2], V[b * 3], R[r + 3], R[r + 4], R[r + 5], V[b * 3 + 1], R[r + 6], R[r + 7], R[r + 8], V[b * 3 + 2], 0, 0, 0, 1); _m.multiply(_m2); o.matrix.copy(_m.multiply(_m2.makeRotationX(rx).setPosition(x, y, z))); o.matrixWorldNeedsUpdate = true; }
+  things() { return this.own || (this.own = this.stage && this.T ? [this.stage, this.T.mesh, this.hat, this.sash] : null) || (this.stage ? [this.stage] : super.things()); }
   update(dt, P, doneHere) {
-    const d = super.update(dt, P, doneHere), on = d < 110 && !!this.char && !this.warming; if (this.stage) this.stage.visible = on; if (this.T) this.T.mesh.visible = this.hat.visible = this.sash.visible = on;
+    const d = super.update(dt, P, doneHere);
     if (doneHere && !this.posted && this.g.lamps && Math.hypot(P.x, P.z) < 400) this.post(); if (this.bills) this.bills.visible = Math.hypot(P.x, P.z - 0) < 330; return d;
   }
   // his face on every lamp post of the Quad, for good

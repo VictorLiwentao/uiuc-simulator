@@ -2,7 +2,8 @@
 // Plots since 1876, and a whole library was once built under the ground so as not to shade it (that part is true). Today three
 // party balloons shade it. The request: pop them. Each one throws you at the next; land on the client and he objects.
 import * as THREE from 'three';
-import { NPC, look } from '../fun/npc.js';
+import { look } from '../fun/npc.js';
+import { Folk } from './person.js';
 import { reach } from '../player.js';
 import { say as K } from '../input.js';
 import { fogify } from '../env.js';
@@ -26,7 +27,6 @@ class Balloons {
     this.k = new Float32Array(N).fill(1); this.wait = new Float32Array(N); this.at = BALLOONS.map(([x, y, z]) => new THREE.Vector3(x, y, z)); this.t = 0; g.scene.add(B, S, this.gifts);
   }
   up(i) { return this.k[i] > 0.6; }
-  show(on) { this.b.visible = this.s.visible = this.gifts.visible = on; }
   update(dt) {
     const t = this.t += dt; for (let i = 0; i < N; i++) {
       if (this.wait[i] > 0) { this.wait[i] -= dt; this.k[i] = 0; } else if (this.k[i] < 1) this.k[i] = Math.min(1, this.k[i] + dt / 1.6);
@@ -49,8 +49,9 @@ class Shade {
 }
 
 // ---------------------------------------------------------------- the attorney
-class Kernel extends NPC {
-  build() { super.build(); this.obj.add(lantern(0.62, 0.3)); this.B = new Balloons(this.fun.g); }
+class Kernel extends Folk {
+  build() { super.build(); this.obj.add(lantern(0.62, 0.3)); this.B = new Balloons(this.fun.g); this.own = [this.B.b, this.B.s, this.B.gifts]; }
+  things() { return (!this.over && this.own) || super.things(); }
   dress(ch) {
     const cy = ch.hips.position.y + ch.chest.position.y, Y0 = 0.6 - cy, F = ch.head.position.y + 0.005, H = F + 0.62 - Y0, low = this.fun.g.quality && this.fun.g.quality.props < 0.6;   // (in the chest's space: the cob's foot, his face, its height)
     const R = (t) => 0.33 * Math.pow(Math.sin(Math.PI * clamp(0.17 + t * 0.83, 0, 0.9995)), 0.52), Z = (t) => -0.015 - 0.095 * ease((t - 0.36) / 0.24), y = (t) => Y0 + t * H, tF = (F - Y0) / H;
@@ -86,7 +87,7 @@ class Kernel extends NPC {
   }
   animate(dt, d, P, doneHere) {
     super.animate(dt, d, P, doneHere); const ch = this.char, g = this.fun.g, Q = this.fun.quests, on = Q.active && Q.active.def.giver === this.id, B = this.B; if (!B) return;
-    const party = !doneHere || on; B.show(party && d < 100); if (party) B.update(dt); const co = g.activities && g.activities.corn; if (!this.shade && co && co.mesh && co.mesh.instanceColor) this.shade = new Shade(co.mesh); if (this.shade) for (let i = 0; i < N; i++) this.shade.set(i, party ? B.k[i] : 0);
+    const party = !doneHere || on; this.over = !party; if (party) B.update(dt); else B.b.visible = B.s.visible = B.gifts.visible = false; const co = g.activities && g.activities.corn; if (!this.shade && co && co.mesh && co.mesh.instanceColor) this.shade = new Shade(co.mesh); if (this.shade) for (let i = 0; i < N; i++) this.shade.set(i, party ? B.k[i] : 0);
     if (!ch.isAvatar) return;
     // one hand for the bag, one for the argument
     const arg = d < 9 ? 0.5 + 0.5 * Math.sin(this.t * 2.6) : 0, L = ch.arms[1], R = ch.arms[0]; if (this.waveT <= 0) reach(ch, L, 0.52, 0.93, 0.06, [1, -0.1, -0.5]); reach(ch, R, -0.48 - 0.05 * arg, 1.12 + 0.24 * arg, 0.27, [1, -0.5, -0.4]);

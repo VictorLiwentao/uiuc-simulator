@@ -63,9 +63,10 @@ export function repaint(ch, tag, body, hair, o = {}) {
 // A small brass lantern to stand on the ground by somebody, so that they can be found after dark: its glass glows with the night
 let glass = null;
 export function lantern(x, z, y = 0) {
-  if (!glass) glass = fogify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 }), (s) => { s.uniforms.uFootN = U.uNight; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uFootN;\nvoid main() {').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * vec3(1.0, 0.62, 0.28) * uFootN * 2.4;'); }), glass.userData.foot = true;   // (it is the light: footlight() leaves it alone)
+  if (!glass) glass = fogify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 }), (s) => { s.uniforms.uFootN = U.uNight; s.fragmentShader = s.fragmentShader.replace('void main() {', 'uniform float uFootN;\nvoid main() {').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += step(0.8, vColor.r) * vColor.rgb * vec3(1.0, 0.62, 0.28) * uFootN * 2.4;'); }), glass.userData.foot = true;   // (it is the light: footlight() leaves it alone)
   const D = '#5c3a1c', L = [[G.cyl(0.05, 0.062, 0.03, 12).translate(0, 0.015, 0), D], [G.cone(0.062, 0.05, 12).translate(0, 0.155, 0), D], [G.ring(0.028, 0.005, 14, 6).translate(0, 0.2, 0), D]]; for (let i = 0; i < 4; i++) L.push([G.cyl(0.004, 0.004, 0.11, 6).translate(Math.cos(i * 1.571 + 0.8) * 0.045, 0.08, Math.sin(i * 1.571 + 0.8) * 0.045), D]);
-  const g = new THREE.Group(), gl = whole([[G.cyl(0.032, 0.036, 0.1, 12).translate(0, 0.08, 0), '#ffe2b0']], glass, 'npc-lantern-glass'); gl.castShadow = false; g.add(whole(L, mat('metal'), 'npc-lantern'), gl); g.position.set(x, y, z); g.scale.setScalar(1.35); return g;
+  L.push([G.cyl(0.032, 0.036, 0.1, 12).translate(0, 0.08, 0), '#ffe2b0']); const g = whole(L, glass, 'npc-lantern');   // (one piece: what is as pale as the glass, glows)
+   g.position.set(x, y, z); g.scale.setScalar(1.35); return g;
 }
 // ... and its light on whoever stands there, from below and in front (yaw: the way they face), on all their materials.
 // No real light: it costs nothing

@@ -3,7 +3,8 @@
 // The request: forty seconds without a pigeon tickling him. They come in from all sides, land on the grass and walk up; you
 // frighten them off by running at them, jumping, and most of all by stomping. And then he sneezes anyway.
 import * as THREE from 'three';
-import { NPC, look } from '../fun/npc.js';
+import { look } from '../fun/npc.js';
+import { Folk } from './person.js';
 import { reach } from '../player.js';
 import { say as K } from '../input.js';
 import { bus } from '../bus.js';
@@ -67,10 +68,11 @@ function flap(fun, b, g, k = 1) { const d = Math.hypot(b.x - g.player.pos.x, b.z
 function coo(fun) { fun.sfx.tone(420, 0, 0.16, 'sine', 0.03, 0.03, undefined, 520); fun.sfx.tone(500, 0.18, 0.32, 'sine', 0.035, 0.05, undefined, 400); }
 
 // ---------------------------------------------------------------- the man
-class Statue extends NPC {
+class Statue extends Folk {
   // (talking: from in front and a little below, plinth, pointing arm and all)
   shot() { const y = this.obj.position.y, a = AT.yaw + 0.42, wide = innerWidth > innerHeight, D = wide ? 3.1 : 4.6; return [AT.x + Math.sin(a) * D, y + UP + 1.35, AT.z + Math.cos(a) * D, AT.x, y + UP + (wide ? 1.35 : 1.1), AT.z]; }
-  build() { this.stand(); super.build(); this.birds = new Birds(this); this.perch = this.perch || []; }
+  things() { return this.own || super.things(); }
+  build() { this.stand(); super.build(); this.birds = new Birds(this); this.own = [this.birds.group]; this.perch = this.perch || []; }
   dress(ch) {
     // everything he has on is paint: bronze where the light catches it, nearly black in the folds, a little green in between
     repaint(ch, 'bronze', `{ float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); vec3 lo = vec3(0.21, 0.1, 0.036), hi = vec3(0.6, 0.33, 0.115); diffuseColor.rgb = mix(lo, hi, sqrt(clamp(l * 1.5, 0.0, 1.0))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.27, 0.2), 0.3 * smoothstep(0.02, 0.006, l)); }`,

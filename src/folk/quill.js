@@ -2,7 +2,8 @@
 // left. It hops from lamp post to roof when you come near, waits up there for company, gets bored, teases, and in the end
 // goes home on your head.
 import * as THREE from 'three';
-import { NPC, look } from '../fun/npc.js';
+import { look } from '../fun/npc.js';
+import { Folk } from './person.js';
 import { reach } from '../player.js';
 import { say as K } from '../input.js';
 import { G, whole, mat, repaint, footlight, lantern, clamp, ease, wrap } from './craft.js';
@@ -25,10 +26,12 @@ class Hat {
     const mk = this.badge = n.fun.fx.marker('!'), cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = '#0d1a30'; c.beginPath(); c.arc(64, 64, 54, 0, 7); c.fill(); c.lineWidth = 7; c.strokeStyle = '#ffc857'; c.stroke(); c.fillStyle = '#ffc857'; c.beginPath(); c.ellipse(64, 82, 40, 10, 0, 0, 7); c.fill(); c.beginPath(); c.moveTo(40, 80); c.quadraticCurveTo(40, 40, 52, 42); c.quadraticCurveTo(64, 50, 76, 42); c.quadraticCurveTo(88, 40, 88, 80); c.fill(); c.strokeStyle = '#ff7a3c'; c.lineWidth = 6; c.beginPath(); c.moveTo(86, 74); c.quadraticCurveTo(100, 50, 92, 28); c.stroke(); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; mk.material.map = t; mk.visible = false; this.g.scene.add(mk);
   }
   top(p) { return p.roof ? this.n.fun.quests.roofY(p.x, p.z) + 0.03 : (p.y || 0) + ((this.g.surface && this.g.surface.height(p.x, p.z)) || 0); }
-  sit(p) { this.p = p; this.mode = 'sit'; this.free(); this.pos.set(p.x, this.top(p), p.z); this.size = 1.9; }
+  sit(p) { this.post(p); this.p = p; this.mode = 'sit'; this.free(); this.pos.set(p.x, this.top(p), p.z); this.size = 1.9; }
   free() { if (this.m.parent !== this.g.scene) { this.m.updateWorldMatrix(true, false); this.m.getWorldPosition(this.pos); this.g.scene.add(this.m); this.m.quaternion.identity(); } }
+  // a lamp post that stands a step further along than it did: the hat sits on the post
+  post(p) { const L = p.on === 'lamp' && !p.found && this.g.lamps && this.g.lamps.lamps; if (!L || !L.length) return p; let b = null, bd = 3; for (const l of L) { const d = Math.hypot(l.x - p.x, l.z - p.z); if (d < bd) { bd = d; b = l; } } if (b) { p.x = b.x; p.z = b.z; } p.found = true; return p; }
   // off to p; from where it is now
-  hop(p, then = 'sit') { this.free(); this.p = p; this.mode = 'fly'; this.u = 0; this.then = then; this.a = this.pos.clone(); this.s0 = this.size; const y = this.top(p), d = Math.hypot(p.x - this.a.x, p.z - this.a.z); this.b = new THREE.Vector3(p.x, y, p.z); this.T = Math.max(0.9, 0.7 + d / 22); this.h = Math.max(3, d * 0.16) + Math.max(0, y - this.a.y) * 0.18; this.n.fun.sfx.whoosh(); }
+  hop(p, then = 'sit') { this.free(); this.post(p); this.p = p; this.mode = 'fly'; this.u = 0; this.then = then; this.a = this.pos.clone(); this.s0 = this.size; const y = this.top(p), d = Math.hypot(p.x - this.a.x, p.z - this.a.z); this.b = new THREE.Vector3(p.x, y, p.z); this.T = Math.max(0.9, 0.7 + d / 22); this.h = Math.max(3, d * 0.16) + Math.max(0, y - this.a.y) * 0.18; this.n.fun.sfx.whoosh(); }
   // onto somebody's head (a Character): it follows it there, however it moves
   jump(ch, then) { this.free(); this.ch = ch; this.mode = 'jump'; this.u = 0; this.a = this.pos.clone(); this.s0 = this.size; this.then = then; this.n.fun.sfx.whoosh(); }
   headAt(ch, v) { const h = ch.hatFit || {}; return ch.head.localToWorld(v.set(0, (h.y || 0) + 0.05 + (this.over(ch) ? 0.12 : 0), h.z || 0)); }
@@ -52,7 +55,7 @@ class Hat {
 }
 
 // ---------------------------------------------------------------- the professor
-class Quill extends NPC {
+class Quill extends Folk {
   build() { super.build(); this.obj.add(lantern(0.42, 0.16)); }
   dress(ch) {
     ch.root.scale.setScalar(0.84); repaint(ch, 'emeritus', null, 'diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.33))), vec3(1.0), 0.82);');
@@ -86,7 +89,8 @@ class Quill extends NPC {
     // both hands on the cane; when he waves, one
     const y = 0.8; this.cane.position.set(-0.05, y + 0.02, 0.27); this.cane.rotation.y = 0.5; if (this.waveT <= 0) reach(ch, ch.arms[1], 0.0, y + 0.075, 0.27, [1, -0.6, -0.4]); reach(ch, ch.arms[0], -0.07, y + 0.055, 0.27, [1, -0.6, -0.4]); if (this.waveT <= 0) ch.head.rotateX(-0.08);
   }
-  update(dt, P, doneHere) { const d = super.update(dt, P, doneHere); if (this.hat) { this.hat.update(dt, P); this.hat.m.visible = this.hat.mode !== 'worn' || !!this.hat.m.parent; } return d; }
+  update(dt, P, doneHere) { const d = super.update(dt, P, doneHere); if (this.hat) { this.hat.update(dt, P); } return d; }
+  things() { const H = this.hat; if (!H) return super.things(); if (H.mode === 'worn') { H.m.visible = true; return super.things(); } return this.own || (this.own = [H.m]); }
 }
 
 const SAYS = [['The hat', 'waves. Then it leaves.'], ['The hat', 'pretends to be a chimney. It is quite good at it.'], ['The hat', 'tips itself. Politely. At YOU.'], ['The hat', 'has seen the view and would like another.'], ['The hat', 'is out of breath. Hats have breath?']];
