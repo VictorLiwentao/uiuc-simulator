@@ -1,5 +1,5 @@
 // Shared links, to bring friends in: "beat my time" race challenges (?race=<course>&beat=<seconds>, from the race
-// finish card) and "meet me here" spots (?at=<x>,<z>,<yaw>, from the Map tab). Phones hand the link to the share sheet;
+// finish card), "beat my score" in a game (?game=<id>&beat=<score>: DARES) and "meet me here" spots (?at=<x>,<z>,<yaw>, from the Map tab). Phones hand the link to the share sheet;
 // elsewhere it goes on the clipboard. Links point at the live site, or at this server when run locally.
 // Opening one: the title shows a short card with a Play button (title.js asks titleInfo() and calls play()), the start
 // picker lists a shared spot first (spot() / arrived()), and a challenge puts the time to beat in the race HUD and on the
@@ -13,10 +13,17 @@ import { bus } from './bus.js';
 
 const SITE = 'https://illinoissimulator.com/';
 const LIVE = /(^|\.)illinoissimulator\.com$|\.github\.io$/.test(location.hostname);
-const KEYS = ['race', 'beat', 'at'];
+const KEYS = ['race', 'game', 'beat', 'at'];
+// the games a friend can be dared to: where you start (as near as the campus is loaded first), the most anyone can score, and
+// what the friend did. One line here is all a game needs; its results card offers the button (ui.dare)
+export const DARES = {
+  bowl: { at: [5.5, -156.5], yaw: Math.PI, max: 300, did: (n) => `rolled ${n}` }, slap: { at: [-446.4, 193.4], yaw: Math.PI, max: 60000, did: (n) => `scored ${n}` },
+  climb: { at: [-791.5, 667.5], yaw: 0, max: 100, did: (n) => (n >= 100 ? 'rang the bell at the top' : `climbed ${n} m`) }, tower: { at: [0.8, 506.5], yaw: 0, max: 2000000, did: (n) => `scored ${n.toLocaleString()}` },
+};
 // where a link this page was opened with will start you, roughly (main.js builds the landmarks there first); null if none
 export function linkedSpot(search = location.search) {
-  const q = new URLSearchParams(search), race = q.get('race'), at = q.get('at');
+  const q = new URLSearchParams(search), race = q.get('race'), at = q.get('at'), D = DARES[q.get('game')];
+  if (D) return { x: D.at[0], z: D.at[1] };
   if (race != null) { const c = COURSES.find(x => x.id === race); return c ? { x: c.pad[0], z: c.pad[1] } : null; }
   if (at != null) { const v = at.split(',').map(Number); return v.length >= 2 && Number.isFinite(v[0]) && Number.isFinite(v[1]) ? { x: v[0], z: v[1] } : null; }
   return null;
@@ -50,6 +57,7 @@ export class Share {
   constructor(game) {
     this.g = game;
     this.challenge = null;   // { id, beat }: a friend's time on a course, for this visit
+    this.bringing = false;   // on the way from Play on a friend's link to the start of its game (the guide waits)
     this.pending = null;     // the link this visit was opened with, until it is used: { kind: 'race', c, beat } or { kind: 'place', x, z, yaw }
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     try { this.read(); } catch (e) { console.warn('shared link ignored', e); }
@@ -60,8 +68,10 @@ export class Share {
   read() {
     const q = new URLSearchParams(location.search);
     if (!KEYS.some(k => q.has(k))) return;
-    const race = q.get('race'), at = q.get('at');
-    if (race != null) {
+    const race = q.get('race'), at = q.get('at'), id = q.get('game');
+    if (id != null) {
+      if (Object.hasOwn(DARES, id)) { const b = Math.floor(Number(q.get('beat'))), beat = q.has('beat') && b > 0 && b <= DARES[id].max ? b : null; this.challenge = { id, beat }; this.pending = { kind: 'game', id, beat }; }
+    } else if (race != null) {
       const c = COURSES.find(x => x.id === race);
       if (c) {
         // a time no one could do (under half of gold) or over the five-minute limit is left out; the race still stands
@@ -113,6 +123,7 @@ export class Share {
       const c = p.c, mode = modeOf(c);
       return { kick: `A challenge · ${MODES[mode].kick}`, text: p.beat ? `A friend finished ${c.name} in ${fmtTime(p.beat)}. Beat it!` : `A friend sent you a race: ${c.name}.`, play: 'Play', sub: `To the start pad, ${RIDE[mode]}` };
     }
+    if (p.kind === 'game') { const e = this.g.fun.games.get(p.id); return { kick: `A challenge · ${e.name}`, text: p.beat ? `A friend ${DARES[p.id].did(p.beat)}. Beat it!` : `A friend sent you a game: ${e.name}.`, play: 'Play', sub: e.place }; }
     const s = this.spot();
     return { kick: 'A shared spot', text: `A friend sent you a spot ${s.name ? 'near ' + s.name : 'on campus'}.`, play: 'Play', sub: 'Start right where they were' };
   }
@@ -120,11 +131,17 @@ export class Share {
   play() {
     const p = this.pending, g = this.g; if (!p) return;
     if (p.kind === 'place') { const s = this.spot(); g.hud.startPlay(s); this.arrived(s); return; }
+    if (p.kind === 'game') { this.dared(p.id); return; }
     const c = p.c, f = c.rings[0], s = { x: c.pad[0], z: c.pad[1], yaw: Math.atan2(f[0] - c.pad[0], -(f[2] - c.pad[1])), name: c.name };
-    g.hud.startPlay(s); this.arrived(s);
+    this.bringing = true; g.hud.startPlay(s); this.arrived(s);
     // the countdown starts a moment later, once the campus is on screen
     const R = g.fun && g.fun.races;
-    setTimeout(() => { try { if (g.state === 'play' && R && !R.run) R.start(c); } catch (e) { console.warn(e); } }, 900);
+    setTimeout(() => { this.bringing = false; try { if (g.state === 'play' && R && !R.run) R.start(c); } catch (e) { console.warn(e); } }, 900);
+  }
+  // a dare: start beside the game, and it opens by itself as soon as it can be played (its own prompt does it)
+  async dared(id) {
+    const g = this.g, D = DARES[id], e = g.fun.games.get(id), s = { x: D.at[0], z: D.at[1], yaw: D.yaw, name: e.place }, wait = (ms) => new Promise(r => setTimeout(r, ms)); this.bringing = true; try { g.hud.startPlay(s); this.arrived(s); await wait(900); if (e.door) g.fun.games.go(id);
+    for (let i = 0; i < 300; i++) { const q = g.activities.prompt; if (g.state !== 'play' && i > 8 && g.fun.busy()) return; if (g.state === 'play' && q && q.onInteract && q.label.includes(e.name)) { q.onInteract(); return; } await wait(120); } } finally { this.bringing = false; }
   }
   // a link brought the player somewhere (the title card, or the picker's "Shared spot")
   arrived(s) {
@@ -139,6 +156,10 @@ export class Share {
     const url = `${this.base()}?race=${encodeURIComponent(c.id)}&beat=${(+t).toFixed(2).replace(/\.?0+$/, '')}`;
     return this.send('race', url, `I finished ${c.name} in ${fmtTime(t)} in UIUC Simulator. Beat it!`, anchor);
   }
+  // a finished game: "beat my score"
+  game(id, n, anchor) { return this.send('game', `${this.base()}?game=${id}&beat=${Math.floor(n)}`, `I ${DARES[id].did(Math.floor(n))} in ${this.g.fun.games.get(id).name} in UIUC Simulator. Beat it!`, anchor); }
+  // your friend's line on the results card of a game they dared you to: [[name, value]], and whether you beat it
+  versus(id, n) { const c = this.challenge; return !c || c.id !== id || !c.beat ? null : { beat: c.beat, won: n > c.beat || n >= DARES[id].max }; }
   // where you are now (indoors: the building's door)
   place(anchor) {
     const s = this.here();

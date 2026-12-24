@@ -76,6 +76,11 @@ const CSS = `
 .fun-card .rows { margin: 14px 0 4px; text-align: left; font-size: calc(15px * var(--s)); }
 .fun-card .rows div { display: flex; justify-content: space-between; padding: 6px 2px; border-bottom: 1px solid rgba(244,234,216,.08); }
 .fun-card .rows b { font-variant-numeric: tabular-nums; }
+.fun-card .rc-share { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(244,234,216,.1); }
+.fun-card .rc-share button { font-family: var(--ui); font-weight: 800; font-size: calc(13.5px * var(--s)); letter-spacing: .1em; text-transform: uppercase; display: inline-flex; align-items: center; gap: 9px;
+  padding: 9px 18px 9px 15px; min-height: 44px; border-radius: 999px; border: 1px solid rgba(201,163,92,.85); background: rgba(201,163,92,.14); color: #ffe2b0; }
+.fun-card .rc-share button:hover { background: rgba(201,163,92,.26); }
+.fun-card .rc-share svg { width: 18px; height: 18px; flex: none; }
 .fun-card .btns { display: flex; gap: 10px; justify-content: center; margin-top: 18px; flex-wrap: wrap; }
 .fun-card .btns button { font-family: var(--ui); font-weight: 800; font-size: calc(14px * var(--s)); letter-spacing: .1em; text-transform: uppercase; padding: 11px 20px; border-radius: 999px;
   border: 1px solid rgba(244,234,216,.28); background: rgba(244,234,216,.07); color: #f4ead8; min-height: 44px; }
@@ -261,6 +266,13 @@ export class UI {
     el.querySelectorAll('.btns button').forEach(btn => btn.onclick = (e) => { e.stopPropagation(); fire(buttons[+btn.dataset.i]); });
     setTimeout(() => addEventListener('keydown', keys, true), 250);
     return { el, close };
+  }
+  // "Challenge a friend" on a results card, on its own row under the buttons: share(button) makes the link; the card stays up
+  dare(card, share) {
+    const row = document.createElement('div'); row.className = 'rc-share';
+    row.innerHTML = `<button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5"/></svg>Challenge a friend${isTouch ? '' : ' <kbd>C</kbd>'}</button>`;
+    card.el.appendChild(row); const btn = row.firstChild, key = (e) => { if (!card.el.isConnected) { removeEventListener('keydown', key, true); return; } if (e.code === 'KeyC' && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); share(btn); } };
+    btn.onclick = (e) => { e.stopPropagation(); share(btn); }; setTimeout(() => { if (card.el.isConnected) addEventListener('keydown', key, true); }, 250);   // (as the card's own keys: not a key held over the line)
   }
 }
 

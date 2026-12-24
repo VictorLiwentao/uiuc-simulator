@@ -226,13 +226,13 @@ export class TowerGame {
     bus.emit('tower', { phase: 'done', score: p.score, rows: p.rows });
   }
   results() {
-    const p = this.play, r = this.result, next = [...MEDALS].reverse().find(m => p.score < m[1]), n = p.lines;
+    const p = this.play, r = this.result, next = [...MEDALS].reverse().find(m => p.score < m[1]), n = p.lines, S = this.fun.g.share, vs = S && S.versus('tower', p.score);
     this.card = this.fun.ui.card(`<div class="k">McFarland Bell Tower</div><h2>${r.medal === 'gold' ? 'A full peal!' : r.medal === 'none' ? 'The bells are quiet again' : 'Well rung!'}</h2>
       ${r.medal === 'none' ? '' : `<div class="medal" style="background:${{ gold: 'linear-gradient(180deg,#ffe58a,#e0a92b)', silver: 'linear-gradient(180deg,#f2f4f7,#a9b6c6)', bronze: 'linear-gradient(180deg,#f0b98a,#a8652f)' }[r.medal]}">${r.medal[0].toUpperCase()}</div>`}
-      <div class="big">${p.score.toLocaleString()}</div>${r.best ? '<div class="nb">Best score</div>' : ''}
-      <div class="rows"><div><span>Rows</span><b>${p.rows}</b></div><div><span>Most rows at once</span><b>${p.best}</b></div><div><span>Lines of song</span><b>${n}</b></div>${next ? `<div><span>${next[0][0].toUpperCase() + next[0].slice(1)} medal</span><b>${next[1].toLocaleString()}</b></div>` : ''}</div><div class="rew">${ACORN}+${r.pts}</div>`,
+      <div class="big">${p.score.toLocaleString()}</div>${vs && vs.won ? '<div class="nb">You beat your friend!</div>' : r.best ? '<div class="nb">Best score</div>' : ''}
+      <div class="rows">${vs ? `<div><span>Your friend</span><b>${vs.beat.toLocaleString()}</b></div>` : ''}<div><span>Rows</span><b>${p.rows}</b></div><div><span>Most rows at once</span><b>${p.best}</b></div><div><span>Lines of song</span><b>${n}</b></div>${next ? `<div><span>${next[0][0].toUpperCase() + next[0].slice(1)} medal</span><b>${next[1].toLocaleString()}</b></div>` : ''}</div><div class="rew">${ACORN}+${r.pts}</div>`,
     [{ label: 'Play again', key: 'R', code: 'KeyR', gold: true, fn: () => { this.card = null; this.again(); } }, ...this.fun.games.onward('tower', () => { this.card = null; this.leave(); }), { label: 'Leave', key: 'Esc', code: 'Escape', fn: () => { this.card = null; this.leave(); } }]);
-    setTimeout(() => this.fun.award(r.pts, 'The Full Peal', { noFx: true }), 400);
+    if (S && p.score > 0) this.fun.ui.dare(this.card, (b) => S.game('tower', p.score, b)); setTimeout(() => this.fun.award(r.pts, 'The Full Peal', { noFx: true }), 400);
   }
 
   // ------------------------------------------------------------------ each frame

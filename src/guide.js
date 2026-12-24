@@ -368,7 +368,7 @@ export class Guide {
     const g = this.g, h = g.hud, f = g.fun, G = g.gadgets, A = g.activities;
     if (g.state !== 'play' || h.root.classList.contains('hidden') || h.modalOpen || (h._menu && h._menu.isOpen) || (g.title && g.title.isOpen)) return true;
     if ((g.interiors && g.interiors.inside) || g.indoors || (G && G.cannon && G.cannon.busy)) return true;
-    if (f.dlg.on || f.busy() || f.hands()) return true;
+    if (f.dlg.on || f.busy() || f.hands() || (this.g.share && this.g.share.bringing)) return true;   // (bringing: a friend's link is opening its game)
     return !!(A && (A.chimeUI || A.pp)) || !!document.querySelector('.fun-card');
   }
   // June talks only when it's a good moment: feet on something, nearly still (or running about up there for a while), and

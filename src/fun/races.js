@@ -115,11 +115,6 @@ const CSS = `
 #fun-race .fl i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, #5fe0ff, #ffd84d); } #fun-race .fl.go i { background: #ffd84d; box-shadow: 0 0 10px #ffd84d; }
 .fun-card .vs { margin-top: 8px; font-weight: 700; font-size: calc(15px * var(--s)); line-height: 1.35; color: #ffd28a; }
 .fun-card .vs.win { color: #7dffa8; }
-.fun-card .rc-share { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(244,234,216,.1); }
-.fun-card .rc-share button { font-family: var(--ui); font-weight: 800; font-size: calc(13.5px * var(--s)); letter-spacing: .1em; text-transform: uppercase; display: inline-flex; align-items: center; gap: 9px;
-  padding: 9px 18px 9px 15px; min-height: 44px; border-radius: 999px; border: 1px solid rgba(201,163,92,.85); background: rgba(201,163,92,.14); color: #ffe2b0; }
-.fun-card .rc-share button:hover { background: rgba(201,163,92,.26); }
-.fun-card .rc-share svg { width: 18px; height: 18px; flex: none; }
 .fun-card .vs i { font-style: normal; display: inline-block; width: .7em; height: .7em; border-radius: 50%; margin-right: 7px; vertical-align: 0; box-shadow: 0 0 8px currentColor; }
 `;
 
@@ -551,16 +546,8 @@ export class Races {
       <div class="rew">${ACORN}+${pts}</div>`;
     // "Challenge a friend" shares a link with this time to beat (share.js); the card stays up
     const S = g.share, share = S && S.race ? (b) => S.race(c, t, b) : null;
-    let btn = null;
-    const keyC = (e) => { if (e.code === 'KeyC' && !e.repeat && btn) { e.preventDefault(); e.stopImmediatePropagation(); share(btn); } };
-    const card = fun.ui.card(html, [{ label: 'Race again', key: 'R', code: 'KeyR', gold: true, fn: () => this.start(c, true) }, ...fun.games.onward(modeOf(c)), { label: 'Done', key: 'Esc', code: 'Escape' }], () => { removeEventListener('keydown', keyC, true); if (g.state === 'paused') g.state = prev === 'paused' ? 'play' : prev; });
-    if (share) {   // on its own row under Race again / Done
-      const row = document.createElement('div'); row.className = 'rc-share';
-      row.innerHTML = `<button><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5"/></svg>Challenge a friend${isTouch ? '' : ' <kbd>C</kbd>'}</button>`;
-      card.el.appendChild(row); btn = row.firstChild;
-      btn.onclick = (e) => { e.stopPropagation(); share(btn); };
-      setTimeout(() => { if (card.el.isConnected) addEventListener('keydown', keyC, true); }, 250);   // (as the card's own keys: not a key held over the line)
-    }
+    const card = fun.ui.card(html, [{ label: 'Race again', key: 'R', code: 'KeyR', gold: true, fn: () => this.start(c, true) }, ...fun.games.onward(modeOf(c)), { label: 'Done', key: 'Esc', code: 'Escape' }], () => { if (g.state === 'paused') g.state = prev === 'paused' ? 'play' : prev; });
+    if (share) fun.ui.dare(card, share);   // on its own row under Race again / Done
     if (g.compete) g.compete.finishCard(card, c, week);   // this week's board (src/compete): where the run placed
     setTimeout(() => fun.award(pts, medal ? medal[0].toUpperCase() + medal.slice(1) + ' medal' : 'Race finished'), 600);
     } };

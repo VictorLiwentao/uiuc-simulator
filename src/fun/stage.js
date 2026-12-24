@@ -31,7 +31,7 @@ const cap = (t) => t[0].toUpperCase() + t.slice(1);
 export class Stage {
   // mood: the campus tune it plays to (music.js); mouse: the mouse plays too (clicks and moves reach .grab)
   constructor(fun, { id, name, line, css = '', html = '', mood = 'race', mouse = false, game = id }) {
-    this.fun = fun; this.g = fun.g; this.o = { id, name, line, css, html, mouse, game }; this.id = id; this.mood = mood; this.on = false; this.t = 0; this.tipT = 0; this.fov = 60; this.card = null;
+    this.fun = fun; this.g = fun.g; this.opt = { id, name, line, css, html, mouse, game }; this.id = id; this.mood = mood; this.on = false; this.t = 0; this.tipT = 0; this.fov = 60; this.card = null;
     this.onKey = (e) => {
       if (document.querySelector('.fun-card') || e.metaKey || e.ctrlKey || e.altKey) return; const c = e.code;
       const mine = c === 'Escape' ? (this.leave(), true) : c === 'KeyR' && !e.repeat ? (this.again && this.again(), true) : this.key(c, true, e.repeat); if (mine) { e.preventDefault(); e.stopImmediatePropagation(); }
@@ -46,7 +46,7 @@ export class Stage {
     this.on = true; this.prev = g.state === 'chimes' ? 'play' : g.state; g.state = 'chimes'; if (document.pointerLockElement) document.exitPointerLock(); if (g.input.showTouch) g.input.showTouch(false); g.hud.root.classList.add('hidden'); if (this.mark) this.mark.visible = false;
     if (!this.el) this.dom(); if (!this.made) { this.made = true; this.make(...a); }
     this.seen = g.player.obj.visible; this.cam0 = { p: g.camera.position.clone(), q: g.camera.quaternion.clone(), fov: g.camera.fov }; this.fov = g.camera.fov;
-    this.el.classList.add('on'); this.el.classList.toggle('touch', byHand()); this.el.classList.toggle('mouse', this.o.mouse && !byHand()); addEventListener('keydown', this.onKey, true); addEventListener('keyup', this.offKey, true); addEventListener('blur', this.blur);
+    this.el.classList.add('on'); this.el.classList.toggle('touch', byHand()); this.el.classList.toggle('mouse', this.opt.mouse && !byHand()); addEventListener('keydown', this.onKey, true); addEventListener('keyup', this.offKey, true); addEventListener('blur', this.blur);
     fun.sfx.secret(); fun.bump(this.id); this.start(true, ...a); return true;
   }
   leave() {
@@ -56,8 +56,8 @@ export class Stage {
     g.hud.root.classList.remove('hidden'); if (g.input.showTouch) g.input.showTouch(true); if (g.state === 'chimes') g.state = this.prev || 'play';
   }
   dom() {
-    if (!styled) { styled = true; const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); } if (this.o.css) { const s = document.createElement('style'); s.textContent = this.o.css; document.head.append(s); }
-    const el = this.el = document.createElement('div'); el.id = this.id + '-stage'; el.className = 'stg ' + this.id; el.innerHTML = `<div class="grab"></div><div class="top">${this.o.html}</div><button class="x0">Leave${isTouch ? '' : ' <kbd>Esc</kbd>'}</button><div class="name"><b>${this.o.name}</b><span>${this.o.line}</span></div><div class="shout"></div><div class="tip"></div>`;
+    if (!styled) { styled = true; const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); } if (this.opt.css) { const s = document.createElement('style'); s.textContent = this.opt.css; document.head.append(s); }
+    const el = this.el = document.createElement('div'); el.id = this.id + '-stage'; el.className = 'stg ' + this.id; el.innerHTML = `<div class="grab"></div><div class="top">${this.opt.html}</div><button class="x0">Leave${isTouch ? '' : ' <kbd>Esc</kbd>'}</button><div class="name"><b>${this.opt.name}</b><span>${this.opt.line}</span></div><div class="shout"></div><div class="tip"></div>`;
     document.body.append(el); const q = this.$ = (s) => el.querySelector(s); this.ui = { shout: q('.shout'), tip: q('.tip'), name: q('.name') }; q('.x0').onclick = () => this.leave();
   }
   say(t, small = '', cls = '') { const e = this.ui.shout; e.innerHTML = `${t}${small ? `<small>${small}</small>` : ''}`; e.className = 'shout ' + cls; void e.offsetWidth; e.classList.add('go'); }
@@ -69,9 +69,9 @@ export class Stage {
     if (ORDER.indexOf(medal) > ORDER.indexOf(R.medal || 'none')) { pts += PRIZE[medal]; R.medal = medal; } R.rounds = (R.rounds || 0) + 1; if (best) R.best = score; fun.save(); const next = [...medals].reverse().find(m => (less ? score > m[1] : score < m[1])); bus.emit(this.id, { phase: 'done', score }); return { score, medal, best: best && had !== undefined, pts, next };
   }
   result(r, { title, big, small = '', rows = [], again = 'Again', fmt = String }) {
-    this.el.classList.add('end'); this.hush(); const L = [...rows]; if (r.next) L.push([`${cap(r.next[0])} medal`, fmt(r.next[1])]);
-    this.card = this.fun.ui.card(`<div class="k">${this.o.name}</div><h2>${title}</h2>${r.medal === 'none' ? '' : `<div class="medal" style="background:${MEDAL[r.medal]}">${r.medal[0].toUpperCase()}</div>`}<div class="big">${big}</div>${small ? `<div class="k" style="opacity:.8">${small}</div>` : ''}${r.best ? '<div class="nb">Best so far</div>' : ''}<div class="rows">${L.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div><div class="rew">${ACORN}+${r.pts}</div>`,
-      [{ label: again, key: 'R', code: 'KeyR', gold: true, fn: () => { this.card = null; if (this.on) this.again(); } }, ...this.fun.games.onward(this.o.game, () => { this.card = null; this.leave(); }), { label: 'Leave', key: 'Esc', code: 'Escape', fn: () => { this.card = null; this.leave(); } }]); setTimeout(() => this.fun.award(r.pts, this.o.name, { noFx: true }), 400);
+    this.el.classList.add('end'); this.hush(); const L = [...rows], S = this.g.share, vs = S && S.versus(this.opt.game, r.score); if (vs) L.unshift(['Your friend', fmt(vs.beat)]); if (r.next) L.push([`${cap(r.next[0])} medal`, fmt(r.next[1])]);
+    this.card = this.fun.ui.card(`<div class="k">${this.opt.name}</div><h2>${title}</h2>${r.medal === 'none' ? '' : `<div class="medal" style="background:${MEDAL[r.medal]}">${r.medal[0].toUpperCase()}</div>`}<div class="big">${big}</div>${small ? `<div class="k" style="opacity:.8">${small}</div>` : ''}${vs && vs.won ? '<div class="nb">You beat your friend!</div>' : r.best ? '<div class="nb">Best so far</div>' : ''}<div class="rows">${L.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div><div class="rew">${ACORN}+${r.pts}</div>`,
+      [{ label: again, key: 'R', code: 'KeyR', gold: true, fn: () => { this.card = null; if (this.on) this.again(); } }, ...this.fun.games.onward(this.opt.game, () => { this.card = null; this.leave(); }), { label: 'Leave', key: 'Esc', code: 'Escape', fn: () => { this.card = null; this.leave(); } }]); if (S && r.score > 0) this.fun.ui.dare(this.card, (b) => S.game(this.opt.game, r.score, b)); setTimeout(() => this.fun.award(r.pts, this.opt.name, { noFx: true }), 400);
   }
   update(dt) { this.t += dt; if (!this.on) { if (this.idle) this.idle(dt); return; } if (this.tipT > 0 && (this.tipT -= dt) <= 0) this.ui.tip.classList.remove('on'); this.each(dt); if (this.on) this.lens(dt); }
   // the camera: camera(dt, c) places it and says how wide it sees

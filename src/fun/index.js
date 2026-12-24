@@ -170,7 +170,7 @@ export class Fun {
     this.races.update(dt);
     this.chime.update(dt);
     for (const m of this.stages) m.update(dt);
-    this.fx.quiet(this.stages.some(m => m.on) || this.chime.on);   // (no "!" over campus behind a game that has the whole screen)
+    this.fx.quiet(!!(this.stages.some(m => m.on) || this.chime.on || this.races.run || this.golf.round || this.tag.on));   // (no "!" over campus while a game is on)
     this.golf.update(dt);
     this.tag.update(dt); this.tag.after(dt);
     this.secrets.update(dt);

@@ -34,7 +34,7 @@ export const EVENTS = {
   tower: '{ phase, score, rows }   the bell tower\'s game: phase "start" or "done"',
   event: '{ kind }                 joined a live campus event (snow, rally, tag, mob)',
   shop: '{ id }                    bought something in the acorn shop',
-  share: '{ kind }                 the player shared a link: kind "race" or "place"',
+  share: '{ kind }                 the player shared a link: kind "race", "game" or "place"',
   guide: '{ step, phase }          Orientation (guide.js): phase "show", "done", "skip" or "finish"',
   daily: '{ id, phase }            the daily challenge: phase "done"',
   install: '{ phase }              the Home Screen app: "offer" (its card shown), "yes" (added), "launch" (opened from the icon)',
