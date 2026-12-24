@@ -59,11 +59,26 @@ export function run(level, { slow = 0, max = 240, log = false } = {}) {
   while (!g.done && g.t < max) g.step(DT, r());
   return { done: g.done, time: +g.clock.toFixed(2), said: g.said, words: g.words.length, pennies: g.got, of: g.pennies.length, falls: g.falls, phrase: g.phrase, x: +g.x.toFixed(1), y: +g.y.toFixed(1), at };
 }
+// Fallen on the lawn, anywhere, in a line that has the lawn under it: a hat has to come up and throw you back on the wall,
+// also when all you do is run to it. (returns the places where it does not, and the longest it took)
+export function lawn(level) {
+  const no = []; let slow = 0;
+  level.phrases.forEach((f, ph) => {
+    if (f.floor) return;
+    for (let x = 1; x < level.w; x++) for (const lit of [1, f.words.length - 1]) {
+      const g = new WallPlay(level); for (let p = 1; p <= ph; p++) g.open(p); g.said = 1; g.words.forEach(w => { if (w.p < ph || (w.p === ph && w.i < lit)) w.lit = true; }); g.x = x; g.y = 0; let t = 0, up = false;
+      while (t < 12 && !up) { const H = g.help; g.step(DT, { x: H && !H.off ? Math.sign(H.x - g.x) : 0, y: 0, press: false, jump: false, down: false }); t += DT; up = !!g.ground && g.y > 3; }
+      if (up) slow = Math.max(slow, t); else no.push(`line ${ph + 1}, x ${x}`);
+    }
+  });
+  return { no, slow };
+}
 if (import.meta.url === 'file://' + process.argv[1]) {
   let bad = 0;
   for (const L of [LINCOLN]) {
     const n = L.phrases.reduce((s, f) => s + (f.pennies || []).length, 0);
     if (n !== 87) { console.log(`${L.name}: ${n} pennies, not 87`); bad++; }
+    const l = lawn(L); console.log(`${L.name}: back up from the lawn within ${l.slow.toFixed(1)} s`); if (l.no.length) { console.log('  no way back up:', l.no.join('; ')); bad++; }
     for (const slow of [0, 4, 8, 12]) { const r = run(L, { slow, log: LOG && slow === +(process.argv[3] || 0) }); const { at, ...o } = r; console.log(L.name, 'reacts', slow, 'frames late:', JSON.stringify(o)); if (!r.done && slow < 9) bad++; }
   }
   console.log(bad ? `FAILED (${bad})` : 'ok'); process.exit(bad ? 1 : 0);

@@ -30,6 +30,7 @@ const CSS = `
 #wall .say { position: absolute; left: 0; right: 0; margin: 0 auto; width: fit-content; top: calc(16px + var(--sat)); max-width: 52vw; box-sizing: border-box; padding: 9px 24px; border-radius: 16px; background: rgba(12,22,40,.82); text-align: center;
   font-size: calc(21px * var(--s)); line-height: 1.35; font-weight: 800; letter-spacing: .02em; }
 #wall .say b { opacity: .38; transition: opacity .15s, color .15s; } #wall .say b.lit { opacity: 1; color: #ffb27a; }
+#wall .say.all b { opacity: 1; color: #ffcf5a; } #wall .say.pop { animation: wallPop .35s; }
 #wall .tip { position: absolute; left: 0; right: 0; margin: 0 auto; width: fit-content; box-sizing: border-box; bottom: calc(26px + var(--sab)); transform: translateY(8px); padding: 10px 20px; border-radius: 14px; background: #fff6e2; color: #101d36; font-weight: 700; font-size: calc(17px * var(--s)); opacity: 0; transition: opacity .25s, transform .25s; max-width: 88vw; text-align: center; }
 #wall .tip.on { opacity: 1; transform: none; }
 #wall.touch .tip { bottom: calc(196px + var(--sab)); max-width: 80vw; }
@@ -147,7 +148,7 @@ export class WallRun {
     const p = this.play; this.cx = p.x + 3; this.cy = 5.4; this.gy = 0; this.sq = 0; this.sqv = 0; this.bits.length = 0; this.trail = []; this.note = 0; this.chain = 0; this.chainT = 0; this.phase = 0; this.spin = 0; this.shake = 0; this.show = null; this.flash = 0;
     this.say(0); this.ui.n.textContent = '0'; this.ui.time.textContent = '0:00.0'; this.tip(0);
   }
-  say(p) { const f = this.L.phrases[p]; this.sayP = p; this.ui.say.innerHTML = f.words.map((w, i) => `<b>${(p === 0 && i === 0) || w.s === 'LIBERTY' ? w.s[0] + w.s.slice(1).toLowerCase() : w.s.toLowerCase()}</b>`).join(' '); this.sayW = [...this.ui.say.children]; this.play.words.forEach(w => { if (w.p === p && w.lit) this.sayW[w.i].classList.add('lit'); }); }
+  say(p) { const f = this.L.phrases[p]; this.sayP = p; this.ui.say.classList.remove('all'); this.ui.say.innerHTML = f.words.map((w, i) => `<b>${(p === 0 && i === 0) || w.s === 'LIBERTY' ? w.s[0] + w.s.slice(1).toLowerCase() : w.s.toLowerCase()}</b>`).join(' '); this.sayW = [...this.ui.say.children]; this.play.words.forEach(w => { if (w.p === p && w.lit) this.sayW[w.i].classList.add('lit'); }); }
   tip(p) { const t = this.L.phrases[p].tip; if (!t) return; this.ui.tip.innerHTML = t[byHand() ? 1 : 0]; this.ui.tip.classList.add('on'); this.tipT = 5.5; }
   wire() {
     const p = this.play, s = this.sound, on = p.on;
@@ -155,16 +156,22 @@ export class WallRun {
     on.jump = () => { s.jump(); if (p.vx) got(0); this.sqv = 5.5; this.dust(p.x, p.y, 3); };
     on.land = (v) => { s.land(-v); this.sqv = -Math.min(7, 2 - v * 0.32); if (v < -9) this.dust(p.x, p.y, 5); };
     on.fold = () => { s.fold(); got(2); this.flash = 1; this.burst(p.x, p.y + 0.8, 5, 3); }; on.unfold = () => { if (this.mode === 'run') s.unfold(); this.flash = 0.7; this.sqv = 3; };
-    on.hat = (h) => { s.hat(); got(1); this.sqv = 9; this.burst(h.x, h.y + 1.2, 8, 5); };
+    on.help = (h) => { this.tipT = Math.min(this.tipT, 0.1); this.fun.sfx.pickup(); this.dust(h.x, 0.1, 6); };
+    on.hat = (h) => { if (h.help && p.phrase === 0 && !p.words[0].lit) this.tip(0); s.hat(); got(1); this.sqv = 9; this.burst(h.x, h.y + 1.2, 8, 5); };
     on.bird = (b) => { s.bird(); this.sqv = 6; this.feather(b); }; on.ouch = (b) => { s.ouch(); this.feather(b); this.shake = 0.25; };
     on.crumble = () => s.crumble(); on.gust = () => { s.gust(); this.shake = 0.12; this.tipT = Math.min(this.tipT, 0.2); }; on.fell = () => s.back(); on.drop = () => {};
     on.penny = (c) => { this.chain = this.chainT > 0 ? this.chain + 1 : 0; this.chainT = 0.7; s.penny(this.chain); this.ui.n.textContent = p.got; this.bump(this.ui.pc); for (let i = 0; i < 4; i++) this.bit(c.x, c.y, 'dot', 0.09, i % 2 ? '#ffcf9a' : '#fff6e2', 3, 0.4); };
     on.word = (w) => {
       s.word(this.L.tune[p.words.indexOf(w)]); w.hit = 1; this.burst(w.px, w.py - w.h / 2, 7 + w.s.length, 5, w.hw);
-      if (w.p === this.sayP) this.sayW[w.i].classList.add('lit'); if (p.words.every(o => o.p !== w.p || o.lit)) this.bump(this.ui.say);
+      if (w.p === this.sayP) this.sayW[w.i].classList.add('lit'); if (p.words.every(o => o.p !== w.p || o.lit)) this.line(w.p);
     };
-    on.phrase = (n) => { if (this.mode !== 'run') return; this.sound.level = n; const f = () => { if (this.on && this.play.phrase === n) { this.say(n); this.tip(n); } }; setTimeout(f, n ? 450 : 0); };
+    on.phrase = (n) => { if (this.mode !== 'run') return; this.sound.level = n; const f = () => { if (this.on && this.play.phrase === n) { this.say(n); this.tip(n); } }; setTimeout(f, n ? 800 : 0); };
     on.done = () => this.finish();
+  }
+  // the whole line is said: a wave runs through its words, and the line above rings gold
+  line(n) {
+    const W = this.play.words.filter(w => w.p === n), at = this.play; this.bump(this.ui.say); this.ui.say.classList.add('all'); this.shake = 0.12;
+    W.forEach((w, i) => setTimeout(() => { if (!this.on || this.play !== at || !w.lit) return; w.hit = 1.5; this.burst(w.px, w.py, 7, 6, w.hw); this.fun.sfx.ring(i); }, 90 + i * 62));
   }
   bump(e) { e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
 
@@ -262,12 +269,17 @@ export class WallRun {
       B.put('dot', (ax + bx) / 2, (ay + by) / 2, Math.hypot(bx - ax, by - ay) + 0.4, 0.34, '#101d36', k, Math.atan2(by - ay, bx - ax)); B.put('dot', (ax + bx) / 2, (ay + by) / 2, Math.hypot(bx - ax, by - ay) + 0.24, 0.16, '#fff6e2', k, Math.atan2(by - ay, bx - ax));
       B.put('fulcrum', mx, my - 0.42, 1.2, 1.1, '#ffffff', k);
     }
+    // ---- the next word calls: light behind it, a little hop now and then
+    const N = this.mode === 'run' && !gust ? p.next : null; this.calls = N && !p.back ? (this.calls || 0) + dt : 0;
+    if (N && N.k >= 1 && see(N.px, N.hw + 1)) { const a = Math.min(1, this.calls * 0.8) * (0.34 + 0.12 * Math.sin(t * 4)); B.put('glow', N.px, N.py - N.h / 2, N.hw * 2 + 3.4, N.h + 3, '#ffd27a', a); }
+    // ---- the way to the hat that has come to fetch you: a run of sparks along the grass
+    const H = p.help; if (H && !H.off) { const d = H.x - p.x, m = Math.min(26, Math.floor(Math.abs(d) / 0.9)); for (let i = 1; i <= m; i++) { const k = (t * 1.6 - i * 0.13) % 1, u = k < 0 ? k + 1 : k, o = 0.35 + 0.65 * Math.max(0, 1 - u * 3); B.put('dot', p.x + Math.sign(d) * i * 0.9, 0.42 + Math.max(0, 0.3 - Math.abs(u - 0.15)) * 0.9, 0.24, 0.24, '#ffcf5a', o * H.k, Math.PI / 4); } B.put('rays', H.x, 1, 5.6 * H.k, 5.6 * H.k, '#ffe08a', 0.55, t * 0.6); }
     // ---- the words
     for (const w of p.words) {
       if (!w.up || w.k <= 0 || !see(w.px, w.hw + 1)) continue;
       w.hit = Math.max(0, (w.hit || 0) - dt * 3.2);
       const id = 'w:' + w.s, [ex, eb, et] = wordPad(w.h), on = p.ground === w, k = pop(w.k) * (1 + 0.12 * Math.sin(Math.min(1, w.hit) * Math.PI)), warn = w.st === 1 ? Math.sin(t * 70) * 0.05 : 0;
-      const W = (w.hw * 2 + ex * 2) * k, H = (w.h + eb + et) * k, x = w.px + warn, y = w.py - (w.h + eb - et) / 2 - (on ? 0.05 : 0) - (w.fy || 0), o = w.st === 2 ? Math.max(0, 1 - (w.fy || 0) / 5) : 1, a = w.st === 2 ? (w.fy || 0) * 0.05 * (w.i % 2 ? 1 : -1) : 0;
+      const W = (w.hw * 2 + ex * 2) * k, H = (w.h + eb + et) * k, x = w.px + warn, y = w.py - (w.h + eb - et) / 2 - (on ? 0.05 : 0) - (w.fy || 0) + (w === N && !on && this.calls > 1.5 ? Math.max(0, Math.sin(t * 3.4)) ** 6 * 0.3 : 0), o = w.st === 2 ? Math.max(0, 1 - (w.fy || 0) / 5) : 1, a = w.st === 2 ? (w.fy || 0) * 0.05 * (w.i % 2 ? 1 : -1) : 0;
       B.put(id, x + 0.13, y - 0.17, W, H, '#000000', 0.34 * o, a);
       B.put(id, x, y, W, H, w.lit ? (w.hit > 0.55 ? '#ffd84a' : '#ff8a3c') : w.falls ? '#bfe6ff' : '#fff6e2', o, a);
     }
@@ -275,7 +287,7 @@ export class WallRun {
     const pp = gust ? ph + 1 : ph;
     for (let i = 0; i < p.pennies.length; i++) { const c = p.pennies[i]; if (c.got || c.p > pp || !see(c.x, 1)) continue; const s = Math.cos(t * 3.4 + i * 0.35), w = 0.62 * Math.max(0.16, Math.abs(s)); B.put('penny', c.x + 0.07, c.y - 0.09, w, 0.62, '#000000', 0.3); B.put('penny', c.x, c.y, w, 0.62, s < 0 ? '#ffd9b8' : '#ffffff'); }
     // ---- hats and pigeons
-    for (const h of p.hats) { if (h.p > ph || !see(h.x, 2)) continue; const q = h.sq > 0 ? Math.sin(h.sq * 16) * h.sq * 0.35 : Math.sin(t * 3) * 0.025, hh = 1.5 * (1 - q), ww = 1.74 * (1 + q * 0.7); B.put('hat', h.x + 0.12, h.y + hh / 2 - 0.2, ww, hh, '#000000', 0.32); B.put('hat', h.x, h.y + hh / 2 - 0.08, ww, hh); }
+    for (const h of p.hats) { if (h.p > ph || !see(h.x, 2)) continue; const hk = h.help ? pop(h.k) : 1, q = h.sq > 0 ? Math.sin(h.sq * 16) * h.sq * 0.35 : Math.sin(t * 3) * 0.025, hh = 1.5 * (1 - q) * hk, ww = 1.74 * (1 + q * 0.7) * (0.6 + 0.4 * hk); if (hk <= 0.02) continue; B.put('hat', h.x + 0.12, h.y + hh / 2 - 0.2, ww, hh, '#000000', 0.32); B.put('hat', h.x, h.y + hh / 2 - 0.08, ww, hh); }
     for (const b of p.birds) {
       if (b.p > ph) continue; let x = b.x, y = b.y + 0.52, id = 'bird' + (Math.floor(t * 7) % 2), d = b.dir, o = 1;
       if (b.off > 0) { const u = 6 - b.off; if (u > 2) { if (b.off > 0.4) continue; o = 1 - b.off / 0.4; } else { x = b.fx + d * u * 5; y = b.fy + 0.52 + u * 3.4 + u * u; id = 'bird' + (2 + Math.floor(t * 14) % 2); o = 1 - ss(1.4, 2, u); } }
@@ -283,6 +295,11 @@ export class WallRun {
     }
     // ---- the way out
     if (ph === this.L.phrases.length - 1 && !p.done) { const E = this.L.finish, r = E.r * (1 + Math.sin(t * 4) * 0.04); B.put('rays', E.x, E.y, r * 5, r * 5, '#ffe08a', 0.75, t * 0.5); B.put('gold', E.x + 0.12, E.y - 0.15, r * 2, r * 2, '#000000', 0.3); B.put('gold', E.x, E.y, r * 2 * Math.max(0.3, Math.abs(Math.cos(t * 1.1))), r * 2); }
+    // ---- the next word is out of the picture: it waits at the edge on that side
+    if (N && this.calls > 0.6 && Math.abs(N.px - this.v3) > this.vw + N.hw * 0.4) {
+      const s = Math.sign(N.px - this.v3), k = pop(Math.min(1, (this.edge = (this.edge || 0) + dt * 4))), u = this.vh / 6.4, [ex, eb, et] = wordPad(N.h), W = (N.hw * 2 + ex * 2) * 0.62 * u * k, H1 = (N.h + eb + et) * 0.62 * u * k, x = this.v3 + s * (this.vw - W / 2 - 1.25 * u + Math.sin(t * 5) * 0.12), y = clamp(N.py - N.h / 2, this.vb + this.vh * 0.5, this.vb + this.vh * 1.5);
+      F.put('w:' + N.s, x + 0.1, y - 0.13, W, H1, '#000000', 0.34); F.put('w:' + N.s, x, y, W, H1, '#ffd84a'); F.put('fulcrum', x + s * (W / 2 + 0.45 * u), y, 0.85 * u * k, 0.78 * u * k, '#ffffff', 1, -s * Math.PI / 2);
+    } else this.edge = 0;
     // ---- you: the cut-out, or the plane
     this.sqv += (-this.sq * 260 - this.sqv * 17) * dt; this.sq += this.sqv * dt; const sq = clamp(this.sq, -0.32, 0.32), folded = p.fold > 0 || (p.back && p.back.t < 0.5);
     const ang = Math.atan2(p.vy, Math.abs(p.vx) + 0.01), M = this.cut.mesh, hide = this.mode === 'end' && this.mt > 0.25; this.phase += Math.abs(p.vx) * dt / 2.3 * Math.PI * 2;
