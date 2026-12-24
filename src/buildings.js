@@ -517,6 +517,7 @@ function roadIndex(world) {
   }
   return { G, cells, segs: new Float32Array(segs), key, mark: new Uint32Array(segs.length / 6), stamp: 0, cand: [], best: new Int32Array(10), bestD: new Float32Array(10) };
 }
+const len2 = (x, z) => Math.sqrt(x * x + z * z);   // (Math.hypot takes ten times as long, and this is asked half a million times)
 // extra distance (m) charged for entering from a lesser way, by road class; institutional buildings face paths too
 const ROAD_COST = { 1: [0, 0, 10, 30, 6], 2: [0, 0, 8, 0, 4], 3: [0, 0, 12, 4, 10], 4: [3, 0, 0, 30, 30] };
 function pickDoor(outer, dk, RI, rnd) {
@@ -538,7 +539,7 @@ function pickDoor(outer, dk, RI, rnd) {
     const o = si * 6, c = cost[S[o + 4]]; if (c >= 30) continue;
     const x1 = S[o], z1 = S[o + 1], sx = S[o + 2] - x1, sz = S[o + 3] - z1, l2 = sx * sx + sz * sz || 1e-9;
     let t = ((cx - x1) * sx + (cz - z1) * sz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const d = Math.hypot(x1 + sx * t - cx, z1 + sz * t - cz) + c;
+    const d = len2(x1 + sx * t - cx, z1 + sz * t - cz) + c;
     if (nb < K) { best10[nb] = si; bd[nb++] = d; continue; }
     let w = 0; for (let j = 1; j < K; j++) if (bd[j] > bd[w]) w = j;
     if (d < bd[w]) { best10[w] = si; bd[w] = d; }
@@ -555,7 +556,7 @@ function pickDoor(outer, dk, RI, rnd) {
       const o = si * 6, x1 = S[o], z1 = S[o + 1], sx = S[o + 2] - x1, sz = S[o + 3] - z1;
       const l2 = sx * sx + sz * sz || 1e-9;
       let t = ((mx - x1) * sx + (mz - z1) * sz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
-      const px = x1 + sx * t - mx, pz = z1 + sz * t - mz, d = Math.hypot(px, pz) || 1e-6;
+      const px = x1 + sx * t - mx, pz = z1 + sz * t - mz, d = len2(px, pz) || 1e-6;
       if ((px * nx + pz * nz) / d < 0.5) continue;
       const sc = d - S[o + 5] + cost[S[o + 4]] - Math.min(L, 14) * 0.5;
       if (sc < bestS) { bestS = sc; best = i; }
@@ -724,7 +725,7 @@ function leadWalk(D, d, uu, off, width, opt) {
   const x0 = a[0] + ax * uu + nx * off, z0 = a[1] + az * uu + nz * off;
   const G = RI.G, S = RI.segs;
   let best = Infinity, si0 = 0;
-  const inRoad = (o, x, z) => { const x1 = S[o], z1 = S[o + 1], sx = S[o + 2] - x1, sz = S[o + 3] - z1, q = Math.max(0, Math.min(1, ((x - x1) * sx + (z - z1) * sz) / (sx * sx + sz * sz || 1e-9))); return Math.hypot(x1 + sx * q - x, z1 + sz * q - z) < S[o + 5]; };
+  const inRoad = (o, x, z) => { const x1 = S[o], z1 = S[o + 1], sx = S[o + 2] - x1, sz = S[o + 3] - z1, q = Math.max(0, Math.min(1, ((x - x1) * sx + (z - z1) * sz) / (sx * sx + sz * sz || 1e-9))); return len2(x1 + sx * q - x, z1 + sz * q - z) < S[o + 5]; };
   for (let t = 0.5; t <= 28 && best === Infinity; t += 0.5) {
     const x = x0 + nx * t, z = z0 + nz * t;
     const cell = RI.cells.get(RI.key(Math.floor(x / G), Math.floor(z / G))); if (!cell) continue;

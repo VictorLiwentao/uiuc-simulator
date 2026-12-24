@@ -320,7 +320,7 @@ async function boot() {
   // ponds and lakes block walking (rings in decimetres)
   for (const [cls, f] of world.areas) if (cls === 'water') { const r = []; for (let i = 0; i < f.length; i += 2) r.push([f[i] / 10, f[i + 1] / 10]); if (r.length >= 3) collision.polys[collision.addPoly(r, 0.4)].water = true; }
   setLoad(0.53, 'Planting the elms and oaks…'); await yieldFrame();
-  const trees = new Trees(world, scene, quality, laying.leaves);
+  const trees = new Trees(world, scene, quality, laying.leaves());
   richTrees(trees);   // the rich street's own (block.js)
   const farSun = params.has('nofarsun') || !quality.shadows ? null : new FarSun({ renderer, scene, env, trees, preset: FAR_SUN[quality.key], shape: FAR_SHAPE });   // shadows beyond the ones around the player
   setLoad(0.57, 'Setting out benches and lamps…'); await yieldFrame();

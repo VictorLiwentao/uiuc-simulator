@@ -8,12 +8,13 @@ import zlib from 'node:zlib';
 import { tidy } from '../src/tidy.js';
 import { prepareGround } from '../src/groundlay.js';
 import { courtGroups } from '../src/courtplan.js';
+import { planNet } from '../src/acts/network.js';
 import { shut, open } from '../src/mapcode.js';
 
 export function layMap(json) {
   const world = JSON.parse(json); tidy(world); prepareGround(world);
   for (const k of ['_streets', '_walks', '_kerbRuns', '_joins']) delete world[k];   // (only what is small stays)
-  world._courts = courtGroups(world);
+  world._courts = courtGroups(world); world._net = planNet(world);
   const whole = JSON.stringify(world), out = JSON.stringify(shut(world));
   if (JSON.stringify(open(JSON.parse(out))) !== whole) throw new Error('src/mapcode.js does not give the map back as it was');
   return out;

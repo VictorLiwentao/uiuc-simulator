@@ -11,14 +11,17 @@ const QUIET = 15000;   // ms without a word from the thread before the page does
 
 export function layBy(want) {
   const G = window.__boot.ground || null;
-  const work = { late: null, done: false, by: 'thread', parts: 0, reach: 0, waited: 0, leaves: null };
+  const work = { late: null, done: false, by: 'thread', parts: 0, reach: 0, waited: 0 };
+  let leaves = null, trees = false;
+  // the trees' leaves, painted by the thread while it waited for the map (null: not there, trees.js paints them)
+  work.leaves = () => { const a = leaves; leaves = null; trees = true; return a; };
   let ground = null, how = null, heard = performance.now(), locally = null, waiting = [];
   if (window.__boot.ground) window.__boot.ground = null;
   const settleWaits = (part) => { waiting = waiting.filter((w) => { if (!work.done && !w.test(part)) return true; w.ok(); return false; }); };
   const seen = new Set();   // the squares that have come (should the thread stop half way, the page does only the rest)
   const got = (part) => {
     if (!part || work.done) return;
-    if (part.leaves) { work.leaves = part.leaves; return; }   // (the trees' leaves, painted while it waited for the map: main.js)
+    if (part.leaves) { if (!trees) leaves = part.leaves; return; }
     const id = part.road || Object.keys(part)[0];   // ('areas', 'paved', 'reach')
     if (part.done) { work.done = true; work.reach = Infinity; if (G && G.w) G.w.terminate(); }
     else { if (seen.has(id)) return; seen.add(id); work.parts++; const made = ground.take(part); if (part.reach) work.reach = part.reach; if (work.late && made) work.late(made, part); }

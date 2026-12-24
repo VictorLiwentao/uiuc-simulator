@@ -17,6 +17,7 @@ function* lines(w) {
 // as it is), 1 the same number one record back, 2 the number before it in the record, 3 that number one record back]
 const LISTS = [
   [(w) => w, 'trees', [1, 1, 1, 0]], [(w) => w, '_corners', [1, 0, 3, 2, 0]], [(w) => w.street, 'curbs', [1, 0, 3, 2, 0]],
+  [(w) => w._net, 'joins', [1, 0, 1, 0]], [(w) => w._net, 'indoor', [1]],
   [(w) => w.street, 'hydrants', [1, 1, 1]], [(w) => w.street, 'meters', [1, 1, 1]], [(w) => w.street, 'stops', [1, 1, 1, 0]],
 ];
 const from = (a, i, n, how) => (how === 1 ? (i >= n ? a[i - n] : 0) : how === 2 ? a[i - 1] : how === 3 ? (i >= n ? a[i - n + 1] : 0) : 0);
