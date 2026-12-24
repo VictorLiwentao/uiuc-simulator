@@ -54,7 +54,8 @@ part('no name is both a function and a value', () => {
   // (a value set on the shared body, npc.js, hides a function of the same name in a class built on it: that broke Bram once)
   const files = ['src/fun/npc.js', ...fs.readdirSync(new URL('../src/folk/', import.meta.url)).filter(f => f.endsWith('.js')).map(f => 'src/folk/' + f), 'src/orient/june.js'], people = files.filter(f => f === 'src/fun/npc.js' || /extends (NPC|Folk|Person)\b/.test(read(f)));
   const fns = new Map(), vals = new Map(); for (const f of people) for (const c of read(f).split(/^(?=(?:export )?(?:default )?class )/m).filter(c => /class NPC\b|extends (NPC|Folk|Person)\b/.test(c.split('\n')[0]))) {
-    for (const m of c.matchAll(/^  (?:get |set )?([a-z]\w*)\([^\n]*\) \{/gm)) if (!/^(if|for|while|switch|constructor)$/.test(m[1])) fns.set(m[1], f); for (const m of c.matchAll(/\bthis\.(\w+) = /g)) vals.set(m[1], f); }
-  ok(people.length >= 3 && fns.size > 8, `the classes are found (${people.length} files, ${fns.size} functions)`); for (const [k, f] of fns) ok(!vals.has(k), `${k}: a function in ${f} and a value in ${vals.get(k)}`);
+    for (const m of c.matchAll(/^  (?:get |set )?([a-z]\w*)\([^\n]*\) \{/gm)) if (!/^(if|for|while|switch|constructor)$/.test(m[1])) fns.set(m[1] + ' ' + f, [m[1], f]); for (const m of c.matchAll(/\bthis\.(\w+) = /g)) vals.set(m[1] + ' ' + f, [m[1], f]); }
+  ok(people.length >= 3 && fns.size > 8, `the classes are found (${people.length} files, ${fns.size} functions)`); const base = (f) => f.endsWith('/npc.js') ? 0 : /person|folk2-npc/.test(f) ? 1 : 2, kin = (a, b) => a === b || !base(a) || !base(b) || (base(a) !== base(b) && !/orient/.test(a + b));   // (one built on the other)
+  for (const [k, f] of fns.values()) for (const [v, h] of vals.values()) if (k === v) ok(!kin(f, h), `${k}: a function in ${f} and a value in ${h}`);
 });
 console.log(bad ? `\n${bad} of ${n} FAILED` : `\nall ${n} hold`); process.exit(bad ? 1 : 0);
