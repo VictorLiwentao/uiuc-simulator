@@ -22,6 +22,7 @@
     "degree": "node tools/degree-check.mjs",
     "signs": "node tools/signs-check.mjs",
     "folk": "node tools/folk-check.mjs",
+    "guide": "node tools/guide-check.mjs",
     "tops": "node tools/block-tops.mjs",
     "tower": "node tools/tower-check.mjs",
     "ground": "node tools/ground-check.mjs",

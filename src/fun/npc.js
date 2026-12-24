@@ -21,7 +21,12 @@ export class NPC {
     fun.g.scene.add(this.obj);
     this.t = Math.random() * 10; this.waveT = 0; this.greeted = false; this.shadow = null; this.mark = '!';
     this.up = def.up || 0; this.tall = def.tall || 2.05;   // (standing on something this high; the marker's height over the feet)
-    { const C = fun.g.collision; if (C.addCircle) C.polys[C.addCircle(this.x, this.z, def.r || 0.32, this.up || 1.8)].bare = !this.up; }   // (bare: contact.js shades the shoes)
+    this.block();
+  }
+  // stand in people's way, here (June of Orientation moves about: orient/june.js)
+  block() {
+    const C = this.fun.g.collision; if (!C.addCircle) return;
+    if (this.cid != null) C.remove(this.cid); C.polys[this.cid = C.addCircle(this.x, this.z, this.def.r || 0.32, this.up || 1.8)].bare = !this.up;   // (bare: contact.js shades the shoes)
   }
   build() {
     this.char = new Character(this.def.look);

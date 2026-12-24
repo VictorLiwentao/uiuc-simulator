@@ -434,7 +434,7 @@ async function boot() {
   const passport = game.passport = new Passport(game);      // everything you have done, and the daily challenge
   passport.add(moveFx.section());
   const share = game.share = new Share(game);               // shared race challenges and places
-  const guide = game.guide = new Guide(game);               // the guided start for first-time players
+  const guide = game.guide = new Guide(game);               // Orientation with June: the first ten minutes
   const install = game.install = new Install(game);         // the Home Screen app: install card, offline cache
   const sill = game.sill = new Sill(game);                  // your squirrel feeder, and who visited while you were away
   const degree = game.degree = new Degree(game);            // the classes you have passed, and what to take next

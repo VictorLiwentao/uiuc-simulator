@@ -33,7 +33,7 @@ const RULES = {
 };
 // The high moments: bus event -> the card's kicker (the moment it follows), or nothing
 const MOMENTS = {
-  guide: (d) => d.phase === 'finish' && 'Guided start complete',
+  guide: (d) => d.phase === 'finish' && 'Orientation done',
   race: (d) => d.phase === 'finish' && (d.medal === 'gold' || d.medal === 'silver') && (d.medal === 'gold' ? 'Gold medal' : 'Silver medal'),
   daily: (d) => d.phase === 'done' && 'Daily challenge done',
   semester: (d) => (d.n | 0) >= 2 && ((d.n | 0) === 9 ? 'You graduated' : 'New semester'),

@@ -191,7 +191,10 @@ export class Gadgets {
     this.g.camera.getWorldDirection(this.camFwd);
     const shift = I.keys.has('ShiftLeft') || I.keys.has('ShiftRight');
     const airborne = air.mode && air.mode !== 'roof' && air.mode !== 'land' && air.mode !== 'wall';   // (Shift is sprint on walls)
-    const held = this.mouse.r || this.ui.touch.swing || (shift && !!airborne);
+    // (the Shift you ran up the wall with is still a run as you come over the top: let go of it, or land, before it swings.
+    // It used to throw you off the very roof you had climbed)
+    if (!shift || air.mode === 'roof' || !air.mode) this.ranUp = false; else if (air.mode === 'wall') this.ranUp = true;
+    const held = this.mouse.r || this.ui.touch.swing || (shift && !!airborne && !this.ranUp);
     C.ax = ax; C.ay = ay; C.camYaw = camYaw; C.sprint = I.isSprint();
     C.jump = I.wasPressed('Space'); C.jumpHeld = I.keys.has('Space');
     C.swingHeld = held; C.swingPress = held && !this.prevSwing; this.prevSwing = held;
