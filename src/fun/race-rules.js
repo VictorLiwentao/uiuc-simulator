@@ -59,7 +59,7 @@ export function progress(L, next, x, y, z) {
 
 // ---- the computer racers. Each has a time in mind and holds it; near you they push a little harder or ease off a little (never
 // more than PUSH), so there is a race, and a good run still wins it
-export const PUSH = 0.05, EASE = 0.09, LEARN = 0.22;   // (LEARN: both ways on a course you have no time on yet: they find your pace)
+export const PUSH = 0.07, EASE = 0.12, LEARN = 0.22;   // (LEARN: both ways on a course you have no time on yet: they find your pace)
 // the times to beat: before you have one, around the medals; after that just ahead of your own best, near it, and behind it
 export function paces(medals, best) {
   const [g, s, b] = medals; if (!best) return [g, s * 0.97, b * 0.92];
@@ -69,12 +69,12 @@ export function paces(medals, best) {
 const RAMP = 1.5;
 export function along(len, T, t) { const v = len / (T - RAMP / 2); return t <= 0 ? 0 : t < RAMP ? v * t * t / (2 * RAMP) : v * (t - RAMP / 2); }
 // a racer's clock for this frame: gap = metres they are ahead of you
-export function racerClock(dt, gap, learn = false) { const k = gap > 0 ? -(learn ? LEARN : EASE) * Math.min(1, Math.max(0, gap - 12) / 45) : (learn ? LEARN : PUSH) * Math.min(1, Math.max(0, -gap - 6) / 30); return dt * (1 + k); }
+export function racerClock(dt, gap, learn = false) { const k = gap > 0 ? -(learn ? LEARN : EASE) * Math.min(1, Math.max(0, gap - 8) / 30) : (learn ? LEARN : PUSH) * Math.min(1, Math.max(0, -gap - 5) / 22); return dt * (1 + k); }
 
 // ---- flow, 0..1: rings through the middle, slipstreams and near misses fill it, time and walls empty it. It makes you
 // faster (up to FAST), so a clean line is quicker than a wild one. kick: a moment's push on top
 export const FAST = 0.1, KICK = 0.1, MIDDLE = 0.42;   // MIDDLE: how near a ring's centre counts, of its radius
-export const FLOW = { perfect: [0.17, 0.7], ring: [0.03, 0], slip: [0.2, 1.4], close: [0.12, 0.5], start: [0.2, 0] };   // what each is worth: [flow, seconds of kick]
+export const FLOW = { perfect: [0.17, 0.7], ring: [0.03, 0.25], slip: [0.2, 1.4], close: [0.12, 0.5], start: [0.2, 0] };   // what each is worth: [flow, seconds of kick]
 export const newFlow = () => ({ v: 0, kick: 0, chain: 0 });
 export function flowOn(f, what) { const [a, k] = FLOW[what]; f.v = Math.min(1, f.v + a); f.kick = Math.max(f.kick, k); if (what === 'perfect') f.chain++; else if (what === 'ring') f.chain = 0; return f; }
 export function flowHit(f) { f.v *= 0.35; f.kick = 0; f.chain = 0; }

@@ -48,11 +48,11 @@ export const COURSES = [
   // ---- Illini Suit
   { id: 'greenswing', mode: 'suit', name: 'Green Street Swing', blurb: 'Swing the length of Campustown, past 309 Green and Skyline Tower, and stick the landing by the Alma Mater.', diff: 2, pad: [-865.5, -322],
     rings: [[-800, 11, -320], [-730, 13, -320], [-660, 15, -320], [-600, 20, -321, 8], [-530, 16, -322], [-450, 12, -323], [-370, 12, -324], [-300, 17, -325], [-240, 17, -326], [-175, 11, -326], [-124, 6, -308, 6]],
-    medals: [27, 35, 48] },
+    medals: [24, 30, 42] },
   // ---- bike
   { id: 'crit', mode: 'bike', name: 'Campustown Crit', blurb: 'A street circuit: John, Fourth, the length of Green Street and down Wright. Mind the buses.', diff: 1, pad: [-245, -201],
     rings: [[-300, 2.3, -189], [-412, 2.3, -190], [-534, 2.3, -197], [-540, 2.3, -260], [-534, 2.3, -315], [-470, 2.3, -322.5], [-412, 2.3, -323.5], [-330, 2.3, -324.5], [-272, 2.3, -325], [-200, 2.3, -326], [-150, 2.3, -319], [-143, 2.3, -250], [-145, 2.3, -186], [-207, 2.3, -184, 4.2]],
-    medals: [70, 84, 105] },
+    medals: [66, 76, 95] },
 ];
 { // the corkscrew: eight rings spiralling up round the tower, a crown ring over its roof, a long glide down
   const cx = -90.7, cz = -240.9, R = 24, c = COURSES[1], r = [];
@@ -110,6 +110,7 @@ const whose = (o) => o.friend ? 'Your friend' : o.today ? 'Today\'s fastest' : o
 
 const CSS = `
 .fun-card .vs.pl { color: #f4ead8; font-size: calc(14px * var(--s)); opacity: .92; }
+#fun-race .rk { font-size: 1.45em; }
 #fun-race .fl { display: inline-block; width: 150px; height: 7px; margin: 5px 8px 0; border-radius: 9px; background: rgba(12,22,40,.6); border: 1px solid rgba(244,234,216,.28); overflow: hidden; vertical-align: 1px; }
 #fun-race .fl i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, #5fe0ff, #ffd84d); } #fun-race .fl.go i { background: #ffd84d; box-shadow: 0 0 10px #ffd84d; }
 .fun-card .vs { margin-top: 8px; font-weight: 700; font-size: calc(15px * var(--s)); line-height: 1.35; color: #ffd28a; }
@@ -252,11 +253,13 @@ export class Races {
     if (fun.quests.timed()) { g.hud.toast('Busy', 'Finish your timed quest first!', 3000); return; }
     // onto the board, the bike, or into the plain Illini Suit (Boosted would make the medal times meaningless)
     const mode = modeOf(c), G = g.gadgets;
+    this.prep = true; setTimeout(() => { this.prep = false; }, 4000); if (G && G.ui && G.ui.cardT > 0) G.ui.cardT = 0.001;   // (the suit's own card of keys would lie over the race)
     if (mode !== 'board' && G && G.air.mode) G.air.toGround();
     if (mode === 'board') P.setBoard(true);
     else if (mode === 'bike') { if (!P.riding && !P.setBike(true)) { g.hud.toast('Not yet', 'Come down to the ground first, then get on the bike.', 2600); return; } }
     else {
       if (!G || G.tf.busy) return;
+      if (!G.suit.on && !G.suit.ready(P.char)) { G.suit.prepare(P.char).then(() => { if (!this.run && g.state === 'play') this.start(c, again); }); return; }
       if (!G.suit.on) G.setSuit(true);
       if (!G.suit.on) { g.hud.toast('Not yet', 'Come down to the ground first, then suit up.', 2600); return; }
       if (G.suit.boosted) G.setBoosted(false);
@@ -272,11 +275,12 @@ export class Races {
     const run = this.run = { c, mode, t: again ? -2.05 : -3.4, flow: newFlow(), S: 0, rank: 1, draft: 0, calm: 0, next: 0, splits: [], rec: [], pf: P.facing, prev: P.pos.clone(), ghost, best: R.best, bestSplits: R.splits || null, rocket: null, last: null, passT: [], cd: 4, beat, other: null };
     this.rings.count = c.rings.length;
     this.fun.gameHud.open(this, [{ id: 'retry', label: 'Retry', key: 'R', code: 'KeyR', fn: () => this.restart() }, { id: 'quit', label: 'Quit', key: 'Backspace', code: 'Backspace', fn: () => this.quit() }]);
-    const small = (beat ? `<span class="bt">Beat ${fmtTime(beat)}</span> · ` : '') + (R.best ? `Best ${fmtTime(R.best)}${beat ? '' : ` · Gold ${fmtTime(c.medals[0])}`}` : beat ? `Gold ${fmtTime(c.medals[0])}` : `Gold ${fmtTime(c.medals[0])} · Silver ${fmtTime(c.medals[1])} · Bronze ${fmtTime(c.medals[2])}`);
+    const small = (R.best ? `Best ${fmtTime(R.best)} · Gold ${fmtTime(c.medals[0])}` : `Gold ${fmtTime(c.medals[0])} · Silver ${fmtTime(c.medals[1])} · Bronze ${fmtTime(c.medals[2])}`);
     this.fun.gameHud.set(fmtTime(0), `${c.rings.length} rings`, small);
-    const how = R.best || again ? '' : { board: say('Look to steer · Space climbs · C drops · Shift boosts', 'Drag to steer · Up climbs · Down drops'), bike: say('Look to steer · Shift sprints · let go of W to brake', 'Drag to steer · stick to the rim sprints · let go to brake'), suit: '' }[mode]; if (how) this.fun.gameHud.set(null, null, `${small}<br><span class="how">${how}</span>`);
+    const how = R.best || again ? '' : { board: say('Look to steer · Space climbs · C drops · Shift boosts', 'Drag to steer · Up climbs · Down drops'), bike: say('Look to steer · Shift sprints · let go of W to brake', 'Drag to steer · stick to the rim sprints · let go to brake'), suit: say('Jump, then hold <kbd>Space</kbd> to swing. Let go on the way up', 'Jump, then hold Swing. Let go on the way up') }[mode]; if (how) this.fun.gameHud.set(null, null, how, true);
     const go = mode === 'suit' ? 'to leap off the pad' : 'for a rocket start';
     if (!again) fun.ui.showSplash(mode === 'board' ? 'Ring race' : MODES[mode].kick, c.name, (beat ? `Beat your friend's ${fmtTime(beat)}. ` : '') + (isTouch ? `Push the stick to the rim right at GO ${go}` : `Hold Shift right at GO ${go}`), '', true);
+    this.fun.gameHud.goal(beat ? `Beat ${fmtTime(beat)}` : this.next(c, R));
     fun.track();
     bus.emit('race', { id: c.id, phase: 'start' });
     this.ahead(run);
@@ -287,6 +291,8 @@ export class Races {
       run.other = o; this.ghostFor(mode, this.other); this.drawTag(whose(o), fmtTime(o.t));
     }).catch(() => { /* no ghost */ });
   }
+  // the next thing to beat on this course
+  next(c, R) { const i = R.best ? c.medals.filter(m => R.best <= m).length : 0; return i < 3 ? `${['Bronze', 'Silver', 'Gold'][i]} ${fmtTime(c.medals[2 - i])}` : `Best ${fmtTime(R.best)}`; }
   // the landmarks along the course, built in the order you'll meet them (the pad first) while the countdown runs and
   // you race, one stretch at a time so a trip somewhere else never waits behind the whole course (streaming.js)
   async ahead(run) {
@@ -445,15 +451,18 @@ export class Races {
     if (!passed) { const m = this.tmp2.copy(P.pos).sub(C), q = bike ? Math.hypot(m.x, m.z) : m.length(); r.off = Math.min(r.off ?? 99, q / R); }
     if (passed) this.pass(r);
     if (!this.run) return;
+    // flown past it: the arrow turns red and points back, and the line under the clock says so
+    if (passed) { r.seen = false; r.lost = 0; } else { if (d1 < 0) { r.seen = true; r.lost = 0; } else if (r.seen && d1 > R * 1.2) r.lost = (r.lost || 0) + dt; }
+    const lost = r.lost > 0.25; if (lost && !r.told) { r.told = true; fun.ui.callout('Missed it! Turn back', '#ff9a7a'); fun.sfx.thud(); } else if (!lost) r.told = false;
     // HUD: the clock, where you lie, the ring, how you compare with your best; and the flow bar once you are away
     let rank = 1; for (const v of this.rivals) if (v.done || v.s > r.S) rank++; if (rank !== r.rank) { if (rank < r.rank && r.t > 4) { fun.sfx.tick(); if (rank === 1 && r.t > (r.said || 0)) { r.said = r.t + 8; fun.ui.callout('You lead!', '#7dffa8'); } } r.rank = rank; }
     this.fun.gameHud.set(fmtTime(r.t));
-    if (r.t > 3) { const w = Math.round(r.flow.v * 20) * 5, ch = r.flow.chain; this.fun.gameHud.set(null, null, (r.beat ? `<span class="bt">Beat ${fmtTime(r.beat)}</span> · ` : '') + `Flow<span class="fl${r.flow.kick > 0 ? ' go' : ''}"><i style="width:${w}%"></i></span>${ch > 1 ? `x${ch}` : ''}`); }
+    if (r.t > 5 || r.next > 0) { const w = Math.round(r.flow.v * 20) * 5, ch = r.flow.chain; this.fun.gameHud.set(null, null, `Flow<span class="fl${r.flow.kick > 0 ? ' go' : ''}"><i style="width:${w}%"></i></span>${ch > 1 ? `x${ch}` : ''}`); }
     const last = r.last && r.t - r.last.at < 2.5 ? r.last : null;
-    this.fun.gameHud.set(null, `${this.rivals.length ? `<b style="color:${r.rank === 1 ? '#7dffa8' : '#ffd28a'}">${ORD[r.rank - 1]}</b> of ${this.rivals.length + 1} · ` : ''}Ring ${Math.min(r.next + 1, c.rings.length)} / ${c.rings.length}${last && last.delta != null ? `<span class="sp" style="color:${last.delta <= 0 ? '#7dffa8' : '#ff8a7a'}">${last.delta <= 0 ? '−' : '+'}${Math.abs(last.delta).toFixed(2)}</span>` : ''}`);
+    this.fun.gameHud.set(null, `${this.rivals.length ? `<b class="rk" style="color:${r.rank === 1 ? '#7dffa8' : '#ffd28a'}">${ORD[r.rank - 1]}</b> of ${this.rivals.length + 1} · ` : ''}Ring ${Math.min(r.next + 1, c.rings.length)} / ${c.rings.length}${last && last.delta != null ? `<span class="sp" style="color:${last.delta <= 0 ? '#7dffa8' : '#ff8a7a'}">${last.delta <= 0 ? '−' : '+'}${Math.abs(last.delta).toFixed(2)}</span>` : ''}`);
     // pointer to the next ring
     const nr = c.rings[Math.min(r.next, c.rings.length - 1)];
-    const A = this.arrow; A.visible = true;
+    const A = this.arrow; A.visible = true; A.scale.setScalar(lost ? 2 : 1.25); A.material.color.set(lost ? '#ff5a3c' : '#ffcf5a').multiplyScalar(1.6);
     const dir = this.tmp.set(nr[0] - P.pos.x, nr[1] - P.pos.y - 1, nr[2] - P.pos.z).normalize();
     A.position.set(P.pos.x + dir.x * 2.2, P.pos.y + 1.9 + dir.y * 0.6, P.pos.z + dir.z * 2.2);
     A.lookAt(A.position.x + dir.x, A.position.y + dir.y, A.position.z + dir.z);
@@ -488,8 +497,9 @@ export class Races {
     const P = this.g.player.pos, R = ring[3] || MODES[r.mode].R, N = c.n[i], dx = P.x - ring[0], dy = r.mode === 'bike' ? 0 : P.y - ring[1], dz = P.z - ring[2], a = dx * N.x + dy * N.y + dz * N.z, off = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - a * a)) / R, fine = off < MIDDLE;
     flowOn(r.flow, fine ? 'perfect' : 'ring');
     if (fine) { if (i < c.rings.length - 1) fun.ui.callout(r.flow.chain > 1 ? `Perfect x${r.flow.chain}` : 'Perfect!', '#ffd84d'); const V = r.mode === 'suit' && this.g.gadgets && this.g.gadgets.air.vel; if (V) { const k = Math.min(1.08, 53 / Math.max(1, Math.hypot(V.x, V.z))); if (k > 1) { V.x *= k; V.z *= k; } } }
-    fun.sfx.ring(fine ? Math.min(12, i + 2) : i);
-    fun.fx.burst(fine ? 'star' : 'spark', ring[0], ring[1], ring[2], fine ? 34 : 24, { speed: fine ? 9 : 6, up: 0, spread: 3, size: fine ? 0.3 : 0.2 });
+    const rig = this.g.rig; if (rig.fovKick !== undefined) rig.fovKick += fine ? 10 : 5;   // (it throws you forward)
+    fun.sfx.ring(fine ? Math.min(12, r.flow.chain + 1) : 0); fun.sfx.whoosh(); if (fine && r.flow.chain % 5 === 0) fun.sfx.sparkle();
+    fun.fx.burst(fine ? 'star' : 'spark', ring[0], ring[1], ring[2], fine ? 60 : 30, { speed: fine ? 13 : 8, up: 0, spread: 3, size: fine ? 0.36 : 0.24 });
     fun.bump('rings');
     r.next++;
     if (r.next >= c.rings.length) this.finish(r);
@@ -571,7 +581,7 @@ export class Races {
       const [x, y, z, R0] = c.rings[i], R = R0 || R1;
       o.position.set(x, y, z); o.quaternion.setFromUnitVectors(Z, c.n[i]);
       let s = R, k;
-      if (i < r.next) { const a = r.t - (r.passT[i] || 0); s = R * (1 + a * 1.2); k = Math.max(0, 1 - a * 2.2); col.setRGB(1, 0.85, 0.5).multiplyScalar(k * 1.5); }
+      if (i < r.next) { const a = r.t - (r.passT[i] || 0); s = R * (1 + a * 3.2); k = Math.max(0, 1 - a * 1.9); col.setRGB(1, 0.85, 0.4).multiplyScalar(k * k * 3); }
       else if (i === r.next) { s = R * (1 + Math.sin(t * 6) * 0.04); col.setRGB(1, 0.62, 0.15).multiplyScalar(2.2); }
       else if (i === r.next + 1) col.setRGB(0.35, 0.85, 1).multiplyScalar(0.9);
       else col.setRGB(0.3, 0.75, 1).multiplyScalar(0.35);
@@ -580,7 +590,7 @@ export class Races {
     }
     this.rings.instanceMatrix.needsUpdate = true; this.rings.instanceColor.needsUpdate = true;
     const nr = c.rings[r.next];
-    if (nr) { this.portal.visible = true; this.portal.position.set(nr[0], nr[1], nr[2]); this.portal.quaternion.setFromUnitVectors(Z, c.n[r.next]); this.portal.scale.setScalar((nr[3] || R1) * 0.97); this.portal.material.opacity = 0.5 + 0.2 * Math.sin(t * 5); }
+    if (nr) { this.portal.visible = true; this.portal.position.set(nr[0], nr[1], nr[2]); this.portal.quaternion.setFromUnitVectors(Z, c.n[r.next]); this.portal.scale.setScalar((nr[3] || R1) * 0.97); this.portal.material.opacity = 0.2 + 0.08 * Math.sin(t * 5); }
     else this.portal.visible = false;
   }
 }

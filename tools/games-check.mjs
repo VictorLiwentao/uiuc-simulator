@@ -7,35 +7,37 @@ const solid = (x, z) => SOLID.has(Math.round(x) * 1000 + Math.round(z));
 let bad = 0, n = 0; const ok = (c, what) => { n++; if (!c) { bad++; console.log('  FAILED:', what); } };
 const only = process.argv.slice(2).find(a => a[0] !== '-'), part = async (name, fn) => { if (only && only !== name) return; const t = Date.now(), b = bad; await fn(); console.log(`${bad > b ? 'x' : 'ok'} ${name} (${Date.now() - t} ms)`); };
 
-// ---- disc golf: every hole can be played to par by someone who just aims at the basket, can be aced, and isn't aced by
-// letting go on the tick; the same throw always ends in the same place
+// ---- disc golf: a player who sees late and steers with three positions of the stick gets round under par, brushing the elms pays
+// (the long holes can't be aced without, every hole can be with), letting it fly by itself is no way to play, and the same throw
+// steered the same always ends in the same place
 await part('disc golf', async () => {
-  const F = await import('../src/fun/disc-flight.js');
+  const F = await import('../src/fun/disc-flight.js'), wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), wall = (x, z, y) => solid(x, z) && y < 12 ? 12 : 0;
   ok(F.HOLES.length === 9 && F.PAR === 27, 'nine holes, par 27 (records depend on it)');
-  for (const [i, h] of F.HOLES.entries()) {
-    const T0 = 1.5, env = { trees: Q.trees, wall: (x, z, y) => solid(x, z) && y < 12 ? 12 : 0, hoop: h.hoop, basket: (t) => F.basketAt(h, T0 + t) };
-    const at = `hole ${i + 1} (${h.name})`, throwIt = (x, z, a, p, c = 0, l = 0) => { const b = env.basket(0), y = Math.atan2(b[0] - x, -(b[2] - z)); return F.fly(F.launch(x, z, y + a, Math.min(1, p), c, l), env); };
-    for (const [x, z] of [h.tee, h.bk]) { ok(!solid(x, z), `${at}: tee and basket stand clear of walls`); ok(!Q.trees.some(t => Math.hypot(t[0] - x, t[1] - z) < 1.5), `${at}: ... and of trees`); }
-    ok(h.len < F.FAR, `${at}: within reach (${h.len.toFixed(0)} of ${F.FAR.toFixed(0)} m)`);
-    const a1 = throwIt(...h.tee, 0, F.powerFor(h.len)), a2 = throwIt(...h.tee, 0, F.powerFor(h.len));
-    ok(a1.x === a2.x && a1.z === a2.z, `${at}: the same throw lands in the same place`);
-    ok(a1.state !== 'in', `${at}: straight at the basket on the tick is no ace`);
-    // someone who aims a little right for the fade (and ahead of a basket that rolls), looks up as far as the line on the
-    // screen tells them to, lets go about on the tick, and slips a little each time
-    let x = h.tee[0], z = h.tee[1], s = 0, done = false; const slip = [0.02, -0.03, 0.015, -0.01, 0.02, 0];
-    while (s < 9 && !done) {
-      const b0 = env.basket(0), d0 = Math.hypot(b0[0] - x, b0[2] - z), b = env.basket(d0 / 17 + 0.3).slice(), d = Math.hypot(b[0] - x, b[2] - z), a = Math.atan2(b[0] - x, -(b[2] - z)) - Math.atan2(b0[0] - x, -(b0[2] - z)) + 0.055;
-      let l = 0, v = 99; for (const u of h.y ? [0, 0.1, 0.2, 0.3, 0.45] : [0]) { const e = throwIt(x, z, a, F.powerFor(d), 0, u), w = e.state === 'in' ? 0 : e.near; if (w < v) { v = w; l = u; } }
-      const e = throwIt(x, z, a + slip[s % 6] * (d > 20 ? 1 : 0.5), F.powerFor(d) * (1 + slip[(s + 2) % 6]), 0, l); s++;
-      if (e.state === 'in') done = true; else if (e.state === 'roof') s++; else { x = e.x; z = e.z; const c = env.basket(0); if (Math.hypot(x - c[0], z - c[2]) < 1.8) { s++; done = true; } }
+  // one hole: goes for the basket, round what is in the way, at `pass` metres from the trunks (greedy: also over to elms near its way)
+  const play = (h, { lag = 0.22, pass = 1.9, greedy = 0, sloppy = 0, seed = 1 } = {}) => {
+    let sd = seed * 7919; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647; let x = h.tee[0], z = h.tee[1], n = 0, clock = 1.5, brushes = 0;
+    while (n < 9) {
+      const c0 = clock, env = { trees: Q.trees, wall, hoop: h.hoop, basket: t => F.basketAt(h, c0 + t) }, b0 = env.basket(0).slice(), d0 = Math.hypot(b0[0] - x, b0[2] - z); if (d0 < 1.8) return { n: n + 1, brushes };
+      const aim = (d) => { const b = env.basket(d.t + Math.min(1.5, Math.hypot(d.x - b0[0], d.z - b0[2]) / 17)); let tx = b[0], tz = b[2]; const D = Math.hypot(tx - d.x, tz - d.z) || 1, ux = (tx - d.x) / D, uz = (tz - d.z) / D; let best = null;
+        for (const t of Q.trees) { const ax = t[0] - d.x, az = t[1] - d.z, on = ax * ux + az * uz, lat = -ax * uz + az * ux; if (on < 2 || on > D + 1 || on > 30 || Math.abs(lat) > 1.5 + on * greedy) continue; if (!best || on < best.on) best = { on, lat, t }; }
+        if (best) { const s = best.lat >= 0 ? -1 : 1; tx = best.t[0] - uz * s * pass; tz = best.t[1] + ux * s * pass; } return Math.atan2(tx - d.x, -(tz - d.z)); };
+      const d = F.launch(x, z, 0, F.speedFor(d0)), st = []; d.yaw = aim(d) + (rnd() - 0.5) * 2 * sloppy;
+      F.fly(d, env, (e, ev) => { if (ev === 'brush') brushes++; if (e.state !== 'fly') { e.steer = 0; return; } st.push(wrap(aim(e) - e.yaw) + (rnd() - 0.5) * sloppy); const s = st[Math.max(0, st.length - 1 - Math.round(lag / F.DT))]; e.steer = Math.abs(s) < 0.06 ? 0 : Math.sign(s) * Math.min(1, Math.abs(s) * 5); });
+      n++; clock = c0 + d.t + 1.5; if (d.state === 'in') return { n, brushes }; x = d.x; z = d.z;
     }
-    // an ace is there to be found: feel towards it from the best of a few hundred throws
-    let best = null; const tryIt = (a, p, c, l) => { const e = throwIt(...h.tee, a, p, c, l), v = e.state === 'in' ? -1 : e.near; if (!best || v < best.v) best = { v, a, p, c, l }; };
-    const p0 = F.powerFor(h.len); for (const c of [0, 0.5, -0.5]) for (const l of h.y ? [0.1, 0.25] : [0, 0.1]) for (let a = -0.3; a <= 0.3; a += 0.03) for (let q = 0.85; q < 1.2; q += 0.05) if (best === null || best.v > 0) tryIt(a, p0 * q, c, l);
-    for (let k = 0.5, r = 0; best.v > 0 && r < 7; k *= 0.6, r++) { const { a, p, c, l } = best; for (const da of [-0.03, 0, 0.03]) for (const dp of [-0.05, 0, 0.05]) if (best.v > 0) tryIt(a + da * k, p + p0 * dp * k, c, l); }
-    ok(best.v < 0, `${at}: can be aced (closest ${best.v.toFixed(2)} m)`);
-    if (process.argv.includes('--log')) console.log(`   ${at} ${h.len.toFixed(0)} m: beginner ${s}, straight ends ${Math.hypot(a1.x - h.bk[0], a1.z - h.bk[1]).toFixed(1)} m off`);
+    return { n, brushes };
+  };
+  let round = 0, selves = 0;
+  for (const [i, h] of F.HOLES.entries()) {
+    const at = `hole ${i + 1} (${h.name})`, alone = (yaw) => F.fly(F.launch(...h.tee, yaw, F.speedFor(h.len)), { trees: Q.trees, wall, basket: t => F.basketAt(h, 1.5 + t) });
+    for (const [x, z] of [h.tee, h.bk]) { ok(!solid(x, z), `${at}: tee and basket stand clear of walls`); ok(!Q.trees.some(t => Math.hypot(t[0] - x, t[1] - z) < 1.5), `${at}: ... and of trees`); }
+    const a1 = alone(h.yaw), a2 = alone(h.yaw); ok(a1.x === a2.x && a1.z === a2.z, `${at}: the same throw lands in the same place`); if (a1.state === 'in') selves++;
+    const E = [1, 2, 3, 4, 5].map(seed => play(h, { lag: 0.3, sloppy: 0.08, seed }).n), G = [1, 2, 3, 4, 5, 6].map(seed => play(h, { lag: 0.14, pass: 1.25, greedy: 0.33, sloppy: 0.02, seed })); round += E.reduce((a, b) => a + b) / 5;
+    ok(Math.max(...E) <= 5, `${at}: nobody is stuck on it (${E})`); ok(G.some(g => g.n === 1), `${at}: can be aced (${G.map(g => g.n)})`);
+    if (h.len > F.FAR * 1.15) ok(G.filter(g => g.n === 1).every(g => g.brushes >= 2) && Math.min(...E) > 1, `${at}: only the elms carry you there in one`);
+    if (process.argv.includes('--log')) console.log(`   ${at} ${h.len.toFixed(0)} m: beginner ${E}, good ${G.map(g => g.n + '/' + g.brushes)}`);
   }
+  ok(selves <= 3, `hands off is not the way to play (${selves} holes)`); ok(round > 10 && round < 24, `a beginner's round is under par and no walkover (${round.toFixed(1)})`);
 });
 
 // ---- races: the racing line goes through every ring, the computer racers keep to their times, and flow can't outrun the limits
@@ -71,33 +73,31 @@ await part('races', async () => {
     ok(hit === 0, `the bike line is clear of ${pts.length} posts (${hit} points in one)`); ok(L.L < n0 * 1.03, `and hardly longer (${n0.toFixed(0)} to ${L.L.toFixed(0)} m)`); c.rings.forEach((r, i) => ok(Math.hypot(L.x[L.at[i]] - r[0], L.z[L.at[i]] - r[2]) < 0.01, `and still through ring ${i + 1}`));
   }
   // the pull towards you never decides a race by itself
-  let t = 0; for (let i = 0; i < 6000; i++) t += R.racerClock(1 / 60, -500); ok(t < 100 * 1.051, 'a racer far behind gains at most 5 %'); t = 0; for (let i = 0; i < 6000; i++) t += R.racerClock(1 / 60, 500); ok(t > 100 * 0.905, '... and one far ahead gives back at most 9 %');
+  let t = 0; for (let i = 0; i < 6000; i++) t += R.racerClock(1 / 60, -500); ok(t < 100 * 1.071, 'a racer far behind gains at most 7 %'); t = 0; for (let i = 0; i < 6000; i++) t += R.racerClock(1 / 60, 500); ok(t > 100 * 0.879, '... and one far ahead gives back at most 12 %');
   const f = R.newFlow(); for (let i = 0; i < 6; i++) R.flowOn(f, 'perfect'); ok(f.v === 1 && f.chain === 6, 'six perfect rings fill the bar'); R.flowHit(f); ok(f.v < 0.4 && f.chain === 0, 'a wall empties most of it');
 });
 
-// ---- quad tag: whole rounds with somebody who just runs about, and with a computer student in your place. Nobody leaves the
-// lawn or runs through a tree, IT changes hands, everyone gets some of it, and a lunge can be dodged
+// ---- quad tag: whole rounds with players of three kinds. Nobody leaves the lawn, runs through a tree or jumps; diving from close by
+// always catches, from far off hardly ever; a round ends, a beginner gets a medal now and then, a good player gets gold
 await part('quad tag', async () => {
   const T = await import('../src/fun/tag-rules.js'), A = T.ARENA, world = { trees: Q.trees.filter(t => Math.hypot(t[0] - A.x, t[1] - A.z) < A.r + 6), solid }, LOG = process.argv.includes('--log');
-  ok(world.trees.length > 5, 'there are elms to dodge round'); let tags = 0, share = [0, 0, 0, 0], dodge = 0, lunge = 0, taunt = 0, acorn = 0, meIt = 0, wins = 0, rounds = 0, longest = 0;
-  for (let seed = 1; seed <= 24; seed++) for (const auto of [true, false]) {
-    const g = new T.TagRound({ seed: seed * 7919, skill: (seed % 5) / 5, world }), me = { x: g.p[0].x, z: g.p[0].z, vx: 0, vz: 0 }; let out = 0, tree = 0, fast = 0, since = 0, stuck = 0, L = null; let h = seed;
+  ok(world.trees.length > 5, 'there are elms to dodge round'); const need = Object.fromEntries(T.MEDALS), S = { slow: [], fair: [], good: [] }; let sure = 0, sureHit = 0, far = 0, farHit = 0;
+  for (let seed = 1; seed <= 16; seed++) for (const kind of ['slow', 'fair', 'good']) {
+    const g = new T.TagRound({ seed: seed * 7919, world }), y = g.p[0], me = { x: y.x, z: y.z, vx: 0, vz: 0, f: 0, dive: false }; let out = 0, tree = 0, fast = 0, h = 0, D = null, i = 0, wait = 0, rest = 0;
     ok(g.p.every(p => !g.blocked(p.x, p.z, 1) && g.inside(p.x, p.z, 1)), 'everyone starts on clear lawn');
-    for (let i = 0; i < 60 * 90 && !g.over; i++) {
-      if (!auto) {   // a player of middling skill: away from IT, or after the nearest one, a little late, with a 7 m/s run
-        const y = g.p[0], I = g.p[g.it]; if (i % 14 === 0) { let tx, tz; if (g.it === 0) { let b = 1e9; for (const q of g.p) if (q.i && q.safe <= 0) { const d = Math.hypot(q.x - y.x, q.z - y.z); if (d < b) { b = d; tx = q.x + q.vx * 0.3 - y.x; tz = q.z + q.vz * 0.3 - y.z; } } } else { tx = y.x - I.x + (A.x - y.x) * 0.5; tz = y.z - I.z + (A.z - y.z) * 0.5; } h = Math.atan2(tz || 0, tx || 1) + (g.rand() - 0.5) * 0.5; }
-        const v = y.stun > 0 ? 0 : 7 * (y.zoom > 0 ? 1.25 : 1); me.vx = Math.cos(h) * v; me.vz = Math.sin(h) * v; let x = me.x + me.vx / 60, z = me.z + me.vz / 60; const d = Math.hypot(x - A.x, z - A.z); if (d > A.r) { x = A.x + (x - A.x) * A.r / d; z = A.z + (z - A.z) * A.r / d; } if (!solid(x, z)) { me.x = x; me.z = z; }
-      }
-      const old = g.p.map(p => [p.x, p.z]); for (const e of g.step(1 / 60, auto ? null : me)) { if (e.k === 'tag') { tags++; longest = Math.max(longest, since); since = 0; if (e.who === 0) meIt++; } if (e.k === 'dodge') dodge++; if (e.k === 'lunge') lunge++; if (e.k === 'taunt') taunt++; if (e.k === 'acorn') acorn++; }
-      since += 1 / 60;
-      for (const p of g.p) { if (!auto && p.i === 0) continue; if (!g.inside(p.x, p.z, 0)) out++; if (world.trees.some(t => Math.hypot(t[0] - p.x, t[1] - p.z) < 0.6) || solid(p.x, p.z)) tree++; if (Math.hypot(p.x - old[p.i][0], p.z - old[p.i][1]) * 60 > 13.5) fast++; }
+    for (; i < 60 * 400 && !g.over; i++) {
+      // goes for whoever the game would aim at, else the nearest; looks again every so often; dives when close enough (slow: any time at all)
+      if (i % { slow: 34, fair: 16, good: 7 }[kind] === 0) { let v = g.pick(h); if (!v) { let b = 1e9; for (const p of g.p) if (p.i && p.safe <= 0.6) { const d = Math.hypot(p.x - me.x, p.z - me.z); if (d < b) { b = d; v = p; } } } if (v) h = Math.atan2(v.x + v.vx * 0.3 - me.x, -(v.z + v.vz * 0.3 - me.z)) + (g.rand() - 0.5) * { slow: 1, fair: 0.4, good: 0.1 }[kind]; }
+      wait -= 1 / 60; const a = g.aim, d = a ? Math.hypot(a.x - me.x, a.z - me.z) : 99; me.dive = !g.dive && g.cool <= 0 && wait <= 0 && d < { slow: 8.5, fair: 6.4, good: 6 }[kind]; if (me.dive) wait = { slow: 1.3, fair: 0.6, good: 0.2 }[kind]; me.f = h;
+      if (g.dive) { D = g.dive; h = D.f; } const v = g.dive ? T.DIVE.v : rest > 0 ? 3 : { slow: 6.6, fair: 8, good: T.RUN_V }[kind]; rest -= 1 / 60; me.vx = Math.sin(h) * v; me.vz = -Math.cos(h) * v; let x = me.x + me.vx / 60, z = me.z + me.vz / 60; const e = Math.hypot(x - A.x, z - A.z); if (e > A.r) { x = A.x + (x - A.x) * A.r / e; z = A.z + (z - A.z) * A.r / e; } if (!g.blocked(x, z, 0.5)) { me.x = x; me.z = z; }
+      const old = g.p.map(p => [p.x, p.z]); for (const e of g.step(1 / 60, me)) { if (e.k === 'dive' && e.who > 0) { if (e.sure) sure++; else far++; D = { sure: e.sure }; } if (e.k === 'tag' && D) { if (D.sure) sureHit++; else farHit++; D = null; } if (e.k === 'miss') { D = null; rest = T.DIVE.rest; } }
+      for (const p of g.p) { if (!p.i) continue; if (!g.inside(p.x, p.z, 0)) out++; if (world.trees.some(t => Math.hypot(t[0] - p.x, t[1] - p.z) < 0.6) || solid(p.x, p.z)) tree++; if (Math.hypot(p.x - old[p.i][0], p.z - old[p.i][1]) * 60 > 13.5) fast++; }
     }
-    ok(g.over && Math.abs(g.t - T.ROUND) < 0.1, 'the round ends on time'); ok(out === 0, `seed ${seed}: nobody leaves the lawn (${out})`); ok(tree === 0, `seed ${seed}: nobody runs through a tree or a wall (${tree})`); ok(fast === 0, `seed ${seed}: nobody jumps (${fast})`);
-    const tot = g.p.reduce((a, p) => a + p.itT, 0); ok(tot > T.ROUND && tot < T.ROUND + T.LAST + 60, 'somebody is always IT'); if (!auto) { rounds++; g.p.forEach((p, i) => share[i] += p.itT / tot); if (g.table()[0].i === 0) wins++; }
+    ok(g.over, `seed ${seed}, ${kind}: the round ends`); ok(out === 0, `seed ${seed}: nobody leaves the lawn (${out})`); ok(tree === 0, `seed ${seed}: nobody runs through a tree or a wall (${tree})`); ok(fast === 0, `seed ${seed}: nobody jumps (${fast})`); S[kind].push(g.score); g.secs = i / 60; (S.t || (S.t = [])).push(g.secs);
   }
-  const per = tags / 48; ok(per > 4 && per < 20, `IT changes hands ${per.toFixed(1)} times a round`); ok(share.every(s => s / rounds > 0.12 && s / rounds < 0.45), `everyone has their share of being IT (${share.map(s => (s / rounds * 100).toFixed(0) + '%').join(' ')})`);
-  ok(dodge > 20 && dodge < lunge * 0.8, `lunges can be dodged (${dodge} of ${lunge})`); ok(wins > 1 && wins < rounds * 0.7, `a middling player wins some (${wins} of ${rounds})`);
-  if (LOG) console.log(`   ${per.toFixed(1)} tags a round, longest as IT ${longest.toFixed(0)} s, ${lunge} lunges, ${dodge} dodged, ${taunt} taunts, ${acorn} acorns, you were tagged ${(meIt / rounds).toFixed(1)} times, won ${wins} of ${rounds}, shares ${share.map(s => (s / rounds * 100).toFixed(0)).join(' ')}`);
+  const med = (a) => [...a].sort((x, y) => x - y)[a.length >> 1]; ok(sureHit / sure > 0.9, `a dive from close by catches (${sureHit} of ${sure})`); ok(farHit / far < 0.45, `one from far off hardly ever (${farHit} of ${far})`);
+  ok(med(S.slow) >= 3 && med(S.slow) < need.silver, `a slow player: ${med(S.slow)}`); ok(med(S.fair) >= need.bronze && med(S.fair) < need.gold, `a fair one: ${med(S.fair)}`); ok(med(S.good) >= need.silver && S.good.some(x => x >= need.gold), `a good one: ${med(S.good)}, at best ${Math.max(...S.good)}`); ok(Math.max(...S.t) < 240 && med(S.t) > 30, `rounds last ${med(S.t).toFixed(0)} s, at most ${Math.max(...S.t).toFixed(0)}`);
+  if (LOG) console.log('  ', S.slow.join(' '), '|', S.fair.join(' '), '|', S.good.join(' '), '| s', S.t.map(x => x.toFixed(0)).join(' '));
 });
 
 // ---- bowling: the score sheet against games everyone knows, and pins that fall the way pins fall
