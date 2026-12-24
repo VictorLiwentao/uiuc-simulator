@@ -232,14 +232,14 @@ const CSS = `
 .sh-cbody { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 3px; border-top: 3px solid var(--rc); }
 .sh-cname { font-weight: 700; font-size: calc(15px * var(--s)); line-height: 1.2; }
 .sh-cfoot { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-weight: 800; font-size: calc(13px * var(--s)); min-height: 1.5em; }
-.sh-cr { color: var(--rc); letter-spacing: .12em; text-transform: uppercase; font-size: calc(10.5px * var(--s)); font-weight: 900; }
+.sh-cr { color: var(--rc); letter-spacing: .12em; text-transform: uppercase; font-size: calc(11px * var(--s)); font-weight: 900; }
 .sh-price { display: flex; gap: 4px; align-items: center; font-variant-numeric: tabular-nums; }
 .sh-price .acorn { width: 1.25em; height: 1.25em; }
 .sh-price.poor { opacity: .5; }
 .sh-own { color: #9fe8b0; display: flex; gap: 4px; align-items: center; }
 .sh-earn { color: #ffc08a; display: flex; gap: 4px; align-items: center; font-size: calc(11.5px * var(--s)); letter-spacing: .06em; text-transform: uppercase; }
-.sh-eqmark { position: absolute; top: 7px; left: 7px; display: flex; align-items: center; gap: 4px; background: #f4ead8; color: #0d1a30; font-weight: 900; font-size: calc(10.5px * var(--s)); letter-spacing: .1em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
-.sh-new { position: absolute; top: 7px; right: 7px; background: #ff4d6d; color: #fff; font-weight: 900; font-size: calc(10.5px * var(--s)); letter-spacing: .14em; padding: 3px 8px; border-radius: 999px; box-shadow: 0 0 12px rgba(255,77,109,.65); animation: shBob 1.6s ease-in-out infinite; }
+.sh-eqmark { position: absolute; top: 7px; left: 7px; display: flex; align-items: center; gap: 4px; background: #f4ead8; color: #0d1a30; font-weight: 900; font-size: calc(11px * var(--s)); letter-spacing: .1em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+.sh-new { position: absolute; top: 7px; right: 7px; background: #ff4d6d; color: #fff; font-weight: 900; font-size: calc(11px * var(--s)); letter-spacing: .14em; padding: 3px 8px; border-radius: 999px; box-shadow: 0 0 12px rgba(255,77,109,.65); animation: shBob 1.6s ease-in-out infinite; }
 .sh-burst { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .sh-burst i { position: absolute; left: 50%; top: 55%; width: 9px; height: 14px; border-radius: 2px; animation: shBurst 1.1s cubic-bezier(.15,.7,.3,1) forwards; }
 .sh-stamp { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); font-family: var(--font); font-size: calc(34px * var(--s)); color: #fff; text-shadow: 0 0 18px var(--rc), 0 3px 0 rgba(0,0,0,.5); white-space: nowrap; animation: shStamp 1.6s ease-out forwards; pointer-events: none; }

@@ -85,7 +85,7 @@ const CSS = `
 #sem-up .su-c i { flex: none; width: calc(32px * var(--s)); height: calc(32px * var(--s)); border-radius: 10px; display: grid; place-items: center; color: var(--rc); background: rgba(255,255,255,.07); }
 #sem-up .su-c i svg { width: 72%; height: 72%; }
 #sem-up .su-c i:not(:has(svg)) { font: 800 calc(14px * var(--s)) var(--ui); color: #ffd28a; }
-#sem-up .su-c small { display: block; font-size: calc(10.5px * var(--s)); font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: #ffd28a; }
+#sem-up .su-c small { display: block; font-size: calc(11px * var(--s)); font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: #ffd28a; }
 #sem-up .su-c b { display: block; font-size: calc(16px * var(--s)); font-weight: 700; line-height: 1.2; }
 #sem-up.grad { top: 33%; }
 #sem-up.grad .su-m { width: calc(96px * var(--s)); height: calc(96px * var(--s)); }
@@ -115,7 +115,7 @@ body:has(#sem-up.grad.on) #prompt { opacity: 0; }   /* (the ceremony sits low: t
 @media (pointer: coarse) and (max-height: 500px) {   /* landscape phones: compact */
   #sem-up .su { padding: 2px 10px 8px !important; }
   #sem-up .su-m, #sem-up.grad .su-m { width: calc(46px * var(--s)); height: calc(46px * var(--s)); } #sem-up .su-m b { font-size: calc(16px * var(--s)); }
-  #sem-up .su-k { font-size: calc(10.5px * var(--s)); letter-spacing: .18em; }
+  #sem-up .su-k { font-size: calc(11px * var(--s)); letter-spacing: .18em; }
   #sem-up .su-t, #sem-up.grad .su-t { font-size: calc(26px * var(--s)); }
   #sem-up .su-r, #sem-up .su-s { display: none; }
   #sem-up .su-u { margin-top: 6px; } #sem-up .su-c { min-height: 38px; padding: 3px 10px 3px 5px; }
@@ -124,7 +124,7 @@ body:has(#sem-up.grad.on) #prompt { opacity: 0; }   /* (the ceremony sits low: t
 @media (pointer: coarse) { #sem-up .su-c { pointer-events: none; } }
 
 .tr-now { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px 14px; flex-wrap: wrap; }
-.tr-now small, .tr-ch small { display: block; font-size: calc(10.5px * var(--s)); font-weight: 800; letter-spacing: .16em; text-transform: uppercase; opacity: .62; }
+.tr-now small, .tr-ch small { display: block; font-size: calc(11px * var(--s)); font-weight: 800; letter-spacing: .16em; text-transform: uppercase; opacity: .62; }
 .tr-now b { display: block; font-family: var(--font); font-weight: 400; font-size: calc(28px * var(--s)); line-height: 1.1; margin-top: 2px; }
 .tr-now span { display: block; font-size: calc(13.5px * var(--s)); opacity: .8; margin-top: 2px; }
 .tr-ch { text-align: right; margin-left: auto; } .tr-ch b { display: block; font-weight: 800; font-size: calc(26px * var(--s)); font-variant-numeric: tabular-nums; line-height: 1.05; }
@@ -149,13 +149,13 @@ body:has(#sem-up.grad.on) #prompt { opacity: 0; }   /* (the ceremony sits low: t
 .tr-lad .un { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: calc(12.5px * var(--s)); opacity: .82; }
 .tr-lad .un span { display: inline-flex; align-items: center; gap: 4px; }
 .tr-lad .hr { font-size: calc(12px * var(--s)); font-variant-numeric: tabular-nums; opacity: .62; text-align: right; white-space: nowrap; }
-.tr-lad li.grp { display: block; padding: 12px 0 2px; font-size: calc(10.5px * var(--s)); font-weight: 800; letter-spacing: .18em; text-transform: uppercase; opacity: .55; }
+.tr-lad li.grp { display: block; padding: 12px 0 2px; font-size: calc(11px * var(--s)); font-weight: 800; letter-spacing: .18em; text-transform: uppercase; opacity: .55; }
 .tr-dip { position: relative; margin: 14px 0 4px; padding: 16px 18px 16px; text-align: center; border-radius: 6px; color: #13294b;
   background: radial-gradient(ellipse at 50% 0%, rgba(255,255,255,.7), rgba(255,255,255,0) 70%), linear-gradient(180deg, #fffaf0, #f6ead0);
   box-shadow: inset 0 0 0 2px #c9a35c, inset 0 0 0 5px #fffaf0, inset 0 0 0 6px rgba(201,163,92,.7), 0 6px 18px rgba(90,60,15,.18); }
 .tr-dip .seal { width: calc(64px * var(--s)); height: calc(64px * var(--s)); margin: 0 auto 4px; }
 .tr-dip .seal svg { width: 100%; height: 100%; display: block; }
-.tr-dip small { display: block; font-size: calc(10.5px * var(--s)); font-weight: 800; letter-spacing: .24em; text-transform: uppercase; color: #9a7420; }
+.tr-dip small { display: block; font-size: calc(11px * var(--s)); font-weight: 800; letter-spacing: .24em; text-transform: uppercase; color: #9a7420; }
 .tr-dip h4 { margin: 4px 0 2px; font-family: var(--font); font-weight: 400; font-size: calc(25px * var(--s)); line-height: 1.15; }
 .tr-dip p { margin: 3px auto 0; max-width: 30em; font-size: calc(13px * var(--s)); line-height: 1.45; font-style: italic; opacity: .85; }
 .tr-dip p b { font-style: normal; font-family: var(--font); font-weight: 400; font-size: 1.3em; }

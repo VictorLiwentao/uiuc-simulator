@@ -64,14 +64,14 @@ const CSS = `
 .pp-name { font-family: var(--font); font-size: calc(34px * var(--s)); line-height: 1.1; margin: 4px 0 8px; overflow-wrap: anywhere; }
 .pp-meta { grid-area: meta; display: flex; flex-wrap: wrap; gap: 6px 22px; font-size: calc(14.5px * var(--s)); align-self: start; }
 .pp-meta span { display: flex; flex-direction: column; }
-.pp-meta small { font-size: calc(10.5px * var(--s)); font-weight: 700; letter-spacing: .18em; text-transform: uppercase; opacity: .62; }
+.pp-meta small { font-size: calc(11px * var(--s)); font-weight: 700; letter-spacing: .18em; text-transform: uppercase; opacity: .62; }
 .pp-meta b { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pp-meta .live { color: #ffb27a; }
 .pp-ring { grid-area: ring; position: relative; width: calc(116px * var(--s)); }
 .pp-ring svg { width: 100%; display: block; transform: rotate(-90deg); }
 .pp-ring div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .pp-ring b { font-size: calc(27px * var(--s)); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
-.pp-ring small { font-size: calc(10px * var(--s)); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; opacity: .72; margin-top: 4px; line-height: 1.2; max-width: 74%; }
+.pp-ring small { font-size: calc(11px * var(--s)); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; opacity: .72; margin-top: 4px; line-height: 1.2; max-width: 74%; }
 
 .pp-visa { position: relative; display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "date head btn" "date body btn"; column-gap: 18px; align-items: center; padding: 18px 22px; border-radius: 14px; color: var(--paperInk); overflow: hidden;
   background: repeating-linear-gradient(-35deg, rgba(255,95,5,.055) 0 1px, transparent 1px 7px), linear-gradient(135deg, #fff8ea, #ffe4bf);
@@ -145,19 +145,19 @@ const CSS = `
 .pp-st b, .pp-slot b { display: block; font-size: calc(11.5px * var(--s)); font-weight: 900; text-transform: uppercase; letter-spacing: .02em; line-height: 1.1; overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto; }
 .pp-st.long b, .pp-slot.long b { font-size: calc(10px * var(--s)); } .pp-st.xl b { font-size: calc(9px * var(--s)); letter-spacing: 0; }
 .pp-st:not(.sq):not(.ov) { padding: 15%; }   /* (a round stamp's corners are not there: keep the words inside the ring) */
-.pp-st i { display: block; font-style: normal; font-size: calc(10.5px * var(--s)); font-weight: 700; margin-top: 3px; line-height: 1.15; }
+.pp-st i { display: block; font-style: normal; font-size: calc(11px * var(--s)); font-weight: 700; margin-top: 3px; line-height: 1.15; }
 .pp-st small { display: block; font-size: calc(9.5px * var(--s)); font-weight: 800; letter-spacing: .04em; margin-top: 3px; padding-top: 3px; border-top: 1px solid currentColor; white-space: nowrap; }
 .pp-st .big { display: block; font-family: var(--font); font-size: calc(23px * var(--s)); line-height: 1; font-weight: 700; text-transform: none; margin-bottom: 1px; }
 .pp-slot { border: 2px dashed rgba(19,41,75,.26); color: rgba(19,41,75,.6); }
 .pp-slot b { font-weight: 700; letter-spacing: .01em; text-transform: none; font-size: calc(12px * var(--s)); }
 .pp-slot.long b, .pp-slot.xl b { font-size: calc(11px * var(--s)); }
-.pp-slot i { display: block; font-style: normal; font-size: calc(10.5px * var(--s)); margin-top: 3px; opacity: .85; line-height: 1.15; }
+.pp-slot i { display: block; font-style: normal; font-size: calc(11px * var(--s)); margin-top: 3px; opacity: .85; line-height: 1.15; }
 .pp-notes { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(200px * var(--s)), 1fr)); gap: 10px; }
 .pp-note { border-radius: 10px; padding: 10px 12px; border: 1.5px dashed rgba(19,41,75,.26); font-size: calc(13.5px * var(--s)); line-height: 1.4; color: rgba(19,41,75,.82); }
 .pp-note b { display: block; font-size: calc(14.5px * var(--s)); color: var(--paperInk); margin-bottom: 2px; }
 .pp-note.on { border: 2px solid var(--pi); color: var(--paperInk); background: rgba(255,255,255,.3); }
 .pp-note.on b { color: var(--pi); text-transform: uppercase; letter-spacing: .04em; }
-.pp-note small { display: block; margin-top: 4px; font-weight: 800; letter-spacing: .08em; color: var(--pi); font-size: calc(10.5px * var(--s)); }
+.pp-note small { display: block; margin-top: 4px; font-weight: 800; letter-spacing: .08em; color: var(--pi); font-size: calc(11px * var(--s)); }
 .pp-list { list-style: none; margin: 0; padding: 0; }
 .pp-list li { display: flex; gap: 12px; align-items: center; padding: 9px 2px; border-bottom: 1px dashed rgba(19,41,75,.18); font-size: calc(15px * var(--s)); line-height: 1.35; }
 .pp-list li > i { flex: none; width: calc(26px * var(--s)); height: calc(26px * var(--s)); border-radius: 50%; border: 2px dashed rgba(19,41,75,.3); display: grid; place-items: center; color: var(--pi); }
@@ -173,7 +173,7 @@ const CSS = `
 .pp-stats { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
 .pp-stat { border: 1px solid rgba(19,41,75,.2); border-radius: 10px; padding: 6px 12px; min-width: calc(80px * var(--s)); background: rgba(255,255,255,.25); }
 .pp-stat b { display: block; font-size: calc(19px * var(--s)); font-weight: 800; font-variant-numeric: tabular-nums; }
-.pp-stat span { font-size: calc(10.5px * var(--s)); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .7; }
+.pp-stat span { font-size: calc(11px * var(--s)); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .7; }
 .pp-stat .acorn { width: 1em; height: 1em; vertical-align: -2px; }
 .pp-ranks { display: flex; align-items: center; margin: 6px 0 4px; }
 .pp-ranks i { flex: 1; height: 3px; background: rgba(19,41,75,.18); } .pp-ranks i.on { background: var(--pi); }
@@ -183,14 +183,14 @@ const CSS = `
 .pp-rk b { font-family: var(--font); font-weight: 400; font-size: calc(26px * var(--s)); }
 .pp-rk span { font-size: calc(13.5px * var(--s)); opacity: .8; text-align: right; }
 .pp-goal { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: rgba(19,41,75,.06); font-size: calc(14px * var(--s)); }
-.pp-goal span { flex: 1; min-width: 12em; } .pp-goal small { display: block; font-size: calc(10.5px * var(--s)); font-weight: 800; letter-spacing: .16em; text-transform: uppercase; opacity: .6; }
+.pp-goal span { flex: 1; min-width: 12em; } .pp-goal small { display: block; font-size: calc(11px * var(--s)); font-weight: 800; letter-spacing: .16em; text-transform: uppercase; opacity: .6; }
 @media (max-width: 760px) {
   .pp { gap: 12px; }
   .pp-cover { grid-template-areas: "seal id ring" "meta meta meta"; column-gap: 12px; row-gap: 12px; padding: 14px 14px 16px; }
   .pp-seal { width: calc(62px * var(--s)); }
-  .pp-name { font-size: calc(24px * var(--s)); margin-bottom: 0; }
-  .pp-kick { font-size: calc(10px * var(--s)); letter-spacing: .2em; }
-  .pp-ring { width: calc(78px * var(--s)); } .pp-ring b { font-size: calc(19px * var(--s)); } .pp-ring small { font-size: calc(8.5px * var(--s)); letter-spacing: .08em; }
+  .pp-name { font-size: min(calc(24px * var(--s)), 5.4vw); margin-bottom: 0; }
+  .pp-kick { font-size: calc(11px * var(--s)); letter-spacing: .2em; }
+  .pp-ring { width: calc(78px * var(--s)); } .pp-ring b { font-size: calc(19px * var(--s)); } .pp-ring small { font-size: calc(9.5px * var(--s)); letter-spacing: .08em; }
   .pp-meta { gap: 6px 16px; font-size: calc(13.5px * var(--s)); }
   .pp-visa { grid-template-columns: auto 1fr; grid-template-areas: "date head" "body body" "btn btn"; gap: 12px 14px; padding: 14px; }
   .pp-vhead { align-self: center; } .pp-vk .wide { display: none; }
