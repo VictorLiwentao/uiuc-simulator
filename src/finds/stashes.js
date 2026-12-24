@@ -59,7 +59,7 @@ export const SIGNATURE = {
   37: { name: 'Grainger\'s Corner Tower', text: 'The best quiet study spot. No outlets.' },
   40: { name: 'The Engineering Hall Roof', text: 'Load tested by one squirrel.' },
   44: { name: 'The Creek Bridge', text: 'Trip trap, trip trap.' },
-  49: { name: 'The Beckman Roof', text: 'A great deal of brain research is happening below. None of it on squirrels, sadly.' },
+  49: { name: 'Above the Circuits', text: 'All that electrical engineering below, and the only spark is up here.' },
   51: { name: 'Siebel Center\'s Roof', text: 'It is stored in a tree, naturally.' },
   61: { name: 'The Fly Tower at Krannert', text: 'Above the stage, above the lights, above the drama.' },
   67: { name: 'The Library Chimney', text: 'Fourteen million books below, and not one about you doing this.' },
@@ -72,5 +72,5 @@ export const SIGNATURE = {
   104: { name: 'The Tea Garden', text: 'Take it slowly. Bow a little.' },
   108: { name: 'The Virginia\'s Roof', text: 'Best show in town, and you are in it.' },
   114: { name: 'The Urbana Free Library', text: 'Free to borrow. It is not due back.' },
-  115: { name: 'The Round Barn', text: 'No corners to hide it in. That was the hard part.' },
+  115: { name: 'The Round Barns', text: 'Round barns have no corners to hide it in. So it is on the one that does.' },
 };
