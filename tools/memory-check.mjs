@@ -6,12 +6,13 @@
 //   node tools/memory-check.mjs              serve the source (.) and measure it
 //   node tools/memory-check.mjs --dist       the built dist/ instead
 //   node tools/memory-check.mjs --update     write the medians measured now as the new budget
+//   --loose                                  the peaks with the garbage left lying, as Chrome does it
 //   --runs N (default 3)  --play S (seconds of play after loading, default 25)
 //
 // macOS only (the footprint tool). Measured on an Apple M1 Pro, Chrome, ANGLE Metal: Chrome's collector decides when the
-// garbage goes, so the peaks of single runs scatter (the page peak by ~200 MB before this check's round): the median is
-// compared. The figures after play are read right after a collection, so they are what the game holds on to.
-// A phone's browser keeps less (it collects sooner); the numbers here are for comparing one build with another.
+// garbage goes, which moves the peak of a run by 200 MB and more. So it is asked to collect before every sample: the peaks
+// are what the game holds on to at its fullest, and scatter by about 30 MB (--loose: leave the garbage to Chrome, and
+// judge nothing). A phone's browser collects sooner too; the numbers here are for comparing one build with another.
 import puppeteer from 'puppeteer-core';
 import { spawn, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -22,7 +23,7 @@ import { ALONE } from './page-prelude.mjs';
 const run = promisify(execFile);
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
-const DIR = argv.includes('--dist') ? 'dist' : '.', RUNS = +opt('--runs', 3), PLAY = +opt('--play', 25), UPDATE = argv.includes('--update');
+const DIR = argv.includes('--dist') ? 'dist' : '.', RUNS = +opt('--runs', 3), PLAY = +opt('--play', 25), UPDATE = argv.includes('--update'), LOOSE = argv.includes('--loose');
 const BUDGET = new URL('./memory-budget.json', import.meta.url).pathname;
 // how far over budget a median may go (MB per MB): peaks scatter more (they fall wherever Chrome's collector runs)
 const SLACK = { pagePeak: 0.07, jsPeak: 0.07, pageEnd: 0.05, jsEnd: 0.05, gpuEnd: 0.05 };
@@ -55,6 +56,7 @@ async function measure(port) {
     const loop = (async () => {
       while (live) {
         try {
+          if (!LOOSE) await cdp.send('HeapProfiler.collectGarbage');
           const P = await kids(); const [mbs, h] = await Promise.all([Promise.all(P.renderers.map(fp)), cdp.send('Runtime.getHeapUsage').catch(() => null)]);
           S.push({ page: Math.max(0, ...mbs), js: h ? Math.round((h.usedSize + (h.backingStorageSize || 0)) / 1e6) : 0 });
         } catch (e) { /* the page between states */ }
@@ -87,6 +89,7 @@ try {
 } finally { srv.kill(); }
 const median = {};
 for (const k of Object.keys(KEYS)) { const v = runs.map(r => r[k]).sort((a, b) => a - b); median[k] = v[Math.floor(v.length / 2)]; }
+if (LOOSE) { console.log('medians: ' + JSON.stringify(median)); process.exit(0); }
 if (UPDATE) {
   fs.writeFileSync(BUDGET, JSON.stringify({ about: 'tools/memory-check.mjs: medians (MB) of a phone-sized page on Low, loading then ' + PLAY + ' s of play, when last updated', play: PLAY, ...median }, null, 1) + '\n');
   console.log('budget written: ' + JSON.stringify(median));

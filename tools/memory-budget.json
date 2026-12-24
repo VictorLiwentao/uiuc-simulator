@@ -1,9 +1,9 @@
 {
  "about": "tools/memory-check.mjs: medians (MB) of a phone-sized page on Low, loading then 25 s of play, when last updated",
  "play": 25,
- "pagePeak": 1216,
- "pageEnd": 825,
- "jsPeak": 691,
- "jsEnd": 333,
- "gpuEnd": 1167
+ "pagePeak": 877,
+ "pageEnd": 819,
+ "jsPeak": 419,
+ "jsEnd": 390,
+ "gpuEnd": 1073
 }
