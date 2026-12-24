@@ -248,6 +248,7 @@ async function boot() {
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.aa, powerPreference: 'high-performance', preserveDrawingBuffer: params.has('snap') }); }
   catch (e) { e.why = 'gl'; throw e; }   // (what the loading screen says: start.js)
+  { const gl = renderer.getContext(); for (const f of ['getShaderInfoLog', 'getProgramInfoLog']) { const ask = gl[f].bind(gl); gl[f] = (o) => ask(o) || ''; } }   // (null once the graphics have stopped: three.js trips over it, and the page said it cannot start rather than starting again)
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
   renderer.shadowMap.enabled = quality.shadows; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
