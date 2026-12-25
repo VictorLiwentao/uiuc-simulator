@@ -17,8 +17,8 @@ const COURSES = DATA.courses;
 export const RULES = {
   // the fastest a run can believably move (m/s), a margin over the game's own caps: the board boosts at 28 (36 off a
   // rocket start, x1.12 with Lincoln's luck, plus a winter gust); the bike rides at 15 (20 off a rocket start); the
-  // Illini Suit is capped at 54 in the air (Boosted, which goes faster, is switched off for races)
-  vmax: { board: 46, bike: 24, suit: 60 },
+  // Illini Suit is capped at 58 on a race's lines (Boosted is switched off for races), and leaps up off the street at up to 70
+  vmax: { board: 46, bike: 24, suit: 74 },
   slack: 4,           // metres a 0.1 s step may add on top (snaps such as landing at the end of a web zip)
   // No time under 55% of gold: every gold is set at 22-28 m/s average on the board and in the suit and 14 m/s on the
   // bike, so beating the floor would mean a lap near twice gold pace. Nor under the straight line from the pad through
@@ -80,13 +80,18 @@ export function judge(c, o) {
     if (d(i - 4, i) > V * 0.2 + RULES.slack) return 'jumps between samples';
     if (i >= 120 && d(i - 120, i) > V * 3.1 + RULES.slack) return 'faster than the vehicle';
   }
-  // through every ring, in order (a ring may be met on the same step as the one before)
+  // through every ring, in order (a ring may be met on the same step as the one before). Going past one is allowed and costs
+  // time (c.miss, seconds: src/fun/race-rules.js missCosts), which the recording shows as standing still that long: so a run may
+  // have missed as many as it stood still for. The last one, the finish, always counts
   const flat = c.mode === 'bike';
-  let j = 0;
+  let still = 0; for (let i = 4, run = 0; i <= H.length; i += 4) { if (i < H.length && H[i] === H[i - 4] && H[i + 1] === H[i - 3] && H[i + 2] === H[i - 2]) run++; else { if (run >= 14) still += run / 10 + 0.15; run = 0; } }
+  let at = new Map([[0, 0]]);   // seconds paid for missed rings -> the earliest step you can be on with that many
+  const next = new Int32Array(n + 1);
   for (let k = 0; k < c.rings.length; k++) {
-    const [rx, ry, rz, R] = c.rings[k], tol = R * RULES.ringK + RULES.ringSlack;
-    for (; j < n - 1; j++) { const a = j * 4, b = a + 4; if (segDist(H[a] / 10, H[a + 1] / 10, H[a + 2] / 10, H[b] / 10, H[b + 1] / 10, H[b + 2] / 10, rx, ry, rz, flat) <= tol) break; }
-    if (j >= n - 1) return `misses ring ${k + 1}`;
+    const [rx, ry, rz, R] = c.rings[k], tol = R * RULES.ringK + RULES.ringSlack, cost = k < c.rings.length - 1 && c.miss ? c.miss[k] : Infinity, to = new Map(), A = c.alt && c.alt[k], tolA = A ? A[3] * RULES.ringK + RULES.ringSlack : 0;   // (alt: a short cut's gate counts as well)
+    next[n - 1] = n; for (let j = n - 2; j >= 0; j--) { const a = j * 4, b = a + 4; next[j] = segDist(H[a] / 10, H[a + 1] / 10, H[a + 2] / 10, H[b] / 10, H[b + 1] / 10, H[b + 2] / 10, rx, ry, rz, flat) <= tol || (A && segDist(H[a] / 10, H[a + 1] / 10, H[a + 2] / 10, H[b] / 10, H[b + 1] / 10, H[b + 2] / 10, A[0], A[1], A[2], flat) <= tolA) ? j : next[j + 1]; }
+    for (const [paid, j] of at) { const p = next[j]; if (p < n - 1 && p < (to.get(paid) ?? n)) to.set(paid, p); const q = paid + cost; if (q <= still && j < (to.get(q) ?? n)) to.set(q, j); }
+    if (!to.size) return `misses ring ${k + 1}`; at = to;
   }
   const [ex, ey, ez, eR] = c.rings[c.rings.length - 1], e = H.length - 4;
   if (Math.hypot(H[e] / 10 - ex, flat ? 0 : H[e + 1] / 10 - ey, H[e + 2] / 10 - ez) > eR * RULES.ringK + RULES.endSlack) return 'does not end at the finish';

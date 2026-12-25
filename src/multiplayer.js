@@ -308,7 +308,7 @@ export class Multiplayer {
 
   update(dt) {
     const g = this.g, P = g.player, now = performance.now();
-    if (g.state === 'play' && g.input.wasPressed('KeyH')) this.wave();
+    if (g.state === 'play' && g.input.wasPressed('KeyH')) { if (P.riding && P.onBell) P.onBell(); else this.wave(); }   // (on the bike H is the bell)
     for (const r of this.peers.values()) r.update(dt, now, g.indoors ? null : g.surface, g.camera.position);
     if (!this.room) return;
     // send ~10 times a second while moving, once a second while still

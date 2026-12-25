@@ -194,12 +194,14 @@ export class Gadgets {
     // (the Shift you ran up the wall with is still a run as you come over the top: let go of it, or land, before it swings.
     // It used to throw you off the very roof you had climbed)
     if (!shift || air.mode === 'roof' || !air.mode) this.ranUp = false; else if (air.mode === 'wall') this.ranUp = true;
-    const held = this.mouse.r || this.ui.touch.swing || (shift && !!airborne && !this.ranUp);
+    // (a race with its own hooks, the balloons of src/fun/swing-rules.js: one button, any of them, from anywhere)
+    const race = this.hooks, held = this.mouse.r || this.ui.touch.swing || (race ? shift || this.mouse.l || I.keys.has('Space') : shift && !!airborne && !this.ranUp);
     C.ax = ax; C.ay = ay; C.camYaw = camYaw; C.sprint = I.isSprint();
     C.jump = I.wasPressed('Space'); C.jumpHeld = I.keys.has('Space');
     C.swingHeld = held; C.swingPress = held && !this.prevSwing; this.prevSwing = held;
     C.launch = this.mouse.lPress || this.ui.touch.launch;
     C.dive = I.keys.has('KeyC') || I.keys.has('ControlLeft') || I.keys.has('ControlRight');
+    if (race) { C.jump = C.launch = false; race.steer(C, air.mode ? air.com : this.g.player.pos, air.vel); }
     return C;
   }
   playerUpdate(orig, dt, input, camYaw, ext) {
@@ -226,7 +228,7 @@ export class Gadgets {
     }
     if (can && !P.boarding && !P.riding && !(P.stun > 0)) {   // (not while held still: a race countdown, a knock)
       if (C.jump && P.onGround) { input.pressed.delete('Space'); air.jump(this.suit.boosted ? 15 : 10.5); const r = air.update(dt, C); this.last.copy(P.pos); return r; }
-      if (C.swingPress) { air.swingFromGround(C); const r = air.update(dt, C); this.last.copy(P.pos); return r; }
+      if (C.swingPress || (this.hooks && C.swingHeld)) { air.swingFromGround(C); const r = air.update(dt, C); this.last.copy(P.pos); return r; }
       if (C.launch && this.target) { air.take(); air.pointLaunch(this.target); const r = air.update(dt, C); this.last.copy(P.pos); return r; }
     }
     const b = P.boost, BM = 2.8;   // Boosted on foot: about 20 m/s flat out (the suit alone: x1.55)
@@ -276,7 +278,7 @@ export class Gadgets {
       if (I.wasPressed('KeyR') && !(g.fun && g.fun.busy && g.fun.busy()) && !this.cannon.busy && !g.activities.chimeUI && !(g.interiors && g.interiors.inside)) this.cycleSuit();
       // what a point launch would reach
       this.tgT -= dt;
-      if (this.suit.on && this.canAct() && !g.player.boarding && !g.player.riding && (!air.mode || air.mode === 'air' || air.mode === 'roof' || air.mode === 'swing')) {
+      if (this.suit.on && !this.hooks && this.canAct() && !g.player.boarding && !g.player.riding && (!air.mode || air.mode === 'air' || air.mode === 'roof' || air.mode === 'swing')) {
         if (this.tgT <= 0) {
           this.tgT = 0.08;
           const com = air.mode ? air.com : new THREE.Vector3(g.player.pos.x, g.player.pos.y + COM, g.player.pos.z);

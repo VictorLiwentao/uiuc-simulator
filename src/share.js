@@ -5,7 +5,7 @@
 // picker lists a shared spot first (spot() / arrived()), and a challenge puts the time to beat in the race HUD and on the
 // finish card for the rest of the visit (races.js reads challenge). Every parameter is checked (known courses only,
 // finite numbers kept on the map), then taken out of the address bar so a reload doesn't open the link again.
-import { COURSES, MODES, modeOf } from './fun/races.js';
+import { MODES, modeOf, netId, byNet } from './fun/races.js';
 import { fmtTime } from './fun/ui.js';
 import { shortName } from './spawns.js';
 import { isTouch } from './config.js';
@@ -25,7 +25,7 @@ export const DARES = {
 export function linkedSpot(search = location.search) {
   const q = new URLSearchParams(search), race = q.get('race'), at = q.get('at'), D = DARES[q.get('game')];
   if (D) return { x: D.at[0], z: D.at[1] };
-  if (race != null) { const c = COURSES.find(x => x.id === race); return c ? { x: c.pad[0], z: c.pad[1] } : null; }
+  if (race != null) { const c = byNet(race); return c ? { x: c.pad[0], z: c.pad[1] } : null; }
   if (at != null) { const v = at.split(',').map(Number); return v.length >= 2 && Number.isFinite(v[0]) && Number.isFinite(v[1]) ? { x: v[0], z: v[1] } : null; }
   return null;
 }
@@ -73,10 +73,10 @@ export class Share {
     if (id != null) {
       if (Object.hasOwn(DARES, id)) { const b = Math.floor(Number(q.get('beat'))), beat = q.has('beat') && b > 0 && b <= DARES[id].max ? b : null; this.challenge = { id, beat }; this.pending = { kind: 'game', id, beat }; }
     } else if (race != null) {
-      const c = COURSES.find(x => x.id === race);
+      const c = byNet(race);
       if (c) {
-        // a time no one could do (under half of gold) or over the five-minute limit is left out; the race still stands
-        const b = Number(q.get('beat')), beat = q.has('beat') && Number.isFinite(b) && b >= c.medals[0] * 0.5 && b <= 300 ? Math.round(b * 100) / 100 : null;
+        // (a time from an older layout of the course says nothing about this one.) A time no one could do (under half of gold) or over the five-minute limit is left out; the race still stands
+        const b = Number(q.get('beat')), beat = q.has('beat') && race === netId(c) && Number.isFinite(b) && b >= c.medals[0] * 0.5 && b <= 300 ? Math.round(b * 100) / 100 : null;
         this.challenge = { id: c.id, beat };
         this.pending = { kind: 'race', c, beat };
       }
@@ -155,7 +155,7 @@ export class Share {
   base() { return LIVE ? SITE : location.origin + location.pathname; }
   // a finished race: "beat my time"
   race(c, t, anchor) {
-    const url = `${this.base()}?race=${encodeURIComponent(c.id)}&beat=${(+t).toFixed(2).replace(/\.?0+$/, '')}`;
+    const url = `${this.base()}?race=${encodeURIComponent(netId(c))}&beat=${(+t).toFixed(2).replace(/\.?0+$/, '')}`;
     return this.send('race', url, `I finished ${c.name} in ${fmtTime(t)} in UIUC Simulator. Beat it!`, anchor);
   }
   // a finished game: "beat my score"

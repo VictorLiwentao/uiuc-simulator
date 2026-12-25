@@ -22,6 +22,9 @@
 //           for something to swing from the whole time
 //   splat   stuck to a wall like a pancake, then the slow slide down
 //   hidden  inside a cannon
+// H.hooks, when a race sets it (the balloons of the Green Street Swing, src/fun/swing-rules.js), is asked first for something to
+// hang from: pick(com, vel, ctl) -> { i, p, len } or null. A line on a hook winds in or pays out to len, so the bottom of the
+// swing is where the course wants it, and the gold moment is the narrower FEEL.hook. H.hooks.caught(i) and let(i, how) hear of it.
 // H.onMove(kind, arg), when something sets it (the combo, src/skystreak.js), hears the moves that count, as they
 // happen: swing (a web caught), zip, pull (a point launch), launch, release, perfect, flip (arg: the flip), wall, kick,
 // vault. It only listens: nothing here depends on it.
@@ -42,8 +45,11 @@ const SWING = { step: 1 / 90, pull: 130, stretch: 3, keep: 0.8, skim: 0.7, brake
 // The feel. gold: let go now and it is a perfect release (climbing between these angles, rad, at this speed or more; the
 // line shows it); float: the share of gravity near the top of the arc after a release, while you rise or fall slower than
 // floatV; bank: how far the camera leans into a turn (rad, at most); skim: feet this near the ground at this speed
-// throw up leaves
-const FEEL = { gold: [0.22, 1.1, 11], float: 0.6, floatV: 5.5, bank: 0.075, skim: [1.9, 13] };
+// throw up leaves; hook, wind, haul: the same moment on a race's hook, how fast its line winds to its length (m/s, and more for
+// each m there is to wind in), and how
+// hard it hauls you down to it when you catch it from above (m/s2)
+const FEEL = { gold: [0.22, 1.1, 11], hook: [0.42, 0.95, 11], wind: 20, windMore: 0.9, haul: 52, float: 0.6, floatV: 5.5, bank: 0.075, skim: [1.9, 13] };
+const STILL = { wish: new THREE.Vector3(), camFwd: new THREE.Vector3(0, 0, 1), ax: 0, ay: 0, camYaw: 0, sprint: false, jump: false, jumpHeld: false, swingHeld: false, swingPress: false, launch: false, dive: false };
 const VAULT = 0.5;            // seconds after a vault in which a ledge is climbed over instead of caught again
 const CALM = !!(globalThis.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 const UP = new THREE.Vector3(0, 1, 0), PIV = new THREE.Vector3(0, COM, 0), XA = new THREE.Vector3(1, 0, 0), YA = new THREE.Vector3(0, 1, 0), ZA = new THREE.Vector3(0, 0, 1);
@@ -80,6 +86,7 @@ export class Air {
     this.poser = new Poser();
     this.lines = [new WebLine(H.g.scene), new WebLine(H.g.scene)];
     this.landing = null; this.onLand = null; this.guide = null;
+    this.hook = null; this.still = false;   // (the race's hook you hang from; held where you stand)
     this.cam = { dist: 0, fov: 0, pitch: 0, roll: 0, shake: 0, follow: 1, override: null };
     this.camT = { dist: 0, fov: 0, pitch: 0, roll: 0 }; this.turn = 0; this.lastA = null; this.row = 0; this.floatT = 0; this.skimT = 0; this.gold = false;   // where the camera's feel is heading (easeCam)
     this.slip = new THREE.Vector3();              // a jump in position still to be shown (hop)
@@ -88,7 +95,7 @@ export class Air {
     this.wings = new Wings(H.g.scene); this.canopy = new Canopy(H.g.scene); this.turnRate = 0; this.chute = false; this.pg = null;
   }
   get boosted() { return this.H.suit.on && !!this.H.suit.boosted; }
-  get maxV() { return this.boosted ? 66 : MAXV; }
+  get maxV() { return this.H.hooks ? this.H.hooks.top : this.boosted ? 66 : MAXV; }
   get active() { return !!this.mode; }
   get sky() { return this.H.sky; }
   // ------------------------------------------------------------------ taking over / handing back
@@ -118,7 +125,7 @@ export class Air {
     if (this.mode === m) return;
     if (this.mode === 'glide') this.wings.close();
     if (this.mode === 'para' || this.mode === 'paraG') this.canopy.close();
-    this.mode = m; this.mt = 0;
+    this.mode = m; this.mt = 0; if (m !== 'swing') this.hook = null;
     bus.emit('air', { mode: m || null });
   }
   toGround() {
@@ -157,7 +164,7 @@ export class Air {
   }
   // ------------------------------------------------------------------ entry points
   jump(vy) { this.take(); this.vel.y = vy; this.setMode('air'); this.H.audio.launch(); }
-  swingFromGround(ctl) { this.take(); this.vel.y = 8.5; this.setMode('air'); if (!this.attach(ctl)) this.H.audio.launch(); }
+  swingFromGround(ctl) { this.take(); if (this.H.hooks) return this.pullUp(); this.vel.y = 8.5; this.setMode('air'); if (!this.attach(ctl)) this.H.audio.launch(); }
   wallRun(n, top, speed) { this.take(); this.enterWall(n, top, speed); }
   hide(at) { this.take(); this.com.copy(at); this.vel.set(0, 0, 0); this.setMode('hidden'); this.P.obj.visible = false; for (const l of this.lines) l.off(); }
   launchBall(from, v) {
@@ -173,7 +180,7 @@ export class Air {
   // ------------------------------------------------------------------ web actions
   attach(ctl, loud = true) {
     const H = this.H, fl = this.floorAt(this.com.x, this.com.z, this.com.y - COM)[0];
-    const a = findAnchor(this.sky, this.g.trees, this.com, this.vel, ctl.camFwd, ctl.wish, this.side, fl, this.boosted);
+    const race = H.hooks && H.hooks.pick(this.com, this.vel, ctl), a = race ? this.onHook(race) : H.hooks ? null : findAnchor(this.sky, this.g.trees, this.com, this.vel, ctl.camFwd, ctl.wish, this.side, fl, this.boosted);
     const arm = (s) => this.P.char.arms.findIndex(x => (s > 0 ? x.s < 0 : x.s > 0));   // the arm on that side (s +1: right)
     if (!a) {
       if (!loud) { this.missCd = 0.3; return false; }   // a held button retrying: quietly
@@ -188,10 +195,17 @@ export class Air {
     this.side = -a.side; this.arm = Math.max(0, arm(a.side));
     this.L = this.com.distanceTo(this.anchor); this.pivot.copy(this.anchor);
     this.lines[0].shoot(this.poser.hand(this.arm, _b), this.anchor, 280);
-    this.setMode('swing'); this.flip = null; this.stuck = false; this.below = this.com.y < this.anchor.y - 1.5; this.backT = 0; this.risen = false;
+    this.setMode('swing'); this.hook = race || null; if (race) H.hooks.caught(race.i);
+    this.flip = null; this.stuck = false; this.below = this.com.y < this.anchor.y - 1.5; this.backT = 0; this.risen = false;
     H.audio.thwip(); H.ui.learn('swing'); this.tell('swing');
     return true;
   }
+  // off the street (a roof, a wall) in a race: the next hook pulls you up to it in one long leap, over whatever is in the way
+  pullUp() {
+    const H = this.H, u = H.hooks.up(this.com); if (!u) return; for (const l of this.lines) l.release();
+    this.arm = 0; this.lines[0].shoot(this.poser.hand(0, _b), _c.set(u.p.x, u.p.y, u.p.z), 320); this.vel.set(u.v.x, u.v.y, u.v.z); this.com.y += 0.1; this.landing = null; this.extra.identity(); this.dropT = this.drop = 0; this.vaultT = 0.35; this.setMode('air'); this.missCd = 0.25; this.punch = 4; H.audio.launch(); H.audio.zip(); this.tell('pull');
+  }
+  onHook(q) { _c.subVectors(q.p, this.com); const s = _c.x * Math.cos(this.facing) + _c.z * Math.sin(this.facing); return { p: q.p, n: this._up0 || (this._up0 = new THREE.Vector3()), kind: 'hook', side: Math.abs(s) > 3 ? Math.sign(s) : this.side }; }
   webZip(ctl) {
     const H = this.H; this.zipCd = 0.6;
     const d = _a.copy(ctl.camFwd); d.y = clamp(d.y + 0.12, 0.08, 0.6); d.normalize();
@@ -217,7 +231,7 @@ export class Air {
   // letting go now would be: 0 nothing, 1 a good release (past the bottom, rising), 2 a perfect one
   timing() {
     const v = this.vel, x = this.com.x - this.pivot.x, z = this.com.z - this.pivot.z; if (!(v.y > 0.5 && x * v.x + z * v.z > 0 && this.mt > 0.25)) return 0;
-    const climb = Math.atan2(v.y, Math.hypot(v.x, v.z)), G = FEEL.gold; return climb > G[0] && climb < G[1] && v.length() > G[2] ? 2 : 1;
+    const climb = Math.atan2(v.y, Math.hypot(v.x, v.z)), G = this.hook ? FEEL.hook : FEEL.gold; return climb > G[0] && climb < G[1] && v.length() > G[2] ? 2 : 1;
   }
   release(ctl, auto = false) {
     const H = this.H; this.lines[0].release();
@@ -230,7 +244,7 @@ export class Air {
       if (!B) { const hz = Math.hypot(v.x, v.z); if (hz > 1) { const k = g * (perfect ? 2.6 : 1.4) / hz; v.x += v.x * k; v.z += v.z * k; } }   // the boost goes forward
     }
     if (v.length() > this.maxV) v.setLength(this.maxV);
-    this.setMode('air');
+    const hk = this.hook; this.setMode('air'); if (hk) H.hooks.let(hk.i, how, v, this.com);
     H.audio.release(perfect, this.row);
     if (good) this.tell(perfect ? 'perfect' : 'release');
     if (perfect) { this.startFlip(); this.punch = 7; H.ui.perfect(); }
@@ -397,8 +411,8 @@ export class Air {
     if (suit) {
       if (ctl.swingPress || (ctl.swingHeld && this.mt > 0.18 && this.missCd <= 0)) {
         // nothing to swing from up here: the regular suit glides instead (and keeps looking)
-        const canGlide = !this.boosted && v.y < 4 && this.com.y - COM - this.floorAt(this.com.x, this.com.z, this.com.y - COM)[0] > 2.5;
-        if (this.attach(ctl, ctl.swingPress && !canGlide)) return this.updSwing(0, ctl);
+        const canGlide = !this.boosted && !H.hooks && v.y < 4 && this.com.y - COM - this.floorAt(this.com.x, this.com.z, this.com.y - COM)[0] > 2.5;
+        if (this.attach(ctl, ctl.swingPress && !canGlide && !H.hooks)) return this.updSwing(0, ctl);
         if (canGlide && ctl.swingHeld) return this.startGlide();
       }
       if (ctl.jump && this.zipCd <= 0) this.webZip(ctl);
@@ -447,7 +461,7 @@ export class Air {
     if (engaged && !this.clearLine(this.com.distanceTo(this.anchor))) return this.release(ctl);
     const away = _r.x * v.x + _r.z * v.z > 0, hs = Math.hypot(v.x, v.z);
     // over the top of the anchor, or past one you never got below: let go
-    if (engaged && this.mt > 0.3 && away && (this.below ? this.com.y > A.y - 0.6 : dist > 6)) return this.release(ctl);
+    if (engaged && this.mt > 0.3 && away && (this.below ? this.com.y > A.y - 0.6 : dist > (this.hook ? 40 : 6))) return this.release(ctl);
     // the far end of the swing: with the stick forward the line lets go there and the next one is looked for, so just
     // holding on works; without it you swing back and forth
     if (away && v.y > 1.5) this.risen = true; else if (!away) this.risen = false;
@@ -471,14 +485,15 @@ export class Air {
   }
   // one short step of the pendulum: speeds only (move() does the moving, so nothing is ever pulled through a wall)
   swingStep(h, ctl, engaged) {
-    const v = this.vel, A = this.pivot; v.y -= GRAV * h; if (engaged) this.sidle(h, ctl);
+    const v = this.vel, A = this.pivot; v.y -= (this.hook && !this.below ? FEEL.haul : GRAV) * h; if (engaged) this.sidle(h, ctl);
     const rn = _r.subVectors(this.com, A), d = rn.length() || 1; rn.divideScalar(d);
     if (!this.below && this.com.y < A.y - 1.5) { this.below = true; this.L = d; }   // (a catch from above: free until you are under it)
     const on = engaged && this.below;
     if (!on) this.steer(h, ctl, 1);
     else {
-      if (d < this.L) this.L = Math.max(3.5, d);                      // the line takes up its own slack
-      const tug = this.mt < 0.4 ? SWING.tug : 0;
+      const hk = this.hook; if (hk) { const w = (FEEL.wind + Math.max(0, this.L - hk.len) * FEEL.windMore) * h; this.L += clamp(hk.len - this.L, -w, w); }   // (a race's line: to its own length, in or out)
+      else if (d < this.L) this.L = Math.max(3.5, d);                      // the line takes up its own slack
+      const tug = this.mt < 0.4 && !hk ? SWING.tug : 0;
       if (tug) this.L = Math.max(3.5, this.L - tug * h);
       // pump along the swing (more holding forward), and steer the swing plane with the stick
       _a.copy(v).addScaledVector(rn, -v.dot(rn)); let vt = _a.length();
@@ -591,6 +606,7 @@ export class Air {
       v.copy(n).multiplyScalar(9.5).addScaledVector(_a, 4); v.y = 8.5; this.wallCd = 0.2;
       this.setMode('air'); if (Math.random() < 0.6) this.startFlip(); H.audio.launch(); this.tell('kick'); return;
     }
+    if (H.hooks && (ctl.swingPress || (ctl.swingHeld && this.mt > 0.3))) { this.com.addScaledVector(n, 0.3); this.pullUp(); return; }
     if (ctl.swingPress) { v.copy(n).multiplyScalar(6); v.y = 7; this.setMode('air'); this.attach(ctl); return; }
     if (ctl.dive) { v.copy(n).multiplyScalar(2.5); this.setMode('air'); return; }
     this.com.addScaledVector(v, dt);
@@ -614,7 +630,9 @@ export class Air {
     if (Math.random() < 0.5) this.startFlip();
   }
   updRoof(dt, ctl) {
+    if (this.still) ctl = STILL;   // (a race's countdown, on a roof's edge)
     const H = this.H, suit = H.suit.on, v = this.vel, P = this.P;
+    if (H.hooks && (ctl.swingPress || (ctl.swingHeld && this.mt > 0.15))) { this.pullUp(); return; }
     if (suit && ctl.swingPress) { v.y = 8.5; this.setMode('air'); if (this.attach(ctl)) return; return; }
     if (ctl.jump) { v.y = suit ? 11 : 5; this.setMode('air'); H.audio.launch(); return; }
     if (suit && ctl.launch && H.target) { this.pointLaunch(H.target); return; }
@@ -670,7 +688,7 @@ export class Air {
     this.setMode('land');
   }
   updLand(dt, ctl) {
-    const L = this.landing, H = this.H, v = this.vel; L.t += dt;
+    const L = this.landing, H = this.H, v = this.vel; L.t += dt; if (H.hooks && (ctl.swingHeld || ctl.swingPress) && L.t > 0.3) { this.pullUp(); return; }
     const u = clamp(L.t / L.dur, 0, 1);
     // slide along whatever speed is left
     const fr = L.kind === 'roll' ? Math.max(4.8, (L.hs - (H.suit.on ? 11 : 7)) / L.dur) / 4 : L.kind === 'face' ? 5 : L.kind === 'tumble' ? 2.4 : 8;

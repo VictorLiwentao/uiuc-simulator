@@ -14,7 +14,7 @@ import { API, REPORT, READ } from '../api.js';
 import { SIDES, SIDE, CUP } from './rules.js';
 import { CSS, CUP_ICON, FLAG, disc, ordinal, who, ch1, weekLabel, left, dayName, boardRows, sideRow, pickGrid, lastWeek, nameNote, cupNote, padHint, ranks } from './view.js';
 import { studyHours } from './rules.js';
-import { COURSES, MODES, modeOf } from '../fun/races.js';
+import { COURSES, MODES, modeOf, netId } from '../fun/races.js';
 import { fmtTime, esc } from '../fun/ui.js';
 import { isTouch } from '../config.js';
 
@@ -93,10 +93,10 @@ export class Compete {
     const body = JSON.stringify({ id, mode: r.mode, t, rec: r.rec, n: this.nameOn() && this.g.mp ? this.g.mp.name : '' });
     return (async () => {
       try {
-        let res = await fetch(`${API}/board/${c.id}`, { method: 'POST', body });
-        if (res.status === 404) { fetch(`${API}/ghost/${c.id}`, { method: 'POST', body }).catch(() => {}); return null; }   // (a server from before the boards)
+        let res = await fetch(`${API}/board/${netId(c)}`, { method: 'POST', body });
+        if (res.status === 404) { fetch(`${API}/ghost/${netId(c)}`, { method: 'POST', body }).catch(() => {}); return null; }   // (a server from before the boards)
         const d = res.ok ? await res.json() : null;
-        if (d && d.week && this.board && this.board.courses[c.id]) { this.board.courses[c.id].me = { t: d.week.t, rank: d.week.rank }; this.refresh(); }
+        if (d && d.week && this.board && this.board.courses[netId(c)]) { this.board.courses[netId(c)].me = { t: d.week.t, rank: d.week.rank }; this.refresh(); }
         return d && d.week ? d : null;
       } catch { return null; }
     })();
@@ -223,7 +223,7 @@ export class Compete {
     const lastCard = lw && lw.win ? `<div class="gm-card"><h3>Last week's cup · ${esc(weekLabel(lw.week).replace('Week of ', ''))}</h3>
       ${lw.sides.slice(0, 3).map((r, i) => `<div class="hc-row${i === 0 ? ' first' : ''}" title="${esc(SIDE[r.id].name)}"><span class="rk">${i === 0 ? CUP_ICON.replace('<svg', '<svg style="width:1.2em;height:1.2em;vertical-align:-3px"') : i + 1}</span>${disc(r.id)}<span class="nm"><b>${esc(SIDE[r.id].short)}</b><span>${ch1(r.pts)} study hours · ${r.n} player${r.n > 1 ? 's' : ''}</span></span><span class="sc"><b>${ch1(r.score)}</b><span>per player</span></span></div>`).join('')}</div>` : '';
     const boards = !B ? '' : `<h2 class="gm-h hc-h2">Race boards</h2><div class="gm-sub">This week's fastest on every course${B.ends ? ` · ${left(B.ends)}` : ''}. Races count when you finish them, whatever ghost you chase.</div>
-      <div class="hc-boards">${COURSES.map(c => { const X = B.courses[c.id]; if (!X) return ''; const M = MODES[modeOf(c)], L = X.last && X.last.top && X.last.top[0];
+      <div class="hc-boards">${COURSES.map(c => { const X = B.courses[netId(c)]; if (!X) return ''; const M = MODES[modeOf(c)], L = X.last && X.last.top && X.last.top[0];
         return `<div class="hc-board" id="hc-b-${c.id}" style="--mc:${M.col}"><div class="k">${esc(M.kick)}</div><h4>${esc(c.name)}</h4>
           ${X.top.length ? `<div class="of">${X.of} racer${X.of > 1 ? 's' : ''} this week</div>${boardRows(X)}` : `<div class="none">Nobody has raced it this week. Be the first name on the board.</div>${X.me ? boardRows(X) : ''}`}
           ${L ? `<div class="lw">${CUP_ICON}<span>Last week: ${who(L.n)} · ${fmtTime(L.t)}</span></div>` : ''}
@@ -265,7 +265,7 @@ export class Compete {
 
   // ------------------------------------------------------------------ the Games tab's race cards
   raceRow(c) {
-    const X = this.up && this.board && this.board.courses[c.id]; if (!X) return '';
+    const X = this.up && this.board && this.board.courses[netId(c)]; if (!X) return '';
     const L = X.top[0];
     return `<div class="rw"><span>This week</span><span>${L ? `${fmtTime(L.t)} · ${who(L.n)}` : '<span class="hc-muted">Nobody yet</span>'}</span></div>
       ${X.me ? `<div class="rw"><span>Your rank this week</span><b>${ordinal(X.me.rank)} of ${X.of}</b></div>` : ''}
@@ -277,7 +277,7 @@ export class Compete {
     if (!p || !card || !card.el) return;
     p.then((d) => {
       if (!d || !d.week || !card.el.isConnected) return;
-      const w = d.week, X = this.board && this.board.courses[c.id], el = document.createElement('div');
+      const w = d.week, X = this.board && this.board.courses[netId(c)], el = document.createElement('div');
       el.className = 'hc-fin' + (w.rank <= 3 ? ' top' : '');
       el.innerHTML = `<div class="fk">This week's board</div><div class="fr"><b>${ordinal(w.rank)}</b> of ${w.of} racer${w.of > 1 ? 's' : ''}</div>
         <div class="fs">${w.pb ? (w.rank === 1 ? 'The fastest on campus this week!' : 'Your best this week') : `Your best this week is ${fmtTime(w.t)}`}${!this.nameOn() ? ' · shown as "A visitor"' : ''}</div>
@@ -299,7 +299,7 @@ export class Compete {
     if (!near) { if (this.pad) { this.pad = null; el.classList.remove('on'); } return; }
     if (this.pad === near.id && !force) return;
     this.pad = near.id;
-    const X = this.board.courses[near.id]; if (!X) { el.classList.remove('on'); return; }
+    const X = this.board.courses[netId(near)]; if (!X) { el.classList.remove('on'); return; }
     el.innerHTML = `<div class="k">${FLAG}This week</div><h4>${esc(near.name)}</h4>
       ${X.top.length ? boardRows(X, 5) : '<div class="none">Nobody has raced it this week yet. Finish it and your name tops the board.</div>'}
       <div class="f">${X.of ? `${X.of} racer${X.of > 1 ? 's' : ''} · ` : ''}${left(this.board.ends)} · ${padHint()}</div>`;
