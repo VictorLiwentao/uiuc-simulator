@@ -29,9 +29,20 @@ export function glint(u) { return u < 0.05 ? u / 0.05 : u < 0.34 ? (1 - (u - 0.0
 export const fade = (d) => (d >= SEE.far ? 0 : d <= SEE.full ? 1 : (SEE.far - d) / (SEE.far - SEE.full));
 
 // ---- lines of acorns
-export const LINE = { reach: { suit: 4, bike: 2.4, board: 2.6, foot: 1.8 }, see: 210, idle: 5, back: 420, bonus: 15, whole: 0.8 };   // taken within reach (m; fast things reach further); over after idle s without one; back after `back` s
+export const LINE = { reach: { suit: 4, bike: 2.4, board: 2.6, foot: 1.8 }, see: 210, idle: 5, back: 420, bonus: 15, whole: 0.8, few: 3, soon: 15 };   // taken within reach (m; fast things reach further); over after idle s without one; back after `back` s
+// (fewer than `few`: you only brushed against it on your way somewhere else: what you took is back after `soon` s, the rest never went)
 // one acorn each, and a bonus for the share you got, whole from LINE.whole of them on: 25 to 40 for a line well flown
 export const lineWorth = (got, n) => (got ? got + Math.round(LINE.bonus * Math.min(1, got / n / LINE.whole)) : 0);
+// Following one line, whatever else you touch: every line counts for itself, so an acorn of a line that crosses yours is
+// one acorn more and ends nothing. take(i): the k-th you have; step(dt): true once, when it is over
+export class Run {
+  constructor(n) { this.n = n; this.on = false; this.got = 0; this.idle = 0; this.end = false; }
+  take(i) { if (!this.on) { this.on = true; this.got = 0; this.end = false; } this.idle = 0; const k = this.got++; this.end = this.got === this.n || (i === this.n - 1 && k > 0); return k; }
+  step(dt) { if (!this.on || (this.idle += dt) <= (this.end ? 0.9 : LINE.idle)) return false; this.on = false; return true; }
+  get brushed() { return this.got < LINE.few; }
+}
+// does a body whose way since the last frame went from (hx, hy, hz) back by (vx, vy, vz) touch an acorn (ax, ay, az) from it?
+export function touches(ax, ay, az, vx, vy, vz, reach) { const vl = vx * vx + vy * vy + vz * vz, u = vl > 1e-6 ? Math.min(1, Math.max(0, (ax * vx + ay * vy + az * vz) / vl)) : 0, ex = ax - vx * u, ez = az - vz * u; return ex * ex + ez * ez < reach * reach && Math.abs(ay - vy * u) < Math.max(2.4, reach); }
 const SCALE = [0, 2, 4, 5, 7, 9, 11];
 // the k-th you take is one step up a major scale; the start is chosen so that a line of n ends on the same bright note
 export const note = (k, n) => { const top = 21, s = Math.max(0, top - (n - 1)) + Math.min(k, n - 1); return 60 + 12 * Math.floor(s / 7) + SCALE[s % 7]; };

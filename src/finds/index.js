@@ -14,7 +14,7 @@ import { U } from '../env.js';
 import { Look } from './look.js';
 import { AREAS, STASHES, SIGNATURE } from './stashes.js';
 import { LINES } from './lines.js';
-import { KINDS, WORTH, SEE, LINE, hint, taken, byArea, count, phase, glint, fade, lineWorth, note } from './rules.js';
+import { KINDS, WORTH, SEE, LINE, hint, taken, byArea, count, phase, glint, fade, lineWorth, note, Run, touches } from './rules.js';
 import { SQUEAKS } from './squeaks.js';
 
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12), smooth = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -29,12 +29,12 @@ export class Finds {
     this.t = 0; this.pickT = 0; this.near = new Int16Array(32); this.nearN = 0; this.firm = new Uint8Array(STASHES.length); this.pops = []; this.flies = [];
     for (let i = 0; i < 4; i++) this.pops.push({ on: false, t: 0, s: null }); for (let i = 0; i < 10; i++) this.flies.push({ on: false, t: 0, x: 0, y: 0, z: 0 });
     this.chimeS = null; this.chimeN = 0; this.chimeQ = 0; this.said = 0; this.last = SQUEAKS.length * Math.random() | 0; this.quick = 0;
-    // the lines: where each is, which of its acorns are there, and the run you are on
+    // the lines: where each is, which of its acorns are there, and how you are doing on it (rules.js Run: each for itself)
     this.lines = LINES.map((l) => {
       const n = l.p.length / 3, p = Float32Array.from(l.p, v => v / 10); let x = 0, z = 0; for (let i = 0; i < n; i++) { x += p[i * 3] / n; z += p[i * 3 + 2] / n; }
-      let r = 0; for (let i = 0; i < n; i++) r = Math.max(r, Math.hypot(p[i * 3] - x, p[i * 3 + 2] - z)); return { l, n, p, x, z, r, gone: new Uint8Array(n), away: 0, near: false };
+      let r = 0; for (let i = 0; i < n; i++) r = Math.max(r, Math.hypot(p[i * 3] - x, p[i * 3 + 2] - z)); return { l, n, p, x, z, r, gone: new Uint8Array(n), away: 0, near: false, run: new Run(n) };
     });
-    this.run = { on: null, got: 0, idle: 0, end: false }; this.q = { x: 0, y: 0, z: 0 };
+    this.q = { x: 0, y: 0, z: 0 };
     if (game.passport) game.passport.add(this.section());
     this._areas = null;
   }
@@ -48,7 +48,7 @@ export class Finds {
   off() { const g = this.g, I = g.interiors; return g.state !== 'play' || !!g.space || !!g.indoors || !!(I && I.inside) || this.fun.busy() || !!this.fun.hands(); }
   update(dt) {
     const L = this.look, g = this.g; this.t += dt; if (this.quick > 0) this.quick -= dt;
-    if (this.off()) { if (this.run.on) this.finish(); if (!this.hid) { this.hid = true; L.begin(); L.end(0); } return; }
+    if (this.off()) { for (const o of this.lines) if (o.run.on) this.finish(o); if (!this.hid) { this.hid = true; L.begin(); L.end(0); } return; }
     this.hid = false; if ((this.pickT -= dt) <= 0) { this.pickT = 0.4; this.pick(); }
     L.begin(); this.stashes(dt); this.acorns(dt); L.end(U.uNightG.value);
   }
@@ -118,18 +118,17 @@ export class Finds {
 
   // ------------------------------------------------------------------ lines of acorns
   acorns(dt) {
-    const L = this.look, g = this.g, cam = g.camera, c = cam.position, P = g.player.pos, R = this.run, q = this.q, far2 = LINE.see * LINE.see;
+    const L = this.look, g = this.g, cam = g.camera, c = cam.position, P = g.player.pos, q = this.q, any = this.following(), far2 = LINE.see * LINE.see;
     // the way your body went since the last frame (fast in the suit: the acorn lies between two frames)
-    const hx = P.x, hy = P.y + 1, hz_ = P.z; let vx = q.x - hx, vy = q.y - hy, vz = q.z - hz_, vl = vx * vx + vy * vy + vz * vz; if (vl > 100) vx = vy = vz = vl = 0;
+    const hx = P.x, hy = P.y + 1, hz_ = P.z; let vx = q.x - hx, vy = q.y - hy, vz = q.z - hz_; if (vx * vx + vy * vy + vz * vz > 100) vx = vy = vz = 0;
     for (const o of this.lines) {
-      if (o.away > 0) { o.away -= dt; if (o.away <= 0) { if ((o.x - P.x) ** 2 + (o.z - P.z) ** 2 < (o.r + 40) ** 2) o.away = 5; else o.gone.fill(0); } }
+      if (o.away > 0) { o.away -= dt; if (o.away <= 0) { if (o.run.on || (o.x - P.x) ** 2 + (o.z - P.z) ** 2 < (o.r + 40) ** 2) o.away = 5; else o.gone.fill(0); } }
       if (!o.near) continue; const p = o.p, n = o.n, reach = LINE.reach[o.l.how];
       for (let i = 0; i < n; i++) {
         if (o.gone[i]) continue; const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2], dx = x - c.x, dy = y - c.y, dz = z - c.z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > far2) continue; const d = Math.sqrt(d2);
         if (d < 60) {
-          const ax = x - hx, ay = y - hy, az = z - hz_, u = vl > 1e-6 ? Math.min(1, Math.max(0, (ax * vx + ay * vy + az * vz) / vl)) : 0, ex = ax - vx * u, ez = az - vz * u, ey = Math.abs(ay - vy * u);
-          if (ex * ex + ez * ez < reach * reach && ey < Math.max(2.4, reach)) { this.pluck(o, i); continue; }
-          if (i === 0 && !R.on) this.tellLine(o, d);
+          if (touches(x - hx, y - hy, z - hz_, vx, vy, vz, reach)) { this.pluck(o, i); continue; }
+          if (i === 0 && !any) this.tellLine(o, d);
         }
         const k = 1.55 * (1 + Math.min(1, d / 110)) * smooth((LINE.see - d) / 40); L.addAcorn(x, y - 0.27 * k + 0.09 * Math.sin(this.t * 2.2 - i * 0.7), z, this.t * 1.7 - i * 0.5, k);
         // a shimmer runs along it, the way to go
@@ -138,21 +137,23 @@ export class Finds {
     }
     q.x = hx; q.y = hy; q.z = hz_;
     for (const f of this.flies) { if (!f.on) continue; f.t += dt; const u = f.t / 0.2; if (u >= 1) { f.on = false; continue; } const e = u * u; L.addAcorn(f.x + (hx - f.x) * e, f.y + (hy - 0.3 - f.y) * e, f.z + (hz_ - f.z) * e, f.t * 30, 1.7 * (1 - 0.75 * u)); }
-    if (R.on && ((R.idle += dt) > (R.end ? 0.9 : LINE.idle))) this.finish();
+    for (const o of this.lines) if (o.run.step(dt)) this.finish(o);
   }
+  following() { for (const o of this.lines) if (o.run.on) return true; return false; }
   pluck(o, i) {
-    const R = this.run, F = this.fun, p = o.p; if (R.on && R.on !== o) this.finish(); if (!R.on) { R.on = o; R.got = 0; R.end = false; }
-    o.gone[i] = 1; R.idle = 0; const k = R.got++; if (i === o.n - 1 || R.got === o.n) R.end = true;
+    const F = this.fun, p = o.p, k = o.run.take(i); o.gone[i] = 1;
     const f = this.flies.find(f => !f.on); if (f) { f.on = true; f.t = 0; f.x = p[i * 3]; f.y = p[i * 3 + 1] - 0.3; f.z = p[i * 3 + 2]; }
     F.fx.burst('spark', p[i * 3], p[i * 3 + 1], p[i * 3 + 2], 5, { speed: 2.2, up: 0.4, size: 0.26, life: 0.5 });
     const m = note(k, o.n), S = F.sfx; S.tone(hz(m), 0, 0.42, 'triangle', 0.062, 0.004); S.tone(hz(m + 12), 0.01, 0.3, 'sine', 0.026, 0.004); if (k % 2) S.tone(hz(m - 12), 0, 0.3, 'sine', 0.03, 0.006);
   }
   // the end of a line: a small flourish if you had most of it, the acorns, and it comes back in a while
-  finish() {
-    const R = this.run, o = R.on; if (!o) return; const F = this.fun, n = o.n, got = this.lastGot = R.got, well = got >= n * LINE.whole, S = F.sfx, best = F.s.lines[o.l.id] || 0; R.on = null; o.gone.fill(1); o.away = well ? LINE.back : 90;
+  finish(o) {
+    const R = o.run, F = this.fun, n = o.n, got = this.lastGot = R.got, well = got >= n * LINE.whole, S = F.sfx, best = F.s.lines[o.l.id] || 0; R.on = false;
+    if (R.brushed) { o.away = LINE.soon; F.award(got, '', { quiet: true, noFx: true }); return; }
+    o.gone.fill(1); o.away = well ? LINE.back : 90;
     if (well) { const m = note(n - 1, n); [0, 4, 7, 12].forEach((d, i) => S.tone(hz(m - 12 + d), i * 0.07, 0.9, 'triangle', 0.045, 0.006)); S.bell(hz(m), 0.05, 0.28); const P = this.g.player.pos; F.fx.burst('star', P.x, P.y + 1.4, P.z, 16, { speed: 3.5 }); }
     if (got > best) { F.s.lines[o.l.id] = got; F.save(); }
-    if (got > 1) { F.ui.callout(got === n ? `All ${n}!` : `${got} of ${n}`, well ? '#ffd28a' : '#f4ead8'); F.award(lineWorth(got, n), 'Acorn line', { quiet: true, noFx: true }); if (well && best < n * LINE.whole && !this.off()) this.g.hud.toast(o.l.name, `An acorn line, ${got} of ${n}.`, 3000, { ambient: true }); } else F.award(1, '', { quiet: true, noFx: true });
+    F.ui.callout(got === n ? `All ${n}!` : `${got} of ${n}`, well ? '#ffd28a' : '#f4ead8'); F.award(lineWorth(got, n), 'Acorn line', { quiet: true, noFx: true }); if (well && best < n * LINE.whole && !this.off()) this.g.hud.toast(o.l.name, `An acorn line, ${got} of ${n}.`, 3000, { ambient: true });
     bus.emit('acorns', { id: o.l.id, got, of: n });
   }
   // the first line of each sort says what it is
