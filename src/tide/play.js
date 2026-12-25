@@ -14,7 +14,7 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sin = Math.sin, cos = Ma
 let seed = 1; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 export const WALLS = [1, 2, 3, 4, 5, 6, 7, 9, 11, 12, 13, 14, 17, 18, 19, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115];
 // day: '2026-12-24' (daily.js chicago()): which wall it is
-export const wallOf = (day) => WALLS[((Math.round(Date.parse(day + 'T12:00:00Z') / 864e5) * 7) % WALLS.length + WALLS.length) % WALLS.length];
+export const wallOf = (day) => { const n = Math.round(Date.parse(day + 'T12:00:00Z') / 864e5); if (!Number.isFinite(n)) throw new Error('High Tide: no such day ' + day); return WALLS[((n * 7) % WALLS.length + WALLS.length) % WALLS.length]; };   // day: '2026-12-24'
 // k: 'jug' holds, 'crumb' breaks soon after you take it, 'slide' runs along a rail, 'spin' sits on a turning wheel, 'spring' is a diving
 // board that throws you on, 'tube' the mouth of a slide (s: which edge)
 export function route(sd) {

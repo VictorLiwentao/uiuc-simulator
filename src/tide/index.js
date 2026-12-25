@@ -17,6 +17,7 @@ const DUCK = '<svg viewBox="0 0 24 24" width="26" height="26"><path fill="#ffd21
 const CSS = `
 .tide .ducks { display: flex; gap: 2px; align-items: center; background: rgba(12,22,40,.84); border-radius: 18px; padding: 6px 14px; } .tide .ducks svg { width: calc(30px * var(--s)); height: calc(30px * var(--s)); transition: opacity .3s, transform .3s; } .tide .ducks svg.off { opacity: .18; transform: scale(.7); }
 .tide .bar { position: absolute; right: calc(26px + var(--sar)); top: 24%; bottom: 20%; width: 12px; border-radius: 8px; background: rgba(12,22,40,.7); overflow: hidden; } .tide .bar i { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(180deg,#8be9ff,#1e8fc0); } .tide .bar b { position: absolute; left: 0; right: 0; height: 12px; margin-bottom: -6px; border-radius: 6px; background: #ff5f05; box-shadow: 0 0 0 2px #fff6e2; }
+.tide .name { top: 34%; } .tide .name b { font-size: calc(92px * var(--s)); text-shadow: 0 5px 0 #13294b, 0 0 34px rgba(12,22,40,.8); } .tide .name span { font-size: calc(22px * var(--s)); text-shadow: 0 2px 0 #13294b, 0 0 3px #13294b, 0 0 14px rgba(12,22,40,.95); } @media (max-height: 500px), (orientation: portrait) and (max-width: 700px) { .tide .name b { font-size: 60px; } .tide .name span { font-size: 17px; } }
 .tide.end .bar, .tide.in .bar { opacity: 0; } @media (orientation: portrait) and (max-width: 700px) { .tide .bar { right: 10px; } }
 `;
 
@@ -37,7 +38,7 @@ export class HighTide extends Stage {
   }
   // the wall of the day: the same for everyone, and a new one tomorrow
   hang() {
-    const day = chicago(), sd = wallOf(day); this.day = day; if (this.route && this.route.seed === sd) return; if (this.holds) { dropHolds(this.holds); dropHolds(this.nuts); } const R = this.route = route(sd); this.L = R.holds.map(h => ({ ...h })); this.holds = makeHolds(this.L); this.nuts = makeNuts(R.nuts.length); this.field.add(this.holds, this.nuts); this.field.updateMatrixWorld(true);
+    const day = chicago().day, sd = wallOf(day); this.day = day; if (this.route && this.route.seed === sd) return; if (this.holds) { dropHolds(this.holds); dropHolds(this.nuts); } const R = this.route = route(sd); this.L = R.holds.map(h => ({ ...h })); this.holds = makeHolds(this.L); this.nuts = makeNuts(R.nuts.length); this.field.add(this.holds, this.nuts); this.field.updateMatrixWorld(true);
   }
   start() { bus.emit('tide', { phase: 'start' }); this.field.visible = true; if (this.sign) this.sign.visible = false; this.hang(); clear(this.field); if (!this.warm && this.g.warmCompile) { this.warm = true; this.g.warmCompile(this.field); }
     this.play = new TidePlay(this.route); this.wire(); this.begin(true); }

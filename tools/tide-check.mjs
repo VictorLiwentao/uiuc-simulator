@@ -1,6 +1,7 @@
 // npm run tide: High Tide climbed without a browser. Every one of the walls (a new one each day): is there a way on from every hold,
 // even if you never touch a slide; can the bell be reached, how long does it take, and how far does somebody get who is slow and
 // crooked. The robots climb a few of the walls: today's, and others in turn (--all: every one of them, some minutes).
+import fs from 'node:fs'; import './finds/dom.mjs'; import { chicago } from '../src/daily.js';
 import { TidePlay, WALLS, wallOf, route, TOP, MEDALS, choose, BELL, CATCH } from '../src/tide/play.js';
 let bad = 0; const ok = (c, s) => { console.log(`${c ? 'ok ' : 'BAD'} ${s}`); if (!c) bad++; }, ALL = process.argv.includes('--all'), day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 {
@@ -9,7 +10,7 @@ let bad = 0; const ok = (c, s) => { console.log(`${c ? 'ok ' : 'BAD'} ${s}`); if
     for (const h of H) { if (h.k === 'spring' || h.k === 'tube') continue; let any = false; for (let t = 0; t < 6 && !any; t += 0.6) { const p = new TidePlay(R); p.t = t; p.tick(1 / 120); p.at = p.holds[h.i]; p.x = p.at.x; p.y = p.at.y; const c = choose(p, 1, 0); any = !!c && (c.h === BELL || c.h.y > h.hy + 0.4 || c.h.k === 'spring'); } if (!any) stuck.push(`wall ${sd}: ${h.k} at ${h.hy.toFixed(1)}`); }
   }
   ok(!stuck.length, `${WALLS.length} walls, ${n} holds, a way up from every one without a slide ${stuck.join(', ')}`); ok(near > CATCH, `no two holds closer than ${near.toFixed(1)} m`); ok(tubes > 0, `at least ${tubes} slide on every wall, ${kinds.size} different orders`);
-  const L = Array.from({ length: WALLS.length }, (_, i) => wallOf(day(i))); ok(new Set(L).size === WALLS.length, `${WALLS.length} days in a row, never the same wall`);
+  const L = Array.from({ length: WALLS.length }, (_, i) => wallOf(day(i))); ok(new Set(L).size === WALLS.length, `${WALLS.length} days in a row, never the same wall`); const src = fs.readFileSync(new URL('../src/tide/index.js', import.meta.url), 'utf8'); ok(WALLS.includes(wallOf(chicago().day)) && /chicago\(\)\.day/.test(src), `today (${chicago().day}) has wall ${wallOf(chicago().day)}, and the game asks for it by the day alone`);
 }
 // the water reaches somebody who only hangs there: every splash throws him onto a hold, so that it costs one duck at a time (a cracked
 // tile may break under him at once), and he always has a whole throw to do something about it
