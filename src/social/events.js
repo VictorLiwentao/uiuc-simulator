@@ -21,6 +21,7 @@ const MOVES = [{ k: 'cheer', ic: '🙌', label: 'Cheer' }, { k: 'clap', ic: '�
 const RALLY_GO = 20e3, MOB_BEAT = 3000, MOB_LEAD = 2400, MOB_WIN = 450;
 const mod = (a, n) => ((a % n) + n) % n;
 
+const AWAY = 25;   // [m] so far outside its ring you have gone on, and it lets you be
 export class Events {
   constructor(S) {
     this.S = S; this.g = S.g; this.slot = null; this.joined = false; this.score = 0; this.sentScore = -1; this.esT = 0;
@@ -46,7 +47,7 @@ export class Events {
   cur() { const I = this.info(); return I.live ? I.ev : null; }
   // in it, and still there: walk past a flash mob and on, and it no longer holds its music, your friends' cards or the
   // small things of campus (play/meets.js) for you; come back and you go on where you were
-  inside() { if (!this.joined) return false; const I = this.info(), P = this.g.player.pos; return I.live && (I.ev.k === 'rally' || Math.hypot(P.x - I.ev.c[0], P.z - I.ev.c[1]) < I.ev.r + 25); }
+  inside() { if (!this.joined) return false; const I = this.info(), P = this.g.player.pos; return I.live && (I.ev.k === 'rally' || Math.hypot(P.x - I.ev.c[0], P.z - I.ev.c[1]) < I.ev.r + AWAY); }
   snowballs() { const I = this.info(); return I.live && I.ev.k === 'snow'; }
   // debug: jump the event clock to sec seconds into the next event of kind k (negative: before it starts)
   debugJump(k, sec = 0) {
@@ -105,7 +106,7 @@ export class Events {
     const solo = ev.k === 'tag' && !S.othersCount();   // (tag with nobody else online: the computer students play, any time you like, ../tag/index.js)
     const G = this.g.gadgets, flying = !!(G && G.air.active);   // (passing over on a line, a wing or from the cannon is not turning up: the rally used to pull you out of the air)
     if (!this.joined && inZone && !flying && S.playing() && !S.jobs.game && !S.jobs.lobby && !busy && !solo && ((ev.k !== 'rally' && !S.mp.code) || this.asked === I.slot)) this.join(I);   // (the rally puts you on its grid: only if you said yes, never for walking past the Union. In a room of your own nothing starts by itself: friends who meet on the Quad came for each other)
-    if (this.joined && ev.k === 'tag' && d > ev.r + 25) { this.joined = false; if (S.jobs.game && S.jobs.game.event) S.jobs.finish(true); }
+    if (this.joined && ev.k === 'tag' && d > ev.r + AWAY) { this.joined = false; if (S.jobs.game && S.jobs.game.event) S.jobs.finish(true); }
     const by = inZone && !flying && ev.k === 'rally' && this.asked !== I.slot, card = (by ? 'by' : 'live') + I.slot;   // (asked once wherever you are, and once more when you turn up)
     if (!this.joined && S.playing() && !this.cards.has(card) && !S.jobs.busy() && !busy && left > 30) {
       this.cards.add(card); this.cards.add('live' + I.slot);
@@ -122,7 +123,7 @@ export class Events {
     if (this.score !== this.sentScore && this.esT <= 0) { this.esT = 0.4; this.sentScore = this.score; S.mp.send('es', I.slot, this.score); }
   }
   // the event panel stays while you're around (wander far off and it gets out of the way; the marker stays)
-  near(ev) { return Math.hypot(this.g.player.pos.x - ev.c[0], this.g.player.pos.z - ev.c[1]) < ev.r + 120; }
+  near(ev) { return Math.hypot(this.g.player.pos.x - ev.c[0], this.g.player.pos.z - ev.c[1]) < ev.r + AWAY; }
   solo() { return this.S.othersCount() ? '' : `<div class="d" style="opacity:.75">Nobody else here yet · invite a friend from the Online menu${isTouch ? '' : ' (N)'}</div>`; }
   here(ev) { let n = Math.hypot(this.g.player.pos.x - ev.c[0], this.g.player.pos.z - ev.c[1]) < ev.r + 10 ? 1 : 0; for (const [, r] of this.S.others()) if (Math.hypot(r.pos.x - ev.c[0], r.pos.z - ev.c[1]) < ev.r + 10) n++; return n; }
   reset() {
@@ -247,13 +248,15 @@ export class Events {
     this.joined = false; S.sendPresence();
     const J = S.jobs;
     if (J.game && J.game.event) { if (ev.k === 'rally' && J.game.done == null) J.game.endAt = performance.now(); J.finish(); return; }
-    if (ev.k === 'snow' || ev.k === 'mob') {
+    // whoever only walked through the Quad during it is told nothing; whoever has gone on gets a line, not a card in the way
+    if ((ev.k === 'snow' || ev.k === 'mob') && this.score > 0) {
       const rows = this.rows(prev), n1 = (n, w) => `${n} ${n === 1 ? w.slice(0, -1) : w}`, unit = ev.k === 'snow' ? 'pts' : 'moves';
       // places with ties: equal scores share a place
       rows.forEach((r, i) => { r.place = i && r.v === rows[i - 1].v ? rows[i - 1].place : i + 1; });
       const me = rows.find(r => r.me), tied = rows.filter(r => r.place === me.place).length > 1, mine = me.place;
-      const title = this.score === 0 ? (ev.k === 'snow' ? 'No splats this time' : 'Missed the beat') : rows.length < 2 ? n1(this.score, ev.k === 'snow' ? 'points' : 'moves') : mine === 1 ? (tied ? 'Tied for 1st!' : 'You won!') : `${ord(mine)} of ${rows.length}`;
-      S.results({ kicker: `${ev.icon} ${ev.name}`, title,
+      const title = rows.length < 2 ? n1(this.score, ev.k === 'snow' ? 'points' : 'moves') : mine === 1 ? (tied ? 'Tied for 1st!' : 'You won!') : `${ord(mine)} of ${rows.length}`;
+      if (!this.near(ev)) this.g.hud.toast(ev.name, `${title}${rows.length > 1 ? ` · ${n1(this.score, unit)}` : ''}`, 5000, { ambient: true });
+      else S.results({ kicker: `${ev.icon} ${ev.name}`, title,
         sub: ev.k === 'snow' ? 'Thanks for coming out. The next showdown is in an hour.' : `You hit ${this.mobHits} of ${this.mobN} moves. The Alma Mater approves.`,
         rows: rows.slice(0, 8).map(r => ({ p: ord(r.place), n: r.n, v: n1(r.v, unit), me: r.me })), buttons: [{ label: 'Close', gold: true }] });
       S.snd.fanfare(); S.award(Math.min(160, this.score * 4 + (rows.length > 1 && mine === 1 && this.score > 0 ? 50 : 0)), ev.name);
