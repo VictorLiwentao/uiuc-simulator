@@ -23,6 +23,7 @@
 // 'arc-gym2' free throws, 'arc-gym3' the three-point rack, 'arc-track' a timed lap, 'arc-climb' the wall and its bell,
 // 'arc-bench' bench press, 'arc-dive' the 3 m board, 'arc-smoothie' the Recovery Bar.
 import * as THREE from 'three';
+import { ShotView } from './shotview.js';
 import { touchWords } from '../input.js';
 import { climbing } from './climbing.js';
 
@@ -760,11 +761,11 @@ export function build(ik, ctx) {
   function hoopGame(c) {
     const S = { mode: 'idle', ph: 0, t: 0, streak: 0, n: 0, score: 0, from: [0, 0, 0], to: [0, 0, 0], res: 0, T: 1, arc: 1, d: 4, sd: 1, msg: '' };
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 10), ballM); ball.visible = false; ball.castShadow = true; ik.root.add(ball);
-    const h = c.hoop, C0 = 0.7;
+    const h = c.hoop, C0 = 0.7, V = new ShotView();
     const zoneOf = (d) => { const w = c.balls ? Math.max(0.07, 0.1 - S.streak * 0.004) : Math.max(0.055, 0.13 - S.streak * 0.006 - Math.max(0, d - 4.8) * 0.012); return [C0 - w, C0 + w]; };
     const best = () => flag(c.key + '.best');
     const sub = () => (c.balls ? `Ball ${Math.min(S.n + 1, c.balls)} of ${c.balls}${S.n === c.balls - 1 ? ' (money ball: 2 pts)' : ''}  ·  ${S.score} pts  ·  best ${best()}` : `Streak ${S.streak}  ·  best ${best()}`);
-    const stop = () => { S.mode = 'idle'; S.n = 0; S.streak = 0; ball.visible = false; HUD.hide(); relabel(c.id, c.label); };
+    const stop = () => { S.mode = 'idle'; S.n = 0; S.streak = 0; ball.visible = false; HUD.hide(); V.end(); relabel(c.id, c.label); };
     ik.spot(c.id, c.x, c.z, c.label, (g, s, ints) => {
       if (!live(ints)) return;
       if (S.mode === 'idle') { S.mode = 'aim'; S.ph = -1.0; S.msg = ''; if (c.balls) { S.n = 0; S.score = 0; S.streak = 0; } snd(g, a => a.tick()); return; }
@@ -803,17 +804,16 @@ export function build(ik, ctx) {
         if (S.mode === 'idle') return;
         const p = locP(g), px = p.x, py = p.y, pz = p.z;
         if (Math.hypot(px - c.x, pz - c.z) > c.r + 0.9) { stop(); return; }
-        const d = Math.max(0.5, Math.hypot(px - h.x, pz - h.z)), dx = (h.x - px) / d, dz = (h.z - pz) / d;
+        const d = Math.max(0.5, Math.hypot(px - h.x, pz - h.z));
         if (S.mode === 'aim') {
           S.ph += dt * Math.min(6.0, (c.balls ? 3.9 : 3.3) + S.streak * (c.balls ? 0.2 : 0.3));
           const [z0, z1] = zoneOf(d), v = 0.5 - 0.5 * Math.cos(S.ph);
-          ball.visible = true; ball.position.set(px + dx * 0.3, py + 1.72 + v * 0.42, pz + dz * 0.3);
+          V.aim(g, IT.root, h, v, dt, ball);
           HUD.show(c.title, (S.msg ? S.msg + '  ·  ' : '') + sub()); HUD.bar(v, z0, z1);
           relabel(c.id, 'Release the shot');
-          if (g.player.speed < 0.4) g.player.facing = faceW(dx, dz);
           return;
         }
-        S.t += dt;
+        S.t += dt; V.watch(dt);
         if (S.mode === 'fly') {
           const f = Math.min(1, S.t / S.T), a = S.from, b = S.to;
           ball.position.set(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f + S.arc * 4 * f * (1 - f), a[2] + (b[2] - a[2]) * f); ball.rotation.x -= dt * 9;
