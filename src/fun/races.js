@@ -47,10 +47,10 @@ export const COURSES = [
     rings: null, medals: [28, 35, 45] },
   { id: 'eng', name: 'Engineering Sprint', blurb: 'Grainger, Beckman, the Siebel Center for Computer Science and a low skim down the Boneyard Creek.', diff: 2, pad: [20, -468],
     rings: [[20, 6, -500], [-40, 8, -552], [-5, 20, -606], [-5, 12, -650], [-12, 9, -710], [-8, 20, -800], [-8, 39, -930, 6], [100, 14, -905], [180, 31, -830], [180, 31, -745], [150, 22, -684], [40, 9, -685], [-100, 9, -685], [-150, 9, -682], [-150, 9, -600], [-148, 8, -520], [-120, 6, -432, 4.5], [-50, 5.5, -429, 4.5], [30, 5.5, -449, 4.5], [22, 6, -474, 9]],
-    medals: [68, 83, 108] },
+    medals: [61, 80, 105] },
   { id: 'stad', name: 'Stadium Run', blurb: 'The long one: over the Main Library, through Memorial Stadium, onto the State Farm Center dome.', diff: 3, pad: [12, 222],
     rings: [[-30, 10, 240], [-142, 36, 287], [-340, 34, 430], [-460, 32, 515], [-600, 16, 600], [-745, 30, 725], [-745, 26, 805], [-745, 9, 880, 6], [-745, 31, 995], [-751, 42, 1100], [-751, 48, 1222, 7]],
-    medals: [55, 68, 88] },
+    medals: [51, 66, 88] },
   // ---- Illini Suit
   { id: 'greenswing', v: 2, mode: 'suit', name: 'Green Street Swing', blurb: 'Leap off the roof of 309 Green and swing from balloon to balloon, down Green Street and around the Altgeld tower, into the leaves by the Alma Mater.', diff: 2, pad: [-574, -306], from: [-589, 82, -306.5], leap: [[11, 5], [17, 7]],
     hooks: [[-528, 50, -319.5, 43], [-412, 40, -323.5, 33], [-300, 40, -324.7, 33], [-192, 40, -326, 33], [-99.3, 44, -311.7, 37], [-56.6, 47.1, -230.7, 39.7], [-114.7, 37.9, -171.2, 31.5], [-150, 42.9, -232.6, 36.2]],
@@ -76,6 +76,7 @@ export const COURSES = [
 export const netId = (c) => (c.v > 1 ? `${c.id}-${c.v}` : c.id);
 export const byNet = (id) => COURSES.find(c => netId(c) === id) || COURSES.find(c => c.id === id) || null;   // (an old link still leads to the race, on its new layout)
 const KINDS = ['car', 'bus'];
+const LOUD = 3.2;   // the ring's note over the race music (npm run sound)
 const ORD = ['1st', '2nd', '3rd', '4th'], KICKED = { speed: 0.6, size: 0.22, life: 0.45, colors: ['#9fe8ff', '#ffe2a0'] };
 const MEDAL = ['gold', 'silver', 'bronze'];
 const MEDAL_COL = { gold: 'linear-gradient(180deg,#ffe58a,#e0a92b)', silver: 'linear-gradient(180deg,#f2f4f7,#a9b2bd)', bronze: 'linear-gradient(180deg,#f0b48a,#b06a36)' };
@@ -373,7 +374,7 @@ export class Races {
   letGo(r, i, how) {
     const fun = this.fun, A = this.g.gadgets.air, p = A.com; r.show.let(i, how > 1); r.row = how > 1 ? r.row + 1 : 0; r.rowBest = Math.max(r.rowBest, r.row);
     if (how < 2) { if (how === 0 && r.perfects < 2) r.late = r.t; return; }
-    r.perfects++; fun.sfx.ring(Math.min(12, r.row + 1)); fun.sfx.pop(); if (r.row > 1) fun.ui.callout(`Perfect x${r.row}`, '#ffd84d'); if (r.row % 3 === 0) { fun.sfx.sparkle(); fun.sfx.crowd(1.2); } if (this.g.rig.fovKick !== undefined) this.g.rig.fovKick += 12;
+    r.perfects++; fun.sfx.ring(Math.min(12, r.row + 1), LOUD); fun.sfx.pop(); if (r.row > 1) fun.ui.callout(`Perfect x${r.row}`, '#ffd84d'); if (r.row % 3 === 0) { fun.sfx.sparkle(); fun.sfx.crowd(1.2); } if (this.g.rig.fovKick !== undefined) this.g.rig.fovKick += 12;
     fun.fx.burst('star', p.x, p.y, p.z, 46, { speed: 12, up: 0, spread: 3, size: 0.4 }); fun.fx.burst('confetti', p.x, p.y, p.z, 26, { speed: 8, up: 0.3, spread: 2 });
   }
   // what to do now, in as few words as there are: until you have let go well twice
@@ -409,7 +410,7 @@ export class Races {
   // the bike race's street this frame: planks, and legs that give out
   street(dt, r, B) {
     const fun = this.fun, P = this.g.player, k = r.street && r.street.step(dt, r.at0, P.pos, P.pos.y, P.speed);
-    if (k === 'over') { B.give('hop'); flowOn(r.flow, 'close'); r.hops++; fun.ui.callout('Over!', '#9dffb0'); fun.sfx.ring(Math.min(12, 2 + r.hops)); if (this.g.rig.fovKick !== undefined) this.g.rig.fovKick += 5; }
+    if (k === 'over') { B.give('hop'); flowOn(r.flow, 'close'); r.hops++; fun.ui.callout('Over!', '#9dffb0'); fun.sfx.ring(Math.min(12, 2 + r.hops), LOUD); if (this.g.rig.fovKick !== undefined) this.g.rig.fovKick += 5; }
     else if (k === 'hit') { P.speed *= 0.55; r.v0 = P.speed; flowHit(r.flow); fun.ui.callout('Hop those!', '#ffb27a'); fun.sfx.clank(); }
     if (B.tired && !r.tired) { fun.ui.callout('Out of breath!', '#ff9a7a'); fun.sfx.fail(); } r.tired = B.tired;
   }
@@ -430,7 +431,7 @@ export class Races {
   starry(dt, r) {
     const L = r.c.line, M = this.stars, o = this.o, P = this.g.player.pos, t = this.fun.t; if (!r.stars) { const C = this.g.collision; r.stars = stars(L, (x, y, z) => { for (const [a, b] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (C.inside(x + a, z + b, y - 0.5) || C.inside(x + a, z + b, y + 1)) return false; return true; }).slice(0, M.instanceMatrix.count); r.starT = r.stars.map(() => 0); }
     r.stars.forEach((q, i) => {
-      if (!r.starT[i] && Math.hypot(P.x - q[0], P.y - q[1], P.z - q[2]) < STARS.reach) { r.starT[i] = t; r.stars_++; flowOn(r.flow, 'slip'); this.fun.sfx.ring(Math.min(12, 3 + r.stars_)); this.fun.sfx.whoosh(); this.fun.fx.burst('star', q[0], q[1], q[2], 14, { speed: 6, up: 0, spread: 3, size: 0.3 }); if (this.g.rig.fovKick !== undefined) this.g.rig.fovKick += 8; }
+      if (!r.starT[i] && Math.hypot(P.x - q[0], P.y - q[1], P.z - q[2]) < STARS.reach) { r.starT[i] = t; r.stars_++; flowOn(r.flow, 'slip'); this.fun.sfx.ring(Math.min(12, 3 + r.stars_), LOUD); this.fun.sfx.whoosh(); this.fun.fx.burst('star', q[0], q[1], q[2], 14, { speed: 6, up: 0, spread: 3, size: 0.3 }); if (this.g.rig.fovKick !== undefined) this.g.rig.fovKick += 8; }
       const a = r.starT[i] ? Math.max(0, 1 - (t - r.starT[i]) * 5) : 1; o.position.set(q[0], q[1] + Math.sin(t * 2.2 + i) * 0.15, q[2]); o.rotation.set(0, t * 2.4 + i, 0); o.scale.setScalar(a); o.updateMatrix(); M.setMatrixAt(i, o.matrix);
     }); M.count = r.stars.length; M.instanceMatrix.needsUpdate = true;
   }
@@ -438,7 +439,7 @@ export class Races {
   guide(r) {
     if (r.show) { this.chev.count = 0; return; }
     const L = r.c.line, C = this.chev, o = this.o, col = this.col; let n = 0; const step = 7, end = Math.min(L.L, r.S + 95), M = r.mode === 'bike' ? 0.6 : -0.7;
-    if (!L.k && r.clear) bends(L); const V = this.g.player.speed; let hot = 0;   // (orange where you are too fast for the bend: ease off, or skid)
+    if (!L.k && r.clear) bends(L); const V = r.t > 0 ? this.g.player.speed : 0; let hot = 0;   // (orange where you are too fast for the bend: ease off, or skid)
     for (let s = Math.ceil((r.S + 9) / step) * step + (this.fun.t * 9 % step); s < end && n < 14; s += step) {
       const p = onLine(L, s, this.la), a = Math.min(1, (s - r.S - 8) / 14) * Math.min(1, (r.S + 95 - s) / 45); if (a <= 0) continue;
       o.position.set(p.x, p.y + M, p.z); this.tmp.set(p.x + p.dx, p.y + M + p.dy, p.z + p.dz); o.up.set(0, 1, 0); o.lookAt(this.tmp); o.scale.setScalar((r.mode === 'bike' ? 0.8 : 1) * a); o.updateMatrix(); C.setMatrixAt(n, o.matrix); const h = L.k ? heat(r.mode, V, L.k[p.i]) : 0; if (h > 1 && s - r.S < 14 + V * 1.1) hot = Math.max(hot, h); if (h > 0.85) col.setRGB(1.25, h > 1.1 ? 0.3 : 0.62, 0.06); else col.setRGB(0.55, 0.95, 1.1); C.setColorAt(n++, col);
@@ -573,7 +574,7 @@ export class Races {
     const delta = r.bestSplits && r.bestSplits[i] != null ? r.t - r.bestSplits[i] : null;
     r.last = { at: r.t, delta };
     if (r.show) {   // the arch comes loose; from a low one the street cheers
-      fun.bump('rings'); fun.sfx.ring(Math.min(12, r.row)); fun.sfx.whoosh(); fun.sfx.pop(); if (this.g.gadgets.air.com.y < 9) fun.sfx.crowd(1.1);
+      fun.bump('rings'); fun.sfx.ring(Math.min(12, r.row), LOUD); fun.sfx.whoosh(); fun.sfx.pop(); if (this.g.gadgets.air.com.y < 9) fun.sfx.crowd(1.1);
       if (r.next >= c.rings.length) { this.finish(r); const A = this.g.gadgets.air; A.vel.multiplyScalar(0.1).y = -7; r.show.land(); } else { r.show.pass(i); fun.fx.burst('confetti', ring[0], 13, ring[2], 40, { speed: 11, up: 0.3, spread: 2.4 }); }
       return;
     }
@@ -582,7 +583,7 @@ export class Races {
     flowOn(r.flow, fine ? 'perfect' : 'ring');
     if (fine) { if (i < c.rings.length - 1) fun.ui.callout(r.flow.chain > 1 ? `Perfect x${r.flow.chain}` : 'Perfect!', '#ffd84d'); const V = r.mode === 'suit' && this.g.gadgets && this.g.gadgets.air.vel; if (V) { const k = Math.min(1.08, 53 / Math.max(1, Math.hypot(V.x, V.z))); if (k > 1) { V.x *= k; V.z *= k; } } }
     const rig = this.g.rig; if (rig.fovKick !== undefined) rig.fovKick += fine ? 10 : 5;   // (it throws you forward)
-    fun.sfx.ring(fine ? Math.min(12, r.flow.chain + 1) : 0); fun.sfx.whoosh(); if (fine && r.flow.chain % 5 === 0) fun.sfx.sparkle();
+    fun.sfx.ring(fine ? Math.min(12, r.flow.chain + 1) : 0, LOUD); fun.sfx.whoosh(); if (fine && r.flow.chain % 5 === 0) fun.sfx.sparkle();
     fun.fx.burst(fine ? 'star' : 'spark', ring[0], ring[1], ring[2], fine ? 60 : 30, { speed: fine ? 13 : 8, up: 0, spread: 3, size: fine ? 0.36 : 0.24 });
     fun.bump('rings');
     if (r.next >= c.rings.length) this.finish(r);

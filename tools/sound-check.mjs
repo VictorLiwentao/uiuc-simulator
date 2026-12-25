@@ -143,7 +143,7 @@ const GAMES = {
   tide: ['race', { 'leap(false,0.8)': 1, 'leap(true,0.8)': 2, 'catch(40,3)': 3, 'spring()': 4, 'crumble()': 2, 'splash()': 5, 'quack()': 0, 'nut(2)': 2, 'bell()': 8, 'pull(0.7)': -7 }, { 'water(12)': -14, 'water(1)': -1 }],
   rink: ['race', { 'shot(false)': -4, 'shot(true)': 0, 'break(4,false)': 1, 'break(12,true)': 8, 'crack(.5)': -1, 'miss()': -2, 'horn()': 5, 'tick(3)': -3, 'wind(1)': -6, 'goal(true)': 6, 'snap()': 0, 'grump(0)': -2, 'splat()': 2, 'clang(1)': 1, 'honk(2)': 2, 'boing()': -4, 'organ(0)': 0, 'dizzy()': 0 }, {}],
   tag: ['race', { 'take(1)': 2, 'take(8)': 4, 'whip()': 5, 'dive()': -2, 'miss()': 1, 'into(0)': 2, 'into(7)': 4, 'bank(6)': 4, 'everybody()': 6, 'snap()': 4, 'horn()': 3, 'denied()': 5, 'step()': -4, 'giggle()': -4, 'puff()': -4, 'vault()': -3, 'plough()': 1, 'out()': -2, 'tick(3)': -3, 'taunt()': -4, 'bell()': 7 }, {}],
-  outdoor: ['race', { 'boing(0)': 1, 'pop()': 0, 'hop()': -3, 'scrub(0)': -4, 'scrub(2)': -2, 'spark(1)': -1, 'spark(2)': 1, 'fling(0)': 1, 'fling(1)': 3 }, {}],   // (the races on campus: src/fun/sfx.js)
+  outdoor: ['race', { 'ring(3,3.2)': -5, 'ring(12,3.2)': -3, 'boing(0)': -3, 'pop()': -4, 'hop()': -5, 'scrub(0)': -14, 'scrub(2)': -11, 'spark(1)': -7, 'spark(2)': -4, 'fling(0)': 1, 'fling(1)': 2 }, {}],   // (the races on campus: src/fun/sfx.js; a scrub is a short grain, ten of them a second)
 };
 async function games(st) {
   for (const id in GAMES) { if (only && GAMES[only] && id !== only) continue; const [mood, one, on] = GAMES[id], base = loud(await st.render({ sec: 14, mood, skip: 20, fx: false }), 4).I, add = {}; console.log(`\n${id}, over the ${mood} music (${base.toFixed(1)} LUFS)   above   wanted`);
