@@ -56,4 +56,20 @@ if (process.env.FINDS_CAMPUS && fs.existsSync(process.env.FINDS_CAMPUS)) {
     const e = p[p.length - 1], nx = (at.get(k(e)) || []).filter(q => q[0] !== i); if (!nx.length) j = 1 - j; else [i, j] = nx[Math.floor(R() * nx.length)]; } }
   gaps.sort((a, b) => a - b); const q = (u) => gaps[Math.floor(gaps.length * u)]; ok(q(0.5) < 12, `something to do every ${q(0.5).toFixed(1)} s at a run (the middle one; one in ten waits ${q(0.9).toFixed(1)} s)`); ok(q(0.9) < 30, `nine times in ten within half a minute (${q(0.9).toFixed(1)})`); console.log(`  on the paths: a toy every ${q(0.5).toFixed(1)} s at a run, 90 in 100 within ${q(0.9).toFixed(1)} s (${met} met)`);
 } else console.log('  (no dumped campus: the places were not checked against it)');
+// ---- chance encounters (meets-rules.js), played by three people: quick, average (looks again three times a second, 6.6 m/s) and slow
+{
+  const { E, Notes, Thief, Runner, pace, goal } = await import('../src/play/meets-rules.js'); const free = () => true, dt = 1 / 30, mid = (a, u = 0.5) => a.slice().sort((x, y) => x - y)[Math.floor(a.length * u)]; let sd = 1; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, R = {};
+  for (const [name, v, lag] of [['quick', 7, 0.15], ['average', 6.6, 0.35], ['slow', 5.6, 0.7]]) {
+    const got = [], long = [], caught = [], gaps = []; let won = 0; const N = 60;
+    for (let k = 0; k < N; k++) {
+      { const S = new Notes(0, 9, 0, free, rnd), r = new Runner(0, 0, 0); let g = null, re = lag; while (S.t < E.notes.life + 4 && S.left) { S.step(dt); if ((re -= dt) <= 0) { re = lag; g = S.near(r.x, r.z); } if (g) r.go(dt, g.x + g.vx * 0.3, g.z + g.vz * 0.3, v, free, 0); S.take(r.x, r.z, 0); } got.push(S.got); long.push(S.t); }
+      { const T = new Thief(0, 9, 0, free, rnd), r = new Runner(0, 0, 0); T.lead = { x: 1, z: -7 }; let x = 0, z = -7, re = lag; while (T.st === 'run') { T.step(dt, r.x, r.z); if ((re -= dt) <= 0) { re = lag; x = T.x + Math.sin(T.yaw) * T.v * 0.25; z = T.z - Math.cos(T.yaw) * T.v * 0.25; } r.go(dt, x, z, v, free, 0); T.caught(r.x, r.z, false); } caught.push(T.st === 'caught' ? T.t : 99); }
+      { const d = 38 + rnd() * 54; let me = d, th = d, t = 0; const lost = name === 'slow' ? 1 : 0; while (me > 1.95 && th > 1.6 && t < 60) { t += dt; if (t > lag) me -= v * dt; th -= pace(me, th, lost) * dt; } if (me <= 1.95) won++; gaps.push(Math.abs(me - th)); }
+    } R[name] = { got: mid(got), long: mid(long), caught: mid(caught), all: caught.filter(t => t < 99).length / N, won: won / N, gap: mid(gaps) };
+  }
+  const { quick: q, average: a, slow: s } = R; ok(a.got === 7 && q.long > 5 && a.long < 24, `notes: all of them in ${a.long.toFixed(0)} s`); ok(s.got >= 5, `notes: a slow runner still gets ${s.got}`); ok(a.all > 0.95 && a.caught < 9 && q.caught > 2.5, `the squirrel is caught in ${a.caught.toFixed(1)} s`); ok(s.all > 0.7, `by a slow runner too (${s.all})`); ok(a.won > 0.9 && s.won > 0.3, `the race can be won, by a slow runner the second time (${a.won}, ${s.won})`); ok(a.gap < 7 && s.gap < 7, `and is close (${a.gap.toFixed(1)}, ${s.gap.toFixed(1)} m)`);
+  let has = 0; for (const o of piles) if (goal(piles, free, o.x + 5, o.z + 5, 0, o)) has++; ok(has / piles.length > 0.6, `another heap to race to (${(has / piles.length).toFixed(2)})`);
+  console.log('  encounters', JSON.stringify(R, (k, x) => (typeof x === 'number' ? +x.toFixed(1) : x)));
+}
+
 console.log(bad ? `play: ${bad} of ${n} FAILED` : `play: all ${n} checks pass`); process.exit(bad ? 1 : 0);

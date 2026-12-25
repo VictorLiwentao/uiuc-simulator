@@ -8,6 +8,7 @@ import { Leaves } from './leaves.js';
 import { Slacks } from './slack.js';
 import { People } from './people.js';
 import { Disc } from './disc.js';
+import { Meets } from './meets.js';
 import { flipPose, flipEnd } from './flips.js';
 import { poseBoard, resetBoardPose, BOARD } from '../player.js';
 import { bus } from '../bus.js';
@@ -17,7 +18,7 @@ const PENTA = [0, 2, 4, 7, 9], note = (i) => 72 + PENTA[i % 5] + 12 * Math.floor
 export class Toys {
   constructor(game) {
     this.g = game; const P = this.P = game.player; P.toys = this; this.slide = new Slide(); this.rails = new Cells(rails, true); this.lines = new Cells(slacks, true);
-    this.leaves = new Leaves(game, game.quality && game.quality.key === 'low'); this.slack = new Slacks(game); this.people = new People(game, this); this.disc = new Disc(game, this);
+    this.leaves = new Leaves(game, game.quality && game.quality.key === 'low'); this.slack = new Slacks(game); this.people = new People(game, this); this.disc = new Disc(game, this); this.meets = new Meets(game, this);
     this.held = -1; this.trick = null; this.nth = 0; this.pop = 0; this.bounce = 0; this.bounceT = 0; this.x = P.pos.x; this.z = P.pos.z; this.y = 0; this.spark = 0; this.carveT = 0; this.high = 0; this.highT = 0; this.wetT = 0; this.tilt = 0; this.hintT = 2; try { this.slid = +localStorage.getItem('uiuc.slides') || 0; } catch { this.slid = 0; }
     bus.on('move', (e) => { if (!e.planet && e.k === 'stompland') this.stomped = 0.2; });
   }
@@ -102,7 +103,7 @@ export class Toys {
       if (P.boarding) this.board(dt, v, x, y, z); else { this.high = 0; this.carveT = 0; }
     }
     if (this.slid < 6 && open && !this.slide.on && y < 3) this.shine(dt, x, z);
-    this.people.update(dt, open && !far); this.disc.update(dt); if (g.streak && !g.streak.onBank) g.streak.onBank = (b) => { this.people.bank(b); if (this.banked) this.banked(b); }; this.x = x; this.z = z;
+    this.people.update(dt, open && !far); this.meets.update(dt, open && !far); this.disc.update(dt); if (g.streak && !g.streak.onBank) g.streak.onBank = (b) => { this.people.bank(b); if (this.banked) this.banked(b); }; this.x = x; this.z = z;
   }
   // until you have slid a few times: a glint runs along the edge nearest to you, now and then
   shine(dt, x, z) {
