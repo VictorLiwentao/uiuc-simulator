@@ -2,7 +2,7 @@
 // siren and the horn, the Zamboni, the organ between the periods, and old 31, who grumbles.
 import { loud } from '../fun/loud.js';
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12), PENTA = [0, 2, 4, 7, 9];
-export const LEVEL = { shot: 13.5, break: 7.4, crack: 15.5, miss: 19, horn: 13, tick: 23.6, wind: 17.6, goal: 8, snap: 16, grump: 14, splat: 14, clang: 12, honk: 12, boing: 18, organ: 12, dizzy: 14 };   // dB, by method: tools/sound-check.mjs --games --level
+export const LEVEL = { shot: 14.1, break: 8.1, crack: 15.6, miss: 17.4, horn: 14.1, tick: 25.5, wind: 18.7, goal: 15.3, snap: 19.7, grump: 18.5, splat: 16, clang: 13.8, honk: 16.2, boing: 15.3, organ: 11.3, dizzy: 12 };   // dB, by method: tools/sound-check.mjs --games --level
 export class RinkSound {
   constructor(sfx) { loud(this, sfx, LEVEL); this.w = 0; } get c() { return this.s.ctx; }
   shot(heavy) { this.s.noise(0, heavy ? 0.12 : 0.06, 2600, 900, heavy ? 0.42 : 0.26, 'bandpass', 0.8); this.s.tone(heavy ? 130 : 210, 0, heavy ? 0.2 : 0.08, 'triangle', heavy ? 0.3 : 0.18, 0.001, null, heavy ? 60 : 120); this.s.noise(0.02, heavy ? 0.5 : 0.25, 700, 2600, heavy ? 0.12 : 0.06, 'bandpass', 1); }

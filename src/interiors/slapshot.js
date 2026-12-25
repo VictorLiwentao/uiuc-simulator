@@ -21,8 +21,9 @@ export function slapshot(ik, k) {
   // k 0..1; siren 0..1: the red light; z: where the goal is
   const LAMPS = [[0, 7.4, 6, '#f4f8ff', 130, 19], [0, 7, 13, '#fff6e8', 120, 19], [0, 5.4, 1.2, '#ff2a18', 0, 30], [-13, 7.4, 6, '#ff8a3a', 42, 24], [13, 7.4, 6, '#5aa2ff', 42, 24], [0, 8.6, 24, '#dfe9ff', 26, 34]];
   const night = (a, siren, z) => {
-    const I = g.interiors, A = ik.ambient; I.hemi.color.set(A.sky).lerp(c1.set('#5f7fc4'), a); I.hemi.groundColor.set(A.ground).lerp(c1.set('#2c3550'), a); I.hemi.intensity = A.k * (1 - 0.84 * a); I.scene.environmentIntensity = A.env * (1 - 0.6 * a);
-    I.pool.forEach((l, i) => { const d = ik.lights[i], n = LAMPS[i]; if (!d || !l.visible) return; if (!n) { l.intensity = d.k * (1 - a); return; } if (a > 0.02) { l.position.set(n[0], n[1], z + n[2]).applyMatrix4(root.matrixWorld); l.color.set(n[3]); l.distance = n[5]; } l.intensity = a > 0.02 ? (i === 2 ? 190 * siren : n[4] * a) : d.k; });
+    const I = g.interiors, A = ik.ambient, B = g.quality.key === 'low' ? 0.5 : 1;   // (Low draws straight to the screen: the same lamps burn the ice white)
+    I.hemi.color.set(A.sky).lerp(c1.set('#5f7fc4'), a); I.hemi.groundColor.set(A.ground).lerp(c1.set('#2c3550'), a); I.hemi.intensity = A.k * (1 - 0.84 * a); I.scene.environmentIntensity = A.env * (1 - 0.6 * a);
+    I.pool.forEach((l, i) => { const d = ik.lights[i], n = LAMPS[i]; if (!d || !l.visible) return; if (!n) { l.intensity = d.k * (1 - a); return; } if (a > 0.02) { l.position.set(n[0], n[1], z + n[2]).applyMatrix4(root.matrixWorld); l.color.set(n[3]); l.distance = n[5]; } l.intensity = a > 0.02 ? (i === 2 ? 95 * siren : n[4] * a) * B : d.k; });
     if (!dark) dark = root.children.filter(m => m.material && m.material.userData && m.material.userData.window); for (const m of dark) m.material.color.lerp(c1.setRGB(0.012, 0.02, 0.05), a);
     if (IM) { IM.roughness = I0[0] + 0.16 * a; IM.envMapIntensity = I0[1] * (1 - 0.6 * a); ice.renderOrder = -2; }
   };
