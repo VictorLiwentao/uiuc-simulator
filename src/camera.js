@@ -5,6 +5,7 @@
 // Gadgets (the Illini Suit, the cannon) steer its feel through ext: extra distance and field of view with speed, a pitch
 // bias, how eagerly it swings behind you, a shake, or a full override (the cannon's cinematic shots).
 import * as THREE from 'three';
+import { SHOT } from './sight.js';
 import { Collision } from './collision.js';
 
 const CLOSE = 1.15, BESIDE = 3;   // m: nearer to you than this the camera sees nothing but your back (tight); a wall this near on one side in the air moves it over to the other
@@ -89,9 +90,9 @@ export class CameraRig {
     this.setNear(Math.min(cl * 0.45, toHead - 0.6, 0.6 + 0.9 * smooth(5, 14, air)));
   }
   update(dt, input, player, sprinting) {
-    const X = this.ext; this.tight = false; this.flown = !!(X && X.fly) && !X.override;
+    const X = this.ext; this.tight = false; this.flown = !!(X && X.fly) && !X.override; SHOT.value[2] = 0;
     if (X && X.override) {   // a scripted shot: the gadget has already eased it
-      const o = X.override; this.cam.position.copy(o.pos); this.cam.lookAt(o.look);
+      const o = X.override; this.cam.position.copy(o.pos); this.cam.lookAt(o.look); SHOT.value[0] = o.look.x; SHOT.value[1] = o.look.z; SHOT.value[2] = 1;
       if (X.shake > 0) this.cam.position.add(this.tmp.set((Math.random() - 0.5) * X.shake, (Math.random() - 0.5) * X.shake, (Math.random() - 0.5) * X.shake));
       if (Math.abs(this.cam.fov - o.fov) > 0.01) { this.cam.fov = o.fov; this.cam.updateProjectionMatrix(); }
       this.setNear(this.near0);

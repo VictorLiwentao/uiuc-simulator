@@ -5,6 +5,8 @@
 //   wayFree(S, target, camera)      metres of the way from the target to the camera that are free (all of it: Infinity)
 //   pickShot(S, target, cameras)    the first camera with nothing in its way, or the one that sees furthest (its number)
 // target and camera are [x, y, z]
+// While a shot is scripted, passers-by between the lens and what it looks at are not drawn (crowd.js): what it looks at (x, z), 1 while it runs
+export const SHOT = { value: new Float32Array(4) };
 const TRUNK = 0.03;   // half a trunk's thickness, as a share of the tree's height
 
 export function sightOf(g, x, z, r = 14) {
