@@ -16,10 +16,11 @@ import { API, REPORT, READ } from '../api.js';
 import { prefetch } from '../gadgets/built.js';
 import { say } from '../input.js';
 import { GRID } from './start-rules.js';
-import { racingLine, clearLine, bendLine, onLine, progress, paces, along, racerClock, newFlow, flowOn, flowHit, flowTick, MIDDLE, GateRun, bends, heat, stars, STARS, ringNormals, missCosts } from './race-rules.js';
+import { racingLine, clearLine, bendLine, onLine, progress, paces, along, racerClock, newFlow, flowOn, flowHit, flowTick, MIDDLE, GateRun, aside, bends, heat, stars, STARS, ringNormals, missCosts } from './race-rules.js';
 import { Hooks } from './swing-rules.js';
 import { importRetry } from '../net.js';
 import { BikeCourse } from './bike-course.js';
+import { BIKE } from '../bike-moves.js';
 
 const COURSE_R = 120;   // landmarks built around each stretch of a course as a race starts (streaming.js ARRIVE_R)
 
@@ -47,10 +48,10 @@ export const COURSES = [
     rings: null, medals: [28, 35, 45] },
   { id: 'eng', name: 'Engineering Sprint', blurb: 'Grainger, Beckman, the Siebel Center for Computer Science and a low skim down the Boneyard Creek.', diff: 2, pad: [20, -468],
     rings: [[20, 6, -500], [-40, 8, -552], [-5, 20, -606], [-5, 12, -650], [-12, 9, -710], [-8, 20, -800], [-8, 39, -930, 6], [100, 14, -905], [180, 31, -830], [180, 31, -745], [150, 22, -684], [40, 9, -685], [-100, 9, -685], [-150, 9, -682], [-150, 9, -600], [-148, 8, -520], [-120, 6, -432, 4.5], [-50, 5.5, -429, 4.5], [30, 5.5, -449, 4.5], [22, 6, -474, 9]],
-    medals: [61, 80, 105] },
+    medals: [60, 80, 105] },
   { id: 'stad', name: 'Stadium Run', blurb: 'The long one: over the Main Library, through Memorial Stadium, onto the State Farm Center dome.', diff: 3, pad: [12, 222],
     rings: [[-30, 10, 240], [-142, 36, 287], [-340, 34, 430], [-460, 32, 515], [-600, 16, 600], [-745, 30, 725], [-745, 26, 805], [-745, 9, 880, 6], [-745, 31, 995], [-751, 42, 1100], [-751, 48, 1222, 7]],
-    medals: [51, 66, 88] },
+    medals: [50, 66, 88] },
   // ---- Illini Suit
   { id: 'greenswing', v: 2, mode: 'suit', name: 'Green Street Swing', blurb: 'Leap off the roof of 309 Green and swing from balloon to balloon, down Green Street and around the Altgeld tower, into the leaves by the Alma Mater.', diff: 2, pad: [-574, -306], from: [-589, 82.2, -306.5], leap: [[11, 5], [17, 7]],
     hooks: [[-528, 50, -319.5, 43], [-412, 40, -323.5, 33], [-300, 40, -324.7, 33], [-192, 40, -326, 33], [-99.3, 44, -311.7, 37], [-56.6, 47.1, -230.7, 39.7], [-114.7, 37.9, -171.2, 31.5], [-150, 42.9, -232.6, 36.2]],
@@ -63,7 +64,7 @@ export const COURSES = [
     rings: [[-260, 2.3, -197.5, 4.2], [-271, 2.3, -210, 5], [-271.5, 2.3, -262], [-272.5, 2.3, -321, 5.5], [-340, 2.3, -324.5], [-402, 2.3, -324.5], [-444, 2.3, -319, 5.5], [-448, 2.3, -292], [-452, 2.3, -270, 5], [-481, 2.3, -265, 5], [-484.5, 2.3, -228], [-483, 2.3, -195, 5.5], [-410, 2.3, -190.5], [-320, 2.3, -190.5], [-222, 2.3, -190.5, 4.2]],
     alt: { 6: [-415, 2.3, -308, 4.5], 7: [-418, 2.3, -259, 5], 8: [-436, 2.3, -254], 9: [-465, 2.3, -251, 5], 10: [-469.5, 2.3, -222], 11: [-467, 2.3, -195, 5.5] },
     planks: [[-330, -324.5, -1.571, 2.2], [-376, -324.5, -1.571, 2.2], [-414.5, -286, 3.142, 2.4], [-444, -254, -1.571, 2.2], [-440, -190.5, 1.571, 2.2], [-370, -190.5, 1.571, 2.2], [-285, -190.5, 1.571, 2.2]], sign: [-424, -317.3, 1.571, -1],
-    medals: [58, 64, 78] },
+    medals: [55, 63, 78] },
 ];
 { // the corkscrew: eight rings spiralling up round the tower, a crown ring over its roof, a long glide down
   const cx = -90.7, cz = -240.9, R = 24, c = COURSES[1], r = [];
@@ -332,14 +333,14 @@ export class Races {
   restart() { const c = this.run && this.run.c; if (!c) return; this.stop(); this.start(c, true); }
   quit() { if (!this.run) return; bus.emit('race', { id: this.run.c.id, phase: 'quit' }); this.stop(); this.g.hud.toast('Race', 'Race abandoned. The pad is always there.', 2600); }
   stop() {
-    this.stars.count = 0; if (this.run) { if (this.run.street) this.run.street.close(); this.g.player.bm.race = false; document.body.classList.remove('swing-race'); const A = this.g.activities, G = this.g.gadgets; this.g.player.boost = A && A.luck > 0 ? 1.12 : 1; if (G) { G.hooks = null; G.air.still = false; } if (this.run.show) this.after = { w: this.run.show, t: 0 }; }
+    this.stars.count = 0; if (this.run) { if (this.run.street) this.run.street.close(); this.g.player.bm.race = false; document.body.classList.remove('swing-race'); if (this.g.activities && this.g.activities.traffic) this.g.activities.traffic.race = null; const A = this.g.activities, G = this.g.gadgets; this.g.player.boost = A && A.luck > 0 ? 1.12 : 1; if (G) { G.hooks = null; G.air.still = false; } if (this.run.show) this.after = { w: this.run.show, t: 0 }; }
     for (const v of this.rivals) v.a.hide(); this.chev.count = 0;
     this.run = null; this.rings.count = 0; this.portal.visible = false; this.arrow.visible = false; this.ghost.visible = false; this.other.visible = false;
     this.fun.gameHud.close(this);
   }
   // ---- the computer racers: on the grid beside you, then along the racing line, each in their own lane
   lineUp(c, mode, best) {
-    const g = this.g, L = c.line = racingLine(c.from ? [c.from[0], c.from[2]] : c.pad, c.rings, mode === 'bike' ? 0 : 1); if (mode === 'bike') L.y.fill(0);
+    const g = this.g, L = c.line = racingLine(c.from ? [c.from[0], c.from[2]] : c.pad, c.rings, mode === 'bike' ? 0 : 1); if (mode === 'bike') L.y.fill(0); if (g.activities && g.activities.traffic) g.activities.traffic.race = mode === 'bike' ? L : null;   // (cars on it pull over: traffic.js)
     const T = paces(c.medals, best), n = g.quality && g.quality.props < 0.6 ? 2 : 3, R = MODES[mode].R, lanes = [-0.34, 0.36, -0.1];
     for (const v of this.rivals) v.a.hide();
     this.rivals = Array.from({ length: n }, (_, i) => ({ a: g.fun.actors.get(i), T: T[i], clock: 0, s: 0, lat: 0, lane: lanes[i] * R, grid: GRID[i], p: {}, done: false, f: null, owe: 0 }));
@@ -396,8 +397,8 @@ export class Races {
     // the slipstream: close behind a racer for a moment, then out it shoots you
     let on = false; for (const v of this.rivals) { if (v.done) continue; const gap = v.s - r.S; if (gap > 2 && gap < 13 && Math.hypot(v.x - P.pos.x, v.z - P.pos.z) < 13 && Math.abs((v.x - P.pos.x) * -v.p.dz + (v.z - P.pos.z) * v.p.dx) < 2.6 && Math.abs(v.y - P.pos.y) < 3) on = true; }
     if (B && !on) on = this.behind(P, r);
-    r.draft = on && V > 6 ? r.draft + dt : Math.max(0, r.draft - dt * 2);
-    if (r.draft > 0.8) { r.draft = -1.5; flowOn(f, 'slip'); if (B) B.give('slip'); fun.ui.callout('Slipstream!', '#9fe8ff'); fun.sfx.whoosh(); }
+    r.draft = on && V > 6 ? r.draft + dt : Math.max(Math.min(0, r.draft + dt), r.draft - dt * 2);   // (after one the next takes a while: on a bike nobody lives in a slipstream)
+    if (r.draft > 0.8) { r.draft = B ? -5 : -1.5; flowOn(f, 'slip'); if (B) B.give('slip'); fun.ui.callout('Slipstream!', '#9fe8ff'); fun.sfx.whoosh(); }
     // a near miss: something solid within arm's reach at speed, and it stays a miss
     const quick = r.mode === 'bike' ? 11 : r.mode === 'suit' ? 28 : 19;
     if (r.calm <= 0 && V > quick && (r.beat8 = (r.beat8 || 0) + 1) % 2 === 0) {
@@ -414,7 +415,7 @@ export class Races {
   street(dt, r, B) {
     const fun = this.fun, P = this.g.player, k = r.street && r.street.step(dt, r.at0, P.pos, P.pos.y, P.speed);
     if (k === 'over') { B.give('hop'); flowOn(r.flow, 'close'); r.hops++; fun.ui.callout('Over!', '#9dffb0'); fun.sfx.ring(Math.min(12, 2 + r.hops), LOUD); if (this.g.rig.fovKick !== undefined) this.g.rig.fovKick += 5; }
-    else if (k === 'hit') { P.speed *= 0.55; r.v0 = P.speed; flowHit(r.flow); fun.ui.callout('Hop those!', '#ffb27a'); fun.sfx.clank(); }
+    else if (k === 'hit') { P.speed *= 0.35; B.legs = Math.max(0, B.legs - BIKE.legs.plank); r.v0 = P.speed; flowHit(r.flow); fun.ui.callout('Hop those!', '#ffb27a'); fun.sfx.clank(); }
     if (B.tired && !r.tired) { fun.ui.callout('Out of breath!', '#ff9a7a'); fun.sfx.fail(); } r.tired = B.tired;
   }
   // a hop or a skid just done (bike-show.js says so)
@@ -584,7 +585,7 @@ export class Races {
       return;
     }
     // through the middle: worth a push (and more flow the more of them in a row)
-    const P = this.g.player.pos, R = ring[3] || MODES[r.mode].R, N = cut ? c.an[i] : c.n[i], dx = P.x - ring[0], dy = r.mode === 'bike' ? 0 : P.y - ring[1], dz = P.z - ring[2], a = dx * N.x + dy * N.y + dz * N.z, off = Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - a * a)) / R, fine = off < MIDDLE;
+    const P = this.g.player.pos, R = ring[3] || MODES[r.mode].R, fine = aside(ring, cut ? c.ann[i] : c.nn[i], R, P.x, P.y, P.z, r.mode === 'bike') < MIDDLE;
     flowOn(r.flow, fine ? 'perfect' : 'ring');
     if (fine) { if (i < c.rings.length - 1) fun.ui.callout(r.flow.chain > 1 ? `Perfect x${r.flow.chain}` : 'Perfect!', '#ffd84d'); const V = r.mode === 'suit' && this.g.gadgets && this.g.gadgets.air.vel; if (V) { const k = Math.min(1.08, 53 / Math.max(1, Math.hypot(V.x, V.z))); if (k > 1) { V.x *= k; V.z *= k; } } }
     const rig = this.g.rig; if (rig.fovKick !== undefined) rig.fovKick += fine ? 10 : 5;   // (it throws you forward)
