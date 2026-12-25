@@ -13,7 +13,7 @@ import { makeAtlas, Quads, Cutout, wordPad } from './draw.js';
 import { WallSound } from './sound.js';
 import { freeMouse } from '../mouse.js';
 
-const LEVELS = [LINCOLN], FOV = 42, FAR = 14.4, BIG = 1.16, CLIP = 1.75, TAN = Math.tan(FOV * Math.PI / 360), OUT = 0.45;   // (OUT: how far in front of the wall the paper sits; BIG: you, a little larger than life; CLIP: nothing further out than this is drawn)
+const LEVELS = [LINCOLN], FOV = 42, FAR = 14.4, BIG = 1.16, CLIP = 1.75, TREES = 14, TAN = Math.tan(FOV * Math.PI / 360), OUT = 0.45;   // (OUT: how far in front of the wall the paper sits; BIG: you, a little larger than life; CLIP: nothing further out than this is drawn; TREES: how far out from the wall a tree can stand and still reach in to it)
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const pop = (t) => { const s = 1.9, u = t - 1; return t >= 1 ? 1 : 1 + (s + 1) * u * u * u + s * u * u; };
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -104,9 +104,15 @@ export class WallRun {
     addEventListener('keydown', this.onKey, true);
     fun.bump('walls'); bus.emit('wall', { level: D.L.id, what: 'start' });
   }
+  // The trees in front of the wall: the lens cuts away what is nearer than the wall, which left the tips of their branches
+  // hanging in the air. While you are in the wall they are gone altogether (from the moment the lens starts to cut, so none is seen to go).
+  trees(off) {
+    if (!!off === !!this.bare) return; this.bare = off; const T = this.g.trees, D = this.D, a = this.at(D, 0, 0, 0), t = this.at(D, 1, 0, 0).sub(a), w = this.L.w;
+    if (T && T.hide) T.hide(off ? (x, z) => { const dx = x - a.x, dz = z - a.z, u = dx * t.x + dz * t.z, o = dx * D.n.x + dz * D.n.z; return o > -2 && o < TREES && u > -TREES && u < w + TREES; } : null);
+  }
   leave() {
     if (!this.on) return; const g = this.g, D = this.D, P = g.player;
-    this.on = false; this.sound.stop(); this.cut.give(); this.group.visible = false; this.el.classList.remove('on', 'end');
+    this.on = false; this.trees(false); this.sound.stop(); this.cut.give(); this.group.visible = false; this.el.classList.remove('on', 'end');
     removeEventListener('keydown', this.onKey, true); this.jumpHeld = false; this.pad = 0;
     const s = this.at(D, D.L.door[0], 0, 2.6); P.pos.set(s.x, 0, s.z); P.vel.set(0, 0, 0); P.speed = 0; P.vy = 0; P.onGround = true; P.facing = D.yaw + Math.PI; P.obj.position.copy(P.pos);
     g.rig.yaw = D.yaw + Math.PI; g.rig.pitch = 0.1; g.rig.hasHead = false; g.rig.setNear(g.rig.near0); g.camera.fov = g.rig.fovBase; g.camera.updateProjectionMatrix();
@@ -251,6 +257,7 @@ export class WallRun {
     else { c.position.copy(pos); c.lookAt(look); }
     if (Math.abs(c.fov - fov) > 0.01) { c.fov = fov; c.updateProjectionMatrix(); }
     // the elms and everyone in front of the wall are nearer than the near plane: nothing hides the run
+    if (this.mode !== 'in' || this.mt > 0.85 * 0.75) this.trees(true);
     const R = g.rig; (R._nearAt || (R._nearAt = new THREE.Vector3())).copy(c.position); R.setNear(this.mode === 'in' ? R.near0 + (d - CLIP) * ss(0.75, 1, this.mt / 0.85) : d - CLIP);
     this.vb = y - d * TAN; this.v3 = x; this.vh = d * TAN; this.vw = this.vh * asp;
   }

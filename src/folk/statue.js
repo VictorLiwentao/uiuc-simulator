@@ -11,50 +11,29 @@ import { bus } from '../bus.js';
 import { U } from '../env.js';
 import { pigeon, birdMaterial } from '../block-clutter.js';
 import { G, whole, mat, picture, sheet, repaint, footlight, lantern, clamp, ease, wrap } from './craft.js';
-import { HOLD, Tickle, fright } from './rules.js';
+import { HOLD, Tickle } from './rules.js';
+import { Flock, STOMP, LAND, swarm } from './flock.js';
 
 const UP = 0.86, BRONZE = '#a8743c', DARK = '#5c3a1c', N = 12;
 const HUES = ['#8f97a3', '#e9e7e2', '#a9b0ba', '#b7a08c', '#f4f2ee', '#7f8893'];   // (plump and pale, to be seen on a lawn)
 const AT = { x: -91, z: -301, yaw: -2.45 };   // (yaw: he looks over the walk towards the Alma Mater's plaza and Green Street)
-const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
+const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _w = {};
 
-// ---------------------------------------------------------------- the birds: on the grass, on him, or in the air
-class Birds {
+// ---------------------------------------------------------------- the birds: on the grass, on him, or in the air (what they do: flock.js)
+class Birds extends Flock {
   constructor(n) {
-    const g = this.g = n.fun.g; this.n = n; this.B = []; this.bold = 0;   // (bold: how many of ten do without the walk and come straight down onto him)
-    this.group = new THREE.Group(); this.group.name = 'npc-birds'; g.scene.add(this.group);
+    super(AT, N); const g = this.g = n.fun.g; this.n = n; for (const b of this.B) { b.hue = HUES[b.i % HUES.length]; b.size = 1.62 + (b.i % 3) * 0.12; }
+    this.group = new THREE.Group(); this.group.name = 'npc-birds'; g.scene.add(this.group); this.me = { x: 0, z: 0, y: 0, speed: 0, air: false, dive: false, gone: false };
     const make = (fly) => { const m = new THREE.InstancedMesh(pigeon(fly), birdMaterial(fly), N); m.geometry.setAttribute('aPose', new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3).setUsage(THREE.DynamicDrawUsage)); m.setColorAt(0, _c.set('#fff')); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.name = 'npc-birds'; this.group.add(m); return m; };
     this.ground = make(false); this.air = make(true);
-    for (let i = 0; i < N; i++) this.B.push({ i, mode: 'away', t: i * 0.7, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, ph: i * 1.7, peck: 0, walk: 0, hue: HUES[i % HUES.length], size: 1.62 + (i % 3) * 0.12, spot: null });
-    this.near = 0;
   }
-  // where they sit on him: hat, arm, shoulder (n.perch, worked out from the pose)
-  free() { const L = this.n.perch.filter(p => !this.B.some(b => b.spot === p)); return L[Math.floor(Math.random() * L.length)] || null; }
-  sitting() { let k = 0; for (const b of this.B) if (b.mode === 'sit') k++; return k; }
+  get perch() { return (this.n && this.n.perch) || []; }   // (where they sit on him: hat, arm, shoulder, worked out from the pose)
   floor(x, z) { const S = this.g.surface; return (S && S.height(x, z)) || 0; }   // (every height here is the world's)
-  // from (x, y, z) to there, in T seconds, rising `top` on the way
-  fly(b, x, y, z, T, top, then) { Object.assign(b, { mode: 'fly', x0: b.x, y0: b.y, z0: b.z, x1: x, y1: y, z1: z, u: 0, T, top, then }); }
-  arrive(b, a) { const r = 26 + Math.random() * 8, R = 7.6 + Math.random() * 1.6; b.x = AT.x + Math.sin(a) * r; b.z = AT.z + Math.cos(a) * r; b.y = 7 + Math.random() * 4; const p = Math.random() < this.bold && this.free(); if (p) { b.spot = p; this.fly(b, p.x, p.y, p.z, 2.8, 0, 'sit'); return; } const x = AT.x + Math.sin(a) * R, z = AT.z + Math.cos(a) * R; this.fly(b, x, this.floor(x, z), z, 2.1, 0, 'walk'); }
-  scare(b, px, pz) { let dx = b.x - px, dz = b.z - pz; const l = Math.hypot(dx, dz) || 1, r = 24; b.spot = null; b.wait = 0; this.fly(b, b.x + dx / l * r + (Math.random() - 0.5) * 12, 8 + Math.random() * 5, b.z + dz / l * r + (Math.random() - 0.5) * 12, 2.3, 1.5, 'away'); b.t = 1.2 + Math.random() * 1.4; flap(this.n.fun, b, this.g); }
+  onFlap(b, k) { flap(this.n.fun, b, this.g, k); }
+  onCoo() { coo(this.n.fun); }
   // busy: the request is on (they keep coming: want of them at a time); else a few hang about by day
   update(dt, want, busy) {
-    const g = this.g, P = g.player, act = P.foot.m.mode, on = !P.boarding && !P.riding, R = fright(P.speed || 0, on && P.pos.y > 0.25, on && (act === 'dive' || act === 'slide')), low = P.pos.y < 4; let out = 0;
-    const boom = this.boom; this.boom = null;
-    for (const b of this.B) if (b.mode !== 'away') out++;
-    for (const b of this.B) {
-      const dx = b.x - P.pos.x, dz = b.z - P.pos.z, d = Math.hypot(dx, dz), sat = b.mode === 'sit';
-      if ((b.mode === 'walk' || sat || b.mode === 'stay') && !g.indoors) { if ((low && d < R - (sat ? 0.2 : 0)) || (boom && Math.hypot(b.x - boom.x, b.z - boom.z) < boom.r)) { this.scare(b, P.pos.x, P.pos.z); if (busy && this.onScare) this.onScare(b); continue; } }
-      if (b.mode === 'away') { b.t -= dt; if (b.t <= 0 && out < want) { this.a = (this.a === undefined ? Math.random() * 6.28 : this.a + 2.4 + (Math.random() - 0.5) * 0.9); this.arrive(b, this.a); out++; } continue; }
-      if (b.mode === 'fly') {
-        b.u = Math.min(1, b.u + dt / b.T); const e = ease(b.u), ox = b.x, oy = b.y, oz = b.z; b.x = b.x0 + (b.x1 - b.x0) * e; b.z = b.z0 + (b.z1 - b.z0) * e; b.y = b.y0 + (b.y1 - b.y0) * e + Math.sin(e * Math.PI) * b.top;
-        const vx = b.x - ox, vz = b.z - oz; if (vx * vx + vz * vz > 1e-7) { b.yaw += wrap(Math.atan2(vx, vz) - b.yaw) * Math.min(1, dt * 12); b.pitch = clamp((oy - b.y) / Math.max(0.02, Math.hypot(vx, vz)) * 0.6, -0.7, 0.5); } b.ph += dt * (b.y > oy || b.u > 0.8 ? 46 : 26);
-        if (b.u >= 1) { b.mode = b.then; b.pitch = 0; if (b.mode === 'walk') b.t = 0.3 + Math.random() * 0.5; if (b.mode === 'sit') { b.t = 0; if (busy) { coo(this.n.fun); if (this.onSit) this.onSit(b.spot); } } }
-      } else if (b.mode === 'walk') {   // a few steps, a look, a few steps; and up
-        const tx = AT.x - b.x, tz = AT.z - b.z, l = Math.hypot(tx, tz); b.t -= dt; const go = b.t < 0; if (b.t < -1.5) b.t = 0.25 + Math.random() * 0.4; b.yaw += wrap(Math.atan2(tx, tz) - b.yaw) * Math.min(1, dt * 7); b.walk += ((go ? 1 : 0) - b.walk) * Math.min(1, dt * 9); b.peck += ((go ? 0 : 0.6 + 0.4 * Math.sin(b.ph * 2)) - b.peck) * Math.min(1, dt * 10); b.ph += dt * (go ? 15 : 6);
-        if (go) { const v = busy ? 2.1 : 0.7; b.x += tx / l * v * dt; b.z += tz / l * v * dt; } b.y = this.floor(b.x, b.z);
-        if (l < 1.75) { const p = this.free(); if (p) { b.spot = p; b.walk = b.peck = 0; this.fly(b, p.x, p.y, p.z, 0.75, 0.5, 'sit'); flap(this.n.fun, b, g, 0.5); } else b.mode = 'stay'; }
-      } else { b.ph += dt * 5; b.walk = 0; b.peck += ((Math.sin(b.ph * 0.35 + b.i * 2) > 0.45 ? 0.7 + 0.3 * Math.sin(b.ph * 2.4) : 0) - b.peck) * Math.min(1, dt * 9); if (sat) b.yaw += Math.sin(b.ph * 0.4) * dt * 0.4; if (!busy && Math.random() < dt * 0.012) this.scare(b, b.x + 1, b.z); }
-    }
+    const g = this.g, P = g.player, M = this.me, act = P.foot.m.mode, on = !P.boarding && !P.riding; M.x = P.pos.x; M.y = P.pos.y; M.z = P.pos.z; M.speed = P.speed || 0; M.air = on && P.pos.y > 0.25; M.dive = on && (act === 'dive' || act === 'slide'); M.gone = !!g.indoors; this.think(dt, want, busy, M);
     // drawn
     let a = 0, f = 0; for (const b of this.B) {
       if (b.mode === 'away') continue; const fly = b.mode === 'fly', m = fly ? this.air : this.ground, i = fly ? f++ : a++;
@@ -62,7 +41,6 @@ class Birds {
     }
     for (const [m, k] of [[this.ground, a], [this.air, f]]) { m.count = k; m.visible = k > 0; if (k) m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = m.geometry.attributes.aPose.needsUpdate = true; }
   }
-  allOff() { for (const b of this.B) if (b.mode === 'walk' || b.mode === 'sit' || b.mode === 'stay') this.scare(b, AT.x + (Math.random() - 0.5), AT.z + (Math.random() - 0.5)); }
 }
 function flap(fun, b, g, k = 1) { const d = Math.hypot(b.x - g.player.pos.x, b.z - g.player.pos.z); if (d > 22) return; for (let i = 0; i < 4; i++) fun.sfx.noise(i * 0.07, 0.05, 900, 500, 0.05 * k * (1 - d / 24), 'bandpass', 1.2); }
 function coo(fun) { fun.sfx.tone(420, 0, 0.16, 'sine', 0.03, 0.03, undefined, 520); fun.sfx.tone(500, 0.18, 0.32, 'sine', 0.035, 0.05, undefined, 400); }
@@ -171,12 +149,12 @@ export default {
       fail: 'He twitched. Everybody saw. Talk to him to go again.',
       begin(st) {
         st.t = HOLD; st.tk = new Tickle(); st.want = 0; st.scared = 0; const B = me().birds; if (B) { B.allOff(); B.onScare = () => { st.scared++; }; B.onSit = (s) => { fun.ui.callout(['On his hat!', 'On his arm!', 'On his hand!', 'On his arm!', 'On his shoulder!'][me().perch.indexOf(s)] || 'On him!', '#ff9a7a'); }; }
-        st.off = bus.on('move', (e) => { if (e.planet || g.indoors) return; const B = me().birds; if (!B) return; if (e.k === 'stompland') { B.boom = { x: e.x, z: e.z, r: 7 }; } else if (e.k === 'land' && e.hard > 6) B.boom = { x: e.x, z: e.z, r: 3.4 }; });
+        st.off = bus.on('move', (e) => { if (e.planet || g.indoors) return; const B = me().birds; if (!B) return; if (e.k === 'stompland') B.fuss(e.x, e.z, STOMP); else if (e.k === 'land' && e.hard > 6) B.fuss(e.x, e.z, LAND); });
       },
       tick(st, dt) {
         const n = me(), P = g.player.pos, d = Math.hypot(P.x - n.x, P.z - n.z);
         if (d > 45 || g.indoors) { Q.fail('You left, and the pigeons called their friends. Talk to him to go again.'); return; }
-        st.t -= dt; const el = HOLD - st.t, on = n.birds ? n.birds.sitting() : 0; if (n.birds) n.birds.bold = clamp((el - 6) / 30) * 0.7; st.want = el < 1 ? 1 : Math.min(N - 1, 4 + Math.floor(el / 4)); st.on = on;
+        st.t -= dt; const el = HOLD - st.t, on = n.birds ? n.birds.sitting() : 0; swarm(el, _w); if (n.birds) n.birds.bold = _w.bold; st.want = _w.want; st.on = on;
         const was = st.tk.v; st.tk.step(dt, on); if (was < 0.6 && st.tk.v >= 0.6) { fun.ui.callout('His nose is twitching!', '#ff9a7a'); fun.sfx.wrong(); }
         if (st.tk.v >= 1) { n.sneeze(); Q.fail(); return; }
         const s = Math.ceil(st.t); if (s <= 5 && s !== st.s && s > 0) fun.sfx.beep(); st.s = s;

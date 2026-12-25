@@ -15,6 +15,7 @@
 // business-casual mirror and dispenser, the cafe, the lift, and the Dean's List card (do three business things).
 import * as THREE from 'three';
 import { U } from '../env.js';
+import { putting } from './putting.js';
 
 export const meta = {
   id: 'bif', name: 'Business Instructional Facility', osm: 'w1112153050',
@@ -298,7 +299,7 @@ export function build(ik, ctx) {
     ik.table(33, 5.5, 1.3, 2.8, { y, topColor: '#5a3a24' }); ik.officeChair(34.4, 5.5, -Math.PI / 2, { y, color: '#3a1d14' });
     ik.boxC('metal', 32.5, y + 0.74, 5.5, 0.03, 0.12, 0.5, { color: '#c9a94a' }); ik.text('THE DEAN', 32.48, y + 0.8, 5.5, { w: 0.44, h: 0.09, ry: -Math.PI / 2, bg: '#c9a94a', fg: '#2a1c0a', px: 64 });
     for (const z of [-3.2, 1.3]) ik.shelf(x1 - 0.3, z + 6.2, 2.2, -Math.PI / 2, { y, kind: 'books', frame: '#5a3a24', h: 2.4 });
-    ik.box('matte', 25, y + 0.02, 8.2, 31, y + 0.035, 9.4, { color: '#3f8a45' }); ik.cyl('matte', 30.5, y + 0.03, 8.8, 0.06, 0.06, 0.01, { color: '#111' }); ik.tube('steel', [30.5, y, 8.8], [30.5, y + 0.6, 8.8], 0.008, 4); ik.boxC('plastic', 30.62, y + 0.45, 8.8, 0.22, 0.14, 0.01, { color: ORANGE });
+    putting(ik, { id: 'bif-putt', x: 30.5, z: 8.8, y, wall: x0, F: (k) => ctx.interiors && ctx.interiors.flags[k], setF: (k, v) => ctx.interiors && ctx.interiors.setFlag(k, v), sunk: (n) => bump('QUAD', 0.02 * n - 0.02) });
     ik.sofa(26, 1.5, 2.6, 0, { y, mat: 'leather', color: '#3a1d14' }); ik.plant(x0 + 0.8, 9.8, { y, s: 1.4 });
     ik.text('', 29.5, y + 2.2, z1 - 0.14, { w: 2.6, h: 1.6, ry: Math.PI, bg: '#f6f1e4', lines: [''], px: 256, draw: (g, W, Hh) => {
       g.strokeStyle = '#c9a94a'; g.lineWidth = 10; g.strokeRect(8, 8, W - 16, Hh - 16); g.fillStyle = NAVY; g.textAlign = 'center';
@@ -308,8 +309,6 @@ export function build(ik, ctx) {
     npc(34.5, 5.5, { y, pose: 'sit', ry: -Math.PI / 2, name: 'The Dean', say: ['Ah. You found the door. Most people stop at three floors: the fourth separates the curious from the merely enrolled.', 'My advice? Buy low, sell high, and never present more than seven slides.', 'The putting strip is for strategic thinking. I think very strategically, around two in the afternoon.', 'Take a seat in the big chair if you like. Mind the budget: it is on the desk somewhere.'] });
     let sat = 0;
     ik.spot('bif-dean-chair', 31.6, 5.5, "Try the Dean's guest chair", (g, s, I) => { toast(g, "The Dean's desk", ['You approve three budgets and one parking permit. Power turns out to be mostly signatures.', 'You find the top-secret drawer: orange ties, and one emergency quarter-zip.', 'You lean back. The chair leans back further than expected. You regain your dignity quickly.', 'You sign "Synergy approved" on a sticky note and leave it for the faculty.'][sat++ % 4]); if (!I.flags['bif.deanSeat']) { I.setFlag('bif.deanSeat', true); try { g.fun.award(10, 'Acting Dean (two minutes)'); } catch { /* */ } } }, { r: 1.3, y });
-    let putt = 0;
-    ik.spot('bif-putt', 25.6, 8.8, 'Putt on the strategy strip', (g) => { const ok = (putt++ * 7 + Math.floor(performance.now() / 700)) % 3 !== 0; sfx(g, a => ok ? a.blip(1500, 0.06, 'sine', 0.1) : a.thud()); bump('QUAD', ok ? 0.03 : -0.02); toast(g, 'Strategy strip', ok ? 'Plink. In the cup. "That," says the Dean, "is called execution."' : 'It lips out. "A learning opportunity," says the Dean, kindly.', 3200); }, { r: 1.3, y });
   }
 
   // ============================================================================================ THE MARKET (state shared by the ticker, the lab and everything that moves a price)

@@ -42,7 +42,7 @@ export class Cardinals {
   constructor(game) {
     this.g = game; this.fun = game.fun; this.total = ROUTES.length; const s = this.fun.s; if (!s.birds || typeof s.birds !== 'object') s.birds = {}; this.got = s.birds; this.routes = ROUTES; this.pt = along;
     this.sound = new BirdSound(this.fun); this.look = null; this.t = 0; this.pickT = 0; this.near = null; this.chase = null; this.lead = new Bird(0); this.flock = ROUTES.map((r, i) => new Bird(i + 1)); this.out = 0; this.shoulderK = 0; this.songT = 3; this.fxT = 0;
-    this.chases = ROUTES.map(() => null); this.tips = +(localStorage.getItem('uiuc.cardinal') || 0); this.join = null; this.flies = [0, 1, 2, 3].map(() => ({ t: -1, row: 0, x: 0, y: 0, z: 0 })); this.dir = new THREE.Vector3(0, 0, -1);
+    this.chases = ROUTES.map(() => null); this.tips = +(localStorage.getItem('uiuc.cardinal') || 0); this.join = null; this.calm = 0; this.flies = [0, 1, 2, 3].map(() => ({ t: -1, row: 0, x: 0, y: 0, z: 0 })); this.dir = new THREE.Vector3(0, 0, -1);
     if (game.passport) game.passport.add(this.section());
   }
   count() { let n = 0; for (const r of ROUTES) if (this.got[r.id] !== undefined) n++; return n; }
@@ -51,10 +51,12 @@ export class Cardinals {
   // for the maps: where the ones not followed yet live
   homes() { return ROUTES.filter(r => this.got[r.id] === undefined).map(r => ({ x: r.p[0] / 10, z: r.p[2] / 10, k: 'bird' })); }
   get active() { const c = this.chase; return !!c && (c.state === 'fly' || c.state === 'wait' || c.state === 'roost'); }
+  // your eyes are on a bird: following it, or the one that just joined you. Whatever else there is to say waits (fun.index holdNews)
+  get news() { return this.active || this.calm > 0; }
   off() { const g = this.g, I = g.interiors, H = g.gadgets; return g.state !== 'play' || !H || !!g.space || !!g.indoors || !!(I && I.inside) || this.fun.busy() || !!this.fun.hands() || !!(g.guide && g.guide.quiet) || H.cannon.busy; }
   make() { const low = this.g.quality.key === 'low'; this.look = new Birds(this.g.scene, { birds: this.total + 2, feathers: 80, shadows: !low }); }
   update(dt) {
-    this.t += dt; if (this.off()) { if (this.active) this.quit(); if (this.look && !this.hid) { this.hid = true; this.look.begin(); this.look.end(); } this.out = 0; this.shoulderK = 0; return; } this.hid = false;
+    this.t += dt; if (this.calm > 0) this.calm -= dt; if (this.off()) { this.calm = 0; if (this.active) this.quit(); if (this.look && !this.hid) { this.hid = true; this.look.begin(); this.look.end(); } this.out = 0; this.shoulderK = 0; return; } this.hid = false;
     const g = this.g, H = g.gadgets, A = H.air, suit = H.suit.on, P = g.player.pos, x = P.x, y = P.y + 1, z = P.z, flock = this.count();
     if ((this.pickT -= dt) <= 0 && !this.active) { this.pickT = 0.4; this.pick(x, z); }
     if (!this.near && !this.chase && !(flock && suit)) { if (this.look && !this.idle) { this.idle = true; this.look.begin(); this.look.end(); } return; } this.idle = false;
@@ -106,13 +108,13 @@ export class Cardinals {
   lift() { const A = this.g.gadgets.air, v = A.vel, hs = Math.hypot(v.x, v.z); if (A.mode !== 'air' && A.mode !== 'swing' && A.mode !== 'glide') return; if (hs > 3 && hs < 30) { v.x += v.x / hs * 1.3; v.z += v.z / hs * 1.3; } if (A.mode !== 'swing') v.y += 1.2; A.punch = Math.max(A.punch, 2); }
   caught(c, p) {
     const F = this.fun, g = this.g, r = c.r, first = this.count() === 0; this.got[r.id] = c.got; const n = this.count(), all = n === this.total, i = ROUTES.indexOf(r), B = this.flock[i];
-    this.join = { t: 0, i }; B.p.copy(this.lead.p); B.v.set(0, 0, 0); B.fold = 1; B.k = 1; this.chase = this.near = null; this.pickT = 4;
+    this.join = { t: 0, i }; this.calm = all ? 7 : 6.2; B.p.copy(this.lead.p); B.v.set(0, 0, 0); B.fold = 1; B.k = 1; this.chase = this.near = null; this.pickT = 4;
     this.sound.joined(all); this.sound.song(g.camera, p[0], p[2], this.k, 0.05); F.fx.burst('spark', p[0], p[1] + 0.6, p[2], 34, { speed: 5, up: 1, size: 0.4 }); F.fx.burst('leaf', p[0], p[1] + 0.5, p[2], 22, { speed: 4, up: 1.4 });
     if (g.gadgets.fx) g.gadgets.fx.ring(p[0], p[1] + 0.08, p[2], 7, 0.7, '#ff9a86');
     if (g.passport) g.passport.mark('cardinal:' + r.id); F.save(); bus.emit('cardinal', { id: r.id, n, total: this.total, got: c.got, of: c.F.length });
     F.ui.callout(`${r.bird} joined your flock!`, '#ff8f7a'); const pay = PAY.one + (c.whole ? PAY.whole : 0) + (all ? PAY.all : 0); setTimeout(() => F.award(pay, all ? 'The whole flock' : `Cardinal ${n} of ${this.total}`, { quiet: true, noFx: true }), 700);
     if (all) setTimeout(() => F.ui.showSplash('The whole flock', 'All ten cardinals', 'Wherever you swing on campus, they swing too.', '<span style="font-size:46px;color:#ff8f7a">✦</span>'), 1500);
-    else g.hud.toast(`${r.bird} · ${n} of ${this.total}`, first ? 'It flies with you from now on. Nine more live around campus.' : c.whole ? 'Every single feather!' : `${c.got} of ${c.F.length} feathers.`, 4200);
+    else setTimeout(() => { if (!this.active) g.hud.toast(`${r.bird} · ${n} of ${this.total}`, first ? 'It flies with you from now on. Nine more live around campus.' : c.whole ? 'Every single feather!' : `${c.got} of ${c.F.length} feathers.`, 3600); }, 2000);   // (one thing at a time: after the big words)
   }
 
   // ------------------------------------------------------------------ the ones that fly with you

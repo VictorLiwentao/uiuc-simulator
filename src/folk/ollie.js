@@ -7,6 +7,7 @@ import { reach } from '../player.js';
 import { bus } from '../bus.js';
 import { say as K } from '../input.js';
 import { GROUND } from '../layers.js';
+import { Moment } from './moment.js';
 import { Folk, Sewn, tube, lathe, painted, paintedMat, trouble, quitBtn, sound, clamp, sm, UI_FONT } from './folk2-npc.js';
 import { Cup, Shaker, SIPS, ENOUGH, CUP } from './folk2-rules.js';
 
@@ -163,6 +164,8 @@ const def = (Q) => {
     // one spectacular second (and what comes of it)
     wake(st, dt, n) {
       const t0 = st.t; st.t += dt; const t = st.t, P = g.player, cross = (x) => t0 < x && t >= x, hx = n.home.x, hz = n.home.z; n.wakeT = 1;
+      // the picture: him and you with the cup, a little to the side; up with him as he goes; then the whole of his lap
+      if (!st.view) { st.view = new Moment(g); st.view.at(hx, 1.45, hz, 4.4, 0.35, Math.atan2(P.pos.x - hx, P.pos.z - hz) + 0.85); } if (cross(2.0)) st.view.at(hx + 4.4, 0.9, hz + 0.4, 9.5, 3.4, Math.PI / 2 - 0.5); if (t < 2.0) st.view.hold(dt, hx + 0.2, 1.4 + (st.up || 0) * 0.62, hz, 4.5); else st.view.hold(dt, hx + 4.4 + (n.x - hx - 4.4) * 0.25, 1, hz + 0.4 + (n.z - hz - 0.4) * 0.25);
       if (t < 1.05) {   // the smell of it
         n.solid(false); if (st.mug) { const k = sm(t / 0.5), v = st.mug.grp.position; v.lerp(st.v.set(hx + 0.42, 1.42, hz), k); }
         if (cross(0.35)) sound.page(fun.sfx); if (cross(0.55)) { fun.ui.callout('Sniff', '#f4ead8'); fun.sfx.noise(0, 0.3, 900, 2400, 0.06, 'bandpass', 1.5); } if (cross(0.85)) fun.sfx.noise(0, 0.16, 1400, 3000, 0.08, 'bandpass', 1.5); return;
@@ -188,7 +191,7 @@ const def = (Q) => {
     },
     objective: (st) => (st.phase === 'fetch' ? { label: 'Take a cup from the coffee cart', x: CART.x + 1.2, z: CART.z } : { label: 'Bring Ollie his coffee', x: HOME.x, z: HOME.z }),
     cleanup(st) {
-      if (st.off) st.off(); H.close(st); if (st.mug) { st.mug.free(); st.mug = null; } if (st.ring) { g.scene.remove(st.ring); st.ring.geometry.dispose(); st.ring.material.dispose(); } if (g.rig.ext) g.rig.ext.shake = 0;
+      if (st.off) st.off(); if (st.view) st.view.end(); H.close(st); if (st.mug) { st.mug.free(); st.mug = null; } if (st.ring) { g.scene.remove(st.ring); st.ring.geometry.dispose(); st.ring.material.dispose(); } if (g.rig.ext) g.rig.ext.shake = 0;
       const n = me(); if (st.phase === 'wake') { n.wakeT = 0; n.up = 0; if (!st.fin) { n.awake = false; n.goHome(); } else { n.home = { x: HOME.x + 0.5, z: HOME.z, yaw: HOME.yaw }; } if (n.mask) { n.mask.position.copy(n.maskAt); n.mask.rotation.x = 0; n.cloak.scale.setScalar(1); n.cloak.position.set(0, 0, 0); } }
     },
   };

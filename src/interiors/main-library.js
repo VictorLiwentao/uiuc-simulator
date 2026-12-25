@@ -1179,7 +1179,7 @@ export function build(ik, ctx) {
     game.hud.toast('The quiet dash', `Reach the south end of Room 200 in ${QPAR} seconds. Walking is silent; running fills the noise meter, and at 100 every reader looks up. Run in bursts.`, 7000);
   };
   const hushEnd = (game, how) => {
-    hush.on = false; ring.visible = false; hudOff();
+    hush.on = false; hush.shh = 14; ring.visible = false; hudOff();   // (the game has just told you: the room itself says nothing for a while)
     const a = snd(game), t = hush.t;
     if (how === 'loud') { if (a) a.thud(); game.hud.toast('Shhh!', 'Forty readers look up at once. Back to the north end to try again, on tiptoe this time.', 4600); }
     else if (how === 'left') game.hud.toast('The quiet dash', 'You slipped out of the aisle. The room goes back to its reading.', 3200);

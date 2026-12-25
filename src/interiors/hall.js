@@ -6,6 +6,8 @@
 // layout switches come from the seed, the name and the dept, so a building is the same on every visit and two
 // buildings do not look alike. Local frame as in kit.js: door at the origin on the z = 0 wall, +z into the building.
 import * as THREE from 'three';
+import { ShotView } from './shotview.js';
+import { pingpong } from './pingpong.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const HP = Math.PI / 2;
@@ -621,11 +623,8 @@ function basement(ik, H, T, C, B) {
       for (const [lx, lz] of [[-1.2, -0.6], [1.2, -0.6], [-1.2, 0.6], [1.2, 0.6]]) ik.boxC('metal', cx + lx, YB, cz + lz, 0.06, 0.72, 0.06, { color: '#2b2d30' });
       ik.solidBox(cx - 1.4, cz - 0.8, cx + 1.4, cz + 0.8, YB, YB + 0.8);
       ik.sofa(xb - 0.6, cz, 2.2, -HP, { y: YB, color: '#7a4a3a' }); ik.sofa(xa + 0.6, cz, 2.0, HP, { y: YB, color: '#5b6470' });
-      ik.npc(cx + 1.9, cz, { y: YB, ry: -HP, name: 'Grad student', say: ['First to eleven. I have been down here since my qualifying exam. Which was in 2019.', 'Ping-pong is the only thing in this building that returns my serves.'] });
-      let best = 0;
-      ik.spot(id, cx - 1.9, cz, 'Play a rally of ping-pong', (game) => { const n = 1 + Math.floor(Math.random() * 14); best = Math.max(best, n); for (let k = 0; k < Math.min(n, 8); k++) setTimeout(() => blip(game, k % 2 ? 900 : 760, 0.04, 'square', 0.04), k * 220);
-        if (n >= 10 && first(I, K + 'bpp', game, 5, 'Epic ping-pong rally')) return say(game, `Rally: ${n} hits!`, 'Back and forth, back and forth. The grad student finally nets one and stares at the ceiling. "Again." That is respect.', 5200);
-        say(game, `Rally: ${n} hit${n > 1 ? 's' : ''}`, n >= 10 ? 'A monster rally. The grad student nods, very slightly.' : pick(['The grad student puts it away with zero expression. Best so far: ' + best + '.', 'Into the net. "Again?" They are already serving. Best so far: ' + best + '.', 'The ball rolls under the sofa. You both look at it. Best so far: ' + best + '.'])); }, { r: 1.1, y: YB });
+      ik.npc(cx + 1.9, cz, { y: YB, ry: -HP, name: 'Grad student', say: ['Pick up the bat. Hit it when the ring closes. I have been down here since my qualifying exam. Which was in 2019.', 'Ping-pong is the only thing in this building that returns my serves.'] });
+      pingpong(ik, { id, cx, cz, y: YB, top: YB + 0.762, back: xa + 0.35, wall: xb - 0.25, who: ik.npcs[ik.npcs.length - 1], name: 'The grad student', place: `${short} · Grad Lounge`, F: (f) => I.flags[f], setF: (f, v) => I.setFlag(f, v), first: () => { if (I.flags[K + 'bpp']) return false; I.setFlag(K + 'bpp', 1); return true; } });
     } else {                                                                                   // storage
       fl(xa, za, xb, zb, 'concrete', '#8f8e8a');
       for (let k = 0; k < 3; k++) for (let j = 0; j < 5; j++) ik.boxC('plastic', xa + 1.2 + k * 0.7, YB + j * 0.1, far - q.dz * 0.6, 0.46, 0.06, 0.44, { ry: (j % 2) * 0.12, color: '#3a3f47' });
@@ -1725,6 +1724,7 @@ function gym(ik, H, T, C) {
   ik.geo('metal', new THREE.TorusGeometry(0.23, 0.014, 6, 24), hx, hy, zm, { rx: HP, color: '#ff5f05' }); ik.geo('matte', new THREE.CylinderGeometry(0.23, 0.14, 0.4, 12, 1, true), hx, hy - 0.2, zm, { color: '#f4f4f0' });
   const ball = part(ik, new THREE.SphereGeometry(0.12, 14, 10), '#d9671e', { rough: 0.8, x: x0 + 6.8, y: 0.12, z: zm });
   const mt = dyn(ik, x0 + 0.03, 2.2, zm + 2.6, 0.5, 2.2, HP, { pw: 64, ph: 256, k: 1.3 }), sb = dyn(ik, x0 + 0.03, 4.9, zm, 3.2, 1.0, HP, { pw: 384, ph: 120, k: 1.3 });
+  const view = new ShotView(-1), rim = { x: hx, y: hy, z: zm }, hand = new THREE.Vector3();   // (the camera on the side away from the meter on the wall)
   const g1 = { made: 0, shots: 0, streak: 0, best: 0, ph: 'idle', t: 0, m: 0, ok: false };
   const drawSB = () => { const g = sb.g; g.fillStyle = '#0c0d0f'; g.fillRect(0, 0, 384, 120); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffb000'; g.font = '800 22px system-ui'; g.fillText('FREE THROWS', 192, 20); g.fillStyle = '#ff3b30'; g.font = '800 54px ui-monospace, Menlo, monospace'; g.fillText(`${g1.made} / ${g1.shots}`, 120, 76); g.fillStyle = '#58e08a'; g.font = '800 26px system-ui'; g.fillText(`STREAK ${g1.streak}`, 290, 62); g.fillStyle = '#9aa0a6'; g.font = '700 18px system-ui'; g.fillText(`BEST ${g1.best}`, 290, 94); sb.up(); };
   const drawM = () => { const g = mt.g; g.fillStyle = '#16181c'; g.fillRect(0, 0, 64, 256); g.fillStyle = '#c62828'; g.fillRect(8, 8, 48, 240); g.fillStyle = '#f2b134'; g.fillRect(8, 78, 48, 100); g.fillStyle = '#2e9e5b'; g.fillRect(8, 108, 48, 40); if (g1.ph === 'meter') { g.fillStyle = '#ffffff'; g.fillRect(2, 248 - g1.m * 240 - 4, 60, 8); } mt.up(); };
@@ -1733,7 +1733,7 @@ function gym(ik, H, T, C) {
     const it = I.inside && I.inside.it;
     if (g1.ph === 'idle') { g1.ph = 'meter'; g1.t = 0; label(it, 'h-shoot', 'Release!'); if (!g1.shots) say(game, 'Free throw', 'Watch the meter on the wall by the hoop. Press E when the bar is in the green.', 3600); return; }
     if (g1.ph !== 'meter') return;
-    const off = Math.abs(g1.m - 0.5); g1.ok = off < 0.085; g1.close = off < 0.2; g1.ph = 'fly'; g1.t = 0; g1.I = I; g1.game = game; label(it, 'h-shoot', 'Shoot a free throw'); sfx(game, 'whoosh');
+    const off = Math.abs(g1.m - 0.5); g1.ok = off < 0.085; g1.close = off < 0.2; g1.ph = 'fly'; g1.t = 0; hand.copy(ball.position); g1.I = I; g1.game = game; label(it, 'h-shoot', 'Shoot a free throw'); sfx(game, 'whoosh');
   }, { r: 1.3 });
   // speed bag and pull-up bar on the left
   const bx = x1 - (two ? 3.2 : 1.6), bz = 4.2;
@@ -1748,8 +1748,9 @@ function gym(ik, H, T, C) {
   ik.npc(0, zm, { pose: 'walk', path: [[x0 + 9, 3.5], [x1 - 5, 3.5], [x1 - 5, zb - 2], [x0 + 9, zb - 2]], speed: 2.4 });
   ik.npc(x0 + 5.2, zm + 3.2, { ry: -2.2, name: 'Rec regular', say: ['Green on the meter. Do not think. Thinking is how you brick it.', 'Three in a row and the gym goes quiet. Five and you are a legend until dinner.', H.facts[0] || 'This floor has more dead spots than my phone plan.'] }); ik.npc(x0 + 8.6, zm - 3.0, { ry: -1.2 });
   ik.onUpdate((dt, t, game, it) => {
+    if (g1.ph === 'meter') view.aim(game, it.root, rim, g1.m, dt, ball); else if (g1.ph !== 'idle') view.watch(dt); else view.rest(dt);
     if (g1.ph === 'meter') { g1.t += dt; g1.m = 0.5 + 0.5 * Math.sin(g1.t * 4.2 - HP); drawM(); if (g1.t > 12) { g1.ph = 'idle'; label(it, 'h-shoot', 'Shoot a free throw'); drawM(); } }
-    else if (g1.ph === 'fly') { g1.t += dt; const u = Math.min(1, g1.t / 1.05), sx = x0 + 6.8, tx = g1.ok ? hx : hx + (g1.close ? 0.26 : 0.8), y0 = 2.0; ball.position.set(sx + (tx - sx) * u, y0 + (hy + 0.05 - y0) * u + 2.2 * 4 * u * (1 - u) * 0.5, zm + (g1.ok ? 0 : (g1.close ? 0.08 : 0.5) * u)); ball.rotation.z -= dt * 9;
+    else if (g1.ph === 'fly') { g1.t += dt; const u = Math.min(1, g1.t / 1.05), sx = hand.x, tx = g1.ok ? hx : hx + (g1.close ? 0.26 : 0.8), y0 = hand.y; ball.position.set(sx + (tx - sx) * u, y0 + (hy + 0.05 - y0) * u + 2.2 * 4 * u * (1 - u) * 0.5, hand.z + (zm + (g1.ok ? 0 : g1.close ? 0.08 : 0.5) - hand.z) * u); ball.rotation.z -= dt * 9;
       if (u >= 1) { g1.ph = 'drop'; g1.t = 0; g1.shots++; const game2 = g1.game, I = g1.I; if (g1.ok) { g1.made++; g1.streak++; g1.best = Math.max(g1.best, g1.streak); blip(game2, 1320, 0.12, 'sine', 0.06); give(game2, 1, 'Swish'); if (g1.streak === 3) { if (!first(I, K + 'ft', game2, 15, 'Three in a row')) give(game2, 3, 'Hot hand'); sfx(game2, 'success'); game2.hud.toast('THREE IN A ROW', 'Nothing but net, three times. The whole gym pretends not to be watching.', 4600); } else game2.hud.toast('Swish', ['Nothing but net.', 'Wet.', 'The net barely moves.'][g1.made % 3], 1800); } else { g1.streak = 0; sfx(game2, 'thud'); game2.hud.toast(g1.close ? 'Rim out' : 'Brick', g1.close ? 'In, around, and out. Cruel.' : 'It hits the backboard like a dropped textbook.', 1800); } drawSB(); } }
     else if (g1.ph === 'drop') { g1.t += dt; ball.position.y = Math.max(0.12, ball.position.y - dt * (3 + g1.t * 9)); if (!g1.ok) ball.position.x += dt * 1.5; if (g1.t > 1.1) { g1.ph = 'idle'; ball.position.set(x0 + 6.8, 0.12, zm); } }
     bag.rotation.z = Math.sin(t * 22) * Math.min(1, sp.v / 10) * 0.9; sp.v = Math.max(0, sp.v - dt * 14);

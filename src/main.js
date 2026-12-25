@@ -602,7 +602,9 @@ async function boot() {
       if (restN !== scene.children.length) { restN = scene.children.length; standStill(...['buildings', 'lamps', 'roads', 'ground-mid', 'ground-far', 'props', 'home-doors'].map(n => scene.getObjectByName(n))); rest = scene.children.flatMap(o => o.name.startsWith('landmark:') ? [o] : o.name === 'roads' ? o.children.filter(k => k.isGroup) : []); }
       sleep(rest, view, camera, focus, env.sun, renderer.shadowMap.needsUpdate, performance.now() - (landmarks.workedAt || 0) > 1500);
     }
-    try { post.render(dt); } finally { endOcclusion(); trees.aim(null); }
+    // in the air the trees between you and the camera are seen through; and with the camera right at your back, your body is left out of this one picture
+    const air = rig.flown && game.state === 'play', body = air && rig.tight && player.obj.visible; if (air) trees.see(camera, player.pos.x, player.pos.y + 1, player.pos.z); if (body) player.obj.visible = false;
+    try { post.render(dt); } finally { endOcclusion(); trees.aim(null); trees.see(null); if (body) player.obj.visible = true; }
   }
   // the game by itself: a steady beat (pace.js), nothing that waits for the graphics card (gate.js)
   const pace = game.pace = new Pace(), queue = game.queue = new Backlog(renderer.getContext());

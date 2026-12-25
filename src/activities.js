@@ -407,7 +407,7 @@ export class Activities {
     }
     // inputs
     this.stillT = P.speed < 0.3 ? (this.stillT || 0) + dt : 0;
-    const it = (P.boarding && P.pos.y > 1.6) || (g.spawns && g.spawns.going) ? null : this.candidates(P.pos); // nothing to interact with up in the air
+    const it = (P.boarding && P.pos.y > 1.6) || (g.spawns && g.spawns.going) || g.arriving ? null : this.candidates(P.pos); // nothing to interact with up in the air, on the way somewhere, or under "Getting ready…" (no game may start behind it)
     this.prompt = it;
     this.hud.setPrompt(it ? it.label : '');
     if (g.input.wasPressed('KeyE') && it) { if (P.boarding) P.setBoard(false, true); this.interact(it); } // step off the board first
