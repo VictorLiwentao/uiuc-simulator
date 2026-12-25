@@ -190,7 +190,8 @@ const WALKS = ['walk', 'walk', 'walk2', 'fast'];   // how each walker walks (bak
 // which body a car in traffic has: mostly sedans and SUVs
 const carKind = () => { const r = Math.random(); return r < 0.4 ? 0 : r < 0.65 ? 1 : r < 0.8 ? 2 : r < 0.9 ? 4 : 3; };
 
-const SLIDE = 4;   // m/s
+const SLIDE = 4, SCRAPE = 8, BUS_HALF = [1.29, 6];   // a bike against a car, m/s: round its corner, along its side; and half a bus, m
+const HALF = [];
 export class Traffic {
   constructor(game, acts) {
     this.g = game; this.acts = acts;
@@ -373,19 +374,21 @@ export class Traffic {
   }
   // Push the player out of a standing vehicle's footprint (its body box grown by the player's radius), along the
   // shallower side, unless that would put them inside a wall. Allocates nothing.
+  // half as wide and half as long as it is, and whether the player is within m metres of its outline
+  half(a, kind) { if (kind === 'bus') return BUS_HALF; const k = a.body || 0; return HALF[k] || (HALF[k] = [CAR_SIZE[CAR_KINDS[k]][0] / 2, CAR_SIZE[CAR_KINDS[k]][1] / 2]); }
+  touches(a, kind, m) { const P = this.g.player.pos, H = this.half(a, kind), fx = Math.sin(a.yaw), fz = Math.cos(a.yaw), dx = P.x - a.x, dz = P.z - a.z; return Math.abs(dx * fx + dz * fz) < H[1] + m && Math.abs(dx * fz - dz * fx) < H[0] + m; }
   block(a, kind, dt = 0) {
     const pl = this.g.player, P = pl.pos, r = (pl.radius || 0.35) + (pl.riding ? 0.15 : 0);
-    let hw, hl;
-    if (kind === 'bus') { hw = 1.29; hl = 6.0; } else { const sz = CAR_SIZE[CAR_KINDS[a.body || 0]]; hw = sz[0] / 2; hl = sz[1] / 2; }
+    const [hw, hl] = this.half(a, kind);
     const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw), dx = P.x - a.x, dz = P.z - a.z;
     let u = dx * fx + dz * fz, v = dx * fz - dz * fx;
     const eu = hl + r, ev = hw + r;
     if (Math.abs(u) >= eu || Math.abs(v) >= ev) return;
-    if (ev - Math.abs(v) < eu - Math.abs(u)) v = v < 0 ? -ev : ev; else { u = u < 0 ? -eu : eu; if (pl.riding && pl.speed > 0.5) v += (v < 0 ? -1 : 1) * SLIDE * dt; }   // (on a bike you slip round its corner: nobody stays nose to nose with a car that waits for them to go)
+    let most = 1.5; if (ev - Math.abs(v) < eu - Math.abs(u)) { v = v < 0 ? -ev : ev; if (pl.riding) most = SCRAPE; } else { u = u < 0 ? -eu : eu; if (pl.riding && pl.speed > 0.5) v += (v < 0 ? -1 : 1) * SLIDE * dt; }   // (on a bike you slip round its corner: nobody stays nose to nose with a car that waits for them to go)
     const nx = a.x + u * fx + v * fz, nz = a.z + u * fz - v * fx;
     if (this.g.collision.inside(nx, nz, P.y)) return;   // pinned against a wall: let it be rather than push through
     P.x = nx; P.z = nz;
-    if (pl.speed > 1.5) pl.speed = 1.5;
+    if (pl.speed > most) pl.speed = most;
   }
   update(dt) {
     const P = this.g.player.pos, low = Math.abs(P.y) < 1.5; // traffic ignores you overhead (the board, the suit, a roof) and underground
@@ -430,7 +433,7 @@ export class Traffic {
           if (fwd > 0 && fwd < (kind === 'bus' || b.kind === 'bus' ? 13 : 7.5) && Math.abs(dx * fz - dz * fx) < 1.6 && (fx * Math.sin(b.yaw) + fz * Math.cos(b.yaw)) > 0.7) { a.stop = Math.max(a.stop, 0.1); break; }
         }
         this.advance(a, dt); this.posOn(a);
-        if (low && dp < (kind === 'car' ? 2.2 : 3.2) && a.stop <= 0 && !a.parked) this.acts.hitBy(kind, a);
+        if (low && a.stop <= 0 && !a.parked && (this.g.player.riding ? dp < 8 && this.touches(a, kind, 0.35) : dp < (kind === 'car' ? 2.2 : 3.2))) this.acts.hitBy(kind, a);   // (a bike can pass a hand's breadth from it)
         // a car or bus standing still (at a light, braking for you, or parked at the end of a drive) is solid
         if (low && (a.stop > 0 || a.parked) && dp < (kind === 'bus' ? 7.5 : 3.8)) this.block(a, kind, dt);
         this.pose(a.x, a.z, a.yaw, 1);
