@@ -164,7 +164,8 @@ export class Signs {
     const on = L.s && L.ok && (L.on === L.s || (L.t > LABEL.wait && !fast)) ? L.s : null, el = this.tag;
     if (on !== L.on) { L.on = on; if (on) { const c = SIGNS[on.e.id] || DEFAULT; el.children[0].textContent = on.e.name; el.children[1].textContent = on.news ? `New: ${on.news.name} is open` : c.say || on.e.blurb || ''; L.key = -1; el._d = 0; } el.classList.toggle('on', !!on); if (!on) L.out = 0.3; }
     if (!on) { if (el._off !== true && (L.out -= dt) <= 0) lay.unpin(el); lay.fading(el); return; }
-    const m = Math.round(on.d / 5) * 5; if (m !== L.key) { L.key = m; el.children[2].textContent = (on.news ? '' : on.won === 2 ? 'Won with honors · ' : on.won === 1 ? 'Won · ' : '') + `${m} m`; L.w = el.offsetWidth; L.h = el.offsetHeight; }
+    const m = Math.round(on.d / 5) * 5; if (m !== L.key || W !== L.W || !L.w) { L.key = m; L.W = W; el.children[2].textContent = (on.news ? '' : on.won === 2 ? 'Won with honors · ' : on.won === 1 ? 'Won · ' : '') + `${m} m`; L.w = el.offsetWidth; L.h = el.offsetHeight; }
+    if (!L.w) { lay.unpin(el); return; }   // (not laid out: a size of nothing would fit anywhere)
     // over its sign, or under it if something is in the way there: never on the sign itself, nor so far off that it names nothing
     const at = (up) => { _v.set(on.x, on.y + on.S * 0.55 * up + (g.terrain ? g.terrain.warp(on.x, on.z) : 0), on.z).project(cam); return (-_v.y * 0.5 + 0.5) * H - 10 * up + (up < 0 ? L.h : 0); };
     const fits = (up) => { const y = at(up), x = (_v.x * 0.5 + 0.5) * W; if (up > 0 && y - L.h < H * 0.13) return false; const d = lay.dodge({ x0: x - L.w / 2, y0: y - L.h, x1: x + L.w / 2, y1: y }, ASIDE, el._d); return d !== null && d * up <= 8; };

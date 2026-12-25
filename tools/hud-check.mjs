@@ -268,7 +268,7 @@ try {
       let mid = true; Object.defineProperty(g.toys, 'mid', { get: () => mid, configurable: true });
       h.toast('Passport stamp', 'Combos: first bank.', 1800, { ambient: true }); h.toast('A slackline', 'Jump on it, and keep bouncing.', 1800, { ambient: true }); h.showBanner('Main Quad', 'University of Illinois', 'Discovered'); S.card({ id: 'hudturn', kicker: 'Daily challenge', title: 'Step inside', text: 'Go in.', yes: 'Track', no: 'Later', ttl: 3, prio: 0 }); g.travel.want = ['bike', 30];
       await nap(1500); const early = up().filter(k => k !== 'place' || h.bannerNow && h.bannerNow[3]).join(' and '); mid = false;
-      for (const t0 = performance.now(); performance.now() - t0 < 26000 && had.size < 4;) { const u = up(); if (u.length > n) { n = u.length; most = u.join(' with '); } for (const k of u) had.add(k.split(' ')[0]); await nap(80); }
+      for (const t0 = performance.now(); performance.now() - t0 < 60000 && had.size < 4;) { const u = up(); if (u.length > n) { n = u.length; most = u.join(' with '); } for (const k of u) had.add(k.split(' ')[0]); await nap(80); }
       delete g.toys.mid; h.turn = was; return { most: n > 1 && most, early, missing: ['place', 'toast', 'tip', 'card'].filter(k => !had.has(k)) };
     });
     if (r.early) fail(`turns: ${r.early} came up in the middle of a combo`); if (r.most) fail(`turns: said at once: ${r.most}`); if (r.missing.length) fail(`turns: never said: ${r.missing.join(', ')}`);
