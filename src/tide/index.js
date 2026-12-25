@@ -36,9 +36,9 @@ export class HighTide extends Stage {
     const F = this.field = new THREE.Group(); F.name = 'tide-field'; F.position.set(AT.x, LIFT, AT.z); F.rotation.y = -Math.PI / 2; this.wall = makeWall(); this.water = makeWater(); this.dots = makeDots(60); this.ring = makeRing(); this.drops = new Drops(260);
     F.add(this.wall, this.water, this.dots, this.ring, this.drops.mesh, this.drops.ring); this.g.scene.add(F); F.updateMatrixWorld(true); this.pts = [];
   }
-  // the wall of the day: the same for everyone, and a new one tomorrow
+  // the wall of the day: the same for everyone, and a new one tomorrow (a friend's challenge brings the wall they climbed)
   hang() {
-    const day = chicago().day, sd = wallOf(day); this.day = day; if (this.route && this.route.seed === sd) return; if (this.holds) { dropHolds(this.holds); dropHolds(this.nuts); } const R = this.route = route(sd); this.L = R.holds.map(h => ({ ...h })); this.holds = makeHolds(this.L); this.nuts = makeNuts(R.nuts.length); this.field.add(this.holds, this.nuts); this.field.updateMatrixWorld(true);
+    const now = chicago().day, S = this.g.share, day = S ? S.dayOf('climb', now) : now, sd = wallOf(day); this.day = day; this.slot = day === now ? 'day' : 'lent'; if (this.route && this.route.seed === sd) return; if (this.holds) { dropHolds(this.holds); dropHolds(this.nuts); } const R = this.route = route(sd); this.L = R.holds.map(h => ({ ...h })); this.holds = makeHolds(this.L); this.nuts = makeNuts(R.nuts.length); this.field.add(this.holds, this.nuts); this.field.updateMatrixWorld(true);
   }
   start() { bus.emit('tide', { phase: 'start' }); this.field.visible = true; if (this.sign) this.sign.visible = false; this.hang(); clear(this.field); if (!this.warm && this.g.warmCompile) { this.warm = true; this.g.warmCompile(this.field); }
     this.play = new TidePlay(this.route); this.wire(); this.begin(true); }
@@ -77,9 +77,9 @@ export class HighTide extends Stage {
     on.out = () => { s.splash(); this.shake = 0.5; D.splash(p.x, p.water + 0.3, 1.4, 1.15); this.finish(); }; on.bell = () => { s.bell(); this.bellT = 0; this.shake = 0.7; this.slowT = 0.7; this.say('Ding!', '', 'hot'); const a = this.at(0, TOP + 2, 2); fx.confetti(a.x, a.y, a.z, 170); if (this.fun.sfx.crowd) this.fun.sfx.crowd(3); this.finish(); };
   }
   finish() { const p = this.play, R = this.rec; this.mode = 'end'; this.mt = 0; this.pull = null; this.charge = 0; const h = Math.floor(p.best); this.res = this.settle(h, MEDALS, { per: 1.6 }); this.res.time = p.t; if (p.won) { const b = R.time; this.res.fast = !b || p.t < b; if (this.res.fast) { R.time = Math.round(p.t * 10) / 10; this.res.best = !!b; } }
-    const D = R.day && R.day.d === this.day ? R.day : { d: this.day }; this.res.had = { h: D.h, t: D.t }; if (!(D.h >= h)) D.h = h; if (p.won && !(D.t <= p.t)) D.t = Math.round(p.t * 10) / 10; R.day = D; this.fun.save();
+    const D = R[this.slot] && R[this.slot].d === this.day ? R[this.slot] : { d: this.day }; this.res.had = { h: D.h, t: D.t }; if (!(D.h >= h)) D.h = h; if (p.won && !(D.t <= p.t)) D.t = Math.round(p.t * 10) / 10; R[this.slot] = D; this.fun.save();
   }
-  results() { const p = this.play, r = this.res; this.result(r, { title: p.won ? 'You rang the bell!' : { silver: 'So close to the bell', bronze: 'High and nearly dry', none: 'Everybody into the pool' }[r.medal] || 'High and dry', big: p.won ? `${p.t.toFixed(1)} s` : `${r.score} m`, small: p.won ? 'to the top' : `of ${TOP} m`, rows: [['Leaps', p.leaps], ['Slides ridden', `${p.rides} of ${p.holds.filter(h => h.k === 'tube').length}`], ['Acorns', `${p.got} of ${p.nuts.length}`], ["Your best on today's wall", this.rec.day.t ? `${this.rec.day.t.toFixed(1)} s` : `${this.rec.day.h} m`], ...(this.rec.time ? [['Fastest ever, any wall', `${this.rec.time.toFixed(1)} s`]] : [])], again: 'Climb again', fmt: (m) => `${m} m` }); }
+  results() { const p = this.play, r = this.res; this.result(r, { title: p.won ? 'You rang the bell!' : { silver: 'So close to the bell', bronze: 'High and nearly dry', none: 'Everybody into the pool' }[r.medal] || 'High and dry', big: p.won ? `${p.t.toFixed(1)} s` : `${r.score} m`, small: p.won ? 'to the top' : `of ${TOP} m`, rows: [['Leaps', p.leaps], ['Slides ridden', `${p.rides} of ${p.holds.filter(h => h.k === 'tube').length}`], ['Acorns', `${p.got} of ${p.nuts.length}`], [this.slot === 'day' ? "Your best on today's wall" : "Your best on this wall", this.rec[this.slot].t ? `${this.rec[this.slot].t.toFixed(1)} s` : `${this.rec[this.slot].h} m`], ...(this.rec.time ? [['Fastest ever, any wall', `${this.rec.time.toFixed(1)} s`]] : [])], again: 'Climb again', fmt: (m) => `${m} m` }); }
 
   // ------------------------------------------------------------------ each frame
   each(dt) {
