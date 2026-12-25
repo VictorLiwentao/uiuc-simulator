@@ -14,6 +14,7 @@ import { Character, buildBike, buildBoard, poseBoard, resetBoardPose, animateBoa
 import { cleanLook, fitHat } from './people.js';
 import { plantFeet } from './footing.js';
 import { importRetry } from './net.js';
+import { Seen } from './social/seen.js';
 
 const APP_ID = 'uiuc-simulator.victorliwentao.github.io';
 // bump when the message format changes; local copies (development, tests) use their own room
@@ -63,7 +64,7 @@ class Remote {
     this.bike = buildBike(); this.bike.visible = false; this.leanG.add(this.bike);
     this.board = buildBoard(); this.board.visible = false; this.leanG.add(this.board);
     this.glow = makeGlowDisc(); this.glow.visible = false; this.obj.add(this.glow);
-    this.boarding = false; this.wasBoarding = false; this.pitch = 0;
+    this.boarding = false; this.wasBoarding = false; this.pitch = 0; this.seen_ = new Seen();   // (their tricks: social/tricks.js)
     this.pos = new THREE.Vector3(); this.target = new THREE.Vector3(); this.vel = new THREE.Vector3();
     this.facing = 0; this.tFacing = 0; this.speed = 0; this.phase = 0; this.ride = 0; this.t = 0;
     this.riding = false; this.sitting = false; this.playing = false; this.wave = 0; this.seen = 0; this.has = false;
@@ -109,6 +110,7 @@ class Remote {
     this.bike.visible = this.riding && !board; this.board.visible = board;
     this.leaner.update(dt, this.facing, moved / Math.max(dt, 1e-3), this.riding || board, this.leanG, this.riding && !board ? this.bike.userData.wheels[1] : null);
     const C = this.char;
+    if (this.wasBoarding !== board) this.seen_.off(this);
     if (this.wasBoarding && !board) { resetBoardPose(C); this.leanG.rotation.x = 0; }
     this.wasBoarding = board;
     this.glow.visible = false;
@@ -119,7 +121,7 @@ class Remote {
       const sp01 = Math.min(1, this.speed / 28), boost = Math.max(0, Math.min(1, (this.speed - 17) / 10));
       poseBoard(C, { t: this.t, crouch: 0.3 + 0.4 * boost + Math.min(0.3, Math.abs(this.leaner.a) * 0.6), lean: this.leaner.a, boost });
       if (this.wave > 0) { this.wave -= dt; waveArm(C, Math.max(0, this.wave)); }
-      animateBoard(this.board, this.t, { speed01: sp01, alt: this.pos.y });
+      animateBoard(this.board, this.t, { speed01: sp01, alt: this.pos.y }); this.seen_.board(dt, this);
       // glow on the ground when low (their roof height isn't sent, so only over open ground)
       const k = Math.max(0, 1 - (this.pos.y - 0.4) / 5);
       if (k > 0.01) { this.glow.visible = true; this.glow.position.set(0, -this.pos.y + 0.05, 0); this.glow.scale.setScalar(1.5 + this.pos.y * 0.5); this.glow.material.opacity = k * (0.26 + 0.45 * (U.uNight.value || 0)); }
@@ -128,13 +130,12 @@ class Remote {
       for (const w of this.bike.userData.wheels) w.rotation.x = this.ride;
       poseRider(C, this.ride, this.t);
     } else {
-      C.root.position.set(0, 0, 0);
       this.phase += moved / (this.speed > 3.5 ? 2.3 : 1.45) * Math.PI * 2;
       const walk = 3.0, run = 7.0, s = this.speed;
       const s01 = Math.min(2, s / walk > 1 ? 1 + (s - walk) / (run - walk) : s / walk);
-      C.pose(this.phase, s01, this.t, this.pos.y > 0.05 ? 1 : 0, this.sitting ? 1 : 0);
+      const act = this.seen_.foot(dt, C, this.vel.y, this.t, () => C.pose(this.phase, s01, this.t, this.pos.y > 0.05 ? 1 : 0, this.sitting ? 1 : 0));
       if (this.wave > 0) { this.wave -= dt; waveArm(C, Math.max(0, this.wave)); }
-      if (S && eye && this.pos.y < 2 && eye.distanceToSquared(this.pos) < 400) plantFeet(C, footDims(C), S, this.feet || (this.feet = new Float32Array(2)));
+      if (!act && S && eye && this.pos.y < 2 && eye.distanceToSquared(this.pos) < 400) plantFeet(C, footDims(C), S, this.feet || (this.feet = new Float32Array(2)));
     }
   }
   dispose() {
@@ -189,7 +190,11 @@ export class Multiplayer {
   // ---------------------------------------------------------------- private rooms
   roomId() { return this.code ? `${ROOM}-p-${this.code}` : this.shard === 1 ? ROOM : `${ROOM}-${this.shard}`; }
   roomLabel() { return this.code ? `Private room ${this.code}` : this.shard === 1 ? 'Public campus' : `Public campus ${this.shard}`; }
-  inviteLink(code = this.code) { return code ? `${location.origin}${location.pathname}?room=${code}` : `${location.origin}${location.pathname}`; }
+  // (with where you are: whoever opens it starts there, share.js; and is brought to you if you have gone on, social/room.js)
+  inviteLink(code = this.code) {
+    const base = `${location.origin}${location.pathname}`, P = this.g.player, d = this.g.interiors && this.g.interiors.inside && this.g.interiors.inside.door, x = d ? d.x + d.nx * 3 : P.pos.x, z = d ? d.z + d.nz * 3 : P.pos.z;
+    return code ? `${base}?room=${code}&at=${Math.round(x)},${Math.round(z)},${(Math.atan2(Math.sin(P.facing), Math.cos(P.facing))).toFixed(1)}` : base;
+  }
   // switch rooms: a code joins (or creates) that private room, null goes back to the public campus
   setRoom(code) {
     code = code ? cleanCode(code) : null;
@@ -212,7 +217,7 @@ export class Multiplayer {
     if (!this.enabled || this.room || this.joining) return;
     this.joining = true; this.status = 'connecting';
     try {
-      const { joinRoom } = await importRetry(() => import('trystero'));
+      const { joinRoom } = params.has('debug') && window.__wire ? window.__wire : await importRetry(() => import('trystero'));   // (__wire: several players in one test, tools/friends/players.mjs)
       if (!this.enabled) { this.joining = false; this.status = 'off'; return; }
       const id = this.roomId();
       const cfg = { appId: APP_ID, identity: 'none', maxUsers: this.code ? PRIVATE_SIZE : SHARD_SIZE, relayConfig: { urls: RELAYS } };

@@ -328,7 +328,7 @@ export class Fris {
 // ============================================================================================== manager
 export class Jobs {
   constructor(S) {
-    this.S = S; this.g = S.g; this.lobbies = new Map(); this.lobby = null; this.game = null; this.invited = new Map(); this.bcT = 0; this.hudT = 0; this.courseCache = new Map();
+    this.S = S; this.g = S.g; this.lobbies = new Map(); this.lobby = null; this.game = null; this.invited = new Map(); this.asked = new Set(); this.bcT = 0; this.hudT = 0; this.courseCache = new Map();
     const mp = S.mp;
     mp.on('lb', (a, id) => this.onLobby(a, id));
     mp.on('lj', (a, id) => this.onJoinReq(a, id));
@@ -395,7 +395,6 @@ export class Jobs {
       if (this.lobby && this.lobby.id === id && !this.game) { this.lobby = null; this.g.hud.toast('Lobby closed', `${esc(S.name(from))} closed the lobby.`, 3000, { ambient: true }); }
       return;
     }
-    const fresh = !this.lobbies.has(id);
     const L = { id, kind, opt, st, roster, x: x / 10, z: z / 10, host: from, seen: performance.now() };
     this.lobbies.set(id, L);
     if (this.lobby && this.lobby.id === id) {
@@ -406,8 +405,8 @@ export class Jobs {
       return;
     }
     // invite: once per lobby, not while busy, and not more than one a minute from the same host
-    if (fresh && st === 'open' && !this.busy() && !S.events.inside()) {
-      const ik = from + kind, last = this.invited.get(ik) || -1e9; if (performance.now() - last < 20000) return;
+    if (!this.asked.has(id) && st === 'open' && !this.busy() && !S.events.inside()) {   // (busy just now: asked as soon as you are free, while it is still open)
+      const ik = from + kind, last = this.invited.get(ik) || -1e9; if (performance.now() - last < 20000) return; this.asked.add(id);
       this.invited.set(ik, performance.now());
       const r = S.mp.peer(from), d = r ? Math.hypot(r.pos.x - this.g.player.pos.x, r.pos.z - this.g.player.pos.z) : 0;
       S.card({ id: 'inv-' + id, kicker: `${KINDS[kind]} invite`, title: `${esc(S.name(from))} started ${kind === 'race' ? 'a race' : kind === 'tag' ? 'a game of tag' : 'a frisbee game'}`, text: `${this.describe(L)} · ${roster.length} in · ${fmtD(d)} away. Joining takes you there.`, yes: 'Join', onYes: () => this.join(id), ttl: 16, prio: 2 });
@@ -487,6 +486,8 @@ export class Jobs {
     const S = this.S, now = performance.now();
     for (const [k, L] of this.lobbies) if (now - L.seen > 9000) { this.lobbies.delete(k); if (this.lobby && this.lobby.id === k && !this.game && !S.isMe(L.host)) { this.lobby = null; this.g.hud.toast('Lobby closed', 'Lost touch with the host.', 3000); } }
     if (this.lobby && !this.game && S.isMe(this.lobby.host)) { this.bcT -= dt; if (this.bcT <= 0) { this.bcT = 2; this.broadcast(); } }
+    // friends (a private room): once everybody who is here is in, it starts by itself
+    { const L = this.lobby; if (L && !this.game && S.mp.code && S.isMe(L.host) && L.st === 'open' && L.roster.length > 1 && L.roster.length > S.othersCount()) { this.allIn = (this.allIn || 0) + dt; if (this.allIn > 2.5) { this.allIn = 0; this.start(); } } else this.allIn = 0; }
     // countdown for tag / frisbee (races run their own)
     if (this.game && this.countdown) { const left = (this.countdown - now) / 1000, n = Math.ceil(left); if (left > 0 && n <= 3 && n !== this.lastN) { this.lastN = n; S.count(n, false, KINDS[this.game.kind]); } if (left <= 0) { this.countdown = null; S.count('GO!', true); } }
     if (this.game) this.game.update(dt);
@@ -511,7 +512,7 @@ export class Jobs {
     return `<div class="k"><span>${KINDS[L.kind]} lobby</span><span>${L.roster.length}/${MAXP}</span></div>
       <div class="t">${esc(this.describe(L))}</div>
       <ol>${L.roster.map(id => `<li class="${S.isMe(id) ? 'me' : ''}"><span>${esc(S.isMe(id) ? 'You' : S.name(id))}</span><span>${id === L.host ? 'host' : 'ready'}</span></li>`).join('')}</ol>
-      <div class="d">${host ? (L.roster.length > 1 || L.kind === 'race' ? 'Start when everyone is here.' : 'Waiting for players to join…') : L.pending ? 'Joining…' : `Waiting for ${esc(S.name(L.host))} to start…`}</div>`;
+      <div class="d">${host ? (L.roster.length > 1 && S.mp.code && L.roster.length > S.othersCount() ? 'Everybody is in. Here we go…' : L.roster.length > 1 || L.kind === 'race' ? 'Start when everyone is here.' : 'Waiting for players to join…') : L.pending ? 'Joining…' : `Waiting for ${esc(S.name(L.host))} to start…`}</div>`;
   }
 }
 export { rng };

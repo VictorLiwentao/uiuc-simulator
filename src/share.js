@@ -125,6 +125,7 @@ export class Share {
     }
     if (p.kind === 'game') { const e = this.g.fun.games.get(p.id); return { kick: `A challenge · ${e.name}`, text: p.beat ? `A friend ${DARES[p.id].did(p.beat)}. Beat it!` : `A friend sent you a game: ${e.name}.`, play: 'Play', sub: e.place }; }
     const s = this.spot();
+    if (this.g.mp && this.g.mp.code) return { kick: 'A friend is waiting', text: `Come along! Your friend is ${s.name ? 'near ' + (/^(Main|South|Bardeen) Quad|Union$|^Alma Mater|^Main Library|Plots$|Arboretum$/.test(s.name) ? 'the ' : '') + s.name : 'on campus'}.`, play: 'Join them', sub: 'You start right next to each other' };
     return { kick: 'A shared spot', text: `A friend sent you a spot ${s.name ? 'near ' + s.name : 'on campus'}.`, play: 'Play', sub: 'Start right where they were' };
   }
   // the title card's Play: start at the race pad (and the race starts) or at the spot

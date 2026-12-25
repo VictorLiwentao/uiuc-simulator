@@ -21,6 +21,7 @@
     "world": "node tools/world-check.mjs",
     "hands": "node tools/world-hands.mjs",
     "moves": "node tools/moves-check.mjs",
+    "friends": "node tools/friends-check.mjs",
     "play": "node tools/play-check.mjs",
     "degree": "node tools/degree-check.mjs",
     "signs": "node tools/signs-check.mjs",

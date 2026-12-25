@@ -8,11 +8,11 @@ import { Leaves } from './leaves.js';
 import { Slacks } from './slack.js';
 import { People } from './people.js';
 import { Disc } from './disc.js';
+import { flipPose, flipEnd } from './flips.js';
 import { poseBoard, resetBoardPose, BOARD } from '../player.js';
 import { bus } from '../bus.js';
 
 const PENTA = [0, 2, 4, 7, 9], note = (i) => 72 + PENTA[i % 5] + 12 * Math.floor(i / 5), hz = (m) => 440 * Math.pow(2, (m - 69) / 12), TAU = Math.PI * 2, ease = (x) => (x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x));
-const CM = 0.95;   // what a flip on the board turns about: the hips
 
 export class Toys {
   constructor(game) {
@@ -87,14 +87,8 @@ export class Toys {
     this.pop = 0; if (this.low) { const s = this.sfx; if (s) { s.tone(120, 0, 0.12, 'sine', 0.12, 0.002, null, 70); s.noise(0, 0.08, 900, 500, 0.07, 'lowpass'); } if (this.fx) { this.fx.dust(P.pos.x, P.floorY || 0, P.pos.z, 0.2); this.fx.ring(P.pos.x, (P.floorY || 0) + 0.08, P.pos.z, 1.8, 0.35, '#9fe8ff'); } P.speed = Math.min(BOARD.boost, P.speed + 3); }
     return false;
   }
-  trickEnd(cut) { const T = this.trick; if (!T) return; this.trick = null; const P = this.P; P.leanG.position.set(0, 0, 0); P.leanG.rotation.y = 0; P.board.rotation.set(0, 0, 0); P.board.position.set(0, 0, 0); void cut; }
-  // how the board and the body turn (after the pose is set)
-  flips(P) {
-    const T = this.trick; if (!T) { if (P.leanG.rotation.y) { P.leanG.rotation.y = 0; P.leanG.position.set(0, 0, 0); } return; } const u = Math.min(1, T.t / T.T.dur), e = ease(u), arc = Math.sin(Math.PI * u), L = P.leanG;
-    if (T.id === 'kick' || T.id === 'shuv') { const q = P.board; if (T.id === 'kick') q.rotation.z = -TAU * e; else q.rotation.y = TAU * e; q.position.y = 0.1 * arc; P.char.root.position.y = 0.34 * arc; for (const g of P.char.legs) { g.hip.rotation.x -= 0.75 * arc; g.knee.rotation.x += 1.25 * arc; } for (const a of P.char.arms) a.sh.rotation.z += a.s * 0.4 * arc; }
-    else if (T.id === 'spinL' || T.id === 'spinR') { L.rotation.y = (T.id === 'spinL' ? 1 : -1) * TAU * e; P.char.chest.rotation.y += (T.id === 'spinL' ? 0.5 : -0.5) * arc; }
-    else { const a = (T.id === 'back' ? -1 : 1) * TAU * e, c = Math.cos(a), s = Math.sin(a), r0 = L.rotation.x; L.rotation.x = r0 * (1 - arc) + a; L.position.set(0, CM - CM * c, -CM * s); for (const g of P.char.legs) { g.hip.rotation.x -= 0.5 * arc; g.knee.rotation.x += 0.7 * arc; } }
-  }
+  trickEnd() { const T = this.trick; if (!T) return; this.trick = null; flipEnd(this.P); }
+  flips(P) { flipPose(this.trick, P); }   // (how the board and the body turn, after the pose is set)
   // ---------------------------------------------------------------- every frame
   update(dt) {
     const g = this.g, P = this.P, x = P.pos.x, z = P.pos.z, y = P.pos.y; if (g.state !== 'play' || g.indoors) { if (g.indoors) this.leaves.hide(); this.x = x; this.z = z; if (this.slide.on) this.slide.stop(); return; }
@@ -108,7 +102,7 @@ export class Toys {
       if (P.boarding) this.board(dt, v, x, y, z); else { this.high = 0; this.carveT = 0; }
     }
     if (this.slid < 6 && open && !this.slide.on && y < 3) this.shine(dt, x, z);
-    this.people.update(dt, open && !far); this.disc.update(dt); if (g.streak && !g.streak.onBank) g.streak.onBank = (b) => this.people.bank(b); this.x = x; this.z = z;
+    this.people.update(dt, open && !far); this.disc.update(dt); if (g.streak && !g.streak.onBank) g.streak.onBank = (b) => { this.people.bank(b); if (this.banked) this.banked(b); }; this.x = x; this.z = z;
   }
   // until you have slid a few times: a glint runs along the edge nearest to you, now and then
   shine(dt, x, z) {
