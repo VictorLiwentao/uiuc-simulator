@@ -39,6 +39,12 @@ for (const k of Object.values(FROM_MOVE)) ok(GROUND[k], `a move that counts: ${k
   P.speed = 7; for (let i = 0; i < 12; i++) s.add('leaf'); ok(s.peek().mult <= 2, `one and the same is no combo (x${s.peek().mult})`); const all = s.base; s.crash(); ok(sent.at(-1).phase !== 'drop' && s.s.drops === 1 && s.base === Math.round(all / 2), 'a crash keeps half');
   s.add('tri'); s.add('leap'); bus.emit('move', { k: 'jump3' }); bus.emit('move', { k: 'dive' }); ok(s.n === 4, 'the moves on foot count'); game.fun.busy = () => true; run(0.1); ok(s.peek().st === 'off', 'a race ends it without a word'); }
 
+// ---- the places keep your best combo (turf.js)
+{ const { starsOf, show, target, Turf, STARS } = await import('../src/play/turf.js'); ok(starsOf(0) === 0 && starsOf(499) === 0 && starsOf(500) === 1 && starsOf(9000) === 3 && show(2) === '★★☆', 'stars'); ok(target(0).s === STARS[0] && target(600).s === STARS[1] && target(9000).s === 9001 && target(600, { me: false, name: 'A', s: 900 }).s === 901 && target(600, { me: true, s: 900 }).s === STARS[1], 'what to beat');
+  const said = [], got = [], U = new Turf({ g: { hud: { places: [{ name: 'Quad', rank: 1, x: 0, z: 0 }, { name: 'Barn', rank: 99, x: 200, z: 0 }], placeAt: (x) => (Math.abs(x) < 40 ? { name: 'Quad', rank: 1 } : x > 190 ? { name: 'Barn', rank: 99 } : null) }, streak: { ui: { say: (h) => said.push(h) } }, fun: { award: (n) => got.push(n) } } });
+  ok(U.bank({ score: 300, x: 0, z: 0 }) === 'Quad' && U.s.Quad === 300 && /best here: 300/.test(said[0]), 'a first combo'); U.bank({ score: 3000, x: 60, z: 0 }); ok(U.s.Quad === 3000 && /★★☆/.test(said[1]) && /8,000/.test(said[1]), 'two stars at once, from beside it'); U.bank({ score: 900, x: 0, z: 0 }); ok(U.s.Quad === 3000 && said.length === 2, 'a smaller one changes nothing'); ok(U.bank({ score: 900, x: 200, z: 0 }) === '', 'a place nobody knows'); ok(U.count() === 2, 'stars counted');
+  ok(U.mine('Quad', 900) === null && U.theirs('Quad', 'p', 'Owl', 800) === false && U.theirs('Quad', 'p', 'Owl', 1000) === true && U.mine('Quad', 1000) === null && U.mine('Quad', 1200).name === 'Owl', 'taken and taken back'); await new Promise((r) => setTimeout(r, 1200)); ok(got[0] === 30, `paid once for both stars (${got})`); }
+
 // ---- the frisbee: who it goes to, how it gets there
 { const { mark, path, flightTime, D } = await import('../src/play/disc.js'); const A = { x: 0, z: -12 }, B = { x: 3, z: -10 }, C2 = { x: 0, z: 12 }, far = { x: 0, z: -40 };
   ok(mark([A, B, C2, far], 0, 0, 0) === A, 'the one in the middle of the view'); ok(mark([C2, far], 0, 0, 0) === null, 'nobody behind you or far away'); ok(mark([A, B], 0, 0, 0, (a) => a !== A) === B, 'the next one if the first is busy');
@@ -56,4 +62,20 @@ if (process.env.FINDS_CAMPUS && fs.existsSync(process.env.FINDS_CAMPUS)) {
     const e = p[p.length - 1], nx = (at.get(k(e)) || []).filter(q => q[0] !== i); if (!nx.length) j = 1 - j; else [i, j] = nx[Math.floor(R() * nx.length)]; } }
   gaps.sort((a, b) => a - b); const q = (u) => gaps[Math.floor(gaps.length * u)]; ok(q(0.5) < 12, `something to do every ${q(0.5).toFixed(1)} s at a run (the middle one; one in ten waits ${q(0.9).toFixed(1)} s)`); ok(q(0.9) < 30, `nine times in ten within half a minute (${q(0.9).toFixed(1)})`); console.log(`  on the paths: a toy every ${q(0.5).toFixed(1)} s at a run, 90 in 100 within ${q(0.9).toFixed(1)} s (${met} met)`);
 } else console.log('  (no dumped campus: the places were not checked against it)');
+// ---- chance encounters (meets-rules.js), played by three people: quick, average (looks again three times a second, 6.6 m/s) and slow
+{
+  const { E, Notes, Thief, Runner, pace, goal } = await import('../src/play/meets-rules.js'); const free = () => true, dt = 1 / 30, mid = (a, u = 0.5) => a.slice().sort((x, y) => x - y)[Math.floor(a.length * u)]; let sd = 1; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, R = {};
+  for (const [name, v, lag] of [['quick', 7, 0.15], ['average', 6.6, 0.35], ['slow', 5.6, 0.7]]) {
+    const got = [], long = [], caught = [], gaps = []; let won = 0; const N = 60;
+    for (let k = 0; k < N; k++) {
+      { const S = new Notes(0, 9, 0, free, rnd), r = new Runner(0, 0, 0); let g = null, re = lag; while (S.t < E.notes.life + 4 && S.left) { S.step(dt); if ((re -= dt) <= 0) { re = lag; g = S.near(r.x, r.z); } if (g) r.go(dt, g.x + g.vx * 0.3, g.z + g.vz * 0.3, v, free, 0); S.take(r.x, r.z, 0); } got.push(S.got); long.push(S.t); }
+      { const T = new Thief(0, 9, 0, free, rnd), r = new Runner(0, 0, 0); T.lead = { x: 1, z: -7 }; let x = 0, z = -7, re = lag; while (T.st === 'run') { T.step(dt, r.x, r.z); if ((re -= dt) <= 0) { re = lag; x = T.x + Math.sin(T.yaw) * T.v * 0.25; z = T.z - Math.cos(T.yaw) * T.v * 0.25; } r.go(dt, x, z, v, free, 0); T.caught(r.x, r.z, false); } caught.push(T.st === 'caught' ? T.t : 99); }
+      { const d = 38 + rnd() * 54; let me = d, th = d, t = 0; const lost = name === 'slow' ? 1 : 0; while (me > 1.95 && th > 1.6 && t < 60) { t += dt; if (t > lag) me -= v * dt; th -= pace(me, th, lost) * dt; } if (me <= 1.95) won++; gaps.push(Math.abs(me - th)); }
+    } R[name] = { got: mid(got), long: mid(long), caught: mid(caught), all: caught.filter(t => t < 99).length / N, won: won / N, gap: mid(gaps) };
+  }
+  const { quick: q, average: a, slow: s } = R; ok(a.got === 7 && q.long > 5 && a.long < 24, `notes: all of them in ${a.long.toFixed(0)} s`); ok(s.got >= 5, `notes: a slow runner still gets ${s.got}`); ok(a.all > 0.95 && a.caught < 9 && q.caught > 2.5, `the squirrel is caught in ${a.caught.toFixed(1)} s`); ok(s.all > 0.7, `by a slow runner too (${s.all})`); ok(a.won > 0.9 && s.won > 0.3, `the race can be won, by a slow runner the second time (${a.won}, ${s.won})`); ok(a.gap < 7 && s.gap < 7, `and is close (${a.gap.toFixed(1)}, ${s.gap.toFixed(1)} m)`);
+  let has = 0; for (const o of piles) if (goal(piles, free, o.x + 5, o.z + 5, 0, o)) has++; ok(has / piles.length > 0.6, `another heap to race to (${(has / piles.length).toFixed(2)})`);
+  console.log('  encounters', JSON.stringify(R, (k, x) => (typeof x === 'number' ? +x.toFixed(1) : x)));
+}
+
 console.log(bad ? `play: ${bad} of ${n} FAILED` : `play: all ${n} checks pass`); process.exit(bad ? 1 : 0);
