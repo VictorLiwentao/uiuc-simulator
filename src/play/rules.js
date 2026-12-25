@@ -1,11 +1,12 @@
 // The small toys of the campus, as rules only (no three.js, no world): heaps of leaves to burst, edges to slide along,
 // slacklines to bounce on, and what a tap on the hoverboard does. The places are places.js (tools/play/place.mjs), the
 // looks and the hands-on part index.js. npm run play checks this file and the places against the dumped campus.
-import { PILES, RAILS, SLACKS } from './places.js';
+import { PILES, RAILS, SLACKS } from './places.js'; import { ARENA } from '../tag/play.js';
 
 const hyp = Math.hypot, CELL = 24;
 // ---------------------------------------------------------------- the places, by cell
-export const piles = []; for (let i = 0; i < PILES.length; i += 3) piles.push({ i: i / 3, x: PILES[i] / 10, z: PILES[i + 1] / 10, r: PILES[i + 2] / 10 });
+// (none on the lawn of Quad Tag: it has heaps of its own, and people hide in those)
+export const piles = []; for (let i = 0; i < PILES.length; i += 3) { const p = { i: i / 3, x: PILES[i] / 10, z: PILES[i + 1] / 10, r: PILES[i + 2] / 10 }; if (hyp(p.x - ARENA.x, p.z - ARENA.z) > ARENA.r + p.r) piles.push(p); }
 export const rail = (x0, z0, x1, z1, y, rack, i = -1) => { const l = hyp(x1 - x0, z1 - z0); return { i, x0, z0, x1, z1, y, rack, l, dx: (x1 - x0) / l, dz: (z1 - z0) / l }; };
 export const rails = []; for (let i = 0; i < RAILS.length; i += 6) rails.push(rail(RAILS[i] / 10, RAILS[i + 1] / 10, RAILS[i + 2] / 10, RAILS[i + 3] / 10, RAILS[i + 4] / 100 + (RAILS[i + 5] ? 0.06 : 0), !!RAILS[i + 5], i / 6));
 export const SLACK_Y = 0.95;
