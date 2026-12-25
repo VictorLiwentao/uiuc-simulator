@@ -78,6 +78,7 @@ export const byNet = (id) => COURSES.find(c => netId(c) === id) || COURSES.find(
 const KINDS = ['car', 'bus'];
 const TELL = { out: 'Let go!', keep: `Keep holding ${say('<kbd>Space</kbd>', '<b>Hop</b>')}`, skid: `Hold ${say('<kbd>Space</kbd>', '<b>Hop</b>')} and turn: skid!`, hop: say('Tap <kbd>Space</kbd> to hop', 'Tap <b>Hop</b> now'),
   ease: say('Ease off: let go of <kbd>Shift</kbd>', 'Ease off: bring the stick in') };
+const whole = (t) => fmtTime(t).replace(/\.00$/, '');   // (a medal's time is a whole second)
 const LOUD = 3.2;   // the ring's note over the race music (npm run sound)
 const ORD = ['1st', '2nd', '3rd', '4th'], KICKED = { speed: 0.6, size: 0.22, life: 0.45, colors: ['#9fe8ff', '#ffe2a0'] };
 const MEDAL = ['gold', 'silver', 'bronze'];
@@ -316,7 +317,7 @@ export class Races {
     }).catch(() => { /* no ghost */ });
   }
   // the next thing to beat on this course
-  next(c, R) { const i = R.best ? c.medals.filter(m => R.best <= m).length : 0; return i < 3 ? `${['Bronze', 'Silver', 'Gold'][i]} ${fmtTime(c.medals[2 - i])}` : `Best ${fmtTime(R.best)}`; }
+  next(c, R) { const i = R.best ? c.medals.filter(m => R.best <= m).length : 0; return i < 3 ? `${['Bronze', 'Silver', 'Gold'][i]} ${whole(c.medals[2 - i])}` : `Best ${fmtTime(R.best)}`; }
   // the landmarks along the course, built in the order you'll meet them (the pad first) while the countdown runs and
   // you race, one stretch at a time so a trip somewhere else never waits behind the whole course (streaming.js)
   async ahead(run) {
@@ -634,7 +635,7 @@ export class Races {
     const html = `<div class="k">${c.name}</div><h2>${medal ? medal[0].toUpperCase() + medal.slice(1) + ' medal' : 'Finished'}</h2>${field.length ? `<div class="pc">You came ${ORD[place - 1]} of ${field.length + 1}</div>` : ''}
       ${medal ? `<div class="medal" style="background:${MEDAL_COL[medal]}">${STAR}</div>` : ''}
       <div class="big">${fmtTime(t)}</div>${isBest && !firstFinish ? '<div class="nb">New record</div>' : ''}${vs.join('')}
-      <div class="rows">${r.gates.missed.length ? `<div><span>Missed ${r.gates.missed.length === 1 ? 'one' : r.gates.missed.length} on the way</span><b>+${r.pen.toFixed(1)} s</b></div>` : ''}${r.mode === 'bike' && r.skids ? `<div><span>Skids${r.golds ? ` · golden` : ''}</span><b>${r.skids}${r.golds ? ` · ${r.golds}` : ''}</b></div>` : ''}${r.show && r.rowBest > 1 ? `<div><span>Perfect releases in a row</span><b>${r.rowBest}</b></div>` : ''}<div><span>Best</span><b>${fmtTime(R.best)}</b></div><div><span>Gold · Silver · Bronze</span><b>${c.medals.map(fmtTime).join(' · ')}</b></div></div>
+      <div class="rows">${r.gates.missed.length ? `<div><span>Missed ${r.gates.missed.length === 1 ? 'one' : r.gates.missed.length} on the way</span><b>+${r.pen.toFixed(1)} s</b></div>` : ''}${r.mode === 'bike' && r.skids ? `<div><span>Skids${r.golds ? ` · golden` : ''}</span><b>${r.skids}${r.golds ? ` · ${r.golds}` : ''}</b></div>` : ''}${r.show && r.rowBest > 1 ? `<div><span>Perfect releases in a row</span><b>${r.rowBest}</b></div>` : ''}<div><span>Best</span><b>${fmtTime(R.best)}</b></div><div><span>Gold · Silver · Bronze</span><b>${c.medals.map(whole).join(' · ')}</b></div></div>
       <div class="rew">${ACORN}+${pts}</div>`;
     // "Challenge a friend" shares a link with this time to beat (share.js); the card stays up
     const S = g.share, share = S && S.race ? (b) => S.race(c, t, b) : null;
