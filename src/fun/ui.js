@@ -69,6 +69,8 @@ const CSS = `
 .fun-card { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 46; width: min(calc(440px * var(--s)), 92vw); padding: 26px 28px 22px; text-align: center;
   font-family: var(--ui); color: #f4ead8; pointer-events: auto; animation: funCardIn .45s cubic-bezier(.2,1.3,.4,1); }
 @keyframes funCardIn { from { opacity: 0; transform: translate(-50%, -44%) scale(.92); } to { opacity: 1; transform: translate(-50%, -50%); } }
+/* (on a phone it lies over the news and the buttons: nothing may be read through it) */
+@media (pointer: coarse) { .fun-card { background: rgba(11,20,39,.975) !important; } }
 .fun-card .k { font-size: calc(12.5px * var(--s)); font-weight: 800; letter-spacing: .3em; text-transform: uppercase; color: #ffb27a; }
 .fun-card h2 { font-family: var(--font); font-weight: 400; font-size: calc(32px * var(--s)); margin: 6px 0 4px; }
 .fun-card .big { font-size: calc(46px * var(--s)); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }

@@ -76,6 +76,8 @@ export const COURSES = [
 export const netId = (c) => (c.v > 1 ? `${c.id}-${c.v}` : c.id);
 export const byNet = (id) => COURSES.find(c => netId(c) === id) || COURSES.find(c => c.id === id) || null;   // (an old link still leads to the race, on its new layout)
 const KINDS = ['car', 'bus'];
+const TELL = { out: 'Let go!', keep: `Keep holding ${say('<kbd>Space</kbd>', '<b>Hop</b>')}`, skid: `Hold ${say('<kbd>Space</kbd>', '<b>Hop</b>')} and turn: skid!`, hop: `Tap ${say('<kbd>Space</kbd>', '<b>Hop</b>')} to hop`,
+  ease: say('Ease off: let go of <kbd>Shift</kbd>', 'Ease off: bring the stick in') };
 const LOUD = 3.2;   // the ring's note over the race music (npm run sound)
 const ORD = ['1st', '2nd', '3rd', '4th'], KICKED = { speed: 0.6, size: 0.22, life: 0.45, colors: ['#9fe8ff', '#ffe2a0'] };
 const MEDAL = ['gold', 'silver', 'bronze'];
@@ -393,7 +395,7 @@ export class Races {
     // the slipstream: close behind a racer for a moment, then out it shoots you
     let on = false; for (const v of this.rivals) { if (v.done) continue; const gap = v.s - r.S; if (gap > 2 && gap < 13 && Math.hypot(v.x - P.pos.x, v.z - P.pos.z) < 13 && Math.abs((v.x - P.pos.x) * -v.p.dz + (v.z - P.pos.z) * v.p.dx) < 2.6 && Math.abs(v.y - P.pos.y) < 3) on = true; }
     if (B && !on) on = this.behind(P, r);
-    r.draft = on ? r.draft + dt : Math.max(0, r.draft - dt * 2);
+    r.draft = on && V > 6 ? r.draft + dt : Math.max(0, r.draft - dt * 2);
     if (r.draft > 0.8) { r.draft = -1.5; flowOn(f, 'slip'); if (B) B.give('slip'); fun.ui.callout('Slipstream!', '#9fe8ff'); fun.sfx.whoosh(); }
     // a near miss: something solid within arm's reach at speed, and it stays a miss
     const quick = r.mode === 'bike' ? 11 : r.mode === 'suit' ? 28 : 19;
@@ -424,16 +426,18 @@ export class Races {
   }
   // one line of advice, big, while there is something to learn: the bend you are too fast for
   advice(r) {
-    const P = this.g.player; if (r.t < 1) return ''; if (r.mode === 'bike') { if (r.skids < 2 && (r.hot > 0 || P.bm.side)) return P.bm.side ? (P.bm.level ? 'Let go!' : `Keep holding ${say('<kbd>Space</kbd>', '<b>Hop</b>')}`) : `Hold ${say('<kbd>Space</kbd>', '<b>Hop</b>')} and turn: skid!`; const K = r.street && r.hops < 1 && r.street.ahead(P.pos, P.facing, 16); return K ? `Tap ${say('<kbd>Space</kbd>', '<b>Hop</b>')} to hop` : ''; }
-    return r.hot > 0 && P.speed > 20 && !r.medal0 ? say('Ease off: let go of <kbd>Shift</kbd>', 'Ease off: bring the stick in') : '';
+    const P = this.g.player, T = TELL; if (r.t < 1) return '';
+    if (r.mode === 'bike') { if (r.skids < 2 && (r.hot > 0 || P.bm.side)) return P.bm.side ? (P.bm.level ? T.out : T.keep) : T.skid; return r.street && r.hops < 1 && r.street.ahead(P.pos, P.facing, 16) ? T.hop : ''; }
+    return r.hot > 0 && P.speed > 20 && !r.medal0 ? T.ease : '';
   }
   // speed stars between rings far apart (race-rules.js)
   starry(dt, r) {
     const L = r.c.line, M = this.stars, o = this.o, P = this.g.player.pos, t = this.fun.t; if (!r.stars) { const C = this.g.collision; r.stars = stars(L, (x, y, z) => { for (const [a, b] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (C.inside(x + a, z + b, y - 0.5) || C.inside(x + a, z + b, y + 1)) return false; return true; }).slice(0, M.instanceMatrix.count); r.starT = r.stars.map(() => 0); }
-    r.stars.forEach((q, i) => {
+    for (let i = 0; i < r.stars.length; i++) {
+      const q = r.stars[i];
       if (!r.starT[i] && Math.hypot(P.x - q[0], P.y - q[1], P.z - q[2]) < STARS.reach) { r.starT[i] = t; r.stars_++; flowOn(r.flow, 'slip'); this.fun.sfx.ring(Math.min(12, 3 + r.stars_), LOUD); this.fun.sfx.whoosh(); this.fun.fx.burst('star', q[0], q[1], q[2], 14, { speed: 6, up: 0, spread: 3, size: 0.3 }); if (this.g.rig.fovKick !== undefined) this.g.rig.fovKick += 8; }
       const a = r.starT[i] ? Math.max(0, 1 - (t - r.starT[i]) * 5) : 1; o.position.set(q[0], q[1] + Math.sin(t * 2.2 + i) * 0.15, q[2]); o.rotation.set(0, t * 2.4 + i, 0); o.scale.setScalar(a); o.updateMatrix(); M.setMatrixAt(i, o.matrix);
-    }); M.count = r.stars.length; M.instanceMatrix.needsUpdate = true;
+    } M.count = r.stars.length; M.instanceMatrix.needsUpdate = true;
   }
   // the chevrons: every 7 m along the line from just ahead of you to a little past the next ring
   guide(r) {

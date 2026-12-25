@@ -42,8 +42,8 @@ export class Sfx {
   boing(i = 0) { const f = 150 + (i % 4) * 14; this.tone(f, 0, 0.42, 'triangle', 0.42, 0.004, null, f * 1.9); this.tone(f * 2, 0.03, 0.3, 'sine', 0.22, 0.004, null, f * 1.3); this.noise(0, 0.07, 700, 400, 0.25, 'lowpass'); }
   pop() { for (let i = 0; i < 5; i++) { const t = i * 0.045 + Math.random() * 0.03; this.tone(620 + Math.random() * 500, t, 0.06, 'sine', 0.34, 0.002, null, 260); this.noise(t, 0.03, 2600, 1200, 0.4, 'bandpass'); } }
   // the bike: a hop, the back wheel scrubbing round a corner, the sparks changing color, and what a skid throws you out with
-  hop() { this.noise(0, 0.14, 500, 1300, 0.5, 'bandpass', 1.1); this.tone(210, 0, 0.12, 'sine', 0.4, 0.004, null, 380); }
-  scrub(k = 0) { this.noise(0, 0.17, 900 + k * 350 + Math.random() * 200, 700 + k * 300, 0.7 + k * 0.1, 'bandpass', 1.4); }
+  hop() { this.noise(0, 0.14, 500, 1300, 0.75, 'bandpass', 1.1); this.tone(210, 0, 0.14, 'sine', 0.6, 0.004, null, 380); }
+  scrub(k = 0) { this.noise(0, 0.17, 900 + k * 350 + Math.random() * 200, 700 + k * 300, 0.9 + k * 0.04, 'bandpass', 1.4); }
   spark(k) { this.tone(hz(k > 1 ? 86 : 79), 0, 0.2, 'triangle', 0.4); if (k > 1) this.tone(hz(91), 0.05, 0.28, 'triangle', 0.32); }
   fling(k = 0) { this.whoosh(); [72, 79, 84, 88].slice(0, k ? 4 : 2).forEach((m, i) => this.tone(hz(m), i * 0.05, 0.24, 'triangle', 0.28)); }
   beep(go = false) { this.tone(go ? 1318 : 659, 0, go ? 0.7 : 0.22, 'square', 0.05); this.tone(go ? 659 : 330, 0, go ? 0.7 : 0.22, 'sine', 0.06); }
