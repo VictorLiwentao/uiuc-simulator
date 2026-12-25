@@ -453,8 +453,10 @@ export class Jobs {
     const G = this.game; if (!G) return;
     if (G.ending) G.ending();
     const L = G.lobby, S = this.S;
-    this.game = null; this.lobby = null; this.last = G;
-    setTimeout(() => {
+    this.game = null; this.lobby = null; this.last = G; const t0 = performance.now(), first = G.kind === 'race' ? 300 : 900;
+    // (the card says what each player's own game counted: it waits a little for whoever's word is still on its way)
+    const show = () => {
+      if (!silent && G.reported && performance.now() - t0 < 2800 && G.members().some((id) => !S.isMe(id) && !G.reported.has(id))) { setTimeout(show, 120); return; }
       if (this.last === G) this.last = null;
       if (!silent) {
         const r = G.results(); const host = L && S.isMe(L.host);
@@ -464,7 +466,7 @@ export class Jobs {
         if (G.kind === 'fris') this.award(Math.min(150, (G.catches.get(S.selfId()) || 0) * 6 + G.best * 4), 'Frisbee');
       }
       G.dispose(); S.sendPresence();
-    }, G.kind === 'race' ? 300 : 900);
+    }; setTimeout(show, first);
     if (!silent && G.kind !== 'race') S.count('Time!', true);
   }
   quit() { if (this.game) { if (this.game.ending) this.game.ending(); this.finish(true); this.g.hud.toast('Left the game', 'You left the game.', 2000); } else this.leave(); }

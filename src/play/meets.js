@@ -23,7 +23,7 @@ const STEP = { race: 'race', notes: 'notesGo', thief: 'thiefGo', brood: 'broodGo
 export class Meets {
   constructor(g, toys) {
     this.g = g; this.T = toys; this.wait = E.first; this.on = null; this.deck = []; this.n = 0; this.score = [0, 0]; this.free = this.free.bind(this); this.grass = (x, z) => { const S = g.surface; return !S || S.kind(x, z) === 'grass' || S.kind(x, z) === 'snow'; };
-    try { this.did = JSON.parse(localStorage.getItem('uiuc.meets')) || {}; } catch { this.did = {}; }
+    this.did = {}; try { const o = JSON.parse(localStorage.getItem('uiuc.meets')); if (o && typeof o === 'object' && !Array.isArray(o)) this.did = o; } catch { /* fresh */ }
   }
   done(k) { this.did[k] = (this.did[k] || 0) + 1; try { localStorage.setItem('uiuc.meets', JSON.stringify(this.did)); } catch { /* private mode */ } }
   // may someone r wide stand here: no wall, tree or water, and nobody runs along a street
@@ -31,6 +31,7 @@ export class Meets {
     const C = this.g.collision, S = this.g.surface; if (C.inside(x, z, 0.1)) return false; for (let k = 0; k < 4; k++) { const a = k * PI / 2 + 0.4; if (C.inside(x + cos(a) * r, z + sin(a) * r, 0.1)) return false; } return !S || S.kind(x, z) !== 'street';
   }
   get ride() { const P = this.g.player, G = this.g.gadgets; return P.boarding || (G && G.suit && G.suit.on) || P.pos.y > 2.5 ? null : P.riding ? 'bike' : 'foot'; }
+  heaps() { const up = this.T.leaves.up; return up.size ? piles.filter((p) => !up.has(p.i)) : piles; }   // (the ones that lie there now)
   get idle() { const g = this.g, f = g.fun, J = g.social; return !(f && f.taken && f.taken(true)) && !(g.guide && g.guide.run) && !(J && (J.cardCur || (J.events && J.events.inside()))); }
   say(o, t) { const c = this.g.chatter; if (c && c.enabled && c.say(o, t, false, true)) return; this.g.hud.toast(this.a.name, t, 2600); }
   // somewhere behind the camera to come from, d metres off, with a way to you
@@ -45,11 +46,11 @@ export class Meets {
   // ---------------------------------------------------------------- one begins
   start(kind) {
     const g = this.g, P = g.player, ride = this.ride; if (!ride) return false; const at = this.from(...(kind === 'race' ? E.from : [9, 14])); if (!at) return false; const ahead = this.ahead();
-    if (kind === 'race') { if (!goal(piles, this.free, P.pos.x, P.pos.z, ahead)) return false; } else if (open(this.free, P.pos.x, P.pos.z, 13).n < 6) return false;
+    if (kind === 'race') { if (!goal(this.heaps(), this.free, P.pos.x, P.pos.z, ahead)) return false; } else if (open(this.free, P.pos.x, P.pos.z, 13).n < 6) return false;
     if (kind === 'brood' && (ride !== 'foot' || this.br || !nest(this.free, this.grass, P.pos.x, P.pos.z, ahead))) return false;
     const a = this.a = g.fun.actors.get(5 + this.n++ % 5); a.show(kind === 'race' && ride === 'bike' ? 'bike' : null); a.tagFar = 40; a.quiet = false; a.drawTag(); this.r = new Runner(at[0], at[1], YAW(P.pos.x - at[0], P.pos.z - at[1])); this.r.col = new THREE.Color(a.col); this.k = RIDE[ride]; this.on = kind; this.st = 'come'; this.t = 0; this.rounds = 0; this.score[0] = this.score[1] = 0; this.said = false;
     if (kind === 'notes') { this.notes = null; this.paper(); } if (kind === 'thief') { this.th = null; this.critter(); }
-    if (kind === 'brood') { this.birds(); const B = this.br = new Brood(at[0], at[1], this.r.yaw, this.free); B.rush = true; this.nest = nest(this.free, this.grass, P.pos.x, P.pos.z, ahead); this.fam.visible = true; this.flap = 0; } return true;
+    if (kind === 'brood') { this.birds(); const B = this.br = new Brood(at[0], at[1], this.r.yaw, this.free); B.rush = true; this.nest = nest(this.free, this.grass, P.pos.x, P.pos.z, ahead); this.fam.visible = true; this.flap = 0; this.told = 0; this.got = 0; } return true;
   }
   ahead() { const P = this.g.player; if (P.speed > 1.5) return P.facing; this.g.camera.getWorldDirection(_f); return YAW(_f.x, _f.z); }
   // it is over: they run off, and are gone once you can't see them
@@ -88,11 +89,11 @@ export class Meets {
       const won = mine < REACH, lost = theirs < REACH * 0.8; if (won || lost) return this.finish(P, won, abs(mine - theirs)); if ((this.t > 5 && mine > this.d0 - 3) || mine > this.d0 + 12 || this.t > E.race.max) { this.say(r, pick(SAY.shy)); this.a.waveT = 1.2; this.leave(); } return;
     }
     // over: they catch their breath by the heap, then want another
-    this.talk(dt, P); const n = d;
+    if (this.t > 14) return this.leave(); this.talk(dt, P); const n = d;
     if (!this.said && this.t > 0.7) { this.said = true; const [y, t] = this.score, tail = this.rounds > 1 ? ` That’s ${y === t ? `${y} all` : y > t ? `${y}–${t} to you` : `${t}–${y} to me`}.` : ''; this.say(r, pick(this.won ? SAY.beaten : SAY.ahead) + tail); this.a.waveT = 1; }
     if (this.t > E.after + 1.4 && n < 7) { if (this.rounds >= 3 || d > 16) return this.leave(); this.ask(P, SAY.again, this.goal); }
   }
-  ask(P, lines, not = null) { const G = goal(piles, this.free, P.pos.x, P.pos.z, this.ahead(), not) || (not && goal(piles, this.free, P.pos.x, P.pos.z, this.ahead() + PI, not)); if (!G) return this.leave(); this.goal = G; this.st = 'set'; this.t = 0; this.c = 0; this.said = false; this.d0 = hypot(G.x - P.pos.x, G.z - P.pos.z); this.lift(G); this.say(this.r, pick(lines)); if (this.T.snd) this.T.snd.hey(); }
+  ask(P, lines, not = null) { const G = goal(this.heaps(), this.free, P.pos.x, P.pos.z, this.ahead(), not) || (not && goal(this.heaps(), this.free, P.pos.x, P.pos.z, this.ahead() + PI, not)); if (!G) return this.leave(); this.goal = G; this.st = 'set'; this.t = 0; this.c = 0; this.said = false; this.d0 = hypot(G.x - P.pos.x, G.z - P.pos.z); this.lift(G); this.say(this.r, pick(lines)); if (this.T.snd) this.T.snd.hey(); }
   finish(P, won, gap) {
     const s = this.T.snd, X = this.g.fun.fx, U = this.g.fun.ui, G = this.goal; this.st = 'over'; this.t = 0; this.said = false; this.won = won; this.lost = won ? 0 : (this.lost || 0) + 1; this.rounds++; this.score[won ? 0 : 1]++; this.lift(null);
     if (won) { this.done('race'); U.callout(gap < 1.5 ? 'By a nose!' : 'You win!', '#ffd25a'); X.confetti(P.pos.x, P.pos.y + 1.4, P.pos.z, 90); this.T.add('race', gap < 1.5 ? 'Photo Finish' : 'Leaf Race', 160 + 60 * this.score[0]); this.g.fun.award(10 + 5 * this.score[0], 'Leaf race'); if (s) s.win(); if (this.T.sfx) this.T.sfx.crowd(1.4); }
@@ -173,7 +174,7 @@ export class Meets {
     this.family(dt, P.pos.x, P.pos.z);
   }
   // they stay on their lawn, until you are far off and look elsewhere
-  rest(dt) { const B = this.br, P = this.g.player.pos, M = this.nest; if (!B.all) B.go(); B.step(dt, P.x, P.z); const d = hypot(M.x - P.x, M.z - P.z); if (d > 75 || (d > 34 && !this.seen(M.x, M.z))) return this.bye(); this.family(dt, P.x, P.z); }
+  rest(dt) { if (!this.br.mum) return this.bye(); const B = this.br, P = this.g.player.pos, M = this.nest; if (!B.all) B.go(); B.step(dt, P.x, P.z); const d = hypot(M.x - P.x, M.z - P.z); if (d > 75 || (d > 34 && !this.seen(M.x, M.z))) return this.bye(); this.family(dt, P.x, P.z); }
   family(dt, px, pz) {
     const F = this.fam, S = this.g.surface, M = this.nest, t = F.t; for (const c of this.br.list) { const w = min(1, c.v / 1.4), f = t * (7 + c.v * 2.2) + c.i * 1.7, hop = c.st === 'lost' ? max(0, sin(t * 7 + c.i)) * 0.03 : 0; c.dn = (c.dn || 0) + ((c.st === 'home' && c.v < 0.2 ? (sin(t * 0.7 + c.i * 2) > 0.2 ? 0.8 : 0) : c.down * 0.9) - (c.dn || 0)) * min(1, dt * 5); F.pose(c.i, c.x, (S ? S.height(c.x, c.z) : 0) + abs(sin(f)) * 0.022 * w + hop, c.z, c.yaw, 0.5 - c.i * 0.012, c.st === 'lost' ? 0.55 : 0, c.dn, sin(f) * 0.17 * w); }
     if (M) { this.flap = max(0, this.flap - dt); const first = this.br.line[0], at = first && this.st !== 'come' ? first : { x: px, z: pz }, want = YAW(at.x - M.x, at.z - M.z); if (M.yaw === undefined) M.yaw = want; M.yaw += Math.atan2(sin(want - M.yaw), cos(want - M.yaw)) * min(1, dt * 2.5); F.pose(F.n, M.x, S ? S.height(M.x, M.z) : 0, M.z, M.yaw, 1.25, min(1, this.flap) * 0.8, this.br.all && !this.flap ? max(0, sin(t * 0.45)) * 0.7 : 0, 0); } else F.pose(F.n, 0, -9, 0, 0, 0);

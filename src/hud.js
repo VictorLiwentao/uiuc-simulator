@@ -389,8 +389,8 @@ export class HUD {
   _oldControls() {
     const g = this.g, prevState = g.state; if (g.state === 'play') g.state = 'paused';
     const K = isTouch
-      ? [['Left thumb', 'Walk (push past the rim to run)'], ['Drag right side', 'Look around'], ['Pinch', 'Zoom the camera'], ['E', 'Interact'], ['Jump', 'Jump (bell on the bike)'], ['Bike', 'Get on or off the bike'], ['Throw', 'Throw the frisbee'], ['Wave', 'Wave to other players'], ['Map', 'Campus map (tap a place to travel)']]
-      : [['W A S D', 'Walk'], ['Shift', 'Run (faster on the bike)'], ['Mouse', 'Look (click to capture, or drag)'], ['Wheel', 'Zoom the camera'], ['Space', 'Jump · bell on the bike'], ['E', 'Interact'], ['B', 'Get on or off the bike'], ['F', 'Throw the frisbee'], ['H', 'Wave'], ['T', 'Next goal on the compass'], ['M', 'Campus map (click a place to travel)'], ['J', 'Journal'], ['Esc', 'Menu']];
+      ? [['Left thumb', 'Walk (push past the rim to run)'], ['Drag right side', 'Look around'], ['Pinch', 'Zoom the camera'], ['E', 'Interact'], ['Jump', 'Jump (on the bike: Hop, hold it in a turn to skid)'], ['Bike', 'Get on or off the bike'], ['Throw', 'Throw the frisbee'], ['Wave', 'Wave to other players'], ['Map', 'Campus map (tap a place to travel)']]
+      : [['W A S D', 'Walk'], ['Shift', 'Run (faster on the bike)'], ['Mouse', 'Look (click to capture, or drag)'], ['Wheel', 'Zoom the camera'], ['Space', 'Jump · on the bike: hop, or hold it in a turn to skid'], ['E', 'Interact'], ['B', 'Get on or off the bike'], ['F', 'Throw the frisbee'], ['H', 'Wave · on the bike: the bell'], ['T', 'Next goal on the compass'], ['M', 'Campus map (click a place to travel)'], ['J', 'Journal'], ['Esc', 'Menu']];
     this.modal(`<h2>Controls</h2><div class="rule"></div>${K.map(([k, v]) => `<div class="row" style="margin:8px 0"><kbd style="min-width:96px;text-align:center">${k}</kbd><span style="flex:1;text-align:right;opacity:0.85">${v}</span></div>`).join('')}`,
       () => { if (g.state === 'paused') g.state = prevState === 'paused' ? 'play' : prevState; });
   }

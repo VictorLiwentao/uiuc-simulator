@@ -95,7 +95,7 @@ export class Toys {
   flips(P) { flipPose(this.trick, P); }   // (how the board and the body turn, after the pose is set)
   // ---------------------------------------------------------------- every frame
   update(dt) {
-    const g = this.g, P = this.P, x = P.pos.x, z = P.pos.z, y = P.pos.y; if (g.state !== 'play' || g.indoors) { if (g.indoors) this.leaves.hide(); this.x = x; this.z = z; if (this.slide.on) this.slide.stop(); return; }
+    const g = this.g, P = this.P, x = P.pos.x, z = P.pos.z, y = P.pos.y; if (g.state !== 'play' || g.indoors) { if (g.indoors) this.leaves.hide(); if (g.indoors || g.state === 'chimes') this.meets.update(dt, false); this.x = x; this.z = z; if (this.slide.on) this.slide.stop(); return; }
     this.slide.cool = Math.max(0, this.slide.cool - dt); this.bounceT = Math.max(0, this.bounceT - dt); this.stomped = Math.max(0, (this.stomped || 0) - dt);
     if (this.slide.on && Math.hypot(x - this.slide.x, z - this.slide.z) > 6) { this.slide.stop(); P.leanG.rotation.set(0, 0, 0); if (!P.boarding) resetBoardPose(P.char); }
     if (!P.boarding && (this.trick || this.pop)) { this.trickEnd(); this.pop = 0; }

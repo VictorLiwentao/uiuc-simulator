@@ -133,7 +133,7 @@ class Remote {
       this.phase += moved / (this.speed > 3.5 ? 2.3 : 1.45) * Math.PI * 2;
       const walk = 3.0, run = 7.0, s = this.speed;
       const s01 = Math.min(2, s / walk > 1 ? 1 + (s - walk) / (run - walk) : s / walk);
-      const act = this.seen_.foot(dt, C, this.vel.y, this.t, () => C.pose(this.phase, s01, this.t, this.pos.y > 0.05 ? 1 : 0, this.sitting ? 1 : 0));
+      C.root.position.set(0, 0, 0); const act = this.seen_.foot(dt, C, this.vel.y, this.t, () => C.pose(this.phase, s01, this.t, this.pos.y > 0.05 ? 1 : 0, this.sitting ? 1 : 0));
       if (this.wave > 0) { this.wave -= dt; waveArm(C, Math.max(0, this.wave)); }
       if (!act && S && eye && this.pos.y < 2 && eye.distanceToSquared(this.pos) < 400) plantFeet(C, footDims(C), S, this.feet || (this.feet = new Float32Array(2)));
     }
