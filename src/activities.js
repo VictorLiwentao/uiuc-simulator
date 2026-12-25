@@ -378,7 +378,7 @@ export class Activities {
     if (this.pp) this.updatePassing(dt);
     // the Altgeld chimes ring at 12:50 (when the clock is running)
     const hr = g.env.hour;
-    if (this.lastHour !== undefined && this.lastHour < 12.8333 && hr >= 12.8333) {
+    if (this.lastHour !== undefined && this.lastHour < 12.8333 && hr >= 12.8333 && hr - this.lastHour < 0.1) {   // (not when you set the clock past it)
       this.playWestminster();
       this.hud.toast('12:50', 'The Altgeld chimes ring out across the Main Quad.', undefined, { ambient: true });
     }
