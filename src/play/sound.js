@@ -8,7 +8,7 @@ export class PlaySound {
   // leaves, rails, slacklines, the board
   leaves(big) { const s = this.s; s.noise(0, 0.5, 2600, 5200, big ? 0.17 : 0.11, 'bandpass', 0.7); s.noise(0.05, 0.7, 5200, 3000, 0.05, 'highpass'); for (let i = 0; i < 5; i++) s.noise(0.06 + i * 0.07 + R() * 0.04, 0.05, 3400, 6000, 0.05, 'bandpass', 2.5); s.tone(big ? 95 : 130, 0, 0.16, 'sine', 0.08, 0.002, null, 60); }
   rail(rack) { this.s.noise(0, 0.12, 2600, 1400, 0.09, 'bandpass', 1.4); this.s.tone(rack ? 1870 : 240, 0, 0.12, 'triangle', 0.05); }
-  along(n, rack) { const s = this.s, m = 72 + up(Math.min(n, 14)); if (rack) { s.tone(hz(m), 0, 0.34, 'triangle', 0.055, 0.002); s.tone(hz(m + 24), 0, 0.12, 'sine', 0.018, 0.001); } else s.tone(hz(m - 12), 0, 0.2, 'triangle', 0.05, 0.004); s.noise(0, 0.13, rack ? 5200 : 2200, rack ? 4300 : 1500, 0.028, 'bandpass', 1); }
+  along(n, rack) { const s = this.s, m = 72 + up(Math.min(n, 14)); if (rack) { s.tone(hz(m), 0, 0.34, 'triangle', 0.055, 0.002); s.tone(hz(m + 24), 0, 0.12, 'sine', 0.018, 0.001); } else s.tone(hz(m - 12), 0, 0.2, 'triangle', 0.08, 0.004); s.noise(0, 0.13, rack ? 5200 : 2200, rack ? 4300 : 1500, 0.028, 'bandpass', 1); }
   off() { this.s.tone(520, 0, 0.16, 'triangle', 0.05, 0.004, null, 980); }
   spring(n) { this.s.tone(150 + n * 40, 0, 0.32, 'sine', 0.13, 0.004, null, 420 + n * 120); this.s.tone(300 + n * 80, 0.02, 0.2, 'triangle', 0.04, 0.004, null, 800); }
   pop(dur) { this.s.noise(0, 0.05, 1800, 900, 0.12, 'bandpass', 1.2); this.s.tone(190, 0, 0.09, 'triangle', 0.09, 0.002, null, 120); this.s.noise(0.05, dur * 0.8, 700, 2400, 0.045, 'bandpass', 1.6); }

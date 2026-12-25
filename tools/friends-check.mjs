@@ -1,6 +1,7 @@
-// Playing with friends. npm run friends [-- rules|sky|games]   (needs a build; the browser parts are separate, so that they can run side by side)
+// Playing with friends. npm run friends [-- rules|sky|games|tricks]   (needs a build; the browser parts are separate, so that they can run side by side)
 //   rules   who is host, what a sky message may say, the QR code (read back bit by bit)
 //   sky     one tap makes a room and the link; whoever opens it starts beside you, under your sky; it passes on; your own comes back
+//   tricks  one jumps, dives, flips the board, throws snowballs: the other sees it, and throws back
 //   games   three players: tag, a race and frisbee from the invitation to the result
 import './finds/dom.mjs';
 import { qr } from '../src/social/qr.js';
@@ -66,6 +67,22 @@ if (part('games')) {
     await start('race', 'quad:foot'); for (let k = 1; k < 6; k++) for (const [i, p] of all.entries()) { await p.evaluate((k) => { const G = game.social.jobs.game; if (!G || G.done != null) return; const c = G.cps[k]; game.sim.tp(c.x - Math.sin(c.yaw) * 1.2, c.z - Math.cos(c.yaw) * 1.2, 0); game.player.speed = 3; }, k); await until(p, (k) => !game.social.jobs.game || game.social.jobs.game.next > k || game.social.jobs.game.done != null, 5000, k); await wait(60 * i); }
     const fin = await Promise.all(all.map((p) => until(p, () => game.social.resCur && game.social.resCur.rows.length === 3, 30000))); const names = await Promise.all(all.map((p) => p.evaluate(() => game.social.resCur && game.social.resCur.rows.map((r) => (r.me ? game.mp.name : r.n) + ' ' + r.v)))); ok(fin.every(Boolean) && eq(names), 'race: the same places for all three', (names[0] || []).join(' · ')); if (OUT) await B.screenshot({ path: OUT + '/friends-race.jpg', quality: 88 });
   } catch (e) { ok(false, 'games: ' + (e.stack || e).toString().split('\n').slice(0, 3).join(' | ')); } for (const e of C.errs.slice(0, 5)) ok(false, 'page error ' + e); await C.close();
+}
+
+if (part('tricks')) {
+  // two who met by chance (no room): one in the sun, one in the snow. What one does the other sees; who is hit can throw back
+  const C = await campus(process.env.DIST || 'dist'); try {
+    const [A, B] = [await C.open('Swift Maple', { saved: { 'uiuc.clock': 'golden', 'uiuc.weather': 'fair' } }), await C.open('Cozy Owl', { saved: { 'uiuc.clock': 'golden', 'uiuc.weather': 'live' } })]; await wait(1500); await Promise.all([A, B].map((p) => p.evaluate(() => { game.social.closeCard(); })));
+    const put = async () => { await A.evaluate(async () => { await game.sim.tp(-6, 30, 0); game.sim.look(0, 0.1, 4.5); }); await B.evaluate(async () => { await game.sim.tp(-5, 23, Math.PI); }); await wait(1200); }; await put();
+    ok(await until(A, () => game.social.othersCount() === 1, 8000), 'they meet'); const seen = (f, ms = 5000) => until(A, new Function(f), ms), see = 'const s = [...game.social.others()][0][1].seen_;', shot = async (n) => { if (OUT) await A.screenshot({ path: `${OUT}/friends-${n}.jpg`, quality: 88 }); };
+    { const w = seen(`${see} return s.m.mode === 'jump'`); await B.keyboard.down('Space'); await wait(250); await B.keyboard.up('Space'); ok(await w, 'a jump'); } await wait(1500);
+    { const w = seen(`${see} return s.m.mode === 'leap' || s.m.mode === 'dive' || s.m.mode === 'slide'`); await B.evaluate(() => { game.rig.yaw = game.player.facing; }).catch(() => {}); await B.keyboard.down('ShiftLeft'); await B.keyboard.down('KeyW'); await wait(700); await B.keyboard.down('KeyC'); await wait(120); await B.keyboard.up('KeyC'); ok(await w, 'a leap or a dive'); await shot('dive'); await B.keyboard.up('KeyW'); await B.keyboard.up('ShiftLeft'); } await wait(1800); await put();
+    await B.evaluate(() => game.player.setBoard(true)); await wait(1500); { const w = seen(`${see} return !!s.trick && s.trick.t > 0.15`); await B.keyboard.down('Space'); await wait(70); await B.keyboard.up('Space'); ok(await w, 'a trick on the board'); await shot('board'); } await wait(1200); await B.evaluate(() => game.player.setBoard(false)); await wait(600);
+    await B.evaluate(() => game.toys.banked({ score: 1234, mult: 4, how: '' })); ok(await until(A, () => /1,?234/.test(document.querySelector('#soc-feed').innerText), 4000), 'what a combo came to'); await put();
+    // snowballs: B has snow and throws; A has none, is hit, and throws back
+    ok(await A.evaluate(() => !game.social.snow.available()), 'no snow, no snowballs'); let hit = false; for (let k = 0; k < 6 && !hit; k++) { await B.evaluate(() => { const r = [...game.social.others()][0][1], P = game.player; const f = Math.atan2(r.pos.x - P.pos.x, -(r.pos.z - P.pos.z)); P.facing = f; game.sim.look(f, 0.05, 4.5); }); await wait(250); await B.evaluate(() => game.social.snow.tryThrow()); hit = await until(A, () => game.social.snow.back > 0, 700); }
+    ok(hit, 'hit by a snowball'); let back = false; const n0 = await B.evaluate(() => game.social.snow.back); for (let k = 0; k < 6 && !back; k++) { await A.evaluate(() => { const r = [...game.social.others()][0][1], P = game.player, f = Math.atan2(r.pos.x - P.pos.x, -(r.pos.z - P.pos.z)); P.facing = f; game.sim.look(f, 0.05, 4.5); }); await wait(250); await A.keyboard.press('KeyG'); if (!k) { await wait(150); await shot('snowball'); } back = await until(B, (b) => game.social.snow.back > b, 700, n0); } ok(back, 'and the one who was hit throws back, with sunshine and all');
+  } catch (e) { ok(false, 'tricks: ' + (e.stack || e).toString().split('\n').slice(0, 3).join(' | ')); } for (const e of C.errs.slice(0, 5)) ok(false, 'page error ' + e); await C.close();
 }
 
 console.log(bad ? `friends: ${bad} of ${n} checks FAILED` : `friends: all ${n} checks pass`); process.exit(bad ? 1 : 0);

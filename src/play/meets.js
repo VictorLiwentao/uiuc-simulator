@@ -36,6 +36,10 @@ export class Meets {
     const g = this.g, P = g.player.pos, c = g.camera.position, back = YAW(c.x - P.x, c.z - P.z); for (let i = 0; i < 16; i++) { const a = back + (random() - 0.5) * (0.5 + i * 0.11), d = d0 + random() * (d1 - d0), x = P.x + sin(a) * d, z = P.z - cos(a) * d; if (this.free(x, z, 0.5) && clear(this.free, x, z, P.x, P.z, 0.4) && !this.seen(x, z)) return [x, z]; } return null;
   }
   seen(x, z) { const c = this.g.camera; c.getWorldDirection(_f); const dx = x - c.position.x, dz = z - c.position.z, d = hypot(dx, dz) || 1; return d < 90 && (dx * _f.x + dz * _f.z) / d / (hypot(_f.x, _f.z) || 1) > 0.3; }
+  deal() { if (!this.deck.length) this.deck = ['race', 'notes', 'thief'].sort(() => random() - 0.5); }
+  // the next ones built, and their shaders with them, some seconds ahead: nothing to wait for when they turn up
+  prepare() { this.set = true; this.deal(); const g = this.g; if (!g.fun || !g.fun.actors) return; g.fun.actors.get(5 + this.n % 5).prepare(this.deck[0] === 'race' && this.ride === 'bike' ? 'bike' : null); if (this.deck[0] === 'notes') this.paper(); if (this.deck[0] === 'thief') this.critter(); }
+  warm(o) { const g = this.g; o.visible = false; if (g.warmCompile) g.warmCompile(o).catch(() => {}); }
   // ---------------------------------------------------------------- one begins
   start(kind) {
     const g = this.g, P = g.player, ride = this.ride; if (!ride) return false; const at = this.from(...(kind === 'race' ? E.from : [9, 14])); if (!at) return false; const ahead = this.ahead();
@@ -51,7 +55,7 @@ export class Meets {
   // ---------------------------------------------------------------- every frame
   update(dt, roam) {
     if (!roam) { if (this.on) this.end(); return; } if (this.toss) this.fly(dt);
-    if (!this.on) { if ((this.wait -= dt) > 0) return; this.wait = 2.5; if (!this.ride || !this.idle || this.T.people.a) return; if (!this.deck.length) this.deck = ['race', 'notes', 'thief'].sort(() => random() - 0.5); const k = this.deck[0]; if (this.start(k)) { this.deck.shift(); return; } this.deck.push(this.deck.shift()); return; }
+    if (!this.on) { if ((this.wait -= dt) > 0) { if (this.wait < 14 && !this.set) this.prepare(); return; } this.wait = 2.5; if (!this.ride || !this.idle || this.T.people.a) return; this.deal(); const k = this.deck[0]; if (this.start(k)) { this.deck.shift(); this.set = false; return; } this.deck.push(this.deck.shift()); return; }
     this.T.people.wait = max(this.T.people.wait, 5);   // (no hand goes up meanwhile)
     const P = this.g.player, ride = this.ride, r = this.r, d = hypot(r.x - P.pos.x, r.z - P.pos.z); this.t += dt; if (this.st !== 'leave' && (!ride || d > 70 || (this.g.fun.taken && this.g.fun.taken(true)))) { if (d > 70) return this.end(); this.leave(); }
     if (this.st === 'leave') { r.go(dt, r.x + sin(this.off) * 9, r.z - cos(this.off) * 9, 6.4 * (this.a.ride ? 1.8 : 1), this.free); if (d > 48 || (d > 10 && !this.seen(r.x, r.z)) || this.t > 16) { this.end(); return; } }
@@ -96,7 +100,7 @@ export class Meets {
     if (this.sheets) return; const cv = document.createElement('canvas'); cv.width = 96; cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = '#fffdf4'; c.fillRect(0, 0, 96, 128); c.strokeStyle = '#a9c4e8'; c.lineWidth = 1.5; for (let y = 22; y < 124; y += 11) { c.beginPath(); c.moveTo(4, y); c.lineTo(92, y); c.stroke(); } c.strokeStyle = '#e78a8a'; c.beginPath(); c.moveTo(17, 0); c.lineTo(17, 128); c.stroke();
     c.strokeStyle = '#27406e'; c.lineWidth = 2.2; let sd = 7; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647; for (let y = 20; y < 108; y += 11) { c.beginPath(); let x = 22; c.moveTo(x, y); const e = 50 + R() * 40; while (x < e) { x += 3 + R() * 4; c.lineTo(x, y - 1 - R() * 6); } c.stroke(); } c.strokeStyle = '#e8641b'; c.lineWidth = 3; c.beginPath(); c.arc(72, 104, 12, 0, 6.3); c.stroke();
     const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; const geo = new THREE.PlaneGeometry(0.5, 0.66, 3, 4), p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, 0.05 * cos(p.getX(i) * 9) + 0.04 * sin(p.getY(i) * 8)); geo.computeVertexNormals();
-    this.sheets = new THREE.InstancedMesh(geo, fogify(new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, roughness: 0.8, emissive: '#fff6da', emissiveMap: map, emissiveIntensity: 0.34 })), E.notes.n); this.sheets.name = 'meet-notes'; this.sheets.frustumCulled = false; this.sheets.castShadow = true; this.g.scene.add(this.sheets);
+    this.sheets = new THREE.InstancedMesh(geo, fogify(new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, roughness: 0.8, emissive: '#fff6da', emissiveMap: map, emissiveIntensity: 0.34 })), E.notes.n); this.sheets.name = 'meet-notes'; this.sheets.frustumCulled = false; this.sheets.castShadow = true; this.g.scene.add(this.sheets); this.warm(this.sheets);
   }
   notesGo(dt, P, d) {
     const r = this.r, s = this.T.snd;
@@ -120,8 +124,8 @@ export class Meets {
   drawPaper(N, S) { N.list.forEach((o, i) => { const on = o.st === 'fly' && N.t > o.wait, y = S ? S.height(o.x, o.z) : 0, t = N.t; _e.set(sin(t * 5 + o.p) * 0.9 + (o.y < 0.35 ? -1.2 : 0), t * (0.7 + o.k) + o.p, cos(t * 4.1 + o.p) * 0.7); _m.compose(_p.set(o.x, y + o.y, o.z), _q.setFromEuler(_e), _s.setScalar(on ? 1 : 0)); this.sheets.setMatrixAt(i, _m); }); this.sheets.instanceMatrix.needsUpdate = true; }
   // ---------------------------------------------------------------- the squirrel and the sandwich
   critter() {
-    if (!this.sq) { const sq = this.g.activities && this.g.activities.squirrels; if (!sq || !sq.troupe) return; this.sq = sq.troupe(1, { surf: 'ground' }, 12); this.sq.mesh.name = 'meet-squirrel'; this.sq.mesh.castShadow = false; this.g.scene.add(this.sq.mesh); }
-    if (!this.food) { const G = this.food = new THREE.Group(), slab = (w, h, l, y, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, l, 2, 1, 2), fogify(new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }))); m.position.y = y; m.castShadow = true; G.add(m); return m; }; slab(0.2, 0.035, 0.2, -0.045, '#dca75f'); slab(0.225, 0.014, 0.225, -0.02, '#6fae3a'); slab(0.2, 0.018, 0.2, -0.004, '#d8452e'); slab(0.21, 0.012, 0.21, 0.012, '#f3c84b'); slab(0.2, 0.045, 0.2, 0.042, '#e3b069'); G.name = 'meet-sandwich'; this.g.scene.add(G); }
+    if (!this.sq) { const sq = this.g.activities && this.g.activities.squirrels; if (!sq || !sq.troupe) return; this.sq = sq.troupe(1, { surf: 'ground' }, 12); this.sq.mesh.name = 'meet-squirrel'; this.sq.mesh.castShadow = false; this.g.scene.add(this.sq.mesh); this.warm(this.sq.mesh); }
+    if (!this.food) { const G = this.food = new THREE.Group(), slab = (w, h, l, y, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, l, 2, 1, 2), fogify(new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 }))); m.position.y = y; m.castShadow = true; G.add(m); return m; }; slab(0.2, 0.035, 0.2, -0.045, '#dca75f'); slab(0.225, 0.014, 0.225, -0.02, '#6fae3a'); slab(0.2, 0.018, 0.2, -0.004, '#d8452e'); slab(0.21, 0.012, 0.21, 0.012, '#f3c84b'); slab(0.2, 0.045, 0.2, 0.042, '#e3b069'); G.name = 'meet-sandwich'; this.g.scene.add(G); this.warm(G); }
     this.sq.mesh.visible = this.food.visible = false;
   }
   thiefGo(dt, P, d) {
