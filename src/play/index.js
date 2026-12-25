@@ -22,7 +22,7 @@ export class Toys {
   constructor(game) {
     this.g = game; const P = this.P = game.player; P.toys = this; this.slide = new Slide(); this.rails = new Cells(rails, true); this.lines = new Cells(slacks, true);
     this.leaves = new Leaves(game, game.quality && game.quality.key === 'low'); this.slack = new Slacks(game); this.people = new People(game, this); this.disc = new Disc(game, this); this.turf = new Turf(this); this.sky = new Sky(game, this); this.meets = new Meets(game, this);
-    this.held = -1; this.trick = null; this.nth = 0; this.pop = 0; this.bounce = 0; this.bounceT = 0; this.x = P.pos.x; this.z = P.pos.z; this.y = 0; this.spark = 0; this.carveT = 0; this.high = 0; this.highT = 0; this.wetT = 0; this.tilt = 0; this.hintT = 2; try { this.slid = +localStorage.getItem('uiuc.slides') || 0; } catch { this.slid = 0; }
+    this.held = -1; this.trick = null; this.nth = 0; this.pop = 0; this.bounce = 0; this.bounceT = 0; this.x = P.pos.x; this.z = P.pos.z; this.y = 0; this.spark = 0; this.carveT = 0; this.high = 0; this.highT = 0; this.wetT = 0; this.tilt = 0; this.hintT = 2; this.words = {}; this.wordT = 12; try { this.slid = +localStorage.getItem('uiuc.slides') || 0; this.sprung = +localStorage.getItem('uiuc.springs') || 0; } catch { this.slid = this.sprung = 0; }
     bus.on('move', (e) => { if (!e.planet && e.k === 'stompland') this.stomped = 0.2; });
   }
   get sfx() { const f = this.g.fun; return f && f.sfx; }
@@ -68,6 +68,7 @@ export class Toys {
   // a slackline throws you up, higher each time in a row
   spring(s, input) {
     const P = this.P, m = P.foot.m, hold = input.keys.has('Space'); this.bounce = this.bounceT > 0 ? Math.min(2, this.bounce + 1) : 0; this.bounceT = 1.9; P.pos.y = s.y; const v = S.v[this.bounce] * (hold ? S.hold : 1); m.launch(v, this.bounce === 2 ? 2 : 1); P.onGround = false; P.foot.pose.jumped('jump2');
+    if (!this.sprung) { this.sprung = 1; try { localStorage.setItem('uiuc.springs', 1); } catch { /* private mode */ } }
     this.slack.press(s.r.i, s.s, 4 + v * 0.35); this.add('slack', ['Slackline', 'Double Bounce', 'Slackline Flip'][this.bounce], [100, 140, 190][this.bounce]);
     const f = this.snd; if (f) f.spring(this.bounce);
     if (this.fx) this.fx.burst('spark', P.pos.x, P.pos.y, P.pos.z, 8, { speed: 2.4, size: 0.16, color: '#ffb066' });
@@ -107,12 +108,15 @@ export class Toys {
       const feet = P.boarding ? y - 0.45 : y; if (v > 1.2 || this.stomped > 0) { const o = this.leaves.hit(this.x, this.z, x, z, feet); if (o) this.leaf(o, dx / Math.max(dt, 1e-3), dz / Math.max(dt, 1e-3), v); }
       if (P.boarding) this.board(dt, v, x, y, z); else { this.high = 0; this.carveT = 0; }
     }
-    if (this.slid < 6 && open && !this.slide.on && y < 3) this.shine(dt, x, z);
+    if ((this.slid < 6 || !this.sprung) && open && !this.slide.on && y < 3) this.shine(dt, x, z);
     this.people.update(dt, open && !far); this.meets.update(dt, open && !far); this.turf.update(dt); this.disc.update(dt); if (!far) this.sky.update(dt, dx / Math.max(dt, 1e-3), dz / Math.max(dt, 1e-3)); if (g.streak && !g.streak.onBank) g.streak.onBank = (b) => { this.people.bank(b); b.place = this.turf.bank(b); if (this.banked) this.banked(b); }; this.x = x; this.z = z;
   }
-  // until you have slid a few times: a glint runs along the edge nearest to you, now and then
+  // the word for a toy as it glints beside you: until you have done it once, twice a visit at the most, a while apart
+  word(k, title, text, o) { const n = this.words[k] || 0; if (n > 1 || this.wordT > 0) return; this.words[k] = n + 1; this.wordT = 45; const P = this.P.pos; this.g.hud.toast(title, text, 3800, { ambient: true, here: () => Math.hypot(P.x - o.x0, P.z - o.z0) < 16 + o.l }); }
+  // until you have slid a few times (and been thrown up once): a glint runs along the edge, or the band, nearest to you, now and then
   shine(dt, x, z) {
-    if (!this.glint) { if ((this.hintT -= dt) > 0) return; this.hintT = 1.6; let best = null, bd = 15; this.rails.near(x, z, 15, (r) => { const s = Math.max(0, Math.min(r.l, (x - r.x0) * r.dx + (z - r.z0) * r.dz)), d = Math.hypot(r.x0 + r.dx * s - x, r.z0 + r.dz * s - z); if (d < bd) { bd = d; best = r; } }); if (best) this.glint = { r: best, s: 0 }; return; }
+    this.wordT -= dt; if (!this.glint) { if ((this.hintT -= dt) > 0) return; this.hintT = 1.6; let best = null, bd = 15, band = false; const look = (r) => { const s = Math.max(0, Math.min(r.l, (x - r.x0) * r.dx + (z - r.z0) * r.dz)), d = Math.hypot(r.x0 + r.dx * s - x, r.z0 + r.dz * s - z); if (d < bd) { bd = d; best = r; return true; } return false; }; if (this.slid < 6) this.rails.near(x, z, 15, look); if (!this.sprung) this.lines.near(x, z, 15, (r) => { if (look(r)) band = true; }); if (!best) return; this.glint = { r: best, s: 0 };
+      if (bd < 9 && !this.P.riding && !this.P.boarding) { if (band) this.word('slack', 'A slackline', 'Jump on it, and keep bouncing.', best); else if (!this.slid) this.word('rail', 'See that edge shine?', 'Run and jump onto it. You slide along.', best); } return; }
     const G1 = this.glint, r = G1.r, a = G1.s; G1.s += dt * Math.max(9, r.l * 1.1); const X = this.fx; if (X) for (let s = Math.ceil(a / 0.35) * 0.35; s < Math.min(G1.s, r.l); s += 0.35) X.puff('spark', r.x0 + r.dx * s, r.y + 0.05, r.z0 + r.dz * s, { speed: 0.2, size: 0.26, life: 0.42, rise: 0.3, color: '#ffe39a' }); if (G1.s > r.l) this.glint = null;
   }
   leaf(o, vx, vz, v) {

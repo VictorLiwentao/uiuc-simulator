@@ -282,11 +282,9 @@ async function boot() {
   const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.25, 12000);
   post = new PostFX(renderer, scene, camera, quality);
   resize(); addEventListener('resize', resize);
-  // (the HUD is made further down: a context lost while loading must not reach for it before it exists)
-  let hudReady = false;
   canvas.addEventListener('webglcontextlost', (e) => {
     e.preventDefault();
-    if (hudReady) hud.contextLost();
+    if (window.__ready) hud.contextLost();   // (until the title is up, the page starts itself again: nobody has anything to lose yet)
     else if (!B.again('gpu')) { keep('uiuc.quality', afterContextLoss(quality.key)); B.fail('gpu'); }   // (twice: the next try is lighter)
   });
 
@@ -393,7 +391,7 @@ async function boot() {
   game.bus = bus; game.returning = !!localStorage.getItem('uiuc.sid') && !window.__boot.first;   // (Stats writes uiuc.sid on every visit)
   if (typeof __DEV__ === 'undefined' || __DEV__ || params.has('debug')) window.game = game;
   const hud = game.hud = new HUD(game);
-  hudReady = true; onStale(() => hud.updated());
+  onStale(() => hud.updated());
   const acts = game.activities = new Activities(game);
   const weather = game.weather = new Weather(game);
   const mp = game.mp = new Multiplayer(game);

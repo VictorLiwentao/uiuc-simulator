@@ -27,7 +27,7 @@ export class MoveFx {
     const m = MOVES.find(m => m[0] === k); if (!m || this.done[k]) return;
     this.done[k] = 1; try { localStorage.setItem(KEY, JSON.stringify(this.done)); } catch { /* private mode */ }
     const n = MOVES.filter(m => this.done[m[0]]).length, fun = this.g.fun;
-    this.g.hud.toast(m[1], n === MOVES.length ? 'That is every move there is.' : `${n} of ${MOVES.length} moves`, 2600);
+    this.g.hud.toast(m[1], n === MOVES.length ? 'That is every move there is.' : `${n} of ${MOVES.length} moves`, 2600, { ambient: true });
     if (fun) { fun.award(n === MOVES.length ? 100 : 10, m[1]); }
   }
   fx({ k, hard, x, y, z }) {

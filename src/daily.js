@@ -300,7 +300,7 @@ export class Daily {
     if (r && typeof r === 'object' && r.bonus) { st.bonus = Math.max(st.bonus || 0, r.bonus); st.note = r.note || st.note; }
     st.n = Math.min(c.need, (st.n || 0) + 1); this.save();
     if (st.n >= c.need) { this.complete(); return; }
-    this.g.hud.toast('Daily challenge', `${c.title}: ${st.n} of ${c.need}.`, 2600);
+    this.g.hud.toast('Daily challenge', `${c.title}: ${st.n} of ${c.need}.`, 2600, { ambient: true });
     this.g.hud.refreshJournal && this.g.hud.refreshJournal();
   }
   complete() {

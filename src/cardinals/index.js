@@ -85,7 +85,7 @@ export class Cardinals {
     else {   // sitting: where it lives, or on its roof
       const u = this.t % 2.7, hop = st === 'sit' && u < 0.24 ? Math.sin(u / 0.24 * Math.PI) * 0.14 : 0; if (B.p.distanceToSquared(_v.set(gx, gy + 0.2, gz)) > 0.5) B.fly(dt, gx, gy + 0.2, gz, 5); else { B.p.set(gx, gy + 0.18 + hop, gz); B.sit(dt, Math.atan2(x - gx, z - gz) + Math.sin(Math.floor(this.t / 1.6) * 2.4) * 0.5); }
       if ((this.songT -= dt) < 0) { const h = st === 'roost' ? 160 : HEAR; this.songT = st === 'roost' ? 3 : 4.5 + Math.random() * 3; if (d < h) S.song(cam, gx, gz, this.k, 0.018 + 0.05 * (1 - d / h)); }
-      if (st === 'sit' && d < 34 && this.tips < (suit ? 2 : 1)) { this.tips = suit ? 2 : 1; this.tip(); if (suit) F.ui.callout('A cardinal! Go say hi', '#ff8f7a'); else this.g.hud.toast('A cardinal', 'Put on the Illini Suit and it will show you a way through the air.', 4200); }
+      if (st === 'sit' && d < 34 && this.tips < (suit ? 2 : 1)) { this.tips = suit ? 2 : 1; this.tip(); if (suit) F.ui.callout('A cardinal! Go say hi', '#ff8f7a'); else this.g.hud.toast('A cardinal', 'Put on the Illini Suit and it will show you a way through the air.', 4200, { ambient: true, here: () => Math.hypot(this.g.player.pos.x - gx, this.g.player.pos.z - gz) < 45 }); }
     }
     // feathers on their way to you: the note sounds as each arrives
     for (const o of this.flies) {

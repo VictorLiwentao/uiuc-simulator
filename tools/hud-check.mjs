@@ -11,7 +11,7 @@
 //
 //   node tools/hud-check.mjs              the source (.), all of it: about ten minutes
 //   node tools/hud-check.mjs --dist       the built dist/ instead (--url http://... : a copy that is already served)
-//   --size 360x640 --time day             part of it, about a minute; also --only news,race
+//   --size 360x640 --time day             part of it, about a minute; also --only news,race (turns: one message at a time)
 //   --shots DIR                           a picture of every scene, and sheet-*.jpg with all of them to look over
 //   --laptop                              1280x720 and 1440x900 with a mouse instead of the phones
 //   --why                                 with each fault: what the layout had decided at that moment
@@ -258,6 +258,20 @@ try {
     await wait(700); await shoot(`${at(s)} day card`);
     const r = await page.evaluate(() => { const el = window.__card.el, q = el.getBoundingClientRect(), out = { top: Math.round(q.top), bottom: Math.round(innerHeight - q.bottom), more: el.scrollHeight - el.clientHeight, cls: el.className }; window.__card.close(); return out; });
     if (r.top < 0 || r.bottom < 0 || r.more > 2) fail(`${at(s)}: a full results card does not fit the window (${JSON.stringify(r)})`);
+  }
+  // the game's own turns (hud.js turn()): a stamp, a place, a tip and a card asked for in the same breath are said one after the other, all of them; none in the middle of a combo
+  if (!ONLY.length || ONLY.includes('turns')) {
+    await size(SIZES[0]); await page.evaluate(() => { __hud.go(''); }); await page.evaluate(CLEAR); await page.evaluate(QUIET); await wait(300);
+    const r = await page.evaluate(async () => {
+      const g = game, h = g.hud, S = g.social, was = h.turn, nap = (ms) => new Promise(r => setTimeout(r, ms)), had = new Set(); let most = '', n = 0; delete h.turn; g.guide.stop && g.guide.run && g.guide.stop(); sim.tp(2, 60, 0); window.__prompt = ''; g.fun.heldToasts.length = 0; g.travel.saidAt = {}; g.travel.shown = {};
+      const up = () => [h.bannerTimer > 0 && 'place', h.$('#toasts').children.length && 'toast (' + [...h.$('#toasts').children].map(e => e.textContent.trim().slice(0, 50)).join(' | ') + ')', g.travel.tip && 'tip', S.cardCur && 'card'].filter(Boolean);
+      let mid = true; Object.defineProperty(g.toys, 'mid', { get: () => mid, configurable: true });
+      h.toast('Passport stamp', 'Combos: first bank.', 1800, { ambient: true }); h.showBanner('Main Quad', 'University of Illinois', 'Discovered'); S.card({ id: 'hudturn', kicker: 'Daily challenge', title: 'Step inside', text: 'Go in.', yes: 'Track', no: 'Later', ttl: 3, prio: 0 }); g.travel.want = ['bike', 30];
+      await nap(1500); const early = up().filter(k => k !== 'place' || h.bannerNow && h.bannerNow[3]).join(' and '); mid = false;
+      for (const t0 = performance.now(); performance.now() - t0 < 26000 && had.size < 4;) { const u = up(); if (u.length > n) { n = u.length; most = u.join(' with '); } for (const k of u) had.add(k.split(' ')[0]); await nap(80); }
+      delete g.toys.mid; h.turn = was; return { most: n > 1 && most, early, missing: ['place', 'toast', 'tip', 'card'].filter(k => !had.has(k)) };
+    });
+    if (r.early) fail(`turns: ${r.early} came up in the middle of a combo`); if (r.most) fail(`turns: said at once: ${r.most}`); if (r.missing.length) fail(`turns: never said: ${r.missing.join(', ')}`);
   }
   // nothing gets lost: seven messages at once on the smallest screen, with other players about, each one seen
   if (!ONLY.length || ONLY.includes('queue')) {

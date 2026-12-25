@@ -32,6 +32,7 @@ const outOfSight = () => {   // a tab in the background until window.__look(true
 // on the way (then), once the page has started:
 const barAt = (p, f) => p.waitForFunction(`(window.__loadFrac || 0) > ${f}`, { timeout: 60000, polling: 30 });
 const loseGraphics = async (p) => { await barAt(p, 0.4); await p.evaluate(() => document.getElementById('gl').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()); };
+const loseLate = async (p) => { await p.waitForFunction('window.game && game.hud && !window.__ready', { timeout: 60000, polling: 5 }); await p.evaluate(() => document.getElementById('gl').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()); };
 const stopped = async (p) => { await barAt(p, 0.36); const dead = new Promise(r => p.once('error', r)); const c = await p.createCDPSession(); c.send('Page.crash').catch(() => {}); await dead; await p.reload({ waitUntil: 'domcontentloaded' }); };
 const noTitle = async (p) => { await barAt(p, 0.9); await p.evaluate(() => { window.requestAnimationFrame = () => { throw new Error('no title today'); }; }); };
 const saysSlow = async (p) => { await p.waitForFunction(() => { const s = document.getElementById('loadslow'), b = document.getElementById('loadagain'); return s && !s.classList.contains('hidden') && b && !b.classList.contains('hidden') && b.getBoundingClientRect().height > 20; }, { timeout: 60000, polling: 100 }); };
@@ -115,6 +116,7 @@ const CASES = {
   half: { what: 'the thread that lays the ground stops half way', query: '&debug', init: [halfThread], then: laidBy('page'), keys: 'open built ready', not: 'err- fail-' },
   relic: { what: 'a browser the start script itself cannot run in', init: [() => Object.defineProperty(window, '__FILES', { get() { throw new Error('no'); }, set() {} })], say: /could not start in this browser/, keys: '', not: 'ready' },
   odd: { what: 'an odd browser: no storage, no unzipping, scripts of its own that fail', init: [noStorage, noUnzip, noRoundRect, badScript], keys: 'open ready', not: 'err- fail-' },
+  graphics2: { what: 'the graphics stop just before the title', query: '&debug', then: loseLate, loads: 2, keys: 'open fail-gpu fail-ok ready', not: 'err-' },
   graphics: { what: 'the graphics stop', then: loseGraphics, loads: 2, keys: 'open fail-gpu fail-ok ready', not: 'err-' },
   memory: { what: 'the browser stops the page', then: stopped, loads: 2, keys: 'open fail-killed fail-ok ready', not: 'err-' },
   tab: { what: 'opened in a background tab, looked at later', init: [outOfSight], then: async (p, had) => { await sleep(2500); if (!had('unseen') || had('open')) throw new Error('counted before it was looked at'); await p.evaluate(() => window.__look(true)); }, keys: 'unseen seen open new ready', not: 'err- fail- left-' },

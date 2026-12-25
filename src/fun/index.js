@@ -176,6 +176,7 @@ export class Fun {
     this.secrets.update(dt);
     this.shop.update(dt);
     this.fx.update(dt);
+    if (this.heldToasts.length) for (let i = this.heldToasts.length - 1; i >= 0; i--) { const o = this.heldToasts[i][3]; if (o.here && !o.here()) this.heldToasts.splice(i, 1); }   // (a word about a thing you have left behind: dropped)
     if (this.newsT > 0) this.newsT -= dt; else if (this.heldToasts.length && !g.hud.holdNews() && g.hud.turn('toast', this.heldToasts[0][4])) { const h = this.heldToasts.shift(), [a, b, ms] = h; g.hud.toast(a, b, ms, { ...h[3], ambient: false }); this.newsT = Math.min(3.5, h[2] / 1000); }   // (what waited comes one after the other, not all at once)
     if (this.goalT > 0) this.goalT -= dt; else if (this.heldGoals.length && !g.hud.holdNews() && !this.splashing()) g.hud.celebrate(...this.heldGoals.shift());
     this.quiet(); this.hudLine();
