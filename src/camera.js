@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { Collision } from './collision.js';
 
+const CLOSE = 1.15, BESIDE = 3;   // m: nearer to you than this the camera sees nothing but your back (tight); a wall this near on one side in the air moves it over to the other
 const DODGE = [0.35, 0.7, 1.05, 1.4, 1.75, 2.2];   // rad to either side
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 // distance from (x, z) to the nearest edge of a ring
@@ -38,16 +39,16 @@ export class CameraRig {
   // In the Illini Suit a wall is often right behind you: you push off it, or swing past a tower. Instead of being squeezed
   // against your back, the camera slides round to the nearest side with room, and back behind you once there is room there.
   dodge(dt, on, h, pitch, want) {
-    let to = 0;
+    let to = 0, soft = false;
     if (on) {
       const back = this.free(h.x, h.y, h.z, this.yaw, pitch, want);
       if (back < (this.side ? 0.8 : 0.55) * want) {
         const ok = Math.min(want * 0.7, 5), s0 = this.side || 1; let best = -1, at = 0;
         for (let i = 0; i < DODGE.length && best < ok; i++) for (const s of [s0, -s0]) { const f = this.free(h.x, h.y, h.z, this.yaw + s * DODGE[i], pitch, want) - i * 0.12; if (f > best + 0.2) { best = f; at = s * DODGE[i]; } if (best >= ok) break; }
         if (best > back + 0.5) { to = at; this.side = Math.sign(at); }
-      } else this.side = 0;
+      } else { this.side = 0; if (this.wall) { to = -0.2 * this.wall; soft = true; } }
     } else this.side = 0;
-    const k = 1 - Math.exp(-dt * (to ? 9 : 2.6)), d = (to - this.swerve) * k, m = dt * 7; this.swerve += Math.max(-m, Math.min(m, d)); if (!to && Math.abs(this.swerve) < 1e-3) this.swerve = 0;
+    const k = 1 - Math.exp(-dt * (to && !soft ? 9 : 2.6)), d = (to - this.swerve) * k, m = dt * 7; this.swerve += Math.max(-m, Math.min(m, d)); if (!to && Math.abs(this.swerve) < 1e-3) this.swerve = 0;
     return this.yaw + this.swerve;
   }
   // Clear space round the camera: down to the ground or the roof under it, and across to the nearest footprint that
@@ -88,7 +89,7 @@ export class CameraRig {
     this.setNear(Math.min(cl * 0.45, toHead - 0.6, 0.6 + 0.9 * smooth(5, 14, air)));
   }
   update(dt, input, player, sprinting) {
-    const X = this.ext;
+    const X = this.ext; this.tight = false; this.flown = !!(X && X.fly) && !X.override;
     if (X && X.override) {   // a scripted shot: the gadget has already eased it
       const o = X.override; this.cam.position.copy(o.pos); this.cam.lookAt(o.look);
       if (X.shake > 0) this.cam.position.add(this.tmp.set((Math.random() - 0.5) * X.shake, (Math.random() - 0.5) * X.shake, (Math.random() - 0.5) * X.shake));
@@ -130,6 +131,11 @@ export class CameraRig {
     // ...pulled in when a wall is close on that side, so the camera (and its near plane) never sits in or past it
     let shW = 0.45;
     for (let s = 0.15; s <= 0.75; s += 0.15) if (this.collision.inside(head.x + rx * s, head.z + rz * s, head.y)) { shW = Math.max(0, s - 0.3); break; }
+    this.wall = 0;
+    if (air) {   // up a wall or past one in the suit: the camera hangs on the open side of you, and looks a little away from it
+      let r = BESIDE, l = BESIDE; for (let s = 0.5; s < BESIDE; s += 0.5) { if (r === BESIDE && this.collision.inside(head.x + rx * s, head.z + rz * s, head.y)) r = s; if (l === BESIDE && this.collision.inside(head.x - rx * s, head.z - rz * s, head.y)) l = s; }
+      if (r < BESIDE && l === BESIDE) { shW = Math.min(shW, (r - BESIDE) * 0.4); this.wall = 1; } else if (l < BESIDE && r === BESIDE) { shW = 0.45 + (BESIDE - l) * 0.35; this.wall = -1; }
+    }
     if (this.shS === undefined) this.shS = shW;
     this.shS += (shW - this.shS) * Math.min(1, dt * (shW < this.shS ? 20 : 4));
     const sh = this.shS;
@@ -144,6 +150,7 @@ export class CameraRig {
     }
     this.cur += (d - this.cur) * Math.min(1, dt * (d < this.cur ? (air ? 30 : 18) : air ? 5 : 3)); if (air) this.cur = Math.min(this.cur, d + 0.15);
     const c = this.cur;
+    this.tight = air && c < CLOSE;   // (main.js draws the picture without your body: nothing but a back would be in it)
     this.cam.position.set(head.x + rx * sh - fx * c, Math.max(gy + 0.3, head.y - fy * c), head.z + rz * sh - fz * c);
     this.look.set(head.x + rx * sh + fx * 10, head.y + fy * 10 * 0.0 + -Math.sin(pitch) * 10, head.z + rz * sh + fz * 10);
     this.cam.lookAt(this.look);
