@@ -299,7 +299,7 @@ export function build(ik, ctx) {
     ik.table(33, 5.5, 1.3, 2.8, { y, topColor: '#5a3a24' }); ik.officeChair(34.4, 5.5, -Math.PI / 2, { y, color: '#3a1d14' });
     ik.boxC('metal', 32.5, y + 0.74, 5.5, 0.03, 0.12, 0.5, { color: '#c9a94a' }); ik.text('THE DEAN', 32.48, y + 0.8, 5.5, { w: 0.44, h: 0.09, ry: -Math.PI / 2, bg: '#c9a94a', fg: '#2a1c0a', px: 64 });
     for (const z of [-3.2, 1.3]) ik.shelf(x1 - 0.3, z + 6.2, 2.2, -Math.PI / 2, { y, kind: 'books', frame: '#5a3a24', h: 2.4 });
-    putting(ik, { id: 'bif-putt', x: 30.5, z: 8.8, y, wall: x0, F: (k) => ctx.interiors && ctx.interiors.flags[k], setF: (k, v) => ctx.interiors && ctx.interiors.setFlag(k, v), sunk: (n) => bump('QUAD', 0.02 * n - 0.02) });
+    (ik.fun = ik.fun || {}).putt = putting(ik, { id: 'bif-putt', x: 30.5, z: 8.8, y, wall: x0, F: (k) => ctx.interiors && ctx.interiors.flags[k], setF: (k, v) => ctx.interiors && ctx.interiors.setFlag(k, v), sunk: (n) => bump('QUAD', 0.02 * n - 0.02) });   // (fun: handles for tests)
     ik.sofa(26, 1.5, 2.6, 0, { y, mat: 'leather', color: '#3a1d14' }); ik.plant(x0 + 0.8, 9.8, { y, s: 1.4 });
     ik.text('', 29.5, y + 2.2, z1 - 0.14, { w: 2.6, h: 1.6, ry: Math.PI, bg: '#f6f1e4', lines: [''], px: 256, draw: (g, W, Hh) => {
       g.strokeStyle = '#c9a94a'; g.lineWidth = 10; g.strokeRect(8, 8, W - 16, Hh - 16); g.fillStyle = NAVY; g.textAlign = 'center';

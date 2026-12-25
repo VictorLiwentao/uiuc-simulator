@@ -38,7 +38,7 @@ export class LongLane extends Stage {
     this.lane.show(this.unroll); this.el.classList.add('in'); this.el.classList.remove('end'); this.ui.name.classList.add('on'); this.boxes(); this.sound.start(); bus.emit('lane', { phase: 'start' });
   }
   end() { this.sound.stop(); this.field.visible = false; this.door.visible = true; if (this.g.lamps) this.g.lamps.hide(null); }
-  put(P) { P.pos.set(SPOT.x, 0, SPOT.z + 4); return SPOT.yaw; }
+  put(P) { P.pos.set(SPOT.x, 0, SPOT.z + 3); return SPOT.yaw; }   // (near enough to be asked to play again)
   make() {
     const q = this.$; Object.assign(this.ui, { sum: q('.sum b'), fr: [...this.el.querySelectorAll('.fr i')] }); this.hands(q('.grab')); this.sound = new LaneSound(this.fun.sfx);
     const F = this.field = new THREE.Group(); F.name = 'lane-field'; this.lane = makeLane(); this.pins = makePins(100); this.ball = makeBall(); this.arrows = makeArrows(13); this.fence = makeFence(); F.add(this.lane, this.pins, this.ball, this.arrows, this.fence); this.g.scene.add(F); this.o = new THREE.Object3D(); this.c = new THREE.Color();
