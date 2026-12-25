@@ -2,7 +2,7 @@
 // `node tools/sound-check.mjs --games --only play` measures them).
 import { loud } from '../fun/loud.js';
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12), PENTA = [0, 2, 4, 7, 9], up = (i) => PENTA[i % 5] + 12 * Math.floor(i / 5), R = Math.random;
-export const LEVEL = { leaves: 8.1, rail: 15.9, along: 12.9, off: 16.8, spring: 11, pop: 17.2, land: 12.2, five: 15.5, honk: 18.8, fling: 19.1, caught: 18.9, catch: 15.2, hey: 14.3, count: 11.5, win: 10.6, beaten: 11.5, gust: 13.4, page: 16.2, chatter: 16.8, squeak: 19.5, peep: 12, burst: 15, flock: 16, star: 1.3 };   // dB, by method
+export const LEVEL = { leaves: 8.1, rail: 15.9, along: 12.9, off: 16.8, spring: 11, pop: 17.2, land: 12.2, five: 15.5, honk: 18.8, fling: 19.1, caught: 18.9, catch: 15.2, hey: 14.3, count: 11.5, win: 10.6, beaten: 11.5, gust: 13.4, page: 16.2, chatter: 16.8, squeak: 19.5, peep: 12, burst: 7, flock: 12.4, star: 1.3 };   // dB, by method
 export class PlaySound {
   constructor(sfx) { loud(this, sfx, LEVEL); }
   // leaves, rails, slacklines, the board
