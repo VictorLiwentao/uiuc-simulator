@@ -139,6 +139,9 @@ const CSS = `
 #tweb.on { display: flex; }
 @media (pointer: coarse) and (max-height: 500px) and (orientation: landscape) { #tweb { right: calc(14px + var(--sar)); } }   /* (over the travel switch) */
 #tweb button { border-radius: 50%; border: 1px solid rgba(201,163,92,.75); background: rgba(12,22,40,.62); color: #f4ead8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: 800 11.5px var(--ui); letter-spacing: .04em; pointer-events: auto; padding: 0; touch-action: none; }
+/* a suit race is one button: Swing, big, under the thumb */
+body.swing-race #tweb { right: calc(16px + var(--sar)) !important; bottom: calc(16px + var(--sab)) !important; } body.swing-race #tweb .tw-swing { width: 112px !important; height: 112px !important; }
+body.swing-race #tweb .tw-launch, body.swing-race #tbtns { display: none !important; }
 #tweb button svg { width: 24px; height: 24px; }
 #tweb .tw-swing { width: 92px; height: 92px; font-size: 13px; border-width: 2px; border-color: #ffd28a; background: radial-gradient(circle at 50% 35%, rgba(255,140,60,.55), rgba(12,22,40,.75) 70%); box-shadow: 0 0 16px rgba(255,150,70,.35); }
 #tweb .tw-swing svg { width: 30px; height: 30px; }

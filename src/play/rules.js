@@ -72,7 +72,7 @@ export const GROUND = {
   walljump: { name: 'Wall Jump', pts: 90 }, stomp: { name: 'Stomp', pts: 50 }, stompjump: { name: 'Stomp Jump', pts: 90 }, climb: { name: 'Ledge Climb', pts: 40, link: true },
   leaf: { name: 'Leaf Burst', pts: 70 }, slide: { name: 'Rail Slide', pts: 110 }, slack: { name: 'Slackline', pts: 100 }, five: { name: 'High Five', pts: 120 }, birds: { name: 'Bird Burst', pts: 60, cd: 2 }, disc: { name: 'Frisbee Catch', pts: 150 },
   kick: { name: 'Kickflip', pts: 80 }, spin: { name: '360 Spin', pts: 100 }, loop: { name: 'Backflip', pts: 140 }, carve: { name: 'Carve', pts: 40, link: true, cd: 1.2 }, skim: { name: 'Water Skim', pts: 120, cd: 3 }, drop: { name: 'Big Drop', pts: 160, cd: 3 },
-  race: { name: 'Leaf Race', pts: 160 }, page: { name: 'Page', pts: 40 }, saved: { name: 'Saved', pts: 200 },
+  race: { name: 'Leaf Race', pts: 160 }, page: { name: 'Page', pts: 40 }, saved: { name: 'Saved', pts: 200 }, gosling: { name: 'Gosling', pts: 50 },
   hop: { name: 'Bunny Hop', pts: 45, cd: 0.4 }, skid: { name: 'Skid', pts: 45, cd: 0.8 }, wheelie: { name: 'Wheelie', pts: 90, cd: 1 },
 };
 export const FROM_MOVE = { jump3: 'tri', leap: 'leap', dive: 'belly', roll: 'rollout', flip: 'back', wall: 'walljump', stompland: 'stomp', stompjump: 'stompjump', ledge: 'climb', hop: 'hop', skid: 'skid', wheelie: 'wheelie' };   // bus 'move' -> the above

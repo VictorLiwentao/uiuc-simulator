@@ -376,14 +376,14 @@ export class Jobs {
   join(id) {
     const S = this.S, L = this.lobbies.get(id); if (!L || L.st !== 'open') { this.g.hud.toast('Too late', 'That game already started or closed.', 2500); return; }
     if (this.game) return;
-    if (this.lobby && this.lobby.id !== id) this.leave();
+    if (this.lobby && this.lobby.id !== id) this.leave(); this.left = null;
     this.lobby = { ...L, roster: L.roster.slice(), pending: true };
     S.mp.sendTo(L.host, 'lj', id);
     const P = this.g.player, d = Math.hypot(P.pos.x - L.x, P.pos.z - L.z);
     if (d > 20) S.travel(L.x + (Math.random() - 0.5) * 6, L.z + 4 + Math.random() * 3, P.facing);
   }
   leave() {
-    const L = this.lobby; if (!L) return; this.lobby = null; this.S.closeCard(false, 'start-' + L.id);
+    const L = this.lobby; if (!L) return; this.lobby = null; this.left = L.id; this.S.closeCard(false, 'start-' + L.id);
     if (this.S.isMe(L.host)) { L.st = 'end'; this.S.mp.send('lb', ...this.lbArgs(L)); } else this.S.mp.sendTo(L.host, 'll', L.id);
   }
   onLobby(a, from) {
@@ -434,7 +434,8 @@ export class Jobs {
     this.begin(L, performance.now() + 4000, seed);
   }
   onGo(a, from) {
-    const L = this.lobby, delay = num(a[1], 0, 10000), seed = num(a[2], 0, 1e7);
+    // (a slow page can have lost sight of the lobby it is in while it hung: the host still counts it in, so it plays)
+    const known = this.lobbies.get(a[0]), L = this.lobby || (known && known.id !== this.left && known.roster.includes(this.S.selfId()) ? known : null), delay = num(a[1], 0, 10000), seed = num(a[2], 0, 1e7);
     if (!L || L.id !== a[0] || L.host !== from || this.game || delay === null || seed === null) return;
     this.begin(L, performance.now() + delay, seed | 0);
   }
@@ -487,6 +488,7 @@ export class Jobs {
   onRoomChange() { if (this.game) this.finish(true); this.lobby = null; this.lobbies.clear(); }
   update(dt) {
     const S = this.S, now = performance.now();
+    if (now - (this.upAt || now) > 1500) for (const L of this.lobbies.values()) L.seen = now; this.upAt = now;   // (it was this page that stood still, not the host that went quiet)
     for (const [k, L] of this.lobbies) if (now - L.seen > 9000) { this.lobbies.delete(k); if (this.lobby && this.lobby.id === k && !this.game && !S.isMe(L.host)) { this.lobby = null; this.g.hud.toast('Lobby closed', 'Lost touch with the host.', 3000); } }
     if (this.lobby && !this.game && S.isMe(this.lobby.host)) { this.bcT -= dt; if (this.bcT <= 0) { this.bcT = 2; this.broadcast(); } }
     // friends (a private room): once everybody who is here is in, it starts by itself

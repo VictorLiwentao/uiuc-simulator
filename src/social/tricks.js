@@ -6,16 +6,17 @@
 // (how it looks on them: seen.js)
 import { esc, num, clamp } from './util.js';
 import { TRICKS } from '../play/rules.js';
-const MODES = ['ground', 'jump', 'fall', 'wall', 'leap', 'flip', 'dive', 'slide', 'stomp', 'ledge', 'crouch'], SHOW = 500;
+const MODES = ['ground', 'jump', 'fall', 'wall', 'leap', 'flip', 'dive', 'slide', 'stomp', 'ledge', 'crouch'], SHOW = 500, MOST = 250000;   // (MOST: more than that holds no place: nobody gets there)
 
 export class Tricks {
   constructor(S) {
     this.S = S; this.g = S.g; this.mode = 'ground'; this.stage = 0; this.last = null; this.told = 0; const mp = S.mp;
     mp.on('mv', (a, id, r) => { const m = MODES[num(a[0], 0, MODES.length - 1)], s = num(a[1], 0, 3); if (r && m && s !== null) r.seen_.move(m, Math.round(s), !!a[2]); });
     mp.on('bt', (a, id, r) => { if (r && typeof a[0] === 'string' && Object.hasOwn(TRICKS, a[0])) r.seen_.trick = { id: a[0], T: TRICKS[a[0]], t: 0 }; });
+    mp.onPeerLeave((id) => { const T = this.g.toys; if (T && T.turf) T.turf.gone(id); });
     mp.on('cb', (a, id, r) => {
       const n = num(a[0], SHOW, 5e6), x = num(a[1], 1, 20); if (!r || n === null || x === null || !r.name || (S.snow && !S.snow.allow(id, 'cb', 1))) return; const pts = Math.round(n), d = S.peerData(id), U = this.g.toys && this.g.toys.turf; d.combo = Math.max(d.combo || 0, pts);
-      const at = typeof a[2] === 'string' && this.g.hud.places.some((p) => p.name === a[2]) ? a[2] : '', took = !!(at && U && U.theirs(at, id, r.name, pts)), P = this.g.player.pos, T = `${pts.toLocaleString('en-US')} · ×${Math.round(x)}`;
+      const at = pts <= MOST && typeof a[2] === 'string' && this.g.hud.places.some((p) => p.name === a[2]) ? a[2] : '', took = !!(at && U && U.theirs(at, id, r.name, pts)), P = this.g.player.pos, T = `${pts.toLocaleString('en-US')} · ×${Math.round(x)}`;
       if (took) { S.feed(`<b>${esc(r.name)}</b> took <b>${esc(at)}</b> from you: ${T}`, 7000); if (this.g.toys.snd) this.g.toys.snd.beaten(); } else if (S.mp.code || Math.hypot(r.pos.x - P.x, r.pos.z - P.z) < 60) S.feed(`<b>${esc(r.name)}</b> kept a combo${at ? ` at <b>${esc(at)}</b>` : ''}: ${T}`, 4500); else return;
       if (S.fx) S.fx.sparks(r.pos.x, r.pos.y + 1.6, r.pos.z);
     });

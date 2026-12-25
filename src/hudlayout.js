@@ -413,6 +413,7 @@ export class HudLayout {
   readMe() {
     const g = this.g, P = g.player, C = g.camera; this.me = this.head = this.legs = null;
     if (!P || !P.obj || !P.obj.visible || !C || g.state === 'title') return;
+    if (document.body.classList.contains('g-room')) return;   // (a game in a room places the camera and you for the picture: its score keeps its corner)
     const v = this.v, W = this.W, H = this.H, rx = Math.cos(g.rig.yaw) * 0.3, rz = Math.sin(g.rig.yaw) * 0.3;
     const m = this._me || (this._me = { x0: 0, y0: 0, x1: 0, y1: 0 }); m.x0 = m.y0 = 1e9; m.x1 = m.y1 = -1e9;
     C.updateMatrixWorld(); let neck = -1e9;

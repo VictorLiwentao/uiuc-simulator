@@ -2,7 +2,7 @@
 // `node tools/sound-check.mjs --games --only play` measures them).
 import { loud } from '../fun/loud.js';
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12), PENTA = [0, 2, 4, 7, 9], up = (i) => PENTA[i % 5] + 12 * Math.floor(i / 5), R = Math.random;
-export const LEVEL = { leaves: 8.1, rail: 15.9, along: 12.9, off: 16.8, spring: 11, pop: 17.2, land: 12.2, five: 15.5, honk: 18.8, fling: 19.1, caught: 18.9, catch: 15.2, hey: 14.3, count: 11.5, win: 10.6, beaten: 11.5, gust: 13.4, page: 16.2, chatter: 16.8, squeak: 19.5 };   // dB, by method
+export const LEVEL = { leaves: 8.1, rail: 15.9, along: 12.9, off: 16.8, spring: 11, pop: 17.2, land: 12.2, five: 15.5, honk: 18.8, fling: 19.1, caught: 18.9, catch: 15.2, hey: 14.3, count: 11.5, win: 10.6, beaten: 11.5, gust: 13.4, page: 16.2, chatter: 16.8, squeak: 19.5, peep: 12, star: 1.3 };   // dB, by method
 export class PlaySound {
   constructor(sfx) { loud(this, sfx, LEVEL); }
   // leaves, rails, slacklines, the board
@@ -28,5 +28,6 @@ export class PlaySound {
   gust() { this.s.noise(0, 1.6, 300, 900, 0.12, 'bandpass', 0.6); this.s.noise(0.2, 1.1, 2200, 4200, 0.03, 'bandpass', 0.8); }
   page(n) { const m = [67, 69, 72, 74, 76, 79, 84][n - 1] || 84; this.s.noise(0, 0.07, 3200, 5200, 0.12, 'bandpass', 1.2); this.s.tone(hz(m), 0, 0.26, 'triangle', 0.08); this.s.tone(hz(m + 12), 0.03, 0.2, 'sine', 0.03); }
   chatter() { for (let i = 0; i < 5; i++) this.s.tone(1900 + R() * 900, i * 0.07, 0.05, 'square', 0.02, 0.003, null, 1400); }
+  peep(n) { for (let i = 0; i < n; i++) { const f = 2500 + R() * 700, t = i * 0.13 + R() * 0.05; this.s.tone(f, t, 0.09, 'sine', 0.05, 0.006, null, f * 1.35); this.s.tone(f * 2, t, 0.05, 'sine', 0.012, 0.006, null, f * 2.5); } }
   squeak() { this.s.tone(2100, 0, 0.09, 'square', 0.03, 0.003, null, 3000); this.s.tone(1500, 0.1, 0.12, 'square', 0.025, 0.003, null, 900); }
 }

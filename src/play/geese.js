@@ -16,20 +16,39 @@ function goose() {
   const dark = '#1d1b1a'; return mergeGeometries([part(body, 0, (x, y, z) => (z < -0.24 ? dark : y < 0.27 && z < -0.05 ? '#efeae0' : z > 0.16 ? '#cbbba2' : y > 0.37 ? '#7d6a54' : '#96826a')), part(neck, 3, () => dark), part(head, 3, (x, y, z) => (y < 0.74 && z < 0.36 && z > 0.31 ? '#f4f1ea' : dark)), part(bill, 3, () => '#151413'),
     part(wing(1), 1, (x) => (x > 0.5 ? '#3f362c' : '#776450')), part(wing(-1), 2, (x) => (x < -0.5 ? '#3f362c' : '#776450')), part(leg(1), 0, () => dark), part(leg(-1), 0, () => dark), part(foot(1), 0, () => dark), part(foot(-1), 0, () => dark)]);
 }
+// n birds of one shape, drawn at once: { m: the mesh, aF: what each is doing (see the shader), uT: the time }
+function birds(g, geo, n, name) {
+  const aF = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), uT = { value: 0 }; geo.setAttribute('aF', aF);
+  const mt = fogify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), (sh) => { sh.uniforms.uT = uT;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+attribute float aK; attribute vec4 aF; uniform float uT;   // aF: how far in the air (0..1), its own beat, how far the neck is down, 1: only the wings (it stands)
+mat3 gsX(float a) { float c = cos(a), s = sin(a); return mat3(1., 0., 0., 0., c, s, 0., -s, c); } mat3 gsZ(float a) { float c = cos(a), s = sin(a); return mat3(c, s, 0., -s, c, 0., 0., 0., 1.); }
+void gsGo(inout vec3 p, inout vec3 n) {
+  float up = aF.x * (1. - aF.w); if (aK > 2.5) { vec3 o = vec3(0., .4, .2); mat3 m = gsX(aF.z * 2.15 * (1. - up) + up * 1.3); p = m * (p - o) + o; n = m * n; }
+  else if (aK > .5) { float s = aK < 1.5 ? 1. : -1., b = uT * (9. + 2. * aF.y) + aF.y * 6.28, w = abs(p.x), q; up = aF.x; q = up * sin(b) * .75; vec3 o = vec3(.08 * s, .4, 0.); p.x = o.x + (p.x - o.x) * mix(.12, 1., up); mat3 m = gsZ(s * (q + (1. - up) * -1.15 + up * .12)); p = m * (p - o) + o; p.y += up * smoothstep(.4, .8, w) * sin(b - .9) * .16; n = m * n; }
+  else if (p.y < .23) { p.y = mix(p.y, .24 + p.y * .1, up); p.z -= up * .2 * (1. - p.y * 3.); }
+}`).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  vec3 gsP = position; gsGo(gsP, objectNormal);').replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed = gsP;'); });
+    const M = new THREE.InstancedMesh(geo, mt, n); M.name = name; M.frustumCulled = false; M.castShadow = M.receiveShadow = true; M.visible = false; M.count = n; g.scene.add(M); return { m: M, aF, uT };
+}
+// a gosling: round and yellow, all head and feet (drawn at the size of a goose; scale it down)
+function gosling() {
+  const ball = (x, y, z, sx, sy, sz, w = 12, h = 9) => { const q = new THREE.SphereGeometry(1, w, h); q.scale(sx, sy, sz); q.translate(x, y, z); q.computeVertexNormals(); return q; }, dark = '#2a2620', leg = (s) => { const q = new THREE.CylinderGeometry(0.018, 0.018, 0.16, 5); q.translate(s * 0.075, 0.09, 0); return q; }, foot = (s) => { const q = new THREE.BoxGeometry(0.09, 0.016, 0.13); q.translate(s * 0.08, 0.008, 0.04); return q; };
+  const bill = new THREE.ConeGeometry(0.034, 0.09, 6); bill.rotateX(Math.PI / 2); bill.translate(0, 0.585, 0.395);
+  return mergeGeometries([part(ball(0, 0.29, 0, 0.17, 0.165, 0.225), 0, (x, y, z) => (y > 0.36 ? '#b5a24a' : y < 0.24 ? '#f6e48c' : '#e8d05c')), part(ball(0, 0.35, -0.2, 0.07, 0.06, 0.09, 8, 6), 0, () => '#c9b24e'), part(ball(0, 0.46, 0.17, 0.085, 0.12, 0.085), 3, () => '#efd968'), part(ball(0, 0.6, 0.25, 0.115, 0.11, 0.12), 3, (x, y, z) => (y > 0.655 && z < 0.29 ? '#a8954a' : '#f4e07a')), part(bill, 3, () => dark),
+    part(ball(0.098, 0.625, 0.3, 0.02, 0.024, 0.02, 7, 6), 3, () => '#0d0c0b'), part(ball(-0.098, 0.625, 0.3, 0.02, 0.024, 0.02, 7, 6), 3, () => '#0d0c0b'), part(ball(0.3, 0.4, -0.02, 0.2, 0.05, 0.11, 8, 6), 1, () => '#d9c155'), part(ball(-0.3, 0.4, -0.02, 0.2, 0.05, 0.11, 8, 6), 2, () => '#d9c155'), part(leg(1), 0, () => dark), part(leg(-1), 0, () => dark), part(foot(1), 0, () => dark), part(foot(-1), 0, () => dark)]);
+}
+// a mother goose and her n goslings (meets.js moves them): pose(i, …) with i = n for the mother
+export class Family {
+  constructor(g, n) { this.n = n; this.kids = birds(g, gosling(), n, 'meet-goslings'); this.mum = birds(g, goose(), 1, 'meet-goose'); this.t = 0; }
+  get visible() { return this.kids.m.visible; } set visible(v) { this.kids.m.visible = this.mum.m.visible = v; }
+  // yaw as the player's (0 looks along -z); up: wings 0..1, dn: neck down 0..1, roll: the waddle
+  pose(i, x, y, z, yaw, s, up = 0, dn = 0, roll = 0) { const B = i < this.n ? this.kids : this.mum, k = i < this.n ? i : 0; _e.set(0, Math.PI - yaw, roll); B.m.setMatrixAt(k, _m.compose(_p.set(x, y, z), _q.setFromEuler(_e), _s.setScalar(s))); B.aF.setXYZW(k, up, i * 0.37 % 1, dn, 1); }
+  draw(dt) { this.t += dt; for (const B of [this.kids, this.mum]) { B.uT.value = this.t; B.m.instanceMatrix.needsUpdate = true; B.aF.needsUpdate = true; } }
+}
 export class Geese {
   constructor(g, onUp) {
     this.g = g; this.onUp = onUp; this.t = 0; this.f = Array.from({ length: FLOCKS }, () => ({ st: 'none', wait: 2 + Math.random() * 4, b: [] }));
-    const geo = goose(); this.aF = new THREE.InstancedBufferAttribute(new Float32Array(N * 4), 4); geo.setAttribute('aF', this.aF); this.uT = { value: 0 };
-    const mt = fogify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), (sh) => { sh.uniforms.uT = this.uT;
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-attribute float aK; attribute vec4 aF; uniform float uT;   // aF: how far in the air (0..1), its own beat, how far the neck is down, -
-mat3 gsX(float a) { float c = cos(a), s = sin(a); return mat3(1., 0., 0., 0., c, s, 0., -s, c); } mat3 gsZ(float a) { float c = cos(a), s = sin(a); return mat3(c, s, 0., -s, c, 0., 0., 0., 1.); }
-void gsGo(inout vec3 p, inout vec3 n) {
-  float up = aF.x; if (aK > 2.5) { vec3 o = vec3(0., .4, .2); mat3 m = gsX(aF.z * 2.15 * (1. - up) + up * 1.3); p = m * (p - o) + o; n = m * n; }
-  else if (aK > .5) { float s = aK < 1.5 ? 1. : -1., b = uT * (9. + 2. * aF.y) + aF.y * 6.28, w = abs(p.x), q = up * sin(b) * .75; vec3 o = vec3(.08 * s, .4, 0.); p.x = o.x + (p.x - o.x) * mix(.12, 1., up); mat3 m = gsZ(s * (q + (1. - up) * -1.15 + up * .12)); p = m * (p - o) + o; p.y += up * smoothstep(.4, .8, w) * sin(b - .9) * .16; n = m * n; }
-  else if (p.y < .23) { p.y = mix(p.y, .24 + p.y * .1, up); p.z -= up * .2 * (1. - p.y * 3.); }
-}`).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  vec3 gsP = position; gsGo(gsP, objectNormal);').replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed = gsP;'); });
-    const M = this.m = new THREE.InstancedMesh(geo, mt, N); M.name = 'play-geese'; M.frustumCulled = false; M.castShadow = M.receiveShadow = true; M.visible = false; M.count = N; g.scene.add(M);
+    const B = birds(g, goose(), N, 'play-geese'); this.m = B.m; this.aF = B.aF; this.uT = B.uT;
   }
   // a lawn some way off, where you are heading rather than behind, and not in plain sight when they turn up near
   settle(f, x, z, fx, fz) {

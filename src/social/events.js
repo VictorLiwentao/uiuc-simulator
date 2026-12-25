@@ -44,7 +44,9 @@ export class Events {
     return out;
   }
   cur() { const I = this.info(); return I.live ? I.ev : null; }
-  inside() { return this.joined && this.info().live; }
+  // in it, and still there: walk past a flash mob and on, and it no longer holds its music, your friends' cards or the
+  // small things of campus (play/meets.js) for you; come back and you go on where you were
+  inside() { if (!this.joined) return false; const I = this.info(), P = this.g.player.pos; return I.live && (I.ev.k === 'rally' || Math.hypot(P.x - I.ev.c[0], P.z - I.ev.c[1]) < I.ev.r + 25); }
   snowballs() { const I = this.info(); return I.live && I.ev.k === 'snow'; }
   // debug: jump the event clock to sec seconds into the next event of kind k (negative: before it starts)
   debugJump(k, sec = 0) {

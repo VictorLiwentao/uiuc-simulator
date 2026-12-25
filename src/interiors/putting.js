@@ -23,7 +23,7 @@ export function putting(ik, k) {
   const pts = new Float32Array(DOTS * 2), o = new THREE.Object3D(), at = new THREE.Vector3(), b = { live: false }, G = { st: 'idle', t: 0, i: 0, a: 0, q: 0, p: 0, hold: false, sunk: 0, tip: '' }; let g = null, it = null, acc = 0, hum = 0;
   const rest = () => { ball.position.set(X(-HOLES[0].d), TOP + 0.03, Z(HOLES[0].z)); ball.visible = true; };
   const stop = () => { G.st = 'idle'; M.close(); club.visible = dots.visible = false; rest(); };
-  const next = () => { const h = HOLES[G.i]; G.st = 'aim'; G.t = 0; G.q = G.p = 0; G.hold = false; G.a = Math.atan2(-h.z, h.d) * 0.5; ball.visible = true; ball.position.set(X(-h.d), TOP + 0.03, Z(h.z)); G.tip = G.i === 0 ? say('Look to aim the dots, hold F for power, let go at the mark', 'Drag to aim the dots, hold Putt for power, let go at the mark') : G.i === 1 ? 'Further back, and the strip leans. The dots show the bend.' : 'The long one. It leans the other way.'; };
+  const next = () => { const h = HOLES[G.i]; G.st = 'aim'; G.t = 0; G.q = G.p = 0; G.hold = false; G.a = Math.atan2(-h.z, h.d) * 0.5; ball.visible = true; ball.position.set(X(-h.d), TOP + 0.03, Z(h.z)); G.tip = G.i === 0 ? say('Aim the dots at the cup, hold F, let go at the mark', 'Drag the dots to the cup, hold Putt, let go at the mark') : G.i === 1 ? 'Further back, and the strip leans. The dots show the bend.' : 'The long one. It leans the other way.'; };
   const start = () => { G.i = G.sunk = 0; if (!M.on) M.open(g, it, { leave: stop, again: start, act: 'Putt' }); club.visible = true; next(); };
   const finish = () => {
     const best = F('bif.putt') || 0, n = G.sunk, rec = n > best; if (rec) setF('bif.putt', n); G.st = 'card'; M.hud(`${n} of 3`, 'All three balls putted', ''); const [title, line] = SAID[n];
@@ -37,8 +37,8 @@ export function putting(ik, k) {
   };
   ik.spot(k.id, X(-HOLES[0].d - 0.6), CZ - 0.2, 'Putt on the strategy strip', (game) => { g = game; it = g.indoors; start(); }, { r: 1.7, y: Y });
   ik.onUpdate((dt, t, game, house) => {
-    if (!M.on) { if (G.st !== 'idle') stop(); return; } g = game; it = house; if (!M.read() || G.st === 'card') return; dt = Math.min(dt, 0.05); G.t += dt; const h = HOLES[G.i], bx = X(-h.d), bz = Z(h.z), back = Math.min(2.5, bx - k.wall - 0.3), tall = innerHeight > innerWidth;
-    const hud = (tip) => M.hud(`${G.sunk} in`, `Ball ${G.i + 1} of 3`, tip), view = (kk) => M.shot(bx - back, Y + 1.42, bz + 0.34, X(-h.d * 0.36), Y + 0.1, Z(0.05), tall ? 40 : 40, kk, dt);
+    if (!M.on) { if (G.st !== 'idle') stop(); return; } g = game; it = house; if (!M.read() || G.st === 'card') return; dt = Math.min(dt, 0.05); G.t += dt; const h = HOLES[G.i], bx = X(-h.d), bz = Z(h.z), back = Math.min(3, bx - k.wall - 0.3), tall = innerHeight > innerWidth;
+    const hud = (tip) => M.hud(`${G.sunk} in`, `Ball ${G.i + 1} of 3`, tip), view = (kk) => M.shot(bx - back, Y + 1.5, bz + 0.34, bx + back * 0.68, Y + 0.1, bz * 0.5 + Z(0.05) * 0.5, tall ? 44 : 48, kk, dt);   // (you, the ball above the hint, and the cup, wherever the ball lies)
     if (G.st === 'aim') {
       if (!G.hold || M.lx) G.a += M.lx * 0.2; G.a = clamp(G.a + M.x * dt * 0.14, -0.4, 0.4); if (M.tap) { G.hold = true; G.p = 0; }
       if (G.hold) { G.p += dt / PUTT.fill; G.q = G.p % 2 < 1 ? G.p % 2 : 2 - G.p % 2; M.meter('Let go at the mark', G.q, puttQ(h.d)); } else M.meter(null);

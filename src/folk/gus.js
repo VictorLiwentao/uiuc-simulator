@@ -9,7 +9,9 @@ import { reach } from '../player.js';
 import { say as K } from '../input.js';
 import { bus } from '../bus.js';
 import { fogify } from '../env.js';
-import { G, whole, mat, picture, sheet, tint, lantern, footlight, clamp, ease } from './craft.js';
+import { heapLook, heapMound } from '../play/leaves.js';
+import { loadGreen } from '../block-green.js';
+import { G, whole, mat, picture, sheet, lantern, footlight, clamp, ease } from './craft.js';
 import { PILES, PILE_R, bursts } from './rules.js';
 
 const AT = { x: 9.5, z: 53, yaw: -1.9 }, BIN = [11.2, 51.2], N = PILES.length;
@@ -21,12 +23,10 @@ export class Leaves {
   constructor(g, low) {
     this.g = g; const per = low ? 90 : 190, S = g.surface, n = per * N; this.t = new Float32Array(N).fill(-1); this.full = new Float32Array(N).fill(1); this.back = new Float32Array(N);
     this.at = PILES.map(([x, z]) => ({ x, z, y: (S && S.height(x, z)) || 0 }));
-    // a leaf: pointed at both ends, creased down the middle
-    const leaf = new THREE.BufferGeometry(); leaf.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.5, -0.27, 0.07, -0.08, 0, 0, 0, 0.27, 0.07, -0.08, 0, 0.04, 0.5, 0.17, 0.06, 0.22, -0.17, 0.06, 0.22], 3)); leaf.setIndex([0, 1, 2, 0, 2, 3, 1, 6, 2, 2, 5, 3, 6, 4, 2, 2, 4, 5]); leaf.computeVertexNormals();
-    const vel = new Float32Array(n * 4), rnd = new Float32Array(n * 4); let sd = 7; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const vel = new Float32Array(n * 4), rnd = new Float32Array(n * 4); let sd = 7; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647, look = heapLook(n, R, !!(g.quality && g.quality.aa)), leaf = look.leaf; if (look.photo) loadGreen(g.quality);
     this.uP = { value: PILES.map(() => new THREE.Vector4(-1, 0, 1, 1)) }; this.uBin = { value: new THREE.Vector4(BIN[0], 1.0, BIN[1], 0) };
-    const mt = fogify(new THREE.MeshStandardMaterial({ roughness: 0.75, side: THREE.DoubleSide }), (sh) => {
-      sh.uniforms.uP = this.uP; sh.uniforms.uBin = this.uBin;
+    const mt = fogify(new THREE.MeshStandardMaterial(look.mat), (sh) => {
+      look.shade(sh); sh.uniforms.uP = this.uP; sh.uniforms.uBin = this.uBin;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
 attribute vec4 aV; attribute vec4 aR; uniform vec4 uP[${N}]; uniform vec4 uBin;   // aV: which way it flies, its pile; aR: chances. uP: seconds since it went up (below 0: lying there), the way it was hit, how full
 mat3 lfTurn(float a, float b) { float c = cos(a), s = sin(a), d = cos(b), e = sin(b); return mat3(c, 0., -s, 0., 1., 0., s, 0., c) * mat3(1., 0., 0., 0., d, e, 0., -e, d); }
@@ -39,20 +39,17 @@ void lfGo() {
   float s = smoothstep(0., 1., clamp(uBin.w * 1.7 - .7 * aR.w, 0., 1.)); vec3 w = r0 + o; float an = s * 7. + aR.w * 6.283, rr = (1. - s) * s * 5.; w = mix(w, uBin.xyz, s * s) + vec3(cos(an) * rr, sin(3.1416 * s) * (1.4 + 1.6 * aR.z), sin(an) * rr); lfS *= 1. - smoothstep(.93, 1., s); a += s * 20.; b += s * 9. * (1. - s);
   lfOff = w - r0; lfM = lfTurn(a, b);
 }`).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  lfGo(); objectNormal = lfM * objectNormal;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n  transformed = lfM * (transformed * (.17 + .1 * aR.y) * lfS) + lfOff;\n#endif');
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef USE_INSTANCING\n  transformed = lfM * (transformed * (${look.size} * aR.y) * lfS) + lfOff;\n#endif`);
     });
     const L = this.leaves = new THREE.InstancedMesh(leaf, mt, n); L.name = 'npc-leaves'; L.frustumCulled = false; L.receiveShadow = true;
     for (let i = 0; i < n; i++) {
       const p = i % N, a = R() * 6.283, r = Math.sqrt(R()) * 1.18, A = this.at[p], h = moundH(r) + 0.02 + R() * 0.08, out = 0.7 + R() * 1.9;
-      L.setMatrixAt(i, _m.makeTranslation(A.x + Math.cos(a) * r, A.y + h, A.z + Math.sin(a) * r)); L.setColorAt(i, _c.set(COLS[Math.floor(R() * COLS.length)]).multiplyScalar(0.8 + R() * 0.4));
+      L.setMatrixAt(i, _m.makeTranslation(A.x + Math.cos(a) * r, A.y + h, A.z + Math.sin(a) * r)); L.setColorAt(i, look.color(i));
       vel.set([Math.cos(a) * out, 3.2 + R() * 6.2, Math.sin(a) * out, p], i * 4); rnd.set([R(), R(), R(), R()], i * 4);
     }
     leaf.setAttribute('aV', new THREE.InstancedBufferAttribute(vel, 4)); leaf.setAttribute('aR', new THREE.InstancedBufferAttribute(rnd, 4));
-    // the heart of a pile, so that no lawn shows through it
-    const hg = new THREE.LatheGeometry([1.12, 0.95, 0.74, 0.5, 0.26, 0.001].map(r => new THREE.Vector2(r, moundH(r) - 0.12)), 22), P = hg.attributes.position;
-    for (let i = 0; i < P.count; i++) { const a = Math.atan2(P.getZ(i), P.getX(i)), k = 1 + 0.09 * Math.sin(a * 3) + 0.05 * Math.sin(a * 7 + 1); P.setXYZ(i, P.getX(i) * k, P.getY(i) * (1 + 0.1 * Math.sin(a * 5 + P.getY(i) * 9)), P.getZ(i) * k); } hg.computeVertexNormals();
-    let q = 3; tint(hg, () => { q = (q * 16807) % 2147483647; return _c.set(COLS[q % COLS.length]).multiplyScalar(0.3); });
-    const M = this.mounds = new THREE.InstancedMesh(hg, mat('cloth'), N); M.name = 'npc-mounds'; M.castShadow = M.receiveShadow = true; M.frustumCulled = false; this.draw();
+    const { geo: hg, mat: hm } = heapMound(R);
+    const M = this.mounds = new THREE.InstancedMesh(hg, hm, N); M.name = 'npc-mounds'; M.castShadow = M.receiveShadow = true; M.frustumCulled = false; this.draw();
     g.scene.add(M, L);
   }
   draw() { for (let i = 0; i < N; i++) { const A = this.at[i], k = this.t[i] < 0 ? this.full[i] : 0, e = Math.max(1e-3, k); this.mounds.setMatrixAt(i, _m.compose(_p.set(A.x, A.y - (1 - e) * 0.1, A.z), _q.setFromAxisAngle(_s.set(0, 1, 0), i * 1.3), _s.set(e, e, e))); this.uP.value[i].x = this.t[i]; this.uP.value[i].w = this.t[i] < 0 ? this.full[i] : 1; } this.mounds.instanceMatrix.needsUpdate = true; }
