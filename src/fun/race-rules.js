@@ -57,6 +57,27 @@ export function progress(L, next, x, y, z) {
   return L.s[bi];
 }
 
+// ---- reading the course for you. bends: how sharply the line turns at each of its points, 1/m. heat: how much of what holds you
+// (HOLD, m/s² sideways, with room to spare) a bend takes at v m/s: over 1 you run wide
+export const HOLD = { board: 27, bike: 12.5 };
+export function bends(L, w = 7) {
+  const k = new Float32Array(L.n), y = (i) => Math.atan2(L.x[Math.min(L.n - 1, i + 1)] - L.x[Math.max(0, i - 1)], -(L.z[Math.min(L.n - 1, i + 1)] - L.z[Math.max(0, i - 1)])); let a = 0, b = 0;
+  for (let i = 0; i < L.n; i++) { while (a < i && L.s[i] - L.s[a] > w) a++; while (b < L.n - 1 && L.s[b] - L.s[i] < w) b++; const d = y(b) - y(a), l = L.s[b] - L.s[a]; k[i] = l > 1 ? Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) / l : 0; }
+  return L.k = k;
+}
+export const heat = (mode, v, k) => v * v * k / (HOLD[mode] || 99);
+// speed stars: where two rings lie far apart, one or two to pick up between them, a little to one side of the line and then the
+// other, so a long way across is something to fly. free(x, y, z): is there room?
+export const STARS = { gap: 85, each: 60, side: 6.5, reach: 3.4 };
+export function stars(L, free) {
+  const out = [], o = {}; let side = 1;
+  for (let i = 0; i < L.at.length; i++) {
+    const s0 = i ? L.s[L.at[i - 1]] : 0, s1 = L.s[L.at[i]], n = s1 - s0 < STARS.gap ? 0 : Math.min(3, Math.floor((s1 - s0) / STARS.each));
+    for (let j = 1; j <= n; j++) { const p = onLine(L, s0 + (s1 - s0) * j / (n + 1), o); side = -side; for (const d of [side, -side, 0]) { const x = p.x - p.dz * d * STARS.side, z = p.z + p.dx * d * STARS.side; if (free(x, p.y, z)) { out.push([x, p.y, z]); break; } } }
+  }
+  return out;
+}
+
 // ---- rings: which way each faces, going through them, and going past one. A ring you fly past costs you MISS.cost seconds and the
 // race goes on: nobody is ever sent back. (The ghost server knows this rule too: workers/stats/src/ghosts.js)
 export const MISS = { cost: 2, past: 0.35, side: 46, ahead: 2 };   // s on the clock; s beyond a ring before it counts as missed; m to its side that still count as past it; how many rings on you may pick the course up again

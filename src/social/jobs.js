@@ -20,7 +20,7 @@ export const COURSES = [
   { id: 'quad', name: 'Quad Dash', mode: 'foot', blurb: 'Down the Main Quad, Illini Union to Foellinger', pts: [[-12, -176], [-28, -140], [22, -85], [-22, -15], [24, 55], [-3, 118]] },
   { id: 'eng', name: 'Engineering Loop', mode: 'bike', blurb: 'Around the Engineering Quad and back', pts: ['Bardeen Quadrangle', 'Grainger Engineering Library', 'Siebel Center for Computer Science', 'Beckman Institute', 'Electrical and Computer Engineering Building', 'Bardeen Quadrangle'] },
   { id: 'sky', name: 'Campus Skyway', mode: 'board', blurb: 'Over the Quad to the Morrow Plots', pts: ['Alma Mater', 'Altgeld Hall', 'Lincoln Hall', 'Krannert Center for the Performing Arts', 'Foellinger Auditorium', 'Morrow Plots', 'Main Library'] },
-  { id: 'south', name: 'Stadium Run', mode: 'bike', blurb: 'Foellinger to Memorial Stadium', pts: ['Foellinger Auditorium', 'Smith Memorial Hall', 'South Quad', 'Krannert Art Museum', 'Activities and Recreation Center', 'Memorial Stadium'] },
+  { id: 'south', name: 'Stadium Ride', mode: 'bike', blurb: 'Foellinger to Memorial Stadium', pts: ['Foellinger Auditorium', 'Smith Memorial Hall', 'South Quad', 'Krannert Art Museum', 'Activities and Recreation Center', 'Memorial Stadium'] },
 ];
 export const RALLY = { id: 'rally', name: 'Hoverboard Rally', mode: 'board', blurb: 'The Illini Union to Memorial Stadium, through every ring', pts: [[-12, -172], 'Altgeld Hall', [-30, -110], 'Foellinger Auditorium', 'Main Library', 'Krannert Art Museum', 'Memorial Stadium'] };
 export const MODES = { foot: 'on foot', bike: 'by bike', board: 'by hoverboard' };

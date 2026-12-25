@@ -31,6 +31,8 @@ export class BikeCourse {
       for (const s of [-1, 1]) { _m.compose(_p.set(p.x - p.uz * s * (p.w - 0.25), p.y0 + (HIGH - 0.02) / 2, p.z + p.ux * s * (p.w - 0.25)), _q, _s.set(1, 1, 1)); this.legs.setMatrixAt(i * 2 + (s > 0 ? 1 : 0), _m); }
     }); this.bars.instanceMatrix.needsUpdate = this.legs.instanceMatrix.needsUpdate = true;
   }
+  // a plank just ahead of you, within d metres?
+  ahead(q, f, d) { for (const p of this.P) { if (p.t) continue; const u = (p.x - q.x) * p.ux + (p.z - q.z) * p.uz; if (u > 0 && u < d && Math.sin(f) * p.ux - Math.cos(f) * p.uz > 0.7 && Math.abs((q.x - p.x) * -p.uz + (q.z - p.z) * p.ux) < p.w + 0.5) return p; } return null; }
   // how high another racer is just now, hopping them
   hop(x, z) { for (const p of this.P) { if (p.t) continue; const d = (x - p.x) * p.ux + (z - p.z) * p.uz; if (d > -3.6 && d < 3.6 && Math.abs((x - p.x) * -p.uz + (z - p.z) * p.ux) < p.w + 0.4) return 0.75 * (1 - (d / 3.6) ** 2); } return 0; }
   // from a to b this frame, wheels y above the street: 'over' one, 'hit' one, or nothing

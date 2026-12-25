@@ -16,7 +16,7 @@ import { API, REPORT, READ } from '../api.js';
 import { prefetch } from '../gadgets/built.js';
 import { say } from '../input.js';
 import { GRID } from './start-rules.js';
-import { racingLine, clearLine, bendLine, onLine, progress, paces, along, racerClock, newFlow, flowOn, flowHit, flowTick, MIDDLE, GateRun, ringNormals, missCosts } from './race-rules.js';
+import { racingLine, clearLine, bendLine, onLine, progress, paces, along, racerClock, newFlow, flowOn, flowHit, flowTick, MIDDLE, GateRun, bends, heat, stars, STARS, ringNormals, missCosts } from './race-rules.js';
 import { Hooks } from './swing-rules.js';
 import { importRetry } from '../net.js';
 import { BikeCourse } from './bike-course.js';
@@ -46,7 +46,7 @@ export const COURSES = [
   { id: 'cork', name: 'Altgeld Corkscrew', blurb: 'Spiral up round the chime tower, thread the crown ring over its roof, then glide down to the Alma Mater.', diff: 2, pad: [-131, -263],
     rings: null, medals: [28, 35, 45] },
   { id: 'eng', name: 'Engineering Sprint', blurb: 'Grainger, Beckman, the Siebel Center for Computer Science and a low skim down the Boneyard Creek.', diff: 2, pad: [20, -468],
-    rings: [[20, 6, -500], [-40, 8, -552], [-5, 20, -606], [-5, 12, -650], [-12, 9, -710], [-8, 20, -800], [-8, 39, -930, 6], [100, 14, -905], [180, 31, -830], [180, 31, -745], [150, 22, -684], [40, 9, -685], [-100, 9, -685], [-150, 9, -682], [-150, 9, -600], [-148, 8, -520], [-120, 6, -432, 4.5], [-50, 5.5, -429, 4.5], [30, 5.5, -449, 4.5], [22, 6, -474, 5]],
+    rings: [[20, 6, -500], [-40, 8, -552], [-5, 20, -606], [-5, 12, -650], [-12, 9, -710], [-8, 20, -800], [-8, 39, -930, 6], [100, 14, -905], [180, 31, -830], [180, 31, -745], [150, 22, -684], [40, 9, -685], [-100, 9, -685], [-150, 9, -682], [-150, 9, -600], [-148, 8, -520], [-120, 6, -432, 4.5], [-50, 5.5, -429, 4.5], [30, 5.5, -449, 4.5], [22, 6, -474, 9]],
     medals: [68, 83, 108] },
   { id: 'stad', name: 'Stadium Run', blurb: 'The long one: over the Main Library, through Memorial Stadium, onto the State Farm Center dome.', diff: 3, pad: [12, 222],
     rings: [[-30, 10, 240], [-142, 36, 287], [-340, 34, 430], [-460, 32, 515], [-600, 16, 600], [-745, 30, 725], [-745, 26, 805], [-745, 9, 880, 6], [-745, 31, 995], [-751, 42, 1100], [-751, 48, 1222, 7]],
@@ -152,6 +152,9 @@ export class Races {
     this.arrow.visible = false; g.scene.add(this.arrow);
     // the way to go, as a stream of chevrons along the racing line ahead of you
     const ch = new THREE.BufferGeometry(); ch.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.75, 0.85, 0, -0.45, 0.85, 0, -0.05, 0, 0, 0.75, 0.85, 0, -0.05, 0, 0, 1.15, 0, 0, 0.75, -0.85, 0, -0.05, -0.85, 0, -0.45, 0, 0, 0.75, 0, 0, 1.15, -0.85, 0, -0.05], 3)); ch.rotateX(-0.65);   // (nose up: flat ones are a line from where you look)
+    // (a speed star: five points, gold)
+    { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, R = i % 2 ? 0.62 : 1.45; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * R, Math.cos(a) * R); } s.closePath();
+      this.stars = new THREE.InstancedMesh(new THREE.ExtrudeGeometry(s, { depth: 0.24, bevelEnabled: true, bevelSize: 0.1, bevelThickness: 0.1, bevelSegments: 1 }).translate(0, 0, -0.12), new THREE.MeshStandardMaterial({ color: '#ffb21a', emissive: '#a85a00', roughness: 0.35, metalness: 0.1 }), 20); this.stars.count = 0; this.stars.frustumCulled = false; this.stars.name = 'speed-stars'; this.stars.castShadow = true; g.scene.add(this.stars); }
     this.chev = new THREE.InstancedMesh(ch, new THREE.MeshBasicMaterial({ color: new THREE.Color('#c9f4ff'), transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true }), 14);
     this.chev.setColorAt(0, new THREE.Color()); this.chev.count = 0; this.chev.frustumCulled = false; this.chev.renderOrder = 3; g.scene.add(this.chev);
     this.courses = COURSES; this.rivals = []; this.la = {}; this.finale = null;
@@ -288,7 +291,7 @@ export class Races {
     this.ghostFor(mode);
     const beat = this.target(c);
     this.finale = null; this.lineUp(c, mode, R.best);
-    const run = this.run = { c, mode, t: again ? -2.05 : -3.4, flow: newFlow(), S: 0, pen: 0, gates: new GateRun(c.rings, c.nn, MODES[mode].R, mode === 'bike', c.alt, c.ann), at0: new THREE.Vector3(), at1: new THREE.Vector3(), show, street: null, skids: 0, golds: 0, hops: 0, tired: false, hooks: null, row: 0, rowBest: 0, perfects: 0, tips: 0, rank: 1, draft: 0, calm: 0, next: 0, splits: [], rec: [], pf: P.facing, prev: P.pos.clone(), ghost, best: R.best, bestSplits: R.splits || null, rocket: null, last: null, passT: [], cd: 4, beat, other: null };
+    const run = this.run = { c, mode, t: again ? -2.05 : -3.4, flow: newFlow(), S: 0, pen: 0, gates: new GateRun(c.rings, c.nn, MODES[mode].R, mode === 'bike', c.alt, c.ann), at0: new THREE.Vector3(), at1: new THREE.Vector3(), show, street: null, skids: 0, golds: 0, hops: 0, hot: 0, stars: null, starT: null, stars_: 0, medal0: R.medal === 'gold', tired: false, hooks: null, row: 0, rowBest: 0, perfects: 0, tips: 0, rank: 1, draft: 0, calm: 0, next: 0, splits: [], rec: [], pf: P.facing, prev: P.pos.clone(), ghost, best: R.best, bestSplits: R.splits || null, rocket: null, last: null, passT: [], cd: 4, beat, other: null };
     this.rings.count = show ? 0 : c.rings.length; this.after = null; for (const k in this.shows) { const w = this.shows[k] && this.shows[k].w; if (w && w !== show) w.close(); }
     P.bm.race = mode === 'bike'; P.bm.reset(); const B = mode === 'bike' ? this.streets[c.id] || (this.streets[c.id] = new BikeCourse(g, c)) : null; run.street = B; if (B) B.open();
     if (show) { const E = c.rings[c.rings.length - 1], H = run.hooks = new Hooks(c.hooks, { x: E[0], y: E[1], z: E[2] }); show.open(); H.onCatch = (i) => this.caught(run, i); H.onLet = (i, how) => this.letGo(run, i, how); }
@@ -325,7 +328,7 @@ export class Races {
   restart() { const c = this.run && this.run.c; if (!c) return; this.stop(); this.start(c, true); }
   quit() { if (!this.run) return; bus.emit('race', { id: this.run.c.id, phase: 'quit' }); this.stop(); this.g.hud.toast('Race', 'Race abandoned. The pad is always there.', 2600); }
   stop() {
-    if (this.run) { if (this.run.street) this.run.street.close(); this.g.player.bm.race = false; const A = this.g.activities, G = this.g.gadgets; this.g.player.boost = A && A.luck > 0 ? 1.12 : 1; if (G) { G.hooks = null; G.air.still = false; } if (this.run.show) this.after = { w: this.run.show, t: 0 }; }
+    this.stars.count = 0; if (this.run) { if (this.run.street) this.run.street.close(); this.g.player.bm.race = false; const A = this.g.activities, G = this.g.gadgets; this.g.player.boost = A && A.luck > 0 ? 1.12 : 1; if (G) { G.hooks = null; G.air.still = false; } if (this.run.show) this.after = { w: this.run.show, t: 0 }; }
     for (const v of this.rivals) v.a.hide(); this.chev.count = 0;
     this.run = null; this.rings.count = 0; this.portal.visible = false; this.arrow.visible = false; this.ghost.visible = false; this.other.visible = false;
     this.fun.gameHud.close(this);
@@ -418,14 +421,29 @@ export class Races {
     for (const k of KINDS) { const L = K[k] && K[k].agents; if (L) for (const a of L) { if (a.parked || a.x == null) continue; const dx = a.x - P.pos.x, dz = a.z - P.pos.z; if (dx * dx + dz * dz > 196) continue; const u = dx * fx + dz * fz, s = Math.abs(dx * -fz + dz * fx); if (u > 2 && u < 13 && s < 1.7) this.tow = true; if (Math.abs(u) < 2.5) this.car = Math.min(this.car, s); } }
     return this.tow;
   }
+  // one line of advice, big, while there is something to learn: the bend you are too fast for
+  advice(r) {
+    const P = this.g.player; if (r.t < 1) return ''; if (r.mode === 'bike') { if (r.skids < 2 && (r.hot > 0 || P.bm.side)) return P.bm.side ? (P.bm.level ? 'Let go!' : `Keep holding ${say('<kbd>Space</kbd>', '<b>Hop</b>')}`) : `Hold ${say('<kbd>Space</kbd>', '<b>Hop</b>')} and turn: skid!`; const K = r.street && r.hops < 1 && r.street.ahead(P.pos, P.facing, 16); return K ? `Tap ${say('<kbd>Space</kbd>', '<b>Hop</b>')} to hop` : ''; }
+    return r.hot > 0 && P.speed > 20 && !r.medal0 ? say('Ease off: let go of <kbd>Shift</kbd>', 'Ease off: bring the stick in') : '';
+  }
+  // speed stars between rings far apart (race-rules.js)
+  starry(dt, r) {
+    const L = r.c.line, M = this.stars, o = this.o, P = this.g.player.pos, t = this.fun.t; if (!r.stars) { const C = this.g.collision; r.stars = stars(L, (x, y, z) => { for (const [a, b] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]) if (C.inside(x + a, z + b, y - 0.5) || C.inside(x + a, z + b, y + 1)) return false; return true; }).slice(0, M.instanceMatrix.count); r.starT = r.stars.map(() => 0); }
+    r.stars.forEach((q, i) => {
+      if (!r.starT[i] && Math.hypot(P.x - q[0], P.y - q[1], P.z - q[2]) < STARS.reach) { r.starT[i] = t; r.stars_++; flowOn(r.flow, 'slip'); this.fun.sfx.ring(Math.min(12, 3 + r.stars_)); this.fun.sfx.whoosh(); this.fun.fx.burst('star', q[0], q[1], q[2], 14, { speed: 6, up: 0, spread: 3, size: 0.3 }); if (this.g.rig.fovKick !== undefined) this.g.rig.fovKick += 8; }
+      const a = r.starT[i] ? Math.max(0, 1 - (t - r.starT[i]) * 5) : 1; o.position.set(q[0], q[1] + Math.sin(t * 2.2 + i) * 0.15, q[2]); o.rotation.set(0, t * 2.4 + i, 0); o.scale.setScalar(a); o.updateMatrix(); M.setMatrixAt(i, o.matrix);
+    }); M.count = r.stars.length; M.instanceMatrix.needsUpdate = true;
+  }
   // the chevrons: every 7 m along the line from just ahead of you to a little past the next ring
   guide(r) {
     if (r.show) { this.chev.count = 0; return; }
     const L = r.c.line, C = this.chev, o = this.o, col = this.col; let n = 0; const step = 7, end = Math.min(L.L, r.S + 95), M = r.mode === 'bike' ? 0.6 : -0.7;
+    if (!L.k && r.clear) bends(L); const V = this.g.player.speed; let hot = 0;   // (orange where you are too fast for the bend: ease off, or skid)
     for (let s = Math.ceil((r.S + 9) / step) * step + (this.fun.t * 9 % step); s < end && n < 14; s += step) {
       const p = onLine(L, s, this.la), a = Math.min(1, (s - r.S - 8) / 14) * Math.min(1, (r.S + 95 - s) / 45); if (a <= 0) continue;
-      o.position.set(p.x, p.y + M, p.z); this.tmp.set(p.x + p.dx, p.y + M + p.dy, p.z + p.dz); o.up.set(0, 1, 0); o.lookAt(this.tmp); o.scale.setScalar((r.mode === 'bike' ? 0.8 : 1) * a); o.updateMatrix(); C.setMatrixAt(n, o.matrix); C.setColorAt(n++, col.setRGB(0.55, 0.95, 1.1));
+      o.position.set(p.x, p.y + M, p.z); this.tmp.set(p.x + p.dx, p.y + M + p.dy, p.z + p.dz); o.up.set(0, 1, 0); o.lookAt(this.tmp); o.scale.setScalar((r.mode === 'bike' ? 0.8 : 1) * a); o.updateMatrix(); C.setMatrixAt(n, o.matrix); const h = L.k ? heat(r.mode, V, L.k[p.i]) : 0; if (h > 1 && s - r.S < 14 + V * 1.1) hot = Math.max(hot, h); if (h > 0.85) col.setRGB(1.25, h > 1.1 ? 0.3 : 0.62, 0.06); else col.setRGB(0.55, 0.95, 1.1); C.setColorAt(n++, col);
     }
+    r.hot = hot > 1.05 ? 0.7 : Math.max(0, (r.hot || 0) - 0.016);
     C.count = n; C.instanceMatrix.needsUpdate = true; if (C.instanceColor) C.instanceColor.needsUpdate = true;
   }
   update(dt) {
@@ -469,7 +487,7 @@ export class Races {
       if (!r.clear && r.t > -1.4) {   // (before GO, so no frame of the start is a long one)
         r.clear = true; if (r.mode === 'bike') bendLine(c.line, (x, z) => { g.trees.forEachNear(x, z, 1.5, (tx, tz) => { const dx = x - tx, dz = z - tz, d = Math.hypot(dx, dz) || 0.01; if (d < 1.4) { x = tx + dx / d * 1.4; z = tz + dz / d * 1.4; } }); return g.collision.resolve(x, z, 1.1, 0); }); else clearLine(c.line, (x, z, y) => { const w = g.collision.inside(x, z, y); return w ? w.h || 12 : 0; });   // (over any roof the smooth line would cut)
       }
-      this.moveRivals(dt, r); this.guide(r); if (r.show) r.show.update(dt, null, 0, null); else this.drawRings(dt); this.fun.gameHud.set(fmtTime(0));
+      this.moveRivals(dt, r); this.guide(r); if (r.mode === 'board' && r.clear) this.starry(dt, r); if (r.show) r.show.update(dt, null, 0, null); else this.drawRings(dt); this.fun.gameHud.set(fmtTime(0));
       return;
     }
     // ----- racing (on what the race is run on, or it's over)
@@ -508,7 +526,8 @@ export class Races {
     // HUD: the clock, where you lie, the ring, how you compare with your best; and the flow bar once you are away
     let rank = 1; for (const v of this.rivals) if (v.done || v.s > r.S) rank++; if (rank !== r.rank) { if (rank < r.rank && r.t > 4) { fun.sfx.tick(); if (rank === 1 && r.t > (r.said || 0)) { r.said = r.t + 8; fun.ui.callout('You lead!', '#7dffa8'); } } r.rank = rank; }
     this.fun.gameHud.set(fmtTime(r.t));
-    if (r.how && r.t > 1.2 && r.t < 8 && r.next < 2) this.fun.gameHud.set(null, null, r.how, true);   // (a big line at the foot of the picture, once the name of the race has gone)
+    const tell = r.show ? '' : this.advice(r); if (tell) this.fun.gameHud.set(null, null, tell, true);
+    else if (r.how && r.t > 1.2 && r.t < 8 && r.next < 2) this.fun.gameHud.set(null, null, r.how, true);   // (a big line at the foot of the picture, once the name of the race has gone)
     else if (r.show) { const t = this.tip(r); this.fun.gameHud.set(null, null, t || (r.row > 1 ? `Perfect release x${r.row}` : ''), !!t); }
     else if (r.t > 1.2 && r.mode === 'bike') { const B = P.bm, w = Math.round(B.legs * 20) * 5; this.fun.gameHud.set(null, null, `Legs<span class="fl legs${B.tired ? ' low' : B.push > 0.5 ? ' go' : ''}"><i style="width:${w}%"></i></span>`); }
     else if (r.t > 1.2) { const w = Math.round(r.flow.v * 20) * 5, ch = r.flow.chain; this.fun.gameHud.set(null, null, `Flow<span class="fl${r.flow.kick > 0 ? ' go' : ''}"><i style="width:${w}%"></i></span>${ch > 1 ? `x${ch}` : ''}`); }
@@ -520,7 +539,7 @@ export class Races {
     const dir = this.tmp.set(nr[0] - P.pos.x, nr[1] - P.pos.y - 1, nr[2] - P.pos.z).normalize();
     A.position.set(P.pos.x + dir.x * 2.2, P.pos.y + 1.9 + dir.y * 0.6, P.pos.z + dir.z * 2.2);
     A.lookAt(A.position.x + dir.x, A.position.y + dir.y, A.position.z + dir.z);
-    if (!r.show) this.drawRings(dt); this.guide(r);
+    if (!r.show) this.drawRings(dt); this.guide(r); if (r.mode === 'board') this.starry(dt, r);
     if (r.t > 300) { this.stop(); g.hud.toast('Race over', 'Time ran out. Five minutes is a lot of minutes.', 3500); }
   }
   // one sample of the recording: x, y, z in decimetres and the facing in hundredths of a radian (the format the
