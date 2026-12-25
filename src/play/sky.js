@@ -26,7 +26,7 @@ export class Sky {
   // how you are up here: 'board', 'suit' or null
   get way() { const P = this.g.player, H = this.g.gadgets, s = this.g.streak; if (!s || !s.open()) return null; if (P.boarding) return P.alt > S.low && !this.T.slide.on ? 'board' : null; return H && H.suit.on && H.air.mode && P.pos.y > S.low ? 'suit' : null; }
   // what to do with it: said while you can see it, once a time up here, until you have done it (did)
-  hint(k, title, text) { if (this.told[k] || this.saidK === this.r) return; this.saidK = this.r; this.g.hud.toast(title, text, 4200); }
+  hint(k, title, text) { if (this.told[k] || this.saidK === this.r || this.g.hud.saying()) return; this.saidK = this.r; this.g.hud.toast(title, text, 4200); }
   // on the screen, not behind you? (x, y, z over the ground)
   inView(o, far) { const g = this.g, c = g.camera.position; if (hypot(o.x - c.x, o.z - c.z) > far) return false; _p.set(o.x, o.y + (g.terrain ? g.terrain.warp(o.x, o.z) : 0), o.z).project(g.camera); return _p.z < 1 && Math.abs(_p.x) < 0.8 && Math.abs(_p.y) < 0.8; }
   // out of sight since it came: it goes, and the next comes up in front of you soon

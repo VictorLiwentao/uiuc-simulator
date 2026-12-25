@@ -157,7 +157,7 @@ export class Finds {
     bus.emit('acorns', { id: o.l.id, got, of: n });
   }
   // the first line of each sort says what it is
-  tellLine(o, d) { const s = this.fun.s, k = o.l.how; if (d > 45 || (s.lineHint || {})[k] || (this.g.guide && this.g.guide.run) || this.g.hud.holdNews()) return; s.lineHint = { ...(s.lineHint || {}), [k]: 1 }; this.fun.save(); this.g.hud.toast('A line of acorns', HOW[k], 4200, { ambient: true }); }
+  tellLine(o, d) { const s = this.fun.s, k = o.l.how; if (d > 45 || (s.lineHint || {})[k] || (this.g.guide && this.g.guide.run) || this.g.hud.holdNews() || !this.g.hud.turn('')) return; s.lineHint = { ...(s.lineHint || {}), [k]: 1 }; this.fun.save(); this.g.hud.toast('A line of acorns', HOW[k], 4200, { ambient: true }); }
 
   // ------------------------------------------------------------------ the passport's page: by area, and the great ones by name
   section() {

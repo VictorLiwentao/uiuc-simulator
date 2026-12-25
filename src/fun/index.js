@@ -94,7 +94,7 @@ export class Fun {
     const t0 = g.hud.toast.bind(g.hud), held = this.heldToasts = []; this.newsT = 0;
     g.hud.holdNews = () => !!(this.hands() || this.gameHud.owner || this.chime.on || this.stages.some(m => m.on) || (g.cardinals && g.cardinals.news));   // (and while you follow a cardinal)
     g.hud.toast = (title, text, ms = 4800, opt) => {
-      if (opt && opt.ambient && (g.hud.holdNews() || !g.hud.turn('toast'))) { if (!held.some(h => h[0] === title && h[1] === text)) held.push([title, text, ms, opt, performance.now()]); if (held.length > 4) held.shift(); return; }
+      if (opt && opt.ambient && (g.hud.holdNews() || !g.hud.turn(''))) { if (!held.some(h => h[0] === title && h[1] === text)) held.push([title, text, ms, opt, performance.now()]); if (held.length > 4) held.shift(); return; }
       t0(title, text, ms, opt);
     };
     // (and the big "Goal complete")
@@ -177,7 +177,7 @@ export class Fun {
     this.shop.update(dt);
     this.fx.update(dt);
     if (this.heldToasts.length) for (let i = this.heldToasts.length - 1; i >= 0; i--) { const o = this.heldToasts[i][3]; if (o.here && !o.here()) this.heldToasts.splice(i, 1); }   // (a word about a thing you have left behind: dropped)
-    if (this.newsT > 0) this.newsT -= dt; else if (this.heldToasts.length && !g.hud.holdNews() && g.hud.turn('toast', this.heldToasts[0][4])) { const h = this.heldToasts.shift(), [a, b, ms] = h; g.hud.toast(a, b, ms, { ...h[3], ambient: false }); this.newsT = Math.min(3.5, h[2] / 1000); }   // (what waited comes one after the other, not all at once)
+    if (this.newsT > 0) this.newsT -= dt; else if (this.heldToasts.length && !g.hud.holdNews() && g.hud.saying() !== 'toast' && g.hud.turn('toast', this.heldToasts[0][4])) { const h = this.heldToasts.shift(), [a, b, ms] = h; g.hud.toast(a, b, ms, { ...h[3], ambient: false }); this.newsT = Math.min(3.5, h[2] / 1000); }   // (what waited comes one after the other, not all at once)
     if (this.goalT > 0) this.goalT -= dt; else if (this.heldGoals.length && !g.hud.holdNews() && !this.splashing()) g.hud.celebrate(...this.heldGoals.shift());
     this.quiet(); this.hudLine();
   }

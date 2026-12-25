@@ -628,11 +628,11 @@ export class HUD {
   }
   // One thing at a time. saying(): what is being said right now ('' for nothing). News that can wait (the name of a place, a tip
   // about a key, a stamp, the day's challenge) asks for its turn(), and gets it when nothing else is up and you are not in the
-  // middle of a combo; since: when it first asked: after TURN it goes ahead all the same
+  // middle of a combo; since: when it first asked: after TURN a combo no longer holds it up
   saying(but) {
-    const g = this.g, S = g.social; return but !== 'place' && this.bannerTimer > 0 ? 'place' : but !== 'toast' && this.$('#toasts').children.length ? 'toast' : but !== 'tip' && g.travel && g.travel.tip ? 'tip' : but !== 'card' && S && S.cardCur ? 'card' : '';
+    const g = this.g, S = g.social; return but !== 'toast' && this.$('#toasts').children.length ? 'toast' : but !== 'place' && this.bannerTimer > 0 ? 'place' : but !== 'tip' && g.travel && g.travel.tip ? 'tip' : but !== 'card' && S && S.cardCur ? 'card' : '';
   }
-  turn(kind, since = performance.now()) { return performance.now() - since > TURN || !(this.g.toys && this.g.toys.mid) && !this.saying(kind); }
+  turn(kind, since = performance.now()) { return !this.saying(kind) && (performance.now() - since > TURN || !(this.g.toys && this.g.toys.mid)); }
   // place names, one after the other. They wait out races and songs (holdNews: fun/index.js) and their turn. A name is said where the
   // place is, or not at all (a discovery then waits till you come by again: unsaid)
   showBanner(title, sub, kicker = '') {
