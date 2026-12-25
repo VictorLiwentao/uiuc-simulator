@@ -88,8 +88,8 @@ export function judge(c, o) {
   let at = new Map([[0, 0]]);   // seconds paid for missed rings -> the earliest step you can be on with that many
   const next = new Int32Array(n + 1);
   for (let k = 0; k < c.rings.length; k++) {
-    const [rx, ry, rz, R] = c.rings[k], tol = R * RULES.ringK + RULES.ringSlack, cost = k < c.rings.length - 1 && c.miss ? c.miss[k] : Infinity, to = new Map();
-    next[n - 1] = n; for (let j = n - 2; j >= 0; j--) { const a = j * 4, b = a + 4; next[j] = segDist(H[a] / 10, H[a + 1] / 10, H[a + 2] / 10, H[b] / 10, H[b + 1] / 10, H[b + 2] / 10, rx, ry, rz, flat) <= tol ? j : next[j + 1]; }
+    const [rx, ry, rz, R] = c.rings[k], tol = R * RULES.ringK + RULES.ringSlack, cost = k < c.rings.length - 1 && c.miss ? c.miss[k] : Infinity, to = new Map(), A = c.alt && c.alt[k], tolA = A ? A[3] * RULES.ringK + RULES.ringSlack : 0;   // (alt: a short cut's gate counts as well)
+    next[n - 1] = n; for (let j = n - 2; j >= 0; j--) { const a = j * 4, b = a + 4; next[j] = segDist(H[a] / 10, H[a + 1] / 10, H[a + 2] / 10, H[b] / 10, H[b + 1] / 10, H[b + 2] / 10, rx, ry, rz, flat) <= tol || (A && segDist(H[a] / 10, H[a + 1] / 10, H[a + 2] / 10, H[b] / 10, H[b + 1] / 10, H[b + 2] / 10, A[0], A[1], A[2], flat) <= tolA) ? j : next[j + 1]; }
     for (const [paid, j] of at) { const p = next[j]; if (p < n - 1 && p < (to.get(paid) ?? n)) to.set(paid, p); const q = paid + cost; if (q <= still && j < (to.get(q) ?? n)) to.set(q, j); }
     if (!to.size) return `misses ring ${k + 1}`; at = to;
   }

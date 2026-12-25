@@ -73,14 +73,14 @@ export function missCosts(from, rings, v) {
 export class GateRun {
   // flat: arches over a road (only how far across counts)
   // alt: { i: [x, y, z, R] }, a second place to go through instead of ring i (a short cut)
-  constructor(rings, normals, R0, flat = false, alt = null) { this.alt = alt; this.took = -1; this.r = rings; this.n = normals; this.R0 = R0; this.flat = flat; this.next = 0; this.lost = 0; this.seen = false; this.missed = []; this.ev = []; }
+  constructor(rings, normals, R0, flat = false, alt = null, altN = null) { this.alt = alt; this.altN = altN; this.took = -1; this.r = rings; this.n = normals; this.R0 = R0; this.flat = flat; this.next = 0; this.lost = 0; this.seen = false; this.missed = []; this.ev = []; }
   get done() { return this.next >= this.r.length; }
   // from a to b, through ring i? -> how far off its middle, of its radius (or -1)
   through(i, a, b) {
-    if (this.alt && this.alt[i]) { const h = this.pierce(this.alt[i], i, a, b); if (h >= 0) { this.took = i; return h; } } return this.pierce(this.r[i], i, a, b);
+    if (this.alt && this.alt[i]) { const h = this.pierce(this.alt[i], this.altN ? this.altN[i] : this.n[i], a, b); if (h >= 0) { this.took = i; return h; } } return this.pierce(this.r[i], this.n[i], a, b);
   }
-  pierce(q, i, a, b) {
-    const n = this.n[i], R = q[3] || this.R0, f = this.flat, d0 = (a.x - q[0]) * n[0] + (f ? 0 : (a.y - q[1]) * n[1]) + (a.z - q[2]) * n[2], d1 = (b.x - q[0]) * n[0] + (f ? 0 : (b.y - q[1]) * n[1]) + (b.z - q[2]) * n[2];
+  pierce(q, n, a, b) {
+    const R = q[3] || this.R0, f = this.flat, d0 = (a.x - q[0]) * n[0] + (f ? 0 : (a.y - q[1]) * n[1]) + (a.z - q[2]) * n[2], d1 = (b.x - q[0]) * n[0] + (f ? 0 : (b.y - q[1]) * n[1]) + (b.z - q[2]) * n[2];
     this.d1 = d1;
     if ((d0 < 0 && d1 >= 0) || (d0 > 0 && d1 <= 0)) { const u = d0 / (d0 - d1), h = Math.hypot(a.x + (b.x - a.x) * u - q[0], f ? 0 : a.y + (b.y - a.y) * u - q[1], a.z + (b.z - a.z) * u - q[2]); if (h < R * (f ? 1.2 : 1.3)) return h / R; }
     const h = Math.hypot(b.x - q[0], f ? 0 : b.y - q[1], b.z - q[2]); return h < R * (f ? 0.9 : 0.95) ? h / R : -1;

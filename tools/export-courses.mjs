@@ -30,6 +30,7 @@ for (const c of T.COURSES) {
   ids.add(id);
   if (!Array.isArray(c.rings) || c.rings.length < 2 || !Array.isArray(c.medals) || c.medals.length !== 3) fail(`course ${c.id}: needs rings and three medal times`);
   const o = { mode, pad: (c.from ? [c.from[0], c.from[2]] : c.pad).map(r2), medals: c.medals, rings: c.rings.map(q => [r2(q[0]), r2(q[1]), r2(q[2]), r2(q[3] || M.R)]), miss: missCosts(c.from || [c.pad[0], 1, c.pad[1]], c.rings, mode === 'bike' ? 13 : 24) };
+  if (c.alt) o.alt = Object.fromEntries(Object.entries(c.alt).map(([i, q]) => [i, [r2(q[0]), r2(q[1]), r2(q[2]), r2(q[3] || M.R)]]));   // (the gates of a short cut)
   for (const v of [...o.pad, ...o.medals, ...o.rings.flat()]) if (!Number.isFinite(v)) fail(`course ${c.id}: a number is not finite`);
   lines.push(`  ${JSON.stringify(id)}: ${JSON.stringify(o)}`);
 }
