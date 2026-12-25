@@ -42,6 +42,8 @@ export class QuadTag extends Stage {
     x.fillStyle = '#ffb27a'; x.font = '800 22px -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; x.letterSpacing = '4px'; x.fillText('INTO THE LEAVES', 256, 39); x.letterSpacing = '0px'; x.fillStyle = '#f4ead8'; x.font = '800 40px -apple-system, "Segoe UI", Roboto, Arial, sans-serif'; x.fillText('QUAD TAG', 256, 80);
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; this.label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, fog: false })); this.label.renderOrder = 6; pad.add(this.label);
   }
+  // (older versions kept other things as the best: seconds, then catches. The medal stays, the best starts again)
+  get rec() { const R = super.rec; if (R.v !== 3) { R.v = 3; if (R.best !== undefined) { R.old = R.best; delete R.best; } } return R; }
   prompt(P) { if (this.on || this.g.indoors || P.y > 1.5) return null; const d = hyp(P.x - PAD[0], P.z - PAD[1]), R = this.rec; return d < 3 ? { d: Math.max(0.3, d - 0.8), label: `Play Quad Tag${R.best ? ` · best ${R.best}` : ''}`, onInteract: () => this.enter() } : null; }
   idle() {
     const g = this.g, P = g.player.pos, d = hyp(P.x - PAD[0], P.z - PAD[1]), out = g.state !== 'title' && !g.indoors && d < 220; this.pad.visible = out; if (!out) return;

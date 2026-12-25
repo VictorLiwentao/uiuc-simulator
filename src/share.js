@@ -20,7 +20,7 @@ const KEYS = ['race', 'game', 'beat', 'at'], ALSO = ['v', 'on'];   // (ALSO: mea
 // says which day it was, so that a friend who opens it tomorrow gets the same one
 export const DARES = {
   bowl: { at: [5.5, -156.5], yaw: Math.PI, max: 300, did: (n) => `rolled ${n}` }, slap: { at: [-446.4, 193.4], yaw: Math.PI, v: 2, max: 99999, did: (n) => `scored ${n.toLocaleString('en-US')}` },
-  tag: { at: [1, -67.5], yaw: 0, v: 2, max: 5000, did: (n) => `scored ${n}` },
+  tag: { at: [1, -67.5], yaw: 0, v: 2, max: 20000, did: (n) => `scored ${n}` },
   climb: { at: [-791.5, 667.5], yaw: 0, daily: true, max: 100, did: (n) => (n >= 100 ? 'rang the bell at the top' : `climbed ${n} m`) }, tower: { at: [0.8, 506.5], yaw: 0, max: 2000000, did: (n) => `scored ${n.toLocaleString()}` },
 };
 // where a link this page was opened with will start you, roughly (main.js builds the landmarks there first); null if none

@@ -15,6 +15,7 @@ import { Jobs } from './jobs.js';
 import { Online } from './online.js';
 import { Room } from './room.js';
 import { Tricks } from './tricks.js';
+import { outside } from '../interiors/out.js';
 import { freeMouse } from '../mouse.js';
 
 export class Social {
@@ -51,6 +52,8 @@ export class Social {
   name(id) { if (this.isMe(id)) return this.mp.name; const r = this.mp.peer(id); return (r && r.name) || 'A visitor'; }
   // other players we can see, as [id, remote]
   *others() { for (const [id, r] of this.mp.peers) if (r.obj.visible) yield [id, r]; }
+  // everybody who is on campus with you, also whoever cannot be seen just now (in a game of their own, in a menu)
+  company() { const now = performance.now(); let n = 0; for (const r of this.mp.peers.values()) if (r.has && now - r.seen < 30000) n++; return n; }
   othersCount() { let n = 0; for (const _ of this.others()) n++; return n; }
   // a remote's velocity for leading a throw: only while their updates are fresh (an idle player stops sending), capped
   leadVel(r) {
@@ -70,13 +73,13 @@ export class Social {
   }
   // fade-travel somewhere (steps off the board first)
   travel(x, z, yaw, then) {
-    const P = this.g.player; if (P.boarding) P.setBoard(false, true); P.sitting = false;
+    const P = this.g.player; if (!outside(this.g.interiors)) return; if (P.boarding) P.setBoard(false, true); P.sitting = false;
     const [fx, fz] = this.freeSpot(x, z);
     this.g.spawns.travel({ x: fx, z: fz, yaw: yaw ?? P.facing }, then);
   }
   // snap there now (race grids): no fade
   place(x, z, yaw) {
-    const g = this.g, P = g.player;
+    const g = this.g, P = g.player; outside(g.interiors);
     if (P.boarding) P.setBoard(false, true);
     g.sim.tp(x, z, yaw); P.speed = 0; P.vy = 0; P.pos.y = 0; P.sitting = false; g.hud.curPlace = null; g.hud.placeTimer = 0;
   }
@@ -190,6 +193,7 @@ export class Social {
   call(html, color = '#f4ead8') { const el = this.$('#soc-call'); el.innerHTML = html; el.style.color = color; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); }
   // results card: { kicker, title, sub, rows: [{ p, n, v, me }], buttons: [{ label, fn, gold }] }
   results(r) {
+    if (!this.playing()) { this.resHeld = r; return; }   // (you are in a full-screen game: shown when you come out)
     freeMouse();
     const el = this.$('#soc-res');
     el.innerHTML = `<div class="k">${r.kicker || 'Results'}</div><h2>${r.title}</h2><div class="sub">${r.sub || ''}</div>
@@ -349,6 +353,7 @@ export class Social {
     }
     this.fx.update(dt);
     this.snow.update(dt);
+    if (this.resHeld && this.playing()) { const r = this.resHeld; this.resHeld = null; this.results(r); }
     this.events.update(dt);
     this.jobs.update(dt);
     this.chat.update(dt);

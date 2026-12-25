@@ -104,6 +104,7 @@ export class Events {
     const left = (I.end - I.now) / 1000, d = Math.hypot(P.x - ev.c[0], P.z - ev.c[1]), inZone = d < ev.r;
     if (busy && this.cards.has('live' + I.slot) && !this.joined) { S.closeCard(false, 'ev-live'); }
     const solo = ev.k === 'tag' && !S.othersCount();   // (tag with nobody else online: the computer students play, any time you like, ../tag/index.js)
+    if (ev.k === 'tag' && !this.joined && g.fun && g.fun.tag.on && this.alone !== I.slot) { this.alone = I.slot; bus.emit('event', { kind: 'tag' }); }   // (that counts as having been there)
     const G = this.g.gadgets, flying = !!(G && G.air.active);   // (passing over on a line, a wing or from the cannon is not turning up: the rally used to pull you out of the air)
     if (!this.joined && inZone && !flying && S.playing() && !S.jobs.game && !S.jobs.lobby && !busy && !solo && ((ev.k !== 'rally' && !S.mp.code) || this.asked === I.slot)) this.join(I);   // (the rally puts you on its grid: only if you said yes, never for walking past the Union. In a room of your own nothing starts by itself: friends who meet on the Quad came for each other)
     if (this.joined && ev.k === 'tag' && d > ev.r + AWAY) { this.joined = false; if (S.jobs.game && S.jobs.game.event) S.jobs.finish(true); }

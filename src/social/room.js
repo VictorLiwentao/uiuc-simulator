@@ -66,7 +66,7 @@ export class Room {
   }
   hello(id) {
     const S = this.S, n = esc(S.name(id)); S.snd.invite(); this.g.hud.toast(`${n} is here`, say('H waves, Enter types. F throws the frisbee.', 'Wave and Chat are at the edge of your screen.'), 4200, { ambient: true });
-    if (!this.hostId() && !S.jobs.game && !S.jobs.lobby) S.card({ id: 'friend-game', kicker: 'Together', title: `Play tag with ${n}?`, text: `Right where you are, two minutes. More games: ${isTouch ? 'Menu › Online' : 'N'}.`, yes: 'Play tag', no: 'Later', ttl: 16, onYes: () => S.jobs.create('tag', '') });
+    if (!this.hostId() && !S.jobs.game && !S.jobs.lobby && !this.g.indoors) S.card({ id: 'friend-game', kicker: 'Together', title: `Play tag with ${n}?`, text: `Right where you are, two minutes. More games: ${isTouch ? 'Menu › Online' : 'N'}.`, yes: 'Play tag', no: 'Later', ttl: 16, onYes: () => S.jobs.create('tag', '') });
   }
   update(dt) {
     if (!this.on) return; if (this.mp.room && this.joined !== this.mp.room) { this.joined = this.mp.room; this.since = this.now(); }

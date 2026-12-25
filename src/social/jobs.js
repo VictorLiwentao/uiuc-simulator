@@ -396,7 +396,7 @@ export class Jobs {
       return;
     }
     const L = { id, kind, opt, st, roster, x: x / 10, z: z / 10, host: from, seen: performance.now() };
-    this.lobbies.set(id, L);
+    this.lobbies.set(id, L); if (st === 'live') S.closeCard(false, 'inv-' + id);
     if (this.lobby && this.lobby.id === id) {
       const me = roster.includes(S.selfId()), was = this.lobby.pending; this.lobby = { ...L, pending: !!was && !me };   // (asked to join: you wait until the host has read it, however many lists without you were sent before that)
       if (st === 'live' && !roster.includes(S.selfId()) && !this.game) { this.lobby = null; this.g.hud.toast('Too late', `${esc(S.name(from))}'s game started without you. Next time!`, 3000, { ambient: true }); return; }
@@ -440,7 +440,7 @@ export class Jobs {
     this.begin(L, performance.now() + delay, seed | 0);
   }
   begin(L, goAt, seed) {
-    const S = this.S; S.closeCard(false);
+    const S = this.S, F = this.g.fun; S.closeCard(false); if (F && F.races.run) F.races.quit();   // (your own race ends here)
     if (L.kind === 'race') { const [cid, mode] = L.opt.split(':'); const course = COURSES.find(c => c.id === cid) || COURSES[0]; this.game = new Race(this, { id: L.id, course, mode: MODES[mode] ? mode : course.mode, roster: L.roster.slice(), goAt }); }
     else if (L.kind === 'tag') this.game = new Tag(this, { id: L.id, roster: L.roster.slice(), c: [L.x, L.z], r: 32, goAt, endAt: goAt + 120000, seed });
     else this.game = new Fris(this, { id: L.id, roster: L.roster.slice(), c: [L.x, L.z], r: 30, goAt, endAt: goAt + 150000, seed });
@@ -489,10 +489,10 @@ export class Jobs {
   update(dt) {
     const S = this.S, now = performance.now();
     if (now - (this.upAt || now) > 1500) for (const L of this.lobbies.values()) L.seen = now; this.upAt = now;   // (it was this page that stood still, not the host that went quiet)
-    for (const [k, L] of this.lobbies) if (now - L.seen > 9000) { this.lobbies.delete(k); if (this.lobby && this.lobby.id === k && !this.game && !S.isMe(L.host)) { this.lobby = null; this.g.hud.toast('Lobby closed', 'Lost touch with the host.', 3000); } }
+    for (const [k, L] of this.lobbies) if (now - L.seen > 9000) { this.lobbies.delete(k); S.closeCard(false, 'inv-' + k); if (this.lobby && this.lobby.id === k && !this.game && !S.isMe(L.host)) { this.lobby = null; this.g.hud.toast('Lobby closed', 'Lost touch with the host.', 3000); } }
     if (this.lobby && !this.game && S.isMe(this.lobby.host)) { this.bcT -= dt; if (this.bcT <= 0) { this.bcT = 2; this.broadcast(); } }
     // friends (a private room): once everybody who is here is in, it starts by itself
-    { const L = this.lobby; if (L && !this.game && S.mp.code && S.isMe(L.host) && L.st === 'open' && L.roster.length > 1 && L.roster.length > S.othersCount()) { this.allIn = (this.allIn || 0) + dt; if (this.allIn > 2.5) { this.allIn = 0; this.start(); } } else this.allIn = 0; }
+    { const L = this.lobby; if (L && !this.game && S.mp.code && S.isMe(L.host) && L.st === 'open' && L.roster.length > 1 && L.roster.length > S.company()) { this.allIn = (this.allIn || 0) + dt; if (this.allIn > 2.5) { this.allIn = 0; this.start(); } } else this.allIn = 0; }
     // countdown for tag / frisbee (races run their own)
     if (this.game && this.countdown) { const left = (this.countdown - now) / 1000, n = Math.ceil(left); if (left > 0 && n <= 3 && n !== this.lastN) { this.lastN = n; S.count(n, false, KINDS[this.game.kind]); } if (left <= 0) { this.countdown = null; S.count('GO!', true); } }
     if (this.game) this.game.update(dt);

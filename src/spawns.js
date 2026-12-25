@@ -491,7 +491,7 @@ export class Spawns {
     if (!f) { f = document.createElement('div'); f.id = 'fade'; f.style.cssText = 'position:fixed;inset:0;background:#0d1a30;opacity:0;pointer-events:none;transition:opacity 0.35s;z-index:40'; document.body.appendChild(f); }
     f.style.opacity = 1; this.going = true;   // (nothing to press E at any more: a race started now would be taken away with you)
     setTimeout(() => {
-      this.going = false;
+      this.going = false; if (g.fun && g.fun.races.run) g.fun.races.quit();
       g.sim.tp(s.x, s.z, s.yaw); g.player.setBike(false); g.player.speed = 0;
       g.hud.curPlace = null; g.hud.placeTimer = 0;
       bus.emit('travel', { name: s.name || '', x: s.x, z: s.z, via: 'fade' });

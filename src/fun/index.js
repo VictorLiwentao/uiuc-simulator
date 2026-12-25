@@ -145,7 +145,7 @@ export class Fun {
     }
     return best;
   }
-  busy() { return !!(this.room || this.races.run || this.golf.round || this.chime.on || this.stages.some(m => m.on) || this.quests.timed()); }
+  busy() { return !!(this.room || this.races.run || this.races.finale || this.golf.round || this.chime.on || this.stages.some(m => m.on) || this.quests.timed()); }
   // are you taken: in a game (online ones too, if online is asked for), indoors or underground, or late for class? Then what the campus
   // outside has to offer (event cards and markers, travel tips, the daily card) waits
   taken(online) { const g = this.g, A = g.activities, J = g.social && g.social.jobs; return this.busy() || !!g.indoors || !!(g.space && g.space.on) || !!(A && A.pp) || !!(online && J && J.busy()); }

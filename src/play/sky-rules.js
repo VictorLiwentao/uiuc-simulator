@@ -19,7 +19,7 @@ export function over(roof, x0, z0, x1, z1, clear) { const n = max(1, Math.ceil(h
 // P: { x, y, z, vx, vz } of whoever flies
 export class Trail {
   constructor(roof, P, rnd = Math.random) { this.roof = roof; this.rnd = rnd; this.suit = !!P.suit; this.wide = P.suit ? 1.45 : 1; this.n = 0;   // (in the Illini Suit you swing: between the roofs, not over them, and with less to steer by)
-    this.t = 0; this.over = false; this.side = rnd() < 0.5 ? -1 : 1; this.list = []; const a = YAW(P.vx, P.vz), v = hypot(P.vx, P.vz); this.next(P.x, P.y, P.z, a, v, 0.3); this.next(this.list[0].x, this.list[0].y, this.list[0].z, this.list[0].a, v, 1); }
+    this.t = 0; this.over = false; this.side = rnd() < 0.5 ? -1 : 1; this.list = []; this.missed = []; const a = YAW(P.vx, P.vz), v = hypot(P.vx, P.vz); this.next(P.x, P.y, P.z, a, v, 0.3); this.next(this.list[0].x, this.list[0].y, this.list[0].z, this.list[0].a, v, 1); }
   get gold() { return S.trail.n - 1; }
   next(x, y, z, a, v, turn) {
     const T = S.trail, i = this.n + this.list.length; if (i >= T.n) return; const d = max(T.dist[0], min(T.dist[1], v * T.ahead)), r = this.rnd, U = this.suit; if (r() < 0.7) this.side = -this.side;
@@ -30,7 +30,7 @@ export class Trail {
   // one step: 'pop' (this.got is the one), 'gold' for the last, 'gone' when you have let it go
   step(dt, P) {
     this.t += dt; const T = S.trail, o = this.list[0]; if (!o) { this.over = true; return ''; } const v = hypot(P.vx, P.vz), r = this.list.find((q, k) => (k === 0 || this.n > 0) && hypot(q.x - P.x, q.z - P.z) < T.reach * this.wide && abs(q.y - P.y) < T.tall * this.wide);
-    if (r) { this.got = r; while (this.list[0] !== r) { this.list.shift(); this.n++; } this.list.shift(); this.n++; this.lateT = 0; if (r.gold) { this.over = true; return 'gold'; } const l = this.list[this.list.length - 1] || r; while (this.list.length < 2 && this.n + this.list.length < T.n) { const q = this.list[this.list.length - 1] || l; this.next(q.x, q.y, q.z, q === r ? YAW(P.vx, P.vz) : q.a, v, 1); } return 'pop'; }
+    if (r) { this.got = r; while (this.list[0] !== r) { this.missed.push(this.list.shift()); this.n++; } this.list.shift(); this.n++; this.lateT = 0; if (r.gold) { this.over = true; return 'gold'; } const l = this.list[this.list.length - 1] || r; while (this.list.length < 2 && this.n + this.list.length < T.n) { const q = this.list[this.list.length - 1] || l; this.next(q.x, q.y, q.z, q === r ? YAW(P.vx, P.vz) : q.a, v, 1); } return 'pop'; }
     // gone by, or gone another way: it waits a little
     const dx = o.x - P.x, dz = o.z - P.z, d = hypot(dx, dz), closing = (dx * P.vx + dz * P.vz) / (d * max(v, 1)); this.lateT = closing < 0.25 || v < 2 ? (this.lateT || 0) + dt : max(0, (this.lateT || 0) - dt * 2);
     if (this.lateT > T.late || d > 260) { this.over = true; return 'gone'; } return '';

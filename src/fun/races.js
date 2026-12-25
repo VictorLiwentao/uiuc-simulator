@@ -162,7 +162,7 @@ export class Races {
       this.stars = new THREE.InstancedMesh(new THREE.ExtrudeGeometry(s, { depth: 0.24, bevelEnabled: true, bevelSize: 0.1, bevelThickness: 0.1, bevelSegments: 1 }).translate(0, 0, -0.12), new THREE.MeshStandardMaterial({ color: '#ff9d00', emissive: '#c85a00', roughness: 0.5, metalness: 0, envMapIntensity: 0.3, fog: false }), 20); this.stars.count = 0; this.stars.frustumCulled = false; this.stars.name = 'speed-stars'; this.stars.castShadow = true; g.scene.add(this.stars); }
     this.chev = new THREE.InstancedMesh(ch, new THREE.MeshBasicMaterial({ color: new THREE.Color('#c9f4ff'), transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true }), 14);
     this.chev.setColorAt(0, new THREE.Color()); this.chev.count = 0; this.chev.frustumCulled = false; this.chev.renderOrder = 3; g.scene.add(this.chev);
-    this.courses = COURSES; this.rivals = []; this.la = {}; this.finale = null;
+    this.courses = COURSES; this.rivals = []; this.la = {}; this.finale = null; this.kind_ = {};
     this.ghost = this.buildGhost(MINE); this.ghost.visible = false; g.scene.add(this.ghost);
     // another player's run: amber, with a tag over it (built now, hidden, so its shaders compile with the rest at load)
     this.other = this.buildGhost(THEIRS, true); this.other.visible = false; g.scene.add(this.other);
@@ -177,7 +177,12 @@ export class Races {
     this.shows = {};   // (the suit race's own scenery, made the first time you come near: swing-show.js)
     this.run = null; this.o = new THREE.Object3D(); this.col = new THREE.Color(); this.tmp = new THREE.Vector3(); this.tmp2 = new THREE.Vector3();
   }
-  rec(id) { return this.fun.s.races[id] || (this.fun.s.races[id] = { v: (COURSES.find(c => c.id === id) || {}).v }); }
+  rec(id) {
+    const c = COURSES.find(c => c.id === id), R = this.fun.s.races[id] || (this.fun.s.races[id] = { v: (c || {}).v });
+    // (medal times have become kinder: what your best time is worth today, you have)
+    if (c && R.best && R.v === c.v && !this.kind_[id]) { this.kind_[id] = 1; const o = ['gold', 'silver', 'bronze'], i = c.medals.findIndex(m => R.best <= m), h = o.indexOf(R.medal); if (i >= 0 && (h < 0 || i < h)) R.medal = o[i]; }
+    return R;
+  }
   // which way each ring faces, and what going past it costs
   orient(c) {
     const from = c.from || [c.pad[0], 1, c.pad[1]], pts = [from, ...c.rings];
@@ -266,8 +271,11 @@ export class Races {
     }
     return null;
   }
+  // something is still on its way (the balloons, the suit): the race starts when it is there, if you are too
+  later(p, c, again, no) { const at = this.g.player.pos.clone(); p.then(() => { if (!this.run && this.g.state === 'play' && !this.g.indoors && this.g.player.pos.distanceTo(at) < 12) this.start(c, again); }, no); }
   start(c, again = false) {
     const fun = this.fun, g = this.g, P = g.player;
+    if (g.social && g.social.jobs.game) { g.hud.toast('Busy', 'Finish your current game first.', 2500); return; }
     if (g.activities.pp) { g.hud.toast('Not now', 'Finish your passing period first!', 3000); return; }
     if (fun.golf.round) fun.golf.end(true);
     if (fun.quests.timed()) { g.hud.toast('Busy', 'Finish your timed quest first!', 3000); return; }
@@ -279,12 +287,12 @@ export class Races {
     else if (mode === 'bike') { if (!P.riding && !P.setBike(true)) { g.hud.toast('Not yet', 'Come down to the ground first, then get on the bike.', 2600); return; } }
     else {
       if (!G || G.tf.busy) return;
-      if (!G.suit.on && !G.suit.ready(P.char)) { G.suit.prepare(P.char).then(() => { if (!this.run && g.state === 'play') this.start(c, again); }); return; }
+      if (!G.suit.on && !G.suit.ready(P.char)) { this.later(G.suit.prepare(P.char), c, again); return; }
       if (!G.suit.on) G.setSuit(true);
       if (!G.suit.on) { g.hud.toast('Not yet', 'Come down to the ground first, then suit up.', 2600); return; }
       if (G.suit.boosted) G.setBoosted(false);
     }
-    const sc = c.hooks ? this.shows[c.id] : null, show = sc && sc.w; if (c.hooks && !show) { this.scenery(c).then(() => { if (!this.run && g.state === 'play') this.start(c, again); }, () => g.hud.toast('Not yet', 'The balloons did not load. Check your connection and try again.', 3000)); return; }
+    const sc = c.hooks ? this.shows[c.id] : null, show = sc && sc.w; if (c.hooks && !show) { g.hud.toast('One moment', 'Filling the balloons. The race starts by itself.', 3000); this.later(this.scenery(c), c, again, () => g.hud.toast('Not yet', 'The balloons did not load. Check your connection and try again.', 3000)); return; }
     const f = c.rings[0], yaw = Math.atan2(f[0] - c.pad[0], -(f[2] - c.pad[1]));
     P.pos.set(c.pad[0], mode === 'board' ? 0.75 : 0, c.pad[1]); P.facing = yaw; g.rig.yaw = yaw; g.rig.pitch = 0.1; P.speed = 0; P.vy = 0; P.bvel.set(0, 0, 0);
     if (c.from) {   // up on the roof's edge, held there until GO
@@ -333,7 +341,7 @@ export class Races {
   restart() { const c = this.run && this.run.c; if (!c) return; this.stop(); this.start(c, true); }
   quit() { if (!this.run) return; bus.emit('race', { id: this.run.c.id, phase: 'quit' }); this.stop(); this.g.hud.toast('Race', 'Race abandoned. The pad is always there.', 2600); }
   stop() {
-    this.stars.count = 0; if (this.run) { if (this.run.street) this.run.street.close(); this.g.player.bm.race = false; document.body.classList.remove('swing-race'); if (this.g.activities && this.g.activities.traffic) this.g.activities.traffic.race = null; const A = this.g.activities, G = this.g.gadgets; this.g.player.boost = A && A.luck > 0 ? 1.12 : 1; if (G) { G.hooks = null; G.air.still = false; } if (this.run.show) this.after = { w: this.run.show, t: 0 }; }
+    this.stars.count = 0; if (this.run) { if (this.run.street) this.run.street.close(); this.g.player.bm.race = false; document.body.classList.remove('swing-race'); if (this.g.activities && this.g.activities.traffic) this.g.activities.traffic.race = null; const A = this.g.activities, G = this.g.gadgets; this.g.player.boost = A && A.luck > 0 ? 1.12 : 1; if (G) { G.hooks = null; G.air.still = false; } if (this.run.show) { this.after = { w: this.run.show, t: 0 }; for (const x of this.run.show.riders) x.line.off(); } }
     for (const v of this.rivals) v.a.hide(); this.chev.count = 0;
     this.run = null; this.rings.count = 0; this.portal.visible = false; this.arrow.visible = false; this.ghost.visible = false; this.other.visible = false;
     this.fun.gameHud.close(this);
@@ -474,7 +482,8 @@ export class Races {
       if (!c.from) { P.pos.x = c.pad[0]; P.pos.z = c.pad[1]; } if (r.mode === 'board') P.pos.y = Math.min(P.pos.y, 0.9); P.stun = 0.12; P.speed = 0; P.bvel.set(0, 0, 0);
       const n = Math.ceil(-r.t), nb = Math.ceil(-before);
       if (n !== nb && n >= 1 && n <= 3) { fun.ui.countdown(String(n)); fun.sfx.beep(); }
-      if (!(I.isSprint() || (r.show && (I.keys.has('Space') || G.mouse.r || G.mouse.l || G.ui.touch.swing)))) r.rocket = null;                                    // not holding boost
+      const early = r.show ? ['Space', 'ShiftLeft', 'ShiftRight'].some(k => I.keys.has(k)) || G.mouse.r || G.mouse.l || G.ui.touch.swing : I.isSprint();   // (up on the roof: what swings, never a thumb that only pushes forward)
+      if (!early) r.rocket = null;                                    // not holding boost
       else if (r.t <= -0.5) r.rocket = false;                                 // held too early: no rocket
       else if (r.rocket === null) r.rocket = true;                            // pressed inside the window
       if (r.t >= 0) {
@@ -492,7 +501,7 @@ export class Races {
         r.t = 0; r.prev.copy(P.pos); r.pf = this.pose(); if (r.rocket === true) flowOn(r.flow, 'start');
       }
       if (!r.clear && r.t > -1.4) {   // (before GO, so no frame of the start is a long one)
-        r.clear = true; if (r.mode === 'bike') bendLine(c.line, (x, z) => { g.trees.forEachNear(x, z, 1.5, (tx, tz) => { const dx = x - tx, dz = z - tz, d = Math.hypot(dx, dz) || 0.01; if (d < 1.4) { x = tx + dx / d * 1.4; z = tz + dz / d * 1.4; } }); return g.collision.resolve(x, z, 1.1, 0); }); else clearLine(c.line, (x, z, y) => { const w = g.collision.inside(x, z, y); return w ? w.h || 12 : 0; });   // (over any roof the smooth line would cut)
+        r.clear = true; if (r.mode === 'bike') bendLine(c.line, (x, z) => { g.trees.forEachNear(x, z, 1.5, (tx, tz) => { const dx = x - tx, dz = z - tz, d = Math.hypot(dx, dz) || 0.01; if (d < 1.4) { x = tx + dx / d * 1.4; z = tz + dz / d * 1.4; } }); return g.collision.resolve(x, z, 1.1, 0); }); else if (!r.show) clearLine(c.line, (x, z, y) => { const w = g.collision.inside(x, z, y); return w ? w.h || 12 : 0; });   // (not the suit race: it starts inside a building's outline, and its rivals fly recordings measured on the line as it is; over any roof the smooth line would cut)
       }
       this.moveRivals(dt, r); this.guide(r); if (r.mode === 'board' && r.clear) this.starry(dt, r); if (r.show) r.show.update(dt, null, 0, null); else this.drawRings(dt); this.fun.gameHud.set(fmtTime(0));
       return;

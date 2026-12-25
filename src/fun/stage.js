@@ -3,6 +3,7 @@
 //   class MyGame extends Stage { constructor(fun) { super(fun, { id, name, line, css, html }) } }
 // and it brings: make() once, start(first), each(dt) every frame, camera(dt, c), key(code, down, again) -> true if it was its key,
 // put() where the player stands afterwards. enter(), leave(), say(), hint() and result() are here.
+import { outside } from '../interiors/out.js';
 import * as THREE from 'three';
 import { isTouch } from '../config.js';
 import { byHand } from '../input.js';
@@ -42,10 +43,10 @@ export class Stage {
   get rec() { const s = this.fun.s; return s[this.id] || (s[this.id] = {}); }
   key() { return false; } prompt() { return null; }
   enter(...a) {
-    const g = this.g, fun = this.fun; if (this.on) return false; if (fun.races.run || fun.golf.round) { g.hud.toast('Busy', 'Finish what you\'re doing first.', 2500); return false; }
+    const g = this.g, fun = this.fun; if (this.on) return false; if (fun.races.run || fun.golf.round || (g.activities && g.activities.pp) || (fun.quests && fun.quests.timed()) || (g.social && g.social.jobs.busy())) { g.hud.toast('Busy', 'Finish what you\'re doing first.', 2500); return false; }   // (a passing period, a timed quest, a game with friends: they would go on without you)
     // under the open sky unless opt.inside: out of the building that is still around you, and not while a door is opening (its room would be drawn over the game)
-    const I = g.interiors; if (I && !this.opt.inside) { if (!I.busy && I.inside) I.exit({ instant: true, keepPos: true }); if (I.inside || (I.busy && !I.dawn)) return false; }
-    if (g.player.boarding) g.player.dismount(true); if (g.player.riding) g.player.setBike(false);
+    if (!this.opt.inside && !outside(g.interiors)) return false;
+    const A = g.gadgets && g.gadgets.air; if (A && A.mode) A.toGround(); if (g.player.boarding) g.player.dismount(true); if (g.player.riding) g.player.setBike(false);
     this.on = true; this.prev = g.state === 'chimes' ? 'play' : g.state; g.state = 'chimes'; freeMouse(); if (g.input.showTouch) g.input.showTouch(false); g.hud.root.classList.add('hidden'); if (this.mark) this.mark.visible = false;
     if (!this.el) this.dom(); if (!this.made) { this.made = true; this.make(...a); }
     this.seen = g.player.obj.visible; this.cam0 = { p: g.camera.position.clone(), q: g.camera.quaternion.clone(), fov: g.camera.fov }; this.fov = g.camera.fov;
@@ -53,7 +54,7 @@ export class Stage {
     fun.sfx.secret(); fun.bump(this.id); this.start(true, ...a); return true;
   }
   leave() {
-    if (!this.on) return; const g = this.g, P = g.player; this.on = false; if (this.card) { const c = this.card; this.card = null; c.close(); } this.blur(); this.el.classList.remove('on', 'end', 'in'); this.ui.name.classList.remove('on'); this.ui.tip.classList.remove('on');
+    if (!this.on) return; const g = this.g, P = g.player; this.on = false; this.pay(); if (this.card) { const c = this.card; this.card = null; c.close(); } this.blur(); this.el.classList.remove('on', 'end', 'in'); this.ui.name.classList.remove('on'); this.ui.tip.classList.remove('on');
     removeEventListener('keydown', this.onKey, true); removeEventListener('keyup', this.offKey, true); removeEventListener('blur', this.blur); if (this.end) this.end();
     P.obj.visible = this.seen !== false; P.vel.set(0, 0, 0); P.speed = 0; P.vy = 0; P.onGround = true; const yaw = this.put(P); P.obj.position.copy(P.pos); if (yaw !== undefined) { P.facing = yaw; g.rig.yaw = yaw; } g.rig.pitch = 0.1; g.rig.hasHead = false; g.rig.setNear(g.rig.near0); g.camera.up.set(0, 1, 0); g.camera.fov = g.rig.fovBase; g.camera.updateProjectionMatrix();
     g.hud.root.classList.remove('hidden'); if (g.input.showTouch) g.input.showTouch(true); if (g.state === 'chimes') g.state = this.prev || 'play';
@@ -66,17 +67,19 @@ export class Stage {
   say(t, small = '', cls = '') { const e = this.ui.shout; e.innerHTML = `${t}${small ? `<small>${small}</small>` : ''}`; e.className = 'shout ' + cls; void e.offsetWidth; e.classList.add('go'); }
   hint(t, sec = 4) { this.ui.tip.innerHTML = t; this.ui.tip.classList.add('on'); this.tipT = sec; }
   hush() { this.tipT = 0; this.ui.tip.classList.remove('on'); }
+  // what a round earned, once: with its card, or without when you are off before the card is up
+  pay() { const n = this.owed; this.owed = 0; if (n) this.fun.award(n, this.opt.name, { noFx: true }); }
   // the result: how many points, the medals [[name, points]...], what the rows say. The medal and the best are kept, the acorns come once for each medal
   settle(score, medals, { per = 5, first = 30, less = false } = {}) {
     const R = this.rec, fun = this.fun, medal = (medals.find(m => (less ? score <= m[1] : score >= m[1])) || ['none'])[0], had = R.best, best = had === undefined || (less ? score < had : score > had); let pts = Math.round(per ? score / per : 0) + (R.rounds ? 0 : first);
-    if (ORDER.indexOf(medal) > ORDER.indexOf(R.medal || 'none')) { pts += PRIZE[medal]; R.medal = medal; } R.rounds = (R.rounds || 0) + 1; if (best) R.best = score; fun.save(); const next = [...medals].reverse().find(m => (less ? score > m[1] : score < m[1])); bus.emit(this.id, { phase: 'done', score }); return { score, medal, best: best && had !== undefined, pts, next };
+    if (ORDER.indexOf(medal) > ORDER.indexOf(R.medal || 'none')) { pts += PRIZE[medal]; R.medal = medal; } R.rounds = (R.rounds || 0) + 1; if (best) R.best = score; fun.save(); const next = [...medals].reverse().find(m => (less ? score > m[1] : score < m[1])); bus.emit(this.id, { phase: 'done', score }); this.pay(); this.owed = pts; this.owedT = 4; return { score, medal, best: best && had !== undefined, pts, next };
   }
   result(r, { title, big, small = '', rows = [], again = 'Again', fmt = String }) {
     this.el.classList.add('end'); this.hush(); const L = [...rows], S = this.g.share, vs = S && S.versus(this.opt.game, r.score); if (vs) L.unshift(['Your friend', fmt(vs.beat)]); if (r.next) L.push([`${cap(r.next[0])} medal`, fmt(r.next[1])]);
     this.card = this.fun.ui.card(`<div class="k">${this.opt.name}</div><h2>${title}</h2>${r.medal === 'none' ? '' : `<div class="medal" style="background:${MEDAL[r.medal]}">${r.medal[0].toUpperCase()}</div>`}<div class="big">${big}</div>${small ? `<div class="k" style="opacity:.8">${small}</div>` : ''}${vs && vs.won ? '<div class="nb">You beat your friend!</div>' : r.best ? '<div class="nb">Best so far</div>' : ''}<div class="rows">${L.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div><div class="rew">${ACORN}+${r.pts}</div>`,
-      [{ label: again, key: 'R', code: 'KeyR', gold: true, fn: () => { this.card = null; if (this.on) this.again(); } }, ...this.fun.games.onward(this.opt.game, () => { this.card = null; this.leave(); }), { label: 'Leave', key: 'Esc', code: 'Escape', fn: () => { this.card = null; this.leave(); } }]); if (S && r.score > 0) this.fun.ui.dare(this.card, (b) => S.game(this.opt.game, r.score, b)); setTimeout(() => this.fun.award(r.pts, this.opt.name, { noFx: true }), 400);
+      [{ label: again, key: 'R', code: 'KeyR', gold: true, fn: () => { this.card = null; if (this.on) this.again(); } }, ...this.fun.games.onward(this.opt.game, () => { this.card = null; this.leave(); }), { label: 'Leave', key: 'Esc', code: 'Escape', fn: () => { this.card = null; this.leave(); } }]); if (S && r.score > 0) this.fun.ui.dare(this.card, (b) => S.game(this.opt.game, r.score, b)); this.owedT = 0.4;
   }
-  update(dt) { this.t += dt; if (!this.on) { if (this.idle) this.idle(dt); return; } if (this.tipT > 0 && (this.tipT -= dt) <= 0) this.ui.tip.classList.remove('on'); this.each(dt); if (this.on) this.lens(dt); }
+  update(dt) { this.t += dt; if (this.owed && (this.owedT -= dt) <= 0) this.pay(); if (!this.on) { if (this.idle) this.idle(dt); return; } if (this.tipT > 0 && (this.tipT -= dt) <= 0) this.ui.tip.classList.remove('on'); this.each(dt); if (this.on) this.lens(dt); }
   // the camera: camera(dt, c) places it and says how wide it sees
   lens(dt) {
     const g = this.g, c = g.camera, f = this.camera(dt, c); if (f && Math.abs(c.fov - f) > 0.01) { c.fov = f; c.updateProjectionMatrix(); } const R = g.rig; (R._nearAt || (R._nearAt = new THREE.Vector3())).copy(c.position); R.setNear(0.3);

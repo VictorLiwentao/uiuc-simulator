@@ -244,7 +244,7 @@ export class Air {
       if (!B) { const hz = Math.hypot(v.x, v.z); if (hz > 1) { const k = g * (perfect ? 2.6 : 1.4) / hz; v.x += v.x * k; v.z += v.z * k; } }   // the boost goes forward
     }
     if (v.length() > this.maxV) v.setLength(this.maxV);
-    const hk = this.hook; this.setMode('air'); if (hk) H.hooks.let(hk.i, how, v, this.com);
+    const hk = this.hook; this.setMode('air'); if (hk && H.hooks) H.hooks.let(hk.i, how, v, this.com);   // (none: the race was given up while you hung there)
     H.audio.release(perfect, this.row);
     if (good) this.tell(perfect ? 'perfect' : 'release');
     if (perfect) { this.startFlip(); this.punch = 7; H.ui.perfect(); }

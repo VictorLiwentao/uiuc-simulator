@@ -55,6 +55,7 @@ export class Sky {
   // ------------------------------------------------------------------ balloons
   trail(dt, M) {
     const R = this.r, ev = R.step(dt, M), X = this.g.fun.fx, s = this.T.snd;
+    for (const o of R.missed.splice(0)) this.letGo(o);   // (flown past on the way to the next: up they go)
     if (ev === 'pop' || ev === 'gold') {
       const o = R.got, gold = ev === 'gold', n = R.n; if (o.m) { o.m.visible = false; o.m.userData.o = null; o.m = null; }
       this.T.add('balloon', gold ? 'Golden Balloons' : `Balloons ${n} of ${S.trail.n}`, gold ? 260 : 50 + n * 15); if (s) s.burst(n, gold);

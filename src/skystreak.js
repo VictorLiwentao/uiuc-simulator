@@ -146,10 +146,11 @@ export class SkyStreak {
     if (MOVES[kind]) this.add(kind);
   }
   add(kind, name, pts) {
-    const M = MOVES[kind]; if (!M) return; if (GROUND[kind]) this.free = true;
+    const M = MOVES[kind]; if (!M) return;
     if (this.st !== 'off' && ((M.link && this.lastK === kind) || (M.cd && this.T - this.at[kind] < M.cd))) return;
     if (this.st === 'off') this.begin();
     else if (this.st === 'roof') { this.st = 'live'; if (kind !== 'touch') this.add('touch'); }   // off the roof again before it banked
+    if (GROUND[kind]) this.free = true;
     const H = this.hist, h = this.hi, over = M.auto && [1, 2, 3].every((i) => H[(h + 5 - i) % 5] === kind);   // (what goes on without you, a fourth time in a row, still scores a little but keeps nothing going)
     let p = pts ?? M.pts, ch = LINK, fresh = false;
     if (!M.link) {
