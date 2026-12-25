@@ -39,6 +39,11 @@ for (const k of Object.values(FROM_MOVE)) ok(GROUND[k], `a move that counts: ${k
   P.speed = 7; for (let i = 0; i < 12; i++) s.add('leaf'); ok(s.peek().mult <= 2, `one and the same is no combo (x${s.peek().mult})`); const all = s.base; s.crash(); ok(sent.at(-1).phase !== 'drop' && s.s.drops === 1 && s.base === Math.round(all / 2), 'a crash keeps half');
   s.add('tri'); s.add('leap'); bus.emit('move', { k: 'jump3' }); bus.emit('move', { k: 'dive' }); ok(s.n === 4, 'the moves on foot count'); game.fun.busy = () => true; run(0.1); ok(s.peek().st === 'off', 'a race ends it without a word'); }
 
+// ---- the frisbee: who it goes to, how it gets there
+{ const { mark, path, flightTime, D } = await import('../src/play/disc.js'); const A = { x: 0, z: -12 }, B = { x: 3, z: -10 }, C2 = { x: 0, z: 12 }, far = { x: 0, z: -40 };
+  ok(mark([A, B, C2, far], 0, 0, 0) === A, 'the one in the middle of the view'); ok(mark([C2, far], 0, 0, 0) === null, 'nobody behind you or far away'); ok(mark([A, B], 0, 0, 0, (a) => a !== A) === B, 'the next one if the first is busy');
+  const p = [0, 0, 0], a = [0, 1.3, 0], b = [0, 1.35, -20]; path(a, b, 0, 1.5, p); ok(hyp(p[0], p[2]) < 1e-6, 'starts in your hand'); path(a, b, 1, 1.5, p); ok(hyp(p[0], p[2] + 20) < 1e-6 && Math.abs(p[1] - 1.35) < 1e-6, 'ends in theirs'); let top = 0; for (let t = 0; t <= 1; t += 0.05) { path(a, b, t, 1.5, p); top = Math.max(top, p[1]); } ok(top > 2 && top < 4, `floats (${top.toFixed(1)} m)`); ok(flightTime(20, D.speed) < 2 && flightTime(6, D.speed) > 0.6, 'not too fast to see, not too slow to wait for'); }
+
 // ---- on the campus
 if (process.env.FINDS_CAMPUS && fs.existsSync(process.env.FINDS_CAMPUS)) {
   const { load } = await import('./finds/campus.mjs'), { road } = await import('./finds/reach.mjs'), { core, clearOf } = await import('./play/rules.mjs'); const W = load();

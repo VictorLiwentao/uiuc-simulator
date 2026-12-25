@@ -424,6 +424,6 @@ export class Activities {
       } else P.setBike(!P.riding);
     }
     if (P.notice) { this.hud.toast(P.notice[0], P.notice[1], 2200); P.notice = null; }
-    if (g.input.wasPressed('KeyF') && this.frisbee.state === 'held' && !P.riding && !P.boarding) { this.frisbee.throw(P.pos, g.rig.yaw, g.rig.pitch); }
+    if (g.input.wasPressed('KeyF') && (this.frisbee.state === 'held' || this.frisbee.state === 'rally') && !P.riding && !P.boarding && !(g.toys && g.toys.disc.throw())) { this.frisbee.throw(P.pos, g.rig.yaw, g.rig.pitch); }
   }
 }
