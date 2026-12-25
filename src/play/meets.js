@@ -160,7 +160,8 @@ export class Meets {
   bye() { this.br = null; this.fam.visible = false; }
   broodGo(dt, P, d) {
     const r = this.r, s = this.T.snd, B = this.br, M = this.nest; if (!M) { const a = this.ahead(); this.nest = nest(this.free, this.grass, P.pos.x, P.pos.z, a); if (!this.nest && this.t > 3) { this.leave(); return; } }
-    if (this.st === 'come') { B.step(dt, r.x, r.z); if (this.come(dt, P, d) && this.nest) { this.st = 'walk'; this.t = 0; B.t = 0; B.rush = false; B.mum = this.nest; this.lift({ x: this.nest.x, z: this.nest.z, r: 1.3 }); this.say(r, pick(SAY.brood)); this.a.waveT = 1; if (s) { s.hey(); s.peep(4); } } this.family(dt, r.x, r.z); return; }
+    if (this.st === 'come') { B.step(dt, r.x, r.z); if (this.come(dt, P, d) && this.nest) { this.nest = nest(this.free, this.grass, P.pos.x, P.pos.z, this.ahead()) || this.nest; this.st = 'walk';   // (chosen again from where you stand by now: a straight way there)
+      this.t = 0; B.t = 0; B.rush = false; B.mum = this.nest; this.lift({ x: this.nest.x, z: this.nest.z, r: 1.3 }); this.say(r, pick(SAY.brood)); this.a.waveT = 1; if (s) { s.hey(); s.peep(4); } } this.family(dt, r.x, r.z); return; }
     if (this.st === 'walk') {
       const n0 = B.home, ev = B.step(dt, P.pos.x, P.pos.z), c = B.astray(P.pos.x, P.pos.z), y = this.g.surface ? this.g.surface.height(M.x, M.z) : 0;
       if (ev === 'lost' || ev === 'stray') { if (s) s.peep(3); if (!this.told || this.t - this.told > 9) { this.told = this.t; this.say(r, pick(ev === 'lost' ? SAY.fast : SAY.stray)); } } else if (ev === 'back') { if (s) s.peep(1); if (this.g.fun.fx) this.g.fun.fx.burst('star', P.pos.x, 0.5 + P.pos.y, P.pos.z, 4, { speed: 1.6, size: 0.18, life: 0.4 }); }
