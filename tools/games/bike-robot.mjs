@@ -8,6 +8,7 @@ export const RIDERS = {
   ace: { rocket: 1, sprint: 1, skid: 0, hop: 0, lag: 0.02, off: 0, look: 0.8 },                     // the same two keys, steered without a fault: still no gold
   beginner: { rocket: 0.2, sprint: 0.6, skid: 0.35, hop: 0.4, lag: 0.3, off: 0.14, look: 0.75, late: 0.35, brake: 0.3 },   // now and then a skid, often let go of too soon or too late
   steady: { rocket: 0.5, sprint: 0.85, skid: 0.8, hop: 0.75, lag: 0.22, off: 0.08, look: 0.8, late: 0.2, brake: 0.5 },
+  thumb: { rocket: 0.3, sprint: 1, skid: 0.6, hop: 0.6, lag: 0.25, off: 0.1, look: 0.75, late: 0.25, brake: 0.3 },   // on a phone: the stick always pushed right out, so always sprinting
   good: { rocket: 0.9, sprint: 1, skid: 1, hop: 0.95, lag: 0.15, off: 0.04, look: 0.85, late: 0.08, brake: 1, wise: true, cut: 0.5 },   // keeps legs for the straights
 };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
