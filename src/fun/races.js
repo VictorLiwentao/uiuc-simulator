@@ -80,7 +80,7 @@ const KINDS = ['car', 'bus'];
 const TELL = { out: 'Let go!', keep: `Keep holding ${say('<kbd>Space</kbd>', '<b>Hop</b>')}`, skid: `Hold ${say('<kbd>Space</kbd>', '<b>Hop</b>')} and turn: skid!`, hop: say('Tap <kbd>Space</kbd> to hop', 'Tap <b>Hop</b> now'),
   ease: say('Ease off: let go of <kbd>Shift</kbd>', 'Ease off: bring the stick in'),
   legs: say('Let go of <kbd>Shift</kbd>: save your legs', 'Bring the stick in: save your legs'), tired: 'Out of breath: pedal easy for a moment',
-  go: { suit: say('Hold <kbd>Space</kbd> right on GO!', 'Hold <b>Swing</b> right on GO!'), any: say('Hold <kbd>Shift</kbd> right on GO!', 'Push the stick right on GO!') }, soon: 'Too soon! Let go, then right on GO!' };
+  go: { suit: say('Hold <kbd>Space</kbd> right on GO!', 'Hold <b>Swing</b> right on GO!'), any: say('Hold <kbd>Shift</kbd> right on GO!', 'Push the stick all the way up on GO!') }, soon: 'Too soon! Let go, then again on GO!' };
 const whole = (t) => fmtTime(t).replace(/\.00$/, '');   // (a medal's time is a whole second)
 const LOUD = 3.2;   // the ring's note over the race music (npm run sound)
 const ORD = ['1st', '2nd', '3rd', '4th'], KICKED = { speed: 0.6, size: 0.22, life: 0.45, colors: ['#9fe8ff', '#ffe2a0'] };

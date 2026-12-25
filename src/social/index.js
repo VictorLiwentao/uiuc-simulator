@@ -160,14 +160,17 @@ export class Social {
   // right when it was earned, unless a race or other timed game is holding it back)
   // c: a card that is news, not somebody asking you, also waits its turn (hud.turn: nothing else being said, no combo going)
   holdCards(c) { const g = this.g, F = g.fun, P = g.progress, now = performance.now(); if (c && (c.prio || 0) < 2 && !g.hud.turn('card', c.since || (c.since = now))) return true; return !!(F && F.splashing && (F.splashing() || F.hands())) || !!(P && P.q && !(F && F.busy())); }
+  // cards waiting their turn, the most pressing first: none is lost. An invitation or an event gone by is not worth showing any more
+  hold(c) { const Q = this.held = (this.held || []).filter(h => h.id !== c.id); c.since = c.since || performance.now(); Q.push(c); Q.sort((a, b) => (b.prio || 0) - (a.prio || 0)); return true; }
+  outranked(c) { const cur = this.cardCur; return !!cur && cur.id !== c.id && ((cur.prio || 0) > (c.prio || 0) || (!cur.prio && !c.prio)); }
+  nextCard() {
+    const Q = this.held; if (!Q || !Q.length) return; const now = performance.now();
+    for (let i = 0; i < Q.length; i++) { const c = Q[i]; if (c.prio && now - c.since > 90000) { Q.splice(i--, 1); continue; } if (this.outranked(c) || this.holdCards(c)) continue; Q.splice(i, 1); this.card(c); return; }
+  }
   card(c) {
-    if (this.holdCards(c)) {   // the card shows once the moment is over (update)
-      const h = this.cardHeld; if (!h || h.id === c.id || (c.prio || 0) >= (h.prio || 0)) this.cardHeld = c;
-      return true;
-    }
-    const cur = this.cardCur;
-    if (cur && cur.id !== c.id && (cur.prio || 0) > (c.prio || 0)) return false;
-    this.cardCur = { ...c, left: c.ttl || 14 };
+    if (this.holdCards(c) || this.outranked(c)) return this.hold(c);   // the card shows once the moment is over (update)
+    const cur = this.cardCur; if (cur && cur.id !== c.id && !cur.prio && cur.left > (cur.ttl || 14) * 0.6) this.hold(cur);   // (hardly seen yet: it comes again)
+    this.cardCur = { ...c, left: c.ttl || 14 }; if (c.onShow) c.onShow();
     const el = this.$('#soc-card');
     el.innerHTML = `<div class="k">${c.kicker || 'Invite'}</div><div class="t">${c.title}</div><div class="d">${c.text || ''}</div>
       <div class="b">${c.yes ? `<button class="soc-btn gold" data-a="yes">${c.yes}${isTouch ? '' : ' <kbd>Enter</kbd>'}</button>` : ''}<button class="soc-btn" data-a="no">${c.no || 'Not now'}</button></div><div class="bar"><i></i></div>`;
@@ -180,7 +183,7 @@ export class Social {
   cardUp() { return this.cardCur && !this.g.hud.layout.waiting(this.$('#soc-card')) ? this.cardCur : null; }
   acceptCard() { const c = this.cardUp(); if (!c) return false; this.closeCard(); if (c.onYes) c.onYes(); return true; }
   closeCard(declined, id) {
-    if (id && this.cardHeld && this.cardHeld.id === id) this.cardHeld = null;
+    if (id && this.held) this.held = this.held.filter(h => h.id !== id);
     const c = this.cardCur; if (!c || (id && c.id !== id)) return;
     this.cardCur = null; this.$('#soc-card').classList.remove('on');
     if (declined && c.onNo) c.onNo();
@@ -336,7 +339,7 @@ export class Social {
   // ------------------------------------------------------------------ per frame
   update(dt) {
     const g = this.g, I = g.input; this.t += dt;
-    if (this.cardHeld && !this.holdCards(this.cardHeld)) { const c = this.cardHeld; this.cardHeld = null; this.card(c); }
+    this.nextCard();
     if (this.roomNoteEl && g.state === 'play') { this.roomNoteEl.remove(); this.roomNoteEl = null; if (!this.mp.enabled) this.mp.setEnabled(true); }
     this.room.update(dt); this.tricks.update(dt);
     g.hud.layout.clock(this.$('#soc-feed'), dt);

@@ -155,9 +155,9 @@ export class Compete {
     if ((this.titleT -= dt) <= 0) { this.titleT = 1; this.paintTitle(); }
     // the one invitation to pick a side: a few minutes into play, once ever
     const S = g.social;
-    if (REPORT && !this.s.side && !this.s.asked && this.cup && this.playT > 240 && playing && S && S.card && !(S.busy && S.busy()) && !(g.fun && g.fun.races && g.fun.races.run)) {
-      this.s.asked = true; this.save();
-      S.card({ id: 'hallcup', kicker: 'Hall Cup', title: 'Pick your college', text: 'Study hours you earn count for its side in this week\'s Hall Cup. Visitors and alumni have a side too.', yes: 'Choose', no: 'Later', onYes: () => g.hud.menu.open('cup'), ttl: 16, prio: 0 });
+    if (REPORT && !this.s.side && !this.s.asked && !this.asking && this.cup && this.playT > 240 && playing && S && S.card && !(S.busy && S.busy()) && !(g.fun && g.fun.races && g.fun.races.run)) {
+      this.asking = true;   // (asked once it has been on the screen: it may have to wait its turn)
+      S.card({ id: 'hallcup', onShow: () => { this.s.asked = true; this.save(); }, kicker: 'Hall Cup', title: 'Pick your college', text: 'Study hours you earn count for its side in this week\'s Hall Cup. Visitors and alumni have a side too.', yes: 'Choose', no: 'Later', onYes: () => g.hud.menu.open('cup'), ttl: 16, prio: 0 });
     }
   }
 

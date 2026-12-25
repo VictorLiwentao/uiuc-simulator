@@ -37,7 +37,7 @@ export class NPC {
     const dress = () => { if (this.def.prop) this.def.prop(this.char, THREE); this.shadow = null; };
     this.char.onBuild = dress; if (!this.char.wanting) dress();
   }
-  setMark(k) { this.mark = k; if (k) this.marker.setKind(this.goal ? 'goal' : k); }
+  setMark(k) { this.mark = k; if (k) this.marker.setKind(this.goal && k === '!' ? 'goal' : k); }
   update(dt, P, doneHere) {
     const d = Math.hypot(P.x - this.x, P.z - this.z);
     const vis = d < FAR, near = d < NEAR;
