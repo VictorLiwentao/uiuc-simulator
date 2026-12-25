@@ -125,4 +125,13 @@ await part('climbing', async () => {
   let stuck = 0; for (let k = 0; k < 300; k++) { const c = new C.Climb(); let s = k * 97 + 1; const R = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 6000 && !c.done; i++) { c.step(1 / 60, R() - 0.5, R() * 1.4 - 0.3, (i % 50) > 14); if (c.pick < 0 && !c.go && !(c.fall > 0)) stuck++; } } ok(stuck === 0, `never without a hold in reach (${stuck})`);
 });
 
+// ---- the players the games share (src/fun/actors.js): no game leaves a value where one of their functions was (Quad Tag once put
+// `a.near = 0` on them, and every race after it stood still)
+await part('shared players', async () => {
+  const src = fs.readFileSync(new URL('../src/fun/actors.js', import.meta.url), 'utf8'), body = src.slice(src.indexOf('class Actor '), src.indexOf('class Actors ')), fns = [...body.matchAll(/^  (\w+)\(.*\{/gm)].map(m => m[1]).filter(f => f !== 'constructor');
+  ok(fns.includes('near') && fns.includes('at') && fns.includes('show'), 'their functions are found');
+  const set = new RegExp(`\\ba\\.(${fns.join('|')}) = (?!=)`, 'g'), dir = new URL('../src/', import.meta.url).pathname;
+  for (const f of ['fun', 'tag', 'play', 'social', 'rink', 'lane', 'tide', 'wall', 'tower'].flatMap(d => fs.readdirSync(dir + d).filter(x => x.endsWith('.js')).map(x => d + '/' + x))) { const m = fs.readFileSync(dir + f, 'utf8').match(set); ok(!m, `src/${f} writes over a player's function: ${m}`); }
+});
+
 console.log(bad ? `${bad} of ${n} checks failed` : `all ${n} checks passed`); process.exit(bad ? 1 : 0);

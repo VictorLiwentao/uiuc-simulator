@@ -73,7 +73,7 @@ export class QuadTag extends Stage {
     for (const e of this.ui.plus) { e.t = 0; e.e.style.opacity = 0; } this.hud(true); bus.emit('tag', { phase: 'start' }); if (first) this.sound.taunt();
   }
   end() {
-    this.field.visible = false; const T = this.g.activities && this.g.activities.traffic; if (this.cleared) T.hush = null; if (this.fun.golf) this.fun.golf.shut = null; if (this.tees) this.tees.visible = true; for (const a of this.act) { a.char.setAct(null); a.quiet = false; a.near = 0; a.lean.rotation.set(0, 0, 0); a.fp.reset(); a.hide(); } this.act[7].obj.remove(this.marks.crown);
+    this.field.visible = false; const T = this.g.activities && this.g.activities.traffic; if (this.cleared) T.hush = null; if (this.fun.golf) this.fun.golf.shut = null; if (this.tees) this.tees.visible = true; for (const a of this.act) { a.char.setAct(null); a.quiet = false; a.fine = 0; a.lean.rotation.set(0, 0, 0); a.fp.reset(); a.hide(); } this.act[7].obj.remove(this.marks.crown);
     const P = this.g.player, R = P.char.root; this.pose.reset(); R.rotation.x = 0; R.position.set(0, 0, 0); P.leanG.rotation.set(0, 0, 0); P.obj.rotation.set(0, Math.PI - P.facing, 0); P.char.pose(0, 0, 0);
   }
   put(P) { P.pos.set(PAD[0] + 1.6, 0, PAD[1] + 2.1); return -0.6; }
