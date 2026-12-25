@@ -141,7 +141,7 @@ async function setup() {
 const GAMES = {
   lane: ['band', { 'pin(false)': 0, 'crash(false)': 3, 'crash(true)': 6, 'strike(2)': 6, 'some(5)': 2, 'none()': 1, 'hop()': 1, 'down(8)': 1, 'gutter()': 2, 'leap()': 4, 'board(3)': -6, 'bells(5)': 7 }, { 'roll(12,true,false,t*12,1)': -5, 'roll(30,true,false,t*30,1)': 0 }],
   tide: ['race', { 'leap(false,0.8)': 1, 'leap(true,0.8)': 2, 'catch(40,3)': 3, 'spring()': 4, 'crumble()': 2, 'splash()': 5, 'quack()': 0, 'nut(2)': 2, 'bell()': 8, 'pull(0.7)': -7 }, { 'water(12)': -14, 'water(1)': -1 }],
-  rink: ['race', { 'shot(false)': -4, 'shot(true)': 0, 'break(4,false)': 1, 'break(12,true)': 8, 'crack(9)': -1, 'miss()': -2, 'clear(3)': 4, 'horn()': 5, 'tick(3)': -3, 'wind(1)': -6 }, {}],
+  rink: ['race', { 'shot(false)': -4, 'shot(true)': 0, 'break(4,false)': 1, 'break(12,true)': 8, 'crack(.5)': -1, 'miss()': -2, 'horn()': 5, 'tick(3)': -3, 'wind(1)': -6, 'goal(true)': 6, 'snap()': 0, 'grump(0)': -2, 'splat()': 2, 'clang(1)': 1, 'honk(2)': 2, 'boing()': -4, 'organ(0)': 0, 'dizzy()': 0 }, {}],
 };
 async function games(st) {
   for (const id in GAMES) { const [mood, one, on] = GAMES[id], base = loud(await st.render({ sec: 14, mood, skip: 20, fx: false }), 4).I, add = {}; console.log(`\n${id}, over the ${mood} music (${base.toFixed(1)} LUFS)   above   wanted`);

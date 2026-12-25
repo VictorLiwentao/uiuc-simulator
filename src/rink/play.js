@@ -10,27 +10,27 @@
 //    third the Zamboni crosses: hit it four times and it turns and drives through him.
 //  - Goals and what you break in a row are worth more, up to four times. A shot that hits nothing costs half the run, a snowball in the face all of it.
 export const DT = 1 / 120, SPEED = 44, HEAVY = 58, WAIT = 0.34, WIND = 0.5, PUCK = 0.17, SLAP = 4;
-export const NET = { d: 10.6, w: 3.6, h: 4 }, GLASS = { d: 14.6, x: 5.15, y: 2.05, r: 1 }, BODY = 9.7, ZAM = { d: 6.9, v: 2.9, hw: 2.1, h: 2.1, hp: 4, out: 11 };   // (GLASS.d: the end boards)
+export const NET = { d: 10.6, w: 3.6, h: 4 }, GLASS = { d: 15.3, x: 5.15, y: 2.05, r: 1 }, BODY = 9.7, ZAM = { d: 7.4, v: 2.9, hw: 2.1, h: 2.1, hp: 4, out: 11 };   // (GLASS.d: the end boards)
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sin = Math.sin, near = (k, dt) => 1 - Math.exp(-k * dt), to = (v, a, m) => v + clamp(a - v, -m, m);
 // the three periods: how long, how big he is, how fast he slides and reaches, what his parts take, what else comes
 export const PERIODS = [
-  { clock: 22, size: 0.9, v: 2.5, reach: 4, hand: 2, pad: 2, chest: 5, mask: 2, wall: true, won: 500 },
-  { clock: 26, size: 1, v: 3.4, reach: 6, hand: 3, pad: 3, chest: 11, mask: 3, snow: 5.2, glass: 6.5, won: 750 },
-  { clock: 30, size: 1.14, v: 4.2, reach: 8, hand: 4, pad: 4, chest: 14, mask: 4, snow: 4.6, glass: 6.5, zam: [10, 20], won: 1000 },
+  { clock: 22, size: 0.96, v: 2.5, reach: 4, hand: 2, pad: 2, chest: 5, mask: 2, wall: true, won: 500 },
+  { clock: 26, size: 1.06, v: 3.4, reach: 6, hand: 3, pad: 3, chest: 11, mask: 3, snow: 5.2, glass: 6.5, won: 750 },
+  { clock: 30, size: 1.2, v: 4.2, reach: 8, hand: 4, pad: 4, chest: 14, mask: 4, snow: 4.6, glass: 6.5, zam: [10, 20], won: 1000 },
 ];
 export const PTS = { crack: 10, piece: 50, chest: 150, block: 20, goal: 100, corner: 50, five: 100, hat: 200, star: 40, open: 10, head: 75, glass: 100, back: 75, zam: 20, ram: 300, horn: 100 };
-export const MEDALS = [['gold', 25000], ['silver', 12000], ['bronze', 4000]], MULT = (n) => 1 + Math.min(3, Math.floor(n / 8)), BREAK = 3;
+export const MEDALS = [['gold', 28000], ['silver', 13000], ['bronze', 4000]], MULT = (n) => 1 + Math.min(3, Math.floor(n / 8)), BREAK = 3;
 // what there is to find out, for the card: [id, its name, how]
 export const TRICKS = [['corner', 'Top shelf', 'Score in a top corner'], ['five', 'Five hole', 'Score between his legs'], ['hat', 'Hat trick', 'Three goals in a row'], ['glass', 'Off the glass', 'Hit the lit pane beside the net'], ['back', 'Return to sender', 'Hit his snowball back'], ['head', 'Use your head', 'Shoot his head into the net'], ['ram', 'Zamboni express', 'Hit the Zamboni four times'], ['horn', 'Buzzer beater', 'Score as the horn sounds']];
 // his parts at size 1, from the middle of his feet: [x, y, half width, half height, how far towards you]. s: which side (-1 left)
-const PARTS = { hand0: [-1.55, 2.15, 0.46, 0.56, 0.55], hand1: [1.55, 2.25, 0.52, 0.5, 0.55], pad0: [-0.64, 0.95, 0.47, 0.95, 0.3], pad1: [0.64, 0.95, 0.47, 0.95, 0.3], chest: [0, 2.35, 0.92, 0.72, 0], mask: [0, 3.42, 0.52, 0.55, 0.05] };
+const PARTS = { hand0: [-1.55, 2.15, 0.46, 0.56, 0.55], hand1: [1.55, 2.25, 0.52, 0.5, 0.55], pad0: [-0.64, 0.95, 0.47, 0.95, 0.3], pad1: [0.64, 0.95, 0.47, 0.95, 0.3], chest: [0, 2.35, 0.92, 0.72, 0], mask: [0, 3.5, 0.62, 0.64, 0.05] };
 export const ORDER = ['hand0', 'hand1', 'pad0', 'pad1', 'mask', 'chest'];
 
 export class RinkPlay {
   constructor(seed = 1) { this.on = {}; this.seed = seed; this.reset(); }
   rnd() { this.sd = (this.sd * 16807) % 2147483647; return this.sd / 2147483647; }
   reset() {
-    this.sd = (this.seed = (this.seed * 48271 + 11) % 2147483647) || 7; this.t = 0; this.acc = 0; this.score = 0; this.run = 0; this.best = 0; this.shots = 0; this.goals = 0; this.broke = 0; this.inRow = 0; this.same = 0; this.lx = 99; this.ly = 0; this.pucks = []; this.cool = 0; this.over = false; this.period = -1; this.held = 0; this.won = [false, false, false];
+    this.sd = (this.seed = (this.seed * 48271 + 11) % 2147483647) || 7; this.t = 0; this.acc = 0; this.score = 0; this.run = 0; this.best = 0; this.shots = 0; this.goals = 0; this.broke = 0; this.inRow = 0; this.same = 0; this.lx = 99; this.ly = 0; this.pucks = []; this.cool = 0; this.over = false; this.period = -1; this.made = -1; this.zams = 0; this.rammed = false; this.lob = null; this.won = [false, false, false];
     this.tally = { goals: [0, 0], ice: [0, 0], stars: [0, 0], tricks: [0, 0], won: [0, 0] }; this.tricks = {}; this.ax = 0; this.ay = 2; this.px = 0; this.winding = 0; this.pieces = []; this.balls = []; this.zam = null; this.glass = null; this.g = null; this.phase = 'wait'; this.pt = 0; this.clock = PERIODS[0].clock;
   }
   get mult() { return MULT(this.run); } get P() { return PERIODS[this.period]; } get playing() { return this.phase === 'play' || this.phase === 'horn'; }
@@ -42,11 +42,14 @@ export class RinkPlay {
 
   // ---- a period
   next() {
-    const i = ++this.period, P = PERIODS[i]; this.clock = P.clock; this.phase = 'play'; this.pt = 0; this.inRow = 0; this.balls = []; this.pucks = []; this.zam = null; this.glass = null; this.snowT = (P.snow || 0) * 0.55; this.glassT = 3; this.starT = 0;
-    const s = P.size, g = this.g = { x: 0, v: 0, y: 0, s, lean: 0, dizzy: 0, wind: 0, hurt: 0, alive: true, head: null, parts: {}, gap: 0, lunge: null };
+    const i = ++this.period, P = PERIODS[i]; this.clock = P.clock; this.phase = 'play'; this.pt = 0; this.inRow = 0; this.pucks = []; this.zam = null; this.snowT = (P.snow || 0) * 0.55; this.glassT = 3; this.starT = 0; if (this.made !== i) this.form(i); this.say('period', i, P);
+  }
+  // old 31 for period i, whole again (and in the first period the wall in front of him)
+  form(i) {
+    const P = PERIODS[i]; this.made = i; const s = P.size, g = this.g = { x: 0, v: 0, y: 0, s, lean: 0, dizzy: 0, wind: 0, hurt: 0, alive: true, head: null, parts: {}, gap: 0, lunge: null };
     for (const k of ORDER) { const [x, y, hw, hh, f] = PARTS[k], hp = k === 'chest' ? P.chest : k === 'mask' ? P.mask : k[0] === 'h' ? P.hand : P.pad; g.parts[k] = { k, bx: x * s, by: y * s, x: x * s, y: y * s, hw: hw * s, hh: hh * s, d: BODY - f, hp, full: hp, gone: false, hurt: 0, side: k.endsWith('0') ? -1 : k.endsWith('1') ? 1 : 0 }; }
     this.pieces = []; if (P.wall) for (let r = 0; r < 3; r++) for (let j = 0; j < 4 - r; j++) this.pieces.push({ k: 'block', x: (j - (3 - r) / 2) * 1.16, y: 0.54 + r * 1.08, d: 6.6, hw: 0.54, hh: 0.54, on: r ? [[r - 1, j], [r - 1, j + 1]] : null, key: [r, j], vy: 0, fall: false, gone: false });
-    this.say('period', i, P);
+    this.say('form', i);
   }
   // where you point (on the plane of the net): he sees it a moment later
   aim(x, y) { this.ax = x; this.ay = y; }
@@ -70,7 +73,7 @@ export class RinkPlay {
       this.things(dt, P); if (this.clock <= 0) { this.phase = 'horn'; this.pt = 0; this.say('horn', this.period); }
     } else if (this.phase === 'horn') {   // (a puck in the air when the horn goes still counts)
       if (this.pt > 0.45 && !this.pucks.some(k => k.fly)) this.close();
-    } else if (this.phase === 'break' && this.pt >= BREAK) this.next();
+    } else if (this.phase === 'break') { if (this.made === this.period && this.pt >= 1.2) this.form(this.period + 1); if (this.pt >= BREAK) this.next(); }
     if (this.g) this.goalie(dt); this.blocks(dt); this.fly(dt);
   }
   close() {
@@ -84,13 +87,13 @@ export class RinkPlay {
     if (P.snow && g.alive && g.dizzy <= 0) { if (g.wind > 0) { g.wind -= dt; if (g.wind <= 0) { const h = g.parts[g.arm]; if (!h.gone) { const b = { x: g.x + h.x, y: h.y + g.y + 0.5, d: BODY - 0.8, r: 0.5, t: 0, T: 1.25, x0: g.x + h.x, y0: h.y + g.y + 0.5 }; this.balls.push(b); this.say('throw', b); } } } else if ((this.snowT -= dt) <= 0) { const L = ['hand1', 'hand0'].filter(k => !g.parts[k].gone); this.snowT = P.snow; if (L.length && this.clock > 2) { g.arm = L[Math.floor(this.rnd() * L.length)]; g.wind = 0.75; this.say('windup', g.arm); } } }
     for (const b of this.balls) { b.t += dt; if (b.back) { const u = clamp(b.t / 0.32, 0, 1); b.x = b.x1 + (g.x - b.x1) * u; b.y = b.y1 + ((g.alive ? 3.2 * g.s + g.y : 0.6) - b.y1) * u + sin(u * Math.PI) * 0.4; b.d = b.d1 + (BODY - b.d1) * u; if (u >= 1) { b.done = true; this.bonk(3, 0.9, 'back'); } } else { const u = b.t / b.T; b.x = b.x0 + (this.px - b.x0) * u; b.d = (BODY - 0.8) * (1 - u) + 0.2; b.y = b.y0 + (1.5 - b.y0) * u + sin(u * Math.PI) * 1.3; b.r = 0.5; if (u >= 1) { b.done = true; this.run = 0; this.cool = 0.5; this.say('splat'); } } } if (this.balls.some(b => b.done)) this.balls = this.balls.filter(b => !b.done);
     if (P.glass) { if (this.glass) { this.glass.t -= dt; if (this.glass.t <= 0) this.glass = null; } else if (g.alive && (this.glassT -= dt) <= 0 && this.clock > 2.5) { this.glassT = P.glass; this.glass = { s: this.rnd() < 0.5 ? -1 : 1, t: 3.6 }; this.say('pane', this.glass.s); } }
-    const z = this.zam; if (!z) { const n = this.zams || 0; if (P.zam && !this.rammed && n < P.zam.length && played >= P.zam[n]) { this.zams = n + 1; const s = this.rnd() < 0.5 ? -1 : 1; this.zam = { s, x: -s * ZAM.out, d: ZAM.d, h: 0, hp: ZAM.hp, st: 'go', t: 0 }; this.say('zam', s); } }
+    const z = this.zam; if (!z) { const n = this.zams; if (P.zam && !this.rammed && n < P.zam.length && played >= P.zam[n]) { this.zams = n + 1; const s = this.rnd() < 0.5 ? -1 : 1; this.zam = { s, x: -s * ZAM.out, d: ZAM.d, h: 0, hp: ZAM.hp, st: 'go', t: 0 }; this.say('zam', s); } }
     if (!g.alive) { this.starT -= dt; if (this.starT <= 0 && this.pieces.filter(p => p.k === 'star' && !p.gone).length < 2) { this.starT = 0.6; let x, y, n = 0; do { x = (this.rnd() * 2 - 1) * 2.8; y = 0.8 + this.rnd() * 2.5; } while (n++ < 12 && this.pieces.some(p => !p.gone && Math.hypot(p.x - x, p.y - y) < 1.3)); this.pieces.push({ k: 'star', x, y, d: NET.d - 0.2, hw: 0.5, hh: 0.5, gone: false, born: this.t }); } }
   }
 
   // ---- old 31
   goalie(dt) {
-    const g = this.g, P = this.P, s = g.s, A = g.parts, free = this.phase !== 'play'; if (g.hurt > 0) g.hurt -= dt; for (const k of ORDER) if (A[k].hurt > 0) A[k].hurt -= dt;
+    const g = this.g, P = PERIODS[this.made], s = g.s, A = g.parts, free = this.phase !== 'play'; if (g.hurt > 0) g.hurt -= dt; for (const k of ORDER) if (A[k].hurt > 0) A[k].hurt -= dt;
     const z = this.zam; if (z) this.drive(z, dt); if (!g.alive) return this.hop(g, dt);
     if (g.dizzy > 0) g.dizzy -= dt; const dz = g.dizzy > 0, legs = !A.pad0.gone + !A.pad1.gone, lim = NET.w - 1.5 * s; if (g.lunge) { g.lunge.t -= dt; if (g.lunge.t <= 0) g.lunge = null; }
     // he slides to where you point; no legs, no hurry
@@ -119,7 +122,7 @@ export class RinkPlay {
   // ---- the Zamboni: across, or (hit often enough) round and through him
   drive(z, dt) {
     z.t += dt; if (z.st === 'go') { z.x += z.s * ZAM.v * dt; if (Math.abs(z.x) > ZAM.out && z.x * z.s > 0) this.zam = null; }
-    else if (z.st === 'turn') { z.h = clamp(z.t / 0.75, 0, 1); z.x += (this.headX() - z.x) * near(3.4, dt); if (z.t >= 0.75) { z.st = 'ram'; z.t = 0; this.say('charge', z); } }
+    else if (z.st === 'turn') { z.h = clamp(z.t / 0.75, 0, 1); z.d = ZAM.d - 2.2 * z.h; z.x += (this.headX() - z.x) * near(3.4, dt); if (z.t >= 0.75) { z.st = 'ram'; z.t = 0; this.say('charge', z); } }
     else if (z.st === 'ram') { z.d += (4 + z.t * 22) * dt; const g = this.g; if (z.d + 1.9 >= BODY && !z.done) { z.done = true; this.rammed = true; const x = g.alive ? g.x : g.head.x; this.trick('ram', PTS.ram, x, 2.6, BODY); this.say('ram', z, x); if (g.alive) { for (const k of ['pad0', 'pad1', 'hand0', 'hand1', 'chest']) if (!g.parts[k].gone) this.damage(g.parts[k], 99, 'ram'); } else for (const p of this.pieces) if (p.k === 'star' && !p.gone) this.star(p); } if (z.d > NET.d - 1) { z.st = 'back'; z.t = 0; } }
     else { z.h = 1 - clamp((z.t - 0.5) / 0.7, 0, 1); if (z.t > 0.5) { z.d = Math.max(ZAM.d, z.d - 3.4 * dt); z.x += z.s * clamp((z.t - 0.9) * 5, 0, 8) * dt; } if (Math.abs(z.x) > ZAM.out) this.zam = null; }
   }
@@ -139,7 +142,7 @@ export class RinkPlay {
       const d0 = k.d, x0 = k.x, y0 = k.y; k.x += k.vx * dt; k.y += k.vy * dt; k.d += k.vd * dt; if (k.y < 0.06) k.y = 0.06; const at = (d) => { const u = clamp((d - d0) / (k.d - d0 || 1), 0, 1); return [x0 + (k.x - x0) * u, y0 + (k.y - y0) * u]; }, over = (o, pad = PUCK, gx = 0, gy = 0) => { if (o.d < d0 || o.d >= k.d) return false; const [x, y] = at(o.d); return Math.abs(x - gx - o.x) < o.hw + pad && Math.abs(y - gy - o.y) < o.hh + pad; };
       // (he sees the shot leave the stick and throws himself at it)
       const g = this.g; if (!k.seen && k.d > 0.6 && g.alive && g.dizzy <= 0) { k.seen = true; const u = (BODY - k.d) / k.vd; g.lunge = { x: k.x + k.vx * u, y: k.y + k.vy * u, t: u + 0.12 }; }
-      for (const b of this.balls) if (k.fly && !b.back && b.d >= d0 - 0.3 && b.d < k.d + b.r + 0.2) { const [x, y] = at(b.d); if (Math.hypot(x - b.x, y - b.y) < b.r + 0.3) { b.back = true; b.t = 0; b.x1 = b.x; b.y1 = b.y; b.d1 = b.d; k.hit++; this.say('smack', b); if (!k.heavy) this.bounce(k); } }
+      for (const b of this.balls) if (k.fly && !b.back && b.d >= d0 - 0.3 && b.d < k.d + b.r + 0.2) { const [x, y] = at(b.d); if (k.home === b || Math.hypot(x - b.x, y - b.y) < b.r + 0.3) { b.back = true; b.t = 0; b.x1 = b.x; b.y1 = b.y; b.d1 = b.d; k.hit++; this.say('smack', b); if (!k.heavy) this.bounce(k); } }
       if (k.fly) for (const p of this.pieces) if (!p.gone && p.d >= d0 && p.d < k.d && over(p, p.k === 'star' ? 0.3 : PUCK)) { k.hit++; if (p.k === 'star') { this.star(p, k.heavy ? 'slap' : 'shot'); k.star = true; } else { this.smash(p, k.heavy ? 'slap' : 'shot'); k.pow -= 1; if (k.pow <= 0) { this.bounce(k); break; } } }
       const z = this.zam; if (k.fly && z && z.st === 'go' && over({ x: z.x, y: ZAM.h / 2, d: ZAM.d, hw: ZAM.hw, hh: ZAM.h / 2 })) { k.hit++; z.hp = Math.max(0, z.hp - k.pow); const [x, y] = at(ZAM.d), v = this.add(PTS.zam, 'tricks', 0); this.say('clang', z, v, x, y); this.bounce(k); if (z.hp <= 0) { z.st = 'turn'; z.t = 0; this.say('turn', z); } }
       if (k.fly && g.alive && k.read && !k.heavy && g.dizzy <= 0 && k.d >= BODY - 0.6 && d0 < BODY - 0.6 && !(g.parts.hand0.gone && g.parts.hand1.gone)) { const [x, y] = at(BODY - 0.6), h = g.parts.hand1.gone || (x < g.x && !g.parts.hand0.gone) ? g.parts.hand0 : g.parts.hand1; if (Math.abs(x) < NET.w && y < NET.h) { h.x = x - g.x; h.y = y - g.y; k.hit++; k.fly = false; k.t = 9; this.inRow = 0; this.say('caught', h, x, y); } }

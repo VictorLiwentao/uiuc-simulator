@@ -17,7 +17,7 @@ const KEYS = ['race', 'game', 'beat', 'at'];
 // the games a friend can be dared to: where you start (as near as the campus is loaded first), the most anyone can score, and
 // what the friend did. One line here is all a game needs; its results card offers the button (ui.dare)
 export const DARES = {
-  bowl: { at: [5.5, -156.5], yaw: Math.PI, max: 300, did: (n) => `rolled ${n}` }, slap: { at: [-446.4, 193.4], yaw: Math.PI, max: 60000, did: (n) => `scored ${n}` },
+  bowl: { at: [5.5, -156.5], yaw: Math.PI, max: 300, did: (n) => `rolled ${n}` }, slap: { at: [-446.4, 193.4], yaw: Math.PI, max: 99999, did: (n) => `scored ${n.toLocaleString('en-US')}` },
   climb: { at: [-791.5, 667.5], yaw: 0, max: 100, did: (n) => (n >= 100 ? 'rang the bell at the top' : `climbed ${n} m`) }, tower: { at: [0.8, 506.5], yaw: 0, max: 2000000, did: (n) => `scored ${n.toLocaleString()}` },
 };
 // where a link this page was opened with will start you, roughly (main.js builds the landmarks there first); null if none

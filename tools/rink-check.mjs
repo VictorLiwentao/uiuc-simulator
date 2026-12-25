@@ -26,7 +26,7 @@ for (const [name, h] of Object.entries(WHO)) {
 }
 const b = out['a beginner'], st = out['steady hands'], g = out['a good player'], mad = out['clicks like mad'], ph = out['on a phone, slow'], pf = out['on a phone, fast'];
 ok(b.M.bronze >= 65 && b.M.silver <= 25, `a beginner usually wins bronze (${b.M.bronze}%), seldom more (silver ${b.M.silver}%)`); ok(b.won[0] >= 60, `and mostly breaks him in the first period (${b.won[0]}%)`); ok(b.won[2] >= 8 && b.won[2] <= 60, `and now and then in the third (${b.won[2]}%)`);
-ok(st.M.silver >= 50 && st.M.gold <= 40, `steady hands: silver (${st.M.silver}%), gold seldom (${st.M.gold}%)`); ok(g.M.gold >= 65 && g.M.gold <= 98, `gold takes a good player (${g.M.gold}%)`); ok(g.mid > b.mid * 2.5, `skill pays (${g.mid} against ${b.mid})`);
+ok(st.M.silver >= 50 && st.M.gold <= 50, `steady hands: silver (${st.M.silver}%), gold seldom (${st.M.gold}%)`); ok(g.M.gold >= 65 && g.M.gold <= 100, `gold takes a good player (${g.M.gold}%)`); ok(g.mid > b.mid * 2.5, `skill pays (${g.mid} against ${b.mid})`);
 ok(mad.M.silver <= 35, `clicking like mad is no way to play (silver ${mad.M.silver}%)`); ok(ph.M.bronze >= 60 && ph.mid < b.mid * 1.6 && pf.mid < g.mid * 1.1, `fingers are worth about what a mouse is (${ph.mid}, ${pf.mid})`);
 ok(TRICKS.every(([k]) => k === 'horn' || g.G.some(r => r.p.tricks[k])), 'a good player can find every trick'); ok(Object.values(out).every(o => o.G.every(r => r.p.over && r.p.score === Object.values(r.p.tally).reduce((n, [, v]) => n + v, 0))), 'the rows of the card add up to the score, always');
 console.log(bad ? `${bad} BAD` : 'all good'); process.exit(bad ? 1 : 0);

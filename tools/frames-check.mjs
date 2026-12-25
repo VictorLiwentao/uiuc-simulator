@@ -34,7 +34,7 @@ const SCENES = {
 const PLAYERS = {
   lane: ['bowl', `game.fun.lane.bot=(p)=>{const L=game.fun.lane,a=L.aim(p);p.x=Math.max(-1,Math.min(1,(a.u-p.b.u)*1.3));if(a.hop)p.jump()}`],
   tide: ['climb', `(()=>{const T=game.fun.tide;let w=0.8,pl=null;T.bot=(p,dt)=>{w-=dt;if(p.at&&w<0.45&&!pl){pl=T.choose(p)}if(pl)T.show={...pl,q:Math.min(pl.q,pl.q*(1-Math.max(0,w)/0.45))};if(p.at&&w<=0){T.show=null;if(pl)p.leap(pl.dx,pl.dy,pl.q);pl=null;w=1.0}}})()`],
-  rink: ['slap', `(()=>{const R=game.fun.rink;let w=.4,q=null;R.bot=(p,dt)=>{w-=dt;if(p.pause>0||p.cool>0)return;const L=p.pieces.filter(q=>!q.gone&&!q.safe&&Math.abs(q.x)<7&&q.y<6);if(!L.length)return;if(!q||q.gone||q.safe)q=L.sort((a,b)=>a.y-b.y)[Math.floor(Math.random()*Math.min(3,L.length))];const v=R.world(q.x,q.y,q.d).project(game.camera);const X=(v.x+1)/2*innerWidth,Y=(1-v.y)/2*innerHeight;R.cx+=(X-R.cx)*Math.min(1,dt*9);R.cy+=(Y-R.cy)*Math.min(1,dt*9);if(!R.held&&w<.25){R.held=true;R.holdT=0;R.slapN=(R.slapN||0)+1}if(w<=(R.slapN%6===0?-.6:0)&&R.held){R.fire();q=null;w=.55}}})()`],
+  rink: ['slap', `(()=>{const R=game.fun.rink;R.bot=R.robot({see:.2,move:.28,off:.35,rest:.14,fool:.5,slap:.25,notice:.9})})()`],
 };
 const freePort = () => new Promise((ok) => { const s = net.createServer().listen(0, () => { const p = s.address().port; s.close(() => ok(p)); }); });
 let url = opt('--url', ''), srv = null; if (!url) { const port = await freePort(); srv = spawn('node', ['tools/serve.mjs', String(port), has('--src') ? '.' : 'dist'], { stdio: 'ignore' }); url = `http://localhost:${port}/`; await new Promise(r => setTimeout(r, 700)); }
