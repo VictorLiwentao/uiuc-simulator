@@ -544,14 +544,16 @@ export class Player {
     this.bvel.x += (Math.sin(this.facing) * this.speed - this.bvel.x) * grip;
     this.bvel.z += (-Math.cos(this.facing) * this.speed - this.bvel.z) * grip;
     // ---- vertical: Space climbs, C / Ctrl drops, otherwise hold altitude; near the floor, settle to a hover
-    const up = input.keys.has('Space'), down = input.keys.has('KeyC') || input.keys.has('ControlLeft') || input.keys.has('ControlRight');
+    const TR = this.toys; if (TR && TR.slide.on && TR.ride(dt, input)) { this._last.copy(this.pos); return this.speed; }
+    const up = TR ? TR.tap(dt, input, ax, ay) : input.keys.has('Space'), down = input.keys.has('KeyC') || input.keys.has('ControlLeft') || input.keys.has('ControlRight');
     if (up && this.landTo) this.landTo = null;
     const [floor, surf] = this.boardFloor(this.pos.x, this.pos.z, this.pos.y);
     const la = 0.4, [ahead] = this.boardFloor(this.pos.x + this.bvel.x * la, this.pos.z + this.bvel.z * la, this.pos.y);
     const base = Math.max(floor, ahead), alt = this.pos.y - floor;
     const hoverY = base + B.hover + Math.sin(this.t * 2.1) * 0.045;
     const ramp = (target, a) => { this.vy += clamp(target - this.vy, -a * dt, a * dt); };
-    if (up) ramp(B.climb, 16);
+    if (TR && TR.popped(dt, hoverY)) { /* thrown up by a trick: falls back by itself */ }
+    else if (up) ramp(B.climb, 16);
     else if (down) ramp(-B.climb, 16);
     else if (this.landTo && alt > B.ge) ramp(-Math.min(12, 3 + (alt - B.ge) * 0.9), 14);
     else if (this.pos.y - base > B.ge) ramp(Math.cos(this.t * 1.9) * 0.09, 9); // hold altitude, with a gentle bob
@@ -569,8 +571,10 @@ export class Player {
     for (let i = 0; i < steps; i++) { const r = this.collision.resolve(cx + mx / steps, cz + mz / steps, B.radius, this.pos.y); cx = r[0]; cz = r[1]; hit = hit || r[2]; }
     const moved = Math.hypot(cx - this.pos.x, cz - this.pos.z);
     if (hit) {
+      const was = Math.hypot(this.bvel.x, this.bvel.z);
       this.bvel.x = (cx - this.pos.x) / dt - ex; this.bvel.z = (cz - this.pos.z) / dt - ez;
       this.speed = Math.min(this.speed, Math.hypot(this.bvel.x, this.bvel.z) + 2.5);
+      if (was > 12 && was - Math.hypot(this.bvel.x, this.bvel.z) > 9) bus.emit('move', { k: 'crash', hard: was, x: this.pos.x, y: this.pos.y, z: this.pos.z });
     }
     this.pos.x = cx; this.pos.z = cz;
     this.floorY = floor; this.surfY = surf; this.alt = this.pos.y - floor;
@@ -599,6 +603,7 @@ export class Player {
     const sp01 = clamp(this.speed / B.boost, 0, 1), boost01 = clamp((this.speed - B.cruise - 1) / (B.boost - B.cruise - 1), 0, 1);
     const absorb = this.alt < 1.6 ? clamp(-this.vy * 0.06, 0, 0.3) : 0;
     poseBoard(this.char, { t: this.t, crouch: 0.3 + 0.4 * boost01 + Math.min(0.3, Math.abs(this.leaner.a) * 0.6) + absorb + (down ? 0.1 : 0), lean: this.leaner.a, accel: this.accelS, boost: boost01 });
+    if (TR) TR.flips(this);
     if (this.waveT > 0) { this.waveT -= dt; waveArm(this.char, Math.max(0, this.waveT)); }
     animateBoard(this.board, this.t, { speed01: sp01, alt: this.pos.y - surf });
     // glow on whatever is underneath, fading with height

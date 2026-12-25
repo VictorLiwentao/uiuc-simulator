@@ -1,0 +1,54 @@
+// npm run play: the small toys of the campus keep their rules (src/play). In node, no browser:
+//   how many and how small the file, everything apart from everything else; a jump at a run gets onto a rail and off its
+//   end, from either side and both ways; slacklines throw higher each time; every trick of the board has points; the combo.
+//   With a dumped campus at hand (tools/finds/dump.mjs, FINDS_CAMPUS=file) also: nothing stands in a wall, on a path or in
+//   front of a door, and somebody running along the paths has something to do every half minute at most.
+import fs from 'node:fs';
+import './finds/dom.mjs';
+import { piles, rails, slacks, rail, Cells, catchRail, Slide, onSlack, G, S, TRICKS, TRICK_KIND, trickOf, GROUND, FROM_MOVE, TAP } from '../src/play/rules.js';
+import { Moves, M } from '../src/moves.js';
+let bad = 0, n = 0; const ok = (c, what) => { n++; if (!c) { bad++; if (bad < 25) console.log('  FAILED:', what); } }, hyp = Math.hypot;
+
+// ---- how many, how big
+const kb = fs.statSync(new URL('../src/play/places.js', import.meta.url)).size / 1024; ok(kb < 32, `the places take under 32 KB (${kb.toFixed(1)})`);
+ok(piles.length > 700 && rails.length > 350 && slacks.length >= 5, `enough of them (${piles.length} heaps, ${rails.length} rails, ${slacks.length} slacklines)`);
+{ const C = new Cells(piles); let least = 99; for (const p of piles) C.near(p.x, p.z, 24, (q) => { if (q !== p) least = Math.min(least, hyp(p.x - q.x, p.z - q.z)); }); ok(least > 20, `heaps are apart (${least.toFixed(1)} m)`); }
+for (const r of rails) { ok(r.l >= 3.3 && r.l < 200, `rail ${r.i} is long enough (${r.l.toFixed(1)})`); ok(r.y > 0.3 && r.y < 1.5, `rail ${r.i} can be jumped on (${r.y})`); }
+for (const s of slacks) ok(s.l > 8 && s.l < 16, `slackline ${s.i} (${s.l.toFixed(1)} m)`);
+
+// ---- onto a rail and off it: a run and a jump, from far or near, from a little beside it, straight or at an angle
+{ const r = rail(0, 0, 8, 0, 0.96, true), C = new Cells([r], true); let tries = 0, got = 0;
+  for (const back of [2.2, 2.8, 3.4]) for (const off of [-0.6, -0.3, 0, 0.3, 0.6]) for (const ang of [-0.3, 0, 0.3]) for (const dir of [1, -1]) {
+    const m = new Moves(), f = ang; let x = dir > 0 ? -back : 8 + back, z = off - Math.sin(f) * back, y = 0, v = 7; m.emit = function (k) { this.last = k; }; tries++; let on = null;
+    for (let t = 0; t < 70 && !on; t++) { v = m.step(1 / 60, { press: t === 1, held: true, duckPress: false, duck: false, mag: 1, sprint: true }, { ground: y <= 0 && m.vy <= 0, speed: v }); const vx = Math.cos(f) * v * dir, vz = Math.sin(f) * v; x += vx / 60; z += vz / 60; y = Math.max(0, y + m.vy / 60); if (m.airborne && m.t > 0.08) on = catchRail(C, x, y, z, vx, m.vy, vz, { air: true }); }
+    if (on) { got++; const D = new Slide(); D.start(on, v, G.foot); let k = 0; while (D.step(1 / 60) && k++ < 400); ok(k < 200 && (on.dir > 0 ? D.x > 7.9 : D.x < 0.1), 'a slide reaches the end'); ok(on.dir === dir, 'the way you were going'); }
+  }
+  ok(got / tries > 0.9, `nine jumps in ten land on it (${got} of ${tries})`);
+  ok(!catchRail(C, 4, 1, 0, 0, -1, 7, { air: true }), 'straight across it does not catch'); ok(!catchRail(C, 4, 3, 0, 7, -1, 0, { air: true }), 'nor from far above'); ok(!catchRail(C, 4, 1, 0, 7, 6, 0, { air: true }), 'nor on the way up'); ok(!catchRail(C, 7.8, 1, 0, 7, -1, 0, { air: true }), 'nor right at its end');
+  ok(G.foot.hop > G.foot.off && G.board.hop > G.board.off, 'Jump at the end goes higher'); }
+{ const r = rail(0, 0, 11, 0, 0.95, false, 0), C = new Cells([r], true); ok(onSlack(C, 5, 1.2, 0.6, 0.2) && !onSlack(C, 5, 1.2, 0.6, 1.4) && !onSlack(C, 0.2, 1.2, 0.6, 0) && !onSlack(C, 5, 0.4, 0.2, 0), 'a slackline is where it is'); ok(S.v[0] < S.v[1] && S.v[1] < S.v[2], 'each bounce higher'); ok(S.v[2] ** 2 * S.hold ** 2 / 2 / M.g < 6, 'and not into the trees'); }
+
+// ---- tricks and the combo
+for (const [k, T] of Object.entries(TRICKS)) { ok(T.pts > 0 && T.dur > 0.4 && T.dur < 0.9 && GROUND[TRICK_KIND[k]], `trick ${k}`); } ok(new Set([[0, 1], [-1, 0], [1, 0], [0, -1]].map(([x, y]) => trickOf(x, y, false, 0))).size === 4, 'four ways of the stick, four tricks'); ok(TAP < 0.25 && TAP > 0.12, 'a tap is a tap');
+for (const k of Object.values(FROM_MOVE)) ok(GROUND[k], `a move that counts: ${k}`);
+{ const store = {}; globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } };
+  const { SkyStreak, LEVELS } = await import('../src/skystreak.js'); const { bus } = await import('../src/bus.js');
+  const P = { pos: { x: 0, y: 0, z: 0 }, speed: 7, onGround: true, vy: 0 }, sent = []; let paid = 0; const game = { state: 'play', player: P, activities: {}, gadgets: { suit: { on: false }, cannon: { busy: false }, air: { mode: null, vel: { lengthSq: () => 0 }, com: P.pos } }, fun: { busy: () => false, award: (n) => { paid += n; } }, hud: { places: [], toast() {} } }; bus.on('streak', (e) => sent.push(e));
+  const s = new SkyStreak(game), run = (t) => { for (let i = 0; i < t * 60; i++) s.update(1 / 60); };
+  s.add('leaf'); s.add('slide'); s.add('five'); s.add('kick'); s.add('birds'); ok(s.peek().mult === 3, `five different ones: x3 (${s.peek().mult}, ${LEVELS})`); const before = s.score(); P.speed = 0; run(3.2); ok(sent.at(-1) && s.peek().st === 'off' && sent.some(e => e.phase === 'bank' && e.score === before), 'standing still banks it, whole');
+  P.speed = 7; for (let i = 0; i < 12; i++) s.add('leaf'); ok(s.peek().mult <= 2, `one and the same is no combo (x${s.peek().mult})`); const all = s.base; s.crash(); ok(sent.at(-1).phase !== 'drop' && s.s.drops === 1 && s.base === Math.round(all / 2), 'a crash keeps half');
+  s.add('tri'); s.add('leap'); bus.emit('move', { k: 'jump3' }); bus.emit('move', { k: 'dive' }); ok(s.n === 4, 'the moves on foot count'); game.fun.busy = () => true; run(0.1); ok(s.peek().st === 'off', 'a race ends it without a word'); }
+
+// ---- on the campus
+if (process.env.FINDS_CAMPUS && fs.existsSync(process.env.FINDS_CAMPUS)) {
+  const { load } = await import('./finds/campus.mjs'), { road } = await import('./finds/reach.mjs'), { core, clearOf } = await import('./play/rules.mjs'); const W = load();
+  for (const p of piles) { ok(!W.C.resolve(p.x, p.z, p.r + 0.2, 0)[2], `heap ${p.i} is clear of walls (${p.x}, ${p.z})`); ok(road(W, p.x, p.z, p.r * 0.4) < 0, `heap ${p.i} is on no path`); ok(clearOf(W, p.x, p.z, 4), `heap ${p.i} is in nobody's way`); }
+  // along the paths at a run, a turn at random at each end: how long until the next thing within 11 m
+  const L = W.roads.filter(r => r[0] === 4 || r[0] === 2 || r[0] === 1).map(r => Array.from({ length: r[2].length / 2 }, (_, i) => [r[2][i * 2] / 10, r[2][i * 2 + 1] / 10])).filter(p => p.every(q => core(...q))), at = new Map(), k = (q) => Math.round(q[0]) + ',' + Math.round(q[1]); L.forEach((p, i) => { for (const [j, q] of [[0, p[0]], [1, p[p.length - 1]]]) (at.get(k(q)) || at.set(k(q), []).get(k(q))).push([i, j]); });
+  let sd = 5; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647, cp = new Cells(piles), cr = new Cells(rails, true), cs = new Cells(slacks, true), gaps = []; let met = 0;
+  for (let w = 0; w < 60; w++) { let i = Math.floor(R() * L.length), j = 0, last = null, t = 0, since = 0; for (let s = 0; s < 400 && t < 240; s++) { const p = j ? [...L[i]].reverse() : L[i];
+    for (let a = 1; a < p.length; a++) { const l = hyp(p[a][0] - p[a - 1][0], p[a][1] - p[a - 1][1]); for (let d = 0; d < l; d += 2) { const x = p[a - 1][0] + (p[a][0] - p[a - 1][0]) * d / l, z = p[a - 1][1] + (p[a][1] - p[a - 1][1]) * d / l; let near = null; cp.near(x, z, 11, (o) => { if (hyp(o.x - x, o.z - z) < 11) near = o; }); for (const C of [cr, cs]) C.near(x, z, 11, (r) => { const u = Math.max(0, Math.min(r.l, (x - r.x0) * r.dx + (z - r.z0) * r.dz)); if (hyp(r.x0 + r.dx * u - x, r.z0 + r.dz * u - z) < 11) near = r; }); t += 2 / 6; since += 2 / 6; if (near && near !== last) { gaps.push(since); since = 0; last = near; met++; } } }
+    const e = p[p.length - 1], nx = (at.get(k(e)) || []).filter(q => q[0] !== i); if (!nx.length) j = 1 - j; else [i, j] = nx[Math.floor(R() * nx.length)]; } }
+  gaps.sort((a, b) => a - b); const q = (u) => gaps[Math.floor(gaps.length * u)]; ok(q(0.5) < 12, `something to do every ${q(0.5).toFixed(1)} s at a run (the middle one; one in ten waits ${q(0.9).toFixed(1)} s)`); ok(q(0.9) < 30, `nine times in ten within half a minute (${q(0.9).toFixed(1)})`); console.log(`  on the paths: a toy every ${q(0.5).toFixed(1)} s at a run, 90 in 100 within ${q(0.9).toFixed(1)} s (${met} met)`);
+} else console.log('  (no dumped campus: the places were not checked against it)');
+console.log(bad ? `play: ${bad} of ${n} FAILED` : `play: all ${n} checks pass`); process.exit(bad ? 1 : 0);

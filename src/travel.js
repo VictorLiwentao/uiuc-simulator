@@ -24,7 +24,7 @@ const KEY = { foot: '', bike: 'B', board: 'V', suit: 'R', cannon: 'K' };
 const CTX = {
   foot: [['W A S D', 'Move', 'move'], ['Shift', 'Run', 'run'], ['Space', 'Jump', 'jump'], ['C', 'Leap · dive', 'leap']],
   bike: [['W', 'Pedal', 'move'], ['Shift', 'Sprint', 'boost'], ['Space', 'Bell', 'bell'], ['C', 'View', 'view'], ['B', 'Get off', 'off']],
-  board: [['Space', 'Climb ▲', 'climb'], ['C', 'Descend ▼', 'descend'], ['Shift', 'Boost', 'boost'], ['V', 'Land', 'land']],
+  board: [['Space', 'Tap: trick · hold: climb ▲', 'climb'], ['C', 'Descend ▼', 'descend'], ['Shift', 'Boost', 'boost'], ['V', 'Land', 'land']],
   suit: [['Shift', 'Swing', 'swing'], ['Space', 'Jump · zip', 'jump'], ['Click', 'Launch', 'launch'], ['C', 'Dive', 'dive'], ['R', 'Boosted', 'off']],
   cannon: [['Mouse', 'Aim', 'aim'], ['W S', 'Power', 'power'], ['Space', 'Fire', 'fire'], ['K', 'Pack up', 'off']],
 };
@@ -38,7 +38,7 @@ const TIP = {
   view: ['<kbd>C</kbd> to see over your handlebars', 'Spread two fingers to zoom in and see over your handlebars', 'view', null],
   travel: ['Going far? <kbd>B</kbd> for your bike, <kbd>V</kbd> for the hoverboard', 'Going far? Tap <b>Bike</b> or <b>Board</b> to ride', null, 'travel'],
   light: ['It\'s dark out, so your light came on. <kbd>L</kbd> turns it off and on', 'It\'s dark out, so your light came on. Tap <b>Light</b> to turn it off and on', 'light', 'light'],
-  boardIntro: ['You\'re flying! Hold <kbd>Space</kbd> to climb, <kbd>C</kbd> to descend', 'You\'re flying! Hold <b>▲ Up</b> to climb, <b>▼ Down</b> to descend', 'climb', 'jump'],
+  boardIntro: ['Tap <kbd>Space</kbd> for a trick, hold it to climb, <kbd>C</kbd> to descend', 'Tap <b>▲ Up</b> for a trick, hold it to climb, <b>▼ Down</b> to descend', 'climb', 'jump'],
 };
 
 export const TRAVEL_CSS = `

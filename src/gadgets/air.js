@@ -22,7 +22,7 @@
 //           for something to swing from the whole time
 //   splat   stuck to a wall like a pancake, then the slow slide down
 //   hidden  inside a cannon
-// H.onMove(kind, arg), when something sets it (the Sky Streak, src/skystreak.js), hears the moves that count, as they
+// H.onMove(kind, arg), when something sets it (the combo, src/skystreak.js), hears the moves that count, as they
 // happen: swing (a web caught), zip, pull (a point launch), launch, release, perfect, flip (arg: the flip), wall, kick,
 // vault. It only listens: nothing here depends on it.
 import * as THREE from 'three';

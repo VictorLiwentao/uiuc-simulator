@@ -1298,15 +1298,21 @@ export function bakeCrowd(d, ride = null) {
   const plan = CROWD_WALKS.map(id => ({ id, c: ix.clip.get(sex + '_' + id) }));
   plan.push({ id: 'umb', c: ix.clip.get(sex + '_walk'), arm: true });
   plan.push({ id: 'idle', c: ix.clip.get(sex + '_idle'), fps: 8 });
+  // a hand held up (the moment of a wave when it is highest, and back: a high five waits for you) and a cheer (src/play/people.js)
+  for (const [id, clip, span] of [['up', '_wave', 0.7], ['cheer', '_cheer', 1.5]]) {
+    const c = ix.clip.get(sex + clip); if (!c) continue; let hi = -1, at = c.dur / 2;
+    for (let i = 2; i <= 22; i++) { sample(ix, c, c.dur * i / 24, out, R, 1, true); fk(); const y = Math.max(WP[d.ix.hand[0]].y, WP[d.ix.hand[1]].y); if (y > hi) { hi = y; at = c.dur * i / 24; } }
+    const t0 = Math.max(0, Math.min(c.dur - span, at - span / 2)); plan.push({ id, c, fps: 8, n: id === 'up' ? 12 : 24, times: (j, n) => t0 + span * (1 - Math.cos(j / n * Math.PI * 2)) / 2 });
+  }
   if (ride) plan.push({ id: 'ride', n: ride.n, fps: 1, data: ride.rows });
   let rows = 0;
   for (const p of plan) {
     if (p.data) { p.row = rows; rows += p.n; p.stride = 0; continue; }
-    p.fps = p.fps || p.c.fps; p.n = p.fps === p.c.fps ? p.c.n : Math.max(2, Math.round(p.c.dur * p.fps)); p.row = rows; rows += p.n; p.stride = p.c.stride * k; }
+    p.fps = p.fps || p.c.fps; p.n = p.times ? p.n : p.fps === p.c.fps ? p.c.n : Math.max(2, Math.round(p.c.dur * p.fps)); p.row = rows; rows += p.n; p.stride = p.c.stride * k; }
   const W = nb * 3, data = new Uint16Array(W * rows * 4), handAt = new Float32Array(rows * 3), feetAt = new Float32Array(rows * 6), H = THREE.DataUtils.toHalfFloat;
   for (const p of plan) for (let j = 0; j < p.n; j++) {
     if (p.data) { const o = (p.row + j) * W * 4, src = j * nb * 12; for (let k = 0; k < nb * 12; k++) data[o + k] = H(p.data[src + k]); continue; }
-    sample(ix, p.c, j / p.fps, out, R, 1, true);
+    sample(ix, p.c, p.times ? p.times(j, p.n) : j / p.fps, out, R, 1, true);
     if (p.arm) for (const c of armSet) for (let e = 0; e < 4; e++) out[c * 4 + e] = arm[c * 4 + e];
     fk();
     const row = p.row + j;

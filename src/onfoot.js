@@ -45,7 +45,8 @@ export class OnFoot {
   wallN(n) { const P = this.P, fx = Math.sin(P.facing), fz = -Math.cos(P.facing), a = fx * n[0] + fz * n[1], tx = fx - a * n[0], tz = fz - a * n[1], x = n[0] + tx * 0.55, z = n[1] + tz * 0.55, l = Math.hypot(x, z) || 1; return [x / l, z / l]; }
 
   update(dt, input, camYaw, ext) {
-    const P = this.P, m = this.m, C = P.collision, I = this.input, r = P.radius, stun = P.stun > 0;
+    const P = this.P, m = this.m, C = P.collision, I = this.input, r = P.radius, stun = P.stun > 0, T = P.toys;
+    if (T && T.slide.on) { if (T.ride(dt, input)) return P.speed; this.last.copy(P.pos); }   // (sliding along a rail: src/play)
     if (P.pos.distanceToSquared(this.last) > 1 || this.away) { this.away = false; this.sync(); }
     if (!P.onGround && this.grounded && !m.airborne) { m.mode = 'fall'; m.t = 0; m.vy = P.vy; m.air = 1; m.stage = 0; }   // (thrown up by something else)
     let [ax, ay] = stun ? [0, 0] : input.axis(); const mag = Math.min(1, Math.hypot(ax, ay)); if (mag > 0.02) P.sitting = false;
@@ -87,7 +88,7 @@ export class OnFoot {
       else { const fl = this.floor(cx, cz, P.pos.y, 0.35); if (P.pos.y - fl < 0.42) P.pos.y = fl; }
       P.onGround = !m.airborne;
     }
-    P.vy = m.vy; this.grounded = P.onGround;
+    P.vy = m.vy; this.grounded = P.onGround; if (T && m.airborne && m.mode !== 'ledge') T.over(y0, input);
     if (P.stun > 0) P.stun -= dt;
     if (P.onGround && m.mode !== 'slide') P.phase += moved / (P.speed > 3.5 ? 2.3 : 1.45) * Math.PI * 2;
     // the camera does not hop along with every jump: it waits for the landing, unless you leave its frame

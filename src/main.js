@@ -80,6 +80,7 @@ import { Degree } from './degree/index.js';
 import { Finds } from './finds/index.js';
 import { Compete } from './compete/index.js';
 import { SkyStreak } from './skystreak.js';
+import { Toys } from './play/index.js';
 import { Cardinals } from './cardinals/index.js';
 import { Signs } from './signs/index.js';
 import { Streaming } from './streaming.js';
@@ -468,7 +469,8 @@ async function boot() {
   const sill = game.sill = new Sill(game);                  // your squirrel feeder, and who visited while you were away
   const degree = game.degree = new Degree(game);            // the classes you have passed, and what to take next
   const progress = game.progress = new Progress(game);      // credit hours, semesters and what they unlock
-  const streak = game.streak = new SkyStreak(game);         // Sky Streak combos in the Illini Suit
+  const toys = game.toys = new Toys(game);                 // leaf piles, rails, slacklines, tricks (before the combo that counts them)
+  const streak = game.streak = new SkyStreak(game);         // combos, whatever you are doing
   const compete = game.compete = new Compete(game);         // weekly race boards and the Hall Cup
   const signs = game.signs = new Signs(game);               // the big badges hanging over the games
   const contact = game.contact = new Contact(game);         // the soft shade right under shoes, tyres and posts
@@ -557,7 +559,7 @@ async function boot() {
     street.update(dt, focus);
     fun.update(dt); finds.update(dt); cardinals.update(dt);
     passport.update(dt); share.update(dt); guide.update(dt);
-    install.update(dt); sill.update(dt); degree.update(dt); progress.update(dt); streak.update(dt);
+    install.update(dt); sill.update(dt); degree.update(dt); progress.update(dt); toys.update(dt); streak.update(dt);
     compete.update(dt);
     social.update(dt); signs.update(dt);
     travel.update(dt);
