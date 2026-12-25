@@ -41,6 +41,7 @@
     "tide": "node tools/tide-check.mjs",
     "tag": "node tools/tag-check.mjs",
     "rink": "node tools/rink-check.mjs",
+    "stage": "node tools/stage-check.mjs",
     "tower": "node tools/tower-check.mjs",
     "ground": "node tools/ground-check.mjs",
     "hud": "node tools/hud-check.mjs",
