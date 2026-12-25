@@ -10,7 +10,7 @@ const hyp = Math.hypot, rng = (s) => () => (s = (s * 16807) % 2147483647) / 2147
 export const HANDS = {
   beginner: { late: 0.3, every: 0.55, wob: 0.6, keys: true, bank: 2, hold: 0.25, lead: 0, dive: 0.5 },
   steady: { late: 0.24, every: 0.35, wob: 0.28, keys: true, bank: 4, hold: 0.7, lead: 0.4, dive: 0.75 },
-  good: { late: 0.17, every: 0.16, wob: 0.1, keys: false, bank: 7, hold: 1, lead: 0.8, dive: 1, brave: true },
+  good: { late: 0.17, every: 0.16, wob: 0.1, keys: false, bank: 8, hold: 1, lead: 0.8, dive: 1, brave: true },
 };
 export function round(H, seed, watch) {
   const g = new TagPlay(seed), R = rng(seed * 7919 + 13), seen = []; for (let i = 0; i < 40; i++) R(); let next = 0, ax = 0, az = -1, w = 0, wv = 0, cool = 0, goal = null, i = 0; const ev = {}; for (const k of ['take', 'in', 'bank', 'snap', 'wind', 'dive', 'miss', 'puff', 'hide', 'step', 'past', 'taunt', 'join', 'bell', 'late', 'plough', 'vault', 'over']) g.on[k] = (d) => { ev[k] = (ev[k] || 0) + 1; if (k === 'take') { ev[d.how] = (ev[d.how] || 0) + 1; (ev.at || (ev.at = [])).push(g.t); ev.run = Math.max(ev.run || 0, d.run); } if (watch) watch(g, k, d); };
@@ -41,6 +41,6 @@ for (const [name, H] of Object.entries(HANDS)) {
   if (LOG) console.log('    ', s.join(' ')); ok(R.every(r => r.g.over && r.secs <= TIME + LAST + 6), `${name}: every round ends`); ok(R.every(r => !r.ev.out), `${name}: nobody leaves the lawn`);
 }
 const S = (k) => out[k].map(r => r.score); ok(pct(S('beginner'), x => x >= need.bronze) >= 70, 'a beginner usually gets bronze'); ok(pct(S('beginner'), x => x >= need.gold) === 0 && pct(S('beginner'), x => x >= need.silver) < 25, 'silver now and then, never gold'); ok(med(out.beginner.map(r => r.g.caught)) >= 10, 'a beginner catches somebody every few seconds');
-ok(pct(S('steady'), x => x >= need.silver) >= 50 && pct(S('steady'), x => x >= need.gold) <= 15, 'steady hands: silver'); ok(pct(S('good'), x => x >= need.gold) >= 45, 'good hands: gold'); ok(pct(S('good'), x => x >= need.gold) < 97, 'but not every time');
+ok(pct(S('steady'), x => x >= need.silver) >= 50 && pct(S('steady'), x => x >= need.gold) <= 25, 'steady hands: silver, and gold on a good day'); ok(pct(S('good'), x => x >= need.gold) >= 45, 'good hands: gold'); ok(pct(S('good'), x => x >= need.gold) < 97, 'but not every time');
 for (const [name, move] of [['nobody at the keys', () => ({ x: 0, z: 0 })], ['round and round', (g, i) => ({ x: Math.cos(i / 90), z: Math.sin(i / 90), dive: i % 30 === 0 })], ['round and round the pile', (g, i) => ({ x: Math.cos(i / 40), z: Math.sin(i / 40), dive: i % 45 === 0 })], ['up and down', (g, i) => ({ x: 0, z: Math.floor(i / 160) % 2 ? 1 : -1, dive: i % 40 === 0 })]]) { const s = Array.from({ length: 30 }, (_, i) => round({ late: 0, move }, i + 1).score); ok(med(s) < need.silver && Math.max(...s) < need.gold, `${name}: ${med(s)} in the middle, ${Math.max(...s)} at best`); }
 console.log(bad ? `${bad} BAD` : 'all good'); process.exit(bad ? 1 : 0);

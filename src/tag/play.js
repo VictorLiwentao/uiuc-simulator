@@ -11,9 +11,9 @@ export const TIME = 80, LAST = 6;                               // s a round tak
 export const PILE = { r: 2.5, h: 1.75 };                        // the big one
 export const HEAPS = [[-10.6, -3.4], [8.6, -9.2], [4.4, 11.4]].map(([x, z]) => ({ x, z, r: 1.55 }));       // somewhere to hide
 export const BENCHES = [[-6.4, 7.6, 0.5], [10.4, 3.2, -1.1], [-4.6, -10.4, -0.25]].map(([x, z, a]) => ({ x, z, a, hw: 1.0 }));   // to jump over (a: which way it lies)
-export const RUN = 7.7, HEAVY = 0.13, DIVE = { v: 14.5, t: 0.34, end: 0.62, rest: 0.22 }, TOUCH = 1.12, REACH = 1.5, LINK = 1.12, NET = 0.98;
+export const RUN = 7.7, HEAVY = 0.13, DIVE = { v: 14.5, t: 0.34, end: 0.62, rest: 0.22 }, TOUCH = 1.12, REACH = 1.5, ROOM = 0.84, LINK = 1.12, NET = 0.98;
 export const BRAVE = 24, STREAK = 2.6, WHIP = 9;                // m/s somebody in the chain has to be going for a catch to be a whip
-export const MEDALS = [['gold', 1700], ['silver', 1000], ['bronze', 400]];
+export const MEDALS = [['gold', 1600], ['silver', 1000], ['bronze', 400]];
 // what each of them is like. v: m/s, breath: s they can run hard, puff: s they pant after that
 export const KIND = {
   jog: { v: 6.0, breath: 3.2, puff: 1.4 },
@@ -126,7 +126,7 @@ export class TagPlay {
     if (p.wave > 0 && d > 6.2) { this.go(p, dt, 0, 0, 0, 18); p.f += wrap(Math.atan2(-dx, dz) - p.f) * Math.min(1, dt * 9); return; } p.wave = Math.min(p.wave, 0);
     const v = p.puff > 0 ? (p.kind === 'sprint' ? 1.5 : 2.6) : p.safe > 0 ? 7.6 : hot ? K.v * this.k : (p.kind === 'sprint' ? 5.6 : Math.min(K.v, 5.8)) * 0.9; this.flee(p, dt, v, d);
   }
-  end(p, t) { p.s = 'dizzy'; p.t = t; this.charge = null; this.calm = Math.max(1.8, 6.4 - this.n * 0.6); }
+  end(p, t) { p.s = 'dizzy'; p.t = t; this.charge = null; this.calm = Math.max(1.2, 6.4 - this.n * 0.8); }
   link() { const n = this.n; return n ? this.chain[Math.min(n - 1, Math.max(1, Math.floor(n * 0.6)))] : this.me; }
   // of sixteen ways to go the best: away from you and from the chain, round the pile, never into a corner; and not too far away
   // either, that is no fun
@@ -156,11 +156,12 @@ export class TagPlay {
     for (const p of L) p.len += clamp(LINK - p.len, -5 * dt, 5 * dt);
     for (let it = 0; it < 6; it++) {
       let ax = m.x, az = m.z, a = null; const w0 = it < 5 ? 0.42 : 0;
-      for (const b of L) { const dx = b.x - ax, dz = b.z - az, d = hyp(dx, dz) || 1e-4; if (d > b.len || d < 0.7) { const q = (d - (d < 0.7 ? 0.7 : b.len)) / d, k = a ? w0 : 0; if (k) { a.x += dx * q * k; a.z += dz * q * k; } b.x -= dx * q * (1 - k); b.z -= dz * q * (1 - k); } ax = b.x; az = b.z; a = b; }
+      for (const b of L) { const dx = b.x - ax, dz = b.z - az, d = hyp(dx, dz) || 1e-4; if (d > b.len || d < ROOM) { const q = (d - (d < ROOM ? ROOM : b.len)) / d, k = a ? w0 : 0; if (k) { a.x += dx * q * k; a.z += dz * q * k; } b.x -= dx * q * (1 - k); b.z -= dz * q * (1 - k); } ax = b.x; az = b.z; a = b; }
+      // nobody stands in anybody: not in you, and not in each other
+      for (let i = 1; i < L.length; i++) { const p = L[i], dx = p.x - m.x, dz = p.z - m.z, d = hyp(dx, dz) || 1e-4; if (d < ROOM) { const e = (ROOM - d) / d; p.x += dx * e; p.z += dz * e; } for (let j = 0; j < i - 1; j++) { const q = L[j], ex = p.x - q.x, ez = p.z - q.z, l = hyp(ex, ez) || 1e-4; if (l < ROOM) { const e = (ROOM - l) / l * 0.5; p.x += ex * e; p.z += ez * e; q.x -= ex * e; q.z -= ez * e; } } }
     }
     for (let i = 0; i < L.length; i++) {
       const p = L[i], r = hyp(p.x, p.z) || 1, R = ARENA.r + 0.5; if (r > R) { p.x *= R / r; p.z *= R / r; } if (r < PILE.r + 0.2) { const q = (PILE.r + 0.2) / r; p.x *= q; p.z *= q; }
-      for (let j = i + 2; j < L.length; j++) { const q = L[j], dx = q.x - p.x, dz = q.z - p.z, d = hyp(dx, dz); if (d < 0.75 && d > 1e-4) { const e = (0.75 - d) / d * 0.3; p.x -= dx * e; p.z -= dz * e; q.x += dx * e; q.z += dz * e; } }
       p.vx = (p.x - p.ox) / dt; p.vz = (p.z - p.oz) / dt; const v = hyp(p.vx, p.vz), f = i ? L[i - 1] : m, look = v > 2 ? Math.atan2(p.vx, -p.vz) : Math.atan2(f.x - p.x, -(f.z - p.z)), to = Math.atan2(f.x - p.x, -(f.z - p.z)); p.f += wrap(look + wrap(to - look) * 0.45 - p.f) * Math.min(1, dt * 11);
     }
   }
@@ -174,7 +175,7 @@ export class TagPlay {
     }
   }
   take(p, how, by = null) {
-    const m = this.me, L = this.chain, was = p.s, dive = !!m.dive && how === 'hand'; this.caught++; this.run = this.runT > 0 ? this.run + 1 : 1; this.runT = STREAK; let extra = 0; if (how === 'whip') { extra += 20; this.whips++; } if (was === 'hid') extra += 10; if (was === 'wind' || was === 'charge') { extra += 30; this.denied++; } if (this.run > 1) extra += 10; if (p === this.charge) { this.charge = null; this.calm = 8; }
+    const m = this.me, L = this.chain, was = p.s, dive = !!m.dive && how === 'hand'; this.caught++; this.run = this.runT > 0 ? this.run + 1 : 1; this.runT = STREAK; let extra = 0; if (how === 'whip') { extra += 20; this.whips++; } if (was === 'hid') extra += 10; if (was === 'wind' || was === 'charge') { extra += 30; this.denied++; } if (this.run > 1) extra += 10; if (p === this.charge) { this.charge = null; this.calm = Math.max(2.4, 9.5 - this.n); }
     // (they take the hand of whoever touched them: next to you, or in the middle of the chain, which makes room)
     const j = by ? L.indexOf(by) + 1 : 0, to = by || m; p.s = 'link'; p.puff = p.step = p.off = p.wave = 0; p.breath = 1; p.heap = -1; p.far = 4; p.vx = to.vx * 0.8; p.vz = to.vz * 0.8; p.ox = p.x; p.oz = p.z; p.len = hyp(p.x - to.x, p.z - to.z); if (L[j]) L[j].len = hyp(L[j].x - p.x, L[j].z - p.z); L.splice(j, 0, p); this.extra += extra; this.long = Math.max(this.long, L.length);
     if (dive) { m.dive = null; m.cool = 0; } if (how === 'hand') m.boost = Math.max(m.boost, 0.55); this.say('take', { p, how, was, dive, n: L.length, run: this.run, extra, by });
