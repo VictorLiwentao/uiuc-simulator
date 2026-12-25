@@ -15,6 +15,7 @@
     "holes": "node tools/build.mjs && node tools/holes-check.mjs",
     "doors": "node tools/doors-check.mjs",
     "enter": "node tools/build.mjs && node tools/enter-check.mjs",
+    "boards": "node tools/games/board-check.mjs",
     "bikes": "node tools/games/bike-check.mjs",
     "swing": "node tools/games/swing-check.mjs",
     "games": "node tools/games-check.mjs",
