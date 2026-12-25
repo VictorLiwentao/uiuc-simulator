@@ -254,7 +254,7 @@ export class Travel {
       if (!this.tip && !this.shown.view && !this.learned.has('view') && this.modeT > 2.5 && P.speed > 4) this.coach('view');
     } else this.walked += (P.vNow || 0) * dt;
     // tips: one at a time, a breather between them
-    const busy = !!(this.g.fun && this.g.fun.busy()); if (this.tip === 'travel' && busy) this.hideTip();   // (a tip from before you started a game is no help in it)
+    const busy = !!(this.g.fun && this.g.fun.taken(true)); if (this.tip === 'travel' && busy) this.hideTip();   // (a tip from before you started a game is no help in it)
     if (this.tip) { if ((this.tipLeft = g.hud.layout.tick(this.coachEl, this.tipLeft, dt)) <= 0) this.hideTip(); }
     else {
       this.tipT += dt;

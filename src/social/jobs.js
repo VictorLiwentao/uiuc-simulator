@@ -185,7 +185,7 @@ export class Tag {
     if (this.it && !S.isMe(this.it)) { const r = S.mp.peer(this.it); if (r) S.mark({ x: r.pos.x, y: r.pos.y + 2.9, z: r.pos.z, label: 'IT', color: '#ff5f05', icon: '!' }); }
     if (!this.event && now > this.endAt) this.J.finish();
   }
-  itTime(id) { let t = this.itMs.get(id) || 0; if (id === this.it) t += performance.now() - this.itSince; return t; }
+  itTime(id) { let t = this.itMs.get(id) || 0; if (id === this.it) t += Math.max(0, Math.min(performance.now(), this.over || this.endAt) - this.itSince); return t; }   // (the clock stops at the whistle, not when the card is written)
   onMsg(type, a, id) {
     if (type === 'tg') {
       const seq = num(a[1], 0, 1e6), it = typeof a[2] === 'string' ? a[2] : null; if (seq === null || !it) return;
@@ -195,7 +195,7 @@ export class Tag {
     }
     if (type === 'rs') { const v = num(a[1], 0, 3.6e6); if (v !== null) this.reported.set(id, v); }
   }
-  ending() { this.S.mp.send('rs', this.id, Math.round(this.itTime(this.S.selfId()))); }
+  ending() { this.over = Math.min(performance.now(), this.endAt); const v = Math.round(this.itTime(this.S.selfId())); this.reported.set(this.S.selfId(), v); this.S.mp.send('rs', this.id, v); }   // (your own card shows what you told the others)
   hud() {
     const S = this.S, left = Math.max(0, (this.endAt - performance.now()) / 1000), mem = this.members(), meIt = S.isMe(this.it);
     const list = mem.map(id => ({ id, t: this.itTime(id) })).sort((a, b) => a.t - b.t);
@@ -334,7 +334,7 @@ export class Jobs {
     mp.on('lj', (a, id) => this.onJoinReq(a, id));
     mp.on('ll', (a, id) => this.onLeaveReq(a, id));
     mp.on('lg', (a, id) => this.onGo(a, id));
-    for (const t of ['rc', 'rf', 'tg', 'ft', 'fc', 'rs']) mp.on(t, (a, id) => { if (this.game && a[0] === this.game.id) this.game.onMsg(t, a, id); });
+    for (const t of ['rc', 'rf', 'tg', 'ft', 'fc', 'rs']) mp.on(t, (a, id) => { const G = this.game && a[0] === this.game.id ? this.game : t === 'rs' && this.last && a[0] === this.last.id ? this.last : null; if (G) G.onMsg(t, a, id); });   // (last: a game that is over and still waits for the others' own results)
     this.pad = beam('#ffd25a', 22, 0.4); this.pad.visible = false; this.g.scene.add(this.pad);
     this.g.activities.extra.push((P) => this.prompt(P));
   }
@@ -453,8 +453,9 @@ export class Jobs {
     const G = this.game; if (!G) return;
     if (G.ending) G.ending();
     const L = G.lobby, S = this.S;
-    this.game = null; this.lobby = null;
+    this.game = null; this.lobby = null; this.last = G;
     setTimeout(() => {
+      if (this.last === G) this.last = null;
       if (!silent) {
         const r = G.results(); const host = L && S.isMe(L.host);
         r.buttons = L && host ? [{ label: 'Rematch', gold: true, fn: () => this.create(L.kind, L.opt) }, { label: 'Close' }] : [{ label: 'Close', gold: true }];

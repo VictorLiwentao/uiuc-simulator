@@ -91,7 +91,7 @@ export class FX {
   // thing, and it is whole from any distance and from the air, and still hidden by what stands in front of it
   marker(kind = '!', size = 0.055) {
     const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex[kind], transparent: true, depthWrite: false, toneMapped: false, fog: false, sizeAttenuation: false }));
-    m.scale.set(size, size, 1); m.center.set(0.5, 0.06); m.renderOrder = 7; m.name = 'fun-marker'; m.layers.set(MARKS); this.g.camera.layers.enable(MARKS);
+    m.scale.set(size, size, 1); m.center.set(0.5, 0.06); m.renderOrder = 7; m.name = 'fun-marker'; m.layers.set(MARKS); if (!this.hush) this.g.camera.layers.enable(MARKS);
     m.setKind = (k) => { if (m.kind !== k) { m.kind = k; m.material.map = this.tex[k]; m.material.needsUpdate = true; } };
     m.kind = kind;
     return m;

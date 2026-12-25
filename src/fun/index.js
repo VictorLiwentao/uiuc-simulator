@@ -14,7 +14,7 @@ import { Shop } from './shop.js';
 import { Secrets } from './secrets.js';
 import { Tabs } from './tabs.js';
 import { Games } from './games.js';
-import { QuadTag } from './quadtag.js';
+import { QuadTag } from '../tag/index.js';
 import { WallRun } from '../wall/index.js';
 import { Planets } from '../planets/index.js';
 import { TowerGame } from '../tower/index.js';
@@ -40,10 +40,10 @@ export class Fun {
     this.races = new Races(this);
     this.chime = new ChimeHero(this);
     this.golf = new DiscGolf(this);
-    this.tag = new QuadTag(this); this.room = null;   // (room: the game inside a building that has your hands, ../interiors/playmode.js)
+    this.room = null;   // (room: the game inside a building that has your hands, ../interiors/playmode.js)
     this.secrets = new Secrets(this);
-    this.wall = new WallRun(this); this.tower = new TowerGame(this); this.planets = new Planets(this); this.lane = new LongLane(this); this.tide = new HighTide(this); this.rink = new BreakTheIce(this);
-    this.stages = [this.wall, this.tower, this.lane, this.tide, this.rink, this.planets];   // games that take the whole screen: each has on, prompt(P), update(dt)
+    this.wall = new WallRun(this); this.tower = new TowerGame(this); this.planets = new Planets(this); this.lane = new LongLane(this); this.tide = new HighTide(this); this.rink = new BreakTheIce(this); this.tag = new QuadTag(this);
+    this.stages = [this.wall, this.tower, this.lane, this.tide, this.rink, this.tag, this.planets];   // games that take the whole screen: each has on, prompt(P), update(dt)
     this.games = new Games(this);   // (every game with its badge, record and way there: one entry each)
     this.tabs = new Tabs(this);
     this.hook();
@@ -133,23 +133,26 @@ export class Fun {
     T.defs.unshift(['fun', () => this.goal() ? this.goal().label : '', () => { const q = this.goal(); return q ? [q.x, q.z] : null; }]);
     if (this.s.earned === 0 && !Object.keys(this.s.quests).length) this.track(); // new players: the compass points at Wren first
   }
-  goal() { return this.golf.goal() || this.races.goal() || this.tag.goal() || this.quests.goal(); }
+  goal() { return this.g.activities.classGoal() || this.golf.goal() || this.races.goal() || this.quests.goal(); }
   track() { const T = this.g.tracker; if (T) { T.sel = 'fun'; T.t = 0; } }
 
   // one "E" prompt for everything in the fun layer (the nearest wins inside activities)
   prompt(P) {
     if (this.g.state !== 'play') return null;
     let best = null;
-    for (const m of [this.quests, this.races, this.golf, this.tag, this.chime, ...this.stages, this.secrets]) {
+    for (const m of [this.quests, this.races, this.golf, this.chime, ...this.stages, this.secrets]) {
       const c = m.prompt && m.prompt(P); if (c && (!best || c.d < best.d)) best = c;
     }
     return best;
   }
-  busy() { return !!(this.room || this.races.run || this.golf.round || this.tag.on || this.chime.on || this.stages.some(m => m.on) || this.quests.timed()); }
-  // which game has your hands this moment, if any: 'room' (one inside a building), 'race bike' (or board, suit), 'golf', 'tag'.
+  busy() { return !!(this.room || this.races.run || this.golf.round || this.chime.on || this.stages.some(m => m.on) || this.quests.timed()); }
+  // are you taken: in a game (online ones too, if online is asked for), indoors or underground, or late for class? Then what the campus
+  // outside has to offer (event cards and markers, travel tips, the daily card) waits
+  taken(online) { const g = this.g, A = g.activities, J = g.social && g.social.jobs; return this.busy() || !!g.indoors || !!(g.space && g.space.on) || !!(A && A.pp) || !!(online && J && J.busy()); }
+  // which game has your hands this moment, if any: 'room' (one inside a building), 'race bike' (or board, suit), 'golf'.
   // The screen goes quiet for it (body class in-game + g-room, g-race ...: what that hides is one list, gamehud.js) and
   // whatever wants to say something waits (holdNews)
-  hands() { const r = this.races; return this.room ? 'room' : r.run ? `race ${r.run.mode}` : r.finale ? 'race' : this.golf.hole ? 'golf' : this.tag.on || this.tag.ending > 0 ? 'tag' : ''; }
+  hands() { const r = this.races; return this.room ? 'room' : r.run ? `race ${r.run.mode}` : r.finale ? 'race' : this.golf.hole ? 'golf' : ''; }
   quiet() {
     const h = this.hands(); if (h === this.had) return; const was = this.had; this.had = h;
     const C = document.body.classList; for (const c of [...C]) if (c === 'in-game' || c.startsWith('g-')) C.remove(c); if (h) C.add('in-game', ...h.split(' ').map(x => 'g-' + x)); if (h && !was) this.ui.clear();
@@ -170,9 +173,8 @@ export class Fun {
     this.races.update(dt);
     this.chime.update(dt);
     for (const m of this.stages) m.update(dt);
-    this.fx.quiet(!!(this.stages.some(m => m.on) || this.chime.on || this.races.run || this.golf.round || this.tag.on));   // (no "!" over campus while a game is on)
+    this.fx.quiet(!!(this.stages.some(m => m.on) || this.chime.on || this.races.run || this.golf.round));   // (no "!" over campus while a game is on)
     this.golf.update(dt);
-    this.tag.update(dt); this.tag.after(dt);
     this.secrets.update(dt);
     this.shop.update(dt);
     this.fx.update(dt);
@@ -185,7 +187,7 @@ export class Fun {
     const Q = this.quests, a = Q.active;
     const T = this.g.tracker, onCompass = T && T.cur && T.cur.id === 'fun'; // the goal line already says it
     if (this.golf.hole) { this.ui.setQuestHUD('', '', ''); return; }
-    if (this.races.run || this.tag.on || a && onCompass && this.gameHud.owner) { this.ui.setQuestHUD('', '', ''); return; }   // (a request with its own score on the screen says it there)
+    if (this.races.run || a && onCompass && this.gameHud.owner) { this.ui.setQuestHUD('', '', ''); return; }   // (a request with its own score on the screen says it there)
     if (a) { const o = Q.goal(); this.ui.setQuestHUD('Quest · ' + a.def.title, onCompass ? '' : o ? o.label : a.def.brief, o && o.progress, o && o.frac); return; }
     const h = Q.goal();
     if (h && !onCompass) this.ui.setQuestHUD('Next', h.label, '', null); else this.ui.setQuestHUD('', '', '');
