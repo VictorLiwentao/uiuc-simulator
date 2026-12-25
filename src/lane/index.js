@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { byHand } from '../input.js';
 import { bus } from '../bus.js';
 import { Stage } from '../fun/stage.js';
-import { LEN, RAMP, LAND, IN, HALF, air, at, frame, wide } from './track.js';
+import { LEN, RAMP, LAND, IN, HALF, air, at, frame, wide, pokes } from './track.js';
 import { LanePlay, FRAMES, MEDALS, P as RULES, total, aim } from './play.js';
 import { makeLane, makePins, makeBall, makeArrows, makeFence } from './draw.js';
 import { LaneSound } from './sound.js';
@@ -30,13 +30,14 @@ export class LongLane extends Stage {
   prompt(P) { if (this.on || this.g.indoors || P.y > 1.5) return null; const d = Math.hypot(P.x - SPOT.x, P.z - SPOT.z); return d < 4 ? { d: Math.max(0.6, d - 1.2), label: 'Be the ball: The Long Lane', onInteract: () => this.enter() } : null; }
 
   // ------------------------------------------------------------------ in and out
-  start() { const P = this.g.player; this.field.visible = true; this.door.visible = false; P.obj.visible = false; this.fun.fx.burst('spark', P.pos.x, 1.2, P.pos.z, 26, { speed: 4 }); this.letGo(); this.play = new LanePlay(); this.wire(); this.begin(true); }
+  start() { const P = this.g.player, L = this.g.lamps; this.field.visible = true; if (L) L.hide(pokes);   // (the campus lamps that would stick up through the boards)
+    this.door.visible = false; P.obj.visible = false; this.fun.fx.burst('spark', P.pos.x, 1.2, P.pos.z, 26, { speed: 4 }); this.letGo(); this.play = new LanePlay(); this.wire(); this.begin(true); }
   again() { if (this.mode !== 'in') this.begin(false); }
   begin(first) {
     this.play.reset(); this.mode = 'in'; this.mt = first ? 0 : 1.9; this.lastS = 0; this.slow = 1; this.slowT = 0; this.shake = 0; this.turn = new THREE.Quaternion(); this.camS = -4; this.camU = 0; this.camH = 3; this.fov = 60; this.tipT = 0; this.said = {}; this.roll0 = 0; this.showed = false; this.unroll = first ? 0 : 1; this.flash = 0; this.squash = 0; this.squashV = 0; this.last = 0; this.trail = 0;
     this.lane.show(this.unroll); this.el.classList.add('in'); this.el.classList.remove('end'); this.ui.name.classList.add('on'); this.boxes(); this.sound.start(); bus.emit('lane', { phase: 'start' });
   }
-  end() { this.sound.stop(); this.field.visible = false; this.door.visible = true; }
+  end() { this.sound.stop(); this.field.visible = false; this.door.visible = true; if (this.g.lamps) this.g.lamps.hide(null); }
   put(P) { P.pos.set(SPOT.x, 0, SPOT.z + 4); return SPOT.yaw; }
   make() {
     const q = this.$; Object.assign(this.ui, { sum: q('.sum b'), fr: [...this.el.querySelectorAll('.fr i')] }); this.hands(q('.grab')); this.sound = new LaneSound(this.fun.sfx);

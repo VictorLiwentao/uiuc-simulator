@@ -26,6 +26,7 @@ import { geometryView } from './pool.js';
 import { lmLamps } from './landmarks/kit.js';
 
 const ACORN = 0, COBRA = 1, OSM = 2, DECO = 3;
+const TALL = [4.3, 8.1, 4.5, 5.4];   // how tall each kind stands (m), by type
 // candela at the head, head height (m), reach (m), glow size (m)
 const LIGHT = { [ACORN]: [50, 3.86, 15, 1.2], [COBRA]: [190, 7.75, 26, 1.8], [OSM]: [55, 4.1, 15, 1.2], [DECO]: [110, 5.0, 19, 1.4] };
 // a door's light by its kind: candela, height, reach, how far out from the wall, metres of front each covers (m). All hang
@@ -218,6 +219,7 @@ function lampMaterial(side) {
 const ADD = { blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 
 export class Lamps {
+  static TALL = TALL;
   constructor(game) {
     this.g = game;
     const t0 = performance.now();
@@ -399,6 +401,19 @@ export class Lamps {
     size.needsUpdate = true; aL.needsUpdate = true;
     this.win = null;   // (the light map is drawn again)
     return hit.length;
+  }
+  // Out of the way for a while: every lamp out(x, z, how tall) says yes to loses post, glow and light until hide(null) (a
+  // game whose course runs through them: lane/index.js). OSM lamps are props.js's: it is asked as well.
+  hide(out) {
+    const size = this.glowGeo.getAttribute('aSize'), aL = this.splatGeo.getAttribute('aL'), put = (L, m) => { L.mesh.setMatrixAt(L.inst, m); L.mesh.instanceMatrix.needsUpdate = true; };
+    for (const [i, m, s, l] of this.away || []) { const L = this.lamps[i]; if (L.type !== OSM) { if (!L.mesh) continue; put(L, m); } size.setX(i, s); aL.setZ(i, l); }   // (one taken out for good meanwhile stays out)
+    this.away = [];
+    if (out) this.lamps.forEach((L, i) => {
+      if ((L.type !== OSM && !L.mesh) || !(out(L.x, L.z, TALL[L.type]) || out(L.lx, L.lz, TALL[L.type]))) return; let m = null;
+      if (L.mesh) { L.mesh.getMatrixAt(L.inst, m = new THREE.Matrix4()); put(L, new THREE.Matrix4().makeScale(0, 0, 0)); } this.away.push([i, m, size.getX(i), aL.getZ(i)]); size.setX(i, 0); aL.setZ(i, 0);
+    });
+    const P = this.g.props; if (P && P.hideLamps) P.hideLamps(out && ((x, z) => out(x, z, TALL[OSM])));
+    size.needsUpdate = aL.needsUpdate = true; this.win = null; return this.away.length;
   }
   // the lamps standing inside blockers a batch of landmarks put up (as placeLamps: a spot inside any blocker is skipped)
   caughtUp(ch) {
