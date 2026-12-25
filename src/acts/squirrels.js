@@ -393,7 +393,7 @@ function mul3(o, oi, A, ai, B) {
   for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) o[oi + r * 3 + c] = A[ai + r * 3] * B[c] + A[ai + r * 3 + 1] * B[3 + c] + A[ai + r * 3 + 2] * B[6 + c];
 }
 
-const MAXN = 44, MAXF = 64, CAST = 12, BW = NB * 3;   // (CAST: rows for squirrels that act somewhere else: troupe)
+const MAXN = 44, MAXF = 64, CAST = 13, BW = NB * 3;   // (CAST: rows for squirrels that act somewhere else: troupe)
 const MAXP = 120, MAXB = 72;
 
 export class Squirrels {
@@ -470,13 +470,14 @@ export class Squirrels {
 
   // A few squirrels of its own for a scene that is not the campus (the planets): { mesh, list }, each s with s.wp, s.q,
   // s.moving, s.spd and s.scale for the caller to set; draw(dt) poses and draws them.
-  troupe(n, round = {}) {
-    n = Math.min(n, CAST); const from = this.near.geometry, geo = new THREE.BufferGeometry(); for (const k in from.attributes) if (!k.startsWith('iCoat')) geo.setAttribute(k, from.attributes[k]); geo.setIndex(from.index);
+  // (row: whose first bones row: a troupe that may be on at the same time as another needs rows of its own; the last one is src/play/meets.js)
+  troupe(n, round = {}, row = 0) {
+    n = Math.min(n, row ? CAST - row : CAST - 1); const from = this.near.geometry, geo = new THREE.BufferGeometry(); for (const k in from.attributes) if (!k.startsWith('iCoat')) geo.setAttribute(k, from.attributes[k]); geo.setIndex(from.index);
     const list = Array.from({ length: n }, (_, i) => Object.assign(this.make(2000 + i, '', TYPES[i % TYPES.length], null, 0, 0), { bendT: 0 }, round));
     ['iCoatA', 'iCoatB', 'iCoatC'].forEach((k, j) => { const a = new Float32Array(n * 4); list.forEach((s, i) => a.set(s.coat.subarray(j * 4, j * 4 + 4), i * 4)); geo.setAttribute(k, new THREE.InstancedBufferAttribute(a, 4)); });
-    const uni = { uBones: { value: this.boneTex }, uRowOff: { value: MAXN + MAXF } }, mat = fogify(new THREE.MeshStandardMaterial({ map: this.near.material.map, alphaTest: 0.5, roughness: 0.9, metalness: 0 }), (shader) => patchShader(shader, uni));
+    const uni = { uBones: { value: this.boneTex }, uRowOff: { value: MAXN + MAXF + row } }, mat = fogify(new THREE.MeshStandardMaterial({ map: this.near.material.map, alphaTest: 0.5, roughness: 0.9, metalness: 0 }), (shader) => patchShader(shader, uni));
     const mesh = new THREE.InstancedMesh(geo, mat, n); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.name = 'squirrels-elsewhere'; const o = new THREE.Matrix4(), sv = new THREE.Vector3();
-    return { mesh, list, draw: (dt) => { list.forEach((s, i) => { this.bones(s, this.finalPose(s, dt), MAXN + MAXF + i); o.compose(s.wp, s.q, sv.setScalar(s.hidden ? 0 : s.scale)); mesh.setMatrixAt(i, o); }); mesh.instanceMatrix.needsUpdate = true; this.boneTex.needsUpdate = true; } };
+    return { mesh, list, draw: (dt) => { list.forEach((s, i) => { this.bones(s, this.finalPose(s, dt), MAXN + MAXF + row + i); o.compose(s.wp, s.q, sv.setScalar(s.hidden ? 0 : s.scale)); mesh.setMatrixAt(i, o); }); mesh.instanceMatrix.needsUpdate = true; this.boneTex.needsUpdate = true; } };
   }
 
   // ------------------------------------------------------------------ population

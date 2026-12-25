@@ -29,14 +29,14 @@ export class People {
     if (!this.said && this.t > 0.25) { this.said = true; this.say(a, pick(ASK)); }
     if (!open || a.done || !this.all.includes(a)) return this.end();
     if (d < F.reach + (P.boarding || P.riding ? 0.5 : 0) && low) {
-      const s = this.T.sfx, X = g.fun && g.fun.fx, hx = P.pos.x + dx * 0.5, hz = P.pos.z + dz * 0.5; P.waveT = 0.42; this.T.add('five'); a.upT = 0.35; this.a = null; a.halt = 0; this.wait = F.every[0] + Math.random() * (F.every[1] - F.every[0]); this.n = (this.n || 0) + 1;
-      if (s) { s.noise(0, 0.05, 1500, 2600, 0.34, 'bandpass', 0.8); s.noise(0.004, 0.12, 900, 700, 0.12, 'bandpass', 0.9); s.tone(1318, 0.05, 0.16, 'triangle', 0.05); s.tone(1760, 0.11, 0.26, 'triangle', 0.05); }
+      const s = this.T.snd, X = g.fun && g.fun.fx, hx = P.pos.x + dx * 0.5, hz = P.pos.z + dz * 0.5; P.waveT = 0.42; this.T.add('five'); a.upT = 0.35; this.a = null; a.halt = 0; this.wait = F.every[0] + Math.random() * (F.every[1] - F.every[0]); this.n = (this.n || 0) + 1;
+      if (s) s.five();
       if (X) { X.burst('star', hx, 1.75, hz, 7, { speed: 3.4, size: 0.3, life: 0.45 }); X.burst('confetti', hx, 1.75, hz, 12, { speed: 3 }); }
       const y = pick(YES); setTimeout(() => this.say(a, y), 260); return;
     }
     const past = (-dx * a.fx - dz * a.fz) < -0.8 && d > 2.2; if (past || this.t > F.last || d > F.see + 8) { if (d < 7 && past) this.say(a, pick(['Aw. Next time!', 'Left me hanging!', 'Maybe next time.'])); this.end(); }
   }
-  honk(f) { const s = this.T.sfx; this.T.add('birds', 'Goose Chase', 90); if (s) for (let i = 0; i < 6; i++) { const t = i * 0.13 + Math.random() * 0.1, b = 380 + Math.random() * 120, l = 0.13 + Math.random() * 0.1; s.tone(b, t, l, 'sawtooth', 0.035, 0.01, null, b * 0.78); s.tone(b * 2.02, t, l * 0.9, 'square', 0.012, 0.01, null, b * 1.6); s.noise(t, 0.3, 500, 900, 0.03, 'bandpass', 0.8); } const near = this.near(f.x, f.z, 20)[0]; if (near && Math.random() < 0.5) this.cheers.push({ a: near, t: 0.7, s: pick(HONK) }); }
+  honk(f) { const s = this.T.snd; this.T.add('birds', 'Goose Chase', 90); if (s) s.honk(); const near = this.near(f.x, f.z, 20)[0]; if (near && Math.random() < 0.5) this.cheers.push({ a: near, t: 0.7, s: pick(HONK) }); }
   near(x, z, r) { return this.all.filter(a => !a.done && a !== this.a && Math.hypot(a.x - x, a.z - z) < r).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)); }
   // a combo banked: from x3 on, those nearby have something to say (and their hands up)
   bank({ mult, x, y, z, how }) { if (mult < 3 || y > 12 || how === 'crash') return; const k = mult >= 6 ? 2 : mult >= 4 ? 1 : 0; this.near(x, z, 22).slice(0, k + 1).forEach((a, i) => this.cheers.push({ a, t: 0.25 + i * 0.45, joy: true, s: CHEER[k][(i + Math.floor(x)) % 3 < 0 ? 0 : (i + Math.abs(Math.floor(x))) % 3] })); const s = this.T.sfx; if (k && s && s.crowd && this.near(x, z, 22).length > 2) s.crowd(1.6 + k * 0.6); }

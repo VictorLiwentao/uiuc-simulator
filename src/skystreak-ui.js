@@ -18,6 +18,8 @@ const CSS = `
 #sky-streak .ss-head { display: flex; align-items: baseline; gap: 8px; }
 #sky-streak .ss-k { font-size: calc(10.5px * var(--s)); font-weight: 800; letter-spacing: .24em; text-transform: uppercase; color: #ff9a52; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #sky-streak .ss-tag { margin-left: auto; font-size: calc(9.5px * var(--s)); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #ffb27a; opacity: .85; }
+#sky-streak .ss-tag { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; font-variant-numeric: tabular-nums; }
+#sky-streak.past .ss-tag { color: #3a2200; background: #ffd28a; opacity: 1; padding: 1px 7px; border-radius: 999px; animation: ssShine 1.1s ease-in-out infinite; }
 #sky-streak .ss-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 1px; }
 #sky-streak .ss-sc { display: inline-block; transform-origin: left center; font-size: calc(27px * var(--s)); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.08; letter-spacing: .01em; }
 #sky-streak .ss-x { display: inline-block; font-size: calc(27px * var(--s)); font-weight: 900; font-style: italic; line-height: 1; color: var(--heat, #f4ead8); text-shadow: 0 2px 0 rgba(0,0,0,.35), 0 0 14px var(--glow, transparent); transition: color .3s; }
@@ -29,7 +31,7 @@ const CSS = `
 #sky-streak .ss-mp { margin-left: auto; color: #ffd28a; font-variant-numeric: tabular-nums; }
 #sky-streak .ss-mv .acorn { width: 1.15em; height: 1.15em; vertical-align: -3px; margin-right: 3px; }
 #sky-streak .ss-note { margin-top: 6px; padding: 6px 10px; border-radius: 10px; background: rgba(12,22,40,.86); border: 1px solid rgba(201,163,92,.55); font-size: calc(12.5px * var(--s)); font-weight: 600; line-height: 1.3; display: none; }
-#sky-streak .ss-note b { color: #ffd28a; }
+#sky-streak .ss-note b { color: #ffd28a; } #sky-streak.say .ss-note b { display: block; }
 #sky-streak.note:not(.slim) .ss-note { display: block; }   /* (slim: hudlayout.js) */
 /* heat: the multiplier warms from cream to gold to orange */
 #sky-streak.h2 { --heat: #ffe2a8; } #sky-streak.h3 { --heat: #ffd28a; --glow: rgba(255,200,110,.35); }
@@ -136,7 +138,7 @@ export class Meter {
   banked(score, mult, acorns, tag, roof, teach, how) {
     if (!this.vis) this.show();
     const from = this.S.base;
-    this.setMode('won'); this.el.classList.toggle('best', !!tag && acorns > 0);
+    this.goal('', false); this.setMode('won'); this.el.classList.toggle('best', !!tag && acorns > 0);
     this.setText(this.kEl, how === 'crash' ? 'Half saved' : 'Banked');
     this.setText(this.bestEl, tag === 'first' ? (this.phone ? 'First' : 'First combo') : tag === 'best' ? 'New best' : '');
     this.setMult(mult); this.setBar(1);
@@ -154,12 +156,15 @@ export class Meter {
     } catch { /* no sound */ }
   }
   hide() { if (!this.vis) return; this.vis = false; this.el.classList.remove('on', 'note', 'fade'); this.endT = 0; this.noteT = 0; this.noteK = ''; }
+  // the corner of the card: what there is to beat here (play/turf.js), warm once the combo is past it
+  goal(t, hot) { this.setText(this.tagEl, t); if (this.hot !== hot) { this.hot = hot; this.el.classList.toggle('past', hot); } }
+  say(html, sec) { NOTES.say = html; this.noteK = ''; this.note('say', sec); }
   // a line under the card for a few seconds (NOTES), or none
   note(k, sec) {
     if (k === this.noteK && (!k || this.noteT > 0)) return;
     this.noteK = k; this.noteT = k ? sec : 0;
     if (k) this.noteEl.innerHTML = NOTES[k];
-    this.el.classList.toggle('note', !!k);
+    this.el.classList.toggle('note', !!k); this.el.classList.toggle('say', k === 'say');
   }
   // ------------------------------------------------------------------ the card itself
   show() {
