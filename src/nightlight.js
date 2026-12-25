@@ -119,8 +119,7 @@ export class NightLight {
       if (this.auto) { this.set(dark, !first && g.state === 'play'); if (dark) this.tipPending = true; }
     }
     if (this.tipPending && g.state === 'play' && this.on && g.travel && !g.travel.tip) {
-      this.tipPending = false;
-      if (!g.travel.learned.has('light')) g.travel.coach('light');
+      if (g.travel.learned.has('light') || (g.travel.shown.light || 0) >= 3 || g.travel.coach('light')) this.tipPending = false;
     }
     // (on the title screen the player stands unseen at the start point: keep the light off there)
     this.k += ((this.on && g.state !== 'title' ? 1 : 0) - this.k) * Math.min(1, dt * 14);

@@ -227,6 +227,7 @@ input[type=range] { width: calc(200px * var(--s)); }
 @keyframes celeb { 0% { opacity: 0; transform: scale(1.08); } 8% { opacity: 1; transform: scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
 #hud #prompt { bottom: calc(max(18vh, 156px) + var(--sab)); }   /* clear of the travel dock */
 #goal { position: absolute; right: calc(18px + var(--sar)); top: calc(70px + var(--sat)); max-width: calc(320px * var(--s)); text-align: right; text-shadow: 0 1px 10px rgba(0,0,0,0.75); transition: opacity 0.4s; }
+@media (min-width: 701px) and (pointer: fine) { #goal { right: calc(8px + var(--sar)); padding: 8px 14px 10px 46px; border-radius: 14px; background: linear-gradient(90deg, rgba(12,22,40,0), rgba(12,22,40,.5) 34%, rgba(12,22,40,.58)); } body.guide-goal #goal { background: none; } }   /* (to be read against sky and windows) */
 #goal .gk { font-size: calc(11.5px * var(--s)); font-weight: 800; letter-spacing: 0.28em; text-transform: uppercase; color: #ffb27a; }
 #goal .gt { font-size: calc(17px * var(--s)); font-weight: 600; margin-top: 4px; line-height: 1.3; }
 #goal .gt::before { content: '◆ '; color: var(--orange); }
@@ -254,6 +255,7 @@ input[type=range] { width: calc(200px * var(--s)); }
 .hand-i { width: 1.25em; height: 1.25em; vertical-align: -0.25em; }
 `;
 
+const TURN = 20000, AGAIN = 600000;   // [ms] how long news waits for its turn; how long till a place you know says its name again
 export class HUD {
   constructor(game) {
     this.g = game;
@@ -279,7 +281,7 @@ export class HUD {
     this.$('#menubtn').addEventListener('click', () => this.menu.open('map'));
     this.buildPlaces();
     this._map = null; this.painting = this.paintMap(); this.painting.next(); this.g.chores.add(() => this.painting);   // (behind the title; whoever needs the map sooner finishes it: get map)
-    this.placeTimer = 0; this.curPlace = null; this.bannerTimer = 0; this.seen = new Set();
+    this.placeTimer = 0; this.curPlace = null; this.bannerTimer = 0; this.seen = new Set(); this.unsaid = new Set(); this.saidAt = new Map();
     this.promptText = '';
     document.getElementById('btn-play').addEventListener('click', () => this.startPlay());
     document.getElementById('btn-where').addEventListener('click', () => this.menu.open('travel'));
@@ -624,21 +626,33 @@ export class HUD {
     }
     return best;
   }
-  // place names, one after the other. They wait out races and songs (holdNews: fun/index.js), a discovery for as long
-  // as it takes, a place you have been to before only while you are still there
+  // One thing at a time. saying(): what is being said right now ('' for nothing). News that can wait (the name of a place, a tip
+  // about a key, a stamp, the day's challenge) asks for its turn(), and gets it when nothing else is up and you are not in the
+  // middle of a combo; since: when it first asked: after TURN it goes ahead all the same
+  saying(but) {
+    const g = this.g, S = g.social; return but !== 'place' && this.bannerTimer > 0 ? 'place' : but !== 'toast' && this.$('#toasts').children.length ? 'toast' : but !== 'tip' && g.travel && g.travel.tip ? 'tip' : but !== 'card' && S && S.cardCur ? 'card' : '';
+  }
+  turn(kind, since = performance.now()) { return performance.now() - since > TURN || !(this.g.toys && this.g.toys.mid) && !this.saying(kind); }
+  // place names, one after the other. They wait out races and songs (holdNews: fun/index.js) and their turn. A name is said where the
+  // place is, or not at all (a discovery then waits till you come by again: unsaid)
   showBanner(title, sub, kicker = '') {
     const Q = this.banners || (this.banners = []); if (this.g.guide && this.g.guide.quiet) Q.length = 0;   // (June has the word: only the last place is worth saying afterwards)
     if (!kicker) for (let i = Q.length - 1; i >= 0; i--) if (!Q[i][2]) Q.splice(i, 1);
-    Q.push([title, sub, kicker, this.curPlace && this.curPlace.name === title ? this.curPlace : null]); if (Q.length > 4) Q.splice(Math.max(0, Q.findIndex(b => !b[2])), 1);
+    const P = this.g.player.pos; Q.push([title, sub, kicker, this.curPlace && this.curPlace.name === title ? this.curPlace : null, P.x, P.z, performance.now()]); if (Q.length > 4) this.unsay(Q.splice(Math.max(0, Q.findIndex(b => !b[2])), 1)[0]);
     this.nextBanner();
   }
   nextBanner() {
     const Q = this.banners; if (!Q || !Q.length || this.bannerTimer > 0 || this.bannerGap > 0 || this.layout.covered() || (this.holdNews && this.holdNews())) return;
-    const now = Q.shift(), [title, sub, kicker, place] = now; this.bannerNow = now; if (!kicker && place && place !== this.curPlace) return;
+    const now = Q[0], [title, sub, kicker, place, ax, az, since] = now, P = this.g.player.pos;
+    if (place && Math.hypot(P.x - ax, P.z - az) > (kicker ? 45 : 12) && this.placeAt(P.x, P.z) !== place) { this.unsay(Q.shift()); return; }
+    if (place && !this.turn('place', since)) return;
+    Q.shift(); this.bannerNow = now;
     const b = this.$('#banner'); b.querySelector('.bt').textContent = title; b.querySelector('.bs').textContent = sub || ''; b.querySelector('.bk').textContent = kicker;
     b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
     b.style.opacity = 1; this.bannerTimer = 4.2;
   }
+  noBanner() { this.$('#banner').style.opacity = 0; this.$('#banner').classList.remove('show'); this.bannerTimer = 0; this.bannerGap = 1.3; }   // (something else to look at)
+  unsay(b) { if (b[2] && b[3]) this.unsaid.add(b[3].name); }
   // (a result card or a menu that opens over a name takes it away; it is said again, whole, once that is gone)
   bannerClock(dt) {
     const b = this.$('#banner'); if (this.bannerTimer > 0 && this.layout.covered()) { b.style.opacity = 0; b.classList.remove('show'); if (this.bannerTimer > 1.4 && this.bannerNow) this.banners.unshift(this.bannerNow); this.bannerTimer = 0; return; }
@@ -813,7 +827,9 @@ export class HUD {
         if (p && (p.rank <= 60 || !this.seen.has(p.name))) {
           if (!this.seen.has(p.name) && p.rank <= 60) g.music && g.music.stinger('discover');
           bus.emit('place', { name: p.name, first: !this.seen.has(p.name) });
-          if (!this.seen.has(p.name) || p.rank <= 12) this.showBanner(p.name, p.rank <= 12 ? 'University of Illinois' : 'Urbana-Champaign', this.seen.has(p.name) ? '' : 'Discovered');
+          // (a name you know is said again after AGAIN at the soonest; the map says where you are all the time)
+          const now = performance.now(), late = this.unsaid.delete(p.name), first = late || !this.seen.has(p.name);
+          if (first || (p.rank <= 12 && now - (this.saidAt.get(p.name) || -1e9) > AGAIN)) { this.saidAt.set(p.name, now); this.showBanner(p.name, p.rank <= 12 ? 'University of Illinois' : 'Urbana-Champaign', first ? 'Discovered' : '', late); }
           this.seen.add(p.name);
           g.activities.onPlace && g.activities.onPlace(p);
         }

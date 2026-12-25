@@ -169,7 +169,7 @@ export const TEMPLATES = [
   { id: 'enter', w: 3, reward: 100, make(R, C) {
     const [id, name] = R.pick(ENTER);
     const door = () => C.door(id), at = () => { const d = door(); if (d) return { x: d.x + d.nx * 3, z: d.z + d.nz * 3 }; const p = C.place(name); return p ? { x: p.x, z: p.z } : null; };
-    return { key: 'enter:' + id, kick: 'Step inside', title: short(name).replace(/^the /, 'The '), text: touchWords(`Go inside ${short(name)} and look around. Walk up to the door and press E.`),
+    return { key: 'enter:' + id, kick: 'Step inside', title: `Step inside ${short(name)}`, text: touchWords(`Go inside ${short(name)} and look around. Walk up to the door and press E.`),
       where: () => { const p = at(); return p ? { ...p, label: `the door of ${short(name)}` } : null; },
       go: () => { const d = door(); return d ? { x: d.x + d.nx * 5, z: d.z + d.nz * 5, yaw: Math.atan2(-d.nx, d.nz), name } : C.place(name) ? C.g.spawns.find(name) : null; },
       on: { interior: (d) => d.on && d.key === id } };
@@ -311,6 +311,7 @@ export class Daily {
     s.hist = (s.hist || []).filter(h => h.day !== day).concat([{ day, kind: c.kind, title: c.title }]).slice(-60);
     const bonus = streakBonus(s.streak), extra = s.prog.bonus || 0, sum = c.reward + bonus + extra;
     s.paid = sum; this.save();
+    if (g.social && g.social.closeCard) g.social.closeCard(false, 'daily');   // (its card, still up or waiting its turn, has nothing left to ask)
     bus.emit('daily', { id: c.kind, phase: 'done' });
     const line = [`+${sum} acorns`, s.streak > 1 ? `${s.streak}-day streak` : 'Day 1 of a streak', s.prog.note].filter(Boolean).join(' · ');
     // the splash and the acorns wait for a results card (a race, a song) to be closed: never two moments at once
@@ -344,7 +345,7 @@ export class Daily {
     return !!(this.g.hud.holdNews && this.g.hud.holdNews()) || g.hud.modalOpen || !!(f && (f.taken(true) || (f.dlg && f.dlg.on))) || !!(g.social && g.social.resCur) || !!g.activities.chimeUI || !!(g.sill && g.sill.busy && g.sill.busy());
   }
   showCard() {
-    const g = this.g, c = this.cur; if (!c) return true;
+    const g = this.g, c = this.cur; if (!c || this.s.done) return true;
     const sk = this.streak(), text = `${c.text} <b style="color:#ffd28a">+${c.reward} acorns</b>${sk ? ` · ${sk}-day streak, keep it going` : ''}`;
     const S = g.social;
     if (S && S.card) return S.card({ id: 'daily', kicker: `Daily challenge · ${dayLabel(this.today())}`, title: c.title, text, yes: 'Track', no: 'Later', onYes: () => this.track(), ttl: 16, prio: 0 });

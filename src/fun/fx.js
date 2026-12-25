@@ -49,6 +49,7 @@ export class FX {
     this.tex = {
       '!': later((c, w, h) => badge(c, w, h, '!', '#ffcf5a', '#7a3d00')),
       '?': later((c, w, h) => badge(c, w, h, '?', '#e8f0ff', '#13294b')),
+      'goal': later((c, w, h) => badge(c, w, h, '!', '#fff6e2', '#ff5f05')),   // (the one the compass points at)
       '★': later((c, w, h) => badge(c, w, h, '★', '#ffcf5a', '#7a3d00', 70)),
       '♪': later((c, w, h) => badge(c, w, h, '♪', '#ffcf5a', '#7a3d00', 76)),
     };
@@ -117,12 +118,11 @@ export class FX {
 function badge(c, w, h, ch, fill, dark, fs = 84) {
   const r = w * 0.42;
   c.shadowColor = 'rgba(0,0,0,0.45)'; c.shadowBlur = 10; c.shadowOffsetY = 3;
-  c.fillStyle = '#0d1a30'; c.beginPath(); c.arc(w / 2, h / 2, r, 0, Math.PI * 2); c.fill();
+  c.fillStyle = dark === '#ff5f05' ? dark : '#0d1a30'; c.beginPath(); c.arc(w / 2, h / 2, r, 0, Math.PI * 2); c.fill();
   c.shadowColor = 'transparent';
   c.lineWidth = 7; c.strokeStyle = fill; c.stroke();
   c.font = `900 ${fs}px -apple-system, "Segoe UI", Roboto, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
   c.fillStyle = fill; c.fillText(ch, w / 2, h / 2 + 4);
-  void dark;
 }
 
 // Shared tiny meshes for quest items and pickups (built once, reused)

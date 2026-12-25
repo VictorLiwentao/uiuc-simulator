@@ -8,10 +8,10 @@ export const ROOF = (name, seen) => [`Look at you! Okay, this is <em>UIUC 100</e
 export const ROOF_CALL = (name) => [`You're FLYING! It's June, I got your number off a form. There's a <em>golden acorn</em>${name ? ` up on ${name}` : ' on a roof near you'}. The suit runs up walls. Go!`];
 const UP = (up) => (up ? 'You\'re UP there! I can see you from here! I\'m waving! That was me!' : 'You were UP there! I saw you! I waved! That was me!');
 // signs: the badges over the games come up as she says it (signs/index.js reveal), or null when they are switched off
-const ALL = (signs) => (signs ? [{ text: 'Now look out over campus. See the <em>signs</em>? There\'s a game under every single one.', on: signs }] : []);
-export const VIEW = (up, signs) => [UP(up), ...ALL(signs),
+const ALL = (up, signs) => (signs ? [{ text: up ? 'Now look out over campus. See the <em>signs</em>? There\'s a game under every single one.' : 'I put up <em>signs</em> all over campus. Big round ones, in the air. There\'s a game under every single one.', on: signs }] : []);
+export const VIEW = (up, signs) => [UP(up), ...ALL(up, signs),
   `${signs ? 'My favorite is' : 'There\'s a wall'} at <em>Lincoln Hall</em>, by the Main Quad. You climb INTO ${signs ? 'the wall' : 'it'}. Go win that! Or win anything, I\'m not your mom.`];
-export const VIEW_WON = (up, signs) => [UP(up), ...ALL(signs)];
+export const VIEW_WON = (up, signs) => [UP(up), ...ALL(up, signs)];
 export const LIGHT = () => ['You WON! I heard it from here! I told everyone I trained you!',
   'Hey, look south. See that <em>light</em> in the sky? Somebody left the telescope on at the <em>Observatory</em>. Go look in it. I\'ll meet you there.'];
 export const LIGHT_WON = () => ['Hey, look south. See that <em>light</em> in the sky? Somebody left the telescope on at the <em>Observatory</em>. Go look in it. I\'ll meet you there.'];

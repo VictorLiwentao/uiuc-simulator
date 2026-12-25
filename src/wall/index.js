@@ -156,7 +156,10 @@ export class WallRun {
     this.say(0); this.ui.n.textContent = '0'; this.ui.time.textContent = '0:00.0'; this.tip(0);
   }
   say(p) { const f = this.L.phrases[p]; this.sayP = p; this.ui.say.classList.remove('all'); this.ui.say.innerHTML = f.words.map((w, i) => `<b>${(p === 0 && i === 0) || w.s === 'LIBERTY' ? w.s[0] + w.s.slice(1).toLowerCase() : w.s.toLowerCase()}</b>`).join(' '); this.sayW = [...this.ui.say.children]; this.play.words.forEach(w => { if (w.p === p && w.lit) this.sayW[w.i].classList.add('lit'); }); }
-  tip(p) { const t = this.L.phrases[p].tip; if (!t) return; this.ui.tip.innerHTML = t[byHand() ? 1 : 0]; this.ui.tip.classList.add('on'); this.tipT = 5.5; }
+  tip(p) { const t = this.L.phrases[p].tip; if (t) this.show1(t[byHand() ? 1 : 0]); }
+  show1(html) { this.ui.tip.innerHTML = html; this.ui.tip.classList.add('on'); this.tipT = 5.5; }
+  // the word that goes on with the speech has been out of the picture for a while: say which, and which way
+  astray(dt) { const n = this.play.next, p = this.play; if (!n || p.back || (p.gust && p.gust.on) || Math.abs(n.px - p.x) < 9) { this.lost = 0; return; } if ((this.lost = (this.lost || 0) + dt) > 3.5) { this.lost = -9; this.show1(`<b>${n.s}</b> is ${n.px < p.x ? 'behind you, to the left' : 'ahead, to the right'}. Touch it to go on.`); } }
   wire() {
     const p = this.play, s = this.sound, on = p.on;
     const got = (n) => { if (p.phrase === n) this.tipT = Math.min(this.tipT, 0.9); };      // (you have done it: the tip can go)
@@ -231,7 +234,7 @@ export class WallRun {
     p.step(dt, this.mode === 'end' ? { x: 0, y: 0, press: false, jump: false, down: false } : inp);
     this.chainT -= dt; this.flash = Math.max(0, this.flash - dt * 6); this.shake = Math.max(0, this.shake - dt);
     if (this.tipT > 0 && (this.tipT -= dt) <= 0) this.ui.tip.classList.remove('on');
-    if (this.mode === 'run') { const s = p.clock, m = Math.floor(s / 60); this.ui.time.textContent = `${m}:${(s - m * 60).toFixed(1).padStart(4, '0')}`; this.sound.update(p.phrase > 3 ? 1.07 : 1); }
+    if (this.mode === 'run') { this.astray(dt); const s = p.clock, m = Math.floor(s / 60); this.ui.time.textContent = `${m}:${(s - m * 60).toFixed(1).padStart(4, '0')}`; this.sound.update(p.phrase > 3 ? 1.07 : 1); }
     if (this.mode === 'end') {                       // the whole speech once more, word by word, over the whole wall
       const n = Math.floor((this.mt - 1.1) / 0.105);
       while (this.note <= n && this.note < p.words.length) { const w = p.words[this.note]; w.lit = true; w.up = true; w.k = 1; w.st = 0; w.fy = 0; w.hit = 1.6; this.sound.word(this.L.tune[this.note]); this.note++; }

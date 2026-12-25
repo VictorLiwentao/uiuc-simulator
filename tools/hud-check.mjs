@@ -108,6 +108,7 @@ const PAGE = (HOLD, WHY) => {
     return out;
   };
   // watching: what lasts longer than HOLD seconds is a fault; and how long each toast and place name could be read
+  game.hud.turn = () => true;   // (in the game news waits its turn, hud.js turn(): here it all comes at once, or there would be nothing to check)
   const since = new Map(), gone = new Map(), W8 = window.__hud = { bad: new Map(), seen: new Map(), back: true, scene: '', clashes, all: () => all().map(p => `${p.n} ${say(p.b.reduce((a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])]))}`) };
   // the words of every message on the screen, whether or not they can be seen; and whether they can
   const MSG = '#toasts .toast .tt, #banner .bt, #fun-splash .t, #soc-card .t, #soc-chat .ln, #soc-chat .in, #prompt span, #travel .coach .tx, #class-up .n, #sem-up .su-t, #celebrate .ct';
@@ -164,7 +165,7 @@ const SCENES = {
   // the ones that were wrong once: what each asks for must be seen (sees), and a message behind a long one too
   chat: { ms: 2400, sees: ['the chat box'], run: () => { const S = game.social; S.othersCount = () => 3; S.card({ id: 'hudcheck', kicker: 'Campus event', title: 'Snowball Showdown', text: 'Starts in two minutes.', yes: 'Join', ttl: 14 }); for (const t of ['Anyone at the Quad?', 'On my way, two minutes', 'Meet at the Alma Mater', 'Bring a snowball', 'Here!']) S.text.system(t); setTimeout(() => S.text.open(), 1100); } },
   boosted: { ms: 3200, sees: ['Foellinger Auditorium'], run: () => { const g = game; g.gadgets.ui.perfect('Boosted!'); setTimeout(() => g.hud.showBanner('Foellinger Auditorium', 'University of Illinois', 'Discovered'), 1300); } },
-  card: { ms: 2200, sees: ['Snowball Showdown on the Main Quad'], run: () => { if (game.toys) Object.defineProperty(game.toys, 'mid', { get: () => false, configurable: true });   /* (cards wait while you are in the middle of something: not here) */ game.guide.begin(1); __hud.card(); } },
+  card: { ms: 2200, sees: ['Snowball Showdown on the Main Quad'], run: () => { game.guide.begin(1); __hud.card(); } },
   names: { ms: 9000, tiny: true, sees: ['Krannert Center for the Performing Arts'], run: () => { const g = game; g.guide.begin(1); g.hud.showBanner('Krannert Center for the Performing Arts', 'University of Illinois', 'Discovered'); } },
   long: { ms: 21000, tiny: true, sees: ['Lost and found', 'Next goal'], run: () => { game.guide.begin(1); __hud.long(); game.hud.toast('Next goal', 'Pose with the Alma Mater', 4000); } },
   worst: { ms: 21000, tiny: true, sees: ['Snowball Showdown on the Main Quad', 'Lost and found'], run: () => { game.guide.begin(1); __hud.card(); __hud.long(); } },

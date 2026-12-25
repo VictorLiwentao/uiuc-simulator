@@ -25,7 +25,13 @@ export class Sky {
   constructor(g, toys) { this.g = g; this.T = toys; this.on = null; this.wait = S.first; this.t = 0; this.deck = []; this.loose = []; this.told = {}; try { this.told = Object.fromEntries((localStorage.getItem('uiuc.sky') || '').split(',').filter(Boolean).map(k => [k, 1])); } catch { /* private mode */ } this.roof = (x, z) => g.collision.floorAt(x, z, 1e4)[0]; this.me = { x: 0, y: 0, z: 0, vx: 0, vz: 0, suit: false }; }
   // how you are up here: 'board', 'suit' or null
   get way() { const P = this.g.player, H = this.g.gadgets, s = this.g.streak; if (!s || !s.open()) return null; if (P.boarding) return P.alt > S.low && !this.T.slide.on ? 'board' : null; return H && H.suit.on && H.air.mode && P.pos.y > S.low ? 'suit' : null; }
-  hint(k, title, text) { if (this.told[k]) return; this.told[k] = 1; this.g.hud.toast(title, text, 5200, { ambient: true }); try { localStorage.setItem('uiuc.sky', Object.keys(this.told).join(',')); } catch { /* private mode */ } }
+  // what to do with it: said while you can see it, once a time up here, until you have done it (did)
+  hint(k, title, text) { if (this.told[k] || this.saidK === this.r) return; this.saidK = this.r; this.g.hud.toast(title, text, 4200); }
+  // on the screen, not behind you? (x, y, z over the ground)
+  inView(o, far) { const g = this.g, c = g.camera.position; if (hypot(o.x - c.x, o.z - c.z) > far) return false; _p.set(o.x, o.y + (g.terrain ? g.terrain.warp(o.x, o.z) : 0), o.z).project(g.camera); return _p.z < 1 && Math.abs(_p.x) < 0.8 && Math.abs(_p.y) < 0.8; }
+  // out of sight since it came: it goes, and the next comes up in front of you soon
+  lookout(dt, o, far, title, text) { if (this.inView(o, far)) { this.blind = 0; this.hint(this.on, title, text); return true; } if ((this.blind = (this.blind || 0) + dt) < 4) return true; this.end(); this.wait = 3; return false; }
+  did(k) { if (this.told[k]) return; this.told[k] = 1; try { localStorage.setItem('uiuc.sky', Object.keys(this.told).join(',')); } catch { /* private mode */ } }
 
   // ------------------------------------------------------------------ what it looks like, made once, ready ahead
   make() {
@@ -45,8 +51,8 @@ export class Sky {
     if (this.on === 'trail') this.trail(dt, M); else this.flock(dt, M);
   }
   start(k) {
-    this.on = k; if (k === 'trail') { this.r = new Trail(this.roof, this.me); this.hint('trail', 'Loose balloons', 'Fly through them.'); }
-    else { this.r = new Flock(this.roof, this.me); for (const b of this.beats) b.up = 0; this.hint('flock', 'Wild geese', 'Fly into the ring and join their V.'); const s = this.T.snd; if (s) s.flock(0); }
+    this.on = k; this.blind = 0; if (k === 'trail') this.r = new Trail(this.roof, this.me);
+    else { this.r = new Flock(this.roof, this.me); for (const b of this.beats) b.up = 0; const s = this.T.snd; if (s) s.flock(0); }
   }
   end() {
     if (this.on === 'trail') { for (const o of this.r.list) this.letGo(o); } if (this.V) this.V.m.visible = false; if (this.ring) this.ring.visible = false; this.on = null; this.r = null; this.wait = S.rest[0] + random() * (S.rest[1] - S.rest[0]);
@@ -54,9 +60,10 @@ export class Sky {
 
   // ------------------------------------------------------------------ balloons
   trail(dt, M) {
-    const R = this.r, ev = R.step(dt, M), X = this.g.fun.fx, s = this.T.snd;
+    const R = this.r, ev = R.step(dt, M), X = this.g.fun.fx, s = this.T.snd; if (!R.n && R.list[0] && !ev && !this.lookout(dt, R.list[0], 260, 'Loose balloons', 'Fly through them.')) return;
     for (const o of R.missed.splice(0)) this.letGo(o);   // (flown past on the way to the next: up they go)
     if (ev === 'pop' || ev === 'gold') {
+      this.did('trail');
       const o = R.got, gold = ev === 'gold', n = R.n; if (o.m) { o.m.visible = false; o.m.userData.o = null; o.m = null; }
       this.T.add('balloon', gold ? 'Golden Balloons' : `Balloons ${n} of ${S.trail.n}`, gold ? 260 : 50 + n * 15); if (s) s.burst(n, gold);
       // (they burst where you see it: carried along with you for a moment)
@@ -76,8 +83,8 @@ export class Sky {
 
   // ------------------------------------------------------------------ geese
   flock(dt, M) {
-    const R = this.r, F = S.flock, X = this.g.fun.fx, s = this.T.snd, ev = R.step(dt, M), V = this.V;
-    if (ev === 'in') { this.T.add('flock', 'Flying in Formation', 80); if (s) s.flock(1); if (this.T.fx) this.T.fx.ring(M.x + M.vx * 0.3, M.y + 0.6, M.z + M.vz * 0.3, 4, 0.5, '#ffd25a'); this.g.fun.ui.callout('In the flock!', '#ffd25a'); }
+    const R = this.r, F = S.flock, X = this.g.fun.fx, s = this.T.snd, ev = R.step(dt, M), V = this.V; if (R.st === 'fly' && !ev && !this.lookout(dt, R.place, 160, 'Wild geese', 'Fly into the ring and join their V.')) return;
+    if (ev === 'in') { this.did('flock'); this.T.add('flock', 'Flying in Formation', 80); if (s) s.flock(1); if (this.T.fx) this.T.fx.ring(M.x + M.vx * 0.3, M.y + 0.6, M.z + M.vz * 0.3, 4, 0.5, '#ffd25a'); this.g.fun.ui.callout('In the flock!', '#ffd25a'); }
     else if (ev === 'step') { this.T.add('flock', `Flock ×${R.k + 1}`, 50 + R.k * 20); if (s) s.flock(R.k + 1); const b = this.beats[R.k % F.n]; b.burst = 1; if (X) X.burst('star', b.x, b.y + 0.4, b.z, 8, { speed: 3, size: 0.34, life: 0.5 }); }
     else if (ev === 'done') { this.T.add('flock', 'One of the Flock', 320); if (s) { s.honk(); s.win(); } this.g.fun.ui.callout('One of the flock!', '#ffd25a'); this.g.fun.award(15, 'Flew with the geese'); if (X) for (const b of this.beats) X.burst('star', b.x, b.y + 0.4, b.z, 7, { speed: 4, size: 0.36, life: 0.6 }); }
     if (R.over) { this.end(); return; }

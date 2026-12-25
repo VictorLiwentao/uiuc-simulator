@@ -52,6 +52,7 @@ const EXTRA = 4;   // nice to have: a snapshot, a board, the feed
 //   less   smaller looks, a class more each, or a function (el, level) => false when there are no more
 //   toll   what a look costs, instead of LESS each
 //   gives  takes a smaller look to let something else be seen
+//   read   on a phone: the look it takes once there has been time to read it (keep())
 //   grow   more of it comes in while it's up
 //   busy   its words change every frame
 const SEATS = [
@@ -77,7 +78,7 @@ const SEATS = [
   { q: '#fun-splash', g: CARD, anim: true, ink: '.band', stay: true, moment: true, less: ['slim'] },
   { q: '#celebrate', g: CARD, anim: true, ink: '.band', stay: true, moment: true, less: ['slim'] },
   { q: '#soc-card', g: CARD, must: true, busy: true, less: ['slim', 'row'] },
-  { q: '#guide', g: CARD, on: '.vis', stay: true, less: ['slim', 'mini'], gives: true },
+  { q: '#guide', g: CARD, on: '.vis', stay: true, less: ['slim', 'mini'], gives: true, read: 2 },
   { q: '#goal', g: HELP, on: '', ink: 'text', stay: true, shy: true, less: ['slim'] },
   { q: '#web-ui .wu-hint', g: HELP },
   { q: '#web-ui .wu-card', g: HELP },
@@ -194,7 +195,8 @@ body.tb-two:not(.in-game):not(.offworld) #tbtns [data-role="jump"] { grid-area: 
     left: var(--hx); right: auto; width: var(--hw); top: var(--hy); bottom: auto; }
   body.gd-alone #guide { left: calc(12px + var(--sal)); top: calc(12px + var(--sat)); }   /* (no map yet: in its corner, so that June, straight ahead, can be seen) */
   body #web-ui .wu-hint, body #web-ui .wu-cue, body #status, body #fun-race { left: calc(var(--hx) + var(--hw) / 2); top: var(--hy); max-width: var(--hw); }
-  body #soc-panel, body #hc-pad, body #sky-streak, body #soc-chat:not(.open) { top: calc(188px + var(--sat)); }
+  body #soc-panel, body #hc-pad, body #soc-chat:not(.open) { top: calc(188px + var(--sat)); }
+  body #sky-streak { left: calc(var(--hx) + var(--hw) / 2 - 63px * var(--s)); top: var(--hy); }   /* (not under your left thumb) */
   body #hud #prompt { bottom: calc(12px + var(--sab)); max-width: calc(100vw - 260px); }
   body #fun-meter { left: var(--hx); width: calc(100vw - 206px - 246px - var(--sal) - var(--sar)); bottom: calc(14px + var(--sab)); }
   body #soc-moves { bottom: calc(12px + var(--sab)); left: calc(50% - 80px); }
@@ -246,6 +248,7 @@ function words(e) {
 
 export class HudLayout {
   constructor(hud) {
+    this.phone = matchMedia(PHONE);
     this.hud = hud; this.g = hud.g;
     const st = document.createElement('style'); st.textContent = STYLE; document.head.appendChild(st);
     this.safe = document.createElement('div'); this.safe.id = 'hl-safe'; document.body.appendChild(this.safe);
@@ -496,7 +499,7 @@ export class HudLayout {
   // a place and a look for p among what is seated already ([x, y] from home; null: it waits). give: the look a card that
   // makes way starts from. (Tried out several times a look: all it leaves behind is p.over, p.lvl and p.home, set anew each time)
   seat(p, give) {
-    const fresh = this.t < p.fresh, from = p.gives && !fresh ? Math.min(give, p.less.length) : 0, keep = p.st === UP && (p.grow || (p.look >= from && !(fresh && p.look)));
+    const fresh = this.t < p.fresh, from = p.gives && !fresh ? Math.min(Math.max(give, p.read && this.phone.matches ? p.read : 0), p.less.length) : 0, keep = p.st === UP && (p.grow || (p.look >= from && !(fresh && p.look)));
     const fits = (l) => { if (!this.size(p, l)) return false; const b = this.at(p, p.tx, p.ty); return this.inside(b) && this.clear(b, 1, 0); };
     for (p.over = 0; p.over <= p.late; p.over++) {
       if (!p.aboard) this.guard = p.over > 1 ? null : p.over ? this.head : this.me;
@@ -574,7 +577,7 @@ export class HudLayout {
   // ------------------------------------------------------------------ a look at the screen
   // a number for a box and what is in it: nothing has changed while the sum of them stays the same
   mark(b, k) { return Math.imul(Math.round(b.x0) * 7 + Math.round(b.y0) * 8191 + Math.round(b.x1) * 131 + Math.round(b.y1) * 524287 + k * 31, 1103515245) >> 3; }
-  sum(up) { let s = this.fixSum; for (const p of up) s = (s + (p.home ? this.mark(p.home, (p.rank * 16 + p.lvl) * 8 + p.st * 2 + (p.going ? 1 : 0)) : 1)) | 0; return s; }
+  sum(up) { let s = this.fixSum; for (const p of up) s = (s + (p.home ? this.mark(p.home, (p.rank * 16 + p.lvl) * 8 + p.st * 2 + (p.going ? 1 : 0)) + (p.read && this.t < p.fresh ? 77 : 0) : 1)) | 0; return s; }
   look(dt) {
     known[0].clear(); known[1].clear();
     if (!this.found) this.scan();

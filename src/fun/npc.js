@@ -8,6 +8,7 @@ import { plantFeet } from '../footing.js';
 const NEAR = 30;    // the full mesh within this distance
 const FAR = 110;    // lighter ones out to here, the lightest past 60 m (the marker carries further still)
 const SHADOW = 20;  // cast shadows within this distance
+const MARK_ALL = 40;   // [m] within this every '!' shows; further off the two nearest only
 const WAVE = 14;    // see you coming, and wave, from here (once you have helped them)
 
 export class NPC {
@@ -36,15 +37,19 @@ export class NPC {
     const dress = () => { if (this.def.prop) this.def.prop(this.char, THREE); this.shadow = null; };
     this.char.onBuild = dress; if (!this.char.wanting) dress();
   }
-  setMark(k) { this.mark = k; if (k) this.marker.setKind(k); }
+  setMark(k) { this.mark = k; if (k) this.marker.setKind(this.goal ? 'goal' : k); }
   update(dt, P, doneHere) {
     const d = Math.hypot(P.x - this.x, P.z - this.z);
     const vis = d < FAR, near = d < NEAR;
     this.obj.visible = vis; this.dist = d;
     // markers read from much further away than the body
-    this.marker.visible = !!this.mark && d < 260 && !this.hidden && !this.fun.had;   // (not while a game has your hands)
+    // (a row of them says nothing: the two nearest, whoever is within MARK_ALL, and the one the compass points at, in orange)
+    const F = this.fun, T = F.g.tracker && F.g.tracker.cur, goal = !!T && Math.hypot(T.x - this.x, T.z - this.z) < 2.5; if (goal !== !!this.goal) { this.goal = goal; this.setMark(this.mark); }
+    if (this.mark && !this.hidden) F.markNear(d);
+    this.markK = Math.max(0, Math.min(1, (this.markK || 0) + (goal || d < MARK_ALL || d <= F.markD + 0.5 ? dt : -dt) * 2.5));
+    this.marker.visible = !!this.mark && d < 260 && !this.hidden && !F.had && this.markK > 0.02;   // (not while a game has your hands)
     this.marker.position.y = this.up + this.tall + Math.abs(Math.sin(this.fun.t * 3.2 + this.x)) * 0.18; // a Nintendo bounce
-    if (!vis) return d;
+    this.marker.material.opacity = this.markK; if (!vis) return d;
     if (!this.char) {
       this.build();
       // compile the new body's shaders in the background and show it once they are done (a few frames, at the edge of
@@ -60,7 +65,7 @@ export class NPC {
     if (doneHere && d < WAVE && !this.greeted && !this.fun.dlg.on) { this.greeted = true; this.waveT = 2; }
     if (d > WAVE + 12) this.greeted = false;
     this.animate(dt, d, P, doneHere);
-    this.marker.material.opacity = Math.min(1, Math.max(0.3, (d - 1.8) / 2.5));
+    this.marker.material.opacity = this.markK * Math.min(1, Math.max(0.3, (d - 1.8) / 2.5));
     return d;
   }
   // how they stand and what they do, each frame they are in sight (a character of src/folk may have its own)

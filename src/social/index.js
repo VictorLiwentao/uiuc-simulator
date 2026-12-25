@@ -158,9 +158,8 @@ export class Social {
   // one invite / event card at a time: { id, kicker, title, text, yes, no, onYes, onNo, ttl, prio }
   // a big moment is on screen (fun splashing()), or a new semester's is due to show (progress.js q: it goes first,
   // right when it was earned, unless a race or other timed game is holding it back)
-  // c: a card that is news, not somebody asking you, also waits while you are in the middle of a combo or of something small
-  // on campus (src/play), half a minute at the most
-  holdCards(c) { const g = this.g, F = g.fun, P = g.progress, now = performance.now(); if (c && (c.prio || 0) < 2 && g.toys && g.toys.mid && now - (c.since || (c.since = now)) < 30000) return true; return !!(F && F.splashing && (F.splashing() || F.hands())) || !!(P && P.q && !(F && F.busy())); }
+  // c: a card that is news, not somebody asking you, also waits its turn (hud.turn: nothing else being said, no combo going)
+  holdCards(c) { const g = this.g, F = g.fun, P = g.progress, now = performance.now(); if (c && (c.prio || 0) < 2 && !g.hud.turn('card', c.since || (c.since = now))) return true; return !!(F && F.splashing && (F.splashing() || F.hands())) || !!(P && P.q && !(F && F.busy())); }
   card(c) {
     if (this.holdCards(c)) {   // the card shows once the moment is over (update)
       const h = this.cardHeld; if (!h || h.id === c.id || (c.prio || 0) >= (h.prio || 0)) this.cardHeld = c;

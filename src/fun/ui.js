@@ -111,7 +111,6 @@ const CSS = `
 #fun-meter .bar b { position: absolute; top: -3px; bottom: -3px; width: 3px; background: #fff; left: 82%; box-shadow: 0 0 6px #fff; }
 #fun-meter .lb { font-size: calc(13px * var(--s)); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 6px; text-shadow: 0 1px 6px rgba(0,0,0,.8); }
 
-#goal.slim #fun-qhud.next { display: none; }   /* (little room: a quest under way, not who to meet next) */
 #fun-qhud { margin-top: 12px; text-align: right; font-family: var(--ui); text-shadow: 0 1px 10px rgba(0,0,0,.75); pointer-events: none; }
 #fun-qhud .qk { font-size: calc(11px * var(--s)); font-weight: 800; letter-spacing: .28em; text-transform: uppercase; color: #ffd28a; }
 #fun-qhud .qt { font-size: calc(15px * var(--s)); font-weight: 600; margin-top: 3px; line-height: 1.35; }
@@ -265,7 +264,7 @@ export class UI {
     if (key === this.qhudKey) return; this.qhudKey = key;
     const q = this.qhud;
     if (!title && !kicker) { q.style.display = 'none'; return; }
-    q.style.display = ''; q.classList.toggle('next', kicker === 'Next');
+    q.style.display = '';
     q.innerHTML = `<div class="qk">${kicker}</div>${title ? `<div class="qt">${title}</div>` : ''}${progress ? `<div class="qp">${progress}</div>` : ''}${frac != null ? `<div class="qbar"><i style="width:${Math.round(Math.max(0, Math.min(1, frac)) * 100)}%"></i></div>` : ''}`;
   }
   // a centred card with rows and buttons; returns { el, close }

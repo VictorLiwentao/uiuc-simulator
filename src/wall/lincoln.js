@@ -24,7 +24,7 @@ export const LINCOLN = {
   // words-check: say (each tip is a pair: with keys, on a phone)
   phrases: [
     // 1: along the ground floor. Run and jump
-    { tip: ['Run with <kbd>A</kbd> <kbd>D</kbd>, jump with <kbd>Space</kbd>. Hold it to jump higher.', 'Run with the left side, jump with the right. Hold to jump higher.'],
+    { tip: ['<b>Touch every word.</b> <kbd>A</kbd> <kbd>D</kbd> run, <kbd>Space</kbd> jumps. Hold it to jump higher.', '<b>Touch every word.</b> Run with the left side, jump with the right. Hold to jump higher.'],
       words: [{ s: 'FOUR', x: 10.0, y: 3.0 }, { s: 'SCORE', x: 15.4, y: 6.6 }, { s: 'AND', x: 20.2, y: 8.0 }, { s: 'SEVEN', x: 24.7, y: 7.1 }, { s: 'YEARS', x: 29.4, y: 8.3, h: 0.86 }, { s: 'AGO', x: 36.15, y: 12.1 }],
       pennies: [...arc(4.4, 2.9, 6.8, 1.6, 0.5, 4), ...arc(12.4, 5.6, 13.2, 6.8, 0.1, 2), ...arc(17.6, 8.4, 18.6, 9.2, 0.2, 2), ...arc(22.0, 9.2, 22.8, 8.8, 0.2, 2), ...arc(32.4, 10.4, 34.0, 11.4, 0.2, 3), ...arc(17.4, 1.0, 23.4, 1.0, 0, 6)] },
     // 2: out over the right half. Top hats throw you up; one word slides

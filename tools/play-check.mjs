@@ -9,6 +9,9 @@ import { piles, rails, slacks, rail, Cells, catchRail, Slide, onSlack, G, S, TRI
 import { Moves, M } from '../src/moves.js';
 let bad = 0, n = 0; const ok = (c, what) => { n++; if (!c) { bad++; if (bad < 25) console.log('  FAILED:', what); } }, hyp = Math.hypot;
 
+// ---- one table of moves on the ground, one in the Illini Suit, joined in skystreak.js: no name in both, or one hides the other
+{ const src = fs.readFileSync(new URL('../src/skystreak.js', import.meta.url), 'utf8'), own = [...src.slice(src.indexOf('export const MOVES = {'), src.indexOf('...GROUND')).matchAll(/^\s+(\w+): \{ name:/gm)].map(m => m[1]); ok(own.length > 12, 'the moves of the suit are read'); for (const k of own) ok(!(k in GROUND), `"${k}" is one move, not two`); for (const k in TRICK_KIND) ok(TRICK_KIND[k] in GROUND, `trick ${k} counts`); }
+
 // ---- how many, how big
 const kb = fs.statSync(new URL('../src/play/places.js', import.meta.url)).size / 1024; ok(kb < 32, `the places take under 32 KB (${kb.toFixed(1)})`);
 ok(piles.length > 700 && rails.length > 350 && slacks.length >= 5, `enough of them (${piles.length} heaps, ${rails.length} rails, ${slacks.length} slacklines)`);

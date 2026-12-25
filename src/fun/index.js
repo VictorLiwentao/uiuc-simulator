@@ -40,7 +40,8 @@ export class Fun {
     this.secrets = new Secrets(this);
     this.wall = new WallRun(this); this.planets = new Planets(this); for (const id in LATER) this[id] = new Soon(this, id);
     this.stages = [this.wall, this.tower, this.lane, this.tide, this.rink, this.tag, this.planets];   // games that take the whole screen: each has on, prompt(P), update(dt)
-    this.games = new Games(this);   // (every game with its badge, record and way there: one entry each)
+    this.markD = 1e9; this.n1 = this.n2 = 1e9;
+    this.games = new Games(this); bus.on('interior', (d) => this.games.star(!!(d && d.on)));   // (every game with its badge, record and way there: one entry each)
     this.tabs = new Tabs(this);
     this.hook();
     game.activities.extra.push((P) => this.prompt(P));
@@ -93,15 +94,15 @@ export class Fun {
     const t0 = g.hud.toast.bind(g.hud), held = this.heldToasts = []; this.newsT = 0;
     g.hud.holdNews = () => !!(this.hands() || this.gameHud.owner || this.chime.on || this.stages.some(m => m.on) || (g.cardinals && g.cardinals.news));   // (and while you follow a cardinal)
     g.hud.toast = (title, text, ms = 4800, opt) => {
-      if (opt && opt.ambient && g.hud.holdNews()) { if (!held.some(h => h[0] === title && h[1] === text)) held.push([title, text, ms, opt]); if (held.length > 3) held.shift(); return; }
+      if (opt && opt.ambient && (g.hud.holdNews() || !g.hud.turn('toast'))) { if (!held.some(h => h[0] === title && h[1] === text)) held.push([title, text, ms, opt, performance.now()]); if (held.length > 4) held.shift(); return; }
       t0(title, text, ms, opt);
     };
     // (and the big "Goal complete")
     const c0 = g.hud.celebrate.bind(g.hud), waits = this.heldGoals = []; this.goalT = 0; g.hud.celebrate = (a, b) => { if (g.hud.holdNews() || this.goalT > 0 || this.splashing()) waits.push([a, b]); else { this.goalT = 4.5; this.lastGoal = [a, b]; c0(a, b); } };
     // discovering a new named place
     const sb = g.hud.showBanner.bind(g.hud);
-    g.hud.showBanner = (title, sub, kicker) => {
-      if (kicker === 'Discovered') setTimeout(() => this.award(10, 'New place', { quiet: true, noFx: true }), 700);
+    g.hud.showBanner = (title, sub, kicker, late) => {   // (late: found before, but it could not be said)
+      if (kicker === 'Discovered' && !late) setTimeout(() => this.award(10, 'New place', { quiet: true, noFx: true }), 700);
       sb(title, sub, kicker);
     };
     // squirrels (fed: 5, new friend: 25, Pinto Bean counts toward a secret)
@@ -166,7 +167,7 @@ export class Fun {
     this.dlg.update(dt);
     this.ui.update(dt);
     if (g.state === 'title') return;
-    this.quests.update(dt);
+    this.markD = this.n2; this.n1 = this.n2 = 1e9; this.quests.update(dt);
     this.races.update(dt);
     this.chime.update(dt);
     for (const m of this.stages) m.update(dt);
@@ -175,18 +176,18 @@ export class Fun {
     this.secrets.update(dt);
     this.shop.update(dt);
     this.fx.update(dt);
-    if (this.newsT > 0) this.newsT -= dt; else if (this.heldToasts.length && !g.hud.holdNews()) { const h = this.heldToasts.shift(); g.hud.toast(...h); this.newsT = Math.min(3.5, h[2] / 1000); }   // (what waited comes one after the other, not all at once)
+    if (this.newsT > 0) this.newsT -= dt; else if (this.heldToasts.length && !g.hud.holdNews() && g.hud.turn('toast', this.heldToasts[0][4])) { const h = this.heldToasts.shift(), [a, b, ms] = h; g.hud.toast(a, b, ms, { ...h[3], ambient: false }); this.newsT = Math.min(3.5, h[2] / 1000); }   // (what waited comes one after the other, not all at once)
     if (this.goalT > 0) this.goalT -= dt; else if (this.heldGoals.length && !g.hud.holdNews() && !this.splashing()) g.hud.celebrate(...this.heldGoals.shift());
     this.quiet(); this.hudLine();
   }
   // the objective panel under the goal line: disc golf and races draw their own, quests and hints go here
+  markNear(d) { if (d < this.n1) { this.n2 = this.n1; this.n1 = d; } else if (d < this.n2) this.n2 = d; }   // (how far the second nearest '!' is: npc.js)
   hudLine() {
     const Q = this.quests, a = Q.active;
     const T = this.g.tracker, onCompass = T && T.cur && T.cur.id === 'fun'; // the goal line already says it
     if (this.golf.hole) { this.ui.setQuestHUD('', '', ''); return; }
     if (this.races.run || a && onCompass && this.gameHud.owner) { this.ui.setQuestHUD('', '', ''); return; }   // (a request with its own score on the screen says it there)
     if (a) { const o = Q.goal(); this.ui.setQuestHUD('Quest · ' + a.def.title, onCompass ? '' : o ? o.label : a.def.brief, o && o.progress, o && o.frac); return; }
-    const h = Q.goal();
-    if (h && !onCompass) this.ui.setQuestHUD('Next', h.label, '', null); else this.ui.setQuestHUD('', '', '');
+    this.ui.setQuestHUD('', '', '');
   }
 }

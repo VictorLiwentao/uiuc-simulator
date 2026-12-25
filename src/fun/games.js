@@ -54,6 +54,11 @@ export class Games {
     this.add({ id: 'tower', name: 'The Full Peal', place: 'McFarland Bell Tower, South Quad', blurb: 'Bricks fall from the bells. Fill the rows to ring them.', icon: 'blocks', at: () => [TOWER.x, TOWER.z], record: () => { const r = s().tower || {}; return r.best ? `Best ${r.best.toLocaleString()} · ${r.rows || 0} rows` : ''; } });
     this.add({ id: 'bell', name: 'Chime Hero', place: 'Altgeld Hall', blurb: 'Play the tower\'s bells over the whole campus.', icon: 'bell', at: [-81.5, -244.9], go: () => fun.tabs.go(-80.5, -243, 'Altgeld Hall'), record: () => { const n = Object.values(s().songs || {}).filter(x => x && x.best).length; return n ? `${n} song${n > 1 ? 's' : ''} played` : ''; } });
   }
+  // inside a building: a star over the game in it, to be seen from the door, whatever stands in between
+  star(on) {
+    if (this.stars) { for (const m of this.stars) m.removeFromParent(); this.stars = null; } const I = this.fun.g.interiors, it = on && I && I.inside && I.inside.it; if (!it || !it.spotsW) return;
+    this.stars = this.list.filter(e => e.door === it.key).map(e => it.spotsW.find(s => s.id === e.spot)).filter(Boolean).map((s) => { const m = this.fun.fx.marker('★', 0.06), y = (s.y || 0) + 2.5; m.material.depthTest = false; m.position.set(s.x, y, s.z); m.onBeforeRender = () => { m.position.y = y + Math.abs(Math.sin(this.fun.t * 3)) * 0.16; }; I.scene.add(m); return m; });
+  }
   add(e) { const i = this.list.findIndex(x => x.id === e.id); if (i >= 0) this.list[i] = e; else this.list.push(e); return e; }
   get(id) { return this.list.find(x => x.id === id); }
   // the button on a results card for the nearest game you have not played yet (none left: no button). leave: what to do first

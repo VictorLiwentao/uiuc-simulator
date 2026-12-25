@@ -98,7 +98,7 @@ export class Travel {
     this.g = game; this.cur = null; this.t = 0; this.modeT = 0; this.hotT = 0; this.tipT = 30; this.tip = null; this.tipLeft = 0;
     this.vertT = 0; this.held = { climb: 0, descend: 0 }; this.walked = 0; this.boardN = 0;
     try { this.learned = new Set(JSON.parse(localStorage.getItem('uiuc.learned') || '[]')); } catch { this.learned = new Set(); }
-    try { this.shown = JSON.parse(localStorage.getItem('uiuc.tips') || '{}') || {}; } catch { this.shown = {}; }
+    this.saidAt = {}; this.want = null; try { this.shown = JSON.parse(localStorage.getItem('uiuc.tips') || '{}') || {}; } catch { this.shown = {}; }
     const st = document.createElement('style'); st.textContent = TRAVEL_CSS; document.head.appendChild(st);
     const el = this.el = document.createElement('div'); el.id = 'travel';
     el.innerHTML = `<div class="coach"><span class="ic">!</span><span class="tx"></span></div><div class="ctx"></div>
@@ -148,7 +148,9 @@ export class Travel {
   // ------------------------------------------------------------------ coaching
   coach(id, force) {
     if (!force && ((this.shown[id] || 0) >= 3 || (this.g.guide && this.g.guide.quiet))) return false;   // (a first visit's first minutes: June does the talking)
-    this.tip = id; this.tipLeft = id === 'boardIntro' || id === 'bike' ? 9 : 8; this.tipT = 0;
+    // (its turn: nothing else being said, no combo going; the same one again after a while at the soonest)
+    const now = performance.now(); if (!force && (!this.g.hud.turn('tip') || now - (this.saidAt[id] || -1e9) < 60000)) return false; this.saidAt[id] = now;
+    this.tip = id; this.tipLeft = id === 'boardIntro' || id === 'bike' ? 7 : 6; this.tipT = 0; this.want = null;
     this.shown[id] = (this.shown[id] || 0) + 1; try { localStorage.setItem('uiuc.tips', JSON.stringify(this.shown)); } catch {}
     const T = TIP[id];
     this.coachEl.querySelector('.tx').innerHTML = say(T[0], T[1]);
@@ -212,12 +214,14 @@ export class Travel {
       this.el.querySelectorAll('.md').forEach(b => { const on = b.dataset.m === m; b.classList.toggle('on', on); if (on && !first) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } });
       if (this.tEl) this.tEl.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
       if (!first) this.hotT = 6;
-      if (this.tip && !first) this.hideTip();
-      if (m === 'board') { this.boardN++; this.learn('board'); if (!(this.learned.has('climb') && this.learned.has('descend'))) this.coach('boardIntro'); }
-      if (m === 'bike') { this.learn('bike'); if (!this.learned.has('bikeTips')) { this.learn('bikeTips'); this.coach('bike'); } }
+      if (this.tip && !first) this.hideTip(); this.want = null;
+      if (m === 'board') { this.boardN++; this.learn('board'); if (!(this.learned.has('climb') && this.learned.has('descend'))) this.want = ['boardIntro', 12]; }
+      if (m === 'bike') { this.learn('bike'); if (!this.learned.has('bikeTips')) this.want = ['bike', 12]; }
       this.renderCtx(true);
     }
     this.modeT += dt;
+    // (what to say about the way you just picked, as soon as it can be said)
+    if (this.want && !this.tip) { const w = this.want; if (this.coach(w[0])) { if (w[0] === 'bike') this.learn('bikeTips'); } else if ((w[1] -= dt) <= 0) this.want = null; }
     // the suit's button names the mode you're in
     const G = g.gadgets, bz = !!(G && G.suit.on && G.suit.boosted);
     if (bz !== this.boostShown) {

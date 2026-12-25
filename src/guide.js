@@ -30,7 +30,7 @@ import { Shot } from './orient/shot.js';
 import { FACE } from './orient/face.js';
 import * as SAY from './orient/talk.js';
 
-const KEY = 'uiuc.guide';
+const KEY = 'uiuc.guide', READ = 6;
 const kb = (...k) => k.map(x => `<kbd>${x}</kbd>`).join('');
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 const fmt = (d) => d > 950 ? (d / 1000).toFixed(1) + ' km' : Math.max(5, Math.round(d / 5) * 5) + ' m';
@@ -166,7 +166,7 @@ export class Guide {
     b.innerHTML = `${ICON.go}${fin ? 'Take me there' : 'Fly there'}${K(` ${kb('Enter')}`, '')}`;
     b.addEventListener('click', (e) => { e.stopPropagation(); this.press(); }); acts.appendChild(b);
     this.txt = {}; this.dots(); this.refresh();
-    this.g.hud.layout.keep(this.el);   // (something new to read: all of it for a few seconds, whoever else wants the room)
+    this.g.hud.layout.keep(this.el, READ);   // (something new to read: all of it for a few seconds, whoever else wants the room; on a phone it is one line after that)
   }
   // write only what changed (this runs a few times a second)
   set(sel, html) { if (this.txt[sel] === html) return; this.txt[sel] = html; const e = this.$(sel); if (e) e.innerHTML = html; }
@@ -311,7 +311,7 @@ export class Guide {
   // what June says as a step begins, with something to look at while she says it
   intro() {
     const I = CARD[this.id].intro(this); this.s.told = this.i; this.save(); const D = this.g.fun.dlg;
-    if (!I.here && !I.look && !I.view) this.ping(); if (I.view) this.shot.view(this.wallSpot()); else if (I.look) this.shot.look(I.look);
+    if (!I.here && !I.look && !I.view) this.ping(); this.g.hud.noBanner(); if (I.view) this.shot.view(this.wallSpot()); else if (I.look) this.shot.look(I.look);
     D.open(this.shot.on ? { ...this.who(I.here), npc: undefined } : this.who(I.here), I.lines, () => { this.shot.end(); if (this.id === 'game') this.raised = true; });
   }
   bye() {
@@ -416,9 +416,11 @@ export class Guide {
     if (step && stepDone(this.i, this.s.f) && !(this.late && this.id === 'game' && this.s.told < this.i && (this.stepT += dt) < 6)) { this.complete(); return; }
     if (step) {
       const P = g.player; if (this.id === 'hello' && this.placed && J.dist < 3.3 && P.onGround && !P.boarding && !g.fun.splashing()) { this.hello(); return; }
-      if (CARD[this.id].intro && this.s.told < this.i && calm && this.swung()) { this.intro(); return; }
+      // (the view is from a roof: if you have jumped off again, she gives you a moment to be up on one)
+      const wait = this.id === 'game' && !this.onRoof() && this.suitOn() && (this.upT = (this.upT || 0) + dt) < 12;
+      if (CARD[this.id].intro && this.s.told < this.i && calm && this.swung() && !wait) { this.intro(); return; }
       if (vis && !this.shown) { this.showEvent(); this.ping(); }
-      if (vis) { this.stepT += dt; if (!this.slow && this.stepT > (this.id === 'roof' ? 25 : STUCK)) this.slow = true; }
+      if (vis) { this.stepT += dt; if (!this.slow && this.stepT > (this.id === 'roof' ? 25 : STUCK)) { this.slow = true; this.refresh(); g.hud.layout.keep(this.el, READ); } }
     } else if ((this.doneT -= dt) <= 0) this.next();
   }
   // June herself: at her place by the arrival spot, by the telescope, or home on the Main Quad once nobody can see her go

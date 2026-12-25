@@ -2,6 +2,7 @@
 // something in the distance. Under four seconds; it ends the moment her words do (any press), and the view flows back to the
 // player's own camera. With reduced motion asked for there is no move at all, only the words.
 import * as THREE from 'three';
+import { sightOf, wayFree } from '../sight.js';
 
 const ease = (k) => k * k * (3 - 2 * k), turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export class Shot {
@@ -10,7 +11,11 @@ export class Shot {
   // over the roofs: up and back a little, and round to the Main Quad
   view(at) { if (!this.start('view', 3.6)) return; const P = this.g.player.pos, y = at ? Math.atan2(at.x - P.x, -(at.z - P.z)) : this.yaw + 2; this.to = y; let d = turn(y - this.yaw); this.d = Math.abs(d) < 0.02 ? 0.02 : d; this.bow = Math.max(0, 1.1 - Math.abs(d)) * -Math.sign(d); }
   // at a point { x, y, z, zoom }: closer the further it is
-  look(p) { if (!this.start('look', 1.5)) return; const P = this.g.player.pos, l = Math.hypot(p.x - P.x, p.z - P.z) || 1, C = this.eye.set(P.x + (p.x - P.x) / l * 0.7, P.y + 2 + (p.lift || 0), P.z + (p.z - P.z) / l * 0.7); this.at = p;   // (from your own eyes, or a lamp post would be all there is to see; lift: up over the trees first)
+  look(p) {
+    const P = this.g.player.pos, l = Math.hypot(p.x - P.x, p.z - P.z) || 1, ux = (p.x - P.x) / l, uz = (p.z - P.z) / l; let C = null;
+    // (nothing in the way: the first of a few places, higher and to the sides, with a free line to it; none: no picture at all)
+    if (p.lift) C = [P.x + ux * 0.7, P.y + 2 + p.lift, P.z + uz * 0.7]; else { const S = sightOf(this.g, P.x, P.z, Math.min(70, l + 4)), t = [p.x, p.y + 0.6, p.z]; for (const [side, up] of [[0, 2], [2.5, 2.4], [-2.5, 2.4], [0, 5], [5, 4], [-5, 4], [0, 9], [0, 13]]) { const c = [P.x + ux * 0.7 - uz * side, P.y + up, P.z + uz * 0.7 + ux * side]; if (wayFree(S, t, c) === Infinity) { C = c; break; } } }
+    if (!C || !this.start('look', 1.5)) return; C = this.eye.set(...C); this.at = p;   // (from your own eyes, or a lamp post would be all there is to see; lift: up over the trees first)
     this.to = Math.atan2(p.x - C.x, -(p.z - C.z)); this.d = turn(this.to - this.yaw); this.up = Math.atan2(p.y - C.y, Math.hypot(p.x - C.x, p.z - C.z)); }
   // her last word: the player looks where the shot looked
   end() { if (!this.on) return; this.on = false; this.back = this.len = this.kind === 'look' && this.at.lift ? 0.8 : 0.45; const r = this.g.rig; r.yaw = this.yaw + this.d * ease(Math.min(1, this.t / this.sec)); r.pitch = 0.1; r.hasHead = false; }

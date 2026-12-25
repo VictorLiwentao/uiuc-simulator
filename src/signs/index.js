@@ -83,7 +83,7 @@ export class Signs {
 
   // all of them for the first time (Orientation, from a roof): one after another, the nearest first, each with its bell
   reveal() {
-    if (!this.mesh) return; const P = this.g.player.pos, far = (s) => dist(P.x - s.x, P.z - s.z), L = this.list.filter(s => s.there).sort((a, b) => far(a) - far(b)), hz = (n) => 440 * Math.pow(2, (n - 69) / 12), f = this.g.fun.sfx; this.k = 1;
+    if (!this.mesh) return; this.big = 8; const P = this.g.player.pos, far = (s) => dist(P.x - s.x, P.z - s.z), L = this.list.filter(s => s.there).sort((a, b) => far(a) - far(b)), hz = (n) => 440 * Math.pow(2, (n - 69) / 12), f = this.g.fun.sfx; this.k = 1;
     L.forEach((s, i) => { s.k = 0; s.wait = 0.25 + i * 0.15; f.bell(hz(NOTES[Math.min(i, NOTES.length - 1)]), 0.05, s.wait); });
   }
   // nothing over your head while you play something, watch something or are not out on the campus
@@ -95,6 +95,7 @@ export class Signs {
     const quiet = this.quiet(); this.k = cl(this.k + (quiet ? -dt / 0.45 : this.ready ? dt / 0.9 : 0));
     if (this.k <= 0 || g.indoors) { if (this.mesh.visible) { this.mesh.visible = this.halo.visible = false; } if (this.look.on || this.look.s) this.hush(); if (quiet) return; }
     if ((this.placeT -= dt) <= 0 || this.stale) { this.placeT = 1.5; this.place(); }
+    this.big = Math.max(0, (this.big || 0) - dt); const boom = 1 + 1.4 * Math.min(1, this.big / 2);   // (pointed out: more than twice their size for a few seconds)
     const M = this.mesh, P = g.player, cam = g.camera, night = U.uNight.value, H = this.halo, hp = H.geometry.attributes.position, hs = H.geometry.attributes.aS, wide = wideOf(g.rig.fovBase && cam.aspect < 0.85 ? 75 : 55), dark = cl((night - 0.12) / 0.5);
     this.uT.value = this.t % 1000; let any = false, near = null, nd = MARK.out, work = 1;
     for (const s of this.list) {
@@ -109,7 +110,7 @@ export class Signs {
       if (k < 0.004) { s.S = 0; M.setMatrixAt(s.i, _m.makeScale(0, 0, 0)); hs.setX(s.i, 0); continue; }
       any = true;
       // up out of the way as it goes, a little beyond its size as it comes
-      const S = size(Math.max(da, 1), wide), pop = k + 0.16 * Math.sin(k * Math.PI) * k, up = foot(da, s.roof, s.lift) + (1 - k) * 7, y = up + S * 0.56 + Math.sin(this.t * 0.8 + s.i) * S * 0.018;
+      const S = size(Math.max(da, 1), wide) * boom, pop = k + 0.16 * Math.sin(k * Math.PI) * k, up = foot(da, s.roof, s.lift) + (1 - k) * 7, y = up + S * 0.56 + Math.sin(this.t * 0.8 + s.i) * S * 0.018;
       s.y = y; s.S = S * pop; const cx = cam.position.x - s.x, cz = cam.position.z - s.z, l = dist(cx, cz), gy = g.terrain ? g.terrain.warp(s.x, s.z) : 0;
       _e.set(-Math.atan2(cam.position.y - gy - y, l) * 0.55 + Math.sin(this.t * 0.63 + s.i * 2) * 0.03, Math.atan2(cx, cz) + turn(this.t, s.i) + (1 - k) * 3 + (s.spin || 0), 0); if (s.spin) s.spin = Math.max(0, s.spin - dt * (2 + s.spin * 2.2));
       M.setMatrixAt(s.i, _m.compose(_p.set(s.x, y + S * 0.06, s.z), _q.setFromEuler(_e), _s.setScalar(S * pop / HIGH)));
