@@ -83,4 +83,30 @@ if (process.env.FINDS_CAMPUS && fs.existsSync(process.env.FINDS_CAMPUS)) {
   console.log('  encounters', JSON.stringify(R, (k, x) => (typeof x === 'number' ? +x.toFixed(1) : x)));
 }
 
+// up in the air: three pilots on the hoverboard after balloons and geese, over a town of blocks
+{
+  const { S: K, Trail, Flock, over, wrap } = await import('../src/play/sky-rules.js'); let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, dt = 1 / 30, mid = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
+  const roof = (x, z) => { const i = Math.floor(x / 60), j = Math.floor(z / 60), u = x - i * 60, v = z - j * 60; return u > 12 && u < 48 && v > 12 && v < 48 ? 10 + ((i * 7 + j * 13) % 5 + 5) % 5 * 4 + (((i * 31 + j * 17) % 11 + 11) % 11 === 0 ? 45 : 0) : 0; };
+  const R = {}; for (const [name, v, react, turn] of [['good', 27, 0.15, 1.9], ['average', 19, 0.35, 1.5], ['slow', 14, 0.7, 1.1]]) {
+    const pops = [], gold = [], joined = [], done = [], tjoin = []; let wall = 0, steep = 0;
+    for (let k = 0; k < 60; k++) for (const what of ['trail', 'flock']) {
+      const P = { x: rnd() * 900, y: 40 + rnd() * 30, z: rnd() * 900, vx: 0, vz: 0, a: rnd() * 6.28, vy: 0 }, move = () => { P.vx = Math.sin(P.a) * v; P.vz = -Math.cos(P.a) * v; }; P.y = Math.max(P.y, over(roof, P.x, P.z, P.x, P.z, 14)); move();
+      const o = what === 'trail' ? new Trail(roof, P, rnd) : new Flock(roof, P, rnd); let late = null, lt = 0, got = 0, g = 0, j = 0, d = 0, t = 0;
+      for (; t < 70 && !o.over && !(o.st === 'off'); t += dt) {
+        const T = what === 'trail' ? o.list[0] : o.place; if (!T) break; if ((lt -= dt) <= 0) { lt = react; late = { x: T.x, y: T.y, z: T.z }; }
+        if (what === 'flock' && o.st === 'in') { P.a += Math.sin(t * 0.8) * 0.4 * dt; } else { P.a += Math.max(-turn * dt, Math.min(turn * dt, wrap(Math.atan2(late.x - P.x, -(late.z - P.z)) - P.a))); const dy = late.y - P.y, want = dy > 3 ? 9 : dy < -3 ? -9 : 0; P.vy += Math.max(-16 * dt, Math.min(16 * dt, want - P.vy)); P.y += P.vy * dt; }
+        move(); P.x += P.vx * dt; P.z += P.vz * dt; const e = o.step(dt, P); if (e === 'pop' || e === 'gold') got++; if (e === 'gold') g = 1; if (e === 'in') { j = 1; tjoin.push(t); } if (e === 'done') d = 1;
+        if (what === 'trail') for (const q of o.list) if (!q.seen) { q.seen = 1; if (roof(q.x, q.z) > q.y - 6) wall++; const l = Math.hypot(q.x - P.x, q.z - P.z); if (Math.abs(q.y - P.y) / l > 0.62) steep++; }
+      }
+      if (what === 'trail') { pops.push(got); gold.push(g); } else { joined.push(j); done.push(d); }
+    }
+    const share = (a) => a.reduce((x, y) => x + y, 0) / a.length; R[name] = { pops: mid(pops), gold: share(gold), joined: share(joined), done: share(done), tjoin: mid(tjoin), steep }; ok(wall === 0, `${name}: no bunch hangs in a roof (${wall})`);
+  }
+  const { good: a, average: b, slow: c } = R; ok(b.gold > 0.8 && a.gold > 0.85, `most trails end in gold (${b.gold.toFixed(2)}, ${a.gold.toFixed(2)})`); ok(c.pops >= 3, `a slow pilot gets ${c.pops}`); ok(b.joined > 0.85 && c.joined > 0.7 && a.joined > 0.85, `the geese let you in (${a.joined.toFixed(2)}, ${b.joined.toFixed(2)}, ${c.joined.toFixed(2)})`); ok(b.done > 0.85 * b.joined, 'and you stay'); ok(b.tjoin > 2 && b.tjoin < 16, `after ${b.tjoin.toFixed(1)} s`);
+  // nobody follows them: both go away by themselves
+  for (const o of [new Trail(roof, { x: 0, y: 40, z: 0, vx: 0, vz: -15 }, rnd), new Flock(roof, { x: 0, y: 40, z: 0, vx: 0, vz: -15 }, rnd)]) { let t = 0; for (; t < 90 && !o.over; t += dt) o.step(dt, { x: 0, y: 40, z: t * 15, vx: 0, vz: 15 }); ok(o.over && t < 60, `left alone it is gone in ${t.toFixed(0)} s`); }
+  { const T = new Trail(roof, { x: 30, y: 25, z: 30, vx: 30, vz: 0, suit: true }, rnd); ok(T.list.every((q) => q.y < 80 && q.y >= roof(q.x, q.z) + 4), 'in the suit they hang where you swing'); }
+  console.log('  the air', JSON.stringify(R, (k, x) => (typeof x === 'number' ? +x.toFixed(2) : x)));
+}
+
 console.log(bad ? `play: ${bad} of ${n} FAILED` : `play: all ${n} checks pass`); process.exit(bad ? 1 : 0);

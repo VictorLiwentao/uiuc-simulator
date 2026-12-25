@@ -150,7 +150,7 @@ export class SkyStreak {
     if (this.st !== 'off' && ((M.link && this.lastK === kind) || (M.cd && this.T - this.at[kind] < M.cd))) return;
     if (this.st === 'off') this.begin();
     else if (this.st === 'roof') { this.st = 'live'; if (kind !== 'touch') this.add('touch'); }   // off the roof again before it banked
-    const H = this.hist, h = this.hi, over = GROUND[kind] && [1, 2, 3].every((i) => H[(h + 5 - i) % 5] === kind);   // (the same on foot a fourth time in a row still scores a little, but keeps nothing going)
+    const H = this.hist, h = this.hi, over = M.auto && [1, 2, 3].every((i) => H[(h + 5 - i) % 5] === kind);   // (what goes on without you, a fourth time in a row, still scores a little but keeps nothing going)
     let p = pts ?? M.pts, ch = LINK, fresh = false;
     if (!M.link) {
       let rep = 0;

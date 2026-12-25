@@ -11,6 +11,7 @@ import { Disc } from './disc.js';
 import { Meets } from './meets.js';
 import { PlaySound } from './sound.js';
 import { Turf } from './turf.js';
+import { Sky } from './sky.js';
 import { flipPose, flipEnd } from './flips.js';
 import { poseBoard, resetBoardPose, BOARD } from '../player.js';
 import { bus } from '../bus.js';
@@ -20,7 +21,7 @@ const PENTA = [0, 2, 4, 7, 9], note = (i) => 72 + PENTA[i % 5] + 12 * Math.floor
 export class Toys {
   constructor(game) {
     this.g = game; const P = this.P = game.player; P.toys = this; this.slide = new Slide(); this.rails = new Cells(rails, true); this.lines = new Cells(slacks, true);
-    this.leaves = new Leaves(game, game.quality && game.quality.key === 'low'); this.slack = new Slacks(game); this.people = new People(game, this); this.disc = new Disc(game, this); this.turf = new Turf(this); this.meets = new Meets(game, this);
+    this.leaves = new Leaves(game, game.quality && game.quality.key === 'low'); this.slack = new Slacks(game); this.people = new People(game, this); this.disc = new Disc(game, this); this.turf = new Turf(this); this.sky = new Sky(game, this); this.meets = new Meets(game, this);
     this.held = -1; this.trick = null; this.nth = 0; this.pop = 0; this.bounce = 0; this.bounceT = 0; this.x = P.pos.x; this.z = P.pos.z; this.y = 0; this.spark = 0; this.carveT = 0; this.high = 0; this.highT = 0; this.wetT = 0; this.tilt = 0; this.hintT = 2; try { this.slid = +localStorage.getItem('uiuc.slides') || 0; } catch { this.slid = 0; }
     bus.on('move', (e) => { if (!e.planet && e.k === 'stompland') this.stomped = 0.2; });
   }
@@ -95,7 +96,7 @@ export class Toys {
   flips(P) { flipPose(this.trick, P); }   // (how the board and the body turn, after the pose is set)
   // ---------------------------------------------------------------- every frame
   update(dt) {
-    const g = this.g, P = this.P, x = P.pos.x, z = P.pos.z, y = P.pos.y; if (g.state !== 'play' || g.indoors) { if (g.indoors) this.leaves.hide(); if (g.indoors || g.state === 'chimes') this.meets.update(dt, false); this.x = x; this.z = z; if (this.slide.on) this.slide.stop(); return; }
+    const g = this.g, P = this.P, x = P.pos.x, z = P.pos.z, y = P.pos.y; if (g.state !== 'play' || g.indoors) { if (g.indoors) this.leaves.hide(); if (g.indoors || g.state === 'chimes') { this.meets.update(dt, false); if (this.sky.on) this.sky.end(); } this.x = x; this.z = z; if (this.slide.on) this.slide.stop(); return; }
     this.slide.cool = Math.max(0, this.slide.cool - dt); this.bounceT = Math.max(0, this.bounceT - dt); this.stomped = Math.max(0, (this.stomped || 0) - dt);
     if (this.slide.on && Math.hypot(x - this.slide.x, z - this.slide.z) > 6) { this.slide.stop(); P.leanG.rotation.set(0, 0, 0); if (!P.boarding) resetBoardPose(P.char); }
     if (!P.boarding && (this.trick || this.pop)) { this.trickEnd(); this.pop = 0; }
@@ -106,7 +107,7 @@ export class Toys {
       if (P.boarding) this.board(dt, v, x, y, z); else { this.high = 0; this.carveT = 0; }
     }
     if (this.slid < 6 && open && !this.slide.on && y < 3) this.shine(dt, x, z);
-    this.people.update(dt, open && !far); this.meets.update(dt, open && !far); this.turf.update(dt); this.disc.update(dt); if (g.streak && !g.streak.onBank) g.streak.onBank = (b) => { this.people.bank(b); b.place = this.turf.bank(b); if (this.banked) this.banked(b); }; this.x = x; this.z = z;
+    this.people.update(dt, open && !far); this.meets.update(dt, open && !far); this.turf.update(dt); this.disc.update(dt); if (!far) this.sky.update(dt, dx / Math.max(dt, 1e-3), dz / Math.max(dt, 1e-3)); if (g.streak && !g.streak.onBank) g.streak.onBank = (b) => { this.people.bank(b); b.place = this.turf.bank(b); if (this.banked) this.banked(b); }; this.x = x; this.z = z;
   }
   // until you have slid a few times: a glint runs along the edge nearest to you, now and then
   shine(dt, x, z) {
