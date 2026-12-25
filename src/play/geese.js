@@ -18,8 +18,9 @@ export function goose() {
 }
 // n birds of one shape, drawn at once: { m: the mesh, aF: what each is doing (see the shader), uT: the time }
 export function birds(g, geo, n, name) {
-  const aF = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), uT = { value: 0 }; geo.setAttribute('aF', aF);
-  const mt = fogify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), (sh) => { sh.uniforms.uT = uT;
+  const aF = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), uT = { value: 0 }, uGlow = { value: 0 }; geo.setAttribute('aF', aF);
+  const mt = fogify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), (sh) => { sh.uniforms.uT = uT; sh.uniforms.uGlow = uGlow; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGlow;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * uGlow;');   // (uGlow: the light of the town on those that fly high at night)
+     
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
 attribute float aK; attribute vec4 aF; uniform float uT;   // aF: how far in the air (0..1), its own beat, how far the neck is down, 1: only the wings (it stands)
 mat3 gsX(float a) { float c = cos(a), s = sin(a); return mat3(1., 0., 0., 0., c, s, 0., -s, c); } mat3 gsZ(float a) { float c = cos(a), s = sin(a); return mat3(c, s, 0., -s, c, 0., 0., 0., 1.); }
@@ -28,7 +29,7 @@ void gsGo(inout vec3 p, inout vec3 n) {
   else if (aK > .5) { float s = aK < 1.5 ? 1. : -1., b = uT * (9. + 2. * aF.y) + aF.y * 6.28, w = abs(p.x), q; up = aF.x; q = up * sin(b) * .75; vec3 o = vec3(.08 * s, .4, 0.); p.x = o.x + (p.x - o.x) * mix(.12, 1., up); mat3 m = gsZ(s * (q + (1. - up) * -1.15 + up * .12)); p = m * (p - o) + o; p.y += up * smoothstep(.4, .8, w) * sin(b - .9) * .16; n = m * n; }
   else if (p.y < .23) { p.y = mix(p.y, .24 + p.y * .1, up); p.z -= up * .2 * (1. - p.y * 3.); }
 }`).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  vec3 gsP = position; gsGo(gsP, objectNormal);').replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed = gsP;'); });
-    const M = new THREE.InstancedMesh(geo, mt, n); M.name = name; M.frustumCulled = false; M.castShadow = M.receiveShadow = true; M.visible = false; M.count = n; g.scene.add(M); return { m: M, aF, uT };
+    const M = new THREE.InstancedMesh(geo, mt, n); M.name = name; M.frustumCulled = false; M.castShadow = M.receiveShadow = true; M.visible = false; M.count = n; g.scene.add(M); return { m: M, aF, uT, uGlow };
 }
 // a gosling: round and yellow, all head and feet (drawn at the size of a goose; scale it down)
 function gosling() {

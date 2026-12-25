@@ -1,6 +1,6 @@
 // Up in the air there is something to do, too (sky-rules.js says what and how): balloons somebody let go of, a trail of
-// bunches to burst one after another, on the hoverboard or in the Illini Suit; and on the board a V of wild geese with an
-// empty place in it. All of it counts for the combo. One thing at a time, and never during anything timed.
+// bunches to burst one after another, on the hoverboard or in the Illini Suit; and on the board a V of wild geese
+// you can join. All of it counts for the combo. One thing at a time, and never during anything timed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fogify } from '../env.js';
@@ -46,7 +46,7 @@ export class Sky {
   }
   start(k) {
     this.on = k; if (k === 'trail') { this.r = new Trail(this.roof, this.me); this.hint('trail', 'Loose balloons', 'Fly through them.'); }
-    else { this.r = new Flock(this.roof, this.me); for (const b of this.beats) b.up = 0; this.hint('flock', 'Wild geese', 'There is an empty place in their V. Fly into it.'); const s = this.T.snd; if (s) s.flock(0); }
+    else { this.r = new Flock(this.roof, this.me); for (const b of this.beats) b.up = 0; this.hint('flock', 'Wild geese', 'Fly into the ring and join their V.'); const s = this.T.snd; if (s) s.flock(0); }
   }
   end() {
     if (this.on === 'trail') { for (const o of this.r.list) this.letGo(o); } if (this.V) this.V.m.visible = false; if (this.ring) this.ring.visible = false; this.on = null; this.r = null; this.wait = S.rest[0] + random() * (S.rest[1] - S.rest[0]);
@@ -81,7 +81,7 @@ export class Sky {
     else if (ev === 'done') { this.T.add('flock', 'One of the Flock', 320); if (s) { s.honk(); s.win(); } this.g.fun.ui.callout('One of the flock!', '#ffd25a'); this.g.fun.award(15, 'Flew with the geese'); if (X) for (const b of this.beats) X.burst('star', b.x, b.y + 0.4, b.z, 7, { speed: 4, size: 0.36, life: 0.6 }); }
     if (R.over) { this.end(); return; }
     // each flies to its place a little late, on its own beat, and glides now and then
-    const born = ease(this.r.t / 1.2), at = this.at || (this.at = {}); V.m.visible = true; V.uT.value += dt;
+    const born = ease(this.r.t / 1.2), at = this.at || (this.at = {}); V.m.visible = true; V.uT.value += dt; V.uGlow.value = 0.04 + 0.8 * (this.g.env.night || 0);
     this.beats.forEach((b, i) => {
       R.slot(i, at); const w = this.t * 0.7 + b.ph * 6.3, out = R.st === 'off' ? R.up : 0, a = i ? (i % 2 ? -1 : 1) * R.side : 0; at.x += cos(R.yaw) * a * out * out * 0.9; at.z += sin(R.yaw) * a * out * out * 0.9; at.y += sin(w) * 0.22;
       if (!b.up) { b.x = at.x; b.y = at.y; b.z = at.z; b.up = 1; } const e = min(1, dt * (7 - i * 0.35)); b.x += (at.x - b.x) * e + sin(R.yaw) * R.v * dt * (1 - e); b.y += (at.y - b.y) * e; b.z += (at.z - b.z) * e - cos(R.yaw) * R.v * dt * (1 - e); b.burst = max(0, b.burst - dt * 1.4);

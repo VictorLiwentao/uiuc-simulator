@@ -1,7 +1,7 @@
 // What there is to do up in the air (sky.js draws it), as plain numbers: tools/play-check.mjs flies through it.
 //   a trail    bunches of balloons somebody let go of. Fly through one and the next floats up ahead, a little to one
 //              side and a little higher or lower; the last of the trail is gold. Two are always in sight, so there is a way
-//   a flock    a V of geese with an empty place in it. Fly into the place and they take you along: from then on they
+//   a flock    a V of geese with room in the middle. Fly in and they take you along: from then on they
 //              keep their V about you, wherever you go, and call out louder and louder until they peel off
 // Nobody loses anything here: what you leave alone drifts away, and something else comes by.
 const { hypot, sin, cos, atan2, min, max, abs, PI } = Math;
@@ -11,7 +11,7 @@ export const S = {
   low: 13,                    // [m] above whatever is under you: lower than this the ground has enough to do
   first: 2.5, rest: [9, 16],  // [s] in the air before the first; from the end of one thing to the next
   trail: { n: 6, ahead: 3.1, dist: [48, 105], turn: [0.16, 0.5], dy: 7, clear: 9, top: 118, reach: 6.5, tall: 8.5, late: 7 },   // ahead [s] at your speed; clear [m] over the roofs on the way; late [s] after you have passed one it is given up
-  flock: { n: 7, from: [70, 95], over: 5, v: [9, 27], reach: 8, tall: 7, steps: 6, beat: 1.55, gap: 3.4, back: 3, rise: 1.15, away: 150, life: 40, out: 45 },   // v: how fast they can go; beat [s] from one step to the next; gap, back [m]: from one goose to the next, sideways and behind; rise: and each further back flies so much lower, so that from the empty place at the end you see them all against the sky; out: faster than this and you have left them behind
+  flock: { n: 7, from: [70, 95], over: 5, v: [9, 27], reach: 8, tall: 7, steps: 6, beat: 1.55, gap: 3.4, back: 3, rise: 1.05, tail: 10.5, away: 150, life: 40, out: 45 },   // v: how fast they can go; beat [s] from one step to the next; gap, back [m]: from one goose to the next, sideways and behind; rise: and each further back flies so much lower, so that from your place, tail behind the first, you see them all against the sky; out: faster than this and you have left them behind
 };
 // the lowest that is clear of every roof on the way from a to b (roof(x, z): what stands there, 0 for open ground)
 export function over(roof, x0, z0, x1, z1, clear) { const n = max(1, Math.ceil(hypot(x1 - x0, z1 - z0) / 7)); let h = 0; for (let i = 0; i <= n; i++) h = max(h, roof(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n)); return h + clear; }
@@ -39,12 +39,12 @@ export class Trail {
 
 export class Flock {
   constructor(roof, P, rnd = Math.random) {
-    const F = S.flock, a = YAW(P.vx, P.vz), s = rnd() < 0.5 ? -1 : 1, d = F.from[0] + rnd() * (F.from[1] - F.from[0]); this.roof = roof; this.t = 0; this.st = 'fly'; this.k = 0; this.beat = 0; this.over = false; this.side = -s;   // side: which arm of the V has the empty place at its end, the one nearer to you
+    const F = S.flock, a = YAW(P.vx, P.vz), s = rnd() < 0.5 ? -1 : 1, d = F.from[0] + rnd() * (F.from[1] - F.from[0]); this.roof = roof; this.t = 0; this.st = 'fly'; this.k = 0; this.beat = 0; this.over = false; this.side = -s;
     this.yaw = a - s * 0.12; this.v = max(F.v[0], min(F.v[1], hypot(P.vx, P.vz) * 0.72)); this.x = P.x + sin(a) * d + cos(a) * s * 16; this.z = P.z - cos(a) * d + sin(a) * s * 16; this.y = max(over(roof, P.x, P.z, this.x, this.z, 10), P.y + F.over * (rnd() - 0.3)); this.up = 0; this.set();
   }
-  // where goose i flies (0 leads); n: the empty place
+  // where goose i flies (0 leads). Your place (set) is inside the V, behind the one that leads: from there you see them all
   slot(i, out = {}) { const F = S.flock, k = Math.ceil(i / 2), s = i % 2 ? -this.side : this.side, r = i ? s * k * F.gap : 0, b = k * F.back, c = cos(this.yaw), q = sin(this.yaw); out.x = this.x + c * r - q * b; out.z = this.z + q * r + c * b; out.y = this.y - k * F.rise; return out; }
-  set() { this.place = this.slot(S.flock.n + 1, this.place || {}); }
+  set() { const F = S.flock, q = this.place || (this.place = {}); q.x = this.x - sin(this.yaw) * F.tail; q.z = this.z + cos(this.yaw) * F.tail; q.y = this.y - F.rise * 4.3; }
   // 'in' (you are one of them), 'step' (this.k of S.flock.steps), 'done', 'lost'
   step(dt, P) {
     const F = S.flock; this.t += dt; const v = hypot(P.vx, P.vz), a = YAW(P.vx, P.vz);
