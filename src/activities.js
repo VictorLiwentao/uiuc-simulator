@@ -166,6 +166,7 @@ export class Activities {
       out.sort((a, b) => a.d - b.d); return out[0] || null;
     }
     const cn = this.g.gadgets && this.g.gadgets.cannon; if (cn && cn.busy) return cn.prompt(P);   // (in the cannon E is the way out of it, whoever stands beside it)
+    const I = this.g.interiors; if (I && I.busy && !I.dawn) return null;   // (a door is opening: you are on your way in)
     for (const it of this.fixed) { const d = Math.hypot(it.x - P.x, it.z - P.z); if (d < it.r) out.push({ ...it, d }); }
     const sq = this.squirrels.nearestFeedable(P.x, P.z);
     if (sq) out.push({ id: 'squirrel', sq, d: Math.hypot(sq.x - P.x, sq.z - P.z) - 0.5, label: `Offer a pecan to ${sq.pinto ? 'Pinto Bean' : sq.name}` });

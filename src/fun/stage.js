@@ -30,9 +30,9 @@ let styled = false;
 const cap = (t) => t[0].toUpperCase() + t.slice(1);
 
 export class Stage {
-  // mood: the campus tune it plays to (music.js); mouse: the mouse plays too (clicks and moves reach .grab)
-  constructor(fun, { id, name, line, css = '', html = '', mood = 'race', mouse = false, game = id }) {
-    this.fun = fun; this.g = fun.g; this.opt = { id, name, line, css, html, mouse, game }; this.id = id; this.mood = mood; this.on = false; this.t = 0; this.tipT = 0; this.fov = 60; this.card = null;
+  // mood: the campus tune it plays to (music.js); mouse: the mouse plays too (clicks and moves reach .grab); inside: it is played in a room
+  constructor(fun, { id, name, line, css = '', html = '', mood = 'race', mouse = false, game = id, inside = false }) {
+    this.fun = fun; this.g = fun.g; this.opt = { id, name, line, css, html, mouse, game, inside }; this.id = id; this.mood = mood; this.on = false; this.t = 0; this.tipT = 0; this.fov = 60; this.card = null;
     this.onKey = (e) => {
       if (document.querySelector('.fun-card') || e.metaKey || e.ctrlKey || e.altKey) return; const c = e.code;
       const mine = c === 'Escape' ? (this.leave(), true) : c === 'KeyR' && !e.repeat ? (this.again && this.again(), true) : this.key(c, true, e.repeat); if (mine) { e.preventDefault(); e.stopImmediatePropagation(); }
@@ -43,6 +43,8 @@ export class Stage {
   key() { return false; } prompt() { return null; }
   enter(...a) {
     const g = this.g, fun = this.fun; if (this.on) return false; if (fun.races.run || fun.golf.round) { g.hud.toast('Busy', 'Finish what you\'re doing first.', 2500); return false; }
+    // under the open sky unless opt.inside: out of the building that is still around you, and not while a door is opening (its room would be drawn over the game)
+    const I = g.interiors; if (I && !this.opt.inside) { if (!I.busy && I.inside) I.exit({ instant: true, keepPos: true }); if (I.inside || (I.busy && !I.dawn)) return false; }
     if (g.player.boarding) g.player.dismount(true); if (g.player.riding) g.player.setBike(false);
     this.on = true; this.prev = g.state === 'chimes' ? 'play' : g.state; g.state = 'chimes'; freeMouse(); if (g.input.showTouch) g.input.showTouch(false); g.hud.root.classList.add('hidden'); if (this.mark) this.mark.visible = false;
     if (!this.el) this.dom(); if (!this.made) { this.made = true; this.make(...a); }
