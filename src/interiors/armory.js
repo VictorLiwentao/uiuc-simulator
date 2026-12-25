@@ -670,6 +670,7 @@ export function build(ik, ctx) {
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.75, 28), new THREE.MeshBasicMaterial({ color: new THREE.Color(ORANGE).multiplyScalar(2.2), side: THREE.DoubleSide }));
   ring.rotation.x = -PI / 2; ring.visible = false; ring.name = 'armory-ring'; ik.root.add(ring);
   const SGT = ['EYES FRONT! Is that a CIVILIAN in my formation?', 'Formation, HALT. We appear to have picked up a tourist.', 'You there! Fall in or fall out, but you do not stroll THROUGH.', 'Cadets, this is what "out of step" looks like. Take a good look.'];
+  const OURS = ['Cadet! Eyes front. Good to see you near the ranks again.', 'Honorary cadet on deck. Straighten that back.', 'Back for more drill, cadet? The marked place in the ranks is yours.'];   // (once you are one of them)
   let sgtN = 0;
   const runPose = (p, v, dt, t) => { p.rp = (p.rp || 0) + dt * v / 2.2 * PI * 2; p.ch.pose(p.rp, p.ch.isAvatar ? Math.min(2.4, v / 3) : 1.0 + Math.min(0.8, v / 4), t); };
   const rivX = (v, t) => (t < 1.5 ? 0.5 * (v / 1.5) * t * t : v * (t - 0.75));
@@ -746,11 +747,11 @@ export function build(ik, ctx) {
       form.el += dt; const inS = py < 1 && Math.hypot(px - sx_, pz - sz_) < 1.25; if (inS) form.in += dt;
       ring.visible = true; ring.position.set(sx_, 0.07, sz_); ring.material.color.set(inS ? '#3fd16a' : ORANGE).multiplyScalar(2.2);
       hud(`In step: ${form.in.toFixed(1)} / 12 s`);
-      if (form.in >= 12) { endEvent(); snd(g, 'success'); const first = award(g, 15, 'Honorary cadet', 'armory.cadet'); form.react = 3; form.halt = 3; g.hud.toast('Drill Sergeant', (first ? 'Well I will be. In step, eyes front, twelve seconds. You are an honorary cadet. ' : 'Still in step. ') + 'PT is at 0600. That part was not honorary.', 5200); }
-      else if (form.el > 45) { endEvent(); g.hud.toast('Drill Sergeant', 'Out of step. My grandmother marches better, and she is a Purdue fan. Try again.', 4200); }
+      if (form.in >= 12) { endEvent(); form.cool = 40; snd(g, 'success'); const first = award(g, 15, 'Honorary cadet', 'armory.cadet'); form.react = 3; form.halt = 3; g.hud.toast('Drill Sergeant', (first ? 'Well I will be. In step, eyes front, twelve seconds. You are an honorary cadet. ' : 'Still in step. ') + 'PT is at 0600. That part was not honorary.', 5200); }
+      else if (form.el > 45) { endEvent(); form.cool = 14; g.hud.toast('Drill Sergeant', 'Out of step. My grandmother marches better, and she is a Purdue fan. Try again.', 4200); }
     } else {
       ring.visible = false;
-      if (py < 1 && form.cool <= 0 && Math.abs(px - FX) < 2.3 && Math.abs(pz - form.z) < 3.1) { form.halt = 3.6; form.react = 3.6; form.cool = 11; g.hud.toast('Drill Sergeant', SGT[sgtN++ % SGT.length], 4200); }
+      if (py < 1 && form.cool <= 0 && Math.abs(px - FX) < 2.3 && Math.abs(pz - form.z) < 3.1) { form.halt = 3.6; form.react = 3.6; form.cool = 11; g.hud.toast('Drill Sergeant', (() => { const L = I().flags['armory.cadet'] ? OURS : SGT; return L[sgtN++ % L.length]; })(), 4200); }
     }
     // ---------------- everybody who moves
     for (const n of it.npcs) {
