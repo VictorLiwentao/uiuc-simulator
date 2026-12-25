@@ -7,6 +7,8 @@
 //    end are alike; what comes between, and in what order, is not.
 //  - Up one edge or the other runs a slide the wrong way round: get into its mouth and it shoots you twelve metres up. It is off
 //    the way, with little to hold on to near it: a risk, and the fastest way up there is.
+// the water: how fast it comes at the foot of the wall, how much faster at the top, and the most it falls behind
+const RISE = 1.4, GROW = 1.6, LEASH = 15;
 export const W = 6.4, TOP = 100, G = 17, VMAX = 15.6, VMIN = 4, CATCH = 0.95, DT = 1 / 120, DUCKS = 3, AIR = 0.8, TUBE = { t: 0.95, h: 12, x: 5.75, vx: 4, vy: 13 };
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), sin = Math.sin, cos = Math.cos, PI = Math.PI;
 let seed = 1; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -64,7 +66,7 @@ export class TidePlay {
   tick(dt) {
     if (this.over) return; this.t += dt; for (const h of this.holds) { pose(h, this.t); if (h.gone) { h.gone += dt; if (h.gone > 6 && this.y > h.y + 12) h.gone = 9; } else if (h.k === 'crumb' && h.hold > 0) { h.hold += dt; if (h.hold > 1.5) { h.gone = 0.001; h.hold = 0; this.say('crumble', h); if (this.at === h) { this.at = null; this.vx = 0; this.vy = -1; this.from = h; this.again = true; this.air = 0; } } } }
     // the water: it waits for your first leap, then never stops, and is never far behind
-    if (this.moved) { if (this.wait > 0) this.wait -= dt; else { const v = 0.75 + 1.05 * clamp(this.best / TOP, 0, 1); this.water = Math.max(this.water + v * dt, this.best - 19); } }
+    if (this.moved) { if (this.wait > 0) this.wait -= dt; else { const v = RISE + GROW * clamp(this.best / TOP, 0, 1); this.water = Math.max(this.water + v * dt, this.best - LEASH); } }
     if (this.tube) { const T = this.tube, h = T.h; T.t += dt; inside(h, clamp(T.t / TUBE.t, 0, 1), this._i || (this._i = [0, 0])); this.x = this._i[0]; this.y = this._i[1]; if (T.t >= TUBE.t) { this.tube = null; this.from = h; this.air = 0; this.again = true; this.vx = -h.s * TUBE.vx; this.vy = TUBE.vy; this.up(this.y); this.say('out2', h); } return; }
     if (this.at) { this.hang += dt; this.x = this.at.x; this.y = this.at.y; if (this.at.y < this.water + 0.3) this.wet(); return; }
     this.air += dt; this.vy -= G * dt; this.vy = Math.max(this.vy, -17); this.x += this.vx * dt; this.y += this.vy * dt; if (Math.abs(this.x) > W) { this.x = Math.sign(this.x) * W; this.vx *= -0.6; this.say('side'); }
@@ -75,11 +77,16 @@ export class TidePlay {
   }
   take(h) { this.at = h; this.x = h.x; this.y = h.y; const v = Math.hypot(this.vx, this.vy); this.vx = this.vy = 0; this.again = false; const high = h.y > this.best + 0.5; if (h.k === 'crumb' && !h.hold) h.hold = 0.001; if (high) this.flow++; else if (h !== this.from) this.flow = 0; this.up(h.y); this.hang = 0; this.say('catch', h, high, v); }
   up(y) { const b = this.best; this.best = Math.min(TOP, Math.max(b, y)); for (const m of [25, 50, 75]) if (b < m && this.best >= m) this.say('mark', m); }
-  // which way the water throws you: at the nearest hold you would fall past, so that a splash costs a duck and not all three
+  // which way the water throws you: at the nearest hold you would fall past, where it will be by then, so that a splash costs a
+  // duck and not all three
   toss() {
-    let best = null, bd = 1e9, bv = clamp(-this.x * 0.3, -2, 2);
-    for (const h of this.holds) { const up = h.hy - this.y; if (h.gone || h === this.from || h.k === 'tube' || h.k === 'spin' || up < 2 || up > 16.5 * 16.5 / (2 * G) - 0.6) continue; const v = (h.hx - this.x) / ((16.5 + Math.sqrt(16.5 * 16.5 - 2 * G * up)) / G), d = Math.abs(v) + up * 0.05; if (Math.abs(v) < 6 && d < bd) { bd = d; best = h; bv = v; } }
-    return best ? bv : clamp(-this.x * 0.3, -2, 2);
+    const V = 16.5, P = this._q || (this._q = { x: 0, y: 0 }); let bd = 1e9, bv = clamp(-this.x * 0.3, -2, 2);
+    for (const h of this.holds) {
+      if (h.gone || h === this.from || h.k === 'tube' || h.k === 'crumb') continue;
+      let t = 1.4, up = 0, v = 0; for (let i = 0; i < 3; i++) { P.k = h.k; P.hx = P.x = h.hx; P.hy = P.y = h.hy; P.r = h.r; P.w = h.w; P.p = h.p; if (h.k === 'slide' || h.k === 'spin') pose(P, this.t + t); up = P.y - this.y; if (up < 1.5 || up > V * V / (2 * G) - 0.4) { v = 99; break; } t = (V + Math.sqrt(V * V - 2 * G * up)) / G; v = (P.x - this.x) / t; }
+      const d = Math.abs(v) + up * 0.05; if (Math.abs(v) < 6 && d < bd) { bd = d; bv = v; }
+    }
+    return bv;
   }
   wet() { if (this.best > 9) this.ducks--;   // (falling in while you are learning is free)
      this.flow = 0; if (this.ducks < 0) { this.over = true; this.say('out'); return; } this.water = Math.min(this.water, this.y - 0.2); this.wait = 2.4; this.from = this.at; this.at = null; this.air = 0; this.again = true; this.vy = 16.5; this.y = Math.max(this.y, this.water + 0.5); this.vx = this.toss(); this.say('splash', this.ducks); }
