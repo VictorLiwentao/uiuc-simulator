@@ -3,7 +3,7 @@
 import { isTouch } from '../config.js';
 import { touchWords } from '../input.js';
 import { freeMouse } from '../mouse.js';
-import { sightOf, pickShot, swung } from '../sight.js';
+import { SHOT, sightOf, pickShot, swung } from '../sight.js';
 
 export const ACORN = `<svg class="acorn" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.6 10.4h12.8c0 5.6-2.9 9.8-6.4 11.4-3.5-1.6-6.4-5.8-6.4-11.4z" fill="#f0a640"/><path d="M8.2 12.2c.2 3.2 1.4 5.8 3.1 7.3" stroke="#ffd28a" stroke-width="1.3" fill="none" stroke-linecap="round" opacity=".8"/><path d="M3.6 9.4C3.6 6.2 7.4 4.2 12 4.2s8.4 2 8.4 5.2c0 .8-.6 1.4-1.4 1.4H5c-.8 0-1.4-.6-1.4-1.4z" fill="#8a5a2b"/><path d="M6 8.2h12M7.5 6.4h9" stroke="#6b4423" stroke-width=".9" opacity=".7"/><path d="M12 4.4c0-1.5.6-2.6 1.8-3.1" stroke="#6b4423" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg>`;
 
@@ -376,7 +376,7 @@ export class Dialogue {
     const g = this.g, I = g.input;
     if (this.shot) {
       const s = this.shot; s.k = Math.min(1, s.k + dt * 2.2); const e = s.k * s.k * (3 - 2 * s.k);
-      g.camera.position.copy(this.from).lerp(s.to, e); g.camera.lookAt(s.look);
+      g.camera.position.copy(this.from).lerp(s.to, e); g.camera.lookAt(s.look); SHOT.value[0] = s.look.x; SHOT.value[1] = s.look.z; SHOT.value[2] = 1;   // (nobody walks through the picture)
     }
     if (this.typing) {
       const before = Math.floor(this.shown);
