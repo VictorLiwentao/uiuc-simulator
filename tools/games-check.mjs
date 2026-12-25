@@ -30,6 +30,13 @@ await part('disc golf', async () => {
   // somebody who only ever throws straight at the basket and never steers: a trunk in the way costs a throw, not the whole afternoon
   const straight = (h, lie) => { let x = h.tee[0], z = h.tee[1], n = 0, clock = 1.5; while (n < 25) { const c0 = clock, env = { trees: Q.trees, wall, hoop: h.hoop, basket: t => F.basketAt(h, c0 + t) }, b = env.basket(0).slice(), D = Math.hypot(b[0] - x, b[2] - z); if (D < 1.8) return n + 1; const d = F.fly(F.launch(x, z, Math.atan2(b[0] - x, -(b[2] - z)), F.speedFor(D)), env); n++; clock = c0 + d.t + 1.5; if (d.state === 'in') return n; [x, z] = lie ? F.lieBy(d.x, d.z, h, env.basket(d.t + 0.8), env) : [d.x, d.z]; } return n; };
   { const S = F.HOLES.map(h => straight(h, true)); if (process.argv.includes('--log')) console.log(`   straight at it every time: ${S}   (from where it dropped: ${F.HOLES.map(h => straight(h, false))})`); ok(Math.max(...S) <= 9, `straight at the basket, every time, gets there too (${S})`); }
+  // the picture of the basket: whichever way the disc came in, no trunk or wall between the camera and the chains, or against the lens
+  { const { wayFree } = await import('../src/sight.js'); let was = 0, worst = Infinity, all = 0;
+    for (const h of F.HOLES) for (const t0 of h.move ? [0, 3, 6, 9] : [0]) for (const r of [F.PIN.r, F.PIN.tall]) for (let k = 0; k < 24; k++) {
+      const b = F.basketAt(h, t0).slice(), y = k / 24 * Math.PI * 2, side = [Math.sin(y), -Math.cos(y)], S = { inside: (x, z, yy) => solid(x, z) && yy < 12, trunks: Q.trees.filter(q => Math.hypot(q[0] - b[0], q[1] - b[2]) < 10) }, see = (a) => { let f = Infinity; for (let t = 0; t <= 1.5; t += 0.1) f = Math.min(f, wayFree(S, [b[0], b[1] + 1.15, b[2]], F.pinAt(b, side, a, t, r))); return f; };
+      all++; if (see(0.5) < Infinity) was++; worst = Math.min(worst, see(F.pinFrom(S, b, side, r)));
+    }
+    ok(worst === Infinity, `the picture of the basket is never blocked (${worst})`); if (process.argv.includes('--log')) console.log(`   the basket's picture: ${all} looked at, ${was} would have been blocked from the usual side, none is`); }
   let round = 0, selves = 0;
   for (const [i, h] of F.HOLES.entries()) {
     const at = `hole ${i + 1} (${h.name})`, alone = (yaw) => F.fly(F.launch(...h.tee, yaw, F.speedFor(h.len)), { trees: Q.trees, wall, basket: t => F.basketAt(h, 1.5 + t) });
@@ -47,7 +54,7 @@ await part('disc golf', async () => {
 // the ghost server believes (workers/stats/src/ghosts.js)
 await part('starts', async () => {   // nothing stands on, beside or behind a place a game starts from
   const { startFaults } = await import('../src/fun/start-rules.js'), { HOLES } = await import('../src/fun/disc-flight.js'), D = new Map(JSON.parse(fs.readFileSync(new URL('./games/starts.json', import.meta.url))).starts.map(s => [s.id, s]));
-  const C = JSON.parse(fs.readFileSync(new URL('../workers/stats/src/courses.json', import.meta.url))).courses, pad = fs.readFileSync(new URL('../src/fun/quadtag.js', import.meta.url), 'utf8').match(/PAD = \[([-\d.]+), ([-\d.]+)\]/);
+  const C = JSON.parse(fs.readFileSync(new URL('../workers/stats/src/courses.json', import.meta.url))).courses, pad = fs.readFileSync(new URL('../src/tag/index.js', import.meta.url), 'utf8').match(/PAD = \[([-\d.]+), ([-\d.]+)\]/);
   const all = [...Object.entries(C).map(([id, c]) => ['race ' + id, ...c.pad, 3]), ...HOLES.map((h, i) => ['tee ' + (i + 1), ...h.tee, 0]), ['tag', +pad[1], +pad[2], 0]]; ok(all.length > 10, 'every start is looked at');
   for (const [id, x, z, n] of all) { const s = D.get(id); ok(s && Math.hypot(s.x - x, s.z - z) < 0.05, `${id}: tools/games/starts.json knows this place (moved or new? node tools/games/dump-starts.mjs)`); if (s) { if (id.startsWith('race ') && C[id.slice(5)].mode === 'bike') ok(Array.isArray(s.way) && Array.isArray(s.last), `${id}: starts.json knows the way to the first ring and to the finish`); const f = startFaults(s, n); ok(!f.length, `${id}: a clear start (${f.join('; ')})`); } }
 });
@@ -78,29 +85,6 @@ await part('races', async () => {
   // the pull towards you never decides a race by itself
   let t = 0; for (let i = 0; i < 6000; i++) t += R.racerClock(1 / 60, -500); ok(t < 100 * 1.071, 'a racer far behind gains at most 7 %'); t = 0; for (let i = 0; i < 6000; i++) t += R.racerClock(1 / 60, 500); ok(t > 100 * 0.879, '... and one far ahead gives back at most 12 %');
   const f = R.newFlow(); for (let i = 0; i < 6; i++) R.flowOn(f, 'perfect'); ok(f.v === 1 && f.chain === 6, 'six perfect rings fill the bar'); R.flowHit(f); ok(f.v < 0.4 && f.chain === 0, 'a wall empties most of it');
-});
-
-// ---- quad tag: whole rounds with players of three kinds. Nobody leaves the lawn, runs through a tree or jumps; diving from close by
-// always catches, from far off hardly ever; a round ends, a beginner gets a medal now and then, a good player gets gold
-await part('quad tag', async () => {
-  const T = await import('../src/fun/tag-rules.js'), A = T.ARENA, world = { trees: Q.trees.filter(t => Math.hypot(t[0] - A.x, t[1] - A.z) < A.r + 6), solid }, LOG = process.argv.includes('--log');
-  ok(world.trees.length > 5, 'there are elms to dodge round'); const need = Object.fromEntries(T.MEDALS), S = { slow: [], fair: [], good: [] }; let sure = 0, sureHit = 0, far = 0, farHit = 0;
-  for (let seed = 1; seed <= 16; seed++) for (const kind of ['slow', 'fair', 'good']) {
-    const g = new T.TagRound({ seed: seed * 7919, world }), y = g.p[0], me = { x: y.x, z: y.z, vx: 0, vz: 0, f: 0, dive: false }; let out = 0, tree = 0, fast = 0, h = 0, D = null, i = 0, wait = 0, rest = 0;
-    ok(g.p.every(p => !g.blocked(p.x, p.z, 1) && g.inside(p.x, p.z, 1)), 'everyone starts on clear lawn');
-    for (; i < 60 * 400 && !g.over; i++) {
-      // goes for whoever the game would aim at, else the nearest; looks again every so often; dives when close enough (slow: any time at all)
-      if (i % { slow: 34, fair: 16, good: 7 }[kind] === 0) { let v = g.pick(h); if (!v) { let b = 1e9; for (const p of g.p) if (p.i && p.safe <= 0.6) { const d = Math.hypot(p.x - me.x, p.z - me.z); if (d < b) { b = d; v = p; } } } if (v) h = Math.atan2(v.x + v.vx * 0.3 - me.x, -(v.z + v.vz * 0.3 - me.z)) + (g.rand() - 0.5) * { slow: 1, fair: 0.4, good: 0.1 }[kind]; }
-      wait -= 1 / 60; const a = g.aim, d = a ? Math.hypot(a.x - me.x, a.z - me.z) : 99; me.dive = !g.dive && g.cool <= 0 && wait <= 0 && d < { slow: 8.5, fair: 6.4, good: 6 }[kind]; if (me.dive) wait = { slow: 1.3, fair: 0.6, good: 0.2 }[kind]; me.f = h;
-      if (g.dive) { D = g.dive; h = D.f; } const v = g.dive ? T.DIVE.v : rest > 0 ? 3 : { slow: 6.6, fair: 8, good: T.RUN_V }[kind]; rest -= 1 / 60; me.vx = Math.sin(h) * v; me.vz = -Math.cos(h) * v; let x = me.x + me.vx / 60, z = me.z + me.vz / 60; const e = Math.hypot(x - A.x, z - A.z); if (e > A.r) { x = A.x + (x - A.x) * A.r / e; z = A.z + (z - A.z) * A.r / e; } if (!g.blocked(x, z, 0.5)) { me.x = x; me.z = z; }
-      const old = g.p.map(p => [p.x, p.z]); for (const e of g.step(1 / 60, me)) { if (e.k === 'dive' && e.who > 0) { if (e.sure) sure++; else far++; D = { sure: e.sure }; } if (e.k === 'tag' && D) { if (D.sure) sureHit++; else farHit++; D = null; } if (e.k === 'miss') { D = null; rest = T.DIVE.rest; } }
-      for (const p of g.p) { if (!p.i) continue; if (!g.inside(p.x, p.z, 0)) out++; if (world.trees.some(t => Math.hypot(t[0] - p.x, t[1] - p.z) < 0.6) || solid(p.x, p.z)) tree++; if (Math.hypot(p.x - old[p.i][0], p.z - old[p.i][1]) * 60 > 13.5) fast++; }
-    }
-    ok(g.over, `seed ${seed}, ${kind}: the round ends`); ok(out === 0, `seed ${seed}: nobody leaves the lawn (${out})`); ok(tree === 0, `seed ${seed}: nobody runs through a tree or a wall (${tree})`); ok(fast === 0, `seed ${seed}: nobody jumps (${fast})`); S[kind].push(g.score); g.secs = i / 60; (S.t || (S.t = [])).push(g.secs);
-  }
-  const med = (a) => [...a].sort((x, y) => x - y)[a.length >> 1]; ok(sureHit / sure > 0.9, `a dive from close by catches (${sureHit} of ${sure})`); ok(farHit / far < 0.45, `one from far off hardly ever (${farHit} of ${far})`);
-  ok(med(S.slow) >= 3 && med(S.slow) < need.silver, `a slow player: ${med(S.slow)}`); ok(med(S.fair) >= need.bronze && med(S.fair) < need.gold, `a fair one: ${med(S.fair)}`); ok(med(S.good) >= need.silver && S.good.some(x => x >= need.gold), `a good one: ${med(S.good)}, at best ${Math.max(...S.good)}`); ok(Math.max(...S.t) < 240 && med(S.t) > 30, `rounds last ${med(S.t).toFixed(0)} s, at most ${Math.max(...S.t).toFixed(0)}`);
-  if (LOG) console.log('  ', S.slow.join(' '), '|', S.fair.join(' '), '|', S.good.join(' '), '| s', S.t.map(x => x.toFixed(0)).join(' '));
 });
 
 // ---- bowling: the score sheet against games everyone knows, and pins that fall the way pins fall

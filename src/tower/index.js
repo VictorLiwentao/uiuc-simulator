@@ -12,6 +12,7 @@ import { SONGS } from './songs.js';
 import { Sprites, SP, LIN, lin, light, makeBricks, makeBells, makeRopes, makePane, makeFrame, lightLine } from './draw.js';
 import { TowerSound } from './sound.js';
 import { freeMouse } from '../mouse.js';
+import { onLandmarks } from '../lmwatch.js';
 
 // where the gap is (src/landmarks/carillon.js: CX, CZ, PHI, the foot of the U, its width)
 const CX = 0.775, CZ = 499.725, PHI = 0.014, FOOT = 20.45, S = 4.7 / W, FACE = 1;             // (FACE: 1 the camera stands south of the tower, -1 north of it)
@@ -80,7 +81,7 @@ export class TowerGame {
     freeMouse();
     if (g.input.showTouch) g.input.showTouch(false);
     g.hud.root.classList.add('hidden'); this.mark.visible = false;
-    if (!this.field) this.build(); this.gap = g.scene.getObjectByName('carillon-gap'); if (this.gap) this.gap.visible = false;
+    if (!this.field) { this.build(); onLandmarks(g, () => { if (this.on) this.clear(); }); } this.clear();   // (the tower itself may still be on its way: looked for again with every batch of buildings that arrives)
     this.field.visible = true; this.outer(true);
     this.cam0 = { p: g.camera.position.clone(), q: g.camera.quaternion.clone(), fov: g.camera.fov };
     this.play = new TowerPlay(); this.wire(); this.reset(); this.mode = 'in'; this.mt = 0; this.away = 0;
@@ -88,6 +89,8 @@ export class TowerGame {
     addEventListener('keydown', this.onKey, true); addEventListener('keyup', this.offKey, true); addEventListener('blur', this.letGo); this.letGo();
     this.sound.start(); fun.sfx.secret(); fun.bump('tower'); bus.emit('tower', { phase: 'start' });
   }
+  // the tower's own stairs and landings, out of the way of the board while you play
+  clear() { const s = this.gap || (this.gap = this.g.scene.getObjectByName('carillon-gap')); if (s) s.visible = false; }
   leave() {
     if (!this.on) return; const g = this.g, P = g.player; this.on = false; this.sound.stop(); this.field.visible = false; if (this.gap) this.gap.visible = true;
     this.el.classList.remove('on', 'end', 'in'); removeEventListener('keydown', this.onKey, true); removeEventListener('keyup', this.offKey, true); removeEventListener('blur', this.letGo); this.letGo();

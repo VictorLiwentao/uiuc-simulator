@@ -54,7 +54,7 @@ const GAMES = {
   // (what was won at the quiet versions of these three, on the Rec Room lanes, against the goalie and on the ARC's indoor wall, still counts)
   bowl: [C('KIN 160', 'Bowling, Seriously', 3, 'Score 75 on The Long Lane over the Quad', (x) => best(x, 'lane') >= 75 || x.flag('union:bowl3') >= 30 || x.flag('union:bowl10') >= 90, { ease: 0, prog: (x) => [Math.min(75, best(x, 'lane')), 75] }),
     C('KIN 460', 'Applied Pins', 3, 'Score 220 on The Long Lane', (x) => best(x, 'lane') >= 220 || x.flag('union:bowl3') >= 60 || x.flag('union:bowl10') >= 150)],
-  slap: [C('KIN 170', 'Structural Ice', 3, 'Score 2500 in Break the Ice at the Ice Arena', (x) => best(x, 'rink') >= 2500 || x.flag('ice.best') >= 3, { ease: 1, prog: (x) => [Math.min(2500, best(x, 'rink')), 2500] }),
+  slap: [C('KIN 170', 'Structural Ice', 3, 'Win a medal in Break the Ice at the Ice Arena', (x) => ['bronze', 'silver', 'gold'].includes((x.s.rink || {}).medal) || x.flag('ice.best') >= 3, { ease: 1, prog: (x) => [Math.min(4000, best(x, 'rink')), 4000] }),
     C('KIN 470', 'Structural Ice, Removed', 3, 'Win gold in Break the Ice', (x) => (x.s.rink || {}).medal === 'gold' || x.flag('ice.points') >= 11)],
   climb: [C('KIN 180', 'Holding On', 3, 'Climb 38 meters in High Tide at the ARC pool', (x) => best(x, 'tide') >= 38 || x.flag('arc.wall.best') > 0, { ease: 1, prog: (x) => [Math.min(38, Math.floor(best(x, 'tide'))), 38] }),
     C('KIN 480', 'Holding On, Quickly', 3, 'Ring the bell at the top of High Tide', (x) => best(x, 'tide') >= 100 || (x.flag('arc.wall.best') > 0 && x.flag('arc.wall.best') < 20))],

@@ -25,7 +25,7 @@
 // H.hooks, when a race sets it (the balloons of the Green Street Swing, src/fun/swing-rules.js), is asked first for something to
 // hang from: pick(com, vel, ctl) -> { i, p, len } or null. A line on a hook winds in or pays out to len, so the bottom of the
 // swing is where the course wants it, and the gold moment is the narrower FEEL.hook. H.hooks.caught(i) and let(i, how) hear of it.
-// H.onMove(kind, arg), when something sets it (the Sky Streak, src/skystreak.js), hears the moves that count, as they
+// H.onMove(kind, arg), when something sets it (the combo, src/skystreak.js), hears the moves that count, as they
 // happen: swing (a web caught), zip, pull (a point launch), launch, release, perfect, flip (arg: the flip), wall, kick,
 // vault. It only listens: nothing here depends on it.
 import * as THREE from 'three';

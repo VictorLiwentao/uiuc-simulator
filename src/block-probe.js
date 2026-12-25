@@ -3,10 +3,11 @@
 // their reflected ray meets the fronts across the way (block-tex.js blkReflect).
 import * as THREE from 'three';
 import { U } from './env.js';
-import { RICH, RICH_ZONE, inRich, FRONTS, SIGNS } from './block.js';
+import { RICH, ZONES, TOWN, CAMPUS, inTown, inRich, FRONTS, SIGNS } from './block.js';
 import { blockTex, putShops } from './block-tex.js';
 
 const SIZE = 256, STEP = 14, FAR = 120, MID_Z = -322.5, EYE = 3.2;   // px a side; metres along the street before a new one; the street's middle
+const BOX = { town: [90, 60, 28], campus: [75, 60, 110] };      // metres from a pane to what it faces: across, up, along (the Quad is wide)
 const DIR = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], UP = [[0, -1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0], [0, -1, 0]];
 const black = new THREE.CubeTexture(Array.from({ length: 6 }, () => { const c = document.createElement('canvas'); c.width = c.height = 1; return c; })); black.needsUpdate = true;
 U.uBlkCube.value = black;
@@ -29,19 +30,21 @@ export class BlockProbe {
     return out;
   }
   close(o) {
-    const Z = RICH_ZONE, box = new THREE.Box3(), M = 70;
+    const box = new THREE.Box3(), M = 70;
     let hit = false; o.traverse(q => { if (hit || !q.isMesh || !q.geometry) return; if (q.isInstancedMesh || !q.geometry.boundingBox && !q.geometry.attributes.position?.array) { hit = !q.geometry.boundingSphere && !q.isInstancedMesh; return; }
-      if (!q.geometry.boundingBox) q.geometry.computeBoundingBox(); box.copy(q.geometry.boundingBox).applyMatrix4(q.matrixWorld); hit = box.max.x > Z[0] - M && box.min.x < Z[2] + M && box.max.z > Z[1] - M && box.min.z < Z[3] + M; });
+      if (!q.geometry.boundingBox) q.geometry.computeBoundingBox(); box.copy(q.geometry.boundingBox).applyMatrix4(q.matrixWorld); hit = ZONES.some(Z => box.max.x > Z[0] - M && box.min.x < Z[2] + M && box.max.z > Z[1] - M && box.min.z < Z[3] + M); });
     return hit;
   }
   update() {
     if (!this.on || !blockTex.on) return; const g = this.g, p = g.player.pos;
     putShops(FRONTS.length * 1000 + SIGNS.length);
     if (g.indoors || !inRich(p.x, p.z, 30)) return;
-    const x = Math.min(RICH_ZONE[2] - 8, Math.max(RICH_ZONE[0] + 8, p.x)), S = U.uSunDir.value, n = U.uNight.value;
+    // on the street from its middle; on the Quad from the middle of the lawn; else from where you are
+    const town = inTown(p.x, p.z, 0), quad = !town && Math.abs(p.x) < 75 && p.z > -205 && p.z < 160, S = U.uSunDir.value, n = U.uNight.value, on = (v, a, b) => Math.min(b, Math.max(a, v));
+    const x = town ? on(p.x, TOWN[0] + 8, TOWN[2] - 8) : quad ? 0 : on(p.x, CAMPUS[0] + 6, CAMPUS[2] - 6), z = town ? MID_Z : on(p.z, CAMPUS[1] + 6, CAMPUS[3] - 6);
     if (this.face < 0) {
-      if (Math.abs(x - this.at.x) < STEP && S.distanceToSquared(this.sun) < 1.2e-3 && Math.abs(n - this.night) < 0.03) return;
-      this.next = new THREE.Vector3(Math.round(x / 4) * 4, EYE, MID_Z); this.sunN = S.clone(); this.nightN = n; this.face = 0;
+      if (Math.hypot(x - this.at.x, z - this.at.z) < (town ? STEP : 24) && S.distanceToSquared(this.sun) < 1.2e-3 && Math.abs(n - this.night) < 0.03) return;
+      this.next = new THREE.Vector3(Math.round(x / 4) * 4, EYE, town ? MID_Z : z); this.box = town ? BOX.town : quad ? BOX.campus : BOX.town; this.sunN = S.clone(); this.nightN = n; this.face = 0;
       this.back = this.back || this.mk(); this.front = this.front || this.mk();
     }
     if (this.beat ^= 1) return;      // (a side every other frame: no frame does much more than its neighbours)
@@ -49,7 +52,7 @@ export class BlockProbe {
     const G = g.renderer.gate, h = G ? G.held : 0; this.shoot(this.face++); if (G && G.held > h) this.miss = true;
     if (this.face < 6) return;
     [this.back, this.front] = [this.front, this.back]; this.face = -1; this.shots++; this.at.copy(this.next); if (this.miss && (this.tries = (this.tries || 0) + 1) < 8) this.at.x = 1e9; else this.tries = 0; this.miss = false; this.sun.copy(this.sunN); this.night = this.nightN;
-    U.uBlkCube.value = this.front.texture; U.uBlkCubeP.value.set(this.next.x, this.next.y, this.next.z, 1);
+    U.uBlkCube.value = this.front.texture; U.uBlkCubeP.value.set(this.next.x, this.next.y, this.next.z, 1); U.uBlkBox.value.fromArray(this.box);
   }
   shoot(i) {
     const g = this.g, r = g.renderer, c = this.cam, rt = r.getRenderTarget(), sm = r.shadowMap.needsUpdate, hid = this.hidden();

@@ -7,6 +7,7 @@ import { GROUND } from '../layers.js';
 import { look } from '../fun/npc.js';
 import { bus } from '../bus.js';
 import { byHand, say as K } from '../input.js';
+import { Moment } from './moment.js';
 import { Folk, Sewn, tube, taper, lathe, painted, paintedMat, extras, steer, mutter, trouble, quitBtn, hush, sound, hear, clamp, sm, wrap, UI_FONT } from './folk2-npc.js';
 import { Drum, TUNE, SONG, BEAT, BEATS, COUNT_IN, NEED, beatAt } from './folk2-rules.js';
 
@@ -151,7 +152,10 @@ const def = (Q) => {
       const why = trouble(fun, DRUM[0], DRUM[1], 9, true); st.away = why === 'inside' || why === 'away' ? st.away + dt : 0; if (st.away > 25) { Q.fail(); return; }
       if (st.phase === 'parade') {
         w.t += dt; if (w.beat >= SONG + 1) { w.t = 0; w.k = 0; } const b0 = Math.floor((w.beat - dt / BEAT) / 2); if (b0 !== Math.floor(w.beat / 2)) sound.boom(fun.sfx, false);
-        w.tune(0, 1); w.parade(dt, true); st.t += dt; if (st.t > 11.5 && !st.fin) { st.fin = true; if (why === 'inside') { st.fin = false; return; } n.lock = false; Q.complete(n.dist > 14); } return;
+        w.tune(0, 1); w.parade(dt, true); st.t += dt;
+        // the picture: the whole ring, her and everybody behind her, and you in the middle on the drum
+        if (why === 'inside') { if (st.view) st.view.end(); } else { const V = st.view || (st.view = new Moment(g)); if (!V.on) V.at(RING.x, 1, RING.z, 10.5, 3.6, -Math.PI / 2 - 0.35); V.hold(dt, RING.x + (n.x - RING.x) * 0.2, 1, RING.z + (n.z - RING.z) * 0.2, 2.6); }
+        if (st.t > 11.5 && !st.fin) { st.fin = true; if (why === 'inside') { st.fin = false; return; } n.lock = false; Q.complete(n.dist > 14); } return;
       }
       if (st.phase === 'walk') {
         const d = Math.hypot(P.x - DRUM[0], P.z - DRUM[1]); w.show(null, null, dt); w.glow = 0.35 + 0.25 * Math.sin(fun.t * 4);
@@ -174,7 +178,7 @@ const def = (Q) => {
       }
     },
     objective: (st) => ({ label: st.phase === 'parade' ? 'March with Tilly' : st.phase === 'song' ? 'Jump on the beat' : 'Stand on the drum', x: DRUM[0], z: DRUM[1] }),
-    cleanup(st) { if (st.off) st.off(); fun.gameHud.close(st); hush(g, false); const w = W(); if (!w) return; if (st.phase === 'parade') { w.t = 0; w.k = 0; } else { w.stop(); w.leave(); me().goHome(); } },
+    cleanup(st) { if (st.off) st.off(); if (st.view) st.view.end(); fun.gameHud.close(st); hush(g, false); const w = W(); if (!w) return; if (st.phase === 'parade') { w.t = 0; w.k = 0; } else { w.stop(); w.leave(); me().goHome(); } },
   };
 };
 export default {

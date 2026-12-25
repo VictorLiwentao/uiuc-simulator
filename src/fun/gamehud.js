@@ -18,13 +18,13 @@ const CSS = `
 #fun-race .m .bt { color: #ffcf5a; }
 #fun-race .b { margin-top: 10px; display: inline-flex; gap: 8px; pointer-events: auto; }
 #fun-race .b button { font-family: var(--ui); font-weight: 800; font-size: calc(13.5px * var(--s)); padding: 7px 14px; border-radius: 999px; border: 1px solid rgba(255,246,226,.25); background: rgba(12,22,40,.82); color: #fff6e2; min-height: 38px; }
-/* outside, with room: a solid card in the corner, so nothing hangs in the middle of what you are looking at; the hint stands low in the middle */
+/* with room: a solid card in the corner, so nothing hangs in the middle of what you are looking at; the hint stands low in the middle */
 @media (min-width: 701px) and (min-height: 501px) {
-  body.in-game:not(.g-room) #fun-race { left: calc(20px + var(--sal, 0px)); top: calc(18px + var(--sat)); transform: none; text-align: left; background: rgba(12,22,40,.82); border-radius: 18px; padding: 12px 22px 14px; min-width: 190px; box-sizing: border-box; }
-  body.in-game:not(.g-room) #fun-race .b button { background: rgba(255,246,226,.1); }
-  body.in-game:not(.g-room) #fun-race .m.say { display: none; } body.in-game:not(.g-room) #fun-tip.on { display: block; }
+  body.in-game #fun-race { left: calc(20px + var(--sal, 0px)); top: calc(18px + var(--sat)); transform: none; text-align: left; background: rgba(12,22,40,.82); border-radius: 18px; padding: 12px 22px 14px; min-width: 190px; box-sizing: border-box; }
+  body.in-game #fun-race .b button { background: rgba(255,246,226,.1); }
 }
 #fun-tip { position: absolute; left: 50%; bottom: calc(96px + var(--sab)); transform: translateX(-50%); display: none; width: max-content; max-width: min(620px, 60vw); box-sizing: border-box; pointer-events: none; font: 700 calc(18px * var(--s))/1.35 var(--ui); color: #101d36; background: #fff6e2; border-radius: 14px; padding: 9px 20px; text-align: center; }
+body.in-game #fun-race .m.say { display: none; } body.in-game #fun-tip.on { display: block; }   /* (a game's hint is always the low one: up there it would cover what the game is about, like the lane's own scoreboard) */
 #fun-tip kbd { font-family: var(--ui); font-weight: 800; font-size: .86em; color: inherit; background: none; border: 1.5px solid currentColor; border-bottom-width: 3px; border-radius: 6px; padding: 0 7px; margin: 0 1px; box-shadow: none; }
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {   /* (its place on a phone: hudlayout.js) */
   #fun-race { width: max-content; max-width: 92vw; } #fun-race::before { content: ''; position: absolute; inset: -12px -30px -8px; z-index: -1; background: radial-gradient(closest-side, rgba(8,14,28,.58), rgba(8,14,28,.42) 55%, rgba(8,14,28,0)); } #fun-race .t { font-size: calc(34px * var(--s)); } #fun-race .r { font-size: calc(15.5px * var(--s)); } #fun-race .m { font-size: calc(13px * var(--s)); text-wrap: balance; } #fun-race .m.say, #fun-race .m .how { font-size: calc(14.5px * var(--s)); padding: 6px 14px; } #fun-race .m.say { margin-top: 6px; } #fun-race .b { margin-top: 6px; }
@@ -32,7 +32,7 @@ const CSS = `
 /* outside on a phone: beside the map, where the compass was, so the middle stays clear for where you are going; the hint low, over your thumbs */
 @media (max-width: 700px), (pointer: coarse) and (max-height: 500px) {
   body.in-game:not(.g-room) #fun-race { left: calc(140px + var(--sal, 0px)); top: calc(54px + var(--sat)); transform: none; text-align: left; max-width: calc(100vw - 150px); } body.in-game:not(.g-room) #fun-race::before { inset: -8px -22px -8px -16px; background: radial-gradient(farthest-side, rgba(8,14,28,.5), rgba(8,14,28,.36) 60%, rgba(8,14,28,0)); }
-  body.in-game:not(.g-room) #fun-race .b { margin-top: 6px; } body.in-game:not(.g-room) #fun-race .m.say { display: none; } body.in-game:not(.g-room) #fun-tip.on { display: block; } body.in-game #speedo { display: none !important; }
+  body.in-game:not(.g-room) #fun-race .b { margin-top: 6px; } body.in-game #speedo { display: none !important; }
   #fun-tip { bottom: calc(var(--low, 120px) + 66px); max-width: 90vw; font-size: calc(16px * var(--s)); padding: 7px 16px; text-wrap: balance; }
 }
 @media (max-width: 700px) and (orientation: portrait) { body.in-game:not(.g-room, .g-suit) #fun-tip { bottom: calc(160px + var(--sab)); } body.in-game:not(.g-room, .g-suit) #fun-meter { bottom: calc(118px + var(--sab)); } }   /* (one row of buttons here) */
@@ -46,8 +46,7 @@ body.g-room :is(#mini, #compass, #speedo), body:is(.g-golf, .g-tag) #speedo, bod
 /* the round buttons on a phone: the ones this game uses (tag: Throw is your dive) */
 body.in-game #tbtns .tb:is(:not([data-role]), [data-role="act"], [data-role="light"]), body.in-game #tbtns [data-role="wave"], body:is(.g-bike, .g-suit) #tbtns [data-role="throw"], body:is(.g-golf, .g-tag) #tbtns [data-role="jump"], body.g-room #tbtns [data-role="jump"] { display: none !important; }
 body.in-game #tbtns { display: flex; justify-content: flex-end; } body.g-room #tbtns .tb { width: 84px; height: 84px; font-size: 16px; }
-body.g-room #fun-race::before { content: ''; position: absolute; inset: -14px -48px -10px; z-index: -1; background: radial-gradient(closest-side, rgba(8,14,28,.62), rgba(8,14,28,.45) 55%, rgba(8,14,28,0)); }
-@media (min-width: 701px) and (min-height: 501px) { body.in-game #fun-meter { bottom: calc(38px + var(--sab)); } body.g-room #fun-race { top: calc(18px + var(--sat)); } }
+@media (min-width: 701px) and (min-height: 501px) { body.in-game #fun-meter { bottom: calc(38px + var(--sab)); } }
 @media (max-width: 700px) and (orientation: portrait) { body.g-room #fun-race { top: calc(66px + var(--sat)) !important; } }   /* (the map is away: its place) */
 @media (pointer: coarse) and (max-height: 500px) { body.g-room #fun-race { top: calc(8px + var(--sat)) !important; } }
 /* with little room: no small line, but always a friend's time to beat */

@@ -22,9 +22,9 @@ const LABEL = { foot: 'On foot', bike: 'Bike', board: 'Hoverboard', suit: 'Illin
 const KEY = { foot: '', bike: 'B', board: 'V', suit: 'R', cannon: 'K' };
 // the control line for each mode (desktop)
 const CTX = {
-  foot: [['W A S D', 'Move', 'move'], ['Shift', 'Run', 'run'], ['Space', 'Jump', 'jump'], ['C', 'Leap · dive', 'leap']],
+  foot: [['W A S D', 'Move', 'move'], ['Shift', 'Run', 'run'], ['Space', 'Jump', 'jump'], ['C', 'Leap · dive', 'leap'], ['F', 'Throw', 'throw']],
   bike: [['W', 'Pedal', 'move'], ['Shift', 'Sprint', 'boost'], ['Space', 'Hop · skid', 'hop'], ['H', 'Bell', 'bell'], ['C', 'View', 'view'], ['B', 'Get off', 'off']],
-  board: [['Space', 'Climb ▲', 'climb'], ['C', 'Descend ▼', 'descend'], ['Shift', 'Boost', 'boost'], ['V', 'Land', 'land']],
+  board: [['Space', 'Tap: trick · hold: climb ▲', 'climb'], ['C', 'Descend ▼', 'descend'], ['Shift', 'Boost', 'boost'], ['V', 'Land', 'land']],
   suit: [['Shift', 'Swing', 'swing'], ['Space', 'Jump · zip', 'jump'], ['Click', 'Launch', 'launch'], ['C', 'Dive', 'dive'], ['R', 'Boosted', 'off']],
   cannon: [['Mouse', 'Aim', 'aim'], ['W S', 'Power', 'power'], ['Space', 'Fire', 'fire'], ['K', 'Pack up', 'off']],
 };
@@ -38,7 +38,7 @@ const TIP = {
   view: ['<kbd>C</kbd> to see over your handlebars', 'Spread two fingers to zoom in and see over your handlebars', 'view', null],
   travel: ['Going far? <kbd>B</kbd> for your bike, <kbd>V</kbd> for the hoverboard', 'Going far? Tap <b>Bike</b> or <b>Board</b> to ride', null, 'travel'],
   light: ['It\'s dark out, so your light came on. <kbd>L</kbd> turns it off and on', 'It\'s dark out, so your light came on. Tap <b>Light</b> to turn it off and on', 'light', 'light'],
-  boardIntro: ['You\'re flying! Hold <kbd>Space</kbd> to climb, <kbd>C</kbd> to descend', 'You\'re flying! Hold <b>▲ Up</b> to climb, <b>▼ Down</b> to descend', 'climb', 'jump'],
+  boardIntro: ['Tap <kbd>Space</kbd> for a trick, hold it to climb, <kbd>C</kbd> to descend', 'Tap <b>▲ Up</b> for a trick, hold it to climb, <b>▼ Down</b> to descend', 'climb', 'jump'],
 };
 
 export const TRAVEL_CSS = `
@@ -254,7 +254,7 @@ export class Travel {
       if (!this.tip && !this.shown.view && !this.learned.has('view') && this.modeT > 2.5 && P.speed > 4) this.coach('view');
     } else this.walked += (P.vNow || 0) * dt;
     // tips: one at a time, a breather between them
-    const busy = !!(this.g.fun && this.g.fun.busy()); if (this.tip === 'travel' && busy) this.hideTip();   // (a tip from before you started a game is no help in it)
+    const busy = !!(this.g.fun && this.g.fun.taken(true)); if (this.tip === 'travel' && busy) this.hideTip();   // (a tip from before you started a game is no help in it)
     if (this.tip) { if ((this.tipLeft = g.hud.layout.tick(this.coachEl, this.tipLeft, dt)) <= 0) this.hideTip(); }
     else {
       this.tipT += dt;

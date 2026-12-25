@@ -3,6 +3,7 @@
 import { isTouch } from '../config.js';
 import { newCode, cleanCode } from '../multiplayer.js';
 import { esc, fmtD, peerColor } from './util.js';
+import { qrSVG } from './qr.js';
 import { COURSES, MODES } from './jobs.js';
 
 export class Online {
@@ -15,10 +16,10 @@ export class Online {
     const S = this.S, mp = S.mp;
     root.innerHTML = `<h2 class="gm-h">Online</h2><div class="gm-sub" id="soc-on-sub"></div>
       <div class="gm-cols" style="grid-template-columns: repeat(auto-fit, minmax(330px, 1fr))">
+        <div class="gm-card soc-card"><h3>Play with friends</h3><div id="soc-on-room"></div></div>
         <div class="gm-card soc-card"><h3>Players here</h3><div id="soc-on-pl"></div></div>
         <div class="gm-card soc-card"><h3>Play together</h3><div id="soc-on-games"></div></div>
         <div class="gm-card soc-card"><h3>Campus events</h3><div id="soc-on-ev"></div></div>
-        <div class="gm-card soc-card"><h3>Play with friends</h3><div id="soc-on-room"></div></div>
         <div class="gm-card soc-card"><h3>Social controls</h3><div class="gm-keys" style="grid-template-columns:1fr">${(isTouch
           ? [['Snow / Throw', 'Throw a snowball (when it snows) or the frisbee'], ['Chat', 'Quick chat, emotes and typing'], ['Ping', 'Mark a spot for everyone'], ['Wave', 'Wave']]
           : [['Enter', 'Type a message · accept an invite · start your lobby'], ['X', 'Quick chat and emotes'], ['G', 'Throw a snowball (when it snows) or the frisbee'], ['Z', 'Ping where you look'], ['N', 'This menu'], ['H', 'Wave']]).map(([k, v]) => `<div class="gm-key"><span>${v}</span><span><kbd>${k}</kbd></span></div>`).join('')}</div></div>
@@ -45,7 +46,7 @@ export class Online {
     if (!rows.length) return `<div class="soc-empty">${S.mp.enabled ? "Nobody's here yet. Invite a friend: make a private room and send them the link." : 'Turn on "See other players" in Settings to meet people on campus.'}</div>
       ${S.mp.enabled ? `<div class="soc-opts"><button class="soc-btn gold" data-mk="1">Invite a friend</button></div>` : '<div class="soc-opts"><button class="soc-btn gold" data-mpon="1">Turn on multiplayer</button></div>'}`;
     return rows.map(({ id, r, d }) => `<div class="soc-pl"><div class="av" style="background:${peerColor(id)}">${esc((r.name || '?')[0].toUpperCase())}</div>
-      <div class="nm"><b>${esc(r.name || 'A visitor')}</b><span>${S.text.isMuted(id) ? 'Muted · ' : ''}${esc(S.activity(id, r))} · ${fmtD(d)}${r.ver >= 3 ? '' : r.ver >= 2 ? ' · older version (no typed chat)' : ' · older version'}</span></div>
+      <div class="nm"><b>${esc(r.name || 'A visitor')}</b><span>${S.text.isMuted(id) ? 'Muted · ' : ''}${esc(S.activity(id, r))} · ${fmtD(d)}${S.peerData(id).combo ? ` · best combo ${S.peerData(id).combo.toLocaleString('en-US')}` : ''}${r.ver >= 3 ? '' : r.ver >= 2 ? ' · older version (no typed chat)' : ' · older version'}</span></div>
       <button class="soc-btn soc-mute" data-mute="${esc(id)}" title="${S.text.isMuted(id) ? 'Unmute' : 'Mute their chat'}">${S.text.isMuted(id) ? 'Unmute' : 'Mute'}</button><button class="soc-btn" data-go="${esc(id)}">Go to</button></div>`).join('');
   }
   bindPlayers(root) {
@@ -54,9 +55,9 @@ export class Online {
     const mk = root.querySelector('#soc-on-pl [data-mk]'); if (mk) mk.onclick = () => this.makeRoom();
     const on = root.querySelector('[data-mpon]'); if (on) on.onclick = () => { this.S.mp.setEnabled(true); this.keys = {}; this.refresh(root, true); };
   }
-  goTo(id) {
+  goTo(id, quiet) {
     const S = this.S, r = S.mp.peer(id); if (!r) return;
-    this.g.hud.menu.close();
+    if (!quiet) this.g.hud.menu.close();
     const f = r.facing, x = r.pos.x - Math.sin(f) * 2.5 + Math.cos(f) * 1.2, z = r.pos.z + Math.cos(f) * 2.5 + Math.sin(f) * 1.2;
     S.travel(x, z, f, () => this.g.hud.toast(esc(r.name), r.boarding && r.pos.y > 3 ? "They're up on a hoverboard: press V to follow them up." : isTouch ? 'Say hi! Chat to type or for quick chat, Wave to wave.' : 'Say hi! Enter to type, X for quick chat, H to wave.', 3500));
   }
@@ -110,14 +111,14 @@ export class Online {
   // ------------------------------------------------------------------ private rooms
   roomHTML() {
     const mp = this.S.mp;
-    if (mp.code) return `<div class="gm-note" style="margin:0 0 6px">You're in a private room. Send this link (or the code) to friends:</div>
-      <div class="soc-code">${esc(mp.code)}</div><div class="soc-link">${esc(mp.inviteLink())}</div>
-      <div class="soc-opts"><button class="soc-btn gold" data-copy="1">${navigator.share && isTouch ? 'Share link' : 'Copy link'}</button><button class="soc-btn" data-pub="1">Back to the public campus</button></div>
-      <div class="gm-note">Only people with the code can get in (up to 16). Campus events still run here.</div>
+    if (mp.code) return `<div class="soc-inv"><div class="qr">${qrSVG(mp.inviteLink())}</div><div><div class="gm-note" style="margin:0">Your room</div><div class="soc-code">${esc(mp.code)}</div>
+      <div class="soc-opts"><button class="soc-btn gold" data-copy="1">${navigator.share && isTouch ? 'Send the link' : 'Copy the link'}</button></div></div></div>
+      <div class="gm-note">Send the link, or have a friend point their phone at the square. They start right next to you, under the same sky. Up to 16 people; only with the code.</div>
+      <div class="soc-opts"><button class="soc-btn" data-pub="1">Back to the public campus</button></div>
       <div style="margin:12px 0 6px;font-weight:700">Another room?</div>
       <div class="soc-opts" style="align-items:center"><input class="soc-in" maxlength="6" placeholder="CODE" autocomplete="off" spellcheck="false"><button class="soc-btn" data-joincode="1">Join room</button><button class="soc-btn" data-mk="1">New room</button></div>`;
-    return `<div class="gm-note" style="margin:0 0 8px">Make a room just for you and your friends. You get a code and a link; anyone who opens the link lands in your room.</div>
-      <div class="soc-opts"><button class="soc-btn gold" data-mk="1">Create a private room</button></div>
+    return `<div class="soc-opts" style="margin-top:0"><button class="soc-btn gold" data-mk="1">Invite a friend</button></div>
+      <div class="gm-note" style="margin:0 0 8px">One tap makes a room of your own and ${navigator.share && isTouch ? 'opens your messages with' : 'copies'} the link. Whoever opens it starts right next to you.</div>
       <div style="margin:12px 0 6px;font-weight:700">Have a code?</div>
       <div class="soc-opts" style="align-items:center"><input class="soc-in" maxlength="6" placeholder="CODE" autocomplete="off" spellcheck="false"><button class="soc-btn" data-joincode="1">Join room</button></div>
       <div class="gm-note">Players connect directly to each other (peer-to-peer), so people in your room can see your IP address.</div>`;
@@ -132,21 +133,20 @@ export class Online {
     if (jc) jc.onclick = () => {
       const c = cleanCode(inp.value); if (!c) { this.g.hud.toast('Room code', 'Codes are 4 to 6 letters and numbers, like K7PQX.', 3000); return; }
       if (!mp.enabled) mp.setEnabled(true);
-      mp.setRoom(c); this.g.hud.toast('Private room', `Joined room ${c}. Friends with the same code will appear here.`, 3500); again();
+      mp.setRoom(c); this.S.room.expect('code'); this.g.hud.toast('Room ' + c, 'Looking for your friends…', 3500); again();
     };
   }
   makeRoom() {
     const mp = this.S.mp, code = newCode();
     if (!mp.enabled) mp.setEnabled(true);
     mp.setRoom(code);
-    this.g.hud.toast('Private room', `Room ${code} is ready. Copy the link and send it to your friends.`, 4500);
-    const m = this.g.hud._menu; if (m && m.isOpen) m.show('online'); else this.g.hud.menu.open('online');
+    this.share(); const m = this.g.hud._menu; if (m && m.isOpen) m.show('online'); else this.g.hud.menu.open('online');
   }
   async share() {
     const mp = this.S.mp, link = mp.inviteLink();
     try {
       if (navigator.share && isTouch) { await navigator.share({ title: 'UIUC Simulator', text: `Walk campus with me! Room ${mp.code}`, url: link }); return; }
-      await navigator.clipboard.writeText(link); this.g.hud.toast('Link copied', 'Paste it to your friends. It drops them into your room.', 3000);
+      await navigator.clipboard.writeText(link); this.g.hud.toast('Link copied', 'Paste it to a friend. They start right next to you.', 3400);
     } catch { this.g.hud.toast('Your link', esc(link), 6000); }
   }
   tick(dt) {

@@ -1,4 +1,4 @@
-// The computer players: a few students with names who race you (races.js) and play tag with you (../social/tagsolo.js). One
+// The computer players: a few students with names who race you (races.js) and play tag with you (../tag). One
 // shared set, each built the first time a game wants them, off to the side, and shown once their shaders are ready.
 //   const a = g.fun.actors.get(i); a.show('board' | 'bike' | null); a.at(x, y, z, facing); a.hide()
 import * as THREE from 'three';
@@ -12,6 +12,9 @@ export const PLAYERS = [
   { name: 'Dara', col: '#c79bff', look: look(3, 0, 1, 1, 1, 1, false, { av: 'f14', body: 0 }) },
   { name: 'Jules', col: '#ffd84d', look: look(0, 2, 4, 2, 1, 0, false, { av: 'm12', body: 1 }) },
   { name: 'Nico', col: '#7fd4ff', look: look(2, 0, 5, 1, 1, 0, false, { av: 'm20', body: 1 }) },
+  { name: 'Suki', col: '#ff9ec7', look: look(1, 0, 3, 1, 1, 1, false, { av: 'f30', body: 0 }) },
+  { name: 'Theo', col: '#ff5a46', look: look(2, 0, 2, 1, 1, 0, false, { av: 'm29', body: 1 }) },
+  { name: 'Ace', col: '#ffcf3a', look: look(1, 1, 4, 1, 1, 0, false, { av: 'f28', body: 0 }) },
 ];
 const TAG = 30, F = '-apple-system, "Segoe UI", Roboto, Arial, sans-serif';   // px high on the screen
 
@@ -46,9 +49,10 @@ class Actor {
     return this;
   }
   hide() { this.on = false; this.obj.visible = false; }
-  // d metres from the camera: how much of them is drawn, their shadow, and their name
+  // d metres from the camera: how much of them is drawn, their shadow, and their name (fine: a game with many of them, seen from
+  // above, asks for the finest body only that close by)
   near(d) {
-    const cam = this.g.camera; this.char.setLod(d < 26 ? 0 : d < 55 ? 1 : 2); const sh = d < 30; if (sh !== this.shadow) { this.shadow = sh; this.obj.traverse(o => { if (o.isMesh) o.castShadow = sh; }); }
+    const cam = this.g.camera; this.char.setLod(d < (this.fine || 26) ? 0 : d < 55 ? 1 : 2); const sh = d < 30; if (sh !== this.shadow) { this.shadow = sh; this.obj.traverse(o => { if (o.isMesh) o.castShadow = sh; }); }
     const T = this.tag; T.visible = d > 3 && d < (this.tagFar || 90) && !this.quiet;
     if (T.visible) { const h = TAG * 2 * Math.tan(cam.fov * Math.PI / 360) / ((cam.zoom || 1) * innerHeight); T.scale.set(h * 4, h, 1); T.material.opacity = Math.min(1, (d - 2.5) / 3) * (d > 60 ? 0.6 : 1); }
   }

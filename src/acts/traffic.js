@@ -352,16 +352,18 @@ export class Traffic {
     if (!this.seen(a.x, a.z, dp)) return nu;
     this.pose(a.x, a.z, a.yaw, a.h);
     let A = loco, fa = a.cyc * loco.n, Bc = umb, fb = a.cyc * umb.n, w = uw;
-    if (a.mv < 1 && uw < 0.5) { A = C.idle; fa = a.it * C.idle.fps; Bc = loco; fb = a.cyc * loco.n; w = a.mv; }
+    const H5 = a.five > 0 && (a.joy ? C.cheer : C.up);   // (a hand up for you, or both: src/play/people.js)
+    if (H5) { if (a.mv < 0.5) { A = C.idle; fa = a.it * C.idle.fps; } Bc = H5; fb = a.it * H5.fps; w = a.five * a.five * (3 - 2 * a.five); }
+    else if (a.mv < 1 && uw < 0.5) { A = C.idle; fa = a.it * C.idle.fps; Bc = loco; fb = a.cyc * loco.n; w = a.mv; }
     this.crowd.put(B, this.lodAt(dp), this.o.matrix, A.row, A.n, fa, Bc.row, Bc.n, fb, w);
-    if (a.uo > 0.01 && nu < this.kinds.ped.cap) {
+    if (a.uo > 0.01 && !H5 && nu < this.kinds.ped.cap) {
       // the grip: where the hand is in this frame of the clip(s); the shaft leans to put the canopy over the head
       const H = B.bake.handAt, h = this.uh, hb = this.ua;
       const at = (c, f, v) => { const r = (c.row + (Math.floor(f) % c.n)) * 3; return v.set(H[r], H[r + 1], H[r + 2]); };
       at(A, fa, h); at(Bc, fb, hb); h.lerp(hb, w);
       const top = B.bake.h + 0.1, ax = this.ua.set(-h.x * 0.85, top - h.y, 0.05 - h.z * 0.6).normalize();
       const len = Math.min(1.5, Math.max(0.7, (top - h.y) / (ULEN * Math.max(0.3, ax.y))));
-      const o = 0.12 + 0.88 * uw; // canopy spreads as it opens
+      const uo = a.uo * a.uo * (3 - 2 * a.uo), o = 0.12 + 0.88 * uo; // canopy spreads as it opens
       this.um4.compose(h, this.uq.setFromUnitVectors(this.UP, ax), this.us.set(o, len, o));
       this.um4.premultiply(this.o.matrix);
       this.umb.setMatrixAt(nu, this.um4); this.umb.setColorAt(nu, a.uc); nu++;

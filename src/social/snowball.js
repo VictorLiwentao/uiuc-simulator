@@ -1,12 +1,14 @@
 // Snowballs: G throws one along a real arc toward whatever is under the reticle (a gentle aim assist locks onto a
 // player or snowman near it). The thrower's client decides hits (it sees what it aimed at) and tells everyone; the
 // person hit checks it's plausible, staggers, and gets snow on their screen. Available while it snows (live weather
-// or the Snow setting) and anywhere during a Snowball Showdown.
+// or the Snow setting), anywhere during a Snowball Showdown, and for BACK seconds to whoever was hit: the thrower may
+// have snow where you have sunshine (everyone picks their own weather), and you can always throw back.
 // Messages: ['sb', id, ox, oy, oz, vx, vy, vz] (cm, cm/s) ~ <=2.5/s · ['sh', id, victimId, x, y, z] (cm) per hit.
 import * as THREE from 'three';
 import { fogify } from '../env.js';
 import { esc, num } from './util.js';
 
+const BACK = 90;
 const GRAV = 11, SPEED = 23, R = 0.11, MAXB = 48, COOL = 0.42;
 const VERBS = ['splatted', 'got', 'snowed on', 'bonked', 'frosted', 'pelted'];
 const v3 = new THREE.Vector3(), f3 = new THREE.Vector3();
@@ -19,14 +21,14 @@ export class Snowballs {
     this.g.scene.add(this.mesh);
     this.balls = []; this.cool = 0; this.seq = 1; this.rates = new Map(); this.hintT = -99; this.o = new THREE.Object3D();
     this.targets = []; // extra things to hit (snowmen): { x, z, r, h, alive, hit(p, v) }
-    this.splatted = 0; this.lockT = 0;
+    this.splatted = 0; this.lockT = 0; this.back = 0;   // (back: seconds left to throw back in)
     this.ret = S.$('#soc-ret');
     S.mp.on('sb', (a, id, r) => this.onThrow(a, id, r));
     S.mp.on('sh', (a, id, r) => this.onHit(a, id, r));
   }
   available() {
     const c = this.g.weather && this.g.weather.cur;
-    return !!(c && (c.snow > 0.12 || c.ground > 0.5)) || this.S.events.snowballs();
+    return !!(c && (c.snow > 0.12 || c.ground > 0.5)) || this.S.events.snowballs() || this.back > 0;
   }
   // per-peer rate limit (n per second)
   allow(id, kind, n) {
@@ -131,7 +133,8 @@ export class Snowballs {
     const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
     if (P.boarding) { P.bvel.x += dx * 5; P.bvel.z += dz * 5; P.stun = 0.25; }
     else { if (P.riding) P.speed *= 0.4; P.stun = Math.max(P.stun, 0.5); P.sitting = false; const [x, z] = this.g.collision.resolve(P.pos.x + dx * 0.6, P.pos.z + dz * 0.6, 0.35, P.pos.y); P.pos.x = x; P.pos.z = z; }
-    this.puffOn(P.pos, P.boarding, vel);
+    if (!this.available()) this.g.hud.toast('Snowball!', `Throw back: ${isTouchUI() ? 'tap Snow' : 'press G'}.`, 3600);
+    this.back = BACK; this.puffOn(P.pos, P.boarding, vel);
     S.chat.pose('me', 'flinch');
     S.splatScreen(); S.snd.thwack(1.2);
     S.events.onSplat(fromId, 'me');
@@ -150,7 +153,7 @@ export class Snowballs {
   }
   update(dt) {
     const g = this.g, col = g.collision, S = this.S;
-    this.cool -= dt;
+    this.cool -= dt; this.back = Math.max(0, this.back - dt);
     for (let i = 0; i < this.balls.length; i++) {
       const b = this.balls[i]; b.t += dt;
       const steps = Math.max(1, Math.ceil(b.v.length() * dt / 0.15)), h = dt / steps;

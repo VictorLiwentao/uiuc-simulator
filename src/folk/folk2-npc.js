@@ -133,7 +133,7 @@ export function steer(a, x, z, v, dt, yaw = null) {
   const y = want > 0.4 && yaw === null ? Math.atan2(dx, dz) : yaw; if (y !== null) a.yaw += wrap(y - a.yaw) * Math.min(1, dt * 7); return d < 0.15;
 }
 // words over someone's head (chatter.js), if there is room for them
-export function mutter(g, who, text) { const C = g.chatter; if (!who.col) who.col = new THREE.Color(DOTS[0]); return !!(C && C.say && C.say(who, text, false, true)); }
+export function mutter(g, who, text) { const C = g.chatter; if (!who.col) who.col = new THREE.Color(DOTS[0]); return !!(C && C.say && C.say(who, text, false, true, true)); }
 
 // ---------------------------------------------------------------- while a request runs
 // Why it cannot go on right now ('inside', 'away', 'riding') or ''. A door, a cannon or the planets do not end it at once: it waits.

@@ -1,8 +1,11 @@
-// 3D effects for the fun layer: a pooled particle system (confetti, sparkles, leaves, notes, bubbles) in two
+// 3D effects for the fun layer: a pooled particle system (confetti, sparkles, leaves, notes, bubbles) in three
 // instanced draw calls, floating "!" / "?" quest markers, and small helpers for glowing pickups.
 import * as THREE from 'three';
 
 const MAX = 320, MARKS = 1;   // (MARKS: the camera layer the floating badges are on, so that all of them can go at once: quiet())
+// A bit right in front of the lens is a wall of colour: none is drawn bigger than this share of how far off it is (a tenth or
+// so of the picture's height), and the last half metre it is gone
+const BIGGEST = { solid: 0.11, glow: 0.2 }, small = (size, d, cap) => Math.min(1, (cap * d) / size) * Math.min(1, Math.max(0, (d - 0.3) / 0.5));
 const _o = new THREE.Object3D(), _c = new THREE.Color(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 
 function spriteTex(draw, w = 128, h = 128) {
@@ -20,6 +23,16 @@ function sparkTex() {
   }, 64, 64);
 }
 
+// An autumn leaf, one unit from stalk to tip: a toothed edge, folded along the rib, one half in the light and the other in
+// its own shade (nothing lights these bits), the rib a little brighter. Times the bit's own colour
+function leafGeo() {
+  const side = [[0.02, -0.34], [0.17, -0.3], [0.21, -0.19], [0.29, -0.16], [0.28, -0.04], [0.33, 0.03], [0.26, 0.12], [0.25, 0.22], [0.16, 0.27], [0.12, 0.38], [0.05, 0.4]], P = [], C = [], fold = 0.32;
+  const v = (x, y, k) => { P.push(x, y, Math.abs(x) * fold + y * y * 0.35); C.push(k, k, k); }, tri = (a, b, c, k) => { v(...a, k); v(...b, k); v(...c, k * 0.94); };
+  for (const s of [1, -1]) { const E = side.map(([x, y]) => [x * s, y]), k = s > 0 ? 1.06 : 0.76; for (let i = 0; i < E.length - 1; i++) { const a = [0, E[i][1] + 0.05], b = [0, Math.min(0.5, E[i + 1][1] + 0.05)]; tri(a, E[i], E[i + 1], k); tri(a, E[i + 1], b, k * 0.97); } tri([0, 0.45], E[E.length - 1], [0, 0.5], k); }
+  for (const [x, y0, y1, k] of [[0.012, -0.5, 0.36, 1.35], [-0.012, -0.5, 0.36, 1.2]]) { const z = 0.012; for (const [a, b] of [[0, y0], [x, y0], [x, y1], [0, y0], [x, y1], [0, y1]]) { P.push(a, b, b * b * 0.35 + z); C.push(k, k, k); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return g;
+}
+
 export class FX {
   constructor(fun) {
     this.fun = fun; const g = this.g = fun.g;
@@ -27,7 +40,8 @@ export class FX {
     const quad = new THREE.PlaneGeometry(1, 1);
     this.solid = new THREE.InstancedMesh(quad, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false, fog: false }), MAX);
     this.glow = new THREE.InstancedMesh(quad, new THREE.MeshBasicMaterial({ map: sparkTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }), MAX);
-    for (const m of [this.solid, this.glow]) { m.count = 0; m.frustumCulled = false; m.name = 'fun-fx'; m.setColorAt(0, _c.set('#fff')); m.renderOrder = 4; g.scene.add(m); }
+    this.leaves = new THREE.InstancedMesh(leafGeo(), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, vertexColors: true, toneMapped: false, fog: false }), MAX / 2);
+    for (const m of [this.solid, this.glow, this.leaves]) { m.count = 0; m.frustumCulled = false; m.name = 'fun-fx'; m.setColorAt(0, _c.set('#fff')); m.renderOrder = 4; g.scene.add(m); }
     this.ps = []; this.pool = [];
     this.v = new THREE.Vector3();
     // marker textures (painted behind the title: ★ sends a browser looking through its fonts, a sixth of a second on a phone)
@@ -51,7 +65,7 @@ export class FX {
     if (o.vel) p.v.add(o.vel);
     p.r.set(Math.random() * 6, Math.random() * 6, Math.random() * 6); p.w.set((Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12, (Math.random() - 0.5) * 12);
     p.life = p.max = o.life ?? (kind === 'confetti' ? 3.5 : kind === 'leaf' ? 2.6 : 1.1) * (0.7 + Math.random() * 0.6);
-    p.size = (o.size ?? (kind === 'confetti' ? 0.16 : kind === 'leaf' ? 0.2 : kind === 'note' ? 0.28 : 0.4)) * (0.7 + Math.random() * 0.6);
+    p.size = (o.size ?? (kind === 'confetti' ? 0.16 : kind === 'leaf' ? 0.24 : kind === 'note' ? 0.28 : 0.4)) * (0.7 + Math.random() * 0.6);
     p.grav = o.grav ?? (kind === 'confetti' ? 3.2 : kind === 'leaf' ? 1.6 : kind === 'spark' || kind === 'star' ? -0.4 : kind === 'bubble' ? -1.2 : 0.5);
     p.drag = o.drag ?? (kind === 'confetti' || kind === 'leaf' ? 1.6 : 1.2);
     const cols = o.colors || (kind === 'confetti' ? ['#ff5f05', '#13294b', '#f4ead8', '#ffcf5a', '#7dd6ff', '#ff7aa8'] : kind === 'leaf' ? ['#c8642a', '#d8a03a', '#a8401e', '#e0b84a'] : kind === 'note' ? ['#ffcf5a', '#ffe7a8'] : kind === 'bubble' ? ['#9fe8ff', '#d8f6ff'] : ['#ffe2a0', '#fff4cc', '#ffcf5a']);
@@ -61,7 +75,7 @@ export class FX {
   burst(kind, x, y, z, n = 40, o = {}) { for (let i = 0; i < n; i++) this.emit(kind, x, y, z, o); }
   confetti(x, y, z, n = 120) { this.burst('confetti', x, y, z, n, { speed: 7, up: 1.1, spread: 0.9 }); this.burst('spark', x, y, z, 30, { speed: 5, up: 0.8 }); }
   update(dt) {
-    let s = 0, gl = 0; const S = this.solid, G = this.glow, cam = this.g.camera;
+    let s = 0, gl = 0, lv = 0; const S = this.solid, G = this.glow, L = this.leaves, cam = this.g.camera, eye = cam.position;
     for (let i = this.ps.length - 1; i >= 0; i--) {
       const p = this.ps[i]; p.life -= dt;
       if (p.life <= 0) { this.ps[i] = this.ps[this.ps.length - 1]; this.ps.pop(); this.pool.push(p); continue; }
@@ -70,18 +84,20 @@ export class FX {
       p.p.addScaledVector(p.v, dt);
       if (p.p.y < 0.02) { p.p.y = 0.02; p.v.set(0, 0, 0); p.w.multiplyScalar(0.9); }
       const k = Math.min(1, p.life / Math.min(0.5, p.max * 0.4));
+      const d = p.p.distanceTo(eye);
       if (p.glow) {
-        if (gl >= MAX) continue;
-        _o.position.copy(p.p); _o.quaternion.copy(cam.quaternion); _o.scale.setScalar(p.size * (0.4 + 0.6 * k) * (p.kind === 'star' ? 1.5 : 1)); _o.updateMatrix();
+        if (gl >= MAX) continue; const z = p.size * (p.kind === 'star' ? 1.5 : 1);
+        _o.position.copy(p.p); _o.quaternion.copy(cam.quaternion); _o.scale.setScalar(z * (0.4 + 0.6 * k) * small(z, d, BIGGEST.glow)); _o.updateMatrix();
         G.setMatrixAt(gl, _o.matrix); _c.copy(p.c).multiplyScalar(k * (p.kind === 'bubble' ? 0.6 : 1.2)); G.setColorAt(gl, _c); gl++;
       } else {
-        if (s >= MAX) continue;
-        p.r.addScaledVector(p.w, dt);
-        _o.position.copy(p.p); _o.rotation.set(p.r.x, p.r.y, p.r.z); _o.scale.set(p.size * (p.kind === 'confetti' ? 0.6 : 1), p.size, 1).multiplyScalar(k); _o.updateMatrix();
-        S.setMatrixAt(s, _o.matrix); S.setColorAt(s, p.c); s++;
+        const leaf = p.kind === 'leaf'; if (leaf ? lv >= MAX / 2 : s >= MAX) continue;
+        p.r.addScaledVector(p.w, dt); const z = p.size * k * small(p.size, d, BIGGEST.solid);
+        _o.position.copy(p.p); _o.rotation.set(p.r.x, p.r.y, p.r.z); _o.scale.set(z * (p.kind === 'confetti' ? 0.6 : 1), z, z); _o.updateMatrix();
+        if (leaf) { L.setMatrixAt(lv, _o.matrix); L.setColorAt(lv, p.c); lv++; } else { S.setMatrixAt(s, _o.matrix); S.setColorAt(s, p.c); s++; }
       }
     }
-    S.count = s; G.count = gl;
+    S.count = s; G.count = gl; L.count = lv;
+    if (lv) { L.instanceMatrix.needsUpdate = true; L.instanceColor.needsUpdate = true; }
     if (s) { S.instanceMatrix.needsUpdate = true; S.instanceColor.needsUpdate = true; }
     if (gl) { G.instanceMatrix.needsUpdate = true; G.instanceColor.needsUpdate = true; }
   }
@@ -91,7 +107,7 @@ export class FX {
   // thing, and it is whole from any distance and from the air, and still hidden by what stands in front of it
   marker(kind = '!', size = 0.055) {
     const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex[kind], transparent: true, depthWrite: false, toneMapped: false, fog: false, sizeAttenuation: false }));
-    m.scale.set(size, size, 1); m.center.set(0.5, 0.06); m.renderOrder = 7; m.name = 'fun-marker'; m.layers.set(MARKS); this.g.camera.layers.enable(MARKS);
+    m.scale.set(size, size, 1); m.center.set(0.5, 0.06); m.renderOrder = 7; m.name = 'fun-marker'; m.layers.set(MARKS); if (!this.hush) this.g.camera.layers.enable(MARKS);
     m.setKind = (k) => { if (m.kind !== k) { m.kind = k; m.material.map = this.tex[k]; m.material.needsUpdate = true; } };
     m.kind = kind;
     return m;

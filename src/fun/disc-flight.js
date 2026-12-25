@@ -1,9 +1,11 @@
-// How a golf disc flies, on its own: no drawing, no sounds, no imports, so the throw and the checks in node
+// How a golf disc flies, on its own: no drawing, no sounds, nothing from the game (sight.js is numbers too), so the throw and the checks in node
 // (tools/games-check.mjs) run exactly the same flight. Fixed steps: the same throw, steered the same, always ends in the same place.
 // You ride it: the disc flies level at chain height and slowly loses speed, you turn it (d.steer, -1 left .. 1 right), and every elm
 // you brush gives speed back. So the trees are what you fly on, and what stops you. When it is too slow to fly it comes down.
 //   env = { trees: [[x, z, height], ...], wall(x, z, y) -> the height of what stands there (0: nothing), basket(t) -> [x, y, z] at
 //           t seconds into the flight (y: how far its foot is off the ground), hoop: [x, y, z, r, yaw] or null }
+import { wayFree } from '../sight.js';
+
 export const DT = 1 / 120, HAND = 1.2;                                  // s a step; m, the height it leaves the hand
 export const RIDE = { v0: 17, top: 22, low: 7.5, drag: 0.115, turn: 1.2, quick: 9, level: 1.32, fade: 0.3 };   // m/s out of the hand, at most, where it starts to sink; speed lost a second (of itself); rad/s; how fast it answers; m over the grass; rad/s it drifts left as it slows
 export const BRUSH = { r: 2.7, close: 1.35, hit: 0.5, kick: 3.4, best: 5 };   // m from the middle of a trunk that count, that count as very close, that stop it; m/s given back
@@ -93,6 +95,15 @@ export const HOLES = [
 ];
 export const PAR = HOLES.reduce((a, h) => a + h.par, 0);
 for (const h of HOLES) { h.yaw = Math.atan2(h.bk[0] - h.tee[0], -(h.bk[1] - h.tee[1])); h.len = Math.hypot(h.bk[0] - h.tee[0], h.bk[1] - h.tee[1]); }
+// The picture once it's in: the camera swings round the basket (b), r metres off it. side: the way the disc came in, [x, z];
+// a: the angle it starts from (its sign: the way round); pinFrom picks that so that no trunk or wall comes in between on
+// the whole way round (S: sight.js sightOf)
+export const PIN = { r: 2.9, tall: 3.6, turn: 0.55, secs: 2.4 }, pinAt = (b, [x, z], a, t, r) => { const q = a + Math.sign(a) * t * PIN.turn, s = Math.sin(q), c = Math.cos(q); return [b[0] + (-x * c - z * s) * r, b[1] + 1.35, b[2] + (-z * c + x * s) * r]; };
+export function pinFrom(S, b, side, r) {
+  const at = [b[0], b[1] + 1.15, b[2]], bk = { inside: (x, z, y) => Math.hypot(x - b[0], z - b[2]) > 0.6 && S.inside(x, z, y), trunks: S.trunks }; let best = 0.5, most = -1;
+  for (const a of [0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 2.6, -2.6]) { let f = Infinity; for (let t = 0; t <= PIN.secs && f > most; t += 0.3) f = Math.min(f, wayFree(bk, at, pinAt(b, side, a, t, r))); if (f === Infinity) return a; if (f > most) { most = f; best = a; } }
+  return best;
+}
 // where a hole's basket is at t seconds on the course clock
 export function basketAt(h, t, out = []) {
   const k = h.move ? 0.5 - 0.5 * Math.cos(t / h.move[2] * Math.PI * 2) : 0;

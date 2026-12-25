@@ -8,7 +8,6 @@ import { balloonGeometry, KINDS } from './balloons.js';
 import { SWING } from './swing-rules.js';
 import { Poser } from '../gadgets/pose.js';
 import { WebLine } from '../gadgets/web.js';
-import { treeSee } from '../trees.js';
 import FLIGHTS from './swing-flights.js';
 
 const UP = new THREE.Vector3(0, 1, 0), PIV = new THREE.Vector3(0, 1, 0);
@@ -113,7 +112,7 @@ export class SwingShow {
     for (let i = 0; i < this.popT.length; i++) if (this.popT[i] > 0) { this.popT[i] += dt; this.placeArch(i, this.popT[i]); if (this.popT[i] > POP + 0.1) this.popT[i] = 0; this.arch.instanceMatrix.needsUpdate = true; }
     this.guide(dt, A);
     // the trees along the street let you be seen (trees.js)
-    { const p = g.player.pos; _a.set(p.x, p.y + 1 + (g.terrain ? g.terrain.warp(p.x, p.z) : 0), p.z).applyMatrix4(g.camera.matrixWorldInverse); treeSee.value.set(_a.x, _a.y, _a.z, A ? SEE_WIDE : 0); }
+    if (g.trees) g.trees.wide = A ? SEE_WIDE : 0;
   }
   // gold arrows along the path of your swing, on the part where letting go is perfect; they light up as you reach them
   guide(dt, A) {
@@ -124,7 +123,7 @@ export class SwingShow {
     this.marks.count = MARKS; this.marks.instanceMatrix.needsUpdate = true; this.marks.instanceColor.needsUpdate = true;
   }
   open() { this.root.visible = true; this.reset(); }
-  clear() { treeSee.value.w = 0; }   // (the race is over: the trees stand as they are)
+  clear() { if (this.g.trees) this.g.trees.wide = 0; }   // (the race is over: the trees stand as they are)
   close() { this.root.visible = false; this.clear(); for (const r of this.riders) r.line.off(); }
   // ---- the other racers. Each has a recorded flight (10 samples a second: x, y, z of the middle in dm, the balloon they hang from)
   rider(i, v) { let r = this.riders[i]; if (!r) r = this.riders[i] = { poser: new Poser(), line: new WebLine(this.g.scene), q: new THREE.Quaternion(), hand: new THREE.Vector3(), arm: i % 2, from: new THREE.Vector3() }; const F = FLIGHTS[i % FLIGHTS.length]; r.F = F; r.n = F.length / 4; r.on = -1; r.flip = 0; r.flips = 0; r.first = true; r.fx = 1; r.fz = 0; r.line.off(); v.r = r; return r; }

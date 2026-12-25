@@ -298,6 +298,7 @@ export class GameMenu {
 
   // ------------------------------------------------------------------ Settings
   tab_settings(root) {
+    const room = this.g.social && this.g.social.room, guest = room ? room.hostName().replace(/[&<>"']/g, '') : '';   // (in a friends' room the sky is its host's)
     const g = this.g, env = g.env, q = localStorage.getItem('uiuc.quality') || 'auto';
     const chips = (id, opts, cur) => `<div class="opts" id="${id}">${opts.map(([v, l]) => `<button class="chip ${String(v) === String(cur) ? 'on' : ''}" data-v="${v}">${l}</button>`).join('')}</div>`;
     root.innerHTML = `<h2 class="gm-h">Settings</h2><div class="gm-sub">Changes apply right away${this.title ? '' : ' and are saved on this device'}.</div><div class="gm-cols">
@@ -311,9 +312,9 @@ export class GameMenu {
         ${g.signs ? `<div class="row"><span>Signs over the games</span>${chips('s-signs', [[1, 'On'], [0, 'Off']], g.signs.on ? 1 : 0)}</div>` : ''}</div>
       ${g.install ? g.install.settingsCard() : ''}
       <div class="gm-card"><h3>Time and weather</h3>
-        <div class="row"><span>Clock</span>${chips('s-clock', [['real', 'Champaign now'], ['golden', 'Golden hour'], ['pass', 'Let it pass']], env.clockMode())}</div>
-        <div class="row"><span>Time of day</span><input type="range" id="s-time" min="0" max="23.95" step="0.05" value="${env.hour}"></div>
-        <div class="row" style="align-items:flex-start"><span>Weather</span>${chips('s-wx', WX_MODES, g.weather.mode)}</div>
+        ${guest ? `<div class="gm-note" style="margin:0 0 8px">This room has the time and weather of ${guest}. Your own come back when you leave it.</div>` : ''}<div class="row"${guest ? ' inert style="opacity:.45"' : ''}><span>Clock</span>${chips('s-clock', [['real', 'Champaign now'], ['golden', 'Golden hour'], ['pass', 'Let it pass']], env.clockMode())}</div>
+        <div class="row"${guest ? ' inert style="opacity:.45"' : ''}><span>Time of day</span><input type="range" id="s-time" min="0" max="23.95" step="0.05" value="${env.hour}"></div>
+        <div class="row" style="align-items:flex-start${guest ? ';opacity:.45" inert' : '"'}><span>Weather</span>${chips('s-wx', WX_MODES, g.weather.mode)}</div>
         <div class="row"><span>Winter wind</span>${chips('s-wind', [[1, 'On'], [0, 'Off']], g.activities.windOn ? 1 : 0)}</div></div>
       <div class="gm-card"><h3>After dark</h3>
         <div class="row"><span>Night visibility</span>${chips('s-nv', Object.entries(NIGHT_VIS).map(([k, v]) => [k, v.label]), env.nightVis)}</div>

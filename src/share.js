@@ -17,7 +17,8 @@ const KEYS = ['race', 'game', 'beat', 'at'];
 // the games a friend can be dared to: where you start (as near as the campus is loaded first), the most anyone can score, and
 // what the friend did. One line here is all a game needs; its results card offers the button (ui.dare)
 export const DARES = {
-  bowl: { at: [5.5, -156.5], yaw: Math.PI, max: 300, did: (n) => `rolled ${n}` }, slap: { at: [-446.4, 193.4], yaw: Math.PI, max: 60000, did: (n) => `scored ${n}` },
+  bowl: { at: [5.5, -156.5], yaw: Math.PI, max: 300, did: (n) => `rolled ${n}` }, slap: { at: [-446.4, 193.4], yaw: Math.PI, max: 99999, did: (n) => `scored ${n.toLocaleString('en-US')}` },
+  tag: { at: [1, -67.5], yaw: 0, max: 5000, did: (n) => `scored ${n}` },
   climb: { at: [-791.5, 667.5], yaw: 0, max: 100, did: (n) => (n >= 100 ? 'rang the bell at the top' : `climbed ${n} m`) }, tower: { at: [0.8, 506.5], yaw: 0, max: 2000000, did: (n) => `scored ${n.toLocaleString()}` },
 };
 // where a link this page was opened with will start you, roughly (main.js builds the landmarks there first); null if none
@@ -125,6 +126,7 @@ export class Share {
     }
     if (p.kind === 'game') { const e = this.g.fun.games.get(p.id); return { kick: `A challenge · ${e.name}`, text: p.beat ? `A friend ${DARES[p.id].did(p.beat)}. Beat it!` : `A friend sent you a game: ${e.name}.`, play: 'Play', sub: e.place }; }
     const s = this.spot();
+    if (this.g.mp && this.g.mp.code) return { kick: 'A friend is waiting', text: `Come along! Your friend is ${s.name ? 'near ' + (/^(Main|South|Bardeen) Quad|Union$|^Alma Mater|^Main Library|Plots$|Arboretum$/.test(s.name) ? 'the ' : '') + s.name : 'on campus'}.`, play: 'Join them', sub: 'You start right next to each other' };
     return { kick: 'A shared spot', text: `A friend sent you a spot ${s.name ? 'near ' + s.name : 'on campus'}.`, play: 'Play', sub: 'Start right where they were' };
   }
   // the title card's Play: start at the race pad (and the race starts) or at the spot
