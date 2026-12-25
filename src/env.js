@@ -479,7 +479,7 @@ export class Environment {
     U.uSkyTop.value.copy(k.top); U.uSkyMid.value.copy(k.mid);
     U.uHorizon.value.copy(k.hor); U.uHorizonSun.value.copy(k.horSun);
     U.uCloudCol.value.copy(k.cloud);
-    U.uNight.value = k.night;
+    U.uNight.value = this.night = k.night;   // (night: 0 by day, 1 in the dark; for whatever glows)
     // (with the sun low the sky gives more of the light, and as blue as it is it took the evening's gold off the paving;
     // and by day eyes used to the shade no longer see it blue: eyes.js)
     // In the evening the shade stays a little cool, whatever the eyes are used to: gold beside grey reads as a dull noon.
