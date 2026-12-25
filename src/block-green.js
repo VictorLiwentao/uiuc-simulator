@@ -8,10 +8,11 @@
 // surface.js's guess). Motion is all in the vertex shaders: nothing is uploaded once it lies.
 import * as THREE from 'three';
 import { U, fogify } from './env.js';
-import { RICH, RICH_ZONE, inRich } from './block.js';
+import { RICH, TOWN, inTown, inRich, inCampus } from './block.js';
 import { params } from './config.js';
 import { plantRich, RICH_KINDS } from './block-trees.js';
 import { Clutter, warmChalk } from './block-clutter.js';
+import { LawnLeaves } from './block-lawn.js';
 
 export const GREEN = {
   tile: 1.5,              // metres, the litter picture
@@ -53,7 +54,7 @@ async function masked(tex, c, a, keep, aniso) {
 const blank = (wrap) => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.colorSpace = THREE.SRGBColorSpace; if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return t; };
 async function plain(tex, f, aniso, wrap) { const b = await bitmap(f); tex.dispose(); tex.image = b; tex.flipY = false; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = aniso; if (wrap) tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.needsUpdate = true; }
 
-const ZONE_AT = [(RICH_ZONE[0] + RICH_ZONE[2]) / 2, (RICH_ZONE[1] + RICH_ZONE[3]) / 2, Math.hypot(RICH_ZONE[2] - RICH_ZONE[0], RICH_ZONE[3] - RICH_ZONE[1]) / 2];   // its middle, and how far its corners are
+const ZONE_AT = [(TOWN[0] + TOWN[2]) / 2, (TOWN[1] + TOWN[3]) / 2, Math.hypot(TOWN[2] - TOWN[0], TOWN[3] - TOWN[1]) / 2];   // its middle, and how far its corners are
 export const GREEN_ON = RICH && params.get('green') !== '0';   // (?green=0: the rich street without its trees, leaves and clutter)
 const TEX = GREEN_ON ? { leaves: blank(), litter: blank(true), litterN: new THREE.Texture(), iron: blank(), ironN: new THREE.Texture() } : null;
 let loading = null;
@@ -77,6 +78,8 @@ function leafGeo() {
 const MAPLE = [[0, 0.17], [1, 0.18], [2, 0.18], [4, 0.17]], RED = [[3, 0.17], [5, 0.17], [6, 0.16], [1, 0.17]], POINT = [[8, 0.082], [9, 0.085], [10, 0.08], [13, 0.075]], RUST = [[11, 0.08], [12, 0.085], [10, 0.08]], SPRIG = [[14, 0.15], [15, 0.14], [8, 0.04], [9, 0.035], [8, 0.035]], DRY = [[7, 0.15], [11, 0.075], [12, 0.075]];
 const OF = { 'locust-gold': SPRIG, 'maple-gold': MAPLE, 'maple-amber': [...MAPLE, ...RED], 'maple-red': RED, 'elm-gold': POINT, 'elm-rust': RUST };
 const cellOf = (i, out, o) => { out[o] = (i >> 2) * 0.25 + (i & 1) * 0.125; out[o + 1] = 0.75 + ((i & 3) >> 1) * 0.125; };
+// for whatever else is made of leaves (block-lawn.js, play/leaves.js): their pictures, a leaf's shape, which are which
+export const LEAF_KIT = { tex: TEX, geo: leafGeo, cellOf, gold: MAPLE, red: RED, elm: POINT, rust: RUST, sprig: SPRIG, dry: DRY };
 const PUFFS = 8;
 const uPuff = { value: Array.from({ length: PUFFS }, () => new THREE.Vector4(0, 0, -99, 0)) };   // x, z, when, how hard
 
@@ -173,7 +176,7 @@ export function richStreets(world) {
   const S = [];
   for (const [cls, wdm, f] of world.roads) if (cls <= 1) for (let i = 2; i < f.length; i += 2) {
     const ax = f[i - 2] / 10, az = f[i - 1] / 10, bx = f[i] / 10, bz = f[i + 1] / 10, L = Math.hypot(bx - ax, bz - az); if (L < 0.5) continue;
-    const Z = RICH_ZONE; if (Math.max(ax, bx) < Z[0] || Math.min(ax, bx) > Z[2] || Math.max(az, bz) < Z[1] || Math.min(az, bz) > Z[3]) continue;
+    const Z = TOWN; if (Math.max(ax, bx) < Z[0] || Math.min(ax, bx) > Z[2] || Math.max(az, bz) < Z[1] || Math.min(az, bz) > Z[3]) continue;
     S.push({ ax, az, tx: (bx - ax) / L, tz: (bz - az) / L, L, hw: wdm / 20, cls });
   }
   return S;
@@ -190,16 +193,20 @@ export class BlockGreen {
     this.g = game; this.on = false; this.built = false; this.group = new THREE.Group(); this.group.name = 'block-green'; this.group.visible = false; game.scene.add(this.group);
     this.v = -1; this.puff = 0; this.px = this.pz = 1e9; this.wait = []; warmChalk();
   }
-  near(p, m) { const Z = RICH_ZONE; return p.x > Z[0] - m && p.x < Z[2] + m && p.z > Z[1] - m && p.z < Z[3] + m; }
+  // the leaves' materials, one of each for street and lawns
+  lying() { return this.lieM || (this.lieM = leafMaterial(false, !!this.g.quality.aa)); }
+  litterMat() { return this.litM || (this.litM = driftMaterial(!!this.g.quality.aa)); }
+  near(p, m) { const Z = TOWN; return p.x > Z[0] - m && p.x < Z[2] + m && p.z > Z[1] - m && p.z < Z[3] + m; }
   update(dt, focus) {
     const g = this.g, on = !g.indoors && this.near(focus, 170); if (this.group.visible !== on) this.group.visible = on;
-    if (!loading && this.near(focus, 420)) loadGreen(g.quality);
+    if (!loading && (this.near(focus, 420) || inCampus(focus.x, focus.z, 200))) loadGreen(g.quality);
+    if (TEX.done && !g.arriving) { if (!this.lawn && g.trees) this.lawn = new LawnLeaves(g, { leafGeo, cellOf, noise, mat: this.lying(), drift: this.litterMat(), sets: { gold: MAPLE, red: RED, elm: POINT, rust: RUST, sprig: SPRIG, dry: DRY } }); if (this.lawn) this.lawn.update(focus); this.ride(); }
     if (!on) return;
     if (!this.begun && TEX.done && !g.arriving) { this.begun = true; const me = this; g.chores.add(function* () { me.streets = richStreets(g.world); yield; yield* me.strew(); yield* me.drifts(); yield; me.fly(); me.built = true; }); }
     if (!this.built) return;
     // pots and boards once the houses along the street stand (before that a plain block is in each one's place); not for ever: one may never come
     if (!this.clutter && (g.landmarks.ready(ZONE_AT[0], ZONE_AT[1], ZONE_AT[2]) || (this.waited = (this.waited || 0) + dt) > 20)) this.clutter = new Clutter(g, this, TEX);
-    this.settle(); this.thin(focus); this.ride(dt); if (this.clutter) this.clutter.update(dt, focus);
+    this.settle(); this.thin(focus); if (this.clutter) this.clutter.update(dt, focus);
   }
   // fewer single leaves further off, whole patches at a time
   thin(p) {
@@ -222,11 +229,11 @@ export class BlockGreen {
     for (const w of this.wait) { const h = F.inside(w.x, w.z) > 0.1 ? F.at(w.x, w.z) : NaN; if (h === h) { w.put(h); if (w.of) dirty.add(w.of); } else left.push(w); }
     this.wait = left; for (const a of dirty) a.needsUpdate = true;
   }
-  free(x, z) { return inRich(x, z) && !this.g.collision.inside(x, z); }
+  free(x, z) { return inTown(x, z) && !this.g.collision.inside(x, z); }
 
   *strew() {
     const g = this.g, T = g.trees, r = rng(4), S = g.surface, W = this.streets, P = [], trees = [];
-    for (let i = 0; i < T.x.length; i++) if (T.v[i] >= T.rich && inRich(T.x[i], T.z[i], 4)) trees.push({ x: T.x[i], z: T.z[i], h: T.h[i], w: T.col[i * 4 + 3], of: OF[RICH_KINDS[T.v[i] - T.rich].name] });
+    for (let i = 0; i < T.x.length; i++) if (T.v[i] >= T.rich && inTown(T.x[i], T.z[i], 4)) trees.push({ x: T.x[i], z: T.z[i], h: T.h[i], w: T.col[i * 4 + 3], of: OF[RICH_KINDS[T.v[i] - T.rich].name] });
     this.trees = trees;
     const add = (x, z, tight) => {
       if (!this.free(x, z)) return; const a = across(W, x, z); if (!a || a.v !== a.v) return;
@@ -236,7 +243,7 @@ export class BlockGreen {
       const set = r() < 0.14 ? DRY : t && r() < 0.8 ? t.of : r() < 0.5 ? MAPLE : r() < 0.6 ? POINT : SPRIG;
       P.push([x, z, ...set[Math.floor(r() * set.length)]]);
     };
-    for (const s of W) for (let i = 0, n = s.L * 2 * (s.hw + 5) * GREEN.strewn; i < n; i++) { if (!(i & 31)) yield; const u = r() * s.L, v = (r() - 0.5) * 2 * (s.hw + 5), x = s.ax + s.tx * u, z = s.az + s.tz * u; if (inRich(x, z, 8) && noise(x * 0.23, v * 0.34 + z * 0.2) > 0.2 + 0.55 * r()) add(s.ax + s.tx * u - s.tz * v, s.az + s.tz * u + s.tx * v); }
+    for (const s of W) for (let i = 0, n = s.L * 2 * (s.hw + 5) * GREEN.strewn; i < n; i++) { if (!(i & 31)) yield; const u = r() * s.L, v = (r() - 0.5) * 2 * (s.hw + 5), x = s.ax + s.tx * u, z = s.az + s.tz * u; if (inTown(x, z, 8) && noise(x * 0.23, v * 0.34 + z * 0.2) > 0.2 + 0.55 * r()) add(s.ax + s.tx * u - s.tz * v, s.az + s.tz * u + s.tx * v); }
     for (const t of trees) { yield;
       for (let i = 0; i < GREEN.perTree * (0.6 + 0.8 * r()); i++) { const a = r() * 6.283, d = Math.sqrt(-2 * Math.log(1 - r() * 0.985)) * t.h * 0.23; add(t.x + Math.cos(a) * d + 0.7, t.z + Math.sin(a) * d); }
       for (let i = 0; i < GREEN.perPit; i++) add(t.x + (r() - 0.5) * 1.9, t.z + (r() - 0.5) * 1.9, true);
@@ -245,7 +252,7 @@ export class BlockGreen {
     for (const K of this.kerbs) for (let i = 0; i < K.L * GREEN.perKerb; i++) { if (!(i & 31)) yield; const u = r() * K.L, w = this.heap(K, u); if (r() > w + 0.12) continue; const v = -0.05 - Math.pow(r(), 1.7) * 1.1; add(K.x + K.tx * u + K.nx * v, K.z + K.tz * u + K.nz * v, true); }
     // into patches that are drawn or not as a whole, in no order, so a part of one is an even thinning
     const C = 24, by = new Map(); for (const p of P) { const k = Math.floor(p[0] / C) + ',' + Math.floor(p[1] / C); let a = by.get(k); if (!a) by.set(k, a = []); a.push(p); }
-    const geo = leafGeo(), mat = leafMaterial(false, !!g.quality.aa), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), s3 = new THREE.Vector3(); this.chunks = []; let total = 0;
+    const geo = leafGeo(), mat = this.lying(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), s3 = new THREE.Vector3(); this.chunks = []; let total = 0;
     for (const [key, a] of by) { yield;
       const gg = geo.clone(), al = new Float32Array(a.length * 4), m = new THREE.InstancedMesh(gg, mat, a.length), arr = m.instanceMatrix, list = [];
       a.forEach(([x, z, cell, size], i) => {
@@ -267,7 +274,7 @@ export class BlockGreen {
       const nx = -s.tz * side, nz = s.tx * side, o = s.hw - 0.06; let from = -1; const step = 0.6;
       for (let u = 0; ; u += step) {
         const x = s.ax + s.tx * u + nx * o, z = s.az + s.tz * u + nz * o, k = S.road(x + nx * 0.75, z + nz * 0.75, 0.2);
-        const ok = u <= s.L && inRich(x, z) && !(k >= 0 && k <= 2);
+        const ok = u <= s.L && inTown(x, z) && !(k >= 0 && k <= 2);
         if (ok && from < 0) from = u; if (!ok && from >= 0) { if (u - from > 1.5) out.push({ x: s.ax + s.tx * from + nx * o, z: s.az + s.tz * from + nz * o, tx: s.tx, tz: s.tz, nx, nz, L: u - step - from }); from = -1; }
         if (u > s.L) break;
       }
@@ -304,19 +311,19 @@ export class BlockGreen {
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', attr = new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('aD', new THREE.Float32BufferAttribute(aD, 1)); geo.setIndex(idx);
     const nor = new Float32Array(pos.length); for (let i = 1; i < nor.length; i += 3) nor[i] = 1; geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(aD.length * 2), 2));
-    geo.computeBoundingSphere(); const m = this.drift = new THREE.Mesh(geo, driftMaterial(!!g.quality.aa)); m.receiveShadow = true; m.name = 'block-drifts'; m.renderOrder = 1; this.group.add(m);
+    geo.computeBoundingSphere(); const m = this.drift = new THREE.Mesh(geo, this.litterMat()); m.receiveShadow = true; m.name = 'block-drifts'; m.renderOrder = 1; this.group.add(m);
     this.later(list.map(({ x, z, i, up }) => ({ x, z, of: attr, put: (y) => { attr.array[i * 3 + 1] = y + up; } })));
   }
   // walls that face a street over its walk: the outlines' edges in the zone, clear of the doors
   walls() {
     const out = [], g = this.g, doors = g.interiors ? g.interiors.doors : [];
     for (const p of g.collision.polys) {
-      if (p.removed || p.h < 2.5 || p.maxx < RICH_ZONE[0] || p.minx > RICH_ZONE[2] || p.maxz < RICH_ZONE[1] || p.minz > RICH_ZONE[3] || Math.max(p.maxx - p.minx, p.maxz - p.minz) < 4) continue;
+      if (p.removed || p.h < 2.5 || p.maxx < TOWN[0] || p.minx > TOWN[2] || p.maxz < TOWN[1] || p.minz > TOWN[3] || Math.max(p.maxx - p.minx, p.maxz - p.minz) < 4) continue;
       const O = p.outer; let area = 0; for (let i = 0, j = O.length - 1; i < O.length; j = i++) area += O[j][0] * O[i][1] - O[i][0] * O[j][1];
       for (let i = 0, j = O.length - 1; i < O.length; j = i++) {
         const [ax, az] = O[j], [bx, bz] = O[i], L = Math.hypot(bx - ax, bz - az); if (L < 1.5) continue;
         const tx = (bx - ax) / L, tz = (bz - az) / L, s = area > 0 ? 1 : -1, ox = tz * s, oz = -tx * s;     // outwards
-        const mx = (ax + bx) / 2 + ox * 0.6, mz = (az + bz) / 2 + oz * 0.6; if (!inRich(mx, mz) || g.collision.inside(mx, mz)) continue;
+        const mx = (ax + bx) / 2 + ox * 0.6, mz = (az + bz) / 2 + oz * 0.6; if (!inTown(mx, mz) || g.collision.inside(mx, mz)) continue;
         const a = across(this.streets, mx, mz, 10); if (!a) continue;
         // cut where a door is
         const cuts = doors.filter(d => Math.abs((d.x - ax) * ox + (d.z - az) * oz) < 1.6).map(d => (d.x - ax) * tx + (d.z - az) * tz).filter(u => u > -1.5 && u < L + 1.5).sort((a, b) => a - b); let from = 0;

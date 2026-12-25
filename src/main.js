@@ -16,6 +16,7 @@ import { Input } from './input.js';
 import { Player } from './player.js';
 import { CameraRig } from './camera.js';
 import { HandlebarView } from './handlebar.js';
+import { BikeShow } from './bike-show.js';
 import { initialQuality, AutoScaler, PRESETS, phoneRules, afterContextLoss } from './quality.js';
 import { setPeopleQuality, peopleIndex } from './avatars.js';
 import { SPAWN, isTouch, params, proj, unproj } from './config.js';
@@ -447,7 +448,7 @@ async function boot() {
   const collect = game.collect = new Collectibles(game);
   const stats = game.stats = new Stats(game);
   const street = game.street = new StreetLife(game);
-  const fun = game.fun = new Fun(game);
+  const fun = game.fun = new Fun(game), bikeShow = new BikeShow(game);   // (what a hop and a skid look and sound like)
   const social = game.social = new Social(game);
   const tracker = game.tracker = new Tracker(game);
   const travel = game.travel = new Travel(game);
@@ -557,7 +558,7 @@ async function boot() {
     collect.update(dt);
     stats.update(dt);
     street.update(dt, focus);
-    fun.update(dt); finds.update(dt); cardinals.update(dt);
+    fun.update(dt); bikeShow.update(dt); finds.update(dt); cardinals.update(dt);
     passport.update(dt); share.update(dt); guide.update(dt);
     install.update(dt); sill.update(dt); degree.update(dt); progress.update(dt); toys.update(dt); streak.update(dt);
     compete.update(dt);
@@ -603,7 +604,7 @@ async function boot() {
       sleep(rest, view, camera, focus, env.sun, renderer.shadowMap.needsUpdate, performance.now() - (landmarks.workedAt || 0) > 1500);
     }
     // in the air the trees between you and the camera are seen through; and with the camera right at your back, your body is left out of this one picture
-    const air = rig.flown && game.state === 'play', body = air && rig.tight && player.obj.visible; if (air) trees.see(camera, player.pos.x, player.pos.y + 1, player.pos.z); if (body) player.obj.visible = false;
+    const air = rig.flown && game.state === 'play', body = air && rig.tight && player.obj.visible; if (air || trees.wide) trees.see(camera, player.pos.x, player.pos.y + 1, player.pos.z); if (body) player.obj.visible = false;
     try { post.render(dt); } finally { endOcclusion(); trees.aim(null); trees.see(null); if (body) player.obj.visible = true; }
   }
   // the game by itself: a steady beat (pace.js), nothing that waits for the graphics card (gate.js)

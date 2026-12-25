@@ -482,13 +482,13 @@ const ALPHA = /* glsl */`
     // A camera that ends up inside a crown (swinging under it, a tight corner) sees through it: leaves and twigs thin out
     // over the last few metres. The trunk goes as one piece (vGone, by how near its foot is), so no dark stump of it is
     // left standing in the picture. Through MSAA's samples where there are any, with a fine grain either way.
+    // leaves between the camera and the one you play (uSee: where, as the camera sees it; w: how wide, 0: not at all) thin out
+    // too. In the big worlds, and wider and a little past you in the suit's race, whose swings go down between the trees
+    float inWay = 0.0;
     #ifdef TREE_SEE
-    // leaves and trunks between the camera and the one you play (uSee: where, as the camera sees it) thin out too
-    float inWay = 0.0; if (uSee.w > 0.0) { float k = dot(-vViewPosition, uSee.xyz) / dot(uSee.xyz, uSee.xyz); inWay = smoothstep(2.7, 1.3, length(-vViewPosition - uSee.xyz * k)) * step(0.0, k) * smoothstep(1.0, 0.9, k) * (vLeaf > 0.5 ? 0.95 : TREE_SEE); }
-    if (fl0 < 7.0 || vGone > 0.0 || inWay > 0.0) {
-    #else
-    if (fl0 < 7.0 || vGone > 0.0) {
+    if (uSee.w > 0.0) { float k = dot(-vViewPosition, uSee.xyz) / dot(uSee.xyz, uSee.xyz), past = uSee.w > 1.0 ? 0.35 : 0.0; inWay = smoothstep(2.7 * uSee.w, 1.3 * uSee.w, length(-vViewPosition - uSee.xyz * k)) * step(0.0, k) * smoothstep(1.0 + past, 0.9 + past, k) * (vLeaf > 0.5 ? 0.95 : TREE_SEE); }
     #endif
+    if (fl0 < 7.0 || vGone > 0.0 || inWay > 0.0) {
       #ifdef TREE_PHOTO
       float fade = vLeaf > 0.5 ? max(inWay, smoothstep(2.6, 1.1, fl0))
       #else
@@ -498,11 +498,7 @@ const ALPHA = /* glsl */`
       float fade = vLeaf > 0.5 ? max(inWay, smoothstep(7.0, 2.6, fl0))
       #endif
       #endif
-        #ifdef TREE_SEE
         : max(inWay, max(vGone, smoothstep(1.8, 0.9, fl0)));
-      #else
-        : max(vGone, smoothstep(1.8, 0.9, fl0));
-      #endif
       float grain = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
       #ifdef ALPHA_TO_COVERAGE
       diffuseColor.a *= clamp(1.0 - fade + (grain - 0.5) * 0.25 * step(0.001, fade) * step(fade, 0.999), 0.0, 1.0);
@@ -784,7 +780,8 @@ export class Trees {
     });
   }
   // the trees between the camera and (x, y, z) are seen through until see(null)
-  see(camera, x, y, z) { const v = treeSee.value; if (!camera) { v.w = 0; return; } const p = this.p.set(x, y, z).applyMatrix4(camera.matrixWorldInverse); v.set(p.x, p.y, p.z, 1); }
+  // (wide: a game that needs to see more round you, the suit's race, sets it to more than 1 while it runs)
+  see(camera, x, y, z) { const v = treeSee.value; if (!camera) { v.w = 0; return; } const p = this.p.set(x, y, z).applyMatrix4(camera.matrixWorldInverse); v.set(p.x, p.y, p.z, this.wide || 1); }
   // The near trees stand all round the player, and one mesh a kind draws them all. Before a frame: those in the camera's
   // view first, nearest first (what they cover is not worked out again), then those only their shadow shows of, then the
   // rest, and each pass draws as far down that list as it must. casts: occlude.js. aim(null): all of them, for whoever else draws the scene.

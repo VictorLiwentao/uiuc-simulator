@@ -132,7 +132,7 @@ export function build(ik, ctx) {
   const bench = (x0, z0, x1, z1, col = '#8a6a48') => { ik.box('wood', x0, 0.4, z0, x1, 0.46, z1, { color: col }); const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, lx = x1 - x0 > z1 - z0; for (const s of [-0.8, 0.8]) { if (lx) ik.box('metal', mx + s * (x1 - x0) / 2 - 0.03, 0, z0 + 0.04, mx + s * (x1 - x0) / 2 + 0.03, 0.4, z1 - 0.04, { color: '#2b2d30' }); else ik.box('metal', x0 + 0.04, 0, mz + s * (z1 - z0) / 2 - 0.03, x1 - 0.04, 0.4, mz + s * (z1 - z0) / 2 + 0.03, { color: '#2b2d30' }); } ik.solidBox(x0, z0, x1, z1, 0, 0.5); };
   bench(11.0, 2.2, 14.4, 2.62); bench(11.0, 5.4, 14.4, 5.82);
   npc(12.2, 2.4, { ry: 0, pose: 'sit', name: 'First-timer', say: ['How tight is too tight? I can no longer feel my toes, so: this tight.', 'I was told the wall is my friend. I plan to be very friendly.'] });
-  npc(2.3, 6.2, { ry: PI, pose: 'stand', name: 'Rink guard', say: ['Welcome to the Big Pond. Skate rental is through the west doors, the ice is straight ahead.', 'When the Zamboni comes out, give it room. It does not brake for anybody.', 'Slap-shot challenge is at the orange dot. The goalie has not had a day off since 1931.', 'Skate a full lap round the outside and the scoreboard times you.'] });
+  npc(2.3, 6.2, { ry: PI, pose: 'stand', name: 'Rink guard', say: ['Welcome to the Big Pond. Skate rental is through the west doors, the ice is straight ahead.', 'When the Zamboni comes out, give it room. It does not brake for anybody.', 'Break the Ice is at the orange dot. Old 31 has not let one in since 1931.', 'Skate a full lap round the outside and the scoreboard times you.'] });
   for (const [x0, x1] of [[-HW, -5.9], [-3.1, -2.6], [2.6, 3.1], [5.9, HW]]) { ik.box('paint', x0, 0, 7.965, x1, 1.0, 8.0, { color: BLUE }); ik.box('paint', x0, 1.0, 7.96, x1, 1.07, 8.0, { color: ORANGE }); }
   [[9, 'PUBLIC SKATE', 'every day · all welcome', [BLUE, '#9cc4e4', '#ffffff']], [11.6, 'HOCKEY NIGHT', 'Fridays 7:30', [ORANGE, BLUE, '#ffffff']], [14.2, 'SINCE 1931', 'the Big Pond', ['#3b2a20', '#e2b53a', '#f4ead8']],
     [-9, 'ICE SHOW', 'figure skating club · spring', ['#5a2a6b', '#f6c343', '#ffffff']], [-11.6, 'BROOMBALL', 'sign up at the rental desk', ['#1f5d3a', '#f6c343', '#ffffff']], [-14.2, 'LEARN TO SKATE', 'six weeks · you will fall less', [BLUE, ORANGE, '#ffffff']]]
@@ -499,7 +499,9 @@ export function build(ik, ctx) {
     if (PEN.t > 0) { g.hud.toast('Penalty box', 'You are already serving one. Watch the scoreboard clock.', 2600); return; }
     PEN.t = 20; g.hud.toast(`Two minutes for ${PENS[penN++ % PENS.length]}`, 'Stay in the box until the scoreboard clock runs out (rink minutes are short).', 4600); sfx('blip', 330, 0.3, 'square', 0.08);
   }, { r: 1.5 });
-  const SLAP = ik.slapGame = slapshot(ik, { Z0: SLAPZ, puck: myPuck, stickG, stickM: stickM[1], S, SB, horn, zam: () => Z.st === 'run' });
+  // (where people stand on a game night: on the steps of both balconies as far as you see from the ice, and on five steep steps behind the south glass, which src/rink puts there)
+  const crowd = (low) => { const L = []; for (const q of [-1, 1]) for (let k = 1; k <= NT; k++) for (let z = 10.95 + (k % 2) * 0.3; z < 34; z += low ? 1.15 : 0.62) if (rnd() < (low ? 0.8 : 0.88)) L.push([q * (tierX(k - 1) + 0.42), tierY(k), z, -q * PI / 2]); for (let r = 0; r < 5; r++) for (let x = -11.8 + (r % 2) * 0.3; x < 12; x += low ? 0.92 : 0.6) if (r < 2 || rnd() < 0.93) L.push([x, 0.12 + r * 0.72, 11.75 - r * 0.72, 0, 1.25]); return L; };
+  const SLAP = ik.slapGame = slapshot(ik, { Z0: SLAPZ, puck: myPuck, stickG, stickM: stickM[1], S, SB, Z, PARK, crowd });
 
   // ================================================================== every frame
   const T2 = { x: 0, z: 0 };
@@ -511,7 +513,8 @@ export function build(ik, ctx) {
     const setP = (x, z) => { const w = it.T([x, z]); const r = it.coll.resolve(w[0], w[1], P.radius || 0.35, P.pos.y); P.pos.x = r[0]; P.pos.z = r[1]; P.obj.position.x = r[0]; P.obj.position.z = r[1]; const ax = r[0] - it.root.position.x, az = r[1] - it.root.position.z; lx = ax * c - az * s; lz = ax * s + az * c; };
 
     // ---- the Zamboni
-    if (Z.st === 'park') { Z.t -= dt; if (Z.t <= 0) { Z.st = 'turn'; honk(); if (lz > RZ0) g.hud.toast('Zamboni on the ice', 'Here it comes. Give it room: it does not brake for anybody.', 3800); } }
+    if (SLAP.on) { /* src/rink drives it (interiors/slapshot.js) */ }
+    else if (Z.st === 'park') { Z.t -= dt; if (Z.t <= 0) { Z.st = 'turn'; honk(); if (lz > RZ0) g.hud.toast('Zamboni on the ice', 'Here it comes. Give it room: it does not brake for anybody.', 3800); } }
     else if (Z.st === 'turn') { let d = -PI / 2 - Z.h; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < 0.03) { Z.h = -PI / 2; Z.st = 'run'; Z.i = 0; Z.hit = false; Z.near = false; } else Z.h += Math.sign(d) * Math.min(Math.abs(d), dt * 1.3); }
     else {
       Z.i += dt * 3.5 / 0.3; const n = ZP.length - 1;
@@ -525,7 +528,7 @@ export function build(ik, ctx) {
     }
     zam.position.set(Z.x, 0, Z.z); zam.rotation.y = Z.h;
     const zfx = Math.sin(Z.h), zfz = Math.cos(Z.h);
-    {   // nobody walks through it; if it is moving it shoves you aside and honks
+    if (!SLAP.on) {   // nobody walks through it; if it is moving it shoves you aside and honks
       const rx = lx - Z.x, rz = lz - Z.z, lon = rx * zfx + rz * zfz, lat = rx * zfz - rz * zfx;
       if (P.pos.y < 2 && Math.abs(lon) < 2.55 && Math.abs(lat) < 1.4) {
         const side = lat >= 0 ? 1 : -1, push = side * 1.42 - lat;
@@ -583,8 +586,7 @@ export function build(ik, ctx) {
       }
     } else { LAP.a = null; LAP.sum = 0; LAP.t = 0; LAP.v = 0; }
 
-    // ---- slap shot (the Zamboni waits for you)
-    if (SLAP.on && Z.st === 'park') Z.t = Math.max(Z.t, 6);
+    // ---- slap shot
     SLAP.update(dt, t, g, it);
 
     // ---- broomball
@@ -649,12 +651,13 @@ export function build(ik, ctx) {
       return v;
     };
     for (const p of it.npcs) {
-      const A = p.def.anim; if (!A) continue; const ch = p.ch; if (SLAP.on !== p.off && (A.k === 'fig' || A.k === 'lap')) { p.off = SLAP.on; p.holder.visible = !p.off; }   // (nobody skates through the shots)
+      const A = p.def.anim; if (SLAP.on !== !!p.off) { p.off = SLAP.on; p.holder.visible = !p.off || A === 'zam'; }   // (a game night has its own crowd, and the ice to itself)
+      if (!A || (p.off && A !== 'zam')) continue; const ch = p.ch;
       if (A === 'goalie') {
         if (p.dressed !== ch.head) { p.dressed = ch.head; dress(p, ch); }   // (again when their real body has loaded: it comes with new arms)
         p.holder.position.x = S.gx; p.holder.position.z = GS + 0.85; p.holder.rotation.y = 0;
         ch.pose(0, 0, t + p.ph); for (const a of ch.arms) { a.sh.rotation.x = -0.35; a.sh.rotation.z = a.s * 0.75; a.el.rotation.x = -0.5; } ch.chest.rotation.x = 0.22;
-        holdStick(p, ch); p.holder.visible = !SLAP.on;
+        holdStick(p, ch);
       } else if (A === 'fan') {
         if (S.cheer > 0) for (const a of ch.arms) { a.sh.rotation.x = -2.8 + Math.sin(t * 11 + p.ph + a.s) * 0.3; a.sh.rotation.z = a.s * 0.3; a.el.rotation.x = -0.3; }
       } else if (A === 'zam') {

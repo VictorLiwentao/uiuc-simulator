@@ -8,6 +8,7 @@ import { makeBike } from './vehicles.js';
 import { bus } from './bus.js';
 import { plantFeet } from './footing.js';
 import { OnFoot } from './onfoot.js';
+import { BikeMoves } from './bike-moves.js';
 // The people themselves (looks, the Character rig, the crowd) live in people.js; re-exported for older imports.
 export { Character, LOOKS, loadLook, saveLook } from './people.js';
 
@@ -399,7 +400,7 @@ export class Player {
     this.obj = new THREE.Group(); scene.add(this.obj);
     this.leanG = new THREE.Group(); this.obj.add(this.leanG); this.leanG.add(this.char.root);
     this.bike = buildBike(); this.bike.visible = false; this.leanG.add(this.bike);
-    this.leaner = new Leaner(); this.onBell = null;
+    this.leaner = new Leaner(); this.onBell = null; this.bm = new BikeMoves();
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.yaw = 0; this.facing = 0;
     this.phase = 0; this.vy = 0; this.onGround = true; this.collision = collision;
     this.riding = false; this.speed = 0; this.t = 0; this.stun = 0; this.sitting = false;
@@ -432,7 +433,7 @@ export class Player {
       if (r === 'roof') return false;
     }
     if (!!this.riding !== !!on) bus.emit('ride', { what: 'bike', on: !!on });
-    this.riding = on; this.bike.visible = on; this.sitting = false;
+    this.riding = on; this.bike.visible = on; this.sitting = false; this.bm.reset();
     return true;
   }
   // Board on/off. Returns 'on', 'off' (stepped off), 'landing' (high up: the board comes down first, then you step off)
@@ -627,7 +628,7 @@ export class Player {
     if (input.setBoarding) input.setBoarding(false);
     if (!this.riding && this.surface && !this.surface.solid) return this.foot.update(dt, input, camYaw, extForce);
     this.foot.away = true; this.camY = undefined;
-    let [ax, ay] = this.stun > 0 ? [0, 0] : input.axis();
+    let [ax, ay] = this.stun > 0 ? [0, 0] : input.axis(); const bars = this.steerBy && this.riding ? ax : null;
     if (this.steerBy && this.riding) { ay = this.steerBy(dt, ax, ay); ax = 0; camYaw = this.facing; }   // (over the handlebars: handlebar.js)
     const sprint = input.isSprint();
     const walk = 3.0 * this.boost, run = 7.0 * this.boost, ride = 11 * this.boost;
@@ -641,19 +642,18 @@ export class Player {
     const want = mag > 0.02 ? target * Math.min(1, mag) : 0;
     if (mag > 0.02) { const l = Math.hypot(dx, dz); dx /= l; dz /= l; }
     // accelerate
-    const acc = this.riding ? 6 : 14;
-    this.speed += Math.sign(want - this.speed) * Math.min(Math.abs(want - this.speed), acc * dt);
-    if (mag > 0.02) {
+    if (this.riding) this.bm.step(dt, this, ride, Math.min(1, mag > 0.02 ? mag : 0), mag > 0.02 ? Math.atan2(dx, -dz) : this.facing, sprint, this.stun <= 0 && input.keys.has('Space'), this.stun <= 0 && input.wasPressed('Space'), bars);   // (the bike's own rules, hop and skid and all: bike-moves.js)
+    else this.speed += Math.sign(want - this.speed) * Math.min(Math.abs(want - this.speed), 14 * dt);
+    if (mag > 0.02 && !this.riding) {
       const targetFacing = Math.atan2(dx, -dz);
       let d = targetFacing - this.facing; d = Math.atan2(Math.sin(d), Math.cos(d));
-      this.facing += d * Math.min(1, dt * (this.riding ? 4 : 10));
+      this.facing += d * Math.min(1, dt * 10);
     }
     const mvx = Math.sin(this.facing) * this.speed, mvz = -Math.cos(this.facing) * this.speed;
     let nx = this.pos.x + (mvx + (extForce ? extForce.x : 0)) * dt;
     let nz = this.pos.z + (mvz + (extForce ? extForce.z : 0)) * dt;
     // jump / gravity
     if (input.wasPressed('Space') && this.onGround && !this.riding) { this.vy = 4.6; this.onGround = false; }
-    if (input.wasPressed('Space') && this.riding && this.onBell) this.onBell();
     const wasAir = !this.onGround;
     this.vy -= 12 * dt; this.pos.y += this.vy * dt;
     // indoors the floor has real heights (stairs, a mezzanine): stand on it, and stay on it walking down steps
@@ -665,13 +665,14 @@ export class Player {
     if (wasAir && this.onGround && !this.riding && -vyHit > 2.5) { this.landA = Math.min(1, (-vyHit - 1.5) / 7); this.landT = 0; }
     const [cx, cz] = this.collision.resolve(nx, nz, this.riding ? 0.5 : this.radius, this.pos.y);
     const moved = Math.hypot(cx - this.pos.x, cz - this.pos.z);
+    if (this.riding) this.bm.bump(dt, this, cx - this.pos.x, cz - this.pos.z, this.speed * dt);
     this.pos.x = cx; this.pos.z = cz;
     if (this.stun > 0) this.stun -= dt;
     // distance-driven step phase: stride ~1.4 m walking, ~2.2 m running
     const stride = this.speed > 3.5 ? 2.3 : 1.45;
     this.phase += moved / stride * Math.PI * 2 * (this.riding ? 0 : 1);
     this.obj.position.copy(this.pos);
-    this.obj.rotation.y = Math.PI - this.facing; // model is built facing +z; facing 0 means travelling -z
+    this.obj.rotation.y = Math.PI - this.facing - (this.riding ? this.bm.out : 0); // model is built facing +z; facing 0 means travelling -z (in a skid the bike points into the corner)
     // stand on the drawn ground (paths float a few cm, kerbs 15 cm, the terrain mesh folds a little); on the bike each
     // wheel finds its own height and the bike pitches as one climbs a kerb before the other
     if (this.surface && !this.surface.solid) {
@@ -679,7 +680,7 @@ export class Player {
       if (this.riding) {
         const fx = Math.sin(this.facing) * 0.52, fz = -Math.cos(this.facing) * 0.52;
         const hf = this.surface.height(this.pos.x + fx, this.pos.z + fz), hr = this.surface.height(this.pos.x - fx, this.pos.z - fz);
-        h = (hf + hr) / 2; pitch = -Math.atan2(hf - hr, 1.04);
+        h = (hf + hr) / 2; pitch = this.onGround ? -Math.atan2(hf - hr, 1.04) : -0.07 * this.vy;   // (a hop: the front wheel first)
       } else {
         h = this.surface.stand(this.pos.x, this.pos.z, Math.sin(this.facing), -Math.cos(this.facing));
         // (standing still: at the height of the lower foot's ground; the other leg bends, below)

@@ -137,7 +137,7 @@ const CSS = `
 .fun-card.snug h2 { font-size: 23px; margin: 2px 0; } .fun-card.snug .big { font-size: 30px; } .fun-card.snug .rows { margin: 6px 0 2px; font-size: 13.5px; } .fun-card.snug .rows div { padding: 3px 2px; }
 .fun-card.snug .medal { position: absolute; left: 20px; top: 30px; width: 58px; height: 58px; margin: 0; font-size: 22px; } .fun-card.snug .rew { margin-top: 6px; font-size: 15px; } .fun-card.snug .btns { margin-top: 8px; gap: 8px; }
 .fun-card.snug .btns button, .fun-card.snug .rc-share button { font-size: 12.5px; padding: 8px 14px; letter-spacing: .06em; } .fun-card.snug .rc-share { margin-top: 8px; padding-top: 0; border-top: 0; }
-.fun-card.snug.wide { width: min(620px, 94vw); }
+.fun-card.snug.wide { width: min(620px, 94vw); } .fun-card.snug.wide .rows:has(> :nth-child(6)) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 26px; }   /* (many rows on a phone held sideways: two columns, so the buttons stay in sight) */
 @media (max-width: 480px) { .fun-card.snug .medal { left: 18px; top: 66px; width: 48px; height: 48px; font-size: 19px; } }   /* (beside the score: the title is as wide as the card) */
 @media (pointer: coarse) and (max-height: 500px) { #fun-dlg { bottom: calc(4px + var(--sab)); } #fun-splash .band { padding: 6px 30px 10px; } #fun-splash .k { letter-spacing: .3em; } #fun-splash .t { font-size: 25px; margin-top: 2px; } #fun-splash .s { font-size: calc(13px * var(--s)); margin-top: 3px; line-height: 1.35; } }
 `;

@@ -412,7 +412,7 @@ export class Environment {
     this.update(0, new THREE.Vector3());
   }
 
-  setHour(h) { this.hour = ((h % 24) + 24) % 24; this.lastEnvEl = 999; this.slide = null; }
+  setHour(h) { this.hour = ((h % 24) + 24) % 24; this.lastEnvEl = 999; this.slide = this.goal = null; }
   setNightVis(k, persist = true) {
     if (!NIGHT_VIS[k]) k = 'balanced';
     this.nightVis = k; this.nv = NIGHT_VIS[k]; this.lastEnvEl = 999;   // (its town glow is in the sky's light: make that again)
@@ -420,13 +420,22 @@ export class Environment {
   }
   // clock: 'golden' (held), 'pass' (runs at a minute a second), 'real' (Champaign time now)
   setClock(mode) {
-    this.real = mode === 'real'; this.hold = mode === 'golden'; this.slide = null;
+    this.real = mode === 'real'; this.hold = mode === 'golden'; this.slide = this.goal = null;
     if (mode === 'golden') { this.setHour(17.92); this.doy = 268; this.utcOff = -5; }
     if (mode === 'pass') { this.doy = 268; this.utcOff = -5; }
     if (this.real) this.syncReal();
     this.lastEnvEl = 999;
   }
-  clockMode() { return this.real || this.slide ? 'real' : this.hold ? 'golden' : 'pass'; }
+  clockMode() { return this.goal ? this.goal.clock : this.real || this.slide ? 'real' : this.hold ? 'golden' : 'pass'; }
+  // somebody else's clock (a friends' room, social/room.js), or your own again: the sun goes there in so many seconds, the short way round
+  follow(clock, hour, sec = 0) {
+    const a = { hour: this.hour, doy: this.doy, off: this.utcOff }; this.setClock(clock); if (clock !== 'real') this.setHour(hour); if (!(sec > 0)) return;
+    const b = { hour: this.hour, doy: this.doy, off: this.utcOff }; this.goal = { clock, a, b, d: (b.hour - a.hour + 36) % 24 - 12, t: 0, sec }; this.hour = a.hour;
+  }
+  followOn(dt) {
+    const G = this.goal; G.t += dt; if (G.clock === 'pass') { G.d += dt * this.clockSpeed; G.b.hour += dt * this.clockSpeed; } const u = Math.min(1, G.t / G.sec), k = u * u * (3 - 2 * u); this.hour = (G.a.hour + G.d * k + 24) % 24; this.doy = G.b.doy; this.utcOff = G.b.off; this.lastEnvEl = 999;
+    if (u >= 1) { this.goal = null; if (this.real) this.syncReal(); }
+  }
   // to Champaign's own time in so many seconds instead of at once: the sun goes over (or back) to where it is, by the way
   // that has no night in it if there is one. The date and the offset go along, or the sun would jump at the end
   glide(sec) {
@@ -449,7 +458,7 @@ export class Environment {
   }
 
   update(dt, focus, camPos) {
-    if (this.slide) this.slideOn(dt);
+    if (this.goal) this.followOn(dt); else if (this.slide) this.slideOn(dt);
     else if (this.real) { this.realT -= dt; if (this.realT <= 0) { this.realT = 1; this.syncReal(); } }
     else if (!this.hold) this.hour = (this.hour + dt * this.clockSpeed) % 24;
     U.uTime.value += dt;

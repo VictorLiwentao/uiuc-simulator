@@ -219,9 +219,10 @@ export class HandlebarView {
     const P = this.g.player, R = this.rig, I = this.g.input, stick = I.move.x !== 0 || I.move.y !== 0, v = P.speed;
     const sx = stick ? ax : Math.sign(ax), go = ay < -0.35 ? 0 : stick ? Math.hypot(ax, ay) : ay > 0 ? 1 : 0;
     this.turn += (sx - this.turn) * Math.min(1, dt * 7);
-    const w = this.turn * lerp(2.1, 1.75, clamp((v - 6) / 9, 0, 1)) * dt; P.facing += w; R.yaw += w;
-    const d = wrap(R.yaw - P.facing);
-    if (go > 0 || v > 0.5) P.facing += clamp(d * 4.5, -2.6, 2.6) * dt;
+    const B = P.bm, m = B.most(v), w = clamp(this.turn * lerp(2.1, 1.75, clamp((v - 6) / 9, 0, 1)), -m, m) * dt;
+    if (B.side) { R.yaw += wrap(P.facing + B.out * 0.5 - R.yaw) * Math.min(1, dt * 6); this.go = go; return go; }   // (in a skid the bike turns itself: bike-moves.js)
+    P.facing += w; R.yaw += w; const d = wrap(R.yaw - P.facing);
+    if (go > 0 || v > 0.5) P.facing += clamp(d * 4.5, -Math.min(2.6, m), Math.min(2.6, m)) * dt;
     else if (Math.abs(d) > 2) R.yaw = P.facing + Math.sign(d) * 2;   // (as far as a neck turns)
     this.go = go; return go;
   }

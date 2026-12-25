@@ -23,7 +23,8 @@ export const first = {
     bus.on('play', () => setTimeout(() => { if (!(g.guide && g.guide.run)) this.end(); }, 4000));   // (an old hand on a new browser: no guided start, nothing to wait for)
   },
   end() {
-    if (!this.on) return; this.on = false; const { env, weather } = this.g;
+    if (!this.on) return; this.on = false; const { env, weather } = this.g, R = this.g.social && this.g.social.room;
+    if (R && R.following) { R.mine = { clock: 'real', hour: env.hour, wx: 'live' }; return; }   // (a friend's sky by now: yours, once you leave their room, is Champaign's)
     if (saved('uiuc.clock') === null && env.hold && Math.abs(env.hour - FIRST.hour) < 0.01) env.glide(GLIDE);
     if (saved('uiuc.weather') === null && weather.mode === FIRST.sky) { weather.soft = SOFT; weather.set('live'); }
   },
