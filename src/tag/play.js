@@ -53,7 +53,7 @@ export class TagPlay {
   pick() { const m = this.me; let b = null, s = 1e9; for (const p of this.folk) { if (!(this.free(p) || p.s === 'charge') || p.safe > 0) continue; const dx = p.x - m.x, dz = p.z - m.z, d = hyp(dx, dz); if (d > 7.5) continue; const a = Math.acos(clamp((dx * m.fx + dz * m.fz) / (d || 1), -1, 1)); if (a > 1 && d > 2) continue; const q = d + a * 3.2 - (p.kind === 'champ' ? 1 : 0); if (q < s) { s = q; b = p; } } return b; }
 
   // one frame. inp: { x, z: where you want to go (at most 1 long), dive: asked for just now }
-  step(dt, inp) { const n = Math.max(1, Math.ceil(dt * 75)); for (let i = 0; i < n && !this.over; i++) this.tick(dt / n, inp, i === 0 && inp.dive); }
+  step(dt, inp) { if (!(dt > 0)) return; const n = Math.max(1, Math.ceil(dt * 75)); for (let i = 0; i < n && !this.over; i++) this.tick(dt / n, inp, i === 0 && inp.dive); }
   tick(dt, inp, dive) {
     this.t += dt; const was = this.left; if (!this.last) { this.left = Math.max(0, this.left - dt); if (was > 10 && this.left <= 10) this.say('hurry'); if (was > 0 && this.left <= 0) { this.last = 1e-6; this.say('bell', { n: this.n }); for (const p of this.folk) if (p.s !== 'link' && p.s !== 'pour' && p.s !== 'away') { p.s = 'done'; } } }
     else this.last += dt;

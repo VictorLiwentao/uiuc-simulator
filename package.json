@@ -33,6 +33,7 @@
     "tops": "node tools/block-tops.mjs",
     "lane": "node tools/lane-check.mjs",
     "tide": "node tools/tide-check.mjs",
+    "tag": "node tools/tag-check.mjs",
     "rink": "node tools/rink-check.mjs",
     "tower": "node tools/tower-check.mjs",
     "ground": "node tools/ground-check.mjs",

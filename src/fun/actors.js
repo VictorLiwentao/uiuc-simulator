@@ -1,4 +1,4 @@
-// The computer players: a few students with names who race you (races.js) and play tag with you (../social/tagsolo.js). One
+// The computer players: a few students with names who race you (races.js) and play tag with you (../tag). One
 // shared set, each built the first time a game wants them, off to the side, and shown once their shaders are ready.
 //   const a = g.fun.actors.get(i); a.show('board' | 'bike' | null); a.at(x, y, z, facing); a.hide()
 import * as THREE from 'three';
@@ -12,6 +12,9 @@ export const PLAYERS = [
   { name: 'Dara', col: '#c79bff', look: look(3, 0, 1, 1, 1, 1, false, { av: 'f14', body: 0 }) },
   { name: 'Jules', col: '#ffd84d', look: look(0, 2, 4, 2, 1, 0, false, { av: 'm12', body: 1 }) },
   { name: 'Nico', col: '#7fd4ff', look: look(2, 0, 5, 1, 1, 0, false, { av: 'm20', body: 1 }) },
+  { name: 'Suki', col: '#ff9ec7', look: look(1, 0, 3, 1, 1, 1, false, { av: 'f30', body: 0 }) },
+  { name: 'Theo', col: '#ff5a46', look: look(2, 0, 2, 1, 1, 0, false, { av: 'm29', body: 1 }) },
+  { name: 'Ace', col: '#ffcf3a', look: look(1, 1, 4, 1, 1, 0, false, { av: 'f28', body: 0 }) },
 ];
 const TAG = 30, F = '-apple-system, "Segoe UI", Roboto, Arial, sans-serif';   // px high on the screen
 
