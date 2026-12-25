@@ -3,6 +3,7 @@
 import { isTouch } from '../config.js';
 import { touchWords } from '../input.js';
 import { freeMouse } from '../mouse.js';
+import { sightOf, pickShot, swung } from '../sight.js';
 
 export const ACORN = `<svg class="acorn" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.6 10.4h12.8c0 5.6-2.9 9.8-6.4 11.4-3.5-1.6-6.4-5.8-6.4-11.4z" fill="#f0a640"/><path d="M8.2 12.2c.2 3.2 1.4 5.8 3.1 7.3" stroke="#ffd28a" stroke-width="1.3" fill="none" stroke-linecap="round" opacity=".8"/><path d="M3.6 9.4C3.6 6.2 7.4 4.2 12 4.2s8.4 2 8.4 5.2c0 .8-.6 1.4-1.4 1.4H5c-.8 0-1.4-.6-1.4-1.4z" fill="#8a5a2b"/><path d="M6 8.2h12M7.5 6.4h9" stroke="#6b4423" stroke-width=".9" opacity=".7"/><path d="M12 4.4c0-1.5.6-2.6 1.8-3.1" stroke="#6b4423" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg>`;
 
@@ -136,7 +137,7 @@ const CSS = `
 .fun-card.snug h2 { font-size: 23px; margin: 2px 0; } .fun-card.snug .big { font-size: 30px; } .fun-card.snug .rows { margin: 6px 0 2px; font-size: 13.5px; } .fun-card.snug .rows div { padding: 3px 2px; }
 .fun-card.snug .medal { position: absolute; left: 20px; top: 30px; width: 58px; height: 58px; margin: 0; font-size: 22px; } .fun-card.snug .rew { margin-top: 6px; font-size: 15px; } .fun-card.snug .btns { margin-top: 8px; gap: 8px; }
 .fun-card.snug .btns button, .fun-card.snug .rc-share button { font-size: 12.5px; padding: 8px 14px; letter-spacing: .06em; } .fun-card.snug .rc-share { margin-top: 8px; padding-top: 0; border-top: 0; }
-.fun-card.snug.wide { width: min(620px, 94vw); }
+.fun-card.snug.wide { width: min(620px, 94vw); } .fun-card.snug.wide .rows:has(> :nth-child(6)) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 26px; }   /* (many rows on a phone held sideways: two columns, so the buttons stay in sight) */
 @media (max-width: 480px) { .fun-card.snug .medal { left: 18px; top: 66px; width: 48px; height: 48px; font-size: 19px; } }   /* (beside the score: the title is as wide as the card) */
 @media (pointer: coarse) and (max-height: 500px) { #fun-dlg { bottom: calc(4px + var(--sab)); } #fun-splash .band { padding: 6px 30px 10px; } #fun-splash .k { letter-spacing: .3em; } #fun-splash .t { font-size: 25px; margin-top: 2px; } #fun-splash .s { font-size: calc(13px * var(--s)); margin-top: 3px; line-height: 1.35; } }
 `;
@@ -295,7 +296,7 @@ export class Dialogue {
   open(speaker, lines, onDone, opts = {}) {
     const g = this.g;
     this.speaker = speaker; this.lines = lines.map(l => typeof l === 'string' ? { text: l } : l); this.i = -1; this.onDone = onDone; this.opts = opts;
-    this.prevState = g.state; g.state = 'paused'; this.on = true; this.skip = 2; this.sel = 0;
+    this.tuck(false); this.prevState = g.state; g.state = 'paused'; this.on = true; this.skip = 2; this.sel = 0;
     freeMouse();
     if (g.input.showTouch) g.input.showTouch(false);
     g.hud.setPrompt('');
@@ -314,13 +315,25 @@ export class Dialogue {
       const C = g.camera, hf = Math.atan(Math.tan(C.fov * Math.PI / 360) * C.aspect), D = Math.max(3.1, (l / 2 + 1.1) / Math.tan(hf * 0.92));
       if (!this.shot || this.shot.n !== n) this.from = cam.clone();
       const up = (n.up || 0) + (n.obj ? n.obj.position.y : 0), alone = l > 5 || opts.alone, fy = n.yaw || 0, D1 = Math.max(2.5, 0.95 / Math.tan(hf));
+      const V = cam.constructor, k0 = this.shot && this.shot.n === n ? this.shot.k : 0, S = sightOf(g, mx, mz, 16);
       const set = n.shot && n.shot(D1);   // a scene of their own: [camera x, y, z, looking at x, y, z]
-      if (set) this.shot = { n, k: this.shot && this.shot.n === n ? this.shot.k : 0, to: new cam.constructor(set[0], set[1], set[2]), look: new cam.constructor(set[3], set[4], set[5]) };
-      else if (alone) this.shot = { n, k: this.shot && this.shot.n === n ? this.shot.k : 0, to: new cam.constructor(n.x + Math.sin(fy + 0.35) * D1, up + 1.6, n.z + Math.cos(fy + 0.35) * D1), look: new cam.constructor(n.x, up + 1.3, n.z) };
-      else this.shot = { n, k: this.shot && this.shot.n === n ? this.shot.k : 0, to: new cam.constructor(mx - uz * side * D - ux * 1.1, 1.65 + up * 0.55 + D * 0.06, mz + ux * side * D - uz * 1.1), look: new cam.constructor(mx + ux * 0.4, 1.32 + up * 0.55 - (D - 3.1) * 0.04, mz + uz * 0.4) };
+      // Where from: the first of these with nothing in its way (sight.js: a wall, a trunk). The shot meant for it, then round
+      // to either side, nearer, and (two of you) from the other side or over your shoulder
+      let look, cams;
+      if (set || alone) {
+        look = set ? set.slice(3) : [n.x, up + 1.3, n.z]; const c = set ? set.slice(0, 3) : [n.x + Math.sin(fy + 0.35) * D1, up + 1.6, n.z + Math.cos(fy + 0.35) * D1];
+        cams = [c]; for (const k of [1, 0.7]) for (const a of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2]) if (a || k < 1) cams.push(swung(look, c, a, k));
+      } else {
+        look = [mx + ux * 0.4, 1.32 + up * 0.55 - (D - 3.1) * 0.04, mz + uz * 0.4]; const y = 1.65 + up * 0.55 + D * 0.06, at = (s, d, b) => [mx - uz * s * d - ux * b, y, mz + ux * s * d - uz * b];
+        cams = [at(side, D, 1.1), at(-side, D, 1.1), at(side, D * 0.86, 2), at(-side, D * 0.86, 2)]; for (const s of [side, -side]) cams.push([P.pos.x - ux * 1.7 - uz * s * 0.75, y + 0.2, P.pos.z - uz * 1.7 + ux * s * 0.75]);
+      }
+      const to = cams[pickShot(S, look, cams)]; this.shot = { n, k: k0, to: new V(...to), look: new V(...look) };
+      // someone shown alone: if you stand in front of the lens, or right beside it, you are out of the picture while they talk
+      if (set || alone) { const vx = look[0] - to[0], vz = look[2] - to[2], L2 = vx * vx + vz * vz || 1, q = Math.max(0, Math.min(1, ((P.pos.x - to[0]) * vx + (P.pos.z - to[2]) * vz) / L2)), off = Math.hypot(P.pos.x - to[0] - vx * q, P.pos.z - to[2] - vz * q); if (off < 0.7 + 0.8 * (1 - q)) this.tuck(true); }
     } else this.shot = null;
     this.next();
   }
+  tuck(on) { const o = this.g.player.obj; if (on && o.visible) { o.visible = false; this.tucked = true; } else if (!on && this.tucked) { o.visible = true; this.tucked = false; } }
   next() {
     this.i++;
     if (this.i >= this.lines.length) { this.close(); return; }
@@ -349,7 +362,7 @@ export class Dialogue {
     this.next();
   }
   close(viaChoice = false) {
-    const g = this.g;
+    const g = this.g; this.tuck(false);
     if (this.shot && !viaChoice) { this.shot.n.hidden = false; this.shot = null; }
     this.on = false; this.el.classList.remove('on', 'ready'); this.el.onclick = null;
     if (g.state === 'paused') g.state = 'play';

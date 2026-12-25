@@ -128,8 +128,8 @@ export class Input {
     if (!this.touchRoot || this._mv === w) return; this._mv = w; const b = this._mb || (this._mb = this.touchRoot.querySelector('[data-role="wave"]'));
     b.dataset.k = w ? 'KeyC' : 'KeyH'; b.textContent = w || 'Wave'; b.classList.toggle('mv', !!w);
   }
-  // on the bike the jump button is the bell, as Space is
-  setBike(on) { if (!this.touchRoot || this.boardMode || this._bk === on) return; this._bk = on; this.touchRoot.querySelector('[data-role="jump"]').textContent = on ? 'Bell' : 'Jump'; }
+  // on the bike the jump button hops and skids, and the bell is where the wave was (bike-moves.js)
+  setBike(on) { if (!this.touchRoot || this.boardMode || this._bk === on) return; this._bk = on; this.touchRoot.querySelector('[data-role="jump"]').textContent = on ? 'Hop' : 'Jump'; const w = this.touchRoot.querySelector('[data-role="wave"]'); if (!this._mv) w.textContent = on ? 'Bell' : 'Wave'; }
   // Called by the player every frame; relabels the touch buttons while on the hoverboard (hold Up / Down to climb / drop).
   setBoarding(on) {
     if (this.boardMode === on) return;

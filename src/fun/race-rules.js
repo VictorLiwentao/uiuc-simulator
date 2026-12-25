@@ -57,6 +57,73 @@ export function progress(L, next, x, y, z) {
   return L.s[bi];
 }
 
+// ---- reading the course for you. bends: how sharply the line turns at each of its points, 1/m. heat: how much of what holds you
+// (HOLD, m/s² sideways, with room to spare) a bend takes at v m/s: over 1 you run wide
+export const HOLD = { board: 27, bike: 12.5 };
+export function bends(L, w = 7) {
+  const k = new Float32Array(L.n), y = (i) => Math.atan2(L.x[Math.min(L.n - 1, i + 1)] - L.x[Math.max(0, i - 1)], -(L.z[Math.min(L.n - 1, i + 1)] - L.z[Math.max(0, i - 1)])); let a = 0, b = 0;
+  for (let i = 0; i < L.n; i++) { while (a < i && L.s[i] - L.s[a] > w) a++; while (b < L.n - 1 && L.s[b] - L.s[i] < w) b++; const d = y(b) - y(a), l = L.s[b] - L.s[a]; k[i] = l > 1 ? Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) / l : 0; }
+  return L.k = k;
+}
+export const heat = (mode, v, k) => v * v * k / (HOLD[mode] || 99);
+// speed stars: where two rings lie far apart, one or two to pick up between them, a little to one side of the line and then the
+// other, so a long way across is something to fly. free(x, y, z): is there room?
+export const STARS = { gap: 85, each: 60, side: 6.5, reach: 3.4 };
+export function stars(L, free) {
+  const out = [], o = {}; let side = 1;
+  for (let i = 0; i < L.at.length; i++) {
+    const s0 = i ? L.s[L.at[i - 1]] : 0, s1 = L.s[L.at[i]], n = s1 - s0 < STARS.gap ? 0 : Math.min(3, Math.floor((s1 - s0) / STARS.each));
+    for (let j = 1; j <= n; j++) { const p = onLine(L, s0 + (s1 - s0) * j / (n + 1), o); side = -side; for (const d of [side, -side, 0]) { const x = p.x - p.dz * d * STARS.side, z = p.z + p.dx * d * STARS.side; if (free(x, p.y, z)) { out.push([x, p.y, z]); break; } } }
+  }
+  return out;
+}
+
+// ---- rings: which way each faces, going through them, and going past one. A ring you fly past costs you MISS.cost seconds and the
+// race goes on: nobody is ever sent back. (The ghost server knows this rule too: workers/stats/src/ghosts.js)
+export const MISS = { cost: 2, past: 0.35, side: 46, ahead: 2 };   // s on the clock; s beyond a ring before it counts as missed; m to its side that still count as past it; how many rings on you may pick the course up again
+// each ring faces mostly the way you arrive, a little toward where you go next (so hairpins stay threadable)
+export function ringNormals(from, rings) {
+  const P = [from, ...rings], unit = (a, b) => { const x = b[0] - a[0], y = (b[1] - a[1]) * 0.6, z = b[2] - a[2], l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
+  return rings.map((r, i) => { const a = unit(P[i], r); if (i === rings.length - 1) return a; const b = unit(r, rings[i + 1]), x = a[0] * 2 + b[0], y = a[1] * 2 + b[1], z = a[2] * 2 + b[2], l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; });
+}
+// what going past ring i costs: never less than flying to it would have (v: m/s of a gold run), so nobody skips one to be faster
+export function missCosts(from, rings, v) {
+  const P = [from, ...rings], d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  return rings.map((r, i) => i === rings.length - 1 ? 0 : Math.round(Math.max(MISS.cost, 1 + (d(P[i], r) + d(r, rings[i + 1]) - d(P[i], rings[i + 1])) / v) * 2) / 2);
+}
+export class GateRun {
+  // flat: arches over a road (only how far across counts)
+  // alt: { i: [x, y, z, R] }, a second place to go through instead of ring i (a short cut)
+  constructor(rings, normals, R0, flat = false, alt = null, altN = null) { this.alt = alt; this.altN = altN; this.took = -1; this.r = rings; this.n = normals; this.R0 = R0; this.flat = flat; this.next = 0; this.lost = 0; this.seen = false; this.missed = []; this.ev = []; }
+  get done() { return this.next >= this.r.length; }
+  // from a to b, through ring i? -> how far off its middle, of its radius (or -1)
+  through(i, a, b) {
+    if (this.alt && this.alt[i]) { const h = this.pierce(this.alt[i], this.altN ? this.altN[i] : this.n[i], a, b); if (h >= 0) { this.took = i; return h; } } return this.pierce(this.r[i], this.n[i], a, b);
+  }
+  pierce(q, n, a, b) {
+    const R = q[3] || this.R0, f = this.flat, d0 = (a.x - q[0]) * n[0] + (f ? 0 : (a.y - q[1]) * n[1]) + (a.z - q[2]) * n[2], d1 = (b.x - q[0]) * n[0] + (f ? 0 : (b.y - q[1]) * n[1]) + (b.z - q[2]) * n[2];
+    this.d1 = d1;
+    if ((d0 < 0 && d1 >= 0) || (d0 > 0 && d1 <= 0)) { const u = d0 / (d0 - d1), h = Math.hypot(a.x + (b.x - a.x) * u - q[0], f ? 0 : a.y + (b.y - a.y) * u - q[1], a.z + (b.z - a.z) * u - q[2]); if (h < R * (f ? 1.2 : 1.3)) return h / R; }
+    const h = Math.hypot(b.x - q[0], f ? 0 : b.y - q[1], b.z - q[2]); return h < R * (f ? 0.9 : 0.95) ? h / R : -1;
+  }
+  // you have picked the race up again further on (hanging from the balloon over ring i): what lies before it is missed
+  skipTo(i) { const E = this.ev; E.length = 0; while (this.next < i && this.next < this.r.length - 1) this.miss(E); return E; }
+  // one frame: what happened, in order: { k: 'miss' | 'pass', i, off }
+  step(dt, a, b) {
+    const E = this.ev; E.length = 0; if (this.done) return E; const N = this.r.length;
+    for (let j = this.next; j < N && j <= this.next + MISS.ahead; j++) {
+      const off = this.through(j, a, b), d1 = this.d1;
+      if (off >= 0) { if (j === N - 1 && j > this.next + 1) continue; while (this.next < j) this.miss(E); E.push({ k: 'pass', i: j, off }); this.next = j + 1; this.seen = false; this.lost = 0; return E; }
+      if (j === this.next) {   // gone past it? (never the last one: that is the finish)
+        const q = this.r[j], R = q[3] || this.R0; if (d1 < 0) { this.seen = true; this.lost = 0; } else if (this.seen && d1 > Math.max(R * 1.3, 9) && Math.hypot(b.x - q[0], b.z - q[2]) < MISS.side + d1) this.lost += dt;
+      }
+    }
+    if (this.lost > MISS.past && this.next < N - 1) this.miss(E);
+    return E;
+  }
+  miss(E) { E.push({ k: 'miss', i: this.next }); this.missed.push(this.next); this.next++; this.seen = false; this.lost = 0; }
+}
+
 // ---- the computer racers. Each has a time in mind and holds it; near you they push a little harder or ease off a little (never
 // more than PUSH), so there is a race, and a good run still wins it
 export const PUSH = 0.07, EASE = 0.12, LEARN = 0.22;   // (LEARN: both ways on a course you have no time on yet: they find your pace)

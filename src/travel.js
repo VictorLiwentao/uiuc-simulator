@@ -22,9 +22,9 @@ const LABEL = { foot: 'On foot', bike: 'Bike', board: 'Hoverboard', suit: 'Illin
 const KEY = { foot: '', bike: 'B', board: 'V', suit: 'R', cannon: 'K' };
 // the control line for each mode (desktop)
 const CTX = {
-  foot: [['W A S D', 'Move', 'move'], ['Shift', 'Run', 'run'], ['Space', 'Jump', 'jump'], ['C', 'Leap · dive', 'leap']],
-  bike: [['W', 'Pedal', 'move'], ['Shift', 'Sprint', 'boost'], ['Space', 'Bell', 'bell'], ['C', 'View', 'view'], ['B', 'Get off', 'off']],
-  board: [['Space', 'Climb ▲', 'climb'], ['C', 'Descend ▼', 'descend'], ['Shift', 'Boost', 'boost'], ['V', 'Land', 'land']],
+  foot: [['W A S D', 'Move', 'move'], ['Shift', 'Run', 'run'], ['Space', 'Jump', 'jump'], ['C', 'Leap · dive', 'leap'], ['F', 'Throw', 'throw']],
+  bike: [['W', 'Pedal', 'move'], ['Shift', 'Sprint', 'boost'], ['Space', 'Hop · skid', 'hop'], ['H', 'Bell', 'bell'], ['C', 'View', 'view'], ['B', 'Get off', 'off']],
+  board: [['Space', 'Tap: trick · hold: climb ▲', 'climb'], ['C', 'Descend ▼', 'descend'], ['Shift', 'Boost', 'boost'], ['V', 'Land', 'land']],
   suit: [['Shift', 'Swing', 'swing'], ['Space', 'Jump · zip', 'jump'], ['Click', 'Launch', 'launch'], ['C', 'Dive', 'dive'], ['R', 'Boosted', 'off']],
   cannon: [['Mouse', 'Aim', 'aim'], ['W S', 'Power', 'power'], ['Space', 'Fire', 'fire'], ['K', 'Pack up', 'off']],
 };
@@ -34,11 +34,11 @@ const TIP = {
   climb: ['Hold <kbd>Space</kbd> to fly higher', 'Hold <b>▲ Up</b> to fly higher', 'climb', 'jump'],
   boost: ['Hold <kbd>Shift</kbd> to boost', 'Push the stick all the way out to boost', 'boost', null],
   land: ['Press <kbd>V</kbd> to land and step off', 'Tap <b>Walk</b> to land and step off', 'land', 'walk'],
-  bike: ['<kbd>Shift</kbd> to sprint · <kbd>Space</kbd> rings the bell · <kbd>B</kbd> to hop off', 'Tap <b>Bell</b> to ring · tap <b>Walk</b> to hop off', 'boost', 'walk'],
+  bike: ['<kbd>Space</kbd> hops · hold it in a turn to skid · <kbd>B</kbd> to get off', 'Tap <b>Hop</b> to hop, hold it in a turn to skid · tap <b>Walk</b> to get off', 'hop', 'jump'],
   view: ['<kbd>C</kbd> to see over your handlebars', 'Spread two fingers to zoom in and see over your handlebars', 'view', null],
   travel: ['Going far? <kbd>B</kbd> for your bike, <kbd>V</kbd> for the hoverboard', 'Going far? Tap <b>Bike</b> or <b>Board</b> to ride', null, 'travel'],
   light: ['It\'s dark out, so your light came on. <kbd>L</kbd> turns it off and on', 'It\'s dark out, so your light came on. Tap <b>Light</b> to turn it off and on', 'light', 'light'],
-  boardIntro: ['You\'re flying! Hold <kbd>Space</kbd> to climb, <kbd>C</kbd> to descend', 'You\'re flying! Hold <b>▲ Up</b> to climb, <b>▼ Down</b> to descend', 'climb', 'jump'],
+  boardIntro: ['Tap <kbd>Space</kbd> for a trick, hold it to climb, <kbd>C</kbd> to descend', 'Tap <b>▲ Up</b> for a trick, hold it to climb, <b>▼ Down</b> to descend', 'climb', 'jump'],
 };
 
 export const TRAVEL_CSS = `

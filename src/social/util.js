@@ -175,6 +175,7 @@ export const CSS = `
 .soc-pl .nm { flex: 1; min-width: 0; } .soc-pl .nm b { display: block; font-size: calc(16px * var(--s)); } .soc-pl .nm span { display: block; font-size: calc(13px * var(--s)); opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .soc-code { font-family: var(--ui); font-weight: 800; font-size: calc(34px * var(--s)); letter-spacing: .3em; color: #ffd28a; }
 .soc-link { font-size: calc(13px * var(--s)); opacity: .85; word-break: break-all; background: rgba(244,234,216,.06); border-radius: 8px; padding: 8px 10px; margin: 8px 0; user-select: text; -webkit-user-select: text; }
+.soc-inv { display: flex; gap: 18px; align-items: center; } .soc-inv .qr { flex: none; width: calc(148px * var(--s)); } .soc-inv .qr svg { display: block; width: 100%; border-radius: 12px; }
 .soc-in { font: inherit; font-size: calc(18px * var(--s)); letter-spacing: .25em; text-transform: uppercase; width: 8.5em; color: #f4ead8; background: rgba(244,234,216,.08); border: 1px solid rgba(201,163,92,.6); border-radius: 8px; padding: 6px 10px; }
 .soc-ev { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid rgba(244,234,216,.08); font-size: calc(15px * var(--s)); }
 .soc-ev .when { font-variant-numeric: tabular-nums; opacity: .8; white-space: nowrap; }

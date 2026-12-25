@@ -130,7 +130,7 @@ test('a new week starts Monday 00:00 in Champaign, empty, with last week\'s top 
   const { race, read, ctx } = setup();
   const speeds = [22, 30, 26, 28, 24];
   for (let i = 0; i < speeds.length; i++) await race('stad', i, speeds[i], `Runner ${i}`);
-  await race('crit', 9, 14, 'Bike Bean');
+  await race('crit-2', 9, 14, 'Bike Bean');
   // Sunday 23:59 in Champaign: still this week
   tick(Date.UTC(2026, 11, 21, 5, 59) - START);
   assert.equal((await read()).body.week, '2026-12-14');
@@ -139,7 +139,7 @@ test('a new week starts Monday 00:00 in Champaign, empty, with last week\'s top 
   assert.equal(b.week, '2026-12-21');
   assert.deepEqual(b.courses.stad.top, []); assert.equal(b.courses.stad.of, 0);
   assert.deepEqual(b.courses.stad.last, { week: '2026-12-14', top: [{ n: 'Runner 1', t: makeRun('stad', 30).t }, { n: 'Runner 3', t: makeRun('stad', 28).t }, { n: 'Runner 2', t: makeRun('stad', 26).t }] });
-  assert.deepEqual(b.courses.crit.last.top, [{ n: 'Bike Bean', t: makeRun('crit', 14).t }]);
+  assert.deepEqual(b.courses['crit-2'].last.top, [{ n: 'Bike Bean', t: makeRun('crit-2', 14).t }]);
   assert.deepEqual(b.courses.quad.last.top, []);
   // last week's entries are gone from storage; the new week's first run is rank 1 of 1
   assert.equal((await ctx.storage.list({ prefix: 'we:2026-12-14' })).size, 0);

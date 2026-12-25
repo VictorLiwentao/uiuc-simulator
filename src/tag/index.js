@@ -61,7 +61,7 @@ export class QuadTag extends Stage {
   props() { if (this.field) return; const g = this.g, rich = g.quality.props >= 0.6; this.field = makeField(rich); this.big = this.field.userData.big; this.heaps = this.field.userData.heaps; this.leaves = new Leaves(rich ? 640 : 260); const M = this.marks = makeMarks(); this.field.add(this.leaves.mesh, M.who, M.foot, M.home, M.red, M.redRing, M.way); g.scene.add(this.field); this.field.updateMatrixWorld(true); this.field.visible = false; if (g.warmCompile) for (const s of [false, true]) g.warmCompile(this.field, undefined, s); }
   start() {
     const g = this.g, fun = this.fun, T = g.activities && g.activities.traffic; this.field.visible = true; this.pad.visible = false; const here = (x, z) => hyp(x - ARENA.x, z - ARENA.z) < ARENA.r + 5; this.cleared = T && !T.hush; if (this.cleared) T.hush = here; if (fun.golf) { fun.golf.shut = here; this.tees = fun.golf.tees; if (this.tees) this.tees.visible = false; }
-    this.act = WHO.map((i, k) => { const a = fun.actors.get(i).show(null); a.tagFar = 60; a.near = 9; a.tagCol = null; a.drawTag(); a.bub = 0; a.quiet = true; a.fp = a.fp || new FootPose(); a.fp.reset(); a.ph = null; a.jump = 0; this.cols[k] = a.col; return a; });
+    this.act = WHO.map((i, k) => { const a = fun.actors.get(i).show(null); a.tagFar = 60; a.fine = 9; a.tagCol = null; a.drawTag(); a.bub = 0; a.quiet = true; a.fp = a.fp || new FootPose(); a.fp.reset(); a.ph = null; a.jump = 0; this.cols[k] = a.col; return a; });
     for (let i = 0; i < 9; i++) this.marks.who.setColorAt(i, _c.set(i < 8 ? this.cols[i] : '#ff5f05')); this.act[7].obj.add(this.marks.crown); this.begin(true);
   }
   again() { if (this.mode !== 'in') this.begin(false); }

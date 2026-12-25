@@ -380,7 +380,7 @@ export class Activities {
     if (this.pp) this.updatePassing(dt);
     // the Altgeld chimes ring at 12:50 (when the clock is running)
     const hr = g.env.hour;
-    if (this.lastHour !== undefined && this.lastHour < 12.8333 && hr >= 12.8333) {
+    if (this.lastHour !== undefined && this.lastHour < 12.8333 && hr >= 12.8333 && hr - this.lastHour < 0.1) {   // (not when you set the clock past it)
       this.playWestminster();
       this.hud.toast('12:50', 'The Altgeld chimes ring out across the Main Quad.', undefined, { ambient: true });
     }
@@ -407,7 +407,7 @@ export class Activities {
     }
     // inputs
     this.stillT = P.speed < 0.3 ? (this.stillT || 0) + dt : 0;
-    const it = (P.boarding && P.pos.y > 1.6) || (g.spawns && g.spawns.going) ? null : this.candidates(P.pos); // nothing to interact with up in the air
+    const it = (P.boarding && P.pos.y > 1.6) || (g.spawns && g.spawns.going) || g.arriving ? null : this.candidates(P.pos); // nothing to interact with up in the air, on the way somewhere, or under "Getting ready…" (no game may start behind it)
     this.prompt = it;
     this.hud.setPrompt(it ? it.label : '');
     if (g.input.wasPressed('KeyE') && it) { if (P.boarding) P.setBoard(false, true); this.interact(it); } // step off the board first
@@ -426,6 +426,6 @@ export class Activities {
       } else P.setBike(!P.riding);
     }
     if (P.notice) { this.hud.toast(P.notice[0], P.notice[1], 2200); P.notice = null; }
-    if (g.input.wasPressed('KeyF') && this.frisbee.state === 'held' && !P.riding && !P.boarding) { this.frisbee.throw(P.pos, g.rig.yaw, g.rig.pitch); }
+    if (g.input.wasPressed('KeyF') && (this.frisbee.state === 'held' || this.frisbee.state === 'rally') && !P.riding && !P.boarding && !(g.toys && g.toys.disc.throw())) { this.frisbee.throw(P.pos, g.rig.yaw, g.rig.pitch); }
   }
 }

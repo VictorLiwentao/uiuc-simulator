@@ -529,7 +529,7 @@ export class Interiors {
     if (!this._settled) this.settleDoors();
     if (!opts.instant) await this.fadeTo(1);
     if (opts.to) await this.ensure([opts.to[0], opts.to[2], 20]);   // (the roof or terrace you come out on, built)
-    const { it, saved } = this.inside;
+    const { it, saved } = this.inside, shot = g.rig.ext && g.rig.ext.override;
     let d = this.inside.door;                          // leave by the door this exit belongs to (ik.exit(..., { door }))
     if (d.kind === 'hero' && opts.door != null && opts.door !== d.door) d = this.doorOf(d.key, opts.door) || d;
     P.collision = saved.collision; g.rig.collision = saved.rigColl; P.surface = saved.surface;
@@ -552,6 +552,7 @@ export class Interiors {
       if (g.gadgets && g.gadgets.last) g.gadgets.last.copy(P.pos);
     }
     this.emit('exit', { id: it.key, name: it.name });
+    const X = g.rig.ext; if (shot && X && X.override === shot) { X.override = null; g.rig.hasHead = false; }   // (a view a game in there had set up does not come out with you)
     if (!opts.instant) await this.fadeTo(0);
     this.busy = false;
   }

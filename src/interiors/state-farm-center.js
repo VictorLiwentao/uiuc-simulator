@@ -15,6 +15,7 @@
 // challenge, the I-L-L / I-N-I chant with the Orange Krush (answer on the beat), the T-shirt launcher, the halftime
 // light show, a courtside seat, a lucky sign in the locker room, and a ball drop from the catwalk.
 import * as THREE from 'three';
+import { ShotView } from './shotview.js';
 import { touchWords } from '../input.js';
 import { mergeGeometries } from './kit.js';
 
@@ -510,7 +511,7 @@ export function build(ik, ctx) {
   const killMeter = () => { if (meterEl) { meterEl.remove(); meterEl = markEl = zoneEl = capEl = null; } };
   const ballM = new THREE.MeshStandardMaterial({ color: '#d0641e', roughness: 0.75 });
   const mkBall = () => { const b = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 10), ballM); b.castShadow = true; ik.root.add(b); return b; };
-  const ball = mkBall(); ball.visible = false;
+  const ball = mkBall(); ball.visible = false; const view = new ShotView(), rim = new THREE.Vector3();
   const B = { on: false, t: 0, T: 1, from: new THREE.Vector3(), to: new THREE.Vector3(), H: 2, res: '', phase: 0, done: null, out: new THREE.Vector3() };
   for (const s of shooters) s.ball = mkBall();
   const _v = new THREE.Vector3();
@@ -562,7 +563,7 @@ export function build(ik, ctx) {
     S.dirty = true;
   };
   const launch = (g, It, sh, res, from) => {
-    const p = from || localOf(g, It); if (!from) p.y += 1.9;
+    const p = from || (view.on ? ball.position : localOf(g, It).setY(YF + 1.9));
     B.from.copy(p); B.to.set(sh.hoop * BX + (res === 'miss' ? -sh.hoop * 0.26 : 0), YF + 3.05 + (res === 'miss' ? 0.08 : 0.1), CZ + (res === 'miss' ? (Math.random() - 0.5) * 0.3 : 0));
     const d = Math.hypot(B.to.x - p.x, B.to.z - p.z); B.T = sh.kind === 'drop' ? 1.45 : 0.85 + d * 0.045; B.H = sh.kind === 'drop' ? 0.2 : 1.6 + d * 0.16; B.t = 0; B.phase = 0; B.res = res; B.on = true; ball.visible = true;
     B.out.set(B.to.x - sh.hoop * (1.5 + Math.random() * 2.5), YF + 0.12, CZ + (Math.random() - 0.5) * 6);
@@ -654,7 +655,7 @@ export function build(ik, ctx) {
   ik.boxC('matte', -18.6, CY + 0.02, CZ, 0.7, 0.03, 0.9, { color: '#f2c230' });
 
   // ================================================================== per frame
-  const cleanup = () => { killMeter(); S.shot = null; S.chant = null; S.ft = null; callT[0].visible = callT[1].visible = false; if (S.show > 0) { S.show = 0; } lightsBack(); if (game.player) game.player.sitting = false; if (chantSpot) chantSpot.label = 'Pick up the megaphone: start I-L-L'; };
+  const cleanup = () => { killMeter(); view.end(); B.on = false; ball.visible = false; S.shot = null; S.chant = null; S.ft = null; callT[0].visible = callT[1].visible = false; if (S.show > 0) { S.show = 0; } lightsBack(); if (game.player) game.player.sitting = false; if (chantSpot) chantSpot.label = 'Pick up the megaphone: start I-L-L'; };
   if (I && I.on) I.on('exit', (e) => { if (e && e.id === meta.id) cleanup(); });
   ik.onUpdate((dt, t, g, it) => {
     // clock and scoreboard
@@ -673,8 +674,9 @@ export function build(ik, ctx) {
     if (S.shot) {
       S.shot.t += dt; if (markEl) markEl.style.left = (0.5 - 0.5 * Math.cos(S.shot.t * S.shot.speed)) * 100 + '%';
       const sp = S.shot.spot, P = g.player;
-      if (sp && Math.hypot(sp.x - P.pos.x, sp.z - P.pos.z) > sp.r + 0.6) { sp.label = S.shot.kind === 'ft' && S.ft ? `Free throw ${S.ft.n + 1} of 10` : S.shot.prev; S.shot = null; meter(false); }
+      if (sp && Math.hypot(sp.x - P.pos.x, sp.z - P.pos.z) > sp.r + 0.6) { sp.label = S.shot.kind === 'ft' && S.ft ? `Free throw ${S.ft.n + 1} of 10` : S.shot.prev; S.shot = null; meter(false); ball.visible = false; }
     }
+    if (S.shot && S.shot.kind !== 'drop') view.aim(g, it.root, rim.set(S.shot.hoop * BX, YF + 3.05, CZ), 0.5 - 0.5 * Math.cos(S.shot.t * S.shot.speed), dt, ball); else if (B.on) view.watch(dt); else view.rest(dt);
     // the ball in the air
     if (B.on) {
       B.t += dt;

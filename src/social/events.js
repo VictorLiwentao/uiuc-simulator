@@ -102,7 +102,7 @@ export class Events {
     if (busy && this.cards.has('live' + I.slot) && !this.joined) { S.closeCard(false, 'ev-live'); }
     const solo = ev.k === 'tag' && !S.othersCount();   // (tag with nobody else online: the computer students play, any time you like, ../tag/index.js)
     const G = this.g.gadgets, flying = !!(G && G.air.active);   // (passing over on a line, a wing or from the cannon is not turning up: the rally used to pull you out of the air)
-    if (!this.joined && inZone && !flying && S.playing() && !S.jobs.game && !busy && !solo && (ev.k !== 'rally' || this.asked === I.slot)) this.join(I);   // (the rally puts you on its grid: only if you said yes, never for walking past the Union)
+    if (!this.joined && inZone && !flying && S.playing() && !S.jobs.game && !S.jobs.lobby && !busy && !solo && ((ev.k !== 'rally' && !S.mp.code) || this.asked === I.slot)) this.join(I);   // (the rally puts you on its grid: only if you said yes, never for walking past the Union. In a room of your own nothing starts by itself: friends who meet on the Quad came for each other)
     if (this.joined && ev.k === 'tag' && d > ev.r + 25) { this.joined = false; if (S.jobs.game && S.jobs.game.event) S.jobs.finish(true); }
     const by = inZone && !flying && ev.k === 'rally' && this.asked !== I.slot, card = (by ? 'by' : 'live') + I.slot;   // (asked once wherever you are, and once more when you turn up)
     if (!this.joined && S.playing() && !this.cards.has(card) && !S.jobs.busy() && !busy && left > 30) {

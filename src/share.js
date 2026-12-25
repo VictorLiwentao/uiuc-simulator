@@ -5,7 +5,7 @@
 // picker lists a shared spot first (spot() / arrived()), and a challenge puts the time to beat in the race HUD and on the
 // finish card for the rest of the visit (races.js reads challenge). Every parameter is checked (known courses only,
 // finite numbers kept on the map), then taken out of the address bar so a reload doesn't open the link again.
-import { COURSES, MODES, modeOf } from './fun/races.js';
+import { MODES, modeOf, netId, byNet } from './fun/races.js';
 import { fmtTime } from './fun/ui.js';
 import { shortName } from './spawns.js';
 import { isTouch } from './config.js';
@@ -17,7 +17,7 @@ const KEYS = ['race', 'game', 'beat', 'at'];
 // the games a friend can be dared to: where you start (as near as the campus is loaded first), the most anyone can score, and
 // what the friend did. One line here is all a game needs; its results card offers the button (ui.dare)
 export const DARES = {
-  bowl: { at: [5.5, -156.5], yaw: Math.PI, max: 300, did: (n) => `rolled ${n}` }, slap: { at: [-446.4, 193.4], yaw: Math.PI, max: 60000, did: (n) => `scored ${n}` },
+  bowl: { at: [5.5, -156.5], yaw: Math.PI, max: 300, did: (n) => `rolled ${n}` }, slap: { at: [-446.4, 193.4], yaw: Math.PI, max: 99999, did: (n) => `scored ${n.toLocaleString('en-US')}` },
   tag: { at: [1, -67.5], yaw: 0, max: 5000, did: (n) => `scored ${n}` },
   climb: { at: [-791.5, 667.5], yaw: 0, max: 100, did: (n) => (n >= 100 ? 'rang the bell at the top' : `climbed ${n} m`) }, tower: { at: [0.8, 506.5], yaw: 0, max: 2000000, did: (n) => `scored ${n.toLocaleString()}` },
 };
@@ -25,7 +25,7 @@ export const DARES = {
 export function linkedSpot(search = location.search) {
   const q = new URLSearchParams(search), race = q.get('race'), at = q.get('at'), D = DARES[q.get('game')];
   if (D) return { x: D.at[0], z: D.at[1] };
-  if (race != null) { const c = COURSES.find(x => x.id === race); return c ? { x: c.pad[0], z: c.pad[1] } : null; }
+  if (race != null) { const c = byNet(race); return c ? { x: c.pad[0], z: c.pad[1] } : null; }
   if (at != null) { const v = at.split(',').map(Number); return v.length >= 2 && Number.isFinite(v[0]) && Number.isFinite(v[1]) ? { x: v[0], z: v[1] } : null; }
   return null;
 }
@@ -73,10 +73,10 @@ export class Share {
     if (id != null) {
       if (Object.hasOwn(DARES, id)) { const b = Math.floor(Number(q.get('beat'))), beat = q.has('beat') && b > 0 && b <= DARES[id].max ? b : null; this.challenge = { id, beat }; this.pending = { kind: 'game', id, beat }; }
     } else if (race != null) {
-      const c = COURSES.find(x => x.id === race);
+      const c = byNet(race);
       if (c) {
-        // a time no one could do (under half of gold) or over the five-minute limit is left out; the race still stands
-        const b = Number(q.get('beat')), beat = q.has('beat') && Number.isFinite(b) && b >= c.medals[0] * 0.5 && b <= 300 ? Math.round(b * 100) / 100 : null;
+        // (a time from an older layout of the course says nothing about this one.) A time no one could do (under half of gold) or over the five-minute limit is left out; the race still stands
+        const b = Number(q.get('beat')), beat = q.has('beat') && race === netId(c) && Number.isFinite(b) && b >= c.medals[0] * 0.5 && b <= 300 ? Math.round(b * 100) / 100 : null;
         this.challenge = { id: c.id, beat };
         this.pending = { kind: 'race', c, beat };
       }
@@ -126,6 +126,7 @@ export class Share {
     }
     if (p.kind === 'game') { const e = this.g.fun.games.get(p.id); return { kick: `A challenge · ${e.name}`, text: p.beat ? `A friend ${DARES[p.id].did(p.beat)}. Beat it!` : `A friend sent you a game: ${e.name}.`, play: 'Play', sub: e.place }; }
     const s = this.spot();
+    if (this.g.mp && this.g.mp.code) return { kick: 'A friend is waiting', text: `Come along! Your friend is ${s.name ? 'near ' + (/^(Main|South|Bardeen) Quad|Union$|^Alma Mater|^Main Library|Plots$|Arboretum$/.test(s.name) ? 'the ' : '') + s.name : 'on campus'}.`, play: 'Join them', sub: 'You start right next to each other' };
     return { kick: 'A shared spot', text: `A friend sent you a spot ${s.name ? 'near ' + s.name : 'on campus'}.`, play: 'Play', sub: 'Start right where they were' };
   }
   // the title card's Play: start at the race pad (and the race starts) or at the spot
@@ -154,7 +155,7 @@ export class Share {
   base() { return LIVE ? SITE : location.origin + location.pathname; }
   // a finished race: "beat my time"
   race(c, t, anchor) {
-    const url = `${this.base()}?race=${encodeURIComponent(c.id)}&beat=${(+t).toFixed(2).replace(/\.?0+$/, '')}`;
+    const url = `${this.base()}?race=${encodeURIComponent(netId(c))}&beat=${(+t).toFixed(2).replace(/\.?0+$/, '')}`;
     return this.send('race', url, `I finished ${c.name} in ${fmtTime(t)} in UIUC Simulator. Beat it!`, anchor);
   }
   // a finished game: "beat my score"

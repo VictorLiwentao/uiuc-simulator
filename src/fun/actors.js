@@ -44,18 +44,23 @@ class Actor {
   }
   show(ride = null) {
     this.prepare(ride); this.on = true; this.ride = ride; if (this.board) this.board.visible = ride === 'board'; if (this.bike) this.bike.visible = ride === 'bike';
-    const R = this.char.root; R.position.set(0, 0, 0); R.rotation.set(0, 0, 0); this.lean.rotation.set(0, 0, 0); this.a = 0; this.waveT = 0; this.last = null;
+    const R = this.char.root; R.position.set(0, 0, 0); R.rotation.set(0, 0, 0); this.lean.rotation.set(0, 0, 0); this.lean.position.set(0, 0, 0); this.a = 0; this.waveT = 0; this.last = null;
     for (const g of this.char.legs) { g.hip.rotation.set(0, 0, 0, 'XYZ'); g.knee.rotation.set(0, 0, 0); g.foot.rotation.set(0, 0, 0, 'XYZ'); }
     return this;
   }
   hide() { this.on = false; this.obj.visible = false; }
+  // d metres from the camera: how much of them is drawn, their shadow, and their name (fine: a game with many of them, seen from
+  // above, asks for the finest body only that close by)
+  near(d) {
+    const cam = this.g.camera; this.char.setLod(d < (this.fine || 26) ? 0 : d < 55 ? 1 : 2); const sh = d < 30; if (sh !== this.shadow) { this.shadow = sh; this.obj.traverse(o => { if (o.isMesh) o.castShadow = sh; }); }
+    const T = this.tag; T.visible = d > 3 && d < (this.tagFar || 90) && !this.quiet;
+    if (T.visible) { const h = TAG * 2 * Math.tan(cam.fov * Math.PI / 360) / ((cam.zoom || 1) * innerHeight); T.scale.set(h * 4, h, 1); T.material.opacity = Math.min(1, (d - 2.5) / 3) * (d > 60 ? 0.6 : 1); }
+  }
   // put them somewhere, moving at v m/s, turning rate (rad/s) leans them. tagFar: the name shows from here to there
   at(dt, x, y, z, facing, v = 0, turn = 0, air = 0) {
     const g = this.g, cam = g.camera, C = this.char; this.t += dt; this.facing = facing;
     this.obj.visible = this.on && this.ready; if (!this.obj.visible) { this.pos.set(x, y, z); return; }
-    const d = Math.hypot(cam.position.x - x, cam.position.y - y, cam.position.z - z);
-    C.setLod(d < (this.near || 26) ? 0 : d < 55 ? 1 : 2);   // (near: a game with many of them, seen from above, asks for the finest body only close by)
-     const sh = d < 30; if (sh !== this.shadow) { this.shadow = sh; this.obj.traverse(o => { if (o.isMesh) o.castShadow = sh; }); }
+    const d = Math.hypot(cam.position.x - x, cam.position.y - y, cam.position.z - z); this.near(d);
     this.pos.set(x, y, z); this.obj.rotation.y = Math.PI - facing;
     this.a += (Math.max(-0.5, Math.min(0.5, turn * v * 0.045)) - this.a) * Math.min(1, dt * 6); this.lean.rotation.z = this.a;
     if (this.ride === 'board') { const s = Math.min(1, v / 28); poseBoard(C, { t: this.t, crouch: 0.35 + 0.35 * s + Math.abs(this.a) * 0.5, lean: this.a, accel: 0, boost: s }); animateBoard(this.board, this.t, { speed01: s, alt: 3 }); }
@@ -66,8 +71,6 @@ class Actor {
       C.pose(this.phase, s01, this.t, air); if (this.waveT > 0) { this.waveT -= dt; waveArm(C, Math.max(0, this.waveT)); }
       const S = g.surface; if (S && !air) { this.pos.y = y + S.stand(x, z, Math.sin(this.obj.rotation.y), Math.cos(this.obj.rotation.y)); if (d < 25) plantFeet(C, footDims(C), S, this.feet); }
     }
-    const T = this.tag; T.visible = d > 3 && d < (this.tagFar || 90) && !this.quiet;
-    if (T.visible) { const h = TAG * 2 * Math.tan(cam.fov * Math.PI / 360) / ((cam.zoom || 1) * innerHeight); T.scale.set(h * 4, h, 1); T.material.opacity = Math.min(1, (d - 2.5) / 3) * (d > 60 ? 0.6 : 1); }
   }
 }
 export class Actors {

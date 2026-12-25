@@ -18,17 +18,17 @@ U.uBlkM = { value: new Float32Array(NS).fill(1) };
 U.uShops = { value: Array.from({ length: MAX_SHOPS }, () => new THREE.Vector4()) }; U.uShopN = { value: 0 };      // block-rooms.js
 // (landmark modules load as one comes near: their fronts and signs with them)
 let shopKey = -1; export function putShops(n) { if (n === shopKey) return; shopKey = n; const t = shopTable(); t.forEach((s, i) => U.uShops.value[i].fromArray(s)); U.uShopN.value = t.length; }
-U.uBlkCube = { value: null }; U.uBlkCubeP = { value: new THREE.Vector4(0, 3, 0, 0) };   // the street as the windows see it (block-probe.js); w: 1 once drawn
+U.uBlkBox = { value: new THREE.Vector3(90, 60, 28) }; U.uBlkCube = { value: null }; U.uBlkCubeP = { value: new THREE.Vector4(0, 3, 0, 0) };   // the street as the windows see it (block-probe.js); w: 1 once drawn
 
 if (typeof location !== 'undefined' && /[?&]debug/.test(location.search)) { window.__blkOn = U.uBlkOn; window.__blkCubeP = U.uBlkCubeP; window.__shops = () => shopTable().map(s => [...s.slice(0, 3).map(v => +v.toFixed(1)), ROOMS[s[3] % 16][0], s[3] >> 4]); }   // (tools switch parts off to time them)
-export function blkUniforms(shader) { if (RICH) for (const k of ['uBlkC', 'uBlkN', 'uBlkOn', 'uBlkMean', 'uBlkM', 'uBlkCube', 'uBlkCubeP', 'uShops', 'uShopN']) shader.uniforms[k] = U[k]; }
+export function blkUniforms(shader) { if (RICH) for (const k of ['uBlkC', 'uBlkN', 'uBlkOn', 'uBlkMean', 'uBlkM', 'uBlkCube', 'uBlkCubeP', 'uBlkBox', 'uShops', 'uShopN']) shader.uniforms[k] = U[k]; }
 
 // needs GLSL_NOISE (nzs, fbm3, hash12) and uNight before it
 export const GLSL_BLK = !RICH ? '' : `
 #define RICH
 uniform highp sampler2DArray uBlkC; uniform highp sampler2DArray uBlkN; uniform float uBlkOn; uniform vec3 uBlkMean[${NS}]; uniform float uBlkM[${NS}];
 ${GLSL_RICH}
-float gRich = 0.0;
+float gRich = 0.0, gTownW = 0.0;      // how rich here; 1 on the street of shops, 0 on campus, whose walls keep the colours they had
 vec3 blkC(vec2 m, int L) { return texture(uBlkC, vec3(m / uBlkM[L], float(L))).rgb; }
 vec3 blkD(vec2 m, int L) { return blkC(m, L) / uBlkMean[L]; }
 vec4 blkNR(vec2 m, int L) { vec3 t = texture(uBlkN, vec3(m / uBlkM[L], float(L))).rgb; vec2 n = t.xy * 2.0 - 1.0; return vec4(n, sqrt(max(0.0, 1.0 - dot(n, n))), t.z); }
@@ -66,11 +66,11 @@ vec3 panoRoom(vec3 o, vec3 d, float hw, float H, float D, float rid, bool shop, 
 }
 // what a pane shows of the street behind the viewer: the picture taken from the middle of it, looked up where the
 // reflected ray meets the fronts across the way (z), the ends (x) or the ground
-uniform samplerCube uBlkCube; uniform vec4 uBlkCubeP;
+uniform samplerCube uBlkCube; uniform vec4 uBlkCubeP; uniform vec3 uBlkBox;
 vec3 blkReflect(vec3 P, vec3 d, vec3 N, float pane) {
   vec3 h = vec3(hash12(vec2(pane, 1.7)), hash12(vec2(pane, 6.1)), hash12(vec2(pane, 3.3))) - 0.5;      // no two panes hang quite alike, and old glass ripples
   N = normalize(N + h * 0.018 + 0.006 * vec3(nzs(P.zy * 2.1) - 0.5, nzs(P.xy * vec2(1.3, 1.9)) - 0.5, nzs(P.yx * 1.7) - 0.5));
-  vec3 r = reflect(d, N), t3 = vec3((r.x > 0.0 ? 90.0 : -90.0), r.y > 0.0 ? 60.0 : -P.y, r.z > 0.0 ? 28.0 : -28.0) / (sign(r) * max(abs(r), 1e-3));
+  vec3 r = reflect(d, N), t3 = vec3((r.x > 0.0 ? uBlkBox.x : -uBlkBox.x), r.y > 0.0 ? uBlkBox.y : -P.y, r.z > 0.0 ? uBlkBox.z : -uBlkBox.z) / (sign(r) * max(abs(r), 1e-3));
   return textureLod(uBlkCube, P + r * min(t3.x, min(t3.y, t3.z)) - uBlkCubeP.xyz, 0.0).rgb;
 }
 `;
