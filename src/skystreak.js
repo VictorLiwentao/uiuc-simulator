@@ -212,7 +212,7 @@ export class SkyStreak {
     const f = g.fun;
     if (f && acorns > 0) setTimeout(() => { try { f.award(acorns, `Combo ×${mult}`, { noFx: true }); } catch { /* no acorns */ } }, 650);
     if (this.onBank) this.onBank({ score, mult, how, x: at.x, y: at.y, z: at.z });
-    if (stamps.length) setTimeout(() => { try { g.hud.toast('Passport stamp', `Combos: ${stamps.map(t => t.label).join(', ')}.`, 3600); } catch { /* no hud */ } }, 1500);
+    if (stamps.length) setTimeout(() => { try { g.hud.toast('Passport stamp', `Combos: ${stamps.map(t => t.label).join(', ')}.`, 3600, { ambient: true }); } catch { /* no hud */ } }, 1500);
   }
   // ------------------------------------------------------------------ per frame
   update(dt) {
