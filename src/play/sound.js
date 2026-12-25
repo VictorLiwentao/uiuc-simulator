@@ -19,6 +19,7 @@ export class PlaySound {
   fling(dur) { this.s.noise(0, 0.22, 700, 2200, 0.09, 'bandpass', 1.1); this.s.noise(0.1, dur * 0.8, 1500, 1100, 0.018, 'bandpass', 2.5); }
   caught() { this.s.noise(0, 0.05, 1100, 700, 0.13, 'bandpass', 0.9); this.s.tone(420, 0, 0.09, 'triangle', 0.05); }
   catch(n, air) { const f = 523 * Math.pow(2, PENTA[n % 5 === 0 ? 4 : (n - 1) % 5] / 12) * (n > 5 ? 2 : 1); this.s.noise(0, 0.05, 1300, 800, 0.16, 'bandpass', 0.9); this.s.tone(f, 0.02, 0.2, 'triangle', 0.09); this.s.tone(f * 1.5, 0.09, 0.26, 'triangle', 0.06); if (air) this.s.tone(f * 2, 0.16, 0.3, 'triangle', 0.05); }
+  star(n) { [84, 88, 91, 96].slice(0, 2 + n).forEach((m, i) => { this.s.bell(hz(m), 0.09, 0.4 + i * 0.09); this.s.tone(hz(m), 0.4 + i * 0.09, 0.4, 'triangle', 0.04); }); }
   // the chance encounters
   hey() { this.s.tone(hz(79), 0, 0.12, 'triangle', 0.07); this.s.tone(hz(86), 0.07, 0.2, 'triangle', 0.07); }
   count(go) { this.s.tone(go ? 1318 : 659, 0, go ? 0.5 : 0.18, 'square', 0.04); this.s.tone(go ? 659 : 330, 0, go ? 0.5 : 0.18, 'sine', 0.06); }
