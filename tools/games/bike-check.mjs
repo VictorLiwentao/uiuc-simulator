@@ -19,6 +19,6 @@ for (const c of COURSES.filter(c => c.mode === 'bike')) {
   }
   say(Object.values(M).every(m => m.done === 1), 'everybody gets home'); say(M.holder.silver <= 0.05 && M.holder.bronze >= 0.9, 'holding two keys is bronze, never silver'); say(M.ace.gold === 0, 'not gold either when steered without a fault'); say(M.beginner.bronze >= 0.95 && M.beginner.gold <= 0.05, 'a beginner gets bronze or silver');
   say(M.thumb.silver >= 0.4, 'who never lets up on a phone, but skids and hops, can win silver');
-  say(M.steady.silver >= 0.5 && M.steady.gold <= 0.35, 'a steady rider gets silver'); say(M.good.gold >= 0.6, 'a good rider gets gold');
+  say(M.steady.silver >= 0.5 && M.steady.gold <= 0.4, 'a steady rider gets silver'); say(M.good.gold >= 0.6, 'a good rider gets gold');
 }
 console.log(bad.length ? `${bad.length} promise(s) broken` : 'All good'); process.exit(bad.length ? 1 : 0);

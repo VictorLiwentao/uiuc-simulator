@@ -8,7 +8,7 @@ const PER = 7, FLOCKS = 2, N = PER * FLOCKS, SCARE = 4.6;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler(0, 0, 0, 'YXZ'), _c = new THREE.Color();
 // a part: colour by height or place, k: which part it moves with (0 body and feet, 1 left wing, 2 right wing, 3 neck and head)
 function part(g, k, col) { g = g.index ? g.toNonIndexed() : g; const P = g.attributes.position, a = new Float32Array(P.count * 3), b = new Float32Array(P.count).fill(k); for (let i = 0; i < P.count; i++) { _c.set(col(P.getX(i), P.getY(i), P.getZ(i))); a.set([_c.r, _c.g, _c.b], i * 3); } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setAttribute('aK', new THREE.BufferAttribute(b, 1)); g.deleteAttribute('uv'); return g; }
-function goose() {
+export function goose() {
   const body = new THREE.SphereGeometry(1, 12, 9); body.scale(0.135, 0.13, 0.29); { const P = body.attributes.position; for (let i = 0; i < P.count; i++) { const z = P.getZ(i); if (z < -0.1) P.setY(i, P.getY(i) * (1 - (-z - 0.1) * 1.6) + (-z - 0.1) * 0.35); } } body.translate(0, 0.33, 0); body.computeVertexNormals();
   const neck = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0.38, 0.2], [0, 0.5, 0.29], [0, 0.63, 0.3], [0, 0.72, 0.32]].map(p => new THREE.Vector3(...p))), 7, 0.038, 7), head = new THREE.SphereGeometry(1, 9, 7); head.scale(0.045, 0.045, 0.07); head.translate(0, 0.74, 0.345); const bill = new THREE.ConeGeometry(0.022, 0.075, 6); bill.rotateX(Math.PI / 2); bill.translate(0, 0.73, 0.44);
   const wing = (s) => { const g = new THREE.BufferGeometry(), v = [[0.08, 0.4, 0.17], [0.08, 0.4, -0.14], [0.42, 0.42, 0.15], [0.4, 0.42, -0.17], [0.78, 0.42, -0.02], [0.72, 0.42, -0.2]]; g.setAttribute('position', new THREE.Float32BufferAttribute(v.flatMap(([x, y, z]) => [x * s, y, z]), 3)); g.setIndex(s > 0 ? [0, 1, 2, 2, 1, 3, 2, 3, 4, 4, 3, 5] : [0, 2, 1, 2, 3, 1, 2, 4, 3, 4, 5, 3]); g.computeVertexNormals(); return g; };
@@ -17,7 +17,7 @@ function goose() {
     part(wing(1), 1, (x) => (x > 0.5 ? '#3f362c' : '#776450')), part(wing(-1), 2, (x) => (x < -0.5 ? '#3f362c' : '#776450')), part(leg(1), 0, () => dark), part(leg(-1), 0, () => dark), part(foot(1), 0, () => dark), part(foot(-1), 0, () => dark)]);
 }
 // n birds of one shape, drawn at once: { m: the mesh, aF: what each is doing (see the shader), uT: the time }
-function birds(g, geo, n, name) {
+export function birds(g, geo, n, name) {
   const aF = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), uT = { value: 0 }; geo.setAttribute('aF', aF);
   const mt = fogify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: THREE.DoubleSide }), (sh) => { sh.uniforms.uT = uT;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>

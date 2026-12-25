@@ -599,7 +599,7 @@ export class Squirrels {
       this.place(s, 1); s.q.copy(s.qT);
     }
     this.g.music && this.g.music.stinger('rare');
-    this.acts.hud.toast('A rustle in the leaves', 'Something white and spotted is coming down a tree on the Main Quad…');
+    this.acts.hud.toast('A rustle in the leaves', 'Something white and spotted is coming down a tree on the Main Quad…', undefined, { ambient: true });
   }
   // On a squirrel lawn with (nearly) every squirrel in its nest, say why (once until they come back out), so an empty Quad never
   // reads as a broken quest

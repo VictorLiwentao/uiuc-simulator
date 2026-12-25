@@ -138,6 +138,7 @@ export class Activities {
   }
   load() { try { return JSON.parse(localStorage.getItem('uiuc.journal') || '{}'); } catch { return {}; } }
   save() { localStorage.setItem('uiuc.journal', JSON.stringify(this.state)); }
+  quad(text) { if (!this.isDone('walk')) this.done('walk', 'Walked the Quad', text); this.walk.foel = this.walk.union = -1e9; }   // (said once: whoever goes to and fro there knows)
   done(id, title, text) {
     this.state.done = this.state.done || {};
     const first = !this.state.done[id];
@@ -349,8 +350,8 @@ export class Activities {
   // ------------------------------------------------------------------ places
   onPlace(p) {
     const now = this.g.t;
-    if (p.name === 'Illini Union') { if (now - this.walk.foel < 420) this.done('walk', 'Walked the Quad', 'Foellinger to the Union, the classic walk. The whole quad, end to end.'); this.walk.union = now; }
-    if (p.name === 'Foellinger Auditorium') { if (now - this.walk.union < 420) this.done('walk', 'Walked the Quad', 'Union to Foellinger, the classic walk down the Main Quad.'); this.walk.foel = now; }
+    if (p.name === 'Illini Union') { if (now - this.walk.foel < 420) this.quad('Foellinger to the Union, the classic walk. The whole quad, end to end.'); this.walk.union = now; }
+    if (p.name === 'Foellinger Auditorium') { if (now - this.walk.union < 420) this.quad('Union to Foellinger, the classic walk down the Main Quad.'); this.walk.foel = now; }
     if (p.name === 'Memorial Stadium') { this.state.stadium = true; this.save(); }
     if (p.name === 'State Farm Center') { this.state.sfc = true; this.save(); }
     if (this.state.stadium && this.state.sfc && !this.isDone('gameday')) this.done('gameday', 'Game day', 'Memorial Stadium and State Farm Center: Illini country. (Full game days are coming in a later version.)');

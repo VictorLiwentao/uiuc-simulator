@@ -150,12 +150,12 @@ export class SkyStreak {
     if (this.st !== 'off' && ((M.link && this.lastK === kind) || (M.cd && this.T - this.at[kind] < M.cd))) return;
     if (this.st === 'off') this.begin();
     else if (this.st === 'roof') { this.st = 'live'; if (kind !== 'touch') this.add('touch'); }   // off the roof again before it banked
-    const H = this.hist, h = this.hi, over = GROUND[kind] && [1, 2, 3].every((i) => H[(h + 5 - i) % 5] === kind);   // (the same on foot a fourth time in a row still scores a little, but keeps nothing going)
+    const H = this.hist, h = this.hi, over = M.auto && [1, 2, 3].every((i) => H[(h + 5 - i) % 5] === kind);   // (what goes on without you, a fourth time in a row, still scores a little but keeps nothing going)
     let p = pts ?? M.pts, ch = LINK, fresh = false;
     if (!M.link) {
       let rep = 0;
       for (let i = 0; i < 5; i++) if (this.hist[i] === kind) rep++;
-      p = Math.round(p * DECAY[Math.min(rep, DECAY.length - 1)]);
+      if (!M.own) p = Math.round(p * DECAY[Math.min(rep, DECAY.length - 1)]);
       const c = ++this.cnt[kind]; ch = 1 / c; fresh = c === 1;
       this.hist[this.hi] = kind; this.hi = (this.hi + 1) % 5;
     }
@@ -212,7 +212,7 @@ export class SkyStreak {
     const f = g.fun;
     if (f && acorns > 0) setTimeout(() => { try { f.award(acorns, `Combo ×${mult}`, { noFx: true }); } catch { /* no acorns */ } }, 650);
     if (this.onBank) this.onBank({ score, mult, how, x: at.x, y: at.y, z: at.z });
-    if (stamps.length) setTimeout(() => { try { g.hud.toast('Passport stamp', `Combos: ${stamps.map(t => t.label).join(', ')}.`, 3600); } catch { /* no hud */ } }, 1500);
+    if (stamps.length) setTimeout(() => { try { g.hud.toast('Passport stamp', `Combos: ${stamps.map(t => t.label).join(', ')}.`, 3600, { ambient: true }); } catch { /* no hud */ } }, 1500);
   }
   // ------------------------------------------------------------------ per frame
   update(dt) {
