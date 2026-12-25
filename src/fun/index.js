@@ -14,13 +14,9 @@ import { Shop } from './shop.js';
 import { Secrets } from './secrets.js';
 import { Tabs } from './tabs.js';
 import { Games } from './games.js';
-import { QuadTag } from '../tag/index.js';
 import { WallRun } from '../wall/index.js';
 import { Planets } from '../planets/index.js';
-import { TowerGame } from '../tower/index.js';
-import { LongLane } from '../lane/index.js';
-import { HighTide } from '../tide/index.js';
-import { BreakTheIce } from '../rink/index.js';
+import { Soon, LATER, fetchGames } from './soon.js';
 import { bus } from '../bus.js';
 import { LADDER } from '../degree/ladder.js';
 
@@ -42,7 +38,7 @@ export class Fun {
     this.golf = new DiscGolf(this);
     this.room = null;   // (room: the game inside a building that has your hands, ../interiors/playmode.js)
     this.secrets = new Secrets(this);
-    this.wall = new WallRun(this); this.tower = new TowerGame(this); this.planets = new Planets(this); this.lane = new LongLane(this); this.tide = new HighTide(this); this.rink = new BreakTheIce(this); this.tag = new QuadTag(this);
+    this.wall = new WallRun(this); this.planets = new Planets(this); for (const id in LATER) this[id] = new Soon(this, id);
     this.stages = [this.wall, this.tower, this.lane, this.tide, this.rink, this.tag, this.planets];   // games that take the whole screen: each has on, prompt(P), update(dt)
     this.games = new Games(this);   // (every game with its badge, record and way there: one entry each)
     this.tabs = new Tabs(this);
@@ -53,6 +49,7 @@ export class Fun {
     const d = { v: 1, pts: 0, earned: 0, quests: {}, races: {}, songs: {}, golf: { best: null, holes: {}, rounds: 0 }, owned: [], eq: {}, secrets: {}, pinto: 0, stats: {} };
     try { const s = JSON.parse(localStorage.getItem(KEY) || '{}'); return { ...d, ...s, golf: { ...d.golf, ...(s.golf || {}) } }; } catch { return d; }
   }
+  fetchGames() { return fetchGames(this); }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.s)); } catch { /* private mode / full */ } }
   // where you stand on the way to your degree (src/degree), so the shop, the quests tab and the passport all say the same
   standing() { return this.g.degree ? this.g.degree.stand() : { n: 1, S: LADDER[0], next: LADDER[1], left: LADDER[1].h, k: 0 }; }

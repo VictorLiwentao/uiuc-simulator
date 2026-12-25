@@ -1,4 +1,5 @@
 // Menu tabs (Quests, Games, Shop) and the fun layer's icons on the minimap and the big map.
+import { TOWER } from './spots.js';
 import { ACORN, fmtTime, esc } from './ui.js';
 import { COURSES, modeOf } from './races.js';
 import { SONGS } from './chimehero.js';
@@ -110,7 +111,7 @@ export class Tabs {
         <div style="margin-top:12px"><button class="gm-btn" data-go="-80.5,-246" data-n="Altgeld Hall">Go to Altgeld</button></div></div>
       <div class="gm-card"><h3>The Full Peal · the bell tower</h3><div class="gm-note" style="margin-bottom:8px">Bricks fall from the bells into the gap of the tower on the South Quad. Fill rows to ring them, and land the little gold bells where the tower asks to keep its song going.</div>
         <div class="fg-song"><span style="flex:1">Best score</span><b>${((S.tower || {}).best || 0).toLocaleString()}</b></div><div class="fg-song"><span style="flex:1">Most rows</span><b>${(S.tower || {}).rows || 0}</b></div><div class="fg-song"><span style="flex:1">Medal</span><span>${medal((S.tower || {}).medal)}</span></div>
-        <div style="margin-top:12px"><button class="gm-btn" data-go="${fun.tower.spot.x},${fun.tower.spot.z}" data-n="McFarland Bell Tower">Go to the bell tower</button></div></div>
+        <div style="margin-top:12px"><button class="gm-btn" data-go="${TOWER.x},${TOWER.z}" data-n="McFarland Bell Tower">Go to the bell tower</button></div></div>
       <div class="gm-card"><h3>Quad disc golf · par ${PAR}</h3><div style="display:flex;gap:16px;margin:6px 0 12px"><div><div class="gm-big">${G.best ?? '–'}</div><div class="gm-note" style="margin:0">Course record</div></div><div><div class="gm-big">${G.rounds || 0}</div><div class="gm-note" style="margin:0">Rounds</div></div></div>
         <div class="fg-holes">${HOLES.map((h, i) => `<div><span>${i + 1}</span><b>${G.holes[i + 1] ?? '–'}</b><span style="opacity:.6">par ${h.par}</span></div>`).join('')}</div>
         <div class="gm-note">Hold ${isTouch ? 'Throw' : 'F or the mouse button'}, let go, and ride the disc: ${isTouch ? 'the stick steers' : 'A / D steer'}. Brush the elms and it flies on.</div>

@@ -4,11 +4,9 @@
 // places ([[x, z], ...]) for a game played in several; the first is where Go takes you, unless `go` says otherwise.
 // door: 'interior key' and spot: 'spot id' for a game inside a building: Go walks you in and up to it.
 // map: false keeps it off the maps.
-import { SPOT as LANE } from '../lane/index.js';
-import { SPOT as TIDE } from '../tide/index.js';
+import { LANE, TIDE, TOWER, TAG_PAD } from './spots.js';
 import { COURSES, modeOf } from './races.js';
 import { HOLES, PAR } from './discgolf.js';
-import { PAD as TAG_PAD } from '../tag/index.js';
 import { fmtTime } from './ui.js';
 import { SPOT } from '../planets/index.js';
 import { WORLDS, pieces } from '../planets/world/list.js';
@@ -53,7 +51,7 @@ export class Games {
     this.add({ id: 'slap', name: 'Break the Ice', place: 'Ice Arena', blurb: 'Old 31, a giant goalie made of ice, has not let one in since 1931. Break him.', icon: 'slap', door: 'ice-arena', spot: 'slap', record: () => { const r = s().rink || {}; return r.best ? `Best ${r.best.toLocaleString('en-US')}${r.medal && r.medal !== 'none' ? ` · ${r.medal}` : ''}` : ''; } });
     this.add({ id: 'climb', name: 'High Tide', place: 'ARC, outdoor pool', blurb: 'The pool will not stop filling. Leap from hold to hold, a hundred meters up. A new wall every day.', icon: 'climb', at: [TIDE.x, TIDE.z], record: () => { const r = s().tide || {}; return r.time ? `Bell in ${r.time.toFixed(1)} s` : r.best ? `Best ${r.best} m` : ''; } });
     this.add({ id: 'planet', name: 'Worlds in the telescope', place: 'The Observatory', blurb: `Four big round worlds to run, swing and jump around, with ${GLASS} pieces of glass to find.`, icon: 'planet', at: [SPOT.x, SPOT.z - 1], record: () => { const n = pieces(s()), r = (s().planets || {}).quad; return [n ? `${n} of ${GLASS} pieces` : '', r && r.time ? `Four Moons ${fmtTime(r.time)}` : ''].filter(Boolean).join(' · '); } });
-    this.add({ id: 'tower', name: 'The Full Peal', place: 'McFarland Bell Tower, South Quad', blurb: 'Bricks fall from the bells. Fill the rows to ring them.', icon: 'blocks', at: () => [fun.tower.spot.x, fun.tower.spot.z], record: () => { const r = s().tower || {}; return r.best ? `Best ${r.best.toLocaleString()} · ${r.rows || 0} rows` : ''; } });
+    this.add({ id: 'tower', name: 'The Full Peal', place: 'McFarland Bell Tower, South Quad', blurb: 'Bricks fall from the bells. Fill the rows to ring them.', icon: 'blocks', at: () => [TOWER.x, TOWER.z], record: () => { const r = s().tower || {}; return r.best ? `Best ${r.best.toLocaleString()} · ${r.rows || 0} rows` : ''; } });
     this.add({ id: 'bell', name: 'Chime Hero', place: 'Altgeld Hall', blurb: 'Play the tower\'s bells over the whole campus.', icon: 'bell', at: [-81.5, -244.9], go: () => fun.tabs.go(-80.5, -243, 'Altgeld Hall'), record: () => { const n = Object.values(s().songs || {}).filter(x => x && x.best).length; return n ? `${n} song${n > 1 ? 's' : ''} played` : ''; } });
   }
   add(e) { const i = this.list.findIndex(x => x.id === e.id); if (i >= 0) this.list[i] = e; else this.list.push(e); return e; }

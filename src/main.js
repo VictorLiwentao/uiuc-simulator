@@ -719,6 +719,7 @@ async function boot() {
   // Ready only now that the title is up and its first picture drawn: until here, whatever goes wrong still says so and
   // offers another try (start.js).
   window.__ready = true; stats.noteReady();
+  setTimeout(() => game.fun.fetchGames().catch((e) => console.warn('games', e)), 900);   // (the full-screen games: the title did not wait for them, fun/soon.js)
   if (window.__tabTitle) window.__tabTitle('ready');   // (a tab in the background says so in its title: index.html)
 }
 

@@ -10,7 +10,7 @@ import { TidePlay, MEDALS, TOP, BELL, DUCKS, TUBE, choose, route, wallOf } from 
 import { LIFT, clear, makeWall, makeHolds, dropHolds, makeNuts, makeWater, makeDots, makeRing, Drops } from './draw.js';
 import { TideSound } from './sound.js';
 
-export const SPOT = { x: -791.5, z: 667.5, yaw: Math.PI };        // on Peabody Drive, in front of the outdoor pool
+import { TIDE as SPOT } from '../fun/spots.js';
 const AT = { x: -789.5, z: 692 };                                 // the wall stands in the pool and looks west
 const K = (keys, finger) => [keys, finger], clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, near = (k, dt) => 1 - Math.exp(-k * dt), SC = 1.55, LONG = 2.02 * SC;
 const DUCK = '<svg viewBox="0 0 24 24" width="26" height="26"><path fill="#ffd21f" d="M3 13c0 5 4 7 9 7s9-3 9-7c0-2-1-3-3-3 1-1 1.500-2 1.500-3.500A4.500 4.500 0 0 0 10.500 6c0 2 .5 3 .5 4.500C8 11.500 5 11 3 13z"/><path fill="#ff7a1a" d="M19 6.500l4 .6-4 1.800z"/><circle cx="16.300" cy="5.800" r="1.100" fill="#1a1410"/></svg>';

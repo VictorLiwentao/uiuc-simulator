@@ -18,7 +18,7 @@ for (const [id, s] of Object.entries(SIGNS)) { ok(s.say.length >= 12 && s.say.le
 const at = (id) => D.find(m => m.id === id), known = (id, i, x, z) => { const a = at(id) && at(id).places[i]; ok(a && Math.hypot(a.spot[0] - x, a.spot[1] - z) < 0.2, `${id}: places.json knows where it starts (moved? node tools/signs/dump.mjs)`); };
 const C = JSON.parse(fs.readFileSync(new URL('../workers/stats/src/courses.json', import.meta.url))).courses;
 for (const mode of ['board', 'bike', 'suit']) { const pads = Object.values(C).filter(c => (c.mode || 'board') === mode).map(c => c.stand || c.pad); ok(at(mode).places.length === pads.length, `${mode}: every start pad`); for (const [x, z] of pads) ok(at(mode).places.some(a => Math.hypot(a.spot[0] - x, a.spot[1] - z) < 0.2), `${mode}: places.json knows the pad at ${x}, ${z}`); }
-{ const { HOLES } = await import('../src/fun/disc-flight.js'); known('golf', 0, HOLES[0].tee[0] + 1, HOLES[0].tee[1] - 1); const t = src('tag/index.js').match(/PAD = \[([-\d.]+), ([-\d.]+)\]/); known('tag', 0, +t[1], +t[2]); }
+{ const { HOLES } = await import('../src/fun/disc-flight.js'); known('golf', 0, HOLES[0].tee[0] + 1, HOLES[0].tee[1] - 1); const { TAG_PAD } = await import('../src/fun/spots.js'); known('tag', 0, ...TAG_PAD); }
 for (const m of D) for (const a of m.places) { const [x, z] = anchor(m.id, a.spot); ok(Math.hypot(x - a.sign[0], z - a.sign[1]) < 0.3, `${m.id}: places.json was made with this place for its sign (node tools/signs/dump.mjs)`); ok(Math.hypot(x - a.spot[0], z - a.spot[1]) < FOLD[0], `${m.id}: hangs over the place it is about`); }
 
 // ---- clear of each other, whichever pad is next, and over its own roof from any distance

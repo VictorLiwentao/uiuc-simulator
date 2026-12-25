@@ -1,6 +1,7 @@
 // The Full Peal: the falling-brick game in the gap of the McFarland bell tower. play.js has the rules, songs.js what the
 // tower asks for, draw.js the bricks, the bells and the lights, sound.js the bells' voices. This file is the way in and
 // out, the camera, the controls, the words on screen, the result, and the lights your best round leaves on the tower.
+import { TOWER } from '../fun/spots.js';
 import * as THREE from 'three';
 import { isTouch } from '../config.js';
 import { byHand } from '../input.js';
@@ -64,7 +65,7 @@ export class TowerGame {
     this.fun = fun; this.g = fun.g; this.on = false; this.t = 0; const g = this.g;
     const grp = this.at = new THREE.Group(); grp.name = 'tower-game'; grp.position.set(CX, 0, CZ); grp.rotation.y = PHI; g.scene.add(grp);
     const mk = this.mark = fun.fx.marker('♪', 0.045); mk.visible = false; mk.position.set(CX, 3.4, CZ + FACE * 6.6); g.scene.add(mk);
-    this.spot = { x: CX, z: CZ + FACE * 7.2, yaw: FACE > 0 ? 0 : Math.PI };
+    this.spot = TOWER;
   }
   get rec() { const s = this.fun.s; return s.tower || (s.tower = {}); }
   prompt(P) {

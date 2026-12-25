@@ -6,7 +6,7 @@
 //     than two short ones. They climb out again and run.
 //   · A long chain is slower, and from the middle of the round somebody comes to break it (Red Rover!): only you can stop them.
 //   · Everyone has a habit (KIND) and shows it. When the clock stops, a chain still has a moment to reach the leaves.
-export const ARENA = { x: 6, z: -34, r: 17 };                    // on the open lawn of the Main Quad, clear of elms, lamps and the people who live there
+import { TAG_ARENA as ARENA } from '../fun/spots.js'; export { ARENA };
 export const TIME = 80, LAST = 6;                               // s a round takes; s a chain has after the bell
 export const PILE = { r: 2.5, h: 1.75 };                        // the big one
 export const HEAPS = [[-10.6, -3.4], [8.6, -9.2], [4.4, 11.4]].map(([x, z]) => ({ x, z, r: 1.55 }));       // somewhere to hide

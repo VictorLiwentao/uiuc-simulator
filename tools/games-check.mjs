@@ -54,8 +54,8 @@ await part('disc golf', async () => {
 // the ghost server believes (workers/stats/src/ghosts.js)
 await part('starts', async () => {   // nothing stands on, beside or behind a place a game starts from
   const { startFaults } = await import('../src/fun/start-rules.js'), { HOLES } = await import('../src/fun/disc-flight.js'), D = new Map(JSON.parse(fs.readFileSync(new URL('./games/starts.json', import.meta.url))).starts.map(s => [s.id, s]));
-  const C = JSON.parse(fs.readFileSync(new URL('../workers/stats/src/courses.json', import.meta.url))).courses, pad = fs.readFileSync(new URL('../src/tag/index.js', import.meta.url), 'utf8').match(/PAD = \[([-\d.]+), ([-\d.]+)\]/);
-  const all = [...Object.entries(C).map(([id, c]) => ['race ' + id, ...(c.stand || c.pad), 3]), ...HOLES.map((h, i) => ['tee ' + (i + 1), ...h.tee, 0]), ['tag', +pad[1], +pad[2], 0]]; ok(all.length > 10, 'every start is looked at');
+  const C = JSON.parse(fs.readFileSync(new URL('../workers/stats/src/courses.json', import.meta.url))).courses, { TAG_PAD } = await import('../src/fun/spots.js');
+  const all = [...Object.entries(C).map(([id, c]) => ['race ' + id, ...(c.stand || c.pad), 3]), ...HOLES.map((h, i) => ['tee ' + (i + 1), ...h.tee, 0]), ['tag', ...TAG_PAD, 0]]; ok(all.length > 10, 'every start is looked at');
   // (a new layout is a new course to the server, crit-2, at the same place: races.js netId. One that leaps off a roof has nothing on the ground to look at)
   const place = (id) => id.replace(/^(race .*)-\d+$/, '$1'), roof = new Set(fs.readFileSync(new URL('../src/fun/races.js', import.meta.url), 'utf8').split('\n').map(l => l.match(/^ *\{ id: '(\w+)'.* from: \[[-\d.]+, ([\d.]+), /)).filter(m => m && +m[2] > 3).map(m => 'race ' + m[1]));
   for (const [id, x, z, n] of all) { if (roof.has(place(id)) && !(C[id.slice(5)] || {}).stand) continue; const s = D.get(place(id));

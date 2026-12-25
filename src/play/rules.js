@@ -1,7 +1,7 @@
 // The small toys of the campus, as rules only (no three.js, no world): heaps of leaves to burst, edges to slide along,
 // slacklines to bounce on, and what a tap on the hoverboard does. The places are places.js (tools/play/place.mjs), the
 // looks and the hands-on part index.js. npm run play checks this file and the places against the dumped campus.
-import { PILES, RAILS, SLACKS } from './places.js'; import { ARENA } from '../tag/play.js';
+import { PILES, RAILS, SLACKS } from './places.js'; import { TAG_ARENA as ARENA } from '../fun/spots.js';
 
 const hyp = Math.hypot, CELL = 24;
 // ---------------------------------------------------------------- the places, by cell

@@ -11,7 +11,7 @@ import { TagPlay, ARENA, PILE, HEAPS, MEDALS, CAST, LAST, DIVE, lift } from './p
 import { makeField, makeHeap, makeMarks, paintHeap, Leaves, squash } from './draw.js';
 import { TagSound } from './sound.js';
 
-export const PAD = [1, -70];
+import { TAG_PAD as PAD } from '../fun/spots.js';
 const WHO = [0, 2, 3, 1, 4, 5, 6, 7];                             // which of ../fun/actors.js PLAYERS plays the i-th of CAST
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, near = (k, dt) => 1 - Math.exp(-k * dt), hyp = Math.hypot, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), any = (L) => L[Math.floor(Math.random() * L.length)], cap = (t) => t[0].toUpperCase() + t.slice(1);
 const TEASE = ['Over here!', 'Too slow!', 'Catch me!', 'Yoo-hoo!', 'Nice try!', 'I had a nap!'], JOIN = { sprint: 'Fast, but soon out of breath', hide: 'Hides in the leaves', rover: 'Runs through your chain', champ: 'Your pile counts double' }, SMALL = ['You got me!', 'Hey!', 'Fine!', 'Oh, all right.', 'Aw!'], RUNS = ['', '', 'Two in a row!', 'Three in a row!', 'Four in a row!', 'Five in a row!', 'Unstoppable!'];

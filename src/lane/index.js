@@ -9,7 +9,7 @@ import { LanePlay, FRAMES, MEDALS, P as RULES, total, aim } from './play.js';
 import { makeLane, makePins, makeBall, makeArrows, makeFence } from './draw.js';
 import { LaneSound } from './sound.js';
 
-export const SPOT = { x: 5.5, z: -159, yaw: 0 };   // below the Union's south terrace
+import { LANE as SPOT } from '../fun/spots.js';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, near = (k, dt) => 1 - Math.exp(-k * dt);
 const CSS = `
 .lane .fr { display: flex; gap: 4px; align-items: stretch; background: rgba(12,22,40,.84); border-radius: 18px; padding: 8px; } .lane .fr i { font-style: normal; width: calc(38px * var(--s)); display: flex; align-items: center; justify-content: center; border-radius: 10px; background: rgba(255,246,226,.1); font-size: calc(21px * var(--s)); font-weight: 900; font-variant-numeric: tabular-nums; }
