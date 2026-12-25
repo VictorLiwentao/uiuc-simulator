@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { Proto, randUnit, perpTo, treeMaterial, depthMaterial, FAR_SHAPE } from './trees.js';
 import { SLIM, SLIM_K } from './slimtree.js';
-import { inRich } from './block.js';
+import { inTown } from './block.js';
 
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -95,7 +95,7 @@ export function plantRich(trees, tex) {
   richMat = treeMaterial(tex, false, !!trees.quality.aa, true); richDepth = depthMaterial(tex, true);
   const first = trees.near.length, bag = KINDS.flatMap((K, i) => new Array(K.n).fill(i)); let n = 0;
   for (let i = 0; i < trees.x.length; i++) {
-    if (!inRich(trees.x[i], trees.z[i], 6)) continue; n++;
+    if (!inTown(trees.x[i], trees.z[i], 6)) continue; n++;
     const r = rng((Math.round(trees.x[i] * 10) * 73856093) ^ (Math.round(trees.z[i] * 10) * 19349663)); r(); r();
     const k = bag[Math.floor(r() * bag.length)], K = KINDS[k], b = 0.9 + r() * 0.2, bare = r();
     trees.k[i] = SLIM_K; trees.v[i] = first + k;

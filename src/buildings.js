@@ -1105,7 +1105,7 @@ void roofSurface(vec3 n, float code, float fw, out vec3 alb, out float rough) {
 void facadeCore(float fw, float fwr) {
   pEms = vec3(0.0); pMet = 0.0; pRgh = 0.9; fBump = vec3(0.0);
   #ifdef RICH
-    gRich = richAt(vBW.xz) * uBlkOn;
+    gRich = richAt(vBW.xz) * uBlkOn; gTownW = richTown(vBW.xz) ? 1.0 : 0.0;
   #endif
   vec3 n = normalize(vBN);
   float code = vInfo.w, wx = gPx.x, wy = gPx.y;
@@ -1346,7 +1346,7 @@ void facadeCore(float fw, float fwr) {
               if (g.y > bl) { ins = vec3(0.5, 0.48, 0.44) * mix(1.0, 0.72 + 0.28 * step(0.3, fract(g.y / 0.045)), 1.0 - smoothstep(0.003, 0.01, fw)) * (dayL * 0.9 + lamp * lit * 0.3 + 0.003); cover = true; }
             }
             #ifdef RICH
-            if (!cover && gRich > 0.5) {
+            if (!cover && gRich > 0.5 && gTownW > 0.5) {
               float rec = -1.0, sox = g.x - rcx, shw = rw; if (sk) rec = shopAt(vBW, Tn, sox, shw);
               ins = panoRoom(vec3(sox, g.y - ry0, 0.0), dl, shw, rH, rd, rid * 977.0, sk, rec) * (sk ? mix(1.0, 1.5, uNight) : mix(0.62, 0.05 + 1.35 * lit, uNight)) * 0.5 * mix(vec3(1.0), vec3(1.12, 0.96, 0.78), uNight); cover = true;
             }

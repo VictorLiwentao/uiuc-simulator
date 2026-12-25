@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { U, fogify } from '../env.js';
 import { mat } from '../folk/craft.js';
 import { piles, Cells } from './rules.js';
+import { GREEN_ON, LEAF_KIT, loadGreen } from '../block-green.js';
 
 const COLS = ['#c8641e', '#d98a24', '#e0ad35', '#a8401c', '#8f5a26', '#c24a1a', '#d9b04a', '#7e6a2c'];
 const FAR = 135, SLOTS = 12, NEAR = 46, BACK = 45;   // [m] heaps drawn, leaves drawn; [s] until a heap is back
@@ -17,10 +18,12 @@ export class Leaves {
     this.g = g; this.cells = new Cells(piles); this.up = new Map();   // heap -> { t, slot }: the ones that flew up
     this.per = low ? 80 : 170; const n = this.per * SLOTS; this.n = low ? 5 : SLOTS;
     let sd = 11; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-    const leaf = new THREE.BufferGeometry(); leaf.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.5, -0.27, 0.07, -0.08, 0, 0, 0, 0.27, 0.07, -0.08, 0, 0.04, 0.5, 0.17, 0.06, 0.22, -0.17, 0.06, 0.22], 3)); leaf.setIndex([0, 1, 2, 0, 2, 3, 1, 6, 2, 2, 5, 3, 6, 4, 2, 2, 4, 5]); leaf.computeVertexNormals();
+    // (on High a leaf is a photograph, and the heap a photograph of leaf litter: block-green.js)
+    const photo = this.photo = GREEN_ON, K = LEAF_KIT;
+    const leaf = photo ? K.geo() : new THREE.BufferGeometry(); if (!photo) { leaf.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -0.5, -0.27, 0.07, -0.08, 0, 0, 0, 0.27, 0.07, -0.08, 0, 0.04, 0.5, 0.17, 0.06, 0.22, -0.17, 0.06, 0.22], 3)); leaf.setIndex([0, 1, 2, 0, 2, 3, 1, 6, 2, 2, 5, 3, 6, 4, 2, 2, 4, 5]); leaf.computeVertexNormals(); }
     this.uP = { value: Array.from({ length: SLOTS }, () => new THREE.Vector4(-1, 0, 0, 0)) }; this.uO = { value: Array.from({ length: SLOTS }, () => new THREE.Vector4()) };
-    const mt = fogify(new THREE.MeshStandardMaterial({ roughness: 0.75, side: THREE.DoubleSide }), (sh) => {
-      sh.uniforms.uP = this.uP; sh.uniforms.uO = this.uO; snowy(sh, '.55');
+    const mt = fogify(new THREE.MeshStandardMaterial({ roughness: photo ? 0.62 : 0.75, side: THREE.DoubleSide, ...(photo ? { map: K.tex.leaves, alphaTest: 0.5, alphaToCoverage: !!g.quality.aa } : {}) }), (sh) => {
+      sh.uniforms.uP = this.uP; sh.uniforms.uO = this.uO; snowy(sh, '.55'); if (photo) { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aCell;').replace('#include <uv_vertex>', '#include <uv_vertex>\n  vMapUv = aCell + uv * .125;'); sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= 1.12;'); }
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
 attribute vec4 aV; attribute vec4 aR; attribute vec3 aH; uniform vec4 uP[${SLOTS}]; uniform vec4 uO[${SLOTS}];   // aV: how it flies, its slot; aR: chances; aH: where in the heap. uP: seconds since it went up (below 0: lying there), how it was hit, how full. uO: the heap's middle, its size
 mat3 lfTurn(float a, float b) { float c = cos(a), s = sin(a), d = cos(b), e = sin(b); return mat3(c, 0., -s, 0., 1., 0., s, 0., c) * mat3(1., 0., 0., 0., d, e, 0., -e, d); }
@@ -32,21 +35,24 @@ void lfGo() {
   float a = aR.x * 6.283 + (aR.y - .5) * 14. * d, b = (aR.z - .5) * 1.5 * (P.x < 0. ? 1. : .35 + up) + up * sin(t * (3. + 4. * aR.x) + aR.w * 6.) * 1.1; lfS = P.w;
   lfOff = O.xyz + vec3(r0.x + o.x, o.y, r0.z + o.z); lfM = lfTurn(a, b);
 }`).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  lfGo(); objectNormal = lfM * objectNormal;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed = lfM * (transformed * (.17 + .1 * aR.y) * lfS) + lfOff;');
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\n  transformed = lfM * (transformed * (${photo ? '.19 + .11' : '.17 + .1'} * aR.y) * lfS) + lfOff;`);
     });
     const L = this.leaves = new THREE.InstancedMesh(leaf, mt, n); L.name = 'play-leaves'; L.frustumCulled = false; L.receiveShadow = true; L.visible = false;
+    const cell = new Float32Array(n * 2), sets = [K.gold, K.gold, K.red, K.red, K.dry];
     const V = new Float32Array(n * 4), A = new Float32Array(n * 4), H = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
       const slot = Math.floor(i / this.per), a = R() * 6.283, r = Math.sqrt(R()) * 1.2, out = 0.7 + R() * 1.9; L.setMatrixAt(i, _m.identity());
-      L.setColorAt(i, _c.set(COLS[Math.floor(R() * COLS.length)]).multiplyScalar(0.8 + R() * 0.4)); H.set([Math.cos(a) * r, moundH(r) + 0.02 + R() * 0.08, Math.sin(a) * r], i * 3); V.set([Math.cos(a) * out, 3.2 + R() * 6.2, Math.sin(a) * out, slot], i * 4); A.set([R(), R(), R(), R()], i * 4);
+      if (photo) { const st = sets[Math.floor(R() * sets.length)]; K.cellOf(st[Math.floor(R() * st.length)][0], cell, i * 2); } L.setColorAt(i, (photo ? _c.set('#ffffff') : _c.set(COLS[Math.floor(R() * COLS.length)])).multiplyScalar(0.8 + R() * 0.4)); H.set([Math.cos(a) * r, moundH(r) + 0.02 + R() * 0.08, Math.sin(a) * r], i * 3); V.set([Math.cos(a) * out, 3.2 + R() * 6.2, Math.sin(a) * out, slot], i * 4); A.set([R(), R(), R(), R()], i * 4);
     }
+    if (photo) leaf.setAttribute('aCell', new THREE.InstancedBufferAttribute(cell, 2));
     leaf.setAttribute('aV', new THREE.InstancedBufferAttribute(V, 4)); leaf.setAttribute('aR', new THREE.InstancedBufferAttribute(A, 4)); leaf.setAttribute('aH', new THREE.InstancedBufferAttribute(H, 3)); L.count = this.per * this.n;
     // the heap itself: many small faces in the colours of leaves, so that from afar it reads as one
     const rings = [1.22, 1.08, 0.92, 0.76, 0.6, 0.45, 0.3, 0.15, 0.001], hg = new THREE.LatheGeometry(rings.map(r => new THREE.Vector2(r, moundH(r) - (r > 1.1 ? 0.1 : 0.05))), 26).toNonIndexed(), Q = hg.attributes.position, col = new Float32Array(Q.count * 3);
     for (let i = 0; i < Q.count; i++) { const x = Q.getX(i), y = Q.getY(i), z = Q.getZ(i), a = Math.atan2(z, x), k = 1 + 0.09 * Math.sin(a * 3) + 0.05 * Math.sin(a * 7 + 1), b = Math.sin(x * 23.1 + z * 9.7) * Math.sin(z * 19.3 - x * 5.1) * 0.045 * (y > 0.02 ? 1 : 0); Q.setXYZ(i, x * k, y * (1 + 0.1 * Math.sin(a * 5 + y * 9)) + b, z * k); }
     hg.computeVertexNormals();
-    for (let i = 0; i < Q.count; i += 3) { _c.set(COLS[Math.floor(R() * COLS.length)]).multiplyScalar(0.6 + R() * 0.45); for (let j = 0; j < 3; j++) col.set([_c.r, _c.g, _c.b], (i + j) * 3); } hg.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const hm = mat('cloth').clone(); fogify(hm, (sh) => snowy(sh, 'clamp(vNormal.y * .2 + .72, 0., 1.)'));
+    for (let i = 0; i < Q.count; i += 3) { _c.set(photo ? '#fff0dc' : COLS[Math.floor(R() * COLS.length)]).multiplyScalar(photo ? 1.05 : 0.6 + R() * 0.45); for (let j = 0; j < 3; j++) col.set([_c.r, _c.g, _c.b], (i + j) * 3); } hg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    if (photo) { const uv = new Float32Array(Q.count * 2); for (let i = 0; i < Q.count; i++) uv.set([Q.getX(i) / 1.35 + 0.3, Q.getZ(i) / 1.35 + Q.getY(i) * 0.35], i * 2); hg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); hg.deleteAttribute('normal'); hg.computeVertexNormals(); }
+    const hm = photo ? new THREE.MeshStandardMaterial({ map: K.tex.litter, vertexColors: true, roughness: 0.75 }) : mat('cloth').clone(); fogify(hm, (sh) => snowy(sh, 'clamp(vNormal.y * .2 + .72, 0., 1.)'));
     const M = this.mounds = new THREE.InstancedMesh(hg, hm, 128); M.name = 'play-mounds'; M.castShadow = M.receiveShadow = true; M.frustumCulled = false; M.count = 0; M.visible = false;
     g.scene.add(M, L); this.slot = new Array(this.n).fill(null); this.px = 1e9; this.pz = 0; this.t = 0; this.near = [];
   }
@@ -59,7 +65,7 @@ void lfGo() {
     this.mounds.count = n; this.mounds.visible = n > 0; this.mounds.instanceMatrix.needsUpdate = true;
     // the leaves go to the nearest; a heap keeps its slot while it is among them
     const want = l.filter(q => q[0] < NEAR).slice(0, this.n).map(q => q[1]); for (let i = 0; i < this.n; i++) if (this.slot[i] && !want.includes(this.slot[i])) this.slot[i] = null;
-    for (const o of want) { if (this.slot.includes(o)) continue; const i = this.slot.indexOf(null); if (i < 0) break; this.slot[i] = o; } this.write(); this.leaves.visible = want.length > 0;
+    for (const o of want) { if (this.slot.includes(o)) continue; const i = this.slot.indexOf(null); if (i < 0) break; this.slot[i] = o; } this.write(); this.leaves.visible = want.length > 0; if (this.photo && l.length) loadGreen(this.g.quality);
   }
   write() { for (let i = 0; i < this.n; i++) { const o = this.slot[i], P = this.uP.value[i]; if (!o) { P.set(-1, 0, 0, 0); continue; } const u = this.up.get(o.i); this.uO.value[i].set(o.x, this.y(o), o.z, o.r / 1.15); if (!u) P.set(-1, 0, 0, 1); else if (u.back) P.set(-1, 0, 0, u.back); else P.set(u.t, u.vx, u.vz, Math.min(1, Math.max(0, (BACK - u.t) / 3))); } }
   // the heap someone going from (x0, z0) to (x, z) at height y gets into, or null

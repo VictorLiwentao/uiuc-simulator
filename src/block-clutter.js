@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, fogify } from './env.js';
-import { RICH_ZONE, inRich } from './block.js';
+import { TOWN, inTown } from './block.js';
 import { GROUND } from './layers.js';
 import { plantGeo, PLANT, richMat, richDepth } from './block-trees.js';
 
@@ -179,7 +179,7 @@ export class Clutter {
   update(dt) { if (this.pigeons) this.pigeons.update(dt); }
   // may something r metres round stand here: on a walk or paving, off its middle, clear of doors and of all that stands
   clear(x, z, r, door = null, walk = 0.3) {
-    const g = this.g, S = g.surface; if (!inRich(x, z)) return false; const k = S.road(x, z, 0); if (k >= 0 && k !== 4 && k !== 3) return false; if (S.road(x, z, walk) === 4 || LAWN.every(([u, v]) => S.lawn(x + u, z + v))) return false;
+    const g = this.g, S = g.surface; if (!inTown(x, z)) return false; const k = S.road(x, z, 0); if (k >= 0 && k !== 4 && k !== 3) return false; if (S.road(x, z, walk) === 4 || LAWN.every(([u, v]) => S.lawn(x + u, z + v))) return false;
     for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (g.collision.inside(px, pz)) return false; const q = S.road(px, pz, -0.25); if (q >= 0 && q <= 2) return false; }
     if (g.collision.inside(x, z)) return false;
     for (const d of g.interiors.doors) { const dx = x - d.x, dz = z - d.z; if (Math.abs(dx) > 6 || Math.abs(dz) > 6) continue; const out = dx * d.nx + dz * d.nz, side = Math.abs(dx * d.nz - dz * d.nx); if (out > -0.5 && out < 3.5 && side < (d.half || 1) + r + (door === d ? 0.1 : 0.25)) return false; }
@@ -190,7 +190,7 @@ export class Clutter {
   put(parts, x, z, yaw, r, h, solid = true) { this.said.push([x, z, r]); const g = parts.length > 1 ? mergeGeometries(parts) : parts[0]; g.rotateY(yaw).translate(x, 0, z); this.items.push({ g, x, z }); if (solid) this.g.collision.addCircle(x, z, r * 0.92, h, 8); }
   byDoors() {
     const W = [], g = this.g; let boards = 0;
-    for (const d of g.interiors.doors) if (inRich(d.x, d.z)) W.push(d);
+    for (const d of g.interiors.doors) if (inTown(d.x, d.z)) W.push(d);
     W.sort((a, b) => a.x - b.x || a.z - b.z);
     for (const d of W) {
       const r = hashOf(d.x, d.z), tx = d.nz, tz = -d.nx, half = d.half || 1, home = d.kind !== 'shop'; r(); r(); const roll = r();
@@ -217,7 +217,7 @@ export class Clutter {
   // put out by some of the bins: bags, a carton
   binBags() {
     let n = 0; for (const p of [...this.g.collision.polys]) {
-      const w = p.maxx - p.minx, d = p.maxz - p.minz, x = (p.minx + p.maxx) / 2, z = (p.minz + p.maxz) / 2; if (p.removed || !inRich(x, z) || !(p.h > 0.95 && p.h < 1.1 && w > 0.5 && w < 0.7 && d > 0.5 && d < 0.65)) continue;   // (a corner bin's outline)
+      const w = p.maxx - p.minx, d = p.maxz - p.minz, x = (p.minx + p.maxx) / 2, z = (p.minz + p.maxz) / 2; if (p.removed || !inTown(x, z) || !(p.h > 0.95 && p.h < 1.1 && w > 0.5 && w < 0.7 && d > 0.5 && d < 0.65)) continue;   // (a corner bin's outline)
       const r = hashOf(x, z); r(); if (r() > 0.34 || n > 7) continue; n++;
       for (let i = 0, k = 1 + Math.floor(r() * 2.4); i < k; i++) { const a = r() * 6.283, q = 0.72 + 0.25 * r(), X = x + Math.cos(a) * q, Z = z + Math.sin(a) * q * 0.7; if (this.clear(X, Z, 0.24, null, -0.2)) this.put(r() < 0.7 ? [bag(r, r() < 0.75 ? '#17181a' : '#23282b', 0.8 + r() * 0.3)] : carton(0.42, 0.28, 0.32, '#9c7a4f'), X, Z, r() * 6.283, 0.26, 0.5, false); }
     }
@@ -247,7 +247,7 @@ export class Clutter {
       for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const a = (i / N - 0.5) * w, b = (j / N - 0.5) * d, X = x + a * c + b * s, Z = z - a * s + b * c, k = pos.length / 3; pos.push(X, S.guess(X, Z) + GROUND.step, Z); uv.push(u0 + i / N * 0.5, j / N); list.push({ x: X, z: Z, put: (y) => { attr.array[k * 3 + 1] = y + GROUND.step; } }); }
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = first + j * (N + 1) + i; idx.push(a, a + N + 1, a + 1, a + 1, a + N + 1, a + N + 2); }
     };
-    const open = (x, z) => inRich(x, z) && S.road(x, z, 0.6) >= 0 && S.road(x, z, 0.6) <= 1 && S.road(x, z, 0) !== 8 && !this.g.collision.inside(x, z);
+    const open = (x, z) => inTown(x, z) && S.road(x, z, 0.6) >= 0 && S.road(x, z, 0.6) <= 1 && S.road(x, z, 0) !== 8 && !this.g.collision.inside(x, z);
     for (const s of streets) for (let u = 9 + r() * 8, k = 0; u < s.L; u += 21 + r() * 17, k++) {
       const v = (k % 2 ? 1 : -1) * (s.hw > 4.5 ? 1.65 : 1.8) + (r() - 0.5) * 0.5, x = s.ax + s.tx * u - s.tz * v, z = s.az + s.tz * u + s.tx * v; if (open(x, z)) lay(x, z, 0.78, 0.78, r() * 6.283, 0);
       const q = u + 2 + r() * 6, w = v * 0.4 + (r() - 0.5) * 4, X = s.ax + s.tx * q - s.tz * w, Z = s.az + s.tz * q + s.tx * w; if (r() < 0.75 && q < s.L && open(X, Z)) lay(X, Z, 0.24, 0.24, r() * 6.283, 0);
@@ -259,7 +259,7 @@ export class Clutter {
   }
   // where pigeons gather: open bits of walk near the bins and benches
   flocks() {
-    const out = [], r = rng(5), Z = RICH_ZONE; for (let k = 0; k < 900 && out.length < 4; k++) { const s = this.own.streets[Math.floor(r() * this.own.streets.length)], u = r() * s.L, v = (r() < 0.5 ? -1 : 1) * (s.hw + 1.4 + r() * 1.6), x = s.ax + s.tx * u - s.tz * v, z = s.az + s.tz * u + s.tx * v; if (x < Z[0] + 20 || x > Z[2] - 20 || s.cls !== 0) continue; if (out.some(o => Math.hypot(o[0] - x, o[1] - z) < 45)) continue; let ok = true; for (let i = 0; i < 6 && ok; i++) if (!this.own.free(x + Math.cos(i) * 1.6, z + Math.sin(i) * 0.9)) ok = false; if (ok) out.push([x, z]); }
+    const out = [], r = rng(5), Z = TOWN; for (let k = 0; k < 900 && out.length < 4; k++) { const s = this.own.streets[Math.floor(r() * this.own.streets.length)], u = r() * s.L, v = (r() < 0.5 ? -1 : 1) * (s.hw + 1.4 + r() * 1.6), x = s.ax + s.tx * u - s.tz * v, z = s.az + s.tz * u + s.tx * v; if (x < Z[0] + 20 || x > Z[2] - 20 || s.cls !== 0) continue; if (out.some(o => Math.hypot(o[0] - x, o[1] - z) < 45)) continue; let ok = true; for (let i = 0; i < 6 && ok; i++) if (!this.own.free(x + Math.cos(i) * 1.6, z + Math.sin(i) * 0.9)) ok = false; if (ok) out.push([x, z]); }
     return out.length ? out : [[(Z[0] + Z[2]) / 2, (Z[1] + Z[3]) / 2]];
   }
 }
