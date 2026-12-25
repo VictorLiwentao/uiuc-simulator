@@ -398,9 +398,9 @@ export class Jobs {
     const L = { id, kind, opt, st, roster, x: x / 10, z: z / 10, host: from, seen: performance.now() };
     this.lobbies.set(id, L);
     if (this.lobby && this.lobby.id === id) {
-      const was = this.lobby.pending; this.lobby = { ...L };
+      const me = roster.includes(S.selfId()), was = this.lobby.pending; this.lobby = { ...L, pending: !!was && !me };   // (asked to join: you wait until the host has read it, however many lists without you were sent before that)
       if (st === 'live' && !roster.includes(S.selfId()) && !this.game) { this.lobby = null; this.g.hud.toast('Too late', `${esc(S.name(from))}'s game started without you. Next time!`, 3000, { ambient: true }); return; }
-      if (!roster.includes(S.selfId()) && !was && !this.game) { this.lobby = null; return; }
+      if (!me && !this.game && (!was || roster.length >= MAXP)) { this.lobby = null; if (was) this.g.hud.toast('Lobby full', 'That game has no room left. Start one of your own!', 3000); return; }
       if (was && roster.includes(S.selfId())) this.g.hud.toast('Joined', `You're in ${esc(S.name(from))}'s ${KINDS[kind].toLowerCase()} lobby.`, 2500);
       return;
     }
