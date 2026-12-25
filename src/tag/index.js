@@ -47,19 +47,21 @@ export class QuadTag extends Stage {
     const g = this.g, P = g.player.pos, d = hyp(P.x - PAD[0], P.z - PAD[1]), out = g.state !== 'title' && !g.indoors && d < 220; this.pad.visible = out; if (!out) return;
     if (!this.toy && d < 160) { this.toy = makeHeap(1.25, 0.75, 170, 23); this.pad.add(this.toy); } const k = Math.max(1, Math.min(4, d / 16)); this.label.visible = d < 90 && d > 1; this.label.scale.set(3 * k, 0.75 * k, 1); this.label.position.y = 1.9 + 0.35 * k;
     if (this.toy && d < 60 && Math.sin(this.t * 0.9) > 0.995) this.toy.userData.v = 2.2; if (this.toy) squash(this.toy, 1 / 60);   // (somebody is in there)
-    if (d < 30 && !this.got) { this.got = true; for (const i of WHO) this.fun.actors.get(i).prepare(null); }
+    if (d < 26 && this.got && !this.asked) { this.asked = true; g.chores.add(() => this.props()); } if (d < 30 && !this.got) { this.got = true; for (const i of WHO) this.fun.actors.get(i).prepare(null); }
   }
 
   // ------------------------------------------------------------------ in and out
   make() {
-    const q = this.$, fun = this.fun, rich = this.rich = this.g.quality.props >= 0.6; Object.assign(this.ui, { tm: q('.tm b'), tmb: q('.tm'), sc: q('.sc b') }); const row = document.createElement('div'); row.className = 'row'; row.innerHTML = '<i class="no"></i>'.repeat(CAST.length) + '<b class="no">0</b>'; this.ui.dots = [...row.querySelectorAll('i')]; this.ui.pot = row.querySelector('b');
+    const q = this.$, fun = this.fun; Object.assign(this.ui, { tm: q('.tm b'), tmb: q('.tm'), sc: q('.sc b') }); const row = document.createElement('div'); row.className = 'row'; row.innerHTML = '<i class="no"></i>'.repeat(CAST.length) + '<b class="no">0</b>'; this.ui.dots = [...row.querySelectorAll('i')]; this.ui.pot = row.querySelector('b');
     const st = document.createElement('div'); st.className = 'stick'; st.innerHTML = '<u></u>'; this.ui.stick = st; const go = document.createElement('button'); go.className = 'go2'; go.textContent = 'Dive'; this.ui.go = go; this.el.append(row, st, go); this.ui.plus = Array.from({ length: 10 }, () => { const e = document.createElement('div'); e.className = 'plus'; this.el.append(e); return { e, t: 0, x: 0, y: 0, z: 0 }; }); this.plusI = 0;
-    this.sound = new TagSound(fun.sfx); this.field = makeField(rich); this.big = this.field.userData.big; this.heaps = this.field.userData.heaps; this.leaves = new Leaves(rich ? 640 : 260); this.marks = makeMarks(); this.field.add(this.leaves.mesh, this.marks.who, this.marks.foot, this.marks.home, this.marks.red, this.marks.redRing, this.marks.way); this.g.scene.add(this.field); this.field.updateMatrixWorld(true);
+    this.sound = new TagSound(fun.sfx); this.props();
     this.play = new TagPlay(1); this.wire(); this.hands(q('.grab'), go); this.pose = new FootPose(); this.cols = [];
   }
+  // the lawn and all that is on it; built, and its shaders made ready, while you are still walking up to it
+  props() { if (this.field) return; const g = this.g, rich = g.quality.props >= 0.6; this.field = makeField(rich); this.big = this.field.userData.big; this.heaps = this.field.userData.heaps; this.leaves = new Leaves(rich ? 640 : 260); const M = this.marks = makeMarks(); this.field.add(this.leaves.mesh, M.who, M.foot, M.home, M.red, M.redRing, M.way); g.scene.add(this.field); this.field.updateMatrixWorld(true); this.field.visible = false; if (g.warmCompile) for (const s of [false, true]) g.warmCompile(this.field, undefined, s); }
   start() {
     const g = this.g, fun = this.fun, T = g.activities && g.activities.traffic; this.field.visible = true; this.pad.visible = false; const here = (x, z) => hyp(x - ARENA.x, z - ARENA.z) < ARENA.r + 5; this.cleared = T && !T.hush; if (this.cleared) T.hush = here; if (fun.golf) { fun.golf.shut = here; this.tees = fun.golf.tees; if (this.tees) this.tees.visible = false; }
-    this.act = WHO.map((i, k) => { const a = fun.actors.get(i).show(null); a.tagFar = 60; a.tagCol = null; a.drawTag(); a.bub = 0; a.quiet = true; a.fp = a.fp || new FootPose(); a.fp.reset(); a.ph = null; a.jump = 0; this.cols[k] = a.col; return a; });
+    this.act = WHO.map((i, k) => { const a = fun.actors.get(i).show(null); a.tagFar = 60; a.near = 9; a.tagCol = null; a.drawTag(); a.bub = 0; a.quiet = true; a.fp = a.fp || new FootPose(); a.fp.reset(); a.ph = null; a.jump = 0; this.cols[k] = a.col; return a; });
     for (let i = 0; i < 9; i++) this.marks.who.setColorAt(i, _c.set(i < 8 ? this.cols[i] : '#ff5f05')); this.act[7].obj.add(this.marks.crown); this.begin(true);
   }
   again() { if (this.mode !== 'in') this.begin(false); }
@@ -69,10 +71,10 @@ export class QuadTag extends Stage {
     for (const e of this.ui.plus) { e.t = 0; e.e.style.opacity = 0; } this.hud(true); bus.emit('tag', { phase: 'start' }); if (first) this.sound.taunt();
   }
   end() {
-    this.field.visible = false; const T = this.g.activities && this.g.activities.traffic; if (this.cleared) T.hush = null; if (this.fun.golf) this.fun.golf.shut = null; if (this.tees) this.tees.visible = true; for (const a of this.act) { a.char.setAct(null); a.quiet = false; a.lean.rotation.set(0, 0, 0); a.fp.reset(); a.hide(); } this.act[7].obj.remove(this.marks.crown);
+    this.field.visible = false; const T = this.g.activities && this.g.activities.traffic; if (this.cleared) T.hush = null; if (this.fun.golf) this.fun.golf.shut = null; if (this.tees) this.tees.visible = true; for (const a of this.act) { a.char.setAct(null); a.quiet = false; a.near = 0; a.lean.rotation.set(0, 0, 0); a.fp.reset(); a.hide(); } this.act[7].obj.remove(this.marks.crown);
     const P = this.g.player, R = P.char.root; this.pose.reset(); R.rotation.x = 0; R.position.set(0, 0, 0); P.leanG.rotation.set(0, 0, 0); P.obj.rotation.set(0, Math.PI - P.facing, 0); P.char.pose(0, 0, 0);
   }
-  put(P) { P.pos.set(PAD[0] + 2, 0, PAD[1] + 2.4); return -0.6; }
+  put(P) { P.pos.set(PAD[0] + 1.6, 0, PAD[1] + 2.1); return -0.6; }
 
   // ------------------------------------------------------------------ hands: keys, a finger that is a stick, or the mouse button held: run to it
   hands(grab, go) {
@@ -188,7 +190,7 @@ export class QuadTag extends Stage {
     // Red Rover: where they are going to run
     const q = p.charge, w = q && (q.s === 'wind' || q.s === 'charge'); M.red.visible = M.redRing.visible = !!w && run; if (w) { const e = p.link(), l = hyp(e.x - q.x, e.z - q.z), f = Math.atan2(e.x - q.x, -(e.z - q.z)), b = q.s === 'wind' ? 1 - q.t / 1.05 : 1; M.redRing.position.x = M.red.position.x = q.x; M.redRing.position.z = M.red.position.z = q.z; M.red.rotation.y = -f; M.red.scale.set(1, 1, Math.max(0.1, l * b)); M.red.material.opacity = 0.7 + 0.22 * Math.sin(t * 20); M.redRing.scale.setScalar(1.1 + Math.sin(t * 18) * 0.12); }
     for (let i = 0; i < 9; i++) { const q = i < 8 ? p.folk[i] : m, a = this.act[i], on = i === 8 || a.obj.visible && q.s !== 'hid'; _s.setScalar(on ? 1 - 0.35 * Math.min(1, i < 8 ? a.yy || 0 : this.hero) : 0.0001); M.who.setMatrixAt(i, _m.compose(_w.set(q.x, 0, q.z), _q.identity(), _s)); } M.who.instanceMatrix.needsUpdate = true;
-    const K = this.act[7]; M.crown.visible = K.obj.visible; if (M.crown.visible) { K.char.head.getWorldPosition(_v); K.obj.worldToLocal(_v); M.crown.position.set(_v.x, _v.y + 0.235, _v.z); M.crown.rotation.y = t * 0.8; M.crown.scale.setScalar(1.35); }
+    const K = this.act[7]; M.crown.visible = K.obj.visible; if (M.crown.visible) { K.char.head.getWorldPosition(_v); K.obj.worldToLocal(_v); M.crown.position.set(_v.x, _v.y + 0.21, _v.z); M.crown.rotation.y = t * 0.8; M.crown.scale.setScalar(1.05); }
   }
   pluses(dt) { const c = this.g.camera; for (const e of this.ui.plus) { if (e.t <= 0) continue; e.t -= dt; if (e.t <= 0) { e.e.style.opacity = 0; continue; } e.y += dt * 1.3; _v.set(e.x + ARENA.x, e.y, e.z + ARENA.z).project(c); const k = Math.min(1, e.t * 3); e.e.style.opacity = k; const em = innerWidth < innerHeight ? 34 : 42, half = 2.6 * em; e.e.style.transform = `translate(${(clamp((_v.x + 1) / 2 * innerWidth, half, innerWidth - half) + e.ox * em).toFixed(1)}px, ${(Math.max(90, (1 - _v.y) / 2 * innerHeight) + e.oy * em).toFixed(1)}px) translate(-50%, -50%) scale(${(0.8 + 0.4 * Math.min(1, (1 - e.t) * 6 + 0.4)).toFixed(2)})`; } }
   // from the south, a little above, and always the same way round: up on the screen is north, to the Union

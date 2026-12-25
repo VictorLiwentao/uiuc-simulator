@@ -54,7 +54,8 @@ class Actor {
     const g = this.g, cam = g.camera, C = this.char; this.t += dt; this.facing = facing;
     this.obj.visible = this.on && this.ready; if (!this.obj.visible) { this.pos.set(x, y, z); return; }
     const d = Math.hypot(cam.position.x - x, cam.position.y - y, cam.position.z - z);
-    C.setLod(d < 26 ? 0 : d < 55 ? 1 : 2); const sh = d < 30; if (sh !== this.shadow) { this.shadow = sh; this.obj.traverse(o => { if (o.isMesh) o.castShadow = sh; }); }
+    C.setLod(d < (this.near || 26) ? 0 : d < 55 ? 1 : 2);   // (near: a game with many of them, seen from above, asks for the finest body only close by)
+     const sh = d < 30; if (sh !== this.shadow) { this.shadow = sh; this.obj.traverse(o => { if (o.isMesh) o.castShadow = sh; }); }
     this.pos.set(x, y, z); this.obj.rotation.y = Math.PI - facing;
     this.a += (Math.max(-0.5, Math.min(0.5, turn * v * 0.045)) - this.a) * Math.min(1, dt * 6); this.lean.rotation.z = this.a;
     if (this.ride === 'board') { const s = Math.min(1, v / 28); poseBoard(C, { t: this.t, crouch: 0.35 + 0.35 * s + Math.abs(this.a) * 0.5, lean: this.a, accel: 0, boost: s }); animateBoard(this.board, this.t, { speed01: s, alt: 3 }); }
