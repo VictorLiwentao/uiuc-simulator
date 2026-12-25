@@ -4,6 +4,7 @@
 //   every frame: M.read(dt) -> M.x M.y (stick) M.lx M.ly (look, radians) M.held M.tap M.up;  M.stand(...); M.shot(...); M.hud(...)
 // Points are the interior's own (its build frame plus `off` in x).
 import * as THREE from 'three';
+import { ACORN } from '../fun/ui.js';
 
 const v = new THREE.Vector3(), w = new THREE.Vector3();
 export class PlayMode {
@@ -37,6 +38,13 @@ export class PlayMode {
     this.world(px, py, pz); o.pos.lerp(v, f); this.world(lx, ly, lz); o.look.lerp(v, f); o.fov += (fov - o.fov) * f; this.cut = false; g.rig.ext.override = o; g.rig.yaw = this.yaw || g.rig.yaw; g.rig.pitch = 0.15;
     // (this frame too: the rig has been already)
     const c = g.camera; c.position.copy(o.pos); if (this.shake > 0.002) { c.position.x += (Math.random() - 0.5) * this.shake; c.position.y += (Math.random() - 0.5) * this.shake; this.shake *= Math.exp(-dt * 7); } c.lookAt(o.look); if (Math.abs(c.fov - o.fov) > 0.01) { c.fov = o.fov; c.updateProjectionMatrix(); }
+  }
+  // the card at the end: { place, title, big, of, rec, rows: [[what, how much]], pts, why }, then again() or leave
+  card({ place, title, big, of = '', rec = false, rows = [], pts = 0, why = place }, again) {
+    const g = this.g, prev = g.state; g.state = 'paused'; const back = () => { if (g.state === 'paused') g.state = prev === 'paused' ? 'play' : prev; };
+    g.fun.ui.card(`<div class="k">${place}</div><h2>${title}</h2><div class="big">${big}</div>${of ? `<div class="k" style="opacity:.8">${of}</div>` : ''}${rec ? '<div class="nb">New record</div>' : ''}<div class="rows">${rows.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>${pts ? `<div class="rew">${ACORN}+${pts}</div>` : ''}`,
+      [{ label: 'Play again', key: 'R', code: 'KeyR', gold: true, fn: again }, { label: 'Done', key: 'Esc', code: 'Escape' }], () => { back(); this.close(); if (this.leave) this.leave(); });
+    if (pts) setTimeout(() => g.fun.award(pts, why), 500);
   }
   hud(big, line, small) { this.g.fun.gameHud.set(big, line, small || '', true); }
   // the bar at the bottom: text, how full (0..1), a mark on it (0..1, or null)

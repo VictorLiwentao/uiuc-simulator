@@ -17,6 +17,7 @@
     "enter": "node tools/build.mjs && node tools/enter-check.mjs",
     "games": "node tools/games-check.mjs",
     "wall": "node tools/wall-check.mjs",
+    "rooms": "node tools/rooms-check.mjs",
     "planet": "node tools/planet-check.mjs",
     "world": "node tools/world-check.mjs",
     "hands": "node tools/world-hands.mjs",
