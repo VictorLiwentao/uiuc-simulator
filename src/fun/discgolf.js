@@ -10,7 +10,8 @@ import { ACORN } from './ui.js';
 import { say } from '../input.js';
 import { bus } from '../bus.js';
 import { reach } from '../player.js';
-import { HOLES, PAR, DT, RIDE, BRUSH, speedFor, launch, step, fly, lieBy, basketAt } from './disc-flight.js';
+import { HOLES, PAR, DT, RIDE, BRUSH, speedFor, launch, step, fly, lieBy, basketAt, PIN, pinAt, pinFrom } from './disc-flight.js';
+import { sightOf } from '../sight.js';
 
 const NAMES = { '-3': 'Albatross!', '-2': 'Eagle!', '-1': 'Birdie!', '0': 'Par', '1': 'Bogey', '2': 'Double bogey', '3': 'Triple bogey' };
 const PTS = { ace: 60, '-2': 60, '-1': 40, '0': 25, '1': 10 };
@@ -333,7 +334,7 @@ export class DiscGolf {
     const fun = this.fun, H = this.hole, h = HOLES[H.i], d = this.disc, R = this.rec(), key = H.i + 1, i = H.i;
     d.state = 'in'; d.inT = 0; d.inY = d.y; this.kick(tap ? 0.1 : 0.3); this.hum(0); this.meter.classList.remove('on'); this.view = 'pin'; this.pinT = 0; this.cam.copy(this.g.camera.position); if (!tap) this.shake = 0.12;
     const b = basketAt(h, this.clock, this.bk);
-    this.side = [Math.sin(d.yaw), -Math.cos(d.yaw)]; this.g.camera.getWorldDirection(this.look).multiplyScalar(6).add(this.cam);
+    this.side = [Math.sin(d.yaw), -Math.cos(d.yaw)]; this.pinA = pinFrom(sightOf(this.g, b[0], b[2], 9), b, this.side, innerHeight > innerWidth ? PIN.tall : PIN.r); this.g.camera.getWorldDirection(this.look).multiplyScalar(6).add(this.cam);
     const rel = H.strokes - h.par, ace = H.strokes === 1, name = ace ? 'ACE!' : NAMES[String(rel)] || `+${rel}`;
     fun.sfx.chains(); fun.sfx.clank(); this.after(0.12, () => fun.sfx.chains()); this.after(0.22, () => { fun.sfx.tok(); fun.ui.countdown(name, rel < 0); });
     if (ace) { fun.fx.confetti(b[0], b[1] + 1.6, b[2], 180); this.after(0.45, () => { fun.sfx.fanfare('gold'); fun.sfx.crowd && fun.sfx.crowd(2.4); fun.fx.confetti(b[0], b[1] + 2.4, b[2], 120); }); }
@@ -378,8 +379,8 @@ export class DiscGolf {
       this.lens((tall ? 74 : 58) + clamp(d.v - 9, 0, 13) * (fly ? 1.15 : 0) + hot * 7 - (this.rate < 0.8 ? 10 * (1 - this.rate) : 0)); this.jolt(); return;
     }
     if (this.view === 'pin') {   // it's in: the camera swings round the basket while the chains ring
-      this.pinT += dt; const [x, z] = this.side, a = 0.5 + this.pinT * 0.55, e = 1 - Math.exp(-dt * 4.5), R = tall ? 3.6 : 2.9, cx = -x * Math.cos(a) - z * Math.sin(a), cz = -z * Math.cos(a) + x * Math.sin(a);
-      _v.set(b[0] + cx * R, b[1] + 1.35, b[2] + cz * R); _w.set(b[0], b[1] + 1.15, b[2]); this.cam.lerp(_v, e); this.look.lerp(_w, 1 - Math.exp(-dt * 9)); cam.position.copy(this.cam); cam.lookAt(this.look); this.lens(tall ? 66 : 50); this.jolt();
+      this.pinT += dt; const e = 1 - Math.exp(-dt * 4.5);
+      _v.set(...pinAt(b, this.side, this.pinA, this.pinT, tall ? PIN.tall : PIN.r)); _w.set(b[0], b[1] + 1.15, b[2]); this.cam.lerp(_v, e); this.look.lerp(_w, 1 - Math.exp(-dt * 9)); cam.position.copy(this.cam); cam.lookAt(this.look); this.lens(tall ? 66 : 50); this.jolt();
     }
   }
   lens(f) { const c = this.g.camera; this.fov = this.fov ? this.fov + (f - this.fov) * 0.16 : f; if (Math.abs(c.fov - this.fov) > 0.01) { c.fov = this.fov; c.updateProjectionMatrix(); } }

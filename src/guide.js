@@ -195,6 +195,7 @@ export class Guide {
     const s = this.s; if (!this.june) this.june = new June(this.g.fun); if (this.run) return;
     if (s.st === 'run') { this.begin(s.step || 0, 1.2, true, s.first); return; }   // a reload, or a replay chosen on the title
     if (s.st) return;                                                      // finished or skipped
+    if (this.g.social && this.g.social.room.meet > 0) return;              // (here for a friend: they show you round. June asks another day)
     if (this.fresh() && !NO_AUTO) { this.begin(0, 0.5, false, 1); return; }          // nothing done yet on this browser
     if (!s.offered) {   // a returning player: one small offer
       s.offered = true; this.save();

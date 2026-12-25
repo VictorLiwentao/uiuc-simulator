@@ -33,7 +33,7 @@ try {
           } else if (l.how === 'foot' && A.mode === 'roof' && G.sky.floor(x + fx * 1.6, z + fz * 1.6, P.pos.y, 0.5)[0] < P.pos.y - 2.5) I.pressed.add('Space');
           wants.push(hold); const h = wants[Math.max(0, wants.length - 1 - Math.round(late / dt))]; G.mouse.r = h; sim.step(1, dt); if (i % Math.round(0.3 / dt) === 0) log.push(`${fps} ${t.toFixed(1)} ${P.pos.x.toFixed(0)} ${P.pos.y.toFixed(1)} ${P.pos.z.toFixed(0)} ${A.mode || (P.boarding ? 'board' : P.riding ? 'bike' : '-')} v${(A.mode ? A.vel.length() : P.speed).toFixed(0)} n${next} got${F.run.on ? F.run.got : '-'}`);
         }
-        G.mouse.r = false; I.keys.clear(); let k = 0; for (let i = 0; i < n; i++) k += o.gone[i]; res.push(F.run.on ? F.run.got : Math.min(k, F.lastGot === undefined ? k : F.lastGot)); if (F.run.on) F.finish();
+        G.mouse.r = false; I.keys.clear(); let k = 0; for (let i = 0; i < n; i++) k += o.gone[i]; res.push(o.run.on ? o.run.got : Math.min(k, F.lastGot === undefined ? k : F.lastGot)); if (o.run.on) F.finish(o);
       }
       return { r: res.map(k => k / n), log, fell };
     }, l);

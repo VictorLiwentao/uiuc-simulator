@@ -16,6 +16,7 @@ import { Input } from './input.js';
 import { Player } from './player.js';
 import { CameraRig } from './camera.js';
 import { HandlebarView } from './handlebar.js';
+import { BikeShow } from './bike-show.js';
 import { initialQuality, AutoScaler, PRESETS, phoneRules, afterContextLoss } from './quality.js';
 import { setPeopleQuality, peopleIndex } from './avatars.js';
 import { SPAWN, isTouch, params, proj, unproj } from './config.js';
@@ -80,6 +81,7 @@ import { Degree } from './degree/index.js';
 import { Finds } from './finds/index.js';
 import { Compete } from './compete/index.js';
 import { SkyStreak } from './skystreak.js';
+import { Toys } from './play/index.js';
 import { Cardinals } from './cardinals/index.js';
 import { Signs } from './signs/index.js';
 import { Streaming } from './streaming.js';
@@ -446,7 +448,7 @@ async function boot() {
   const collect = game.collect = new Collectibles(game);
   const stats = game.stats = new Stats(game);
   const street = game.street = new StreetLife(game);
-  const fun = game.fun = new Fun(game);
+  const fun = game.fun = new Fun(game), bikeShow = new BikeShow(game);   // (what a hop and a skid look and sound like)
   const social = game.social = new Social(game);
   const tracker = game.tracker = new Tracker(game);
   const travel = game.travel = new Travel(game);
@@ -468,7 +470,8 @@ async function boot() {
   const sill = game.sill = new Sill(game);                  // your squirrel feeder, and who visited while you were away
   const degree = game.degree = new Degree(game);            // the classes you have passed, and what to take next
   const progress = game.progress = new Progress(game);      // credit hours, semesters and what they unlock
-  const streak = game.streak = new SkyStreak(game);         // Sky Streak combos in the Illini Suit
+  const toys = game.toys = new Toys(game);                 // leaf piles, rails, slacklines, tricks (before the combo that counts them)
+  const streak = game.streak = new SkyStreak(game);         // combos, whatever you are doing
   const compete = game.compete = new Compete(game);         // weekly race boards and the Hall Cup
   const signs = game.signs = new Signs(game);               // the big badges hanging over the games
   const contact = game.contact = new Contact(game);         // the soft shade right under shoes, tyres and posts
@@ -555,9 +558,9 @@ async function boot() {
     collect.update(dt);
     stats.update(dt);
     street.update(dt, focus);
-    fun.update(dt); finds.update(dt); cardinals.update(dt);
+    fun.update(dt); bikeShow.update(dt); finds.update(dt); cardinals.update(dt);
     passport.update(dt); share.update(dt); guide.update(dt);
-    install.update(dt); sill.update(dt); degree.update(dt); progress.update(dt); streak.update(dt);
+    install.update(dt); sill.update(dt); degree.update(dt); progress.update(dt); toys.update(dt); streak.update(dt);
     compete.update(dt);
     social.update(dt); signs.update(dt);
     travel.update(dt);
@@ -600,7 +603,9 @@ async function boot() {
       if (restN !== scene.children.length) { restN = scene.children.length; standStill(...['buildings', 'lamps', 'roads', 'ground-mid', 'ground-far', 'props', 'home-doors'].map(n => scene.getObjectByName(n))); rest = scene.children.flatMap(o => o.name.startsWith('landmark:') ? [o] : o.name === 'roads' ? o.children.filter(k => k.isGroup) : []); }
       sleep(rest, view, camera, focus, env.sun, renderer.shadowMap.needsUpdate, performance.now() - (landmarks.workedAt || 0) > 1500);
     }
-    try { post.render(dt); } finally { endOcclusion(); trees.aim(null); }
+    // in the air the trees between you and the camera are seen through; and with the camera right at your back, your body is left out of this one picture
+    const air = rig.flown && game.state === 'play', body = air && rig.tight && player.obj.visible; if (air || trees.wide) trees.see(camera, player.pos.x, player.pos.y + 1, player.pos.z); if (body) player.obj.visible = false;
+    try { post.render(dt); } finally { endOcclusion(); trees.aim(null); trees.see(null); if (body) player.obj.visible = true; }
   }
   // the game by itself: a steady beat (pace.js), nothing that waits for the graphics card (gate.js)
   const pace = game.pace = new Pace(), queue = game.queue = new Backlog(renderer.getContext());

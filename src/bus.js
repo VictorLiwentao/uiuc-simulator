@@ -41,7 +41,7 @@ export const EVENTS = {
   sill: '{ phase, n }             the squirrel feeder: "place", "refill", "visits" (n squirrels came while you were away), "collect" (n gifts)',
   class: '{ id, code, name, hours, total }  a class was passed (src/degree/classes.js); total: your credit hours now',
   semester: '{ n, name }          a new semester reached (credit hours); n 9 is graduation',
-  streak: '{ phase, score, mult }  a Sky Streak in the Illini Suit: "bank" (landed on a roof), "drop" (touched the ground), "best" (a new personal best)',
+  streak: '{ phase, score, mult }  a combo: "bank" (stopped, or landed on a roof), "best" (a new personal best)',
   move: '{ k, hard, x, y, z, planet }  a move on foot: k "jump1" "jump2" "jump3" "leap" "flip" "dive" "slide" "roll" "stomp" "stompland" "stompjump" "wall" "ledge" "bonk" "land" (hard: landing speed, m/s)',
   space: '{ on, world }           off to another world through the telescope (on: true) or back; world "quad", "corn", "bell" or "winter": one of the big ones, none: the little planets',
   planet: '{ level, what, t }     a level up there: what "start" or "done" (t seconds)',

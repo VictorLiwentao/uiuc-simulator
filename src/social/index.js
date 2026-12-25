@@ -13,6 +13,8 @@ import { Pings } from './pings.js';
 import { Events } from './events.js';
 import { Jobs } from './jobs.js';
 import { Online } from './online.js';
+import { Room } from './room.js';
+import { Tricks } from './tricks.js';
 import { freeMouse } from '../mouse.js';
 
 export class Social {
@@ -31,7 +33,7 @@ export class Social {
     this.pings = new Pings(this);
     this.events = new Events(this);
     this.jobs = new Jobs(this);
-    this.online = new Online(this);
+    this.online = new Online(this); this.room = new Room(this); this.tricks = new Tricks(this);
     const mp = this.mp;
     mp.on('pr', (a, id) => this.onPresence(a, id));
     mp.onPeerJoin((id) => { this.sendPresence(id); this.jobs.onPeerJoin(id); });
@@ -40,7 +42,7 @@ export class Social {
     this.presT = 0; this.lastPres = ''; this.presAt = 0;
     // debug clock: ?evt=snow:-30 puts you 30 s before the next Snowball Showdown (kinds: snow rally tag mob)
     if (params.has('evt')) { const [k, s] = params.get('evt').split(':'); this.events.debugJump(k, +(s || 0)); }
-    if (mp.code) this.roomNote();
+    if (mp.code) { this.roomNote(); this.room.expect('link'); }   // (from the first moment of play: the guided start asks)
   }
   // ------------------------------------------------------------------ shared helpers
   now() { return Date.now() + this.offset; }
@@ -307,8 +309,9 @@ export class Social {
     this.marks.length = 0;
   }
   roomNote() {
+    if (this.g.share && this.g.share.pending && this.mp.enabled) { this.roomNoteEl = document.createElement('i'); return; }   // (the title's own card says it: share.js)
     const n = document.createElement('div'); n.id = 'soc-roomnote';
-    n.innerHTML = `Friend invite: you'll play in private room <b>${esc(this.mp.code)}</b>${this.mp.enabled ? '' : ' (this turns on "See other players")'}.`;
+    n.innerHTML = `Your friend's room: <b>${esc(this.mp.code)}</b>${this.mp.enabled ? '' : ' (this turns on "See other players")'}`;
     document.body.appendChild(n); this.roomNoteEl = n;
   }
   touchButtons() {
@@ -330,6 +333,7 @@ export class Social {
     const g = this.g, I = g.input; this.t += dt;
     if (this.cardHeld && !this.holdCards()) { const c = this.cardHeld; this.cardHeld = null; this.card(c); }
     if (this.roomNoteEl && g.state === 'play') { this.roomNoteEl.remove(); this.roomNoteEl = null; if (!this.mp.enabled) this.mp.setEnabled(true); }
+    this.room.update(dt); this.tricks.update(dt);
     g.hud.layout.clock(this.$('#soc-feed'), dt);
     if (this.cardCur) { this.cardCur.left = g.hud.layout.tick(this.$('#soc-card'), this.cardCur.left, dt); const bar = this.$('#soc-card .bar i'); if (bar) bar.style.width = clamp(this.cardCur.left / (this.cardCur.ttl || 14), 0, 1) * 100 + '%'; if (this.cardCur.left <= 0) this.closeCard(true); }
     if (this.playing()) {
@@ -337,8 +341,8 @@ export class Social {
       if (I.wasPressed('KeyX')) this.chat.toggleWheel();
       if (I.wasPressed('KeyZ')) this.pings.ping();
       if (I.wasPressed('KeyN')) g.hud.menu.open('online');
-      // Enter: accept the invite on screen, else start your lobby, else type a message ( / also opens the box)
-      if (I.wasPressed('Enter') || I.wasPressed('NumpadEnter')) { if (!this.acceptCard() && !this.jobs.enter() && !(g.guide && g.guide.enterKey())) this.text.open(); }
+      // Enter: start your lobby (its button says so), else accept the invite on screen, else type a message ( / also opens the box)
+      if (I.wasPressed('Enter') || I.wasPressed('NumpadEnter')) { if (!this.jobs.enter() && !this.acceptCard() && !(g.guide && g.guide.enterKey())) this.text.open(); }
       if (I.wasPressed('Slash')) this.text.open();
     }
     this.fx.update(dt);

@@ -20,7 +20,7 @@ export const COURSES = [
   { id: 'quad', name: 'Quad Dash', mode: 'foot', blurb: 'Down the Main Quad, Illini Union to Foellinger', pts: [[-12, -176], [-28, -140], [22, -85], [-22, -15], [24, 55], [-3, 118]] },
   { id: 'eng', name: 'Engineering Loop', mode: 'bike', blurb: 'Around the Engineering Quad and back', pts: ['Bardeen Quadrangle', 'Grainger Engineering Library', 'Siebel Center for Computer Science', 'Beckman Institute', 'Electrical and Computer Engineering Building', 'Bardeen Quadrangle'] },
   { id: 'sky', name: 'Campus Skyway', mode: 'board', blurb: 'Over the Quad to the Morrow Plots', pts: ['Alma Mater', 'Altgeld Hall', 'Lincoln Hall', 'Krannert Center for the Performing Arts', 'Foellinger Auditorium', 'Morrow Plots', 'Main Library'] },
-  { id: 'south', name: 'Stadium Run', mode: 'bike', blurb: 'Foellinger to Memorial Stadium', pts: ['Foellinger Auditorium', 'Smith Memorial Hall', 'South Quad', 'Krannert Art Museum', 'Activities and Recreation Center', 'Memorial Stadium'] },
+  { id: 'south', name: 'Stadium Ride', mode: 'bike', blurb: 'Foellinger to Memorial Stadium', pts: ['Foellinger Auditorium', 'Smith Memorial Hall', 'South Quad', 'Krannert Art Museum', 'Activities and Recreation Center', 'Memorial Stadium'] },
 ];
 export const RALLY = { id: 'rally', name: 'Hoverboard Rally', mode: 'board', blurb: 'The Illini Union to Memorial Stadium, through every ring', pts: [[-12, -172], 'Altgeld Hall', [-30, -110], 'Foellinger Auditorium', 'Main Library', 'Krannert Art Museum', 'Memorial Stadium'] };
 export const MODES = { foot: 'on foot', bike: 'by bike', board: 'by hoverboard' };
@@ -185,7 +185,7 @@ export class Tag {
     if (this.it && !S.isMe(this.it)) { const r = S.mp.peer(this.it); if (r) S.mark({ x: r.pos.x, y: r.pos.y + 2.9, z: r.pos.z, label: 'IT', color: '#ff5f05', icon: '!' }); }
     if (!this.event && now > this.endAt) this.J.finish();
   }
-  itTime(id) { let t = this.itMs.get(id) || 0; if (id === this.it) t += performance.now() - this.itSince; return t; }
+  itTime(id) { let t = this.itMs.get(id) || 0; if (id === this.it) t += Math.max(0, Math.min(performance.now(), this.over || this.endAt) - this.itSince); return t; }   // (the clock stops at the whistle, not when the card is written)
   onMsg(type, a, id) {
     if (type === 'tg') {
       const seq = num(a[1], 0, 1e6), it = typeof a[2] === 'string' ? a[2] : null; if (seq === null || !it) return;
@@ -195,7 +195,7 @@ export class Tag {
     }
     if (type === 'rs') { const v = num(a[1], 0, 3.6e6); if (v !== null) this.reported.set(id, v); }
   }
-  ending() { this.S.mp.send('rs', this.id, Math.round(this.itTime(this.S.selfId()))); }
+  ending() { this.over = Math.min(performance.now(), this.endAt); const v = Math.round(this.itTime(this.S.selfId())); this.reported.set(this.S.selfId(), v); this.S.mp.send('rs', this.id, v); }   // (your own card shows what you told the others)
   hud() {
     const S = this.S, left = Math.max(0, (this.endAt - performance.now()) / 1000), mem = this.members(), meIt = S.isMe(this.it);
     const list = mem.map(id => ({ id, t: this.itTime(id) })).sort((a, b) => a.t - b.t);
@@ -328,13 +328,13 @@ export class Fris {
 // ============================================================================================== manager
 export class Jobs {
   constructor(S) {
-    this.S = S; this.g = S.g; this.lobbies = new Map(); this.lobby = null; this.game = null; this.invited = new Map(); this.bcT = 0; this.hudT = 0; this.courseCache = new Map();
+    this.S = S; this.g = S.g; this.lobbies = new Map(); this.lobby = null; this.game = null; this.invited = new Map(); this.asked = new Set(); this.bcT = 0; this.hudT = 0; this.courseCache = new Map();
     const mp = S.mp;
     mp.on('lb', (a, id) => this.onLobby(a, id));
     mp.on('lj', (a, id) => this.onJoinReq(a, id));
     mp.on('ll', (a, id) => this.onLeaveReq(a, id));
     mp.on('lg', (a, id) => this.onGo(a, id));
-    for (const t of ['rc', 'rf', 'tg', 'ft', 'fc', 'rs']) mp.on(t, (a, id) => { if (this.game && a[0] === this.game.id) this.game.onMsg(t, a, id); });
+    for (const t of ['rc', 'rf', 'tg', 'ft', 'fc', 'rs']) mp.on(t, (a, id) => { const G = this.game && a[0] === this.game.id ? this.game : t === 'rs' && this.last && a[0] === this.last.id ? this.last : null; if (G) G.onMsg(t, a, id); });   // (last: a game that is over and still waits for the others' own results)
     this.pad = beam('#ffd25a', 22, 0.4); this.pad.visible = false; this.g.scene.add(this.pad);
     this.g.activities.extra.push((P) => this.prompt(P));
   }
@@ -395,7 +395,6 @@ export class Jobs {
       if (this.lobby && this.lobby.id === id && !this.game) { this.lobby = null; this.g.hud.toast('Lobby closed', `${esc(S.name(from))} closed the lobby.`, 3000, { ambient: true }); }
       return;
     }
-    const fresh = !this.lobbies.has(id);
     const L = { id, kind, opt, st, roster, x: x / 10, z: z / 10, host: from, seen: performance.now() };
     this.lobbies.set(id, L);
     if (this.lobby && this.lobby.id === id) {
@@ -406,8 +405,8 @@ export class Jobs {
       return;
     }
     // invite: once per lobby, not while busy, and not more than one a minute from the same host
-    if (fresh && st === 'open' && !this.busy() && !S.events.inside()) {
-      const ik = from + kind, last = this.invited.get(ik) || -1e9; if (performance.now() - last < 20000) return;
+    if (!this.asked.has(id) && st === 'open' && !this.busy() && !S.events.inside()) {   // (busy just now: asked as soon as you are free, while it is still open)
+      const ik = from + kind, last = this.invited.get(ik) || -1e9; if (performance.now() - last < 20000) return; this.asked.add(id);
       this.invited.set(ik, performance.now());
       const r = S.mp.peer(from), d = r ? Math.hypot(r.pos.x - this.g.player.pos.x, r.pos.z - this.g.player.pos.z) : 0;
       S.card({ id: 'inv-' + id, kicker: `${KINDS[kind]} invite`, title: `${esc(S.name(from))} started ${kind === 'race' ? 'a race' : kind === 'tag' ? 'a game of tag' : 'a frisbee game'}`, text: `${this.describe(L)} · ${roster.length} in · ${fmtD(d)} away. Joining takes you there.`, yes: 'Join', onYes: () => this.join(id), ttl: 16, prio: 2 });
@@ -454,8 +453,9 @@ export class Jobs {
     const G = this.game; if (!G) return;
     if (G.ending) G.ending();
     const L = G.lobby, S = this.S;
-    this.game = null; this.lobby = null;
+    this.game = null; this.lobby = null; this.last = G;
     setTimeout(() => {
+      if (this.last === G) this.last = null;
       if (!silent) {
         const r = G.results(); const host = L && S.isMe(L.host);
         r.buttons = L && host ? [{ label: 'Rematch', gold: true, fn: () => this.create(L.kind, L.opt) }, { label: 'Close' }] : [{ label: 'Close', gold: true }];
@@ -487,6 +487,8 @@ export class Jobs {
     const S = this.S, now = performance.now();
     for (const [k, L] of this.lobbies) if (now - L.seen > 9000) { this.lobbies.delete(k); if (this.lobby && this.lobby.id === k && !this.game && !S.isMe(L.host)) { this.lobby = null; this.g.hud.toast('Lobby closed', 'Lost touch with the host.', 3000); } }
     if (this.lobby && !this.game && S.isMe(this.lobby.host)) { this.bcT -= dt; if (this.bcT <= 0) { this.bcT = 2; this.broadcast(); } }
+    // friends (a private room): once everybody who is here is in, it starts by itself
+    { const L = this.lobby; if (L && !this.game && S.mp.code && S.isMe(L.host) && L.st === 'open' && L.roster.length > 1 && L.roster.length > S.othersCount()) { this.allIn = (this.allIn || 0) + dt; if (this.allIn > 2.5) { this.allIn = 0; this.start(); } } else this.allIn = 0; }
     // countdown for tag / frisbee (races run their own)
     if (this.game && this.countdown) { const left = (this.countdown - now) / 1000, n = Math.ceil(left); if (left > 0 && n <= 3 && n !== this.lastN) { this.lastN = n; S.count(n, false, KINDS[this.game.kind]); } if (left <= 0) { this.countdown = null; S.count('GO!', true); } }
     if (this.game) this.game.update(dt);
@@ -511,7 +513,7 @@ export class Jobs {
     return `<div class="k"><span>${KINDS[L.kind]} lobby</span><span>${L.roster.length}/${MAXP}</span></div>
       <div class="t">${esc(this.describe(L))}</div>
       <ol>${L.roster.map(id => `<li class="${S.isMe(id) ? 'me' : ''}"><span>${esc(S.isMe(id) ? 'You' : S.name(id))}</span><span>${id === L.host ? 'host' : 'ready'}</span></li>`).join('')}</ol>
-      <div class="d">${host ? (L.roster.length > 1 || L.kind === 'race' ? 'Start when everyone is here.' : 'Waiting for players to join…') : L.pending ? 'Joining…' : `Waiting for ${esc(S.name(L.host))} to start…`}</div>`;
+      <div class="d">${host ? (L.roster.length > 1 && S.mp.code && L.roster.length > S.othersCount() ? 'Everybody is in. Here we go…' : L.roster.length > 1 || L.kind === 'race' ? 'Start when everyone is here.' : 'Waiting for players to join…') : L.pending ? 'Joining…' : `Waiting for ${esc(S.name(L.host))} to start…`}</div>`;
   }
 }
 export { rng };

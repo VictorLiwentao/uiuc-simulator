@@ -91,6 +91,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from './kit.js';
 import { bowling } from './bowling.js';
+import { FirstTo } from './room-rules.js';
 
 // The building is authored in "frame O": metres, +x WEST, +z NORTH, origin on the Quad front (the OSM south edge) at
 // the axis of the stem (world (-0.9, -181.6)); the facility plans map onto it as x = -1.9 - planE, z = -181.9 - planS.
@@ -1851,24 +1852,28 @@ export function build(ik0, ctx) {
     const mal = dyn(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.085, 0.05, 14), stdM('#13294b', 0.4)), HX, HY + 0.02, HZ - 0.85);
     const mine = dyn(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.085, 0.05, 14), stdM('#ff5f05', 0.4)), HX, HY + 0.02, HZ + 0.9);
     for (const s of [-1, 1]) ik.box('matte', HX - 0.17, YB + 0.8, HZ + s * 1.0 - 0.02, HX + 0.17, YB + 0.86, HZ + s * 1.0 + 0.02, { color: '#0b0b0c' });   // the goals
-    const A = FUN.hockey = { st: 'idle', t: 0, mx: 0, pz: HZ + 0.8, goals: 0, saves: 0 };
-    ik.spot('union-hockey', HX, HZ + 1.75, 'Fire the air hockey puck', (g) => {
+    const A = FUN.hockey = { st: 'idle', t: 0, mx: 0, pz: HZ + 0.8, saves: 0, game: new FirstTo(7) }, FIRE = 'Fire the air hockey puck';
+    // a point for you or the house: first to seven takes the game, and the next shot starts a new one
+    const point = (g, mine, it) => {
+      const r = A.game.point(mine), [a, b] = r ? A.game.was : [A.game.me, A.game.them], score = `You ${a}, house ${b}.`; label(it, 'union-hockey', r ? 'Play air hockey again' : `${FIRE} (${a} to ${b})`);
+      if (r === 'won') { snd(g, 'success'); g.hud.toast('You beat the table!', `${score} First to seven, and that was you.`, 4200); award(g, 5, 'Air hockey: first to seven'); }
+      else if (r === 'lost') { snd(g, 'thud'); g.hud.toast('The house wins this one', `${score} Its mallet is a little slower next game. Shoot when it drifts off the goal.`, 4600); }
+      else if (mine) { snd(g, 'success'); g.hud.toast('GOAL!', `${score} The puck drops with a clack.`, 2400); }
+      else { snd(g, 'thud'); g.hud.toast('Saved!', `${score} ${['The house mallet slides across and smacks it back.', 'Blocked. The table hums smugly.', 'Shoot when the blue mallet drifts off the goal.'][A.saves++ % 3]}`, 2200); }
+    };
+    ik.spot('union-hockey', HX, HZ + 1.75, FIRE, (g) => {
       if (A.st !== 'idle') return;
       A.st = 'shot'; A.pz = HZ + 0.8; snd(g, 'tick'); tone(g, 900, 0.06, 0.12, 'square');
     }, { y: YB, r: 1.2 });
     ik.onUpdate((dt, t, g, it) => {
       if (PL.y > -2 || !near(HX, HZ, 10)) return;
-      A.t += dt; A.mx = 0.24 * Math.sin(A.t * 2.7) + 0.13 * Math.sin(A.t * 4.9 + 1);
+      A.t += dt * A.game.ease; A.mx = 0.24 * Math.sin(A.t * 2.7) + 0.13 * Math.sin(A.t * 4.9 + 1);
       mal.position.x = HX + A.mx + DX;
       if (A.st === 'shot') {
         A.pz -= 6.5 * dt;
         if (A.pz <= HZ - 0.8) {
-          if (Math.abs(A.mx) < 0.125) { A.st = 'back'; A.saves++; snd(g, 'thud'); g.hud.toast('Saved!', ['The house mallet slides across and smacks it back.', 'Blocked. The table hums smugly.', 'Denied. Shoot when the blue mallet drifts off the goal.'][A.saves % 3], 2200); }
-          else {
-            A.st = 'goal'; A.t2 = 0; A.goals++; snd(g, 'success');
-            g.hud.toast('GOAL!', `You: ${A.goals}   House: ${A.saves}. ${A.goals === 7 ? 'Seven. That is the game: you beat the table.' : 'The puck drops with a clack.'}`, 2400);
-            if (!F('union:hockey')) { setF('union:hockey'); award(g, 8, 'Air hockey goal'); } else if (A.goals === 7) award(g, 5, 'Air hockey: first to seven');
-          }
+          if (Math.abs(A.mx) < 0.125) { A.st = 'back'; point(g, false, it); }
+          else { A.st = 'goal'; A.t2 = 0; point(g, true, it); if (!F('union:hockey')) { setF('union:hockey'); award(g, 8, 'Air hockey goal'); } }
         }
       } else if (A.st === 'back') { A.pz += 5 * dt; if (A.pz >= HZ + 0.8) { A.pz = HZ + 0.8; A.st = 'idle'; } }
       else if (A.st === 'goal') { A.t2 += dt; if (A.t2 > 0.9) { A.pz = HZ + 0.8; A.st = 'idle'; } }

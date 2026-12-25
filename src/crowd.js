@@ -9,6 +9,7 @@ import { peopleIndex, loadAvatar, loadMix, holdPerson, dropPerson, personFor, ou
 import { isTouch } from './config.js';
 import { Character } from './people.js';
 import { poseRider } from './player.js';
+import { SHOT } from './sight.js';
 
 // aAnimA: first row, frames, frame (fractional), share of B. aAnimB: first row, frames, frame. Two frames of each clip
 // are mixed, so a cycle plays smoothly at any speed.
@@ -50,12 +51,14 @@ function hairSides(shader) {
     .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  if (vHair > 0.5 && dot(normal, vViewPosition) < 0.0) { normal = -normal; nonPerturbedNormal = normal; }');
 }
 // Someone the camera stands in is not drawn (it saw the inside of their head): the whole person goes at once, by how near
-// their feet are to a point under it, through a fine grain like the trees' leaves.
+// their feet are to a point under it, through a fine grain like the trees' leaves. So does whoever walks through a scripted shot.
 function nearGone(shader) {
-  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying float vNear;')
+  shader.uniforms.uShot = SHOT;
+  shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying float vNear; uniform vec4 uShot;')
     .replace('#include <uv_vertex>', `#include <uv_vertex>
   { vec3 foot = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz - cameraPosition;
-    vNear = foot.y < 0.2 && foot.y > -2.3 ? smoothstep(0.95, 0.5, length(foot.xz)) : 0.0; }`);
+    vNear = foot.y < 0.2 && foot.y > -2.3 ? smoothstep(0.95, 0.5, length(foot.xz)) : 0.0;
+    if (uShot.z > 0.0) { vec2 w = uShot.xy - cameraPosition.xz; float q = dot(foot.xz, w) / max(dot(w, w), 0.01); if (q > 0.0 && q < 0.85) vNear = max(vNear, smoothstep(1.15, 0.75, length(foot.xz - w * q))); } }`);
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vNear;')
     .replace('#include <map_fragment>', `if (vNear > 0.0 && vNear > fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))))) discard;
   #include <map_fragment>`);

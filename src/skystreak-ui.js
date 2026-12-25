@@ -82,8 +82,7 @@ const KF_MULT = [{ transform: 'scale(1.6) rotate(-8deg)' }, { transform: 'scale(
 const KF_BANK = [{ transform: 'scale(1)' }, { transform: 'scale(1.1)', offset: 0.3 }, { transform: 'scale(1)' }];
 const T_MOVE = { duration: 260, easing: 'ease-out' }, T_SCORE = { duration: 220, easing: 'ease-out' }, T_POP = { duration: 420, easing: 'cubic-bezier(.2,1.4,.4,1)' }, T_BANK = { duration: 480, easing: 'cubic-bezier(.2,1.4,.4,1)' };
 export const NOTES = {
-  first: '<b>Sky Streak!</b> Land on a roof to bank it.',
-  drop: 'Land on a roof to bank it. New moves climb the multiplier fastest.',
+  first: '<b>Combo!</b> Keep doing different tricks. Stop to bank it.',
   x1: 'Bank at <b>×2</b> or more to earn acorns.',
 };
 
@@ -92,7 +91,7 @@ export class Meter {
     this.S = S; this.g = S.g;
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     const el = this.el = document.createElement('div'); el.id = 'sky-streak'; el.setAttribute('aria-live', 'polite');
-    el.innerHTML = `<div class="ss-card"><div class="ss-head"><span class="ss-k">Sky Streak</span><span class="ss-tag"></span></div>
+    el.innerHTML = `<div class="ss-card"><div class="ss-head"><span class="ss-k">Combo</span><span class="ss-tag"></span></div>
       <div class="ss-row"><b class="ss-sc">0</b><i class="ss-x"><small>×</small>1</i><span class="ss-ac"></span></div><div class="ss-bar"><i></i></div>
       <div class="ss-mv"><span class="ss-mn"></span><span class="ss-best"></span><span class="ss-mp"></span></div></div><div class="ss-note"></div>`;
     document.body.appendChild(el);
@@ -134,17 +133,17 @@ export class Meter {
   clock(f) { if (this.vis && this.mode === '') this.setBar(f); }
   // banked: the points times the multiplier count up to the total, the acorns where the multiplier was, and the move
   // line says at what multiplier and where (a best gets a pill in front)
-  banked(score, mult, acorns, tag, roof, teach) {
+  banked(score, mult, acorns, tag, roof, teach, how) {
     if (!this.vis) this.show();
     const from = this.S.base;
     this.setMode('won'); this.el.classList.toggle('best', !!tag && acorns > 0);
-    this.setText(this.kEl, 'Banked');
-    this.setText(this.bestEl, tag === 'first' ? (this.phone ? 'First' : 'First streak') : tag === 'best' ? 'New best' : '');
+    this.setText(this.kEl, how === 'crash' ? 'Half saved' : 'Banked');
+    this.setText(this.bestEl, tag === 'first' ? (this.phone ? 'First' : 'First combo') : tag === 'best' ? 'New best' : '');
     this.setMult(mult); this.setBar(1);
     this.cnt0 = from > 0 && from < score ? from : score; this.cnt1 = score; this.cntT = 0; this.setText(this.scEl, fmt(this.cnt0));
     this.acEl.innerHTML = acorns > 0 ? `${ACORN}+${fmt(acorns)}` : '';
     const pill = !!tag && acorns > 0;   // (then the multiplier alone: the pill needs the room)
-    this.setText(this.mnEl, `${this.phone || pill ? '' : 'Banked '}×${mult}${roof && !this.phone && !pill ? ` · ${roof}` : ''}`); this.setText(this.mpEl, '');
+    this.setText(this.mnEl, `${this.phone || pill ? '' : how === 'crash' ? 'Crash! Half saved at ' : how === 'roof' ? 'Roof bonus ' : 'Banked '}×${mult}${roof && !this.phone && !pill ? ` · ${roof}` : ''}`); this.setText(this.mpEl, '');
     this.endT = tag ? 3.2 : 2.4; this.note(!acorns && teach ? 'x1' : '', 3.2);
     try { this.card.animate(KF_BANK, T_BANK); } catch { /* still */ }
     const sx = this.sfx; if (!sx) return;
@@ -153,15 +152,6 @@ export class Meter {
       for (const m of [84, 88, 91]) sx.tone(hz(m), 0.3, 0.9, 'triangle', 0.045, 0.02);
       if (tag) { sx.bell(hz(96), 0.1, 0.42); sx.bell(hz(91), 0.07, 0.5); }
     } catch { /* no sound */ }
-  }
-  dropped(why, teach) {
-    if (!this.vis) return;
-    this.setMode('lost');
-    const t = why === 'fade' ? 'Streak faded' : 'Touched down';
-    this.setText(this.kEl, t); this.setText(this.bestEl, ''); this.setText(this.mnEl, this.phone ? t : ''); this.setText(this.mpEl, '');
-    this.setBar(0); this.endT = teach ? 3.2 : 1.6; this.note(teach ? 'drop' : '', 3.2);
-    const sx = this.sfx; if (!sx) return;
-    try { sx.tone(hz(67), 0, 0.16, 'sine', 0.035); sx.tone(hz(62), 0.11, 0.3, 'sine', 0.03); } catch { /* no sound */ }
   }
   hide() { if (!this.vis) return; this.vis = false; this.el.classList.remove('on', 'note', 'fade'); this.endT = 0; this.noteT = 0; this.noteK = ''; }
   // a line under the card for a few seconds (NOTES), or none
@@ -176,7 +166,7 @@ export class Meter {
     const S = this.S, H = S.H, el = this.el;
     this.vis = true; this.scored = 0; this.endT = 0;
     el.classList.remove('fade', 'won', 'lost', 'roof', 'best'); this.mode = '';
-    this.setText(this.kEl, 'Sky Streak'); this.setText(this.tagEl, S.boosted ? 'Boosted' : ''); this.setText(this.bestEl, '');
+    this.setText(this.kEl, 'Combo'); this.setText(this.tagEl, S.boosted ? 'Boosted' : ''); this.setText(this.bestEl, '');
     this.phone = !!(this.mq && this.mq.matches);
     el.classList.add('on');
     // the first chain ever: what a streak is and how to keep it (once; the suit's learned list remembers)
@@ -187,7 +177,7 @@ export class Meter {
     if (this.mode === m) return;
     const el = this.el; if (this.mode) el.classList.remove(this.mode); if (m) el.classList.add(m);
     if (m !== 'won') el.classList.remove('best');
-    if (this.mode === 'roof' || this.mode === 'won' || this.mode === 'lost') this.setText(this.kEl, 'Sky Streak');
+    if (this.mode === 'roof' || this.mode === 'won' || this.mode === 'lost') this.setText(this.kEl, 'Combo');
     this.mode = m;
   }
   setText(e, t) { if (e.textContent !== t) e.textContent = t; }

@@ -28,6 +28,7 @@ const WMO = {
   80: ['Rain showers', 0.5, 0], 81: ['Rain showers', 0.75, 0], 82: ['Heavy showers', 1, 0], 85: ['Snow showers', 0, 0.6], 86: ['Heavy snow showers', 0, 1],
   95: ['Thunderstorm', 0.9, 0, 0, 1], 96: ['Thunderstorm, hail', 1, 0, 0, 1], 99: ['Thunderstorm, hail', 1, 0, 0, 1],
 };
+export const SKIES = new Set(Object.values(WMO).map((w) => w[0]));   // (what live weather can be called)
 const LIVE_URL = `https://api.open-meteo.com/v1/forecast?latitude=${LAT0.toFixed(3)}&longitude=${LON0.toFixed(3)}` +
   '&current=temperature_2m,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,precipitation,snow_depth' +
   '&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=America%2FChicago';
@@ -134,9 +135,15 @@ export class Weather {
   set(mode, instant = false, persist = true) {
     if (mode !== 'live' && !PRESETS[mode]) mode = 'fair';
     this.mode = mode; if (persist) localStorage.setItem('uiuc.weather', mode);
-    if (mode === 'live') { this.liveT = 0; if (this.live) this.target = { ...this.live.params }; }
+    if (mode === 'live') { this.liveT = 0; if (this.given) this.target = { ...this.given }; else if (this.live) this.target = { ...this.live.params }; }
     else { this.target = { ...PRESETS[mode] }; this.liveText = ''; }
     if (instant) this.cur = { ...this.target };
+  }
+
+  // the sky of a friends' room (social/room.js): what its host has, live weather included; null: your own again. Never saved
+  follow(s) {
+    if (!s) { this.given = null; return; } const p = { label: s.label, ...s.params }; if (this.mode !== s.mode) { this.given = null; this.set(s.mode, false, false); }
+    this.given = p; this.target = { ...p }; if (s.mode === 'live' && s.label) this.liveText = s.label + (s.temp === null ? '' : ` · ${s.temp}°F`);
   }
 
   async fetchLive() {
@@ -148,10 +155,12 @@ export class Weather {
       const news = !this.live;
       this.live = mapLive(j.current);
       if (this.mode !== 'live') return;
+      if (this.given) return;
       this.target = { ...this.live.params }; this.liveText = this.live.text;
       this.windDir.set(...this.live.dir);
       if (news && this.g.hud) this.g.hud.toast('Champaign right now', this.soft > 0 ? `${this.live.text}. From here on, the campus keeps Champaign's real time and weather. Settings can change that.` : this.live.text, this.soft > 0 ? 7000 : undefined, { ambient: true });
     } catch (e) {
+      if (this.given) return;
       this.liveText = 'live weather unavailable';
       if (this.g.hud && !this.warned) { this.warned = true; this.g.hud.toast('Live weather', 'Could not reach the weather service. Showing fair weather.', undefined, { ambient: true }); }
       this.target = { ...PRESETS.fair };

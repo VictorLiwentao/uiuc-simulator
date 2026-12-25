@@ -634,13 +634,14 @@ export class HUD {
   }
   nextBanner() {
     const Q = this.banners; if (!Q || !Q.length || this.bannerTimer > 0 || this.bannerGap > 0 || this.layout.covered() || (this.holdNews && this.holdNews())) return;
-    const [title, sub, kicker, place] = Q.shift(); if (!kicker && place && place !== this.curPlace) return;
+    const now = Q.shift(), [title, sub, kicker, place] = now; this.bannerNow = now; if (!kicker && place && place !== this.curPlace) return;
     const b = this.$('#banner'); b.querySelector('.bt').textContent = title; b.querySelector('.bs').textContent = sub || ''; b.querySelector('.bk').textContent = kicker;
     b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
     b.style.opacity = 1; this.bannerTimer = 4.2;
   }
+  // (a result card or a menu that opens over a name takes it away; it is said again, whole, once that is gone)
   bannerClock(dt) {
-    const b = this.$('#banner');
+    const b = this.$('#banner'); if (this.bannerTimer > 0 && this.layout.covered()) { b.style.opacity = 0; b.classList.remove('show'); if (this.bannerTimer > 1.4 && this.bannerNow) this.banners.unshift(this.bannerNow); this.bannerTimer = 0; return; }
     if (this.bannerTimer > 0) { if ((this.bannerTimer = this.layout.tick(b, this.bannerTimer, dt)) <= 0) { b.style.opacity = 0; b.classList.remove('show'); this.bannerGap = 1.3; } }
     else if (this.bannerGap > 0) this.bannerGap -= dt;
     else this.nextBanner();

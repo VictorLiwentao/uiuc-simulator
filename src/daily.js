@@ -186,7 +186,7 @@ export const TEMPLATES = [
   FEEDER_DAILY,   // check on your squirrel feeder (sill-data.js): only for players who hung one before today
   { id: 'streak', w: 2, reward: 180, make(R, C) {
     const p = C.place('Green Street'); if (!C.g.gadgets) return null;   // (made before game.streak exists: its bus events count)
-    return { key: 'streak:4', kick: 'Sky Streak', title: 'Bank a ×4 Sky Streak', text: `In the Illini Suit, chain swings, perfect releases, flips and wall runs without touching the ground until the meter reads ×4, then land on a roof to bank it. ×6 earns a bonus.`,
+    return { key: 'streak:4', kick: 'Combo', title: 'Bank a ×4 combo', text: `Do one trick after another until the meter reads ×4: jumps and dives, leaf piles, rail slides, the hoverboard, the Illini Suit. Every new kind of trick counts most. Then stop to bank it. ×6 earns a bonus.`,
       where: () => (p ? { x: p.x, z: p.z, label: 'the Green Street towers' } : null), go: () => (p ? C.g.spawns.find('Green Street') : null),
       on: { streak: (d) => d.phase === 'bank' && d.mult >= 4 && { bonus: d.mult >= 6 ? 75 : 0, note: d.mult >= 6 ? `Banked at ×${d.mult}` : '' } } };
   } },
@@ -341,7 +341,7 @@ export class Daily {
   }
   busy() {
     const g = this.g, f = g.fun;
-    return !!(this.g.hud.holdNews && this.g.hud.holdNews()) || g.hud.modalOpen || !!g.indoors || !!(f && (f.busy() || (f.dlg && f.dlg.on))) || !!g.activities.pp || !!g.activities.chimeUI || !!(g.sill && g.sill.busy && g.sill.busy());
+    return !!(this.g.hud.holdNews && this.g.hud.holdNews()) || g.hud.modalOpen || !!(f && (f.taken(true) || (f.dlg && f.dlg.on))) || !!(g.social && g.social.resCur) || !!g.activities.chimeUI || !!(g.sill && g.sill.busy && g.sill.busy());
   }
   showCard() {
     const g = this.g, c = this.cur; if (!c) return true;

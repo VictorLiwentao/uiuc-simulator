@@ -49,14 +49,14 @@ vec3 photoWall(vec3 c, vec3 base, vec2 uv, float kind, float seed, inout float r
 #ifdef RICH
   if (gRich > 0.5 && (kind < 0.5 || kind > 1.5)) {
     bool bk = kind < 0.5; int B = bk ? (dot(base, vec3(0.333)) < 0.085 ? 1 : 0) : 4;
-    vec3 q = blkC(uv, B), m = uBlkMean[B]; if (bk) base = mix(vec3(dot(base, vec3(0.42, 0.45, 0.13))) * 1.05, base, 0.52); vec4 nb = blkNR(uv, B);
+    vec3 q = blkC(uv, B), m = uBlkMean[B]; if (bk) base = mix(vec3(dot(base, vec3(0.42, 0.45, 0.13))) * 1.05, base, gTownW > 0.5 ? 0.52 : 0.9); vec4 nb = blkNR(uv, B);
     float soft = fbm3(uv * 0.23 + 3.0), run = nzs(vec2(uv.x * 1.7, uv.y * 0.09 + 5.0)), fine = nzs(uv * vec2(9.0, 1.1));
     vec3 w;
     if (bk) {
-      w = mix(q * (dot(base, vec3(0.333)) / dot(m, vec3(0.333))), base * q / m, 0.55) * (0.74 + 0.5 * soft);
+      w = mix(q * (dot(base, vec3(0.333)) / dot(m, vec3(0.333))), base * q / m, gTownW > 0.5 ? 0.55 : 0.92) * (0.74 + 0.5 * soft);
       float hi = max(q.r, max(q.g, q.b)), mo = 1.0 - smoothstep(0.3, 0.55, (hi - min(q.r, min(q.g, q.b))) / (hi + 1e-3)); w = mix(w, vec3(dot(q, vec3(0.333))) * vec3(1.0, 0.95, 0.87) * (B == 1 ? 1.4 : 0.95), mo * 0.9);   // mortar keeps its own grey
-      w = mix(w, w * 0.8 + vec3(0.05, 0.046, 0.04), smoothstep(0.56, 0.75, fbm3(uv * 0.31 + 21.0)) * 0.55);       // salts bleached out of the brick
-      w *= 0.78; w = max(w, w.r * vec3(0.0, 0.42, 0.31));                                                                  // fired clay is never redder than this
+      w = mix(w, w * 0.8 + vec3(0.05, 0.046, 0.04), smoothstep(0.56, 0.75, fbm3(uv * 0.31 + 21.0)) * (gTownW > 0.5 ? 0.55 : 0.25));       // salts bleached out of the brick
+      w *= gTownW > 0.5 ? 0.78 : 1.02; w = max(w, w.r * vec3(0.0, 0.42, 0.31));                                                                  // fired clay is never redder than this
     } else w = base * mix(vec3(1.0), q / m, 0.45) * mix(vec3(1.0), blkD(uv * 1.9, 2), 0.16) * (0.88 + 0.22 * soft);
     w *= 1.0 - (bk ? 0.3 : 0.26) * smoothstep(0.5, 0.82, run) * (0.55 + 0.6 * fine);                                 // rain runs
     w = mix(w, w * vec3(0.5, 0.47, 0.42), smoothstep(1.1, 0.0, uv.y + 0.9 * (soft - 0.5)) * 0.8);                     // splash and grime at the foot
@@ -299,10 +299,10 @@ export function landmarkMaterial(opts = {}) {
         vec3 baseC = mix(diffuseColor.rgb, uTop, gt);
         float pr = 0.9, gGlass = 0.0, gRichK = 0.085;
         #ifndef RICH
-          const float gRich = 0.0;
+          const float gRich = 0.0; const bool gTown = false;
         #endif
         #ifdef RICH
-          gRich = richAt(vLW.xz) * uBlkOn;
+          gRich = richAt(vLW.xz) * uBlkOn; bool gTown = gRich > 0.5 && richTown(vLW.xz); gTownW = gTown ? 1.0 : 0.0;
         #endif
         if (uKind < 3.5) baseC = surfacePattern(baseC, fuv, uKind, 0.0, pr);
         else if (uKind > 6.5) baseC = rockFaced(baseC, fuv);
@@ -395,14 +395,14 @@ export function landmarkMaterial(opts = {}) {
             float ox, oy, hw, H, rid; bool shop;
             if (vWin.x > 0.0005) {                 // one window: a room behind it, its floor a sill's height below
               float wb = vRoom.y, wt = vRoom.w;
-              shop = (SHOPS > 0 || gRich > 0.5) && wb < 0.75 && wt - wb > 2.2;   // storefronts only where the module says so (lobbies elsewhere)
+              shop = (SHOPS > 0 || gTown) && wb < 0.75 && wt - wb > 2.2;   // storefronts only where the module says so (lobbies elsewhere)
               float fl = shop ? min(wb, 0.1) : wb - 0.85;
               hw = max(vWin.z + 0.45, 1.5); ox = dot(vLW - vRoom.xyz, T); oy = vLW.y - fl;
               H = shop || wb < 0.75 ? max(3.3, wt - fl + 0.35) : max(2.85, wt - fl + 0.2);
               rid = floor(vWin.x * 9973.0);
             } else {                               // a glass wall: bays and floors on a grid
               float s = dot(vLW.xz, T.xz), f = floor(vLW.y / 3.9);
-              shop = (SHOPS > 0 || gRich > 0.5) && f < 0.5; hw = 1.8; ox = (fract(s / 3.6) - 0.5) * 3.6; oy = vLW.y - f * 3.9; H = shop ? 3.4 : 3.1;
+              shop = (SHOPS > 0 || gTown) && f < 0.5; hw = 1.8; ox = (fract(s / 3.6) - 0.5) * 3.6; oy = vLW.y - f * 3.9; H = shop ? 3.4 : 3.1;
               rid = floor(hash12(vec2(floor(s / 3.6), f) + floor(dot(vLW.xz, N.xz)) * 0.37) * 9973.0);
             }
             vec3 h3 = hash32(vec2(rid * 0.731, 7.0));
@@ -418,10 +418,12 @@ export function landmarkMaterial(opts = {}) {
                       * mix(shop ? 0.4 : 0.14, 1.6, uNight) * (0.8 + 0.4 * h3.z) * (1.0 + 0.55 * occ.x * uNight);
             vec3 ins;
             #ifdef RICH
-            if (gRich > 0.5) {                     // a photographed room; a shop's runs on behind its neighbouring bays
+            if (gRich > 0.5) {                     // a photographed room; a shop's runs on behind its neighbouring bays (on campus: the hall's own)
+              if (gTown) {
               float rec = -1.0; if (shop) { float s = dot(vLW.xz, T.xz) / 13.0, f = floor(s); rec = shopAt(vLW, T, ox, hw); if (rec < 0.0) { hw = 6.5; ox = (s - f - 0.5) * 13.0; rid = f + 40.0 * floor(dot(vLW.xz, N.xz) / 9.0); } D = 10.0; H = max(H, 4.6); }
               ins = panoRoom(vec3(ox, oy, 0.0), dl, hw, H, D, rid, shop, rec) * (shop ? mix(0.78, 1.4, uNight) : mix(0.36, 0.05 + 1.35 * lit, uNight)) * mix(vec3(1.0), vec3(1.12, 0.96, 0.78), uNight);
-              if (!shop && vWin.x > 0.0005) {      // curtains or a blind upstairs
+              } else ins = roomColor(vec3(ox, oy, 0.0), dl, hw, H, D, rid, rk, lit, lamp, dayL, sc);
+              if (gTown && !shop && vWin.x > 0.0005) {      // curtains or a blind upstairs
                 float ch = h3.x, wh = max(vWin.z, 0.4), side = wh * (0.12 + 0.5 * h3.y * h3.y);
                 vec3 cc = (h3.z < 0.5 ? vec3(0.7, 0.66, 0.57) : h3.z < 0.75 ? vec3(0.56, 0.58, 0.6) : vec3(0.42, 0.3, 0.22)) * mix(0.3, 0.12 + 0.7 * lit, uNight);
                 if (ch < 0.5 && abs(ox) > wh - side) ins = cc * (0.72 + 0.28 * sin(ox * 46.0 + 3.0 * nzs(vec2(ox * 9.0, oy))));

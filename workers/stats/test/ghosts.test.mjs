@@ -43,12 +43,12 @@ test.afterEach(() => { mock.timers.reset(); });
 test('courses.json matches the race table in the game', () => {
   const r = spawnSync(process.execPath, ['tools/export-courses.mjs', '--check'], { cwd: ROOT, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(Object.keys(C).sort(), ['cork', 'crit', 'eng', 'greenswing', 'quad', 'stad']);
+  assert.deepEqual(Object.keys(C).sort(), ['cork', 'crit-2', 'eng', 'greenswing-2', 'quad', 'stad']);
 });
 
 test('real-looking runs on every course pass the checks', () => {
   // straight lines at about gold pace (the corkscrew's climb holds the real board back to ~25 m/s there)
-  const pace = { quad: 30, cork: 25, eng: 30, stad: 30, greenswing: 30, crit: 15 };
+  const pace = { quad: 30, cork: 25, eng: 30, stad: 30, 'greenswing-2': 30, 'crit-2': 15 };
   for (const id of Object.keys(C)) {
     const run = makeRun(id, pace[id]);
     assert.equal(judge(C[id], run), null, `${id} at ${run.t}s`);
@@ -75,22 +75,31 @@ test('a valid run is stored and handed back, without ids', async () => {
   const runs = await ctx.storage.list({ prefix: 'r:quad:' });
   assert.equal(runs.size, 1); assert.ok([...runs.values()][0].rec instanceof Int16Array);
   // a course nobody has raced
-  assert.deepEqual((await get('crit')).body, { best: null, today: null, recent: [] });
+  assert.deepEqual((await get('crit-2')).body, { best: null, today: null, recent: [] });
 });
 
 test('bike and Illini Suit runs are checked as their own kind of race', async () => {
   const { call } = setup();
-  assert.equal((await call('crit', makeRun('crit', 15))).status, 200);
+  assert.equal((await call('crit-2', makeRun('crit-2', 15))).status, 200);
   tick(11_000);
-  assert.equal((await call('greenswing', makeRun('greenswing', 32))).status, 200);
+  assert.equal((await call('greenswing-2', makeRun('greenswing-2', 32))).status, 200);
   tick(11_000);
   // a bike "run" at 30 m/s (no bike goes that fast): rejected even though the time clears the floor
-  const fast = makeRun('crit', 30, { wait: 20 });
-  assert.ok(fast.t > floorOf(C.crit));
-  const r = await call('crit', fast);
+  const fast = makeRun('crit-2', 30, { wait: 20 });
+  assert.ok(fast.t > floorOf(C['crit-2']));
+  const r = await call('crit-2', fast);
   assert.equal(r.status, 400); assert.match(r.body.error, /faster than the vehicle|jumps/);
   tick(11_000);
-  assert.equal((await call('crit', { ...makeRun('crit', 15), mode: 'board' })).body.error, 'wrong kind of race');
+  assert.equal((await call('crit-2', { ...makeRun('crit-2', 15), mode: 'board' })).body.error, 'wrong kind of race');
+});
+
+test('going past a ring counts when it was paid for, and a short cut counts as its rings', () => {
+  // past ring 3 of the Quad Loop: turned away; with the seconds it costs on the clock (the recording stands still that long): kept
+  const c = C.quad, run = makeRun('quad', 26, { skip: 3 }), pay = (r, sec) => { const k = 40 * 4, still = []; for (let i = 0; i < Math.round(sec * 10); i++) still.push(...r.rec.slice(k, k + 4)); return { ...r, t: +(r.t + sec).toFixed(2), rec: [...r.rec.slice(0, k), ...still, ...r.rec.slice(k)] }; };
+  assert.match(judge(c, run) || '', /misses ring/); assert.equal(judge(c, pay(run, c.miss[3])), null); assert.match(judge(c, pay(run, c.miss[3] * 0.4)) || '', /misses ring/);
+  // the Crit by its short cut
+  const b = C['crit-2'], by = { ...b, rings: b.rings.map((r, i) => b.alt[i] || r) }; C.cut = by; const cut = makeRun('cut', 14); delete C.cut;
+  assert.equal(judge(b, cut), null); assert.match(judge({ ...b, alt: undefined }, cut) || '', /misses ring/);
 });
 
 test('made-up runs are turned away', async () => {

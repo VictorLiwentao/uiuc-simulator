@@ -9,7 +9,7 @@ import { clear, stand, walk, under, road, TRAFFIC, TAKE as REACH } from './finds
 import { AREAS as PLAN, areaOf } from './finds/areas.mjs';
 import { AREAS, STASHES, SIGNATURE } from '../src/finds/stashes.js';
 import { LINES } from '../src/finds/lines.js';
-import { KINDS, WORTH, TAKE, LINE, hint, count, byArea, glint, phase, fade, SEE, lineWorth, note } from '../src/finds/rules.js';
+import { KINDS, WORTH, TAKE, LINE, hint, count, byArea, glint, phase, fade, SEE, lineWorth, note, Run, touches } from '../src/finds/rules.js';
 import { STASHES as TOTAL } from '../src/degree/classes.js';
 let bad = 0, n = 0; const ok = (c, what) => { n++; if (!c) { bad++; console.log('  FAILED:', what); } };
 const A = JSON.parse(fs.readFileSync(new URL('./finds/around.json', import.meta.url))), size = (f) => fs.statSync(new URL('../src/finds/' + f, import.meta.url)).size, nm = (s) => `stash ${s.id} (${AREAS[s.area].name}, ${s.kind} at ${s.x} ${s.y} ${s.z})`;
@@ -39,6 +39,18 @@ for (const l of LINES) {
   let far = 0; for (let i = 1; i < k; i++) far = Math.max(far, Math.hypot(p[i * 3] - p[i * 3 - 3], p[i * 3 + 1] - p[i * 3 - 2], p[i * 3 + 2] - p[i * 3 - 1])); ok(far <= (l.how === 'suit' ? 20 : 9), `${l.id}: close enough together (${far.toFixed(1)} m)`);
   for (let i = 0; i < k; i++) { const c = A.lines[l.id] && A.lines[l.id][i]; if (!c) { ok(false, `${l.id}: its surroundings`); break; } const W = build(c), [x, y, z] = p.slice(i * 3), y0 = Math.max(0, y - 0.6); ok(y > 0.7, `${l.id} ${i}: over the ground`); ok(!W.sky.push(x, z, 0.3, y0, y + 0.5) && !(W.C.resolve(x, z, 0.3, y0)[2]), `${l.id} ${i}: in no wall`); }
   ok(lineWorth(k, k) >= 25 && lineWorth(k, k) <= 40 && lineWorth(0, k) === 0 && lineWorth(1, k) <= 3, `${l.id}: worth 25 to 40 (${lineWorth(k, k)})`); for (let i = 1; i < k; i++) ok(note(i, k) > note(i - 1, k), `${l.id}: every note above the last`); ok(note(k - 1, k) === 96, `${l.id}: ends on the same bright note`);
+}
+// ---- lines that cross: somebody who keeps to one has all of it, whatever else is touched on the way, and the other line is still there
+{
+  const all = LINES.map(l => ({ l, p: l.p.map(v => v / 10), n: l.p.length / 3 })); let met = 0;
+  for (const a of all) for (const [fps, speed, ox, oy, oz] of [[60, 12, 0, 0, 0], [30, 24, 0.5, 0, 0.5], [144, 9, -0.5, 0, -0.5], [60, 14, 0.4, -0.7, 0], [60, 14, -0.4, -0.7, 0], [60, 10, 0, -0.7, 0.4], [60, 10, 0, -0.7, -0.4]]) for (const back of [false, true]) {   // (how far beside it: shares of the reach)
+    const R = LINE.reach[a.l.how];
+    const runs = all.map(o => new Run(o.n)), gone = all.map(o => new Uint8Array(o.n)), over = []; let q = null, t = 0; const dt = 1 / fps, at = (i) => { const j = (back ? a.n - 1 - i : i) * 3; return [a.p[j], a.p[j + 1], a.p[j + 2]]; };
+    const step = (x0, y0, z0) => { const x = x0 + ox * R, y = Math.max(1, y0 + oy * R), z = z0 + oz * R; const v = q ? [q[0] - x, q[1] - y, q[2] - z] : [0, 0, 0]; all.forEach((o, k) => { const reach = LINE.reach[o.l.how]; for (let i = 0; i < o.n; i++) if (!gone[k][i] && touches(o.p[i * 3] - x, o.p[i * 3 + 1] - y, o.p[i * 3 + 2] - z, ...v, reach)) { gone[k][i] = 1; runs[k].take(i); } }); runs.forEach((r, k) => { if (r.step(dt)) over.push([k, r.got, t]); }); q = [x, y, z]; t += dt; };
+    for (let i = 1; i < a.n; i++) { const A0 = at(i - 1), B0 = at(i), d = Math.hypot(...A0.map((v, j) => B0[j] - v)), m = Math.ceil(d / speed * fps); for (let j = 0; j < m; j++) step(A0[0] + (B0[0] - A0[0]) * j / m, A0[1] + (B0[1] - A0[1]) * j / m, A0[2] + (B0[2] - A0[2]) * j / m); } step(...at(a.n - 1)); for (let i = 0; i < 6 * fps; i++) step(...at(a.n - 1));
+    const mine = over.filter(([k]) => all[k] === a), rest = over.filter(([k]) => all[k] !== a); met += rest.length; ok(mine.length === 1 && mine[0][1] === a.n, `${a.l.id}: one run, all ${a.n} (${mine.map(m => m[1])})`); for (const [k, got] of rest) ok(got < LINE.few, `${a.l.id} crosses ${all[k].l.id}: ${got} touched, so that line stays`);
+  }
+  ok(met > 0, 'some lines do cross'); console.log(`  lines that cross: ${met} meetings, none ends a run`);
 }
 // ---- with the whole campus: the ways there, and the robots
 if (fs.existsSync(CAMPUS)) {

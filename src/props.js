@@ -42,25 +42,28 @@ export function buildProps(world, scene, quality, collision) {
   });
   const group = new THREE.Group(); group.name = 'props';
   const place = (geo, pts, rotFn, shadow = true) => {
-    if (!pts.length) return null;
+    const out = []; if (!pts.length) return out;
     // a mesh for each square of the map, so those out of sight are not drawn (occlude.js)
     const by = new Map(), o = new THREE.Object3D(); pts.forEach((p, i) => { const k = Math.floor(p[0] / 4000) + ',' + Math.floor(p[1] / 4000); let l = by.get(k); if (!l) by.set(k, l = []); l.push(i); });
     for (const l of by.values()) {
       const m = new THREE.InstancedMesh(by.size > 1 ? geometryView(THREE, geo) : geo, mat, l.length);
       l.forEach((i, n) => { const p = pts[i]; o.position.set(p[0] / 10, 0, p[1] / 10); o.rotation.y = rotFn ? rotFn(p, i) : 0; o.updateMatrix(); m.setMatrixAt(n, o.matrix); });
-      m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); group.add(m);
+      m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); group.add(m); out.push([m, l]);
     }
+    return out;
   };
   const benchYaw = benchYaws(world);
   place(benchGeo(), world.props.bench, (p, i) => benchYaw[i]);
-  place(lampGeo(), world.props.lamp, null);
+  const lamps = place(lampGeo(), world.props.lamp, null);
   place(fountainGeo(), world.props.fountain, null);
   for (const p of world.props.lamp) collision.addCircle(p[0] / 10, p[1] / 10, 0.15, 4.5, 6);
   for (const p of world.props.fountain) collision.addCircle(p[0] / 10, p[1] / 10, 1.6, 0.4, 12);
   scene.add(group);
   // where the benches stand and the way they lie (x, z each), for the shade under them (contact.js): one walks through them
   const benches = new Float32Array(world.props.bench.flatMap((p, i) => [p[0] / 10, p[1] / 10, Math.cos(benchYaw[i]), -Math.sin(benchYaw[i])]));
-  return { group, benches };
+  // the lamps out(x, z) says yes to are gone until it is called with null (lamps.js hide)
+  const hideLamps = (out) => { const m4 = new THREE.Matrix4(); for (const [m, l] of lamps) { l.forEach((i, n) => { const [x, z] = world.props.lamp[i], k = out && out(x / 10, z / 10) ? 0 : 1; m.setMatrixAt(n, m4.makeScale(k, k, k).setPosition(x / 10, 0, z / 10)); }); m.instanceMatrix.needsUpdate = true; } };
+  return { group, benches, hideLamps };
 }
 
 // Which way each OSM bench faces (rotation.y; the seat's front is local +z). A bench in a row (another bench within

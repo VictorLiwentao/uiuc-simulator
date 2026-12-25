@@ -29,9 +29,11 @@ const SCENES = {
   lane: [20, null, 'game', [], 0],                                      // the full-screen games, played by the robots below
   tide: [14, null, 'game', [], 0],
   rink: [20, null, 'game', [], 0],
+  tag: [20, null, 'game', [], 0],
 };
 // name: [its id in the Games list, a player for it (in the page)]
 const PLAYERS = {
+  tag: ['tag', `game.fun.tag.bot=(g,i)=>{const m=g.me;let x=-m.x,z=-m.z;if(g.n<5){let b=1e9;for(const p of g.folk){const d=Math.hypot(p.x-m.x,p.z-m.z);if(g.free(p)&&d<b){b=d;x=p.x-m.x;z=p.z-m.z}}}const l=Math.hypot(x,z)||1;i.x=x/l;i.z=z/l;if(g.aim&&g.sure(g.aim))i.dive=true}`],
   lane: ['bowl', `game.fun.lane.bot=(p)=>{const L=game.fun.lane,a=L.aim(p);p.x=Math.max(-1,Math.min(1,(a.u-p.b.u)*1.3));if(a.hop)p.jump()}`],
   tide: ['climb', `(()=>{const T=game.fun.tide;let w=0.8,pl=null;T.bot=(p,dt)=>{w-=dt;if(p.at&&w<0.45&&!pl){pl=T.choose(p)}if(pl)T.show={...pl,q:Math.min(pl.q,pl.q*(1-Math.max(0,w)/0.45))};if(p.at&&w<=0){T.show=null;if(pl)p.leap(pl.dx,pl.dy,pl.q);pl=null;w=1.0}}})()`],
   rink: ['slap', `(()=>{const R=game.fun.rink;R.bot=R.robot({see:.2,move:.28,off:.35,rest:.14,fool:.5,slap:.25,notice:.9})})()`],

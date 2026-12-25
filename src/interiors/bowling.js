@@ -71,7 +71,7 @@ export function bowling(ik, k) {
   ik.spot('union-bowl', lx, FZ + 1.5, 'Bowl on lane 13', (game) => { g = game; it = g.indoors; start(3); }, { y: YB, r: 1.7 });
   ik.onUpdate((dt, t, game, house) => {
     if (!M.on) { if (G.st !== 'idle') stop(); return; } g = game; it = house; if (!M.read() || G.st === 'card') return; dt = Math.min(dt, 0.05); G.t += dt;
-    const S = sheet(G.rolls, G.N), hud = (tip) => M.hud(String(S.total), `Frame ${S.frame + 1} of ${G.N} · Ball ${S.ball + 1} · ${S.up === 10 ? 'ten pins' : `${S.up} left`}`, tip);
+    const S = sheet(G.rolls, G.N), hud = (tip) => M.hud(String(S.total), S.done ? 'Final score' : `Frame ${S.frame + 1} of ${G.N} · Ball ${S.ball + 1} · ${S.up === 10 ? 'ten pins' : `${S.up} left`}`, tip);
     if (G.st === 'aim') {
       M.stand(lx + G.u - 0.24, YB + 0.03, FZ + 0.55, 0, -1); const c0 = charge > 0;
       G.a = clamp(G.a + M.lx * 0.22, -0.07, 0.07); if (!c0) { G.u = clamp(G.u + M.x * dt * 0.5, -0.42, 0.42); }

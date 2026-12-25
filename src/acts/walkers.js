@@ -57,6 +57,7 @@ class Agent {
     // at pc metres a second at most; pe: their path ends there
     this.pv = -1; this.pl = this.pw = 0; this.pd = 1; this.pc = 0.5; this.pe = false;
     // what traffic.js draws them by: stride, idle, height, umbrella; the bike's paint and cranks
+    this.five = this.up = this.upT = this.halt = 0; this.joy = false; this.face = 0.5;   // (a hand in the air, and whether they stand for it)
     this.stop = 0; this.parked = false; this.style = null; this.cyc = this.it = this.mv = this.h = this.ur = this.uo = this.hk = this.cr = 0.5; this.uc = this.col = null; this.phase = 0;
   }
 }
@@ -227,7 +228,7 @@ export class Walkers {
   step(a, dt) {
     if (a.mate) return this.beside(a, dt);
     const N = this.net.lines; let L = N[a.li], turned = false; if (a.file > 0) a.file -= dt;
-    let ut = a.ut;
+    let ut = a.halt ? 0 : a.ut;   // (halt: standing with a hand up, src/play/people.js)
     if (a.bike) {   // (a rider knows where they are going, and slows down for the corner)
       const v = a.dir > 0 ? a.i : a.i - 1, off = abs(L.L[v] - a.s); if (off < 9) { if (a.pv !== v) this.plan(a, L, v); ut = min(ut, sqrt(a.pc * a.pc + 5 * max(0, off - 0.4))); }
     }
@@ -245,7 +246,7 @@ export class Walkers {
       x += a.ex; z += a.ez;
     }
     const vx = (x - a.x) / dt, vz = (z - a.z) / dt; a.x = x; a.z = z; a.go = dist(vx, vz);
-    const b = max(0, 0.8 - a.u), t = wrap(Math.atan2(vx + a.fx * b, vz + a.fz * b) - a.yaw); a.yaw = wrap(a.yaw + t * min(1, dt * 8));
+    const b = max(0, 0.8 - a.u), t = wrap((a.halt && a.face !== undefined && a.u < 0.3 ? a.face : Math.atan2(vx + a.fx * b, vz + a.fz * b)) - a.yaw); a.yaw = wrap(a.yaw + t * min(1, dt * 8));
     if (a.wide) a.way = wrap(a.way + near(wrap(Math.atan2(a.fx, a.fz) - a.way), 1.8 * dt));
   }
   // Along with a friend: beside them (behind, where the path is narrow or as the third), and round a corner with them as
@@ -340,6 +341,6 @@ export class Walkers {
       }
     }
     if (a.wide && a.ut < v0 * 0.6) a.file = FILE;
-    if (a.u > 0.15 || a.ut > 0.15) a.wait = 0; else if ((a.wait += a.tt) > WAIT) { a.wait = 0; a.dir = -a.dir; a.y = -a.y; a.pv = -1; this.head(a, L); a.yt = this.lane(a, L); a.ut = v0; }
+    if (a.u > 0.15 || a.ut > 0.15 || a.halt) a.wait = 0; else if ((a.wait += a.tt) > WAIT) { a.wait = 0; a.dir = -a.dir; a.y = -a.y; a.pv = -1; this.head(a, L); a.yt = this.lane(a, L); a.ut = v0; }
   }
 }

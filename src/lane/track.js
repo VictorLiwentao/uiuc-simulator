@@ -48,5 +48,12 @@ export function frame(s, o = A) {
   const x = Math.max(0, Math.min(PATH.length - 1.001, s / STEP)), i = Math.floor(x), k = x - i, a = PATH[i], b = PATH[i + 1];
   for (const m of ['p', 't', 'n', 'r']) for (let j = 0; j < 3; j++) o[m][j] = a[m][j] + (b[m][j] - a[m][j]) * k; return o;
 }
+// does something h tall that stands at (x, z) come up through the lane, or brush it (m: how much room it is given)?
+const BOX = PATH.reduce((b, q) => [Math.min(b[0], q.p[0] - 13), Math.max(b[1], q.p[0] + 13), Math.min(b[2], q.p[2] - 13), Math.max(b[3], q.p[2] + 13)], [1e9, -1e9, 1e9, -1e9]);
+export function pokes(x, z, h, m = 0.6) {
+  if (x < BOX[0] || x > BOX[1] || z < BOX[2] || z > BOX[3]) return false;
+  for (let i = 0; i < PATH.length; i++) { const q = PATH[i]; if (q.air || q.p[1] - 0.7 > h) continue; const w = wide(i * STEP) + GUT + m, dx = x - q.p[0], dz = z - q.p[2]; if (dx * dx + dz * dz < w * w) return true; }
+  return false;
+}
 const F = { p: [0, 0, 0], t: [0, 0, 0], n: [0, 0, 0], r: [0, 0, 0] };
 export function at(s, u, h, out) { frame(s, F); for (let j = 0; j < 3; j++) out[j] = F.p[j] + F.r[j] * u + F.n[j] * h; return out; }

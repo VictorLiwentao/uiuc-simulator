@@ -259,7 +259,7 @@ export const SECTIONS = [
     total: () => COURSES.length, done: (pp) => COURSES.filter(c => (pp.fun().s.races[c.id] || {}).medal).length,
     view(pp) {
       const S = pp.fun().s, it = COURSES.map(c => { const R = S.races[c.id] || {}, M = MODES[modeOf(c)].name;
-        return R.medal ? { done: true, label: c.name, sub: `${R.medal[0].toUpperCase() + R.medal.slice(1)} · ${fmtTime(R.best)}`, ink: MEDAL_INK[R.medal], date: pp.book.d['race:' + c.id] }
+        return R.medal ? { done: true, label: c.name, sub: `${R.medal[0].toUpperCase() + R.medal.slice(1)}${R.best ? ` · ${fmtTime(R.best)}` : ''}`, ink: MEDAL_INK[R.medal], date: pp.book.d['race:' + c.id] }
           : { done: false, label: c.name, sub: R.best ? `Best ${fmtTime(R.best)} · no medal` : M }; });
       const open = COURSES.filter(c => !(S.races[c.id] || {}).medal).map(c => ({ x: c.pad[0], z: c.pad[1], c }));
       return { items: [...it.filter(i => i.done), ...it.filter(i => !i.done)],
