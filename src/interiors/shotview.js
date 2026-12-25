@@ -14,8 +14,8 @@ export class ShotView {
     const P = g.player, R = g.rig; root.localToWorld(this.hoop.set(hoop.x, hoop.y, hoop.z)); const f = Math.atan2(this.hoop.x - P.pos.x, -(this.hoop.z - P.pos.z));
     if (!this.on) { this.on = true; this.g = g; this.yaw = R.yaw; this.o.pos.copy(g.camera.position); g.camera.getWorldDirection(a); this.o.look.copy(this.o.pos).addScaledVector(a, 4); this.o.fov = g.camera.fov; }
     if (P.speed < 0.4) { P.facing = f; P.obj.rotation.set(0, Math.PI - f, 0); }
-    this.want = f; this.thru = 1; this.t = 0; this.shot(dt); this.arms(1.28 + 0.72 * v, 0.34 - 0.06 * v);
-    P.obj.updateMatrixWorld(); ball.visible = true; ball.position.copy(root.worldToLocal(P.obj.localToWorld(a.set(0, 1.34 + 0.78 * v, 0.4 - 0.06 * v))));
+    this.want = f; this.thru = 1; this.t = 0; this.shot(dt); this.arms(1.42 + 0.76 * v, 0.33 - 0.06 * v);
+    P.obj.updateMatrixWorld(); ball.visible = true; ball.position.copy(root.worldToLocal(P.obj.localToWorld(a.set(0, 1.5 + 0.68 * v, 0.38 - 0.08 * v))));
   }
   watch(dt) { if (!this.on) return; this.t = 0; this.shot(dt); this.thru = Math.max(0, this.thru - dt * 1.7); if (this.thru > 0.25) this.arms(2.1, 0.42); }
   rest(dt) { if (!this.on) return; this.t += dt; if (this.t > SHOT.rest || this.g.player.speed > 0.4) this.end(); else { const t = this.t; this.watch(dt); this.t = t; } }

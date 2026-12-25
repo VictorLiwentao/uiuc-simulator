@@ -624,7 +624,7 @@ function basement(ik, H, T, C, B) {
       ik.solidBox(cx - 1.4, cz - 0.8, cx + 1.4, cz + 0.8, YB, YB + 0.8);
       ik.sofa(xb - 0.6, cz, 2.2, -HP, { y: YB, color: '#7a4a3a' }); ik.sofa(xa + 0.6, cz, 2.0, HP, { y: YB, color: '#5b6470' });
       ik.npc(cx + 1.9, cz, { y: YB, ry: -HP, name: 'Grad student', say: ['Pick up the bat. Hit it when the ring closes. I have been down here since my qualifying exam. Which was in 2019.', 'Ping-pong is the only thing in this building that returns my serves.'] });
-      pingpong(ik, { id, cx, cz, y: YB, top: YB + 0.762, back: xa + 0.35, wall: xb - 0.25, who: ik.npcs[ik.npcs.length - 1], name: 'The grad student', place: `${short} · Grad Lounge`, F: (f) => I.flags[f], setF: (f, v) => I.setFlag(f, v), first: () => { if (I.flags[K + 'bpp']) return false; I.setFlag(K + 'bpp', 1); return true; } });
+      (ik.fun = ik.fun || {}).pong = pingpong(ik, { id, cx, cz, y: YB, top: YB + 0.762, back: xa + 0.35, wall: xb - 0.25, who: ik.npcs[ik.npcs.length - 1], name: 'The grad student', place: `${short} · Grad Lounge`, F: (f) => I.flags[f], setF: (f, v) => I.setFlag(f, v), first: () => { if (I.flags[K + 'bpp']) return false; I.setFlag(K + 'bpp', 1); return true; } });
     } else {                                                                                   // storage
       fl(xa, za, xb, zb, 'concrete', '#8f8e8a');
       for (let k = 0; k < 3; k++) for (let j = 0; j < 5; j++) ik.boxC('plastic', xa + 1.2 + k * 0.7, YB + j * 0.1, far - q.dz * 0.6, 0.46, 0.06, 0.44, { ry: (j % 2) * 0.12, color: '#3a3f47' });
