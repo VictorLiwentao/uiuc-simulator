@@ -19,12 +19,15 @@ let LEAF = null, LEAFM = null; const leaf = () => LEAF || (LEAF = leafGeo()), le
 const leaves = (n, shadow) => { const m = new THREE.InstancedMesh(leaf(), leafMat(), n); m.setColorAt(0, _c.set('#fff')); m.name = 'tag-leaves'; m.receiveShadow = true; m.castShadow = shadow; return m; };
 
 // a mound of leaves: a painted heap underneath, and a coat of real ones that breaks its outline
-let HEAPT = null;
-function heapTex() {
-  if (HEAPT) return HEAPT; const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d'); x.fillStyle = '#7a3c16'; x.fillRect(0, 0, S, S);
-  for (let i = 0; i < 1500; i++) { const c = leafColor(rnd(i)), k = 0.55 + rnd(i + 9) * 0.6, X = rnd(i * 3 + 1) * S, Y = rnd(i * 5 + 2) * S, a = rnd(i * 7) * TAU, l = 17 + rnd(i * 11) * 15; x.fillStyle = `rgb(${[c.r, c.g, c.b].map(v => Math.round(Math.pow(v, 0.4545) * 255 * k)).join(',')})`; for (const [ox, oy] of [[0, 0], [S, 0], [0, S], [-S, 0], [0, -S]]) { if (Math.abs(X + ox - S / 2) > S / 2 + 30 || Math.abs(Y + oy - S / 2) > S / 2 + 30) continue; x.save(); x.translate(X + ox, Y + oy); x.rotate(a); x.beginPath(); x.moveTo(-l, 0); x.quadraticCurveTo(-l * 0.1, -l * 0.55, l, 0); x.quadraticCurveTo(-l * 0.1, l * 0.55, -l, 0); x.fill(); x.strokeStyle = 'rgba(50,20,5,.3)'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(-l, 0); x.lineTo(l, 0); x.stroke(); x.restore(); } }
-  HEAPT = new THREE.CanvasTexture(cv); HEAPT.colorSpace = THREE.SRGBColorSpace; HEAPT.wrapS = HEAPT.wrapT = THREE.RepeatWrapping; HEAPT.anisotropy = 4; return HEAPT;
+let HEAPT = null, brush = null;
+function* paint() {
+  const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d'); x.fillStyle = '#7a3c16'; x.fillRect(0, 0, S, S);
+  for (let i = 0; i < 1500; i++) { if (!(i % 50)) yield; const c = leafColor(rnd(i)), k = 0.55 + rnd(i + 9) * 0.6, X = rnd(i * 3 + 1) * S, Y = rnd(i * 5 + 2) * S, a = rnd(i * 7) * TAU, l = 17 + rnd(i * 11) * 15; x.fillStyle = `rgb(${[c.r, c.g, c.b].map(v => Math.round(Math.pow(v, 0.4545) * 255 * k)).join(',')})`; for (const [ox, oy] of [[0, 0], [S, 0], [0, S], [-S, 0], [0, -S]]) { if (Math.abs(X + ox - S / 2) > S / 2 + 30 || Math.abs(Y + oy - S / 2) > S / 2 + 30) continue; x.save(); x.translate(X + ox, Y + oy); x.rotate(a); x.beginPath(); x.moveTo(-l, 0); x.quadraticCurveTo(-l * 0.1, -l * 0.55, l, 0); x.quadraticCurveTo(-l * 0.1, l * 0.55, -l, 0); x.fill(); x.strokeStyle = 'rgba(50,20,5,.3)'; x.lineWidth = 1.2; x.beginPath(); x.moveTo(-l, 0); x.lineTo(l, 0); x.stroke(); x.restore(); } }
+  HEAPT = new THREE.CanvasTexture(cv); HEAPT.colorSpace = THREE.SRGBColorSpace; HEAPT.wrapS = HEAPT.wrapT = THREE.RepeatWrapping; HEAPT.anisotropy = 4;
 }
+// (a little a frame while you walk up to it (chores.js); whoever needs it sooner finishes it)
+export function* paintHeap() { if (!HEAPT) { brush = brush || paint(); while (!brush.next().done) yield; } }
+function heapTex() { for (const _ of paintHeap()) { /* the rest of it now */ } return HEAPT; }
 const bump = (a, u, s) => (Math.sin(a * 3 + s) * 0.5 + Math.sin(a * 5 - s * 2 + u * 4) * 0.35 + Math.sin(a * 8 + u * 9 + s) * 0.15);
 export const heapY = (u, h) => h * Math.pow(Math.max(0, 1 - u * u), 1.15);
 export function makeHeap(r, h, n, seed) {
