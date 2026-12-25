@@ -58,7 +58,9 @@ export class Sky {
     if (ev === 'pop' || ev === 'gold') {
       const o = R.got, gold = ev === 'gold', n = R.n; if (o.m) { o.m.visible = false; o.m.userData.o = null; o.m = null; }
       this.T.add('balloon', gold ? 'Golden Balloons' : `Balloons ${n} of ${S.trail.n}`, gold ? 260 : 50 + n * 15); if (s) s.burst(n, gold);
-      if (X) { X.confetti(o.x, o.y, o.z, gold ? 120 : 34); for (const c of gold ? ['#ffd84f', '#fff0b0'] : ['#ff7a45', '#6aa3ff', '#ffffff']) X.burst('spark', o.x, o.y, o.z, gold ? 16 : 8, { speed: 11, size: 0.5, life: 0.5, color: c }); if (gold) X.ring(o.x, o.y, o.z, 9, 0.6, '#ffd84f'); }
+      // (they burst where you see it: carried along with you for a moment)
+      const x = (o.x + M.x) / 2 + M.vx * 0.42, y = (o.y + M.y) / 2 + 0.6, z = (o.z + M.z) / 2 + M.vz * 0.42, F = this.T.fx;
+      if (X) { X.confetti(x, y, z, gold ? 120 : 34); for (const c of gold ? ['#ffd84f', '#fff0b0'] : ['#ff7a45', '#6aa3ff', '#ffffff']) X.burst('spark', x, y, z, gold ? 16 : 8, { speed: 11, size: 0.5, life: 0.5, color: c }); if (gold && F) F.ring(x, y, z, 9, 0.6, '#ffd84f'); }
       if (gold) { this.g.fun.ui.callout('Golden balloons!', '#ffd25a'); this.g.fun.award(12, 'Balloon trail'); }
     }
     if (R.over) { this.end(); return; }
@@ -74,7 +76,7 @@ export class Sky {
   // ------------------------------------------------------------------ geese
   flock(dt, M) {
     const R = this.r, F = S.flock, X = this.g.fun.fx, s = this.T.snd, ev = R.step(dt, M), V = this.V;
-    if (ev === 'in') { this.T.add('flock', 'Flying in Formation', 80); if (s) s.flock(1); if (X) X.ring(M.x, M.y + 0.6, M.z, 4, 0.5, '#ffd25a'); this.g.fun.ui.callout('In the flock!', '#ffd25a'); }
+    if (ev === 'in') { this.T.add('flock', 'Flying in Formation', 80); if (s) s.flock(1); if (this.T.fx) this.T.fx.ring(M.x + M.vx * 0.3, M.y + 0.6, M.z + M.vz * 0.3, 4, 0.5, '#ffd25a'); this.g.fun.ui.callout('In the flock!', '#ffd25a'); }
     else if (ev === 'step') { this.T.add('flock', `Flock ×${R.k + 1}`, 50 + R.k * 20); if (s) s.flock(R.k + 1); const b = this.beats[R.k % F.n]; b.burst = 1; if (X) X.burst('star', b.x, b.y + 0.4, b.z, 8, { speed: 3, size: 0.34, life: 0.5 }); }
     else if (ev === 'done') { this.T.add('flock', 'One of the Flock', 320); if (s) { s.honk(); s.win(); } this.g.fun.ui.callout('One of the flock!', '#ffd25a'); this.g.fun.award(15, 'Flew with the geese'); if (X) for (const b of this.beats) X.burst('star', b.x, b.y + 0.4, b.z, 7, { speed: 4, size: 0.36, life: 0.6 }); }
     if (R.over) { this.end(); return; }

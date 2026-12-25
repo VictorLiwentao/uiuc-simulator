@@ -155,7 +155,7 @@ export class SkyStreak {
     if (!M.link) {
       let rep = 0;
       for (let i = 0; i < 5; i++) if (this.hist[i] === kind) rep++;
-      p = Math.round(p * DECAY[Math.min(rep, DECAY.length - 1)]);
+      if (!M.own) p = Math.round(p * DECAY[Math.min(rep, DECAY.length - 1)]);
       const c = ++this.cnt[kind]; ch = 1 / c; fresh = c === 1;
       this.hist[this.hi] = kind; this.hi = (this.hi + 1) % 5;
     }
