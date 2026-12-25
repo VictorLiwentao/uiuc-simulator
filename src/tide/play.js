@@ -52,7 +52,7 @@ export class TidePlay {
   leap(dx, dy, q) { if (!this.can()) return false; const l = Math.hypot(dx, dy) || 1, v = this.speed(q) * (this.at ? 1 : AIR), two = !this.at; this.vx = dx / l * v; this.vy = dy / l * v; if (this.at) { if (this.at.k === 'crumb') this.at.hold = 9; this.from = this.at; this.at = null; this.again = true; } else { this.again = false; this.from = null; } this.air = 0; this.leaps++; this.moved = true; this.flow = this.hang < 0.9 || two ? this.flow : 0; this.say('leap', two, q); return true; }
   // the flight as it will be: points, and the hold at the end of it (or null)
   preview(dx, dy, q, out = []) {
-    out.length = 0; const l = Math.hypot(dx, dy) || 1, v = this.speed(q) * (this.at ? 1 : AIR); let x = this.x, y = this.y, vx = dx / l * v, vy = dy / l * v; const from = this.at, H = this._n || (this._n = []), P = this._q || (this._q = { x: 0, y: 0 }); H.length = 0; for (const h of this.holds) if (!h.gone && h.hy > y - 11 && h.hy < y + 11) H.push(h);
+    out.length = 0; const l = Math.hypot(dx, dy) || 1, v = this.speed(q) * (this.at ? 1 : AIR); let x = this.x, y = this.y, vx = dx / l * v, vy = dy / l * v; const from = this.at, H = this._n || (this._n = []), P = this._q || (this._q = { x: 0, y: 0 }); H.length = 0; for (const h of this.holds) if (!h.gone && h.hy > y - 11 && h.hy < y + 11 && h.y > this.water + 0.5) H.push(h);
     for (let i = 0; i < 200; i++) { const t = i / 60; vy -= G / 60; x += vx / 60; y += vy / 60; if (Math.abs(x) > W) { x = Math.sign(x) * W; vx *= -0.6; } if (i % 4 === 0) out.push([x, y]); if (y > BELL.y - 1.5 && Math.hypot(x - BELL.x, y - BELL.y) < BELL.r) return BELL; for (const h of H) { if (h === from && t < 0.35) continue; let o = h; if (h.k === 'slide' || h.k === 'spin') { P.k = h.k; P.hx = h.hx; P.hy = h.hy; P.r = h.r; P.w = h.w; P.p = h.p; P.y = h.y; pose(P, this.t + t); o = P; } if (Math.abs(o.y - y) < CATCH && Math.hypot(o.x - x, o.y - y) < CATCH) return h; } if (y < this.water || y < this.y - 9) return null; }
     return null;
   }
@@ -70,13 +70,19 @@ export class TidePlay {
     this.air += dt; this.vy -= G * dt; this.vy = Math.max(this.vy, -17); this.x += this.vx * dt; this.y += this.vy * dt; if (Math.abs(this.x) > W) { this.x = Math.sign(this.x) * W; this.vx *= -0.6; this.say('side'); }
     for (const n of this.nuts) if (!n.got && Math.hypot(n.x - this.x, n.y - this.y) < 1.15) { n.got = this.t; this.got++; this.say('nut', n); }
     if (this.y > BELL.y - 2 && Math.hypot(this.x - BELL.x, this.y - BELL.y) < BELL.r) { this.won = this.over = true; this.best = TOP; this.say('bell'); return; }
-    for (const h of this.holds) { if (h.gone || (h === this.from && this.air < 0.35) || Math.hypot(h.x - this.x, h.y - this.y) >= CATCH) continue; if (h.k === 'tube') { this.tube = { h, t: 0 }; this.x = h.x; this.y = h.y; this.vx = this.vy = 0; this.again = false; this.rides++; this.flow++; this.say('tube', h); return; } if (h.k === 'spring') { if (this.vy > 9 && this.air < 0.3) continue; this.x = h.x; this.y = h.y + 0.1; this.vx = -h.x * 0.45; this.vy = 17.6; this.from = h; this.air = 0; this.again = true; this.up(h.y); this.say('spring', h); return; } this.take(h); return; }
+    for (const h of this.holds) { if (h.gone || h.y < this.water + 0.5 || (h === this.from && this.air < 0.35) || Math.hypot(h.x - this.x, h.y - this.y) >= CATCH) continue; if (h.k === 'tube') { this.tube = { h, t: 0 }; this.x = h.x; this.y = h.y; this.vx = this.vy = 0; this.again = false; this.rides++; this.flow++; this.say('tube', h); return; } if (h.k === 'spring') { if (this.vy > 9 && this.air < 0.3) continue; this.x = h.x; this.y = h.y + 0.1; this.vx = -h.x * 0.45; this.vy = 17.6; this.from = h; this.air = 0; this.again = true; this.up(h.y); this.say('spring', h); return; } this.take(h); return; }
     if (this.y < this.water + 0.2) this.wet();
   }
   take(h) { this.at = h; this.x = h.x; this.y = h.y; const v = Math.hypot(this.vx, this.vy); this.vx = this.vy = 0; this.again = false; const high = h.y > this.best + 0.5; if (h.k === 'crumb' && !h.hold) h.hold = 0.001; if (high) this.flow++; else if (h !== this.from) this.flow = 0; this.up(h.y); this.hang = 0; this.say('catch', h, high, v); }
   up(y) { const b = this.best; this.best = Math.min(TOP, Math.max(b, y)); for (const m of [25, 50, 75]) if (b < m && this.best >= m) this.say('mark', m); }
+  // which way the water throws you: at the nearest hold you would fall past, so that a splash costs a duck and not all three
+  toss() {
+    let best = null, bd = 1e9, bv = clamp(-this.x * 0.3, -2, 2);
+    for (const h of this.holds) { const up = h.hy - this.y; if (h.gone || h === this.from || h.k === 'tube' || h.k === 'spin' || up < 2 || up > 16.5 * 16.5 / (2 * G) - 0.6) continue; const v = (h.hx - this.x) / ((16.5 + Math.sqrt(16.5 * 16.5 - 2 * G * up)) / G), d = Math.abs(v) + up * 0.05; if (Math.abs(v) < 6 && d < bd) { bd = d; best = h; bv = v; } }
+    return best ? bv : clamp(-this.x * 0.3, -2, 2);
+  }
   wet() { if (this.best > 9) this.ducks--;   // (falling in while you are learning is free)
-     this.flow = 0; if (this.ducks < 0) { this.over = true; this.say('out'); return; } this.water = Math.min(this.water, this.y - 0.2); this.wait = 2.4; this.at = null; this.from = null; this.air = 0; this.again = true; this.vx = clamp(-this.x * 0.3, -2, 2); this.vy = 16.5; this.y = Math.max(this.y, this.water + 0.5); this.say('splash', this.ducks); }
+     this.flow = 0; if (this.ducks < 0) { this.over = true; this.say('out'); return; } this.water = Math.min(this.water, this.y - 0.2); this.wait = 2.4; this.from = this.at; this.at = null; this.air = 0; this.again = true; this.vy = 16.5; this.y = Math.max(this.y, this.water + 0.5); this.vx = this.toss(); this.say('splash', this.ducks); }
   say(k, ...a) { const f = this.on[k]; if (f) f(...a); }
 }
 // the best leap from here: tries many, wants the highest hold (the checks' robot; the first hint in the game)
