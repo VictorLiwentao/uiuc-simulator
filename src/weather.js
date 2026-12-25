@@ -134,8 +134,8 @@ export class Weather {
 
   set(mode, instant = false, persist = true) {
     if (mode !== 'live' && !PRESETS[mode]) mode = 'fair';
-    this.mode = mode; if (persist) localStorage.setItem('uiuc.weather', mode);
-    if (mode === 'live') { this.liveT = 0; if (this.given) this.target = { ...this.given }; else if (this.live) this.target = { ...this.live.params }; }
+    this.mode = mode; this.given = null; if (persist) localStorage.setItem('uiuc.weather', mode);
+    if (mode === 'live') { this.liveT = 0; if (this.live) this.target = { ...this.live.params }; }
     else { this.target = { ...PRESETS[mode] }; this.liveText = ''; }
     if (instant) this.cur = { ...this.target };
   }

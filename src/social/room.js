@@ -50,7 +50,7 @@ export class Room {
     if (first && !this.told.has('sky') && (far > 0.4 || this.mine.wx !== s.mode)) { this.told.add('sky'); g.hud.toast('One sky', `This room has the time and weather of ${esc(this.S.name(h))}. Yours come back when you leave.`, 4600, { ambient: true }); }
   }
   // out of the room, or alone in it as its host: your own again
-  release() { this.following = null; const m = this.mine; this.mine = null; if (!m) return; const E = this.g.env, W = this.g.weather; W.follow(null); W.set(m.wx, false, false); E.follow(m.clock, m.hour, MOVE); }
+  release() { this.following = null; const m = this.mine, E = this.g.env, W = this.g.weather; this.mine = null; W.follow(null); if (!m) { W.set(W.mode, false, false); return; } W.set(m.wx, false, false); E.follow(m.clock, m.hour, MOVE); }
   hostName() { return this.following ? this.S.name(this.following) : ''; }
 
   // ------------------------------------------------------------------ meeting

@@ -37,6 +37,7 @@ for (const k of Object.values(FROM_MOVE)) ok(GROUND[k], `a move that counts: ${k
   const s = new SkyStreak(game), run = (t) => { for (let i = 0; i < t * 60; i++) s.update(1 / 60); };
   s.add('leaf'); s.add('slide'); s.add('five'); s.add('kick'); s.add('birds'); ok(s.peek().mult === 3, `five different ones: x3 (${s.peek().mult}, ${LEVELS})`); const before = s.score(); P.speed = 0; run(3.2); ok(sent.at(-1) && s.peek().st === 'off' && sent.some(e => e.phase === 'bank' && e.score === before), 'standing still banks it, whole');
   P.speed = 7; for (let i = 0; i < 12; i++) s.add('leaf'); ok(s.peek().mult <= 2, `one and the same is no combo (x${s.peek().mult})`); const all = s.base; s.crash(); ok(sent.at(-1).phase !== 'drop' && s.s.drops === 1 && s.base === Math.round(all / 2), 'a crash keeps half');
+  s.cancel(); P.speed = 7; s.add('leaf'); for (let i = 0; i < 60 && s.peek().st !== 'off'; i++) { s.add('slack'); run(1.2); ok(i < 12, 'one trick over and over does not keep a combo going'); if (i > 12) break; } s.cancel();
   s.add('tri'); s.add('leap'); bus.emit('move', { k: 'jump3' }); bus.emit('move', { k: 'dive' }); ok(s.n === 4, 'the moves on foot count'); game.fun.busy = () => true; run(0.1); ok(s.peek().st === 'off', 'a race ends it without a word'); }
 
 // ---- the places keep your best combo (turf.js)
