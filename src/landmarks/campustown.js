@@ -352,7 +352,11 @@ export function* build(kit) {
       parapet(Sm, C.white, ringA, TA - 1.6, 1.6, 0.35);
       slab(Sm, C.roof, kit.offset(ringA, -0.35), TA - 1.6, TA - 1.45);
       roofUnits((ax0 + ax1) / 2, (az0 + az1) / 2, TA - 1.6, [[-2, -2, 8, 7, 3.6, '#d9d9d4'], [5, 4, 3, 3, 1.4], [-6, 5, 2.4, 2.4, 1.2]]);
-      for (const e of edges(ringA)) fb(Mt, '#7d858b', e.fr, 0, e.L, TA + 0.6, TA + 0.66, 0.2, 0.26, 'ft');   // the thin rail round the roof
+      // the thin rail round the roof, open at the northeast corner, where the start deck of the Green Street Swing stands (from: fun/races.js)
+      for (const e of edges(ringA)) {
+        const gap = e.nx > 0.9 ? 9.6 : e.nz < -0.9 ? 2.4 : 0, far = (u) => { const [x, , z] = e.fr.P(u, 0); return Math.hypot(x - ax1, z - az0); }, first = far(0) < far(e.L);   // (first: the edge begins at that corner)
+        fb(Mt, '#7d858b', e.fr, first ? gap : 0, first ? e.L : e.L - gap, TA + 0.6, TA + 0.66, 0.2, 0.26, 'ft');
+      }
 
       // ---- tower B (west, lower): cantilevered balconies over blue glass on the south; blue glass and white elsewhere
       const TB = 75, bx0 = X0 + 0.6, bx1 = X0 + 18.6, bz0 = Z0 + 4.6, bz1 = Z0 + 24.6, nB = 17, hB = (TB - 1.4 - AM) / nB;

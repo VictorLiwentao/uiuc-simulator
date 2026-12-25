@@ -58,15 +58,14 @@ export class SwingShow {
     for (let i = 0; i < LEAVES; i++) { const a = rnd(i) * 6.283, r = Math.sqrt(rnd(i + 999)) * PILE[0] * 1.3, e = Math.max(0, 1 - (r / PILE[0]) ** 2); o.position.set(Math.sin(a) * r, Math.pow(e, 0.6) * PILE[1] + 0.04 + rnd(i + 77) * 0.1, Math.cos(a) * r); o.rotation.set(-1.571 + (rnd(i + 5) - 0.5) * 1.3, (rnd(i + 9) - 0.5) * 1.3, rnd(i + 31) * 6.28); o.scale.setScalar(0.3 + rnd(i + 3) * 0.3); o.updateMatrix(); L.setMatrixAt(i, o.matrix); L.setColorAt(i, col.set(cols[i % 6])); }
     heap.add(L); this.root.add(heap);
   }
-  // the start: a wooden deck laid over the edge of the roof, with room for all four. (It stands on the roof, 82 m, and closes over
-  // the rail that runs round it at 82.6: landmarks/campustown.js. Any lower and the rail crosses the runners' feet)
+  // the start: a wooden deck laid over the edge of the roof, with room for all four
   deck(c) {
     const [x0, , z0] = c.from, q = c.rings[0], a = Math.abs(q[0] - x0) > Math.abs(q[2] - z0) ? (q[0] > x0 ? -Math.PI / 2 : Math.PI / 2) : q[2] > z0 ? Math.PI : 0, cv = document.createElement('canvas'); cv.width = 1024; cv.height = 256; const x = cv.getContext('2d');
     for (let i = 0; i < 26; i++) { const u = rnd(i + 31); x.fillStyle = `hsl(${27 + u * 5}, ${36 + u * 8}%, ${36 + rnd(i + 90) * 12}%)`; x.fillRect(i * 39.4, 0, 38, 256); x.fillStyle = 'rgba(60,30,12,0.18)'; for (let k = 0; k < 5; k++) x.fillRect(i * 39.4 + rnd(i * 9 + k) * 34, 0, 1.4, 256); }
     for (let i = 0; i < 26; i++) { x.fillStyle = i % 2 ? '#f2e6cf' : '#e8590c'; x.fillRect(i * 39.4, 0, 39.4, 30); }   // (the edge)
     for (const k of [0, 1, 2, 3]) { const X = 1024 * (0.5 + (k - 1) * 2.4 / DECK[0]); x.fillStyle = 'rgba(255,246,226,0.9)'; x.beginPath(); x.moveTo(X, 52); x.lineTo(X + 34, 92); x.lineTo(X + 14, 92); x.lineTo(X + 14, 140); x.lineTo(X - 14, 140); x.lineTo(X - 14, 92); x.lineTo(X - 34, 92); x.fill(); }
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const D = this.start = new THREE.Group(), side = new THREE.MeshStandardMaterial({ color: '#5a3517', roughness: 1 }), top = new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, envMapIntensity: 0.5 });
-    const b = new THREE.Mesh(new THREE.BoxGeometry(DECK[0], 0.72, DECK[1]), [side, side, top, side, side, side]); b.position.set(0, -0.34, 0.25); b.receiveShadow = b.castShadow = true; D.add(b);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(DECK[0], 0.24, DECK[1]), [side, side, top, side, side, side]); b.position.set(0, -0.1, 0.25); b.receiveShadow = b.castShadow = true; D.add(b);
     const pole = new THREE.CylinderGeometry(0.05, 0.05, 3.4, 8).translate(0, 1.7, 0), pm = new THREE.MeshStandardMaterial({ color: '#efe2c8', roughness: 0.6 }), f = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 3.3, 0, 0, 2.5, 0, 1.5, 2.9, 0], 3)); f.computeVertexNormals(); this.waves = [];
     for (const s of [-1, 1]) { const p = new THREE.Mesh(pole, pm); p.position.set(s * (DECK[0] / 2 - 0.15), 0, -DECK[1] / 2 + 0.4); D.add(p); const w = new THREE.Mesh(f, new THREE.MeshBasicMaterial({ color: '#ea5a0c', side: THREE.DoubleSide })); w.position.copy(p.position); D.add(w); this.waves.push(w); }
     D.position.set(x0, c.from[1], z0); D.rotation.y = a; this.root.add(D);
