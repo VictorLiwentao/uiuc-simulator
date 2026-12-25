@@ -179,7 +179,7 @@ export class Activities {
     const bk = this.bgrid.get(Math.floor(P.x / 20) + ',' + Math.floor(P.z / 20));
     if (bk) for (const [x, z] of bk) { const d = Math.hypot(x - P.x, z - P.z); if (d < 1.4) { out.push({ id: 'bench', x, z, d: d + 0.3, label: 'Sit on the bench' }); break; } }
     for (const f of this.extra) { const c = f(P); if (c) out.push(c); }
-    if (!out.length && this.mainQuad && !this.g.player.sitting && !this.g.player.riding && !this.g.player.boarding && this.stillT > 1.2 && Collision.pip(P.x, P.z, this.mainQuad) && this.g.surface && this.g.surface.kind(P.x, P.z) === 'grass') out.push({ id: 'lawn', d: 9, label: 'Sit on the lawn and read for a while' });
+    if (!out.length && this.mainQuad && !this.g.player.sitting && !this.g.player.riding && !this.g.player.boarding && this.g.player.onGround && this.stillT > 1.2 && Collision.pip(P.x, P.z, this.mainQuad) && this.g.surface && this.g.surface.kind(P.x, P.z) === 'grass') out.push({ id: 'lawn', d: 9, label: 'Sit on the lawn and read for a while' });
     out.sort((a, b) => a.d - b.d);
     return out[0] || null;
   }

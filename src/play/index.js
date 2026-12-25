@@ -16,6 +16,7 @@ import { flipPose, flipEnd } from './flips.js';
 import { poseBoard, resetBoardPose, BOARD } from '../player.js';
 import { bus } from '../bus.js';
 
+const EDGE = { speed: 0.2, size: 0.26, life: 0.42, rise: 0.3, color: '#ffe39a' }, BAND = { speed: 0.3, size: 0.46, life: 0.6, rise: 0.5, color: '#ffd05a' };   // the glint along an edge to slide on, and along a slackline (its band gives a twang too)
 const PENTA = [0, 2, 4, 7, 9], note = (i) => 72 + PENTA[i % 5] + 12 * Math.floor(i / 5), hz = (m) => 440 * Math.pow(2, (m - 69) / 12), TAU = Math.PI * 2, ease = (x) => (x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x));
 
 export class Toys {
@@ -115,9 +116,9 @@ export class Toys {
   word(k, title, text, o) { const n = this.words[k] || 0; if (n > 1 || this.wordT > 0) return; this.words[k] = n + 1; this.wordT = 45; const P = this.P.pos; this.g.hud.toast(title, text, 3800, { ambient: true, here: () => Math.hypot(P.x - o.x0, P.z - o.z0) < 16 + o.l }); }
   // until you have slid a few times (and been thrown up once): a glint runs along the edge, or the band, nearest to you, now and then
   shine(dt, x, z) {
-    this.wordT -= dt; if (!this.glint) { if ((this.hintT -= dt) > 0) return; this.hintT = 1.6; let best = null, bd = 15, band = false; const look = (r) => { const s = Math.max(0, Math.min(r.l, (x - r.x0) * r.dx + (z - r.z0) * r.dz)), d = Math.hypot(r.x0 + r.dx * s - x, r.z0 + r.dz * s - z); if (d < bd) { bd = d; best = r; return true; } return false; }; if (this.slid < 6) this.rails.near(x, z, 15, look); if (!this.sprung) this.lines.near(x, z, 15, (r) => { if (look(r)) band = true; }); if (!best) return; this.glint = { r: best, s: 0 };
+    this.wordT -= dt; if (!this.glint) { if ((this.hintT -= dt) > 0) return; this.hintT = 1.6; let best = null, bd = 15, band = false; const look = (r) => { const s = Math.max(0, Math.min(r.l, (x - r.x0) * r.dx + (z - r.z0) * r.dz)), d = Math.hypot(r.x0 + r.dx * s - x, r.z0 + r.dz * s - z); if (d < bd) { bd = d; best = r; return true; } return false; }; if (this.slid < 6) this.rails.near(x, z, 15, look); if (!this.sprung) this.lines.near(x, z, 15, (r) => { if (look(r)) band = true; }); if (!best) return; this.glint = { r: best, s: 0, band }; if (band) this.slack.press(best.i, best.l * 0.5, 2.6);
       if (bd < 9 && !this.P.riding && !this.P.boarding) { if (band) this.word('slack', 'A slackline', 'Jump on it, and keep bouncing.', best); else if (!this.slid) this.word('rail', 'See that edge shine?', 'Run and jump onto it. You slide along.', best); } return; }
-    const G1 = this.glint, r = G1.r, a = G1.s; G1.s += dt * Math.max(9, r.l * 1.1); const X = this.fx; if (X) for (let s = Math.ceil(a / 0.35) * 0.35; s < Math.min(G1.s, r.l); s += 0.35) X.puff('spark', r.x0 + r.dx * s, r.y + 0.05, r.z0 + r.dz * s, { speed: 0.2, size: 0.26, life: 0.42, rise: 0.3, color: '#ffe39a' }); if (G1.s > r.l) this.glint = null;
+    const G1 = this.glint, r = G1.r, a = G1.s; G1.s += dt * Math.max(9, r.l * 1.1); const X = this.fx; if (X) for (let s = Math.ceil(a / 0.35) * 0.35; s < Math.min(G1.s, r.l); s += 0.35) X.puff('spark', r.x0 + r.dx * s, r.y + 0.05, r.z0 + r.dz * s, G1.band ? BAND : EDGE); if (G1.s > r.l) this.glint = null;
   }
   leaf(o, vx, vz, v) {
     const P = this.P, m = P.foot.m, big = this.stomped > 0 || (!P.boarding && !P.riding && (m.mode === 'dive' || m.mode === 'slide' || m.mode === 'leap')) || v > 12, k = Math.min(1.9, 0.45 + v * 0.085) * (big ? 1.25 : 1), l = Math.hypot(vx, vz) || 1; this.leaves.burst(o, vx / l * k, vz / l * k); const snow = this.leaves.g.weather && this.g.surface.kind(o.x, o.z) === 'snow';

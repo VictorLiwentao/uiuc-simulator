@@ -5,6 +5,11 @@ import { touchWords } from '../input.js';
 import { freeMouse } from '../mouse.js';
 import { SHOT, sightOf, pickShot, swung } from '../sight.js';
 
+// a medal on a results card: the same star on every one, its name beside the game's, and what to go for next
+export const STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l3.1 6.6 7.1.9-5.2 5 1.3 7.1L12 17.9l-6.3 3.5 1.3-7.1-5.2-5 7.1-.9z" fill="rgba(40,24,0,.72)"/></svg>';
+export const MEDAL_COL = { gold: 'linear-gradient(180deg,#ffe58a,#e0a92b)', silver: 'linear-gradient(180deg,#f2f4f7,#a9b6c6)', bronze: 'linear-gradient(180deg,#f0b98a,#a8652f)' };
+export const medalOf = (m) => (m && m !== 'none' ? `<div class="medal" style="background:${MEDAL_COL[m]}">${STAR}</div>` : '');
+export const medalName = (m) => (m && m !== 'none' ? ` · ${m} medal` : '');
 export const ACORN = `<svg class="acorn" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.6 10.4h12.8c0 5.6-2.9 9.8-6.4 11.4-3.5-1.6-6.4-5.8-6.4-11.4z" fill="#f0a640"/><path d="M8.2 12.2c.2 3.2 1.4 5.8 3.1 7.3" stroke="#ffd28a" stroke-width="1.3" fill="none" stroke-linecap="round" opacity=".8"/><path d="M3.6 9.4C3.6 6.2 7.4 4.2 12 4.2s8.4 2 8.4 5.2c0 .8-.6 1.4-1.4 1.4H5c-.8 0-1.4-.6-1.4-1.4z" fill="#8a5a2b"/><path d="M6 8.2h12M7.5 6.4h9" stroke="#6b4423" stroke-width=".9" opacity=".7"/><path d="M12 4.4c0-1.5.6-2.6 1.8-3.1" stroke="#6b4423" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg>`;
 
 const CSS = `
@@ -74,7 +79,7 @@ const CSS = `
 .fun-card .k { font-size: calc(12.5px * var(--s)); font-weight: 800; letter-spacing: .3em; text-transform: uppercase; color: #ffb27a; }
 .fun-card h2 { font-family: var(--font); font-weight: 400; font-size: calc(32px * var(--s)); margin: 6px 0 4px; }
 .fun-card .big { font-size: calc(46px * var(--s)); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.fun-card .medal { width: 86px; height: 86px; margin: 8px auto 4px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 30px; color: #0d1a30;
+.fun-card .medal svg { width: 56%; height: 56%; display: block; } .fun-card .medal { width: 86px; height: 86px; margin: 8px auto 4px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 30px; color: #0d1a30;
   box-shadow: inset 0 -6px 0 rgba(0,0,0,.18), 0 0 30px rgba(255,210,120,.5); animation: funMedal .8s cubic-bezier(.2,1.6,.4,1) .15s both; }
 @keyframes funMedal { from { transform: scale(0) rotate(-200deg); } to { transform: none; } }
 .fun-card .rows { margin: 14px 0 4px; text-align: left; font-size: calc(15px * var(--s)); }

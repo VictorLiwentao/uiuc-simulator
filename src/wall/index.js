@@ -6,7 +6,7 @@ import { isTouch } from '../config.js';
 import { byHand } from '../input.js';
 import { bus } from '../bus.js';
 import { U } from '../env.js';
-import { ACORN, fmtTime } from '../fun/ui.js';
+import { ACORN, fmtTime, medalOf, medalName } from '../fun/ui.js';
 import { WallPlay, P as RULES } from './play.js';
 import { LINCOLN } from './lincoln.js';
 import { makeAtlas, Quads, Cutout, wordPad } from './draw.js';
@@ -203,12 +203,12 @@ export class WallRun {
     this.result = { t, medal, all, full, best: best && old, pts, words: p.said };
   }
   card() {
-    const p = this.play, r = this.result, L = this.L, m = L.medals, next = r.medal === 'gold' ? null : r.medal === 'silver' ? ['Gold', m[0]] : r.medal === 'bronze' ? ['Silver', m[1]] : ['Bronze', m[2]];
+    const p = this.play, r = this.result, L = this.L, m = L.medals, next = r.medal === 'gold' ? (p.got < p.pennies.length ? ['every penny'] : r.all ? null : ['every word']) : r.medal === 'silver' ? ['gold', m[0]] : r.medal === 'bronze' ? ['silver', m[1]] : ['bronze', m[2]];
     const head = r.full ? 'Four score and seven!' : r.all ? 'Well said!' : 'You made it!';
-    this.fun.ui.card(`<div class="k">${L.place}</div><h2>${head}</h2>
-      ${r.medal === 'none' ? '' : `<div class="medal" style="background:${{ gold: 'linear-gradient(180deg,#ffe58a,#e0a92b)', silver: 'linear-gradient(180deg,#f2f4f7,#a9b6c6)', bronze: 'linear-gradient(180deg,#f0b98a,#a8652f)' }[r.medal]}">${r.medal[0].toUpperCase()}</div>`}
+    this.fun.ui.card(`<div class="k">${L.place}${medalName(r.medal)}</div><h2>${head}</h2>
+      ${medalOf(r.medal)}
       <div class="big">${fmtTime(r.t)}</div>${r.best ? '<div class="nb">Best time</div>' : ''}
-      <div class="rows"><div><span>Pennies</span><b>${p.got} of ${p.pennies.length}</b></div><div><span>Words</span><b>${r.words} of ${p.words.length}</b></div>${next ? `<div><span>${next[0]} medal</span><b>under ${fmtTime(next[1]).replace(/\.00$/, '')}</b></div>` : ''}</div><div class="rew">${ACORN}+${r.pts}</div>`,
+      <div class="rows"><div><span>Pennies</span><b>${p.got} of ${p.pennies.length}</b></div><div><span>Words</span><b>${r.words} of ${p.words.length}</b></div>${next ? `<div><span>Next</span><b>${next[1] ? `${next[0]}, under ${fmtTime(next[1]).replace(/\.00$/, '')}` : next[0]}</b></div>` : ''}</div><div class="rew">${ACORN}+${r.pts}</div>`,
     [{ label: 'Play again', key: 'R', code: 'KeyR', gold: true, fn: () => this.again() }, ...this.fun.games.onward('wall', () => this.leave()), { label: 'Leave', key: 'Esc', code: 'Escape', fn: () => this.leave() }]);
     setTimeout(() => this.fun.award(r.pts, L.name, { noFx: true }), 400);
   }

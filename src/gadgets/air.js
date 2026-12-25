@@ -247,7 +247,7 @@ export class Air {
     const hk = this.hook; this.setMode('air'); if (hk && H.hooks) H.hooks.let(hk.i, how, v, this.com);   // (none: the race was given up while you hung there)
     H.audio.release(perfect, this.row);
     if (good) this.tell(perfect ? 'perfect' : 'release');
-    if (perfect) { this.startFlip(); this.punch = 7; H.ui.perfect(); }
+    if (perfect) { this.startFlip(); this.punch = 7; H.ui.perfect((H.hooks && H.hooks.word) || undefined); }   // (a race counts them: races.js letGo)
     else if (good) this.punch = 3;
     void ctl;
   }

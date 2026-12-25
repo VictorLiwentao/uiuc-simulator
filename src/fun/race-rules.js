@@ -129,9 +129,10 @@ export class GateRun {
 // ---- the computer racers. Each has a time in mind and holds it; near you they push a little harder or ease off a little (never
 // more than PUSH), so there is a race, and a good run still wins it
 export const PUSH = 0.07, EASE = 0.12, LEARN = 0.22;   // (LEARN: both ways on a course you have no time on yet: they find your pace)
-// the times to beat: before you have one, around the medals; after that just ahead of your own best, near it, and behind it
+// the times to beat: before you have one, just inside silver, inside bronze and outside it (a first gold leaves everybody behind, and a
+// first bronze somebody); after that just ahead of your own best, near it, and behind it
 export function paces(medals, best) {
-  const [g, s, b] = medals; if (!best) return [g, s * 0.97, b * 0.92];
+  const [g, s, b] = medals; if (!best) return [s * 0.97, b * 0.92, b * 1.06];
   const t = Math.max(best, g * 0.72); return [t * 0.985, t * 1.05, t * 1.13];
 }
 // how far along a racer with time T is after t seconds: off the line in RAMP seconds, then an even speed

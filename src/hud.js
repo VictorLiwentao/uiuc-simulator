@@ -31,7 +31,7 @@ const CSS = `
 #mini .clock { font-size: 12px; opacity: 0.62; text-shadow: 0 1px 8px rgba(0,0,0,0.7); }
 #prompt { position: absolute; left: 50%; bottom: calc(18vh + var(--sab)); transform: translateX(-50%); padding: 10px 18px; font-size: 17px; opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
 #prompt.on { opacity: 1; }
-#hud #prompt { pointer-events: none; }   /* (a label, never a tap target: E, or on phones the button with the hand, does it) */
+#hud #prompt { pointer-events: none; }   /* (E does it; on phones the button with the hand, or a tap on these words, which the touch layer reads: input.js) */
 #prompt kbd { font-family: var(--font); border: 1px solid rgba(244,234,216,0.6); border-radius: 3px; padding: 0 7px; margin-right: 8px; }
 .modal kbd { font-family: var(--font); font-size: 14px; border: 1px solid rgba(244,234,216,0.5); border-radius: 3px; padding: 1px 8px; }
 #toasts { position: absolute; right: calc(16px + var(--sar)); top: calc(52px + var(--sat)); display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }   /* (only words: a tap or drag on one reaches the game under it) */

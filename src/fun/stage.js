@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { isTouch } from '../config.js';
 import { byHand } from '../input.js';
 import { bus } from '../bus.js';
-import { ACORN } from './ui.js';
+import { ACORN, medalOf, medalName } from './ui.js';
 import { freeMouse } from '../mouse.js';
 
 export const ORDER = ['none', 'bronze', 'silver', 'gold'], MEDAL = { gold: 'linear-gradient(180deg,#ffe58a,#e0a92b)', silver: 'linear-gradient(180deg,#f2f4f7,#a9b6c6)', bronze: 'linear-gradient(180deg,#f0b98a,#a8652f)' }, PRIZE = { gold: 150, silver: 80, bronze: 40 };
@@ -75,8 +75,8 @@ export class Stage {
     if (ORDER.indexOf(medal) > ORDER.indexOf(R.medal || 'none')) { pts += PRIZE[medal]; R.medal = medal; } R.rounds = (R.rounds || 0) + 1; if (best) R.best = score; fun.save(); const next = [...medals].reverse().find(m => (less ? score > m[1] : score < m[1])); bus.emit(this.id, { phase: 'done', score }); this.pay(); this.owed = pts; this.owedT = 4; return { score, medal, best: best && had !== undefined, pts, next };
   }
   result(r, { title, big, small = '', rows = [], again = 'Again', fmt = String }) {
-    this.el.classList.add('end'); this.hush(); const L = [...rows], S = this.g.share, vs = S && S.versus(this.opt.game, r.score); if (vs) L.unshift(['Your friend', fmt(vs.beat)]); if (r.next) L.push([`${cap(r.next[0])} medal`, fmt(r.next[1])]);
-    this.card = this.fun.ui.card(`<div class="k">${this.opt.name}</div><h2>${title}</h2>${r.medal === 'none' ? '' : `<div class="medal" style="background:${MEDAL[r.medal]}">${r.medal[0].toUpperCase()}</div>`}<div class="big">${big}</div>${small ? `<div class="k" style="opacity:.8">${small}</div>` : ''}${vs && vs.won ? '<div class="nb">You beat your friend!</div>' : r.best ? '<div class="nb">Best so far</div>' : ''}<div class="rows">${L.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div><div class="rew">${ACORN}+${r.pts}</div>`,
+    this.el.classList.add('end'); this.hush(); const L = [...rows], S = this.g.share, vs = S && S.versus(this.opt.game, r.score); if (vs) L.unshift(['Your friend', fmt(vs.beat)]); if (r.next) L.push([`Next: ${r.next[0]}`, fmt(r.next[1])]);
+    this.card = this.fun.ui.card(`<div class="k">${this.opt.name}${medalName(r.medal)}</div><h2>${title}</h2>${medalOf(r.medal)}<div class="big">${big}</div>${small ? `<div class="k" style="opacity:.8">${small}</div>` : ''}${vs && vs.won ? '<div class="nb">You beat your friend!</div>' : r.best ? '<div class="nb">Best so far</div>' : ''}<div class="rows">${L.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div><div class="rew">${ACORN}+${r.pts}</div>`,
       [{ label: again, key: 'R', code: 'KeyR', gold: true, fn: () => { this.card = null; if (this.on) this.again(); } }, ...this.fun.games.onward(this.opt.game, () => { this.card = null; this.leave(); }), { label: 'Leave', key: 'Esc', code: 'Escape', fn: () => { this.card = null; this.leave(); } }]); if (S && r.score > 0) this.fun.ui.dare(this.card, (b) => S.game(this.opt.game, r.score, b)); this.owedT = 0.4;
   }
   update(dt) { this.t += dt; if (this.owed && (this.owedT -= dt) <= 0) this.pay(); if (!this.on) { if (this.idle) this.idle(dt); return; } if (this.tipT > 0 && (this.tipT -= dt) <= 0) this.ui.tip.classList.remove('on'); this.each(dt); if (this.on) this.lens(dt); }

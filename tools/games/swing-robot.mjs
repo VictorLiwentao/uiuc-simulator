@@ -11,6 +11,8 @@ export const PLAYERS = {
   holder: { hold: true, lag: 0.3, wander: 0.2, nap: 0.05, start: 0.9 },
   beginner: { aim: 0.62, slip: 0.42, lag: 0.3, wander: 0.22, nap: 0.13, start: 0.7 },
   steady: { aim: 0.6, slip: 0.2, lag: 0.2, wander: 0.1, nap: 0.03, start: 0.3 },
+  eager: { aim: 0.44, slip: 0.03, lag: 0.09, wander: 0.04, nap: 0, start: 0.1 },   // lets go the moment the arrows turn gold
+  hands: { aim: 0.45, slip: 0.05, lag: 0.12, wander: 0.04, nap: 0, start: 0.1, off: true },   // the same, never touching the way to go
   good: { aim: 0.66, slip: 0.09, lag: 0.1, wander: 0.05, nap: 0, start: 0.1 },
 };
 export function race(W, c, who, { seed = 1, fps = 60, secs = 150, trace = 0, R0 = 7, each = null } = {}) {
@@ -25,7 +27,7 @@ export function race(W, c, who, { seed = 1, fps = 60, secs = 150, trace = 0, R0 
   for (let i = 0; i * dt < secs; i++) {
     t = i * dt; const m = A.mode, x = P.pos.x, y = P.pos.y + 1, z = P.pos.z, q = c.rings[Math.min(G.next, c.rings.length - 1)];
     // looks at the next gate, a little off, and holds forward
-    if ((offT -= dt) <= 0) { offT = 0.5 + rnd(); off = bell() * K.wander; } const to = Math.atan2(q[0] - x, -(q[2] - z)) + off; C.camYaw = to; wish.set(Math.sin(to), 0, -Math.cos(to)); C.camFwd.set(wish.x, -0.1, wish.z).normalize(); C.ax = 0; C.ay = 1; aimAt.x = q[0]; aimAt.z = q[2]; H.aim = aimAt; H.steer(C, A.com, A.vel);
+    if ((offT -= dt) <= 0) { offT = 0.5 + rnd(); off = bell() * K.wander; } const to = Math.atan2(q[0] - x, -(q[2] - z)) + off; C.camYaw = to; wish.set(Math.sin(to), 0, -Math.cos(to)); C.camFwd.set(wish.x, -0.1, wish.z).normalize(); C.ax = 0; C.ay = K.off ? 0 : 1; aimAt.x = q[0]; aimAt.z = q[2]; H.aim = aimAt; H.steer(C, A.com, A.vel);
     let h; const v = A.vel, climb = Math.atan2(v.y, Math.hypot(v.x, v.z));
     if (m === 'swing') h = K.hold || !(A.mt > 0.25 && climb > aim && v.x * (x - A.pivot.x) + v.z * (z - A.pivot.z) > 0); else h = t > K.start && (m !== 'air' || K.hold || (v.y < 5 && A.mt > 0.12));
     if (nap > 0) { nap -= dt; h = false; } else if (rnd() < K.nap * dt * 2) nap = 0.3 + rnd() * 0.8;

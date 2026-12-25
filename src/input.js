@@ -111,6 +111,12 @@ export class Input {
     });
     const lend = (e) => pts.delete(e.pointerId);
     lz.addEventListener('pointerup', lend); lz.addEventListener('pointercancel', lend);
+    // a quick tap on the words of the prompt does it too: they look like a button (a drag that starts there still looks round)
+    const from = new Map(); root.addEventListener('pointerdown', (e) => { if (!e.target.closest('.tb')) from.set(e.pointerId, [e.clientX, e.clientY, e.timeStamp]); }, true); root.addEventListener('pointercancel', (e) => from.delete(e.pointerId), true);
+    root.addEventListener('pointerup', (e) => {
+      const a = from.get(e.pointerId), q = a && document.querySelector('#prompt.on'); from.delete(e.pointerId); if (!q || e.timeStamp - a[2] > 350 || Math.hypot(e.clientX - a[0], e.clientY - a[1]) > 14 || +getComputedStyle(q).opacity < 0.5) return;
+      const r = q.getBoundingClientRect(); if (a[0] > r.left - 6 && a[0] < r.right + 6 && a[1] > r.top - 6 && a[1] < r.bottom + 6) this.pressed.add('KeyE');
+    }, true);
     root.querySelectorAll('.tb').forEach(b => {
       // remember which key this press holds: on the board some buttons change key (Jump -> Up, Throw -> Down)
       b.addEventListener('pointerdown', (e) => { e.stopPropagation(); b._k = b.dataset.k; this.pressed.add(b._k); this.keys.add(b._k); });
