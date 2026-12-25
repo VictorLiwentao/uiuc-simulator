@@ -155,7 +155,7 @@ export class Races {
     const ch = new THREE.BufferGeometry(); ch.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.75, 0.85, 0, -0.45, 0.85, 0, -0.05, 0, 0, 0.75, 0.85, 0, -0.05, 0, 0, 1.15, 0, 0, 0.75, -0.85, 0, -0.05, -0.85, 0, -0.45, 0, 0, 0.75, 0, 0, 1.15, -0.85, 0, -0.05], 3)); ch.rotateX(-0.65);   // (nose up: flat ones are a line from where you look)
     // (a speed star: five points, gold)
     { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, R = i % 2 ? 0.62 : 1.45; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * R, Math.cos(a) * R); } s.closePath();
-      this.stars = new THREE.InstancedMesh(new THREE.ExtrudeGeometry(s, { depth: 0.24, bevelEnabled: true, bevelSize: 0.1, bevelThickness: 0.1, bevelSegments: 1 }).translate(0, 0, -0.12), new THREE.MeshStandardMaterial({ color: '#ffb21a', emissive: '#a85a00', roughness: 0.35, metalness: 0.1 }), 20); this.stars.count = 0; this.stars.frustumCulled = false; this.stars.name = 'speed-stars'; this.stars.castShadow = true; g.scene.add(this.stars); }
+      this.stars = new THREE.InstancedMesh(new THREE.ExtrudeGeometry(s, { depth: 0.24, bevelEnabled: true, bevelSize: 0.1, bevelThickness: 0.1, bevelSegments: 1 }).translate(0, 0, -0.12), new THREE.MeshStandardMaterial({ color: '#ff9d00', emissive: '#c85a00', roughness: 0.5, metalness: 0, envMapIntensity: 0.3, fog: false }), 20); this.stars.count = 0; this.stars.frustumCulled = false; this.stars.name = 'speed-stars'; this.stars.castShadow = true; g.scene.add(this.stars); }
     this.chev = new THREE.InstancedMesh(ch, new THREE.MeshBasicMaterial({ color: new THREE.Color('#c9f4ff'), transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true }), 14);
     this.chev.setColorAt(0, new THREE.Color()); this.chev.count = 0; this.chev.frustumCulled = false; this.chev.renderOrder = 3; g.scene.add(this.chev);
     this.courses = COURSES; this.rivals = []; this.la = {}; this.finale = null;
@@ -294,7 +294,7 @@ export class Races {
     this.finale = null; this.lineUp(c, mode, R.best);
     const run = this.run = { c, mode, t: again ? -2.05 : -3.4, flow: newFlow(), S: 0, pen: 0, gates: new GateRun(c.rings, c.nn, MODES[mode].R, mode === 'bike', c.alt, c.ann), at0: new THREE.Vector3(), at1: new THREE.Vector3(), show, street: null, skids: 0, golds: 0, hops: 0, hot: 0, stars: null, starT: null, stars_: 0, medal0: R.medal === 'gold', tired: false, hooks: null, row: 0, rowBest: 0, perfects: 0, tips: 0, rank: 1, draft: 0, calm: 0, next: 0, splits: [], rec: [], pf: P.facing, prev: P.pos.clone(), ghost, best: R.best, bestSplits: R.splits || null, rocket: null, last: null, passT: [], cd: 4, beat, other: null };
     this.rings.count = show ? 0 : c.rings.length; this.after = null; for (const k in this.shows) { const w = this.shows[k] && this.shows[k].w; if (w && w !== show) w.close(); }
-    P.bm.race = mode === 'bike'; P.bm.reset(); const B = mode === 'bike' ? this.streets[c.id] || (this.streets[c.id] = new BikeCourse(g, c)) : null; run.street = B; if (B) B.open();
+    document.body.classList.toggle('swing-race', mode === 'suit'); P.bm.race = mode === 'bike'; P.bm.reset(); const B = mode === 'bike' ? this.streets[c.id] || (this.streets[c.id] = new BikeCourse(g, c)) : null; run.street = B; if (B) B.open();
     if (show) { const E = c.rings[c.rings.length - 1], H = run.hooks = new Hooks(c.hooks, { x: E[0], y: E[1], z: E[2] }); show.open(); H.onCatch = (i) => this.caught(run, i); H.onLet = (i, how) => this.letGo(run, i, how); }
     this.fun.gameHud.open(this, [{ id: 'retry', label: 'Retry', key: 'R', code: 'KeyR', fn: () => this.restart() }, { id: 'quit', label: 'Quit', key: 'Backspace', code: 'Backspace', fn: () => this.quit() }]);
     const small = R.best ? `Best ${fmtTime(R.best)}` : '';   // (the medal to go for is on the line above)
@@ -329,7 +329,7 @@ export class Races {
   restart() { const c = this.run && this.run.c; if (!c) return; this.stop(); this.start(c, true); }
   quit() { if (!this.run) return; bus.emit('race', { id: this.run.c.id, phase: 'quit' }); this.stop(); this.g.hud.toast('Race', 'Race abandoned. The pad is always there.', 2600); }
   stop() {
-    this.stars.count = 0; if (this.run) { if (this.run.street) this.run.street.close(); this.g.player.bm.race = false; const A = this.g.activities, G = this.g.gadgets; this.g.player.boost = A && A.luck > 0 ? 1.12 : 1; if (G) { G.hooks = null; G.air.still = false; } if (this.run.show) this.after = { w: this.run.show, t: 0 }; }
+    this.stars.count = 0; if (this.run) { if (this.run.street) this.run.street.close(); this.g.player.bm.race = false; document.body.classList.remove('swing-race'); const A = this.g.activities, G = this.g.gadgets; this.g.player.boost = A && A.luck > 0 ? 1.12 : 1; if (G) { G.hooks = null; G.air.still = false; } if (this.run.show) this.after = { w: this.run.show, t: 0 }; }
     for (const v of this.rivals) v.a.hide(); this.chev.count = 0;
     this.run = null; this.rings.count = 0; this.portal.visible = false; this.arrow.visible = false; this.ghost.visible = false; this.other.visible = false;
     this.fun.gameHud.close(this);
