@@ -390,8 +390,8 @@ export class Quests {
 
   // ---------------------------------------------------------------- talking
   prompt(P) {
-    let best = null;
-    for (const n of Object.values(this.npcs)) {
+    let best = null; const X = this.g.rig.ext;
+    if (!(X && X.override)) for (const n of Object.values(this.npcs)) {   // (nobody is spoken to in the middle of a scene: folk/moment.js)
       const d = Math.hypot(P.x - n.x, P.z - n.z);
       if (d >= 2.6) continue;
       // people come before squirrels, unless you're clearly facing the squirrel instead
