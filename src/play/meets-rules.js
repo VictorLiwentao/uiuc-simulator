@@ -5,8 +5,8 @@ export const E = {
   first: 45, every: [65, 110], after: 2.4,       // [s] of roaming before the first; between two; before a second race
   from: [15, 24], come: 7.6, near: 3.6, late: 10, // [m] where they come from (out of your sight); [m/s]; [m] how near; [s] or they give up
   race: { far: [38, 92], cone: 1.3, set: 2.1, slow: 4.6, easy: 5.3, run: 6.05, home: 9, lead: 0.8, max: 45 },
-  notes: { n: 7, life: 30, wind: 6.2, reach: 1.25, high: 2.35, fan: 2.3 },
-  thief: { life: 26, dash: 8.1, trot: 4.2, beat: [1.0, 0.8], reach: 1.35, dive: 2.1, sees: 9, tire: 0.022 }   // (tire: how much slower it gets each second),
+  notes: { n: 7, life: 30, wind: 5.8, calm: 0.03, reach: 1.3, high: 2.35, fan: 1.7 },   // (calm: how much of the wind drops each second)
+  thief: { life: 26, dash: 8.1, trot: 4.2, beat: [1.0, 0.8], reach: 1.35, dive: 2.1, sees: 9, tire: 0.022 },   // (tire: how much slower it gets each second)
 };
 const { hypot, sin, cos, atan2, min, max, abs, random, PI } = Math, TAU = PI * 2, wrap = (a) => atan2(sin(a), cos(a));
 export const YAW = (dx, dz) => atan2(dx, -dz);   // (0 looks along -z, as the player's facing)
@@ -38,7 +38,7 @@ export class Notes {
   gust(t = this.t) { return max(0, 0.34 + 0.72 * sin(t * 1.15 + 1.2) + 0.25 * sin(t * 2.9 + this.off)); }
   get left() { let n = 0; for (const s of this.list) if (s.st === 'fly') n++; return n; }
   step(dt) {
-    this.t += dt; const g = this.gust(), end = this.t > E.notes.life; for (const s of this.list) { if (s.st !== 'fly') continue; if (this.t < s.wait) continue; const a = this.yaw + s.side + 0.35 * sin(this.t * 0.9 + s.p), v = E.notes.wind * s.k * (end ? 2 : min(1, 0.3 + g)) * (this.t < 1.4 ? 1.35 : 1); s.vx += (sin(a) * v - s.vx) * min(1, dt * 2.4); s.vz += (-cos(a) * v - s.vz) * min(1, dt * 2.4);
+    this.t += dt; const g = this.gust(), end = this.t > E.notes.life; for (const s of this.list) { if (s.st !== 'fly') continue; if (this.t < s.wait) continue; const a = this.yaw + s.side + 0.35 * sin(this.t * 0.9 + s.p), v = E.notes.wind * s.k * (end ? 2 : min(1, 0.3 + g) * max(0.45, 1 - E.notes.calm * this.t)) * (this.t < 1.4 ? 1.35 : 1); s.vx += (sin(a) * v - s.vx) * min(1, dt * 2.4); s.vz += (-cos(a) * v - s.vz) * min(1, dt * 2.4);
       const nx = s.x + s.vx * dt, nz = s.z + s.vz * dt; if (this.free(nx, nz, 0.15)) { s.x = nx; s.z = nz; } else { s.side = -s.side - 0.8; s.vx *= -0.4; s.vz *= -0.4; }
       const h = end ? s.y + dt * (2 + (this.t - E.notes.life) * 5) : 0.12 + min(1, g) * s.top * (0.55 + 0.45 * sin(this.t * 2.1 + s.p)); s.y = end ? h : s.y + (max(0.1, h) - s.y) * min(1, dt * 3.4); if (s.y > 22) s.st = 'gone'; }
   }

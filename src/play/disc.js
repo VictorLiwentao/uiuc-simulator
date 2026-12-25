@@ -30,7 +30,7 @@ export class Disc {
   }
   h = [0, 0, 0];
   hand(a) { const dx = Math.sin(a.face), dz = Math.cos(a.face); this.h[0] = a.x + dx * 0.42; this.h[1] = 1.35; this.h[2] = a.z + dz * 0.42; }
-  fly(st, v, bend) { this.st = st; this.t = 0; this.bend = bend; this.dur = flightTime(Math.hypot(this.b[0] - this.a[0], this.b[2] - this.a[2]), v); const M = this.mesh; M.state = 'rally'; M.mesh.visible = true; M.mesh.scale.setScalar(1.35); const s = this.T.sfx; if (s) { s.noise(0, 0.22, 700, 2200, 0.09, 'bandpass', 1.1); s.noise(0.1, this.dur * 0.8, 1500, 1100, 0.018, 'bandpass', 2.5); } }
+  fly(st, v, bend) { this.st = st; this.t = 0; this.bend = bend; this.dur = flightTime(Math.hypot(this.b[0] - this.a[0], this.b[2] - this.a[2]), v); const M = this.mesh; M.state = 'rally'; M.mesh.visible = true; M.mesh.scale.setScalar(1.35); const s = this.T.snd; if (s) s.fling(this.dur); }
   // over: the person goes on their way and the disc is yours again (or lies where it fell)
   end(say) { const a = this.pal; if (a) { a.halt = 0; a.up = 0; if (say) this.T.people.say(a, say); } this.pal = null; const M = this.g.activities && this.mesh; if (this.st && M && M.state === 'rally') { M.state = 'held'; M.mesh.visible = false; } this.st = null; }
   drop() { const M = this.mesh; M.state = 'ground'; M.pos.set(this.p[0], 0.03, this.p[2]); M.mesh.position.copy(M.pos); M.mesh.rotation.set(0, 0, 0); this.st = null; const n = this.n; this.n = 0; if (this.pal) { this.pal.halt = 0; this.pal.up = 0; if (n || 1) this.T.people.say(this.pal, pick(MISS)); } this.pal = null; }
@@ -52,16 +52,16 @@ export class Disc {
     this.puff = (this.puff || 0) + dt * 55; if (T.fx) while (this.puff > 1) { this.puff--; T.fx.puff('spark', p[0], p[1], p[2], { speed: 0.12, size: 0.17, life: 0.4, rise: 0, color: '#ff9a4a' }); }
     if (this.st === 'to') {
       if (t > 0.7 && !a.up) { a.up = 1; a.upT = 0.45; } if (t < 1) return;
-      this.st = 'has'; this.wait = D.hold; const s = T.sfx; if (s) { s.noise(0, 0.05, 1100, 700, 0.13, 'bandpass', 0.9); s.tone(420, 0, 0.09, 'triangle', 0.05); } if (this.n === 0 || Math.random() < 0.3) T.people.say(a, pick(this.n ? MORE : TAKE)); return;
+      this.st = 'has'; this.wait = D.hold; const s = T.snd; if (s) s.caught(); if (this.n === 0 || Math.random() < 0.3) T.people.say(a, pick(this.n ? MORE : TAKE)); return;
     }
     // yours? anywhere near your hands, sooner if you jump into its way
     const d = Math.hypot(p[0] - P.pos.x, p[2] - P.pos.z), h = p[1] - P.pos.y; if (t > 0.45 && d < (t >= 1 ? D.reach : 1.1) && h > -0.3 && h < D.high) return this.caught(!P.onGround || P.pos.y > 0.7, p);
     if (t >= 1) this.drop();
   }
   caught(air, p) {
-    this.n++; const T = this.T, P = this.g.player, s = T.sfx, X = this.g.fun && this.g.fun.fx, n = this.n; this.st = 'mine'; this.wait = D.wait; P.waveT = 0.4; this.pal.up = 0;
+    this.n++; const T = this.T, P = this.g.player, s = T.snd, X = this.g.fun && this.g.fun.fx, n = this.n; this.st = 'mine'; this.wait = D.wait; P.waveT = 0.4; this.pal.up = 0;
     T.add('disc', air ? 'Air Catch' : n > 1 ? `Rally ${n}` : 'Frisbee Catch', (air ? 220 : 150) + Math.min(10, n - 1) * 15);
-    if (s) { const f = 523 * Math.pow(2, [0, 2, 4, 7, 9][n % 5 === 0 ? 4 : (n - 1) % 5] / 12) * (n > 5 ? 2 : 1); s.noise(0, 0.05, 1300, 800, 0.16, 'bandpass', 0.9); s.tone(f, 0.02, 0.2, 'triangle', 0.09); s.tone(f * 1.5, 0.09, 0.26, 'triangle', 0.06); if (air) s.tone(f * 2, 0.16, 0.3, 'triangle', 0.05); }
+    if (s) s.catch(n, air);
     if (X) { X.burst('star', p[0], p[1], p[2], air ? 9 : 5, { speed: 3, size: 0.26, life: 0.4 }); if (n % 5 === 0) X.burst('confetti', p[0], p[1] + 0.3, p[2], 26, { speed: 4 }); }
     if (n % 5 === 0) for (const [i, q] of T.people.near(P.pos.x, P.pos.z, 18).slice(0, 3).entries()) T.people.cheers.push({ a: q, t: 0.2 + i * 0.35, joy: true, s: ['Whoa!', `${n} in a row!`, 'Keep going!'][i] });
     if (n > this.best) { this.best = n; try { localStorage.setItem('uiuc.rally', n); } catch { /* private mode */ } }
