@@ -7,7 +7,7 @@ import { U } from './env.js';
 import { CAMPUS, inCampus, inTown } from './block.js';
 
 export const LAWN = {
-  C: 18, R: 62, slots: 46, per: 520,          // metres a square, metres strewn round you, squares at once, leaves a square at most
+  C: 22, R: 56, slots: 40, per: 780,          // metres a square, metres strewn round you, squares at once, leaves a square at most
   tree: 90, turned: 260, open: 0.42,          // leaves round a green tree, round one that has turned, and on a square metre of open lawn
   size: 1.1, full: 20,                        // all leaves drawn up to `full` metres, a tenth at R
 };

@@ -16,5 +16,6 @@ export class Slacks {
   }
   press(i, s, how) { const L = this.lines[i]; L.at = s / L.r.l; L.v = -how; L.still = false; }
   // a band pressed down at one place: a corner there, straight to both ends; let go, it swings
-  update(dt) { for (const L of this.lines) { if (L.still) continue; L.v += (-L.a * 260 - L.v * 3.2) * dt; L.a += L.v * dt; if (Math.abs(L.a) < 0.002 && Math.abs(L.v) < 0.05) { L.a = 0; L.still = true; } for (const [P, z0] of [[L.m.geometry.attributes.position, L.z0], [L.m.userData.flags.geometry.attributes.position, L.f0]]) { for (let i = 0; i < P.count; i++) { const u = z0[i * 3 + 2] + 0.5, k = u < L.at ? u / L.at : (1 - u) / (1 - L.at); P.setY(i, z0[i * 3 + 1] + L.a * k); } P.needsUpdate = true; } } }
+  update(dt) { const p = this.g.player.pos; for (const L of this.lines) { L.m.visible = Math.abs(p.x - L.m.position.x) < 130 && Math.abs(p.z - L.m.position.z) < 130;   // (a hand's breadth of band: nobody sees it from further off)
+    if (L.still) continue; L.v += (-L.a * 260 - L.v * 3.2) * dt; L.a += L.v * dt; if (Math.abs(L.a) < 0.002 && Math.abs(L.v) < 0.05) { L.a = 0; L.still = true; } for (const [P, z0] of [[L.m.geometry.attributes.position, L.z0], [L.m.userData.flags.geometry.attributes.position, L.f0]]) { for (let i = 0; i < P.count; i++) { const u = z0[i * 3 + 2] + 0.5, k = u < L.at ? u / L.at : (1 - u) / (1 - L.at); P.setY(i, z0[i * 3 + 1] + L.a * k); } P.needsUpdate = true; } } }
 }
