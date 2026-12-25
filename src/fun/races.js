@@ -53,7 +53,7 @@ export const COURSES = [
     rings: [[-30, 10, 240], [-142, 36, 287], [-340, 34, 430], [-460, 32, 515], [-600, 16, 600], [-745, 30, 725], [-745, 26, 805], [-745, 9, 880, 6], [-745, 31, 995], [-751, 42, 1100], [-751, 48, 1222, 7]],
     medals: [50, 66, 88] },
   // ---- Illini Suit
-  { id: 'greenswing', v: 2, mode: 'suit', name: 'Green Street Swing', blurb: 'Leap off the roof of 309 Green and swing from balloon to balloon, down Green Street and around the Altgeld tower, into the leaves by the Alma Mater.', diff: 2, pad: [-574, -306], from: [-589, 82.2, -306.5], leap: [[11, 5], [17, 7]],
+  { id: 'greenswing', v: 2, mode: 'suit', name: 'Green Street Swing', blurb: 'Leap off the roof of 309 Green and swing from balloon to balloon, down Green Street and around the Altgeld tower, into the leaves by the Alma Mater.', diff: 2, pad: [-574, -306], from: [-589, 82.7, -306.5], leap: [[11, 5], [17, 7]],
     hooks: [[-528, 50, -319.5, 43], [-412, 40, -323.5, 33], [-300, 40, -324.7, 33], [-192, 40, -326, 33], [-99.3, 44, -311.7, 37], [-56.6, 47.1, -230.7, 39.7], [-114.7, 37.9, -171.2, 31.5], [-150, 42.9, -232.6, 36.2]],
     rings: [[-534.2, 11, -318, 13], [-400, 12.5, -323.5, 13], [-292.5, 11, -325, 13], [-183.8, 11, -325.7, 13], [-78.1, 15, -306.9, 13], [-56.1, 13.7, -214.4, 13], [-133.5, 15, -165.8, 13], [-165, 12.8, -241.1, 13], [-127, 4, -309, 9]],
     medals: [24, 29, 50] },
