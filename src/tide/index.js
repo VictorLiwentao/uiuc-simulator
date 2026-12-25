@@ -7,7 +7,7 @@ import { byHand } from '../input.js';
 import { reach } from '../player.js';
 import { chicago } from '../daily.js';
 import { TidePlay, MEDALS, TOP, BELL, DUCKS, TUBE, choose, route, wallOf } from './play.js';
-import { clear, makeWall, makeHolds, dropHolds, makeNuts, makeWater, makeDots, makeRing, Drops } from './draw.js';
+import { LIFT, clear, makeWall, makeHolds, dropHolds, makeNuts, makeWater, makeDots, makeRing, Drops } from './draw.js';
 import { TideSound } from './sound.js';
 
 export const SPOT = { x: -791.5, z: 667.5, yaw: Math.PI };        // on Peabody Drive, in front of the outdoor pool
@@ -32,7 +32,7 @@ export class HighTide extends Stage {
   }
   make() {
     const q = this.$; Object.assign(this.ui, { h: q('.sum b'), ducks: [...this.el.querySelectorAll('.ducks svg')] }); const bar = document.createElement('div'); bar.className = 'bar'; bar.innerHTML = '<i></i><b></b>'; this.el.append(bar); this.ui.wet = bar.children[0]; this.ui.me = bar.children[1]; this.sound = new TideSound(this.fun.sfx); this.hands(q('.grab'));
-    const F = this.field = new THREE.Group(); F.name = 'tide-field'; F.position.set(AT.x, 0, AT.z); F.rotation.y = -Math.PI / 2; this.wall = makeWall(); this.water = makeWater(); this.dots = makeDots(60); this.ring = makeRing(); this.drops = new Drops(260);
+    const F = this.field = new THREE.Group(); F.name = 'tide-field'; F.position.set(AT.x, LIFT, AT.z); F.rotation.y = -Math.PI / 2; this.wall = makeWall(); this.water = makeWater(); this.dots = makeDots(60); this.ring = makeRing(); this.drops = new Drops(260);
     F.add(this.wall, this.water, this.dots, this.ring, this.drops.mesh, this.drops.ring); this.g.scene.add(F); F.updateMatrixWorld(true); this.pts = [];
   }
   // the wall of the day: the same for everyone, and a new one tomorrow
@@ -43,7 +43,7 @@ export class HighTide extends Stage {
     this.play = new TidePlay(this.route); this.wire(); this.begin(true); }
   again() { if (this.mode !== 'in') this.begin(false); }
   begin(first) {
-    this.play.reset(); this.mode = 'in'; this.mt = first ? 0 : 2.6; this.aim = null; this.letGo(); this.swing = 0; this.swingV = 0; this.flip = 0; this.camY = 2; this.camX = 0; this.shake = 0; this.slow = 1; this.squash = 0; this.showed = false; this.bellT = 9; this.told = {}; this.rise = 0; this.lean = [0, 0]; this.lastDuck = 0; this.res = null; this.idleT = 0;
+    this.play.reset(); this.mode = 'in'; this.mt = first ? 0 : 2.6; this.aim = null; this.letGo(); this.swing = 0; this.swingV = 0; this.flip = 0; this.camY = 2; this.camX = 0; this.shake = 0; this.slow = 1; this.squash = 0; this.showed = false; this.bellT = 9; this.told = {}; this.rise = 0.55 - LIFT; this.lean = [0, 0]; this.lastDuck = 0; this.res = null; this.idleT = 0;
     this.el.classList.add('in'); this.el.classList.remove('end'); this.ui.name.classList.add('on'); this.ui.ducks.forEach(d => d.classList.remove('off')); this.L.forEach(h => { if (h.o) h.o.visible = true; }); this.sound.start();
   }
   end() { this.sound.stop(); this.field.visible = false; if (this.sign) this.sign.visible = true; const P = this.g.player; P.obj.scale.setScalar(1); P.obj.rotation.set(0, Math.PI, 0); if (P.char.pose) P.char.pose(0, 0, 0); }
@@ -97,7 +97,7 @@ export class HighTide extends Stage {
   draw(dt, aim) {
     const p = this.play, t = this.t; for (const h of this.L) { const q = p.holds[h.i], o = h.o; if (!o) continue; if (h.k === 'spring') { h.pop = Math.max(0, (h.pop || 0) - dt * 2.4); o.pad.rotation.z = Math.sin(h.pop * 16) * h.pop * 0.2 * o.s; o.ar.position.y = 0.95 + Math.sin(t * 4) * 0.12; continue; } if (h.k === 'tube') { o.position.y = h.y - 1.5 + Math.abs(Math.sin(t * 5)) * 0.35; o.rotation.y = t * 3; continue; } o.visible = !q.gone && Math.abs(q.y - this.camY) < 40; if (!o.visible) continue; o.position.x = q.x; o.position.y = q.y; if (q.hold > 0) { o.position.x += Math.sin(t * 60) * 0.05 * Math.min(1, q.hold); o.position.y -= q.hold * 0.05; } h.pop = Math.max(0, (h.pop || 0) - dt * 4); o.scale.setScalar(1 + Math.sin(h.pop * Math.PI) * 0.35); }
     for (const w of this.holds.wheels || []) w.rotation.z = p.t * w.w; this.nuts.children.forEach((o, i) => { const n = p.nuts[i]; o.visible = !n.got && Math.abs(n.y - this.camY) < 30; o.position.set(n.x, n.y + Math.sin(t * 2.4 + i) * 0.12, 1); o.rotation.y = t * 2.2 + i; });
-    const W = this.water, y = Math.max(p.water, 0.55); this.rise += ((this.mode === 'in' ? 0.55 : y) - this.rise) * near(6, dt); W.position.y = this.rise + Math.sin(t * 1.3) * 0.08; W.side.scale.y = Math.max(0.05, W.position.y - 0.3); W.foam(t); W.ducks.forEach((d, i) => { d.visible = i < p.ducks || this.mode === 'in'; const a = t * 0.35 + i * 2.1; d.position.set(-4 + i * 4 + Math.sin(a) * 1.1, -0.12 + Math.sin(t * 2 + i) * 0.1, 3.2 + Math.cos(a * 1.3) * 0.9); d.rotation.set(Math.sin(t * 2.1 + i) * 0.09, Math.sin(a) * 1.4 + i, Math.cos(t * 1.7 + i) * 0.09); });
+    const W = this.water, y0 = 0.55 - LIFT, y = Math.max(p.water, y0); this.rise += ((this.mode === 'in' ? y0 : y) - this.rise) * near(6, dt); W.position.y = this.rise + Math.sin(t * 1.3) * 0.08; W.side.scale.y = Math.max(0.05, W.position.y + LIFT - 0.3); W.foam(t); W.ducks.forEach((d, i) => { d.visible = i < p.ducks || this.mode === 'in'; const a = t * 0.35 + i * 2.1; d.position.set([-4.8, 3.4, 5.6][i] + Math.sin(a) * 0.9, -0.12 + Math.sin(t * 2 + i) * 0.1, 3.2 + Math.cos(a * 1.3) * 0.9); d.rotation.set(Math.sin(t * 2.1 + i) * 0.09, Math.sin(a) * 1.4 + i, Math.cos(t * 1.7 + i) * 0.09); });
     this.drops.update(dt * this.slow); this.bellT += dt; this.wall.bell.rotation.z = Math.sin(this.bellT * 9) * 0.75 * Math.exp(-this.bellT * 0.9);
     let n = 0; this.ring.visible = false; if (aim) { const h = p.preview(aim.dx, aim.dy, aim.q, this.pts); this.hit = h; const from = (t * 9) % 1; for (let i = 0; i < this.pts.length && n < 60; i += 1) { const a = this.pts[i], s = (1.25 - i / 60) * (aim.soft ? 0.7 : 1) * (0.85 + 0.25 * Math.sin((i - from * 2) * 1.2)); this.m.makeScale(s, s, s).setPosition(a[0], a[1], 1.15); this.dots.setMatrixAt(n++, this.m); } if (h) { this.ring.visible = true; const e = h === BELL ? [BELL.x, BELL.y, 1.7] : [this.pts.length && (h.k === 'slide' || h.k === 'spin') ? this.pts[this.pts.length - 1][0] : h.x, h.k === 'slide' || h.k === 'spin' ? this.pts[this.pts.length - 1][1] : h.y, 1]; this.ring.position.set(e[0], e[1], 1.3); this.ring.scale.setScalar(e[2] * (1 + Math.sin(t * 9) * 0.06)); } } this.dots.count = n; if (n) this.dots.instanceMatrix.needsUpdate = true;
   }
