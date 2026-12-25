@@ -1,5 +1,6 @@
 // Chance encounters on campus, the rules (no three.js in here: npm run play tries them out): somebody runs up and says
-// "Race you to those leaves!", a gust takes their notes across the lawn, or a squirrel has their sandwich. Nothing to
+// "Race you to those leaves!", a gust takes their notes across the lawn, a squirrel has their sandwich, or goslings have lost
+// their mother and follow you. Nothing to
 // agree to and nothing to lose: join in by running, or walk on. How it looks and sounds: meets.js.
 export const E = {
   first: 45, every: [65, 110], after: 2.4,       // [s] of roaming before the first; between two; before a second race
@@ -7,6 +8,7 @@ export const E = {
   race: { far: [38, 92], cone: 1.3, set: 2.1, slow: 4.6, easy: 5.3, run: 6.05, home: 9, lead: 0.8, max: 45 },
   notes: { n: 7, life: 30, wind: 5.8, calm: 0.03, reach: 1.3, high: 2.35, fan: 1.7 },   // (calm: how much of the wind drops each second)
   thief: { life: 26, dash: 8.1, trot: 4.2, beat: [1.0, 0.8], reach: 1.35, dive: 2.1, sees: 9, tire: 0.022 },   // (tire: how much slower it gets each second)
+  brood: { n: 5, slots: [[0.7, -0.75], [0.85, 0.8], [1.6, -0.3], [1.55, 1.25], [1.7, -1.35]], v: 6.4, lose: 7, call: 2.8, far: [34, 58], home: 6.5, stray: [4.5, 7.5], strays: 2, max: 80 },   // (slots: [m] behind you and to the side, where each goes: around your heels, where you see them; v: a little slower than you run; lose: this far off they sit down; call: this near they join again; strays: how often one stops to look at something)
 };
 const { hypot, sin, cos, atan2, min, max, abs, random, PI } = Math, TAU = PI * 2, wrap = (a) => atan2(sin(a), cos(a));
 export const YAW = (dx, dz) => atan2(dx, -dz);   // (0 looks along -z, as the player's facing)
@@ -61,3 +63,36 @@ export class Thief {
   }
   caught(px, pz, diving) { if (this.st !== 'run' || this.t < 0.9 || this.lead || hypot(this.x - px, this.z - pz) > (diving ? E.thief.dive : E.thief.reach)) return false; this.st = 'caught'; return true; }
 }
+
+// The goslings: they go at your heels, along the way you went. Run on and on and they fall behind and sit down; now and then
+// the last one stops to look at something. Come near and they join again. Near their mother they run to her
+export class Brood {
+  constructor(x, z, yaw, free, rnd = random) {
+    this.free = free; this.rnd = rnd; this.t = 0; this.trail = []; this.wait = E.brood.stray[1]; this.strays = 0; this.home = 0; this.mum = null; this.rush = false;
+    this.list = Array.from({ length: E.brood.n }, (_, i) => ({ i, x: x + sin(i * 2.4) * 0.5, z: z + cos(i * 2.4) * 0.5, yaw, v: 0, st: 'line', t: 0, down: 0 })); this.line = this.list.slice();
+  }
+  // s metres behind whoever they follow, along their way, and w to the side of it
+  at(s, w = 0) { const T = this.trail; for (let i = T.length - 1; i > 0; i--) { const a = T[i], b = T[i - 1], d = hypot(a.x - b.x, a.z - b.z) || 1e-6; if (s <= d || i === 1) { const u = min(1, s / d), ux = (b.x - a.x) / d, uz = (b.z - a.z) / d, x = a.x + ux * d * u, z = a.z + uz * d * u; return this.free(x - uz * w, z + ux * w, 0.15) ? { x: x - uz * w, z: z + ux * w } : { x, z }; } s -= d; } return T[0]; }
+  drop(c, st) { c.st = st; c.t = 0; const i = this.line.indexOf(c); if (i >= 0) this.line.splice(i, 1); }
+  // px, pz: whoever they follow. What happened: 'lost', 'stray', 'back', 'home' (one each), or ''
+  step(dt, px, pz) {
+    const B = E.brood, T = this.trail, l = T[T.length - 1]; let ev = ''; this.t += dt; this.lv = (this.lv || 0) + (min(9, l ? hypot(px - this.lx, pz - this.lz) / dt : 0) - (this.lv || 0)) * min(1, dt * 8); this.lx = px; this.lz = pz; if (!l || hypot(px - l.x, pz - l.z) > 0.2) { T.push({ x: px, z: pz }); if (T.length > 120) T.shift(); }
+    if ((this.wait -= dt) <= 0) { this.wait = B.stray[0] + this.rnd() * (B.stray[1] - B.stray[0]); const c = this.line[this.line.length - 1]; if (!this.rush && this.strays < B.strays && this.line.length > 2 && c.v > 1 && !(this.mum && hypot(this.mum.x - c.x, this.mum.z - c.z) < 12)) { this.strays++; this.drop(c, 'stray'); ev = 'stray'; } }
+    for (const c of this.list) {
+      c.t += dt; let tx = c.x, tz = c.z, v = 0, near = 0.15; const d = hypot(px - c.x, pz - c.z);
+      if (this.mum && c.st !== 'home' && c.st !== 'stray' && hypot(this.mum.x - c.x, this.mum.z - c.z) < B.home) { this.drop(c, 'home'); c.slot = this.home++; ev = 'home'; }
+      if (c.st === 'line') { const o = B.slots[c.i], q = this.at(o[0], o[1]) || c, e = hypot(q.x - c.x, q.z - c.z); tx = q.x; tz = q.z; v = min(this.rush ? 12 : B.v - c.i * 0.12, e * 4 + (e > 0.3 ? this.lv * 0.9 : 0)); if (!this.rush && d > B.lose + c.i * 0.3) { this.drop(c, 'lost'); ev = 'lost'; } }
+      else if (c.st === 'home') { const a = c.slot * 1.25 + 0.6; tx = this.mum.x + sin(a) * 0.62; tz = this.mum.z - cos(a) * 0.62; const e = hypot(tx - c.x, tz - c.z); v = min(B.v, e * 5); }
+      else { c.down = c.st === 'stray' && sin(c.t * 2.2) > -0.2 ? 1 : 0; if (d < B.call && c.t > 0.8) { c.st = 'line'; c.t = 0; c.down = 0; this.line.push(c); ev = 'back'; } }
+      const e = hypot(tx - c.x, tz - c.z); c.v += ((e < near ? 0 : v) - c.v) * min(1, dt * 9); if (e > 0.02) { const q = wrap(YAW(tx - c.x, tz - c.z) - c.yaw); if (e > near) c.yaw = wrap(c.yaw + q * min(1, dt * 11)); const m = min(e, c.v * dt); c.x += (tx - c.x) / e * m; c.z += (tz - c.z) / e * m; } else if (c.st === 'lost') c.yaw = wrap(c.yaw + wrap(YAW(px - c.x, pz - c.z) - c.yaw) * min(1, dt * 4));
+    }
+    return ev;
+  }
+  // the rest go to their mother on their own
+  go() { for (const c of this.list) if (c.st !== 'home') { this.drop(c, 'home'); c.slot = this.home++; } }
+  // the nearest one that is not with you
+  astray(x, z) { let b = null, bd = 1e9; for (const c of this.list) if (c.st === 'lost' || c.st === 'stray') { const d = hypot(c.x - x, c.z - z); if (d < bd) { bd = d; b = c; } } return b; }
+  get all() { return this.home === this.list.length; }
+}
+// where their mother is: some way off, ahead rather than behind, on a lawn she fits on, with a clear way there. grass(x, z)
+export function nest(free, grass, x, z, yaw, rnd = random) { const B = E.brood; for (let i = 0; i < 40; i++) { const a = yaw + (rnd() - 0.5) * (0.6 + i * 0.12), d = B.far[0] + rnd() * (B.far[1] - B.far[0]), nx = x + sin(a) * d, nz = z - cos(a) * d; if (grass(nx, nz) && free(nx, nz, 1.6) && clear(free, x, z, nx, nz, 0.6)) return { x: nx, z: nz }; } return null; }

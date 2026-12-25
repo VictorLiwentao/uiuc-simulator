@@ -28,5 +28,6 @@ export class PlaySound {
   gust() { this.s.noise(0, 1.6, 300, 900, 0.12, 'bandpass', 0.6); this.s.noise(0.2, 1.1, 2200, 4200, 0.03, 'bandpass', 0.8); }
   page(n) { const m = [67, 69, 72, 74, 76, 79, 84][n - 1] || 84; this.s.noise(0, 0.07, 3200, 5200, 0.12, 'bandpass', 1.2); this.s.tone(hz(m), 0, 0.26, 'triangle', 0.08); this.s.tone(hz(m + 12), 0.03, 0.2, 'sine', 0.03); }
   chatter() { for (let i = 0; i < 5; i++) this.s.tone(1900 + R() * 900, i * 0.07, 0.05, 'square', 0.02, 0.003, null, 1400); }
+  peep(n) { for (let i = 0; i < n; i++) { const f = 2500 + R() * 700, t = i * 0.13 + R() * 0.05; this.s.tone(f, t, 0.09, 'sine', 0.05, 0.006, null, f * 1.35); this.s.tone(f * 2, t, 0.05, 'sine', 0.012, 0.006, null, f * 2.5); } }
   squeak() { this.s.tone(2100, 0, 0.09, 'square', 0.03, 0.003, null, 3000); this.s.tone(1500, 0.1, 0.12, 'square', 0.025, 0.003, null, 900); }
 }

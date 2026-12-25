@@ -3,7 +3,8 @@
 // foot or by bike, says what to do in one line, and there is always another go. Nobody pops up in the picture: they come
 // running from behind you, and leave the same way.
 import * as THREE from 'three';
-import { E, YAW, clear, open, goal, pace, Runner, Notes, Thief } from './meets-rules.js';
+import { E, YAW, clear, open, goal, pace, nest, Runner, Notes, Thief, Brood } from './meets-rules.js';
+import { Family } from './geese.js';
 import { piles } from './rules.js';
 import { beam } from '../social/fx.js';
 import { fogify } from '../env.js';
@@ -13,14 +14,15 @@ const { hypot, sin, cos, abs, min, max, random, PI } = Math, pick = (a) => a[Mat
 const SAY = {
   race: ['Race you to the glowing leaves!', 'Bet I beat you to that glowing pile!', 'First one in the glowing leaves wins!'], again: ['Again! To that one!', 'One more! The next glowing pile!', 'Rematch! Over there!'], early: ['Hey! Head start!', 'I didn’t say go!'],
   beaten: ['Whoa, you’re fast!', 'No way!', 'Okay. Okay. You win.'], ahead: ['Ha! Gotcha!', 'Leaves are mine!', 'So close!'], shy: ['Maybe next time!', 'Fine, I’ll race myself.'],
+  brood: ['They lost their mom! They’ll follow you!', 'These goslings need their mom! You lead!'], fast: ['Slow down! Little legs!', 'Not so fast! They’re tiny!'], stray: ['One stopped! Go back for it!', 'Wait, you lost one!'], reunion: ['Aww. I’m not crying.', 'Best part of my day.', 'She only hissed once!'], mine: ['I’ll walk them from here!'],
   notes: ['My notes! Grab them!', 'No no no, my notes!', 'My notes! Help!'], thief: ['That squirrel has my sandwich!', 'Hey! My lunch! Stop it!', 'Stop that squirrel!'], got: ['My hero! Is that a bite mark?', 'Lunch is saved! Minus a corner.', 'You’re the best. Want half?'], fled: ['It earned it, honestly.', 'Fine. Enjoy it, fuzzball.'],
 };
 const GRADE = ['There goes my GPA.', 'One page. That’s an F. Still, thanks!', 'Two pages. The doodles, too.', 'Three. I can pass with three!', 'Four of seven: that’s a C!', 'Five of seven: a solid B!', 'Six! That’s an A!', 'All of them! A-plus! You’re a lifesaver!'];
-const STEP = { race: 'race', notes: 'notesGo', thief: 'thiefGo' }, RIDE = { foot: 1, bike: 2.05 }, REACH = 1.95, UP = new THREE.Vector3(0, 1, 0), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler(), _x = new THREE.Vector3(), _f = new THREE.Vector3();
+const STEP = { race: 'race', notes: 'notesGo', thief: 'thiefGo', brood: 'broodGo' }, RIDE = { foot: 1, bike: 2.05 }, REACH = 1.95, UP = new THREE.Vector3(0, 1, 0), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler(), _x = new THREE.Vector3(), _f = new THREE.Vector3();
 
 export class Meets {
   constructor(g, toys) {
-    this.g = g; this.T = toys; this.wait = E.first; this.on = null; this.deck = []; this.n = 0; this.score = [0, 0]; this.free = this.free.bind(this);
+    this.g = g; this.T = toys; this.wait = E.first; this.on = null; this.deck = []; this.n = 0; this.score = [0, 0]; this.free = this.free.bind(this); this.grass = (x, z) => { const S = g.surface; return !S || S.kind(x, z) === 'grass' || S.kind(x, z) === 'snow'; };
     try { this.did = JSON.parse(localStorage.getItem('uiuc.meets')) || {}; } catch { this.did = {}; }
   }
   done(k) { this.did[k] = (this.did[k] || 0) + 1; try { localStorage.setItem('uiuc.meets', JSON.stringify(this.did)); } catch { /* private mode */ } }
@@ -36,16 +38,18 @@ export class Meets {
     const g = this.g, P = g.player.pos, c = g.camera.position, back = YAW(c.x - P.x, c.z - P.z); for (let i = 0; i < 16; i++) { const a = back + (random() - 0.5) * (0.5 + i * 0.11), d = d0 + random() * (d1 - d0), x = P.x + sin(a) * d, z = P.z - cos(a) * d; if (this.free(x, z, 0.5) && clear(this.free, x, z, P.x, P.z, 0.4) && !this.seen(x, z)) return [x, z]; } return null;
   }
   seen(x, z) { const c = this.g.camera; c.getWorldDirection(_f); const dx = x - c.position.x, dz = z - c.position.z, d = hypot(dx, dz) || 1; return d < 90 && (dx * _f.x + dz * _f.z) / d / (hypot(_f.x, _f.z) || 1) > 0.3; }
-  deal() { if (!this.deck.length) this.deck = ['race', 'notes', 'thief'].sort(() => random() - 0.5); }
+  deal() { if (!this.deck.length) this.deck = ['race', 'notes', 'thief', 'brood'].sort(() => random() - 0.5); }
   // the next ones built, and their shaders with them, some seconds ahead: nothing to wait for when they turn up
-  prepare() { this.set = true; this.deal(); const g = this.g; if (!g.fun || !g.fun.actors) return; g.fun.actors.get(5 + this.n % 5).prepare(this.deck[0] === 'race' && this.ride === 'bike' ? 'bike' : null); if (this.deck[0] === 'notes') this.paper(); if (this.deck[0] === 'thief') this.critter(); }
+  prepare() { this.set = true; this.deal(); const g = this.g; if (!g.fun || !g.fun.actors) return; g.fun.actors.get(5 + this.n % 5).prepare(this.deck[0] === 'race' && this.ride === 'bike' ? 'bike' : null); if (this.deck[0] === 'notes') this.paper(); if (this.deck[0] === 'thief') this.critter(); if (this.deck[0] === 'brood') this.birds(); }
   warm(o) { const g = this.g; o.visible = false; if (g.warmCompile) g.warmCompile(o).catch(() => {}); }
   // ---------------------------------------------------------------- one begins
   start(kind) {
     const g = this.g, P = g.player, ride = this.ride; if (!ride) return false; const at = this.from(...(kind === 'race' ? E.from : [9, 14])); if (!at) return false; const ahead = this.ahead();
     if (kind === 'race') { if (!goal(piles, this.free, P.pos.x, P.pos.z, ahead)) return false; } else if (open(this.free, P.pos.x, P.pos.z, 13).n < 6) return false;
+    if (kind === 'brood' && (ride !== 'foot' || this.br || !nest(this.free, this.grass, P.pos.x, P.pos.z, ahead))) return false;
     const a = this.a = g.fun.actors.get(5 + this.n++ % 5); a.show(kind === 'race' && ride === 'bike' ? 'bike' : null); a.tagFar = 40; a.quiet = false; a.drawTag(); this.r = new Runner(at[0], at[1], YAW(P.pos.x - at[0], P.pos.z - at[1])); this.r.col = new THREE.Color(a.col); this.k = RIDE[ride]; this.on = kind; this.st = 'come'; this.t = 0; this.rounds = 0; this.score[0] = this.score[1] = 0; this.said = false;
-    if (kind === 'notes') { this.notes = null; this.paper(); } if (kind === 'thief') { this.th = null; this.critter(); } return true;
+    if (kind === 'notes') { this.notes = null; this.paper(); } if (kind === 'thief') { this.th = null; this.critter(); }
+    if (kind === 'brood') { this.birds(); const B = this.br = new Brood(at[0], at[1], this.r.yaw, this.free); B.rush = true; this.nest = nest(this.free, this.grass, P.pos.x, P.pos.z, ahead); this.fam.visible = true; this.flap = 0; } return true;
   }
   ahead() { const P = this.g.player; if (P.speed > 1.5) return P.facing; this.g.camera.getWorldDirection(_f); return YAW(_f.x, _f.z); }
   // it is over: they run off, and are gone once you can't see them
@@ -54,7 +58,7 @@ export class Meets {
   stow() { if (this.sq) { this.sq.mesh.visible = false; this.food.visible = false; } }
   // ---------------------------------------------------------------- every frame
   update(dt, roam) {
-    if (!roam) { if (this.on) this.end(); return; } if (this.toss) this.fly(dt);
+    if (!roam) { if (this.on) this.end(); if (this.br) this.bye(); return; } if (this.toss) this.fly(dt); if (this.br && this.on !== 'brood') this.rest(dt);
     if (!this.on) { if ((this.wait -= dt) > 0) { if (this.wait < 14 && !this.set) this.prepare(); return; } this.wait = 2.5; if (!this.ride || !this.idle || this.T.people.a) return; this.deal(); const k = this.deck[0]; if (this.start(k)) { this.deck.shift(); this.set = false; return; } this.deck.push(this.deck.shift()); return; }
     this.T.people.wait = max(this.T.people.wait, 5);   // (no hand goes up meanwhile)
     const P = this.g.player, ride = this.ride, r = this.r, d = hypot(r.x - P.pos.x, r.z - P.pos.z); this.t += dt; if (this.st !== 'leave' && (!ride || d > 70 || (this.g.fun.taken && this.g.fun.taken(true)))) { if (d > 70) return this.end(); this.leave(); }
@@ -150,5 +154,30 @@ export class Meets {
   }
   // the sandwich, up in an arc and into your hands
   fly(dt) { const o = this.toss, P = this.g.player, u = min(1, (o.t += dt) / 0.75), h = P.pos.y + 2.2, fx = 0, fz = 0; P.waveT = max(P.waveT || 0, o.t < 2 ? 0.5 : 0); this.food.position.set(o.x + (P.pos.x + fx - o.x) * u, o.y + (h - o.y) * u + sin(u * PI) * 1.2, o.z + (P.pos.z + fz - o.z) * u); this.food.rotation.set(0.35, o.t * 3, 0); this.food.scale.setScalar(1 + 0.7 * u); if (o.t > 2.6) { this.toss = null; this.food.visible = false; this.food.scale.setScalar(1); } }
+  // ---------------------------------------------------------------- the goslings
+  birds() { if (!this.fam) { this.fam = new Family(this.g, E.brood.n); this.fam.visible = false; this.g.warmCompile && this.g.warmCompile(this.fam.kids.m).catch(() => {}); } }
+  bye() { this.br = null; this.fam.visible = false; }
+  broodGo(dt, P, d) {
+    const r = this.r, s = this.T.snd, B = this.br, M = this.nest; if (!M) { const a = this.ahead(); this.nest = nest(this.free, this.grass, P.pos.x, P.pos.z, a); if (!this.nest && this.t > 3) { this.leave(); return; } }
+    if (this.st === 'come') { B.step(dt, r.x, r.z); if (this.come(dt, P, d) && this.nest) { this.st = 'walk'; this.t = 0; B.t = 0; B.rush = false; B.mum = this.nest; this.lift({ x: this.nest.x, z: this.nest.z, r: 1.3 }); this.say(r, pick(SAY.brood)); this.a.waveT = 1; if (s) { s.hey(); s.peep(4); } } this.family(dt, r.x, r.z); return; }
+    if (this.st === 'walk') {
+      const n0 = B.home, ev = B.step(dt, P.pos.x, P.pos.z), c = B.astray(P.pos.x, P.pos.z), y = this.g.surface ? this.g.surface.height(M.x, M.z) : 0;
+      if (ev === 'lost' || ev === 'stray') { if (s) s.peep(3); if (!this.told || this.t - this.told > 9) { this.told = this.t; this.say(r, pick(ev === 'lost' ? SAY.fast : SAY.stray)); } } else if (ev === 'back') { if (s) s.peep(1); if (this.g.fun.fx) this.g.fun.fx.burst('star', P.pos.x, 0.5 + P.pos.y, P.pos.z, 4, { speed: 1.6, size: 0.18, life: 0.4 }); }
+      for (let n = n0 + 1; n <= B.home; n++) { this.T.add('gosling', `Gosling ${n} of ${E.brood.n}`, 40 + n * 10); if (s) s.page(n); if (this.g.fun.fx) this.g.fun.fx.burst('star', M.x, y + 0.7, M.z, 6, { speed: 2.4, size: 0.24, life: 0.45 }); }
+      if (B.home !== n0 || B.home !== this.got) { this.got = B.home; this.a.drawTag(this.a.name, B.home ? `${B.home}/${E.brood.n}` : ''); }
+      if (c && c.t > 1) this.pin(c.x, y + 1, c.z, 'Gosling', '!'); else if (!B.all) this.pin(M.x, y + 1.7, M.z, 'Mother goose', '♥'); if (this.mark) this.mark.visible = hypot(M.x - P.pos.x, M.z - P.pos.z) > 13;
+      r.go(dt, P.pos.x + cos(P.facing) * 2.7 - sin(P.facing) * 1.2, P.pos.z + sin(P.facing) * 2.7 + cos(P.facing) * 1.2, max(3.4, min(6.8, P.speed + 0.8)), this.free, 0.8); if (r.v < 0.4) r.face(dt, YAW(M.x - r.x, M.z - r.z));
+      if (B.all) { this.st = 'over'; this.t = 0; this.said = false; this.flap = 1.6; this.lift(null); this.big(P, 'Family reunion!', 'Goslings Home', 220, 'brood'); this.g.fun.award(22, 'Goslings home'); if (s) s.honk(); }
+      else if (B.t > E.brood.max || hypot(M.x - P.pos.x, M.z - P.pos.z) > 95) { this.st = 'over'; this.t = 4; this.said = true; this.lift(null); B.go(); this.say(r, pick(SAY.mine)); this.a.waveT = 1.4; }
+    } else { B.step(dt, P.pos.x, P.pos.z); const near = this.talk(dt, P); if (!this.said && (near || this.t > 4)) { this.said = true; this.t = 7; this.say(r, pick(SAY.reunion)); this.a.waveT = 1.2; } if (this.t > 10.5) { if (!B.all) B.go(); this.leave(); return; } }
+    this.family(dt, P.pos.x, P.pos.z);
+  }
+  // they stay on their lawn, until you are far off and look elsewhere
+  rest(dt) { const B = this.br, P = this.g.player.pos, M = this.nest; if (!B.all) B.go(); B.step(dt, P.x, P.z); const d = hypot(M.x - P.x, M.z - P.z); if (d > 75 || (d > 34 && !this.seen(M.x, M.z))) return this.bye(); this.family(dt, P.x, P.z); }
+  family(dt, px, pz) {
+    const F = this.fam, S = this.g.surface, M = this.nest, t = F.t; for (const c of this.br.list) { const w = min(1, c.v / 1.4), f = t * (7 + c.v * 2.2) + c.i * 1.7, hop = c.st === 'lost' ? max(0, sin(t * 7 + c.i)) * 0.03 : 0; c.dn = (c.dn || 0) + ((c.st === 'home' && c.v < 0.2 ? (sin(t * 0.7 + c.i * 2) > 0.2 ? 0.8 : 0) : c.down * 0.9) - (c.dn || 0)) * min(1, dt * 5); F.pose(c.i, c.x, (S ? S.height(c.x, c.z) : 0) + abs(sin(f)) * 0.022 * w + hop, c.z, c.yaw, 0.5 - c.i * 0.012, c.st === 'lost' ? 0.55 : 0, c.dn, sin(f) * 0.17 * w); }
+    if (M) { this.flap = max(0, this.flap - dt); const first = this.br.line[0], at = first && this.st !== 'come' ? first : { x: px, z: pz }, want = YAW(at.x - M.x, at.z - M.z); if (M.yaw === undefined) M.yaw = want; M.yaw += Math.atan2(sin(want - M.yaw), cos(want - M.yaw)) * min(1, dt * 2.5); F.pose(F.n, M.x, S ? S.height(M.x, M.z) : 0, M.z, M.yaw, 1.25, min(1, this.flap) * 0.8, this.br.all && !this.flap ? max(0, sin(t * 0.45)) * 0.7 : 0, 0); } else F.pose(F.n, 0, -9, 0, 0, 0);
+    F.draw(dt);
+  }
   big(P, word, name, pts, kind) { const s = this.T.snd; this.done(kind); this.g.fun.ui.callout(word, '#ffd25a'); this.g.fun.fx.confetti(P.pos.x, P.pos.y + 1.4, P.pos.z, 90); this.T.add('saved', name, pts); if (s) s.win(); if (this.T.sfx) this.T.sfx.crowd(1.2); }
 }
