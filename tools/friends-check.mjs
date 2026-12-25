@@ -16,6 +16,11 @@ if (part('rules')) {
   ok(s && s.params.snow === 0.7 && s.label === 'Snow' && s.temp === 25 && Object.keys(s.params).length === KEYS.length, 'a sky');
   for (const [i, v] of [[0, 'x'], [0, -1], [1, 'noon'], [2, null], [2, 'a'], [3, 'constructor'], [3, 'toString'], [7, null], [13, 'x']]) { const q = [...S]; q[i] = v; ok(readSky(q) === null, `not a sky: ${i} = ${v}`); }
   { const q = [...S]; q[4] = '<b>hi</b>'; ok(readSky(q).label === '', 'no words of their own'); q[9] = 1e9; ok(readSky(q).params.fog === 30, 'nothing out of range'); q[2] = -3; ok(readSky(q).hour === 21, 'hours of a day'); q.length = 9; ok(readSky(q) === null, 'too short'); }
+  // two friends press Join at the same moment: lists that were sent before the host read yours do not throw you out
+  { const { Jobs } = await import('../src/social/jobs.js'), join = (...lists) => { const said = [], J = Object.assign(Object.create(Jobs.prototype), { lobbies: new Map(), asked: new Set(['g1']), invited: new Map(), game: null, g: { hud: { toast: (t) => said.push(t) } }, S: { selfId: () => 'me', isMe: (id) => id === 'me', name: () => 'Host', closeCard() {} } }); J.lobby = { id: 'g1', kind: 'tag', opt: '', st: 'open', roster: ['host'], x: 0, z: 0, host: 'host', pending: true }; for (const [st, ...r] of lists) J.onLobby(['g1', 'tag', '', st, ['host', ...r], 0, 0], 'host'); return [J.lobby && J.lobby.st, said.join()]; };
+    const is = (got, st, w, what) => ok(got[0] === st && got[1] === w, 'joining: ' + what, got.join(' / '));
+    is(join(['open'], ['open', 'b'], ['open', 'b'], ['open', 'b', 'me'], ['live', 'b', 'me']), 'live', 'Joined', 'in, after three lists without you'); is(join(['open', 'me'], ['open']), null, 'Joined', 'taken off the list again: out');
+    is(join(['open'], ['live', 'b']), null, 'Too late', 'it started without you'); is(join(['open', 'b', 'c', 'd', 'e', 'f', 'g', 'h']), null, 'Lobby full', 'no room left'); }
   // the code read back: masks tried from its own format bits, the zigzag undone, the blocks put together
   const D = { 1: [16, 1], 2: [28, 1], 3: [44, 1], 4: [64, 2], 5: [86, 2], 6: [108, 4] };
   const read = (q) => {
