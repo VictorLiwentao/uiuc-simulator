@@ -2,7 +2,7 @@
 // go, higher as you flow), stone, spring, splash, the ducks, and the water behind you, louder the nearer it is.
 import { loud } from '../fun/loud.js';
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12), PENTA = [0, 2, 4, 7, 9], clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
-export const LEVEL = { leap: 16.2, catch: 14.3, spring: 9.1, crumble: 13.4, splash: 9.9, quack: 22.9, nut: 19.2, bell: 0.5, pull: 23.1, water: 5.4, whoosh: 14 };   // dB, by method: tools/sound-check.mjs --games --level
+export const LEVEL = { leap: 17.6, catch: 16.7, spring: 10.2, whoosh: 10.6, crumble: 15.2, splash: 10.6, quack: 24.6, nut: 20.8, bell: 0.5, pull: 24.4, water: 5.2 };   // dB, by method: tools/sound-check.mjs --games --level
 export class TideSound {
   constructor(sfx) { loud(this, sfx, LEVEL); this.q = 0; this.src = null; } get c() { return this.s.ctx; }
   start() { const c = this.c; if (!c || this.src) return; const n = c.sampleRate * 2, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); let q = 0; for (let i = 0; i < n; i++) { q = q * 0.95 + (Math.random() * 2 - 1) * 0.1; d[i] = q; } for (let i = 0; i < 2000; i++) { const k = i / 2000; d[i] = d[i] * k + d[n - 2000 + i] * (1 - k); } this.src = c.createBufferSource(); this.src.buffer = b; this.src.loop = true; this.src.loopEnd = (n - 2000) / c.sampleRate; this.f = c.createBiquadFilter(); this.f.type = 'lowpass'; this.f.frequency.value = 420; this.g = c.createGain(); this.g.gain.value = 0; this.src.connect(this.f); this.f.connect(this.g); this.g.connect(this.s.a.mix.move || this.s.a.mix.ui); this.src.start(); }
