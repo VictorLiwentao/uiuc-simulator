@@ -42,7 +42,8 @@ export class BreakTheIce extends Stage {
   }
   start(first, it, kit) {
     this.it = it; this.kit = kit; const R = this.rec; if (!R.v) { R.v = 2; if (R.best !== undefined) { R.old = R.best; delete R.best; } this.fun.save(); }   // (the old game counted other things: the medal stays, the best starts again)
-    kit.root.add(this.art.group); this.art.group.visible = true; kit.root.updateMatrixWorld(true); this.art.place(Z0, kit.root); this.play = new RinkPlay(1 + Math.floor(Math.random() * 1e6)); this.wire(); this.begin(true); bus.emit('rink', { phase: 'start' });
+    kit.root.add(this.art.group); this.art.group.visible = true; kit.root.updateMatrixWorld(true); this.art.place(Z0, kit.root); if (!this.warm && this.g.warmCompile) { this.warm = true; this.g.warmCompile(this.art.group, this.g.interiors.scene); }   // (what is still hidden, too: nothing is built in the middle of the game)
+    this.play = new RinkPlay(1 + Math.floor(Math.random() * 1e6)); this.wire(); this.begin(true); bus.emit('rink', { phase: 'start' });
   }
   again() { if (this.mode !== 'in') this.begin(false); }
   begin(first) {
