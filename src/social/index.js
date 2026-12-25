@@ -337,8 +337,8 @@ export class Social {
       if (I.wasPressed('KeyX')) this.chat.toggleWheel();
       if (I.wasPressed('KeyZ')) this.pings.ping();
       if (I.wasPressed('KeyN')) g.hud.menu.open('online');
-      // Enter: accept the invite on screen, else start your lobby, else type a message ( / also opens the box)
-      if (I.wasPressed('Enter') || I.wasPressed('NumpadEnter')) { if (!this.acceptCard() && !this.jobs.enter() && !(g.guide && g.guide.enterKey())) this.text.open(); }
+      // Enter: start your lobby (its button says so), else accept the invite on screen, else type a message ( / also opens the box)
+      if (I.wasPressed('Enter') || I.wasPressed('NumpadEnter')) { if (!this.jobs.enter() && !this.acceptCard() && !(g.guide && g.guide.enterKey())) this.text.open(); }
       if (I.wasPressed('Slash')) this.text.open();
     }
     this.fx.update(dt);

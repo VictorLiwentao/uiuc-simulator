@@ -921,7 +921,8 @@ export class Chatter {
 
   active() { let n = 0; for (const b of this.pool) if (b.on) n++; return n; }
 
-  say(ag, text, bike = false, reply = false) {
+  // own: a character's own line in a request; it is no talk you overheard
+  say(ag, text, bike = false, reply = false, own = false) {
     // a speaker replaces their own bubble; a reply may retire the oldest bubble to stay within MAX
     let b = this.pool.find(x => x.on && x.ag === ag);
     if (!b && this.active() >= MAX) {
@@ -934,7 +935,7 @@ export class Chatter {
     b.show(ag, text, dur, bike);
     b.hgt = HEAD;
     this.heard++; this.lastLine = this.clock;
-    if (this.onHeard) { try { this.onHeard(text, this.heard); } catch (e) { console.warn(e); } }
+    if (this.onHeard && !own) { try { this.onHeard(text, this.heard); } catch (e) { console.warn(e); } }
     return true;
   }
 

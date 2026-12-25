@@ -133,7 +133,7 @@ export class Fun {
     T.defs.unshift(['fun', () => this.goal() ? this.goal().label : '', () => { const q = this.goal(); return q ? [q.x, q.z] : null; }]);
     if (this.s.earned === 0 && !Object.keys(this.s.quests).length) this.track(); // new players: the compass points at Wren first
   }
-  goal() { return this.golf.goal() || this.races.goal() || this.quests.goal(); }
+  goal() { return this.g.activities.classGoal() || this.golf.goal() || this.races.goal() || this.quests.goal(); }
   track() { const T = this.g.tracker; if (T) { T.sel = 'fun'; T.t = 0; } }
 
   // one "E" prompt for everything in the fun layer (the nearest wins inside activities)
@@ -146,6 +146,9 @@ export class Fun {
     return best;
   }
   busy() { return !!(this.room || this.races.run || this.golf.round || this.chime.on || this.stages.some(m => m.on) || this.quests.timed()); }
+  // are you taken: in a game (online ones too, if online is asked for), indoors or underground, or late for class? Then what the campus
+  // outside has to offer (event cards and markers, travel tips, the daily card) waits
+  taken(online) { const g = this.g, A = g.activities, J = g.social && g.social.jobs; return this.busy() || !!g.indoors || !!(g.space && g.space.on) || !!(A && A.pp) || !!(online && J && J.busy()); }
   // which game has your hands this moment, if any: 'room' (one inside a building), 'race bike' (or board, suit), 'golf'.
   // The screen goes quiet for it (body class in-game + g-room, g-race ...: what that hides is one list, gamehud.js) and
   // whatever wants to say something waits (holdNews)

@@ -65,7 +65,7 @@ export class Events {
   }
   // ------------------------------------------------------------------ per frame
   update(dt) {
-    const S = this.S, g = this.g, P = g.player.pos, I = this.info(), ev = I.ev, busy = (g.fun && g.fun.busy()) || (g.guide && g.guide.run);   // (in the middle of another game, or of Orientation: an event waits until it's over)
+    const S = this.S, g = this.g, P = g.player.pos, I = this.info(), ev = I.ev, busy = (g.fun && g.fun.taken()) || (g.guide && g.guide.run);   // (in the middle of another game, indoors, underground, or in Orientation: an event waits until it's over)
     // an event that was live has ended (its 3 minutes are up, or the clock moved on)
     if (this.liveSlot != null && (!I.live || this.liveSlot !== I.slot)) { const s = this.liveSlot; this.liveSlot = null; this.end(s); }
     if (this.slot !== I.slot) { this.slot = I.slot; this.reset(); }

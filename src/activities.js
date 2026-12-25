@@ -286,10 +286,12 @@ export class Activities {
     if (this.pp) return;
     this.pp = { t: 180, hits: 0 }; // 10 in-game minutes = 180 real seconds
     this.ppEndMarker.visible = true; this.ppMarker.visible = false;
-    this.traffic.boost = 1;
+    this.traffic.boost = 1; if (this.g.fun) this.g.fun.track();
     this.hud.toast('Passing period', 'Ten minutes to get from the Engineering Quad to the South Quad. Sprint (Shift), ride your bike (B), and watch for bikes and buses.', 6000);
     this.audio.bell(BELLS[7], 0.3);
   }
+  // (what the compass and the goal line point at meanwhile: fun.goal())
+  classGoal() { return this.pp ? { label: 'Get to class on the South Quad', x: this.ppEnd[0], z: this.ppEnd[1] } : null; }
   updatePassing(dt) {
     if (!this.pp) return;
     const P = this.g.player.pos;
