@@ -11,7 +11,7 @@ export const BIKE = {
   hop: 4.1, early: 0.14,                            // m/s up; s before you land that a press still counts
   skid: { from: 6.5, lean: 0.14, base: 1.2, more: 1.05, slow: 1.1, max: 2.8, angle: [0.5, 1.05], push: [3, 5.4], time: [1, 1.7], out: 0.42 },   // m/s it takes; rad off your way that starts it; rad/s round, and what steering adds or takes; m/s² it costs; s until it washes out; rad come round: orange, gold; m/s they throw you, and for how long; rad the back hangs out
   grip: 12.5,                                       // m/s² sideways the tires hold (race)
-  legs: { out: 1 / 6, back: 1 / 13, tired: 0.4, weak: 0.72, skid: [0.14, 0.3], hop: 0.16, slip: 0.22, close: 0.12, crash: 0.1 },   // a full sprint empties them in 6 s; empty, you are winded until there is this much, and slower; what gives some back
+  legs: { out: 1 / 6, back: 1 / 13, tired: 0.4, weak: 0.72, skid: [0.14, 0.3], hop: 0.16, slip: 0.12, plank: 0.12, close: 0.12, crash: 0.1 },   // a full sprint empties them in 6 s; empty, you are winded until there is this much, and slower; what gives some back
   wall: [8, 0.45],                                  // m/s into something that is a crash; the part of the way you still got that makes it one
 };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => v < a ? a : v > b ? b : v;

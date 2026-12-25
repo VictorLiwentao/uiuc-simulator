@@ -91,6 +91,8 @@ export function missCosts(from, rings, v) {
   const P = [from, ...rings], d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
   return rings.map((r, i) => i === rings.length - 1 ? 0 : Math.round(Math.max(MISS.cost, 1 + (d(P[i], r) + d(r, rings[i + 1]) - d(P[i], rings[i + 1])) / v) * 2) / 2);
 }
+// how far to the side of a ring's middle you went through it, of its radius (under MIDDLE: perfect). n: the way it faces
+export function aside(q, n, R, x, y, z, flat = false) { const dx = x - q[0], dy = flat ? 0 : y - q[1], dz = z - q[2], a = dx * n[0] + dy * n[1] + dz * n[2]; return Math.sqrt(Math.max(0, dx * dx + dy * dy + dz * dz - a * a)) / R; }
 export class GateRun {
   // flat: arches over a road (only how far across counts)
   // alt: { i: [x, y, z, R] }, a second place to go through instead of ring i (a short cut)

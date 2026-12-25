@@ -190,8 +190,8 @@ const WALKS = ['walk', 'walk', 'walk2', 'fast'];   // how each walker walks (bak
 // which body a car in traffic has: mostly sedans and SUVs
 const carKind = () => { const r = Math.random(); return r < 0.4 ? 0 : r < 0.65 ? 1 : r < 0.8 ? 2 : r < 0.9 ? 4 : 3; };
 
-const SLIDE = 4, SCRAPE = 8, BUS_HALF = [1.29, 6];   // a bike against a car, m/s: round its corner, along its side; and half a bus, m
-const HALF = [];
+const SLIDE = 6, BUMP = 5, SCRAPE = 8, BUS_HALF = [1.29, 6];   // a bike against a car, m/s: round its corner, head on, along its side; and half a bus, m
+const HALF = [], ROOM = 3;   // (ROOM: from the middle of a car to the line of a race, m)
 export class Traffic {
   constructor(game, acts) {
     this.g = game; this.acts = acts;
@@ -290,9 +290,22 @@ export class Traffic {
     const dx = (p1[0] - p0[0]) * a.dir, dz = (p1[1] - p0[1]) * a.dir; const d = Math.hypot(dx, dz) || 1;
     // keep right: offset to the right of travel direction. x is east and z is south, so (-dz, dx) is the right-hand
     // normal (heading north (0, -1) gives east (1, 0)); it was subtracted, which kept everyone left.
-    const side = L.w * 0.25, rx = -dz / d, rz = dx / d;
+    const side = L.w * 0.25 + (a.pull || 0), rx = -dz / d, rz = dx / d;
     a.x = p0[0] + (p1[0] - p0[0]) * t + rx * side; a.z = p0[1] + (p1[1] - p0[1]) * t + rz * side;
     a.yaw = Math.atan2(dx, dz);
+  }
+  // a race is coming (this.race: the line it runs along, as race-rules.js has it, or null): whoever drives on it moves over, m
+  // to the right of where they keep (at most to the edge of the street, clear of who is parked there), and back when it has gone by
+  pullOver(a, dt, dp) {
+    if (!this.race || a.parked || dp > 90) a.over = 0; else if (!((a.overT = (a.overT || 0) - dt) > 0)) { a.overT = 0.4; a.over = this.besides(a, this.race); }
+    const d = a.over - (a.pull || 0); a.pull = Math.abs(d) < 0.01 ? a.over : (a.pull || 0) + Math.max(-2.4 * dt, Math.min(2.4 * dt, d));
+  }
+  besides(a, R) {
+    let best = 81, k = -1; for (let i = 1; i < R.n - 1; i += 2) { const d = (R.x[i] - a.x) ** 2 + (R.z[i] - a.z) ** 2; if (d < best) { best = d; k = i; } } if (k < 0) return 0;
+    const fx = Math.sin(a.yaw), fz = Math.cos(a.yaw), lx = R.x[k + 1] - R.x[k - 1], lz = R.z[k + 1] - R.z[k - 1]; if (Math.abs(lx * fx + lz * fz) < 0.7 * Math.hypot(lx, lz)) return 0;   // (it only crosses their street)
+    const w = this.lines[a.li].w, keep = w * 0.25, most = Math.max(keep, w / 2 - this.half(a, a.kind)[0] - 0.05), q = (R.x[k] - a.x) * -fz + (R.z[k] - a.z) * fx + keep + (a.pull || 0); if (Math.abs(keep - q) >= ROOM) return 0;
+    const r = Math.min(most, q + ROOM), l = Math.max(0, q - ROOM);   // (never over the middle: somebody may be coming)
+    return (Math.abs(r - q) >= Math.abs(l - q) - 0.3 ? r : l) - keep;
   }
   advance(a, dt) {
     const N = this.net, L = this.lines[a.li];
@@ -384,7 +397,7 @@ export class Traffic {
     let u = dx * fx + dz * fz, v = dx * fz - dz * fx;
     const eu = hl + r, ev = hw + r;
     if (Math.abs(u) >= eu || Math.abs(v) >= ev) return;
-    let most = 1.5; if (ev - Math.abs(v) < eu - Math.abs(u)) { v = v < 0 ? -ev : ev; if (pl.riding) most = SCRAPE; } else { u = u < 0 ? -eu : eu; if (pl.riding && pl.speed > 0.5) v += (v < 0 ? -1 : 1) * SLIDE * dt; }   // (on a bike you slip round its corner: nobody stays nose to nose with a car that waits for them to go)
+    let most = pl.riding ? BUMP : 1.5; if (ev - Math.abs(v) < eu - Math.abs(u)) { v = v < 0 ? -ev : ev; if (pl.riding) most = SCRAPE; } else { u = u < 0 ? -eu : eu; if (pl.riding && pl.speed > 0.5) v += (v < 0 ? -1 : 1) * SLIDE * dt; }   // (on a bike you slip round its corner: nobody stays nose to nose with a car that waits for them to go)
     const nx = a.x + u * fx + v * fz, nz = a.z + u * fz - v * fx;
     if (this.g.collision.inside(nx, nz, P.y)) return;   // pinned against a wall: let it be rather than push through
     P.x = nx; P.z = nz;
@@ -432,6 +445,7 @@ export class Traffic {
           if (b === a) continue; const dx = b.x - a.x, dz = b.z - a.z, fwd = dx * fx + dz * fz;
           if (fwd > 0 && fwd < (kind === 'bus' || b.kind === 'bus' ? 13 : 7.5) && Math.abs(dx * fz - dz * fx) < 1.6 && (fx * Math.sin(b.yaw) + fz * Math.cos(b.yaw)) > 0.7) { a.stop = Math.max(a.stop, 0.1); break; }
         }
+        if (this.race || a.pull) this.pullOver(a, dt, dp);
         this.advance(a, dt); this.posOn(a);
         if (low && a.stop <= 0 && !a.parked && (this.g.player.riding ? dp < 8 && this.touches(a, kind, 0.35) : dp < (kind === 'car' ? 2.2 : 3.2))) this.acts.hitBy(kind, a);   // (a bike can pass a hand's breadth from it)
         // a car or bus standing still (at a light, braking for you, or parked at the end of a drive) is solid

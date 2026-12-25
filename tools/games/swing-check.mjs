@@ -2,6 +2,7 @@
 // dumped campus: one who never lets go, a beginner, a steady player and a good one, 24 runs each at 30, 60 and 120 frames a second.
 //   FINDS_CAMPUS=<dump> node tools/games/swing-check.mjs           the numbers; exit 1 when a promise is broken
 //   FINDS_CAMPUS=<dump> node tools/games/swing-check.mjs --fly     also writes the other racers' flights (src/fun/swing-flights.js)
+import { suited } from '../finds/robot.mjs';
 import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { fileURLToPath } from 'node:url';
 import { load } from '../finds/campus.mjs';
 import { race, PLAYERS } from './swing-robot.mjs';
@@ -10,6 +11,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const { COURSES } = vm.runInNewContext(src.replace(/^export /gm, '') + '\n;({ COURSES });', {}), W = load(), bad = [];
 const med = (a) => [...a].sort((x, y) => x - y)[a.length >> 1], say = (ok, t) => { console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${t}`); if (!ok) bad.push(t); };
 for (const c of COURSES.filter(c => c.hooks)) {
+  // (the game stands you and the deck on the roof it measures, races.js; the others fly from the height written in the course: were the two apart, they would hover)
+  { const { A } = suited(W), roof = A.sky.floor(c.from[0], c.from[2], 200, 0.7)[0]; say(Math.abs(roof - c.from[1]) < 0.05, `the start is on the roof (${c.from[1]} m, the roof ${roof.toFixed(2)} m)`); }
   const [g, s, b] = c.medals, M = {}; console.log(`${c.name}: gold ${g}, silver ${s}, bronze ${b}`);
   for (const who of Object.keys(PLAYERS)) {
     const T = []; for (let k = 1; k <= 24; k++) T.push(race(W, c, who, { seed: k, fps: [30, 60, 120][k % 3] }));

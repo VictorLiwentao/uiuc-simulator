@@ -1,6 +1,6 @@
 // Robots that fly the hoverboard races by the board's own numbers (src/player.js: BOARD, updateBoard) over the dumped campus, with
 // human hands: they see a little late, aim a little off, and hold the wrong height for a while. old: a ring you miss sends you back
-import { racingLine, clearLine, onLine, progress, GateRun, bends, heat, stars, STARS, newFlow, flowOn, flowHit, flowTick, MIDDLE } from '../../src/fun/race-rules.js';
+import { racingLine, clearLine, onLine, progress, GateRun, aside, bends, heat, stars, STARS, newFlow, flowOn, flowHit, flowTick, MIDDLE } from '../../src/fun/race-rules.js';
 
 const B = { cruise: 16, boost: 28, climb: 6 };
 export const FLYERS = {
@@ -28,8 +28,8 @@ export function fly(W, c, nn, who, { seed = 1, fps = 60, old = false, costs, tra
     a.x = x; a.y = b.y ?? y; a.z = z; const k = Math.max(1, Math.ceil(Math.hypot(vx, vz) * dt / 0.3)); let hit = false, cx = x, cz = z; for (let i = 0; i < k; i++) { const r2 = W.C.resolve(cx + vx * dt / k, cz + vz * dt / k, 0.5, y); cx = r2[0]; cz = r2[1]; hit = hit || r2[2]; }
     if (hit) { const was = Math.hypot(vx, vz); vx = (cx - x) / dt; vz = (cz - z) / dt; v = Math.min(v, Math.hypot(vx, vz) + 2.5); if (!wasIn && was > 12 && v < was * 0.6) { walls++; flowHit(F); } if (y < 60) { vy = Math.max(vy, B.climb); } } wasIn = hit;
     x = cx; z = cz; b.x = x; b.y = y; b.z = z; if (!old) S0.forEach((s, i) => { if (!got[i] && Math.hypot(x - s[0], y - s[1], z - s[2]) < STARS.reach) { got[i] = true; picked++; flowOn(F, 'slip'); } });
-    if (old) { const of = G.through(G.next, a, b), e = G.d1; if (of >= 0) { flowOn(F, of < MIDDLE ? 'perfect' : 'ring'); G.next++; G.seen = false; } else if (e < 0) G.seen = true; else if (G.seen && e > 9 && !G.told) { G.told = true; back++; } if (e < 0) G.told = false; }
-    else for (const E of G.step(dt, a, b)) { if (trace) console.log(`  ${t.toFixed(1)} ${E.k} ${E.i} v ${v.toFixed(0)}`); if (E.k === 'miss') pen += costs[E.i]; else flowOn(F, E.off < MIDDLE ? 'perfect' : 'ring'); }
+    if (old) { const of = G.through(G.next, a, b), e = G.d1; if (of >= 0) { flowOn(F, aside(c.rings[G.next], nn[G.next], c.rings[G.next][3] || 3.6, x, y, z) < MIDDLE ? 'perfect' : 'ring'); G.next++; G.seen = false; } else if (e < 0) G.seen = true; else if (G.seen && e > 9 && !G.told) { G.told = true; back++; } if (e < 0) G.told = false; }
+    else for (const E of G.step(dt, a, b)) { if (trace) console.log(`  ${t.toFixed(1)} ${E.k} ${E.i} v ${v.toFixed(0)}`); if (E.k === 'miss') pen += costs[E.i]; else flowOn(F, aside(c.rings[E.i], nn[E.i], c.rings[E.i][3] || 3.6, x, y, z) < MIDDLE ? 'perfect' : 'ring'); }
     if (trace > 1 && n % (fps / 2) === 0 && t < 22) console.log(t.toFixed(1), x.toFixed(0), y.toFixed(0), z.toFixed(0), 'v', v.toFixed(0), 'S', S.toFixed(0), 'gate', G.next + 1, 'to', tx.toFixed(0), ty.toFixed(0), tz.toFixed(0), hit ? 'HIT' : '', lostIt ? 'lost' : '');
     if (G.done) return { t: t + pen, done: true, missed: old ? back : G.missed.length, which: G.missed.slice(), walls, stars: picked };
   }
