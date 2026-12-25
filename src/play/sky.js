@@ -31,7 +31,7 @@ export class Sky {
   make() {
     if (this.mesh) return; const g = this.g, mat = fogify(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, metalness: 0 }), (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vColor.rgb * .2;'); });   // (light goes through a balloon)
     const geo = bunch(COLORS), gold = bunch(GOLD); this.mesh = [0, 1, 2, 3].map((i) => { const m = new THREE.Mesh(i === 3 ? gold : geo, mat); m.name = 'sky-balloons'; m.visible = false; m.castShadow = false; m.userData.gold = i === 3; g.scene.add(m); return m; });
-    this.V = birds(g, goose(), S.flock.n, 'sky-geese'); this.V.m.castShadow = false; this.beats = Array.from({ length: S.flock.n }, () => ({ ph: random(), glide: 0, x: 0, y: 0, z: 0, up: 0, burst: 0 }));
+    this.V = birds(g, goose(), S.flock.n, 'sky-geese'); this.V.m.castShadow = false; this.V.m.material.color.setScalar(1.75); this.beats = Array.from({ length: S.flock.n }, () => ({ ph: random(), glide: 0, x: 0, y: 0, z: 0, up: 0, burst: 0 }));
     this.ring = new THREE.Mesh(new THREE.TorusGeometry(1.75, 0.075, 8, 40), fogify(new THREE.MeshBasicMaterial({ color: '#ffd25a', transparent: true, opacity: 0.9, depthWrite: false }))); this.ring.name = 'sky-place'; this.ring.visible = false; g.scene.add(this.ring);
     if (g.warmCompile) for (const o of [this.mesh[0], this.V.m, this.ring]) g.warmCompile(o).catch(() => {});
   }
@@ -85,7 +85,7 @@ export class Sky {
     this.beats.forEach((b, i) => {
       R.slot(i, at); const w = this.t * 0.7 + b.ph * 6.3, out = R.st === 'off' ? R.up : 0, a = i ? (i % 2 ? -1 : 1) * R.side : 0; at.x += cos(R.yaw) * a * out * out * 0.9; at.z += sin(R.yaw) * a * out * out * 0.9; at.y += sin(w) * 0.22;
       if (!b.up) { b.x = at.x; b.y = at.y; b.z = at.z; b.up = 1; } const e = min(1, dt * (7 - i * 0.35)); b.x += (at.x - b.x) * e + sin(R.yaw) * R.v * dt * (1 - e); b.y += (at.y - b.y) * e; b.z += (at.z - b.z) * e - cos(R.yaw) * R.v * dt * (1 - e); b.burst = max(0, b.burst - dt * 1.4);
-      _e.set(0.05 * sin(w), PI - R.yaw, a * 0.06 * sin(w * 1.3)); V.m.setMatrixAt(i, _m.compose(_p.set(b.x, b.y - 0.6, b.z), _q.setFromEuler(_e), _s.setScalar(1.6 * born * max(0, 1 - max(0, out - 4.5) / 1.5) * (1 + 0.15 * b.burst)))); V.aF.setXYZW(i, sin(w * 1.7 + 1) > 0.88 ? 0.4 : 1, b.ph, 0, 0);
+      _e.set(0.05 * sin(w), PI - R.yaw, a * 0.06 * sin(w * 1.3)); V.m.setMatrixAt(i, _m.compose(_p.set(b.x, b.y - 0.6, b.z), _q.setFromEuler(_e), _s.setScalar(1.8 * born * max(0, 1 - max(0, out - 4.5) / 1.5) * (1 + 0.15 * b.burst)))); V.aF.setXYZW(i, sin(w * 1.7 + 1) > 0.88 ? 0.4 : 1, b.ph, 0, 0);
     });
     V.m.instanceMatrix.needsUpdate = V.aF.needsUpdate = true;
     const q = this.ring, k = R.place; q.visible = R.st === 'fly'; if (q.visible) { q.position.set(k.x, k.y, k.z); q.rotation.set(0, -R.yaw, 0); q.scale.setScalar(born * (1 + 0.08 * sin(this.t * 6))); q.material.opacity = 0.65 + 0.3 * sin(this.t * 6); }
