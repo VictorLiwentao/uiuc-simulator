@@ -81,7 +81,7 @@ export class Sky {
     else if (ev === 'done') { this.T.add('flock', 'One of the Flock', 320); if (s) { s.honk(); s.win(); } this.g.fun.ui.callout('One of the flock!', '#ffd25a'); this.g.fun.award(15, 'Flew with the geese'); if (X) for (const b of this.beats) X.burst('star', b.x, b.y + 0.4, b.z, 7, { speed: 4, size: 0.36, life: 0.6 }); }
     if (R.over) { this.end(); return; }
     // each flies to its place a little late, on its own beat, and glides now and then
-    const born = ease(this.r.t / 1.2), at = this.at || (this.at = {}); V.m.visible = true; V.uT.value += dt; V.uGlow.value = 0.04 + 0.8 * (this.g.env.night || 0);
+    const born = ease(this.r.t / 1.2), at = this.at || (this.at = {}); V.m.visible = true; V.uT.value += dt; V.uGlow.value = 0.04 + 2.4 * (this.g.env.night || 0);
     this.beats.forEach((b, i) => {
       R.slot(i, at); const w = this.t * 0.7 + b.ph * 6.3, out = R.st === 'off' ? R.up : 0, a = i ? (i % 2 ? -1 : 1) * R.side : 0; at.x += cos(R.yaw) * a * out * out * 0.9; at.z += sin(R.yaw) * a * out * out * 0.9; at.y += sin(w) * 0.22;
       if (!b.up) { b.x = at.x; b.y = at.y; b.z = at.z; b.up = 1; } const e = min(1, dt * (7 - i * 0.35)); b.x += (at.x - b.x) * e + sin(R.yaw) * R.v * dt * (1 - e); b.y += (at.y - b.y) * e; b.z += (at.z - b.z) * e - cos(R.yaw) * R.v * dt * (1 - e); b.burst = max(0, b.burst - dt * 1.4);

@@ -28,6 +28,7 @@ export class Toys {
   get sfx() { const f = this.g.fun; return f && f.sfx; }
   get snd() { return this._snd || (this.sfx ? (this._snd = new PlaySound(this.sfx)) : null); }
   get fx() { const H = this.g.gadgets; return H && H.fx; }
+  get mid() { const s = this.g.streak; return !!(this.meets.on || this.sky.on || (s && s.st !== 'off' && s.n > 1)); }   // in the middle of something
   // (nothing here while something timed runs, or indoors; the board's tricks go on in a free roam only, too)
   get open() { const g = this.g, f = g.fun; return g.state === 'play' && !g.indoors && !(g.interiors && g.interiors.inside) && !(f && f.busy && f.busy()) && !(g.gadgets && g.gadgets.cannon.busy); }
   get busy() { return !!this.slide.on || !!this.trick; }
